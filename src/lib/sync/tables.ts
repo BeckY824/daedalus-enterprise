@@ -94,6 +94,8 @@ export const 不同步表 = [
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // 企业版客户三态：沟通第一次有效的时刻（2026-11-12，migrations/132）：同上
   "EntFollowUpFirstValid",
+  // 企业版客户背调（2026-11-12，migrations/134）：同上
+  "EntCustomerResearch",
 ] as const;
 
 /**
@@ -211,6 +213,8 @@ export const 指向人的列: [string, string][] = [
   ["EntLeadQuotaBonus", "userId"],
   // 企业版项目回款（2026-10-31）：谁记的
   ["EntProjectPayment", "userId"],
+  // 企业版客户背调（2026-11-12，migrations/134）：谁发起的，不建外键
+  ["EntCustomerResearch", "createdById"],
 ];
 
 /**

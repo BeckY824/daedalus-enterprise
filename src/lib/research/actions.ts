@@ -11,6 +11,9 @@
  *   最近背调        客户详情页那块「背调」：最近一次的标题、时间、正文
  *   认号码动作      只有人名 + 电话时，开跑前在本机判号码（哪国、手机还是固话）：不联网、不花钱、不扣次数
  *
+ * 企业版（2026-11-12）：存进客户改存 EntCustomerResearch（ent-store.ts），不写跟进、不进沟通记录、不动客户资料；
+ * 客户页发起的跑完自动存（stream.ts）。价目按每人每天的次数说（ent-limits.ts）。下面「为什么存成跟进」那段只管别的版本。
+ *
  * 为什么存成跟进记录而不是新开一张表：跟进记录团队版本来就同步，老版本的同事那边也照样显示
  * （「其他记录」类型）；新开一张表要改同步协议、要等所有人升级。
  * 报告正文由这里按状态重新生成（report.ts），不收浏览器交上来的文字。
@@ -26,11 +29,19 @@ import { 报告文本, 背调标题, 背调标题前缀 } from "./report";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
+import { 客户背调挡, 存企业背调, 最近企业背调, 能发起客户背调, type 企业上次背调 } from "./ent-store";
+import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 只读客户 } from "@/lib/team-scope";
+import { defaultClient } from "../prisma";
 
-export async function 背调价目(): Promise<{ 可用: true; 扣次: number; 还剩: number | null; 模拟: boolean } | { 可用: false; 原因: string }> {
-  await requireUser();
+export async function 背调价目(): Promise<{ 可用: true; 扣次: number; 还剩: number | null; 模拟: boolean; 每日上限?: number } | { 可用: false; 原因: string }> {
+  const me = await requireUser();
   const r = await 选通道();
   if (!r.ok) return { 可用: false, 原因: r.error };
+  // 企业版：一次扣 1 次，还剩 = 今天还能背调几次（每人每天，客户页和首页合计）
+  if (企业版()) return { 可用: true, 扣次: 1, 还剩: await 今天还剩(me.id), 模拟: r.通道.名 === "模拟", 每日上限: 每人每天背调上限 };
   // 扣几次、还剩几次都问服务器（扣几次是服务器的配置，改价不用等发版）。自己填了 Key 的也照扣，所以不看本机的计次
   try {
     const p = await r.通道.价目();
@@ -45,11 +56,19 @@ export async function 认号码动作(电话: string): Promise<号码信息 | nu
   return typeof 电话 === "string" ? 认号码(电话.slice(0, 40)) : null;
 }
 
-export async function 存背调到客户(customerId: string, 状态原始: unknown): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  await requireUser();
+export async function 存背调到客户(customerId: string, 状态原始: unknown): Promise<{ ok: true; id: string; 存成?: "背调" | "跟进" } | { ok: false; error: string }> {
+  const me = await requireUser();
   const s = 认背调状态(状态原始);
   if (!s || !s.done) return { ok: false, error: "这份背调还没跑完，等它跑完再存" };
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要存到哪位客户？" };
+  // 企业版：存进背调表（不写跟进）；能编辑这位客户的人才能存，同发起
+  if (企业版()) {
+    const 挡 = await 客户背调挡(me, customerId);
+    if (挡) return { ok: false, error: 挡 };
+    await 存企业背调(me, customerId, { ...s, 目标: { ...s.目标, customerId } });
+    revalidatePath(`/customers/${customerId}`);
+    return { ok: true, id: customerId, 存成: "背调" };
+  }
   const r = await saveFollowUp({
     customerId,
     type: "OTHER",
@@ -121,4 +140,18 @@ export async function 最近背调(customerId: string): Promise<{ id: string; ti
     select: { id: true, title: true, content: true, occurredAt: true },
   });
   return f ? { id: f.id, title: f.title, content: f.content, at: f.occurredAt.toISOString() } : null;
+}
+
+/**
+ * 企业版客户详情左栏的背调卡（2026-11-12）：上次背调（最新一行）、这位客户现在有没有人在跑、我能不能发起。
+ * 看不到这位客户的什么都拿不到
+ */
+export async function 企业客户背调(customerId: string): Promise<{ 上次: 企业上次背调 | null; 在跑: { 谁: string; 我: boolean; at: string } | null; 能发起: boolean }> {
+  const me = await requireUser();
+  if (!企业版() || typeof customerId !== "string" || !customerId) return { 上次: null, 在跑: null, 能发起: false };
+  const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
+  const 上次 = c ? await 最近企业背调(customerId) : null;
+  const 锁 = c ? 客户在跑(customerId) : null;
+  const 能 = !!c && !(await 正在切换视图()) && !(await 只读客户(defaultClient, c)) && 能发起客户背调(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, await 权限组织());
+  return { 上次, 在跑: 锁 ? { 谁: 锁.userName, 我: 锁.userId === me.id, at: new Date(锁.at).toISOString() } : null, 能发起: 能 };
 }

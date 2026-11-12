@@ -129,6 +129,15 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
+  EntCustomerResearch: {
+    customerId: "背调的是哪位客户，发起时从客户页带来、服务端判过能编辑",
+    state: "整份背调状态 JSON，背调跑完系统存",
+    report: "按背调状态生成的报告正文，系统算",
+    createdById: "发起背调的人，当前登录账号",
+    createdByName: "发起人当时的名字，从当前登录账号抄",
+    usage: "这次搜了几次、读了几页等用量摘要，系统记",
+  },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
   EntLeadAssign: {

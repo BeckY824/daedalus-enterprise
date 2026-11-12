@@ -22,8 +22,12 @@ import { 模拟查IP } from "./mock";
 import { 找公司, 认号码, type 候选公司, type 出现 } from "./person";
 import { 客户背调对象 } from "./subject";
 import type { 搜索结果 } from "./types";
+import { 企业版 } from "../enterprise/switch";
+import { 占一次, 锁客户 } from "./ent-limits";
+import { 客户背调挡, 存企业背调 } from "./ent-store";
 
-export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态 };
+/** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
+export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态; 存了?: { id: string; customerId: string } };
 
 /** 公司名：2–120 字，去掉两头的引号和空白 */
 export function 收公司名(v: unknown): string | null {
@@ -95,6 +99,26 @@ async function 找人一次(
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
   const 通道 = await 选通道();
   if (!通道.ok) return { ok: false, error: 通道.error };
+  // 企业版：找公司那一下也占当天的次数（它真去搜了），见 ent-limits.ts
+  const 占 = 企业版() ? await 占一次(user.id) : null;
+  if (占 && !占.ok) return { ok: false, error: 占.error };
+  try {
+    return await 找人跑(user, 名, 电话, 号, 通道.通道, send, signal);
+  } finally {
+    if (占?.ok) 占.放();
+  }
+}
+
+async function 找人跑(
+  user: Awaited<ReturnType<typeof requireUser>>,
+  名: string | undefined,
+  电话: string,
+  号: NonNullable<ReturnType<typeof 认号码>>,
+  通道0: Parameters<typeof 跑背调>[0]["通道"],
+  send: (obj: unknown) => void,
+  signal: AbortSignal,
+): Promise<{ ok: true; answer: 找人回答 } | { ok: false; error: string }> {
+  const 通道 = { 通道: 通道0 };
   const b = await getBusiness();
   send({ type: "research-start", 扣次: 通道.通道.扣次, 通道: 通道.通道.名 });
   let 状态 = 初始状态({ name: 名 ?? 号.号 });
@@ -121,7 +145,7 @@ export async function 背调一次(
   signal: AbortSignal,
 ): Promise<{ ok: true; answer: 背调回答 | 找人回答 } | { ok: false; error: string }> {
   if (body.person && !body.company) return 找人一次({ person: body.person, need: body.need }, send, signal);
-  let 公司 = 收公司名(body.company);
+  const 公司 = 收公司名(body.company);
   if (!公司) return { ok: false, error: "要背调的公司名写得不对（2–120 个字）" };
   const user = await requireUser();
   const wait = consumeUserAiQuota(user);
@@ -129,6 +153,43 @@ export async function 背调一次(
 
   const 通道 = await 选通道();
   if (!通道.ok) return { ok: false, error: 通道.error };
+
+  /*
+    企业版（2026-11-12）三道闸，都在开跑之前、没花钱的时候拦：
+      客户页发起的（带 customerId）：能编辑这位客户才能发起（ent-store.ts 客户背调挡；只读、只读管理员、切换视图不行）；
+      每人每天次数（客户页 + 首页合计）；同一位客户同时只跑一次（ent-limits.ts）。首页对话框里的公司背调只查登录（上面 requireUser）+ 次数
+  */
+  const 企 = 企业版();
+  const 客户号 = typeof body.customerId === "string" && body.customerId ? body.customerId : undefined;
+  if (企 && 客户号) {
+    const 挡 = await 客户背调挡(user, 客户号);
+    if (挡) return { ok: false, error: 挡 };
+  }
+  const 占 = 企 ? await 占一次(user.id) : null;
+  if (占 && !占.ok) return { ok: false, error: 占.error };
+  const 锁 = 企 && 客户号 ? 锁客户(客户号, user) : null;
+  if (锁 && !锁.ok) {
+    if (占?.ok) 占.放();
+    return { ok: false, error: 锁.error };
+  }
+  try {
+    return await 背调跑(body, 公司, user, 通道.通道, send, signal);
+  } finally {
+    if (锁?.ok) 锁.放();
+    if (占?.ok) 占.放();
+  }
+}
+
+async function 背调跑(
+  body: { customerId?: unknown; need?: unknown; mail?: unknown; runId?: unknown; pick?: unknown },
+  公司0: string,
+  user: Awaited<ReturnType<typeof requireUser>>,
+  通道0: Parameters<typeof 跑背调>[0]["通道"],
+  send: (obj: unknown) => void,
+  signal: AbortSignal,
+): Promise<{ ok: true; answer: 背调回答 } | { ok: false; error: string }> {
+  let 公司 = 公司0;
+  const 通道 = { 通道: 通道0 };
   const b = await getBusiness();
 
   /*
@@ -209,6 +270,19 @@ export async function 背调一次(
   });
   if (!r.ok) return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
   await recordAiUse(user, "research", `AI 背调：「${公司.slice(0, 60)}」（搜索 ${r.状态.usage.searches} 次、读 ${r.状态.usage.pages} 页${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`, 客户?.id);
+  /*
+    企业版：客户页发起的跑完就存（EntCustomerResearch，不用再点「存进客户」、不写跟进、不动客户资料）。
+    停在半路但查到过东西的（不完整）也存，报告上标着「材料不全」。存失败不吞报告：报告照样交回去，按钮那边还能手动存
+  */
+  let 存了: 背调回答["存了"];
+  if (企业版() && 客户 && r.状态.done) {
+    try {
+      const row = await 存企业背调(user, 客户.id, r.状态, 通道.通道.名);
+      存了 = { id: row.id, customerId: 客户.id };
+    } catch (e) {
+      console.error("[research] 背调存进客户没存上：", e instanceof Error ? e.message : e);
+    }
+  }
   const 像的 = r.状态.similar?.items ?? [];
   return {
     ok: true,
@@ -219,6 +293,7 @@ export async function 背调一次(
       customers: 像的.map((c) => ({ id: c.id, name: c.name, followStatus: "" })),
       proposals: [],
       research: r.状态,
+      ...(存了 ? { 存了 } : {}),
     },
   };
 }

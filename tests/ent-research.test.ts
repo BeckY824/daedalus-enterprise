@@ -1,0 +1,382 @@
+/**
+ * 企业版客户背调（2026-11-12）。全部桩掉外面：不连外网、不调真模型、不碰真库。
+ *
+ * 钉的是：
+ *   1. 选通道：企业版正式环境接了 AI → 企业通道（模型、搜索都走设置 → AI 接入的中转站，默认 gpt-5.5，RESEARCH_* 可换）；
+ *      没接 AI 说清去哪配、不退模拟；mock 照旧；不是企业版照旧「只在桌面端」；开发环境照旧模拟（CRM_RESEARCH_CHANNEL=ent 才试企业通道）
+ *   2. 企业通道搜不了：第一次就失败 → 背调停（中文一句，按状态码分 没模型 / Key 不对 / 连不上），编排整次停、不出没搜索的报告；
+ *      搜成过以后再失败只算这一次没搜到；中转站 200 但回应里没有 web_search_call、也没结果 = 没真搜（要搜过）；核验出错回 null（没核成）
+ *   3. 谁能发起（服务端）：切换视图、看不到、同事的客户（只读）、只读管理员、公海、别人的客户 → 拒；负责人、系统管理员 → 行
+ *   4. 次数和锁：每人每天 10 次（北京日，在跑的也算）；同一位客户同时只跑一次，锁带超时
+ *   5. 存：跑完自动存进 EntCustomerResearch，不写跟进、不改客户；首页「存进客户」也写这张表
+ *   6. 背调一次 的闸门顺序：只读的不跑也不占次数；超次 / 客户在跑直接拒；首页（不带客户）只查次数
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+
+const 桩 = vi.hoisted(() => {
+  const 库 = {
+    customer: { findUnique: vi.fn(), update: vi.fn() },
+    followUp: { create: vi.fn(), findFirst: vi.fn() },
+    auditLog: { count: vi.fn(async (_q?: { where: { userId: string } }) => 0) },
+    entCustomerResearch: { create: vi.fn(async () => ({ id: "r-1" })), findFirst: vi.fn() },
+    entMember: { findUnique: vi.fn() },
+  };
+  return {
+    库,
+    切换视图: { v: false },
+    同事的: { v: false },
+    组织: { v: null as unknown },
+    我: { v: { id: "s", name: "销售甲", role: "SALES" } as { id: string; name: string; role: string } },
+    记用量: vi.fn(async () => {}),
+    跑背调: vi.fn(),
+  };
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/prisma", () => ({ prisma: 桩.库, defaultClient: 桩.库 }));
+vi.mock("@/lib/enterprise/view-as", () => ({ 正在切换视图: async () => 桩.切换视图.v }));
+vi.mock("@/lib/team-scope", () => ({ 同事的客户: async () => 桩.同事的.v, 只读话: async () => "这是同事的客户：只能看", 只读客户: async () => false }));
+vi.mock("@/lib/enterprise/org", () => ({ 权限组织: async () => 桩.组织.v }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => 桩.我.v, getCurrentUser: async () => 桩.我.v }));
+vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
+vi.mock("@/lib/ai-usage", () => ({ recordAiUse: 桩.记用量 }));
+vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ brief: "户外照明出口", fields: { school: "公司", grade: "职位", major: "行业" } }) }));
+vi.mock("@/lib/research/similar", () => ({ 老客户清单: async () => [] }));
+vi.mock("@/lib/llm", () => ({ chatTools: vi.fn(), chatMessagesJSON: vi.fn() }));
+vi.mock("@/lib/research/run", async (原) => ({ ...(await 原<object>()), 跑背调: 桩.跑背调 }));
+
+import { 选通道, 背调有入口, 企业没接AI话 } from "@/lib/research/channel";
+import { 企业通道, 背调停, 企业搜索话 } from "@/lib/research/ent-channel";
+import { gpt搜索, 搜索出错, type 搜索服务 } from "@/lib/research/providers";
+import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在跑, 清空背调闸, 北京今天零点, 客户锁超时毫秒, 超次话 } from "@/lib/research/ent-limits";
+import { 客户背调挡, 存企业背调, 能发起客户背调, 背调权限话 } from "@/lib/research/ent-store";
+import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 初始状态, 归约 } from "@/lib/research/state";
+import { 背调一次 } from "@/lib/research/stream";
+import { 存背调到客户, 背调价目 } from "@/lib/research/actions";
+
+const cfg = { baseUrl: "https://relay.example/v1/", apiKey: "test-key", model: "deepseek-v4-flash" };
+
+function 组织of(): 组织 {
+  const 们 = [
+    { id: "dir", role: "ADMIN", bizRole: "director" },
+    { id: "adm", role: "ADMIN", bizRole: "admin" },
+    { id: "s", role: "SALES", bizRole: "sales" },
+    { id: "s2", role: "SALES", bizRole: "sales" },
+  ];
+  return 建组织(
+    [...们.map((m) => ({ id: m.id, role: m.role, active: true })), { id: "nobody", role: "SALES", active: true }],
+    们.map((m) => ({ userId: m.id, deptId: null, bizRole: m.bizRole, line: null, managerId: null, dottedManagerId: null, noSettings: false })),
+    [],
+  );
+}
+
+const 跑完 = 归约(
+  归约(初始状态({ name: "Lumora Trading GmbH" }), { type: "field", key: "country", value: "德国·汉堡", source: "https://lumora-trading.example/about" }),
+  { type: "done", charge: 1, 不完整: false },
+);
+
+beforeEach(() => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  vi.stubEnv("CRM_RESEARCH_CHANNEL", "");
+  vi.stubEnv("DESKTOP_LOCAL", "");
+  清空背调闸();
+  桩.切换视图.v = false;
+  桩.同事的.v = false;
+  桩.组织.v = 组织of();
+  桩.我.v = { id: "s", name: "销售甲", role: "SALES" };
+  桩.库.customer.findUnique.mockReset().mockResolvedValue({ id: "c1", name: "Lumora Trading GmbH", school: "Lumora Trading GmbH", salesOwnerId: "s", remark: null, phone: "", extra: null, pool: null });
+  桩.库.customer.update.mockReset();
+  桩.库.followUp.create.mockReset();
+  桩.库.auditLog.count.mockReset().mockResolvedValue(0);
+  桩.库.entCustomerResearch.create.mockReset().mockResolvedValue({ id: "r-1" });
+  桩.记用量.mockReset();
+  桩.跑背调.mockReset().mockImplementation(async () => ({ ok: true, 状态: 跑完, runId: "run-x", 材料: [] }));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("选通道 / 入口", () => {
+  it("企业版正式环境、接了 AI：企业通道，报告默认 gpt-5.5（不是 Claude），RESEARCH_REPORT_MODEL 可换", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const r = await 选通道(process.env, async () => cfg);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.通道.名).toBe("企业");
+    expect(r.通道.模型).toBe("gpt-5.5");
+    expect(r.通道.模型调用).toBeUndefined(); // 分析走本机 llm.ts，同一个中转站
+    vi.stubEnv("RESEARCH_REPORT_MODEL", "gpt-x");
+    const r2 = await 选通道(process.env, async () => cfg);
+    expect(r2.ok && r2.通道.模型).toBe("gpt-x");
+  });
+
+  it("企业版没接 AI：说清去设置 → AI 接入，不退到模拟", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await 选通道(process.env, async () => null)).toEqual({ ok: false, error: 企业没接AI话 });
+    expect(企业没接AI话).toContain("设置 → AI 接入");
+  });
+
+  it("mock 照旧模拟；企业版开发环境默认模拟，CRM_RESEARCH_CHANNEL=ent 才试企业通道", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CRM_RESEARCH_CHANNEL", "mock");
+    expect((await 选通道(process.env, async () => cfg)).ok && "模拟").toBe("模拟");
+    vi.stubEnv("CRM_RESEARCH_CHANNEL", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const 开发 = await 选通道(process.env, async () => cfg);
+    expect(开发.ok && 开发.通道.名).toBe("模拟");
+    vi.stubEnv("CRM_RESEARCH_CHANNEL", "ent");
+    const 试 = await 选通道(process.env, async () => cfg);
+    expect(试.ok && 试.通道.名).toBe("企业");
+  });
+
+  it("不是企业版的正式环境照旧：只在桌面端可用、入口不摆", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    expect(await 选通道(process.env, async () => cfg)).toEqual({ ok: false, error: "背调目前只在桌面端可用" });
+    expect(背调有入口(process.env, true)).toBe(false);
+  });
+});
+
+describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
+  const 坏搜索 = (e: unknown): 搜索服务 => ({ 名: "gpt", search: async () => Promise.reject(e) });
+
+  it.each([
+    [new 搜索出错("401", 401), 企业搜索话.鉴权],
+    [new 搜索出错("403", 403), 企业搜索话.鉴权],
+    [new 搜索出错("model not found", 404), 企业搜索话.没模型("gpt-5.5")],
+    [new 搜索出错("bad gateway", 502), 企业搜索话.没模型("gpt-5.5")],
+    [new TypeError("fetch failed"), 企业搜索话.连不上],
+  ])("第一次就失败（%s）→ 背调停 + 中文一句", async (e, 话) => {
+    const 通道 = 企业通道(cfg, {}, { 搜索服务: 坏搜索(e) });
+    const err = await 通道.搜索("r", "Lumora").catch((x) => x);
+    expect(err).toBeInstanceOf(背调停);
+    expect(err.message).toBe(话);
+    expect(err.message).toContain("这次没出报告");
+  });
+
+  it("搜成过以后再失败：原样抛（编排当这一次没搜到，换个说法再搜），不整次停", async () => {
+    let n = 0;
+    const 搜: 搜索服务 = { 名: "gpt", search: async () => (++n === 1 ? { results: [{ title: "t", url: "https://a.example", snippet: "s" }] } : Promise.reject(new 搜索出错("x", 500))) };
+    const 通道 = 企业通道(cfg, {}, { 搜索服务: 搜 });
+    expect(await 通道.搜索("r", "a")).toHaveLength(1);
+    const err = await 通道.搜索("r", "b").catch((x) => x);
+    expect(err).not.toBeInstanceOf(背调停);
+  });
+
+  it("真打中转站：/responses + web_search，默认搜索模型 gpt-5.5，RESEARCH_SEARCH_MODEL 可换；Key 用设置里的", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ output: [{ type: "web_search_call", status: "completed" }, { type: "message", content: [{ type: "output_text", text: "x", annotations: [{ type: "url_citation", url: "https://lumora-trading.example/about", title: "About" }] }] }] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await 企业通道(cfg, {}).搜索("r", "Lumora");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://relay.example/v1/responses");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+    const 体 = JSON.parse(String(init.body));
+    expect(体.model).toBe("gpt-5.5");
+    expect(JSON.stringify(体.tools)).toContain("web_search");
+    await 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-search-x" }).搜索("r", "Lumora");
+    expect(JSON.parse(String((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body)).model).toBe("gpt-search-x");
+  });
+
+  it("要搜过：中转站 200 但没有 web_search_call、也没结果 = 没真搜，当没模型", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ output: [{ type: "message", content: [{ type: "output_text", text: "凭记忆答一段" }] }] }), { status: 200 })));
+    await expect(gpt搜索({ baseUrl: "https://relay.example/v1", apiKey: "k", models: [] }, "gpt-5.5", undefined, { 要搜过: true }).search("x", {})).rejects.toMatchObject({ status: 422 });
+    const err = await 企业通道(cfg, {}).搜索("r", "x").catch((x) => x);
+    expect(err).toBeInstanceOf(背调停);
+    expect(err.message).toBe(企业搜索话.没模型("gpt-5.5"));
+    // 桌面端那一支（不带 要搜过）照旧：没结果就是没结果
+    expect((await gpt搜索({ baseUrl: "https://relay.example/v1", apiKey: "k", models: [] }).search("x", {})).results).toEqual([]);
+  });
+
+  it("核验在本机跑，出错（服务器连不上外网）回 null = 没核成，不报错；读页走本机", async () => {
+    const 读 = vi.fn(async (url: string) => ({ url, title: "", text: "", 截断了: false }));
+    const 通道 = 企业通道(cfg, {}, { 核验: async () => Promise.reject(new TypeError("fetch failed")), 读页: 读 });
+    expect(await 通道.核验({ runId: "r", 公司: "x" } as never)).toBeNull();
+    await 通道.读页("r", "https://a.example");
+    expect(读).toHaveBeenCalledWith("https://a.example", { signal: undefined });
+  });
+
+  it("编排：第一次搜就背调停 → 整次停、交回那句话，不出报告", async () => {
+    const { 跑背调: 真跑 } = await vi.importActual<typeof import("@/lib/research/run")>("@/lib/research/run");
+    const 通道 = 企业通道(cfg, {}, { 搜索服务: 坏搜索(new 搜索出错("no model", 404)) });
+    const 模型 = {
+      tools: vi.fn(async () => ({ toolCalls: [{ id: "c1", type: "function" as const, function: { name: "search_web", arguments: JSON.stringify({ query: "Lumora" }) } }], text: "先搜" })),
+      json: vi.fn(async () => ({})),
+    };
+    const 事件: { type: string }[] = [];
+    const r = await 真跑({ 公司: "Lumora Trading GmbH", b: { brief: "", fields: { school: "公司", grade: "职位", major: "行业" } } as never, 通道, 模型, 老客户: [], 发: (e) => 事件.push(e), runId: "r" });
+    expect(r).toMatchObject({ ok: false, error: 企业搜索话.没模型("gpt-5.5") });
+    expect(事件.some((e) => e.type === "done")).toBe(false);
+  });
+});
+
+describe("谁能发起（ent-store.ts 客户背调挡）", () => {
+  it("负责人本人、系统管理员能；别人的客户、只读管理员、没角色的不能（纯判定）", () => {
+    const org = 组织of();
+    const c = { salesOwnerId: "s", 在公海: false };
+    expect(能发起客户背调({ id: "s", name: "" }, c, org)).toBe(true);
+    expect(能发起客户背调({ id: "dir", name: "" }, c, org)).toBe(true);
+    expect(能发起客户背调({ id: "s2", name: "" }, c, org)).toBe(false);
+    expect(能发起客户背调({ id: "adm", name: "" }, c, org)).toBe(false);
+    expect(能发起客户背调({ id: "nobody", name: "" }, c, org)).toBe(false);
+    expect(能发起客户背调({ id: "s", name: "" }, { salesOwnerId: null, 在公海: true }, org)).toBe(false);
+  });
+
+  it("服务端按顺序挡：切换视图 → 看不到 → 同事的（只读）→ 只读管理员 → 公海 → 不能改", async () => {
+    const me = { id: "s", name: "销售甲" };
+    expect(await 客户背调挡(me, "c1")).toBeNull();
+    桩.切换视图.v = true;
+    expect(await 客户背调挡(me, "c1")).toBe(视图外部话);
+    桩.切换视图.v = false;
+    桩.库.customer.findUnique.mockResolvedValueOnce(null);
+    expect(await 客户背调挡(me, "c1")).toBe(背调权限话.不在);
+    桩.同事的.v = true;
+    expect(await 客户背调挡(me, "c1")).toBe("这是同事的客户：只能看");
+    桩.同事的.v = false;
+    expect(await 客户背调挡({ id: "adm", name: "管理员" }, "c1")).toBe(只读角色话);
+    桩.库.customer.findUnique.mockResolvedValueOnce({ id: "c1", salesOwnerId: null, pool: { customerId: "c1" } });
+    expect(await 客户背调挡(me, "c1")).toBe(背调权限话.公海);
+    expect(await 客户背调挡({ id: "s2", name: "销售乙" }, "c1")).toBe(背调权限话.不能改);
+    expect(await 客户背调挡({ id: "dir", name: "总管理" }, "c1")).toBeNull();
+  });
+});
+
+describe("每人每天 10 次、同一客户一把锁（ent-limits.ts）", () => {
+  it("上限是常量 10；数的是今天（北京日）跑完的 ai_use/research", async () => {
+    expect(每人每天背调上限).toBe(10);
+    桩.库.auditLog.count.mockResolvedValue(3);
+    const now = Date.parse("2026-11-12T17:30:00Z"); // 北京 11-13 01:30
+    expect(await 今天还剩("s", now)).toBe(7);
+    expect(北京今天零点(now).toISOString()).toBe("2026-11-12T16:00:00.000Z");
+    expect(桩.库.auditLog.count).toHaveBeenCalledWith({ where: { userId: "s", action: "ai_use", entityId: "research", at: { gte: new Date("2026-11-12T16:00:00.000Z") } } });
+  });
+
+  it("跑完 9 次：再占一次行；同时再点一次（在跑的也算）就超；放了以后又能占", async () => {
+    桩.库.auditLog.count.mockResolvedValue(9);
+    const a = await 占一次("s");
+    expect(a.ok).toBe(true);
+    expect(await 占一次("s")).toEqual({ ok: false, error: 超次话(10) });
+    expect(await 今天还剩("s")).toBe(0);
+    if (a.ok) a.放();
+    expect((await 占一次("s")).ok).toBe(true);
+  });
+
+  it("跑完 10 次：不能再占；别人不受影响", async () => {
+    桩.库.auditLog.count.mockImplementation(async (q?: { where: { userId: string } }) => (q?.where.userId === "s" ? 10 : 0));
+    expect((await 占一次("s")).ok).toBe(false);
+    expect((await 占一次("s2")).ok).toBe(true);
+  });
+
+  it("同一位客户同时只跑一次；自己另一个页面也挡；放了能再跑；锁超时自动作废，旧的放不掉新的", () => {
+    const t0 = Date.parse("2026-11-12T08:00:00Z");
+    const a = 锁客户("c1", { id: "s", name: "销售甲" }, t0);
+    expect(a.ok).toBe(true);
+    const b = 锁客户("c1", { id: "s2", name: "销售乙" }, t0 + 1000);
+    expect(b).toMatchObject({ ok: false, error: "销售乙正在背调这位客户，等这次跑完再看结果，不用再发起".replace("销售乙", "销售甲") });
+    expect(锁客户("c1", { id: "s", name: "销售甲" }, t0 + 1000)).toMatchObject({ ok: false, error: expect.stringContaining("你在另一个页面") });
+    expect(锁客户("c2", { id: "s2", name: "销售乙" }, t0).ok).toBe(true);
+    // 超时：当没有
+    expect(客户在跑("c1", t0 + 客户锁超时毫秒 + 1)).toBeNull();
+    const c = 锁客户("c1", { id: "s2", name: "销售乙" }, t0 + 客户锁超时毫秒 + 2);
+    expect(c.ok).toBe(true);
+    if (a.ok) a.放(); // 旧锁的放：不动新锁
+    expect(客户在跑("c1", t0 + 客户锁超时毫秒 + 3)?.userId).toBe("s2");
+    if (c.ok) c.放();
+    expect(客户在跑("c1", t0 + 客户锁超时毫秒 + 3)).toBeNull();
+  });
+});
+
+describe("存（EntCustomerResearch）", () => {
+  it("存一行：状态 JSON、报告正文、发起人、用量；不写跟进、不改客户", async () => {
+    expect(await 存企业背调({ id: "s", name: "销售甲" }, "c1", 跑完, "企业")).toEqual({ id: "r-1" });
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    expect(data).toMatchObject({ customerId: "c1", createdById: "s", createdByName: "销售甲" });
+    expect(JSON.parse(data.state).目标.name).toBe("Lumora Trading GmbH");
+    expect(data.report).toContain("Lumora Trading GmbH");
+    expect(JSON.parse(data.usage)).toMatchObject({ 通道: "企业" });
+    expect(桩.库.followUp.create).not.toHaveBeenCalled();
+    expect(桩.库.customer.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
+  it("存进客户：写 EntCustomerResearch（存成 背调），不写跟进；不能编辑的拒", async () => {
+    expect(await 存背调到客户("c1", 跑完)).toEqual({ ok: true, id: "c1", 存成: "背调" });
+    expect(桩.库.entCustomerResearch.create).toHaveBeenCalledTimes(1);
+    expect(桩.库.followUp.create).not.toHaveBeenCalled();
+    桩.我.v = { id: "s2", name: "销售乙", role: "SALES" };
+    expect(await 存背调到客户("c1", 跑完)).toEqual({ ok: false, error: 背调权限话.不能改 });
+  });
+
+  it("价目：一次 1 次，还剩今天的次数，带每日上限（确认那句话用）", async () => {
+    vi.stubEnv("CRM_RESEARCH_CHANNEL", "mock");
+    桩.库.auditLog.count.mockResolvedValue(4);
+    expect(await 背调价目()).toEqual({ 可用: true, 扣次: 1, 还剩: 6, 模拟: true, 每日上限: 10 });
+  });
+});
+
+describe("背调一次（stream.ts）的闸门", () => {
+  const 收 = () => {
+    const 发: unknown[] = [];
+    return { 发, send: (x: unknown) => 发.push(x) };
+  };
+  beforeEach(() => vi.stubEnv("CRM_RESEARCH_CHANNEL", "mock"));
+
+  it("客户页发起、能编辑：跑完自动存进 EntCustomerResearch、答案带 存了；记 AI 用量；不写跟进", async () => {
+    const r = await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
+    if (!r.ok) throw new Error(r.error);
+    expect((r.answer as { 存了?: unknown }).存了).toEqual({ id: "r-1", customerId: "c1" });
+    expect(桩.记用量).toHaveBeenCalledTimes(1);
+    expect(桩.库.entCustomerResearch.create).toHaveBeenCalledTimes(1);
+    expect(桩.库.followUp.create).not.toHaveBeenCalled();
+    expect(客户在跑("c1")).toBeNull(); // 跑完放锁
+  });
+
+  it("只读管理员 / 切换视图：不跑、不占次数", async () => {
+    桩.我.v = { id: "adm", name: "管理员", role: "ADMIN" };
+    expect(await 背调一次({ company: "x co", customerId: "c1" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 只读角色话 });
+    桩.我.v = { id: "s", name: "销售甲", role: "SALES" };
+    桩.切换视图.v = true;
+    expect(await 背调一次({ company: "x co", customerId: "c1" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 视图外部话 });
+    expect(桩.跑背调).not.toHaveBeenCalled();
+    expect(桩.库.auditLog.count).not.toHaveBeenCalled();
+  });
+
+  it("这位客户有人在跑：第二个人直接拒；跑完放锁、也放掉占的次数", async () => {
+    let 放行!: () => void;
+    桩.跑背调.mockImplementationOnce(() => new Promise((ok) => (放行 = () => ok({ ok: true, 状态: 跑完, runId: "r", 材料: [] }))));
+    const 第一 = 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
+    await vi.waitFor(() => expect(桩.跑背调).toHaveBeenCalled());
+    桩.我.v = { id: "dir", name: "总管理", role: "ADMIN" };
+    expect(await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: "销售甲正在背调这位客户，等这次跑完再看结果，不用再发起" });
+    expect(await 今天还剩("dir")).toBe(10); // 被锁挡的那次没占
+    放行();
+    expect((await 第一).ok).toBe(true);
+    expect(客户在跑("c1")).toBeNull();
+    expect(await 今天还剩("s")).toBe(10);
+  });
+
+  it("今天 10 次用完：客户页、首页都拒，不跑", async () => {
+    桩.库.auditLog.count.mockResolvedValue(10);
+    expect(await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 超次话(10) });
+    expect(await 背调一次({ company: "Lumora Trading GmbH" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 超次话(10) });
+    expect(桩.跑背调).not.toHaveBeenCalled();
+  });
+
+  it("首页（不带客户）：只查登录 + 次数，不问客户权限、不自动存", async () => {
+    桩.切换视图.v = true; // 首页查公司不看客户权限
+    const r = await 背调一次({ company: "Lumora Trading GmbH" }, 收().send, new AbortController().signal);
+    expect(r.ok).toBe(true);
+    expect(桩.库.entCustomerResearch.create).not.toHaveBeenCalled();
+  });
+
+  it("不是企业版：不查次数、不上锁、不存表（照旧）", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    const r = await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
+    expect(r.ok).toBe(true);
+    expect(桩.库.auditLog.count).not.toHaveBeenCalled();
+    expect(桩.库.entCustomerResearch.create).not.toHaveBeenCalled();
+  });
+});

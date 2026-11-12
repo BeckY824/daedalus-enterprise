@@ -118,7 +118,7 @@ export default async function AppLayout({
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
       {/* 反馈：托管版和桌面端有我们这个云可发，自部署的开源版没有，按钮改去 GitHub issues；企业版不放反馈键 */}
       <AiMeterProvider 初值={AI计次}>
-      <ResearchEntryProvider value={背调有入口()}>
+      <ResearchEntryProvider value={背调有入口(process.env, 有AI)}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}

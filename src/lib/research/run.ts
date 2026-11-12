@@ -384,6 +384,9 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
       if (signal?.aborted) throw e;
       const msg = e instanceof Error ? e.message : "搜索出错";
       发({ type: "tool", stage, id, kind: "search", label, status: "error", result: 全句(msg, 120), ms: Date.now() - t0 });
+      // 通道说搜不了（企业通道：中转站没有可联网搜索的模型、第一次搜就调不通，ent-channel.ts）：整次停下、把那句话交出去，
+      // 不把「搜索失败」交给模型接着跑——那样出来的是一份没搜索、凭模型记忆写的报告
+      if ((e as { 背调停?: boolean })?.背调停) throw e;
       看钱(msg);
       return `搜索失败：${msg}`;
     }

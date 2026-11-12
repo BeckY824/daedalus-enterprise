@@ -243,6 +243,8 @@ model Customer {
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
   entStateLogs   EntCustomerStateLog[]
+  /// 企业版客户背调（迁移 134）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
+  entResearch    EntCustomerResearch[]
 
   @@index([phone])
   @@index([salesOwnerId])
@@ -1892,4 +1894,26 @@ model EntFollowUpFirstValid {
   followUpId String   @id
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   at         DateTime
+}
+
+/// 企业版客户背调（迁移 134，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
+/// 不动客户任何资料字段。每位客户可以多行，客户详情左栏取最新一行当「上次背调」。只在企业版写；别的版本也建这张空表，不读。
+/// state 是整份背调状态（lib/research/state.ts 背调状态，JSON），界面按它重画报告；report 是同一份状态出的纯文本（复制、导出用）
+model EntCustomerResearch {
+  id            String   @id @default(cuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 背调状态 JSON（目标、6 步、档案五格、真实性、相关性评分、来源……）
+  state         String
+  /// 报告纯文本（report.ts 报告文本，按 state 生成，不收浏览器交上来的字）
+  report        String
+  /// 发起人：User.id，不建外键（同 Channel.createdById）；名字另存一份，人停用、改名后历史照样能看
+  createdById   String
+  createdByName String
+  /// 用量摘要 JSON：{ searches, pages, 通道, 不完整 }
+  usage         String   @default("{}")
+  createdAt     DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([createdById, createdAt])
 }
