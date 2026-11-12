@@ -3,11 +3,11 @@
  * 打包法照 research-card.ui.test：esbuild 打成 iife，Playwright Chromium 挂上；服务端动作换成桩，/api/ai/stream 由页面路由拦。
  *
  * 钉的是：
- *   1. 没背调过：一句说明 +「开始背调」，点了直接发请求（不先弹确认），请求带 customerId、公司按档案
+ *   1. 没背调过：一句说明 +「开始背调」；开始 / 重新背调每次都弹窗确认公司名（有就预填、可改；没有就填，先写进客户资料再发起），写还剩几次
  *   2. 进行中：第 n / 6 步 + 这一步叫什么、等待计时；别人在跑写谁在跑、不给发起
  *   3. 有结果：真实性灯、相关性分、五项（长的一行省略号、悬停 title 看全文）、更新时间 + 谁发起；
  *      「看完整报告」开右侧抽屉（宽 680、窄屏占满），里面是整份报告
- *   4. 「重新背调」先确认（占今天 1 次、还剩几次），算了不发；只读的只看历史、没有发起按钮
+ *   4. 弹窗：取消 / Esc 不写不发、焦点回位；写客户资料失败不发起；改了名只用这一次；用完次数确定键灰掉；只读的只看历史
  *   5. 左栏 260 宽、1024 窗口：不横向撑出
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -64,6 +64,8 @@ const plugin: Plugin = {
        export const 背调价目=async()=>({可用:true,扣次:1,还剩:window.__还剩??7,模拟:false,每日上限:10});
        export const 最近背调=async()=>null,认号码动作=async()=>null,存背调到客户=async(id)=>({ok:true,id,存成:'背调'}),认联系方式=async()=>({email:'',phone:''}),新建客户并存背调=async()=>({ok:true,id:'n'}),找同名客户=async()=>[];`,
     );
+    // 客户资料写回（patchCustomer，同记录页行内改）：记下写了什么；__写失败 时回服务端那句
+    stub(/^\.\.\/actions$/, "export const patchCustomer=async(id,k,v)=>{window.__写.push([id,k,v]);await new Promise(r=>setTimeout(r,150));return window.__写失败?{ok:false,error:window.__写失败}:{ok:true}};");
     b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   },
 };
@@ -76,8 +78,8 @@ beforeAll(async () => {
           import React from 'react'; import { createRoot } from 'react-dom/client'; import { App } from 'antd';
           import EntResearchCard from '@/app/(app)/customers/[id]/EntResearchCard';
           const root = createRoot(document.getElementById('root'));
-          window.__render = (能发起) => root.render(<App><div style={{ width: 260 }}>
-            <EntResearchCard customerId="c1" customerName="Anna Beispiel" 档案={{ company: 'Lumora Trading GmbH', country: '德国' }} 能发起={能发起} />
+          window.__render = (能发起, 公司) => root.render(<App><div style={{ width: 260 }}>
+            <EntResearchCard customerId="c1" customerName="Anna Beispiel" 档案={{ company: 公司, country: '德国' }} 能发起={能发起} />
           </div></App>);`,
         loader: "tsx",
         resolveDir: process.cwd(),
@@ -98,7 +100,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着"; width?: number; 还剩?: number };
+type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
 async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.width ?? 1366, height: 900 } });
   page.setDefaultTimeout(8000);
@@ -118,10 +120,10 @@ async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; er
   await page.goto("http://card.test/");
   await page.addStyleTag({ content: css });
   await page.addScriptTag({
-    content: `window.process={env:{}}; window.__数据=${JSON.stringify(o.数据 ?? { 上次: null, 在跑: null, 能发起: true })}; window.__下次数据=${JSON.stringify(o.下次数据 ?? null)}; window.__还剩=${JSON.stringify(o.还剩 ?? null)} ?? undefined;`,
+    content: `window.process={env:{}}; window.__数据=${JSON.stringify(o.数据 ?? { 上次: null, 在跑: null, 能发起: true })}; window.__下次数据=${JSON.stringify(o.下次数据 ?? null)}; window.__还剩=${JSON.stringify(o.还剩 ?? null)} ?? undefined; window.__写=[]; window.__写失败=${JSON.stringify(o.写失败 ?? null)};`,
   });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((x) => (window as unknown as { __render: (v: boolean) => void }).__render(x), o.能发起 ?? true);
+  await page.evaluate(([x, c]) => (window as unknown as { __render: (v: boolean, c: string | null) => void }).__render(x as boolean, c as string | null), [o.能发起 ?? true, o.公司 === undefined ? "Lumora Trading GmbH" : o.公司] as const);
   await page.locator(".ent-rs-card").waitFor();
   return { page, 请求, errors };
 }
@@ -133,16 +135,101 @@ it("当前步：第一个没做完的那一步；全做完停在第 6 步", () =
   expect(当前步(最终)).toEqual({ 第: 6, 名: "切入建议" });
 });
 
-it("没背调过：一句说明 +「开始背调」，点了直接跑（不先确认），跑完卡上出结果", async () => {
+/** 开始 / 重新背调的弹窗 */
+const 弹窗 = (page: Page) => page.locator(".ant-modal").filter({ has: page.getByLabel("公司名称") });
+
+it("有公司也弹窗：预填客户公司名、写今天还剩几次；确定才发，按填的查，不写客户资料；跑完卡上出结果", async () => {
   const { page, 请求, errors } = await open({ 下次数据: { 上次, 在跑: null, 能发起: true } });
   try {
     const 卡 = page.locator(".ent-rs-card");
     await expect.poll(() => 卡.textContent()).toContain("几分钟出一份报告");
     await 卡.getByRole("button", { name: "开始背调" }).click();
-    expect(await page.locator(".ant-modal").count()).toBe(0);
+    const 框 = 弹窗(page);
+    await 框.waitFor();
+    expect(await 框.getByLabel("公司名称").inputValue()).toBe("Lumora Trading GmbH");
+    expect(await 框.textContent()).toContain("背调需要公司名");
+    expect(await 框.textContent()).toContain("会占今天 1 次背调额度（今天还剩 7 次）");
+    expect(请求).toHaveLength(0);
+    await 框.getByRole("button", { name: "开始背调" }).click();
     await 卡.getByRole("button", { name: "看完整报告" }).waitFor();
     expect(请求).toEqual([{ mode: "research", company: "Lumora Trading GmbH", customerId: "c1" }]);
+    expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([]);
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+it("有公司、弹窗里改了名：只用于这一次（按改的查），不改客户资料", async () => {
+  const { page, 请求 } = await open({ 流: "挂着" });
+  try {
+    await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    const 框 = 弹窗(page);
+    await 框.getByLabel("公司名称").fill("Lumora Holding AG");
+    expect(await 框.textContent()).toContain("改了只用于这一次");
+    await 框.getByRole("button", { name: "开始背调" }).click();
+    await expect.poll(() => 请求).toEqual([{ mode: "research", company: "Lumora Holding AG", customerId: "c1" }]);
+    expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([]);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+it("没公司：弹窗空着、必填；填了先写进客户公司字段（patchCustomer school），写上了才发起；确定键转圈、连点只发一次", async () => {
+  const { page, 请求 } = await open({ 公司: null, 流: "挂着" });
+  try {
+    await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    const 框 = 弹窗(page);
+    await 框.waitFor();
+    expect(await 框.getByLabel("公司名称").inputValue()).toBe("");
+    expect(await 框.textContent()).toContain("会同时写进这位");
+    const 确定 = 框.getByRole("button", { name: "开始背调" });
+    await 确定.click();
+    await 框.getByText("填上公司名称").waitFor();
+    expect(请求).toHaveLength(0);
+    await 框.getByLabel("公司名称").fill("Lumora Trading GmbH");
+    await 确定.click();
+    await 确定.click({ force: true }).catch(() => {});
+    await page.locator(".ant-modal .ant-btn-loading").waitFor().catch(() => {});
+    await expect.poll(() => 请求.length).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([["c1", "school", "Lumora Trading GmbH"]]);
+    expect(请求).toEqual([{ mode: "research", company: "Lumora Trading GmbH", customerId: "c1" }]);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+it("没公司、写客户资料失败：不发起，说原因，弹窗还开着", async () => {
+  const { page, 请求 } = await open({ 公司: null, 写失败: "你没有改这一格的权限" });
+  try {
+    await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    const 框 = 弹窗(page);
+    await 框.getByLabel("公司名称").fill("Lumora Trading GmbH");
+    await 框.getByRole("button", { name: "开始背调" }).click();
+    await page.getByText(/这次没开始背调：你没有改这一格的权限/).waitFor();
+    expect(请求).toHaveLength(0);
+    expect(await 框.isVisible()).toBe(true);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+it("取消 / Esc：不写不发，焦点回到「开始背调」", async () => {
+  const { page, 请求 } = await open({ 公司: null });
+  try {
+    const 按钮 = page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" });
+    await 按钮.click();
+    const 框 = 弹窗(page);
+    await 框.getByLabel("公司名称").fill("随便填的");
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("开始背调");
+    await 按钮.focus();
+    await page.keyboard.press("Enter");
+    await 弹窗(page).getByLabel("公司名称").waitFor();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("开始背调");
+    expect(请求).toHaveLength(0);
+    expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([]);
   } finally {
     await page.close();
   }
@@ -153,11 +240,12 @@ it("进行中：第 1 / 6 步 · 认准公司 + 等待计时；切走不丢（�
   try {
     const 卡 = page.locator(".ent-rs-card");
     await 卡.getByRole("button", { name: "开始背调" }).click();
+    await 弹窗(page).getByRole("button", { name: "开始背调" }).click();
     await 卡.locator(".ent-rs-step").waitFor();
     expect(await 卡.locator(".ent-rs-step").textContent()).toBe("第 1 / 6 步 · 认准公司");
     await 卡.getByRole("status").waitFor(); // AiWait
     expect(await 卡.getByRole("button", { name: "开始背调" }).count()).toBe(0);
-    expect(await 卡.getByRole("button", { name: "停下" }).count()).toBe(1);
+    expect(await 卡.getByRole("button", { name: /停\s*下/ }).count()).toBe(1);
   } finally {
     await page.close();
   }
@@ -216,32 +304,53 @@ it("窄屏：抽屉占满", async () => {
   }
 }, 30_000);
 
-it("重新背调先确认：占今天 1 次、还剩几次；算了不发，确认才发", async () => {
+it("重新背调：同一个弹窗（预填、写还剩几次、会替换卡上结果），取消不发，确定才发；不连弹两个框", async () => {
   const { page, 请求 } = await open({ 数据: { 上次, 在跑: null, 能发起: true }, 还剩: 4 });
   try {
     const 卡 = page.locator(".ent-rs-card");
     await 卡.getByRole("button", { name: "重新背调" }).click();
-    const 框 = page.locator(".ant-modal-confirm");
+    const 框 = 弹窗(page);
     await 框.waitFor();
-    expect(await 框.textContent()).toContain("会占今天 1 次背调额度（今天还剩 4 次）");
-    await 框.getByRole("button", { name: /算\s*了/ }).click();
-    await 框.waitFor({ state: "detached" });
+    expect(await page.locator(".ant-modal").count()).toBe(1);
+    expect(await 框.getByLabel("公司名称").inputValue()).toBe("Lumora Trading GmbH");
+    expect(await 框.textContent()).toContain("会占今天 1 次背调额度（今天还剩 4 次），跑完替换卡上的结果");
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await expect.poll(() => 框.isVisible()).toBe(false);
     expect(请求).toHaveLength(0);
     await 卡.getByRole("button", { name: "重新背调" }).click();
-    await page.locator(".ant-modal-confirm").getByRole("button", { name: "重新背调" }).click();
+    await 弹窗(page).getByRole("button", { name: "重新背调" }).click();
     await expect.poll(() => 请求.length).toBe(1);
   } finally {
     await page.close();
   }
 }, 30_000);
 
-it("今天次数用完：确认框里「重新背调」是灰的", async () => {
+it("今天次数用完：弹窗里确定键灰掉、写原因", async () => {
   const { page } = await open({ 数据: { 上次, 在跑: null, 能发起: true }, 还剩: 0 });
   try {
     await page.locator(".ent-rs-card").getByRole("button", { name: "重新背调" }).click();
-    expect(await page.locator(".ant-modal-confirm").getByRole("button", { name: "重新背调" }).isDisabled()).toBe(true);
+    const 框 = 弹窗(page);
+    await 框.waitFor();
+    expect(await 框.getByRole("button", { name: "重新背调" }).isDisabled()).toBe(true);
+    expect(await 框.textContent()).toContain("今天的背调次数用完了");
   } finally {
     await page.close();
+  }
+}, 30_000);
+
+it("上次按的公司名和客户资料上不一样：卡上写「按『X』背调」", async () => {
+  const { page } = await open({ 数据: { 上次: { ...上次, 用量: { ...上次.用量, 公司: "Lumora Holding AG" } }, 在跑: null, 能发起: true } });
+  try {
+    await expect.poll(() => page.locator(".ent-rs-card .ent-rs-as").textContent()).toBe("按「Lumora Holding AG」背调");
+  } finally {
+    await page.close();
+  }
+  const 同 = await open({ 数据: { 上次: { ...上次, 用量: { ...上次.用量, 公司: "Lumora Trading GmbH" } }, 在跑: null, 能发起: true } });
+  try {
+    await 同.page.locator(".ent-rs-card .ent-rs-sum").waitFor();
+    expect(await 同.page.locator(".ent-rs-card .ent-rs-as").count()).toBe(0);
+  } finally {
+    await 同.page.close();
   }
 }, 30_000);
 

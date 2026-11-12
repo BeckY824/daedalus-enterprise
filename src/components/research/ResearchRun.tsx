@@ -43,7 +43,10 @@ export default function ResearchRun({
   邮件,
   接着,
   对象,
+  on重新背调,
 }: {
+  /** 出错后的「重新背调」交给调用方（企业版客户页：先弹窗确认公司名和次数，EntResearchCard）；不给就就地清掉重跑 */
+  on重新背调?: () => void;
   jobKey: string;
   company: string;
   /** 开跑那一下写的「在查谁」（客户页：背调 ISHA.A SAS（法国）· 联系人 ZEESHAN AFZAL，lib/research/subject.ts）。不给就写公司名 */
@@ -112,7 +115,7 @@ export default function ResearchRun({
           <Done s={s} customer={customer} on记跟进={on记跟进} 已存={!!customer && job?.value?.answer?.存了?.customerId === customer.id} />
         ) : (
           <div className="rs-actions">
-            <button type="button" className="rs-btn" onClick={() => clearJob(jobKey)}>
+            <button type="button" className="rs-btn" onClick={() => (on重新背调 ? on重新背调() : clearJob(jobKey))}>
               重新背调
             </button>
           </div>

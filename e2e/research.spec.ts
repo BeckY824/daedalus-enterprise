@@ -262,9 +262,12 @@ test.describe("客户页的背调按钮", () => {
     await 登录(page);
     await page.goto(`/customers/${id}`);
     if (企业版) {
-      // 企业版（11-12）：左栏「客户背调」卡，点「开始背调」直接跑，跑完服务端自动存进 EntCustomerResearch（不记成跟进）
+      // 企业版（11-12）：左栏「客户背调」卡，点「开始背调」弹窗确认公司名（预填客户的），确定才跑；跑完服务端自动存进 EntCustomerResearch（不记成跟进）
       const 卡 = page.locator(".ent-rs-card");
       await 卡.getByRole("button", { name: "开始背调" }).click();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await expect(框.getByLabel("公司名称")).not.toHaveValue("");
+      await 框.getByRole("button", { name: "开始背调" }).click();
       await expect(卡.getByRole("button", { name: "看完整报告" })).toBeVisible({ timeout: 90_000 });
       await expect(卡).toContainText("admin发起");
       await 卡.getByRole("button", { name: "看完整报告" }).click();
@@ -306,13 +309,19 @@ test.describe("客户页的背调按钮", () => {
     await 登录(page);
     await page.goto(`/customers/${id}`);
     if (企业版) {
-      // 企业版：点「开始背调」开右侧抽屉，先找公司，点选候选接着背调；跑完卡上出结果
+      // 企业版（11-12 用户定）：没公司不再先找公司，弹窗里填公司名，先写进客户资料再背调，整次只记 1 次
       await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
-      const 抽屉 = page.getByRole("dialog");
-      await 抽屉.getByRole("button", { name: "背调这家" }).click({ timeout: 60_000 });
-      await expect(抽屉.getByRole("region", { name: "背调 Lumora Trading GmbH" }).locator(".rs-pill")).toHaveText("已完成", { timeout: 60_000 });
-      await page.keyboard.press("Escape");
-      await expect(page.locator(".ent-rs-card").getByRole("button", { name: "看完整报告" })).toBeVisible();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await expect(框.getByLabel("公司名称")).toHaveValue("");
+      await 框.getByLabel("公司名称").fill("Lumora Trading GmbH");
+      await 框.getByRole("button", { name: "开始背调" }).click();
+      await expect(page.locator(".ent-rs-card").getByRole("button", { name: "看完整报告" })).toBeVisible({ timeout: 90_000 });
+      const db = 连库();
+      try {
+        expect((await db.customer.findUnique({ where: { id }, select: { school: true } }))?.school).toBe("Lumora Trading GmbH");
+      } finally {
+        await db.$disconnect();
+      }
       return;
     }
     // 右上角「AI」打开右栏（客户说的「右上角点击背调」就是这里）
@@ -331,10 +340,13 @@ test.describe("客户页的背调按钮", () => {
     await 登录(page);
     await page.goto(`/customers/${id}`);
     if (企业版) {
-      // 企业版：卡上就写清补哪样，「开始背调」点不了
-      const 卡 = page.locator(".ent-rs-card");
-      await expect(卡).toContainText("先在档案里补一样，不扣次数");
-      await expect(卡.getByRole("button", { name: "开始背调" })).toBeDisabled();
+      // 企业版：没公司也是弹窗填公司名（必填），取消不写不跑
+      await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await 框.getByRole("button", { name: "开始背调" }).click();
+      await expect(框).toContainText("填上公司名称");
+      await 框.getByRole("button", { name: /取\s*消/ }).click();
+      await expect(框).toBeHidden();
       return;
     }
     // 右上角「AI」打开右栏（客户说的「右上角点击背调」就是这里）

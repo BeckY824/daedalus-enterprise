@@ -3,17 +3,23 @@
 /**
  * 企业版客户详情左栏的「客户背调」卡（2026-11-12）。左栏窄（约 240–300），三种样子：
  *
- *   没背调过   一句说明 +「开始背调」：点了直接跑（点按钮本身就是确认，同记录页按钮 10-16 用户），不经对话、不先开弹框
+ *   没背调过   一句说明 +「开始背调」
  *   进行中     第几步 / 共 6 步、这一步在做什么 + 等待计时（AiWait）；任务挂在 ai-jobs 上（research:<客户>），切走再回来还在。
  *              别人（或我另一个标签页）在跑：写谁在跑，不给再发起（服务端同样按客户锁着，ent-limits.ts）
  *   有结果     真实性灯、相关性分、五项基本信息（国家 / 城市、成立、规模、主营、官网，一行放不下省略号、悬停看全文）、
- *              更新时间和发起人；「看完整报告」开右侧宽抽屉（ResearchCard 整份报告和来源）；「重新背调」先确认一句（占今天 1 次）
+ *              更新时间和发起人；按的公司名和客户资料上的不一样时写「按『X』背调」；「看完整报告」开右侧宽抽屉（ResearchCard 整份报告）
+ *
+ * 发起（11-12 用户：「开始背调，是一定要弹窗的，要用户确定公司名称」）：「开始背调」「重新背调」、抽屉里失败后的「重新背调」
+ * 都先弹同一个框——公司名称必填（客户有就预填、可改）、写今天还剩几次（用完确定键灰掉）。确定后：
+ *   客户原来没有公司名：先把填的写进客户公司字段（patchCustomer，同记录页行内改那条路，权限 / 字段权限闸门照走），写不上不发起；
+ *   客户已有公司名、弹窗里改了：只用于这一次，不改客户资料，服务端存下这次用的公司名（EntCustomerResearch.usage.公司）。
+ * 不再走「名字 + 电话找公司」那一步（找公司 + 背调算两次，11-12 用户定整次只算 1 次）。
  *
  * 结果是服务端跑完自动存的（EntCustomerResearch，lib/research/ent-store.ts），这里只读最新一行。
  * 谁能发起由页面算好传进来（能发起：能编辑这位客户的人，只读 / 只读管理员 / 切换视图都不行），服务端发起时再判一遍
  */
-import { useEffect, useMemo, useState } from "react";
-import { App, Button, Card, Drawer, Grid, Tooltip } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { App, Button, Card, Drawer, Form, Grid, Input, Modal } from "antd";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
@@ -21,13 +27,12 @@ import { useCopy } from "@/lib/clipboard";
 import AiWait from "@/components/AiWait";
 import ResearchCard from "@/components/research/ResearchCard";
 import ResearchRun, { type 背调答案 } from "@/components/research/ResearchRun";
-import ResearchPerson from "@/components/research/ResearchPerson";
 import { 企业客户背调, 背调价目 } from "@/lib/research/actions";
-import { 客户背调对象, 对象说明, type 客户档案 } from "@/lib/research/subject";
+import { patchCustomer } from "../actions";
+import type { 客户档案 } from "@/lib/research/subject";
 import { 报告文本 } from "@/lib/research/report";
 import { 阶段表 } from "@/lib/research/types";
 import type { 背调状态 } from "@/lib/research/state";
-import type { Turn } from "@/lib/home-thread";
 import { dayjs } from "@/lib/utils";
 // 样式（ent-rs-*）在 research.css，跟 ResearchCard 一起进来
 
@@ -50,6 +55,10 @@ export function 当前步(s: 背调状态 | undefined): { 第: number; 名: stri
   return { 第: k + 1, 名: 阶段表[k].label };
 }
 
+const 同名 = (a?: string | null, b?: string | null) => (a ?? "").trim().replace(/\s+/g, " ").toLowerCase() === (b ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+type 弹窗 = { 预填: string; 还剩: number | null; 重新: boolean; 回: HTMLElement | null };
+
 export default function EntResearchCard({
   customerId,
   customerName,
@@ -63,18 +72,20 @@ export default function EntResearchCard({
   能发起: boolean;
 }) {
   const b = useBusiness();
-  const { modal } = App.useApp();
+  const { message } = App.useApp();
   const 拷 = useCopy();
   const 屏 = Grid.useBreakpoint();
   const 键 = `research:${customerId}`;
-  const 找人键 = `${键}:person`;
   const job = useJob<StreamJob<背调答案>>(键);
-  const 找人job = useJob(找人键);
-  const 对象 = useMemo(() => 客户背调对象({ name: customerName, ...档案 }, b.fields.school), [customerName, 档案, b.fields.school]);
+  const 客户公司 = (档案?.company ?? "").trim();
   const [数据, set数据] = useState<卡数据 | null>(null);
   const [抽屉, set抽屉] = useState<null | "报告" | "过程">(null);
-  const [接着, set接着] = useState<Turn["接着"]>();
-  const 跑着 = job?.status === "loading" || 找人job?.status === "loading";
+  const [框, set框] = useState<弹窗 | null>(null);
+  const [提交中, set提交中] = useState(false);
+  const [本次公司, set本次公司] = useState<string>("");
+  const [form] = Form.useForm<{ 公司: string }>();
+  const 回位 = useRef<HTMLElement | null>(null);
+  const 跑着 = job?.status === "loading";
 
   // 上次背调、有没有人在跑：挂上取一次，自己的任务跑完 / 出错再取（跑完服务端已经存好了）
   useEffect(() => {
@@ -92,46 +103,71 @@ export default function EntResearchCard({
     return () => window.clearInterval(id);
   }, [别人在跑, customerId]);
 
-  const 公司 = 接着?.候选.公司 ?? (对象.种类 === "公司" ? 对象.公司 : customerName);
-  const 开跑 = () => {
-    clearJob(键);
-    clearJob(找人键);
-    set接着(undefined);
-    if (对象.种类 === "找人") return set抽屉("过程"); // 没公司：先按名字和电话找公司，在抽屉里点选
-    runStream<背调答案>(键, { mode: "research", company: 公司, customerId }, undefined, { 名: `背调 ${公司}`.slice(0, 18), 去: `/customers/${customerId}` });
-  };
-  const 重新背调 = async () => {
+  /** 开弹窗：先问今天还剩几次（问不到就不写数、不拦），预填客户公司名或上次用的 */
+  const 开框 = async (重新: boolean, 预填 = 客户公司, 回: HTMLElement | null = document.activeElement as HTMLElement | null) => {
+    回位.current = 回;
     const 价 = await 背调价目().catch(() => null);
-    const 剩 = 价 && 价.可用 ? 价.还剩 : null;
-    modal.confirm({
-      title: "重新背调这位客户？",
-      content: `会占今天 1 次背调额度${剩 != null ? `（今天还剩 ${剩} 次）` : ""}，跑完替换卡上的结果，以前的背调还留着。`,
-      okText: "重新背调",
-      cancelText: "算了",
-      okButtonProps: { disabled: 剩 === 0 },
-      onOk: 开跑,
-    });
+    form.setFieldsValue({ 公司: 预填 });
+    set框({ 预填, 还剩: 价 && 价.可用 ? 价.还剩 : null, 重新, 回 });
+  };
+  const 关框 = () => {
+    if (提交中) return;
+    set框(null);
+  };
+  const 交着 = useRef(false);
+  const 确定 = async () => {
+    // 防连点：确定键转圈时再点、回车连按都不再发（state 还没刷新那一下用 ref 挡）
+    if (交着.current || !框) return;
+    let 公司: string;
+    try {
+      公司 = (await form.validateFields()).公司.trim();
+    } catch {
+      return;
+    }
+    交着.current = true;
+    set提交中(true);
+    try {
+      // 客户原来没有公司名：先写进客户资料（同记录页行内改），写不上就不发起
+      if (!客户公司) {
+        const r = await patchCustomer(customerId, "school", 公司).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没写上，稍后再试" }));
+        if (!r.ok) {
+          message.error(`公司名没写进${b.customer}资料，这次没开始背调：${r.error}`);
+          return;
+        }
+      }
+      clearJob(键);
+      set本次公司(公司);
+      runStream<背调答案>(键, { mode: "research", company: 公司, customerId }, undefined, { 名: `背调 ${公司}`.slice(0, 18), 去: `/customers/${customerId}` });
+      set框(null);
+    } finally {
+      交着.current = false;
+      set提交中(false);
+    }
   };
 
   // 卡上摆哪一份：自己刚跑完、服务端没存上（存失败）时用任务里的；否则用存下的最新一行
   const 刚跑的 = job?.status === "done" && !job.value?.answer?.存了 ? job.value?.answer?.research : undefined;
-  const 上次 = 刚跑的 ? { 状态: 刚跑的, at: new Date().toISOString(), 谁: "我", 不完整: !!刚跑的.done?.不完整 } : 数据?.上次 ? { 状态: 数据.上次.状态, at: 数据.上次.at, 谁: 数据.上次.谁, 不完整: !!数据.上次.用量.不完整 } : null;
-  const 出错 = job?.status === "error" && !(job.value?.answer?.research ?? job.value?.research) ? job.error : 找人job?.status === "error" ? 找人job.error : undefined;
-  const 能点 = 能发起 && 对象.种类 !== "不够" && !跑着 && !别人在跑;
-  const 发起说明 = 对象.种类 === "不够" ? 对象.原因 : undefined;
+  const 上次 = 刚跑的
+    ? { 状态: 刚跑的, at: new Date().toISOString(), 谁: "我", 不完整: !!刚跑的.done?.不完整, 公司: 本次公司 || 刚跑的.目标.name }
+    : 数据?.上次
+      ? { 状态: 数据.上次.状态, at: 数据.上次.at, 谁: 数据.上次.谁, 不完整: !!数据.上次.用量.不完整, 公司: 数据.上次.用量.公司 ?? 数据.上次.状态.目标.name }
+      : null;
+  /** 这次按的公司名和客户资料上的不一样（弹窗里改过）：卡和抽屉上说一句 */
+  const 另按 = 上次 && 上次.公司 && !同名(上次.公司, 客户公司) ? 上次.公司 : null;
+  const 出错 = job?.status === "error" && !(job.value?.answer?.research ?? job.value?.research) ? job.error : undefined;
+  const 能点 = 能发起 && !跑着 && !别人在跑;
+  const 用完 = 框?.还剩 === 0;
 
   let 身: React.ReactNode;
   if (跑着) {
     const 步 = 当前步(job?.value?.research ?? job?.value?.answer?.research);
     身 = (
       <div className="ent-rs-run" aria-live="polite">
-        <div className="ent-rs-step">
-          {找人job?.status === "loading" ? "先按名字和电话找公司" : `第 ${步.第} / ${阶段表.length} 步 · ${步.名}`}
-        </div>
-        <AiWait className="ent-rs-wait" 在做={`背调 ${公司}`} 起={(job ?? 找人job)!.startedAt} 慢于秒={90} 附注="可以先离开这页" />
+        <div className="ent-rs-step">{`第 ${步.第} / ${阶段表.length} 步 · ${步.名}`}</div>
+        <AiWait className="ent-rs-wait" 在做={`背调 ${本次公司 || 客户公司 || customerName}`} 起={job!.startedAt} 慢于秒={90} 附注="可以先离开这页" />
         <div className="ent-rs-acts">
           <Button size="small" type="link" onClick={() => set抽屉("过程")}>看过程</Button>
-          {job?.status === "loading" && <Button size="small" type="link" onClick={() => cancelStream(键)}>停下</Button>}
+          <Button size="small" type="link" onClick={() => cancelStream(键)}>停下</Button>
         </div>
       </div>
     );
@@ -163,6 +199,7 @@ export default function EntResearchCard({
           </span>
           {上次.不完整 && <span className="rs-pill rs-pill-part">材料不全</span>}
         </div>
+        {另按 && <div className="ent-rs-as" title={另按}>按「{另按}」背调</div>}
         <dl className="ent-rs-fields">
           {五项.map((f) => {
             const v = s.fields[f.key]?.value;
@@ -180,9 +217,7 @@ export default function EntResearchCard({
         <div className="ent-rs-acts">
           <Button size="small" type="primary" ghost onClick={() => set抽屉("报告")}>看完整报告</Button>
           {能发起 && (
-            <Tooltip title={发起说明}>
-              <Button size="small" disabled={!能点} onClick={() => void 重新背调()}>重新背调</Button>
-            </Tooltip>
+            <Button size="small" disabled={!能点} onClick={(e) => void 开框(true, 客户公司 || 上次.公司 || "", e.currentTarget)}>重新背调</Button>
           )}
         </div>
       </div>
@@ -191,12 +226,10 @@ export default function EntResearchCard({
     身 = (
       <div className="ent-rs-empty">
         <div className="ent-rs-note">
-          {能发起
-            ? 发起说明 ?? `上网查这位${b.customer}的基本面、真实性、相关性和风险，几分钟出一份报告，存在这里。`
-            : "还没有背调记录"}
+          {能发起 ? `上网查这位${b.customer}的基本面、真实性、相关性和风险，几分钟出一份报告，存在这里。` : "还没有背调记录"}
         </div>
         {能发起 && (
-          <Button size="small" type="primary" disabled={!能点} onClick={开跑}>开始背调</Button>
+          <Button size="small" type="primary" disabled={!能点} onClick={(e) => void 开框(false, 客户公司, e.currentTarget)}>开始背调</Button>
         )}
       </div>
     );
@@ -207,42 +240,75 @@ export default function EntResearchCard({
       {出错 && !跑着 && (
         <div className="ent-rs-err" role="alert">
           <span>{出错}</span>
-          <Button size="small" type="link" onClick={() => { clearJob(键); clearJob(找人键); }}>知道了</Button>
+          <Button size="small" type="link" onClick={() => clearJob(键)}>知道了</Button>
         </div>
       )}
       {身}
+      <Modal
+        open={框 !== null}
+        title={框?.重新 ? "重新背调这位客户" : "开始背调"}
+        okText={框?.重新 ? "重新背调" : "开始背调"}
+        cancelText="取消"
+        onOk={() => void 确定()}
+        onCancel={关框}
+        confirmLoading={提交中}
+        okButtonProps={{ disabled: 用完 }}
+        cancelButtonProps={{ disabled: 提交中 }}
+        maskClosable={!提交中}
+        keyboard={!提交中}
+        forceRender
+        // 关了焦点回到点开它的那个按钮（「开始背调」/「重新背调」/ 抽屉里的）
+        afterClose={() => {
+          const 回 = 回位.current;
+          回位.current = null;
+          if (回 && document.contains(回)) 回.focus();
+        }}
+      >
+        <Form form={form} layout="vertical" requiredMark onFinish={() => void 确定()}>
+          <p className="ent-rs-note">
+            背调需要公司名，按它上网查。
+            {客户公司 ? `改了只用于这一次，不改${b.customer}资料。` : `会同时写进这位${b.customer}的「${b.fields.school}」。`}
+          </p>
+          <Form.Item name="公司" label="公司名称" rules={[{ required: true, whitespace: true, message: "填上公司名称" }, { max: 120, message: "最多 120 个字" }]}>
+            <Input autoFocus maxLength={120} placeholder={档案?.website ? `比如官网 ${档案.website} 那家的全称` : "公司全称"} />
+          </Form.Item>
+          <p className="ent-rs-note" role="note">
+            {用完
+              ? "今天的背调次数用完了（每人每天 10 次，客户页和首页合计），明天再来"
+              : `会占今天 1 次背调额度${框?.还剩 != null ? `（今天还剩 ${框.还剩} 次）` : ""}${框?.重新 ? "，跑完替换卡上的结果，以前的背调还留着" : ""}。`}
+          </p>
+        </Form>
+      </Modal>
       <Drawer
         open={抽屉 !== null}
         onClose={() => set抽屉(null)}
-        title={`客户背调 · ${公司}`}
+        title={`客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`}
         /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给；窄屏占满 */
         styles={{ wrapper: { width: 屏.md ? 680 : "100%" } }}
         destroyOnHidden
       >
         {抽屉 === "报告" && 上次 ? (
-          <ResearchCard
-            s={上次.状态}
-            running={false}
-            actions={
-              <div className="rs-actions">
-                <button type="button" className="rs-btn" onClick={() => void 拷(报告文本(上次.状态), "报告已复制")}>复制报告</button>
-              </div>
-            }
-          />
-        ) : 抽屉 === "过程" ? (
-          job || 接着 || 对象.种类 === "公司" ? (
-            <ResearchRun jobKey={键} company={公司} 对象={接着 ? `背调 ${接着.候选.公司} · 联系人 ${customerName}` : 对象.种类 === "公司" ? 对象说明(对象) : undefined} customer={{ id: customerId, name: customerName }} 接着={接着} 直接开跑 任务去={`/customers/${customerId}`} onCancel={() => set抽屉(null)} />
-          ) : 对象.种类 === "找人" ? (
-            <ResearchPerson
-              jobKey={找人键}
-              名={对象.名}
-              电话={对象.电话}
-              直接开跑
-              onPick={(c, runId, 证据, 出现) => set接着({ runId, 人: { 名: 对象.名, 电话: 对象.电话 }, 候选: c, 出现, 证据 })}
-              onCancel={() => set抽屉(null)}
-              任务去={`/customers/${customerId}`}
+          <>
+            {另按 && <p className="ent-rs-as">按「{另按}」背调（{b.customer}资料上是「{客户公司 || "空"}」）</p>}
+            <ResearchCard
+              s={上次.状态}
+              running={false}
+              actions={
+                <div className="rs-actions">
+                  <button type="button" className="rs-btn" onClick={() => void 拷(报告文本(上次.状态), "报告已复制")}>复制报告</button>
+                </div>
+              }
             />
-          ) : null
+          </>
+        ) : 抽屉 === "过程" && job ? (
+          <ResearchRun
+            jobKey={键}
+            company={本次公司 || 客户公司 || customerName}
+            customer={{ id: customerId, name: customerName }}
+            任务去={`/customers/${customerId}`}
+            onCancel={() => set抽屉(null)}
+            on重新背调={能发起 ? () => void 开框(true, 本次公司 || 客户公司, document.activeElement as HTMLElement | null) : undefined}
+          />
         ) : null}
       </Drawer>
     </Card>

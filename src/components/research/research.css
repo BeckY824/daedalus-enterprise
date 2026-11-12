@@ -347,3 +347,5 @@
 .ent-rs-err { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-note); color: var(--danger-text); background: var(--danger-bg); border-radius: var(--r-card); padding: 6px 8px; overflow-wrap: anywhere; }
 .ent-rs-err span { flex: 1; min-width: 0; }
 .ent-rs-err .ant-btn-link { padding: 0; height: auto; }
+.ent-rs-as { margin: 0; font-size: var(--fs-note); color: var(--warning-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ant-drawer .ent-rs-as { white-space: normal; margin-bottom: 8px; }

@@ -30,6 +30,7 @@ const 桩 = vi.hoisted(() => {
     我: { v: { id: "s", name: "销售甲", role: "SALES" } as { id: string; name: string; role: string } },
     记用量: vi.fn(async () => {}),
     跑背调: vi.fn(),
+    找公司: vi.fn(),
   };
 });
 
@@ -45,6 +46,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ brief: "户外照
 vi.mock("@/lib/research/similar", () => ({ 老客户清单: async () => [] }));
 vi.mock("@/lib/llm", () => ({ chatTools: vi.fn(), chatMessagesJSON: vi.fn() }));
 vi.mock("@/lib/research/run", async (原) => ({ ...(await 原<object>()), 跑背调: 桩.跑背调 }));
+vi.mock("@/lib/research/person", async (原) => ({ ...(await 原<object>()), 找公司: 桩.找公司 }));
 
 import { 选通道, 背调有入口, 企业没接AI话 } from "@/lib/research/channel";
 import { 企业通道, 背调停, 企业搜索话 } from "@/lib/research/ent-channel";
@@ -93,6 +95,7 @@ beforeEach(() => {
   桩.库.auditLog.count.mockReset().mockResolvedValue(0);
   桩.库.entCustomerResearch.create.mockReset().mockResolvedValue({ id: "r-1" });
   桩.记用量.mockReset();
+  桩.找公司.mockReset();
   桩.跑背调.mockReset().mockImplementation(async () => ({ ok: true, 状态: 跑完, runId: "run-x", 材料: [] }));
 });
 afterEach(() => {
@@ -363,6 +366,38 @@ describe("背调一次（stream.ts）的闸门", () => {
     expect(await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 超次话(10) });
     expect(await 背调一次({ company: "Lumora Trading GmbH" }, 收().send, new AbortController().signal)).toEqual({ ok: false, error: 超次话(10) });
     expect(桩.跑背调).not.toHaveBeenCalled();
+  });
+
+  it("客户页：按弹窗里人确认的公司名查（客户资料上是别的名字也一样），存下这次用的公司名；客户名当联系人", async () => {
+    const r = await 背调一次({ company: "Lumora Holding AG", customerId: "c1" }, 收().send, new AbortController().signal);
+    expect(r.ok).toBe(true);
+    const 入参 = (桩.跑背调.mock.calls[0] as unknown as [{ 公司: string; 联系人?: string }])[0];
+    expect(入参.公司).toBe("Lumora Holding AG");
+    expect(入参.联系人).toBe("Lumora Trading GmbH"); // 桩里客户名就是原公司名：和这次的不一样，当联系人带上
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    expect(JSON.parse(data.usage).公司).toBe("Lumora Holding AG");
+    expect(桩.库.customer.update).not.toHaveBeenCalled();
+  });
+
+  it("客户资料没有公司、只有人名（原来要先找公司）：企业版按弹窗填的公司直接查，不走找公司", async () => {
+    桩.库.customer.findUnique.mockResolvedValue({ id: "c1", name: "Anna Beispiel", school: null, salesOwnerId: "s", remark: null, phone: "+49 40 0000 0000", extra: null, pool: null });
+    const r = await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
+    expect(r.ok).toBe(true);
+    expect(桩.找公司).not.toHaveBeenCalled();
+    expect(桩.记用量).toHaveBeenCalledTimes(1);
+  });
+
+  it("首页找公司 + 点选接着背调：整次只记 1 次用量（找公司那一下不记）", async () => {
+    桩.找公司.mockResolvedValue({ ok: true, 候选: [], runId: "run-p", 材料: [] });
+    const 找 = await 背调一次({ company: undefined, person: { name: "Anna Beispiel", phone: "+49 40 0000 0000" } }, 收().send, new AbortController().signal);
+    expect(找.ok).toBe(true);
+    expect(桩.记用量).not.toHaveBeenCalled();
+    await 背调一次({ company: "Lumora Trading GmbH" }, 收().send, new AbortController().signal);
+    expect(桩.记用量).toHaveBeenCalledTimes(1);
+    // 不是企业版照旧：找公司也记
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    await 背调一次({ company: undefined, person: { name: "Anna Beispiel", phone: "+49 40 0000 0000" } }, 收().send, new AbortController().signal);
+    expect(桩.记用量).toHaveBeenCalledTimes(2);
   });
 
   it("首页（不带客户）：只查登录 + 次数，不问客户权限、不自动存", async () => {

@@ -99,7 +99,7 @@ async function 找人一次(
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
   const 通道 = await 选通道();
   if (!通道.ok) return { ok: false, error: 通道.error };
-  // 企业版：找公司那一下也占当天的次数（它真去搜了），见 ent-limits.ts
+  // 企业版：今天次数用完的不让找（占着在跑的名额），但找公司本身不记用量——点选候选接着背调那一次才记，整次只算 1 次（11-12 用户）
   const 占 = 企业版() ? await 占一次(user.id) : null;
   if (占 && !占.ok) return { ok: false, error: 占.error };
   try {
@@ -135,7 +135,7 @@ async function 找人跑(
     signal,
   });
   if (!r.ok) return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
-  await recordAiUse(user, "research", `AI 背调·找公司：${名 ? `「${名.slice(0, 40)}」` : ""}${号.号}（搜索 ${状态.usage.searches} 次，认出 ${r.候选.length} 家${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`);
+  if (!企业版()) await recordAiUse(user, "research", `AI 背调·找公司：${名 ? `「${名.slice(0, 40)}」` : ""}${号.号}（搜索 ${状态.usage.searches} 次，认出 ${r.候选.length} 家${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`);
   return { ok: true, answer: { text: 报告文本(状态), records: [], customers: [], proposals: [], research: 状态, runId: r.runId, 材料: r.材料 } };
 }
 
@@ -209,7 +209,14 @@ async function 背调跑(
     });
     if (c) {
       const 对象 = 客户背调对象({ name: c.name, company: c.school, country: c.extra?.country, website: c.extra?.website, phone: c.phone, whatsapp: c.extra?.whatsapp }, b.fields.school);
-      if (对象.种类 === "公司") {
+      if (企业版()) {
+        /*
+          企业版（11-12 用户：「开始背调，是一定要弹窗的，要用户确定公司名称」）：客户页每次都在弹窗里让人确认公司名
+          （EntResearchCard，客户没有公司名的先写进客户资料），按人确认的那个查；客户名和它不一样就当联系人
+        */
+        const 名 = c.name.trim();
+        联系人 = 名 && 名.replace(/\s+/g, " ").toLowerCase() !== 公司.replace(/\s+/g, " ").toLowerCase() ? 名.slice(0, 80) : undefined;
+      } else if (对象.种类 === "公司") {
         公司 = 对象.公司;
         联系人 = 对象.联系人;
       } else if (!收 || 收.候选.公司 !== 公司) {
@@ -277,7 +284,7 @@ async function 背调跑(
   let 存了: 背调回答["存了"];
   if (企业版() && 客户 && r.状态.done) {
     try {
-      const row = await 存企业背调(user, 客户.id, r.状态, 通道.通道.名);
+      const row = await 存企业背调(user, 客户.id, r.状态, 通道.通道.名, 公司);
       存了 = { id: row.id, customerId: 客户.id };
     } catch (e) {
       console.error("[research] 背调存进客户没存上：", e instanceof Error ? e.message : e);

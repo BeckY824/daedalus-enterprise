@@ -46,11 +46,13 @@ export async function 客户背调挡(me: 我, customerId: string): Promise<stri
   return 能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 背调权限话.不能改;
 }
 
-export type 用量摘要 = { searches: number; pages: number; 通道?: string; 不完整?: boolean };
+/** 公司 = 这次按哪个公司名查的（客户页弹窗里人确认的，可能和客户资料上的不一样，卡和报告上据此写「按『X』背调」） */
+export type 用量摘要 = { searches: number; pages: number; 通道?: string; 不完整?: boolean; 公司?: string };
 
 /** 存一次背调（跑完自动存、首页「存进客户」）。只收认得出的状态，报告正文按状态重新生成 */
-export async function 存企业背调(me: 我, customerId: string, 状态: 背调状态, 通道?: string): Promise<{ id: string }> {
-  const 用量: 用量摘要 = { searches: 状态.usage.searches, pages: 状态.usage.pages, ...(通道 ? { 通道 } : {}), ...(状态.done?.不完整 ? { 不完整: true } : {}) };
+export async function 存企业背调(me: 我, customerId: string, 状态: 背调状态, 通道?: string, 公司?: string): Promise<{ id: string }> {
+  const 按 = (公司 ?? 状态.目标.name)?.trim();
+  const 用量: 用量摘要 = { searches: 状态.usage.searches, pages: 状态.usage.pages, ...(通道 ? { 通道 } : {}), ...(状态.done?.不完整 ? { 不完整: true } : {}), ...(按 ? { 公司: 按.slice(0, 120) } : {}) };
   const row = await defaultClient.entCustomerResearch.create({
     data: { customerId, state: JSON.stringify(状态), report: 报告文本(状态), createdById: me.id, createdByName: me.name, usage: JSON.stringify(用量) },
     select: { id: true },
