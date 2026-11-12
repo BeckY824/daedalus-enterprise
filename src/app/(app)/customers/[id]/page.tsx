@@ -25,6 +25,8 @@ import { 只读客户, 只读话, 组员的客户 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请 } from "@/lib/enterprise/permissions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -256,6 +258,8 @@ export default async function CustomerDetailPage({
       })() : undefined}
       只能看的格={await 只能看的格P}
       管理员只读={企 && 只读角色(me, await 权限组织())}
+      // 企业版客户背调卡（11-12）：能编辑这位客户的人才摆发起按钮；只读 / 只读管理员 / 切换视图只看历史。服务端发起时再判一遍（ent-store.ts 客户背调挡）
+      企业背调={企 ? { 能发起: !只读 && !(await 正在切换视图()) && 能发起客户背调(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, await 权限组织()) } : undefined}
       能领={!企 || 能新建和领取(me, await 权限组织())}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
