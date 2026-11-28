@@ -458,6 +458,17 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     expect(出).toContain("2015-2024");
   });
 
+  it("r8：Telephone / Telefon / 联系人 恢复能认；8 位连写真号（词后只有空格 冒号 点 # No. 号码）收，夹别的词不收", async () => {
+    const { 串换尾号 } = await import("@/lib/research/full-text-mask");
+    expect(串换尾号("Telephone: 02158881234")).toBe("Telephone: 尾号 1234");
+    expect(串换尾号("Telefon: 02158881234")).toBe("Telefon: 尾号 1234");
+    expect(串换尾号("联系人：02158881234")).toBe("联系人：尾号 1234");
+    expect(收号码(["Telephone: 2123 4567", "Telephone 2123 4567", "Telefon: 2123 4567", "联系人：5888 1234"])).toEqual(["21234567", "58881234"]);
+    for (const 句 of ["联系人更新于 20241201", "联系人 王总 2024", "Telegram 12345678", "recall 1234567", "Phone sales 12345678 units"]) expect(收号码([句])).toEqual([]);
+    for (const [句, 号] of [["电话 58881234", "58881234"], ["联系电话58881234", "58881234"], ["联系方式：58881234", "58881234"], ["phone:58881234 (总机)", "58881234"], ["Tel: 21234567", "21234567"], ["Tel 91234567", "91234567"], ["Phone No. 21234567", "21234567"]]) expect(收号码([句])).toEqual([号]);
+    expect(收号码(["电话 公司总机 12345678", "Tel sales 12345678", "Phone: sales 12345678"])).toEqual([]);
+  });
+
   it("校真实性：只替换 phone / person 项里的号码；工商号、税号、日期原样保留", () => {
     const 项 = (key: string, 事实: string) => ({ key, 灯: "green", 态: "已核", 事实 });
     const 存 = 校真实性({ 项: [项("registry", "库：Lumora，12345678，存续，2015-04-01 成立，邮编 20095"), 项("vat", "DE123456789：有效"), 项("phone", "+49 40 1234 5678：德国固话"), 项("person", "号码 +49 170 9876 5432 对不上")], 总灯: "green", 总字: "x" } as never);
