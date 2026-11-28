@@ -354,7 +354,8 @@ export function 能放回客户公海(me: 谁, c: { salesOwnerId: string | null;
 
 /** 放回公海：能转让的才能放回（负责人本人、直属一级上级、条线总管理、系统管理员） */
 export function 能放回公海(me: 谁, p: 权限项目, org: 组织 | null): boolean {
-  return !p.pooledAt && 能转让项目(me, p, org);
+  // 待分配占位人不能转让 / 改负责人（29M），但放回公海口径没挡、放回即清待分配标记（P-转-21、#218），保持 29M 前：按没占位判
+  return !p.pooledAt && 能转让项目(me, { ...p, awaitAssignAt: null }, org);
 }
 
 /** 分配线索（A7）：市场管理、销售管理、总管理；设了「只看某人」的不行（11-03） */

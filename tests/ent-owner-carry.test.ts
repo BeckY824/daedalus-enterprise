@@ -2678,7 +2678,11 @@ describe("待分配：暂不分配不标（P-转-03、X-90）；凡换负责人�
     const p = await 项目(c, 甲.id, { awaitAssignAt: 时刻, phase: "线索" });
     expect(await 以(甲, () => 改项目({ id: 甲.id, role: 甲.role }, p, { remark: "改个备注" }))).toMatchObject({ ok: true });
     expect((await 项目of(p)).awaitAssignAt).not.toBeNull();
-    expect(await 以(甲, () => 改项目({ id: 甲.id, role: 甲.role }, p, { ownerId: 乙.id }))).toMatchObject({ ok: true });
+    // 占位建档人自己改负责人被拒（P-转-21、29M），标记不动；能转让的人（总管理）改才清
+    expect(await 以(甲, () => 改项目({ id: 甲.id, role: 甲.role }, p, { ownerId: 乙.id }))).toMatchObject({ ok: false });
+    expect(await 项目of(p)).toMatchObject({ ownerId: 甲.id });
+    expect((await 项目of(p)).awaitAssignAt).not.toBeNull();
+    expect(await 以(总管, () => 改项目({ id: 总管.id, role: 总管.role }, p, { ownerId: 乙.id }))).toMatchObject({ ok: true });
     expect(await 项目of(p)).toMatchObject({ ownerId: 乙.id, awaitAssignAt: null });
   });
 

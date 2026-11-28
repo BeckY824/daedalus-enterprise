@@ -163,6 +163,8 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
     const 待 = { ownerId: 销售.id, awaitAssignAt: new Date(), pooledAt: null };
     const 正常 = { ownerId: 销售.id, awaitAssignAt: null, pooledAt: null };
     expect(能转让项目(销售, 待, org)).toBe(false);
+    // 放回公海口径没挡占位人（保持 29M 前，放回即清待分配）
+    expect((await import("@/lib/enterprise/permissions")).能放回公海(销售, 待, org)).toBe(true);
     expect(能往项目记沟通(销售, 待, org, null)).toBe(false);
     expect(能转让项目(销售, 正常, org)).toBe(true);
     expect(能往项目记沟通(销售, 正常, org, null)).toBe(true);
