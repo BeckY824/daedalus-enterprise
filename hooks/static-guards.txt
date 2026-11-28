@@ -30,9 +30,13 @@ tests/utc-date-cap.test.ts
 tests/ent-channel-read-no-write.test.ts
 tests/nav-pending-entries.test.ts
 tests/nav-smooth-routes.test.ts
+<<<<<<< HEAD
 tests/history-hide-guard.test.ts
 tests/ent-followup-dup-mark-guard.test.ts
 tests/sql-chunk-guard.test.ts
 tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
+=======
+tests/file-size-cap.test.ts
+>>>>>>> 057b5446c (chore: 大文件行数只减不增 + 新文件 ≤600 行守卫（Z11）)
