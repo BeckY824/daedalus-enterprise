@@ -602,6 +602,8 @@ describe("仅项目联系人（提交 5）", () => {
     const id = await 联系人(c, "乙记贡献的主联系人", { createdById: 乙.id, isPrimary: true });
     await 挂项目(p, id);
     const 行 = await prisma.contact.findUniqueOrThrow({ where: { id } });
+    const 详情 = (await 以(乙, () => 读受限客户详情(乙 as never, c, null)))!;
+    expect(详情.可改联系人.map((x) => x.id)).not.toContain(id);
     const r = await 以(乙, () => 改仅项目联系人Action(id, { name: "乙改主联系人", 版本: 行.updatedAt.toISOString() }));
     expect(r.ok).toBe(false);
     expect((await prisma.contact.findUniqueOrThrow({ where: { id } })).name).toBe("乙记贡献的主联系人");

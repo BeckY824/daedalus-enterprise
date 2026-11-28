@@ -64,7 +64,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true },
     })),
     看全部(() => prisma.contact.findMany({
-      where: { customerId, deletedAt: null, createdById: me.id, id: { in: [...底.自己项目的人] } },
+      where: { customerId, deletedAt: null, isPrimary: false, createdById: me.id, id: { in: [...底.自己项目的人] } },
       orderBy: { createdAt: "asc" },
       select: {
         id: true, name: true, position: true, phone: true, email: true, wechat: true, remark: true, updatedAt: true,
