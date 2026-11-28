@@ -109,7 +109,7 @@ it("重复咨询到期自动落定：默认关，卡上写清关着 / 开着各�
     expect(await 卡.getByRole("switch").getAttribute("aria-checked")).toBe("false");
     await 卡.getByRole("switch").click();
     const 框 = page.getByRole("dialog", { name: "打开「重复咨询到期自动落定」？" });
-    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里等到 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
+    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
     expect(await 调了(page, "设重复咨询自动落定")).toEqual([]);
     await 框.getByRole("button", { name: "确认打开" }).click();
     await expect.poll(() => 调了(page, "设重复咨询自动落定")).toEqual([[true]]);
