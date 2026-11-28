@@ -18,6 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 权限组织 } from "./org";
+import type { 组织 } from "./org-core";
 import { 别线公海客户ids, 别线公海项目ids, 公海无权, 滤掉别线公海项目 } from "./pool-line";
 import { 包含模式, 客户名索引式, 含词 } from "@/lib/search-keyword";
 import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, type 客户行筛 } from "./unified-pool-sql";
@@ -126,7 +127,7 @@ function 项目客户格(露: boolean, p: { customerId: string; channelId: strin
  * 属性、入池方式、三种排序、来源（客户行）每一行都要，照旧全取；这些是算出来的（看名下全部项目的阶段和结局、入池说明的写法），
  * 库里筛不出一样的结果，仍在内存里筛、数、排
  */
-type 全取 = { 客户的项目: boolean; 客户可见: boolean;
+type 全取 = { 组织?: 组织 | null; 客户的项目: boolean; 客户可见: boolean;
   /** 客户行在不在骨架里取：读公海页 没名单时客户行改在库里分页（读客户行一页），骨架只取项目行；渠道名单照旧全取 */
   不取客户?: boolean;
   /** 渠道名单（11-11）：只取挂着这些公海项目的客户 / 这些公海项目（名单的条件，见 读公海页），名单之外的公海行一行不取 */
@@ -230,7 +231,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   }
   // 两句之间这行被别人领走就没有进公海那一行了（11-03 测试 B2-8：整页 500），跳过这行
   // E-494：别线的公海客户不进骨架（不受限的人这里是空的）
-  const 别线客户 = new Set(查到客户.length ? await 别线公海客户ids(me, await 权限组织()) : []);
+  const 别线客户 = new Set(查到客户.length ? await 别线公海客户ids(me, 全取.组织 !== undefined ? 全取.组织 : await 权限组织()) : []);
   const 客户们 = 查到客户.flatMap((c) => { const pool = 池of.get(c.id); return pool && !别线客户.has(c.id) ? [{ ...c, pool }] : []; });
   const 字典 = 字典of(true, 规则.阶段.出口叫法);
   // 不再截（11-14）：框 = 公海全部
@@ -263,7 +264,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   const 回避 = 原负责人回避() && !(await 回避豁免(me));
 
   const 客户行: 公海行[] = 客户们.map((c) => 拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们));
-  const 别线项目 = await 别线公海项目ids(me, await 权限组织(), 项目们.map((p) => p.id));
+  const 别线项目 = await 别线公海项目ids(me, 全取.组织 !== undefined ? 全取.组织 : await 权限组织(), 项目们.map((p) => p.id));
   const 留下的项目 = 项目们.filter((p) => !(回避 && 最近放回.get(p.id)?.fromOwnerId === me.id) && !别线项目.has(p.id));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
@@ -342,7 +343,8 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
  */
 export async function 读公海页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选: { 数号码不全?: boolean } = {}) {
   // E-494：没设业务线的非系统管理员没有公海权限，直接空，不去生成整个公海的排掉名单；系统管理员不看线，下面各处也不会触发整公海重算
-  if (公海无权(me, await 权限组织())) {
+  const 组织 = await 权限组织(); // 本次请求只读一次，下面各处复用
+  if (公海无权(me, 组织)) {
     const { 快捷数, 属性数 } = 筛排([], sp);
     return { 行: [] as 公海行[], 总数: 0, 分项: { 客户: 0, 项目: 0 }, 当前页: 1, 快捷数, 属性数, 截断: false, 库里有: false, ...(选.数号码不全 ? { 号码不全数: 0 } : {}) };
   }
@@ -351,9 +353,9 @@ export async function 读公海页(me: { id: string; name: string; role?: string
   const 候选 = 名单 ? 公海名单候选(名单) : null;
   const 名单条件 = 候选 ? await 公海名单条件(me, 候选) : null;
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
-  if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);
-  const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件 });
-  const 全部行 = await 按名单展开(me, 骨, 名单条件);
+  if (!名单条件) return 读公海页_库里分页(me, 组织, sp, page, pageSize, 选);
+  const 骨 = await 读公海骨架(me, { 组织, 客户的项目: true, 客户可见: true, 只要: 名单条件 });
+  const 全部行 = await 按名单展开(me, 组织, 骨, 名单条件);
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: true });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));
@@ -430,12 +432,12 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
  *   - 两边不相交（客户行的客户在客户公海，项目行的客户不在），数直接相加；行按同一个排序键（时间倒序、同刻比行 id）合起来切这一页：
  *     第 i 位客户行在合起来的第 i + 排在它前面的项目行数 位，所以要切 [起, 起+页大小) 只用取客户行第 起−项目行数 位到 起+页大小 位
  */
-async function 读公海页_库里分页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 选: { 数号码不全?: boolean }) {
+async function 读公海页_库里分页(me: { id: string; name: string; role?: string }, 组织: 组织 | null, sp: 公海筛选, page: number, pageSize: number, 选: { 数号码不全?: boolean }) {
   // 关键词拆成词（23D，同 筛排 的 公海词们）：每个词都要中，各词可中在客户名、简称、编号、项目名不同的格
   const 词们 = 公海词们(sp.keyword);
   const 词 = 词们.length > 0;
   // 项目行（和骨架同一套取法，只是不取客户行；自动回收也在这里先跑）
-  const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true });
+  const 骨 = await 读公海骨架(me, { 组织, 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true });
   const 项目筛 = 筛排(骨.行, sp);
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
@@ -444,7 +446,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
     // 回避的 + E-494 别线的，都从列表和分组数里排掉
-    Promise.all([回避掉的公海客户(), 权限组织().then((org) => 别线公海客户ids(me, org))]).then(([a, b]) => [...new Set([...a, ...b])]),
+    Promise.all([回避掉的公海客户(), 别线公海客户ids(me, 组织)]).then(([a, b]) => [...new Set([...a, ...b])]),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
     词 ? 查客户的项目(框客户).then((们) => {
       const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
@@ -546,9 +548,9 @@ async function 有公海客户(排掉: readonly string[]): Promise<boolean> {
  *     领取 / 分配照旧按客户（customerId），id 带上项目以免撞（c:客户:项目）
  * 名单的项目走带限定的客户端取（可见范围、原负责人回避照旧）；骨架里没有对应行的（框外、刚被领走）不列
  */
-async function 按名单展开(me: { id: string }, 骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
+async function 按名单展开(me: { id: string }, 组织: 组织 | null, 骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
   // E-494：别线公海项目在内存里滤（不拼 NOT IN 名单）
-  const 们 = await 滤掉别线公海项目(me, await 权限组织(), await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } }));
+  const 们 = await 滤掉别线公海项目(me, 组织, await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } }));
   const 项目行of = new Map(骨.行.flatMap((r) => (r.种 === "项目" && r.projectId ? [[r.projectId, r] as const] : [])));
   const 客户行of = new Map(骨.行.flatMap((r) => (r.种 === "客户" ? [[r.customerId, r] as const] : [])));
   const 后售们 = await 后售项目们(们);
