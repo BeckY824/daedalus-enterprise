@@ -71,11 +71,11 @@ export type 用量摘要 = { searches: number; pages: number; 通道?: string; �
 /** 存一次背调（跑完自动存、首页「存进客户」）。只收认得出的状态，报告正文按状态重新生成 */
 export async function 存企业背调(me: 我, customerId: string, 状态原: 背调状态, 通道?: string, 公司?: string): Promise<{ id: string }> {
   // 首页「名字 + 电话找公司」：state 里的完整号码、依据里抄进来的号码落库前统一换尾号（state、report、简版都从这份出）
-  const 状态 = 人号换尾号(状态原);
+  const 状态 = 全文号码换尾号(人号换尾号(状态原));
   const 按 = (公司 ?? 状态.目标.name)?.trim();
   const 用量: 用量摘要 = { searches: 状态.usage.searches, pages: 状态.usage.pages, ...(通道 ? { 通道 } : {}), ...(状态.done?.不完整 ? { 不完整: true } : {}), ...(按 ? { 公司: 按.slice(0, 120) } : {}) };
   const row = await defaultClient.entCustomerResearch.create({
-    data: { customerId, state: JSON.stringify(状态), report: 报告文本(状态), createdById: me.id, createdByName: me.name, usage: JSON.stringify(用量) },
+    data: { customerId, state: JSON.stringify(状态), report: 全文号码换尾号(报告文本(状态)), createdById: me.id, createdByName: me.name, usage: JSON.stringify(用量) },
     select: { id: true },
   });
   return row;
@@ -104,7 +104,32 @@ export async function 最近企业背调(customerId: string): Promise<企业上�
     const 人 = 状态.人;
     状态 = { ...状态, 人: { ...人, 号: { ...人.号, 号: 脱(人.号.号) }, ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? c.依据.replace(号码形, (m) => 脱(m)) : c.依据 })) } : {}) } };
   }
+  // 全文再脱一遍（总结、联系人、事实句、英文开发信、各步结论、风险排查……）：兜修复前存的历史行；复制报告从这份数据出
+  状态 = 全文号码换尾号(状态);
   return { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 };
+}
+
+// 按号码形状判（拿不准的不改）：工商号 / 税号（字母数字混排或 15 位以上整串）、邮编（6 位）、日期、金额都不在这几条形状里
+const 号码们: RegExp[] = [
+  /\+\d{1,3}[\s().-]*\d(?:[\s().-]*\d){6,13}(?!\d)/g, // 带 + 国际区号的长号
+  /(?<![\dA-Za-z])(?:\+?86[\s-]?)?1[3-9]\d(?:[\s-]?\d{4}){2}(?![\dA-Za-z])/g, // 手机（含 86 / +86、空格 / 横线分隔）
+  /(?<![\dA-Za-z-])(?:\(0\d{2,3}\)\s?|0\d{2,3}[-\s])\d{7,8}(?:-\d{1,4})?(?![\dA-Za-z])/g, // 座机：区号 + 号码，中间必有分隔
+  /(?<![\dA-Za-z])[48]00[-\s]?\d{3}[-\s]?\d{4}(?![\dA-Za-z])/g, // 400 / 800
+];
+const 尾 = (m: string) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`;
+function 串换尾号(t: string): string {
+  if (/^https?:\/\/\S+$/.test(t)) return t; // 纯链接不动
+  let r = t;
+  for (const re of 号码们) r = r.replace(re, 尾);
+  return r;
+}
+
+/** 递归：对象 / 数组里所有字符串值（不碰键）按号码形状换「尾号 xxxx」。非字符串原样；返回新对象 */
+export function 全文号码换尾号<T>(v: T): T {
+  if (typeof v === "string") return 串换尾号(v) as T;
+  if (Array.isArray(v)) return v.map((x) => 全文号码换尾号(x)) as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, 全文号码换尾号(x)])) as T;
+  return v;
 }
 
 const 号码形 = /\+?\d[\d\s().-]{5,}\d/g;

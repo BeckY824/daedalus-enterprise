@@ -59,6 +59,7 @@ import { 选通道, 背调有入口, 企业没接AI话 } from "@/lib/research/ch
 import { 企业通道, 背调停, 企业搜索话 } from "@/lib/research/ent-channel";
 import { gpt搜索, 搜索出错, type 搜索服务 } from "@/lib/research/providers";
 import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在跑, 清空背调闸, 北京今天零点, 客户锁超时毫秒, 超次话 } from "@/lib/research/ent-limits";
+import { 报告文本 } from "@/lib/research/report";
 import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话 } from "@/lib/research/ent-store";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -388,6 +389,34 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     expect(读?.状态.人?.号.号).not.toBe("+49 40 1234 5678");
     expect(读?.状态.人?.号.号).toContain("****");
     expect(读?.状态.人?.候选?.[0].依据).not.toContain("40 1234 5678");
+  });
+
+  it("r4：号码散在总结、联系人、事实句、英文信、步骤结论、风险排查里——存档与读出 / 复制文本都没有完整号码；工商号、税号、邮编、日期原样", async () => {
+    const 号们 = ["13812345678", "+86 138 1234 5678", "86-139-8765-4321", "021-61234567", "(010)87654321", "+49 170 9876 5432", "400-820-1234"];
+    const 脏 = {
+      ...跑完,
+      stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `总结：官网写 ${号们[0]}，前台 ${号们[3]}`, thought: `想：${号们[1]}`, tools: [] } },
+      联系人: [{ 名: "王总", 职: "采购", 电话: 号们[2], 依据: `名片 ${号们[4]}` }],
+      开发信: { 主题: "Hello", 正文: `Please call me at ${号们[5]} or ${号们[6]}. Reg 91310000MA1K12345X, VAT DE123456789, zip 200120, since 2015-04-01, amount 13800000000000.` },
+      tags: [{ tone: "risk", level: "mid", text: `风险排查：法人电话 ${号们[0]} 被多家公司使用；注册号 310000000123456` }],
+      approach: [`先打 ${号们[3]}`],
+      真实性: { 项: [{ key: "registry", 灯: "green", 态: "已核", 事实: `库：存续，成立 2015-04-01，邮编 200120，联系 ${号们[1]}` }], 总灯: "green", 总字: "x" },
+    } as never;
+    await 存背调到客户("c1", 脏);
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    const 没号 = (t: string) => { for (const n of 号们) { expect(t).not.toContain(n); const 段 = n.split(/[^\d]+/).filter(Boolean); expect(t).not.toContain(段.slice(-2).join(" ")); expect(t).not.toContain(段.slice(-2).join("-")); } expect(t).not.toMatch(/1[3-9]\d{9}(?!\d)/g); };
+    没号(data.state);
+    没号(data.report);
+    for (const 保 of ["91310000MA1K12345X", "DE123456789", "200120", "2015-04-01", "310000000123456", "13800000000000"]) {
+      expect(data.state).toContain(保);
+      expect(data.report).toContain(保);
+    }
+    expect(data.report).toContain("尾号 5678");
+    桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
+    const 读 = await 最近企业背调("c1");
+    没号(JSON.stringify(读?.状态));
+    没号(报告文本(读!.状态));
+    expect(JSON.stringify(读?.状态)).toContain("91310000MA1K12345X");
   });
 
   it("校真实性：只替换 phone / person 项里的号码；工商号、税号、日期原样保留", () => {
