@@ -344,7 +344,7 @@ describe("⑤ 定时分配到点", () => {
     for (const x of 发出的()) 各人.set(x.收, (各人.get(x.收) ?? 0) + 1);
     expect([...各人.values()].every((n) => n === 1)).toBe(true);
     // 只收待分配提醒的人（能分配、不是录入人）：汇总标题 + 正文列 2 项
-    const 市场发 = 发出的().filter((x) => x.收 === "ou_mkt");
+    const 市场发 = 发出的().filter((x) => x.收 === "ou_up"); // 夹具里能分配的是上级（销售管理）和总管，市场管理不在其内
     expect(市场发).toHaveLength(1);
     expect(市场发[0].标题).toMatch(/^待分配：2 /);
     expect(市场发[0].正文).toContain("1. ");
