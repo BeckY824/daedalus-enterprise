@@ -3,6 +3,7 @@ import { 后售项目们 } from "@/lib/project/after-sale";
 import { 负责人显示名 } from "@/lib/pool";
 import { notFound, redirect } from "next/navigation";
 import { 并入去向, 并入后去处, 并入提示 } from "@/lib/enterprise/customer-merge";
+import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
 import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
@@ -17,6 +18,8 @@ import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表 } from "./project-zone";
 import { 历史变更摘要 } from "./history-data";
 import HistoryChanges from "./HistoryChanges";
+import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
+import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 项目详情字典们 } from "../../projects/[id]/load";
@@ -60,6 +63,7 @@ import { 显示用客户状态 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户三态, 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
+import CustomerStep from "./CustomerStep";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +103,7 @@ export default async function CustomerDetailPage({
         include: 带币种.签约,
       },
       // 企业版联系人的号码几行（定稿 P5 第 24 条）；别的版本这张子表里没有挂联系人的行，带上也是空
-      contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }], include: { contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { kind: true, value: true } } } },
+      contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }], include: { contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, kind: true, value: true } } } },
       tasks: { orderBy: [{ done: "asc" }, { dueAt: "asc" }] },
       plans: { where: { done: false, ...(要看的计划 ? { id: 要看的计划 } : {}) }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }] },
       followUps: { orderBy: followHistoryOrder, take: 只项目 ? 0 : 51, include: followHistoryInclude },
@@ -152,7 +156,7 @@ export default async function CustomerDetailPage({
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
-    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要,
+    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -228,9 +232,17 @@ export default async function CustomerDetailPage({
     aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算
     企 ? 项目区P.then((z) => 历史变更摘要(customer.id, z?.页签们.map((t) => t.id) ?? [])) : null,
+    // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
+    // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
+    企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
   ]);
   const 冷项目 = 三态?.冷 ?? {};
   if (项目区) 项目区.页签们 = 项目区.页签们.map((t) => (冷项目[t.id] != null ? { ...t, 冷天数: 冷项目[t.id] } : t));
+  // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
+  if (项目区?.当前) {
+    const 并 = 项目区.当前.p.已并入 ?? null;
+    项目区.已并入口 = <MergedIntoLine 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+  }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺照旧（同联系人老三格的口径）
   const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
@@ -250,7 +262,8 @@ export default async function CustomerDetailPage({
           birthday: c.birthday,
           hobby: c.hobby,
           address: c.address,
-          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
+          // 带上 id 和 默认（主号，12-15 第三批 B）：「设为主号」按 id 认那一行（号码打了码认不出），主号那一行标「主号」
+          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
         }
       : {}),
   });
@@ -271,6 +284,8 @@ export default async function CustomerDetailPage({
       抬头节点={抬头节点}
       三态条={三态?.条 ?? null}
       // 同号再次录入的醒目条：项目详情顶上那条，客户详情也摆（11-03 B6-9）；只看这页列出来的项目（已滤掉我回避的公海项目）
+      // 「上一条 / 下一条」（E-332）：只有从客户列表点进来时才摆，判定和相邻两位都在 CustomerStep 里（可见范围走列表同一份查询）
+      换人箭头={<CustomerStep customerId={customer.id} />}
       醒目条={只项目 && 项目们?.length ? <SameNumberBanner projectId={项目们.map((p) => p.id)} /> : null}
       // 合并客户第一批（11-25）：三只框（合并客户、和另一位合成、项目换客户）画好递进去；谁能做服务端再判一遍
       合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || ""} /> : null}
@@ -283,6 +298,8 @@ export default async function CustomerDetailPage({
         return { 客户: 管 || 本人, 联系人: 管 || 本人 };
       })() : null}
       并入话={企 && typeof sp.merged === "string" ? await 并入提示(prisma, customer.id, sp.merged) : null}
+      疑似重复数={疑似重复.数}
+      疑似重复只公海={疑似重复.只公海}
       历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[customer.name.trim() || customer.shortName, 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
       sourceLead={sourceLead}
       users={users}

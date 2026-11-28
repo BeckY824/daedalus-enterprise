@@ -33,7 +33,17 @@ const ACTION_LABEL: Record<string, string> = {
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
   invoice: "标已开票", "invoice-undo": "撤回已开票",
+  // 合并客户第二批 2b（11-26）：跨负责人合并申请，两家客户上各一条（lib/enterprise/merge-request.ts）
+  "merge-request": "发合并申请", "merge-approve": "同意合并", "merge-reject": "拒绝合并", "merge-request-withdraw": "撤回合并申请",
+  "merge-request-void": "合并申请失效", "merge-request-done": "合并申请通过",
+  // 疑似重复清单（12-15 第三批 C）：标 / 撤「不是同一个人」，两家客户上各一条（lib/enterprise/dupe-groups.ts）
+  "not-dupe": "标不是同一个人", "not-dupe-undo": "撤销不是同一个人",
 };
+/** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
+const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
+  Project: { merge: "合并项目", "merge-undo": "撤回合并项目" },
+};
+const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
   EntRequiredBlock: "必填拦截记录",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",
@@ -47,6 +57,8 @@ const ENTITY_LABEL: Record<string, string> = {
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
   EntChannelMain: "主渠道", EntDupeHit: "挂靠申请", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
+  // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
+  EntCustomerMerge: "合并台账",
 };
 /** 明细是入库时序列化的 JSON，格式化给人看；万一存了非法内容也不能让页面崩 */
 function safeJson(raw: string | null): string {
@@ -64,6 +76,7 @@ const ACTION_COLOR: Record<string, string> = {
   pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default",
+  "merge-request": "geekblue", "merge-approve": "green", "merge-reject": "warning", "merge-request-withdraw": "default", "merge-request-void": "default", "merge-request-done": "geekblue",
 };
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
@@ -129,7 +142,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                     render: (v: string, r: AuditRow) => (
                       <span className="audit-act">
                         <Tag color={ACTION_COLOR[v] ?? "default"} style={{ margin: 0 }}>
-                          {ACTION_LABEL[v] ?? v}
+                          {动作叫法(v, r.entity)}
                         </Tag>
                         <span className="muted">{r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}</span>
                       </span>

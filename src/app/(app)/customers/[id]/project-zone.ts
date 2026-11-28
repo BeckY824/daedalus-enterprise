@@ -22,12 +22,14 @@ type 列表项目 = { id: string; name: string; phase: string; node: string; res
  * 页面（page.tsx）和「历史变更」弹窗的项目块（history-data.ts 客户页可看项目）都走这里，再各自过 能看的项目
  */
 export async function 客户页项目列表(me: SessionUser, customerId: string) {
-  const 回避 = (await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id);
-  return prisma.project.findMany({
-    where: { customerId, ...(回避.length ? { id: { notIn: 回避 } } : {}) },
+  // F-057：回避名单（退过上千个项目的人）不塞进 notIn（过 SQLite 参数上限 P2029）：先取这位客户的项目（量小），在内存里去掉回避的
+  const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
+  const 行 = await prisma.project.findMany({
+    where: { customerId },
     orderBy: { updatedAt: "desc" },
     select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, updatedAt: true, createdAt: true },
   });
+  return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
 
 /** 列表里哪些项目我能看（同项目详情页那道 能看项目）：项目区页签、「历史变更」项目块同一把尺 */
@@ -35,8 +37,13 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
   if (!ids.length) return new Set();
   const org = await 权限组织();
   // 能看项目 要的列同一份（含待分配本线放开那几格，P-转-42）：少带了这里会把项目页刚放行跳过来的那条筛掉
-  const 行 = await prisma.project.findMany({ where: { id: { in: [...ids] } }, select: { id: true, ...权限项目选 } });
-  return new Set(行.filter((r) => 能看项目(me, 带已加入(r), org)).map((r) => r.id));
+  // 分段查（F-057）：一位客户挂上千个项目时整串 in 过 SQLite 参数上限（限定层还带回避否定条件，Prisma 拆不了批 → P2029）
+  const 能看们 = new Set<string>();
+  for (let i = 0; i < ids.length; i += 400) {
+    const 行 = await prisma.project.findMany({ where: { id: { in: ids.slice(i, i + 400) } }, select: { id: true, ...权限项目选 } });
+    for (const r of 行) if (能看项目(me, 带已加入(r), org)) 能看们.add(r.id);
+  }
+  return 能看们;
 }
 
 /**
@@ -45,7 +52,10 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
  * 仅记录用的（X-147，还停在潜客培育）不算在推，不数
  */
 export function 看不到的在推数(customerId: string, 可看ids: readonly string[]): Promise<number> {
-  return 看全部(() => prisma.project.count({ where: { customerId, ...在推项目条件, deletedAt: null, id: { notIn: [...可看ids] }, NOT: 仅记录用的 } }));
+  // 不把 可看ids 整串放进 notIn（F-057：上千个会过 SQLite 参数上限）：取这位客户名下在推项目的 id，在内存里去掉我看得到的
+  const 可看 = new Set(可看ids);
+  return 看全部(() => prisma.project.findMany({ where: { customerId, ...在推项目条件, deletedAt: null, NOT: 仅记录用的 }, select: { id: true } }))
+    .then((行) => 行.filter((r) => !可看.has(r.id)).length);
 }
 
 /**
