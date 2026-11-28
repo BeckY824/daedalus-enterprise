@@ -21,6 +21,9 @@
  * 口径照旧（没完成、没结束、不在公海、没删、在职），停机期间已经做完的不补。没有水位（头一次扫）= 只看昨天。
  * 有来源没扫成、切换视图里跳过的那一遍不挪水位，下一遍接着补。
  *
+ * 飞书合成（E-496，客户 P-全局-14）：站内逐条照旧；飞书同一人同一轮（一遍扫）只发一条——本人的到期 + 逾期合 1 条，直属上级收的下属逾期另合 1 条
+ * （同一人两种都有 = 两条）；只有 1 条的照旧发原文。照 E-489 的做法：notify 传 不推飞书 + 新记ids，扫完交 推汇总。
+ *
  * 只提醒一次靠 EntNotice 的 (userId, dedupeKey) 唯一键，存在库里，重启不重发；key 带记录 id 和到期日，改了到期日再到期、再逾期可以再提醒。
  * 发之前先查一遍已记的，别让每一遍扫都去撞唯一键。任何一步出错只记日志，从不往外抛。
  */
@@ -29,7 +32,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
 import { getSetting, setSetting } from "@/lib/settings";
-import { notify } from "./notify";
+import { notify, 挂后台推 } from "./notify";
+import { 推通知们, 推汇总 } from "./feishu-push";
+import { 通知文字打码 } from "./notice-mask";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
@@ -49,7 +54,7 @@ export function 过了提醒时刻(现在: Date): boolean {
 }
 
 /** 一条要发的提醒。日 = 它自己的到期日（补停机那几天的逾期时用来分「昨天的」和「补的」） */
-type 条 = { 人们: readonly string[]; kind: string; title: string; body: string; link: string; key: string; 日: string };
+type 条 = { 人们: readonly string[]; kind: string; title: string; body: string; link: string; key: string; 日: string; 名: string; 属主?: string };
 /** 哪几天：今天（到期）一天；逾期平时是昨天一天，停过机是从水位那天到昨天。首日、末日都含 */
 type 日范围 = { 首日: string; 末日: string; 零点: Date; 次日: Date };
 /** 逾期条：还要补上级和负责人名字，先记着负责人 */
@@ -100,6 +105,7 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
 async function 跟进计划们(范围: 日范围): Promise<条[]> {
   return (await 跟进计划行(范围)).map((p) => ({
     人们: [p.ownerId],
+    名: 客户引(p.customer).trim() || p.subject,
     kind: "跟进到期",
     title: `跟进计划今天到期：${p.subject}`,
     body: `客户${客户引(p.customer)}· ${p.method} · 到期日 ${p.日}`,
@@ -113,6 +119,7 @@ async function 逾期跟进计划们(范围: 日范围): Promise<逾期条[]> {
   return (await 跟进计划行(范围)).map((p) => ({
     负责人: p.ownerId,
     人们: [p.ownerId],
+    名: 客户引(p.customer).trim() || p.subject,
     kind: "跟进逾期",
     title: `跟进计划已逾期：${p.subject}`,
     body: `客户${客户引(p.customer)}· ${p.method} · 到期日 ${p.日}`,
@@ -133,6 +140,7 @@ async function 项目下一步行({ 零点, 次日 }: 日范围) {
 async function 项目下一步们(范围: 日范围): Promise<条[]> {
   return (await 项目下一步行(范围)).map((p) => ({
     人们: [p.ownerId],
+    名: p.name,
     kind: "跟进到期",
     title: `项目下一步今天到期：${p.name}`,
     body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
@@ -146,6 +154,7 @@ async function 逾期项目下一步们(范围: 日范围): Promise<逾期条[]>
   return (await 项目下一步行(范围)).map((p) => ({
     负责人: p.ownerId,
     人们: [p.ownerId],
+    名: p.name,
     kind: "跟进逾期",
     title: `项目下一步已逾期：${p.name}`,
     body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
@@ -174,7 +183,7 @@ async function 补上级(们: 逾期条[], 没读成?: () => void): Promise<条[
   }
   return 们.map(({ 负责人, ...t }) => {
     const 名 = 底?.名.get(负责人);
-    return { ...t, 人们: 底 ? 负责人和上级(底.org, 负责人) : t.人们, body: 名 ? `${t.body} · 负责人：${名}` : t.body };
+    return { ...t, 属主: 负责人, 人们: 底 ? 负责人和上级(底.org, 负责人) : t.人们, body: 名 ? `${t.body} · 负责人：${名}` : t.body };
   });
 }
 
@@ -193,6 +202,54 @@ function 逾期首日(今: ReturnType<typeof dayjs>, 水位: string | null): Ret
   if (!上次.isValid() || !上次.isBefore(昨)) return 昨;
   const 最早 = 今.subtract(最多补几天, "day");
   return 上次.isBefore(最早) ? 最早 : 上次;
+}
+
+/** 汇总里最多列几个（最早到期的） */
+export const 汇总列几个 = 5;
+const 汇总名字数 = 30;
+type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string };
+/** 种：本人 = 他自己名下的到期 / 逾期；下属 = 他作为直属上级收到的下属逾期。同一人两种都有就是两条 */
+type 汇总组 = { 人: string; 种: "本人" | "下属"; 条们: 汇总条[] };
+
+function 短名(s: string): string {
+  const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
+  return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
+}
+
+/** 汇总飞书的标题和正文（纯函数，测试直接比）。列最早到期的 汇总列几个 个 */
+export function 到期汇总文(种: "本人" | "下属", 条们: readonly 汇总条[]): { 标题: string; 正文: string } {
+  const N = 条们.length;
+  const 早们 = [...条们].sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : a.名 < b.名 ? -1 : a.名 > b.名 ? 1 : 0)).slice(0, 汇总列几个);
+  const 列 = [
+    `最早到期的 ${早们.length} 个：`,
+    ...早们.map((x, i) => `${i + 1}. ${短名(x.名)}（到期日 ${x.日}）`),
+    ...(N > 早们.length ? [`等 ${N} 条`] : []),
+  ];
+  if (种 === "下属") {
+    const 人数 = new Set(条们.map((x) => x.属主)).size;
+    return {
+      标题: `下属 ${N} 条跟进已逾期`,
+      正文: [`你的下属有 ${N} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列, "站内通知里可逐条查看是谁的。"].join("\n"),
+    };
+  }
+  const 到 = 条们.filter((x) => x.到期).length;
+  const 逾 = N - 到;
+  const 头 = 到 && 逾 ? `今天有 ${到} 条跟进到期、${逾} 条已逾期。` : 到 ? `今天有 ${到} 条跟进到期。` : `你有 ${逾} 条跟进已逾期、还没完成。`;
+  return {
+    标题: 到 && 逾 ? `今天 ${N} 条跟进到期 / 逾期` : 到 ? `今天 ${N} 条跟进到期` : `${N} 条跟进已逾期`,
+    正文: [头, ...列, "点开站内通知逐条处理。"].join("\n"),
+  };
+}
+
+/** 一位一种的飞书：1 条照旧发那条单条原文，多条合成 1 条。从不抛，站内早已记好 */
+function 发汇总(组: 汇总组): void {
+  try {
+    if (组.条们.length === 1) return 挂后台推(推通知们([组.条们[0].rowId]));
+    const { 标题, 正文 } = 到期汇总文(组.种, 组.条们);
+    挂后台推(推汇总(组.人, 组.条们.map((x) => x.rowId), { 标题, 正文, 链接: 组.种 === "本人" ? "/follow-ups/plans" : null }));
+  } catch (e) {
+    console.error(`[到期提醒] 给 ${组.人} 的${组.种}汇总飞书没发出，站内通知照旧在`, e);
+  }
 }
 
 async function 扫(现在: Date): Promise<到期提醒明细> {
@@ -234,12 +291,23 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     const 在职 = new Set(在职们.map((u) => u.id));
     const 记过 = new Set(记过们.map((r) => `${r.userId}\n${r.dedupeKey}`));
 
+    // E-496：站内照旧逐条记；飞书不在这里逐条发，按人合成（本人一条「到期 / 逾期」、上级收下属的一条「下属逾期」），整遍扫完再发
+    const 汇 = new Map<string, 汇总组>();
     for (const t of 条们) {
       const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`));
-      if (!没记过.length) continue;
-      const 数 = await notify(没记过, { kind: t.kind, title: t.title, body: t.body, link: t.link, key: t.key });
-      明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
+      for (const u of 没记过) {
+        const ids: string[] = [];
+        const 数 = await notify([u], { kind: t.kind, title: t.title, body: t.body, link: t.link, key: t.key, 不推飞书: true, 新记ids: ids });
+        if (!数) continue;
+        明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
+        if (!ids[0]) continue;
+        const 种 = t.属主 && t.属主 !== u ? "下属" : "本人";
+        const 组 = 汇.get(`${种}\n${u}`) ?? { 人: u, 种, 条们: [] };
+        组.条们.push({ rowId: ids[0], 名: t.名, 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u });
+        汇.set(`${种}\n${u}`, 组);
+      }
     }
+    for (const 组 of 汇.values()) 发汇总(组);
   }
   // 扫成了才挪水位：一天只写一次
   if (!有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);
