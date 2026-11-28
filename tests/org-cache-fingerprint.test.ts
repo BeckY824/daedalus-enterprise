@@ -6,7 +6,9 @@
  * - 同样的写由另一个进程做（子进程 node:sqlite 直接写库文件，本进程的客户端不知情）也下一次就变
  * - 拿不到库指纹：不跨请求记，每次现读（权限不能晚几秒）
  * - 读失败不记；同时来的几次读共用一次
- * - 「当前用户」那一句不在缓存里：停用的人下一次读用户行就看得到（这里钉 读组织 不发 User 之外的会话用户那句——只数 findMany 的条数）
+ * - 条目最长活 120 秒（指纹不变也强制现读）；测试环境缓存出的共用对象深冻结，原地改会抛错
+ * 「当前用户」那一句（getSessionUser）不走这个缓存，本文件不涉及。
+ * vitest.config 默认 CRM_CROSS_REQ_CACHE=0，本文件 beforeAll 里打开
  * 用拷出来的一份库（绝对路径、WAL），不碰共用的测试库。
  * 基准：F2_BENCH=1 时打印改前改后同一段（读 N 次组织 + 市场成员）的 SQL 句数和耗时
  */
@@ -52,7 +54,7 @@ import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 市场部门key, 市场成员key } from "@/lib/enterprise/market";
 import { 回收站副手键 } from "@/lib/enterprise/org-core";
 import { 规则 } from "@/lib/enterprise/rules-table";
-import { 忘掉跨请求记住的, 跨请求记住 } from "@/lib/request-memo";
+import { 忘掉跨请求记住的, 跨请求记住, 跨请求最长毫秒 } from "@/lib/request-memo";
 
 const 原环境 = { ...process.env };
 let 老板 = "", 小王 = "", 小李 = "", 部门A = "", 部门B = "";
@@ -81,6 +83,7 @@ beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
   delete process.env.MULTI_TENANT;
+  delete process.env.CRM_CROSS_REQ_CACHE;
   for (const t of ["Setting", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe('DELETE FROM "User" WHERE email LIKE \'oc-%\'');
   await raw.$queryRawUnsafe("PRAGMA journal_mode = WAL");
@@ -103,7 +106,7 @@ afterAll(async () => {
   await 关读通道();
   await raw.$disconnect();
   process.env.DATABASE_URL = 临时.原连接串;
-  for (const k of ["CRM_ENTERPRISE", "DESKTOP_LOCAL", "MULTI_TENANT"]) {
+  for (const k of ["CRM_ENTERPRISE", "DESKTOP_LOCAL", "MULTI_TENANT", "CRM_CROSS_REQ_CACHE"]) {
     if (原环境[k] === undefined) delete process.env[k];
     else process.env[k] = 原环境[k];
   }
@@ -215,7 +218,7 @@ describe("另一个进程写库文件，本进程下一次读就变（靠库指�
 });
 
 describe("拿不到库指纹：不跨请求记，每次现读", () => {
-  it("托管版（multiTenant）与相对路径库：读几次发几轮", async () => {
+  it("相对路径库：读几次发几轮", async () => {
     const 原 = process.env.DATABASE_URL;
     try {
       process.env.DATABASE_URL = "file:./relative.db"; // 相对路径 → 指纹 null
@@ -229,6 +232,79 @@ describe("拿不到库指纹：不跨请求记，每次现读", () => {
     } finally {
       process.env.DATABASE_URL = 原;
     }
+  });
+
+  it("托管版（MULTI_TENANT=1）：不缓存，读几次发几轮", async () => {
+    try {
+      process.env.MULTI_TENANT = "1";
+      let 读了 = 0;
+      const 读 = async () => ++读了;
+      await 跨请求记住("t-托管", 读);
+      await 跨请求记住("t-托管", 读);
+      await 跨请求记住("t-托管", 读);
+      expect(读了).toBe(3);
+    } finally {
+      delete process.env.MULTI_TENANT;
+    }
+  });
+
+  it("CRM_CROSS_REQ_CACHE=0：不缓存，读几次发几轮；去掉开关又缓存", async () => {
+    try {
+      process.env.CRM_CROSS_REQ_CACHE = "0";
+      expect(库指纹()).not.toBeNull(); // 指纹本身是有的，是开关关的
+      let 读了 = 0;
+      const 读 = async () => ++读了;
+      await 跨请求记住("t-关", 读);
+      await 跨请求记住("t-关", 读);
+      await 跨请求记住("t-关", 读);
+      expect(读了).toBe(3);
+    } finally {
+      delete process.env.CRM_CROSS_REQ_CACHE;
+    }
+    let 次 = 0;
+    await 跨请求记住("t-开", async () => ++次);
+    await 跨请求记住("t-开", async () => ++次);
+    expect(次).toBe(1);
+  });
+});
+
+describe("时限兜底与共用对象防改", () => {
+  it("指纹没变也只记 120 秒：到时强制现读", async () => {
+    const 起 = Date.now();
+    const spy = vi.spyOn(Date, "now");
+    try {
+      spy.mockReturnValue(起);
+      let 读了 = 0;
+      const 读 = async () => ++读了;
+      await 跨请求记住("t-时限", 读);
+      spy.mockReturnValue(起 + 跨请求最长毫秒 - 1);
+      await 跨请求记住("t-时限", 读);
+      expect(读了).toBe(1);
+      spy.mockReturnValue(起 + 跨请求最长毫秒);
+      await 跨请求记住("t-时限", 读);
+      expect(读了).toBe(2);
+      await 跨请求记住("t-时限", 读); // 刷新后又记 120 秒
+      expect(读了).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("缓存出的组织是共用的同一份，测试环境下原地改会抛错", async () => {
+    const a = await 读组织();
+    const b = await 读组织();
+    expect(b).toBe(a);
+    expect(Object.isFrozen(a)).toBe(true);
+    expect(() => a.成员.set("x", {} as never)).toThrow();
+    expect(() => a.成员.clear()).toThrow();
+    expect(() => {
+      (a as unknown as Record<string, unknown>).线索分配开着 = true;
+    }).toThrow();
+    const 人 = a.成员.values().next().value;
+    expect(() => {
+      (人 as unknown as { bizRole: string }).bizRole = "x";
+    }).toThrow();
+    expect(a.成员.size).toBeGreaterThan(0);
   });
 });
 

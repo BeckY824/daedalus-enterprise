@@ -44,18 +44,46 @@ export function 忘掉请求内记住的(): void {
  * - CRM_CROSS_REQ_CACHE=0 一键关（线上出怪事时的开关；测试里换了库连接串、指纹对不上的用例也用它）；
  * - 先取指纹再读：读的过程中有人提交，存下的是旧指纹，下一次一比就重读；
  * - 同时来的几次读共用同一次；读失败不记；
- * - 记的是同一份对象，调用方别改它。
+ * - 记的是同一份对象，调用方别改它（测试环境（NODE_ENV=test）下深冻结，原地改会抛错；生产不冻结）；
+ * - 条目最长活 120 秒：到时不管指纹变没变都强制现读（指纹读错文件、卡住不变时的兜底，最坏几分钟而不是直到重启）；
+ * - key 只许固定的几个（现在只有「组织」「市场成员设置」），不能带用户 / 参数，表没有条数上限。
  */
-const 全局 = globalThis as unknown as { __跨请求记住?: Map<string, 条> };
+const 全局 = globalThis as unknown as { __跨请求记住?: Map<string, 条 & { 时刻: number }> };
+/** 条目最长存活（毫秒）：指纹卡住不变时的兜底 */
+export const 跨请求最长毫秒 = 120_000;
+
+/** 测试环境：把共用对象深冻结，Map / Set 的改动方法换成抛错，原地改会立刻红（生产不付这个代价） */
+function 深冻结<T>(值: T, 见过 = new WeakSet<object>()): T {
+  if (值 === null || typeof 值 !== "object" || 见过.has(值 as object)) return 值;
+  见过.add(值 as object);
+  const 抛 = () => {
+    throw new TypeError("跨请求记住的共用对象不许原地改");
+  };
+  if (值 instanceof Map) {
+    for (const [k, v] of 值) {
+      深冻结(k, 见过);
+      深冻结(v, 见过);
+    }
+    Object.assign(值, { set: 抛, delete: 抛, clear: 抛 });
+  } else if (值 instanceof Set) {
+    for (const v of 值) 深冻结(v, 见过);
+    Object.assign(值, { add: 抛, delete: 抛, clear: 抛 });
+  } else if (!(值 instanceof Date)) {
+    for (const v of Object.values(值 as object)) 深冻结(v, 见过);
+  }
+  return Object.freeze(值);
+}
 
 export function 跨请求记住<T>(key: string, 读: () => Promise<T>): Promise<T> {
   const 指纹 = process.env.CRM_CROSS_REQ_CACHE === "0" ? null : 现指纹();
   if (指纹 === null) return 读();
   const 表 = (全局.__跨请求记住 ??= new Map());
   const 有 = 表.get(key);
-  if (有 && 有.指纹 === 指纹) return 有.值 as Promise<T>;
-  const 值 = 读();
-  表.set(key, { 指纹, 值 });
+  const 现在 = Date.now();
+  if (有 && 有.指纹 === 指纹 && 现在 - 有.时刻 < 跨请求最长毫秒) return 有.值 as Promise<T>;
+  const 原 = 读();
+  const 值 = process.env.NODE_ENV === "test" ? 原.then((v) => 深冻结(v)) : 原;
+  表.set(key, { 指纹, 值, 时刻: 现在 });
   值.catch(() => {
     if (表.get(key)?.值 === 值) 表.delete(key);
   });
