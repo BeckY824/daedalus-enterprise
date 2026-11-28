@@ -112,9 +112,14 @@ export async function 看得到的非公海数(): Promise<number> {
   return 全部 - 公海;
 }
 
-/** 不限定的人看得到的客户总数（= prisma.customer.count()）：不分人，键只带 企业版 / 看不看已删；按库指纹跨进程缓存（pool-count-cache.ts，PR-E） */
-export function 全库客户数(): Promise<number> {
-  return 缓存分组数("客户数:全库", [企业版(), 在看已删()], () => prisma.customer.count());
+/**
+ * 不限定的人看得到的客户总数（= prisma.customer.count()）：键 = 企业版 / 看不看已删 + 这个人读客户时限定层并进去的整句条件（同 限定的不在公海数）；
+ * 按库指纹跨进程缓存（pool-count-cache.ts，PR-E）。读的我 为空不等于不加条件：规则关着、设了业务角色的人有原负责人回避时，限定层仍给 count 加回避那段，
+ * 键不带条件就会把 N−k 给没回避的人（审查 d992fea0 必改 1）；不回避的人条件为空，大家照样共用一份
+ */
+export async function 全库客户数(): Promise<number> {
+  const 条件 = await 客户读条件(defaultClient);
+  return 缓存分组数("客户数:全库", [企业版(), 在看已删(), 条件], () => prisma.customer.count());
 }
 
 /** 名下这一路（不在公海）几位：走负责人索引，只碰自己那几千行 */

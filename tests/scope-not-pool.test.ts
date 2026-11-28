@@ -261,6 +261,31 @@ describe("不在公海的客户查询去掉「OR 在公海」：改前改后逐�
     await 全对拍();
   });
 
+  it("全库客户数的缓存键带回避条件：规则关着，有回避 / 没回避的身份交替调，各自 = 各自的 Prisma 现数", async () => {
+    await 开规则(false);
+    await 设组员(0);
+    测试里开公海分组缓存(true);
+    try {
+      const 序 = [回避人, 系管, 回避人, 总管, 多回避, 系管, 回避人, 总管];
+      let 有差 = false;
+      for (const 谁 of 序) {
+        忘掉企业版范围();
+        await 以谁的身份(谁, async () => {
+          const 现 = await db.customer.count();
+          const 非公海现 = await db.customer.count({ where: { pool: { is: null } } });
+          expect({ 谁, 客户数: await 看得到的客户数() }).toEqual({ 谁, 客户数: 现 });
+          expect({ 谁, 非公海: await 看得到的非公海数() }).toEqual({ 谁, 非公海: 非公海现 });
+        });
+      }
+      // 确有差别（不然测不出串数）：回避人的现数比总管少
+      const 数 = async (谁: string) => { 忘掉企业版范围(); return 以谁的身份(谁, () => db.customer.count()); };
+      有差 = (await 数(回避人)) < (await 数(总管));
+      expect(有差).toBe(true);
+    } finally {
+      测试里开公海分组缓存(false);
+    }
+  });
+
   it("下拉值、公海跟进数开着缓存（第三轮 11-14）：每个身份拿到的都是自己范围的；写过库就作废", async () => {
     await 开规则(true);
     await 设组员(4);
