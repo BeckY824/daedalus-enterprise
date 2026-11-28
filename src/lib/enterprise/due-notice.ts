@@ -38,7 +38,7 @@ import { 通知文字打码 } from "./notice-mask";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
-import { 客户引, 显名列 } from "./customer-title";
+import { 客户引, 全称或显名, 显名列 } from "./customer-title";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 
 export const 提醒时刻 = { 时: 9, 分: 0 } as const;
@@ -105,7 +105,7 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
 async function 跟进计划们(范围: 日范围): Promise<条[]> {
   return (await 跟进计划行(范围)).map((p) => ({
     人们: [p.ownerId],
-    名: 客户引(p.customer).trim() || p.subject,
+    名: 全称或显名(p.customer),
     kind: "跟进到期",
     title: `跟进计划今天到期：${p.subject}`,
     body: `客户${客户引(p.customer)}· ${p.method} · 到期日 ${p.日}`,
@@ -119,7 +119,7 @@ async function 逾期跟进计划们(范围: 日范围): Promise<逾期条[]> {
   return (await 跟进计划行(范围)).map((p) => ({
     负责人: p.ownerId,
     人们: [p.ownerId],
-    名: 客户引(p.customer).trim() || p.subject,
+    名: 全称或显名(p.customer),
     kind: "跟进逾期",
     title: `跟进计划已逾期：${p.subject}`,
     body: `客户${客户引(p.customer)}· ${p.method} · 到期日 ${p.日}`,
@@ -204,51 +204,64 @@ function 逾期首日(今: ReturnType<typeof dayjs>, 水位: string | null): Ret
   return 上次.isBefore(最早) ? 最早 : 上次;
 }
 
-/** 汇总里最多列几个（最早到期的） */
+/** 汇总里最多列几个（最早到期的；同一客户只列一次） */
 export const 汇总列几个 = 5;
 const 汇总名字数 = 30;
 type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string };
-/** 种：本人 = 他自己名下的到期 / 逾期；下属 = 他作为直属上级收到的下属逾期。同一人两种都有就是两条 */
-type 汇总组 = { 人: string; 种: "本人" | "下属"; 条们: 汇总条[] };
+/** 一个人一轮 = 一条飞书：本人 = 他自己名下的到期 / 逾期；下属 = 他作为直属上级收到的下属逾期。两段都有就分两段写在同一条里 */
+type 汇总组 = { 人: string; 本人: 汇总条[]; 下属: 汇总条[] };
 
 function 短名(s: string): string {
   const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
   return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
 }
 
-/** 汇总飞书的标题和正文（纯函数，测试直接比）。列最早到期的 汇总列几个 个 */
-export function 到期汇总文(种: "本人" | "下属", 条们: readonly 汇总条[]): { 标题: string; 正文: string } {
-  const N = 条们.length;
-  const 早们 = [...条们].sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : a.名 < b.名 ? -1 : a.名 > b.名 ? 1 : 0)).slice(0, 汇总列几个);
-  const 列 = [
-    `最早到期的 ${早们.length} 个：`,
-    ...早们.map((x, i) => `${i + 1}. ${短名(x.名)}（到期日 ${x.日}）`),
-    ...(N > 早们.length ? [`等 ${N} 条`] : []),
-  ];
-  if (种 === "下属") {
-    const 人数 = new Set(条们.map((x) => x.属主)).size;
-    return {
-      标题: `下属 ${N} 条跟进已逾期`,
-      正文: [`你的下属有 ${N} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列, "站内通知里可逐条查看是谁的。"].join("\n"),
-    };
+/** 一段的列表：同一客户只列一次（取最早到期那条），按到期日最早的 汇总列几个 个；「等 N 条」照总条数 */
+function 列段(条们: readonly 汇总条[]): string[] {
+  const 早 = new Map<string, 汇总条>();
+  for (const x of 条们) {
+    const k = 短名(x.名);
+    const 旧 = 早.get(k);
+    if (!旧 || x.日 < 旧.日) 早.set(k, x);
   }
-  const 到 = 条们.filter((x) => x.到期).length;
-  const 逾 = N - 到;
-  const 头 = 到 && 逾 ? `今天有 ${到} 条跟进到期、${逾} 条已逾期。` : 到 ? `今天有 ${到} 条跟进到期。` : `你有 ${逾} 条跟进已逾期、还没完成。`;
-  return {
-    标题: 到 && 逾 ? `今天 ${N} 条跟进到期 / 逾期` : 到 ? `今天 ${N} 条跟进到期` : `${N} 条跟进已逾期`,
-    正文: [头, ...列, "点开站内通知逐条处理。"].join("\n"),
-  };
+  const 们 = [...早.entries()].sort((a, b) => (a[1].日 < b[1].日 ? -1 : a[1].日 > b[1].日 ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 汇总列几个);
+  return [
+    `最早到期的 ${们.length} 个：`,
+    ...们.map(([名, x], i) => `${i + 1}. ${名}（到期日 ${x.日}）`),
+    ...(早.size > 们.length ? [`等 ${条们.length} 条`] : []),
+  ];
 }
 
-/** 一位一种的飞书：1 条照旧发那条单条原文，多条合成 1 条。从不抛，站内早已记好 */
+/** 汇总飞书的标题和正文（纯函数，测试直接比）。只有一种时只出那一段；两种都有分两段 */
+export function 到期汇总文(本人: readonly 汇总条[], 下属: readonly 汇总条[] = []): { 标题: string; 正文: string } {
+  const 段们: string[][] = [];
+  const 标题们: string[] = [];
+  if (本人.length) {
+    const N = 本人.length;
+    const 到 = 本人.filter((x) => x.到期).length;
+    const 逾 = N - 到;
+    const 头 = 到 && 逾 ? `今天有 ${到} 条跟进到期、${逾} 条已逾期。` : 到 ? `今天有 ${到} 条跟进到期。` : `你有 ${逾} 条跟进已逾期、还没完成。`;
+    段们.push([头, ...列段(本人)]);
+    标题们.push(到 && 逾 ? `今天 ${N} 条跟进到期 / 逾期` : 到 ? `今天 ${N} 条跟进到期` : `${N} 条跟进已逾期`);
+  }
+  if (下属.length) {
+    const M = 下属.length;
+    const 人数 = new Set(下属.map((x) => x.属主)).size;
+    段们.push([`你的下属有 ${M} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列段(下属)]);
+    标题们.push(本人.length ? `下属 ${M} 条已逾期` : `下属 ${M} 条跟进已逾期`);
+  }
+  return { 标题: 标题们.join("，"), 正文: [...段们.map((x) => x.join("\n")), "点开站内通知逐条处理（下属的可看到是谁的）。"].join("\n\n") };
+}
+
+/** 一个人一轮的飞书：总共 1 条照旧发那条单条原文，多条合成 1 条（本人 + 下属分两段）。从不抛，站内早已记好 */
 function 发汇总(组: 汇总组): void {
   try {
-    if (组.条们.length === 1) return 挂后台推(推通知们([组.条们[0].rowId]));
-    const { 标题, 正文 } = 到期汇总文(组.种, 组.条们);
-    挂后台推(推汇总(组.人, 组.条们.map((x) => x.rowId), { 标题, 正文, 链接: 组.种 === "本人" ? "/follow-ups/plans" : null }));
+    const 全 = [...组.本人, ...组.下属];
+    if (全.length === 1) return 挂后台推(推通知们([全[0].rowId]));
+    const { 标题, 正文 } = 到期汇总文(组.本人, 组.下属);
+    挂后台推(推汇总(组.人, 全.map((x) => x.rowId), { 标题, 正文, 链接: "/follow-ups/plans" }, "跟进逾期"));
   } catch (e) {
-    console.error(`[到期提醒] 给 ${组.人} 的${组.种}汇总飞书没发出，站内通知照旧在`, e);
+    console.error(`[到期提醒] 给 ${组.人} 的汇总飞书没发出，站内通知照旧在`, e);
   }
 }
 
@@ -302,9 +315,9 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
         明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
         if (!ids[0]) continue;
         const 种 = t.属主 && t.属主 !== u ? "下属" : "本人";
-        const 组 = 汇.get(`${种}\n${u}`) ?? { 人: u, 种, 条们: [] };
-        组.条们.push({ rowId: ids[0], 名: t.名, 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u });
-        汇.set(`${种}\n${u}`, 组);
+        const 组 = 汇.get(u) ?? { 人: u, 本人: [], 下属: [] };
+        组[种].push({ rowId: ids[0], 名: t.名, 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u });
+        汇.set(u, 组);
       }
     }
     for (const 组 of 汇.values()) 发汇总(组);

@@ -34,7 +34,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 到期提醒扫一遍, 钟上到期提醒, 忘掉到期提醒节流, 过了提醒时刻, 到期汇总文 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 
 /** 北京时间的一个瞬间 */
@@ -660,7 +660,7 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
     expect(飞.find((m) => m.receive_id === "ou_jia")!.content).toContain("3 条跟进已逾期");
   });
 
-  it("同一人既有自己的又收下属的：两条（本人一条、上级一条）", async () => {
+  it("同一人既有自己的又收下属的：合成 1 条、分两段（本人一段、下属一段）", async () => {
     await 开飞书();
     await 上级是(乙);
     await 昨天计划({ subject: "下属1" });
@@ -670,9 +670,83 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
     await 到期提醒扫一遍(今早);
     await 等通知推完();
     const 给乙 = 发出的().filter((m) => m.receive_id === "ou_yi");
-    expect(给乙).toHaveLength(2);
-    expect(给乙.some((m) => m.content.includes("下属 2 条跟进已逾期"))).toBe(true);
-    expect(给乙.some((m) => m.content.includes("今天 2 条跟进到期"))).toBe(true);
+    expect(给乙).toHaveLength(1);
+    expect(给乙[0].content).toContain("今天 2 条跟进到期");
+    expect(给乙[0].content).toContain("下属 2 条已逾期");
+    expect(给乙[0].content).toContain("你的下属有 2 条跟进已逾期");
+    expect(给乙[0].content).toContain("今天有 2 条跟进到期");
+    expect((await 通知们()).filter((n) => n.userId === 乙)).toHaveLength(4);
+  });
+
+  it("汇总一律带完整链接 /follow-ups/plans（本人、下属都带）", async () => {
+    await 开飞书();
+    await 上级是(乙);
+    await 昨天计划({ subject: "a" });
+    await 昨天计划({ subject: "b" });
+    await 到期提醒扫一遍(今早);
+    await 等通知推完();
+    const 飞 = 发出的();
+    expect(飞).toHaveLength(2);
+    for (const m of 飞) expect(m.content).toContain("https://crm.example.test/follow-ups/plans");
+  });
+
+  it("合成模式同一天重扫：飞书仍只 1 条，站内行数不变", async () => {
+    await 开飞书();
+    await 计划({ subject: "a" });
+    await 计划({ subject: "b" });
+    await 到期提醒扫一遍(今早);
+    await 等通知推完();
+    忘掉到期提醒节流();
+    expect(await 到期提醒扫一遍(今早)).toBe(0);
+    await 等通知推完();
+    expect(发出的()).toHaveLength(1);
+    expect(await 通知们()).toHaveLength(2);
+  });
+
+  it("飞书发失败：这一组的行都记「失败」，站内一行不少", async () => {
+    await 开飞书();
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("tenant_access_token") ? 回({ code: 0, tenant_access_token: "tok", expire: 7200 }) : 回({ code: 99991, msg: "boom" }),
+    );
+    await 计划({ subject: "a" });
+    await 计划({ subject: "b" });
+    await 计划({ subject: "c" });
+    await 到期提醒扫一遍(今早);
+    await 等通知推完();
+    const 行们 = await 通知们();
+    expect(行们).toHaveLength(3);
+    expect(行们.every((n) => n.feishuStatus === "失败")).toBe(true);
+  });
+
+  it("汇总在队列里按「跟进逾期」的先后（2）排：同一轮超时未跟进先出、到期汇总后出", async () => {
+    await 开飞书();
+    const 记: { 收件人: string; 先后: number }[] = [];
+    const 队 = 换推送队列({ 每秒: 100, 同人间隔毫秒: 300, 记: (x) => 记.push({ 收件人: x.收件人, 先后: x.先后 }) });
+    // 先占住 ou_jia 的同人间隔，让后面两条都排着
+    void 队.入队([{ 收件人: "ou_jia", 先后: 0, 跑: async () => {}, 过期: async () => {} }]);
+    await 计划({ subject: "a" });
+    await 计划({ subject: "b" });
+    await 到期提醒扫一遍(今早);
+    await vi.waitFor(() => expect(队.排着).toBeGreaterThanOrEqual(1));
+    const 超时 = await prisma.entNotice.create({ data: { userId: 甲, kind: "超时未跟进", title: "超时", body: "", dedupeKey: "ot1" } });
+    void 推通知们([超时.id]);
+    await vi.waitFor(() => expect(队.排着).toBe(2));
+    await 等通知推完();
+    await 等推送队列空();
+    expect(记.map((x) => x.先后)).toEqual([0, 0, 2]);
+  });
+
+  it("同一客户多条只列一次，计数照总条数；名字不带「」", () => {
+    const 条们 = [
+      { rowId: "1", 名: "甲客户", 日: "2026-11-03", 到期: false, 属主: "u" },
+      { rowId: "2", 名: "甲客户", 日: "2026-11-01", 到期: false, 属主: "u" },
+      { rowId: "3", 名: "乙客户", 日: "2026-11-02", 到期: false, 属主: "u" },
+    ];
+    const { 标题, 正文 } = 到期汇总文(条们);
+    expect(标题).toBe("3 条跟进已逾期");
+    expect(正文.match(/^\d+\. /gm)).toHaveLength(2);
+    expect(正文).toContain("1. 甲客户（到期日 2026-11-01）");
+    expect(正文).not.toContain("「");
   });
 
   it("队列里不再有逐条：多条时发出的飞书消息数 = 人数 × 种数，站内一行不少", async () => {
@@ -686,7 +760,7 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
 
   it("汇总文：超过 5 条列最早 5 个并写「等 N 条」；名字打码", () => {
     const 条们 = Array.from({ length: 7 }, (_, i) => ({ rowId: `r${i}`, 名: i === 0 ? "客户 13812345678" : `客户${i}`, 日: `2026-11-0${i + 1}`, 到期: i > 4, 属主: "u" }));
-    const { 标题, 正文 } = 到期汇总文("本人", 条们);
+    const { 标题, 正文 } = 到期汇总文(条们);
     expect(标题).toBe("今天 7 条跟进到期 / 逾期");
     expect(正文).toContain("等 7 条");
     expect(正文).not.toContain("13812345678");
