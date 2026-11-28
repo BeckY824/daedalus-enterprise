@@ -19,8 +19,9 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 设公海业务线 } from "@/app/(app)/customers/pool-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 领公海项目准备 } from "@/lib/project/db";
-import { 未定线, 公海线of, 公海客户线们, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
-import { 公海按线拦, 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 未定线, 公海线of, 公海客户线们, 公海判不出的, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
+import { 公海按线拦, 公海别线的, 公海详情态of } from "@/lib/enterprise/pool-line-guard";
+import { 全局搜索 } from "@/app/(app)/global-search";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 客户页签数 } from "@/lib/pool-db";
@@ -332,4 +333,68 @@ describe("计数同一个可见范围", () => {
     expect(await 页(内贸销售)).toBe(0);
     expect(await 页(外贸销售)).toBe(n);
   }, 60_000);
+});
+
+describe("E-494 2b：详情页只读 / 设线入口 / 全局搜索 / 缓存补缺", () => {
+  const 池项目 = async (国: string | null, 名?: string) => {
+    序号 += 1;
+    const c = await prisma.customer.create({ data: { name: 名 ?? `客${序号}`, phone: `136${String(序号).padStart(8, "0")}`, salesOwnerId: await 无负责人占位Id(prisma), addrCountry: 国 } });
+    return prisma.project.create({ data: { name: 名 ? `${名}项目` : `池项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), addrCountry: 国 } });
+  };
+  it("详情态：本线可操作；别线 / 判不出对业务员只读；系统管理员照常、判不出的给设线；没设线的人全只读", async () => {
+    const 内 = await 公海客户({ 国: "中国", 省: "浙江省" });
+    const 外 = await 公海客户({ 国: "美国" });
+    const 无 = await 公海客户({});
+    const 态 = async (u: 人, id: string) => 公海详情态of(prisma, u, await 权限组织(), { 客户: [id] });
+    expect(await 态(内贸销售, 内.id)).toEqual({ 只读: false, 判不出: false, 能设线: false });
+    expect(await 态(内贸销售, 外.id)).toEqual({ 只读: true, 判不出: false, 能设线: false });
+    expect(await 态(内贸销售, 无.id)).toEqual({ 只读: true, 判不出: true, 能设线: false });
+    expect(await 态(内贸销管, 外.id)).toMatchObject({ 只读: true });
+    expect(await 态(系统管理员, 外.id)).toEqual({ 只读: false, 判不出: false, 能设线: true });
+    expect(await 态(系统管理员, 无.id)).toEqual({ 只读: false, 判不出: true, 能设线: true });
+    expect(await 态(没线销售, 内.id)).toMatchObject({ 只读: true });
+  });
+  it("项目详情态同一把尺；公海判不出的只认判不出的", async () => {
+    const 外 = await 池项目("美国");
+    const 无 = await 池项目(null);
+    const 态 = async (u: 人, id: string) => 公海详情态of(prisma, u, await 权限组织(), { 项目: [id] });
+    expect(await 态(内贸销售, 外.id)).toMatchObject({ 只读: true, 判不出: false });
+    expect(await 态(外贸销售, 外.id)).toMatchObject({ 只读: false });
+    expect(await 态(内贸销售, 无.id)).toMatchObject({ 只读: true, 判不出: true });
+    expect(await 态(系统管理员, 无.id)).toMatchObject({ 只读: false, 判不出: true, 能设线: true });
+    const 未 = await 公海判不出的(prisma, { 项目: [外.id, 无.id] });
+    expect([...未.项目]).toEqual([无.id]);
+  });
+  it("系统管理员设线后详情态跟着变（判不出 → 本线）", async () => {
+    const 无 = await 池项目(null);
+    expect(await 以(系统管理员, () => 设公海业务线([], [无.id], "外贸"))).toMatchObject({ ok: true, 项目: 1 });
+    忘掉公海线缓存();
+    expect(await 公海详情态of(prisma, 外贸销售, await 权限组织(), { 项目: [无.id] })).toEqual({ 只读: false, 判不出: false, 能设线: false });
+    expect(await 公海详情态of(prisma, 内贸销售, await 权限组织(), { 项目: [无.id] })).toMatchObject({ 只读: true, 判不出: false });
+  });
+  it("全局搜索：别线公海的客户 / 项目只露名字（附注不给），本线、不在公海的照旧", async () => {
+    const 外 = await 公海客户({ 国: "美国" });
+    await prisma.customer.update({ where: { id: 外.id }, data: { name: "查重甲公司", school: "某某大学" } });
+    const 内 = await 公海客户({ 国: "中国", 省: "浙江省" });
+    await prisma.customer.update({ where: { id: 内.id }, data: { name: "查重乙公司", school: "某某大学" } });
+    const r = await 以(内贸销售, () => 全局搜索("查重"));
+    const 甲 = r.客户.find((x) => x.name.includes("查重甲"));
+    const 乙 = r.客户.find((x) => x.name.includes("查重乙"));
+    expect(甲?.附注).toContain("别的业务线");
+    expect(乙?.附注).toBe("某某大学");
+    expect((await 以(系统管理员, () => 全局搜索("查重"))).客户.find((x) => x.name.includes("查重甲"))?.附注).toBe("某某大学");
+    expect((await 以(没线销售, () => 全局搜索("查重"))).客户.find((x) => x.name.includes("查重乙"))?.附注).toContain("别的业务线");
+  });
+  it("S3：缓存里缺的项目当场算线（20 秒内新进公海的别线项目也滤掉）", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const 老 = await 池项目("中国");
+      忘掉公海线缓存();
+      const 组织 = await 权限组织();
+      expect((await 滤掉别线公海项目(内贸销售, 组织, [老])).length).toBe(1);
+      const 新 = await 池项目("美国");
+      expect((await 滤掉别线公海项目(内贸销售, 组织, [老, 新])).map((x) => x.id)).toEqual([老.id]);
+      expect((await 滤掉别线公海项目(外贸销售, 组织, [老, 新])).map((x) => x.id)).toEqual([新.id]);
+    } finally { vi.unstubAllEnvs(); vi.stubEnv("CRM_ENTERPRISE", "1"); }
+  });
 });

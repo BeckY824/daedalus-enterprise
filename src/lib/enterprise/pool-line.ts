@@ -253,7 +253,18 @@ export async function 滤掉别线公海项目<T extends { id: string }>(me: 谁
   if (不看线(范)) return [...行];
   if (范.无权 || !行.length) return [];
   const 表 = await 整个公海项目线们();
-  return 行.filter((r) => { const l = 表.get(r.id); return !l || 行可见(范, l); });
+  // S3：缓存里缺的（20 秒内新进公海的）当场算线再补，别线新入公海的不多露那 20 秒；量通常很小
+  const 缺 = 行.filter((r) => !表.has(r.id)).map((r) => r.id);
+  const 补 = 缺.length ? await 公海项目线们(prisma, 缺) : new Map<string, 公海线>();
+  return 行.filter((r) => { const l = 表.get(r.id) ?? 补.get(r.id); return !l || 行可见(范, l); });
+}
+
+/** 这批里判不出内贸 / 外贸的客户、项目 id（系统管理员设线的入口：没人领得了、要醒目提示） */
+export async function 公海判不出的(db: 库, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<{ 客户: Set<string>; 项目: Set<string> }> {
+  const 客户ids = [...new Set(ids.客户 ?? [])];
+  const 项目ids = [...new Set(ids.项目 ?? [])];
+  const [客户表, 项目表] = await Promise.all([客户ids.length ? 公海客户线们(db, 客户ids, true) : new Map<string, 公海线>(), 项目ids.length ? 公海项目线们(db, 项目ids) : new Map<string, 公海线>()]);
+  return { 客户: new Set(客户ids.filter((id) => 客户表.get(id) === 未定线)), 项目: new Set(项目ids.filter((id) => 项目表.get(id) === 未定线)) };
 }
 
 /** 领取在服务端挡：这批里有别线的回一句话（整批不领，同公海操作），全是本线（或不限线）回 null */

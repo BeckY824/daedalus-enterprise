@@ -31,6 +31,7 @@ import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
+import { 公海详情态of } from "@/lib/enterprise/pool-line-guard";
 import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
@@ -284,6 +285,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 叫 = (uid: string | null) => (uid ? 人名显示(uid, 名, { 不在: "已不在的成员" }) : null);
   // 企业版「非原负责人均可领取」：原负责人看得到领取按钮、灰着（pool-rules.ts）
   const 原负责人领不回 = 公海 && me.id === 上一任 && 拦原负责人();
+  // E-494 2b：别线的、判不出的公海项目只读（不摆领取）；系统管理员照常，判不出的给设线入口
+  const 公海线 = 企业 && 公海 ? await 公海详情态of(prisma, me, org, { 项目: [p.id] }) : null;
+  const 线上不给领 = !!(公海线 && (公海线.只读 || 公海线.判不出));
 
   // 企业版超时回收：线索 / 商机阶段记沟通要填下一步时间；算出哪天会自动回公海（和 lib/project/db.ts 公海超时收回 同一个起点）
   // 仅记录用的不回收时不强制（X-147 待定 6）
@@ -502,9 +506,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     能改组员: 能改组员(me, p, org),
     // 原负责人领不回（企业版按 pool-rules.ts，别的版本本来就不能自己领回）；企业版按钮灰着摆、别的版本照旧不摆
     // 没设业务角色、只读管理员（11-03 D3-7 ④）：「领取」整个不摆，灰的也不摆
-    能领取: 公海 && 能领 && (企业 ? !原负责人领不回 && !p.result && !拦单独领项目() && !拦客户公海里的项目(!!p.customer.pool) : me.id !== 上一任),
+    公海线,
+    能领取: 公海 && 能领 && !线上不给领 && (企业 ? !原负责人领不回 && !p.result && !拦单独领项目() && !拦客户公海里的项目(!!p.customer.pool) : me.id !== 上一任),
     // 项目不能单独领（10-31 晚定）：按钮灰着、说去领客户
-    领取不给: !能领 ? null : 原负责人领不回 ? 原负责人不能领回提示 : 公海 && 企业 && p.result ? `这个项目已经结束（${p.result}），不能单独领取` : 公海 && 拦单独领项目() ? 项目不能单独领提示 : 公海 && 拦客户公海里的项目(!!p.customer.pool) ? 客户在公海项目不单领提示 : null,
+    领取不给: !能领 || 线上不给领 ? null : 原负责人领不回 ? 原负责人不能领回提示 : 公海 && 企业 && p.result ? `这个项目已经结束（${p.result}），不能单独领取` : 公海 && 拦单独领项目() ? 项目不能单独领提示 : 公海 && 拦客户公海里的项目(!!p.customer.pool) ? 客户在公海项目不单领提示 : null,
     进公海: 最近放回 ? { 方式: 认放回(最近放回.reason), 谁: 叫(最近放回.userId)! } : null,
     // 最近一次是不是我放回的：公海提示条只对放回的那位说「是你放回去的」，别人（如看别人退回的管理员）不说。
     // 最近放回认的是不限条数的放回留痕；系统超时收回的操作人是「系统」，不算我；没留痕的老数据按原负责人认

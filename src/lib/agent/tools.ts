@@ -824,7 +824,7 @@ export const TOOLS: Tool[] = [
       */
       // 仅记录用的（X-147，还停在潜客培育）同样照列、不计入（不进统计 = 历史分析 + 仅记录用）
       const 计数where = 并条件(where, 不进统计);
-      const [total, 各阶段, 回填数, rows] = await Promise.all([
+      const [total, 各阶段, 回填数, rows0] = await Promise.all([
         prisma.project.count({ where: 计数where }),
         prisma.project.groupBy({ by: ["phase"], where: 计数where, _count: { _all: true } }),
         prisma.project.count({ where: 并条件(where, { OR: [历史分析的, 仅记录用的] }) }),
@@ -836,6 +836,14 @@ export const TOOLS: Tool[] = [
           },
         }),
       ]);
+      // E-494 2b：公海里别的业务线的项目（和没设线的人看的公海）不列，免得首页 AI 把别线公海项目的节点、金额、负责人露出来；总数按库里数（带关键词的下面按剔过的重算）
+      const rows = 企业版() && rows0.some((p) => p.pooledAt)
+        ? await (async () => {
+          const [{ 滤掉别线公海项目 }, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
+          const 留 = new Set((await 滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), rows0.filter((p) => p.pooledAt))).map((p) => p.id));
+          return rows0.filter((p) => !p.pooledAt || 留.has(p.id));
+        })()
+        : rows0;
       const [人, 可见, 后售们] = await Promise.all([
         prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),
         看得到的客户(rows.map((p) => p.customerId)),

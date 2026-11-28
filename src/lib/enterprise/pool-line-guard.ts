@@ -13,7 +13,7 @@ import { prisma } from "../prisma";
 import type { 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
 import type { 业务线 } from "@/lib/sync/dept-policy";
-import { 公海看领范围, 公海客户线们, 公海项目线们, 行可领, 未定线 } from "./pool-line";
+import { 公海看领范围, 公海客户线们, 公海项目线们, 公海判不出的, 行可领, 未定线 } from "./pool-line";
 import { 看全部 } from "@/lib/team-scope";
 
 import { 客户显名, 显名列 } from "./customer-title";
@@ -75,4 +75,21 @@ export async function 公海按线拦(
   if (范.放行 || (!范.无权 && !范.限)) return null;
   if (范.无权) return `你还没有设业务线，先请系统管理员给你设上业务线，才能${动作}公海的客户和项目`;
   return 别线话(await 公海别线的(db, me, org, ids), 范.限, 动作);
+}
+
+/**
+ * 详情页（客户 / 项目）这行公海行对我是什么态（E-494 2b）：只读 = 别线的、判不出的（系统管理员除外，照常）；
+ * 判不出 = 没人领得了（系统管理员看到醒目设线入口）；能设线 = 系统管理员（企业版按线开着）。不在公海的行不要调。
+ */
+export type 公海详情态 = { 只读: boolean; 判不出: boolean; 能设线: boolean };
+export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<公海详情态> {
+  const 范 = 公海看领范围(me, org);
+  if (范.放行) return { 只读: false, 判不出: false, 能设线: false };
+  if (!范.无权 && !范.限) {
+    const 未 = await 公海判不出的(db, ids);
+    return { 只读: false, 判不出: 未.客户.size + 未.项目.size > 0, 能设线: true };
+  }
+  const 别 = await 公海别线的(db, me, org, ids);
+  const 全 = [...别.客户, ...别.项目];
+  return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false };
 }

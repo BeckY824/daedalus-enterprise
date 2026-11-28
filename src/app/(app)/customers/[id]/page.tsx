@@ -39,7 +39,7 @@ import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 公海别线的, 公海详情态of } from "@/lib/enterprise/pool-line-guard";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
@@ -153,7 +153,7 @@ export default async function CustomerDetailPage({
   const aiP = llmEnabled();
   const [
     号, users, channels, 挂来的, 另挂, 只项目几样,
-    sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 参与项目们, 只读, 客户状态选项,
+    sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 参与项目们, 只读0, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
     三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
@@ -236,6 +236,9 @@ export default async function CustomerDetailPage({
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
   ]);
+  // E-494 2b：别线的、判不出的公海客户只读（无领取、无编辑），系统管理员照常；判不出的给系统管理员醒目的设线入口
+  const 公海态 = 企 && customer.pool ? await 公海详情态of(prisma, me, await 权限组织(), { 客户: [customer.id] }) : null;
+  const 只读 = 只读0 || (公海态?.只读 ? ("全" as const) : false);
   const 冷项目 = 三态?.冷 ?? {};
   if (项目区) 项目区.页签们 = 项目区.页签们.map((t) => (冷项目[t.id] != null ? { ...t, 冷天数: 冷项目[t.id] } : t));
   // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
@@ -330,7 +333,7 @@ export default async function CustomerDetailPage({
       只读={只读}
       只读话={只读 === "全" ? await 只读话(defaultClient) : undefined}
       // 企业版「全」只读：横幅按这位为什么看得到来说（虚线下属 / 下属 / 本线 / 因参与项目 / 判不出说中性的），见 lib/enterprise/readonly-reason.ts
-      只读横幅={企 && 只读 === "全" ? await (async () => {
+      只读横幅={企 && 公海态?.只读 ? { 标题: 公海态.判不出 ? `还没判出内贸 / 外贸的公海${(await getBusiness()).customer} · 只能看` : `别的业务线的公海${(await getBusiness()).customer} · 只能看`, 说明: 公海态.判不出 ? "判不出的公海客户要系统管理员设线之后，对应业务线才能领取。" : "公海里别的业务线的客户，你只能看，不能领取和修改；要领取请找对应业务线的同事。" } : 企 && 只读 === "全" ? await (async () => {
         const org = await 权限组织();
         if (!org) return undefined;
         const 组员 = (await prisma.customer.count({ where: { id: customer.id, ...组员的客户(me.id) } })) > 0;
@@ -347,7 +350,8 @@ export default async function CustomerDetailPage({
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
-      能领={!企 || 能领公海(me, await 权限组织())}
+      能领={(!企 || 能领公海(me, await 权限组织())) && !公海态?.只读 && !公海态?.判不出}
+      公海设线={公海态?.能设线 ? { 判不出: 公海态.判不出 } : undefined}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
       恢复无效={企 && !!customer.pool && !!customer.poolInvalidAt && 能恢复(me, await 权限组织())
         && !(await 公海别线的(prisma, me, await 权限组织(), { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}

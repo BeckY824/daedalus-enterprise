@@ -39,7 +39,7 @@ import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib
 import { 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
-import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
+import { 领取, 分配公海, 撤销公海, 设公海业务线, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
@@ -79,6 +79,10 @@ type Props = {
   能分配: boolean;
   /** 不是我这条业务线的行（「c:客户 id」/「p:项目 id」，P-公海-07）：不摆分配、标无效、恢复；批量里混了服务端整批拦 */
   别线ids?: string[];
+  /** 判不出内贸 / 外贸的行 id（E-494 2b）：没人领得了；系统管理员在这些行上看到醒目的「设线」，别的人只读 */
+  未定ids?: string[];
+  /** 系统管理员：能给判不出的行设业务线（调 设公海业务线） */
+  能设线?: boolean;
   /** 分配给谁（能分配时才有） */
   users: 可选成员[];
   /** 选人框用（P-界面-43）：每位候选的部门（空 = 没分部门）、当前持有 / 上限（上限没开或不限 = null） */
@@ -108,6 +112,8 @@ const 项目不能单独领短说 = "要连客户一起领";
 
 /** 客户池并成一行的里面有别线的项目：勾这一行分配时先不带它们（服务端混了别线的整批拦，P-公海-07） */
 const 别线不分 = "不是你这条业务线的项目，分不了";
+const 别线只看话 = "别的业务线，只能看";
+const 判不出短话 = "判不出内贸 / 外贸，等系统管理员设线";
 
 /** 入池方式下拉里每一项的一行说明（规则 C）：「多次退回」的门槛是常量，跟着改 */
 const 快捷说明: Record<快捷, string> = {
@@ -153,8 +159,12 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 未定ids = [], 能设线 = false, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
   const 别线 = new Set(别线ids);
+  const 未定 = new Set(未定ids);
+  /** 别线的、判不出的：不摆领取（服务端另拦）；系统管理员没有别线，判不出的行摆「设线」 */
+  const 不领 = (r: 公海行) => 别线.has(r.id) || 未定.has(r.id);
+  const [设线中, set设线中] = useState<string | null>(null);
   const router = useRouter();
   /*
     设计语言 G-A：页头计数和持有胶囊、池子行 + 筛选行两行、回收站开关挪到池子行右端、
@@ -270,6 +280,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 领取按钮灰着的原因（规则 A：写在按钮下面）；能领返回 null。持有上限只拦项目（同 领取公海项目），客户行不拦 */
   function 领不了(r: 公海行): string | null {
+    if (别线.has(r.id)) return 未定.has(r.id) ? 判不出短话 : 别线只看话;
+    if (未定.has(r.id)) return 判不出短话;
     if (r.类 === "无效") return 无效原因;
     if (r.原负责人是我) return 原负责人不能领回提示;
     // 项目只能随客户一起领（10-31 晚定，pool-rules.ts）；主管照样能分配
@@ -553,11 +565,31 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     router.refresh();
   }
 
+  /** 系统管理员给判不出的行设线（写客户 + 名下项目的 poolLine；别的进程最长 20 秒后认） */
+  async function 设线(r: 公海行, 线: "内贸" | "外贸") {
+    清行错(r.id);
+    set设线中(r.id);
+    try {
+      const res = await 设公海业务线(r.种 === "客户" ? [r.customerId] : [], r.种 === "项目" && r.projectId ? [r.projectId] : [], 线);
+      if (!res.ok) { set行错((x) => ({ ...x, [r.id]: res.error })); return; }
+      router.refresh();
+    } catch {
+      set行错((x) => ({ ...x, [r.id]: "没设上，请再试一次" }));
+    } finally {
+      set设线中(null);
+    }
+  }
+  const 设线菜单 = (r: 公海行): NonNullable<MenuProps["items"]> => [
+    { key: "设内贸", label: "设为内贸线", onClick: () => void 设线(r, "内贸") },
+    { key: "设外贸", label: "设为外贸线", onClick: () => void 设线(r, "外贸") },
+  ];
+
   /** 行末「⋯」：分配给同事（老板、主管）、标成无效客户。都没有就不放。恢复不进菜单，行上直接放（P-界面-44） */
   function 更多(r: 公海行): MenuProps["items"] {
     const 无效 = r.类 === "无效";
     const items: NonNullable<MenuProps["items"]> = [];
     if (别线.has(r.id)) return items;
+    if (能设线 && 未定.has(r.id)) items.push(...设线菜单(r));
     // P-界面-43：写全「分配给同事」，人多走选人框（不再是二级菜单点人就分）
     if (能分配 && !无效 && 分给谁.length) items.push({ key: "分配", label: "分配给同事", onClick: () => set选人({ 们: [r], 批: false }) });
     if (r.种 === "客户" && !无效 && 能标无效) {
@@ -584,6 +616,12 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           <SaveButton type="default" size="small" className="row-act" aria-label={`恢复 ${行名(r)}`} 已保存="已恢复" 没保存="没恢复上" 做={() => 恢复(r)}>
             恢复
           </SaveButton>
+        ) : 不领(r) ? (
+          能设线 && 未定.has(r.id) ? (
+            <Dropdown trigger={["click"]} menu={{ items: 设线菜单(r), onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
+              <Button className="row-act" type="primary" ghost danger size="small" aria-label={`设业务线 ${行名(r)}`} loading={设线中 === r.id}>设线</Button>
+            </Dropdown>
+          ) : null
         ) : !只读 && 行下确认 ? (
           <Button className="row-act" aria-label={`领取 ${行名(r)}`} aria-expanded={问} data-claim={r.id} disabled={!!因} size="small"
             onClick={(e) => { 清行错(r.id); if (问) set问着(null); else { 键盘开.current = e.detail === 0; set问着(r.id); 数转走(r); } }}>
