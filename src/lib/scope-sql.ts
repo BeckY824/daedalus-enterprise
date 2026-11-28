@@ -83,7 +83,7 @@ export async function 看得到的客户数(): Promise<number> {
   const 范围 = await 看得到的();
   if (!范围) {
     // 不限定的人：一句数完（只走 deletedAt 索引）
-    if (!(await 读的我(defaultClient))) return prisma.customer.count();
+    if (!(await 读的我(defaultClient))) return 全库客户数();
     // 限定了但裸 SQL 接不住的（看得到的() 只对这两种回 null：有市场只读、原负责人回避名单过上限）：照样拆两路（第二轮 11-14）——不在公海的走 Prisma，
     // 限定层见到「不在公海」会去掉「OR 在公海」那支（team-scope 限在非公海）；公海那头 = 公海页签数。原来一句带 OR 整表扫，市场相关的人 50 ms
     // 不在公海的那句（市场相关的人单句 ~29 ms，OR 里带建档人那支、只能顺 deletedAt 索引扫）人人范围不同，按范围短时缓存（第四轮 11-14）：
@@ -108,8 +108,13 @@ export async function 看得到的非公海数(): Promise<number> {
   const 范围 = await 看得到的();
   if (范围) return 名下数(范围.名下);
   if (await 读的我(defaultClient)) return 限定的不在公海数();
-  const [全部, 公海] = await Promise.all([prisma.customer.count(), 看得到的公海数()]);
+  const [全部, 公海] = await Promise.all([全库客户数(), 看得到的公海数()]);
   return 全部 - 公海;
+}
+
+/** 不限定的人看得到的客户总数（= prisma.customer.count()）：不分人，键只带 企业版 / 看不看已删；按库指纹跨进程缓存（pool-count-cache.ts，PR-E） */
+export function 全库客户数(): Promise<number> {
+  return 缓存分组数("客户数:全库", [企业版(), 在看已删()], () => prisma.customer.count());
 }
 
 /** 名下这一路（不在公海）几位：走负责人索引，只碰自己那几千行 */
@@ -133,11 +138,14 @@ async function 限定的不在公海数(): Promise<number> {
  * 原来只数公海表 0.7 ms）：公海总数走主键，回收站那头走 deletedAt 索引（写 > 0 才走，IS NOT NULL 这版 SQLite 不走、整表扫），
  * 只碰回收站里那些行，同样的量一次 2 ms。回收站本来就小，tests/customer-tabs-scope.test.ts 逐个身份对拍
  */
-export async function 未删公海数(): Promise<number> {
-  const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(
-    `SELECT (SELECT COUNT(*) FROM "CustomerPool") - (SELECT COUNT(*) FROM "Customer" c JOIN "CustomerPool" p ON p."customerId" = c.id WHERE c."deletedAt" > 0) AS n`,
-  );
-  return Number(r.n);
+export function 未删公海数(): Promise<number> {
+  // 不分人：按库指纹跨进程缓存（pool-count-cache.ts，PR-E）；公海 / 回收站任何进程写一笔指纹就变
+  return 缓存分组数("客户数:未删公海", [], async () => {
+    const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(
+      `SELECT (SELECT COUNT(*) FROM "CustomerPool") - (SELECT COUNT(*) FROM "Customer" c JOIN "CustomerPool" p ON p."customerId" = c.id WHERE c."deletedAt" > 0) AS n`,
+    );
+    return Number(r.n);
+  });
 }
 
 /**

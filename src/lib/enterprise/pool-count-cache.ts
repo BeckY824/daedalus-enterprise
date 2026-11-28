@@ -7,7 +7,9 @@
  * 键 = 整句 SQL + 全部参数（属性名单、这个人回避掉的客户、来源、号码不全……）原样拼起来：结果只是这几样输入加库里数据的函数，
  * 输入一样的两个人拿到的本来就是同一个数；回避的人「排掉」不同，键就不同，不会拿到按别人范围数出来的数。
  * 陈旧窗口：经限定层（lib/prisma 的 prisma）的任何写、任何 $executeRaw 都把版本号加一，之后的读不再用旧的（team-scope 写了库）；
- * 不经限定层直接写库的（底层客户端、另一个进程）最多晚 存活毫秒 才看到。只缓存数，不缓存行。
+ * 跨进程（PR-E，12-xx）：存下的同时带上库指纹（lib/home-cache 库指纹，-shm 里 WAL 索引头，任何进程、任何脚本、不经限定层的提交都会变），
+ * 读时指纹变了就作废；指纹先取、再查（查的过程中有人提交，存下的是旧指纹，下一次一比就重查）。有指纹时默认存活 30 秒，
+ * 拿不到指纹（相对路径、非 WAL、托管版）时仍只靠时限、默认 3 秒。进程内的 写库版本 照留（交互式事务里写了还没提交，指纹不动）。只缓存数，不缓存行。
  * 同一时刻同样的几句只发一次（正在算的那个 promise 大家一起等）。
  * 多租户（托管版）不缓存：键里没有工作区。测试里默认关（测试常拿底层客户端改数据再读），要测它的用 测试里开公海分组缓存
  *
@@ -15,11 +17,15 @@
  * 设 CRM_POOL_CACHE_STATS=1 时每 30 秒（有变化才）打一行日志。默认关
  */
 import { multiTenant } from "@/lib/tenant/context";
+import { 库指纹 } from "@/lib/home-cache";
 
+/** 拿不到库指纹（相对路径、非 WAL、托管版）时的存活：只靠时限，同改前 */
 const 存活毫秒 = 3000;
+/** 拿得到库指纹时的默认存活：任何进程提交一笔指纹就变、立刻作废，所以可以放长；只在安静时多命中 */
+const 有指纹存活毫秒 = 30_000;
 const 最多几条 = 256;
 
-type 项 = { 到: number; 版本: number; 值: Promise<unknown> };
+type 项 = { 到: number; 版本: number; 指纹: string | null; 值: Promise<unknown> };
 type 统计 = { 命中: number; 未命中: number; 作废: number };
 const g = globalThis as unknown as { __公海分组缓存?: Map<string, 项>; __写库版本?: number; __公海分组缓存测试?: boolean; __公海分组统计?: 统计; __公海分组统计计时?: ReturnType<typeof setInterval> };
 const 表 = () => (g.__公海分组缓存 ??= new Map());
@@ -62,29 +68,31 @@ function 开着(): boolean {
 }
 
 /**
- * 按 SQL + 参数缓存一句只读查询的结果，存活 活多久 毫秒（默认 存活毫秒）、写过库就作废。
+ * 按 SQL + 参数缓存一句只读查询的结果，存活 活多久 毫秒（默认：有库指纹 30 秒、没有 3 秒）、写过库（本进程或别的进程）就作废。
  * 第三轮（11-14）起也给：跟进数公海那一路（scope-sql 公海跟进数，键 = 整句 + 参数）、客户页国家 / grade 下拉（scope-sql 看得到的下拉值，
  * 键 = 列名 + 这个人读客户时限定层并进去的整句条件，活 60 秒）。键要把「结果取决于的全部输入」放进去，不同范围不会拿到同一份
  */
-export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久 = 存活毫秒): Promise<T> {
+export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久?: number): Promise<T> {
   if (!开着()) return 查();
+  const 指纹 = 库指纹();
+  const 寿命 = 活多久 ?? (指纹 === null ? 存活毫秒 : 有指纹存活毫秒);
   const 键 = JSON.stringify([sql, 值]);
   const 现 = Date.now();
   const 版本 = 写库版本();
   const 有 = 表().get(键);
   开统计日志();
-  if (有 && 有.到 > 现 && 有.版本 === 版本) {
+  if (有 && 有.到 > 现 && 有.版本 === 版本 && 有.指纹 === 指纹) {
     计().命中++;
     return 有.值 as Promise<T>;
   }
   if (有 && 有.到 > 现) 计().作废++;
   else 计().未命中++;
   if (表().size >= 最多几条) {
-    for (const [k, v] of 表()) if (v.到 <= 现 || v.版本 !== 版本) 表().delete(k);
+    for (const [k, v] of 表()) if (v.到 <= 现 || v.版本 !== 版本 || v.指纹 !== 指纹) 表().delete(k);
     if (表().size >= 最多几条) 表().clear();
   }
   const p = 查();
-  表().set(键, { 到: 现 + 活多久, 版本, 值: p });
+  表().set(键, { 到: 现 + 寿命, 版本, 指纹, 值: p });
   // 出错的不留：下一次照常重查
   p.catch(() => {
     if (表().get(键)?.值 === p) 表().delete(键);

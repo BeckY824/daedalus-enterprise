@@ -3,7 +3,7 @@
  * 同一句同一组参数几秒内只查一次；参数不同（回避掉的人不同）各算各的；经限定层的任何写都让缓存作废；过了存活时间重查；查出错不留；
  * 交互式事务里写了、提交前别人读到旧数存进缓存的那份，事务结束后作废；命中 / 未命中 / 作废有计数。
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi, onTestFinished } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -100,7 +100,10 @@ describe("公海分组计数短时缓存", () => {
     expect([后.未命中 - 前.未命中, 后.命中 - 前.命中, 后.作废 - 前.作废]).toEqual([1, 1, 1]);
   });
 
-  it("过了存活时间重查；查出错的不留", async () => {
+  it("过了存活时间重查（拿不到库指纹时 3 秒；有指纹 30 秒见 pool-count-cache-fingerprint.test.ts）；查出错的不留", async () => {
+    const 原库 = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = "file:relative.db"; // 相对路径：拿不到指纹，只靠时限
+    onTestFinished(() => { process.env.DATABASE_URL = 原库; });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(Date.UTC(2026, 10, 14, 0, 0, 0)));
     let 次 = 0;
