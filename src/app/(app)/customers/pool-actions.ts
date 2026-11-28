@@ -413,6 +413,8 @@ async function 公海客户出手(
   附?: { 补的方式?: string; 公海项目痕?: string; 然后?: (tx: Prisma.TransactionClient, 出: { 到: 出公海原值[]; 记下: 带走的; 公海项目: string[] }) => Promise<void> },
 ) {
   const 规则 = await 生效组织规则();
+  // E-494 S8（E-503）：领 / 分客户只带领取人本线的公海项目，别线的留在公海；查重领取（附）是市场成员替销售领，照旧整包交出（P-公海-12）。事务里不能再读组织，先判好
+  const 带线 = 企业版() && !附 ? (await import("@/lib/enterprise/pool-line")).领取带线({ id: 操作人 }, await 权限组织(), 给) : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
@@ -440,7 +442,7 @@ async function 公海客户出手(
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
       // 企业版：名下放在项目公海里的项目一起归他（领客户即领项目，pool-link.ts）
-      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null)) : [];
+      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null), 带线) : [];
       return { 到, 数, 记下, 公海项目 };
     });
     const 项目结果 = 项目?.ids.length ? await 在事务里领公海项目们(tx, 项目.me, 项目.ids, 项目.上下文) : null;

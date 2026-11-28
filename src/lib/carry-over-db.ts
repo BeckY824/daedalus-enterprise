@@ -407,15 +407,20 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
  * 每个记一行 pool-claim（同单独领项目）。不在公海里的不碰（那些归谁由 带走一位 管）。
  * 带待办：每个项目进公海时关掉的那批待办照勾重新打开（carry-tasks.ts），几条写进各自那行 pool-claim
  */
-export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null): Promise<string[]> {
+export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 只带线: string | null = null): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
-  const 们 = [];
+  const 们: { id: string; ownerId: string; phase: string; node: string; result: string | null; customerId: string; name: string; pooledAt: Date | null }[] = [];
   for (let i = 0; i < customerIds.length; i += 500) {
     们.push(...(await tx.project.findMany({
       where: { customerId: { in: customerIds.slice(i, i + 500) }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
       select: { id: true, ownerId: true, phase: true, node: true, result: true, customerId: true, name: true, pooledAt: true },
     })));
+  }
+  // E-494 S8（E-503）：领客户只带本线的公海项目，别线、判不出的留在公海，之后由对应线的销售单独领（只读判线，不改数据）
+  if (只带线) {
+    const 本线 = await (await import("@/lib/enterprise/pool-line")).本线公海项目(tx, 们.map((p) => p.id), 只带线);
+    for (let i = 们.length - 1; i >= 0; i--) if (!本线.has(们[i].id)) 们.splice(i, 1);
   }
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);

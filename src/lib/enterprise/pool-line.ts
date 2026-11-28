@@ -170,7 +170,7 @@ export function 整个公海客户线们(): Promise<Map<string, 公海线>> {
 export const 忘掉公海线缓存 = (): void => { 缓存 = null; 项目缓存 = null; };
 
 /** 项目各算哪条线（项目行：项目地址 → 客户地址 → 首次负责人（项目的、客户的）→ 现负责人 → 管理设线） */
-export async function 公海项目线们(db: 库, ids: readonly string[]): Promise<Map<string, 公海线>> {
+export async function 公海项目线们(db: 库, ids: readonly string[], 选项: { 不认客户负责人?: boolean } = {}): Promise<Map<string, 公海线>> {
   const 出 = new Map<string, 公海线>();
   if (!ids.length) return 出;
   const 占位 = new Set(await 占位Id们(db));
@@ -183,9 +183,31 @@ export async function 公海项目线们(db: 库, ids: readonly string[]): Promi
   const 客户首次 = await 客户首次负责人们(db, [...new Set(项目们.map((p) => p.customerId))], 占位, 线表);
   for (const p of 项目们) {
     const 人 = 项首次.get(p.id) ?? 客户首次.get(p.customerId);
-    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? 线表.get(p.customer.salesOwnerId), 管理设线: p.poolLine ?? p.customer.poolLine }));
+    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? (选项.不认客户负责人 ? null : 线表.get(p.customer.salesOwnerId)), 管理设线: p.poolLine ?? p.customer.poolLine }));
   }
   return 出;
+}
+
+/**
+ * 领客户随客户带走公海项目时按哪条线带（E-494 S8，E-503）：领取人本线的才带，别线的、判不出的留在公海。
+ * 领取人的线 = 操作人的范围限（销售、销管、条线总管理 = 自己成员线）；系统管理员不限线，按接手人自己的成员线；都没有 / 不是企业版 / 测试没开按线 = null（不筛，照旧全带）。
+ */
+export function 领取带线(操作人: 谁, org: 组织 | null, 接手人: string): 业务线 | null {
+  const 范 = 公海看领范围(操作人, org);
+  if (范.放行 || !org) return null;
+  if (范.限) return 范.限;
+  if (范.无权) return null;
+  const l = org.成员.get(接手人)?.line;
+  return 是业务线(l) ? l : null;
+}
+
+/**
+ * 这几个公海项目里算 线 的（带走公海项目 筛本线用）。判线按「领之前」的样子：客户这时已改成领取人，不能再拿客户现负责人兜底，不然别线项目全成了领取人的线；
+ * 查不到的（已删）不在表里，原样放行（不改它们原来的带法）。判不出的不带（E-500：判不出的谁都领不了）
+ */
+export async function 本线公海项目(db: 库, ids: readonly string[], 线: string): Promise<Set<string>> {
+  const 表 = await 公海项目线们(db, ids, { 不认客户负责人: true });
+  return new Set(ids.filter((id) => !表.has(id) || 表.get(id) === 线));
 }
 
 /** 公海页：这个人看不到的别线公海客户 id（不受限 = 空） */
