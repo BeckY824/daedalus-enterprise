@@ -17,6 +17,8 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
+import { 权限组织 } from "./org";
+import { 别线公海客户ids, 别线公海项目ids } from "./pool-line";
 import { 包含模式, 客户名索引式, 含词 } from "@/lib/search-keyword";
 import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, type 客户行筛 } from "./unified-pool-sql";
 import { 缓存分组数 } from "./pool-count-cache";
@@ -227,7 +229,9 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
     for (const p of await prisma.customerPool.findMany({ where: { customerId: { in: 没对上.slice(i, i + 一批id数) } }, select: 池要的 })) 池of.set(p.customerId, p);
   }
   // 两句之间这行被别人领走就没有进公海那一行了（11-03 测试 B2-8：整页 500），跳过这行
-  const 客户们 = 查到客户.flatMap((c) => { const pool = 池of.get(c.id); return pool ? [{ ...c, pool }] : []; });
+  // E-494：别线的公海客户不进骨架（不受限的人这里是空的）
+  const 别线客户 = new Set(查到客户.length ? await 别线公海客户ids(me, await 权限组织()) : []);
+  const 客户们 = 查到客户.flatMap((c) => { const pool = 池of.get(c.id); return pool && !别线客户.has(c.id) ? [{ ...c, pool }] : []; });
   const 字典 = 字典of(true, 规则.阶段.出口叫法);
   // 不再截（11-14）：框 = 公海全部
   const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
@@ -259,7 +263,8 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   const 回避 = 原负责人回避() && !(await 回避豁免(me));
 
   const 客户行: 公海行[] = 客户们.map((c) => 拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们));
-  const 留下的项目 = 项目们.filter((p) => !(回避 && 最近放回.get(p.id)?.fromOwnerId === me.id));
+  const 别线项目 = await 别线公海项目ids(me, await 权限组织(), 项目们.map((p) => p.id));
+  const 留下的项目 = 项目们.filter((p) => !(回避 && 最近放回.get(p.id)?.fromOwnerId === me.id) && !别线项目.has(p.id));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
     const 类 = 项目入池类(留痕);
@@ -433,7 +438,8 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const [名单, 排掉, 项目名对上] = await Promise.all([
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
-    回避掉的公海客户(),
+    // 回避的 + E-494 别线的，都从列表和分组数里排掉
+    Promise.all([回避掉的公海客户(), 权限组织().then((org) => 别线公海客户ids(me, org))]).then(([a, b]) => [...new Set([...a, ...b])]),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
     词 ? 查客户的项目(框客户).then((们) => {
       const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);

@@ -54,7 +54,7 @@ async function 造组织() {
   const 销售管理 = await 造人("mgr", { bizRole: "sales_mgr" });
   const 虚线上级 = await 造人("dotted", { bizRole: "sales" });
   const 销售 = await 造人("sales", { bizRole: "sales", managerId: 销售管理.id, dottedManagerId: 虚线上级.id });
-  const 同事 = await 造人("peer", { bizRole: "sales", line: "外贸" });
+  const 同事 = await 造人("peer", { bizRole: "sales", line: "内贸" });
   const 市场管理 = await 造人("market", { bizRole: "marketing_mgr" });
   const 市场成员 = await 造人("market-member", { bizRole: "sales" });
   const 没设角色 = await 造人("none");

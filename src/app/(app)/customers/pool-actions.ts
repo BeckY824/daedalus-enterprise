@@ -33,6 +33,7 @@ import { 在事务里分公海项目们, type 分项目上下文, type 分项目
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 领取按线拦 } from "@/lib/enterprise/pool-line";
 import { 历史负责人, 历史负责人们, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -317,6 +318,11 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   if (企业版() && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: 没业务角色不能领话 };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  // E-494：只能领本业务线的（服务端同一把尺，不只是界面藏按钮）
+  if (企业版()) {
+    const 别线 = await 领取按线拦(prisma, me, await 权限组织(), { 客户: ids });
+    if (别线) return { ok: false, error: 别线 };
+  }
   // 正在移交 / 交接中的不能领（X-38 → P-转-05）：自动回收可能把等确认的客户放进公海，领走了接手人确认时就落空
   const 移交中 = await 移交中不能领(ids, "领");
   if (移交中) return { ok: false, error: 移交中 };

@@ -357,6 +357,11 @@ export async function saveFollowUp(input: FollowUpInput) {
     if (在公海 && 企业版() && 没设业务角色(await 权限组织(), user.id)) return { ok: false as const, error: 没业务角色不能领话 };
     // 角色不领公海的（市管、渠运、项目组员，V3.5.1）同样不记
     if (在公海 && 企业版() && !能领公海(user, await 权限组织())) return { ok: false as const, error: 只读角色(user, await 权限组织()) ? 只读话of(user, await 权限组织()) : 不能领公海话 };
+    // E-494：沟通顺手领取也只限本业务线的
+    if (在公海 && 企业版()) {
+      const 别线 = await (await import("@/lib/enterprise/pool-line")).领取按线拦(prisma, user, await 权限组织(), { 客户: [input.customerId] });
+      if (别线) return { ok: false as const, error: 别线 };
+    }
     /*
       标了无效的（公海回收站，P-公海-09）领不了（M-权限-03）：不顺手领取。真正的沟通（不是待办 / 提醒、不在背调存档那一段）
       挂不上在推项目就整条不存、说先恢复（原来照存一条、领取悄悄没成）；挂上了自己能记的在推项目（同事名下留在原处的那种）照存，

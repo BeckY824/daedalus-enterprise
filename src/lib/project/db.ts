@@ -1153,6 +1153,11 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   if (企业版() && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  // E-494：只能领本业务线的公海项目（单个、批量、详情页、项目菜单都过这一处）
+  if (企业版()) {
+    const 别线 = await (await import("@/lib/enterprise/pool-line")).领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds });
+    if (别线) return { ok: false, error: 别线 };
+  }
   const 规则 = await 生效组织规则();
   // 动态引：market-transfer → carry-over-db → 本文件
   const 市场 = 企业版() ? await import("@/lib/enterprise/market-transfer") : null;
