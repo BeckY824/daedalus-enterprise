@@ -249,7 +249,7 @@ model Customer {
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
   entStateLogs   EntCustomerStateLog[]
-  /// 企业版客户背调（迁移 182）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
+  /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
 
   @@index([phone])
@@ -2387,7 +2387,7 @@ model EntMergeApprover {
   @@index([userId, status])
 }
 
-/// 企业版客户背调（迁移 182，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
+/// 企业版客户背调（迁移 183，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
 /// 不动客户任何资料字段。每位客户可以多行，客户详情左栏取最新一行当「上次背调」。只在企业版写；别的版本也建这张空表，不读。
 /// state 是整份背调状态（lib/research/state.ts 背调状态，JSON），界面按它重画报告；report 是同一份状态出的纯文本（复制、导出用）
 model EntCustomerResearch {

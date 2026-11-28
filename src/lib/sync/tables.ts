@@ -114,7 +114,7 @@ export const 不同步表 = [
   "EntCustomerMerge",
   // 企业版跨负责人合并申请和同意人（2026-11-26，迁移 174）：同上；申请执行时调的是这台库里的合并，也只在这台做
   "EntMergeRequest", "EntMergeApprover",
-  // 企业版客户背调（2026-11-12，migrations/182）：同上
+  // 企业版客户背调（2026-11-12，migrations/183）：同上
   "EntCustomerResearch",
 ] as const;
 
@@ -264,7 +264,7 @@ export const 指向人的列: [string, string][] = [
   ["EntMergeRequest", "endedById"],
   ["EntMergeApprover", "userId"],
   ["EntMergeApprover", "fromUserId"],
-  // 企业版客户背调（2026-11-12，migrations/182）：谁发起的，不建外键
+  // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
 ];
 

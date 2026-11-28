@@ -9,6 +9,7 @@ import { recordAiUse } from "../ai-usage";
 import { chatMessagesJSON, chatTools } from "../llm";
 import { prisma } from "../prisma";
 import { 企业版 } from "../enterprise/switch";
+import { 字段权限of } from "../enterprise/field-perm";
 import { 主联系人号码选, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 选通道 } from "./channel";
 import { 老客户清单 } from "./similar";
@@ -25,7 +26,7 @@ import { 找公司, 认号码, type 候选公司, type 出现 } from "./person";
 import { 客户背调对象 } from "./subject";
 import type { 搜索结果 } from "./types";
 import { 占一次, 锁客户 } from "./ent-limits";
-import { 客户背调挡, 存企业背调 } from "./ent-store";
+import { 客户背调挡, 存企业背调, 首页背调挡 } from "./ent-store";
 
 /** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
 export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态; 存了?: { id: string; customerId: string } };
@@ -101,6 +102,10 @@ async function 找人一次(
   const 通道 = await 选通道();
   if (!通道.ok) return { ok: false, error: 通道.error };
   // 企业版：今天次数用完的不让找（占着在跑的名额），但找公司本身不记用量——点选候选接着背调那一次才记，整次只算 1 次（11-12 用户）
+  if (企业版()) {
+    const 挡 = await 首页背调挡(user);
+    if (挡) return { ok: false, error: 挡 };
+  }
   const 占 = 企业版() ? await 占一次(user.id) : null;
   if (占 && !占.ok) return { ok: false, error: 占.error };
   try {
@@ -164,6 +169,11 @@ export async function 背调一次(
   const 客户号 = typeof body.customerId === "string" && body.customerId ? body.customerId : undefined;
   if (企 && 客户号) {
     const 挡 = await 客户背调挡(user, 客户号);
+    if (挡) return { ok: false, error: 挡 };
+  }
+  // 首页发起（不挂客户）：同客户详情，没设业务角色的、只读角色不能发起（会花中转站的钱）
+  if (企 && !客户号) {
+    const 挡 = await 首页背调挡(user);
     if (挡) return { ok: false, error: 挡 };
   }
   const 占 = 企 ? await 占一次(user.id) : null;
@@ -230,9 +240,11 @@ async function 背调跑(
         // 没公司：只能先「名字 + 电话找公司」点选了候选再来（body.pick）；直接拿客户名来背调的不跑、不扣
         return { ok: false, error: 对象.种类 === "找人" ? "这位客户没填公司：要先按名字和电话找到他在哪家公司（没扣次数）" : `${对象.原因}（没扣次数）` };
       }
+      // 外发前按发起人的字段级别：电话设成「藏」的角色自己看不到号码，也不把号码交去核（P-AI-01）；核出来的事实本身也只写尾号
+      const 电话藏 = 企业版() && (await 字段权限of(user.id))("电话") === "藏";
       档案线索 = {
         邮箱: 邮箱 ? [邮箱] : [],
-        电话: [电话, c.extra?.whatsapp].filter((x): x is string => Boolean(x?.trim())),
+        电话: 电话藏 ? [] : [电话, c.extra?.whatsapp].filter((x): x is string => Boolean(x?.trim())),
         官网: c.extra?.website ?? undefined,
         国家: c.extra?.country ?? undefined,
       };
@@ -282,7 +294,11 @@ async function 背调跑(
     发: (e: 研究事件) => send({ type: "research", e }),
     signal,
   });
-  if (!r.ok) return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
+  if (!r.ok) {
+    // 企业版：开始以后停下 / 断线、服务器没退的（搜索和模型可能已经花了钱）也记 1 次，反复「开始 → 停下」绕不开每日上限；开头就出错、服务器退了的不记
+    if (企业版() && r.花过 && !r.退了) await recordAiUse(user, "research", `AI 背调（中途停下）：「${公司.slice(0, 60)}」${r.error.slice(0, 60)}`, 客户?.id);
+    return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
+  }
   await recordAiUse(user, "research", `AI 背调：「${公司.slice(0, 60)}」（搜索 ${r.状态.usage.searches} 次、读 ${r.状态.usage.pages} 页${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`, 客户?.id);
   /*
     企业版：客户页发起的跑完就存（EntCustomerResearch，不用再点「存进客户」、不写跟进、不动客户资料）。

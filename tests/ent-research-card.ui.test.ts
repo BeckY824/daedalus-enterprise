@@ -100,7 +100,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
+type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
 async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.width ?? 1366, height: 900 } });
   page.setDefaultTimeout(8000);
@@ -112,6 +112,7 @@ async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; er
     if (!r.request().url().endsWith("/api/ai/stream")) return r.fulfill({ status: 404, body: "" });
     请求.push(JSON.parse(r.request().postData() ?? "{}"));
     if (o.流 === "挂着") return; // 一直不回：卡停在进行中
+    if (o.流 === "拒") return r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "result", ok: false, error: "今天的背调次数用完了" })}\n\n` });
     const sse = [{ type: "research-start", 扣次: 1 }, ...事件.map((e) => ({ type: "research", e })), { type: "result", ok: true, answer: { text: "报告", records: [], customers: [], proposals: [], research: 最终, 存了: { id: "r-2", customerId: "c1" } } }]
       .map((x) => `data: ${JSON.stringify(x)}\n\n`)
       .join("");
@@ -196,6 +197,28 @@ it("没公司：弹窗空着、必填；填了先写进客户公司字段（patc
     expect(请求).toEqual([{ mode: "research", company: "Lumora Trading GmbH", customerId: "c1" }]);
   } finally {
     await page.close();
+  }
+}, 30_000);
+
+it("没公司、先写了公司名、发起被服务端拒（次数用完 / 别人在跑）：错误里说一句公司名已写进资料；有公司的不加这句", async () => {
+  const 没公司 = await open({ 公司: null, 流: "拒" });
+  try {
+    await 没公司.page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    const 框 = 弹窗(没公司.page);
+    await 框.getByLabel("公司名称").fill("Lumora Trading GmbH");
+    await 框.getByRole("button", { name: "开始背调" }).click();
+    await 没公司.page.getByText(/今天的背调次数用完了（公司名已写进.*资料）/).waitFor();
+  } finally {
+    await 没公司.page.close();
+  }
+  const 有公司 = await open({ 流: "拒" });
+  try {
+    await 有公司.page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    await 弹窗(有公司.page).getByRole("button", { name: "开始背调" }).click();
+    await 有公司.page.getByText("今天的背调次数用完了").waitFor();
+    expect(await 有公司.page.locator(".ent-rs-card").textContent()).not.toContain("公司名已写进");
+  } finally {
+    await 有公司.page.close();
   }
 }, 30_000);
 

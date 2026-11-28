@@ -83,6 +83,8 @@ export default function EntResearchCard({
   const [框, set框] = useState<弹窗 | null>(null);
   const [提交中, set提交中] = useState(false);
   const [本次公司, set本次公司] = useState<string>("");
+  /** 这次发起前把弹窗里填的公司名先写进了客户资料：发起被拒时提示里说一句，免得人以为没存 */
+  const [先写了公司名, set先写了公司名] = useState(false);
   const [form] = Form.useForm<{ 公司: string }>();
   const 回位 = useRef<HTMLElement | null>(null);
   const 跑着 = job?.status === "loading";
@@ -135,6 +137,7 @@ export default function EntResearchCard({
           return;
         }
       }
+      set先写了公司名(!客户公司);
       clearJob(键);
       set本次公司(公司);
       runStream<背调答案>(键, { mode: "research", company: 公司, customerId }, undefined, { 名: `背调 ${公司}`.slice(0, 18), 去: `/customers/${customerId}` });
@@ -154,7 +157,10 @@ export default function EntResearchCard({
       : null;
   /** 这次按的公司名和客户资料上的不一样（弹窗里改过）：卡和抽屉上说一句 */
   const 另按 = 上次 && 上次.公司 && !同名(上次.公司, 客户公司) ? 上次.公司 : null;
-  const 出错 = job?.status === "error" && !(job.value?.answer?.research ?? job.value?.research) ? job.error : undefined;
+  // 服务端开跑前就拒了（次数用完、别人在跑、没权限）：任务里的状态还是 runStream 垫的初始状态，一步都没动 → 当没有结果、把原因摆出来
+  const 动过 = (r?: 背调状态) => !!r && Object.values(r.stages).some((x) => x.status !== "idle");
+  const 出错原 = job?.status === "error" && !job.value?.answer?.research && !动过(job.value?.research) ? job.error : undefined;
+  const 出错 = 出错原 && 先写了公司名 ? `${出错原}（公司名已写进${b.customer}资料）` : 出错原;
   const 能点 = 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 

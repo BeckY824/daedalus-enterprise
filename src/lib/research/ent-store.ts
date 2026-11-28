@@ -17,6 +17,8 @@ import { 正在切换视图 } from "../enterprise/view-as";
 import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
+import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
+import { 定总灯 } from "./verify/rules";
 
 type 我 = { id: string; name: string };
 
@@ -30,6 +32,22 @@ export const 背调权限话 = {
 /** 纯判定（页面摆按钮用）：组织里这个人能不能对这位客户发起背调 */
 export function 能发起客户背调(me: 我, c: { salesOwnerId: string | null; 在公海: boolean }, org: 组织 | null): boolean {
   return !!org && !没设业务角色(org, me.id) && !只读角色(me, org) && 能改客户(me, c, org);
+}
+
+/**
+ * 首页「帮我背调 X」（不挂客户）谁能发起：口径同客户详情——权限只认业务角色，没设业务角色的、只读角色都不行（11-01 / 只读不能发起）。
+ * 入口摆不摆（layout）、服务端发起（stream.ts）都走这里；切换视图由 /api/ai/stream 路由整体拦着
+ */
+export function 能首页背调(me: 我, org: 组织 | null): boolean {
+  return !!org && !没设业务角色(org, me.id) && !只读角色(me, org);
+}
+
+/** 服务端：首页发起背调挡一下。能 = null */
+export async function 首页背调挡(me: 我): Promise<string | null> {
+  const org = await 权限组织();
+  if (!org || 没设业务角色(org, me.id)) return 背调权限话.没角色;
+  if (只读角色(me, org)) return 只读角色话;
+  return null;
 }
 
 /** 服务端：这个人现在能不能对这位客户发起背调 / 存背调。能 = null，不能 = 给人看的那句 */
@@ -77,4 +95,40 @@ export async function 最近企业背调(customerId: string): Promise<企业上�
     /* 存坏了：当没有 */
   }
   return 状态 ? { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 } : null;
+}
+
+const 灯们 = ["green", "yellow", "red", "gray"];
+const 态们 = ["已核", "没查到", "查不了", "没提供", "不适用"];
+
+/**
+ * 首页「存进客户」收的是浏览器交上来的整份状态：真实性那一块（卡上写着「程序直查」）不能信它的灯和字。
+ * 服务端只认形状对的项（键、灯、态在表里），事实里长得像电话的整串换成尾号，链接只留 http(s)，
+ * 总灯和总字按这些项重新算（rules.ts 定总灯），不收浏览器交的；模型总结只留一段短文本。
+ * 事实本身对不回接口（首页那次是在浏览器里跑的），这里只能保证形状、总灯和不带完整号码
+ */
+export function 校真实性(v: 真实性 | undefined): 真实性 | undefined {
+  if (!v) return undefined;
+  const 项: 核验项[] = [];
+  for (const x of v.项) {
+    if (!x || typeof x !== "object" || typeof x.事实 !== "string") continue;
+    if (!核验项表.some((k) => k.key === x.key) || !灯们.includes(x.灯) || !态们.includes(x.态)) continue;
+    if (项.some((y) => y.key === x.key)) continue;
+    const 事实 = x.事实.replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`).slice(0, 600);
+    项.push({
+      key: x.key,
+      灯: x.灯,
+      态: x.态,
+      事实,
+      ...(Array.isArray(x.链接) ? { 链接: x.链接.filter((l) => l && typeof l.title === "string" && typeof l.url === "string" && /^https?:\/\//i.test(l.url)).slice(0, 5).map((l) => ({ title: l.title.slice(0, 120), url: l.url.slice(0, 500) })) } : {}),
+      ...(typeof x.硬红 === "string" && x.硬红 ? { 硬红: x.硬红.slice(0, 200) } : {}),
+      ...(x.新域名 === true ? { 新域名: true } : {}),
+    });
+  }
+  if (!项.length) return undefined;
+  return {
+    项,
+    ...定总灯(项),
+    ...(typeof v.总结 === "string" && v.总结 ? { 总结: v.总结.slice(0, 400) } : {}),
+    ...(typeof v.名单更新于 === "string" ? { 名单更新于: v.名单更新于.slice(0, 40) } : {}),
+  };
 }
