@@ -18,7 +18,7 @@ import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 全文号码换尾号 } from "./full-text-mask";
+import { 全文号码换尾号, 换号码, 收号码 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
 
@@ -72,7 +72,7 @@ export type 用量摘要 = { searches: number; pages: number; 通道?: string; �
 /** 存一次背调（跑完自动存、首页「存进客户」）。只收认得出的状态，报告正文按状态重新生成 */
 export async function 存企业背调(me: 我, customerId: string, 状态原: 背调状态, 通道?: string, 公司?: string): Promise<{ id: string }> {
   // 首页「名字 + 电话找公司」：state 里的完整号码、依据里抄进来的号码落库前统一换尾号（state、report、简版都从这份出）
-  const 状态 = 全文号码换尾号(人号换尾号(状态原));
+  const 状态 = 全文号码换尾号(人号换尾号(状态原), 已知号码(状态原));
   const 按 = (公司 ?? 状态.目标.name)?.trim();
   const 用量: 用量摘要 = { searches: 状态.usage.searches, pages: 状态.usage.pages, ...(通道 ? { 通道 } : {}), ...(状态.done?.不完整 ? { 不完整: true } : {}), ...(按 ? { 公司: 按.slice(0, 120) } : {}) };
   const row = await defaultClient.entCustomerResearch.create({
@@ -100,20 +100,31 @@ export async function 最近企业背调(customerId: string): Promise<企业上�
   }
   if (!状态) return null;
   // 历史存档行（修复前存的）里可能还有完整号码：读出时按看的人的字段权限再过一遍号码脱敏器
+  const 已知 = 已知号码(状态);
   if (状态.人) {
     const 脱 = await 号码脱敏器();
     const 人 = 状态.人;
-    状态 = { ...状态, 人: { ...人, 号: { ...人.号, 号: 脱(人.号.号) }, ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? c.依据.replace(号码形, (m) => 脱(m)) : c.依据 })) } : {}) } };
+    状态 = { ...状态, 人: { ...人, 号: { ...人.号, 号: 脱(人.号.号) }, ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? 换号码(c.依据, (m) => 脱(m)) : c.依据 })) } : {}) } };
   }
   // 全文再脱一遍（总结、联系人、事实句、英文开发信、各步结论、风险排查……）：兜修复前存的历史行；复制报告从这份数据出
-  状态 = 全文号码换尾号(状态);
+  状态 = 全文号码换尾号(状态, 已知);
   return { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 };
 }
 
 export { 全文号码换尾号 };
 
-const 号码形 = /\+?\d[\d\s().-]{5,}\d/g;
-const 换尾号 = (t: string) => t.replace(号码形, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`);
+// 按号码形状认（full-text-mask 的规则），不用「长得像一串数字」的宽规则：UTC +8 日期、年份区间、坐标、IBAN 里的数字不是号码
+const 换尾号 = (t: string) => 换号码(t, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`);
+
+/** 已知号码表：这次背调里从输入的号、候选依据、搜索 / 读页的标签和结果里认出的号码（纯数字），存档前全文不论上下文都换尾号 */
+export function 已知号码(s: 背调状态): string[] {
+  const 文: string[] = [];
+  const 工具们 = [...Object.values(s.stages).flatMap((st) => st.tools), ...(s.人?.tools ?? [])];
+  for (const t of 工具们) 文.push(t.label, t.result ?? "", ...(t.sources ?? []).map((x) => x.title));
+  for (const c of s.人?.候选 ?? []) 文.push(c.依据, c.来源?.title ?? "");
+  for (const x of [...(s.人?.出现?.号码 ?? []), ...(s.人?.出现?.名字 ?? [])]) 文.push(x.title);
+  return 收号码(文, s.人 ? [s.人.号.号, s.人.号.本国, s.人.号.本体] : []);
+}
 
 /** 状态.人（首页找公司那条）里的完整号码换尾号：号.号、候选依据。没有 人 的原样返回 */
 export function 人号换尾号(s: 背调状态): 背调状态 {
@@ -123,7 +134,7 @@ export function 人号换尾号(s: 背调状态): 背调状态 {
     ...s,
     人: {
       ...人,
-      号: { ...人.号, 号: 换尾号(人.号.号) },
+      号: { ...人.号, 号: /\d{4}/.test(人.号.号) ? `尾号 ${人.号.号.replace(/\D/g, "").slice(-4)}` : 换尾号(人.号.号) }, // 输入的号整个换，不靠形状规则
       ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? 换尾号(c.依据) : c.依据 })) } : {}),
     },
   };

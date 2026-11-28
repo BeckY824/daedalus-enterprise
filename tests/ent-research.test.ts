@@ -392,7 +392,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
   });
 
   it("r4：号码散在总结、联系人、事实句、英文信、步骤结论、风险排查里——存档与读出 / 复制文本都没有完整号码；工商号、税号、邮编、日期原样", async () => {
-    const 号们 = ["13812345678", "+86 138 1234 5678", "86-139-8765-4321", "021-61234567", "(010)87654321", "+49 170 9876 5432", "400-820-1234", "021 5888 1234", "0755-8888 1234", "(021) 5888-1234", "86 21 5888 1234", "008613800138000", "0049 40 12345678", "+1.415.555.0100", "1380 013 8000", "１３８００１３８０００", "电话 02158881234", "Tel (415) 555-0100", "电话 020 7946 0958"];
+    const 号们 = ["13812345678", "+86 138 1234 5678", "86-139-8765-4321", "021-61234567", "(010)87654321", "+49 170 9876 5432", "400-820-1234", "021 5888 1234", "0755-8888 1234", "(021) 5888-1234", "86 21 5888 1234", "008613800138000", "0049 40 12345678", "+1.415.555.0100", "1380 013 8000", "１３８００１３８０００", "电话 02158881234", "Tel (415) 555-0100", "电话 020 7946 0958", "Tel 415 555 0100", "(+86) 138 0013 8000"];
     const 脏 = {
       ...跑完,
       stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `总结：官网写 ${号们[0]}，前台 ${号们[3]}`, thought: `想：${号们[1]}`, tools: [] } },
@@ -400,14 +400,14 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
       开发信: { 主题: "Hello", 正文: `Please call me at ${号们[5]} or ${号们[6]}. Reg 91310000MA1K12345X, VAT DE123456789, zip 200120, since 2015-04-01, amount 13800000000000.` },
       tags: [{ tone: "risk", level: "mid", text: `风险排查：法人电话 ${号们[0]} 被多家公司使用；注册号 310000000123456` }],
       approach: [`先打 ${号们[3]}`, `补充：${号们.slice(7).join("；")}`, "https://wa.me/8613800138000", "见 https://x.com/c?tel=13800138000"],
-      真实性: { 项: [{ key: "registry", 灯: "green", 态: "已核", 事实: `库：存续，成立 2015-04-01，邮编 200120，联系 ${号们[1]}，UTC+8 2024-01-01，同比 +3.2 (2022-2023)，坐标 +31.2304 121.4737，IBAN DE89 3704 0044 0532 0130 00，订单 SO-02158881234` }], 总灯: "green", 总字: "x" },
+      真实性: { 项: [{ key: "registry", 灯: "green", 态: "已核", 事实: `库：存续，成立 2015-04-01，邮编 200120，联系 ${号们[1]}，UTC+8 2024-01-01，同比 +3.2 (2022-2023)，坐标 +31.2304 121.4737，IBAN DE89 3704 0044 0532 0130 00，订单 SO-02158881234，账号 6222 0212 3456 7890，对公 1001 0212 3456 7890 123，身份证 1101 0119 9003 0712 34` }], 总灯: "green", 总字: "x" },
     } as never;
     await 存背调到客户("c1", 脏);
     const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
-    const 没号 = (t: string) => { for (const n of 号们.slice(0, 7)) { expect(t).not.toContain(n); const 段 = n.split(/[^\d]+/).filter(Boolean); expect(t).not.toContain(段.slice(-2).join(" ")); expect(t).not.toContain(段.slice(-2).join("-")); } expect(t).not.toMatch(/1[3-9]\d{9}(?!\d)/); expect(t.replace(/\d{4}-\d{2}-\d{2}|\d{13,}|[A-Za-z]\w*\d{9,}|\d{6}(?!\d)|尾号 \d{4}|UTC\+8 2024-01-01|[+]3\.2 \(2022-2023\)|[+]31\.2304 121\.4737|DE89 3704 0044 0532 0130 00|SO-02158881234|2015-04-01/g, "")).not.toMatch(/(?<![\dA-Za-z])\+?\d(?:[\s().-]?\d){6,}(?!\d)/); };
+    const 没号 = (t: string) => { for (const n of 号们.slice(0, 7)) { expect(t).not.toContain(n); const 段 = n.split(/[^\d]+/).filter(Boolean); expect(t).not.toContain(段.slice(-2).join(" ")); expect(t).not.toContain(段.slice(-2).join("-")); } expect(t).not.toMatch(/1[3-9]\d{9}(?!\d)/); expect(t.replace(/\d{4}-\d{2}-\d{2}|\d{13,}|[A-Za-z]\w*\d{9,}|\d{6}(?!\d)|尾号 \d{4}|UTC\+8 2024-01-01|[+]3\.2 \(2022-2023\)|[+]31\.2304 121\.4737|DE89 3704 0044 0532 0130 00|SO-02158881234|2015-04-01|6222 0212 3456 7890|1001 0212 3456 7890 123|1101 0119 9003 0712 34/g, "")).not.toMatch(/(?<![\dA-Za-z])\+?\d(?:[\s().-]?\d){6,}(?!\d)/); };
     没号(data.state);
     没号(data.report);
-    for (const 保 of ["91310000MA1K12345X", "DE123456789", "200120", "2015-04-01", "310000000123456", "13800000000000", "UTC+8 2024-01-01", "同比 +3.2 (2022-2023)", "坐标 +31.2304 121.4737", "IBAN DE89 3704 0044 0532 0130 00", "订单 SO-02158881234"]) {
+    for (const 保 of ["91310000MA1K12345X", "DE123456789", "200120", "2015-04-01", "310000000123456", "13800000000000", "UTC+8 2024-01-01", "同比 +3.2 (2022-2023)", "坐标 +31.2304 121.4737", "IBAN DE89 3704 0044 0532 0130 00", "订单 SO-02158881234", "账号 6222 0212 3456 7890", "1001 0212 3456 7890 123", "1101 0119 9003 0712 34"]) {
       expect(data.state).toContain(保);
       expect(data.report).toContain(保);
     }
@@ -417,6 +417,33 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     没号(JSON.stringify(读?.状态));
     没号(报告文本(读!.状态));
     expect(JSON.stringify(读?.状态)).toContain("91310000MA1K12345X");
+  });
+
+  it("r6：座机 / 号码被模型丢了「电话」二字也不漏（已知号码表）；UTC +8、年份区间、坐标、IBAN 在各种改写形状里原样保留", async () => {
+    const 号 = "07558881234";
+    const 人 = { 名: "Anna", 号: { 号: "0755 8888 1234", 本国: "0755 8888 1234", 本体: 号, 国名: "中国", 类型: "固话", 有效: true }, tools: [{ type: "tool", stage: "person", id: "p1", kind: "search", label: `搜索「"${号}" 公司」`, status: "done", result: "3 条", sources: [{ title: `联系我们 ${号}`, url: "https://a.example" }] }], 选了: "Lumora Trading GmbH", 候选: [{ 公司: "Lumora Trading GmbH", 依据: `官网页脚电话 ${号}`, 号码对上: true, 来源: { title: "t", url: "https://lumora.example/contact" } }] };
+    const 保们 = ["UTC +8 2024-01-01", "UTC+8，2024-01-01", "| 同比 +3.2 (2022-2023) |", "坐标：+31.2304, 121.4737", "IBAN：DE89 3704 0044 0532 0130 00", "| IBAN | DE89 3704 0044 0532 0130 00 |", "公开联系方式：同比 +3.2 (2022-2023)，+12 (2022-2023)", "账号 6222 0212 3456 7890"];
+    const 脏 = { ...跑完, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `公开联系方式：${号}；${保们.join("；")}`, tools: [] } }, 人, approach: [`先打 ${号}`, `「${号}」`, "号码 0755-8888-1234", ...保们] } as never;
+    await 存背调到客户("c1", 脏);
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    for (const t of [data.state, data.report]) {
+      expect(t).not.toContain(号);
+      expect(t).not.toContain("8888 1234");
+      expect(t).not.toContain("8888-1234");
+      expect(t).toContain("尾号 1234");
+      for (const 保 of 保们) expect(t).toContain(保.replace(/"/g, '\\"'));
+    }
+    // 读出：历史行里电话词被丢掉的号，只要有输入的号 / 依据做出处也换掉
+    桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
+    const 读 = await 最近企业背调("c1");
+    expect(JSON.stringify(读?.状态)).not.toContain(号);
+    for (const 保 of 保们) expect(报告文本(读!.状态)).toContain(保);
+  });
+
+  it("r6：校真实性里 phone / person 项的事实只按号码形状换，UTC +8 日期、年份区间、坐标、IBAN 不被改成尾号", () => {
+    const 事实 = "尾号用 Tel 415 555 0100；UTC +8 2024-01-01；同比 +3.2 (2022-2023)；坐标：+31.2304, 121.4737；IBAN：DE89 3704 0044 0532 0130 00";
+    const 存 = 校真实性({ 项: [{ key: "phone", 灯: "green", 态: "已核", 事实 }], 总灯: "green", 总字: "x" } as never);
+    expect(存!.项[0].事实).toBe("尾号用 Tel 尾号 0100；UTC +8 2024-01-01；同比 +3.2 (2022-2023)；坐标：+31.2304, 121.4737；IBAN：DE89 3704 0044 0532 0130 00");
   });
 
   it("校真实性：只替换 phone / person 项里的号码；工商号、税号、日期原样保留", () => {
