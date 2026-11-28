@@ -59,7 +59,7 @@ import { 选通道, 背调有入口, 企业没接AI话 } from "@/lib/research/ch
 import { 企业通道, 背调停, 企业搜索话 } from "@/lib/research/ent-channel";
 import { gpt搜索, 搜索出错, type 搜索服务 } from "@/lib/research/providers";
 import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在跑, 清空背调闸, 北京今天零点, 客户锁超时毫秒, 超次话 } from "@/lib/research/ent-limits";
-import { 客户背调挡, 存企业背调, 能发起客户背调, 能首页背调, 背调权限话 } from "@/lib/research/ent-store";
+import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话 } from "@/lib/research/ent-store";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 初始状态, 归约 } from "@/lib/research/state";
@@ -374,6 +374,32 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     expect(await 存背调到客户("c1", 跑完)).toEqual({ ok: false, error: 背调权限话.不能改 });
   });
 
+  it("首页「名字 + 电话找公司 → 存进客户」：存档的 state / report 里都没有完整号码；读出历史行时电话藏着的角色再打码", async () => {
+    const 人 = { 名: "Anna", 号: { 号: "+49 40 1234 5678", 国名: "德国", 类型: "固话", 有效: true }, tools: [], 选了: "Lumora Trading GmbH", 候选: [{ 公司: "Lumora Trading GmbH", 依据: "官网联系页写着 +49 40 1234 5678", 号码对上: true, 来源: { title: "t", url: "https://lumora.example/contact" } }] };
+    await 存背调到客户("c1", { ...跑完, 人 });
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    expect(data.state).not.toContain("40 1234 5678");
+    expect(data.report).not.toContain("40 1234 5678");
+    expect(data.report).toContain("尾号 5678");
+    // 历史行（修复前存的完整号码）：电话藏着的角色读出来是打码的
+    桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify({ ...跑完, 人 }), usage: "{}" });
+    桩.电话藏.v = true;
+    const 读 = await 最近企业背调("c1");
+    expect(读?.状态.人?.号.号).not.toBe("+49 40 1234 5678");
+    expect(读?.状态.人?.号.号).toContain("****");
+    expect(读?.状态.人?.候选?.[0].依据).not.toContain("40 1234 5678");
+  });
+
+  it("校真实性：只替换 phone / person 项里的号码；工商号、税号、日期原样保留", () => {
+    const 项 = (key: string, 事实: string) => ({ key, 灯: "green", 态: "已核", 事实 });
+    const 存 = 校真实性({ 项: [项("registry", "库：Lumora，12345678，存续，2015-04-01 成立，邮编 20095"), 项("vat", "DE123456789：有效"), 项("phone", "+49 40 1234 5678：德国固话"), 项("person", "号码 +49 170 9876 5432 对不上")], 总灯: "green", 总字: "x" } as never);
+    const 事实们 = 存!.项.map((x) => x.事实);
+    expect(事实们[0]).toBe("库：Lumora，12345678，存续，2015-04-01 成立，邮编 20095");
+    expect(事实们[1]).toBe("DE123456789：有效");
+    expect(事实们[2]).toBe("尾号 5678：德国固话");
+    expect(事实们[3]).toBe("号码 尾号 5432 对不上");
+  });
+
   it("存进客户：真实性不信浏览器交的——总灯按项重算、完整号码换尾号、形状不对的项丢掉、链接只留 http(s)", async () => {
     const 假 = {
       项: [
@@ -510,6 +536,39 @@ describe("背调一次（stream.ts）的闸门", () => {
     桩.跑背调.mockResolvedValueOnce({ ok: false, error: "连不上", 退了: false });
     await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
     expect(桩.记用量).toHaveBeenCalledTimes(1);
+  });
+
+  it("客户端中途断开（AbortSignal 已触发、编排抛错或只回 取消）：照记 1 次；开头就出错的不记", async () => {
+    const ac = new AbortController();
+    桩.跑背调.mockImplementationOnce(async () => {
+      ac.abort();
+      throw new TypeError("Invalid state: Controller is already closed");
+    });
+    expect(await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, ac.signal)).toEqual({ ok: false, error: "已停止" });
+    expect(桩.记用量).toHaveBeenCalledTimes(1);
+    // 没断开的异常照常往外抛，不记
+    桩.跑背调.mockRejectedValueOnce(new Error("boom"));
+    await expect(背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal)).rejects.toThrow("boom");
+    expect(桩.记用量).toHaveBeenCalledTimes(1);
+  });
+
+  it("路由：浏览器断开后流已取消，编排里再 send 不抛，停下那次照记 1 次", async () => {
+    const { POST } = await import("@/app/api/ai/stream/route");
+    let 放行!: () => void;
+    const 等 = new Promise<void>((r) => (放行 = r));
+    桩.跑背调.mockImplementationOnce(async (o: { 发: (e: unknown) => void; signal: AbortSignal }) => {
+      await 等;
+      o.发({ type: "stage", stage: "identify", status: "error" });
+      return { ok: false, error: "已停止", 退了: false, 花过: true };
+    });
+    const ac = new AbortController();
+    const res = await POST(new Request("http://t.test/api/ai/stream", { method: "POST", signal: ac.signal, body: JSON.stringify({ mode: "research", company: "Lumora Trading GmbH", customerId: "c1" }) }));
+    const 读 = res.body!.getReader();
+    await 读.read();
+    await 读.cancel();
+    ac.abort();
+    放行();
+    await vi.waitFor(() => expect(桩.记用量).toHaveBeenCalledTimes(1));
   });
 
   it("首页发起（不带客户）：没有业务角色的、只读角色不能发起（找公司那条也一样），不占次数", async () => {

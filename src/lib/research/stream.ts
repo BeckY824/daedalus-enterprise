@@ -276,6 +276,7 @@ async function 背调跑(
   const 接着 = 收 && 号 && 收.候选.公司 === 公司 ? { 人: { 名: 收.名, 号 }, 候选: 收.候选, 出现: 收.出现, 证据: 收.证据 } : undefined;
   const runId = 接着 ? 收runId(body.runId) : undefined;
   send({ type: "research-start", 扣次: runId ? 0 : 通道.通道.扣次, 通道: 通道.通道.名 });
+  // 编排里任何一处（发事件、收尾）抛了，不能把「停下也记 1 次」那步冲掉：用户已经停了 / 断线的当 花过 处理
   const r = await 跑背调({
     公司,
     客户,
@@ -293,6 +294,9 @@ async function 背调跑(
     老客户,
     发: (e: 研究事件) => send({ type: "research", e }),
     signal,
+  }).catch((e): Awaited<ReturnType<typeof 跑背调>> => {
+    if (!signal.aborted) throw e;
+    return { ok: false, error: "已停止", 退了: false, 花过: true };
   });
   if (!r.ok) {
     // 企业版：开始以后停下 / 断线、服务器没退的（搜索和模型可能已经花了钱）也记 1 次，反复「开始 → 停下」绕不开每日上限；开头就出错、服务器退了的不记

@@ -17,6 +17,7 @@ import { 正在切换视图 } from "../enterprise/view-as";
 import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
+import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
 
@@ -68,7 +69,9 @@ export async function 客户背调挡(me: 我, customerId: string): Promise<stri
 export type 用量摘要 = { searches: number; pages: number; 通道?: string; 不完整?: boolean; 公司?: string };
 
 /** 存一次背调（跑完自动存、首页「存进客户」）。只收认得出的状态，报告正文按状态重新生成 */
-export async function 存企业背调(me: 我, customerId: string, 状态: 背调状态, 通道?: string, 公司?: string): Promise<{ id: string }> {
+export async function 存企业背调(me: 我, customerId: string, 状态原: 背调状态, 通道?: string, 公司?: string): Promise<{ id: string }> {
+  // 首页「名字 + 电话找公司」：state 里的完整号码、依据里抄进来的号码落库前统一换尾号（state、report、简版都从这份出）
+  const 状态 = 人号换尾号(状态原);
   const 按 = (公司 ?? 状态.目标.name)?.trim();
   const 用量: 用量摘要 = { searches: 状态.usage.searches, pages: 状态.usage.pages, ...(通道 ? { 通道 } : {}), ...(状态.done?.不完整 ? { 不完整: true } : {}), ...(按 ? { 公司: 按.slice(0, 120) } : {}) };
   const row = await defaultClient.entCustomerResearch.create({
@@ -94,7 +97,31 @@ export async function 最近企业背调(customerId: string): Promise<企业上�
   } catch {
     /* 存坏了：当没有 */
   }
-  return 状态 ? { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 } : null;
+  if (!状态) return null;
+  // 历史存档行（修复前存的）里可能还有完整号码：读出时按看的人的字段权限再过一遍号码脱敏器
+  if (状态.人) {
+    const 脱 = await 号码脱敏器();
+    const 人 = 状态.人;
+    状态 = { ...状态, 人: { ...人, 号: { ...人.号, 号: 脱(人.号.号) }, ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? c.依据.replace(号码形, (m) => 脱(m)) : c.依据 })) } : {}) } };
+  }
+  return { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 };
+}
+
+const 号码形 = /\+?\d[\d\s().-]{5,}\d/g;
+const 换尾号 = (t: string) => t.replace(号码形, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`);
+
+/** 状态.人（首页找公司那条）里的完整号码换尾号：号.号、候选依据。没有 人 的原样返回 */
+export function 人号换尾号(s: 背调状态): 背调状态 {
+  if (!s.人) return s;
+  const 人 = s.人;
+  return {
+    ...s,
+    人: {
+      ...人,
+      号: { ...人.号, 号: 换尾号(人.号.号) },
+      ...(人.候选 ? { 候选: 人.候选.map((c) => ({ ...c, 依据: typeof c.依据 === "string" ? 换尾号(c.依据) : c.依据 })) } : {}),
+    },
+  };
 }
 
 const 灯们 = ["green", "yellow", "red", "gray"];
@@ -113,7 +140,8 @@ export function 校真实性(v: 真实性 | undefined): 真实性 | undefined {
     if (!x || typeof x !== "object" || typeof x.事实 !== "string") continue;
     if (!核验项表.some((k) => k.key === x.key) || !灯们.includes(x.灯) || !态们.includes(x.态)) continue;
     if (项.some((y) => y.key === x.key)) continue;
-    const 事实 = x.事实.replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`).slice(0, 600);
+    // 只有电话 / 询盘人两项的事实会带号码；工商号、税号、日期、邮编等别的项原样留
+    const 事实 = (x.key === "phone" || x.key === "person" ? 换尾号(x.事实) : x.事实).slice(0, 600);
     项.push({
       key: x.key,
       灯: x.灯,

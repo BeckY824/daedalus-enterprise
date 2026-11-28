@@ -92,7 +92,7 @@ export type 背调结果 =
       /** 这次查到的全部材料（网址 + 正文）。产品里不用；对比实验拿它核「来源里真有这句」（scripts/research-bench.ts） */
       材料: { url: string; text: string }[];
     }
-  /** 花过 = 通道开始成功以后才停的（搜索 / 模型可能已经花了钱）；开头就出错的没有这个 */
+  /** 花过 = 用户自己停 / 断线，或搜索、读页已经动过；开头就出错的（什么都没查到）没有这个 */
   | { ok: false; error: string; 退了: boolean; 花过?: boolean };
 
 /** 每一步最多几次工具调用（搜 + 读合计）。整次还受 背调上限 管，哪个先到算哪个 */
@@ -904,7 +904,9 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
   // 一条材料都没搜到也照样出报告（写明没查到）；一分钱没花的（开头就停了）服务器退回
   const 收 = await 通道.收尾(runId, !停在, { searches: 搜索数 + 社媒数, pages: 读页数, 取消 });
   const 退了 = (收?.退了 ?? 0) > 0;
-  if (!材料.length && 停在) return { ok: false, error: `${出错 ?? "没跑完"}${退了 ? "，这次不扣次数" : ""}`, 退了, 花过: true };
+  // 花过：用户自己停 / 断线，或搜索、读页已经动过；企业通道「开头就出错」（中转站搜不了、第一步模型 5xx）什么都没花，不算
+  const 花过 = 取消 || 搜索数 + 社媒数 + 读页数 > 0;
+  if (!材料.length && 停在) return { ok: false, error: `${出错 ?? "没跑完"}${退了 ? "，这次不扣次数" : ""}`, 退了, ...(花过 ? { 花过: true } : {}) };
   if (停在) 不完整 = true;
   发({ type: "done", charge: 通道.扣次, 不完整, 退了 });
   return { ok: true, 状态, runId, 材料: 材料.map((m) => ({ url: m.url, text: m.text })) };

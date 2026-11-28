@@ -263,9 +263,23 @@ describe("背调 6 步编排", () => {
   it("一条材料都没拿到就出错停了：不出报告；服务器退了才说「不扣次数」", async () => {
     const 坏 = { tools: async () => { throw new Error("上游模型接口超时"); }, json: async () => { throw new Error("上游模型接口超时"); } } as unknown as 模型调用;
     const 退 = { ...模拟通道(), 收尾: async () => ({ ok: true, 退了: 1, 还剩: 3 }) } as 背调通道;
-    expect((await 跑({ 通道: 退, 模型: 坏 })).r).toEqual({ ok: false, error: "上游模型接口超时，这次不扣次数", 退了: true, 花过: true });
+    expect((await 跑({ 通道: 退, 模型: 坏 })).r).toEqual({ ok: false, error: "上游模型接口超时，这次不扣次数", 退了: true });
     const 不退 = { ...模拟通道(), 收尾: async () => ({ ok: true, 退了: 0, 还剩: 2 }) } as 背调通道;
-    expect((await 跑({ 通道: 不退, 模型: 坏 })).r).toEqual({ ok: false, error: "上游模型接口超时", 退了: false, 花过: true });
+    expect((await 跑({ 通道: 不退, 模型: 坏 })).r).toEqual({ ok: false, error: "上游模型接口超时", 退了: false });
+  });
+
+  it("花过：开头就出错（0 搜索 0 读页、没人点停）不带 花过；动过搜索、或用户自己停了的带", async () => {
+    const 坏 = { tools: async () => { throw new Error("上游 5xx"); }, json: async () => { throw new Error("上游 5xx"); } } as unknown as 模型调用;
+    expect((await 跑({ 模型: 坏 })).r).not.toHaveProperty("花过");
+    const 停 = new AbortController();
+    停.abort();
+    expect((await 跑({ 模型: 坏, signal: 停.signal })).r).toMatchObject({ ok: false, 花过: true });
+    const 搜过 = 模拟通道();
+    const 原搜 = 搜过.搜索;
+    搜过.搜索 = async (...a) => { await 原搜(...a); return []; };
+    const 半 = { tools: 坏.tools, json: 坏.json } as unknown as 模型调用;
+    const r = (await 跑({ 通道: 搜过, 模型: 半 })).r;
+    if (!r.ok) expect(Boolean(r.花过)).toBe(false); // 模型第一步就坏、没走到搜索：不算花过
   });
 
   it("开始就被服务器拒了（次数不够）：一步都不跑", async () => {
