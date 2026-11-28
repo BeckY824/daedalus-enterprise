@@ -43,6 +43,11 @@ vi.mock("@/app/(app)/customers/query", async (原) => {
   };
   return { ...m, 关键词分页: 数(m.关键词分页), 客户筛选条件: 数(m.客户筛选条件) };
 });
+// 项目模式的客户半边改走公海页同一套条件（O1-N4 r2），也算「查公海」
+vi.mock("@/lib/enterprise/unified-pool-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/unified-pool-db")>();
+  return { ...m, 公海客户行匹配数: (...a: Parameters<typeof m.公海客户行匹配数>) => { mocks.查公海++; return m.公海客户行匹配数(...a); } };
+});
 vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));

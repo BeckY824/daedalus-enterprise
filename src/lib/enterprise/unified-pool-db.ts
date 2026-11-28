@@ -444,6 +444,35 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
 }
 
 /**
+ * 公海页客户行的筛（库里的 where 条件）：商机 / 订单名单、回避排掉的、关键词（客户名、简称、编号、项目名）、来源、号码不全。
+ * 公海页列表 / 总数和客户页「公海里有 N 位匹配」共用这一份（O1-N4 r2：客户页原来走客户页签那套宽口径，英文词会多中邮箱、备注等列）
+ */
+async function 建客户行筛(sp: 公海筛选, 词们 = 公海词们(sp.keyword)): Promise<客户行筛> {
+  const 词 = 词们.length > 0;
+  // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
+  const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
+  const [名单, 排掉, 项目名对上] = await Promise.all([
+    // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
+    公海客户属性名单(),
+    回避掉的公海客户(),
+    // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
+    词 ? 查客户的项目(框客户).then((们) => {
+      const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
+      return 词们.map((w) => 名们.filter(([, 名]) => 含词(名, w.词)).map(([id]) => id));
+    }) : [],
+  ]);
+  const { 商机, 订单 } = 名单;
+  return { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}) };
+}
+
+/** 客户页「公海里有 N 位匹配 ›」的客户那一半：公海页同一套条件（建客户行筛）数全部属性、不带快捷的客户行总数 */
+export async function 公海客户行匹配数(keyword?: string): Promise<number> {
+  const 筛 = await 建客户行筛({ keyword } as 公海筛选);
+  const 组 = await 现数分组(筛);
+  return 组.reduce((a, r) => a + Number(r.n), 0);
+}
+
+/**
  * 公海页（没渠道名单）：客户行在库里、项目行在内存里，口径和 筛排 一样（tests/ent-unified-pool-paging.test.ts 拿改前的内存写法对拍）。
  *   - 客户行：按 (属性, 快捷, 号码不全) 分组数一次，页签数 / 快捷数 / 总数 / 号码不全数都从这张表加；这一页按排序取一段，再按 id 取这一页的资料
  *   - 项目行：照旧取全（量小），筛排 筛、并、排、数
@@ -458,20 +487,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true });
   const 项目筛 = 筛排(骨.行, sp);
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
-  // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
-  const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
-  const [名单, 排掉, 项目名对上] = await Promise.all([
-    // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
-    公海客户属性名单(),
-    回避掉的公海客户(),
-    // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
-    词 ? 查客户的项目(框客户).then((们) => {
-      const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
-      return 词们.map((w) => 名们.filter(([, 名]) => 含词(名, w.词)).map(([id]) => id));
-    }) : [],
-  ]);
-  const { 商机, 订单 } = 名单;
-  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}) };
+  const 筛 = await 建客户行筛(sp, 词们);
   const 组 = (await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
@@ -545,7 +561,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 总数
     : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
   // 库里有：不看筛选，公海里有没有这个人看得到的行
-  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" ? 组.length > 0 : await 有公海客户(排掉));
+  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" ? 组.length > 0 : await 有公海客户(筛.排掉));
   return { 行: 这页, 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
 }
 

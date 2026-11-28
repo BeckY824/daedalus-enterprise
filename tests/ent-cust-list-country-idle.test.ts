@@ -253,4 +253,27 @@ describe("公海里有 N 位匹配 = 公海页对应总数（含项目行、排�
     // 关键词 + 国家：同样不计入
     expect((await 数({ keyword: "筛选词", country: "不存在国" })).公海里匹配).toBe(0);
   });
+
+  it("英文词（大小写混合）：客户页匹配数 = 公海页总数，备注 / 邮箱 / 联系人里中的不算（O1-N4 r2）", async () => {
+    const 进海 = async (c: { id: string }) => prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
+    // 名字里中（大小写不同）、简称里中、编号不比：公海页认
+    await 进海(await 客户("Zebrax Trading", 乙.id));
+    await 进海(await 客户("甲方公司", 乙.id, { shortName: "ZEBRAX简" }));
+    // 只有备注 / 学校 / 邮箱 / 联系人名里中：客户页签宽口径认、公海页不认
+    await 进海(await 客户("无关一", 乙.id, { remark: "contact zebrax by mail" }));
+    await 进海(await 客户("无关二", 乙.id, { school: "Zebrax Univ" }));
+    const 三 = await 客户("无关三", 乙.id);
+    await prisma.customerExtra.create({ data: { customerId: 三.id, email: "boss@zebrax.com" } });
+    await 进海(三);
+    const 四 = await 客户("无关四", 乙.id);
+    await prisma.contact.create({ data: { customerId: 四.id, name: "Zebrax Li" } });
+    await 进海(四);
+    const 数 = async (sp: Record<string, string>) => (await 打开(sp, 甲)) as unknown as { total: number; 公海里匹配: number };
+    for (const 词 of ["zebrax", "ZEBRAX", "ZebRax"]) {
+      const r = await 数({ keyword: 词 });
+      expect(r.total, 词).toBe(0);
+      expect(r.公海里匹配, 词).toBe(await 读公海页(甲, { keyword: 词 }, 1, 20).then((x) => x.总数));
+      expect(r.公海里匹配, 词).toBe(2);
+    }
+  });
 });
