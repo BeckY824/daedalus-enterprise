@@ -173,11 +173,12 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
 
         if (c.localDeleted) {
           if (选 === "保留我们") continue; // 删了就是删了：不建、对照行不动，原系统再改时还会问
-          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始);
+          const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
+          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
           if (e === "customer") {
             await 无主客户进公海(tx, 现, 新id, v!);
             // 企业版客户没有电话（E-260）：原系统的号记成待补，这一笔全部定完再落到主联系人
-            await 号码待补(tx, 批.id, 新id, v!.phone, true);
+            await 号码待补(tx, 批.id, 新id, v!.phone, true, 创建人);
           }
           await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(v), batchId: 批.id } });
           await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });

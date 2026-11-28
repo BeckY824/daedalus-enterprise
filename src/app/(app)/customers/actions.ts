@@ -1197,6 +1197,7 @@ async function 搬走并删(ids: string[], ownerId: string, 客户叫法: string
           id: c.id, name: c.name, position: c.position, phone: c.phone, email: c.email, wechat: c.wechat, remark: c.remark,
           fromCustomerId: c.customerId, fromCustomerName: 客户显名(c.customer), createdAt: c.createdAt,
           wasPrimary: c.isPrimary,
+          createdById: c.createdById,
           ownerId,
         },
       });

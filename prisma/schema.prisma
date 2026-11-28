@@ -429,6 +429,7 @@ model UnassignedContact {
   fromCustomerId   String? // 原来是谁的。不连外键：那位之后可能被删了
   fromCustomerName String? // 原来那位的名字，给人看
   wasPrimary       Boolean? // 移出时是否关键；老数据未记录则为空，不推测
+  createdById      String? // 移出前联系人的贡献人（Contact.createdById，迁移 182），挂回时带回去；不连外键
   followUpIds      String? // 原来指着他的跟进记录 id（JSON 数组）。挂回原来那位时接回去
   detachedAt       DateTime @default(now())
   createdAt        DateTime @default(now())

@@ -83,6 +83,8 @@ export const 别名: Record<实体, Record<string, string[]>> = {
     name: ["客户名称", "公司名称", "企业名称", "客户名", "客户全称", "客户", "公司", "名称", "account name", "company"],
     phone: ["电话", "手机", "手机号", "手机号码", "联系电话", "公司电话", "联系方式", "全部电话", "phone", "mobile", "tel"],
     owner: ["负责人", "客户负责人", "归属人", "所属销售", "销售负责人", "销售", "拥有者", "owner"],
+    // 原表创建人（P-挂靠-03）：客户行带出的主联系人记他做贡献人，对不上在职账号记导入账号
+    creator: ["创建人", "录入人"],
     followStatus: ["跟进状态"],
     // 「客户状态」是另一样东西（企业版字典 custStatus：潜在 / 意向 / 成交…），以前错并进跟进状态，10-29 拆开
     custStatus: ["客户状态"],
@@ -121,6 +123,7 @@ export const 别名: Record<实体, Record<string, string[]>> = {
     wechat: ["微信", "微信号"],
     isPrimary: ["关键联系人", "主联系人", "是否主联系人", "首要联系人"],
     remark: ["备注", "说明", "remark"],
+    creator: ["创建人", "录入人"],
     gender: ["性别"],
     birthday: ["生日", "出生日期", "出生年月日"],
     hobby: ["爱好", "兴趣爱好", "兴趣"],
@@ -371,7 +374,7 @@ export function 收集原值(记录: readonly 原始记录[], 列: 映射["列"]
     for (const [h, v] of Object.entries(r.字段)) {
       const std = m[h];
       if (!std) continue;
-      if (std === "owner") 数(人, v);
+      if (std === "owner" || std === "creator") 数(人, v);
       for (const [k, c] of Object.entries(值对照) as [值对照名, (typeof 值对照)[值对照名]][]) {
         if (c.实体 === r.实体 && c.字段 === std) 数(值表[k], v);
       }

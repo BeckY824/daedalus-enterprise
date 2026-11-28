@@ -1064,7 +1064,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
  */
 async function 挂上(
   tx: Prisma.TransactionClient,
-  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date } & ReturnType<typeof 规整>,
+  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date; createdById?: string | null } & ReturnType<typeof 规整>,
   customerId: string,
   isPrimary: boolean,
 ) {
@@ -1072,6 +1072,8 @@ async function 挂上(
     data: {
       id: u.id, name: u.name, position: u.position, phone: u.phone, email: u.email, wechat: u.wechat, remark: u.remark,
       isPrimary, customerId, createdAt: u.createdAt,
+      // 贡献人（P-挂靠-03）：移出时记下的原贡献人带回来，永久保留
+      ...(u.createdById ? { createdById: u.createdById } : {}),
     },
   });
   if (isPrimary) await 只留这一个关键(tx, customerId, u.id);
@@ -1107,6 +1109,7 @@ export async function detachContact(id: string) {
           // 存进库的文字：全称或显名（11-19 口径）
           fromCustomerId: c.customerId, fromCustomerName: 全称或显名(c.customer),
           wasPrimary: c.isPrimary,
+          createdById: c.createdById,
           ownerId: me.id,
           followUpIds: 跟进.length ? JSON.stringify(跟进.map((f) => f.id)) : null,
           createdAt: c.createdAt,

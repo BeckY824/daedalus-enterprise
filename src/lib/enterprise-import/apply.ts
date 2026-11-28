@@ -347,7 +347,7 @@ export async function 无主客户进公海(tx: Tx, 现: 现场, customerId: str
  * 新建一条，返回 id。值已经过 落值（负责人认过、父记录换成我们的 id、日期是 ISO）。项目 = 商机行建成项目；操作人 = 无主项目记的那个人；
  * 原始行 = 原系统那一行（商机行建成项目时按它定分配方式，M-导入-01，proj-fields.ts 导入分配方式）
  */
-export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?: boolean, 业务线?: string, 操作人?: string, 原始行?: unknown): Promise<string> {
+export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?: boolean, 业务线?: string, 操作人?: string, 原始行?: unknown, 贡献人?: string): Promise<string> {
   if (e === "customer") {
     const c = await tx.customer.create({
       data: await 带客户编号(tx, {
@@ -401,8 +401,8 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
         isPrimary: v.isPrimary === true,
         remark: 串(v.remark),
         customerId: String(v.customerId),
-        // 贡献人（P-挂靠-03）：原表联系人行没有「创建人」列，记导入账号；操作人没给（老调用方）不记
-        ...(操作人 ? { createdById: 操作人 } : {}),
+        // 贡献人（P-挂靠-03）：原表创建人对上在职账号记他（贡献人），对不上 / 离职 / 没这一列记导入账号；操作人没给（老调用方）不记
+        ...(贡献人 || 操作人 ? { createdById: 贡献人 || 操作人 } : {}),
         ...Object.fromEntries(联系人新列.map((k) => [k, 串(v[k] ?? null)])),
       },
       select: { id: true },
@@ -780,14 +780,15 @@ async function 联系人号码撞的客户(tx: Tx, phone: string): Promise<strin
 
 async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const v = await 落值(tx, 现, w, null, null);
-  const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始);
+  const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
+  const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
   await tx.entExternalRef.create({
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(v), raw: J(w.原始), batchId: 现.批次Id },
   });
   await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", written: J(库里样(w.实体, v)) } });
   if (w.实体 === "customer") {
     await 无主客户进公海(tx, 现, id, v);
-    await 号码待补(tx, 现.批次Id, id, v.phone, true);
+    await 号码待补(tx, 现.批次Id, id, v.phone, true, 创建人);
   }
   if (w.实体 === "lead" && 现.项目) await 线索落项目(tx, 现, w, id, v);
   return "新建";
@@ -821,12 +822,12 @@ const 待补键 = (号: string): string => 跨类键(号).键;
  * 原系统交来（或改成）这个客户电话：企业版记一行待补；同一批同一位同一个号只记一次。非企业版、空号不记。
  * 刚建 = 这位客户这一趟才新建（新建、冲突里新建那一支）：还不会有他的待补行，不查（审查单 A-9）
  */
-export async function 号码待补(tx: Tx, 批次Id: string, customerId: string, phone: unknown, 刚建 = false): Promise<void> {
+export async function 号码待补(tx: Tx, 批次Id: string, customerId: string, phone: unknown, 刚建 = false, 创建人?: string): Promise<void> {
   const 号 = 串(规(phone))?.trim();
   if (!企业版() || !号) return;
   const 键 = 待补键(号) || 号;
   if (!刚建 && (await tx.entImportRow.findFirst({ where: { entity: 号码行, targetId: 键, batchId: 批次Id, kind: 号码待补种, externalId: customerId }, select: { id: true } }))) return;
-  await tx.entImportRow.create({ data: { batchId: 批次Id, entity: 号码行, kind: 号码待补种, externalId: customerId, targetId: 键, written: J({ 号 }) } });
+  await tx.entImportRow.create({ data: { batchId: 批次Id, entity: 号码行, kind: 号码待补种, externalId: customerId, targetId: 键, written: J({ 号, ...(创建人 ? { 创建人 } : {}) }) } });
 }
 
 /**
@@ -840,10 +841,11 @@ export async function 补号码待补的(tx: Tx, 批次Id: string, 最多?: numb
   const 记 = (data: Omit<Prisma.EntImportRowUncheckedCreateInput, "batchId">) => tx.entImportRow.create({ data: { batchId: 批次Id, ...data } });
   for (const r of 行们) {
     const customerId = r.externalId;
-    const 号 = String(解<{ 号?: string }>(r.written, {}).号 ?? "");
+    const 待 = 解<{ 号?: string; 创建人?: string }>(r.written, {});
+    const 号 = String(待.号 ?? "");
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true } });
     const 落 = c
-      ? await 导入号落主联系人(tx, customerId, 号, c.name, 不是同步来的(tx), 操作人)
+      ? await 导入号落主联系人(tx, customerId, 号, c.name, 不是同步来的(tx), 待.创建人 || 操作人)
       : ({ 怎么: "已有" } as const);
     const externalId = 号码带出(customerId);
     if (落.怎么 === "新建") {
@@ -943,7 +945,7 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
     // 这位客户是刚建的、本批别的行挂不上它（对照键加了前缀），当场建，不用等整批写完
     if (!空(v.contact) || (企业版() && !空(v.phone))) {
       const 名 = 空(v.contact) ? 客户名拆人名(串(v.name ?? null)) : v.contact;
-      联系人Id = await 建(tx, "contact", { name: 名, position: null, phone: v.phone, email: v.email, wechat: null, isPrimary: true, remark: null, customerId }, 现.现在);
+      联系人Id = await 建(tx, "contact", { name: 名, position: null, phone: v.phone, email: v.email, wechat: null, isPrimary: true, remark: null, customerId }, 现.现在, undefined, undefined, 现.操作人);
       await 记("contact", 联系人Id);
     }
   }
