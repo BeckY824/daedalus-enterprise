@@ -16,10 +16,10 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取, 设公海业务线 } from "@/app/(app)/customers/pool-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 领公海项目准备 } from "@/lib/project/db";
-import { 公海线of, 公海客户线们, 忘掉公海线缓存 } from "@/lib/enterprise/pool-line";
+import { 未定线, 公海线of, 公海客户线们, 忘掉公海线缓存 } from "@/lib/enterprise/pool-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 内贸销管: 人, 外贸条线: 人, 内贸销售: 人, 外贸销售: 人, 没线销售: 人;
@@ -31,12 +31,12 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string, 
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 
 let 序号 = 0;
-type 选 = { 国?: string; 省?: string; 市?: string; 项目地址?: { 国?: string; 省?: string }; 首次?: string | null; 手填?: string | null };
+type 选 = { 现?: string; 国?: string; 省?: string; 市?: string; 项目地址?: { 国?: string; 省?: string }; 首次?: string | null; 手填?: string | null };
 const 公海客户 = async (o: 选 = {}) => {
   序号 += 1;
   const 占位 = await 无负责人占位Id(prisma);
   const c = await prisma.customer.create({
-    data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, bizLine: o.手填 ?? null, addrCountry: o.国 ?? null, addrProvince: o.省 ?? null, addrCity: o.市 ?? null },
+    data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: o.现 ?? 占位, bizLine: o.手填 ?? null, addrCountry: o.国 ?? null, addrProvince: o.省 ?? null, addrCity: o.市 ?? null },
   });
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
   if (o.项目地址) await prisma.project.create({ data: { name: `项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, addrCountry: o.项目地址.国 ?? null, addrProvince: o.项目地址.省 ?? null } });
@@ -45,6 +45,7 @@ const 公海客户 = async (o: 选 = {}) => {
 };
 
 beforeEach(async () => {
+  (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true;
   await resetDb();
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -62,23 +63,25 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { delete (globalThis as { __公海按线测试?: boolean }).__公海按线测试; vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 describe("公海线of（纯函数）", () => {
-  it("客户地址优先：大陆内贸、外国外贸、港澳台外贸", () => {
-    expect(公海线of({ 地址们: [{ addrCountry: "中国", addrProvince: "广东省" }], 首次负责人线: "外贸", 手填线: "外贸" })).toBe("内贸");
+  it("客户地址优先（手填线不参与）", () => {
+    expect(公海线of({ 地址们: [{ addrCountry: "中国", addrProvince: "广东省" }], 首次负责人线: "外贸" })).toBe("内贸");
     expect(公海线of({ 地址们: [{ addrCountry: "美国" }], 首次负责人线: "内贸" })).toBe("外贸");
     expect(公海线of({ 地址们: [{ addrCountry: "中国", addrProvince: "香港" }] })).toBe("外贸");
     expect(公海线of({ 地址们: [{ addrCountry: "中国台湾" }] })).toBe("外贸");
   });
-  it("客户没地址退项目所在地", () => {
+  it("项目地址优先于客户地址", () => {
+    expect(公海线of({ 地址们: [{ addrCountry: "德国" }, { addrCountry: "中国", addrProvince: "广东省" }], 首次负责人线: "内贸" })).toBe("外贸");
     expect(公海线of({ 地址们: [{}, { addrCountry: "德国" }], 首次负责人线: "内贸" })).toBe("外贸");
   });
-  it("都没地址：首次负责人线 → 手填线（暂不分配不算）→ null", () => {
-    expect(公海线of({ 地址们: [{}, null], 首次负责人线: "外贸", 手填线: "内贸" })).toBe("外贸");
-    expect(公海线of({ 地址们: [{}], 首次负责人线: null, 手填线: "内贸" })).toBe("内贸");
-    expect(公海线of({ 地址们: [{}], 手填线: "暂不分配" })).toBeNull();
-    expect(公海线of({ 地址们: [], 手填线: null })).toBeNull();
+  it("没地址：首次负责人 → 现负责人 → 管理设线 → 判不出（手填线不参与）", () => {
+    expect(公海线of({ 地址们: [{}, null], 首次负责人线: "外贸", 现负责人线: "内贸" })).toBe("外贸");
+    expect(公海线of({ 地址们: [{}], 首次负责人线: null, 现负责人线: "内贸" })).toBe("内贸");
+    expect(公海线of({ 地址们: [{}], 管理设线: "外贸" })).toBe("外贸");
+    expect(公海线of({ 地址们: [{}], 首次负责人线: null })).toBe(未定线);
+    expect(公海线of({ 地址们: [] })).toBe(未定线);
   });
 });
 
@@ -95,11 +98,24 @@ describe("公海客户线们（批量取料）", () => {
     expect(表.get(a.id)).toBe("内贸");
     expect(表.get(b.id)).toBe("外贸");
     expect(表.get(c.id)).toBe("外贸");
-    expect(表.get(d.id)).toBeNull();
-    expect(表.get(e.id)).toBeNull();
+    expect(表.get(d.id)).toBe(未定线);
+    expect(表.get(e.id)).toBe(未定线);
     expect(表.get(港.id)).toBe("外贸");
     // 给 ids 只算这几位
     expect([...(await 公海客户线们(prisma, [a.id])).keys()]).toEqual([a.id]);
+  });
+  it("项目地址优先客户地址；首次负责人没线 / 市场类时看现负责人；手填线不参与", async () => {
+    const 甲 = await 公海客户({ 国: "中国", 省: "广东省", 项目地址: { 国: "美国" } });
+    const 市 = await prisma.user.create({ data: { email: "mk@x", name: "市场", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr", line: "外贸" } });
+    const 乙 = await 公海客户({ 首次: 市.id, 现: 内贸销售.id });
+    const 丙 = await 公海客户({ 现: 外贸销售.id, 手填: "内贸" });
+    const 丁 = await 公海客户({ 手填: "内贸" });
+    const 表 = await 公海客户线们(prisma, null);
+    expect(表.get(甲.id)).toBe("外贸");
+    expect(表.get(乙.id)).toBe("内贸");
+    expect(表.get(丙.id)).toBe("外贸");
+    expect(表.get(丁.id)).toBe(未定线);
   });
   it("首次负责人取最早一条真人记录", async () => {
     const c = await 公海客户({});
@@ -116,7 +132,7 @@ const 页名们 = async (u: 人) => {
 };
 
 describe("公海列表按线看", () => {
-  it("销售 / 销管 / 条线总管理只看本线 + 两线都可；系统管理员和没设线的看全部", async () => {
+  it("销售 / 销管 / 条线总管理只看本线 + 判不出的；系统管理员看全部；没设线的看不到公海", async () => {
     const 内 = await 公海客户({ 国: "中国", 省: "广东省" });
     const 外 = await 公海客户({ 国: "美国" });
     const 无 = await 公海客户({});
@@ -126,7 +142,7 @@ describe("公海列表按线看", () => {
     expect(await 页名们(外贸销售)).toEqual([外, 无].map(名).sort());
     expect(await 页名们(外贸条线)).toEqual([外, 无].map(名).sort());
     expect(await 页名们(系统管理员)).toEqual([内, 外, 无].map(名).sort());
-    expect(await 页名们(没线销售)).toEqual([内, 外, 无].map(名).sort());
+    expect(await 页名们(没线销售)).toEqual([]);
   });
   it("总数和列表一致（分组数也按线）", async () => {
     await 公海客户({ 国: "中国", 省: "广东省" });
@@ -152,10 +168,21 @@ describe("领取按线（服务端拒）", () => {
     expect(r3.ok).toBe(true);
     expect(await prisma.customerPool.findUnique({ where: { customerId: 外.id } })).toBeNull();
   });
-  it("没设线的销售两线都能领", async () => {
-    const 外 = await 公海客户({ 国: "美国" });
-    expect((await 以(没线销售, () => 领取([外.id]))).ok).toBe(true);
+  it("判不出：谁都领不了（含系统管理员）；系统管理员设线后才进对应线", async () => {
+    const 无 = await 公海客户({ 手填: "内贸" });
+    expect((await 以(内贸销售, () => 领取([无.id]))).ok).toBe(false);
+    expect((await 以(系统管理员, () => 领取([无.id]))).ok).toBe(false);
+    expect(await 以(内贸销售, () => 设公海业务线([无.id], [], "外贸"))).toMatchObject({ ok: false });
+    expect(await 以(系统管理员, () => 设公海业务线([无.id], [], "外贸"))).toMatchObject({ ok: true, 客户: 1 });
+    忘掉公海线缓存();
+    expect((await 以(内贸销售, () => 领取([无.id]))).ok).toBe(false);
+    expect((await 以(外贸销售, () => 领取([无.id]))).ok).toBe(true);
   });
+  it("没设业务线的人没有公海权限：领不了、看不到", async () => {
+    const 外 = await 公海客户({ 国: "美国" });
+    expect(await 以(没线销售, () => 领取([外.id]))).toMatchObject({ ok: false });
+  });
+
 });
 
 describe("领取项目按线（服务端拒）", () => {

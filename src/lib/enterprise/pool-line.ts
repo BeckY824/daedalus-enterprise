@@ -1,14 +1,15 @@
 /**
- * 公海按业务线看和领（E-494 第 1 阶段，复核稿 11-28）。判线一处写：公海线of（纯函数）+ 批量取料（公海客户线们 / 公海项目线们）。
+ * 公海按业务线看和领（E-494 第 1 阶段，客户最终口径 E-500 11-28）。判线一处写：公海线of（纯函数）+ 批量取料（公海客户线们 / 公海项目线们）。
  * 以后 Even 改口径只动这一个文件。
  *
- * 判线顺序（E-494 原话 + 我方兜底，等 E-495 回复）：
- *   ① 客户地址（客户四格）→ ② 项目所在地（复用 customer-region.ts 区域线of：港澳台算外贸）→ ③ 首次负责人的线（占位账号不算、没设线跳过）
- *   → ④ 手填业务线（只认内贸 / 外贸，没填或「暂不分配」跳过）→ ⑤ null = 两条线都可
- * 首次负责人 = 客户换负责人日志里最早一条「原负责人是真人」的记录（占位账号、空的不算）；项目另认项目留痕的最早 from。
- *
- * 谁受限：同 公海操作限线（pool-line-guard.ts）——系统管理员、没设业务线的人不限；其余按自己的线，只看 / 只领本线和 null 的。
- * 市场成员号码查重后的领取（dedupe-claim.ts）不走这里。
+ * 判线链条（E-500）：
+ *   ① 项目地址 → ② 客户地址（大陆不含港澳台 = 内贸，其余含港澳台 = 外贸，复用 customer-region.ts 区域判）
+ *   → ③ 首次负责人的线（客户换负责人日志里最早一条真人原负责人；占位账号、没设线的、市场类不承担业务线的角色都跳过）
+ *   → ④ 现负责人的线（占位账号不算）→ ⑤ 管理设线（系统管理员给判不出的行设的线，存在 flowLine，见 设公海线）→ 判不出（常量 未定线）
+ *   不拿手填业务线（bizLine）兜底。
+ * 谁看 / 谁领（公海看领范围）：销售、销售管理、条线总管理只看只领本线；系统管理员两线都看都领；没设业务线的非系统管理员没有公海权限；
+ *   判不出的行：设了线的人和系统管理员都看得到，谁都领不了，系统管理员设线之后才进对应线。
+ * 市场成员号码查重后的领取（dedupe-claim.ts）不走这里；全局搜索照旧。
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
@@ -19,40 +20,64 @@ import type { 组织 } from "./org-core";
 import type { 业务线 } from "@/lib/sync/dept-policy";
 import type { 客户地址 } from "./customer-v2";
 import type { 线 } from "./lead-assign";
-import { 区域线of, 区域定线, 区域of } from "./customer-region";
+import { 区域定线, 区域of, 按区域分配的角色们 } from "./customer-region";
 import { 是业务线 } from "./assign-line";
 import { 公海操作限线 } from "./pool-line-guard";
+import { 企业版 } from "./switch";
+import { 是系统管理员 } from "./permissions";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 地址 = Partial<客户地址> | null | undefined;
 
+/** 判不出（地址、首次负责人、现负责人、管理设线都没有） */
+export const 未定线 = "未定线" as const;
+
 export type 判线料 = {
-  /** 按优先级排好的地址（客户行：客户 → 项目；项目行：项目 → 客户）；第一个认得出区域的说了算 */
+  /** 按优先级排好的地址（项目 → 客户）；第一个认得出区域的说了算 */
   地址们: readonly 地址[];
-  /** 首次负责人当前的成员线（没有 / 没设线 = null） */
+  /** 首次负责人当前的成员线（没有 / 没设线 / 市场类 = null） */
   首次负责人线?: string | null;
-  /** 手填的业务线（客户 / 项目上的 bizLine） */
-  手填线?: string | null;
+  /** 现负责人当前的成员线（占位账号、没设线 = null） */
+  现负责人线?: string | null;
+  /** 管理给判不出的行设的线（flowLine） */
+  管理设线?: string | null;
 };
 
-export type 公海线 = 线 | null;
+export type 公海线 = 线 | typeof 未定线;
 
-/** 公海里一行算哪条线：null = 两条线都可 */
+/** 公海里一行算哪条线：内贸 / 外贸 / 未定线（判不出） */
 export function 公海线of(x: 判线料): 公海线 {
   for (const a of x.地址们) {
     const l = 区域定线(区域of(a));
     if (l) return l;
   }
-  if (是业务线(x.首次负责人线)) return x.首次负责人线;
-  if (是业务线(x.手填线)) return x.手填线;
-  return null;
+  for (const l of [x.首次负责人线, x.现负责人线, x.管理设线]) if (是业务线(l)) return l;
+  return 未定线;
 }
 
-/** 这一行本线的人看得见 / 领得了：不限线、行没线、行的线 = 我的线 */
-export const 本线可见 = (限: 业务线 | null, 行线: 公海线): boolean => !限 || !行线 || 行线 === 限;
-
-/** 我受哪条线限（null = 不限），同公海操作 */
-export const 公海看领限线 = 公海操作限线;
+/** 这个人看 / 领公海的范围 */
+export type 范围 = {
+  /** 只能本线（null = 两线都行：系统管理员） */
+  限: 业务线 | null;
+  /** 没设业务线的非系统管理员：没有公海权限 */
+  无权: boolean;
+  /** 不拦（不是企业版、测试里没开按线） */
+  放行?: boolean;
+};
+export function 公海看领范围(me: 谁, org: 组织 | null): 范围 {
+  const 放 = { 限: null, 无权: false, 放行: true };
+  if (!企业版() || !org) return 放;
+  // 测试钩子（同 公海分组缓存测试）：别的测试的夹具没有地址、判出来都是判不出，默认关；按线的用例自己打开
+  if (process.env.NODE_ENV === "test" && !(globalThis as { __公海按线测试?: boolean }).__公海按线测试) return 放;
+  if (是系统管理员(me, org)) return { 限: null, 无权: false };
+  const 限 = 公海操作限线(me, org);
+  return { 限, 无权: !限 };
+}
+/** 范围里一行看得见：判不出的设了线的人都看得到 */
+export const 行可见 = (r: 范围, 行线: 公海线): boolean => r.放行 || (!r.无权 && (行线 === 未定线 || !r.限 || 行线 === r.限));
+/** 范围里一行领得了：判不出的谁都领不了 */
+export const 行可领 = (r: 范围, 行线: 公海线): boolean => !!r.放行 || (!r.无权 && 行线 !== 未定线 && (!r.限 || 行线 === r.限));
+const 不受限 = (r: 范围): boolean => !!r.放行;
 
 const 一批 = 800;
 const 分批 = <T,>(a: readonly T[]): T[][] => {
@@ -65,15 +90,15 @@ async function 占位Id们(db: 库): Promise<string[]> {
   return (await db.user.findMany({ where: { email: 无负责人占位邮箱 }, select: { id: true } })).map((u) => u.id);
 }
 
-/** 成员线（含停用的，EntMember 行还在）：userId → 线 */
+/** 成员线（含停用的，EntMember 行还在）：userId → 线；市场类（市场管理、渠道运营）不承担业务线，当没有 */
 async function 成员线们(db: 库): Promise<Map<string, string | null>> {
-  return new Map((await db.entMember.findMany({ select: { userId: true, line: true } })).map((m) => [m.userId, m.line]));
+  return new Map((await db.entMember.findMany({ select: { userId: true, line: true, bizRole: true } })).map((m) => [m.userId, 按区域分配的角色们.includes(m.bizRole as never) ? null : m.line]));
 }
 
-type 客户料 = { id: string; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null };
-type 项目料 = { id: string; customerId: string; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null; createdAt: Date };
-const 客户列 = { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } as const;
-const 项目列 = { ...客户列, customerId: true, createdAt: true } as const;
+type 客户料 = { id: string; salesOwnerId: string; flowLine: string | null; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null };
+type 项目料 = { id: string; customerId: string; ownerId: string; flowLine: string | null; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null; createdAt: Date };
+const 客户列 = { id: true, salesOwnerId: true, flowLine: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } as const;
+const 项目列 = { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true, ownerId: true, flowLine: true, customerId: true, createdAt: true } as const;
 
 /** 各客户最早一条真人原负责人（批量：一句取全部、内存里留最早） */
 async function 客户首次负责人们(db: 库, ids: readonly string[] | null, 占位: ReadonlySet<string>): Promise<Map<string, string>> {
@@ -113,11 +138,11 @@ export async function 公海客户线们(db: 库, ids: readonly string[] | null)
   if (ids === null) await 取({ pool: { isNot: null } });
   else for (const 批 of 分批(ids)) await 取({ id: { in: 批 }, pool: { isNot: null } });
   const 项目地址of = new Map<string, 项目料>();
-  for (const p of 项目们) if (!项目地址of.has(p.customerId) && 区域线of(null, p)) 项目地址of.set(p.customerId, p);
+  for (const p of 项目们) if (!项目地址of.has(p.customerId) && 区域定线(区域of(p))) 项目地址of.set(p.customerId, p);
   const 出 = new Map<string, 公海线>();
   for (const c of 客户们) {
     const 人 = 首次.get(c.id);
-    出.set(c.id, 公海线of({ 地址们: [c, 项目地址of.get(c.id)], 首次负责人线: 人 ? 线表.get(人) : null, 手填线: c.bizLine }));
+    出.set(c.id, 公海线of({ 地址们: [项目地址of.get(c.id), c], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(c.salesOwnerId), 管理设线: c.flowLine }));
   }
   return 出;
 }
@@ -135,7 +160,7 @@ export function 整个公海客户线们(): Promise<Map<string, 公海线>> {
 }
 export const 忘掉公海线缓存 = (): void => { 缓存 = null; };
 
-/** 项目各算哪条线（项目行：项目地址 → 客户地址 → 首次负责人 → 客户的首次负责人 → 手填线） */
+/** 项目各算哪条线（项目行：项目地址 → 客户地址 → 首次负责人（项目的、客户的）→ 现负责人 → 管理设线） */
 export async function 公海项目线们(db: 库, ids: readonly string[]): Promise<Map<string, 公海线>> {
   const 出 = new Map<string, 公海线>();
   if (!ids.length) return 出;
@@ -148,36 +173,62 @@ export async function 公海项目线们(db: 库, ids: readonly string[]): Promi
   const 客户首次 = await 客户首次负责人们(db, [...new Set(项目们.map((p) => p.customerId))], 占位);
   for (const p of 项目们) {
     const 人 = 项首次.get(p.id) ?? 客户首次.get(p.customerId);
-    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 首次负责人线: 人 ? 线表.get(人) : null, 手填线: p.bizLine ?? p.customer.bizLine }));
+    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? 线表.get(p.customer.salesOwnerId), 管理设线: p.flowLine ?? p.customer.flowLine }));
   }
   return 出;
 }
 
 /** 公海页：这个人看不到的别线公海客户 id（不受限 = 空） */
 export async function 别线公海客户ids(me: 谁, org: 组织 | null): Promise<string[]> {
-  const 限 = 公海看领限线(me, org);
-  if (!限) return [];
+  const 范 = 公海看领范围(me, org);
+  if (不受限(范)) return [];
   const 表 = await 整个公海客户线们();
   const 出: string[] = [];
-  for (const [id, l] of 表) if (!本线可见(限, l)) 出.push(id);
+  for (const [id, l] of 表) if (!行可见(范, l)) 出.push(id);
   return 出;
 }
 
 /** 公海页：项目行里别线的项目 id */
 export async function 别线公海项目ids(me: 谁, org: 组织 | null, 项目ids: readonly string[]): Promise<Set<string>> {
-  const 限 = 公海看领限线(me, org);
-  if (!限 || !项目ids.length) return new Set();
+  const 范 = 公海看领范围(me, org);
+  if (不受限(范) || !项目ids.length) return new Set();
   const 表 = await 公海项目线们(prisma, 项目ids);
-  return new Set(项目ids.filter((id) => 表.has(id) && !本线可见(限, 表.get(id) ?? null)));
+  return new Set(项目ids.filter((id) => 表.has(id) && !行可见(范, 表.get(id)!)));
 }
 
 /** 领取在服务端挡：这批里有别线的回一句话（整批不领，同公海操作），全是本线（或不限线）回 null */
 export async function 领取按线拦(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<string | null> {
-  const 限 = 公海看领限线(me, org);
-  if (!限) return null;
+  const 范 = 公海看领范围(me, org);
+  if (不受限(范)) return null;
   const 客户ids = [...new Set(ids.客户 ?? [])];
   const 项目ids = [...new Set(ids.项目 ?? [])];
   const [客户表, 项目表] = await Promise.all([客户ids.length ? 公海客户线们(db, 客户ids) : new Map<string, 公海线>(), 公海项目线们(db, 项目ids)]);
-  const 别 = [...客户表].filter(([, l]) => !本线可见(限, l)).length + [...项目表].filter(([, l]) => !本线可见(限, l)).length;
-  return 别 ? `有 ${别} 个客户 / 项目不是${限}线的，只能领取本业务线（${限}）的公海客户和项目，整批没有领取` : null;
+  const 全 = [...客户表.values(), ...项目表.values()];
+  if (范.无权) return "你还没有设业务线，先请系统管理员给你设上业务线，才能领公海";
+  const 未 = 全.filter((l) => l === 未定线).length;
+  const 别 = 全.filter((l) => l !== 未定线 && !行可领(范, l)).length;
+  if (未) return `有 ${未} 个客户 / 项目还没判出内贸 / 外贸（地址和负责人都查不到），先请系统管理员设线，整批没有领取`;
+  return 别 ? `有 ${别} 个客户 / 项目不是${范.限}线的，只能领取本业务线（${范.限}）的公海客户和项目，整批没有领取` : null;
+}
+
+/**
+ * 系统管理员给判不出的行设线（E-500：判不出的谁都领不了，设线后才进对应线）。写在 flowLine（客户 + 名下项目），判线链条最后一格认它。
+ * 只给系统管理员；只认内贸 / 外贸。入口只做到服务端（界面按钮第 2 阶段）。
+ */
+export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }, 线值: unknown): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
+  if (!org || !是系统管理员(me, org)) return { ok: false, error: "只有系统管理员能给公海客户 / 项目设业务线" };
+  if (!是业务线(线值)) return { ok: false, error: "业务线只能选内贸或外贸" };
+  const 客户ids = [...new Set(ids.客户 ?? [])];
+  const 项目ids = [...new Set(ids.项目 ?? [])];
+  let 客户数 = 0, 项目数 = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const 批 of 分批(客户ids)) {
+      const 在 = (await tx.customer.findMany({ where: { id: { in: 批 }, deletedAt: null, pool: { isNot: null } }, select: { id: true } })).map((c) => c.id);
+      客户数 += (await tx.customer.updateMany({ where: { id: { in: 在 } }, data: { flowLine: 线值 } })).count;
+      项目数 += (await tx.project.updateMany({ where: { customerId: { in: 在 }, deletedAt: null }, data: { flowLine: 线值 } })).count;
+    }
+    for (const 批 of 分批(项目ids)) 项目数 += (await tx.project.updateMany({ where: { id: { in: 批 }, deletedAt: null, pooledAt: { not: null } }, data: { flowLine: 线值 } })).count;
+  });
+  忘掉公海线缓存();
+  return { ok: true, 客户: 客户数, 项目: 项目数 };
 }

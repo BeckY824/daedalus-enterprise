@@ -1064,3 +1064,13 @@ async function 领旧的这条(
   // 公海 = 从线索公海里带出来的那条：不计本月已分
   return { id, 公海: !!a.目标 };
 }
+
+/** E-500：系统管理员给判不出内贸 / 外贸的公海客户 / 项目设线（设了才进对应线；界面入口第 2 阶段） */
+export async function 设公海业务线(客户ids: string[], 项目ids: string[], 线: string): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!企业版()) return { ok: false, error: "仅企业版" };
+  const { 设公海线 } = await import("@/lib/enterprise/pool-line");
+  const r = await 设公海线(me, await 权限组织(), { 客户: Array.isArray(客户ids) ? 客户ids.map(String) : [], 项目: Array.isArray(项目ids) ? 项目ids.map(String) : [] }, 线);
+  if (r.ok) revalidatePath("/pool");
+  return r;
+}

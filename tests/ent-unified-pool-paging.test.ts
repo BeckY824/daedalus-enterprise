@@ -199,7 +199,7 @@ beforeAll(async () => {
   const 按线管理员 = await 造人("admin-line", { bizRole: "admin", line: "内贸" });
   const 销售管理 = await 造人("mgr", { bizRole: "sales_mgr" });
   const 销售 = await 造人("sales", { bizRole: "sales", managerId: 销售管理.id });
-  const 同事 = await 造人("peer", { bizRole: "sales", line: "内贸" });
+  const 同事 = await 造人("peer", { bizRole: "sales", line: "外贸" });
   const 市场管理 = await 造人("market", { bizRole: "marketing_mgr" });
   const 没设角色 = await 造人("none");
   await prisma.setting.create({ data: { key: 市场成员key, value: JSON.stringify([市场管理.id]) } });
@@ -332,8 +332,8 @@ describe("统一公海：每翻一页少取多少", () => {
       // 第四轮（11-14）分组数拆成按快捷、非线索两句（全部那份人人共用一个缓存键），回避的人再多减排掉的一句：再多两句（测试里缓存关着，句句现数）；
       // 11-18 客户行的属性改在库里聚合（unified-pool-db.ts 公海客户属性名单，只回商机池 / 订单池的 id）：换掉把公海全部客户的名下项目取回内存那句，
       // 另为这一页的客户取名下项目（属性、有没有项目）一句，净多一句
-      // E-494 按线看：判线料（占位账号、成员线、首次负责人日志、客户、项目地址）约再多 6 句（骨架、分页各算一遍，共约 14 句），进程内缓存 20 秒（测试里关着）
-      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 24);
+      // E-494 按线看：读两次组织（测试里组织缓存关着，各约 2–3 句），不限线的人不再多查
+      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 18);
       expect(新量后页.次).toBe(新量.次);
     }
   });
