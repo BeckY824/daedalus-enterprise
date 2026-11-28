@@ -16,6 +16,10 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
 import { beijingDay } from "@/lib/business-clock";
+import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
+import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 加天 } from "@/lib/enterprise/tri-state";
 
 const 今天 = "2026-11-02";
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -96,9 +100,62 @@ describe("已回公海：飞书按收件人合成", () => {
   });
 });
 
+describe("已回公海：重扫、失败、长列表、号码打码", () => {
+  it("同一批扫两遍：飞书条数不增、站内行数不变", async () => {
+    const 批 = [收("c1", "一"), 收("c2", "二")];
+    await 已回公海通知(批, await 读组织(), 今天);
+    await 等通知推完();
+    expect(发出的()).toHaveLength(2);
+    await 已回公海通知(批, await 读组织(), 今天);
+    await 等通知推完();
+    expect(发出的()).toHaveLength(2);
+    expect(await 站内(乙, "tri-pooled:")).toHaveLength(2);
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+  });
+
+  it("飞书返回出错码：合并的几行都记失败且有原因，站内行在", async () => {
+    fetchMock.mockImplementation(async (url: string) => (String(url).includes("tenant_access_token") ? 回({ code: 0, tenant_access_token: "tok", expire: 7200 }) : 回({ code: 230001, msg: "bad request" })));
+    await 已回公海通知([收("c1", "一"), 收("c2", "二")], await 读组织(), 今天);
+    await 等通知推完();
+    const 行 = await 站内(乙, "tri-pooled:");
+    expect(行).toHaveLength(2);
+    for (const n of 行) {
+      expect(n.feishuStatus).toBe("失败");
+      expect(n.feishuError ?? "").not.toBe("");
+      expect(n.feishuError).not.toContain("合并进");
+    }
+  });
+
+  it("收件人没绑飞书：合并的几行都记没推（没绑飞书），站内行在", async () => {
+    const 戊 = await 建人("wu", "sales", 甲, null);
+    await 已回公海通知([{ ...收("c1", "一"), 原负责人: 戊 }, { ...收("c2", "二"), 原负责人: 戊 }], await 读组织(), 今天);
+    await 等通知推完();
+    const 行 = await 站内(戊, "tri-pooled:");
+    expect(行).toHaveLength(2);
+    expect(行.every((n) => n.feishuStatus === "没推" && n.feishuError === "没绑飞书")).toBe(true);
+    expect(发出的().filter((x) => x.receive_id === "ou_yi")).toHaveLength(0);
+  });
+
+  it("超过 5 项：只列前 5 项，其余写「等 N 项」", async () => {
+    await 已回公海通知(Array.from({ length: 7 }, (_, i) => 收(`c${i}`, `号${i}`)), await 读组织(), 今天);
+    await 等通知推完();
+    const 文 = 发出的().find((x) => x.receive_id === "ou_yi")!.content;
+    expect(文).toContain("5. 客户号4");
+    expect(文).not.toContain("6. ");
+    expect(文).toContain("等 7 项");
+  });
+
+  it("客户名本身是号码：汇总正文不出现明文号码", async () => {
+    await 已回公海通知([收("c1", "13812345678"), 收("c2", "二")], await 读组织(), 今天);
+    await 等通知推完();
+    const 乙飞 = 发出的().find((x) => x.receive_id === "ou_yi")!;
+    expect(乙飞.content).toContain("2 位客户");
+    expect(乙飞.content).not.toContain("13812345678");
+  });
+});
+
 describe("同一人几种合成 1 条", () => {
   it("同一人既是原负责人又是别人的上级：飞书只 1 条，正文分段", async () => {
-    const org = await 读组织();
     // 乙 自己 1 位客户（本人），又是丁的上级：丁的 1 位客户第 2 次收回抄送乙
     const 丁 = await 建人("ding", "sales", 乙, "ou_ding");
     await 已回公海通知([收("c1", "一"), { ...收("c2", "二"), 原负责人: 丁 }], await 读组织(), 今天);
@@ -107,7 +164,6 @@ describe("同一人几种合成 1 条", () => {
     const 乙飞 = 发出的().filter((x) => x.receive_id === "ou_yi");
     expect(乙飞).toHaveLength(1);
     expect(乙飞[0].content).toContain("2 条三态通知");
-    expect(org).toBeTruthy();
   });
 });
 
@@ -138,5 +194,58 @@ describe("交接挂起兜底：系统管理员合成", () => {
     const 飞 = 发出的();
     expect(飞).toHaveLength(2);
     expect(飞[0].content).toContain("停用账号名下 1 位客户待交接超过");
+  });
+
+  it("同一批扫两遍：飞书条数不增、站内行数不变", async () => {
+    await 停用并标待交接("g1");
+    await 停用并标待交接("g2");
+    await 交接挂起兜底(await 读组织(), beijingDay(new Date()));
+    await 等通知推完();
+    expect(发出的()).toHaveLength(2);
+    await 交接挂起兜底(await 读组织(), beijingDay(new Date()));
+    await 等通知推完();
+    expect(发出的()).toHaveLength(2);
+    for (const u of [系, 系2]) expect(await 站内(u, "tri-offboard-stuck:")).toHaveLength(2);
+  });
+
+  it("没配飞书应用：合并的几行记没推，站内行在", async () => {
+    vi.stubEnv("ENT_FEISHU_APP_ID", "");
+    vi.stubEnv("ENT_FEISHU_APP_SECRET", "");
+    await 停用并标待交接("g1");
+    await 停用并标待交接("g2");
+    await 交接挂起兜底(await 读组织(), beijingDay(new Date()));
+    await 等通知推完();
+    const 行 = await 站内(系, "tri-offboard-stuck:");
+    expect(行).toHaveLength(2);
+    expect(行.every((n) => n.feishuStatus === "没推" && (n.feishuError ?? "") !== "")).toBe(true);
+    expect(发出的()).toHaveLength(0);
+  });
+
+  it("08:00 那一遍（同一次 钟上三态提醒 调用）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async () => {
+    const 日 = (n: number) => 加天("2026-11-01", n);
+    const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
+    const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+    await setSetting("business", { projectMode: true });
+    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await prisma.customer.create({ data: { name: "老客户", phone: "13800000001", salesOwnerId: 系, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
+    for (const n of [180, 181, 190, 200, 209]) {
+      await 三态夜扫(早(n));
+      await 钟上三态提醒(八点(n));
+    }
+    await 等通知推完();
+    await 停用并标待交接("g1");
+    fetchMock.mockClear();
+    // 第 210 天 00:05 没跑（停机）：08:00 这一遍补跑夜扫（老客户回公海，通知系）、再发交接挂起兜底（也通知系）
+    await 钟上三态提醒(八点(210));
+    await 等通知推完();
+    const 行 = [...(await 站内(系, "tri-pooled:")), ...(await 站内(系, `tri-daily:${日(210)}`)), ...(await 站内(系, "tri-offboard-stuck:"))];
+    expect(行).toHaveLength(3);
+    const 系飞 = 发出的().filter((x) => x.receive_id === "ou_sys");
+    expect(系飞).toHaveLength(1);
+    expect(系飞[0].content).toContain("3 条三态通知");
+    for (const 段 of ["已回客户公海", "客户三态提醒", "交接挂起超期"]) expect(系飞[0].content).toContain(段);
+    expect(行.every((n) => n.feishuStatus === "已推")).toBe(true);
+    // 系2 只收到挂起 1 条原文
+    expect(发出的().filter((x) => x.receive_id === "ou_sys2")).toHaveLength(1);
   });
 });
