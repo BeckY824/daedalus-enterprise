@@ -122,7 +122,8 @@ import { 带走一位 } from "@/lib/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project/timeout";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 分配后未跟进话 } from "@/lib/project/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
-import { notify } from "./notify";
+import { notify, 挂后台推 } from "./notify";
+import { 推通知们, 推汇总 } from "./feishu-push";
 import { 通知文字打码 } from "./notice-mask";
 import { 分配通知, 带放弃链接 } from "./notice-sources";
 import { 企业版 } from "./switch";
@@ -753,13 +754,27 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       if (没基准的.length) await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 没基准的 }, stoppedAt: null }, data: { stoppedAt: 现在 } });
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
-      for (const p of 们) {
-        try {
-          await 走一步(p, 回了.has(p.id), 现在, 明细, org);
-        } catch (e) {
-          明细.没转成++;
-          console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
+      // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
+      const 排好 = [...们].sort((a, b) => (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
+      const 收齐 = new Map<string, 提醒条[]>();
+      const 发这位 = async (人: string) => {
+        const 条们 = 收齐.get(人);
+        收齐.delete(人);
+        if (条们?.length) await 发超时汇总(人, 条们, 现在);
+      };
+      try {
+        for (let i = 0; i < 排好.length; i++) {
+          const p = 排好[i];
+          try {
+            await 走一步(p, 回了.has(p.id), 现在, 明细, org, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]));
+          } catch (e) {
+            明细.没转成++;
+            console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
+          }
+          if (i === 排好.length - 1 || 排好[i + 1].ownerId !== p.ownerId) await 发这位(p.ownerId);
         }
+      } finally {
+        for (const 人 of [...收齐.keys()]) await 发这位(人);
       }
     });
   } catch (e) {
@@ -825,7 +840,7 @@ export async function 超时转重新起算(现在: Date = new Date()): Promise<
   }
 }
 
-async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织): Promise<void> {
+async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织, 收飞书?: (x: 提醒条) => void): Promise<void> {
   const 基 = p.基;
   let 行 = p.replyOverdue;
   // 基准变了（改过指定回复时间、从空填上 / 清空换了起算方式、停了的按分配链又分了一次，含停了的链）：整行重来（按新基准算，还没到的这一遍不动）
@@ -861,7 +876,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   if (步 === "再提醒" && !分来) return;
   if (步 === "提醒" || 步 === "再提醒") {
     const 重计于 = 步 === "再提醒" && overdueAt ? 重新起算于(new Date(overdueAt.getTime() + 超时转出分钟 * 分)) : null;
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 重计于);
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 重计于, 收飞书);
     // 按持有人条件写：这一分钟里负责人点了主动放弃、链已改给接手人的，不覆盖
     await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
@@ -974,7 +989,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
  * 正文注明，去重键带上它（同一位、同一计时起点的第一次提醒已经用过不带它的键）。
  * 这次提醒 + 30 分钟又落在不执行时段的（停机补跑到 21:45 才发等），正文写明下一个工作日再提醒一次、几点前没记才转
  */
-async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 重计于: Date | null = null) {
+async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 重计于: Date | null = null, 收飞书?: (x: 提醒条) => void) {
   const 安排 = 超时转出安排(现在);
   const 转时 = 短时刻(超时转出到期(现在), 现在);
   const 重计话 = 重计于 ? `上次超时提醒后转出时间落在非工作时段，已顺延到 ${短时刻(重计于, 现在)} 重新计时。` : "";
@@ -986,14 +1001,70 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
   // 负责人本人在这一位计时以后记过、但不算有效沟通的（E-259）：说清那条为什么不算，不然人以为记过了
   const 无效话 = await 无效沟通话of(p, since, 现在);
   const 本人记 = `${本人记话}${有效沟通标准话(await 规则开着("无意义沟通拦"))}`;
+  // 传了 收飞书：站内照旧逐条记，飞书不在这里发，把新记的行交给 发超时汇总 按负责人合成（E-489）；没传 = 老样子逐条推
+  const 新记ids: string[] = [];
   await notify([p.ownerId], {
     kind: 超时通知种类,
+    ...(收飞书 ? { 不推飞书: true, 新记ids } : {}),
     title: `超时未跟进：${p.name}`,
     body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}${转时} 前还没记，这条线索会自动收回、分给其他成员` : `${头}。${无效话}${本人记}。${自留超时话}`,
     // 发这一刻他还能放弃（11-21）：带 ?giveup=1，飞书、铃铛多一个「放弃（豁免）」
     link: await 带放弃链接(p.ownerId, p.id, `/projects/${encodeURIComponent(p.id)}`, 现在),
     key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${重计于 ? `:重计:${重计于.toISOString()}` : ""}`,
   });
+  // 去重键挡掉的（这条早提醒过）没有新行，不进汇总
+  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? "自留" : 安排.种 === "再提醒" ? "再提醒" : "转" });
+}
+
+/** 超时提醒汇总里最多列几个项目（最早超时的） */
+export const 汇总列几个 = 5;
+/** 汇总里一个项目名最多几个字 */
+const 汇总名字数 = 30;
+/** 一轮里给同一位负责人的新超时提醒（站内已记，飞书待合成） */
+type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" };
+
+/** 汇总飞书的标题和正文（纯函数，测试直接比）。N = 这一轮给他新记的超时提醒条数，列 汇总列几个 个最早超时的 */
+export function 超时汇总文(条们: readonly { name: string; since: Date; 转: "转" | "再提醒" | "自留" }[], 转时: string): { 标题: string; 正文: string } {
+  const N = 条们.length;
+  const 早们 = [...条们].sort((a, b) => a.since.getTime() - b.since.getTime() || (a.name < b.name ? -1 : 1)).slice(0, 汇总列几个);
+  const 名 = (s: string) => {
+    const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
+    return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
+  };
+  const 转数 = 条们.filter((x) => x.转 === "转").length;
+  const 再数 = 条们.filter((x) => x.转 === "再提醒").length;
+  const 留数 = 条们.filter((x) => x.转 === "自留").length;
+  const 尾 = [
+    转数 ? `其中 ${转数} 条 ${转时} 前还没记有效沟通的，会自动收回、分给其他成员` : "",
+    再数 ? `其中 ${再数} 条转出时间落在非工作时段，顺延到下一个工作日重新计时、再提醒一次` : "",
+    留数 ? `其中 ${留数} 条是你自己留着跟的，不会自动转走` : "",
+  ].filter(Boolean);
+  return {
+    标题: `超时未跟进：超时 ${N} 条`,
+    正文: [
+      `这一轮有 ${N} 条线索超时、还没记有效沟通（${本人记话}）。`,
+      `最早超时的 ${早们.length} 个：`,
+      ...早们.map((x, i) => `${i + 1}. ${名(x.name)}`),
+      ...(N > 早们.length ? [`等 ${N} 条`] : []),
+      ...(尾.length ? [`${尾.join("；")}。`] : []),
+      "点开首页，在「待回复客户」待办里逐条处理（站内通知仍是逐条的，可在那里放弃（豁免））。",
+    ].join("\n"),
+  };
+}
+
+/**
+ * 一轮里同一位负责人的超时提醒飞书合成 1 条（E-489，客户 A：同一个负责人同一轮只发一条；站内待办照旧逐条）。
+ * 只有 1 条的照旧发那条单条通知（带它自己的原文和「放弃（豁免）」链接）。汇总链到首页（待回复客户待办在首页）。
+ * 飞书没开 / 没绑 / 发失败：只记在那几行的 feishuStatus，站内早已记好、不受影响。从不抛
+ */
+async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在: Date): Promise<void> {
+  try {
+    if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
+    const { 标题, 正文 } = 超时汇总文(条们, 短时刻(超时转出到期(现在), 现在) ?? "");
+    挂后台推(推汇总(人, 条们.map((x) => x.rowId), { 标题, 正文, 链接: "/dashboard" }));
+  } catch (e) {
+    console.error(`[超时自动转] 给 ${人} 的超时汇总飞书没发出，站内通知照旧在`, e);
+  }
 }
 
 /** 自动转一次；转成了回 true */
