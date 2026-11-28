@@ -1,27 +1,31 @@
 /**
  * 企业版客户页记跟进默认挂项目（10-27 会议：「默认自动关联当前项目」；服务端规则见 ent-followup-project.test.ts）。
  *
- *   给了在推项目：「关联商机」换成「关联项目」，默认选第一个（页面按最近动过排）；必选，不能清空（10-28 A2）
- *   给了空列表：这一格还在，提示「没挂项目，建议先建项目」，照旧能记，交上去是 null
+ *   给了一个在推项目：「关联商机」换成「关联项目」，默认选它；必选，不能清空（10-28 A2）
+ *   几个在推项目（11-17 沟通必须挂项目）：不预选、不猜，不选存不了，选了交上去带它
+ *   给了空列表（11-17，取代 P-界面-35）：这一格写「这位客户还没有项目，先建一个项目再记沟通」+「新建项目」（我不能建：「请联系负责人先建项目」）；
+ *     点保存拦下、不发请求，写好的内容留在框里
  *   编辑：不摆这一格，交上去不带 projectId
  *   开关关闭（页面不给 projects）：和原来一样是「关联商机」，交上去不带 projectId
  *   Windows 1024 / 1280 / 1366：超长项目名不横向撑出，「保存」点得中
- *   选了项目且项目能记（2026-10-30 P0-3）：多出「下一步做什么」「下一步时间」，走项目详情同一个 记项目沟通Action；
- *     11-05 起不再问「客户明确回复了吗」，下一步做什么必填；
- *     选下一步时间时预演回收日（选这天 → 回收日变为 MM-DD）
+ *   选了项目且项目能记（2026-10-30 P0-3）：多出「下一步计划」「下一步时间」，走项目详情同一个 记项目沟通Action；
+ *     11-05 起不再问「客户明确回复了吗」，下一步计划必填；
+ *     选下一步时间时预演回收日（记完这条 → 回收日变为 MM-DD，11-18 起下一步时间不改回收日）；下一步时间默认 3 天后（P-界面-34），可改
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
+import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/follow-method-actions$/, "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;");
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/projects\/actions$/, "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;return{ok:true,followUpId:'f1',自动推到:window.__推到}};");
-  stub(/^\.\/actions$/, "export const saveFollowUp=async x=>{window.__存=x;return{ok:true,id:'f1'}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
+  stub(/^\.\/actions$/, "export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -33,17 +37,19 @@ beforeAll(async () => {
     import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
-    window.__render=({项目,编辑})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <FollowUpForm open onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}
+    window.__render=({项目,编辑,新建,售后,关})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
+      <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
-        projects={项目==='有'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}/>
+        projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
+        售后项目={售后?[{id:'d1',name:'已交付一号'}]:null}
+        新建项目={新建==='能'?()=>{window.__建=(window.__建||0)+1}:新建==='不能'?null:undefined}/>
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-type 参数 = { 项目?: "有" | "空" | null; 编辑?: boolean; 须知?: unknown };
+type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean };
 async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -61,7 +67,7 @@ async function 存(page: import("playwright").Page) {
 }
 const 格 = (page: import("playwright").Page, 名: string) => page.locator(".ant-form-item").filter({ has: page.locator(`label:text-is("${名}")`) });
 
-it("给了在推项目：「关联项目」默认选第一个，交上去带它；没有「关联商机」", async () => {
+it("只有一个在推项目：「关联项目」默认选它，交上去带它；没有「关联商机」", async () => {
   const { page, errors } = await open({ 项目: "有" });
   try {
     expect(await 格(page, "关联商机").count()).toBe(0);
@@ -82,12 +88,62 @@ it("有在推项目时「关联项目」必选：没有清除按钮", async () =
   } finally { await page.close(); }
 });
 
-it("没有在推的项目：这一格提示一句，交上去是 null", async () => {
-  const { page, errors } = await open({ 项目: "空" });
+it("几个在推项目：不预选（不猜），不选存不了；选了交上去带它", async () => {
+  const { page, errors } = await open({ 项目: "多" });
   try {
-    expect(await 格(page, "关联项目").innerText()).toContain("没挂项目，建议先建项目");
-    expect((await 存(page)).projectId).toBeNull();
+    const 项 = 格(page, "关联项目");
+    expect(await 项.locator(".ant-select-content-has-value").count()).toBe(0);
+    await page.locator("#content").fill("聊了报价");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await expect.poll(() => 项.innerText()).toContain("请选择关联项目");
+    expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
+    // 拦下了，写好的内容还在
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价");
+    await 项.locator(".ant-select").click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "二号项目" }).click();
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__存"));
+    expect((await page.evaluate(() => Reflect.get(window, "__存") as Record<string, unknown>)).projectId).toBe("p2");
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("没有项目（11-17）：写明先建项目、给「新建项目」；保存拦下不发请求，内容留在框里", async () => {
+  const { page, errors } = await open({ 项目: "空", 新建: "能" });
+  try {
+    const 项 = 格(page, "关联项目");
+    expect(await 项.getByRole("note").innerText()).toContain("这位客户还没有项目，先建一个项目再记沟通");
+    await 项.getByRole("button", { name: "新建项目" }).click();
+    expect(await page.evaluate(() => Reflect.get(window, "__建"))).toBe(1);
+    await page.locator("#content").fill("聊了报价");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await expect.poll(() => page.getByText("这位客户还没有项目，先建一个项目再记沟通").count()).toBeGreaterThan(1);
+    expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价");
+    // 框还开着，没有「已记下」
+    expect(await page.getByRole("dialog").count()).toBe(1);
+    expect(await page.getByRole("button", { name: "已记下" }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("没有项目、我不能新建项目：不摆按钮，说「请联系负责人先建项目」", async () => {
+  const { page, errors } = await open({ 项目: "空", 新建: "不能" });
+  try {
+    const 项 = 格(page, "关联项目");
+    expect(await 项.getByRole("button", { name: "新建项目" }).count()).toBe(0);
+    expect(await 项.innerText()).toContain("请联系负责人先建项目");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("挂上了：保存键里说「已记下」，不出旧的「记为客户沟通」", async () => {
+  const { page } = await open({ 项目: "有" });
+  try {
+    await 存(page);
+    // 成了在保存键里说（原型 g.save）
+    await page.getByRole("button", { name: "已记下" }).waitFor();
+    expect(await page.getByText("记为客户沟通").count()).toBe(0);
   } finally { await page.close(); }
 });
 
@@ -113,6 +169,25 @@ it("开关关闭（不给 projects）：还是「关联商机」，交上去不�
   } finally { await page.close(); }
 });
 
+it.each([1024, 1280, 1366])("Windows %ipx：没项目的提示和「新建项目」在框里不撑出、按钮点得中", async (w) => {
+  const { page } = await open({ 项目: "空", 新建: "能" }, w, 768);
+  try {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const 框 = (await page.getByRole("dialog").boundingBox())!;
+    const 话 = (await page.locator(".fu-np-note").boundingBox())!;
+    expect(话.x).toBeGreaterThanOrEqual(框.x);
+    expect(话.x + 话.width).toBeLessThanOrEqual(框.x + 框.width);
+    // 一句话不折行（量出来只有一行高）
+    expect(await page.locator(".fu-np-note").evaluate((e) => e.getClientRects().length)).toBe(1);
+    const 钮 = page.locator(".fu-np").getByRole("button", { name: "新建项目" });
+    await 钮.scrollIntoViewIfNeeded();
+    const b = (await 钮.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(框.x + 框.width);
+    const 点中 = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "", [b.x + b.width / 2, b.y + b.height / 2]);
+    expect(点中).toBe("新建项目");
+  } finally { await page.close(); }
+});
+
 it.each([1024, 1280, 1366])("Windows %ipx：超长项目名不横向撑出，「保存」点得中", async (w) => {
   const { page } = await open({ 项目: "有" }, w);
   try {
@@ -132,7 +207,7 @@ const 卡点默认 = { 默认类型: "轻度卡点", 默认影响: "短期不影
 const 须知 = (底子: { 起点日: string; 天数: number } | null, 能发卡点 = true) => ({ ok: true, 能记: true, phase: "线索", 要下一步: true, 回收预演: 底子, contactId: "k1", 卡点默认: 能发卡点 ? 卡点默认 : null, 卡点原因们: 能发卡点 ? ["价格", "交期"] : [] });
 const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
 
-it("项目能记：不再问客户明确回复了吗，下一步做什么必填，走项目同一个 action，选明天预演回收日", async () => {
+it("项目能记：不再问客户明确回复了吗，下一步计划必填，走项目同一个 action，选明天预演回收日", async () => {
   const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) });
   try {
     // F-跟进-06：主区只有内容、卡点、下一步、下一步时间；别的在默认折起的「更多」里
@@ -143,18 +218,20 @@ it("项目能记：不再问客户明确回复了吗，下一步做什么必填�
     expect(await page.getByText("客户明确回复了", { exact: true }).count()).toBe(0);
     expect(await 格(page, "标题").isVisible()).toBe(false);
     await page.locator("#content").fill("聊了报价");
-    // 没写下一步就存：拦在主区「下一步做什么」，「更多」不用展开
+    // 没写下一步就存：拦在主区「下一步计划」，「更多」不用展开
     await page.getByRole("button", { name: /保\s*存/ }).click();
-    await expect.poll(() => 格(page, "下一步做什么").innerText()).toContain("请写下一步做什么");
+    await expect.poll(() => 格(page, "下一步计划").innerText()).toContain("请写下一步计划");
     expect(await 更多.getAttribute("aria-expanded")).toBe("false");
     expect(await page.evaluate(() => Reflect.get(window, "__项目存"))).toBeUndefined();
-    await 格(page, "下一步做什么").locator("input").fill("周五前发报价单");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
     const 时 = page.locator(".ant-form-item").filter({ has: page.locator('label:text-is("下一步时间")') });
-    expect(await 时.innerText()).not.toContain("回收日变为");
+    // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，「3 天后」那颗亮着；改成明天照样能改
+    expect(await 时.getByRole("button", { name: "3 天后" }).getAttribute("class")).toContain("ant-btn-primary");
     await 时.getByRole("button", { name: /明\s*天/ }).click();
     const 明 = new Date(Date.parse(今天() + "T00:00:00Z") + 86400_000).toISOString().slice(0, 10);
-    const 后 = new Date(Date.parse(今天() + "T00:00:00Z") + 2 * 86400_000).toISOString().slice(5, 10);
-    await expect.poll(() => 时.innerText()).toContain(`选这天 → 回收日变为 ${后}`);
+    // 下一步时间只提醒、不改回收日（11-18）：回收日 = 起点（今天）+ 7 天，不是明天过完
+    const 后 = new Date(Date.parse(今天() + "T00:00:00Z") + 7 * 86400_000).toISOString().slice(5, 10);
+    await expect.poll(() => 时.innerText()).toContain(`记完这条 → 回收日变为 ${后}`);
     await page.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__项目存"));
     const 交 = await page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
@@ -163,10 +240,161 @@ it("项目能记：不再问客户明确回复了吗，下一步做什么必填�
     // 标题、状态等随这一次交（额外），不再补一刀 saveFollowUp（M-权限-09 成员改不了沟通）
     expect(交).toMatchObject({ 额外: { status: "已完成", durationMinutes: null } });
     expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
-    // 卡点没动：类型「暂无卡点」、描述空，照样交给服务端判（不生成）
-    expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "暂无卡点", impact: null, title: "", reasons: [], description: "" });
+    // 卡点没动：类型「暂无卡点」，照样交给服务端判（不生成）；11-19 起不再带标题、描述
+    expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "暂无卡点", impact: null, reasons: [] });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("项目模式被拦以后改任何一格就收掉保存键上的旧原因（11-26）：断网后逐字改下一步计划收、服务端拦后点下一步时间收，不等 4 秒", async () => {
+  const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) });
+  try {
+    const 因 = page.locator(".save-why");
+    await page.locator("#content").click();
+    await page.keyboard.type("聊了报价细节", { delay: 20 });
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    // 断网（网络错）：原因浮在保存键上
+    await page.evaluate(() => Reflect.set(window, "__项目抛", true));
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await 因.waitFor();
+    // 不是沟通内容那格：逐字改下一步计划，一敲就收
+    await 格(page, "下一步计划").locator("input").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("和样品", { delay: 20 });
+    await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
+    // 服务端拦：点下一步时间的快捷键也收
+    await page.evaluate(() => { Reflect.deleteProperty(window, "__项目抛"); Reflect.set(window, "__项目存回", { ok: false, error: "这个项目刚被别人结束了，请刷新" }); });
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await expect.poll(() => 因.innerText()).toBe("这个项目刚被别人结束了，请刷新");
+    await 格(page, "下一步时间").getByRole("button", { name: /明\s*天/ }).click();
+    await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价细节");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 11-26 审查：本人限时改被服务端拒的那几句（客户进了公海、挂的项目记不了沟通、过了 30 分钟）改哪格都改不好：
+// 保存灰掉、原因只写在表单下方（不再同时浮在保存键上，同一句不显示两遍）、页面刷一下（同项目页 EditFollowModal）；关了再开从头来。
+// 别的原因（比如撞了版本）照旧浮在保存键上、一改就收
+const 重开 = async (page: import("playwright").Page, x: 参数) => {
+  await page.evaluate((v) => (window as unknown as { __render: (x: 参数) => void }).__render({ ...v, 关: true }), x);
+  await expect.poll(() => page.locator(".ant-modal-wrap:visible").count()).toBe(0);
+  await page.evaluate((v) => (window as unknown as { __render: (x: 参数) => void }).__render(v), x);
+  await page.getByRole("button", { name: /保\s*存/ }).waitFor();
+};
+// 等弹框动画走完：改老记录的草稿只存「和打开那一刻不一样的格子」，那一刻在动画走完时才记（form-guard 开好了），之前打的字不算改过
+const 等开稳 = (page: import("playwright").Page) => page.waitForTimeout(600);
+// 这条沟通（f9）在本机的草稿：几份、连起来的原文
+const 稿 = (page: import("playwright").Page) => page.evaluate(() => {
+  const 们 = Object.keys(localStorage).filter((k) => k.includes("编辑跟进:f9"));
+  return { 数: 们.length, 文: 们.map((k) => localStorage.getItem(k) ?? "").join("\n") };
+});
+it("编辑沟通被拒「客户进了公海 / 挂的项目记不了沟通」：保存灰掉、原因只在框里写一遍、刷新页面；草稿不清、再改照常存；关了再开从头来；别的原因照旧浮在键上、一改就收", async () => {
+  const { page, errors } = await open({ 项目: null, 编辑: true });
+  try {
+    const 因 = page.locator(".save-why");
+    const 键 = page.getByRole("button", { name: /保\s*存/ });
+    const 框里 = page.locator(".ant-modal-body .csq-err[role=alert]");
+    for (const [话, 先写, 再写] of [[本人改公海话, "甲一", "甲二"], [本人改沟通项目话, "乙一", "乙二"]] as const) {
+      const 刷前 = await page.evaluate(() => (Reflect.get(window, "__刷") as number | undefined) ?? 0);
+      await 等开稳(page);
+      await page.locator("#content").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(先写, { delay: 20 });
+      await expect.poll(async () => (await 稿(page)).文).toContain(先写);
+      await page.evaluate((x) => Reflect.set(window, "__存回", { ok: false, error: x }), 话);
+      await 键.click();
+      await expect.poll(() => 键.isDisabled()).toBe(true);
+      expect(await 框里.innerText()).toBe(话);
+      expect(await 键.getAttribute("title")).toBe(话);
+      // 同一句不在保存键上再浮一遍
+      await page.waitForTimeout(300);
+      expect(await 因.count()).toBe(0);
+      expect(await page.getByText(话, { exact: true }).count()).toBe(1);
+      expect(await page.evaluate(() => Reflect.get(window, "__刷"))).toBe(刷前 + 1);
+      // 不是过时：草稿不清，再改照常存
+      expect((await 稿(page)).文).toContain(先写);
+      await page.locator("#content").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(再写, { delay: 20 });
+      await expect.poll(async () => (await 稿(page)).文).toContain(再写);
+      expect(await 因.count()).toBe(0);
+      expect(await 键.isDisabled()).toBe(true);
+      // 关了再开：上一次的拒绝不带过来，保存又能点、框里那句没了
+      await 重开(page, { 项目: null, 编辑: true });
+      expect(await 键.isDisabled()).toBe(false);
+      expect(await 框里.count()).toBe(0);
+    }
+    await page.evaluate(() => Reflect.set(window, "__存回", { ok: false, error: "这条刚被别人改过，请刷新后再改" }));
+    await 键.click();
+    await expect.poll(() => 因.innerText()).toBe("这条刚被别人改过，请刷新后再改");
+    expect(await 键.isDisabled()).toBe(false);
+    expect(await 框里.count()).toBe(0);
+    await page.locator("#content").click();
+    await page.keyboard.type("再", { delay: 20 });
+    await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("编辑沟通被拒「超过 30 分钟」：同项目页——换成过时那句（只在框里写一遍）、保存灰掉、草稿清掉且再改也不存、刷新页面；灰着不再交；关了再开草稿恢复保存", async () => {
+  const { page, errors } = await open({ 项目: null, 编辑: true });
+  try {
+    const 因 = page.locator(".save-why");
+    const 键 = page.getByRole("button", { name: /保\s*存/ });
+    const 框里 = page.locator(".ant-modal-body .csq-err[role=alert]");
+    const 稿数 = async () => (await 稿(page)).数;
+    await page.locator("#content").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("补一句", { delay: 20 });
+    await expect.poll(稿数).toBeGreaterThan(0);
+    await page.evaluate((x) => Reflect.set(window, "__存回", { ok: false, error: x }), 本人改沟通过时话);
+    await 键.click();
+    await expect.poll(() => 键.isDisabled()).toBe(true);
+    expect(await 框里.innerText()).toBe(本人改过时提示);
+    await page.waitForTimeout(300);
+    expect(await 因.count()).toBe(0);
+    expect(await page.getByText(本人改过时提示, { exact: true }).count()).toBe(1);
+    expect(await page.evaluate(() => Reflect.get(window, "__刷"))).toBe(1);
+    await expect.poll(稿数).toBe(0);
+    await page.keyboard.type("又", { delay: 20 });
+    await page.waitForTimeout(300);
+    expect(await 稿数()).toBe(0);
+    expect(await 框里.innerText()).toBe(本人改过时提示);
+    await 键.click({ force: true }).catch(() => {});
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => Reflect.get(window, "__存次"))).toBe(1);
+    // 关了再开：从头来，改了照常存草稿
+    await 重开(page, { 项目: null, 编辑: true });
+    expect(await 键.isDisabled()).toBe(false);
+    expect(await 框里.count()).toBe(0);
+    await 等开稳(page);
+    await page.locator("#content").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("重开后", { delay: 20 });
+    await expect.poll(async () => (await 稿(page)).文).toContain("重开后");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("组员记（11-19 客户答复，原审核 11-18 权限 P1-11）：须知说是组员——不摆下一步计划、下一步时间；不写下一步也存得上，交上去不带下一步；1024 / 1280 / 1366", async () => {
+  for (const w of [1024, 1280, 1366]) {
+    const { page, errors } = await open({ 项目: "有", 须知: { ...须知(null), 要下一步: false, 组员记: true } }, w);
+    try {
+      await page.locator("#content").waitFor();
+      expect(await 格(page, "下一步计划").count()).toBe(0);
+      expect(await page.locator('label:text-is("下一步时间")').count()).toBe(0);
+      await page.locator("#content").fill("组员聊了报价");
+      await page.getByRole("button", { name: /保\s*存/ }).click();
+      await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+      const 交 = await page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
+      expect(交).toMatchObject({ content: "组员聊了报价" });
+      expect(交.下一步 ?? null).toBeNull();
+      expect(交.下一步时间 ?? null).toBeNull();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });
 
 it("项目不能记（比如已结束）、规则关着：照旧走 saveFollowUp；不显示回收日预演", async () => {
@@ -184,7 +412,7 @@ it("项目不能记（比如已结束）、规则关着：照旧走 saveFollowUp
   } finally { await b.page.close(); }
 });
 
-it("F-跟进-08：卡点在沟通内容和下一步之间，选了类型写了描述就随这一次交；不能发卡点的不摆", async () => {
+it("F-跟进-08：卡点在沟通内容和下一步之间；11-19 选了类型阻碍原因必填（没选拦下）、能打字新增，没有标题和卡在哪儿；不能发卡点的不摆", async () => {
   const { page, errors } = await open({ 项目: "有", 须知: 须知(null) });
   try {
     const 类型 = page.getByRole("combobox", { name: "卡点类型" });
@@ -192,20 +420,39 @@ it("F-跟进-08：卡点在沟通内容和下一步之间，选了类型写了�
     // 位置：沟通内容 < 卡点 < 下一步
     const y = async (l: import("playwright").Locator) => (await l.boundingBox())!.y;
     expect(await y(page.locator("#content"))).toBeLessThan(await y(类型));
-    expect(await y(类型)).toBeLessThan(await y(格(page, "下一步做什么")));
-    // 11-01 答复 #5：选「暂无卡点」不生成卡点，影响和描述灰着；换成别的类型才能填
-    expect(await page.getByRole("textbox", { name: "卡点描述" }).isDisabled()).toBe(true);
+    expect(await y(类型)).toBeLessThan(await y(格(page, "下一步计划")));
+    // 打开默认「暂无卡点」；11-19：暂无时只摆类型一格，不带出影响、原因（不留卡点标识）；标题、卡在哪儿任何时候都没有
+    expect(await page.locator(".follow-blocker").innerText()).toContain("暂无卡点");
+    expect(await page.getByRole("combobox", { name: "卡点影响" }).count()).toBe(0);
+    expect(await page.getByRole("combobox", { name: "阻碍原因" }).count()).toBe(0);
+    expect(await page.getByLabel("卡点标题").count()).toBe(0);
+    expect(await page.getByLabel("卡点描述").count()).toBe(0);
     await 类型.click();
     await page.locator(".ant-select-item-option").filter({ hasText: "重要卡点" }).click();
-    await page.getByRole("textbox", { name: "卡点描述" }).fill("对方法务卡合同");
-    // 11-01 B9：阻碍原因多选（不选也能交，服务端记成「其他」）
-    expect(await page.getByRole("combobox", { name: "阻碍原因" }).count()).toBe(1);
+    expect(await page.getByRole("combobox", { name: "卡点影响" }).count()).toBe(1);
+    const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
+    expect(await 原因.count()).toBe(1);
+    expect(await page.getByLabel("卡点标题").count()).toBe(0);
+    expect(await page.getByLabel("卡点描述").count()).toBe(0);
     await page.locator("#content").fill("聊了报价");
-    await 格(page, "下一步做什么").locator("input").fill("周五前发报价单");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
     await 格(page, "下一步时间").getByRole("button", { name: "3 天后" }).click();
-    await page.getByRole("button", { name: /保\s*存/ }).click();
+    // 没选原因就存：拦下、说「请选阻碍原因」，不交
+    const 存键 = page.getByRole("button", { name: /保\s*存/ });
+    await 存键.click();
+    await expect.poll(() => page.locator("body").innerText()).toContain("请选阻碍原因");
+    expect(await page.evaluate(() => Reflect.get(window, "__项目存"))).toBeUndefined();
+    // 选一个 + 直接打字新增一个（纯空格不算）
+    await 原因.click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await page.keyboard.type("   ");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("对方法务卡合同");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await 存键.click();
     await page.waitForFunction(() => Reflect.get(window, "__项目存"));
-    expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "重要卡点", impact: null, title: "", reasons: [], description: "对方法务卡合同" });
+    expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "重要卡点", impact: null, reasons: ["价格", "对方法务卡合同"] });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
   const b = await open({ 项目: "有", 须知: 须知(null, false) });
@@ -214,6 +461,53 @@ it("F-跟进-08：卡点在沟通内容和下一步之间，选了类型写了�
     expect(await b.page.getByRole("combobox", { name: "卡点类型" }).count()).toBe(0);
   } finally { await b.page.close(); }
 });
+it("卡点（11-19）：挑了原因再换回「暂无卡点」，原因清空，交上去是暂无、原因空", async () => {
+  const { page, errors } = await open({ 项目: "有", 须知: 须知(null) });
+  try {
+    const 类型 = page.getByRole("combobox", { name: "卡点类型" });
+    await 类型.waitFor();
+    await 类型.click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    await page.getByRole("combobox", { name: "阻碍原因" }).click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await page.keyboard.press("Escape");
+    await 类型.click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    expect(await page.getByRole("combobox", { name: "阻碍原因" }).count()).toBe(0);
+    await page.locator("#content").fill("聊了报价");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+    expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "暂无卡点", impact: null, reasons: [] });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([375, 1024, 1280, 1366])("卡点（11-19）%ipx：选了类型、挂上超长原因，卡点那几格不出框、弹框不横溢", async (w) => {
+  const { page, errors } = await open({ 项目: "有", 须知: { ...须知(null), 卡点原因们: ["价格", "原因".repeat(10)] } }, w);
+  try {
+    const 类型 = page.getByRole("combobox", { name: "卡点类型" });
+    await 类型.waitFor();
+    await 类型.click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
+    await 原因.click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "原因原因" }).click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const 框 = (await page.getByRole("dialog").first().boundingBox())!;
+    const 格们 = await page.locator(".follow-blocker").evaluate((el) => [...el.querySelectorAll(".ant-select")].filter((e) => !e.parentElement?.closest(".ant-select")).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+    expect(格们.length).toBe(3);
+    for (const [左, 右] of 格们) {
+      expect(左).toBeGreaterThanOrEqual(框.x - 1);
+      expect(右).toBeLessThanOrEqual(框.x + 框.width + 1);
+    }
+    expect(await page.locator(".follow-blocker").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("「更多」整行可点：点箭头、点文字都能展开，展开后滚进可视区，再点收起（11-04，1024/1280/1366 × 768 高）", async () => {
   for (const w of [1024, 1280, 1366]) {
     const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) }, w, 768);
@@ -240,4 +534,44 @@ it("「更多」整行可点：点箭头、点文字都能展开，展开后滚�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+// 售后回访（11-25，E-283）：交付结清的项目另列一组「已交付结清 · 售后回访」，不默认选中；只有交付结清项目时不说「先建项目」，要人选。
+// 选了它（项目沟通须知 回 售后回访）：锁着「售后回访」标，不摆卡点、下一步，换成「下次回访（选填）」；保存走 saveFollowUp，带 售后回访 和下次回访计划（主题「售后回访 · 项目名」）
+it("售后回访：只有交付结清项目时分组列出、要人选；选了锁着标记、换成下次回访，保存带标记和下次回访计划", async () => {
+  const 须知 = { ok: true, 能记: true, phase: "订单", 要下一步: false, 回收预演: null, contactId: null, 卡点默认: null, 卡点原因们: [], 组员记: false, 售后回访: true };
+  const { page, errors } = await open({ 项目: "空", 售后: true, 须知 });
+  try {
+    const 项 = 格(page, "关联项目");
+    // 不说先建项目；不预选
+    expect(await page.getByText("这位客户还没有项目").count()).toBe(0);
+    expect(await 项.locator(".ant-select-content-has-value").count()).toBe(0);
+    await 项.locator(".ant-select").click();
+    await expect.poll(() => page.locator(".ant-select-item-group").allInnerTexts()).toEqual(["已交付结清 · 售后回访"]);
+    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await page.getByTestId("after-sale-lock").waitFor();
+    expect(await 格(page, "下一步计划").count()).toBe(0);
+    expect(await 格(page, "下次回访（选填）").count()).toBe(1);
+    const 日 = new Date(Date.now() + 5 * 86400_000);
+    const 日字 = `${日.getFullYear()}-${String(日.getMonth() + 1).padStart(2, "0")}-${String(日.getDate()).padStart(2, "0")}`;
+    await page.getByLabel("下次回访").fill(日字);
+    await page.getByLabel("下次回访").press("Enter");
+    const x = await 存(page);
+    expect(x.projectId).toBe("d1");
+    expect(x.售后回访).toBe(true);
+    expect((x.附带 as { plan: { subject: string; plannedAt: string } }).plan).toMatchObject({ subject: "售后回访 · 已交付一号", plannedAt: 日字 });
+    // 不走 记项目沟通Action（那条不建计划）
+    expect(await page.evaluate(() => Reflect.get(window, "__项目存"))).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("售后回访：有在推项目时分两组，默认照旧选在推的那个（交付结清的从不默认）", async () => {
+  const { page } = await open({ 项目: "有", 售后: true });
+  try {
+    const 项 = 格(page, "关联项目");
+    expect(await 项.locator(".ant-select-content").innerText()).toContain("年度框架采购项目");
+    await 项.locator(".ant-select").click();
+    await expect.poll(() => page.locator(".ant-select-item-group").allInnerTexts()).toEqual(["在推", "已交付结清 · 售后回访"]);
+  } finally { await page.close(); }
 });

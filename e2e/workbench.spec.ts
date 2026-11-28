@@ -16,6 +16,7 @@ import { 连库, 清空业务数据, 造模拟数据 } from "./mock-data";
 // AI 接入那几步只留一份：ai-dock 和 import 两组也要装同一个假模型
 import { 配好AI } from "./fake-llm";
 import { 企业版 } from "./owner-pick";
+import { 等流式出页落定 } from "./stream-settle";
 
 const 账号 = { 用户名: "zhangsan", 密码: "admin123" };
 /** 只有管理员能改 AI 接入 */
@@ -23,7 +24,8 @@ const 管理员 = { 用户名: "admin", 密码: "admin123" };
 
 async function 登录(page: Page, who = 账号) {
   await page.goto("/login");
-  const 提示 = page.locator(".ant-alert");
+  // 登录页 11-15 起：账号 / 密码错写在那一格底下（.auth-field-err，role=alert），网络这类才是表单底下那条 Alert
+  const 提示 = page.locator(".ant-alert, .auth-field-err");
   for (let i = 0; i < 3; i++) {
     await page.getByPlaceholder("用户名").fill(who.用户名);
     await page.getByPlaceholder("登录密码").fill(who.密码);
@@ -156,9 +158,13 @@ test("有数据的首页：一行三个信号，不是三张卡（企业版：�
     await expect(page.locator(".home-cards .home-card")).toHaveCount(4);
     // 每张卡点进去是项目页按同一口径筛好的那批（今日待办去复盘页待办页签的「今天到期」），且都带口径——
     // 口径写在卡下面一行小字里，不藏在悬停里（10-30 交互审核规则 C）
+    // 11-15 起卡是原地展开（原型 hm.cards）：点卡头展开，里面一条「看这 N 个项目 › / 去项目页 ›」链接去那批，口径还是卡下面那行小字
     for (const 卡 of await page.locator(".home-cards .home-card").all()) {
-      expect(await 卡.getAttribute("href")).toMatch(/^\/(projects\?f=|overview\?(ownerId=[^&]+&)?f=today$)/);
       expect(((await 卡.locator(".muted").first().textContent()) ?? "").trim()).not.toBe("");
+      const 头 = 卡.getByRole("button", { name: /展开$/ });
+      await 头.click();
+      await expect(卡.getByRole("button", { name: /收起$/ }).first()).toHaveAttribute("aria-expanded", "true");
+      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|overview\?(ownerId=[^&]+&)?f=today$)/);
     }
     return;
   }
@@ -178,6 +184,8 @@ test("首页：⌘K 把光标放回输入框", async ({ page }) => {
   await 登录(page);
   await page.goto("/dashboard");
   await page.waitForSelector(".cli-input textarea");
+  // 流式出页时 React 揭晓前 body 下有一份藏着的同样内容：等它换成真的那一份再按
+  await expect(page.locator(".cli-input textarea")).toHaveCount(1);
   await page.locator("body").click();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.locator(".cli-input textarea")).toBeFocused();
@@ -192,11 +200,11 @@ test("客户列表：空库时不摆筛选栏，主动作还在原位", async ({
   await page.goto("/customers");
   await page.waitForSelector(".list");
   await expect(page.getByPlaceholder("姓名 / 电话 / 公司 / 行业")).toHaveCount(0);
-  // 「新建」任何时候都在：空状态里那个是引导，不是它的替代品
-  await expect(page.getByRole("button", { name: /新建客户/ })).toBeVisible();
+  // 「新建」任何时候都在：空状态里那个是引导，不是它的替代品。企业版项目模式页头是「新建 ▾」（新建客户 / 新建项目，11-12）
+  await expect(企业版 ? page.locator(".page-head").getByRole("button", { name: /新建/ }) : page.getByRole("button", { name: /新建客户/ })).toBeVisible();
 });
 
-test("客户列表：默认只摆六列（企业版项目模式八列），其余在「列」里", async ({ page }) => {
+test("客户列表：默认只摆七列（企业版项目模式十一列），其余在「列」里", async ({ page }) => {
   const p = 连库();
   await 造模拟数据(p);
   await p.$disconnect();
@@ -205,25 +213,33 @@ test("客户列表：默认只摆六列（企业版项目模式八列），其�
   await page.goto("/customers");
   await page.waitForSelector(".ant-table-row");
 
-  // 六列 + 勾选框 + 操作列；操作列的「操作」只给读屏念（.sr-only），不算看得见的列
+  // 七列 + 勾选框 + 操作列；操作列的「操作」只给读屏念（.sr-only），不算看得见的列
   // 只数摆着的那张表：生产构建下 DOM 里偶尔多一份藏着的同页（本机 E2E_PROD 实测数出 16 个表头）
   const 表头 = await page.locator(".ant-table-thead:visible th").evaluateAll((ths) =>
     ths.map((th) => { const c = th.cloneNode(true) as HTMLElement; c.querySelectorAll(".sr-only").forEach((e) => e.remove()); return c.textContent ?? ""; }));
   // 企业版：不摆「院校·专业」（10-28 去遗留 B2），跟进状态换成客户状态，多一列「级别」（定稿客户字段）；
-  // 项目模式客户名后紧跟「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格），默认八列
+  // 项目模式客户名后紧跟「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格）；11-16 员工反馈 1C：「国家」固定显示在级别后；
+  // 11-17 客户抬头 PR-1：客户名后常驻「编号」（抬头可以重名，唯一性只靠编号）；
+  // 11-20 #381 实操：「联系电话」默认显示、紧跟编号（客户口径「号码可以全部显示」），默认十一列（三态开着「预计签约」收进「列」，这套没开三态）
   const 看得见 = 表头.map((t) => t.trim()).filter(Boolean);
-  if (企业版) expect(看得见).toEqual(["客户", "当前节点", "项目数", "客户状态", "预计签约", "级别", "负责人", "最近跟进"]);
-  else expect(看得见.length).toBe(6);
-  // 1024 宽八列：表格自己能横滑可以，页面不能被撑出横向滚动
+  if (企业版) {
+    expect(看得见).toEqual(["客户", "编号", "联系电话", "当前节点", "项目数", "客户状态", "预计签约", "级别", "国家", "负责人", "最近跟进"]);
+    // 编号格：有号写 NO.00012；种子直接插库的客户没号（存量回填前也是这样），写短号 #+ id 末 6 位，不是空的
+    const 编号格 = await page.locator(".ant-table-row:visible .cust-no").allTextContents();
+    expect(编号格.length).toBeGreaterThan(0);
+    for (const t of 编号格) expect(t.trim()).toMatch(/^(NO\.\d{5,}|#[0-9A-Z]{6})$/);
+  } else expect(看得见.length).toBe(7);
+  // 1024 宽十一列：表格自己能横滑可以，页面不能被撑出横向滚动
   await page.setViewportSize({ width: 1024, height: 700 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), { message: "1024 宽客户列表把页面撑出了横向滚动" }).toBe(true);
 
-  // 收起来的列要能勾出来
+  // 收起来的列要能勾出来（「联系电话」11-20 起默认显示，改拿默认收着的「创建时间」）
+  await expect(page.locator(".ant-table-thead th", { hasText: "创建时间" })).toHaveCount(0);
   await page.getByRole("button", { name: "列" }).click();
   const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
   await 菜单.waitFor({ state: "visible" });
-  await 菜单.getByText("联系电话").click();
-  await expect(page.locator(".ant-table-thead th", { hasText: "联系电话" })).toBeVisible();
+  await 菜单.getByText("创建时间", { exact: true }).click();
+  await expect(page.locator(".ant-table-thead th", { hasText: "创建时间" })).toBeVisible();
 });
 
 /*
@@ -253,15 +269,16 @@ test("列设置：能连着勾好几项，单子不会自己收；再点按钮�
 
   // 连着点两项，每点一次单子都还得在。
   // 挑这两个是因为它们的名字不跟业务配置走（「职位/年级」那一列会跟着变）。
+  // 「联系电话」11-20 起默认显示（#381 实操），第一项改成默认收着的「创建时间」；
   // 企业版不摆决策状态（10-28 去遗留 A1），第二项改成把默认显示的「最近跟进」勾掉
   const 第二项 = 企业版 ? "最近跟进" : "决策状态";
-  for (const 列名 of ["联系电话", 第二项]) {
+  for (const 列名 of ["创建时间", 第二项]) {
     await 菜单.getByText(列名, { exact: true }).click();
     await expect(菜单, `点了「${列名}」之后单子不该收起来`).toBeVisible();
   }
 
   // 两次点击都真的生效了（不是只有第一次）
-  await expect(page.locator(".ant-table-thead th", { hasText: "联系电话" })).toBeVisible();
+  await expect(page.locator(".ant-table-thead th", { hasText: "创建时间" })).toBeVisible();
   if (企业版) await expect(page.locator(".ant-table-thead th", { hasText: "最近跟进" })).toHaveCount(0);
   else await expect(page.locator(".ant-table-thead th", { hasText: "决策状态" })).toBeVisible();
 
@@ -269,6 +286,9 @@ test("列设置：能连着勾好几项，单子不会自己收；再点按钮�
   await 列按钮.click();
   await expect(菜单).toBeHidden();
 });
+
+/** 客户记录页的中栏名单，不含载入骨架（同 class、带 aria-busy，见 e2e/middle-pane.spec.ts 的说明） */
+const 真名单 = 'aside.pane-roster:not([aria-busy="true"])';
 
 test("客户记录：左边有窄名单，切人不回列表", async ({ page }) => {
   // 1960：右边 AI 面板开着时名单要多让出 380 才摆得下（lib/roster.ts 的 DockOpenContext）
@@ -279,7 +299,7 @@ test("客户记录：左边有窄名单，切人不回列表", async ({ page }) 
   await page.locator(".ant-table-row .link-strong").first().click();
   await expect(page).toHaveURL(/\/customers\/[^/]+$/);
 
-  const 名单 = page.locator("aside.pane-roster");
+  const 名单 = page.locator(真名单);
   await expect(名单).toBeVisible();
   const 第一位 = page.url();
 
@@ -300,7 +320,7 @@ test("客户记录：窄屏下名单收成抽屉，页头最左边那颗侧栏�
   await page.locator(".ant-table-row .link-strong").first().click();
   await expect(page).toHaveURL(/\/customers\/[^/]+$/);
 
-  await expect(page.locator("aside.pane-roster")).toHaveCount(0);
+  await expect(page.locator(真名单)).toHaveCount(0);
   // 原来是「换一位（⌘K）」文字按钮，2026-10-19 统一成中栏开关（components/PaneToggle.tsx）
   const 按钮 = page.getByRole("button", { name: /^显示.+名单$/ });
   await expect(按钮).toBeVisible();
@@ -316,7 +336,7 @@ test("客户记录：13/15 寸 Mac 的窗口（1280 宽）名单就在中栏，�
   await page.waitForSelector(".ant-table-row");
   await page.locator(".ant-table-row .link-strong").first().click();
   await expect(page).toHaveURL(/\/customers\/[^/]+$/);
-  await expect(page.locator("aside.pane-roster")).toBeVisible();
+  await expect(page.locator(真名单)).toBeVisible();
   await expect(page.getByRole("button", { name: /^显示.+名单$/ })).toHaveCount(0);
 });
 
@@ -451,7 +471,8 @@ test("计划页「新建计划」就地弹框：挑人、说清另加不替换�
   await expect(弹窗).toBeHidden();
   await expect(page).toHaveURL(/\/follow-ups\/plans$/);
   await expect(page.getByRole("main").locator(".plan-row.row-fresh")).toContainText("约第三次沟通");
-  await expect(page.locator(".ant-message")).toContainText(`去${客.名}的记录页`);
+  // 底部撤销条（原型 g.undo）：撤销 = 删掉刚排的这条，另给一条去他记录页的路
+  await expect(page.locator(".undo-bar")).toContainText(`去${客.名}的记录页`);
   // 原来那条还在
   await expect(page.getByRole("main").locator(".plan-row").filter({ hasText: "发二版报价" }).filter({ hasText: 客.名 })).toHaveCount(1);
 
@@ -465,25 +486,7 @@ test("计划页「新建计划」就地弹框：挑人、说清另加不替换�
   await expect(page.getByRole("dialog").locator(".pick-ctx")).not.toContainText("上次跟进");
 });
 
-test("沟通记录页「记一条沟通」就地弹框：挑人后到期计划默认一并完成，保存后留在原页并点亮新行", async ({ page }) => {
-  const 客 = await 造一位要跟的();
-  await 登录(page);
-  await page.goto("/follow-ups");
-  await page.getByRole("button", { name: /^(plus )?记一条沟通$/ }).click();
-  const 弹窗 = await 挑(page, 客.名);
-  await expect(弹窗.getByText("同时完成计划「发二版报价」")).toBeVisible();
-  await 弹窗.getByLabel("沟通内容").fill("电话里对了交期");
-  await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
-  await expect(弹窗).toBeHidden();
-  await expect(page).toHaveURL(/\/follow-ups$/);
-  await expect(page.locator(".row-fresh")).toContainText("电话里对了交期");
-  await expect(page.locator(".ant-message")).toContainText("一并完成");
-
-  const p = 连库();
-  const 那条 = await p.followPlan.findUniqueOrThrow({ where: { id: 客.旧计划id } });
-  await p.$disconnect();
-  expect(那条.done).toBe(true);
-});
+// 「沟通记录页「记一条沟通」就地弹框…」那条随沟通记录页（/follow-ups）11-15 删了；到期计划一并完成在客户档案的记沟通里照样有
 
 test("计划页「改」：框开着时这条在另一个窗口被改了，保存被拦下说清楚；关框重开是新的那一版、再存就进（J-105）", async ({ page }) => {
   const 客 = await 造一位要跟的();
@@ -501,7 +504,9 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
 
   await 弹窗.getByLabel("跟进主题").fill("发三版报价");
   await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
-  await expect(page.locator(".ant-message")).toContainText("又变过了");
+  // 11-15 起没存上的原因写在保存键上（SaveButton：键上「没保存上」+ 旁边浮签写原因，读屏同时播报），不弹顶部提示
+  await expect(page.getByRole("tooltip").filter({ hasText: "又变过了" })).toBeVisible();
+  await expect(page.locator(".ant-message-notice")).toHaveCount(0);
   await expect(弹窗).toBeVisible();
   expect((await p.followPlan.findUniqueOrThrow({ where: { id: 客.旧计划id } })).subject).toBe("发二版报价（含运费）");
 
@@ -521,10 +526,15 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
 test("项目看板：列头写着这一阶段压着多少钱", async ({ page }) => {
   await 登录(page);
   await page.goto("/projects");
-  await page.waitForSelector(".pipe-col");
-  const 合计 = await page.locator(".pipe-sum").allInnerTexts();
-  expect(合计.length).toBeGreaterThan(0);
-  for (const x of 合计) expect(x).toMatch(/¥|￥|\d/);
+  // 生产构建下进页后看板偶尔还会再换一次（短暂换回骨架、或多一份藏着的同页；main 的 CI 也撞到过，11-17）：
+  // 等摆着的列头合计出来再读，不在 .pipe-col 一出现就读
+  const 合计格 = page.locator(".pipe .pipe-sum").filter({ visible: true });
+  await expect(合计格.first()).toBeVisible();
+  // 看见第一格之后再取一次快照，正赶上看板又换一次就是 0 格（11-17 main CI 首跑和重试都读到 0）：轮询到摆着的格都读得到、都带金额
+  await expect.poll(async () => {
+    const 合计 = await 合计格.allInnerTexts();
+    return 合计.length > 0 && 合计.every((x) => /¥|￥|\d/.test(x)) ? "ok" : JSON.stringify(合计);
+  }, { message: "摆着的列头合计没读到或不带金额" }).toBe("ok");
 });
 
 // 11-01 起看板列宽固定（一屏约 4 列），放不下在看板框里左右滑；页面本身不横滚（globals.css .pipe）。
@@ -533,20 +543,23 @@ test("1024 下项目看板在框里横滑、列不压窄，页面不横滚", asy
   await page.setViewportSize({ width: 1024, height: 800 });
   await 登录(page);
   await page.goto("/projects");
-  await page.waitForSelector(".pipe-col");
 
-  const r = await page.evaluate(() => {
+  // 等到摆着的看板框和它的列都在再量，一次量完：生产构建下进页后看板偶尔还会再换一次（短暂换回骨架，.pipe 不在；
+  // 或多一份藏着的同页，那份的列宽是 0），原来 .pipe-col 一出现就量，正赶上换的那一下就拿到 null（11-17 CI，main 上同一处也撞到过）
+  const r = await (await page.waitForFunction(() => {
     const d = document.documentElement;
-    const pipe = document.querySelector(".pipe")!;
-    // 只量摆着的列：生产构建下 DOM 里偶尔多一份藏着的同页，那份的列宽是 0（本机 E2E_PROD 实测）
-    const 列宽 = [...document.querySelectorAll(".pipe-col")].filter((c) => c.getClientRects().length > 0).map((c) => c.getBoundingClientRect().width);
+    const pipe = [...document.querySelectorAll(".pipe")].find((p) => p.getClientRects().length > 0);
+    if (!pipe) return null;
+    const 列宽 = [...pipe.querySelectorAll(".pipe-col")].filter((c) => c.getClientRects().length > 0).map((c) => c.getBoundingClientRect().width);
+    if (!列宽.length) return null;
     return {
       页面溢出: d.scrollWidth > d.clientWidth + 1,
       管道能横滑: getComputedStyle(pipe).overflowX === "auto",
       列数: 列宽.length,
       最窄列: Math.min(...列宽),
     };
-  });
+  })).jsonValue();
+  if (!r) throw new Error("看板没摆出来");
   expect(r.页面溢出, "整页被看板撑出了横向滚动条").toBe(false);
   expect(r.管道能横滑, "列放不下时应在看板框里左右滑").toBe(true);
   expect(r.列数, "0 个项目的列也照常摆（企业版按进程分列，比五列多）").toBeGreaterThan(5);
@@ -599,7 +612,8 @@ test("数据页只剩面板那一个输入框，正文里不再有第二个", as
   // 首页那个是整页的同一块，不受影响（首页不画面板）
   await page.goto("/dashboard");
   await expect(page.locator("aside.dock")).toHaveCount(0);
-  const 首页框 = page.getByPlaceholder(/^问一位/);
+  // 只认摆着的那个：生产构建下偶尔多一份藏着的同页（同上面看板那两条）
+  const 首页框 = page.getByPlaceholder(/^问一位/).filter({ visible: true });
   await expect(首页框).toBeVisible();
   await expect(首页框.locator("xpath=ancestor::*[contains(@class,'cli-input')]")).toHaveCount(1);
 });
@@ -608,7 +622,10 @@ test("输入框：字多了就长高，长到头才在框内滚——不是永�
   await 登录(page);
   await page.goto("/dashboard");
   const ta = page.locator(".cli-input textarea");
-  await ta.waitFor();
+  // 流式出页时 body 下有一份藏着的同样内容：先等看得见的那份，再等只剩它一份再量（只等数到 1 不够：
+  // 先到的可能正是藏着的那份，随后客户端重画出看得见的一份，两份同在约 300ms，见 stream-settle.ts）
+  await 等流式出页落定(ta);
+  await expect(ta).toBeVisible();
   const 一行 = (await ta.boundingBox())!.height;
 
   // 首页这个框里有回形针和模型那一条，所以它是 column flex。
@@ -637,6 +654,8 @@ test("⌘K：有输入框的页面回到输入框，没有的弹跳转单", asyn
   // 首页有框：⌘K 是把光标放回去，不弹浮层
   await page.goto("/dashboard");
   await page.waitForSelector(".cli-input textarea");
+  // 流式出页时 React 揭晓前 body 下有一份藏着的同样内容：等它换成真的那一份再按
+  await expect(page.locator(".cli-input textarea")).toHaveCount(1);
   await page.locator("body").click();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.locator(".cli-input textarea")).toBeFocused();
@@ -680,7 +699,7 @@ test("⌘K：一个页面都没匹配上时，第一条变成「问一句」", a
 test("首页斜杠命令打错：回车后原文还在，下面说「没有这个命令」，也不发问", async ({ page }) => {
   await 登录(page);
   await page.goto("/dashboard");
-  const 框 = page.locator(".cli-input textarea").first();
+  const 框 = page.locator(".cli-input textarea").filter({ visible: true }).first();
   await 框.fill("/xyz");
   await expect(page.getByText("没有这个命令")).toBeVisible();
   await 框.press("Enter");
@@ -715,10 +734,13 @@ test("设置：左目录分两组、带搜索，一页上只有一列目录", as
   // 企业版多五项：组织架构（部门、业务角色）、项目模式（企业版锁定只用项目，组织规则和字典在这一栏）、客户回收（客户三态的开关、天数、占位词，C16；三态关着也在，开关就在这里）、企业版导入（迁老系统的数据）、回收站（P9）
   expect(项).toEqual(
     process.env.CRM_ENTERPRISE === "1"
-      ? ["个人资料", "登录与密码", "快捷键", "外观", "团队成员", "组织架构", "业务配置", "项目模式", "客户回收", "AI 接入", "导入记录", "导出记录", "企业版导入", "回收站", "操作日志"]
+      // 11-15 起按「我要做什么」分组（原型 st.role，P-界面-46）：我自己 / 团队与权限 / 线索和公海 / 业务与 AI / 数据；「我能做什么」（本人权限）摆在我自己那组
+      ? ["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "开关总览", "团队成员", "组织架构", "客户回收", "项目模式", "业务配置", "AI 接入", "导入记录", "企业版导入", "导出记录", "合并台账", "回收站", "操作日志"]
       : ["个人资料", "登录与密码", "快捷键", "外观", "团队成员", "业务配置", "AI 接入", "导入记录", "导出记录", "操作日志"],
   );
-  expect(await page.locator("main .set-nav-h").allInnerTexts()).toEqual(["个人", "工作区"]);
+  expect(await page.locator("main .set-nav-h").allInnerTexts()).toEqual(
+    process.env.CRM_ENTERPRISE === "1" ? ["我自己", "团队与权限", "线索和公海", "业务与 AI", "数据"] : ["个人", "工作区"],
+  );
   // 中栏撤了：一页上摆两列目录，人得先弄清它们有什么区别
   await expect(page.locator("aside.pane")).toHaveCount(0);
   // 每一项都得说清自己管什么
@@ -727,11 +749,12 @@ test("设置：左目录分两组、带搜索，一页上只有一列目录", as
   }
 
   // 搜索：项数多了之后，「知道它叫什么、不知道在哪一栏」才是最常见的来访
-  await page.getByLabel("搜索设置").fill("密码");
+  // 限定在正文：流式出页时 body 下有一份藏着的同样内容
+  await page.getByRole("main").getByLabel("搜索设置").fill("密码");
   expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual(["登录与密码"]);
   // 搜的时候不摆组标题：那时要的是一份短名单，不是结构
   await expect(page.locator("main .set-nav-h")).toHaveCount(0);
-  await page.getByLabel("搜索设置").fill("这个设置不存在");
+  await page.getByRole("main").getByLabel("搜索设置").fill("这个设置不存在");
   await expect(page.locator(".set-nav-empty")).toBeVisible();
 });
 
@@ -739,14 +762,15 @@ test("个人资料：不是管理员也能改自己的名字，改完整站跟�
   // 用销售登录——这条要钉的正是「不用求管理员」
   await 登录(page);
   await page.goto("/settings?tab=profile");
-  await page.getByLabel("名字", { exact: true }).fill("张三改过的名字");
+  await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三改过的名字");
   // antd 会在两个汉字中间插空格，按钮的无障碍名字是「保 存」——别处也是这么绕的
-  await page.getByRole("button", { name: /保\s*存/ }).click();
-  await expect(page.locator(".ant-message")).toContainText("已保存");
+  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  // 11-15 起保存结果显示在按钮里（SaveButton：对勾 +「已保存」，同时读屏播报），不弹顶部提示
+  await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeAttached();
   // 左下角那一行是同一个名字的另一处出口，revalidate 没生效的话它还是旧的
   await expect(page.locator(".rail-user b")).toHaveText("张三改过的名字");
-  await page.getByLabel("名字", { exact: true }).fill("张三");
-  await page.getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三");
+  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
   await expect(page.locator(".rail-user b")).toHaveText("张三");
 });
 
@@ -754,12 +778,18 @@ test("AI 接入：没测过连接就保存会先拦一下", async ({ page }) => 
   await 登录(page, 管理员);
   await page.goto("/settings?tab=ai");
   /* 上一条用例已经存过自己的 Key，所以这一页进来就停在「用你自己的」那一屏 */
-  await page.locator("#model").fill("e2e-model-2");
-  await page.getByRole("button", { name: /保\s*存/ }).click();
+  // 限定在正文：流式出页时 body 下有一份藏着的同样内容
+  await page.getByRole("main").locator("#model").fill("e2e-model-2");
+  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
   await expect(page.getByRole("dialog")).toContainText("还没测试过连接");
-  await page.getByRole("button", { name: "先测一下" }).click();
+  // 11-15 起拦的是后果框（ConsequenceDialog）：写明会影响全团队、Key 不对要等用的时候才发现，键是「取消 / 仍然保存」，不再有「先测一下」。点取消 = 不存，回去测
+  await expect(page.getByRole("dialog")).toContainText("全团队");
+  await page.getByRole("dialog").getByRole("button", { name: "取消" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   // 拦下来之后没有保存，提示也不该出现
   await expect(page.locator(".ant-message")).toHaveCount(0);
+  // 11-15 起保存结果也可能出在按钮里 / 就地提示（role=status）：那边同样不该说「已保存」
+  await expect(page.getByRole("status").filter({ hasText: "已保存" })).toHaveCount(0);
 });
 
 /* ---------- 收尾：指标落地、图表落地、联系人入口（2026-09-17 逐页核对后补的三件） ---------- */
@@ -884,7 +914,7 @@ test("联系人页能直接加一位，但第一格必须先选归属", async ({
   界面这一层没有——而那个输入框第一版没接表单 id，标签和输入框的关联断了（getByLabel 找不到、读屏念不出来）
 */
 test("新建线索：来源一格能直接填列表里没有的说法，按标签找得到输入框，存完列表里看得见", async ({ page }) => {
-  test.skip(process.env.CRM_ENTERPRISE === "1", "企业版只用项目：新线索走项目向导（/leads/new），不弹老的新建线索框");
+  test.skip(process.env.CRM_ENTERPRISE === "1", "企业版只用项目：新线索走项目向导（新线索页就地弹建档框），不弹老的新建线索框");
   const 名 = `朋友圈线索${Date.now().toString().slice(-5)}`;
   await 登录(page);
   await page.goto("/leads");

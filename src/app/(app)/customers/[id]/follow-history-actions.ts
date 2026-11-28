@@ -3,7 +3,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
+import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 
 export type FollowHistoryCursor = { occurredAt: string; id: string };
@@ -16,12 +16,14 @@ const 游标对 = (before: FollowHistoryCursor | undefined) => before === undefi
 
 /** 使用不可变的排序边界，不依赖游标那条记录仍存在。所有查询继续经过租户/业务员限定。 */
 export async function loadFollowHistory(customerId: string, before?: FollowHistoryCursor) {
-  await requireUser();
+  const me = await requireUser();
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  // 企业版：挂在我看不到的项目上的沟通不出（同客户页沟通记录，审核 11-18 权限 P1-5）
+  const 可见 = await 客户跟进可见条件(me, customerId);
   const rows = await prisma.followUp.findMany({
-    where: { customerId, ...(before ? { OR: [
+    where: { customerId, ...(可见 ? { AND: [可见] } : {}), ...(before ? { OR: [
       { occurredAt: { lt: new Date(before.occurredAt) } },
       { occurredAt: new Date(before.occurredAt), id: { lt: before.id } },
     ] } : {}) },
@@ -46,9 +48,22 @@ export async function loadCustomerFeed(customerId: string, before?: FollowHistor
 
 /** 编辑/撤销旧页记录后只重读该条，不把整段历史下载回浏览器。 */
 export async function readFollowHistoryRow(customerId: string, id: string) {
-  await requireUser();
+  const me = await requireUser();
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
-  const row = await prisma.followUp.findFirst({ where: { id, customerId }, include: followHistoryInclude });
+  const 可见 = await 客户跟进可见条件(me, customerId);
+  const row = await prisma.followUp.findFirst({ where: { id, customerId, ...(可见 ? { AND: [可见] } : {}) }, include: followHistoryInclude });
   return { ok: true as const, row: row ? serializeFollowHistory(row) : null };
+}
+
+/**
+ * 企业版客户页「沟通记录」改完一条后重读这一条：走汇总那条（客户沟通汇总一条），带回 项目 / 附件 / 本人售后 / 本人可改到 / 已修改，
+ * 翻页翻出来的那条改完不丢这几格（11-25 复审）。限定同 loadCustomerFeed
+ */
+export async function readCustomerFeedRow(customerId: string, id: string) {
+  const me = await requireUser();
+  if (!企业版()) return unavailable;
+  if (!validId(customerId) || !validId(id)) return unavailable;
+  if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  return { ok: true as const, row: await 客户沟通汇总一条(me, customerId, id) };
 }

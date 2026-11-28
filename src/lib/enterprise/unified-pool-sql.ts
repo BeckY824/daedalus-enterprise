@@ -1,0 +1,218 @@
+/**
+ * 统一公海的客户行在库里筛、数、分页（2026-11-14，8.5 万客户提速 + 修「公海只在最近入池的 2000 条里找」）。
+ *
+ * 原来客户公海、项目公海各取最近入池的 2000 条，在内存里筛、数、排（unified-pool.ts 筛排）：全量导入后公海 6.6 万位，
+ * 更早入池的搜不到，各池数量、快捷数也只数这 2000 条；取这 2000 条两句各 150–400 ms（30 人时）。
+ * 现在客户行（一位公海客户一行，永远不并）在库里按同一套口径筛、按 (属性, 快捷, 号码不全) 分组数、按页取；
+ * 项目行（项目公海里客户不在客户公海的，量小）照旧在内存里走 筛排，两边相加、按同一个排序键合起来切页（unified-pool-db.ts 读公海页）。
+ *
+ * 口径逐条对着 unified-pool.ts，那边改了这边要跟（tests/ent-unified-pool-paging.test.ts 拿改前的内存写法逐个身份、逐个筛选组合、逐页对拍）：
+ *   - 属性：按名下全部项目算（归池），只有名下有项目的客户才可能不是线索池——这几位在内存里用 客户公海属性 算好，名单进 SQL
+ *   - 快捷：客户入池类 + 标无效 + 第几次 → 归到快捷，写成一句 CASE（自动理由、离职理由、多次退回起 都从 unified-pool.ts 取，不另写）
+ *   - 关键词：客户名、简称在库里比、像编号的按客户编号精确比（GLOB，单个字符的大小写等价，同客户列表搜索）；项目名（各人看得到的项目，「、」连起来）在内存里比，对上的客户 id 进 SQL
+ *   - 排序：入池时间 / 最后跟进 / 创建时间倒序，空的排最后，同一刻按行 id（c:客户 id）正序——和 筛排 的 取 + 比id 一样
+ *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
+ */
+import { 自动理由 } from "@/lib/pool";
+import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
+
+/** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
+const 字面 = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/** 「N 天没跟进，自动放进公海」里 N 后面那一截（同 客户入池类 认的 /^\d+ 天没跟进，自动放进公海$/） */
+const 自动尾 = 自动理由(0).replace(/^0/, "");
+const 尾长 = [...自动尾].length;
+const 是自动理由SQL = `(length(p."reason") > ${尾长} AND substr(p."reason", -${尾长}) = ${字面(自动尾)} AND ltrim(substr(p."reason", 1, length(p."reason") - ${尾长}), '0123456789') = '')`;
+const 第几次SQL = `max(1, coalesce(c."poolReturns", 0))`;
+const 次档 = ["首次退回", "二次退回", "三次退回"] as const;
+
+/**
+ * 客户行的快捷（= 归到快捷({ 类: 标了无效 ? 无效 : 客户入池类(pool), 累计: poolReturns })）。离职交接的不落任何快捷（NULL）。
+ * 客户入池类：离职理由 → 离职交接；没有操作人（空也算）或自动理由 → 超时回收；其余主动退回，按第几次分档
+ */
+export const 快捷SQL = `CASE
+  WHEN c."poolInvalidAt" IS NOT NULL THEN ${字面("无效客户")}
+  WHEN p."reason" IN (${离职理由们.map(字面).join(", ")}) THEN NULL
+  WHEN p."userId" IS NULL OR p."userId" = '' OR ${是自动理由SQL} THEN ${字面("超时回收")}
+  WHEN ${第几次SQL} >= ${多次退回起} THEN ${字面("多次退回")}
+  ${次档.map((k, i) => `WHEN ${第几次SQL} = ${i + 1} THEN ${字面(k)}`).join("\n  ")}
+  ELSE ${字面("多次退回")}
+END`;
+
+/** 客户行的属性：名下有项目、算出来不是线索池的几位按名单认，其余线索池（含一个项目都没有的） */
+export const 属性SQL = `CASE
+  WHEN c.id IN (SELECT value FROM json_each(?)) THEN ${字面("商机池")}
+  WHEN c.id IN (SELECT value FROM json_each(?)) THEN ${字面("订单池")}
+  ELSE ${字面("线索池")}
+END`;
+
+export type 客户行筛 = {
+  /** 属性名单：商机池、订单池的客户 id（其余线索池） */
+  商机: readonly string[];
+  订单: readonly string[];
+  /** 回避掉、这个人看不到的公海客户 */
+  排掉: readonly string[];
+  /**
+   * 关键词拆成的词（23D，unified-pool.ts 公海词们），每个词都要中（AND），一个词里客户名、简称、编号、项目名哪格中都算（OR）；没关键词不带（或空数组）。
+   * 每个词：客户名比的 GLOB 式子（search-keyword 包含模式）+ 项目名对上的客户 id。
+   * 索引式：同一个词在三字索引里比客户名的 MATCH 式（search-keyword 客户名索引式，迁移 141；词短于 3 字、带大小写的字、没跑迁移时是 null）。
+   * 有索引式的词挑一个（最长的）从「名字对上的 ∪ 项目对上的」名单出发（同 从名单），不再顺着 6.7 万位公海表逐位 GLOB；别的词在名单上的几位里逐位比。结果一样。
+   * 简称（11-17 客户抬头 PR-0）用同一个 名 式子比：GLOB 那条路比本行那一格，名单那条路按迁移 145 的部分索引扫有简称的几位（search-keyword 简称SQL）
+   */
+  词?: readonly 一个词[];
+  来源?: string;
+  号码不全?: boolean;
+};
+
+/** 客户行筛 里的一个词 */
+export type 一个词 = {
+  名: string;
+  项目对上: readonly string[];
+  索引式?: string | null;
+  /** 这个词像客户编号时的号（search-keyword 客户编号）：按唯一索引精确比，两条路都带 */
+  编号?: number | null;
+};
+
+/**
+ * FROM + WHERE（别名 p = CustomerPool、c = Customer），属性 / 快捷两个表达式另给。
+ * 从名单出发（第四轮 11-14，拆开数用）：只看名单上的几位，FROM 改成 名单 j → 公海表 → 客户表，逐位走主键，不扫公海表；名单的 ? 排在最前
+ */
+function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: string; 值: unknown[] } {
+  const 段: string[] = [`c.id = p."customerId"`, `c."deletedAt" IS NULL`];
+  const 值: unknown[] = [];
+  if (从名单) 段.unshift(`p."customerId" = j.id`);
+  if (筛.排掉.length) {
+    段.push(`c.id NOT IN (SELECT value FROM json_each(?))`);
+    值.push(JSON.stringify(筛.排掉));
+  }
+  const 词们 = 筛.词 ?? [];
+  // 从哪个词的名单出发：有索引式的词里挑最长的（三字索引上越长越窄）；从名单数（拆开数）时不挑
+  const 名单词 = 从名单 ? undefined : 词们.filter((w) => w.索引式).sort((a, b) => b.索引式!.length - a.索引式!.length)[0];
+  for (const w of 词们) {
+    if (w === 名单词) continue;
+    const 号 = w.编号 ?? null;
+    段.push(`(c."name" GLOB ? OR c."shortName" GLOB ?${号 !== null ? ` OR c."customerNo" = ?` : ""} OR c.id IN (SELECT value FROM json_each(?)))`);
+    值.push(w.名, w.名, ...(号 !== null ? [号] : []), JSON.stringify(w.项目对上));
+  }
+  if (筛.来源) {
+    段.push(`c."channelId" = ?`);
+    值.push(筛.来源);
+  }
+  if (筛.号码不全) 段.push(`p."phoneIncomplete" = 1`);
+  // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
+  // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms
+  if (名单词) {
+    // 名字对上的（三字索引）∪ 简称对上的（部分索引）∪ 编号对上的（唯一索引）∪ 项目名对上的，UNION 去重；名单的 ? 排在最前
+    const 号 = 名单词.编号 ?? null;
+    值.unshift(名单词.索引式!, 名单词.名, ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
+    段.unshift(`p."customerId" = j.id`);
+    const j = `(SELECT s.cid AS id FROM "CustomerSearch" s WHERE "CustomerSearch" MATCH ? UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ?${号 !== null ? ` UNION SELECT x.id FROM "Customer" x WHERE x."customerNo" = ?` : ""} UNION SELECT value FROM json_each(?))`;
+    return { sql: `FROM ${j} j CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };
+  }
+  if (从名单) {
+    // 去重：同一位在名单里出现两次也只数一次（同 IN 的口径）
+    const j = 从名单 === "名单" ? `(SELECT DISTINCT value AS id FROM json_each(?))` : `(SELECT value AS id FROM json_each(?) UNION SELECT value FROM json_each(?))`;
+    return { sql: `FROM ${j} j CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };
+  }
+  return { sql: `FROM "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };
+}
+
+const 属性值 = (筛: 客户行筛) => [JSON.stringify(筛.商机), JSON.stringify(筛.订单)];
+
+/** 按 (属性, 快捷, 号码不全) 分组数：页签上的各池数、快捷按钮上的数、总数、号码不全数都从这一张表加出来 */
+export function 分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底(筛);
+  return {
+    sql: `SELECT ${属性SQL} AS "属性", ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2, 3`,
+    值: [...属性值(筛), ...d.值],
+  };
+}
+
+/**
+ * 分组数拆开数（第四轮 11-14）：分组数SQL(筛) = 全部 − 排掉的那几位，全部 = 线索池那几组（按快捷分） + 商机 / 订单名单上的几位。
+ *   - 按快捷：公海全部（不排回避的）只按 (快捷, 号码不全) 分组，不算属性那句 CASE：人人一样（属性名单、回避都不在里面），短时缓存里 30 人共用一份
+ *   - 非线索：商机 / 订单名单上的几位（一两千位）从名单出发按 (属性, 快捷, 号码不全) 分组，逐位走主键，几毫秒
+ *   - 排掉的：这个人回避掉的那几位，同样从名单出发分组，再从上面两份里减掉
+ * 回避的人原来每人一个缓存键（排掉不同），每人每 3 秒现数一遍整句（中位 68 ms）；拆开后整句只按筛选（来源 / 号码不全）分键，回避的人只多一句小的。
+ * 合起来和分组数SQL逐组一样（tests/perf-85k-round4.test.ts 对拍）；数到 0 的组不出（GROUP BY 本来就不出空组）
+ */
+export function 按快捷分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 排掉: [] });
+  return { sql: `SELECT ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2`, 值: d.值 };
+}
+
+/** 商机 / 订单名单上的几位（不排回避的）按 (属性, 快捷, 号码不全) 分组 */
+export function 非线索分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 排掉: [] }, "两个名单");
+  return {
+    sql: `SELECT ${属性SQL} AS "属性", ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2, 3`,
+    值: [...属性值(筛), ...属性值(筛), ...d.值],
+  };
+}
+
+/** 排掉的那几位（这个人回避掉的）按 (属性, 快捷, 号码不全) 分组 */
+export function 排掉分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 排掉: [] }, "名单");
+  return {
+    sql: `SELECT ${属性SQL} AS "属性", ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2, 3`,
+    值: [...属性值(筛), JSON.stringify(筛.排掉), ...d.值],
+  };
+}
+
+type 一组 = { 属性: string; 快捷: string | null; 不全: number | bigint | null; n: number | bigint };
+type 按快捷一组 = Omit<一组, "属性">;
+const 不全值 = (x: number | bigint | null) => (x === null || x === undefined ? null : Number(x));
+const 组键 = (属性: string, 快捷: string | null, 不全: number | bigint | null) => JSON.stringify([属性, 快捷, 不全值(不全)]);
+
+/** 全部 = 非线索那几组 + 线索池（按快捷分的减掉非线索那几位） */
+export function 合分组(按快捷: readonly 按快捷一组[], 非线索: readonly 一组[]): 一组[] {
+  const 出 = new Map<string, 一组>();
+  for (const g of 按快捷) 出.set(组键("线索池", g.快捷, g.不全), { 属性: "线索池", 快捷: g.快捷, 不全: 不全值(g.不全), n: Number(g.n) });
+  for (const g of 非线索) {
+    出.set(组键(g.属性, g.快捷, g.不全), { 属性: g.属性, 快捷: g.快捷, 不全: 不全值(g.不全), n: Number(g.n) });
+    const 线 = 出.get(组键("线索池", g.快捷, g.不全));
+    if (线) 线.n = Number(线.n) - Number(g.n);
+  }
+  return [...出.values()].filter((g) => Number(g.n) > 0);
+}
+
+/** 全部 − 排掉的 */
+export function 减分组(全部: readonly 一组[], 排掉: readonly 一组[]): 一组[] {
+  const 减 = new Map(排掉.map((g) => [组键(g.属性, g.快捷, g.不全), Number(g.n)]));
+  return 全部.map((g) => ({ ...g, n: Number(g.n) - (减.get(组键(g.属性, g.快捷, g.不全)) ?? 0) })).filter((g) => g.n > 0);
+}
+
+export type 排序键 = "pooled" | "follow" | "created";
+const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFollowAt"`, created: `c."createdAt"` };
+
+/**
+ * 按排序取第 跳过 位起的 取几 位客户行（只要 id 和排序键）。属性 / 快捷筛了才带那一句。
+ * 排序同 筛排：键倒序（SQLite 里 NULL 最小，倒序排在最后，同 时(null) = 负无穷）、同键按客户 id 正序
+ * （行 id 都是「c:」开头，比行 id 就是比客户 id）。按入池时间排时走 CustomerPool_at_customerId_idx（迁移 137）
+ */
+export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: 排序键; 跳过: number; 取几: number }): { sql: string; 值: unknown[] } {
+  const d = 底(筛);
+  const 加: string[] = [];
+  const 值 = [...d.值];
+  if (选.属性) {
+    加.push(` AND ${属性SQL} = ?`);
+    值.push(...属性值(筛), 选.属性);
+  }
+  if (选.快捷 && (快捷们 as readonly string[]).includes(选.快捷)) {
+    加.push(` AND ${快捷SQL} = ?`);
+    值.push(选.快捷);
+  }
+  const 键 = 键列[选.排序];
+  const 序 = 选.排序 === "pooled" ? `p."at" DESC, p."customerId" ASC` : `${键} DESC, c.id ASC`;
+  值.push(选.取几, 选.跳过);
+  return { sql: `SELECT c.id AS id, ${键} AS k ${d.sql}${加.join("")} ORDER BY ${序} LIMIT ? OFFSET ?`, 值 };
+}
+
+/** 库里回的时间（整数毫秒；万一是文本也认）→ 毫秒，空 = 负无穷（同 筛排 的 时） */
+export function 键毫秒(v: unknown): number {
+  if (v === null || v === undefined) return Number.NEGATIVE_INFINITY;
+  if (typeof v === "number" || typeof v === "bigint") return Number(v);
+  if (v instanceof Date) return v.getTime();
+  const n = Number(v);
+  return Number.isFinite(n) ? n : new Date(String(v)).getTime();
+}

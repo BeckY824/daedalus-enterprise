@@ -6,8 +6,12 @@
  * 现在的口径：
  * - 项目归哪个渠道：看**项目来源**（Project.channelId，迁移 077）；老项目没填项目来源的，退回去看客户来源
  *   （Customer.channelId）。规矩写在 项目算哪个渠道() 里，读库的 channel-stats-db.ts 照它取数。
- * - 关联线索：这个渠道的项目里，眼下还在「线索」阶段的；有效线索 = 关联线索里 是有效线索() 的。
- *   现在没有标无效的字段，是有效线索() 一律算有效——等有了「判无效」记号，只改那一个函数。
+ * - 关联线索：这个渠道的项目里，眼下还在「线索」阶段的——没结局的（审核 11-18 统计 P1-3：线索流失已经结束了，不算「还在」；
+ *   在公海、没结局的照算）。即「在线索阶段、扣掉已流失」，表头就写这一句；和有效线索各成一列（客户 11-18 第 10 题选 A）。
+ * - 有效线索：和同页看板「有效线索」同一个口径（channel-dash.ts 算看板底数）——这批项目（全部 / 这一档新建的）里，
+ *   线索验证（EntLeadVerify.verdict）判了「有效线索」的；没判过、初验无效、判无效的都不算。见 是有效线索()。
+ *   这批里一条都没落定（已判定 = 0，同看板 已判定()）时界面写「—」不写 0，见 有效线索显示()；
+ *   历史数据（旧系统转来的）不清楚的停在线索验证由销售手动确认，判了才进这个数。
  * - 关联商机 / 关联订单：眼下在「商机」/「订单」阶段的；关联项目：全部阶段。
  *   「在哪个阶段」和项目列表按阶段筛同一句（stage-dict.ts 项目在阶段，11-11）：有结局的按结局归哪个阶段认，不看 phase。
  * - 名单（11-11 渠道数字点开看名单）：每个数点进项目列表（渠道 + 阶段），列表比这里少的那几条（在公海、
@@ -22,29 +26,30 @@
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
 import { businessTimeZone } from "../business-clock";
-import { 管理员类别们of, type 组织 } from "./org-core";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "./org-core";
 import { 字典of, 项目在阶段, type 阶段字典 } from "../project/stage-dict";
 
 /**
- * 渠道投入谁能录、能删（10-29 P16 对方定的）：只有总管理员、市场管理（11-01 起账号管理员不算）。
- * 渠道负责人、销售管理、别的角色都只能看。固定写死，不进「后台设置谁能改」那张表；服务端动作和抽屉都从这里取
+ * 渠道投入谁能录、能删（10-29 P16；11-19 客户答复）：只有系统管理员、市场管理（11-01 起账号管理员不算）。
+ * 业务角色是总管理、但不是系统管理员的（含条线总管理）只能看；渠道负责人、销售管理、别的角色都只能看。
+ * 固定写死，不进「后台设置谁能改」那张表；服务端动作和抽屉都从这里取
  */
 export function 能录投入(org: 组织, 我: { id: string; role: string }): boolean {
   const 类们 = 管理员类别们of(org, 我.id);
-  if (类们.has("总管理员")) return true;
+  if (类们.has("总管理员") && 是系统管理员of(org, 我.id)) return true;
   // 管理员（admin）只读（11-01）：兼了市场管理也不行
   return 类们.has("市场管理") && !类们.has("管理员");
 }
-export const 不能录投入 = "渠道投入只有总管理、市场管理能录，别的角色只能看";
+export const 不能录投入 = "只有系统管理员、市场管理能录渠道投入，别的角色只能看";
 
 /**
- * 渠道本身谁能管（10-30 B1）：新建、编辑、停用、删除渠道，和录投入是同三类人——老板（账号管理员）、总管理员、市场管理。
+ * 渠道本身谁能管（10-30 B1；11-19 客户答复）：新建、编辑、停用、删除渠道，和录投入是同一拨人——系统管理员、市场管理（别的总管理只看）。
  * 别的角色只读：界面不出按钮，服务端动作也直接挡。只在企业版用，团队版照旧
  */
 export function 能管渠道(org: 组织, 我: { id: string; role: string }): boolean {
   return 能录投入(org, 我);
 }
-export const 不能管渠道 = "新建、编辑、停用、删除渠道只有总管理、市场管理能做，别的角色只能看";
+export const 不能管渠道 = "只有系统管理员、市场管理能新建、编辑、停用、删除渠道，别的角色只能看";
 
 /**
  * 项目算哪个渠道的（2026-10-29 定稿：客户来源记第一次的渠道、不再改，每个项目各记各的）：
@@ -72,10 +77,18 @@ export type 统计用项目 = {
   result: string | null;
   amount: number;
   currency: string;
+  /** 线索验证的判定（EntLeadVerify.verdict）；没有那一行 = null / 不给（当没判）。有效线索 只认「有效线索」 */
+  判定?: string | null;
+  /** 项目创建时间：按时间段（本月 / 本季 / 自定义）算列表统计时用（2D），不给只进「全部」 */
+  createdAt?: Date;
+  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档的「关联项目」不算它，「全部」照算 */
+  补建?: boolean;
   /** 建项目时落在哪个阶段（建项目那条节点日志的 toPhase）；不给当「线索」——手动建、线索转项目、向导都从线索起 */
   起步阶段?: string;
   /** 节点日志里到过的阶段（每条 toPhase）；不给就只看眼下的 phase */
   到过阶段们?: string[];
+  /** 节点日志的到哪、何时（2D）：按时间段算商机、订单、成交时取「头一回到」的时间，同看板 channel-dash.ts 商机时间 / 订单时间 */
+  节点们?: { toPhase: string; at: Date }[];
   /**
    * 读库时给（企业版、带了是谁在看）：这个项目在不在这个人的项目列表里（list.ts 列表里的项目）、
    * 在不在公海页「渠道名单」里（list.ts 公海名单条件：在公海、按同一条归属规则这个人看得到）。不给就不算 名单
@@ -83,12 +96,15 @@ export type 统计用项目 = {
   在列表?: boolean;
   在公海?: boolean;
 };
-export type 统计用投入 = { channelId: string; amount: number; currency: string };
+/** date = 投入日期：按时间段算时用（2D），不给只进「全部」 */
+export type 统计用投入 = { channelId: string; amount: number; currency: string; date?: Date };
 export type 统计用渠道 = { id: string; createdAt: Date; endDate: Date | null };
 
 export type 渠道统计 = {
   关联线索: number;
   有效线索: number;
+  /** 这批项目里线索验证落定了的（判有效 / 判无效，同看板 已判定()）；0 = 一条都没判过，有效线索显示「—」 */
+  已判定: number;
   关联商机: number;
   关联订单: number;
   关联项目: number;
@@ -109,25 +125,53 @@ export type 渠道统计 = {
   名单?: Record<名单键, { 列表: number; 公海: number }>;
 };
 
-/** 能点开看名单的那几个数 → 落到项目列表筛哪个阶段（项目 = 不筛阶段）。有效线索现在和关联线索一样（是有效线索 全算有效） */
+/**
+ * 能点开看名单的那几个数 → 落到项目列表筛哪个阶段（项目 = 不筛阶段）。
+ * 关联线索另带 open=1（只看没结局的，名单链接），和这里「眼下还在线索阶段」一个数；
+ * 有效线索按线索验证的判定数，项目列表没有按判定筛，界面上只给数、不给链接（有效线索不点开）
+ */
 export const 名单键们 = { 关联线索: "线索", 有效线索: "线索", 关联商机: "商机", 关联订单: "订单", 关联项目: "" } as const;
 export type 名单键 = keyof typeof 名单键们;
+/** 点开时只看没结局的（项目列表、公海页带 open=1）：关联线索 = 眼下还在线索阶段 */
+export const 只看没结局键: readonly 名单键[] = ["关联线索"];
+/** 不给链接、只给数的（项目列表筛不出来）：有效线索按判定数 */
+export const 不点开键: readonly 名单键[] = ["有效线索"];
+/**
+ * 选了时间段（本月 / 本季 / 自定义）时按「到达该阶段的时间」数的两个（2D，同看板，channel-dash.ts 算分期统计）：
+ * 项目列表没有按到达时间筛，点开不带时间段、看这个渠道全部的，界面上写明；别的数带创建时间段，条数对得上
+ */
+export const 到达口径键: readonly 名单键[] = ["关联商机", "关联订单"];
+
+/**
+ * 列表统计跟看板时间段（2D）：点数字带同一段项目创建时间（北京日，channel-dash.ts 看板时段），落地条数 = 这一段的数；
+ * 全部 = null 不带
+ */
+export type 名单时段 = { createdFrom?: string; createdTo?: string } | null | undefined;
+/** 分档的数是「这段时间新建的」，不含补建的项目（project/system-created.ts）：带了时段就再带 onlyNew=1，列表、公海页同样排掉，点进去条数对得上 */
+const 带时段 = (q: URLSearchParams, 时段: 名单时段) => {
+  if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
+  if (时段?.createdTo) q.set("createdTo", 时段.createdTo);
+  if (时段?.createdFrom || 时段?.createdTo) q.set("onlyNew", "1");
+  return q;
+};
 
 /** 点数字去的项目列表：这个渠道 + 同口径的阶段（项目列表按渠道筛和这里同一条归属规则：项目来源优先，没填跟客户来源） */
-export function 名单链接(channelId: string, 键: 名单键): string {
+export function 名单链接(channelId: string, 键: 名单键, 时段?: 名单时段): string {
   const q = new URLSearchParams({ channelId });
   if (名单键们[键]) q.set("phase", 名单键们[键]);
-  return `/projects?${q}`;
+  if (只看没结局键.includes(键)) q.set("open", "1");
+  return `/projects?${带时段(q, 时段)}`;
 }
 
 /**
  * 点「另 M 条在公海」去的公海页（11-11）：公海页的渠道名单，筛好这个渠道 + 同口径的阶段（P-看-03 公海只在公海页出现，不放进项目列表）。
  * 公海页按项目一条一行列（客户在客户公海的，领的是整位客户），条数 = 名单.公海
  */
-export function 公海名单链接(channelId: string, 键: 名单键): string {
+export function 公海名单链接(channelId: string, 键: 名单键, 时段?: 名单时段): string {
   const q = new URLSearchParams({ projChannel: channelId });
   if (名单键们[键]) q.set("phase", 名单键们[键]);
-  return `/pool?${q}`;
+  if (只看没结局键.includes(键)) q.set("open", "1");
+  return `/pool?${带时段(q, 时段)}`;
 }
 
 /** 数字旁边那句拆成几段（界面上前两段各自能点）：项目列表里 N 条、另 M 条在公海、其余只能数到的；对得上给 null */
@@ -139,8 +183,8 @@ export function 名单段(总数: number, 名单: { 列表: number; 公海: numb
 }
 
 /** 点这个数先去哪：项目列表里一条都没有、全在公海的，直接去公海页（不先落到空的项目列表）；两边都没有就还去项目列表 */
-export function 数字链接(channelId: string, 键: 名单键, 名单: { 列表: number; 公海: number } | undefined): string {
-  return 名单 && 名单.列表 === 0 && 名单.公海 > 0 ? 公海名单链接(channelId, 键) : 名单链接(channelId, 键);
+export function 数字链接(channelId: string, 键: 名单键, 名单: { 列表: number; 公海: number } | undefined, 时段?: 名单时段): string {
+  return 名单 && 名单.列表 === 0 && 名单.公海 > 0 ? 公海名单链接(channelId, 键, 时段) : 名单链接(channelId, 键, 时段);
 }
 
 /** 数字旁边那句（纯文字，悬停提示用）：列表里比这个数少几条、为什么；对得上给 null */
@@ -189,9 +233,27 @@ export function 算转化(项目们: 统计用项目[]): { 线索转商机: 转�
   return { 线索转商机: 比(线索到商机, 线索起), 商机转订单: 比(商机到订单, 商机底) };
 }
 
-/** 有效线索的口子：现在没有标无效的字段，全算有效。有了「判无效」记号只改这里 */
-export function 是有效线索(_p: 统计用项目): boolean {
-  return true;
+/** 有效线索：线索验证判了「有效线索」的（同看板 channel-dash.ts 的「有效」，审核 11-18 统计 P1-3） */
+export function 是有效线索(p: Pick<统计用项目, "判定">): boolean {
+  return p.判定 === "有效线索";
+}
+
+/** 落定了的判定才算「已判定」：有效线索、无效线索；初验无效还在等复核、暂未判定没判（看板 channel-dash.ts 也用这一个） */
+export function 判定落定(判定: string | null | undefined): boolean {
+  return 判定 === "有效线索" || 判定 === "无效线索";
+}
+
+/**
+ * 有效线索格子里写什么（列表、详情抽屉、主渠道合计同一个，客户 11-18 第 10 题选 A）：
+ * 一条都没判过 → null（界面「—」，同看板）；判过 → 有效线索数（可以是 0）
+ */
+export function 有效线索显示(s: Pick<渠道统计, "有效线索" | "已判定"> | undefined): number | null {
+  return s && s.已判定 > 0 ? s.有效线索 : null;
+}
+
+/** 关联线索：眼下还在线索阶段——在线索阶段（stage-dict.ts 项目在阶段）且没结局 */
+export function 还在线索(p: Pick<统计用项目, "phase" | "result">, 字典: 阶段字典): boolean {
+  return !p.result && 项目在阶段(p, "线索", 字典);
 }
 
 /** 算不算进累计成交 */
@@ -247,14 +309,17 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
   for (const c of 渠道们) {
     const 项 = 项目按渠道.get(c.id) ?? [];
     const 在 = (阶段: "线索" | "商机" | "订单") => 项.filter((p) => 项目在阶段(p, 阶段, 字典));
-    const 线索 = 在("线索");
+    const 线索 = 项.filter((p) => 还在线索(p, 字典));
+    const 有效 = 项.filter(是有效线索);
+    const 已判定 = 项.filter((p) => 判定落定(p.判定)).length;
     const 商机 = 在("商机");
     const 订单 = 在("订单");
     const 累计成交 = 合计(项.filter(算成交));
     const 当前投入 = 合计(投入按渠道.get(c.id) ?? []);
     out[c.id] = {
       关联线索: 线索.length,
-      有效线索: 线索.filter(是有效线索).length,
+      有效线索: 有效.length,
+      已判定,
       关联商机: 商机.length,
       关联订单: 订单.length,
       关联项目: 项.length,
@@ -263,7 +328,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
       ...算产出比(累计成交, 当前投入),
       累计运营天数: 运营天数(c.createdAt, c.endDate, 今天),
       ...算转化(项),
-      ...(带名单 ? { 名单: { 关联线索: 名单of(线索), 有效线索: 名单of(线索.filter(是有效线索)), 关联商机: 名单of(商机), 关联订单: 名单of(订单), 关联项目: 名单of(项) } } : {}),
+      ...(带名单 ? { 名单: { 关联线索: 名单of(线索), 有效线索: 名单of(有效), 关联商机: 名单of(商机), 关联订单: 名单of(订单), 关联项目: 名单of(项) } } : {}),
     };
   }
   return out;
@@ -271,14 +336,14 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
 
 /**
  * 按主渠道合计（P-渠道-01 附.5，11-10）：同一个主渠道下各子渠道的统计并成一行。
- * - 个数（线索、商机、订单、项目）直接加：一个项目只算一个渠道，不会重复；
+ * - 个数（线索、商机、订单、项目、已判定）直接加：一个项目只算一个渠道，不会重复；
  * - 两个转化率按分子、分母各自加再重算比例（不是把比例平均）；
  * - 累计成交、当前投入按币种加，产出比照 算产出比 用合起来的两个数重算；
  * - 累计运营天数取最长的那个子渠道。
  * 一个子渠道都没有给全 0（同空统计）
  */
 export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
-  const 加 = (k: "关联线索" | "有效线索" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + x[k], 0);
+  const 加 = (k: "关联线索" | "有效线索" | "已判定" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
   const 并转化 = (k: "线索转商机" | "商机转订单"): 转化 => {
     const 分子 = 统计们.reduce((s, x) => s + x[k].分子, 0);
     const 分母 = 统计们.reduce((s, x) => s + x[k].分母, 0);
@@ -290,6 +355,7 @@ export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
   return {
     关联线索: 加("关联线索"),
     有效线索: 加("有效线索"),
+    已判定: 加("已判定"),
     关联商机: 加("关联商机"),
     关联订单: 加("关联订单"),
     关联项目: 加("关联项目"),

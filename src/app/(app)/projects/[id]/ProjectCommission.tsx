@@ -6,20 +6,28 @@
  * 已固定的实际提成只有总管理员能更正（10-27，要写原因）
  */
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCardName } from "./card-names";
+import { 计数题 } from "./ProjectFold";
 import { Button, Card, Input, InputNumber, Modal, Space, Tag } from "antd";
 import { 金额 } from "@/lib/currency";
-import { 金额格式 } from "@/lib/money-input";
+import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 两位, 低于底价, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "../commission-actions";
+import SaveButton from "@/components/SaveButton";
+import CountUp from "@/components/CountUp";
+import { 跑给按钮, 框里原因, type 跑法 } from "./detail-note";
+import { 动作出错话 } from "@/lib/stale-deploy";
+import { useFormDraft } from "@/components/FormDraft";
 
-type 跑法 = (f: () => Promise<{ ok: boolean; error?: string }>, 成了?: string) => Promise<boolean>;
 
+/** 提成卡的行、字段名是 globals.css 的 .pd-cm-row / .pd-cm-k（卡片改进第三阶段收成 68 列 + 隔 8）；分到每人那几行照旧用这份 */
 const 行样: React.CSSProperties = { display: "flex", gap: 12, alignItems: "baseline", marginBottom: 8, minWidth: 0, flexWrap: "wrap" };
-const 键样: React.CSSProperties = { color: "var(--text-muted)", flex: "0 0 64px" };
 const 淡: React.CSSProperties = { color: "var(--text-muted)" };
 
 /** 不摆改：不在卡上摆「改分配」（10-31 页头放过；11-01 页头只留转让项目 / 退回公海，卡上照摆，目前没人传） */
 export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = false }: { projectId: string; t: 提成卡; 忙: boolean; 跑: 跑法; 不摆改?: boolean }) {
+  const 卡名 = useCardName();
   const [底价, set底价] = useState<number | null>(t.项目底价);
   const [分开着, set分开着] = useState(false);
   const [更正开着, set更正开着] = useState(false);
@@ -27,28 +35,30 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   const 用的 = t.实际 ?? t.预估;
   const 固定了 = !!t.实际;
   const 底价能改 = t.能填底价 && !固定了;
+  // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
-    <Card title="提成" extra={固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
-      <div style={行样}><span style={键样}>成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
-      <div style={行样}>
-        <span style={键样}>项目底价</span>
+    <Card title={计数题(卡名("提成"), t.每人.length)} extra={固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+      <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
+      <div className="pd-cm-row">
+        <span className="pd-cm-k">项目底价</span>
         {底价能改 ? (
           <Space.Compact>
-            <InputNumber<number> aria-label="项目底价" min={0} precision={2} formatter={金额格式} style={{ width: 160 }} placeholder="还没填" value={底价} onChange={(v) => set底价(v ?? null)} />
-            <Button disabled={忙 || 底价 === t.项目底价} onClick={() => void 跑(() => 存项目底价(projectId, 底价), "已存项目底价")}>保存</Button>
+            <AmountInput aria-label="项目底价" min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => set底价(v ?? null)} />
+            {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
+            <SaveButton type="default" disabled={忙 || 底价 === t.项目底价 || 金额认不出(底价)} 做={() => 跑给按钮(跑, () => 存项目底价(projectId, 底价))}>保存</SaveButton>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : "项目底价由项目负责人填"}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
       </div>
-      <div style={行样}><span style={键样}>项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
-      <div style={行样}>
-        <span style={键样}>预估提成</span>
+      <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
+      <div className="pd-cm-row">
+        <span className="pd-cm-k">预估提成</span>
         {t.预估 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ 溢价 × {t.比例.溢价比例}%（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>填了项目底价才算得出来</span>}
       </div>
-      <div style={行样}>
-        <span style={键样}>实际提成</span>
+      <div className="pd-cm-row">
+        <span className="pd-cm-k">实际提成</span>
         {t.实际
           ? <span>{钱(t.实际.合计)} <span style={淡}>{t.实际.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
@@ -61,78 +71,112 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         <strong>分配</strong>
         {t.能改 && !不摆改 && <Button type="link" size="small" disabled={忙} onClick={() => set分开着(true)}>改分配</Button>}
       </div>
+      {t.每人.length > 1 && <SplitBar 段们={t.每人.filter((x) => !x.组长).map((x) => ({ userId: x.userId, name: x.name, 比例: x.比例 }))} 组长名={t.每人.find((x) => x.组长)?.name} />}
       {t.每人.map((x) => (
         <div key={x.userId} style={{ ...行样, marginBottom: 4 }}>
-          <span style={{ flex: "1 1 120px", minWidth: 0, overflowWrap: "anywhere" }}>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>组长</Tag>}</span>
+          <span style={{ flex: "1 1 120px", minWidth: 0, overflowWrap: "anywhere" }}>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
           <span style={{ flex: "0 0 64px", textAlign: "right" }}>{x.比例}%</span>
           <span style={{ flex: "0 0 auto", minWidth: 96, textAlign: "right" }}>{钱(x.金额)}</span>
         </div>
       ))}
-      <div style={{ ...淡, marginTop: 4 }}>组长把提成按比例分给已进组的组员，剩下的归组长{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
+      <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
 
-      {分开着 && <SplitModal projectId={projectId} t={t} 跑={跑} onClose={() => set分开着(false)} />}
-      {更正开着 && t.实际 && <FixModal projectId={projectId} 现在={t.实际.合计} 钱={钱} 跑={跑} onClose={() => set更正开着(false)} />}
+      {分开着 && <SplitModal projectId={projectId} t={t} onClose={() => set分开着(false)} />}
+      {更正开着 && t.实际 && <FixModal projectId={projectId} 现在={t.实际.合计} 钱={钱} 币种={t.币种} 跑={跑} onClose={() => set更正开着(false)} />}
     </Card>
   );
 }
 
+/**
+ * 分配条（dt.team）：一根横条按比例分段，组员一段一段、剩下的归组长；改分配框里边输边变（宽度过渡只用动效令牌）。
+ * 合计超 100 时组长那段为 0、条标红
+ */
+export function SplitBar({ 段们, 组长名 = "项目负责人" }: { 段们: { userId: string; name: string; 比例: number }[]; 组长名?: string }) {
+  const 给出去 = 段们.reduce((a, x) => a + Math.max(0, x.比例 || 0), 0);
+  const 留 = Math.max(0, 100 - 给出去);
+  const 超 = 给出去 > 100.0001;
+  return (
+    <div className={`pd-split${超 ? " is-over" : ""}`} role="img" aria-label={`提成分配：${段们.map((x) => `${x.name} ${两位(x.比例 || 0)}%`).join("，")}${段们.length ? "，" : ""}${组长名} ${两位(留)}%`}>
+      {段们.map((x, i) => (
+        <span key={x.userId} className="pd-split-seg" data-i={i % 6} data-who={x.userId} style={{ flexBasis: `${Math.min(100, Math.max(0, x.比例 || 0))}%` }} title={`${x.name} ${两位(x.比例 || 0)}%`} />
+      ))}
+      <span className="pd-split-seg is-lead" data-who="组长" style={{ flexBasis: `${留}%` }} title={`${组长名} ${两位(留)}%`} />
+    </div>
+  );
+}
+
 /** 改分配框：提成卡上的「改分配」打开（11-01 起项目页头不再摆） */
-export function SplitModal({ projectId, t, 跑, onClose }: { projectId: string; t: 提成卡; 跑: 跑法; onClose: () => void }) {
+export function SplitModal({ projectId, t, onClose }: { projectId: string; t: 提成卡; /** 旧接口留着：保存改成就地反馈，不再经页面的 跑 弹提示 */ 跑?: 跑法; onClose: () => void }) {
+  const router = useRouter();
   const [分, set分] = useState<分配>(() => ({ ...t.分配 }));
-  const [忙, set忙] = useState(false);
   const 给出去 = 两位(Object.values(分).reduce((a, v) => a + Math.round((v || 0) * 100), 0) / 100);
   const 问题 = 分配问题(Object.fromEntries(Object.entries(分).filter(([, v]) => v != null)));
+  // 原型 dt.team：保存在按钮里转圈 →「已保存 ✓」放完再关框、卡上的分配条跟着变；没存上原因浮在按钮上方，框不关（SaveButton / g.save）
+  const 存 = async () => {
+    const r = await 存提成分配(projectId, 分).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没存上，请稍后再试") }));
+    if (!r.ok) return { ok: false, error: r.error ?? "没存上，请稍后再试" };
+    router.refresh();
+  };
   return (
     <Modal
-      open title="改提成分配" okText="保存" cancelText="取消" onCancel={onClose}
-      okButtonProps={{ disabled: !!问题 || 忙, loading: 忙 }}
-      onOk={async () => {
-        set忙(true);
-        const ok = await 跑(() => 存提成分配(projectId, 分), "已存提成分配");
-        set忙(false);
-        if (ok) onClose();
-      }}
+      open title="改提成分配" onCancel={onClose}
+      footer={(
+        <Space>
+          <Button onClick={onClose}>取消</Button>
+          <SaveButton disabled={!!问题} 做={存} 成了={onClose}>保存</SaveButton>
+        </Space>
+      )}
     >
       {t.组员.length === 0 ? (
-        <div style={淡}>项目组里还没有已进组的组员（邀请要对方同意了才算），提成全归组长</div>
+        <div style={淡}>项目组里还没有已进组的组员（邀请要对方同意了才算），提成全归项目负责人</div>
       ) : (
         t.组员.map((m) => (
-          <div key={m.userId} style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" }}>{m.name}</span>
+          <div key={m.userId} className="pd-split-edit-row">
+            <span className="pd-split-edit-name">{m.name}</span>
             <InputNumber<number> aria-label={`${m.name}的提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }}
               value={分[m.userId] ?? 0} onChange={(v) => set分((o) => ({ ...o, [m.userId]: v ?? 0 }))} />
           </div>
         ))
       )}
-      <div style={{ marginTop: 8, color: 问题 ? "var(--danger-text)" : "var(--text-muted)" }}>
-        {问题 ?? `分出去 ${给出去}%，组长留 ${两位(100 - 给出去)}%`}
+      {t.组员.length > 0 && <SplitBar 段们={t.组员.map((m) => ({ userId: m.userId, name: m.name, 比例: 分[m.userId] ?? 0 }))} />}
+      <div style={{ marginTop: 8, color: 问题 ? "var(--danger-text)" : "var(--text-muted)" }} aria-live="polite">
+        {问题 ?? <>分出去 <b className="pd-split-num"><CountUp 值={给出去} 记号={`split-out:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%，项目负责人留 <b className="pd-split-num"><CountUp 值={两位(100 - 给出去)} 记号={`split-lead:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%</>}
       </div>
     </Modal>
   );
 }
 
-function FixModal({ projectId, 现在, 钱, 跑, onClose }: { projectId: string; 现在: number; 钱: (n: number) => string; 跑: 跑法; onClose: () => void }) {
+function FixModal({ projectId, 现在, 钱, 币种, 跑, onClose }: { projectId: string; 现在: number; 钱: (n: number) => string; 币种: string; 跑: 跑法; onClose: () => void }) {
   const [金额, set金额] = useState<number | null>(现在);
   const [原因, set原因] = useState("");
   const [忙, set忙] = useState(false);
+  /** 没更正成的原因：写在框里、框不关（不弹顶部提示） */
+  const [错, set错] = useState<string | null>(null);
   const 问题 = 更正问题(金额, 原因);
+  // 更正原因打了没交的字留草稿（复盘第 1 类）；更正成了、点取消就删。金额不进草稿（隔几天再带回旧数不妥，重填一下）
+  const 稿 = useFormDraft({ 键: `更正提成:${projectId}`, 值: { 原因 }, 带回: (v) => { if (v.原因 !== undefined) set原因(v.原因); } });
   return (
     <Modal
-      open title="更正已固定提成" okText="更正" cancelText="取消" onCancel={onClose}
+      open title="更正已固定提成" okText="更正" cancelText="取消" onCancel={() => { 稿.丢掉(); onClose(); }}
       okButtonProps={{ disabled: !!问题 || 金额 === 现在 || 忙, loading: 忙 }}
       onOk={async () => {
         set忙(true);
-        const ok = await 跑(() => 更正实际提成(projectId, 金额, 原因), "已更正实际提成");
+        const ok = await 跑(() => 更正实际提成(projectId, 金额, 原因), "已更正实际提成", { 报错: set错 });
         set忙(false);
-        if (ok) onClose();
+        if (ok) {
+          稿.存好了();
+          onClose();
+        }
       }}
     >
+      {稿.提示}
       <div style={{ ...淡, marginBottom: 12 }}>现在的实际提成 {钱(现在)}。更正后组员按原来的比例分新金额，操作记录里留更正前后的金额和原因</div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
         <span style={{ flex: "0 0 auto" }}>更正为</span>
-        <InputNumber<number> aria-label="更正后的实际提成" min={0} precision={2} formatter={金额格式} style={{ width: 180 }} value={金额} onChange={(v) => set金额(v ?? null)} />
+        <AmountInput aria-label="更正后的实际提成" min={0} precision={2} style={{ width: 180 }} currency={币种} value={金额} onChange={(v) => set金额(v ?? null)} />
       </div>
       <Input.TextArea aria-label="更正原因" rows={3} maxLength={更正原因上限} showCount placeholder="更正原因（必填），比如：回款少了一笔，按实收重算" value={原因} onChange={(e) => set原因(e.target.value)} />
+      <框里原因 话={错} />
     </Modal>
   );
 }

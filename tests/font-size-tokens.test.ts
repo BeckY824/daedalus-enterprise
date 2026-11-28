@@ -8,12 +8,12 @@
  *   1. css 里的 font-size 只许 var(--fs-*)，或从它推出来的 var(--dt-*)（详情页大一号）、图标的 var(--ic)、inherit、0（藏字）。图标、字形（箭头、圆点、评分条）放行，名单在下面，每条写了为什么
  *   2. tsx/ts 里写死的 fontSize 数字只许在六档上；比 12 小的只放行图标（*Outlined）和图表轴/图例（echarts 的 axisLabel、textStyle）
  *   3. 镜像不许漂：antd 主题（lib/theme.ts）抄的字号要和 :root 一字不差
- * 主题（skins/*.css）可以改 --fs-* 的值，那是 token 块，不受第 1 条管。
+ * 暗黑（dark.css）这类 token 块可以改 --fs-* 的值，不受第 1 条管。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 源, 去注释, 根变量 } from "./skin-css";
+import { 源, 去注释, 根变量 } from "./css-read";
 
 const 六档 = new Set([12, 13, 14, 15, 22, 26]);
 
@@ -35,7 +35,6 @@ const 字形放行: Record<string, string> = {
   ".rec-chip-caret": "记录筛选片上的下拉小箭头（DownOutlined）",
   ".cf-any-mark": "客户表单「四选一」的角标符号，aria-hidden，悬停看说明",
   ".proj-stage-mark": "项目阶段条里 8px 圆点里的图标",
-  ".slc-k": "滑动确认的把手箭头",
   ".md-code": "行内代码跟着所在段落缩一点（0.92em），不是固定字号",
   ".rs-bars": "背调评分条 ●●●○○，字形当图形用",
 };

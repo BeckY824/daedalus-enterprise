@@ -4,11 +4,12 @@
  * - 走哪条线（A1–A3）：人手动选「业务线」（内贸 / 外贸 / 暂不分配），记在项目上（Project.bizLine，迁移 106）；新建客户也能选（Customer.bizLine）。
  *   新建项目必填；「暂不分配」不进自动分配。老项目没填按负责人的线、再没有按内贸（项目业务线）。
  *   不按地址自动判（地址只用来给个建议，见 建议业务线；台湾按 台湾算）。
- * - 谁参与（A4 / A5）：后台给每条线勾一组部门（连下级部门）；候选人 = 部门在里面、在职、有销售业务角色的人（自动分配只给「销售」，销售管理只能手动指派，11-02），
+ * - 谁参与（A4 / A5）：后台给每条线勾一组部门（连下级部门）；候选人 = 部门在里面、在职、有销售业务角色的人（自动分配给「销售」；销售管理按本人事业部只进本线，11-18 内贸、11-23 外贸，见 自动可接），
  *   个人的「参与状态」（暂停 / 禁止）照旧去掉，两层都满足才挑。某条线一个部门都没勾 = 退回老规矩（按成员的内贸 / 外贸标记）。
  * - 分配方式默认值（A6）：市场 → 自动分配，销售 → 个人自持，其他 → 暂不分配；用户能改。
  */
 import { 是国内, type 客户地址 } from "./customer-v2";
+import { 港澳台地名 } from "./cn-place";
 import type { 组织 } from "./org-core";
 import type { 组织部门 } from "./org-tree";
 import type { 线 } from "./lead-assign";
@@ -66,7 +67,7 @@ const 格 = (x: string | null | undefined) => String(x ?? "").trim();
 
 /**
  * 按地址给业务线的建议（只在界面上用：新建项目没手动选过时预填、旁边提示请确认，见 所在地预填 / 所在地提示；不参与自动分配）：
- * - 国家是中国（或没填国家、只填了省市区县）：省这一格是香港 / 澳门 → 外贸，台湾 → 台湾算，其余 → 内贸
+ * - 国家是中国（或没填国家、只填了省市区县）：省 / 市 / 区县是香港 / 澳门的地名 → 外贸，台湾的 → 台湾算，其余 → 内贸
  * - 国家填的是别的：「中国台湾」「台湾」→ 台湾算；其余（含「中国香港」「中国澳门」、任何外国）→ 外贸
  * - 四格全空 → null（没建议）
  */
@@ -74,8 +75,10 @@ export function 建议业务线(a: Partial<客户地址> | null | undefined): �
   const 国 = 格(a?.addrCountry), 省 = 格(a?.addrProvince), 市 = 格(a?.addrCity), 区 = 格(a?.addrDistrict);
   if (!国 && !省 && !市 && !区) return null;
   if (!国 || 是国内(国)) {
-    if (台湾.test(省)) return 台湾算;
-    if (港澳.test(省)) return "外贸";
+    // 省 / 市 / 区县任一格是港澳台地名（「台北市」「湾仔区」「九龙」，cn-place.ts，审核 11-18 P1-4）
+    const 哪 = [省, 市, 区].map(港澳台地名).find(Boolean);
+    if (哪 === "台湾" || 台湾.test(省)) return 台湾算;
+    if (哪 || 港澳.test(省)) return "外贸";
     return "内贸";
   }
   if (台湾.test(国)) return 台湾算;
@@ -146,6 +149,73 @@ export const 只留销售 = (org: Pick<组织, "成员">, 人们: readonly strin
   人们.filter((id) => !!org.成员.get(id)?.角色们.includes("sales"));
 
 /**
+ * 自动分配能接的人（11-18 客户定第 9 题 B 内贸销售管理参与；11-23 客户改口：外贸销售管理也参与指定和自动分配，Q-F044）：
+ * 一人多角色任一放行（审核追加）：有「销售」业务角色的照常接（兼着销售管理的，作为销售照这条线的候选接）；
+ * 纯销售管理（没有销售角色）和销售一样按业务线参与，但只进本人事业部那一条线（本人事业部，见下）：外贸的只进外贸线、内贸的只进内贸线，
+ * 事业部判不出（没设业务线、部门两条线都勾了或都没勾、部门名也看不出）= 两条线都不进，绝不跨线（用户 11-23「不要混线」）。
+ * 参与状态（正常 / 暂停 / 禁止）、持有上限照旧由 挑接手人 再筛，销售管理和销售同一套；不能分给谁靠这些逐人设置，代码里不写人名。线没定（null）= 不给纯销售管理
+ */
+export const 自动可接 = (org: Pick<组织, "成员" | "部门">, 人们: readonly string[], line: 线 | null, 设: 线部门 | null): string[] =>
+  人们.filter((id) => {
+    const 角色们 = org.成员.get(id)?.角色们 ?? [];
+    if (角色们.includes("sales")) return true;
+    // 外贸线的总管理不分（P-转-27「总管理不分」）：兼着总管理的纯销售管理不进外贸池；内贸照 11-18 第 9 题 B 原样（改前内贸就放行）
+    if (line === "外贸" && 角色们.includes("director")) return false;
+    return 角色们.includes("sales_mgr") && !!line && 本人事业部(org, 设, id) === line;
+  });
+
+/**
+ * 部门判不出事业部时按部门名兜底（11-18 客户定第 7 题 A：营销企划部的成员录的线索，区域、电话都判不出时默认内贸，录入时仍可手改）。
+ * 部门或上级部门名带这几个字就按这条线；要改某个人走组织架构里给他设业务线（EntMember.line，排在最前，设置页可改）
+ */
+export const 部门兜底线: Readonly<Record<string, 线>> = { 营销企划部: "内贸" };
+
+/**
+ * 本人的事业部（原在 customer-region.ts，11-23 挪到这里给 自动可接 用，customer-region 照旧转出）：
+ * 成员业务线（EntMember.line）→ 所在部门落在哪条线勾的参与部门里（只落在一条才算）→
+ * 往上找部门名带「内贸」「外贸」的（M-角色-02：市场运营部在两个事业部下面）→ 往上找部门名对上 部门兜底线 的（营销企划部 = 内贸）。都没有 = null
+ */
+export function 本人事业部(org: Pick<组织, "成员" | "部门">, 设: 线部门 | null, userId: string): 线 | null {
+  const m = org.成员.get(userId);
+  if (!m) return null;
+  if (m.line === "内贸" || m.line === "外贸") return m.line;
+  if (!m.deptId) return null;
+  if (设) {
+    const 在 = 两条线.filter((l) => 设[l].length && 线部门们(org.部门, 设[l]).has(m.deptId!));
+    if (在.length === 1) return 在[0];
+  }
+  const 走过 = new Set<string>();
+  for (let id: string | null = m.deptId; id && !走过.has(id); id = org.部门.get(id)?.parentId ?? null) {
+    走过.add(id);
+    const 名 = org.部门.get(id)?.name ?? "";
+    const 内 = 名.includes("内贸"), 外 = 名.includes("外贸");
+    if (内 !== 外) return 内 ? "内贸" : "外贸";
+  }
+  for (const id of 走过) {
+    const 名 = org.部门.get(id)?.name ?? "";
+    const 中 = Object.keys(部门兜底线).find((k) => 名.includes(k));
+    if (中) return 部门兜底线[中];
+  }
+  return null;
+}
+
+/**
+ * 整组不进自动分配的部门（11-18 客户定第 8 题 B：义乌档口整组按部门排除，人工指定照常可以）：部门或上级部门名带这几个字的人不进自动分配池
+ */
+export const 不进自动分配部门名: readonly string[] = ["义乌档口"];
+
+/** 这个人所在部门（连上级）是不是整组不进自动分配的 */
+export function 在不进自动分配部门(org: Pick<组织, "成员" | "部门">, userId: string): boolean {
+  const 走过 = new Set<string>();
+  for (let id: string | null = org.成员.get(userId)?.deptId ?? null; id && !走过.has(id); id = org.部门.get(id)?.parentId ?? null) {
+    走过.add(id);
+    const 名 = org.部门.get(id)?.name ?? "";
+    if (不进自动分配部门名.some((k) => 名.includes(k))) return true;
+  }
+  return false;
+}
+
+/**
  * 按部门挑自动分配的候选人（参与状态、配额由 挑接手人 再筛）：
  * 这条线勾了部门 → 部门（连下级）在里面、有销售业务角色的在职成员（组织里只有在职的人），去掉现负责人；
  * 没勾 → 退回 按成员标记(org, 现负责人, line)（就是 lead-assign 的 自动候选人们）
@@ -175,7 +245,7 @@ export const 分配方式序号 = { 指定分配: 0, 自动分配: 1, 公海捞�
  * 按部门认的由调用方读库算好传 部门市场成员。兼着市场和销售的按市场算。
  * 默认的那个这人用不了（后台按角色关掉了）时退到他能用的第一个；都用不了 = undefined
  */
-const 算市场 = (角色们: readonly string[], 部门市场成员: boolean) => 部门市场成员 || 角色们.includes("marketing_mgr") || 角色们.includes("channel_ops");
+export const 算市场 = (角色们: readonly string[], 部门市场成员: boolean): boolean => 部门市场成员 || 角色们.includes("marketing_mgr") || 角色们.includes("channel_ops");
 
 export function 默认分配方式(角色们: readonly string[], 能用: readonly number[], 部门市场成员 = false): number | undefined {
   const 想 = 算市场(角色们, 部门市场成员)
@@ -184,6 +254,19 @@ export function 默认分配方式(角色们: readonly string[], 能用: readonl
       ? 分配方式序号.个人自持
       : 分配方式序号.暂不分配;
   return 能用.includes(想) ? 想 : 能用[0];
+}
+
+/**
+ * 新建客户（没开项目，只建客户 + 自带的潜客培育项目）给市场成员的「项目分配方式」（11-18 用户）：
+ * 只给指定分配 / 自动分配 / 暂不分配三种，再和这人能用的分配方式取交集（谁能用照 assign-use.ts）
+ */
+export const 新客户分配可选: readonly number[] = [分配方式序号.指定分配, 分配方式序号.自动分配, 分配方式序号.暂不分配];
+export const 新客户分配方式们 = <T extends { i: number }>(能用: readonly T[]): T[] => 能用.filter((x) => 新客户分配可选.includes(x.i));
+
+/** 这一格的默认值：自动分配；用不了（规则没开 / 后台关了）退回暂不分配（原来建给自己记的）；都用不了退到能用的第一个 */
+export function 新客户默认分配方式(能用: readonly number[]): number | undefined {
+  const 可 = 能用.filter((i) => 新客户分配可选.includes(i));
+  return 可.includes(分配方式序号.自动分配) ? 分配方式序号.自动分配 : 可.includes(分配方式序号.暂不分配) ? 分配方式序号.暂不分配 : 可[0];
 }
 
 /** 选自动分配要不要再确认（A9）：有销售业务角色、又不算市场的（市场建的分出去后还能看，销售分出去就看不到了；市场口径同上，X-93） */
@@ -199,3 +282,16 @@ export const 分配说明: Readonly<Record<number, string>> = {
   3: "建好后记在你名下，在潜客培育自己跟进，之后可以再分配",
   4: "记在你名下，自己跟进",
 };
+
+/**
+ * 首页 AI 新线索卡预填「分给谁」（反馈第 1 批 1E）：人在原话里说了分给谁（模型原样给的名字），
+ * 在卡上的负责人候选里认出**唯一**一位、这人又能用「指定分配」，就预选 指定分配 + 那一位；人仍要在卡上点确认。
+ * 认不出 / 对上多位（同名的候选写成「名字（邮箱）」）/ 用不了指定分配（销售只有个人自持、暂不分配，P-转-15）= 不预填，照旧留给人选，
+ * 同 P-字段-02 渠道「认不出就空着让人选」
+ */
+export function 认分给(名: string | undefined, 成员: readonly { value: string; label: string }[], 能用: readonly number[]): { 分配方式: number; ownerId: string } | null {
+  const 要 = (名 ?? "").trim();
+  if (!要 || !能用.includes(分配方式序号.指定分配)) return null;
+  const 中 = 成员.filter((m) => m.label === 要 || m.label.startsWith(`${要}（`));
+  return 中.length === 1 ? { 分配方式: 分配方式序号.指定分配, ownerId: 中[0].value } : null;
+}

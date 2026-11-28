@@ -36,17 +36,19 @@ describe("开关本身", () => {
 });
 
 describe("A2 记跟进的关联项目", () => {
-  it("有在推项目：必选、不能清空；没有：照旧能记，提示先建项目", async () => {
+  it("有在推项目：必选、不能清空；没有：写明先建项目（11-17 沟通必须挂项目，取代 P-界面-35）", async () => {
     const s = await 读("src/app/(app)/customers/[id]/FollowUpForm.tsx");
-    expect(s).toMatch(/projects\.length > 0 \?/);
+    // 11-25 售后回访（E-283）：有在推项目、或有能记售后回访的交付结清项目，都摆「关联项目」必选；两样都没有才是 没项目块
+    expect(s).toContain("const 没项目 = !!projects && projects.length === 0 && !售后项目?.length && !record?.id;");
+    expect(s).toMatch(/\{!没项目 \? \(/);
     expect(s).toContain('rules={[{ required: true, message: "请选择关联项目" }]}');
-    expect(s).toContain('extra="没挂项目，建议先建项目"');
+    expect(s).toContain('<span className="fu-np-note">{没项目说法}</span>');
     // 关联项目那格不再能清空、不再有「不挂项目」
     expect(s).not.toContain('placeholder="不挂项目"');
-    const 段 = s.slice(s.indexOf('name="projectId"'), s.indexOf('extra="没挂项目'));
+    const 段 = s.slice(s.indexOf('name="projectId"'), s.indexOf(") : 没项目块}"));
     expect(段).not.toContain("allowClear");
-    // 没项目时照旧存空
-    expect(s).toContain("projectId: v.projectId ?? null");
+    // 没项目、要记沟通：前端先拦，不发请求
+    expect(s).toContain("if (没项目 && 要挂项目的类型(v.type)) return { ok: false, error: 没项目说法 };");
   });
 
   it("开关关着：projects 只在企业版只用项目时才非空（记录页传 null 时不渲染这一格）", async () => {
@@ -57,12 +59,15 @@ describe("A2 记跟进的关联项目", () => {
 });
 
 describe("B1 渠道页（2026-10-29 渠道改版后）", () => {
-  it("页面：不再算转介绍链和雷达，统计走 读渠道统计", async () => {
+  it("页面：不再算转介绍链和雷达，统计走 读渠道统计（2D 起按看板各档各算一份：读渠道分期统计，全部 = 读渠道统计）", async () => {
     const s = await 读("src/app/(app)/channels/page.tsx");
     expect(s).not.toContain("buildReferralRadar");
     expect(s).not.toContain("radar");
-    expect(s).toContain('import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";');
-    expect(s).toContain("读渠道统计(channels, new Date(), me)");
+    expect(s).toContain('import { 读渠道分期统计, 取渠道底 } from "@/lib/enterprise/channel-stats-db";');
+    // 11-18 提速：项目、投入、名单落点只读一趟（取渠道底），列表统计和看板共用
+    expect(s).toContain("const 底 = 取渠道底(渠道ids, me);");
+    expect(s).toContain("读渠道分期统计(channels, new Date(), 区间, me, 底)");
+    expect(s).toContain("读看板底数(渠道ids, new Date(), 区间, me, 底)");
   });
 
   it("列表：推荐链三列、雷达、副标题都没了；空态只讲渠道清单和投入", async () => {
@@ -75,18 +80,18 @@ describe("B1 渠道页（2026-10-29 渠道改版后）", () => {
 });
 
 describe("B3 起草转介绍邀请", () => {
-  it("首页 AI 回答的客户行：外贸、企业版都不摆", async () => {
+  // 设计语言 HC-2b（#441）把回答下面的客户卡片（CustomerRow，转介绍邀请就在那里）整个删了，「涉及」一行只有起草跟进话术：
+  // 首页 AI 回答里哪种版本都不再有转介绍邀请，开关也不用再往 TurnLog / TurnView 传
+  it("首页 AI 回答里没有转介绍邀请（客户卡片 HC-2b 已删）", async () => {
     const s = await 读("src/app/(app)/dashboard/TurnView.tsx");
-    expect(s).toContain("{已签 && !外贸精简(b) && !企业版 && (");
-    expect(s).toContain("企业版 = false,");
+    expect(s).not.toContain("转介绍");
+    expect(s).not.toContain("CustomerRow");
   });
 
-  it("开关一路传下去：layout → AppShell → AiDock → HomeChat → TurnLog → TurnView", async () => {
+  it("开关一路传下去：layout → AppShell → AiDock → HomeChat", async () => {
     expect(await 读("src/app/(app)/layout.tsx")).toContain("企业版={企业版()}");
     expect(await 读("src/components/AppShell.tsx")).toContain("企业版={企业版}");
     expect(await 读("src/components/AiDock.tsx")).toMatch(/<HomeChat[\s\S]*?企业版=\{企业版\}/);
-    expect(await 读("src/app/(app)/dashboard/HomeChat.tsx")).toMatch(/<TurnLog[\s\S]*?企业版=\{企业版\}/);
-    expect(await 读("src/app/(app)/dashboard/TurnLog.tsx")).toMatch(/<TurnView[\s\S]*?企业版=\{企业版\}/);
     // 首页那条原本就传
     expect(await 读("src/app/(app)/dashboard/page.tsx")).toContain("企业版={企业版()}");
   });
@@ -112,7 +117,8 @@ describe("B3 起草转介绍邀请", () => {
 
 describe("B6 客户侧栏名字上方", () => {
   it("企业版显示客户所在国家地区（11-04 用户：从「来源」改成国家地区）；关着照旧 渠道 > 转介绍 > 跟进方式", async () => {
-    const s = await 读("src/app/(app)/@pane/panes.tsx");
+    // 名单的数据跳转优化 PR-A 起挪进 @pane/roster-data.ts（layout 和名单接口共用一个函数）
+    const s = await 读("src/app/(app)/@pane/roster-data.ts");
     expect(s).toContain("const 企业 = 企业版();");
     expect(s).toContain(
       'source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),',

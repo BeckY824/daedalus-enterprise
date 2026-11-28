@@ -23,6 +23,7 @@ import { 收三态客户, 写钟, 三态开着, 存归零, type 三态客户 } f
 import { 读组织 } from "./org";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
+import { 通知里的客户名 } from "./notice-mask";
 
 export type 三态动作结果 = { ok: true; 剩次数?: number; 剩天数?: number; 通知了?: number } | { ok: false; error: string };
 
@@ -52,7 +53,7 @@ export function 继续持有身份(me: 谁, c: 三态客户, r: 在计时, org: 
   const 上级 = 是上级 && (能代选了(r) || !是总管理);
   const 总管理 = 是总管理 && !上级;
   if (!本人 && !上级 && !总管理) return { 错: 待回收轮 ? "只有负责人本人、直属上级、这条线的总管理或系统管理员能继续持有" : "只有负责人本人或直属上级能继续持有" };
-  if (上级 && !能代选了(r)) return { 错: `直属上级从沉睡第 ${沉睡抄上级第几天} 天（第 ${代选起始(r)} 天）起才能代选` };
+  if (上级 && !能代选了(r)) return { 错: `直属上级从沉睡待定第 ${沉睡抄上级第几天} 天（第 ${代选起始(r)} 天）起才能代选` };
   if (!r.继续持有.能推) return { 错: r.继续持有.不能原因 ?? "现在不能继续持有" };
   return { 身份: 本人 ? "本人" : 上级 ? "上级" : "总管理", 轮: 待回收轮 ? "待回收" : "沉睡" };
 }
@@ -97,7 +98,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     const 上级 = 身份.身份 === "上级", 总管理 = 身份.身份 === "总管理";
     const 代选 = 上级 || 总管理;
     const 轮 = 身份.轮;
-    if (轮 === "待回收" && !话) return { ok: false as const, error: "待回收时要写理由才能继续持有" };
+    if (轮 === "待回收" && !话) return { ok: false as const, error: "即将回收时要写理由才能继续持有" };
     const 天数 = 规则.三态.继续持有.每次天数;
     const 说 = 话 || "我还在跟";
     const 留 = await tx.entCustomerStateLog.create({
@@ -110,7 +111,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     if (新r.计时) await 写钟(tx, 新, 新r, 今天, 现在, `继续持有顺延 ${天数} 天，三个节点一起往后挪`);
     await tx.entCustomerClock.update({ where: { customerId }, data: { holdUntil: 加天(今天, 天数), holdReason: 说 } });
     const 额 = 新r.计时 ? 新r.继续持有 : r.继续持有;
-    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 负责人: c.salesOwnerId, 名: c.name, 留痕Id: 留.id, 说 };
+    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 负责人: c.salesOwnerId, 名: 通知里的客户名(c), 留痕Id: 留.id, 说 };
   }));
   if (!结果.ok) return 结果;
   if (结果.代选) {
@@ -130,7 +131,7 @@ async function 裁决前查(me: 我, customerId: string, 现在: Date, tx: Param
   const r = 算三态(c.事实, 备.规则.三态, 备.今天);
   if (!r.计时) return { 错: 不在计时话(r.原因) };
   if (!能裁决三态(me, c, 备.org)) return { 错: "只有这条线的总管理或系统管理员能裁决" };
-  if (r.状态 !== "该进公海" || !r.被挡) return { 错: "只有到期该进公海、因同事在推的项目暂缓回收的客户才要裁决" };
+  if (r.状态 !== "该进公海" || !r.被挡) return { 错: "只有到期该进公海、因同事在推的项目进入暂缓待收的客户才要裁决" };
   return { c, r };
 }
 
@@ -164,13 +165,13 @@ export async function 让同事结束项目动作(me: 我, customerId: string, �
     await tx.entCustomerStateLog.create({
       data: { customerId, fromState: "待回收", toState: "待回收", userId: me.id, via: 留痕方式.总管理裁决, reason: `${让同事结束项目}（${查.c.同事们.length} 位同事）`, at: 现在 },
     });
-    return { ok: true as const, 同事们: 查.c.同事们, 名: 查.c.name };
+    return { ok: true as const, 同事们: 查.c.同事们, 名: 通知里的客户名(查.c) };
   }));
   if (!结果.ok) return 结果;
   // M-公海-33 飞书只推三级提醒链和系统管理员：同事不在链上，只记站内
   const n = await notify(结果.同事们, {
     不推飞书: true,
-    kind: "三态", title: `「${结果.名}」到期该回公海，因你负责的项目暂缓回收`, body: `${me.name} 请你结束这位客户名下你负责、还没结束的项目`,
+    kind: "三态", title: `「${结果.名}」到期该回公海，因你负责的项目进入暂缓待收`, body: `${me.name} 请你结束这位客户名下你负责、还没结束的项目`,
     link: `/customers/${customerId}`, key: `tri-end-colleague:${customerId}:${备.今天}`,
   });
   return { ok: true, 通知了: n };

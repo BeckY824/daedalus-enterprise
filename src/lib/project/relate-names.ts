@@ -3,7 +3,7 @@
  * 纯函数、不碰库，界面和服务端都 import。
  *
  *   概览名称   = 当前进程|项目区域|项目显名|需求类型，空的段跳过；进程以外三段全空 → 当前进程|项目ID
- *   客户显名   = 简称 → 全称 → 客户编号（库里没有客户编号这一列，用 id 尾巴截的短号代替，见 短号）
+ *   客户显名   = 简称 → 全称 → 客户编号（没给编号、回填前用短号；11-17 起定义在 lib/enterprise/customer-title.ts）
  *   引用联系人 = 隶属客户|显示姓名；显示姓名 = 单字姓 + 先生 / 女士，名字不像人名 → 🔥姓名暂未核实
  *
  * 引用联系人的写法对方还没确认：要换只改 引用联系人 这一个函数（显示姓名、姓名像人名 是它用的零件），调用方都只认它
@@ -19,14 +19,9 @@ export const 姓名未核实 = "🔥姓名暂未核实";
 /** 新建项目没起名时的默认名：项目显名里当没名字 */
 export const 潜在项目名 = "潜在项目";
 
-/**
- * 短号：库里的 id 是 cuid（一长串），客户没有编号这一列、项目也没有，要显示「编号」时取 id 末 6 位、转大写，前面加 #。
- * 只为了看着能分开，不保证全局唯一（同一页上撞号的概率很小），也不能拿来查
- */
-export function 短号(id: string): string {
-  const t = (id ?? "").trim();
-  return t ? `#${t.slice(-6).toUpperCase()}` : "";
-}
+/** 短号挪到 lib/customer-no.ts（11-17 PR-1：列表、详情这些客户端组件要用，不把这里的依赖带进客户端包），这里照旧导出 */
+import { 短号 } from "@/lib/customer-no";
+export { 短号 };
 
 /** 项目显名：有简称用简称、没有用全称；全称是「潜在项目」当空；空白全去掉。项目表只有 name 一列（没有简称列），所以就是 name 去空白 */
 export function 项目显名(p: { name?: string | null; shortName?: string | null }): string {
@@ -44,6 +39,8 @@ export type 概览项目 = {
   node: string;
   result?: string | null;
   productNeeds?: string | null;
+  /** 后售培育（P-界面-63）：服务端判成后售（after-sale.ts 后售项目们）的，当前进程写后售培育；不给 = 不后售 */
+  后售?: boolean;
 } & Partial<客户地址>;
 
 /**
@@ -53,17 +50,16 @@ export type 概览项目 = {
  * 进程以外三段全空 → 当前进程|项目ID（项目ID 用 短号）
  */
 export function 概览名称(p: 概览项目, 字典: 阶段字典 = 团队版字典): string {
-  const { 进程, 结局 } = 阶段与进程(p, 字典);
+  const { 进程, 结局 } = 阶段与进程(p, 字典, !!p.后售);
   const 当前进程 = (结局 ?? 进程 ?? "").trim();
   const 其余 = [项目区域(p), 项目显名(p), 读产品需求(p.productNeeds).join("、")].filter(Boolean);
   const 段 = 其余.length ? [当前进程, ...其余] : [当前进程, 短号(p.id)];
   return 段.filter(Boolean).join(名称分隔);
 }
 
-/** 客户显名：简称 → 全称 → 短号（没有客户编号列，见 短号）。都去首尾空白 */
-export function 客户显名(c: { id: string; name?: string | null; shortName?: string | null }): string {
-  return (c.shortName ?? "").trim() || (c.name ?? "").trim() || 短号(c.id);
-}
+/** 客户显名：简称 → 全称 → 客户编号（没给编号 / 回填前是短号）。11-17 客户抬头 PR-5 并进 lib/enterprise/customer-title.ts（抬头的主体段同一个口径），这里照旧导出 */
+import { 客户显名 } from "@/lib/enterprise/customer-title";
+export { 客户显名 };
 
 /** 一个字的称谓：只跟在单字姓后面才算（「张总」「王工」）；两个字以上的跟在一两个字后面都算（「李经理」「欧阳先生」） */
 const 单字称谓 = "总|工|董|哥|姐|叔|姨|老|师|生";

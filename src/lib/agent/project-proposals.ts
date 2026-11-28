@@ -10,9 +10,12 @@
  */
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
+import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { parseDateInput } from "@/lib/date-input";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
-import { 卡点类型们, 影响等级们, 描述上限 } from "../project/blocker-rules";
+import { 后售培育名 } from "../project/stage-dict";
+import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
 
 export const 项目卡种类 = [
@@ -69,6 +72,8 @@ export type 项目卡 =
       异常类别们?: string[];
       /** 工具按项目现在的位置算好的落点；落库时按库里的位置重算一遍，对不上就不写 */
       到?: 位置 | null;
+      /** 出卡时项目在哪个阶段（只给卡上那句「进了 X 就退不回 Y」用，落库不看） */
+      从阶段?: string;
     })
   | (项目Base & {
       kind: "project_followup";
@@ -79,9 +84,18 @@ export type 项目卡 =
       要卡点: boolean;
       卡点类型: string;
       影响等级: string;
-      卡点描述: string;
+      /** 阻碍原因（11-19 起选了卡点类型就必填；字典里没有的发出去进「待审核」）。标题、卡点描述不再要 */
+      阻碍原因: string[];
+      /** 卡上阻碍原因下拉的选项：设置里启用的原因（工具出卡时带上），也能现打 */
+      原因可选们?: string[];
+      /** 11-19 前出的旧卡才有：确认时接在沟通内容后面（并进沟通内容），不悄悄丢 */
+      卡点描述?: string;
       /** 开了超时回收、项目在线索 / 商机：下一步时间必填 */
       要时间?: boolean;
+      /** 确认人是项目组员、不是能管项目的人（11-19 客户答复）：卡上不摆下一步、不要求，落库也不写项目的下一步 */
+      组员记?: boolean;
+      /** 售后回访（11-25，E-283）：候选是交付结清的项目——卡上锁着「售后回访」标、不摆下一步，确认时 记项目沟通Action 带 售后回访: true */
+      售后回访?: boolean;
     })
   /** 最后一个 = false：确认人不是最后一个完成的（还有别人没点完成），方案 / 结果不必填，result 记成自己的处理说明。
       缺省 = 按「最后一个」算（必填），落库时 完成卡点 再按当时的人数兜一次 */
@@ -95,6 +109,21 @@ export type 项目卡 =
 export type 项目卡结果 = { ok: true; proposal: 项目卡 } | { ok: false; error: string };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v).slice(0, max) : "");
+/**
+ * 旧卡点的「卡点描述」（11-19 起界面不再有这一格）并进沟通内容：沟通内容里已经有这段就不重复，没有就接在后面。
+ * 收卡（模型还传了这个参数）和落库（老对话里的旧卡）都走它
+ */
+export function 并进描述(content: string, 描述: string | null | undefined): string {
+  const d = (描述 ?? "").trim();
+  if (!d || content.includes(d)) return content;
+  return content.trim() ? `${content}\n卡点：${d}` : d;
+}
+
+/** 阻碍原因：一个字符串或一串；去零宽字符和空白、去重、每个限长、限个数（blocker-rules.ts 清原因们，超长的截断不报错——卡上人还能改） */
+function 收原因(v: unknown): string[] {
+  const 原 = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[、,，;；]/) : [];
+  return 清原因们(原).slice(0, 原因最多);
+}
 const 名单 = (v: unknown, max = 50) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 60)).slice(0, max) : undefined);
 
 /** 日子：给了就必须认得（YYYY-MM-DD，年月日写法也收）；没给 = "" */
@@ -107,10 +136,11 @@ function 收日子(v: unknown): string | null {
   return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
 }
 
+/** 模型交的字串用 认金额 认（和金额框、导入同一个：「3万」「3w」都认，「约5万」拒） */
 function 收金额(v: unknown): number | null {
-  if (v === undefined || v === null || v === "") return 0;
-  const n = typeof v === "number" ? v : Number(String(v).replace(/[,¥￥\s]/g, ""));
-  if (!Number.isFinite(n) || n < 0 || n > 1e12) return null;
+  if (v === undefined || v === null || String(v).trim() === "") return 0;
+  const n = typeof v === "number" ? v : 认金额(String(v));
+  if (n === null || !Number.isFinite(n) || n < 0 || n > 1e12) return null;
   return Math.round(n * 100) / 100;
 }
 
@@ -162,9 +192,10 @@ export function buildProjectProposal(
   if (kind === "project_node") {
     const 到 = 收位置(args.到);
     const 们 = 名单(args.异常类别们);
+    const 从阶段 = str(args.从阶段, 10);
     return {
       ok: true,
-      proposal: { ...共, kind, 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}) },
+      proposal: { ...共, kind, 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}) },
     };
   }
 
@@ -177,12 +208,16 @@ export function buildProjectProposal(
     if (卡点类型 && !(卡点类型们 as readonly string[]).includes(卡点类型)) return { ok: false, error: `卡点类型只能是 ${卡点类型们.join(" / ")}` };
     const 影响等级 = str(args.影响等级, 10);
     if (影响等级 && !(影响等级们 as readonly string[]).includes(影响等级)) return { ok: false, error: `影响等级只能是 ${影响等级们.join(" / ")}` };
+    const 可选 = 名单(args.原因可选们, 200);
     return {
       ok: true,
       proposal: {
-        ...共, kind, type, content: str(args.content, 2000), 下一步: str(args.下一步, 100), 下一步时间: 时间,
-        要卡点: args.要卡点 === true, 卡点类型, 影响等级, 卡点描述: str(args.卡点描述, 描述上限),
+        ...共, kind, type, content: 并进描述(str(args.content, 2000), str(args.卡点描述, 描述上限)), 下一步: str(args.下一步, 100), 下一步时间: 时间,
+        要卡点: args.要卡点 === true, 卡点类型, 影响等级, 阻碍原因: 收原因(args.阻碍原因),
+        ...(可选 ? { 原因可选们: 可选 } : {}),
         ...(args.要时间 === true ? { 要时间: true } : {}),
+        ...(args.组员记 === true ? { 组员记: true } : {}),
+        ...(args.售后回访 === true ? { 售后回访: true } : {}),
       },
     };
   }
@@ -194,9 +229,14 @@ export function buildProjectProposal(
     if (paidAt === null) return { ok: false, error: "回款时间看不懂，写成 YYYY-MM-DD" };
     const amount = 收金额(args.amount);
     if (amount === null) return { ok: false, error: "金额要是不小于 0 的数字" };
+    const 字币 = 金额字带币(args.amount);
     const c = str(args.currency, 10).toUpperCase();
-    const currency = c || (b?.currency ?? "CNY");
+    // currency 没给：金额里写了记号就按记号，没写才按本位币；写了又和 currency 对不上就拒（审查 11-20）。
+    // 记号也能算本位币（港币本位交「$5000」、日元本位交「¥50万」）就按本位币，不把「$」一律当美元（审查 11-20 第二轮）
+    const 本位 = b?.currency ?? "CNY";
+    const currency = c || (字币 ? (字币.可为.includes(本位) ? 本位 : 字币.币) : 本位);
     if (!是币种(currency)) return { ok: false, error: `不认得币种「${c}」` };
+    if (字币 && !字币.可为.includes(currency)) return { ok: false, error: 币种对不上话(String(args.amount).trim(), 字币.币, currency) };
     return { ok: true, proposal: { ...共, kind, paidAt, currency, amount } };
   }
 
@@ -249,10 +289,13 @@ export function 项目卡缺(p: 项目卡): string[] {
     if (p.到?.result === "异常状态" && !p.异常类别) miss.push("异常类别");
   }
   if (p.kind === "project_followup") {
-    if (!p.content.trim()) miss.push("沟通内容");
-    if (!p.下一步.trim()) miss.push("下一步做什么");
-    if (p.要时间 && !p.下一步时间) miss.push("下一步时间");
+    // 只有空白 / 零宽字符的同空（同 记沟通卡 add_followup、框上「请填写沟通内容」的 hasVisibleText，11-26）
+    if (!hasVisibleText(并进描述(p.content, p.卡点描述))) miss.push("沟通内容");
+    if (!p.组员记 && !p.售后回访 && !p.下一步.trim()) miss.push("下一步计划");
+    if (!p.组员记 && !p.售后回访 && p.要时间 && !p.下一步时间) miss.push("下一步时间");
     if (p.要卡点 && (!p.卡点类型 || p.卡点类型 === "暂无卡点")) miss.push("卡点类型");
+    // 11-19：选了卡点类型，阻碍原因必填（落库时 规整发布 再兜一次）；老对话里的卡没有这一格，同样要人补
+    if (p.要卡点 && !清原因们(p.阻碍原因 ?? []).length) miss.push("阻碍原因");
   }
   // 方案 / 结果只有最后一个完成的人必填（11-01 定稿）；其余人点完成只留处理说明，可空
   if (p.kind === "blocker_resolve" && p.最后一个 !== false) {
@@ -283,6 +326,17 @@ export function 不可撤销(kind: 项目卡Kind): boolean {
 }
 
 const 名 = (p: 项目卡) => p.targetName || (p.候选?.length ? `（${p.候选.length} 个同名，待选）` : "…");
+
+/**
+ * 推节点卡往后跨阶段（线索→商机、商机→订单）时卡上那句提醒：企业版跨了阶段退不回去（nodes.ts 改节点问题）。
+ * 同阶段、往回、定结局、还没挑项目（没落点）都不写
+ */
+export function 跨阶段提醒(p: 项目卡): string | null {
+  if (p.kind !== "project_node" || !p.到 || p.到.result || !p.从阶段) return null;
+  const 从 = p.从阶段, 到 = p.到.phase;
+  if (!是阶段(从) || !是阶段(到) || 阶段们.indexOf(到) <= 阶段们.indexOf(从)) return null;
+  return `进了${到}就退不回${从}`;
+}
 
 /** 卡片抬头 / 操作记录那句话。删除类一定带「删除」和名字 */
 export function 描述项目卡(p: 项目卡): string {
@@ -324,7 +378,8 @@ export function 认目标(目标: string, 当前: 位置, 字典: 阶段字典):
     if (!n) return { ok: false, error: 当前.result ? "这个项目已经有结局了，先恢复再推" : "已经是最后一个进程了，只剩定结局" };
     return { ok: true, 到: n };
   }
-  const 新 = 本套名(s, 字典);
+  // 后售培育只是潜客培育的显示名（after-sale.ts）：「退回后售培育」= 退回潜客培育
+  const 新 = 本套名(s === 后售培育名 ? "潜客培育" : s, 字典);
   for (const ph of 阶段们) {
     if (字典.节点们[ph].includes(新)) return { ok: true, 到: { phase: ph, node: 新 } };
   }

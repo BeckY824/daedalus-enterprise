@@ -16,7 +16,7 @@ const 列表页 = [
   "src/app/(app)/leads/LeadsView.tsx",
   "src/app/(app)/channels/ChannelsView.tsx",
   "src/app/(app)/contacts/ContactsView.tsx",
-  "src/app/(app)/follow-ups/FollowUpsView.tsx",
+  // 沟通记录列表页（FollowUpsView）11-15 随 /follow-ups 主页删了
 ];
 
 /**
@@ -28,6 +28,8 @@ const 列表页 = [
  */
 const 不算列表页 = [
   "src/components/DataList.tsx",
+  // PR4 的 FlipRows：只在注释里写了用法「<FlipRows><Table …/></FlipRows>」，自己不画表格
+  "src/components/FlipRows.tsx",
   "src/app/(app)/reports/ReportsView.tsx",
   // 企业版「数据」页按项目统计（2026-10-26）：按负责人的两张统计小表，同复盘，列的是汇总数不是业务记录
   "src/app/(app)/overview/ProjectStatsView.tsx",
@@ -37,7 +39,7 @@ const 不算列表页 = [
   // 服务端分页强开每页条数且一页也画分页条（这里每页固定、单页不画）、行没有 Tab / 回车进入（这里 role=link）
   "src/app/(app)/overview/BoardTodos.tsx",
   // 企业版复盘页「沟通」页签（10-31 会议 U-复盘-01）：同上一页，只读、分页在服务端、点行去项目页；
-  // 没有批量、列设置、筛选栏（按人、按时间筛在页签上面），沟通记录本身的列表页还是 FollowUpsView
+  // 没有批量、列设置、筛选栏（按人、按时间筛在页签上面），沟通记录原来的列表页（/follow-ups）11-15 删了，沟通在客户档案里看
   "src/app/(app)/overview/BoardTalks.tsx",
   // 复盘页「卡点」页签（U-复盘-01）：同上，只读、分页在服务端；卡点本身的看板在项目页
   "src/app/(app)/overview/BoardBlockers.tsx",
@@ -45,6 +47,8 @@ const 不算列表页 = [
   "src/app/(app)/settings/MembersTab.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
+  // 企业版设置「合并台账」（12-02，E-336）：系统管理员只读看项目合并 / 撤回记录，同操作记录；没有批量、列设置，筛选只有日期和搜索
+  "src/app/(app)/settings/MergeLedgerTab.tsx",
   // 导入记录：列的是导入批次，不是业务记录；只有一颗撤销，没有筛选分页批量
   "src/app/(app)/settings/ImportsTab.tsx",
   // 企业版回收站（2026-10-29 P9）：四张表删了的记录混在一张里，只有恢复 / 彻底删除两颗，没有筛选、批量、列设置；
@@ -57,6 +61,12 @@ const 不算列表页 = [
   // 企业版挂靠审批页（P-挂靠-02，11-10）：列的是撞号台账里的挂靠申请（等我审批、我的申请），只有批准 / 拒绝两颗、一页放得下；
   // 没有筛选、分页、批量、列设置，客户和项目本身的列表页还是各自的 DataList
   "src/app/(app)/projects/attach/AttachView.tsx",
+  // 同一页「重复咨询待补建」一栏（P-公海-15 后半，11-23）：列的是撞号台账里出口 C 没建的待补建记录，只有补建 / 不补建两颗、一页放得下；
+  // 没有筛选、分页、批量、列设置
+  "src/app/(app)/projects/attach/UnbuiltCard.tsx",
+  // 合并申请页（合并客户第二批 2b-3，11-26）：照挂靠审批页，列的是合并申请单（等我同意、我发起的），只有同意 / 拒绝、撤回申请几颗、一页放得下（服务端最多 50 张）；
+  // 没有筛选、分页、批量、列设置
+  "src/app/(app)/customers/merge-requests/MergeRequestsView.tsx",
   // 企业版「我分出去的」弹窗（2026-10-25）：列的是分配账本（每条线索最近一次分配），同导入记录；
   // 只读、没有筛选、批量、列设置，线索本身的列表页还是 LeadsView
   "src/app/(app)/leads/AssignLead.tsx",

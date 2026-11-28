@@ -30,7 +30,7 @@ const 临时 = vi.hoisted(() => {
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   // 和桌面端一样只开一个连接（lib/sqlite-url 单连接）：secure_delete、VACUUM 都落在同一个连接上
-  const mk = (w: string) => new PrismaClient({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
+  const mk = (w: string) => new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
   const dbs = { boss: mk("boss"), li: mk("li"), li2: mk("li2"), zhao: mk("zhao") };
   (globalThis as { __dbs?: typeof dbs }).__dbs = dbs;
   const prisma = new Proxy({}, { get: (_t, p) => { const db = dbs[临时.谁] as unknown as Record<string | symbol, unknown>; const v = db[p]; return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(db) : v; } });
@@ -93,7 +93,7 @@ const 传: 传输 = async (方法, 路径, body) => {
 };
 
 async function 清空(d: PrismaClient) {
-  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Attachment", "QuoteLine", "Quote", "ContractWin", "ContractMoney", "ContractOwner", "OpportunityMoney", "OpportunityClose", "CustomerExtra", "CustomerMerge", "CustomerNotDupe", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.user.create({ data: { id: "cmusc55660000dulko96ek8kr", email: "admin", name: "管理员", role: "ADMIN", password: "x", title: "管理员", createdAt: new Date("2026-10-01T00:00:00Z") } });

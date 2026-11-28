@@ -189,6 +189,10 @@ model Customer {
   /// ---------- 企业版客户改版（迁移 072，2026-10-29 定稿 P5 第 23 条）：别的版本一直是空 ----------
   /// 客户简称（客户全称还是 name）
   shortName    String?
+  /// 客户编号（迁移 146，2026-11-17 客户抬头 PR-1）：页面写成「NO.」+ 5 位（lib/customer-no.ts 客户编号文字）。
+  /// 建档时从计数表 CustomerNoSeq 取号（取客户编号），号不改、不复用；撤销导入建回的客户带回原号。
+  /// 存量客户由 scripts/customer-no-backfill.mjs 按建档时间从 1 起补；补之前是空的，页面显示短号
+  customerNo   Int?    @unique
   /// 客户地址：国家 → 省 → 市 → 区县。国内选到区县；国外只记国家和城市（省、区县存空）。lib/enterprise/customer-v2.ts 的 拼地址
   addrCountry  String?
   addrProvince String?
@@ -204,6 +208,8 @@ model Customer {
   customerAttr String?
   /// 企业版业务线（迁移 106，2026-11-01 清单 A1）：内贸 / 外贸 / 暂不分配，新建客户时手动选，可空；客户页新开项目时当项目业务线的默认值
   bizLine      String?
+  /// 企业版流转线（迁移 158，32G 11-20）：= 名下线索最近一次写的流转线（lib/enterprise/flow-line.ts 写项目时带上），客户公海按它给人看；空 = 判不出
+  flowLine     String?
   /// 企业版归档档位（迁移 114，M-导入-23）：A1 / A2 / B / C / D / E，只由归档导入写；空 = 不是归档导入来的。取值见 lib/enterprise/archive-tier.ts
   archiveTier  String?
   /// 企业版渠道触点（迁移 116，P-渠道-08）：公司资源 / 客户介绍，这两类主渠道留空、由触点承载；主渠道和触点至少填一个。取值见 lib/enterprise/touchpoint.ts
@@ -243,7 +249,7 @@ model Customer {
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
   entStateLogs   EntCustomerStateLog[]
-  /// 企业版客户背调（迁移 134）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
+  /// 企业版客户背调（迁移 182）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
 
   @@index([phone])
@@ -260,6 +266,14 @@ model Customer {
   /// 企业版首页「意向客户」按客户状态数（迁移 065）
   @@index([custStatus])
   @@index([deletedAt])
+  /// 客户列表翻页总带着 deletedAt IS NULL（迁移 137）：只有上面两条时 SQLite 先挑 deletedAt 再整表排序，8.5 万客户每页 ~20 ms
+  @@index([deletedAt, createdAt, id])
+  /// 按负责人筛客户（迁移 137）：只有上面那条时 SQLite 会顺着它扫再挑人，名下非公海客户少的人整表扫
+  @@index([salesOwnerId, deletedAt, createdAt, id])
+  /// 客户详情「他推荐来的人」（迁移 138）：只有 referrerCustomerId 单列那条时 SQLite 挑上面 (deletedAt, createdAt, id) 顺着扫整表（8.5 万客户 23 ms）
+  @@index([referrerCustomerId, deletedAt, createdAt])
+  /// 记录页窄名单不限定的人「最近 50 位」（迁移 143）：裸 SQL 顺它倒着走、凑够 50 位就停。不能 deletedAt 打头（会把搜索、id IN、按负责人筛带歪，见迁移 138 的注）
+  @@index([lastFollowAt, createdAt, id])
 }
 
 /// 签约记录。同一学员可多次签约（续费、补课），便于按月/季/年复盘
@@ -329,6 +343,8 @@ model Contact {
   updatedAt  DateTime @updatedAt
   /// 企业版软删（2026-10-29，P9）：空 = 没删；有值 = 进了回收站，30 天后清掉。读的时候 lib/enterprise/soft-delete.ts 统一滤掉
   deletedAt DateTime?
+  /// 企业版：谁建的（迁移 135，2026-11-12）。只在受限客户详情新增时写；空 = 老数据或不是从受限详情建的。只负责项目的人在受限客户详情里只能改自己建的
+  createdById String?
 
   followUps FollowUp[]
   /// 作为主联系人的项目（2026-10-23 项目模式 1a）
@@ -342,6 +358,7 @@ model Contact {
 
   @@index([customerId])
   @@index([deletedAt])
+  @@index([createdById])
 }
 
 /// 企业版客户↔联系人多对多（2026-10-29，P13 第 1 条，迁移 090）：同一个人可以挂在好几位客户名下，一对只记一行。
@@ -518,6 +535,14 @@ model QuoteLine {
 /// 公海（2026-10-03，0.46.15 第 6 块，迁移 018）：有这一行 = 这位客户在公海里，谁都能领。
 /// 原负责人（Customer.salesOwnerId）不清空——列表上显示「公海（原 X）」，领取时才换成领的人。
 /// 只在多人时有入口（一个人用的库里公海没有意义）。自动掉公海见 lib/pool-db.ts
+/// 客户编号计数（迁移 147，2026-11-17 客户抬头 PR-1）：只有一行 id = 1，n = 最近发出去的号。
+/// 取号一句 UPDATE … SET n = n + 1 RETURNING n（lib/customer-no.ts 取客户编号），多进程下也不会发重；不用 max + 1（彻底删掉的号会被复用）。
+/// 这一行在存量库上由回填脚本建（scripts/customer-no-backfill.mjs，补完存量推到最大号）；库里一位客户都没有时第一次取号自己建
+model CustomerNoSeq {
+  id Int @id
+  n  Int
+}
+
 model CustomerPool {
   customerId String   @id
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -528,6 +553,12 @@ model CustomerPool {
   at         DateTime @default(now())
   /// 号码不全（迁移 130，企业版三态 T10）：到期自动进公海时按退回公海那一套查号码，空的 / 不对的记 true，公海列表能按它筛；别的入池为空
   phoneIncomplete Boolean?
+  /// 放进公海前客户存的状态（迁移 168，11-25 复审）：企业版手动放进公海时写，撤销放进时原样还回（cust-status-undo.ts）。
+  /// NULL = 没记（别的入池、老行），撤销照旧重算；"" = 放进前是空；其余 = 原值
+  prevCustStatus String?
+
+  /// 公海按入池时间倒序翻页（迁移 137），同一刻入池的按客户 id 正序（和页面排序一致）
+  @@index([at(sort: Desc), customerId])
 }
 
 /// 最近一次从公海领走（2026-10-04，第 6 块复查，迁移 019）。自动掉公海从「最近跟进 / 建档 / 领取」里最晚的那个算起：
@@ -563,6 +594,9 @@ model CustomerClaim {
   /// 谁领的。不建外键，同 CustomerPool
   userId     String?
   at         DateTime @default(now())
+  /// 出客户公海前客户存的状态（迁移 169，11-25 复审）：企业版领取 / 分配客户公海、整包出公海时写，撤销时原样还回（cust-status-undo.ts）。
+  /// NULL = 没记，撤销照旧重算；"" = 出公海前是空；其余 = 原值。再领覆盖
+  prevCustStatus String?
 }
 
 /// 合并重复客户留下的记号（2026-10-20，迁移 039）：被合并掉的那位（id = 它原来的客户编号）并进了哪位。
@@ -595,6 +629,10 @@ model CustomerNotDupe {
   /// 谁标的。不建外键，同 AuditLog
   userId     String
   at         DateTime @default(now())
+  /// 撤销「不是同一个人」的时刻（迁移 177，企业版疑似重复清单）：空 = 标着；撤了这一对重新列出来，再标时清空
+  undoneAt   DateTime?
+  /// 谁撤的。不建外键，同 userId
+  undoneById String?
 
   @@index([customerId])
   @@index([otherId])
@@ -658,6 +696,9 @@ model FollowUp {
   method       String?
   /// 企业版发起主体（2026-11-01，迁移 105）：存企业字典 followInitiator 的选项名，可空；任务、提醒没有
   initiator    String?
+  /// 企业版售后回访（2026-11-25，迁移 172，P-沟通-03 的例外）：挂在交付结清的项目上记的沟通，记的时候系统打上、之后不改。
+  /// 项目以后撤回交付结清了这条也还认得是售后回访（从项目状态反推不出来）。见 lib/project/follow-needs-project.ts 能记售后回访
+  afterSale    Boolean   @default(false)
 
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -693,6 +734,12 @@ model FollowUp {
   /// 按成员筛跟进（迁移 050）：只有上面那条时 SQLite 没统计信息，会改成按 occurredAt 扫全表再挑人
   @@index([ownerId, occurredAt])
   @@index([deletedAt])
+  /// 跟进记录页带着 deletedAt IS NULL 取最近 300 条（迁移 137）：只有 occurredAt 那条时 SQLite 改走 deletedAt、25 万条整表排序
+  @@index([deletedAt, occurredAt])
+  /// 跟进记录页按类型筛（迁移 137）：只有上面那条时 SQLite 顺着它扫再挑类型，少见的类型整表扫；末尾 ownerId 让「类型 + 成员」照旧走 (ownerId, occurredAt)
+  @@index([type, deletedAt, occurredAt, ownerId])
+  /// 看得到的跟进数公海那一路逐位数（迁移 137，lib/scope-sql.ts）：只读索引不回表，带 type / ownerId 筛也一样
+  @@index([customerId, deletedAt, type, ownerId])
 }
 
 /// 跟进记录的原文。
@@ -739,10 +786,19 @@ model FollowPlan {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   ownerId    String
   owner      User     @relation(fields: [ownerId], references: [id])
+  /// 售后回访排的下次回访（2026-11-25，迁移 173）：给哪个交付结清项目排的，记售后回访时顺带排计划那一刻系统写。
+  /// 不建外键：项目删了计划照留，完成计划时核不过（项目不在 / 已不是交付结清 / 客户进了公海）就当普通计划
+  afterSaleProjectId String?
+  /// 判 MQL 不合格自动建的培育计划（2026-11-27，迁移 179 / 180，客户 E-396）：记是哪个项目判的、谁建的（autoBy = "mql-nurture"）。
+  /// 项目离开「潜客培育」节点时，projectId 对得上、autoBy = mql-nurture、还没完成的计划随之撤掉（硬删 + 操作日志）。
+  /// 不建外键；人手加的计划、发版前建的计划这两列都是空，不动
+  projectId  String?
+  autoBy     String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([customerId, done])
+  @@index([projectId, autoBy, done])
 }
 
 /// 操作留痕。
@@ -946,6 +1002,13 @@ model Project {
   /// 合同状态（企业版，迁移 101）：起草中 / 待对方确认 / 待我方确认 / 对方修改中 / 我方修改中 / 已生效 / 已终止（lib/project/proj-fields.ts 合同状态们）。
   /// 新建项目写「起草中」；老项目是空，界面按「起草中」显示（不改老数据）。项目方案是附件（Attachment.tag「方案」），不在这里
   contractStatus       String?
+  /// 备货状态（企业版，迁移 154，客户 11-19）：未生产 / 生产中 / 已备货（lib/project/proj-fields.ts 备货状态们），可空 = 没填。
+  /// 「生产备货」进程的必填里配「备货状态」= 选了任一项就算（required.ts）
+  stockStatus          String?
+  /// 物流状态（企业版，迁移 154，客户 11-19）：字典 projLogistics 里的一项（默认 待发货 / 运输中 / 已签收，设置里可改），可空 = 没填。存的是选项名，字典改名不回写
+  logisticsStatus      String?
+  /// 物流单号（企业版，迁移 154，客户 11-19）：自由文本一行，可空
+  trackingNo           String?
   /// 预计成交日期（企业版）：这个项目预计哪天签。老数据从客户的 expectedSignAt 搬过来，只搬客户名下只有一个进行中项目的，见 lib/project/expected-deal.ts
   expectedDealAt       DateTime?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
@@ -990,6 +1053,9 @@ model Project {
   addrDistrict         String?
   /// 项目级别（企业版，迁移 093）：S / A / B / C，可空；界面显示成星级（lib/enterprise/level-stars.ts 级别星数）
   level                String?
+  /// 项目标签（企业版，迁移 153，F-项目-14）：字典 projTag 里的一项（默认 A 重点推进 / B 潜力跟进 / C 正常培育），可空 = 没填。
+  /// 和项目级别 level 是两列、各自填、互不关联（11-08 定）；老项目一律从空开始，不从 level 推。存的是选项名，字典改名不回写
+  projTag              String?
   /// 分配方式（企业版，迁移 106，11-01 会议 §1 / §3）：建线索时选的那一项的名字（指定分配 / 自动分配 / 暂不分配 / 个人自持 …），
   /// 可空（老数据、团队版）。「潜客培育」必填清单里的「分配方式」看它（lib/project/required.ts）
   assignMode           String?
@@ -999,6 +1065,37 @@ model Project {
   /// 业务线（企业版，迁移 106，清单 A1，11-01 拍板手动填）：内贸 / 外贸 / 暂不分配；企业版新建必填，空 = 老数据。自动分配只在这条线勾的部门里挑人，
   /// 暂不分配不进自动分配；超时回收按它分内外贸时长（C7）。读它用 lib/enterprise/assign-line.ts 的 项目业务线（空 → 负责人的线 → 内贸）
   bizLine              String?
+  /// 指定回复时间（企业版，迁移 148，11-17）：客户要求什么时候联系，开始 / 结束两个时刻，填一个也行，精确到分钟；
+  /// 按北京时间录入和显示、存 UTC 时刻，不存时区（待客户方确认：问题 3）。都可空 = 没填（界面「—」）。
+  /// 规整、显示见 lib/project/time-fields.ts；不写进下一步时间、不动超时回收
+  replyStartAt         DateTime?
+  replyEndAt           DateTime?
+  /// 指定分配时间（企业版，迁移 149，11-17）：新建时选「指定时间」= 到点由后台定时任务分出去（lib/enterprise/scheduled-assign.ts）。
+  /// 有值 = 还没到点、还在待分配（awaitAssignAt 同时有值）；到点执行、取消、清了待分配标记、进回收站都清空。
+  /// scheduledAssignTo = 指定分配到点分给谁；空 = 到点自动分配（不建外键，人停用了到点按「分不出去」办）
+  scheduledAssignAt    DateTime?
+  scheduledAssignTo    String?
+  /// 项目来源（企业版，迁移 151，11-18）：空 = 系统里正常建的；"history-analysis" = 「历史沟通分析」一次性回填的项目
+  /// （挂在公海客户名下，节点按分析，部分带结局）。取值常量和统计怎么排它见 lib/project/system-created.ts 历史分析来源。
+  /// 写库时定下、之后不改；和渠道来源 channelId 不是一回事
+  source               String?
+  /// 回填批次号（企业版，迁移 151）：同一次回填写同一个值，便于按批核对、撤回；正常建的为空
+  importBatch          String?
+  /// 老客户重复咨询的原始客户（企业版，迁移 163，客户 E-218）：带「老客户重复咨询」标记（source = repeat-inquiry）的线索建时写撞上的那位客户 id，
+  /// 之后不改（负责人改项目名、项目换客户都不动它；没有改项目的入口写它）。不建外键：只是来源记号。正常建的为空。
+  /// 详情「原始客户编号」按它现读客户编号；检索 / 统计认「重复咨询」读 source 和这一列，不读项目名（lib/project/system-created.ts）
+  repeatOfCustomerId   String?
+  /// 这位客户的第几次重复咨询（迁移 163）：1、2、3……，同一位原始客户下不重号（唯一索引），按已有的（含回收站里的、已结束的）最大值 + 1 取；
+  /// 项目名「重复咨询-NO.客户编号」第 2 次起加「-2」「-3」就用它（lib/enterprise/repeat-inquiry.ts 出口C项目名）。只出口 C 记；查重领取建的、正常建的为空
+  repeatSeq            Int?
+  /// 手动选的分配方向（企业版，迁移 152，11-18 审核 P0-1）：市场成员建档选自动分配时，人把「分配方向」手动改成的内贸 / 外贸；
+  /// 空 = 没改过，按 区域 → 电话 → 本人事业部 现算（lib/enterprise/customer-region.ts 默认分配方向）。
+  /// 之后每一次自动分配（定时到点、超时自动转、列表 / 批量自动分配）都先认它（assign-actions.ts 自动分给）；建好之后不改
+  assignDir            String?
+  /// 流转线（企业版，迁移 157，32G 11-20）：这条线索在内贸还是外贸流转，只取「内贸」「外贸」，空 = 判不出。
+  /// 只在三种时候写（lib/enterprise/flow-line.ts）：市场分配那一刻按分配方向（含手改）、销售 / 市场新增时按新增人所在事业部、
+  /// 管理手动指定时写成接收人的线；超时转、公海领取不改。超时转只在这条线里挑人，线索公海按它给人看。不复用 bizLine（导入脏数据、有第三个值）
+  flowLine             String?
   createdAt            DateTime                  @default(now())
   updatedAt            DateTime                  @updatedAt
   /// 企业版软删（2026-10-29，P9）：空 = 没删；有值 = 进了回收站，30 天后清掉。读的时候 lib/enterprise/soft-delete.ts 统一滤掉
@@ -1021,17 +1118,27 @@ model Project {
   entLeadVerifyLogs EntLeadVerifyLog[]
   /// 企业版冷项目（迁移 123）：有这一行 = 现在是冷的。见 EntProjectCold
   entCold           EntProjectCold?
+  /// 企业版超时未跟进自动转（迁移 150，11-17）：指定回复时间过了没人跟进的那条链，一个项目一行。见 EntReplyOverdue
+  replyOverdue      EntReplyOverdue?
+  /// 企业版教练主题（迁移 144，11-17）。见 EntCoachTopic
+  coachTopics       EntCoachTopic[]
   /// 企业版项目关联客户 / 联系人（2026-10-29 P17，迁移 094 / 095）。见 ProjectCustomer / ProjectContact
   customerLinks ProjectCustomer[]
   contactLinks  ProjectContact[]
   /// 企业版回款（2026-10-31，迁移 100）：一笔一行，按币种加起来是「当前回款」。见 EntProjectPayment
   entPayments   EntProjectPayment[]
 
+  @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
   @@index([ownerId])
   @@index([sourceLeadId])
   @@index([pooledAt])
   @@index([awaitAssignAt])
+  /// 指定回复时间到点提醒按时刻扫（迁移 148）
+  @@index([replyStartAt])
+  @@index([replyEndAt])
+  /// 定时分配到点按时刻扫（迁移 149）
+  @@index([scheduledAssignAt])
   /// 渠道统计按项目来源取数（迁移 077）
   @@index([channelId])
   /// 企业版新线索页按阶段筛、按最近更新倒序取前 500（迁移 065）
@@ -1041,6 +1148,8 @@ model Project {
   @@index([deletedAt])
   /// 项目列表按创建时间排、按创建时间段筛（11-11 服务端分页，迁移 120）
   @@index([createdAt])
+  /// 历史分析回填项目按来源 + 是否在公海数（迁移 151）
+  @@index([source, pooledAt])
 }
 
 /// 项目组成员，多对多。1a 负责人直接加人写 JOINED；1b 的进组邀请用 INVITED / DECLINED 和 invitedById
@@ -1102,6 +1211,9 @@ model ProjectNodeLog {
   kind        String   @default("node")
   fromOwnerId String?
   toOwnerId   String?
+  /// pool-claim 那一行：出线索公海前客户存的状态（迁移 170，11-25 复审）。企业版领取 / 分配公海项目、领客户带出、批量改负责人带出时写，
+  /// 撤销时原样还回（cust-status-undo.ts）。NULL = 没记（别的行、老行），撤销照旧重算；"" = 出公海前是空；其余 = 原值
+  prevCustStatus String?
 
   @@index([projectId, at])
   // 回避名单 / 统一公海 / 渠道看板按 kind = pool-release（+ 原负责人）查；projectId 垫在最后免回表（migrations/119）
@@ -1116,6 +1228,9 @@ model FollowUpProject {
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// 记这条时项目在哪个节点
   node       String
+  /// 建这个项目的同一次操作带出的首条沟通（2026-11-23，迁移 166）：新建项目、建档向导、只建客户、线索转项目、号码查重新建线索项目时写 true，之后不改。
+  /// 三态额度重置（M-公海-54「建项目 + 首条沟通合计 1 次」）判补录的首条沟通时，跳过同一次操作里先写下的建项目、首个节点（tri-state-quota.ts 额度沟通日of）
+  withProjectCreate Boolean @default(false)
 
   @@index([projectId])
 }
@@ -1332,6 +1447,8 @@ model EntImportRow {
   createdAt  DateTime       @default(now())
 
   @@index([batchId, entity])
+  // 超时转每分钟按目标认导入建的项目（迁移 159）
+  @@index([entity, targetId])
 }
 
 /// 原系统记录 ↔ 我们这边记录。同步按 来源 + 原系统 ID 认人
@@ -1544,6 +1661,60 @@ model EntLeadQuotaBonus {
   @@id([userId, month])
 }
 
+/// 企业版判无效补位（2026-11-20，迁移 155）：线索验证最终判无效、按 M-线索-02 给负责人退了名额时记一行「待补」，
+/// 之后自动分配在合格候选里先给有待补的人（按退名额时间最早的先），挑中就用掉最早一个、记用在哪条分配上。
+/// 一次判无效一行；判无效的线索被恢复（结局清掉）时没用掉的作废（voidAt）；撤销自动分配时用掉的退回待用。
+/// 不建外键：同 EntLeadAssign，线索删了这行留着当记录（坏线索照样要补）。说明见 lib/enterprise/invalid-makeup.ts
+model EntLeadMakeup {
+  id            String    @id @default(cuid())
+  /// 补给谁：判无效那一刻线索的负责人（有他算数的分配记录才记，同退名额的条件）
+  userId        String
+  /// 哪条线索（项目）判了无效
+  projectId     String
+  /// 分配方向：内贸 / 外贸，取那条算数分配记录的 line；null = 没记方向，哪条线的自动分配都能用
+  line          String?
+  /// 用掉的那一刻；空 = 还没用
+  usedAt        DateTime?
+  /// 用在哪条分配记录上（EntLeadAssign.id）
+  usedAssignId  String?
+  /// 用在哪个项目上（补来的那条线索）
+  usedProjectId String?
+  /// 作废的那一刻（判无效的线索被恢复）；作废的不再用
+  voidAt        DateTime?
+  /// 退名额的那一刻（= 判无效那一刻），多人有待补时按它先后
+  createdAt     DateTime  @default(now())
+  /// 哪种待补（迁移 161）：空 = 判无效记的；giveup = 主动放弃（豁免）记的（lead-giveup.ts）。判无效那条线索被恢复时只作废空的那种
+  kind          String?
+
+  @@index([userId, usedAt])
+  @@index([projectId])
+  @@index([usedAssignId])
+}
+
+/// 企业版主动放弃（豁免）（2026-11-20，迁移 160，32H，lib/enterprise/lead-giveup.ts）：销售对新分配、还没记有效沟通的线索点「放弃」，
+/// 立即按超时转同一套挑人转给本线下一位；每人每月（北京自然月）1 次，一次一行。(userId, month) 唯一 = 并发点两次只成一次
+model EntLeadGiveUp {
+  id        String   @id @default(cuid())
+  /// 谁放弃的（放弃那一刻的负责人）
+  userId    String
+  /// 北京自然月 YYYY-MM：每人每月 1 次靠它
+  month     String
+  /// 哪条线索（项目）
+  projectId String
+  /// 原因（选项：外出 / 忙不过来 / 其他），其他要补一句
+  reason    String
+  /// 补充说明（选「其他」时必填）
+  note      String?
+  /// 转给了谁；先占次数再转，转成了才写
+  toUserId  String?
+  /// 给放弃人记的那条待补（EntLeadMakeup.id）
+  makeupId  String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, month])
+  @@index([projectId])
+}
+
 /// 企业版线索有效性验证（2026-10-29，迁移 088，P12）：每个项目一份当前状态，四步走在 lib/project/lead-verify.ts。
 /// 销售初判（有效 / 无效 / 还需培育）→ 无效的进市场复核（规则「市场复核」关着或组织里没有市场管理就直接到总管理）→
 /// 市场判有效回销售终验（接受复核 / 提交异议）→ 异议到总管理终判。最终无效 = 项目点成线索流失。
@@ -1670,15 +1841,18 @@ model EntHandover {
   toUserId    String
   /// 谁发起的
   byUserId    String
-  /// 离职交接的方式（转交 / 公海）；转让为空
+  /// 离职交接的方式：老行 = 转交 / 公海（办离职时发起，确认时整包重新分拣）；11-13 起「项目 → 离职交接」发起的 =
+  /// 客户（单条交客户，customerIds 那几位）/ 项目（单条交项目，projectIds 那几个）/ 全部（一键全部交给，确认时整包重新分拣）；转让为空
   way         String?
   /// 转让原因（10-27，migrations/059）：「转让原因」字典里选的；不选、离职交接为空
   reason      String?
-  /// 转让：要转的客户 id（JSON 数组）；离职：发起时清点到的客户 id，只作对照，确认时按当时重新分
+  /// 转让：要转的客户 id（JSON 数组）；离职：发起时清点到的客户 id，只作对照，确认时按当时重新分（单条交客户 = 就交这几位）
   customerIds String    @default("[]")
+  /// 离职交接单条交项目（way = 项目）要转的项目 id（JSON 数组，migrations/136，11-13）；别的行为空数组
+  projectIds  String    @default("[]")
   /// 发起时清点的个数（JSON），给接手人看「要接几位客户、几个项目」
   counts      String    @default("{}")
-  /// 待确认 / 已确认 / 已撤回 / 已拒收
+  /// 待确认 / 已确认 / 已撤回 / 已拒收 / 已作废（只有申请移交会作废；离职交接不作废）
   status      String    @default("待确认")
   createdAt   DateTime  @default(now())
   doneAt      DateTime?
@@ -1750,11 +1924,55 @@ model EntDupeHit {
   /// 这一行触发的预警，按位记：1 = 第一档（同一人同一客户 7 天 ≥3 次）、2 = 第二档（同一客户 7 天 ≥3 个人）；0 = 没触发。
   /// 第三档（绕过强录）随强录推迟，第一期不写
   warnTier   Int       @default(0)
+  /// 「未建线索」待补建记录（迁移 165，P-公海-15）：出口 C 挑不到人 / 负责人到持有上限整笔没建时存补建要用的字段（JSON，dupe-ledger.ts 未建线索记录）：
+  /// 状态（待补建）、客户编号、渠道、对接人、沟通方式 / 时间 / 内容、没建原因、通知了谁、交的人和时间；不写客户名。别的行空
+  unbuilt    String?
   createdAt  DateTime  @default(now())
 
   @@index([userId, customerId, createdAt])
   @@index([customerId, createdAt])
   @@index([approverId, status])
+}
+
+/// ④ 扫库检测的查询记录（2026-11-27，迁移 178，E-383）：一行 = 同一人同一北京日同一键；只记「主动查」的三个入口（首页「+」查重、新建向导查号码、查客户名），
+/// 不存号码 / 客户名原文，只存 HMAC 指纹。撞上 = 撞别组同事负责的客户（自己名下、同组、公海不算），同键同日后来撞上的只升不降。保留 90 天，夜里清理（scan-notice.ts 钟上清扫库记录）。不建外键
+model EntScanQuery {
+  id        String   @id @default(cuid())
+  /// 查询人
+  userId    String
+  /// 北京自然日 YYYY-MM-DD
+  day       String
+  /// 键类型：号码 / 名字
+  keyType   String
+  /// 键指纹：HMAC-SHA256(规整后的号码或 trim 后的名字)，不存原文
+  keyHash   String
+  /// 这一天里这个键有没有撞上过别组同事负责的客户
+  hit       Boolean  @default(false)
+  /// 首次查的时刻
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day, keyType, keyHash])
+  @@index([day, userId])
+}
+
+/// ④ 扫库检测的触发名单（2026-11-27，迁移 178，E-383）：同人同日一行，凌晨扫出来的「查询 ≥50 次且撞上 ≥60%」。凌晨扫写入、早 8 点发后写回 noticeAt / notifiedTo；不建外键
+model EntScanTrigger {
+  id         String    @id @default(cuid())
+  /// 触发的那天（北京自然日 YYYY-MM-DD）
+  day        String
+  /// 被查的人（查询人）
+  userId     String
+  /// 当天查询次数
+  queries    Int
+  /// 当天撞上次数
+  hits       Int
+  /// 通知发给谁（用户 id）；还没发 = 空
+  notifiedTo String?
+  /// 发出的时刻；还没发 = 空
+  noticeAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([day, userId])
 }
 
 /// 企业版选项字典（2026-10-26，迁移 057）：分配方式、回收原因、无效原因、转让原因、验证结果、客户状态、项目标签，
@@ -1885,6 +2103,32 @@ model EntProjectCold {
   updatedAt DateTime @updatedAt
 }
 
+/// 企业版「超时未跟进自动转」（2026-11-17，迁移 150，lib/enterprise/reply-overdue.ts）：线索阶段、填了指定回复时间的项目，
+/// 负责人到点 + 1 小时还没记有效沟通 → 超时提醒；再过 30 分钟还没记 → 自动收回、分给下一位销售，接手人同样计时，不限次数。
+/// 一个项目一行，记眼下这一位走到哪一步；记了有效沟通 = 这条链停了（stoppedAt）。改了指定回复时间整行重来。项目删了随项目级联
+model EntReplyOverdue {
+  projectId String    @id
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 起链时的超时基准（指定回复时间的结束，没填结束用开始）；和项目上现在的对不上 = 改过时间，整行重来
+  anchorAt  DateTime
+  /// 眼下这一位（链上的负责人）；和项目负责人对不上 = 别人手动换了人，按新负责人重新计时
+  holderId  String
+  /// 这一位的计时起点：第一位 = 超时基准（接手更晚按接手时刻），后来的 = 接手那一刻
+  since     DateTime
+  /// 超时提醒实际发出的那一刻；空 = 还没到 / 还没发。自动转出按它 + 30 分钟算
+  overdueAt DateTime?
+  /// 这一轮已经超时过的人（JSON 数组）；人人都轮过一遍了就开新一轮
+  tried     String    @default("[]")
+  /// 自动转了几次（只记数，不限次数）
+  transfers Int       @default(0)
+  /// 记了有效沟通、链停下的那一刻；空 = 还在走
+  stoppedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([holderId])
+}
+
 /// 企业版客户三态 · 沟通第一次被判为有效的时刻（2026-11-12，迁移 132，额度重置判「实时」用，tri-state-quota.ts 额度沟通日of）。
 /// 只有「存的时候无效（空、太短、只有占位词 / 链接）、后来被改成有效」的那条才有这一行，记改成有效的那一刻；写了就不再动，
 /// 之后改字、改回无效再改有效都不动。没有这一行 = 首次有效时刻按建的时刻算（建的时候就有效的、存量老数据都是这样，不用回填）。
@@ -1896,7 +2140,254 @@ model EntFollowUpFirstValid {
   at         DateTime
 }
 
-/// 企业版客户背调（迁移 134，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
+/// 企业版教练主题（2026-11-17，迁移 144，判定在 lib/enterprise/coach-topic.ts）：销售教练、上级、系统管理员在项目「沟通记录」卡里发起的点评或建议，
+/// 项目负责人在主题下回复。**不是沟通记录**：不拨三态钟、不清冷标、不重置额度、不顶替下一步计划、不算节点推进的有效沟通，跟进统计也不算。
+/// 回复人永远是当时的项目负责人（不另存「谁来回复」）：转让、交接、公海领取后待回复的跟到新负责人名下。
+/// 状态：待回复 / 已回复 / 已关闭。发出后不能改、不能删；只有系统管理员软删（deletedAt 只打记号，第一版不进回收站、不能恢复）。
+/// 项目进公海：没关的自动关（closedById 空 = 系统关的，AuditLog 留痕）。项目进回收站：冻结成只读（读的时候按项目判）。项目真删随项目级联。
+/// 不存客户编号（客户合并后会过期）：要按客户查从项目连过去
+model EntCoachTopic {
+  id         String          @id @default(cuid())
+  projectId  String
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 发起时项目所在的节点
+  node       String
+  /// 一句话，40 字以内
+  title      String
+  body       String
+  /// 填写人 = 发起的那一刻登录的人（Q5 锁定，不能代别人发）
+  authorId   String
+  /// 发起身份（迁移 167）：销售教练 / 系统管理员 / 条线总管理 / 实线上级 / 虚线上级，署名按这一格；空 = 上线前的老主题，读时推断
+  authorRole String?
+  /// 待回复 / 已回复 / 已关闭
+  status     String          @default("待回复")
+  /// 谁关的；空 + 已关闭 = 项目进公海时系统自动关
+  closedById String?
+  closedAt   DateTime?
+  /// 软删（系统管理员）：空 = 没删；有值 = 删了（第一版只是记号，不进回收站）
+  deletedAt  DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  replies    EntCoachReply[]
+
+  @@index([projectId, status])
+  @@index([authorId, status])
+  /// 首页「我负责的项目里待回复的」从状态出发连项目
+  @@index([status, projectId])
+}
+
+/// 录音点评的一条录音（迁移 162，录音点评 PR2，11-22）：传录音文件、按住说话、点按录音都是一行。文件在数据目录 coach-rec/<年月>/<id>/（lib/enterprise/coach-rec-store.ts），
+/// 库里只记状态和元数据。判定在 lib/enterprise/coach-rec.ts（只认 coach-topic.ts 的 能发主题），读写在 coach-rec-db.ts。
+/// 转写（PR4）、整理和发出（PR5）要的列一起建好，之后不再加列。指向项目、人、主题的列都不建外键
+model EntCoachRecording {
+  id             String    @id @default(cuid())
+  /// 在哪个项目上开始的（开始时锁定）
+  projectId      String
+  /// 谁录 / 谁传的（开始时锁定 = 当前登录的人，不能代别人）
+  authorId       String
+  /// 上传中 / 待提交 / 转写中 / 整理中 / 待确认 / 已发出 / 已放弃 / 整理失败
+  status         String    @default("上传中")
+  /// 上传 / 网页录 / 飞书原生录
+  sourceKind     String
+  /// 传文件时的原文件名（给录的人自己看；对销售教练显示时号码打码）
+  fileName       String?
+  /// 浏览器报的类型（只作参考，不信）
+  mime           String?
+  /// 服务端按文件头认出来的格式（m4a / mp3 / wav ……）
+  format         String?
+  /// 传文件：开始时报的总字节数（传完要对得上）；录音：结束时算出的
+  bytes          Int?
+  /// 收到几片（每片 ≤5MB）
+  chunks         Int       @default(0)
+  /// 几段（被打断后接着录的多段；传文件固定 1 段）
+  segCount       Int       @default(0)
+  /// 时长（服务端 ffprobe 算，PR4 起写；不信客户端）
+  durationMs     Int?
+  sampleRate     Int?
+  /// 规整后的文件（数据目录下的相对路径，PR4 起写）
+  audioPath      String?
+  /// 录音被打断的记录（JSON：第几段、在几秒、什么原因，PR3 起写）
+  interrupts     String?
+  /// 转写全文、分段（JSON）、说话人数、用的哪条通道、腾讯云任务号和提交时刻（PR4 起写）
+  transcript     String?
+  segments       String?
+  speakers       Int?
+  engine         String?
+  asrTaskId      String?
+  asrSubmittedAt DateTime?
+  /// AI 起草的主题、要点（确认时改过的也存这里，PR5 起写）
+  draftTitle     String?
+  draftBody      String?
+  /// 整理失败的原因（给人看的话，不带密钥、签名）
+  error          String?
+  /// 发出后对应的主题（EntCoachTopic.id，PR5 起写）
+  topicId        String?
+  /// 草稿到期前提醒过没有（PR6）
+  remindedAt     DateTime?
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  /// 放弃 / 删除的时刻（文件当场删）
+  deletedAt      DateTime?
+  /// 音频到期删掉的时刻（转写、要点留着，PR6）
+  audioPurgedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([authorId, status])
+  @@index([projectId])
+  @@index([status])
+  @@index([topicId])
+}
+
+/// 教练主题下的回复（迁移 144）：负责人回复、发起一方追问都是一行。发出后不能改、不能删；主题真删随主题级联
+model EntCoachReply {
+  id        String        @id @default(cuid())
+  topicId   String
+  topic     EntCoachTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  userId    String
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([topicId, createdAt])
+}
+
+/// 企业版必填拦截记录（迁移 164）：往前推节点被「缺必填」拦下时记一行（客户要：时间、客户 / 项目编号、节点、缺哪几项；先只记录不报警，之后按天按节点出数）。
+/// 两种拦法都记：节点必填（节点推进配的必填没齐）、线索验证（推过线索验证要的几样没齐，节点推进开关关着也拦）；另记前两节点要沟通的「本节点沟通」。
+/// 同一人同一项目同一节点同一种拦法 10 分钟内只记一行（反复点同一个按钮不重复算）。只记不改，没有界面改它；项目真删不级联（不建外键，导出时按项目查不到写「已删」）。
+/// 「卡了多久」不另存：导出时按项目的节点变更（ProjectNodeLog）找这一行之后第一次离开这个节点的时刻算。说明见 lib/project/required-block.ts
+model EntRequiredBlock {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  /// 谁点的（被拦的那个人）
+  userId     String
+  projectId  String
+  /// 当时项目挂的客户（导出给客户编号用；客户后来换了照旧记当时的）
+  customerId String?
+  /// 被拦时项目在哪（阶段、节点）
+  phase      String
+  node       String
+  /// 想推到哪（看板拖到的列、完成节点的下一格）；不知道的留空
+  toPhase    String?
+  toNode     String?
+  /// 节点必填 / 线索验证 / 本节点沟通
+  kind       String
+  /// 缺哪几项（显示名，JSON 数组）
+  missing    String
+  /// 入口：完成节点 / 看板拖动 / 首页AI / 线索验证判定 / 判MQL / 改进程 / 其他
+  entry      String
+  /// 直属上级代推（「仅上级推」开着时上级替下属推）被拦
+  onBehalf   Boolean  @default(false)
+
+  @@index([at])
+  @@index([projectId, at])
+}
+
+/// 企业版合并客户的合并单（迁移 171，2026-11-25，客户 E-277 / E-280 第一批）：一次合并一行，B（fromId）并进 A（intoId）。
+/// 挪动明细存 detail（JSON），够 30 天内照原样整单撤回（lib/enterprise/customer-merge.ts）。被并的 B 只软删、不连带。
+/// 给第二批留的口子：kind = 项目（「并进另一个项目」，fromId / intoId 存项目 id，parentId 挂在客户合并单下）；
+/// status 加 待同意 / 已拒绝 / 已作废、approvals 记要同意的人（合并申请）。指向人和客户的列都不建外键（B 清掉以后合并单照留）
+model EntCustomerMerge {
+  id             String    @id @default(cuid())
+  /// 客户 / 项目（第二批）
+  kind           String    @default("客户")
+  /// 被并掉的（B）
+  fromId         String
+  /// 留下的（A）
+  intoId         String
+  /// 第二批：项目合并挂在哪张客户合并单下，整单撤回时一起撤
+  parentId       String?
+  /// 已合并 / 已撤回；第二批加 待同意 / 已拒绝 / 已作废
+  status         String    @default("已合并")
+  /// 谁并的
+  byUserId       String
+  /// 第二批合并申请：要同意的人和各自结论（JSON）；这一批不写
+  approvals      String?
+  /// B 当时的样子：名字、编号、负责人、创建人、主渠道、渠道触点（B 清掉以后照样看得到）
+  fromName       String
+  fromNo         Int?
+  fromOwnerId    String?
+  fromCreatorId  String?
+  fromChannelId  String?
+  fromTouchpoint String?
+  /// 各类挪了几条（JSON）
+  counts         String    @default("{}")
+  /// 挪动明细（JSON）：每类挪了哪些行、原值是什么、去重删掉的整行
+  detail         String
+  at             DateTime  @default(now())
+  undoneAt       DateTime?
+  undoneById     String?
+  /// 撤回时没还原的那几条和原因（JSON）
+  undoLeft       String?
+
+  @@index([fromId, status])
+  @@index([intoId, status])
+  @@index([status, at])
+}
+
+/// 企业版跨负责人合并客户的合并申请（迁移 174，2026-11-26，客户 E-280 / E-331 第二批 2b）：一张申请一行，B（fromId）并进 A（intoId）。
+/// 留下那家的客户负责人发起（他不是销售时由他的直属上级或能接分配的销售发起，E-331 一.1）；要同意的人一位一行在 EntMergeApprover。
+/// 5 个工作日内没全同意就失效（周一到周五，不扣节假日）；全同意时只比四项（负责人、阶段、回款或提成、被判无效）再判，
+/// 都没变才调第一批的 执行合并（lib/enterprise/merge-request.ts）。执行后的合并单记在 mergeId，撤回照第一批整单撤回。
+/// 指向人和客户的列都不建外键（B 清掉以后申请照留）
+model EntMergeRequest {
+  id        String    @id @default(cuid())
+  /// 被并掉的（B）
+  fromId    String
+  /// 留下的（A）
+  intoId    String
+  /// 谁发起的
+  byUserId  String
+  /// 待同意 / 已合并（全同意、再判通过、挪完）/ 已拒绝 / 已失效（到期、四项有变、拦下）/ 已撤回（发起人撤回申请）；执行中 = 最后一位同意后正在挪
+  status    String    @default("待同意")
+  /// 已拒绝 / 已失效 / 已撤回的一句原因
+  reason    String?
+  /// 申请时的选择（JSON）：已核对、「是同一个人」那几对；执行时照用
+  choices   String    @default("{}")
+  /// 合并前快照（JSON）：两家负责人、无效标记、客户状态，两家名下项目的负责人、阶段、结局、回款、提成、判无效；再判只比四项
+  snapshot  String
+  /// 发起的那一刻
+  at        DateTime  @default(now())
+  /// 到期的那一刻：发起后第 5 个工作日的同一时刻（北京时间算日子）
+  expiresAt DateTime
+  /// 结束（合并 / 拒绝 / 失效 / 撤回）的那一刻和谁（系统判的失效 endedById 空）
+  endedAt   DateTime?
+  endedById String?
+  /// 执行后的合并单（EntCustomerMerge.id）
+  mergeId   String?
+  approvers EntMergeApprover[]
+
+  @@index([intoId, status])
+  @@index([fromId, status])
+  @@index([byUserId, status])
+  @@index([status, expiresAt])
+}
+
+/// 合并申请的同意人（迁移 174，E-331 一.1）：按人去重，一人一行；涉及的项目列在 projects（同一人只确认一次）
+model EntMergeApprover {
+  id               String          @id @default(cuid())
+  requestId        String
+  request          EntMergeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// 要谁同意
+  userId           String
+  /// 凭什么要他同意（JSON 数组）：留下客户负责人 / 被并客户负责人 / 项目负责人
+  why              String
+  /// 他涉及的项目（JSON 数组：id、名字、哪家客户）
+  projects         String          @default("[]")
+  /// 待同意 / 同意 / 拒绝
+  status           String          @default("待同意")
+  /// 拒绝时写的一句话
+  note             String?
+  decidedAt        DateTime?
+  /// 留给超时转上级（通知升级链定了再用）：从谁转来、转来的那一刻；这一阶段不写
+  fromUserId       String?
+  transferredAt    DateTime?
+  createdAt        DateTime        @default(now())
+
+  @@index([requestId])
+  @@index([userId, status])
+}
+
+/// 企业版客户背调（迁移 182，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
 /// 不动客户任何资料字段。每位客户可以多行，客户详情左栏取最新一行当「上次背调」。只在企业版写；别的版本也建这张空表，不读。
 /// state 是整份背调状态（lib/research/state.ts 背调状态，JSON），界面按它重画报告；report 是同一份状态出的纯文本（复制、导出用）
 model EntCustomerResearch {

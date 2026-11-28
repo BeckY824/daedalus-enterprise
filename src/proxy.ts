@@ -5,7 +5,8 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版跳转 } from "@/lib/enterprise/web-paths";
 import { 站内路径 } from "@/lib/safe-next";
 import { 视图只读话, 视图失效话 } from "@/lib/enterprise/view-as-words";
-import { 视图挡写, 视图票判, 视图票名, 去掉视图票 } from "@/lib/enterprise/view-as-gate";
+import { 用户头 } from "@/lib/request-log-header";
+import { 视图挡写, 视图票判, 视图票名, 去掉视图票, proxy缓冲上限 } from "@/lib/enterprise/view-as-gate";
 
 /**
  * 与 lib/auth.ts 保持一致：生产环境缺少 AUTH_SECRET 时直接失败，
@@ -23,6 +24,9 @@ function readSecret(): string {
 const SECRET = new TextEncoder().encode(readSecret());
 
 const COOKIE = "crm_session";
+
+/** 慢请求日志开着（CRM_REQ_LOG=1）：把验过的用户 id 放进请求头给它记 */
+const 记请求 = process.env.CRM_REQ_LOG === "1";
 
 /** 与 lib/auth.ts 的 COOKIE_SECURE 一致（那边连着数据库，Edge 里引不进来） */
 const COOKIE_SECURE =
@@ -68,12 +72,15 @@ async function 顺延(payload: JWTPayload): Promise<string | null> {
  */
 function 登录后回来(request: NextRequest): string | null {
   const { pathname, search } = request.nextUrl;
-  if (request.method !== "GET" || pathname === "/" || pathname === "/start" || pathname === "/dashboard") return null;
+  if (request.method !== "GET" || pathname === "/" || pathname === "/dashboard") return null;
   const q = new URLSearchParams(search);
   q.delete("_rsc");
   const 串 = q.toString();
   return 站内路径(串 ? `${pathname}?${串}` : pathname);
 }
+
+/** 腾讯云取录音文件的签名地址前缀（app/api/coach-rec/fetch/[id]/route.ts，只认签名） */
+const 录音取文件前缀 = "/api/coach-rec/fetch/";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -82,6 +89,16 @@ export async function proxy(request: NextRequest) {
     // 切换视图期间只读；带着验不过的视图票也拒（页面还挂着只读横幅，不能悄悄以本人身份写），见 view-as-gate.ts
     const 挡 = await 视图挡写(request, SECRET);
     if (挡) return NextResponse.json({ error: 挡 === "只读" ? 视图只读话 : 视图失效话 }, { status: 403 });
+    /*
+      走到这里 = 带着视图票（matcher 只在带票时把 /api 送进来）但没被挡：开关关着 / 不是企业版时留下的旧票。
+      体超过 proxy 缓冲上限的写请求，Next 已经把多出来的截掉了（只留前 10MB），放进路由就是存下一个坏文件：直接拒、删掉旧票，再传一次就不经过这里
+    */
+    const 长 = Number(request.headers.get("content-length") ?? 0);
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && (!Number.isFinite(长) || 长 > proxy缓冲上限)) {
+      const res = NextResponse.json({ error: "这次没传上去（浏览器里还留着一张已经失效的「切换视图」票），请再传一次" }, { status: 413 });
+      res.cookies.delete(视图票名);
+      return res;
+    }
     return NextResponse.next();
   }
   // 企业版网页里不留我们云端 / 桌面端的页面（注册、条款、手机伴侣、反馈），见 lib/enterprise/web-paths.ts
@@ -104,9 +121,11 @@ export async function proxy(request: NextRequest) {
   // /terms 与 /privacy 是注册前要读的条款，当然不能要求先登录；
   // /forgot 是找回密码，忘了密码的人当然是未登录状态；
   // /m 是手机版（2026-10-15）：页面本身没有数据，数据在手机本地、接口凭手机自己的令牌（Bearer），不用网页会话
+  // /api/coach-rec/fetch/ 是给腾讯云取录音文件的签名地址（录音点评 PR2，11-22）：不认会话、只认签名，路由里验签、验过期、验状态。
+  //   /api 平时不经这里（matcher），写进名单是兜底：以后 matcher 变了也不会把腾讯云的请求跳去登录页
   const 公开 =
     pathname === "/login" || pathname === "/signup" || pathname === "/forgot" || pathname === "/terms" || pathname === "/privacy" ||
-    pathname === "/m" || pathname.startsWith("/m/");
+    pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith(录音取文件前缀);
 
   if (!valid && !公开) {
     const url = request.nextUrl.clone();
@@ -143,7 +162,7 @@ export async function proxy(request: NextRequest) {
   }
 
   /**
-   * /reports 并进了 /overview（见 app/(app)/reports/page.tsx，那份留着兜底）。跳转放在这里而不是页面里：
+   * /reports 并进了 /overview，页面 11-15 删了，老书签全靠这里（tests/route-cleanup-redirects.test.ts）。跳转放在这里而不是页面里：
    * 页面里的 redirect() 碰上已经开始流式输出的布局，Next 只能退成客户端跳转——旧书签点进来
    * 先看到一页空白的外壳再跳（e2e 零数据巡检 600ms 时抓到的就是这一瞬）。这里是一个干净的 307。
    * 不写进 next.config 的 redirects：目标里有中文，那边会把它解码进 Location 头，直接 500。
@@ -157,11 +176,32 @@ export async function proxy(request: NextRequest) {
   }
 
   /**
+   * 「沟通记录」主页 /follow-ups 11-15 删了（PR11b，tests/route-cleanup-redirects.test.ts）：沟通在客户档案里记、里看。
+   * 带客户的老链接（?customer=…，原来「记一条沟通」预填他）去那位客户的档案；别的去跟进计划。
+   * 放这里不放 next.config：那边会把老地址上的 ?customer=&new=1 原样带到新页，计划页认 new=1 会弹「新建计划」，不是原来那件事
+   */
+  if (valid && pathname === "/follow-ups") {
+    const url = request.nextUrl.clone();
+    const 客户 = url.searchParams.get("customer");
+    url.search = "";
+    url.pathname = 客户 && /^[\w-]+$/.test(客户) ? `/customers/${客户}` : "/follow-ups/plans";
+    return NextResponse.redirect(url);
+  }
+
+  /**
    * 把路径写进请求头：(app)/layout.tsx 要按路由决定中栏放什么（首页放「今天」、学员放列表），
    * 而 Server Component 的布局拿不到路径，只有这里能给。只是一个只读的提示，不涉及权限。
    */
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
+  /*
+    慢请求日志要记是谁（只记 id，lib/request-log.ts）：验过的会话票才放进来；客户端自己带的这个头一律覆盖或删掉。
+    只在开了日志时放，平时请求头和原来一样
+  */
+  if (记请求) {
+    if (typeof session?.sub === "string") requestHeaders.set(用户头, session.sub);
+    else requestHeaders.delete(用户头);
+  }
   if (坏视图票) requestHeaders.set("cookie", 去掉视图票(request.headers.get("cookie")));
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   if (坏视图票) res.cookies.delete(视图票名);
@@ -174,6 +214,12 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // 排除 API 路由与静态资源（geo/ 是复盘页世界地图的国家边界）；/api/auth/logout 需要能自行清 Cookie 后跳转
-  // /api/:path* 只为切换视图期间挡非 GET（见 视图挡写），别的一律原样放过
-  matcher: ["/((?!api|_next/static|_next/image|ocr/|geo/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)", "/api/:path*"],
+  /*
+    /api 只在带着切换视图票（cookie crm_view_as，= view-as-gate.ts 视图票名，tests/proxy-api-body.test.ts 对拍）时才进来，为的是视图期间挡非 GET（见 视图挡写）。
+    平时的 /api 不经 proxy：proxy 命中的请求体会被 Next 缓冲、超 10MB 静默截断（附件 20MB、企业导入 200MB 都会坏）。matcher 必须是字面量（Next 静态分析）
+  */
+  matcher: [
+    "/((?!api|_next/static|_next/image|ocr/|geo/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    { source: "/api/:path*", has: [{ type: "cookie", key: "crm_view_as" }] },
+  ],
 };

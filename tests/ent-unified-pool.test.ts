@@ -22,7 +22,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
@@ -259,7 +259,8 @@ async function 造人(email: string, name: string, role: string): Promise<人> {
 }
 async function 客户(ownerId: string) {
   序++;
-  return (await prisma.customer.create({ data: { name: `客户${序}`, phone: `1391000${String(序).padStart(4, "0")}`, salesOwnerId: ownerId } })).id;
+  // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
+  return (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `联系人${序}`, phone: `1391000${String(序).padStart(4, "0")}`, isPrimary: true } } } })).id;
 }
 async function 项目(ownerId: string, customerId: string, 补: Record<string, unknown> = {}) {
   return (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } })).id;
@@ -359,6 +360,21 @@ describe("客户放回公海选退回原因（M-公海-09）", () => {
 });
 
 describe("无效客户", () => {
+  it("标无效带原因（P-界面-42）：字典「无效原因」里的才收、「其他」要写；原因记进审计，不覆盖入池原因", async () => {
+    const c = await 客户(乙.id);
+    当(乙);
+    await 放进公海([c], "客户主动终止");
+    当(经理);
+    expect(await 标无效客户([c], "不在字典里的原因")).toMatchObject({ ok: false });
+    expect(await 标无效客户([c], "其他")).toMatchObject({ ok: false });
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: c } })).toMatchObject({ poolInvalidAt: null });
+    expect(await 标无效客户([c], "联系方式无效")).toEqual({ ok: true, updated: 1, unchanged: 0 });
+    const 审 = await prisma.auditLog.findFirstOrThrow({ where: { action: "pool-invalid", entityId: c } });
+    expect(审.summary).toContain("原因：联系方式无效");
+    expect(JSON.parse(审.detail!)).toEqual({ ids: [c], 原因: "联系方式无效" });
+    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toContain("客户主动终止");
+  });
+
   it("业务员标不了、主管能标；标了谁都领不了、分不了；只有老板能恢复；都留审计", async () => {
     const c = await 客户(乙.id);
     当(乙);
@@ -465,6 +481,55 @@ describe("项目行", () => {
   });
 });
 
+describe("关键词搜简称（11-17 客户抬头 PR-0）", () => {
+  const 简称 = (id: string, shortName: string) => prisma.customer.update({ where: { id }, data: { shortName } });
+  it("客户行：两个字（GLOB）、三个字以上（三字索引那条路）都搜得到；名字里没有这个词也中；原负责人回避的照样搜不到", async () => {
+    const a = await 客户(乙.id), b = await 客户(乙.id), 不中 = await 客户(乙.id);
+    await 简称(a, "恒信");
+    await 简称(b, "恒信达贸易");
+    当(乙);
+    expect(await 放进公海([a, b, 不中], "客户主动终止")).toMatchObject({ ok: true, updated: 3 });
+    当(丙);
+    // 读公海页按这个请求是谁认范围（回避）：搜之前切成这个人
+    const 搜 = async (u: 人, keyword: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, { keyword }, 1, 20)).行.map((r) => r.customerId).sort()); };
+    expect(await 搜(丙, "恒信")).toEqual([a, b].sort());
+    expect(await 搜(丙, "恒信达")).toEqual([b]);
+    expect(await 搜(丙, "信达贸")).toEqual([b]);
+    expect(await 搜(丙, "没有这个简称")).toEqual([]);
+    // 名字照旧搜得到，简称不挤掉名字
+    const 名 = (await prisma.customer.findUniqueOrThrow({ where: { id: 不中 } })).name;
+    expect(await 搜(丙, 名)).toEqual([不中]);
+    // 乙自己放进公海的（P-公海-04 回避）：简称搜也不出
+    expect(await 搜(乙, "恒信")).toEqual([]);
+    expect(await 搜(老板, "恒信达")).toEqual([b]);
+    // 拆词（23D）：简称里的两段、词序反、全角空格都中；回避的照样搜不到
+    expect(await 搜(丙, "贸易　恒信")).toEqual([b]);
+    expect(await 搜(丙, `恒信 ${名}`)).toEqual([]);
+    expect(await 搜(乙, "贸易 恒信")).toEqual([]);
+  });
+
+  it("项目行：看得到客户的人按简称搜得到；客户名对他不露的，简称也不露、搜不到", async () => {
+    const c = await 客户(乙.id);
+    await 简称(c, "远航科技");
+    await 项目(乙.id, c, { phase: "订单", node: "签约" });
+    const p = await 项目(乙.id, c, { phase: "商机", node: "需求确认" });
+    expect(await 放回公海(乙, p)).toEqual({ ok: true });
+    当(老板);
+    const 老板看 = (await 以谁的身份(老板.id, () => 读公海页(老板, { keyword: "远航" }, 1, 20))).行;
+    expect(老板看.map((r) => r.projectId)).toEqual([p]);
+    expect(老板看[0].客户名).not.toBeNull();
+    当(丙);
+    const 丙全 = (await 以谁的身份(丙.id, () => 读公海页(丙, {}, 1, 20))).行.find((r) => r.projectId === p)!;
+    const 丙搜 = (await 以谁的身份(丙.id, () => 读公海页(丙, { keyword: "远航科技" }, 1, 20))).行.map((r) => r.projectId);
+    // 丙看不看得到这位客户，按公海项目的露客户规则；简称跟着客户名一起露
+    expect(丙搜).toEqual(丙全.客户名 === null ? [] : [p]);
+    // 拆词（23D）：简称的词 + 项目名的词，客户名不露的照样只靠项目名不够
+    const 丙拆 = (await 以谁的身份(丙.id, () => 读公海页(丙, { keyword: `科技  ${丙全.项目名}` }, 1, 20))).行.map((r) => r.projectId);
+    expect(丙拆).toEqual(丙全.客户名 === null ? [] : [p]);
+    if (丙全.客户名 === null) expect(丙全.客户简称).toBeUndefined();
+  });
+});
+
 describe("按阶段分池在库里走一遍", () => {
   it("线索流失进线索池、丢单进商机池；订单（进行中 / 交付 / 异常）进订单池、没项目进线索池（进程写线索-潜客培育）；项目行进客户池；多项目按定状态；全部 = 四池之和", async () => {
     const 放 = async (c: string) => prisma.customerPool.create({ data: { customerId: c, reason: "手动" } });
@@ -522,7 +587,8 @@ describe("按阶段分池在库里走一遍", () => {
     expect(行of(没项目)).toMatchObject({ 进程: 没项目进程, 属性: "线索池", 项目名: null });
     expect(没项目进程).toBe("线索-潜客培育");
     expect(await prisma.project.count({ where: { customerId: 没项目 } })).toBe(0); // 只是显示，不建项目
-    expect(行of(多项目).进程).toBe("线索-潜客培育");
+    // 同一位客户名下有成功交付（= 交付结清）：停在潜客培育的那个显示后售培育（P-界面-63），归池照旧线索池
+    expect(行of(多项目).进程).toBe("线索-后售培育");
     expect(行of(多项目).进程明细).toContain("；");
     expect(行of(低高).进程).toBe("线索-线索验证"); // 订单旧、线索新：线索池，进程写最新的线索那个
     expect(行of(新订单).进程).toBe("订单-生产备货"); // 线索旧、订单新：仍在线索池，进程写最新的订单那个

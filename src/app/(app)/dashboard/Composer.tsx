@@ -5,20 +5,26 @@
  * 从 HomeChat 里拆出来（2026-10-24）：输入框里的字、命令单选到第几条这些状态，
  * 原来和整列对话放在同一个组件里，打一个字整屏都跟着重渲。现在它们只让这一块重渲。
  */
+import { useFormDraft } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import ModelPicker from "@/components/ModelPicker";
-import type { 附件 } from "@/components/AskFiles";
+import { 读一个, 并进, type 附件 } from "@/components/AskFiles";
+import { 截图名, 是图片文件 } from "@/lib/ask-image";
+import { LoadingOutlined } from "@ant-design/icons";
+import { useReducedMotion } from "motion/react";
+import { useMotionTheme } from "@/components/MotionTheme";
+import { 飞进去 } from "./home-look";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { clearJob, setJobValue } from "@/lib/ai-jobs";
 import type { StreamJob } from "@/lib/ai-stream";
 import type { AgentAnswer } from "@/lib/thread-history";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { 刚建的人 } from "@/lib/card-scan/originals";
+import { 记下对话截图, type 刚建的人 } from "@/lib/card-scan/originals";
 import { cancelStream } from "@/lib/ai-stream";
-import { addTurn, clearThread, type Turn } from "@/lib/home-thread";
+import { addTurn, clearThread, removeTurn, type Turn } from "@/lib/home-thread";
 import { 是刚交过来的 } from "@/lib/home-ask";
 import AskBox from "@/components/AskBox";
 import { 认背调意图 } from "@/lib/research/intent";
@@ -28,9 +34,10 @@ import MailPaste from "@/components/research/MailPaste";
 import { useResearchEntry } from "@/components/research/ResearchEntry";
 import { 像邮件原文, type 邮件信号 } from "@/lib/research/verify/mail";
 import { 是免费邮箱 } from "@/lib/research/verify/domain";
-import { ComposerFoot, ComposerTools, ComposerTop, SendKey } from "./ComposerParts";
+import { ComposerFoot, ComposerTools, ComposerTop, QueueChip, SendKey } from "./ComposerParts";
 import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
+import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
 import type { 这一屏 } from "./useHomeTurns";
 
@@ -175,7 +182,7 @@ function useComposerHeight(composerRef: React.RefObject<HTMLDivElement | null>) 
   }, [composerRef]);
 }
 
-export default function Composer({ ref, 屏, scope, models, model, 模式, suggestions, 空库, 渠道名们, 示例槽, on发出 }: {
+export default function Composer({ ref, 屏, scope, models, model, 模式, suggestions, 空库, 渠道名们, 示例槽, on发出, 企业版 = false }: {
   ref?: React.Ref<ComposerHandle>;
   屏: 这一屏;
   scope: string;
@@ -190,6 +197,8 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   示例槽?: HTMLElement | null;
   /** 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳 */
   on发出: (id: string) => void;
+  /** 企业版（服务端给的）：粘一段切人导入走企业版字段表（客户全称选填、联系人列进联系人），见 ImportDrawer */
+  企业版?: boolean;
 }) {
   const { turns, running, runningKey, start, AI已用完 } = 屏;
   const b = useBusiness();
@@ -205,12 +214,55 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     是本应用 ⌘K 交过来的，下面那个 effect 会直接发出去（submit 会把框清空）
   */
   const [q, setQ] = useState(() => 地址栏.get("q") ?? "");
+  /*
+    打了没发的问题留草稿（11-17，components/FormDraft.tsx）：刷新、发版后回到首页接着问；发出去（框清空）草稿跟着删。
+    地址上带着问题进来的不带回（那是外面交过来的一问）；带的文件存不进来，提示里说一句
+  */
+  const [外面带了问题] = useState(() => !!地址栏.get("q"));
+  const 稿 = useFormDraft({
+    键: 外面带了问题 ? null : `首页问答:${scope}`,
+    值: { q },
+    带回: (v) => {
+      if (typeof v.q === "string") setQ(v.q);
+    },
+    附件数: files.length,
+    紧凑: true,
+  });
   const [cmdIdx, setCmdIdx] = useState(0);
   /** 输入框空着时，↑↓ 在下面那排建议问题里选，回车就发。-1 = 没选 */
   const [suggIdx, setSuggIdx] = useState(-1);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  /** 拖进来的文件读不了的原因：写在输入框下面，不弹顶部提示 */
+  const [拖错, set拖错] = useState("");
+  /** 拖进来 / 粘进来的图正在认字：进度话写在同一处（role=status），认完收 */
+  const [认图, set认图] = useState<string | null>(null);
+  /** 认成了但要说一句的（长图只认了前一部分）：写在输入框下面，下一次带文件时收 */
+  const [认图提示, set认图提示] = useState("");
+  const 动效 = useMotionTheme();
+  const 少动 = useReducedMotion();
   useComposerHeight(composerRef);
+  /*
+    设计语言 HC-2a（C8-A）：回答 ⋯ 里的「引用到新问题」。TurnView 从那一轮冒一个事件上来，
+    在这段对话的根（.cli，首页和全局浮窗各一个）上接住：引用填到输入框最前面、光标放到末尾，等人接着打字。
+  */
+  useEffect(() => {
+    const 根 = composerRef.current?.closest(".cli");
+    if (!根) return;
+    const 接 = (e: Event) => {
+      const 片段 = (e as CustomEvent<string>).detail;
+      if (!片段) return;
+      setQ((v) => 加引用(v, 片段));
+      requestAnimationFrame(() => {
+        const ta = taRef.current;
+        if (!ta) return;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      });
+    };
+    根.addEventListener(引用事件, 接);
+    return () => 根.removeEventListener(引用事件, 接);
+  }, []);
 
   function 认一下粘的是什么(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const 全文 = e.clipboardData?.getData("text") ?? "";
@@ -224,9 +276,12 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     if (行数 >= 3 && 全文.trim().length >= 60) 粘.提示(全文, 行数);
   }
 
-  /** 发出去以后输入框这边要清的 */
-  function 发完(id: string) {
-    on发出(id);
+  /**
+   * 发出去以后输入框这边要清的。排队的那一问不报「刚发」（#441 审查 1）：它先不画，
+   * 报了正在答的那一轮就丢了 cli-turn-new；等它出队开跑时 useHomeTurns 再报
+   */
+  function 发完(id: string, 排队 = false) {
+    if (!排队) on发出(id);
     setQ("");
     setFiles([]);
   }
@@ -273,8 +328,10 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
       queued: shouldQueue,
       files: files.length ? files.map((f) => ({ name: f.name, text: f.text })) : undefined,
     });
+    // 带的截图原件按这一问记在内存里（不发给模型）：出了新线索卡，卡上可以勾选存成这条线索的附件（11-18）
+    记下对话截图(turn.id, files.flatMap((f) => (f.原件 ? [f.原件] : [])));
     if (!shouldQueue) start(turn);
-    发完(turn.id);
+    发完(turn.id, shouldQueue);
   }
   /**
    * 认好一张名片：新开一轮，连卡交给 Agent（2026-10-28 用户：「名片识别也要走agent，以及固定的提示词。」）——
@@ -301,7 +358,8 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     }
     const 排队 = Boolean(running);
     const turn = addTurn(scope, { question: 问, kind: "ask", 名片们: 卡们, 话: 话 || undefined, queued: 排队 });
-    if (!排队) start(turn);
+    if (排队) return;
+    start(turn);
     on发出(turn.id);
   }
   /**
@@ -339,14 +397,23 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const canSend = q.trim().length > 0 && (背调模式 ? 调.背调能发 : !AI已用完);
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
   const 摆建议 = empty && !空库 && suggestions.length > 0 && 模式 === "宽";
-  const 问这条 = (x: Suggestion) => {
+  const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
     if (x.kind === "fill") {
+      // home.hero：点的是一颗示例，先让它飞进框里再填字（减弱动态 / 量不到 = 直接填）
+      if (从 && taRef.current) await 飞进去(从, taRef.current, 动效, !!少动);
       setQ(x.question);
       requestAnimationFrame(() => {
         const ta = taRef.current;
         if (!ta) return;
         ta.focus();
         ta.setSelectionRange(x.question.length, x.question.length);
+        // 设计语言 HC-1（C5-A）：框亮一下，人知道填到哪了（globals.css .cli-input.is-filled）
+        const 框 = ta.closest(".cli-input");
+        if (框) {
+          框.classList.remove("is-filled");
+          void (框 as HTMLElement).offsetWidth;
+          框.classList.add("is-filled");
+        }
       });
       return;
     }
@@ -355,10 +422,33 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 宽 = 模式 === "宽";
   /** 手机宽度（和 globals.css 的手机断点同一条线）：企业版项目模式的「附件」在这里改成调相机 */
   const 手机 = useNarrow("(max-width: 767px)");
+  /** 拖文件进框（home.ask）：只在这一刻摆着加文件键的时候收——背调模式没有附件，手机上企业版的「附件」换成了拍照 */
+  const 收附件 = !背调模式 && !(渠道名们 && 手机) && running == null;
+  const 拖进来 = async (f: File, 名?: string) => {
+    if (认图 != null) return;
+    set拖错("");
+    set认图提示("");
+    if (是图片文件(f)) set认图("正在认图里的字…");
+    try {
+      // 认图要几秒：这期间又带了别的文件，并进当时的那份，别把它冲掉
+      const r = await 读一个(f, { 名, 进: set认图 });
+      // 读不了的文件：原因就地写在输入框下面（原型 g.notice：不弹顶部提示），下一次拖成了就收
+      if ("错" in r) set拖错(r.错);
+      else {
+        setFiles((cur) => 并进(cur, r.附件));
+        if (r.提示) set认图提示(r.提示);
+      }
+    } finally {
+      set认图(null);
+    }
+  };
 
   return (
     <>
       <div ref={composerRef} className={`cli-composer${empty ? "" : " cli-composer-sticky"}`}>
+        {稿.提示}
+        {/* 设计语言 HC-3（C9-A）：排队的问题挪到框上方（TurnView 不再在对话流里画排队那一轮） */}
+        <QueueChip 排队={turns.filter((t) => t.queued)} on取消={(id) => removeTurn(scope, id)} />
         <AskBox
           引用={taRef}
           value={q}
@@ -368,11 +458,13 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
           }}
           onSubmit={() => submit(cmdMatches.length ? cmdMatches[cmdIdx].cmd : q)}
           onPaste={认一下粘的是什么}
+          on拖文件={收附件 ? (f) => 拖进来(f) : undefined}
+          on粘图={收附件 ? (f) => 拖进来(f, 截图名()) : undefined}
           placeholder={
             背调模式
               ? "输入公司名、官网或一句需求，比如：帮我查 Rexel 适不适合我们"
               : running
-                ? "正在回答… 再问会排队，Esc 打断"
+                ? "可以接着打字，回车后排在这一条后面"
                 : `问一位${b.customer}，或问一个数`
           }
           栏左={
@@ -433,6 +525,9 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               cmdMatches={cmdMatches}
               cmdIdx={cmdIdx}
               on选命令={(c) => submit(c)}
+              // 设计语言 H-A（11-21）：命令表浮出、悬停跟着挪选中（H-新3 / H-新4）
+              浮={示例槽 !== undefined}
+              on指命令={setCmdIdx}
             />
           }
           发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} on发={(排队) => submit(q, { queue: 排队 })} />}
@@ -441,10 +536,26 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
           }
         />
 
-        <ComposerFoot 摆建议={摆建议} 示例槽={示例槽} suggestions={suggestions} suggIdx={suggIdx} 空={empty} 在跑={running != null} 背调模式={背调模式} 背调价={调.背调价} AI已用完={AI已用完} on问={问这条} />
+        {认图 != null && (
+          <div className="cli-file-note" role="status">
+            <LoadingOutlined aria-hidden />
+            {认图}
+          </div>
+        )}
+        {认图提示 && !认图 && (
+          <div className="cli-file-note" role="note">
+            {认图提示}
+          </div>
+        )}
+        {拖错 && (
+          <div className="cli-file-err" role="alert">
+            {拖错}
+          </div>
+        )}
+        <ComposerFoot 摆建议={摆建议} 示例槽={示例槽} suggestions={suggestions} suggIdx={suggIdx} 空={empty} 在跑={running != null} 背调模式={背调模式} 背调价={调.背调价} AI已用完={AI已用完} on问={问这条} 只留额度={宽 && !empty} />
       </div>
 
-      <ComposerDoors 粘={粘} 调={调} aiEnabled={models.length > 0} q={q} setQ={setQ} taRef={taRef} />
+      <ComposerDoors 粘={粘} 调={调} aiEnabled={models.length > 0} q={q} setQ={setQ} taRef={taRef} 企业版={企业版} />
     </>
   );
 }
@@ -476,13 +587,14 @@ function useAddressAsk(submit: (q: string) => void) {
 }
 
 /** 输入框打开的两扇门：粘一段聊天的导入抽屉、粘贴询盘邮件的框 */
-function ComposerDoors({ 粘, 调, aiEnabled, q, setQ, taRef }: {
+function ComposerDoors({ 粘, 调, aiEnabled, q, setQ, taRef, 企业版 }: {
   粘: ReturnType<typeof usePaste>;
   调: ReturnType<typeof useResearchMode>;
   aiEnabled: boolean;
   q: string;
   setQ: (v: string) => void;
   taRef: React.RefObject<HTMLTextAreaElement | null>;
+  企业版: boolean;
 }) {
   const b = useBusiness();
   const router = useRouter();
@@ -500,6 +612,7 @@ function ComposerDoors({ 粘, 调, aiEnabled, q, setQ, taRef }: {
           aiEnabled={aiEnabled}
           初始来路="文本"
           初始文本={粘.粘来的}
+          企业={企业版}
           onClose={粘.关粘贴}
           onDone={() => router.refresh()}
         />

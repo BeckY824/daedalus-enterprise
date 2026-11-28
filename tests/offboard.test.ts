@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { deactivateUser, 停用清点 } from "@/app/(app)/settings/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
-import { 交接全部 } from "@/app/(app)/projects/handover/actions";
+import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -219,7 +219,7 @@ describe("停用清点", () => {
 
     const 点 = await 停用清点(乙);
     // 本来在公海的那位不算、不转（11-03 完成度 C4-1）；他客户上同事负责的项目不算、不转（P-转-07，11-05）
-    expect(点).toEqual({ ok: true, 原地: { 客户: 2, 项目: 2 } });
+    expect(点).toEqual({ ok: true, 原地: { 客户: 2, 项目: 2 }, 录音: 0 });
 
     await 离职全部交给(乙, 甲);
     expect(await prisma.customer.count({ where: { salesOwnerId: 甲 } })).toBe(2);

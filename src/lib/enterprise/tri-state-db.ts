@@ -4,7 +4,8 @@
  * 收哪些事实（一位客户）：
  *   - 计时范围（M-公海-34）：有负责人（不是无负责人占位账号）、不在客户公海、没标无效；负责人是市场（市场角色、又不兼销售）的不计；已删的读不到（软删统一滤掉）
  *   - 最近有效沟通日（拨钟、回满额度同源，T1 / T2，tri-state-quota.ts 有内容的沟通）：挂客户的、挂名下任一项目的（含同事负责的，沟通都带着 customerId）都算；
- *     一条算哪天按沟通生效日（M-公海-54：沟通日期和写入时间取早的，补录旧沟通只推到它发生那天，填未来日期的按写入时间）；空的、不足 4 字、只有占位词、只有素材链接的不算，AI 起草成功的算
+ *     一条算哪天按沟通生效日（M-公海-54：沟通日期和写入时间取早的，补录旧沟通只推到它发生那天，填未来日期的按写入时间）；空的、不足 4 字、只有占位词、只有素材链接的不算，AI 起草成功的算；
+ *     同号再次录入的系统留痕（标题以 同号标题 开头，same-number-mark.ts）不是沟通，不算（11-03 设计、用户 11-20：不替负责人续钟）
  *   - 最近项目推进日：名下项目建项目和换节点（ProjectNodeLog kind = node）里最晚的（T8：建项目算一次动静，建完转给同事的照算在客户上）；
  *     退回了项目公海的项目（T3），退回前的推进算到退回那天为止，退回本身不算动静
  *   - 额度重置日（T4）：最近有效沟通、最近一次从公海领走 / 分走里较晚的那天，继续持有额度从这天起重新数
@@ -34,17 +35,19 @@ import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 算三态, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
+import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
 import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 规整占位词, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
+import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 交接中的客户, 待确认 } from "./handover-db";
+import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 客户退回前查联系方式, 退回号码种类表 } from "./return-contact-check";
 import { 系统 } from "@/lib/project/timeout";
@@ -52,7 +55,9 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
+import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
+import { 是仅记录用 } from "@/lib/project/system-created";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 号码种类表 = Awaited<ReturnType<typeof 退回号码种类表>>;
@@ -64,7 +69,7 @@ export const 公海状态 = "公海";
 export const 钟状态of = (r: Extract<三态结果, { 计时: true }>): 钟状态 => (r.状态 === "该进公海" ? "待回收" : r.状态);
 
 /** 自动进客户公海那一行的说明（CustomerPool.reason、项目 pool-release 留痕、状态留痕都写它） */
-export const 三态进公海理由 = (进公海天数: number) => `待回收满 ${进公海天数} 天、3 次提醒都没人处理，自动进客户公海`;
+export const 三态进公海理由 = 进公海理由句;
 /** 被挡住时留痕那一句（M-公海-27；T5 起对用户统一叫「暂缓回收」，标识符照旧叫被挡） */
 export const 被挡理由 = "到期该进公海，名下有同事在推的项目，暂缓回收，等条线总管理裁决";
 /** T5 改名前写的那一句（认旧留痕用） */
@@ -80,6 +85,9 @@ export { 三态扫过键 };
 export type 三态客户 = {
   id: string;
   name: string;
+  /** 简称、客户编号（11-19 客户名称选填）：通知里全称空着兜它们（通知里的客户名），不写成「」 */
+  shortName?: string | null;
+  customerNo?: number | null;
   salesOwnerId: string;
   /** 客户业务线（找哪位条线总管理先看它，M-公海-24） */
   bizLine: string | null;
@@ -104,7 +112,7 @@ export type 痕原行 = { id: string; customerId: string; at: Date; userId: stri
 
 /** 收三态客户 读的客户行（页面已经读过的可以直接递进来，见 预读） */
 type 客户行 = {
-  id: string; name: string; salesOwnerId: string; bizLine: string | null; poolInvalidAt: Date | null;
+  id: string; name: string; shortName?: string | null; customerNo?: number | null; salesOwnerId: string; bizLine: string | null; poolInvalidAt: Date | null;
   pool: unknown; entClock: Prisma.EntCustomerClockGetPayload<object> | null;
 };
 
@@ -149,12 +157,12 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
     const 预读客户 = 预读.客户们?.filter((c) => 这批.has(c.id));
     const 客户们: 客户行[] = 预读客户 && 预读客户.length === 批.length ? 预读客户 : await db.customer.findMany({
       where: { id: { in: 批 } },
-      select: { id: true, name: true, salesOwnerId: true, bizLine: true, poolInvalidAt: true, pool: { select: { customerId: true } }, entClock: true },
+      select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, bizLine: true, poolInvalidAt: true, pool: { select: { customerId: true } }, entClock: true },
     });
     // 在推的、退回了项目公海的、软删了的一句读回来，下面分开。软删的只给额度重置当动静用（M-公海-54：删了项目额度不往回翻，同钟的 progressDay 兜底）
     const 连删的 = await 看已删(() => db.project.findMany({
       where: { customerId: { in: 批 } },
-      select: { id: true, customerId: true, ownerId: true, phase: true, result: true, bizLine: true, createdAt: true, updatedAt: true, pooledAt: true, deletedAt: true },
+      select: { id: true, customerId: true, ownerId: true, phase: true, node: true, source: true, result: true, bizLine: true, createdAt: true, updatedAt: true, pooledAt: true, deletedAt: true },
     }));
     const 全部项目 = 连删的.filter((p) => p.deletedAt === null);
     const 删了的 = 连删的.filter((p) => p.deletedAt !== null);
@@ -178,7 +186,8 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
     const 沟通日 = await 最近沟通日们(db, 批, 现在, 预读.占位词);
     const 导入 = await 导入完成日们(db, 批);
     const 预读换人 = 预读.换人 && 预读客户 && 预读客户.length === 批.length ? 预读.换人.filter((x) => 这批.has(x.customerId)) : null;
-    const 换人 = 预读换人 ?? await db.customerOwnerLog.findMany({ where: { customerId: { in: 批 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true }, orderBy: [{ at: "asc" }, { id: "asc" }] });
+    // 合并客户挪来的（B 的）换人记录不拨 A 的钟：合并本身不拨钟、留下那家自己的历史优先（merge-moved-logs.ts）
+    const 换人 = await 去掉合并挪来的(db, 预读换人 ?? await db.customerOwnerLog.findMany({ where: { customerId: { in: 批 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true }, orderBy: [{ at: "asc" }, { id: "asc" }] }));
     const 痕: 痕原行[] = await db.entCustomerStateLog.findMany({
       where: { customerId: { in: 批 } },
       select: { id: true, customerId: true, at: true, userId: true, fromState: true, toState: true, via: true, reason: true, holdDays: true, fromOwnerId: true },
@@ -203,7 +212,8 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         const 推 = beijingDay(推进.get(p.id) ?? p.createdAt);
         最近推进 = 较晚日(最近推进, 推);
         const 同事负责 = !!p.ownerId && p.ownerId !== c.salesOwnerId;
-        const 基 = { 阶段: p.phase as 三态项目["阶段"], 业务线: 项目业务线(p, 成员线), 同事负责, 最近推进日: 推 };
+        // 仅记录用（X-147）只给成交条件用（不算还在推）；同事负责挡进公海照旧（同事的项目不跟客户进公海，见 pool-link.ts）
+        const 基 = { 阶段: p.phase as 三态项目["阶段"], 业务线: 项目业务线(p, 成员线), 同事负责, 最近推进日: 推, ...(是仅记录用(p) ? { 仅记录用: true } : {}) };
         return p.result ? { ...基, 结束: true as const, 结束日: beijingDay(结局.get(p.id) ?? p.updatedAt) } : { ...基, 结束: false as const };
       });
       for (const p of 退回of.get(c.id) ?? []) {
@@ -225,8 +235,9 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
       // M-公海-54：额度、暂缓次数只被「严格晚于写入前最近动静日」的有效沟通重置。动静 = 建项目、换节点（退回项目公海的只算退回前）、算数的换负责人
       const 动静: 动静事件[] = [];
       for (const p of [...ps, ...(退回of.get(c.id) ?? []), ...(删了of.get(c.id) ?? [])]) {
-        动静.push({ 日: beijingDay(p.createdAt), 时: p.createdAt });
-        for (const t of 换节点们.get(p.id) ?? []) if (!p.pooledAt || t <= p.pooledAt) 动静.push({ 日: beijingDay(t), 时: t });
+        // 带项目 id：建项目同一次操作带出的首条沟通不被这个项目自己先写下的动静挡（额度沟通日of 随建项目）
+        动静.push({ 日: beijingDay(p.createdAt), 时: p.createdAt, 项目: p.id });
+        for (const t of 换节点们.get(p.id) ?? []) if (!p.pooledAt || t <= p.pooledAt) 动静.push({ 日: beijingDay(t), 时: t, 项目: p.id });
       }
       let 第几条 = 0;
       for (const x of 换人原行) {
@@ -268,7 +279,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
       const 上次换人 = (换人of.get(c.id) ?? []).at(-1)?.at ?? null;
       const 标 = 痕们.findLast((x) => x.reason === 待交接理由 && x.fromOwnerId === c.salesOwnerId && (上次换人 === null || x.at >= 上次换人));
       出.set(c.id, {
-        id: c.id, name: c.name, salesOwnerId: c.salesOwnerId, bizLine: c.bizLine, 在公海: !!c.pool, 事实, 钟, 留痕, 同事们, 待存归零: 换人们.待存,
+        id: c.id, name: c.name, shortName: c.shortName ?? null, customerNo: c.customerNo ?? null, salesOwnerId: c.salesOwnerId, bizLine: c.bizLine, 在公海: !!c.pool, 事实, 钟, 留痕, 同事们, 待存归零: 换人们.待存,
         负责人停用: 有负责人 && 停用的.has(c.salesOwnerId), 待交接日: 标 ? beijingDay(标.at) : null, 痕行们: 痕们,
       });
     }
@@ -325,7 +336,7 @@ const 转时刻 = (v: unknown): Date | null => {
  * 每位客户最近一条有效沟通的上海日（T1 / T2：拨钟和回满额度同源，tri-state-quota.ts 有内容的沟通）。
  * 一条沟通算哪天按沟通生效日（M-公海-54，tri-state-quota.ts 沟通生效时刻：沟通日期和写入时间取早的）：补录的旧沟通只推到它发生那天，
  * 填了未来日期的按写入时间算。一句 SQL 按生效日倒排、每位取最近几条判；都无效（空的、不足 4 字、只有占位词、只有链接）才逐位往前找。
- * 生效日晚于现在的不算；同一天几条只算一次（只取日子）；软删的不算
+ * 生效日晚于现在的不算；同一天几条只算一次（只取日子）；软删的不算；同号再次录入的系统留痕不算（same-number-mark.ts）
  */
 /** 一位客户的有效沟通：最近那条的生效日（拨钟用），和看到的有效沟通（按生效日倒排，额度重置判定用，tri-state-quota.ts 额度沟通日of） */
 type 客户沟通 = { 日: string; 候选们: 额度候选沟通[] };
@@ -333,11 +344,11 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
   const 出 = new Map<string, 客户沟通>();
   if (!ids.length) return 出;
   const 词们 = 预读词们 ?? await 读占位词(db);
-  type 行 = { cid: string; content: string; src: unknown; at: unknown; cat: unknown; vat: unknown };
+  type 行 = { cid: string; content: string; src: unknown; at: unknown; cat: unknown; vat: unknown; bp: string | null };
   const 生效 = (x: 行) => { const 写 = 转时刻(x.cat); return 写 ? 沟通生效时刻(转时刻(x.at), 写) : null; };
   const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true });
-  const 列 = `f."customerId" AS cid, f.content AS content, EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src, f."occurredAt" AS at, f."createdAt" AS cat, (SELECT v."at" FROM "EntFollowUpFirstValid" v WHERE v."followUpId" = f.id) AS vat`;
-  const 条件 = `f."deletedAt" IS NULL AND f.content <> ''`;
+  const 列 = `f."customerId" AS cid, f.content AS content, EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src, f."occurredAt" AS at, f."createdAt" AS cat, (SELECT v."at" FROM "EntFollowUpFirstValid" v WHERE v."followUpId" = f.id) AS vat, (SELECT fp."projectId" FROM "FollowUpProject" fp WHERE fp."followUpId" = f.id AND fp."withProjectCreate" = 1) AS bp`;
+  const 条件 = `f."deletedAt" IS NULL AND f.content <> '' AND ${不是同号留痕SQL("f")}`;
   const 先看 = await db.$queryRawUnsafe<(行 & { rn: unknown })[]>(
     `SELECT * FROM (SELECT ${列}, ROW_NUMBER() OVER (PARTITION BY f."customerId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
   FROM "FollowUp" f WHERE f."customerId" IN (${ids.map(() => "?").join(", ")}) AND ${条件}) WHERE rn <= ${最近沟通先看条数}`,
@@ -350,13 +361,15 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
     额度重置判定里「写入它的那一刻」用这条沟通第一次被判为有效的时刻（EntFollowUpFirstValid，第五轮）：先存一条无效的、过后改成有效，
     按改成有效的那一刻之前的最近动静日比，不能倒补成建的那天；没有那一行 = 建的时候就有效，按建的时刻。
     不读 updatedAt：改错别字、挂接联系人、客户恢复连带的改动都会刷新它，会把当天实时记的沟通事后当成补录、倒扣已给的重置。
-    生效日照旧是沟通日期和建的时刻取早的
+    生效日照旧是沟通日期和建的时刻取早的。
+    随建项目（M-公海-54「建项目 + 首条沟通合计 1 次」）：建项目同一次操作带出的首条沟通（FollowUpProject.withProjectCreate）、建的时候就有效的才填；
+    后来才改成有效的按改的那一刻算补录，不填（那时项目早建好了，建项目照样挡）
   */
   const 有效们 = (们: 行[]): 额度候选沟通[] => 们
     .map((x) => ({ x, t: 生效(x), 写: 转时刻(x.vat) ?? 转时刻(x.cat) }))
     .filter((y): y is { x: 行; t: Date; 写: Date } => !!y.t && !!y.写 && y.t.getTime() <= 现在.getTime() + 生效时刻余量 && 有效(y.x))
     .sort((a, b) => b.t.getTime() - a.t.getTime())
-    .map((y) => ({ 日: beijingDay(y.t), 写: y.写 }));
+    .map((y) => ({ 日: beijingDay(y.t), 写: y.写, 随建项目: y.x.vat == null && y.x.bp ? y.x.bp : null }));
   for (const [cid, 们] of 按客户) {
     const 候选们 = 有效们(们);
     // 最近几条都无效：只这位往前翻
@@ -446,11 +459,11 @@ export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕">, r:
   return Object.keys(data).length || 留痕.length ? { data, 留痕 } : null;
 }
 
-function 换状态理由(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>): string {
+export function 换状态理由(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>): string {
   if (从 === 公海状态) return "从客户公海领走 / 分走，换了负责人，重新起算";
-  if (到 === "活跃") return r.订单在推 ? "名下有订单阶段没结束的项目，算活跃" : "有了新动静（沟通、项目推进或换负责人），钟归零";
-  if (到 === "沉睡") return 从 === "待回收" ? "继续持有顺延，退回沉睡" : `满 ${r.节点天.沉睡} 天没动静，进入沉睡`;
-  return `满 ${r.节点天.待回收} 天没动静，进入待回收`;
+  if (到 === "活跃") return r.订单在推 ? "名下有订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
+  if (到 === "沉睡") return 从 === "待回收" ? "继续持有顺延，退回沉睡待定" : `满 ${r.节点天.沉睡} 天没动静，进入沉睡待定`;
+  return `满 ${r.节点天.待回收} 天没动静，进入即将回收`;
 }
 
 /** 按算出来的结果把钟和留痕写下去；返回换没换状态、是不是刚被挡住。换状态说明 = 按钮引起的换状态（继续持有顺延）写的那句，不传按天数推 */
@@ -491,29 +504,53 @@ export async function 交接挡住的(db: 库, ids: readonly string[]): Promise<
 export async function 离职交接中的(db: 库, ids: readonly string[]): Promise<Set<string>> {
   const 中 = new Set<string>();
   if (!ids.length) return 中;
-  const 离职 = await db.entHandover.findMany({ where: { kind: "离职", status: 待确认 }, select: { fromUserId: true, customerIds: true } });
+  const 离职 = await db.entHandover.findMany({ where: { kind: "离职", status: 待确认 }, select: { fromUserId: true, customerIds: true, way: true } });
   if (!离职.length) return 中;
   const 要 = new Set(ids);
   const 走的人 = new Set<string>();
+  // 单条交项目的行不盖客户；单条交客户的按列的；全部（含没清点的老行）按「负责人是离职那位」认（handover-db.ts 离职盖住的客户）
   for (const h of 离职) {
-    let 列的: unknown = [];
-    try {
-      列的 = JSON.parse(h.customerIds);
-    } catch {
-      列的 = [];
-    }
-    if (Array.isArray(列的) && 列的.length) for (const id of 列的) { if (typeof id === "string" && 要.has(id)) 中.add(id); }
+    const 盖 = 离职盖住的客户(h);
+    if (盖) for (const id of 盖) { if (要.has(id)) 中.add(id); }
     else 走的人.add(h.fromUserId);
   }
   if (走的人.size) for (const c of await db.customer.findMany({ where: { id: { in: [...ids] }, salesOwnerId: { in: [...走的人] } }, select: { id: true } })) 中.add(c.id);
   return 中;
 }
 
+/**
+ * 设置里改三态天数前先数一遍（PR10a，确认框里写「约 X 位客户会受影响」）：按现在库里的事实，旧天数、新天数各算一遍，
+ * 数状态会变的客户（正常跟进 / 沉睡待定 / 即将回收 / 该进公海之间换了），其中按新天数会到期该进公海、没被挡的另数。
+ * 只读不写（收三态客户 不写库，归不归零只算不存）；三态没开 = null（关着时改天数不重算任何人）。
+ * 是估数：交接中不收、夜里提醒补发这些不细抠，界面写「约」
+ */
+export async function 三态改天数预览(新三态: 组织规则["三态"], 现在: Date = new Date()): Promise<{ 变: number; 进公海: number } | null> {
+  const 规则 = await 生效组织规则();
+  if (!(await 三态开着(规则))) return null;
+  const 今天 = beijingDay(现在);
+  return 看全部(async () => {
+    const org = await 读组织();
+    const ids = await 候选客户(prisma);
+    let 变 = 0, 进公海 = 0;
+    for (const 批 of 分批(ids)) {
+      const 们 = await 收三态客户(prisma, 批, 规则, org, 现在);
+      for (const c of 们.values()) {
+        const 旧 = 算三态(c.事实, 规则.三态, 今天);
+        const 新 = 算三态(c.事实, 新三态, 今天);
+        if (!旧.计时 || !新.计时 || 旧.状态 === 新.状态) continue;
+        变++;
+        if (新.状态 === "该进公海" && !新.被挡) 进公海++;
+      }
+    }
+    return { 变, 进公海 };
+  });
+}
+
 export type 三态夜扫明细 = { 算了: number; 换状态: number; 进公海: string[]; 新被挡: number; 交接中没收: number; 标公海: number };
 const 空明细 = (): 三态夜扫明细 => ({ 算了: 0, 换状态: 0, 进公海: [], 新被挡: 0, 交接中没收: 0, 标公海: 0 });
 
 /** 自动进公海收了的一位：原负责人、这是第几次被三态自动收回（含这次，M-公海-28） */
-export type 自动收了 = { id: string; name: string; 原负责人: string; 第几次: number; bizLine?: string | null };
+export type 自动收了 = { id: string; name: string; shortName?: string | null; customerNo?: number | null; 原负责人: string; 第几次: number; bizLine?: string | null };
 
 /**
  * 夜扫（00:05 那一遍里，nightly.ts 调）：按客户算三态、写钟和留痕，到了自动进公海的进客户公海。
@@ -645,7 +682,7 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
     await (await import("./attach-approval")).进公海挂靠通知(明细.进公海);
     await recordAudit({
       user: 系统, action: "pool", entity: "Customer", entityId: 明细.进公海.length === 1 ? 明细.进公海[0] : null,
-      summary: `${明细.进公海.length} 位客户待回收期满、3 次提醒都没人处理，自动进客户公海`,
+      summary: `${明细.进公海.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
       detail: { ids: 明细.进公海, 三态: 规则.三态 },
     });
     // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
@@ -678,6 +715,6 @@ export async function 自动进公海一位(id: string, 规则: 组织规则, or
     await tx.entCustomerStateLog.create({ data: { customerId: id, fromState: c.钟?.state ?? "待回收", toState: 公海状态, via: 留痕方式.自动, reason: 理由, at: 现在 } });
     const 标 = { state: 公海状态, enteredDay: 今天, noticeCount: 0, lastNoticeDay: null, blocked: false, holdUntil: null, poolDueDay: null };
     await tx.entCustomerClock.upsert({ where: { customerId: id }, create: { customerId: id, ...标 }, update: 标 });
-    return { id, name: c.name, 原负责人: c.salesOwnerId, 第几次: 自动收回次数(c.留痕) + 1, bizLine: c.bizLine };
+    return { id, name: c.name, shortName: c.shortName, customerNo: c.customerNo, 原负责人: c.salesOwnerId, 第几次: 自动收回次数(c.留痕) + 1, bizLine: c.bizLine };
   });
 }

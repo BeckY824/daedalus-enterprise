@@ -9,13 +9,19 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
-const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 缓存: new Map<unknown, Map<string, unknown>>() }));
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {
   const m = await 原<typeof import("@/generated/prisma")>();
   class 记数Client extends m.PrismaClient {
+    async $disconnect() {
+      记.们.delete(this as never);
+      return super.$disconnect();
+    }
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
       (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      // 量的时候每个客户端都要等日志齐（tests/query-log.ts 都等齐）；断开的不再算
+      记.们.add(this as never);
     }
   }
   return { ...m, PrismaClient: 记数Client };
@@ -54,6 +60,7 @@ vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => nul
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -62,12 +69,36 @@ import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from 
 
 /**
  * 上限：11-12 改完实测 92 条（客户层 52、项目区 40）+ 小余量。改前主干 184 条（#270 之前 77 条）。
+ * 11-16 沟通汇总和「跟进」菜单共用一遍看得到的项目（customer-follow-feed.ts 客户页沟通两样）：93 → 89 条，上限 100 → 95。
+ * 11-19 沟通本人 30 分钟内改（#363）：项目区要认导入建的 / 系统留痕不算本人记的，多一句 EntImportRow（只在有我 30 分钟内记的沟通时才查；
+ * 「已修改」和「写过下一步」合成一句留痕），这里的沟通都是刚记的，95 → 96。
+ * 11-24 历史变更入口小方框要「N · 最近」：几张留痕表 UNION ALL 一句 SQL（明细点开才取），+1；同一批审查后省回来：
+ * 右栏不摆进程变更卡，当前项目不取 200 条节点记录，换成一句 SQL 数条数、取回收起点（load.ts 留痕概况，条数不变、行数少了），
+ * 线索验证没留痕时不再查一句空的人名（lead-verify.ts），-1 → 96。
+ * 三态开着时首屏也不再读状态留痕、补人名（tri-state-detail.ts 读客户三态）。
+ * 11-24 F-047：客户页「沟通记录」汇总时间线带沟通上的截图、录音（customer-follow-feed.ts 汇总一页）：这一页挂在看得到的项目上的沟通
+ * 一句 IN 取附件（和 改过的沟通们 并行；这一页没有挂项目的沟通就不查），不随条数、项目数涨；项目区那句只取当前项目的沟通，合不进来，96 → 97。
+ * 11-25 售后回访（PR B）：我是客户负责人时，按 id 取全这位客户名下交付结清的项目（企业版项目不跟客户走，别人负责、我没进组的看不到，
+ * 记沟通框「已交付结清 · 售后回访」那组要列它们；customer-follow-feed.ts 售后去处），一句，不随项目数涨；不是客户负责人不查，97 → 98。
+ * 12-15 疑似重复清单（C）：顶上「还有 N 家同名」提示要一句指纹 SQL（dupe-groups.ts 名键底数据缓存，count + max(updatedAt) 判失效；
+ * 底数据命中缓存不再整表读、不再单查本客户名，这位在库里没有同名的家就只这一句），+1，98 → 99；提示读取提前起 promise 进大 Promise.all，不串行。
  * 往上调之前先 CUST_DETAIL_QUERY_DUMP=<文件> 跑一遍看明细，是不是又把同一条查了两遍（字典逐类读、看得到的客户、沟通负责人……）
  */
-const 客户详情查询上限 = 100;
+const 客户详情查询上限 = 99;
 /** 三态开着、钟上沉睡 / 待回收的客户：比关着多查的上限（收三态客户 一套，客户行连钟、换负责人记录、占位词复用页面的）。
  * 11-12 第一轮实测多 26 条；第二轮同一请求去重后多 11 条（关 92 / 活跃 95 / 沉睡 103）；最近沟通日改一句 SQL（沟通生效日）后多 8 条（沉睡 100），上限 = 实测 +2 */
 const 三态沉睡多查上限 = 10;
+
+/** 节点推进开、项目区当前页签停在配了必填的线索节点（要算必填差、有效沟通差，必填里带已签收）：11-19 实测 109 条。
+ * 改前 124 条：读必填数据 读两遍（每遍客户、联系人、联系方式、沟通、附件数、回款、分配、线索验证约 13 句）、已签收物流状态 每遍直查一句。
+ * 上限 = 实测 +2；涨了先 CUST_DETAIL_QUERY_DUMP=<文件> 跑，看 <文件>.node 里是不是又读了两遍。
+ * 11-25 后售培育（E-290）：抬头、页签、读项目详情各判一次后售，原来各查一句交付结清（113）；改成请求内只查一句、
+ * 和售后回访去处取这位客户交付结清项目共用一句（after-sale.ts 客户名下交付结清），回到 111。
+ * 11-26 合并客户 2a：项目详情多一句「并进另一个项目」候选（load.ts 并进菜单 → project-merge 有并进的候选（菜单只问有没有）：同客户、同负责人、线索阶段在推的别的项目，
+ * 决定那一项灰不灰，灰了要写原因，每次打开线索阶段项目都要判；读项目那一句已省掉，用 load.ts 手里的行），实测 112，上限 = 实测 +1。
+ * 项目没结束，所以「已并入」那一句（项目的合并单）不查。
+ * 12-15 疑似重复提示的指纹一句同上（客户详情查询上限 +1），112 → 113 */
+const 节点推进线索上限 = 113;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string): Promise<人> => {
@@ -101,8 +132,8 @@ async function 量(): Promise<string[]> {
   mocks.user = { ...甲 };
   const 开 = () => 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
   await 开();
-  记.缓存.clear(); 记.句 = []; 记.开 = true;
-  try { await 开(); } finally { 记.开 = false; }
+  记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+  try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
   return 记.句;
 }
 
@@ -134,7 +165,7 @@ describe("客户详情一次打开的查询条数", () => {
     // 关着时交给客户详情的东西和原来一样（状态条、留痕不给，页签不带冷标）：界面上什么都不多
     const 元素 = (await 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never))) as { props: Record<string, unknown> };
     expect(元素.props.三态条).toBeNull();
-    expect(元素.props.三态留痕).toBeNull();
+    expect("三态留痕" in 元素.props).toBe(false);
     expect((元素.props.项目数据 as { 页签们: object[] }).页签们.every((t) => !("冷天数" in t))).toBe(true);
     // 关着：三态的表、冷项目那句 SQL 一条都不碰（11-12 实测和改前一样 92 条）
     expect(关着句.filter((q) => /EntCustomerClock|EntCustomerStateLog|FollowUpProject" fp/.test(q))).toEqual([]);
@@ -154,6 +185,24 @@ describe("客户详情一次打开的查询条数", () => {
     invalidateSettingsCache();
     const 关着多项目 = (await 量稳()).length;
     expect(多项目 - 关着多项目).toBe(沉睡 - 关着);
+  });
+
+  it("节点推进开 + 必填配置 + 线索阶段项目：项目区读必填数据只读一遍（必填差、有效沟通差共用），已签收认法用页面字典那一份", async () => {
+    await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 潜客培育: ["金额", "痛点标注", "已签收"], 线索验证: ["需求"] } } });
+    await prisma.project.updateMany({ where: { customerId: 客户, result: null }, data: { phase: "线索", node: "潜客培育" } });
+    invalidateSettingsCache();
+    const 量稳 = async () => { await 量(); return 量(); };
+    const 句 = await 量稳();
+    if (process.env.CUST_DETAIL_QUERY_DUMP) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(process.env.CUST_DETAIL_QUERY_DUMP + ".node", `共 ${句.length} 条\n${句.map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 160)).join("\n")}\n`);
+    }
+    // 读必填数据 里每样各一句（客户、联系人、项目沟通、合同 / 方案 / 验收报告附件数、回款笔数、分配记录、线索验证）：只该出现一遍；
+    // 已签收认法不另查 EntDictItem（物流状态字典走页面字典合读那一句）
+    expect(句.filter((q) => /^SELECT COUNT\(\*\).*FROM `EntProjectPayment`/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(1);
+    // 已签收物流状态 直查那句（只 select id、name、active）：渲染路径不该有
+    expect(句.filter((q) => /^SELECT `EntDictItem`\.`id`, `EntDictItem`\.`name`, `EntDictItem`\.`active` FROM `EntDictItem` WHERE `EntDictItem`\.`kind` = \?/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(0);
+    expect(句.length).toBeLessThanOrEqual(节点推进线索上限);
   });
 
   it("字典合读（预读页面字典）和逐类现读 企业字典 一个结果：新库第一次（要建默认）、建好以后（走合读）都一样", async () => {

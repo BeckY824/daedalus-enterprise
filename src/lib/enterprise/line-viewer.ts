@@ -3,7 +3,7 @@
  * 没设业务线的管理员照旧看全部、不能改（权限在 permissions.ts 只读角色）。
  *
  * 看得到（负责人、创建人任一条对上就算）：
- *   - 负责人或创建人是这条线的成员（EntMember.line），不管项目标签是内贸还是外贸；
+ *   - 负责人或创建人是这条线的成员（EntMember.line），不管项目业务线（bizLine）是内贸还是外贸；
  *   - 负责人或创建人是下属（实线整条链 + 虚线下属和他们的实线下属），不按线滤；
  *   - 标签是这条线的（bizLine；没填按负责人的线算，同 项目业务线）；
  *   - 公海（公海不按线分）。
@@ -49,6 +49,26 @@ export function 条线的线(org: 组织, id: string): 业务线 | null {
 export function 条线范围of(org: 组织, id: string): 按线范围 | null {
   const 线 = 条线的线(org, id);
   return 线 ? 范围(org, id, 线) : null;
+}
+
+/**
+ * 条线总管理按「本线」认项目（P-看-18，用户 11-24）：负责人或创建人是本线的人（条线范围of 的 人们）。详情和列表认同一份：
+ *   - 详情 permissions.ts 能看项目 逐个判，调 本线的项目；
+ *   - 列表（数据层）visibility.ts 把 本线建的项目条件 带进范围（team-scope 限定.条线建的）——负责人在本线那一半数据层早已按 读 认（组织范围of 把 人们 并进 读）；
+ *   - 客户：名下有本线建的、没进回收站的项目就看得到（本线建的客户条件），只读（visibility.ts 并进 别人的），写范围不放宽
+ */
+export function 本线的项目(x: Pick<按线范围, "人们">, p: { ownerId: string; creatorId?: string | null }): boolean {
+  return x.人们.includes(p.ownerId) || (!!p.creatorId && x.人们.includes(p.creatorId));
+}
+
+/** 本线的人建的项目（项目 where）：本线的项目 的创建人那一半 */
+export function 本线建的项目条件(x: Pick<按线范围, "人们">): Record<string, unknown> {
+  return { creatorId: { in: [...x.人们] } };
+}
+
+/** 名下有本线建的项目（没进回收站）的客户（客户 where） */
+export function 本线建的客户条件(x: Pick<按线范围, "人们">): Record<string, unknown> {
+  return { projects: { some: { deletedAt: null, ...本线建的项目条件(x) } } };
 }
 
 function 范围(org: 组织, id: string, 线: 业务线): 按线范围 {
@@ -110,7 +130,7 @@ export function 项目属线条件(线: 业务线, 外贸们: readonly string[])
     : { OR: [{ bizLine: 线 }, { AND: [标签未填, { ownerId: { notIn: [...外贸们] } }, { NOT: 曾属外贸 }] }] };
 }
 
-/** 项目标签没填、也从没进过公海：说不清哪条线，放行 */
+/** 项目业务线（bizLine）没填、也从没进过公海：说不清哪条线，放行（这里的「标签」指业务线，不是项目标签 projTag） */
 export const 项目说不清线 = { AND: [标签未填, { logs: { none: { kind: "pool-release" } } }] };
 
 /** 客户：标签是这条线，或名下有这条线的项目。「按人」那一半（负责人、创建人、建过 / 负责项目）走 市场相关客户(人们) */

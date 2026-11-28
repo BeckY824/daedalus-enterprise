@@ -4,11 +4,17 @@
  * 起因是「渠道负责人」——schema 里有、列表和详情页都显示、却没有任何地方能改，
  * AI 被问到时只好编一个不存在的入口。这种"有字段却改不了"的缺口不该靠人肉发现。
  *
- * 这条测试把每个模型的标量字段分成三类，**三类之外的字段一律让测试挂掉**：
+ * 这条测试把每个模型的标量字段分成四类，**四类之外的字段一律让测试挂掉**：
  *   可写      —— 有 server action 能写它（人和 AI 都走这条路）
  *   派生/只读 —— 由系统算出来或系统打上的，写它就是破坏一致性，逐个写明理由
+ *   系统事实  —— 记「事情是怎么发生的」（来源、导入批次、分配方式这类）：该由系统在那一刻写，不靠人填。
+ *                **必须列出写它的系统路径**（仓库里的文件），审计逐个核那个文件还在写它；一条写入方都没有的，单独报出来
  *   已知缺口  —— 明知有洞、还没补：也要写明，让它一直显眼，而不是悄悄躺着
  * 新加字段时必须归到某一类，否则这里就红。
+ *
+ * 系统事实这一类是 11-17 复盘第 6 类加的：「客户分配」能手改，审计只算它「可写」就放过了；
+ * 可它记的是「客户怎么到销售手上」，该由系统在分配时写，却没有任何系统路径写它，导入也没这一列，
+ * 正式库 8 万多位客户里只有 1 位有值。所以系统事实的字段即使也能手改（同时在 可写 里），照样要列系统写入方。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -48,6 +54,9 @@ const 可写: Record<string, string[]> = {
   EntBlockerReason: ["name", "status"],
   // 记项目沟通填的下一步时间（projects/actions.ts 记项目沟通Action）
   EntFollowUpMeta: ["nextAt"],
+  // 企业版教练主题（11-17）：发起时填主题、内容，回复时填内容（customers/[id]/coach-topic-actions.ts）；发出后都不能改
+  EntCoachTopic: ["title", "body"],
+  EntCoachReply: ["body"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
@@ -105,16 +114,22 @@ const 可写: Record<string, string[]> = {
   // 外贸订单 / 供应商整套 7 张表 2026-10-29 删了（迁移 066），这里和 派生 里都不再列
   // 团队版项目模式 1a（2026-10-23）：建档向导、项目详情（编辑项目 / 改节点 / 勾交付 / 项目组）、设置里的「项目模式」一栏
   Project: ["name", "contactId", "ownerId", "phase", "node", "result", "exceptionCategoryId", "exceptionReason", "balanceSettled", "acceptancePassed", "amount", "currency", "remark", "expectedDealAt", "channelId",
+    // 指定回复时间（企业版 11-17，迁移 148）：新建时填、详情「指定回复」就地改（lib/project/db.ts 改项目）
+    "replyStartAt", "replyEndAt",
     // 企业版项目画像（P11，迁移 087）：详情页「项目画像」卡改一项存一项（projects/actions.ts 改项目画像Action → lib/project/profile.ts）
     "budgetLevel", "priceSense", "decisionChain", "demandStatus", "productNeeds",
     // 企业版项目画像加 7 项单选（迁移 102）：同一张「项目画像」卡，同一条路径
     "purchaseCycle", "productFit", "valueFit", "decisionReach", "competitor", "deployFit", "siteStatus",
     // 企业版项目级别、所在地四格 + 详细地址（P11 定稿 -2 版，迁移 093；location 是 087 加的，现在当详细地址）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）
     "level", "addrCountry", "addrProvince", "addrCity", "addrDistrict", "location",
+    // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/project/db.ts 改项目）
+    "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
     // 企业版痛点标注、合同状态（迁移 101）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）；合同状态新建项目时写「起草中」
-    "painPoints", "contractStatus"],
+    "painPoints", "contractStatus",
+    // 企业版备货状态、物流状态、物流单号（迁移 154，客户 11-19）：交付卡就地改、编辑项目框、完成节点框（编辑项目 → lib/project/db.ts 改项目）
+    "stockStatus", "logisticsStatus", "trackingNo"],
   ProjectMember: ["roleId"],
   ProjectRole: ["name", "active"],
   ProjectExceptionCategory: ["name", "active"],
@@ -146,12 +161,11 @@ const 派生: Record<string, Record<string, string>> = {
     counted: "算不算进当月配额，按线索种类和设置算出来",
     month: "分配那一刻的年月，按业务钟算（企业版北京时间），每月清零靠它",
     projectId: "分的是哪个项目（企业版新线索=项目的线索阶段），从被分的那条项目上来",
-    way: "分配方式（字典「分配方式」当时的叫法），按谁点的系统记：手动分=指定分配，自动分=自动分配，不让人填",
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },
   Channel: {
     createdById: "新建时打上当前登录账号；批量导入时按表里「创建人」对上的员工，对不上留空",
-    mainId: "按选的主渠道（platform）找到的那一行，表单里不直接交 id；老渠道由渠道页打开时补挂（channel-main.ts 补主渠道）",
+    mainId: "按选的主渠道（platform）找到的那一行，表单里不直接交 id；客户表单就地建的按名字当场挂（channel-main.ts 建渠道挂主）",
   },
   EntChannelMain: { sort: "新建时排在最后，系统打的；清单顺序由落库脚本定，界面不改" },
   EntChannelInvest: { channelId: "哪个渠道，在那个渠道的详情里录，不改", userId: "录的那个人，当前登录账号" },
@@ -209,7 +223,10 @@ const 派生: Record<string, Record<string, string>> = {
     poolInvalidAt: "企业版统一公海：pool/actions.ts 的 标无效客户 / 恢复有效客户打上和清掉，不随客户资料编辑",
     poolReturns: "企业版统一公海：主动退回公海时系统累加（放进公海 / 放回项目公海），撤销放进时减回，不许手工改",
     archiveTier: "企业版归档档位（迁移 114，M-导入-23）：只由导入写（enterprise-import 的「归档档位」列），详情页只读显示，空 = 不是归档导入来的",
+    customerNo: "客户编号（迁移 146）：建客户时从计数表取号（lib/customer-no.ts），存量由回填脚本补；一经发出不改、不复用，导入也不收这一列",
   },
+  // 客户编号计数（迁移 147）：只有一行，取号时 +1，回填脚本补完推到最大号；不给改，改了就会发重号
+  CustomerNoSeq: { n: "客户编号计数：取号时系统 +1（lib/customer-no.ts 取客户编号），回填脚本推到最大号；不给改" },
   Lead: {
     convertedAt: "convertLead 转化时打上",
     customerId: "转化后指向新建的客户，由 convertLead 设置",
@@ -242,11 +259,13 @@ const 派生: Record<string, Record<string, string>> = {
     reason: "手动 / N 天没跟进自动放进，系统打上",
     at: "放进去的那一刻，系统打上",
     phoneIncomplete: "企业版三态到期自动进公海时系统查号码，空的 / 不对的打上「号码不全」（迁移 130），公海按它筛",
+    prevCustStatus: "放进公海前客户存的状态，企业版手动放进公海时系统记，撤销放进时原样还回（迁移 168，cust-status-undo.ts）",
   },
   CustomerClaim: {
     customerId: "哪位客户，领取时建 / 覆盖",
     userId: "谁领的，领取时打上",
     at: "领走的那一刻，自动掉公海从它算起",
+    prevCustStatus: "出客户公海前客户存的状态，企业版领取 / 分配时系统记，撤销时原样还回（迁移 169，cust-status-undo.ts）",
   },
   // 合并重复（2026-10-20）：两张都是一个动作的结果，没有单改某一格的入口
   CustomerMerge: {
@@ -262,6 +281,8 @@ const 派生: Record<string, Record<string, string>> = {
     otherId: "另一位，同上",
     userId: "谁标的，标的时候打上",
     at: "标的那一刻，系统打上",
+    undoneAt: "撤销标记的那一刻（企业版疑似重复清单），撤的时候打上；再标时清空",
+    undoneById: "谁撤的标记，撤的时候打上；再标时清空",
   },
   ContractOwner: {
     contractId: "哪一笔签约，saveContract 新登记时一起建",
@@ -277,7 +298,7 @@ const 派生: Record<string, Record<string, string>> = {
     detachedAt: "移出的时刻，系统打上",
   },
   FollowPlan: { plannedOn: "仅日期的原日历日，保存时派生并随同步保留", plannedHasTime: "明确钟点选择；旧数据未知为空", ownerId: "创建者，不做转派", doneAt: "实际完成时系统记录；撤销完成清空，旧记录未知则为空，不允许手工伪造" },
-  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）" },
+  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）", createdById: "只在受限客户详情新增时打上建的人（迁移 135，project-only-contact-actions.ts）；客户详情 saveContact 建的留空 = 不是从受限详情建的。受限详情认「自己建的才能改」，不给改" },
   FollowUp: { dueOn: "仅日期原日历日，随派生待办/撤销保存", dueHasTime: "明确钟点选择；旧数据未知为空", ownerId: "记录人，不做转派", deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）" },
   AiConversation: {
     ownerId: "问的人，落库时打上。对话只有自己看得见，转派没有意义",
@@ -341,10 +362,11 @@ const 派生: Record<string, Record<string, string>> = {
   EntHandover: {
     kind: "离职还是转让，发起时定",
     fromUserId: "从谁那里交出去，发起时定",
-    toUserId: "交给谁，发起时定；要换人就撤回再发起一笔",
+    toUserId: "交给谁，发起时定；申请移交的发起人、离职交接的发起人或总管理可以改接手人（改接手人），别的要换人就撤回再发起一笔",
     byUserId: "谁发起的，发起时打上",
-    way: "离职的方式（转交 / 公海），发起时定，确认时照它分拣",
+    way: "离职交接管哪些：老行 = 转交 / 公海，11-13 起 = 客户 / 项目 / 全部，发起时定，确认时照它转",
     customerIds: "转让时这一笔包含哪些客户，发起时定；确认时只转此刻还归原负责人的",
+    projectIds: "离职交接单条交项目时这一笔是哪个项目，发起时定；确认时只转此刻还归离职那位、没进公海、没结局的",
     counts: "发起时清点的个数，给接手人看，不改",
     status: "待确认 → 已确认 / 已撤回 / 已拒收，只有确认、撤回、拒收三个动作能改",
     doneAt: "了结那一刻，系统打上",
@@ -466,17 +488,18 @@ const 派生: Record<string, Record<string, string>> = {
   Project: {
     customerId: "建档向导里和客户一起建，不改（改了等于另一单生意）",
     creatorId: "实际建档的人，向导保存那一刻打上，不改",
+    scheduledAssignAt: "新建时选「指定时间」分配那一刻定下（迁移 149）；到点前在项目详情「定时分配」那行改 / 取消（leads/schedule-actions.ts），到点执行、清了待分配、进回收站由后台清空（lib/enterprise/scheduled-assign.ts）",
+    scheduledAssignTo: "同 scheduledAssignAt：指定分配的定时到点分给谁，新建时就是选的负责人，到点前能改（leads/schedule-actions.ts 改定时分配）",
+    assignDir: "市场成员建档选自动分配时手动改的分配方向（迁移 152，审核 11-18 P0-1）：建档向导 / 客户页新增项目建的那一刻记下，不改；之后每次自动分配先认它（leads/assign-actions.ts 自动分给）",
     balanceSettledById: "勾尾款结清的那个人，系统打上",
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
-    sourceLeadId: "线索转项目时系统记下是哪条线索来的，之后不改",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
     nextStepText: "记沟通时填的下一步做什么，跟 nextStepAt 一起写、一起清",
     deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）",
-    assignMode: "新建线索 / 项目时选的分配方式，建的那一刻记下，之后不改（11-01 会议 §3，lib/project/after-create-assign.ts）",
     bizLine: "新建线索 / 项目时必选的业务线（内贸 / 外贸 / 暂不分配），建的那一刻记下，自动分配按它分线，之后不改（11-01 清单 A1，迁移 106，lib/enterprise/assign-line.ts）",
     awaitAssignAt: "建好没分出去（暂不分配、自动分配没人可分 / 业务线是「暂不分配」）那一刻系统打上；有人分出去时清掉（lib/enterprise/await-assign.ts）",
   },
@@ -493,8 +516,12 @@ const 派生: Record<string, Record<string, string>> = {
     kind: "这一行是改节点、转让负责人、放回公海还是领取，系统写",
     fromOwnerId: "转让 / 放回公海 / 领取前的负责人，那一刻系统写；改节点的行留空",
     toOwnerId: "转让 / 领取后的负责人，那一刻系统写；放回公海和改节点的行留空",
+    prevCustStatus: "pool-claim 行：出线索公海前客户存的状态，领 / 分那一下系统记，撤销时原样还回（迁移 170，cust-status-undo.ts）；别的行留空",
   },
-  FollowUpProject: { followUpId: "哪条沟通记录，记的时候定", projectId: "挂在哪个项目，记的时候定", node: "记这条时项目在哪个节点，系统打上" },
+  FollowUpProject: {
+    followUpId: "哪条沟通记录，记的时候定", projectId: "挂在哪个项目，记的时候定", node: "记这条时项目在哪个节点，系统打上",
+    withProjectCreate: "是不是建这个项目同一次操作带出的首条沟通，建项目的那几条路挂上时系统写、之后不改（迁移 166，三态额度重置用）",
+  },
   CustomerCreator: { customerId: "哪位客户，一位一行", userId: "实际建档的人，向导保存那一刻打上，不改", at: "建档那一刻，系统打上" },
   EntBlocker: {
     code: "BLK + 日期 + 当天流水，发布时系统生成，不改", projectId: "从哪个项目的沟通发布，发布时定",
@@ -534,6 +561,22 @@ const 派生: Record<string, Record<string, string>> = {
     dedupeKey: "同一事件不重复发的键，系统生成", readAt: "铃铛里点已读 / 全部已读时系统写",
     feishuStatus: "推飞书的结果，系统写", feishuError: "没推 / 失败的原因，系统写", feishuAt: "推飞书的时刻，系统写",
   },
+  // 企业版教练主题（2026-11-17，迁移 144）：lib/enterprise/coach-topic-db.ts 系统写
+  EntCoachTopic: {
+    projectId: "发在哪个项目，发起时定", node: "发起那一刻项目在哪个节点，系统写", authorId: "填写人，当前登录账号（不能代别人发）",
+    authorRole: "发起身份（销售教练 / 实线上级……），发起那一刻系统写，署名按它",
+    status: "待回复 / 已回复 / 已关闭：负责人回复、发起人追问、关闭、项目进公海时系统改", closedById: "谁关的，当前登录账号；进公海自动关的留空",
+    closedAt: "关闭的时刻，系统写", deletedAt: "系统管理员删除时系统写（只打记号）",
+  },
+  EntCoachReply: { topicId: "回在哪个主题下，系统定", userId: "回复人，当前登录账号" },
+  // 企业版录音点评的录音（2026-11-22，迁移 162，录音点评 PR2）：lib/enterprise/coach-rec-db.ts 系统写，界面只传文件、点放弃
+  EntCoachRecording: {
+    projectId: "在哪个项目上开始的，开始时定", authorId: "录 / 传的人，当前登录账号（不能代别人）", status: "上传中 / 待提交 / 已放弃……：传完、放弃时系统改",
+    sourceKind: "上传 / 网页录 / 飞书原生录，开始时按入口定", fileName: "传文件时浏览器给的原文件名，开始时记", mime: "浏览器报的类型，开始时记（只作参考）",
+    format: "服务端按文件头认的格式，收第一片时系统写", bytes: "传文件开始时报的总字节数，传完系统核对", chunks: "收到几片，传完系统数",
+    segCount: "几段，传完系统数", audioPath: "拼好的文件在数据目录下的相对路径，传完系统写", startedAt: "开始的时刻，系统写",
+    endedAt: "传完的时刻，系统写", deletedAt: "放弃的时刻，系统写（文件当场删）",
+  },
   // 企业版撞号台账（2026-11-10，迁移 115）：lib/enterprise/dupe-ledger.ts 系统写，用户只能点「申请挂靠」
   EntDupeHit: {
     userId: "查询人，当前登录账号", keyType: "撞的是哪种键（手机号 / 客户名……），查重时系统定", keyValue: "撞的值，查重时系统写",
@@ -542,6 +585,16 @@ const 派生: Record<string, Record<string, string>> = {
     status: "申请挂靠后系统改成待处理，审批人批准 / 拒绝后系统改成已批准 / 已拒绝，待处理时客户进了公海系统改成客户已进公海", warnTier: "触发了第几档预警，系统写",
     approverId: "挂靠审批人，申请时系统定（客户现在的负责人），客户换负责人时跟着换（还没转过上级的），客户进公海时申请直接关，24 小时没处理系统转实线上级、没有上级转总管理，之后每 24 小时再往上一级到总管理为止（迁移 117，回填现有待处理行）",
     escalatedAt: "最近一次往上转审批人的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号；客户进公海自动关的留空", decidedAt: "点批准 / 拒绝的时刻，或客户进公海自动关的时刻，系统写",
+    unbuilt: "出口 C 挑不到人 / 负责人到持有上限整笔没建时系统写的待补建记录（迁移 165，P-公海-15）：客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间，不写客户名；同一人 10 分钟内再交追加成数组（读走 读未建线索，两种都认）；补建按钮之后做",
+  },
+  // 企业版扫库检测（2026-11-27，迁移 178，E-383）：lib/enterprise/scan-query.ts 系统写，没有哪一列是用户直接填的
+  EntScanQuery: {
+    userId: "查询人，当前登录账号", day: "查的那天（北京自然日），系统算", keyType: "号码 / 名字，查重入口定",
+    keyHash: "键指纹（HMAC，不存原文），系统算", hit: "撞上别组同事负责的客户置真、只升不降，查重结果系统判",
+  },
+  EntScanTrigger: {
+    day: "触发的那天，后续阶段凌晨扫系统写（第 1 阶段只建表）", userId: "被查的人，系统写", queries: "当天查询次数，系统数", hits: "当天撞上次数，系统数",
+    notifiedTo: "通知发给谁，发通知时系统写", noticeAt: "发出的时刻，系统写",
   },
   // 企业版客户三态（2026-11-11，迁移 121–123）：三张表都由夜扫和三态按钮系统写，没有哪一列是用户直接填进表的
   // （继续持有的理由是点按钮时填的一句话，由动作连同次数、推后日一起写）
@@ -567,7 +620,156 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
   },
+  EntLeadMakeup: {
+    userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",
+    projectId: "哪条线索判了无效，判死时系统记",
+    line: "分配方向，从那条线索算数的分配记录抄过来",
+    usedAt: "自动分配用掉的那一刻，系统写；撤销自动分配时清掉",
+    usedAssignId: "用在哪条分配记录上，自动分配写分配记录时系统写",
+    usedProjectId: "用在哪个项目上，同上",
+    voidAt: "判无效的线索被恢复时系统作废，不给改",
+    kind: "哪种待补：空 = 判无效记的，giveup = 主动放弃记的，系统写（迁移 161）",
+  },
+  EntLeadGiveUp: {
+    userId: "谁放弃的：点「放弃」那一刻的负责人，系统记（lib/enterprise/lead-giveup.ts，迁移 160）",
+    month: "北京自然月，系统按点的那一刻算，每人每月 1 次靠它", projectId: "放弃的哪条线索，系统记",
+    reason: "放弃原因，销售在框里选（外出 / 忙不过来 / 其他），记下后不改", note: "选「其他」时销售写的那句，记下后不改",
+    toUserId: "转给了谁，转成时系统写", makeupId: "给放弃人记的那条待补，系统写",
+  },
+  EntRequiredBlock: {
+    at: "被拦的那一刻，系统写（lib/project/required-block.ts，迁移 164）", userId: "谁被拦的，当前登录账号", projectId: "哪个项目，系统写",
+    customerId: "那一刻项目挂的客户，系统照抄", phase: "被拦时项目的阶段，系统照抄", node: "被拦时项目的节点，系统照抄",
+    toPhase: "想推到的阶段，系统按入口写；不知道的留空", toNode: "想推到的节点，同上",
+    kind: "节点必填 / 线索验证 / 本节点沟通，按哪道关拦下系统写", missing: "缺哪几项（显示名），系统按那一刻的必填算",
+    entry: "从哪儿推的（完成节点 / 看板拖动 / 首页AI 等），系统写", onBehalf: "直属上级代推被拦，系统按「仅上级推」判",
+  },
+  EntCustomerMerge: {
+    kind: "客户 / 联系人 / 项目（第二批 2a 项目合并，lib/enterprise/project-merge.ts），合并时系统写（lib/enterprise/customer-merge.ts，迁移 171）", fromId: "被并掉的那位，合并时系统写", intoId: "留下的那位，合并时系统写",
+    parentId: "第二批项目合并挂在哪张客户合并单下，系统写；这一批不写", status: "已合并 / 已撤回，合并、撤回时系统写", byUserId: "谁并的，当前登录账号",
+    approvals: "第二批合并申请要同意的人和结论，系统写；这一批不写", fromName: "被并那位当时的名字，系统照抄", fromNo: "被并那位的客户编号，系统照抄",
+    fromOwnerId: "被并那位当时的负责人，系统照抄", fromCreatorId: "被并那位的创建人，系统照抄（E-280 创建人记在合并单里可查）", fromChannelId: "被并那位的主渠道，系统照抄",
+    fromTouchpoint: "被并那位的渠道触点，系统照抄", counts: "各类挪了几条，合并时系统数", detail: "挪动明细（撤回用），合并时系统写",
+    at: "合并的那一刻，系统写", undoneAt: "撤回的那一刻，系统写", undoneById: "谁撤回的，当前登录账号", undoLeft: "撤回时没还原的那几条和原因，系统写",
+  },
+  EntMergeRequest: {
+    fromId: "被并掉的那家，发起合并申请时系统写（lib/enterprise/merge-request.ts，迁移 174）", intoId: "留下的那家，发起时系统写", byUserId: "谁发起的，当前登录账号",
+    status: "待同意 / 执行中 / 已合并 / 已拒绝 / 已失效 / 已撤回，系统按同意、拒绝、到期、再判、撤回写", reason: "拒绝、失效、撤回的一句原因，系统写",
+    choices: "申请时勾的已核对、「是同一个人」，发起时系统照存", snapshot: "合并前两家和名下项目的快照，发起时系统写（再判、留痕用）",
+    at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算", endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时空），当前登录账号",
+    mergeId: "执行后的合并单，系统写", approvers: "关系字段",
+  },
+  EntMergeApprover: {
+    requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",
+    projects: "他涉及的项目，系统写", status: "待同意 / 同意 / 拒绝，本人点", note: "拒绝时本人写的一句话", decidedAt: "本人同意 / 拒绝的那一刻，系统写",
+    fromUserId: "超时转上级时从谁转来，通知升级链定了再写；这一阶段不写", transferredAt: "超时转上级的那一刻，同上不写", createdAt: "系统写",
+  },
+  EntReplyOverdue: {
+    projectId: "哪个项目，超时未跟进那条链起头时系统建（迁移 150）", anchorAt: "起链时的超时基准，系统按指定回复时间写", holderId: "链上眼下这一位，系统写",
+    since: "这一位的计时起点，系统写", overdueAt: "超时提醒发出的那一刻，钟上系统写", tried: "这一轮超时过的人，自动转时系统写",
+    transfers: "自动转了几次，系统加", stoppedAt: "记了有效沟通或出了范围、链停下的那一刻，系统写",
+  },
 };
+
+/**
+ * 系统事实：记「事情怎么发生的」，由系统在那一刻写。每个字段写明：
+ *   写入方 —— 仓库里写它的文件（相对仓库根）；审计核这个文件还在写这个字段（粗查：文件里有 `字段: 值` 或 `.字段 = 值`，`字段: true` 那种 select 不算）
+ *   说明   —— 什么时候写、写什么
+ *   仓库外 —— 写入方为空时必填：现在是谁在写（比如一次性回填脚本），为什么仓库里没有；这类字段审计单独报出来，清单钉死
+ *   漏写   —— 可选：已知哪些建法 / 路径不写它（复盘查出来的），留在这里显眼，补上就删
+ * 同时能手改的（客户分配、渠道负责人）照样在 可写 里，这里另外要求它有系统写入方。
+ */
+type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
+const 系统事实: Record<string, Record<string, 系统事实项>> = {
+  Customer: {
+    flowLine: {
+      写入方: ["src/lib/enterprise/flow-line.ts"],
+      说明: "流转线（迁移 158，32G）：名下线索最近一次写的流转线，跟着 Project.flowLine 一起写（flow-line.ts 写流转线，裸 SQL 不碰 updatedAt）；公海按线可见用它",
+      仓库外: "老数据由一次性定线脚本回填（r20-按线定线）",
+    },
+    assignWay: {
+      写入方: ["src/lib/enterprise/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],
+      说明: "客户分配（怎么到销售手上）：分配 / 领取 / 市场转销售时系统按字典「客户分配」当时的叫法写（customer-assign-way.ts）；导入时按「分配方式」一列写（clean.ts）；表单上也能手改",
+    },
+    channelOwnerId: {
+      写入方: ["src/lib/attribution.ts", "src/app/(app)/customers/actions.ts", "src/lib/enterprise-import/apply.ts"],
+      说明: "渠道负责人：按来源渠道当时的负责人系统带出（attribution.ts 算，保存客户 / 导入时写）；表单上也能手改",
+      漏写: "11-17 复盘第 6 类：正式库 1,658 位客户有来源渠道、渠道负责人是空的，推断是迁移脚本直接写库漏的（仓库里的路径都会写）",
+    },
+  },
+  Project: {
+    flowLine: {
+      写入方: ["src/lib/enterprise/flow-line.ts"],
+      说明: "流转线（迁移 157，32G）：内贸 / 外贸，市场分配那一刻按方向写、销售 / 市场新增按新增人事业部写、管理手动指定按接收人事业部改；超时转、公海领取不改（规则见 flow-line-core.ts）；超时转只在这条线里转",
+      仓库外: "老数据由一次性定线脚本回填（r20-按线定线）",
+    },
+    assignMode: {
+      写入方: ["src/lib/project/proj-fields.ts", "src/lib/enterprise/market-transfer.ts"],
+      说明: "新建线索 / 项目时选的分配方式，建的那一刻记下，之后不改（11-01 会议 §3，lib/project/after-create-assign.ts）；市场转销售带走的线索补写。" +
+        "线索转化（project/from-lead.ts 按建给谁）、导入建项目（enterprise-import/apply.ts 导入分配方式，按原表那一行）也经 proj-fields.ts 新项目默认值 写（11-17 复盘第 5 类补上）",
+      漏写: "仓库里的建项目路径都写了；仓库外的潜客培育补数脚本（fill-nurture.mjs，按 nurture.ts 约定）建的项目不写，补写之前的存量也没回填：11-17 补数前正式库 6,799 个项目里只有 124 个有值",
+    },
+    sourceLeadId: {
+      写入方: ["src/lib/project/from-lead.ts"],
+      说明: "线索转项目时系统记下是哪条线索来的，之后不改",
+    },
+    source: {
+      写入方: [],
+      说明: "项目来源（迁移 151）：「历史沟通分析」= history-analysis（lib/project/system-created.ts 历史分析来源），建好不改；项目详情只读显示「数据来源：历史分析」标签",
+      仓库外: "只有一次性回填脚本写（客户目录里的脚本直接写库，照 system-created.ts 的回填约定），仓库里的建项目路径都不写；空 = 系统里建的",
+    },
+    repeatOfCustomerId: {
+      写入方: ["src/lib/enterprise/dedupe-claim.ts"],
+      说明: "老客户重复咨询的原始客户（迁移 163，客户 E-218）：出口 C、查重领取建带「老客户重复咨询」标记的线索时系统写撞上的那位客户，之后不改、没有编辑入口；详情只读显示原始客户编号，检索 / 统计读它不读名字",
+    },
+    repeatSeq: {
+      写入方: ["src/lib/enterprise/dedupe-claim.ts"],
+      说明: "这位客户的第几次重复咨询（迁移 163）：只有出口 C 建时系统按已有非空最大号 + 1 写（含回收站、已结束的），查重领取建的写空、不占号；(原始客户, 序号) 唯一；项目名第 2 次起的「-2」「-3」按它取，之后不改",
+    },
+    importBatch: {
+      写入方: [],
+      说明: "回填批次号（迁移 151）：同一次回填同一个值，按批核对、撤回用，界面不改",
+      仓库外: "同 source：只有一次性回填脚本写，仓库里没有写入方",
+    },
+  },
+  FollowUp: {
+    afterSale: {
+      写入方: ["src/lib/project/db.ts", "src/app/(app)/customers/[id]/actions.ts"],
+      说明: "售后回访（迁移 172，客户 E-282 / E-283）：挂在交付结清的项目上记的沟通，记的那一刻系统打上（项目页 记项目沟通、客户页 saveFollowUp），之后不改、不给手改；项目撤回交付结清了也留着",
+    },
+  },
+  FollowPlan: {
+    afterSaleProjectId: {
+      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",
+    },
+    projectId: {
+      写入方: ["src/lib/project/mql.ts"],
+      说明: "培育计划是哪个项目判的（迁移 179，客户 E-396）：判 MQL 不合格系统建计划时写，之后不改；项目离开潜客培育时按它找要撤的计划，不建外键，旧计划为空不动",
+    },
+    autoBy: {
+      写入方: ["src/lib/project/mql.ts"],
+      说明: "自动建的来源标记（迁移 180，客户 E-396）：判 MQL 不合格建的写 mql-nurture，人手加的为空；只有它 + projectId 对得上的计划才会随项目离开潜客培育被撤",
+    },
+  },
+  EntLeadAssign: {
+    way: {
+      写入方: ["src/app/(app)/leads/assign-actions.ts"],
+      说明: "分配方式（字典「分配方式」当时的叫法），按谁点的系统记：手动分=指定分配，自动分=自动分配，不让人填",
+    },
+  },
+};
+
+/** 系统事实里「仓库里没有任何写入方」的字段，钉死在这里：多一个（新加的系统事实没人写）或少一个（补上了写入方）都要来改这里 */
+const 系统事实无写入方 = ["Project.importBatch", "Project.source"];
+
+/** 名字一看就是系统事实的字段（分配方式、导入批次），不管在哪个模型，都得进 系统事实 */
+const 像系统事实 = /^(assignWay|assignMode|importBatch)$/;
+
+/** 粗查：这个文件里有没有写这个字段（`字段: 值` 或 `.字段 = 值`；`字段: true` 是 select，不算） */
+function 写了(文件: string, 字段: string): boolean {
+  const t = fs.readFileSync(path.resolve(__dirname, "..", 文件), "utf8");
+  return new RegExp(`\\b${字段}\\s*:\\s*(?!true\\b)[^\\s,}]|\\.${字段}\\s*=(?!=)`).test(t);
+}
 
 /** 已知缺口：有字段、没写入路径。留在这里是为了让它一直显眼 */
 /** 已知缺口：有字段、没写入路径。留在这里是为了让它一直显眼。
@@ -578,6 +780,14 @@ const 已知缺口: Record<string, Record<string, string>> = {
   ProjectMember: { inviteStatus: "1a 拉人一律写 JOINED；用户能动它要等 1b 进组邀请（团队版会话）" },
   // 企业版组织架构（2026-10-24）：这一步只有表和 helper，设置里的「组织架构」页在下一个 PR，到时挪进 可写
   EntDept: { name: "设置里的组织架构页在下一个 PR 才有写入口", parentId: "设置里的组织架构页在下一个 PR 才有写入口", sort: "设置里的组织架构页在下一个 PR 才有写入口" },
+  // 企业版录音点评（2026-11-22，迁移 162）：表在 PR2 一次建全（迁移只加表），这几列等后面的 PR 才写
+  EntCoachRecording: {
+    durationMs: "PR4 转写前服务端用 ffprobe 算（不信客户端）", sampleRate: "PR4 转写前服务端用 ffprobe 读出来，定用哪个引擎", interrupts: "PR3 按住说话 / 点按录音被打断时系统写",
+    transcript: "PR4 腾讯云转写回来的全文，系统写", segments: "PR4 腾讯云转写回来的分段，系统写", speakers: "PR4 腾讯云转写认出的说话人数，系统写",
+    engine: "PR4 提交转写时系统写用的哪个引擎", asrTaskId: "PR4 提交转写时系统写腾讯云任务号", asrSubmittedAt: "PR4 提交转写时系统写提交时刻",
+    draftTitle: "PR5 AI 整理出的主题、确认框里改过的也存这里", draftBody: "PR5 AI 整理出的要点、确认框里改过的也存这里", error: "PR4 / PR5 转写或整理失败时系统写给人看的原因",
+    topicId: "PR5 确认发出时系统写对应的主题", remindedAt: "PR6 草稿到期前一天提醒时系统写", audioPurgedAt: "PR6 录音 180 天到期删音频时系统写",
+  },
   EntMember: {
     userId: "设置里的组织架构页在下一个 PR 才有写入口", deptId: "设置里的组织架构页在下一个 PR 才有写入口", bizRole: "设置里的组织架构页在下一个 PR 才有写入口",
     line: "设置里的组织架构页在下一个 PR 才有写入口", managerId: "设置里的组织架构页在下一个 PR 才有写入口", dottedManagerId: "设置里的组织架构页在下一个 PR 才有写入口",
@@ -592,7 +802,7 @@ describe("每个模型的每个字段都有归属", () => {
     if (不审.has(model)) continue;
     it(`${model}：${fields.length} 个字段都能改，或者说清为什么不能`, () => {
       const 没归类 = fields.filter(
-        (f) => !可写[model]?.includes(f) && !派生[model]?.[f] && !已知缺口[model]?.[f],
+        (f) => !可写[model]?.includes(f) && !派生[model]?.[f] && !系统事实[model]?.[f] && !已知缺口[model]?.[f],
       );
       expect(没归类, `${model} 里这些字段既不能改、也没说明为什么：${没归类.join("、")}`).toEqual([]);
     });
@@ -604,6 +814,48 @@ describe("每个模型的每个字段都有归属", () => {
       const 多出 = fields.filter((f) => !全部[model]?.includes(f));
       expect(多出, `${model} 的可写清单里有 schema 没有的字段：${多出.join("、")}`).toEqual([]);
     }
+  });
+
+  it("系统事实：每个字段都在 schema 里，不和 派生 重复列", () => {
+    const 全部 = 标量字段();
+    for (const [model, fs_] of Object.entries(系统事实)) {
+      for (const f of Object.keys(fs_)) {
+        expect(全部[model]?.includes(f), `系统事实里的 ${model}.${f} schema 里没有`).toBe(true);
+        expect(派生[model]?.[f], `${model}.${f} 同时列在 派生 和 系统事实 里，留一处（系统事实）`).toBeUndefined();
+      }
+    }
+  });
+
+  it("系统事实：列出的写入方文件都在、而且还在写这个字段", () => {
+    const 不对: string[] = [];
+    for (const [model, fs_] of Object.entries(系统事实)) {
+      for (const [f, 项] of Object.entries(fs_)) {
+        expect(项.说明.length, `${model}.${f} 没写说明`).toBeGreaterThan(10);
+        for (const 文件 of 项.写入方) {
+          if (!fs.existsSync(path.resolve(__dirname, "..", 文件))) 不对.push(`${model}.${f}：${文件} 不存在`);
+          else if (!写了(文件, f)) 不对.push(`${model}.${f}：${文件} 里找不到写它的地方`);
+        }
+      }
+    }
+    expect(不对, `系统事实的写入方对不上（文件搬了 / 不再写了就改清单，真没人写了就是缺口）：\n${不对.join("\n")}`).toEqual([]);
+  });
+
+  it("系统事实：没有任何写入方的字段单独报出来，清单钉死（新加的没人写 / 补上了写入方都要来改）", () => {
+    const 没写入方 = Object.entries(系统事实)
+      .flatMap(([model, fs_]) => Object.entries(fs_).filter(([, 项]) => 项.写入方.length === 0).map(([f]) => `${model}.${f}`))
+      .sort();
+    for (const k of 没写入方) {
+      const [model, f] = k.split(".");
+      expect((系统事实[model][f].仓库外 ?? "").length, `${k} 没有任何写入方，也没写现在是谁在写（仓库外）`).toBeGreaterThan(10);
+    }
+    expect(没写入方, `这些系统事实字段仓库里没有任何写入方：${没写入方.join("、")}`).toEqual(系统事实无写入方);
+  });
+
+  it("名字像系统事实的字段（分配方式 / 导入批次）都进了 系统事实，不能只算「可写」或「派生」就放过", () => {
+    const 漏 = Object.entries(标量字段())
+      .filter(([model]) => !不审.has(model))
+      .flatMap(([model, fields]) => fields.filter((f) => 像系统事实.test(f) && !系统事实[model]?.[f]).map((f) => `${model}.${f}`));
+    expect(漏, `这些字段记的是「怎么发生的」，要列系统写入方：${漏.join("、")}`).toEqual([]);
   });
 
   it("已知缺口是要还的债：每条都要有说明", () => {

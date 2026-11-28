@@ -22,10 +22,12 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "../auth";
 import { prisma } from "../prisma";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 不挂项目也能存 } from "@/lib/project/follow-needs-project";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 选通道 } from "./channel";
 import { 认背调状态 } from "./state";
-import { 报告文本, 背调标题, 背调标题前缀 } from "./report";
+import { 报告文本, 背调标题 } from "./report";
+import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
@@ -69,14 +71,15 @@ export async function 存背调到客户(customerId: string, 状态原始: unkno
     revalidatePath(`/customers/${customerId}`);
     return { ok: true, id: customerId, 存成: "背调" };
   }
-  const r = await saveFollowUp({
+  // 背调结果存档不是和客户的沟通：客户定了仍可只挂客户（11-17 沟通必须挂项目的例外，lib/project/follow-needs-project.ts）
+  const r = await 不挂项目也能存(() => saveFollowUp({
     customerId,
     type: "OTHER",
     title: 背调标题(s).slice(0, 120),
     content: 报告文本(s),
     status: "已完成",
     occurredAt: new Date().toISOString(),
-  });
+  }));
   if (!r.ok) return { ok: false, error: r.error };
   revalidatePath(`/customers/${customerId}`);
   return { ok: true, id: customerId };
@@ -102,6 +105,10 @@ export async function 新建客户并存背调(
   const 国家 = (input.country ?? s.fields.country?.value ?? "").split(/[·,，、/]/)[0].trim();
   // 企业版客户业务线必填（M-必填-13）：这里没有这一格，同首页建档卡——跟我自己的内贸 / 外贸，我没设线就「暂不分配」，要改到客户编辑里改
   const 我的线 = 企业版() ? (await prisma.entMember.findUnique({ where: { userId: me.id }, select: { line: true } }))?.line : undefined;
+  /*
+    E-260（客户「客户没有电话这一说法」）只管电话：电话照旧交给 saveCustomer（企业版新建时落到主联系人），
+    邮箱照旧写客户档案（审查 13：原来跟着把邮箱也挪去主联系人，超出需求，撤回）
+  */
   const 建 = await saveCustomer({
     ...(企业版() ? { 企业资料: { bizLine: 是业务线(我的线) ? 我的线 : "暂不分配" } } : {}),
     name: (input.name || s.目标.name).trim(),
@@ -132,14 +139,9 @@ export async function 找同名客户(name: string): Promise<{ id: string; name:
   return prisma.customer.findMany({ where: { name: { contains: 词 } }, select: { id: true, name: true }, take: 5, orderBy: { updatedAt: "desc" } });
 }
 
-export async function 最近背调(customerId: string): Promise<{ id: string; title: string; content: string; at: string } | null> {
+export async function 最近背调(customerId: string): Promise<最近背调结果> {
   await requireUser();
-  const f = await prisma.followUp.findFirst({
-    where: { customerId, type: "OTHER", title: { startsWith: 背调标题前缀 } },
-    orderBy: { occurredAt: "desc" },
-    select: { id: true, title: true, content: true, occurredAt: true },
-  });
-  return f ? { id: f.id, title: f.title, content: f.content, at: f.occurredAt.toISOString() } : null;
+  return 读最近背调(customerId);
 }
 
 /**

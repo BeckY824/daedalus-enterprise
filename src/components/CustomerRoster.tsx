@@ -2,23 +2,27 @@
 import { dayjs } from "@/lib/utils";
 import Shortcut from "./Shortcut";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useNavGo } from "@/lib/nav-pending";
+import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
-import { SearchOutlined, TableOutlined } from "@ant-design/icons";
+import { CloseOutlined, SearchOutlined, TableOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUS_COLOR } from "@/lib/constants";
 import { 名单分组, 客户状态分组, 未填写组 } from "@/lib/roster-groups";
 import { 客户状态色 } from "@/lib/enterprise/cust-status-color";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel } from "@/lib/business-config";
-import { 开名单, 关名单, 登记换一位 } from "@/lib/roster";
+import { 开名单, 关名单, 登记换一位, useNarrow, DockOpenContext, DOCK_W } from "@/lib/roster";
 import { 名单回车去处 } from "@/lib/cmdk";
 import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
 import PaneToggle from "@/components/PaneToggle";
 import { useLocalPref } from "@/lib/local-pref";
+import { 名单底句 } from "@/lib/enterprise/customer-scope";
 import { RowLink } from "@/components/ui";
+import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
 
 export type CustomerRosterData = {
   total: number;
@@ -43,6 +47,8 @@ export type CustomerRosterData = {
    * 不给就照旧从 rows 里筛 mine
    */
   mineRows?: CustomerRosterData["rows"];
+  /** 「我的」一共几位（= 客户页「范围：我负责的」那个数，企业版给）：停在「我的」时底下那句写它、链到 /customers?scope=mine */
+  mineTotal?: number;
   /**
    * 企业版：按客户状态分组（10-29）。顺序 = 字典里启用的几项按字典排，颜色按字典项给（lib/enterprise/cust-status-color.ts）。
    * 别的版本不给，照旧按跟进状态分
@@ -68,18 +74,28 @@ function 搜名单(xs: CustomerRosterData["rows"], q: string) {
  *
  * 只装最近 50 位；搜索和状态筛选在这 50 位里做，要翻全量按回车去表格。
  */
-export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
+/**
+ * 默认页签：企业版里销售（没有管理范围）默认「我的」，和客户页「范围」默认「我负责的」对齐（客户 11-18 第 12 题）；不给 = 「全部」
+ */
+export default function CustomerRoster({ data: 服务端给的, 默认页签 = "全部" }: { data: CustomerRosterData; 默认页签?: "全部" | "我的" }) {
   const b = useBusiness();
-  const router = useRouter();
+  /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
+  const 去页 = useNavGo();
   const pathname = usePathname();
   const [q, setQ] = useState("");
   // 窗口太窄、或者人自己点了收起：名单收成抽屉（lib/middle-pane.ts）
   const 中栏 = useMiddlePane("roster");
   const 抽屉里 = !中栏.露着;
   const 抽屉开着 = 中栏.抽屉开着;
+  /* 设计语言 D2 · M2-c（K8）：手机（≤767，AppShell 小屏）上名单从底部弹出（底部抽屉），顶上一道把手、右上 ×，往下一拉就关 */
+  const 手机 = useNarrow("(max-width: 767px)");
+  const 底部抽屉 = 抽屉里 && 手机;
+  const 拉 = useRef<number | null>(null);
   usePaneShortcut(中栏.切换);
   const 搜索框 = useRef<HTMLInputElement>(null);
   const activeId = pathname.startsWith("/customers/") ? pathname.split("/")[2] : "";
+  // 名单在 layout 里、换人不重查：切回标签页、隔了 60 秒以上又换了一位时后台换新（lib/roster-refresh.ts）
+  const data = useFreshRoster(服务端给的, "/api/roster/customers", activeId);
 
   const rows = useMemo(() => 搜名单(data.rows, q), [data.rows, q]);
   const 我的rows = useMemo(() => (data.mineRows ? 搜名单(data.mineRows, q) : null), [data.mineRows, q]);
@@ -95,7 +111,7 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
     桌面端就你一个人，「全部」和「我的」是同一张单子，摆两个一样的页签是让人找不同。
     「本周要跟」= 计划排在七天之内的，已经过期没做的也算（那更该跟）。
   */
-  const [页签, set页签] = useState<"全部" | "我的" | "本周">("全部");
+  const [页签, set页签] = useState<"全部" | "我的" | "本周">(默认页签);
   const 有别人的 = data.rows.some((r) => r.mine === false);
   const 七天后 = dayjs().add(7, "day").endOf("day");
   const 当前页签 = 页签 === "我的" && !有别人的 ? "全部" : 页签;
@@ -110,6 +126,15 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, 我的rows, 当前页签],
   );
+  /* 设计语言 D2 · M2-a / 规范 M2-7：「这里只有最近 50 位…」只在「全部」「我的」写（我的那句是 11-18 第 12 题对齐的数）；
+     「本周要跟」是在这 50 位里再筛，写「本周要跟就这 N 位」。名单没摆全（客户多于 50 位）时如实说是「最近 50 位里」的 */
+  const 本周句 =
+    当前页签 === "本周" && !q.trim() && 页签里.length > 0
+      ? data.total > data.rows.length
+        ? `最近 ${data.rows.length} 位里本周要跟的有 ${页签里.length} 位`
+        : `本周要跟就这 ${页签里.length} 位`
+      : null;
+  const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length });
   const 分组 = !q.trim();
   // 分组规则在 lib/roster-groups.ts：预设外的单独成组、空串归「未填写」，一个人都不能消失（2026-10-04 L-072）
   const 按客户状态 = data.客户状态 ?? null;
@@ -135,10 +160,10 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
     [抽屉里],
   );
 
-  // 抽屉一打开就把光标放进搜索框——打开它就是为了找人
+  // 抽屉一打开就把光标放进搜索框——打开它就是为了找人。手机底部抽屉不抢：一聚焦键盘弹起来，半张名单被盖住
   useEffect(() => {
-    if (抽屉开着) setTimeout(() => 搜索框.current?.focus(), 80);
-  }, [抽屉开着]);
+    if (抽屉开着 && !手机) setTimeout(() => 搜索框.current?.focus(), 80);
+  }, [抽屉开着, 手机]);
 
   /**
    * 一行三层（照毛玻璃原型）：从哪儿来 · 时间 / 名字 / 最近一句 · 圆点。
@@ -166,18 +191,28 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
           {initial(r.name)}
         </span>
         <span className="roster-m">
-          <span className="roster-l0">
-            <span className="roster-src" title={r.source ?? undefined}>
-              {带状态 && (
-                <Tag color={状态色(行状态(r))} style={{ margin: "0 6px 0 0", fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>
-                  {状态名(行状态(r))}
-                </Tag>
-              )}
-              {r.source ?? ""}
+          {/* 设计语言 D2 · M2-a：没有来源（也不挂状态标签）时第一行是空的，时间并到名字那一行，不留一条空行 */}
+          {带状态 || r.source ? (
+            <>
+              <span className="roster-l0">
+                <span className="roster-src" title={r.source ?? undefined}>
+                  {带状态 && (
+                    <Tag color={状态色(行状态(r))} style={{ margin: "0 6px 0 0", fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>
+                      {状态名(行状态(r))}
+                    </Tag>
+                  )}
+                  {r.source ?? ""}
+                </span>
+                <span className="roster-t">{r.lastFollowAt ? smartTime(r.lastFollowAt) : ""}</span>
+              </span>
+              <span className="roster-n">{r.name}</span>
+            </>
+          ) : (
+            <span className="roster-l1">
+              <span className="roster-n">{r.name}</span>
+              <span className="roster-t">{r.lastFollowAt ? smartTime(r.lastFollowAt) : ""}</span>
             </span>
-            <span className="roster-t">{r.lastFollowAt ? smartTime(r.lastFollowAt) : ""}</span>
-          </span>
-          <span className="roster-n">{r.name}</span>
+          )}
           <span className="roster-l2">
             {/* 名字一行、放不下省略号，悬停看全（11-04）；最近一句是辅助，最多两行 */}
             <span className="roster-note" title={r.lastNote ?? undefined}>{r.lastNote ?? `还没跟进 · ${r.ownerName}`}</span>
@@ -188,18 +223,44 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
     );
   };
 
+  const 页头 = (
+    <div className="pane-h">
+      <span className="pane-t">
+        {b.customer}
+        <span className="pane-n">{data.total}</span>
+      </span>
+      <Link href="/customers" className="pane-ib" aria-label={`${b.customer}表格`} title="表格视图">
+        <TableOutlined />
+      </Link>
+      {底部抽屉 ? (
+        <button type="button" className="pane-ib sheet-x" aria-label={`关闭${b.customer}名单`} onClick={关名单}>
+          <CloseOutlined />
+        </button>
+      ) : (
+        <PaneToggle 栏="roster" 位置="中栏" />
+      )}
+    </div>
+  );
   const 内容 = (
     <>
-      <div className="pane-h">
-        <span className="pane-t">
-          {b.customer}
-          <span className="pane-n">{data.total}</span>
-        </span>
-        <Link href="/customers" className="pane-ib" aria-label={`${b.customer}表格`} title="表格视图">
-          <TableOutlined />
-        </Link>
-        <PaneToggle 栏="roster" 位置="中栏" />
-      </div>
+      {底部抽屉 ? (
+        /* 把手 + 页头这一截往下拉 60px 以上松手就关（名单本身照常上下滑，不抢它的手势） */
+        <div
+          className="sheet-top"
+          onTouchStart={(e) => (拉.current = e.touches[0]?.clientY ?? null)}
+          onTouchEnd={(e) => {
+            const 起 = 拉.current;
+            拉.current = null;
+            const 落 = e.changedTouches[0]?.clientY;
+            if (起 != null && 落 != null && 落 - 起 > 60) 关名单();
+          }}
+        >
+          <div className="sheet-grab" aria-hidden="true" />
+          {页头}
+        </div>
+      ) : (
+        页头
+      )}
       <div className="roster-tabs" role="tablist" aria-label={`${b.customer}名单`}>
         {(有别人的 ? (["全部", "我的", "本周"] as const) : (["全部", "本周"] as const)).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={当前页签 === t} className={`roster-tab${当前页签 === t ? " on" : ""}`} onClick={() => set页签(t)}>
@@ -222,14 +283,15 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
             if (!去) return;
             e.preventDefault();
             if (抽屉开着) 关名单();
-            router.push(去);
+            去页.push(去);
           }}
         />
         <kbd className="pane-kbd"><Shortcut>⌘K</Shortcut></kbd>
       </div>
       {/* 原来这里有一排状态筛选（全部 / 待跟进 / 跟进中…）。分组以后它和组头说的是同一件事，
           想只看一种就把别的组收起来——同一个功能摆两套入口是在让人选一个不存在的区别（2026-10-02） */}
-      <div className="pane-rows">
+      {/* dt.roster：换页签时整片名单淡出淡入（key 换了重挂一次，动画只用令牌；减弱动效时不动） */}
+      <div className="pane-rows roster-swap" key={当前页签} data-tab={当前页签}>
         {页签里.length === 0 && (
           <div className="pane-empty">
             {q
@@ -257,14 +319,31 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
               );
             })
           : 页签里.map((r) => 一行(r, true))}
-        {data.total > data.rows.length && (
-          <Link href="/customers" className="pane-more">
-            这里只有最近 {data.rows.length} 位，全部 {data.total} 位在表格里 ›
+        {/* 底下那句：数 = 点过去表格里的数（lib/enterprise/customer-scope.ts 名单底句；销售落在「我负责的」） */}
+        {本周句 && <div className="pane-more">{本周句}</div>}
+        {底句 && (
+          <Link href={底句.href} className="pane-more">
+            这里只有最近 {底句.条} 位，{底句.名} {底句.总} 位在表格里 ›
           </Link>
         )}
       </div>
     </>
   );
+
+  if (底部抽屉) {
+    return (
+      <Drawer
+        placement="bottom"
+        open={抽屉开着}
+        onClose={关名单}
+        closable={false}
+        styles={{ wrapper: { height: "min(85dvh, 720px)" }, body: { padding: 0, display: "flex", flexDirection: "column" } }}
+        rootClassName="pane-drawer pane-sheet"
+      >
+        {内容}
+      </Drawer>
+    );
+  }
 
   if (抽屉里) {
     return (
@@ -282,5 +361,97 @@ export default function CustomerRoster({ data }: { data: CustomerRosterData }) {
     );
   }
 
-  return <aside className="pane pane-roster">{内容}</aside>;
+  return (
+    <aside className="pane pane-roster pane-roster-cust">
+      {内容}
+      <RosterResizer />
+    </aside>
+  );
+}
+
+/* 名单还在路上时中栏摆的骨架挪到 components/RosterSkeleton.tsx（审查补：骨架被壳里的 SlotSkeleton 带进每页首屏包，不能连着名单的 Drawer、dayjs 一起带） */
+
+/** 服务端没有 layout 阶段，退回 useEffect（只为不报警告；宽度首帧前已由 外观预设脚本 挂好） */
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * 名单右边缘的拖条（11-12 用户「这一栏要可调节宽度」）：悬停出一道细高亮线、光标 col-resize；
+ * 拖动实时改 <html> 上的 --roster-cust-w，松手存 localStorage；双击回默认；
+ * 键盘：聚焦后左右键每次 16px、Home / End 到最窄 / 最宽。最宽随窗口收紧（lib/roster-width.ts 名单可到）。
+ * 用 pointer capture：拖出名单、拖过卡片 / iframe 也收得到松手；拖的时候整页不选字。名单收成抽屉时不摆它
+ */
+function RosterResizer() {
+  const [宽, set宽] = useState(名单默认宽);
+  const [上限, set上限] = useState(420);
+  const 拖 = useRef<{ x: number; w: number; id: number } | null>(null);
+  const 挂 = (w: number) => document.documentElement.style.setProperty(名单宽变量, `${w}px`);
+  // 右边 AI 面板开着时正文少了 DOCK_W：上限一起扣掉（CSS .shell-dock-open 下的 max-width 同样收紧）
+  const 面板开着 = useContext(DockOpenContext);
+  const 量上限 = () => 名单可到(window.innerWidth - (面板开着 ? DOCK_W : 0), document.querySelector(".rail")?.getBoundingClientRect().width ?? 0);
+  // 拖到一半名单被卸掉（切页、收成抽屉）：别把整页的 col-resize 光标、禁选字留在 <html> 上
+  useEffect(() => () => document.documentElement.classList.remove("roster-resizing"), []);
+  useIsoLayoutEffect(() => {
+    const 量 = () => {
+      const 顶 = 量上限();
+      set上限(顶);
+      const w = 夹名单宽(读名单宽(), 顶);
+      set宽(w);
+      挂(w);
+    };
+    量();
+    window.addEventListener("resize", 量);
+    return () => window.removeEventListener("resize", 量);
+    // 量上限 读的是这一轮的 面板开着；面板开合时重量一次
+  }, [面板开着]);
+  const 定 = (w: number, 存 = true) => {
+    const v = 夹名单宽(w, 上限);
+    set宽(v);
+    挂(v);
+    if (存) 存名单宽(v);
+  };
+  const 按下 = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    拖.current = { x: e.clientX, w: 宽, id: e.pointerId };
+    document.documentElement.classList.add("roster-resizing");
+  };
+  const 移 = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = 拖.current;
+    if (!d || d.id !== e.pointerId) return;
+    定(d.w + e.clientX - d.x, false);
+  };
+  const 松 = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = 拖.current;
+    if (!d || d.id !== e.pointerId) return;
+    拖.current = null;
+    document.documentElement.classList.remove("roster-resizing");
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    定(d.w + e.clientX - d.x);
+  };
+  const 键 = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const 到 = e.key === "ArrowLeft" ? 宽 - 16 : e.key === "ArrowRight" ? 宽 + 16 : e.key === "Home" ? 名单最窄 : e.key === "End" ? 上限 : null;
+    if (到 == null) return;
+    e.preventDefault();
+    定(到);
+  };
+  return (
+    <div
+      className="pane-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整客户名单宽度"
+      title="拖动调整宽度，双击恢复默认"
+      aria-valuenow={宽}
+      aria-valuemin={名单最窄}
+      aria-valuemax={上限}
+      tabIndex={0}
+      onPointerDown={按下}
+      onPointerMove={移}
+      onPointerUp={松}
+      onPointerCancel={松}
+      onDoubleClick={() => 定(名单默认宽)}
+      onKeyDown={键}
+    />
+  );
 }

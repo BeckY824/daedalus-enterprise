@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
+import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPending";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -11,37 +13,48 @@ import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { llmEnabled } from "@/lib/llm";
-import { 客户筛选条件, 客户行字段, 成客户行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行 } from "./query";
+import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
+import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
 import { 号码藏着 } from "@/lib/search-keyword";
 import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
+import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围 } from "@/lib/enterprise/permissions";
+import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
-import { 页面可选项, 页面字典, 页面客户释义 } from "@/lib/enterprise/dict";
+import { 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
+import { 客户来源筛选项 } from "@/lib/enterprise/customer-source-filter";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 能导入导出, 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 删除挡 } from "@/lib/enterprise/soft-delete";
 import { 客户项目概况们 } from "@/lib/project/customer-list-projects";
+import { 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
+import { 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
+import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 客户页看板条件 } from "./board-query";
+import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目列表行们 } from "@/lib/enterprise/project-only-list-rows";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
-import { 读市场身份 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
+import { 批量可自动分配 } from "@/lib/enterprise/cust-auto-assign";
+import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +90,8 @@ type SP = Promise<{
   node?: string;
   /** 「全部回收状态」（客户三态开着才认，P-界面-19 ①）：沉睡 / 待回收 / 暂缓回收中 / 不计时 */
   triState?: string;
+  /** 「超过 N 天没跟进」（员工反馈 1I，11-16）：正整数天数，口径见 query.ts 久未跟进条件 */
+  idleDays?: string;
   page?: string;
   pageSize?: string;
   sort?: string;
@@ -107,6 +122,8 @@ type SP = Promise<{
   /** 市场角色被挡在项目详情外转来的（P-界面-11）：q 搜项目名、hl 高亮那一行，落在「我分出去的」视图 */
   q?: string;
   hl?: string;
+  /** 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine / joined / visible；不给 = 按角色默认 */
+  scope?: string;
 }>;
 
 /** 客户页记的「列表 / 看板」（cookie）；不在请求里（测试直接调页面函数）读不到 = 没记 */
@@ -125,13 +142,13 @@ async function 记的看法(): Promise<string | undefined> {
  */
 async function 看板体(me: SessionUser, sp: Awaited<SP>) {
   // 条件和列底「再看」同一份（board-query.ts）；sort 给看板每列的序、临时切成的项目列表排表头用（客户的排序在看板视图里不起作用）
-  const { 项目, 客户 } = await 客户页看板条件(sp);
-  return 项目页(me, 项目, { 客户 });
+  const { 项目, 客户, 仅项目客户 } = await 客户页看板条件(sp);
+  return 项目页(me, 项目, { 客户, 仅项目客户 });
 }
 
 export default async function CustomersPage({ searchParams }: { searchParams: SP }) {
   const me = await requireUser();
-  const sp = await searchParams;
+  let sp = await searchParams;
   // 开了「N 天没跟进自动放进公海」的话，一天扫一次；扫出来的这一页就能看到。业务配置和它互不相干，一起读
   const [, b] = await Promise.all([自动掉公海(me), getBusiness()]);
 
@@ -140,8 +157,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     return Number.isSafeInteger(n) && n > 0 ? n : fallback;
   };
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
-  // 首页「开始」卡的 ?new=1：项目模式开着时新建走建档向导（企业版在本页弹「新增客户」向导框，U-新建-01）
-  if (b.projectMode && sp.new === "1" && !企业版()) redirect("/projects/new");
   // 企业版项目模式：公海统一在 /pool（P7），老链接 ?pool=1 转过去，关键词带上
   if (企业版() && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
   const sort = sp.sort === "amount-asc" || sp.sort === "amount-desc" ? sp.sort : "";
@@ -149,6 +164,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 等级排序 = sp.sort === "level-asc" || sp.sort === "level-desc" ? sp.sort : "";
   /** 按创建时间排（11-11）：默认就是新的在前，点表头可以换成旧的在前；不给 = 默认 */
   const 创建排序 = sp.sort === "created-asc" || sp.sort === "created-desc" ? sp.sort : "";
+  /**
+   * 按最近跟进排（员工反馈 1I，11-16，提醒的临时替代）：follow-asc = 最久没跟进的在前，从没跟进过的排最前（其中建档早的在前）；
+   * follow-desc 反过来、从没跟进过的在最后。lastFollowAt 没有索引（迁移 138 试过、会把「我的」那几句带歪，没留）：
+   * 只在点了这个排序时整段排一次，默认的按建档时间翻页不受影响
+   */
+  const 跟进排序 = sp.sort === "follow-asc" || sp.sort === "follow-desc" ? sp.sort : "";
   const sortCurrency = 规整币种(sp.sortCurrency, b.currency);
   /*
     市场成员、市场管理（X-107，用户 11-12「按第 1 种做」）：左栏只有「客户」，客户页给他们的就是原来项目页给他们的那套只读视图
@@ -156,13 +177,28 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     同一个 项目页 画法，地址落在 /customers。新建客户、导入、子集这几个客户页自己的入口照旧画客户页
   */
   const 市场角色 = 企业版() && b.projectMode && !!(await 读市场身份(me.id));
-  if (市场角色 && !sp.new && !sp.import && !在看子集(sp)) {
-    // 两个视图（用户 11-12「按第 1 种做」）：列表 = 原来的客户列表；看板 = 我分出去的。记了哪个进哪个，没记过进我分出去的；带 hl（被挡转来的）一律进我分出去的
+  // 按部门认的市场成员、没有市场角色（P-看-17，用户 11-24；X-165 扩到不论兼什么业务角色）：市场视角不认他，客户页照他业务角色那套；只有被挡在项目详情外转来的（带 hl，
+  // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
+  const 被挡转来 = 企业版() && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
+  if ((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) {
+    // 两个视图（用户 11-12「按第 1 种做」）：列表 = 原来的客户列表；看板 = 我分出去的。记了哪个进哪个，没记过进我分出去的；带 hl（被挡转来的）一律进我分出去的。
+    // 地址上写明了「范围」（客户详情左侧名单「我负责的 N 位在表格里 ›」= ?scope=mine，P-界面-51）：要的是客户列表的那一项，记着看板也进列表——
+    // 我分出去的那套不认 scope，原来落过去列的是全部成员的、一搜 scope 也丢了（3703 实操 11-21）。从列表切回「我分出去的」时 scope 去掉（CustomersView）
     const 记 = await 记的看法();
-    if (sp.hl || 记 === "board" || 记 === undefined) {
-      return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true });
+    if (sp.hl || (!是客户范围(sp.scope) && (记 === "board" || 记 === undefined))) {
+      // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
+      return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
     }
   }
+
+  /*
+    「范围」（客户 11-18 第 12 题）：我负责的 / 我参与的 / 我可见的（只给有管理范围的）。销售默认我负责的（列表总数 = 设置里他的客户数），
+    有管理范围的默认我可见的；补好的值写回 sp，列表、看板、导出（filters.scope）都按它。子集（导入这一批、本月新增、直接推荐）不按范围筛
+  */
+  const 范围组织 = 企业版() && b.projectMode ? await 权限组织() : null;
+  const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
+  const 范围 = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
+  sp = { ...sp, scope: 范围 };
 
   /*
     带关键词、只筛本表等值的（最常见的「搜一下」）：总数、页码和这一页的 id 一条 SQL 出（P2，query.ts 关键词分页）。
@@ -174,7 +210,43 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 页签数P = 子集 ? Promise.resolve(null) : 客户页签数();
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
-  const 快 = sort || 等级排序 || 创建排序 ? null : await 关键词分页(sp, 正整数(sp.page, 1), pageSize);
+  const 企 = 企业版();
+  /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */
+  const 按项目 = 企 && b.projectMode;
+  /*
+    「看板」视图（11-12 客户详情合并第 3 批，构想页 C17 / C18）：页头、筛选行和客户列表一样，表格换成按节点分列的项目看板
+    （和项目页同一份取数和画法，projects/board-page.tsx）。记在 cookie（lib/customers-view-pref.ts），服务端据此只取一边：
+    看板视图不取这一页客户行和两列，列表视图不取看板。子集（导入这一批、本月新增、直接推荐）里照旧是列表。
+    11-26 提速：判定和看板那份挪到总数之前起，和下面的关键词分页 / 数总数一起跑（原来等总数、公海兜底都完了才起）。
+    看板视图里总数照样要：页头「导出」悬停写「导出 N 位」、空库判定（CustomersView 空库）都用 total，所以总数那条不省
+  */
+  // 市场角色的看板是上面那套（我分出去的），走到这里的市场角色都是列表
+  const 看板视图 = 按项目 && !子集 && !市场角色 && (await 记的看法()) === "board";
+  const 看板P = 看板视图 ? 看板体(me, sp) : null;
+  看板P?.catch(() => {});
+  // 这两样和总数互不相干，先起（原来总数、公海兜底之后才一个个 await）；出错照样在下面 await 时抛
+  const 号码藏着P = 号码藏着();
+  号码藏着P.catch(() => {});
+  const 删权限orgP = 企 ? 权限组织() : Promise.resolve(null);
+  删权限orgP.catch(() => {});
+  const 慢路 = !!(sort || 等级排序 || 创建排序 || 跟进排序);
+  /*
+    「客户」页签搜不到、公海里却有对得上的：数出来给一条去公海页签的路（领导点「搜一下」找不到人，多半是掉进公海了）。
+    负责人条件不带：换到公海页签时它会清掉（公海里的负责人是「原负责人」），数要和点过去看到的对得上。
+    企业版项目模式（统一公海）点过去是 /pool、只带关键词（CustomersView「公海里有 N 位匹配 ›」）：「客户来源」也不带（F-049 审查），
+    不然筛着「未填」/ 某个触点数出 N 位、点过去那页不按它筛，对不上
+  */
+  const 去公海筛 = { ...sp, pool: "1", salesOwnerId: undefined, scope: undefined, ...(企业版() && b.projectMode ? { channelId: undefined } : {}) };
+  /*
+    看板视图不数它：「公海里有 N 位匹配 ›」只画在列表表格的空态里（DataList 没对上），看板视图表格整块换成看板体，这一句不渲染（11-26 核过）
+  */
+  const 可能兜底 = !子集 && sp.pool !== "1" && !看板视图;
+  const 数公海筛 = async () => prisma.customer.count({ where: await 客户筛选条件(去公海筛) });
+  /*
+    公海兜底按需（11-26 小修 h）：之前带关键词时预先和主查询并行多跑一句公海查询，客户页签搜到人时白丢（实测是主查询 2.5–3 倍，30 人并发白占读库）。
+    现在只有客户页签 0 条、要出「公海里有 N 位」时才查（串行在客户查询之后）；用哪一条和原来一样——快路走得通用关键词分页的数，走不通 / 按别的排序数 count
+  */
+  const 快 = 慢路 ? null : await 关键词分页(sp, 正整数(sp.page, 1), pageSize);
   const where = 快 ? null : await 客户筛选条件(sp);
   /*
     两个页签上的数：都不带筛选、和左栏「客户」角标在同一套限定下数（layout.tsx 的 customer.count()），
@@ -189,54 +261,58 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 非公海总数 = 页签数?.非公海 ?? null;
   // 除了页签什么都没筛（最常见的「点进客户页」）：总数就是页签上那个数，不再数一遍
   const total = 筛出 ?? (就是页签 === "公海" ? 公海总数 : 非公海总数) ?? 0;
-  /*
-    「客户」页签搜不到、公海里却有对得上的：数出来给一条去公海页签的路（领导点「搜一下」找不到人，多半是掉进公海了）。
-    负责人条件不带：换到公海页签时它会清掉（公海里的负责人是「原负责人」），数要和点过去看到的对得上
-  */
-  const 公海里匹配 = !子集 && sp.pool !== "1" && total === 0 && 公海总数
-    ? ((快 ? await 关键词分页({ ...sp, pool: "1", salesOwnerId: undefined }, 1, 1) : null)?.total
-      ?? await prisma.customer.count({ where: await 客户筛选条件({ ...sp, pool: "1", salesOwnerId: undefined }) }))
+  // 公海兜底（口径见上面 去公海筛）：客户页签 0 条才查
+  const 公海里匹配 = 可能兜底 && total === 0 && 公海总数
+    ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total
+      ?? await 数公海筛())
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
-  const 企 = 企业版();
-  const 能按号码筛 = !(await 号码藏着());
-  const 删权限org = 企 ? await 权限组织() : null;
-  /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */
-  const 按项目 = 企 && b.projectMode;
-  /*
-    「看板」视图（11-12 客户详情合并第 3 批，构想页 C17 / C18）：页头、筛选行和客户列表一样，表格换成按节点分列的项目看板
-    （和项目页同一份取数和画法，projects/board-page.tsx）。记在 cookie（lib/customers-view-pref.ts），服务端据此只取一边：
-    看板视图不取这一页客户行和两列，列表视图不取看板。子集（导入这一批、本月新增、直接推荐）里照旧是列表
-  */
-  // 市场角色的看板是上面那套（我分出去的），走到这里的市场角色都是列表
-  const 看板视图 = 按项目 && !子集 && !市场角色 && (await 记的看法()) === "board";
-  const 看板P = 看板视图 ? 看板体(me, sp) : null;
-  看板P?.catch(() => {});
+  const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
+  const 能按号码筛 = !号藏;
   const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : prisma.customer.findMany({
       where: where!,
-      orderBy: 等级排序
-        ? [{ extra: { level: { sort: 等级排序 === "level-asc" ? "asc" : "desc", nulls: "last" } } }, { createdAt: "desc" }, { id: "desc" }]
-        : 创建排序 === "created-asc" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+      // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
+      orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序) as Prisma.CustomerOrderByWithRelationInput[],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: 客户行字段,
     });
+  /*
+    「仅项目」一小块（只负责项目的人，lib/enterprise/project-only-list-rows.ts）：第 1 页、「客户」页签、不是子集、不是市场角色、列表视图，
+    筛选只认白名单（仅项目安全条件：名字 / 简称 / 公司、客户类型；别的有值、按金额 / 级别 / 创建时间排 = 不摆）。不进 total、不进导出
+  */
   // 组织规则（设置缓存里读）：进程下拉的结局叫法、三态开没开都看它
   const 规则P = 按项目 ? 生效组织规则() : null;
+  const 仅项目行P = (async () => {
+    if (!按项目 || 子集 || sp.pool === "1" || 市场角色 || 看板视图 || page !== 1) return undefined;
+    // 三态关着时地址栏带的 triState 列表当没筛（query.ts），这一块也当没筛
+    const 三态关 = !(await 规则P)?.三态.开;
+    const 认的 = Object.entries(sp).filter(([k]) => k in 仅项目筛选口径 && !(k === "triState" && 三态关));
+    const 条件 = 仅项目安全条件({ ...Object.fromEntries(认的), sort: sp.sort });
+    return 条件 ? 仅项目列表行们(me, 条件) : undefined;
+  })();
+  仅项目行P.catch(() => {});
+  // 这一屏要读的字典先说一声，合成两句（同客户详情，lib/enterprise/dict.ts 预读页面字典）：原来五类各读一遍，每类 2～4 句
+  const 直接开表单 = sp.new === "1";
+  if (企) 预读页面字典(["custStatus", "custAssign", "custType", "transfer", "custAttr"]);
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
-    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 渠道筛选项, 项目概况, 组织规则, 三态标,
+    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
   ] = await Promise.all([
     行P,
     负责人候选(),
-    可选渠道(),
-    // 下拉只要去重后的值：用 groupBy 在库里去重。Prisma 的 distinct 是整列拉回来在 JS 里去重，10 倍数据一次 50–60 ms（2026-10-25）
-    prisma.customer.groupBy({ by: ["grade"], where: { grade: { not: null } } }),
-    // 国家筛选只给库里真有的（外贸，2026-10-05）：一百多个国家摆一长串，挑到的多半是 0 条
-    prisma.customerExtra.groupBy({ by: ["country"], where: { country: { not: null } }, orderBy: { country: "asc" } }),
+    // 新建 / 编辑表单的渠道候选、建档向导数据：首屏用不上，点开时再取（form-data-action.ts，11-15）；进来就开表单（?new=1）的照旧一起给
+    直接开表单 ? 可选渠道() : undefined,
+    // 下拉只要去重后的值：用 groupBy 在库里去重。Prisma 的 distinct 是整列拉回来在 JS 里去重，10 倍数据一次 50–60 ms（2026-10-25）。
+    // 第三轮（11-14）起按这个人的范围进 60 秒的进程内缓存、写过库就作废（lib/scope-sql.ts 看得到的下拉值）
+    看得到的下拉值("grade"),
+    // 国家筛选只给库里真有的（外贸，2026-10-05）：一百多个国家摆一长串，挑到的多半是 0 条。
+    // 企业版（1C，11-16）按客户地址里的国家（列表「国家」一列那一格），不再取外贸档案的国家（企业版不用它）
+    看得到的下拉值(企 ? "addrCountry" : "country"),
     号码脱敏器(),
     llmEnabled(),
     // 企业版「交接中」（D10）：等我确认 / 我发起的交接，客户页顶上一条。不是企业版不查、不放
@@ -252,7 +328,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     sp.directOf ? prisma.channel.findUnique({ where: { id: sp.directOf }, select: { name: true } }).then((c) => c?.name ?? "这个渠道") : null,
     读的我(defaultClient),
     // 下面这几样原来在 JSX 里一个个 await，各等一轮库（11-01 速度闸门：按组织看那组客户页超 300ms），并进来一起取
-    企 && b.projectMode ? 建档向导数据(me) : null,
+    // 项目模式开着：?new=1 进来就弹「新增客户」向导框（U-新建-01；团队版原来跳 /projects/new 整页，11-15 删了）
+    b.projectMode && 直接开表单 ? 建档向导数据(me) : null,
     企 ? 页面字典("custStatus") : null,
     企 ? 客户状态自动() : false,
     企 ? 页面可选项("custAttr") : [],
@@ -260,8 +337,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     企 ? 页面客户释义() : undefined,
     // 离职交接入口（11-03 B7-2）：企业版都摆在客户页页头（11-12 C15：导航去掉「项目」后入口挪到这里），谁看得见、数怎么数照原来
     企 ? 离职交接入口(me) : null,
-    // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着
-    企 ? 渠道筛选选项() : [],
+    // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着；F-049（11-25）前面加「未填」和渠道触点一组
+    企 ? 渠道筛选选项().then(客户来源筛选项) : [],
     // 「当前节点」「项目数」两列（11-12 客户详情合并第 3 批）：这一页的客户一句取项目，只算我能看的（和客户详情的页签同一圈）
     按项目 && !看板视图 ? 行P.then((rs) => 客户项目概况们(me, rs.map((r) => r.id))) : undefined,
     // 进程下拉的结局叫法跟组织规则里改过的出口叫法（同项目页）
@@ -273,35 +350,79 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     按项目 && !看板视图 && 规则P
       ? Promise.all([行P, 规则P]).then(([rs, 规]) => (规.三态.开 ? 三态标们(rs.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: !!r.pool })), 规.三态) : undefined))
       : undefined,
+    /*
+      「最近跟进」后面那一句（员工反馈 2I，11-17）：这一页一句取回，时间还是 lastFollowAt（#307 筛选、排序同一个字段）；
+      内容按项目可见范围给，同客户页「沟通记录」（lib/enterprise/customer-follow-feed.ts 列表最近一句们）
+    */
+    企 && !看板视图 ? 行P.then((rs) => 列表最近一句们(me, rs, 按项目)) : undefined,
+    /*
+      第一列的抬头（11-17 客户抬头 PR-5，lib/enterprise/customer-title.ts）：区域、简称、全称、类型都在行上，现算；
+      只有简称、全称、类型都空的客户要当前节点，这一页一句取回（一位都没有就不查），含公海项目、不按看的人算（U9）；
+      项目名（F-040）只给我看得见的项目：限定层主键查多一句，看不见的回到「编号|节点」（P-看-12）。看板卡片用的也是这一份
+    */
+    企 && !看板视图 ? 行P.then((rs) => 抬头节点们(prisma, rs, 后售项目们)).then((m) => 只留看得见的项目名(m, (ids) => prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true } }))) : undefined,
+    /*
+      下面这几样原来写在 JSX 里一个个 await（每样等一轮库，11-26 提速并进来）；口径、条件一字不改。
+      要这一页行的（公海别线、原负责人领不回）接在 行P 后面——行没回来它们没法算，这是唯一的先后
+    */
+    // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
+    企 ? 公海分配候选(me) : undefined,
+    删除挡(me),
+    // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
+    企 && 能管公海(me, 删权限org)
+      ? 行P.then((rs) => 公海别线的(prisma, me, 删权限org, { 客户: rs.filter((r) => r.pool).map((r) => r.id) })).then((x) => x.客户.map((c) => c.id))
+      : [],
+    // 企业版「非原负责人均可领取」（10-26 定稿）：这一页公海里原负责人是我的，领取按钮灰着（接口也拦，pool-actions.ts 领取）
+    拦原负责人() ? 行P.then((rs) => 我放出去的公海客户(rs.map((r) => ({ id: r.id, 在公海: !!r.pool, salesOwnerId: r.salesOwnerId })), me.id)) : [],
+    批量可自动分配(me),
+    仅项目行P,
+    // 阶段 / 进程命中的客户太多、点不了名（customer-list-projects.ts 点名上限）：和筛选同一份请求内缓存，不另查
+    按项目 && !看板视图 ? 阶段筛选太多(me, sp) : false,
+    看板P ?? undefined,
+    // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
+    企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
   ]);
   const 三态开 = !!组织规则?.三态.开;
+  /*
+    负责人筛选同名的带部门（设计语言 L-A · L-新6）：企业版按组织架构给每人带上部门名，下拉里只有撞名的那几位才显示出来（lib/utils.ts 成员选项带部门）。
+    组织读不到（不是企业版）就照原样
+  */
+  // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
+  const 组织 = 删权限org;
+  const 带部门的人 = 组织 ? users.map((u) => {
+    const 部门id = 组织.成员.get(u.id)?.deptId;
+    return { ...u, 部门: 部门id ? 组织.部门.get(部门id)?.name ?? null : null };
+  }) : users;
   // 业务配置里删掉了、库里还有人在用的职位：筛选下拉照样给（第 2 期 2b「删选项后老记录照样能筛」）
-  const 旧职位 = 用着的职位.map((c) => c.grade!.trim()).filter((g) => g && !b.grades.includes(g)).sort();
+  const 旧职位 = 用着的职位.map((g) => g.trim()).filter((g) => g && !b.grades.includes(g)).sort();
   // 团队有两个以上一级部门才摆「全部部门」（10-23：总管理默认看全公司，列表加部门筛选）；只有一个时等于没分部门
   const 编制 = 读团队()?.编制;
   const 部门选项 = 编制 && new Set(编制.部门.map((d) => d.top).filter(Boolean)).size >= 2
     ? 摊平部门(编制.部门).map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}` }))
     : [];
 
+  // 「待我复核」：上面 Promise.all 里一起取的
+  const 待复核们 = 待复核原.map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
   const 视图 = (
     <CustomersView
+      待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
-      能分配公海={能管公海(me, await 权限组织())}
-      能转出自己的={能转出自己的(me, await 权限组织())}
+      能分配公海={能管公海(me, 删权限org)}
+      能转出自己的={能转出自己的(me, 删权限org)}
       能导入导出={可导入导出}
       // 没设业务角色、只读管理员不摆「新建」「领取」（11-03 D3-7 ④）
       能新建和领取={能新建和领取(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
-      公海分给={企 ? await 公海分配候选(me) : undefined}
+      公海分给={公海分给}
       // 企业版能删的角色才摆删除（V3.5.1：系统管理员；销售、销管、渠运删自己负责的），不是自己负责的行不摆
-      能删={(await 删除挡(me)) == null}
+      能删={删挡 == null}
       删不了ids={企 ? rows.filter((r) => !能删除(me, 删权限org, r.pool ? null : r.salesOwnerId)).map((r) => r.id) : []}
       // P-公海-05：这一页里我放不回公海的（和服务端 放进公海 同一个判定）；勾的全是放不了的，批量条不摆「放回公海」
       放不了ids={rows.filter((r) => !能放回客户公海(me, { salesOwnerId: r.salesOwnerId, 在公海: !!r.pool }, 删权限org)).map((r) => r.id)}
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
-      公海别线ids={企 && 能管公海(me, 删权限org) ? (await 公海别线的(prisma, me, 删权限org, { 客户: rows.filter((r) => r.pool).map((r) => r.id) })).客户.map((x) => x.id) : []}
+      公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      rows={rows.map((r) => 成客户行(r, 号))}
+      rows={rows.map((r) => 成列表行(r, 号))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -310,14 +431,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       金额排序={sort}
       等级排序={等级排序}
       创建排序={创建排序}
+      跟进排序={跟进排序}
       能按号码筛={能按号码筛}
       排序币种={sortCurrency}
-      users={users}
+      users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
       直接新建={sp.new === "1"}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
+      建档要取={!!b.projectMode && !建档}
       待交接={待交接}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
       直接粘贴={sp.import === "paste"}
@@ -341,10 +464,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
         phone: 能按号码筛 ? sp.phone ?? "" : "",
         ...(按项目 ? { phase: sp.phase ?? "", node: sp.node ?? "" } : {}),
+        // 「范围」：补过默认的值（导出、AI 读页面筛选都拿这一份）；不按范围筛时没有这一格
+        ...(范围 ? { scope: 范围 } : {}),
         // 三态开着才有「全部回收状态」这一格；关着 filters 和原来一样
         ...(三态开 && !看板视图 ? { triState: sp.triState ?? "" } : {}),
         // 企业版才有客户状态这一格（10-28）；别的版本 filters 和原来一样
-        ...(企业版() ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "" } : {}),
+        ...(企业版() ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "", idleDays: sp.idleDays ?? "" } : {}),
       }}
       企业版={企业版()}
       客户状态选项={客户状态选项}
@@ -360,9 +485,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       部门选项={部门选项}
       只读ids={只读ids}
       // 企业版「非原负责人均可领取」（10-26 定稿）：这一页公海里原负责人是我的，领取按钮灰着（接口也拦，pool-actions.ts 领取）
-      原负责人领不回ids={拦原负责人() ? await 我放出去的公海客户(rows.map((r) => ({ id: r.id, 在公海: !!r.pool, salesOwnerId: r.salesOwnerId })), me.id) : []}
+      原负责人领不回ids={原负责人领不回ids}
       // 企业版批量转给别人时可选的转让原因（字典「转让原因」，10-27）；别的版本空 = 不问
       转让原因={{ 选项: 转让选项, 自己: me.id }}
+      // 批量转让框里「指定分配 / 自动分配」（客户 11-17）：市场成员、规则开着、自动分配他能用才递；勾的里有没有暂不分配的，框打开时再问
+      {...(可自动分配 ? { 自动分配预看: 批量客户自动分配预看, 批量自动分配客户: 批量客户自动分配 } : {})}
       本月新增={sp.createdWithin === "本月"}
       直接推荐={直接推荐}
       本批={sp.batch ? { 几位: total } : null}
@@ -376,14 +503,18 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       公海里匹配={公海里匹配}
       aiEnabled={aiEnabled}
       旧职位={[...new Set(旧职位)]}
-      国家们={用着的国家.map((x) => x.country!).filter(Boolean)}
+      国家们={用着的国家.filter(Boolean)}
       项目概况={项目概况}
+      最近一句={最近一句}
+      抬头节点={抬头节点}
+      {...(仅项目行 ? { 仅项目行: 仅项目行.行们, 仅项目超了: 仅项目行.超了 } : {})}
       三态标={三态标}
       项目看板={按项目}
+      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(管理范围), 选项: 客户范围选项(管理范围) } : undefined}
       市场视图={市场角色}
       // 阶段 / 进程命中的客户太多、点不了名（customer-list-projects.ts 点名上限）：和筛选同一份请求内缓存，不另查
-      阶段太多={按项目 && !看板视图 ? await 阶段筛选太多(me, sp) : false}
-      看板体={看板P ? await 看板P : undefined}
+      阶段太多={阶段太多}
+      看板体={看板}
       出口叫法={组织规则?.阶段.出口叫法}
     />
   );

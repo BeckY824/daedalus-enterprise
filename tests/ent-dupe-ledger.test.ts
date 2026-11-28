@@ -15,7 +15,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 客户名查重, 名撞说法, 撞号预警, 负责人一行 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 名撞说法, 撞号预警, 负责人一行, 撞上客户, 申请挂靠 as 记申请挂靠 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码, 查客户名, 申请挂靠 } from "@/app/(app)/customers/number-actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 
@@ -41,7 +41,8 @@ async function 现场() {
   const 乙 = await 人("sales2", "小乙", "sales");
   const 丙 = await 人("sales3", "小丙", "sales");
   const 丁 = await 人("sales4", "小丁", "sales");
-  const 客户 = await prisma.customer.create({ data: { name: "编的客户 甲", school: "编的公司甲", phone: "13800138000", salesOwnerId: 负责人.id } });
+  // 企业版客户没有电话（E-260）：号记在主要联系人上
+  const 客户 = await prisma.customer.create({ data: { name: "编的客户 甲", school: "编的公司甲", phone: "", salesOwnerId: 负责人.id, contacts: { create: { name: "编的联系人", phone: "13800138000", isPrimary: true } } } });
   return { 主管, 负责人, 乙, 丙, 丁, 客户 };
 }
 
@@ -127,6 +128,20 @@ describe("客户名查重", () => {
     await 等通知推完();
     expect(await prisma.entDupeHit.count({ where: { sameGroup: true, result: "同组提示" } })).toBe(4);
     expect(await 通知们(x.负责人.id, "撞号预警")).toHaveLength(0);
+  });
+});
+
+describe("查重不用抬头、简称，只比全称和公司（P-抬头-17 / P-抬头-04）", () => {
+  it("简称和已有客户一样不算撞；全称空的老客户谁也不撞；空名字不查", async () => {
+    const x = await 现场();
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { shortName: "编的简称甲" } });
+    await prisma.customer.create({ data: { name: "", shortName: "编的简称乙", phone: "", salesOwnerId: x.负责人.id } });
+    for (const 名 of ["编的简称甲", "编的简称乙", "", "  "]) {
+      expect(await 作为(x.乙, () => 客户名查重(x.乙.id, [x.乙.id], 名))).toBeNull();
+    }
+    // 全称照比
+    const r = await 作为(x.乙, () => 客户名查重(x.乙.id, [x.乙.id], "编的客户甲"));
+    expect(r && "撞" in r && r.撞.键类型).toBe("客户名");
   });
 });
 
@@ -262,5 +277,27 @@ describe("申请挂靠", () => {
     await 等通知推完();
     expect(await prisma.entDupeHit.findUnique({ where: { id } })).toMatchObject({ status: "待处理", approverId: x.负责人.id });
     expect(await 通知们(x.主管.id, "挂靠")).toHaveLength(0);
+  });
+});
+
+describe("通知不带号码（审核 11-18 P1-2，P-转-12「提醒里不带手机号」）", () => {
+  it("按手机号撞上：撞号预警 1 档、挂靠申请的标题和正文都不出现原号（号码打码）；客户名就是号码的换成客户编号", async () => {
+    const x = await 现场();
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { name: "13800138000", customerNo: 12 } });
+    let 撞号id = "";
+    for (let i = 0; i < 3; i++) {
+      const r = await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
+      撞号id = r?.撞号id ?? 撞号id;
+      await 挪旧();
+    }
+    expect(await 作为(x.乙, () => 记申请挂靠(x.乙, 撞号id))).toMatchObject({ ok: true });
+    await 等通知推完();
+    const 发 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id } });
+    expect(发.map((n) => n.kind).sort()).toEqual(["挂靠", "撞号预警"]);
+    for (const n of 发) {
+      expect(`${n.title}\n${n.body}`).not.toMatch(/13800138000|0013/);
+      expect(n.title).toContain("客户 NO.00012");
+      expect(n.body).toContain("按手机号 138****8000 撞上");
+    }
   });
 });

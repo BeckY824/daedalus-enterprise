@@ -3,7 +3,13 @@
  *   联系方式先规整再全量查：卡上的电话，加上备注里认得出的邮箱 / 微信 / 阿里国际站ID（名片卡把它们拼成「邮箱：x」这样的行；10-29 前叫旺旺，旧说法也认）
  *   重复：不录入，回录入的人「〈原负责人〉已有该客户信息，请及时核对」，
  *         给原负责人建一条待办挂在原客户上「〈触发人〉疑似与您负责的〈客户名〉重复，请及时核对」（看不看得到原客户都建，待办只给原负责人）
- *   公海待捞、我名下已有：照查重原提示拦
+ *   公海待捞、我名下已有：照查重原提示拦；市场成员撞上公海另带 公海（卡片给「领取并记沟通」，F-016）
+ *   重复、我是市场成员、客户不在公海 / 交接中：另带 同事（卡片给「在 X 名下新建线索」，负责人接不了的带 交销售、键写「新建线索交销售」；重复咨询第一步 · 出口 C，repeat-inquiry.ts）；
+ *     话、给原负责人的待办、同号协同照旧（协同记的是系统留痕，不算沟通；要不要另建线索由市场成员点）
+ *   撞上本机客户（重复 / 公海待捞 / 我名下已有）、我是市场成员：另带 在推（这位客户在推的项目个数，含 0，只给个数；repeat-inquiry.ts 撞号在推个数）
+ *   带了 在推 的（同一道：只给能看在推个数的人，通常是市场成员）、首条撞的那位名下有交付结清的项目：另带 后售（11-25，P-界面-63）——卡上「当前进程」的潜客培育那一项显示成后售培育（after-sale.ts 显示名），
+ *     在这位名下建出的项目照旧存潜客培育；只给是 / 否。不带 在推 的人（销售等）不带 后售、卡片照旧写潜客培育：
+ *     不然撞上同事名下的客户，从卡上的叫法就能间接知道这位有过交付结清的项目
  *   在用的没撞、回收站里撞了：照建档的提示拦，叫人找系统管理员恢复（客户 11-05（X-10））
  *   团队版服务端那边撞的：本机没有那位客户可挂待办，只回提示
  * 不加字段：邮箱、微信进联系人原有的两格，认出来的那几行从备注拿掉，认不出的原样留在备注
@@ -12,46 +18,19 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我, 看全部 } from "@/lib/team-scope";
 import { parseScheduleDate, calendarDay } from "@/lib/schedule-date";
 import { recordAudit } from "@/lib/audit";
-import { 验号码, 查重提示, type 号码类型 } from "./contact-format";
+import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, type 录入信息 } from "./same-number-collab";
+import { 查重可领 } from "./dedupe-claim";
+import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
-export type 认出的号 = { 类型: 号码类型; 值: string; 键: string };
-
-/** 行头去掉空格、小写以后查。「阿里国际站ID」是 10-29 的新叫法，旧的「旺旺 / 旺旺ID」、简称「阿里ID / 国际站ID」都认 */
-const 行名: Record<string, 号码类型> = {
-  邮箱: "邮箱", 微信: "微信",
-  阿里国际站id: "旺旺ID", 阿里国际站: "旺旺ID", 阿里id: "旺旺ID", 国际站id: "旺旺ID", 旺旺: "旺旺ID", 旺旺id: "旺旺ID",
-};
-const 号码行 = /^\s*(邮箱|微信|阿里国际站\s*(?:id)?|阿里\s*id|国际站\s*id|旺旺\s*(?:id)?)\s*[：:]\s*(.+?)\s*$/i;
-const 裸邮箱 = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
-
-/**
- * 备注里认号码：「邮箱：x」「微信：x」「阿里国际站ID：x」（旧的「旺旺：x / 旺旺ID：x」也认）这样的行，验得过才认、整行拿掉；每种只认第一个，再有的留在备注。
- * 没有邮箱行时，正文里夹着的一个邮箱也认（只认不删，句子不拆）
- */
-export function 认出备注里的号码(备注: string): { 号们: 认出的号[]; 剩: string } {
-  const 号们: 认出的号[] = [];
-  const 有 = (t: 号码类型) => 号们.some((h) => h.类型 === t);
-  const 剩行 = 备注.split(/\r?\n/).filter((行) => {
-    const m = 号码行.exec(行);
-    if (!m) return true;
-    const 类型 = 行名[m[1].replace(/\s+/g, "").toLowerCase()];
-    if (有(类型)) return true;
-    const r = 验号码(类型, m[2]);
-    if (!r.ok) return true;
-    号们.push({ 类型, 值: r.值, 键: r.键 });
-    return false;
-  });
-  const 剩 = 剩行.join("\n").trim();
-  if (!有("邮箱")) {
-    const m = 裸邮箱.exec(剩);
-    const r = m && 验号码("邮箱", m[0]);
-    if (r && r.ok) 号们.push({ 类型: "邮箱", 值: r.值, 键: r.键 });
-  }
-  return { 号们, 剩 };
-}
+// 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
+export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
+import type { 认出的号 } from "./remark-numbers";
+import { 全称或显名 } from "./customer-title";
+import { 企业版 } from "./switch";
+import { 交付结清客户们 } from "@/lib/project/after-sale";
 
 /** 挨个查，撞了回给录入的人看的话（不建档）；都没撞回 null */
 export async function AI建档查重(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<string | null> {
@@ -59,7 +38,7 @@ export async function AI建档查重(号们: 认出的号[], 我: { id: string; 
 }
 
 /** 同 AI建档查重，另带上只在回收站里撞上的那个号（卡片上给「从回收站捞回」，客户 11-05） */
-export async function AI建档查重详(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<{ 话: string; 回收站?: 认出的号 } | null> {
+export async function AI建档查重详(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<{ 话: string; 回收站?: 认出的号; 公海?: 认出的号; 同事?: 认出的号 & 出口C按钮; 在推?: number; 后售?: true } | null> {
   const 读 = await 读的我(defaultClient);
   for (const 号 of 号们) {
     const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
@@ -73,12 +52,31 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     const 结论 = await 撞号结论(prisma, ids, 我.id, 读);
     // 卡上录的内容也接同号协同（写进现有项目、发邀请、通知）；回 AI 卡的话照 10-27 定的原文，协同已经通知过就不再响铃
     const 协同 = 录入 ? await 同号再次录入(我, 号, 录入) : null;
-    if (结论.状态 !== "重复") return { 话: 结论.提示 };
+    // 市场成员撞上本机客户：卡上带这位客户在推的项目个数（含 0），不是市场成员 = null 不带；
+    // 后售跟 在推 同一道（带了在推个数的才判，不另写可见条件）：这位名下有交付结清的带 后售（卡上当前进程写后售培育）
+    const 在推 = 结论.状态 === "首次录入" ? null : await 撞号在推个数(我.id, 号, ids);
+    const 带上 = 在推 == null ? {} : { 在推, ...((await 撞的后售(ids)) ? { 后售: true as const } : {}) };
+    // 市场成员撞上公海（F-016）：卡片上给「领取并记沟通」（customers/pool-actions.ts 查重领取），话照旧
+    if (结论.状态 === "公海待捞" && (await 查重可领(我.id, 号))) return { 话: 结论.提示, 公海: 号, ...带上 };
+    if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
     const 原 = await 首条撞的(prisma, ids);
-    if (原?.salesOwnerId) await 提醒原负责人(原.id, 原.name, 原.salesOwnerId, 我, !协同?.走);
-    return { 话: 查重提示.AI建档重复(结论.撞.salesOwnerName) };
+    if (原?.salesOwnerId) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
+    const 出口C = await 出口C按钮给不给(我.id, 号);
+    return { 话: 查重提示.AI建档重复(结论.撞.salesOwnerName), ...(出口C ? { 同事: { ...号, ...出口C } } : {}), ...带上 };
   }
   return null;
+}
+
+/** 首条撞的那位（撞号结论 认的同一位）名下有没有交付结清的项目：卡上「当前进程」写后售培育用，只在带了 在推 时判（调用方管）。不是企业版不判；出错当没有，不挡查重 */
+async function 撞的后售(ids: string[]): Promise<boolean> {
+  try {
+    if (!企业版()) return false;
+    const 挑 = await 首条撞的(prisma, ids);
+    return !!挑 && (await 交付结清客户们([挑.id])).has(挑.id);
+  } catch (e) {
+    console.warn("[AI建档查重] 判后售出错，卡上照写潜客培育：", e instanceof Error ? e.message : e);
+    return false;
+  }
 }
 
 /**

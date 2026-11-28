@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
 import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
 import { requireUser } from "@/lib/auth";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海, 客户总数 } from "@/lib/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人, 负责人候选 } from "@/lib/owners";
@@ -20,16 +20,24 @@ import { 数提醒 } from "@/lib/reminders-db";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 自定产品名 } from "@/lib/enterprise/brand";
-import { 读满额提醒 } from "@/lib/enterprise/lead-full-notice";
+import { 待回复主题of } from "@/lib/enterprise/coach-topic-db";
+import { 待回复客户of } from "@/lib/enterprise/reply-notice";
+import { 我的轮到 } from "@/lib/enterprise/assign-eta";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import NoAiHome from "./NoAiHome";
+import VerifyInbox from "../projects/VerifyInbox";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
-import { 数新线索 } from "@/lib/project/list";
+import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 待我复核的 } from "@/lib/project/lead-verify";
+import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是管理层 } from "@/lib/enterprise/permissions";
+import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
+import GiveUpHomeTodo from "./GiveUpHomeTodo";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
+import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
@@ -66,8 +74,30 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   */
   const sp0 = await searchParams;
   const 对话 = sp0.c ? await 读对话(sp0.c) : null;
-  // 企业版自动分配因都已满额没分出去的提醒：首页顶部也摆一份，和线索页同一份数据，哪边关了两边都没了
-  const 满额提醒们 = 企业版() ? await 读满额提醒(user.id) : [];
+  // 企业版首页置顶「新分到你的线索，可以放弃（豁免）」（11-21）：只查本人、一批判（lead-giveup.ts 我能放弃的）；先发出去，和下面几样待办一起等（它从不抛）
+  const 能放弃P = 企业版() ? 我能放弃的(user) : Promise.resolve([]);
+  // 企业版首页待办「待分配新线索 N 条」（11-21，替原来一事一张的黄色大卡）：能分配的人按能分的业务线现数，和 /leads?f=await-assign 同一个条件；读不出来不挡首页
+  const 待分配 = 企业版() ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); return null; }) : null;
+  // 企业版首页待办「待回复主题」（11-17，教练主题）：我负责的项目上等我回的
+  const 待回复主题原 = 企业版() ? await 待回复主题of(user.id) : null;
+  // 企业版首页待办「待回复客户」（11-17，指定回复时间）：客户要求的联系时间快到了、还没记沟通的
+  const 待回复客户原 = 企业版() ? await 待回复客户of(user.id) : null;
+  // 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18）：参加自动分配的销售才有，首页加载时现算；算不出来不挡首页
+  const 轮到 = 企业版() ? await 我的轮到(await 读组织(), user.id).catch((e) => { console.error("[快轮到] 首页没算出来", e); return null; }) : null;
+  // 企业版首页待办「待我复核」（审核 11-18 节点 P2-3，P-线索-02 / 03）：和项目列表、客户页同一份数据（能拍板的人）；读不出来不挡首页
+  const 待复核们 = 企业版() ? (await 待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; })).map((r) => ({ ...r, 更新于: r.更新于.toISOString() })) : [];
+  const 待复核 = 待复核们.length ? <VerifyInbox 们={待复核们} 首页 /> : undefined;
+  // 首页待办里去项目的（待回复主题 / 客户、新分到你的线索）：直接给项目页会跳去的地址，一次算（跳转优化 PR-A：不经过重定向那段空白；待复核的 待我复核的 自己带着）
+  const 能放弃原 = await 能放弃P;
+  const 直达 = 企业版() ? await 项目链接们(user, [待回复主题原?.最早?.projectId, 待回复客户原?.最早?.projectId, ...能放弃原.map((x) => x.projectId)]).catch((e) => { console.error("[首页待办] 项目直达地址没算出来，照旧去项目页", e); return new Map<string, string>(); }) : new Map<string, string>();
+  const 给 = <T extends { projectId: string }>(x: T): T & { 项目去?: string } => (直达.has(x.projectId) ? { ...x, 项目去: 直达.get(x.projectId) } : x);
+  const 待回复主题 = 待回复主题原?.最早 ? { ...待回复主题原, 最早: 给(待回复主题原.最早) } : 待回复主题原;
+  const 待回复客户 = 待回复客户原?.最早 ? { ...待回复客户原, 最早: 给(待回复客户原.最早) } : 待回复客户原;
+  // 开关关 / 本月用过 / 没资格 = 空、不画（组件自己不画），出错不挡首页。
+  // 企业版一直挂着、不按条数挂：放弃成了 router.refresh() 后本月次数用完、列表变空，组件不能被卸掉，
+  // 不然「已放弃「X」，转给 某某」那句跟着一闪就没（3703 实操 11-21）
+  const 能放弃们 = 能放弃原.map(给);
+  const 放弃条 = 企业版() ? <GiveUpHomeTodo 们={能放弃们} /> : undefined;
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();
   if (!(await llmEnabled())) {
@@ -75,14 +105,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       **一条业务数据都没有**的时候，第一次打开的人最需要的是一个起点——所以空库时不论配没配 AI，
       首页都是那张「开始」卡。配了 AI 的那条路在 HomeChat 里做同样的判断。
     */
-    const 学员数 = await prisma.customer.count();
+    // 看得到的客户数（= prisma.customer.count()）：限定了的人拆两路数，不带「OR 在公海」整表扫（第三轮 11-14，lib/scope-sql.ts）
+    const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
       return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 企业版={企业版()} 产品名={自定产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 找谁={企业版() ? "总管理" : "管理员"} 满额提醒={满额提醒们} />;
+    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} />;
   }
 
   if (只用项目) {
@@ -95,7 +126,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const 企 = 企业版();
     const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配] = await Promise.all([
       listModelOptions(),
-      prisma.customer.count(),
+      客户总数(),
       数新线索(),
       prisma.followPlan.count({ where: { ownerId: user.id, done: false } }),
       prisma.task.count({ where: { ownerId: user.id, done: false } }),
@@ -113,6 +144,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           分配方式们: 分配.分配方式们,
           默认分配方式: 分配.默认分配方式,
           是销售: 分配.是销售,
+          按区域: 分配.按区域,
+          本人线: 分配.本人线,
+          // 指定给自己 = 记在自己名下（服务端不查参与状态），也列
+          可指定: [...分配.可指定, user.id],
         }
       : undefined;
     return (
@@ -126,7 +161,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         去导入={await 去导入(user)}
         企业版
         产品名={自定产品名() ?? undefined}
-        满额提醒={满额提醒们}
+        待分配={待分配}
+        待回复主题={待回复主题}
+        待回复客户={待回复客户}
+        轮到={轮到}
+        待复核={待复核}
+        放弃条={放弃条}
         渠道名们={[...渠道.map((c) => c.name), /* 渠道触点（P-渠道-08）也能选：主渠道留空、记触点（apply.ts） */ ...渠道触点们.filter((x) => !渠道.some((c) => c.name === x))]}
         要下一步={规则.超时回收.开}
         新线索企业={新线索企业格}
@@ -143,7 +183,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     数提醒(user.id),
     prisma.task.count({ where: { ownerId: user.id, done: false } }),
     prisma.followPlan.count({ where: { ownerId: user.id, done: false } }),
-    prisma.followUp.findFirst({ where: { ownerId: user.id }, orderBy: { occurredAt: "desc" }, select: { customer: { select: { name: true } } } }),
+    prisma.followUp.findFirst({ where: { ownerId: user.id }, orderBy: { occurredAt: "desc" }, select: { customer: { select: 显名列 } } }),
     // 只看我名下的、先筛再排前 8（排查 C7）。原来先取全团队前 8 再按姓名筛，会数漏、重名会混
     loadWatchlistPage(now, { ownerId: user.id }),
     listModelOptions(),
@@ -158,7 +198,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     prisma.customer.count({ where: { followStatus: "意向较高", pool: { is: null } } }),
     // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
     prisma.contract.findMany({ select: { amount: true, ...带币种.签约 }, where: { signedAt: { gte: now.startOf("month").toDate(), lt: now.add(1, "month").startOf("month").toDate(), lte: now.toDate() } } }),
-    prisma.customer.count(),
+    客户总数(),
     数线索(只用项目),
   ]);
 
@@ -174,7 +214,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         : "今天没有要跟的",
   );
   if (mine.total > 0) parts.push(`${mine.total} 位${b.customer}正在被遗忘`);
-  if (myLast?.customer.name) parts.push(`上次跟的是${myLast.customer.name}`);
+  if (myLast?.customer) parts.push(`上次跟的是${客户显名(myLast.customer)}`);
   if (线索数 > 0) parts.push(`有 ${线索数} 条线索`);
 
   /*
@@ -234,7 +274,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       去导入={await 去导入(user)}
       企业版={企业版()}
       产品名={自定产品名() ?? undefined}
-      满额提醒={满额提醒们}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
       信号={{
         逾期,

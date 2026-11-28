@@ -68,21 +68,23 @@ async function 数(查: (p: ReturnType<typeof 连库>) => Promise<number>) {
 }
 
 test("添加联系人：连点两次保存 → 只多一位联系人", async ({ page }) => {
-  test.skip(企业版, "企业版客户页不摆「添加联系人」（U-客户-03，联系人随项目沟通补）");
+  // 11-12 起企业版客户页卡头也有「＋ 新增联系人」了；这条还没在企业版下跑过，先照旧跳过，等跑通再放开
+  test.skip(企业版, "企业版这条还没跑过（11-12 起客户页有「＋ 新增联系人」），先在开关关着那套里验");
   await 登录(page);
   await page.goto(`/customers/${客户id}`);
-  const 框 = await 打开(page, "添加联系人", "添加联系人");
+  // 11-12 起客户页卡头是「＋」图标钮（aria-label 新增联系人），弹框标题照旧「添加联系人」
+  const 框 = await 打开(page, "新增联系人", "添加联系人");
   await 框.getByPlaceholder("张伟").fill("连点联系人");
   await 连点保存(page, 框, /保\s*存/);
   expect(await 数((p) => p.contact.count({ where: { customerId: 客户id, name: "连点联系人" } })), "连点两次建出了两位联系人").toBe(1);
 });
 
-test("新建待办：连点两次创建 → 只多一条待办", async ({ page }) => {
+test("新建待办：连点两次保存（D4 · M8-a 起新建也叫「保存」） → 只多一条待办", async ({ page }) => {
   await 登录(page);
   await page.goto(`/customers/${客户id}`);
-  const 框 = await 打开(page, "新建任务", "新建待办任务");
-  await 框.getByLabel("任务内容").fill("连点待办");
-  await 连点保存(page, 框, /创\s*建/);
+  const 框 = await 打开(page, "新建待办", "新建待办");
+  await 框.getByLabel("待办内容").fill("连点待办");
+  await 连点保存(page, 框, /保\s*存/);
   expect(await 数((p) => p.task.count({ where: { customerId: 客户id, title: "连点待办" } })), "连点两次建出了两条待办").toBe(1);
 });
 
@@ -98,9 +100,10 @@ test("制定跟进计划：连点两次保存 → 只多一条计划", async ({ 
 
 test("记录跟进（带截止时间、连带建待办）：连点两次保存 → 跟进和连带的待办都只一份", async ({ page }) => {
   await 登录(page);
-  // 企业版客户页的「跟进」去项目里记；带着这位到沟通记录页，页头「记一条沟通」是同一个框
-  await page.goto(企业版 ? `/follow-ups?customer=${客户id}` : `/customers/${客户id}`);
-  const 框 = await 打开(page, /^(plus )?记一条沟通$/, "记一条沟通");
+  // 企业版原来带着这位到沟通记录页记；那页 11-15 删了，企业版记沟通在客户档案里、要先有项目（e2e-ent/record-followup.spec.ts 里验）
+  test.skip(企业版, "沟通记录页 11-15 删了：企业版记沟通在客户档案里（先有项目），e2e-ent/record-followup.spec.ts 里验");
+  await page.goto(`/customers/${客户id}`);
+  const 框 = await 打开(page, /^(plus )?记一条沟通$/, "新建沟通");
   // 换成「跟进任务」才有截止时间；填了截止时间、状态没做完，保存时顺带建一条待办
   // 企业版下拉里先列 19 种沟通方式、待办类排在后面，虚拟列表不渲染屏外的项：先打字筛出来再点
   await 框.getByLabel("沟通方式").click();

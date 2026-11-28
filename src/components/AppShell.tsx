@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { 要跟Context } from "./FollowDue";
+import { 要跟Context, 要跟未到 } from "./FollowDue";
 import { 我Provider } from "@/lib/me-client";
 import Link from "next/link";
 import { Layout, Avatar, Dropdown, Button, Badge, Tooltip } from "antd";
@@ -39,7 +39,8 @@ import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
-import { 整页预取, 省流量 } from "@/lib/prefetch-full";
+import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
+import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
 import type { ModelOption } from "@/lib/llm";
 import FeedbackButton from "./FeedbackButton";
 import FeedbackReplyToast from "./feedback/FeedbackReplyToast";
@@ -50,12 +51,19 @@ import type { 全局搜索结果 } from "@/app/(app)/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
-import { useMotionTheme } from "@/components/MotionTheme";
+import { 跟随过渡 } from "@/lib/motion";
+import NavProgress, { LinkPending, PageFade } from "@/components/NavProgress";
+import { NavGoProvider, useNavGo } from "@/lib/nav-pending";
+import { 槽位, 名单详情页 } from "@/components/SlotSkeleton";
 import NoticeBell from "@/components/NoticeBell";
+import { 晚到, useLate, type 或晚到 } from "@/components/LateCount";
 import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图 } from "@/lib/enterprise/nav";
 import { 切换视图Provider } from "@/components/ViewAsContext";
 import ViewAsPicker from "@/components/ViewAsPicker";
 import { 左栏收窄 } from "@/lib/rail-mini";
+import { ListMemory, useRailHref } from "@/components/ListReturn";
+import { 设列表主人, 清列表记忆 } from "@/lib/list-return";
+import { 清会话偏好 } from "@/lib/local-pref";
 
 const { Header, Content } = Layout;
 
@@ -72,15 +80,15 @@ type Props = {
   workspace?: { name: string };
   /** 左栏「收藏的客户」（lib/favorites.ts）。没收藏过就整栏不出现 */
   收藏?: { id: string; name: string }[];
-  /** 左栏「收藏的项目」（11-02）。同上，没收藏过就没有这一栏 */
-  项目收藏?: { id: string; name: string }[];
+  /** 左栏「收藏的项目」（11-02）。同上，没收藏过就没有这一栏。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
+  项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
-  计数?: Partial<Record<string, number>>;
+  计数?: Partial<Record<string, 或晚到<number>>>;
   /**
    * 要跟的：我名下逾期 + 今天到期、还没做的计划和待办（lib/reminders-db.ts）。
    * 和桌面端 Dock 上的数是同一个——左栏「跟进」、手机顶栏的跟进计划按钮（日历图标，11-03 C8-2 和通知铃铛分开）都挂它，人在 Dock 上看见 1，打开应用能顺着找到那个 1
    */
-  要跟: { 逾期: number; 今天: number };
+  要跟: 或晚到<要跟数据>;
   /** 跑在桌面端（Electron）里：红黄绿钮嵌在图标栏顶上，系统标题栏不再画 */
   desktop: boolean;
   /**
@@ -93,8 +101,9 @@ type Props = {
   企业版项目?: boolean;
   /** 企业版开关（服务端读了传下来）：右侧 AI 面板的回答里不摆「起草转介绍邀请」 */
   企业版?: boolean;
-  /** 企业版站内通知（11-01）：我没读的通知数，layout 读好传下来；undefined = 不摆铃铛（非企业版） */
-  通知未读?: number;
+  /** 企业版站内通知（11-01）：我没读的通知数，layout 读好传下来；undefined = 不摆铃铛（非企业版）。
+      上面这几个数 layout 不等、传 Promise 进来，壳先出、数到了再填（components/LateCount.tsx，11-26） */
+  通知未读?: 或晚到<number>;
   /** 标签页标题里的产品名。企业版可换成客户自己的（lib/enterprise/brand.ts） */
   产品名?: string;
   /**
@@ -120,6 +129,8 @@ type Props = {
   视图退出?: () => Promise<{ ok: true } | { ok: false; error: string }>;
   /** 正在以别人的视图查看：名 = 被看的人；null = 票还在但已失效。有它顶上就挂一条只读提示 */
   正在视图?: { 名: string | null; 身份?: string } | null;
+  /** 左栏空闲预热哪几页（服务端读 CRM_NAV_PREWARM，lib/nav-prewarm.ts）；不传 = 照旧全部 */
+  预热?: 预热设置;
   children: React.ReactNode;
 };
 
@@ -141,6 +152,8 @@ type Props = {
  */
 /** 面板常驻要的最小窗口宽度，见 AppShell 里 窄窗 那段 */
 const 面板放不下 = "(max-width: 1599px)";
+/** 手机宽度：没有图标栏和中栏，左栏也不空闲预热 */
+const 手机宽 = "(max-width: 767px)";
 
 /** 企业版六个根目录的图标（lib/enterprise/nav.ts 只管名字和去处，不碰界面） */
 const 根目录图标: Record<根目录图, React.ReactNode> = {
@@ -172,20 +185,34 @@ function 身份分组(名单: 演示组[], 前缀: "view" | "demo", 我: string)
   }));
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, children }: Props) {
-  const { 曲线, 时长 } = useMotionTheme();
+type 要跟数据 = { 逾期: number; 今天: number };
+const 没要跟: 要跟数据 = { 逾期: 0, 今天: 0 };
+/** 要跟几条、读屏和悬停那句话（左栏角标、手机顶栏日历、导航项 aria-label 共用） */
+function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
+  const 数 = v.逾期 + v.今天;
+  return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
+}
+
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+  // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
+  // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
+  if (typeof window !== "undefined") 设列表主人(user.id);
   const b = useBusiness();
   const modifier = useModifierKey();
   const router = useRouter();
+  /** 手机菜单、顶栏日历这些 router.push 的跳转：等新页时顶上的条亮（lib/nav-pending.ts） */
+  const 跳 = useNavGo();
   const pathname = usePathname();
   const 页内占着CmdK = usePageOwnsCmdK();
+  /** 从详情页点左栏「客户」「公海」：回记住的那一屏（员工反馈 1A，components/ListReturn.tsx） */
+  const 左栏地址 = useRailHref();
   /** 设置浮层开着时，底下那页（不是地址栏的 /settings）。见 lib/page-under-overlay.ts */
   const 底下那页 = usePageUnderOverlay();
   /**
    * 手机上没有图标栏和中栏：390px 宽的屏幕摆不下三栏。
    * 顶部一条栏 + 一个菜单按钮，正文占满。
    */
-  const 小屏 = useNarrow("(max-width: 767px)");
+  const 小屏 = useNarrow(手机宽);
   /**
    * AI 面板开着没有。壳要知道，因为 antd 的响应式断点看的是**视口**，
    * 而面板一开正文就只剩 1440 - 220 - 380 ≈ 840——断点还以为自己有 1440，
@@ -222,9 +249,11 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   const 窄窗 = useNarrow(面板放不下, true);
   /** 这一次会话里手动开合过。null = 还没动过，听存档的 */
   const [手动, set手动] = useState<boolean | null>(null);
-  const 面板开着 = 手动 ?? (窄窗 ? false : 存的面板);
+  /** 企业版项目模式的 AI 是中下方浮窗（P-界面-39）：不占右边一栏、正文不收窄；默认收着，点右下角浮标才出来 */
+  const 浮窗 = 企业版项目;
+  const 面板开着 = 手动 ?? (窄窗 || 浮窗 ? false : 存的面板);
   /** 名单和记录页的断点要知道右边这条面板占了地方（见 lib/roster.ts 的 DockOpenContext） */
-  const 面板占着地方 = Boolean(ai) && !小屏 && 面板开着 && 底下那页 !== "/dashboard";
+  const 面板占着地方 = Boolean(ai) && !小屏 && 面板开着 && !浮窗 && 底下那页 !== "/dashboard";
   const 记住面板 = (开: boolean) => {
     set手动(开);
     try {
@@ -244,8 +273,9 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   // 团队同步收到同事的改动（壳 8 秒一轮）：刷新当前页。正在填的表单是客户端状态，refresh 不会冲掉
   useEffect(() => window.desktopTeam?.onChanged(() => router.refresh()), [router]);
 
-  const 要跟数 = 要跟.逾期 + 要跟.今天;
-  const 要跟说法 = 要跟数 > 0 ? `要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}` : "";
+  /* 要跟的数 layout 不等（11-26）：看得见的角标用 <晚到> 在流里填，aria-label 和 Dock 用这里到了的值（没到 = 当 0） */
+  const 要跟到了 = useLate(要跟);
+  const { 数: 要跟数, 说法: 要跟说法 } = 要跟话(要跟到了 ?? 没要跟);
   /*
     这个数一变（在哪儿完成了计划、勾了待办、改了时间——各处都会 router.refresh()，layout 重算），
     就叫桌面端的壳马上再问一次，Dock 上的数跟着变。原来只有计划页会叫，别处处理完 Dock 要等下一分钟。
@@ -253,9 +283,10 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   */
   const 上次要跟 = useRef<number | null>(null);
   useEffect(() => {
+    if (要跟到了 === null) return;
     if (上次要跟.current !== null && 上次要跟.current !== 要跟数) void window.desktopReminders?.刷新();
     上次要跟.current = 要跟数;
-  }, [要跟数]);
+  }, [要跟数, 要跟到了]);
 
   type 导航项 = { key: string; icon: React.ReactNode; label: string; 组: "主" | "更多"; 挂要跟?: true };
   const nav = useMemo<导航项[]>(
@@ -277,7 +308,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             // 企业版只用项目一条线，没有商机（10-26）；/opportunities 一律转到 /projects，左栏这一项 10-28 删了
             // 团队版项目模式开着才有（2026-10-23，D-31）；关着时 /projects 是 404
             ...(b.projectMode ? [{ key: "/projects", icon: <ProjectOutlined />, label: "项目", 组: "主" as const }] : []),
-            { key: "/follow-ups", icon: <InteractionOutlined />, label: "跟进", 组: "主", 挂要跟: true },
+            // 「沟通记录」主页 11-15 删了（沟通在客户档案里记、里看），左栏「跟进」直接进计划页，红数照旧挂这儿
+            { key: "/follow-ups/plans", icon: <InteractionOutlined />, label: "跟进", 组: "主", 挂要跟: true },
             { key: "/overview", icon: <DashboardOutlined />, label: "数据", 组: "主" },
             { key: "/leads", icon: <ShareAltOutlined />, label: "线索", 组: "更多" },
             { key: "/contacts", icon: <ContactsOutlined />, label: "联系人", 组: "更多" },
@@ -289,7 +321,19 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   // 选中项取最长匹配前缀，/customers/xxx 也算在客户管理下
   const 少动 = useReducedMotion();
   // 公海是客户页带 pool=1（P7 之前），只看路径分不出来；企业版项目模式才读
-  const pool = useSearchParams()?.get("pool") ?? null;
+  const 查询 = useSearchParams();
+  const pool = 查询?.get("pool") ?? null;
+  /**
+   * 左栏收藏这一行亮不亮：在它那页上。收藏的项目直达客户页（/customers/<客户>?project=<项目>，跳转优化 PR-A）：
+   * 路径对上、?project 也对上才亮——同一位客户的别的项目页签、客户本身那页不算这个项目
+   */
+  const 收藏亮 = (c: { id: string; 去?: string }, 路: string): boolean => {
+    if (pathname === `${路}/${c.id}`) return true;
+    if (!c.去) return false;
+    const [去路, 去查 = ""] = c.去.split("?");
+    const 要的项目 = new URLSearchParams(去查).get("project");
+    return !!要的项目 && pathname === 去路 && 查询?.get("project") === 要的项目;
+  };
   /**
    * 企业版项目模式右下角的 AI 浮标（定稿 #13 / #14，见 AiFab、lib/enterprise/ai-fab.ts）。
    * 看的是地址栏：设置浮层开着时地址是 /settings，浮标让开，不压在设置上面。
@@ -301,6 +345,16 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   /** 这一次是从浮标点开的：面板从右下角长出来，接上刚才点的那个位置；关掉就清 */
   const [从浮标开, set从浮标开] = useState(false);
   const 显示浮标 = 浮标显示(pathname, pool, { 企业版项目, 有AI: Boolean(ai), 面板开着: 小屏 ? 手机开着 : 面板开着 });
+  /**
+   * 正文底下给浮标 / 浮窗留的那一截（globals.css 的 has-ai-fab、--ai-room）。桌面上浮窗是叠在页面上的一层，
+   * **开不开都留同一截**：原来跟着「显示浮标」走，一开浮窗就摘掉、再按浮窗高另加，页面排版跟着变（11-15 记录页三栏被截断）
+   */
+  /*
+    没有浮标的页（设置、反馈这类，浮标让开）照样能 ⌘J 叫出浮窗：叫出来时也留这一截，滚到底最后几行（设置左栏的回收站、
+    操作日志，表单的保存）停在浮窗上面（排版闸门「AI栏常驻」量的）。这些页都是正常往下滚的页，多一截底只是能多滚一点，
+    不像记录页那样定高一屏、会把三栏压矮；有浮标的页开不开都是同一截，不变
+  */
+  const 留AI位 = 小屏 ? 显示浮标 : 浮标显示(pathname, pool, { 企业版项目, 有AI: Boolean(ai), 面板开着: false }) || (浮窗 && 面板开着 && Boolean(ai) && 底下那页 !== "/dashboard");
   const 开合面板 = (开: boolean) => {
     if (!开) set从浮标开(false);
     记住面板(开);
@@ -309,7 +363,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     // 企业版项目模式：不在左栏的新线索、跟进、联系人挂到入口那一项上（lib/enterprise/nav.ts）
     const 企 = 企业版项目 ? 企业版亮项(pathname, pool) : null;
     if (企) return 企;
-    const flat = ["/dashboard", "/overview", "/leads", "/customers", "/channels", "/reports", "/contacts", "/opportunities", "/projects", "/pool", "/follow-ups", "/settings"];
+    const flat = ["/dashboard", "/overview", "/leads", "/customers", "/channels", "/contacts", "/projects", "/pool", "/follow-ups/plans", "/settings"];
     // 「我的反馈」不在导航里：哪一项都不亮，亮的是左下角的反馈键（FeedbackButton）
     if (pathname === "/feedback" || pathname.startsWith("/feedback/")) return "";
     return flat.find((k) => pathname === k || pathname.startsWith(k + "/")) ?? "/dashboard";
@@ -340,27 +394,89 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     所以空闲时先把这两页的界面组件 import 进来：打包出来就是同几个脚本文件（Turbopack 按模块分块，
     10-27 对过 client-reference-manifest），点下去只等数据。只下脚本，不碰服务器上的数据
   */
+  /*
+    预热哪几页可由部署配（CRM_NAV_PREWARM，lib/nav-prewarm.ts，11-15）：不设照旧全部，none 不预热，列表只取列出的。
+    手机宽度不预热（同 小屏）：手机从飞书点进来每次都是整页打开，每开一次服务器就白算五六页
+  */
   const 预热页 = useMemo(
-    () => [...nav.filter((n) => n.组 === "主").map((n) => n.key), ...(企业版项目 ? ["/leads"] : [])].join(" "),
-    [nav, 企业版项目],
+    () => 按设置筛([...nav.filter((n) => n.组 === "主").map((n) => n.key), ...(企业版项目 ? ["/leads"] : [])], 预热).join(" "),
+    [nav, 企业版项目, 预热],
   );
+  /*
+    跳转优化 PR-B（11-25）：预热不再「整页打开后一次、60 秒后全部过期就不管了」。
+    - 一页一页地取（lib/prefetch-full 的闸，每页隔 600ms），不再一下子五六个挤进服务器同一个进程、把真点击压在后面；
+    - 保存后（会刷新的 server action、router.refresh 都会把整个预取缓存和前进后退缓存清空）停 2 秒再串行重热：
+      Next 清缓存时叫预取时挂的 onInvalidate，连着存几下只算最后一下；
+    - 切去别的标签页 / 应用再回来，离上次预热超过 60 秒（预取 60 秒过期）就再热；在后台时不取；
+    - 限频（审查 11-25）：离这个标签页上次预热不到 60 秒就顺延到满 60 秒那一刻再热（只挂一个钟）；重热只热常用在前的前 2 页；
+    - 地址在发出去那一刻按 左栏地址 算（在详情页时带上记住的列表参数），和左栏点下去去的是同一个地址。
+  */
+  const 补漏 = useRef<() => void>(() => {});
+  const 左栏地址此刻 = useRef(左栏地址);
   useEffect(() => {
-    if (desktop || 省流量()) return;
-    const 要 = 预热页.split(" ").filter(Boolean);
-    // 当前这页已经在眼前，不用再取
-    const 取 = () => {
-      要.filter((k) => location.pathname !== k).forEach((k) => 整页预取(router, k));
-      void import("@/app/(app)/customers/[id]/RecordView").catch(() => {});
-      if (要.includes("/projects")) void import("@/app/(app)/projects/[id]/ProjectDetail").catch(() => {});
+    左栏地址此刻.current = 左栏地址;
+  });
+  useEffect(() => {
+    if (desktop || 小屏 || 省流量()) return;
+    const 要 = 常用在前(预热页.split(" ").filter(Boolean));
+    let 下过脚本 = false;
+    // 调度（限频、重热、回到页面、补漏）在 lib/prefetch-full 的 开预热器，这里只管外壳自己的：真宽度、先下界面脚本
+    const 器 = 开预热器(router, 要, {
+      解析: (k) => 左栏地址此刻.current(k),
+      // 小屏水合时先按服务端的「不是手机」跑一遍，这里再按真宽度挡一次
+      能热: () => !window.matchMedia(手机宽).matches,
+    });
+    // 当前这页已经在眼前，不用再取（闸里按地址挡）。界面脚本照旧先下（只是静态文件，不碰服务器上的数据），设成 none 也下
+    const 热 = () => {
+      if (window.matchMedia(手机宽).matches) return;
+      if (!下过脚本) {
+        下过脚本 = true;
+        void import("@/app/(app)/customers/[id]/RecordView").catch(() => {});
+        if (要.includes("/projects")) void import("@/app/(app)/projects/[id]/ProjectDetail").catch(() => {});
+      }
+      器.热();
     };
+    补漏.current = 器.补漏;
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    let 撤 = () => {};
     if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(取, { timeout: 3000 });
-      return () => w.cancelIdleCallback?.(id);
+      const id = w.requestIdleCallback(热, { timeout: 3000 });
+      撤 = () => w.cancelIdleCallback?.(id);
+    } else {
+      const t = setTimeout(热, 1200);
+      撤 = () => clearTimeout(t);
     }
-    const t = setTimeout(取, 1200);
-    return () => clearTimeout(t);
-  }, [desktop, 预热页, router]);
+    return () => {
+      补漏.current = () => {};
+      撤();
+      // 外壳卸载：重热钟停掉、还没发的整批撤掉（审查建议 9）
+      器.停();
+    };
+  }, [desktop, 小屏, 预热页, router]);
+  useEffect(() => 补漏.current(), [pathname]);
+  /** 左栏、收藏的悬停 / 触摸预取（PR-B：不再按视口取，也就不会在每次保存后被 Next 全部重取一遍） */
+  const 悬停预取 = useHoverPrefetch();
+  const 悬停取 = (href: string) =>
+    desktop
+      ? {}
+      : {
+          prefetch: false as const,
+          onMouseEnter: () => 悬停预取.进(href),
+          onMouseLeave: 悬停预取.出,
+          onFocus: () => 悬停预取.进(href),
+          onBlur: 悬停预取.出,
+          onTouchStart: (e: React.TouchEvent) => 悬停预取.触(href, e),
+        };
+  /*
+    手机菜单打开时排的那一批：关菜单、点了菜单项、外壳卸载都撤掉（审查 11-25）。
+    只取菜单里真有的项（企业版手机菜单没有 /leads，预热名单里有也不白取）
+  */
+  const 菜单批 = useRef<() => void>(() => {});
+  useEffect(() => () => 菜单批.current(), []);
+  const 菜单预热页 = useMemo(() => {
+    const 有 = new Set(nav.map((n) => n.key));
+    return 常用在前(预热页.split(" ").filter((k) => k && 有.has(k)));
+  }, [nav, 预热页]);
 
   /*
     网页版的标签页标题跟着当前页走（「客户 · Daedalus CRM」）：浏览器里常开着好几个标签，只写产品名分不出哪个是哪个，
@@ -416,53 +532,57 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   /** 左栏的一项（主导航和「更多」共用）。选中那块底色仍是同一块在各项之间滑（layoutId） */
   const 一项 = (n: (typeof nav)[number]) => 带名(n.key, n.label, (
     <Link
-      /* 桌面端的「客户」直接进「名单 + 详情」，打开最近看过的那位（照毛玻璃原型）；表格在名单右上角。
-         网页团队版照旧进表格：那边要按人分配、批量改，表格是主场。手机菜单也照旧进表格 */
-      href={desktop && n.key === "/customers" ? "/customers/recent" : n.key}
-      prefetch={desktop && n.key === "/customers" ? false : undefined}
-      /* 网页版悬停就整页预取（默认只取到骨架，点进去还要再等一趟数据）。桌面端在本机，照旧。
-         next/link 的类型取的是老路由那份，没有这一项；运行时用的是 app 路由的 Link，认这一项 */
-      {...(desktop ? {} : { unstable_dynamicOnHover: true })}
-      /* 跳转页的结果会被客户端路由缓存住（staleTimes 60 秒）：第二次点会回到上一次跳去的那位，
-         不是刚看过的那位。每次带一个新参数，确保回到服务端读 cookie */
+      href={左栏地址(n.key)}
+      /* 网页版只在悬停停住 120ms / 手指按下时整页预取（默认只取到骨架，点进去还要再等一趟数据）；
+         不按视口取（PR-B 11-25）：按视口取的链接每次保存后都被 Next 全部重取一遍，和真点击挤在服务器同一个进程里。
+         主组那几页另有空闲预热、保存后重热兜底。桌面端在本机，照旧 */
+      {...悬停取(左栏地址(n.key))}
       onClick={
-        desktop && n.key === "/customers"
-          ? (e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-              e.preventDefault();
-              router.push(`/customers/recent?t=${Date.now()}`);
+        desktop
+          ? undefined
+          : (e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              if (n.key !== selectedKey) set去向(n.key);
             }
-          : desktop
-            ? undefined
-            : (e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                if (n.key !== selectedKey) set去向(n.key);
-              }
       }
       aria-label={n.挂要跟 && 要跟说法 ? `${n.label}，${要跟说法}` : n.label}
       className={`rail-item${亮项 === n.key ? " on" : ""}`}
     >
       {/* 选中那块底色是**同一块**在两项之间滑过去的（layoutId），不是这边灭那边亮。
           切页时眼睛跟着它走，不用重新找自己在哪一项上。
+          PR2 外壳（原型 g.nav）：滑动改 snap 那档不回弹弹簧（P-界面-38），比原来的 180ms 曲线跟手。
           系统开了「减弱动态效果」就按 0 秒，等于原来的瞬切。 */}
       {亮项 === n.key && (
-        <motion.span layoutId="rail-on" className="rail-on-bg" transition={{ duration: 少动 ? 0 : 时长.base, ease: 曲线.ease }} />
+        <motion.span layoutId="rail-on" className="rail-on-bg" transition={少动 ? { duration: 0 } : 跟随过渡} />
       )}
       {n.icon}
       <b>{n.label}</b>
       {/* 和 Dock 上那个红数字同一个数、同一种红：人从 Dock 看见 1，打开应用第一眼就能对上它在哪。
           点进去是记录页，页头「计划」按钮上还挂着同一个数，再点就是逾期和今天那两组 */}
-      {/* 企业版项目模式（11-12 C1 挂到「客户」）：提示说客户页里有逾期或今天要跟的（用户 11-12 定；原句指项目页「跟进」，入口已去掉） */}
-      {n.挂要跟 && 要跟数 > 0 && (
-        <span className="rail-count" title={`${要跟说法}${desktop ? "，和应用图标提示一致" : 企业版项目 ? "，客户页里有逾期或今天要跟的" : "，查看跟进计划中的逾期和今天"}`}>{要跟数 > 99 ? "99+" : 要跟数}</span>
+      {/* 企业版项目模式（11-12 C1 挂到「客户」）：提示 F-056 起改成指向客户页顶上「跟进计划」按钮（原句「客户页里有逾期或今天要跟的」点进去找不到那几条） */}
+      {n.挂要跟 && (
+        <晚到 值={要跟} 占={没要跟}>
+          {(v) => {
+            const { 数, 说法 } = 要跟话(v);
+            return 数 > 0 && (
+              <span className="rail-count" title={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
+            );
+          }}
+        </晚到>
       )}
       {/* 灰的数只是「有多少」，不是「要处理」：和上面那个红的分开，红的才催人。企业版不摆（10-30：几千个客户的总数没人看，只占地方） */}
-      {!企业版 && (计数[n.key] ?? 0) > 0 && <span className="rail-num">{计数[n.key]}</span>}
+      {!企业版 && 计数[n.key] !== undefined && (
+        <晚到 值={计数[n.key]!} 占={0}>{(数) => 数 > 0 && <span className="rail-num">{数}</span>}</晚到>
+      )}
+      <LinkPending />
     </Link>
   ));
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    // 同一个标签页换人登录：列表记的勾选、筛选、地址不留给下一个人（#381）
+    清列表记忆();
+    清会话偏好();
     router.push("/login");
     router.refresh();
   }
@@ -476,6 +596,9 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     if (id === user.id || !演示换人) return;
     const res = await 演示换人(id).catch(() => ({ ok: false as const, error: "换人失败，请检查网络连接后重试" }));
     if (!res.ok) return void window.alert(res.error);
+    // 换了人：上一个人列表记的勾选、筛选、地址不留在这个标签页（#381 复审）
+    清列表记忆();
+    清会话偏好();
     // 同 login/after-login.ts：换的是会话，整页重来才干净
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/" + (pathname.split("/")[1] || "dashboard"));
@@ -485,6 +608,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     if (!视图换人) return;
     const res = await 视图换人(id).catch(() => ({ ok: false as const, error: "切换失败，请检查网络连接后重试" }));
     if (!res.ok) return void window.alert(res.error);
+    清列表记忆();
+    清会话偏好();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/" + (pathname.split("/")[1] || "dashboard"));
   }
@@ -493,6 +618,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     if (!视图退出) return;
     const res = await 视图退出().catch(() => ({ ok: false as const, error: "退出失败，请检查网络连接后重试" }));
     if (!res.ok) return void window.alert(res.error);
+    清列表记忆();
+    清会话偏好();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/" + (pathname.split("/")[1] || "dashboard"));
   }
@@ -505,7 +632,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     : [];
   /** 切换视图期间钉在顶上的一条：谁的视图、只读、退出。两种布局都挂 */
   /** 切换视图的挑人框：小屏、宽屏两个分支各挂这一份（账号菜单「以某人的视角查看」打开它） */
-  const 挑人框 = 视图名单?.length ? <ViewAsPicker open={挑视图} 名单={视图名单} 关={() => set挑视图(false)} 选={(id) => { set挑视图(false); void 看成(id); }} /> : null;
+  const 挑人框 = 视图名单?.length ? <ViewAsPicker open={挑视图} 名单={视图名单} 关={() => set挑视图(false)} 选={(id) => 看成(id)} /> : null;
   const 视图条 = 正在视图 ? (
     <div className="view-as-bar" role="status">
       <span className="view-as-text">
@@ -606,18 +733,33 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
-      <切换视图Provider value={!!正在视图}>
+      <切换视图Provider value={!!正在视图}><NavGoProvider>
       <Layout className={显示浮标 ? "has-ai-fab" : undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
-        <Header style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", borderBottom: "1px solid var(--line-soft)", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
+        {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
+        <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown
             trigger={["click"]}
+            /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
+               （菜单预热页：主组按 CRM_NAV_PREWARM 筛），不放开到菜单里的全部页——少即是多，省服务器；服务器吃不消时和电脑一起收。
+               客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项 */
+            onOpenChange={(开) => {
+              菜单批.current();
+              菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 意图间隔, 解析: (k) => 左栏地址此刻.current(k) }) : () => {};
+            }}
             menu={{
-              /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉 */
-              items: [...nav.map(({ key, icon, label }) => ({ key, icon, label })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }],
-              selectedKeys: [selectedKey],
-              onClick: ({ key }) => router.push(key),
+              /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉。onTouchStart 原样挂到那一行的 li 上 */
+              items: [...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }],
+              /* 点的那一项立刻算选中（同电脑左栏的 去向）：新页慢、人再打开菜单，亮的是刚点的那项，不是还没离开的那页 */
+              selectedKeys: [亮项],
+              onClick: ({ key }) => {
+                // 点了就要走了：菜单那一批还没发的不再发，别和真跳转挤
+                菜单批.current();
+                菜单批.current = () => {};
+                if (key !== selectedKey) set去向(key);
+                跳.push(左栏地址(key));
+              },
             }}
           >
             <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
@@ -626,12 +768,21 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <Logo size={20} />
           </Link>
           <span style={{ flex: 1 }} />
+          {/* 设计语言 H-B · D28：手机顶栏一颗搜索，开的是和电脑左栏搜索框同一张跳转单（CommandBar，搜得到的范围不变） */}
+          <Button type="text" icon={<SearchOutlined />} aria-label="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} />
           {/* 手机上也要能说一句：用得别扭的时刻多半就发生在手机上（在路上翻学员的时候） */}
           {反馈去向 !== "none" && <FeedbackButton 去向={反馈去向} />}
           {通知未读 !== undefined && <NoticeBell 初始未读={通知未读} 手机 />}
-          <Badge count={要跟数} size="small" color={要跟.逾期 > 0 ? "var(--danger)" : "var(--text-muted)"}>
-            <Button type="text" icon={<CalendarOutlined />} aria-label={要跟说法 ? `跟进计划，${要跟说法}` : "跟进计划"} onClick={() => router.push("/follow-ups/plans")} />
-          </Badge>
+          <晚到 值={要跟} 占={没要跟}>
+            {(v) => {
+              const { 数, 说法 } = 要跟话(v);
+              return (
+                <Badge count={数} size="small" color={v.逾期 > 0 ? "var(--danger)" : "var(--text-muted)"}>
+                  <Button type="text" icon={<CalendarOutlined />} aria-label={说法 ? `跟进计划，${说法}` : "跟进计划"} onClick={() => 跳.push("/follow-ups/plans")} />
+                </Badge>
+              );
+            }}
+          </晚到>
           <Dropdown trigger={["click"]} menu={userMenu}>
             <Button type="text" aria-label={`${user.name}，账号菜单`}>
               <Avatar size={24} style={{ background: avatarColor(user.name), color: AVATAR_TEXT }}>{initial(user.name)}</Avatar>
@@ -639,22 +790,35 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           </Dropdown>
         </Header>
         <Content className="app-content" style={{ padding: "22px 26px" }}>
-          <我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟}>{children}</要跟Context.Provider></我Provider>
+          <ListMemory />
+          <PageFade 页={底下那页}>
+            <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
+          </PageFade>
         </Content>
         {/* 企业版项目模式：手机上也能问一句。点浮标，面板铺满屏（globals.css 的手机 .dock），× 收起 */}
         {ai && 企业版项目 && (
-          <AiDock userName={user.name} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} />
+          <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 手机 />
         )}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
+        {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
+            挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
+            原来没挂，390 下点了只把抽屉开关置成开、名单不在，什么都不出（小修 11-25）。别的页的中栏手机上照旧不挂。
+            判定和 SlotSkeleton 摆名单骨架同一个（名单详情页：/projects/attach、handover、new 不算，那几页本来就没中栏） */}
+        {名单详情页(pathname) && <槽位 名="pane">{pane}</槽位>}
+        {/* 设计语言 HC-1（C13-A）：首页对话栏左边那颗「对话列表」在手机上开左抽屉——列表得挂上才开得出来（关着不占地方） */}
+        {pathname === "/dashboard" && <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>}
+        {/* D28：跳转单挂上，顶栏搜索才开得出来 */}
+        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+        <NavProgress />
       </Layout>
-      </切换视图Provider>
+      </NavGoProvider></切换视图Provider>
     );
   }
 
   return (
-    <切换视图Provider value={!!正在视图}>
+    <切换视图Provider value={!!正在视图}><NavGoProvider>
     <DockOpenContext.Provider value={面板占着地方}>
-    <div className={`shell${desktop ? " shell-desktop" : ""}${面板开着 && 底下那页 !== "/dashboard" ? " shell-dock-open" : ""}${显示浮标 ? " has-ai-fab" : ""}${从浮标开 ? " shell-fab-opened" : ""}${窄栏 ? " rail-mini" : ""}${宽窄切换中 ? " rail-anim" : ""}`}>
+    <div className={`shell${desktop ? " shell-desktop" : ""}${面板开着 && !浮窗 && 底下那页 !== "/dashboard" ? " shell-dock-open" : ""}${留AI位 ? " has-ai-fab" : ""}${从浮标开 ? " shell-fab-opened" : ""}${窄栏 ? " rail-mini" : ""}${宽窄切换中 ? " rail-anim" : ""}`}>
       {视图条}
       {挑人框}
       {/* 桌面端顶上那条能拖窗口的把手，见 globals.css 的 .drag-strip */}
@@ -698,12 +862,13 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             ].filter((栏) => 栏.项.length > 0).map((栏) => (
               <div key={栏.路} className="rail-fav" aria-label={栏.标}>
                 <div className="rail-fav-h">{栏.名}</div>
-                {栏.项.map((c) => 带名(c.id, c.name, (
-                  <Link href={`${栏.路}/${c.id}`} className={`rail-fav-i${pathname === `${栏.路}/${c.id}` ? " on" : ""}`} aria-label={c.name}>
+                {栏.项.map((c: { id: string; name: string; 去?: string }) => 带名(c.id, c.name, (
+                  <Link href={c.去 ?? `${栏.路}/${c.id}`} {...悬停取(c.去 ?? `${栏.路}/${c.id}`)} className={`rail-fav-i${收藏亮(c, 栏.路) ? " on" : ""}`} aria-label={c.name}>
                     <span className="rail-fav-av" style={{ background: avatarColor(c.name), color: AVATAR_TEXT }}>
                       {initial(c.name)}
                     </span>
                     <span className="rail-fav-n">{c.name}</span>
+                    <LinkPending />
                   </Link>
                 )))}
               </div>
@@ -770,41 +935,39 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
 
       {/* ⌘K：跳页或问一句。挂在壳上，哪一页都在 */}
       <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+      {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
+      <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
       {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}
 
 
-      {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null */}
-      {pane}
+      {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
+      <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 
       {/* antd 的 Content 自己就渲染成 <main>，外面不能再包一层：
           一个文档只能有一个 main，两个会让读屏和测试都认不出正文是哪块 */}
       <main className="main app-content" style={{ padding: 正在视图 ? "44px 26px 22px" : "22px 26px" }}>
         {/*
-          换页时正文淡进来、抬 6px。**--t（180ms），而且只有正文**——
+          换页时正文淡进来（跳转优化 PR-A：180ms 只淡不移；原来 PR2 外壳 g.nav 还抬 4px）。**只有正文**——
           左栏和中栏不动，动的只是"这一页的内容换了"这件事本身。
           在这之前换页是硬切：上一页的表格原地变成下一页的表格，人得自己确认屏幕真的换了。
 
-          key 挂在底下那页上：同一页里改筛选、翻页走的是 query，不会重来一遍；
-          开设置浮层也不算换页——挂在 pathname 上的话，一开设置底下整页重挂、状态丢掉。
+          看的是底下那页：同一页里改筛选、翻页走的是 query，不会重来一遍；开设置浮层也不算换页。
+          不再用 key 重挂整块正文（那样换客户时新挂的 Suspense 边界会先出骨架、旧内容立刻没了），见 NavProgress.tsx 的 PageFade。
+          正文的首屏骨架在 <槽位 名="main"> 里（一直挂着，站内跳转不出，见 SlotSkeleton.tsx）。
           超宽屏下限制正文宽度并居中，避免表格被拉得过于稀疏。
         */}
-        <motion.div
-          key={底下那页}
-          initial={{ opacity: 0, y: 少动 ? 0 : 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 少动 ? 0 : 时长.base, ease: 曲线.ease }}
-          style={{ maxWidth: 1720, margin: "0 auto" }}
-        >
-          <我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟}>{children}</要跟Context.Provider></我Provider>
-        </motion.div>
+        <ListMemory />
+        <PageFade 页={底下那页} style={{ maxWidth: 1720, margin: "0 auto" }}>
+          <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
+        </PageFade>
       </main>
       {/*
         全局 AI 面板（⌘J）。挂在壳上所以切页不断流——正在跑的那一问跟着你走。
         它自己决定首页不出现（首页就是宽模式的同一块东西）。
         手机上不出现：390 宽摆不下正文 + 380 的面板。
       */}
-      {ai && !小屏 && <AiDock userName={user.name} models={ai.models} 开着={面板开着} set开着={开合面板} 企业版={企业版} />}
+      {ai && !小屏 && <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={面板开着} set开着={开合面板} 企业版={企业版} 浮窗={浮窗} />}
       {/* 面板收着时右下角的入口（企业版项目模式）。面板一开它就让开：两个入口不同时出现，也不压在面板的输入框上 */}
       {显示浮标 && (
         <AiFab
@@ -816,6 +979,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       )}
     </div>
     </DockOpenContext.Provider>
-    </切换视图Provider>
+    </NavGoProvider></切换视图Provider>
   );
 }

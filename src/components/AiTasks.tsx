@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { CheckCircleOutlined, ExclamationCircleOutlined, SyncOutlined } from "@ant-design/icons";
+import { LinkPending } from "@/components/NavProgress";
+import { CheckCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined, SyncOutlined } from "@ant-design/icons";
 import { Tooltip } from "antd";
 import { 收起任务, useAiTasks } from "@/lib/ai-jobs";
 import { 挑一条, 类名 as 态类名, 该自动消, 通知文案, 自动消毫秒 } from "@/lib/ai-task-bar";
@@ -31,6 +32,7 @@ declare global {
  */
 export default function AiTasks({ 窄 = false }: { 窄?: boolean }) {
   const 任务 = useAiTasks();
+  /* 人自己点停的那条写「已停下」（设计语言 HC-2a，C11-A） */
   const 条 = 挑一条(任务);
 
   /*
@@ -93,7 +95,7 @@ export default function AiTasks({ 窄 = false }: { 窄?: boolean }) {
   const 里面 = 窄 ? (
     <>
       <span className="aitask-l">
-        <span className="aitask-i">{条.态 === "跑着" ? <SyncOutlined /> : 条.态 === "失败" ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />}</span>
+        <span className="aitask-i">{条.态 === "跑着" ? <SyncOutlined /> : 条.态 === "失败" ? <ExclamationCircleOutlined /> : 条.态 === "停下" ? <MinusCircleOutlined /> : <CheckCircleOutlined />}</span>
       </span>
       {条.态 === "跑着" && <span className="aitask-bar" aria-hidden />}
     </>
@@ -101,7 +103,7 @@ export default function AiTasks({ 窄 = false }: { 窄?: boolean }) {
     <>
       <span className="aitask-l">
         {条.态 !== "跑着" && (
-          <span className="aitask-i">{条.态 === "失败" ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />}</span>
+          <span className="aitask-i">{条.态 === "失败" ? <ExclamationCircleOutlined /> : 条.态 === "停下" ? <MinusCircleOutlined /> : <CheckCircleOutlined />}</span>
         )}
         <span className="aitask-n">{条.名}</span>
         {条.还有 > 0 && <span className="aitask-m">+{条.还有}</span>}
@@ -126,6 +128,7 @@ export default function AiTasks({ 窄 = false }: { 窄?: boolean }) {
         {条.去 ? (
           <Link href={条.去} className={类} onClick={点} {...标}>
             {里面}
+            <LinkPending />
           </Link>
         ) : (
           <button type="button" className={类} onClick={点} {...标}>

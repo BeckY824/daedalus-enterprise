@@ -12,11 +12,14 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
-import { 开现场, 落值, 建, 改, 读现值, 引用键, 无主客户进公海, type 现场 } from "./apply";
+import { 开现场, 落值, 建, 改, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, type 现场, type 改的批 } from "./apply";
+import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
+import { 企业版 } from "../enterprise/switch";
 import { 写不进, 规, type 值表 } from "./values";
 import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 企业版只用项目 } from "../enterprise/project-only";
+import { 补待补的 } from "./nurture-rows";
 
 export const 一次最多 = 200;
 
@@ -43,7 +46,13 @@ function 解<T>(s: string | null | undefined, 缺: T): T {
 
 type 冲突字段 = Record<string, { 原系统: 值表[string]; 我们: 值表[string]; 上次: 值表[string] }>;
 
-const 名称 = (w: 待写 | null) => String(w?.值.name ?? w?.值.title ?? w?.外部ID ?? "");
+/** 冲突 fields 拆成字段和说明（说明放在 冲突说明键 那一格，apply.ts 记冲突写的） */
+function 拆说明(fields: string): { 字段: 冲突字段; 说明?: string } {
+  const { [冲突说明键]: 说明, ...字段 } = 解<Record<string, unknown>>(fields, {});
+  return { 字段: 字段 as 冲突字段, ...(typeof 说明 === "string" && 说明 ? { 说明 } : {}) };
+}
+
+const 名称 = (w: 待写 | null) => String(w?.值.name || w?.值.title || w?.外部ID || "");
 
 /** 记下之后又变了：不定，等下次同步重新比对 */
 function 过时了(c: { localDeleted: boolean; targetId: string }, ref: { fingerprint: string; targetId: string } | null, w: 待写, 还在: boolean): string | null {
@@ -51,6 +60,17 @@ function 过时了(c: { localDeleted: boolean; targetId: string }, ref: { finger
   if (!c.localDeleted && !还在) return "我们这边这条已经删了";
   if (c.localDeleted && 还在) return "我们这边这条又建回来了";
   return null;
+}
+
+/**
+ * 记下冲突的那位客户之后被合并进了别的客户（合并客户把对照行改指留下那家，冲突还指着被并那家）：不改冲突，换一句说明。
+ * 照旧标已过时，下次同步按对照行现在指的（留下那家）重新比对；还没点过的冲突在撤回合并后对照行指回来，照常能定（服务端审查第二单 b 建议 4）
+ */
+export const 已并入话 = "记下之后这位客户已并入另一位客户，下次同步会按并入后的客户重新比对";
+/** 同 customer-merge.ts 的 客户单（不引那个文件：它引着项目 / 三态一大串） */
+const 客户合并单 = "客户";
+async function 已并入(tx: Pick<typeof prisma, "entCustomerMerge">, customerId: string): Promise<boolean> {
+  return !!(await tx.entCustomerMerge.findFirst({ where: { kind: 客户合并单, fromId: customerId, status: "已合并" }, select: { id: true } }));
 }
 
 /**
@@ -105,7 +125,13 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         }
         const ref = await tx.entExternalRef.findUnique({ where: 引用键(源, e, c.externalId) });
         const 现值 = await 读现值(tx, e, c.targetId);
-        const 过时 = 过时了(c, ref, w, !!现值);
+        let 过时 = 过时了(c, ref, w, !!现值);
+        if (过时 && ref && ref.targetId !== c.targetId && e === "customer" && (await 已并入(tx, c.targetId))) 过时 = 已并入话;
+        // 项目合并改指过的老商机对照（apply.ts 对照）：记冲突时对照行没动，这里总是过时；说明照记冲突那句，不说「原系统又变了」
+        if (过时 && ref && e === "opportunity") {
+          const 并 = await 对照被项目合并改指(tx, ref.id);
+          if (并) 过时 = 对照已随合并话(并.留下名);
+        }
         if (过时 || !ref) {
           await tx.entConflict.updateMany({ where: { id, status: "待定" }, data: { status: "已过时" } });
           结果.过时++;
@@ -119,7 +145,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           continue;
         }
         const 上次 = 解<值表>(ref.written, {});
-        const 字段 = 解<冲突字段>(c.fields, {});
+        const 字段 = 拆说明(c.fields).字段;
 
         // 先算好原系统那份要落成什么样，算不出来（所属客户不在了）就不定
         let v: 值表 | null = null;
@@ -147,10 +173,14 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
 
         if (c.localDeleted) {
           if (选 === "保留我们") continue; // 删了就是删了：不建、对照行不动，原系统再改时还会问
-          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人);
-          if (e === "customer") await 无主客户进公海(tx, 现, 新id, v!);
+          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始);
+          if (e === "customer") {
+            await 无主客户进公海(tx, 现, 新id, v!);
+            // 企业版客户没有电话（E-260）：原系统的号记成待补，这一笔全部定完再落到主联系人
+            await 号码待补(tx, 批.id, 新id, v!.phone, true);
+          }
           await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(v), batchId: 批.id } });
-          await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(v), refBefore: J(ref) } });
+          await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });
           if (e === "followup" && v!.customerId) 碰过.add(String(v!.customerId));
           建了++;
           continue;
@@ -163,13 +193,21 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         const before: 值表 = {};
         for (const k of Object.keys(字段)) {
           新上次[k] = 原系统(k);
+          // 企业版客户没有电话（E-260）：老冲突里的客户电话采用原系统 = 号记成待补落到主联系人，客户主表不写
+          if (e === "customer" && k === "phone" && 企业版()) {
+            if (选 === "采用原系统") await 号码待补(tx, 批.id, c.targetId, 原系统(k));
+            continue;
+          }
           if (选 === "采用原系统" && 原系统(k) !== 规(现值![k])) {
             改动[k] = 原系统(k);
             before[k] = 现值![k];
           }
         }
         if (Object.keys(改动).length) {
-          await 改(tx, e, c.targetId, 改动, 现值!, 现.现在);
+          const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };
+          await 改(tx, e, c.targetId, 改动, 现值!, 现.现在, 这批);
+          // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回
+          if (这批.换人带走) before[换人带走键] = J(这批.换人带走);
           改了++;
           if (e === "followup") {
             碰过.add(String(现值!.customerId));
@@ -187,6 +225,10 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         return { ...结果, 批次Id: null };
       }
       await 重算最近跟进(tx, 碰过);
+      // 采用原系统让无主客户出了公海的：这一笔全部定完、同一个事务末尾再补潜客培育（nurture-rows.ts）
+      await 补待补的(tx, 批.id, 用户.id);
+      // 客户电话落主联系人（E-260）：这一笔全部定完、同一个事务末尾落（新建的主联系人、补的号记进这一批，整批撤回一起退）
+      await 补号码待补的(tx, 批.id);
       await tx.entImportBatch.update({
         where: { id: 批.id },
         data: { status: "done", finishedAt: new Date(), plan: J(计划), total: 结果.定了, cursor: 结果.定了, created: 建了, updated: 改了, skipped: 结果.定了 - 建了 - 改了 },
@@ -204,7 +246,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       summary: `处理从${来源名[源] ?? 源}同步来的冲突：${r.定了} 笔${选}${r.过时 ? `，${r.过时} 笔已过时` : ""}${r.没定.length - r.过时 > 0 ? `，${r.没定.length - r.过时} 笔没定` : ""}`,
       detail: { batchId: r.批次Id, source: 源, 选, 定了: r.定了, 过时: r.过时, 没定: r.没定.slice(0, 50) },
     });
-    for (const p of ["/customers", "/leads", "/opportunities", "/projects", "/dashboard"]) revalidatePath(p);
+    for (const p of ["/customers", "/leads", "/projects", "/dashboard"]) revalidatePath(p);
   }
   return r;
 }
@@ -221,6 +263,8 @@ export type 冲突条目 = {
   本地已删: boolean;
   /** 字段 → 原系统 / 我们 / 上次 */
   字段: 冲突字段;
+  /** 记冲突时写的一句说明（如老商机已随项目合并并入别的项目）；没有不给 */
+  说明?: string;
   状态: string;
   记下时间: Date;
 };
@@ -242,7 +286,7 @@ export async function 列冲突(opts: { 状态?: string; 来源?: 来源; 跳过
       外部ID: c.externalId,
       名称: 名称(解<待写 | null>(c.incoming, null)),
       本地已删: c.localDeleted,
-      字段: 解<冲突字段>(c.fields, {}),
+      ...拆说明(c.fields),
       状态: c.status,
       记下时间: c.createdAt,
     })),

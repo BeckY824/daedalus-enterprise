@@ -18,6 +18,7 @@ import { 不掉公海的状态, 公海截止 } from "@/lib/pool";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 预演计数 } from "./apply";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
+import { 读回收站号键 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -26,6 +27,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
+import { 全称或显名, 显名列 } from "../enterprise/customer-title";
 
 /** 报告里最多列多少条问题（存进库的那份）；总数另记，界面上说「还有 N 条没列出」 */
 const 问题上限 = 5000;
@@ -89,7 +91,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
       prisma.opportunity.findMany({ select: { id: true, customerId: true, name: true } }),
       prisma.entExternalRef.findMany({ where: { source: 源 }, select: { entity: true, externalId: true, targetId: true, fingerprint: true } }),
       prisma.channel.findMany({ where: { active: true }, select: { id: true, name: true, platform: true } }),
-      prisma.contact.findMany({ select: { id: true, name: true, customerId: true, phone: true, email: true, wechat: true, customer: { select: { name: true } } } }),
+      prisma.contact.findMany({ select: { id: true, name: true, customerId: true, phone: true, email: true, wechat: true, customer: { select: 显名列 } } }),
       // 联系方式子表里挂在联系人身上的手机 / 邮箱 / 微信（企业版客户页填的多个号都在这里）
       prisma.contactMethod.findMany({ where: { contactId: { not: null }, kind: { in: 联系人查重格.map((x) => x[1]) } }, select: { contactId: true, kind: true, value: true } }),
       // 导入查重（M-导入-24 / 29）：客户的 WhatsApp + 子表里客户 / 联系人身上的手机、座机、WhatsApp
@@ -118,12 +120,25 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
   };
   for (const c of 客户们) {
     加(索引.客户名, 名键(c.name), c.id);
-    if (c.phone) 加(索引.客户号, 号键(c.phone), c.id);
+    // 企业版客户没有电话（E-260）：整串比的客户号改取联系人的电话（主表 + 子表手机号），同一位客户同一个键只记一次
+    if (c.phone && !企业版()) 加(索引.客户号, 号键(c.phone), c.id);
+  }
+  if (企业版()) {
+    const 看得见 = new Set(客户们.map((c) => c.id));
+    const 记过 = new Set<string>();
+    const 加号 = (v: string | null, customerId: string) => {
+      const k = v ? 号键(v) : "";
+      if (!k || !看得见.has(customerId) || 记过.has(`${k}|${customerId}`)) return;
+      记过.add(`${k}|${customerId}`);
+      加(索引.客户号, k, customerId);
+    };
+    for (const c of 联系人们) 加号(c.phone, c.customerId);
+    for (const x of 归档子表号) 加号(x.value, x.customerId);
   }
   for (const o of 商机们) 加(索引.商机名, `${o.customerId}|${名键(o.name)}`, o.id);
   // 联系人号码查重（P13 第 2 条）：老三格 + 子表，同一位同一个号只记一次
   const 联系人号 = new Map<string, 已有联系人[]>();
-  const 人 = new Map(联系人们.map((c) => [c.id, { id: c.id, name: c.name, customerId: c.customerId, customerName: c.customer.name }]));
+  const 人 = new Map(联系人们.map((c) => [c.id, { id: c.id, name: c.name, customerId: c.customerId, customerName: 全称或显名(c.customer) }]));
   const 记号 = (kind: string, v: string | null, id: string | null) => {
     const 键 = v ? 联系人号查重键(kind, v) : "";
     const 谁 = id ? 人.get(id) : undefined;
@@ -138,11 +153,14 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
   // 导入查重的号（M-导入-24 / 29）：客户电话、客户 WhatsApp、联系人手机、子表的手机 / 座机 / WhatsApp，都按 联系人号查重键 规整；
   // 只算看得见的客户（删了进回收站的不算撞）
   索引.归档号 = 归档号索引(new Set(客户们.map((c) => c.id)), [
-    ...客户们.map((c) => ({ v: c.phone, customerId: c.id })),
+    // 企业版客户没有电话（E-260）：不比客户电话格
+    ...(企业版() ? [] : 客户们.map((c) => ({ v: c.phone, customerId: c.id }))),
     ...客户WA.map((x) => ({ v: x.whatsapp, customerId: x.customerId })),
     ...联系人们.map((c) => ({ v: c.phone, customerId: c.customerId })),
     ...归档子表号.map((x) => ({ v: x.value, customerId: x.customerId })),
   ]);
+  // 回收站里的号（P-删-08，审核 11-18 P1-3）：在用的没撞、撞上这些的那一行不导，提示去捞回
+  索引.回收站号 = await 读回收站号键();
   for (const r of 对照们) {
     索引.引用.set(`${r.entity}|${r.externalId}`, r.targetId);
     索引.指纹!.set(`${r.entity}|${r.externalId}`, r.fingerprint);
@@ -261,7 +279,8 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
 
   // 3) 清洗：规则认不出的格子先问一次 AI（补认的落进 m.格式 / m.同一家，按规则再认一遍才用），再按映射洗
   // 没说用哪个清洗器、又明说了不用 AI 猜映射（每小时增量同步、测试）：也不问 AI 清洗
-  const 补 = await AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined);
+  const 导入的人 = await prisma.user.findUnique({ where: { id: p.用户Id }, select: { id: true, name: true } });
+  const 补 = await AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined);
   提醒.push(...补.提醒);
   const 结果 = 清洗(记录, m, await 读本地索引(p.来源));
 

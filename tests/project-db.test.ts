@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import {
   改节点, 勾交付, 角色字典, 加角色, 改角色, 默认角色们, 企业版默认角色们, 企业版默认角色id, 客户的项目数, 能管项目, 改项目, 加组员, 换组员角色, 移出组员,
-  异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数,
+  异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数, 各人持有数,
   回邀请, 待我回的邀请, 记项目沟通,
 } from "@/lib/project/db";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -38,7 +38,8 @@ beforeEach(async () => {
   老板 = await 人("boss", "ADMIN");
   乙 = await 人("yi", "SALES");
   丙 = await 人("bing", "SALES");
-  客户甲 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 老板.id } })).id;
+  // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
+  客户甲 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 老板.id, contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true } } } })).id;
   // 企业版那几段（11-01 权限只认业务角色）：老板 = 总管理，乙丙 = 销售成员；不是企业版不看这张表
   await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
 });
@@ -338,6 +339,8 @@ describe("项目公海", () => {
     await 放回公海(乙, a.id);
     await 放回公海(乙, b.id);
     expect(await 持有数(prisma, 丙.id)).toBe(1);
+    // 公海选人框一次查几个人（11-15 P-界面-43）：和 持有数 同一口径，没项目的人是 0
+    expect(await 各人持有数(prisma, [丙.id, 乙.id, 老板.id])).toEqual({ [丙.id]: 1, [乙.id]: await 持有数(prisma, 乙.id), [老板.id]: await 持有数(prisma, 老板.id) });
     expect(await 领取公海项目(丙, a.id)).toEqual({ ok: true });
     expect(await 领取公海项目(丙, b.id)).toMatchObject({ ok: false, error: expect.stringContaining("持有上限（2 个）") });
     expect(await prisma.project.findUniqueOrThrow({ where: { id: b.id } })).toMatchObject({ ownerId: "" });
@@ -405,7 +408,7 @@ describe("项目公海", () => {
 
 describe("客户的项目数", () => {
   it("按客户数，没项目的不出现", async () => {
-    const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙.id } })).id;
+    const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙.id, contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true } } } })).id;
     await 项目(乙.id);
     await 项目(老板.id);
     const n = await 客户的项目数([客户甲, 客户乙]);
@@ -417,7 +420,7 @@ describe("客户的项目数", () => {
 
 describe("业务员看得到哪些项目（团队范围）", () => {
   it("自己客户下的、自己负责的看得到；同事客户下同事负责的看不到；组员、节点变更跟着项目走", async () => {
-    const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙.id } })).id;
+    const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙.id, contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true } } } })).id;
     const 自己客户 = await 项目(老板.id, 客户乙);
     const 自己负责 = await 项目(乙.id, 客户甲);
     const 看不到 = await 项目(老板.id, 客户甲);
@@ -481,7 +484,7 @@ describe("编辑项目", () => {
   it("主联系人只能是这位客户的；清空也行", async () => {
     const p = await 项目(乙.id);
     const 本家 = await prisma.contact.create({ data: { customerId: 客户甲, name: "王" } });
-    const 别家客户 = await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 老板.id } });
+    const 别家客户 = await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 老板.id } });
     const 别家 = await prisma.contact.create({ data: { customerId: 别家客户.id, name: "李" } });
     expect(await 改项目(乙, p.id, { name: "一号项目", contactId: 别家.id })).toMatchObject({ ok: false, error: expect.stringContaining("联系人") });
     expect(await 改项目(乙, p.id, { name: "一号项目", contactId: 本家.id })).toEqual({ ok: true, 变了: ["contactId"] });
@@ -573,10 +576,10 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
     await 回邀请(丙, m.id, true);
     expect(await 看到的()).toEqual([p.id]);
     expect(await prisma.projectMember.count({ where: 限定条件("ProjectMember", 丙.id) as never })).toBe(1);
-    // 11-01：组员（JOINED）能看不能改，沟通也记不了；负责人记的组员看得到
-    expect(await 记项目沟通(丙, p.id, { type: "PHONE", content: "聊了", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), 阶段: p.phase, 明确回复: true })).toMatchObject({ ok: false });
+    // 11-01：组员（JOINED）能看不能改；11-17 客户定沟通组员可记（记录是组员记的、负责人不变）；负责人记的组员看得到
+    expect(await 记项目沟通(丙, p.id, { type: "PHONE", content: "聊了", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), 阶段: p.phase, 明确回复: true })).toMatchObject({ ok: true });
     expect(await 记项目沟通(乙, p.id, { type: "PHONE", content: "聊了", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), 阶段: p.phase, 明确回复: true })).toMatchObject({ ok: true });
-    expect(await prisma.followUpProject.count({ where: 限定条件("FollowUpProject", 丙.id) as never })).toBe(1);
+    expect(await prisma.followUpProject.count({ where: 限定条件("FollowUpProject", 丙.id) as never })).toBe(2);
     // 丁不是组员，照旧看不到
     const 丁 = await 人("ding", "SALES");
     await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales" } });

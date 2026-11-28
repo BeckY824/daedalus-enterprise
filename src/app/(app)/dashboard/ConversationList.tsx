@@ -4,15 +4,16 @@ import { dayjs } from "@/lib/utils";
 
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { App, Drawer, Dropdown, Input, Modal } from "antd";
+import { Drawer, Dropdown, Input, Modal } from "antd";
 import { PlusOutlined, MoreOutlined } from "@ant-design/icons";
-import { 删掉对话的屏, 新起一屏, 当前对话, 首页屏 } from "@/lib/home-thread";
-import { clearJob } from "@/lib/ai-jobs";
-import { 重命名对话, 删除对话, type 对话概要 } from "./threads";
+import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId } from "@/lib/home-thread";
+import { 占位标题 } from "./home-look";
+import { 重命名对话, type 对话概要 } from "./threads";
+import { useDeleteChat } from "./use-delete-chat";
 import WidthHandle, { 对话列表把手 } from "@/components/WidthHandle";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
-import { 设抽屉 } from "@/lib/roster";
+import { 设抽屉, useNarrow } from "@/lib/roster";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
 
@@ -32,12 +33,22 @@ import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
 export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const { message, modal } = App.useApp();
+  const [删, 后果框] = useDeleteChat();
+  /** 改名没改成：原因写在改名框里，框不关（g.save，不弹顶部提示） */
+  const [改名错, set改名错] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   /** 正在改名的那条。null = 没有 */
   const [改名, set改名] = useState<{ id: string; title: string } | null>(null);
 
   const 选中 = sp.get("c") ?? 当前对话(首页屏) ?? "";
+  /*
+    home.threads：点了「新建对话」或这一屏问了第一句、还没落库，列表顶上先占一行（标题 = 第一句截断，和落库同一截法）；
+    答完落库、router.refresh 带回真行、对话 id 认领上，占位自己让位
+  */
+  const 屏 = useThread(首页屏);
+  const 屏对话 = useConversationId(首页屏);
+  const [刚新建, set刚新建] = useState(false);
+  const 占位 = 占位标题({ 第一句: 屏[0]?.question, 对话id: 屏对话, 刚新建, 看着老对话: !!sp.get("c") });
   // 收起 / 太窄时成抽屉（lib/middle-pane.ts）。抽屉里点了一条就关上：打开它就是为了换一条
   const 中栏 = useMiddlePane("chat");
   usePaneShortcut(中栏.切换);
@@ -45,6 +56,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
 
   function 新建() {
     关抽屉();
+    set刚新建(true);
     新起一屏(首页屏);
     router.push("/dashboard");
   }
@@ -58,39 +70,23 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   async function 存名字() {
     if (!改名) return;
     const r = await 重命名对话(改名.id, 改名.title);
+    if (!r.ok) return void set改名错("改不了这条对话");
+    set改名错(null);
     set改名(null);
-    if (!r.ok) return void message.error("改不了这条对话");
     startTransition(() => router.refresh());
   }
 
-  function 删(c: 对话概要) {
-    modal.confirm({
-      title: "删掉这条对话？",
-      content: `「${c.title}」连同里面 ${c.条数} 条消息一起删掉，不能撤销。客户、跟进这些业务数据不受影响。`,
-      okText: "删掉",
-      okButtonProps: { danger: true },
-      cancelText: "算了",
-      onOk: async () => {
-        const r = await 删除对话(c.id);
-        if (!r.ok) return void message.error("删不掉这条对话");
-        /*
-          库里删了还不算删完：**每一页的面板各自存着一屏**（见 lib/home-thread），
-          那几屏里还挂着这条对话问过的话。2026-09-19 报上来的：在这条列表里把对话
-          全删了，回到数据页、线索页，面板里那几句问过的话还在——人以为删干净了。
-          所以按对话 id 把所有挂在它名下的屏一并空掉，对应的任务（答案存在那儿）也清掉。
-        */
-        for (const id of 删掉对话的屏(c.id)) clearJob(`home:${id}`);
-        // 删的正好是开着的那条：回到一屏新对话
-        if (c.id === 选中) {
-          新起一屏(首页屏);
-          router.push("/dashboard");
-        }
-        startTransition(() => router.refresh());
-      },
-    });
-  }
-
   const 组 = 分组(rows);
+  /*
+    设计语言 HC-1（用户 11-22 选 C1：同名的列表里带时间）：标题取第一句前 18 字，同一句问几次就几条同名；
+    同名的行尾带上次问的时间（今天 / 昨天写钟点，更早写月-日），不多调模型起名
+  */
+  const 同名 = 重名(rows);
+  /*
+    设计语言 HC-4（C13-A）：手机首页对话栏左边那颗开的是这只左抽屉——82% 宽、行 44 高、⋯ 常显（触屏没有悬停）。
+    电脑上中栏收起 / 太窄时那只抽屉照旧 280
+  */
+  const 手机抽屉 = useNarrow("(max-width: 767px)");
   /** 切换视图：服务端已回空（threads.ts），这里说一句为什么是空的 */
   const 视图中 = useViewAs();
 
@@ -112,17 +108,30 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         </button>
         {视图中 ? (
           <div className="pane-empty">{视图AI对话话}</div>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !占位 ? (
           <div className="pane-empty">还没有问过什么。在右边问一句，这里就会留下一条。</div>
         ) : (
-          组.map(([名, 条目]) =>
+          <>
+          {占位 && (
+            <div className="chat-row on chat-row-new" aria-current="true">
+              <span className="chat-row-b" title={占位}>{占位}</span>
+            </div>
+          )}
+          {组.map(([名, 条目]) =>
             条目.length === 0 ? null : (
               <section key={名} className="chat-g">
                 <div className="chat-g-h">{名}</div>
                 {条目.map((c) => (
                   <div key={c.id} className={`chat-row${c.id === 选中 ? " on" : ""}`}>
                     <button type="button" className="chat-row-b" onClick={() => 打开(c.id)} title={c.title}>
-                      {c.title}
+                      {同名.has(c.title) ? (
+                        <>
+                          <span className="chat-row-n">{c.title}</span>
+                          <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
+                        </>
+                      ) : (
+                        c.title
+                      )}
                     </button>
                     <Dropdown
                       trigger={["click"]}
@@ -131,7 +140,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                           { key: "rename", label: "重命名" },
                           { key: "delete", label: "删掉", danger: true },
                         ],
-                        onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删(c)),
+                        onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
                       }}
                     >
                       <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
@@ -142,14 +151,15 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                 ))}
               </section>
             ),
-          )
+          )}
+          </>
         )}
       </div>
 
       <Modal
         open={改名 !== null}
         title="重命名对话"
-        onCancel={() => set改名(null)}
+        onCancel={() => { set改名(null); set改名错(null); }}
         onOk={存名字}
         okText="保存"
         cancelText="取消"
@@ -163,7 +173,9 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
           onPressEnter={存名字}
           placeholder="这条对话叫什么"
         />
+        {改名错 && <p className="home-rename-err" role="alert">{改名错}</p>}
       </Modal>
+      {后果框}
     </>
   );
 
@@ -174,8 +186,8 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         open={中栏.抽屉开着}
         onClose={关抽屉}
         closable={false}
-        styles={{ wrapper: { width: 280 }, body: { padding: 0, display: "flex", flexDirection: "column" } }}
-        rootClassName="pane-drawer pane-drawer-chat"
+        styles={{ wrapper: { width: 手机抽屉 ? "82%" : 280 }, body: { padding: 0, display: "flex", flexDirection: "column" } }}
+        rootClassName={`pane-drawer pane-drawer-chat${手机抽屉 ? " pane-drawer-phone" : ""}`}
       >
         {内容}
       </Drawer>
@@ -207,4 +219,17 @@ function 分组(rows: 对话概要[]): [string, 对话概要[]][] {
     out[d >= 今 ? "今天" : d >= 昨 ? "昨天" : "更早"].push(r);
   }
   return [["今天", out.今天], ["昨天", out.昨天], ["更早", out.更早]];
+}
+
+/** 列表里出现不止一次的标题 */
+export function 重名(rows: { title: string }[]): Set<string> {
+  const 数 = new Map<string, number>();
+  for (const r of rows) 数.set(r.title, (数.get(r.title) ?? 0) + 1);
+  return new Set([...数].filter(([, n]) => n > 1).map(([t]) => t));
+}
+
+/** 同名对话行尾那个时间：今天、昨天写钟点（组名已经说了哪天），更早写月-日 */
+export function 短时间(at: string): string {
+  const d = dayjs(at);
+  return d.isAfter(dayjs().subtract(1, "day").startOf("day")) ? d.format("HH:mm") : d.format("MM-DD");
 }

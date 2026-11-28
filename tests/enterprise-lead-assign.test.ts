@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "a@x", role: "ADMIN", title: "", avatar: null },
   企业版: true,
 }));
+// 这份测的是老线索表（Lead）的规则：企业版那一道「老线索入口一进门拦」（审核 11-18 权限 P1-9）在这里放开，只测后面的逻辑
+vi.mock("@/lib/enterprise/project-only", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/project-only")>();
+  return { ...m, 只用项目挡老入口: async (类: Parameters<typeof m.只用项目挡老入口>[0]) => (类 === "线索" ? null : m.只用项目挡老入口(类)) };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
@@ -20,7 +25,6 @@ import { resetDb } from "./reset";
 import { 改权限key } from "@/lib/enterprise/edit-perm-table";
 import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自动分配线索, 批量自动分配, 设自动分配参与, 读不设配额, 设不设配额, 项目分配线, 设线部门, 读线部门设置 } from "@/app/(app)/leads/assign-actions";
 import { 线部门key } from "@/lib/enterprise/assign-line";
-import { 读满额提醒 } from "@/lib/enterprise/lead-full-notice";
 import { getSetting } from "@/lib/settings";
 import { 企划线索计数key, 月份, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
 import { 建组织 } from "@/lib/enterprise/org-core";
@@ -30,6 +34,8 @@ import { 改项目 } from "@/lib/project/db";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
 
+/** 这个人收到的「待分配」站内提醒（铃铛 + 飞书，11-21 起不再写 Setting 快照） */
+const 读满额提醒 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "待分配" }, orderBy: { createdAt: "desc" }, select: { title: true, body: true } });
 let 老板: string, 总管: string, 市场: string, 销售经理: string, 内贸: string, 外贸: string, 两边: string, 虚线经理: string, 渠道: string;
 
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -276,8 +282,9 @@ describe("自动分配线索", () => {
     expect(await 设自动分配参与(内贸, "允许")).toEqual({ ok: true });
     当(市场);
     expect(await 自动分配线索(await 建线索("M"))).toMatchObject({ toUserId: 内贸 });
-    // 外贸还是禁止：他 0 条也不挑；内贸、两边都 1/10，内贸进池早
-    expect(await 自动分配线索(await 建线索("N"))).toMatchObject({ toUserId: 内贸 });
+    // 外贸还是禁止：他 0 条也不挑。内贸暂停期间两边分了 1 条，内贸恢复时按 1 条起算（11-18 第 3 题 B）：
+    // M 给内贸（都 1，内贸进池早），N 轮到两边，不会连给内贸
+    expect(await 自动分配线索(await 建线索("N"))).toMatchObject({ toUserId: 两边 });
     // 手动分配不受参与状态影响
     expect(await 分配线索({ leadId: await 建线索("手动"), toUserId: 外贸 })).toMatchObject({ ok: true });
   });
@@ -324,7 +331,7 @@ describe("自动分配线索", () => {
 describe("参与自动分配（允许 / 暂停 / 禁止）", () => {
   beforeEach(() => 开());
 
-  it("只有总管理员能改（11-01 A9）；市场管理、销售管理、销售都不能；只收能接线索的人、只收三种状态", async () => {
+  it("三态只有总管理员能改（11-01 A9）；销售管理、销售都不能（市场管理只拨暂停 / 允许，见 ent-mkt-pause-assign）；只收能接线索的人、只收三种状态", async () => {
     for (const [who, role] of [[老板, "ADMIN"], [总管, "SALES"]] as const) {
       当(who, role);
       expect(await 设自动分配参与(两边, "暂停")).toEqual({ ok: true });
@@ -334,10 +341,13 @@ describe("参与自动分配（允许 / 暂停 / 禁止）", () => {
       expect(await 设自动分配参与(两边, "允许")).toEqual({ ok: true });
       expect(await getSetting(自动分配不参与key)).toEqual({});
     }
-    for (const who of [市场, 销售经理, 虚线经理, 内贸]) {
+    for (const who of [销售经理, 虚线经理, 内贸]) {
       当(who);
-      expect(await 设自动分配参与(两边, "暂停")).toMatchObject({ ok: false, error: expect.stringMatching(/^只有总管理员能改销售的参与状态/) });
+      expect(await 设自动分配参与(两边, "暂停")).toMatchObject({ ok: false, error: expect.stringMatching(/^只有系统管理员、市场管理能改销售的参与状态/) });
     }
+    当(市场);
+    expect(await 设自动分配参与(两边, "禁止")).toMatchObject({ ok: false, error: expect.stringContaining("「禁止」只有系统管理员") });
+    当(老板, "ADMIN");
     expect(await getSetting(自动分配不参与key)).toEqual({});
     当(老板, "ADMIN");
     expect(await 设自动分配参与(渠道, "禁止")).toMatchObject({ ok: false, error: expect.stringContaining("不是销售") });
@@ -378,7 +388,7 @@ describe("参与自动分配（允许 / 暂停 / 禁止）", () => {
     await 设自动分配参与(内贸, "禁止");
     await 设自动分配参与(内贸, "允许");
     const 记 = await prisma.auditLog.findMany({ where: { entity: "EntLeadAssign", entityId: 内贸 } });
-    expect(记.map((a) => a.summary).sort()).toEqual(["暂停 内贸小王 参与自动分配（可随时恢复）", "禁止 内贸小王 参与自动分配", "恢复 内贸小王 参与自动分配"].sort());
+    expect(记.map((a) => a.summary).sort()).toEqual(["暂停 内贸小王 参与自动分配（可随时恢复），原为允许", "禁止 内贸小王 参与自动分配，原为暂停", "恢复 内贸小王 参与自动分配，原为禁止"].sort());
     // 允许本来就没存：不写、不留痕
     await 设自动分配参与(两边, "允许");
     expect(await prisma.auditLog.count({ where: { entity: "EntLeadAssign", entityId: 两边 } })).toBe(0);
@@ -552,14 +562,14 @@ describe("配额", () => {
     await 设配额(外贸, 5);
     当(市场);
     // 企业版项目模式锁开（10-28），持有数的是线索阶段的项目
-    const 客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000000", salesOwnerId: 市场 } })).id;
+    const 客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场 } })).id;
     const 项目 = async (name: string, data: Partial<{ ownerId: string; phase: string; node: string; result: string | null; pooledAt: Date | null; bizLine: string }> = {}) =>
       (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, ...data } })).id;
     // 手动指派按项目业务线过滤（11-01）：外贸项目才能指给外贸
     expect(await 分配线索({ projectId: await 项目("A", { bizLine: "外贸" }), toUserId: 外贸 })).toEqual({ ok: true });
     const 全 = (await 本月分配情况())!;
     expect(全.map((r) => r.userId).sort()).toEqual([销售经理, 虚线经理, 内贸, 外贸, 两边].sort());
-    expect(全.find((r) => r.userId === 外贸)).toMatchObject({ 已分: 1, 配额: 5, line: "外贸", 持有: 1, 参与: true, 能设配额: false, 能改参与: false });
+    expect(全.find((r) => r.userId === 外贸)).toMatchObject({ 已分: 1, 配额: 5, line: "外贸", 持有: 1, 参与: true, 能设配额: false, 能改参与: true, 参与可选: ["允许", "暂停"] });
     // 持有只数线索阶段、没结局、不在公海的
     await 项目("流失", { ownerId: 外贸, result: "线索流失" });
     await 项目("转了", { ownerId: 外贸, phase: "商机", node: "需求确认" });
@@ -568,7 +578,7 @@ describe("配额", () => {
     当(老板, "ADMIN");
     await 设自动分配参与(内贸, false);
     const 老板看 = (await 本月分配情况())!;
-    expect(老板看.find((r) => r.userId === 外贸)).toMatchObject({ 持有: 2, 能设配额: true, 能改参与: true });
+    expect(老板看.find((r) => r.userId === 外贸)).toMatchObject({ 持有: 2, 能设配额: true, 能改参与: true, 参与可选: ["允许", "暂停", "禁止"] });
     expect(老板看.find((r) => r.userId === 内贸)).toMatchObject({ 参与: false });
     // 销售管理能分配（手动指派），所以看全部；参与状态只有总管理员能改（11-01 A9）；配额只能设自己下属的
     当(虚线经理);
@@ -676,7 +686,7 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
 
   beforeEach(async () => {
     await 开();
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000000", salesOwnerId: 市场 } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场 } })).id;
     for (const [i, id] of [销售经理, 虚线经理, 内贸, 外贸, 两边].entries()) await prisma.user.update({ where: { id }, data: { createdAt: new Date(2026, 0, i + 1) } });
     await setSetting(自动分配不参与key, [销售经理, 虚线经理]);
     for (const id of [销售经理, 虚线经理, 内贸, 外贸, 两边]) await 配(id, 10);
@@ -754,6 +764,8 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
 
   it("公海里的分出去：出公海、原负责人也能接", async () => {
     const P = await 建项目("公海的", { ownerId: 内贸, pooledAt: new Date() });
+    // 11-18：线索公海里的项目按公海页判（能管公海），市场管理不能分（ent-assign-lead-pool-guard），这里由销售管理分
+    当(销售经理);
     expect(await 分配线索({ projectId: P, toUserId: 内贸 })).toEqual({ ok: true });
     expect(await 项目(P)).toMatchObject({ ownerId: 内贸, pooledAt: null });
   });
@@ -950,7 +962,7 @@ describe("不设配额（人人参与、不限额，10-30）", () => {
   });
 
   it("项目（新线索）也一样：开着时手动分不查满额、持有上限照样管", async () => {
-    const 客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13900000000", salesOwnerId: 市场 } })).id;
+    const 客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场 } })).id;
     const 建项目 = async (name: string, bizLine: string | null = "外贸") => (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, bizLine } })).id;
     await 配(外贸, 0);
     当(市场);
@@ -961,7 +973,8 @@ describe("不设配额（人人参与、不限额，10-30）", () => {
     if ("error" in 规则们) throw new Error(规则们.error);
     await 存组织规则(规则们);
     expect(await 分配线索({ projectId: await 建项目("R"), toUserId: 外贸 })).toMatchObject({ ok: false, error: expect.stringContaining("持有上限") });
-    // 自动分配：内贸项目只在内贸这条线挑（内贸、两边都 0 条，内贸进池早），不看持有上限
+    // 自动分配：内贸项目只在内贸这条线挑（内贸、两边都 0 条，内贸进池早），不看持有上限。按项目业务线挑是非市场成员发起的口径（P-转-26）
+    当(总管, "SALES");
     expect(await 自动分配线索(await 建项目("S", "内贸"), { 项目: true })).toMatchObject({ ok: true, toUserId: 内贸, 配额: null });
     // 外贸项目：只在外贸这条线挑（外贸、没标线的两边），不会给内贸；两边禁止后只剩外贸，他到了持有上限照样分（自动分配不看持有上限）
     await setSetting(自动分配不参与key, { [销售经理]: "禁止", [虚线经理]: "禁止", [两边]: "禁止" });
@@ -977,7 +990,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   beforeEach(async () => {
     await 开();
-    客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13900000000", salesOwnerId: 市场 } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场 } })).id;
     for (const [i, id] of [销售经理, 虚线经理, 内贸, 外贸, 两边].entries()) await prisma.user.update({ where: { id }, data: { createdAt: new Date(2026, 0, i + 1) } });
     await setSetting(自动分配不参与key, [销售经理, 虚线经理]);
     // 这一组按默认的不设配额（不限额）走
@@ -1004,6 +1017,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   it("QA #4 公海里清了负责人的（ownerId 空串，C-01）：界面交「没人」照样能分，不误报「已被分配」", async () => {
     const P = await 建项目("公海的", { bizLine: "内贸", ownerId: "", pooledAt: new Date() });
+    // 11-18：线索公海里的项目只有能管公海的人能分（市场管理不能，ent-assign-lead-pool-guard）
+    当(销售经理);
     expect(await 分配线索({ projectId: P, toUserId: 内贸, 原负责人: "" })).toEqual({ ok: true });
     expect((await 项目(P)).ownerId).toBe(内贸);
     const Q = await 建项目("公海的二", { bizLine: "外贸", ownerId: "", pooledAt: new Date() });
@@ -1063,6 +1078,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     expect(await 负责人(L)).toBe(内贸);
     // 公海里清了负责人的（ownerId 空串）：交空串 = 没人，照常分
     const 丙 = await 建项目("批丙", { bizLine: "外贸", ownerId: "", pooledAt: new Date() });
+    当(销售经理); // 线索公海里的由能管公海的人分（11-18）
     const r3 = await 批量自动分配([丙], { 项目: true, 原负责人们: { [丙]: "" } });
     expect(r3.ok && r3.结果[0]).toMatchObject({ ok: true });
   });
@@ -1086,6 +1102,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
   });
 
   it("QA #5 自动分配按项目业务线挑人：内贸项目只给内贸线的人，外贸项目只给外贸线的人", async () => {
+    // 按项目业务线挑人是非市场成员发起的口径；市场成员（市场管理、渠运）发起按客户区域定（P-转-26，ent-full-assign 那组）
+    当(总管, "SALES");
     const 内们 = new Set<string>(), 外们 = new Set<string>();
     for (let i = 0; i < 4; i++) {
       const r1 = await 自动分配线索(await 建项目(`内${i}`, { bizLine: "内贸" }), { 项目: true });
@@ -1102,6 +1120,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
   });
 
   it("QA #5「暂不分配」的项目不进自动分配，负责人不动；批量也一样", async () => {
+    // 按项目业务线挑人是非市场成员发起的口径；市场成员（市场管理、渠运）发起按客户区域定（P-转-26，ent-full-assign 那组）
+    当(总管, "SALES");
     const P = await 建项目("暂不", { bizLine: "暂不分配", awaitAssignAt: new Date() });
     expect(await 自动分配线索(P, { 项目: true })).toMatchObject({ ok: false, 暂不分配: true, error: expect.stringContaining("暂不分配") });
     const r = await 批量自动分配([P], { 项目: true });
@@ -1111,6 +1131,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
   });
 
   it("QA #5 这条线没人能接：不抛错，回 待分配，留在新线索（待分配的仍待分配）", async () => {
+    // 按项目业务线挑人是非市场成员发起的口径；市场成员（市场管理、渠运）发起按客户区域定（P-转-26，ent-full-assign 那组）
+    当(总管, "SALES");
     await setSetting(自动分配不参与key, { [销售经理]: "禁止", [虚线经理]: "禁止", [外贸]: "暂停", [两边]: "禁止" });
     const 待 = await 建项目("待分配的", { bizLine: "外贸", awaitAssignAt: new Date() });
     const r = await 自动分配线索(待, { 项目: true });
@@ -1122,7 +1144,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     const 普通 = await 建项目("普通的", { bizLine: "外贸" });
     expect(await 自动分配线索(普通, { 项目: true })).toMatchObject({ ok: false, 待分配: true, error: expect.stringContaining("已标成待分配") });
     expect(await 项目(普通)).toMatchObject({ ownerId: 市场, awaitAssignAt: expect.any(Date), pooledAt: null });
-    for (const 谁 of [总管, 市场, 销售经理]) expect(await 读满额提醒(谁)).toMatchObject([{ 原因: "待分配", 线索: ["普通的"] }]);
+    for (const 谁 of [总管, 市场, 销售经理]) expect(await 读满额提醒(谁)).toMatchObject([{ title: "待分配：1 条新线索没自动分出去", body: expect.stringContaining("普通的") }]);
     expect(await 读满额提醒(内贸)).toEqual([]);
     // 内贸这条线还有人：照常分给内贸
     expect(await 自动分配线索(await 建项目("内贸的", { bizLine: "内贸" }), { 项目: true })).toMatchObject({ ok: true, toUserId: 内贸 });
@@ -1135,6 +1157,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
   });
 
   it("X-85 批量：挑不到人的几条都标成待分配，合成一条待分配提醒；已待分配的不重复提醒，也不另发满额", async () => {
+    // 按项目业务线挑人是非市场成员发起的口径；市场成员（市场管理、渠运）发起按客户区域定（P-转-26，ent-full-assign 那组）
+    当(总管, "SALES");
     await setSetting(自动分配不参与key, { [销售经理]: "禁止", [虚线经理]: "禁止", [外贸]: "暂停", [两边]: "禁止" });
     const 甲 = await 建项目("甲", { bizLine: "外贸" });
     const 乙 = await 建项目("乙", { bizLine: "外贸" });
@@ -1145,10 +1169,12 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     expect((await 项目(早)).awaitAssignAt).toEqual(new Date(2026, 0, 1));
     const 提醒 = await 读满额提醒(总管);
     expect(提醒).toHaveLength(1);
-    expect(提醒[0]).toMatchObject({ 原因: "待分配", 线索: ["甲", "乙"] });
+    expect(提醒[0]).toMatchObject({ title: "待分配：2 条新线索没自动分出去", body: expect.stringMatching(/^甲、乙（/) });
   });
 
   it("老项目没填业务线：按负责人的线（负责人没设 = 内贸）", async () => {
+    // 按项目业务线挑人是非市场成员发起的口径；市场成员（市场管理、渠运）发起按客户区域定（P-转-26，ent-full-assign 那组）
+    当(总管, "SALES");
     const 外的 = await 建项目("外贸人建的", { ownerId: 外贸, bizLine: null });
     const r = await 自动分配线索(外的, { 项目: true });
     // 外贸自己是现负责人跳过 → 只剩两边
@@ -1206,8 +1232,9 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     expect(await 读线部门设置()).toEqual({ 设的: { 内贸: [一组], 外贸: [] }, 还没勾: ["外贸"], 能改: true });
 
     当(市场);
-    // 内贸线：一组连下级 = 外贸、两边；内贸本人在二组没勾，不进
-    expect([...((await 项目分配线(await 建项目("内看", { bizLine: "内贸" })))?.可选 ?? [])].sort()).toEqual([外贸, 两边].sort());
+    // 内贸线手动指派：一组连下级 = 外贸、两边；内贸本人在二组没勾，但他本人事业部（业务线标记）是内贸，也能被指定
+    // （11-18 第 8 题 B：部门没勾只是不进自动分配，正常参与的照样能指定）；自动分配仍只在勾的部门里挑（下面）
+    expect([...((await 项目分配线(await 建项目("内看", { bizLine: "内贸" })))?.可选 ?? [])].sort()).toEqual([外贸, 两边, 内贸].sort());
     const 拿到 = new Set<string>();
     for (let i = 0; i < 3; i++) {
       const r = await 自动分配线索(await 建项目(`内${i}`, { bizLine: "内贸" }), { 项目: true });

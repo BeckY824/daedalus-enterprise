@@ -19,9 +19,11 @@ import {
   EllipsisOutlined,
 } from "@ant-design/icons";
 import Link from "next/link";
+import { LinkPending } from "./NavProgress";
 import type { ComponentProps } from "react";
 import { avatarColor, companyInitial, initial, AVATAR_TEXT } from "@/lib/utils";
 import { FOLLOW_STATUS_COLOR, DECISION_STATUS_COLOR, OPP_STAGE_COLOR, FOLLOW_TYPE_MAP } from "@/lib/constants";
+import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, stageLabel } from "@/lib/business-config";
 
@@ -86,6 +88,7 @@ export function StatCard({
   deltaLabel = "较上月",
   note,
   href,
+  noteHref,
 }: {
   icon: React.ReactNode;
   color: string;
@@ -98,10 +101,12 @@ export function StatCard({
   note?: string;
   /** 点这张卡去哪把这个数重新数一遍 */
   href?: string;
+  /** 小字说的是另一个数、另有去处（审核 11-18 统计 P2-2：异常卡上「公海里还有 N 个」去公海页）：小字单独成一个链接，不套进整张卡的链接里 */
+  noteHref?: string;
 }) {
   const up = (delta ?? 0) >= 0;
-  const 卡 = (
-    <div className={`card-soft stat-card${href ? " stat-card-go" : ""}`}>
+  const 头 = (
+    <>
       <div className="stat-label">
         <span>{label}</span>
         <span className="stat-icon" style={{ color }}>
@@ -109,6 +114,11 @@ export function StatCard({
         </span>
       </div>
       <div className="stat-value">{value}</div>
+    </>
+  );
+  const 卡 = (
+    <div className={`card-soft stat-card${href ? " stat-card-go" : ""}`}>
+      {头}
       {delta !== undefined ? (
         <div className="stat-delta">
           {deltaLabel}{" "}
@@ -125,9 +135,26 @@ export function StatCard({
       ) : null}
     </div>
   );
+  if (note && noteHref && delta === undefined) {
+    // 两个去处：卡身（标签 + 数）一个链接、小字一个链接，不嵌套 <a>
+    return (
+      <div className={`card-soft stat-card${href ? " stat-card-go" : ""}`}>
+        {href ? (
+          <Link href={href} aria-label={`${label}：${value}，查看明细`} className="stat-card-main">
+            {头}
+            <LinkPending />
+          </Link>
+        ) : (
+          头
+        )}
+        <Link href={noteHref} className="stat-delta stat-note-link">{note}<LinkPending /></Link>
+      </div>
+    );
+  }
   return href ? (
     <Link href={href} aria-label={`${label}：${value}，查看明细`}>
       {卡}
+      <LinkPending />
     </Link>
   ) : (
     卡
@@ -203,10 +230,10 @@ export function StageTag({ stage }: { stage: string }) {
  * 每行都预取一遍详情页，渲染进程和本机服务端都白干活、白占内存，可人一次只点开一位。
  * 左栏导航、页里单个的「查看全部」之类仍用 Link，照旧预取。
  *
- * 悬停停住那一行才整页预取（10-27，lib/prefetch-full）：人要点的就是这一行，点下去时页已经在本地，
+ * 悬停停住那一行（手机上手指按下去）才整页预取（10-27，lib/prefetch-full；触摸 PR-B 11-25）：人要点的就是这一行，点下去时页已经在本地，
  * 放到云上也不用再等一来回。
  */
-export function RowLink({ onMouseEnter, onMouseLeave, onFocus, onBlur, ...props }: ComponentProps<typeof Link>) {
+export function RowLink({ onMouseEnter, onMouseLeave, onFocus, onBlur, onTouchStart, children, ...props }: ComponentProps<typeof Link>) {
   const 预取 = useHoverPrefetch();
   const 去 = typeof props.href === "string" ? props.href : null;
   return (
@@ -229,7 +256,16 @@ export function RowLink({ onMouseEnter, onMouseLeave, onFocus, onBlur, ...props 
         预取.出();
         onBlur?.(e);
       }}
-    />
+      // 手机、平板没有悬停：手指按下去就取（PR-B 11-25，经 lib/prefetch-full 的闸，按下 90ms 没挪才取，滑动列表时按到的那一行不取）
+      onTouchStart={(e) => {
+        预取.触(去, e);
+        onTouchStart?.(e);
+      }}
+    >
+      {children}
+      {/* 点了、新页还没到：顶上的条亮，这一行 :has(> .nav-pend) 立刻高亮（跳转优化 PR-A，NavProgress.tsx） */}
+      <LinkPending />
+    </Link>
   );
 }
 
@@ -289,7 +325,7 @@ export const FOLLOW_TYPE_ICON: Record<string, React.ReactNode> = {
  * 这一页每行都有一个类型，八种类型八种颜色的话，整张表会变成一列跑马灯，
  * 而真正要读的「内容」那一列反而退到后面。颜色只留给图标，文字照常。
  */
-/** method：企业版沟通方式（10-31），有就叫它（图标仍按类型） */
+/** method：企业版沟通方式（10-31），有就叫它（图标仍按类型）；没填的「其他」类显示「—」（跟进方式名，11-17） */
 export function FollowTypeCell({ type, method }: { type: string; method?: string | null }) {
   const m = FOLLOW_TYPE_MAP[type] ?? FOLLOW_TYPE_MAP.OTHER;
   return (
@@ -297,7 +333,7 @@ export function FollowTypeCell({ type, method }: { type: string; method?: string
       <span className="ftype-i" style={{ color: m.color }}>
         {FOLLOW_TYPE_ICON[type] ?? FOLLOW_TYPE_ICON.OTHER}
       </span>
-      {method || m.label}
+      {跟进方式名({ type, method })}
     </span>
   );
 }

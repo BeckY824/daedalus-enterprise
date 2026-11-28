@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 /* 10-31 改版 R3（客户详情）：整页不滚、页头不动。10-31 用户：「左中右…上下滑动没有分开」「三列统一一个固定窗口大小，
    多余的内容就上下滑动……三列要分开做上下滚动」——三栏时资料、沟通、右栏一样高、各自滚，三栏都不露滚动条
    （同天「不要露滚动条」）；两栏时资料栏是一扇窗、第 2 列跟着这一格滚；
@@ -10,23 +11,25 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "customer-scroll-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/follow-method-actions$/, "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectModal|ContactLinks)$/, "export default function Empty(){return null}");
-  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({问怎么拿掉(){}});");
+  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
+  // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
+  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
+  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
-  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false});");
-  stub(/projects\/actions$/, "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};");
+  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
   
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
@@ -63,7 +66,7 @@ async function open(width: number, height = 560, fab = false, 老 = false, 没�
 }
 const 量 = (page: import("playwright").Page) => page.evaluate(() => {
   const q = (s: string) => document.querySelector(s) as HTMLElement;
-  const 格 = q(".rec-page > .rec"), 资料 = q(".rec > .rec-rail:first-child"), 沟通 = q(".rec > .rec-col"), 右 = q(".rec > .rec-right") ?? 沟通, 待办 = [...document.querySelectorAll<HTMLElement>(".rec > .rec-col > .proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起待办"]')) ?? null,
+  const 格 = q(".rec-page > .rec"), 资料 = q(".rec > .rec-rail:first-child"), 沟通 = q(".rec > .rec-col"), 右 = q(".rec > .rec-right") ?? 沟通, 待办 = [...document.querySelectorAll<HTMLElement>(".rec > .rec-col > .proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起所有待办"], .split-caret[aria-label="收起所有待办"]')) ?? null,
     // 项目模式（11-01 起）：沟通记录、待办各是一张能收起的卡，沟通记录在卡身里滚；非项目模式还是中栏里的时间线
     记录 = (document.querySelector(".rec > .rec-col .rec-tl")?.closest(".proj-mod-body") as HTMLElement | null) ?? q(".rec > .rec-col > .rec-tl"),
     记录块 = (记录?.closest(".proj-fold") as HTMLElement | null) ?? 记录;
@@ -225,9 +228,13 @@ it("10-31 改版 R7（16a 样板回六档）：标题 22、模块标题 15、值
     expect(await 样(".rec-sec-t, .rec-mod > .ant-card-head")).toEqual({ 字: "15px", 色: 墨 });
     expect(await 样("#r7-有 .rec-field-k")).toEqual({ 字: "13px", 色: 灰 });
     expect(await 样("#r7-有 .rec-field-v")).toEqual({ 字: "14px", 色: 墨 });
-    expect(await 样("#r7-空 .rec-field-empty")).toEqual({ 字: "14px", 色: 浅 });
+    // 空值「—」全站一个色 --empty-fg（= muted，D1 · 设计语言 11-21，D02）；原来是 faint（白底 2.21:1）
+    expect(await 样("#r7-空 .rec-field-empty")).toEqual({ 字: "14px", 色: await 色("--empty-fg") });
+    expect(await 色("--empty-fg")).toBe(灰);
+    expect(await 色("--empty-fg")).not.toBe(浅);
     expect(await 样(".rec-tl-time")).toEqual({ 字: "13px", 色: 灰 });
-    expect(await 样(".rec-contact-p")).toEqual({ 字: "13px", 色: 灰 });
+    // D3 方案 A 起职务是联系人组里的一行（「职务」灰字 + 值），不再挤在名字后面
+    expect(await 样(".rec-contact-line .rec-contact-k")).toEqual({ 字: "13px", 色: 灰 });
     expect((await 样(".rec-tl-content")).字).toBe("14px");
     const 链 = ".rec-sec-t a, .rec-mod > .ant-card-head .ant-card-extra a";
     if (await page.locator(链).count()) expect(await 样(链)).toEqual({ 字: "14px", 色: 蓝 });
@@ -311,7 +318,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
         const 栏 = document.querySelector(".rec > .rec-col") as HTMLElement;
         const 列表 = 栏.querySelector(".proj-mod-body > .rec-tl") as HTMLElement;
         const 沟通卡 = 列表.closest(".ant-card") as HTMLElement;
-        const 待办 = [...栏.querySelectorAll<HTMLElement>(".proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起待办"]'))!;
+        const 待办 = [...栏.querySelectorAll<HTMLElement>(".proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起所有待办"], .split-caret[aria-label="收起所有待办"]'))!;
         const 待办头 = (待办.querySelector(".ant-card-head") ?? 待办) as HTMLElement;
         const 栏框 = 栏.getBoundingClientRect();
         return {

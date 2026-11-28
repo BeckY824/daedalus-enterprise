@@ -24,31 +24,32 @@ describe("目录", () => {
       for (const x of 项) expect(必填项名们).toContain(x);
     }
   });
-  it("建议清单 = 客户「项目阶段字段配置矩阵」（11-01）：尾款结算之前每个节点都要下一步计划 / 时间，前九个节点还要沟通三项", () => {
+  it("建议清单 = 客户矩阵（11-01）去掉沟通三项和下一步（客户第 31b 题：节点必填只留业务字段），生产备货 / 物流运输加 11-19 的新字段", () => {
     expect(Object.keys(建议必填)).toEqual(["潜客培育", "线索验证", "线索推进", "明确需求", "共识方案", "成交推进", "签约审批", "签订合同", "首款支付", "生产备货", "物流运输", "安装实施", "验收交付"]);
-    const 前九 = ["潜客培育", "线索验证", "线索推进", "明确需求", "共识方案", "成交推进", "签约审批", "签订合同", "首款支付"];
-    for (const [n, 项] of Object.entries(建议必填)) {
-      expect(项.slice(-2)).toEqual(["下一步计划", "下一步时间"]);
-      expect(项.includes("沟通三项")).toBe(前九.includes(n));
+    for (const 项 of Object.values(建议必填)) {
+      for (const 不要 of ["沟通三项", "下一步计划", "下一步时间", "本节点沟通"]) expect(项).not.toContain(不要);
       expect(new Set(项).size).toBe(项.length);
+      expect(项.length).toBeGreaterThan(0);
     }
-    const 另外 = (n: string) => 建议必填[n].filter((x) => !["沟通三项", "下一步计划", "下一步时间"].includes(x));
-    expect(另外("潜客培育")).toEqual(["需求类型", "需求", "分配方式", "项目名称", "所属客户", "主联系人", "项目来源", "项目所在地"]);
-    expect(另外("线索验证")).toEqual(["需求描述", "有效沟通", "分配方式", "项目级别", "线索验证结果"]);
-    expect(另外("线索推进")).toEqual(["需求"]);
-    expect(另外("明确需求")).toEqual(["预算能力", "痛点标注"]);
-    expect(另外("共识方案")).toEqual(["价格感知", "采购周期", "产品匹配", "竞品信息", "项目方案", "金额", "预计成交日期"]);
-    expect(另外("成交推进")).toEqual(["决策链路", "价值认同", "决策触达"]);
-    expect(另外("签约审批")).toEqual(["部署条件", "合同已生效"]);
-    expect(另外("签订合同")).toEqual(["合同附件", "合同金额", "定金金额"]);
-    expect(另外("首款支付")).toEqual(["回款"]);
-    expect(另外("生产备货")).toEqual([]);
-    expect(另外("物流运输")).toEqual([]);
-    expect(另外("安装实施")).toEqual(["场地现状"]);
+    expect(建议必填.潜客培育).toEqual(["需求类型", "需求", "分配方式", "项目名称", "所属客户", "主联系人", "项目来源", "项目所在地"]);
+    // 客户 11-19 定稿：线索验证加「需求」（需求状态）
+    expect(建议必填.线索验证).toEqual(["需求描述", "需求", "有效沟通", "分配方式", "项目级别", "项目标签", "线索验证结果"]);
+    expect(建议必填.线索推进).toEqual(["需求"]);
+    expect(建议必填.明确需求).toEqual(["预算能力", "痛点标注"]);
+    expect(建议必填.共识方案).toEqual(["价格感知", "采购周期", "产品匹配", "竞品信息", "项目方案", "金额", "预计成交日期"]);
+    expect(建议必填.成交推进).toEqual(["决策链路", "价值认同", "决策触达"]);
+    expect(建议必填.签约审批).toEqual(["部署条件", "合同已生效"]);
+    expect(建议必填.签订合同).toEqual(["合同附件", "合同金额", "定金金额"]);
+    expect(建议必填.首款支付).toEqual(["回款"]);
+    // 客户 11-19 定稿：备货要「已备货」、物流要「已签收」（选了任一项就算的那两项还在目录里，存过的配置照认）
+    expect(建议必填.生产备货).toEqual(["已备货"]);
+    expect(建议必填.物流运输).toEqual(["已签收", "物流单号"]);
+    for (const k of ["备货状态", "物流状态"]) expect(必填项名们).toContain(k);
+    expect(建议必填.安装实施).toEqual(["场地现状"]);
     // M-必填-11（11-08）：交付验收认「验收报告」附件，不再用「验收通过」勾
-    expect(另外("验收交付")).toEqual(["验收报告"]);
-    // 只要「有一条沟通」的旧项不再建议（换成沟通三项）
-    expect(Object.values(建议必填).flat()).not.toContain("本节点沟通");
+    expect(建议必填.验收交付).toEqual(["验收报告"]);
+    // 去掉的几项还在目录里：存过的配置、手动配照认
+    for (const k of ["沟通三项", "下一步计划", "下一步时间"]) expect(必填项名们).toContain(k);
   });
 
   it("设置页「用建议清单」对到企业版节点名后，每个 key 都在能配必填的节点里、都是企业版的节点", () => {
@@ -111,10 +112,13 @@ describe("还差", () => {
     };
     // 11-01 矩阵加的几样
     Object.assign(d.项目, {
-      name: "二期", channelId: "ch1", addrCountry: "德国", level: "A", dealDemand: "200 台", nextStepText: "约演示",
+      name: "二期", channelId: "ch1", addrCountry: "德国", level: "A", projTag: "A 重点推进", dealDemand: "200 台", nextStepText: "约演示",
       contractAmount: 10, depositAmount: 1, balanceSettled: true,
       budgetLevel: "充足", priceSense: "价格认可", decisionChain: "已摸清", purchaseCycle: "一个月内", productFit: "完全匹配",
       valueFit: "认同", decisionReach: "已触达", competitor: "无竞品·我方独家", deployFit: "完全符合", siteStatus: "已有场地",
+      // 客户 11-19：备货状态、物流状态、物流单号
+      // 已备货、已签收（客户 11-19 定稿）要选到那一项；备货状态、物流状态选了任一项就算
+      stockStatus: "已备货", logisticsStatus: "已签收", trackingNo: "SF1",
     });
     Object.assign(d, {
       有客户: true, 需求类型们: ["常规标品"], 分配方式: "指定分配", 有效沟通数: 1,
@@ -229,6 +233,28 @@ describe("11-01 矩阵补的必填项", () => {
     expect(还差(r, 有项目("潜客培育", { nextStepText: "待定", dealDemand: "无", name: "-", addrCountry: "未知", level: "", channelId: null })))
       .toEqual(["下一步计划", "需求描述", "项目名称", "项目所在地", "项目级别", "项目来源"]);
     expect(还差(r, 有项目("潜客培育", { nextStepText: "下周演示", dealDemand: "200 台", name: "二期", addrCountry: "中国", level: "S", channelId: "ch" }))).toEqual([]);
+  });
+
+  // F-项目-14（11-08 定）：项目级别、项目标签两列各自填、互不关联
+  it("项目级别只看级别列、项目标签只看标签列，互不顶替；占位不算", () => {
+    const r = 规则({ 线索验证: ["项目级别", "项目标签"] });
+    expect(还差(r, 空数据("线索验证"))).toEqual(["项目级别", "项目标签"]);
+    expect(还差(r, 有项目("线索验证", { level: "A", projTag: null }))).toEqual(["项目标签"]);
+    expect(还差(r, 有项目("线索验证", { level: null, projTag: "A 重点推进" }))).toEqual(["项目级别"]);
+    expect(还差(r, 有项目("线索验证", { level: "S", projTag: "暂无" }))).toEqual(["项目标签"]);
+    expect(还差(r, 有项目("线索验证", { level: "S", projTag: "B 潜力跟进" }))).toEqual([]);
+    expect(必填叫法("项目级别")).toBe("项目级别");
+    expect(必填叫法("项目标签")).toBe("项目标签");
+    for (const x of 必填项们) expect(x.说明).not.toContain("同一项");
+  });
+
+  it("旧配置（加标签列之前存的，只有「项目级别」一项）：规整后仍是「项目级别」、仍看级别列，不会变成标签", () => {
+    const 旧 = 规整组织规则({ 节点推进: { 开: true, 必填: { 线索验证: ["需求描述", "分配方式", "项目级别", "下一步时间"] } } }, 企业版字典);
+    expect(节点必填(旧, "线索验证")).toEqual(["需求描述", "分配方式", "项目级别", "下一步时间"]);
+    expect(节点必填(旧, "线索验证")).not.toContain("项目标签");
+    const 有级别没标签 = { ...有项目("线索验证", { level: "A", projTag: null }) };
+    expect(还差(旧, 有级别没标签)).not.toContain("项目级别");
+    expect(还差(旧, 有项目("线索验证", { level: null, projTag: "A 重点推进" }))).toContain("项目级别");
   });
 
   it("需求类型：至少一项不是占位；分配方式：项目分配记录或客户分配方式任一有值；所属客户要客户还在", () => {

@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { App, Button, Image, Popconfirm, Spin, Upload } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Button, Image, Spin, Upload } from "antd";
+import InlineConfirm from "@/components/InlineConfirm";
 import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { 合并附件, 是图片, 是音频, 收的沟通类型, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 传附件 } from "@/lib/attachment-upload";
+import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 
@@ -16,9 +18,19 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
  * 显示的列表 = prop 里的附件 + 自己刚传的 - 自己刚删的（合并附件，11-02）：记沟通时这一行先以空附件挂上、传完才 refresh，
  * 只在挂载时 useState 一次的话后来的 prop 进不来，要整页刷新才看得到。
  * on变了：一批传完（有传成的）或删掉一个后叫一次，外面 router.refresh，项目附件卡的沟通格和合计跟着变
+ * 粘贴截图（11-17）：焦点在这块或这条沟通里（data-paste-scope，含改沟通内容的文本框，剪贴板里没文字时）Ctrl+V / ⌘V，
+ * 走和点选同一个 传一个（lib/paste-upload.ts）
  */
 export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, 能删: 能删参, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; 能删: boolean; on变了?: () => void }) {
-  const { message } = App.useApp();
+  /** 就地提示（g.save）：传不上、删不掉的原因写在这一块顶上，不弹顶部提示；几秒后自己收 */
+  const [错, set错] = useState<string | null>(null);
+  const 错计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const 说错 = (话: string) => {
+    if (错计时.current) clearTimeout(错计时.current);
+    set错(话);
+    错计时.current = setTimeout(() => set错(null), 6000);
+  };
+  useEffect(() => () => { if (错计时.current) clearTimeout(错计时.current); }, []);
   // 切换视图（只读预览）：看图、听录音照旧，不能传、删、下载（服务端同样拒）
   const 视图中 = useViewAs();
   const 能传 = 能传参 && !视图中;
@@ -32,13 +44,14 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   const 到了 = 新传.filter((a) => 起始.some((x) => x.id === a.id));
   if (到了.length) set新传(新传.filter((a) => !到了.includes(a)));
   const 列表 = 合并附件(起始, 新传, 删了);
+  const 根 = useRef<HTMLDivElement>(null);
 
   async function 传一个(f: File) {
     这批.current.在传++;
     set传着((n) => n + 1);
     try {
       const r = await 传附件({ followUpId }, f);
-      if (!r.ok) return void message.error(r.error);
+      if (!r.ok) return void 说错(r.error);
       这批.current.传成++;
       const 新 = r.附件;
       if (新) set新传((x) => [...x, 新]);
@@ -52,29 +65,42 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
     }
   }
 
-  async function 删(a: 附件) {
+  /** 删附件：就地确认一次（P-界面-40）；没删掉回原因，问句留着、原因写在块顶上 */
+  async function 删(a: 附件): Promise<{ ok: true } | { ok: false; error: string }> {
+    let 因: string;
     try {
       const r = await fetch(`/api/attachments/${a.id}`, { method: "DELETE" });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) return void message.error(j.error ?? "没删掉");
-      set删了((x) => [...x, a.id]);
-      on变了?.();
+      if (r.ok) {
+        set删了((x) => [...x, a.id]);
+        on变了?.();
+        return { ok: true };
+      }
+      因 = j.error ?? "没删掉";
     } catch {
-      message.error("没删掉，请检查网络后再试");
+      因 = "没删掉，请检查网络后再试";
     }
+    说错(因);
+    return { ok: false, error: 因 };
   }
+
+  // 粘贴截图：能传、不在传（和「加截图 / 录音」按钮灰掉同一个条件）才接，交给同一个 传一个
+  usePasteUpload(根, 能传 && 传着 === 0, (们) => { for (const f of 们) void 传一个(f); });
 
   if (!列表.length && !能传) return null;
   const 图们 = 列表.filter((a) => 是图片(a.mime));
   const 别的 = 列表.filter((a) => !是图片(a.mime));
   const 删钮 = (a: 附件) => 能删 && (
-    <Popconfirm title={`删掉「${a.name}」？`} okText="删掉" okButtonProps={{ danger: true }} cancelText="不删" onConfirm={() => 删(a)}>
-      <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={`删掉 ${a.name}`} />
-    </Popconfirm>
+    <span className="att-del">
+      <InlineConfirm 问="删掉这个？" 是="删掉" 做={() => 删(a)}>
+        <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={`删掉 ${a.name}`} />
+      </InlineConfirm>
+    </span>
   );
 
   return (
-    <div className="follow-att" data-testid="follow-attachments">
+    <div className="follow-att" data-testid="follow-attachments" ref={根} {...(能传 ? { [粘贴标记]: "" } : {})}>
+      {错 && <div className="att-note att-note-err" role="alert">{错}</div>}
       {图们.length > 0 && (
         <Image.PreviewGroup>
           <div className="follow-att-pics">
@@ -102,7 +128,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           <Upload multiple disabled={传着 > 0} showUploadList={false} accept={收的沟通类型} beforeUpload={(f) => { void 传一个(f); return false; }}>
             <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} style={{ paddingInline: 0 }}>加截图 / 录音</Button>
           </Upload>
-          {传着 > 0 && <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span>}
+          {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : <span className="muted follow-att-tip">也可以直接粘贴截图</span>}
         </div>
       )}
     </div>
@@ -110,12 +136,17 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
 }
 
 /** 记沟通时先挑好的截图、录音：记下之后拿到 followUpId 再一个个传（传不上的逐条报，沟通照样记下了） */
-function PickFollowAttachments({ 文件们, on改 }: { 文件们: File[]; on改: (x: File[]) => void }) { // 英文名：钩子规则只认大写字母开头的组件
+function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件们: File[]; on改: (x: File[]) => void; disabled?: boolean }) { // 英文名：钩子规则只认大写字母开头的组件
   const 视图中 = useViewAs();
+  // 粘贴截图（11-17）：焦点在这个弹窗里（含沟通内容等文本框，剪贴板里没文字时）Ctrl+V / ⌘V，和点选一样先挑上、记下后再传
+  const 根 = useRef<HTMLDivElement>(null);
+  // disabled：外面在交着 / 交完了（如查重领取框），挑了也交不上，按钮、粘贴、删都停
+  usePasteUpload(根, !视图中 && !disabled, (们) => on改([...文件们, ...们]));
   return (
-    <div>
-      <Upload multiple showUploadList={false} accept={收的沟通类型} disabled={视图中} beforeUpload={(f) => { on改([...文件们, f]); return false; }}>
-        <Button size="small" icon={<PaperClipOutlined />} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>加截图 / 录音</Button>
+    <div ref={根} {...(视图中 || disabled ? {} : { [粘贴标记]: "" })}>
+      {/* 一次选了几个：beforeUpload 每个文件各调一次、拿的都是同一份旧的 文件们，逐个 on改 只剩最后一个；在第一个时整批加上（F-054 查出） */}
+      <Upload multiple showUploadList={false} accept={收的沟通类型} disabled={视图中 || disabled} beforeUpload={(f, 列) => { if (f === 列[0]) on改([...文件们, ...列]); return false; }}>
+        <Button size="small" icon={<PaperClipOutlined />} disabled={视图中 || disabled} title={视图中 ? 视图外部话 : undefined}>加截图 / 录音</Button>
       </Upload>
       {文件们.length > 0 && (
         <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
@@ -124,7 +155,7 @@ function PickFollowAttachments({ 文件们, on改 }: { 文件们: File[]; on改:
               {是图片(f.type) ? <PaperClipOutlined /> : <AudioOutlined />}
               <span className="follow-att-name" title={f.name}>{f.name}</span>
               <span className="muted">{读大小(f.size)}</span>
-              <Button size="small" type="text" icon={<DeleteOutlined />} aria-label={`不传 ${f.name}`} onClick={() => on改(文件们.filter((_, j) => j !== i))} />
+              <Button size="small" type="text" icon={<DeleteOutlined />} aria-label={`不传 ${f.name}`} disabled={disabled} onClick={() => on改(文件们.filter((_, j) => j !== i))} />
             </div>
           ))}
         </div>
@@ -135,11 +166,11 @@ function PickFollowAttachments({ 文件们, on改 }: { 文件们: File[]; on改:
 
 export { PickFollowAttachments as 选沟通附件 };
 
-/** 记下之后传：返回没传上的那几句 */
-export async function 传沟通附件(followUpId: string, 文件们: File[]): Promise<string[]> {
+/** 记下之后传：返回没传上的那几句。票：建档时首条沟通的附件票（11-18），建好就分走了也传得上 */
+export async function 传沟通附件(followUpId: string, 文件们: File[], 票?: string | null): Promise<string[]> {
   const 错: string[] = [];
   for (const f of 文件们) {
-    const r = await 传附件({ followUpId }, f);
+    const r = await 传附件({ followUpId }, f, null, 票);
     if (!r.ok) 错.push(r.error);
   }
   return 错;

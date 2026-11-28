@@ -1,10 +1,12 @@
 "use client";
-import Shortcut from "./Shortcut";
+import { useModifierKey } from "./Shortcut";
 import { 交给首页问 } from "@/lib/home-ask";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavGo } from "@/lib/nav-pending";
 import { Modal } from "antd";
+import { LayoutGroup, motion } from "motion/react";
+import { 默认过渡, 跟随过渡, 重排上限 } from "@/lib/motion";
 import { SearchOutlined } from "@ant-design/icons";
 import { useBusiness } from "@/lib/business-client";
 import { 换一位 } from "@/lib/roster";
@@ -27,6 +29,13 @@ import type { 全局搜索结果 } from "@/app/(app)/global-search";
  *
  * 企业版项目模式（U-项目-04 全局搜索）：打两个字以上，页面下面接着出客户、项目、联系人，
  * 范围按角色走（global-search.ts，服务端 加上限定），回车 / 点一下进详情；三组都没搜到、页面也没对上才当问题。
+ *
+ * 观感（PR2 外壳，原型 g.cmdk「高亮跟手，打字时结果滑动排好」，P-界面-38）：
+ *   高亮是**同一块**底色（layoutId），↑↓ / 悬停时从这一行滑到那一行，snap 那档不回弹弹簧；
+ *   打字筛掉一些行，留下的行从原位置滑到新位置（motion 的 layout），新冒出来的行淡入；
+ *   行数超过 重排上限（lib/motion）就不做滑动，整批硬换——几百行一起量位置会掉帧。
+ *   减弱动态下滑动、位移都不做（MotionTheme 的 reducedMotion），只剩淡入。
+ *   弹窗本身是毛玻璃（rootClassName="cmdk-root"，globals.css）：不支持、减少透明度、低配机退回实色。
  */
 /** 焦点在输入框 / 文本域 / 可编辑区里。⌘N 这类「页面级」快捷键那时不该接管 */
 function 在输入框里(e: KeyboardEvent) {
@@ -36,11 +45,21 @@ function 在输入框里(e: KeyboardEvent) {
 }
 
 export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜索 }: { 有AI: boolean; 企业版项目?: boolean; 全局搜索?: (q: string) => Promise<全局搜索结果> }) {
-  const router = useRouter();
+  /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
+  const 去页 = useNavGo();
   const b = useBusiness();
+  /** 悬停说明是纯文字，不能套 <Shortcut>：按平台换成 ⌘ / Ctrl+（Windows 上原来悬停里写的是 ⌘K，CI platform-shortcuts 挡下） */
+  const 修饰键 = useModifierKey();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
+  /** 第几次打开：高亮块的 layoutId 按这一回分组，关了再开不会从上一回停的那行滑过来 */
+  const [第几回, set第几回] = useState(0);
+  const [上回开着, set上回开着] = useState(open);
+  if (open !== 上回开着) {
+    set上回开着(open);
+    if (open) set第几回((n) => n + 1);
+  }
 
   const 页面 = useMemo(
     () => 企业版项目
@@ -55,7 +74,6 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           { 名: b.customer, 去: "/customers", 说明: "全部档案与跟进" },
           { 名: "新线索", 去: "/leads", 说明: "还没建档的人" },
           { 名: "联系人", 去: "/contacts", 说明: "客户那边对接的人" },
-          { 名: "沟通记录", 去: "/follow-ups", 说明: "已经发生的沟通" },
           { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
           { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
         ]
@@ -68,7 +86,6 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
       { 名: "联系人", 去: "/contacts", 说明: b.fields.school === "院校" ? "家长、老师、经办人" : "客户那边对接的人" },
       // 企业版只用项目（10-26）；商机两项（/opportunities 一律转到 /projects）和外贸订单 10-28 删了，和左栏一致
       ...(b.projectMode ? [{ 名: "项目", 去: "/projects", 说明: "线索、商机、订单三个阶段" }] : []),
-      { 名: "跟进记录", 去: "/follow-ups", 说明: "已经发生的沟通" },
       { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
       { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
         ],
@@ -170,18 +187,18 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
       // 带着问题去首页问：答案、过程、建议卡都在那儿，不在一个浮层里
       // 先说一声「这句是我交过去的」：首页只自动发本应用交过去的，外面来的链接只填进框里（J-158）
       交给首页问(q);
-      router.push(`/dashboard?q=${encodeURIComponent(q.trim())}`);
+      去页.push(`/dashboard?q=${encodeURIComponent(q.trim())}`);
     } else {
       // 回车 = 过滤后的第一项（11-03 C1-2；打字时 idx 归零）；列表刚变短、高亮那条没了也落回第一项
       const p = 行们[i] ?? 行们[0];
       if (!p) return;
-      router.push(p.去);
+      去页.push(p.去);
     }
     setOpen(false);
   }
 
   return (
-    <Modal open={open} onCancel={() => setOpen(false)} footer={null} closable={false} width={520} styles={{ body: { padding: 0 } }}>
+    <Modal open={open} onCancel={() => setOpen(false)} footer={null} closable={false} width={520} rootClassName="cmdk-root" styles={{ body: { padding: 0 } }}>
       <div className="cmdk">
         <div className="cmdk-in">
           <SearchOutlined />
@@ -221,22 +238,31 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
               <span>{有AI ? `「${q.trim()}」——去首页问，它会读完记录再答` : "问题保留在输入框中。启用 AI 接入后，可以在这里继续提问。"}</span>
             </button>
           ) : (
-            <>
+            <LayoutGroup id={`cmdk-${第几回}`}>
               {行们.map((p, i) => (
-                <div key={p.key} className="cmdk-item">
+                <motion.div
+                  key={p.key}
+                  className="cmdk-item"
+                  layout={行们.length <= 重排上限 ? "position" : false}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={默认过渡}
+                >
                   {p.组 && p.组 !== 行们[i - 1]?.组 && <div className="cmdk-sec">{p.组}</div>}
                   <button type="button" className={`cmdk-row${i === idx ? " cmdk-row-on" : ""}${p.组 ? " cmdk-hit" : ""}`} title={p.组 ? p.名 : undefined} onClick={() => 走(i)} onMouseEnter={() => setIdx(i)}>
+                    {i === idx && <motion.span layoutId="cmdk-on" className="cmdk-on-bg" aria-hidden transition={跟随过渡} />}
                     <b>{p.名}</b>
                     <span>{p.说明}</span>
                   </button>
-                </div>
+                </motion.div>
               ))}
               {要搜 && 搜着 && <div className="cmdk-sec">正在搜{b.customer}、项目、联系人…</div>}
-            </>
+            </LayoutGroup>
           )}
         </div>
-        <div className="cmdk-foot">
-          <kbd>↑↓</kbd> 选 · <kbd>↵</kbd> 去 · <kbd>Esc</kbd> 关 · 首页有问答框时 <kbd><Shortcut>⌘K</Shortcut></kbd> 回到输入框，在{b.customer}记录页换一位，其余页面打开跳转单
+        {/* 设计语言 H-B · H-新10：底部只留三颗键一行；⌘K 在各页分别做什么那句长话收进悬停说明，不再占两三行 */}
+        <div className="cmdk-foot cmdk-foot-one" title={`首页有问答框时 ${修饰键}K 回到输入框，在${b.customer}记录页换一位，其余页面打开跳转单`}>
+          <kbd>↑↓</kbd> 选 · <kbd>↵</kbd> 去 · <kbd>Esc</kbd> 关
         </div>
       </div>
     </Modal>

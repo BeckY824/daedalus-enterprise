@@ -5,7 +5,7 @@
  *   撞手机 / 撞邮箱 / 撞微信（后两样从备注认出来）：不建，回「〈原负责人〉已有该客户信息，请及时核对」；
  *     原负责人收到一条待办「〈触发人〉疑似与您负责的〈客户名〉重复，请及时核对」，挂在原客户上；同一张卡点两次只建一条
  *   公海待捞：照原提示拦，不给谁加待办
- *   不撞：创建人 = 负责人 = 录入人；邮箱、微信进联系人原有两格，备注里那几行拿掉；有电话时旺旺留在备注；没电话时按邮箱 → 微信 → 旺旺取第一个当企业号码
+ *   不撞：创建人 = 负责人 = 录入人；邮箱、微信进联系人原有两格，备注里那几行拿掉；旺旺（11-17 起）也记进联系人的联系方式、不再写回备注；没电话时按邮箱 → 微信 → 旺旺取第一个当企业号码
  *   开关关：不查、不加待办，照旧写线索表
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -110,6 +110,44 @@ describe("撞了：不建、提醒原负责人", () => {
     expect(待办[0]).toMatchObject({ title: "小乙疑似与您负责的老客户重复，请及时核对", ownerId: 甲.id, customerId: 老客户.id, done: false });
   });
 
+  it("市场成员撞上同事名下的客户（负责人能接指定分配）：照旧拦、提醒原负责人，另带 同事号（卡片给「在 X 名下新建线索」，出口 C）；销售撞上不带", async () => {
+    await 甲先建({ phone: "13700001234" });
+    const 市场 = await 造人("mkt", "小渠");
+    await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "channel_ops" } });
+    当(市场);
+    const r = await applyProposal(卡({ phone: "13700001234" }) as never);
+    // 撞号面板只露在推项目个数（只给市场成员）：甲建的那条线索在推，1 个
+    expect(r).toMatchObject({ ok: false, error: 查重提示.AI建档重复("小甲"), 同事号: { 类型: "手机号", 负责人名: "小甲" }, 在推个数: 1 });
+    expect(await prisma.task.count()).toBe(1);
+    当(乙);
+    const 乙的 = await applyProposal(卡({ phone: "13700001234" }) as never);
+    expect(乙的).not.toHaveProperty("同事号");
+    expect(乙的).not.toHaveProperty("在推个数");
+  });
+
+  it("市场成员撞上的客户名下有交付结清的项目（11-25，P-界面-63）：带 后售（卡上当前进程写后售培育）；没有、软删了的不带；不建项目", async () => {
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    const 市场 = await 造人("mkt", "小渠");
+    await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "channel_ops" } });
+    当(市场);
+    expect(await applyProposal(卡({ phone: "13700001234" }) as never)).not.toHaveProperty("后售");
+    await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { phase: "交付", node: "交付结清", result: "交付结清", closedAt: new Date() } });
+    expect(await applyProposal(卡({ phone: "13700001234" }) as never)).toMatchObject({ ok: false, error: 查重提示.AI建档重复("小甲"), 在推个数: 0, 后售: true });
+    expect(await prisma.project.count()).toBe(1);
+    await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { deletedAt: new Date() } });
+    expect(await applyProposal(卡({ phone: "13700001234" }) as never)).not.toHaveProperty("后售");
+  });
+
+  it("非市场成员（销售）撞上有交付结清项目的同事客户：不带 后售（同 在推个数 一道，不间接露同事客户有过交付结清），卡上照旧潜客培育", async () => {
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { phase: "交付", node: "交付结清", result: "交付结清", closedAt: new Date() } });
+    当(乙);
+    const r = await applyProposal(卡({ phone: "13700001234" }) as never);
+    expect(r).toMatchObject({ ok: false, error: 查重提示.AI建档重复("小甲") });
+    expect(r).not.toHaveProperty("在推个数");
+    expect(r).not.toHaveProperty("后售");
+  });
+
   it("同一张卡点两次：只建一条待办", async () => {
     await 甲先建({ phone: "13700001234" });
     当(乙);
@@ -162,13 +200,14 @@ describe("撞了：不建、提醒原负责人", () => {
 });
 
 describe("不撞：建成", () => {
-  it("负责人都是我；邮箱、微信进联系人，备注里那几行拿掉；有电话时阿里国际站ID留在备注（按新叫法写回）", async () => {
+  it("负责人都是我；邮箱、微信进联系人，备注里那几行拿掉；有电话时阿里国际站ID记进联系人的联系方式（11-17 起不写回备注）", async () => {
     当(乙);
     const r = await applyProposal(卡({ phone: "13700001234", remark: "要样品\n邮箱：zhou@star.com\n微信：zhou_jl88\n旺旺：xinghe_shop" }) as never);
     expect(r).toMatchObject({ ok: true });
     const p = await prisma.project.findFirstOrThrow({ include: { customer: true } });
     expect(p.ownerId).toBe(乙.id);
-    expect(p.customer).toMatchObject({ salesOwnerId: 乙.id, remark: "要样品\n阿里国际站ID：xinghe_shop" });
+    expect(p.customer).toMatchObject({ salesOwnerId: 乙.id, remark: "要样品" });
+    expect(await prisma.contactMethod.findFirst({ where: { kind: "wangwang" }, select: { value: true, contactId: true } })).toMatchObject({ value: "xinghe_shop", contactId: expect.any(String) });
     expect(await prisma.contact.findFirstOrThrow({ where: { customerId: p.customerId } })).toMatchObject({
       name: "周经理", phone: "13700001234", email: "zhou@star.com", wechat: "zhou_jl88",
     });
@@ -185,13 +224,79 @@ describe("不撞：建成", () => {
   });
 });
 
+describe("客户名撞上自己名下的客户：「记到这位客户上」（12-15 第三批 E 件）", () => {
+  it("第一次确认：不建，回 我名下客户；带着这位再确认：不新建客户，项目和首条沟通挂到这位名下，卡上的号不记", async () => {
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    const 联系人数 = await prisma.contact.count();
+    const 卡面 = 卡({ name: "老客户", phone: "13700005678" });
+    const r = await applyProposal(卡面 as never);
+    expect(r).toMatchObject({ ok: false, 我名下客户: { id: 老客户.id, 名: "老客户" } });
+    expect(await prisma.customer.count()).toBe(1);
+    const 记 = await applyProposal(卡面 as never, { 记到客户: 老客户.id });
+    expect(记).toMatchObject({ ok: true, 项目: expect.any(String) });
+    expect(记.ok && 记.message).toContain("记到了已有客户上");
+    expect(await prisma.customer.count()).toBe(1);
+    const 新项目 = await prisma.project.findUniqueOrThrow({ where: { id: (记 as { 项目: string }).项目 } });
+    expect(新项目).toMatchObject({ customerId: 老客户.id, ownerId: 甲.id, phase: "线索", name: "老客户" });
+    expect(await prisma.project.count({ where: { customerId: 老客户.id } })).toBe(2);
+    expect(await prisma.contact.count()).toBe(联系人数);
+    expect(await prisma.contactMethod.count({ where: { value: { contains: "5678" } } })).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: 老客户.id } })).toBe(2);
+  });
+
+  it("同事拿别人名下客户的 id 硬交 记到客户（按真实可见范围跑）：服务端拦下，不建项目；销售教练（只读、不是负责人）同样拦", async () => {
+    await setSetting(规则.按组织看客户.key, true);
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    const 项目数 = await prisma.project.count();
+    当(乙);
+    忘掉企业版范围();
+    const 拦 = await 以谁的身份(乙.id, () => applyProposal(卡({ name: "随便一家", phone: "13700002222" }) as never, { 记到客户: 老客户.id }));
+    expect(拦).toEqual({ ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" });
+    const 教练 = await 造人("coach", "教练丙");
+    await prisma.entMember.create({ data: { userId: 教练.id, bizRole: "coach" } });
+    忘掉企业版范围();
+    当(教练);
+    const 拦2 = await 以谁的身份(教练.id, () => applyProposal(卡({ name: "随便二家", phone: "13700003333", 分配方式: 0, ownerId: 甲.id }) as never, { 记到客户: 老客户.id }));
+    // 审查 3 起服务端先核「自己负责、同名」：教练不是这位的负责人，先在这道拦下（卡上名字和这位不同，回对不上那句）
+    expect(拦2).toEqual({ ok: false, error: "卡上的客户名对不上你名下的这位客户，没记上：请在卡上重新确认" });
+    expect(await prisma.project.count()).toBe(项目数);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("服务端核「自己负责、同名」（审查 3）：销售管理交下属的同名客户被拦、卡上名字和这位不同被拦，自己同名（大小写、空格不同）放行", async () => {
+    await setSetting(规则.按组织看客户.key, true);
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    const 管 = await 造人("mgr", "小管");
+    await prisma.entMember.create({ data: { userId: 管.id, bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 管.id } });
+    const 项目数 = await prisma.project.count();
+    忘掉企业版范围();
+    当(管);
+    const 管拦 = await 以谁的身份(管.id, () => applyProposal(卡({ name: "老客户", phone: "13700002244" }) as never, { 记到客户: 老客户.id }));
+    expect(管拦).toMatchObject({ ok: false, error: expect.stringContaining("老客户") });
+    expect(管拦).not.toHaveProperty("我名下客户");
+    expect(await prisma.project.count()).toBe(项目数);
+    忘掉企业版范围();
+    当(甲);
+    const 名不同 = await applyProposal(卡({ name: "别的一家", phone: "13700002255" }) as never, { 记到客户: 老客户.id });
+    expect(名不同).toEqual({ ok: false, error: "卡上的客户名对不上你名下的这位客户，没记上：请在卡上重新确认" });
+    expect(await prisma.project.count()).toBe(项目数);
+    expect(await prisma.customer.count()).toBe(1);
+    const 自己 = await applyProposal(卡({ name: " 老 客户 ", phone: "13700002266" }) as never, { 记到客户: 老客户.id });
+    expect(自己).toMatchObject({ ok: true, 项目: expect.any(String) });
+    expect(await prisma.project.count({ where: { customerId: 老客户.id } })).toBe(2);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+});
+
 describe("认图出的卡：微信、邮箱、国家有自己的格（2026-11-01）", () => {
-  it("微信、邮箱格进联系人和查重，国家城市进客户地址，WhatsApp 写进备注", async () => {
+  it("微信、邮箱格进联系人和查重，国家城市进客户地址，WhatsApp 记进联系人的联系方式（11-17 起不写进备注）", async () => {
     当(乙);
     const r = await applyProposal(卡({ id: "card-t1", wechat: "Zhou_JL88", email: "zhou@star.com", whatsapp: "+1 416 555 0100", country: "加拿大", city: "多伦多", 区域去处: ["客户"], remark: "职位：采购" }) as never);
     expect(r).toMatchObject({ ok: true });
     const c = await prisma.customer.findFirstOrThrow({ include: { contacts: true } });
-    expect(c).toMatchObject({ addrCountry: "加拿大", addrCity: "多伦多", remark: "职位：采购\nWhatsApp：+1 416 555 0100" });
+    expect(c).toMatchObject({ addrCountry: "加拿大", addrCity: "多伦多", remark: "职位：采购" });
+    expect(await prisma.contactMethod.findFirst({ where: { kind: "whatsapp" }, select: { value: true, contactId: true } })).toEqual({ value: "+1 416 555 0100", contactId: c.contacts[0].id });
     expect(c.contacts[0]).toMatchObject({ email: "zhou@star.com", wechat: "Zhou_JL88" });
     当(甲);
     expect(await applyProposal(卡({ id: "card-t2", name: "别家", wechat: "zhou_jl88" }) as never)).toEqual({ ok: false, error: 查重提示.AI建档重复("小乙") });

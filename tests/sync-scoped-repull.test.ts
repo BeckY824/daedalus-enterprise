@@ -24,7 +24,7 @@ const 临时 = vi.hoisted(() => {
 });
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
-  const mk = (w: string) => new PrismaClient({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
+  const mk = (w: string) => new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
   const dbs = { boss: mk("boss"), li: mk("li") };
   (globalThis as { __dbs?: typeof dbs }).__dbs = dbs;
   const prisma = new Proxy({}, { get: (_t, p) => { const db = dbs[临时.谁] as unknown as Record<string | symbol, unknown>; const v = db[p]; return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(db) : v; } });
@@ -82,7 +82,7 @@ async function 调中转(a: string, 方法: string, 路径: string, body: unknow
 const 桌面传: 传输 = (方法, 路径, body) => 调中转(账号[临时.谁], 方法, 路径, body);
 
 async function 清空(d: PrismaClient) {
-  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Attachment", "QuoteLine", "Quote", "ContractWin", "ContractMoney", "ContractOwner", "OpportunityMoney", "OpportunityClose", "CustomerExtra", "CustomerMerge", "CustomerNotDupe", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.user.create({ data: { id: "cmusc55660000dulko96ek8kr", email: "admin", name: "管理员", role: "ADMIN", password: "x", title: "管理员", createdAt: new Date("2026-10-01T00:00:00Z") } });
@@ -148,6 +148,8 @@ describe("范围同步：本机表结构变了就从头重拉", () => {
   it("老版本收不下的新列：升级以后从头重拉补齐，后面的照常收", async () => {
     // 业务员这台是老版本：外贸档案没有阿里 ID 那一列（也没有引用它的查重索引 048，先拆索引才删得了列）
     await 改表('DROP INDEX IF EXISTS "CustomerExtra_alibabaIdKey_idx"');
+    // 三字索引（迁移 141）的触发器也引用着这一列，老版本也没有
+    for (const s of 'DROP TRIGGER IF EXISTS "CustomerExtraSearch_ai"; DROP TRIGGER IF EXISTS "CustomerExtraSearch_au"; DROP TRIGGER IF EXISTS "CustomerExtraSearch_ad"; DROP TABLE IF EXISTS "CustomerExtraSearch"'.split("; ")) await 改表(s);
     await 改表('ALTER TABLE "CustomerExtra" DROP COLUMN "alibabaId"');
     await 都轮("li");
     const 老签名 = await 本机结构签名(db("li"));

@@ -9,21 +9,23 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "form-actions", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}}),usePathname=()=>\"/\",useSearchParams=()=>new URLSearchParams();");
+  // 联系人表单撞回收站摆「从回收站捞回」（审核 11-18 新建入口 P2-6）：RescueKey 引的服务端动作
+  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/^@\/app\/\(app\)\/customers\/\[id\]\/pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
-  stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户;");
+  stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户,设为主号=挂到客户;");
   stub(/^@\/components\/DataList$/, "export default function C(){return null}");
   stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true});");
   stub(/^(\.\/|\.\.\/)actions$/, `
     const save=async x=>{window.__calls.push(x);if(window.__fail)throw Error('network');return {ok:true,id:'saved'}};
-    export const savePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,saveChannel=save,改我的资料=save,submitPayment=save;
+    export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,改我的资料=save,submitPayment=save;
     export const saveCustomer=save,checkDuplicate=async()=>null,推荐人候选=async()=>{if(window.__refFail){window.__refFail--;throw Error('network')}return [{id:'self',name:'我自己'},{id:'other',name:'推荐人甲'}]};
     export const patchCustomer=async(id,key,value)=>save({id,key,value});
     export const saveContract=async x=>window.__duplicate&&!x.force?{duplicate:{amount:123,currency:'CNY',signedAt:new Date().toISOString()}}:save(x);
     export const listContractLinks=async()=>({商机:[],计划:[],待办:[]});
     export const 供应商候选=async()=>[];
-    export const toggleChannel=save,deleteChannel=save,saveMainChannel=save,toggleMainChannel=save;
+    export const toggleChannel=save,deleteChannel=save,saveMainChannel=save,toggleMainChannel=save,deleteMainChannel=save;
     export const listChannelInvests=async()=>({ok:true,rows:[],能录:false}),addChannelInvest=save,deleteChannelInvest=save;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
   `);
@@ -148,12 +150,13 @@ it("重复签约确认后的网络失败不会产生未处理拒绝，原表单�
   await page.locator("#amount").fill("123");
   await page.getByRole("button",{name:/保\s*存/}).click();
   await page.getByRole("button",{name:"确实是另一笔，继续录入"}).click();
-  await page.getByText("保存失败，请刷新确认结果后重试",{exact:true}).waitFor();
+  // 断网：原因写在后果框里、框不关（不弹顶部提示），原表单的值还在；在框里再点一次就能重试
+  await page.getByRole("dialog").getByText("保存失败，请刷新确认结果后重试",{exact:true}).waitFor();
   expect(await page.locator("#amount").inputValue()).toBe("123");
   await page.evaluate(() => {window.__fail=false});
-  await page.getByRole("button",{name:/保\s*存/}).click();
   await page.getByRole("button",{name:"确实是另一笔，继续录入"}).click();
-  await expect.poll(() => page.evaluate(()=>window.__saved)).toBe(1);
+  // 保存键里对勾放完才关框交回（原型 g.save）
+  await expect.poll(() => page.evaluate(()=>window.__saved), { timeout: 4000 }).toBe(1);
   expect(await page.evaluate(()=>window.__calls.length)).toBe(2);
   expect(errors).toEqual([]);
   await page.close();

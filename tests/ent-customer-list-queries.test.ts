@@ -8,13 +8,19 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
-const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 缓存: new Map<unknown, Map<string, unknown>>() }));
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {
   const m = await 原<typeof import("@/generated/prisma")>();
   class 记数Client extends m.PrismaClient {
+    async $disconnect() {
+      记.们.delete(this as never);
+      return super.$disconnect();
+    }
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
       (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      // 量的时候每个客户端都要等日志齐（tests/query-log.ts 都等齐）；断开的不再算
+      记.们.add(this as never);
     }
   }
   return { ...m, PrismaClient: 记数Client };
@@ -63,6 +69,7 @@ vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
@@ -79,14 +86,16 @@ import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query
 
 /**
  * 上限：11-12 改前实测 35 条；加两列后 37 条，页头摆离职交接（C15）后 38 条（多 1 条；离职交接入口里的下属、停用下属改从组织里取，不再另查；这一页的项目一句 + 项目上我加入没有一句，和每页几位客户无关；公海项目不算，不用再读回避名单）+ 小余量。
+ * 11-14 第二轮提速：这一屏五类字典先预读（合成两句，原来各读一遍）、公海页签数一次渲染只数一遍（原来页签数和角标各数一遍），41 → 32 条，上限跟着收到 34。
  * 往上调之前先 CUST_LIST_QUERY_DUMP=<文件> 跑一遍看明细，是不是又每行查了一遍
  */
-const 客户列表查询上限 = 42;
+const 客户列表查询上限 = 34;
 /**
  * 看板视图（cookie 记着「看板」）：客户页的页头、页签数、筛选选项照取，这一页客户行和两列不取，多取项目看板那一份（projects/board-page.tsx）。
- * 11-12 实测 48 条（客户页页头那份 ~22 + 项目看板那份 ~26），客户、项目多少不变（见用例）；上限 = 实测 + 小余量
+ * 11-12 实测 48 条（客户页页头那份 ~22 + 项目看板那份 ~26），客户、项目多少不变（见用例）；上限 = 实测 + 小余量。
+ * 11-14 第二轮：页头那份同上少了字典、公海数的重复，50 → 41 条，上限收到 44
  */
-const 客户页看板查询上限 = 52;
+const 客户页看板查询上限 = 44;
 /**
  * 客户三态开着（11-12 三态界面 B 组，P-界面-19 ①）：「状态」一列一次取钟，内外贸两套进公海天数不同再一句项目选套 —— 比关着多 ≤ 2 条。
  * 上限 = 关着的上限 + 2
@@ -95,10 +104,11 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
 /**
  * /projects（项目页，看板 / 列表在浏览器里切，服务端两份都取）：改成看板每列各自取数（11-12）以后——
  * 列表这一页先只取 id，再和看板每列的卡片一起一句 include（最近留痕另一句 groupBy，替掉原来 include 里的那一句）：比改前 23 条多 1 条 = 24；
- * 每有一列超过 20 个，多 1 句只取这一列前 20 的 id。按负责人排 25 → 26（同上多 1 条；这一页落在几位名下都最多 3 句，不随人数涨）
+ * 每有一列超过 20 个，多 1 句只取这一列前 20 的 id。按负责人排 25 → 26（同上多 1 条；这一页落在几位名下都最多 3 句，不随人数涨）。
+ * 11-19 看板上的「我的卡点」拿掉（只留复盘页），不再取它：24 → 21、26 → 23
  */
-const 项目页查询数 = 24;
-const 项目页按负责人查询数 = 26;
+const 项目页查询数 = 21;
+const 项目页按负责人查询数 = 23;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {
@@ -138,9 +148,14 @@ async function 量(sp: Record<string, string> = {}, 谁: 人 = 甲, 页 = Custom
   // 热身前也清：上一条用例的请求内缓存还留着（库已经清过），热身就不会把第一次读顺手建的字典建上
   记.缓存.clear();
   await 开();
-  记.缓存.clear(); 记.句 = []; 记.开 = true;
+  // 热两遍：清过的库第一次打开会顺手补字典、写记号（Setting），设置缓存按库指纹作废（lib/settings.ts），
+  // 只热一遍的话量的那一遍要多一句重读 Setting——数的就成了「第一次打开」而不是平常打开。
+  // 第二遍不再写库就不会再重读；要是每次打开都写库，量的那一遍照样多出重读，照样红
+  记.缓存.clear();
+  await 开();
+  记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
   let el: unknown;
-  try { el = await 开(); } finally { 记.开 = false; }
+  try { el = await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
   return { 句: 记.句, el };
 }
 
@@ -157,6 +172,34 @@ describe("客户列表一次打开的查询条数", () => {
       writeFileSync(process.env.CUST_LIST_QUERY_DUMP, `共 ${句.length} 条\n\n${[...表.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}\t${k}`).join("\n")}\n\n顺序：\n${句.map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 160)).join("\n")}\n`);
     }
     expect(句.length).toBeLessThanOrEqual(客户列表查询上限);
+  });
+
+  /*
+    「最近跟进」带一句（员工反馈 2I，11-17）：这一页的跟进一句取回（Prisma 挂项目那一格另一句）；最近那条挂着项目时，项目可见再一句；
+    有看不到的项目才查删了的、主客户不在这一页才另判可见、有公海项目才读回避名单。和这一页几位客户、各挂几条无关：多加 6 位都有跟进的客户，条数不变
+  */
+  it("最近跟进带一句：这一页有跟进（有的挂着项目）比没有最多多 4 条（常见 3 条：跟进、挂的项目、项目）；客户再多一倍条数不变", async () => {
+    const 没有 = (await 量()).句.length;
+    const 记跟进 = async () => {
+      for (const c of await prisma.customer.findMany({ where: { followUps: { none: {} } }, select: { id: true, salesOwnerId: true, projects: { select: { id: true }, take: 1 } } })) {
+        for (let d = 3; d >= 1; d--) {
+          const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: `第${d}天`, customerId: c.id, ownerId: c.salesOwnerId, occurredAt: new Date(Date.now() - d * 86400_000) } });
+          if (d === 1 && c.projects[0]) await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: c.projects[0].id, node: "方案敲定" } });
+        }
+        await prisma.customer.update({ where: { id: c.id }, data: { lastFollowAt: new Date(Date.now() - 86400_000) } });
+      }
+    };
+    await 记跟进();
+    const 有 = await 量();
+    expect(有.句.length - 没有).toBeGreaterThanOrEqual(1);
+    expect(有.句.length - 没有).toBeLessThanOrEqual(4);
+    expect(Object.keys((有.el as { props: { 最近一句?: object } }).props.最近一句 ?? {}).length).toBeGreaterThan(0);
+    for (let i = 6; i < 12; i++) {
+      const c = await prisma.customer.create({ data: { name: `列表客户${i}`, phone: `139000001${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
+      await prisma.project.create({ data: { name: `项目${i}`, customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "方案敲定" } });
+    }
+    await 记跟进();
+    expect((await 量()).句.length).toBe(有.句.length);
   });
 });
 
@@ -238,7 +281,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     // 首屏 = 1 句 include 取卡片 + 超过 20 个的列每列 1 句只取 id（list.ts 读项目列表 看板每列），所以只多这一列的 1 句，不按行查
     const 加 = async (起: number) => {
       for (let i = 起; i < 起 + 12; i++) {
-        const c = await prisma.customer.create({ data: { name: `加的客户${i}`, phone: `1390000020${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
+        const c = await prisma.customer.create({ data: { name: `加的客户${i}`, phone: `139120020${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
         for (let j = 0; j < 2; j++) await prisma.project.create({ data: { name: `加的项目${i}-${j}`, customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "方案敲定" } });
       }
     };
@@ -259,7 +302,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页按负责人查询数);
     const 加 = async (起: number) => {
       for (let i = 起; i < 起 + 12; i++) {
-        const c = await prisma.customer.create({ data: { name: `项目页加的${i}`, phone: `1390000060${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
+        const c = await prisma.customer.create({ data: { name: `项目页加的${i}`, phone: `139120060${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
         for (let j = 0; j < 2; j++) await prisma.project.create({ data: { name: `项目页加的${i}-${j}`, customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "方案敲定" } });
       }
     };
@@ -462,7 +505,7 @@ describe("客户三态开着：状态列、回收状态筛选、看板色点（1
     expect(两套.句.length).toBeLessThanOrEqual(客户列表三态开着上限);
     // 多 30 位待回收的客户：条数一样
     for (let i = 0; i < 30; i++) {
-      const c = await prisma.customer.create({ data: { name: `加的待回收${i}`, phone: `1390000040${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
+      const c = await prisma.customer.create({ data: { name: `加的待回收${i}`, phone: `139120040${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
       await prisma.entCustomerClock.create({ data: { customerId: c.id, state: "待回收", enteredDay: 今天() } });
     }
     const 多 = await 量({ pageSize: "50" });
@@ -480,7 +523,7 @@ describe("客户三态开着：状态列、回收状态筛选、看板色点（1
     await prisma.entCustomerClock.create({ data: { customerId: c1, state: "待回收", enteredDay: 加天(今天(), -31), noticeCount: 2, lastNoticeDay: 加天(今天(), -1) } });
     const 标 = 参三((await 量()).el).三态标?.[c1];
     expect(标).toEqual({ 态: "待回收", 几天后进公海: 19 });
-    expect(三态标字(标 as 三态标)).not.toContain("即将");
+    expect(三态标字(标 as 三态标)).not.toContain("马上进公海");
     // 一次没发（夜扫漏跑）：今天补第 1 次，进公海排到今天 + 30
     await prisma.entCustomerClock.update({ where: { customerId: c1 }, data: { noticeCount: 0, lastNoticeDay: null } });
     expect(参三((await 量()).el).三态标?.[c1]).toEqual({ 态: "待回收", 几天后进公海: 30 });
@@ -488,7 +531,7 @@ describe("客户三态开着：状态列、回收状态筛选、看板色点（1
     await prisma.entCustomerClock.update({ where: { customerId: c1 }, data: { noticeCount: 3, lastNoticeDay: 加天(今天(), -10) } });
     const 到 = 参三((await 量()).el).三态标?.[c1] as 三态标;
     expect(到).toEqual({ 态: "待回收", 几天后进公海: 0 });
-    expect(三态标字(到)).toContain("即将进公海");
+    expect(三态标字(到)).toContain("马上进公海");
   });
 
   it("负责人是市场成员的写「不计时」，不看钟；回收状态筛选四个值都对；导出、AI 白名单认 triState", async () => {

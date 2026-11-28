@@ -40,7 +40,8 @@ async function 造人(email: string, name: string, role: string): Promise<人> {
   return { id: u.id, name, role };
 }
 async function 客户(ownerId: string, name = "测试客户") {
-  return (await prisma.customer.create({ data: { name, phone: `139${Math.floor(Math.random() * 1e8).toString().padStart(8, "0")}`, salesOwnerId: ownerId } })).id;
+  // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
+  return (await prisma.customer.create({ data: { name, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `${name}联系人`, phone: `139${Math.floor(Math.random() * 1e8).toString().padStart(8, "0")}`, isPrimary: true } } } })).id;
 }
 async function 项目(ownerId: string, customerId: string, name = "一号项目") {
   return (await prisma.project.create({ data: { name, customerId, ownerId, creatorId: ownerId } })).id;
@@ -222,7 +223,7 @@ describe("分配（分配公海项目）", () => {
     await 放回公海(乙, p);
     expect(await 分配公海项目([p], 丙.id, false)).toMatchObject({ ok: true, 分到: [p] });
     expect(await 看(没做完.id)).toMatchObject({ ownerId: 乙.id, done: true, title: `回个电话${进公海关待办尾}` });
-    expect(await 痕(p, "pool-claim")).toBe("原负责人没做完的待办没带");
+    expect(await 痕(p, "pool-claim")).toBe("从线索公海分配；原负责人没做完的待办没带");
   });
 
   it("没传勾按默认勾（带）；原负责人没有待办时写 0 条", async () => {
@@ -230,6 +231,6 @@ describe("分配（分配公海项目）", () => {
     const p = await 项目(乙.id, c);
     await 放回公海(乙, p);
     expect(await 分配公海项目([p], 丙.id)).toMatchObject({ ok: true, 分到: [p] });
-    expect(await 痕(p, "pool-claim")).toBe("原负责人没做完的待办带过来 0 条");
+    expect(await 痕(p, "pool-claim")).toBe("从线索公海分配；原负责人没做完的待办带过来 0 条");
   });
 });

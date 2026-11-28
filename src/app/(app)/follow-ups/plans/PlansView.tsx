@@ -1,11 +1,12 @@
 "use client";
 
+import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Segmented, Space, Button, App, Tag } from "antd";
-import { PlusOutlined, UnorderedListOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
-import { PageHead, UserCell } from "@/components/ui";
+import { Segmented, Space, Button, Tag } from "antd";
+import { PlusOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
+import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
 import { 每批, 组名, 写每组, 分组 } from "@/lib/plans-groups";
@@ -17,7 +18,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
 import { 滚法 } from "@/lib/reduced-motion";
-import CompletePlanModal, { 提示记完了, type 要完成的计划, type 记完了 as 记完了结果 } from "../../customers/[id]/CompletePlanModal";
+import { showUndo } from "@/components/UndoBar";
 
 
 /** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
@@ -41,6 +42,8 @@ type Plan = {
   有WhatsApp?: boolean;
   ownerId: string;
   ownerName: string;
+  /** 回访计划（E-283）核得过时：客户名点了去它的交付结清项目（服务端 带回访去处） */
+  回访去?: string;
 };
 
 type Task = {
@@ -86,6 +89,7 @@ type 事项 = {
   有WhatsApp?: boolean;
   ownerId: string;
   ownerName: string;
+  回访去?: string;
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组，只能点进项目去改 */
@@ -97,6 +101,7 @@ type 轻事项 = { key: string; 时间: string | null; ownerId: string };
 const 计划成事项 = (p: Plan): 事项 => ({
   key: `plan:${p.id}`, kind: "plan", id: p.id, 标题: p.subject, 时间: p.plannedAt, 明确钟点: p.plannedHasTime, 方式: p.method, 版本: p.updatedAt,
   customerId: p.customerId, customerName: p.customerName, 有WhatsApp: p.有WhatsApp, ownerId: p.ownerId, ownerName: p.ownerName,
+  ...(p.回访去 ? { 回访去: p.回访去 } : {}),
 });
 const 待办成事项 = (t: Task): 事项 => ({
   key: `task:${t.id}`, kind: "task", id: t.id, 标题: t.title, 时间: t.dueAt, 明确钟点: t.dueHasTime, 版本: t.updatedAt,
@@ -122,6 +127,7 @@ export default function PlansView({
   预选客户,
   直接新建,
   全员 = false,
+  只看我的 = false,
   轻,
   负责人,
   紧,
@@ -144,6 +150,8 @@ export default function PlansView({
    * 原来写死「我的」：卡上写团队逾期 12，点进来「逾期 3」，对不上（2026-10-01 排查 C2）
    */
   全员?: boolean;
+  /** ?scope=mine：从客户页头「跟进计划」进来，强制「我的」，只管这一次进入（盖掉 list-keep:plans:scope 的记忆） */
+  只看我的?: boolean;
   /**
    * 分批（2026-10-24 企业版压测，lib/plans-page.ts）：事项太多时 plans / tasks 只有每组前 N 条的详情，
    * 轻 是全部未完成事项的 [key, 时间, 负责人下标]，组头条数、「我的 / 全部成员」都在它上面算。
@@ -166,8 +174,15 @@ export default function PlansView({
   const 改不了 = useMemo(() => new Set(改不了的客户), [改不了的客户]);
   const timeZone = useBusinessTimeZone();
   const router = useRouter();
-  const { message } = App.useApp();
-  const [scope, setScope] = useState<string | number>(全员 ? "全部成员" : "我的");
+  /*
+    「我的 / 全部成员」「待办 / 已完成」记在这个标签页里（29R 推广，11-20「之前筛选栏的保持，对其他页面也一样」）：
+    点进客户详情再回来、刷新都还在。从数据页带 ?scope=all 进来的另记一份，默认「全部成员」，不被平常那份盖掉
+  */
+  const [记的scope, 记scope] = useListKeep<string | number>(全员 ? "list-keep:plans:scope-all" : "list-keep:plans:scope", 全员 ? "全部成员" : "我的");
+  // ?scope=mine 只管这一次进入：用户自己点了「我的 / 全部成员」就交还给记忆那份
+  const [强制我的, set强制我的] = useState(只看我的 && !全员);
+  const scope = 强制我的 ? "我的" : 记的scope;
+  const setScope = (v: string | number) => { set强制我的(false); 记scope(v); };
   /**
    * 看待办还是看做完的。
    *
@@ -175,13 +190,11 @@ export default function PlansView({
    * 没有任何地方答得上来（2026-09-18 问到的）。默认仍然是「待办」：
    * 这一页首先是今天要干什么，回顾是第二位的。
    */
-  const [看, set看] = useState<string | number>("待办");
+  const [看, set看] = useListKeep<string | number>("list-keep:plans:view", "待办");
   /** 刚点过完成、还留在原地的那几条 */
   const [刚完成, set刚完成] = useState<string[]>([]);
-  /** 「排下一次」给哪一位排：完成一条计划之后提示条里点进来（审查 M10） */
+  /** 「排下一次」给哪一位排：完成一条计划之后撤销条上点进来（审查 M10；默认 3 天后，P-界面-34） */
   const [排给, set排给] = useState<{ customerId: string; 有WhatsApp?: boolean } | null>(null);
-  /** 正在完成的那条计划：先弹小框记一笔（2026-10-16 外贸基础），待办照旧一点就完 */
-  const [在完成, set在完成] = useState<(要完成的计划 & { key: string; 标题: string }) | null>(null);
   /** 正在改的那一条（计划或待办） */
   const [在改, set在改] = useState<事项 | null>(null);
   // 表单的 record 要稳定：它是 useEffect 的依赖，每次渲染新建一个对象会让表单边输入边被重置
@@ -191,13 +204,24 @@ export default function PlansView({
   );
   const 改待办 = useMemo(() => (在改?.kind === "task" ? { id: 在改.id, title: 在改.标题, dueAt: 在改.时间, dueHasTime: 在改.明确钟点, updatedAt: 在改.版本 } : null), [在改]);
 
+  /** 删掉了的那几条：行先收起（ls.pl.del「删后行收起，不弹提示」），再刷新 */
+  const [收起, set收起] = useState<string[]>([]);
+  /** 行内提示：没删掉 / 没完成成的原因就写在那一行上，不弹顶部提示（g.save） */
+  const [行错, set行错] = useState<Record<string, string>>({});
+  const 记错 = (key: string, 话: string | null) => set行错((v) => { const n = { ...v }; if (话) n[key] = 话; else delete n[key]; return n; });
   async function 删掉(x: 事项) {
     const r = x.kind === "plan" ? await deletePlan(x.id) : await deleteTask(x.id);
-    if (!r.ok) return void message.error("error" in r ? r.error : "没删掉，请重试");
-    message.success(x.kind === "plan" ? "计划已删除" : "待办已删除");
+    if (!r.ok) {
+      const 话 = "error" in r && r.error ? r.error : "没删掉，请重试";
+      记错(x.key, 话);
+      // 回给就地确认：问句留着，可以再点或取消
+      return { ok: false as const, error: 话 };
+    }
+    记错(x.key, null);
+    set收起((v) => [...v, x.key]);
     // Dock 上的数、到点提醒要马上跟上
     void window.desktopReminders?.刷新();
-    router.refresh();
+    setTimeout(() => router.refresh(), 240);
   }
   /** 手里有详情的事项：服务端给的，加上分批时页面后来补取的（换了一版 plans / tasks 就作废，新的一版里有） */
   const 带来的 = useMemo(() => new Map([...plans.map(计划成事项), ...tasks.map(待办成事项)].map((x) => [x.key, x])), [plans, tasks]);
@@ -290,78 +314,43 @@ export default function PlansView({
     开始翻(() => router.replace(`${window.location.pathname}?${p}`, { scroll: false }));
   };
 
-  /** 点了计划前面的 ✓：先弹小框（方式 + 一句话 + 下次），待办照旧直接完成 */
+  /** 点了 ✓：直接完成（原型 ls.pl.done「点 ✓ 直接完成：画勾、划线、收起，可撤销」），不再先弹小框 */
   function 点完成(x: 事项) {
-    if (x.kind === "plan" && !进不了.has(x.customerId)) return void set在完成({ id: x.id, subject: x.标题, method: x.方式 ?? "", customerId: x.customerId, customerName: x.customerName, 有WhatsApp: x.有WhatsApp, key: x.key, 标题: x.标题 });
     void 完成(x);
   }
 
-  /** 小框里保存了：计划已经在服务端一起完成了，这里只管留位、提示（带撤销） */
-  function 记完了(x: 要完成的计划 & { key: string }, r: 记完了结果) {
-    set刚完成((v) => [...v, x.key]);
-    提示记完了(message, x, r, () => {
-      set刚完成((v) => v.filter((k) => k !== x.key));
-      void window.desktopReminders?.刷新();
-      router.refresh();
-    });
-    void window.desktopReminders?.刷新();
-    setTimeout(() => {
-      set刚完成((v) => v.filter((k) => k !== x.key));
-      router.refresh();
-    }, 600);
-  }
-
   async function 完成(x: 事项) {
+    记错(x.key, null);
     set刚完成((v) => [...v, x.key]);
     const r = x.kind === "plan" ? await completePlan(x.id) : await toggleTask(x.id, true);
     if (!r.ok) {
+      // 被挡：勾退回去，原因写在这一行上，不提示成功
       set刚完成((v) => v.filter((k) => k !== x.key));
-      message.error(r.error || "没完成成，刷新看看");
-      router.refresh();
+      记错(x.key, r.error || "没完成成，刷新看看");
       return;
     }
-    /*
-      提示里带「撤销」，计划还带「排下一次」（审查 M10）：原来点完 600ms 这条就没了，
-      点错了只能去「已完成」里找也改不回来；做完一次跟进，下一次什么时候也没人问
-    */
-    const key = `done-${x.key}`;
-    message.success({
-      key,
-      duration: 6,
-      content: (
-        <span>
-          「{x.标题}」已完成
-          <Button type="link" size="small" onClick={() => { message.destroy(key); void 撤销完成(x); }}>
-            撤销
-          </Button>
-          {x.kind === "plan" && !改不了.has(x.customerId) && (
-            <Button type="link" size="small" onClick={() => { message.destroy(key); set排给({ customerId: x.customerId, 有WhatsApp: x.有WhatsApp }); }}>
-              排下一次
-            </Button>
-          )}
-        </span>
-      ),
+    // 底部撤销条：撤销 = 反着做（改回未完成）。全站一条，换页它还在
+    showUndo({
+      话: `已完成「${x.标题}」`,
+      毫秒: 6000,
+      // 计划做完顺手排下一次（客户改不了的不给）；点了 = 完成就这么定了，撤销条收掉
+      ...(x.kind === "plan" && !改不了.has(x.customerId)
+        ? { 另一个动作: { 话: "排下一次", 做: () => set排给({ customerId: x.customerId, 有WhatsApp: x.有WhatsApp }) } }
+        : {}),
+      撤销: async () => {
+        const u = x.kind === "plan" ? await completePlan(x.id, false) : await toggleTask(x.id, false);
+        if (u.ok) { void window.desktopReminders?.刷新(); router.refresh(); }
+        return u;
+      },
     });
     // 桌面端：Dock 上那个数马上跟着少一个，不等壳下一分钟再问（网页版没有这个口子）
     void window.desktopReminders?.刷新();
-    // 留位 600ms 再让它从列表里消失：立刻抽走，下面的行会跳上来顶替位置
+    // 画勾、划线那一下放完（约 600ms）再收起、刷新：立刻抽走，下面的行会跳上来顶替位置
+    setTimeout(() => set收起((v) => [...v, x.key]), 540);
     setTimeout(() => {
       set刚完成((v) => v.filter((k) => k !== x.key));
       router.refresh();
-    }, 600);
-  }
-
-  async function 撤销完成(x: 事项) {
-    const r = x.kind === "plan" ? await completePlan(x.id, false) : await toggleTask(x.id, false);
-    set刚完成((v) => v.filter((k) => k !== x.key));
-    if (!r.ok) {
-      message.error(r.error || "没改回来，刷新看看");
-      router.refresh();
-      return;
-    }
-    message.success(`「${x.标题}」已改回未完成`);
-    void window.desktopReminders?.刷新();
-    router.refresh();
+    }, 800);
   }
 
   const 我的已完成 = useMemo(
@@ -374,16 +363,13 @@ export default function PlansView({
 
   return (
     <>
-      {/* 计划和记录是同一件事的两头，「记录」是页头上的次动作，不再占一列中栏。
+      {/* 「沟通记录」主页 11-15 删了（沟通在客户档案里看）：页头只剩「新建计划」。
           「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里 */}
       <PageHead
         title="跟进计划"
         subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
         extra={
           <Space>
-            <Button icon={<UnorderedListOutlined />} onClick={() => router.push("/follow-ups")}>
-              记录
-            </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
               新建计划
             </Button>
@@ -402,7 +388,8 @@ export default function PlansView({
       ) : (
         <>
           <Space wrap style={{ marginBottom: 16 }}>
-            <Segmented value={看} onChange={set看} options={["待办", `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}`]} />
+            {/* 值固定「待办 / 已完成」、字上带数：记下来的值不跟着条数变（29R 推广） */}
+            <Segmented value={String(看).startsWith("已完成") ? "已完成" : "待办"} onChange={set看} options={[{ value: "待办", label: "待办" }, { value: "已完成", label: `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}` }]} />
             {!只有我 && <Segmented value={scope} onChange={setScope} options={["我的", "全部成员"]} />}
             {/* 自己名下空、团队里却有一堆的时候要说一声。
                 三组全写着「这一组是空的」，人会以为整个团队都没排 */}
@@ -430,7 +417,7 @@ export default function PlansView({
                       <span className="plan-row-m">
                         <span className="plan-row-t">{x.标题}</span>
                         <span className="plan-row-s">
-                          {进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <a href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</a>}
+                          {进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
                           {x.方式 && <Tag style={{ margin: 0 }}>{x.方式}</Tag>}
                           <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
                           {/* 原定什么时候做，和实际什么时候做完，是两件事——两个都留着 */}
@@ -448,32 +435,19 @@ export default function PlansView({
           <div className="plans">
             {/* 三组的空文案各不相同：全写「这一组是空的」，人分不出
                 「今天没排」和「已经全做完了」——那是两件完全不同的事 */}
-            <组块 meId={meId} 名="逾期" 进不了={进不了} 改不了={改不了} 说明="计划时间已经过去了，先处理这些" 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} />
-            <组块 meId={meId} 名="今天" 进不了={进不了} 改不了={改不了} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} />
-            <组块 meId={meId} 名="本周" 进不了={进不了} 改不了={改不了} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} />
+            <组块 meId={meId} 名="逾期" 进不了={进不了} 改不了={改不了} 说明="计划时间已经过去了，先处理这些" 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 名="今天" 进不了={进不了} 改不了={改不了} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 名="本周" 进不了={进不了} 改不了={改不了} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
             {组.以后.length + 项目组.以后.length > 0 && (
-              <组块 meId={meId} 名="以后" 进不了={进不了} 改不了={改不了} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} />
+              <组块 meId={meId} 名="以后" 进不了={进不了} 改不了={改不了} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
             )}
           </div>
           )}
         </>
       )}
 
-      <CompletePlanModal
-        plan={在完成}
-        onClose={() => set在完成(null)}
-        onDone={(r) => {
-          const x = 在完成;
-          set在完成(null);
-          if (!x) return;
-          if (r.kind === "saved") return 记完了(x, r);
-          // 跳过：和原来点 ✓ 一模一样（先原地打勾、再存；提示里带撤销、排下一次）
-          const 原 = 详.get(x.key);
-          if (原) void 完成(原);
-        }}
-      />
       {排给 && (
-        <PlanForm open onClose={() => set排给(null)} onSaved={() => { set排给(null); router.refresh(); }} customerId={排给.customerId} 有WhatsApp={排给.有WhatsApp} record={null} 默认天数={7} />
+        <PlanForm open onClose={() => set排给(null)} onSaved={() => { set排给(null); router.refresh(); }} customerId={排给.customerId} 有WhatsApp={排给.有WhatsApp} record={null} />
       )}
       {在改?.kind === "plan" && (
         <PlanForm
@@ -514,11 +488,11 @@ export default function PlansView({
 type 待取 = { key: string; 待取: true };
 
 function 组块({
-  meId, 进不了, 改不了, 名, 说明, 空话, 行, 项目, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删,
+  meId, 进不了, 改不了, 名, 说明, 空话, 行, 项目, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错,
 }: {
   /** 改这一条：计划开计划表单，待办开待办表单（2026-10-02 排查 3-4：原来计划页上只能「完成」） */
   改: (x: 事项) => void;
-  删: (x: 事项) => Promise<void>;
+  删: (x: 事项) => Promise<{ ok: false; error: string } | void>;
   名: string;
   说明: string;
   /** 客户详情开不了的客户：客户名不给链接 */
@@ -544,6 +518,10 @@ function 组块({
   危险?: boolean;
   完成: (x: 事项) => void;
   刚完成: string[];
+  /** 删掉 / 完成了、正在收起的那几条 */
+  收起: string[];
+  /** 行内提示：没删掉 / 没完成成的原因 */
+  行错: Record<string, string>;
   /** 刚在这一页新建的那条的 key：亮两秒 */
   刚建: string | null;
   刚建那行: React.RefObject<HTMLDivElement | null>;
@@ -554,8 +532,13 @@ function 组块({
     <section className={`plan-g${危险 ? " plan-g-warn" : ""}`}>
       <div className="plan-g-h">
         <b>{名}</b>
-        <span className="plan-g-n">{共 + 项目.length}</span>
-        <span className="plan-g-s">{说明}</span>
+        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」、左栏红点同口径（各组合计 = N）；项目下一步是项目上填的下一步时间，另算，为 0 不写。
+            一行放不下截断，悬停看全文（全站一行 + 省略号） */}
+        {共 + 项目.length > 0 && <span className="plan-g-c" title={`${名}${共 > 0 ? ` · 计划和待办 ${共}` : ""}${项目.length > 0 ? ` · 项目下一步 ${项目.length}` : ""}`}>
+          {共 > 0 && <><span className="plan-g-d">·</span>计划和待办 <span className="plan-g-n">{共}</span></>}
+          {项目.length > 0 && <><span className="plan-g-d">·</span>项目下一步 <span className="plan-g-n plan-g-p">{项目.length}</span></>}
+        </span>}
+        <span className="plan-g-s" title={说明}>{说明}</span>
       </div>
       {共 + 项目.length === 0 ? (
         <div className="plan-empty">{空话}</div>
@@ -573,11 +556,12 @@ function 组块({
             );
           }
           const 完了 = 刚完成.includes(x.key);
+          const 错 = 行错[x.key];
           return (
             <div
               key={x.key}
               ref={x.key === 刚建 ? 刚建那行 : undefined}
-              className={`plan-row${完了 ? " plan-row-done" : ""}${x.key === 刚建 ? " row-fresh" : ""}`}
+              className={`plan-row${完了 ? " plan-row-done" : ""}${收起.includes(x.key) ? " ls-row-gone" : ""}${x.key === 刚建 ? " row-fresh" : ""}`}
             >
               {/* 改不了的客户上，本人名下的事项还能勾（服务端 本人勾完成挡，P-转-10）；别人的（下属留下、我没在上面负责项目）点了只报错，不摆 ✓，留个空位让标题对齐 */}
               {改不了.has(x.customerId) && x.ownerId !== meId ? (
@@ -595,7 +579,9 @@ function 组块({
               <span className="plan-row-m">
                 <span className="plan-row-t">{x.标题}</span>
                 <span className="plan-row-s">
-                  {进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <a href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</a>}
+                  {/* 回访计划（E-283）：去它的交付结清项目（客户页项目页签），那里有「记售后回访」 */}
+                  {x.回访去 ? <RowLink href={x.回访去} style={客户名样式}>{x.customerName}</RowLink>
+                    : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
                   {x.方式 && <Tag style={{ margin: 0 }}>{x.方式}</Tag>}
                   <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
                 </span>
@@ -603,6 +589,7 @@ function 组块({
               {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
               {/* 截止时间一种说法：逾期 N 天 / 今天 / 明天 / M 月 D 日（审查 D1，lib/deadline.ts） */}
               <span className="plan-row-d" title={x.时间 ? fmtDateTime(x.时间) : undefined}>{截止说法(x.时间)}</span>
+              {错 && <span className="ls-row-err" role="alert" title={错}>{错}</span>}
               {!完了 && !改不了.has(x.customerId) && (
                 <span className="plan-row-act">
                   <Button type="text" size="small" icon={<EditOutlined />} aria-label={`改 ${x.标题}`} onClick={() => 改(x)} />
@@ -621,7 +608,7 @@ function 组块({
           <span className="plan-row-m">
             <span className="plan-row-t">{x.下一步 || "下一步"}</span>
             <span className="plan-row-s">
-              {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <a href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</a>}
+              {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <RowLink href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</RowLink>}
               <Tag style={{ margin: 0 }}>来自项目</Tag>
             </span>
           </span>

@@ -8,10 +8,12 @@
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 主题写 } from "@/lib/team-scope";
+import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看全部, 只读按线, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
+import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
 
 /** 项目在公海里时 ownerId 写这个 */
 export const 公海无负责人 = "";
@@ -52,6 +54,44 @@ export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "pro
       summary: `项目进公海，清掉 ${组员.length} 位组员`, detail: JSON.stringify(组员),
     })) });
     await 看全部(() => tx.projectMember.deleteMany({ where: { projectId: { in: 这批 } } }));
+  }
+}
+
+/** 进公海自动关主题时 AuditLog 的 action（entity = EntCoachTopic，一个主题一行） */
+export const 进公海关主题动作 = "pool-close";
+
+/**
+ * 项目进线索公海时，没关的教练主题自动关闭（11-17 评估，开关 coach-topic.ts 进公海自动关）：领走的新负责人不背给前任的待回复。
+ * closedById 留空 = 系统关的；一个主题一行 AuditLog 留痕。和 进公海清组员 并排：放回、超时回收、客户整体进公海连带、离职放进公海四处同一笔事务里调。
+ * 撤销放进公海不重开（关了就关了，发起人要接着说就再发一条）。不是企业版不动
+ */
+export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "entCoachTopic" | "entCoachRecording" | "auditLog" | "user">, projectIds: string[], 操作人: string, at: Date = new Date()): Promise<void> {
+  if (!企业版() || !projectIds.length) return;
+  await 放弃没发出的录音(tx, projectIds, at);
+  if (!进公海自动关) return;
+  for (let i = 0; i < projectIds.length; i += 一批id数) {
+    const 这批 = projectIds.slice(i, i + 一批id数);
+    const 们 = await tx.entCoachTopic.findMany({ where: { projectId: { in: 这批 }, status: { not: "已关闭" }, deletedAt: null }, select: { id: true, title: true } });
+    if (!们.length) continue;
+    await tx.entCoachTopic.updateMany({ where: { id: { in: 们.map((t) => t.id) }, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: null, closedAt: at } });
+    const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
+    await tx.auditLog.createMany({ data: 们.map((t) => ({
+      userId: 操作人, userName: 名, action: 进公海关主题动作, entity: "EntCoachTopic", entityId: t.id, summary: `项目进公海，主题「${t.title}」自动关闭`,
+    })) });
+  }
+}
+
+/**
+ * 录音点评（PR6）：项目进公海、进回收站时，上面没发出的录音（草稿、转写中、整理中）一起放弃（事务里，只改库）；
+ * 删文件、给录的人发通知由清理一轮（coach-rec-housekeep.ts）接着做。不看开关（关着也可能留着以前的草稿）
+ */
+export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient, "entCoachRecording">, projectIds: string[], at: Date = new Date()): Promise<void> {
+  if (!企业版() || !projectIds.length) return;
+  for (let i = 0; i < projectIds.length; i += 一批id数) {
+    await 主题写(() => tx.entCoachRecording.updateMany({
+      where: { projectId: { in: projectIds.slice(i, i + 一批id数) }, status: { notIn: ["已发出", "已放弃"] }, deletedAt: null },
+      data: { status: "已放弃", deletedAt: at, error: `${自动删头}${自动删话.项目没了}` },
+    }));
   }
 }
 
@@ -139,6 +179,49 @@ export async function 公海里历史负责人是(db: 读痕, 人们: readonly s
 export async function 我回避的公海项目(db: 读痕, meId: string): Promise<string[]> {
   if (!原负责人回避()) return [];
   return 公海里历史负责人是(db, [meId]);
+}
+
+/** 回避条件 里名单（和例外）最多放几个 id：再多 notIn 过 SQLite 参数上限（否定条件 Prisma 拆不了，P2029），退回按关联写的条件。同 enterprise/visibility.ts 回避名单上限 */
+const 回避条件名单上限 = 100;
+
+/**
+ * 「不是我回避的公海项目」的 where（F-057：原来把 我回避的公海项目 整串塞进 id notIn，退过上千个项目的人一开页面就 P2029）。
+ * 名单不过上限：id notIn 名单，同原来。过了上限：退回按关联写——公海里、留痕里有我放回的就算回避；写不出「只认最后一次」，
+ * 多挡到的（早先我退、后来别人领走又退）按 id 放出来（例外），例外也过上限就宽挡（多挡不漏），同 visibility.ts 的 X-76。
+ * 不论名单多长参数数都有界（≤ 上限）。没有要回避的（回避关着、没放回过）回 null，调用方不加条件。
+ * 分页的列表用它代替 notIn：条件在库里算，页数、总数照旧对
+ */
+export async function 不回避条件(db: Pick<Prisma.TransactionClient, "projectNodeLog" | "project">, meId: string): Promise<Prisma.ProjectWhereInput | null> {
+  const 名单 = await 我回避的公海项目(db, meId);
+  if (!名单.length) return null;
+  if (名单.length <= 回避条件名单上限) return { id: { notIn: 名单 } };
+  const 留痕 = { kind: "pool-release", fromOwnerId: meId };
+  const 宽 = await 看全部(() => db.project.findMany({ where: { deletedAt: null, pooledAt: { not: null }, logs: { some: 留痕 } }, select: { id: true } }));
+  const 是 = new Set(名单);
+  const 例外 = 宽.map((r) => r.id).filter((id) => !是.has(id));
+  return { OR: [{ pooledAt: null }, { logs: { none: 留痕 } }, ...(例外.length && 例外.length <= 回避条件名单上限 ? [{ id: { in: 例外 } }] : [])] };
+}
+
+/**
+ * 「现在在公海里、最后一次是这几位放的」项目的 where（F-057 同类：数据页 project-stats 原来把 公海里历史负责人是 整串塞进 id in，
+ * 销售只看自己、总管理看全队时 1000+ 个 id 过 SQLite 参数上限，P2029）。口径同 公海里历史负责人是（只认最近一次 pool-release）。
+ * 名单不过上限：id in 名单，同原来。过了上限：按关联写——公海里、留痕里有这些人放回的（宽集合），再 NOT id in 例外
+ * （例外 = 宽集合 − 名单，早先他们放过、最后一次是别人放的）。例外也过上限时宁可少算不多算：不再列例外，
+ * 改成更窄的子集——宽集合里「从来没有别人放过」的（logs none 别人放的 pool-release），它一定是名单的子集，只会漏掉
+ * 「别人早先放过、最后一次又是他们放」的，不会把别人最后放的算进来。参数数都有界（≤ 上限 + 人们 个数）。
+ * 没有（名单空）回 null，调用方不加条件
+ */
+export async function 是我放回的公海项目条件(db: Pick<Prisma.TransactionClient, "projectNodeLog" | "project">, 人们: readonly string[]): Promise<Prisma.ProjectWhereInput | null> {
+  const 名单 = await 公海里历史负责人是(db, 人们);
+  if (!名单.length) return null;
+  if (名单.length <= 回避条件名单上限) return { id: { in: 名单 } };
+  const 是 = [...人们];
+  const 宽条件: Prisma.ProjectWhereInput = { deletedAt: null, pooledAt: { not: null }, logs: { some: { kind: "pool-release", fromOwnerId: { in: 是 } } } };
+  const 宽 = await 看全部(() => db.project.findMany({ where: 宽条件, select: { id: true } }));
+  const 在名单 = new Set(名单);
+  const 例外 = 宽.map((r) => r.id).filter((id) => !在名单.has(id));
+  if (例外.length <= 回避条件名单上限) return { AND: [宽条件, ...(例外.length ? [{ NOT: { id: { in: 例外 } } }] : [])] };
+  return { AND: [宽条件, { logs: { none: { kind: "pool-release", OR: [{ fromOwnerId: null }, { fromOwnerId: { notIn: 是 } }] } } }] };
 }
 
 /**

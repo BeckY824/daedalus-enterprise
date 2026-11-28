@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSettingsNote } from "./InlineNote";
+import { 跳到第一处 } from "@/lib/form-validation";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, Row as 行, Col, App, Alert, Typography, Grid, Popover, Tooltip } from "antd";
+import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
 import { UserCell } from "@/components/ui";
@@ -13,7 +15,10 @@ import type { SessionUser } from "@/lib/auth";
 import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
+import BizRoleSelect from "./BizRoleSelect";
+import { useConsequence } from "@/components/ConsequenceDialog";
+import InlineConfirm from "@/components/InlineConfirm";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
 
@@ -47,8 +52,9 @@ export type Row = {
 };
 
 /** 管人的红、带团队的蓝，其余默认灰——跟账号角色那套颜色同一个意思 */
+/** 设计语言 E4（D1 实测）：红只给出问题，「总管理」「管理员」不是出了问题——这两个用默认灰 */
 const 业务角色色: Record<业务角色, string | undefined> = {
-  director: "red", admin: "red", sales_mgr: "blue", marketing_mgr: "blue",
+  director: undefined, admin: undefined, coach: "purple", sales_mgr: "blue", marketing_mgr: "blue",
   sales: undefined, channel_ops: undefined, project_ops: undefined,
 };
 
@@ -71,7 +77,9 @@ export default function MembersTab({
   下属可停用?: string[];
 }) {
   const router = useRouter();
-  const { message, modal } = App.useApp();
+  // 就地提示（PR9：不弹顶部 message）
+  const [就地, 提示条] = useSettingsNote();
+  const [问后果, 后果框] = useConsequence();
   const b = useBusiness();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -81,32 +89,44 @@ export default function MembersTab({
   const [恢复中, set恢复中] = useState<string | null>(null);
   const [form] = Form.useForm();
   const 按业务角色 = users.some((u) => u.业务角色);
+  /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
+  const 新建带角色 = 企业版 && 按业务角色 && !editing;
+  /**
+   * 新增时选了总管理：提醒一句他建好就能管设置。系统管理员 = 总管理且没设业务线（或带标记），
+   * 能管设置 = 系统管理员且没勾「不管设置」（lib/enterprise/org-core.ts 是系统管理员of / 能管设置of）；新建的人还没设业务线、不管设置默认关
+   */
+  const 选的角色 = Form.useWatch("业务角色", form) as string[] | undefined;
+  const 新建总管理 = 新建带角色 && !!选的角色?.includes("director");
   const [改不管设置中, set改不管设置中] = useState<string | null>(null);
   /** 拨「系统管理员」：只有能管设置的系统管理员（服务端 org-actions 设系统管理员 再拦、不能关掉最后一位） */
-  const on系统管理员 = async (r: Row, on: boolean, 确认 = false) => {
+  const on系统管理员 = async (r: Row, on: boolean) => {
     if (改不管设置中) return;
-    set改不管设置中(r.id);
-    try {
-      const res = await 设系统管理员(r.id, on, 确认);
-      // 关自己的：服务端回 要确认，先弹二次确认，确认了再来一次
-      if (!res.ok && "要确认" in res && res.要确认) {
-        modal.confirm({
-          title: "你将不再是系统管理员",
-          content: res.要确认,
-          okText: "确定关掉",
-          okButtonProps: { danger: true },
-          cancelText: "先不关",
-          onOk: () => { void on系统管理员(r, on, true); },
-        });
-      } else if (!res.ok) message.error(res.error ?? "没改成，请稍后再试");
-      else {
-        if (res.提示) message.warning(res.提示);
-        else message.success(on ? `${r.name} 设为系统管理员，同时还是本线条线总管理` : `${r.name} 不再是系统管理员，只管本业务线`);
+    // 设 / 撤系统管理员（原型 st.member，P-界面-40「设管理员」= 后果框）：原来小旗点一下立即提交，只有关自己的才问；
+    // 现在一律先出后果框，确认了带 确认=true 交给服务端（关自己的那句后果写在框里，不再二次弹 modal.confirm）
+    const 是我 = r.id === me.id;
+    await 问后果({
+      题: on ? `把「${r.name}」设为系统管理员` : 是我 ? "你将不再是系统管理员" : `「${r.name}」不再是系统管理员`,
+      后果: on
+        ? [
+            { 标: "全部权限", 级: "警", 话: "看和改全部客户、项目；后台设置、成员管理、导入导出、切换视角、回收站彻底删除" },
+            { 标: "同时", 话: "还是本业务线的条线总管理" },
+            { 标: "能改回", 话: "随时可以再撤掉" },
+          ]
+        : [
+            { 标: "收回", 级: "警", 话: `${是我 ? "你" : r.name}只管本业务线，进不了后台设置` },
+            ...(是我 ? [{ 标: "自己", 级: "危" as const, 话: "撤掉自己以后要别的系统管理员才能给你加回来" }] : []),
+          ],
+      是: on ? "设为系统管理员" : "撤掉",
+      危: !on,
+      做: async () => {
+        const res = await 设系统管理员(r.id, on, true);
+        if (!res.ok) return { ok: false, error: res.error ?? "没改成，请稍后再试" };
+        if (res.提示) 就地.warning(res.提示);
+        else 就地.success(on ? `${r.name} 设为系统管理员，同时还是本线条线总管理` : `${r.name} 不再是系统管理员，只管本业务线`);
         router.refresh();
-      }
-    } finally {
-      set改不管设置中(null);
-    }
+        return { ok: true };
+      },
+    });
   };
   /** 勾 / 取消「不管设置」：只有能改组织架构的总管理（服务端 org-actions 设不管设置 再拦一遍、保至少一位能管设置的总管理） */
   const on不管设置 = async (r: Row, on: boolean) => {
@@ -114,9 +134,9 @@ export default function MembersTab({
     set改不管设置中(r.id);
     try {
       const res = await 设不管设置(r.id, on);
-      if (!res.ok) message.error(res.error ?? "没改成，请稍后再试");
+      if (!res.ok) 就地.error(res.error ?? "没改成，请稍后再试");
       else {
-        message.success(on ? `${r.name} 不再管设置` : `${r.name} 又能管设置了`);
+        就地.success(on ? `${r.name} 不再管设置` : `${r.name} 又能管设置了`);
         router.refresh();
       }
     } finally {
@@ -145,19 +165,19 @@ export default function MembersTab({
     }
   }
   async function 存() {
-    const v = await form.validateFields().catch(() => null);
+    const v = await form.validateFields().catch(跳到第一处(form));
     if (!v) return;
     const 提交 = (force?: boolean) => saveUser({ id: editing?.id, ...v, force });
 
     const res = await 提交();
     if (res.ok) {
-      message.success(editing ? "已保存" : "成员已创建");
+      就地.success(editing ? "已保存" : "成员已创建");
       setOpen(false);
       router.refresh();
       return;
     }
     if ("error" in res) {
-      message.error(res.error);
+      就地.error(res.error);
       return;
     }
 
@@ -166,40 +186,31 @@ export default function MembersTab({
      * 但要让他知道系统里已经有一个，避免把「张三」错建成第二条而不自知。
      */
     const 同名 = res.duplicateName;
-    modal.confirm({
-      title: "已有同名成员",
-      content: (
-        <>
-          <div>
-            系统里已有一位<b>{同名.name}</b>
-，{用邮箱登录 ? "登录邮箱" : "登录用户名"} <b>{同名.email}</b>。
-          </div>
-          <div style={{ marginTop: 8 }}>
-            如果这是另一个人，可以继续创建，各处负责人下拉会自动带上登录名区分；
-            如果是同一个人，请点取消。
-          </div>
-        </>
-      ),
-      okText: "确实是另一个人，继续创建",
-      cancelText: "取消",
-      async onOk() {
+    // 同名提醒（原型 g.confirm3 / P-界面-40）：后果框写清是谁、怎么区分；确认了带 force 再交一次，没成原因写在框里
+    void 问后果({
+      题: "已有同名成员",
+      危: false,
+      后果: [
+        { 标: "已有", 级: "警", 话: <>系统里已有一位<b>{同名.name}</b>，{用邮箱登录 ? "登录邮箱" : "登录用户名"} <b>{同名.email}</b></> },
+        { 标: "另一个人", 话: "可以继续创建，各处负责人下拉会自动带上登录名区分" },
+        { 标: "同一个人", 话: "点取消，不要再建一条" },
+      ],
+      是: "确实是另一个人，继续创建",
+      做: async () => {
         const again = await 提交(true);
-        if (again.ok) {
-          message.success(editing ? "已保存" : "成员已创建");
-          setOpen(false);
-          router.refresh();
-        } else if ("error" in again) {
-          message.error(again.error);
-        }
+        if (!again.ok) return { ok: false, error: "error" in again ? again.error : "没保存上，请稍后再试" };
+        就地.success(editing ? "已保存" : "成员已创建");
+        setOpen(false);
+        router.refresh();
+        return { ok: true };
       },
     });
   }
 
   const [清点中, set清点中] = useState<string | null>(null);
-  // 停用对话框：选了接手人才能点确认（11-03 C4-3），选的时候回头改确认按钮
-  const 停用框 = useRef<ReturnType<typeof modal.confirm> | null>(null);
   // 接手人同负责人候选（11-03 完成度 C3-1，lib/enterprise/permissions.ts 能当负责人）：企业版要有业务角色、不是只读管理员
-  const 能接手 = (u: Row) => u.active && (!企业版 || (!!u.业务角色?.length && (!u.业务角色.includes("admin") || u.业务角色.includes("director"))));
+  // 接手人要能当负责人：只读角色（管理员、销售教练，不兼总管理）不进下拉
+  const 能接手 = (u: Row) => u.active && (!企业版 || (!!u.业务角色?.length && !是只读角色们(u.业务角色)));
   const 能停 = (r: Row) => r.active && (isAdmin ? r.id !== me.id : 下属可停用.includes(r.id));
   // 企业版批量离职：勾几个人，同一个接手人、同一种方式一次办完
   const [勾了, set勾了] = useState<string[]>([]);
@@ -214,27 +225,34 @@ export default function MembersTab({
     set清点中(null);
     const 坏 = 各.find((x) => !x?.ok);
     if (坏 !== undefined) {
-      message.error(坏 && "error" in 坏 ? 坏.error : "清点没成功，刷新再试");
+      就地.error(坏 && "error" in 坏 ? 坏.error : "清点没成功，刷新再试");
       return;
     }
     const 合 = 各.reduce((和, x) => (x && x.ok ? { 客户: 和.客户 + x.原地.客户, 项目: 和.项目 + x.原地.项目 } : 和), { 客户: 0, 项目: 0 });
-    modal.confirm({
-      title: `停用 ${们.length} 位成员`,
-      width: 480,
-      content: <OffboardNote names={们.map((id) => users.find((u) => u.id === id)?.name ?? "")} 点={合} />,
-      okText: "确认停用",
-      okButtonProps: { danger: true },
-      cancelText: "取消",
-      async onOk() {
+    const 录音 = 各.reduce((和, x) => 和 + (x && x.ok ? x.录音 : 0), 0);
+    // PR9：停用成员 = 后果框（P-界面-40），清点结果放补充里；没成的原因写在框里
+    void 问后果({
+      题: `停用 ${们.length} 位成员`,
+      宽: 480,
+      后果: [
+        { 标: "登不上", 级: "危", 话: "停用后这几位登不上，也不再出现在负责人、分配下拉里" },
+        { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+        ...录音后果(录音),
+        { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
+      ],
+      补充: <OffboardNote names={们.map((id) => users.find((u) => u.id === id)?.name ?? "")} 点={合} />,
+      是: "确认停用",
+      做: async () => {
         const res = await 批量停用(们, "").catch(() => null);
-        if (!res) { message.error("停用没成功，刷新再试"); return; }
-        if (!res.ok) { message.error(res.error); return; }
+        if (!res) return { ok: false, error: "停用没成功，刷新再试" };
+        if (!res.ok) return res;
         if (res.失败.length) {
           const 名 = (id: string) => users.find((u) => u.id === id)?.name ?? id;
-          message.warning(`停用了 ${res.停了} 位；${res.失败.map((f) => `「${名(f.id)}」${f.error}`).join("；")}`);
-        } else message.success(`已停用 ${res.停了} 位成员，名下的到「项目 → 离职交接」里交给接手人`);
+          就地.warning(`停用了 ${res.停了} 位；${res.失败.map((f) => `「${名(f.id)}」${f.error}`).join("；")}`);
+        } else 就地.success(`已停用 ${res.停了} 位成员，名下的到「项目 → 离职交接」里交给接手人`);
         set勾了([]);
         router.refresh();
+        return { ok: true };
       },
     });
   }
@@ -246,85 +264,96 @@ export default function MembersTab({
       const 清 = await 停用清点(r.id).catch(() => null);
       set清点中(null);
       if (!清?.ok) {
-        message.error(清 && "error" in 清 ? 清.error : "清点没成功，刷新再试");
+        就地.error(清 && "error" in 清 ? 清.error : "清点没成功，刷新再试");
         return;
       }
-      modal.confirm({
-        title: `停用成员「${r.name}」`,
-        width: 480,
-        content: <OffboardNote names={[r.name]} 点={清.原地} />,
-        okText: "确认停用",
-        okButtonProps: { danger: true },
-        cancelText: "取消",
-        async onOk() {
+      void 问后果({
+        题: `停用成员「${r.name}」`,
+        宽: 480,
+        后果: [
+          { 标: "登不上", 级: "危", 话: `停用后「${r.name}」登不上，也不再出现在负责人、分配下拉里` },
+          { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+          ...录音后果(清.录音),
+          { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
+        ],
+        补充: <OffboardNote names={[r.name]} 点={清.原地} />,
+        是: "确认停用",
+        做: async () => {
           const res = await deactivateUser(r.id, "");
           if (res.ok) {
-            message.success("已停用，名下的到「项目 → 离职交接」里交给接手人");
+            就地.success(`已停用「${r.name}」，名下的到「项目 → 离职交接」里交给接手人`);
             router.refresh();
-          } else message.error(res.error);
+          }
+          return res;
         },
       });
       return;
     }
     const others = users.filter((u) => 能接手(u) && u.id !== r.id);
     if (!others.length) {
-      message.error("没有可接手的成员");
+      就地.error("没有可接手的成员");
       return;
     }
-    // 接手人默认空、必须选（11-03 C4-3）
+    // 接手人默认空、必须选（11-03 C4-3）：停用 = 后果框（P-界面-40），接手人在框里选；没选点确认，原因写在框里、框不关
     let target = "";
-    const 可确认 = () => 停用框.current?.update({ okButtonProps: { danger: true, disabled: !target } });
-    停用框.current = modal.confirm({
-      title: `停用成员「${r.name}」`,
-      width: 480,
-      content: (
-        <div style={{ marginTop: 12 }}>
-          {/* 说清转交的是往后要跟的活、历史业绩不动（排查 B2）。原来只写「名下 N 个客户、N 个商机」，叫法还写死成「客户」 */}
-          <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 8 }}>
-            {r.customerCount} 位{b.customer}，连同进行中的商机、没做完的计划和待办、线索、渠道，一起转交给：
-          </Typography.Paragraph>
-          <Select
-            showSearch
-            optionFilterProp="label"
-            placeholder="选接手人"
-            style={{ width: "100%" }}
-            onChange={(v: string) => { target = v; 可确认(); }}
-            options={others.map((u) => ({ value: u.id, label: u.name }))}
-          />
-          <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginTop: 8, marginBottom: 0 }}>
-            {外贸订单(b) ? "已经下的订单、转了订单和丢单的商机" : "已经签下的业绩、赢单和丢单的商机"}，还算在「{r.name}」头上。
-          </Typography.Paragraph>
-        </div>
+    void 问后果({
+      题: `停用成员「${r.name}」`,
+      宽: 480,
+      后果: [
+        { 标: "登不上", 级: "危", 话: `停用后「${r.name}」登不上，也不再出现在负责人、分配下拉里` },
+        // 说清转交的是往后要跟的活、历史业绩不动（排查 B2）
+        { 标: "转交", 级: "警", 话: `${r.customerCount} 位${b.customer}，连同进行中的商机、没做完的计划和待办、线索、渠道，一起转交给下面选的人` },
+        { 标: "不动", 话: `${外贸订单(b) ? "已经下的订单、转了订单和丢单的商机" : "已经签下的业绩、赢单和丢单的商机"}，还算在「${r.name}」头上` },
+      ],
+      补充: (
+        <Select
+          showSearch
+          optionFilterProp="label"
+          placeholder="选接手人"
+          aria-label="接手人"
+          style={{ width: "100%" }}
+          onChange={(v: string) => { target = v; }}
+          options={others.map((u) => ({ value: u.id, label: u.name }))}
+        />
       ),
-      okText: "确认停用",
-      okButtonProps: { danger: true, disabled: true },
-      cancelText: "取消",
-      async onOk() {
-        if (!target) { message.error("先选接手人"); return; }
+      是: "确认停用",
+      做: async () => {
+        if (!target) return { ok: false, error: "先选接手人" };
         const res = await deactivateUser(r.id, target);
-        if (res.ok) {
-          message.success("已停用并转交");
-          router.refresh();
-        } else message.error(res.error);
+        if (!res.ok) return res;
+        就地.success("已停用并转交");
+        router.refresh();
+        return { ok: true };
       },
     });
   }
 
   const 屏 = Grid.useBreakpoint();
+  // 列宽三档（11-23）：设置正文封顶——浮层 1040 框里正文 732、整页最宽 782，Windows 再让出 10 左右的滚动条；
+  // 原来的宽屏列宽合计 744，1200 以上浮层里任何窗口宽都放不下（员工截图 1264 宽横滚）、1024 整页正文 460–494 更放不下。
+  //   手机（< 768）：照旧，表本来就横滚
+  //   窄屏 768–1199：六列合计 ≤ 452（1024 整页最窄 460 − 8），行尾动作只留字不带图标
+  //   桌面 ≥ 1200：八列合计 644（1200 整页 Windows 正文约 660 − 8 以内），动作「图标 + 字」（D09）
+  // 桌面两档格子左右内边距 4、标签内边距 4（globals.css .member-table 同一断点）
+  const 手机 = 屏.md === false;
+  const 窄 = 屏.md === true && !屏.xl;
+  /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
+  const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
     {
       title: "姓名",
       dataIndex: "name",
-      width: 190,
+      // 手机照旧：行尾动作带字（D09），操作列宽 44、姓名列让出 44；桌面两档见上面「列宽三档」
+      width: 手机 ? 146 : 窄 ? 96 : 124,
       render: (v) => <UserCell name={v} size={30} />,
     },
     按业务角色
       ? {
           title: "角色",
           key: "业务角色",
-          width: 120,
+          width: 手机 ? 120 : 窄 ? 108 : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -333,8 +362,11 @@ export default function MembersTab({
               {/* 悬停全文走全站的 TruncTip（截了才浮、显示 title）；没截但有「+N」时浏览器原生提示也是全部角色 */}
               {(r.业务角色 ?? []).length > 0 && (
                 <span className="member-roles-tags">
-                  <Tag color={业务角色色[r.业务角色![0]]} className="member-role-tag" title={(r.业务角色 ?? []).map((x) => 角色名[x]).join("、")}>
-                    {角色名[r.业务角色![0]]}{r.业务角色!.length > 1 ? ` +${r.业务角色!.length - 1}` : ""}
+                  {/* 「+N」单独一格不截（11-23 审查：窄格里「渠道运营 +1」的「+1」被截掉，看不出还有别的角色），只截第一个角色名；
+                      title 挂在两小格上不挂标签：TruncTip 量到截了的是角色名那格，浮出它的 title（全部角色），不和标签的原生提示叠两层 */}
+                  <Tag color={业务角色色[r.业务角色![0]]} className="member-role-tag">
+                    <span className="member-role-main" title={(r.业务角色 ?? []).map((x) => 角色名[x]).join("、")}>{角色名[r.业务角色![0]]}</span>
+                    {r.业务角色!.length > 1 && <span className="member-role-more" title={(r.业务角色 ?? []).map((x) => 角色名[x]).join("、")}>+{r.业务角色!.length - 1}</span>}
                   </Tag>
                 </span>
               )}
@@ -391,13 +423,13 @@ export default function MembersTab({
           ),
         },
     // 1024 宽时设置页右边只剩约 490，两个次要的数先收起，1200 以上才出（10-27）
-    { title: `负责${b.customer}`, dataIndex: "customerCount", width: 80, responsive: ["xl"] },
+    { title: `负责${b.customer}`, dataIndex: "customerCount", width: 手机 ? 80 : 64, responsive: ["xl"] },
     users.some((u) => u.项目阶段)
       ? {
           // 只摆总数，点开看各阶段（10-30）：三个数挤一格在 1366 宽时折两行
           title: "项目数",
           key: "项目数",
-          width: 72,
+          width: 手机 ? 72 : 52,
           render: (_: unknown, r: Row) => {
             const 总 = 三阶段.reduce((a, ph) => a + (r.项目阶段?.[ph] ?? 0), 0);
             return 总 ? (
@@ -407,12 +439,13 @@ export default function MembersTab({
             ) : 0;
           },
         }
-      : { title: "商机数", dataIndex: "oppCount", width: 80 },
-    { title: "跟进数", dataIndex: "followCount", width: 70, responsive: ["xl"] },
+      : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
+    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
     {
       title: "状态",
       dataIndex: "active",
-      width: 84,
+      // 「已停用」标签内边距 4 时 50 宽，格子 64 − 8 = 56 放得下（11-23 审查：60 时 56 宽的标签伸出格子）
+      width: 手机 ? 84 : 64,
       render: (v) => (
         <Tag color={v ? "success" : "default"} style={{ margin: 0 }}>
           {v ? "在职" : "已停用"}
@@ -422,16 +455,17 @@ export default function MembersTab({
     {
       title: "",
       key: "act",
-      // 两个图标按钮（手机上各撑到 44，globals.css .row-act）；120 时 1366 宽下整张表比设置页宽，最右这列被截（10-30 交互规则 G）
-      width: 96,
+      // 两个图标按钮（手机上各撑到 44，globals.css .row-act）；120 时 1366 宽下整张表比设置页宽，最右这列被截（10-30 交互规则 G）。
+      // 手机宽（< md）两颗 44 加间距要 96、再加格子内边距放不下 96，伸出格子（11-17 手机排版闸门 2H）：手机上给 128，表本来就横滚
+      // 设计语言 E4（D09）：「图标 + 字」（L-B 的 .row-act 款：蓝字、不带框），两颗 + 间距 + 格子内边距要 132，CI（Linux 字体）实测伸出 4px，给到 140；手机宽各撑到 44 高要 136
+      // 窄屏只留字：两颗「编辑」「停用」各 38、触屏各撑到 44（.row-act），加间距和 4+4 内边距要 98；
+      // 按下停用 / 恢复时转圈盖在字上、不加宽（globals.css），不会顶出格子。桌面「图标 + 字」各 60（转圈顶替图标，宽不变）+ 间距 + 内边距 130，给 132
+      width: 手机 ? 136 : 窄 ? 98 : 132,
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
           <Button
-            type="text"
-            className="row-act"
-            size="small"
-            icon={<StopOutlined />}
+            {...行钮("办离职", <StopOutlined />)}
             aria-label={`给 ${r.name} 办离职`}
             loading={清点中 === r.id}
             onClick={() => onDeactivate(r)}
@@ -439,10 +473,7 @@ export default function MembersTab({
         ) : isAdmin ? (
           <Space size={2}>
             <Button
-              type="text"
-              className="row-act"
-              size="small"
-              icon={<EditOutlined />}
+              {...行钮("编辑", <EditOutlined />)}
               aria-label={`编辑 ${r.name}`}
               onClick={() => {
                 setEditing(r);
@@ -451,10 +482,7 @@ export default function MembersTab({
             />
             {r.active ? (
               <Button
-                type="text"
-                className="row-act"
-                size="small"
-                icon={<StopOutlined />}
+                {...行钮("停用", <StopOutlined />)}
                 aria-label={`停用成员 ${r.name}`}
                 disabled={r.id === me.id}
                 loading={清点中 === r.id}
@@ -462,10 +490,7 @@ export default function MembersTab({
               />
             ) : (
               <Button
-                type="text"
-                className="row-act"
-                size="small"
-                icon={<UndoOutlined />}
+                {...行钮("恢复", <UndoOutlined />)}
                 aria-label={`恢复成员 ${r.name}`}
                 loading={恢复中 === r.id}
                 disabled={恢复中 !== null}
@@ -474,11 +499,11 @@ export default function MembersTab({
                   set恢复中(r.id);
                   try {
                     const result = await reactivateUser(r.id);
-                    if (!result.ok) { message.error(result.error); return; }
-                    message.success("已恢复");
+                    if (!result.ok) { 就地.error(result.error); return; }
+                    就地.success("已恢复");
                     router.refresh();
                   } catch {
-                    message.error("恢复失败，请稍后重试");
+                    就地.error("恢复失败，请稍后重试");
                   } finally {
                     set恢复中(null);
                   }
@@ -492,6 +517,8 @@ export default function MembersTab({
 
   return (
     <>
+      {后果框}
+      {提示条}
       {!isAdmin && (
         <Alert
           type="info"
@@ -583,8 +610,13 @@ export default function MembersTab({
                     : [
                         { required: true, message: "请填写登录用户名" },
                         {
-                          pattern: /^[a-z0-9._-]{2,32}$/,
-                          message: "只能用小写字母、数字和 . _ -，长度 2–32 位",
+                          // 编辑时登录名和打开弹窗时的原值一样（导入来的 xx@import.invalid）不校验格式；改了才校验。服务端同口径
+                          validator: (_, v) => {
+                            const s = typeof v === "string" ? v : "";
+                            if (/^[a-z0-9._-]{2,32}$/.test(s)) return Promise.resolve();
+                            if (editing?.id && s === (editing.email ?? "").trim().toLowerCase()) return Promise.resolve();
+                            return Promise.reject(new Error("只能用小写字母、数字和 . _ -，长度 2–32 位"));
+                          },
                         },
                       ]
                 }
@@ -600,18 +632,54 @@ export default function MembersTab({
               </Form.Item>
             </Col>
             <Col span={12}>
-              {/* 职位不再填也不显示（11-01）：老数据留着不动 */}
-              <Form.Item name="title" hidden>
-                <Input />
+              {/* 按 E-384 恢复（11-01 曾隐藏）：职位只在这里改，个人资料里只读；可留空，最多 20 字 */}
+              <Form.Item name="title" label="职位" rules={[{
+                  // 编辑时值没动（飞书 / 钉钉同步来的超长职位）不报红；改了才限 20 字。服务端同口径
+                  validator: (_, v) => {
+                    const s = typeof v === "string" ? v : "";
+                    if (s.length <= 20) return Promise.resolve();
+                    if (editing && s.trim() === (editing.title ?? "").trim()) return Promise.resolve();
+                    return Promise.reject(new Error("最多 20 个字"));
+                  },
+                }]}>
+                <Input placeholder="如：销售、财务（可不填）" />
               </Form.Item>
             </Col>
+            {/*
+              企业版新增成员当场选业务角色（11-19：原来只有「账号权限」那一栏，没有销售教练可选，要建完再去组织架构里设）。
+              选项、灰掉的规则和组织架构那一格是同一个 BizRoleSelect；服务端 saveUser 按同一个 角色组合问题 再挡一遍。
+              编辑已有成员不在这里改角色：组织架构那一格还连着系统管理员标记、留一位系统管理员这些守卫，只留一处改
+            */}
+            {新建带角色 && (
+              <Col span={24}>
+                <Form.Item
+                  name="业务角色"
+                  label="业务角色"
+                  extra={
+                    <>
+                      能做什么只看业务角色，可多选；销售教练不兼销售类角色。部门、业务线、上级建好后在「组织架构」里设。不选 = 什么都做不了
+                      {新建总管理 && (
+                        <div className="member-director-note" role="note">
+                          没设业务线的总管理就是系统管理员，能管设置。新建时还没设业务线，所以他建好就能管设置
+                        </div>
+                      )}
+                    </>
+                  }
+                  rules={[{ validator: (_, v?: string[]) => { const 问题 = v?.length ? 角色组合问题(v) : null; return 问题 ? Promise.reject(new Error(问题)) : Promise.resolve(); } }]}
+                >
+                  <BizRoleSelect aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
+                </Form.Item>
+              </Col>
+            )}
             <Col span={12}>
               <Form.Item
                 name="role"
                 label={按业务角色 ? "账号权限" : "角色"}
                 extra={
                   按业务角色
-                    ? "能做什么只看业务角色（总管理、销售管理……在「组织架构」里设）；没设业务角色的人什么都做不了。"
+                    ? 新建带角色
+                      ? "企业版这一栏不多给权限，能做什么只看上面的业务角色。"
+                      : "能做什么只看业务角色（总管理、销售管理、销售教练……在「组织架构」里设）；没设业务角色的人什么都做不了。"
                     : "销售主管与销售目前使用相同业务权限；职位仅用于展示，管理权限由角色决定。"
                 }
               >
@@ -636,26 +704,26 @@ export default function MembersTab({
           {editing?.飞书已绑 && 刚解绑 !== editing.id && (
             <div className="member-feishu">
               <Typography.Text type="secondary">已绑定飞书：他用飞书登录会直接进这个账号。换了飞书号或绑错了人，解绑后下次按姓名重新认。</Typography.Text>
-              <Button
-                size="small"
-                loading={解绑中}
-                onClick={async () => {
+              {/* 解绑飞书（原型 st.member）：原来直接执行；改成原地确认，一行写明后果 */}
+              <InlineConfirm
+                问="解绑后他下次用飞书登录按姓名重新认"
+                是="解绑"
+                中性
+                做={async () => {
                   set解绑中(true);
                   try {
                     const r = await 解绑飞书身份(editing.id);
-                    if (!r.ok) { message.error(r.error); return; }
-                    message.success("已解绑飞书");
+                    if (!r.ok) { 就地.error(r.error); return r; }
                     set刚解绑(editing.id);
                     router.refresh();
-                  } catch {
-                    message.error("解绑失败，请稍后重试");
+                    return r;
                   } finally {
                     set解绑中(false);
                   }
                 }}
               >
-                解绑飞书
-              </Button>
+                <Button size="small" loading={解绑中}>解绑飞书</Button>
+              </InlineConfirm>
             </div>
           )}
         </Form>
@@ -668,6 +736,11 @@ export default function MembersTab({
  * 企业版停用对话框的正文（11-03 C4-4 / B7-2）：不选接手人、没有「放进公海」，照清点说清停用后名下原地不动、去哪交。
  * 别的版本停用对话框照原来（选接手人、当场转交）
  */
+/** 停用确认框里的录音那一条（录音点评跟进 11-22）：有没发出的录音点评才提——停用时自动删掉、不能恢复 */
+function 录音后果(数: number) {
+  return 数 > 0 ? [{ 标: "录音", 级: "警" as const, 话: `还有 ${数} 条没发出的录音点评，停用时自动删掉，不能恢复` }] : [];
+}
+
 function OffboardNote({ names, 点 }: { names: string[]; 点: { 客户: number; 项目: number } }) {
   const b = useBusiness();
   const 谁 = names.length === 1 ? `「${names[0]}」` : "他们";

@@ -13,11 +13,17 @@
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
-import { 能删除, 有业务角色, 只读角色, 只读角色话, 没设业务角色, 能改客户 } from "./permissions";
+import { 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
-import { 限定的我 } from "@/lib/team-scope";
+import { 限定的我, 看全部 } from "@/lib/team-scope";
+import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
+import { 是交付 } from "@/lib/project/stage-dict";
 import { 看得到的客户 } from "@/lib/project/db";
+import { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";
 import { 全进程上下文 } from "@/lib/process-als";
+import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 同号标题 } from "./same-number-collab";
+import type { Prisma } from "@/generated/prisma";
 
 export const 不能改沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）能改";
 export const 不能删沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）或系统管理员能删";
@@ -56,6 +62,120 @@ export const 卡片撤销过时话 = `只能撤销自己刚记的（${卡片撤�
 export function 卡片刚记的能撤(me: { id: string }, f: { ownerId: string | null; createdAt: Date }, now: Date = new Date()): boolean {
   if (!f.ownerId || f.ownerId !== me.id) return false;
   return now.getTime() - f.createdAt.getTime() <= 卡片撤销窗口分钟 * 60_000;
+}
+
+/**
+ * 记录人本人限时改（M-权限-09 的例外，客户 11-19 第 32 题 A 定稿）：
+ * ① 30 分钟从提交写进系统那一刻（createdAt，服务器时间）算，不按沟通日期；过了不出入口、服务端拒。
+ * ② 只有记这条的本人（ownerId，项目组员记的也算）；原本就能改的（身为负责人的管理，能改沟通of）照旧不受这个时限。
+ * ③ 只改沟通内容、方式（含发起主体）、沟通时间；客户 / 项目 / 节点挂接不动，也不能改成待办（saveFollowUp 按 本人改只改内容话 拒别的格）。
+ * ④ 下一步跟着改见 下一步跟着改of。⑤ 改过的标「已修改」、日志记改动格；只能改不能删；记录人本人 30 分钟内改（管理改自己记的也算）不自动推进节点。
+ * 我方加的收窄（回复客户时说明）：项目已结束 / 进了公海 / 本人已出组时，30 分钟内也不能改（本人限时改挡）；没挂项目的，客户进了公海也不能改。
+ * 只认人记的沟通：待办 / 提醒不走这条路；导入建的（EntImportRow 有这条）、同号协作的系统留痕（标题「同号再次录入…」）不算本人记的
+ */
+// 窗口分钟、过时 / 项目 / 公海三句拒绝话放在 follow-edit-text.ts（不碰库，改沟通框也引）
+export { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";
+export const 本人改不能变待办话 = "沟通不能改成待办或提醒";
+/** 改项目沟通 带了下一步但这条已经不够格跟着改（页面开着时组员新记了一条等，低-6）：沟通照存、下一步丢掉，回这句 */
+export const 下一步没同步话 = "沟通改好了；下一步没有同步到项目（项目上有了更新的沟通，或这条记的时候没写下一步），要改下一步请记一条新沟通";
+/** ③：本人限时改时标题、状态、时长、提醒时间、联系人、商机、参与人和改前不同就拒 */
+export const 本人改只改内容话 = `${本人改沟通窗口分钟} 分钟内只能改沟通内容、方式和时间`;
+
+/** 这条本人还能改到几点（写入时刻 + 窗口）：前端拿它决定「修改」出不出、几点收起 */
+export function 本人可改到(createdAt: Date): Date {
+  return new Date(createdAt.getTime() + 本人改沟通窗口分钟 * 60_000);
+}
+
+/** 纯函数：是我记的、写入还不到 本人改沟通窗口分钟（含正好 30 分钟那一刻） */
+export function 本人限时可改of(me: { id: string }, f: { ownerId: string | null; createdAt: Date }, now: Date = new Date()): boolean {
+  if (!f.ownerId || f.ownerId !== me.id) return false;
+  return now.getTime() <= 本人可改到(f.createdAt).getTime();
+}
+
+/**
+ * 本人限时改时下一步（项目上的下一步做什么 / 下一步时间）能不能跟着改（④，客户 11-19 第 32 题 A 定稿）：
+ * 这条是这个项目最近记的一条（按写入时刻）、记录人就是项目负责人、改的人是他本人且还在 30 分钟内、他能管这个项目（组员记的本来就不填下一步）。
+ * 还要这条记的时候确实写过下一步（写过下一步：记项目沟通 写了下一步文字或时间，操作日志 detail 带「写了下一步」，见 follow-edited.ts）——
+ * 首页 AI 卡、完成计划小框记的挂上了项目、成了最近一条，但项目上的下一步是更早那条写的，不能拿这条去改（审核中-1）。
+ * 导入建的、系统留痕不会有这个标记，自然不算。只有这样项目上的下一步才是这条写进去的，改了才同步回项目；别的情形不出这两格
+ */
+export function 下一步跟着改of(
+  me: { id: string },
+  f: { id: string; ownerId: string | null; createdAt: Date },
+  p: { ownerId: string | null; 最近一条id: string | null | undefined; 能管: boolean; 写过下一步: boolean },
+  now: Date = new Date(),
+): boolean {
+  return p.能管 && p.写过下一步 && !!p.ownerId && f.ownerId === p.ownerId && f.id === p.最近一条id && 本人限时可改of(me, f, now);
+}
+
+/**
+ * 导入建的、同号协作系统留痕的沟通（低-3）：ownerId 是原业务员 / 录入人、createdAt 是导入那一刻，看着像「本人刚记的」，其实不是人记的——
+ * 不走本人限时改，也不算 ④ 的「负责人本人记的最近一条」。按 EntImportRow（entity followup）和系统留痕标题认，不改导入的 createdAt。一次一句
+ */
+export async function 系统记的沟通们(fs: readonly { id: string; title: string }[]): Promise<Set<string>> {
+  const 们 = new Set(fs.filter((f) => f.title.startsWith(同号标题)).map((f) => f.id));
+  const 余 = fs.filter((f) => !们.has(f.id)).map((f) => f.id);
+  if (余.length) {
+    const rows = await 看全部(() => defaultClient.entImportRow.findMany({ where: { entity: "followup", targetId: { in: 余 } }, select: { targetId: true } }));
+    for (const r of rows) 们.add(r.targetId);
+  }
+  return 们;
+}
+
+/** 本人限时改适用（纯判断 + 一句查系统记的）：我记的、30 分钟内、是沟通类型（待办 / 提醒不算，低-4）、不是导入 / 系统留痕 */
+export async function 本人限时适用(me: { id: string }, f: { id: string; ownerId: string | null; createdAt: Date; type: string; title: string }, now: Date = new Date()): Promise<boolean> {
+  if (!本人限时可改of(me, f, now) || !要挂项目的类型(f.type)) return false;
+  return !(await 系统记的沟通们([f])).has(f.id);
+}
+
+/**
+ * 本人限时改的服务端挡（saveFollowUp 用；不是企业版不走这里）：null = 放行。
+ * 不是我记的 → 不能改沟通话；过了时限 → 本人改沟通过时话；没设业务角色 / 只读角色照旧拒；
+ * 挂在项目上的，我得还能往这个项目记沟通（负责人或已进组的组员、项目没结束没进公海，同 能往项目记沟通）——
+ * 这条是我方加的收窄（客户 11-19 第 32 题 A 定稿没提，回复客户时说明）
+ */
+export async function 本人限时改挡(me: 谁, f: { id: string; ownerId: string | null; createdAt: Date; type: string; title: string; customerId: string }, now: Date = new Date()): Promise<string | null> {
+  if (!f.ownerId || f.ownerId !== me.id) return 不能改沟通话;
+  // 待办 / 提醒（低-4）、导入建的和系统留痕（低-3）不走本人限时改：照原口径只有管理能改
+  if (!要挂项目的类型(f.type) || (await 系统记的沟通们([f])).has(f.id)) return 不能改沟通话;
+  if (!本人限时可改of(me, f, now)) return 本人改沟通过时话;
+  const org = await 权限组织();
+  if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
+  if (只读角色(me, org)) return 只读话of(me, org);
+  // 设了「只看某人」的是只读身份（P-看-19 只放开看）：进了组也不能改
+  if (只看的人(org, me.id)) return 只看某人话;
+  // 组员看客户是连带只读，项目按 id 取全（同 定沟通挂哪个项目），能不能记下面判
+  const 挂 = await 看全部(() => defaultClient.followUpProject.findUnique({
+    where: { followUpId: f.id },
+    select: {
+      followUp: { select: { afterSale: true } },
+      project: { select: { ownerId: true, pooledAt: true, result: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } }, members: { where: { userId: me.id }, select: { inviteStatus: true } } } },
+    },
+  }));
+  /*
+    售后回访（11-25，第十节第 11 条「本人限时改照放行」）：标了售后回访、挂的项目还是交付结清的，按 能记售后回访 判
+    （客户不在公海、我是项目负责人 / 组员 / 客户负责人）；项目撤回交付结清以后照在推项目那道判。别的结局、没标的照旧拒
+  */
+  const 售后 = !!挂?.project && 挂.followUp.afterSale && 是交付(挂.project.result);
+  if (售后 && !能记售后回访(me, { ...挂!.project!, 客户负责人: 挂!.project!.customer?.salesOwnerId, 客户在公海: !!挂!.project!.customer?.pool }, org, 挂!.project!.members[0]?.inviteStatus)) return 本人改沟通项目话;
+  if (!售后 && 挂?.project && (挂.project.result || !能往项目记沟通(me, 挂.project, org, 挂.project.members[0]?.inviteStatus))) return 本人改沟通项目话;
+  // 没挂项目的老沟通（低-5）：客户进了公海也不能改（同挂项目的「进了公海」那条收窄）
+  if (!挂?.project && (await 看全部(() => defaultClient.customerPool.count({ where: { customerId: f.customerId } })))) return 本人改公海话;
+  return null;
+}
+
+/*
+ * 改项目沟通 顺带改下一步（低-6）：要和这条沟通写在同一个事务里。saveFollowUp 是服务端动作、参数前端能传，不能收回调；
+ * 改项目沟通 在这里登记「改 followUpId 时顺带跑这一段」，saveFollowUp 在自己的事务里、写完这条沟通后取出来跑。前端调不到这里
+ */
+type 顺带 = { followUpId: string; fn: (tx: Prisma.TransactionClient) => Promise<void> };
+const 改沟通顺带中 = 全进程上下文<顺带>("follow-edit-extra");
+export function 改沟通时顺带<T>(followUpId: string, fn: 顺带["fn"], run: () => Promise<T>): Promise<T> {
+  return 改沟通顺带中.run({ followUpId, fn }, run);
+}
+export function 改沟通的顺带(followUpId: string): 顺带["fn"] | null {
+  const s = 改沟通顺带中.getStore();
+  return s && s.followUpId === followUpId ? s.fn : null;
 }
 
 /*
@@ -113,20 +233,54 @@ export const 不能改客户事项话 = "只有负责人能改这位客户的待
 
 /**
  * 企业版客户详情上跟着客户走的小事（待办、下次计划、联系人移出 / 挂回，11-02）：同沟通——客户负责人或这位客户下项目的负责人改，
- * 没业务角色、管理员、公海里的拒；上级、总管理只看。不是企业版 null（团队版限定层照旧）
+ * 没业务角色、管理员、公海里的拒；上级、总管理只看。不是企业版 null（团队版限定层照旧）。
+ * 于 = 事务里复核（E-283 审查：事务外挡过、进事务前客户被转走，事务里照旧建出计划）：客户负责人、项目负责人用 tx 读这一刻的
+ * （库只开 1 个连接，事务里走外面的库会等自己，lib/sqlite-url），组织表用事务外读好的
  */
-export async function 客户事项挡(me: 谁, customerId: string | null | undefined): Promise<string | null> {
+export async function 客户事项挡(me: 谁, customerId: string | null | undefined, 于?: { tx: Prisma.TransactionClient; org: 组织 | null }): Promise<string | null> {
   if (!企业版()) return null;
-  const org = await 权限组织();
+  const org = 于 ? 于.org : await 权限组织();
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
-  if (只读角色(me, org)) return 只读角色话;
+  if (只读角色(me, org)) return 只读话of(me, org);
   if (!customerId) return null;
-  const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
+  // 事务里的 tx 带限定层（组员、只负责项目的人看不到这位客户）：按 id 取全，谁能改下面判
+  const db: Prisma.TransactionClient = 于?.tx ?? defaultClient;
+  const c = await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return null; // 不在了：后面照原样报
   if (c.pool) return "这位客户在公海里，先领取再改";
   if (能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return null;
-  const 项目 = await defaultClient.project.findMany({ where: { customerId, pooledAt: null }, select: { ownerId: true } });
+  const 项目 = await 看全部(() => db.project.findMany({ where: { customerId, pooledAt: null }, select: { ownerId: true } }));
   return 负责人能改of(me, 项目.map((x) => x.ownerId), org) ? null : 不能改客户事项话;
+}
+
+export const 只有负责人改客户话 = "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）";
+export const 公海先领话 = "公海里的客户先领取或分配，再改";
+
+/**
+ * 企业版改客户资料挡（11-02，permissions.ts 能改客户；11-18 从 customers/actions.ts 挪来，关联客户也用）：
+ * 负责人本人（销售、销售管理、渠运）或系统管理员才能改；公海里的谁都不能改；没设业务角色的一律拒。
+ * 规则「按组织看客户」关着时限定层不拦，这里照样拦。新建（id 空）只挡没设业务角色的和只读角色。不是企业版 null
+ */
+export async function 改客户挡(me: 谁, id?: string | null): Promise<string | null> {
+  if (!企业版()) return null;
+  const org = await 权限组织();
+  if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
+  // 只读管理员新建也拦（11-03 D3-7 ④）：改已有的下面 能改客户 就不给，限定层也拦
+  if (!id) return 只读角色(me, org) ? 只读话of(me, org) : null;
+  const c = await defaultClient.customer.findUnique({ where: { id }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
+  if (!c) return null; // 不在了：后面照原样报「已删除」
+  return 改客户挡of(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org);
+}
+
+/**
+ * 改客户挡 的判断本身（已有客户，不查库）：客户详情页拿现成的负责人、公海标记和组织算「资料格给不给点」，
+ * 和服务端 patchCustomer / patchCustomerRegion 走同一段（PR #401：不为它多查库）。不是企业版 null
+ */
+export function 改客户挡of(me: 谁, c: { salesOwnerId: string | null; 在公海: boolean }, org: Awaited<ReturnType<typeof 权限组织>>): string | null {
+  if (!企业版()) return null;
+  if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
+  if (c.在公海) return 公海先领话;
+  return 能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 只有负责人改客户话;
 }
 
 /**

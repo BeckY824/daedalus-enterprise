@@ -15,9 +15,11 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 企业版 } from "./switch";
 import { 企业字典, 页面字典 } from "./dict";
 import { 号码归属地 } from "./phone-region";
-import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 自定种类前缀, 每人最多号码, 另一头, type 号码种类 } from "./customer-v2";
+import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "./customer-v2";
 import { 字典定义 } from "./dict-kinds";
+import { 默认号排前, 是默认号 } from "./default-number";
 
+import { 客户显名, 显名列 } from "./customer-title";
 // ---------- 级别 D → C ----------
 
 export const 级别改过记号键 = "entCust.levelD2C";
@@ -96,14 +98,26 @@ export type 验好的行 = { kind: string; value: string; numberKey: string; reg
 
 /**
  * 联系人表单交上来的几行号码（事务外调：要读字典）。kind 必须是字典里的一类（停用的也认：老号原样交回来），
- * 或者这位联系人原来就有的那一类（字典里那项被改名 / 自定的被删）。同类同号的只留一行；空行跳过
+ * 或者这位联系人原来就有的那一类（字典里那项被改名 / 自定的被删）。同类同号的只留一行；空行跳过。
+ * 原有行 = 库里原来就有的那几行（类型 + 原样的号）：交回来一字不差的不再验格式、原样留着（11-17 员工反馈：导入进来的老号
+ * 按现在的规矩验不过，改别的格也存不了）。只验新加的、改过的
  */
-export async function 验联系人号码们(行们: readonly 交上来的号[] | null | undefined, 原有种类: readonly string[] = []): Promise<{ ok: true; 行们: 验好的行[] } | { ok: false; error: string }> {
+export async function 验联系人号码们(
+  行们: readonly 交上来的号[] | null | undefined,
+  原有种类: readonly string[] = [],
+  原有行: readonly { kind: string; value: string; numberKey?: string | null }[] = [],
+): Promise<{ ok: true; 行们: 验好的行[] } | { ok: false; error: string }> {
   const 表 = await 号码种类表();
   const 们: 验好的行[] = [];
   for (const 行 of 行们 ?? []) {
     if (!行 || typeof 行.value !== "string" || !行.value.trim()) continue;
     const kind = typeof 行.kind === "string" ? 行.kind : "";
+    const 老 = 原有行.find((o) => o.kind === kind && o.value.trim() === 行.value.trim());
+    if (老) {
+      const numberKey = 老.numberKey || 联系人号查重键(kind, 老.value);
+      if (!们.some((x) => x.kind === kind && x.numberKey === numberKey)) 们.push({ kind, value: 老.value, numberKey, region: kind === "phone" ? 号码归属地("手机号", 老.value)?.文字 ?? null : null });
+      continue;
+    }
     const 种 = 表.find((x) => x.kind === kind) ?? (原有种类.includes(kind) ? { 名: 种类叫法(表, kind), kind } : null);
     if (!种) return { ok: false, error: "号码类型不对（可能刚被改过），刷新后再选" };
     const r = 验一行号码(种, 行.value);
@@ -117,24 +131,28 @@ export async function 验联系人号码们(行们: readonly 交上来的号[] |
 
 /**
  * 把这位联系人的号码换成交上来的这几行（事务里调）：他名下原有的几行删掉重建，客户本身的号（contactId 空）不动。
- * 返回联系人老三格（第一个手机 / 邮箱 / 微信），调用方写回 Contact.phone / email / wechat
+ * 返回联系人老三格（第一个手机 / 邮箱 / 微信），调用方写回 Contact.phone / email / wechat。
+ * 原电话 = 编辑前电话格里的号（主号，12-15 第三批 B）：交上来的几行里还有这个号就照旧是它，不按「第一个手机」换掉（改别的格不动主号）
  */
-export async function 存联系人号码(tx: Prisma.TransactionClient, customerId: string, contactId: string, 行们: readonly 验好的行[]) {
+export async function 存联系人号码(tx: Prisma.TransactionClient, customerId: string, contactId: string, 行们: readonly 验好的行[], 原电话?: string | null) {
   await tx.contactMethod.deleteMany({ where: { contactId } });
   for (const 行 of 行们) {
     await tx.contactMethod.create({ data: { customerId, contactId, kind: 行.kind, value: 行.value, numberKey: 行.numberKey, formatStatus: "ok", region: 行.region } });
   }
-  return 老三格(行们);
+  const 三 = 老三格(行们);
+  const 还在 = 原电话 ? 行们.find((x) => 是默认号(原电话, x)) : undefined;
+  return 还在 ? { ...三, phone: 还在.value } : 三;
 }
 
 /**
- * 客户页上每位联系人的号码几行。他名下子表里一行都没有的（改版前建的、个人版导过来的）：拿老三格拼出来，编辑时照样带上
+ * 客户页上每位联系人的号码几行。他名下子表里一行都没有的（改版前建的、个人版导过来的）：拿老三格拼出来，编辑时照样带上。
+ * 子表的几行带回 id（主号「设为主号」按 id 认那一行，号码打了码认不出），默认号（电话格那个，12-15 第三批 B）排最前、标 默认
  */
 export function 联系人号码们(
   联系人: { phone: string | null; email: string | null; wechat: string | null },
-  子表: readonly { kind: string; value: string }[],
-): 交上来的号[] {
-  if (子表.length) return 子表.map((x) => ({ kind: x.kind, value: x.value }));
+  子表: readonly { kind: string; value: string; id?: string }[],
+): (交上来的号 & { id?: string; 默认?: true })[] {
+  if (子表.length) return 默认号排前(联系人.phone, 子表).map((x) => ({ ...(x.id ? { id: x.id } : {}), kind: x.kind, value: x.value, ...(是默认号(联系人.phone, x) ? { 默认: true as const } : {}) }));
   return (
     [
       ["phone", 联系人.phone],
@@ -171,10 +189,10 @@ export async function 关联客户们(customerId: string): Promise<关联一行[
   if (!行们.length) return [];
   const 另们 = 行们.map((x) => 另一头(x, customerId));
   const [名们, 能看] = await Promise.all([
-    看全部(() => prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { id: true, name: true } })),
+    看全部(() => prisma.customer.findMany({ where: { id: { in: 另们 } }, select: 显名列 })),
     prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { id: true } }),
   ]);
-  const 名 = new Map(名们.map((c) => [c.id, c.name]));
+  const 名 = new Map(名们.map((c) => [c.id, 客户显名(c)]));
   const 看 = new Set(能看.map((c) => c.id));
   return 行们.flatMap((x) => {
     const o = 另一头(x, customerId);
@@ -187,7 +205,7 @@ export async function 关联客户们(customerId: string): Promise<关联一行[
 
 /** 挂到这位客户上的一位联系人（主客户是别人的）。主客户看不到时只给名字，不给链接 */
 export type 挂来的联系人 = {
-  contact: Prisma.ContactGetPayload<{ include: { contactMethods: { select: { kind: true; value: true } } } }>;
+  contact: Prisma.ContactGetPayload<{ include: { contactMethods: { select: { id: true; kind: true; value: true } } } }>;
   linkId: string;
   note: string | null;
   主客户: { id: string; name: string; 看得到: boolean; 能改: boolean };
@@ -207,8 +225,8 @@ export async function 客户的联系人们(customerId: string): Promise<挂来�
     include: {
       contact: {
         include: {
-          contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { kind: true, value: true } },
-          customer: { select: { id: true, name: true } },
+          contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, kind: true, value: true } },
+          customer: { select: 显名列 },
         },
       },
     },
@@ -222,7 +240,7 @@ export async function 客户的联系人们(customerId: string): Promise<挂来�
     contact,
     linkId: x.id,
     note: x.note,
-    主客户: { id: customer.id, name: customer.name, 看得到: 看.has(customer.id), 能改: 看.has(customer.id) && !只读.has(customer.id) },
+    主客户: { id: customer.id, name: 客户显名(customer), 看得到: 看.has(customer.id), 能改: 看.has(customer.id) && !只读.has(customer.id) },
   }));
 }
 
@@ -235,12 +253,12 @@ export async function 联系人另挂(contactIds: string[]): Promise<Record<stri
   const 行们 = await 看全部(() => prisma.contactCustomer.findMany({
     where: { contactId: { in: contactIds } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { contactId: true, contact: { select: { customerId: true } }, customer: { select: { id: true, name: true } } },
+    select: { contactId: true, contact: { select: { customerId: true } }, customer: { select: 显名列 } },
   }));
   const 另 = 行们.filter((x) => x.customer.id !== x.contact.customerId);
   if (!另.length) return {};
   const 看 = new Set((await prisma.customer.findMany({ where: { id: { in: [...new Set(另.map((x) => x.customer.id))] } }, select: { id: true } })).map((c) => c.id));
   const 出: Record<string, { id: string; name: string; 看得到: boolean }[]> = {};
-  for (const x of 另) (出[x.contactId] ??= []).push({ ...x.customer, 看得到: 看.has(x.customer.id) });
+  for (const x of 另) (出[x.contactId] ??= []).push({ id: x.customer.id, name: 客户显名(x.customer), 看得到: 看.has(x.customer.id) });
   return 出;
 }

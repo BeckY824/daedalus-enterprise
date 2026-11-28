@@ -7,6 +7,7 @@
  *   2. 这时再问第二句：不并发，后端只收到一个请求
  *   3. 放开第一问：第二句自动发出去，带的是第二句的问题，答案出现在同一屏
  */
+import { 企业版 } from "./owner-pick";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { 装个假模型, 拆掉假模型 } from "./fake-llm";
 
@@ -17,7 +18,8 @@ test.afterAll(async ({ browser }) => 拆掉假模型(browser));
 
 async function 登录(page: Page) {
   await page.goto("/login");
-  const 提示 = page.locator(".ant-alert");
+  // 登录页 11-15 起：账号 / 密码错写在那一格底下（.auth-field-err，role=alert），网络这类才是表单底下那条 Alert
+  const 提示 = page.locator(".ant-alert, .auth-field-err");
   for (let i = 0; i < 3; i++) {
     await page.getByPlaceholder("用户名").fill(账号.用户名);
     await page.getByPlaceholder("登录密码").fill(账号.密码);
@@ -65,13 +67,16 @@ async function 走一遍排队(page: Page, 区域: Locator) {
   await 框.fill("排队用例第一问");
   await 框.press("Enter");
   await expect.poll(() => 收到.length).toBe(1);
-  await expect(框).toHaveAttribute("placeholder", /再问会排队/);
+  // 设计语言 HC-3（C9-A）：占位改成「可以接着打字，回车后排在这一条后面」
+  await expect(框).toHaveAttribute("placeholder", /排在这一条后面/);
 
   await 框.fill("排队用例第二问");
   await 框.press("Enter");
   // 正在答：第二句只排上队，不并发打后端
   await page.waitForTimeout(800);
   expect(收到).toEqual(["排队用例第一问"]);
+  // 排着的那句不在对话流里，在输入框上方的小签上（HC-3）
+  await expect(区域.locator(".cli-queue")).toContainText("排队 1 条：排队用例第二问");
 
   放开();
   await expect(区域).toContainText("答：排队用例第一问");
@@ -93,6 +98,8 @@ test.describe("正在答时再问：排队、答完自动发", () => {
     await 登录(page);
     await page.goto("/channels");
     const 面板 = page.locator("aside.dock");
+    // 企业版（项目模式）11-15 起 AI 是正文中下方的浮窗（P-界面-39，也是 aside.dock），默认收着、⌘J 打开；排队这件事两种摆法一样要过
+    if (企业版 && !(await 面板.isVisible().catch(() => false))) await page.keyboard.press("ControlOrMeta+j");
     await expect(面板).toBeVisible();
     await 走一遍排队(page, 面板);
   });

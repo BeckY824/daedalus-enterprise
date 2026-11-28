@@ -8,35 +8,42 @@ import DataShell from "./DataShell";
 import { 唯一负责人 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 项目现在, 项目一段 } from "./project-stats";
+import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
+import { 批次参数 } from "@/lib/project/import-batch";
 import { ProjectNowView, ProjectPeriodView } from "./ProjectStatsView";
 import BoardTodos from "./BoardTodos";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";
-import { 读卡点看板筛, 读沟通段, 读沟通方式 } from "@/lib/project/review-tabs";
+import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
+import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of } from "@/lib/project/review-extras-db";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
 import BoardBlockers from "./BoardBlockers";
 import BoardTalks from "./BoardTalks";
+import BoardTopics from "./BoardTopics";
+import { 项目链接们, 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 只读角色 } from "@/lib/enterprise/permissions";
 import { 读日期段, 日期段界, 日期段粒度, 日期段叫法, type 日期段 } from "@/lib/custom-date-range";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string }>;
+type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string; tv?: string; tw?: string; ts?: string; batch?: string }>;
 
 /**
  * 「数据」——看数的唯一入口。
  *
- * 以前有三处：首页那个看板、`/overview`、`/reports`，外加两个各自独立的问答框。
+ * 以前有三处：首页那个看板、`/overview`、原来的复盘页，外加两个各自独立的问答框。
  * 新来的人分不清该去哪儿，老用户也记不住哪个数在哪一页。现在合成一页三视图：
  *   现在 —— 此刻的状态：指标、漏斗、业绩排行、盯盘
  *   本月 —— 这个月签了多少，按天铺开，按人和渠道拆
  *   本年 —— 今年的走势，按月铺开
  *   自定义 —— from= to= 两个日历日（两头都算），62 天以内按天铺、再长按月（V3.5.1 P-界面-10）
- * `/reports` 这条 URL 留着（有人存了书签、也有链接指过来），跳到「本年」。
+ * 原来复盘页的老书签由 proxy.ts 转到「本年」（页面 11-15 删了）。
  */
 export default async function DataPage({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
@@ -85,36 +92,56 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const 卡 = 读卡(sp.f);
       // 「全部待办」默认三列看板（lay=list 回到表格）；四张卡筛的时候照旧是表格（首页链接 f=today 落表格）
     const 布局 = 卡 === "all" ? 读布局(sp.lay) : "list";
-    const [d, 板, 回公海] = await Promise.all([
-      布局 === "list" ? 复盘待办of(范围, { 卡, 页: 读页码(sp.p), 我id: user.id }) : undefined,
-      布局 === "board" ? 复盘看板of(范围, { 我id: user.id }) : undefined,
-      将回公海of(范围),
+    const [d, 板, 回公海, 只读] = await Promise.all([
+      // 我 = 去项目的直接给客户页地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向，那段正文空约 130ms）
+      布局 === "list" ? 复盘待办of(范围, { 卡, 页: 读页码(sp.p), 我: user }) : undefined,
+      布局 === "board" ? 复盘看板of(范围, { 我: user }) : undefined,
+      将回公海of(范围, undefined, user),
+      // 只读角色（业务角色只读管理员 / 销售教练）不摆「勾完成」：只认业务角色，同服务端那道（permissions.ts 只读角色）
+      权限组织().then((org) => 只读角色(user, org)),
     ]);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
-        <BoardTodos 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} />
+        <BoardTodos 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 只读={只读} />
       </DataShell>
     );
   }
 
   // 卡点、沟通：范围同上，用 看板的人 的 谁（选了人 = [他]；总管理、管理员看全部 = 不限）
   const 谁 = 只看 ? [只看] : 人.谁;
-  // 卡点（11-01 B15）：三栏看板，谁看得到按卡点的角色开关（只看自己 / 可看全部），不跟上面的人员选择走
+  // 卡点（11-01 B15）：三栏看板，谁看得到按卡点的角色开关（只看自己 / 可看全部），不跟上面的人员选择走；
+  // 选人照传，只为人员那一行留在原地（DataShell 在卡点页签把它变淡、点不了），切页签整页不往上跳
   if (页签 === "block") {
     const 筛 = 读卡点看板筛(sp);
     const d = await 卡点看板(user, 筛);
+    // 卡上的项目名直接链到项目页会跳去的地址（同上）：三栏一次算
+    const 链 = await 项目链接们(user, [...d.栏.待接受, ...d.栏.处理中, ...d.栏.已解决].map((b) => b.projectId));
+    const 给界面 = (b: Parameters<typeof 卡点给界面>[0]) => ({ ...卡点给界面(b), 项目去: 链.get(b.projectId) });
     return (
-      <DataShell view={view} 项目 页签="block">
+      <DataShell view={view} 项目 选人={选人} 页签="block">
         <BoardBlockers
           开={d.开}
           全部={d.全部}
-          栏={{ 待接受: d.栏.待接受.map(卡点给界面), 处理中: d.栏.处理中.map(卡点给界面), 已解决: d.栏.已解决.map(卡点给界面) }}
+          栏={{ 待接受: d.栏.待接受.map(给界面), 处理中: d.栏.处理中.map(给界面), 已解决: d.栏.已解决.map(给界面) }}
           已解决共={d.已解决共}
           统计={d.统计}
           项目们={d.项目们}
           原因们={d.原因们}
           筛={筛}
+          能管={d.能管}
         />
+      </DataShell>
+    );
+  }
+  if (页签 === "talk" && 企业版() && 读沟通档(sp.tv) === "topic") {
+    // 「沟通」页签里的「主题」一档（教练主题，11-17）：全部 = 这一圈负责的项目上的，每条再过 能看主题
+    const 档 = 读主题范围(sp.tw);
+    const 状态 = 读主题状态(sp.ts);
+    const 原 = await 复盘主题of(user, 谁, { 范围: 档, 状态, 页: 读页码(sp.p) });
+    const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
+    return (
+      <DataShell view={view} 项目 选人={选人} 页签="talk">
+        <BoardTopics 数={d} 范围={档} 状态={状态} />
       </DataShell>
     );
   }
@@ -123,29 +150,32 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     // 自定义（t=custom）：tf= tt= 两头都算，缺 / 错 = 本月 1 号到今天
     const 区间 = 段 === "custom" ? 读日期段(sp.tf, sp.tt) : undefined;
     const 方式 = 读沟通方式(sp.m);
-    const [d, 缺] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p) }), 缺沟通of(范围)]);
+    const [原, 缺] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p) }), 缺沟通of(范围, user)]);
+    const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
-        <BoardTalks 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} />
+        <BoardTalks 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
       </DataShell>
     );
   }
 
-  const 业务 = await getBusiness();
+  // 导入批次（11-19，lib/project/import-batch.ts）：看得到全部的人（总管理、管理员）才有这个下拉；地址栏 batch= 只认库里有的批次，别的当「全部」
+  const [业务, { 批, 下拉: 批次 }] = await Promise.all([getBusiness(), 数据页批次(人.全看, sp.batch)]);
   const 本位币 = 业务.currency;
+  const 链批 = 批次参数(批) || undefined;
   if (view === "现在") {
-    const [数, 唯一, 概况, 规则, 客户] = await Promise.all([项目现在(本位币, 范围), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围)]);
+    const [数, 唯一, 概况, 规则, 客户] = await Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围)]);
     return (
-      <DataShell view={view} 项目 选人={选人} 页签="data">
-        <ProjectNowView 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+      <DataShell view={view} 项目 选人={选人} 页签="data" 批次={批次}>
+        <ProjectNowView 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
       </DataShell>
     );
   }
   const 一段 = 这一段(view, sp);
-  const [数, 唯一, 规则] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围), 唯一负责人(), 生效组织规则()]);
+  const [数, 唯一, 规则] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则()]);
   return (
-    <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段}>
-      <ProjectPeriodView 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+    <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
+      <ProjectPeriodView 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
     </DataShell>
   );
 }

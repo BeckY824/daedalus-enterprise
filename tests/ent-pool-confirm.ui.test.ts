@@ -1,0 +1,476 @@
+/**
+ * 公海页确认与反馈（11-15 PR6，原型 pool.*；规则 P-界面-40 / 41 / 43 / 44）：
+ *   P-界面-40 公海那几项「不确认不生效」：单个领取（原地确认）、批量领取（选择条原地确认）、标无效（后果框）、批量分配（选人 → 后果框）——
+ *     只点到确认前、或点了取消，server action 一次都不调
+ *   P-界面-41：领取确认写名额 / 收回 / 不能领回；号码不全并进确认（不另弹框）；确认连点只领一次
+ *   P-界面-43：「分配给同事」写全，页面上没有「…」；单个分配走选人框（可搜、↑↓ 回车）
+ *   P-界面-44：回收站行上直接「恢复」，一步完成、底部撤销条
+ *   权限被挡（server 回 ok:false）：原因就地写出来，不出撤销条、不说成功
+ *   Windows 1024 / 1280 / 1366 + 超长名字：确认展开后按钮在屏里、点得到，后果在格子里折行，页面不横向撑出
+ * 设计语言 G-A（11-22）：领取确认在这一行下面的确认条（.pool-ask，表格展开行，K4），下面用 确认处() 找；排版（各宽度按钮点得中）见 ent-design-ga-layout.ui.test.ts
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
+
+let browser: Browser, bundle: string;
+type W = { __调: Record<string, unknown[][]>; __挡?: boolean; __预览?: unknown; __render: (o?: { 持有?: { 有: number; 上限: number } | null; 候选信息?: unknown; 无效原因选项?: string[]; 能恢复?: boolean; 多人?: number; 转走?: boolean; 项目行?: boolean }) => void; __撤客户?: unknown; __撤项目?: unknown };
+
+beforeAll(async () => {
+  const plugin: Plugin = { name: "pool-confirm-boundaries", setup(b) {
+    const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+    // 每个 action 记下调了什么；window.__挡 = true 时回「没权限」
+    const 记 = (名: string, 成: string, 挡: string) => `async(...a)=>{const w=window;(w.__调[${JSON.stringify(名)}]=w.__调[${JSON.stringify(名)}]||[]).push(a);await new Promise(r=>setTimeout(r,60));return w.__挡?${挡}:${成}}`;
+    const 公海成 = "{ok:true,updated:a[0].length,unchanged:0,原负责人:a[0].map(id=>({id,值:''})),项目:{领到:a[2]||[],没领到:[]},给谁:{id:'u1',name:'同事'}}";
+    stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+    stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+    stub(/customers\/pool-actions$/, `export const 领取=${记("领取", 公海成, "{ok:false,error:'只有销售、销售管理、总管理能领'}")},分配公海=${记("分配公海", 公海成, "{ok:false,error:'只有总管理和销售管理能分配'}")},撤销公海=async()=>window.__撤客户??{ok:true,updated:1};`);
+    stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 领取项目=async()=>({ok:true,updated:0});"));
+    stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+    stub(/^\.\/actions$/, `export const 标无效客户=${记("标无效", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有总管理和销售管理能标无效客户'}")},恢复有效客户=${记("恢复", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有系统管理员或回收站副手能恢复无效客户'}")},分配公海项目=${记("分配公海项目", "{ok:true,分到:a[0],没分到:[],给谁:{id:'u1',name:'同事'}}", "{ok:false,error:'没权限'}")},撤销公海项目=async()=>window.__撤项目??{ok:true,updated:1};`);
+    b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+  } };
+  bundle = (await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import Pool from '@/app/(app)/pool/PoolView';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import {快捷们} from '@/lib/enterprise/unified-pool';
+    const 快捷数=Object.fromEntries(快捷们.map(k=>[k,9]));
+    const 时=new Date().toISOString();
+    const 客=(id,名,o={})=>({id,种:'客户',customerId:id,projectId:null,客户名:名,项目名:null,进程:null,属性:'客户池',最后跟进:null,入池时间:时,创建时间:时,类:'主动退回',累计:1,进程明细:null,入池原因:'—',快捷:'首次退回',原负责人是我:false,...o});
+    const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售服务中心';
+    const 行=[客('c1',长),客('c2','蓝湾科技',{号码不全:true}),客('c3','Sahara Games',{类:'无效',快捷:'无效客户'})];
+    const 项行=客('p1','北辰文旅',{种:'项目',customerId:'c9',projectId:'p1',项目名:'二期扩容',属性:'线索池'});
+    const users=[{id:'u1',name:'李想',email:'a'},{id:'u2',name:'周宁',email:'b'},{id:'u3',name:'一位名字特别特别长的同事欧阳某某某',email:'c'}];
+    window.__调={};
+    let root;
+    const 多=(n)=>Array.from({length:n},(_,i)=>({id:'m'+i,name:'同事'+String(i).padStart(2,'0'),email:'m'+i}));
+    window.__render=(o={})=>{ root=root||createRoot(document.getElementById('root')); root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+      <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
+        <Pool 行={o.项目行?[...行,项行]:行} 总数={o.项目行?4:3} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:3,线索池:0,商机池:0,订单池:0,客户池:3}} 截断={false} 库里有 filters={{keyword:'',attr:'',quick:'',sort:''}} 渠道筛选项={[]} 能标无效 能恢复={o.能恢复??true} 能分配 users={o.多人?[...users,...多(o.多人)]:users} 候选信息={o.候选信息} 无效原因选项={o.无效原因选项} 持有={o.持有??null} 三态开 转走预览={o.转走?async(ids)=>{(window.__调.转走预览??=[]).push([ids]);await new Promise(r=>setTimeout(r,80));if(window.__预览==='坏')throw new Error('x');return window.__预览??{项目数:0,项目:[]}}:undefined}/>
+      </main></div></BusinessProvider></App>); };
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function open(width = 1366, o: { 挡?: boolean } = {}) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.evaluate((挡) => { const w = window as unknown as W; w.__挡 = 挡; w.__render(); }, !!o.挡);
+  await page.locator("tr[data-row-key='c1']").waitFor();
+  return { page, errors };
+}
+const 调 = (page: Page, 名: string) => page.evaluate((n) => ((window as unknown as W).__调[n] ?? []).length, 名);
+const 行 = (page: Page, id: string) => page.locator(`tr[data-row-key='${id}']`);
+const 撤销条 = (page: Page) => page.locator(".undo-bar");
+/** 领取确认在哪：这一行下面的确认条（展开行 .pool-ask-tr） */
+const 确认处 = (page: Page, id: string) => page.locator(`tr.pool-ask-tr:has(.pool-ask[data-for='${id}'])`);
+
+it("单个领取：先原地确认、写清后果；取消不调；确认连点只领一次，之后底部撤销条", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => (window as unknown as W).__render({ 持有: { 有: 3, 上限: 10 } }));
+    const r = 行(page, "c1");
+    const q = 确认处(page, "c1");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    const 确认 = q.getByRole("button", { name: "确认领取" });
+    await 确认.waitFor();
+    const 后果 = await q.locator(".pool-why").innerText();
+    expect(后果).toContain("收回公海");
+    expect(后果).toContain("不能再领回");
+    expect(await 调(page, "领取")).toBe(0);
+    // 取消 → 回到「领取」，什么都没做
+    await q.getByRole("button", { name: "取消" }).click();
+    await r.getByRole("button", { name: /^领取/ }).waitFor();
+    await expect.poll(() => q.locator(".pool-why").count()).toBe(0); // 后果收回去有一下收起动画（原型 pool.claim），等它放完
+    expect(await 调(page, "领取")).toBe(0);
+    // 再来：确认连点三下只领一次
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await 确认.click(); await 确认.click({ force: true }).catch(() => {}); await 确认.click({ force: true }).catch(() => {});
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    expect(await 调(page, "领取")).toBe(1);
+    expect(await 撤销条(page).innerText()).toContain("已领取");
+    // 不再弹 antd 顶部提示
+    expect(await page.locator(".ant-message-notice").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("号码不全并进领取确认（不另弹框）", async () => {
+  const { page } = await open();
+  try {
+    const r = 行(page, "c2");
+    const q = 确认处(page, "c2");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await q.getByRole("button", { name: "确认领取" }).waitFor();
+    expect(await q.locator(".pool-why").innerText()).toContain("号码不全，领到后记得补全");
+    expect(await page.getByRole("dialog").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+// 11-20 c2 实操：行内领客户不列名下会一起转走的项目（客户详情页领取前会列）。和详情页同一份数（转走项目预览of）、同一种列法（项目名一行一个，同事在推的只说个数）
+it.each([1024, 1280, 1366])("%ipx 行内领客户：原地确认里列出会一起转走的项目，长名字省略不撑出；没项目不列、数不出来不拦", async (w) => {
+  const { page, errors } = await open(w);
+  try {
+    const 长项目 = "超长项目名字".repeat(12);
+    await page.evaluate((长) => { const x = window as unknown as W; x.__预览 = { 项目数: 3, 项目: [{ name: 长, 客户: "蓝湾科技", 负责人: "线索公海" }, { name: "二期扩容", 客户: "蓝湾科技" }], 同事: { 项目数: 1 } }; x.__render({ 转走: true }); }, 长项目);
+    const r = 行(page, "c1");
+    const q = 确认处(page, "c1");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await q.getByRole("button", { name: "确认领取" }).waitFor();
+    const 名单 = q.locator(".pool-carry");
+    await 名单.waitFor();
+    expect(await 调(page, "转走预览")).toBe(1);
+    expect(JSON.parse(await page.evaluate(() => JSON.stringify((window as unknown as W).__调.转走预览[0])))).toEqual([["c1"]]);
+    const 字 = await 名单.innerText();
+    expect(字).toContain("会一起转走的 3 个项目");
+    expect(字).toContain("二期扩容（蓝湾科技）");
+    expect(字).toContain("线索公海");
+    expect(字).toContain("有 1 个同事在推的项目");
+    // 项目名一行一个、放不下省略：每一项不比名单宽，整页不横滚
+    expect(await 名单.locator("li").evaluateAll((ls) => ls.every((l) => l.scrollWidth >= l.clientWidth && l.getBoundingClientRect().right <= l.parentElement!.getBoundingClientRect().right + 1))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `宽 ${w}`).toBe(true);
+    // 确认键照旧在屏里点得到（名单长在名字那一格下面，不挤操作格）
+    const 键 = q.getByRole("button", { name: "确认领取" });
+    expect(await 键.evaluate((el) => { const b = el.getBoundingClientRect(); const 顶 = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.right <= innerWidth && (el === 顶 || el.contains(顶)); })).toBe(true);
+    await 键.click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("行内领客户：名下没有会一起走的项目不列；预览取不到也不拦领取；项目行、没给预览的不去取", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => { const x = window as unknown as W; x.__预览 = { 项目数: 0, 项目: [] }; x.__render({ 转走: true }); });
+    let r = 行(page, "c1");
+    let q = 确认处(page, "c1");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await q.getByRole("button", { name: "确认领取" }).waitFor();
+    await expect.poll(() => 调(page, "转走预览")).toBe(1);
+    await page.waitForTimeout(150);
+    expect(await q.locator(".pool-carry").count()).toBe(0);
+    await q.getByRole("button", { name: "取消" }).click();
+    await page.evaluate(() => { (window as unknown as W).__预览 = "坏"; });
+    r = 行(page, "c2");
+    q = 确认处(page, "c2");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await q.getByRole("button", { name: "确认领取" }).click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("批量领取：选择条原地变确认；不点确认 / 点取消都不领，确认后才领", async () => {
+  const { page } = await open();
+  try {
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "c2").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    const 问 = 条.getByRole("group", { name: "确认批量领取" });
+    await 问.waitFor();
+    expect(await 问.innerText()).toContain("领取 2 个");
+    expect(await 问.innerText()).toContain("不能再领回");
+    expect(await 调(page, "领取")).toBe(0);
+    await 问.getByRole("button", { name: /取\s*消/ }).click();
+    await 条.getByRole("button", { name: /^领\s*取$/ }).waitFor();
+    expect(await 调(page, "领取")).toBe(0);
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("标成无效：后果框分条写，取消不标；确认才标", async () => {
+  const { page } = await open();
+  try {
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    const 菜单 = page.locator(".ant-dropdown-menu");
+    await 菜单.waitFor();
+    // P-界面-43：写全，不用「…」
+    expect(await 菜单.innerText()).toContain("分配给同事");
+    expect(await 菜单.innerText()).not.toMatch(/…|\.\.\./);
+    await page.getByRole("menuitem", { name: "标成无效客户" }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.waitFor();
+    expect(await 框.innerText()).toContain("谁都领不了");
+    expect(await 框.innerText()).toContain("系统管理员、回收站副手");
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0);
+    expect(await 调(page, "标无效")).toBe(0);
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "标成无效客户" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "标成无效" }).click();
+    await expect.poll(() => 调(page, "标无效")).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("批量分配：选人框选好人后进后果框，取消不分；单个分配选人框可搜、回车即分、给撤销条", async () => {
+  const { page } = await open();
+  try {
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "c2").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    expect(await 条.innerText()).not.toMatch(/…/);
+    await 条.getByRole("button", { name: "分配给同事" }).click();
+    await page.getByRole("option", { name: /周宁/ }).click();
+    await page.getByRole("button", { name: /下一步：分给 周宁/ }).click();
+    const 框 = page.getByRole("dialog").filter({ hasText: "把 2 个分配给 周宁" });
+    await 框.waitFor();
+    expect(await 框.innerText()).toContain("号码不全");
+    expect(await 调(page, "分配公海")).toBe(0);
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await expect.poll(() => page.getByRole("dialog").filter({ hasText: "把 2 个分配给" }).count()).toBe(0);
+    expect(await 调(page, "分配公海")).toBe(0);
+    // 单个：搜 + 回车即分（P-界面-40「选人框里写后果」一类：框里写了后果，点人就是确认）
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    const 搜 = page.getByLabel("搜同事名字");
+    await 搜.waitFor();
+    expect(await page.locator(".pool-pick-eff").innerText()).toContain("会收到通知");
+    await 搜.fill("周");
+    await 搜.press("Enter");
+    await expect.poll(() => 调(page, "分配公海")).toBe(1);
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    expect(await 撤销条(page).innerText()).toContain("分给 同事");
+  } finally { await page.close(); }
+});
+
+it("回收站：行上直接「恢复」（P-界面-44），一步完成、给撤销条；无效行没有「⋯」", async () => {
+  const { page } = await open();
+  try {
+    const r = 行(page, "c3");
+    expect(await r.getByRole("button", { name: /更多操作/ }).count()).toBe(0);
+    expect(await r.getByRole("button", { name: /^领取/ }).count()).toBe(0);
+    await r.getByRole("button", { name: /恢\s*复/ }).click();
+    await expect.poll(() => 调(page, "恢复")).toBe(1);
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    expect(await 撤销条(page).innerText()).toContain("已恢复");
+  } finally { await page.close(); }
+});
+
+it("权限被挡：领取 / 批量领取 / 标无效 / 分配 / 恢复都不提示成功，原因就地写出来", async () => {
+  const { page, errors } = await open(1366, { 挡: true });
+  try {
+    // 单个领取
+    const r = 行(page, "c1");
+    const q = 确认处(page, "c1");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await q.getByRole("button", { name: "确认领取" }).click();
+    await expect.poll(() => q.locator(".pool-row-err").count()).toBe(1);
+    expect(await q.locator(".pool-row-err").innerText()).toContain("只有销售");
+    // 批量领取
+    await 行(page, "c2").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 条.locator(".pool-err").count()).toBe(1);
+    await 条.getByRole("group", { name: "确认批量领取" }).getByRole("button", { name: /^取\s*消$/ }).click();
+    // 标无效：框不关，原因在框里
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "标成无效客户" }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.getByRole("button", { name: "标成无效" }).click();
+    await expect.poll(() => 框.innerText()).toContain("只有总管理和销售管理能标无效客户");
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0);
+    // 单个分配：框不关，原因在框里
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    await page.getByLabel("搜同事名字").press("Enter");
+    await expect.poll(() => page.locator(".pool-pick-eff").innerText()).toContain("只有总管理和销售管理能分配");
+    await page.getByRole("dialog").getByRole("button", { name: /取\s*消/ }).click();
+    // 恢复：按钮里写没恢复上
+    await 行(page, "c3").getByRole("button", { name: /恢\s*复/ }).click();
+    await expect.poll(() => 行(page, "c3").innerText()).toContain("没恢复上");
+    // 全程没有撤销条、没有「已领取 / 已恢复 / 已把」
+    expect(await 撤销条(page).count()).toBe(0);
+    expect(await page.locator("body").innerText()).not.toMatch(/已领取|已恢复|已把|已分给/);
+    expect(await page.locator(".ant-message-notice").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1024, 1280, 1366])("Windows %ipx + 超长同事名：分配选人框里折行不撑破，页面不横向撑出", async (w) => {
+  const { page, errors } = await open(w);
+  try {
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    const 人 = page.getByRole("option", { name: /欧阳/ });
+    await 人.waitFor();
+    expect(await 人.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("标成无效带原因（P-界面-42）：字典项是小块，选「其他」原地写；没选好确认点不了；原因交给服务端", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => (window as unknown as W).__render({ 无效原因选项: ["联系方式无效", "重复线索", "其他"] }));
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "标成无效客户" }).click();
+    const 框 = page.getByRole("dialog");
+    const 是 = 框.getByRole("button", { name: "标成无效" });
+    await 是.waitFor();
+    expect(await 框.getByRole("radiogroup", { name: "无效原因" }).getByRole("radio").allInnerTexts()).toEqual(["联系方式无效", "重复线索", "其他"]);
+    expect(await 是.isDisabled()).toBe(true);
+    await 框.getByRole("radio", { name: "其他" }).click();
+    expect(await 是.isDisabled()).toBe(true);
+    await 框.getByLabel("无效原因：其他的具体内容").fill("客户已注销");
+    await 是.click();
+    await expect.poll(() => 调(page, "标无效")).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as W).__调["标无效"][0])).toEqual([["c1"], "其他：客户已注销"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("分配选人框（P-界面-43）：按部门分组，写持有 / 上限，满了的置灰点不了、回车跳过", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => (window as unknown as W).__render({ 候选信息: { u1: { 组: "销售一组", 组序: 1, 持有: 10, 上限: 10 }, u2: { 组: "销售二组", 组序: 2, 持有: 3, 上限: 10 }, u3: { 组: "", 持有: null, 上限: null } } }));
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    const 单 = page.getByRole("listbox", { name: "同事" });
+    await 单.waitFor();
+    expect(await 单.getByRole("group").evaluateAll(els => els.map(e => e.getAttribute("aria-label")))).toEqual(["销售一组", "销售二组", "没分部门"]);
+    const 满 = 单.getByRole("option", { name: /李想/ });
+    expect(await 满.getAttribute("aria-disabled")).toBe("true");
+    expect(await 满.innerText()).toContain("满了 · 10 / 10");
+    expect(await 单.getByRole("option", { name: /周宁/ }).innerText()).toContain("3 / 10");
+    await 满.click({ force: true });
+    expect(await 调(page, "分配公海")).toBe(0);
+    // 回车：默认落在第一个选得了的人（周宁），不是满了的李想
+    expect(await page.getByRole("button", { name: /^分给/ }).innerText()).toContain("周宁");
+    await page.getByLabel("搜同事名字").press("Enter");
+    await expect.poll(() => 调(page, "分配公海")).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as W).__调["分配公海"][0][1])).toBe("u2");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("领取确认后（原型 pool.claim / pool.undo）：按钮处「已领取 ✓」、行滑出；撤销后滑回、按钮复原，不另弹提示", async () => {
+  const { page, errors } = await open(1366);
+  try {
+    const r = 行(page, "c1");
+    await r.getByRole("button", { name: /^领取/ }).click();
+    await 确认处(page, "c1").getByRole("button", { name: "确认领取" }).click();
+    await r.getByText("已领取 ✓").waitFor();
+    await expect.poll(() => r.getAttribute("class")).toContain("pool-row-leave");
+    await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => r.getAttribute("class")).toContain("pool-row-back");
+    expect(await r.getAttribute("class")).not.toContain("pool-row-leave");
+    await r.getByRole("button", { name: /^领取/ }).waitFor();
+    expect(await page.locator(".ant-message-notice").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人看到领取灰着、原因整句写完，不被表格右边裁掉", async (w) => {
+  const { page, errors } = await open(w);
+  try {
+    await page.evaluate(() => (window as unknown as W).__render({ 能恢复: false }));
+    const r = 行(page, "c3");
+    const 因 = r.locator(".pool-op-why");
+    await 因.waitFor();
+    expect(await 因.innerText()).toBe("标了无效，要系统管理员先恢复");
+    expect(await r.getByRole("button", { name: /^领取/ }).isDisabled()).toBe(true);
+    const 量 = await 因.evaluate((el) => {
+      const x = el.getBoundingClientRect();
+      const 格 = el.closest("td")!.getBoundingClientRect();
+      const 框 = el.closest(".ant-table-container")!.getBoundingClientRect();
+      const 顶 = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+      return { 没截: el.scrollWidth <= el.clientWidth + 1, 在格里: x.right <= 格.right + 1, 在表里: x.right <= 框.right + 1, 看得见: !!顶 && el.contains(顶) };
+    });
+    expect(量).toEqual({ 没截: true, 在格里: true, 在表里: true, 看得见: true });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("分配选人框（原型 pool.assign）：默认选中的人（上次分给的）在名单里高亮带勾、打开就滚到看得见", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => { localStorage.setItem("pool-assign-recent", JSON.stringify(["m27"])); (window as unknown as W).__render({ 多人: 30 }); });
+    await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    const 单 = page.getByRole("listbox", { name: "同事" });
+    await 单.waitFor();
+    // 最近分配给：一点就选
+    expect(await page.locator(".pool-pick-recent").innerText()).toContain("同事27");
+    expect(await page.getByRole("button", { name: /^分给/ }).innerText()).toContain("同事27");
+    const 人 = 单.getByRole("option", { name: /同事27/ });
+    expect(await 人.getAttribute("aria-selected")).toBe("true");
+    expect(await 人.locator(".pool-pick-ok").count()).toBe(1);
+    await expect.poll(() => 人.evaluate((el) => {
+      const x = el.getBoundingClientRect(), 框 = el.closest("[role=listbox]")!.getBoundingClientRect();
+      return x.top >= 框.top - 1 && x.bottom <= 框.bottom + 1;
+    })).toBe(true);
+    // ↓ 换到下一位，勾跟着走
+    await page.getByLabel("搜同事名字").press("ArrowDown");
+    await expect.poll(() => 单.getByRole("option", { name: /同事28/ }).getAttribute("aria-selected")).toBe("true");
+    expect(await 人.locator(".pool-pick-ok").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 复审 11-26 S2：客户行、项目行一起领了，撤销时两部分各说各的——客户那句后面接「另撤销 N 个项目」；
+// 一边撤成、另一边 ok:false 不再盖掉整条成「撤销不了」，按「撤成一部分」写（出错样式、整句）
+it.each([
+  ["客户那句 + 另撤销项目", { ok: true, updated: 1, 提示: "这位刚才已经撤回公海了" }, { ok: true, updated: 1 }, "已撤销；这位刚才已经撤回公海了；另撤销 1 个项目", "撤了"],
+  ["客户撤成、项目撤不了", { ok: true, updated: 1 }, { ok: false, error: "已经有人动过了" }, "已撤销 1 位客户；项目没撤销：已经有人动过了", "半"],
+  ["客户撤不了、项目撤成", { ok: false, error: "负责人刚被别人改过，这次没有撤销，刷新看看" }, { ok: true, updated: 1 }, "已撤销 1 个项目；客户没撤销：负责人刚被别人改过，这次没有撤销，刷新看看", "半"],
+  // 复审 S-f：客户撤成一部分（服务端整句「已撤销 N 位；M 位……没有撤销」）、项目撤成：「另撤销 N 个项目」挪到没撤成的原因前面
+  ["客户撤成一部分、项目撤成", { ok: true, updated: 1, 提示: "已撤销 1 位；1 位负责人刚被别人改过，这次没有撤销", 有没撤成: true }, { ok: true, updated: 1 }, "已撤销 1 位；另撤销 1 个项目；1 位负责人刚被别人改过，这次没有撤销", "半"],
+  // 项目那边一个都没撤成、服务端没带话（逐个撤、updated 0）：撤销条上说是项目、说为什么，不落「已经有人动过了」这句老话，表格上方也不另冒一条
+  ["客户撤成、项目一个没撤成", { ok: true, updated: 1 }, { ok: true, updated: 0 }, "已撤销 1 位客户；1 个项目刚才有人动过，这次没有撤销", "半"],
+] as const)("客户 + 项目一起领后撤销：%s", async (_名, 客户回, 项目回, 应, 态) => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(([客, 项]) => { const w = window as unknown as W; w.__撤客户 = 客; w.__撤项目 = 项; w.__render({ 项目行: true }); }, [客户回, 项目回] as const);
+    await 行(page, "p1").waitFor();
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "p1").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe(态);
+    expect(await 撤销条(page).locator(".undo-t").innerText()).toBe(应);
+    expect(await 撤销条(page).innerText()).not.toContain("撤销不了");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 小修 1126-g 第 1 条：只勾项目行（分配走整包撤销）时项目一个都没撤成、客户那一半撤成了，服务端在 提示 里带回客户那句——
+// 不再报「撤销不了」（ok:false），按「撤成一部分」写
+it.each([
+  ["项目 0 个撤成、整包客户那一半撤成了，不报撤销不了", { ok: true, updated: 0, unchanged: 1, 提示: "已撤销 1 位客户" }, "已撤销 1 位客户；1 个项目刚才有人动过，这次没有撤销", "半"],
+  // 小修 1126-g 第 4 条：另一个标签页先撤回了这个项目（服务端回 已撤回）：算撤成，不说「有人动过」
+  ["另一个标签页先撤回了，说已经撤回公海、不说有人动过", { ok: true, updated: 0, unchanged: 0, 已撤回: 1, 提示: "这个项目刚才已经撤回公海了" }, "已撤销；这个项目刚才已经撤回公海了", "撤了"],
+] as const)("只勾项目行撤销：%s", async (_名, 项目回, 应, 态) => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate((项) => { const w = window as unknown as W; w.__撤项目 = 项; w.__render({ 项目行: true }); }, 项目回);
+    await 行(page, "p1").waitFor();
+    await 行(page, "p1").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe(态);
+    expect(await 撤销条(page).locator(".undo-t").innerText()).toBe(应);
+    expect(await 撤销条(page).innerText()).not.toContain("撤销不了");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

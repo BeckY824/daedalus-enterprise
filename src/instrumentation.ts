@@ -2,11 +2,26 @@
  * Next.js 服务启动时调一次。企业版开着时起两个钟：飞书 / 钉钉增量同步（见 enterprise-import/sync.ts）、
  * 每天 00:05 的超时回收（见 project/nightly.ts；起钟时等下面的老数据活做完马上跑一遍，补服务停着时漏的提醒和回收）；再排着做四件只做一次的老数据活：清掉企业版用不到的商机 / 合同老数据（enterprise/legacy-cleanup.ts）、
  * 老线索转线索阶段的项目（enterprise/lead-to-project.ts）、预计成交日期回填（project/expected-deal.ts）、客户级别 D 改 C（enterprise/customer-v2-db.ts）、卡点 11-01 改版的老数据（project/blocker-migrate.ts）；
- * 最后补联系人主客户的挂靠行（同一文件，每次启动都跑、只补没有的）。
+ * 最后补联系人主客户的挂靠行（同一文件，每次启动都跑、只补没有的）。录音点评的转写钟（lib/enterprise/coach-rec-jobs.ts，每 5 秒）也在这里起。
  * 桌面端、团队版服务器不设 CRM_ENTERPRISE，这里什么都不做，也不加载这些代码。
+ * 另：CRM_REQ_LOG=1 时先开慢请求日志（lib/request-log.ts）；企业版常开运行记录（慢请求、服务端出错落盘，lib/telemetry/）。
+ * 多进程部署（11-16）：上面的钟和老数据活只在 CRM_JOBS 开着、并且占到「jobs」跨进程锁的那个进程跑（lib/jobs.ts）；样式落盘和慢请求日志每个进程都开。
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.CRM_ENTERPRISE !== "1") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // antd 样式外链落盘（11-15，lib/antd-css-disk.ts）：哪个版本都装，重启 / 部署后旧页面引用的样式照样取得到
+  (await import("./lib/antd-css-disk")).装样式落盘();
+  // 慢请求日志（CRM_REQ_LOG=1 才开，见 lib/request-log.ts）：不看企业版开关，开着就记
+  if (process.env.CRM_REQ_LOG === "1") await (await import("./lib/request-log")).开请求日志();
+  // 企业版运行记录（28-⑤，lib/telemetry/server.ts）：超过 500 ms 的请求按路由落盘，每个进程都开；不是企业版、CRM_TELEMETRY=0 不开
+  if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
+  if (process.env.CRM_ENTERPRISE !== "1") return;
+  // 多进程（11-16）：钟和老数据活只许一个进程跑。CRM_JOBS=0 的不跑；开着的先占「jobs」跨进程锁，占不到也不跑（lib/jobs.ts）
+  const { 起后台任务 } = await import("./lib/jobs");
+  await 起后台任务(跑后台任务);
+}
+
+async function 跑后台任务() {
   const { 启动定时 } = await import("./lib/enterprise-import/sync");
   启动定时();
   const { 启动夜扫 } = await import("./lib/project/nightly");
@@ -23,4 +38,34 @@ export async function register() {
   })();
   // 钟照常每分钟一遍；起钟那遍补跑等老数据活做完（最多等一分钟），不和它们抢写锁
   启动夜扫(60_000, 老数据活);
+  // 录音点评的转写钟（11-22 PR4，lib/enterprise/coach-rec-jobs.ts）：每 5 秒看一眼转写中的录音，开关关着什么都不做；
+  // 重启后接着轮询已经交上的、接着交排队的
+  const { 启动转写钟 } = await import("./lib/enterprise/coach-rec-jobs");
+  启动转写钟();
+}
+
+/**
+ * 服务器动作报错记服务端日志（25C，复盘第 1 类）：Next 每个请求出错都会调这里（渲染、路由、动作）；只记动作那一种，
+ * 一行带路由、动作编号、digest（浏览器那头兜底提示里给人看的编号）、原文，不带 cookie 等请求头（lib/action-error.ts）。
+ * 浏览器那头给人看的是一句中文（components/UpdateBanner.tsx 接没人接住的、各处 catch 用 给人看的错）
+ */
+export async function onRequestError(
+  err: unknown,
+  request: { path: string; method: string; headers: Record<string, string | string[] | undefined> },
+  context: { routeType: string; routePath: string; routerKind?: string; revalidateReason?: string },
+) {
+  try {
+    const { 动作出错日志行 } = await import("./lib/action-error");
+    const 行 = 动作出错日志行(err, request, context);
+    if (行) console.error(行, err instanceof Error && err.stack ? `\n${err.stack.split("\n").slice(1, 6).join("\n")}` : "");
+  } catch {
+    /* 记日志自己出错不能再往外抛 */
+  }
+  // 企业版运行记录（28-⑤）：渲染、路由、动作出错都落一行（只记路由模式、错误名、脱敏首行、digest、角色，lib/telemetry/server.ts）
+  if (process.env.CRM_ENTERPRISE !== "1" || process.env.CRM_TELEMETRY === "0") return;
+  try {
+    await (await import("./lib/telemetry/server")).记服务端出错(err, request, context);
+  } catch {
+    /* 同上 */
+  }
 }

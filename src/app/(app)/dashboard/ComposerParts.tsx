@@ -3,6 +3,7 @@
  * 输入框四周那几样：框里左下角的工具键、框上方那一条、发送 / 打断键、框底下的提示和建议问题。
  * 只管画，状态全在 Composer。
  */
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dropdown, Tooltip } from "antd";
 import { ArrowUpOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@ant-design/icons";
@@ -14,6 +15,7 @@ import { 邮件摘要 } from "@/components/research/MailPaste";
 import type { 背调价目 } from "@/lib/research/actions";
 import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { Suggestion } from "./HomeChat";
+import type { Turn } from "@/lib/home-thread";
 
 export function ComposerTools({ 宽, 摆背调键, 背调模式, on切背调, files, setFiles, 在跑, 邮件, on开邮件, 摆粘贴键, on粘贴, on预载, 附件字, 摆附件键 = true }: {
   宽: boolean;
@@ -89,7 +91,7 @@ export function ComposerTools({ 宽, 摆背调键, 背调模式, on切背调, fi
   );
 }
 
-export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提示粘贴, on切, on不切, 没这个命令, q, cmdMatches, cmdIdx, on选命令 }: {
+export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提示粘贴, on切, on不切, 没这个命令, q, cmdMatches, cmdIdx, on选命令, 浮 = false, on指命令 }: {
   客户: string;
   背调模式: boolean;
   邮件: 邮件信号 | null;
@@ -102,6 +104,13 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
   cmdMatches: { cmd: string; hint: string }[];
   cmdIdx: number;
   on选命令: (cmd: string) => void;
+  /**
+   * 设计语言 H-A（11-21，H-新4）：命令表做成从输入框上沿向上浮出的浮层，不占高度——首页驾驶舱是上下居中的，
+   * 命令表撑高问答卡会让整块（连右边指标卡）跟着往上跳。只有首页外框里给 true；别处照旧接在框上
+   */
+  浮?: boolean;
+  /** 鼠标指到哪一行就把选中挪到哪一行（H-新3：键盘选中和鼠标悬停只亮一行）。不给 = 照旧悬停各亮各的 */
+  on指命令?: (i: number) => void;
 }) {
   if (背调模式 && 邮件)
     return (
@@ -136,8 +145,10 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
         </button>
       </div>
     );
+  /* 浮层：外面一层 0 高的锚贴着输入框上沿，命令表从锚往上长（globals.css .cli-cmds-float） */
+  const 包 = (x: ReactNode) => (浮 ? <div className="cli-cmds-float">{x}</div> : x);
   if (没这个命令)
-    return (
+    return 包(
       <div className="cli-cmds">
         <div className="cli-cmd">
           <span className="cli-cmd-k">{q.trim()}</span>
@@ -146,10 +157,15 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
       </div>
     );
   if (cmdMatches.length > 0)
-    return (
-      <div className="cli-cmds">
+    return 包(
+      <div className={`cli-cmds${on指命令 ? " cli-cmds-one" : ""}`}>
         {cmdMatches.map((c, i) => (
-          <div key={c.cmd} className={`cli-cmd${i === cmdIdx ? " cli-cmd-on" : ""}`} onMouseDown={() => on选命令(c.cmd)}>
+          <div
+            key={c.cmd}
+            className={`cli-cmd${i === cmdIdx ? " cli-cmd-on" : ""}`}
+            onMouseDown={() => on选命令(c.cmd)}
+            onMouseEnter={on指命令 ? () => on指命令(i) : undefined}
+          >
             <span className="cli-cmd-k">{c.cmd}</span>
             <span className="cli-cmd-h">{c.hint}</span>
           </div>
@@ -157,6 +173,28 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
       </div>
     );
   return null;
+}
+
+/**
+ * 排队的问题（设计语言 HC-3，用户 11-22 选 C9-A）：从对话流挪到输入框上方一枚小签
+ * 「排队 N 条：下一条 取消」。取消的是排在最前、下一个要发的那条（原来每条排队的下面各一个「取消」，动作不变、挪位置）；
+ * 全部几条悬停看。390 一行省略，「取消」不换行。
+ */
+export function QueueChip({ 排队, on取消 }: { 排队: Turn[]; on取消: (id: string) => void }) {
+  if (!排队.length) return null;
+  const 下一条 = 排队[0];
+  return (
+    <div className="cli-queue" role="status">
+      <div className="cli-queue-c">
+        <span className="cli-queue-t" title={排队.map((t, i) => `${i + 1}. ${t.question}`).join("\n")}>
+          排队 {排队.length} 条：{下一条.question}
+        </span>
+        <button type="button" className="cli-link cli-queue-x" onClick={() => on取消(下一条.id)} aria-label={`取消排队的「${下一条.question}」`}>
+          取消
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function SendKey({ 在跑, onStop, canSend, on发 }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void }) {
@@ -187,8 +225,13 @@ export function SendKey({ 在跑, onStop, canSend, on发 }: { 在跑: boolean; o
   );
 }
 
-export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 在跑, 背调模式, 背调价, AI已用完, on问 }: {
+export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 在跑, 背调模式, 背调价, AI已用完, on问, 只留额度 = false }: {
   摆建议: boolean;
+  /**
+   * 设计语言 HC-3（C10-A，首页问过之后）：输入框下不放键盘提示、三条快捷问题；
+   * 只留额度 / 背调价目那一句（要计次的人才有，企业版自部署一般不出）
+   */
+  只留额度?: boolean;
   /** 企业版驾驶舱有外框时（10-31）：示例不摆在框底下，画到欢迎语下面那一格（每条一行）；null = 那一格还没挂上。不给 = 照旧摆在框底下 */
   示例槽?: HTMLElement | null;
   suggestions: Suggestion[];
@@ -198,25 +241,33 @@ export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 
   背调模式: boolean;
   背调价: Awaited<ReturnType<typeof 背调价目>> | null;
   AI已用完: boolean;
-  on问: (x: Suggestion) => void;
+  /** 从 = 点的那颗示例（home.hero 飞进输入框用）；底下那排建议不给 */
+  on问: (x: Suggestion, 从?: HTMLElement) => void;
 }) {
   /* 4–6 个能直接点的具体问题，就摆在输入框底下——人的视线落在框上。
      ↑↓ 在这里面走，回车发选中的那条。企业版驾驶舱（10-31）搬到欢迎语下面、每条一行，点了照旧只填进输入框 */
+  /* 设计语言 HC-1（C5-A，原 H-新9）：「帮我记一条：…」读着像被截断——去掉末尾的「：…」，点了照旧填「帮我记一条：」 */
+  const 叫 = (x: Suggestion) => x.label.replace(/[:：]\s*…$/, "");
   const 示例 = 摆建议 ? (
     <div className="cli-welcome-q">
       {suggestions.map((x, i) => (
-        <button key={x.label} type="button" className={`cli-q${i === suggIdx ? " cli-q-on" : ""}`} onClick={() => on问(x)} disabled={AI已用完}>
-          {x.label}
+        <button key={x.label} type="button" className={`cli-q${i === suggIdx ? " cli-q-on" : ""}`} onClick={(e) => on问(x, e.currentTarget)} disabled={AI已用完}>
+          {叫(x)}
         </button>
       ))}
     </div>
   ) : null;
+  if (只留额度)
+    return (
+      <div className="cli-hints cli-hints-quota">{背调模式 ? <ResearchModeLine 价={背调价} /> : <AiRemaining />}</div>
+    );
   return (
     <>
       {示例槽 === undefined ? 示例 : 示例槽 && 示例 ? createPortal(示例, 示例槽) : null}
 
       <div className="cli-hints">
-        <span>
+        {/* 键盘提示：手机上不写（D38，触屏没有这几个键，globals.css .cli-hints-keys） */}
+        <span className="cli-hints-keys">
           <kbd>Enter</kbd> 发送 · <kbd>Shift+Enter</kbd> 换行 · <kbd>/</kbd> 命令
           {在跑 && (
             <>
@@ -231,7 +282,7 @@ export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 
         <span style={{ flex: 1 }} />
         {!空 && suggestions.slice(0, 3).map((x) => (
           <button key={x.label} type="button" className="cli-sugg" disabled={AI已用完} onClick={() => on问(x)}>
-            {x.label}
+            {叫(x)}
           </button>
         ))}
       </div>

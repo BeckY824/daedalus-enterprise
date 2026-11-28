@@ -3,21 +3,27 @@
 import { requiredText, isFormValidationError } from "@/lib/form-validation";
 import CustomerSearchSelect from "@/components/CustomerSearchSelect";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Modal, Form, Input, Switch, Row, Col, App, AutoComplete, Button, Select, Space, Alert } from "antd";
+import { LinkPending } from "@/components/NavProgress";
+import { Modal, Form, Input, Switch, Row, Col, AutoComplete, Button, Select, Space, Alert } from "antd";
+import SaveButton from "@/components/SaveButton";
 import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
-import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码 } from "@/lib/enterprise/customer-v2";
-import { saveContact, saveUnassignedContact } from "./actions";
+import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/enterprise/customer-v2";
+import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./actions";
 import { 挂到客户 } from "./contact-link-actions";
+import RescueKey from "../RescueKey";
 import type { 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import type { ContactRow } from "./types";
 import { useBusiness } from "@/lib/business-client";
 import { 关系候选 } from "@/lib/business-config";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
+import InlineConfirm from "@/components/InlineConfirm";
+import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import { 动作出错话 } from "@/lib/stale-deploy";
 
 /*
   与客户的关系。取值有限却不封闭（教培里有姑姑、哥哥，公司里有「副总」），
@@ -46,6 +52,7 @@ export default function ContactForm({
   onDelete,
   号码种类,
   职务选项,
+  存法,
 }: {
   open: boolean;
   onClose: () => void;
@@ -61,8 +68,8 @@ export default function ContactForm({
    * 这时「所属」可以不挑——不挑就还留在未归属，挑了就是挂回去
    */
   未归属?: boolean;
-  /** 给了就在左下角摆「彻底删除」。联系人页上未归属的人只有这儿能删 */
-  onDelete?: () => void;
+  /** 给了就在左下角摆「彻底删除」，点了就地确认一次（ls.ct.orphan）。联系人页上未归属的人只有这儿能删 */
+  onDelete?: () => 做的结果 | Promise<做的结果>;
   /**
    * 企业版联系人改版（2026-10-29，定稿 P5 第 24 条）：给了就换成企业版那一套——性别、生日、爱好、地址，
    * 联系方式是几行「类型 + 号码」（类型来自字典 contactKind；active=false 的停用了，下拉里只给这位原来就用着的）。
@@ -74,9 +81,13 @@ export default function ContactForm({
    * 存的还是 position 那一列，库里已有的文字原样显示。非企业版不看它，照旧「与客户关系」
    */
   职务选项?: string[];
+  /**
+   * 换一个存法（默认 saveContact）：受限客户详情（只负责项目的人）走 project-only-contact-actions.ts。
+   * 给了就不摆「关键联系人」开关、撞号时不摆「挂到本客户」（那边都不收）
+   */
+  存法?: (x: Parameters<typeof saveContact>[0]) => Promise<{ ok: true; id: string } | { ok: false; error: string; 撞了?: 撞到的联系人[]; 回收站?: { 类型: string; 值: string } }>;
 }) {
   const [form] = Form.useForm();
-  const { message } = App.useApp();
   const b = useBusiness();
   const 挑的 = Form.useWatch("customerId", form) as string | undefined;
   /** 未归属又还没挑客户：谈不上是谁的关键联系人，那个开关不摆 */
@@ -85,7 +96,8 @@ export default function ContactForm({
   const 守 = useFormGuard({
     open,
     form,
-    草稿键: record ? null : `新建联系人:${customerId ?? "挑人"}`,
+    草稿键: record ? `编辑联系人:${record.id}` : `新建联系人:${customerId ?? "挑人"}`,
+    编辑: !!record,
     关: onClose,
     afterOpenChange: 聚焦首项,
     不存: customerId ? [] : ["customerId"],
@@ -122,9 +134,9 @@ export default function ContactForm({
     if (!customerId || 存着) return;
     set存着(true);
     try {
-      const r = await 挂到客户(contactId, customerId);
-      if (!r.ok) return void message.error(r.error);
-      message.success(`已挂到本${b.customer}`);
+      set就地错(null);
+      const r = await 挂到客户(contactId, customerId).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没挂上，请重试") }));
+      if (!r.ok) return void set就地错(r.error);
       守.存好了();
       onSaved(contactId);
     } finally {
@@ -137,40 +149,91 @@ export default function ContactForm({
     校验没过（validateFields 抛出）也会走 finally 放开
   */
   const [存着, set存着] = useState(false);
+  /** 企业版姓名、联系方式一项都没填就点保存（设计语言 D3 · M4-d，D03）：两格一起标红，原因写在联系方式下面 */
+  const [两格红, set两格红] = useState(false);
+  /** 彻底删除没删成的原因：就地写在删除键旁（不弹顶部提示） */
+  const [删错, set删错] = useState<string | null>(null);
   /**
    * 企业版号码查重撞了（P13 第 2 条）：不静默合并，框顶上摆撞到的那几位（看得到的能点进去）。
-   * 人核对后可以「仍然保存」（同一个号两个人用），或在客户页上直接把那位挂到这位客户上
+   * 号码全公司唯一（11-20，原来的「仍然保存」取消）：人核对后改号码，或在客户页上直接把那位挂到这位客户上
    */
   const [撞号, set撞号] = useState<撞到的联系人[] | null>(null);
+  /** 号码在回收站里的客户上（审核 11-18 新建入口 P2-6，P-删-08）：拦下，框顶上摆「从回收站捞回」（同建档入口） */
+  const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
+  /** 撞号 / 回收站是失焦先查出来的（还没点保存）：黄条标题换一句；点保存撞了的照旧 */
+  const [先查的, set先查的] = useState(false);
+  const 查序 = useRef(0);
+  /** dt.contact：号码那格失焦就查一遍撞没撞（企业版），撞了把黄条摆出来，给「挂到本客户」 */
+  async function 失焦查号() {
+    if (!企业) return;
+    const 们 = ((form.getFieldValue("号码们") ?? []) as { kind?: string; value?: string }[])
+      .filter((x) => x?.kind && x.value?.trim())
+      .map((x) => ({ kind: x.kind!, value: x.value!.trim() }));
+    const 序 = ++查序.current;
+    if (!们.length) return;
+    /*
+      归属同保存（onOk 的 归属）：记录页给的 customerId；联系人页上挑的客户在表单里（3703 实操 #384：原来只传 customerId，
+      联系人页挑了客户再填它本身的电话，失焦报撞号、保存却照存；填它自己联系人的号只给通用话术）
+    */
+    const 归属 = customerId ?? (form.getFieldValue("customerId") as string | undefined) ?? null;
+    const r = await 联系人号码先查(们, record?.id ?? null, 归属).catch(() => null);
+    if (序 !== 查序.current || !r?.ok) return;
+    // 两条黄条只摆一条（复审 #384）：撞了收起回收站那条，回收站有收起撞号那条
+    if (r.撞了.length) { set回收站号(null); set撞号(r.撞了); set先查的(true); }
+    // 回收站里有（11-20 3703 实操）：失焦就摆「从回收站捞回」，同建档向导，不等点保存
+    else if (r.回收站) { set撞号(null); set回收站号(r.回收站); set先查的(true); }
+  }
   // 重新打开框时收起上次的黄条（渲染时比对，不放进 effect 里 setState）
   const [上次开着, set上次开着] = useState(open);
   if (上次开着 !== open) {
     set上次开着(open);
-    if (open) set撞号(null);
+    if (open) { set撞号(null); set回收站号(null); }
   }
-  async function 保存(照存 = false) {
-    if (存着) return;
+  /** 黄条里「挂到本客户」没成的原因：就地写在框顶上（不弹顶部提示，原型 g.notice） */
+  const [就地错, set就地错] = useState<string | null>(null);
+  /** 存上了、等对勾放完再交回去（SaveButton 的 成了）；这时点取消 / Esc 也照样交回去 */
+  const 存好交回 = useRef<(() => void) | null>(null);
+  function 交回() {
+    const f = 存好交回.current;
+    存好交回.current = null;
+    f?.();
+  }
+  function 关或收尾() {
+    if (存好交回.current) 交回();
+    else 守.要关();
+  }
+  /** 保存键（原型 g.save）：保存中 / 已保存 / 没存上都在键里；回 { ok:false, error } = 没存上，原因浮在键上方 */
+  async function 保存(): Promise<{ ok: boolean; error?: string }> {
+    if (存着) return { ok: false, error: "正在保存，请稍等" };
     set存着(true);
+    set就地错(null);
     try {
-      await onOk(照存);
+      return await onOk();
     } catch (error) {
-      if (!isFormValidationError(error)) message.error("保存失败，请刷新确认结果后重试");
+      return { ok: false, error: isFormValidationError(error) ? "有几项没填好，看标红的" : "保存失败，请刷新确认结果后重试" };
     } finally {
       set存着(false);
     }
   }
-
-  async function onOk(照存 = false) {
+  async function onOk(): Promise<{ ok: boolean; error?: string }> {
+    if (企业) {
+      const 号们 = ((form.getFieldValue("号码们") ?? []) as { value?: string }[]).map((x) => x?.value);
+      if (联系人姓名问题(true, form.getFieldValue("name"), 号们)) {
+        set两格红(true);
+        await form.validateFields().catch(() => {});
+        return { ok: false, error: "有几项没填好，看标红的" };
+      }
+    }
     const v = await form.validateFields();
     // 记录页给的 customerId 说了算；列表页上它在表单里
     const 归属 = customerId ?? (v.customerId as string);
     if (未归属 && record) {
       // 未归属的人：挑了客户就是挂过去，不挑就还留在未归属、只改资料
       const r = await saveUnassignedContact({ id: record.id, 版本: record.updatedAt, ...v, isPrimary: Boolean(v.isPrimary), customerId: 归属 || null });
-      if (!r.ok) return void message.error(r.error);
-      message.success(r.挂到 ? `已挂到「${r.挂到}」` : "已保存");
+      if (!r.ok) return { ok: false, error: r.error };
       守.存好了();
-      return void onSaved();
+      存好交回.current = () => onSaved();
+      return { ok: true };
     }
     // 企业版：新几格和号码几行另装一包（actions.ts 的 企业联系人资料），老三格由号码几行算，不再单交
     const { gender, birthday, hobby, address, 号码们, ...其余 } = v as Record<string, unknown> & { birthday?: { format: (f: string) => string } | null; 号码们?: { kind?: string; value?: string }[] };
@@ -183,59 +246,86 @@ export default function ContactForm({
           号码们: (号码们 ?? []).filter((x) => x && x.value && x.value.trim()).map((x) => ({ kind: x.kind ?? "", value: x.value ?? "" })),
         }
       : null;
-    const r = await saveContact({ id: record?.id, 版本: record?.updatedAt, ...(企业 ? 其余 : v), isPrimary: Boolean(v.isPrimary), customerId: 归属, ...(企业资料 ? { 企业: 企业资料 } : {}), ...(照存 ? { 照存: true } : {}) } as Parameters<typeof saveContact>[0]);
+    const r = await (存法 ?? saveContact)({ id: record?.id, 版本: record?.updatedAt, ...(企业 ? { ...其余, name: typeof 其余.name === "string" ? 其余.name : "" } : v), isPrimary: Boolean(v.isPrimary), customerId: 归属, ...(企业资料 ? { 企业: 企业资料 } : {}) } as Parameters<typeof saveContact>[0]);
     // 原来不看返回值：联系人刚被别人移出、或电话不收时，弹框卡在那儿什么也不说（排查 D8）
     if (!r.ok) {
-      if ("撞了" in r && r.撞了?.length) return void set撞号(r.撞了);
-      return void message.error(r.error);
+      if ("撞了" in r && r.撞了?.length) { set先查的(false); set回收站号(null); set撞号(r.撞了); return { ok: false, error: "号码撞了，看框顶上" }; }
+      if ("回收站" in r && r.回收站) { set先查的(false); set撞号(null); set回收站号(r.回收站); return { ok: false, error: "号码在回收站里，看框顶上" }; }
+      return { ok: false, error: r.error };
     }
-    message.success(record ? "已保存" : "联系人已添加");
     守.存好了();
-    onSaved(record ? undefined : r.id);
+    存好交回.current = () => onSaved(record ? undefined : r.id);
+    return { ok: true };
   }
 
-  return (
-    <Modal
-      {...守.弹窗}
-      open={open}
-      title={record ? `编辑联系人 · ${record.name}` : "添加联系人"}
-      onOk={() => void 保存()}
-      confirmLoading={存着}
-      okText="保存"
-      cancelText="取消"
-      width={560}
-      destroyOnHidden
-      footer={(原来的) =>
-        onDelete ? (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Button danger type="text" onClick={onDelete}>
+  const 脚 = (() => {
+    const 原来的 = (
+      <>
+        <Button onClick={关或收尾}>取消</Button>
+        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 成了={交回}>保存</SaveButton>
+      </>
+    );
+    return onDelete ? (
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span className="ls-ct-del">
+          <InlineConfirm
+            问="彻底删掉这位联系人？"
+            是="彻底删除"
+            做={async () => {
+              const 因 = await 跑出原因(onDelete);
+              set删错(因);
+              return 因 ? { ok: false, error: 因 } : { ok: true };
+            }}
+          >
+            <Button danger type="text">
               彻底删除
             </Button>
-            <div style={{ display: "flex", gap: 8 }}>{原来的}</div>
-          </div>
-        ) : (
-          原来的
-        )
-      }
-    >
+          </InlineConfirm>
+          {删错 && <span className="ls-row-err" role="alert" title={删错}>{删错}</span>}
+        </span>
+        <div style={{ display: "flex", gap: 8 }}>{原来的}</div>
+      </div>
+    ) : (
+      原来的
+    );
+  })();
+  const 身 = (
+    <>
+      {就地错 && <div className="csq-err" role="alert">{就地错}</div>}
+      {回收站号 && (
+        <Alert
+          type="warning"
+          showIcon
+          className="cf-trash-hit"
+          data-testid="contact-trash-hit"
+          // 号码全公司唯一：捞回后号码记在捞回的那位客户身上，这位联系人照样存不下，所以不说「捞回就能存」（复审 #384）
+          message={回收站话(先查的)}
+          description={<RescueKey 类型={回收站号.类型} 值={回收站号.值} 捞回了={() => {}} />}
+        />
+      )}
       {撞号 && (
         <Alert
           type="warning"
           showIcon
           style={{ marginTop: 8 }}
-          message="这些号码已经记在别的联系人身上，本次没保存"
+          message={先查的 ? "这个号码已经记在别的联系人或客户身上，先核对一下" : "这些号码已经记在别的联系人或客户身上，本次没保存"}
           description={
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {撞号.map((x, i) => (
                 <div key={`${x.kind}-${x.value}-${i}`} style={{ overflowWrap: "anywhere" }}>
                   {叫法(x.kind)} {x.value}：
-                  {x.contactId && x.customerId ? (
+                  {x.客户本身 ? (
+                    x.customerId ? (
+                      <Link href={`/customers/${encodeURIComponent(x.customerId)}`} target="_blank">{b.customer}「{x.customerName}」本身的号码<LinkPending /></Link>
+                    ) : `${x.同事}名下的一位${b.customer}（不在你的范围，可与他核实）`
+                  ) : x.contactId && x.customerId ? (
                     <>
                       <Link href={`/customers/${encodeURIComponent(x.customerId)}`} target="_blank">
-                        {x.name}（{x.customerName}）
+                        {联系人显名(x.name)}（{x.customerName}）
+                        <LinkPending />
                       </Link>
                       {/* 客户页上新建：多半就是同一个人，直接挂过来比再建一位好 */}
-                      {!record && customerId && x.customerId !== customerId && (
+                      {!record && customerId && !存法 && x.customerId !== customerId && (
                         <Button type="link" size="small" style={{ padding: "0 4px", height: "auto" }} disabled={存着} onClick={() => void 挂过来(x.contactId!)}>
                           挂到本{b.customer}
                         </Button>
@@ -246,17 +336,16 @@ export default function ContactForm({
                   )}
                 </div>
               ))}
-              <div>
-                确认是另一个人（比如共用的总机）：
-                <Button type="link" size="small" style={{ padding: 0, height: "auto" }} disabled={存着} onClick={() => void 保存(true)}>
-                  仍然保存
-                </Button>
-              </div>
+              {/* 按真给得出的动作说（11-20 3703 实操）：摆了「挂到本客户」键才提它，撞本客户自己的联系人叫改号码 */}
+              <div data-testid="contact-dup-advice">{撞号怎么办(撞号, customerId ?? 挑的, !record && !!customerId && !存法, b.customer)}</div>
             </div>
           }
         />
       )}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={() => { 守.改了(); if (撞号) set撞号(null); }}>
+      {守.提示}
+      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={() => { 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
+        {/* 设计语言 D3 · M4-d（D03）：规矩先写在上面，不等点了保存才知道 */}
+        {企业 && <div className="cf-rule">姓名、联系方式至少填一项</div>}
         <Row gutter={16}>
           {/* 从联系人列表进来时先选人：联系人挂在某一位学员下面，没有归属的联系人没有意义 */}
           {!customerId && (
@@ -280,7 +369,13 @@ export default function ContactForm({
             </Col>
           )}
           <Col span={12}>
-            <Form.Item name="name" label="姓名" rules={[requiredText("请填写姓名")]}>
+            {/* 企业版姓名选填（11-17 员工反馈）：姓名和联系方式至少一项，空着存空串、显示「—」；别的版本照旧必填 */}
+            <Form.Item
+              name="name"
+              label="姓名"
+              rules={企业 ? [] : [requiredText("请填写姓名")]}
+              {...(企业 && 两格红 ? { validateStatus: "error" as const } : {})}
+            >
               <Input placeholder="张伟" />
             </Form.Item>
           </Col>
@@ -329,11 +424,12 @@ export default function ContactForm({
                             <Select style={{ width: 130 }} options={类型选项} aria-label="号码类型" />
                           </Form.Item>
                           <Form.Item name={[行.name, "value"]} noStyle>
-                            <Input maxLength={号码上限} placeholder="号码或账号" aria-label="号码" />
+                            <Input maxLength={号码上限} placeholder="号码或账号" aria-label="号码" status={两格红 ? "error" : undefined} onBlur={() => void 失焦查号()} />
                           </Form.Item>
                           <Button icon={<MinusCircleOutlined />} onClick={() => remove(行.name)} aria-label="去掉这一行" />
                         </Space.Compact>
                       ))}
+                      {两格红 && <div className="ant-form-item-explain-error cf-two-err" role="alert">{姓名号码至少一项}</div>}
                       {行们.length < 每人最多号码 && (
                         <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ kind: 默认种类, value: "" })} style={{ marginBottom: 16 }}>
                           加一个联系方式
@@ -363,7 +459,7 @@ export default function ContactForm({
               </Col>
             </>
           )}
-          {!还没归属 && (
+          {!还没归属 && !存法 && (
             <Col span={12}>
               <Form.Item name="isPrimary" label="关键联系人" valuePropName="checked" extra={未归属 && 挑的 === record?.fromCustomerId && record?.wasPrimary == null ? "移出前是否关键未记录，请核对后选择" : undefined}>
                 <Switch checkedChildren="是" unCheckedChildren="否" />
@@ -377,6 +473,22 @@ export default function ContactForm({
           </Col>
         </Row>
       </Form>
+    </>
+  );
+  // 设计语言 D3 · M4-b / M4-d（D14）：新建叫「新建联系人」；编辑时名字空着只写「编辑联系人」，不写「· —」
+  const 题 = record ? (record.name?.trim() ? `编辑联系人 · ${record.name}` : "编辑联系人") : "新建联系人";
+
+  return (
+    <Modal
+      {...守.弹窗}
+      open={open}
+      title={题}
+      onCancel={关或收尾}
+      width={560}
+      destroyOnHidden
+      footer={脚}
+    >
+      {身}
     </Modal>
   );
 }

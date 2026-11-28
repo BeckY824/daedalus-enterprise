@@ -10,6 +10,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { PixelLogo } from "@/components/Logo";
 import AuthSide from "./AuthSide";
 import {记找回邮箱,useLoginEmail} from "@/lib/auth-email-prefill";
+import { useLoginClearsListMemory } from "@/lib/local-pref";
 import { 飞书登录地址 } from "@/lib/safe-next";
 
 /** server action 迟迟不返回时的等待上限。链路正常时登录在 3 秒内完成。 */
@@ -57,6 +58,8 @@ export default function LoginForm({
   去处?: string;
 }) {
   const { 曲线, 时长 } = useMotionTheme();
+  // 到了登录页就是换人 / 没人了：上一个人列表记的勾选、筛选、地址清掉（#381）
+  useLoginClearsListMemory();
   /** 托管版的账号是邮箱，自部署是管理员建的登录名。见 page.tsx */
   const 账号名 = 用邮箱 ? "邮箱" : "用户名";
   const [账号, set账号] = useLoginEmail(用邮箱);
@@ -71,31 +74,37 @@ export default function LoginForm({
   const 账号框 = useRef<HTMLInputElement>(null);
   const 密码框 = useRef<HTMLInputElement>(null);
   /**
-   * 动效只有两下：报错条撑开（不是砸下来）、登录失败时表单横向抖一下（3px，一个来回）——
-   * 密码错了这件事，看见比读见快。系统开了「减弱动态效果」就全部按 0 处理。
+   * 动效只有一下：报错条撑开（不是砸下来）。登录失败原来还让整张表横向抖 3px，原型 st.login 去掉了——
+   * 错写在对应那一格下面，看那一格就知道。系统开了「减弱动态效果」就全部按 0 处理。
    */
   const 少动 = useReducedMotion();
-  const [抖, set抖] = useState(0);
   const 秒 = (t: number) => (少动 ? 0 : t);
   const 报错 = (msg: string) => {
+    set格错(null);
     setError(msg);
-    set抖((n) => n + 1);
+  };
+  /** 错在哪一格就写在那一格下面（原型 st.login），网络这类不属于哪一格的才用表单底下那条 */
+  const [格错, set格错] = useState<{ 格: "账号" | "密码"; 话: string } | null>(null);
+  const 格上报错 = (格: "账号" | "密码", 话: string) => {
+    setError(null);
+    set格错({ 格, 话 });
   };
 
   async function 提交() {
     if (loading) return;
     if (!账号.trim()) {
-      报错(`请输入${账号名}`);
+      格上报错("账号", `请输入${账号名}`);
       账号框.current?.focus();
       return;
     }
     if (!密码) {
-      报错("请输入密码");
+      格上报错("密码", "请输入密码");
       密码框.current?.focus();
       return;
     }
     setLoading(true);
     setError(null);
+    set格错(null);
 
     let res: Awaited<ReturnType<typeof login>>;
     try {
@@ -115,7 +124,9 @@ export default function LoginForm({
     }
 
     if (!res.ok) {
-      报错(res.error);
+      // 账号或密码不对：写在密码格下面（光标回密码格，好接着改）
+      格上报错("密码", res.error);
+      密码框.current?.focus();
       setLoading(false);
       return;
     }
@@ -131,22 +142,20 @@ export default function LoginForm({
       {!居中 && <AuthSide 门={用邮箱 ? "托管版" : "自部署"} 产品名={产品名} />}
 
       <main className="auth-main">
-        <motion.form
+        <form
           className="auth-form"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void 提交();
           }}
-          animate={{ x: 抖 && !少动 ? [0, -3, 3, -2, 2, 0] : 0 }}
-          transition={{ x: { duration: 秒(时长.morph), ease: 曲线.ease } }}
         >
           <div className="auth-mobile-mark" aria-hidden>
             <PixelLogo size={40} />
           </div>
           <div className="auth-step">
             <h1>{居中 && 产品名 ? <span className="auth-solo-name">{产品名}</span> : "登录"}</h1>
-            {管理员登录 && <p className="auth-hint">系统管理员用账号密码登录。</p>}
+            {管理员登录 && <p className="auth-hint">系统管理员和没接入飞书的销售教练用账号密码登录。</p>}
             {居中 && 飞书登录 ? null : <p className="auth-hint">
               {用邮箱 ? (
                 <>
@@ -190,12 +199,16 @@ export default function LoginForm({
               }}
               size="large"
               value={账号}
-              onChange={(e) => set账号(e.target.value)}
+              onChange={(e) => { set账号(e.target.value); if (格错?.格 === "账号") set格错(null); }}
+              status={格错?.格 === "账号" ? "error" : undefined}
+              aria-invalid={格错?.格 === "账号" || undefined}
+              aria-describedby={格错?.格 === "账号" ? "auth-account-err" : undefined}
               placeholder={账号名}
               autoComplete={用邮箱 ? "email" : "username"}
               inputMode={用邮箱 ? "email" : undefined}
               autoFocus
             />
+            {格错?.格 === "账号" && <div id="auth-account-err" className="auth-field-err" role="alert">{格错.话}</div>}
             <label className="auth-label" htmlFor="auth-pw">
               密码
             </label>
@@ -206,10 +219,14 @@ export default function LoginForm({
               }}
               size="large"
               value={密码}
-              onChange={(e) => set密码(e.target.value)}
+              onChange={(e) => { set密码(e.target.value); if (格错?.格 === "密码") set格错(null); }}
+              status={格错?.格 === "密码" ? "error" : undefined}
+              aria-invalid={格错?.格 === "密码" || undefined}
+              aria-describedby={格错?.格 === "密码" ? "auth-pw-err" : undefined}
               placeholder="登录密码"
               autoComplete="current-password"
             />
+            {格错?.格 === "密码" && <div id="auth-pw-err" className="auth-field-err" role="alert">{格错.话}</div>}
             <Button type="primary" htmlType="submit" size="large" block loading={loading}>
               登录
             </Button>
@@ -254,7 +271,7 @@ export default function LoginForm({
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.form>
+        </form>
       </main>
     </div>
   );

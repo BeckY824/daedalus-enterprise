@@ -1,6 +1,6 @@
 /** 企业版选项字典有哪几类、默认选项（纯数据，设置页客户端组件也 import）。读写库在 dict.ts */
 import { 空值符 } from "@/lib/empty-value";
-export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "custAssign", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy"] as const;
+export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "custAssign", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics"] as const;
 export type 字典种类 = (typeof 字典种类们)[number];
 
 /**
@@ -15,6 +15,9 @@ export type 字典种类 = (typeof 字典种类们)[number];
  * 默认号：默认项各自的 id 序号（dict-<种类>-<号>），和 默认 一样长；不写 = 0、1、2……。拿掉过一项的那一类跳过它的号，
  *   新加的不复用（需求状态 4 号订单交付，有项目在用的库还停用留着）。旧默认 按号对：旧的第 j 项改成号是 j 的那个新默认，没有就算多出的
  */
+/** 客户属性的 10 项默认（10-31 会议定的顺序）；11-17 起也接在客户类型默认末尾（P-抬头-01） */
+const 属性默认 = ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"] as const;
+
 export const 字典定义: Record<字典种类, { 名: string; 说明: string; 默认: readonly string[]; 默认停用?: readonly string[]; 旧默认?: readonly (readonly string[])[]; 默认号?: readonly number[]; 默认顺序?: readonly string[]; 释义?: readonly (string | null)[] }> = {
   assign: { 名: "分配方式", 说明: "线索落到谁手上的方式。", 默认: ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持"], 旧默认: [["指定分配", "自动分配", "公海捞取", "暂不分配", "自拓自持"], ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自拓"]] },
   recycle: { 名: "回收原因", 说明: "线索、客户收回公海或收回重分时选的原因。", 默认: ["超时未跟进", "销售离职", "线索质量不达标", "客户主动终止", "主管收回重分配", "项目丢单", "其他"] },
@@ -89,12 +92,14 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
     同日再改一次：一般客户改叫「暂不确认」（旧默认第二轮）。
     11-11 用户：「只要未填的都用 — 代替即可」——「暂不确认」从默认里拿掉（5 号退了，以后新项从 6 号起、不复用），
     导入时空着 / 写的是阶段的客户类型留空；已经建好的库里那一项代码不删（脚本 49 改空、删字典项），老值显示时按没填兜成「—」
+    11-17 客户抬头 PR-2（P-抬头-01）：客户属性的 10 项默认接在末尾（号 6–15，5 号不复用，个体工商户在里面）；
+    老库里客户属性字典已有的项（含停用的旧值、自己加的）第一次读客户类型时并过来，见 dict.ts 并入客户属性
   */
   custType: {
     名: "客户类型",
     说明: "客户是哪一类买家。",
-    默认: ["个人买家", "中间贸易商", "国家代理商", "经销商", "专业运营商"],
-    默认号: [0, 1, 2, 3, 4],
+    默认: ["个人买家", "中间贸易商", "国家代理商", "经销商", "专业运营商", ...属性默认],
+    默认号: [0, 1, 2, 3, 4, ...属性默认.map((_, k) => 6 + k)],
     旧默认: [
       ["个人买家", "贸易商", "代理商", "经销商"],
       ["个人买家", "中间贸易商", "国家代理商", "经销商", "专业运营商", "一般客户"],
@@ -117,7 +122,7 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
   custAttr: {
     名: "客户属性",
     说明: "客户是哪一类主体，客户看板按它分列。",
-    默认: ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"],
+    默认: 属性默认,
   },
   /*
     项目关联客户 / 联系人（2026-10-29，P17）：项目详情页「关联客户」「关联联系人」里给每一位标，存在关联那一行上
@@ -144,6 +149,11 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
   followInitiator: { 名: "发起主体", 说明: "这次沟通是谁发起的。", 默认: ["双方约定", "我方发起", "客户发起", "内部会议"] },
   // 运营策略（11-08 渠道两层）：渠道上用什么打法获客，多选（Channel.strategies）。对方没给默认，留空由市场在设置里加；名字对方写的是暂定
   channelStrategy: { 名: "运营策略", 说明: "在这个渠道上用什么打法获客，可多选。", 默认: [] },
+  /*
+    物流状态（11-19，迁移 154）：项目「物流运输」进程上填，存在 Project.logisticsStatus（选项名）。
+    客户只说加这个字段、没给取值：先按常见的三步给默认，设置里可改名、加项、停用
+  */
+  projLogistics: { 名: "物流状态", 说明: "项目的货走到哪一步了。", 默认: ["待发货", "运输中", "已签收"] },
   /*
     项目画像又加七项（10-31）：都单选、可不填，存在 Project 的七列上（迁移 102），和前五项一样存选项名。
     取值从「差」排到「好」；不带「其他」，选项不够就在设置里加。

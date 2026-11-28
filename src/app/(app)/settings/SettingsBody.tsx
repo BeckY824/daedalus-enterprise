@@ -5,12 +5,14 @@ import SettingsView from "./SettingsView";
 import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
-import { 角色字典, 异常类别字典, 能进公海的阶段 } from "@/lib/project/db";
+import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
+import { 导出必填拦截Action } from "./required-block-actions";
+import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
@@ -18,7 +20,8 @@ import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 能改后台设置, 是总管理 } from "@/lib/enterprise/permissions";
+import { 能进设置, 是总管理 } from "@/lib/enterprise/permissions";
+import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
 import { getSetting } from "@/lib/settings";
@@ -81,11 +84,15 @@ export default async function SettingsBody() {
   // 进设置页 / 改后台设置（11-01 #9）：企业版只认业务角色——系统管理员，勾了「不管设置」的不行；
   // 别的版本照旧账号 ADMIN。和服务端 settings/actions.ts 能改设置、org-actions.ts 能改的人 同一套
   const 权限org = 企业版() ? await 权限组织() : null;
-  const 可进 = (企业版() ? 能进设置(me, 权限org) : me.role === "ADMIN");
-  const 可改 = (企业版() ? 能改后台设置(me, 权限org) : me.role === "ADMIN");
-  // 企业版不是系统管理员（11-03 D3-1）：只给个人资料、登录与密码、快捷键、外观（回收站副手另多回收站），
-  // 成员、组织架构、项目模式、操作日志都不出、数据也不取
-  const 只个人 = 企业版() && !可进;
+  /*
+    按登录身份（P-界面-46，lib/enterprise/settings-scope.ts）：系统管理员全看全改；别人（含只读管理员、条线总管理）只个人几项
+    （加自己能改的，比如给下属设线索配额），P-全局-02 不放宽。原来「只读 = 可进 && !可改」而 可进 和 可改 是同一个判断，只读恒为 false（PR10b ④）：
+    现在按真实权限算（只读管理员 = true），只在他能进的页签里起作用，不扩大可见范围。成员、组织架构、项目模式、操作日志在 只个人 时都不出、数据也不取
+  */
+  const 范围 = 设置范围of(me, 权限org, 企业版());
+  const { 可看, 可改, 只读, 只个人 } = 范围;
+  // 导入导出、导出记录、回收站这些栏的老判断（同 可看）
+  const 可进 = 企业版() ? 能进设置(me, 权限org) : me.role === "ADMIN";
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
   const 项目设置底 = business.projectMode && !只个人
@@ -101,8 +108,8 @@ export default async function SettingsBody() {
         企业版() ? 原因字典() : null,
         企业版() ? 读卡点角色开关() : null,
         企业版() ? 卡点权限(me).then((x) => x.能管) : false,
-        // 每人手上的线索 / 商机项目数，和 lib/project/db.ts 持有数 同一个口径
-        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: { pooledAt: null, result: null, phase: { in: [...能进公海的阶段] } }, _count: { _all: true } }),
+        // 每人手上的线索 / 商机项目数，直接用 lib/project/db.ts 持有数 那份条件（算持有：排待分配、仅记录用的）
+        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有, _count: { _all: true } }),
         // 提成比例 A / B 只企业版有：别的版本不读、卡片不出
         企业版() ? 读提成比例() : null,
       ]).then(([角色, 用量, 类别, 类别用量, 组织规则, 卡点默认, 卡点原因, 卡点开关, 能改卡点, 持有, 提成比例]) => {
@@ -209,6 +216,7 @@ export default async function SettingsBody() {
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
           回收站副手: [...(org.回收站副手 ?? [])],
+          无主线索复核人: org.无主线索复核人 ?? null,
         };
       })()
     : null;
@@ -217,8 +225,19 @@ export default async function SettingsBody() {
     开关和天数谁能改同服务端 改组织规则 的三态那一块（各进程时限）；占位词表只给能改后台设置的人读（同 三态读占位词）
   */
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null }
+    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null }
     : null;
+  /*
+    线索配额（PR10b ③）：「后台设置谁能改」表里线索配额默认给直属上级、虚线上级（edit-perm-table.ts），
+    可入口 LeadAssignCard 原来只在系统管理员才有的「组织架构」页签里，销售管理有权限却找不到。
+    只个人的人手下有能设配额的人时，单给一栏「线索配额」；系统管理员照旧在组织架构里
+  */
+  /*
+    市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能把销售在允许 / 暂停之间拨，别的后台设置照旧不开（只个人）。
+    能不能拨只认服务端每行算好的 能改参与（lead-assign 参与可选）；这一栏里也有配额那一列，手下有能设配额的人时不再另摆「线索配额」
+  */
+  const 线索分配栏 = 只个人 && 线索分配?.some((r) => r.能改参与) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
+  const 线索配额 = 只个人 && !线索分配栏 && 线索分配?.some((r) => r.能设配额) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
   // 谁能导入只认 import-perm.ts 一处（现在企业版是老板、总管理员），以后放宽只改那里
   const 能导入 = await 能导入导出(me);
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
@@ -236,13 +255,18 @@ export default async function SettingsBody() {
 
   return (
     <SettingsView
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org) }}
+      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined }}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}
-      isAdmin={可进}
+      isAdmin={可看}
       /* 管理员（admin）能进来看、不能改（11-01）：AI 接入 / 业务设置那几栏控件全灰，团队成员不给编辑 */
-      只读={可进 && !可改}
+      只读={只读}
+      身份={范围.身份}
+      我的角色={[...(权限org?.成员.get(me.id)?.角色们 ?? [])]}
+      条线={!!权限org?.成员.get(me.id)?.line && !是总管理(me, 权限org)}
+      线索配额={线索配额}
+      线索分配栏={线索分配栏}
       /* 勾了「不管设置」的总管理进不了设置（C1）：导入、回收站这几栏也跟着「可进」走，不只看本人能不能导入（D2-1） */
       企业版导入={企业版() && 可进 && 能导入}
       /* 不能导入的人那栏永远是空的，不摆 */
@@ -260,6 +284,8 @@ export default async function SettingsBody() {
       机器={机器}
       logs={(只个人 ? [] : logs).map(成日志行)}
       导出记录={导出日志 && 导出日志.map(成日志行)}
+      /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
+      合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

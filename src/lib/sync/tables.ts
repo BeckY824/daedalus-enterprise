@@ -47,6 +47,8 @@ export const 同步表 = [
 /** 明确不同步的表（和上面合起来要覆盖 schema 里的全部模型，守卫用例据此判「新加的表没人管」） */
 export const 不同步表 = [
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
+  // 客户编号计数（11-17 客户抬头 PR-1，迁移 147）：企业版一台服务器上发号，不走团队同步
+  "CustomerNoSeq",
   // 团队版项目模式 1a（2026-10-23）先只在本机；1b 接同步时挪进 同步表，路由按 Project.ownerId + customerId
   "Project", "ProjectMember", "ProjectRole", "ProjectExceptionCategory", "ProjectNodeLog", "FollowUpProject", "CustomerCreator",
   // 客户换负责人的记录（2026-10-24 企业版 D-36）：同项目模式一起先只在本机
@@ -90,11 +92,29 @@ export const 不同步表 = [
   "EntChannelMain",
   // 企业版撞号台账（2026-11-10，migrations/115）：同上
   "EntDupeHit",
+  // 企业版扫库检测的查询记录与触发名单（2026-11-27，迁移 178）：同上
+  "EntScanQuery", "EntScanTrigger",
+  // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
+  "EntCoachTopic", "EntCoachReply",
+  // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
+  "EntCoachRecording",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // 企业版客户三态：沟通第一次有效的时刻（2026-11-12，migrations/132）：同上
   "EntFollowUpFirstValid",
-  // 企业版客户背调（2026-11-12，migrations/134）：同上
+  // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
+  "EntReplyOverdue",
+  // 企业版判无效待补（2026-11-20，migrations/155）：同上
+  "EntLeadMakeup",
+  // 企业版主动放弃（豁免）（2026-11-20，migrations/160）：同上
+  "EntLeadGiveUp",
+  // 企业版必填拦截记录（2026-11-23，migrations/164）：同上
+  "EntRequiredBlock",
+  // 企业版合并客户的合并单（2026-11-25，迁移 171）：同上；挪动明细只对这台库里的行 id 有意义，撤回也只在这台做
+  "EntCustomerMerge",
+  // 企业版跨负责人合并申请和同意人（2026-11-26，迁移 174）：同上；申请执行时调的是这台库里的合并，也只在这台做
+  "EntMergeRequest", "EntMergeApprover",
+  // 企业版客户背调（2026-11-12，migrations/182）：同上
   "EntCustomerResearch",
 ] as const;
 
@@ -108,7 +128,8 @@ export const 不同步表 = [
  *   同步的话谁都能在自己电脑上把自己改成老板，再同步给全队（2026-10-04 两档权限）。别人的账号同步进来默认业务员
  */
 export const 不同步列: Record<string, string[]> = {
-  Customer: ["lastFollowAt"],
+  // customerNo：客户编号（11-17 PR-1）企业版服务器上发号、唯一索引，不随团队同步带到别的机器
+  Customer: ["lastFollowAt", "customerNo"],
   User: ["password", "role"],
 };
 
@@ -125,12 +146,15 @@ export const 指向人的列: [string, string][] = [
   ["Channel", "channelOwnerId"],
   // 渠道创建人（2026-10-29，migrations/070）：不建外键
   ["Channel", "createdById"],
+  // 联系人谁建的（2026-11-12，migrations/135，只在受限客户详情新增时写）：不建外键
+  ["Contact", "createdById"],
   ["Customer", "salesOwnerId"],
   ["Customer", "channelOwnerId"],
   ["CustomerPool", "userId"],
   ["CustomerClaim", "userId"],
   ["CustomerMerge", "userId"],
   ["CustomerNotDupe", "userId"],
+  ["CustomerNotDupe", "undoneById"],
   ["ContractOwner", "salesOwnerId"],
   ["ContractOwner", "channelOwnerId"],
   ["Opportunity", "ownerId"],
@@ -166,6 +190,16 @@ export const 指向人的列: [string, string][] = [
   ["EntDupeHit", "ownerId"],
   ["EntDupeHit", "approverId"],
   ["EntDupeHit", "decidedById"],
+  // 企业版扫库检测（2026-11-27，迁移 178）：查询人、被查的人、通知收件人，不建外键
+  ["EntScanQuery", "userId"],
+  ["EntScanTrigger", "userId"],
+  ["EntScanTrigger", "notifiedTo"],
+  // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
+  ["EntCoachTopic", "authorId"],
+  ["EntCoachTopic", "closedById"],
+  ["EntCoachReply", "userId"],
+  // 企业版录音点评（2026-11-22，迁移 162）：录的人，不建外键
+  ["EntCoachRecording", "authorId"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],
@@ -211,9 +245,26 @@ export const 指向人的列: [string, string][] = [
   ["EntLeadVerify", "finalById"],
   ["EntLeadVerifyLog", "userId"],
   ["EntLeadQuotaBonus", "userId"],
+  // 企业版判无效待补（2026-11-20）：不建外键
+  ["EntLeadMakeup", "userId"],
+  // 企业版主动放弃（豁免）（2026-11-20）：不建外键
+  ["EntLeadGiveUp", "userId"],
+  ["EntLeadGiveUp", "toUserId"],
+  // 企业版必填拦截记录（2026-11-23）：不建外键
+  ["EntRequiredBlock", "userId"],
   // 企业版项目回款（2026-10-31）：谁记的
   ["EntProjectPayment", "userId"],
-  // 企业版客户背调（2026-11-12，migrations/134）：谁发起的，不建外键
+  // 企业版合并客户的合并单（2026-11-25）：谁并的、被并客户当时的负责人和创建人、谁撤回的；不建外键
+  ["EntCustomerMerge", "byUserId"],
+  ["EntCustomerMerge", "fromOwnerId"],
+  ["EntCustomerMerge", "fromCreatorId"],
+  ["EntCustomerMerge", "undoneById"],
+  // 企业版合并申请（2026-11-26）：谁发起、谁结束的，要谁同意、从谁转来；不建外键
+  ["EntMergeRequest", "byUserId"],
+  ["EntMergeRequest", "endedById"],
+  ["EntMergeApprover", "userId"],
+  ["EntMergeApprover", "fromUserId"],
+  // 企业版客户背调（2026-11-12，migrations/182）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
 ];
 

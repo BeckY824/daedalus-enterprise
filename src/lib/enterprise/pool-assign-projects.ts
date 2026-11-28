@@ -4,18 +4,21 @@ import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
 import { 历史负责人 } from "@/lib/project/pool-owner";
-import { 换负责人待办, 待办痕 } from "@/lib/project/carry-tasks";
+import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕 } from "@/lib/project/carry-tasks";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 公海项目市场转, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import type { 带走的 } from "@/lib/carry-over-db";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
+import type { 出公海原值 } from "@/lib/enterprise/customer-assign-way";
+import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 
 /**
  * 分配时客户在客户公海里、整包出公海的那几位（P-公海-10）：撤销条原样带回 撤销公海项目，整包退回。
  * 形状同客户公海分配的撤销条（原 = 客户 id + 出公海前的负责人、带过来、公海项目），撤销时照 撤销公海 认，前端传的不信
  */
-export type 整包撤销 = { 原: { id: string; 值: string }[]; 带过来: 带走的; 公海项目: string[] };
+export type 整包撤销 = { 原: 出公海原值[]; 带过来: 带走的; 公海项目: string[] };
 
 /** 分公海项目事务外先备好的：组织（市场转客户要认角色）、分配方式叫法、带不带待办（C-06） */
 export type 分项目上下文 = { org: 组织 | null; way: string; 带: boolean | undefined };
@@ -44,6 +47,10 @@ export async function 在事务里分公海项目们(
 ): Promise<分项目们结果> {
   const { org, way, 带 } = 上下文;
   const 出: 分项目们结果 = { 分到: [], 没分到: [], 跟来: 0, 连客户: 0, 整包: { 原: [], 带过来: { 计划: [], 待办: [], 商机: [], 项目: [] }, 公海项目: [] }, 随客户: [] };
+  const 出了的客户 = new Set<string>();
+  // 动手前记下这几位客户存的客户状态，分完记到这一下的 pool-claim / 整包出公海的领取行上，撤销时原样还回（cust-status-undo.ts）
+  const 动手时 = new Date();
+  const 原状态 = await 读客户状态(tx, await 项目的客户们(tx, ids));
   for (const id of ids) {
     let 包: 整包出公海 | null = null;
     let 同事待分配: 同事待分配条[] = [];
@@ -67,10 +74,13 @@ export async function 在事务里分公海项目们(
       // 市场转客户的待办计划还归市场（P-转-10），勾不算数
       const 这带 = 转 ? undefined : 带;
       const 几条 = await 换负责人待办(tx, p, 原, 给, 这带);
-      await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 待办痕(这带, 几条));
+      // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
+      await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(这带, 几条)));
       if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
-      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way)).同事待分配;
+      // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）
+      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false)).同事待分配;
+      出了的客户.add(p.customerId);
       return null;
     })();
     if (原因) {
@@ -83,10 +93,13 @@ export async function 在事务里分公海项目们(
     if (带来) {
       出.连客户 += 1;
       出.跟来 += 带来.公海项目.length;
-      出.整包.原.push({ id: 带来.customerId, 值: 带来.旧 });
+      出.整包.原.push({ id: 带来.customerId, 值: 带来.旧, ...(带来.分 !== undefined ? { 分: 带来.分 } : {}) });
       出.整包.公海项目.push(...带来.公海项目);
       for (const k of ["计划", "待办", "商机", "项目"] as const) 出.整包.带过来[k]!.push(...(带来.带过来[k] ?? []));
     }
   }
+  // 分出了公海 = 又在推：整批分完攒齐客户一次重算（cust-status-auto-db.ts 进出公海重算），不逐个项目算
+  await 进出公海重算(tx, 出了的客户);
+  await 原状态记到出公海痕(tx, 原状态, 动手时);
   return 出;
 }

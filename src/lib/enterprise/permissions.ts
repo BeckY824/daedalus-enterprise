@@ -8,31 +8,54 @@
  * 四权（看 / 编 / 转 / 删）：
  *   - 系统管理员（director，没设业务线或带「系统管理员」标记，P-判定-06）：全部；软删、真删、回收站；切换视角、后台设置、导入导出、成员管理只给他。
  *     带标记又设了业务线的两个身份并存：全局权限照系统管理员，同时也是那条线的条线总管理（不被线收窄）
- *   - 条线总管理（director 又设了业务线）：看本线人员名下全部；条线内别人负责的只看，本人负责的能编（X-07）；条线内能转让；不能删（line-viewer.ts 条线范围of）
+ *   - 条线总管理（director 又设了业务线）：看本线人员名下全部；条线内别人负责的只看，本人负责的能编（X-07）；条线内能转让；不能删（line-viewer.ts 条线范围of），
+ *     兼了销管 / 销售 / 渠运的按那一角色删自己负责的（11-18 第 11 题）
  *   - 销管（sales_mgr）：看实线下属整条链 + 自己 + 公海；只编辑自己负责的；转让直属一级（同业务线）；自己负责的能软删
  *   - 销售（sales）：自己 + 公海；编辑、转让、软删自己负责的
  *   - 市管（marketing_mgr）：看本人 + 直属下级创建的项目（线索，不管什么状态，11-05 客户定）+ 直属市场成员相关的 + 公海；不编辑；转让直属一级；不删。
  *     能当负责人、交接接收人（11-05 客户：「市场管理是可以当负责人的」），名下的能转出
  *   - 项目组员（project_ops）：看加入的项目；被指定为负责人才能编辑；不转、不删
- *   - 渠运（channel_ops）：本人负责的能看、编、软删，成熟后转出给销售；自己创建的客户一直看得到（market.ts）；不领公海
+ *   - 渠运（channel_ops）：本人负责的能看、编、软删，成熟后转出给销售；自己创建的客户一直看得到（market.ts）；不领公海（经号码查重可领，自动分给销售）
  *   - 设了「只看某人」的（org.只看某人，V3.5.1 市管特例）：业务数据只看 那个人 = 创建人或负责人 的，公海照常；不当负责人、不编、不转、不删
  *   - 管理员只读（admin、不兼 director）：看全部（设了业务线只看这条线，line-viewer.ts）；什么都不能改，服务端统一拦在 team-scope
+ *   - 销售教练（coach、不兼 director，11-17）：同管理员只读那套（看全部、写全拦、不当负责人、不领不建）；
+ *     设了业务线也照样看全部、不按线只看本线（总表《权限落地规划-V3.5.1》第 38 行「一、角色」销售教练：「第一版不按业务线、只看全部」；
+ *     第 285 行 P-教练-01：「第一版不按业务线，设了业务线也看全部」，取代方案页 Q10 早期「能按线设」的建议，用户 11-17 定）——
+ *     按线只看这条线只认管理员（line-viewer.ts 按线的线 只认 admin，visibility.ts 只读那一支）；
+ *     另能发起教练主题（单独的表，判定在 coach-topic.ts），电话对他藏（field-perm.ts 教练固定字段）
  *   - 没设角色 / 停用：只看公海
  * 转让白名单（四选一）：负责人本人、实线直属上级（只一级）、条线总管理（条线内）、系统管理员。
- * 领公海：销售、销管、条线总管理、系统管理员。回收站：系统管理员 + 回收站副手（org.回收站副手）。
+ * 领公海：销售、销管、条线总管理、系统管理员（市管、渠运仅经号码查重可领，自动分给销售）。回收站：系统管理员 + 回收站副手（org.回收站副手）。
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import type { 业务角色, 业务线 } from "@/lib/sync/dept-policy";
+import { 是只读角色们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
-import { 按线的线, 按线范围of, 条线范围of } from "./line-viewer";
+import { 本线放开看得到 } from "./await-assign-open";
+import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 是系统管理员of, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
 import { 找条线总管理 } from "./tri-state-people";
 
 export type 谁 = { id: string; role?: string | null };
 /** 判权限用到的项目字段。已加入 = 点了同意（inviteStatus = JOINED）的组员 userId */
-export type 权限项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[] };
+export type 权限项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
+  /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
+  phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null };
+
+/**
+ * 判 能看项目（等四权）要从库里取的全部项目列（组员另带）。凡是查出项目再交给 能看项目 的地方都用这份（或 权限项目选），
+ * 别各写一份：P-转-42 加了待分配本线放开的几格后，有几处 select 没带，判断恒为假（首页、列表有，点进去找不到）。
+ * 只是 Prisma select 用的纯数据（这个文件客户端组件也 import）
+ */
+export const 权限项目列 = {
+  ownerId: true, creatorId: true, pooledAt: true, bizLine: true,
+  phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true,
+} as const;
+/** 权限项目列 + 点了同意的组员（交给 能看项目 前用 带已加入 转成 已加入） */
+export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } as const;
+/** 按 权限项目选 查回来的行 → 交给 能看项目 的 权限项目（members → 已加入） */
+export const 带已加入 = <T extends { members: readonly { userId: string }[] }>(r: T): T & { 已加入: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId) });
 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];
@@ -98,15 +121,25 @@ export function 只读按线(me: 谁, org: 组织 | null): 业务线 | null {
 }
 
 /**
- * 只读角色：业务角色里有管理员（admin）、又不是总管理（director）。「可以看所有。但不能做任何编辑」（11-01）。
+ * 只读角色：业务角色里有管理员（admin）或销售教练（coach，11-17）、又不是总管理（director）。「可以看所有。但不能做任何编辑」（11-01）。
  * 写全拒：服务端在 lib/team-scope.ts 加上限定统一拦（visibility.ts 算出来的范围带 只读），界面写入按钮按这个藏 / 灰。
- * 不是企业版没有这个角色
+ * 名单在 dept-policy.ts 只读业务角色。不是企业版没有这个角色
  */
 export function 只读角色(me: 谁, org: 组织 | null): boolean {
-  return !老() && !!org && 有(org, me.id, ["admin"]) && !有(org, me.id, ["director"]);
+  return !老() && !!org && 是只读角色们(角色们(org, me.id));
 }
-/** 只读角色写的时候那一句 */
+/** 只读角色写的时候那一句（管理员）；按人说用 只读话of */
 export const 只读角色话 = "管理员只能看，不能改任何数据";
+/** 销售教练写的时候那一句 */
+export const 教练只读话 = "销售教练只能看，不能改任何数据";
+/** 是不是销售教练（只读那一类，不兼总管理）：只读那句话、不能当负责人那句话按这个说 */
+export function 是教练(me: 谁, org: 组织 | null): boolean {
+  return 只读角色(me, org) && 有(org!, me.id, ["coach"]) && !有(org!, me.id, ["admin"]);
+}
+/** 只读角色写的时候那一句，按人说：销售教练说教练那句，别的（管理员、兼了管理员的）照旧 */
+export function 只读话of(me: 谁, org: 组织 | null): string {
+  return 是教练(me, org) ? 教练只读话 : 只读角色话;
+}
 /**
  * 能当负责人（11-03 完成度 D3-9 / C3-1）：企业版 = 有业务角色、不是只读管理员（含按线的）；不看账号角色——
  * 账号 ADMIN 的真销售能选，没设角色的人、只读管理员选不到（原来只排除账号 ADMIN，管理员照样进下拉、能被转给、能接交接）。
@@ -121,7 +154,7 @@ export function 能当负责人(org: 组织 | null, userId: string): boolean {
 export function 不能当负责人话(org: 组织 | null, userId: string): string | null {
   if (老()) return null;
   if (没设业务角色(org, userId)) return "该成员还没设业务角色，不能当负责人，请找总管理设置";
-  if (只读角色({ id: userId }, org)) return "管理员只读，不能当负责人";
+  if (只读角色({ id: userId }, org)) return 是教练({ id: userId }, org) ? "销售教练只读，不能当负责人" : "管理员只读，不能当负责人";
   if (只看的人(org, userId)) return "设了「只看某人」的成员只能看，不能当负责人";
   return null;
 }
@@ -168,21 +201,25 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
   if (老()) return 老管(me) || me.id === p.ownerId || !!p.pooledAt;
   // 没设角色：只看公海（V3.5.1）
   if (!org || 没设业务角色(org, me.id)) return !老() && !!org && !!p.pooledAt;
-  // 只看某人：那个人（和自己）是负责人或创建人的，加上公海
+  // 只看某人：那个人（和自己）是负责人或创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
   const 目标 = 只看的人(org, me.id);
-  if (目标) return !!p.pooledAt || [目标, me.id].some((x) => x === p.ownerId || x === p.creatorId);
+  if (目标) return !!p.pooledAt || [目标, me.id].some((x) => x === p.ownerId || x === p.creatorId) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;
   if (p.已加入?.includes(me.id)) return true;
+  // 条线总管理：负责人或创建人在本线（P-看-18：列表数据层按同一个 本线的项目 / 本线建的项目条件 认，line-viewer.ts）
   const 条线 = 条线范围of(org, me.id);
-  if (条线 && (条线.人们.includes(p.ownerId) || (!!p.creatorId && 条线.人们.includes(p.creatorId)))) return true;
+  if (条线 && 本线的项目(条线, p)) return true;
   const 按线 = 按线范围of(org, me.id);
   if (按线) return 按线.人们.includes(p.ownerId) || (!!p.creatorId && 按线.人们.includes(p.creatorId)) || 项目业务线(p, org.成员) === 按线.线;
   if (p.creatorId === me.id && 有(org, me.id, 市场角色)) return true;
   // 市场管理：直属下级建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 实线下属(org, me.id, 1).has(p.creatorId)) return true;
+  // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
+  // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
+  if (本线放开看得到(org, me.id, p)) return true;
   return 看得到下属的(org, me.id, p.ownerId);
 }
 
@@ -320,31 +357,43 @@ export function 能分配线索(me: 谁, org: 组织 | null): boolean {
 }
 
 /**
+ * 把销售在「允许 / 暂停」参与自动分配之间拨（客户 11-21 选 A）：系统管理员，加市场管理（marketing_mgr）。
+ * 「禁止」仍只给系统管理员，那一道在 lead-assign 参与改动挡；只读管理员、设了「只看某人」的不行。只认业务角色，别的后台设置不跟着放开
+ */
+export function 能拨参与暂停(me: 谁, org: 组织 | null): boolean {
+  if (是系统管理员(me, org)) return true;
+  return !老() && !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["marketing_mgr"]);
+}
+
+/**
  * 公海：分给同事、撤销分配、把别人的客户放回公海、标无效客户（原 constants.ts 管全队客户 = 账号 ADMIN / MANAGER）：
  * 总管理（系统管理员、条线总管理）、销售管理。恢复无效客户另走 能恢复
  */
 export function 能管公海(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
-  return !!org && !只读角色(me, org) && 有(org, me.id, ["director", "sales_mgr"]);
+  // 设了「只看某人」的什么都不能改（P-看-09），兼销管也不管公海（审核 11-18 权限 P2-2）
+  return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["director", "sales_mgr"]);
 }
 
 /**
  * 软删（客户、联系人、项目、线索、沟通记录进回收站）：系统管理员；销售、销管、渠运删自己负责的（V3.5.1）。
  * 条线总管理、市管、项目组员、管理员只读、只看某人的不能删。负责人 = 这一行的负责人（客户 salesOwnerId、项目 ownerId）；
- * 跟进、附件这类挂在项目 / 客户下的，传它所属那一行的负责人
+ * 跟进、附件这类挂在项目 / 客户下的，传它所属那一行的负责人。
+ * 一人多个角色按任一角色放行（P-判定-01，客户 11-18 第 11 题选 A）：条线总管理兼销管 / 销售 / 渠运的，自己负责的能删，
+ * 别人负责的照旧不能删；条线身份不再一票否决
  */
 export function 能删除(me: 谁, org: 组织 | null, 负责人: string | null | undefined): boolean {
   if (老()) return 老板(me);
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   if (是系统管理员(me, org)) return true;
-  return !!负责人 && 负责人 === me.id && 有(org, me.id, 负责人角色) && !条线范围of(org, me.id);
+  return !!负责人 && 负责人 === me.id && 有(org, me.id, 负责人角色);
 }
 
 /** 列表上摆不摆删除按钮（批量删）：有可能删得了任何一行的人。每行删不删得了，服务端再按 能删除 逐行判 */
 export function 能删一些(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老板(me);
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
-  return 是系统管理员(me, org) || (有(org, me.id, 负责人角色) && !条线范围of(org, me.id));
+  return 是系统管理员(me, org) || 有(org, me.id, 负责人角色);
 }
 
 /** 真删（回收站里彻底删除、清空回收站）：只有系统管理员 */
@@ -373,7 +422,7 @@ export function 能新建和领取(me: 谁, org: 组织 | null): boolean {
 /** 新建项目（建档向导）挡在哪：能 = null；只读管理员说只能看，没设业务角色说去设（11-03 D3-7 ④） */
 export function 不能新建项目话(me: 谁, org: 组织 | null): string | null {
   if (能新建和领取(me, org)) return null;
-  return org && 只读角色(me, org) ? 只读角色话 : 没业务角色不能新建话;
+  return org && 只读角色(me, org) ? 只读话of(me, org) : 没业务角色不能新建话;
 }
 
 /**
@@ -406,11 +455,21 @@ export function 是经理(me: 谁, org: 组织 | null): boolean {
 }
 
 /**
+ * 客户页「范围」筛选里有没有「我可见的」、默认是不是它（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：
+ * 能看到的比「我负责的 + 我参与的」多的人——管理层（含手下有人的）、能看全部 / 只读管理员和教练、市场角色（能看自己建的）、设了只看某人的。
+ * 只是销售的没有这一项，默认「我负责的」
+ */
+export function 有管理范围(me: 谁, org: 组织 | null): boolean {
+  if (!org) return false;
+  return 是管理层(me, org) || 能看全部(me, org) || 只读角色(me, org) || 有(org, me.id, 市场角色) || !!只看的人(org, me.id) || !!按线范围of(org, me.id);
+}
+
+/**
  * 「管理层」：总管理、销售管理、市场管理，或手下有人（直属 / 虚线上级）；设了「只看某人」的不算（11-03）。
  * 首页、复盘按人看、给下属推必填这类「管人」的入口用；不等于能编辑别人的项目
  */
 export function 是管理层(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
   if (!org || 只看的人(org, me.id)) return false;
-  return 有(org, me.id, ["director", "admin", "sales_mgr", "marketing_mgr"]) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
+  return 有(org, me.id, ["director", "admin", "coach", "sales_mgr", "marketing_mgr"]) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
 }

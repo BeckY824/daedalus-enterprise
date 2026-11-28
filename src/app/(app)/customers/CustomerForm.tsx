@@ -3,11 +3,12 @@
 import DatePicker from "@/components/BusinessDatePicker";
 
 import { isCalendarDate } from "@/lib/schedule-date";
-import { requiredText } from "@/lib/form-validation";
+import { requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
 
 import OptionInput from "@/components/OptionInput";
-import { useEffect, useState } from "react";
-import { Alert, App, AutoComplete, Button, Col, Divider, Form, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Typography } from "antd";
+import { useEffect, useRef, useState } from "react";
+import SaveButton from "@/components/SaveButton";
+import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
@@ -19,6 +20,7 @@ import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简 } from "@/lib/business-config";
 import { 国家候选, 改过的档案, 客户等级, 客户等级说明, 规整官网, type 外贸档案 } from "@/lib/customer-extra";
 import { 查电话 } from "@/lib/phone";
+import { 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 推荐方式 } from "@/lib/referrer-kind";
 import { 带走说法 } from "@/lib/carry-over";
 import { 聚焦首项 } from "@/lib/modal-focus";
@@ -31,6 +33,8 @@ import { 三种业务线, 客户业务线必填 } from "@/lib/enterprise/assign-
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
+import { 动作出错话 } from "@/lib/stale-deploy";
+import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 
 export type CustomerRow = {
   id: string;
@@ -45,6 +49,8 @@ export type CustomerRow = {
   custStatus?: string | null;
   /** 企业版客户改版（定稿 P5，迁移 072）：简称、地址四格、分配方式。老调用方没给就当没填 */
   shortName?: string | null;
+  /** 客户编号（迁移 146，11-17 PR-1）：系统发的号，只读、表单不交；回填前为空（页面显示短号） */
+  customerNo?: number | null;
   addrCountry?: string | null;
   addrProvince?: string | null;
   addrCity?: string | null;
@@ -81,8 +87,8 @@ export type CustomerRow = {
   signedAmount: number;
   /** 已签约按币种合计（2026-10-03）。老调用方没给就当没有 */
   signedTotals?: { 币种: string; 合计: number }[];
-  /** 在公海里（2026-10-03 第 6 块）。老调用方没给就当不在 */
-  pool?: { reason: string } | null;
+  /** 在公海里（2026-10-03 第 6 块）。老调用方没给就当不在。无效 = 企业版标了无效（公海回收站，P-公海-09）：领不了，详情页摆红色「无效」标 */
+  pool?: { reason: string; 无效?: boolean } | null;
   /** 外贸档案：国家、WhatsApp、微信、邮箱、来源（2026-10-05）。老调用方没给就当都没填 */
   extra?: 外贸档案 | null;
   /** 这条记录的版本号，保存时回传做并发校验 */
@@ -188,13 +194,12 @@ function CustomerFormInner({
    * 企业版客户改版（定稿 P5 第 22、23 条）：这些不摆（库里照留），换成简称、级别 S/A/B/C、地址、官网、分配方式
    */
   const 外贸档 = 外贸 && !企业;
-  const { message } = App.useApp();
   const [form] = Form.useForm();
   const 我 = useMe();
   const { 先问转走的项目 } = useTransferConfirm();
   const [saving, setSaving] = useState(false);
   // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
-  const 守 = useFormGuard({ open, form, 草稿键: editing ? null : "新建客户", 关: () => onClose(false), 忙: saving, afterOpenChange: 聚焦首项 });
+  const 守 = useFormGuard({ open, form, 草稿键: editing ? `编辑客户:${editing.id}` : "新建客户", 编辑: !!editing, 关: () => onClose(false), 忙: saving, afterOpenChange: 聚焦首项 });
   const [dup, setDup] = useState<DuplicateHit | null>(null);
   /** 保存时发现别人已经改过这条记录 */
   const [conflict, setConflict] = useState<SaveConflict | null>(null);
@@ -202,6 +207,9 @@ function CustomerFormInner({
   const [referrerType, setReferrerType] = useState<"channel" | "customer" | "none">(推荐方式(editing));
   /** 企业版渠道触点（P-渠道-08）：选了客户介绍才出「介绍人客户」（P-渠道-09），那时才取客户名单 */
   const 触点 = Form.useWatch("touchpoint", form) as string | null | undefined;
+  /** 全称那格下面的灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，不拦保存（P-抬头-13 / 16） */
+  const 填的全称 = Form.useWatch("name", form) as string | undefined;
+  const 全称灰字 = 企业 ? 全称提示(填的全称) : null;
   const 选了客户介绍 = 企业 && 触点 === 客户介绍触点;
   const 推荐人 = useReferrerCandidates(
     (!外贸 && !企业) || 选了客户介绍,
@@ -287,12 +295,23 @@ function CustomerFormInner({
     setDup(await checkDuplicate(phone, editing?.id));
   }
 
-  async function onOk() {
-    // 校验没过 antd 自己把错标在格子下面；Modal 不接 onOk 的拒绝，不吞掉就是一条未处理的报错（10-07 外贸 e2e 盯控制台抓到）
-    const v = await form.validateFields().catch(() => null);
-    if (!v) return;
+  /**
+   * 保存（原型 g.save）：保存中 / 已保存 / 没存上都在保存键里，不弹顶部提示。
+   * 存上了顺带的那句（发起了交接 / 一起转了什么 / 这次没转）对勾放着时就地写在框里（role=status，没转成的用 alert），
+   * 对勾放完（SaveButton 的 成了）才关框。
+   */
+  const 存上了 = useRef(false);
+  const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
+  function 关或收尾() {
+    if (存上了.current) { 存上了.current = false; onClose(true); }
+    else 守.要关();
+  }
+  async function onOk(): Promise<{ ok: boolean; error?: string }> {
+    // 校验没过 antd 自己把错标在格子下面；键上再说一句
+    const v = await form.validateFields().catch(跳到第一处(form));
+    if (!v) return { ok: false, error: "有几项没填好，看标红的" };
     // 编辑时换了销售负责人：客户名下的项目跟着走（企业版同事负责的留下，P-转-07），先列出来问一句（D-36）；取消 = 留在表单里
-    if (editing && v.salesOwnerId && v.salesOwnerId !== editing.salesOwnerId && !(await 先问转走的项目([editing.id], v.salesOwnerId))) return;
+    if (editing && v.salesOwnerId && v.salesOwnerId !== editing.salesOwnerId && !(await 先问转走的项目([editing.id], v.salesOwnerId))) return { ok: false, error: "没存：负责人没换" };
     setSaving(true);
     try {
       const res = await saveCustomer({
@@ -320,7 +339,7 @@ function CustomerFormInner({
               ...(企业 && editing.touchpoint !== undefined ? { touchpoint: editing.touchpoint ?? null } : {}),
             }
           : null,
-        name: v.name,
+        name: v.name ?? "",
         phone: v.phone ?? "",
         school: v.school ?? null,
         // 企业版不摆职位、行业（定稿 P5 第 22 条）：照原样交回，别因为表单里没有就清掉
@@ -387,20 +406,22 @@ function CustomerFormInner({
         // 并发冲突要留在原地把话说清楚，用一闪而过的 toast 说不明白
         if (res.conflict) {
           setConflict(res.conflict);
-          return;
+          return { ok: false, error: "这位刚被别人改过，看框顶上" };
         }
-        message.error(res.error);
-        return;
+        return { ok: false, error: res.error };
       }
       // 换了负责人时，原负责人没做完的活一起转了过去，说一声（排查 B3）
       const 带走 = 带走说法(res.带走);
       // 企业版「交接中」（11-09）：换负责人同转让，别的格存了，负责人等接手人确认后才换
-      if (res.交接中) message.success(res.申请移交 ? "已保存；已发起客户转让，等接手人确认后生效，确认前仍在你名下" : "已保存；已发起交接，等接手人确认，确认前仍在原负责人名下");
-      else if (res.交接已在路上) message.info("已保存；这位已在另一笔交接里，负责人没再发起交接");
-      else if (res.带走?.没转成) message.warning("已保存，但负责人刚被别人改了，这次没转");
-      else message.success(editing ? (带走 ? `已保存${带走}一起转给了新负责人` : "已保存") : `${b.customer}已创建`);
+      if (res.交接中) set成话({ 话: res.申请移交 ? "已发起客户转让，等接手人确认后生效，确认前仍在你名下" : "已发起交接，等接手人确认，确认前仍在原负责人名下" });
+      else if (res.交接已在路上) set成话({ 话: "这位已在另一笔交接里，负责人没再发起交接" });
+      else if (res.带走?.没转成) set成话({ 话: "负责人刚被别人改了，这次没转", 错: true });
+      else if (editing && 带走) set成话({ 话: `${带走.replace(/^[，、]/, "")}一起转给了新负责人` });
       守.存好了();
-      onClose(true);
+      存上了.current = true;
+      return { ok: true };
+    } catch (出错) {
+      return { ok: false, error: 动作出错话(出错, "保存失败，请刷新确认结果后重试") };
     } finally {
       setSaving(false);
     }
@@ -412,13 +433,16 @@ function CustomerFormInner({
       {...守.弹窗}
       open={open}
       title={editing ? `编辑${b.customer}` : `新建${b.customer}`}
-      onOk={onOk}
-      confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      onCancel={关或收尾}
+      footer={[
+        <Button key="取消" onClick={关或收尾}>取消</Button>,
+        <SaveButton key="存" 做={onOk} 已保存={editing ? "已保存" : "已创建"} 没保存="没存上" 成了={() => { if (存上了.current) { 存上了.current = false; onClose(true); } }}>保存</SaveButton>,
+      ]}
       width={760}
       destroyOnHidden
     >
+      {成话 && <div className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
+      {守.提示}
       <Form
         form={form}
         layout="vertical"
@@ -497,15 +521,23 @@ function CustomerFormInner({
           <Col span={8}>
             {/* 跟业务配置的叫法走（2026-10-04 L-003）：改成「学员」后这里原来还写着「客户姓名」 */}
             {/* 企业版客户是单位：这一格叫「客户全称」，旁边另有一格简称（定稿 P5 第 22 条） */}
-            <Form.Item label={企业 ? "客户全称" : `${b.customer}姓名`} name="name" rules={[requiredText(企业 ? "请输入客户全称" : "请输入姓名")]}>
-              <Input placeholder={企业 ? "营业执照上的全称" : "如：张三"} maxLength={企业 ? 200 : undefined} />
+            {/* 企业版全称选填（11-19 用户「客户名称设为不必填」）：不摆红星、不校验；空着保存后列表按抬头显示（区域 | 简称…，都没有显示客户编号） */}
+            <Form.Item
+              label={企业 ? "客户全称" : `${b.customer}姓名`}
+              name="name"
+              rules={企业 ? undefined : [requiredText("请输入姓名")]}
+              extra={全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : undefined}
+            >
+              <Input placeholder={企业 ? 名称框提示 : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          {/* 企业版客户没有电话（E-260，11-24）：编辑不摆这一格（号码在联系人上改）；新建弹窗（项目模式没开时）这一格是主要联系人的电话，
+              服务端建好记到主要联系人身上（saveCustomer → primary-contact-number.ts） */}
+          {企业 && editing ? null : <Col span={8}>
             {/* 和导入、服务端同一条规矩（lib/phone.ts）：收海外号和座机；
                 只有新建、或原来就有号码的才必填——原来没电话的人改个备注不该被它卡住 */}
             <Form.Item
-              label={四选一 ? <>联系电话<认人记号 /></> : "联系电话"}
+              label={四选一 ? <>联系电话<认人记号 /></> : 企业 ? "联系人电话" : "联系电话"}
               name="phone"
               required={电话必填 && !四选一}
               dependencies={外贸档 ? [["extra", "whatsapp"], ["extra", "email"], ["extra", "wechat"], ["extra", "alibabaId"]] : undefined}
@@ -522,6 +554,12 @@ function CustomerFormInner({
                     if (外贸档 && !v?.trim() && 电话必填) return Promise.reject(new Error(四选一说法));
                     // 共享试用区里号码是打了码给人看的：没动它就放行，服务端会认回原号（排查 A2）
                     if (editing && v && v.includes("*") && v === editing.phone) return Promise.resolve();
+                    // 企业版（11-17）：和建档向导、联系人表单同一套手机号规矩（带字母汉字整格拒、国内 1[3-9] 开头 11 位）；编辑时清空交给服务端看还有没有别的联系方式
+                    if (企业) {
+                      if (!v?.trim()) return !editing && 电话必填 ? Promise.reject(new Error("请输入联系人电话")) : Promise.resolve();
+                      const 企 = 验客户电话(v);
+                      return 企.ok ? Promise.resolve() : Promise.reject(new Error(企.error));
+                    }
                     const r = 查电话(v, { 必填: 电话必填 });
                     return r.ok ? Promise.resolve() : Promise.reject(new Error(r.error));
                   },
@@ -530,7 +568,7 @@ function CustomerFormInner({
             >
               <Input placeholder={电话必填 ? "13800001111" : "没有可以先空着"} onBlur={onPhoneBlur} />
             </Form.Item>
-          </Col>
+          </Col>}
           <Col span={8}>
             <Form.Item label={b.fields.school} name="school">
               <Input placeholder={字段是公司(b.fields.school) ? "如：星辰科技" : undefined} />
@@ -1019,15 +1057,21 @@ function QuickChannelModal({
   onClose: (created: Option | null) => void;
 }) {
   const b = useBusiness();
-  const { message } = App.useApp();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
-  const 守 = useFormGuard({ open, form, 关: () => onClose(null), 忙: saving, afterOpenChange: 聚焦首项 });
+  // 草稿（复盘第 1 类，25C）：和渠道页「新建渠道」不是同一个框，键分开
+  const 守 = useFormGuard({ open, form, 草稿键: "就地新建渠道", 关: () => onClose(null), 忙: saving, afterOpenChange: 聚焦首项 });
 
-  async function onOk() {
-    // 校验没过 antd 自己把错标在格子下面；Modal 不接 onOk 的拒绝，不吞掉就是一条未处理的报错（10-07 外贸 e2e 盯控制台抓到）
-    const v = await form.validateFields().catch(() => null);
-    if (!v) return;
+  /** 建好的渠道：对勾放完（SaveButton 的 成了）才交回去关框（原型 g.save，不弹顶部提示） */
+  const 建好 = useRef<{ id: string; name: string } | null>(null);
+  function 关或收尾() {
+    const x = 建好.current;
+    if (x) { 建好.current = null; onClose(x); }
+    else 守.要关();
+  }
+  async function onOk(): Promise<{ ok: boolean; error?: string }> {
+    const v = await form.validateFields().catch(跳到第一处(form));
+    if (!v) return { ok: false, error: "有几项没填好，看标红的" };
     setSaving(true);
     try {
       const res = await saveChannel({
@@ -1038,11 +1082,13 @@ function QuickChannelModal({
       });
       if (!res.ok) {
         // 重名是这里最常见的失败，留在原地让用户改名字，别关掉弹窗
-        message.error(res.error);
-        return;
+        return { ok: false, error: res.error };
       }
-      message.success(`渠道「${v.name}」已创建`);
-      onClose({ id: res.id, name: v.name.trim() });
+      建好.current = { id: res.id, name: v.name.trim() };
+      守.存好了();
+      return { ok: true };
+    } catch (出错) {
+      return { ok: false, error: 动作出错话(出错, "没建上，请重试") };
     } finally {
       setSaving(false);
     }
@@ -1053,10 +1099,12 @@ function QuickChannelModal({
       {...守.弹窗}
       open={open}
       title="新建外部渠道"
-      onOk={onOk}
-      confirmLoading={saving}
-      okText="创建"
-      cancelText="取消"
+      onCancel={关或收尾}
+      footer={[
+        <Button key="取消" onClick={关或收尾}>取消</Button>,
+        // 设计语言 E1（D14）：提交键统一「保存」（原「创建」）
+        <SaveButton key="存" 做={onOk} 已保存="已保存" 没保存="没存上" 成了={关或收尾}>保存</SaveButton>,
+      ]}
       width={460}
       destroyOnHidden
       // 盖在「新建学员」上层，否则会被它的遮罩挡住
@@ -1064,11 +1112,13 @@ function QuickChannelModal({
     >
       {/* name 前缀不能省：这个表单和「新建学员」同时在 DOM 里，
           字段名又都叫 name/phone/remark，不加前缀 label 会绑到学员那几个框上 */}
+      {守.提示}
       <Form form={form} name="quickChannel" layout="vertical" style={{ marginTop: 8 }} onValuesChange={守.改了}>
         <Form.Item label="渠道姓名" name="name" rules={[requiredText("请输入渠道姓名")]}>
           <Input placeholder="如：小红" />
         </Form.Item>
-        <Form.Item label="联系电话" name="phone">
+        {/* 号码以外的字不悄悄截掉（11-17 复盘第 4 类）：和 saveChannel 同一个 录入电话，格子下面说为什么存不了 */}
+        <Form.Item label="联系电话" name="phone" rules={[{ validator: (_, v?: string | null) => 电话格验(v) }]}>
           <Input placeholder="选填" />
         </Form.Item>
         {/* 一个人用时不问：不传，服务端填成那唯一的人（saveChannel 的 唯一负责人） */}

@@ -33,6 +33,8 @@ async function 清空() {
   // 站内通知（11-01）：userId 不挂外键，单独清
   await prisma.entNotice.deleteMany();
   await prisma.entDupeHit.deleteMany();
+  await prisma.entScanQuery.deleteMany();
+  await prisma.entScanTrigger.deleteMany();
   await prisma.task.deleteMany();
   await prisma.followPlan.deleteMany();
   await prisma.followUpSource.deleteMany();
@@ -62,6 +64,8 @@ async function 清空() {
     data: { referrerCustomerId: null, attributionCustomerId: null },
   });
   await prisma.customer.deleteMany();
+  // 客户编号计数（迁移 147）：客户清空后跟着清，下一位客户的编号重新从 1 起
+  await prisma.customerNoSeq.deleteMany();
   // 项目、组员、节点变更随客户级联；组员角色、异常类别字典不挂客户，单独清（2026-10-23）
   await prisma.projectRole.deleteMany();
   await prisma.projectExceptionCategory.deleteMany();
@@ -75,6 +79,14 @@ async function 清空() {
   await prisma.entLeadAssign.deleteMany();
   await prisma.entLeadQuota.deleteMany();
   await prisma.entLeadQuotaBonus.deleteMany();
+  await prisma.entLeadMakeup.deleteMany();
+  await prisma.entLeadGiveUp.deleteMany();
+  await prisma.entRequiredBlock.deleteMany();
+  await prisma.entMergeApprover.deleteMany();
+  await prisma.entMergeRequest.deleteMany();
+  await prisma.entCustomerMerge.deleteMany();
+  // 疑似重复清单「不是同一个人」（12-15 第三批 C）：不挂外键，各自清
+  await prisma.customerNotDupe.deleteMany();
   await prisma.entLeadVerifyLog.deleteMany();
   await prisma.entLeadVerify.deleteMany();
   await prisma.entFollowUpMark.deleteMany();

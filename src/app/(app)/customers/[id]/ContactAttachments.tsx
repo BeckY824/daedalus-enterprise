@@ -8,25 +8,38 @@
 import { 空值符 } from "@/lib/empty-value";
 import { useState } from "react";
 import { Button, Modal } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import type { 附件分类 } from "@/lib/enterprise/customer-v2";
 
 /** 分类：企业版联系人附件的一格（名片 / 相册，2026-10-29）；不给 = 不分格（项目详情页那边照旧） */
-type 入口参数 = { contactId: string; 名字: string; 起始个数: number; 只读: boolean; 分类?: 附件分类 };
+/** 能删：只读时仍给删（公海里系统管理员，服务端删按删除挡另判，#403 审查） */
+type 入口参数 = { contactId: string; 名字: string; 起始个数: number; 只读: boolean; 能删?: boolean; 分类?: 附件分类 };
 
 /**
  * 只是「N 张 / 添加名片或图片」那个入口和弹窗，不带外面那一行（2026-10-28）：项目详情页联系人那一行下面也用它，
  * 那边的行样式是项目卡自己的
  */
-export function ContactAttachmentsButton({ contactId, 名字, 起始个数, 只读, 分类 }: 入口参数) {
+export function ContactAttachmentsButton({ contactId, 名字, 起始个数, 只读, 能删, 分类 }: 入口参数) {
   const [开, set开] = useState(false);
   const [个数, set个数] = useState(起始个数);
+  const 添加叫法 = 分类 === "名片" ? "添加名片" : 分类 === "相册" ? "添加图片" : "添加名片或图片";
   if (只读 && 个数 === 0) return <span className="rec-field-empty">{空值符}</span>;
   return (
     <>
-      <Button type="link" size="small" style={{ padding: 0, height: "auto", fontSize: "inherit" }} onClick={() => set开(true)} aria-label={`${名字} 的附件`}>
-        {个数 ? `${个数} 张` : 分类 === "名片" ? "添加名片" : 分类 === "相册" ? "添加图片" : "添加名片或图片"}
-      </Button>
+      {个数 ? (
+        <Button type="link" size="small" style={{ padding: 0, height: "auto", fontSize: "inherit" }} onClick={() => set开(true)} aria-label={`${名字} 的附件`}>
+          {`${个数} 张`}
+        </Button>
+      ) : (
+        /* 设计语言 D3 · M4-c：空着写「—」，后面一颗小「＋ 添加」（原来整格是一句蓝字「添加名片」，一张卡四个蓝链接） */
+        <span className="att-empty">
+          <span className="rec-field-empty">{空值符}</span>
+          <Button type="text" size="small" className="att-add" icon={<PlusOutlined />} onClick={() => set开(true)} aria-label={`${名字} 的附件`} title={添加叫法}>
+            添加
+          </Button>
+        </span>
+      )}
       <Modal
         open={开}
         onCancel={() => set开(false)}
@@ -39,6 +52,7 @@ export function ContactAttachmentsButton({ contactId, 名字, 起始个数, 只�
         <AttachmentsPanel
           归属={{ contactId }}
           只读={只读}
+          能删={能删}
           分类={分类}
           说明={分类 === "名片" ? "把名片拖到这里，或点一下选图片" : 分类 === "相册" ? "把这位联系人相关的图片拖到这里，或点一下选图片" : "把名片或这位联系人相关的图片拖到这里，或点一下选图片"}
           on个数={set个数}

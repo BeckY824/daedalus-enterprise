@@ -14,7 +14,7 @@ let db: PrismaClient;
 
 test.beforeAll(() => {
   种 = 读种子();
-  db = new PrismaClient({ datasources: { db: { url: `file:${ENT_DB}` } } });
+  db = new PrismaClient<import("../src/generated/prisma").Prisma.PrismaClientOptions>({ datasources: { db: { url: `file:${ENT_DB}` } } });
 });
 test.afterAll(async () => {
   await db?.$disconnect();
@@ -96,7 +96,8 @@ test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着
 /** 11-12 客户详情合并第 2 批：项目详情住在客户详情的项目区里，/projects/<id> 跳到 /customers/<客户>?project=<id>、停在这个项目的页签上 */
 async function 停在项目页签(page: Page, 客户: string, 项目: string, 名: string) {
   await page.waitForURL((u) => u.pathname === `/customers/${客户}` && u.searchParams.get("project") === 项目);
-  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"] .cd-tab[aria-selected="true"]`)).toContainText(名);
+  // 11-12 第 3 批起项目切换在进程卡卡头：多项目是选中的胶囊（.cd-pj-pill[aria-selected]），只有一个项目直接写项目名（.cd-pj-one .cd-pj-nm）
+  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"]`).locator('.cd-pj-pill[aria-selected="true"] .cd-pj-nm, .cd-pj-one .cd-pj-nm').first()).toContainText(名);
 }
 
 test("客户详情、项目详情都能打开（项目详情跳到客户详情的项目区）", async ({ page }) => {
@@ -151,7 +152,12 @@ async function 选(page: Page, 框名: string, 项: string) {
     await expect(选上了.first()).toBeVisible({ timeout: 5_000 });
   }).toPass();
 }
-const 提示 = (page: Page, 字: string | RegExp) => page.locator(".ant-message-notice", { hasText: 字 });
+/**
+ * 成没成的那句话：11-15 改版后有三种落点——还没改的页照旧顶部 message；设置各页签写在页签底部的就地小条（InlineNote，role=status / 出错 role=alert）；
+ * 做了能撤的（领取、退回……）是底部撤销条（UndoBar，role=status）。认的是「这句话出现在给人看的反馈里」，不认它浮在哪
+ */
+const 提示 = (page: Page, 字: string | RegExp) =>
+  page.locator(".ant-message-notice").or(page.getByRole("status")).or(page.getByRole("alert")).filter({ hasText: 字 });
 
 // A7（11-01 权限只认业务角色）：分配线索 = 市场管理、销售管理、总管理
 test("线索分配：老板、销售管理、市场管理有「分配」，销售没有；市场把线索甲分给销售乙", async ({ page }) => {
@@ -185,8 +191,10 @@ test("线索分配：老板、销售管理、市场管理有「分配」，销�
     await expect(那项).toBeVisible({ timeout: 2_000 });
   }).toPass();
   await 那项.click();
-  await 弹窗.getByRole("button", { name: /分\s*配/ }).click();
-  await expect(提示(page, `「线索甲」已分给 ${种.名字.销售2}`)).toBeVisible();
+  // 11-15 起确认键直接写「分给 某某」（原型 pr.assign），分成了不弹顶部提示：弹窗收起、结果写回那一行「已分给 某某 ✓」
+  await 弹窗.getByRole("button", { name: `分给 ${种.名字.销售2}`, exact: true }).click();
+  await expect(弹窗).toBeHidden();
+  await expect(正文.getByText(`已分给 ${种.名字.销售2} ✓`)).toBeVisible();
 
   const 销售2 = await db.user.findFirstOrThrow({ where: { email: 账号.销售2 } });
   expect((await db.project.findFirstOrThrow({ where: { name: "线索甲" } })).ownerId).toBe(销售2.id);
@@ -223,7 +231,8 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   const 正文 = page.getByRole("main");
   const 存表 = async () => {
     await 正文.getByTestId("org-field-perm-save").click();
-    await expect(提示(page, "字段权限已保存").last()).toBeVisible();
+    // 原型 g.save：成没成显示在保存键里（SaveButton ✓ 已保存），不再弹一句「字段权限已保存」
+    await expect(正文.getByTestId("org-field-perm-save")).toHaveAttribute("data-state", "成了");
   };
   const 编辑 = async () => {
     await page.goto("/customers");
@@ -264,14 +273,16 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   await page.goto(`/customers/${种.自己客户}`);
   await expect(正文.getByText("139****0002").first()).toBeVisible();
   await expect(正文.getByText("13900000002")).toHaveCount(0);
-  // 号码打着码进编辑框，不碰电话、只改姓名也得存得下，号码不能被打码串覆盖
+  // 只改姓名也得存得下，号码不能被打码串覆盖（E-260 编辑框里没有客户电话这格了）
   框 = await 编辑();
   await 框.getByLabel("客户全称").fill("销售甲的客户改名"); // 企业版客户是单位，这格叫「客户全称」
   await 框.getByRole("button", { name: /保\s*存/ }).click();
   await expect(框).toBeHidden();
   const 改后 = await db.customer.findUniqueOrThrow({ where: { id: 种.自己客户 } });
   expect(改后.name).toBe("销售甲的客户改名");
-  expect(改后.phone).toBe("13900000002");
+  // E-260 号在主要联系人上：客户电话那格仍空，主联系人的号没被打码串覆盖
+  expect(改后.phone).toBe("");
+  expect((await db.contact.findFirstOrThrow({ where: { customerId: 种.自己客户, isPrimary: true } })).phone).toBe("13900000002");
 });
 
 // 负责人本人转自己的客户 = 申请移交（P-转-16，不看「交接要确认」开关；系统管理员、上级转的直接转）：先挂起，接手人接受了才换人，项目跟着走。放在字段权限后面（那条要销售甲还管着这位客户）
@@ -283,14 +294,21 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await 登录(page, "销售1");
   await page.goto("/customers");
   await 正文.getByRole("row", { name: /销售甲的客户/ }).getByRole("checkbox").check();
-  await 正文.getByRole("button", { name: /批量分配/ }).click();
-  // 侧栏也是 menuitem，限定在下拉里
-  await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByRole("menuitem", { name: 种.名字.销售2 }).click();
-  // 名下有项目（线索乙）先问一起转，再问转让原因（可不选）
-  await page.getByRole("dialog").getByRole("button", { name: "一起转" }).click();
-  await page.getByRole("dialog").filter({ hasText: `转给「${种.名字.销售2}」` }).getByRole("button", { name: /转\s*让/ }).click();
-  // 列表批量入口：框标题照旧「转给「X」」、按钮「转让」；发出后提示 11-12 起统一叫「已发起客户转让」
-  await expect(提示(page, `已发起客户转让：1 名等「${种.名字.销售2}」确认后生效`)).toBeVisible();
+  /*
+    11-15 起（原型 cu.transfer）：批量条上的键写全「转让给同事」；选人、会一起转走的项目、什么时候生效、转让原因合成一个框，
+    不再「下拉选人 → 一起转框 → 原因框」三层。负责人本人转自己的 = 申请移交：框里写明要对方接受才生效，
+    发出后不弹提示，页顶「移交申请中」横幅就是反馈（可在那撤回）
+  */
+  await 正文.getByRole("button", { name: "转让给同事" }).click();
+  const 转框 = page.getByRole("dialog", { name: "把 1 位客户转给" });
+  await 转框.getByRole("combobox", { name: "转给谁" }).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 种.名字.销售2 }).click();
+  // 名下有项目（线索乙）：框里列出会一起转走的
+  await expect(转框).toContainText("线索乙");
+  await expect(转框).toContainText(`要「${种.名字.销售2}」点接受`);
+  await 转框.getByRole("button", { name: `转给${种.名字.销售2}` }).click();
+  await expect(转框).toBeHidden();
+  await expect(正文.getByText(new RegExp(`移交申请中：.*等「${种.名字.销售2}」确认`))).toBeVisible();
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();
@@ -300,9 +318,9 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   // 接手人确认前看得到接的是谁（客户名；前面的用例可能改过名，只认开头）
   await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户：销售甲的客户\\S*移交给你`));
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toHaveCount(0);
+  // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；接受完横幅收掉、这位进了自己的列表
   await 待确认.getByRole("button", { name: "接受" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /接\s*受/ }).click();
-  await expect(提示(page, "已接手 1 位客户")).toBeVisible();
+  await expect(待确认).toHaveCount(0);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toBeVisible();
   expect(await 归谁()).toBe(销售2.id);
   expect((await db.project.findFirstOrThrow({ where: { name: "线索乙" } })).ownerId).toBe(销售2.id);
@@ -359,7 +377,10 @@ test("项目公海：原负责人看不到公海里的项目；客户在公海�
   await expect(正文.getByText("这个项目在线索公海里", { exact: true })).toBeVisible();
   await expect(正文.getByText("这位客户在客户公海里，项目不能单独领、分或转：请先到客户公海领取或分配这位客户", { exact: true })).toBeVisible();
   await expect(正文.getByText(/你是原负责人/)).toHaveCount(0);
-  await expect(正文.locator(".rec-zone .cd-zh").getByRole("button", { name: /领\s*取/ })).toBeDisabled();
+  // 11-12 起项目的「领取」收进页头「项目操作 ▾」（11-21 教练点评改版 PR1 合进「更多操作 ▾」）：领不了时那一项灰着（aria-disabled）
+  await 正文.getByRole("button", { name: /更多操作/ }).click();
+  await expect(page.getByRole("menuitem", { name: /领\s*取/ })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
 
   // 去公海领客户：客户在公海里，项目不另列一行；领客户即领项目
   await page.goto("/pool");
@@ -367,7 +388,9 @@ test("项目公海：原负责人看不到公海里的项目；客户在公海�
   // 客户行的「项目名称」里列着公海项目一，但没有单独的项目行（项目行才链到项目详情）
   await expect(正文.locator(`a[href="/projects/${种.项目1}"]`)).toHaveCount(0);
   await 正文.getByRole("button", { name: "领取 公海客户甲" }).click();
-  await expect(page.locator(".ant-message-notice", { hasText: "已领取「公海客户甲」" })).toBeVisible();
+  // 11-15 起领取在行上原地确认（InlineConfirm），点「确认领取」才领
+  await 正文.getByRole("button", { name: "确认领取" }).click();
+  await expect(提示(page, "已领取「公海客户甲」")).toBeVisible();
   await expect(正文.getByRole("button", { name: "领取 公海客户甲" })).toHaveCount(0);
   await page.goto(`/projects/${种.项目1}`);
   await 停在项目页签(page, 种.客户, 种.项目1, "公海项目一");

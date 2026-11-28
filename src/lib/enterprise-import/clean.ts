@@ -10,7 +10,10 @@
  *     原表空着、写的是意向客户这类阶段的都落「暂不确认」（字典里没启用这项就不落）；意向客户顺带补 B 级（级别那格空着才补）
  *   - 电话、日期、金额、赢率按我们的格式认；认不出的原样进备注 + 提醒，不硬塞
  *   - 同一批里同号、外部 ID 不同 → 认作同一家，后一条并进前一条（名字不同另提醒）；名字很像但号不同 → 疑似重名，照写、提醒
- *   - 联系人 / 商机 / 跟进挂客户：先认所属客户 ID，再认客户名（本批里唯一、或我们这边唯一）；认不出整条跳过
+ *   - 联系人 / 商机 / 跟进挂客户：先认所属客户 ID，再认客户名（本批里唯一、或我们这边唯一）；认不出整条跳过。
+ *     只给了客户名称、没挂上的记「按名称挂不上」（P-抬头-16：没有全称的客户只能按所属客户 ID 挂），报告里逐行列出
+ *   - 客户名称（全称）可以空（P-抬头-16）：照导、记一条「没有全称」提醒，不拿联系人名、国家补名；
+ *     空名不参与按名查重（我们这边、本批都不比名字，只比号），也不算「同名」「名字很像」
  *   - 客户：对照表里有 → 落到那条；没导过、撞了我们这边的客户（见下面查重）→ 整条跳过；否则新建
  *   - 规则认不出的格子先查 m.格式（AI 清洗补认的 / 人在报告里改的，见 ai-clean.ts），查到的照规则再认一遍才用；
  *     m.同一家 认作同一家的两家客户，后一家并进前一家。并进去的那条空着的格子、别名、另一个号带到前一条上
@@ -30,23 +33,26 @@
  */
 import { createHash } from "node:crypto";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
-import { 国家候选 } from "../customer-extra";
+import { 国家候选, 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
-import { 查电话, 号键 } from "../phone";
+import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
-import { 企业级别, 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
-import { 默认币种, 认币种 } from "../currency";
+import { 企业级别, 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
+import { 没国家认得出, 国内地名级别 } from "../enterprise/cn-place";
+import { 默认币种, 认币种, 币种名 } from "../currency";
 import { 认归档档位 } from "../enterprise/archive-tier";
 import { 成交需求上限 } from "../project/profile-rules";
 import { 实体顺序, 必填, 字段中文, type 原始记录, type 实体, type 映射, type 问题, type 待写, type 格式类 } from "./types";
-import { 全角数字和点转半角, 全角转半角 } from "../fullwidth";
+import { 全角转半角 } from "../fullwidth";
+import { 认金额, 金额字记号 } from "../money-input";
+import { hasVisibleText } from "../form-validation";
 
 /** 我们这边已有的东西，调用方从库里查好传进来。键都已规整过（见下面的 名键 / 号键） */
 export type 本地索引 = {
@@ -75,10 +81,18 @@ export type 本地索引 = {
    * 子表里客户 / 联系人身上的手机 / 座机 / WhatsApp。没给 = 只按客户电话和客户名查
    */
   归档号?: Map<string, string[]>;
+  /**
+   * 回收站里的号（企业版，P-删-08「导入查重也算回收站里的号码（撞上的那行不导、提示去捞回）」，审核 11-18 P1-3）：
+   * 删了的客户身上的号、在用客户名下删了的联系人的号，按 归档号键 规整。在用的没撞、这里撞了 = 这一行不导。没给 = 不查
+   */
+  回收站号?: ReadonlySet<string>;
 };
 
 /** 号码撞到的我们这边那位联系人：名字 + 主客户（报告里点进主客户页） */
 export type 已有联系人 = { id: string; name: string; customerId: string; customerName: string };
+
+/** 没有全称的客户靠这几格（或原系统 ID）认出是哪家 */
+const 认人格 = ["phone", "landline", "whatsapp", "wechat", "email"] as const;
 
 /** 导入的联系人要查重的几格：标准字段 → ContactMethod.kind 和报告里的叫法 */
 export const 联系人查重格 = [["phone", "phone", "手机"], ["email", "email", "邮箱"], ["wechat", "wechat", "微信"]] as const;
@@ -93,6 +107,9 @@ export function 归档号键(v: string | null | undefined): string {
   const k = 联系人号查重键("phone", v);
   return /^\d{10,}$/.test(k) ? k : "";
 }
+
+/** Excel 把长号存成数字后显示的科学计数法（「8.61391E+12」「1.3912E+10」） */
+export const 是科学计数 = (v: string): boolean => /^[+＋]?\d+(?:\.\d+)?[Ee]\+?\d{1,2}$/.test(v.trim());
 
 /** 名字比较用的键：去空白、全角转半角、小写 */
 export function 名键(s: string): string {
@@ -176,6 +193,27 @@ export function 查已有客户(本地: Pick<本地索引, "客户名" | "客户
   return { 放行: `${说名}，但两边号码都不同，不算重复，照常导入（同名不同号放行）` };
 }
 
+/** 表里「国家 / 地区」那格写的是国内泛称（大区、「国内」）：当中国，不当一个外国 */
+const 国内泛称 = /^(国内|境内|内地|华东|华南|华北|华中|西南|西北|东北)(地区)?$/;
+
+/**
+ * 表头「国家」「地区」「国家地区」（country，老外贸档案那格）在企业版也落客户地址的国家（审核 11-18 P0-1：原来只进 CustomerExtra.country，
+ * 页面不显示、区域也不读，城市却进了客户地址、被补成「中国」，国外客户成了大陆 / 内贸）。表里另有「地址国家」列的照旧用那一列。
+ *   - 中国的各种写法、国内泛称（华东、国内）→ 中国；
+ *   - 写的是国内省 / 市（「浙江」「杭州」，cn-place.ts 像国内地名）→ 中国，这一格摆进省或市（表里省 / 市那格空着才摆）；
+ *   - 别的（美国、USA、香港、Italy）→ 照写，常见英文写法认成中文（customer-extra.ts 认国家；AI 清洗认过的先用认过的）。
+ * 空 = null
+ */
+export function 国家列落地址(原: string | null | undefined, 认过?: string | null): Partial<客户地址> | null {
+  const t = String(原 ?? "").trim();
+  if (!t) return null;
+  if (是国内(t) || 国内泛称.test(t)) return { addrCountry: 国内叫法 };
+  const 级 = 国内地名级别(t);
+  if (级) return { addrCountry: 国内叫法, ...(级 === "省" ? { addrProvince: t } : { addrCity: t }) };
+  const 国 = 认过 || 认国家(t) || t;
+  return { addrCountry: 是国内(国) ? 国内叫法 : 国 };
+}
+
 /**
  * 导入查重的号索引（M-导入-24 / 29）：客户电话、客户 WhatsApp、联系人手机、子表里客户 / 联系人身上的手机 / 座机 / WhatsApp，
  * 都按 归档号键 规整 → 有这个号的客户 id 们。只算 看得见 里的客户（删了进回收站的不算撞）
@@ -191,6 +229,22 @@ export function 归档号索引(看得见: ReadonlySet<string>, 号们: Iterable
   }
   return 归档号;
 }
+
+/** 回收站撞号（P-删-08，审核 11-18 P1-3）：这一行哪个号撞上了回收站里的号（返回那个号原文）；没撞 / 没给索引 = null。占位假号、不足 10 位的不比（同 查已有客户） */
+export function 撞回收站(本地: Pick<本地索引, "回收站号">, 号们: readonly (string | null | undefined)[]): string | null {
+  if (!本地.回收站号?.size) return null;
+  for (const v of 号们) {
+    for (const 段 of String(v ?? "").split(/[,，;；/、\n]+/)) {
+      if (是占位号(段)) continue;
+      const k = 归档号键(段);
+      if (k && 本地.回收站号.has(k)) return 段.trim();
+    }
+  }
+  return null;
+}
+
+/** 回收站撞号那一行的说法 */
+export const 回收站撞号话 = (号: string) => `号码 ${号} 撞上了回收站里的客户，这一条不导；要用回那位，在「新增客户」或首页录入时填这个号查重，从回收站捞回`;
 
 /** 疑似重名用的公司名键：再去掉括号、标点和「有限公司」这类尾巴。只用来提醒，不拿来合并 */
 export function 公司名键(s: string): string {
@@ -230,35 +284,13 @@ function 拼备注(...段: (string | undefined | null)[]): string | null {
 /** 项目成交钱那五格（迁移 097），非项目模式进备注的顺序 */
 const 成交钱列 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"] as const;
 
-/** 金额前面带的货币符号认得出就用它（认金额会把符号去掉）；没有 = null */
-function 符号币种(v: string): string | null {
-  const s = v.trim();
-  if (/^(US\$|USD|\$)/i.test(s) || /usd$/i.test(s)) return "USD";
-  if (/^(¥|￥|RMB|CNY)/i.test(s) || /(元|人民币|rmb|cny)$/i.test(s)) return "CNY";
-  return null;
-}
-
 /** 是 / 否：关键联系人这种格子 */
 function 认是否(v: string): boolean {
   return /^(是|y|yes|true|1|√|✓|主|主要|关键)$/i.test(v.trim());
 }
 
-/** 金额：去掉货币符号、千分位、「元 / 元整 / 整」，「k / 千 / 万 / 亿」乘上去，全角数字也认。认不出返回 null */
-export function 认金额(v: string): number | null {
-  let s = 全角数字和点转半角(v.trim())
-    .replace(/[,，\s]/g, "")
-    .replace(/^(¥|￥|\$|US\$|RMB|CNY|USD)/i, "")
-    .replace(/(元整|整|元|人民币|rmb|cny|usd)$/i, "");
-  let 倍 = 1;
-  const 单位 = /(k|千|万|亿)$/i.exec(s);
-  if (单位) {
-    倍 = { k: 1000, 千: 1000, 万: 10000, 亿: 100000000 }[单位[1].toLowerCase() as "k"] ?? 1;
-    s = s.slice(0, -1);
-  }
-  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
-  const n = Number(s) * 倍;
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
-}
+/** 金额：搬到 lib/money-input（11-17：AI 卡金额框也用它，浏览器端要能 import），这里照旧导出给导入和老用例 */
+export { 认金额 };
 
 /** 赢率：「60%」「60」「0.6」都认成 60。认不出返回 null */
 export function 认赢率(v: string): number | null {
@@ -394,6 +426,18 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
    * 电话格：是号码就规整；写的是邮箱 / 「微信：xx」/「WhatsApp：xx」的放进对应的格子；
    * 一格几个号（逗号、斜杠、顿号隔开）第一个当电话，其余的放进「另」；都不是就原样进备注
    */
+  /** 科学计数法的号：记一笔提醒、原文进备注「电话（待核对）」 */
+  const 科学计数待核对 = (r: 原始记录, v: string, 附加: string[]) => {
+    附加.unshift(`电话（待核对）：${v}`);
+    出问题(r, "提醒", "格式不对", `电话「${v}」是表格改成科学计数法的号，后几位已经丢了，没当号码，原样放进了备注待核对`);
+  };
+
+  /** 号码带着说明（「13800001111（微信同号）」）：号码照收，原文进备注「电话原文」、报告里说一句（11-17 复盘第 4 类：说明不再悄悄丢） */
+  const 带字原文 = (r: 原始记录, v: string, 号: string, 附加: string[]) => {
+    附加.push(`电话原文：${v}`);
+    出问题(r, "提醒", "格式不对", `电话「${v}」按 ${号} 导入，号码以外的字连同原文放进了备注`);
+  };
+
   /** 占位假号（M-导入-36）：是就记一笔提醒、返回 true，调用方丢掉这个号 */
   const 丢占位 = (r: 原始记录, v: string | undefined, 标签: string): boolean => {
     if (!v || !是占位号(v)) return false;
@@ -425,6 +469,11 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         }
         continue;
       }
+      // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号也不当微信，原样进备注待核对（11-17）
+      if (是科学计数(x)) {
+        科学计数待核对(r, x, 附加);
+        continue;
+      }
       // 带字母的：英文分机写法（「… ext 12」「… x12」）还是号，其余整段当微信
       const 分机号 = /^\+?[\d\s\-()（）.]+(?:ext\.?|x)\s*\d{1,6}$/i.test(x);
       if (/[A-Za-z]/.test(x) && !分机号) {
@@ -436,6 +485,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const p = 查电话(x, { 必填: false });
         if (p.ok && p.phone) {
           号们.push(p.phone);
+          // 「13800001111（微信同号）」这类：号码取出来，原文进备注、报告里说一句（11-17 复盘第 4 类：原来说明悄悄丢了）
+          if (号码带着字(x)) 带字原文(r, x, p.phone, 附加);
           continue;
         }
       }
@@ -466,21 +517,59 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       return 微信 ? { phone: "", wechat: 前缀[2].trim(), 另: [] } : { phone: "", whatsapp: 前缀[2].trim(), 另: [] };
     }
     if (全部电话) return 拆全部电话(r, t, 附加);
+    // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号，原样进备注待核对（11-17）
+    if (是科学计数(t)) {
+      科学计数待核对(r, t, 附加);
+      return { phone: "", 另: [] };
+    }
+    /*
+      字母数字混写的一整串（「sqin17548955941」「wxid_abc175…」）：整段按微信，不截里面的数字当电话（M-导入-34，11-17 员工反馈：
+      原来截出 17548955941 存成了电话）。英文分机写法（「… ext 12」）照旧是号；带冒号、空格这些的（「Tel: 138…」）照旧往下认
+    */
+    if (/[A-Za-z]/.test(t) && /^[A-Za-z0-9_\-.]+$/.test(t) && !/^\+?[\d\s\-()（）.]+(?:ext\.?|x)\s*\d{1,6}$/i.test(t)) {
+      出问题(r, "提醒", "格式不对", `电话格里写的「${t}」字母数字混写，整段按微信号放进了微信，没截里面的数字当电话`);
+      return { phone: "", wechat: t, 另: [] };
+    }
     const 全段 = t.split(/[,，;；/、\n]+/).map((x) => x.trim()).filter(Boolean);
     const 段 = 全段.filter((x) => !丢占位(r, x, "电话"));
     if (!段.length) return { phone: "", 另: [] };
     if (段.length > 1) {
-      const 号们 = 段.map((x) => 查电话(x, { 必填: false }));
-      if (号们.every((x) => x.ok)) {
+      /*
+        号码和字母连着写的那段（「138… / sqin175…」）：整段当微信、不截里面的数字当电话（同 拆全部电话，11-17 复盘第 4 类）；
+        别的段都是号才这样拆，不然交给下面整格认
+      */
+      const 粘段 = 段.filter((x) => 号码粘着字母(x));
+      const 号段 = 段.filter((x) => !号码粘着字母(x));
+      const 号们 = 号段.map((x) => 查电话(x, { 必填: false }));
+      if (号段.length && 号们.every((x) => x.ok)) {
         const [首, ...余] = 号们.map((x) => (x.ok ? x.phone : ""));
-        出问题(r, "提醒", "格式不对", `电话格里有 ${段.length} 个号，第一个当电话，其余放进了备注`);
-        return { phone: 首, 另: 余 };
+        const [微信, ...余微信] = 粘段;
+        附加.push(...余微信.map((x) => `另一个微信：${x}`));
+        出问题(r, "提醒", "格式不对", 粘段.length
+          ? `电话格里有 ${号段.length} 个号、${粘段.length} 段号码和字母连着写（像微信号）：第一个号当电话、第一段放进了微信，其余放进了备注，没截里面的数字当电话`
+          : `电话格里有 ${段.length} 个号，第一个当电话，其余放进了备注`);
+        // 哪一段带着说明（「微信同号」）：整格原文也进备注，说明不丢（11-17 复盘第 4 类）
+        if (号段.some((x) => 号码带着字(x))) 附加.push(`电话原文：${t}`);
+        return { phone: 首, 另: 余, ...(微信 ? { wechat: 微信 } : {}) };
       }
     }
     // 去掉了占位号的，剩下的那一个号单独认
     if (段.length < 全段.length) v = 段.join(" / ");
+    /*
+      号码和字母连着写、前后还带着别的字的（「微信 sqin175…」「Tel138…」）：不截里面的数字当电话（11-17 复盘第 4 类），
+      原样进备注、报告里说清
+    */
+    if (号码粘着字母(v)) {
+      附加.unshift(`电话：${v}`);
+      出问题(r, "提醒", "格式不对", `电话「${v}」号码和字母连着写，像微信号或账号，没截里面的数字当电话，原样放进了备注`);
+      return { phone: "", 另: [] };
+    }
     const p = 查电话(v, { 必填: false });
-    if (p.ok) return { phone: p.phone, 另: [] };
+    if (p.ok) {
+      // 号码带着说明（「13800001111（微信同号）」「手机：138…」）或写了两个号：号码取出来，原文进备注、报告里说一句（原来说明悄悄丢了）
+      if (p.phone && 号码带着字(v)) 带字原文(r, v, p.phone, 附加);
+      return { phone: p.phone, 另: [] };
+    }
     附加.unshift(`电话：${v}`);
     出问题(r, "提醒", "格式不对", `电话「${v}」看不出是个号码，原样放进了备注`);
     return { phone: "", 另: [] };
@@ -507,7 +596,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   /**
    * 项目的需求描述 / 合同金额 / 定金金额（迁移 097）。项目模式才落这几格，否则原样进备注。
    * 和客户新几格一样逐格留空：原表这一格空着就不带这个键（apply 只补的格，不算原系统清空）。
-   * 金额带的币种：币种列 → 金额前面的符号（$ / US$ / USD 算美元）→ 默认人民币；币种列认不出就按后两步定的写，提醒一笔、原样进备注
+   * 金额带的币种：币种列 → 金额字里的记号（$ / US$ / USD 算美元，元 / ¥ / RMB 算人民币）→ 默认人民币；币种列认不出就按后两步定的写，提醒一笔、原样进备注；
+   * 币种列和字里记号对不上照币种列写，提醒一笔、原文进备注；记号之间对不上、或记号认不出又没币种列可依，金额不写、原样进备注
    */
   const 项目成交钱格 = (r: 原始记录, v: Record<string, string>, 项目: boolean, 附加: string[]): 待写["值"] => {
     const 出: 待写["值"] = {};
@@ -537,14 +627,37 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         出问题(r, "提醒", "格式不对", `${名}「${原}」认不出，没写，原样放进了备注`);
         continue;
       }
-      let 币 = 符号币种(原) ?? 默认币种;
+      /*
+        金额字里带的货币记号认得出就用它（认金额会把记号去掉）。扫整串记号（括号、后缀里的也算，审查 11-20 第三轮）、不要求整串认得出（第二轮）：
+        金额靠 AI 清洗 / 模拟清洗补认回来的（「约5000USD」「五千元」）也照记号定币种，不落成默认人民币。
+        记号对不上（「$5000元」「约3.6万元(5000美元)」）不挑一个；写了别的币种记号（「HK$」「EUR」「韩元」）又没有币种列，不猜——都不写、原样进备注
+      */
+      const 记 = 金额字记号(原);
+      if (记.类 === "矛盾") {
+        附加.push(`${名}：${原}${v[币种键] ? ` ${v[币种键]}` : ""}`);
+        出问题(r, "提醒", "格式不对", `${名}「${原}」写的币种对不上（${记.记号.join(" / ")}），没写，原样放进了备注`);
+        continue;
+      }
+      let 币: string | null = 记.类 === "币" ? 记.币 : 记.类 === "无" ? 默认币种 : null;
       if (v[币种键]) {
         const c = 认币种(v[币种键]);
-        if (c) 币 = c;
-        else {
+        if (c) {
+          // 币种列和字里记号对不上（「$5000」配人民币、「5000元」配美元）：照币种列存，但出声、原文进备注（审查 11-20 第三轮）
+          if (记.类 === "币" && !记.可为.includes(c)) {
+            附加.push(`${名}：${原} ${v[币种键]}`);
+            出问题(r, "提醒", "格式不对", `${名}「${原}」写的是${币种名(记.币)}，${字段中文[币种键]}是${币种名(c)}，按${币种名(c)}写，原文放进了备注`);
+          }
+          币 = c;
+        } else if (币 !== null) {
           附加.push(`${字段中文[币种键]}：${v[币种键]}`);
           出问题(r, "提醒", "格式不对", `${字段中文[币种键]}「${v[币种键]}」认不出，按 ${币} 写，原样放进了备注`);
         }
+      }
+      if (币 === null) {
+        const 记号 = 记.类 === "不认得" ? 记.记号 : "";
+        附加.push(`${名}：${原}${v[币种键] ? ` ${v[币种键]}` : ""}`);
+        出问题(r, "提醒", "格式不对", `${名}「${原}」带的币种记号「${记号}」认不出${v[币种键] ? `、${字段中文[币种键]}「${v[币种键]}」也认不出` : ""}，没写，原样放进了备注`);
+        continue;
       }
       出[金额键] = a;
       出[币种键] = 币;
@@ -628,9 +741,16 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
 
   const 缺必填 = (r: 原始记录, s: 标准): boolean => {
     const 缺 = 必填[r.实体].filter((f) => !s.值[f]);
-    if (!缺.length) return false;
-    出问题(r, "跳过", "缺必填", `没有${缺.map((f) => 字段中文[f] ?? f).join("、")}，这一条不导`);
-    return true;
+    if (缺.length) {
+      出问题(r, "跳过", "缺必填", `没有${缺.map((f) => 字段中文[f] ?? f).join("、")}，这一条不导`);
+      return true;
+    }
+    // 客户全称可以空（P-抬头-16），但表里没有原系统 ID 列（ID 是按名称、电话算的）、全称和号码又都空着：认不出是哪家、子表也挂不上，不导
+    if (r.实体 === "customer" && r.外部ID.startsWith("h:") && !s.值.name && !认人格.some((f) => s.值[f])) {
+      出问题(r, "跳过", "缺必填", "没有客户全称，也没有电话 / 座机 / WhatsApp / 微信 / 邮箱，表里又没有原系统 ID 列，认不出是哪家客户，这一条不导");
+      return true;
+    }
+    return false;
   };
 
   /** 挂客户：所属客户 ID → 本批 / 以前导过的；再按客户名 → 本批唯一 / 我们这边唯一 */
@@ -657,7 +777,9 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         return null;
       }
     }
-    出问题(r, "跳过", "找不到客户", ref || 名 ? `找不到所属客户「${名 || ref}」，这一条不导` : "没有所属客户，这一条不导");
+    // 只给了客户名称、按名称挂不上（P-抬头-16）：没有全称的客户只能按所属客户 ID 挂，单独一类、报告里逐行列出
+    if (名 && !ref) 出问题(r, "跳过", "按名称挂不上", `找不到叫「${名}」的客户（没有全称的客户只能按所属客户 ID 挂），这一条不导`);
+    else 出问题(r, "跳过", "找不到客户", ref || 名 ? `找不到所属客户「${名 || ref}」，这一条不导` : "没有所属客户，这一条不导");
     return null;
   };
 
@@ -706,11 +828,24 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         出问题(r, "提醒", "格式不对", `客户简称超过 ${简称上限} 个字，截到前 ${简称上限} 个字，原文放进了备注`);
       }
     }
-    const 地址原 = { addrCountry: v.addrCountry, addrProvince: v.addrProvince, addrCity: v.addrCity, addrDistrict: v.addrDistrict };
+    // 「国家 / 地区」列（country）在没有「地址国家」列时就是客户地址的国家（审核 11-18 P0-1，见 国家列落地址）；老外贸档案那格照旧另写
+    const 列国 = v.addrCountry?.trim() ? null : 国家列落地址(v.country, v.country ? 查格式("国家", v.country) : null);
+    const 地址原 = {
+      addrCountry: v.addrCountry?.trim() ? v.addrCountry : (列国?.addrCountry ?? undefined),
+      addrProvince: v.addrProvince?.trim() ? v.addrProvince : (列国?.addrProvince ?? undefined),
+      addrCity: v.addrCity?.trim() ? v.addrCity : (列国?.addrCity ?? undefined),
+      addrDistrict: v.addrDistrict,
+    };
     if (Object.values(地址原).some((x) => x?.trim())) {
-      const 地 = 规整地址(地址原);
       const 原文 = (["addrCountry", "addrProvince", "addrCity", "addrDistrict"] as const).map((k) => 地址原[k]?.trim()).filter(Boolean).join(" ");
-      if (!地.ok) {
+      // 没写国家、只写了省 / 市 / 区县：认得出是国内（含港澳台）才补「中国」落地址；认不出（「洛杉矶」「Torino」）不落、不补国家，
+      // 原样进备注（同 AI 新线索卡，cn-place.ts 没国家认得出；审核 11-18 P0-1）
+      const 没国家认不出 = !地址原.addrCountry?.trim() && !没国家认得出(地址原.addrProvince, 地址原.addrCity, 地址原.addrDistrict);
+      const 地 = 没国家认不出 ? null : 规整地址(地址原);
+      if (!地) {
+        附加.push(`地址：${原文}`);
+        出问题(r, "提醒", "值对不上", `地址「${原文}」没写国家，认不出是国内哪里，没落客户地址（不补「中国」），原样放进了备注；表里加一列「国家」再导就能落上`);
+      } else if (!地.ok) {
         附加.push(`地址：${原文}`);
         出问题(r, "提醒", "格式不对", `地址认不出（${地.error}），原样放进了备注`);
       } else {
@@ -771,11 +906,22 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     return o;
   };
 
+  /** 客户后来补上了全称（同一家并进来的那条带了名字）：撤掉先前记的「没有全称」 */
+  const 撤没有全称 = (w: 待写) => {
+    const i = 问题们.findIndex((q) => q.实体 === "customer" && q.外部ID === w.外部ID && q.类别 === "没有全称");
+    if (i >= 0) 问题们.splice(i, 1);
+  };
+
   /** 客户并进前一条：前一条空着的格子拿后一条的补上，名字不同记「又名」、号不同记「另一个电话」、后一条的备注也拼过去，再重算前一条的指纹 */
   const 带过去 = (主: 待写, 后: 待写) => {
     const [a, b] = [主.值, 后.值];
     const 段: string[] = [];
-    if (名键(String(b.name ?? "")) !== 名键(String(a.name ?? ""))) 段.push(`又名：${b.name}`);
+    // 全称可以空（P-抬头-16）：前一条没有全称的拿后一条的补上（这时「没有全称」那条提醒撤掉）；后一条没有全称的不记「又名」
+    const [名a, 名b] = [名键(String(a.name ?? "")), 名键(String(b.name ?? ""))];
+    if (!名a && 名b) {
+      a.name = b.name;
+      撤没有全称(主);
+    } else if (名b && 名b !== 名a) 段.push(`又名：${b.name}`);
     // 以前 custStatus 那行插在电话的 if / else 中间，把「另一个电话」吞了（P8 修）
     if (b.phone && !a.phone) a.phone = b.phone;
     else if (b.phone && 号键(String(b.phone)) !== 号键(String(a.phone))) 段.push(`另一个电话：${b.phone}`);
@@ -845,8 +991,11 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const source = s.值.source ? (查格式("来源", s.值.source) ?? s.值.source) : null;
         const channelId = 认渠道(r, s.值.source, source, 附加);
         const 新 = 客户新格(r, s.值, 附加);
+        // 全称空着不带这一格（P-抬头-16）：新建落空串，以前导过的不拿空值清掉我们这边的全称（apply.ts 三方比对跳过）
+        // 只有空白 / 零宽字符的当没填（和 saveCustomer 同一条 hasVisibleText）：不进名键、不算同名
+        const 全称 = hasVisibleText(s.值.name) ? s.值.name : "";
         const 值: 待写["值"] = {
-          name: s.值.name,
+          ...(全称 ? { name: 全称 } : {}),
           phone,
           salesOwnerId: 负责人(r, s.值.owner),
           followStatus: 对值(r, "跟进状态", s.值.followStatus, "待跟进", "跟进状态"),
@@ -867,10 +1016,17 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         };
         // 没导过的撞了我们这边的客户（号或名），整条不导（M-导入-24 / 29）
         if (!目标) {
-          const 论 = 查已有客户(本地, s.值.name, [phone, ...号.另, whatsapp, 座机]);
+          const 论 = 查已有客户(本地, 全称, [phone, ...号.另, whatsapp, 座机]);
           if (论 && "撞" in 论) {
             问题们.splice(起);
             出问题(r, "跳过", "重名", `${论.撞}，这一条不导${论.依据 ? `（${论.依据}）` : ""}`);
+            continue;
+          }
+          // 在用的没撞、号码撞上回收站里的（P-删-08，同客户页旧导入抽屉 #194）：不导，提示去捞回
+          const 回收站撞 = 撞回收站(本地, [phone, ...号.另, whatsapp, 座机]);
+          if (回收站撞) {
+            问题们.splice(起);
+            出问题(r, "跳过", "号码重复", 回收站撞号话(回收站撞));
             continue;
           }
           if (论) 出问题(r, "提醒", "同名不同号放行", 论.放行);
@@ -890,9 +1046,11 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
             r,
             "提醒",
             "重名",
-            名键(String(前.值.name)) === 名键(s.值.name)
-              ? `和${哪条}同名同号，认作同一家，合成一条`
-              : `和${哪条}「${前.值.name}」同号、名字不同，按同一家合成一条，请人看一眼`,
+            !全称 || !前.值.name
+              ? `和${哪条}${前.值.name ? `「${前.值.name}」` : ""}同号（${!全称 ? "这一条" : "那一条"}没有全称），认作同一家，合成一条`
+              : 名键(String(前.值.name)) === 名键(全称)
+                ? `和${哪条}同名同号，认作同一家，合成一条`
+                : `和${哪条}「${前.值.name}」同号、名字不同，按同一家合成一条，请人看一眼`,
           );
           const w = 收(r, 值, { 并入: 前.外部ID, 目标 });
           带过去(前, w);
@@ -901,7 +1059,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           continue;
         }
         // AI 清洗 / 人在报告里认作同一家（名字很像、号不同）：也并进前一家
-        const 同家 = 找同家(名键(s.值.name));
+        const 同家 = 全称 ? 找同家(名键(全称)) : undefined;
         if (同家) {
           出问题(r, "提醒", "重名", `和${同家.行号 ? `第 ${同家.行号} 行` : `「${同家.外部ID}」`}「${同家.值.name}」认作同一家（AI 清洗或报告里定的），合成一条，请人看一眼`);
           const w = 收(r, 值, { 并入: 同家.外部ID, 目标 });
@@ -913,9 +1071,10 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         }
         // 本批里同名（名键一样）、前面那条已经收下的：和我们这边已有客户一个口径——两边都有有效号键且没一个相同才放行，
         // 任一边没号、或有号相同（WhatsApp / 座机 / 另一个号撞上，电话那格同号的上面已经并了）→ 这一条不导
-        const nk = 名键(s.值.name);
+        const nk = 名键(全称);
         let 本批放行 = false;
-        if (!目标) {
+        // 没有全称的不比名字（P-抬头-17：查重只用结构化字段，空名不算同名），只看号（上面已经并过）
+        if (!目标 && nk) {
           const 同名前们 = (批客户名.get(nk) ?? []).map((id) => 批客户.get(id)).filter((x): x is 待写 => !!x);
           const 哪行 = (x: 待写) => (x.行号 ? `第 ${x.行号} 行` : `「${x.外部ID}」`);
           const 算重复 = 同名前们.find((前) => {
@@ -931,21 +1090,25 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           }
           if (同名前们.length) {
             本批放行 = true;
-            出问题(r, "提醒", "同名不同号放行", `和${同名前们.map(哪行).join("、")}「${s.值.name}」同名，但两边号码都不同，不算重复，照常导入（同名不同号放行）`);
+            出问题(r, "提醒", "同名不同号放行", `和${同名前们.map(哪行).join("、")}「${全称}」同名，但两边号码都不同，不算重复，照常导入（同名不同号放行）`);
           }
         }
         // 没导过的撞了我们这边的号或名，上面已经跳过；走到这里的只剩本批里名字很像、号不同的要提醒（同名不同号放行已经记过的不再重复提醒）
         if (!目标) {
-          const k = 公司名键(s.值.name);
+          const k = 公司名键(全称);
           const 像 = k ? 像名.get(k) : undefined;
           if (像 && !本批放行) 出问题(r, "提醒", "疑似重名", `和${像.行号 ? `第 ${像.行号} 行` : "前面一条"}名字很像、电话不同，照写两条，请人看一眼`);
           else if (!像 && k) 像名.set(k, r);
+        }
+        // 没有全称（P-抬头-16）：照导，提醒一笔（报告按类数得出「N 条没有全称」）；以前导过的不提（不动我们这边的全称）
+        if (!全称 && !目标) {
+          出问题(r, "提醒", "没有全称", `没有客户全称，照常导入（不补名）；这家的联系人、${m.项目 ? "项目" : "商机"}、跟进只能按「所属客户 ID」挂，按客户名称挂不上`);
         }
         const w = 收(r, 值, { 目标 });
         if (键) 同号.set(键, w);
         批客户.set(r.外部ID, w);
         记号键(r.外部ID);
-        批客户名.set(nk, [...(批客户名.get(nk) ?? []), r.外部ID]);
+        if (nk) 批客户名.set(nk, [...(批客户名.get(nk) ?? []), r.外部ID]);
         continue;
       }
 

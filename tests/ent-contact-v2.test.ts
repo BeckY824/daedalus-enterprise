@@ -2,7 +2,7 @@
  * 企业版客户与联系人第二轮（2026-10-29 P13）：
  *   - 联系人挂多位客户（迁移 090）：新建记一行主客户挂靠；挂到别的客户、改说明、解除（主客户那行解不掉）、换主客户（号码跟着走、原主客户留作挂靠）；
  *     客户页 客户的联系人们 / 联系人页 联系人另挂；启动回填只补缺的、重跑不多
- *   - 联系方式全部查重：各种类型（含自己加的）同类型 + 规整值算撞，+86 / 0086、大小写、分隔符不算不同；saveContact 撞了不存、照存放行、
+ *   - 联系方式全部查重：各种类型（含自己加的）同类型 + 规整值算撞，+86 / 0086、大小写、分隔符不算不同；saveContact 撞了不存（11-20 起没有照存放行，号码全公司唯一）、
  *     编辑只查新出现的号；导入照写 + 提醒「号码重复」（本批前后、和我们这边已有的）
  *   - 客户类型（迁移 092，字典 custType）：保存 / 单格改只收启用的、原值停用了原样交回也认；导入认得上才落，对不上进备注
  *     10-30 换了一套默认（贸易商→中间贸易商、代理商→国家代理商、经销商默认停用、加专业运营商 / 一般客户），老库第一次读时改名、补项、换顺序；
@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 可选项, 字典定义, 企业字典, 页面释义 } from "@/lib/enterprise/dict";
 import { 字典项释义 } from "@/lib/enterprise/dict-kinds";
-import { 级别显示, 级别选项, 级别星数, 满星, 联系人号查重键, 自定号码键 } from "@/lib/enterprise/customer-v2";
+import { 级别显示, 级别选项, 级别星数, 满星, 联系人号查重键, 自定号码键, 撞号怎么办 } from "@/lib/enterprise/customer-v2";
 import { 客户的联系人们, 联系人另挂, 联系人挂靠回填 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人撞号话 } from "@/lib/enterprise/contact-dedupe";
 import { 清洗, 空索引, type 已有联系人 } from "@/lib/enterprise-import/clean";
@@ -39,6 +39,9 @@ import { 挂到客户, 改挂靠说明, 解除挂靠, 换主客户 } from "@/app
 
 let 销售: string;
 let 序 = 0;
+/** 11-17 客户抬头 PR-2：客户属性的 10 项接在客户类型默认末尾（号 6–15），细节见 ent-cust-type-merge.test.ts */
+const 属性十项 = 字典定义.custAttr.默认;
+const 属性十行 = 属性十项.map((n, k) => [`dict-custType-${6 + k}`, n, true]);
 
 beforeEach(async () => {
   await resetDb();
@@ -134,12 +137,12 @@ describe("纯函数：级别星级、查重键", () => {
   });
 
   it("客户类型新库：按默认顺序排，经销商建出来就停着；不建「暂不确认」（11-11）", async () => {
-    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商"]);
+    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项]);
     const 全 = await 企业字典("custType");
     expect(全.map((x) => [x.name, x.active])).toEqual([
-      ["个人买家", true], ["中间贸易商", true], ["国家代理商", true], ["专业运营商", true], ["经销商", false],
+      ["个人买家", true], ["中间贸易商", true], ["国家代理商", true], ["专业运营商", true], ["经销商", false], ...属性十项.map((n) => [n, true]),
     ]);
-    expect(全.map((x) => x.id)).toEqual([0, 1, 2, 4, 3].map((i) => `dict-custType-${i}`));
+    expect(全.map((x) => x.id)).toEqual([0, 1, 2, 4, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((i) => `dict-custType-${i}`));
   });
 
   it("客户类型老库（只有旧四项 + 自己加的）：改名、经销商停用、补两项、换顺序，自己加的排最后；再读不变；客户上存的旧名不跟着改", async () => {
@@ -157,11 +160,12 @@ describe("纯函数：级别星级、查重键", () => {
       ["dict-custType-2", "国家代理商", true],
       ["dict-custType-4", "专业运营商", true],
       ["dict-custType-3", "经销商", false],
+      ...属性十行,
       [expect.any(String), "示例类型", true],
     ];
     expect(await 看()).toEqual(期望);
     expect(await 看()).toEqual(期望);
-    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", "示例类型"]);
+    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项, "示例类型"]);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 老客户 } })).customerType).toBe("贸易商");
   });
 
@@ -177,7 +181,7 @@ describe("纯函数：级别星级、查重键", () => {
     expect(全.find((x) => x.id === "dict-custType-1")?.name).toBe("批发商");
     expect(全.find((x) => x.id === "dict-custType-2")?.name).toBe("国家代理商");
     // 专业运营商（-4）没建，补换顺序看到缺项整类不挪，自己加的那项留在原位
-    expect(全.map((x) => x.name)).toEqual(["个人买家", "批发商", "国家代理商", "经销商", "专业运营商"]);
+    expect(全.map((x) => x.name)).toEqual(["个人买家", "批发商", "国家代理商", "经销商", "专业运营商", ...属性十项]);
   });
 
   /** 上一轮（10-30 第一套）新库的样子：六项、经销商停着、按那时的默认顺序排、三个记号都记过 */
@@ -203,12 +207,13 @@ describe("纯函数：级别星级、查重键", () => {
       ["dict-custType-2", "国家代理商", true],
       ["dict-custType-4", "专业运营商", true],
       ["dict-custType-5", "一般客户", false],
+      ...属性十行,
       ["dict-custType-3", "经销商", false],
     ];
     expect(await 看()).toEqual(期望);
     expect(await prisma.setting.findUnique({ where: { key: "entDict.defaultRenamed.custType.2" } })).not.toBeNull();
     expect(await 看()).toEqual(期望);
-    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商"]);
+    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项]);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 老客户 } })).customerType).toBe("一般客户");
   });
 
@@ -225,14 +230,14 @@ describe("纯函数：级别星级、查重键", () => {
     const 全 = await 企业字典("custType");
     expect(全.find((x) => x.id === "dict-custType-5")?.name).toBe("一般客户");
     expect(全.filter((x) => x.name === "暂不确认")).toHaveLength(1);
-    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商"]);
+    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项]);
   });
 
   it("客户类型最老的库（贸易商那四项）连着两轮改：第一轮改名 / 补项，第二轮没有一般客户可改，两个记号都记下", async () => {
     for (const [i, name] of ["个人买家", "贸易商", "代理商", "经销商"].entries()) {
       await prisma.entDictItem.create({ data: { id: `dict-custType-${i}`, kind: "custType", name, sort: i } });
     }
-    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商"]);
+    expect(await 可选项("custType")).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项]);
     const 记号 = (await prisma.setting.findMany({ where: { key: { startsWith: "entDict.defaultRenamed.custType" } } })).map((x) => x.key).sort();
     expect(记号).toEqual(["entDict.defaultRenamed.custType", "entDict.defaultRenamed.custType.2"]);
   });
@@ -355,19 +360,25 @@ describe("联系人挂多位客户", () => {
 
   it("启动回填：没有挂靠行的联系人补一行主客户，重跑不多；开关关着不动", async () => {
     const 甲 = await 新建id();
+    // E-260 起新建客户顺带建主要联系人（号码记在他身上）和他的挂靠行：一开始就有一行，回填不该再补他
+    const 主 = await prisma.contact.findFirstOrThrow({ where: { customerId: 甲, isPrimary: true }, select: { id: true } });
+    expect(await 挂靠们(主.id)).toEqual([[甲, null]]);
+    expect(await prisma.contactCustomer.count()).toBe(1);
     const 老 = await prisma.contact.create({ data: { customerId: 甲, name: "老联系人" } });
-    expect(await prisma.contactCustomer.count()).toBe(0);
+    expect(await 挂靠们(老.id)).toEqual([]);
     vi.stubEnv("CRM_ENTERPRISE", "");
     expect(await 联系人挂靠回填()).toBe(0);
     vi.stubEnv("CRM_ENTERPRISE", "1");
     expect(await 联系人挂靠回填()).toBe(1);
     expect(await 联系人挂靠回填()).toBe(0);
     expect(await 挂靠们(老.id)).toEqual([[甲, null]]);
+    expect(await 挂靠们(主.id)).toEqual([[甲, null]]);
+    expect(await prisma.contactCustomer.count()).toBe(2);
   });
 });
 
 describe("联系方式查重", () => {
-  it("各种类型都比：手机 +86、邮箱大小写、自己加的类型分隔符；不同类型同号不算", async () => {
+  it("各种类型都比：手机 +86、邮箱大小写、自己加的类型分隔符；不同类型同号也算（11-20 全局查重）", async () => {
     const 甲 = await 新建id();
     await 企业字典("contactKind");
     await prisma.entDictItem.create({ data: { kind: "contactKind", name: "QQ", sort: 99 } });
@@ -382,14 +393,17 @@ describe("联系方式查重", () => {
     expect((await 查("email", "zhang@x.com", "zhang@x.com")).map((x) => x.kind)).toEqual(["email"]);
     expect(await 查("landline", "02112345678", "02112345678")).toHaveLength(1);
     expect(await 查("custom:QQ", "abc1", 联系人号查重键("custom:QQ", "abc1"))).toHaveLength(1);
+    // 跨类型按原值比（11-20，两边同一个规整）：「Ab-C 1」去空格小写是「ab-c1」，和别的类型的「abc1」不是同一串
     expect(await 查("custom:微博", "abc1", "abc1")).toEqual([]);
-    expect(await 查("wechat", "13900000021", "13900000021")).toEqual([]);
+    expect(await 查("custom:微博", "AB-C1", "abc1")).toHaveLength(1);
+    expect((await 查("wechat", "13900000021", "13900000021")).map((x) => x.name)).toEqual(["张一"]);
+    expect(await 查("wechat", "13900000029", "13900000029")).toEqual([]);
     // 子表回填之前的老三格也比
     await prisma.contact.create({ data: { customerId: 甲, name: "老三格", wechat: " LaoWX " } });
     expect((await 查("wechat", "laowx", "laowx")).map((x) => x.name)).toEqual(["老三格"]);
   });
 
-  it("saveContact 撞了不存、回撞到的那位；照存放行；编辑时原来就有的号不再查", async () => {
+  it("saveContact 撞了不存、回撞到的那位；带照存也不放（11-20 号码全公司唯一）；编辑时原来就有的号不再查", async () => {
     const 甲 = await 新建id();
     const 乙 = await 新建id();
     const 张 = await 建联系人(甲, "张二", [{ kind: "phone", value: "13900000031" }]);
@@ -398,18 +412,22 @@ describe("联系方式查重", () => {
     if (!撞.ok && "撞了" in 撞) expect(撞.error).toContain("张二");
     expect(await prisma.contact.count({ where: { name: "李二" } })).toBe(0);
 
-    const 照 = await saveContact({ customerId: 乙, name: "李二", isPrimary: false, 照存: true, 企业: { 号码们: [{ kind: "phone", value: "13900000031" }] } });
-    expect(照.ok).toBe(true);
+    // 原来的「仍然保存」（照存）取消：老页面再交带着它，服务端照样拦
+    const 照 = await saveContact({ customerId: 乙, name: "李二", isPrimary: false, 照存: true, 企业: { 号码们: [{ kind: "phone", value: "13900000031" }] } } as never);
+    expect(照).toMatchObject({ ok: false, 撞了: [{ contactId: 张 }] });
+    if (!照.ok) expect(照.error).toContain("号码全公司唯一，不能重复登记");
+    expect(await prisma.contact.count({ where: { name: "李二" } })).toBe(0);
+    expect((await saveContact({ customerId: 乙, name: "李二", isPrimary: false, 企业: { 号码们: [{ kind: "phone", value: "13900000032" }] } })).ok).toBe(true);
     // 李二改个职位：号是原来就有的，不再拦
     const 李 = await prisma.contact.findFirstOrThrow({ where: { name: "李二" } });
-    const 改 = await saveContact({ id: 李.id, customerId: 乙, name: "李二", isPrimary: false, position: "经理", 企业: { 号码们: [{ kind: "phone", value: "13900000031" }] }, 版本: 李.updatedAt.toISOString() });
+    const 改 = await saveContact({ id: 李.id, customerId: 乙, name: "李二", isPrimary: false, position: "经理", 企业: { 号码们: [{ kind: "phone", value: "13900000032" }] }, 版本: 李.updatedAt.toISOString() });
     expect(改.ok).toBe(true);
     // 编辑自己不算撞自己
     const 张本 = await prisma.contact.findUniqueOrThrow({ where: { id: 张 } });
     expect((await saveContact({ id: 张, customerId: 甲, name: "张二", isPrimary: false, 企业: { 号码们: [{ kind: "phone", value: "13900000031" }, { kind: "email", value: "z2@x.com" }] }, 版本: 张本.updatedAt.toISOString() })).ok).toBe(true);
   });
 
-  it("不带号码几行、只交老三格（联系人页原来的表单）也查重：撞了不存，照存放行（11-03 完成度 B7-1）", async () => {
+  it("不带号码几行、只交老三格（联系人页原来的表单）也查重：撞了不存，带照存也不放（11-03 完成度 B7-1；11-20）", async () => {
     const 甲 = await 新建id();
     const 乙 = await 新建id();
     const 张 = await 建联系人(甲, "张七", [{ kind: "phone", value: "13900000071" }, { kind: "wechat", value: "ZhangQi" }]);
@@ -417,10 +435,11 @@ describe("联系方式查重", () => {
     expect(await 存({ phone: "139 0000 0071" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "phone" }] });
     expect(await 存({ wechat: " zhangqi " })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "wechat" }] });
     expect(await prisma.contact.count({ where: { name: "李七" } })).toBe(0);
-    expect((await 存({ phone: "13900000071", 照存: true })).ok).toBe(true);
+    expect(await 存({ phone: "13900000071", 照存: true })).toMatchObject({ ok: false, 撞了: [{ contactId: 张 }] });
+    expect((await 存({ phone: "13900000072" })).ok).toBe(true);
     // 编辑：原来就有的号不再拦
     const 李 = await prisma.contact.findFirstOrThrow({ where: { name: "李七" } });
-    expect((await saveContact({ id: 李.id, customerId: 乙, name: "李七", isPrimary: false, phone: "13900000071", position: "经理", 版本: 李.updatedAt.toISOString() })).ok).toBe(true);
+    expect((await saveContact({ id: 李.id, customerId: 乙, name: "李七", isPrimary: false, phone: "13900000072", position: "经理", 版本: 李.updatedAt.toISOString() })).ok).toBe(true);
   });
 
   it("传真、Telegram 也查重：传真只比数字，Telegram 用户名去 @ 不分大小写；saveContact 撞了不存", async () => {
@@ -430,8 +449,8 @@ describe("联系方式查重", () => {
     const 存 = (号: { kind: string; value: string }) => saveContact({ customerId: 乙, name: "李四示例", isPrimary: false, 企业: { 号码们: [号] } });
     expect(await 存({ kind: "fax", value: "(021) 12345678" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "fax" }] });
     expect(await 存({ kind: "telegram", value: "shi_li01" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "telegram" }] });
-    // 同一个号换了类型不算撞
-    expect((await 存({ kind: "landline", value: "021-12345678" })).ok).toBe(true);
+    // 同一个号换了类型也算撞（11-20 全局查重）
+    expect(await 存({ kind: "landline", value: "021-12345678" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "landline" }] });
     expect(await prisma.contactMethod.findMany({ where: { contactId: 张 }, select: { kind: true, numberKey: true }, orderBy: { kind: "asc" } }))
       .toEqual([{ kind: "fax", numberKey: "02112345678" }, { kind: "telegram", numberKey: "shi_li01" }]);
     // Telegram 写号码的，和手机一样去 +86
@@ -445,8 +464,39 @@ describe("联系方式查重", () => {
     expect(联系人撞号话([见], 叫)).toContain("「张三」（某客户）");
     // 撞到的就在这位客户上：不叫人「挂到这位客户上」（11-03 B7-6）
     expect(联系人撞号话([见], 叫, 见.customerId!)).not.toContain("挂到这位客户上");
-    expect(联系人撞号话([见], 叫, "别的客户")).toContain("挂到这位客户上");
+    // 能挂 = 新建（编辑没有挂过来这条路）才提（11-20 3703 实操）
+    expect(联系人撞号话([见], 叫, "别的客户", true)).toContain("或把那位挂到本客户");
+    expect(联系人撞号话([见], 叫, "别的客户")).not.toContain("挂到");
+    // 撞的是看不到的那位：不提挂（框里也没有这颗键）
+    expect(联系人撞号话([{ ...见, contactId: null, name: null, customerId: null, customerName: null }], 叫, "别的客户", true)).not.toContain("挂到");
     expect(联系人撞号话([{ ...见, contactId: null, name: null, customerId: null, customerName: null }, 见], 叫)).toContain("销售名下的一位联系人身上等 2 位");
+  });
+});
+
+describe("撞号后怎么办那一句（撞号怎么办，11-20 3703 实操）", () => {
+  const 别家 = { contactId: "c1", name: "张三", customerId: "u1" };
+  const 看不到 = { contactId: null, name: null, customerId: null };
+  const 本家 = { contactId: "c2", name: "总机甲", customerId: "k0" };
+  const 客户本身 = { contactId: null, name: null, customerId: "u2", 客户本身: true as const };
+  it("撞到看不到的联系人：只叫核对后改号码，不提挂（框里没有这颗键）", () => {
+    expect(撞号怎么办([看不到], "k0", true)).toBe("号码全公司唯一，不能重复登记：核对后改号码");
+  });
+  it("撞到别家客户本身的号：只叫改号码", () => {
+    expect(撞号怎么办([客户本身], "k0", true)).toBe("号码全公司唯一，不能重复登记：核对后改号码");
+  });
+  it("撞到本客户自己的联系人：说清是哪位、请改号码，不提挂", () => {
+    expect(撞号怎么办([本家], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码，号码全公司唯一，请改号码");
+    expect(撞号怎么办([{ ...本家, name: "" }], "k0", true)).toBe("本客户已有联系人（没填姓名）用了这个号码，号码全公司唯一，请改号码");
+    // 业务配置换了叫法
+    expect(撞号怎么办([本家], "k0", true, "学员")).toBe("本学员已有联系人「总机甲」用了这个号码，号码全公司唯一，请改号码");
+  });
+  it("撞到看得到的别家联系人：摆了挂键才提挂（客户页上新建）；编辑 / 联系人页 / 受限详情不提", () => {
+    expect(撞号怎么办([别家], "k0", true)).toBe("号码全公司唯一，不能重复登记：核对后改号码，或把那位挂到本客户");
+    expect(撞号怎么办([别家], "k0", false)).toBe("号码全公司唯一，不能重复登记：核对后改号码");
+  });
+  it("本家和别家一起撞：两头都说", () => {
+    expect(撞号怎么办([本家, 别家], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码；号码全公司唯一，不能重复登记：核对后改号码，或把那位挂到本客户");
+    expect(撞号怎么办([本家, 看不到], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码；号码全公司唯一，不能重复登记：核对后改号码");
   });
 });
 
@@ -593,6 +643,6 @@ describe("导入", () => {
     const 索引 = await 读本地索引("excel");
     expect(索引.联系人号?.get("phone|13900000041")).toEqual([{ id: 人, name: "周九", customerId: 甲, customerName: expect.any(String) }]);
     expect(索引.联系人号?.get("email|zhou@x.com")).toHaveLength(1);
-    expect(索引.客户类型).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商"]);
+    expect(索引.客户类型).toEqual(["个人买家", "中间贸易商", "国家代理商", "专业运营商", ...属性十项]);
   });
 });

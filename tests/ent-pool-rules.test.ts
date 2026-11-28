@@ -50,7 +50,8 @@ async function 造人(email: string, name: string, role: string): Promise<人> {
 let 序 = 0;
 async function 客户(ownerId: string, 补: Record<string, unknown> = {}) {
   序++;
-  return (await prisma.customer.create({ data: { name: `客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: ownerId, ...补 } })).id;
+  // 企业版客户没有电话（E-260）：号记在主要联系人上，退回公海查联系方式按联系人的号判
+  return (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `联系人${序}`, phone: `1390000${String(序).padStart(4, "0")}`, isPrimary: true } }, ...补 } })).id;
 }
 async function 项目(ownerId: string, customerId: string, 补: Record<string, unknown> = {}) {
   return (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } })).id;
@@ -298,8 +299,10 @@ describe("没人负责的公海客户：领错、分错都能撤（11-02）", ()
     当(乙);
     const r = await 领取([c]);
     if (!r.ok) throw new Error(r.error);
-    expect(await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)).toMatchObject({ ok: true, updated: 0, unchanged: 1 });
+    // 一位都没撤成：ok:false 说清为什么，界面不报「已撤销」（复审 11-26 M1）
+    expect(await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)).toEqual({ ok: false, error: "这位已经不归你、原负责人已停用或过了撤销时限，这次没有撤销" });
     expect(await 负责人(c)).toBe(乙.id);
+    expect(await 在客户公海(c)).toBe(false);
   });
 });
 
@@ -618,7 +621,8 @@ describe("直接指定给某人：联系人、项目、沟通记录跟着客户�
       await prisma.followUp.count({ where: { customerId: c } }),
       await prisma.project.count({ where: { id: p } }),
     ]);
-    expect(await 看(丙)).toEqual([1, 1, 1, 1]);
+    // 联系人两位：造客户带的主要联系人（E-260 号记在他身上）+ 张经理
+    expect(await 看(丙)).toEqual([1, 2, 1, 1]);
     expect(await 看(乙)).toEqual([0, 0, 0, 0]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId).toBe(丙.id);
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: 跟进.id } })).ownerId).toBe(乙.id);
@@ -705,6 +709,38 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     expect(await 负责人(c)).toBe(乙.id);
   });
 
+  // 小修 1126-g 第 4 条（照 #478 客户那边）：两个标签页先后撤同一下领取，第二次说「刚才已经撤回公海了」、算撤成，不说有人动过
+  it("撤销领取项目再撤一次：第二次说这个项目刚才已经撤回公海了，算撤成", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    await 放回公海(乙, p);
+    expect(await 领取公海项目(丙, p)).toEqual({ ok: true });
+    当(丙);
+    expect(await 撤销公海项目("领取", [p])).toEqual({ ok: true, updated: 1, unchanged: 0 });
+    expect(await 撤销公海项目("领取", [p])).toEqual({ ok: true, updated: 0, unchanged: 0, 已撤回: 1, 提示: "这个项目刚才已经撤回公海了" });
+    expect(await 项目在公海(p)).toBe(true);
+    // 只记第一次那条撤销日志
+    expect(await prisma.auditLog.count({ where: { summary: { startsWith: "撤销领取：" } } })).toBe(1);
+  });
+
+  it("撤回之后被同事领走、或撤的不是我：照旧不算撤回", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    const q = await 项目(乙.id, c);
+    await 放回公海(乙, p);
+    await 放回公海(乙, q);
+    expect(await 领取公海项目(丙, p)).toEqual({ ok: true });
+    expect(await 领取公海项目(丙, q)).toEqual({ ok: true });
+    当(丙);
+    expect(await 撤销公海项目("领取", [p, q])).toMatchObject({ ok: true, updated: 2 });
+    // p 撤回后又被经理领走
+    expect(await 领取公海项目(经理, p)).toEqual({ ok: true });
+    expect(await 撤销公海项目("领取", [p, q])).toEqual({ ok: true, updated: 0, unchanged: 1, 已撤回: 1, 提示: "1 个项目刚才已经撤回公海了" });
+    // 别人的撤销日志不认
+    当(经理);
+    expect(await 撤销公海项目("领取", [q])).toEqual({ ok: true, updated: 0, unchanged: 1 });
+  });
+
   it("客户在客户公海里：项目不能单独领（M-公海-06）；领客户项目一起过来", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
@@ -756,10 +792,13 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     expect(r).toMatchObject({ ok: true, 分到: [p] });
     if (!r.ok) throw new Error("没分到");
     expect(await 负责人(c)).toBe(丙.id);
-    expect(r.整包?.原).toEqual([{ id: c, 值: 前.负责人 }]);
+    // 分 = 出公海前的客户分配（空），出公海时记成公海领取，撤销按它还（11-17）
+    expect(r.整包?.原).toEqual([{ id: c, 值: 前.负责人, 分: null }]);
     expect(r.整包?.公海项目).toEqual([p2]);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay).toBe("公海领取");
 
     expect(await 撤销公海项目("分配", r.分到, 丙.id, r.整包)).toMatchObject({ ok: true, updated: 1 });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay).toBeNull();
     // 客户回客户公海、负责人原样，领取记录没了
     expect(await 在客户公海(c)).toBe(true);
     expect(await 负责人(c)).toBe(前.负责人);
@@ -786,10 +825,53 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const r = await 分配公海项目([p], 丙.id);
     if (!r.ok || !r.整包) throw new Error("没整包");
     const 假 = { ...r.整包, 原: [...r.整包.原, { id: 丙的, 值: 乙.id }] };
-    expect(await 撤销公海项目("分配", r.分到, 丙.id, 假)).toMatchObject({ ok: true, updated: 1 });
+    // 客户那一半筛掉的那位写进提示带出来（复审 11-26 S1），不只看 ok
+    expect(await 撤销公海项目("分配", r.分到, 丙.id, 假)).toMatchObject({
+      ok: true, updated: 1, 有没撤成: true,
+      // 只勾了项目行：撤销条先说撤了几个项目，客户那一半接在后面（复审 S-b）
+      提示: "已撤销 1 个项目；另撤销 1 位客户；1 位已经不归分到的人、不是你刚才分的、原负责人已停用或过了撤销时限，这次没有撤销",
+    });
     expect(await 在客户公海(c)).toBe(true);
     expect(await 在客户公海(丙的)).toBe(false);
     expect(await 负责人(丙的)).toBe(丙.id);
+  });
+
+  it("P-公海-10 撤销整包：项目撤成了、客户那一半一位都没撤成——项目照算撤了、记日志，客户那句带出来（复审 11-26 S1）", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    当(乙);
+    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    当(老板);
+    const r = await 分配公海项目([p], 丙.id);
+    if (!r.ok || !r.整包) throw new Error("没整包");
+    // 分完主管又把客户转给了经理：客户那一半不归丙了
+    await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 经理.id } });
+    expect(await 撤销公海项目("分配", r.分到, 丙.id, r.整包)).toEqual({
+      ok: true, updated: 1, unchanged: 0, 有没撤成: true,
+      提示: "已撤销 1 个项目；客户没撤销：这位已经不归分到的人、不是你刚才分的、原负责人已停用或过了撤销时限，这次没有撤销",
+    });
+    expect(await 项目在公海(p)).toBe(true);
+    expect(await 负责人(c)).toBe(经理.id);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "撤销分配：1 个项目放回线索公海" } } })).toBe(1);
+  });
+
+  it("P-公海-10 撤销整包：项目一个没撤成、客户那一半撤成了——ok、提示里带客户那句（小修 1126-g 第 1 条）", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    当(乙);
+    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    当(老板);
+    const r = await 分配公海项目([p], 丙.id);
+    if (!r.ok || !r.整包) throw new Error("没整包");
+    // 分完主管把项目转给了经理：项目那边撤不动，客户还归丙
+    await prisma.project.update({ where: { id: p }, data: { ownerId: 经理.id } });
+    expect(await 撤销公海项目("分配", r.分到, 丙.id, r.整包)).toEqual({
+      ok: true, updated: 0, unchanged: 1, 提示: "已撤销 1 位客户",
+    });
+    // 客户那一半照撤：回客户公海、不再归丙；项目还在经理名下
+    expect(await 在客户公海(c)).toBe(true);
+    expect(await 负责人(c)).not.toBe(丙.id);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId).toBe(经理.id);
   });
 });
 

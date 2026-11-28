@@ -32,7 +32,8 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const 环境 = { ...process.env };
 let 甲: string, 乙: string;
 const 当 = (id: string, role = "SALES", name = mocks.user.name) => { mocks.user = { ...mocks.user, id, role, name }; };
-const 行 = (userId: string) => prisma.entNotice.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
+// 「快轮到」（11-18，assign-eta.ts）是分配后另发给候选销售的，这里只看分配通知本身
+const 行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: { not: "快轮到" } }, orderBy: { createdAt: "asc" } });
 /** 飞书正常：令牌 tok（2 小时），发消息 code 0 */
 const 飞书正常 = () =>
   fetchMock.mockImplementation(async (url: string) =>
@@ -84,6 +85,24 @@ describe("notify 写库", () => {
     expect(await 全部通知已读(甲)).toBe(1);
     expect(await 未读通知数(甲)).toBe(0);
     expect(await 未读通知数(乙)).toBe(1);
+  });
+
+  it("同一 key 连发两次（含同时发）：不抛、只一行、第二次算 0；不撞唯一约束，日志里不出 prisma:error（11-26）", async () => {
+    const 打出的: string[] = [];
+    const 记 = (...a: unknown[]) => { 打出的.push(a.map(String).join(" ")); };
+    const spies = (["log", "error", "warn"] as const).map((m) => vi.spyOn(console, m).mockImplementation(记));
+    try {
+      const 一条 = { kind: "快轮到", title: "自动分配快轮到你了", link: "/dashboard", key: "assign-eta:2026-11:3" };
+      expect(await notify([甲], 一条)).toBe(1);
+      expect(await notify([甲], 一条)).toBe(0);
+      expect(await Promise.all([notify([甲, 乙], 一条), notify([甲, 乙], 一条)])).toEqual(expect.arrayContaining([0]));
+      expect(await prisma.entNotice.count({ where: { userId: 甲, dedupeKey: 一条.key } })).toBe(1);
+      expect(await prisma.entNotice.count({ where: { userId: 乙, dedupeKey: 一条.key } })).toBe(1);
+      await 等通知推完();
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+    expect(打出的.filter((x) => /prisma:error|Unique constraint|没记上/.test(x))).toEqual([]);
   });
 
   it("不是企业版：一行不写", async () => {
@@ -276,7 +295,7 @@ describe("分配成功提醒", () => {
     expect(n.title).toBe("自动分配给你一条新线索：华东一号线索");
     expect(n.body).toContain("市场小李");
     expect(await prisma.entNotice.count({ where: { userId: 市场 } })).toBe(0);
-    expect(await prisma.entNotice.count()).toBe(1);
+    expect(await prisma.entNotice.count({ where: { kind: { not: "快轮到" } } })).toBe(1);
   });
 
   it("批量自动分配：按接手人合并成一条「自动分配给你 N 条新线索」", async () => {

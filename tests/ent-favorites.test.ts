@@ -58,7 +58,8 @@ beforeEach(async () => {
   人.只读管 = await 建("只读管", "ADMIN", "admin");
   人.甲 = await 建("业务员甲", "SALES", "sales");
   人.乙 = await 建("业务员乙", "SALES", "sales");
-  甲的客户 = (await prisma.customer.create({ data: { name: "甲的客户", phone: "13900000001", salesOwnerId: 人.甲 } })).id;
+  // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
+  甲的客户 = (await prisma.customer.create({ data: { name: "甲的客户", phone: "", salesOwnerId: 人.甲, contacts: { create: { name: "甲的联系人", phone: "13900000001", isPrimary: true } } } })).id;
   甲的项目 = await 建项目(人.甲, "甲的项目");
   await setSetting("enterprise.rule.org_scope", true);
 });
@@ -103,7 +104,8 @@ describe("项目收藏", () => {
   it("普通账号：能收、左栏读得到、星亮；再点拿掉", async () => {
     await 登录成(人.甲);
     expect(await 切换项目收藏(甲的项目)).toEqual({ ok: true, 收藏了: true });
-    expect(await 读项目收藏(甲())).toEqual([{ id: 甲的项目, name: "甲的项目" }]);
+    // 去 = 点了去哪：项目页会跳去的客户页（跳转优化 PR-A，详见 ent-project-direct-link.test.ts）
+    expect(await 读项目收藏(甲())).toEqual([{ id: 甲的项目, name: "甲的项目", 去: `/customers/${甲的客户}?project=${甲的项目}` }]);
     expect(await 项目收藏了吗(人.甲, 甲的项目)).toBe(true);
     expect(await 切换项目收藏(甲的项目)).toEqual({ ok: true, 收藏了: false });
     expect(await 读项目收藏(甲())).toEqual([]);

@@ -47,7 +47,8 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 afterAll(async () => {
-  await prisma.attachment.deleteMany();
+  // 跑完清库（同 beforeEach 那套 resetDb）：附件不挂外键，留在共享 test.db 会绊倒后面从它拷库、自带清库清单的用例
+  await resetDb();
   await prisma.$disconnect();
   fs.rmSync(目录, { recursive: true, force: true });
   delete process.env.CRM_DATA_DIR;
@@ -226,7 +227,8 @@ describe("导出客户", () => {
     expect(附件个数说法(null)).toBe("");
     const t = 客户导出表([{ ...行, 附件数: { 联系人: 2 } }, 行], DEFAULT_BUSINESS);
     const i = t.head.indexOf("图片张数");
-    expect(t.head.slice(i)).toEqual(["图片张数", "备注"]);
+    // 11-17 PR-1：备注后面是系统发的「客户编号」
+    expect(t.head.slice(i)).toEqual(["图片张数", "备注", "客户编号"]);
     expect(t.body[0][i]).toBe("联系人 2 张");
     expect(t.body[1][i]).toBe("");
     expect(t.body[0][i + 1]).toBe("老客户");

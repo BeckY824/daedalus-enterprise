@@ -3,6 +3,7 @@
  *
  * - Y26 导入批次：原来只查登录，业务员能在设置页列出、撤掉老板导的整批。现在按权限矩阵的客户范围：
  *   看 = 自己 + 实线下属 + 虚线下属，撤 = 自己 + 实线下属；老板、总管理员全部。
+ *   第四波（审核 11-18 权限 P2-5，P-全局-02）起企业版撤销同导入只给总管理：销售、销售管理撤哪一批都先被「导入、导出只有总管理能用」拦下。
  * - Y27 电话设成「藏」：列表上号码打了码，可拿完整号码、前 7 位、后 4 位一搜还是能把人搜出来。
  *   现在藏电话的人，客户搜索（含联系人电话、WhatsApp）、线索搜索、AI 助手（search_customers、list_leads、
  *   query_records 按电话筛）都不按号码匹配（企业版只用项目后 MCP 不再给 list_leads）；姓名照常搜得到，号码照常打码。
@@ -27,7 +28,7 @@ const 临时 = vi.hoisted(() => {
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
-  const raw = new PrismaClient({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
+  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 // 同权限矩阵：两个路径都 mock 成同一份，并发 import 时才不会漏限定
@@ -49,6 +50,7 @@ import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
 import { 最近批次, 撤销批次 } from "@/app/(app)/customers/import-actions";
+import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 线索关键词条件, 号码藏着 } from "@/lib/search-keyword";
 import { 跑工具 } from "@/lib/mcp/tools";
 import { maskPhone } from "@/lib/utils";
@@ -102,7 +104,8 @@ beforeAll(async () => {
       { userId: 外人 },
     ],
   });
-  id.客户 = (await raw.customer.create({ data: { name: "号码那位", phone: 客户号, salesOwnerId: 普通销售 } })).id;
+  // 企业版客户没有电话（E-260）：「号码那位」的号记在主要联系人「前台」上，Customer.phone 空串
+  id.客户 = (await raw.customer.create({ data: { name: "号码那位", phone: "", salesOwnerId: 普通销售, contacts: { create: { name: "前台", phone: 客户号, isPrimary: true } } } })).id;
   id.联系人那位 = (await raw.customer.create({ data: { name: "联系人那位", phone: "15011119999", salesOwnerId: 普通销售, contacts: { create: { name: "家长", phone: 联系人号 } } } })).id;
   id.外贸那位 = (await raw.customer.create({ data: { name: "外贸那位", phone: "15011118888", salesOwnerId: 普通销售, extra: { create: { whatsapp: 微信号码 } } } })).id;
   id.线索 = (await raw.lead.create({ data: { name: "线索那家", contact: "联系人甲", phone: 线索号, ownerId: 普通销售 } })).id;
@@ -136,23 +139,20 @@ describe("Y26 导入批次：按权限矩阵看、撤", () => {
   const 还在 = async (cid: string) => !!(await raw.customer.findUnique({ where: { id: cid } }));
   const 列出 = (u: 谁) => 作为(u, () => 最近批次(100));
 
-  it("普通销售：只列出自己的批次；撤老板、外人的批次当作不存在，客户一位不少", async () => {
+  it("普通销售：只列出自己的批次；撤谁的批次都拦（导入导出只给总管理），客户一位不少", async () => {
     const 老板的 = await 造批次(老板), 外人的 = await 造批次(外人), 自己的 = await 造批次(普通销售);
     const 列 = (await 列出(普通销售)).map((r) => r.id);
     expect(列).toContain(自己的.批);
     expect(列).not.toContain(老板的.批);
     expect(列).not.toContain(外人的.批);
-    for (const 别人的 of [老板的, 外人的]) {
-      expect(await 作为(普通销售, () => 撤销批次(别人的.批))).toEqual({ ok: false, error: "这一批导入记录已经不在了" });
-      expect(await 还在(别人的.客户)).toBe(true);
-      expect((await raw.importBatch.findUniqueOrThrow({ where: { id: 别人的.批 } })).revertedAt).toBeNull();
+    for (const 那批 of [老板的, 外人的, 自己的]) {
+      expect(await 作为(普通销售, () => 撤销批次(那批.批))).toEqual({ ok: false, error: 不能导入导出 });
+      expect(await 还在(那批.客户)).toBe(true);
+      expect((await raw.importBatch.findUniqueOrThrow({ where: { id: 那批.批 } })).revertedAt).toBeNull();
     }
-    // 自己的照常能撤
-    expect((await 作为(普通销售, () => 撤销批次(自己的.批))).ok).toBe(true);
-    expect(await 还在(自己的.客户)).toBe(false);
   });
 
-  it("经理：实线下属的能看能撤；虚线下属的只能看（能撤=false，撤被拦下）；老板、外人的看不到", async () => {
+  it("经理：实线下属的能看、虚线下属的只能看（能撤=false）；老板、外人的看不到；撤哪批都拦（导入导出只给总管理）", async () => {
     const 实线的 = await 造批次(普通销售), 虚线的 = await 造批次(小张), 老板的 = await 造批次(老板), 外人的 = await 造批次(外人);
     const 列 = new Map((await 列出(经理)).map((r) => [r.id, r]));
     expect(列.get(实线的.批)?.能撤).toBe(true);
@@ -160,13 +160,10 @@ describe("Y26 导入批次：按权限矩阵看、撤", () => {
     expect(列.has(老板的.批)).toBe(false);
     expect(列.has(外人的.批)).toBe(false);
 
-    expect(await 作为(经理, () => 撤销批次(虚线的.批))).toEqual({ ok: false, error: "这一批是虚线下属导入的：只能看，不能撤销" });
-    expect(await 还在(虚线的.客户)).toBe(true);
-    expect(await 作为(经理, () => 撤销批次(老板的.批))).toEqual({ ok: false, error: "这一批导入记录已经不在了" });
-    expect(await 还在(老板的.客户)).toBe(true);
-
-    expect((await 作为(经理, () => 撤销批次(实线的.批))).ok).toBe(true);
-    expect(await 还在(实线的.客户)).toBe(false);
+    for (const 那批 of [虚线的, 老板的, 实线的]) {
+      expect(await 作为(经理, () => 撤销批次(那批.批))).toEqual({ ok: false, error: 不能导入导出 });
+      expect(await 还在(那批.客户)).toBe(true);
+    }
   });
 
   it("老板：全部列出、全部能撤", async () => {
@@ -217,8 +214,11 @@ describe("Y27 电话藏着：按号码搜不出来", () => {
     });
   // 和 api/mcp/route.ts 一样：没有 cookie，只用 以谁的身份 告诉限定层是谁
   const MCP = (u: 谁, name: string, args: Record<string, unknown>) => 以谁的身份(u, () => 跑工具(name, args, { id: u, name: u }));
-  const AI搜到 = async (u: 谁, k: string, cid: string) =>
-    ((await MCP(u, "search_customers", { query: k })).data as { customers?: { id: string }[] }).customers?.some((c) => c.id === cid) ?? false;
+  // 首页默认只查我负责的（1B，P-看-03）；这里核的是号码能不能搜到，按「看得到的（不含公海）」和「公海」两个范围都试
+  const AI搜到 = async (u: 谁, k: string, cid: string) => {
+    for (const scope of ["team", "pool"]) if (((await MCP(u, "search_customers", { query: k, scope })).data as { customers?: { id: string }[] }).customers?.some((c) => c.id === cid)) return true;
+    return false;
+  };
   const AI线索搜到 = async (u: 谁, k: string) => JSON.stringify((await MCP(u, "list_leads", { keyword: k })).data).includes("线索那家");
 
   it("号码藏着 只对藏电话的人为真；开关关着谁都为假", async () => {
@@ -258,19 +258,29 @@ describe("Y27 电话藏着：按号码搜不出来", () => {
   });
 
   it("AI 助手 query_records 按电话筛、排序、分组：电话藏的人一律拦下；能看的人、开关关着照旧查得到", async () => {
+    // 企业版客户没有电话（E-260）：号码按联系人表的电话查；客户表问电话给一句指路，不比任何号
     const 规格们 = [
-      { 表: "客户", 条件: [{ 字段: "电话", 运算: "包含", 值: 客户号.slice(-4) }] },
-      { 表: "客户", 条件: [], 排序: { 字段: "电话", 降序: true } },
-      { 表: "客户", 条件: [], 分组: "电话" },
-      { 表: "线索", 条件: [{ 字段: "电话", 运算: "包含", 值: 线索号.slice(-4) }] },
+      { 表: "联系人", 条件: [{ 字段: "电话", 运算: "包含", 值: 客户号.slice(-4) }] },
+      { 表: "联系人", 条件: [], 排序: { 字段: "电话", 降序: true } },
+      { 表: "联系人", 条件: [], 分组: "电话" },
     ];
+    for (const u of [普通销售, 经理] as const) {
+      const 客户表 = await MCP(u, "query_records", { 表: "客户", 条件: [{ 字段: "电话", 运算: "包含", 值: 客户号.slice(-4) }] });
+      expect(客户表.summary).toBe("查询写得不对");
+      expect((客户表.data as { error: string }).error).toMatch(/没有电话，号码都记在联系人上：改查「联系人」表的「电话」/);
+      expect(JSON.stringify(客户表.data)).not.toContain("号码那位");
+    }
+    // 只用项目没有单独的线索表（批次 20b）：查线索表直接挡回、指去项目表，一个号码都不比
+    const 线索 = await MCP(普通销售, "query_records", { 表: "线索", 条件: [{ 字段: "电话", 运算: "包含", 值: 线索号.slice(-4) }] });
+    expect(线索.summary).toBe("查询写得不对");
+    expect(JSON.stringify(线索.data)).not.toContain(线索号);
     for (const 规格 of 规格们) {
       const r = await MCP(普通销售, "query_records", 规格);
       expect(r.summary, JSON.stringify(规格)).toBe("电话对你不可见");
     }
     const 查到 = async (u: 谁) => JSON.stringify((await MCP(u, "query_records", 规格们[0])).data);
-    expect(await 查到(经理)).toContain("号码那位");
-    expect(await 开关关着(() => 查到(普通销售))).toContain("号码那位");
+    expect(await 查到(经理)).toContain("前台");
+    expect(await 开关关着(() => 查到(普通销售))).toContain("前台");
     // 不碰电话的查询照常
     expect(JSON.stringify((await MCP(普通销售, "query_records", { 表: "客户", 条件: [{ 字段: "姓名", 运算: "包含", 值: "号码" }] })).data)).toContain("号码那位");
   });

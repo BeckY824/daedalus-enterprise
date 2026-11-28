@@ -11,18 +11,29 @@ import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
 let browser: Browser, 包: string;
+/*
+  「联系电话」#381 实操起默认显示、紧跟编号（客户口径「号码可以全部显示」）；三态开着「项目数」默认收进「列」给它腾位置（PR #384，用户定方案 A）。
+  三态开着的三条（默认列宽、最近跟进带一句、国家）按默认列量（带号码）：1366 不出表格内部横滚，1280 内部横滚 ≤ 80、滚到最左客户 / 编号 / 联系电话整列看得见。
+  只量其余各列摆法的两条（两列紧跟客户名、回收状态位置）先把号码藏起来（和人在「列」里取消勾一样）再量；号码默认显示见 ent-cust-list-phone-state.ui.test.ts
+*/
+const 藏号码 = (page: import("playwright").Page) => page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone"])));
 const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u;if(window.__服务端换)setTimeout(()=>window.__设板(b=>!b),60)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
+  stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>({channels:window.__表单渠道??[],建档:window.__表单建档??null});");
   // 企业版「新增客户」弹窗（10-31 会议，新客户带潜客培育项目）：向导本身另有测试，这里只看导入导出按钮
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
+  // 页头「新建 ▾ → 新建项目」那条路（projects/NewProjectFlow.tsx，点了才挂）：里面的选客户、建项目都是 server action，这里换成一块牌子
+  // 牌子放在一个真的 antd 弹框里：看「关了焦点回到『新建』」用（弹框关掉把焦点还给打开那一刻有焦点的元素）
+  stub(/projects\/NewProjectFlow$/, "import {useState} from 'react';import {Modal} from 'antd';export default function F(){const [o,s]=useState(true);return <Modal open={o} title='新增项目' footer={null} onCancel={()=>s(false)}><div className='new-proj-flow-stub'/></Modal>}");
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     export const saveCustomer=async x=>{window.__存=x;return{ok:true,id:'new'}},checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,
@@ -34,15 +45,19 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot,hydrateRoot} from 'react-dom/client';import {renderToString} from 'react-dom/server';import {createCache,extractStyle,StyleProvider} from '@ant-design/cssinjs';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import {看板工具位} from '@/app/(app)/customers/board-slot';import {createPortal} from 'react-dom';
+    // 看板视图最坏情况（11-12 审查）：看板往筛选行右端那一格放「分配」「我分出去的」（ProjectsView 客户页筛到线索、能分配时）
+    const 假看板=()=>{const 位=React.useContext(看板工具位);const [有,set有]=React.useState(!!window.__看板工具);React.useEffect(()=>{window.__切工具=set有},[]);return <div className='fake-board'>项目看板{window.__卡&&['c1','c2','c3'].map(k=><div key={k} className='pipe-card' data-morph-key={k}>{k}</div>)}{有&&位&&createPortal(<><button type='button' className='ant-btn ant-btn-default'><span>分配</span></button><button type='button' className='ant-btn ant-btn-default'><span>我分出去的</span></button></>,位)}</div>};
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'一个名字特别特别长的同事',email:'s2',role:'SALES',active:true}];
-    const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':'一个名字特别特别长的同事',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'}});
+    const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':'一个名字特别特别长的同事',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:window.__无国家?null:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:id==='c1'?12:id==='c2'?123456:null});
     const rows=[行('c1','me'),行('c2','u2'),行('c3','me')].map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
     const 项目概况={c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
-    const 树=(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 项目看板 待交接={window.__交接??null} 看板体={window.__看板?<div className='fake-board'>项目看板</div>:undefined} 市场视图={!!window.__市场}/>
+    const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
+    const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
+      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
+    const 树=<根/>;
     const el=document.getElementById('root');
     // __静态：先只放服务端出的那份 HTML（React 还没接管），window.__水合() 再接管——照真实页面的先后
     if(window.__静态){const c=createCache();const h=renderToString(<StyleProvider cache={c}>{树}</StyleProvider>);document.head.insertAdjacentHTML('beforeend',extractStyle(c));el.innerHTML=h;window.__水合=()=>hydrateRoot(el,树);}
@@ -60,13 +75,20 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await 藏号码(page);
       await page.addStyleTag({ content: `#root{margin-left:220px;margin-right:${右栏}px;padding:22px 26px}` });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 3).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "当前节点", "项目数"]);
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "项目数"]);
+      // 客户编号（11-17 客户抬头 PR-1）：常驻一列紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
+      const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
+        const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
+        const r = document.createRange(); r.selectNodeContents(td);
+        return { 字: td.innerText.trim(), 放全: r.getBoundingClientRect().width <= td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5 };
+      }), 头.findIndex((t) => t.trim() === "编号"));
+      expect(号, `宽 ${w}`).toEqual([{ 字: "NO.00012", 放全: true }, { 字: "NO.123456", 放全: true }, { 字: "#C3", 放全: true }]);
       const 格 = await page.evaluate(() => {
         const 行们 = [...document.querySelectorAll("tr.ant-table-row")] as HTMLElement[];
         const 列 = [...document.querySelectorAll("thead th")].findIndex((th) => (th as HTMLElement).innerText.trim() === "当前节点");
@@ -102,24 +124,30 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
     } finally { await page.close(); }
   }
 });
-// 客户三态开着（11-12 三态界面 B 组）：多「回收状态」一列（紧跟项目数，和「客户状态」分开）、多「回收状态」筛选；三种宽度筛选行仍一行、每格一行、页面不撑出
-it("三态开着：回收状态列在项目数后面、和客户状态两列；1024 / 1280 / 1366 筛选行一行、每格一行、不横向撑出", async () => {
+// 客户三态开着（11-12 三态界面 B 组）：多「回收状态」一列（和「客户状态」分开）、多「回收状态」筛选；三种宽度筛选行仍一行、每格一行、页面不撑出。
+// PR #384 起三态开着「项目数」默认收进「列」，回收状态紧跟当前节点
+it("三态开着：回收状态列紧跟当前节点（项目数默认收起）、和客户状态两列；1024 / 1280 / 1366 筛选行一行、每格一行、不横向撑出", async () => {
   for (const w of [1024, 1280, 1366]) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await 藏号码(page);
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(["客户", "当前节点", "项目数", "回收状态", "客户状态"]);
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "回收状态", "客户状态"]);
+      // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
+      expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
+        const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
+        return r.getBoundingClientRect().width <= td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
+      }), 头.indexOf("编号")), `宽 ${w} 编号放全`).toBe(true);
       const 列 = 头.indexOf("回收状态");
       const 格 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => { const td = tr.children[列] as HTMLElement; return { 字: td.innerText.trim(), 高: tr.getBoundingClientRect().height }; }), 列);
-      expect(格.map((g) => g.字), `宽 ${w}`).toEqual(["待回收 · 12 天后进公海", "暂缓回收中", "不计时"]);
+      expect(格.map((g) => g.字), `宽 ${w}`).toEqual(["即将回收 · 12 天后进公海", "暂缓待收", "不计时"]);
       expect(Math.max(...格.map((g) => g.高)), `宽 ${w}`).toBeLessThanOrEqual(60);
       expect(await page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height), `宽 ${w} 筛选行一行`).toBeLessThanOrEqual(40);
       // 回收状态筛选要么在外面、要么收在「更多筛选」里
@@ -133,9 +161,11 @@ it("三态开着：回收状态列在项目数后面、和客户状态两列；1
   }
 });
 /*
-  三态开着，默认列（客户、当前节点、项目数、回收状态、客户状态、预计签约、级别、国家、负责人、最近跟进 + 勾选 + 操作）：
+  三态开着，默认列（客户、编号、联系电话、当前节点、回收状态、客户状态、级别、国家、负责人、最近跟进 + 勾选 + 操作；11-17 起预计签约默认收进「列」、加了编号；
+  PR #384 起联系电话默认显示、项目数默认收进「列」）：
   量法：左栏 220 + 正文左右各 26 内边距，表格框 = .ant-table-content 的 clientWidth（1280 → 1008，1366 → 1094，1024 → 752）；
-  1280 / 1366 框里的 scrollWidth 不超过 clientWidth（不出内部横向滚动），最后一个数据列（最近跟进）右边界不越过固定的操作列左边界；
+  1366 框里的 scrollWidth 不超过 clientWidth（不出内部横向滚动）；1280 内部横滚不超过 80、滚到最左时客户 / 编号 / 联系电话整列看得见；
+  最后一个数据列（最近跟进）右边界不越过固定的操作列左边界；
   1024 允许内部横滚：滚到最右时最后一个数据列不被操作列盖住，滚到最左时第一个数据列不被勾选列盖住。
   表头都不截（scrollWidth ≤ clientWidth），「项目数」三个字放得下。三态关着列宽照旧（只有项目数 64 → 72）
 */
@@ -164,24 +194,230 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
           截了的头: ths.filter((t) => { const r = document.createRange(); r.selectNodeContents(t); const cs = getComputedStyle(t); return r.getBoundingClientRect().width > t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5; }).map((t) => t.innerText.trim()),
           末右: 数据.at(-1)!.getBoundingClientRect().right, 操作左: 操作.getBoundingClientRect().left,
           首左: 数据[0].getBoundingClientRect().left, 勾右: 勾.getBoundingClientRect().right,
+          // 客户 / 编号 / 联系电话三列整列在可视区里（框左右之间、不被勾选列和操作列盖住）
+          前三整列: ["客户", "编号", "联系电话"].map((名) => {
+            const th = ths.find((t) => t.innerText.trim() === 名);
+            if (!th) return `${名}:没有`;
+            const r = th.getBoundingClientRect(), 框r = 框.getBoundingClientRect();
+            const 左界 = th.classList.contains("ant-table-cell-fix-start") || th.classList.contains("ant-table-cell-fix-left") ? 框r.left : Math.max(框r.left, 勾.getBoundingClientRect().right);
+            return r.left >= 左界 - 0.5 && r.right <= Math.min(框r.right, 操作.getBoundingClientRect().left) + 0.5 ? `${名}:全` : `${名}:${Math.round(r.left)}-${Math.round(r.right)}`;
+          }),
         };
       }, 到);
       const 右 = await 量("右");
       expect(右.截了的头, `宽 ${w} 表头不截`).toEqual([]);
       expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
-      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "当前节点", "项目数", "回收状态", "客户状态", "预计签约", "级别", "国家", "负责人", "最近跟进"]);
-      if (三 && w >= 1280) expect(右.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(右.框宽);
-      if (w === 1366) {
-        // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下
-        await page.addStyleTag({ content: ":root{--fs-note:16px}" });
-        expect((await 量("右")).截了的头.filter((t) => t === "项目数"), "表头 16px").toEqual([]);
+      // 11-17 PR-1：多了常驻的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
+      // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
+      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", "最近跟进"]);
+      if (三 && w === 1366) expect(右.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(右.框宽);
+      if (三 && w === 1280) {
+        expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+        expect((await 量("左")).前三整列, `宽 ${w} 滚到最左`).toEqual(["客户:全", "编号:全", "联系电话:全"]);
       }
       if (w === 1024) {
         const 左 = await 量("左");
         expect(左.首左, `宽 ${w} 第一列不被勾选列盖住`).toBeGreaterThanOrEqual(左.勾右 - 0.5);
         // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72），开着按收过的
-        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [136, 80, 72, 136, 76, 100, 60, 68, 92, 92] : [200, 112, 72, 110, 116, 76, 96, 140, 180]);
+        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [136, 104, 150, 80, 136, 76, 60, 68, 92, 92] : [200, 104, 150, 112, 72, 110, 116, 76, 96, 140, 180]);
       }
+      if (!三) {
+        // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下（三态开着它默认收着，在三态关着的这一轮、量完列宽之后量）
+        await page.addStyleTag({ content: ":root{--fs-note:16px}" });
+        expect((await 量("右")).截了的头.filter((t) => t === "项目数"), "表头 16px").toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+/*
+  「最近跟进」带一句（员工反馈 2I，11-17）：时间在前、「 · 一句」接在后面，和时间同一行；放不下省略号（悬停看全文靠全站 TruncTip，量的是整格），
+  没有一句的只摆时间。列宽不动：1024 / 1280 / 1366、三态开关、超长客户名，每格一行、行高不变，三态开着 1280 / 1366 不出表格内部横滚，页面不横向撑出
+*/
+it("最近跟进带一句：时间在前、一句接后面一行省略；没有的只摆时间；行高不变、1280 / 1366 不横滚", async () => {
+  for (const [w, 三] of [[1024, true], [1280, true], [1366, true], [1024, false], [1280, false], [1366, false]] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate((三) => {
+        const x = window as unknown as { __三态: boolean; __一句: Record<string, string> };
+        x.__三态 = 三;
+        x.__一句 = { c1: "客户说下周三之前要看到改过的报价单，另外样品寄到深圳仓库，联系人换成采购部的新同事".repeat(2), c2: "已发" };
+      }, 三);
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+        框.scrollLeft = 框.scrollWidth;
+        const ths = [...document.querySelectorAll("thead th")] as HTMLElement[];
+        const 列 = ths.findIndex((t) => t.innerText.trim() === "最近跟进");
+        const 行们 = [...document.querySelectorAll("tr.ant-table-row")] as HTMLElement[];
+        return {
+          格: 行们.map((tr) => {
+            const td = tr.children[列] as HTMLElement;
+            const 格 = td.querySelector(".follow-cell") as HTMLElement;
+            const 时间 = 格.firstElementChild as HTMLElement;
+            const cs = getComputedStyle(td);
+            const 内右 = td.getBoundingClientRect().right - parseFloat(cs.paddingRight) + 0.5;
+            return {
+              字: 格.innerText.trim(), 有句: !!格.querySelector(".follow-note"),
+              截了: 格.scrollWidth > 格.clientWidth && getComputedStyle(格).textOverflow === "ellipsis",
+              格在格里: 格.getBoundingClientRect().right <= 内右,
+              时间在前: 时间.classList.contains("muted") && 时间.getBoundingClientRect().left <= 格.getBoundingClientRect().left + 0.5,
+              一行: 格.getBoundingClientRect().height < 时间.getBoundingClientRect().height * 1.5 && getComputedStyle(格).whiteSpace === "nowrap",
+              高: tr.getBoundingClientRect().height,
+            };
+          }),
+          框宽: 框.clientWidth, 内宽: 框.scrollWidth, 页宽: document.documentElement.scrollWidth,
+        };
+      });
+      const [一, 二, 三行] = 量.格;
+      expect([一.有句, 二.有句, 三行.有句], `宽 ${w}`).toEqual([true, true, false]);
+      expect(一.字, `宽 ${w}`).toMatch(/ · 客户说下周三之前要看到改过的报价单/);
+      expect(二.字, `宽 ${w}`).toMatch(/ · 已发$/);
+      expect(三行.字, `宽 ${w}`).not.toContain("·");
+      expect(一.截了, `宽 ${w} 长的一句省略`).toBe(true);
+      for (const g of 量.格) expect([g.格在格里, g.时间在前, g.一行], `宽 ${w}`).toEqual([true, true, true]);
+      expect(Math.max(...量.格.map((g) => g.高)) - Math.min(...量.格.map((g) => g.高)), `宽 ${w} 行高不变`).toBeLessThanOrEqual(1);
+      expect(一.高, `宽 ${w}`).toBeLessThanOrEqual(60);
+      // 带默认显示的号码（PR #384）：1366 不出内部横滚，1280 内部横滚不超过 80
+      if (三 && w === 1366) expect(量.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(量.框宽);
+      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+      expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
+      摆法.push(`一句 ${w}${三 ? " 三态" : ""}: 框 ${量.框宽} 内 ${量.内宽} 页 ${量.页宽} 行高 ${一.高}`);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+/*
+  国家一列固定摆（员工反馈 1C，11-16）：原来这一页没人填国家就不摆，翻一页这一列时有时无。这一页全没填：照样有「国家」一列、每格「—」；
+  1024 / 1280 / 1366、超长客户名：页面不横向撑出，三态开着 1280 / 1366 表格不出内部横滚、最后一列（最近跟进）不被操作列盖住；
+  国家筛选（企业版按客户地址的国家）默认收在「更多筛选」里
+*/
+it("这一页没人填国家：「国家」一列照摆、每格「—」；三种宽度不横向撑出；国家筛选在更多筛选里", async () => {
+  for (const [w, 三] of [[1024, true], [1280, true], [1366, true], [1024, false], [1366, false]] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; }, 三);
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+        框.scrollLeft = 框.scrollWidth;
+        const ths = [...document.querySelectorAll("thead th")] as HTMLElement[];
+        const 列 = ths.findIndex((t) => t.innerText.trim() === "国家");
+        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.className.includes("fix-end") && !t.className.includes("fix-right"));
+        const 操作 = ths.find((t) => t.className.includes("fix-end") || t.className.includes("fix-right"))!;
+        const 名 = document.querySelector("tr.ant-table-row td a, tr.ant-table-row td .clamp-1") as HTMLElement | null;
+        return {
+          列,
+          格: 列 < 0 ? [] : [...document.querySelectorAll("tr.ant-table-row")].map((tr) => (tr.children[列] as HTMLElement).innerText.trim()),
+          高: Math.max(...[...document.querySelectorAll("tr.ant-table-row")].map((tr) => tr.getBoundingClientRect().height)),
+          框宽: 框.clientWidth, 内宽: 框.scrollWidth,
+          末右: 数据.at(-1)!.getBoundingClientRect().right, 操作左: 操作.getBoundingClientRect().left, 末: 数据.at(-1)!.innerText.trim(),
+          页宽: document.documentElement.scrollWidth,
+          名截: 名 ? 名.scrollWidth > 名.clientWidth : null,
+        };
+      });
+      expect(量.列, `宽 ${w} 有国家一列`).toBeGreaterThan(0);
+      expect(量.格, `宽 ${w}`).toEqual(["—", "—", "—"]);
+      expect(量.高, `宽 ${w} 每格一行`).toBeLessThanOrEqual(60);
+      expect(量.末, `宽 ${w}`).toBe("最近跟进");
+      expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
+      // 带默认显示的号码（PR #384）：1366 不出内部横滚，1280 内部横滚不超过 80
+      if (三 && w === 1366) expect(量.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(量.框宽);
+      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+      expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
+      if (!(await page.getByRole("combobox", { name: "国家" }).count())) {
+        await page.getByRole("button", { name: /^更多筛选/ }).click();
+        await expect.poll(() => page.locator(".ant-popover").getByRole("combobox", { name: "国家" }).count(), { message: `宽 ${w}` }).toBe(1);
+      }
+      摆法.push(`国家 ${w}${三 ? " 三态" : ""}: 框 ${量.框宽} 内 ${量.内宽} 末右 ${Math.round(量.末右)} 操作左 ${Math.round(量.操作左)} 页 ${量.页宽}`);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+/*
+  「超过 N 天没跟进」+ 按最近跟进排（员工反馈 1I，11-16）：筛选默认收在「更多筛选」里；选上时没在按别的排，地址带上 sort=follow-asc（最久没跟进的在前）；
+  「最近跟进」表头能点着排（企业版），三态开着列宽 92 时表头带排序箭头也不截（上面「表头不截」那条同样量着）
+*/
+it("久未跟进筛选在更多筛选里，选上顺手按最近跟进正序；点「最近跟进」表头排序", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await page.addScriptTag({ content: 包 });
+    await page.locator("tr.ant-table-row").first().waitFor();
+    const 去了 = () => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "");
+    await page.getByRole("button", { name: /^更多筛选/ }).click();
+    await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "超过 30 天没跟进" }).first().click();
+    await expect.poll(去了).toContain("idleDays=30");
+    expect(new URLSearchParams((await 去了()).split("?")[1]).get("sort")).toBe("follow-asc");
+    // 再点一下「更多筛选」收起弹层（弹层开着会盖住表头）
+    await page.getByRole("button", { name: /^更多筛选/ }).click();
+    await expect.poll(() => page.locator(".ant-popover:visible").count()).toBe(0);
+    await page.evaluate(() => { (window as unknown as { __push?: string }).__push = ""; });
+    await page.locator("thead th", { hasText: "最近跟进" }).click();
+    await expect.poll(去了).toContain("sort=follow-");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+/*
+  「超过 N 天没跟进」自定义天数（1I，原话「可统一设定时间」）：下拉最后一项「自定义天数…」换成填天数的框，回车写 idleDays=N；
+  框在「更多筛选」弹层里：1024 / 1280 / 1366 弹层不出窗口、框里「超过 … 天」放得下（不截）、页面不横向撑出
+*/
+it("久未跟进自定义天数：选「自定义天数…」填 45 回车写 idleDays=45；三种宽度弹层和框都放得下", async () => {
+  for (const w of [1024, 1280, 1366]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      await page.getByRole("button", { name: /^更多筛选/ }).click();
+      await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自定义天数…" }).first().click();
+      const 框 = page.getByRole("spinbutton", { name: "久未跟进天数" });
+      await expect.poll(() => 框.evaluate((el) => document.activeElement === el), { message: `宽 ${w} 框拿到焦点` }).toBe(true);
+      await 框.fill("45");
+      const 量 = await page.evaluate(() => {
+        const 入 = document.querySelector("[aria-label='久未跟进天数']") as HTMLInputElement;
+        const 盒 = 入.closest(".ant-input-number") as HTMLElement;
+        const 层 = 入.closest(".ant-popover") as HTMLElement;
+        const b = 盒.getBoundingClientRect(), p = 层.getBoundingClientRect();
+        return {
+          盒: [Math.round(b.left), Math.round(b.right)], 层: [Math.round(p.left), Math.round(p.right)], 窗: innerWidth,
+          字截: 入.scrollWidth > 入.clientWidth, 盒撑出: 盒.scrollWidth > 盒.clientWidth + 1, 高: Math.round(b.height),
+          页宽: document.documentElement.scrollWidth,
+          中心是框: (document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(".ant-input-number") ?? null) === 盒,
+        };
+      });
+      摆法.push(`自定义天数 ${w}: 框 ${量.盒.join("–")} 弹层 ${量.层.join("–")} 窗 ${量.窗} 高 ${量.高} 页 ${量.页宽}`);
+      expect(量.层[0], `宽 ${w}`).toBeGreaterThanOrEqual(0);
+      expect(量.层[1], `宽 ${w} 弹层不出窗口`).toBeLessThanOrEqual(量.窗);
+      expect(量.盒[0], `宽 ${w}`).toBeGreaterThanOrEqual(量.层[0]);
+      expect(量.盒[1], `宽 ${w} 框在弹层里`).toBeLessThanOrEqual(量.层[1]);
+      expect(量.字截, `宽 ${w} 45 放得下`).toBe(false);
+      expect(量.盒撑出, `宽 ${w} 「超过 … 天」不撑出`).toBe(false);
+      expect(量.中心是框, `宽 ${w} 框没被盖住`).toBe(true);
+      expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
+      await 框.press("Enter");
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? ""), { message: `宽 ${w}` }).toContain("idleDays=45");
+      const q = new URLSearchParams((await page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "")).split("?")[1]);
+      expect(q.get("sort"), `宽 ${w}`).toBe("follow-asc");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
@@ -212,6 +448,99 @@ it("三态开着、这一页是公海里的客户：负责人列照旧 140，「
     } finally { await page.close(); }
   }
 });
+/*
+  PR #384 方案 A 跟进：三态开着「项目数」只认三态开着之后在「列」里主动勾出来的（存键「+projectCount」）。
+  列设置存的是全部可见列，三态开着动过任何一列的老设置都带着 projectCount——那不算主动，照样收起；三态关着照旧认老设置
+*/
+async function 开列表(page: import("playwright").Page, 设: { 三态?: boolean; 公海?: boolean; 存?: string[] }) {
+  if (设.存) await page.evaluate((v) => localStorage.setItem("list-cols:customers", JSON.stringify(v)), 设.存);
+  await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+  await page.evaluate((x) => Object.assign(window, { __三态: !!x.三态, __公海: !!x.公海 }), 设);
+  await page.addScriptTag({ content: 包 });
+  await page.locator("tr.ant-table-row").first().waitFor();
+}
+async function 新列表页(w: number, errors: string[]) {
+  const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  await page.goto("http://cust-cols.test");
+  return page;
+}
+const 有项目数 = (page: import("playwright").Page) => page.locator("thead th.dl-col-projectCount").count();
+const 存的列 = (page: import("playwright").Page) => page.evaluate(() => JSON.parse(localStorage.getItem("list-cols:customers") ?? "null") as string[] | null);
+
+it("三态开着：老设置里带着 projectCount（动过别的列时整份存下的）不算主动，项目数照样收起；三态关着照旧显示；老设置藏过的三态关着照旧藏", async () => {
+  const errors: string[] = [];
+  const page = await 新列表页(1366, errors);
+  try {
+    const 老设置 = ["phone", "projectNode", "projectCount", "level", "custStatus", "salesOwnerName", "lastFollowAt", "createdAt"];
+    await 开列表(page, { 三态: true, 存: 老设置 });
+    expect(await 有项目数(page)).toBe(0);
+    // 老设置里别的照认：勾过的创建时间显示
+    expect(await page.locator("thead th.dl-col-createdAt").count()).toBe(1);
+    await page.reload(); await 开列表(page, { 三态: false, 存: 老设置 });
+    expect(await 有项目数(page)).toBe(1);
+    await page.reload(); await 开列表(page, { 三态: false, 存: ["-projectCount"] });
+    expect(await 有项目数(page)).toBe(0);
+    // 三态开着、没存过列设置：默认收着
+    await page.evaluate(() => localStorage.clear());
+    await page.reload(); await 开列表(page, { 三态: true });
+    expect(await 有项目数(page)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("三态开着在「列」里主动勾上项目数：显示、刷新后仍显示，老设置里的 projectCount 留着；再取消就收起、刷新后仍收着；三态关了照老设置", async () => {
+  const errors: string[] = [];
+  const page = await 新列表页(1366, errors);
+  const 勾 = async (勾上: boolean) => {
+    await page.getByRole("button", { name: "选择要显示的列" }).click();
+    const 框 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByRole("checkbox", { name: "项目数" });
+    await expect.poll(() => 框.isChecked()).toBe(!勾上);
+    await 框.click();
+    await expect.poll(() => 框.isChecked()).toBe(勾上);
+    // 列单受控：只认再点一次按钮 / 点到外面才收
+    await page.getByRole("button", { name: "选择要显示的列" }).click();
+    await expect.poll(() => page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").count()).toBe(0);
+  };
+  try {
+    await 开列表(page, { 三态: true, 存: ["phone", "projectCount", "createdAt"] });
+    expect(await 有项目数(page)).toBe(0);
+    await 勾(true);
+    await expect.poll(() => 有项目数(page)).toBe(1);
+    expect(await 存的列(page)).toEqual(expect.arrayContaining(["+projectCount", "projectCount", "createdAt", "phone"]));
+    await page.reload(); await 开列表(page, { 三态: true });
+    expect(await 有项目数(page)).toBe(1);
+    await 勾(false);
+    await expect.poll(() => 有项目数(page)).toBe(0);
+    expect(await 存的列(page)).toEqual(expect.arrayContaining(["-+projectCount", "projectCount"]));
+    await page.reload(); await 开列表(page, { 三态: true });
+    expect(await 有项目数(page)).toBe(0);
+    // 三态关了：认原来那个键（老设置里勾着的 projectCount），照旧显示
+    await page.reload(); await 开列表(page, { 三态: false });
+    expect(await 有项目数(page)).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 手机宽操作列钉不钉（PR #384 跟进）：只一颗「⋯」（56 宽）才不钉，让出中间给号码列；这一页有公海行、多出「领取」（132 宽）照旧钉右
+it("375 宽：操作列只有「⋯」时不钉右；这一页有公海行（132 宽、带领取）照旧钉右、领取整颗在视口里", async () => {
+  for (const 公海 of [false, true]) {
+    const errors: string[] = [];
+    const page = await 新列表页(375, errors);
+    try {
+      await 开列表(page, { 公海 });
+      const 量 = await page.evaluate(() => {
+        const th = document.querySelector<HTMLElement>("thead th.dl-col-action")!;
+        const 领 = document.querySelector<HTMLElement>("tr.ant-table-row td.dl-col-action button[aria-label^='领取']");
+        const r = 领?.getBoundingClientRect();
+        return { 钉右: /ant-table-cell-fix-(right|end)/.test(th.className), 宽: th.offsetWidth, 领取在里: r ? r.left >= 0 && r.right <= document.documentElement.clientWidth : null };
+      });
+      expect(量, `公海 ${公海} ${JSON.stringify(量)}`).toEqual(公海 ? { 钉右: true, 宽: 132, 领取在里: true } : { 钉右: false, 宽: 56, 领取在里: null });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
 afterAll(async () => { if (process.env.CUST_COLS_DUMP) (await import("node:fs")).writeFileSync(process.env.CUST_COLS_DUMP, 摆法.join("\n")); });
 
 it("拉宽窗口阶段 / 进程回到外面，再拉窄又收进去，筛选行一直一行", async () => {
@@ -230,7 +559,8 @@ it("拉宽窗口阶段 / 进程回到外面，再拉窄又收进去，筛选行�
     expect(await 一行()).toBe(true);
     await page.setViewportSize({ width: 1024, height: 900 });
     await expect.poll(阶段在外面).toBe(0);
-    expect(await 一行()).toBe(true);
+    // 窗口一变搜索框宽有个过渡（159 → 140，约几百毫秒）：过渡那几帧筛选组会短暂折一下（11-12 复审实测，整文件跑约一半撞上），等过渡走完再看是一行
+    await expect.poll(一行).toBe(true);
   } finally { await page.close(); }
 });
 
@@ -252,7 +582,7 @@ it("1024 宽、左栏 220：React 接管前后筛选行和「列」都是一行�
     await page.locator("tr.ant-table-row").first().waitFor();
     const 量 = () => page.locator(".list-bar").evaluate((b) => {
       const 右 = b.getBoundingClientRect().right;
-      const 项 = [...b.querySelectorAll(":scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")]
+      const 项 = [...b.querySelectorAll(":scope > .list-view-seg, :scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")]
         .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden");
       return { 行数: new Set(项.map((e) => Math.round(e.getBoundingClientRect().top))).size, 越界: 项.filter((e) => e.getBoundingClientRect().right > 右 + 0.5).length };
     });
@@ -266,24 +596,72 @@ it("1024 宽、左栏 220：React 接管前后筛选行和「列」都是一行�
   } finally { await page.close(); }
 });
 
-it("「列表 / 看板」单独一行停在列表；按客户属性分列的看板不摆；点「看板」记下并回客户页（服务端换成项目看板）", async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
-  try {
-    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
-    await page.locator("tr.ant-table-row").first().waitFor();
-    const 切 = page.locator(".cust-view-seg .ant-segmented");
-    expect(await 切.count()).toBe(1);
-    expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("列表");
-    await 切.getByText("看板", { exact: true }).click();
-    expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers");
-    expect(await page.evaluate(() => document.cookie)).toContain("customers-view=board");
-    // 还是客户列表（换不换是服务端的事），不会冒出按客户属性分列的那块
-    expect(await page.locator(".cust-board").count()).toBe(0);
-  } finally { await page.close(); }
+/** 筛选行里那颗「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：是筛选行第一格、在第一行最左、不被压扁 */
+const 量切换 = (page: import("playwright").Page) => page.locator(".list-bar").evaluate((b) => {
+  const 格 = b.firstElementChild as HTMLElement;
+  const 切 = 格.querySelector(".ant-segmented") as HTMLElement | null;
+  const 组 = b.querySelector(":scope > .ant-space") as HTMLElement;
+  const 首项 = 组.querySelector(".ant-space-item") as HTMLElement;
+  const r = 切?.getBoundingClientRect();
+  return {
+    第一格: 格.className, 名: 切?.getAttribute("aria-label") ?? null,
+    左: r ? Math.round(r.left - b.getBoundingClientRect().left) : null, 右: r ? Math.round(r.right) : null, 顶: r ? Math.round(r.top) : null,
+    // 和搜索框同一行、在它左边；两个字都没被截（不被压缩变形）
+    同行: r ? Math.abs(r.top + r.height / 2 - (首项.getBoundingClientRect().top + 首项.getBoundingClientRect().height / 2)) <= 2 : false,
+    在左: r ? r.right <= 首项.getBoundingClientRect().left : false,
+    字全: 切 ? [...切.querySelectorAll<HTMLElement>(".ant-segmented-item-label")].every((x) => x.scrollWidth <= x.clientWidth) : false,
+  };
 });
 
-it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出、新建客户），离职交接在页头最右端带数；筛选行照摆、表格换成看板；切回列表筛选留着、页码去掉", async () => {
+it("「列表 / 看板」在筛选行最左（第一格，和搜索框同一行）；不再单独一行；按客户属性分列的看板不摆；点「看板」记下并回客户页（服务端换成项目看板）", async () => {
+  for (const w of [1024, 1280, 1366]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      expect(await page.locator(".cust-view-seg").count(), `宽 ${w}`).toBe(0);
+      expect(await page.locator(".page-head .ant-segmented[aria-label='列表 / 看板']").count(), `宽 ${w}`).toBe(0);
+      const 量 = await 量切换(page);
+      expect(量, `宽 ${w}`).toMatchObject({ 第一格: "list-view-seg", 名: "列表 / 看板", 左: 0, 同行: true, 在左: true, 字全: true });
+      const 切 = page.getByRole("radiogroup", { name: "列表 / 看板" });
+      expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("列表");
+      await 切.getByText("看板", { exact: true }).click();
+      expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers");
+      expect(await page.evaluate(() => document.cookie)).toContain("customers-view=board");
+      // 还是客户列表（换不换是服务端的事），不会冒出按客户属性分列的那块
+      expect(await page.locator(".cust-board").count()).toBe(0);
+    } finally { await page.close(); }
+  }
+});
+
+it("切列表 / 看板不跳：两个视图里切换器位置一样（1024 / 1280 / 1366）；看板视图筛选行右端留一格给看板的提示、空着不占位", async () => {
+  for (const w of [1024, 1280, 1366]) {
+    const 位: unknown[] = [];
+    for (const 看板 of [false, true]) {
+      const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+      try {
+        await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+        await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+        await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+        await page.evaluate((v) => { Object.assign(window, { __看板: v }); }, 看板);
+        await page.addScriptTag({ content: 包 });
+        await page.locator(看板 ? ".fake-board" : "tr.ant-table-row").first().waitFor();
+        const 量 = await 量切换(page);
+        expect(量.第一格, `宽 ${w} ${看板 ? "看板" : "列表"}`).toBe("list-view-seg");
+        位.push([量.左, 量.右, 量.顶]);
+        const 端 = page.locator(".list-bar > .list-bar-end");
+        expect(await 端.count(), `宽 ${w}`).toBe(看板 ? 1 : 0);
+        if (看板) expect(await 端.evaluate((el) => getComputedStyle(el).display), `宽 ${w} 空着不占位`).toBe("none");
+      } finally { await page.close(); }
+    }
+    expect(位[1], `宽 ${w}`).toEqual(位[0]);
+  }
+});
+
+it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出、新建 ▾），离职交接在页头右端带数（设计语言 L-A：排在「新建 ▾」左边，新建最右）；筛选行照摆、表格换成看板；切回列表筛选留着、页码去掉", async () => {
   for (const w of [1024, 1280, 1366]) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -296,13 +674,14 @@ it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出�
       await page.addScriptTag({ content: 包 });
       await page.locator(".fake-board").waitFor();
       expect(await page.locator("tr.ant-table-row").count(), `宽 ${w}`).toBe(0);
-      const 钮 = (await page.locator(".page-head button").allInnerTexts()).map((t) => t.replace(/\s+/g, ""));
-      expect(钮, `宽 ${w}`).toEqual(expect.arrayContaining(["导入", "导出", "新建客户"]));
-      expect(钮.at(-1), `宽 ${w}`).toBe("离职交接3");
-      expect(await page.locator(".page-head").getByRole("button", { name: /新增项目|分配/ }).count(), `宽 ${w}`).toBe(0);
+      // F-056：≤1199 导入 / 导出只留图标（字靠 aria-label），按读屏名比，宽窄都是同一串
+      const 钮 = (await page.locator(".page-head button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") || (e as HTMLElement).innerText))).map((t) => t.replace(/\s+/g, ""));
+      // 页头「新建 ▾」（11-12）：看板视图也是这一颗，看板上不再单独有「新增项目」
+      expect(钮, `宽 ${w}`).toEqual(["导入", "导出", "离职交接3", "新建"]);
+      expect(await page.getByRole("button", { name: /新增项目|分配/ }).count(), `宽 ${w}`).toBe(0);
       // 同一行筛选：搜索框、阶段、进程都在
       expect(await page.getByRole("combobox", { name: "阶段" }).count() + await page.getByText("更多筛选").count(), `宽 ${w}`).toBeGreaterThan(0);
-      const 切 = page.locator(".cust-view-seg .ant-segmented");
+      const 切 = page.locator(".list-bar > .list-view-seg .ant-segmented");
       expect(await 切.locator(".ant-segmented-item-selected").innerText(), `宽 ${w}`).toBe("看板");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `宽 ${w}`).toBe(true);
       await 切.getByText("列表", { exact: true }).click();
@@ -313,7 +692,7 @@ it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出�
   }
 });
 
-it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分出去的」，停在客户列表；点「我分出去的」记下看板（服务端换成原项目页那套）", async () => {
+it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分出去的」、在筛选行最左，停在客户列表；点「我分出去的」记下看板（服务端换成原项目页那套）", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
@@ -321,11 +700,294 @@ it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分�
     await page.evaluate(() => { Object.assign(window, { __市场: true }); });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
-    const 切 = page.locator(".cust-view-seg .ant-segmented");
+    const 切 = page.locator(".list-bar > .list-view-seg:first-child .ant-segmented");
+    expect(await 切.getAttribute("aria-label")).toBe("客户列表 / 我分出去的");
     expect(await 切.locator(".ant-segmented-item-label").allInnerTexts()).toEqual(["客户列表", "我分出去的"]);
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("客户列表");
     await 切.getByText("我分出去的", { exact: true }).click();
     expect(await page.evaluate(() => document.cookie)).toContain("customers-view=board");
     expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers");
   } finally { await page.close(); }
+});
+
+it("疑似重复入口（12-15 C，cust-dupes）：企业版项目模式（有「范围」）在「范围」旁摆一句淡链、点了去 /customers/dupes；市场视图不摆；没有「范围」（非项目模式）不摆", async () => {
+  for (const [设, 有] of [[{ __范围: true }, true], [{ __范围: true, __市场: true }, false], [{}, false]] as const) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.evaluate((x) => { Object.assign(window, x); }, 设);
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      const 钮 = page.getByTestId("cust-dupes");
+      expect(await 钮.count(), JSON.stringify(设)).toBe(有 ? 1 : 0);
+      if (有) {
+        expect((await 钮.innerText()).trim()).toBe("疑似重复 ›");
+        await 钮.click();
+        await page.waitForFunction(() => (window as unknown as { __push?: string }).__push !== undefined);
+        expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers/dupes");
+      }
+    } finally { await page.close(); }
+  }
+});
+
+it("页头「新建 ▾」（11-12）：两样都能建 = 一颗主按钮，键盘能打开，菜单两项「新建客户」「新建项目」；点「新建项目」才挂上那条路（先选新老客户，同项目页）", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addScriptTag({ content: 包 });
+    await page.locator("tr.ant-table-row").first().waitFor();
+    const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
+    expect(await 钮.count()).toBe(1);
+    expect((await 钮.innerText()).replace(/\s+/g, "")).toBe("新建");
+    expect(await 钮.getAttribute("aria-haspopup")).toBe("menu");
+    // 键盘：聚焦按钮、回车打开
+    await 钮.focus();
+    await page.keyboard.press("Enter");
+    const 菜单 = page.getByRole("menu");
+    await 菜单.waitFor();
+    expect(await 菜单.getByRole("menuitem").allInnerTexts()).toEqual(["新建客户", "新建项目"]);
+    expect(await page.locator(".new-proj-flow-stub").count()).toBe(0);
+    await 菜单.getByRole("menuitem", { name: "新建项目" }).click();
+    await page.locator(".new-proj-flow-stub").waitFor({ state: "attached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("只能建一样时直接是那一样（写全称、不出下拉）：没开项目模式 = 「新建客户」；没设业务角色 / 只读管理员（能新建和领取 = 否）两样都建不了（服务端建档向导、给老客户建项目同样拒）= 整颗不摆", async () => {
+  for (const [旗, 应] of [[{ __非项目: true }, "新建客户"], [{ __不能新建: true }, null], [{ __不能新建: true, __非项目: true }, null]] as const) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.evaluate((x) => { Object.assign(window, x); }, 旗);
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
+      expect(await 钮.count(), JSON.stringify(旗)).toBe(应 ? 1 : 0);
+      if (!应) continue;
+      expect((await 钮.innerText()).trim(), JSON.stringify(旗)).toBe(应);
+      expect(await 钮.getAttribute("aria-haspopup"), JSON.stringify(旗)).toBeNull();
+      await 钮.click();
+      expect(await page.getByRole("menu").count(), JSON.stringify(旗)).toBe(0);
+    } finally { await page.close(); }
+  }
+});
+
+it("「新建 ▾」纯键盘：回车打开、焦点进菜单，方向键到「新建项目」回车，弹框出来；Esc 关掉焦点回到「新建」按钮", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addScriptTag({ content: 包 });
+    await page.locator("tr.ant-table-row").first().waitFor();
+    const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
+    await 钮.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menu").waitFor();
+    // autoFocus：焦点进了菜单
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+    // 键盘停在哪一项 = 焦点所在的那一项（rc-menu 用方向键挪焦点）
+    const 选中 = () => page.evaluate(() => (document.activeElement?.closest("[role=menuitem]") as HTMLElement | null)?.innerText.trim() ?? null);
+    // 打开时停在第一项；下移一格到「新建项目」（rc-menu 下一帧才挪焦点，等它挪过去）
+    await expect.poll(选中).toBe("新建客户");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(选中).toBe("新建项目");
+    await page.keyboard.press("Enter");
+    // 弹框开着、没被同一下回车的后半截点掉
+    await page.waitForTimeout(400);
+    expect(await page.getByRole("dialog", { name: "新增项目" }).isVisible()).toBe(true);
+    await page.locator(".new-proj-flow-stub").waitFor({ state: "attached" });
+    await page.getByRole("dialog", { name: "新增项目" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "新增项目" }).waitFor({ state: "hidden" });
+    await expect.poll(() => 钮.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("看板视图最坏情况：1024 宽、左栏 220、筛到线索阶段、能分配（筛选行右端「分配」「我分出去的」）、真筛选组——筛选行不越界，切换器不被压缩，放不下的收进更多筛选", async () => {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await page.evaluate(() => { Object.assign(window, { __看板: true, __看板工具: true, __阶段: "线索" }); });
+    await page.addScriptTag({ content: 包 });
+    await page.locator(".fake-board").waitFor();
+    const 端 = page.locator(".list-bar > .list-bar-end");
+    await 端.getByText("我分出去的").waitFor();
+    // 「→ 还有 N 列」不在这一格（摆回看板上方）
+    expect(await 端.locator(".pipe-more-right").count()).toBe(0);
+    await page.waitForTimeout(300);
+    const 量 = await 量切换(page);
+    expect(量).toMatchObject({ 第一格: "list-view-seg", 同行: true, 在左: true, 字全: true });
+    const 界 = await page.locator(".list-bar").evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const 子 = [...b.querySelectorAll<HTMLElement>(":scope > *")].filter((x) => getComputedStyle(x).display !== "none");
+      // 切换器、筛选组第一行、右端那一格在同一行（组里筛了值才有的「重置」1024 宽时可以折到组的第二行，不越界）
+      const 顶们 = new Set([b.querySelector(".list-view-seg"), b.querySelector(":scope > .ant-space > .ant-space-item"), b.querySelector(".list-bar-end")].map((x) => Math.round((x as HTMLElement).getBoundingClientRect().top)));
+      const 切 = b.querySelector(".list-view-seg") as HTMLElement;
+      return {
+        不溢出: b.scrollWidth <= b.clientWidth + 1,
+        都在里面: 子.every((x) => x.getBoundingClientRect().right <= r.right + 1 && x.getBoundingClientRect().left >= r.left - 1),
+        一行: Math.max(...顶们) - Math.min(...顶们) <= 4,
+        切换器没压: 切.getBoundingClientRect().width + 0.5 >= 切.scrollWidth,
+      };
+    });
+    expect(界).toEqual({ 不溢出: true, 都在里面: true, 一行: true, 切换器没压: true });
+    // 放不下的先收进「更多筛选」（阶段带着值，也收进去、按钮上记一个数）
+    expect(await page.getByRole("combobox", { name: "阶段" }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: /^更多筛选/ }).count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("筛选组收放跟着右端那一格走：1024 宽、筛到线索，右端按钮出现 → 收进更多筛选，按钮拿走 → 放回来；来回切几次、静置后不振荡", async () => {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    // 左栏 120（比壳里窄一点）：右端没按钮时阶段 / 进程摆得下，有按钮时摆不下
+    await page.addStyleTag({ content: "#root{margin-left:60px;padding:22px 26px}" });
+    await page.evaluate(() => { Object.assign(window, { __看板: true, __看板工具: false }); });
+    await page.addScriptTag({ content: 包 });
+    await page.locator(".fake-board").waitFor();
+    const 阶段在外面 = () => page.getByRole("combobox", { name: "阶段" }).count();
+    const 一行 = () => page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height <= 40);
+    const 切 = (有: boolean) => page.evaluate((v) => (window as unknown as { __切工具: (x: boolean) => void }).__切工具(v), 有);
+    await expect.poll(阶段在外面).toBe(1);
+    for (let i = 0; i < 3; i++) {
+      await 切(true);
+      await expect.poll(阶段在外面).toBe(0);
+      await expect.poll(一行).toBe(true);
+      await 切(false);
+      await expect.poll(阶段在外面).toBe(1);
+      await expect.poll(一行).toBe(true);
+    }
+    // 静置：记一段时间里阶段进出的次数，不来回抖
+    const 变 = await page.evaluate(async () => {
+      let n = 0; let 前 = !!document.querySelector("[aria-label='阶段']");
+      const mo = new MutationObserver(() => { const 现 = !!document.querySelector("[aria-label='阶段']"); if (现 !== 前) { n++; 前 = 现; } });
+      mo.observe(document.body, { childList: true, subtree: true });
+      await new Promise((r) => setTimeout(r, 800));
+      mo.disconnect();
+      return n;
+    });
+    expect(变).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("「仅项目」一小块（只负责项目的人）：在客户表格上面单独一块、带「仅项目」标签；负责人 / 级别 / 客户状态 / 最近跟进空着；不能勾、没有行菜单；一行省略；1024 / 1280 / 1366 不横滚；点一行进客户页；看板不摆", async () => {
+  for (const w of [1024, 1280, 1366]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__仅项目 = true; });
+      await page.addScriptTag({ content: 包 });
+      const 块 = page.getByTestId("project-only-block");
+      await 块.waitFor();
+      // 在客户表格上面
+      const [块底, 表顶] = await Promise.all([块.evaluate((el) => el.getBoundingClientRect().bottom), page.locator(".list .ant-table").last().evaluate((el) => el.getBoundingClientRect().top)]);
+      expect(块底, `宽 ${w}`).toBeLessThanOrEqual(表顶);
+      const 行 = 块.locator(".cust-ponly-row");
+      expect(await 行.count()).toBe(1);
+      expect(await 行.locator(".ant-tag").first().innerText()).toBe("仅项目");
+      expect(await 块.locator(".ant-checkbox, .ant-dropdown-trigger, button, table").count(), `宽 ${w}`).toBe(0);
+      const 格 = await 行.evaluate((tr) => {
+        const 头格 = [...tr.parentElement!.querySelectorAll(".cust-ponly-head > *")] as HTMLElement[];
+        const tds = [...tr.children] as HTMLElement[];
+        const 名 = tds[0].querySelector("a") as HTMLElement;
+        // 列头和格同一套网格列：每格左边和对应列头左边对齐
+        const 对齐 = tds.every((td, i) => Math.abs(td.getBoundingClientRect().left - 头格[i].getBoundingClientRect().left) <= 1);
+        const 不出格 = tds.every((td) => td.scrollWidth <= td.clientWidth + 1 || getComputedStyle(td).textOverflow === "ellipsis");
+        // 编号那格（11-17 客户抬头 PR-1b）：一行放全，不靠省略号
+        const 号格 = tds[1];
+        return { 号全: 号格.scrollWidth <= 号格.clientWidth, 头: 头格.map((h) => h.innerText.trim()), 字: tds.map((td) => td.innerText.trim()), 对齐, 不出格, 名截: 名.scrollWidth > 名.clientWidth && getComputedStyle(名).textOverflow === "ellipsis", 名悬停: 名.title, 高: tr.getBoundingClientRect().height };
+      });
+      expect(格.对齐 && 格.不出格, `宽 ${w}`).toBe(true);
+      expect(格.头).toEqual(["客户", "编号", "客户类型", "地区", "当前节点", "项目数", "负责人", "级别", "客户状态", "最近跟进"]);
+      expect(格.字[1]).toBe("NO.123456");
+      expect(格.号全, `宽 ${w} 编号一行放全`).toBe(true);
+      expect(格.字.slice(5)).toEqual(["2", "", "", "", ""]);
+      expect(格.名截, `宽 ${w}`).toBe(true);
+      expect(格.名悬停).toMatch(/^仅项目的/);
+      expect(格.高, `宽 ${w}`).toBeLessThanOrEqual(48);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `宽 ${w}`).toBe(true);
+      // 整行可点：点在别的格上落到的是客户名那条链接（::after 铺满整行），不是行上另挂的 onClick
+      expect(await 行.locator(".cust-ponly-c").nth(2).evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return (document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest("a") as HTMLAnchorElement | null)?.getAttribute("href");
+      })).toBe("/customers/x1");
+      // 下面客户表格的总数照旧 3（这一块不算进去）
+      expect(await page.locator(".ant-pagination-total-text").innerText()).toBe("共 3 条");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.evaluate(() => { Object.assign(window, { __仅项目: true, __看板: true }); });
+    await page.addScriptTag({ content: 包 });
+    await page.locator(".fake-board").waitFor();
+    expect(await page.getByTestId("project-only-block").count()).toBe(0);
+  } finally { await page.close(); }
+  // 超过 50 位：写「前 N 位」，更多去看板
+  const 超 = await browser.newPage({ viewport: { width: 1280, height: 900 } }); 超.setDefaultTimeout(5000);
+  try {
+    await 超.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await 超.goto("http://cust-cols.test"); await 超.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await 超.evaluate(() => { Object.assign(window, { __仅项目: true, __超了: true }); });
+    await 超.addScriptTag({ content: 包 });
+    await expect.poll(() => 超.getByTestId("project-only-block").locator(".cust-ponly-h").innerText()).toMatch(/前 1 位，更多请在看板里看/);
+  } finally { await 超.close(); }
+});
+
+it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服务端换成看板那一帧，这位客户的卡片从他那一行滑过去，切回列表同样滑回行；减弱动态直接换", async () => {
+  for (const 少 of [false, true]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      if (少) await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.evaluate(() => {
+        const w = window as unknown as { __服务端换: boolean; __卡: boolean; __动: { 标签: string; 键: string; 起: string }[] };
+        w.__服务端换 = true; w.__卡 = true; w.__动 = [];
+        const 原 = Element.prototype.animate;
+        Element.prototype.animate = function (this: HTMLElement, k: Keyframe[] | PropertyIndexedKeyframes | null, o?: number | KeyframeAnimationOptions) {
+          const 首 = Array.isArray(k) ? (k[0] as Record<string, unknown>) : {};
+          w.__动.push({ 标签: this.tagName, 键: this.dataset.morphKey ?? this.dataset.rowKey ?? "", 起: String(首.transform ?? "") });
+          return 原.call(this, k, o);
+        };
+      });
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor();
+      const 切 = page.getByRole("radiogroup", { name: "列表 / 看板" });
+      await 切.getByText("看板", { exact: true }).click();
+      // 滑块先到（服务端还没回）
+      expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("看板");
+      await page.locator(".fake-board").waitFor();
+      const 动 = () => page.evaluate(() => (window as unknown as { __动: { 标签: string; 键: string; 起: string }[] }).__动.filter((x) => x.起.startsWith("translate(")));
+      if (少) expect(await 动()).toEqual([]);
+      else expect((await 动()).filter((x) => x.标签 === "DIV").map((x) => x.键).sort()).toEqual(["c1", "c2", "c3"]);
+      await page.evaluate(() => { (window as unknown as { __动: unknown[] }).__动.length = 0; });
+      await page.getByRole("radiogroup", { name: "列表 / 看板" }).getByText("列表", { exact: true }).click();
+      await page.locator("tr.ant-table-row").first().waitFor();
+      if (少) expect(await 动()).toEqual([]);
+      else expect((await 动()).filter((x) => x.标签 === "TR").map((x) => x.键).sort()).toEqual(["c1", "c2", "c3"]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

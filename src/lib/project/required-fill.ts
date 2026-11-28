@@ -2,13 +2,13 @@
  * 「完成节点」框里一窗填完（11-03）：还差的必填直接摆输入，填完一个按钮存齐并推进。纯逻辑，界面和测试共用，不碰 prisma。
  *
  *   - 校验没有第二套：真正的权限、校验都在 编辑项目 / 改项目画像Action / 勾项目交付 里。这里只是提前告诉人「这样填不算」，
- *     口径和 required.ts 的 齐了 一样（占位值不算、金额要大于 0、合同要「已生效」）
+ *     口径和 required.ts 的 齐了 一样（占位值不算、金额要大于 0、合同要「已生效」、备货要「已备货」、物流要「已签收」）
  *   - 一项一项存，这样哪一项没存上能对到哪一格；一项失败不挡其它项
  *   - 存某一项时服务端可能已经自动推进了（按必填推进）：看返回的 自动推到，推过就不再手动推，不然多走一步。
- *     画像项（除需求状态）、退回来的节点不自动推，那时才手动推
+ *     退回来的节点不自动推，那时才手动推（画像项 11-19 起和项目字段一样会自动推）
  */
 import { 必填项们, 是占位值, type 必填项 } from "./required";
-import { 生效的合同状态 } from "./proj-fields";
+import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中 } from "./proj-fields";
 import { 钱格改动, 文字格改动, type 钱格值 } from "./inline-edit";
 import { 规整地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种 } from "@/lib/currency";
@@ -24,7 +24,9 @@ export type 窗外去处 = "沟通" | "附件" | "回款" | "线索验证" | "�
 
 type 窗里 =
   | { 控件: "钱"; 格: 钱格; 权限: 字段权限名 }
-  | { 控件: "名称" | "联系人" | "渠道" | "地址" | "级别" }
+  | { 控件: "名称" | "联系人" | "渠道" | "地址" | "级别" | "标签" | "单号" }
+  /** 须 = 要选到那一项才算（备货 = 已备货、物流 = 已签收，客户 11-19 定稿）；不带 = 选了任一项就算 */
+  | { 控件: "备货" | "物流"; 须?: true }
   | { 控件: "需求描述" | "痛点"; 权限: 字段权限名 }
   | { 控件: "日期"; 权限: 字段权限名 }
   | { 控件: "合同状态"; 权限: 字段权限名 }
@@ -63,12 +65,21 @@ export const 填法表: Record<必填项, 填法> = {
   痛点标注: { 控件: "痛点", 权限: "痛点标注" },
   合同已生效: { 控件: "合同状态", 权限: "合同状态" },
   项目名称: { 控件: "名称" },
-  // 项目来源只在项目自己的来源空着时才算缺（required.ts），所以这里只是补一次；有值就锁（P-删-03），服务端 改项目 拒换、拒清空
+  // 项目来源只在项目自己和客户都没来源时才算缺（required.ts 项目来源有值），所以这里只是补一次；有值就锁（P-删-03），服务端 改项目 拒换、拒清空
   项目来源: { 控件: "渠道" },
   项目所在地: { 控件: "地址" },
   项目级别: { 控件: "级别" },
+  // 项目标签（F-项目-14）：和级别各一格，存到 projTag
+  项目标签: { 控件: "标签" },
   验收通过: { 控件: "勾", 项: "acceptancePassed" },
   尾款结清: { 控件: "勾", 项: "balanceSettled" },
+  // 备货状态、物流状态、物流单号（迁移 154，客户 11-19）：和交付卡那三格同一套控件，存到 stockStatus / logisticsStatus / trackingNo
+  备货状态: { 控件: "备货" },
+  物流状态: { 控件: "物流" },
+  物流单号: { 控件: "单号" },
+  // 客户 11-19 定稿：要选到「已备货」/「已签收」才算（同一个下拉，只是判定严一些）
+  已备货: { 控件: "备货", 须: true },
+  已签收: { 控件: "物流", 须: true },
   预算能力: 画像("budgetLevel"),
   价格感知: 画像("priceSense"),
   决策链路: 画像("decisionChain"),
@@ -100,13 +111,23 @@ export type 补齐项目 = {
   expectedDealAt?: string | null;
   channelId?: string | null;
   level?: string | null;
+  /** 项目标签现值 + 字典选项（企业版才有）；没有 = 这一项只能去别处 */
+  项目标签?: { 值: string | null; 选项: string[] };
   所在地?: (客户地址 & { location: string | null }) | null;
   成交钱?: 项目成交钱;
   项目新字段?: { painPoints?: string | null; contractStatus?: string | null };
+  /** 备货状态、物流状态（现值 + 字典选项）、物流单号（企业版才有）；运输中 = 物流状态里算「运输中」的名字（没给 = 只认默认名） */
+  备货物流?: { 备货状态: string | null; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   画像?: { 值: Partial<Record<string, string | string[] | null>> } | null;
   acceptancePassed: boolean;
   balanceSettled: boolean;
 };
+
+/**
+ * 物流状态里算「已签收」的（load.ts 读 dict.ts 已签收物流状态）：名们 = 算数的名字（字典那一项现在的名字 + 改名前的默认名），
+ * 现名 = 那一项现在叫什么，能选 = 下拉里有算数的那项（停用了、项目上又没存着 = false）
+ */
+export type 已签收格 = { 名们: string[]; 现名: string; 能选: boolean };
 
 export type 地址草稿 = 客户地址;
 export type 草稿值 = string | string[] | boolean | 钱格值 | 地址草稿 | null;
@@ -126,6 +147,12 @@ export type 窗里环境 = {
   渠道数?: number;
   有所在地: boolean;
   有画像: boolean;
+  /** 项目标签有能选的项（字典里启用着的，或这个项目已存着一项） */
+  有标签?: boolean;
+  /** 物流状态有能选的项（字典 projLogistics 里启用着的，或这个项目已存着一项） */
+  有物流?: boolean;
+  /** 物流状态里算「已签收」的（没给 = 只认默认名「已签收」） */
+  已签收?: 已签收格;
   联系人数: number;
 };
 export type 行归类 =
@@ -142,6 +169,9 @@ export function 归类(项: string, 环: 窗里环境): 行归类 {
   if (法.控件 === "渠道" && !环.渠道数) return { 类: "去", 去: null, 原因: "还没有能选的渠道，请管理员先在设置里加" };
   if (法.控件 === "地址" && !环.有所在地) return { 类: "去", 去: null, 原因: "现在看不到这个项目的所在地，领取后才能填" };
   if ((法.控件 === "画像单选" || 法.控件 === "画像多选") && !环.有画像) return { 类: "去", 去: null, 原因: "现在看不到这个项目的画像，领取后才能填" };
+  if (法.控件 === "标签" && !环.有标签) return { 类: "去", 去: null, 原因: "项目标签字典里还没有能选的项，请管理员先在设置里加" };
+  if (法.控件 === "物流" && !环.有物流) return { 类: "去", 去: null, 原因: "物流状态字典里还没有能选的项，请管理员先在设置里加" };
+  if (法.控件 === "物流" && 法.须 && 环.已签收 && !环.已签收.能选) return { 类: "去", 去: null, 原因: `物流状态字典里的「${环.已签收.现名}」停用了，选不上；请管理员在设置里启用` };
   if (法.控件 === "联系人" && !环.联系人数) return { 类: "去", 去: "客户", 原因: "这位客户还没有联系人，先到客户页加一位" };
   return { 类: "填", 法 };
 }
@@ -158,6 +188,9 @@ function 现在的字(项: 必填项, p: 补齐项目): string | null {
     case "需求描述": return p.成交钱?.dealDemand ?? null;
     case "痛点": return p.项目新字段?.painPoints ?? null;
     case "级别": return p.level ?? null;
+    case "标签": return p.项目标签?.值 ?? null;
+    case "物流": return p.备货物流?.物流状态.值 ?? null;
+    case "单号": return p.备货物流?.物流单号 ?? null;
     case "画像单选": return 字(p.画像?.值[法.键]) || null;
     default: return null;
   }
@@ -179,7 +212,8 @@ export function 初始草稿(项: 必填项, p: 补齐项目): 草稿值 {
       const 币 = 法.格 === "金额" ? p.currency : 法.格 === "合同金额" ? 钱?.contractCurrency : 钱?.depositCurrency;
       return { 数: 数 && 数 > 0 ? 数 : null, 币: 币 || p.currency || 默认币种 };
     }
-    case "名称": case "需求描述": case "痛点": case "级别": case "画像单选": return 去占位(现在的字(项, p));
+    case "名称": case "需求描述": case "痛点": case "级别": case "标签": case "物流": case "单号": case "画像单选": return 去占位(现在的字(项, p));
+    case "备货": return p.备货物流?.备货状态 ?? null;
     case "日期": return p.expectedDealAt ?? null;
     case "合同状态": return p.项目新字段?.contractStatus ?? null;
     case "联系人": return p.contact?.id ?? null;
@@ -212,21 +246,34 @@ export function 草稿是空的(项: 必填项, 值: 草稿值 | undefined): boo
   }
 }
 
-/** 这样填算不算填了（null = 算）。判定和 required.ts 齐了 同一个口径 */
-export function 草稿问题(项: 必填项, 值: 草稿值 | undefined): string | null {
+/** 这样填算不算填了（null = 算）。判定和 required.ts 齐了 同一个口径。环 只用来认「已签收」改过名的（不给 = 只认默认名） */
+export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收">): string | null {
   const 法 = 填法表[项];
   const 占位话 = (v: string) => `「${v.trim()}」是占位值，不算填了`;
   switch (法.控件) {
     case "窗外": return "这一项这里填不了";
     case "钱": {
       const v = 值 as 钱格值 | null | undefined;
+      // 金额框敲了认不出的字交上来是 NaN（components/AmountInput）
+      if (typeof v?.数 === "number" && Number.isNaN(v.数)) return "金额认不出，请重填";
       if (v?.数 == null || !(v.数 > 0)) return "要大于 0";
       return v.币 ? null : "请选币种";
     }
-    case "名称": case "需求描述": case "痛点": case "级别": case "画像单选": {
+    case "物流": {
+      if (!有字(值)) return "还没填";
+      if (法.须) {
+        const 签 = 环?.已签收;
+        return (签?.名们 ?? [默认已签收]).includes(字(值)) ? null : `要选「${签?.现名 ?? 默认已签收}」才算填上`;
+      }
+      return 是占位值(字(值)) ? 占位话(字(值)) : null;
+    }
+    case "名称": case "需求描述": case "痛点": case "级别": case "标签": case "单号": case "画像单选": {
       if (!有字(值)) return "还没填";
       return 是占位值(字(值)) ? 占位话(字(值)) : null;
     }
+    case "备货":
+      if (法.须) return 值 === 已备货的备货状态 ? null : `要选「${已备货的备货状态}」才算填上`;
+      return 有字(值) ? null : "还没选";
     case "日期": case "联系人": case "渠道": return 有字(值) ? null : "还没选";
     case "合同状态": return 值 === 生效的合同状态 ? null : `要选「${生效的合同状态}」才算填上`;
     case "地址": {
@@ -257,6 +304,10 @@ export function 这项的改动(项: 必填项, 值: 草稿值 | undefined): 一
     case "痛点": return { 存: "项目", 改动: { painPoints: 文字格改动(字(值)) } };
     case "日期": return { 存: "项目", 改动: { expectedDealAt: 字(值) || null } };
     case "级别": return { 存: "项目", 改动: { level: 字(值) || null } };
+    case "标签": return { 存: "项目", 改动: { projTag: 字(值) || null } };
+    case "备货": return { 存: "项目", 改动: { stockStatus: 字(值) || null } };
+    case "物流": return { 存: "项目", 改动: { logisticsStatus: 字(值) || null } };
+    case "单号": return { 存: "项目", 改动: { trackingNo: 文字格改动(字(值)) } };
     case "合同状态": return { 存: "项目", 改动: { contractStatus: 字(值) } };
     case "联系人": return { 存: "项目", 改动: { contactId: 字(值) || null } };
     case "渠道": return { 存: "项目", 改动: { channelId: 字(值) || null } };
@@ -286,20 +337,40 @@ export function 算窗口状态(行们: readonly string[], 环: 窗里环境, �
   for (const k of 行们) {
     if (已存.includes(k)) continue;
     if (归类(k, 环).类 === "去" || !是必填项(k)) { 态.窗外们.push(k); continue; }
-    (草稿问题(k, 草稿(k)) ? 态.没填好 : 态.待存).push(k);
+    (草稿问题(k, 草稿(k), 环) ? 态.没填好 : 态.待存).push(k);
   }
   态.能一键完成 = 能推进 && 态.待存.length > 0 && !态.没填好.length && !态.窗外们.length;
   return 态;
+}
+
+/**
+ * 要不要把「物流单号」临时带进框里（审查 11-25）：管理员可能只给这个节点配了「物流状态」、没配「物流单号」。
+ * 框里物流状态选了「运输中」、项目上单号又空着，服务端（db.ts 改项目）会拒存，框里却没有单号格——这时带出单号格一起填，
+ * 算窗口状态 把它当一项必填（不填不亮「保存并完成节点」），依次保存 先存它。行们里已经有单号、物流那行填不了（窗外）或这样选不算数的不带
+ */
+export function 要带出单号(行们: readonly string[], 环: 窗里环境, 草稿: (k: 必填项) => 草稿值 | undefined, p: Pick<补齐项目, "备货物流">, 已存: readonly string[] = []): boolean {
+  if (行们.includes("物流单号") || 有字(p.备货物流?.物流单号)) return false;
+  const 运输 = p.备货物流?.运输中 ?? [默认运输中];
+  return 行们.some((k) => {
+    if (!是必填项(k) || 已存.includes(k) || 填法表[k].控件 !== "物流") return false;
+    // 物流那行要能当场填、这样选算数（「已签收」那行选了运输中本来就存不了，不另带一格）
+    if (归类(k, 环).类 !== "填" || 草稿问题(k, 草稿(k), 环)) return false;
+    return 运输.includes(字(草稿(k)));
+  });
 }
 
 export type 存一项结果 = { ok: boolean; error?: string; 自动推到?: string[] };
 export type 依次保存结果 = { 已存: 必填项[]; 失败: Partial<Record<必填项, string>>; 自动推到: string[] };
 const 没存上 = "没存上，请稍后再试";
 
-/** 一项一项存：一项失败（返回 ok:false 或抛错）记下原因，接着存别的 */
+/**
+ * 一项一项存：一项失败（返回 ok:false 或抛错）记下原因，接着存别的。
+ * 物流单号排最前（其余照原顺序）：物流状态选「运输中」时服务端要单号已经在（db.ts 改项目），同一批里先存状态会被拦
+ */
 export async function 依次保存(项们: readonly 必填项[], 存一项: (k: 必填项) => Promise<存一项结果>): Promise<依次保存结果> {
   const 果: 依次保存结果 = { 已存: [], 失败: {}, 自动推到: [] };
-  for (const k of 项们) {
+  const 单号先 = [...项们.filter((k) => k === "物流单号"), ...项们.filter((k) => k !== "物流单号")];
+  for (const k of 单号先) {
     try {
       const r = await 存一项(k);
       if (r.ok) {
@@ -313,13 +384,13 @@ export async function 依次保存(项们: readonly 必填项[], 存一项: (k: 
   return 果;
 }
 
-/** 点的是哪个按钮：保存并完成 / 仍要推进（老板、主管，存完不看还差）/ 只保存 */
-export type 想怎么走 = "推" | "强推" | "只存";
+/** 点的是哪个按钮：保存并完成 / 只保存（缺着必填谁都不能推，客户 11-19 定稿：原来老板、主管的「仍要推进」去掉了） */
+export type 想怎么走 = "推" | "只存";
 /**
  * 存完下一步：有失败留窗（已填的都在）；服务端已经自动推过了就关窗，不再手动推（否则多走一步）；
- * 都存上了才手动推（画像项、退回来的节点不自动推）
+ * 都存上了才手动推（退回来的节点这类不自动推的）
  */
-export function 存完怎么走(果: Pick<依次保存结果, "失败" | "自动推到">, 想: 想怎么走): "留窗" | "关窗" | "推" | "强推" {
+export function 存完怎么走(果: Pick<依次保存结果, "失败" | "自动推到">, 想: 想怎么走): "留窗" | "关窗" | "推" {
   if (Object.keys(果.失败).length) return "留窗";
   if (果.自动推到.length) return "关窗";
   return 想 === "只存" ? "留窗" : 想;

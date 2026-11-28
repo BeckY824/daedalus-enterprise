@@ -12,6 +12,7 @@ import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-board-todos", setup(b) {
@@ -19,7 +20,9 @@ const plugin: Plugin = { name: "ent-board-todos", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};export const useRouter=()=>({push:记,refresh(){},replace:记});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
+  stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 记项目沟通Action=async()=>({ok:true});"));
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -75,10 +78,12 @@ it("四张卡 + 列；没有类型分段和去计划页；逾期有数是红的�
   // U-复盘-01（10-31）：四个页签，「待办」改叫「任务」、默认停在它
   expect(await page.getByRole("tab").allInnerTexts()).toEqual(["任务", "卡点", "沟通", "数据"]);
   expect(await page.getByRole("tab", { name: "任务" }).getAttribute("aria-selected")).toBe("true");
-  // 人员选择器在页签上面
-  const 人 = await page.locator(".data-shell-who").boundingBox();
-  const 签 = await page.locator(".data-shell-tabs").boundingBox();
-  expect(人!.y).toBeLessThan(签!.y);
+  // R-A（11-22）：人员选择器并进页签行右侧（不再单占一行在页签上面）
+  expect(await page.locator(".data-shell-bar-who:not(.data-shell-who-inline)").count()).toBe(0);
+  const 人 = await page.locator(".data-shell-who-inline").boundingBox();
+  const 签 = await page.getByRole("tab", { name: "任务" }).boundingBox();
+  expect(人!.x).toBeGreaterThan(签!.x + 签!.width);
+  expect(Math.abs((人!.y + 人!.height / 2) - (签!.y + 签!.height / 2))).toBeLessThan(12);
   const 卡 = page.locator(".btodo-card");
   expect(await 卡.locator(".home-card-k").allInnerTexts()).toEqual(["逾期", "今天到期", "本周到期", "全部待办"]);
   expect(await 卡.locator(".home-card-v").allInnerTexts()).toEqual(["3", "2", "1", "45"]);
@@ -108,7 +113,8 @@ it("逾期是 0：不红", async () => {
 it("点卡换 f=、回到第一页，旧链接带的 kind= 顺手去掉；选中的卡再点不动", async () => {
   const { page } = await 打开({ 卡: "week" }, 1280, "/overview?ownerId=u1&f=week&kind=plan&p=2");
   expect(await page.locator(".btodo-card").nth(2).getAttribute("aria-pressed")).toBe("true");
-  expect(await page.locator(".btodo-head .section-title").innerText()).toBe("本周到期");
+  // 现状主题卡头带计数（R-B R1）
+  expect((await page.locator(".btodo-head .section-title").innerText()).replace(/\s+/g, "")).toBe("本周到期（1）");
   await page.locator(".btodo-card").nth(2).click();
   expect(await 去了(page)).toEqual([]);
   await page.locator(".btodo-card").nth(0).click();

@@ -4,18 +4,19 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能恢复, 能新建和领取 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能恢复, 能领公海 } from "@/lib/enterprise/permissions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 规整公海属性, 是快捷, 规整排序 } from "@/lib/enterprise/unified-pool";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数, 各人持有数 } from "@/lib/project/db";
+import { 可选项 } from "@/lib/enterprise/dict";
 import { 持有上限of } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
-import { 阶段们 } from "@/lib/project/stage-dict";
-import { 是日期 } from "@/lib/custom-date-range";
 import PoolView from "./PoolView";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 转走项目预览of } from "../customers/actions";
+import { 读公海页筛, 按名单 as 按名单of, type 公海页地址 } from "./filters";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +27,8 @@ export const dynamic = "force-dynamic";
 export default async function PoolPage({
   searchParams,
 }: {
-  /** attr：公海属性；quick：快捷按钮；sort：pooled / follow / created */
-  searchParams: Promise<{ keyword?: string; attr?: string; quick?: string; sort?: string; channelId?: string; page?: string; pageSize?: string;
-    /** 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：项目来源渠道（项目没填跟客户来源）+ 同口径的阶段；按项目一条一行 */
-    projChannel?: string; phase?: string;
-    /** 项目创建时间（渠道看板 TOP5 点进来带时间段，11-11）：两个日历日，北京日，和项目列表同名同读法；带了也按项目一条一行 */
-    createdFrom?: string; createdTo?: string;
-    /** 号码不全（三态 T10）：=1 只看三态自动收回时打了「号码不全」的客户 */
-    phoneIncomplete?: string }>;
+  /** 地址栏各项见 filters.ts 公海页地址（attr 公海属性、quick 快捷按钮、sort 排序……） */
+  searchParams: Promise<公海页地址>;
 }) {
   const me = await requireUser();
   if (!企业版() || (await getBusiness()).projectMode !== true) notFound();
@@ -43,33 +38,21 @@ export default async function PoolPage({
     return Number.isFinite(n) && n > 0 ? n : fallback;
   };
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
-  const 筛 = {
-    keyword: (sp.keyword ?? "").trim(),
-    attr: 规整公海属性(sp.attr),
-    quick: 是快捷(sp.quick) ? sp.quick : "",
-    // 默认排序不写进地址：筛选栏的「重置」看得出没在筛
-    sort: sp.sort && 规整排序(sp.sort) === sp.sort ? sp.sort : "",
-    channelId: (sp.channelId ?? "").trim(),
-    projChannel: (sp.projChannel ?? "").trim(),
-    // 阶段只认三个，认不出的当没筛（同项目列表 阶段进程条件）
-    phase: 阶段们.includes(sp.phase as never) ? sp.phase! : "",
-    // 写错的那头当没给（custom-date-range.ts 创建时间段 同样认）
-    createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "",
-    createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
-    phoneIncomplete: sp.phoneIncomplete === "1" ? "1" : "",
-  };
-  const 按名单 = !!(筛.projChannel || 筛.createdFrom || 筛.createdTo);
+  const 筛 = 读公海页筛(sp);
+  const 按名单 = 按名单of(筛);
   const 权限org = await 权限组织();
   const 能分配 = 能管公海(me, 权限org);
   // 组织规则在设置缓存里读：客户三态关着时「号码不全」的标签、筛选都不出（P-界面-19 ⑦），地址栏带了也当没筛
   const 规则P = 生效组织规则();
-  const [d, users, 规则, 有, 渠道筛选项] = await Promise.all([
-    规则P.then((r) => 读公海页(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "" }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo } : undefined, { 数号码不全: r.三态.开 })),
+  const [d, users, 规则, 有, 渠道筛选项, 无效原因选项] = await Promise.all([
+    规则P.then((r) => 读公海页(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "" }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch } : undefined, { 数号码不全: r.三态.开 })),
     // 分配给谁：老板、主管才用得上；只列能当负责人的，不限业务线（P-转-08）
     能分配 ? 公海分配候选(me) : Promise.resolve([]),
     规则P,
     持有数(prisma, me.id),
     渠道筛选选项(),
+    // 标无效时选的原因（P-界面-42）：字典「无效原因」启用的那几项；不能标的不查
+    能分配 ? 可选项("invalid") : Promise.resolve([] as string[]),
   ]);
   // 客户池并成一行的（11-11）：按里面每个项目认
   const 平 = d.行.flatMap((r) => r.子 ?? [r]);
@@ -84,9 +67,21 @@ export default async function PoolPage({
   const 别线ids = [...平.filter(是别线), ...d.行.filter((r) => r.子?.every(是别线))].map((r) => r.id);
   // 持有上限开着（且我不是不限）才在页头写「我手上 N / 上限 M」，领取按钮到上限时灰着写原因（交互规则 A、C）
   const 上限 = 持有上限of(规则, me.id);
+  // 分配选人框（P-界面-43）：每位候选按部门分组、写当前持有 / 上限，满了置灰。持有同 持有数 的口径；上限没开 / 不限的不写（只读查询）
+  const 候选持有 = 能分配 && users.length && 规则.公海.持有上限开 ? await 各人持有数(prisma, users.map((u) => u.id)) : {};
+  const 候选信息 = Object.fromEntries(users.map((u) => {
+    const 部门 = 权限org?.成员.get(u.id)?.deptId;
+    const 限 = 持有上限of(规则, u.id);
+    const 部 = 部门 ? 权限org?.部门.get(部门) : undefined;
+    return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限 }];
+  }));
+  // 项目行直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白；公海里的项目照样过原负责人回避）
+  const 链 = await 项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])));
+  const 带去 = <T extends { 种: string; projectId: string | null }>(r: T): T => (r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r);
   return (
     <PoolView
       {...d}
+      行={d.行.map((r) => (r.子 ? { ...r, 子: r.子.map(带去) } : 带去(r)))}
       pageSize={pageSize}
       filters={筛}
       三态开={规则.三态.开}
@@ -96,9 +91,14 @@ export default async function PoolPage({
       能分配={能分配}
       别线ids={别线ids}
       users={users}
+      候选信息={候选信息}
+      无效原因选项={无效原因选项}
+      // 行内领客户时列「会一起转走的项目」，和客户详情页领取前同一份数（服务端动作当参数递，界面测试不用桩）
+      转走预览={转走项目预览of}
       持有={上限 === null ? null : { 有, 上限 }}
-      // 只读管理员（B2-1）、没设业务角色的（11-03 D3-7 ④）：领取都不摆
-      只读={!能新建和领取(me, 权限org)}
+      // 只读管理员（B2-1）、没设业务角色的（11-03 D3-7 ④）、角色不领公海的（市管、渠运、项目组员、只看某人的）：领取都不摆，
+      // 和服务端 领取 同一把尺（能领公海，审查 29A）；能分配的（总管理、销管）都能领，批量分配不受影响
+      只读={!能领公海(me, 权限org)}
     />
   );
 }

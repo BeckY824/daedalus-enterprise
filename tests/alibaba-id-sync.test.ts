@@ -40,6 +40,8 @@ function 拷库(名: string): string {
 function 拆成老库(f: string) {
   const d = new DatabaseSync(f);
   d.exec('DROP INDEX IF EXISTS "CustomerExtra_alibabaIdKey_idx"');
+  // 三字索引（迁移 141）的触发器也引用着这一列：老库本来也没有它
+  d.exec('DROP TRIGGER IF EXISTS "CustomerExtraSearch_ai"; DROP TRIGGER IF EXISTS "CustomerExtraSearch_au"; DROP TRIGGER IF EXISTS "CustomerExtraSearch_ad"; DROP TABLE IF EXISTS "CustomerExtraSearch"');
   d.exec('ALTER TABLE "CustomerExtra" DROP COLUMN "alibabaId"');
   d.close();
 }
@@ -58,7 +60,7 @@ function 跑迁移(f: string) {
 }
 
 async function 开(f: string): Promise<PrismaClient> {
-  const db = new PrismaClient({ datasourceUrl: `file:${f}?connection_limit=1` });
+  const db = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${f}?connection_limit=1` });
   开着.push(db);
   await db.$queryRawUnsafe("PRAGMA journal_mode = WAL");
   for (const t of ["AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead"]) {
@@ -155,7 +157,7 @@ it("新 → 旧 → 升级：老版本收到带阿里 ID 的档案不报错、�
   await 旧.$disconnect();
   跑迁移(旧库);
   跑迁移(旧库);
-  const 升级后 = new PrismaClient({ datasourceUrl: `file:${旧库}?connection_limit=1` });
+  const 升级后 = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${旧库}?connection_limit=1` });
   开着.push(升级后);
   await 装触发器(升级后);
   expect(await 列们(升级后)).toContain("alibabaId");

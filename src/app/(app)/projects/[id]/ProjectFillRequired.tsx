@@ -1,29 +1,33 @@
 "use client";
 
+import { 空显 } from "@/lib/empty-value";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Checkbox, Input, InputNumber, Select, Space, Tag } from "antd";
+import { Alert, Button, Checkbox, Input, Select, Space, Tag } from "antd";
 import DatePicker from "@/components/BusinessDatePicker";
 import ChannelPicker from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
 import { 币种选项 } from "@/lib/currency";
-import { 金额格式 } from "@/lib/money-input";
+import AmountInput from "@/components/AmountInput";
 import { dayjs } from "@/lib/utils";
 import { 企业客户级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
-import { 必填叫法, type 必填项 } from "@/lib/project/required";
+import { 必填叫法, 去掉宽的, type 必填项 } from "@/lib/project/required";
 import { 项目名上限 } from "@/lib/project/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
-import { 合同状态们, 痛点标注上限 } from "@/lib/project/proj-fields";
+import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限 } from "@/lib/project/proj-fields";
 import type { 钱格值 } from "@/lib/project/inline-edit";
 import {
-  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 存完怎么走, 按目录排,
+  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 存完怎么走, 按目录排, 要带出单号,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
 import { 编辑项目, 改项目画像Action, 勾项目交付 } from "../actions";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
+import { useFormDraft } from "@/components/FormDraft";
+import { 少动, 滚法 } from "@/lib/reduced-motion";
 
 const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
@@ -40,11 +44,47 @@ export function 定位到模块(id: string) {
   }, 60);
 }
 
+/** 附件类必填落在「项目附件」的哪一格（F-042）：值 = 格上的 data-att-cell（ProjectExtras.tsx 附件格们） */
+export const 附件必填格: Partial<Record<string, string>> = { 项目方案: "方案", 合同附件: "合同", 验收报告: "验收报告" };
+
+/**
+ * 滚到「项目附件」里那一格并亮一圈（F-042，借提醒点进来那一圈 rec-ring，只动阴影不动尺寸）：卡收着先展开、等卡身长出来再滚；
+ * 开了「减弱动态」直接跳过去不滑。这页上没有那一格（看不到附件、不在项目页）= false，外面照原来的走
+ */
+/** 连点保护：上一次高亮的摘除定时器、卡正在展开 */
+let 亮计时 = 0;
+let 正在展开 = false;
+export function 定位到附件格(项: string): boolean {
+  const 格名 = 附件必填格[项];
+  const 壳 = document.getElementById("project-attachments-fold");
+  const 找 = () => (格名 && 壳 ? 壳.querySelector<HTMLElement>(`[data-att-cell="${格名}"]`) : null);
+  if (!壳 || !找()) return false;
+  // 等框关掉（解除滚动锁）再滚，同 定位到模块
+  window.setTimeout(() => {
+    // 卡收着时 60ms 内连点两下：第二下别再点一次展开钮（会把卡又收回去）
+    const 收着 = 壳.classList.contains("is-closed") && !正在展开;
+    if (收着) { 正在展开 = true; window.setTimeout(() => (正在展开 = false), 400); }
+    if (收着) 壳.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click();
+    window.setTimeout(() => {
+      const 格 = 找();
+      if (!格) return;
+      格.scrollIntoView({ block: "center", behavior: 滚法() });
+      // 连点两下也要重新亮：先摘掉、强制重排再挂上
+      格.classList.remove("rec-tl-item-flash");
+      void 格.offsetWidth;
+      格.classList.add("rec-tl-item-flash");
+      window.clearTimeout(亮计时);
+      亮计时 = window.setTimeout(() => 格.classList.remove("rec-tl-item-flash"), 1600);
+    }, (收着 || 正在展开) && !少动() ? 320 : 0);
+  }, 60);
+  return true;
+}
+
 /**
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -59,12 +99,14 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   忙: boolean;
   on完成: () => void;
   on关: () => void;
-  on去: (去: 窗外去处) => void;
+  /** 项 = 点的是哪一项（附件类的落到那一格，F-042） */
+  on去: (去: 窗外去处, 项?: 必填项) => void;
   /** 关了框再回来（去记沟通、传附件）草稿还在：放在 ProjectDetail 上，按项目分开 */
   读草稿: () => 草稿们 | undefined;
   留草稿: (草稿: 草稿们) => void;
+  /** 不在项目页里用（看板拖动的就地补填）：存完怎么拿到新的 p。不给就 router.refresh */
+  刷新?: () => Promise<void>;
 }) {
-  const { message } = App.useApp();
   const router = useRouter();
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
   const [已存, set已存] = useState<string[]>([]);
@@ -74,13 +116,12 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const [刷新中, 开始刷新] = useTransition();
   /** 防连点；存完等页面刷新好（拿到新的还差）才推 */
   const 锁 = useRef(false);
-  const 刷完要 = useRef<"推" | "强推" | null>(null);
-
+  const 刷完要 = useRef(false);
   const 缺 = useMemo(() => {
     const 配的 = p.必填?.还差 ?? [];
-    return [...配的, ...((交付还差 ?? []) as 必填项[]).filter((k) => !配的.includes(k))];
+    // 同一列宽严两项都缺（老配置两项一起配了）：只留判得严的那一行，不然一列摆两个下拉、后存的那行把值改回去
+    return 去掉宽的([...配的, ...((交付还差 ?? []) as 必填项[]).filter((k) => !配的.includes(k))]);
   }, [p.必填?.还差, 交付还差]);
-  const 只能靠填齐 = !!p.必填?.只能靠填齐 || !!交付还差?.length;
   const 环: 窗里环境 = {
     能就地改,
     改不了话,
@@ -88,14 +129,37 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     渠道数: p.渠道们?.length,
     有所在地: !!p.所在地,
     有画像: !!p.画像,
+    有标签: !!p.项目标签?.选项.length,
+    有物流: !!p.备货物流?.物流状态.选项.length,
+    已签收: p.备货物流?.已签收,
     联系人数: 联系人们.length,
   };
   const 值 = (k: 必填项): 草稿值 | undefined => (k in 草稿 ? 草稿[k] : 初始草稿(k, p));
+  /*
+    关了框再回来靠 ProjectDetail 内存里那份（读草稿 / 留草稿）；刷新、发版后内存没了，打过的字靠本机草稿带回（复盘第 1 类）。
+    只存文字格（成交需求、痛点这类打的字）：下拉、金额、地址这些结构值隔几天再带回不稳，重选一下
+  */
+  const 字们: Record<string, string> = {};
+  for (const k of 缺) {
+    const x = 值(k as 必填项);
+    if (typeof x === "string") 字们[k] = x;
+  }
+  const 稿 = useFormDraft({
+    键: `完成节点:${p.id}`,
+    值: 字们,
+    带回: (v) => set草稿((o) => {
+      const 新: 草稿们 = { ...o, ...(Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === "string")) as 草稿们) };
+      留草稿(新);
+      return 新;
+    }),
+  });
   // 存上的那几行留着打「已存上」，不然部分失败时人看不出哪些成了
-  const 行们 = 按目录排([...缺, ...已存]);
+  const 配的行 = 按目录排([...缺, ...已存]);
+  // 节点只配了物流状态、没配物流单号：选了「运输中」而项目上单号空着，服务端会拒存——把单号格带出来一起填（审查 11-25）
+  const 带出单号 = 要带出单号(配的行, 环, 值, p, 已存);
+  const 行们 = 带出单号 ? 按目录排([...配的行, "物流单号"]) : 配的行;
   const 态 = 算窗口状态(行们, 环, 值, 已存, 能推进);
   const 占着 = 忙 || 存着 || 刷新中;
-  const 能老板推 = 能推进 && !只能靠填齐;
   const 有格子 = 态.待存.length + 态.没填好.length > 0;
 
   const 改 = (k: 必填项, v: 草稿值) => {
@@ -108,22 +172,21 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   // 存完的下一步要等页面刷新好再走：on完成 用的是最新的节点，尾款、验收刚勾上的也算数
   useEffect(() => {
     if (刷新中 || !刷完要.current) return;
-    const 要 = 刷完要.current;
-    刷完要.current = null;
-    if (要 === "推" && 缺.length) {
+    刷完要.current = false;
+    if (缺.length) {
       // 服务端读回来还差（比如别人同时改了）：说清楚留在框里，刚存的要是还差也能重填
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 这一步只能等 router.refresh 的过渡结束，且 刷完要 只触发一次
       set已存((x) => x.filter((k) => !缺.includes(k as 必填项)));
       set话(`已保存，但系统里还差：${缺.map(必填叫法).join("、")}`);
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 这一步只能等 router.refresh 的过渡结束，且 刷完要 只触发一次
     if (!能推进) return set话(完成不了 ?? "现在不能完成这个节点");
     on完成();
   }, [刷新中, 缺, 能推进, 完成不了, on完成]);
 
   const 走 = async (想: 想怎么走) => {
     if (锁.current) return;
-    if (!态.待存.length) return 想 === "强推" ? on完成() : undefined;
+    if (!态.待存.length) return;
     锁.current = true;
     set存着(true);
     set话(null);
@@ -141,20 +204,24 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     set草稿(留);
     set已存((x) => [...x, ...果.已存]);
     set失败(果.失败);
-    if (果.自动推到.length) message.success(`必填齐了，自动推进到 ${果.自动推到.join(" → ")}`);
+    // 自动推进写在框里那行（role=status），不弹顶部提示；关窗的话推进后的进程就在页面上
+    const 推到话 = 果.自动推到.length ? `必填齐了，自动推进到 ${果.自动推到.join(" → ")}` : "";
     const 接着 = 存完怎么走(果, 想);
     const 失败几项 = Object.keys(果.失败).length;
-    if (失败几项) set话(`${失败几项} 项没存上，看对应那一格的原因；其它的已存好，填的内容都在`);
-    else if (接着 === "留窗") set话("已保存，剩下的填好再完成节点");
+    if (失败几项) set话([`${失败几项} 项没存上，看对应那一格的原因；其它的已存好，填的内容都在`, 推到话].filter(Boolean).join("；"));
+    else if (接着 === "留窗") set话([推到话 || "已保存", "剩下的填好再完成节点"].join("，"));
+    else if (推到话) set话(推到话);
     锁.current = false;
     set存着(false);
     if (接着 === "关窗" && !失败几项) {
+      稿.存好了();
       on关();
-      router.refresh();
+      if (刷新) void 刷新();
+      else router.refresh();
       return;
     }
-    if (接着 === "推" || 接着 === "强推") 刷完要.current = 接着;
-    开始刷新(() => router.refresh());
+    if (接着 === "推") 刷完要.current = true;
+    开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
   };
 
   /** 下拉、文本、数字、日期…和项目卡 / 编辑项目框里同一套控件 */
@@ -168,7 +235,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         return (
           <Space.Compact style={满宽}>
             <Select aria-label={`${名}币种`} style={{ width: 140, flexShrink: 0 }} options={币种选项()} showSearch optionFilterProp="label" value={钱.币} onChange={(币: string) => 改(k, { ...钱, 币 })} />
-            <InputNumber<number> aria-label={名} style={满宽} min={0} formatter={金额格式} value={钱.数} onChange={(数) => 改(k, { ...钱, 数 })} />
+            <AmountInput aria-label={名} style={满宽} min={0} currency={钱.币} value={钱.数} onChange={(数) => 改(k, { ...钱, 数 })} />
           </Space.Compact>
         );
       }
@@ -182,10 +249,18 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         return <DatePicker aria-label={名} style={满宽} placeholder="选一天" value={字 ? dayjs(字) : null} onChange={(d) => 改(k, d ? d.format("YYYY-MM-DD") : null)} />;
       case "级别":
         return <Select aria-label={名} style={满宽} allowClear placeholder="选级别" value={字 || undefined} options={企业客户级别.map((x) => ({ value: x, label: 企业级别说明[x] }))} onChange={(x?: string) => 改(k, x ?? null)} />;
+      case "标签":
+        return <Select aria-label={名} style={满宽} allowClear placeholder={未选占位} value={字 || undefined} options={[不填项, ...(p.项目标签?.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
+      case "备货":
+        return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...备货状态们.map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
+      case "物流":
+        return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.物流状态.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
+      case "单号":
+        return <Input aria-label={名} maxLength={物流单号上限} placeholder="几个单号用逗号隔开" value={字} onChange={(e) => 改(k, e.target.value)} />;
       case "合同状态":
         return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...合同状态们.map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "联系人":
-        return <Select aria-label={名} style={满宽} allowClear placeholder="选联系人" value={字 || undefined} options={联系人们.map((c) => ({ value: c.id, label: c.position ? `${c.name} · ${c.position}` : c.name }))} onChange={(x?: string) => 改(k, x ?? null)} />;
+        return <Select aria-label={名} style={满宽} allowClear placeholder="选联系人" value={字 || undefined} options={联系人们.map((c) => ({ value: c.id, label: c.position ? `${空显(c.name)} · ${c.position}` : 空显(c.name) }))} onChange={(x?: string) => 改(k, x ?? null)} />;
       case "渠道":
         return <ChannelPicker aria-label={名} style={满宽} channels={p.渠道们 ?? []} value={字 || null} onChange={(x) => 改(k, x)} allowClear placeholder="选渠道" />;
       case "地址":
@@ -214,9 +289,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     return (
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0 }}>
         <span style={{ ...灰字, flex: "1 1 200px", minWidth: 0 }}>{原因}</span>
-        {去 === "客户" && 能去 && p.customer && <Link href={`/customers/${p.customer.id}${客户格[项] ? `#field-${客户格[项]}` : ""}`}>{去处按钮.客户}</Link>}
+        {去 === "客户" && 能去 && p.customer && <Link href={`/customers/${p.customer.id}${客户格[项] ? `#field-${客户格[项]}` : ""}`}>{去处按钮.客户}<LinkPending /></Link>}
         {去 && 去 !== "客户" && 能去 && (首个去处.get(去) === 项
-          ? <Button size="small" disabled={占着} onClick={() => on去(去)}>{去处按钮[去]}</Button>
+          ? <Button size="small" disabled={占着} onClick={() => on去(去, 项)}>{去处按钮[去]}</Button>
           : <span style={灰字}>点上面的「{去处按钮[去]}」一起补</span>)}
       </div>
     );
@@ -224,15 +299,16 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
 
   // 灰按钮要写为什么
   const 灰着话 = !缺.length || !能推进 || 态.能一键完成 ? null
-    : 态.窗外们.length ? `${态.窗外们.map(必填叫法).join("、")} 这里填不了，处理完才能完成节点${能老板推 ? "，或点「仍要推进」" : ""}`
+    : 态.窗外们.length ? `${态.窗外们.map(必填叫法).join("、")} 这里填不了，处理完才能完成节点`
     : 态.没填好.length ? `还没填好：${态.没填好.map(必填叫法).join("、")}`
     : null;
 
   return (
     <div className="proj-modal-sec">
+      {稿.提示}
       <div><span className="proj-where-label">现在在</span> {现在在}</div>
       {缺.length ? (
-        <Alert type="warning" showIcon message={只能靠填齐 ? "还差这些必填，补齐了才能完成这个节点" : "还差这些必填（你是总管理 / 销售管理，可以先推）"} />
+        <Alert type="warning" showIcon message="还差这些必填，补齐了才能完成这个节点" />
       ) : (
         <Alert type="success" showIcon message={p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"} />
       )}
@@ -247,15 +323,16 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
             const 类 = 归类(k, 环);
             const 存上了 = 已存.includes(k);
             const 项 = k as 必填项;
-            const 问题 = 类.类 === "填" && !存上了 && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项)) : null;
+            const 问题 = 类.类 === "填" && !存上了 && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项), 环) : null;
             const 现值话 = 类.类 === "填" && !存上了 ? 现值不算的话(项, p) : null;
             return (
-              <li key={k} data-required={k} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+              <li key={k} data-required={k} tabIndex={-1} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                 <div style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
                   {必填叫法(k)}
                   {存上了 && <Tag color="success" style={{ marginInlineStart: 8 }}>已存上</Tag>}
                 </div>
                 {!存上了 && (类.类 === "填" ? 控件(项, 类.法) : 窗外行(项, 类.去, 类.原因))}
+                {带出单号 && k === "物流单号" && !存上了 && <div style={灰字} data-brought-out="">物流状态选了「运输中」，物流单号要一起填上才存得了</div>}
                 {现值话 && <div style={灰字}>{现值话}</div>}
                 {问题 && <div style={灰字}>{问题}</div>}
                 {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}</div>}
@@ -278,9 +355,6 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         )}
         {!!缺.length && !态.能一键完成 && 态.待存.length > 0 && (
           <Button disabled={占着} onClick={() => 走("只存")}>先保存已填的</Button>
-        )}
-        {!!缺.length && 能老板推 && (
-          <Button type={有格子 ? "default" : "primary"} disabled={占着} onClick={() => 走("强推")}>仍要推进</Button>
         )}
         {!缺.length && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
         <Button onClick={on关}>取消</Button>

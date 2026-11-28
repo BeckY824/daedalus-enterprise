@@ -14,28 +14,31 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "customer-ui-v2", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/follow-method-actions$/, "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)useTransferConfirm$/, "export const useTransferConfirm=()=>({先问转走的项目:async()=>true});");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectModal|ContactLinks|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectEntry|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
+  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
   stub(/research\/ResearchEntry$/, "export const useResearchEntry=()=>false;");
   stub(/research\/actions$/, "export const 最近背调=async()=>null,背调价目=async()=>({可用:false,原因:'桩'});");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
-  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({问怎么拿掉(){}});");
+  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true}),patchCustomer=async()=>({ok:true});");
-  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false});");
-  stub(/projects\/actions$/, "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});");
+  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true}),patchCustomer=async()=>({ok:true});");
+  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
   stub(/^\.\/actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -80,6 +83,8 @@ it("1024 / 1280 / 1366：左栏 ≥ 320；联系人姓名、电话可见、不�
     try {
       expect(await page.locator(".rec-page.ui-v2").count(), `${w}`).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${w}`).toBeLessThanOrEqual(0);
+      // D3 起左栏先摊开前 3 位、其余收在「展开其余 N 位」后面：先全摊开再量
+      if (await page.locator('.rec-contact-rest-btn[aria-expanded="false"]').count()) await page.locator('.rec-contact-rest-btn[aria-expanded="false"]').click();
       const 量 = await page.evaluate(() => {
         const 框 = (e: Element) => { const r = e.getBoundingClientRect(); return { 宽: r.width, 右: r.right, 左: r.left, sw: (e as HTMLElement).scrollWidth, cw: (e as HTMLElement).clientWidth }; };
         const 左栏 = document.querySelector(".rec > .rec-rail")!;
@@ -95,8 +100,8 @@ it("1024 / 1280 / 1366：左栏 ≥ 320；联系人姓名、电话可见、不�
       expect(量.左栏.宽, `${w} 左栏`).toBeGreaterThanOrEqual(320);
       expect(量.人.length, `${w}`).toBe(6);
       for (const [i, p] of 量.人.entries()) {
-        // 姓名：独占一行、看得见、不出卡；普通长度（联系人1…5）不截
-        expect(p.名.宽, `${w} 联系人${i} 姓名宽`).toBeGreaterThan(200);
+        // 姓名：D3 方案 A 起和头像、关键、右端编辑 /「⋯」同一行；看得见、不出卡；普通长度（联系人1…5）不截，超长的那位至少露 140
+        if (!i) expect(p.名.宽, `${w} 联系人${i} 姓名宽`).toBeGreaterThan(140);
         if (i) expect(p.名.sw, `${w} 联系人${i} 姓名被截`).toBeLessThanOrEqual(p.名.cw + 1);
         expect(p.名.右, `${w} 联系人${i} 姓名出卡`).toBeLessThanOrEqual(p.卡.右 + 1);
         // 电话：看得见、整串放得下（+86 138-0013-8000 不打省略号）、不出卡
@@ -126,14 +131,15 @@ it("1024 / 1366：备注上下排、一行至少 12 个字宽；超过 4 行收�
       const 一行 = await 值.evaluate(e => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize));
       expect(一行, `${w} 一行几个字`).toBeGreaterThanOrEqual(12);
       const 收着高 = await 值.evaluate(e => e.getBoundingClientRect().height);
-      expect(收着高, `${w} 收着最多 4 行`).toBeLessThanOrEqual(4 * 22 + 1);
+      // 卡片改进（11-23）：字段值行高 24
+      expect(收着高, `${w} 收着最多 4 行`).toBeLessThanOrEqual(4 * 24 + 1);
       const 展开 = 格.getByRole("button", { name: "展开" });
       expect(await 展开.count(), `${w}`).toBe(1);
       await 展开.click();
       expect(await 格.locator("textarea").count(), `${w} 点展开不进编辑`).toBe(0);
       expect(await 值.evaluate(e => e.getBoundingClientRect().height), `${w}`).toBeGreaterThan(收着高 + 22);
       await 格.getByRole("button", { name: "收起" }).click();
-      expect(await 值.evaluate(e => e.getBoundingClientRect().height), `${w}`).toBeLessThanOrEqual(4 * 22 + 1);
+      expect(await 值.evaluate(e => e.getBoundingClientRect().height), `${w}`).toBeLessThanOrEqual(4 * 24 + 1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

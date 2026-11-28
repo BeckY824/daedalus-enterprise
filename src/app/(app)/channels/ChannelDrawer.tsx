@@ -2,25 +2,28 @@
 
 /**
  * 渠道详情抽屉（2026-10-29 渠道改版）：上面是渠道的资料和那一排统计，下面是投入记录。
- * 投入一笔一行，只有老板、总管理员、市场管理能录、能删（10-29 P16，channel-stats.ts 的 能录投入），别人只看；
+ * 投入一笔一行，只有系统管理员、市场管理能录、能删（10-29 P16、11-19，channel-stats.ts 的 能录投入），别人只看；
  * 录完 / 删完刷新页面，列表上的「当前投入」「投入产出比」跟着变。
  * 右上「编辑」只给能管渠道的人（10-30 B1，channel-stats.ts 的 能管渠道）：不给 onEdit 就不摆。
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Descriptions, Drawer, Empty, Form, Input, InputNumber, Popconfirm, Skeleton, Space, Tag } from "antd";
+import { Button, Descriptions, Drawer, Form, Input, Skeleton, Space, Tag, Tooltip } from "antd";
+import AmountInput, { 金额框挡住话, 金额认不出 } from "@/components/AmountInput";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
 import DatePicker from "@/components/BusinessDatePicker";
 import CurrencySelect from "@/components/CurrencySelect";
 import { UserCell } from "@/components/ui";
+import InlineConfirm from "@/components/InlineConfirm";
+import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
 import { isFormValidationError } from "@/lib/form-validation";
 import { dayjs, fmtDate } from "@/lib/utils";
 import Link from "next/link";
-import { 拆来源, 数字链接, 名单段, type 名单键, type 渠道统计, type 产出比分布, type 转化 } from "@/lib/enterprise/channel-stats";
-import { 子渠道名 } from "@/lib/enterprise/channel-main-core";
+import { 拆来源, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, type 名单键, type 名单时段, type 渠道统计, type 产出比分布, type 转化 } from "@/lib/enterprise/channel-stats";
+import { 子渠道名, 渠道启用, 渠道状态文字 } from "@/lib/enterprise/channel-main-core";
 import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
@@ -28,13 +31,25 @@ import { RosterNote } from "./RosterNote";
 
 const 投入备注上限 = 200;
 const 无 = <span className="muted">—</span>;
+/**
+ * 空值写「—」，原因用 Tooltip（悬停、触屏点按都出，规范「空值」「悬停 / 长按」），不只靠 title；
+ * 触发用 hover + focus 不用 click（触屏按下 pointerenter 延时开、抬起后 click 又关，闪一下就没）
+ */
+const 空因 = (因: string | null | undefined) => (因 ? (
+  <Tooltip title={因} trigger={["hover", "focus"]}>
+    <span className="muted chan-empty-tip" tabIndex={0} aria-label={`— ${因}`}>—</span>
+  </Tooltip>
+) : 无);
 
 /**
  * 同名分布：同一个渠道名称下各来源的产出比平均值 / 最高值 / 最低值（列表那三列算好的，传进来跟着「投入产出比」摆）；
  * undefined = 开关关着不摆，null = 开着但一个来源都算不了
  */
-export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 = false, onClose, onEdit }: {
+export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 = false, 时段, 时段名, onClose, onEdit }: {
   row: 渠道行;
+  /** 列表统计跟看板时间段（2D）：row.统计 已是这一档的；数字点进去带同一段创建时间，统计标题写明哪一段。全部 = 不给 */
+  时段?: 名单时段;
+  时段名?: string | null;
   /** 从列表行上「录投入」打开：一开就展开录入表单（不能录的照旧不摆，见 能录） */
   先录?: boolean;
   同名分布?: ReturnType<typeof 产出比分布>;
@@ -44,15 +59,18 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   onEdit?: () => void;
 }) {
   const router = useRouter();
-  const { message } = App.useApp();
   const b = useBusiness();
+  // 设计语言 C-A1 C5：三块卡头统一（动作在卡头右侧 ghost）、字段行无冒号定宽、空值一律「—」原因进悬停、投入空态句
   const [投入, set投入] = useState<投入行[] | null>(null);
   const [能录, set能录] = useState(false);
   const [不能录因, set不能录因] = useState<string | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [录, set录] = useState(先录);
-  const [忙, set忙] = useState(false);
   const [form] = Form.useForm();
+  // 金额框按选的币种核字里写的记号（「5000元」配美元说对不上）
+  const 录币种 = Form.useWatch("currency", form) as string | undefined;
+  // 金额框里敲的原文：认不出挡住时配选的币种说清是认不出还是币种对不上（审查 11-20 第二轮）
+  const 金额原文 = useRef<string | null>(null);
   const s: 渠道统计 | undefined = row.统计;
 
   const 读 = useCallback(async () => {
@@ -88,37 +106,46 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     };
   }, [row.id]);
 
+  /**
+   * ch.invest：保存的成败都在按钮里（SaveButton 转圈 → ✓ / 没保存上 + 原因），不弹顶部提示。
+   * 成了先把新记录拉回来（滑进列表），✓ 放完再收表单。
+   */
   async function 存() {
-    if (忙) return;
-    set忙(true);
+    let v;
     try {
-      const v = await form.validateFields();
-      const res = await addChannelInvest({
-        channelId: row.id,
-        amount: Number(v.amount),
-        currency: v.currency ?? b.currency,
-        date: (v.date as Dayjs).format("YYYY-MM-DD"),
-        remark: v.remark ?? null,
-      });
-      if (!res.ok) return void message.error(res.error);
-      message.success("投入已记下");
-      form.resetFields();
-      set录(false);
-      await 读();
-      router.refresh();
+      v = await form.validateFields();
     } catch (e) {
-      if (!isFormValidationError(e)) message.error("保存失败，请刷新确认结果后重试");
-    } finally {
-      set忙(false);
+      if (isFormValidationError(e)) {
+        // 金额框敲了认不出的字：按钮上说为什么（认不出 / 币种记号对不上），不笼统说「要先填好」（审查 11-20 第二轮）
+        if (金额认不出(form.getFieldValue("amount"))) return { ok: false, error: 金额框挡住话(金额原文.current, form.getFieldValue("currency")) };
+        return { ok: false, error: "金额和日期要先填好" };
+      }
+      throw e;
     }
-  }
-
-  async function 删(id: string) {
-    const res = await deleteChannelInvest(id);
-    if (!res.ok) return void message.error(res.error);
-    message.success("已删除");
+    const res = await addChannelInvest({
+      channelId: row.id,
+      amount: Number(v.amount),
+      currency: v.currency ?? b.currency,
+      date: (v.date as Dayjs).format("YYYY-MM-DD"),
+      remark: v.remark ?? null,
+    });
+    if (!res.ok) return res;
     await 读();
     router.refresh();
+    return { ok: true };
+  }
+
+  /** ch.delinv：垃圾桶就地确认；删成了这一行从列表里拿掉（下面的补上），不弹提示；没删成原因写在列表上方 */
+  async function 删(id: string) {
+    const res = await deleteChannelInvest(id);
+    if (!res.ok) {
+      set错(res.error);
+      return res;
+    }
+    set错(null);
+    set投入((xs) => (xs ? xs.filter((x) => x.id !== id) : xs));
+    router.refresh();
+    return { ok: true };
   }
 
   /** 转化率：分母 0 是「—」，有数的后面带上几个里几个 */
@@ -130,14 +157,20 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
    */
   const 数 = (st: 渠道统计 | undefined, 键: 名单键) => {
     const n = st?.[键] ?? 0;
-    if (!st?.名单 || n === 0) return n;
+    // 有效线索按线索验证的判定数（同看板「有效线索」），项目列表筛不出来：只给数
+    if (!st?.名单 || n === 0 || 不点开键.includes(键)) return n;
     const 名单 = st.名单[键];
+    // 选了时间段的商机、订单按到达时间数（同看板）：点开不带时间段、看全部时间的，不出差额说明
+    if (时段 && 到达口径键.includes(键)) {
+      const 阶 = 键 === "关联商机" ? "商机" : "订单";
+      return <Link href={数字链接(row.id, 键, 名单)} className="chan-num" title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}>{n}</Link>;
+    }
     // 项目列表里一条没有、全在公海的：数字直接去公海页的渠道名单，不先落到空的项目列表
     const 去公海 = 名单.列表 === 0 && 名单.公海 > 0;
     return (
       <span>
-        <Link href={数字链接(row.id, 键, 名单)} className="chan-num" title={去公海 ? `这 ${n} 条都在公海，到公海页看` : `在项目列表里看这 ${n} 条，能按创建时间、负责人再筛`}>{n}</Link>
-        {名单段(n, 名单) && <span className="muted chan-num-note"><RosterNote 总数={n} 名单={名单} channelId={row.id} 键={键} /></span>}
+        <Link href={数字链接(row.id, 键, 名单, 时段)} className="chan-num" title={去公海 ? `这 ${n} 条都在公海，到公海页看` : `在项目列表里看这 ${n} 条，能按创建时间、负责人再筛`}>{n}</Link>
+        {名单段(n, 名单) && <span className="muted chan-num-note"><RosterNote 总数={n} 名单={名单} channelId={row.id} 键={键} 时段={时段} /></span>}
       </span>
     );
   };
@@ -147,17 +180,20 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     <Drawer
       open
       onClose={onClose}
-      title={<span className="chan-full" title={row.name}><span>{row.name}</span>{!row.active && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}</span>}
+      title={<span className="chan-full" title={row.name}><span>{row.name}</span>{!渠道启用(row) && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}</span>}
       styles={{ wrapper: { width: "min(560px, 100vw)" } }}
-      extra={onEdit && <Button size="small" icon={<EditOutlined />} onClick={onEdit}>编辑</Button>}
       destroyOnHidden
     >
       {/* U-渠道-01（10-31 会议）：基本信息、统计、投入记录各成一块，块里单列排，不分两栏 */}
       <section className="chan-block" aria-label="基本信息">
-      <div className="section-title">基本信息</div>
+      <div className="section-title chan-block-h">
+        <span>基本信息</span>
+        {onEdit && <Button size="small" type="text" icon={<EditOutlined />} onClick={onEdit}>编辑</Button>}
+      </div>
       <Descriptions
         className="chan-desc"
         size="small"
+        colon={false}
         column={1}
         items={[
           { key: "attr", label: "渠道属性", children: row.attr ?? 无 },
@@ -172,7 +208,8 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                 { key: "platform", label: "渠道名称", children: row.platform ?? 无 },
                 { key: "source", label: "来源", children: row.platform ? 拆来源(row.name, row.platform) : 无 },
               ]),
-          { key: "active", label: "渠道状态", children: row.active ? "启用" : "停用" },
+          // 主渠道停了：下面的子渠道一起算停用（P-渠道-13），写明是主渠道停的
+          { key: "active", label: "渠道状态", children: 渠道状态文字(row) },
           { key: "createdAt", label: "创建日期", children: fmtDate(row.createdAt) },
           { key: "endDate", label: "结束日期", children: row.endDate ? fmtDate(row.endDate) : 无 },
           { key: "days", label: "累计运营天数", children: `${s?.累计运营天数 ?? 0} 天` },
@@ -185,20 +222,22 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       </section>
 
       <section className="chan-block" aria-label="统计">
-      <div className="section-title">统计</div>
+      <div className="section-title chan-block-h"><span>统计 · {时段名 ?? "全部时间"}</span></div>
       <Descriptions
         className="chan-desc"
         size="small"
+        colon={false}
         column={1}
         items={[
+          // 关联线索 = 在线索阶段、没流失的；有效线索同看板，一条都没判过写「—」（客户 11-18 第 10 题 A）
           { key: "线索", label: "关联线索", children: 数(s, "关联线索") },
-          { key: "有效", label: "有效线索", children: 数(s, "有效线索") },
+          { key: "有效", label: "有效线索", children: 有效线索显示(s) ?? <span className="muted" title="这批线索销售还没在线索验证里判过">—</span> },
           { key: "商机", label: "关联商机", children: 数(s, "关联商机") },
           { key: "订单", label: "关联订单", children: 数(s, "关联订单") },
           { key: "项目", label: "关联项目", children: 数(s, "关联项目") },
           { key: "线索转商机", label: "线索→商机", children: 转(s?.线索转商机) },
           { key: "商机转订单", label: "商机→订单", children: 转(s?.商机转订单) },
-          { key: "比", label: "投入产出比", children: s?.产出比 ?? <span className="muted" title={s?.产出比说明 ?? undefined}>{s?.产出比说明 ?? "—"}</span> },
+          { key: "比", label: "投入产出比", children: s?.产出比 ?? 空因(s?.产出比说明) },
           ...(同名分布 !== undefined
             ? [{
                 key: "分布",
@@ -210,22 +249,23 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                     <span className="muted">（「{row.platform ?? row.name}」下 {同名分布.个数} 个来源能算）</span>
                   </span>
                 ) : (
-                  <span className="muted">「{row.platform ?? row.name}」下的来源都还算不了产出比</span>
+                  空因(`「${row.platform ?? row.name}」下的来源都还算不了产出比`)
                 ),
               }]
             : []),
-          { key: "成交", label: "累计成交", span: "filled", children: 钱(s?.累计成交) },
-          { key: "投入", label: "当前投入", span: "filled", children: 钱(s?.当前投入) },
+          // 没数的「—」和别的空值一个色（--empty-fg，D02），不用墨色
+          { key: "成交", label: "累计成交", span: "filled", children: !s?.累计成交?.length ? 无 : 钱(s?.累计成交) },
+          { key: "投入", label: "当前投入", span: "filled", children: !s?.当前投入?.length ? 无 : 钱(s?.当前投入) },
         ]}
       />
       </section>
 
       <section className="chan-block" aria-label="投入记录">
 
-      <div className="section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span>投入记录</span>
+      <div className="section-title chan-block-h">
+        <span>投入记录{投入 && 投入.length > 0 && <span className="chan-count">（{投入.length}）</span>}</span>
         {能录 && !录 && (
-          <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => set录(true)}>
+          <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => set录(true)}>
             录一笔投入
           </Button>
         )}
@@ -237,6 +277,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
         <Form
           form={form}
           layout="vertical"
+          className="chan-invest-form"
           style={{ margin: "8px 0 16px" }}
           initialValues={{ currency: b.currency, date: dayjs() }}
         >
@@ -247,9 +288,17 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <Form.Item
               name="amount"
               noStyle
-              rules={[{ required: true, message: "请填写金额" }, { type: "number", min: 0.01, message: "金额要大于 0" }]}
+              // 认不出时只出一句（金额认不出 和「金额要大于 0」不同时报）
+              validateFirst
+              // 改了币种重核一遍：「对不上」那句里的币种名跟着变
+              dependencies={["currency"]}
+              rules={[
+                { required: true, message: "请填写金额" },
+                { validator: (_, v) => (金额认不出(v) ? Promise.reject(new Error(金额框挡住话(金额原文.current, form.getFieldValue("currency")))) : Promise.resolve()) },
+                { type: "number", min: 0.01, message: "金额要大于 0" },
+              ]}
             >
-              <InputNumber aria-label="投入金额" placeholder="投入金额" min={0} precision={2} style={{ width: "100%" }} />
+              <AmountInput aria-label="投入金额" placeholder="投入金额" min={0} precision={2} style={{ width: "100%" }} currency={录币种} on原文={(s) => (金额原文.current = s)} />
             </Form.Item>
           </Space.Compact>
           <Form.Item label="投入日期" name="date" rules={[{ required: true, message: "请选择日期" }]} style={{ marginTop: 12 }}>
@@ -259,17 +308,21 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <Input placeholder="如：十月投流" maxLength={投入备注上限} />
           </Form.Item>
           <Space>
-            <Button type="primary" loading={忙} onClick={存}>保存</Button>
+            <SaveButton 做={存} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
             <Button onClick={() => { form.resetFields(); set录(false); }}>取消</Button>
           </Space>
         </Form>
       )}
 
-      {错 && <div className="muted" style={{ margin: "8px 0" }}>{错}</div>}
+      {错 && <div className="muted" role="alert" style={{ margin: "8px 0" }}>{错}</div>}
       {投入 === null ? (
         <Skeleton active paragraph={{ rows: 2 }} title={false} />
       ) : 投入.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={能录 ? "还没录投入。录了之后列表上就算得出投入产出比" : "还没录投入"} />
+        // D21：空态一句「还没有 X」+ 一句说明，不带插图
+        <div className="chan-invest-none">
+          <span className="chan-invest-none-t">还没有投入记录</span>
+          {能录 && <span className="chan-invest-none-s">录了之后列表上就算得出投入产出比</span>}
+        </div>
       ) : (
         <ul className="chan-invest">
           {投入.map((x) => (
@@ -281,9 +334,11 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
               </div>
               {x.remark && <div className="muted chan-invest-remark">{x.remark}</div>}
               {能录 && (
-                <Popconfirm title="删除这笔投入？" okText="删除" okButtonProps={{ danger: true }} cancelText="取消" onConfirm={() => 删(x.id)}>
-                  <Button className="chan-invest-del" aria-label="删除这笔投入" title="删除" type="text" size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
+                <span className="chan-invest-del">
+                  <InlineConfirm 问="删除这笔投入？" 做={() => 删(x.id)}>
+                    <Button aria-label="删除这笔投入" title="删除" type="text" size="small" danger icon={<DeleteOutlined />} />
+                  </InlineConfirm>
+                </span>
               )}
             </li>
           ))}

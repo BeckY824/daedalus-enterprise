@@ -90,7 +90,7 @@ export function maskPhone(p?: string | null): string {
  *     不带分隔符的只认手机号、0 开头的座机、400/800、+ 开头的号——纯数字的金额和编号不误伤
  */
 const 号码样 = /^(?:\+?86)?1[3-9]\d{9}$|^0\d{9,11}$|^[48]00\d{7}$/;
-const 日期样 = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/;
+const 日期样 = /^\d{4}[-./_]\d{1,2}[-./_]\d{1,2}$/;
 // WhatsApp 也是号码（2026-10-05 外贸档案）：日志里「字段：WhatsApp」那一格照电话打码
 const 电话格名 = /电话|手机|号码|phone|mobile|tel|whatsapp/i;
 
@@ -101,9 +101,10 @@ function 打这一串(串: string): string {
 }
 
 function 文本里打码(s: string): string {
-  return 全角数字转半角(s).replace(/\+?\(?\d[\d\s\-.()（）]*\d/g, (m) => {
+  // 下划线也算分隔（11-22 录音点评 PR6：138_1234_5678）
+  return 全角数字转半角(s).replace(/\+?\(?\d[\d\s\-_.()（）]*\d/g, (m) => {
     const 数字 = m.replace(/\D/g, "");
-    const 有分隔 = /[\s\-.()（）]/.test(m.replace(/^\+/, ""));
+    const 有分隔 = /[\s\-_.()（）]/.test(m.replace(/^\+/, ""));
     if (日期样.test(m)) return m;
     if (有分隔 ? 数字.length >= 7 : m.startsWith("+") ? 数字.length >= 8 : 号码样.test(数字)) return 打这一串(m);
     return m;
@@ -174,6 +175,21 @@ export type 可选成员 = { id: string; name: string; email: string };
 export function 成员选项(users: 可选成员[]): { value: string; label: string }[] {
   const 叫 = 同名带邮箱(users);
   return users.map((u) => ({ value: u.id, label: 叫.get(u.id)! }));
+}
+
+/**
+ * 同 成员选项，同名的带**部门**（设计语言 L-A · L-新6，客户列表负责人筛选）：登录名是系统里的串，看的人认的是「哪个部门的张伟」。
+ * 部门也一样（或没分部门）的，部门后面再带登录名，总能分开；不同名的照旧只写名字
+ */
+export function 成员选项带部门(users: (可选成员 & { 部门?: string | null })[]): { value: string; label: string }[] {
+  const 同名 = new Map<string, (可选成员 & { 部门?: string | null })[]>();
+  for (const u of users) 同名.set(u.name, [...(同名.get(u.name) ?? []), u]);
+  return users.map((u) => {
+    const 们 = 同名.get(u.name)!;
+    if (们.length < 2) return { value: u.id, label: u.name };
+    const 部门撞了 = !u.部门 || 们.some((x) => x.id !== u.id && x.部门 === u.部门);
+    return { value: u.id, label: `${u.name}（${[u.部门, 部门撞了 && u.email].filter(Boolean).join(" · ")}）` };
+  });
 }
 
 /** 成员 id → 显示名：同名的（两个王芳）后面带邮箱，不同名的就是名字。名单、下拉都用这一份（10-27 持有上限 / 组织架构分不出同名） */

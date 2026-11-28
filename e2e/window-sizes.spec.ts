@@ -25,7 +25,8 @@ test.beforeAll(async () => {
 
 async function 登录(page: Page) {
   await page.goto("/login");
-  const 提示 = page.locator(".ant-alert");
+  // 登录页 11-15 起：账号 / 密码错写在那一格底下（.auth-field-err，role=alert），网络这类才是表单底下那条 Alert
+  const 提示 = page.locator(".ant-alert, .auth-field-err");
   for (let i = 0; i < 3; i++) {
     await page.getByPlaceholder("用户名").fill(账号.用户名);
     await page.getByPlaceholder("登录密码").fill(账号.密码);
@@ -49,13 +50,10 @@ async function 进第一位客户(page: Page) {
 test("最小窗口 1024×700：「新建跟进」比窗口高也看得见「保存」，中间那段自己滚", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await 登录(page);
-  if (企业版) {
-    // 企业版客户页的「跟进」去项目里记；同一个「新建跟进」框在跟进页页头
-    await page.goto("/follow-ups?new=1");
-  } else {
-    await 进第一位客户(page);
-    await page.getByRole("button", { name: /记录跟进/ }).first().click();
-  }
+  // 企业版原来在沟通记录页页头开这个框；那页 11-15 删了，企业版记沟通在客户档案里、要先有项目（e2e-ent/record-followup.spec.ts 里验）
+  test.skip(企业版, "沟通记录页 11-15 删了：企业版记沟通在客户档案里（先有项目），e2e-ent/record-followup.spec.ts 里验");
+  await 进第一位客户(page);
+  await page.getByRole("button", { name: /记录跟进/ }).first().click();
   const 框 = page.locator(".ant-modal-container").last();
   await expect(框).toBeVisible();
   const 保存 = 框.locator(".ant-modal-footer").getByRole("button", { name: /保\s*存/ });
@@ -87,7 +85,7 @@ test("最小窗口 1024：列表筛选行一行摆下，「列」不被挤到第
   }
   await 登录(page);
   // 企业版只用项目：/opportunities 转去项目页，项目页默认看板，切到「列表」才有这条筛选行
-  for (const 路 of 企业版 ? ["/customers", "/projects", "/channels", "/follow-ups"] : ["/customers", "/opportunities", "/follow-ups"]) {
+  for (const 路 of 企业版 ? ["/customers", "/projects", "/channels"] : ["/customers", "/opportunities"]) {
     await page.goto(路);
     if (路 === "/projects") await page.getByText("列表", { exact: true }).first().click();
     // 只看摆着的那条：生产构建下 DOM 里有时多一份藏着（display:none）的同页，里面也有 .list-bar（本机 E2E_PROD 实测，严格模式会撞上两个）
@@ -98,8 +96,8 @@ test("最小窗口 1024：列表筛选行一行摆下，「列」不被挤到第
     if (await 条.locator(".cf-probe").count()) await 条.locator(".cf-probe[data-cf-ready]").waitFor({ state: "attached" });
     const { 顶, 越界 } = await 条.evaluate((b) => {
       const 右 = b.getBoundingClientRect().right;
-      // 不显示的格不算（探针那一格 display:none，top 恒为 0）
-      const 项 = [...b.querySelectorAll(":scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")]
+      // 不显示的格不算（探针那一格 display:none，top 恒为 0）；筛选行最左那颗「列表 / 看板」（11-12）也算一格
+      const 项 = [...b.querySelectorAll(":scope > .list-view-seg, :scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")]
         .filter((e) => e.getClientRects().length > 0);
       return { 顶: 项.map((e) => Math.round(e.getBoundingClientRect().top)), 越界: 项.filter((e) => e.getBoundingClientRect().right > 右 + 0.5).length };
     });
@@ -113,10 +111,13 @@ test("外接屏 2560：数据页四张指标卡一排；直接打开设置不铺
   await 登录(page);
   // 企业版项目模式复盘页默认开「待办」页签（P15），指标卡在「数据」页签里
   await page.goto("/overview?tab=data");
-  const 卡 = page.locator(".ant-col-xl-6");
+  // 设计语言 R-B（R4 / R-新11）：四张阶段卡收成一排 4 格 KPI（.rkpi-4），不再是 4 个 Col xl=6 的 StatCard。
+  // 不能再认 .ant-col-xl-6：加载骨架（app/(app)/loading.tsx）也是 4 个 xl=6，先露一下就被换掉，取到的是 0 个
+  const 卡 = page.locator(".rkpi.rkpi-4 > .rkpi-i");
+  await expect(卡).toHaveCount(4);
   await expect(卡.first()).toBeVisible();
   const 顶 = await 卡.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(顶.slice(0, 4)).size).toBe(1);
+  expect(new Set(顶).size, `四格的顶：${顶.join(",")}`).toBe(1);
 
   await page.goto("/settings");
   const 设置 = page.locator(".set").first();

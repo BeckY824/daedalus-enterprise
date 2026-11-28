@@ -10,6 +10,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, 列表包: string, 详情包: string;
 const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
@@ -19,11 +20,15 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=f,分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
+  stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>({channels:window.__表单渠道??[],建档:window.__表单建档??null});");
   // 企业版「新增客户」弹窗（10-31 会议，新客户带潜客培育项目）：向导本身另有测试，这里只看导入导出按钮
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
+  // 页头「新建 ▾ → 新建项目」那条路（projects/NewProjectFlow.tsx，点了才挂）：里面的选客户、建项目都是 server action，这里换成一块牌子
+  stub(/projects\/NewProjectFlow$/, "export default function F(){return <div className='new-proj-flow-stub'/>}");
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     export const saveCustomer=async x=>{window.__存=x;return{ok:true,id:'new'}},checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,
@@ -33,24 +38,26 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
 const 详情桩: Plugin = { name: "customer-modules", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/follow-method-actions$/, "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectModal|ContactLinks|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectEntry|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
+  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
   stub(/research\/ResearchEntry$/, "export const useResearchEntry=()=>false;");
   stub(/research\/actions$/, "export const 最近背调=async()=>null,背调价目=async()=>({可用:false,原因:'桩'});");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
-  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({问怎么拿掉(){}});");
+  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
-  stub(/^\.\.\/actions$/, "export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
-  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false});");
-  stub(/projects\/actions$/, "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});");
+  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
   stub(/^\.\/actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -130,15 +137,28 @@ it("客户列表批量条：勾的里有放得了的就摆，不撑出页面、�
       expect(await 不撑出(page), `宽 ${w}`).toBe(true);
       expect(await 点得到(page, ".list-sel button", /退回公海/), `宽 ${w}`).toBe(true);
       await 批量放回(page).click();
-      // 批量的确认框也叫「退回公海」（11-12 D3）
-      expect(await page.locator(".ant-modal-confirm-title").innerText()).toMatch(/^把 \d+ 位退回公海？$/);
-      await page.locator(".ant-modal-confirm").getByRole("button", { name: "退回公海" }).click();
+      // 批量的确认框也叫「退回公海」（11-12 D3）；11-15 换成后果框：标题不带问号，后果分条
+      const 框 = page.getByRole("dialog");
+      await expect.poll(() => 框.innerText()).toMatch(/把 \d+ 位退回公海/);
+      await 框.getByRole("button", { name: "退回公海" }).click();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __放?: string[] }).__放 ?? null)).toEqual(["c1", "c2", "c3"]);
-      // 放不了的服务端跳过，提示里说几位没放
-      await expect.poll(() => page.locator(".ant-message").innerText()).toMatch(/2 位你放不了，没放/);
+      // 放不了的服务端跳过，底部撤销条里说几位没放（不再弹顶部提示）
+      await expect.poll(() => page.locator(".undo-bar").innerText()).toMatch(/2 位你放不了，没放/);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+it("客户列表批量退回后点撤销：只撤这次真放进去的（服务端回的 放了），没放的不交上去（复审 M1）", async () => {
+  const { page, errors } = await 开(列表包, {}, 1280, "tr.ant-table-row");
+  try {
+    await 勾(page, ["c1", "c2", "c3"]);
+    await 批量放回(page).click();
+    await page.getByRole("dialog").getByRole("button", { name: "退回公海" }).click();
+    await page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __撤?: unknown }).__撤 ?? null)).toEqual(["放进", [{ id: "c1", 值: "" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 it("客户列表：没传 放不了ids（都放得了）照旧摆", async () => {
@@ -150,17 +170,24 @@ it("客户列表：没传 放不了ids（都放得了）照旧摆", async () => 
   } finally { await page.close(); }
 });
 
-it("客户详情：能放公海 = false 不摆「客户退回公海」，true 才摆；三种宽度页头不撑出、点得到", async () => {
+it("客户详情：能放公海 = false「更多操作」里没有「客户退回公海」，true 才有；三种宽度页头不撑出、点得到", async () => {
   for (const w of 宽们) {
     for (const 能放 of [false, true]) {
       const { page, errors } = await 开(详情包, { 能放 }, w, ".rec-head");
       try {
-        const 钮 = page.locator(".rec-head-acts button").filter({ hasText: /退回公海/ });
-        expect(await 钮.count(), `宽 ${w} 能放 ${能放}`).toBe(能放 ? 1 : 0);
+        // 11-12 用户「右上角只保存三个按钮」：客户退回公海收进「客户操作 ▾」（11-21 教练点评改版 PR1 合进「更多操作 ▾」）；能放 = false 时菜单里没有这项（一项都没有整颗不摆）
+        const 头钮 = page.locator(".rec-head-acts button").filter({ hasText: /更多操作/ });
         expect(await 不撑出(page), `宽 ${w}`).toBe(true);
-        if (能放) expect(await 点得到(page, ".rec-head-acts button", /退回公海/), `宽 ${w}`).toBe(true);
-        // 11-12 改名：客户页头叫「客户退回公海」（第 2 批起和客户名同一行），，和项目页的「项目退回公海」分开；三种宽度都不折行
-        if (能放) expect(await 钮.evaluate((el) => [(el as HTMLElement).innerText.replace(/\s+/g, ""), el.getBoundingClientRect().height <= 40]), `宽 ${w}`).toEqual(["客户退回公海", true]);
+        let 项数 = 0;
+        if (await 头钮.count()) {
+          expect(await 点得到(page, ".rec-head-acts button", /更多操作/), `宽 ${w}`).toBe(true);
+          expect(await 头钮.evaluate((el) => el.getBoundingClientRect().height <= 40), `宽 ${w}`).toBe(true);
+          await 头钮.click();
+          const 项 = page.locator(".rec-head-menu").last().getByRole("menuitem", { name: /^客户退回公海$/ });
+          if (能放) await 项.waitFor();
+          项数 = await 项.count();
+        }
+        expect(项数, `宽 ${w} 能放 ${能放}`).toBe(能放 ? 1 : 0);
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }

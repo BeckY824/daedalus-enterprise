@@ -4,27 +4,41 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import ProjectDetail from "./ProjectDetail";
 import SameNumberBanner from "./SameNumberBanner";
+import MergeHost from "../../customers/[id]/MergeHost";
+import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情, 项目页去向 } from "./load";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "@/lib/project/customer-detail-href";
+import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { GiveUpGone } from "./GiveUpBanner";
 
 export const dynamic = "force-dynamic";
 
 /** 项目详情（团队版项目模式 1a）：改节点、勾尾款 / 验收、节点变更和挂在项目上的沟通。开关关着时不存在 */
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
   if ((await getBusiness()).projectMode !== true) notFound();
-  const { id } = await params;
+  const [{ id }, sp = {}] = await Promise.all([params, searchParams]);
+  // 从通知点「放弃（豁免）」来的（?giveup=1，11-21）：跳客户页时带过去；这条已经进不去了，说一句为什么，不落 404
+  const 放弃来 = 企业版() && sp[放弃参数] === "1";
+  // 跳客户页时跟着带过去的只有两样：giveup=1、录音通知的 crec=<编号>（客户页沟通卡认出来直接开确认框）；别的参数照丢
+  const 录音号 = typeof sp[录音确认参数] === "string" ? (sp[录音确认参数] as string) : undefined;
+  const 带上 = (到: string) => 带录音确认参数(放弃来 ? 带放弃参数(到) : 到, 录音号);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
-  if (去.种 === "无") notFound();
-  if (去.种 === "转向" || 去.种 === "客户页") redirect(去.到);
+  if (去.种 === "无") return 放弃来 ? <GiveUpGone /> : notFound();
+  if (去.种 === "转向") redirect(去.到);
+  if (去.种 === "客户页") redirect(带上(去.到));
   const r = await 读项目详情(me, id);
   // 进不了的照原样：找不到 / 回避 404，市场成员已分出去的那条转回项目页高亮那一行（P-界面-11）
-  if (r.种 === "无") notFound();
+  if (r.种 === "无") return 放弃来 ? <GiveUpGone /> : notFound();
   if (r.种 === "转向") redirect(r.到);
   // 客户详情合并（11-12 第 2 批）：企业版里看得到客户、进得了客户详情的，项目详情就在客户详情的项目区里，跳过去停在这个项目的页签上。
   // 客户看不到的（只读卡、只露名字、公海里没领的同事客户）留在这页，照原样
-  if (企业版() && r.露 && r.客户入口 === "详情") redirect(客户页项目地址(r.customerId, id));
+  if (企业版() && r.露 && r.客户入口 === "详情") redirect(带上(客户页项目地址(r.customerId, id)));
   const { p } = r.props;
-  return <>{企业版() && r.露 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} /></>;
+  // 「并进另一个项目」（合并客户第二批 2a）：这页（客户看不到、留在项目详情的）也能并；框同客户页那只（MergeHost 里只开这一种，客户名用不上）
+  const 合并口 = 企业版() && p.并进 ? <MergeHost customerId={r.customerId} 客户名="" /> : null;
+  // 顶上「已并入 → 留下的项目」（第二批 2a）：企业版都摆一只（没并入时画空，撤回后结果写在原处）；留下的项目点过去由那边的 page 再决定跳不跳客户页
+  const 已并入口 = 企业版() ? <MergedIntoLine 单={p.已并入 ?? null} 项目名={p.name} 去={p.已并入 ? `/projects/${encodeURIComponent(p.已并入.到id)}` : null} /> : null;
+  return <>{企业版() && r.露 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={已并入口} /></>;
 }

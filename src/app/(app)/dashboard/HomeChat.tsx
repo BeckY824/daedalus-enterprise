@@ -1,11 +1,14 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { usePinCenter } from "./use-pin-center";
 import { motion } from "motion/react";
 import type { 页面范围 } from "@/lib/ai-context-page";
 import { useModel } from "@/components/ModelPicker";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
-import { 首页屏 } from "@/lib/home-thread";
+import { 首页屏, useConversationId } from "@/lib/home-thread";
+import { useViewAs } from "@/components/ViewAsContext";
+import AiQuickAsks, { type 快捷项 } from "@/components/AiQuickAsks";
 import type { 历史消息 } from "@/lib/thread-history";
 import PaneToggle from "@/components/PaneToggle";
 import StartCard, { 默认产品名 } from "./StartCard";
@@ -13,10 +16,18 @@ import Welcome from "./Welcome";
 import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
 import { useHomeTurns } from "./useHomeTurns";
-import LeadFullNotices from "../leads/LeadFullNotices";
-import type { 满额提醒 } from "@/lib/enterprise/lead-full-notice";
+import AwaitAssignTodo from "../leads/AwaitAssignTodo";
+import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
+import ReplyDueTodo from "./ReplyDueTodo";
+import AssignEtaLine from "./AssignEtaLine";
+import type { 轮到 } from "@/lib/enterprise/assign-eta";
+import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
+import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/ProposalCard";
 import HomeCards from "./HomeCards";
+import ChatHead from "./ChatHead";
+import ToLatest, { useToLatestKey } from "./ToLatest";
+import { 截标题 } from "./home-look";
 import type { 首页卡数 } from "@/lib/project/home-cards";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
@@ -38,7 +49,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 满额提醒 = [], 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -54,6 +65,8 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
    * 而且人是在**别的页面上**顺手问一句，不需要再被问候一次。
    */
   模式?: "宽" | "窄";
+  /** 窄模式空屏的快捷项（AI 浮窗在客户页：总结这位客户 / 起草跟进话术 / 现在卡在哪），「问」的那几项走 Composer 的 问() 直接发出去 */
+  空屏快捷?: readonly 快捷项[];
   /** 窄模式下带的当前页上下文（见 lib/ai-context-page.ts）。宽模式没有这回事 */
   上下文提示?: string;
   /** 同一份上下文的结构化那半：这一页是哪张表、上面列着谁。给服务端的意图直连用 */
@@ -76,8 +89,18 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
   去导入?: boolean;
   /** 企业版：空库那张「开始」卡换成项目那条线的引导（见 StartCard）；回答里提到的客户不摆「起草转介绍邀请」（TurnView） */
   企业版?: boolean;
-  /** 首页才给：企业版自动分配因都已满额没分出去的提醒，摆在问答列最上面（lib/enterprise/lead-full-notice.ts） */
-  满额提醒?: 满额提醒[];
+  /** 企业版首页待办「待分配新线索 N 条」（11-21，替原来的黄色大卡）：能分配的人、按能分的业务线现数；没有 = null（lib/project/list.ts 数待分配） */
+  待分配?: 待分配数 | null;
+  /** 企业版首页待办「待回复主题」（11-17，教练主题）：项目负责人看到；没有 = null */
+  待回复主题?: 待回复主题数 | null;
+  /** 企业版首页待办「待回复客户」（11-17，指定回复时间）：客户要求的联系时间快到了、还没记沟通的；没有 = null */
+  待回复客户?: 待回复客户数 | null;
+  /** 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18，assign-eta.ts）：只有参加自动分配的销售有；别的 = null 不画 */
+  轮到?: 轮到 | null;
+  /** 企业版首页待办「待我复核」（审核 11-18 节点 P2-3）：线索验证轮到我拍板的；页面画好 <VerifyInbox> 递进来（这里不引 projects/actions）；没有 = 不画 */
+  待复核?: ReactNode;
+  /** 企业版首页置顶「新分到你的线索，可以放弃（豁免）」（11-21，GiveUpHomeTodo）：页面画好递进来；没有 = 不画。排在所有待办最前 */
+  放弃条?: ReactNode;
   /** 首页才给：企业版只用项目时启用中的渠道名。给了就摆「名片」键，新建线索卡的来源从这里选 */
   渠道名们?: string[];
   /** 企业版开了超时回收：新线索卡的下一步时间必填 */
@@ -95,10 +118,14 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
 }) {
   const b = useBusiness();
   const model = useModel(models);
-  const 屏 = useHomeTurns({ 会话, scope, model, 模式, 上下文提示, 上下文范围, 标题前缀 });
-  const { turns } = 屏;
-  /** 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳 */
+  /**
+   * 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳。
+   * 排队的那一问不算（#441 审查 1）：它先不画，「刚发的」要是换成它，正在答的那一轮就丢了 cli-turn-new、
+   * 下面那一框高的留白答到一半被收掉，滚动位置一跳。轮到它出队开跑时（useHomeTurns 的 on出队）才记成刚发的
+   */
   const [刚发的, set刚发的] = useState<string | null>(null);
+  const 屏 = useHomeTurns({ 会话, scope, model, 模式, 上下文提示, 上下文范围, 标题前缀, on出队: set刚发的 });
+  const { turns } = 屏;
   const composerRef = useRef<ComposerHandle>(null);
 
   /*
@@ -113,6 +140,7 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
     start: (t) => 最新.current.start(t),
     在跑: () => 最新.current.running != null,
     问: (q) => composerRef.current?.问(q),
+    刚发: (id) => set刚发的(id),
   }));
 
   const empty = turns.length === 0;
@@ -120,26 +148,59 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
   const 驾驶舱 = !!指标卡 && !窄;
   /*
     驾驶舱左边那一列套一个外框（10-31 首页改版）：框里左上问候、「欢迎使用 {产品名}」、三条示例各占一行，框底是输入框；
-    问过之后右边卡收起、框铺满这一格。空库的「开始」卡自己就是一张卡，那一屏不再套框
+    问过之后右边卡收起、框铺满这一格；这一格宽 ≥1340 时卡不收、和问之前同一个 2:1（HC-5，P-界面-60）——HomeCards 一直渲染着，收不收只看 globals.css。
+    空库的「开始」卡自己就是一张卡，那一屏不再套框
   */
   const 外框 = 驾驶舱 && !(empty && 空库);
   /** 外框里欢迎语下面那一格：示例的状态（↑↓ 选中哪条、点了填进输入框）还在 Composer 里，只是画到这儿来 */
   const [示例槽, set示例槽] = useState<HTMLDivElement | null>(null);
+  const 网格 = useRef<HTMLDivElement>(null);
+  usePinCenter(网格, 驾驶舱 && empty);
+  /*
+    设计语言 HC-1（用户 11-22 选 C0-A / C1-A / C2-A / C3-A / C12-A / C13-A）：首页驾驶舱、问过之后，
+    对话框是「一张纸」——页面不滚、四边一律 24，框顶一行标题（ChatHead）、中间对话在框里滚、框底输入框；
+    对话一条 760 宽的列在框里居中；顶部待办收成标题行右边「待办 N」。右侧 AI 面板（窄）照旧
+  */
+  const 一张纸 = 驾驶舱 && !empty;
+  const 对话id = useConversationId(scope) ?? 会话?.id ?? null;
+  const 刚发在屏 = turns.some((t) => t.id === 刚发的);
+  /*
+    换对话（落底键变了；认领不换键、不算）就把「刚发的」清掉（#420 审查挡合 1）：老对话里点「重新回答」，刚发的 = 库里那一轮的 id，
+    换到别的再切回来，载入对话装回同一个 id，它又「在屏」——ToLatest 不贴底、TurnView 又把它顶到框顶，最后一轮下面空出一框高
+  */
+  const 落底键 = useToLatestKey(对话id, 刚发在屏, () => {
+    if (刚发的 !== null) set刚发的(null);
+  });
+  const 视图中 = useViewAs();
+  const 标题 = (会话 && 会话.id === 对话id ? 会话.title : null) ?? 截标题(turns[0]?.question ?? "");
+  const 待办 = !窄 && (
+    <>
+      {放弃条}
+      <AwaitAssignTodo 数据={待分配} />
+      <CoachTopicTodo 数据={待回复主题} />
+      <ReplyDueTodo 数据={待回复客户} />
+      {待复核}
+      <AssignEtaLine 轮到={轮到} />
+    </>
+  );
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
-      {!窄 && <LeadFullNotices 提醒={满额提醒} />}
+      {一张纸 ? <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} /> : 待办}
       {empty && 窄 ? (
         /*
           窄模式（右侧面板）的空屏：380 宽塞不下问候、信号、建议问题那一套，
           而且人是在**别的页面上**顺手问一句，不需要再被问候一次。
           只留一句说明——它还要告诉人「这儿带着当前页」。
         */
-        <div className="cli-narrow-hint">
-          问一句关于这一页的，或者任何{b.customer}、任何数。
-          <br />
-          输入 <kbd>/</kbd> 看命令。
-        </div>
+        <>
+          <div className="cli-narrow-hint">
+            问一句关于这一页的，或者任何{b.customer}、任何数。
+            <br />
+            输入 <kbd>/</kbd> 看命令。
+          </div>
+          {空屏快捷 && <AiQuickAsks 项={空屏快捷} 问={(q) => composerRef.current?.问(q)} />}
+        </>
       ) : empty && 空库 ? (
         /* 一条业务数据都没有：不摆信号、不摆建议问题，只有一张「开始」卡 */
         <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
@@ -148,8 +209,14 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
       ) : empty ? (
         <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? `欢迎使用 ${产品名 ?? 默认产品名}` : undefined} 示例槽={外框 ? set示例槽 : undefined} />
       ) : (
-        <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} 企业版={企业版} />
+        <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} />
       )}
+      {/*
+        换对话按这一屏装着的对话 id 重挂（不按地址上的 会话：地址先变、库里那段要等 useHomeTurns 的效果装进来，
+        按地址换会在旧内容上挂上、「刚发」也拿旧那几轮算）。挂上后内容再长高 ToLatest 自己跟着落底（3703 实操 #410）。
+        新对话第一问答完认领上 id 那一下不算换对话、不重挂，「↓」和蓝点原样留着（useToLatestKey）
+      */}
+      {一张纸 && <ToLatest key={落底键} 刚发={刚发在屏} />}
 
       <Composer
         ref={composerRef}
@@ -163,6 +230,7 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
         渠道名们={渠道名们}
         示例槽={外框 ? 示例槽 : undefined}
         on发出={set刚发的}
+        企业版={企业版}
       />
     </div>
   );
@@ -171,13 +239,13 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
     <新线索来源.Provider value={渠道名们 ?? null}>
     <新线索要下一步.Provider value={要下一步}>
     <新线索企业.Provider value={企业格 ?? null}>
-      <div className={`cli${empty ? " cli-empty" : ""}${窄 ? " cli-narrow" : ""}`}>
+      <div className={`cli${empty ? " cli-empty" : ""}${窄 ? " cli-narrow" : ""}${一张纸 ? " cli-paper" : ""}`}>
         {/* 首页对话列表收起了（或窗口太窄成了抽屉）：问答区左上角一颗侧栏图标把它叫回来，和列表页头上那颗是同一个。右侧 AI 面板（窄）里不摆 */}
-        {!窄 && <PaneToggle 栏="chat" 位置="主区" className="pane-toggle-float" />}
+        {!窄 && !一张纸 && <PaneToggle 栏="chat" 位置="主区" className="pane-toggle-float" />}
         {驾驶舱 ? (
           /* 容器查询量的是这一格（去掉左栏、对话列表之后剩的宽），不是整个窗口；PaneToggle 是 fixed，得留在它外面 */
           <div className="cli-ck">
-            <div className="cli-ck-g">
+            <div className="cli-ck-g" ref={网格}>
               {对话列}
               <HomeCards 数={指标卡} />
             </div>
@@ -191,3 +259,4 @@ export default function HomeChat({ 会话, userName, suggestions, context, model
     </新线索来源.Provider>
   );
 }
+

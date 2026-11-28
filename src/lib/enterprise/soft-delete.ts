@@ -16,6 +16,8 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部 } from "../team-scope";
+import { 项目们撤培育计划 } from "../project/nurture-plan";
+import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
@@ -24,8 +26,13 @@ import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 忘掉企业版范围 } from "./visibility";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
+import { 摘联系人号 } from "./contact-number-detach";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
+import { 企业版只用项目 } from "./project-only";
+import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-title";
+import { 不是同号留痕 } from "./same-number-mark";
+import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
 
 export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "./soft-delete-core";
 
@@ -87,7 +94,7 @@ function 表(tx: Tx, t: 软删表名) {
  * 删客户（软删）：客户 + 客户连带的几张表记同一个时刻。只有还没删的才记（早些时候单独删的保留原来的时刻）。
  * 权限、虚线只读、推荐链这些由调用方（customers/actions deleteCustomers）先查过；连带的子行不再过一遍业务员范围
  */
-export async function 软删客户(tx: Tx, ids: string[], 时刻 = new Date()): Promise<number> {
+export async function 软删客户(tx: Tx, ids: string[], 时刻 = new Date(), 操作人: { id: string } = 系统): Promise<number> {
   if (!ids.length) return 0;
   const n = (await tx.customer.updateMany({ where: { id: { in: ids } }, data: { deletedAt: 时刻 } })).count;
   if (!n) return 0;
@@ -95,6 +102,10 @@ export async function 软删客户(tx: Tx, ids: string[], 时刻 = new Date()): 
   await 看全部(async () => {
     for (const t of 客户连带) await 表(tx, t).updateMany({ where: { customerId: { in: 删了的 } }, data: { deletedAt: 时刻 } });
   });
+  // 名下项目跟着进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；早先单独删掉的项目当时已撤；恢复不重建）
+  const 进的项目 = await 看全部(() => 看已删(() => tx.project.findMany({ where: { customerId: { in: 删了的 }, deletedAt: 时刻 }, select: { id: true } })));  // 看全部：同事负责的项目也连带进了回收站，查时不按操作人范围滤
+  // 客户已进回收站，挂在它名下的计划默认读不到，要带上已删的一起看
+  await 看已删(() => 项目们撤培育计划(tx, 操作人, 进的项目.map((p) => p.id)));
   return n;
 }
 
@@ -103,9 +114,9 @@ export async function 软删一条(tx: Tx, t: Exclude<软删表名, "Customer">,
   return (await 表(tx, t).updateMany({ where: { id }, data: { deletedAt: 时刻 } })).count > 0;
 }
 
-/** 最近跟进时间按没删的沟通记录重算（删 / 恢复沟通记录、恢复客户后） */
+/** 最近跟进时间按没删的沟通记录重算（删 / 恢复沟通记录、恢复客户后）；同号再次录入的系统留痕不算（same-number-mark.ts） */
 async function 重算最近跟进(tx: Tx, customerId: string) {
-  const latest = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: new Date() } }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
+  const latest = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
   await tx.customer.updateMany({ where: { id: customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
 }
 
@@ -128,6 +139,12 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
     const { 恢复后停用负责人去向 } = await import("./restore-inactive-owner");
     停用负责人 = await 恢复后停用负责人去向(id, 操作人);
     if (停用负责人?.进了公海) 忘掉企业版范围();
+    // M-公海-14：回到客户名单（不在客户公海）、名下一个项目都没有（回收站里的也算有）的，补一个潜客培育项目。
+    // 查重捞回也走这里。负责人去向办完再补：进了公海的不补；项目负责人认客户现在的负责人
+    if (await 企业版只用项目()) {
+      const { 零项目客户补潜客培育 } = await import("../project/nurture");
+      await prisma.$transaction((tx) => 零项目客户补潜客培育(tx, [id], 操作人));
+    }
   }
   // 客户三态：恢复了沟通（单条、或随客户连带回来）或项目（建档、换节点又算动静），等负责人去向办完再马上重算这位的钟。
   // tri-state-db 引着 pool-link → project/db → 本文件，按需取；三态关着不查库，出错不影响恢复
@@ -148,17 +165,20 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = ""): Promise<�
     const 行 = await 表(tx, t).findUnique({ where: { id }, select: t === "Customer" ? { id: true, deletedAt: true } : { id: true, deletedAt: true, customerId: true } });
     const 时刻 = 行?.deletedAt as Date | null | undefined;
     if (!行 || !时刻) return { ok: false as const, error: "这一条已经不在回收站里了，刷新看看" };
+    // 已并入 / 已合成的只能走撤回合并（回收站页、查重捞回都挡）
+    const 并 = (await 并入了哪(tx, t, [id])).get(id);
+    if (并) return { ok: false as const, error: 并入了话(t, 并) };
     const customerId = t === "Customer" ? id : String(行.customerId);
     if (t !== "Customer") {
-      const c = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true, deletedAt: true } });
+      const c = await tx.customer.findUnique({ where: { id: customerId }, select: { ...显名列, deletedAt: true } });
       if (!c) return { ok: false as const, error: "所属客户已经不在了，恢复不了" };
-      if (c.deletedAt) return { ok: false as const, error: `所属客户「${c.name}」也在回收站里，先恢复客户` };
+      if (c.deletedAt) return { ok: false as const, error: `所属客户${客户引(c)}也在回收站里，先恢复客户` };
     }
     // P-删-09：客户在客户公海就拦（不然客户在公海、项目有人）；不在公海、项目不在项目公海的，归客户现负责人
     let 改归: { p: { id: string; phase: string; node: string; result: string | null }; 从: string; 到: string } | null = null;
     if (项目跟客户) {
-      const c = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true, salesOwnerId: true, pool: { select: { customerId: true } } } });
-      if (c?.pool) return { ok: false as const, error: `所属客户「${c.name}」在客户公海里，先把客户领出来或分给销售，再恢复项目` };
+      const c = await tx.customer.findUnique({ where: { id: customerId }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
+      if (c?.pool) return { ok: false as const, error: `所属客户${客户引(c)}在客户公海里，先把客户领出来或分给销售，再恢复项目` };
       const p = await tx.project.findUnique({ where: { id }, select: { id: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true } });
       const 到 = c?.salesOwnerId ?? "";
       if (p && !p.pooledAt && 到 && p.ownerId !== 到) {
@@ -177,6 +197,8 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = ""): Promise<�
       for (const x of 客户连带) 连带 += (await 看全部(() => 表(tx, x).updateMany({ where: { customerId: id, deletedAt: 时刻 }, data: { deletedAt: null } }))).count;
     }
     if (t === "Customer" || t === "Contact") await 只留一个关键(tx, customerId, t === "Contact" ? id : null);
+    // E-260：回收站里的客户没经过数据脚本，客户电话、客户本身的号码行这会儿落到主联系人，客户电话清空（同一笔事务，审查 4b）
+    if (t === "Customer" && 企业版()) await 捞回客户号落主联系人(tx, customerId);
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
     return { ok: true as const, 连带, customerId };
@@ -198,11 +220,11 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
     const ids = await 回收站里查号(prisma, 号.类型, 号.值, 号.键);
     if (!ids.length) return 没了;
     const 回来的: 捞回的[] = [];
-    const 删了的 = await 看已删(() => prisma.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: { id: true, name: true } }));
+    const 删了的 = await 看已删(() => prisma.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列 }));
     for (const c of 删了的) {
       const r = await 恢复一条("Customer", c.id, 操作人);
       if (!r.ok) return r;
-      回来的.push({ t: "Customer", id: c.id, 名: c.name, 连带: r.连带, 停用负责人: r.停用负责人 });
+      回来的.push({ t: "Customer", id: c.id, 名: 客户显名(c), 连带: r.连带, 停用负责人: r.停用负责人 });
     }
     // 客户回来了，带号的联系人可能是更早单独删的：再查一遍，剩下的都是「客户在、联系人删了」
     const 还剩 = await 回收站里查号(prisma, 号.类型, 号.值, 号.键);
@@ -232,18 +254,57 @@ async function 线索退回(tx: Tx, customerIds: string[]) {
   await tx.lead.updateMany({ where: { customerId: { in: customerIds } }, data: { customerId: null, status: "跟进中", convertedAt: null } });
 }
 
+/**
+ * 真删之后没外键跟着走的行（审核 11-18 新建入口 P2-8）：沟通的「有效沟通 / 客户回复」标记、撞号查询记录（命中的客户没了）。
+ * 分配记录（EntLeadAssign）不动：11-18 客户定删除不退名额，它照算本月已分
+ */
+async function 清孤儿行(tx: Tx) {
+  await tx.$executeRawUnsafe('DELETE FROM "EntFollowUpMark" WHERE "followUpId" NOT IN (SELECT id FROM "FollowUp")');
+  await tx.$executeRawUnsafe('DELETE FROM "EntDupeHit" WHERE "customerId" NOT IN (SELECT id FROM "Customer")');
+}
+
+/**
+ * 合并客户 / 合成联系人（customer-merge.ts，E-277）：被并掉的客户、合成掉的联系人在回收站里标「已并入 → 留下那位」，
+ * 不能单独恢复、不能单独彻底删除，只能走撤回合并（单独恢复会回来一位空壳，彻底删了就撤不回了）。
+ * 只查合并单（不引 customer-merge.ts：它引着三态 → 项目 → 本文件）
+ */
+export type 并入了 = { mergeId: string; 去: { id: string; 名: string } };
+export async function 并入了哪(db: Pick<Tx, "entCustomerMerge" | "customer" | "contact">, t: 软删表名, ids: string[]): Promise<Map<string, 并入了>> {
+  const out = new Map<string, 并入了>();
+  if ((t !== "Customer" && t !== "Contact") || !ids.length || !企业版()) return out;
+  const 单们 = await db.entCustomerMerge.findMany({ where: { kind: t === "Customer" ? "客户" : "联系人", fromId: { in: ids }, status: "已合并" }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true } });
+  if (!单们.length) return out;
+  const 到 = [...new Set(单们.map((x) => x.intoId))];
+  const 名们 = new Map<string, string>(
+    t === "Customer"
+      ? (await 看全部(() => 看已删(() => db.customer.findMany({ where: { id: { in: 到 } }, select: 显名列 })))).map((c) => [c.id, 客户显名(c)])
+      : (await 看全部(() => 看已删(() => db.contact.findMany({ where: { id: { in: 到 } }, select: { id: true, name: true } })))).map((c) => [c.id, c.name]),
+  );
+  for (const x of 单们) if (!out.has(x.fromId)) out.set(x.fromId, { mergeId: x.id, 去: { id: x.intoId, 名: 名们.get(x.intoId) ?? "" } });
+  return out;
+}
+export const 并入了话 = (t: 软删表名, x: 并入了) =>
+  t === "Customer"
+    ? `这位客户已并入「${x.去.名}」，不能单独恢复或彻底删除；要拆开请到「${x.去.名}」上撤回合并`
+    : `这位联系人已合成进「${x.去.名}」，不能单独恢复或彻底删除；要拆开请撤回合成`;
+
 /** 彻底删除回收站里的一条：只有系统管理员。客户连同名下的一起真删（外键级联） */
 export async function 彻底删除(me: 谁, t: 软删表名, id: string): Promise<结果<{ name: string }>> {
   if (!(await 能彻底删除(me))) return { ok: false, error: "只有系统管理员能彻底删除" };
   return prisma.$transaction((tx) => 看已删(async () => {
     const 行 = await 表(tx, t).findUnique({ where: { id }, select: { id: true, deletedAt: true } });
     if (!行?.deletedAt) return { ok: false as const, error: "这一条不在回收站里了，刷新看看" };
+    const 并 = (await 并入了哪(tx, t, [id])).get(id);
+    if (并) return { ok: false as const, error: 并入了话(t, 并) };
     const name = await 叫什么(tx, t, id);
     if (t === "Customer") await 看全部(() => 线索退回(tx, [id]));
+    // 联系人真删之前先摘他的号：外键置空会把号留在客户上，之后一直撞号（审核 11-18 P1-4）。客户整个删的，号跟着客户级联删
+    if (t === "Contact") await 看全部(() => 摘联系人号(tx, [id]));
     if (t === "FollowUp" && (await 卡点脱离沟通(tx, [id])).size) {
       return { ok: false as const, error: "这条沟通上发过卡点，卡点要留着，这条先留在回收站" };
     }
     await 看全部(() => 表(tx, t).deleteMany({ where: { id } }));
+    await 清孤儿行(tx);
     return { ok: true as const, name };
   }));
 }
@@ -252,6 +313,11 @@ async function 叫什么(tx: Tx, t: 软删表名, id: string): Promise<string> {
   if (t === "FollowUp") {
     const f = await tx.followUp.findUnique({ where: { id }, select: { title: true, content: true } });
     return (f?.title || f?.content || "").slice(0, 40);
+  }
+  // 客户全称选填（11-19）：留痕里客户按 全称或显名 叫（有全称照旧写全称，空着兜简称 → 编号），不回空串
+  if (t === "Customer") {
+    const c = await tx.customer.findUnique({ where: { id }, select: 显名列 });
+    return c ? 全称或显名(c) : "";
   }
   const r = await 表(tx, t).findUnique({ where: { id }, select: { name: true } });
   return String(r?.name ?? "");
@@ -267,10 +333,13 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((f) => f.id);
     const 留 = await 卡点脱离沟通(tx, 到期沟通);
     数.FollowUp = (await tx.followUp.deleteMany({ where: { deletedAt: { lt: 线 }, ...(留.size ? { id: { notIn: [...留] } } : {}) } })).count;
+    // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
+    await 摘联系人号(tx, (await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id));
     for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
     await 线索退回(tx, 客户);
     if (客户.length) 数.Customer = (await tx.customer.deleteMany({ where: { id: { in: 客户 } } })).count;
+    if (数.FollowUp || 数.Project || 数.Customer) await 清孤儿行(tx);
   })));
   return 数;
 }
@@ -297,6 +366,8 @@ export type 回收站条目 = {
   剩几天: number;
   /** 客户这一条：同一时刻一起进回收站的 */
   连带?: { 联系人: number; 项目: number; 沟通记录: number };
+  /** 合并客户 / 合成联系人并掉的：「已并入 → 留下那位」，不能单独恢复、彻底删除 */
+  已并入?: { id: string; 名: string };
 };
 
 /**
@@ -307,10 +378,10 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
   if (!(await 能管回收站(me))) return [];
   const 线 = 截止(现在);
   const 窗 = { deletedAt: { gte: 线 } };
-  const 客户选 = { select: { id: true, name: true, deletedAt: true } } as const;
+  const 客户选 = { select: { ...显名列, deletedAt: true } } as const;
   return 看已删(async () => {
     const [客户们, 项目们, 联系人们, 记录们] = await Promise.all([
-      prisma.customer.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true }, orderBy: { deletedAt: "desc" }, take: 500 }),
+      prisma.customer.findMany({ where: 窗, select: { ...显名列, deletedAt: true }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.project.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.contact.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.followUp.findMany({ where: 窗, select: { id: true, title: true, content: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
@@ -319,7 +390,7 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
     const 连带键 = (customerId: string, d: Date) => `${customerId}|${d.getTime()}`;
     const 连带数 = new Map<string, { 联系人: number; 项目: number; 沟通记录: number }>();
     const out: 回收站条目[] = [];
-    const 子 = (t: Exclude<软删表名, "Customer">, 键: "联系人" | "项目" | "沟通记录", 行: { id: string; deletedAt: Date | null; customer: { id: string; name: string; deletedAt: Date | null } }, 名称: string) => {
+    const 子 = (t: Exclude<软删表名, "Customer">, 键: "联系人" | "项目" | "沟通记录", 行: { id: string; deletedAt: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; deletedAt: Date | null } }, 名称: string) => {
       const d = 行.deletedAt!;
       const c = 行.customer;
       // 随客户一起删的：同一个时刻
@@ -330,13 +401,21 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
         连带数.set(k, 计);
         return;
       }
-      out.push({ 表: t, id: 行.id, 名称, 客户: { id: c.id, name: c.name, 也删了: !!c.deletedAt }, deletedAt: d.toISOString(), 剩几天: 剩(d) });
+      out.push({ 表: t, id: 行.id, 名称, 客户: { id: c.id, name: 客户显名(c), 也删了: !!c.deletedAt }, deletedAt: d.toISOString(), 剩几天: 剩(d) });
     };
     for (const p of 项目们) 子("Project", "项目", p, p.name);
     for (const c of 联系人们) 子("Contact", "联系人", c, c.name);
     for (const f of 记录们) 子("FollowUp", "沟通记录", f, (f.title || f.content).slice(0, 40));
     for (const c of 客户们) {
-      out.push({ 表: "Customer", id: c.id, 名称: c.name, 客户: null, deletedAt: c.deletedAt!.toISOString(), 剩几天: 剩(c.deletedAt!), 连带: 连带数.get(连带键(c.id, c.deletedAt!)) ?? { 联系人: 0, 项目: 0, 沟通记录: 0 } });
+      out.push({ 表: "Customer", id: c.id, 名称: 客户显名(c), 客户: null, deletedAt: c.deletedAt!.toISOString(), 剩几天: 剩(c.deletedAt!), 连带: 连带数.get(连带键(c.id, c.deletedAt!)) ?? { 联系人: 0, 项目: 0, 沟通记录: 0 } });
+    }
+    const [并客户, 并联系人] = await Promise.all([
+      并入了哪(prisma, "Customer", out.filter((x) => x.表 === "Customer").map((x) => x.id)),
+      并入了哪(prisma, "Contact", out.filter((x) => x.表 === "Contact").map((x) => x.id)),
+    ]);
+    for (const x of out) {
+      const 并 = (x.表 === "Customer" ? 并客户 : x.表 === "Contact" ? 并联系人 : null)?.get(x.id);
+      if (并) x.已并入 = 并.去;
     }
     return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   });

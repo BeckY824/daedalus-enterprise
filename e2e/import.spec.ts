@@ -25,7 +25,8 @@ const 戳 = String(Date.now()).slice(-6);
 
 async function 登录(page: Page) {
   await page.goto("/login");
-  const 提示 = page.locator(".ant-alert");
+  // 登录页 11-15 起：账号 / 密码错写在那一格底下（.auth-field-err，role=alert），网络这类才是表单底下那条 Alert
+  const 提示 = page.locator(".ant-alert, .auth-field-err");
   for (let i = 0; i < 3; i++) {
     await page.getByPlaceholder("用户名").fill(管理员.用户名);
     await page.getByPlaceholder("登录密码").fill(管理员.密码);
@@ -244,7 +245,8 @@ test("完成页「撤销这一批」：先问、写清会删几条；点「不�
     expect(await 库.customer.count({ where: { name: 名 } }), "点了「不了」却删了").toBe(1);
     await 撤.click();
     await 问.getByRole("button", { name: /撤\s*销/ }).click();
-    await expect(page.getByRole("dialog", { name: "已撤销这一批" })).toBeVisible({ timeout: 20_000 });
+    // 撤完不弹框：抽屉回到第一步，结果就地写在底部那行（role=status，原型 g.notice）
+    await expect(抽屉.getByRole("status").filter({ hasText: "已撤销这一批" })).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => 库.customer.count({ where: { name: 名 } })).toBe(0);
   } finally {
     await 库.$disconnect();

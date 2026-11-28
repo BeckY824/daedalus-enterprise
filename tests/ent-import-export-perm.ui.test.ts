@@ -24,8 +24,12 @@ const plugin: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
+  stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>({channels:window.__表单渠道??[],建档:window.__表单建档??null});");
   // 企业版「新增客户」弹窗（10-31 会议，新客户带潜客培育项目）：向导本身另有测试，这里只看导入导出按钮
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
+  // 页头「新建 ▾ → 新建项目」那条路（projects/NewProjectFlow.tsx，点了才挂）：里面的选客户、建项目都是 server action，这里换成一块牌子
+  stub(/projects\/NewProjectFlow$/, "export default function F(){return <div className='new-proj-flow-stub'/>}");
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     export const saveCustomer=async x=>{window.__存=x;return{ok:true,id:'new'}},checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,
@@ -84,7 +88,10 @@ it("开关关闭 / 有权限：导入、导出都在，空库卡给「从 Excel 
   try {
     expect(await page.getByRole("button", { name: /导\s*入/ }).count()).toBe(1);
     expect(await page.getByRole("button", { name: /导\s*出/ }).count()).toBe(1);
-    expect(await page.getByTestId("import-drawer").count()).toBe(1);
+    // 导入抽屉是懒块（速度闸门 11-15）：没点「导入」不挂，点了才挂上并打开
+    expect(await page.getByTestId("import-drawer").count()).toBe(0);
+    await page.getByRole("button", { name: /导\s*入/ }).click();
+    await page.locator("[data-testid='import-drawer'][data-open='true']").waitFor({ state: "attached" });
   } finally { await page.close(); }
   const 空 = await open({ what: "list", 空: true });
   try {

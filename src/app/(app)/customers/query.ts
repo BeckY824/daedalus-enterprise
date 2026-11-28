@@ -2,20 +2,26 @@ import { scheduleValue } from "@/lib/schedule-date";
 import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { dayjs } from "@/lib/utils";
+import { dayjs, maskPhone } from "@/lib/utils";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
-import { 读的我, 有市场只读, 现在的公海回避, 看全部 } from "@/lib/team-scope";
+import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
-import { 项目阶段客户条件 } from "@/lib/project/customer-list-projects";
+import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 未分级 } from "./query-shared";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
+import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 看得到的范围SQL } from "@/lib/scope-sql";
+import { 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
 
 /**
  * 客户列表的查询条件、取哪些字段、怎么变成一行——列表页和「导出」共用这一份（2026-10-02 排查）。
@@ -50,7 +56,10 @@ export type 客户条件 = {
   level?: string;
   /** 团队版部门（1b，2026-10-23）：负责人在这个部门（连下级）里的。没有部门数据（个人版、老云端）时不筛 */
   dept?: string;
-  /** 客户来源（企业版，11-06）：建档时选的渠道 Customer.channelId。放 AND：directOf 单键也用 channelId，不能互相盖 */
+  /**
+   * 客户来源（企业版，11-06）：建档时选的渠道 Customer.channelId。放 AND：directOf 单键也用 channelId，不能互相盖。
+   * F-049（11-25）多认「未填」（主渠道和渠道触点都空）和「触点:公司资源」这类（按渠道触点），见 lib/enterprise/customer-source-filter.ts
+   */
   channelId?: string;
   /** 创建（入库）时间（11-11）：两个日历日 YYYY-MM-DD，两头都算，北京日界线（custom-date-range.ts 创建时间段）；只给一头就只限那头 */
   createdFrom?: string;
@@ -65,7 +74,54 @@ export type 客户条件 = {
   node?: string;
   /** 「全部回收状态」（客户三态开着才认，P-界面-19 ①，构想页 C2）：沉睡 / 待回收 / 暂缓回收中 / 不计时，见 lib/enterprise/tri-state-list.ts 三态筛选条件 */
   triState?: string;
+  /** 「超过 N 天没跟进」（员工反馈 1I，11-16，提醒的临时替代）：正整数天数，口径见 久未跟进条件 */
+  idleDays?: string;
+  /**
+   * 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine 我负责的 / joined 我参与的 / visible 我可见的（= 不收窄）。
+   * 这里只认地址上写明的值、不补默认——默认看角色，客户页（page.tsx）、看板列底（board-actions.ts）先补好再传；企业版才认
+   */
+  scope?: string;
 };
+
+/**
+ * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）、负责人不是我；
+ * visible / 没带 = 不收窄（可见范围照旧由限定层管）
+ */
+export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
+  if (!企业版() || !是客户范围(scope) || scope === "visible") return null;
+  const me = userId ?? (await requireUser()).id;
+  if (scope === "mine") return { salesOwnerId: me };
+  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
+  return { AND: [{ salesOwnerId: { not: me } }, 客户id集合(await 组员客户编号(defaultClient, [me]))] };
+}
+
+/** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
+export function 久未跟进天数(raw: string | undefined): number | null {
+  if (!raw || !/^\d{1,4}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 && n <= 3650 ? n : null;
+}
+
+/**
+ * 「超过 N 天没跟进」（1I）：最近跟进（Customer.lastFollowAt，记沟通时随手写的那一格）早于「今天往前数 N 天的 0 点」；
+ * 从没跟进过的按建档时间算（同 lib/pool-db.ts 按天扫、M-公海-29「没有跟进记录的按建档日」）——昨天刚建、还没来得及跟的不算。
+ * 北京日界线：今天 11-16、N = 30，10-16 及更早跟进过的算，10-17 跟进过的不算。
+ * 只收窄这个人本来看得到的那些（条件并进 AND，范围由限定层管），不碰公海这一层
+ */
+export function 久未跟进条件(raw: string | undefined, 今: Date = new Date()): Prisma.CustomerWhereInput | null {
+  const n = 久未跟进天数(raw);
+  if (n == null) return null;
+  const 截止 = dayjs(今).startOf("day").subtract(n, "day").toDate();
+  return { OR: [{ lastFollowAt: { lt: 截止 } }, { lastFollowAt: null, createdAt: { lt: 截止 } }] };
+}
+
+/**
+ * 企业版国家筛选（1C，11-16）：按客户地址里的国家（Customer.addrCountry，列表「国家」一列显示的就是它）；
+ * 别的版本照旧按外贸档案的国家（CustomerExtra.country）
+ */
+function 国家条件(country: string | undefined): Prisma.CustomerWhereInput | null {
+  return country && 企业版() ? { addrCountry: country } : null;
+}
 
 /** 等级筛选：A–D 按字母筛；「未分级」= 没有档案行或等级空着的。别的值不筛（地址栏手改的） */
 function 等级条件(level: string | undefined): Prisma.CustomerWhereInput | null {
@@ -133,17 +189,44 @@ export function 只按页签(where: Prisma.CustomerWhereInput): "非公海" | "�
 /** 阶段 / 进程筛选：按谁能看哪些项目算。给了 userId（AI 助手经 MCP）按那个人；不给 = 当前登录的人 */
 async function 项目筛选条件(sp: 客户条件, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
   if (!企业版() || (!sp.phase && !sp.node)) return null;
-  const me = userId
-    ? await 看全部(() => prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }))
-    : await requireUser();
+  const me = await 按谁算项目(userId);
   if (!me) return { id: { in: [] } };
   return 项目阶段客户条件(me, sp);
+}
+
+/** 按谁算「我能看的项目」：给了 userId（AI 助手经 MCP）按那个人；不给 = 当前登录的人 */
+async function 按谁算项目(userId?: string) {
+  return userId
+    ? await 看全部(() => prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }))
+    : await requireUser();
+}
+
+/**
+ * 同 客户关键词条件（当前登录的人），编号名单只留我看得到的客户（11-26 看板 + 宽关键词提速）：
+ * 范围是 scope-sql.ts 看得到的（和 Prisma 限定层 客户读条件 同一个口径，tests/scope-sql.test.ts 逐身份对拍；不限定、市场只读、回避名单过上限 = null，不收窄）。
+ * 回收站里的客户照旧留着（OR deletedAt 非空）：那句 SQL 只认没删的，老路的名单不管删没删，收窄不能比老路少。
+ * 名单只是上界：用的地方（看板 lib/project/list.ts 按客户）照旧再并 客户读条件，可见范围就是老路那一份
+ */
+async function 看得到的关键词条件(raw: unknown, 另比: Parameters<typeof 客户关键词SQL>[3]): Promise<Prisma.CustomerWhereInput> {
+  const w = await 客户关键词SQL(raw, false, undefined, 另比);
+  if (!w) return {};
+  const 范围 = await 看得到的范围SQL();
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT c.id FROM "Customer" c WHERE ${w.sql}${范围 ? ` AND ((${范围.where}) OR c."deletedAt" IS NOT NULL)` : ""}`,
+    ...w.values, ...(范围?.参数 ?? []),
+  );
+  return 客户id集合(rows.map((r) => r.id));
 }
 
 export async function 客户筛选条件(
   sp: 客户条件,
   /** 关键词按谁的字段权限搜（电话藏着就不按号码匹配）；不给 = 当前登录的人。AI 助手经 MCP 调时没有 cookie，要传 */
   userId?: string,
+  /**
+   * 关键词的编号名单先按我看得到的客户收窄（客户页看板，board-query.ts，11-26）：看板拿这份条件再并上 客户读条件（lib/project/list.ts），
+   * 看不到的客户本来就不出；收窄只为名单短。只认当前登录的人（userId 不给时）
+   */
+  关键词按范围 = false,
 ): Promise<Prisma.CustomerWhereInput> {
   // 这一批导入动过的人。撤销过的批次不算（那些人已经删了 / 还原了）；撞号只记备注的客户没被动过，也不算
   const 本批 = sp.batch
@@ -153,7 +236,10 @@ export async function 客户筛选条件(
       })
     : null;
 
-  const keyword = await 客户关键词条件(sp.keyword, false, userId);
+  // 关键词还比我能看的项目的名字（2F，lib/project/customer-list-projects.ts 项目名另比）
+  const keyword = 关键词按范围 && !userId
+    ? await 看得到的关键词条件(sp.keyword, 项目名另比(() => 按谁算项目()))
+    : await 客户关键词条件(sp.keyword, false, userId, 项目名另比(() => 按谁算项目(userId)));
 
   const 等级 = 等级条件(sp.level);
   const 部门 = 部门条件(sp.dept);
@@ -163,8 +249,15 @@ export async function 客户筛选条件(
   const 按项目 = await 项目筛选条件(sp, userId);
   // 没带 triState 不读规则（三态关着、没筛时不多一条查询）
   const 三态 = sp.triState ? await 三态筛选条件(sp.triState) : null;
+  const 久未跟进 = 久未跟进条件(sp.idleDays);
+  const 国家 = 国家条件(sp.country);
+  const 范围 = await 客户范围条件(sp.scope, userId);
+  // 企业版国家走 addrCountry（上面 国家条件），外贸档案那一层只剩来源
+  const 档案国家 = 国家 ? undefined : sp.country;
+  // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
+  const 来源 = 企业版() ? 来源筛选条件(sp.channelId) : null;
   return {
-    AND: [keyword, ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(sp.channelId && 企业版() ? [{ channelId: sp.channelId }] : [])],
+    AND: [keyword, ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -185,8 +278,8 @@ export async function 客户筛选条件(
       ? { channelId: sp.directOf, referrerCustomerId: null }
       : {}),
     ...公海条件(sp),
-    ...(sp.country || sp.source
-      ? { extra: { is: { ...(sp.country ? { country: sp.country } : {}), ...(sp.source ? { source: sp.source } : {}) } } }
+    ...(档案国家 || sp.source
+      ? { extra: { is: { ...(档案国家 ? { country: 档案国家 } : {}), ...(sp.source ? { source: sp.source } : {}) } } }
       : {}),
   };
 }
@@ -203,6 +296,8 @@ export const 客户行字段 = {
   custStatus: true,
   // 企业版客户改版（定稿 P5，迁移 072）：简称、地址、分配方式。别的版本这几格都是空
   shortName: true,
+  // 客户编号（迁移 146，11-17 客户抬头 PR-1）：列表固定一列
+  customerNo: true,
   addrCountry: true,
   addrProvince: true,
   addrCity: true,
@@ -217,6 +312,8 @@ export const 客户行字段 = {
   remark: true,
   referrerCustomerId: true,
   channelId: true,
+  // 渠道触点（P-渠道-08）：主渠道空、只挂触点的客户，列表「客户来源」一列和导出写「公司资源（触点）」（F-049）
+  touchpoint: true,
   salesOwnerId: true,
   channelOwnerId: true,
   updatedAt: true,
@@ -230,12 +327,31 @@ export const 客户行字段 = {
   contracts: { select: { amount: true, ...带币种.签约 } },
   pool: { select: { reason: true } },
   extra: true,
+  // 企业版客户没有电话（E-260）：「联系电话」取主联系人的第一个号
+  contacts: 主联系人号码选,
 } satisfies Prisma.CustomerSelect;
 
 type 取到的行 = Prisma.CustomerGetPayload<{ select: typeof 客户行字段 }>;
 
-/** 全范围按一种币种排序，再取页。扫描不带档案正文，避免把整库完整行交给浏览器。 */
-export async function 客户金额分页(where: Prisma.CustomerWhereInput, order: "amount-asc" | "amount-desc", currency: string, page: number, pageSize: number): Promise<取到的行[]> {
+/** 按签约金额排的两种（全范围算金额再排，见 客户金额分页） */
+export type 金额排序 = "amount-asc" | "amount-desc";
+
+/**
+ * 客户列表的排序（地址栏 sort）→ Prisma 的 orderBy；按金额排的给「金额」（另走 客户金额分页）。
+ * 列表页（page.tsx）和详情页「上一条 / 下一条」（E-332，adjacent.ts）共用这一份，两边的顺序才一样。
+ * 带关键词的快路（关键词分页）只接默认排序，那条 SQL 的序（createdAt DESC, id DESC）和这里默认的一样
+ */
+export function 客户排序(sort: string | undefined): { 金额: 金额排序 } | Prisma.CustomerOrderByWithRelationInput[] {
+  if (sort === "amount-asc" || sort === "amount-desc") return { 金额: sort };
+  if (sort === "level-asc" || sort === "level-desc") return [{ extra: { level: { sort: sort === "level-asc" ? "asc" : "desc", nulls: "last" } } }, { createdAt: "desc" }, { id: "desc" }];
+  if (sort === "follow-asc") return [{ lastFollowAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }];
+  if (sort === "follow-desc") return [{ lastFollowAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }];
+  if (sort === "created-asc") return [{ createdAt: "asc" }, { id: "asc" }];
+  return [{ createdAt: "desc" }, { id: "desc" }];
+}
+
+/** 按金额排好的全部 id（客户金额分页 切页前那一步，详情页上下条也用它） */
+export async function 金额排序ids(where: Prisma.CustomerWhereInput, order: 金额排序, currency: string): Promise<string[]> {
   const amounts: { id: string; amount: number; createdAt: number }[] = [];
   let after: string | undefined;
   for (;;) {
@@ -250,7 +366,12 @@ export async function 客户金额分页(where: Prisma.CustomerWhereInput, order
   }
   const direction = order === "amount-asc" ? 1 : -1;
   amounts.sort((a, b) => direction * (a.amount - b.amount) || b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  const ids = amounts.slice((page - 1) * pageSize, page * pageSize).map(row => row.id);
+  return amounts.map((row) => row.id);
+}
+
+/** 全范围按一种币种排序，再取页。扫描不带档案正文，避免把整库完整行交给浏览器。 */
+export async function 客户金额分页(where: Prisma.CustomerWhereInput, order: 金额排序, currency: string, page: number, pageSize: number): Promise<取到的行[]> {
+  const ids = (await 金额排序ids(where, order, currency)).slice((page - 1) * pageSize, page * pageSize);
   if (!ids.length) return [];
   const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
   const positions = new Map(ids.map((id, index) => [id, index]));
@@ -258,9 +379,10 @@ export async function 客户金额分页(where: Prisma.CustomerWhereInput, order
 }
 
 /** 快路径接得住的本表等值筛选（列名固定，值参数绑定） */
-const 等值列 = ["grade", "followStatus", "decisionStatus", "custStatus", "customerType", "archiveTier", "salesOwnerId", "channelOwnerId", "channelId"] as const;
+// 客户来源（channelId）不在这里：它还认「未填」「触点:…」，单独拼（来源筛选SQL）
+const 等值列 = ["grade", "followStatus", "decisionStatus", "custStatus", "customerType", "archiveTier", "salesOwnerId", "channelOwnerId"] as const;
 /** 等值列里只有企业版认的（开关关着地址栏带了也当没带） */
-const 企业版才筛: readonly string[] = ["custStatus", "customerType", "archiveTier", "channelId"];
+const 企业版才筛: readonly string[] = ["custStatus", "customerType", "archiveTier"];
 
 /**
  * 带关键词的列表：总数、钳过的页码和这一页的 id 用一条 SQL 出（P2，2026-10-28）。
@@ -268,7 +390,7 @@ const 企业版才筛: readonly string[] = ["custStatus", "customerType", "archi
  * 10 万客户搜「138」要 1.6–1.9 s；这样写 60–75 ms（老板）、7–10 ms（业务员）。
  *
  * 范围和 lib/team-scope.ts 的 可见客户(读的我) ∧ 公海条件 是同一个口径，化简后：
- * 「客户」页签 = 我负责（销售或渠道；企业版只认销售负责人，11-04）∧ 不在公海；「公海」页签 = 在公海（公海人人看得到，原负责人回避的除外，11-03）；老板只剩页签条件。
+ * 「客户」页签 = 我负责（销售或渠道；企业版只认销售负责人，11-04；企业版另加本人进组的项目挂着的客户，同 scope-sql 组员那支）∧ 不在公海；「公海」页签 = 在公海（公海人人看得到，原负责人回避的除外，11-03）；老板只剩页签条件。
  * **那边的可见范围改了，这里要跟着改**（customer-keyword-page.test.ts 拿 Prisma 老路逐页对拍守着）。
  * 这里只给 id，行由调用方经限定层再取一次：范围就算写宽了，也只会多算总数，不会多给行。
  *
@@ -277,13 +399,17 @@ const 企业版才筛: readonly string[] = ["custStatus", "customerType", "archi
 export async function 关键词分页(sp: 客户条件, 请求页: number, pageSize: number): Promise<{ total: number; page: number; ids: string[] } | null> {
   // 回收状态筛选只在三态开着、值认得出时才算数（关着地址栏带了 triState 照样走这条快路，11-12）
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
-  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone)) return null;
-  const kw = await 客户关键词SQL(sp.keyword);
+  // 「我参与的」要按项目组员挑客户，裸 SQL 不另写一份，走老路
+  if (sp.scope === "joined" && 企业版()) return null;
+  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays)) return null;
+  // 项目名另比同老路（客户筛选条件）：只比我能看的项目
+  const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
   if (!kw) return null;
   const 公海 = sp.pool === "1";
   const 谁 = await 读的我(defaultClient);
   // 回收站里的客户（企业版软删，P9）不进列表：裸 SQL 不过 Prisma 扩展，这里自己带上
-  const 段 = [kw.sql, 'c."deletedAt" IS NULL'];
+  // 关键词走三字索引时 deletedAt 前加 +：从名单出发按主键取，不顺 deletedAt 索引扫全表（见 客户关键词SQL 的 走索引）
+  const 段 = [kw.sql, kw.走索引 ? '+c."deletedAt" IS NULL' : 'c."deletedAt" IS NULL'];
   const 值: unknown[] = [...kw.values];
   if (公海) {
     段.push('EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
@@ -305,12 +431,27 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
       const ids = typeof 谁 === "string" ? [谁] : [...谁];
       const q = ids.map(() => "?").join(", ");
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
-      if (企业版()) { 段.push(`c."salesOwnerId" IN (${q})`); 值.push(...ids); }
-      else { 段.push(`(c."salesOwnerId" IN (${q}) OR c."channelOwnerId" IN (${q}))`); 值.push(...ids, ...ids); }
+      if (企业版()) {
+        // 项目组员（V3.5.1）：本人进的组挂着的客户也算（11-24 ②只认本人），同 scope-sql 看得到的 / team-scope 限定条件的组员那支。
+        // 原来这里只按负责人算，组员的客户带关键词搜不出、不带又看得到（11-24 审查）
+        const 组员 = await 组员客户段();
+        // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 scope-sql 看得到的）：算好的编号名单；过上限时上面 有市场只读 已走老路
+        const 线建 = (await 现在的条线建的客户(defaultClient)) ?? [];
+        const 线建sql = 线建.length ? ` OR c.id IN (${线建.map(() => "?").join(", ")})` : "";
+        段.push(`(c."salesOwnerId" IN (${q})${组员.sql}${线建sql})`);
+        值.push(...ids, ...组员.参数, ...线建);
+        // 带了 OR：deletedAt 前加 +，不然没统计信息的 SQLite 嫌 OR 贵、改顺 deletedAt 索引扫整表（同 scope-sql 名下那句）
+        if (组员.sql || 线建sql) 段[1] = '+c."deletedAt" IS NULL';
+      } else { 段.push(`(c."salesOwnerId" IN (${q}) OR c."channelOwnerId" IN (${q}))`); 值.push(...ids, ...ids); }
     }
     段.push('NOT EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
   }
   for (const col of 等值列) if (sp[col] && (!企业版才筛.includes(col) || 企业版())) { 段.push(`c."${col}" = ?`); 值.push(sp[col]); }
+  // 客户来源（企业版才认，同 客户筛选条件）
+  const 来源 = 企业版() ? 来源筛选SQL(sp.channelId) : null;
+  if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }
+  // 「我负责的」（同 客户范围条件 的 mine）
+  if (sp.scope === "mine" && 企业版()) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }
   // a 放每页条数和请求页，下面的 ? 按出现顺序绑定；页码钳在 SQL 里做（越界页回最后一页，0 条回第 1 页），和 page.tsx 原来的公式一样。
   // m 必须 MATERIALIZED：不然 SQLite 会把它内联两次，扫两遍；关键词命中一次扫完记下来，数和排序都在 m 上做
   const rows = await prisma.$queryRawUnsafe<{ total: number | bigint; id: string | null }[]>(
@@ -328,10 +469,27 @@ SELECT n.total AS total, p.id AS id FROM n LEFT JOIN (
   return { total, page, ids: rows.flatMap((r) => (r.id ? [r.id] : [])) };
 }
 
+/**
+ * 关键词快路「客户」页签要并进去的组员那一段（` OR c.id IN (…)`），和 scope-sql.ts 看得到的 的组员同一个口径：
+ * 范围里算好的编号名单（现在的组员客户，只认本人进的组）；名单过上限（null）退回子查询，组员条件认 现在的组员本人；不是组员不加
+ */
+async function 组员客户段(): Promise<{ sql: string; 参数: string[] }> {
+  const 名单 = await 现在的组员客户(defaultClient);
+  if (名单 === undefined || (名单 && !名单.length)) return { sql: "", 参数: [] };
+  if (名单) return { sql: ` OR c.id IN (${名单.map(() => "?").join(", ")})`, 参数: 名单 };
+  const 人 = await 现在的组员本人(defaultClient);
+  const 人们 = 人 === null ? [] : typeof 人 === "string" ? [人] : [...人];
+  return {
+    sql: ` OR c.id IN (SELECT p."customerId" FROM "Project" p JOIN "ProjectMember" m ON m."projectId" = p.id WHERE m."userId" IN (${人们.map(() => "?").join(", ") || "''"}) AND m."inviteStatus" = 'JOINED' AND p."deletedAt" IS NULL)`,
+    参数: 人们,
+  };
+}
+
 /** 按给定的 id 顺序取行（经限定层）。关键词快路径用 */
 export async function 按序取客户行(ids: string[]): Promise<取到的行[]> {
   if (!ids.length) return [];
-  const 行 = await prisma.customer.findMany({ where: { id: { in: ids } }, select: 客户行字段 });
+  // 按主键取（第四轮 11-14）：带着 deletedAt IS NULL 时 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位，见 按主键取没删的
+  const 行 = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...客户行字段, deletedAt: true } }));
   const 位 = new Map(ids.map((id, i) => [id, i]));
   return 行.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!);
 }
@@ -340,7 +498,8 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
   return {
     id: r.id,
     name: r.name,
-    phone: 号(r.phone),
+    // 企业版客户没有电话（E-260）：取主联系人的第一个号，脱敏器照旧套上
+    phone: 号(客户电话(r)),
     school: r.school,
     grade: r.grade,
     major: r.major,
@@ -348,6 +507,7 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     decisionStatus: r.decisionStatus,
     custStatus: r.custStatus,
     shortName: r.shortName,
+    customerNo: r.customerNo,
     addrCountry: r.addrCountry,
     addrProvince: r.addrProvince,
     addrCity: r.addrCity,
@@ -362,6 +522,7 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     referrerCustomerId: r.referrerCustomerId,
     channelId: r.channelId,
     channelName: r.channel?.name ?? null,
+    touchpoint: r.touchpoint,
     // 推荐人可能是渠道，也可能是已有学员
     referrerName: r.referrerCustomer?.name ?? r.channel?.name ?? null,
     // 渠道归属：往上两代的计算结果
@@ -386,3 +547,17 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
 }
 
 export type 客户行 = ReturnType<typeof 成客户行>;
+
+/**
+ * 客户列表页上的一行（29Q，11-20）：列表「联系电话」一列显示服务端给的号、带一键复制，
+ * 所以要藏的号在这里就打好码，浏览器拿不到原号：
+ *   - 号码脱敏器（销售教练、字段权限里电话「看不到」的角色）照旧，见 成客户行 的 号；
+ *   - 公海里的客户照旧打码（用户 11-20 定「不显示」）：电话和 WhatsApp 都是号码，都打；领到手、不在公海了才显示完整号码。
+ * 导出不走这里（导出口径另说，见 export-action.ts）
+ */
+export function 成列表行(r: 取到的行, 号: (p: string) => string): 客户行 {
+  const 行 = 成客户行(r, 号);
+  if (!r.pool) return 行;
+  const 打 = <T extends string | null | undefined>(p: T): T => (p ? (maskPhone(p) as T) : p);
+  return { ...行, phone: 打(行.phone), extra: { ...行.extra, whatsapp: 打(行.extra.whatsapp) } };
+}

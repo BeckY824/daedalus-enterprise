@@ -2,18 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, ConfigProvider, Drawer } from "antd";
+import { useNavGo } from "@/lib/nav-pending";
+import { Badge, Button, ConfigProvider, Drawer, Tooltip } from "antd";
 import { BellOutlined } from "@ant-design/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { businessDayjs } from "@/lib/business-clock";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
-import { 时长 } from "@/lib/motion";
+import { 时长, 曲线, 间隔 } from "@/lib/motion";
 import { 读我的通知, 读未读通知数, 标已读, 全部标已读 } from "@/app/(app)/notice-actions";
 import type { 通知行 } from "@/lib/enterprise/notify";
+import { 去放弃参数, 放弃后要离开 } from "@/lib/enterprise/lead-giveup-core";
+import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
+import { 晚到, type 或晚到 } from "@/components/LateCount";
 
 /**
  * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
  * 点开右侧抽屉列最近 30 条，点一条 = 标已读 + 跳到对应页面；顶上「全部已读」。
+ * 分到我的线索、超时提醒（链接带 ?giveup=1，发那一刻能放弃）、且此刻还能放弃的（服务端现判，通知行.放弃项目，11-21）：
+ * 条目下多一颗「放弃（豁免）」，点了在抽屉上原地弹放弃框（projects/[id]/GiveUpDialog，同项目页、首页那个框）；成了那颗换成「已放弃，转给 X」。
+ * 点条目本身照旧去不带参数的地址（只看）。
  * 未读数每分钟（页面在前台时）问一次服务端；抽屉打开时现拉列表。
  * 减弱动态：抽屉不滑、列表不淡入（lib/reduced-motion.ts）。
  * 抽屉（连同包它的 ConfigProvider）第一次点开才挂：带主题的 ConfigProvider 一挂上，antd 就按新主题把整套样式再生成一遍，
@@ -44,12 +51,30 @@ export function 多久以前(iso: string, 现在 = Date.now()): string {
   return businessDayjs(iso).format("M月D日");
 }
 
-export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初始未读?: number; 手机?: boolean }) {
+/**
+ * 初始未读：layout 不等这个数（11-26），可以是 Promise——铃铛先出，红数到了在流里填进角上（components/LateCount.tsx）。
+ * 之后的数照旧是这里自己问的（每分钟、打开抽屉、点了已读），以那个为准
+ */
+export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初始未读?: 或晚到<number>; 手机?: boolean }) {
   const router = useRouter();
+  /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
+  const 去页 = useNavGo();
   const 少 = useSystemReducedMotion();
-  const [未读, set未读] = useState(初始未读);
+  /** null = 还没自己问过、初始数也还没到：显示的数从 初始未读 拿 */
+  const [未读值, set未读] = useState<number | null>(typeof 初始未读 === "number" ? 初始未读 : null);
+  useEffect(() => {
+    if (typeof 初始未读 === "number") return;
+    let 还在 = true;
+    初始未读.then((n) => 还在 && set未读((原) => 原 ?? n), () => {});
+    return () => {
+      还在 = false;
+    };
+  }, [初始未读]);
+  const 未读 = 未读值 ?? 0;
   const [开着, set开着] = useState(false);
   const [挂过, set挂过] = useState(false);
+  /** 第几次打开：列表按它换 key，每次打开条目都依次落位一遍（原型 g.notice「改后」） */
+  const [开次, set开次] = useState(0);
   const [行们, set行们] = useState<通知行[] | null>(null);
   const [忙, set忙] = useState(false);
   const [展开的, set展开的] = useState<ReadonlySet<string>>(() => new Set());
@@ -90,19 +115,31 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   const 打开 = () => {
     set挂过(true);
     set开着(true);
+    set开次((n) => n + 1);
     void 拉();
   };
 
   const 点 = (r: 通知行) => {
     if (!r.read) {
       set行们((原) => 原?.map((x) => (x.id === r.id ? { ...x, read: true } : x)) ?? 原);
-      set未读((n) => Math.max(0, n - 1));
+      set未读((n) => Math.max(0, (n ?? 0) - 1));
       标已读(r.id).then(set未读).catch(() => {});
     }
     if (r.link) {
       set开着(false);
-      router.push(r.link);
+      // 带 ?giveup=1 的（11-21）：点这一条只去看，不弹放弃框；要放弃点下面那颗「放弃（豁免）」
+      去页.push(去放弃参数(r.link));
     }
+  };
+  /** 正在放弃的那条（原地弹框）；放弃成了的：项目 id → 接手人 */
+  /** 去 = 这条通知的链接去掉 ?giveup=1（服务端已换成项目页会跳去的最终地址，notice-actions.ts 读我的通知） */
+  const [放的, set放的] = useState<{ 通知: string; 项目: string; 去: string | null } | null>(null);
+  const [放成, set放成] = useState<Readonly<Record<string, string>>>({});
+  /** 「放弃（豁免）」：标已读 + 原地弹放弃框 */
+  const 点放弃 = (r: 通知行) => {
+    if (!r.放弃项目) return;
+    点({ ...r, link: null });
+    set放的({ 通知: r.id, 项目: r.放弃项目, 去: r.link ? 去放弃参数(r.link) : null });
   };
 
   const 全读 = async () => {
@@ -116,12 +153,26 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     }
   };
 
-  const 说法 = 未读 > 0 ? `通知，${未读} 条未读` : "通知";
+  /** 铃铛这颗钮（带角上红数）。初始数没到时同一颗钮、不带数，到了只多出角上那个红数，不挪位置 */
+  const 钮 = (未读: number) => {
+    const 说法 = 未读 > 0 ? `通知，${未读} 条未读` : "通知";
+    return !手机 ? (
+        /* 设计语言 H-B · H-新11：悬停出一句提示（「通知，N 条未读」），不再只有一块灰底；
+           红数收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），99+ 也不压出钮外、不压到左栏边 */
+        <Tooltip title={说法} placement="bottom" mouseEnterDelay={0.3}>
+          <Badge count={未读} size="small" overflowCount={99} className="notice-bell-badge">
+            <Button type="text" className="notice-bell" icon={<BellOutlined />} aria-label={说法} onClick={打开} />
+          </Badge>
+        </Tooltip>
+      ) : (
+        <Badge count={未读} size="small" overflowCount={99}>
+          <Button type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
+        </Badge>
+      );
+  };
   return (
     <>
-      <Badge count={未读} size="small" overflowCount={99} offset={手机 ? undefined : [-4, 4]}>
-        <Button type="text" className={手机 ? undefined : "notice-bell"} icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
-      </Badge>
+      <晚到 值={初始未读} 占={0}>{(初) => 钮(未读值 ?? 初)}</晚到>
       {挂过 && (
         <ConfigProvider theme={{ token: { motion: !少 } }}>
           <Drawer
@@ -135,17 +186,23 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                 全部已读
               </Button>
             }
-            styles={{ wrapper: { width: "min(380px, 100vw)" }, body: { padding: 0 } }}
+            styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" }, body: { padding: 0 } }}
           >
             {行们 === null ? (
               <p className="notice-empty muted">正在读取…</p>
             ) : 行们.length === 0 ? (
               <p className="notice-empty muted">还没有通知</p>
             ) : (
-              <ul className="notice-list" aria-label="通知列表">
-                <AnimatePresence initial={false}>
-                  {行们.map((r) => (
-                    <motion.li key={r.id} initial={少 ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 少 ? 0 : 时长.base }}>
+              <ul key={开次} className="notice-list" aria-label="通知列表">
+                {/* 打开时条目从右边一点点依次落位（前 6 条错开，再往后同时到，不让人等）；减弱动态只淡入不位移 */}
+                <AnimatePresence initial={!少}>
+                  {行们.map((r, i) => (
+                    <motion.li
+                      key={r.id}
+                      initial={少 ? false : { opacity: 0, x: 10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 少 ? 0 : 时长.base, ease: 曲线.ease, delay: 少 ? 0 : Math.min(i, 6) * 间隔 }}
+                    >
                       <button type="button" className={`notice-item${r.read ? "" : " unread"}`} onClick={() => 点(r)} aria-label={`${r.read ? "" : "未读，"}${r.title}`}>
                         <span className="notice-dot" aria-hidden="true" />
                         <span className="notice-main">
@@ -158,6 +215,13 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           </span>
                         </span>
                       </button>
+                      {r.放弃项目 && 放成[r.放弃项目] ? (
+                        <div className="notice-giveup-done" role="status" data-testid="notice-giveup-done">已放弃，转给 {放成[r.放弃项目]}</div>
+                      ) : r.放弃项目 ? (
+                        <div className="notice-giveup">
+                          <Button size="large" danger className="notice-giveup-btn" onClick={() => 点放弃(r)} data-testid="notice-giveup">放弃（豁免）</Button>
+                        </div>
+                      ) : null}
                       {通知要展开(r.body) && (
                         <button type="button" className="notice-more" aria-expanded={展开的.has(r.id)} onClick={() => 切展开(r.id)}>
                           {展开的.has(r.id) ? "收起" : "展开全文"}
@@ -170,6 +234,22 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             )}
           </Drawer>
         </ConfigProvider>
+      )}
+      {放的 && (
+        <GiveUpDialog
+          key={放的.通知}
+          projectId={放的.项目} 开 关={() => set放的(null)}
+          // 铃铛里没有「线索验证」框：关抽屉去项目页判
+          打开判无效={() => { set开着(false); 去页.push(放的.去 ?? `/projects/${encodeURIComponent(放的.项目)}`); }}
+          成={(接手人, 客户) => {
+            set放成((原) => ({ ...原, [放的.项目]: 接手人 }));
+            set放的(null);
+            // 正停在这条线索（项目页、客户详情这条项目）或这位客户上（跟着转走了，或没选项目、客户也没留给他）：刷新会 404（他已不是负责人，同 #388），
+            // 去项目列表（抽屉里那句「已放弃，转给 X」留着）；别的页重拉一遍
+            if (放弃后要离开(window.location.pathname, window.location.search, 放的.项目, 客户)) router.push("/projects");
+            else router.refresh();
+          }}
+        />
       )}
     </>
   );

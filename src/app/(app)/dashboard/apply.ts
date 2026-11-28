@@ -5,27 +5,35 @@ import { scheduleValue } from "@/lib/schedule-date";
 import { 读现值 } from "@/lib/agent/current-values";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
 import { 认渠道触点 } from "@/lib/enterprise/touchpoint";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
-import { buildProposal, missingFields, summarizeApplied, 可改字段表, type Proposal, type 一处改动 } from "@/lib/agent/proposals";
+import { buildProposal, missingFields, summarizeApplied, 可改字段表, 线索号码行, 线索卡地址, type Proposal, type 一处改动 } from "@/lib/agent/proposals";
 import { statusLabel, type BusinessConfig } from "@/lib/business-config";
 import { patchCustomer, saveCustomer, saveContract } from "../customers/actions";
 import { saveFollowUp, savePlan, deleteFollowUp } from "../customers/[id]/actions";
+import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { saveLead } from "../leads/actions";
 import { 建档向导 } from "../projects/actions";
+import { 给客户建项目, type 给客户建项目输入 } from "../customers/[id]/project-actions";
+import { 落到渠道 } from "@/lib/enterprise/channel-main";
+import { 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import { 名键 } from "@/lib/enterprise-import/clean";
+import { 读的我 } from "@/lib/team-scope";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
-import { 客户在推项目 } from "@/lib/project/active";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
-import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
+import { 号码库类型, 库类型到号码类型 } from "@/lib/enterprise/contact-dedupe";
+import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
+import { 老三格 } from "@/lib/enterprise/customer-v2";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { saveChannel } from "../channels/actions";
 import { 按名字找负责人 } from "@/lib/owners";
@@ -33,6 +41,8 @@ import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { 删回款 } from "../projects/payment-actions";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
+import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 /**
  * 确认之后怎么撤回去。只给能**干净还原**的两种：记了一条跟进（删掉它）、改了一个状态（改回原值）。
@@ -57,7 +67,31 @@ export type 附件去处 = { contactId: string } | { leadId: string };
 
 /** 项目：企业版新线索卡建成的项目 id，卡上「查看」直接打开它（10-30 交互审核） */
 /** 回收站号：只在回收站里撞上的号码（客户 11-05），卡上给「从回收站捞回」（customers/number-actions.ts 从回收站捞回） */
-export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; 附件去处?: 附件去处; 项目?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string } };
+/**
+ * 首条附件票（11-18 员工反馈「录入的时候添加不了截图」）：新线索卡上勾了把对话里带的截图存成附件，确认时交 首条附件，
+ * 建成项目照建档向导同一套签一张首条附件票给录入人（lib/enterprise/first-follow-ticket.ts），浏览器凭票把截图传到这条首条沟通上
+ */
+export type 首条附件票 = { followUpId: string; 票: string };
+/**
+ * 记到客户：新线索卡的客户名撞上自己名下的客户（12-15 第三批 E 件），卡上点「记到这位客户上」再确认时交那位客户的 id：
+ * 不新建客户，卡上的项目和首条沟通走 给客户建项目 挂到这位客户上（限定层、同事只读、公海先领取、只读角色都在那里判）；
+ * 卡上的联系人和号码不带过去（要加到这位客户的联系人里，去客户页加）
+ */
+export type 确认选项 = { 首条附件?: boolean; 记到客户?: string };
+/**
+ * 同事号：市场成员撞上同事名下的客户（重复咨询第一步 · 出口 C），卡上给「在 X 名下新建线索」（customers/repeat-inquiry-actions.ts）；
+ * 交销售 = 负责人接不了指定分配，键写「新建线索交销售」（按区域自动分给销售、客户不动）
+ * 在推个数：市场成员撞上本机客户时这位客户在推的项目个数（含 0，只给个数），卡上错误下面写一行（ai-lead-dedupe.ts）
+ * 后售：带了在推个数的（同一道可见条件）、撞上的本机客户名下有交付结清的项目（11-25，P-界面-63），卡上「当前进程」的潜客培育那一项写后售培育；存的照旧潜客培育（ai-lead-dedupe.ts）
+ */
+export type 同事号 = { 类型: string; 值: string; 负责人名: string; 交销售?: true };
+/** 我名下客户：新线索卡的客户名撞上自己名下的客户（建档向导回的 撞号.我名下），卡上给「记到这位客户上」（确认选项.记到客户） */
+export type 我名下客户 = { id: string; 名: string };
+/** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」），卡上落印下面一行；推进那句另走 推进，这里不带 */
+/** 推进：写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
+export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string;
+  /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
+  直达?: Record<string, string> } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。
@@ -86,6 +120,8 @@ async function 改档案(customerId: string, changes: 一处改动[]): Promise<{
 
   const 取值 = (f: string) => changes.find((c) => c.field === f)?.value;
   const 有 = (f: string) => changes.some((c) => c.field === f);
+  // 企业版客户没有电话（E-260，11-24）：号码在联系人上，改客户卡不收电话（saveCustomer 编辑也不认这一格）
+  if (企业版() && 有("phone")) return { ok: false, error: "客户本身没有电话，号码请到联系人上改" };
 
   // 关系字段：模型给的是名字，这里解析成 id。重名直接报错，绝不猜——
   // 猜错就是把客户挂到别人名下，而且没人会发现
@@ -235,7 +271,7 @@ function 放掉凭据(userId: string, u: unknown) {
   }
 }
 
-export async function applyProposal(input: Proposal): Promise<ApplyResult> {
+export async function applyProposal(input: Proposal, 选项?: 确认选项): Promise<ApplyResult> {
   const me = await requireUser();
   /*
     同一张卡确认第二次：不再做一遍（第二轮 AI）。原来只靠前端按钮变灰，网慢时连点、或者刷新后又点一次，
@@ -248,7 +284,9 @@ export async function applyProposal(input: Proposal): Promise<ApplyResult> {
   记下确认过(卡键);
   let r: ApplyResult | undefined;
   try {
-    r = await 做这张卡(input, me);
+    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined);
+    // 算不出来不挡：写已经成了，「查看」照旧去项目页
+    if (r.ok) r = { ...r, ...(await 查看直达(me, input, r.项目).catch(() => ({}))) };
     return r;
   } finally {
     if (!r?.ok) 确认过的卡.delete(卡键);
@@ -259,45 +297,57 @@ export async function applyProposal(input: Proposal): Promise<ApplyResult> {
   }
 }
 
+/** 卡上「查看」可能去的项目（建成的、卡上挂的、项目类卡的对象）：会跳客户页的给最终地址；一个都不跳 = 不带这一格 */
+async function 查看直达(me: { id: string; role: string }, p: Proposal, 建成?: string): Promise<{ 直达?: Record<string, string> }> {
+  const q = p as { projectId?: unknown; targetId?: unknown };
+  const ids = [建成, q.projectId, q.targetId].filter((x): x is string => typeof x === "string" && !!x);
+  if (!ids.length) return {};
+  const 直达 = Object.fromEntries([...(await 项目链接们(me, ids))].filter(([id, 到]) => !到.startsWith(`/projects/${encodeURIComponent(id)}`)));
+  return Object.keys(直达).length ? { 直达 } : {};
+}
+
 /**
  * 企业版只用项目时的新线索卡：走项目的建档向导，建一位客户、主要联系人和一个线索阶段的项目，首条跟进写明从对话来。
  * 不给撤销：向导一笔建了好几样，撤回去要删客户，交给人到项目页处理。
  * 建之前按全部联系方式查重（10-27 会议，ai-lead-dedupe.ts）：电话加备注里认得出的邮箱 / 微信 / 阿里国际站ID，撞了不建、提醒原负责人。
  * 不撞：创建人 = 录入人；负责人按分配方式（指定 → 那位销售，客户跟着走；自动 → 建在我名下再按业务线分；暂不分配 / 个人自持 → 自己）
  */
-async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string } }> {
+async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 }> {
   const meId = me.id;
-  const 号 = p.phone.trim();
   const { 号们: 备注号们, 剩 } = 认出备注里的号码(p.remark || "");
-  // 2026-11-01 起卡上有邮箱、微信自己的格（认图出的卡）：和备注里认出的一起查重，卡上那格优先
-  const 格号们 = ([["邮箱", p.email], ["微信", p.wechat]] as const)
-    .map(([类型, v]) => (v?.trim() ? 验号码(类型, v.trim()) : null))
-    .filter((h): h is Extract<ReturnType<typeof 验号码>, { ok: true }> => Boolean(h?.ok));
-  const 号们 = [...格号们, ...备注号们.filter((h) => !格号们.some((g) => g.类型 === h.类型 && g.值 === h.值))];
-  const 手机 = 号 ? 验号码("手机号", 号) : null;
-  const 撞了 = await AI建档查重详([...(手机?.ok ? [手机] : []), ...号们], me, { 入口: "AI建档", 来源: p.source, 内容: 剩 });
-  if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}) };
-  const 邮箱 = 号们.find((h) => h.类型 === "邮箱")?.值 ?? null;
-  const 微信 = 号们.find((h) => h.类型 === "微信")?.值 ?? null;
-  // 客户只有一格企业号码：有电话放电话；没电话按邮箱 → 微信 → 阿里国际站ID（类型值还叫旺旺ID）放第一个认出的（新建客户企业号码不是手机号才免填电话）。
-  // 邮箱、微信另有联系人那格；阿里国际站ID没占企业号码的话那行留回备注（按新叫法写回）。WhatsApp 不是号码类型，写进备注
-  const 旺旺 = 号们.find((h) => h.类型 === "旺旺ID");
-  const 企业号 = 号 ? { 类型: "手机号", 值: 号 } : (["邮箱", "微信", "旺旺ID"] as const).map((t) => 号们.find((h) => h.类型 === t)).find(Boolean);
-  const 备注 = [
-    剩,
-    旺旺 && 企业号?.类型 !== "旺旺ID" ? `${号码类型叫法("旺旺ID")}：${旺旺.值}` : "",
-    p.whatsapp?.trim() && p.whatsapp.trim() !== 号 ? `WhatsApp：${p.whatsapp.trim()}` : "",
-  ].filter(Boolean).join("\n");
-  const 国家 = p.country?.trim() || "";
-  const 城市 = p.city?.trim() || "";
   /*
-    国家 / 城市填到哪（11-04 用户：「摩洛哥客户」这类分不清是项目地址还是联系人地址的，交给用户判断）：卡上勾了哪几格就填哪几格；
-    老卡没这格（区域去处 undefined）照原来只进客户地址。城市不带国家会被当成国内，所以客户、项目那两格没国家就不填
+    联系方式（11-17 员工反馈「只能填电话」）：卡上「类型 + 号码」几行（老卡按电话 / 微信 / 邮箱 / WhatsApp 几格算，电话当手机），
+    备注里认出的邮箱 / 微信 / 阿里国际站ID 并在后面（同类同号只留一行）。按联系人表单同一套验（号码类型字典、格式、占位号）
   */
-  const 去处 = p.区域去处 ?? (国家 ? ["客户" as const] : []);
-  const 进客户 = 去处.includes("客户") && 国家;
-  const 进项目 = 去处.includes("项目") && 国家;
-  const 联系人地址 = 去处.includes("联系人") ? [国家, 城市].filter(Boolean).join(" ").slice(0, 联系人地址上限) : "";
+  const 验 = await 验联系人号码们([
+    ...线索号码行(p),
+    ...备注号们.map((h) => ({ kind: 号码库类型[h.类型 as keyof typeof 号码库类型] ?? "", value: h.值 })),
+  ]);
+  if (!验.ok) return { ok: false, error: 验.error };
+  const 行们 = 验.行们;
+  // 手机 / 邮箱 / 微信 / 阿里国际站ID 全公司查重（和建档同一套，ai-lead-dedupe.ts）；座机、WhatsApp 这些只记进联系人
+  const 建档号 = (r: (typeof 行们)[number]) => {
+    const 类型 = 库类型到号码类型[r.kind];
+    return 类型 ? { 类型, 值: r.value, 键: r.numberKey } : null;
+  };
+  const 号们 = 行们.map(建档号).filter((h) => h !== null);
+  // 记到已有客户：卡上的号不记进任何地方，不再查重（上一次确认已查过、没撞号，撞的是客户名）
+  const 撞了 = 记到客户 ? null : await AI建档查重详(号们, me, { 入口: "AI建档", 来源: p.source, 内容: 剩 });
+  if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}), ...(撞了.公海 ? { 公海号: { 类型: 撞了.公海.类型, 值: 撞了.公海.值 } } : {}), ...(撞了.同事 ? { 同事号: { 类型: 撞了.同事.类型, 值: 撞了.同事.值, 负责人名: 撞了.同事.负责人名, ...(撞了.同事.交销售 ? { 交销售: true as const } : {}) } } : {}), ...(撞了.在推 != null ? { 在推个数: 撞了.在推 } : {}), ...(撞了.后售 ? { 后售: true as const } : {}) };
+  // 客户只有一格企业号码：有手机放手机；没手机按邮箱 → 微信 → 阿里国际站ID（类型值还叫旺旺ID）放第一个（新建客户企业号码不是手机号才免填电话）。
+  // 全部几行都记进联系人的联系方式（建档向导 联系人.号码们）；一个都占不了企业号码的（只有座机、WhatsApp…）客户电话空着，联系人带着号
+  const 企业号 = (["phone", "email", "wechat", "wangwang"] as const).map((k) => 行们.find((r) => r.kind === k)).map((r) => r && 建档号(r)).find(Boolean) ?? null;
+  const 号 = 企业号?.类型 === "手机号" ? 企业号.值 : "";
+  const 备注 = 剩;
+  /*
+    国家 / 省 / 城市填到哪（11-04 用户：「摩洛哥客户」这类分不清是项目地址还是联系人地址的，交给用户判断）：卡上勾了哪几格就填哪几格；
+    老卡没这格（区域去处 undefined）只进客户地址。只有省 / 城市没国家的也照填，按国内存（11-18 加急：原来没国家就不填，
+    写了城市哪都没落，市场自动分配按区域成了「未知」、两条线都算）。和卡上显示的「按客户区域自动定」同一个函数
+  */
+  const 地 = 线索卡地址(p);
+  const 进客户 = 地.客户;
+  const 进项目 = 地.项目;
+  const 联系人地址 = 地.联系人.slice(0, 联系人地址上限);
   // 企业版新建线索要选渠道：卡上只有来源一格，按整名 / 只含一个渠道名 / 竖线前平台前缀唯一来认（lib/enterprise/channel-match.ts，卡片预选同一个函数），对上多个不猜
   // 历史渠道（P-渠道-06）只承载历史客户、主渠道停用了的子渠道（P-渠道-13）也不能选：AI 新建线索同样不认（可选渠道条件，和新建的渠道下拉同一个）
   // 只有主渠道（没有子渠道）的也认：按主渠道名对，对上的是占位 id，建档向导里落成子渠道名留空的那条渠道（channel-main.ts 落到渠道）
@@ -321,48 +371,109 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   const 我的线 = (await prisma.entMember.findUnique({ where: { userId: meId }, select: { line: true } }))?.line;
   // 指定分配给了别人：项目归那人；客户归谁由 建档向导 定（企业版客户留在我名下，市场给销售才转，P-转-03、X-18）。其余先建在我名下，建好再转
   const 项目负责人 = (p.分配方式 === 0 || p.分配方式 === undefined) && p.ownerId ? p.ownerId : meId;
+  const 跟进 = {
+    type: "OTHER", content: 渠道 ? `在首页对话里新建的线索，渠道：${渠道.name}` : `在首页对话里新建的线索，渠道触点：${触点}`, occurredAt: new Date().toISOString(),
+    下一步时间: p.nextAt || null,
+    ...(p.下一步?.trim() ? { 下一步: p.下一步.trim() } : {}),
+    节点: p.节点 ?? 企业版字典.节点们.线索[0],
+  };
+  if (记到客户) return 记到已有客户(p, me, 记到客户, { 项目负责人, 业务线: p.业务线 ?? (是业务线(我的线) ? 我的线 : "暂不分配"), 渠道id: 渠道?.id ?? null, 进项目, 跟进, 要传附件 });
   const r = await 建档向导({
     客户: {
       name: p.name, phone: 号, 企业号码: 企业号 ? { 类型: 企业号.类型, 值: 企业号.值 } : null,
       school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null,
       remark: 备注 || null, salesOwnerId: 项目负责人, channelId: 渠道?.id ?? null, referrerCustomerId: null, ...(触点 ? { touchpoint: 触点 } : {}),
-      // 国家、城市进客户地址（和新建客户同一格）；城市不带国家会被当成国内，所以没国家就不交城市
-      ...(进客户 ? { 企业资料: { addrCountry: 国家, addrCity: 城市 || null } } : {}),
+      // 国家、省、城市、区县、详细地址进客户地址（和新建客户同一格，规整地址：没国家的按国内）
+      ...(进客户 ? { 企业资料: 进客户 } : {}),
     },
-    联系人: { name: p.contact.trim() || p.name, phone: 号 || null, email: 邮箱, wechat: 微信, ...(联系人地址 ? { address: 联系人地址 } : {}) },
+    // 联系人姓名 11-17 起选填：没填存空串（显示「—」），不拿客户名称顶、不写占位（P-抬头-13、没填的都显示「—」）
+    联系人: { name: p.contact.trim(), ...(p.position?.trim() ? { position: p.position.trim() } : {}), ...老三格(行们), 号码们: 行们.map((r) => ({ kind: r.kind, value: r.value })), ...(联系人地址 ? { address: 联系人地址 } : {}) },
     /*
       11-04 起卡上和新建项目同一套格：分配方式（指定 / 自动 / 暂不分配…）、指定时的负责人、业务线、节点（只到线索验证）、下一步（11-05 去掉明确回复）。
       分配和负责人的规矩全在 建档向导 里（定分配方式 / 建好再分）：不是指定分配一律先建在我名下，自动分配建好再转、暂不分配留在我名下（潜客培育，P-转-03）。
       老卡没这几格：不传分配方式（向导按负责人 = 我推成个人自持 / 默认），业务线跟我自己的线，节点线索第一步
     */
     项目: {
-      name: p.name, amount: 0,
+      // 客户名称选填（11-19）：没填的项目名跟客户起（全称或显名 = 全称 → 简称 → 客户编号，和潜客培育、向导同一口径），
+      // 不拿联系人姓名、号码顶（P-抬头-13）。人到项目页可改
+      name: p.name.trim(), 跟客户起名: true, amount: 0,
       ownerId: 项目负责人,
       ...(p.分配方式 !== undefined ? { 分配方式: p.分配方式 } : {}),
       业务线: p.业务线 ?? (是业务线(我的线) ? 我的线 : "暂不分配"),
-      ...(进项目 ? { 所在地: { addrCountry: 国家, addrCity: 城市 || null } } : {}),
+      ...(进项目 ? { 所在地: 进项目 } : {}),
+      // 指定回复时间（11-17，卡上选填）：照建档向导同一份规整
+      指定回复开始: p.指定回复开始 ?? null, 指定回复结束: p.指定回复结束 ?? null,
+      // 指定分配时间（11-17 PR3，卡上选填）：建档向导里认，选了 = 先留在我名下待分配、到点再分
+      ...(p.定时分配 ? { 定时分配: p.定时分配 } : {}),
+      // 分配方向（11-18）：市场成员卡上改过才有；建档向导只在市场成员选自动分配时认，没有按默认顺序算
+      ...(p.分配方向 ? { 分配方向: p.分配方向 } : {}),
     },
-    跟进: {
-      type: "OTHER", content: 渠道 ? `在首页对话里新建的线索，渠道：${渠道.name}` : `在首页对话里新建的线索，渠道触点：${触点}`, occurredAt: new Date().toISOString(),
-      下一步时间: p.nextAt || null,
-      ...(p.下一步?.trim() ? { 下一步: p.下一步.trim() } : {}),
-      节点: p.节点 ?? 企业版字典.节点们.线索[0],
-    },
+    跟进,
+    // 卡上勾了把对话里的截图存成附件：建档向导签首条附件票给录入人（只认他 + 这条首条沟通，15 分钟；附件的一般规矩不放宽）
+    ...(要传附件 ? { 要传附件: true } : {}),
   });
   // 分给了别人（指定 / 自动分配转走）：项目不在我名下，不给「打开项目」，提示条说清分给了谁
   if (r.ok) {
     const 走了 = "转走" in r && r.转走 === true;
     const 提示 = "提示" in r && typeof r.提示 === "string" ? r.提示 : undefined;
-    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}) };
+    const 票 = "附件票" in r && r.附件票 ? r.附件票 : null;
+    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}), ...(票 ? { 首条附件票: 票 } : {}) };
   }
   // 开了超时回收：首条跟进要填下一步时间（卡上「下一步」那格）
   if (r.error === 要下一步时间) return { ok: false, error: "开了超时回收，新线索要填「下一步」时间" };
+  // 客户名撞上自己名下的客户（saveCustomer 按名字挡，12-15 第三批 E 件）：带上这位，卡上给「记到这位客户上」
+  const 名撞 = "撞号" in r ? (r.撞号 as 名撞结论 | undefined) : undefined;
+  if (名撞 && "我名下" in 名撞) return { ok: false, error: r.error, 我名下客户: { id: 名撞.我名下.客户id, 名: 名撞.我名下.客户名 } };
   return { ok: false, error: r.error };
+}
+
+/**
+ * 新线索卡「记到这位客户上」（12-15 第三批 E 件）：卡上的项目和首条沟通走 给客户建项目（同建档弹窗挑了老客户、客户页「新增项目」），不新建客户。
+ * 权限都在 给客户建项目 里判：看不到的客户查不到、同事 / 虚线下属的只读、公海里的先领取、管理员和销售教练只读；切换视图期间整个服务端只读。
+ * 渠道照卡上认出的落（只有主渠道的占位先落成真渠道，同建档向导）；只认出触点 = 项目来源跟客户。
+ * 开头先核交来的这位（审查 3）：要是我自己负责的、客户名按查重的名键和卡上的客户名对得上（同 客户名查重 的同名判法），
+ * 不然不记（销售管理交下属的客户、卡上改了名）：照新建时那样按卡上的名再查一次重，回那句撞名提示（撞上我名下另一位的照旧带 我名下客户）；
+ * 一位都没撞上说对不上。看不到的（乱给的 id、同事的）照 给客户建项目 那句「不在了（或你看不到）」
+ */
+async function 记到已有客户(
+  p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, customerId: string,
+  卡: { 项目负责人: string; 业务线: string; 渠道id: string | null; 进项目: ReturnType<typeof 线索卡地址>["项目"]; 跟进: 给客户建项目输入["跟进"]; 要传附件: boolean },
+): Promise<{ ok: true; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 我名下客户?: 我名下客户 }> {
+  const 客 = await prisma.customer.findFirst({ where: { id: customerId }, select: { name: true, salesOwnerId: true } });
+  const 卡名键 = 名键(p.name ?? "");
+  // 看不到的（限定层查不到）照 给客户建项目 那句说，不露是谁
+  if (!客) return { ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" };
+  if (客.salesOwnerId !== me.id || 卡名键.length < 2 || 名键(客.name) !== 卡名键) {
+    const 撞 = await 客户名查重(me.id, await 读的我(defaultClient), p.name ?? "");
+    if (!撞) return { ok: false, error: "卡上的客户名对不上你名下的这位客户，没记上：请在卡上重新确认" };
+    return { ok: false, error: 名撞说法(撞), ...("我名下" in 撞 ? { 我名下客户: { id: 撞.我名下.客户id, 名: 撞.我名下.客户名 } } : {}) };
+  }
+  const 落 = await 落到渠道(卡.渠道id, me);
+  if (!落.ok) return { ok: false, error: 落.error };
+  const r = await 给客户建项目({
+    customerId,
+    项目: {
+      name: p.name.trim(), ownerId: 卡.项目负责人,
+      ...(p.分配方式 !== undefined ? { 分配方式: p.分配方式 } : {}),
+      业务线: 卡.业务线,
+      ...(落.id ? { channelId: 落.id } : {}),
+      ...(卡.进项目 ? { 所在地: 卡.进项目 } : {}),
+      指定回复开始: p.指定回复开始 ?? null, 指定回复结束: p.指定回复结束 ?? null,
+      ...(p.定时分配 ? { 定时分配: p.定时分配 } : {}),
+      ...(p.分配方向 ? { 分配方向: p.分配方向 } : {}),
+    },
+    跟进: 卡.跟进,
+    ...(卡.要传附件 ? { 要传附件: true } : {}),
+  });
+  if (!r.ok) return { ok: false, error: r.error === 要下一步时间 ? "开了超时回收，新线索要填「下一步」时间" : r.error };
+  const 走了 = !!r.转走 || !!r.看不到客户了;
+  const 提示 = ["记到了已有客户上，没新建客户；卡上的联系人和号码没带过去，要加请到客户页", r.提示].filter(Boolean).join("；");
+  return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), 提示, ...(r.附件票 ? { 首条附件票: r.附件票 } : {}) };
 }
 
 const 卡上来源 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
-async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>): Promise<ApplyResult> {
+async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string): Promise<ApplyResult> {
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
@@ -373,9 +484,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   // 新建线索不挂在任何客户下，其余三种都必须指到一个还在的客户
   let c = { id: "", name: "" };
   if (input?.kind !== "add_lead" && input?.kind !== "update_channel") {
-    const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: { id: true, name: true } });
+    const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: 显名列 });
     if (!found) return { ok: false, error: `这条${b.customer}已被删除` };
-    c = found;
+    // 操作日志里叫这位：全称或显名（11-19 口径：有全称照旧写全称，没全称兜简称 → 客户编号）；卡上照旧叫显名
+    c = { id: found.id, name: 全称或显名(found) };
   }
 
   // 人改过的值和模型给的值一样不可信，重新校验一遍
@@ -393,7 +505,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   // 前端禁用按钮不算防线：必填项没填齐就不写
   const 建档格 = 只用项目 && p.kind === "add_lead"
-    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开, ...(企业版() ? { 企业: { 有分配方式: (await 新建分配方式数据(me)).分配方式们.length > 0, 节点们: 企业版字典.节点们.线索 } } : {}) }
+    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开, ...(企业版() ? { 企业: await (async () => { const 数 = await 新建分配方式数据(me); return { 有分配方式: 数.分配方式们.length > 0, 节点们: 企业版字典.节点们.线索, 按区域: 数.按区域 }; })() } : {}) }
     : 只用项目 ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 } : undefined;
   const miss = missingFields(p, b, 建档格);
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
@@ -438,10 +550,11 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if (p.kind === "add_opportunity") return { ok: false, error: "这里商机是项目的一个阶段：请到项目页把它推到商机阶段" };
   if (只用项目 && p.kind === "add_contract") return { ok: false, error: "这里成交记在项目上：请到项目页把它推到成交" };
 
-  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string } };
+  /** 提示 进 message（推话 + 短话）；短话 单独给卡上落印那一行（推话卡上走 推进） */
+  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
   let 撤销: 撤销凭据 | undefined;
   if (只用项目 && p.kind === "add_lead") {
-    done = await 建成项目(p, me);
+    done = await 建成项目(p, me, 要传附件, 记到客户);
   } else if (p.kind === "update_customer") {
     done = await 改档案(p.customerId, p.changes);
   } else if (p.kind === "add_contract") {
@@ -462,20 +575,25 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     if (done.ok && 原) 撤销 = { kind: "set_status", customerId: p.customerId, field: p.field, to: 原[p.field], 改成: p.to };
   } else if (p.kind === "add_followup") {
     /*
-      企业版只用项目（10-28）：手动记跟进有在推项目时必挂项目；AI 卡上没地方选，这位看得到的在推项目只有一个就挂它，
-      有好几个先不挂（照旧只记在客户下）——卡片上让人挑一个是后续的事，这里不猜。挂的时候 saveFollowUp 里的 挂项目 再核一遍
+      企业版沟通必须挂项目（11-17 客户定，同客户页记沟通）：卡上选了项目就挂它；没选时我能记的在推项目只有一个就挂它，
+      几个就让人在卡上选（不猜），一个都没有就拦下、说先建项目。规矩全在 saveFollowUp（lib/project/follow-needs-project.ts），这里只把卡上选的交过去
     */
-    const 在推 = 只用项目 ? await 客户在推项目(p.customerId, 2) : [];
     const r = await saveFollowUp({
-      ...(在推.length === 1 ? { projectId: 在推[0].id } : {}),
+      ...(只用项目 && p.projectId ? { projectId: p.projectId } : {}),
       customerId: p.customerId,
       type: p.type,
+      ...(p.method ? { method: p.method } : {}),
       title: p.title || null,
       content: p.content,
       status: "已完成",
       occurredAt: p.occurredAt,
     });
-    done = r.ok ? { ok: true } : { ok: false, error: r.error };
+    // 记上了、顺带把项目按必填推了一格：卡上落印那句带上推到哪（不悄悄推，11-20）；撤销只删这条沟通、推回不去，照实说
+    const 推话 = r.ok ? 自动推进话of(r) : null;
+    // 这条不算有效沟通（超时未跟进计时中的线索 E-259 / 客户三态 C12）：卡上落印那句一起说（「已保存」那半句卡上已经有了）
+    const 短话 = r.ok ? 短沟通话of(r)?.replace(/^已保存。/u, "") : null;
+    const 提示 = [推话, 短话].filter(Boolean).join("；");
+    done = r.ok ? { ok: true, ...(提示 ? { 提示 } : {}), ...(推话 ? { 推进: `${推话}（撤销这条沟通不会把进程退回去）` } : {}), ...(短话 ? { 短话 } : {}) } : { ok: false, error: r.error };
     if (r.ok) 撤销 = { kind: "add_followup", customerId: p.customerId, id: r.id };
   } else if (p.kind === "add_plan") {
     const r = await savePlan({ customerId: p.customerId, subject: p.subject, plannedAt: p.plannedAt, method: p.method });
@@ -489,16 +607,26 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   }
   if (!done.ok) return done;
 
-  const summary = summarizeApplied(p, b.customer, b);
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason } });
+  const summary = summarizeApplied(c.name ? { ...p, customerName: c.name } : p, b.customer, b);
+  // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
   const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
-  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}) };
+  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}) };
 }
 
 /**
  * 撤回刚确认的那张卡。凭据是前端带回来的，和卡片一样不可信：
  * 只认上面两种形状，而且照样走原有的删除 / 改状态动作——权限、留痕、「最近跟进」重算都在那里面。
  */
+/** 这条跟进是不是这个人确认 AI 记跟进卡时建的：认 ai_apply 留痕里记下的跟进 id（时间只往建它之后一会儿找，走 at 索引） */
+async function AI卡建的跟进(userId: string, f: { id: string; createdAt: Date }): Promise<boolean> {
+  const 有 = await prisma.auditLog.findFirst({
+    where: { action: "ai_apply", entity: "Ai", entityId: "add_followup", userId, at: { gte: new Date(f.createdAt.getTime() - 60_000) }, detail: { contains: `"跟进":${JSON.stringify(f.id)}` } },
+    select: { id: true },
+  });
+  return !!有;
+}
+
 export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
   if (u?.kind === "payment_add") {
@@ -511,7 +639,8 @@ export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok
     await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款` });
     return { ok: true };
   }
-  const 名 = await prisma.customer.findUnique({ where: { id: String(u?.customerId ?? "") }, select: { name: true } });
+  const 名行 = await prisma.customer.findUnique({ where: { id: String(u?.customerId ?? "") }, select: 显名列 });
+  const 名 = 名行 ? { name: 全称或显名(名行) } : null;
   if (!名) return { ok: false, error: "这条记录已被删除，没法撤销" };
 
   if (u.kind === "add_followup") {
@@ -520,6 +649,8 @@ export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok
     if (!f) return { ok: false, error: "那条跟进已经不在了，可能已被删掉" };
     // 企业版 P-沟通-01（11-09）：本人撤销沟通去掉了，AI 卡片撤销单独判定——本人记的、10 分钟内；放行只给这一条
     if (企业版() && !卡片刚记的能撤(me, f)) return { ok: false, error: 卡片撤销过时话 };
+    // 企业版：只撤 AI 卡确认时建的那条（审核 11-18 权限 P2-8）。凭据里的 id 换成自己 10 分钟内手记的那条，绕不过 P-沟通-01「删沟通只给管理」
+    if (企业版() && !(await AI卡建的跟进(me.id, f))) return { ok: false, error: "这条跟进不是 AI 卡片记的，撤不了；要删请找管理" };
     // 企业版（P9）删跟进是软删、进回收站（10-29 起撤销也一样，不再真删）：点错了撤销，30 天内老板还能在回收站恢复
     const 删 = await 卡片撤销放行(f.id, () => deleteFollowUp(f.id, u.customerId));
     if (!删.ok) return 删;

@@ -35,7 +35,7 @@ async function 改客户名词(page: Page, 名词: string) {
   const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
   await 面板.getByLabel("客户叫什么").fill(名词);
   await 面板.getByRole("button", { name: /^保\s*存$/ }).click();
-  await expect(page.getByText("已保存，全站措辞已更新")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 
 /** 就地确认（InlineConfirm）：点平时那颗键 → 那一行变成问句 + 「删除」 */
@@ -90,21 +90,25 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
     await page.getByRole("button", { name: /^delete 删\s*除$|^删\s*除$/ }).click();
 
     const 框 = page.getByRole("dialog");
-    await expect(框).toContainText(`确认删除 ${名.join("、")} 这 3 位学员？`);
     if (企业版) {
-      // 企业版（P9）删了进回收站：联系人、沟通记录跟着一起进，照实说能恢复
-      await expect(框).toContainText("2 位联系人、3 条沟通记录一起进回收站");
-      await expect(框).toContainText("30 天内可在 设置 → 回收站 恢复");
+      /*
+        企业版（P9）删了进回收站：联系人、沟通记录跟着一起进，照实说能恢复。
+        11-15 起是后果框（原型 cu.bulkdel）：标题「删除 3 位学员」，会删谁、一起走什么、能不能恢复分条写；删完框收起、行没了，不再弹顶部提示
+      */
+      await expect(page.getByRole("dialog", { name: "删除 3 位学员" })).toBeVisible();
+      await expect(框.getByRole("listitem").filter({ hasText: "会删" })).toContainText(名.join("、"));
+      await expect(框.getByRole("listitem").filter({ hasText: "一起走" })).toContainText("2 位联系人、3 条沟通记录进回收站");
+      await expect(框.getByRole("listitem").filter({ hasText: "能恢复" })).toContainText("30 天内在 设置 → 回收站 恢复");
     } else {
+      await expect(框).toContainText(`确认删除 ${名.join("、")} 这 3 位学员？`);
       await expect(框).toContainText("会一起删掉：3 条跟进记录");
       await expect(框).toContainText("2 位联系人不删，留在联系人页，写「未归属」");
       await expect(框).toContainText("删除后不能恢复");
     }
     await expect(框).not.toContainText("客户");
     await 框.getByRole("button", { name: /删\s*除/ }).click();
-    await expect(page.locator(".ant-message")).toContainText(
-      企业版 ? "已删除 3 位学员，可在回收站恢复" : "已删除 3 位学员，2 位联系人留在联系人页",
-    );
+    if (企业版) await expect(框).toBeHidden();
+    else await expect(page.locator(".ant-message")).toContainText("已删除 3 位学员，2 位联系人留在联系人页");
     for (const n of 名) await expect(page.locator("tr.ant-table-row", { hasText: n })).toHaveCount(0);
     await expect(page.locator("tr.ant-table-row", { hasText: `不删的${戳}` })).toHaveCount(1);
 
@@ -117,7 +121,8 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
 
     // 撤销导入批次：确认说清删几位、用学员这个叫法
     await page.goto("/settings");
-    await page.getByText("导入记录", { exact: true }).click();
+    // 设置目录 11-15 起每项是「名字 + 一行说明」的页签（原型 st.role），按页签认，不按字（正文里也有「导入记录」几个字）
+    await page.getByRole("tab", { name: /^导入记录/ }).click();
     await expect(page.getByText(`名单${戳}.csv`)).toBeVisible();
     await page.getByRole("button", { name: /撤\s*销/ }).first().click();
     const 气泡 = page.locator(".ant-popover:not(.ant-popover-hidden)");
@@ -186,7 +191,7 @@ test("删跟进（顺带建了待办的提醒）：就地确认说「连同它�
   await expect(待办).toHaveCount(1);
 });
 
-test("企业版删项目上的一条沟通：「…」→ 删除，就地确认说进回收站；提示条撤销能拿回来，再删一次去回收站恢复", async ({ page }) => {
+test("企业版删项目上的一条沟通：「…」→ 删除，确认条长在这条下面、写清进回收站和谁能恢复；不给撤销，去回收站恢复", async ({ page }) => {
   test.skip(!企业版, "项目详情的「…」只在企业版（软删进回收站）；开关关着那套删跟进在上一条");
   const p = 连库();
   const c = await p.customer.create({ data: { name: `项目沟通客户${戳}`, phone: `1389${戳}0`.slice(0, 11), salesOwnerId: 我 } });
@@ -203,17 +208,17 @@ test("企业版删项目上的一条沟通：「…」→ 删除，就地确认�
   const 删一次 = async () => {
     await page.getByRole("button", { name: "这条沟通的更多操作" }).click();
     await page.getByRole("menuitem", { name: "删除" }).click();
-    await expect(就地确认(page)).toContainText("删了进回收站");
-    await 就地确认(page).getByRole("button", { name: "删除" }).click();
-    const 提示 = page.locator(".ant-message", { hasText: "设置 → 回收站" });
-    await expect(提示).toBeVisible();
+    // 原型 dt.talkdel：确认条长在这一条下面，写清进回收站、谁能恢复；删成了这一条原地收起，不弹顶部提示
+    const 条 = page.getByRole("group", { name: "确认删除这条沟通" });
+    await expect(条).toContainText("删了进回收站");
+    await expect(条).toContainText("系统管理员或回收站副手能恢复");
+    await 条.getByRole("button", { name: "确认删除" }).click();
     await expect(那条).toHaveCount(0);
-    return 提示;
   };
 
-  // 删了不给撤销（11-09 删 restoreFollowUp）：提示条上没有撤销，去设置 → 回收站 恢复
-  const 提示 = await 删一次();
-  await expect(提示.getByRole("button", { name: /撤\s*销/ })).toHaveCount(0);
+  // 删了不给撤销（11-09 删 restoreFollowUp）：没有撤销，去设置 → 回收站 恢复
+  await 删一次();
+  await expect(page.locator(".ant-message").getByRole("button", { name: /撤\s*销/ })).toHaveCount(0);
   const q = 连库();
   expect((await q.followUp.findUnique({ where: { id: f.id }, select: { deletedAt: true } }))?.deletedAt).toBeInstanceOf(Date);
   await q.$disconnect();
@@ -221,7 +226,8 @@ test("企业版删项目上的一条沟通：「…」→ 删除，就地确认�
   const 行 = page.locator("tr.ant-table-row", { hasText: `电话聊了报价${戳}` });
   await expect(行).toContainText("沟通记录");
   await 行.getByRole("button", { name: /恢\s*复/ }).click();
-  await expect(page.locator(".ant-message")).toContainText("已恢复沟通记录");
+  // 设置页不弹顶部提示（原型 g.save），成没成写在页签底部的就地小条（InlineNote，role=status）
+  await expect(page.getByRole("status").filter({ hasText: "已恢复沟通记录" })).toBeVisible();
   await page.goto(`/projects/${项目.id}`);
   await expect(那条).toBeVisible();
 });
@@ -264,11 +270,13 @@ test("删待办 / 删计划（计划页）：就地确认，删了那一行就�
   await 登录(page, 谁);
   await page.goto("/follow-ups/plans");
   for (const [标题, 提示] of [[`回访${戳}`, "计划已删除"], [`发资料${戳}`, "待办已删除"]] as const) {
-    await expect(page.getByText(标题, { exact: true })).toBeVisible();
+    // 服务端流式出页时，React 揭晓 Suspense 之前会有一份藏着（hidden）的同样内容在 DOM 里，只认看得见的那份
+    await expect(page.getByText(标题, { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByRole("button", { name: `删除 ${标题}` }).click({ force: true });
     await expect(就地确认(page)).toContainText("删除这条？");
     await 就地确认(page).getByRole("button", { name: "删除" }).click();
-    await expect(page.locator(".ant-message")).toContainText(提示);
+    // 11-15 起删后那一行收起、不弹提示（原型 ls.pl.del）：行没了就是反馈，库里也得真没了
+    void 提示;
     await expect(page.getByText(标题, { exact: true })).toHaveCount(0);
   }
 });
@@ -293,7 +301,10 @@ test("删渠道 / 删线索：有客户挂着的渠道拦下说清；没转化�
   await expect(page.locator("tr.ant-table-row", { hasText: `有人渠道${戳}` })).toHaveCount(1);
   await page.getByRole("button", { name: `更多操作 空渠道${戳}` }).click();
   await page.getByRole("menuitem", { name: "删除", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /删\s*除/ }).click();
+  // 11-15 起删渠道是就地确认（从「⋯」处长出问句 + 「删除」），不弹框
+  // 11-18 起渠道页只读、不再给没挂主渠道的渠道补挂同名主渠道（复盘第 7 类）；这里直接进库建的渠道没挂主渠道，两版问句一样
+  await expect(就地确认(page)).toContainText("删除这个渠道？");
+  await 就地确认(page).getByRole("button", { name: "删除" }).click();
   await expect(page.locator("tr.ant-table-row", { hasText: `空渠道${戳}` })).toHaveCount(0);
 
   // 企业版只用项目：左栏没有老线索页（线索在项目里），线索那半在开关关着那套里验

@@ -22,7 +22,7 @@ const 临时 = vi.hoisted(() => {
 });
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
-  const mk = (w: string) => new PrismaClient({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
+  const mk = (w: string) => new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.root, w, "crm.db")}?connection_limit=1` });
   const dbs = { boss: mk("boss"), li: mk("li"), zhao: mk("zhao") };
   (globalThis as { __dbs?: typeof dbs }).__dbs = dbs;
   const prisma = new Proxy({}, { get: (_t, p) => { const db = dbs[临时.谁] as unknown as Record<string | symbol, unknown>; const v = db[p]; return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(db) : v; } });
@@ -86,8 +86,9 @@ const 桌面传: 传输 = async (方法, 路径, body) => {
   return r;
 };
 
+/** 库是从 prisma/test.db 拷来的，前面跑过的文件会留行（如查重领取附件只挂 followUpId 的 Attachment）：同步表都要清，漏一张老板迁移就判「未归属」 */
 async function 清空(d: PrismaClient) {
-  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  for (const t of ["AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "Attachment", "QuoteLine", "Quote", "ContractWin", "ContractMoney", "ContractOwner", "OpportunityMoney", "OpportunityClose", "CustomerExtra", "CustomerMerge", "CustomerNotDupe", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerClaim", "CustomerPool"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await d.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await d.user.create({ data: { id: "cmusc55660000dulko96ek8kr", email: "admin", name: "管理员", role: "ADMIN", password: "x", title: "管理员", createdAt: new Date("2026-10-01T00:00:00Z") } });
@@ -116,7 +117,7 @@ beforeAll(async () => {
   }
   client.设传输(桌面传);
   // 老板库里先有老客户：开通后要做范围迁移、推起点
-  for (let i = 0; i < 3; i++) await db("boss").customer.create({ data: { id: `c-old${i}`, name: `老客户${i}`, phone: `1380000000${i}`, salesOwnerId: "cmusc55660000dulko96ek8kr" } });
+  for (let i = 0; i < 3; i++) await db("boss").customer.create({ data: { id: `c-old${i}`, name: `老客户${i}`, phone: `1381200000${i}`, salesOwnerId: "cmusc55660000dulko96ek8kr" } });
   当("boss");
   const 码 = await client.建团队("重试与漏拉QA");
   if (!码.ok) throw Error(码.error);

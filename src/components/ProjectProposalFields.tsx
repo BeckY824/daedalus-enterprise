@@ -1,13 +1,17 @@
 "use client";
 
+import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
-import { Select, Input } from "antd";
+import { Select, Input, Tag } from "antd";
+import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
+import FollowMeaningLine from "@/components/FollowMeaningLine";
+import { useFollowJudge } from "@/components/useFollowJudge";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
-import { 卡点类型们, 影响等级们 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
 import { 性别们 } from "@/lib/enterprise/customer-v2";
-import { 每步能判, 联系人可改, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 每步能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -20,17 +24,21 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
   const 候 = draft.候选 ?? [];
   const 日 = (v: string) => (v ? dayjs(v) : null);
   const 设 = (patch: Record<string, unknown>) => setDraft({ ...draft, ...patch } as 项目卡);
+  // 无意义沟通（F-052）：记沟通的卡自己取一次开关（关着时那一行改说「不算有效沟通」）；别的卡不取
+  const 判定 = useFollowJudge(draft.kind === "project_followup");
 
   return (
     <>
       {候.length > 0 && (
         <F label={draft.targetId ? "选的是" : "选哪一个"} block>
+          {/* 长项目名 / 客户名：框和下拉里都一行「…」，悬停看全文（原生 title；11-04 全站一行规矩）。不再定 260 最小宽，窄屏不把卡撑宽 */}
           <Select
             size="small"
-            style={{ minWidth: 260 }}
+            className="prop-pick"
+            aria-label="选哪一个项目"
             placeholder={`对上 ${候.length} 个，挑一个`}
             value={draft.targetId || undefined}
-            options={候.map((c) => ({ value: c.id, label: c.说明 ? `${c.名}（${c.说明}）` : c.名 }))}
+            options={候.map((c) => { const 叫 = c.说明 ? `${c.名}（${c.说明}）` : c.名; return { value: c.id, label: 叫, title: 叫 }; })}
             onChange={(id) => {
               const c = 候.find((x) => x.id === id);
               if (c) setDraft({ ...draft, targetId: c.id, targetName: c.名, ...(c.补 ?? {}) } as 项目卡);
@@ -42,8 +50,10 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
       {draft.kind === "project_node" && (
         <>
           <F label="去哪一步">
-            <span>{draft.到 ? `${draft.到.phase} · ${draft.到.node}${draft.到.result ? ` · ${draft.到.result}` : ""}` : draft.目标 || "—"}</span>
+            <span className="prop-f-v fulltext">{draft.到 ? `${draft.到.phase} · ${draft.到.node}${draft.到.result ? ` · ${draft.到.result}` : ""}` : draft.目标 || "—"}</span>
           </F>
+          {/* 跨阶段退不回去：卡本来就要人点确认，这里只把后果写上 */}
+          {跨阶段提醒(draft) && <span className="prop-f-warn" data-testid="prop-cross-phase">{跨阶段提醒(draft)}</span>}
           {draft.到?.result === "异常状态" && (
             <F label="异常类别">
               <Select
@@ -76,14 +86,26 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
             />
           </F>
           <F label="内容" block>
-            <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 8 }} value={draft.content} onChange={(e) => 设({ content: e.target.value })} />
+            {/* 无意义沟通（F-052）：内容下面边改边说一行（判定这张卡自己取、一页共用一份，没取到按默认），判为无意义的服务端不存 */}
+            <div className="prop-f-stack">
+              <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 8 }} value={draft.content} onChange={(e) => 设({ content: e.target.value })} />
+              {/* 量的和卡上拦截、服务端同一段：旧卡的卡点描述并进内容后再判（11-26 审查建议） */}
+              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} />
+            </div>
           </F>
-          <F label="下一步">
-            <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
-          </F>
-          <F label={draft.要时间 ? "下一步时间" : "下一步时间（可不填）"}>
-            <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />
-          </F>
+          {/* 售后回访（11-25）：交付结清的项目，锁着的标记，不摆下一步 */}
+          {draft.售后回访 && <F label="标记"><AfterSaleLockTag /></F>}
+          {/* 组员记（11-19 客户答复）：下一步归负责人，组员的卡不摆这两格 */}
+          {!draft.组员记 && !draft.售后回访 && (
+            <>
+              <F label="下一步计划">
+                <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
+              </F>
+              <F label={draft.要时间 ? "下一步时间" : "下一步时间（可不填）"}>
+                <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />
+              </F>
+            </>
+          )}
           {draft.要卡点 && (
             <>
               <F label="卡点类型">
@@ -92,9 +114,30 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               <F label="影响">
                 <Select size="small" style={{ width: 140 }} value={draft.影响等级 || undefined} placeholder="可不填" allowClear options={影响等级们.map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 影响等级: v ?? "" })} />
               </F>
-              <F label="卡点描述" block>
-                <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 4 }} value={draft.卡点描述} onChange={(e) => 设({ 卡点描述: e.target.value })} />
+              {/* 11-19：标题、卡点描述去掉；阻碍原因必填，能选也能直接打字新增（同项目页 原因选择） */}
+              <F label="阻碍原因" block>
+                <Select
+                  size="small" mode="tags" aria-label="阻碍原因" maxCount={原因最多}
+                  placeholder="选或直接打字新增" value={draft.阻碍原因 ?? []}
+                  options={(draft.原因可选们 ?? []).map((v) => ({ value: v, label: v }))}
+                  onChange={(v: string[]) => 设({ 阻碍原因: 清原因们(v) })}
+                  // 不在设置字典里的（AI 写的新名字、人现打的）标出来：确认后进「待审核」
+                  tagRender={({ label, value, closable, onClose }) => {
+                    const 新 = !!draft.原因可选们 && !draft.原因可选们.includes(String(value));
+                    return (
+                      <Tag closable={closable} onClose={onClose} color={新 ? "warning" : undefined} onMouseDown={(e) => e.preventDefault()}>
+                        {label}{新 ? "（新增·待审核）" : ""}
+                      </Tag>
+                    );
+                  }}
+                />
               </F>
+              {/* 11-19 前出的旧卡带着「卡点描述」：不丢，确认时接在沟通内容后面（apply-project.ts 并进沟通内容） */}
+              {!!draft.卡点描述?.trim() && !draft.content.includes(draft.卡点描述.trim()) && (
+                <F label="卡点描述" block>
+                  <span>{draft.卡点描述}（确认时接在沟通内容后面）</span>
+                </F>
+              )}
             </>
           )}
         </>
@@ -120,7 +163,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
       {draft.kind === "payment_add" && (
         <>
           <F label="金额">
-            <Input size="small" style={{ width: 140 }} prefix={币种符号(draft.currency)} value={draft.amount || ""} onChange={(e) => 设({ amount: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
+            <AmountTextInput aria-label="金额" prefix={币种符号(draft.currency)} currency={draft.currency} value={draft.amount} onChange={(n) => 设({ amount: n })} />
           </F>
           <F label="回款时间">
             <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.paidAt)} onChange={(d) => 设({ paidAt: d ? d.format("YYYY-MM-DD") : "" })} />
@@ -175,9 +218,10 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
           );
         })}
 
+      {/* 删客户：名字一行「…」悬停看全；删回款：日期、金额、项目名整句折行（删了不能恢复，375 下不能截掉日期金额，11-20 审查） */}
       {(draft.kind === "customer_delete" || draft.kind === "payment_delete") && (
         <F label="删除">
-          <span>{draft.targetName || "（先选上面哪一个）"}</span>
+          <span className={draft.kind === "payment_delete" ? "prop-f-v prop-f-wrap" : "prop-f-v fulltext"}>{draft.targetName || "（先选上面哪一个）"}</span>
         </F>
       )}
     </>

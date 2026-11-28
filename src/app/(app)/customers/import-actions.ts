@@ -47,7 +47,13 @@ import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/
 import { 查完再写 } from "@/lib/check-then-write";
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
-import { 读导入查重索引, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
+import { 读导入查重索引, 读回收站号键, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
+import { 带客户编号 } from "@/lib/customer-no";
+import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { hasVisibleText } from "@/lib/form-validation";
+import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
+import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
@@ -189,7 +195,8 @@ function 阿里那一批(行: { 进不了?: string; 值: { phone?: string; email
  */
 async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = null) {
   const b = await getBusiness();
-  const 表 = 字段表(b);
+  // 企业版（11-19）：「联系人 / 姓名」列落主要联系人、只认明确的单位名称进全称（P-抬头-13），和抽屉同一份字段表
+  const 表 = 字段表(b, 企业版());
   // 来源渠道当场对库里的名单：对不上的预览里就标出来、原文并进备注，和落库是同一个结果
   const 用到渠道 = 方案.映射.includes("channelName");
   const 库里渠道 = 用到渠道 ? await prisma.channel.findMany({ select: { name: true, main: { select: { category: true } } } }) : [];
@@ -197,7 +204,8 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
   const 认得的渠道 = 用到渠道 ? new Set([...库里渠道.map((c) => c.name), ...(企业版() ? (await 能落的主渠道入口()).keys() : [])]) : undefined;
   // 历史渠道（P-渠道-06）只承载历史客户：新导入的不落到上面，预览里说清（企业版才有主渠道分类）
   const 历史渠道 = 用到渠道 && 企业版() ? new Set(库里渠道.filter((c) => 是历史渠道(c.main?.category)).map((c) => c.name)) : undefined;
-  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道 });
+  // 企业版客户名称选填（11-19）：没有名称的行照导、落空串（同新建客户、企业导入）
+  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 名称选填: 企业版() });
   if (查重) {
     for (const r of rows) {
       const 撞 = r.进不了 ? null : 撞号名(查重, r);
@@ -209,8 +217,12 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
   return { b, 表, 行, 合掉几行 };
 }
 
-/** 只认长号 = 企业版（M-导入-29）：电话那格也按 #207 的口径，不到 10 位的号不拿来认人、不比回收站 */
-async function 导入匹配(行: ReturnType<typeof 摊开>, 只认长号 = false) {
+/**
+ * 查重 = 企业版查重索引（M-导入-29）：给了 = 只认长号，电话那格也按 #207 的口径，不到 10 位的号不拿来认人、不比回收站；
+ * 电话那格比回收站也按它：号在在用客户（联系人）上的不算回收站
+ */
+async function 导入匹配(行: ReturnType<typeof 摊开>, 查重: 导入查重索引 | null = null) {
+  const 只认长号 = !!查重;
   // 带分机的号也认老库里只存了主号的那位（第三轮 B4）；库里老写法「138 0000 1111」按号键认（R-067 / R-069，见 lib/phone-dedupe）
   const 这一批 = 行.filter((r) => !r.进不了 && r.值.phone).map((r) => r.值.phone!);
   const 邮命中 = await 按邮箱找(prisma, 邮箱那一批(行));
@@ -250,9 +262,22 @@ async function 导入匹配(行: ReturnType<typeof 摊开>, 只认长号 = false
         return { 表: 认人表(删了的, 这一批, null), 邮表: 邮箱认人表(挑(邮命中)), 微表: 邮箱认人表(挑(微命中)), 阿表: 邮箱认人表(挑(阿命中)) };
       })()
     : null;
+  /*
+    企业版电话那格（E-260 审查单 A-2）：客户没有电话，号都在联系人上，上面按客户电话格查不出删了的客户——
+    改比回收站号键（dedup.ts 读回收站号键：删了的客户身上的号连联系人、子表、没挪走的客户电话格，加在用客户名下删了的联系人的号），
+    和迁移导入试跑同一份。号还在在用客户（联系人）上的按在用的算，不算回收站
+  */
+  const 回收站号 = 企业版() ? await 读回收站号键() : null;
   /** 在用的认不到的这一行，号码在不在回收站里 */
-  const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }) =>
-    !!回收站 && !(只认长号 && r.值.phone && !归档号键(r.值.phone)) && (r.值.phone ? 回收站.表.认(r.值.phone) : r.值.email ? 回收站.邮表.认(r.值.email) : r.值.wechat ? 回收站.微表.认(r.值.wechat) : 回收站.阿表.认(r.值.alibabaId ?? "")).n > 0;
+  const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }): boolean => {
+    const { phone } = r.值;
+    if (phone && 只认长号 && !归档号键(phone)) return false;
+    if (phone && 回收站号) {
+      const k = 归档号键(phone);
+      return !!k && 回收站号.has(k) && !查重?.归档号?.has(k);
+    }
+    return !!回收站 && (phone ? 回收站.表.认(phone) : r.值.email ? 回收站.邮表.认(r.值.email) : r.值.wechat ? 回收站.微表.认(r.值.wechat) : 回收站.阿表.认(r.值.alibabaId ?? "")).n > 0;
+  };
 
   return { 表, 邮表, 微表, 阿表, 档案们, 限定我, 命中ids: 命中.map((c) => c.id), 在回收站 };
 }
@@ -306,7 +331,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
   const { 行, 合掉几行 } = await 排好(方案, 查重);
   if (行.length > 落库上限) return { ok: false, error: `一次最多导 ${落库上限} 行，这份表有 ${行.length} 行` };
 
-  const { 表, 邮表, 微表, 阿表, 档案们, 限定我, 在回收站 } = await 导入匹配(行, !!查重);
+  const { 表, 邮表, 微表, 阿表, 档案们, 限定我, 在回收站 } = await 导入匹配(行, 查重);
   const 撞了: 撞已有[] = [];
   const 记撞 = (行号: number, 原因: string) => {
     if (撞了.length < 撞已有上限) 撞了.push({ 行号, 原因 });
@@ -442,7 +467,7 @@ async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof req
  * 接着导（续上断掉的那一段）时，这一批自己已经写过的那几位跳过、不重复计数
  */
 async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = false): Promise<几条> {
-  const { 表, 邮表, 微表, 阿表, 档案们, 限定我, 命中ids, 在回收站 } = await 导入匹配(行, !!现场.查重);
+  const { 表, 邮表, 微表, 阿表, 档案们, 限定我, 命中ids, 在回收站 } = await 导入匹配(行, 现场.查重);
   const 本批写过 = new Set(
     续接 ? (await prisma.importRow.findMany({ where: { batchId: 现场.batchId, customerId: { in: 命中ids }, kind: { not: 同号备注行 } }, select: { customerId: true } })).map((x) => x.customerId) : [],
   );
@@ -551,12 +576,21 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         在开头的认人表里已经算过了。一行一个小事务，不攥着写锁不放（文件头「不放在一个大事务里」那条照旧）
       */
       const c = await 查完再写(async (tx) => {
+        /*
+          企业版客户没有电话（E-260）：号都在联系人上，按联系人号码全公司查（contact-dedupe.ts 全公司查号），不比客户电话格。
+          接着导时撞到的是这一批自己前几趟建的那位（断在半路、游标没往前走）：算写过了，不再记一次跳过
+        */
+        const 号 = phone && 企业版() ? 验号码("手机号", phone) : null;
+        const 撞的 = 号 ? await 看全部(async () => 全公司查号(tx, "手机号", 号.ok ? 号.值 : phone, 号.ok ? 号.键 : "")) : [];
+        if (撞的.length && 续接 && (await tx.importRow.findFirst({ where: { batchId: 现场.batchId, kind: "create", customerId: { in: 撞的 } }, select: { id: true } }))) return "写过" as const;
         // 企业版不到 10 位的号不比（M-导入-29），短号不拦
-        if (!短号 && await 看全部(async () => tx.customer.findFirst({ where: phone ? await 同号条件(tx, phone, null) : email ? await 同邮箱条件(tx, email) : wechat ? await 同微信条件(tx, wechat) : await 同阿里条件(tx, alibabaId), select: { id: true } }))) return null;
+        if (!短号 && (号 ? 撞的.length > 0 : await 看全部(async () => tx.customer.findFirst({ where: phone ? await 同号条件(tx, phone, null) : email ? await 同邮箱条件(tx, email) : wechat ? await 同微信条件(tx, wechat) : await 同阿里条件(tx, alibabaId), select: { id: true } })))) return null;
         const c = await tx.customer.create({
-          data: {
-            name: r.值.name!,
-            phone,
+          data: await 带客户编号(tx, {
+            // 只有空白 / 零宽字符的当没填（和 saveCustomer 同一条 hasVisibleText）
+            name: hasVisibleText(r.值.name) ? r.值.name.trim() : "",
+            // 企业版客户没有电话（E-260）：存空串，号落到下面建的主联系人
+            phone: 企业版() ? "" : phone,
             school: r.值.school ?? null,
             grade: r.值.grade ?? null,
             major: r.值.major ?? null,
@@ -570,10 +604,24 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
             ...attribution,
             // 企业版客户业务线必填（M-必填-13）：Excel 表里没有这一格，新建的记「暂不分配」（同归档导入没选线时）。只管新建，补空 / 更新不碰业务线
             ...(企业版() ? { bizLine: "暂不分配" } : {}),
-          },
+          }),
         });
         await 写外贸档案(tx, c.id, Object.fromEntries(外贸导入字段.filter((k) => r.值[k]).map((k) => [k, r.值[k]!])), false);
-        await tx.importRow.create({ data: { batchId: 现场.batchId, customerId: c.id, kind: "create", writtenAt: c.updatedAt } });
+        /*
+          企业版「联系人 / 姓名」列（11-19，P-抬头-13）：落成这位客户的主要联系人，号码一并带上；记进导入记录，撤销时不当「名下挂了东西」。
+          客户没有电话（E-260）：没填联系人、有电话的也建一位主联系人带上号，姓名按客户名称拆（拆不出留空）；号照原样存（同以前的客户电话格），验得过的同时记进联系方式子表
+        */
+        const 有名 = hasVisibleText(r.值.contactName);
+        const 联系人 = 企业版() && (有名 || phone)
+          ? await tx.contact.create({
+              data: 有名
+                ? { name: r.值.contactName!.trim(), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id }
+                : { name: 客户名拆人名(r.值.name), phone, isPrimary: true, customerId: c.id },
+              select: { id: true, updatedAt: true },
+            })
+          : null;
+        if (联系人 && 号?.ok && 号.键) await 记号码(tx, { 刚建的: c.id }, 联系人.id, { 类型: 号.类型, 值: 号.值, 键: 号.键 });
+        await tx.importRow.create({ data: { batchId: 现场.batchId, customerId: c.id, kind: "create", writtenAt: c.updatedAt, ...(联系人 ? { before: JSON.stringify({ [导入联系人键]: 联系人.id, [导入联系人写后键]: 联系人.updatedAt.toISOString() }) } : {}) } });
         return c;
       });
       // 另一个窗口刚建了这个号码：算已在库里、跳过，不另建一份
@@ -581,6 +629,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         跳过++;
         continue;
       }
+      if (c === "写过") continue;
       新建++;
       // 同一份表里后面还有同号的行（并重复行已合过，这里是防御），别再建一条
       const 记 = { id: c.id, phone, school: c.school, grade: c.grade, major: c.major, expectedSignAt: c.expectedSignAt, expectedSignOn: c.expectedSignOn, remark: c.remark, createdAt: c.createdAt, updatedAt: c.updatedAt, salesOwnerId: c.salesOwnerId, channelOwnerId: c.channelOwnerId, pool: null };
@@ -595,6 +644,20 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
   }
 
   return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了 };
+}
+
+/** 企业版导入时一起建的主要联系人 id 记在 create 行的 before 里（11-19）。老批次、桌面端没有 */
+const 导入联系人键 = "导入联系人";
+/** 建好那一刻联系人的 updatedAt：撤销时比它，之后有人改过这位联系人就不当「导入建的、没动过」 */
+const 导入联系人写后键 = "导入联系人写后";
+function 导入建的联系人(before: string | null): { id: string; 写后: string } | null {
+  try {
+    const o = JSON.parse(before ?? "{}") as Record<string, unknown>;
+    const [id, 写后] = [o[导入联系人键], o[导入联系人写后键]];
+    return typeof id === "string" && typeof 写后 === "string" ? { id, 写后 } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有"> & { 回收站里?: number }) {
@@ -791,6 +854,8 @@ function 读批次(batchId: string) {
  */
 export async function 撤销批次(batchId: string): Promise<撤销结果> {
   const me = await requireUser();
+  // 撤销会真删客户：同导入只给能导入导出的（企业版 = 系统管理员）。以前当过总管理、后来改了角色的，自己当年导的那批也撤不了（审核 11-18 权限 P2-5）
+  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
   const b = await getBusiness();
   const batch = await 读批次(batchId);
   if (!batch) return { ok: false, error: "这一批导入记录已经不在了" };
@@ -833,14 +898,19 @@ async function 撤这一批(
   const 选 = {
     id: true,
     name: true,
+    // 客户名称选填（11-19）：没名的撤销说明里按简称 / 客户编号叫
+    shortName: true,
+    customerNo: true,
     updatedAt: true,
     _count: { select: { followUps: true, contracts: true, contacts: true, tasks: true, plans: true } },
+    // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
+    contacts: { select: { id: true, updatedAt: true }, take: 2 },
     /*
       被别人当推荐人、或是别人的业绩归属对象：删掉他，下游那几位的推荐人和归属会被外键悄悄置空。
       手工删客户（deleteCustomers）早就拦了这种，撤销导入原来漏了（2026-10-01 排查 A7）
     */
-    referrals: { select: { name: true }, take: 3 },
-    attributedCustomers: { select: { name: true }, take: 3 },
+    referrals: { select: { id: true, name: true, shortName: true, customerNo: true }, take: 3 },
+    attributedCustomers: { select: { id: true, name: true, shortName: true, customerNo: true }, take: 3 },
   } as const;
   for (let 起 = 0; 起 < batch.rows.length; 起 += 500) {
     const 这批 = batch.rows.slice(起, 起 + 500);
@@ -857,8 +927,12 @@ async function 撤这一批(
         continue;
       }
 
-      const 有挂件 = Object.values(c._count).some((n) => n > 0);
-      const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => x.name))];
+      // 导入时一起建的主要联系人（企业版「联系人」列）不算挂件：撤销连客户一起删
+      // 名下联系人恰好只有导入建的那一位、而且没人改过，才不算挂件（审查 11-19：只看个数会放过「删了导入那位、另加了一位」）
+      const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
+      const 只有导入那位 = !!带的联系人 && c._count.contacts === 1 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
+      const 有挂件 = Object.entries(c._count).some(([k, n]) => n > (k === "contacts" && 只有导入那位 ? 1 : 0));
+      const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 客户显名(x)))];
       /*
         有 writtenAt 就精确比：写完那一刻的 updatedAt 和现在的不一样，就是之后有人改过。
         老批次没有，照旧按批次时刻 + 2 秒（毫秒级的相等不能当「改过」：建完马上写 ImportRow，只差几毫秒）
@@ -869,15 +943,15 @@ async function 撤这一批(
 
       if (row.kind === "create") {
         if (下游.length) {
-          没动.push({ name: c.name, 原因: `他是${下游.join("、")}的推荐人或业绩归属，删了他们的归属会断` });
+          没动.push({ name: 客户显名(c), 原因: `他是${下游.join("、")}的推荐人或业绩归属，删了他们的归属会断` });
           continue;
         }
         if (有挂件) {
-          没动.push({ name: c.name, 原因: "名下已经有跟进记录或商机了" });
+          没动.push({ name: 客户显名(c), 原因: "名下已经有跟进记录或商机了" });
           continue;
         }
         if (被改过) {
-          没动.push({ name: c.name, 原因: "导入之后又改过他的档案" });
+          没动.push({ name: 客户显名(c), 原因: "导入之后又改过他的档案" });
           continue;
         }
         // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）
@@ -887,14 +961,14 @@ async function 撤这一批(
 
       // update：把当时补进去的那几格还原成原来的样子（按定义全是空）
       if (被改过) {
-        没动.push({ name: c.name, 原因: "导入之后又改过他的档案" });
+        没动.push({ name: 客户显名(c), 原因: "导入之后又改过他的档案" });
         continue;
       }
       let before: Record<string, unknown> = {};
       try {
         before = JSON.parse(row.before ?? "{}") as Record<string, unknown>;
       } catch {
-        没动.push({ name: c.name, 原因: "这条的原值读不出来了" });
+        没动.push({ name: 客户显名(c), 原因: "这条的原值读不出来了" });
         continue;
       }
       const data: Record<string, unknown> = {};

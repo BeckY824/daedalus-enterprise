@@ -4,7 +4,7 @@ import { PrismaClient } from "../src/generated/prisma";
 import { ENT_DB, 账号, 读种子, type 种子 } from "./global-setup";
 
 /**
- * 客户负责人第一批的真实页面：只读卡、指向客户详情的链接、市场分配后待办留下能勾、分配弹窗、批量随客户、项目单领。
+ * 客户负责人第一批的真实页面：只负责项目的人进受限客户详情（11-12 起，原来是项目详情里的只读卡）、指向客户详情的链接、市场分配后待办留下能勾、分配弹窗、批量随客户、项目单领。
  * 人和数据都在这份里现造（global-setup 没有普通市场成员，也没有「只负责项目的人」），和主流程那份共库、串行，互不依赖。
  * 排版数字用 console.log 打出来（量排版 开头），超了直接红。
  */
@@ -21,6 +21,7 @@ const 长号 = `verylongcontactaddressforlayoutmeasure${后缀}@averyveryverylon
 type 造的人 = { id: string; email: string; name: string };
 let 丙: 造的人; // 只负责项目
 let 丁: 造的人; // 客户负责人
+let 戊: 造的人; // 同部门同事，和客户A、项目A都不沾
 let 市场乙: 造的人; // 普通市场成员
 let 市场管: 造的人;
 let 客户A: string;
@@ -31,7 +32,7 @@ let 号序 = 0;
 const 新号 = () => `137${String(Date.now() % 100000).padStart(5, "0")}${String(++号序).padStart(3, "0")}`;
 
 async function 造客户(名: string, ownerId: string, 公司: string | null = null) {
-  return (await db.customer.create({ data: { name: 名, school: 公司, phone: 新号(), salesOwnerId: ownerId } })).id;
+  return (await db.customer.create({ data: { name: 名, school: 公司, phone: "", salesOwnerId: ownerId } })).id; // 企业版客户没有电话（E-260），这里也用不到号
 }
 async function 造项目(名: string, customerId: string, ownerId: string, extra: Record<string, unknown> = {}) {
   return (await db.project.create({ data: { name: 名, customerId, ownerId, creatorId: ownerId, bizLine: "内贸", ...extra } })).id;
@@ -46,7 +47,7 @@ async function 造活(customerId: string, ownerId: string, 名: string) {
 
 test.beforeAll(async () => {
   种 = 读种子();
-  db = new PrismaClient({ datasources: { db: { url: `file:${ENT_DB}` } } });
+  db = new PrismaClient<import("../src/generated/prisma").Prisma.PrismaClientOptions>({ datasources: { db: { url: `file:${ENT_DB}` } } });
   const hash = await bcrypt.hash(种.密码, 10);
   const 经理 = await db.user.findFirstOrThrow({ where: { email: 账号.经理 } });
   const 销售部 = (await db.entMember.findUniqueOrThrow({ where: { userId: 经理.id } })).deptId;
@@ -59,6 +60,7 @@ test.beforeAll(async () => {
   };
   丙 = await 建("c", `项目丙${后缀}`, "sales", { deptId: 销售部, line: "内贸", managerId: 经理.id });
   丁 = await 建("d", `客户丁${后缀}`, "sales", { deptId: 销售部, line: "内贸", managerId: 经理.id });
+  戊 = await 建("e", `同事戊${后缀}`, "sales", { deptId: 销售部, line: "内贸", managerId: 经理.id });
   市场管 = await 建("mm", `市场管${后缀}`, "marketing_mgr", { deptId: 市场部.id });
   市场乙 = await 建("m", `市场乙${后缀}`, "channel_ops", { deptId: 市场部.id, managerId: 市场管.id });
 
@@ -145,42 +147,98 @@ async function 能点(page: Page, loc: ReturnType<Page["locator"]>, 标签: stri
   await loc.click({ trial: true, timeout: 5_000 });
 }
 
-/** 每页上指向客户详情的链接：页、href、文字 */
-async function 客户链接(page: Page, 路径: string) {
-  await page.goto(路径);
-  await page.waitForLoadState("networkidle").catch(() => {});
-  return (await page.locator('main a[href^="/customers/c"]').evaluateAll((们) =>
-    们.map((a) => ({ href: a.getAttribute("href") ?? "", 字: (a.textContent ?? "").slice(0, 24) })))).map((x) => ({ 页: 路径, ...x }));
+/**
+ * 等地址停下来：隔 1.2 秒连着两次读到同一个地址才算。
+ * 为什么要等（11-18，A2 在 PR 和 main 上各红过一次「Execution context was destroyed」）：
+ * 整页打开时先流出骨架（11-18 是 (app)/loading.tsx，11-24 起是壳里 <槽位> 的 Suspense，components/SlotSkeleton.tsx），页面里再 redirect()（如只负责项目的人进 /projects/<id> → 客户详情）就不是 307，
+ * 而是 200 + `<meta http-equiv="refresh" content="1;url=…">`，客户端看到这个标记也走整页跳转。
+ * goto 在第一份文档 load 时就回来，networkidle 可能赶在这次整页跳转之前，紧接着取链接就撞上导航。1.2 秒 > meta 的 1 秒
+ */
+async function 等地址稳(page: Page) {
+  let 上次 = "";
+  await expect.poll(async () => {
+    await page.waitForLoadState("networkidle").catch(() => {});
+    const 现在 = page.url();
+    const 稳 = 现在 === 上次;
+    上次 = 现在;
+    return 稳;
+  }, { message: "地址一直在变", intervals: [1_200], timeout: 20_000 }).toBe(true);
 }
 
-test("A1 只负责项目的人：项目详情客户格开只读卡，字段和联系方式符合规格；直接开客户详情还是 404", async ({ page }) => {
+/** 每页上指向客户详情的链接：页、href、文字。取链接时撞上导航（上面那种整页跳转晚到）就等地址再稳一次重取，最多重试 2 次 */
+async function 客户链接(page: Page, 路径: string) {
+  await page.goto(路径);
+  await 等地址稳(page);
+  for (let 次 = 0; ; 次++) {
+    try {
+      return (await page.locator('main a[href^="/customers/c"]').evaluateAll((们) =>
+        们.map((a) => ({ href: a.getAttribute("href") ?? "", 字: (a.textContent ?? "").slice(0, 24) })))).map((x) => ({ 页: 路径, ...x }));
+    } catch (e) {
+      if (次 >= 2 || !/Execution context was destroyed|because of a navigation/.test(String(e))) throw e;
+      console.log(`客户链接 ${路径}：取链接时页面在跳转（${page.url()}），等地址稳了重取（第 ${次 + 1} 次）`);
+      await 等地址稳(page);
+    }
+  }
+}
+
+/**
+ * 受限客户详情、只读客户卡：只在 main 里找。
+ * 整页打开（page.goto / 跳转后整页加载）时 React 流式渲染先把页面放在 body 末尾的 <div hidden id="S:1"> 里、再换进 main；
+ * dev 服务器慢的时候那份藏着的会留好一阵，页面上同时有两个 restricted-customer-detail，不限 main 严格模式直接报「解析到 2 个」
+ * （11-16 ～ 11-18 main CI「E2E 企业版主流程」A6 红 3 次、PR 上 1 次，trace 快照里一份在 BODY > DIV#S:1[hidden]，一份在 MAIN；list-return 同理已改）
+ */
+const 受限详情 = (page: Page) => page.getByRole("main").getByTestId("restricted-customer-detail");
+const 只读客户卡 = (page: Page) => page.getByRole("main").getByTestId("customer-readonly-card");
+
+/** 只负责项目的人（11-12 起）：进 /projects/<id> 跳到客户详情 ?project=<id>，是受限客户详情 */
+async function 停在受限详情(page: Page, 客户: string, 项目: string) {
+  await page.waitForURL(new RegExp(`/customers/${客户}\\?project=${项目}`));
+  await expect(受限详情(page)).toBeVisible();
+}
+
+test("A1 只负责项目的人：从项目进客户详情是受限详情（仅项目、只有自己的项目、只读客户资料、没有客户操作）；不沾边的同事开客户详情还是 404", async ({ page }) => {
   await 登录(page, 丙.email);
   await page.goto(`/projects/${项目A}`);
+  await 停在受限详情(page, 客户A, 项目A);
   const 正文 = page.getByRole("main");
-  await 正文.getByRole("button", { name: new RegExp(长公司.slice(0, 12)) }).first().click();
-  const 卡 = page.getByTestId("customer-readonly-card");
+  const 头 = 正文.locator(".rec-head");
+  await expect(头.getByText("仅项目", { exact: true })).toBeVisible();
+  // 页头最多一颗「更多操作 ▾」（11-21 PR1 前叫「项目操作 ▾」，只有项目一组；摆不摆看种子项目的阶段和权限，这里不钉）：没有客户操作、发起点评、AI、星标
+  await expect(头.getByRole("button", { name: /客户操作|发起点评/ })).toHaveCount(0);
+  await expect(头.getByRole("button", { name: /^AI$/ })).toHaveCount(0);
+  // 项目区只有丙自己的项目（只有一个：卡头直接写项目名，没有胶囊），没有带锁的同事项目
+  await expect(正文.locator(".cd-pj-one .cd-pj-nm, .cd-pj-pill .cd-pj-nm")).toHaveCount(1);
+  await expect(正文.locator(".cd-pj-one .cd-pj-nm, .cd-pj-pill .cd-pj-nm").first()).toContainText(`丙的项目${后缀}`);
+  // 左栏客户资料只读：字段和联系方式符合规格
+  const 卡 = 只读客户卡(page);
   await expect(卡).toBeVisible();
   await expect(卡).toContainText(长公司);
   await expect(卡).toContainText(长姓名);
   await expect(卡).toContainText("采购总监");
   await expect(卡).toContainText(长号);
   await expect(卡).toContainText(`不在项目上的人${后缀}`);
-  await expect(卡).toContainText("不在这位负责人的项目上，联系方式不显示");
-  // 不显示负责人、级别、状态
-  await expect(卡).not.toContainText(丁.name);
-  await expect(卡).not.toContainText("负责人：");
-  await expect(卡.getByText(/^级别$|^状态$/)).toHaveCount(0);
-  await page.locator(".ant-modal-footer").getByRole("button", { name: /关\s*闭/ }).click();
+  await expect(卡).toContainText("不在你的项目上，联系方式不显示");
+  // 不显示客户负责人、级别、状态
+  const 左栏 = 正文.locator("aside.rec-rail");
+  await expect(左栏).not.toContainText(丁.name);
+  await expect(左栏).not.toContainText("负责人");
+  await expect(左栏.getByText(/^级别$|^状态$|^客户状态$/)).toHaveCount(0);
+  // 沟通只看本项目：没有「这位客户全部」
+  await expect(正文.locator(".cd-comm").getByRole("button", { name: "这位客户全部" })).toHaveCount(0);
 
+  // 不沾边的同事：还是 404
+  await 登录(page, 戊.email);
   await page.goto(`/customers/${客户A}`);
   await expect(正文.getByText("没有找到这条记录")).toBeVisible();
+  await expect(正文.getByText(长公司.slice(0, 8))).toHaveCount(0);
 });
 
 test("A2 只负责项目的人：各入口没有点了就 404 的客户链接", async ({ page }) => {
+  test.setTimeout(180_000);   // 9 个入口每个多等约 1.2 秒地址稳，再挨个点链接：默认 90 秒偏紧
   await 登录(page, 丙.email);
   const 正文 = page.getByRole("main");
   const 全部 = [];
-  for (const 路径 of ["/dashboard", "/overview", "/follow-ups", "/follow-ups/plans", "/follow-ups/watchlist", "/contacts", "/customers", "/projects", `/projects/${项目A}`, "/reports", "/leads", "/pool"]) {
+  for (const 路径 of ["/dashboard", "/overview", "/follow-ups/plans", "/contacts", "/customers", "/projects", `/projects/${项目A}`, "/leads", "/pool"]) {
     全部.push(...await 客户链接(page, 路径));
   }
   const 坏 = [];
@@ -214,7 +272,8 @@ test("A2 全局搜索：搜得到自己的项目，点进去能开；搜客户�
   await expect(page.locator(".cmdk-list").getByRole("status")).toContainText("没找到");
   await 框.fill(`丙的项目${后缀}`);
   await page.locator(".cmdk-list").getByText(`丙的项目${后缀}`).click();
-  await page.waitForURL(new RegExp(`/projects/${项目A}`));
+  // 11-12 起：只负责项目的人点项目进受限客户详情的项目页签
+  await 停在受限详情(page, 客户A, 项目A);
   await expect(page.getByRole("main").getByText("没有找到这条记录")).toHaveCount(0);
   await expect(page.getByRole("main").getByText(`丙的项目${后缀}`).first()).toBeVisible();
 });
@@ -264,8 +323,10 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await expect(那项).toBeVisible();
   await 那项.click();
   await expect(弹窗.getByText("原负责人没做完的待办一起转给新负责人")).toHaveCount(0);
-  await 弹窗.getByRole("button", { name: /分\s*配/ }).click();
-  await expect(page.locator(".ant-message-notice", { hasText: `「${名}」已分给 ${丁.name}` })).toBeVisible();
+  // 11-15 起确认键直接写「分给 某某」（原型 pr.assign），分成了不弹顶部提示：弹窗收起、结果写回那一行「已分给 某某 ✓」
+  await 弹窗.getByRole("button", { name: `分给 ${丁.name}`, exact: true }).click();
+  await expect(弹窗).toBeHidden();
+  await expect(正文.getByText(`已分给 ${丁.name} ✓`)).toBeVisible();
   expect((await db.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(丁.id);
   expect((await db.project.findUniqueOrThrow({ where: { id: 线索 } })).ownerId).toBe(丁.id);
   expect((await db.task.findUniqueOrThrow({ where: { id: 活1.待办 } })).ownerId).toBe(市场乙.id);
@@ -285,7 +346,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await 勾计划.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(async () => (await db.followPlan.findUniqueOrThrow({ where: { id: 活1.计划 } })).done).toBe(true);
-  const 市场链接 = [...await 客户链接(page, "/overview"), ...await 客户链接(page, "/follow-ups/plans"), ...await 客户链接(page, "/follow-ups"), ...await 客户链接(page, "/leads"), ...await 客户链接(page, "/projects")];
+  const 市场链接 = [...await 客户链接(page, "/overview"), ...await 客户链接(page, "/follow-ups/plans"), ...await 客户链接(page, "/leads"), ...await 客户链接(page, "/projects")];
   console.log(`市场成员的客户链接：${JSON.stringify(市场链接)}`);
   expect(市场链接.filter((x) => x.href.includes(客户))).toEqual([]);
   // 列表上没有改、删的入口
@@ -335,10 +396,9 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   // 客户页上的计划行写「到跟进计划里办」：计划页切全部成员，能找到别人留下的这条并勾掉
   await page.goto("/follow-ups/plans");
   await 正文.getByText("全部成员", { exact: true }).click();
+  // 11-15 起点 ✓ 直接完成（原型 ls.pl.done），不再先弹「记一笔 / 跳过」小框；底部撤销条说完成了哪条
   await 正文.getByRole("button", { name: `完成 市场二${后缀}计划` }).click();
-  const 小框 = page.getByRole("dialog");
-  await expect(小框).toBeVisible();
-  await 小框.getByRole("button", { name: /跳过/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: `已完成「市场二${后缀}计划」` })).toBeVisible();
   await expect.poll(async () => (await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(true);
 });
 
@@ -378,17 +438,23 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
     }
     await expect(正文.getByText("已选 4 条")).toBeVisible();
     await 正文.locator("button:not([aria-label])", { hasText: "自动分配" }).click();
-    const 结果 = page.getByTestId("lead-auto-assign-result");
-    await expect(结果).toBeVisible();
-    const 行们 = 结果.locator("li");
-    await expect(行们).toHaveCount(4);
-    const 字 = await 行们.allInnerTexts();
+    /*
+      11-15 起（原型 pr.autobatch，P-界面-40）：分出去不能撤回，先一个后果框写清「自动分配 4 条线索」，点「分出去 4 条」才分；
+      分完不再弹名单，结果原地写进每一行末那格（「已分给 某某 ✓」，随客户给的写「某某（随客户）」）。窄屏下框和结果格照样不许溢出
+    */
+    const 确认 = page.getByRole("dialog", { name: "自动分配 4 条线索" });
+    await expect(确认).toBeVisible();
+    await 量(page, ".ant-modal-container", `确认框 ${宽}`);
+    await 能点(page, 确认.getByRole("button", { name: "分出去 4 条" }), `确认框 ${宽}`);
+    await 确认.getByRole("button", { name: "分出去 4 条" }).click();
+    await expect(确认).toBeHidden();
+    const 结果 = 正文.locator(".assign-done, .assign-fail");
+    await expect(结果).toHaveCount(4);
+    const 字 = await 结果.allInnerTexts();
     console.log(`批量结果行 ${宽}：${JSON.stringify(字.map((x) => x.slice(-40)))}`);
-    expect(字.filter((x) => x.includes("已随客户给"))).toHaveLength(2);
-    await 量(page, '[data-testid="lead-auto-assign-result"]', `结果行 ${宽}`);
-    await 量(page, ".ant-modal-container", `结果弹窗 ${宽}`);
-    await 能点(page, page.getByRole("button", { name: "知道了" }), `结果弹窗 ${宽}`);
-    await page.getByRole("button", { name: "知道了" }).click();
+    expect(字.filter((x) => /^已分给 .+ ✓$/.test(x.trim()))).toHaveLength(4);
+    expect(字.filter((x) => x.includes("（随客户）"))).toHaveLength(2);
+    await 量(page, "main .assign-done", `结果格 ${宽}`);
 
     const 项目们 = await db.project.findMany({ where: { id: { in: ids } }, select: { ownerId: true } });
     const 主人 = new Set(项目们.map((p) => p.ownerId));
@@ -401,7 +467,7 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
   }
 });
 
-test("A6 项目单领后开只读卡：领完客户负责人不变，只读卡能开，客户详情还是 404", async ({ page }) => {
+test("A6 项目单领后进受限客户详情：领完客户负责人不变，客户详情是受限详情、看得到客户的联系人名字", async ({ page }) => {
   const 客户 = await 造客户(`${长公司}单领${后缀}`, 丁.id, 长公司);
   const 名 = `单领项目${后缀}`;
   const 项目 = await 造项目(名, 客户, 丁.id, { pooledAt: new Date() });
@@ -410,35 +476,31 @@ test("A6 项目单领后开只读卡：领完客户负责人不变，只读卡�
   await page.goto(`/pool?keyword=${encodeURIComponent(名)}`);
   const 正文 = page.getByRole("main");
   await 正文.getByRole("button", { name: `领取 ${名}` }).click();
-  await expect(page.locator(".ant-message-notice", { hasText: "已领取" })).toBeVisible();
+  // 11-15 起领取在行上原地确认（InlineConfirm），点「确认领取」才领
+  await 正文.getByRole("button", { name: "确认领取" }).click();
+  // 11-15 起领取的反馈是底部撤销条（UndoBar，role=status），不弹顶部 message
+  await expect(page.getByRole("status").filter({ hasText: "已领取" })).toBeVisible();
   const p = await db.project.findUniqueOrThrow({ where: { id: 项目 } });
   expect(p.ownerId).toBe(丙.id);
   expect(p.pooledAt).toBeNull();
   expect((await db.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(丁.id);
   await page.goto(`/projects/${项目}`);
-  await 正文.getByRole("button", { name: new RegExp(长公司.slice(0, 12)) }).first().click();
-  await expect(page.getByTestId("customer-readonly-card")).toContainText(`单领联系人${后缀}`);
-  await page.locator(".ant-modal-footer").getByRole("button", { name: /关\s*闭/ }).click();
+  await 停在受限详情(page, 客户, 项目);
+  await expect(只读客户卡(page)).toContainText(`单领联系人${后缀}`);
   await page.goto(`/customers/${客户}`);
-  await expect(正文.getByText("没有找到这条记录")).toBeVisible();
+  await expect(受限详情(page)).toBeVisible();
+  await expect(正文.getByText("没有找到这条记录")).toHaveCount(0);
 });
 
-test("B 只读卡排版：1024、375 宽，超长公司名、超长联系人", async ({ page }) => {
+test("B 受限客户详情排版：1024、375 宽，超长公司名、超长联系人", async ({ page }) => {
   await 登录(page, 丙.email);
   for (const 宽 of [1024, 375]) {
     await page.setViewportSize({ width: 宽, height: 800 });
     await page.goto(`/projects/${项目A}`);
-    const 入口 = page.getByRole("main").getByRole("button", { name: new RegExp(长公司.slice(0, 12)) }).first();
-    await expect(入口).toBeVisible();
-    await 量(page, "main", `项目详情 ${宽}`);
-    await 能点(page, 入口, `客户格 ${宽}`);
-    await 入口.click();
-    await expect(page.getByTestId("customer-readonly-card")).toBeVisible();
-    await 量(page, '[data-testid="customer-readonly-card"]', `只读卡 ${宽}`);
-    await 量(page, ".ant-modal-container", `只读卡弹窗 ${宽}`);
-    const 关 = page.locator(".ant-modal-footer").getByRole("button", { name: /关\s*闭/ });
-    await 能点(page, 关, `只读卡关闭 ${宽}`);
-    await 关.click();
-    await expect(page.getByTestId("customer-readonly-card")).toHaveCount(0);
+    await 停在受限详情(page, 客户A, 项目A);
+    await expect(只读客户卡(page)).toBeVisible();
+    await 量(page, "main", `受限客户详情 ${宽}`);
+    await 量(page, '[data-testid="customer-readonly-card"]', `受限详情左栏 ${宽}`);
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
 });

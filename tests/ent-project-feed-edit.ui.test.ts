@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 /* 11-02 项目详情瀑布流：卡片就地改 + 新传附件马上出现。
    钉的是：没权限、切换视图中 DOM 里没入口；只交改的那一格；失败留在编辑态、输入不丢、写原因；Esc 放弃；回车不重复存；
    乐观显示、props 回来听服务端；中文输入法选字的回车不提交；
@@ -10,17 +11,22 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "project-feed-edit-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  // 教练主题（11-17）的动作：服务端那串（prisma、通知）进不了浏览器包
+  stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f;");
   const 空跑 = "async()=>({ok:true})";
-  stub(/follow-method-actions$/, "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1;},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, `const f=${空跑};
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     const 记=(名)=>async(...a)=>{(window[名]||=[]).push(a);const 结果=window.__下次结果;if(window.__慢)await new Promise(r=>setTimeout(r,window.__慢));if(结果==='抛')throw new Error('网络断了');return 结果||{ok:true}};
-    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,终止项目进程=f,勾项目交付=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`);
+    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
+  // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
+  stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f;`);
-  stub(/readonly-card-actions$/, "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};");
-  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f,我的卡点Action=async()=>[];`);
+  stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};"));
+  stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
+  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
@@ -30,7 +36,7 @@ const plugin: Plugin = { name: "project-feed-edit-boundaries", setup(b) {
 
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import FollowAttachments from '@/components/FollowAttachments';import AttachmentsPanel from '@/components/AttachmentsPanel';
     import {切换视图Provider} from '@/components/ViewAsContext';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
@@ -44,7 +50,9 @@ beforeAll(async () => {
       followUps:[{id:'f1',type:'PHONE',method:null,initiator:null,content:'沟通内容'+字,occurredAt:'2026-10-03T02:00:00.000Z',who:'组长甲',node:'方案报价',code:'FUL0001',提醒:null,版本:'v1',我记的:true,附件:[]}],
       members:[],删前清点:{留痕:0,组员:0,沟通:1},企业版:true,能记沟通:true,可改沟通:true,可删沟通:true,提成:null,level:'A',成交钱,项目新字段:{painPoints:'痛点'+字,contractStatus:'起草中'},所在地:{addrCountry:'中国',addrProvince:'广东省',addrCity:'深圳市',addrDistrict:'南山区',location:''},项目来源:{name:'渠道',跟客户:true},channelId:null,已立项天数:3,渠道们:[],aiEnabled:false};
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
-    window.__详情=(x,能改=true)=>root.render(包(<ProjectDetail p={{...基,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null}/>));
+    // flushSync：__详情 一回来就画完（模拟 router.refresh 带回新 props 已经落地）。不同步的话，用例紧接着按 Ctrl+Enter 时新 props 可能还没提交，
+    // 乐观值记在旧值上、新 props 晚到又把乐观值清掉，格子显示成刷新带回的旧字（E2 K7 之后约一半的跑次撞上，11-22 查明）
+    window.__详情=(x,能改=true)=>flushSync(()=>root.render(包(<ProjectDetail p={{...基,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null}/>)));
     window.__视图详情=(x)=>root.render(包(<切换视图Provider value={true}><ProjectDetail p={{...基,...x}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null}/></切换视图Provider>));
     const 附=(id,mime='application/pdf')=>({id,name:id+'.pdf',mime,size:10,有文件:true,createdAt:'2026-10-01'});
     window.__附=附;
@@ -129,7 +137,9 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
     await page.getByText("新的备注").waitFor();
     expect(page.url()).toBe(url);
     expect(await 编辑记录(page)).toEqual([["p1", { remark: "新的备注" }]]);
-    expect(await 格(page, "备注").innerText()).toBe("新的备注");
+    expect(await 格(page, "备注").locator(".proj-inline-val").innerText()).toBe("新的备注");
+    // dt.field：存上了值旁边一个 ✓（读屏读「备注已保存」），停一下淡掉
+    expect(await 格(page, "备注").getByRole("status", { name: "备注已保存" }).count()).toBe(1);
     expect(await 框.count()).toBe(0);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("改备注");
     expect(await page.evaluate(() => (window as unknown as 窗).__刷新)).toBe(1);
@@ -140,7 +150,28 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
   } finally { await page.close(); }
 });
 
-it("保存失败：留在编辑态、输入不丢、行内写原因；再存成功后错误消失", async () => {
+/** 焦点离开这一格（点到页面空白处）：activeElement 落回 body */
+const 点别处 = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+it("dt.field 失焦即存：点到别处就存、不摆「保存 / 取消」键；存完值旁 ✓、焦点不抢回笔上", async () => {
+  const { page } = await 开();
+  try {
+    await 详情(page);
+    await 笔(page, "需求描述").click();
+    const 框 = page.getByRole("textbox", { name: "需求描述" });
+    expect(await 格(page, "需求描述").getByRole("button", { name: /保\s*存|取\s*消/ }).count()).toBe(0);
+    expect(await 格(page, "需求描述").innerText()).toContain("点别处保存");
+    await 框.fill("失焦存的需求");
+    await 点别处(page);
+    await 格(page, "需求描述").getByText("失焦存的需求").waitFor();
+    expect(await 框.count()).toBe(0);
+    expect(await 编辑记录(page)).toHaveLength(1);
+    expect(await 格(page, "需求描述").getByRole("status", { name: "需求描述已保存" }).count()).toBe(1);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).not.toBe("改需求描述");
+  } finally { await page.close(); }
+});
+
+it("保存失败：留在编辑态、输入不丢、行内写原因；同一份草稿再失焦不重复交；再存成功后错误消失", async () => {
   const { page } = await 开();
   try {
     await 详情(page);
@@ -148,22 +179,27 @@ it("保存失败：留在编辑态、输入不丢、行内写原因；再存成�
     await 笔(page, "需求描述").click();
     const 框 = page.getByRole("textbox", { name: "需求描述" });
     await 框.fill("我打了很多字");
-    await 格(page, "需求描述").getByRole("button", { name: /保\s*存/ }).click();
+    await 点别处(page);
     await 格(page, "需求描述").getByRole("alert").getByText("字段权限：只能看").waitFor();
     expect(await 框.inputValue()).toBe("我打了很多字");
+    const 交了 = (await 编辑记录(page))?.length ?? 0;
+    await 框.focus();
+    await 点别处(page);
+    await page.waitForTimeout(50);
+    expect((await 编辑记录(page))?.length ?? 0).toBe(交了);
     // 抛错（断网）也一样
     await page.evaluate(() => { (window as unknown as 窗).__下次结果 = "抛"; });
-    await 格(page, "需求描述").getByRole("button", { name: /保\s*存/ }).click();
+    await 框.press("Control+Enter");
     await 格(page, "需求描述").getByRole("alert").getByText("没存上，请稍后再试").waitFor();
     expect(await 框.inputValue()).toBe("我打了很多字");
     await page.evaluate(() => { (window as unknown as 窗).__下次结果 = null; });
-    await 格(page, "需求描述").getByRole("button", { name: /保\s*存/ }).click();
+    await 框.press("Control+Enter");
     await page.getByText("我打了很多字").waitFor();
     expect(await 格(page, "需求描述").getByRole("alert").count()).toBe(0);
   } finally { await page.close(); }
 });
 
-it("Esc 放弃、取消：不存；再打开是原值；没改就保存不发请求", async () => {
+it("Esc 还原：不存（收起后补发的失焦也不存）；再打开是原值；没改就失焦不发请求", async () => {
   const { page } = await 开();
   try {
     await 详情(page, { remark: "原备注" });
@@ -173,10 +209,12 @@ it("Esc 放弃、取消：不存；再打开是原值；没改就保存不发请
     await 框.press("Escape");
     expect(await 框.count()).toBe(0);
     expect(await 格(page, "备注").innerText()).toContain("原备注");
+    await page.waitForTimeout(50);
+    expect(await 编辑记录(page)).toBeUndefined();
     await 笔(page, "备注").click();
     expect(await 框.inputValue()).toBe("原备注");
-    await 格(page, "备注").getByRole("button", { name: /保\s*存/ }).click();
-    expect(await 框.count()).toBe(0);
+    await 点别处(page);
+    await 框.waitFor({ state: "detached" });
     expect(await 编辑记录(page)).toBeUndefined();
   } finally { await page.close(); }
 });
@@ -285,7 +323,7 @@ it("沟通正文：只交正文 + 原样的类型时间 + 版本；空的挡；�
   } finally { await page.close(); }
 });
 
-it.each([1024, 1280, 1366])("Windows %ipx：超长内容平时、编辑态都不溢出；笔、保存点得中", async (w) => {
+it.each([1024, 1280, 1366])("Windows %ipx：超长内容平时、编辑态都不溢出；笔点得中、「怎么存」那行看得见", async (w) => {
   const { page, errors } = await 开(w);
   try {
     await 详情(page);
@@ -295,19 +333,20 @@ it.each([1024, 1280, 1366])("Windows %ipx：超长内容平时、编辑态都不
     for (const 名 of ["金额", "定金金额", "需求描述", "备注", "沟通内容"]) {
       await 笔(page, 名).evaluate((e: HTMLElement) => e.click());
       const 里 = 格(page, 名);
-      await 里.getByRole("button", { name: /保\s*存/ }).waitFor();
+      await 里.locator(".proj-inline-hint").waitFor();
       const 量 = await 里.evaluate((el) => {
         const 外 = el.closest(".ant-card")!.getBoundingClientRect();
         const 超 = [...el.querySelectorAll("*")].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.right > 外.right + 0.5; }).length;
-        const 钮 = [...el.querySelectorAll("button")].find(b => /保\s*存/.test(b.textContent ?? ""))!;
-        钮.scrollIntoView({ block: "center" });
-        const r = 钮.getBoundingClientRect();
-        const 顶 = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return { 超, 点得中: !!顶 && (顶 === 钮 || 钮.contains(顶)) };
+        const 提示 = el.querySelector(".proj-inline-hint")!;
+        提示.scrollIntoView({ block: "center" });
+        const r = 提示.getBoundingClientRect();
+        const 顶 = document.elementFromPoint(r.x + Math.min(8, r.width / 2), r.y + r.height / 2);
+        return { 超, 看得见: !!顶 && (顶 === 提示 || 提示.contains(顶)) };
       });
-      expect(量, 名).toEqual({ 超: 0, 点得中: true });
+      expect(量, 名).toEqual({ 超: 0, 看得见: true });
       expect((await 溢出()).页, 名).toBeLessThanOrEqual(0);
-      await 里.getByRole("button", { name: /取\s*消/ }).click();
+      await 里.locator("input, textarea").first().press("Escape");
+      await 里.locator(".proj-inline-hint").waitFor({ state: "detached" });
     }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -385,7 +424,8 @@ it("沟通附件：挂载时空、props 后到也进得来（记沟通时先挂�
     expect(await page.getByTitle("c.mp3").count()).toBe(1);
     // 删掉；refresh 回来之前又来一遍旧 props：不回来
     await page.getByRole("button", { name: "删掉 后到.pdf" }).click();
-    await page.locator(".ant-popconfirm").getByRole("button", { name: /删\s*掉/ }).click();
+    // 2026-11 PR5b：删附件改就地确认（P-界面-40），按钮自己变成问句，点问句里的「删掉」
+    await page.getByRole("button", { name: "删掉", exact: true }).click();
     await page.getByTitle("后到.pdf").waitFor({ state: "detached" });
     await 后到();
     await page.waitForTimeout(50);
@@ -403,7 +443,8 @@ it("项目附件格：传完马上出现、不用刷新；传着灰；失败报�
     await page.getByText("还没有附件").waitFor();
     const 钮 = page.getByRole("button", { name: /上传/ });
     await page.locator('input[type="file"]').setInputFiles([文件("甲.pdf"), 文件("乙.pdf")]);
-    await page.getByText(/正在传 2 个/).waitFor();
+    // dt.upload（PR7b）：在传的每个文件一行（进度环），不再是一句「正在传 2 个」
+    await expect.poll(() => page.locator(".att-up-row[data-state=\"传\"]").count()).toBe(2);
     expect(await 钮.isDisabled()).toBe(true);
     await page.getByTestId("attachment-item").nth(1).waitFor();
     expect(await page.getByTestId("attachment-item").count()).toBe(2);

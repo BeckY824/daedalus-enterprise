@@ -19,8 +19,9 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
+import { 是补发来的 } from "./invalid-makeup";
 import type { 组织 } from "./org-core";
-import { 能分配线索, 是总管理 } from "./permissions";
+import { 能分配线索, 能拨参与暂停, 是总管理 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
 export const 线索种类 = ["营销", "营销企划"] as const;
@@ -114,7 +115,49 @@ export const 参与状态of = (表: Record<string, 参与状态>, userId: string
  */
 export const 不设配额key = "enterprise.lead_assign.no_quota";
 
-export type 候选人 = { userId: string; 已分: number; 配额: number | null; 进池: Date };
+export type 候选人 = {
+  userId: string; 已分: number; 配额: number | null; 进池: Date;
+  /** 中途回来 / 加入时按几条起算（起算补 补过的才有；已分 已经含补的那几条），给 挑的理由 说明用 */
+  起算?: number;
+  /** 起算补 补了几条（只影响排序；按配额分时满没满按实数 = 已分 − 补） */
+  补?: number;
+  /**
+   * 判无效待补（invalid-makeup.ts，M-线索-02 补「优先」）：方向对得上这次分配的待用补位，各自判无效的时刻，从早到晚。
+   * 有的人在合格候选里优先，多人按最早那个先；挑中就用掉最早一个，这条是补发、不算本月已分（前面几条 模拟时也一样）
+   */
+  待补?: Date[];
+};
+
+/**
+ * 把待用的补位挂到候选上（读挑人底子 排位 调）：只挂方向对得上这次分配的（线对得上），按退名额时刻从早到晚。
+ * 行们 已经按时刻排好（待用补位行）
+ */
+export function 挂补位(候选: readonly 候选人[], 行们: readonly { userId: string; at: Date; line: string | null }[], 线: 线 | null): 候选人[] {
+  const 表 = new Map<string, Date[]>();
+  for (const r of 行们) {
+    if (r.line && 线 && r.line !== 线) continue;
+    const 们 = 表.get(r.userId) ?? [];
+    们.push(r.at);
+    表.set(r.userId, 们);
+  }
+  return 候选.map((c) => {
+    const 们 = 表.get(c.userId);
+    if (!们?.length) {
+      const { 待补: _, ...别的 } = c;
+      return 别的;
+    }
+    return { ...c, 待补: [...们].sort((a, b) => a.getTime() - b.getTime()) };
+  });
+}
+
+/** 有待补的先（最早退名额的先）；都没有 = 0，交给原来的比法 */
+const 待补差 = (a: 候选人, b: 候选人): number => {
+  const x = a.待补?.[0]?.getTime(), y = b.待补?.[0]?.getTime();
+  if (x === undefined && y === undefined) return 0;
+  if (x === undefined) return 1;
+  if (y === undefined) return -1;
+  return x - y;
+};
 
 /**
  * 自动分配的候选人：组织里在职的（读组织时已去掉停用 / 离职的）、能接这条线的，去掉线索现在的负责人。
@@ -130,11 +173,72 @@ export function 自动候选人们(org: 组织, 现负责人: string | null, lin
  */
 function 可挑(候选: 候选人[], 不参与: ReadonlySet<string>, 查满: boolean, 不限额: boolean): 候选人[] {
   if (不限额) return 候选.filter((c) => !不参与.has(c.userId));
-  return 候选.filter((c) => !不参与.has(c.userId) && 有配额(c.配额) && !(查满 && 满了(c.已分, c.配额)));
+  // 有待补的这条是补发（不算本月已分、不占配额），分满了也照挑
+  return 候选.filter((c) => !不参与.has(c.userId) && 有配额(c.配额) && !(查满 && !c.待补?.length && 满了(c.已分 - (c.补 ?? 0), c.配额)));
 }
 
 /** 本月已分 / 配额 谁的比例低：交叉相乘比，不做除法，3/9 和 1/3 判成一样。可挑的人配额都 > 0 */
 const 比例差 = (a: 候选人, b: 候选人) => a.已分 * b.配额! - b.已分 * a.配额!;
+/**
+ * 起算时刻（11-18 客户定第 3 题 B：休假回来、月中加入的人按池里当前最少的数起算，不从 0 追）：Setting 里存 { userId: ISO 时刻 }。
+ * 参与状态从暂停 / 禁止拨回正常时记（assign-actions 设自动分配参与），纯销售管理第一次进自动分配池时记（assign-eta 补记销售管理起算，内贸 11-18 第 9 题 B、外贸 11-23）；
+ * 月中新建的账号不用记，按建号时间（= 进池）算。时刻不在本月的不起作用（每月 1 号人人从 0 起）
+ */
+export const 起算时刻key = "enterprise.lead_assign.start_at";
+
+/** 存着的值规整成 userId → 时刻；存坏了的当没设 */
+export function 认起算时刻(v: unknown): Map<string, Date> {
+  const out = new Map<string, Date>();
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [id, x] of Object.entries(v as Record<string, unknown>)) {
+    const t = typeof x === "string" ? new Date(x) : null;
+    if (id && t && !Number.isNaN(t.getTime())) out.set(id, t);
+  }
+  return out;
+}
+
+/** 本月一条算数的分配：给谁、什么时候（起算补 数「那一刻之前」用） */
+export type 分配行 = { toUserId: string; at: Date };
+
+/** 按本月算数的分配行重数每人的本月已分（事务里重读计数也走这一句） */
+export function 按行数已分(候选: readonly 候选人[], 行们: readonly 分配行[]): 候选人[] {
+  const 数 = new Map<string, number>();
+  for (const r of 行们) 数.set(r.toUserId, (数.get(r.toUserId) ?? 0) + 1);
+  return 候选.map((c) => ({ ...c, 已分: 数.get(c.userId) ?? 0 }));
+}
+
+/**
+ * 起算补（第 3 题 B）：本月中途回来 / 加入的人，排序时按「那一刻同池里正常参与的其他人最少的本月已分」起算。
+ * - 起算点 = 起算时刻（回到正常 / 销售管理进池）和进池（建号）里晚的那个，只认落在本月（≥ 月初）的；没有 = 不补
+ * - 基数 = 同池（这次的候选）里、现在正常参与、那一刻已经在池里（自己的起算点不晚于他）的其他人，在那一刻之前本月已分最少的条数
+ * - 补 = max(0, 基数 − 他那一刻之前自己的本月已分)；排序用的本月已分 = 实际 + 补（补的那几条固定，之后照常一条条加）
+ * 例：池 7 人，6 人本月各 20 条，第 7 人休假回来是 0 条 → 补 20，按 20 条起算，之后和大家轮流，不会连收 20 条。
+ * 只影响排序（挑接手人 / 前面几条 / 挑的理由），分配记录、本月分配情况那一列照旧是实数
+ */
+export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date): 候选人[] {
+  const 起点 = (c: 候选人): Date | null => {
+    const 们 = [起算.get(c.userId), c.进池].filter((t): t is Date => !!t && t.getTime() >= 月初.getTime());
+    return 们.length ? new Date(Math.max(...们.map((t) => t.getTime()))) : null;
+  };
+  const 点 = new Map(候选.map((c) => [c.userId, 起点(c)]));
+  if (![...点.values()].some(Boolean)) return 候选.map((c) => ({ ...c }));
+  const 之前 = (userId: string, t: Date) => 行们.filter((r) => r.toUserId === userId && r.at.getTime() < t.getTime()).length;
+  return 候选.map((c) => {
+    const t = 点.get(c.userId);
+    if (!t) return { ...c };
+    const 别人 = 候选.filter((o) => o.userId !== c.userId && !不参与.has(o.userId) && (点.get(o.userId)?.getTime() ?? -Infinity) <= t.getTime());
+    if (!别人.length) return { ...c };
+    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t)));
+    const 补 = Math.max(0, 基数 - 之前(c.userId, t));
+    return 补 > 0 ? { ...c, 已分: c.已分 + 补, 起算: 基数, 补 } : { ...c };
+  });
+}
+
+/** 本月月初（北京零点）那一刻：起算补 只认本月的起算点 */
+export function 月初of(d = new Date()): Date {
+  return businessDayjs(d).startOf("month").toDate();
+}
+
 /** 不限额时比本月已分谁少 */
 const 已分差 = (a: 候选人, b: 候选人) => a.已分 - b.已分;
 
@@ -142,13 +246,36 @@ const 已分差 = (a: 候选人, b: 候选人) => a.已分 - b.已分;
  * 自动分配挑谁（D-38，10-26 定成 A7 默认）：去掉不参与的、没填配额的、（这一条算数时）分满的，
  * 挑「本月已分 / 配额」比例最低的；比例一样给最早进分配池的。EntMember 没记进池时间，先按建号时间算；
  * 再一样按 id，结果不随查询顺序变。
- * 不限额（10-30）：参与的人都能挑，比本月已分条数（最少优先），并列的同样给最早进分配池的
+ * 不限额（10-30）：参与的人都能挑，比本月已分条数（最少优先），并列的同样给最早进分配池的。
+ * 判无效待补（11-20，invalid-makeup.ts）：上面筛完的合格的人里，有待补的先挑，多人按判无效时间最早的先；没人待补照上面比。
+ * 有待补的那条是补发、不算本月已分，按配额分时分满了也照挑
  */
 export function 挑接手人(候选: 候选人[], 不参与: ReadonlySet<string>, 查满: boolean, 不限额 = false): string | null {
   const 可 = 可挑(候选, 不参与, 查满, 不限额);
   const 差 = 不限额 ? 已分差 : 比例差;
-  可.sort((a, b) => 差(a, b) || a.进池.getTime() - b.进池.getTime() || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
+  // 判无效待补（M-线索-02 补「优先」）：合格的人里有待补的先，多人按退名额时间最早的先；都没有照原来比
+  可.sort((a, b) => 待补差(a, b) || 差(a, b) || a.进池.getTime() - b.进池.getTime() || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
   return 可[0]?.userId ?? null;
+}
+
+/**
+ * 「前面约几条轮到我」（11-18 客户定，自动分配快轮到我）：按现在的数，用 挑接手人 一条条往下挑（挑中的人本月已分 +1），
+ * 数轮到 我 之前分给别人几条。和真分配同一套挑法，不另写规则；只是估算——指定分配、有人暂停 / 恢复、新同事加入都会让它变。
+ * 我不在候选里、不参与、按配额分时我已分满（永远挑不到我）= null；最多 数到 条还没轮到也 null（防止转圈）
+ */
+export function 前面几条(候选: readonly 候选人[], 不参与: ReadonlySet<string>, 查满: boolean, 不限额: boolean, 我: string, 数到 = 5000): number | null {
+  if (不参与.has(我) || !候选.some((c) => c.userId === 我)) return null;
+  const 们 = 候选.map((c) => ({ ...c }));
+  for (let n = 0; n <= 数到; n++) {
+    const 谁 = 挑接手人(们, 不参与, 查满, 不限额);
+    if (!谁) return null;
+    if (谁 === 我) return n;
+    const 中 = 们.find((c) => c.userId === 谁)!;
+    // 挑中有待补的人 = 补发：用掉他最早一个待补，不算本月已分（同真分配）；没待补的照常 +1
+    if (中.待补?.length) 中.待补 = 中.待补.slice(1);
+    else 中.已分++;
+  }
+  return null;
 }
 
 /**
@@ -159,11 +286,16 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
   const 可 = 可挑(候选, 不参与, 查满, 不限额);
   const 他 = 可.find((c) => c.userId === 谁);
   if (!他) return "";
+  if (他.待补?.length) {
+    const 别的待补 = 可.filter((c) => c.userId !== 谁 && c.待补?.length).length;
+    return `判无效补发：他有 ${他.待补.length} 条线索最终判了无效、待补，优先补给他${别的待补 ? `（还有 ${别的待补} 人待补，按判无效先后）` : ""}；补发不算本月已分（现在 ${他.已分} 条），本轮正常轮到他照常给`;
+  }
+  const 起算话 = 他.起算 !== undefined ? `，中途回来按 ${他.起算} 条起算` : "";
   if (不限额) {
     const 并列 = 可.filter((c) => c.已分 === 他.已分).length;
     return 并列 > 1
-      ? `本月已分最少（${他.已分} 条，和 ${并列 - 1} 人并列，先给最早进分配池的）；不设配额，不限额`
-      : `本月已分最少（${他.已分} 条）；不设配额，不限额`;
+      ? `本月已分最少（${他.已分} 条${起算话}，和 ${并列 - 1} 人并列，先给最早进分配池的）；不设配额，不限额`
+      : `本月已分最少（${他.已分} 条${起算话}）；不设配额，不限额`;
   }
   const 并列 = 可.filter((c) => 比例差(c, 他) === 0).length;
   const 比 = `${他.已分}/${他.配额}`;
@@ -172,11 +304,31 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
 }
 
 /**
- * 能改销售「参与状态」（正常 / 暂停 / 禁止）的人：只有总管理员（11-01 16:1x 拍板，A9；permissions.ts 是总管理）。
- * 市场管理、销售管理只能手动指派、不能改参与状态；直属上级只能看；管理员（admin）只读。只认业务角色，账号 ADMIN 不放行
+ * 能把销售「参与状态」改成任何一态（正常 / 暂停 / 禁止）的人：只有系统管理员（11-01 16:1x 拍板，A9；permissions.ts 是总管理）。
+ * 市场管理只能在「允许 / 暂停」之间拨（客户 11-21 选 A，见 参与改动挡）；销售管理只能手动指派、不能改参与状态；直属上级只能看；
+ * 管理员（admin）只读。只认业务角色，账号 ADMIN 不放行
  */
 export function 能改参与(org: 组织, 我: { id: string; role?: string | null }): boolean {
   return 是总管理(我, org);
+}
+
+/** 市场管理碰到「禁止」时那一句 */
+export const 禁止只管理员话 = "「禁止」只有系统管理员能设、能改；市场管理只能暂停 / 允许";
+
+/**
+ * 我把某人的参与状态从 原 改成 新，挡不挡：null = 能改，否则是挡住的那句（客户 11-21 选 A）。
+ * 系统管理员三态随便改；市场管理只在允许 ↔ 暂停之间拨：不能设禁止，也不能把已经禁止的人改回来；别人都不能改
+ */
+export function 参与改动挡(org: 组织, 我: { id: string; role?: string | null }, 原: 参与状态, 新: 参与状态): string | null {
+  if (能改参与(org, 我)) return null;
+  if (!能拨参与暂停(我, org)) return "只有系统管理员、市场管理能改销售的参与状态（销售管理可以手动指派）";
+  if (新 === "禁止" || 原 === "禁止") return 禁止只管理员话;
+  return null;
+}
+
+/** 这一行我能选哪几态（设置页「参与自动分配」那一格）：空 = 不能改 */
+export function 参与可选(org: 组织, 我: { id: string; role?: string | null }, 原: 参与状态): 参与状态[] {
+  return 参与状态们.filter((新) => 参与改动挡(org, 我, 原, 新) === null);
 }
 
 // —— 读库 ——
@@ -209,14 +361,17 @@ export async function 本月加额们(ids: string[], 月 = 月份(), db: Pick<�
 
 /**
  * 这条线索占过 userId 的额度没有：有他算数的分配记录才算（不限哪个月，有几行都只是占过）。
- * 批量分配时随客户走的、老数据、手工建的、转给他的都没有这一行；不算数的（counted=false）本来就没占
+ * 批量分配时随客户走的、老数据、手工建的、转给他的都没有这一行；不算数的（counted=false）本来就没占。
+ * 例外：判无效补发来的（counted=false，用掉了他的待补，invalid-makeup.ts）也算——补来的又判无效，再补 1 条
  */
-export async function 占过名额(db: Pick<库, "entLeadAssign">, projectId: string, userId: string): Promise<boolean> {
-  return !!(await db.entLeadAssign.findFirst({ where: { projectId, toUserId: userId, counted: true }, select: { id: true } }));
+export async function 占过名额(db: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup">, projectId: string, userId: string): Promise<boolean> {
+  if (await db.entLeadAssign.findFirst({ where: { projectId, toUserId: userId, counted: true }, select: { id: true } })) return true;
+  return 是补发来的(db, projectId, userId);
 }
 
 /**
- * 给 userId 本月配额 +1（线索最终判无效、占过他额度时调）。没设配额的人不加，返回 false：
+ * 给 userId 本月配额 +1。11-20 起判无效不再调（改成判无效待补 + 补发不算本月已分，invalid-makeup.ts；用户 11-20 定：判无效那条的名额不退）；
+ * 留着读老数据（本月加额 / 生效配额 照旧把已加过的算进去）。原说明：线索最终判无效、占过他额度时调。没设配额的人不加，返回 false：
  * 他不参与自动分配、手动分也不限，加了没意义，还会让以后设配额的那个月凭空多出来
  */
 export async function 加一条配额(db: Pick<库, "entLeadQuota" | "entLeadQuotaBonus">, userId: string, 月 = 月份()): Promise<boolean> {

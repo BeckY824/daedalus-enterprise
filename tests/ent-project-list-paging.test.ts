@@ -25,7 +25,7 @@ import { 看板分列, type 项目行 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 按预计成交排 } from "@/lib/project/project-fields";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 名单链接, 名单键们, type 名单键 } from "@/lib/enterprise/channel-stats";
+import { 名单链接, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { dayjs } from "@/lib/utils";
@@ -116,9 +116,10 @@ beforeAll(async () => {
   B = (await prisma.channel.create({ data: { name: "线上|乙号", platform: "线上", mainId: 主, channelOwnerId: 人们.系统管理员.id } })).id;
   for (let k = 0; k < 40; k++) {
     const p1 = `1391000${String(k).padStart(4, "0")}`;
-    甲客.push({ id: (await prisma.customer.create({ data: { name: `甲方客户${k}`, phone: p1, salesOwnerId: 人们.销售甲.id, channelId: A } })).id, phone: p1 });
+    // 企业版客户没有电话（E-260）：号记在主要联系人上，项目列表按联系人号码筛
+    甲客.push({ id: (await prisma.customer.create({ data: { name: `甲方客户${k}`, phone: "", salesOwnerId: 人们.销售甲.id, channelId: A, contacts: { create: { name: `甲方联系人${k}`, phone: p1, isPrimary: true } } } })).id, phone: p1 });
     const p2 = `1392000${String(k).padStart(4, "0")}`;
-    乙客.push({ id: (await prisma.customer.create({ data: { name: `乙方客户${k}`, phone: p2, salesOwnerId: 人们.销售乙.id, channelId: k % 4 === 3 ? B : A } })).id, phone: p2 });
+    乙客.push({ id: (await prisma.customer.create({ data: { name: `乙方客户${k}`, phone: "", salesOwnerId: 人们.销售乙.id, channelId: k % 4 === 3 ? B : A, contacts: { create: { name: `乙方联系人${k}`, phone: p2, isPrimary: true } } } })).id, phone: p2 });
   }
   const 位置们 = [
     ["线索", "潜客培育", null], ["线索", "线索验证", null], ["商机", "痛点挖掘", null], ["商机", "方案敲定", null],
@@ -270,8 +271,12 @@ describe("原来在内存里滤的几道，挪到服务端照样生效", () => {
     const 渠道A = (await 翻到底(销管, { channelId: A })).行.map((r) => Number(r.name.slice(2)));
     expect(渠道A.filter((i) => i >= 500 && i < 540 && i % 10 === 1)).toEqual([]);
     expect(渠道A.filter((i) => i >= 500 && i < 540).length).toBe(32);
-    // 销售甲自己负责：客户不归他也露（露客户：不在公海、负责人是我），按客户名、号码、客户来源都算中
-    expect((await 翻到底(人们.销售甲, { phone: 乙客[3].phone })).行.map((r) => r.name)).toEqual(["项目523"]);
+    // 销售甲自己负责：客户不归他也露（露客户：不在公海、负责人是我），按客户名、客户来源照算中；
+    // 按号码不算中（11-12 堵口子：输个号码看自己的项目留不留，就试得出看不到的客户的电话）
+    expect((await 翻到底(人们.销售甲, { keyword: "乙方客户3" })).行.map((r) => r.name)).toContain("项目523");
+    expect((await 翻到底(人们.销售甲, { phone: 乙客[3].phone })).总数).toBe(0);
+    // 客户是自己的：号码照常算中
+    expect((await 翻到底(人们.销售甲, { phone: 甲客[5].phone })).总数).toBeGreaterThan(0);
   });
 
   it("收回次数（项目公海）：服务端数完再分页，总数对", async () => {
@@ -283,8 +288,42 @@ describe("原来在内存里滤的几道，挪到服务端照样生效", () => {
 
 });
 
+describe("关键词拆词、空格归一（23D，同客户列表 2F）", () => {
+  const 名们 = async (谁: 人, keyword: string) => (await 翻到底(谁, { keyword })).行.map((r) => r.name).sort();
+
+  it("对拍：一个词的输入（含前后空格），和改前的写法逐条一样", async () => {
+    for (const 谁 of ["总管理", "销管", "销售甲", "市场成员"]) {
+      for (const keyword of ["项目5", " 乙方客户2 ", "客户", "52", "没有这个"]) await 对拍(人们[谁], { keyword });
+    }
+  }, 120_000);
+
+  it("全角空格、多个空格、词序反、括号：每个词都要中，一个中项目名、一个中客户名也算", async () => {
+    const 总 = 人们.总管理;
+    // 项目52x 都挂在乙的客户上（500–539 甲负责、乙的客户）
+    const 应 = (await 名们(总, "项目52")).filter((n) => n !== "项目52");
+    expect(应.length).toBeGreaterThan(0);
+    for (const k of ["项目52 乙方客户", "乙方客户　项目52", "乙方客户   项目52", "(乙方客户)项目52", "乙方客户，项目52"]) {
+      expect(await 名们(总, k), k).toEqual(应);
+    }
+    // 有一个词哪儿都没有就不出
+    expect(await 名们(总, "项目52 没有这个")).toEqual([]);
+    // 两个词都中项目名
+    expect(await 名们(总, "523 项目5")).toEqual(["项目523"]);
+  });
+
+  it("可见范围不变：客户不露的，客户名那个词不算中（销管看甲负责、乙的客户的项目）；自己负责的照算", async () => {
+    expect(await 名们(人们.销管, "项目52")).not.toEqual([]);
+    expect(await 名们(人们.销管, "乙方客户 项目52")).toEqual([]);
+    expect(await 名们(人们.销管, "项目52 乙方客户3")).toEqual([]);
+    expect(await 名们(人们.销售甲, "项目52 乙方客户3")).toContain("项目523");
+    // 公海里的不在默认列表里
+    expect(await 名们(人们.总管理, "项目60 乙方客户")).toEqual([]);
+  });
+
+});
+
 describe("渠道页数字 = 点进去的项目列表总数（超过 500 也对得上）", () => {
-  const 键们 = Object.keys(名单键们) as 名单键[];
+  const 键们 = (Object.keys(名单键们) as 名单键[]).filter((k) => !不点开键.includes(k));
   it("总管理（渠道 A 超过 500 条）、销管、销售乙、市场成员", async () => {
     for (const 谁 of ["总管理", "销管", "销售乙", "市场成员"]) {
       const u = 人们[谁];

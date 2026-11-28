@@ -26,8 +26,11 @@ it.each([["Win32","Control","Ctrl+"],["MacIntel","Meta","⌘"]])("%s 对应快�
   expect(await page.evaluate(()=>Reflect.get(window,"__new"))).toBe(1);
   await page.keyboard.press(key+"+k");
   const dialog=page.getByRole("dialog");await dialog.waitFor();
-  expect(await dialog.innerText()).toContain(label+"K");
-  if(platform==="Win32") expect(await dialog.innerText()).not.toContain("⌘");
+  // 设计语言 H-B（H-新10）：底部只留 ↑↓ / ↵ / Esc 一行，「⌘K 在各页做什么」那句收进底栏的悬停说明——标签照样要和键一致
+  const 底栏=dialog.locator(".cmdk-foot");
+  const 说明=(await 底栏.getAttribute("title"))??"";
+  expect(说明).toContain(label+"K");
+  if(platform==="Win32"){expect(await dialog.innerText()).not.toContain("⌘");expect(说明).not.toContain("⌘");}
   const input=dialog.locator("input");await input.fill("跟进计划");
   await input.press(key+"+n");
   expect(await page.evaluate(()=>Reflect.get(window,"__new"))).toBe(1);

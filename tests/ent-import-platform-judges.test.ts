@@ -11,6 +11,8 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+// 先演一遍放宽限时：这里对的是「预演数 = 写入数」，负载高时 3 秒演不完会让 报告.预演 = null（见 tests/import-preview-time.ts）
+vi.mock("@/lib/enterprise-import/apply", async (原) => (await import("./import-preview-time")).预演放宽(await 原()));
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,10 +53,11 @@ const 样例们: 样例[] = [
       ["客户管理.xlsx·商机", "opportunity", 25],
       ["客户管理.xlsx·跟进记录", "followup", 61],
     ],
+    // 客户缺名称那 1 条：P-抬头-16 起照导、只记「没有全称」提醒，不再跳过
     该跳过: {
-      customer: { 缺必填: 1 },
-      contact: { 找不到客户: 1, 客户不唯一: 2 },
-      opportunity: { 找不到客户: 1 },
+      // 只按客户名称关联、名称对不上的：P-抬头-16 起单独一类「按名称挂不上」（原来叫找不到客户）
+      contact: { 按名称挂不上: 1, 客户不唯一: 2 },
+      opportunity: { 按名称挂不上: 1 },
       followup: { 客户不唯一: 1 },
     },
     负责人填: { 王芳: "wangfang.hz@sample.invalid", 李强: "liqiang.hz@sample.invalid" },
@@ -68,17 +71,18 @@ const 样例们: 样例[] = [
       ["商机.xlsx", "opportunity", 23],
       ["跟进记录.xlsx", "followup", 51],
     ],
+    // 客户缺名称那 1 条：P-抬头-16 起照导、只记「没有全称」提醒，不再跳过
     该跳过: {
-      customer: { 缺必填: 1 },
       opportunity: { 客户不唯一: 1 },
-      followup: { 找不到客户: 1 },
+      followup: { 按名称挂不上: 1 },
     },
     负责人填: { 李强: "liqiang.sh@sample.invalid" },
   },
 ];
 
 /* 日志 / 回收区本来就会多出来，不算在「来回」里；其余每张表都比 */
-const 不比 = new Set(["AuditLog", "EntImportBatch", "EntImportRow", "EntTrash", "EntSnapshot"]);
+// CustomerNoSeq：客户编号计数（11-17 PR-1）只往上走，撤回不退号（号不复用），不拿来比
+const 不比 = new Set(["AuditLog", "EntImportBatch", "EntImportRow", "EntTrash", "EntSnapshot", "CustomerNoSeq"]);
 type 快照 = Record<string, string[]>;
 async function 拍(): Promise<快照> {
   const 照: 快照 = {};

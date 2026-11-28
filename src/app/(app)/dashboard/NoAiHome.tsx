@@ -3,8 +3,14 @@
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
 import { ApiOutlined } from "@ant-design/icons";
-import type { 满额提醒 } from "@/lib/enterprise/lead-full-notice";
-import LeadFullNotices from "../leads/LeadFullNotices";
+import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
+import AwaitAssignTodo from "../leads/AwaitAssignTodo";
+import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
+import ReplyDueTodo from "./ReplyDueTodo";
+import type { ReactNode } from "react";
+import AssignEtaLine from "./AssignEtaLine";
+import type { 轮到 } from "@/lib/enterprise/assign-eta";
+import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 
 /**
  * 企业版项目、但还没配 AI 时的首页（2026-10-26 用户定：首页改成对话框，和桌面端首页一样）。
@@ -18,11 +24,16 @@ import LeadFullNotices from "../leads/LeadFullNotices";
  * 找谁：企业版能配 AI 的是总管理（能改后台设置），业务角色「管理员」是只读的、配不了（11-03 C5-2）。
  * 原来一律写「请找管理员」，只读管理员自己打开首页看到「请找管理员」，不知道该找谁
  */
-export default function NoAiHome({ 管理员, 找谁 = "管理员", 满额提醒 = [] }: { 管理员: boolean; 找谁?: string; 满额提醒?: 满额提醒[] }) {
+export default function NoAiHome({ 管理员, 找谁 = "管理员", 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条 }: { 管理员: boolean; 找谁?: string; /** 首页待办「待分配新线索 N 条」（11-21） */ 待分配?: 待分配数 | null; 待回复主题?: 待回复主题数 | null; 待回复客户?: 待回复客户数 | null; 轮到?: 轮到 | null; /** 待我复核（审核 11-18 节点 P2-3）：页面画好 <VerifyInbox> 递进来，这里不引 projects/actions */ 待复核?: ReactNode; /** 置顶「新分到你的线索，可以放弃（豁免）」（11-21）：页面画好 <GiveUpHomeTodo> 递进来 */ 放弃条?: ReactNode }) {
   const router = useRouter();
   return (
     <>
-      <LeadFullNotices 提醒={满额提醒} />
+      {放弃条}
+      <AwaitAssignTodo 数据={待分配} />
+      <CoachTopicTodo 数据={待回复主题} />
+      <ReplyDueTodo 数据={待回复客户} />
+      {待复核}
+      <AssignEtaLine 轮到={轮到} />
       <h1 className="start-h">首页</h1>
       <div className="start">
         <span className="start-badge">AI 未配置</span>
@@ -41,7 +52,7 @@ export default function NoAiHome({ 管理员, 找谁 = "管理员", 满额提醒
           <Button type={管理员 ? "default" : "primary"} onClick={() => router.push("/projects")}>
             看项目
           </Button>
-          <Button onClick={() => router.push("/leads/new")}>新线索</Button>
+          <Button onClick={() => router.push("/leads?new=1")}>新线索</Button>
           <Button onClick={() => router.push("/customers")}>客户</Button>
         </div>
       </div>

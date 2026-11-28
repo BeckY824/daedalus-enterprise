@@ -1,6 +1,7 @@
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定 } from "./team-scope";
 import { 企业版 } from "./enterprise/switch";
+import { 带等锁 } from "./sqlite-url";
 
 /**
  * 企业版的只读通道（2026-10-24）：查询另开 4 个连接，写入照旧走那 1 个。
@@ -21,6 +22,15 @@ import { 企业版 } from "./enterprise/switch";
 
 /** 只读通道的连接数（总控 10-24 定的先 4 个） */
 export const 读连接数 = 4;
+
+/**
+ * 实际开几个（11-14）：默认照旧 读连接数；部署时可以用 CRM_READ_POOL_SIZE 调（1–16 的整数，别的值一律当没写）。
+ * 先把单句降下来再按客户服务器的核数量过定，不在代码里改默认值
+ */
+export function 读连接数of(env: string | undefined = process.env.CRM_READ_POOL_SIZE): number {
+  const n = Number(env);
+  return Number.isInteger(n) && n >= 1 && n <= 16 ? n : 读连接数;
+}
 
 /** 能进只读通道的模型方法：只查、只数 */
 export const 读方法 = new Set([
@@ -58,7 +68,9 @@ export function 只读SQL(sql: string): boolean {
   const s = sql.trim();
   if (!/^(select|with)\b/i.test(s)) return false;
   if (s.includes(";") || s.includes("--") || s.includes("/*")) return false;
-  return !写字眼.test(s);
+  // replace(…) 是字符串函数不是写（11-14）：号码搜索、手机号筛选、查重都带着号键的 20 层 replace()，原来一律被当成写、全挤到唯一的写连接上排队。
+  // 只放过紧跟着左括号的那种；REPLACE INTO、INSERT OR REPLACE、UPDATE OR REPLACE 后面都不是左括号（或者另有 insert / update），照样拦
+  return !写字眼.test(s.replace(/\breplace\s*\(/gi, "("));
 }
 
 /** $queryRaw 的模板 / Prisma.sql、$queryRawUnsafe 的字符串：取出 SQL 原文；认不出来回 null */
@@ -114,12 +126,17 @@ export function 守门(db: PrismaClient): 只读客户端 {
   }) as unknown as 只读客户端;
 }
 
-const g = globalThis as unknown as { __读通道?: { 原: PrismaClient; 门: 只读客户端 } };
+const g = globalThis as unknown as { __读通道?: { 原: PrismaClient; 门: 只读客户端; 裸门?: PrismaClient }; __主连接?: WeakSet<object> };
+/** 和只读通道连同一个库（DATABASE_URL）的主连接：lib/prisma 建好 defaultClient 后登记 */
+const 主连接们 = (g.__主连接 ??= new WeakSet());
+export function 登记主连接(c: PrismaClient): void {
+  主连接们.add(c);
+}
 
-/** 连接串换成 4 个连接（原来写了 connection_limit 的也换：这条通道就是要多开） */
+/** 连接串换成 4 个连接（原来写了 connection_limit 的也换：这条通道就是要多开）；同样带上 socket_timeout（lib/sqlite-url 带等锁） */
 export function 读连接串(url: string): string {
-  const 去掉 = url.replace(/([?&])connection_limit=\d+&?/, "$1").replace(/[?&]$/, "");
-  return `${去掉}${去掉.includes("?") ? "&" : "?"}connection_limit=${读连接数}`;
+  const 去掉 = 带等锁(url.replace(/([?&])connection_limit=\d+&?/, "$1").replace(/[?&]$/, ""));
+  return `${去掉}${去掉.includes("?") ? "&" : "?"}connection_limit=${读连接数of()}`;
 }
 
 /** 只读通道：用到才建（没开的部署一个连接都不多开）。关着回 null */
@@ -135,6 +152,18 @@ export function 读通道(): 只读客户端 | null {
   return g.__读通道.门;
 }
 
+/**
+ * 只读通道底下那个**不带限定**的客户端（照样套着守门，只能查）。给限定钩子里算企业版范围用（visibility.ts）：
+ * 带限定的那个每条查询又会进钩子、等自己那份范围；主连接在交互式事务里时现算又要等事务放连接。
+ * 关着、或者 db 不是登记过的主连接回 null（调用方照旧用 db）
+ */
+export function 读通道不限定(db: PrismaClient): PrismaClient | null {
+  if (!读通道()) return null;
+  const x = g.__读通道!;
+  // 只替登记过的主连接（和只读通道本身）换：别的客户端（测试拷出来的库、脚本自己建的）连的不一定是同一个库
+  if (db !== x.原 && !主连接们.has(db)) return null;
+  return (x.裸门 ??= 守门(x.原) as unknown as PrismaClient);
+}
 /** 关掉只读通道的连接（$disconnect 时一起关；测试换开关时也用） */
 export async function 关读通道(): Promise<void> {
   const x = g.__读通道;

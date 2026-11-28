@@ -8,7 +8,8 @@ import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, setJobValue, clearJob, getJob } from "@/lib/ai-jobs";
 import { runStream, type StreamJob } from "@/lib/ai-stream";
-import AiTrace from "@/components/AiTrace";
+import AiStatus from "@/components/AiStatus";
+import { AI流错误码 } from "@/lib/ai-stream-codes";
 import AiWait from "@/components/AiWait";
 import BriefBody from "./BriefBody";
 import AiCost, { useAiMeter, useAiOutOfCredits } from "@/components/AiCost";
@@ -17,6 +18,7 @@ import { 起草语言们, 起草语气们, type 起草语言, type 起草语气 
 import { useLocalPref } from "@/lib/local-pref";
 import type { 客户档案 } from "@/lib/research/subject";
 import { useCustomerResearch } from "./useCustomerResearch";
+import type { 最近背调结果 } from "@/lib/research/latest";
 
 type BriefAnswer = { brief: CustomerBrief; records: BriefRecord[] };
 
@@ -30,6 +32,7 @@ type BriefAnswer = { brief: CustomerBrief; records: BriefRecord[] };
 export default function AiPanel({
   customerId,
   customerName,
+  显示名,
   档案,
   fingerprint,
   signed,
@@ -39,9 +42,13 @@ export default function AiPanel({
   企业版,
   不背调 = false,
   背调另放 = false,
+  上次背调,
 }: {
   customerId: string;
+  /** 客户全称（企业版可能空着）：只给背调认对象用 */
   customerName: string;
+  /** 界面上叫这位（11-19 企业版全称选填：客户显名）；不给 = 用全称 */
+  显示名?: string;
   /** 背调查谁看它（lib/research/subject.ts）：有公司查公司、客户名当联系人；没公司按电话先找公司。不给就只有客户名 */
   档案?: Omit<客户档案, "name">;
   /** 时间线指纹：跟进条数 + 最新一条时间，用来判断缓存是否还新鲜 */
@@ -61,6 +68,8 @@ export default function AiPanel({
   不背调?: boolean;
   /** 企业版客户页：背调整段交给右栏「客户背调」卡（CustomerResearchCard），AI 面板里一点不摆（P14 第 5 条） */
   背调另放?: boolean;
+  /** 详情页渲染时带下来的上一次背调（11-22 C3，useCustomerResearch 的 上次初值）；不给 = 进页自己取 */
+  上次背调?: 最近背调结果;
 }) {
   const b = useBusiness();
   const 企业 = 企业版 ?? 简报叫 === "智能总结";
@@ -78,10 +87,11 @@ export default function AiPanel({
   const inviteJob = useJob<string>(草稿键("invite", customerId));
   const [q, setQ] = useState("");
   /* 背调（lib/research）整段在 useCustomerResearch：企业版客户页把它单拎成一张卡（P14 第 5 条），这里就不摆 */
-  const 背调 = useCustomerResearch({ customerId, customerName, 档案, on记跟进, 能发起: !不背调, 开: !背调另放 });
+  const 背调 = useCustomerResearch({ customerId, customerName, 显示名, 档案, on记跟进, 能发起: !不背调, 开: !背调另放, 上次初值: 上次背调 });
+  const 叫 = 显示名 || customerName;
 
   /** 侧栏那条「AI 任务」认这个：叫什么、点了回哪儿 */
-  const 标签 = useMemo(() => ({ 名: `${customerName} 的${简报叫}`, 去: `/customers/${customerId}` }), [customerName, customerId, 简报叫]);
+  const 标签 = useMemo(() => ({ 名: `${叫} 的${简报叫}`, 去: `/customers/${customerId}` }), [叫, customerId, 简报叫]);
 
   function regenerate() {
     if (AI已用完) return;
@@ -91,7 +101,7 @@ export default function AiPanel({
   }
   function ask(question: string) {
     if (AI已用完) return;
-    runStream<BriefAnswer>(askKey, { mode: "brief", customerId, question }, question, { 名: `问 ${customerName}：${question.slice(0, 12)}`, 去: `/customers/${customerId}` });
+    runStream<BriefAnswer>(askKey, { mode: "brief", customerId, question }, question, { 名: `问 ${叫}：${question.slice(0, 12)}`, 去: `/customers/${customerId}` });
   }
 
   // 简报生成完写进 sessionStorage；首次进入有缓存就直接用
@@ -137,16 +147,24 @@ export default function AiPanel({
   // 有追问就显示追问的结果，否则显示简报本身
   const shown = askJob ?? briefJob;
   const loading = shown?.status === "loading";
-  const error = !hasRecords ? `该${b.customer}还没有任何沟通记录，暂时没有可提炼的内容` : shown?.status === "error" ? shown.error : null;
+  /* 没记录这句还用黄条说；调用出错改由状态条说（「停在第 N 步：原因」+ 重试），不再两处各说一遍 */
+  const 无记录 = !hasRecords ? `该${b.customer}还没有任何沟通记录，暂时没有可提炼的内容` : null;
+  const 调用错 = shown?.status === "error" ? shown.error ?? "调用失败" : null;
+  const 打断了 = 调用错 === "已取消";
   const result = shown?.status === "done" ? shown.value?.answer : undefined;
-  const steps = shown?.value?.steps ?? [];
+  // 出错 / 打断时还挂着 running 的那一步：打断算做完（写「被打断」），出错标成停在这一步。和首页 TurnView 同一套
+  const steps = (shown?.value?.steps ?? []).map((s) =>
+    调用错 && s.status === "running" ? { ...s, status: 打断了 ? ("done" as const) : ("error" as const), detail: 打断了 ? "被打断" : s.detail } : s,
+  );
+  /** 重试走原来那条路：追问就再问一遍同一句，简报就重新生成 */
+  const 重试 = () => (askJob && shown === askJob && askJob.meta ? ask(askJob.meta) : regenerate());
 
   return (
     <div className="rec-ai">
       <div className="rec-ai-head">
         <span className="rec-ai-title">
           {/* 没生成过就别说「已读完」——那是句还没发生的话 */}
-          <ThunderboltOutlined /> {result ? `AI 已读完 ${customerName} 的记录` : `AI 可以读 ${customerName} 的记录`}
+          <ThunderboltOutlined /> {result ? `AI 已读完 ${叫} 的记录` : `AI 可以读 ${叫} 的记录`}
         </span>
         {(result || loading) && (
           <Tooltip title={`重新生成${简报叫}`}>
@@ -161,10 +179,22 @@ export default function AiPanel({
 
       {背调.区}
 
-      {hasRecords && (loading || steps.length > 0) && <AiTrace steps={steps} done={!loading} ms={shown?.value?.ms} compact />}
+      {hasRecords && (loading || steps.length > 0 || 调用错) && (
+        <AiStatus
+          steps={steps}
+          态={loading ? "running" : 打断了 ? "interrupted" : 调用错 ? "error" : "done"}
+          起={shown?.startedAt}
+          ms={shown?.value?.ms ?? (shown?.status === "error" && shown.endedAt ? shown.endedAt - shown.startedAt : undefined)}
+          客户={b.customer}
+          原因={调用错 ?? undefined}
+          超时={shown?.status === "error" && shown.code === AI流错误码.超时}
+          onRetry={AI已用完 ? undefined : 重试}
+          compact
+        />
+      )}
 
       {/* 还没生成过：摆一颗按钮，不替人做决定。点了才花那一次额度 */}
-      {hasRecords && !loading && !result && !error && (
+      {hasRecords && !loading && !result && !调用错 && (
         <div className="rec-ai-idle">
           <Button type="primary" size="small" icon={<ThunderboltOutlined />} onClick={regenerate} disabled={AI已用完}>
             生成{简报叫}
@@ -174,9 +204,9 @@ export default function AiPanel({
       )}
 
       <AnimatePresence mode="wait">
-        {!loading && error && (
+        {!loading && 无记录 && (
           <motion.div key="error" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <Alert type="warning" showIcon title={error} />
+            <Alert type="warning" showIcon title={无记录} />
           </motion.div>
         )}
         {!loading && result && (
@@ -206,7 +236,7 @@ export default function AiPanel({
           placeholder={`问一句，比如"下次该怎么谈报价"`}
           maxLength={200}
           disabled={!hasRecords}
-          aria-label={`问 AI 关于 ${customerName} 的事`}
+          aria-label={`问 AI 关于 ${叫} 的事`}
           onPressEnter={() => {
             if (q.trim() && !AI已用完) {
               ask(q.trim());
@@ -266,8 +296,8 @@ export default function AiPanel({
       </div>
 
       {[
-        { kind: "wakeup" as const, job: wakeupJob, title: "跟进话术草稿", 在做: `读 ${customerName} 的跟进，起草一段能直接发的微信` },
-        ...(企业 ? [] : [{ kind: "invite" as const, job: inviteJob, title: "转介绍邀请草稿", 在做: `照 ${customerName} 的情况，起草一段请他介绍朋友的微信` }]),
+        { kind: "wakeup" as const, job: wakeupJob, title: "跟进话术草稿", 在做: `读 ${叫} 的跟进，起草一段能直接发的微信` },
+        ...(企业 ? [] : [{ kind: "invite" as const, job: inviteJob, title: "转介绍邀请草稿", 在做: `照 ${叫} 的情况，起草一段请他介绍朋友的微信` }]),
       ].map(({ kind, job, title, 在做 }) => (
         <AnimatePresence key={kind}>
           {job?.status === "loading" && (

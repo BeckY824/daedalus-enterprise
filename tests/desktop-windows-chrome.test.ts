@@ -60,17 +60,17 @@ describe("Windows 关了「显示动画」", () => {
   it("进度点和转圈改成原地明暗呼吸，不停、不转、不挪", () => {
     const i = css.indexOf("@media (prefers-reduced-motion: reduce)");
     const 块 = css.slice(i, css.indexOf("@keyframes rd-pulse"));
-    for (const sel of [".trace-dot-run", ".aiw-dot-run", ".cli-step-running .cli-dot", ".ant-spin-dot", ".anticon-spin"]) expect(块).toContain(sel);
+    for (const sel of [".ais-running .ais-dot", ".aiw-dot-run", ".cli-step-running .cli-dot", ".ant-spin-dot", ".anticon-spin"]) expect(块).toContain(sel);
     expect(块).toMatch(/animation: rd-pulse [^;]*infinite !important; transform: none !important;/);
     expect(css).toMatch(/@keyframes rd-pulse \{ 0%, 100% \{ opacity: [\d.]+; \} 50% \{ opacity: 1; \} \}/);
   });
 });
 
 describe("Windows 字色", () => {
-  it("只压深默认主题的两档浅灰，别的主题不替它们改", () => {
+  it("只压深两档浅灰；权重压得过暗黑块（暗黑下也压）", () => {
     const 规则 = [...去注释(css).matchAll(/html\.os-win(\[[^\]]*\])?\s*\{([^}]*)\}/g)];
     expect(规则.length).toBe(1);
-    expect(规则[0][1]).toBe('[data-skin="now"]');
+    expect(规则[0][1]).toBe("[data-mode]");
     expect(规则[0][2]).toContain("--text-muted");
     expect(规则[0][2]).toContain("--text-faint");
   });

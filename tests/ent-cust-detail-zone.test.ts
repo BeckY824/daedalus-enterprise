@@ -99,7 +99,7 @@ describe("客户详情的项目区", () => {
     expect(await 打开项目(甲, 同事的)).toBe("NOT_FOUND");
   });
 
-  it("/projects/<id> 的轻判断（审查 #3）：跳不跳和读整份详情一个口径；站内列表能确定的直接给客户页地址，公海、看不了的照旧 /projects/<id>", async () => {
+  it("/projects/<id> 的轻判断（审查 #3）：跳不跳和读整份详情一个口径；站内列表能确定的直接给客户页地址，看不了的照旧 /projects/<id>", async () => {
     expect(await 以(甲, () => 项目页去向(甲 as never, 我的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我的}` });
     expect(await 以(甲, () => 项目页去向(甲 as never, 我结束的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我结束的}` });
     expect(await 以(甲, () => 项目页去向(甲 as never, 同事的))).toEqual({ 种: "无" });
@@ -108,17 +108,19 @@ describe("客户详情的项目区", () => {
     const 链 = await 以(甲, () => 项目链接们(甲 as never, [我的, 同事的, 公海的]));
     expect(链.get(我的)).toBe(`/customers/${客户}?project=${我的}`);
     expect(链.get(同事的)).toBe(`/projects/${同事的}`);
-    expect(链.get(公海的)).toBe(`/projects/${公海的}`);
+    // 公海里的（跳转优化 PR-A 起也算）：和项目页一个口径——这条乙放的、甲不是上一任，项目页跳客户页，链接也直接给客户页
+    expect(await 以(甲, () => 项目页去向(甲 as never, 公海的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${公海的}` });
+    expect(链.get(公海的)).toBe(`/customers/${客户}?project=${公海的}`);
   });
 
-  it("看得到项目、看不到客户的人（只负责项目、不负责客户）：轻判断给「留」（留在项目页走只读卡），列表链接照旧 /projects/<id>", async () => {
-    // 组员看得到客户（限定层按项目组放行），会跳客户页；只负责项目的人客户不归他、看不到，项目页给只读卡（e2e-ent/owner-first-batch 同一情形）
+  it("看得到项目、看不到客户的人（只负责项目、不负责客户）：11-12 起跳客户页（受限客户详情），列表链接也直接给客户页", async () => {
+    // 组员看得到客户（限定层按项目组放行），会跳客户页；只负责项目的人客户不归他、看不到，进受限客户详情（tests/ent-project-only-customer.test.ts）
     const 丙 = await 造人("bing", "sales");
     const 丙的 = (await prisma.project.create({ data: { name: "丙负责的项目", customerId: 客户, ownerId: 丙.id, creatorId: 甲.id, phase: "商机", node: "需求确认" } })).id;
     忘掉企业版范围();
-    expect(await 以(丙, () => 项目页去向(丙 as never, 丙的))).toEqual({ 种: "留" });
-    expect((await 以(丙, () => 项目链接们(丙 as never, [丙的]))).get(丙的)).toBe(`/projects/${丙的}`);
-    // 整页照旧：不跳客户页，留在项目页
-    expect(await 打开项目(丙, 丙的)).toBe("OK");
+    const 到 = `/customers/${客户}?project=${丙的}`;
+    expect(await 以(丙, () => 项目页去向(丙 as never, 丙的))).toEqual({ 种: "客户页", 到 });
+    expect((await 以(丙, () => 项目链接们(丙 as never, [丙的]))).get(丙的)).toBe(到);
+    expect(await 打开项目(丙, 丙的)).toBe(`REDIRECT:${到}`);
   });
 });

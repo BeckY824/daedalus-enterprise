@@ -3,12 +3,16 @@ import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
-import { 项目回收日, 算超时要的 } from "./db";
+import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
 import { 字典of } from "./stage-dict";
 import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
+import { 暂未跟进负责人们 } from "./home-cards-db";
 import { 卡点看板范围 } from "./blocker";
 import { 复盘待办计数 } from "./board-todos-db";
+import { 补项目去 } from "./customer-detail-direct";
+import { 仅记录用的 } from "./system-created";
 
+import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -34,44 +38,52 @@ async function 叫们(ids: readonly string[]): Promise<Map<string, string>> {
  * 3 天内回公海的项目：任务页签的「回收提醒」（按节点几条）和数据页签的「超时预警」（最早的几个）同一次查。
  * 库里先用首页卡同一个筛（即将逾期紧筛），再逐个算回收日（同 即将逾期的项目）
  */
-export async function 将回公海of(范围: 范围, 今: Date = new Date()): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
+export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
   const 规则 = await 生效组织规则();
   const 字典 = 字典of(企业版());
   const 粗 = 即将逾期紧筛(规则, 字典, 今);
   if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [] };
   const 人 = 负责人条件(范围);
-  const 们 = (await prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : [])] }, select: 算超时要的 }))
-    .map((p) => ({ p, 日: 项目回收日(规则, p) }))
+  // 没填业务线的按负责人的线算天数（同首页卡、项目列表；审核 11-18 统计 P2-1）
+  const [查到, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
+  const 们 = 查到
+    .map((p) => ({ p, 日: 项目回收日(规则, p, 成员) }))
     .filter((x): x is { p: typeof x.p; 日: string } => !!x.日 && 即将逾期(x.日, 今))
     .sort((a, b) => a.日.localeCompare(b.日) || a.p.name.localeCompare(b.p.name, "zh"));
   const 前几 = 们.slice(0, 预警最多);
   const 叫 = await 叫们(前几.map((x) => x.p.ownerId));
   return {
     提醒: 回收条们(规则, 字典, 按节点数(们.map((x) => x.p), 字典)),
-    预警: 前几.map(({ p, 日 }) => ({ id: p.id, 名: p.name, 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 回收日: 日 })),
+    预警: await 直达(我, 前几.map(({ p, 日 }) => ({ id: p.id, 名: p.name, 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 回收日: 日, 阶段: p.phase }))),
   };
 }
 
 /** 还没沟通过的项目：首页「暂未跟进」同一个条件，这一圈负责的，最近建的在前 */
-export async function 缺沟通of(范围: 范围): Promise<缺沟通> {
+export async function 缺沟通of(范围: 范围, 我?: 谁): Promise<缺沟通> {
   const 规则 = await 生效组织规则();
   const 人 = 负责人条件(范围);
-  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(企业版())), ...(人 ? [人] : [])] };
+  // 只认现负责人记的沟通（同首页卡，home-cards.ts 现负责人没记过沟通）：这一圈负责人；不限 = 在推项目的全部负责人
+  const 负责人们 = await 暂未跟进负责人们(范围 === undefined ? undefined : typeof 范围 === "string" ? [范围] : 范围);
+  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(企业版()), new Date(), 负责人们), ...(人 ? [人] : [])] };
   const [总数, 们] = await Promise.all([
     prisma.project.count({ where }),
     prisma.project.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: 缺沟通最多,
-      select: { id: true, name: true, node: true, ownerId: true, createdAt: true, customer: { select: { name: true } } },
+      select: { id: true, name: true, node: true, ownerId: true, createdAt: true, customer: { select: 显名列 } },
     }),
   ]);
   const 叫 = await 叫们(们.map((p) => p.ownerId));
   return {
     总数,
-    行: 们.map((p) => ({ id: p.id, 名: p.name, 客户: p.customer?.name ?? "—", 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 建于: p.createdAt.toISOString() })),
+    行: await 直达(我, 们.map((p) => ({ id: p.id, 名: p.name, 客户: p.customer ? 客户显名(p.customer) : "—", 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 建于: p.createdAt.toISOString() }))),
   };
 }
+
+/** 给了 我：每行补上 项目去（项目页会跳去的最终地址，跳转优化 PR-A：点了不经过重定向那段空白）；没给照原样 */
+const 直达 = <T extends { id: string }>(我: 谁 | undefined, 行们: T[]): Promise<(T & { 项目去?: string })[]> | T[] =>
+  我 ? 补项目去(我, 行们, (r) => r.id) : 行们;
 
 /** 卡点分布：未解决的，同卡点看板那一圈（卡点看板范围），按阻碍主体、按状态各一次 groupBy；卡点没开 = 空 */
 export async function 卡点分布of(me: 谁): Promise<卡点分布> {
@@ -113,14 +125,15 @@ export async function 复盘概况of(
   const 人 = 负责人条件(范围);
   const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : [])] });
   const [在跟, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
-    prisma.project.count({ where: 圈({ result: null, pooledAt: null }) }),
+    // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
+    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的 }) }),
     复盘待办计数(范围, now),
     卡点分布of(me),
     prisma.project.findMany({
       where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }] }),
       select: { contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true } } },
     }),
-    将回公海of(范围, now.toDate()),
+    将回公海of(范围, now.toDate(), me),
     生效组织规则(),
   ]);
   const 回款 = 算回款(钱们, 本位币);

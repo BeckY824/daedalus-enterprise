@@ -94,15 +94,16 @@ describe("负责人和上级", () => {
     expect(负责人和上级(await 读组织(), 独行)).toEqual([独行]);
     await prisma.user.update({ where: { id: 组长 }, data: { active: false } });
     expect(负责人和上级(await 读组织(), 甲)).toEqual([甲]);
+    // 负责人停用、停用前的上级也停用了：推系统管理员（审核 11-18 通知 P2-7，M-公海-49）
     await prisma.user.update({ where: { id: 甲 }, data: { active: false } });
-    expect(负责人和上级(await 读组织(), 甲)).toEqual([]);
+    expect(负责人和上级(await 读组织(), 甲)).toEqual([总管]);
   });
 });
 
 describe("发布卡点", () => {
   const 卡 = { title: "预算没批", reasons: ["价格预算分歧"], description: "报价比别家高一成" };
   const 记一条 = async (owner = 甲, pid = 项目) => {
-    const r = await 记项目沟通({ id: owner, role: "SALES" }, pid, { type: "PHONE", content: "聊了", occurredAt: 北京日期(), 阶段: "线索", 明确回复: true });
+    const r = await 记项目沟通({ id: owner, role: "SALES" }, pid, { type: "PHONE", content: "电话聊了预算", occurredAt: 北京日期(), 阶段: "线索", 明确回复: true });
     expect(r.ok, JSON.stringify(r)).toBe(true);
     return r.followUpId!;
   };
@@ -121,9 +122,11 @@ describe("发布卡点", () => {
 
   it("记沟通时顺带发卡点：同样通知上级", async () => {
     当(甲);
-    const r = await 记项目沟通Action(项目, { type: "PHONE", content: "聊了", occurredAt: 北京日期(), 阶段: "线索", 明确回复: true, 下一步: "再聊", 下一步时间: dayjs().format("YYYY-MM-DD") }, { type: "中度卡点", description: "报价比别家高一成" });
+    const r = await 记项目沟通Action(项目, { type: "PHONE", content: "电话聊了预算", occurredAt: 北京日期(), 阶段: "线索", 明确回复: true, 下一步: "再聊", 下一步时间: dayjs().format("YYYY-MM-DD") }, { type: "中度卡点", reasons: ["价格预算分歧"] });
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true, 卡点: expect.any(String) });
     expect(await 收件人("卡点")).toEqual([组长]);
+    // 11-19：新卡点没有标题，通知正文用显示名「类型 · 原因」
+    expect((await 通知们({ kind: "卡点" }))[0].body).toContain("中度卡点 · 价格预算分歧");
   });
 
   it("「暂无卡点」不生成，也不通知", async () => {
@@ -163,7 +166,7 @@ describe("发布卡点", () => {
   it("通知出错不连累发布：记通知、读组织出错都照样发成", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     当(甲);
-    const 写 = vi.spyOn(prisma.entNotice, "create").mockRejectedValue(new Error("库忙"));
+    const 写 = vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("库忙"));
     const r = await 发布卡点Action(await 记一条(), 卡);
     写.mockRestore();
     expect(r).toMatchObject({ ok: true, code: expect.any(String) });
@@ -259,7 +262,7 @@ describe("公海分配", () => {
   it("通知出错不连累分配", async () => {
     const a = await 公海项目("公海一期");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(prisma.entNotice, "create").mockRejectedValue(new Error("库忙"));
+    vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("库忙"));
     当(组长);
     expect(await 分配公海项目([a], 乙)).toMatchObject({ ok: true, 分到: [a] });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a } })).ownerId).toBe(乙);
@@ -337,8 +340,10 @@ describe("回收、将回收", () => {
 });
 
 describe("待分配文案", () => {
+  /** 甲占着负责人格、标了待分配的新线索（收件人按「谁的首页那一行数得到它」算，11-21） */
+  const 待分配的 = async () => [{ id: (await prisma.project.create({ data: { name: "线索一", customerId: 客户, ownerId: 甲, creatorId: 甲, awaitAssignAt: new Date() } })).id, 名: "线索一" }];
   it("待分配：kind、标题不说满额，告诉为什么、去手动分", async () => {
-    await 发待分配提醒(await 读组织(), ["线索一"], "市场小李", "这条业务线没人可分");
+    await 发待分配提醒(await 读组织(), await 待分配的(), "市场小李", "这条业务线没人可分");
     const [n] = await prisma.entNotice.findMany();
     expect(n.kind).toBe("待分配");
     expect(n.title).toBe("待分配：1 条新线索没自动分出去");
@@ -346,6 +351,18 @@ describe("待分配文案", () => {
     expect(n.body).not.toContain("满额");
     expect(n.body).toContain("这条业务线没人可分");
     expect(n.body).toContain("手动分");
+  });
+
+  it("挑不到人回的整句当为什么交进来：只留原因本身，不和「线索留在新线索」一句里两种说法（11-21）", async () => {
+    await 发待分配提醒(await 读组织(), await 待分配的(), "市场小李", "外贸线没人可分。这条新线索留在原处，可以手动指派");
+    const [n] = await prisma.entNotice.findMany();
+    expect(n.body).toContain("外贸线没人可分。线索留在新线索、没有负责人：去新线索手动分。");
+    expect(n.body).not.toContain("留在原处");
+    expect(n.body).not.toContain("可以手动指派");
+    // 点进去就是首页那一行同一份（收件人也按那一行的口径算，数得到才发）
+    expect(n.link).toBe("/leads?f=await-assign");
+    // 不再往 Setting 里存快照（首页那一行改成现数）
+    expect(await prisma.setting.count({ where: { key: { startsWith: "entLeadFullNotice:" } } })).toBe(0);
   });
 
   it("满额：文案不变", async () => {

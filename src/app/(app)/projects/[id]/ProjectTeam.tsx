@@ -1,23 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag } from "antd";
+import { useRouter } from "next/navigation";
+import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
+import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 默认币种 } from "@/lib/currency";
-import { 金额格式 } from "@/lib/money-input";
+import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
 import { 项目名上限, 备注上限 } from "@/lib/project/wizard";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
-import { 合同状态们, 痛点标注上限, type 合同状态 } from "@/lib/project/proj-fields";
+import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
 import { 三种业务线, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
-import { 换角色提示, 再邀默认角色 } from "@/lib/project/team-ui";
+import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员 } from "../actions";
+import SaveButton from "@/components/SaveButton";
+import { 跑给按钮, type 跑法 } from "./detail-note";
+import { useFormDraft } from "@/components/FormDraft";
+import { 动作出错话 } from "@/lib/stale-deploy";
+import { 计数题 } from "./ProjectFold";
 
-type 跑法 = (f: () => Promise<{ ok: boolean; error?: string }>, 成了?: string) => Promise<boolean>;
 export type 组员 = { id: string; userId: string; name: string; roleId: string | null; inviteStatus: string };
 export type 角色 = { id: string; name: string; active: boolean };
 export type 联系人 = { id: string; name: string; position: string | null };
@@ -28,12 +34,14 @@ function 角色选项(角色们: 角色[], 现在?: string | null) {
 }
 
 const 邀请说法: Record<string, string> = { INVITED: "已邀请", DECLINED: "没接受" };
+const 满宽: React.CSSProperties = { width: "100%" };
 
 /**
  * 编辑项目：名称、负责人、金额 + 币种、备注、主联系人。规矩和建档向导第四步一样（服务端 规整项目）。
- * 企业版另有项目级别（S / A / B / C，显示成星）、所在地四格 + 详细地址（P11 定稿 -2 版）：和客户地址同一套组件和校验（AddressInput / 规整地址）；
+ * 企业版另有项目级别（S / A / B / C，显示成星）、项目标签（字典 projTag，和级别各自填，F-项目-14）、所在地四格 + 详细地址（P11 定稿 -2 版）：和客户地址同一套组件和校验（AddressInput / 规整地址）；
  * 需求描述（原成交需求）、合同金额、定金金额（迁移 097）：两个金额和上面「金额」一样，左边币种下拉、右边数字连成一格（Space.Compact）；
  * 痛点标注（多行）、合同状态（七项单选）（迁移 101）：哪一项没传（不是企业版 / 字段权限藏了）就不摆、不交；
+ * 备货状态、物流状态、物流单号（迁移 154，客户 11-19）：订单阶段才传、才摆（同交付卡），没改的不交；
  * 业务线（11-02）：三选一；改了所在地、按所在地看像另一条线时在所在地下面提示 +「改成 X」，点了才换，不悄悄改；改线不重新自动分配
  */
 export function ProjectEditModal({
@@ -47,6 +55,8 @@ export function ProjectEditModal({
     id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; expectedDealAt?: string | null; channelId?: string | null;
     /** 企业版才传；不传 = 不摆、不交 */
     level?: string | null;
+    /** 企业版才传：现值 + 字典选项；不传 = 不摆、不交；没改不交 */
+    项目标签?: { 值: string | null; 选项: string[] };
     /** 企业版才传（老项目没填是 null）；不传 = 不摆、不交；没改不交 */
     bizLine?: string | null;
     /** 企业版、看得到客户资料才传（公海里同事客户的项目不给）；不传或 null = 不摆、不交 */
@@ -55,6 +65,8 @@ export function ProjectEditModal({
     成交钱?: 项目成交钱;
     /** 企业版才传；里面哪个键没有 = 那一项不摆、不交 */
     项目新字段?: { painPoints?: string | null; contractStatus?: 合同状态 | null };
+    /** 企业版、订单阶段才传（迁移 154，同交付卡）：备货状态、物流状态（现值 + 字典选项）、物流单号；不传 = 不摆、不交；没改的那格不交 */
+    备货物流?: { 备货状态: 备货状态 | null; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null };
   };
   候选: 可选成员[];
   联系人们: 联系人[];
@@ -67,6 +79,7 @@ export function ProjectEditModal({
   const [d, setD] = useState({ name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contactId, expectedDealAt: p.expectedDealAt, channelId: 渠道们 ? (p.channelId ?? null) : undefined });
   const 来源锁着 = Boolean(p.channelId);
   const [级别, set级别] = useState(p.level ?? null);
+  const [标签, set标签] = useState<string | null>(p.项目标签?.值 ?? null);
   const [地址, set地址] = useState<客户地址>(p.所在地 ? { addrCountry: p.所在地.addrCountry, addrProvince: p.所在地.addrProvince, addrCity: p.所在地.addrCity, addrDistrict: p.所在地.addrDistrict } : 空地址);
   const [详细, set详细] = useState(p.所在地?.location ?? "");
   const [线, set线] = useState<string | null>(p.bizLine ?? null);
@@ -79,18 +92,71 @@ export function ProjectEditModal({
   const 新 = p.项目新字段;
   const [痛点, set痛点] = useState(新?.painPoints ?? "");
   const [合同, set合同] = useState<合同状态 | null>(新?.contractStatus ?? null);
-  const [忙, set忙] = useState(false);
+  const 货 = p.备货物流;
+  const [备货, set备货] = useState<string | null>(货?.备货状态 ?? null);
+  const [物流, set物流] = useState<string | null>(货?.物流状态.值 ?? null);
+  const [单号, set单号] = useState(货?.物流单号 ?? "");
   const 改 = (x: Partial<typeof d>) => setD((o) => ({ ...o, ...x }));
   const 改钱 = (x: Partial<NonNullable<typeof 钱>>) => set钱((o) => (o ? { ...o, ...x } : o));
+  /*
+    改了没交的留草稿（11-17，components/FormDraft.tsx）：只存改过的那几格，刷新、发版后重开「编辑项目」带回来；
+    存上了、点了取消就删。d 摊平了比：改了名称不会把整份 d 的旧值都存进去
+  */
+  const 稿 = useFormDraft({
+    键: open ? `编辑项目:${p.id}` : null,
+    // 认不出的金额（NaN）不进草稿：JSON 会写成 null，带回再保存就把金额清成 0 / 空（审查 11-20）。换回打开时的值 = 这一格没改
+    值: {
+      ...d,
+      amount: 金额认不出(d.amount) ? p.amount : d.amount,
+      级别, 标签, 地址, 详细, 线,
+      钱: 钱 && p.成交钱 ? {
+        ...钱,
+        depositAmount: 金额认不出(钱.depositAmount) ? p.成交钱.depositAmount : 钱.depositAmount,
+        contractAmount: 金额认不出(钱.contractAmount) ? p.成交钱.contractAmount : 钱.contractAmount,
+      } : 钱,
+      痛点, 合同, 备货, 物流, 单号,
+    },
+    带回: (v) => {
+      const { 级别: 级, 标签: 签, 地址: 址, 详细: 细, 线: 线2, 钱: 钱2, 痛点: 痛, 合同: 合, 备货: 货2, 物流: 流, 单号: 号, ...其余 } = v;
+      // 金额只带回有限数（这一格不会是空：清掉交 0）；别的不带回，留打开时的值
+      if ("amount" in 其余 && !(typeof 其余.amount === "number" && Number.isFinite(其余.amount))) delete 其余.amount;
+      if ("备货" in v) set备货(货2 ?? null);
+      if ("物流" in v) set物流(流 ?? null);
+      if (typeof 号 === "string") set单号(号);
+      if ("级别" in v) set级别(级 ?? null);
+      if ("标签" in v) set标签(签 ?? null);
+      if (址 && typeof 址 === "object") set地址(址);
+      if (typeof 细 === "string") set详细(细);
+      if ("线" in v) set线(线2 ?? null);
+      // 定金、合同金额：有限数或 null（清掉）才带回，别的留现值
+      const 可带 = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
+      if (钱2 && typeof 钱2 === "object") set钱((o) => ({ ...钱2, depositAmount: 可带(钱2.depositAmount) ? 钱2.depositAmount : (o?.depositAmount ?? null), contractAmount: 可带(钱2.contractAmount) ? 钱2.contractAmount : (o?.contractAmount ?? null) }));
+      if (typeof 痛 === "string") set痛点(痛);
+      if ("合同" in v) set合同(合 ?? null);
+      if (Object.keys(其余).length) 改(其余 as Partial<typeof d>);
+    },
+  });
+  const 不要了 = () => {
+    稿.丢掉();
+    onClose();
+  };
   // 没传的不交：服务端按「没传 = 不动」处理（项目级别和地址改成）
   const 附带 = {
     ...(p.level !== undefined ? { level: 级别 } : {}),
+    // 项目标签没改不交：停用了还留着的那项不会被服务端拿去对字典
+    ...(p.项目标签 && 标签 !== (p.项目标签.值 ?? null) ? { projTag: 标签 } : {}),
     ...(p.bizLine !== undefined && 线 !== (p.bizLine ?? null) ? { 业务线: 线 } : {}),
     ...(p.所在地 ? { ...地址, location: 详细.trim() || null } : {}),
     ...(钱 ? { ...钱, dealDemand: 钱.dealDemand.trim() || null } : {}),
     ...(新 && "painPoints" in 新 ? { painPoints: 痛点.trim() || null } : {}),
     ...(新?.contractStatus !== undefined ? { contractStatus: 合同 } : {}),
+    // 备货、物流（迁移 154）：没改的不交（物流状态停用了还留着的那项不会被服务端拿去对字典）
+    ...(货 && 备货 !== (货.备货状态 ?? null) ? { stockStatus: 备货 } : {}),
+    ...(货 && 物流 !== (货.物流状态.值 ?? null) ? { logisticsStatus: 物流 } : {}),
+    ...(货 && (单号.trim() || null) !== (货.物流单号 ?? null) ? { trackingNo: 单号.trim() || null } : {}),
   };
+  // 金额框敲了认不出的字（AmountInput 交 NaN）：框上标红说为什么，保存挡住
+  const 钱认不出 = 金额认不出(d.amount) || 金额认不出(钱?.depositAmount) || 金额认不出(钱?.contractAmount);
   const 行 = (label: string, el: React.ReactNode) => (
     <div style={{ marginBottom: 12 }}>
       <div style={{ marginBottom: 4, color: "var(--text-muted)" }}>{label}</div>
@@ -101,16 +167,16 @@ export function ProjectEditModal({
     <Modal
       open={open}
       title="编辑项目"
-      okText="保存"
-      okButtonProps={{ loading: 忙, disabled: !d.name.trim() }}
-      onCancel={onClose}
-      onOk={async () => {
-        set忙(true);
-        const ok = await 跑(() => 编辑项目(p.id, { ...d, amount: d.amount ?? 0, ...附带 }), "已保存");
-        set忙(false);
-        if (ok) onClose();
-      }}
+      onCancel={不要了}
+      // 保存反馈在按钮里（原型 g.save）：转圈 → 「已保存」✓ 后关框；没存上原因浮在按钮上方、框不关，不弹顶部提示
+      footer={(
+        <Space>
+          <Button onClick={不要了}>取消</Button>
+          <SaveButton disabled={!d.name.trim() || 钱认不出} 做={() => 跑给按钮(跑, () => 编辑项目(p.id, { ...d, amount: d.amount ?? 0, ...附带 }))} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton>
+        </Space>
+      )}
     >
+      {稿.提示}
       {行("项目名称", <Input value={d.name} maxLength={项目名上限} showCount onChange={(e) => 改({ name: e.target.value })} />)}
       {p.level !== undefined && 行("项目级别", (
         <Select
@@ -121,6 +187,17 @@ export function ProjectEditModal({
           value={级别 ?? undefined}
           options={[不填项, ...企业客户级别.map((x) => ({ value: x, label: 企业级别说明[x] }))]}
           onChange={(v?: string) => set级别(去不填(v))}
+        />
+      ))}
+      {p.项目标签 && 行("项目标签", (
+        <Select
+          style={满宽}
+          aria-label="项目标签"
+          allowClear
+          placeholder={未选占位}
+          value={标签 ?? undefined}
+          options={[不填项, ...p.项目标签.选项.map((x) => ({ value: x, label: x }))]}
+          onChange={(v?: string) => set标签(去不填(v))}
         />
       ))}
       {p.bizLine !== undefined && 行("业务线", (
@@ -150,22 +227,25 @@ export function ProjectEditModal({
       {行("金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} value={d.currency} options={币种选项()} onChange={(v) => 改({ currency: v })} showSearch optionFilterProp="label" />
-          <InputNumber<number> style={{ width: "100%" }} min={0} value={d.amount} formatter={金额格式} onChange={(v) => 改({ amount: v ?? 0 })} />
+          <AmountInput style={{ width: "100%" }} aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} />
         </Space.Compact>
       ))}
       {钱 && 行("定金金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="定金金额币种" value={钱.depositCurrency} options={币种选项()} onChange={(v) => 改钱({ depositCurrency: v })} showSearch optionFilterProp="label" />
-          <InputNumber<number> style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" value={钱.depositAmount} formatter={金额格式} onChange={(v) => 改钱({ depositAmount: v ?? null })} />
+          <AmountInput style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
         </Space.Compact>
       ))}
       {钱 && 行("合同金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="合同金额币种" value={钱.contractCurrency} options={币种选项()} onChange={(v) => 改钱({ contractCurrency: v })} showSearch optionFilterProp="label" />
-          <InputNumber<number> style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" value={钱.contractAmount} formatter={金额格式} onChange={(v) => 改钱({ contractAmount: v ?? null })} />
+          <AmountInput style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
         </Space.Compact>
       ))}
       {新?.contractStatus !== undefined && 行("合同状态", <Select style={{ width: "100%" }} aria-label="合同状态" allowClear placeholder={未选占位} value={合同 ?? undefined} options={[不填项, ...合同状态们.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set合同(去不填(v) as 合同状态 | null)} />)}
+      {货 && 行("备货状态", <Select style={满宽} aria-label="备货状态" allowClear placeholder={未选占位} value={备货 ?? undefined} options={[不填项, ...备货状态们.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set备货(去不填(v))} />)}
+      {货 && 行("物流状态", <Select style={满宽} aria-label="物流状态" allowClear placeholder={未选占位} value={物流 ?? undefined} options={[不填项, ...货.物流状态.选项.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set物流(去不填(v))} />)}
+      {货 && 行("物流单号", <Input aria-label="物流单号" maxLength={物流单号上限} placeholder="几个单号用逗号隔开" value={单号} onChange={(e) => set单号(e.target.value)} />)}
       {钱 && 行("需求描述", <Input.TextArea aria-label="需求描述" rows={2} maxLength={成交需求上限} placeholder="客户想买什么、要多少" value={钱.dealDemand} onChange={(e) => 改钱({ dealDemand: e.target.value })} />)}
       {新 && "painPoints" in 新 && 行("痛点标注", <Input.TextArea aria-label="痛点标注" rows={3} maxLength={痛点标注上限} placeholder="客户现在卡在哪、最着急解决什么" value={痛点} onChange={(e) => set痛点(e.target.value)} />)}
       {p.expectedDealAt !== undefined && 行("预计成交日期", (
@@ -214,7 +294,7 @@ export function ProjectEditModal({
  * 企业版（10-26）= 发邀请，对方在项目列表上点同意才进组；没接受的可以再邀一次；组长 = 项目负责人
  */
 export function ProjectTeamCard({
-  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 跑, 企业版 = false, 组长,
+  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 企业版 = false, 组长,
 }: {
   projectId: string;
   组员们: 组员[];
@@ -224,52 +304,109 @@ export function ProjectTeamCard({
   /** 能往组里拉人（默认 = 能改；企业版项目组员也能拉，V3.5.1） */
   能加?: boolean;
   忙: boolean;
-  跑: 跑法;
+  /** 旧接口留着（11-15 起项目组改就地反馈，不再经页面的 跑 弹提示） */
+  跑?: 跑法;
   企业版?: boolean;
   组长?: string;
 }) {
+  const router = useRouter();
   const [加谁, set加谁] = useState<string | undefined>();
   const [加角色, set加角色] = useState<string | undefined>();
-  const 在组 = new Set(组员们.filter((m) => !(企业版 && m.inviteStatus === "DECLINED")).map((m) => m.userId));
+  /**
+   * 就地反馈（dt.team，不弹顶部提示）：刚邀请 / 刚加的人先在名单里摆一行（企业版带「已邀请」），刷新回来换成真的；
+   * 没成的原因写在那一行（或加人那一排）下面
+   */
+  const [刚加, set刚加] = useState<{ userId: string; name: string }[]>([]);
+  const [话, set话] = useState<{ 行: string; 话: string } | null>(null);
+  const [我忙, set我忙] = useState(false);
+  const 在忙 = 忙 || 我忙;
+  const 做 = async (行: string, f: () => Promise<{ ok: boolean; error?: string }>): Promise<{ ok: boolean; error?: string }> => {
+    set我忙(true);
+    set话(null);
+    try {
+      const r = await f();
+      if (!r.ok) set话({ 行, 话: r.error ?? "没改成，请稍后再试" });
+      else router.refresh();
+      return r;
+    } catch (出错) {
+      set话({ 行, 话: 动作出错话(出错, "没改成，请稍后再试") });
+      return { ok: false, error: 动作出错话(出错, "没改成，请稍后再试") };
+    } finally {
+      set我忙(false);
+    }
+  };
+  const 真组员 = new Set(组员们.map((m) => m.userId));
+  const 还没回来 = 刚加.filter((x) => !真组员.has(x.userId));
+  const 在组 = new Set([...组员们.filter((m) => !(企业版 && m.inviteStatus === "DECLINED")).map((m) => m.userId), ...还没回来.map((x) => x.userId)]);
   const 可加 = 在职.filter((u) => !在组.has(u.id));
-  const 不能改 = 能改 ? undefined : 企业版 ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改";
 
   return (
-    <Card title="项目组">
-      {企业版 && 组长 && <div style={{ marginBottom: 8 }}>组长：{组长}</div>}
-      {组员们.length === 0 && <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>还没有拉人进项目组</div>}
-      {组员们.map((m) => (
-        <div key={m.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
-          <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={m.name}>{m.name}</span>
-          {邀请说法[m.inviteStatus] && <Tag>{邀请说法[m.inviteStatus]}</Tag>}
-          <Select
-            style={{ width: 140, flex: "0 0 auto" }}
-            size="small"
-            allowClear
-            placeholder="不填角色"
-            aria-label={`${m.name}的角色`}
-            disabled={!能改 || 忙}
-            title={不能改}
-            value={m.roleId ?? undefined}
-            options={角色选项(角色们, m.roleId)}
-            onChange={(v) => void 跑(() => 换项目组员角色(m.id, v ?? null), 换角色提示(角色们, v))}
-          />
-          {能改 && (
-            <Popconfirm title={`把${m.name}移出项目组？`} okText="移出" okButtonProps={{ danger: true }} onConfirm={() => void 跑(() => 移出项目组员(m.id), "已移出")}>
-              <Button size="small" type="text" danger disabled={忙}>移出</Button>
-            </Popconfirm>
-          )}
+    // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「提成（N）」一样 = 人数、含组长（#403 审查）：
+    // 在组的人（拒了邀请的不算，邀请中的算）+ 组长一位
+    <Card title={计数题("项目组", 在组.size + (企业版 && 组长 ? 1 : 0))}>
+      {/*
+        11-23 排版：组长和组员同一种行（.proj-info-row 的行高、左右留白），名字从卡里字段名那一列的左边起（和「客户资料」字段名齐）；
+        名字 + 状态标签（组长 / 已邀请 / 没接受）在左，操作（角色、移出）靠右；一行放不下时操作整组落到名字下一行，名字不被挤截。
+        没选角色的下拉写「选角色」，不出空框；改不了的不摆下拉，有角色就写角色名
+      */}
+      {企业版 && 组长 && (
+        <div className="proj-info-row pd-team-row pd-team-lead">
+          <span className="pd-team-who"><span className="pd-team-name" title={组长}>{组长}</span><Tag>项目负责人</Tag></span>
+        </div>
+      )}
+      {组员们.length === 0 && !还没回来.length && <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>还没有拉人进项目组</div>}
+      {组员们.map((m) => {
+        const 角色名 = m.roleId ? 角色们.find((r) => r.id === m.roleId)?.name : undefined;
+        return (
+          <div key={m.id} className="pd-team-row-wrap">
+            <div className="proj-info-row pd-team-row">
+              <span className="pd-team-who">
+                <span className="pd-team-name" title={m.name}>{m.name}</span>
+                {邀请说法[m.inviteStatus] && <Tag>{邀请说法[m.inviteStatus]}</Tag>}
+              </span>
+              {能改 ? (
+                <span className="pd-team-ops">
+                  <Select
+                    className="pd-team-role"
+                    size="small"
+                    allowClear
+                    placeholder="选角色"
+                    aria-label={`${m.name}的角色`}
+                    disabled={在忙}
+                    value={m.roleId ?? undefined}
+                    options={角色选项(角色们, m.roleId)}
+                    onChange={(v) => void 做(m.id, () => 换项目组员角色(m.id, v ?? null))}
+                  />
+                  <InlineConfirm 问={`把${m.name}移出项目组`} 是="移出" 做={() => 做(m.id, () => 移出项目组员(m.id))}>
+                    <Button size="small" type="text" danger disabled={在忙}>移出</Button>
+                  </InlineConfirm>
+                </span>
+              ) : (
+                角色名 && <span className="pd-team-ops pd-team-role-t" title={角色名}>{角色名}</span>
+              )}
+            </div>
+            {话?.行 === m.id && <div role="alert" className="cd-task-err">{话.话}</div>}
+          </div>
+        );
+      })}
+      {/* 刚邀请 / 刚加的：刷新回来前先摆上（企业版写「已邀请」） */}
+      {还没回来.map((x) => (
+        <div key={`new-${x.userId}`} className="proj-info-row pd-team-row is-new">
+          <span className="pd-team-who"><span className="pd-team-name" title={x.name}>{x.name}</span><Tag role="status">{企业版 ? "已邀请" : "已加进来"}</Tag></span>
         </div>
       ))}
+      {/* 邀请区两行（11-23）：第一行选人占满宽，占位「选择同事」整句露出；第二行角色下拉 + 邀请 */}
       {能加 && (
-        <Space.Compact style={{ width: "100%", marginTop: 4 }}>
+        <div className="pd-team-add">
           <Select
-            style={{ flex: "1 1 auto", minWidth: 0 }}
-            placeholder={可加.length ? "选一位成员" : "在职成员都在组里了"}
+            className="pd-team-add-who"
+            placeholder={可加.length ? "选择同事" : "在职成员都在组里了"}
             aria-label="要加进项目组的成员"
-            disabled={!可加.length || 忙}
+            disabled={!可加.length || 在忙}
             showSearch
             optionFilterProp="label"
+            // 键盘：打字筛、↑↓ 挑、Enter 选中；选中后 Tab 到「角色」「邀请」再 Enter
+            notFoundContent="没有这个名字的在职成员"
             value={加谁}
             options={成员选项(可加)}
             onChange={(v) => {
@@ -279,21 +416,27 @@ export function ProjectTeamCard({
               if (上次) set加角色(上次);
             }}
           />
-          <Select style={{ width: 120 }} allowClear placeholder="角色" aria-label="新组员的角色" disabled={忙} value={加角色} options={角色选项(角色们)} onChange={set加角色} />
-          <Button
-            disabled={!加谁 || 忙}
-            onClick={async () => {
-              if (!加谁) return;
-              if (await 跑(() => 加项目组员(projectId, 加谁, 加角色 ?? null), 企业版 ? "已发邀请，等对方同意" : "已加进项目组")) {
-                set加谁(undefined);
-                set加角色(undefined);
-              }
-            }}
-          >
-            {企业版 ? "邀请" : "加进来"}
-          </Button>
-        </Space.Compact>
+          <div className="pd-team-add-row">
+            <Select className="pd-team-add-role" allowClear placeholder="角色" aria-label="新组员的角色" disabled={在忙} value={加角色} options={角色选项(角色们)} onChange={set加角色} />
+            <Button
+              disabled={!加谁 || 在忙}
+              onClick={async () => {
+                if (!加谁) return;
+                const 谁 = 在职.find((u) => u.id === 加谁);
+                const r = await 做("加", () => 加项目组员(projectId, 加谁, 加角色 ?? null));
+                if (r.ok) {
+                  if (谁) set刚加((x) => [...x.filter((y) => y.userId !== 谁.id), { userId: 谁.id, name: 谁.name }]);
+                  set加谁(undefined);
+                  set加角色(undefined);
+                }
+              }}
+            >
+              {企业版 ? "邀请" : "加进来"}
+            </Button>
+          </div>
+        </div>
       )}
+      {话?.行 === "加" && <div role="alert" className="cd-task-err">{话.话}</div>}
     </Card>
   );
 }

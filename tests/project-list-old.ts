@@ -8,8 +8,9 @@ import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/search-keywor
 import { 负责人候选 } from "@/lib/owners";
 import type { 项目行 } from "@/lib/project/board";
 import type { 阶段 } from "@/lib/project/nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 算超时要的, 超时成员线 } from "@/lib/project/db";
+import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线 } from "@/lib/project/db";
 import { 即将回收 } from "@/lib/project/timeout";
+import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { dayjs } from "@/lib/utils";
@@ -30,6 +31,8 @@ import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 阶段进程条件, 读验证痕们, 验证摘要, type 项目筛选 } from "@/lib/project/list";
+// 指定回复时间（11-17）：新列表加了这一格，旧实现照样带上，逐格比对口径不变
+import { 指定回复文字 } from "@/lib/project/time-fields";
 const 项目上限 = 500;
 
 /**
@@ -49,7 +52,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
   // 点卡进来的，和卡上的数同一圈（首页卡范围：按负责人，最下级只看自己，上级看自己 + 下属，总管理 / 管理员全看），数对得上
   const 卡的圈 = 卡 ? await 首页卡范围(me) : undefined;
   const 字典 = 字典of(企);
-  const 阶进 = 阶段进程条件(sp, 字典);
+  const 阶进 = await 阶段进程条件(sp, 字典);
   // 企业版市场视角（11-04 P-界面-05）：市场成员 = 自己负责的 ∪ 自己建的已分出去的；市场管理 = 本人 + 实线下属，可按创建人筛；公海的都不列
   const 市场 = 企 ? await 读市场身份(me.id) : null;
   const 创建人 = 市场?.视角 === "市场管理" && typeof sp.creator === "string" && 市场.圈.includes(sp.creator) ? sp.creator : "";
@@ -70,7 +73,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
   ];
   // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/project/pool-owner.ts 回避豁免）
   const 回避 = (await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id);
-  const rows = await prisma.project.findMany({
+  const rows = (await prisma.project.findMany({
     where: {
       ...(只看阶段 ? { phase: 只看阶段 } : {}),
       ...(回避.length ? { id: { notIn: 回避 } } : {}),
@@ -88,13 +91,15 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
       customer: { select: { name: true, lastFollowAt: true, channelId: true, pool: { select: { customerId: true } }, channel: { select: { name: true } } } },
       exceptionCategory: { select: { name: true } },
       channel: { select: { name: true } },
-      logs: 算超时要的.logs,
+      // 改分页前取最近一条留痕的写法（那时 算超时要的 里带着 logs）；对拍用例里没有超时自动转留痕，和现在一样
+      logs: { select: { at: true }, orderBy: { at: "desc" }, take: 1 },
       ...(市场 ? {
         entLeadVerify: { select: { verdict: true, pending: true, salesAck: true, invalidReason: true } },
         members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
       } : {}),
     },
-  });
+  // 那时还没有售后回访（E-318 之前）：回收起点认的客户最近跟进就是 lastFollowAt（项目回收日 现在要求带 回收跟进）
+  })).map((r) => ({ ...r, 回收跟进: r.customer.lastFollowAt }));
   // 超时按项目业务线分内外贸天数（C7）：老项目没填业务线按负责人的线
   const 超时线们 = 规则 ? await 超时成员线(规则) : null;
   // 企业版「收回次数」：从留痕里数；按次数筛只在企业版的项目公海里生效
@@ -134,21 +139,25 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
   };
   // 公海里同事客户的项目：不露客户名；按客户名搜也不该搜出它（否则等于拿名字试出来）
   const 露 = (p: (typeof rows)[number]) => 露客户(me, p, 可见);
+  // 11-12 只负责项目的人（仅项目）点得进受限客户详情，不标「进不了」：对拍跟着产品口径改这一处（lib/project/list.ts 拼项目行）
+  const 仅项目 = 企 ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
   const 行: 项目行[] = rows.filter((p) => (!词 || p.name.toLowerCase().includes(词.toLowerCase()) || 露(p)) && 合收回次数(收回?.get(p.id) ?? 0, 收回筛) && (卡 !== "due-soon" || (!!规则 && 即将逾期(项目回收日(规则, p, 超时线们), 今)))
     // 客户不露时不拿客户的来源（同列上的「渠道」）：否则筛一下就试出同事客户从哪来
-    && (!来源 || p.channelId === 来源 || 露(p))
+    // 11-12 审查起和号码一样只认客户看得到的（lib/project/list.ts 同处）
+    && (!来源 || p.channelId === 来源 || 可见.has(p.customerId))
     // 按号码筛中的是客户：客户不露的不列，不然拿号码试得出同事公海客户挂着哪些项目
-    && (!号码 || 露(p))).map((p) => ({
-    id: p.id, name: p.name, customerId: p.customerId, customerName: 露(p) ? p.customer.name : null, ...(企 && !可见.has(p.customerId) ? { 进不了客户详情: true } : {}),
+    // 11-12 起只算客户看得到的：自己负责、客户不归我的项目按号码不算中（仅项目反推，lib/project/list.ts 同处）
+    && (!号码 || 可见.has(p.customerId))).map((p) => ({
+    id: p.id, name: p.name, customerId: p.customerId, customerName: 露(p) ? p.customer.name : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
     ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
-    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null } : {}),
+    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
-    ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (露(p) ? p.customer.channel?.name : null) ?? null, level: p.level } : {}),
+    ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
     amount: p.amount, currency: p.currency, updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),

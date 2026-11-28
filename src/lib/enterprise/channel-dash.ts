@@ -24,7 +24,9 @@
  */
 import type { 币种合计 } from "../currency";
 import { beijingDay } from "../business-clock";
-import { 合计, 算产出比, 算成交 } from "./channel-stats";
+import { 合计, 判定落定, 算产出比, 算成交, 算渠道统计, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
+import { 字典of, type 阶段字典 } from "../project/stage-dict";
+import { 渠道启用 } from "./channel-main-core";
 
 export const 周期们 = ["本月", "本季", "全部"] as const;
 export type 周期 = (typeof 周期们)[number];
@@ -42,6 +44,7 @@ export const 预警线索下限 = 30;
 export const 预警最多 = 3;
 /** 环形图最多几段（多出来的并成「其他」） */
 export const 环最多 = 5;
+/** 线索榜收起时摆几个（TOP5）；看板给的 榜 是全部（员工反馈 #5「只显示 Top5」：看板上能「展开全部」） */
 export const 榜最多 = 5;
 
 const 北京 = 480 * 60_000;
@@ -65,6 +68,8 @@ export type 看板项目 = {
   amount: number;
   currency: string;
   createdAt: Date;
+  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算 */
+  补建?: boolean;
   /** EntLeadVerify.verdict；没有那一行 = null（当没判） */
   判定: string | null;
   /** 起步阶段：建项目那条节点日志（fromPhase 空）的 toPhase；没有 = 线索（同列表） */
@@ -94,21 +99,22 @@ const 空期: 渠道期数 = { 线索: 0, 已判定: 0, 有效: 0, 商机: 0, �
 
 const 早 = (ts: Date[]) => (ts.length ? new Date(Math.min(...ts.map((t) => t.getTime()))) : null);
 
+/** 算到达时间只要这三样（看板项目、列表的 统计用项目 都能给） */
+type 到达用 = Pick<看板项目, "phase" | "createdAt" | "节点们">;
+
 /** 头一回到商机（或直接到订单）的时间；没到过 = null */
-export function 商机时间(p: 看板项目): Date | null {
+export function 商机时间(p: 到达用): Date | null {
   const t = 早(p.节点们.filter((l) => l.toPhase === "商机" || l.toPhase === "订单").map((l) => l.at));
   return t ?? (p.phase === "商机" || p.phase === "订单" ? p.createdAt : null);
 }
 
 /** 头一回进订单的时间；没进过 = null */
-export function 订单时间(p: 看板项目): Date | null {
+export function 订单时间(p: 到达用): Date | null {
   return 早(p.节点们.filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? (p.phase === "订单" ? p.createdAt : null);
 }
 
-/** 落定了的判定才算「已判定」 */
-export function 已判定(判定: string | null): boolean {
-  return 判定 === "有效线索" || 判定 === "无效线索";
-}
+/** 落定了的判定才算「已判定」（列表、详情同一个，channel-stats.ts 判定落定） */
+export const 已判定 = 判定落定;
 
 /** 几份按币种的合计再加起来（同列表的累计成交、当前投入一个算法） */
 const 合 = (份: 币种合计[][]) => 合计(份.flat().map((x) => ({ amount: x.合计, currency: x.币种 })));
@@ -117,6 +123,55 @@ const 合 = (份: 币种合计[][]) => 合计(份.flat().map((x) => ({ amount: x
 export function 看板各档(今: Date, 区间?: 看板区间 | null): [档, number, number][] {
   const 预设 = 周期们.map((期): [档, number, number] => [期, 周期起点(期, 今)?.getTime() ?? -Infinity, Infinity]);
   return 区间 ? [...预设, [自定义, 区间.from.getTime(), 区间.to.getTime()]] : 预设;
+}
+
+/**
+ * 渠道列表统计跟看板时间段（员工反馈第 2 批 2D）：列表那一排数按看板同一档再算一份，界面切档直接换、不回服务端（自定义除外，同看板）。
+ * 列表各同名列合起来 = 看板同一档的数（本月 / 本季 / 自定义）：
+ * - 关联项目：创建时间落在这一档的 = 看板「总线索」；关联线索、有效线索、两个转化率也按这批（这一档新建的）算。
+ * - 关联商机 / 关联订单 / 累计成交：和看板同一个算法——头一回到商机（或直接到订单）/ 头一回进订单的时间落在这一档（商机时间 / 订单时间），
+ *   成交 = 其中 算成交 的金额。不看是不是这一档新建的、也不看眼下停在哪。
+ * - 投入：投入日期落在这一档的；产出比 = 这一档的成交 ÷ 这一档的投入（同看板 ROI）。
+ * - 累计运营天数不分档（渠道自己的创建到结束）。
+ * - 「全部」不动：就是原来的列表（关联商机 / 订单 = 眼下在这个阶段的），和看板「全部」的商机 / 订单（到过的）本来就是两个口径。
+ * - 没给创建时间 / 投入日期的（单测、老调用）只进「全部」。
+ * - 补建的项目（老客户补的潜客培育）不算哪一档新建的：分档的关联项目不带它，「全部」照算；商机 / 订单按到达时间照算。
+ */
+export type 分期统计 = Record<周期, Record<string, 渠道统计>> & { 自定义?: Record<string, 渠道统计> };
+export function 算分期统计(渠道们: 统计用渠道[], 项目们: 统计用项目[], 投入们: 统计用投入[], 今: Date = new Date(), 字典: 阶段字典 = 字典of(true), 区间?: 看板区间 | null): 分期统计 {
+  const out = {} as 分期统计;
+  for (const [期, 起, 止] of 看板各档(今, 区间)) {
+    if (期 === "全部") {
+      out[期] = 算渠道统计(渠道们, 项目们, 投入们, 今, 字典);
+      continue;
+    }
+    const 在 = (t: Date | null | undefined) => t != null && t.getTime() >= 起 && t.getTime() <= 止;
+    const 表 = 算渠道统计(渠道们, 项目们.filter((p) => !p.补建 && 在(p.createdAt)), 投入们.filter((x) => 在(x.date)), 今, 字典);
+    // 商机、订单、成交按到达时间（同看板）重数；没有创建时间的项目算不了时间，不进
+    const 到 = new Map<string, { 商机: 统计用项目[]; 订单: 统计用项目[] }>();
+    for (const p of 项目们) {
+      if (!p.channelId || !表[p.channelId] || !p.createdAt) continue;
+      const 板 = { phase: p.phase, createdAt: p.createdAt, 节点们: p.节点们 ?? [] };
+      const 格 = 到.get(p.channelId) ?? 到.set(p.channelId, { 商机: [], 订单: [] }).get(p.channelId)!;
+      if (在(商机时间(板))) 格.商机.push(p);
+      if (在(订单时间(板))) 格.订单.push(p);
+    }
+    for (const c of 渠道们) {
+      const s = 表[c.id];
+      const 格 = 到.get(c.id) ?? { 商机: [], 订单: [] };
+      s.关联商机 = 格.商机.length;
+      s.关联订单 = 格.订单.length;
+      s.累计成交 = 合计(格.订单.filter(算成交));
+      Object.assign(s, 算产出比(s.累计成交, s.当前投入));
+      if (s.名单) {
+        const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });
+        s.名单.关联商机 = 名单of(格.商机);
+        s.名单.关联订单 = 名单of(格.订单);
+      }
+    }
+    out[期] = 表;
+  }
+  return out;
 }
 
 /** 每个渠道 × 每个周期的底数，一次算好交给界面；界面按筛选结果再合。带了区间多算一份 自定义 */
@@ -132,7 +187,8 @@ export function 算看板底数(渠道ids: string[], 项目们: 看板项目[], 
       const 格 = p.channelId ? 表[p.channelId] : undefined;
       if (!格) continue;
       const 线索起步 = (p.起步 ?? "线索") === "线索";
-      if (在(p.createdAt)) {
+      // 补建的不算哪一档新建的（「全部」= 关联项目总数，照算）
+      if ((期 === "全部" || !p.补建) && 在(p.createdAt)) {
         格.线索++;
         if (格.名单 && p.名单) 格.名单[p.名单]++;
         if (已判定(p.判定)) 格.已判定++;
@@ -164,7 +220,8 @@ export function 算看板底数(渠道ids: string[], 项目们: 看板项目[], 
 }
 
 export type 渠道筛选 = { kw: string; attr: string; ownerId: string; active: string; creator?: string };
-type 可筛 = { name: string; platform: string | null; attr: string | null; remark: string | null; channelOwnerId: string; active: boolean; createdByName?: string | null };
+/** 主停用：挂着的主渠道停用了（P-渠道-13）。状态筛选按 渠道启用（channel-main-core.ts），和列表、详情上的「已停用」同一个函数 */
+type 可筛 = { name: string; platform: string | null; attr: string | null; remark: string | null; channelOwnerId: string; active: boolean; 主停用?: boolean; createdByName?: string | null };
 
 /** 渠道列表的筛选（列表和看板都用它，所以两边一定是同一批渠道）：关键词搜全称、名称、属性、备注；属性、负责人精确；状态 on / off */
 export function 筛渠道<T extends 可筛>(行: T[], f: 渠道筛选): T[] {
@@ -175,7 +232,7 @@ export function 筛渠道<T extends 可筛>(行: T[], f: 渠道筛选): T[] {
       (!f.attr || r.attr === f.attr) &&
       (!f.ownerId || r.channelOwnerId === f.ownerId) &&
       (!f.creator || r.createdByName === f.creator) &&
-      (!f.active || (f.active === "on") === r.active),
+      (!f.active || (f.active === "on") === 渠道启用(r)),
   );
 }
 
@@ -203,7 +260,10 @@ export type 看板 = {
   /** null = 这一格收起 */
   环: 环形 | null;
   预警: 预警[];
-  /** 名单：这一行的线索点进去，项目列表里几条、公海页几条（带了名单才有） */
+  /**
+   * 线索榜：这批渠道里这一档有新线索的全部渠道，按线索数从多到少（同数按列表顺序）；界面收起时只摆前 榜最多 个。
+   * 名单：这一行的线索点进去，项目列表里几条、公海页几条（带了名单才有）
+   */
   榜: { id: string; name: string; 线索: number; 名单?: { 列表: number; 公海: number } }[];
   /** 这批渠道合起来、在公海页的几条（总线索 / 商机 / 订单卡上「其中 M 条在公海」）；没带名单 = undefined */
   公海?: { 线索: number; 商机: number; 订单: number };
@@ -287,8 +347,7 @@ export function 算看板(渠道们: 看板渠道[], 底: Record<string, 渠道�
         return { id: c.id, name: c.name, 线索: 底[c.id]?.线索 ?? 0, ...(名 ? { 名单: { 列表: 名.列表, 公海: 名.公海 } } : {}) };
       })
       .filter((x) => x.线索 > 0)
-      .sort((a, b) => b.线索 - a.线索)
-      .slice(0, 榜最多),
+      .sort((a, b) => b.线索 - a.线索),
     未录投入: 未录.length,
     首个未录: 未录[0]?.id ?? null,
     ...(带名单 ? { 公海: { 线索: 名加("公海"), 商机: 名加("商机公海"), 订单: 名加("订单公海") } } : {}),

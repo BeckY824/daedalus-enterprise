@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 即将逾期, 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
 import { 将回公海of } from "@/lib/project/review-extras-db";
-import { 项目回收日, 算超时要的, 超时成员线 } from "@/lib/project/db";
+import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "@/lib/project/db";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -76,7 +76,7 @@ const 今们 = [此刻, 今天.add(2, "day").add(9, "hour").toDate(), 今天.sub
 async function 按粗筛(规则: 组织规则, 今: Date, 带成员线 = true): Promise<{ ids: string[]; 取回: number }> {
   const 粗 = 即将逾期粗筛(规则, 字典of(true), 今);
   if (!粗) return { ids: [], 取回: 0 };
-  const [们, 成员] = await Promise.all([prisma.project.findMany({ where: 粗, select: 算超时要的 }), 带成员线 ? 超时成员线(规则) : null]);
+  const [们, 成员] = await Promise.all([prisma.project.findMany({ where: 粗, select: 算超时要的 }).then((x) => 补回收起点留痕(x)), 带成员线 ? 超时成员线(规则) : null]);
   return { ids: 们.filter((p) => 即将逾期(项目回收日(规则, p, 成员), 今)).map((p) => p.id).sort(), 取回: 们.length };
 }
 const 我 = <T,>(fn: () => Promise<T>) => 以谁的身份(老板, fn);
@@ -93,7 +93,7 @@ beforeAll(async () => {
   mocks.user = { ...mocks.user, id: 老板 };
   忘掉企业版范围();
   // 客户最近跟进挂在客户上：每种跟进时间一位客户，外加一位在客户公海里的
-  await raw.customer.createMany({ data: 跟进们.map((t, i) => ({ id: `c${i}`, name: `客户${i}`, phone: `1390000000${i}`, salesOwnerId: 老板, lastFollowAt: t })) });
+  await raw.customer.createMany({ data: 跟进们.map((t, i) => ({ id: `c${i}`, name: `客户${i}`, phone: `1391200000${i}`, salesOwnerId: 老板, lastFollowAt: t })) });
   await raw.customer.create({ data: { id: "c-pool", name: "公海客户", phone: "13900000099", salesOwnerId: 老板, lastFollowAt: 刻(30), pool: { create: { reason: "手动" } } } });
   const 项目: Record<string, unknown>[] = [];
   const 留痕: Record<string, unknown>[] = [];
@@ -153,11 +153,11 @@ describe("即将逾期：紧筛和粗筛数出来的一样", () => {
     const 紧取回 = await 我(() => prisma.project.count({ where: 即将逾期紧筛(规则, 字典of(true), 此刻)! }));
     expect(紧取回).toBeLessThan(旧.取回);
     expect(旧.取回 - 紧取回).toBeGreaterThan(100);
-    // 起算日挡掉按天数到的：只剩按下一步到的，取回来的少得多
+    // 起算日挡掉按天数到的：下一步时间只提醒、不收回（11-18），一个都不剩，紧筛一条都不取
     const 挡 = 规则of({ 起算日: 日(3) });
     const 挡旧 = await 我(() => 按粗筛(挡, 此刻));
-    expect(挡旧.ids.length).toBeGreaterThan(0);
-    expect(await 我(() => prisma.project.count({ where: 即将逾期紧筛(挡, 字典of(true), 此刻)! }))).toBeLessThan(挡旧.取回 * 0.6);
+    expect(挡旧.ids).toEqual([]);
+    expect(await 我(() => prisma.project.count({ where: 即将逾期紧筛(挡, 字典of(true), 此刻)! }))).toBe(0);
     // 设了的节点全是 60 天：粗筛按最短的默认 7 天卡，几乎全取回来；紧筛按各节点自己的天数卡
     const 长 = 规则of(全六十);
     const 长旧 = await 我(() => 按粗筛(长, 此刻));
@@ -165,14 +165,34 @@ describe("即将逾期：紧筛和粗筛数出来的一样", () => {
     expect(await 我(() => prisma.project.count({ where: 即将逾期紧筛(长, 字典of(true), 此刻)! }))).toBeLessThan(长旧.取回 - 300);
   });
 
-  it("复盘「将回公海」：存下规则后数出来的和粗筛一样（那边不看成员业务线）", async () => {
+  it("复盘「将回公海」：存下规则后数出来的和粗筛一样（没填业务线的按负责人的线，同首页卡；审核 11-18 统计 P2-1）", async () => {
     for (const 规则 of [规则of(两套), 规则of({ 起算日: 日(4) })]) {
       await 存组织规则(规则);
-      const 旧 = await 我(() => 按粗筛(规则, 此刻, false));
+      const 旧 = await 我(() => 按粗筛(规则, 此刻));
       const r = await 我(() => 将回公海of(undefined, 此刻));
       expect(r.提醒.总数).toBe(旧.ids.length);
       expect(r.预警.length).toBeGreaterThan(0);
       for (const x of r.预警) expect(旧.ids).toContain(x.id);
     }
   }, 60_000);
+
+  it("售后回访撑起来的客户（E-318）：最近跟进是昨天的售后回访，回收起点不认它，名下快到期的项目照样进卡；紧筛和粗筛一样（复审 S1）", async () => {
+    // 客户最近跟进 = 昨天中午那条售后回访；名下潜客培育 6 天前建、按默认 7 天明天到期。照 lastFollowAt 算还有 6 天，不算快到期
+    const 客 = await raw.customer.create({ data: { id: "c-售后", name: "售后客户", phone: "13900000088", salesOwnerId: 老板, lastFollowAt: 刻(1) } });
+    try {
+      await raw.followUp.create({ data: { customerId: 客.id, ownerId: 老板, type: "PHONE", title: "跟进", content: "回访了使用情况", occurredAt: 刻(1), afterSale: true } });
+      await raw.project.create({ data: { id: "x-售后撑", name: "x7", customerId: 客.id, ownerId: 老板, creatorId: 老板, phase: "线索", node: "潜客培育", createdAt: 刻(6) } });
+      const 规则 = 规则of({});
+      const 旧 = await 我(() => 按粗筛(规则, 此刻));
+      expect(旧.ids).toContain("x-售后撑");
+      const 新 = (await 我(() => 即将逾期的项目(规则, 此刻))).sort();
+      expect(新).toContain("x-售后撑");
+      expect(新).toEqual(旧.ids);
+    } finally {
+      await raw.project.deleteMany({ where: { customerId: 客.id } });
+      await raw.followUp.deleteMany({ where: { customerId: 客.id } });
+      await raw.customer.delete({ where: { id: 客.id } });
+    }
+  });
+
 });

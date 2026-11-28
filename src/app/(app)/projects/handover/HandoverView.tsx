@@ -3,13 +3,17 @@
 import { 空值符 } from "@/lib/empty-value";
 import { useState } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { App, Button, Card, Empty, Select, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Empty, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
+import InlineConfirm from "@/components/InlineConfirm";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
-import type { 离职待交接, 交接客户, 交接项目 } from "@/lib/enterprise/offboard-handover";
+import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import { deactivateUser } from "../../settings/actions";
+import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部 } from "./actions";
 
 type 人 = { id: string; name: string };
@@ -17,6 +21,7 @@ type 人 = { id: string; name: string };
 /**
  * 离职交接看板（11-03 B7-2）：一位离职成员一张卡，卡里列他名下还没交走的客户（项目模式再列不跟着客户走的项目），
  * 每行选接手人点「交」，或卡顶「全部交给」一个人（线索、渠道一起走）。接手人候选同公海分配（B2-7）。
+ * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
 export default function HandoverView({ 人们, 候选, 项目模式, 系统管理员, 下属, 三态开 = false }: {
@@ -33,7 +38,7 @@ export default function HandoverView({ 人们, 候选, 项目模式, 系统管�
     <div>
       <PageHead
         title="离职交接"
-        subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人`}
+        subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
       {下属.length > 0 && <OffboardReport 下属={下属} />}
       {三态开 && <TriPending 人们={人们} />}
@@ -50,14 +55,25 @@ export default function HandoverView({ 人们, 候选, 项目模式, 系统管�
 
 const 省略 = { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
-function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手人", style }: {
-  候选: 人[]; 不要: string; value?: string; onChange: (v: string) => void; placeholder?: string; style?: React.CSSProperties;
+/** 离职交接不作废（人已停用，作废了没人管）：等满这么多天在看板上标「已等 N 天」提醒发起人（同申请移交的 7 天） */
+const 久等天数 = 7;
+
+/** 「等 X 确认」那一句；满 7 天带「已等 N 天」。悬停看全：哪天发起、等了几天 */
+function 等确认说(w: 等确认): { 字: string; 全: string; 久: boolean } {
+  const 久 = w.挂起天数 >= 久等天数;
+  const 字 = `等 ${w.接手人 ?? "接手人"} 确认${久 ? ` · 已等 ${w.挂起天数} 天` : ""}`;
+  return { 字, 全: `${w.起日} 交给 ${w.接手人 ?? "接手人"}，${w.挂起天数 ? `已等 ${w.挂起天数} 天` : "今天发起"}；接手人确认后才转过去`, 久 };
+}
+
+function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手人", style, className }: {
+  候选: 人[]; 不要: string; value?: string; onChange: (v: string) => void; placeholder?: string; style?: React.CSSProperties; className?: string;
 }) {
   return (
     <Select
       showSearch
       optionFilterProp="label"
       placeholder={placeholder}
+      className={className}
       value={value || undefined}
       onChange={onChange}
       style={{ minWidth: 0, ...style }}
@@ -70,50 +86,89 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
 function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: 人[]; 项目模式: boolean }) {
   const b = useBusiness();
   const router = useRouter();
-  const { message, modal } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
+  /** 没交成 / 没撤回成的原因：写在卡顶就地（g.save：不弹顶部提示）；成了不提示，行里直接变「等 X 确认」 */
+  const [错, set错] = useState<string | null>(null);
   const [选了, set选了] = useState<Record<string, string>>({});
   const [全部给, set全部给] = useState("");
   const [忙, set忙] = useState<string | null>(null);
+  const [改, set改] = useState<等确认 | null>(null);
+  const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
 
-  async function 做(key: string, f: () => Promise<{ ok: true; message: string } | { ok: false; error: string }>) {
-    if (忙) return;
+  /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
+  async function 做(key: string, f: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
+    if (忙) return { ok: false, error: "上一笔还在办，稍等" };
     set忙(key);
+    set错(null);
     try {
       const r = await f();
-      if (r.ok) { message.success(r.message); router.refresh(); } else message.error(r.error);
+      if (r.ok) { router.refresh(); return { ok: true }; }
+      set错(r.error);
+      return r;
     } catch {
-      message.error("没交成，刷新再试");
+      set错("没交成，刷新再试");
+      return { ok: false, error: "没交成，刷新再试" };
     } finally {
       set忙(null);
     }
   }
 
+  /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
   const 交这行 = (kind: "c" | "p", id: string) => {
     const to = 选了[`${kind}:${id}`];
-    if (!to) { message.error("先选接手人"); return; }
+    if (!to) return;
     return 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
   };
 
-  const 接手列 = <T extends { id: string }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
+  const 改成 = async () => {
+    if (!改 || !新) return;
+    const w = 改;
+    const r = await 做(`w:${w.id}`, () => 改接手人(w.id, 新));
+    if (r.ok) set改(null);
+  };
+
+  /** 等确认那一格：「等 X 确认」一行放不下省略号、悬停看全，后面改接手人、撤回（我能撤回的才有） */
+  const 等着 = (w: 等确认) => {
+    const t = 等确认说(w);
+    return (
+      <div className="ofb-wait">
+        <Typography.Text type={t.久 ? "warning" : "secondary"} title={t.全} className="ofb-wait-t">{t.字}</Typography.Text>
+        {w.我能撤回 && (
+          <>
+            <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
+            {/* ls.ho.revoke：就地确认撤回，不弹框（P-界面-40 原地确认） */}
+            <InlineConfirm 问="撤回这笔交接？" 是="撤回" 做={() => 做(`w:${w.id}`, () => 撤回交接(w.id))}>
+              <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙}>撤回</Button>
+            </InlineConfirm>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const 接手列 = <T extends { id: string; 交接中?: 等确认 }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
     title: "接手人",
     key: "to",
     width: 280,
-    render: (_: unknown, r: T) => (
+    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : (
       <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
         <PickTaker 候选={候选} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
-        <Button disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}>交</Button>
+        <Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
+          title={选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : undefined}>
+          {选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : "交"}
+        </Button>
       </div>
     ),
   });
 
   const 客户列: ColumnsType<交接客户> = [
-    { title: b.customer, dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}</Link> },
+    { title: b.customer, dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
     ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
     接手列<交接客户>("c"),
   ];
   const 项目列: ColumnsType<交接项目> = [
-    { title: "项目", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/projects/${r.id}`} title={v} style={省略}>{v}</Link> },
+    { title: "项目", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={r.项目去 ?? `/projects/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
     { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span title={v} style={省略}>{v}</span> },
     接手列<交接项目>("p"),
   ];
@@ -125,19 +180,25 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
     p.其余.待办 && `${p.其余.待办} 条挂在别人${b.customer}上的待办`,
   ].filter(Boolean).join("、");
 
+  /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
   const 一键 = () => {
-    if (!全部给) { message.error("先选接手人"); return; }
+    if (!全部给) return;
     const 段 = [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,
       其余,
     ].filter(Boolean).join("、");
-    modal.confirm({
-      title: `把「${p.name}」名下的全部交给「${名(全部给)}」`,
-      content: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办，一起交给 TA。已经签下的业绩、有结局的项目还算在「${p.name}」头上。`,
-      okText: "全部交给",
-      cancelText: "取消",
-      onOk: () => 做("all", () => 交接全部(p.id, 全部给)),
+    const 谁 = 名(全部给);
+    void 问后果({
+      题: `把「${p.name}」名下的全部交给「${谁}」`,
+      后果: [
+        { 标: "一起走", 级: "警", 话: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办` },
+        { 标: "之后", 话: `「${谁}」确认后才转过去，确认前还在「${p.name}」名下` },
+        { 标: "不动", 话: `已经签下的业绩、有结局的项目还算在「${p.name}」头上` },
+      ],
+      是: "全部交给",
+      危: false,
+      做: () => 做("all", () => 交接全部(p.id, 全部给)),
     });
   };
 
@@ -149,23 +210,33 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
           <div style={{ minWidth: 0, maxWidth: 260 }}><UserCell name={p.name} size={24} /></div>
           <Tag style={{ marginInlineEnd: 0 }}>已离职</Tag>
           {p.交接中 && <Tag color="orange" style={{ marginInlineEnd: 0 }}>交接中</Tag>}
+          {错 && <Typography.Text type="danger" role="alert" className="ls-ho-err" title={错}>{错}</Typography.Text>}
           <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, minWidth: 0, maxWidth: 240, ...省略 }} title={p.上级 ?? undefined}>
             直属上级：{p.上级 ?? 空值符}
           </Typography.Text>
         </div>
       }
     >
-      {p.交接中 && (
+      {p.整包 ? (
+        // 全部交给在等确认：整张卡不能再交，这里改接手人、撤回
+        <div className="ofb-all-wait">
+          <Typography.Text className="ofb-all-wait-l">已全部交给</Typography.Text>
+          <div className="ofb-all-wait-c">{等着(p.整包)}</div>
+        </div>
+      ) : p.交接中 ? (
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
+      ) : (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
+          <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
+          <Button type="primary" disabled={p.单条等确认 > 0 || !全部给} loading={忙 === "all"} onClick={一键}>全部交给</Button>
+          {p.单条等确认 > 0
+            ? <Typography.Text type="secondary" className="ofb-hint" title={`还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}>还有 {p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给</Typography.Text>
+            : 其余 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>另有 {其余}，「全部交给」时一起走</Typography.Text>}
+        </div>
       )}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
-        <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
-        <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
-        <Button type="primary" disabled={p.交接中 || !全部给} loading={忙 === "all"} onClick={一键}>全部交给</Button>
-        {其余 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>另有 {其余}，「全部交给」时一起走</Typography.Text>}
-      </div>
       {p.客户.length > 0 && (
         <Table<交接客户>
           size="small"
@@ -189,6 +260,12 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
           title={() => `TA 负责、${b.customer}不在 TA 名下的项目（${p.项目.length}）`}
         />
       )}
+      <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => set改(null)} onOk={改成}
+        okButtonProps={{ disabled: !新, loading: !!改 && 忙 === `w:${改.id}` }} destroyOnHidden>
+        <p>这笔交接改给另一位，等新接手人确认；原接手人「{改?.接手人 ?? ""}」不用再确认。</p>
+        <PickTaker 候选={候选.filter((u) => u.id !== 改?.接手人id)} 不要={p.id} value={新} onChange={set新} placeholder="选新接手人" className="ofb-full" />
+      </Modal>
+      {后果框}
     </Card>
   );
 }
@@ -196,7 +273,7 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
 /** 上级给直属下属办离职（设置页只给系统管理员，11-03 D3-1）：只停用，名下原地不动，停完就出现在下面 */
 function OffboardReport({ 下属 }: { 下属: 人[] }) {
   const router = useRouter();
-  const { message, modal } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
   const [谁, set谁] = useState("");
   const 名 = 下属.find((u) => u.id === 谁)?.name ?? "";
   return (
@@ -216,21 +293,24 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
         <Button
           danger
           disabled={!谁}
-          onClick={() => modal.confirm({
-            title: `停用成员「${名}」`,
-            content: "停用后 TA 登录不了；名下的客户、项目等原地不动（负责人还是 TA），停完在下面交给接手人。重新启用的话，没交走的还在 TA 名下。",
-            okText: "确认停用",
-            okButtonProps: { danger: true },
-            cancelText: "取消",
-            async onOk() {
+          onClick={() => void 问后果({
+            题: `停用成员「${名}」`,
+            后果: [
+              { 标: "登不了", 级: "警", 话: "停用后 TA 登录不了" },
+              { 标: "不动", 话: "名下的客户、项目等原地不动（负责人还是 TA），停完在下面交给接手人" },
+              { 标: "之后", 话: "重新启用的话，没交走的还在 TA 名下" },
+            ],
+            是: "停用",
+            async 做() {
               const r = await deactivateUser(谁, "").catch(() => null);
-              if (r?.ok) { message.success("已停用，在下面把 TA 名下的交给接手人"); set谁(""); router.refresh(); }
-              else message.error(r && !r.ok ? r.error : "停用没成功，刷新再试");
+              if (r?.ok) { set谁(""); router.refresh(); return { ok: true }; }
+              return { ok: false, error: r && !r.ok ? r.error : "停用没成功，刷新再试" };
             },
           })}
         >
           办离职
         </Button>
+        {后果框}
       </div>
     </Card>
   );
@@ -272,7 +352,7 @@ function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
   if (!行们.length) return null;
   const 超期数 = 行们.filter((r) => r.超期).length;
   const 列: ColumnsType<待交接行> = [
-    { title: "待交接", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}</Link> },
+    { title: "待交接", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
     { title: "状态", dataIndex: "状态", width: "18%", ellipsis: true, render: (v: string, r) => <span title={r.状态说明} style={省略}>{v}</span> },
     {
       // 超期的行除了底色，格子里也写「超期」（不靠颜色认），放最前免得窄屏被省略掉

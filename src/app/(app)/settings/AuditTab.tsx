@@ -21,10 +21,29 @@ export type AuditRow = {
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
   convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议",
-  pool: "放回公海", claim: "领取", import: "导入", merge: "合并重复",
+  pool: "放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
+  // 教练主题（11-17）
+  reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",
+  // 主动放弃（豁免）（11-20，32H）
+  giveup: "主动放弃",
+  // 出口 C 没建、待补建记录没写成（11-23，P-公海-15：整份记录在明细里，补建照它）
+  unbuilt_failed: "待补建没写成",
+  // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条
+  "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
+  // 合并客户第二批 2b（11-26）：跨负责人合并申请，两家客户上各一条（lib/enterprise/merge-request.ts）
+  "merge-request": "发合并申请", "merge-approve": "同意合并", "merge-reject": "拒绝合并", "merge-request-withdraw": "撤回合并申请",
+  "merge-request-void": "合并申请失效", "merge-request-done": "合并申请通过",
+  // 疑似重复清单（12-15 第三批 C）：标 / 撤「不是同一个人」，两家客户上各一条（lib/enterprise/dupe-groups.ts）
+  "not-dupe": "标不是同一个人", "not-dupe-undo": "撤销不是同一个人",
 };
+/** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
+const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
+  Project: { merge: "合并项目", "merge-undo": "撤回合并项目" },
+};
+const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
+  EntRequiredBlock: "必填拦截记录",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",
   Opportunity: "商机", Contact: "联系人", FollowUp: "沟通记录", Task: "待办", FollowPlan: "跟进计划",
   // 订单 / 供应商表 2026-10-29 删了，老日志里还有这两类对象，叫法留着
@@ -35,7 +54,9 @@ const ENTITY_LABEL: Record<string, string> = {
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
-  EntChannelMain: "主渠道", EntDupeHit: "挂靠申请",
+  EntChannelMain: "主渠道", EntDupeHit: "挂靠申请", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
+  // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
+  EntCustomerMerge: "合并台账",
 };
 /** 明细是入库时序列化的 JSON，格式化给人看；万一存了非法内容也不能让页面崩 */
 function safeJson(raw: string | null): string {
@@ -51,6 +72,8 @@ const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_undo: "default",
   pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
+  "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
+  "merge-request": "geekblue", "merge-approve": "green", "merge-reject": "warning", "merge-request-withdraw": "default", "merge-request-void": "default", "merge-request-done": "geekblue",
 };
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
@@ -116,7 +139,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                     render: (v: string, r: AuditRow) => (
                       <span className="audit-act">
                         <Tag color={ACTION_COLOR[v] ?? "default"} style={{ margin: 0 }}>
-                          {ACTION_LABEL[v] ?? v}
+                          {动作叫法(v, r.entity)}
                         </Tag>
                         <span className="muted">{r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}</span>
                       </span>

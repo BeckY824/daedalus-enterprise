@@ -4,18 +4,26 @@ import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
 
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import AmountTextInput from "@/components/AmountTextInput";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { App, Select, Input, Checkbox } from "antd";
-import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
+import { LinkPending } from "@/components/NavProgress";
+import { Select, Input, Checkbox, Button, Space } from "antd";
+import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { CheckOutlined, CloseOutlined, RightOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
 import { applyProposal, undoProposal, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
-import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, type Proposal, type 线索待确认格, type 区域去处 } from "@/lib/agent/proposals";
-import { 三种业务线, 分配说明, 销售自动分确认, 建议业务线 } from "@/lib/enterprise/assign-line";
+import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处 } from "@/lib/agent/proposals";
+import { 线索号码种类, 线索号码上限, 线索号码行, type 线索联系方式 } from "@/lib/agent/proposals";
+import { 号码上限 } from "@/lib/enterprise/customer-v2";
+import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
+import { 三种业务线, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
+import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
+import { 查重提示 } from "@/lib/enterprise/contact-format";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
 import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执 } from "@/lib/ai-jobs";
@@ -24,11 +32,23 @@ import { 跟进类型们, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LE
 import { dayjs } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { useMotionTheme } from "@/components/MotionTheme";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 指定选项 } from "@/lib/enterprise/designate-options";
+import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
-import { 是项目卡, 不可撤销, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 落印行们 } from "@/lib/agent/seal-lines";
+import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
+import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
+import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
+import { 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
+import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
+import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import ReplyWindowInput from "@/components/ReplyWindowInput";
+import ScheduleAssignInput from "@/components/ScheduleAssignInput";
+import { 给人看的错 } from "@/lib/action-error";
+import { useFormDraft } from "@/components/FormDraft";
 
 // 项目类卡的格子（11-01 速度闸门）：AI 面板每一页都在，这块只有项目卡用到，出卡时才去拿，不进每页首屏
 const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposalFields"), { ssr: false });
@@ -66,17 +86,65 @@ export const 新线索要下一步 = createContext(false);
  * 同一处（11-04）：新线索卡和「新建项目」向导走同一套分配 —— 分配方式（按业务角色能用的那几种）、
  * 指定分配时的负责人候选、业务线、当前进程（11-05 起只到线索验证，不再问客户明确回复）。服务端算好传进来（dashboard/page.tsx，同 wizard-data.ts）
  */
-export type 新线索企业格 = { 成员: { value: string; label: string }[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式: number | null; 是销售: boolean };
+export type 新线索企业格 = { 成员: { value: string; label: string }[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式: number | null; 是销售: boolean;
+  /** 市场成员（按岗位，P-转-26）：选自动分配时业务线换成可改的「分配方向」，默认按客户区域 → 电话 → 本人事业部（和建档向导一样，11-18） */
+  按区域?: boolean;
+  /** 本人事业部（分配方向第三步的默认） */
+  本人线?: "内贸" | "外贸" | null;
+  /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，同建档向导；没给 = 不筛） */
+  可指定?: string[] };
 export const 新线索企业 = createContext<新线索企业格 | null>(null);
 /** 新建只能落在线索验证及之前（11-05：过了线索验证要看它的必填项，新建时填不了；lib/project/wizard.ts 同口径） */
 const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字典.节点们.线索.indexOf(有效线索节点) + 1 || undefined);
 
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 项目?: string };
+/** 推进：写进去时顺带按必填把项目推了一格（apply 回的 推进），落印下面写一行（11-20）；提示：这条不算有效沟通（E-259），同样写一行 */
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+
+/**
+ * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
+ * 合并确认清单（ProposalBatch）靠它画每一行（还差什么、会有什么后果、写没写进去）。
+ */
+export type 卡况 = {
+  状态: "idle" | "saving" | "done" | "denied";
+  能确认: boolean;
+  /** 不能确认时那句原因（「还差电话」「一项都没选」） */
+  缺: string;
+  /** 写进去了、而且还能撤 */
+  能撤: boolean;
+  /** 确认之后会发生、人要先知道的事（自动分配：分出去自己就看不到了） */
+  后果?: string;
+  不可撤销: boolean;
+};
+/** 合并确认清单拿着它逐张确认 / 撤销 / 忽略——走的还是这张卡自己那一套（applyProposal / undoProposal），一行不少 */
+export type 卡句柄 = { 提交: () => Promise<boolean>; 撤销: () => Promise<boolean>; 忽略: () => void };
+
+/** 销售选自动分配：分出去自己就看不到了。原来确认前再弹一次框问，现在把这句写在按钮上（照新建向导的 销售自动分确认 那个意思） */
+export const 自动分后果 = "分出去后你将看不到这个项目";
+/** 屏上那整句。单张卡 n = 1；合并清单里写「其中 n 项」 */
+export const 自动分整句 = (n: number, 清单 = false) => (清单 ? `其中 ${n} 项会自动分出去，你将看不到${n > 1 ? "这些" : "这个"}项目` : "确认后自动分出去，你将看不到这个项目");
 
 /** 老商机卡上那句（和 dashboard/apply.ts 拦下时回的话同一个意思） */
 const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不能再确认：请到项目页把项目推到商机阶段";
 
-export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal; 记号?: string }) {
+export default function ProposalCard({
+  proposal,
+  记号,
+  报,
+  批,
+  对话截图,
+}: {
+  proposal: Proposal;
+  记号?: string;
+  /**
+   * 这一问在对话框里带的截图原件（11-18 员工反馈「录入的时候还是添加不了截图」，lib/card-scan/originals.ts 对话截图）。
+   * 企业版新线索卡上摆缩略图和「存成这条线索的附件」（默认勾上），确认建好后凭首条附件票传到新线索的首条沟通上
+   */
+  对话截图?: File[];
+  /** 状态变了就报一声（见 卡况） */
+  报?: (id: string, 况: 卡况) => void;
+  /** 在合并确认清单里：不画自己的确认 / 忽略按钮，⌘↵ 交给清单；把 卡句柄 交出去 */
+  批?: { 交句柄: (id: string, h: 卡句柄 | null) => void };
+}) {
   const { 曲线, 时长 } = useMotionTheme();
   const b = useBusiness();
   const 渠道名们 = useContext(新线索来源);
@@ -84,7 +152,6 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
   const 企 = useContext(新线索企业);
   /* 三个档案字段叫什么、「职位」那一格有哪些选项，跟着业务配置走（通用版 vs 教培预设） */
   const 字段表 = 可改字段表(b);
-  const { message, modal } = App.useApp();
   const router = useRouter();
   // 企业版新线索卡：默认值和新建向导一致 —— 分配方式按角色默认（只有一种能用就直接选上）、进程默认线索第一步、业务线按国家 / 城市猜
   // 渠道：AI 常只写平台名（「TikTok」），按 apply.ts 落库同一个 认渠道 认出唯一一个就直接预选上；认不出（或对上多个）照原样留给人选
@@ -96,21 +163,54 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
     if (!企) return 预选;
     const 默认 = 企.默认分配方式;
     const 分 = 默认 !== null && 企.分配方式们.some((x) => x.i === 默认) ? 默认 : 企.分配方式们.length === 1 ? 企.分配方式们[0].i : undefined;
+    // 原话说了分给谁（1E）：候选里认出唯一一位、这人能用指定分配，就预选指定分配 + 那一位；人仍点确认。卡回传过的（已有分配方式 / 负责人）不再覆盖
+    const 给 = proposal.分配方式 === undefined && !proposal.ownerId ? 认分给(proposal.分给, 企.成员, 企.分配方式们.map((x) => x.i)) : null;
     return {
       ...预选,
-      分配方式: proposal.分配方式 ?? 分,
+      ...企卡号码(proposal),
+      ...(给 ? { ownerId: 给.ownerId } : {}),
+      分配方式: 给?.分配方式 ?? proposal.分配方式 ?? 分,
       节点: proposal.节点 && 线索节点们.includes(proposal.节点) ? proposal.节点 : 线索节点们[0],
       业务线: proposal.业务线 ?? 建议业务线({ addrCountry: proposal.country, addrCity: proposal.city }) ?? undefined,
     };
   });
   const [state, set状态] = useState<"idle" | "saving" | "done" | "denied">(() => (记号 && 建议结果(记号)) || "idle");
+  /*
+    人在卡上改了没确认的（备注、沟通内容、计划…，含 ProjectProposalFields 那几格）留草稿（复盘第 1 类，25C）：按这张卡分，
+    对话还在、刷新 / 发版后卡重新画出来时带回；确认了、忽略了就删。卡上改的都是人的决定，下拉改了也算。
+    键用 记号（「任务 key:卡片 id」，带着这一问的编号）：卡片 id 只是「种类-序号-客户」，换一问会撞上，不能单用；没给记号的卡不留
+  */
+  const 稿 = useFormDraft({
+    键: !记号 || state === "done" || state === "denied" ? null : `AI卡:${记号}`,
+    值: draft as unknown as Record<string, unknown>,
+    带回: (v) => setDraft((d) => ({ ...d, ...v }) as Proposal),
+    算填过: (改过) => Object.keys(改过).length > 0,
+    紧凑: true,
+  });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
+    if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
   };
   const [err, setErr] = useState("");
   /** 只在回收站里撞上的号：错误旁边摆「从回收站捞回」（客户 11-05：只有查重触发时可以捞回） */
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
+  /** 市场成员撞上公海里的客户（F-016）：错误旁边摆「领取并记沟通」 */
+  const [公海号, set公海号] = useState<{ 类型: string; 值: string } | null>(null);
+  /** 撞上同事名下的客户、我是市场成员、负责人能接指定分配（重复咨询第一步 · 出口 C）：卡上给「在 X 名下新建线索」 */
+  const [同事号, set同事号] = useState<{ 类型: string; 值: string; 负责人名: string; 交销售?: true } | null>(null);
+  /** 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数），错误下面一行；服务端不是市场成员不带 */
+  const [在推个数, set在推个数] = useState<number | null>(null);
+  // 新线索卡的客户名撞上自己名下的客户（12-15 第三批 E 件）：错误下面给「记到这位客户上」，点了带着这位再确认一次（apply.ts 记到已有客户）
+  const [我名下客户, set我名下客户] = useState<{ id: string; 名: string } | null>(null);
+  // 撞上那次交上去的客户名：卡上客户名一变，按钮就不再算数（否则会拿新名字挂到旧客户上）
+  const [撞上客户名, set撞上客户名] = useState<string | null>(null);
+  /**
+   * 查重撞上的本机客户名下有交付结清的项目（11-25，P-界面-63）：「当前进程」的潜客培育那一项写后售培育（value 照旧潜客培育，存的不变）。
+   * 再点确认时不先清（写入中那一下不来回跳字），以服务端这次回的为准。
+   * 记的是撞号那次交上去的号码签：人改了号码 / 联系方式（卡上几行、老格、备注里认得出的号）就不再算撞上，下次确认以服务端为准
+   */
+  const [撞上后售签, set撞上后售签] = useState<string | null>(null);
   /**
    * 确认之后的回执：几点写入、怎么撤、建成的项目（企业版新线索卡，「查看」直接打开它）。
    * 存在任务表里（lib/ai-jobs 的 落印回执），卡片重挂也还在，刷新页面才没
@@ -119,42 +219,105 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
   /** 这一下刚发生：只有刚点的那次落印才「盖下去」、刚撤销的那次才「褪回去」；重挂时都是静止的结果 */
   const [刚, set刚] = useState<"落印" | "撤销" | null>(null);
   const [撤销中, set撤销中] = useState(false);
+  /** 撤销没成的原因 / 名片原图没存全：都写在回执那一行下面，不弹顶部提示 */
+  const [撤错, set撤错] = useState("");
+  const [图错, set图错] = useState("");
   const 根 = useRef<HTMLDivElement>(null);
   /** 这张卡建出来的联系人 / 线索：撤销时连「刚建的」一起忘掉 */
   const 建出的去处 = useRef<附件去处 | null>(null);
   /** 改档案时逐项勾选。默认全勾上——建议是它提的，人只需要否掉不想要的那几项 */
   const [勾了, set勾了] = useState<number[]>(() => (proposal.kind === "update_customer" ? proposal.changes.map((_, i) => i) : [0]));
   const 逐项 = draft.kind === "update_customer" && draft.changes.length > 1;
+  /* 对话里带的截图：只有企业版只用项目的新线索卡收（建成项目才有首条沟通、才签得出首条附件票）；没带图不摆这一块 */
+  const 截图们 = proposal.kind === "add_lead" && 渠道名们 && 对话截图?.length ? 对话截图 : null;
+  const [存截图, set存截图] = useState(true);
+  const 要存截图 = !!截图们 && 存截图;
+
+  /**
+   * 记沟通卡（企业版沟通必须挂项目，11-17）：这位客户我能挂沟通的在推项目。undefined = 还在问；null = 不是企业版、不用挂。
+   * 几个要人在卡上选（不猜）；一个就挂它（服务端自己挂）；没有就说先建项目、不能确认
+   */
+  const [跟进项目们, set跟进项目们] = useState<{ id: string; name: string }[] | null | undefined>(undefined);
+  /** 没项目时我能不能新建项目：能 = 卡上给「去建项目」（客户页直接打开新建项目），不能 = 请负责人先建 */
+  const [跟进能建项目, set跟进能建项目] = useState(false);
+  const 跟进客户 = draft.kind === "add_followup" && state !== "done" && state !== "denied" ? draft.customerId : null;
+  useEffect(() => {
+    if (!跟进客户) return;
+    let 作废 = false;
+    沟通可选项目(跟进客户).then(
+      // 判定（F-052）：无意义沟通开关和占位词表一起带回来，记下给内容下面那一行用（不另调动作）
+      (r) => { if (r.ok && "判定" in r) 记下判定(r.判定); if (!作废) { set跟进项目们(r.ok ? r.项目们 : null); set跟进能建项目(r.ok && r.能建项目); } },
+      () => { if (!作废) set跟进项目们(null); },
+    );
+    return () => { 作废 = true; };
+  }, [跟进客户]);
+  const 要挂项目 = draft.kind === "add_followup" && 要挂项目的类型(draft.type) && Array.isArray(跟进项目们);
+  const 跟进没项目 = 要挂项目 && 跟进项目们!.length === 0;
+  const 跟进要选 = 要挂项目 && 跟进项目们!.length > 1 && !(draft.kind === "add_followup" && draft.projectId && 跟进项目们!.some((x) => x.id === draft.projectId));
+  /**
+   * 无意义沟通（F-052，E-259 对齐 F-052）：开关「无意义沟通不能保存」开着（默认开）时，判为无意义（空 / 不足 4 个字）的不能确认，
+   * 内容框下 FollowMeaningLine 说「不能保存：不足 4 个字，还差 N 个字」；开关关着照存、只说不算有效沟通。占位词、只有链接照存。
+   * 判据同一个 判沟通无意义，服务端 saveFollowUp（沟通无意义挡）再判一遍、以它为准
+   */
+  const 判定 = useKnownJudge();
+  // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
+  const 跟进无意义 = 判定.拦 && (draft.kind === "add_followup" ? 判沟通无意义(draft.content, draft.type, { 占位词: 判定.占位词 }).无意义
+    : draft.kind === "project_followup" && 判沟通无意义(并进描述(draft.content, draft.卡点描述), draft.type, { 占位词: 判定.占位词 }).无意义);
 
   /** 真正要提交的那张卡：逐项时只带勾上的那几项 */
   const 要提交的 = useMemo<Proposal>(() => 只留选中的改动(draft, 勾了), [draft, 勾了]);
   // 模型不知道的字段留空，人在卡片上补齐才能确认
   // 企业版卡上那一格叫「渠道」（术语表），提示里跟着叫；lib 里那句「来源（渠道）」AI 的提示词也在用，不动
-  const missing = missingFields(要提交的, b, 渠道名们 ? { 只用项目: true, 要下一步, ...(企 ? { 企业: { 有分配方式: 企.分配方式们.length > 0, 节点们: 线索节点们 } } : {}) } : undefined)
-    .map((m) => (渠道名们 && m === "来源（渠道）" ? "渠道" : m));
+  const missing = missingFields(要提交的, b, 渠道名们 ? { 只用项目: true, 要下一步, ...(企 ? { 企业: { 有分配方式: 企.分配方式们.length > 0, 节点们: 线索节点们, 按区域: !!企.按区域 } } : {}) } : undefined)
+    .map((m) => (渠道名们 && m === "来源（渠道）" ? "渠道" : m))
+    .concat(跟进没项目 || 跟进要选 ? ["关联项目"] : []);
+  // 写了但无意义（太短 / 只有表情标点）：写「还差有效的沟通内容」——内容框里有字，只说「还差沟通内容」像是没看见（11-26）；真空着的照旧「沟通内容」
+  if (跟进无意义 && !missing.includes("沟通内容")) missing.unshift("有效的沟通内容");
+  /** 查重用到的号（同 dashboard/apply.ts 建成项目：卡上联系方式几行 + 备注里认出的号）；变了「撞上后售」就作废 */
+  const 号码签 = draft.kind === "add_lead" ? JSON.stringify([线索号码行(draft), 认出备注里的号码(draft.remark || "").号们.map((h) => h.键)]) : "";
+  const 撞上后售 = 撞上后售签 !== null && 撞上后售签 === 号码签;
   const 停用卡 = draft.kind === "add_opportunity";
+  const 撞上我名下 = 我名下客户 && 撞上客户名 !== null && draft.kind === "add_lead" && draft.name === 撞上客户名 ? 我名下客户 : null;
   const 能确认 = state !== "saving" && !停用卡 && missing.length === 0 && 勾了.length > 0;
+
+  /* 销售选自动分配：分出去自己就看不到了。原来点确认后再弹一次框问（两次点击才是一次决定），
+     现在后果直接写在确认按钮上，点它就是那一个决定 */
+  const 后果 = 企?.是销售 && 要提交的.kind === "add_lead" && 要提交的.分配方式 === 1 ? 自动分后果 : undefined;
 
   function confirm() {
     if (!能确认) return;
-    // 销售选自动分配：分出去自己就看不到了，和新建向导同一句先问一下
-    if (企?.是销售 && 要提交的.kind === "add_lead" && 要提交的.分配方式 === 1) {
-      modal.confirm({ title: "按自动分配建", content: 销售自动分确认, okText: "确定，分出去", cancelText: "再想想", onOk: () => void 提交() });
-      return;
-    }
     void 提交();
   }
 
-  async function 提交() {
+  async function 提交(记到客户?: string): Promise<boolean> {
+    const 交时号码签 = 号码签;
+    const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
     setState("saving");
     setErr("");
     set回收站号(null);
+    set公海号(null);
+    set同事号(null);
+    set在推个数(null);
+    set我名下客户(null);
+    set撞上客户名(null);
     // 确认完这张卡就没有输入框了：焦点原来在卡里的，送回对话框，让人接着说下一句
     const 焦点在卡里 = !!根.current?.contains(document.activeElement);
     const 对话框 = 找对话框(根.current);
-    const r = await applyProposal(要提交的);
+    /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
+    let r: Awaited<ReturnType<typeof applyProposal>>;
+    try {
+      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}) };
+      r = await applyProposal(要提交的, Object.keys(选项).length ? 选项 : undefined);
+    } catch (e) {
+      setState("idle");
+      // 报错不直出英文（25C）：老版本动作说刷新、断网说网络；别的英文原文进日志，卡上一句中文
+      // 卡上要先说「没写进去」，再说原因（ai-status 用例钉的样子）；原因走 25C 的中文化，英文原文进日志
+      const 因 = 给人看的错(e, "网络或服务出错", "AI 卡");
+      setErr(因.startsWith("没写进去") ? 因 : `没写进去：${因}，可以再点一次`);
+      return false;
+    }
     if (r.ok) {
-      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.项目 ? { 项目: r.项目 } : {}) };
+      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}) };
       set落印(回执);
       if (记号) 记下回执(记号, 回执);
       set刚("落印");
@@ -163,6 +326,8 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
       if (焦点在卡里) requestAnimationFrame(() => 对话框?.focus());
       // 名片建的线索：选的几张原图存成它（或建出来的主要联系人）的附件。存完再刷一次，附件数跟着出来
       if (r.附件去处) void 存名片原图(r.附件去处);
+      // 对话里带的截图（勾了的）：凭首条附件票传到新线索的首条沟通上
+      if (要存截图 && 截图们) void 存对话截图(截图们, r.首条附件票);
       // 记下刚建的那位：接着单发的客户照片问一句要不要存到他名下（lib/card-scan/originals.ts）
       if (r.附件去处 && 要提交的.kind === "add_lead") {
         建出的去处.current = r.附件去处;
@@ -177,11 +342,18 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         refresh 只重取服务端数据，不动这一屏的对话（那是模块级的，见 lib/home-thread.ts）。
       */
       router.refresh();
-    } else {
-      setState("idle");
-      setErr(r.error);
-      set回收站号(r.回收站号 ?? null);
+      return true;
     }
+    setState("idle");
+    setErr(给人看的错(r.error, "没写进去，可以再点一次", "AI 卡"));
+    set回收站号(r.回收站号 ?? null);
+    set公海号(r.公海号 ?? null);
+    set同事号(r.同事号 ?? null);
+    set在推个数(r.在推个数 ?? null);
+    set我名下客户(r.我名下客户 ?? null);
+    set撞上客户名(r.我名下客户 ? 交时客户名 : null);
+    set撞上后售签(r.后售 ? 交时号码签 : null);
+    return false;
   }
 
   /**
@@ -198,19 +370,51 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
       if (!r.ok) 错.push(r.error);
     }
     const 到哪补 = "contactId" in 去处 ? "到客户的联系人上点「附件」补传" : "到线索页编辑这条线索补传";
-    if (错.length === 图们.length) message.warning(`名片照片没存上：${错[0]}。${到哪补}`);
-    else if (错.length) message.warning(`${图们.length} 张名片照片存了 ${图们.length - 错.length} 张，${错.length} 张没存上（${错[0]}）。${到哪补}`);
+    // 写在回执下面（原型 g.notice：不弹顶部提示），人看得见、也知道到哪补
+    if (错.length === 图们.length) set图错(`名片照片没存上：${错[0]}。${到哪补}`);
+    else if (错.length) set图错(`${图们.length} 张名片照片存了 ${图们.length - 错.length} 张，${错.length} 张没存上（${错[0]}）。${到哪补}`);
     router.refresh();
   }
 
-  async function undo() {
-    if (!落印?.撤销) return;
-    set撤销中(true);
-    const r = await undoProposal(落印.撤销);
-    set撤销中(false);
-    if (!r.ok) {
-      message.error(r.error);
+  /**
+   * 对话里带的截图存成新线索首条沟通的附件（11-18）：凭建线索那一下签给我的首条附件票传（建好多半已分给别人，我不是负责人，
+   * 不凭票传不上——一般规矩不放宽）。逐张传，线索已经建好了，没传上的不回滚，写在回执下面、说清找谁补
+   */
+  async function 存对话截图(图们: File[], 票: { followUpId: string; 票: string } | undefined) {
+    const 到哪补 = "可请项目负责人在这条线索的首条沟通上补传";
+    if (!票) {
+      set图错(`截图没存上：没拿到上传凭证。${到哪补}`);
       return;
+    }
+    const 错: string[] = [];
+    for (const f of 图们) {
+      const r = await 传附件({ followUpId: 票.followUpId }, f, null, 票.票);
+      if (!r.ok) 错.push(r.error);
+    }
+    const 存了 = 图们.length - 错.length;
+    if (!存了) set图错(`截图没存上：${错[0]}。${到哪补}`);
+    else if (错.length) set图错(`${图们.length} 张截图存了 ${存了} 张，${错.length} 张没存上（${错[0]}）。${到哪补}`);
+    router.refresh();
+  }
+
+  /** 撤销成了不弹提示：卡片原地褪回「等你确认」就是回答；没撤成，原因写在回执行里（原型 g.undo / g.notice） */
+  async function undo(): Promise<boolean> {
+    if (!落印?.撤销) return false;
+    set撤销中(true);
+    set撤错("");
+    let r: Awaited<ReturnType<typeof undoProposal>>;
+    try {
+      r = await undoProposal(落印.撤销);
+    } catch (e) {
+      const 因 = 给人看的错(e, "网络或服务出错", "AI 卡");
+      set撤错(因.startsWith("没撤销成功") ? 因 : `没撤销成功：${因}，可以再点一次`);
+      return false;
+    } finally {
+      set撤销中(false);
+    }
+    if (!r.ok) {
+      set撤错(给人看的错(r.error, "没撤销成功，可以再点一次", "AI 卡"));
+      return false;
     }
     if (建出的去处.current) 忘掉刚建的(建出的去处.current);
     建出的去处.current = null;
@@ -219,9 +423,35 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
     set刚("撤销");
     set状态("idle");
     if (记号) 清掉建议结果(记号);
-    message.success("已撤销，档案回到确认之前");
     router.refresh();
+    return true;
   }
+
+  const 提示 = 停用卡 ? "这张卡不能确认" : 勾了.length === 0 ? "一项都没选" : missing.length ? `还差${missing.join("、")}` : "";
+  /* 往外报状态、交句柄。句柄里调的是最新这一次渲染的 提交 / undo（草稿改过的字段要跟着走），所以经 ref 转一道 */
+  const 最新 = useRef({ 提交, undo, 能确认, setState });
+  useEffect(() => {
+    最新.current = { 提交, undo, 能确认, setState };
+  });
+  const 报Ref = useRef(报);
+  useEffect(() => {
+    报Ref.current = 报;
+  });
+  const 能撤 = state === "done" && !!落印?.撤销;
+  const 卡不可撤 = 是项目卡(draft.kind) && 不可撤销(draft.kind);
+  useEffect(() => {
+    报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤 });
+  }, [proposal.id, state, 能确认, 提示, 能撤, 后果, 卡不可撤]);
+  const 交句柄 = 批?.交句柄;
+  useEffect(() => {
+    if (!交句柄) return;
+    交句柄(proposal.id, {
+      提交: () => (最新.current.能确认 ? 最新.current.提交() : Promise.resolve(false)),
+      撤销: () => 最新.current.undo(),
+      忽略: () => 最新.current.setState("denied"),
+    });
+    return () => 交句柄(proposal.id, null);
+  }, [交句柄, proposal.id]);
 
   if (state === "denied") return null;
 
@@ -244,14 +474,31 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         <span className="prop-done-t">{describeProposal(draft, b.customer, 字段表, b)}</span>
         <span className="prop-done-acts">
           {落印?.撤销 && (
-            <button type="button" className="cli-link" onClick={undo} disabled={撤销中}>
+            <button type="button" className="cli-link" onClick={() => void undo()} disabled={撤销中}>
               {撤销中 ? "撤销中…" : "撤销"}
             </button>
           )}
           <Link href={查看去处(draft, 落印)} className="cli-link">
             查看 <RightOutlined style={{ fontSize: 10 }} />
+            <LinkPending />
           </Link>
         </span>
+        {/* 顺带按必填推了一格 / 这条不算有效沟通（E-259）：各独占一行（回执句子，同其它回执折行，手机上没有悬停也看得全） */}
+        {落印行们(落印).map((行) => (
+          <span key={行.种} className="prop-done-push" role="status" data-testid={行.testid}>
+            {行.话}
+          </span>
+        ))}
+        {撤错 && (
+          <span className="prop-err prop-err-inline" role="alert">
+            {撤错}
+          </span>
+        )}
+        {图错 && (
+          <span className="prop-err prop-err-inline" role="alert">
+            {图错}
+          </span>
+        )}
       </motion.div>
     );
   }
@@ -268,7 +515,8 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
       /* ⌘↵ = 点「确认」。光标在卡片里任何一个输入框时都管用——
          改完最后一个字段还要伸手去点按钮，是这张卡最烦的一下 */
       onKeyDown={(e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        // 在合并清单里：⌘↵ 冒泡给清单，确认的是勾上的那几张
+        if (!批 && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault();
           confirm();
         }
@@ -279,6 +527,7 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         <span className="prop-t">{describeProposal(draft, b.customer, 字段表, b)}</span>
       </div>
       <div className="prop-why">{draft.reason}</div>
+      {稿.提示}
 
       <div className="prop-body">
         {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} />}
@@ -347,7 +596,7 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         {draft.kind === "add_contract" && (
           <>
             <Field label={签约叫(b) === "订单" ? "订单金额" : "签约金额"}>
-              <Input size="small" style={{ width: 140 }} prefix={币种符号(draft.currency || b.currency)} value={draft.amount || ""} onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} />
+              <AmountTextInput aria-label="金额" prefix={币种符号(draft.currency || b.currency)} currency={draft.currency || b.currency} value={draft.amount} onChange={(n) => setDraft({ ...draft, amount: n })} />
             </Field>
             <Field label={签约叫(b) === "订单" ? "订单确认时间" : "签约日期"}>
               <DatePicker size="small" format="YYYY-MM-DD" allowClear={false} value={draft.signedAt ? dayjs(draft.signedAt) : null} onChange={(d) => d && setDraft({ ...draft, signedAt: d.toISOString() })} />
@@ -399,13 +648,39 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
               />
             </Field>
             <Field label="内容" block>
-              <Input.TextArea
-                size="small"
-                autoSize={{ minRows: 2, maxRows: 8 }}
-                value={draft.content}
-                onChange={(e) => setDraft({ ...draft, content: e.target.value })}
-              />
+              <div className="prop-f-stack">
+                <Input.TextArea
+                  size="small"
+                  autoSize={{ minRows: 2, maxRows: 8 }}
+                  value={draft.content}
+                  onChange={(e) => setDraft({ ...draft, content: e.target.value })}
+                />
+                {/* 无意义沟通（F-052）：边改边说一行，判为无意义的服务端（saveFollowUp）不存 */}
+                <FollowMeaningLine 内容={draft.content} 类型={draft.type} />
+              </div>
             </Field>
+            {要挂项目 && 跟进项目们!.length > 1 && (
+              <Field label="关联项目">
+                <Select
+                  size="small"
+                  className="prop-proj-pick"
+                  aria-label="关联项目"
+                  placeholder="选一个在推项目"
+                  value={draft.projectId && 跟进项目们!.some((x) => x.id === draft.projectId) ? draft.projectId : undefined}
+                  options={跟进项目们!.map((x) => ({ value: x.id, label: x.name }))}
+                  onChange={(v: string) => setDraft({ ...draft, projectId: v })}
+                />
+              </Field>
+            )}
+            {要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}
+            {跟进没项目 && draft.kind === "add_followup" && (
+              <div role="note" className="prop-err prop-f-block">
+                {沟通没项目话}
+                {跟进能建项目
+                  ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link></>
+                  : `（${请负责人建项目话}）`}
+              </div>
+            )}
           </>
         )}
 
@@ -446,21 +721,38 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
           const 认图卡 = draft.id.startsWith("card-");
           // 企业版卡上国家、城市总摆着（和新建向导一样能填），别的版本照旧有值才出
           const 企卡 = !!(企 && 渠道名们);
-          const 多格 = ([["country", "国家", 110], ["city", "城市", 110], ["wechat", "微信", 160], ["email", "邮箱", 200], ["whatsapp", "WhatsApp", 150]] as const)
-            .filter(([k]) => 认图卡 || draft[k] || 待.has(k) || (企卡 && (k === "country" || k === "city")));
-          const 有区域 = !!(draft.country?.trim() || draft.city?.trim());
-          const 负责人选项 = 企?.成员 ?? [];
+          // 企业版的微信 / 邮箱 / WhatsApp 并进了「联系方式」几行（企卡号码），这里只剩国家、城市
+          // 省、区县、详细地址、职位：模型认出来了才摆出来（11-18，原来没这几格，说了也落不进库）
+          const 新格 = (k: string) => k === "province" || k === "district" || k === "address" || k === "position";
+          const 有值才摆 = (k: string) => 新格(k) && !!draft[k as "province"];
+          const 多格 = ([["position", "职位", 110], ["country", "国家", 110], ["province", "省", 110], ["city", "城市", 110], ["district", "区县", 110], ["address", "详细地址", 200], ["wechat", "微信", 160], ["email", "邮箱", 200], ["whatsapp", "WhatsApp", 150]] as const)
+            .filter(([k]) => (企卡 ? k === "country" || k === "city" || 有值才摆(k) || 待.has(k) : !新格(k) && (认图卡 || draft[k] || 待.has(k))));
+          const 有区域 = !!(draft.country?.trim() || draft.province?.trim() || draft.city?.trim() || draft.district?.trim() || draft.address?.trim());
+          // 市场成员选自动分配（P-转-26）：业务线那格换成只读说明，按落库时同一套（线索卡地址）算出的客户区域定线；没落进客户 / 项目 = 未填提示
+          const 区域定线中 = !!企?.按区域 && draft.分配方式 === 1;
+          const 卡上地址 = 线索卡地址(draft);
+          // 指定分配：负责人下拉只列能被指定的（参与状态正常的销售 / 销售管理，加我自己），不等服务端拒
+          const 负责人选项 = draft.分配方式 === 0 ? 指定选项(企?.成员 ?? [], 企?.可指定, null, draft.ownerId) : 企?.成员 ?? [];
           return (
           <>
             <Field label={企卡 ? "客户名称（组织 / 公司）" : "名称"} 待={待.has("name") ? 点掉("name") : undefined}>
-              <Input size="small" style={{ width: 企卡 ? 200 : 160 }} placeholder={企卡 ? "组织或公司名" : "姓名或公司名"} value={draft.name} onChange={(e) => 改("name", e.target.value)} />
+              <Input size="small" style={{ width: 企卡 ? 200 : 160 }} placeholder={企卡 ? 名称框提示 : "姓名或公司名"} value={draft.name} onChange={(e) => 改("name", e.target.value)} />
             </Field>
+            {/* 灰字（PR-7 摘来）：企业版全称选填；没填、像人名的摆一行，不拦（P-抬头-13 / 16） */}
+            {企卡 && 全称提示(draft.name) && <div className="prop-name-hint fullname-hint" data-testid="fullname-hint" title={全称提示(draft.name) ?? undefined}>{全称提示(draft.name)}</div>}
             <Field label={企卡 ? "联系人姓名" : "联系人"} 待={待.has("contact") ? 点掉("contact") : undefined}>
-              <Input size="small" style={{ width: 140 }} placeholder={企卡 ? undefined : "可留空"} value={draft.contact} onChange={(e) => 改("contact", e.target.value)} />
+              <Input size="small" style={{ width: 140 }} placeholder="可留空" value={draft.contact} onChange={(e) => 改("contact", e.target.value)} />
             </Field>
-            <Field label="电话" 待={待.has("phone") ? 点掉("phone") : undefined}>
-              <Input size="small" style={{ width: 150 }} placeholder="可留空" value={draft.phone} onChange={(e) => 改("phone", e.target.value)} />
-            </Field>
+            {/* 企业版：联系方式 = 类型 + 号码几行（11-17 员工反馈「只能填电话」），和联系人表单同一套类型；别的版本照旧一格电话 */}
+            {企卡 ? (
+              <Field label="联系方式" block 待={待.has("联系方式") ? 点掉("联系方式") : undefined}>
+                <联系方式格 行们={draft.联系方式 ?? []} 改={(行们) => { const 剩 = (draft.待确认 ?? []).filter((x) => x !== "联系方式"); setDraft({ ...draft, 联系方式: 行们, 待确认: 剩.length ? 剩 : undefined }); }} />
+              </Field>
+            ) : (
+              <Field label="电话" 待={待.has("phone") ? 点掉("phone") : undefined}>
+                <Input size="small" className="prop-num-val" placeholder="可留空" value={draft.phone} onChange={(e) => 改("phone", e.target.value)} />
+              </Field>
+            )}
             {多格.map(([k, 叫, 宽]) => (
               <Field key={k} label={叫} 待={待.has(k) ? 点掉(k) : undefined}>
                 <Input size="small" style={{ width: 宽 }} placeholder="可留空" value={draft[k] ?? ""} onChange={(e) => 改(k, e.target.value)} />
@@ -498,7 +790,7 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
             </Field>
             {/* 企业版建成项目：首条沟通的下一步计划 + 时间（开了超时回收都必填，11-05）；别的版本不显示 */}
             {渠道名们 && (企卡 || 要下一步) && (
-              <Field label="下一步做什么">
+              <Field label="下一步计划">
                 <Input size="small" style={{ width: 200 }} placeholder={要下一步 ? "必填，一句话" : "可留空"} maxLength={100} value={draft.下一步 ?? ""} onChange={(e) => setDraft({ ...draft, 下一步: e.target.value || undefined })} />
               </Field>
             )}
@@ -535,16 +827,50 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
                     <Select size="small" style={{ width: 160 }} showSearch optionFilterProp="label" placeholder="选一位" value={draft.ownerId || undefined} options={负责人选项} onChange={(v) => setDraft({ ...draft, ownerId: v })} />
                   </Field>
                 )}
-                <Field label="业务线">
-                  <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={三种业务线.map((v) => ({ value: v, label: v }))} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
-                </Field>
+                {/* 指定分配时间（11-17 PR3）：指定分配、自动分配才有，和新建项目同一格（components/ScheduleAssignInput.tsx） */}
+                {(draft.分配方式 === 0 || draft.分配方式 === 1) && (
+                  <Field label="分配时间" block>
+                    <ScheduleAssignInput size="small" value={draft.定时分配 ?? null} onChange={(v) => setDraft({ ...draft, 定时分配: v ?? undefined })} />
+                  </Field>
+                )}
+                {区域定线中 ? (
+                  <Field label="分配方向" block>
+                    {(() => {
+                      // 默认：落库时同一套地址（线索卡地址）认出的区域 → 卡上手机号 → 我的事业部；人改了按改的（只交改过的，服务端同顺序算默认）
+                      const 默认 = 默认分配方向({
+                        客户: 卡上地址.客户, 项目: 卡上地址.项目, 本人线: 企?.本人线 ?? null,
+                        号们: [...(draft.联系方式 ?? []).filter((r) => r.kind === "phone").map((r) => r.value), draft.phone,
+                          // 只留了 WhatsApp 的按国际号读（审核 11-18 P1-6，服务端 向导号们 同顺序）
+                          ...[...(draft.联系方式 ?? []).filter((r) => r.kind === "whatsapp").map((r) => r.value), draft.whatsapp].filter((x): x is string => !!x?.trim()).map((whatsapp) => ({ whatsapp }))],
+                      });
+                      const 选 = draft.分配方向;
+                      return (
+                        <>
+                          <Select size="small" className="dir-select-w110" placeholder="内贸 / 外贸" data-testid="lead-card-direction" value={选 ?? 默认.线 ?? undefined}
+                            options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v }))} onChange={(v) => setDraft({ ...draft, 分配方向: v })} />
+                          <span className={选 || 默认.线 ? "muted lead-region-line" : "prop-region-warn lead-region-line"} data-testid="lead-card-region-line">
+                            {选 && 选 !== 默认.线 ? `你改成了${选}（默认${默认.线 ? 方向来源说明(默认) : "不限"}）` : 方向来源说明(默认)}
+                          </span>
+                        </>
+                      );
+                    })()}
+                  </Field>
+                ) : (
+                  <Field label="业务线">
+                    <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={三种业务线.map((v) => ({ value: v, label: v }))} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
+                  </Field>
+                )}
                 <Field label="当前进程">
-                  <Select size="small" style={{ width: 150 }} value={draft.节点} options={线索节点们.map((v) => ({ value: v, label: v }))} onChange={(v) => setDraft({ ...draft, 节点: v })} />
+                  <Select size="small" style={{ width: 150 }} value={draft.节点} options={线索节点们.map((v) => ({ value: v, label: 显示节点名(v, 撞上后售, 企业版字典) }))} onChange={(v) => setDraft({ ...draft, 节点: v })} />
+                </Field>
+                {/* 指定回复时间（11-17，选填）：和新建项目同两格（components/ReplyWindowInput.tsx） */}
+                <Field label="指定回复" block>
+                  <ReplyWindowInput size="small" value={{ 开始: draft.指定回复开始 ?? null, 结束: draft.指定回复结束 ?? null }} onChange={(v) => setDraft({ ...draft, 指定回复开始: v.开始 ?? undefined, 指定回复结束: v.结束 ?? undefined })} />
                 </Field>
               </>
             ) : 渠道名们 ? (
               <Field label="建成" block>
-                <span className="muted">负责人：我 · 阶段：线索 · {企业版字典.节点们.线索[0]} · 金额 0</span>
+                <span className="muted">负责人：我 · 阶段：线索 · {显示节点名(企业版字典.节点们.线索[0], 撞上后售, 企业版字典)} · 金额 0</span>
               </Field>
             ) : (
               <Field label="状态">
@@ -560,6 +886,17 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
             <Field label="备注" block>
               <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 5 }} placeholder="可留空" value={draft.remark} onChange={(e) => setDraft({ ...draft, remark: e.target.value })} />
             </Field>
+            {/* 对话里带的截图（11-18）：缩略图 + 勾选，默认勾上；确认建好后存成这条线索首条沟通的附件，负责人能看到 */}
+            {截图们 && (
+              <Field label="截图" block>
+                <div className="prop-shots">
+                  {截图们.map((f, i) => <ShotThumb key={i} f={f} />)}
+                  <Checkbox checked={存截图} onChange={(e) => set存截图(e.target.checked)}>
+                    存成这条线索的附件（{截图们.length} 张，负责人能看到）
+                  </Checkbox>
+                </div>
+              </Field>
+            )}
           </>
           );
         })()}
@@ -568,6 +905,25 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
       {err && (
         <div className="prop-err">
           {err}
+          {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}
+          {撞上我名下 && 要提交的.kind === "add_lead" && (
+            <div className="prop-err-act">
+              <Space size={8} wrap>
+                <Button size="small" type="primary" data-testid="prop-attach-mine" onClick={() => void 提交(撞上我名下.id)}>记到这位客户上</Button>
+                <span className="prop-err-note">卡上的项目和首条沟通记到这位客户上，不新建客户；联系人和号码不带过去</span>
+              </Space>
+            </div>
+          )}
+          {公海号 && (
+            <div className="prop-err-act">
+              <DedupeClaimKey 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={() => router.refresh()} />
+            </div>
+          )}
+          {同事号 && (
+            <div className="prop-err-act">
+              <RepeatInquiryKey 类型={同事号.类型} 值={同事号.值} 负责人名={同事号.负责人名} 交销售={!!同事号.交销售} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 建了={() => router.refresh()} />
+            </div>
+          )}
           {回收站号 && (
             <div style={{ marginTop: 6 }}>
               <RescueKey
@@ -585,9 +941,18 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         </div>
       )}
 
+      {批 ? (
+        /* 清单里：确认 / 忽略在清单底部，这里只留提示 */
+        (卡不可撤 || 提示) && (
+          <div className="prop-foot">
+            {卡不可撤 && <span className="prop-err prop-err-inline">此操作不可撤销{draft.kind === "customer_delete" ? "（删后进回收站，30 天内可恢复）" : ""}</span>}
+            {提示 && <span className="prop-note">{提示}</span>}
+          </div>
+        )
+      ) : (
       <div className="prop-foot">
-        <button type="button" className="prop-ok" onClick={confirm} disabled={!能确认}>
-          <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : "确认"}
+        <button type="button" className="prop-ok" onClick={confirm} disabled={!能确认} title={后果}>
+          <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
         {逐项 && (
           <button
@@ -602,16 +967,64 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
         <button type="button" className="prop-no" onClick={() => setState("denied")} disabled={state === "saving"}>
           <CloseOutlined /> 忽略
         </button>
-        {是项目卡(draft.kind) && 不可撤销(draft.kind) && (
+        {卡不可撤 && (
           <span className="prop-err" style={{ margin: 0 }}>
             此操作不可撤销{draft.kind === "customer_delete" ? "（删后进回收站，30 天内可恢复）" : ""}
           </span>
         )}
-        <span className="prop-note">
-          {停用卡 ? "这张卡不能确认" : 勾了.length === 0 ? "一项都没选" : missing.length ? `还差${missing.join("、")}` : <Shortcut>确认前不会写入任何数据 · ⌘↵</Shortcut>}
-        </span>
+        {/* 后果整句写在屏上（不只放悬停）：⌘↵ 之前人就看得见 */}
+        {后果 && <span className="prop-consequence" title={自动分整句(1)}>{自动分整句(1)}</span>}
+        <span className="prop-note">{提示 || <Shortcut>确认前不会写入任何数据 · ⌘↵</Shortcut>}</span>
       </div>
+      )}
     </motion.div>
+  );
+}
+
+/**
+ * 企业版新线索卡的联系方式（11-17）：老卡的电话 / 微信 / 邮箱 / WhatsApp 几格并成「类型 + 号码」几行（电话当手机），
+ * 老格清掉（不然确认时 buildProposal 又把它们并回来，人删掉的行会复活）；那几格的「待确认」并成一个。一行都没有给一行空的手机
+ */
+function 企卡号码(p: Proposal): Partial<Extract<Proposal, { kind: "add_lead" }>> {
+  if (p.kind !== "add_lead") return {};
+  const 行们 = 线索号码行(p);
+  const 老格 = new Set<线索待确认格>(["phone", "wechat", "email", "whatsapp"]);
+  const 待 = p.待确认 ? [...new Set(p.待确认.map((k) => (老格.has(k) ? "联系方式" as const : k)))] : undefined;
+  return {
+    联系方式: 行们.length ? 行们 : [{ kind: 线索号码种类[0].kind, value: "" }],
+    phone: "", wechat: undefined, email: undefined, whatsapp: undefined,
+    待确认: 待?.length ? 待 : undefined,
+  };
+}
+
+/** 联系方式几行：类型下拉（号码类型字典默认八项，顺序同取值表）+ 号码；至少一行，最多 线索号码上限 行（同联系人表单） */
+function 联系方式格({ 行们, 改 }: { 行们: 线索联系方式[]; 改: (行们: 线索联系方式[]) => void }) {
+  const 显示 = 行们.length ? 行们 : [{ kind: 线索号码种类[0].kind, value: "" }];
+  const 换 = (i: number, 补: Partial<线索联系方式>) => 改(显示.map((x, j) => (j === i ? { ...x, ...补 } : x)));
+  return (
+    <div className="prop-nums" data-testid="lead-numbers">
+      {显示.map((行, i) => (
+        <div className="prop-num" key={i}>
+          <Select
+            size="small"
+            className="prop-num-kind"
+            aria-label="号码类型"
+            value={行.kind}
+            options={线索号码种类.map((k) => ({ value: k.kind, label: k.名 }))}
+            onChange={(v: string) => 换(i, { kind: v })}
+          />
+          <Input size="small" className="prop-num-val" aria-label="号码" placeholder="号码或账号" maxLength={号码上限} value={行.value} onChange={(e) => 换(i, { value: e.target.value })} />
+          {显示.length > 1 && (
+            <Button size="small" type="text" icon={<MinusCircleOutlined />} aria-label="去掉这一行" onClick={() => 改(显示.filter((_, j) => j !== i))} />
+          )}
+        </div>
+      ))}
+      {显示.length < 线索号码上限 && (
+        <Button size="small" type="link" className="prop-num-add" icon={<PlusOutlined />} onClick={() => 改([...显示, { kind: 线索号码种类[0].kind, value: "" }])}>
+          加一个联系方式
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -621,6 +1034,22 @@ export default function ProposalCard({ proposal, 记号 }: { proposal: Proposal;
  * 有「现在是什么」就写成「现在 → 改成」——不写的话，卡片上一行「跟进状态：已签约」
  * 人无从判断这是在改还是本来就是。逐项勾选时前面还有一个勾。
  */
+/**
+ * 对话里带的一张截图的缩略图：本机原件，不经服务器。地址在挂上时建、卸下时收（ref 的清理函数，React 19），不留在内存里。
+ * 原件只在这台电脑上，next/image 的优化用不上
+ */
+function ShotThumb({ f }: { f: File }) {
+  // 同一个原件只建一次地址：ref 回调跟着 f 走，卡片别的格重画时不重建、不闪
+  const 挂 = useCallback((el: HTMLImageElement | null) => {
+    if (!el || typeof URL.createObjectURL !== "function") return;
+    const 址 = URL.createObjectURL(f);
+    el.src = 址;
+    return () => URL.revokeObjectURL(址);
+  }, [f]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="prop-shot" alt={f.name} title={f.name} ref={挂} />;
+}
+
 function Field({
   label, children, block, 现值, 勾, 待,
 }: {
@@ -657,14 +1086,15 @@ function 现值文本(p: Proposal, field: string, b: BusinessConfig): string | u
 
 /** 确认之后「查看」去哪：新线索去建成的项目，项目类卡去那个项目，删客户回客户列表 */
 function 查看去处(p: Proposal, 落印: 落印回执 | null): string {
-  if (p.kind === "add_lead") return 落印?.项目 ? `/projects/${落印.项目}` : "/leads";
+  // 去项目的：服务端确认时算好的最终地址（落印.直达，跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白），没有的照旧给项目页
+  if (p.kind === "add_lead") return 落印?.项目 ? 落印.直达?.[落印.项目] ?? `/projects/${落印.项目}` : "/leads";
   if (p.kind === "update_channel") return "/channels";
   if (p.kind === "customer_delete") return "/customers";
   if (p.kind === "contact_update") return p.customerId ? `/customers/${p.customerId}` : "/customers";
   if (是项目卡(p.kind)) {
     const q = p as 项目卡;
     const id = 落印?.项目 || q.projectId || (q.kind === "project_node" || q.kind === "project_followup" || q.kind === "lead_verify" || q.kind === "payment_add" ? q.targetId : "");
-    return id ? `/projects/${id}` : "/projects";
+    return id ? 落印?.直达?.[id] ?? `/projects/${id}` : "/projects";
   }
   return `/customers/${p.customerId}`;
 }

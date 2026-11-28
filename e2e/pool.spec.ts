@@ -15,6 +15,11 @@ const 李四 = { 用户名: "lisi", 密码: "admin123" };
 const 客户名 = "公海测试客户";
 /** multiuser 的 E 组会停用李四且不恢复（duplicate.spec 里也记着）：这里先启用，结束时还原成原样，不改别人的前提 */
 let 原在职: { email: string; active: boolean }[] = [];
+/**
+ * 表格里这位客户那一行：只认数据行（.ant-table-row）。搜不到时客户页 / 公海页的空态句写「没有对得上「词」的客户」
+ * （设计语言 L-B D21），那句摆在表格占位行里，占位行也是 role=row、名字里带关键词，光按名字找会把它算成一行
+ */
+const 表行 = (page: Page, 名: string) => page.getByRole("row", { name: new RegExp(名) }).and(page.locator(".ant-table-row"));
 
 async function 登录(page: Page, who: { 用户名: string; 密码: string }) {
   for (let i = 0; i < 3; i++) {
@@ -46,7 +51,8 @@ test.beforeAll(async () => {
     原在职 = await db.user.findMany({ where: { email: { in: ["zhangsan", "lisi"] } }, select: { email: true, active: true } });
     await db.user.updateMany({ where: { email: { in: ["zhangsan", "lisi"] } }, data: { active: true } });
     const 张 = await db.user.findUniqueOrThrow({ where: { email: "zhangsan" } });
-    await db.customer.create({ data: { name: 客户名, phone: "13755550061", salesOwnerId: 张.id } });
+    // 企业版客户没有电话（E-260）：号记在主要联系人上（退回公海查联系方式按联系人的号判）
+    await db.customer.create({ data: { name: 客户名, phone: "", salesOwnerId: 张.id, contacts: { create: { name: "", phone: "13755550061", isPrimary: true } } } });
   } finally {
     await db.$disconnect();
   }
@@ -63,18 +69,20 @@ test("放进公海 → 别人在 /pool 里领走；原负责人领不回；记�
   const 张 = await 一个人(browser, 张三);
   // 张三：搜到这一位，勾上，批量「放进公海」
   await 张.page.goto(`/customers?keyword=${encodeURIComponent(客户名)}`);
-  const 行 = 张.page.getByRole("row", { name: new RegExp(客户名) });
+  const 行 = 表行(张.page, 客户名);
   await expect(行).toBeVisible();
   await 行.getByRole("checkbox").check();
   // 企业版批量条按钮 11-12 起叫「退回公海」（D3）
   await 张.page.getByRole("button", { name: 企业版 ? "退回公海" : "放回公海" }).click();
   // 放回前确认一次（交互规则 B）；企业版要先选退回原因（U-客户-04 + M-公海-09），选了才能点
   const 确认框 = 张.page.getByRole("dialog");
-  const 原因 = 确认框.getByRole("combobox", { name: "退回原因" });
+  // 11-15 起退回原因是字典常用项的小块（P-界面-42，role=radiogroup / radio），点一下就选；没选确认键点不了
+  const 原因 = 确认框.getByRole("radiogroup", { name: "退回原因" });
   // 确认框要等退回原因字典取回来才弹，不能拿 count() 当场判（CI 慢时还没弹出来就判成没有）
   if (企业版) {
-    await 原因.click();
-    await 张.page.locator(".ant-select-item-option", { hasText: "超时未跟进" }).click();
+    await expect(确认框.getByRole("button", { name: "退回公海" })).toBeDisabled();
+    await 原因.getByRole("radio", { name: "超时未跟进" }).click();
+    await expect(原因.getByRole("radio", { name: "超时未跟进" })).toHaveAttribute("aria-checked", "true");
   }
   // 企业版确认框也叫「退回公海」（11-12 D3）
   await 确认框.getByRole("button", { name: 企业版 ? "退回公海" : "放回公海" }).click();
@@ -86,7 +94,7 @@ test("放进公海 → 别人在 /pool 里领走；原负责人领不回；记�
   await expect(张.page.getByRole("button", { name: /公海里有 1 位匹配/ })).toHaveCount(0);
   await 张.page.goto(`/pool?keyword=${encodeURIComponent(客户名)}`);
   await 张.page.waitForSelector(".list");
-  await expect(张.page.getByRole("row", { name: new RegExp(客户名) })).toHaveCount(0);
+  await expect(表行(张.page, 客户名)).toHaveCount(0);
   // 老链接 ?pool=1 转去 /pool
   await 张.page.goto(`/customers?pool=1&keyword=${encodeURIComponent(客户名)}`);
   await expect(张.page).toHaveURL(/\/pool\?keyword=/);
@@ -97,13 +105,18 @@ test("放进公海 → 别人在 /pool 里领走；原负责人领不回；记�
   // 李四：客户页里没有它，公海页里有
   await page.goto(`/customers?keyword=${encodeURIComponent(客户名)}`);
   await page.waitForSelector(".list");
-  await expect(page.getByRole("row", { name: new RegExp(客户名) })).toHaveCount(0);
+  await expect(表行(page, 客户名)).toHaveCount(0);
   await page.goto(`/pool?keyword=${encodeURIComponent(客户名)}`);
-  const 公海行 = page.getByRole("row", { name: new RegExp(客户名) });
+  const 公海行 = 表行(page, 客户名);
   await 公海行.getByRole("button", { name: `领取 ${客户名}` }).click();
+  // 11-15 起领取先原地确认（写明「以后退回公海就不能再领回」），点「确认领取」才领；
+  // 设计语言 G-A（11-22）确认条挪到这一行下面整行宽（K4：不被钉住的操作列盖），是单独一条「确认领取 客户名」
+  const 确认条 = page.getByRole("group", { name: `确认领取 ${客户名}` });
+  await expect(确认条).toContainText("以后退回公海就不能再领回");
+  await 确认条.getByRole("button", { name: "确认领取" }).click();
   await expect(page.getByText(`已领取「${客户名}」`)).toBeVisible();
   // 领走了：公海里没有它了
-  await expect(page.getByRole("row", { name: new RegExp(客户名) })).toHaveCount(0);
+  await expect(表行(page, 客户名)).toHaveCount(0);
   const db = 连库();
   try {
     const c = await db.customer.findFirstOrThrow({ where: { name: 客户名 }, include: { salesOwner: true, pool: true } });

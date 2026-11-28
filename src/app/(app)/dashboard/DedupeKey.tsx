@@ -7,11 +7,18 @@
  */
 import { useImperativeHandle, useState } from "react";
 import Link from "next/link";
-import { Alert, App, Button, Input, Popover, Select, Space } from "antd";
+import { LinkPending } from "@/components/NavProgress";
+import { Alert, Button, Input, Popover, Select, Space, type PopoverProps } from "antd";
 import { FileSearchOutlined } from "@ant-design/icons";
 import { 查号码, type 查号码结果 } from "../customers/number-actions";
 import RescueKey from "../customers/RescueKey";
-import { 向导能选类型, 号码类型叫法, type 号码类型 } from "@/lib/enterprise/contact-format";
+import DedupeClaimKey from "../customers/DedupeClaimKey";
+import RepeatInquiryKey from "../customers/RepeatInquiryKey";
+import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
+import { 动作出错话 } from "@/lib/stale-deploy";
+
+/** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
+const 挪进屏 = { adjustX: 1, adjustY: 1, shiftX: true } as Exclude<PopoverProps["autoAdjustOverflow"], boolean | undefined>;
 
 /** 不跟着「正在回答」变灰：查号码不碰这一轮对话，边等回答边查是常事 */
 export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
@@ -20,7 +27,6 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
   藏键?: boolean;
   开?: React.Ref<{ 打开: () => void }>;
 }) {
-  const { message } = App.useApp();
   const [开, set开] = useState(false);
   const [类型, set类型] = useState<号码类型>("手机号");
   const [号, set号] = useState("");
@@ -35,8 +41,9 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
     set查中(true);
     try {
       set结果(await 查号码(类型, 值));
-    } catch {
-      message.error("查重没查成，请稍后再试");
+    } catch (出错) {
+      // g.save：没查成就写在框里结果那一格，不弹顶部提示
+      set结果({ ok: false, 状态: "没查成", 提示: 动作出错话(出错, "查重没查成，请稍后再试") });
     } finally {
       set查中(false);
     }
@@ -76,11 +83,18 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
             type="error"
             showIcon
             title={结果.提示}
-            description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} /> : 结果.撞?.id || 结果.归属地 ? (
+            description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
+              // 市场成员撞上公海（F-016）：就地领取并记沟通，领了自动分给销售
+              : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}<DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} /></>
+              : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null ? (
               <span>
-                {结果.撞?.id && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}</Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · 在 {结果.撞.salesOwnerName} 名下</>}
-                {结果.撞?.id && 结果.归属地 ? " · " : ""}
+                {结果.撞?.id && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}<LinkPending /></Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · 在 {结果.撞.salesOwnerName} 名下</>}
+                {/* 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数；看不到的同事客户也给这一句） */}
+                {结果.在推个数 != null && <>{结果.撞?.id ? " · " : ""}{查重提示.在推个数(结果.在推个数)}</>}
+                {(结果.撞?.id || 结果.在推个数 != null) && 结果.归属地 ? " · " : ""}
                 {结果.归属地 ? `归属地：${结果.归属地}` : ""}
+                {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下的客户，在负责人名下新建线索 */}
+                {结果.出口C && <span className="home-dedupe-act"><RepeatInquiryKey 类型={类型} 值={结果.值} 负责人名={结果.出口C.负责人名} 交销售={!!结果.出口C.交销售} /></span>}
               </span>
             ) : undefined}
           />
@@ -90,7 +104,8 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
   );
 
   return (
-    <Popover content={框} trigger="click" placement="topLeft" open={开} onOpenChange={set开}>
+    // 手机宽（11-22 实操 390 宽右边伸出视口约 26px）：放不下就整块往左挪进屏（shiftX），外框右边留一点页边见 globals.css .home-dedupe-pop
+    <Popover content={框} trigger="click" placement="topLeft" open={开} onOpenChange={set开} autoAdjustOverflow={挪进屏} classNames={{ root: "home-dedupe-pop" }}>
       {藏键 ? <span className="cli-anchor" aria-hidden="true" /> : <button
         type="button"
         className={`cli-tool${宽 ? " cli-tool-t" : ""}${开 ? " cli-tool-on" : ""}`}

@@ -44,7 +44,7 @@ async function 套预设(page: Page, 名: string) {
   const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
   await 面板.getByRole("button", { name: 名, exact: true }).click();
   await 面板.locator(".biz-preset-todo").getByRole("button", { name: /保\s*存/ }).click();
-  await expect(page.getByText("已保存，全站措辞已更新")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 
 async function 收拾() {
@@ -191,7 +191,10 @@ test("端到端：计划页点完成 → 小框记一笔（WhatsApp、7 天后�
   await expect(框).toBeVisible();
   await expect(框.locator(".done-plan-row", { hasText: "方式" }).first()).toContainText("WhatsApp");
   const 保存 = page.getByRole("button", { name: "保存并完成" });
-  await expect(保存).toBeDisabled();
+  // 设计语言 E1（D03）：保存一直能点，空着点在「一句话」下面报红
+  await expect(保存).toBeEnabled();
+  await 保存.click();
+  await expect(框.locator(".fm-err")).toHaveText("请写一句这次聊了什么");
   await 框.getByLabel("这次聊了什么").fill("新报价发了，客户说周五回复");
   await expect(框).toContainText("会排一条");
   await 保存.click();
@@ -254,8 +257,9 @@ test("端到端：记录页「保存并完成」后点提示里的「撤销」�
   await 框.getByLabel("这次聊了什么").fill("点错了的一笔");
   await page.getByRole("button", { name: "保存并完成" }).click();
   await expect(page.getByText(/已记一笔，「接着跟进：新报价发了」完成；下次/)).toBeVisible();
-  await page.getByRole("button", { name: "撤销" }).click();
-  await expect(page.getByText("「接着跟进：新报价发了」已改回未完成，刚记的那笔已删掉")).toBeVisible();
+  // 底部撤销条（原型 g.undo）：撤成了条上写「已撤销」
+  await page.locator(".undo-bar").getByRole("button", { name: "撤销" }).click();
+  await expect(page.locator(".undo-bar")).toContainText("已撤销");
   const db2 = 连库();
   try {
     expect((await db2.followPlan.findUniqueOrThrow({ where: { id: 原计划 } })).done).toBe(false);

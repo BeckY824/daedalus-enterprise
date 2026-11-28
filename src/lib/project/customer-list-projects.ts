@@ -1,12 +1,14 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
-import { 能看项目, 能看全部, 只看的人, 没设业务角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 本套位置, 节点序号 } from "./nodes";
-import { 企业版字典, 字典of } from "./stage-dict";
+import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
+import { 后售项目们 } from "./after-sale";
 import { 阶段进程条件 } from "./list";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
+import { 企业版 } from "@/lib/enterprise/switch";
 
 /** 页签、列表「当前节点」上写的节点：有结局写结局，异常写「异常 · 节点」（同客户详情项目区页签） */
 export const 节点字 = (p: { node: string; result: string | null }) => (p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node);
@@ -25,8 +27,9 @@ async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
   const 行 = await prisma.project.findMany({
     where: { AND: [where, { pooledAt: null }] },
     orderBy: { updatedAt: "desc" },
+    // 能看项目 要的列同一份（权限项目列，含待分配本线放开那几格，P-转-42）；组员只带我自己那一条
     select: {
-      id: true, customerId: true, phase: true, node: true, result: true, pooledAt: true, ownerId: true, creatorId: true, bizLine: true, updatedAt: true,
+      id: true, customerId: true, node: true, updatedAt: true, ...权限项目列,
       members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
@@ -62,10 +65,13 @@ export async function 客户项目概况们(me: 谁, customerIds: readonly strin
     else 按客户.set(p.customerId, [p]);
   }
   const 结果: Record<string, 客户项目概况> = {};
+  const 选中 = new Map([...按客户].map(([cid, ps]) => [cid, 最近有动静的(ps)]));
+  // 后售培育（P-界面-63）：这一页选中的项目一次判完（后售项目们，看客户名下全部项目，不受我能看的限）
+  const 后售们 = await 后售项目们([...选中.values()].filter((d): d is NonNullable<typeof d> => !!d));
   for (const [cid, ps] of 按客户) {
-    const d = 最近有动静的(ps);
+    const d = 选中.get(cid);
     const 位 = d ? 本套位置({ phase: d.phase, node: d.node, result: d.result }, 企业版字典) : null;
-    结果[cid] = { 项目数: ps.length, 当前节点: 位 ? 节点字(位) : null, 当前阶段: 位?.phase ?? null };
+    结果[cid] = { 项目数: ps.length, 当前节点: 位 ? 节点字({ ...位, node: 显示节点名(位.node, 后售们.has(d!.id), 企业版字典) }) : null, 当前阶段: 位?.phase ?? null };
   }
   return 结果;
 }
@@ -95,7 +101,7 @@ export async function 阶段筛选太多(me: 谁, sp: { phase?: string; node?: s
 
 const 阶段客户 = cache(async (id: string, role: string, phase: string, node: string): Promise<Prisma.CustomerWhereInput | null | typeof 阶段命中太多> => {
   const me: 谁 = { id, role: role || null };
-  const 阶进 = 阶段进程条件({ phase, node }, 字典of(true));
+  const 阶进 = await 阶段进程条件({ phase, node }, 字典of(true));
   if (!阶进.where.length) return null;
   // 看全部的（系统管理员、不按线的管理员只读；能看项目 里同一个顺序先排掉只看某人、没设角色）：不用逐个判可见，
   // 关联条件在库里一句筛完、不读进内存，也不点名（关联条件不过限定层，只靠它自己这几条：不在公海、没删、阶段 / 进程）
@@ -109,3 +115,69 @@ const 阶段客户 = cache(async (id: string, role: string, phase: string, node:
   // 小 in 拼成一个 OR（search-keyword.ts 客户id集合）：命中上千位客户时 Prisma 不会把这句拆成几条查，翻页、导出的全局排序和总数照旧在一句里算
   return 客户id集合(ids);
 });
+
+/** 裸 SQL 回来的时刻格：按列声明一般已是 Date；没认出类型时是毫秒数，超出 32 位的 SQLite 整数回来是 bigint */
+export type 裸时刻 = Date | number | bigint | string | null;
+/**
+ * 裸时刻转回 Date（能看项目 只问有没有，空还是空）。bigint 先转成数：new Date(bigint) 会直接抛 TypeError，
+ * 整份行也不能直接 JSON.stringify（bigint 不认）——所以候选行只在这里转、不往外交
+ */
+export const 成时刻 = (v: 裸时刻): Date | null => (v == null ? null : v instanceof Date ? v : new Date(typeof v === "bigint" ? Number(v) : v));
+
+/** 项目名另比：候选先取这么多行；超了（宽词）看全部的改用子查询、别的人再取全。测试里可以调小（设项目名候选先取） */
+let 候选先取 = 2000;
+export function 设项目名候选先取(n: number) { 候选先取 = n; }
+
+/**
+ * 客户列表搜索也比项目名（员工反馈第 2 批 2F，11-17）：给 客户关键词SQL 的「另比」，每个词一段 c.id IN (…)。
+ * 只算**我能看的、不在公海的项目**（同「项目数」「当前节点」两列和阶段 / 进程筛选，我能看的项目们 = 限定层 ∧ 能看项目）：看不到的项目叫什么名字，搜不出来、也试不出来；
+ * 客户本身照旧经列表的可见范围（快路径的范围 SQL、老路的限定层），看不到的客户不会因为项目名对上就出来。
+ * 量（8.6 万客户 + 8.6 万项目的一次性库）：项目表没有名字索引（库侧不动，3H），每个词多一遍项目名 GLOB（约 15 ms）；Prisma 按 id 取几百行也要二三十 ms，所以：
+ *   一句裸 SQL 取候选（名字对上、没删、不在公海，连带 能看项目 要的几列；一个都没中就不问我是谁）；
+ *   看全部的直接用候选的客户（宽词改成子查询，不把上万行搬进内存）；
+ *   别的人先在内存里按 能看项目 筛，剩下的再经限定层核一遍（同 我能看的项目们）——核的只是自己能看的那几个。
+ * 只有企业版有项目；别的版本返回 undefined（不另比）。取我：给了 userId（AI 助手经 MCP）按那个人，不给 = 当前登录的人
+ */
+export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词 | undefined {
+  if (!企业版()) return undefined;
+  let 我: Promise<谁 | null> | undefined;
+  // 能看项目 要的列照 权限项目列 拼（含待分配本线放开那几格，P-转-42），不另写一份。
+  // 这里把字段名直接当列名用：权限项目列 只能放 schema 里没有 @map 的字段（有 @map 的库里列名和字段名不同，裸 SQL 会报找不到列）；
+  // 将来给其中哪个字段加 @map，这句要改成按库里列名写（tests/ent-await-assign-open-detail.test.ts 核着 schema）
+  const 候选SQL = `SELECT p.id, p."customerId", ${Object.keys(权限项目列).map((k) => `p."${k}"`).join(", ")} FROM "Project" p WHERE p.name GLOB ? AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL`;
+  type 候选行 = {
+    id: string; customerId: string; ownerId: string; creatorId: string | null; bizLine: string | null; phase: string | null; result: string | null;
+    pooledAt: 裸时刻; awaitAssignAt: 裸时刻; scheduledAssignAt: 裸时刻; deletedAt: 裸时刻;
+  };
+  // 一个参数带整份名单（json_each），不受绑定参数个数上限管，也能进只读通道
+  const 名单 = (ids: readonly string[]) => ({ sql: `c.id IN (SELECT value FROM json_each(?))`, values: [JSON.stringify([...new Set(ids)])] });
+  return async (词) => {
+    const 名 = 包含模式(词, true);
+    let 候选 = await prisma.$queryRawUnsafe<候选行[]>(`${候选SQL} LIMIT ${候选先取 + 1}`, 名);
+    if (!候选.length) return null;
+    const me = await (我 ??= 取我());
+    if (!me) return null;
+    const org = await 权限组织();
+    if (org && !只看的人(org, me.id) && !没设业务角色(org, me.id) && 能看全部(me, org)) {
+      // 看全部的（同 阶段客户）：不用逐个判可见
+      if (候选.length <= 候选先取) return 名单(候选.map((p) => p.customerId));
+      return { sql: `c.id IN (SELECT p."customerId" FROM "Project" p WHERE p.name GLOB ? AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL)`, values: [名] };
+    }
+    if (候选.length > 候选先取) 候选 = await prisma.$queryRawUnsafe<候选行[]>(候选SQL, 名);
+    const 加入了 = new Set((await prisma.$queryRawUnsafe<{ projectId: string }[]>(
+      `SELECT m."projectId" FROM "ProjectMember" m WHERE m."userId" = ? AND m."inviteStatus" = 'JOINED'`, me.id,
+    )).map((m) => m.projectId));
+    const 能看 = 候选.filter((p) => 能看项目(me, {
+      ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
+      已加入: 加入了.has(p.id) ? [me.id] : [],
+    }, org));
+    if (!能看.length) return null;
+    // 再经限定层核一遍（同 我能看的项目们）：只核内存里筛剩下的那几个。
+    // 500 个一批（32C）：受限身份的范围层带否定条件，Prisma 拆不了过 999 个参数的 IN，宽词（如搜「1」）一句带全会报 P2029、整页打不开（同 carry-over-db 带走公海项目）
+    const 核过: { customerId: string }[] = [];
+    for (let i = 0; i < 能看.length; i += 500) {
+      核过.push(...(await prisma.project.findMany({ where: { id: { in: 能看.slice(i, i + 500).map((p) => p.id) }, pooledAt: null }, select: { customerId: true } })));
+    }
+    return 核过.length ? 名单(核过.map((p) => p.customerId)) : null;
+  };
+}

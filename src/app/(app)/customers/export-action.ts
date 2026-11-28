@@ -11,12 +11,43 @@ import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 视图外部拒, 视图外部拦 } from "@/lib/enterprise/view-as";
 import { recordAudit } from "@/lib/audit";
+import { 全称或显名 } from "@/lib/enterprise/customer-title";
+import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;
 const 跟进上限 = 50_000;
+
+/**
+  主联系人另查、每段 500 位（11-25 3703 实操：总管理导 1.5 万 / 1.95 万位客户失败）。
+  Prisma 6.16 + SQLite 实测：第二层关系（contacts 下面的 contactMethods）带 orderBy、且第一层（客户）一句里超过 999 行时，
+  引擎拆 IN 批查询引擎 panic（record.rs:69 no entry found for key），整句失败、导出报「导出失败，请重试」。
+  客户每批 1000 + 1 条、跟进每批 2500 条（涉及 1600 多位客户）都过了这条线；630 位的小范围不过线所以正常。
+  所以导出的主查询不带 contacts，取回来按客户 id 每段 500 位、照 主联系人号码选 原样另查一次再拼回去；拼出来的行和原来一字不差（列、打码、指纹都不变）。
+  每段 500 安全的前提是 主联系人号码选 的 contacts 带 take: 1（每位只取一位联系人，contactMethods 的父记录也不过 500）：
+  以后去掉这个 take、或把每段加大过 999，会再踩到这条线。
+  每段各包一次 按主键取没删的：顶层「id in 段」不并 deletedAt IS NULL，走主键、不走 Customer_deletedAt_idx（见那个函数的注释）
+*/
+const 联系人每段 = 500;
+type 主联系人行 = Prisma.CustomerGetPayload<{ select: { contacts: typeof 主联系人号码选 } }>["contacts"];
+const { contacts: _主联系人, ...客户行不带联系人 } = 客户行字段;
+async function 主联系人们(ids: readonly string[]): Promise<Map<string, 主联系人行>> {
+  const 出 = new Map<string, 主联系人行>();
+  const 去重 = [...new Set(ids)];
+  for (let i = 0; i < 去重.length; i += 联系人每段) {
+    const 段 = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 去重.slice(i, i + 联系人每段) } }, select: { id: true, deletedAt: true, contacts: 主联系人号码选 } }));
+    for (const r of 段) 出.set(r.id, r.contacts);
+  }
+  return 出;
+}
+/** 不带 contacts 取回来的客户行，补上主联系人（没取到的当没有联系人，同原来的空数组） */
+async function 补主联系人<T extends { id: string }>(rows: readonly T[]): Promise<(T & { contacts: 主联系人行 })[]> {
+  const 联系人 = await 主联系人们(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, contacts: 联系人.get(r.id) ?? [] }));
+}
 
 /**
   导出留痕（11-03）：谁、什么时候、导了哪张表、多少行、按什么筛的。日志平时只记写操作，
@@ -36,10 +67,10 @@ export async function 导出客户(条件: 客户条件): Promise<
   if (拒) return 拒;
   const where = await 客户筛选条件(条件);
   const [全部, 号] = await Promise.all([
-    prisma.customer.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 导出上限 + 1, select: { ...客户行字段, createdAt: true } }),
+    prisma.customer.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 导出上限 + 1, select: { ...客户行不带联系人, createdAt: true } }),
     号码脱敏器(),
   ]);
-  const rows = 全部.slice(0, 导出上限);
+  const rows = await 补主联系人(全部.slice(0, 导出上限));
   /*
     这些客户的跟进记录（2026-10-05 外贸客户建议），一起放进同一个 Excel 的第二张表。
     按客户在列表里的顺序、每位里按时间先后排：在 Excel 里往下读就是一位一位的往来经过
@@ -70,8 +101,10 @@ export async function 导出客户(条件: 客户条件): Promise<
     .filter((f) => 人.has(f.customerId))
     .sort((a, b) => (顺序.get(a.customerId) ?? 0) - (顺序.get(b.customerId) ?? 0) || a.occurredAt.getTime() - b.occurredAt.getTime())
     .map((f) => ({
-      customerName: 人.get(f.customerId)?.name ?? "",
-      phone: 号(人.get(f.customerId)?.phone ?? ""),
+      // 客户名称选填（11-19）：导出文件里的客户名用全称或显名（有全称写全称，空着兜简称 → 客户编号，认得出是哪位；客户表的全称列照原样留空）
+      customerName: 人.has(f.customerId) ? 全称或显名(人.get(f.customerId)!) : "",
+      // 企业版客户没有电话（E-260）：取主联系人的第一个号（同客户表「联系电话」）
+      phone: 号(人.has(f.customerId) ? 客户电话(人.get(f.customerId)!) : ""),
       occurredAt: f.occurredAt.toISOString(),
       type: f.type,
       method: f.method,
@@ -79,6 +112,7 @@ export async function 导出客户(条件: 客户条件): Promise<
       content: f.content,
       status: f.status,
       ownerName: f.owner.name,
+      customerNo: 人.get(f.customerId)?.customerNo ?? null,
     }));
   const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
   await 记导出(条件, rows.length, 跟进.length);
@@ -111,40 +145,116 @@ async function 要能导出() {
 */
 const 截止前有 = (截止: Date) => ({ OR: [{ createdAt: { lte: 截止 } }, { updatedAt: { lte: 截止 } }] });
 
+/**
+  完整导出的重活（11-14 体验优化，正式服务器只有一个共享核）：
+  - 小批：客户每批 1000、跟进每批 2500（原来 5000 / 10000）。一批读库、整理、回包是一整段同步活，批越大卡主线程越久；
+    8.6 万库拷贝实测（1.87 万客户 + 4.5 万跟进）主线程最长一次阻塞 ~110 ms → ~26 ms，总耗时持平（13.0 s / 13.3 s），来回多 29 趟。
+    每批照旧一句读库：拆成小段读实测更慢（每段都把客户筛选条件重算一遍，13 s → 33 s）
+  - 读回来以后整理行、算指纹按 1000 行一段，段与段之间、批与批之间让出事件循环（setImmediate）
+  - 同一进程同一时刻只跑一份导出的读库（开始时数数、分批读、整表复核），别的导出在服务端排队等，前端照旧显示「正在导出…」，普通页面不排这个队
+  保证不变：每批照旧整批算指纹，复核（校验完整导出）照旧整表重读、逐批比指纹和条数（改过、删过、旁表变了、权限范围变了都靠它拦）。
+  指纹算法不变：逐行 JSON 用逗号拼、首尾方括号，正是 JSON.stringify(整批) 的原样字节，分段喂给 sha256 结果相同
+*/
+const 导出队 = globalThis as unknown as { __完整导出队尾?: Promise<void>; __完整导出排队上限毫秒?: number };
+/**
+  排队最多等 60 秒：前端每一趟等 120 秒就报超时，排 60 秒 + 自己这趟的活还在 120 秒内。
+  等过上限（含前端已取消、已超时还挂在队里的那份）：不读库、不查权限、不记导出，报「导出繁忙，请稍后再试」；
+  自己这一格接在前一个后面放掉，后面排的照旧按顺序轮到，链不会断在一个永远不放行的格子上。
+  轮到以后、真正读库之前再查一次「要能导出」：排队期间权限被收回、账号被停用的，不读库（进队前那次照旧留着，快速拒绝）
+*/
+const 导出繁忙 = "导出繁忙，请稍后再试";
+async function 排队导出<T>(活: () => Promise<T>): Promise<T> {
+  const 上限 = 导出队.__完整导出排队上限毫秒 ?? 60_000; // 只有测试改它
+  const 前一个 = 导出队.__完整导出队尾 ?? Promise.resolve();
+  let 放行!: () => void;
+  导出队.__完整导出队尾 = new Promise<void>((r) => { 放行 = r; });
+  const 起 = Date.now();
+  let 计时: ReturnType<typeof setTimeout> | undefined;
+  const 轮到 = await Promise.race([前一个.then(() => true), new Promise<false>((r) => { 计时 = setTimeout(() => r(false), 上限); })]);
+  clearTimeout(计时);
+  if (!轮到 || Date.now() - 起 > 上限) {
+    void 前一个.then(放行);
+    throw new Error(导出繁忙);
+  }
+  try {
+    await 要能导出();
+    return await 活();
+  } finally {
+    放行();
+  }
+}
+const 让一让 = () => new Promise<void>((r) => setImmediate(r));
+const 每段 = 1000;
+const 客户每批 = 1000;
+const 跟进每批 = 2500;
+
+/** 逐段映射、段间让一让：几千行的整理不一口气占住主线程 */
+async function 分段映射<T, R>(xs: readonly T[], 转: (x: T) => R): Promise<R[]> {
+  const 出: R[] = [];
+  for (let i = 0; i < xs.length; i += 每段) {
+    if (i) await 让一让();
+    for (const x of xs.slice(i, i + 每段)) 出.push(转(x));
+  }
+  return 出;
+}
+
+/** 等于 createHash("sha256").update(JSON.stringify(values)).digest("hex")，按段喂、段间让一让 */
+async function 分段指纹(values: readonly unknown[]): Promise<string> {
+  const h = createHash("sha256");
+  h.update("[");
+  for (let i = 0; i < values.length; i += 每段) {
+    if (i) { h.update(","); await 让一让(); }
+    h.update(values.slice(i, i + 每段).map((v) => JSON.stringify(v)).join(","));
+  }
+  h.update("]");
+  return h.digest("hex");
+}
+
 /** 完整导出按固定顺序分批读取，每批请求独立检查当前权限。 */
 export async function 开始完整导出(条件: 客户条件) {
   await 要能导出();
-  const 截止 = new Date();
-  const where = await 客户筛选条件(条件);
-  const [客户数, 跟进数] = await Promise.all([
-    prisma.customer.count({ where }),
-    prisma.followUp.count({ where: { customer: where, ...截止前有(截止) } }),
-  ]);
-  // 企业版渠道两层（P-渠道-01 附.5）：客户表来源拆主渠道、子渠道两列。企业版() 只在服务端读得到，随起点带给 worker
-  return { 截止: 截止.toISOString(), 客户数, 跟进数, 渠道两层: 企业版(), ...await 导出归属省略(where) };
+  return 排队导出(async () => {
+    const 截止 = new Date();
+    const where = await 客户筛选条件(条件);
+    const [客户数, 跟进数] = await Promise.all([
+      prisma.customer.count({ where }),
+      prisma.followUp.count({ where: { customer: where, ...截止前有(截止) } }),
+    ]);
+    // 企业版渠道两层（P-渠道-01 附.5）：客户表来源拆主渠道、子渠道两列。企业版() 只在服务端读得到，随起点带给 worker
+    return { 截止: 截止.toISOString(), 客户数, 跟进数, 渠道两层: 企业版(), ...await 导出归属省略(where) };
+  });
 }
 
 export async function 读取完整导出批次(条件: 客户条件, 截止文本: string, 类别: "客户" | "跟进", 游标?: string) {
   await 要能导出();
   const 截止 = new Date(截止文本);
   if (!Number.isFinite(截止.getTime()) || 截止 > new Date() || (类别 !== "客户" && 类别 !== "跟进") || (游标 !== undefined && (typeof 游标 !== "string" || 游标.length > 128))) throw new Error("导出参数无效，请重新导出");
+  return 排队导出(() => 读一批(条件, 截止, 类别, 游标));
+}
+
+/** 读一批（不排队、不查权限：调用方已排上队、查过权限） */
+async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | "跟进", 游标?: string) {
   const where = await 客户筛选条件(条件);
   const 号 = await 号码脱敏器();
   if (类别 === "客户") {
-    const all = await prisma.customer.findMany({ where: { AND: [where, ...(游标 ? [{ id: { gt: 游标 } }] : [])] }, orderBy: { id: "asc" }, take: 5001, select: 客户行字段 });
-    const rows = all.slice(0, 5000);
+    const all = await prisma.customer.findMany({ where: { AND: [where, ...(游标 ? [{ id: { gt: 游标 } }] : [])] }, orderBy: { id: "asc" }, take: 客户每批 + 1, select: 客户行不带联系人 });
+    const rows = await 补主联系人(all.slice(0, 客户每批));
     const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
-    const values = rows.map((r) => ({ ...成客户行(r, 号), 附件数: 附件.get(r.id) ?? null }));
-    return { 类别: "客户" as const, rows: values, 指纹: createHash("sha256").update(JSON.stringify(values)).digest("hex"), 游标: all.length > 5000 ? rows.at(-1)!.id : null };
+    await 让一让();
+    const values = await 分段映射(rows, (r) => ({ ...成客户行(r, 号), 附件数: 附件.get(r.id) ?? null }));
+    return { 类别: "客户" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 客户每批 ? rows.at(-1)!.id : null };
   }
   const all = await prisma.followUp.findMany({
     where: { customer: where, ...截止前有(截止), ...(游标 ? { id: { gt: 游标 } } : {}) },
-    orderBy: { id: "asc" }, take: 10001,
-    select: { id: true, customerId: true, customer: { select: { name: true, phone: true } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
+    orderBy: { id: "asc" }, take: 跟进每批 + 1,
+    select: { id: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, phone: true, customerNo: true } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
   });
-  const rows = all.slice(0, 10000);
-  const values = rows.map((f) => ({ id: f.id, customerId: f.customerId, customerName: f.customer.name, phone: 号(f.customer.phone), occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: f.title, content: f.content, status: f.status, ownerName: f.owner.name }));
-  return { 类别: "跟进" as const, rows: values, 指纹: createHash("sha256").update(JSON.stringify(values)).digest("hex"), 游标: all.length > 10000 ? rows.at(-1)!.id : null };
+  const 取到 = all.slice(0, 跟进每批);
+  const 联系人 = await 主联系人们(取到.map((f) => f.customerId));
+  const rows = 取到.map((f) => ({ ...f, customer: { ...f.customer, contacts: 联系人.get(f.customerId) ?? [] } }));
+  await 让一让();
+  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 全称或显名(f.customer), phone: 号(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: f.title, content: f.content, status: f.status, ownerName: f.owner.name }));
+  return { 类别: "跟进" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 跟进每批 ? rows.at(-1)!.id : null };
 }
 
 /** 导出期间发生相关写入/删除时不把分批结果冒充同一时刻的完整快照。 */
@@ -153,6 +263,14 @@ export async function 校验完整导出(条件: 客户条件, 起点: Awaited<R
   if (!起点 || typeof 起点.截止 !== "string" || !Number.isSafeInteger(起点.客户数) || 起点.客户数 < 0 || !Number.isSafeInteger(起点.跟进数) || 起点.跟进数 < 0 || !Array.isArray(指纹) || 指纹.some((x) => !x || (x.类别 !== "客户" && x.类别 !== "跟进") || !/^[a-f0-9]{64}$/.test(x.指纹))) throw new Error("导出参数无效，请重新导出");
   const 截止 = new Date(起点.截止);
   if (!Number.isFinite(截止.getTime()) || 截止 > new Date()) throw new Error("导出参数无效，请重新导出");
+  // 整表复核是最重的一步：排上队再做，批与批之间让一让（见 排队导出）
+  await 排队导出(() => 整表复核(条件, 起点, 指纹, 截止));
+  // 校验过了才记：中途失败、要重导的那次不算导出去了
+  await 记导出(条件, 起点.客户数, 起点.跟进数);
+  return { ok: true as const };
+}
+
+async function 整表复核(条件: 客户条件, 起点: Awaited<ReturnType<typeof 开始完整导出>>, 指纹: { 类别: "客户" | "跟进"; 指纹: string }[], 截止: Date) {
   const where = await 客户筛选条件(条件);
   const [客户数, 跟进数, 改过客户, 改过跟进] = await Promise.all([
     prisma.customer.count({ where }),
@@ -167,14 +285,14 @@ export async function 校验完整导出(条件: 客户条件, 起点: Awaited<R
   for (const 类别 of ["客户", "跟进"] as const) {
     let 游标: string | undefined;
     do {
-      const r = await 读取完整导出批次(条件, 起点.截止, 类别, 游标);
+      // 和原来逐批调 读取完整导出批次 一样：每批重新查一次权限（复核中途被收了权限照样拦下）
+      await 要能导出();
+      await 让一让();
+      const r = await 读一批(条件, 截止, 类别, 游标);
       const before = 指纹[index++];
       if (!before || before.类别 !== 类别 || before.指纹 !== r.指纹) throw new Error("导出期间数据或权限发生变化，请重新导出；本次不会生成不完整文件");
       游标 = r.游标 ?? undefined;
     } while (游标);
   }
   if (index !== 指纹.length) throw new Error("导出批次不完整，请重新导出");
-  // 校验过了才记：中途失败、要重导的那次不算导出去了
-  await 记导出(条件, 起点.客户数, 起点.跟进数);
-  return { ok: true as const };
 }

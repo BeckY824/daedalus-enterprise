@@ -17,26 +17,40 @@
  *
  * 缓存 10 秒，按会话票分开；到期先用旧的、后台再认一次——理由同 team-scope 现在的限定：
  * 这一句常落在交互式事务里，SQLite 只开一个连接，现查要等事务放连接。改组织、拨开关后 忘掉企业版范围()。
+ *
+ * 多进程（11-16 用满 4 核）：忘掉企业版范围() 同时把跨进程纪元加一（scope-epoch.ts，数据目录里一个文件的大小），
+ * 每个进程用缓存前比一下纪元，变了就整个清掉、现算——「过期先给旧的」只在纪元没变时才有。
+ * 只读通道开着时范围在只读通道上算（不带限定、只能查）：不等写连接上开着的事务，纪元一变正好在事务里的请求也不会卡住。
  */
 import { 全进程上下文 } from "@/lib/process-als";
 import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
-import { 看得到, 组员的客户, type 限定, type 公海回避 } from "@/lib/team-scope";
+import { 看得到, type 限定, type 公海回避, type 条线建的读 } from "@/lib/team-scope";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 虚线下属, 管理员类别们of, type 组织 } from "./org-core";
-import { 按线范围of, 按线项目, 按线客户 } from "./line-viewer";
-import { 规则 } from "./rules";
+import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
+import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 能看全部, 只读角色, 只读角色话, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 读纪元, 加纪元 } from "./scope-epoch";
+import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
+import { 读通道不限定 } from "@/lib/read-pool";
 
 /** lib/auth.ts 的 COOKIE */
 const 会话票 = "crm_session";
 export const 虚线只读话 = "这是虚线下属的客户：只能看，不能改、不能转";
 /** 虚线下属和市场成员相关（10-31）两样都有时：挡下那一句不说死是哪一样 */
-/** 只因为进了项目组看得到的客户（V3.5.1） */
-export const 组员只读话 = "这是你加入的项目挂着的客户：只能看，不能改、不能记沟通；被指定为负责人才能改";
+/** 只因为进了项目组看得到的客户（V3.5.1；11-17 客户定组员能在本项目记沟通） */
+export const 组员只读话 = "这是你加入的项目挂着的客户：只能看，不能改；沟通只能记在你已加入的在推项目上；被指定为负责人才能改";
 export const 虚线或市场只读话 = "这是虚线下属或市场成员相关的客户：只能看，不能改、不能转";
+/**
+ * 条线总管理（P-角色-01、P-看-18）：只读的是本线同事负责的、本线同事建的项目挂着的客户（负责人可以不在本线），不是虚线下属。
+ * 自己还有虚线下属的、兼市场管理的各说一句，不说死是哪一样
+ */
+export const 条线只读话 = "这是本线同事负责的客户，或本线同事建的项目挂着的客户：只能看，不能改、不能转";
+export const 虚线或条线只读话 = "这是虚线下属、本线同事负责的客户，或本线同事建的项目挂着的客户：只能看，不能改、不能转";
+export const 条线或市场只读话 = "这是本线或市场成员相关的客户：只能看，不能改、不能转";
 /** 没认出人：只看公海（谁的 id 都不会是这个） */
 const 只看公海: 限定 = { 我: ["__无"], 互看: false, 别人的: new Set() };
 
@@ -57,6 +71,13 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   const 读 = new Set(写);
   // 虚线下属（D-39 只读）是专门跨线配的，不按业务线滤
   for (const d of 虚线下属(org, 我)) for (const x of [d, ...实线下属(org, d)]) 读.add(x);
+  // 条线总管理（P-角色-01，审核 11-18 权限 P1-1）：看本线成员和实线 / 虚线下属名下的全部（含别线的下属），同详情 能看项目 的 条线范围of；
+  // 改照旧只有上面那一圈（本人负责的能编、线内能转让另由各 action 判）
+  const 条线 = 条线范围of(org, 我);
+  if (条线) for (const x of 条线.人们) 读.add(x);
+  // 停用的人留在他停用前上级的链里（审核 11-18 权限 P1-12 · 统计 P2-6，M-公海-50）：停用前直属上级是我或我管的人，他名下的我看得到、数得到；
+  // 只看——接手走离职交接（P-转-14）。分配候选、接手人、下拉照旧只认在职的（org.成员）
+  for (const [离职, 上] of org.离职上级 ?? []) if (写.has(上)) 读.add(离职);
   return 读.size > 写.size ? { 写: [...写], 读: [...读] } : { 写: [...写] };
 }
 
@@ -67,15 +88,40 @@ export function 以谁的身份<T>(userId: string, fn: () => Promise<T>): Promis
   return 身份.run(userId, async () => await fn());
 }
 
-type 缓存项 = { 值: 限定 | null; 到: number };
-const g = globalThis as unknown as { __企业范围?: Map<string, 缓存项>; __企业范围刷新?: Map<string, Promise<限定 | null>> };
+/** 纪：算的时候的跨进程纪元（scope-epoch.ts）；纪元变了这条作废 */
+type 缓存项 = { 值: 限定 | null; 到: number; 纪: number };
+const g = globalThis as unknown as {
+  __企业范围?: Map<string, 缓存项>;
+  __企业范围刷新?: Map<string, Promise<限定 | null>>;
+  /** 本进程上次看到的纪元 */
+  __企业范围纪元?: number;
+};
 const 缓存 = () => (g.__企业范围 ??= new Map());
 const 刷新中 = () => (g.__企业范围刷新 ??= new Map());
 
-/** 组织、规则开关、人员改了：别等缓存过期 */
-export function 忘掉企业版范围() {
+function 清本进程() {
   g.__企业范围 = undefined;
   g.__企业范围刷新 = undefined;
+}
+
+/**
+ * 组织、规则开关、人员改了：别等缓存过期。本进程清掉，别的进程靠纪元（下一次用缓存前发现）。
+ * 先加纪元、记下，再清：加和清之间别的进程也加过的，这边清掉之后现算的都在它提交之后，记成看过不会漏
+ */
+export function 忘掉企业版范围() {
+  加纪元();
+  g.__企业范围纪元 = 读纪元();
+  清本进程();
+}
+
+/** 别的进程加过纪元：本进程这份整个作废。返回现在的纪元 */
+function 对纪元(): number {
+  const 纪 = 读纪元();
+  if (g.__企业范围纪元 !== 纪) {
+    清本进程();
+    g.__企业范围纪元 = 纪;
+  }
+  return 纪;
 }
 
 /**
@@ -121,26 +167,28 @@ async function 是谁(): Promise<{ 钥: string; id: string | null } | "无请求
 export async function 企业版范围(db: PrismaClient): Promise<限定 | null> {
   const 人 = await 是谁();
   if (人 === "无请求") return null;
+  const 纪 = 对纪元();
   const 现 = 缓存().get(人.钥);
-  if (现 && 现.到 > Date.now()) return 现.值;
-  if (现) {
-    void 认一次(db, 人.钥, 人.id).catch(() => {});
+  if (现 && 现.纪 === 纪 && 现.到 > Date.now()) return 现.值;
+  if (现 && 现.纪 === 纪) {
+    void 认一次(db, 人.钥, 人.id, 纪).catch(() => {});
     return 现.值;
   }
-  return 认一次(db, 人.钥, 人.id);
+  return 认一次(db, 人.钥, 人.id, 纪);
 }
 
-function 认一次(db: PrismaClient, 钥: string, id: string | null): Promise<限定 | null> {
+function 认一次(db: PrismaClient, 钥: string, id: string | null, 纪: number): Promise<限定 | null> {
   const 在跑 = 刷新中().get(钥);
   if (在跑) return 在跑;
   const 表 = 刷新中();
-  const p = 算(db, id)
+  // 只读通道开着就在那上面算（见文件头）；关着照旧用钩子给的 db
+  const p = 算(读通道不限定(db) ?? db, id)
     .then((值) => {
-      // 认的过程中被忘掉过：结果可能是旧的，不写
+      // 认的过程中被忘掉过（本进程，或别的进程加了纪元、这边已经清过）：结果可能是旧的，不写
       if (g.__企业范围刷新 === 表) {
         const c = 缓存();
         if (c.size > 500) c.clear();
-        c.set(钥, { 值, 到: Date.now() + 10_000 });
+        c.set(钥, { 值, 到: Date.now() + 10_000, 纪 });
       }
       return 值;
     })
@@ -154,11 +202,7 @@ function 认一次(db: PrismaClient, 钥: string, id: string | null): Promise<�
 /** 规则开关的 Setting 值：只有存的是 true 才算开（同 rules.ts 规则开着，这里在钩子里，直接读 db） */
 async function 开着(db: PrismaClient, key: string): Promise<boolean> {
   const v = await db.setting.findUnique({ where: { key }, select: { value: true } });
-  try {
-    return !!v && JSON.parse(v.value) === true;
-  } catch {
-    return false;
-  }
+  return 开关值开着(v?.value);
 }
 
 async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> {
@@ -178,25 +222,30 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
-  // 管理员（admin）：看全部、写全拒（规则开不开都一样）
+  // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
-    if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 只读角色话 };
-    // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线
+    const 话 = 只读话of({ id }, org);
+    if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 话 };
+    // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线。
+    // 组员的客户只认本人进的组（11-24 ②，同 按线 项目那一支只认 按线.本人；原来按整条线的人认，线上同事进组的客户也露）
     return {
-      我: [id], 读: 线.人们, 市场: 线.人们, 组员客户: await 组员客户of(db, 线.人们), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
-      互看: false, 别人的: new Set(), 全拦: true, 话: 只读角色话, 只读: 只读角色话,
+      我: [id], 本人: id, 读: 线.人们, 市场: 线.人们, 组员客户: await 组员客户of(db, [id]), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
+      互看: false, 别人的: new Set(), 全拦: true, 话, 只读: 话,
     };
   }
   // 只看某人（V3.5.1 市管特例，规则开不开都算）：业务数据只看 那个人（和自己）是负责人、或是创建人且不在公海的，公海照常；
-  // 按人的走 读（负责人）+ 市场（11-04：负责的 + 建的且不在公海），都只读。自己没东西能写（permissions.ts 一律拒），写范围只留自己
+  // 按人的走 读（负责人）+ 市场（11-04：负责的 + 建的且不在公海），都只读。自己没东西能写（permissions.ts 一律拒），写范围只留自己。
+  // 组员只认本人（P-看-19，用户 11-24，照 P-看-08）：自己进了组的项目和挂着的客户看得到（只读，全拦），同详情 能看项目 只看某人那一支认 p.已加入.includes(me.id)；
+  // 被盯的那个人进了组、自己没进的照旧不露（组员条件认本人，不认 目标）
   const 目标 = 只看的人(org, id);
   if (目标) {
     const 人们 = [id, 目标];
-    const 回避 = await 公海回避of(db, id);
+    const [回避, 组员客户] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id])]);
     const 那些 = await db.customer.findMany({ where: 市场相关客户(人们), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
     const 别人的 = new Set(那些.filter((c) => !看得到(c, [id])).map((c) => c.id));
-    return { 我: [id], 读: 人们, 市场: 人们, 组员客户: await 组员客户of(db, 人们), 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
+    for (const c of 组员客户 ?? []) 别人的.add(c);
+    return { 我: [id], 本人: id, 读: 人们, 市场: 人们, 组员客户, 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
   }
   // 规则关着：原来一律不限定；11-01 起没设业务角色的照样没权限（只看公海）；
   // 原负责人回避（11-03）规则开不开都算，能看全部的（总管理等）不回避
@@ -213,26 +262,51 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 类别 = 管理员类别们of(org, id);
   // 市场管理分线索（同 lead-assign 能分配；老板、总管理员上面已经不限定）：线索开着分配时，没分的 + 市场圈（本人 + 实线下属）
   // 负责的都能看能改，不然分出去就看不到、也分不了（F9 10-25；11-05 收窄到市场圈）。客户那条线还是按组织架构
-  const 线索 = 类别.has("市场管理") && (await 开着(db, 规则.线索分配.key)) ? { 线索全看: true, 线索圈: 范围.写 } : {};
+  const 分配开着 = await 开着(db, 规则.线索分配.key);
+  const 线索 = 类别.has("市场管理") && 分配开着 ? { 线索全看: true, 线索圈: 范围.写 } : {};
+  // 待分配对本线管理放开（P-转-42，用户 11-21 定）：销售管理、条线总管理读得到还在待分配的本线新线索（负责人那格是建的人占着，按下属圈看不到、分不了）。
+  // 开关关着不放（X-79：已进待分配的由系统管理员处理）。只放读：写照旧只按 我（team-scope.ts 待分配放开）
+  const 放开线 = 分配开着 ? 本线放开的线(org, id) : undefined;
+  const 带待分配放开 = 放开线 !== undefined ? { 待分配放开: 本线放开条件(org, 放开线) as Record<string, unknown> } : {};
   const 市场 = 市场的人(org, id, 类别.has("市场管理"), 设的市场部门?.value, 设的市场人?.value);
   // 市场管理（11-05 客户定）：本人 + 直属下级建的项目（线索）不管什么状态都看得到，只读；直属下级不论是不是市场成员
   const 带市场全看 = 类别.has("市场管理") ? { 市场全看: [id, ...实线下属(org, id, 1)] } : {};
-  // 项目组员（V3.5.1）：加入的项目挂的客户级联看得到、只能看（不记沟通、不改）。自己（含实线下属）负责的、公海的不降；
-  // 自己负责的项目挂着的也不算只读（被指定为负责人才能编辑，在项目下记沟通）
+  // 项目组员（V3.5.1）：加入的项目挂的客户级联看得到、只能看（不改；11-17 起沟通能记在自己已进组的在推项目上，见 lib/project/follow-needs-project.ts）。自己（含实线下属）负责的、公海的不降；
+  // 自己负责的项目挂着的也不算只读（被指定为负责人才能编辑，在项目下记沟通）。
+  // 只认本人进的组（11-24 ②，P-看-08）：下属、虚线下属、条线成员、停用的下属进组的客户不跟着露，同详情 能看项目 只认 p.已加入.includes(me.id)
   const 写 = 范围.写;
   const 组员只读 = new Set<string>();
-  const 组员的 = await db.customer.findMany({
-    where: 组员的客户({ in: [...(范围.读 ?? 写)] }),
-    select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, projects: { where: { deletedAt: null }, select: { ownerId: true } } },
-  });
+  const 组员编号 = await 组员客户编号(db, [id]);
+  const 组员的 = 组员编号.length
+    ? await db.customer.findMany({
+        where: { id: { in: 组员编号 } },
+        select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, projects: { where: { deletedAt: null }, select: { ownerId: true } } },
+      })
+    : [];
   for (const c of 组员的) {
     if (!看得到(c, 写) && !c.projects.some((p) => 写.includes(p.ownerId))) 组员只读.add(c.id);
   }
   const 带组员 = 组员的.length ? { 组员客户: 组员的.length > 组员名单上限 ? null : 组员的.map((c) => c.id) } : {};
-  if (!范围.读 && !市场.length && !组员只读.size) return { 我: 写, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员 };
+  // 条线总管理补「创建人在本线」（P-看-18，用户 11-24）：详情 能看项目 认负责人或创建人在本线（line-viewer.ts 本线的项目），
+  // 列表原来只按负责人（读）带。项目补本线建的；客户补名下有本线建的项目的，只读（自己负责的项目挂着的不降，同市场那条）。
+  // 名单 = 本线建的客户条件（过上限退回的那句）减掉按负责人（读）、公海早看得到的那几位（现库几十位；名下有本线建的项目的客户大多负责人就在本线），
+  // 两路挑出来的客户同一批（审查 11-24）：都从 本线建的客户条件 出发，名单不再另带「不进回收站」（回收站里的照退回那句算，列表那边扩展另会滤掉）。
+  // 名单不过上限，裸 SQL 快路照走（过上限 有市场只读 让快路走 Prisma，客户条件 那句是全集，OR 起来一样）
+  const 条线 = 条线范围of(org, id);
+  const 线建只读 = new Set<string>();
+  let 带条线: { 条线建的?: 条线建的读 } = {};
+  if (条线) {
+    const 那些 = await db.customer.findMany({
+      where: 本线建的名单条件(条线, 范围.读 ?? 写),
+      select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, projects: { where: { deletedAt: null }, select: { ownerId: true } } },
+    });
+    for (const c of 那些) if (!看得到(c, 写) && !c.projects.some((p) => 写.includes(p.ownerId))) 线建只读.add(c.id);
+    带条线 = { 条线建的: { 项目: 本线建的项目条件(条线), 客户: 那些.length > 组员名单上限 ? null : 那些.map((c) => c.id), 客户条件: 本线建的客户条件(条线) } };
+  }
+  if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
-  const 别人的 = new Set<string>(组员只读);
+  const 别人的 = new Set<string>([...组员只读, ...线建只读]);
   const 读 = 范围.读;
   if (读) {
     const 那些 = await db.customer.findMany({
@@ -258,15 +332,28 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
       别人的.add(c.id);
     }
   }
-  const 话 = 读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话;
+  // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）
+  const 线话 = 条线 ? (市场.length ? 条线或市场只读话 : 虚线下属(org, id).size ? 虚线或条线只读话 : 条线只读话) : null;
+  const 话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
   return {
-    我: 范围.写, 互看: false, 别人的, 全拦: true, 话, ...线索,
+    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),
     ...带市场全看,
     ...带回避,
     ...带组员,
+    ...带待分配放开,
+    ...带条线,
   };
+}
+
+/**
+ * 条线总管理「创建人在本线」那份客户名单挑哪些（P-看-18）：本线建的客户条件（名单过上限退回的那句）里，去掉按负责人（读）、公海早就看得到的。
+ * 去掉的那几位 可见客户 那句本来就带，OR 起来和退回那句一样。salesOwnerId 在库里是 NOT NULL（prisma/schema.prisma Customer），
+ * notIn 不会因为 NULL NOT IN 算不出真漏掉人；哪天改成可空，这里要补 { salesOwnerId: null } 一支（tests/ent-list-detail-scope.test.ts 两路对拍口径）
+ */
+export function 本线建的名单条件(条线: Pick<按线范围, "人们">, 读: string[]): Record<string, unknown> {
+  return { AND: [本线建的客户条件(条线), { pool: null }, { salesOwnerId: { notIn: 读 } }] };
 }
 
 /** 组员客户名单的上限：再多 IN 又长、也怕碰 SQLite 参数上限，退回按关联写的子查询 */
@@ -274,9 +361,24 @@ const 组员名单上限 = 300;
 
 /** 这几位以组员身份（点了同意）加入的项目挂着的客户编号（见 限定.组员客户）；一个都没有回 undefined，查询不多任何条件 */
 async function 组员客户of(db: PrismaClient, 人们: string[]): Promise<string[] | null | undefined> {
-  const 行 = await db.customer.findMany({ where: 组员的客户({ in: 人们 }), select: { id: true }, take: 组员名单上限 + 1 });
-  if (!行.length) return undefined;
-  return 行.length > 组员名单上限 ? null : 行.map((c) => c.id);
+  const 编号 = await 组员客户编号(db, 人们);
+  if (!编号.length) return undefined;
+  return 编号.length > 组员名单上限 ? null : 编号;
+}
+
+/**
+ * 点了同意的这几位所在的、没进回收站的项目挂着的客户编号（去重），= team-scope 组员的客户 那个条件挑出来的客户。
+ * 从项目成员出发（8.5 万客户提速第二轮，11-14）：原来写成 Customer WHERE EXISTS(Project … EXISTS(ProjectMember …))，
+ * SQLite 把 8.5 万位客户逐位套一遍子查询（19.6 ms，约 1/5 的请求都要算一次范围）；成员表只有几十行，走 userId 索引再按主键找项目，不到 0.1 ms。
+ * db 是底层客户端（不过软删扩展）：和原来那句一样，客户进没进回收站都算（项目挂的客户是外键，一定在）。tests/ent-member-scope-from-pm.test.ts 对拍
+ */
+export async function 组员客户编号(db: PrismaClient, 人们: string[]): Promise<string[]> {
+  if (!人们.length) return [];
+  const 行 = await db.projectMember.findMany({
+    where: { userId: { in: 人们 }, inviteStatus: "JOINED", project: { deletedAt: null } },
+    select: { project: { select: { customerId: true } } },
+  });
+  return [...new Set(行.map((r) => r.project.customerId))];
 }
 
 /** 回避名单的上限：再多 NOT IN 又长又慢、也怕碰 SQLite 参数上限（否定条件不能拆批），退回按关联写的条件 */
@@ -301,10 +403,17 @@ async function 公海回避of(db: PrismaClient, id: string): Promise<公海回�
   const 放回的 = await 公海里历史负责人是(db, [id]);
   const 放走的 = [...(await 公海客户原负责人是(db, [id])).keys()];
   const 他公海客户 = { salesOwnerId: id, pool: { isNot: null }, deletedAt: null };
-  const [有客户, 挂着的] = await Promise.all([
-    db.customer.findFirst({ where: 他公海客户, select: { id: true } }),
-    db.project.findMany({ where: { deletedAt: null, customer: 他公海客户 }, select: { id: true }, take: 回避名单上限 + 1 }),
-  ]);
+  // 先按负责人取他名下的公海客户（走 Customer 负责人索引），再按客户编号取下面的项目（11-18 渠道页提速）。
+  // 原来一句 project where customer: 他公海客户 + take：库里没有统计信息时 SQLite 走 Project_deletedAt_idx 把全部项目扫一遍再连客户，
+  // 6 万多项目约 120ms，名下一个公海客户都没有也照扫；每个人的范围缓存 10 秒，过期后头一个页面都吃这一下。
+  // 结果同原来：有没有这样的客户；这些客户下面没删的项目，最多取 回避名单上限 + 1 条（只用来判过没过上限，过了不用名单）
+  const 他的公海客户 = (await db.customer.findMany({ where: 他公海客户, select: { id: true } })).map((c) => c.id);
+  const 有客户 = 他的公海客户.length > 0;
+  const 挂着的: { id: string }[] = [];
+  for (let i = 0; i < 他的公海客户.length && 挂着的.length <= 回避名单上限; i += 一批id数) {
+    const 行 = await db.project.findMany({ where: { deletedAt: null, customerId: { in: 他的公海客户.slice(i, i + 一批id数) } }, select: { id: true }, take: 回避名单上限 + 1 - 挂着的.length });
+    挂着的.push(...行);
+  }
   // 他退的项目挂着的公海客户里，负责人不是他的（负责人是他的 回避客户条件 一句带上了）
   const 客户们 = new Set<string>();
   for (let i = 0; i < 放回的.length; i += 一批id数) {

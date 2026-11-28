@@ -1,10 +1,11 @@
 "use client";
 
-import { cloneElement, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Button, Checkbox, Popover, Space } from "antd";
+import { cloneElement, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Button, Checkbox, Popover, Select, Space, type SelectProps } from "antd";
 import { FilterOutlined, LeftOutlined, SettingOutlined } from "@ant-design/icons";
 import { useLocalPref } from "@/lib/local-pref";
 import { 切换外露, 拆筛选项, 筛选偏好键, type 筛选项元 } from "@/lib/custom-filters";
+import FilterSelect from "@/components/FilterSelect";
 
 export type 筛选项 = 筛选项元 & {
   /** 勾选清单里写的名字 */
@@ -13,6 +14,9 @@ export type 筛选项 = 筛选项元 & {
   宽: number;
   渲染: (style: CSSProperties) => ReactElement;
 };
+
+/** 「更多筛选」弹层的宽：内容 220 + 弹层左右内边距各 12；离视口两边至少留 8 */
+const 弹层宽 = 244, 视口边距 = 8;
 
 function MoreFiltersButton({
   收着,
@@ -32,16 +36,26 @@ function MoreFiltersButton({
   恢复默认: () => void;
 }) {
   const 名字 = 筛了几个 > 0 ? `更多筛选，已筛 ${筛了几个} 项` : "更多筛选";
+  /* 设计语言 L-B，P-界面-12：按钮写「更多筛选（N）」；窄窗口文字藏了只剩数字（.cf-more-t 连括号一起藏） */
   const [开着, 设开着] = useState(false);
   const [看清单, 设看清单] = useState(false);
   // 全摆出去了就没有第一屏，直接给清单：不然这个按钮点开是空的
   const 显示清单 = 看清单 || 收着.length === 0;
+  /* 11-26：按钮靠右时 bottomLeft 往右开会伸出视口（1024 宽量到右边出屏 9px）：antd 往回挪最多一个箭头的量，
+     而且按 innerWidth 算、不扣竖滚动条。点开那一刻按视口（clientWidth，扣掉滚动条）量：左对齐右边留不出 8px 就改右对齐 */
+  const 钮 = useId();
+  const [朝, 设朝] = useState<"bottomLeft" | "bottomRight">("bottomLeft");
+  const 开关 = (o: boolean) => {
+    const r = document.querySelector(`[data-cf-more="${CSS.escape(钮)}"]`)?.getBoundingClientRect();
+    if (o && r) 设朝(r.left + 弹层宽 + 视口边距 > document.documentElement.clientWidth && r.right - 弹层宽 >= 视口边距 ? "bottomRight" : "bottomLeft");
+    设开着(o);
+  };
   return (
     <Popover
       trigger="click"
-      placement="bottomLeft"
+      placement={朝}
       open={开着}
-      onOpenChange={设开着}
+      onOpenChange={开关}
       afterOpenChange={(o) => {
         if (!o) 设看清单(false);
       }}
@@ -82,11 +96,12 @@ function MoreFiltersButton({
       }
     >
       {/* 窄窗口只留图标和数字（globals.css .cf-more-t），文字藏了靠 aria-label / title 说清 */}
-      <Button icon={<FilterOutlined />} aria-label={名字} title={名字}>
+      <Button icon={<FilterOutlined />} aria-label={名字} title={名字} data-cf-more={钮}>
         {筛了几个 > 0 ? (
           <span>
-            <span className="cf-more-t">更多筛选 · </span>
+            <span className="cf-more-t">更多筛选（</span>
             {筛了几个}
+            <span className="cf-more-t">）</span>
           </span>
         ) : (
           <span className="cf-more-t">更多筛选</span>
@@ -97,6 +112,21 @@ function MoreFiltersButton({
 }
 
 /**
+ * 摆在外面、正筛着的下拉（原型 cu.filter）：变成一枚「名：值 ×」标签——前缀写这一项叫什么，× 一直看得见（不用悬停），
+ * 点标签照旧弹出下拉换值。只认筛选下拉 FilterSelect（F-050 起各页筛选行都是它，能打字搜）和 antd 的 Select（单选）：
+ * 别的控件（日期段、号码框）自己有样子，照旧。
+ * 宽度跟着字走（globals.css .cf-chip），每页不用改：名字、有值都在筛选项里了
+ */
+function 外露项(x: 筛选项): ReactElement {
+  const el = x.有值 ? x.渲染({}) : x.渲染({ width: x.宽 });
+  if (!x.有值 || (el.type !== Select && el.type !== FilterSelect)) return cloneElement(el, { key: x.键 });
+  const 下拉 = el as ReactElement<SelectProps>;
+  const p = 下拉.props;
+  if (p.mode) return cloneElement(x.渲染({ width: x.宽 }), { key: x.键 });
+  return cloneElement(下拉, { key: x.键, prefix: `${x.名}：`, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
+}
+
+/**
  * 把一页的下拉分成摆外面的和收在「更多筛选」里的。返回的 `外露` 是带 key 的数组，直接放进筛选栏的 Space：
  * 每个下拉仍是 `.ant-space-item` 的直接子元素，窄屏收缩规则（globals.css .list-bar）照常命中。
  * `停用`：这一页不给自定义（共用视图的线索页），只摆默认项、不要按钮。
@@ -104,11 +134,15 @@ function MoreFiltersButton({
 export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false }: { 停用?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode } {
   const [存的, 存] = useLocalPref<string[] | null>(筛选偏好键(页), null);
   const 能挤 = 项.some((x) => x.挤);
+  /*
+    手机宽也收（设计语言 L-A · L-新5 / D06）：带「挤」的项（客户页阶段 / 进程 / 回收状态）原来 1366 收进「更多筛选」、390 摆外面，
+    同一组筛选两种摆法；手机上还多占一整行、表格首屏少几行。现在两边一样：外面只摆搜索、客户状态、负责人
+  */
   const [挤掉, 探针] = useSqueezeRow(能挤);
   const { 可见, 外露, 收着, 筛了几个 } = 拆筛选项(项, 停用 ? null : 存的, 挤掉);
   return {
     外露: [
-      ...外露.map((x) => cloneElement(x.渲染({ width: x.宽 }), { key: x.键 })),
+      ...外露.map(外露项),
       // 量「筛选行折没折」用的探针：不占位（globals.css .cf-probe 那一格不显示），只为从它找到所在的筛选组
       ...(能挤 ? [<span key="cf-probe" ref={探针} className="cf-probe" aria-hidden />] : []),
     ],
@@ -133,25 +167,59 @@ export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false
 const 一行高 = 40;
 
 /**
- * 筛选组（.list-bar 里的 Space）折成两行了没有：折了就把带「挤」的项收进「更多筛选」，记下那一刻的宽；
- * 再宽过那个宽就放回来试一次（还放不下再收，记新的宽）。在画之前量（layout effect），人看不到跳一下。
- * 手机宽（< 768）筛选行本来就折，不挤
+ * 筛选组（.list-bar 里的 Space）折成两行了没有：折了就把带「挤」的项收进「更多筛选」，记下摆开时一行要多宽。
+ * 「留给筛选组的可用宽」= 行宽减去行里别的格（最左的「列表 / 看板」、右端那一格、「列」……弹性空格不算宽）和格间距；
+ * 可用宽够摆开了才放回来（F-043：原来记的是收起那一刻的可用宽、宽了就放回来，竖滚动条一来一去就来回收放到 React #185）。只看行宽不够：
+ * 客户页看板往右端那一格放「分配」「我分出去的」、后来又拿走时行宽不变，原来收进去就放不回来（11-12 复审）。
+ * 所以行、组、行里别的格都盯着。在画之前量（layout effect），人看不到跳一下。手机宽（< 768）筛选行本来就折，不量：一律收
  */
 function useSqueezeRow(能挤: boolean): [boolean, (el: HTMLSpanElement | null) => void] {
   const [挤掉, set挤掉] = useState(false);
   const [探针, set探针] = useState<HTMLSpanElement | null>(null);
-  const 挤时宽 = useRef(0);
+  const 挤时要宽 = useRef(0);
+  /** 刚放回来那一刻的可用宽：紧接着又折了，下次至少要比它宽才再放（同一个宽度只试放一次，测量带小数也一定收敛） */
+  const 刚放宽 = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (!能挤 || !探针) return;
     const 组 = 探针.closest(".ant-space") as HTMLElement | null;
     const 行 = (探针.closest(".list-bar") as HTMLElement | null) ?? 组?.parentElement ?? null;
     if (!组 || !行) return;
+    const 别的格 = () => (Array.from(行.children) as HTMLElement[]).filter((x) => x !== 组 && getComputedStyle(x).display !== "none");
+    const 可用宽 = () => {
+      const 格 = 别的格();
+      const 间距 = parseFloat(getComputedStyle(行).columnGap) || 0;
+      // 弹性空格（.list-bar-gap，flex: 1）只占间距、不算宽：它的宽是挤剩下的
+      const 占 = 格.filter((x) => !x.classList.contains("list-bar-gap")).reduce((n, x) => n + x.getBoundingClientRect().width, 0);
+      // 用带小数的宽：clientWidth 取整、最多高估 0.5px，显示缩放 125% / 150% 时会「量着够、放回去还折」（F-043 复审）
+      return 行.getBoundingClientRect().width - 占 - 间距 * 格.length;
+    };
+    /*
+      摆开时一行要多宽：组里各格（不显示的探针不算）加格间距。收起之前量，之后拿它比可用宽。
+      不能只记「收起那一刻的可用宽」再看宽没宽（F-043）：页面高度卡在「收起一行不出竖滚动条、摆开折两行就出」之间时，
+      收起 → 竖滚动条没了、可用宽多出一条滚动条宽 → 放回来 → 折两行、滚动条又出来 → 收起……在 layout effect 里同步来回，
+      React 报 #185 整页崩（Windows 滚动条占位；行少的第 2 页最容易卡在这个高度）
+    */
+    const 摆开要宽 = () => {
+      const 格 = (Array.from(组.children) as HTMLElement[]).filter((x) => getComputedStyle(x).display !== "none");
+      const 间距 = parseFloat(getComputedStyle(组).columnGap) || 0;
+      return 格.reduce((n, x) => n + x.getBoundingClientRect().width, 0) + 间距 * Math.max(0, 格.length - 1);
+    };
     const 量 = () => {
-      if (!window.matchMedia("(min-width: 768px)").matches) return set挤掉(false);
-      const 宽 = 行.clientWidth;
+      if (!window.matchMedia("(min-width: 768px)").matches) return set挤掉(true);
+      const 宽 = 可用宽();
       if (!挤掉) {
-        if (组.getBoundingClientRect().height > 一行高) { 挤时宽.current = 宽; set挤掉(true); }
-      } else if (宽 > 挤时宽.current) set挤掉(false);
+        // 记的是「摆开要多宽」，至少比这一刻的可用宽多 1（这一刻确实折了）：可用宽到了它才放回来，滚动条来去不算
+        // 刚放回来又折了：要宽再至少比放回那一刻多 1（防反弹）。取整到 1/64px，差不到 1px 就能放下的不至于收了放不回
+        const 放时 = 刚放宽.current;
+        刚放宽.current = null;
+        if (组.getBoundingClientRect().height > 一行高) {
+          挤时要宽.current = Math.max(Math.ceil(摆开要宽() * 64) / 64, 宽 + 1, 放时 === null ? 0 : 放时 + 1);
+          set挤掉(true);
+        }
+      } else if (宽 >= 挤时要宽.current) {
+        刚放宽.current = 宽;
+        set挤掉(false);
+      }
     };
     // 接管之前（服务端出的 HTML）组是不折、放不下藏在行尾的（globals.css .cf-probe:not([data-cf-ready])），
     // 不然量之前筛选行先折成两行（PR #273 CI 1024 宽）。量之前打上标记放开折行，同一帧里量完收好，人看不到跳一下
@@ -159,7 +227,15 @@ function useSqueezeRow(能挤: boolean): [boolean, (el: HTMLSpanElement | null) 
     量();
     const ro = new ResizeObserver(量);
     ro.observe(行);
-    return () => ro.disconnect();
+    ro.observe(组);
+    for (const x of Array.from(行.children)) if (x !== 组) ro.observe(x);
+    // 右端那一格里的按钮后来才放进去 / 拿走（portal，格子本身可能一直是 0 宽的 display:none）：子节点变了也量一次
+    const mo = new MutationObserver(量);
+    for (const x of Array.from(行.querySelectorAll(":scope > .list-bar-end"))) mo.observe(x, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [能挤, 探针, 挤掉]);
   return [挤掉, set探针];
 }
