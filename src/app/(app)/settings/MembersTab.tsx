@@ -222,8 +222,10 @@ export default function MembersTab({
   // 企业版批量离职：勾几个人，同一个接手人、同一种方式一次办完
   const [勾了, set勾了] = useState<string[]>([]);
   const 能批量 = 企业版 && (isAdmin || 下属可停用.length > 0);
+  // 只算表上看得见的勾选：换筛选后被筛掉的人不在表里，批量停用不能带上他们
+  const 可见勾 = 勾了.filter((id) => 列表们.some((u) => u.id === id));
   async function onBatchDeactivate() {
-    const 们 = 勾了.filter((id) => users.some((u) => u.id === id && 能停(u)));
+    const 们 = 可见勾.filter((id) => users.some((u) => u.id === id && 能停(u)));
     if (!们.length) return;
     if (清点中) return;
     // 企业版办离职名下原地不动（11-03 C4-4）：清点的是停用后还留在他们名下、要到离职交接里交的
@@ -344,8 +346,8 @@ export default function MembersTab({
   // 桌面两档格子左右内边距 4、标签内边距 4（globals.css .member-table 同一断点）
   const 手机 = 屏.md === false;
   const 窄 = 屏.md === true && !屏.xl;
-  /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色 / 状态 / 操作各让出几个像素，合计仍 ≤ 652 */
-  const 紧 = 飞书开 && !手机 && !窄;
+  /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色各让出 4 个像素（操作列保持 132、状态 64，不压到格内下限以下），合计仍 ≤ 652 */
+  const 紧 = 飞书开 && !手机 && !窄 && 屏.xl === true;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const columns: ColumnsType<Row> = [
@@ -355,14 +357,14 @@ export default function MembersTab({
       title: "姓名",
       dataIndex: "name",
       // 手机照旧：行尾动作带字（D09），操作列宽 44、姓名列让出 44；桌面两档见上面「列宽三档」
-      width: 手机 ? 146 : 窄 ? 96 : 紧 ? 106 : 124,
+      width: 手机 ? 146 : 窄 ? 96 : 紧 ? 102 : 124,
       render: (v) => <UserCell name={v} size={30} />,
     },
     按业务角色
       ? {
           title: "角色",
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 紧 ? 116 : 124,
+          width: 手机 ? 120 : 窄 ? 108 : 紧 ? 112 : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -463,7 +465,7 @@ export default function MembersTab({
       title: "状态",
       dataIndex: "active",
       // 「已停用」标签内边距 4 时 50 宽，格子 64 − 8 = 56 放得下（11-23 审查：60 时 56 宽的标签伸出格子）
-      width: 手机 ? 84 : 紧 ? 60 : 64,
+      width: 手机 ? 84 : 64,
       render: (v) => (
         <Tag color={v ? "success" : "default"} style={{ margin: 0 }}>
           {v ? "在职" : "已停用"}
@@ -478,7 +480,7 @@ export default function MembersTab({
       // 设计语言 E4（D09）：「图标 + 字」（L-B 的 .row-act 款：蓝字、不带框），两颗 + 间距 + 格子内边距要 132，CI（Linux 字体）实测伸出 4px，给到 140；手机宽各撑到 44 高要 136
       // 窄屏只留字：两颗「编辑」「停用」各 38、触屏各撑到 44（.row-act），加间距和 4+4 内边距要 98；
       // 按下停用 / 恢复时转圈盖在字上、不加宽（globals.css），不会顶出格子。桌面「图标 + 字」各 60（转圈顶替图标，宽不变）+ 间距 + 内边距 130，给 132
-      width: 手机 ? 136 : 窄 ? 98 : 紧 ? 128 : 132,
+      width: 手机 ? 136 : 窄 ? 98 : 132,
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
@@ -560,9 +562,9 @@ export default function MembersTab({
           新增成员
         </Button>
       )}
-      {能批量 && 勾了.length > 0 && (
+      {能批量 && 可见勾.length > 0 && (
         <Button danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
-          批量停用（{勾了.length}）
+          批量停用（{可见勾.length}）
         </Button>
       )}
       {飞书开 && (
@@ -573,7 +575,12 @@ export default function MembersTab({
             placeholder="飞书：全部"
             allowClear
             value={飞书筛 || undefined}
-            onChange={(v) => set飞书筛((v ?? "") as "" | "已绑" | "未绑")}
+            onChange={(v) => {
+              const 新 = (v ?? "") as "" | "已绑" | "未绑";
+              set飞书筛(新);
+              // 换筛选：不在新结果里的勾选一并清掉（不留看不见的勾）
+              set勾了((旧) => 旧.filter((id) => users.some((u) => u.id === id && (!新 || (新 === "已绑") === !!u.飞书已绑))));
+            }}
             options={[{ value: "已绑", label: "飞书：已绑" }, { value: "未绑", label: "飞书：未绑" }]}
           />
         </div>
@@ -582,7 +589,7 @@ export default function MembersTab({
         rowKey="id"
         className="member-table"
         rowSelection={能批量 ? {
-          selectedRowKeys: 勾了,
+          selectedRowKeys: 可见勾,
           onChange: (keys) => set勾了(keys as string[]),
           getCheckboxProps: (r) => ({ disabled: !能停(r) }),
         } : undefined}
