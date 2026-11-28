@@ -7,6 +7,8 @@
  * 量法同 tests/ent-cust-detail-queries.test.ts：生成的 PrismaClient 换成带 query 事件的子类，react 的 cache() 换成一次请求内记住
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {

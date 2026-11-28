@@ -10,6 +10,8 @@
  * 明细：REQ_DEDUPE_QUERY_DUMP=<文件> 写出每页每种 SQL 几条
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));

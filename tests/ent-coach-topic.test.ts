@@ -17,6 +17,8 @@
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 import fs from "node:fs";
 import path from "node:path";
 

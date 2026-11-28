@@ -8,6 +8,8 @@
  * 这里换成「一次请求内记住」，和 Next 渲染时一样（不然缓存了的查询会被多数）。只数页面函数本身（异步子组件 SameNumberBanner 另算）
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {
