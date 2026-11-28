@@ -156,10 +156,13 @@ export const 看得到的公海数 = cache(async (): Promise<number> => (await �
 export const 别线公海可见数 = cache(别线公海可见数现数);
 async function 别线公海可见数现数(): Promise<number> {
   if (!企业版()) return 0;
-  const [{ 现在的人id }, { 权限组织 }, { 别线公海客户ids }] = await Promise.all([import("@/lib/enterprise/visibility"), import("@/lib/enterprise/org"), import("@/lib/enterprise/pool-line")]);
+  const [{ 现在的人id }, { 权限组织 }, { 别线公海客户ids, 公海无权 }] = await Promise.all([import("@/lib/enterprise/visibility"), import("@/lib/enterprise/org"), import("@/lib/enterprise/pool-line")]);
   const id = await 现在的人id();
   if (!id) return 0;
-  const 别 = await 别线公海客户ids({ id }, await 权限组织());
+  const 组织 = await 权限组织();
+  // E-494：没设线的人公海整个看不到：别线 = 全部公海（回避的本来就不在公海数里），不去生成整公海的 id 名单
+  if (公海无权({ id }, 组织)) return 公海数现数();
+  const 别 = await 别线公海客户ids({ id }, 组织);
   if (!别.length) return 0;
   const 回避 = await 现在的公海回避(defaultClient);
   if (回避?.客户 === null) {

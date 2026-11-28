@@ -31,6 +31,8 @@ import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
+import { 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
+import { 权限组织 } from "@/lib/enterprise/org";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 并客户池, 没项目进程, 项目行属性,
   type 公海行, type 公海筛选, type 入池类,
@@ -289,7 +291,7 @@ export async function 内存读公海页(me: { id: string; name: string; role?: 
   const 候选 = 名单 ? 公海名单候选(名单) : null;
   const 名单条件 = 候选 ? await 公海名单条件(me, 候选) : null;
   const 骨 = await 读公海骨架(me, { 客户的项目: 有词 || !!名单条件, 客户可见: 有词 || !!sp.来源 || !!名单条件, ...(名单条件 ? { 只要: 名单条件 } : {}) });
-  const 全部行 = 名单条件 ? await 按名单展开(骨, 名单条件) : 骨.行;
+  const 全部行 = 名单条件 ? await 按名单展开(me, 骨, 名单条件) : 骨.行;
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: !!名单条件 });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));
@@ -309,8 +311,8 @@ export async function 内存读公海页(me: { id: string; name: string; role?: 
  *     领取 / 分配照旧按客户（customerId），id 带上项目以免撞（c:客户:项目）
  * 名单的项目走带限定的客户端取（可见范围、原负责人回避照旧）；骨架里没有对应行的（框外、刚被领走）不列
  */
-async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
-  const 们 = await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } });
+async function 按名单展开(me: { id: string }, 骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
+  const 们 = await 滤掉别线公海项目(me, await 权限组织(), await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } }));
   const 项目行of = new Map(骨.行.flatMap((r) => (r.种 === "项目" && r.projectId ? [[r.projectId, r] as const] : [])));
   const 客户行of = new Map(骨.行.flatMap((r) => (r.种 === "客户" ? [[r.customerId, r] as const] : [])));
   return 们.flatMap((p): 公海行[] => {

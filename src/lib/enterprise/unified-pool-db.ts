@@ -18,7 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 权限组织 } from "./org";
-import { 别线公海客户ids, 别线公海项目ids } from "./pool-line";
+import { 别线公海客户ids, 别线公海项目ids, 公海无权, 滤掉别线公海项目 } from "./pool-line";
 import { 包含模式, 客户名索引式, 含词 } from "@/lib/search-keyword";
 import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, type 客户行筛 } from "./unified-pool-sql";
 import { 缓存分组数 } from "./pool-count-cache";
@@ -341,6 +341,11 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
  * 在现在这些筛选上再点「号码不全」会列出几行（同一份全量行在内存里再筛一遍，不多查库；客户池并行、取上限的框、渠道名单拆行都同列表）
  */
 export async function 读公海页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选: { 数号码不全?: boolean } = {}) {
+  // E-494：没设业务线的非系统管理员没有公海权限，直接空，不去生成整个公海的排掉名单；系统管理员不看线，下面各处也不会触发整公海重算
+  if (公海无权(me, await 权限组织())) {
+    const { 快捷数, 属性数 } = 筛排([], sp);
+    return { 行: [] as 公海行[], 总数: 0, 分项: { 客户: 0, 项目: 0 }, 当前页: 1, 快捷数, 属性数, 截断: false, 库里有: false, ...(选.数号码不全 ? { 号码不全数: 0 } : {}) };
+  }
   // 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：按项目一条一行，和渠道页数的是同一句（list.ts 公海名单条件）
   // 按创建时间筛（11-11，渠道看板 TOP5 点进来带时间段）也走名单：时间是项目的创建时间，客户行按项目拆开才数得对
   const 候选 = 名单 ? 公海名单候选(名单) : null;
@@ -348,7 +353,7 @@ export async function 读公海页(me: { id: string; name: string; role?: string
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
   if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);
   const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件 });
-  const 全部行 = await 按名单展开(骨, 名单条件);
+  const 全部行 = await 按名单展开(me, 骨, 名单条件);
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: true });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));
@@ -541,8 +546,9 @@ async function 有公海客户(排掉: readonly string[]): Promise<boolean> {
  *     领取 / 分配照旧按客户（customerId），id 带上项目以免撞（c:客户:项目）
  * 名单的项目走带限定的客户端取（可见范围、原负责人回避照旧）；骨架里没有对应行的（框外、刚被领走）不列
  */
-async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
-  const 们 = await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } });
+async function 按名单展开(me: { id: string }, 骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
+  // E-494：别线公海项目在内存里滤（不拼 NOT IN 名单）
+  const 们 = await 滤掉别线公海项目(me, await 权限组织(), await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } }));
   const 项目行of = new Map(骨.行.flatMap((r) => (r.种 === "项目" && r.projectId ? [[r.projectId, r] as const] : [])));
   const 客户行of = new Map(骨.行.flatMap((r) => (r.种 === "客户" ? [[r.customerId, r] as const] : [])));
   const 后售们 = await 后售项目们(们);

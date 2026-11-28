@@ -19,7 +19,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 设公海业务线 } from "@/app/(app)/customers/pool-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 领公海项目准备 } from "@/lib/project/db";
-import { 未定线, 公海线of, 公海客户线们, 忘掉公海线缓存 } from "@/lib/enterprise/pool-line";
+import { 未定线, 公海线of, 公海客户线们, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
 import { 公海按线拦, 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
@@ -123,6 +123,40 @@ describe("公海客户线们（批量取料）", () => {
     expect(表.get(乙.id)).toBe("内贸");
     expect(表.get(丙.id)).toBe("外贸");
     expect(表.get(丁.id)).toBe(未定线);
+  });
+  it("首次负责人跳过市场 / 没设线，取日志里下一位合格的（E-500）", async () => {
+    const 市 = await prisma.user.create({ data: { email: "mk2@x", name: "市场二", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr", line: "外贸" } });
+    const 记 = (customerId: string, from: string, at: string) => prisma.customerOwnerLog.create({ data: { customerId, userId: from, fromOwnerId: from, kind: "assign", at: new Date(at) } });
+    // 市场 → 内贸销售 → 进公海（现负责人占位）= 内贸
+    const a = await 公海客户({});
+    await 记(a.id, 市.id, "2026-01-01"); await 记(a.id, 内贸销售.id, "2026-02-01");
+    // 市场 → 没设线 → 外贸销售 = 外贸（现负责人是内贸，不能落到现负责人）
+    const b = await 公海客户({ 现: 内贸销售.id });
+    await 记(b.id, 市.id, "2026-01-01"); await 记(b.id, 没线销售.id, "2026-02-01"); await 记(b.id, 外贸销售.id, "2026-03-01");
+    // 全跳完才落到现负责人
+    const c = await 公海客户({ 现: 外贸销售.id });
+    await 记(c.id, 市.id, "2026-01-01"); await 记(c.id, 没线销售.id, "2026-02-01");
+    const 表 = await 公海客户线们(prisma, null);
+    expect(表.get(a.id)).toBe("内贸");
+    expect(表.get(b.id)).toBe("外贸");
+    expect(表.get(c.id)).toBe("外贸");
+  });
+  it("项目：项目日志里市场 → 销售取销售；项目日志全不合格回退客户首次", async () => {
+    const 市 = await prisma.user.create({ data: { email: "mk3@x", name: "市场三", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr", line: "外贸" } });
+    const 占位 = await 无负责人占位Id(prisma);
+    const c = await 公海客户({});
+    await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 外贸销售.id, fromOwnerId: 外贸销售.id, kind: "assign", at: new Date("2026-01-01") } });
+    const 项 = (name: string) => prisma.project.create({ data: { name, customerId: c.id, ownerId: 占位, creatorId: 内贸销售.id, pooledAt: new Date() } });
+    const p1 = await 项("p1"); const p2 = await 项("p2");
+    const 日 = (projectId: string, from: string, at: string) => prisma.projectNodeLog.create({ data: { projectId, userId: from, fromOwnerId: from, kind: "transfer", at: new Date(at), toPhase: "lead", toNode: "x" } });
+    await 日(p1.id, 市.id, "2026-01-01"); await 日(p1.id, 内贸销售.id, "2026-02-01");
+    await 日(p2.id, 市.id, "2026-01-01");
+    const { 公海项目线们 } = await import("@/lib/enterprise/pool-line");
+    const 表 = await 公海项目线们(prisma, [p1.id, p2.id]);
+    expect(表.get(p1.id)).toBe("内贸");
+    expect(表.get(p2.id)).toBe("外贸");
   });
   it("首次负责人取最早一条真人记录", async () => {
     const c = await 公海客户({});
@@ -274,7 +308,7 @@ describe("计数同一个可见范围", () => {
       return prisma.project.create({ data: { name: `渠道项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), channelId: 渠.id } });
     };
     await 项目("中国"); await 项目("美国"); await 项目("美国");
-    const 渠数 = (u: 人) => 以(u, async () => { 忘掉公海线缓存(); return prisma.project.count({ where: await 公海名单条件(u, { channelId: 渠.id }) }); });
+    const 渠数 = (u: 人) => 以(u, async () => { 忘掉公海线缓存(); return (await 滤掉别线公海项目(u, await 权限组织(), await prisma.project.findMany({ where: await 公海名单条件(u, { channelId: 渠.id }), select: { id: true } }))).length; });
     expect(await 渠数(内贸销售)).toBe(1);
     expect(await 渠数(外贸销售)).toBe(2);
     expect(await 渠数(系统管理员)).toBe(3);
@@ -283,4 +317,19 @@ describe("计数同一个可见范围", () => {
     expect(await 概览(外贸销售)).toBe(2);
     expect(await 概览(系统管理员)).toBe(3);
   });
+  it("别线公海项目超过 1000 条：渠道名单、公海页渠道名单不报错（不拼 NOT IN）", async () => {
+    const 渠 = await prisma.channel.create({ data: { name: "渠道B", channelOwnerId: 内贸销售.id } });
+    const 占位 = await 无负责人占位Id(prisma);
+    const c = await prisma.customer.create({ data: { name: "大客", phone: "13700000001", salesOwnerId: 占位, addrCountry: "美国" } });
+    const n = 1100;
+    await prisma.project.createMany({ data: Array.from({ length: n }, (_, i) => ({ name: `别线${i}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), channelId: 渠.id, addrCountry: "美国" })) });
+    const 数 = (u: 人) => 以(u, async () => { 忘掉公海线缓存(); return (await 滤掉别线公海项目(u, await 权限组织(), await prisma.project.findMany({ where: await 公海名单条件(u, { channelId: 渠.id }), select: { id: true } }))).length; });
+    expect(await 数(内贸销售)).toBe(0);
+    expect(await 数(外贸销售)).toBe(n);
+    expect(await 数(系统管理员)).toBe(n);
+    expect(await 数(没线销售)).toBe(0);
+    const 页 = (u: 人) => 以(u, async () => { 忘掉公海线缓存(); return (await 读公海页(u, {} as never, 1, 50, { channelId: 渠.id }, {})).总数; });
+    expect(await 页(内贸销售)).toBe(0);
+    expect(await 页(外贸销售)).toBe(n);
+  }, 60_000);
 });

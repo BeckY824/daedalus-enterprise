@@ -17,6 +17,8 @@ import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统�
 import { 企业版 } from "./switch";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
+import { 滤掉别线公海项目 } from "./pool-line";
+import { 权限组织 } from "./org";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
 import { 是补建, 不进统计 } from "@/lib/project/system-created";
 
@@ -38,7 +40,9 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
   if (!看的人 || !企业版() || 渠道ids.length === 0) return null;
   const [列表里, 公海里] = await Promise.all([
     列表里的项目(看的人, 渠道项目条件(渠道ids)),
-    公海名单条件(看的人, 渠道项目条件(渠道ids)).then((where) => prisma.project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
+    // E-494：别线公海项目在内存里滤（不拼 NOT IN），和公海页渠道名单同一个范围
+    公海名单条件(看的人, 渠道项目条件(渠道ids)).then((where) => prisma.project.findMany({ where, select: { id: true } }))
+      .then(async (rs) => new Set((await 滤掉别线公海项目(看的人, await 权限组织(), rs)).map((r) => r.id))),
   ]);
   return { 列表里, 公海里 };
 }

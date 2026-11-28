@@ -212,7 +212,9 @@ function 后售分组(行们: readonly 后售行[]) {
  */
 /** 在公海条件里、还没结局、按业务线这个人看不到的项目几个（名单分批 800 个一句，同一份限定、同一套筛选） */
 async function 别线公海进行中数(在公海条件: Prisma.ProjectWhereInput): Promise<number> {
-  const { 当前人别线公海项目ids, 分批 } = await import("@/lib/enterprise/pool-line");
+  const { 当前人别线公海项目ids, 分批, 当前人公海无权 } = await import("@/lib/enterprise/pool-line");
+  // 没设线的人公海整个看不到：别线 = 在公海条件里全部进行中的，不去生成整公海的 id 名单
+  if (await 当前人公海无权()) return prisma.project.count({ where: 并条件(在公海条件, { result: null }) });
   const 别 = await 当前人别线公海项目ids();
   let n = 0;
   for (const 批 of 分批(别)) n += await prisma.project.count({ where: 并条件(在公海条件, { result: null, id: { in: 批 } }) });
