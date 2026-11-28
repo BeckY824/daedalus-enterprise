@@ -17,6 +17,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话 } from "@/lib/enterprise/reply-overdue";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
+import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
 
@@ -326,6 +327,39 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
     expect(发.filter((x) => x.收 === "ou_yi")).toHaveLength(1);
     expect(发.find((x) => x.收 === "ou_yi")!.标题).toBe("超时转来的线索：这一轮分到 4 条");
     expect(await 收回行(丙.id)).toHaveLength(2); // 丙没绑飞书：站内照旧
+  });
+
+  const 快轮到行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 快轮到kind } });
+
+  it("快轮到：同轮转出 3 条，候选人只在整遍扫完后推 1 条（原来逐条各调一次、键随条数变）", async () => {
+    await 建(甲, "2026-11-20 15:00", "项目A");
+    await 建(甲, "2026-11-20 14:30", "项目B");
+    await 建(甲, "2026-11-20 14:00", "项目C");
+    expect(await 转()).toMatchObject({ 转出: 3 });
+    await 等通知推完();
+    const 行 = await 快轮到行(乙.id);
+    // 3 条分完后 乙 前面排几个看数据，进不进 3 条以内都可能；要紧的是最多 1 条、键是整遍的累计 3（原来逐条调会有 :1、:2 的行）
+    expect(行.length).toBeLessThanOrEqual(1);
+    expect(发出的().filter((x) => x.标题.includes("快轮到") && x.收 === "ou_yi").length).toBeLessThanOrEqual(1);
+    // 键仍是「月份 + 累计分配条数」，累计 3 条
+    for (const r of 行) expect(r.dedupeKey).toMatch(/^assign-eta:\d{4}-\d{2}:3$/);
+  });
+
+  it("快轮到：只转 1 条（N=1）和不传汇总的入口，各自照旧推（累计条数为 1 / 2）", async () => {
+    await 建(甲, "2026-11-20 15:00", "项目A");
+    expect(await 转()).toMatchObject({ 转出: 1 });
+    await 等通知推完();
+    const 一 = await 快轮到行(乙.id);
+    expect(一).toHaveLength(1);
+    expect(一[0].dedupeKey).toMatch(/:1$/);
+    // 清掉上面那条，再走不传汇总的入口：分配通知末尾照旧调一次，把同键的一条补回来
+    await prisma.entNotice.deleteMany({ where: { userId: 乙.id, kind: 快轮到kind } });
+    const b = await 建(甲, "2026-11-20 15:00", "项目B");
+    await 分配通知(老板, [{ projectId: b, toUserId: 乙.id }], true);
+    await 等通知推完();
+    const 二 = await 快轮到行(乙.id);
+    expect(二).toHaveLength(1);
+    expect(二[0].dedupeKey).toBe(一[0].dedupeKey);
   });
 
   it("其他入口不变：直接调 分配通知（手动、自动分配走的）仍按接手人一条、立即推飞书", async () => {

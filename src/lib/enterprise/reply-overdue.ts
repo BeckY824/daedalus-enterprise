@@ -125,7 +125,7 @@ import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";
 import { 推通知们, 推汇总 } from "./feishu-push";
 import { 通知文字打码 } from "./notice-mask";
-import { 分配通知, 带放弃链接 } from "./notice-sources";
+import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 已回复的, 是有效沟通, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
@@ -786,6 +786,8 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       } finally {
         for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
         for (const [人, 条们] of [...分到齐]) await 发转出汇总("分到", 人, 条们);
+        // E-493：逐条分配时没推「快轮到」，整遍扫完、「分到」汇总发完后只算一次（每位候选人最多 1 条，门槛和去重键照旧）
+        if (分到齐.size) await 分配后估算推送();
       }
     });
   } catch (e) {
