@@ -757,16 +757,26 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
       const 排好 = [...们].sort((a, b) => (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
       const 收齐 = new Map<string, 提醒条[]>();
+      // E-493：转出那一步同理——原负责人这一轮收回的合成 1 条（跟他的超时汇总一起在他的几条走完时发），接手人这一轮分到的合成 1 条（整遍扫完发）
+      const 收回齐 = new Map<string, 转出条[]>();
+      const 分到齐 = new Map<string, 转出条[]>();
+      const 收转出: 转出收集 = {
+        收回: (人, x) => void 收回齐.set(人, [...(收回齐.get(人) ?? []), x]),
+        分到: (人, x) => void 分到齐.set(人, [...(分到齐.get(人) ?? []), x]),
+      };
       const 发这位 = async (人: string) => {
         const 条们 = 收齐.get(人);
         收齐.delete(人);
         if (条们?.length) await 发超时汇总(人, 条们, 现在);
+        const 收回们 = 收回齐.get(人);
+        收回齐.delete(人);
+        if (收回们?.length) await 发转出汇总("收回", 人, 收回们);
       };
       try {
         for (let i = 0; i < 排好.length; i++) {
           const p = 排好[i];
           try {
-            await 走一步(p, 回了.has(p.id), 现在, 明细, org, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]));
+            await 走一步(p, 回了.has(p.id), 现在, 明细, org, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), 收转出);
           } catch (e) {
             明细.没转成++;
             console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
@@ -774,7 +784,8 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
           if (i === 排好.length - 1 || 排好[i + 1].ownerId !== p.ownerId) await 发这位(p.ownerId);
         }
       } finally {
-        for (const 人 of [...收齐.keys()]) await 发这位(人);
+        for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
+        for (const [人, 条们] of [...分到齐]) await 发转出汇总("分到", 人, 条们);
       }
     });
   } catch (e) {
@@ -840,7 +851,7 @@ export async function 超时转重新起算(现在: Date = new Date()): Promise<
   }
 }
 
-async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织, 收飞书?: (x: 提醒条) => void): Promise<void> {
+async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织, 收飞书?: (x: 提醒条) => void, 收转出?: 转出收集): Promise<void> {
   const 基 = p.基;
   let 行 = p.replyOverdue;
   // 基准变了（改过指定回复时间、从空填上 / 清空换了起算方式、停了的按分配链又分了一次，含停了的链）：整行重来（按新基准算，还没到的这一遍不动）
@@ -881,7 +892,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
     await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
   } else if (步 === "转" && 分来) {
-    if (await 转出去(p, 基, 试过, transfers, 现在, since)) 明细.转出++;
+    if (await 转出去(p, 基, 试过, transfers, 现在, since, 收转出)) 明细.转出++;
     else 明细.没转成++;
   }
 }
@@ -1067,8 +1078,46 @@ async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在
   }
 }
 
+/** E-493：一轮里转出那一步的飞书合成（站内仍逐条）。一条 = 一个转出去的项目；since = 原负责人这一位的计时起点（最早超时的排前面） */
+type 转出条 = { rowId: string; name: string; since: Date };
+type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人: string, x: 转出条) => void };
+
+/** 转出汇总飞书的标题和正文（纯函数，测试直接比）。收回 = 给原负责人，分到 = 给接手人；N = 这一轮条数，列最早超时的 汇总列几个 个 */
+export function 转出汇总文(种: "收回" | "分到", 条们: readonly { name: string; since: Date }[]): { 标题: string; 正文: string } {
+  const N = 条们.length;
+  const 早们 = [...条们].sort((a, b) => a.since.getTime() - b.since.getTime() || (a.name < b.name ? -1 : 1)).slice(0, 汇总列几个);
+  const 名 = (s: string) => {
+    const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
+    return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
+  };
+  const 头 = 种 === "收回"
+    ? `这一轮有 ${N} 条线索因超时一直没记有效沟通，系统已自动收回、分给了其他成员。`
+    : `这一轮有 ${N} 条超时没人跟进的线索，系统自动收回后分给了你。`;
+  return {
+    标题: 种 === "收回" ? `${收回话}：这一轮收回 ${N} 条` : `超时转来的线索：这一轮分到 ${N} 条`,
+    正文: [
+      头,
+      `最早超时的 ${早们.length} 个：`,
+      ...早们.map((x, i) => `${i + 1}. ${名(x.name)}`),
+      ...(N > 早们.length ? [`等 ${N} 条`] : []),
+      种 === "收回" ? "点开首页查看；站内通知仍是逐条的。" : "点开首页，在待办里逐条处理；站内通知仍是逐条的。",
+    ].join("\n"),
+  };
+}
+
+/** 一位这一轮的转出飞书：1 条照旧发那条单条（带自己的原文和链接），多条合成 1 条链到首页。从不抛，站内早已记好 */
+async function 发转出汇总(种: "收回" | "分到", 人: string, 条们: readonly 转出条[]): Promise<void> {
+  try {
+    if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
+    const { 标题, 正文 } = 转出汇总文(种, 条们);
+    挂后台推(推汇总(人, 条们.map((x) => x.rowId), { 标题, 正文, 链接: "/dashboard" }));
+  } catch (e) {
+    console.error(`[超时自动转] 给 ${人} 的${种}汇总飞书没发出，站内通知照旧在`, e);
+  }
+}
+
 /** 自动转一次；转成了回 true */
-async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: number, 现在: Date, since: Date): Promise<boolean> {
+async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: number, 现在: Date, since: Date, 收转出?: 转出收集): Promise<boolean> {
   const 原 = p.ownerId;
   const 原名 = (await prisma.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "原负责人";
   const 附 = `${超时转理由}（原负责人 ${原名} 超时没记有效沟通）`;
@@ -1099,16 +1148,20 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   const 客户名下 = 客户.在谁名下 && 客户.在谁名下 !== 新
     ? (await prisma.user.findUnique({ where: { id: 客户.在谁名下 }, select: { name: true } }))?.name ?? null
     : null;
-  await 分配通知(系统操作人, [{ projectId: p.id, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, 客户名下 ? `${附}；${客户在谁名下话(客户名下)}` : 附);
+  await 分配通知(系统操作人, [{ projectId: p.id, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, 客户名下 ? `${附}；${客户在谁名下话(客户名下)}` : 附,
+    收转出 ? (_to, ids) => { if (ids[0]) 收转出.分到(新, { rowId: ids[0], name: p.name, since }); } : undefined);
   const 客户话 = 客户.去向 === "留给原负责人" ? "；你手上还有这位客户别的项目，客户还在你名下" : 客户.去向 === "跟着走" ? "；客户一起给了接手人" : "";
   // 同超时提醒（E-259）：原负责人记过、但不算有效沟通的那条，说清为什么不算（查不出不挡通知）
   const 无效话 = await 无效沟通话of(p, since, 现在);
+  const 收回ids: string[] = [];
   await notify([原], {
     kind: 超时通知种类,
+    ...(收转出 ? { 不推飞书: true, 新记ids: 收回ids } : {}),
     title: `${收回话}：${p.name}`,
     body: `${p.历史 ? "按规则开始计时以后" : p.按分配 ? "分到你手上以后" : `指定回复时间 ${指定回复文字(p.replyStartAt, p.replyEndAt, 现在)} 过后`}一直没记有效沟通，系统已自动收回，分给了 ${r.接手人}${客户话}${无效话 ? `。${无效话.replace(/。$/u, "")}` : ""}`,
     key: `reply-overdue-out:${p.id}:${原}:${现在.toISOString()}`,
   });
+  if (收转出 && 收回ids[0]) 收转出.收回(原, { rowId: 收回ids[0], name: p.name, since });
   return true;
 }
 

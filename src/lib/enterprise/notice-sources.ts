@@ -93,7 +93,11 @@ async function 客户也转给你(们: readonly 分配条[]): Promise<string | n
  * 线索分出去了：按接手人合并成一条（批量自动分配 10 条给同一个人 = 他收一条「自动分配给你 10 条新线索」）。
  * 自动 = 自动分配 / 批量自动分配 / 建档向导的自动分配；手动 = 指定分配
  */
-export async function 分配通知(谁点的: 人, 条们: readonly 分配条[], 自动: boolean, 另附?: string): Promise<void> {
+export async function 分配通知(
+  谁点的: 人, 条们: readonly 分配条[], 自动: boolean, 另附?: string,
+  /** E-493：传了就站内照旧逐条记、飞书不在这里发，把每位接手人新记的行 id 和项目名交给调用方按人每轮合成（超时转出）；不传 = 老样子 */
+  汇总?: (toUserId: string, ids: string[], 名们: string[]) => void,
+): Promise<void> {
   await 稳("分配通知", async () => {
     const 按人 = new Map<string, 分配条[]>();
     for (const c of 条们) if (c.toUserId && c.toUserId !== 谁点的.id) 按人.set(c.toUserId, [...(按人.get(c.toUserId) ?? []), c]);
@@ -111,7 +115,9 @@ export async function 分配通知(谁点的: 人, 条们: readonly 分配条[],
       const n = 们.length;
       const 头 = 自动 ? "自动分配给你" : `${谁点的.name} 分给你`;
       const 只一条项目 = n === 1 && 们[0].projectId;
+      const 新记ids: string[] = [];
       await notify([toUserId], {
+        ...(汇总 ? { 不推飞书: true, 新记ids } : {}),
         kind: 自动 ? "自动分配" : "分配",
         title: n === 1 ? `${头}一条新线索：${名们[0]}` : `${头} ${n} 条新线索`,
         // 另附（11-17 PR3）：定时分配到点时写「按定时分配，原定 HH:mm」；系统到点自动分的不说「谁点的」
@@ -120,6 +126,8 @@ export async function 分配通知(谁点的: 人, 条们: readonly 分配条[],
         link: 只一条项目 ? await 带放弃链接(toUserId, 们[0].projectId!, `/projects/${们[0].projectId}`) : "/leads",
         key: `assign:${自动 ? "auto" : "manual"}:${们.map((c) => c.projectId ?? c.leadId).sort().join(",").slice(0, 400)}:${分钟()}`,
       });
+      // 去重键挡掉的（这一分钟早记过）没有新行，不进汇总
+      if (汇总 && 新记ids.length) 汇总(toUserId, 新记ids, 名们);
     }
   });
   // 市场管理把已在销售名下的改分给别人（11-19 客户答复）：另告诉原负责人和他的直属上级；接手人照上面收「分给你」
