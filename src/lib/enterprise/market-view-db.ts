@@ -123,14 +123,19 @@ export async function 被遮沟通条件(我: { id: string; role?: string | null
 }
 
 /**
- * 不知道是哪批项目时用（AI 跨客户搜沟通、首页 AI 我的跟进）：保守的子查询写法，圈外 / 非自己负责、没进组、没进公海的项目上的沟通都遮
- * （等我拍板的市场复核、部门市场里按下属口径能进的那几条也遮，多遮不漏）。不是这两种人 = null
+ * 不知道是哪批项目时用（AI 跨客户搜沟通、首页 AI 我的跟进）：保守的子查询写法，宁可多遮不漏。不是这两种人 = null
+ * - 市场视角：负责人不在圈里、没进组、不在公海的项目上的沟通都遮（等我拍板的市场复核那几条也遮）
+ * - 部门市场（P-看-17）：只遮「自己建的、已分给别人、没进组、不在公海」的项目上的沟通；
+ *   不按「非自己负责」一刀切，免得兼销售管理 / 条线总管理、按部门认下属项目点得进详情的人，在这两处被多遮
  */
 export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowUpWhereInput | null> {
   const 身 = await 读被遮身份(我);
   if (!身) return null;
-  const 圈外: Prisma.StringFilter = 身.种 === "市场" ? { notIn: 身.圈 } : { not: 我 };
-  return { projectNode: { is: { project: { is: { pooledAt: null, ownerId: 圈外, members: { none: { userId: 我, inviteStatus: "JOINED" } } } } } } };
+  const 没进组 = { members: { none: { userId: 我, inviteStatus: "JOINED" as const } } };
+  const 项目条件: Prisma.ProjectWhereInput = 身.种 === "市场"
+    ? { pooledAt: null, ownerId: { notIn: 身.圈 }, ...没进组 }
+    : { pooledAt: null, creatorId: 我, ownerId: { not: 我 }, ...没进组 };
+  return { projectNode: { is: { project: { is: 项目条件 } } } };
 }
 
 /**
