@@ -255,19 +255,25 @@ describe("公海里有 N 位匹配 = 公海页对应总数（含项目行、排�
   });
 
   it("O1-N4 r3：无词走缓存路径的数仍等于公海页；项目模式带国家 / 状态等别的筛选时不出提示", async () => {
+    // 甲 / 乙都带上国家、客户状态、跟进状态：下面带这些筛选时，公海客户其实对得上（改前会数出 2，改后应为 0）
     for (const n of ["缓存路径甲", "缓存路径乙"]) {
-      const c = await 客户(n, 乙.id);
+      const c = await 客户(n, 乙.id, { addrCountry: "缓存国", custStatus: "缓存状态", followStatus: "缓存跟进" });
       await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
     }
+    // 已删的公海客户：公海页和客户页提示都不计入
+    const 已删 = await 客户("缓存路径丙", 乙.id, { addrCountry: "缓存国", custStatus: "缓存状态", followStatus: "缓存跟进", deletedAt: new Date() });
+    await prisma.customerPool.create({ data: { customerId: 已删.id, reason: "手动" } });
     const 数 = async (sp: Record<string, string>) => (await 打开(sp, 甲)) as unknown as { total: number; 公海里匹配: number };
     const 公海总数 = (await 读公海页(甲, {}, 1, 20)).总数;
-    expect(await 公海客户行匹配数()).toBeGreaterThanOrEqual(2);
-    // 无词：公海页总数 = 客户行 + 项目行；这里没有公海项目行，客户行数应等于公海页总数
+    expect(公海总数).toBe(2);
+    // 无词：公海页总数 = 客户行 + 项目行；这里没有公海项目行，客户行数应等于公海页总数（不含已删的丙）
     expect(await 公海客户行匹配数()).toBe(公海总数);
     expect(await 公海客户行匹配数("")).toBe(公海总数);
-    // 带词、带别的筛选：点过去的 /pool 只认关键词，数对不上，不出提示
+    // 带词（不带别的筛选）：只数甲、乙，不含已删的丙；和公海页一致
     expect((await 数({ keyword: "缓存路径" })).公海里匹配).toBe(2);
-    for (const extra of [{ country: "不存在国" }, { custStatus: "不存在状态" }, { followStatus: "不存在" }] as Record<string, string>[]) {
+    expect((await 读公海页(甲, { keyword: "缓存路径" }, 1, 20)).总数).toBe(2);
+    // 带词、带别的筛选（值对得上公海客户）：点过去的 /pool 只认关键词，数对不上，不出提示
+    for (const extra of [{ country: "缓存国" }, { custStatus: "缓存状态" }, { followStatus: "缓存跟进" }] as Record<string, string>[]) {
       expect((await 数({ keyword: "缓存路径", ...extra })).公海里匹配, JSON.stringify(extra)).toBe(0);
     }
   });
