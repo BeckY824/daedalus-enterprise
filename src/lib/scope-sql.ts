@@ -119,7 +119,7 @@ export async function 看得到的非公海数(): Promise<number> {
  */
 export async function 全库客户数(): Promise<number> {
   const 条件 = await 客户读条件(defaultClient);
-  return 缓存分组数("客户数:全库", [企业版(), 在看已删(), 条件], () => prisma.customer.count());
+  return 缓存分组数("客户数:全库", [企业版(), 在看已删(), 条件], () => prisma.customer.count(), undefined, true);
 }
 
 /** 名下这一路（不在公海）几位：走负责人索引，只碰自己那几千行 */
@@ -150,7 +150,7 @@ export function 未删公海数(): Promise<number> {
       `SELECT (SELECT COUNT(*) FROM "CustomerPool") - (SELECT COUNT(*) FROM "Customer" c JOIN "CustomerPool" p ON p."customerId" = c.id WHERE c."deletedAt" > 0) AS n`,
     );
     return Number(r.n);
-  });
+  }, undefined, true);
 }
 
 /**

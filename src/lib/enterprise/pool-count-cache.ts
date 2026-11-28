@@ -72,8 +72,15 @@ function 开着(): boolean {
  * 第三轮（11-14）起也给：跟进数公海那一路（scope-sql 公海跟进数，键 = 整句 + 参数）、客户页国家 / grade 下拉（scope-sql 看得到的下拉值，
  * 键 = 列名 + 这个人读客户时限定层并进去的整句条件，活 60 秒）。键要把「结果取决于的全部输入」放进去，不同范围不会拿到同一份
  */
-export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久?: number): Promise<T> {
+export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久?: number, 每次比指纹?: boolean): Promise<T> {
   if (!开着()) return 查();
+  // 每次比指纹：改前每次现数的几句（全库客户数、未删公海数）0–3 秒档也比一次库指纹，指纹变了就现数、和 main 一样不陈旧；
+  // 取不到指纹就照 main 现数（不走 3 秒档、不存）
+  let 先取: string | null | undefined;
+  if (每次比指纹) {
+    先取 = 库指纹();
+    if (先取 === null) return 查();
+  }
   const 键 = JSON.stringify([sql, 值]);
   const 现 = Date.now();
   const 版本 = 写库版本();
@@ -82,11 +89,17 @@ export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: ()
   // 两层判定：近层（3 秒，或显式给的存活）= 改前，只看本进程写库版本、不取指纹；远层（3–30 秒）才取指纹，没变才用。
   // 指纹只在近层过了才取：写密时近层照改前命中，不比改前多一次 stat / pread、也不比改前多查
   let 指纹: string | null | undefined;
-  if (有 && 有.版本 === 版本 && 现 < 有.到) {
+  if (每次比指纹) {
+    指纹 = 先取;
+    if (有 && 有.版本 === 版本 && 有.指纹 === 指纹 && 现 < 有.存于 + 有指纹存活毫秒) {
+      计().命中++;
+      return 有.值 as Promise<T>;
+    }
+  } else if (有 && 有.版本 === 版本 && 现 < 有.到) {
     计().命中++;
     return 有.值 as Promise<T>;
   }
-  if (有 && 活多久 === undefined && 有.版本 === 版本 && 有.指纹 !== null && 现 < 有.存于 + 有指纹存活毫秒) {
+  if (!每次比指纹 && 有 && 活多久 === undefined && 有.版本 === 版本 && 有.指纹 !== null && 现 < 有.存于 + 有指纹存活毫秒) {
     指纹 = 库指纹();
     if (指纹 === 有.指纹) {
       计().命中++;

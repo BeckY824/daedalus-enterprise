@@ -88,9 +88,7 @@ describe("公海分组数缓存按库指纹跨进程作废", () => {
     await 等日志齐(raw, 临时.句);
     expect(临时.句.length).toBe(0);
     子进程写(`INSERT INTO "CustomerPool"(customerId,reason,at) VALUES ('${id}','手动',${Date.now()})`);
-    expect(await 未删公海数()).toBe(0); // 3 秒内照改前：看不到别的进程的写
-    vi.advanceTimersByTime(3_100);
-    expect(await 未删公海数()).toBe(1); // 3 秒后指纹变了 → 重查
+    expect(await 未删公海数()).toBe(1); // 这句 0–3 秒也比指纹：别的进程写了就现数（和 main 一样不陈旧）
     子进程写(`DELETE FROM "CustomerPool" WHERE customerId='${id}'`);
     vi.advanceTimersByTime(3_100);
     expect(await 未删公海数()).toBe(0);
@@ -106,8 +104,23 @@ describe("公海分组数缓存按库指纹跨进程作废", () => {
     await 等日志齐(raw, 临时.句);
     expect(临时.句.length).toBe(0);
     子进程写(`DELETE FROM "Customer" WHERE id='${id}'`);
-    vi.advanceTimersByTime(3_100);
+    expect(await 全库客户数()).toBe(前 - 1); // 3 秒内也现数
+  });
+
+  it("别的进程写入后 3 秒内读到新数：全库客户数、未删公海数各一次", async () => {
+    const id = await 建客户();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.advanceTimersByTime(31_000);
+    const 前 = await 全库客户数();
+    const 公前 = await 未删公海数();
+    vi.advanceTimersByTime(500);
+    子进程写(`INSERT INTO "CustomerPool"(customerId,reason,at) VALUES ('${id}','手动',${Date.now()})`);
+    expect(await 未删公海数()).toBe(公前 + 1);
+    子进程写(`DELETE FROM "CustomerPool" WHERE customerId='${id}'`);
+    子进程写(`DELETE FROM "Customer" WHERE id='${id}'`);
+    vi.advanceTimersByTime(500);
     expect(await 全库客户数()).toBe(前 - 1);
+    expect(await 未删公海数()).toBe(公前);
   });
 
   it("3–30 秒：指纹没变 29 秒仍命中、31 秒重查；指纹变了 3 秒后就重查；显式 60 秒的下拉值照旧", async () => {
