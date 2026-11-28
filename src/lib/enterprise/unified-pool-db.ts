@@ -468,7 +468,8 @@ async function 建客户行筛(sp: 公海筛选, 词们 = 公海词们(sp.keywor
 /** 客户页「公海里有 N 位匹配 ›」的客户那一半：公海页同一套条件（建客户行筛）数全部属性、不带快捷的客户行总数 */
 export async function 公海客户行匹配数(keyword?: string): Promise<number> {
   const 筛 = await 建客户行筛({ keyword } as 公海筛选);
-  const 组 = await 现数分组(筛);
+  // 带词现数；没词走拆开数（进短时缓存，同公海页），数仍等于公海页
+  const 组 = await (公海词们(keyword).length ? 现数分组(筛) : 拆开数分组(筛));
   return 组.reduce((a, r) => a + Number(r.n), 0);
 }
 

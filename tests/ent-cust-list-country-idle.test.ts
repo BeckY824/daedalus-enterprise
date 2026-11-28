@@ -39,7 +39,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
-import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 读公海页, 公海客户行匹配数 } from "@/lib/enterprise/unified-pool-db";
 import { 久未跟进条件, 久未跟进天数 } from "@/app/(app)/customers/query";
 import { dayjs } from "@/lib/utils";
 
@@ -252,6 +252,24 @@ describe("公海里有 N 位匹配 = 公海页对应总数（含项目行、排�
     expect((await 数({ country: "不存在国" })).公海里匹配).toBe(0);
     // 关键词 + 国家：同样不计入
     expect((await 数({ keyword: "筛选词", country: "不存在国" })).公海里匹配).toBe(0);
+  });
+
+  it("O1-N4 r3：无词走缓存路径的数仍等于公海页；项目模式带国家 / 状态等别的筛选时不出提示", async () => {
+    for (const n of ["缓存路径甲", "缓存路径乙"]) {
+      const c = await 客户(n, 乙.id);
+      await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
+    }
+    const 数 = async (sp: Record<string, string>) => (await 打开(sp, 甲)) as unknown as { total: number; 公海里匹配: number };
+    const 公海总数 = (await 读公海页(甲, {}, 1, 20)).总数;
+    expect(await 公海客户行匹配数()).toBeGreaterThanOrEqual(2);
+    // 无词：公海页总数 = 客户行 + 项目行；这里没有公海项目行，客户行数应等于公海页总数
+    expect(await 公海客户行匹配数()).toBe(公海总数);
+    expect(await 公海客户行匹配数("")).toBe(公海总数);
+    // 带词、带别的筛选：点过去的 /pool 只认关键词，数对不上，不出提示
+    expect((await 数({ keyword: "缓存路径" })).公海里匹配).toBe(2);
+    for (const extra of [{ country: "不存在国" }, { custStatus: "不存在状态" }, { followStatus: "不存在" }] as Record<string, string>[]) {
+      expect((await 数({ keyword: "缓存路径", ...extra })).公海里匹配, JSON.stringify(extra)).toBe(0);
+    }
   });
 
   it("英文词（大小写混合）：客户页匹配数 = 公海页总数，备注 / 邮箱 / 联系人里中的不算（O1-N4 r2）", async () => {

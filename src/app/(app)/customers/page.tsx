@@ -270,7 +270,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 项目模式、只带关键词：点过去是公海页，客户那一半用公海页同一套关键词条件（客户名 / 简称 / 编号 / 项目名）数，
   // 不走客户页签的宽口径（还比邮箱、备注、联系人等列，英文词会比公海页多，O1-N4 r2）
   const 同公海页口径 = 按项目 && !去公海还有别的筛选;
-  const 公海客户P = 可能兜底 && total === 0 && 公海总数
+  // 项目模式带了别的筛选：点过去的 /pool 只认关键词，数出来的 N 对不上，不出提示（客户一半记 0，项目一半本来就是 0）
+  const 公海客户P = 可能兜底 && total === 0 && 公海总数 && !(按项目 && 去公海还有别的筛选)
     ? (async () => 同公海页口径 ? await 公海客户行匹配数(sp.keyword) : (((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total) ?? await 数公海筛()))()
     : Promise.resolve(0);
   /*
