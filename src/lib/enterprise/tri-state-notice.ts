@@ -29,6 +29,8 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
+import { 企业版 } from "./switch";
+import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
@@ -89,12 +91,28 @@ export async function 钟上三态提醒(现在: Date = new Date()): Promise<三
   // 今天 00:05 那遍没跑过（停机补跑）：先补跑一遍状态。补跑用现在的规则——停机期间没有更早的、当晚生效的规则可用
   await 三态夜扫(现在);
   const 明细 = await 看全部(async () => {
-    const 发了 = await 发三态提醒(await 夜扫时的规则(规则), 现在, 今天);
-    await 交接挂起兜底(await 读组织(), 今天);
-    return 发了;
+    return 发三态提醒(await 夜扫时的规则(规则), 现在, 今天);
   });
   await setSetting(三态提醒水位键, 今天);
   return 明细;
+}
+
+/** Setting 里的水位：交接挂起兜底上一次跑完的那天（上海日）；和三态提醒水位各记各的 */
+export const 交接兜底水位键 = "entHandoverStuckDay";
+
+/**
+ * 交接挂起兜底的每日一遍（nightly.ts 调，和 钟上三态提醒 并列；P-转-25 ①：超 15 个工作日或 30 天推系统管理员裁决，不依赖三态开关）：
+ * 北京 08:00 起、今天还没跑过才跑；企业版、项目模式开着就跑（三态关着也跑）。每笔只推一次靠 notify 的 key 和 交接挂起兜底 里的「推过」去重，
+ * 三态开着时三态那一遍不再调它，所以不会发两遍。返回推了几条，没到点 / 跑过了 / 没开 = null
+ */
+export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
+  if (!过了三态提醒时刻(现在)) return null;
+  if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+  const 今天 = beijingDay(现在);
+  if ((await getSetting<string>(交接兜底水位键)) === 今天) return null;
+  const n = await 看全部(async () => 交接挂起兜底(await 读组织(), 今天));
+  await setSetting(交接兜底水位键, 今天);
+  return n;
 }
 
 /**
@@ -212,10 +230,13 @@ export async function 交接挂起兜底(org: 组织, 今天: string): Promise<n
   for (const h of 挂) if (!推过.has(h.id)) 新挂of.set(h.fromUserId, [...(新挂of.get(h.fromUserId) ?? []), h]);
   const 标们 = await prisma.entCustomerStateLog.findMany({ where: { reason: 待交接理由 }, select: { customerId: true, fromOwnerId: true, at: true }, orderBy: { at: "asc" } });
   // 还挂在那位停用的人名下、不在公海里的才算（交出去了、进了公海的不再催）
-  const 还在 = new Set((await prisma.customer.findMany({
-    where: { id: { in: [...new Set(标们.map((x) => x.customerId))] }, pool: { is: null }, salesOwner: { active: false } },
-    select: { id: true, salesOwnerId: true },
-  })).filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
+  // id 可能上千：按 500 一段查（SQLite 变量上限，P2029）
+  const 标过的 = [...new Set(标们.map((x) => x.customerId))];
+  const 在名下: { id: string; salesOwnerId: string }[] = [];
+  for (const 批 of 分批(标过的)) {
+    在名下.push(...(await prisma.customer.findMany({ where: { id: { in: 批 }, pool: { is: null }, salesOwner: { active: false } }, select: { id: true, salesOwnerId: true } })));
+  }
+  const 还在 = new Set(在名下.filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
   // 已经在离职交接里等确认的不在这里催（T6 那条管）
   for (const id of await 离职交接中的(prisma, [...还在])) 还在.delete(id);
   const 按人 = new Map<string, { 起: Date; 数: Set<string> }>();

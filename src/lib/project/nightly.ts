@@ -38,7 +38,7 @@ import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterpr
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
 import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-state-db";
-import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
+import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
@@ -127,6 +127,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 三态提醒：排在三态那一段后面（先改状态再发），自己按北京 08:00 和当天水位判
       .then(() => 钟上三态提醒(现在))
       .then(() => undefined, (e) => console.error("[三态提醒] 出错，下一遍再试", e))
+      // 离职交接挂起超期推系统管理员裁决（P-转-25 ①）：不依赖三态开关，和三态提醒并列、各记各的水位；自己按北京 08:00 和当天水位判
+      .then(() => 钟上交接挂起兜底(现在))
+      .then(() => undefined, (e) => console.error("[交接兜底] 出错，下一遍再试", e))
       // ④ 扫库检测（E-383）：北京 00:05 后扫昨天、08:00 后发昨天的，各一天一次，开关关了不跑；扫和清理避开 00:15–00:50、03:15–03:50 备份窗口（E-387）
       .then(() => 钟上扫库检测(现在))
       .then(() => undefined, (e) => console.error("[扫库检测] 出错，下一遍再试", e))

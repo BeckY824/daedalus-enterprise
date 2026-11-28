@@ -514,7 +514,8 @@ export async function 离职交接中的(db: 库, ids: readonly string[]): Promi
     if (盖) for (const id of 盖) { if (要.has(id)) 中.add(id); }
     else 走的人.add(h.fromUserId);
   }
-  if (走的人.size) for (const c of await db.customer.findMany({ where: { id: { in: [...ids] }, salesOwnerId: { in: [...走的人] } }, select: { id: true } })) 中.add(c.id);
+  // ids 可能上千（交接挂起兜底按人合并的客户）：SQLite 变量上限，按 500 一段查（P2029）
+  if (走的人.size) for (const 批 of 分批([...ids])) for (const c of await db.customer.findMany({ where: { id: { in: 批 }, salesOwnerId: { in: [...走的人] } }, select: { id: true } })) 中.add(c.id);
   return 中;
 }
 
