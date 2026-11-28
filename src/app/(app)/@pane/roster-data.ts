@@ -19,9 +19,7 @@ import { 拼地址 } from "@/lib/enterprise/customer-v2";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
-import { 我的市场视角 } from "@/lib/enterprise/market-view-db";
-import { 沟通被遮, 被遮沟通选 } from "@/lib/enterprise/market-view";
-import { 看全部 } from "@/lib/team-scope";
+import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
 
@@ -77,14 +75,8 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   ]);
   const 位 = new Map(ids?.map((id, i) => [id, i]));
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
-  // 市场成员：名单上「最近一句」是客户已分出去的项目上的（不分谁记的），不给（P-看-20）；只有市场成员多查这一句
-  const 被遮的 = new Set<string>();
-  const 视角 = 企业 ? await 我的市场视角(me.id) : null;
-  if (视角 === "市场成员") {
-    const 最近ids = [...new Set([...rows, ...我的].flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))];
-    const 行 = 最近ids.length ? await 看全部(() => prisma.followUp.findMany({ where: { id: { in: 最近ids } }, select: { id: true, ...被遮沟通选(me.id) } })) : [];
-    for (const r of 行) if (沟通被遮(me.id, 视角, r)) 被遮的.add(r.id);
-  }
+  // 市场视角 / 部门市场：名单上「最近一句」挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给（P-看-20）；不是这两种人不读项目
+  const 被遮的 = 企业 ? await 被遮的沟通们(me, [...new Set([...rows, ...我的].flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))]) : new Set<string>();
   const 一行 = (c: (typeof 取)[number]) => {
     const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
     return {

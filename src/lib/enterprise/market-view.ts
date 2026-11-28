@@ -97,23 +97,3 @@ export function 部门市场无市场角色该转向(
   if (p.pooledAt || !p.ownerId || p.ownerId === 我 || p.creatorId !== 我 || p.已加入?.includes(我)) return false;
   return 部门市场无市场角色(org, 我, 市场成员集);
 }
-
-/**
- * 市场成员打开已分给销售的客户：已分出去的项目上的沟通不给看正文、截图、附件，只给条数和最近一次时间（P-看-20，E-490 第 1 件；E-497 末段 11-28 改：不分谁记的，市场成员自己记的也一样，要看点进项目沟通）。
- * 不挂项目的老沟通、公海里的项目、我是负责人 / 已进组的项目都不遮；市场管理、销售、总管理等别的角色不遮。
- * 「已分给销售」和 市场挡详情 同一把尺（负责人不在圈里、我没进组、不在公海），所以点得进详情的项目不会被遮。
- * 下面三样口径一致，tests/ent-market-follow-hide.test.ts 逐格钉：本函数（逐条判）、被遮沟通选（给 select 用）、market-view-db.ts 被遮沟通条件（给 where 用）
- */
-export type 沟通被遮格 = { projectNode?: { project: { ownerId: string; pooledAt: Date | null; members: readonly { userId: string }[] } } | null };
-export function 沟通被遮(我: string, 视角: 市场视角 | null | undefined, f: 沟通被遮格): boolean {
-  if (视角 !== "市场成员") return false;
-  const p = f.projectNode?.project;
-  if (!p || p.pooledAt) return false;
-  return p.ownerId !== 我 && !p.members.some((m) => m.userId === 我);
-}
-/** 给 findMany 的 select 带上判被遮要的几格（members 只取我自己那一行，已加入才算，同 市场进不了详情的） */
-export function 被遮沟通选(我: string) {
-  return {
-    projectNode: { select: { project: { select: { ownerId: true, pooledAt: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } } } } },
-  } as const;
-}

@@ -1222,11 +1222,12 @@ export default function RecordView({
     <div className="rec-tl" ref={时间线框}>
       {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（不分谁记的，E-497） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows">
-          已分出去的项目上的沟通 {被遮沟通.条数} 条，最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
+          <span className="rec-hidden-follows-t">已分出去的项目上的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+          <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
-      {entries.length === 0 && (
+      {entries.length === 0 && !(被遮沟通 && filter === "全部") && (
         <div style={{ padding: "36px 0", textAlign: "center", color: "var(--text-muted)" }}>
           {filter !== "CONTRACT" && history.hasMore ? "已加载的记录中暂无此类型，可继续加载更早的跟进。" : filter === "全部" ? (摆法.沟通汇总 ? 去项目跟进 ? "还没有沟通记录。点右上「新建沟通」记一条" : `还没有沟通记录。点上方「${跟进按钮字}」记一条` : "还没有任何记录。上面随手记一笔，或粘一段聊天记录让 AI 整理。") : "这个类型下还没有记录"}
         </div>
@@ -1736,7 +1737,7 @@ export default function RecordView({
 
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
-          全部沟通数: `${history.rows.length}${history.hasMore ? "+" : ""}`,
+          全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
           待办: 摆法.待办 ? 节(客户详情待办, 待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,

@@ -43,6 +43,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 客户沟通汇总, 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 列表最近一句们, 跨客户跟进可见条件, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 被遮沟通条件宽, 被遮项目们, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 
 const 渠运 = "fatt_qy";
@@ -138,18 +139,24 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     expect("错" in 删).toBe(true);
   });
 
-  it("销售、市场管理（含看下属渠运的客户）、总管理：照旧，不遮", async () => {
+  it("销售：照旧，不遮；市场管理（11-28 口径 A）：已分给销售的项目他同样进不去详情，同样遮（甲、乙两位客户都是）", async () => {
     const 销 = await 看汇总(销售, 甲);
     expect(销.被遮).toBeUndefined();
     expect(销.rows.map((x) => x.title)).toContain("销售跟进");
-    const 管 = await 看汇总(市管, 甲);
-    expect(管.被遮).toBeUndefined();
-    expect(管.rows.map((x) => x.title)).toContain("销售跟进");
     当(销售);
     expect("错" in (await 以谁的身份(销售, () => 认附件父记录({ ...无, followUpId: 沟通["销售跟进"] }, false)))).toBe(false);
+    const 管 = await 看汇总(市管, 甲);
+    expect(管.被遮).toEqual({ 条数: 2, 最近: 时刻(2).toISOString() });
+    expect(管.rows.map((x) => x.title)).toEqual(["客户本身的老跟进"]);
+    const 管乙 = await 看汇总(市管, 乙);
+    expect(管乙.被遮?.条数).toBe(1);
+    expect(管乙.rows).toEqual([]);
+    当(市管);
+    const 挡 = await 以谁的身份(市管, () => 认附件父记录({ ...无, followUpId: 沟通["市管的潜客培育"] }, false));
+    expect("错" in 挡 && 挡.状态).toBe(404);
   });
 
-  it("市场自己负责的客户 / 项目：不遮（项目负责人是自己）", async () => {
+  it("市场自己负责的客户 / 项目：不遮（项目负责人是自己，进得去详情）", async () => {
     const 自 = (await raw.customer.create({ data: { name: "QA-渠运自己的客户", phone: "13800004711", salesOwnerId: 渠运, creator: { create: { userId: 渠运 } } } })).id;
     const P = (await raw.project.create({ data: { name: "渠运自己的项目", customerId: 自, ownerId: 渠运, creatorId: 渠运 } })).id;
     忘掉企业版范围();
@@ -190,5 +197,61 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     当(销售);
     const 销2 = await 以谁的身份(销售, () => 列表最近一句们({ id: 销售 }, [{ id: 甲, lastFollowAt: 时刻(300) }], true));
     expect(销2[甲]).toContain("最新的销售跟进");
+  });
+
+  it("首页 AI 我的跟进 / 跨客户 AI：宽条件把我记在已分出去的项目上的沟通排除；销售没有这个条件", async () => {
+    const 渠 = await 以谁的身份(渠运, () => 被遮沟通条件宽(渠运));
+    expect(渠).not.toBeNull();
+    const 我的 = await raw.followUp.findMany({ where: { ownerId: 渠运, NOT: 渠! }, select: { title: true } });
+    expect(我的.map((x) => x.title)).not.toContain("潜客培育");
+    const 管 = await 以谁的身份(市管, () => 被遮沟通条件宽(市管));
+    const 管的 = await raw.followUp.findMany({ where: { ownerId: 市管, NOT: 管! }, select: { title: true } });
+    expect(管的.map((x) => x.title)).not.toContain("市管的潜客培育");
+    expect(await 以谁的身份(销售, () => 被遮沟通条件宽(销售))).toBeNull();
+  });
+
+  it("已删项目上的沟通：客户页遮并计数，客户列表「最近一句」、左侧名单同口径（不因项目进回收站而露出）", async () => {
+    const 丙 = (await raw.customer.create({ data: { name: "QA-丙", phone: "13800004721", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+    const 活 = (await raw.project.create({ data: { name: "丙的项目", customerId: 丙, ownerId: 销售, creatorId: 渠运 } })).id;
+    const 删 = (await raw.project.create({ data: { name: "丙删掉的项目", customerId: 丙, ownerId: 销售, creatorId: 渠运 } })).id;
+    await 记(丙, 销售, "活项目上的沟通", 500, 活);
+    const 最新 = await 记(丙, 销售, "已删项目上的沟通", 501, 删);
+    await raw.$executeRawUnsafe('UPDATE "Project" SET deletedAt = ? WHERE id = ?', new Date().toISOString(), 删);
+    忘掉企业版范围();
+    const 页 = await 看汇总(渠运, 丙);
+    expect(页.rows).toEqual([]);
+    expect(页.被遮).toEqual({ 条数: 2, 最近: 时刻(501).toISOString() });
+    当(渠运);
+    const 句 = await 以谁的身份(渠运, () => 列表最近一句们({ id: 渠运 }, [{ id: 丙, lastFollowAt: 时刻(501) }], true));
+    expect(句[丙]).toBeUndefined();
+    expect((await 以谁的身份(渠运, () => 被遮的沟通们({ id: 渠运 }, [最新]))).has(最新)).toBe(true);
+    当(销售);
+    expect(Object.keys(await 以谁的身份(销售, () => 被遮的沟通们({ id: 销售 }, [最新])))).toEqual([]);
+  });
+
+  it("按部门认的市场成员、没有市场角色、兼着销售（P-看-17）：进不去详情的项目上的沟通同样遮，自己负责的不遮", async () => {
+    const 兼 = "fatt_jx";
+    await raw.user.create({ data: { id: 兼, email: `${兼}@x.com`, name: 兼, password: "x", role: "SALES" } });
+    const 市场部 = (await raw.entDept.findFirst({ where: { name: "市场部" } }))!.id;
+    await raw.entMember.create({ data: { userId: 兼, bizRole: "sales", deptId: 市场部 } });
+    const 己 = (await raw.customer.create({ data: { name: "QA-兼销客户", phone: "13800004731", salesOwnerId: 兼, creator: { create: { userId: 兼 } } } })).id;
+    const 己项目 = (await raw.project.create({ data: { name: "兼销自己的项目", customerId: 己, ownerId: 兼, creatorId: 兼 } })).id;
+    const 他项目 = (await raw.project.create({ data: { name: "兼销建、已分给同事的项目", customerId: 己, ownerId: 同事, creatorId: 兼 } })).id;
+    await 记(己, 同事, "同事在我项目上记的", 600, 己项目);
+    await 记(己, 同事, "同事项目上的沟通", 601, 他项目);
+    忘掉企业版范围();
+    const ids = await 以谁的身份(兼, () => 被遮项目们({ id: 兼 }, [己项目, 他项目]));
+    expect([...ids]).toEqual([他项目]);
+    // 销售、销管不在市场部的：不遮
+    expect([...(await 以谁的身份(同事, () => 被遮项目们({ id: 同事 }, [己项目, 他项目])))]).toEqual([]);
+  });
+
+  it("客户页提示条（源码钉）：全被遮时不再出「还没有沟通记录」、卡片标题数含被遮的、提示条带 title 悬停全文且时间单独不被截", () => {
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/customers/[id]/RecordView.tsx"), "utf8");
+    expect(源).toContain('entries.length === 0 && !(被遮沟通 && filter === "全部")');
+    expect(源).toContain("history.rows.length + (被遮沟通?.条数 ?? 0)");
+    expect(源).toMatch(/className="rec-hidden-follows"[^>]*title=/);
+    const 样式 = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+    expect(样式).toMatch(/\.rec-hidden-follows-m \{[^}]*flex: none/);
   });
 });
