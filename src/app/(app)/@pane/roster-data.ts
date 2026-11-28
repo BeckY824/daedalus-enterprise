@@ -19,6 +19,9 @@ import { 拼地址 } from "@/lib/enterprise/customer-v2";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 我的市场视角 } from "@/lib/enterprise/market-view-db";
+import { 沟通被遮, 被遮沟通选 } from "@/lib/enterprise/market-view";
+import { 看全部 } from "@/lib/team-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
 
@@ -55,7 +58,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
       没统计信息的 SQLite 会挑 (deletedAt, occurredAt) 顺着时间扫 25 万条再挑这 50 位（55–60 ms，迁移 137 带出来的）；
       先按 customerId 排，(customerId, …) 的索引接得住，每位内部还是按时间倒序，截出来的那条不变（0.2 ms，tests/perf-85k-indexes.test.ts 钉着）
     */
-    followUps: { orderBy: [{ customerId: "asc" as const }, { occurredAt: "desc" as const }], take: 1, select: { content: true, type: true } },
+    followUps: { orderBy: [{ customerId: "asc" as const }, { occurredAt: "desc" as const }], take: 1, select: { id: true, content: true, type: true } },
     // 最近一条还没做的计划：「本周要跟」那个页签和右下角的圆点都看它
     plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" as const }, { id: "asc" as const }], select: { plannedAt: true, plannedOn: true } },
   } satisfies Prisma.CustomerSelect;
@@ -74,6 +77,14 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   ]);
   const 位 = new Map(ids?.map((id, i) => [id, i]));
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
+  // 市场成员：名单上「最近一句」是销售等别人记的、客户已分出去的，不给（P-看-20）；只有市场成员多查这一句
+  const 被遮的 = new Set<string>();
+  const 视角 = 企业 ? await 我的市场视角(me.id) : null;
+  if (视角 === "市场成员") {
+    const 最近ids = [...new Set([...rows, ...我的].flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))];
+    const 行 = 最近ids.length ? await 看全部(() => prisma.followUp.findMany({ where: { id: { in: 最近ids } }, select: { id: true, ...被遮沟通选(me.id) } })) : [];
+    for (const r of 行) if (沟通被遮(me.id, 视角, r)) 被遮的.add(r.id);
+  }
   const 一行 = (c: (typeof 取)[number]) => {
     const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
     return {
@@ -83,7 +94,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
       lastFollowAt: c.lastFollowAt ? c.lastFollowAt.toISOString() : null,
       ownerName: 负责人显示名(c.salesOwner.name),
       mine: c.salesOwnerId === me.id,
-      lastNote: c.followUps[0]?.content?.trim().slice(0, 60) || null,
+      lastNote: c.followUps[0] && !被遮的.has(c.followUps[0].id) ? c.followUps[0].content?.trim().slice(0, 60) || null : null,
       // 渠道名 > 转介绍 > 最近一次跟进方式，都没有就留空。
       // 企业版（11-04 用户：名单里名字上方从「来源」改成客户所在国家地区）：国内「省 市」、国外「国家 城市」，不带区；没填就留空
       source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),

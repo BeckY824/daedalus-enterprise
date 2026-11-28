@@ -185,6 +185,7 @@ export default function RecordView({
   plan,
   followUps,
   followUpsHasMore = false,
+  被遮沟通 = null,
   users,
   channels,
   aiEnabled,
@@ -1219,6 +1220,12 @@ export default function RecordView({
   );
   const 时间线 = (
     <div className="rec-tl" ref={时间线框}>
+      {/* 市场成员看已分给销售的客户（P-看-20）：别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件；自己记的在下面照旧 */}
+      {被遮沟通 && filter === "全部" && (
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows">
+          销售等别人记的沟通 {被遮沟通.条数} 条，最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}
+        </div>
+      )}
       {entries.length === 0 && (
         <div style={{ padding: "36px 0", textAlign: "center", color: "var(--text-muted)" }}>
           {filter !== "CONTRACT" && history.hasMore ? "已加载的记录中暂无此类型，可继续加载更早的跟进。" : filter === "全部" ? (摆法.沟通汇总 ? 去项目跟进 ? "还没有沟通记录。点右上「新建沟通」记一条" : `还没有沟通记录。点上方「${跟进按钮字}」记一条` : "还没有任何记录。上面随手记一笔，或粘一段聊天记录让 AI 整理。") : "这个类型下还没有记录"}

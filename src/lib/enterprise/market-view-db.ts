@@ -1,6 +1,7 @@
 /** 市场视角的读库部分：认人、圈、等我拍板的市场复核。规矩在 market-view.ts */
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
@@ -75,4 +76,22 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
     if (市场挡详情(身份.org, 我, 身份.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: r.members.map((m) => m.userId) }, 复核.has(r.id))) out.add(r.id);
   }
   return out;
+}
+
+/**
+ * 被遮的沟通（P-看-20，规矩见 market-view.ts 沟通被遮）的 where：我是市场成员视角才有，其他人 = null（不遮）。
+ * 和 沟通被遮 逐条判同一口径：别人记的、挂在项目上、项目没进公海、项目负责人不是我、我没进组
+ */
+export async function 被遮沟通条件(我: string): Promise<Prisma.FollowUpWhereInput | null> {
+  const 身份 = await 读市场身份(我);
+  if (身份?.视角 !== "市场成员") return null;
+  return {
+    ownerId: { not: 我 },
+    projectNode: { is: { project: { is: { pooledAt: null, ownerId: { not: 我 }, members: { none: { userId: 我, inviteStatus: "JOINED" } } } } } },
+  };
+}
+
+/** 逐条判用：我的市场视角（不是市场成员 = null），一次读 */
+export async function 我的市场视角(我: string): Promise<市场视角 | null> {
+  return (await 读市场身份(我))?.视角 ?? null;
 }

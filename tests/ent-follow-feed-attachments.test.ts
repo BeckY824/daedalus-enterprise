@@ -129,12 +129,12 @@ afterAll(async () => {
 describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
   it("渠运看自己建、已分给销售的客户：自己建的项目上那条带截图；看不到的项目上的沟通和附件都不出", async () => {
     const r = await 看汇总(渠运, 甲);
-    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "销售跟进", "潜客培育"]);
+    // 销售记的那条（销售跟进）对市场成员只剩条数 + 最近时间（P-看-20，E-490 第 1 件，tests/ent-market-follow-hide.test.ts 细测）
+    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "潜客培育"]);
+    expect(r.被遮?.条数).toBe(1);
     expect(附件of(r.rows)).toEqual({ 潜客培育: ["潜客培育-0.png", "潜客培育-1.png"] });
     expect(JSON.stringify(r)).not.toContain("销售项目的沟通");
     expect(JSON.stringify(r)).not.toContain("同事项目的沟通");
-    // 没附件的那条不带这个字段（不是空数组）
-    expect(r.rows.find((x) => x.title === "销售跟进")).not.toHaveProperty("附件");
     const 放行 = await 和接口一样(渠运, 甲, r.rows);
     expect(放行.size).toBe(2);
   });
@@ -172,7 +172,7 @@ describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
   });
 
   it("翻页：第二页上的沟通附件照样带", async () => {
-    for (let i = 0; i < 汇总每页; i++) await 记(甲, 销售, `新跟进${i}`, 10 + i, 项目["渠运建的项目"]);
+    for (let i = 0; i < 汇总每页; i++) await 记(甲, 渠运, `新跟进${i}`, 10 + i, 项目["渠运建的项目"]);
     const 一 = await 看汇总(渠运, 甲);
     expect(一.hasMore).toBe(true);
     expect(附件of(一.rows)).toEqual({});

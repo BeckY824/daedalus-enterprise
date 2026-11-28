@@ -15,6 +15,7 @@ import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of,
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
+import { 被遮沟通条件 } from "@/lib/enterprise/market-view-db";
 
 /**
  * ?opportunityId= / ?leadId= / ?contactId= / ?projectId= / ?followUpId=，多选一（沟通记录的截图、录音 10-31 F-跟进-07）。
@@ -134,6 +135,9 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
   if (!f) return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
+  // 市场成员看已分给销售的客户：销售等别人记的沟通，截图、录音、附件一概不给（看、下载、直接按网址取都挡，P-看-20）；自己记的照旧
+  const 被遮 = await 被遮沟通条件(我.id);
+  if (被遮 && (await 看全部(() => prisma.followUp.count({ where: { AND: [{ id: f.id }, 被遮] } }))) > 0) return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核
   const 本人售后 = 要改 !== "删" && f.afterSale && f.ownerId === 我.id;
   const 取挂 = () => prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true } });
