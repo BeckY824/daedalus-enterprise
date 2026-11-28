@@ -228,7 +228,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       // 采用原系统让无主客户出了公海的：这一笔全部定完、同一个事务末尾再补潜客培育（nurture-rows.ts）
       await 补待补的(tx, 批.id, 用户.id);
       // 客户电话落主联系人（E-260）：这一笔全部定完、同一个事务末尾落（新建的主联系人、补的号记进这一批，整批撤回一起退）
-      await 补号码待补的(tx, 批.id);
+      await 补号码待补的(tx, 批.id, undefined, 用户.id);
       await tx.entImportBatch.update({
         where: { id: 批.id },
         data: { status: "done", finishedAt: new Date(), plan: J(计划), total: 结果.定了, cursor: 结果.定了, created: 建了, updated: 改了, skipped: 结果.定了 - 建了 - 改了 },

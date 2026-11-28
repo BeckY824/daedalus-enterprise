@@ -401,6 +401,8 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
         isPrimary: v.isPrimary === true,
         remark: 串(v.remark),
         customerId: String(v.customerId),
+        // 贡献人（P-挂靠-03）：原表联系人行没有「创建人」列，记导入账号；操作人没给（老调用方）不记
+        ...(操作人 ? { createdById: 操作人 } : {}),
         ...Object.fromEntries(联系人新列.map((k) => [k, 串(v[k] ?? null)])),
       },
       select: { id: true },
@@ -833,7 +835,7 @@ export async function 号码待补(tx: Tx, 批次Id: string, customerId: string,
  * 原系统同步来的联系人（对照表连着）电话格不补、号进子表：补了下次同步那一格会算我们这边改过、记冲突。
  * 最多 = 这一趟处理几行（收尾分几个小事务补，不攥着写锁）；返回还有没有没补的
  */
-export async function 补号码待补的(tx: Tx, 批次Id: string, 最多?: number): Promise<boolean> {
+export async function 补号码待补的(tx: Tx, 批次Id: string, 最多?: number, 操作人?: string): Promise<boolean> {
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 号码行, kind: 号码待补种 }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], ...(最多 ? { take: 最多 } : {}) });
   const 记 = (data: Omit<Prisma.EntImportRowUncheckedCreateInput, "batchId">) => tx.entImportRow.create({ data: { batchId: 批次Id, ...data } });
   for (const r of 行们) {
@@ -841,7 +843,7 @@ export async function 补号码待补的(tx: Tx, 批次Id: string, 最多?: numb
     const 号 = String(解<{ 号?: string }>(r.written, {}).号 ?? "");
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true } });
     const 落 = c
-      ? await 导入号落主联系人(tx, customerId, 号, c.name, 不是同步来的(tx))
+      ? await 导入号落主联系人(tx, customerId, 号, c.name, 不是同步来的(tx), 操作人)
       : ({ 怎么: "已有" } as const);
     const externalId = 号码带出(customerId);
     if (落.怎么 === "新建") {
@@ -1287,7 +1289,7 @@ function 原因(e: unknown): string {
 async function 收尾(批次Id: string, 用户: Actor): Promise<void> {
   // 企业版客户电话落主联系人（E-260）：整批行都写完再落（同一批的联系人行已经建好，补到他身上，不另建一位）；
   // 每 100 位一个小事务，断了下次续写进来接着补（待补行补完就删）
-  for (let 还有 = true; 还有; ) 还有 = await 查完再写((tx) => 看全部(() => 补号码待补的(tx, 批次Id, 100)));
+  for (let 还有 = true; 还有; ) 还有 = await 查完再写((tx) => 看全部(() => 补号码待补的(tx, 批次Id, 100, 用户.id)));
   // 整批行都处理完再补（nurture-rows.ts）：同一批的商机行已经建了项目的不再补；没待补的行就是空跑一句。别处已经收过尾 = 待补行已经清掉
   await 查完再写((tx) => 看全部(() => 补待补的(tx, 批次Id, 用户.id)));
   await 项目客户重算状态(批次Id);
