@@ -786,8 +786,8 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       } finally {
         for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
         for (const [人, 条们] of [...分到齐]) await 发转出汇总("分到", 人, 条们);
-        // E-493：逐条分配时没推「快轮到」，整遍扫完、「分到」汇总发完后只算一次（每位候选人最多 1 条，门槛和去重键照旧）
-        if (分到齐.size) await 分配后估算推送();
+        // E-493：逐条分配时没推「快轮到」，整遍扫完、「分到」汇总发完后只算一次（每位候选人最多 1 条，门槛和去重键照旧）；看这一遍转成过没有，不看站内通知记没记上
+        if (明细.转出 > 0) await 分配后估算推送();
       }
     });
   } catch (e) {
@@ -1036,14 +1036,16 @@ const 汇总名字数 = 30;
 /** 一轮里给同一位负责人的新超时提醒（站内已记，飞书待合成） */
 type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" };
 
+/** 汇总里的项目名：去空白、打码、过长截断 */
+function 名(s: string): string {
+  const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
+  return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
+}
+
 /** 汇总飞书的标题和正文（纯函数，测试直接比）。N = 这一轮给他新记的超时提醒条数，列 汇总列几个 个最早超时的 */
 export function 超时汇总文(条们: readonly { name: string; since: Date; 转: "转" | "再提醒" | "自留" }[], 转时: string): { 标题: string; 正文: string } {
   const N = 条们.length;
   const 早们 = [...条们].sort((a, b) => a.since.getTime() - b.since.getTime() || (a.name < b.name ? -1 : 1)).slice(0, 汇总列几个);
-  const 名 = (s: string) => {
-    const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
-    return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
-  };
   const 转数 = 条们.filter((x) => x.转 === "转").length;
   const 再数 = 条们.filter((x) => x.转 === "再提醒").length;
   const 留数 = 条们.filter((x) => x.转 === "自留").length;
@@ -1088,10 +1090,6 @@ type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人:
 export function 转出汇总文(种: "收回" | "分到", 条们: readonly { name: string; since: Date }[]): { 标题: string; 正文: string } {
   const N = 条们.length;
   const 早们 = [...条们].sort((a, b) => a.since.getTime() - b.since.getTime() || (a.name < b.name ? -1 : 1)).slice(0, 汇总列几个);
-  const 名 = (s: string) => {
-    const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
-    return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
-  };
   const 头 = 种 === "收回"
     ? `这一轮有 ${N} 条线索因超时一直没记有效沟通，系统已自动收回、分给了其他成员。`
     : `这一轮有 ${N} 条超时没人跟进的线索，系统自动收回后分给了你。`;
@@ -1102,7 +1100,7 @@ export function 转出汇总文(种: "收回" | "分到", 条们: readonly { nam
       `最早超时的 ${早们.length} 个：`,
       ...早们.map((x, i) => `${i + 1}. ${名(x.name)}`),
       ...(N > 早们.length ? [`等 ${N} 条`] : []),
-      种 === "收回" ? "点开首页查看；站内通知仍是逐条的。" : "点开首页，在待办里逐条处理；站内通知仍是逐条的。",
+      种 === "收回" ? "站内通知里可逐条查看。" : "点开首页，在待办里逐条处理；站内通知仍是逐条的。",
     ].join("\n"),
   };
 }
@@ -1112,7 +1110,8 @@ async function 发转出汇总(种: "收回" | "分到", 人: string, 条们: re
   try {
     if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
     const { 标题, 正文 } = 转出汇总文(种, 条们);
-    挂后台推(推汇总(人, 条们.map((x) => x.rowId), { 标题, 正文, 链接: "/dashboard" }));
+    // 收回：线索已不在他名下，首页看不到，不带链接；分到：链首页
+    挂后台推(推汇总(人, 条们.map((x) => x.rowId), { 标题, 正文, 链接: 种 === "收回" ? null : "/dashboard" }));
   } catch (e) {
     console.error(`[超时自动转] 给 ${人} 的${种}汇总飞书没发出，站内通知照旧在`, e);
   }

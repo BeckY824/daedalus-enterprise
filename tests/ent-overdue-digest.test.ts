@@ -6,6 +6,11 @@
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
+const 抛一次 = vi.hoisted(() => ({ 要抛: false }));
+vi.mock("@/app/(app)/leads/assign-actions", async (orig) => {
+  const m = await orig<typeof import("@/app/(app)/leads/assign-actions")>();
+  return { ...m, 超时转出: (...a: Parameters<typeof m.超时转出>) => { if (抛一次.要抛) { 抛一次.要抛 = false; return Promise.reject(new Error("boom")); } return m.超时转出(...a); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
@@ -282,7 +287,8 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
     const 乙发 = 发.find((x) => x.收 === "ou_yi")!;
     expect(甲发.标题).toBe(`${收回话}：这一轮收回 3 条`);
     expect(甲发.正文).toMatch(/1\. 项目C[\s\S]*2\. 项目B[\s\S]*3\. 项目A/);
-    expect(甲发.链接们).toEqual(["https://crm.example.test/dashboard"]);
+    expect(甲发.链接们).toEqual([]); // 线索已不在他名下，首页看不到，不带链接
+    expect(甲发.正文).not.toContain("点开首页");
     expect(乙发.标题).toBe("超时转来的线索：这一轮分到 3 条");
     expect(乙发.正文).toMatch(/1\. 项目C[\s\S]*3\. 项目A/);
     expect(乙发.链接们).toEqual(["https://crm.example.test/dashboard"]);
@@ -327,6 +333,25 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
     expect(发.filter((x) => x.收 === "ou_yi")).toHaveLength(1);
     expect(发.find((x) => x.收 === "ou_yi")!.标题).toBe("超时转来的线索：这一轮分到 4 条");
     expect(await 收回行(丙.id)).toHaveLength(2); // 丙没绑飞书：站内照旧
+  });
+
+  it("某一项中途抛错：另两条照转，每人仍只收 1 条汇总、不重复（finally 路径）", async () => {
+    await 建(甲, "2026-11-20 15:00", "项目A");
+    await 建(甲, "2026-11-20 14:30", "项目B");
+    await 建(甲, "2026-11-20 14:00", "项目C");
+    // 超时转出 第一次调用时抛（只抛一次）：这一项算没转成，其余照走
+    await 扫("2026-11-20 16:00"); // 提醒
+    fetchMock.mockClear();
+    抛一次.要抛 = true;
+    const 明细 = await 扫("2026-11-20 16:30");
+    expect(明细).toMatchObject({ 转出: 2, 没转成: 1 });
+    const 发 = 不含快轮到(发出的());
+    expect(发.filter((x) => x.收 === "ou_jia")).toHaveLength(1);
+    expect(发.find((x) => x.收 === "ou_jia")!.标题).toBe(`${收回话}：这一轮收回 2 条`);
+    expect(发.filter((x) => x.收 === "ou_yi")).toHaveLength(1);
+    expect(发.find((x) => x.收 === "ou_yi")!.标题).toBe("超时转来的线索：这一轮分到 2 条");
+    expect(await 收回行(甲.id)).toHaveLength(2);
+    expect(await 分配行(乙.id)).toHaveLength(2);
   });
 
   const 快轮到行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 快轮到kind } });
