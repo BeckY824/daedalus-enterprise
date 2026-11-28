@@ -5,7 +5,8 @@
  *     这一遍只读钟、不按白天改过的规则对钟（用夜扫那份规则），当天夜扫没跑过的先补跑一遍。
  *     停机几天：开机那天只发当天这一条汇总，不逐天补（M-公海-26）；漏发的「进入沉睡」「待回收第 N 次」由 算三态() 今天补发
  *   - 发什么：一个人一天只收一条汇总（站内铃铛，notify() 后台自动推飞书；没绑飞书的只有站内，推失败不重试，feishu-push.ts）。
- *     唯一例外：自动进公海当天「已回公海」单独一条（已回公海通知，夜扫收完调）
+ *     唯一例外：自动进公海当天「已回公海」站内逐位客户一条（已回公海通知，夜扫收完调）；
+ *     飞书合成（E-496，P-全局-14）：「已回公海」「交接挂起兜底」飞书同一人同一轮（一遍夜扫）只发一条汇总，站内逐条照旧，只 1 条的照旧发原文
  *   - 发给谁（算三态() 给的级别 → 人）：
  *       本人 = 客户负责人；停用了改发他停用前的直属上级（T12，再没有按直属上级那一级往上兜）
  *       直属上级 = 负责人的实线直属上级；没有 / 停用了往上一级（条线总管理），再没有发系统管理员（X-37）
@@ -21,14 +22,15 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
 import { 收三态客户, 候选客户, 分批, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 系统管理员们 } from "./tri-state-people";
-import { notify } from "./notify";
+import { notify, 挂后台推 } from "./notify";
+import { 推通知们, 推汇总 } from "./feishu-push";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
@@ -168,27 +170,86 @@ async function 人名(ids: string[]): Promise<Map<string, string>> {
   return new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
 }
 
+/* ───────────── 飞书合成（E-496，客户 P-全局-14）：同一人同一轮一条汇总，站内照旧逐条，只 1 条的照旧发原文 ───────────── */
+/** 汇总里最多列几个 */
+export const 汇总列几项 = 5;
+type 汇总条 = { rowId: string; 名: string };
+type 汇总组 = { 人: string; 种: string; 条们: 汇总条[] };
+type 汇总文 = (条们: readonly 汇总条[]) => { 标题: string; 正文: string; 链接: string };
+const 汇总名字数 = 30;
+function 短名(x: string): string {
+  const 字 = Array.from(通知文字打码(x.replace(/\s+/gu, " ").trim()));
+  return 字.length > 汇总名字数 ? `${字.slice(0, 汇总名字数 - 1).join("")}…` : 字.join("");
+}
+function 列项(条们: readonly 汇总条[]): string[] {
+  const 前 = 条们.slice(0, 汇总列几项);
+  return [...前.map((x, i) => `${i + 1}. ${短名(x.名)}`), ...(条们.length > 前.length ? [`等 ${条们.length} 项`] : [])];
+}
+
+/** 站内逐人记一条（不推飞书），新记的行 id 攒进 汇：同一人同一种一组 */
+async function 记并攒(汇: Map<string, 汇总组>, 人们: readonly string[], 种: string, 名: string, n: Parameters<typeof notify>[1]): Promise<void> {
+  for (const u of new Set(人们)) {
+    const ids: string[] = [];
+    await notify([u], { ...n, 不推飞书: true, 新记ids: ids });
+    if (!ids[0]) continue;
+    const 组 = 汇.get(`${种}\n${u}`) ?? { 人: u, 种, 条们: [] };
+    组.条们.push({ rowId: ids[0], 名 });
+    汇.set(`${种}\n${u}`, 组);
+  }
+}
+
+/** 一轮扫完发飞书：同一人同一轮只 1 条——总共只有 1 条站内的照旧发那条原文，多条合成 1 条（几种都有的正文分段）。从不抛，站内早已记好 */
+function 发汇总们(汇: ReadonlyMap<string, 汇总组>, 文: Record<string, 汇总文>): void {
+  const 按人 = new Map<string, 汇总组[]>();
+  for (const 组 of 汇.values()) 按人.set(组.人, [...(按人.get(组.人) ?? []), 组]);
+  for (const [人, 组们] of 按人) {
+    try {
+      const 全部 = 组们.flatMap((g) => g.条们);
+      if (全部.length === 1) { 挂后台推(推通知们([全部[0].rowId])); continue; }
+      const 段们 = 组们.map((g) => 文[g.种](g.条们));
+      const 标题 = 段们.length === 1 ? 段们[0].标题 : `${全部.length} 条三态通知`;
+      const 正文 = 段们.map((x) => (段们.length === 1 ? x.正文 : `【${x.标题}】\n${x.正文}`)).join("\n\n");
+      // E-496 PR-1 r2 合入后补传 种类
+      挂后台推(推汇总(人, 全部.map((x) => x.rowId), { 标题, 正文, 链接: 段们[0].链接 }));
+    } catch (e) {
+      console.error(`[三态通知] 给 ${人} 的汇总飞书没发出，站内通知照旧在`, e);
+    }
+  }
+}
+
+const 回公海文: Record<string, 汇总文> = {
+  本人: (条们) => ({ 标题: `${条们.length} 位客户阶段期满没人处理，已回客户公海`, 正文: ["你名下这几位客户即将回收阶段期满没人处理，已回客户公海：", ...列项(条们)].join("\n"), 链接: "/pool" }),
+  代收: (条们) => ({ 标题: `停用账号名下 ${条们.length} 位客户阶段期满没人处理，已回客户公海`, 正文: ["停用账号名下这几位客户即将回收阶段期满没人处理，已回客户公海：", ...列项(条们)].join("\n"), 链接: "/pool" }),
+  上级: (条们) => ({ 标题: `下属 ${条们.length} 位客户被自动收回，已回客户公海`, 正文: ["下属这几位客户被自动收回（第 2 次起抄送你），已回客户公海：", ...列项(条们), "要不要标无效由条线总管理在公海回收站里定"].join("\n"), 链接: "/pool" }),
+};
+const 挂起文: Record<string, 汇总文> = {
+  挂起: (条们) => ({ 标题: `${条们.length} 项交接挂起超期没人处理`, 正文: ["这几项交接挂起超期，请裁决：", ...列项(条们)].join("\n"), 链接: "/projects/handover" }),
+};
+
 /**
  * 「已回公海」单独一条（M-公海-26）：给原负责人（停用了改发他停用前的直属上级，T12 同一套找人）；第 2 次被三态自动收回起抄原负责人的直属上级（停用了按他停用前填的上级，再没有不抄，M-公海-28）
  */
 export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string): Promise<void> {
+  const 汇 = new Map<string, 汇总组>();
   for (const x of 们) {
     // 上级要在职（停用了按原负责人停用前的上级，那位也要在职）；原负责人自己停用了不发给他
     const 上 = x.第几次 >= 2 ? 原负责人上级(org, x.原负责人) : null;
     const key = `tri-pooled:${x.id}:${今天}`;
     const 正文 = x.第几次 >= 2 ? `这位客户第 ${x.第几次} 次被自动收回` : "";
+    const 名 = 通知里的客户名(x);
     if (本人在职(org, x.原负责人)) {
-      await notify([x.原负责人], { kind: "回收", title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 正文, link: "/pool", key });
+      await 记并攒(汇, [x.原负责人], "本人", 名, { kind: "回收", title: `「${名}」即将回收阶段期满没人处理，已回客户公海`, body: 正文, link: "/pool", key });
     } else {
       // 原负责人停用了：改发他停用前的直属上级（同 T12 提醒，找直属上级：找不到往条线总管理、系统管理员兜）；抄送那条不再重复发
       const 代收 = 找直属上级(org, x.bizLine ?? null, x.原负责人);
-      await notify(代收, { kind: "回收", title: `停用账号名下的客户「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 正文, link: "/pool", key });
+      await 记并攒(汇, 代收, "代收", 名, { kind: "回收", title: `停用账号名下的客户「${名}」即将回收阶段期满没人处理，已回客户公海`, body: 正文, link: "/pool", key });
       if (上 && 代收.includes(上)) continue;
     }
     if (上 && 上 !== x.原负责人) {
-      await notify([上], { kind: "回收", title: `下属的客户「${通知里的客户名(x)}」第 ${x.第几次} 次被自动收回，已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定", link: "/pool", key });
+      await 记并攒(汇, [上], "上级", 名, { kind: "回收", title: `下属的客户「${名}」第 ${x.第几次} 次被自动收回，已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定", link: "/pool", key });
     }
   }
+  发汇总们(汇, 回公海文);
 }
 
 /**
@@ -227,13 +288,14 @@ export async function 交接挂起兜底(org: 组织, 今天: string): Promise<n
   }
   const 超的人 = [...按人].filter(([, v]) => 超了(v.起));
   const 名 = await 人名([...new Set([...挂.flatMap((h) => [h.fromUserId, h.toUserId]), ...超的人.map(([id]) => id)])]);
+  const 汇 = new Map<string, 汇总组>();
   for (const [from, 们] of 新挂of) {
     const 接手人们 = [...new Set(们.map((h) => 名.get(h.toUserId) ?? "（已停用）"))].join("、");
     const 全部 = 们.some((h) => 离职盖住的客户(h) === null);
     const 客户 = new Set(们.flatMap((h) => [...(离职盖住的客户(h) ?? [])]));
     const 项目 = new Set(们.flatMap((h) => [...(离职盖住的项目(h) ?? [])]));
     const 管的 = 全部 ? "名下全部" : [客户.size && `${客户.size} 位客户`, 项目.size && `${项目.size} 个项目`].filter(Boolean).join("、");
-    await notify(管, {
+    await 记并攒(汇, 管, "挂起", `${名.get(from) ?? "（已停用）"} 的离职交接（${管的 || "名下剩下的"}）`, {
       kind: "三态", title: `离职交接挂起超过 ${交接兜底工作日} 个工作日（或 ${交接兜底自然日} 天）没人确认`,
       body: `${名.get(from) ?? "（已停用）"} 的${们.length > 1 ? ` ${们.length} 笔` : ""}离职交接（${管的 || "名下剩下的"}）最早 ${beijingDay(们[0].createdAt)} 发起，接手人 ${接手人们} 还没确认，请裁决`,
       link: "/projects/handover", key: `tri-handover-stuck:${from}:${们.map((h) => h.id).sort().join(",")}`,
@@ -241,12 +303,13 @@ export async function 交接挂起兜底(org: 组织, 今天: string): Promise<n
     n++;
   }
   for (const [id, v] of 超的人) {
-    await notify(管, {
+    await 记并攒(汇, 管, "挂起", `${名.get(id) ?? "（已停用）"} 停用后名下 ${v.数.size} 位客户待交接`, {
       kind: "三态", title: `停用账号名下 ${v.数.size} 位客户待交接超过 ${交接兜底工作日} 个工作日（或 ${交接兜底自然日} 天）`,
       body: `${名.get(id) ?? "（已停用）"} 停用后名下客户 ${beijingDay(v.起)} 起标了待交接，还没交给接手人，请到离职交接处理`,
       link: "/projects/handover", key: `tri-offboard-stuck:${id}`,
     });
     n++;
   }
+  发汇总们(汇, 挂起文);
   return n;
 }
