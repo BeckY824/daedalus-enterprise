@@ -6,7 +6,7 @@
  *   - 自己放回公海的人回避：不能当操作人；自动分配也不挑他。上级指定分回给他照放行（X-67）
  * 复现单测原在 tests/audit-1118/assign-ownership.test.ts（C 两条），搬进来改成正式用例，另补对照。
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "市场", email: "a@x", role: "SALES", title: "", avatar: null },
@@ -40,6 +40,8 @@ const 公海项目 = (name: string, 放的人: string) => 建项目(name, { pool
 const 项目 = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
 
 beforeEach(async () => {
+  // E-494：公海分配按线改认新判线（放公海的人 → 首次负责人的线），测试里默认不拦，这里打开
+  (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true;
   await resetDb();
   const 部 = async (name: string, parentId: string | null = null) => (await prisma.entDept.create({ data: { name, parentId } })).id;
   const 外贸部 = await 部("外贸事业部");
@@ -147,3 +149,5 @@ describe("线索公海里的项目：原负责人回避（P-公海-04）", () =>
     expect((await 项目(P)).ownerId).toBe(外二);
   });
 });
+
+afterEach(() => { delete (globalThis as { __公海按线测试?: boolean }).__公海按线测试; });

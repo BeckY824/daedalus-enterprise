@@ -210,6 +210,8 @@ model Customer {
   bizLine      String?
   /// 企业版流转线（迁移 158，32G 11-20）：= 名下线索最近一次写的流转线（lib/enterprise/flow-line.ts 写项目时带上），客户公海按它给人看；空 = 判不出
   flowLine     String?
+  /// 企业版公海业务线（迁移 184，E-494）：系统管理员给判不出内贸 / 外贸的公海客户设的线，只由「设公海业务线」写；公海判线链条最后一格只认它，flowLine 不参与
+  poolLine     String?
   /// 企业版归档档位（迁移 114，M-导入-23）：A1 / A2 / B / C / D / E，只由归档导入写；空 = 不是归档导入来的。取值见 lib/enterprise/archive-tier.ts
   archiveTier  String?
   /// 企业版渠道触点（迁移 116，P-渠道-08）：公司资源 / 客户介绍，这两类主渠道留空、由触点承载；主渠道和触点至少填一个。取值见 lib/enterprise/touchpoint.ts
@@ -1094,6 +1096,8 @@ model Project {
   /// 只在三种时候写（lib/enterprise/flow-line.ts）：市场分配那一刻按分配方向（含手改）、销售 / 市场新增时按新增人所在事业部、
   /// 管理手动指定时写成接收人的线；超时转、公海领取不改。超时转只在这条线里挑人，线索公海按它给人看。不复用 bizLine（导入脏数据、有第三个值）
   flowLine             String?
+  /// 企业版公海业务线（迁移 184，E-494）：同 Customer.poolLine，系统管理员给判不出的公海项目设的线
+  poolLine             String?
   createdAt            DateTime                  @default(now())
   updatedAt            DateTime                  @updatedAt
   /// 企业版软删（2026-10-29，P9）：空 = 没删；有值 = 进了回收站，30 天后清掉。读的时候 lib/enterprise/soft-delete.ts 统一滤掉

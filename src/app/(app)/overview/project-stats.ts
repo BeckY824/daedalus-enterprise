@@ -210,6 +210,15 @@ function 后售分组(行们: readonly 后售行[]) {
  * 有结局的另数一组给线索瀑布；本套位置（旧名对新名）对分组的键做，口径和逐个数一样。
  * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选条件 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
  */
+/** 在公海条件里、还没结局、按业务线这个人看不到的项目几个（名单分批 800 个一句，同一份限定、同一套筛选） */
+async function 别线公海进行中数(在公海条件: Prisma.ProjectWhereInput): Promise<number> {
+  const { 当前人别线公海项目ids, 分批 } = await import("@/lib/enterprise/pool-line");
+  const 别 = await 当前人别线公海项目ids();
+  let n = 0;
+  for (const 批 of 分批(别)) n += await prisma.project.count({ where: 并条件(在公海条件, { result: null, id: { in: 批 } }) });
+  return n;
+}
+
 export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目现在> {
   const 字典 = 字典of(企业版());
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
@@ -301,7 +310,8 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     节点,
     结局: 结局们of(字典).map((result) => ({ result, count: 个数(rows.filter((p) => p.result === result)) })),
     流失拆出,
-    公海: 个数(进行中.filter((p) => p.pooledAt)),
+    // E-494：别线的公海项目不数（和公海页同一个范围）；不受限的人名单是空的，一句不多查
+    公海: 个数(进行中.filter((p) => p.pooledAt)) - await 别线公海进行中数(在公海条件),
     按人: (await 起名(人)).sort((a, b) => b.商机金额 + b.订单金额 - (a.商机金额 + a.订单金额) || b.线索 + b.商机 + b.订单 - (a.线索 + a.商机 + a.订单)),
     外币,
     漏斗: 项目漏斗of(rows),

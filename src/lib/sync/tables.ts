@@ -127,7 +127,9 @@ export const 不同步表 = [
  */
 export const 不同步列: Record<string, string[]> = {
   // customerNo：客户编号（11-17 PR-1）企业版服务器上发号、唯一索引，不随团队同步带到别的机器
-  Customer: ["lastFollowAt", "customerNo"],
+  Customer: ["lastFollowAt", "customerNo", "poolLine"],
+  // poolLine：企业版公海业务线（迁移 184，E-494），只在企业版服务器上有意义，不随团队同步
+  Project: ["poolLine"],
   User: ["password", "role"],
 };
 

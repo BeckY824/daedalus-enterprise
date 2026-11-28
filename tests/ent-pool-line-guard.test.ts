@@ -1,6 +1,7 @@
 /**
  * 公海操作按业务线（P-公海-07，X-34）：公海分配、撤销分配、标无效、恢复有效时，销管、条线总管理只能动本业务线的客户和项目；系统管理员不限。
- * 客户 / 项目算哪条线：先看业务线标签；标签空按放进公海的历史负责人（pool-release 的 from）判；标签空又没历史的放行。
+ * E-494 起客户 / 项目算哪条线认 E-500 判线链条（pool-line.ts 公海线of）：地址 → 首次负责人（放进公海的 pool-release 的 from）→ 现负责人 → 管理设线 → 判不出；
+ * 手填业务线标签不参与。判不出的只有系统管理员能动。下面 标签 的写法 = 造一个地址（内贸 = 中国广东，外贸 = 美国），标签空 = 没地址，靠放的人判。
  * 批量混了别线的：整批不做，提示点名哪几个不是本线。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -15,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉公海线缓存 } from "@/lib/enterprise/pool-line";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 回收站副手键 } from "@/lib/enterprise/org";
@@ -42,7 +44,7 @@ const 公海客户 = async (o: { 标签?: string | null; 放的人?: 人 | null;
   序号 += 1;
   const 占位 = await 无负责人占位Id(prisma);
   const c = await prisma.customer.create({
-    data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, bizLine: o.标签 ?? null, ...(o.无效 ? { poolInvalidAt: new Date() } : {}) },
+    data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, ...(o.标签 === "内贸" ? { addrCountry: "中国", addrProvince: "广东省" } : o.标签 === "外贸" ? { addrCountry: "美国" } : {}), ...(o.无效 ? { poolInvalidAt: new Date() } : {}) },
   });
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动", userId: o.放的人?.id ?? null } });
   if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release" } });
@@ -52,7 +54,7 @@ const 公海客户 = async (o: { 标签?: string | null; 放的人?: 人 | null;
 const 公海项目 = async (o: { 标签?: string | null; 放的人?: 人 | null } = {}) => {
   序号 += 1;
   const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: 内贸销售.id } });
-  const p = await prisma.project.create({ data: { name: `公海项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), bizLine: o.标签 ?? null } });
+  const p = await prisma.project.create({ data: { name: `公海项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), ...(o.标签 === "内贸" ? { addrCountry: "中国", addrProvince: "广东省" } : o.标签 === "外贸" ? { addrCountry: "美国" } : {}) } });
   if (o.放的人) {
     await prisma.projectNodeLog.create({
       data: { projectId: p.id, userId: o.放的人.id, kind: "pool-release", fromOwnerId: o.放的人.id, toOwnerId: null, fromPhase: "线索", fromNode: "", toPhase: "线索", toNode: "" },
@@ -65,6 +67,8 @@ const 无效了 = async (id: string) => !!(await prisma.customer.findUniqueOrThr
 const 项目在公海 = async (id: string) => !!(await prisma.project.findUniqueOrThrow({ where: { id } })).pooledAt;
 
 beforeEach(async () => {
+  (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true;
+  忘掉公海线缓存();
   await resetDb();
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -83,7 +87,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { delete (globalThis as { __公海按线测试?: boolean }).__公海按线测试; vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 describe("公海分配按线（客户）", () => {
   it("销管分本线（标签内贸）成功；分别线（标签外贸）被拦、还在公海、提示点名", async () => {
@@ -123,17 +127,24 @@ describe("公海分配按线（客户）", () => {
     expect(await 以(外贸条线, () => 分配公海([又一个外贸放的.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
   });
 
-  it("标签空、没有放公海历史：放行（内贸、外贸的都能分）", async () => {
+  it("没地址、没放公海历史、没设线：判不出，销管 / 条线总管理都分不了（点名请系统管理员设线），系统管理员能分", async () => {
     const a = await 公海客户();
     const b = await 公海客户();
-    expect(await 以(内贸销管, () => 分配公海([a.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 1 });
-    expect(await 以(外贸条线, () => 分配公海([b.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(内贸销管, () => 分配公海([a.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("请系统管理员设线") });
+    expect(await 以(外贸条线, () => 分配公海([b.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("请系统管理员设线") });
+    expect(await 以(系统管理员, () => 分配公海([a.id, b.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 2 });
   });
 
-  it("系统管理员不限线；自己没设业务线的销管也不限（同 公海分不给话）", async () => {
+  it("系统管理员不限线", async () => {
     const 外 = await 公海客户({ 标签: "外贸" });
     const 内 = await 公海客户({ 标签: "内贸" });
     expect(await 以(系统管理员, () => 分配公海([外.id, 内.id], 没线销售.id))).toMatchObject({ ok: true, updated: 2 });
+  });
+
+  it("自己没设业务线的销管：没有公海权限，什么都分不了（E-500，原来是不限线）", async () => {
+    const 内 = await 公海客户({ 标签: "内贸" });
+    expect(await 以(没线销售, () => 分配公海([内.id], 内贸销售.id))).toMatchObject({ ok: false });
+    expect(await 在公海(内.id)).toBe(true);
   });
 });
 
@@ -234,7 +245,7 @@ describe("恢复有效按线", () => {
 });
 
 describe("公海分配按线（项目）", () => {
-  it("分配公海项目：本线成功、别线被拦；标签空按项目放公海历史；没历史放行", async () => {
+  it("分配公海项目：本线成功、别线被拦；没地址按项目放公海历史；没历史按客户负责人的线", async () => {
     const 本 = await 公海项目({ 标签: "内贸" });
     const 别 = await 公海项目({ 标签: "外贸" });
     const 外贸放的 = await 公海项目({ 放的人: 外贸销售 });

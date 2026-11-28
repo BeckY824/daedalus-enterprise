@@ -130,6 +130,12 @@ function 对纪元(): number {
  */
 let 头: Promise<typeof import("next/headers")> | undefined;
 
+/** 现在这个请求的人 id（视图票按被看的人算）；没请求 / 没认出人 = null。公海按线的计数要知道「这个人看哪条线」（E-494） */
+export async function 现在的人id(): Promise<string | null> {
+  const 人 = await 是谁();
+  return 人 === "无请求" ? null : 人.id;
+}
+
 /** 现在这个请求是谁：钥 = 缓存的键；id = null 是有请求但没认出人；"无请求" = 后台 */
 async function 是谁(): Promise<{ 钥: string; id: string | null } | "无请求"> {
   const o = 身份.getStore();
