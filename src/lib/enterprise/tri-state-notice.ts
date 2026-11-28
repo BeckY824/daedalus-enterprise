@@ -234,8 +234,7 @@ function 发汇总们(汇: ReadonlyMap<string, 汇总组>, 文: Record<string, �
       const 段们 = 组们.map((g) => g.预文 ?? 文[g.种](g.条们));
       const 标题 = 段们.length === 1 ? 段们[0].标题 : `${全部.length} 条三态通知`;
       const 正文 = 段们.map((x) => (段们.length === 1 ? x.正文 : `【${x.标题}】\n${x.正文}`)).join("\n\n");
-      // E-496 PR-1 r2 合入后补传 种类
-      挂后台推(推汇总(人, 全部.map((x) => x.rowId), { 标题, 正文, 链接: 段们[0].链接 }));
+      挂后台推(推汇总(人, 全部.map((x) => x.rowId), { 标题, 正文, 链接: 段们[0].链接 }, "三态"));
     } catch (e) {
       console.error(`[三态通知] 给 ${人} 的汇总飞书没发出，站内通知照旧在`, e);
     }
