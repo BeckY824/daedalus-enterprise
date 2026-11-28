@@ -18,6 +18,7 @@ import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 全文号码换尾号 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
 
@@ -109,28 +110,7 @@ export async function 最近企业背调(customerId: string): Promise<企业上�
   return { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 状态, 用量 };
 }
 
-// 按号码形状判（拿不准的不改）：工商号 / 税号（字母数字混排或 15 位以上整串）、邮编（6 位）、日期、金额都不在这几条形状里
-const 号码们: RegExp[] = [
-  /\+\d{1,3}[\s().-]*\d(?:[\s().-]*\d){6,13}(?!\d)/g, // 带 + 国际区号的长号
-  /(?<![\dA-Za-z])(?:\+?86[\s-]?)?1[3-9]\d(?:[\s-]?\d{4}){2}(?![\dA-Za-z])/g, // 手机（含 86 / +86、空格 / 横线分隔）
-  /(?<![\dA-Za-z-])(?:\(0\d{2,3}\)\s?|0\d{2,3}[-\s])\d{7,8}(?:-\d{1,4})?(?![\dA-Za-z])/g, // 座机：区号 + 号码，中间必有分隔
-  /(?<![\dA-Za-z])[48]00[-\s]?\d{3}[-\s]?\d{4}(?![\dA-Za-z])/g, // 400 / 800
-];
-const 尾 = (m: string) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`;
-function 串换尾号(t: string): string {
-  if (/^https?:\/\/\S+$/.test(t)) return t; // 纯链接不动
-  let r = t;
-  for (const re of 号码们) r = r.replace(re, 尾);
-  return r;
-}
-
-/** 递归：对象 / 数组里所有字符串值（不碰键）按号码形状换「尾号 xxxx」。非字符串原样；返回新对象 */
-export function 全文号码换尾号<T>(v: T): T {
-  if (typeof v === "string") return 串换尾号(v) as T;
-  if (Array.isArray(v)) return v.map((x) => 全文号码换尾号(x)) as T;
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, 全文号码换尾号(x)])) as T;
-  return v;
-}
+export { 全文号码换尾号 };
 
 const 号码形 = /\+?\d[\d\s().-]{5,}\d/g;
 const 换尾号 = (t: string) => t.replace(号码形, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`);
