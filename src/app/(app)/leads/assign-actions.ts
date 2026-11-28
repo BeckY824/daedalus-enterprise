@@ -25,6 +25,7 @@ import { 分配方式叫法, 挡分配方式, 选的原因 } from "@/lib/enterpr
 import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 读线部门, 参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
@@ -970,6 +971,10 @@ export type 批量客户自动分配行 = { customerId: string; name: string } &
  * 一位分不出去不影响别的；通知按接手人合成一条（分配通知）。转让原因一批一个，每位记一行操作日志
  */
 export async function 批量客户自动分配(customerIds: string[], 原因?: string | null): Promise<{ ok: true; 结果: 批量客户自动分配行[] } | { ok: false; error: string }> {
+  // E-496：一次人手操作 = 一轮，几位客户上同一位同事的待分配项目随客户走，同事飞书 1 条
+  return 在一轮里(() => 批量客户自动分配内(customerIds, 原因));
+}
+async function 批量客户自动分配内(customerIds: string[], 原因?: string | null): Promise<{ ok: true; 结果: 批量客户自动分配行[] } | { ok: false; error: string }> {
   const me = await 进门();
   if (!me) return 没开;
   try {
@@ -1031,6 +1036,12 @@ async function 本批已随客户走(id: string, 本批: ReadonlyMap<string, { t
  * 原负责人们 = 每行勾选时界面上看到的负责人（乐观锁，X-89 / QA #4）：哪行被别人先分走了只那行回「已被分配」；没交的行按刚读到的比
  */
 export async function 批量自动分配(
+  leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null> } = {},
+): Promise<{ ok: true; 结果: 批量自动分配结果[] } | { ok: false; error: string }> {
+  // E-496：一次人手操作 = 一轮
+  return 在一轮里(() => 批量自动分配内(leadIds, opts));
+}
+async function 批量自动分配内(
   leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null> } = {},
 ): Promise<{ ok: true; 结果: 批量自动分配结果[] } | { ok: false; error: string }> {
   const me = await 进门();

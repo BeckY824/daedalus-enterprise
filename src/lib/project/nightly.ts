@@ -38,6 +38,7 @@ import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterpr
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
 import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-state-db";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
@@ -172,8 +173,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
   const 等 = 先等 ? Promise.race([先等.catch(() => null), new Promise((r) => setTimeout(r, 间隔毫秒).unref?.())]) : null;
   const 来一遍 = (启动: boolean) => {
     if (g.__entNightlyRun) return;
+    // E-496（P-全局-14）：同一分钟所有钟任务 = 同一轮，各任务的飞书通知同一人只发 1 条，tick 末发（任务自己的 在一轮里 并进这一轮）
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
-      .then(() => 跑一遍(启动))
+      .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))
       .finally(() => { g.__entNightlyRun = undefined; });
   };
