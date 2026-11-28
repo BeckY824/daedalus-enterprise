@@ -247,7 +247,7 @@ export type RecordProps = {
   plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string } | null;
   followUps: FollowUpRow[];
   followUpsHasMore?: boolean;
-  /** 市场成员看已分给销售的客户（P-看-20）：销售等别人记的沟通不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */
+  /** 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通（不分谁记的）不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */
   被遮沟通?: { 条数: number; 最近: string } | null;
   /**
    * 企业版只用项目（P14 第 3 条）：「跟进」菜单列的项目——主客户是这位的 + 关联进来的，只含我看得到沟通内容的。

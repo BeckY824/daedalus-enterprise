@@ -135,7 +135,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
   if (!f) return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
-  // 市场成员看已分给销售的客户：销售等别人记的沟通，截图、录音、附件一概不给（看、下载、直接按网址取都挡，P-看-20）；自己记的照旧
+  // 市场成员看已分给销售的客户：已分出去的项目上的沟通（不分谁记的），截图、录音、附件一概不给（看、下载、直接按网址取都挡，P-看-20）
   const 被遮 = await 被遮沟通条件(我.id);
   if (被遮 && (await 看全部(() => prisma.followUp.count({ where: { AND: [{ id: f.id }, 被遮] } }))) > 0) return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核

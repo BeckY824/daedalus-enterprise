@@ -1220,10 +1220,10 @@ export default function RecordView({
   );
   const 时间线 = (
     <div className="rec-tl" ref={时间线框}>
-      {/* 市场成员看已分给销售的客户（P-看-20）：别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件；自己记的在下面照旧 */}
+      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（不分谁记的，E-497） */}
       {被遮沟通 && filter === "全部" && (
         <div className="rec-hidden-follows" data-testid="rec-hidden-follows">
-          销售等别人记的沟通 {被遮沟通.条数} 条，最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}
+          已分出去的项目上的沟通 {被遮沟通.条数} 条，最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}
         </div>
       )}
       {entries.length === 0 && (

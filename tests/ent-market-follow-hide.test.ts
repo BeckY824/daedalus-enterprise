@@ -114,24 +114,26 @@ afterAll(async () => {
 
 const 无 = { opportunityId: null, leadId: null, contactId: null, projectId: null };
 
-describe("P-看-20 市场成员看已分给销售的客户：别人记的沟通只给条数 + 最近时间（真库）", () => {
-  it("渠运：销售记的不出正文 / 截图 / 附件，只给条数和最近一次时间；自己记的全文 + 截图照旧", async () => {
+describe("P-看-20 市场成员看已分给销售的客户：已分出去的项目上的沟通只给条数 + 最近时间，不分谁记的（E-497，真库）", () => {
+  it("渠运：已分出去的项目上的沟通（销售记的、自己记的都算）不出正文 / 截图 / 附件，只给条数和最近一次时间", async () => {
     const r = await 看汇总(渠运, 甲);
-    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "潜客培育"]);
-    expect(附件of(r.rows)).toEqual({ 潜客培育: ["潜客培育-0.png", "潜客培育-1.png"] });
-    // 销售记的挂项目的只有「销售跟进」一条（分 2）；销售自己建的项目、同事的项目渠运本来就看不到
-    expect(r.被遮).toEqual({ 条数: 1, 最近: 时刻(2).toISOString() });
+    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进"]);
+    expect(附件of(r.rows)).toEqual({});
+    // 渠运建的项目上两条（自己的「潜客培育」分 1、销售的「销售跟进」分 2）都被遮；销售自己建的项目、同事的项目渠运本来就看不到
+    expect(r.被遮).toEqual({ 条数: 2, 最近: 时刻(2).toISOString() });
     expect(JSON.stringify(r)).not.toContain("销售跟进\"");
+    expect(JSON.stringify(r)).not.toContain("潜客培育");
     const 两样 = await 以谁的身份(渠运, () => 客户页沟通两样({ id: 渠运 }, 甲));
     expect(两样[0].被遮).toEqual(r.被遮);
   });
 
-  it("附件直取：销售记的那条的附件接口挡（404），自己记的照给；传、删仍挡", async () => {
+  it("附件直取：已分出去的项目上的沟通附件接口挡（404，销售记的、自己记的都一样）；传、删仍挡", async () => {
     当(渠运);
     const 看 = (id: string) => 以谁的身份(渠运, () => 认附件父记录({ ...无, followUpId: 沟通[id] }, false));
     const 挡 = await 看("销售跟进");
     expect("错" in 挡 && 挡.状态).toBe(404);
-    expect("错" in (await 看("潜客培育"))).toBe(false);
+    const 自己的 = await 看("潜客培育");
+    expect("错" in 自己的 && 自己的.状态).toBe(404);
     const 删 = await 以谁的身份(渠运, () => 认附件父记录({ ...无, followUpId: 沟通["销售跟进"] }, "删"));
     expect("错" in 删).toBe(true);
   });
@@ -157,21 +159,21 @@ describe("P-看-20 市场成员看已分给销售的客户：别人记的沟通�
     expect(r.rows.map((x) => x.title)).toContain("别人在我项目上记的");
   });
 
-  it("翻页 / 重读 / AI 条件：别人记的挡在外面；跨客户条件同样", async () => {
+  it("翻页 / 重读 / AI 条件：已分出去的项目上的挡在外面（含自己记的）；跨客户条件同样", async () => {
     当(渠运);
     const 条件 = await 以谁的身份(渠运, () => 客户跟进可见条件({ id: 渠运 }, 甲));
     const 能 = await raw.followUp.findMany({ where: { AND: [{ customerId: 甲 }, 条件!] }, select: { title: true } });
-    expect(能.map((x) => x.title).sort()).toEqual(["客户本身的老跟进", "潜客培育"]);
+    expect(能.map((x) => x.title).sort()).toEqual(["客户本身的老跟进"]);
     const 跨 = await 以谁的身份(渠运, () => 跨客户跟进可见条件({ id: 渠运 }));
     const 跨能 = await raw.followUp.findMany({ where: { AND: [{ customerId: 甲 }, 跨!] }, select: { title: true } });
-    expect(跨能.map((x) => x.title).sort()).toEqual(["客户本身的老跟进", "潜客培育"]);
+    expect(跨能.map((x) => x.title).sort()).toEqual(["客户本身的老跟进"]);
     // 销售：条件里没有这一道（可见的都在）
     const 销条 = await 以谁的身份(销售, () => 跨客户跟进可见条件({ id: 销售 }));
     const 销能 = await raw.followUp.findMany({ where: { AND: [{ customerId: 甲 }, ...(销条 ? [销条] : [])] }, select: { title: true } });
     expect(销能.map((x) => x.title)).toContain("销售跟进");
   });
 
-  it("客户列表「最近一句」：最近一条是销售记的就不给这一句；自己记的最近一条照给；销售看不受影响", async () => {
+  it("客户列表「最近一句」：最近一条在已分出去的项目上就不给这一句（不分谁记的）；销售看不受影响", async () => {
     const 行 = [{ id: 甲, lastFollowAt: 时刻(5) }, { id: 乙, lastFollowAt: 时刻(1) }];
     当(渠运);
     const 市 = await 以谁的身份(渠运, () => 列表最近一句们({ id: 渠运 }, 行, true));

@@ -37,7 +37,7 @@ import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 
 export type 沟通游标 = { occurredAt: string; id: string };
-/** 一页汇总。被遮 = 市场成员看已分给销售的客户时，别人记的沟通只给条数和最近一次时间（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格） */
+/** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格） */
 export type 汇总页 = { rows: FollowUpRow[]; hasMore: boolean; 被遮?: { 条数: number; 最近: string } };
 export const 汇总每页 = 50;
 /** 一位客户最多汇总多少个项目（查询里 in 的上限；正常远到不了） */
@@ -272,7 +272,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     for (const p of ps) if (露客户(me, p, 看得到) && !回避.has(p.id)) 能看.add(p.id);
     for (const p of 删) 删了的.set(p.id, p.customerId);
   }
-  // 市场成员：这一页那几条里销售等别人记的、客户已分出去的，不给这一句（P-看-20；时间在 lastFollowAt 里照旧）。只有市场成员多查这一句
+  // 市场成员：这一页那几条里客户已分出去的项目上的（不分谁记的），不给这一句（P-看-20；时间在 lastFollowAt 里照旧）。只有市场成员多查这一句
   const 视角 = await 我的市场视角(me.id);
   const 被遮的 = new Set<string>();
   if (视角 === "市场成员" && 最近.size) {
@@ -306,7 +306,7 @@ export async function 客户跟进可见条件(me: { id: string; role?: string }
   const 本人 = 本人售后条件(me.id, await 本人售后项目(me, customerId, new Set(项目们.keys())));
   const 段们: Prisma.FollowUpWhereInput[] = [{ projectNode: null }, ...(这位的项目.length ? [{ projectNode: { projectId: { in: 这位的项目 } } }] : []), ...本人];
   const 并 = 段们.length === 1 ? 段们[0] : { OR: 段们 };
-  // 市场成员看已分给销售的客户：别人记的沟通不给（P-看-20），翻页、重读一条、AI 查近况、挑客户近况都过这一道
+  // 市场成员看已分给销售的客户：已分出去的项目上的沟通不给（P-看-20，不分谁记的），翻页、重读一条、AI 查近况、挑客户近况都过这一道
   const 被遮 = await 被遮沟通条件(me.id);
   return 被遮 ? { AND: [并, { NOT: 被遮 }] } : 并;
 }
@@ -327,7 +327,7 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
     回避豁免(me).then((免) => (免 ? null : 不回避条件(prisma, me.id))),
   ]);
   // 总管理、系统管理员：项目读、客户读都没限定、没有要回避的 → 不加任何过滤（调用方按 null = 不滤处理）
-  // 市场成员看已分给销售的沟通（P-看-20）：别人记的不给，AI 跨客户搜沟通同一道
+  // 市场成员看已分给销售的沟通（P-看-20）：已分出去的项目上的不给，AI 跨客户搜沟通同一道
   const 被遮 = await 被遮沟通条件(me.id);
   if (!项目读 && !客户读 && !回避 && !被遮) return null;
   const 看得到的项目: Prisma.ProjectWhereInput = { AND: [

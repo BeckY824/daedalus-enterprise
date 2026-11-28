@@ -80,13 +80,12 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
 
 /**
  * 被遮的沟通（P-看-20，规矩见 market-view.ts 沟通被遮）的 where：我是市场成员视角才有，其他人 = null（不遮）。
- * 和 沟通被遮 逐条判同一口径：别人记的、挂在项目上、项目没进公海、项目负责人不是我、我没进组
+ * 和 沟通被遮 逐条判同一口径：挂在项目上、项目没进公海、项目负责人不是我、我没进组
  */
 export async function 被遮沟通条件(我: string): Promise<Prisma.FollowUpWhereInput | null> {
   const 身份 = await 读市场身份(我);
   if (身份?.视角 !== "市场成员") return null;
   return {
-    ownerId: { not: 我 },
     projectNode: { is: { project: { is: { pooledAt: null, ownerId: { not: 我 }, members: { none: { userId: 我, inviteStatus: "JOINED" } } } } } },
   };
 }

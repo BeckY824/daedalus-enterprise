@@ -77,7 +77,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   ]);
   const 位 = new Map(ids?.map((id, i) => [id, i]));
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
-  // 市场成员：名单上「最近一句」是销售等别人记的、客户已分出去的，不给（P-看-20）；只有市场成员多查这一句
+  // 市场成员：名单上「最近一句」是客户已分出去的项目上的（不分谁记的），不给（P-看-20）；只有市场成员多查这一句
   const 被遮的 = new Set<string>();
   const 视角 = 企业 ? await 我的市场视角(me.id) : null;
   if (视角 === "市场成员") {
