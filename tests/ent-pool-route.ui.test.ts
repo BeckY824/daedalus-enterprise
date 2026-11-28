@@ -37,7 +37,7 @@ beforeAll(async () => {
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__去=window.__去||[]).push(u)},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     // 领取记下传了什么（客户池并成一行勾选那条看）
-    stub(/customers\/pool-actions$/, `const f=${好};export const 领取=async(...a)=>{(window.__调=window.__调||[]).push(a);return {ok:true,updated:0,项目:{领到:[],没领到:[]}}},分配公海=f,撤销公海=f;`);
+    stub(/customers\/pool-actions$/, `const f=${好};export const 设公海业务线=async()=>({ok:true}),领取=async(...a)=>{(window.__调=window.__调||[]).push(a);return {ok:true,updated:0,项目:{领到:[],没领到:[]}}},分配公海=f,撤销公海=f;`);
     stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 领取项目=${好};`));
     stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
     stub(/^\.\/actions$/, `const f=${好};export const 标无效客户=f,恢复有效客户=f,分配公海项目=f,撤销公海项目=f;`);

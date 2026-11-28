@@ -30,7 +30,7 @@ beforeAll(async () => {
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__去=window.__去||[]).push(u)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     // 领取调用次数记在 window.__领（G4「取消不领」要断言一次都没调）
-    stub(/customers\/pool-actions$/, `export const 领取=async(...a)=>{window.__领=(window.__领||0)+1;return (${成})(...a)},分配公海=${成},撤销公海=async()=>({ok:true,updated:1});`);
+    stub(/customers\/pool-actions$/, `export const 设公海业务线=async()=>({ok:true}),领取=async(...a)=>{window.__领=(window.__领||0)+1;return (${成})(...a)},分配公海=${成},撤销公海=async()=>({ok:true,updated:1});`);
     stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 领取项目=async()=>({ok:true,updated:0});"));
     stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
     stub(/^\.\/actions$/, "const f=async()=>({ok:true,updated:1,unchanged:0});export const 标无效客户=f,恢复有效客户=f,分配公海项目=async(a)=>({ok:true,分到:a,没分到:[],给谁:{id:'u1',name:'同事'}}),撤销公海项目=f;");

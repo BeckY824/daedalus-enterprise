@@ -619,7 +619,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         ) : 不领(r) ? (
           能设线 && 未定.has(r.id) ? (
             <Dropdown trigger={["click"]} menu={{ items: 设线菜单(r), onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
-              <Button className="row-act" type="primary" ghost danger size="small" aria-label={`设业务线 ${行名(r)}`} loading={设线中 === r.id}>设线</Button>
+              <Button className="row-act" size="small" aria-label={`设业务线 ${行名(r)}`} loading={设线中 === r.id}>设线</Button>
             </Dropdown>
           ) : null
         ) : !只读 && 行下确认 ? (
