@@ -112,7 +112,8 @@ async function 发一轮(轮: 一轮, 条们: Awaited<ReturnType<typeof prisma.e
       continue;
     }
     const { title, body } = 扫库通知文字(名们.get(t.userId) ?? "（账号已删除）", t.day, t.queries, t.hits);
-    await 轮.记(收, 扫库汇总种, title.replace(/^扫库检测：/, ""), { kind: "扫库检测", title, body, link: null, key: `扫库检测:${t.day}:${t.userId}` });
+    const 名字 = 名们.get(t.userId) ?? "（账号已删除）";
+    await 轮.记(收, 扫库汇总种, `${名字} ${t.day.slice(5)} 撞号率 ${Math.round((t.hits * 100) / t.queries)}%`, { kind: "扫库检测", title, body, link: null, key: `扫库检测:${t.day}:${t.userId}` });
     await prisma.entScanTrigger.update({ where: { id: t.id }, data: { notifiedTo: 收.join(","), noticeAt: new Date() } });
     发了++;
   }

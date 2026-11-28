@@ -17,7 +17,6 @@ import { getSetting, setSetting } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
-import { notify } from "@/lib/enterprise/notify";
 import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 该做, 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时提醒分钟, 超时转出分钟, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -80,10 +79,14 @@ const 键头 = (id: string, 起: Date) => `verify-timeout:${id}:${起.toISOStrin
 /** 一遍最多扫多少行（测试里传小的） */
 export const 扫描上限 = 500;
 
-/** E-496：被等的人这一轮几条线索验证提醒 / 自动落定 → 飞书 1 条（站内逐条照旧；两种都有分两段）。「卡住」是异常、条数极少，仍单发 */
+/** E-496：被等的人这一轮几条线索验证提醒 / 自动落定 → 飞书 1 条（站内逐条照旧；几种都有分几段，含「卡住」）。客户原话「一律同一人同一轮一条」，卡住也进这一轮 */
 const 提醒汇总种: 汇总种 = {
   种: "提醒", kind: 验证时限通知种类,
   文: (条们) => ({ 标题: `${条们.length} 条线索验证待处理`, 正文: ["这几条重复咨询线索已等满时限，请尽快处理：", ...列项(条们)].join("\n"), 链接: "/projects" }),
+};
+const 卡住汇总种: 汇总种 = {
+  种: "卡住", kind: 验证时限通知种类,
+  文: (条们) => ({ 标题: `${条们.length} 条线索验证到期没能自动落定`, 正文: ["这几条重复咨询线索等待超过时限，系统想自动落定但被拦住了，请处理后自己点终验：", ...列项(条们)].join("\n"), 链接: "/projects" }),
 };
 const 落定汇总种: 汇总种 = {
   种: "落定", kind: 验证时限通知种类,
@@ -188,9 +191,9 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
             };
             // 负责人停用 / 不存在记不上：同一个 key 改发给系统管理员一次，卡住标记才记得住，下一分钟不再重推重拦
             // notify 不查停用、EntNotice 无外键，负责人只是被停用时照样记上 1 条；读好的 org.成员 只含在职成员（建组织 跳过 active=false），不在里面直接改发管理员
-            if (!org.成员.has(v.project.ownerId) || (await notify([v.project.ownerId], 通知)) === 0) {
+            if (!org.成员.has(v.project.ownerId) || (await 轮.记([v.project.ownerId], 卡住汇总种, v.project.name, 通知)) === 0) {
               const 管理员们 = await 被等的人们(v.projectId, "总管理终判");
-              if ((await notify(管理员们, { ...通知, body: `${通知.body}（负责人已不在或已停用，改由系统管理员处理）` })) === 0) {
+              if ((await 轮.记(管理员们, 卡住汇总种, v.project.name, { ...通知, body: `${通知.body}（负责人已不在或已停用，改由系统管理员处理）` })) === 0) {
                 console.warn(`[验证时限] ${v.projectId} 到期没能自动落定，负责人和系统管理员都没通知上，下一遍还会再试`);
               }
             }

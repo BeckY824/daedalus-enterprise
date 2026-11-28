@@ -25,7 +25,7 @@ import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key } from "@/lib/project/lead-verify-timeout";
-import { 销售初判 } from "@/lib/project/lead-verify";
+import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 自动落定开关key, 自动落定生效key } from "@/lib/enterprise/lead-verify-autosettle";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
@@ -205,6 +205,9 @@ describe("③ 扫库检测", () => {
     expect(发[0].收).toBe("ou_up");
     expect(发[0].标题).toBe("扫库检测：2 条撞号率超阈值");
     expect(发[0].正文).not.toMatch(/\d{11}/);
+    // 列项条名够短，撞号率不被截
+    expect(发[0].正文).toMatch(/甲 11-20 撞号率 66%/);
+    expect(发[0].正文).toContain("%");
     await 钟上扫库检测(京("2026-11-21 09:00"));
     await 等通知推完();
     expect(发出的()).toHaveLength(1);
@@ -281,6 +284,44 @@ describe("④ 线索验证时限", () => {
     expect(新).toHaveLength(1);
     expect(新[0].标题).toBe("2 条线索验证已自动落定");
   });
+  it("卡住也进这一轮：同一负责人 2 条线索到期都落不下来 → 站内 2 条、飞书 1 条", async () => {
+    const ids: string[] = [];
+    for (const 名 of ["线索甲", "线索乙"]) {
+      const id = await 建验证(名);
+      await 市场复核({ id: 人["市场"], role: "SALES" } as never, id, true);
+      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { reviewedAt: 京("2026-12-02 10:00") } });
+      ids.push(id);
+    }
+    await 验扫(京("2026-12-02 11:00"));
+    await 等通知推完();
+    const 前 = 发出的().length;
+    const mod = await import("@/lib/project/lead-verify");
+    const spy = vi.spyOn(mod, "到期落定").mockImplementation(async () => ({ ok: false, error: "缺必填", 卡住: true }));
+    const r = await 验扫(京("2026-12-02 11:30"));
+    spy.mockRestore();
+    await 等通知推完();
+    expect(r.没落成).toBe(2);
+    expect((await 行们(人["甲"], 验证时限通知种类)).filter((n) => n.title.startsWith("线索验证到期没能自动落定"))).toHaveLength(2);
+    const 新 = 发出的().slice(前).filter((x) => x.收 === "ou_jia");
+    expect(新).toHaveLength(1);
+    expect(新[0].标题).toBe("2 条线索验证到期没能自动落定");
+  });
+});
+
+describe("轮已发之后晚到的记", () => {
+  it("发完后再 记：退回单发（不攒进已清空的轮），打一行告警", async () => {
+    let 轮外: Parameters<Parameters<typeof 在一轮里>[0]>[0] | null = null;
+    await 在一轮里(async (轮) => { 轮外 = 轮; });
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const 种 = { 种: "t", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `${c.length} 条`, 正文: "x", 链接: null }) };
+    const n = await 轮外!.记([人["甲"]], 种, "晚到", { kind: "指定回复", title: "晚到的一条", body: "", link: null, key: "late1" });
+    const 警数 = 警.mock.calls.length;
+    警.mockRestore();
+    await 等通知推完();
+    expect(n).toBe(1);
+    expect(警数).toBeGreaterThan(0);
+    expect(发出的().map((x) => x.标题)).toEqual(["晚到的一条"]);
+  });
 });
 
 describe("⑤ 定时分配到点", () => {
@@ -302,6 +343,12 @@ describe("⑤ 定时分配到点", () => {
     const 各人 = new Map<string, number>();
     for (const x of 发出的()) 各人.set(x.收, (各人.get(x.收) ?? 0) + 1);
     expect([...各人.values()].every((n) => n === 1)).toBe(true);
+    // 只收待分配提醒的人（能分配、不是录入人）：汇总标题 + 正文列 2 项
+    const 市场发 = 发出的().filter((x) => x.收 === "ou_mkt");
+    expect(市场发).toHaveLength(1);
+    expect(市场发[0].标题).toMatch(/^待分配：2 /);
+    expect(市场发[0].正文).toContain("1. ");
+    expect(市场发[0].正文).toContain("2. ");
   });
   it("N=1：只 1 条没分出去 → 录入人收原来那条", async () => {
     await 建定时("定时A");

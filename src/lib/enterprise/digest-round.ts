@@ -38,9 +38,15 @@ export function 列项(条们: readonly 汇总条[]): string[] {
 
 export class 一轮 {
   private 汇 = new Map<string, 组>();
+  /** 已发过：之后晚到的 记 不再攒（没人会再发了），退回原 notify 单发 */
+  private 已发 = false;
 
   /** 给每个人各记一条站内（不推飞书），新记的行攒进这一轮；回新记了几条（重复键挡掉的不算，和 notify 一样） */
   async 记(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知): Promise<number> {
+    if (this.已发) {
+      console.warn(`[飞书汇总] 这一轮已发完，晚到的「${种.种}」通知退回单发`);
+      return notify(人们, n);
+    }
     let 数 = 0;
     for (const u of new Set(人们.filter((x): x is string => typeof x === "string" && x !== ""))) {
       const ids: string[] = [];
@@ -56,6 +62,7 @@ export class 一轮 {
 
   /** 这一轮攒完发飞书：同一人只 1 条。从不抛，站内早已记好 */
   发(): void {
+    this.已发 = true;
     const 按人 = new Map<string, 组[]>();
     for (const g of this.汇.values()) 按人.set(g.人, [...(按人.get(g.人) ?? []), g]);
     this.汇.clear();
