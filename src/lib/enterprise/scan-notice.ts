@@ -15,7 +15,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
-import { notify } from "./notify";
+import { 在一轮里, 列项, type 一轮, type 汇总种 } from "./digest-round";
 import { 扫库检测开着 } from "./scan-query";
 
 export const 扫库阈值 = { 次数: 50, 撞号率: 0.6 } as const;
@@ -81,6 +81,12 @@ export function 扫库通知文字(名: string, day: string, 查询: number, 撞
 
 export const 扫库补发天数 = 3;
 
+/** E-496：同一位收件人这一轮几位成员 / 几天触发 → 飞书 1 条（补发的几天合进同一条；站内逐条照旧；不带号码和客户名） */
+const 扫库汇总种: 汇总种 = {
+  种: "扫库检测", kind: "扫库检测",
+  文: (条们) => ({ 标题: `扫库检测：${条们.length} 条撞号率超阈值`, 正文: ["这几位成员的撞号率超过阈值：", ...列项(条们)].join("\n"), 链接: null }),
+};
+
 /** 发「最近 3 个北京日内（含昨天）、noticeAt 为空」的触发，日期从早到晚；通知正文里的日期照各自那天 */
 async function 发近几天(今天: string): Promise<number> {
   const 条们 = await prisma.entScanTrigger.findMany({
@@ -88,6 +94,10 @@ async function 发近几天(今天: string): Promise<number> {
     orderBy: [{ day: "asc" }, { createdAt: "asc" }],
   });
   if (!条们.length) return 0;
+  return 在一轮里((轮) => 发一轮(轮, 条们));
+}
+
+async function 发一轮(轮: 一轮, 条们: Awaited<ReturnType<typeof prisma.entScanTrigger.findMany>>): Promise<number> {
   const org = await 读组织();
   const 名们 = new Map((await prisma.user.findMany({ where: { id: { in: 条们.map((x) => x.userId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   let 发了 = 0;
@@ -102,7 +112,7 @@ async function 发近几天(今天: string): Promise<number> {
       continue;
     }
     const { title, body } = 扫库通知文字(名们.get(t.userId) ?? "（账号已删除）", t.day, t.queries, t.hits);
-    await notify(收, { kind: "扫库检测", title, body, link: null, key: `扫库检测:${t.day}:${t.userId}` });
+    await 轮.记(收, 扫库汇总种, title.replace(/^扫库检测：/, ""), { kind: "扫库检测", title, body, link: null, key: `扫库检测:${t.day}:${t.userId}` });
     await prisma.entScanTrigger.update({ where: { id: t.id }, data: { notifiedTo: 收.join(","), noticeAt: new Date() } });
     发了++;
   }

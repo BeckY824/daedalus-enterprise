@@ -21,7 +21,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { notify } from "./notify";
+import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
+import { 待分配链接 } from "./await-assign-core";
 import { 带放弃链接 } from "./notice-sources";
 import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
@@ -125,12 +126,22 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
       : 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
 }
 
+/** E-496：同一人同一轮多个项目到指定回复时间 → 飞书 1 条（站内逐条照旧）；待分配的（发给能分配的人）另成一段 */
+const 回复汇总种: 汇总种 = {
+  种: "指定回复", kind: "指定回复",
+  文: (条们) => ({ 标题: `${条们.length} 个项目到指定回复时间`, 正文: ["这几个项目快到指定回复时间了，联系后在项目上记一条沟通：", ...列项(条们), "站内通知里逐条可放弃（豁免）。"].join("\n"), 链接: "/dashboard" }),
+};
+const 待分配汇总种: 汇总种 = {
+  种: "待分配回复", kind: "指定回复",
+  文: (条们) => ({ 标题: `${条们.length} 条新线索待分配、快到指定回复时间`, 正文: ["这几条新线索还在待分配，指定回复时间快到了：先分给负责人，或者先联系一次：", ...列项(条们)].join("\n"), 链接: 待分配链接 }),
+};
+
 /** 扫一遍，回新记了几条通知。从不抛 */
 export async function 指定回复提醒扫一遍(现在: Date = new Date()): Promise<number> {
   if (!企业版() || !回复提醒开) return 0;
   try {
     if (await 视图中跳过()) return 0;
-    return await 看全部(async () => {
+    return await 在一轮里((轮) => 看全部(async () => {
       const 们 = await 窗口里的(现在);
       if (!们.length) return 0;
       const 回了 = await 已回复的(们);
@@ -151,7 +162,7 @@ export async function 指定回复提醒扫一遍(现在: Date = new Date()): Pr
         const 发给 = 人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${key}`));
         if (!发给.length) continue;
         const 时 = 指定回复文字(p.replyStartAt, p.replyEndAt, 现在);
-        数 += await notify(发给, {
+        数 += await 轮.记(发给, p.awaitAssignAt ? 待分配汇总种 : 回复汇总种, p.name, {
           kind: "指定回复",
           title: `指定回复时间 ${时}：${p.name}`,
           body: p.awaitAssignAt ? `这条新线索还在待分配，指定回复时间 ${时}：先分给负责人，或者先联系一次` : `指定回复时间快到了（${时}），联系后在项目上记一条沟通`,
@@ -162,7 +173,7 @@ export async function 指定回复提醒扫一遍(现在: Date = new Date()): Pr
         });
       }
       return 数;
-    });
+    }));
   } catch (e) {
     console.error("[指定回复提醒] 这一遍没扫成，下一遍再试", e);
     return 0;

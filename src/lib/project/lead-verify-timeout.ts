@@ -18,6 +18,7 @@ import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
+import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 该做, 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时提醒分钟, 超时转出分钟, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 自动落定开着, 自动落定生效key, 自动落定生效时刻 } from "@/lib/enterprise/lead-verify-autosettle";
@@ -79,6 +80,16 @@ const 键头 = (id: string, 起: Date) => `verify-timeout:${id}:${起.toISOStrin
 /** 一遍最多扫多少行（测试里传小的） */
 export const 扫描上限 = 500;
 
+/** E-496：被等的人这一轮几条线索验证提醒 / 自动落定 → 飞书 1 条（站内逐条照旧；两种都有分两段）。「卡住」是异常、条数极少，仍单发 */
+const 提醒汇总种: 汇总种 = {
+  种: "提醒", kind: 验证时限通知种类,
+  文: (条们) => ({ 标题: `${条们.length} 条线索验证待处理`, 正文: ["这几条重复咨询线索已等满时限，请尽快处理：", ...列项(条们)].join("\n"), 链接: "/projects" }),
+};
+const 落定汇总种: 汇总种 = {
+  种: "落定", kind: 验证时限通知种类,
+  文: (条们) => ({ 标题: `${条们.length} 条线索验证已自动落定`, 正文: ["这几条重复咨询线索等待超过时限，已按上一步判定自动落定：", ...列项(条们)].join("\n"), 链接: "/projects" }),
+};
+
 export async function 验证时限扫一遍(现在: Date = new Date(), 上限: number = 扫描上限): Promise<验证时限明细> {
   const 明细: 验证时限明细 = { 提醒: 0, 落定: 0, 没落成: 0 };
   if (!企业版() || 不执行(现在)) return 明细;
@@ -116,6 +127,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       take: 上限,
     }));
     if (!行们.length) return 明细;
+    return await 在一轮里(async (轮) => {
     const org = await 读组织();
     const 交给 = await 无效交给(org);
     for (const v of 行们) {
@@ -137,7 +149,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         const 链接 = `/projects/${encodeURIComponent(v.projectId)}`;
         if (做 !== "转") {
           const 重 = 做 === "再提醒";
-          const n = await notify(被等, {
+          const n = await 轮.记(被等, 提醒汇总种, v.project.name, {
             kind: 验证时限通知种类,
             title: `线索验证待处理：${v.project.name}`,
             body: `这条重复咨询线索在等${步}，已等满 ${超时提醒分钟 / 60} 小时${重 && 可落定 ? "（上次提醒后的时限落在非工作时段，已顺延重新计时）" : ""}。${可落定 ? `再过 ${超时转出分钟} 分钟还没判，系统会按上一步判定自动落定。` : "请尽快处理，系统不会自动落定，会一直等人来判。"}`,
@@ -186,7 +198,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
           continue;
         }
         明细.落定++;
-        await notify([...new Set([...被等, v.verifiedById, v.project.ownerId])], {
+        await 轮.记([...被等, v.verifiedById, v.project.ownerId], 落定汇总种, v.project.name, {
           kind: 验证时限通知种类,
           title: `线索验证已自动落定：${v.project.name}`,
           body: `这条重复咨询线索等${步}超过时限，已按上一步判定自动落定（验证时限到期自动落定）。`,
@@ -198,6 +210,8 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         console.error(`[验证时限] ${v.projectId} 出错，下一遍再试`, e);
       }
     }
+    return 明细;
+    });
   } catch (e) {
     console.error("[验证时限] 这一遍没扫成，下一遍再试", e);
   }

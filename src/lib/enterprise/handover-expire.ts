@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 系统 } from "@/lib/project/timeout";
-import { notify } from "./notify";
+import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 待确认, 已作废, 读ids } from "./handover-db";
@@ -34,6 +34,16 @@ export function 移交预告键(handoverId: string): string {
   return `handover:${handoverId}:作废预告`;
 }
 
+/** E-496：同一人这一轮几笔移交到期预告 / 作废 → 飞书 1 条（站内逐笔照旧；预告和作废都有分两段） */
+const 预告汇总种: 汇总种 = {
+  种: "预告", kind: "交接",
+  文: (条们) => ({ 标题: `${条们.length} 笔移交申请即将自动作废`, 正文: ["这几笔移交申请快到期了，到时还没处理就自动作废，请尽快处理：", ...列项(条们)].join("\n"), 链接: "/customers" }),
+};
+const 作废汇总种: 汇总种 = {
+  种: "作废", kind: "交接",
+  文: (条们) => ({ 标题: `${条们.length} 笔移交申请已自动作废`, 正文: ["这几笔移交申请因超时没人处理，已自动作废，客户仍在原负责人名下：", ...列项(条们)].join("\n"), 链接: "/customers" }),
+};
+
 /**
  * 扫一遍，返回这一遍作废了几笔。两步：
  *   1. 挂满 6 天还待确认 → 给申请人、接手人各发一条预告（明天自动作废，请尽快处理），每人只发一次（改过接手人的，新接手人没收过也补）；
@@ -44,6 +54,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
   if (!企业版()) return 0;
   try {
     if (await 视图中跳过()) return 0;
+    return await 在一轮里(async (轮) => {
     const 预告线 = new Date(现在.getTime() - (移交作废天数 - 1) * 一天毫秒);
     const 截止 = new Date(现在.getTime() - 移交作废天数 * 一天毫秒);
     const 预告满一天 = 现在.getTime() - 一天毫秒;
@@ -84,7 +95,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         const 何时 = 已超 ? `已超过 ${移交作废天数} 天没人处理，24 小时后自动作废` : `明天（满 ${移交作废天数} 天）自动作废`;
         for (const u of 要预告) {
           const 给接手人 = u.id === h.toUserId;
-          await notify([u.id], {
+          await 轮.记([u.id], 预告汇总种, 给接手人 ? `${发起人?.name ?? ""} 移交给你的${几位}` : `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
             kind: "交接",
             title: 给接手人 ? `${发起人?.name ?? ""} 申请移交给你的${几位}${何时}，请尽快处理` : `你申请移交给 ${接手人?.name ?? ""} 的${几位}${何时}，请尽快处理`,
             body: 给接手人 ? "请确认接手或拒绝；到时还没处理，申请自动作废，客户留在原负责人名下。" : "对方还没确认。到时还没处理，申请自动作废，客户仍在你名下；也可以现在撤回，或改接手人。",
@@ -112,7 +123,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       });
       await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: 现在 } });
       if (发起人?.active) {
-        await notify([h.byUserId], {
+        await 轮.记([h.byUserId], 作废汇总种, `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
           kind: "交接",
           title: `你申请移交给 ${接手人?.name ?? ""} 的${几位}已作废`,
           body: `因超过 ${移交作废天数} 天没处理，这笔移交申请已自动作废，客户仍在你名下；需要的话可以重新申请。`,
@@ -122,6 +133,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       }
     }
     return 作废了;
+    });
   } catch (e) {
     console.error("[移交作废] 这一遍没扫成，下一遍再试", e);
     return 0;

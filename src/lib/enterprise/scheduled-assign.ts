@@ -26,7 +26,8 @@ import { 视图中跳过 } from "./view-as";
 import { 读组织 } from "./org";
 import { 规则开着 } from "./rules";
 import { 发待分配提醒 } from "./lead-full-notice";
-import { 挑不到原因 } from "./await-assign-core";
+import { 挑不到原因, 待分配链接 } from "./await-assign-core";
+import { 在一轮里, 记或发, 列项, type 汇总种 } from "./digest-round";
 import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
 import { 系统 } from "@/lib/project/timeout";
@@ -123,6 +124,12 @@ export async function 出错告诉管理员(p: { id: string; name: string; sched
   }
 }
 
+/** E-496：同一轮同一位录入人几条定时分配没分出去 → 飞书 1 条（站内逐条照旧） */
+const 录入人汇总种: 汇总种 = {
+  种: "录入人没分出去", kind: "待分配",
+  文: (条们) => ({ 标题: `定时分配没分出去：${条们.length} 条`, 正文: ["你录入的这几条线索定时分配没分出去，留在新线索待分配，等市场管理、销售管理或总管理员手动分：", ...列项(条们)].join("\n"), 链接: 待分配链接 }),
+};
+
 async function 分不出去提醒(p: { id: string; name: string; creatorId: string; scheduledAssignAt: Date }, 为什么: string, 附: string, 现在: Date) {
   try {
     const org = await 读组织();
@@ -131,7 +138,7 @@ async function 分不出去提醒(p: { id: string; name: string; creatorId: stri
     const 话 = `定时分配没分出去（${附}）：${挑不到原因(为什么)}`;
     await 发待分配提醒(org, [{ id: p.id, 名: p.name }], 建的人?.name ?? "录入人", 话, 现在);
     // 录入人另收一条（他多半不在能分配的人里）：说清还留在待分配
-    await notify([p.creatorId], {
+    await 记或发([p.creatorId], 录入人汇总种, p.name, {
       kind: "待分配",
       title: `定时分配没分出去：${p.name}`,
       body: `${话}。线索留在新线索待分配，等市场管理、销售管理或总管理员手动分。`,
@@ -151,7 +158,7 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
   if (!企业版()) return 明细;
   try {
     if (await 视图中跳过()) return 明细;
-    await 看全部(async () => {
+    await 在一轮里(() => 看全部(async () => {
       明细.作废 = await 作废失效定时();
       const 到点 = await prisma.project.findMany({
         where: { scheduledAssignAt: { lte: 现在 }, awaitAssignAt: { not: null } },
@@ -169,7 +176,7 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
           await 出错告诉管理员({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, e, 现在);
         }
       }
-    });
+    }));
   } catch (e) {
     console.error("[定时分配] 这一遍没扫成，下一遍再试", e);
   }

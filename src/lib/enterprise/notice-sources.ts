@@ -7,7 +7,8 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
-import { notify } from "./notify";
+import { notify, type 通知 } from "./notify";
+import { 记或发, 列项, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
@@ -89,6 +90,14 @@ async function 客户也转给你(们: readonly 分配条[]): Promise<string | n
   return c ? `客户${客户引(c)}也转给你` : "客户也转给你";
 }
 
+/** E-496：钟上定时分配到点，同一轮分给同一人的几条 → 飞书 1 条（站内逐条照旧） */
+const 分配汇总种 = (自动: boolean): 汇总种 => ({
+  种: 自动 ? "自动分配" : "分配", kind: 自动 ? "自动分配" : "分配",
+  文: (条们) => ({ 标题: `${自动 ? "自动分配给你" : "分给你"} ${条们.length} 条新线索`, 正文: [`这一轮${自动 ? "自动" : "按定时"}分给你的新线索：`, ...列项(条们)].join("\n"), 链接: "/leads" }),
+});
+const 自动分配汇总种 = 分配汇总种(true);
+const 手动分配汇总种 = 分配汇总种(false);
+
 /**
  * 线索分出去了：按接手人合并成一条（批量自动分配 10 条给同一个人 = 他收一条「自动分配给你 10 条新线索」）。
  * 自动 = 自动分配 / 批量自动分配 / 建档向导的自动分配；手动 = 指定分配
@@ -116,7 +125,7 @@ export async function 分配通知(
       const 头 = 自动 ? "自动分配给你" : `${谁点的.name} 分给你`;
       const 只一条项目 = n === 1 && 们[0].projectId;
       const 新记ids: string[] = [];
-      await notify([toUserId], {
+      const 通知体: 通知 = {
         ...(汇总 ? { 不推飞书: true, 新记ids } : {}),
         kind: 自动 ? "自动分配" : "分配",
         title: n === 1 ? `${头}一条新线索：${名们[0]}` : `${头} ${n} 条新线索`,
@@ -125,7 +134,10 @@ export async function 分配通知(
         // 只一条项目、发这一刻他能放弃（11-21）：链接带 ?giveup=1，飞书多一个「放弃（豁免）」、铃铛多一颗（lead-giveup-core.ts）
         link: 只一条项目 ? await 带放弃链接(toUserId, 们[0].projectId!, `/projects/${们[0].projectId}`) : "/leads",
         key: `assign:${自动 ? "auto" : "manual"}:${们.map((c) => c.projectId ?? c.leadId).sort().join(",").slice(0, 400)}:${分钟()}`,
-      });
+      };
+      // E-496：外层开着一轮（钟上定时分配到点）= 攒进去、扫完同一人合成 1 条飞书；没有 = 照旧逐条 notify
+      if (汇总) await notify([toUserId], 通知体);
+      else await 记或发([toUserId], 自动 ? 自动分配汇总种 : 手动分配汇总种, 名们.join("、"), 通知体);
       // 去重键挡掉的（这一分钟早记过）没有新行，不进汇总
       if (汇总 && 新记ids.length) 汇总(toUserId, 新记ids, 名们);
     }
