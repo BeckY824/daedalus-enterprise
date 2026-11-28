@@ -8,7 +8,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { notify, type 通知 } from "./notify";
-import { 记或发, 列项, type 汇总种 } from "./digest-round";
+import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
@@ -92,7 +92,7 @@ async function 客户也转给你(们: readonly 分配条[]): Promise<string | n
 
 /** E-496：钟上定时分配到点，同一轮分给同一人的几条 → 飞书 1 条（站内逐条照旧） */
 const 分配汇总种 = (自动: boolean): 汇总种 => ({
-  种: 自动 ? "自动分配" : "分配", kind: 自动 ? "自动分配" : "分配",
+  种: 自动 ? "自动分配" : "分配", 类名: 自动 ? "自动分给你" : "分给你", kind: 自动 ? "自动分配" : "分配",
   文: (条们) => ({ 标题: `${自动 ? "自动分配给你" : "分给你"} ${条们.length} 条新线索`, 正文: [`这一轮${自动 ? "自动" : "按定时"}分给你的新线索：`, ...列项(条们)].join("\n"), 链接: "/leads" }),
 });
 const 自动分配汇总种 = 分配汇总种(true);
@@ -137,7 +137,7 @@ export async function 分配通知(
       };
       // E-496：外层开着一轮（钟上定时分配到点）= 攒进去、扫完同一人合成 1 条飞书；没有 = 照旧逐条 notify
       if (汇总) await notify([toUserId], 通知体);
-      else await 记或发([toUserId], 自动 ? 自动分配汇总种 : 手动分配汇总种, 名们.join("、"), 通知体);
+      else await 记或发([toUserId], 自动 ? 自动分配汇总种 : 手动分配汇总种, 名们.join("、"), 通知体, n);
       // 去重键挡掉的（这一分钟早记过）没有新行，不进汇总
       if (汇总 && 新记ids.length) 汇总(toUserId, 新记ids, 名们);
     }
@@ -213,13 +213,13 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
           : 们.every((c) => 停用前销售.has(c.原)) ? `${谁点的.name} 把已停用同事名下的 ${们.length} 条改分给了别人`
           : `${谁点的.name} 把下属名下的 ${们.length} 条改分给了别人`;
       }
-      await notify([收], {
+      await 记或发([收], 改分种, 句们.map((x) => x.名).join("、"), {
         kind: "分配",
         title,
         body: 们.length === 1 ? `从 ${句们[0].原名} 改到 ${句们[0].新名}` : 名单(句们.map((x) => `${x.啥}「${x.名}」从 ${x.原名} 改到 ${x.新名}`)),
         link: 页,
         key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${分钟()}`,
-      });
+      }, 们.length);
     }
   });
 }
@@ -248,13 +248,13 @@ export async function 公海分配通知(谁点的: 人, toUserId: string, 对�
     const 页 = 对象 === "客户" ? "/customers" : "/projects";
     const 跟来话 = (连客户 ? (n === 1 && 连客户 === 1 ? "客户也一起给你了。" : `${连客户} 位客户也一起给你了。`) : "")
       + (跟来 ? `名下 ${跟来} 个公海里的项目也一起给你了。` : "");
-    await notify([toUserId], {
+    await 记或发([toUserId], 公海分给你种, 名们.join("、"), {
       kind: "分配",
       title: n === 1 ? `${谁点的.name} 把公海里的${对象}分给你：${名们[0]}` : `${谁点的.name} 把公海里 ${n} 个${对象}分给你`,
       body: n === 1 ? 跟来话 : `${名单(名们)}${跟来话 ? `。${跟来话}` : ""}`,
       link: n === 1 ? `${页}/${ids[0]}` : 页,
       key: `pool-assign:${对象 === "客户" ? "customer" : "project"}:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
-    });
+    }, n);
   });
 }
 
@@ -299,9 +299,16 @@ export async function 同事待分配随客户通知(操作人: string, 新: str
   });
 }
 
+/** E-503：人手一次批量操作里，同一人收到的不同类型飞书合成 1 条、每类一行；下面几类是这些入口各自的短称（N=1 仍发原文，站内逐条） */
+const 改分种 = 简种("市场改分", "名下改分给别人", "分配", "/leads");
+const 公海分给你种 = 简种("公海分给你", "公海分给你", "分配", null);
+const 客户分给你种 = 简种("客户分给你", "客户分给你", "分配", "/customers");
+const 改负责人种 = 简种("改负责人", "名下客户改给别人", "交接", "/customers");
+const 放回公海种 = 简种("放回公海", "名下客户放回公海", "回收", null);
+
 /** E-496：同一轮里同一位同事收到的几次「待分配项目随客户给了别人」→ 飞书 1 条（站内逐条照旧） */
 const 同事待分配汇总种: 汇总种 = {
-  种: "同事待分配", kind: "交接",
+  种: "同事待分配", 类名: "名下待分配项目转走", kind: "交接",
   文: (条们) => ({ 标题: `你名下待分配的 ${条们.length} 个项目随客户转给了别人`, 正文: ["这些项目随客户给了新的负责人，你名下的待办和计划还在你名下，没做完的可以照常勾完成：", ...列项(条们)].join("\n"), 链接: "/projects" }),
 };
 
@@ -665,13 +672,13 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
     const 名们 = ids.map((id) => 名.get(id)).filter((n): n is string => !!n);
     if (!名们.length) return;
     const 单条 = ids.length === 1;
-    await notify([toUserId], {
+    await 记或发([toUserId], 客户分给你种, 名们.join("、"), {
       kind: "分配",
       title: 单条 ? `${谁点的.name} 把客户分给你：${名们[0]}` : `${谁点的.name} 把 ${ids.length} 位客户分给你`,
       body: 接一句(单条 ? (项目名 ? `项目：${项目名}` : "") : 名单(名们), 留下.length ? await 客户上还留着(留下.map((l) => ({ toUserId, 留下: l }))) : null),
       link: 单条 ? `/customers/${ids[0]}` : "/customers",
       key: `owner-assign:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
-    });
+    }, ids.length);
   });
 }
 
@@ -744,13 +751,13 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
         项目数 ? `你在${单条 ? "这位客户" : "这些客户"}上负责的 ${项目数} 个项目一起进了线索公海` : null,
         `放回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
       ].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), "");
-      await notify([原], {
+      await 记或发([原], 放回公海种, 我的.map((c) => 客户显名(c)).join("、"), {
         kind: "回收",
         title: 单条 ? `${me.name} 把你名下的客户放回了公海：${客户显名(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户放回了公海`,
         body: 正文,
         link: null,
         key: `pool-return:customer:${[...ids].sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
-      });
+      }, 我的.length);
     }
   });
 }
@@ -891,11 +898,11 @@ export async function 改负责人通知(me: 人, 换了: readonly { customerId:
     for (const [旧, ids] of 按人) {
       if (!在职.has(旧)) continue;
       const 客户名 = await 交接客户名(ids);
-      await notify([旧], {
+      await 记或发([旧], 改负责人种, 客户名, {
         kind: "交接",
         title: `${me.name} 把你名下的 ${ids.length} 位客户${客户名} 改给了 ${新名}`,
         link: "/customers",
-      });
+      }, ids.length);
     }
   });
 }

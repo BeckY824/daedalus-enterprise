@@ -89,6 +89,7 @@ import { 市场指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 认分配方向 } from "@/lib/enterprise/customer-region";
 import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 
 
 /** 状态不在取值表里就给那句报错，合法给 null。建客户、批量改、撤销、行内改四处共用，报错文案一字不改 */
@@ -1347,6 +1348,10 @@ async function 公海挡(ids: string[]): Promise<string | null> {
 
 /** 批量改销售负责人 */
 export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown): Promise<BulkResult> {
+  // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
+  return 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向));
+}
+async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown): Promise<BulkResult> {
   const me = await requireUser();
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };

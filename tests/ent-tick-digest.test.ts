@@ -29,8 +29,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
-import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
+import { 同事待分配随客户通知, 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
@@ -104,8 +104,7 @@ describe("同一次钟上 tick = 一轮", () => {
     const 甲发 = 发出的().filter((x) => x.收 === "ou_jia");
     expect(甲发).toHaveLength(1);
     expect(甲发[0].标题).toBe("3 条通知");
-    expect(甲发[0].正文).toMatch(/线索一/);
-    expect(甲发[0].正文).toMatch(/回复项目/);
+    expect(甲发[0].正文.split("\n")).toEqual(["自动分给你 2 条", "快到指定回复时间 1 条"]);
   });
   it("非钟上单独调用各自成轮：两次 在一轮里 → 各发各的", async () => {
     const 种 = { 种: "t", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `${c.length} 条`, 正文: "x", 链接: null }) };
@@ -117,7 +116,7 @@ describe("同一次钟上 tick = 一轮", () => {
     const 三态 = { 种: "a", kind: "三态", 称: "三态通知", 文: (c: readonly unknown[]) => ({ 标题: `三态${c.length}`, 正文: "x", 链接: null }) };
     const 三态二 = { ...三态, 种: "a2" };
     const 别 = { 种: "b", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "y", 链接: null }) };
-    const 记 = (人k: string, 种: typeof 三态, k: string) => ({ 人k, 种, k });
+    const 记 = (人k: string, 种: 汇总种, k: string) => ({ 人k, 种, k });
     await 在一轮里(async (轮) => {
       for (const x of [记("乙", 三态, "a1"), 记("乙", 三态二, "a2"), 记("丙", 三态, "c1"), 记("丙", 别, "c2")]) {
         await 轮.记([人[x.人k]], x.种, x.k, { kind: x.种.kind, title: x.k, body: "", link: null, key: x.k });
@@ -160,5 +159,27 @@ describe("同事待分配随客户通知 进一轮", () => {
     for (const x of 条们.slice(0, 2)) await 同事待分配随客户通知(人["乙"], 人["丙"], [x]);
     await 等通知推完();
     expect(发出的().slice(前).filter((x) => x.收 === "ou_jia")).toHaveLength(2);
+  });
+});
+
+describe("一次人手操作里不同类型合成且分行（E-503）", () => {
+  it("手动分给甲 2 条 + 甲名下待分配项目随客户转走 1 条 → 站内 2 条、飞书 1 条，每类一行；只一类 1 条仍是原文", async () => {
+    const 点 = { id: 人["总管"], name: "总管" } as never;
+    const 新们 = [(await 项目(人["乙"], "新甲一")).id, (await 项目(人["乙"], "新甲二")).id];
+    const 待 = await 项目(人["甲"], "待分配项目X");
+    await 在一轮里(async () => {
+      await 分配通知(点, 新们.map((projectId) => ({ projectId, toUserId: 人["甲"] })), false);
+      await 同事待分配随客户通知(人["乙"], 人["丙"], [{ id: 待.id, 原: 人["甲"], customerId: 待.customerId }]);
+    });
+    await 等通知推完();
+    const 发 = 发出的().filter((x) => x.收 === "ou_jia");
+    expect(发).toHaveLength(1);
+    expect(发[0].标题).toBe("3 条通知");
+    expect(发[0].正文.split("\n")).toEqual(expect.arrayContaining(["分给你 2 条", "名下待分配项目转走 1 条"]));
+    const 前 = 发出的().length;
+    const 单 = (await 项目(人["乙"], "单条线索")).id;
+    await 在一轮里(() => 分配通知(点, [{ projectId: 单, toUserId: 人["甲"] }], false));
+    await 等通知推完();
+    expect(发出的().slice(前).filter((x) => x.收 === "ou_jia").map((x) => x.标题)[0]).toMatch(/分给你一条新线索：单条线索/);
   });
 });

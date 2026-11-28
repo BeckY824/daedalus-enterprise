@@ -68,6 +68,7 @@ import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterp
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 export type 公海结果 =
   | {
       ok: true;
@@ -166,6 +167,10 @@ const 交接中不能放提示 = (客户: string) => `这位${客户}正在转�
  * 名下有同事负责、还没结束的项目的，整位拦住（M-公海-02 例外二）
  */
 export async function 放进公海(ids: string[], 原因?: unknown): Promise<公海结果> {
+  // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
+  return 在一轮里(() => 放进公海内(ids, 原因));
+}
+async function 放进公海内(ids: string[], 原因?: unknown): Promise<公海结果> {
   const me = await requireUser();
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
@@ -480,6 +485,10 @@ async function 移交中不能领(ids: string[], 动作: "领" | "分"): Promise
  * 超了客户、项目一个都不分；客户行整批被拦（移交中、全是无效）时项目行也不分。结果的 项目 = 分到 / 没分到（字段名同领取）、整包（撤销用）
  */
 export async function 分配公海(ids: string[], userId: string, 带待办?: boolean, 项目ids: string[] = []): Promise<公海结果> {
+  // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
+  return 在一轮里(() => 分配公海内(ids, userId, 带待办, 项目ids));
+}
+async function 分配公海内(ids: string[], userId: string, 带待办?: boolean, 项目ids: string[] = []): Promise<公海结果> {
   const me = await requireUser();
   const b = await getBusiness();
   const org = await 权限组织();

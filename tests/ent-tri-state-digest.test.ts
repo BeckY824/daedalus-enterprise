@@ -243,7 +243,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
     const 系飞 = 发出的().filter((x) => x.receive_id === "ou_sys");
     expect(系飞).toHaveLength(1);
     expect(系飞[0].content).toContain("3 条三态通知");
-    for (const 段 of ["已回客户公海", "客户三态提醒", "交接挂起超期"]) expect(系飞[0].content).toContain(段);
+    for (const 段 of ["客户已回公海 1 条", "三态每日汇总 1 条", "交接挂起超期 1 条"]) expect(系飞[0].content).toContain(段);
     expect(行.every((n) => n.feishuStatus === "已推")).toBe(true);
     // 系2 只收到挂起 1 条原文
     expect(发出的().filter((x) => x.receive_id === "ou_sys2")).toHaveLength(1);

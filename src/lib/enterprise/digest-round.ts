@@ -21,9 +21,16 @@ const 汇总名字数 = 30;
 export type 汇总条 = { rowId: string; 名: string };
 export type 汇总文 = { 标题: string; 正文: string; 链接: string | null };
 /** 一类汇总的写法：种 = 这一类的名字（同一人同一类合一段）；kind = 站内通知种类（飞书出队先后按它）；文 = 这一类 N 条（N≥2 才调）合成什么 */
-export type 汇总种 = { 种: string; kind: string; 文: (条们: readonly 汇总条[]) => 汇总文; /** 几类合成一条时标题里的叫法（「N 条三态通知」）；这一轮各类叫法不一样就写「通知」 */ 称?: string };
+export type 汇总种 = { 种: string; kind: string; 文: (条们: readonly 汇总条[]) => 汇总文; /** 几类合成一条时标题里的叫法（「N 条三态通知」）；这一轮各类叫法不一样就写「通知」 */ 称?: string;
+  /** 几类合成一条时，正文里这一类单独一行的短称：「分给你 N 条」「快轮到 N 条」；不写就用 种 */
+  类名?: string };
 
-type 组 = { 人: string; 种: 汇总种; 条们: 汇总条[] };
+type 组 = { 人: string; 种: 汇总种; 条们: 汇总条[]; /** 这些条站内通知一共涉及几条（一条站内通知里可能含多条线索 / 客户）；不传按 1 */ 数: number };
+
+/** 一类只要「标题 + 清单」的汇总写法（人手批量的各类通知用）：同类多条合成「类名 N 条」 */
+export function 简种(种: string, 类名: string, kind: string, 链接: string | null, 称?: string): 汇总种 {
+  return { 种, 类名, kind, ...(称 ? { 称 } : {}), 文: (条们) => ({ 标题: `${类名} ${条们.length} 条`, 正文: [`${类名}：`, ...列项(条们)].join("\n"), 链接 }) };
+}
 
 function 短名(x: string): string {
   const 字 = Array.from(通知文字打码(x.replace(/\s+/gu, " ").trim()));
@@ -42,7 +49,7 @@ export class 一轮 {
   private 已发 = false;
 
   /** 给每个人各记一条站内（不推飞书），新记的行攒进这一轮；回新记了几条（重复键挡掉的不算，和 notify 一样） */
-  async 记(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知): Promise<number> {
+  async 记(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知, 涉及 = 1): Promise<number> {
     if (this.已发) {
       console.warn(`[飞书汇总] 这一轮已发完，晚到的「${种.种}」通知退回单发`);
       return notify(人们, n);
@@ -53,8 +60,9 @@ export class 一轮 {
       数 += await notify([u], { ...n, 不推飞书: true, 新记ids: ids });
       if (!ids[0]) continue;
       const k = `${种.种}\n${u}`;
-      const g = this.汇.get(k) ?? { 人: u, 种, 条们: [] };
+      const g = this.汇.get(k) ?? { 人: u, 种, 条们: [], 数: 0 };
       g.条们.push({ rowId: ids[0], 名: 条名 });
+      g.数 += Math.max(1, Math.floor(涉及));
       this.汇.set(k, g);
     }
     return 数;
@@ -73,8 +81,10 @@ export class 一轮 {
         组们.sort((a, b) => 推送先后(a.种.kind) - 推送先后(b.种.kind));
         const 段们 = 组们.map((g) => g.种.文(g.条们));
         const 称们 = new Set(组们.map((g) => g.种.称 ?? "通知"));
-        const 标题 = 段们.length === 1 ? 段们[0].标题 : `${全部.length} 条${称们.size === 1 ? [...称们][0] : "通知"}`;
-        const 正文 = 段们.map((x) => (段们.length === 1 ? x.正文 : `【${x.标题}】\n${x.正文}`)).join("\n\n");
+        const 总数 = 组们.reduce((a, g) => a + g.数, 0);
+        const 标题 = 段们.length === 1 ? 段们[0].标题 : `${总数} 条${称们.size === 1 ? [...称们][0] : "通知"}`;
+        // 几类合成：每类单独一行「分给你 N 条」，不糊成一句（E-503）；只有一类照旧用那一类自己的正文
+        const 正文 = 段们.length === 1 ? 段们[0].正文 : 组们.map((g) => `${g.种.类名 ?? g.种.种} ${g.数} 条`).join("\n");
         挂后台推(推汇总(人, 全部.map((x) => x.rowId), { 标题, 正文, 链接: 段们[0].链接 }, 组们[0].种.kind));
       } catch (e) {
         console.error(`[飞书汇总] 给 ${人} 的汇总飞书没发出，站内通知照旧在`, e);
@@ -98,7 +108,7 @@ export async function 在一轮里<T>(干: (轮: 一轮) => Promise<T>): Promise
 }
 
 /** 外层开着一轮：攒进去（飞书由外层发）；没有：原来的 notify（逐条推飞书）。回新记了几条 */
-export async function 记或发(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知): Promise<number> {
+export async function 记或发(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知, 数 = 1): Promise<number> {
   const 轮 = 当前.getStore();
-  return 轮 ? 轮.记(人们, 种, 条名, n) : notify(人们, n);
+  return 轮 ? 轮.记(人们, 种, 条名, n, 数) : notify(人们, n);
 }

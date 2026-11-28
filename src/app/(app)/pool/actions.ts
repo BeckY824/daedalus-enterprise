@@ -30,6 +30,7 @@ import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
 export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true } | { ok: false; error: string };
@@ -121,6 +122,10 @@ export type 分项目结果 =
  * 带待办（C-06，公海页页头的勾，没传按默认勾）：进公海时关掉的那批待办重新打开给分到的人
  */
 export async function 分配公海项目(ids: string[], userId: string, 带待办?: boolean): Promise<分项目结果> {
+  // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
+  return 在一轮里(() => 分配公海项目内(ids, userId, 带待办));
+}
+async function 分配公海项目内(ids: string[], userId: string, 带待办?: boolean): Promise<分项目结果> {
   const me = await requireUser();
   const org = await 权限组织();
   if (!能管公海(me, org)) return { ok: false, error: "只有总管理和销售管理能把公海里的项目分给同事" };
