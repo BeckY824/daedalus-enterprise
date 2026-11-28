@@ -508,6 +508,14 @@ async function 合无效原因(附: { 备注?: string | null; 无效原因?: str
   return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n") };
 }
 
+/** E-494 2b 兜底：别线 / 判不出的公海项目，业务员从改阶段、改字段、记沟通都不让写（同详情页只读那把尺）；不是企业版、不在公海的什么都不做 */
+async function 别线公海拦(me: Awaited<ReturnType<typeof requireUser>>, projectId: string): Promise<string | null> {
+  if (!企业版()) return null;
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { pooledAt: true } }));
+  if (!p?.pooledAt) return null;
+  return (await import("@/lib/enterprise/pool-line-guard")).公海写入拦(prisma, me, await 权限组织(), { 项目: [String(projectId)] });
+}
+
 /**
  * 撤（11-20 审查，撤销条用）：期望在 = 项目现在应该在的那一格（刚推到的），对不上就不撤、说「已经被改过」；
  * 下一步 = 推之前的下一步，撤销时一起带回（推进 / 完成节点会清掉它）
@@ -516,6 +524,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    { const 拦 = await 别线公海拦(me, projectId); if (拦) return { ok: false as const, error: 拦 }; }
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
     const 因 = await 合无效原因(异常);
     if (!因.ok) return { ok: false as const, error: 因.error };
@@ -808,6 +817,7 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动,
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    { const 拦 = await 别线公海拦(me, projectId); if (拦) return { ok: false as const, error: 拦 }; }
     // 换了负责人时原负责人的待办（C-06，转让弹窗的勾）：没传按默认勾
     // 换负责人之前在谁名下（不在公海、不是待分配才算）：市场管理改分要告诉原负责人和上级（11-19）
     const 改前 = patch && typeof patch === "object" && "ownerId" in patch
@@ -1106,6 +1116,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    { const 拦 = await 别线公海拦(me, projectId); if (拦) return { ok: false as const, error: 拦 }; }
     if (!企业版()) return { ok: false as const, error: "在项目上记沟通是企业版的功能，请去客户页记" };
     /*
       无意义沟通不能保存（F-052，开关默认开）：判为无意义整条不存、卡点也不发（lib/enterprise/meaningless-follow.ts）。

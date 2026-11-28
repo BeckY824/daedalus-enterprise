@@ -21,6 +21,9 @@ import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 领公海项目准备 } from "@/lib/project/db";
 import { 未定线, 公海线of, 公海客户线们, 公海判不出的, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
 import { 公海按线拦, 公海别线的, 公海详情态of } from "@/lib/enterprise/pool-line-guard";
+import { 别线只读话, 公海写入拦 } from "@/lib/enterprise/pool-line-guard";
+import { 改客户挡 } from "@/lib/enterprise/follow-perm";
+import { 编辑项目, 改项目节点, 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
@@ -371,6 +374,30 @@ describe("E-494 2b：详情页只读 / 设线入口 / 全局搜索 / 缓存补�
     忘掉公海线缓存();
     expect(await 公海详情态of(prisma, 外贸销售, await 权限组织(), { 项目: [无.id] })).toEqual({ 只读: false, 判不出: false, 能设线: false });
     expect(await 公海详情态of(prisma, 内贸销售, await 权限组织(), { 项目: [无.id] })).toMatchObject({ 只读: true, 判不出: false });
+  });
+  it("服务端兜底：别线 / 判不出的公海客户、项目，业务员改资料、改阶段、记沟通都拦成只读话；本线、系统管理员不是这句", async () => {
+    const 外客 = await 公海客户({ 国: "美国" });
+    const 无客 = await 公海客户({});
+    const 内客 = await 公海客户({ 国: "中国", 省: "浙江省" });
+    expect(await 以(内贸销售, () => 改客户挡(内贸销售, 外客.id))).toBe(别线只读话);
+    expect(await 以(内贸销售, () => 改客户挡(内贸销售, 无客.id))).toBe(别线只读话);
+    expect(await 以(内贸销售, () => 改客户挡(内贸销售, 内客.id))).not.toBe(别线只读话);
+    expect(await 以(系统管理员, () => 改客户挡(系统管理员, 无客.id))).not.toBe(别线只读话);
+    const 外项 = await 池项目("美国");
+    const 无项 = await 池项目(null);
+    const 内项 = await 池项目("中国");
+    for (const p of [外项, 无项]) {
+      expect(await 以(内贸销售, () => 编辑项目(p.id, { name: "改名" }))).toEqual({ ok: false, error: 别线只读话 });
+      expect(await 以(内贸销售, () => 改项目节点(p.id, { phase: "商机", node: "需求确认" } as never))).toEqual({ ok: false, error: 别线只读话 });
+      expect(await 以(内贸销售, () => 记项目沟通Action(p.id, { content: "电话沟通了需求", type: "call" } as never))).toEqual({ ok: false, error: 别线只读话 });
+    }
+    const 内 = await 以(内贸销售, () => 编辑项目(内项.id, { name: "改名" }));
+    expect(内).toMatchObject({ ok: false });
+    expect((内 as { error?: string }).error).not.toBe(别线只读话);
+    const 管 = await 以(系统管理员, () => 编辑项目(无项.id, { name: "改名" }));
+    expect((管 as { error?: string }).error).not.toBe(别线只读话);
+    expect(await 公海写入拦(prisma, 内贸销售, await 权限组织(), { 项目: [外项.id] })).toBe(别线只读话);
+    expect(await 公海写入拦(prisma, 系统管理员, await 权限组织(), { 项目: [外项.id] })).toBeNull();
   });
   it("全局搜索：别线公海的客户 / 项目只露名字（附注不给），本线、不在公海的照旧", async () => {
     const 外 = await 公海客户({ 国: "美国" });

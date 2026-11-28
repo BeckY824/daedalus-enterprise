@@ -93,3 +93,14 @@ export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, id
   const 全 = [...别.客户, ...别.项目];
   return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false };
 }
+
+/**
+ * 写入口的服务端兜底（E-494 2b）：别线的、判不出的公海客户 / 项目，业务员从任何入口（改资料、记沟通、改阶段）都不让写，
+ * 和详情页只读同一把尺（公海详情态of）。系统管理员照常（原有「在公海里先领取再改」另有挡，不在这里重复）。回 null = 不拦。
+ */
+export const 别线只读话 = "这是别的业务线（或还没判出业务线）的公海客户 / 项目，只能看，不能改；请联系系统管理员";
+export async function 公海写入拦(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<string | null> {
+  if (!org) return null;
+  const 态 = await 公海详情态of(db, me, org, ids);
+  return 态.只读 ? 别线只读话 : null;
+}
