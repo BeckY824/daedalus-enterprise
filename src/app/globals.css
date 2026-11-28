@@ -2212,6 +2212,11 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .rkpi-warn-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .rkpi-warn-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; font-size: var(--fs-note); color: var(--text-muted); }
 .rkpi-warn-d { font-size: var(--fs-note); color: var(--warning-text); }
+/* 设置 · 团队成员：飞书绑定列（未绑弱提示、一行省略号）和上面的筛选 */
+.member-filter { margin-bottom: 14px; }
+.member-filter .member-filter-sel { width: 140px; }
+.member-fs-col { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-fs-off { color: var(--text-muted); }
 /* 设置 · 团队成员：登录名 · 职位小字放名字下面，对齐名字（头像 30 + 间距 8） */
 /* 手机宽度放不下就在表里左右拖，不把整页撑宽（10-27：去掉 scroll.x 以后 390 宽溢出 14px） */
 .member-table { overflow-x: auto; }

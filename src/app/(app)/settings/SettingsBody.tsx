@@ -9,6 +9,7 @@ import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 导出必填拦截Action } from "./required-block-actions";
@@ -66,6 +67,7 @@ export default async function SettingsBody() {
       _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: true } },
     },
   });
+  const 飞书开着 = 企业版() && ((await 飞书登录凭据()) !== null || users.some((u) => !!u.feishuOpenId));
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
@@ -302,7 +304,8 @@ export default async function SettingsBody() {
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆
         ...(权限org?.成员.get(u.id)?.角色们.includes("director") ? { 系统管理员: { on: 是系统管理员of(权限org, u.id), 有线: 有线们.has(u.id) } } : {}),
         followCount: u._count.followUps,
-        ...(u.feishuOpenId ? { 飞书已绑: true } : {}),
+        // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
+        ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
       }))}
     />
   );

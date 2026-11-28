@@ -19,6 +19,8 @@ import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } 
 import BizRoleSelect from "./BizRoleSelect";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
+import FilterSelect from "@/components/FilterSelect";
+import { useListKeep } from "@/lib/list-keep";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
 
@@ -89,6 +91,11 @@ export default function MembersTab({
   const [恢复中, set恢复中] = useState<string | null>(null);
   const [form] = Form.useForm();
   const 按业务角色 = users.some((u) => u.业务角色);
+  /** 飞书列和筛选：服务端只在接了飞书的部署（配了飞书应用或已有人绑过）才下发 飞书已绑（布尔），没下发 = 没接，不出列也不出筛选 */
+  const 飞书开 = 企业版 && users.some((u) => typeof u.飞书已绑 === "boolean");
+  // 记在这个标签页里（29R 推广）：进编辑弹窗、刷新后筛的还在
+  const [飞书筛, set飞书筛] = useListKeep<"" | "已绑" | "未绑">("list-keep:members:feishu", "");
+  const 列表们 = 飞书开 && 飞书筛 ? users.filter((u) => (飞书筛 === "已绑") === !!u.飞书已绑) : users;
   /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
   const 新建带角色 = 企业版 && 按业务角色 && !editing;
   /**
@@ -337,6 +344,8 @@ export default function MembersTab({
   // 桌面两档格子左右内边距 4、标签内边距 4（globals.css .member-table 同一断点）
   const 手机 = 屏.md === false;
   const 窄 = 屏.md === true && !屏.xl;
+  /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色 / 状态 / 操作各让出几个像素，合计仍 ≤ 652 */
+  const 紧 = 飞书开 && !手机 && !窄;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const columns: ColumnsType<Row> = [
@@ -346,14 +355,14 @@ export default function MembersTab({
       title: "姓名",
       dataIndex: "name",
       // 手机照旧：行尾动作带字（D09），操作列宽 44、姓名列让出 44；桌面两档见上面「列宽三档」
-      width: 手机 ? 146 : 窄 ? 96 : 124,
+      width: 手机 ? 146 : 窄 ? 96 : 紧 ? 106 : 124,
       render: (v) => <UserCell name={v} size={30} />,
     },
     按业务角色
       ? {
           title: "角色",
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 124,
+          width: 手机 ? 120 : 窄 ? 108 : 紧 ? 116 : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -441,11 +450,20 @@ export default function MembersTab({
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
     { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
+    ...(飞书开 && (手机 || 屏.xl)
+      ? [{
+          // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
+          title: "飞书",
+          key: "飞书",
+          width: 手机 ? 64 : 40,
+          render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>),
+        }]
+      : []),
     {
       title: "状态",
       dataIndex: "active",
       // 「已停用」标签内边距 4 时 50 宽，格子 64 − 8 = 56 放得下（11-23 审查：60 时 56 宽的标签伸出格子）
-      width: 手机 ? 84 : 64,
+      width: 手机 ? 84 : 紧 ? 60 : 64,
       render: (v) => (
         <Tag color={v ? "success" : "default"} style={{ margin: 0 }}>
           {v ? "在职" : "已停用"}
@@ -460,7 +478,7 @@ export default function MembersTab({
       // 设计语言 E4（D09）：「图标 + 字」（L-B 的 .row-act 款：蓝字、不带框），两颗 + 间距 + 格子内边距要 132，CI（Linux 字体）实测伸出 4px，给到 140；手机宽各撑到 44 高要 136
       // 窄屏只留字：两颗「编辑」「停用」各 38、触屏各撑到 44（.row-act），加间距和 4+4 内边距要 98；
       // 按下停用 / 恢复时转圈盖在字上、不加宽（globals.css），不会顶出格子。桌面「图标 + 字」各 60（转圈顶替图标，宽不变）+ 间距 + 内边距 130，给 132
-      width: 手机 ? 136 : 窄 ? 98 : 132,
+      width: 手机 ? 136 : 窄 ? 98 : 紧 ? 128 : 132,
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
@@ -547,6 +565,19 @@ export default function MembersTab({
           批量停用（{勾了.length}）
         </Button>
       )}
+      {飞书开 && (
+        <div className="member-filter">
+          <FilterSelect
+            aria-label="飞书绑定筛选"
+            className="member-filter-sel"
+            placeholder="飞书：全部"
+            allowClear
+            value={飞书筛 || undefined}
+            onChange={(v) => set飞书筛((v ?? "") as "" | "已绑" | "未绑")}
+            options={[{ value: "已绑", label: "飞书：已绑" }, { value: "未绑", label: "飞书：未绑" }]}
+          />
+        </div>
+      )}
       <Table<Row>
         rowKey="id"
         className="member-table"
@@ -556,7 +587,7 @@ export default function MembersTab({
           getCheckboxProps: (r) => ({ disabled: !能停(r) }),
         } : undefined}
         size="middle"
-        dataSource={users}
+        dataSource={列表们}
         columns={columns}
         pagination={false}
         // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
