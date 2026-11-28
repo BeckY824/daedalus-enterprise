@@ -14,6 +14,9 @@ vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
 vi.mock("@/lib/phone-dedupe", () => ({ 记下分机留存起: async () => {} }));
+// 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它
+vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null }));
+vi.mock("@/lib/research/ent-store", () => ({ 能首页背调: () => true }));
 vi.mock("@/lib/enterprise/notify", () => ({ 未读通知数: async () => 0 }));
 const AppShell = vi.hoisted(() => () => null);
 vi.mock("@/components/AppShell", () => ({ default: AppShell }));

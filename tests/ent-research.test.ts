@@ -60,6 +60,7 @@ import { 企业通道, 背调停, 企业搜索话 } from "@/lib/research/ent-cha
 import { gpt搜索, 搜索出错, type 搜索服务 } from "@/lib/research/providers";
 import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在跑, 清空背调闸, 北京今天零点, 客户锁超时毫秒, 超次话 } from "@/lib/research/ent-limits";
 import { 报告文本 } from "@/lib/research/report";
+import { 收号码, 全文号码换尾号 } from "@/lib/research/full-text-mask";
 import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话 } from "@/lib/research/ent-store";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -444,6 +445,17 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     const 事实 = "尾号用 Tel 415 555 0100；UTC +8 2024-01-01；同比 +3.2 (2022-2023)；坐标：+31.2304, 121.4737；IBAN：DE89 3704 0044 0532 0130 00";
     const 存 = 校真实性({ 项: [{ key: "phone", 灯: "green", 态: "已核", 事实 }], 总灯: "green", 总字: "x" } as never);
     expect(存!.项[0].事实).toBe("尾号用 Tel 尾号 0100；UTC +8 2024-01-01；同比 +3.2 (2022-2023)；坐标：+31.2304, 121.4737；IBAN：DE89 3704 0044 0532 0130 00");
+  });
+
+  it("r7：已知号码表不误收日期 / 年份区间 / 后跟冒号的时间 / 短数字 / recall 这类词，全文里的日期和年份区间原样保留；真号照收", () => {
+    for (const 句 of ["联系人更新于 20241201", "联系我们 | 版权 2015-2024", "电话 2024-12-01 10:30", "Phone sales 12345678 units", "recall 1234567"]) expect(收号码([句])).toEqual([]);
+    expect(收号码(["联系电话 021 5888 1234", "Tel: 415 555 0100"])).toEqual(["02158881234", "4155550100"]);
+    const 文 = "成立于 2024-12-01，会议 2024-2025，注册资本 12345678 元，2015-2024 年营收";
+    const 表 = 收号码(["联系人更新于 20241201", "联系我们 | 版权 2015-2024", "电话 2024-12-01 10:30", "Phone sales 12345678 units", "recall 1234567"]);
+    const 出 = 全文号码换尾号(文, 表);
+    expect(出).toBe(文);
+    expect(出).toContain("2024-12-01");
+    expect(出).toContain("2015-2024");
   });
 
   it("校真实性：只替换 phone / person 项里的号码；工商号、税号、日期原样保留", () => {

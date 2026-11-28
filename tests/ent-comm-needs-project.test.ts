@@ -28,6 +28,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 存背调到客户 } from "@/lib/research/actions";
 import { 初始状态 } from "@/lib/research/state";
+import { 背调权限话 } from "@/lib/research/ent-store";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import {
   不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通要选项目话, 沟通都不能记话, 沟通客户在公海话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
@@ -111,7 +112,9 @@ describe("客户页记沟通", () => {
     expect(await 不挂项目也能存(() => 记({ type: "OTHER", content: "背调报告" }))).toMatchObject({ ok: true });
     const 背调 = { ...初始状态({ name: "客户甲" }), done: true };
     expect(await 存背调到客户(客户, 背调)).toMatchObject({ ok: true });
-    expect(await prisma.followUp.count({ where: { customerId: 客户, type: "OTHER" } })).toBe(2);
+    // 企业版存背调到客户改存背调表（11-12），不再写跟进：跟进只剩上面「不挂项目也能存」写的那一条
+    expect(await prisma.followUp.count({ where: { customerId: 客户, type: "OTHER" } })).toBe(1);
+    expect(await prisma.entCustomerResearch.count({ where: { customerId: 客户 } })).toBe(1);
     expect(await prisma.followUpProject.count()).toBe(0);
     // 那一段过了就不免了
     expect(await 记({ type: "OTHER", content: "随手记" })).toMatchObject({ ok: false, error: 沟通没项目话 });
@@ -172,13 +175,14 @@ describe("客户页记沟通", () => {
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
   });
 
-  it("标了无效的公海客户：待办 / 提醒、背调存档照旧能存（只挂客户），不领客户", async () => {
+  it("标了无效的公海客户：待办 / 提醒照旧能存（只挂客户），背调存档被公海挡下，都不领客户", async () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, poolInvalidAt: new Date() } });
     await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
     const 后天 = dayjs().add(2, "day").format("YYYY-MM-DD HH:mm");
     expect(await 记({ type: "TASK", content: "要做的事", status: "待处理", dueAt: 后天, dueHasTime: true })).toMatchObject({ ok: true });
-    expect(await 存背调到客户(客户, { ...初始状态({ name: "客户甲" }), done: true })).toMatchObject({ ok: true });
-    expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(2);
+    // 企业版背调存档走背调表，公海里的客户（含标了无效的）不能存（客户背调挡），也就不写跟进、不领客户
+    expect(await 存背调到客户(客户, { ...初始状态({ name: "客户甲" }), done: true })).toEqual({ ok: false, error: 背调权限话.公海 });
+    expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(1);
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(同事);
   });

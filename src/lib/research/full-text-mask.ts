@@ -6,7 +6,7 @@ const 无后 = "(?![\\dA-Za-z])";
 // 前面 8 个字以内出现电话类词，才换「没有任何分隔」的座机和美英本地写法
 // 年份区间 / 年月日跟在 + 号后面（UTC +8 2024-01-01、+12 (2022-2023)）不是国际号
 const 年段 = "(?:19|20)\\d{2}[\\s().\\/-]*(?:(?:19|20)\\d{2}|\\d{1,2})(?!\\d)";
-const 电话词 = "(?<=(?:电话|座机|传真|联系|手机|热线|Tel|Phone|Fax|Mobile|Call)[^\\d\\n]{0,8})";
+const 电话词 = "(?<=(?:电话|座机|传真|联系电话|联系方式|手机|热线|\\b(?:Tel|Phone|Fax|Mobile|Call)\\b)[^\\d\\n]{0,8})";
 const 号码们: RegExp[] = [
   new RegExp(`${无邻}\\+\\d{1,3}\\.\\d{3}\\.\\d{3}\\.\\d{4}(?!\\d)`, "g"), // +1.415.555.0100 点分写法
   new RegExp(`${无邻}\\(?\\+(?!\\d{1,3}\\.\\d)(?!\\d{1,3}[\\s().-]*${年段})(?:1|7|\\d{2,3})[\\s().-]*\\d(?:[\\s().-]*\\d){6,13}(?!\\d)`, "g"), // 带 + 国际区号（UTC+8、+3.2、+31.2304 这类不算）
@@ -44,7 +44,19 @@ export function 串换尾号(t: string): string {
   return 换号码(t, 尾);
 }
 
-const 电话词松 = /(?:电话|座机|传真|联系|手机|热线|Tel|Phone|Fax|Mobile|Call|WhatsApp)[^\d\n]{0,8}(\+?\d[\d\s().-]{5,}\d)/gi;
+const 电话词松 = /(?:电话|座机|传真|联系电话|联系方式|手机|热线|\b(?:Tel|Phone|Fax|Mobile|Call|WhatsApp)\b)[^\d\n]{0,8}(\+?\d[\d\s().-]{5,}\d)/gi;
+// 电话词松收进来的串：日期、年份区间、后跟冒号的时间、不足 8 位、(19|20)+6 位的 8 位日期都不收
+const 日期头 = /^(?:19|20)\d{2}[\s./-]\d{1,2}[\s./-]\d{1,2}(?!\d)/;
+const 年区间 = new RegExp(`^${年段}$`);
+function 松可收(串: string, 后: string): boolean {
+  const s = 串.trim();
+  const d = s.replace(/\D/g, "");
+  // 整串连写的数字（12345678 units 这类金额 / 数量）要 >= 9 位；带分隔的 >= 8 位
+  if (d.length < (/^\+?\d+$/.test(s) ? 9 : 8) || /^(?:19|20)\d{6}$/.test(d)) return false;
+  if (日期头.test(s) || 年区间.test(s)) return false;
+  if (/^\s*:/.test(后)) return false;
+  return true;
+}
 /** 已知号码表：从这些文本里按规则 + 电话类词上下文认出的号码，取纯数字（>= 7 位）。extra 是直接给的号码（输入的号） */
 export function 收号码(texts: string[], extra: string[] = []): string[] {
   const 集 = new Set<string>();
@@ -56,7 +68,11 @@ export function 收号码(texts: string[], extra: string[] = []): string[] {
   for (const t of texts) {
     if (typeof t !== "string" || !t) continue;
     换号码(t, (m) => (加(m), m));
-    for (const m of 全角数字(t).matchAll(电话词松)) 加(m[1]);
+    const 全 = 全角数字(t);
+    for (const m of 全.matchAll(电话词松)) {
+      const 止 = (m.index ?? 0) + m[0].length;
+      if (松可收(m[1], 全.slice(止, 止 + 3))) 加(m[1]);
+    }
   }
   return [...集];
 }
