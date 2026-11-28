@@ -1,9 +1,10 @@
 /**
  * 公海分组数缓存跨进程（提速第 2 批 PR-E，lib/enterprise/pool-count-cache.ts 按库指纹作废）：
- *   - 别的进程（子进程用 node:sqlite 直接写库，不经本进程限定层）提交一笔后，本进程下一次读就是新值（指纹变了 → 作废），不用等存活时间；
- *   - 指纹没变（没人提交）时命中，不再发 SQL；
- *   - 拿不到库指纹（库路径不是绝对路径）时退回 3 秒存活：3 秒内用旧的、过了重查；
- *   - 有指纹默认存活 30 秒（假时钟快进 29 秒仍命中），显式给的存活（下拉 60 秒）照旧；
+ *   两层判定（第 2 版，保证写密时不比改前差）：
+ *   - 0–3 秒：照改前，命中就用、不看指纹：别的进程（子进程用 node:sqlite 直写）3 秒内的写看不到是预期；
+ *   - 3–30 秒：指纹没变才用（命中不发 SQL），变了重查；
+ *   - 拿不到库指纹（库路径不是绝对路径）：只有 3 秒那层；显式给的存活（下拉 60 秒）照旧、不看指纹；
+ *   - 写密时不比改前多查：每页一写，3 秒内全命中，句数 = 一次；
  *   - 全库客户数 / 未删公海数 接进了缓存：命中时 0 句，写后下一次读新值。
  * 用拷出来的一份库、显式单连接，库指纹读的是 DATABASE_URL，所以在 import 之前把它指到这份拷贝；库切成 WAL（指纹读的是 -shm 头）。
  */
@@ -80,30 +81,36 @@ describe("公海分组数缓存按库指纹跨进程作废", () => {
 
   it("未删公海数：子进程把客户放进公海 → 本进程下一次就是新值；没人写时命中、一句 SQL 都不发", async () => {
     const id = await 建客户();
+    vi.useFakeTimers({ toFake: ["Date"] });
     expect(await 未删公海数()).toBe(0);
     临时.句.length = 0;
     expect(await 未删公海数()).toBe(0);
     await 等日志齐(raw, 临时.句);
     expect(临时.句.length).toBe(0);
     子进程写(`INSERT INTO "CustomerPool"(customerId,reason,at) VALUES ('${id}','手动',${Date.now()})`);
-    expect(await 未删公海数()).toBe(1);
-    // 子进程再把它从公海拿出去
+    expect(await 未删公海数()).toBe(0); // 3 秒内照改前：看不到别的进程的写
+    vi.advanceTimersByTime(3_100);
+    expect(await 未删公海数()).toBe(1); // 3 秒后指纹变了 → 重查
     子进程写(`DELETE FROM "CustomerPool" WHERE customerId='${id}'`);
+    vi.advanceTimersByTime(3_100);
     expect(await 未删公海数()).toBe(0);
   });
 
   it("全库客户数：子进程删一位客户 → 下一次就少一位；命中时 0 句", async () => {
     const id = await 建客户();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.advanceTimersByTime(31_000); // 躲开上一条留下的缓存
     const 前 = await 全库客户数();
     临时.句.length = 0;
     expect(await 全库客户数()).toBe(前);
     await 等日志齐(raw, 临时.句);
     expect(临时.句.length).toBe(0);
     子进程写(`DELETE FROM "Customer" WHERE id='${id}'`);
+    vi.advanceTimersByTime(3_100);
     expect(await 全库客户数()).toBe(前 - 1);
   });
 
-  it("有指纹默认存活 30 秒：29 秒仍命中、31 秒重查；显式 60 秒的下拉值照旧", async () => {
+  it("3–30 秒：指纹没变 29 秒仍命中、31 秒重查；指纹变了 3 秒后就重查；显式 60 秒的下拉值照旧", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     let 次 = 0;
     const 查 = async () => ++次;
@@ -112,9 +119,27 @@ describe("公海分组数缓存按库指纹跨进程作废", () => {
     expect(await 缓存分组数("TTL", [], 查)).toBe(1);
     vi.advanceTimersByTime(2_000);
     expect(await 缓存分组数("TTL", [], 查)).toBe(2);
+    // 3 秒内别的进程写了：照旧用旧的；过了 3 秒指纹变了：重查
+    子进程写(`INSERT INTO "Setting"(key,value,updatedAt) VALUES ('fp-ttl','1',${Date.now()}) ON CONFLICT(key) DO UPDATE SET value=value||'x'`);
+    expect(await 缓存分组数("TTL", [], 查)).toBe(2);
+    vi.advanceTimersByTime(3_100);
+    expect(await 缓存分组数("TTL", [], 查)).toBe(3);
     await 缓存分组数("D", [], 查, 60_000);
     vi.advanceTimersByTime(59_000);
-    expect(await 缓存分组数("D", [], 查, 60_000)).toBe(3);
+    expect(await 缓存分组数("D", [], 查, 60_000)).toBe(4);
+  });
+
+  it("写密时不比改前多查：每页一写（别的进程），3 秒内同一句只查一次；取指纹也不发（近层不读指纹）", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.advanceTimersByTime(31_000);
+    let 次 = 0;
+    const 查 = async () => ++次;
+    for (let i = 0; i < 20; i++) {
+      子进程写(`INSERT INTO "Setting"(key,value,updatedAt) VALUES ('fp-dense','1',${Date.now()}) ON CONFLICT(key) DO UPDATE SET value=value||'x'`);
+      await 缓存分组数("DENSE", [], 查);
+      vi.advanceTimersByTime(100);
+    }
+    expect(次).toBe(1);
   });
 
   it("拿不到库指纹（库路径不是绝对路径）：退回 3 秒，3 秒内即使别的进程写了也用旧的，过了重查", async () => {
