@@ -100,12 +100,17 @@ test("首页说「帮我背调 XX」：先出确认卡，开始后 6 步展开�
   try {
     const c = await db.customer.findFirst({ where: { name: "Lumora Trading GmbH" }, include: { followUps: true, extra: true } });
     expect(c?.extra?.source).toBe("AI 背调");
-    const 报告 = c?.followUps.find((f) => f.title.startsWith("背调｜Lumora Trading GmbH"));
-    expect(报告?.type).toBe("OTHER");
-    expect(报告?.content).toContain("【来源】");
-    expect(报告?.content).toContain("https://lumora-trading.example/about");
-    expect(报告?.content).toContain("【真实性】");
-    const 文 = 报告?.content ?? "";
+    // 企业版：背调存进背调表（EntCustomerResearch），不再写成跟进（M-背调-03）；非企业版仍是跟进「背调｜…」
+    const 报告 = 企业版
+      ? c && (await db.entCustomerResearch.findFirst({ where: { customerId: c.id }, orderBy: { createdAt: "desc" } }))
+      : c?.followUps.find((f) => f.title.startsWith("背调｜Lumora Trading GmbH"));
+    if (企业版) expect(c?.followUps.some((f) => f.title.startsWith("背调｜"))).toBe(false);
+    else expect((报告 as { type?: string } | undefined)?.type).toBe("OTHER");
+    const 正文 = 企业版 ? (报告 as { report?: string } | null)?.report : (报告 as { content?: string } | undefined)?.content;
+    expect(正文).toContain("【来源】");
+    expect(正文).toContain("https://lumora-trading.example/about");
+    expect(正文).toContain("【真实性】");
+    const 文 = 正文 ?? "";
     for (const [前, 后] of [["【结论】", "【已核实】"], ["【已核实】", "【关键发现】"], ["【关键发现】", "【产品匹配】"], ["【产品匹配】", "【切入步骤】"], ["【切入步骤】", "【来源】"]]) {
       expect(文.indexOf(前), `${前} 要有`).toBeGreaterThanOrEqual(0);
       expect(文.indexOf(前), `${前} 在 ${后} 前面`).toBeLessThan(文.indexOf(后));
@@ -269,7 +274,7 @@ test.describe("客户页的背调按钮", () => {
       await expect(框.getByLabel("公司名称")).not.toHaveValue("");
       await 框.getByRole("button", { name: "开始背调" }).click();
       await expect(卡.getByRole("button", { name: "看完整报告" })).toBeVisible({ timeout: 90_000 });
-      await expect(卡).toContainText("admin发起");
+      await expect(卡).toContainText("管理员发起");
       await 卡.getByRole("button", { name: "看完整报告" }).click();
       const 抽屉 = page.getByRole("dialog", { name: /^客户背调 · / });
       await expect(抽屉.locator(".rs-card")).toBeVisible();
