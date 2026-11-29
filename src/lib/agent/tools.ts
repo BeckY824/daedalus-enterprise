@@ -1246,6 +1246,7 @@ export const TOOLS: Tool[] = [
         表 = 项目 / 公海 / 挂在客户下的表 / 挂在项目下的表；其余表不带公海行
       */
       let 排了公海 = false;
+      let 公海筛: { 非公海: Record<string, unknown> | null; 公海: Record<string, unknown>; 选键: Record<string, unknown>; 键: (r: Record<string, unknown>) => string; 可领: Set<string> } | null = null;
       if (企业版()) {
         const 池 = await import("../enterprise/pool-line");
         const 字段们 = 表定义.字段 as Record<string, { 列: string }>;
@@ -1255,16 +1256,18 @@ export const TOOLS: Tool[] = [
         if (要排 && !只用名字 && (规格.表 === "项目" || 规格.表 === "公海" || 客户挂表.includes(规格.表) || 挂项目表)) {
           const 可领 = await 池.公海可领ids({ id: ctx.userId }, await 读组织());
           if (可领) {
-            const 客户in = 可领.客户;
-            const 项目in = 可领.项目;
-            const 条件: Record<string, unknown> = 规格.表 === "项目"
-              ? { OR: [{ pooledAt: null }, { id: { in: 项目in } }] }
+            /*
+              r6：公海行不拼 IN 名单（正式库公海 6 万多条，每个销售都超）：不在公海的行走数据库原样查，
+              在公海的行先按原条件取候选（只取判线要的键），在内存里用 20 秒线缓存筛掉看不到的，再在内存里计数 / 分组
+            */
+            const 筛 = 规格.表 === "项目"
+              ? { 非公海: { pooledAt: null }, 公海: { pooledAt: { not: null } }, 选键: { id: true }, 键: (r: Record<string, unknown>) => String(r.id), 可领: 可领.项目 }
               : 规格.表 === "公海"
-                ? { customerId: { in: 客户in } }
+                ? { 非公海: null, 公海: {}, 选键: { customerId: true }, 键: (r: Record<string, unknown>) => String(r.customerId), 可领: 可领.客户 }
                 : 挂项目表
-                  ? { OR: [{ project: { is: { pooledAt: null } } }, { project: { is: { id: { in: 项目in } } } }] }
-                  : { OR: [{ customer: { is: { pool: { is: null } } } }, { customerId: { in: 客户in } }] };
-            where = { AND: [where, 条件] };
+                  ? { 非公海: { project: { is: { pooledAt: null } } }, 公海: { project: { is: { pooledAt: { not: null } } } }, 选键: { project: { select: { id: true } } }, 键: (r: Record<string, unknown>) => String((r.project as { id: string } | null)?.id ?? ""), 可领: 可领.项目 }
+                  : { 非公海: { customer: { is: { pool: { is: null } } } }, 公海: { customer: { is: { pool: { isNot: null } } } }, 选键: { customerId: true }, 键: (r: Record<string, unknown>) => String(r.customerId), 可领: 可领.客户 };
+            公海筛 = 筛;
             排了公海 = true;
           }
         }
@@ -1276,7 +1279,15 @@ export const TOOLS: Tool[] = [
         groupBy: (a: unknown) => Promise<Record<string, unknown>[]>;
       }>)[表定义.模型];
 
-      const 总数 = await 表.count({ where });
+      // 公海行候选：在公海的行按原条件取（只取判线的键 + 分组列），内存里筛掉这个人看不到的
+      const 公海候选 = async (额外列: string[]) => {
+        const f = 公海筛!;
+        const rs = await 表.findMany({ where: { AND: [where, f.公海] }, select: { ...f.选键, ...Object.fromEntries(额外列.map((c) => [c, true])) } });
+        return rs.filter((r) => f.可领.has(f.键(r)));
+      };
+      const 总数 = 公海筛
+        ? (公海筛.非公海 ? await 表.count({ where: { AND: [where, 公海筛.非公海] } }) : 0) + (await 公海候选([])).length
+        : await 表.count({ where });
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。
         不加条件数联系人时说一声，不然 AI 报 18、页面写 20，人以为丢了两个（2026-10-01 排查 C4）。
@@ -1298,7 +1309,14 @@ export const TOOLS: Tool[] = [
 
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
-        const g = await 表.groupBy({ by: [列.列], where, _count: { _all: true } });
+        let g: Record<string, unknown>[];
+        if (公海筛) {
+          const 并 = new Map<string, { v: unknown; n: number }>();
+          const 加 = (v: unknown, n: number) => { const k = v instanceof Date ? `d${v.getTime()}` : String(v); const e = 并.get(k); if (e) e.n += n; else 并.set(k, { v, n }); };
+          if (公海筛.非公海) for (const r of await 表.groupBy({ by: [列.列], where: { AND: [where, 公海筛.非公海] }, _count: { _all: true } })) 加(r[列.列], (r._count as { _all: number })._all);
+          for (const r of await 公海候选([列.列])) 加(r[列.列], 1);
+          g = [...并.values()].map((e) => ({ [列.列]: e.v, _count: { _all: e.n } }));
+        } else g = await 表.groupBy({ by: [列.列], where, _count: { _all: true } });
         const 叫 = await 名字表(g, [列]);
         const 行 = g
           .map((r) => ({ [列.名]: 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)", 条数: (r._count as { _all: number })._all }))
@@ -1327,9 +1345,32 @@ export const TOOLS: Tool[] = [
       const 主键 = 表定义.主键 ?? "id";
       const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
       const 排序列 = orderBy ? Object.keys(orderBy)[0] : undefined;
-      const rows = 排序列 && 日历列[排序列]
-        ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
-        : await 表.findMany({ where, orderBy, take, select });
+      const 取行 = (n: number | undefined) => 排序列 && 日历列[排序列]
+        ? readCalendarSorted(args => 表.findMany(args), where, select, n as number, 排序列, 日历列[排序列], orderBy![排序列])
+        : 表.findMany({ where, orderBy, take: n, select });
+      let rows: Record<string, unknown>[];
+      if (公海筛) {
+        // 公海里看不到的行在内存里滤掉；滤完不够 take 条就放大一轮再取（行里有 pooledAt / 所属项目 / customerId 可判）
+        const f = 公海筛;
+        const 留 = async (rs: Record<string, unknown>[]) => {
+          const 客户在公海 = new Set<string>();
+          if (规格.表 !== "项目" && 规格.表 !== "公海" && !挂项目) {
+            const cids = [...new Set(rs.map((r) => String(r.customerId)))];
+            for (let i = 0; i < cids.length; i += 500) for (const x of await prisma.customerPool.findMany({ where: { customerId: { in: cids.slice(i, i + 500) } }, select: { customerId: true } })) 客户在公海.add(x.customerId);
+          }
+          return rs.filter((r) => {
+            const 在公海 = 规格.表 === "项目" ? !!r.pooledAt : 规格.表 === "公海" ? true : 挂项目 ? !!(r.project as { pooledAt?: Date | null } | null)?.pooledAt : 客户在公海.has(String(r.customerId));
+            return !在公海 || f.可领.has(f.键(r));
+          });
+        };
+        let n = take as number;
+        for (;;) {
+          const 多 = await 取行(n);
+          const 好 = await 留(多);
+          if (好.length >= (take as number) || 多.length < n || n >= 400_000) { rows = 好.slice(0, take as number); break; }
+          n = Math.min(n * 8, 400_000);
+        }
+      } else rows = await 取行(take);
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
       const 中文 = Object.fromEntries(
         Object.values(表定义.字段 as Record<string, { 列: string; 名: string }>).map((f) => [f.列, f.名]),

@@ -3,7 +3,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
-import { 领取带线, 按接手人带线 } from "@/lib/enterprise/pool-line";
+import { 分配带线 } from "@/lib/enterprise/pool-line";
 import { 历史负责人 } from "@/lib/project/pool-owner";
 import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕 } from "@/lib/project/carry-tasks";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
@@ -52,9 +52,9 @@ export async function 在事务里分公海项目们(
   // 动手前记下这几位客户存的客户状态，分完记到这一下的 pool-claim / 整包出公海的领取行上，撤销时原样还回（cust-status-undo.ts）
   const 动手时 = new Date();
   // E-494 S8 阶段 3（E-515）：分配和领取同一把尺，客户整体给、项目只带接手人本线的，别线的留公海由对应线单独领（判线同 领取带线）
-  const 带线 = 企业版() ? 领取带线({ id: 操作人 }, org, 给) : null;
+  const 带线 = 企业版() ? 分配带线({ id: 操作人 }, org, 给) : null;
   // r5：市场转客户的公海项目按接手人本线带（操作人是市场成员没有公海范围，不能按他算）
-  const 转带线 = 企业版() ? 按接手人带线({ id: 操作人 }, org, 给) : null;
+  const 转带线 = 企业版() ? 分配带线({ id: 操作人 }, org, 给) : null;
   const 原状态 = await 读客户状态(tx, await 项目的客户们(tx, ids));
   for (const id of ids) {
     let 包: 整包出公海 | null = null;

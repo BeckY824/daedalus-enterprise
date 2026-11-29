@@ -44,7 +44,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, 线部门key, 规整线部门, 线勾了部门, 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 是业务线, type 线部门, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 历史负责人, 原负责人回避, 原负责人挡着 } from "@/lib/project/pool-owner";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
-import { 领取带线, 按接手人带线 } from "@/lib/enterprise/pool-line";
+import { 分配带线 } from "@/lib/enterprise/pool-line";
 import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方向, 方向分配理由, 本人事业部, type 分配方向 } from "@/lib/enterprise/customer-region";
@@ -333,7 +333,7 @@ async function 分项目给(
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
     // E-494 S8 阶段 3（E-515）：从公海分的，客户名下别的公海项目只带接手人本线的（同 领取带线）；不在公海的分配不碰
     // r5：市场转客户（客户不在客户公海、转客户给销售会连客户名下公海项目一起带）按接手人本线带，不按操作人（市场成员没有公海范围）
-    const 带线 = 企业版() && (p.pooledAt || 市场转客户) ? (市场转客户 ? 按接手人带线(me, org, input.toUserId) : 领取带线(me, org, input.toUserId)) : null;
+    const 带线 = 企业版() && (p.pooledAt || 市场转客户) ? 分配带线(me, org, input.toUserId) : null;
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——

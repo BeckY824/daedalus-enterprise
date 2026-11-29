@@ -41,7 +41,7 @@ import { 查电话, 规整手机号, 认回打码号 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import type { 带走数, 转走项目预览 } from "@/lib/carry-over";
-import { 带走并记下在事务里, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 数随客户带走的公海持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
@@ -52,7 +52,7 @@ import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterprise/colleague-projects";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -744,7 +744,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   if (!交接给 && 换人 && input.id) {
     const 中 = await 移交中挡([input.id], salesOwnerId);
     if (中) return { ok: false, error: 中 };
-    const 超 = await 接待分配超上限([input.id], salesOwnerId);
+    const 超 = await 接待分配超上限([input.id], salesOwnerId, me.id);
     if (超) return { ok: false, error: 超 };
   }
 
@@ -1432,10 +1432,17 @@ async function 没转和不存在(ids: string[], 算过: number): Promise<{ miss
  * 原负责人自己的项目、同事在推的跟着客户走照旧不拦（超上限 的说明），所以只数同事待分配的、写之前数（写前核上限）；走交接的到确认那一步再核。
  * 11-11 起数和写在同一个事务里：两次分配同时进来，后到的那次数的时候先到的已经写完，不会两次都过
  */
-async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "customer" | "project" | "customerOwnerLog" | "user" | "entCustomerMerge">, 规则: 组织规则, ids: string[], 新: string): Promise<void> {
+async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "customer" | "project" | "customerOwnerLog" | "user" | "entCustomerMerge">, 规则: 组织规则, ids: string[], 新: string, 操作人: string, org: 组织 | null): Promise<void> {
   const 起 = await 持有上限起点(tx, 规则, 新);
   if (!起) return;
-  await 写前核上限(tx, 起, await 数进手的持有项目(ids, 新, { 同事待分配: true }, tx), "分配");
+  let 另进 = await 数进手的持有项目(ids, 新, { 同事待分配: true }, tx);
+  // E-494 r6：客户不在客户公海的转负责人 / 市场转客户，客户名下本线的公海项目随客户一起进手（带走一位 带线 同一把尺），也算进持有数；批量逐位累加
+  if (企业版() && ids.length) {
+    const 带线 = org ? (await import("@/lib/enterprise/pool-line")).按接手人带线({ id: 操作人 }, org, 新) : null;
+    const 换人的 = await tx.customer.findMany({ where: { id: { in: [...new Set(ids)] }, salesOwnerId: { not: 新 }, pool: { is: null } }, select: { id: true } });
+    for (const c of 换人的) 另进 += await 数随客户带走的公海持有项目(c.id, 带线, [], tx);
+  }
+  await 写前核上限(tx, 起, 另进, "分配");
 }
 
 /**
@@ -1450,7 +1457,7 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     // 客户状态也记下：一起带出线索公海的项目会让它重算（带走公海项目），记到那几行 pool-claim 上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
     const 换人的 = await tx.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } });
-    await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId);
+    await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId, 操作人, org);
     const res = await tx.customer.updateMany({ where: { id: { in: 换人的.map((c) => c.id) }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } });
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
       const 已换 = new Set((await tx.customer.findMany({ where: { id: { in: 换人的.map((c) => c.id) }, salesOwnerId }, select: { id: true } })).map((c) => c.id));
@@ -1466,9 +1473,10 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
  * 单条改负责人（编辑页保存、就地改）：仍在写之前、事务外按此刻的数据核一遍接待分配，超了回那句话。
  * 这两条路改负责人走乐观锁 + 合并重试、带活另开事务，没并进同一个事务（并发合计超限的窗口还在，留后续）
  */
-async function 接待分配超上限(ids: string[], 新: string): Promise<string | null> {
+async function 接待分配超上限(ids: string[], 新: string, 操作人: string): Promise<string | null> {
   const 规则 = await 生效组织规则();
-  const r = await 整批或不做(() => 接待分配核上限(prisma, 规则, ids, 新));
+  const org = 企业版() ? await 权限组织() : null;
+  const r = await 整批或不做(() => 接待分配核上限(prisma, 规则, ids, 新, 操作人, 企业版() ? org : null));
   return r.ok ? null : r.超;
 }
 
@@ -2112,7 +2120,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     }
     const 中 = await 移交中挡([id], v);
     if (中) return { ok: false, error: 中 };
-    const 超 = await 接待分配超上限([id], v);
+    const 超 = await 接待分配超上限([id], v, me.id);
     if (超) return { ok: false, error: 超 };
     data.salesOwnerId = v;
   } else if (key === "channelOwnerId") {

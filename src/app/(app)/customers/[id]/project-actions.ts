@@ -50,7 +50,7 @@ import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 按接手人带线 } from "@/lib/enterprise/pool-line";
 import { 客户在市场手里, 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
+import { 分配带走的同事项目, 数进手的持有项目, 数随客户带走的公海持有项目 } from "@/lib/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 认业务线, 业务线不认得, 业务线必填, 是项目线, type 项目线 } from "@/lib/enterprise/assign-line";
@@ -273,7 +273,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         // 新建的是线索阶段，算 1 个（仅记录用的不占持有数，算 0 个，X-147 待定 5）；市场转客户时客户上同事待分配的项目随客户一起进手，照接待分配一起数。
         // 市场自己的项目跟着客户走不算（同接待分配），所以写之前数、只数这两样（写前核上限）
         const 起 = await 持有上限起点(tx, 规则, 项目.ownerId);
-        const 另进 = 起 && 转这位 ? await 数进手的持有项目([customerId], 项目.ownerId, { 同事待分配: true }, tx) : 0;
+        // r6：市场转客户随客户带走的本线公海项目也进手，一起数（同 转客户给销售 的带线）
+        const 另进 = 起 && 转这位 ? (await 数进手的持有项目([customerId], 项目.ownerId, { 同事待分配: true }, tx)) + (await 数随客户带走的公海持有项目(customerId, 按接手人带线(me, org, 项目.ownerId), [], tx)) : 0;
         await 写前核上限(tx, 起, (记录用 ? 0 : 1) + 另进, "分配", 建项目超上限尾);
       }
       const p = await tx.project.create({

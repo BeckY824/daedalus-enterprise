@@ -23,6 +23,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 公海项目线们, 未定线 } from "@/lib/enterprise/pool-line";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -548,25 +549,53 @@ describe("查重领取用判无效待补", () => {
   });
 });
 
-describe("E-494 r5：号码查重领取也按线带（E-515 领取、分配同一把尺）", () => {
+describe("E-494 r5 / r6：号码查重领取也按线带（E-515 领取、分配同一把尺）", () => {
   beforeEach(() => { (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true; });
   afterEach(() => { delete (globalThis as { __公海按线测试?: boolean }).__公海按线测试; });
-  it("只领旧项目：接手人（内贸）领到的客户，别线的公海项目留在公海，最近那条是本线的作目标；本线那条随客户带走并挂沟通", async () => {
+  const 状 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id }, select: { pooledAt: true, ownerId: true } }));
+  /** 无地址、联系人只有座机的公海客户，查的是微信（判线只能靠项目地址 / 负责人，都判不出就是判不出） */
+  async function 座机客户(微信: string, 客户地址?: { 国: string; 省: string }): Promise<{ id: string; 微信: string }> {
+    序 += 1;
+    const c = await prisma.customer.create({ data: { name: `座机客户${序}`, phone: "", salesOwnerId: 总管.id, channelId: 老渠道, attributionChannelId: 老渠道, addrCountry: 客户地址?.国 ?? null, addrProvince: 客户地址?.省 ?? null } });
+    await prisma.customerPool.create({ data: { customerId: c.id, userId: 总管.id, reason: "手动" } });
+    await prisma.contact.create({ data: { name: "王经理", position: "采购", phone: "02012345678", wechat: 微信, isPrimary: true, customerId: c.id } });
+    return { id: c.id, 微信 };
+  }
+  const 是内贸销售 = (id: string) => id === 甲.id || id === 乙.id;
+  it("只领旧项目：别线、判不出（无地址、只有座机）的公海项目留在公海，最近的本线那条作目标，随客户带走并挂沟通，接手人是内贸销售", async () => {
     查重领取口径.新建线索项目 = false;
-    const c = await 公海客户(总管.id);
+    const c = await 座机客户("wxid_r6aaaa");
     const 外 = await 公海项目(c.id, 总管.id, new Date("2026-11-01T00:00:00Z"));
-    const 无 = await 公海项目(c.id, 总管.id, new Date("2026-11-05T00:00:00Z"));
     const 内 = await 公海项目(c.id, 总管.id, new Date("2026-11-10T00:00:00Z"));
+    const 无 = await 公海项目(c.id, 总管.id, new Date("2026-11-12T00:00:00Z"));
     await prisma.project.update({ where: { id: 内 }, data: { addrCountry: "中国", addrProvince: "浙江省" } });
     await prisma.project.update({ where: { id: 外 }, data: { addrCountry: "美国" } });
-    await prisma.project.update({ where: { id: 无 }, data: { addrCountry: "日本" } });
+    // 判不出：最近那条（11-12）没地址，客户没地址、联系人只有座机；目标筛选要把它挑出去，目标是 11-10 的本线那条
+    expect([...(await 公海项目线们(prisma, [无], { 不认客户负责人: true })).values()]).toEqual([未定线]);
     当(市场);
-    const r = await 查重领取("手机号", c.号, 沟通(), c.id);
+    const r = await 查重领取("微信", c.微信, 沟通(), c.id);
     if (!r.ok) throw new Error(r.error);
-    const 状 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id }, select: { pooledAt: true, ownerId: true } }));
-    expect(await 状(内)).toMatchObject({ pooledAt: null });
-    expect((await 状(内)).ownerId).not.toBe("");
+    const 内状 = await 状(内);
+    expect(内状.pooledAt).toBeNull();
+    expect(是内贸销售(内状.ownerId)).toBe(true);
     expect((await 状(外)).pooledAt).not.toBeNull();
     expect((await 状(无)).pooledAt).not.toBeNull();
+    expect(await prisma.followUpProject.count({ where: { projectId: 内 } })).toBe(1);
+  });
+  it("r6：最近进公海的是别线（外贸）项目、更早一条是本线：查重领取照样成功，不报「刚被人动过」；沟通挂在本线那条，外贸那条留在公海", async () => {
+    查重领取口径.新建线索项目 = false;
+    const c = await 座机客户("wxid_r6bbbb", { 国: "中国", 省: "浙江省" });
+    const 内 = await 公海项目(c.id, 总管.id, new Date("2026-11-01T00:00:00Z"));
+    const 外 = await 公海项目(c.id, 总管.id, new Date("2026-11-10T00:00:00Z"));
+    await prisma.project.update({ where: { id: 外 }, data: { addrCountry: "美国" } });
+    当(市场);
+    const r = await 查重领取("微信", c.微信, 沟通(), c.id);
+    if (!r.ok) throw new Error(r.error);
+    const 内状 = await 状(内);
+    expect(内状.pooledAt).toBeNull();
+    expect(是内贸销售(内状.ownerId)).toBe(true);
+    expect((await 状(外)).pooledAt).not.toBeNull();
+    expect(await prisma.followUpProject.count({ where: { projectId: 内 } })).toBe(1);
+    expect(await prisma.followUpProject.count({ where: { projectId: 外 } })).toBe(0);
   });
 });

@@ -415,7 +415,7 @@ async function 公海客户出手(
   const 规则 = await 生效组织规则();
   // E-494 S8（E-503）：领 / 分客户只带领取人本线的公海项目，别线的留在公海；查重领取（附）是市场成员替销售领，照旧整包交出（P-公海-12）。事务里不能再读组织，先判好
   // r5：查重领取（附）也带线，但按接手人算（操作人是市场成员，不能按他的范围）
-  const 带线 = 企业版() ? await (async () => { const L = await import("@/lib/enterprise/pool-line"); const o = await 权限组织(); return 附 ? L.按接手人带线({ id: 操作人 }, o, 给) : L.领取带线({ id: 操作人 }, o, 给); })() : null;
+  const 带线 = 企业版() ? await (async () => { const L = await import("@/lib/enterprise/pool-line"); const o = await 权限组织(); return L.分配带线({ id: 操作人 }, o, 给); })() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
@@ -993,10 +993,13 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           if (挑接手人(底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined), 跳过, 查满, 底.不限额) !== 谁) throw new 查重领取换人(false);
           // 判无效补发（invalid-makeup.ts，用户 11-20）：他有方向对得上的待补 = 补发，不算本月已分、不查满额
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
-          if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
+          // r6：目标项目是接手人看不到的线（地址判出别线）= 没带出来：不报「刚被人动过」，按「没有可领的本线项目」走（客户照领，那条项目留公海，沟通挂在他名下最近的在推项目）
+          const 回退 = !新建 && !!目标 && !出.公海项目.includes(目标.id) && !!(await tx.project.findUnique({ where: { id: 目标.id }, select: { pooledAt: true } }))?.pooledAt;
+          const 要查满 = 查满 || (回退 && 候.查满);
+          if (!补位id && 要查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
           const 挂 = 新建
             ? { id: await 新建这条(tx, { cid, 客户名: 全称或显名(挑), 谁, me: me.id, 渠道, 对接人: 对接人!, 线: 候.向.线, way, org }), 公海: false }
-            : await 领旧的这条(tx, { cid, 谁, 目标, 出, way });
+            : await 领旧的这条(tx, { cid, 谁, 目标: 回退 ? null : 目标, 出, way });
           项目id = 挂.id;
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
