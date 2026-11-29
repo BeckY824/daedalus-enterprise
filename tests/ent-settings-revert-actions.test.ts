@@ -17,6 +17,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 读规则行 } from "@/lib/project/org-rules-revert";
+import { 试算项目上限 } from "@/lib/project/required-trial";
 import { 试算必填Action, 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";
 
 let 系统: string, 销售: string, 客户: string;
@@ -101,6 +103,77 @@ describe("改回上一版", () => {
     }
     expect((await 读组织规则()).节点推进.必填).toEqual({ 潜客培育: ["项目级别", "项目标签"] });
   });
+
+  it("勾了「不管设置」的总管理、ADMIN 账号但业务角色是销售：预览和回退都拒（直接 POST 也一样）", async () => {
+    const 建 = async (email: string, bizRole: string, 补: Record<string, unknown> = {}) => {
+      const id = (await prisma.user.create({ data: { email, name: email, title: "", role: "ADMIN", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: id, bizRole, ...补 } });
+      return id;
+    };
+    const 不管 = await 建("nomgr", "director", { noSettings: true }), 账号管理员销售 = await 建("adminsales", "sales");
+    await 改({ 潜客培育: ["项目级别"] });
+    await 改({ 潜客培育: ["项目级别", "项目标签"] });
+    for (const id of [不管, 账号管理员销售]) {
+      当(id, "ADMIN");
+      expect(await 预览回退Action()).toMatchObject({ ok: false, error: "只有系统管理员能改回上一版" });
+      expect(await 回退上一版Action()).toMatchObject({ ok: false, error: "只有系统管理员能改回上一版" });
+    }
+    expect((await 读组织规则()).节点推进.必填).toEqual({ 潜客培育: ["项目级别", "项目标签"] });
+  });
+
+  it("上一次是后台脚本写的两种格式（新 / 整份新值）也能读成上一版", async () => {
+    const 规则 = await 读组织规则();
+    expect(读规则行(JSON.stringify({ 来源: "脚本", 备份文件: "x", 改动: "y", 新: 规则 }))).toEqual(规则);
+    expect(读规则行(JSON.stringify({ 批次Id: "b", 整份旧值: {}, 整份新值: 规则 }))).toEqual(规则);
+    expect(读规则行(JSON.stringify({ 批次Id: "b", 整份新值: JSON.stringify(规则) }))).toEqual(规则);
+    expect(读规则行(null)).toBeNull();
+    expect(读规则行(JSON.stringify({ 来源: "脚本", 新: { 公海: {} } }))).toBeNull();
+  });
+
+  it("预览：上一版超时回收 / 三态天数和现在不同时带回收预览", async () => {
+    await 改({ 潜客培育: ["项目级别"] });
+    当(系统, "ADMIN");
+    const 现 = await 读组织规则();
+    expect(await 改组织规则({ 超时回收: { ...现.超时回收, 开: true, 节点天数: { 潜客培育: 3 } } })).toMatchObject({ ok: true });
+    const 预 = await 预览回退Action();
+    if (!预.ok) throw new Error(预.error);
+    // 上一版超时回收是关着的：不收，不用预览
+    expect(预.回收.超时).toBeNull();
+    // 回退再上一层：现在开着、上一版关着 → 不预览；换一遍让上一版开着
+    expect(await 改组织规则({ 超时回收: { ...现.超时回收, 开: false } })).toMatchObject({ ok: true });
+    const 预2 = await 预览回退Action();
+    if (!预2.ok) throw new Error(预2.error);
+    expect(预2.回收.超时).toBe(0);
+  });
+
+  it("读上一版和写入之间别人保存了：不写、不抹他的改动", async () => {
+    await 改({ 潜客培育: ["项目级别"] });
+    await 改({ 潜客培育: ["项目级别", "项目标签"] });
+    当(系统, "ADMIN");
+    const 预 = await 预览回退Action();
+    expect(预.ok).toBe(true);
+    // 预览之后、点确认之前有人脚本改了库：现在和最近一行对不上 → 拒
+    await setSetting("orgRules", { ...(await 读组织规则()), 节点推进: { ...(await 读组织规则()).节点推进, 必填: { 潜客培育: ["需求"] } } });
+    invalidateSettingsCache();
+    expect(await 回退上一版Action()).toMatchObject({ ok: false });
+    expect((await 读组织规则()).节点推进.必填).toEqual({ 潜客培育: ["需求"] });
+  });
+
+  it("试算：恰好 3000 个不报「只算了」；超过上限才报，并给共多少个", async () => {
+    const n = 试算项目上限 + 1;
+    await prisma.project.createMany({ data: Array.from({ length: n }, (_, i) => ({ name: `批${i}`, customerId: 客户, ownerId: 销售, creatorId: 销售, phase: "线索", node: "潜客培育" })) });
+    当(系统, "ADMIN");
+    await prisma.project.deleteMany({ where: { name: "批0" } });
+    const 恰好 = await 试算必填Action({ 潜客培育: ["项目级别"] });
+    if (!恰好.ok) throw new Error(恰好.error);
+    expect(恰好.结果.只算了).toBeNull();
+    expect(恰好.结果.总数).toBe(试算项目上限);
+    await 项目({ name: "多一个" });
+    const 超 = await 试算必填Action({ 潜客培育: ["项目级别"] });
+    if (!超.ok) throw new Error(超.error);
+    expect(超.结果.只算了).toBe(试算项目上限);
+    expect(超.结果.共).toBe(试算项目上限 + 1);
+  }, 120_000);
 
   it("只有一行留痕：没有上一版", async () => {
     await 改({ 潜客培育: ["项目级别"] });

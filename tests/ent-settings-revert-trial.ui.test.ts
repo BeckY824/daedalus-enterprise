@@ -15,8 +15,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import T from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
     const 动 = (n) => async (...a) => { (window.__calls ??= []).push([n, a]); return window.__act?.(n, ...a) ?? { ok: true }; };
-    let root;window.__render=({__无试算=false,__无回退=false,...p})=>(root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN}><App><T 成员={[]} value={{角色们:[],类别们:[],企业选项:null,持有:{},提成比例:null,能改提成比例:false,
-      试算必填:__无试算?undefined:动('试算必填Action'),回退:__无回退?undefined:{预览:动('预览回退Action'),执行:动('回退上一版Action')},
+    let root;window.__render=({__无试算=false,__无回退=false,__不能回=undefined,...p})=>(root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN}><App><T 成员={[]} value={{角色们:[],类别们:[],企业选项:null,持有:{},提成比例:null,能改提成比例:false,
+      试算必填:__无试算?undefined:动('试算必填Action'),回退:__无回退?undefined:{预览:动('预览回退Action'),执行:动('回退上一版Action'),不能回:__不能回},
       挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null},组织规则:{...默认组织规则,节点推进:{...默认组织规则.节点推进,...p}}}}/></App></ConfigProvider>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -25,7 +25,7 @@ afterAll(async () => { await browser?.close(); });
 const 试算样子 = { ok: true, 结果: { 总数: 3, 各节点: [{ 节点: "生产备货", 数: 3 }], 前几条: [
   { id: "p1", 名: "甲项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p2", 名: "乙项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p3", 名: "丙项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }], 只算了: null } };
 
-for (const 宽 of [390, 1366]) {
+for (const 宽 of [390, 1024, 1366]) {
   it(`${宽}px 必填试算：改了才摆、点开看名单、保存只调改组织规则；不横向溢出`, async () => {
     const { page, errors } = await 开页(browser, bundle, { 开: true, 必填: {}, 生效于: null }, 宽);
     try {
@@ -71,7 +71,7 @@ it("改回上一版：先读预览、弹框写差异和必填试算，确认才�
   try {
     await page.evaluate((r) => {
       (window as unknown as { __act: (n: string) => unknown }).__act = (n) => {
-        if (n === "预览回退Action") return { ok: true, 谁: "系统管理员甲", at: "2026-11-28T10:00:00.000Z", 话们: ["节点推进必填：改了 1 个节点"], 试算: r.结果 };
+        if (n === "预览回退Action") return { ok: true, 谁: "系统管理员甲", at: "2026-11-28T10:00:00.000Z", 话们: ["节点推进必填：改了 1 个节点"], 试算: r.结果, 回收: { 超时: 2, 三态: { 变: 5, 进公海: 1 } } };
         return { ok: true };
       };
     }, 试算样子);
@@ -81,6 +81,8 @@ it("改回上一版：先读预览、弹框写差异和必填试算，确认才�
     await 框.getByText(/系统管理员甲/).waitFor();
     await 框.getByText(/节点推进必填：改了 1 个节点/).waitFor();
     await 框.getByText(/改后有 3 个在推项目卡在这一步会被拦/).waitFor();
+    await 框.getByText(/约有 2 个项目会被收回线索公海/).waitFor();
+    await 框.getByText(/约 5 位客户状态会变、其中约 1 位会到期进客户公海/).waitFor();
     expect((await 调用们(page)).filter(([n]) => n === "回退上一版Action").length).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await 框.getByRole("button", { name: "改回上一版" }).click();
@@ -90,6 +92,50 @@ it("改回上一版：先读预览、弹框写差异和必填试算，确认才�
     await 卡.getByRole("button", { name: "改回上一版" }).click();
     await 卡.getByRole("alert").getByText("还没有更早的一版留痕，没有可以改回去的").waitFor();
     expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("读不出可回的上一版：按钮置灰、写白话原因，点不了；1024 宽不溢出", async () => {
+  const { page, errors } = await 开页(browser, bundle, { __不能回: "上一次是后台改的，没留可回的版本；请直接改设置", 开: true, 必填: {}, 生效于: null }, 1024);
+  try {
+    const 卡 = page.getByTestId("改回上一版");
+    await 卡.getByTestId("不能回原因").getByText(/上一次是后台改的/).waitFor();
+    expect(await 卡.getByRole("button", { name: "改回上一版" }).isDisabled()).toBe(true);
+    expect((await 调用们(page)).filter(([n]) => n === "预览回退Action").length).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("试算没算完时再改清单：不发新请求，回来后按最新清单补算一次；超上限主句写「至少」", async () => {
+  const { page, errors } = await 开页(browser, bundle, { 开: true, 必填: {}, 生效于: null }, 1024);
+  try {
+    await page.evaluate((r) => {
+      const w = window as unknown as { __act: (n: string) => unknown; __放: () => void };
+      w.__act = (n) => n === "试算必填Action" ? new Promise((ok) => { const 旧 = w.__放; w.__放 = () => { 旧?.(); ok({ ok: true, 结果: { ...r.结果, 只算了: 3000, 共: 9000 } }); }; }) : { ok: true };
+    }, 试算样子);
+    const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^节点推进$/ }) });
+    const 选 = async (节点: string, 字: string, 项: string) => {
+      await 卡.locator(`[aria-label="「${节点}」的必填"]`).click();
+      await page.keyboard.type(字);
+      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").filter({ hasText: 项 }).waitFor();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+    };
+    await 选("生产备货", "已备货", "备货状态（已备货）");
+    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "试算必填Action").length).toBe(1);
+    // 第二次改：再勾第二个字段（试算还没回来）
+    await 卡.locator(`[aria-label="「生产备货」的必填"]`).click();
+    await page.keyboard.type("备货");
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option:not(.ant-select-item-option-selected)").first().click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1200);
+    expect((await 调用们(page)).filter(([n]) => n === "试算必填Action").length).toBe(1);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "试算必填Action").length).toBe(2);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await 卡.getByTestId("必填试算").getByText(/改后至少有 3 个在推项目/).waitFor();
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

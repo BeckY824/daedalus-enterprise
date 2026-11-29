@@ -11,6 +11,7 @@ import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } fr
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
+import { 读上一版 } from "@/lib/project/org-rules-revert";
 import { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 import { 导出必填拦截Action } from "./required-block-actions";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
@@ -244,6 +245,11 @@ export default async function SettingsBody() {
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
   const 有回收站 = 企业版() && (await 能管回收站(me));
 
+  // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
+  const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段
+    ? { 预览: 预览回退Action, 执行: 回退上一版Action, 不能回: await 读上一版().then((r) => (r.ok ? undefined : r.原因), () => undefined) }
+    : undefined;
+
   const 成日志行 = (l: (typeof logs)[number]) => ({
     id: l.id,
     at: l.at.toISOString(),
@@ -256,7 +262,7 @@ export default async function SettingsBody() {
 
   return (
     <SettingsView
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 企业版() && 能导入 ? { 预览: 预览回退Action, 执行: 回退上一版Action } : undefined }}
+      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}

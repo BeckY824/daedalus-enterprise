@@ -13,16 +13,21 @@ import { 读组织规则 } from "./org-rules-store";
 
 export const 回退摘要头 = "改回上一版";
 
-/** 一行 orgRules 日志的 detail（改后整份）：读不出来 = null。只认四大块都是对象的整份（脚本写的别的形状不当一版） */
+/**
+ * 一行 orgRules 日志的 detail（改后整份）：读不出来 = null。只认四大块都是对象的整份。
+ * 界面保存的行 detail 就是整份；后台脚本写的行把整份放在 `新`（{来源,备份文件,改动,新}）或 `整份新值`（{批次Id,整份旧值,整份新值}）里，也认
+ */
 export function 读规则行(detail: string | null): 组织规则 | null {
   if (!detail) return null;
+  const 是对象 = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const 解 = (v: unknown): unknown => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return null; } };
+  const 整份 = (v: unknown) => 是对象(v) && ["公海", "超时回收", "节点推进", "阶段"].every((k) => 是对象((v as Record<string, unknown>)[k]));
   try {
-    const raw: unknown = JSON.parse(detail);
-    const 是对象 = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+    const raw = 解(detail);
     if (!是对象(raw)) return null;
     const o = raw as Record<string, unknown>;
-    if (!["公海", "超时回收", "节点推进", "阶段"].every((k) => 是对象(o[k]))) return null;
-    return 规整组织规则(raw, 字典of(true));
+    const 取 = [raw, 解(o["新"]), 解(o["整份新值"])].find(整份);
+    return 取 ? 规整组织规则(取, 字典of(true)) : null;
   } catch {
     return null;
   }
@@ -43,8 +48,12 @@ export async function 读上一版(): Promise<上一版结果> {
   const [最近, 更早] = 行们;
   if (最近.summary.startsWith(回退摘要头)) return { ok: false, 原因: "最近一次已经是「改回上一版」，不能连着再回；要改回去请直接改设置" };
   const 最近规则 = 读规则行(最近.detail), 上一版 = 读规则行(更早.detail);
-  if (!最近规则 || !上一版) return { ok: false, 原因: "最近两次的留痕没存完整的设置，不能一键改回；请直接改设置" };
+  if (!最近规则 || !上一版) return { ok: false, 原因: "上一次是后台改的，没留可回的版本；请直接改设置" };
   const 现在 = await 读组织规则();
   if (JSON.stringify(现在) !== JSON.stringify(最近规则)) return { ok: false, 原因: "现在的设置和最近一次留痕对不上（可能有人在后台直接改过），不能一键改回；请直接改设置" };
   return { ok: true, 现在, 上一版, 谁: 最近.userName || "系统", at: 最近.at.toISOString(), 话们: 组织规则改动(现在, 上一版).map((x) => x.话) };
 }
+
+/** 回退前后超时回收 / 三态天数不一样吗（不一样时预览要多告诉「会回收几个 / 几位进公海」） */
+export const 超时有变 = (现在: 组织规则, 上一版: 组织规则) => JSON.stringify(现在.超时回收) !== JSON.stringify(上一版.超时回收);
+export const 三态有变 = (现在: 组织规则, 上一版: 组织规则) => JSON.stringify(现在.三态) !== JSON.stringify(上一版.三态);

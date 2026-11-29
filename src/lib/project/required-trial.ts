@@ -12,7 +12,7 @@ import type { 组织规则 } from "./org-rules";
 
 export type 试算节点 = { 节点: string; 数: number };
 export type 试算项目 = { id: string; 名: string; 节点: string; 还差: string[] };
-export type 试算结果 = { 总数: number; 各节点: 试算节点[]; 前几条: 试算项目[]; 只算了: number | null };
+export type 试算结果 = { 总数: number; 各节点: 试算节点[]; 前几条: 试算项目[]; 只算了: number | null; /** 只算了时：在推的共多少个 */ 共: number | null };
 
 /** 最多算多少个项目、名单给多少条 */
 export const 试算项目上限 = 3000;
@@ -30,7 +30,7 @@ export function 改了的节点(旧: 组织规则, 新: 组织规则): string[] 
 /** 新规则 = 改完整份；这里把开关当开着算（试算问的是「配成这样会拦几个」，不管开关现在开没开） */
 export async function 试算必填(旧: 组织规则, 新: 组织规则): Promise<试算结果> {
   const 节点们 = 改了的节点(旧, 新);
-  const 空: 试算结果 = { 总数: 0, 各节点: [], 前几条: [], 只算了: null };
+  const 空: 试算结果 = { 总数: 0, 各节点: [], 前几条: [], 只算了: null, 共: null };
   if (!节点们.length) return 空;
   const 按开 = { ...新, 节点推进: { ...新.节点推进, 开: true } };
   const 库里节点 = [...new Set(节点们.flatMap((n) => 同名们(n)))];
@@ -61,10 +61,15 @@ export async function 试算必填(旧: 组织规则, 新: 组织规则): Promis
     }
     if (页.length < 一页) break;
   }
+  // 恰好 3000 个不算截断：看了上限那么多，后面还有没有下一个
+  const 在推 = { node: { in: 库里节点 }, result: null, pooledAt: null };
+  const 截断 = 看了 >= 试算项目上限 && !!(await prisma.project.findFirst({ where: { ...在推, ...(游标 ? { id: { gt: 游标 } } : {}) }, select: { id: true } }));
+  const 共 = 截断 ? await prisma.project.count({ where: 在推 }) : null;
   return {
     总数,
     各节点: 节点们.map((n) => ({ 节点: n, 数: 数.get(同名们(n)[0]) ?? 0 })).filter((x) => x.数 > 0),
     前几条,
-    只算了: 看了 >= 试算项目上限 ? 看了 : null,
+    只算了: 截断 ? 看了 : null,
+    共,
   };
 }

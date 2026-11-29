@@ -5,19 +5,19 @@
  *   RevertLastCard：组织规则 / 必填清单 / 里面的开关，只回最近一次；回之前先弹差异和必填试算，回退本身服务端留一行日志
  * 两个动作走 props 传进来（同 导出拦截），这个文件不直接引服务端文件
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { dayjs } from "@/lib/utils";
 import type { 试算结果 } from "@/lib/project/required-trial";
 import type { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 
-export type 回退动作 = { 预览: typeof 预览回退Action; 执行: typeof 回退上一版Action };
+export type 回退动作 = { 预览: typeof 预览回退Action; 执行: typeof 回退上一版Action; /** 读不出可回的上一版时的白话原因：有就把按钮置灰 */ 不能回?: string };
 
 /** 试算结果几行字：总数 + 各节点；名单另放 */
 function 试算话(r: 试算结果): string {
-  if (!r.总数) return "按现在的数据，改后没有在推项目会被拦。";
-  return `改后有 ${r.总数} 个在推项目卡在这一步会被拦（${r.各节点.map((x) => `${x.节点} ${x.数} 个`).join("、")}）。`;
+  if (!r.总数) return r.只算了 != null ? `按前 ${r.只算了} 个在推项目算，改后没有被拦的（还有 ${(r.共 ?? r.只算了) - r.只算了} 个没算）。` : "按现在的数据，改后没有在推项目会被拦。";
+  return `改后${r.只算了 != null ? "至少" : ""}有 ${r.总数} 个在推项目卡在这一步会被拦（${r.各节点.map((x) => `${x.节点} ${x.数} 个`).join("、")}）。`;
 }
 
 function 名单({ r }: { r: 试算结果 }) {
@@ -31,7 +31,7 @@ function 名单({ r }: { r: 试算结果 }) {
         ))}
       </ol>
       {r.总数 > r.前几条.length && <div className="set-trial-hint">只列前 {r.前几条.length} 条，共 {r.总数} 个</div>}
-      {r.只算了 != null && <div className="set-trial-hint">在推项目太多，只算了前 {r.只算了} 个</div>}
+      {r.只算了 != null && <div className="set-trial-hint">在推项目共 {r.共 ?? "更多"} 个，只算了前 {r.只算了} 个</div>}
     </div>
   );
 }
@@ -40,17 +40,31 @@ export function RequiredTrialBar({ 必填, 改了, 试算 }: { 必填: Record<st
   const 键 = JSON.stringify(必填);
   const [状态, set状态] = useState<{ 键: string; 结果?: 试算结果; 错?: string } | null>(null);
   const [展开, set展开] = useState(false);
+  // 上一次没回来不再发新请求（服务端不取消，一次要扫很多项目）：回来后清单又变了再按最新的算一次；结果带键，对不上当前清单的不显示
+  const 在算 = useRef(false), 最新键 = useRef(键), 要算 = useRef(改了), 在 = useRef(true), 动作 = useRef(试算);
+  const 算Ref = useRef<() => Promise<void>>(async () => {});
+  const 算 = async () => {
+    if (在算.current) return;
+    const k = 最新键.current;
+    在算.current = true;
+    try {
+      const r = await 动作.current(JSON.parse(k));
+      if (在.current) set状态(r.ok ? { 键: k, 结果: r.结果 } : { 键: k, 错: r.error });
+    } catch {
+      if (在.current) set状态({ 键: k, 错: "试算没算出来，请稍后再试" });
+    } finally {
+      在算.current = false;
+      if (在.current && 要算.current && 最新键.current !== k) void 算Ref.current();
+    }
+  };
+  useEffect(() => { 动作.current = 试算; 最新键.current = 键; 要算.current = 改了; 算Ref.current = 算; });
+  useEffect(() => { 在.current = true; return () => { 在.current = false; }; }, []);
   useEffect(() => {
     if (!改了) return;
-    let 废 = false;
-    // 停手半秒再算：连着改几个节点只算最后一次；晚回来的旧结果丢掉（清单变了 / 卸载时 废 = true）
-    const t = setTimeout(() => {
-      试算(JSON.parse(键)).then((r) => {
-        if (!废) set状态(r.ok ? { 键, 结果: r.结果 } : { 键, 错: r.error });
-      }).catch(() => { if (!废) set状态({ 键, 错: "试算没算出来，请稍后再试" }); });
-    }, 500);
-    return () => { 废 = true; clearTimeout(t); };
-  }, [键, 改了, 试算]);
+    // 停手半秒再算：连着改几个节点只算最后一次
+    const t = setTimeout(() => { void 算Ref.current(); }, 500);
+    return () => clearTimeout(t);
+  }, [键, 改了]);
   if (!改了) return null;
   const 当前 = 状态?.键 === 键 ? 状态 : null;
   return (
@@ -83,6 +97,8 @@ export function RevertLastCard({ 回退, 忙, 跑 }: { 回退: 回退动作; 忙
         题: "把组织规则改回上一版",
         后果: [
           { 标: "改回", 级: "警", 话: `撤掉 ${r.谁} 在 ${dayjs(r.at).format("MM-DD HH:mm")} 的那次保存：${r.话们.length ? r.话们.join("；") : "没有可见的改动"}。` },
+          ...(r.回收.超时 != null ? [{ 标: "超时回收", 级: r.回收.超时 ? "警" as const : "常" as const, 话: r.回收.超时 ? `上一版的超时回收天数和现在不同，改回后约有 ${r.回收.超时} 个项目会被收回线索公海。` : "上一版的超时回收天数和现在不同，按现在的数据，改回后没有项目会被收回。" }] : []),
+          ...(r.回收.三态 ? [{ 标: "客户回收", 级: r.回收.三态.进公海 ? "警" as const : "常" as const, 话: `上一版的客户回收天数和现在不同，改回后约 ${r.回收.三态.变} 位客户状态会变、其中约 ${r.回收.三态.进公海} 位会到期进客户公海。` }] : []),
           ...(r.试算 ? [{ 标: "必填", 级: r.试算.总数 ? "警" as const : "常" as const, 话: 试算话(r.试算) }] : []),
           { 标: "之后", 级: "常", 话: "只回最近一次，回退也会记进操作日志；要再改回去请直接改设置。" },
         ],
@@ -102,7 +118,8 @@ export function RevertLastCard({ 回退, 忙, 跑 }: { 回退: 回退动作; 忙
       <div className="set-trial-hint set-trial-gap">
         组织规则、必填清单和里面的开关（持有上限、超时回收、节点推进、阶段规则）保存错了，可以只改回最近一次保存之前的样子；回之前会先列出改动和必填会拦几个项目。别的开关没留旧值，不在这里回。
       </div>
-      <Button disabled={忙 || 看} loading={看} onClick={点}>改回上一版</Button>
+      {回退.不能回 && <div className="set-trial-hint" data-testid="不能回原因">{回退.不能回}</div>}
+      <Button disabled={忙 || 看 || !!回退.不能回} loading={看} onClick={点}>改回上一版</Button>
       {错 && <div role="alert" className="set-trial-err">{错}</div>}
     </Card>
   );
