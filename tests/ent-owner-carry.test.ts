@@ -2047,7 +2047,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
         const r = await 转();
         expect(r.ok).toBe(false);
         const 话 = (r as { error: string }).error;
-        expect(话).toBe("销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 1 个，这次要分配 1 个，最多还能分配 0 个；超了上限，这一批一个都没分配，先推进或放回一些，或者少选几个再分配");
+        expect(话).toBe("销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 1 个，这次要分配 1 个，最多还能分配 0 个；超了上限，这一批一个都没分配，先推进或放回一些，或者少选几个再分配（这次会超出 1 个；要放宽持有上限，请找系统管理员）");
         expect(await 客户负责人(c)).toBe(市场.id);
         expect(await 项目of(自己的)).toMatchObject({ ownerId: 市场.id });
         expect(await 项目of(待分配)).toMatchObject({ ownerId: 丙.id });
@@ -2076,7 +2076,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       expect(r.ok).toBe(false);
       const 话 = (r as { error: string }).error;
       // 11-10 超了整批不领：话里说清上限、名下现有、这次要领、最多还能领
-      expect(话).toBe("销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要领 2 个，最多还能领 1 个；超了上限，这一批一个都没领，先推进或放回一些，或者少选几个再领");
+      expect(话).toBe("销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要领 2 个，最多还能领 1 个；超了上限，这一批一个都没领，先推进或放回一些，或者少选几个再领（这次会超出 1 个；要放宽持有上限，请找系统管理员）");
       expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
       expect(await 持有数(prisma, 丙.id)).toBe(1);
       await 上限(3);

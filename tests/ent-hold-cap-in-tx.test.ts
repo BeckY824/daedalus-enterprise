@@ -110,7 +110,7 @@ describe("1. 确认交接：核和转在同一个事务里", () => {
     const x = await 甲移交给丙(2);
     const 通知前 = await 通知数();
     const r = await 以(丙, () => 确认交接(x.h));
-    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要交接 2 个，最多还能交接 1 个；超了上限，这笔交接没有确认、还在等你确认；先推进或放回一些再确认，或者请发起人撤回后换人" });
+    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要交接 2 个，最多还能交接 1 个；超了上限，这笔交接没有确认、还在等你确认；先推进或放回一些再确认，或者请发起人撤回后换人（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: x.h } })).status).toBe("待确认");
     expect(await 客户负责人(x.c)).toBe(甲.id);
     for (const p of x.ps) expect(await 负责人of(p)).toBe(甲.id);
@@ -187,7 +187,7 @@ describe("2. 直接转客户的接待分配（assignSalesOwner）：核和写在
     const y = await 市场客户(1);
     const 通知前 = await 通知数();
     const r = await 以(市场, () => assignSalesOwner([x.c, y.c], 甲.id));
-    expect(r).toEqual({ ok: false, error: "销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要分配 2 个，最多还能分配 1 个；超了上限，这一批一个都没分配，先推进或放回一些，或者少选几个再分配" });
+    expect(r).toEqual({ ok: false, error: "销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要分配 2 个，最多还能分配 1 个；超了上限，这一批一个都没分配，先推进或放回一些，或者少选几个再分配（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     for (const z of [x, y]) {
       expect(await 客户负责人(z.c)).toBe(市场.id);
       expect(await prisma.project.findUniqueOrThrow({ where: { id: z.ps[0] } })).toMatchObject({ ownerId: 丙.id, awaitAssignAt: expect.any(Date) });
@@ -250,7 +250,7 @@ describe("3. 离职交接看板：核和交在同一个事务里", () => {
     const id = await 发起(以(总管, () => 真交接客户(甲.id, x.c, 丙.id)));
     expect(await 通知数()).toBe(通知前 + 1);
     const r = await 以(丙, () => 确认交接(id));
-    expect(r).toEqual({ ok: false, error: `销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要交接 2 个，最多还能交接 1 个；${超限话}` });
+    expect(r).toEqual({ ok: false, error: `销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要交接 2 个，最多还能交接 1 个；${超限话}（这次会超出 1 个；要放宽持有上限，请找系统管理员）` });
     expect(await 客户负责人(x.c)).toBe(甲.id);
     for (const p of x.ps) expect(await 负责人of(p)).toBe(甲.id);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: x.t } })).ownerId).toBe(甲.id);
@@ -314,7 +314,7 @@ describe("4. 给客户建项目指派给别人：核和建在同一个事务里"
     const 项目前 = await prisma.project.count();
     const 通知前 = await 通知数();
     const r = await 建(c, 甲.id);
-    expect(r).toEqual({ ok: false, error: "销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要分配 2 个，最多还能分配 1 个；超了上限，项目没有建；先推进或放回一些，或者换一位负责人" });
+    expect(r).toEqual({ ok: false, error: "销售甲某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要分配 2 个，最多还能分配 1 个；超了上限，项目没有建；先推进或放回一些，或者换一位负责人（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     expect(await prisma.project.count()).toBe(项目前);
     expect(await prisma.followUp.count()).toBe(0);
     expect(await 客户负责人(c)).toBe(市场.id);
@@ -355,7 +355,7 @@ describe("5. 公海页客户行 + 项目行一起分配：一个事务、合起�
     const ps = [await 公海项目()];
     const 通知前 = await 通知数();
     const r = await 以(总管, () => 分配公海([c], 丙.id, undefined, ps));
-    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要接 2 个，最多还能接 1 个；超了上限，这一批一个都没接，先推进或放回一些，或者少选几个再接" });
+    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要接 2 个，最多还能接 1 个；超了上限，这一批一个都没接，先推进或放回一些，或者少选几个再接（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
     expect(await prisma.project.count({ where: { pooledAt: { not: null } } })).toBe(2);
     expect(await 通知数()).toBe(通知前);
