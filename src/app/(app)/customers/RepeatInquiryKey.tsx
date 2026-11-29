@@ -22,6 +22,8 @@ import { dayjs } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import { 出口C建线索, 出口C框数据, type 出口C框 } from "./repeat-inquiry-actions";
+import FollowMeaningLine from "@/components/FollowMeaningLine";
+import { useFollowJudge } from "@/components/useFollowJudge";
 import type { 查重领取沟通 } from "./pool-actions";
 import { 认带进来的, 号哈希, type 带进来的渠道 } from "./DedupeClaimKey";
 
@@ -60,6 +62,7 @@ export default function RepeatInquiryKey({ 建了, ...外 }: 外面给的 & { �
 function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带渠道, 触点, 关, 成了 }: 外面给的 & { 关: () => void; 成了: (提示: string, 建成: boolean) => void }) {
   const b = useBusiness();
   const 能选类型 = 跟进类型们(外贸精简(b)).filter((t) => t.value !== "TASK" && t.value !== "REMIND");
+  const 判定 = useFollowJudge();
   const [f, setF] = useState<查重领取沟通>({ type: 能选类型[0]?.value ?? "PHONE", content: "", occurredAt: dayjs().format(时间格式) });
   const 人改了方式 = useHabitDefault(true, (x) => setF((o) => ({ ...o, type: x.type, method: x.method })));
   const [交中, set交中] = useState(false);
@@ -178,6 +181,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
       <div className="cr-field">
         <span><span className="dc-claim-req">* </span>沟通内容</span>
         <Input.TextArea aria-label="沟通内容" rows={3} value={f.content} placeholder="这次咨询聊了什么" onChange={(e) => setF({ ...f, content: e.target.value })} />
+        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} />
         {框?.ok && 框.没人接 && <span className="muted" data-testid="repeat-inquiry-content-hint">这段会发给销售管理 / 系统管理员，别写客户名和联系方式</span>}
       </div>
       {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}

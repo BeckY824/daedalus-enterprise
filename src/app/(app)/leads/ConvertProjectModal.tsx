@@ -10,6 +10,8 @@ import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
 import type { 向导跟进 } from "@/lib/project/wizard";
 import { useFormDraft } from "@/components/FormDraft";
+import FollowMeaningLine from "@/components/FollowMeaningLine";
+import { useFollowJudge } from "@/components/useFollowJudge";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 
@@ -65,6 +67,7 @@ function Body({
   关: () => void;
   交: (跟进: 向导跟进) => Promise<boolean>;
 }) {
+  const 判定 = useFollowJudge();
   const [f, setF] = useState<向导跟进>({ type: 能选类型[0]?.value ?? "PHONE", content: "", occurredAt: dayjs().format(时间格式), 下一步时间: null });
   // 沟通方式按个人习惯默认（11-18，同记沟通框）；人改过的不盖
   const 人改了方式 = useHabitDefault(true, (x) => setF((o) => ({ ...o, type: x.type, method: x.method })));
@@ -102,7 +105,7 @@ function Body({
           onChange={(v) => v && setF({ ...f, occurredAt: v.format(时间格式) })}
         />
       ), true)}
-      {行("沟通内容", <Input.TextArea aria-label="沟通内容" rows={4} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} />, true)}
+      {行("沟通内容", <><Input.TextArea aria-label="沟通内容" rows={4} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} /><FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} /></>, true)}
       {行("下一步时间", (
         <>
           <DatePicker
