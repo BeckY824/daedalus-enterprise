@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+import { dayjs } from "@/lib/utils";
 import { 金额, 币种名 } from "@/lib/currency";
 
 /**

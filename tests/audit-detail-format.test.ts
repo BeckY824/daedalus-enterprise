@@ -1,4 +1,4 @@
-import dayjs from "dayjs";
+import { dayjs } from "@/lib/utils";
 import { describe, it, expect } from "vitest";
 import { 明细文字 } from "@/lib/audit-detail";
 import { 金额 } from "@/lib/currency";
