@@ -1228,7 +1228,7 @@ const 胶囊量 = (page: Page) => page.evaluate(() => {
 });
 for (const 色 of ["light", "dark"] as const) {
   it(`${色}：合同号式项目名——1280 / 1366 / 390 和 912–1024 三栏窄段，选中的胶囊（单项目的名字）完整写出合同号，「更多」不出框，卡头不溢出`, async () => {
-    for (const w of [390, 912, 950, 990, 1024, 1280, 1366, 1920]) {
+    for (const w of [390, 912, 950, 990, 1024, 1199, 1200, 1280, 1366, 1920]) {
       for (const 单 of [false, true]) {
         const { page, errors } = await 开(w, { 名们: 合同号们, 单 });
         try {
