@@ -236,7 +236,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               />
               {c.覆盖 && !c.追加 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
               {c.追加 && <span className="prop-f-v">在原有的基础上增加</span>}
-              <span className="prop-f-v prop-f-wrap" title={c.来源}>沟通里：{c.来源}</span>
+              <span className="prop-f-v prop-f-src" title={c.来源}>沟通里：{c.来源}</span>
             </F>
           );
         })}

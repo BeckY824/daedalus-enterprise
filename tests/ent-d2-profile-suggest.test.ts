@@ -308,6 +308,15 @@ describe("入口接线（源码扫描）", () => {
     expect(host).toMatch(/setTimeout\(\(\) => 收掉/);
     expect(host).toMatch(/usePathname/);
   });
+  it("手机窄屏：补画像来源句换到选项下面整行、一行省略号（不挤成竖条）；类名在组件、规则并进 767 媒体块、不新增 !important", () => {
+    const tsx = 读("src/components/ProjectProposalFields.tsx");
+    expect(tsx).toMatch(/className="prop-f-v prop-f-src" title=\{c\.来源\}/);
+    const css = 读("src/app/globals.css");
+    const 行 = css.split("\n").find((l) => l.includes("html.fbt-room .profile-suggest-float") && l.startsWith("@media (max-width: 767px)")) ?? "";
+    expect(行).toMatch(/\.prop-f-block:has\(> \.prop-f-src\) \{ flex-wrap: wrap; \}/);
+    expect(行).toMatch(/\.prop-f-block > \.prop-f-src \{[^}]*flex: 1 1 100%[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+    expect(行).not.toContain("!important");
+  });
   it("首页 AI 只认卡种类：不新增出卡工具", () => {
     expect(读("src/lib/agent/project-tools.ts")).not.toContain("project_profile");
     expect(读("src/lib/agent/project-proposals.ts")).toContain('"project_profile"');
