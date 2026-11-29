@@ -81,3 +81,12 @@ it("本人但项目已转走（只读 = true）：无按钮，状态 + 下一步
     expect(await page.locator("button").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+it("系统管理员看（本人 = false）且写入人已管不了：第三人称原因 + 下一步，无按钮", async () => {
+  const page = await 开({ ...基, 本人: false, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，写入人不能再退回", 下一步: "要改请找 李四 在项目画像里直接改" } } });
+  try {
+    await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，写入人不能再退回" }).waitFor();
+    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe("要改请找 李四 在项目画像里直接改");
+    expect(await page.locator("button").count()).toBe(0);
+  } finally { await page.close(); }
+});

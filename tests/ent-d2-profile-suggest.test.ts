@@ -420,6 +420,13 @@ describe("取建议、确认落库（真库）", () => {
         const b = (await 取撤销态(管我, 审))!;
         expect(b.只读).toBe(true);
         expect(状态句({ ...b })).toContain("不能撤");
+        // 上方也有原因 + 下一步（第三人称，不出按钮由前端按 本人 = false 管）
+        expect(a.指引.项目).toBeUndefined();
+        expect(b.指引.项目).toEqual({ 状态: "项目已转给 d2-bing，写入人不能再退回", 下一步: "要改请找 d2-bing 在项目画像里直接改" });
+        await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date() } });
+        const c = (await 取撤销态(管我, 审))!;
+        expect(c.指引.项目?.状态).toBe("项目已进公海，写入人不能再退回");
+        expect(c.指引.项目?.下一步).toContain("领取（分配）后");
       });
 
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {

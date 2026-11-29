@@ -13,7 +13,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人 } from "./pool-owner";
-import { 项目管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
+import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
 import { 原负责人挡着 } from "./pool-owner";
 import { dayjs } from "@/lib/utils";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
@@ -200,7 +200,15 @@ export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审�
   // 本人看：此刻自己管不管得了；系统管理员看别人的：按写入人算（写入人此刻还管得了就不是「不能撤」，只是管理员自己不出按钮）
   const org = await 权限组织();
   const 写入人 = 本人 || !项 || !行.userId ? me : await prisma.user.findUnique({ where: { id: 行.userId }, select: { id: true, role: true } });
-  return { ...r, 本人, 只读: !项 || !写入人 || !能管项目(写入人, 项, org) };
+  const 只读 = !项 || !写入人 || !能管项目(写入人, 项, org);
+  // 管理员看别人写入、写入人此刻管不了：上方也要有原因 + 下一步（第三人称；本人看的那句在记录里已有）。不出按钮
+  let 指引 = r.指引;
+  if (!本人 && 只读 && 项 && r.可撤 && !指引.项目 && r.画像项.some((x) => !r.项态[x.键])) {
+    const 在公海 = !!项.pooledAt;
+    const 负责人名 = 项.ownerId && !在公海 && 项.ownerId !== 行.userId ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
+    指引 = { ...指引, 项目: 写入人管不了话({ 负责人名, 在公海 }) };
+  }
+  return { ...r, 指引, 本人, 只读 };
 }
 
 /** 项目画像那块「AI 补画像记录」：这个项目全部 ai_apply（新到旧，最多 50 条；任何人补的都显示，撤销入口前端按「是不是本人」决定给不给，服务端撤回函数照样只认本人） */

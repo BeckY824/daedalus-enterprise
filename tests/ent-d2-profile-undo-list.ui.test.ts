@@ -171,3 +171,24 @@ it("手机（≤767）下一步灰字里的行内链接扩大命中区到 ≥44�
   expect(m![1]).toMatch(/height: 44px/);
   expect(m![1]).not.toMatch(/!important/);
 });
+
+it("390 宽：灰字里「项目画像」「项目看板」链接不折行（单段命中区 ≥44），长句不横滚", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
+  await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:300px'></div>" }));
+  await page.goto("http://u.test");
+  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addScriptTag({ content: bundle });
+  const 话 = "画像项请找 某某某某某某某某 在项目画像里逐项直接改；节点要退回，请找项目负责人或系统管理员在项目看板（先切到看板）把这张卡往前一列拖（只能在同一大阶段内往前退，跨阶段不能退）";
+  await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(false, {}, g), { 改过: {}, 推进: 话 } as object);
+  try {
+    const 链 = page.locator("[data-testid=prof-undo-hint-push] a");
+    await 链.nth(1).waitFor();
+    expect(await 链.count()).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      expect(await 链.nth(i).evaluate((e) => e.getClientRects().length)).toBe(1);
+      const 区 = await 链.nth(i).evaluate((e) => parseFloat(getComputedStyle(e, "::after").height));
+      expect(区).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally { await page.close(); }
+});
