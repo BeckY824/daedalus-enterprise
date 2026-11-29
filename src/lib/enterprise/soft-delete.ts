@@ -187,7 +187,8 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = ""): Promise<�
         改归 = { p, 从: p.ownerId, 到 };
       }
     }
-    await 表(tx, t).updateMany({ where: { id, deletedAt: 时刻 }, data: { deletedAt: null } });
+    // 按删除时刻匹配 0 行（读到后被别人先恢复 / 时刻对不上）：什么都不动，不再往下连带、捞回客户号（11-24 E-260 补点）
+    if ((await 表(tx, t).updateMany({ where: { id, deletedAt: 时刻 }, data: { deletedAt: null } })).count === 0) return { ok: false as const, error: "这一条已经不在回收站里了，刷新看看" };
     if (改归 && 记转让) {
       await tx.project.update({ where: { id }, data: 换负责人(改归.到) });
       await 记转让(tx, 改归.p, 操作人 || 改归.到, 改归.从 || null, 改归.到, "transfer", "从回收站恢复，跟客户现负责人");

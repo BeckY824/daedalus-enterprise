@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/restore-number-to-contact")>();
+  return { ...m, 捞回客户号落主联系人: vi.fn(m.捞回客户号落主联系人) };
+});
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -28,6 +32,7 @@ import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看�
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 
 let 老板: string, 管员: string, 总管: string, 销售经理: string, 市场: string, 销售: string, 主管: string;
@@ -137,6 +142,20 @@ describe("回收站列表与恢复", () => {
     expect(await prisma.followUp.count()).toBe(1);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 张三 } })).lastFollowAt).not.toBeNull();
     expect(await 回收站列表({ id: 老板, role: "ADMIN" })).toEqual([]);
+  });
+
+  it("11-24 恢复客户按删除时刻匹配 0 行（触发器吞掉恢复那条 UPDATE 来模拟）：不改客户、也不捞回客户号落主联系人", async () => {
+    await deleteCustomers([张三]);
+    // 触发器吞掉恢复那条 UPDATE（RAISE(IGNORE)）= 按删除时刻匹配到 0 行
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER t_skip_restore BEFORE UPDATE OF "deletedAt" ON "Customer" WHEN NEW."deletedAt" IS NULL BEGIN SELECT RAISE(IGNORE); END`);
+    vi.mocked(捞回客户号落主联系人).mockClear();
+    try {
+      await 恢复({ id: 老板, role: "ADMIN" }, "Customer", 张三);
+      expect(捞回客户号落主联系人).not.toHaveBeenCalled();
+      expect((await 回收站列表({ id: 老板, role: "ADMIN" })).length).toBe(1);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER t_skip_restore`);
+    }
   });
 
   it("早些时候单独删的那条，恢复客户时照旧留在回收站；客户在回收站里时子项不让单独恢复", async () => {
