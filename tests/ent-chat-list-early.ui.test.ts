@@ -63,9 +63,10 @@ it("发出第一句 → 占位先出；认领 id 且地址已是 ?c= 但列表�
   } finally { await page.close(); }
 }, 60_000);
 
-async function 开(browser: Browser) {
+async function 开(browser: Browser, 假钟 = false) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(5000);
+  if (假钟) await page.clock.install();
   await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://early.test/dashboard");
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
@@ -100,4 +101,23 @@ it("认领后新起一屏 / 删掉对话的屏 → 占位消失", async () => {
       expect(await page.locator(".chat-row-new").count()).toBe(0);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+it("兜底：认领后 rows 一直不含该 id → 10 秒后占位消失；之前真行到了 → 立即换真行", async () => {
+  const page = await 开(browser, true);
+  try {
+    await page.clock.fastForward(9000);
+    expect(await page.locator(".chat-row-new").count()).toBe(1);
+    await page.clock.fastForward(2000);
+    await page.waitForTimeout(80);
+    expect(await page.locator(".chat-row-new").count()).toBe(0);
+  } finally { await page.close(); }
+  const p2 = await 开(browser, true);
+  try {
+    await p2.clock.fastForward(3000);
+    await p2.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, [w.__真行("n1", "演示用的一句通用问题")]); });
+    await p2.waitForTimeout(80);
+    expect(await p2.locator(".chat-row-new").count()).toBe(0);
+    expect(await p2.locator(".chat-row-b").count()).toBe(1);
+  } finally { await p2.close(); }
 }, 60_000);

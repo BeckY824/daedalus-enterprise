@@ -58,6 +58,12 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   useEffect(() => {
     if (刚认领 && rows.some((r) => r.id === 刚认领)) 清刚认领(首页屏);
   }, [刚认领, rows]);
+  // 兜底：认领上 id 后 10 秒 rows 里仍没有它（refresh 失败等），自动清掉「刚认领」，占位别一直占着
+  useEffect(() => {
+    if (!等真行) return;
+    const t = setTimeout(() => 清刚认领(首页屏), 10_000);
+    return () => clearTimeout(t);
+  }, [等真行, 刚认领]);
   const 占位 = 等真行
     ? 占位标题({ 第一句: 屏[0]?.question, 对话id: null, 刚新建, 看着老对话: false })
     : 占位标题({ 第一句: 屏[0]?.question, 对话id: 屏对话, 刚新建, 看着老对话: !!sp.get("c") });
