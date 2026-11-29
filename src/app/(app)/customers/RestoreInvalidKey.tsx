@@ -9,7 +9,7 @@ import { Button, Popconfirm } from "antd";
 import { 恢复无效并重查, type 查号码结果 } from "./number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
-export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: string; 值: string; 恢复了: (查: 查号码结果) => void }) {
+export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: string; 值: string; 恢复了: (查: 查号码结果, 提示?: string, 已不在?: boolean) => void }) {
   const [忙, set忙] = useState(false);
   const [话, set话] = useState<{ 话: string; 级: "常" | "警" | "错" } | null>(null);
   async function 恢复() {
@@ -19,7 +19,7 @@ export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: 
       const r = await 恢复无效并重查(类型, 值);
       if (!r.ok) { set话({ 话: r.error, 级: "错" }); return; }
       set话({ 话: r.提示, 级: r.已不在 ? "警" : "常" });
-      恢复了(r.查);
+      恢复了(r.查, r.提示, !!r.已不在);
     } catch (出错) {
       set话({ 话: 动作出错话(出错, "没恢复成，请稍后再试"), 级: "错" });
     } finally {

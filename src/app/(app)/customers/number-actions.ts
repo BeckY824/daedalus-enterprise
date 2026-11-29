@@ -169,6 +169,8 @@ export async function 恢复无效并重查(类型: string, 值: string): Promis
     if (!id) {
       const 查 = await 查号码内核(类型, 值, false);
       if (查.ok && 查.状态 === "公海待捞" && 查.已标无效) return { ok: false, error: "只有系统管理员或回收站副手能恢复无效客户（设了业务线的只能恢复本线的）" };
+      // 已不是无效（别人先恢复了）：统一说「被别人恢复了」，按最新状态补半句；已被人领走 / 分走的用查重自己的那句
+      if (查.ok && !查.已标无效) return { ok: true, 已不在: true, 提示: 查.状态 === "公海待捞" ? 查重提示.被别人恢复了 : 查.提示, 查 };
       return { ok: true, 已不在: true, 提示: "这个客户已不是无效状态了，按最新的查重结果来", 查 };
     }
     const r = await 恢复有效客户([id]);

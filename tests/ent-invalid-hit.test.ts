@@ -89,7 +89,27 @@ describe("恢复无效并重查", () => {
   it("已被别人先恢复：不报错，按最新结论摆", async () => {
     await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: null } });
     当(管, "老板", "ADMIN");
-    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true, 已不在: true });
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true, 已不在: true, 提示: 查重提示.被别人恢复了 });
+  });
+
+  it("先后两次恢复：第二次得到「被别人恢复了」（还在公海）", async () => {
+    当(管, "老板", "ADMIN");
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true, 提示: "已恢复成有效客户，可以照常领取或分配" });
+    const r = await 恢复无效并重查("手机号", 号);
+    expect(r).toMatchObject({ ok: true, 已不在: true, 提示: 查重提示.被别人恢复了 });
+    expect(r.ok && r.查).toMatchObject({ 状态: "公海待捞" });
+  });
+
+  it("先后两次恢复：中间客户已被领走，第二次不说公海待捞，用查重自己的那句", async () => {
+    当(管, "老板", "ADMIN");
+    await 恢复无效并重查("手机号", 号);
+    await prisma.customerPool.deleteMany({ where: { customerId: 客户id } });
+    await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 销 } });
+    const r = await 恢复无效并重查("手机号", 号);
+    expect(r).toMatchObject({ ok: true, 已不在: true });
+    expect(r.ok && r.查.ok && r.查.状态).not.toBe("公海待捞");
+    expect(r.ok && r.提示).not.toBe(查重提示.被别人恢复了);
+    expect(r.ok && r.提示).toBe(r.ok && r.查.ok ? r.查.提示 : "");
   });
 
   it("两人同时点：后到的恢复 0 个，提示「已被别人恢复」、不说「已恢复」", async () => {

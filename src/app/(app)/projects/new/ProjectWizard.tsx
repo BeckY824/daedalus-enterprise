@@ -378,6 +378,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [撞, set撞] = useState<DuplicateHit>(null);
   // 企业版「查重」回来的那句（格式不对 / 首次录入 / 撞了哪种）
   const [企查, set企查] = useState<查号码结果 | null>(null);
+  // 恢复键点下去时别人已先恢复了：服务端那句挂在对应的查重结果上，换了结果就不再显示
+  const [恢复话, set恢复话] = useState<{ 查: 查号码结果; 话: string } | null>(null);
   // 查重领取成了（F-016）那一句：有它时撞号面板只剩它（不重查、不摆挂靠 / 协同），下次查号、改号码清掉
   const [领成话, set领成话] = useState("");
   const [查中, set查中] = useState(false);
@@ -1005,7 +1007,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 // 查重领取成了（F-016）：面板收成只剩「已领取」那句。不重查——客户已在销售名下，重查是「重复」，会记撞号台账、摆挂靠 / 同号协同，
                 // 把市场成员引去挂靠自己刚交出去的客户。下次查号清掉。出口 C 建成了（重复咨询第一步）同样只剩那一句
                 : 领成话 ? <Alert type="success" showIcon title={<span role="status" data-testid="dedupe-claim-done">{领成话}</span>} />
-                : <撞号面板 查={企查} users={users} 类型={d.号码类型 ?? ""} 捞回了={set企查} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 领成了={set领成话} 附件们={附件们} 协同={企查.可协同 ? <SameNumberEntry 类型={d.号码类型} 值={企查.值} 渠道们={企业?.渠道们 ?? []} 默认渠道={d.客户.渠道 || null} 情况={企查.协同} /> : null} />}
+                : <撞号面板 查={企查} users={users} 类型={d.号码类型 ?? ""} 捞回了={set企查} 恢复话={恢复话?.查 === 企查 ? 恢复话.话 : undefined} 恢复了={(查, 提示, 已不在) => { set企查(查 as typeof 企查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 领成了={set领成话} 附件们={附件们} 协同={企查.可协同 ? <SameNumberEntry 类型={d.号码类型} 值={企查.值} 渠道们={企业?.渠道们 ?? []} 默认渠道={d.客户.渠道 || null} 情况={企查.协同} /> : null} />}
             </div>
           )}
           {!企业版 && 号查过 && (
@@ -1301,8 +1303,8 @@ function 去符号(s: string): string {
  * 企业版查重撞了（P0-7）：把撞到的那条摆出来，并给出口，而不是只说「已存在」。
  * 看不到的客户不给名字（撞号结论 按 看得到 收），写「领取后可见」；在公海的给「去领取」，在同事名下的给「联系负责人」
  */
-function 撞号面板({ 查, users, 类型, 捞回了, 渠道, 触点, 领成了, 附件们, 协同 }: {
-  查: Extract<查号码结果, { ok: true }>; users: 可选成员[]; 类型: string; 捞回了: (查: 查号码结果) => void;
+function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同 }: {
+  查: Extract<查号码结果, { ok: true }>; users: 可选成员[]; 类型: string; 捞回了: (查: 查号码结果) => void; 恢复话?: string; 恢复了?: (查: 查号码结果, 提示?: string, 已不在?: boolean) => void;
   渠道?: string | null; 触点?: string | null; 领成了?: (话: string) => void; 附件们?: File[]; 协同?: React.ReactNode;
 }) {
   const 撞 = 查.撞;
@@ -1313,7 +1315,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 渠道, 触点, 领成了
   }
   // 公海里已标无效的（X-137）：谁都领不了，不给「去领取」；有恢复权限的给「恢复有效」，没权限的说找谁
   if (查.状态 === "公海待捞" && 查.已标无效) {
-    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={捞回了} /> : <span className="cu-said">{查重提示.找管理员恢复}</span>}</div>{协同}</div>} />;
+    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={恢复了 ?? 捞回了} /> : <span className="cu-said">{查重提示.找管理员恢复}</span>}</div>{协同}</div>} />;
   }
   // 市场成员撞上公海（F-016）：就地「领取并记沟通」，领了自动分给销售；公海页他领不了，不给「去领取」。
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）
@@ -1331,7 +1333,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 渠道, 触点, 领成了
     <Alert
       type={在公海 ? "warning" : "error"}
       showIcon
-      title={去符号(查.提示)}
+      title={恢复话 ?? 去符号(查.提示)}
       description={
         <div>
           <div>
