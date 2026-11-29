@@ -22,6 +22,7 @@
 import { prisma } from "@/lib/prisma";
 import { encryptSecret, getSetting, invalidateSettingsCache, maskSecret } from "@/lib/settings";
 import { recordAudit, type Actor } from "@/lib/audit";
+import { 系统 } from "@/lib/project/timeout";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 占锁 } from "@/lib/proc-lock";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -301,8 +302,9 @@ async function 提醒关键部门名变动(源: 通讯录来源, 变动们: 关�
     for (const v of 变动们) {
       const 丢 = 丢掉的兜底键(v.旧名, v.新名 ?? "");
       const 句 = v.新名 === null ? `「${v.旧名}」部门在${名}通讯录同步时被删掉了` : `「${v.旧名}」部门在${名}通讯录同步时改成了「${v.新名}」`;
+      let 发出 = 0;
       if (管们.length) {
-        await notify(管们, {
+        发出 = await notify(管们, {
           kind: "部门改名",
           title: `${句}，线索按部门名分配会找不到它`,
           body: `线索分配里「${丢.join("」「")}」是按部门名认的，名字对不上后这条兜底就失效了。请到设置 → 组织架构里核对部门名，需要的话联系我们一起调整`,
@@ -311,12 +313,12 @@ async function 提醒关键部门名变动(源: 通讯录来源, 变动们: 关�
         });
       }
       await recordAudit({
-        user: 用户 ?? { id: "system", name: "定时同步" },
+        user: 用户 ?? 系统,
         action: "update",
         entity: "EntOrgSync",
         entityId: 源,
-        summary: `${名}通讯录同步：${句}（线索分配按名兜底会失效），已提醒系统管理员`,
-        detail: { 部门: v.deptId, 旧名: v.旧名, 新名: v.新名, 提醒人数: 管们.length },
+        summary: `${名}通讯录同步：${句}（线索分配按名兜底会失效），${发出 > 0 ? `已提醒 ${发出} 位系统管理员` : 管们.length ? "之前已提醒过" : "没有可提醒的系统管理员"}`,
+        detail: { 部门: v.deptId, 旧名: v.旧名, 新名: v.新名, 提醒人数: 发出 },
       });
     }
   } catch (e) {

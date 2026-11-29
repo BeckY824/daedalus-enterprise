@@ -1,6 +1,6 @@
 /**
  * 通讯录同步改掉线索分配按名兜底在用的部门名（营销企划部 / 义乌档口）：给在职系统管理员发一条站内提醒，同步照旧不拦。
- * 判定复用 assign-line 的 改名兜底提醒（设置里手动改名同一口径）。
+ * 判定复用 assign-line 的 丢掉的兜底键（设置里手动改名同一口径）。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -126,5 +126,49 @@ describe("通讯录同步改掉关键部门名：提醒系统管理员", () => {
     await prisma.entMember.create({ data: { userId: 他, deptId: id, bizRole: "sales", managerId: null } });
     await 同步();
     expect(await 提醒们()).toHaveLength(0);
+  });
+
+  it("事务回滚（写组织时抛错）：不发通知、不写日志", async () => {
+    await 备部门("营销企划部");
+    // 事务最后一步「存设置」抛错（它先 JSON.stringify 设置）：整个事务回滚，变动不该提醒
+    let 炸过 = false;
+    const 真 = JSON.stringify;
+    const spy = vi.spyOn(JSON, "stringify").mockImplementation(((v: unknown, ...rest: unknown[]) => {
+      if (v && typeof v === "object" && "上次" in v && "部门对照" in v && "人对照" in v) {
+        if (!炸过) { 炸过 = true; throw new Error("存设置炸了"); }
+      }
+      return (真 as (...a: unknown[]) => string)(v, ...rest);
+    }) as never);
+    const r = await 同步();
+    spy.mockRestore();
+    expect(r.结果).toBe("出错");
+    expect(await 提醒们()).toHaveLength(0);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "营销企划部" } } })).toBe(0);
+  });
+
+  it("勾了「不管设置」的系统管理员不收，没人可收时摘要写明", async () => {
+    await prisma.entMember.update({ where: { userId: 管 }, data: { noSettings: true } });
+    await 备部门("营销企划部");
+    await 同步();
+    expect(await 提醒们()).toHaveLength(0);
+    const 日志 = await prisma.auditLog.findMany({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } } });
+    expect(日志).toHaveLength(1);
+    expect(日志[0].summary).toContain("没有可提醒的系统管理员");
+  });
+
+  it("日志摘要：发出写「已提醒 N 位」，被去重挡掉写「之前已提醒过」", async () => {
+    await 备部门("营销企划部");
+    await 同步();
+    const 第一 = await prisma.auditLog.findMany({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } } });
+    expect(第一).toHaveLength(1);
+    expect(第一[0].summary).toContain("已提醒 1 位系统管理员");
+    // 同一键已发过：把部门名改回去再同步一次，同键被去重挡掉
+    const d = await prisma.entDept.findFirstOrThrow({ where: { name: "市场部" } });
+    await prisma.entDept.update({ where: { id: d.id }, data: { name: "营销企划部" } });
+    await 同步();
+    const 日志们 = await prisma.auditLog.findMany({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } }, orderBy: { at: "asc" } });
+    expect(日志们).toHaveLength(2);
+    expect(日志们[1].summary).toContain("之前已提醒过");
+    expect(await 提醒们()).toHaveLength(1);
   });
 });
