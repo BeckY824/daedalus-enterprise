@@ -2576,7 +2576,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-t { flex: 1 1 180px; min-width: 0; }
 /* 落印下面一行：顺带按必填推了一格、推到哪（11-20）。回执句子，同其它回执折行（手机上没有悬停，截了就看不全） */
 .prop-done-push { flex-basis: 100%; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border: 1.5px solid var(--seal); border-radius: var(--r-ctl); color: var(--seal); font-size: var(--fs-min); font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; rotate: -2deg; }
+.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border-radius: var(--r-ctl); background: var(--success-bg); color: var(--success-text); font-size: var(--fs-min); font-weight: 500; font-variant-numeric: tabular-nums; }
 .prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease-spring) both; }
 @keyframes prop-seal { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
 /* 补画像回执逐项退回（E-535）：每项一行，文字一行省略（.fulltext），退回按钮 / 状态靠右不缩 */

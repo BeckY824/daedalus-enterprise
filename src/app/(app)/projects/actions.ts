@@ -5,6 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 忽略动作 } from "@/lib/project/profile-suggest";
+import { 取恢复回执, type 恢复回执 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -867,6 +868,20 @@ export async function 忽略画像建议Action(projectId: string, followUpId: st
     return { ok: true };
   } catch {
     return { ok: false };
+  }
+}
+
+/** 项目页加载时取回「我、这个项目、24 小时内」确认写入且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
+export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return [];
+    const id = String(projectId ?? "");
+    const 项目 = await prisma.project.findFirst({ where: { id }, select: { ownerId: true, pooledAt: true } });
+    if (!项目 || !能管项目(me, 项目, await 权限组织())) return [];
+    return await 取恢复回执(me, id);
+  } catch {
+    return [];
   }
 }
 

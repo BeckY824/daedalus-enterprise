@@ -6,12 +6,26 @@ import { usePathname } from "next/navigation";
 import { 画像建议事件名 as 事件名 } from "@/lib/profile-suggest-event";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { 卡况 } from "@/components/ProposalCard";
+import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
+import type { 恢复回执 } from "@/lib/project/profile-receipts";
+import { dayjs } from "@/lib/utils";
 
 const ProposalCard = dynamic(() => import("@/components/ProposalCard"), { ssr: false });
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 /** 忽略（没有可撤的）之后回执留几秒再收起；确认后的回执（带撤销 / 逐项退回）不自动收，销售点「关闭」才收 */
 const 回执停留毫秒 = 6_000;
+
+/** 刷新后恢复的回执：用 × 关掉的审计号记在这台浏览器里（localStorage），之后不再恢复。只记审计 id，不记内容；最多留 50 个 */
+const 关掉键 = "ent-profile-receipt-dismissed";
+function 读关掉(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(关掉键) ?? "[]"); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
+}
+function 记关掉(审计号: string) {
+  try { const 新 = [...读关掉().filter((x) => x !== 审计号), 审计号].slice(-50); localStorage.setItem(关掉键, JSON.stringify(新)); } catch { /* 存不了就算了：刷新后还会出来一次 */ }
+}
+/** 项目页路径 → 项目 id（新建 / 挂靠 / 交接这几个子页不是项目） */
+const 项目页 = (路径: string | null): string | null => { const m = /^\/projects\/([^/?#]+)/.exec(路径 ?? ""); return m && !["new", "attach", "handover"].includes(m[1]) ? decodeURIComponent(m[1]) : null; };
 
 /**
  * 接 请画像建议 的信号、取建议、画 ProposalCard（卡种类 project_profile，确认只走改项目画像）。
@@ -24,9 +38,15 @@ export default function ProfileSuggestHost() {
   const 况们 = useRef(new Map<string, 卡况["状态"]>());
   const 计时们 = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [完们, set完们] = useState<ReadonlySet<string>>(new Set());
+  /** 刷新后从操作日志恢复的回执：卡 id → 审计号 */
+  const 恢复们 = useRef(new Map<string, string>());
+  /** 同上，给渲染用（ref 不能在渲染里读）：卡 id → 记号 */
+  const [恢复记号, set恢复记号] = useState<Readonly<Record<string, string>>>({});
   const 路径 = usePathname();
 
   const 收掉 = useCallback((id: string) => {
+    const 审计号 = 恢复们.current.get(id);
+    if (审计号) { 记关掉(审计号); 恢复们.current.delete(id); }
     const t = 计时们.current.get(id);
     if (t) clearTimeout(t);
     计时们.current.delete(id);
@@ -64,12 +84,42 @@ export default function ProfileSuggestHost() {
   useEffect(() => {
     set卡们((cur) => {
       const 留 = cur.filter((c) => { const s = 况们.current.get(c.id); return s !== "done" && s !== "denied"; });
-      for (const c of cur) if (!留.includes(c)) { clearTimeout(计时们.current.get(c.id)); 计时们.current.delete(c.id); 况们.current.delete(c.id); }
+      for (const c of cur) if (!留.includes(c)) { clearTimeout(计时们.current.get(c.id)); 计时们.current.delete(c.id); 况们.current.delete(c.id); 恢复们.current.delete(c.id); }
       return 留.length === cur.length ? cur : 留;
     });
   }, [路径]);
 
+  // 进项目页：把我 24 小时内在这个项目上确认写入、还没撤完的回执恢复回来（服务端只给本人的）
+  useEffect(() => {
+    const 项目 = 项目页(路径);
+    if (!项目) return;
+    let 作废 = false;
+    void import("@/app/(app)/projects/actions")
+      .then((m) => m.取恢复回执Action(项目))
+      .then((们: 恢复回执[]) => {
+        if (作废 || !Array.isArray(们) || !们.length) return;
+        const 关了 = new Set(读关掉());
+        const 新: 画像卡[] = [];
+        for (const r of 们) {
+          if (关了.has(r.审计号) || 恢复们.current.has(r.卡.id)) continue;
+          const 记号 = `restore:${r.审计号}`;
+          const 时 = dayjs(r.at);
+          const 回执 = { at: 时.isSame(dayjs(), "day") ? 时.format("HH:mm") : 时.format("MM-DD HH:mm"), 撤销: { kind: "project_profile", customerId: r.卡.customerId, projectId: 项目, 号: r.号 }, 画像项: r.画像项, 项态: r.项态, 项目 };
+          记下回执(记号, 回执);
+          记下建议结果(记号, "done");
+          恢复们.current.set(r.卡.id, r.审计号);
+          新.push(r.卡);
+        }
+        if (新.length) set恢复记号((cur) => ({ ...cur, ...Object.fromEntries(新.map((c) => [c.id, `restore:${恢复们.current.get(c.id)}`])) }));
+        if (新.length) set卡们((cur) => [...cur.filter((c) => !新.some((n) => n.id === c.id)), ...新]);
+      })
+      .catch(() => {});
+    return () => { 作废 = true; };
+  }, [路径]);
+
   const 报 = useCallback((id: string, 况: 卡况) => {
+    // 恢复回来的回执整卡撤完回到「等你确认」：没有可写的东西了，直接收掉（不当成 × 记）
+    if (况.状态 === "idle" && 恢复们.current.has(id)) { 恢复们.current.delete(id); 收掉(id); return; }
     况们.current.set(id, 况.状态);
     set完们((cur) => { if (cur.has(id) === (况.状态 === "done")) return cur; const n = new Set(cur); if (况.状态 === "done") n.add(id); else n.delete(id); return n; });
     const 旧 = 计时们.current.get(id);
@@ -86,7 +136,8 @@ export default function ProfileSuggestHost() {
     <div className="profile-suggest-float" data-testid="profile-suggest-host" onKeyDown={(e) => { if (e.key === "Escape") 卡们.forEach((c) => 收掉(c.id)); }}>
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
-        <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}>×</button>
+        {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}
+        {完们.size === 0 && <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}>×</button>}
       </div>
       {卡们.map((c) => (
         <div key={c.id}>
@@ -97,6 +148,7 @@ export default function ProfileSuggestHost() {
           )}
           <ProposalCard
             proposal={c}
+            {...(恢复记号[c.id] ? { 记号: 恢复记号[c.id] } : {})}
             报={报}
             忽略时={() => { void import("@/app/(app)/projects/actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
           />

@@ -39,7 +39,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.i
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
-const { 忽略画像建议Action } = await import("@/app/(app)/projects/actions");
+const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
+const { 取恢复回执 } = await import("@/lib/project/profile-receipts");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;
@@ -268,6 +269,76 @@ describe("取建议、确认落库（真库）", () => {
       if (!r.ok) throw new Error("确认没成");
       expect((await 撤回画像卡(我(), r.撤销 as never)).ok).toBe(true);
       expect(await 撤回画像卡(我(), r.撤销 as never)).toMatchObject({ ok: false, error: "已经撤过了" });
+    });
+
+    describe("D2 刷新后恢复回执", () => {
+      const 两项 = () => 确认([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"] })]);
+      const 凭据 = async () => { const r = await 两项(); if (!r.ok || !r.撤销) throw new Error("确认没成"); return r; };
+
+      it("本人 24 小时内：恢复，每一项带旧文 / 新文，撤销凭据号和确认时一致，项态为空", async () => {
+        const r = await 凭据();
+        const 们 = await 取恢复回执(乙, 项目id);
+        expect(们).toHaveLength(1);
+        expect(们[0].号).toBe((r.撤销 as { 号: string }).号);
+        expect(们[0].画像项).toEqual(r.画像项);
+        expect(们[0].项态).toEqual({});
+        expect(们[0].卡).toMatchObject({ kind: "project_profile", projectId: 项目id });
+      });
+
+      it("只给本人：别人（同项目）拿不到，Action 也一样；别的项目拿不到", async () => {
+        await 凭据();
+        expect(await 取恢复回执(丙, 项目id)).toEqual([]);
+        mocks.当前人 = 丙;
+        expect(await 取恢复回执Action(项目id)).toEqual([]);
+        mocks.当前人 = 乙;
+        expect((await 取恢复回执Action(项目id)).length).toBe(1);
+        expect(await 取恢复回执(乙, "不存在的项目")).toEqual([]);
+      });
+
+      it("不限时间：几天前的也恢复；只恢复最近 3 条（新的在前）", async () => {
+        await 凭据();
+        const 原 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } });
+        for (let i = 1; i <= 3; i++) {
+          const d = JSON.parse(原.detail!); d.画像.号 = globalThis.crypto.randomUUID();
+          await prisma.auditLog.create({ data: { userId: 原.userId, userName: 原.userName, action: "ai_apply", entity: "Ai", entityId: "project_profile", summary: "x", detail: JSON.stringify(d), at: new Date(Date.now() - i * 48 * 3600_000) } });
+        }
+        const 们 = await 取恢复回执(乙, 项目id);
+        expect(们).toHaveLength(3);
+        expect(们[0].审计号).toBe(原.id);
+        expect(await 取恢复回执(乙, 项目id, 10)).toHaveLength(4);
+      });
+
+      it("每一项都又被改过（没有能退的）不恢复", async () => {
+        await 确认([条({})]);
+        await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+        expect(await 取恢复回执(乙, 项目id)).toEqual([]);
+      });
+
+      it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {
+        const r = await 凭据();
+        expect((await 撤回画像卡(我(), r.撤销 as never)).ok).toBe(true);
+        expect(await 取恢复回执(乙, 项目id)).toEqual([]);
+        mocks.推到 = ["需求确认"];
+        await 确认([条({})]);
+        expect(await 取恢复回执(乙, 项目id)).toEqual([]);
+      });
+
+      it("逐项退后：退过的项标已退、另一项仍可退；退完最后一项不再恢复", async () => {
+        const r = await 凭据();
+        await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
+        const 们 = await 取恢复回执(乙, 项目id);
+        expect(们).toHaveLength(1);
+        expect(们[0].项态).toEqual({ budgetLevel: "已退" });
+        await 撤回画像卡(我(), r.撤销 as never, ["priceSense"]);
+        expect(await 取恢复回执(乙, 项目id)).toEqual([]);
+      });
+
+      it("写入后又被人改过的项标改过（不能退），没改的仍可退", async () => {
+        await 凭据();
+        await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+        const 们 = await 取恢复回执(乙, 项目id);
+        expect(们[0].项态).toEqual({ budgetLevel: "改过" });
+      });
     });
 
     describe("E-535 撤销只限本人 / 留痕 / 逐项退", () => {

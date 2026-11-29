@@ -13,12 +13,12 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "d2-host", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/p';");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>window.__路径||'/p';");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});");
+  stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
@@ -70,7 +70,9 @@ it("确认后的补画像回执 12 秒后仍在，逐项退回 / 撤销还能点
     await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "已退回" }).waitFor();
     await page.clock.runFor(30_000);
     expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
-    await page.locator(".profile-suggest-close").click();
+    // 有回执时只留回执自己的 ×，头部不再摆第二个
+    expect(await page.locator(".profile-suggest-close").count()).toBe(0);
+    await page.locator(".profile-suggest-one-close").click();
     expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
   } finally { await page.close(); }
 });
@@ -124,12 +126,50 @@ it("焦点在浮层内按 Esc 收起整个浮层", async () => {
 it("390 宽下头部 × 和单张 × 点击区都不小于 44×44", async () => {
   const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 390);
   try {
+    const h = await page.locator(".profile-suggest-close").boundingBox();
+    expect(h!.width).toBeGreaterThanOrEqual(44);
+    expect(h!.height).toBeGreaterThanOrEqual(44);
     await page.locator(".prop-ok").click();
     await page.locator("[data-testid=prop-done-items]").waitFor();
-    for (const sel of [".profile-suggest-close", ".profile-suggest-one-close"]) {
-      const b = await page.locator(sel).boundingBox();
-      expect(b!.width).toBeGreaterThanOrEqual(44);
-      expect(b!.height).toBeGreaterThanOrEqual(44);
-    }
+    const b = await page.locator(".profile-suggest-one-close").boundingBox();
+    expect(b!.width).toBeGreaterThanOrEqual(44);
+    expect(b!.height).toBeGreaterThanOrEqual(44);
   } finally { await page.close(); }
+});
+
+const 恢复一条 = { 审计号: "a1", at: new Date().toISOString(), 号: "11111111-1111-1111-1111-111111111111", 卡, 画像项: 回执项, 项态: { priceSense: "已退" } };
+
+async function 开恢复(恢复: unknown[], 关掉: string[] = []) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.evaluate(([r, k]) => { Reflect.set(window, "__路径", "/projects/p1"); Reflect.set(window, "__恢复", r); localStorage.setItem("ent-profile-receipt-dismissed", JSON.stringify(k)); Reflect.set(window, "__撤回", (项们: string[]) => ({ ok: true, 退了: 项们, 没退: [], 全退: false })); }, [恢复, 关掉] as const);
+  await page.addScriptTag({ content: bundle });
+  return page;
+}
+
+it("刷新后恢复：项目页加载就摆回执，逐项「旧 → 新」、已退项置灰、其余项能退、有撤销和查看", async () => {
+  const page = await 开恢复([恢复一条]);
+  try {
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    expect(await page.evaluate(() => Reflect.get(window, "__取们"))).toEqual(["p1"]);
+    expect((await page.locator("[data-testid=prop-done-item-budgetLevel]").innerText())).toContain("预算能力：— → 预算充足");
+    expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button", { hasText: "退回" }).count()).toBe(1);
+    expect(await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-s", { hasText: "已退回" }).count()).toBe(1);
+    expect(await page.locator(".prop-done-acts button", { hasText: "撤销" }).count()).toBe(1);
+    expect(await page.locator(".prop-done-acts a", { hasText: "查看" }).count()).toBe(1);
+    // 单张 × 关掉：当场收、记进 localStorage
+    await page.locator("button[aria-label=收起这条回执]").click();
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem("ent-profile-receipt-dismissed"))).toContain("a1");
+  } finally { await page.close(); }
+});
+
+it("× 关过的回执（localStorage 里有审计号）刷新后不再恢复；非项目页不取", async () => {
+  const 关过 = await 开恢复([恢复一条], ["a1"]);
+  try {
+    await 关过.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 500)));
+    expect(await 关过.evaluate(() => Reflect.get(window, "__取们"))).toEqual(["p1"]);
+    expect(await 关过.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await 关过.close(); }
 });
