@@ -77,7 +77,7 @@ const ACTION_COLOR: Record<string, string> = {
 };
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
-export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; 导出?: boolean }) {
+export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: AuditRow[]; 导出?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
   const b = useBusiness();
   return (
     <>
@@ -86,7 +86,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                 showIcon
                 style={{ marginBottom: 14 }}
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
-                description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
+                description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
               <Table<AuditRow>
                 rowKey="id"

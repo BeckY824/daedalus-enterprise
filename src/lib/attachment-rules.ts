@@ -111,6 +111,9 @@ export function 是附件编号(id: unknown): id is string {
   return typeof id === "string" && /^[a-z0-9]{8,40}$/i.test(id);
 }
 
+/** 沟通附件上传人本人能删的分钟数（P-删-11；服务端判定见 lib/enterprise/follow-attach-del.ts） */
+export const 沟通附件本人删分钟 = 30;
+
 export type 附件 = {
   id: string;
   name: string;
@@ -121,6 +124,11 @@ export type 附件 = {
   createdAt: string;
   /** 文件在不在这台电脑上（团队版以后：行同步过来了、文件还没下载） */
   有文件: boolean;
+  /** 沟通附件（企业版）：我能不能删。"总" = 任何时候（系统管理员），"限时" = 上传人本人、到 删截止 为止（P-删-11）；不给 = 不能删 */
+  /** 沟通附件：谁传的（服务端算 可删 用，界面不用） */
+  传的人?: string | null;
+  可删?: "总" | "限时";
+  删截止?: string;
 };
 
 /**

@@ -12,6 +12,8 @@ import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
 import MembersTab, { type Row } from "./MembersTab";
 import PasswordTab from "./PasswordTab";
+import RequiredBlockTab from "./RequiredBlockTab";
+import type { 拦截记录行 } from "@/lib/enterprise/log-read";
 import AuditTab, { type AuditRow } from "./AuditTab";
 import AiSettingsTab, { type LlmView } from "./AiSettingsTab";
 import BusinessSettingsTab from "./BusinessSettingsTab";
@@ -50,6 +52,7 @@ const 说明表: Record<string, string> = {
   merges: "项目合并一单一行，对账、导出",
   enterprise: "飞书 / 钉钉 / Excel 导进来、同步、切换",
   audit: "每一次改动的记录",
+  blocks: "缺必填被拦下的记录，只看不导出",
   trash: "删了的 30 天内能恢复",
   project: "项目组员角色、成员的上级",
   org: "部门、角色、直属和虚线上级",
@@ -81,6 +84,7 @@ const 搜词表: Record<string, string[]> = {
   merges: ["合并", "撤回", "开票", "对账"],
   enterprise: ["飞书", "钉钉", "Excel", "同步"],
   audit: ["日志", "谁改了"],
+  blocks: ["必填", "拦截", "被拦"],
   trash: ["恢复", "删除"],
   quota: ["配额", "分配", "参与"],
   assign: ["暂停", "恢复", "参与", "自动分配", "配额"],
@@ -160,6 +164,8 @@ export default function SettingsView({
   导出记录 = null,
   合并台账 = null,
   只个人 = false,
+  销管看日志 = false,
+  拦截记录 = null,
   客户回收 = null,
   线索配额 = null,
   线索分配栏 = null,
@@ -204,6 +210,9 @@ export default function SettingsView({
   合并台账?: { 查: typeof 查合并台账; 导出: typeof 导出合并台账Action } | null;
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
+  /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
+  销管看日志?: boolean;
+  拦截记录?: 拦截记录行[] | null;
   /** 企业版项目模式多一栏「客户回收」（客户三态的开关、天数、占位词，C16）；null = 不摆 */
   客户回收?: 客户回收设置 | null;
   /** 登录身份（P-界面-46）：系统管理员 / 只读管理员 / 成员 */
@@ -263,7 +272,8 @@ export default function SettingsView({
     ...(回收站 ? [{ key: "trash", label: "回收站", children: <TrashTab /> }] : []),
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
-    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} /> },
+    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} /> },
+    ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     /*
       开关总览（设置开关 N1，11-23）：只给系统管理员（P-全局-02，isAdmin = 能进设置；只个人的人下面那行过滤掉，带 ?tab=switches 落回第一栏）。
       数据它自己读（switch-actions.ts，服务端再判一次）。放在数组最后：搜「节点推进」这类词时项目模式那张卡排在前面，分组看 分组表
@@ -277,7 +287,7 @@ export default function SettingsView({
       }} />
     ) }] : []),
   ]
-    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key))
+    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
     .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
@@ -292,7 +302,7 @@ export default function SettingsView({
         ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
         ["带团队", ["quota"]],
         ["线索分配", ["assign"]],
-        ["数据", ["trash"]],
+        ["数据", ["trash", "audit", "blocks"]],
         ["全公司规则", ["rules"]],
       ]
     : [

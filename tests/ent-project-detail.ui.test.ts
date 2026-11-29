@@ -2013,6 +2013,22 @@ it("U-项目-01/04：沟通默认摊开、卡点默认收起，点卡头最右�
   } finally { await page.close(); }
 });
 
+it("P-删-11（E-490 B）：沟通附件的删除钮按每个附件的 可删 出——系统管理员「总」、上传人本人未到截止「限时」出；到点、别人传的（没有 可删）、负责人都不出", async () => {
+  const 将来 = new Date(Date.now() + 20 * 60_000).toISOString();
+  const 过了 = new Date(Date.now() - 60_000).toISOString();
+  const 附 = (id: string, 补: object) => ({ id, name: `${id}.png`, mime: "image/png", size: 100, width: 10, height: 10, createdAt: "2026-10-05T00:00:00.000Z", 有文件: true, ...补 });
+  const 沟通 = [{ id: "f9", type: "PHONE", content: "沟通里的截图", occurredAt: "2026-10-05T00:00:00.000Z", who: "组员丙", node: "生产备货", code: "FUL0009", 提醒: null,
+    附件: [附("总", { 可删: "总" }), 附("本人", { 可删: "限时", 删截止: 将来 }), 附("到点", { 可删: "限时", 删截止: 过了 }), 附("别人", {})] }];
+  // 可删沟通（负责人 / 身为负责人的管理）开着也不该让别人传的附件出删除钮
+  const { page, errors } = await 覆盖(1280, { followUps: 沟通, 可删沟通: true });
+  try {
+    await page.getByTestId("follow-attachments").first().waitFor();
+    const 有删 = await page.getByRole("button", { name: /^删掉 / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    expect(有删.sort()).toEqual(["删掉 总.png", "删掉 本人.png"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("F-项目-18：项目附件合一块，最后一格收沟通上的附件、写明来自哪条沟通；点来源跳回那条沟通（收着就摊开）", async () => {
   const { page, errors } = await open(true, 1280);
   try {

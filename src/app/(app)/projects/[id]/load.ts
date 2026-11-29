@@ -23,6 +23,7 @@ import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通
 import { 沟通留痕们 } from "@/lib/enterprise/follow-edited";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 沟通附件们 } from "@/lib/attachments";
+import { 沟通附件删权of, 沟通附件删截止 } from "@/lib/enterprise/follow-attach-del";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
@@ -435,6 +436,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 给附件 = (c: string | null) => 企业 && 露 && !!c && (c === p.customerId || 看得到别的.has(c));
   const 带附件的 = new Set(p.followUps.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
   const 沟通附件 = 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
+  // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
+  const 给沟通附件删权 = (a: 附件): 附件 => {
+    const 权 = 沟通附件删权of(me, org, { userId: a.传的人 ?? null, createdAt: new Date(a.createdAt) });
+    if (!权.可删) return a;
+    return 权.依据 === "系统管理员" ? { ...a, 可删: "总" } : { ...a, 可删: "限时", 删截止: 沟通附件删截止({ createdAt: new Date(a.createdAt) }).toISOString() };
+  };
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
   const 回款们 = 企业 ? await 列回款(p.id) : null;
   // 企业版关联客户 / 联系人（P17）：同画像，公海里同事客户的项目没领之前不给
@@ -529,7 +536,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         return {
           id: f.followUp.id, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: f.followUp.content, occurredAt: f.followUp.occurredAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
-          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: 沟通附件.get(f.followUp.id) ?? [] } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
+          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: (沟通附件.get(f.followUp.id) ?? []).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
           ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 编?.nextAt ? dayjs(编.nextAt).format("YYYY-MM-DD") : null } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),

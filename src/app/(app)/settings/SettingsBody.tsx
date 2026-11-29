@@ -12,6 +12,8 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 导出必填拦截Action } from "./required-block-actions";
+import { 日志范围of } from "@/lib/enterprise/log-scope";
+import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
@@ -42,12 +44,6 @@ import type { 客户回收设置 } from "./RecycleTab";
  */
 export default async function SettingsBody() {
   const me = await requireUser();
-
-  // 操作日志只增不删，长期会很大，这里只取最近 200 条给人翻
-  const logs = await prisma.auditLog.findMany({
-    orderBy: { at: "desc" },
-    take: 200,
-  });
 
   /**
    * 机器那一栏：托管版里用这个账号登录过桌面端的机器。
@@ -93,6 +89,14 @@ export default async function SettingsBody() {
   const { 可看, 可改, 只读, 只个人 } = 范围;
   // 导入导出、导出记录、回收站这些栏的老判断（同 可看）
   const 可进 = 企业版() ? 能进设置(me, 权限org) : me.role === "ADMIN";
+  /*
+    操作日志、必填拦截记录（E-490 第 3 条、E-497 第 2 条）：系统管理员全部；企业版销售管理只看自己 + 下属，只看不导出（log-scope.ts）。
+    操作日志只增不删，长期会很大，这里只取最近 200 条给人翻；范围外的人不取数
+  */
+  const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
+  const 销管看日志 = 企业版() && 只个人 && !!日志范围;
+  const logs = await 读操作日志(日志范围);
+  const 拦截记录 = 销管看日志 ? await 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
   const 项目设置底 = business.projectMode && !只个人
@@ -282,7 +286,9 @@ export default async function SettingsBody() {
       business={business}
       aiUsage={aiUsage}
       机器={机器}
-      logs={(只个人 ? [] : logs).map(成日志行)}
+      logs={logs.map(成日志行)}
+      销管看日志={销管看日志}
+      拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}

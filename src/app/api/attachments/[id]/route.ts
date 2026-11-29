@@ -29,7 +29,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
   const 父 = await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
-  return { a, 叫法: 父.叫法 };
+  return { a, 叫法: 父.叫法, 删依据: 父.删依据 };
 }
 
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
@@ -91,6 +91,8 @@ export async function DELETE(_req: Request, ctx: 参数) {
   const r = await 取(id, "删");
   if ("错" in r) return NextResponse.json({ error: r.错 }, { status: r.状态 });
   await 删附件(prisma, r.a.id);
-  await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）`, detail: { 名字: r.a.name, 大小: r.a.size } });
+  // 沟通附件（P-删-11）：留痕写明谁传的、传了多久、凭什么能删（上传人本人 30 分钟内 / 系统管理员）
+  const 沟通 = r.删依据 ? { 上传人: r.a.userId, 上传于: r.a.createdAt.toISOString(), 传后分钟: Math.floor((Date.now() - r.a.createdAt.getTime()) / 60_000), 依据: r.删依据 } : {};
+  await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）${r.删依据 ? `，${r.删依据}删` : ""}`, detail: { 名字: r.a.name, 大小: r.a.size, ...沟通 } });
   return NextResponse.json({ ok: true });
 }

@@ -63,6 +63,28 @@ it("各身份看到的页签：系统管理员全有、按「我要做什么」�
   } finally { await b.page.close(); }
 });
 
+it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「必填拦截记录」两栏，只看不导出；别的成员没有这两栏", async () => {
+  const 日志 = [{ id: "l1", at: "2026-11-28T09:00:00.000Z", userName: "下属甲", action: "update", entity: "Project", summary: "改了项目甲", detail: null }];
+  const 拦 = [{ id: "b1", at: "2026-11-28T09:30:00.000Z", 操作人: "下属甲", 项目: "项目甲", 节点: "线索·潜客培育", 拦法: "节点必填", 缺: "预算、决策人", 入口: "完成节点" }];
+  const { page, errors } = await 开页(browser, 页包, props("成员", { 销管看日志: true, logs: 日志, 拦截记录: 拦 }), 1366, "?tab=audit");
+  try {
+    await page.getByText("改了项目甲").waitFor();
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "操作日志", "必填拦截记录", "全公司规则"]);
+    await page.getByText("只显示你和你的下属的操作", { exact: false }).waitFor();
+    await page.getByRole("tab", { name: /必填拦截记录/ }).click();
+    await page.getByText("预算、决策人").waitFor();
+    expect(await page.getByRole("button", { name: /导出/ }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const b = await 开页(browser, 页包, props("成员"));
+  try {
+    await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
+    const 有 = await 页签们(b.page);
+    expect(有).not.toContain("操作日志");
+    expect(有).not.toContain("必填拦截记录");
+  } finally { await b.page.close(); }
+});
+
 it("市场管理的「我能做什么」：查重撞上公海客户时领取是能、删客户是不能", async () => {
   const { page } = await 开页(browser, 页包, props("成员", { 我的角色: ["marketing_mgr"] }), 1366, "?tab=perm");
   try {

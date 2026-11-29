@@ -68,14 +68,16 @@ describe("页面", () => {
     expect(body).toContain("只读={只读}");
     expect(body).toContain("const 项目设置底 = business.projectMode && !只个人");
     expect(body).toMatch(/const 组织架构: 组织架构 \| null = org && 开关 && 字段权限 && 改权限 && !只个人/);
-    expect(body).toContain("logs={(只个人 ? [] : logs)");
+    // 操作日志按范围取（E-490 B，log-scope.ts）：系统管理员全部、销售管理自己 + 下属、别人空；不再先全取再按只个人清空
+    expect(body).toContain("const logs = await 读操作日志(日志范围);");
+    expect(body).toContain("logs={logs.map(成日志行)}");
     expect(body).toContain("users={(只个人 ? [] : users)");
     expect(body).toContain("只个人={只个人}");
   });
 
   it("只个人时目录只留个人资料、登录与密码、快捷键、外观、我能做什么、线索配额（PR10b ③）、线索分配（市场管理才有，11-21）、全公司规则（PR9）、回收站", async () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
-    expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key))');
+    expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 没带 ?tab= 时默认 members 不在目录里，落到第一栏（个人资料）
     expect(view).toContain("const 当前 = 目录.some((x) => x.key === tab) ? tab : 目录[0].key;");
   });

@@ -10,11 +10,15 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
-import { 能改这条沟通, 能删沟通, 不能删沟通话 } from "@/lib/enterprise/follow-perm";
+import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";
+import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
 import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
+
+/** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */
+type 删的附件 = { userId: string | null; createdAt: Date };
 
 /**
  * ?opportunityId= / ?leadId= / ?contactId= / ?projectId= / ?followUpId=，多选一（沟通记录的截图、录音 10-31 F-跟进-07）。
@@ -36,15 +40,15 @@ export function 读归属(q: URLSearchParams): 归属 | null {
  * 项目（企业版、项目模式开着）不走客户那条：看 = 看得到项目且露客户（公海里同事客户的项目，客户信息都不给，附件也不给）；
  * 改 = 能管项目（负责人、老板、主管），和编辑项目一个口径。
  * 沟通记录（企业版、项目模式开着，只认挂在项目上的沟通）：看 = 看得到那个项目；传 = 能改这条沟通的（身为负责人的管理）或记这条的本人（还能在这个在推项目上记沟通，含已进组的组员）；
- * 删 = 系统管理员或身为负责人的管理（V3.5.1、M-权限-09 原口径 11-09，附件跟着沟通同一个口径）。
+ * 删 = 上传人本人 30 分钟内、系统管理员（P-删-11，11-28 E-490 第 6 条；原来跟沟通一个口径、身为负责人的管理也能删，现在不行）。
  * 返回给日志用的一句「商机「xx」」，不行就回一句人话
  */
-export async function 认父记录(挂在: 归属, 要改: boolean | "删"): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
+export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附件?: 删的附件): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
   let 客户: string | null;
   let 叫法: string;
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
-  if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改);
+  if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
   if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
   if ("opportunityId" in 挂在) return { 错: "这个商机已经不在了，刷新看看", 状态: 404 };
@@ -128,7 +132,7 @@ async function 认项目看(projectId: string, 可见: (ids: string[]) => Promis
  * 企业版组员（F-054 对齐，11-25）：已进组（JOINED）的组员能在在推项目上记沟通（能往项目记沟通），给自己记的那条传截图 / 录音也放行；
  * 别人记的、项目结束了、退了组的照旧不行；删不跟着放宽（M-权限-09）
  */
-async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
+async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
   if (!企业版() || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放沟通记录附件", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
@@ -153,7 +157,11 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
   if ("错" in 看) return 看;
   const 叫法 = `${看.叫法}的沟通记录`;
   if (!要改) return { 叫法 };
-  if (要改 === "删") return (await 能删沟通(我, { customerId: f.customerId, id: f.id })) ? { 叫法 } : { 错: 不能删沟通话, 状态: 403 };
+  if (要改 === "删") {
+    // P-删-11：上传人本人 30 分钟内、系统管理员；超时、别人（含负责人、身为负责人的管理）都不行。没带附件（拿不到上传人）只剩系统管理员
+    const 权 = 沟通附件删权of(我, await 权限组织(), 附件 ?? { userId: null, createdAt: new Date(0) });
+    return 权.可删 ? { 叫法, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
+  }
   if (await 能改这条沟通(我, { customerId: f.customerId, id: f.id })) return { 叫法 };
   if (f.ownerId !== 我.id) return { 错: "只有负责人或记这条沟通的人能传附件", 状态: 403 };
   const p = await prisma.project.findFirst({ where: { id: 挂.projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true } });
@@ -176,16 +184,16 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
  * 联系人被删了、线索还在，线索页上照样能看能删
  */
 export async function 认附件父记录(
-  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null },
+  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date },
   要改: boolean | "删",
-): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
+): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
   // 项目附件只挂项目这一列（P11），沟通记录附件只挂沟通记录这一列（F-跟进-07）
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]
     : [...(a.contactId ? [{ contactId: a.contactId }] : []), ...(a.leadId ? [{ leadId: a.leadId }] : [])];
   if (!候选.length) return { 错: "找不到这个附件", 状态: 404 };
   let 先错: { 错: string; 状态: number } | null = null;
   for (const 挂在 of 候选) {
-    const r = await 认父记录(挂在, 要改);
+    const r = await 认父记录(挂在, 要改, a.createdAt ? { userId: a.userId ?? null, createdAt: a.createdAt } : undefined);
     if (!("错" in r)) return r;
     先错 ??= r;
   }

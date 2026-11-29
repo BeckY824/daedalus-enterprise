@@ -216,11 +216,11 @@ export async function 客户附件个数(db: PrismaClient, customerIds: string[]
 export async function 沟通附件们(db: PrismaClient, followUpIds: string[], 目录 = 附件目录()): Promise<Map<string, 附件[]>> {
   const 结果 = new Map<string, 附件[]>();
   for (let i = 0; i < followUpIds.length; i += 500) {
-    const 行们 = await db.attachment.findMany({ where: { followUpId: { in: followUpIds.slice(i, i + 500) } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true } });
+    const 行们 = await db.attachment.findMany({ where: { followUpId: { in: followUpIds.slice(i, i + 500) } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true, userId: true } });
     for (const r of 行们) {
       if (!r.followUpId) continue;
       const 们 = 结果.get(r.followUpId) ?? [];
-      们.push(给界面(r, 目录));
+      们.push({ ...给界面(r, 目录), 传的人: r.userId });
       结果.set(r.followUpId, 们);
     }
   }
