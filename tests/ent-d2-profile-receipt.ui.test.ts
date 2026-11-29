@@ -116,8 +116,8 @@ it("这一项写入后又改过：标「不能退」、没有退回按钮；其�
 });
 
 it("撤不掉③在回执里：第一行「写入后又改过，不能退」，第二行灰字写谁几点改成了什么，「项目画像」是带 ?project= 的链接", async () => {
-  const 句 = "张三 11-29 14:05 改成了「预算不足」。要改请在项目画像里直接改这一项";
-  const { page } = await 渲染并确认(390, `return {ok:false,error:'预算能力：这一项写入后又改过，不能退。${句}',原因:'改过',说明:{budgetLevel:'${句}'}}`);
+  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项";
+  const { page } = await 渲染并确认(390, `return {ok:false,error:'预算能力：这一项写入后又改过，不能退',原因:'改过',说明:{budgetLevel:'${句}'}}`);
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
     const 行 = page.locator("[data-testid=prof-undo-hint-budgetLevel]");

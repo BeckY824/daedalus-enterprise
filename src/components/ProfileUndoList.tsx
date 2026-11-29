@@ -33,6 +33,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
   const [错, set错] = useState("");
   /** 刚点出来的「又改过」的下一步（键 → 一句）：撤销接口回的，盖在服务端随页带来的上面 */
   const [新说明, set新说明] = useState<Record<string, string>>({});
+  const 不链画像 = 指引?.可看 === false;
   const 还能退 = 能撤 && 画像项.some((x) => !态[x.键]);
 
   async function 撤(项们?: string[]) {
@@ -42,6 +43,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
       const r = await 撤回(projectId, 号, 项们);
       if (!r.ok) {
         if (项们?.length === 1 && r.原因) set态((c) => ({ ...c, [项们[0]]: r.原因 === "已退" ? "已退" : "改过" }));
+        else if (r.原因 === "改过" && r.说明) set态((c) => ({ ...c, ...Object.fromEntries(Object.keys(r.说明!).map((k) => [k, "改过" as const])) }));
         if (r.说明) set新说明((c) => ({ ...c, ...r.说明 }));
         set错(r.error);
         return;
@@ -73,7 +75,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
                 : s === "改过" ? (
                   <>
                     <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
-                    {(新说明[it.键] ?? 指引?.改过[it.键]) && <ProfileUndoHint 话={(新说明[it.键] ?? 指引?.改过[it.键])!} projectId={projectId} 客户={客户} testid={`prof-undo-hint-${it.键}`} />}
+                    {(新说明[it.键] ?? 指引?.改过[it.键]) && <ProfileUndoHint 话={(新说明[it.键] ?? 指引?.改过[it.键])!} projectId={projectId} 客户={客户} 不链画像={不链画像} testid={`prof-undo-hint-${it.键}`} />}
                   </>
                 )
                 : 能撤 ? <button type="button" className="cli-link prop-done-item-b" onClick={() => void 撤([it.键])} disabled={忙} aria-label={`退回${it.名}`}>退回</button>
@@ -85,13 +87,13 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
       {指引?.项目 && 画像项.some((x) => !态[x.键]) && (
         <>
           <span className="muted" data-testid="prof-undo-pool">{指引.项目.状态}</span>
-          <ProfileUndoHint 话={指引.项目.下一步} projectId={projectId} 客户={客户} testid="prof-undo-hint-project" />
+          <ProfileUndoHint 话={指引.项目.下一步} projectId={projectId} 客户={客户} 不链画像={不链画像} testid="prof-undo-hint-project" />
         </>
       )}
       {指引?.推进 && (
         <>
           <span className="muted" data-testid="prof-undo-push">{推进状态话}</span>
-          <ProfileUndoHint 话={指引.推进} projectId={projectId} 客户={客户} testid="prof-undo-hint-push" />
+          <ProfileUndoHint 话={指引.推进} projectId={projectId} 客户={客户} 不链画像={不链画像} testid="prof-undo-hint-push" />
         </>
       )}
       {还能退 && <button type="button" className="cli-link prof-undo-all" onClick={() => void 撤()} disabled={忙}>{忙 ? "撤销中…" : "整次撤销"}</button>}

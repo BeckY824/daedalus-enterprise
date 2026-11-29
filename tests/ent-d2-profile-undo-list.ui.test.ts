@@ -113,7 +113,7 @@ it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像�
 });
 
 it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各从哪改", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目页节点卡「更多」里改回进程（项目负责人或系统管理员能改，只能退到同一阶段内）";
+  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
   try {
     await page.locator("[data-testid=prof-undo-push]", { hasText: "这次写入已自动推进了节点，整次不能撤" }).waitFor();
@@ -122,17 +122,43 @@ it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各�
 });
 
 it("撤不掉③：某一项又被改过，第一行照旧「写入后又改过，不能退」，第二行写谁几点改成了什么；点退回被拒也出这句", async () => {
-  const 句 = "张三 11-29 14:05 改成了「预算不足」。要改请在项目画像里直接改这一项";
+  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项";
   const page = await 开(true, { budgetLevel: "改过" }, undefined, { 改过: { budgetLevel: 句 } });
   try {
     const 项 = page.locator("[data-testid=prop-done-item-budgetLevel]");
     await 项.locator(".prop-done-item-s", { hasText: "写入后又改过，不能退" }).waitFor();
     expect(await 项.locator("[data-testid=prof-undo-hint-budgetLevel]").innerText()).toBe(句);
   } finally { await page.close(); }
-  const 二 = await 开(true, {}, "return {ok:false,error:'价格感知：这一项写入后又改过，不能退。现在是「闻价止步」。要改请在项目画像里直接改这一项',原因:'改过',说明:{priceSense:'现在是「闻价止步」。要改请在项目画像里直接改这一项'}}");
+  const 二 = await 开(true, {}, "return {ok:false,error:'价格感知：这一项写入后又改过，不能退',原因:'改过',说明:{priceSense:'现在是「闻价止步」。要改请在项目画像里直接改这一项'}}");
   try {
     await 二.locator("[data-testid=prop-done-item-priceSense] button", { hasText: "退回" }).click();
-    await 二.locator("[role=alert]", { hasText: "价格感知：这一项写入后又改过，不能退。现在是「闻价止步」" }).waitFor();
+    const 警 = 二.locator("[role=alert]", { hasText: "价格感知：这一项写入后又改过，不能退" });
+    await 警.waitFor();
+    // 下一步只在该项下面灰字显示一次，错误句里不重复
+    expect(await 警.innerText()).toBe("价格感知：这一项写入后又改过，不能退");
+    expect(await 二.getByText("现在是「闻价止步」", { exact: false }).count()).toBe(1);
     expect(await 二.locator("[data-testid=prof-undo-hint-priceSense]").innerText()).toBe("现在是「闻价止步」。要改请在项目画像里直接改这一项");
   } finally { await 二.close(); }
+});
+
+it("撤不掉②里的「项目看板」是链接（/projects），「项目画像」带 ?project=；两个链接各一个", async () => {
+  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
+  const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
+  try {
+    const 行 = page.locator("[data-testid=prof-undo-hint-push]");
+    await 行.waitFor();
+    expect(await 行.locator("a").count()).toBe(2);
+    expect(await 行.locator("a", { hasText: "项目看板" }).getAttribute("href")).toBe("/projects");
+    expect(await 行.locator("a", { hasText: "项目画像" }).getAttribute("href")).toBe("/customers/c1?project=p1");
+  } finally { await page.close(); }
+});
+
+it("看者打不开项目（指引.可看 = false）：「项目画像」留纯文字不做链接，句子照出", async () => {
+  const 句 = "写入后又被改过，请找 李四 在项目画像里改";
+  const page = await 开(false, { budgetLevel: "改过" }, undefined, { 改过: { budgetLevel: 句 }, 可看: false });
+  try {
+    const 行 = page.locator("[data-testid=prof-undo-hint-budgetLevel]");
+    expect(await 行.innerText()).toBe(句);
+    expect(await 行.locator("a").count()).toBe(0);
+  } finally { await page.close(); }
 });

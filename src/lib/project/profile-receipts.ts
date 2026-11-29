@@ -9,10 +9,11 @@ import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
 import { 能管项目 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 没设业务角色, 能领公海, 只读角色, 能进设置 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人 } from "./pool-owner";
 import { 项目管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
+import { 原负责人挡着 } from "./pool-owner";
 import { dayjs } from "@/lib/utils";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 
@@ -71,7 +72,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     orderBy: { at: "desc" }, take: Math.min(筛?.条数 ?? 30, 记录最多条数), select: { id: true, at: true, detail: true, userId: true, userName: true },
   });
   if (!行们.length) return [];
-  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
+  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { ...权限项目选, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!项目) return [];
   const 现 = 读现值(项目 as unknown as Record<string, unknown>);
   // 这个项目上的撤回留痕：号 → 退过的键
@@ -92,18 +93,25 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   // 「又改过」的指引要查：谁、什么时候改的（画像编辑的操作日志只记改了哪几项，现值取库里此刻的）
   const org = await 权限组织();
   const 能管 = !!看 && 能管项目(看, 项目, org);
-  const 负责人名 = 项目.ownerId && !项目.pooledAt ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
-  const 改动们 = await prisma.auditLog.findMany({
+  const 在公海 = !!项目.pooledAt;
+  // 自己负责 = 仍是这个项目的负责人、只是角色变了没有编辑权：不写「已转给 <自己>」
+  const 自己负责 = !!看 && !在公海 && 项目.ownerId === 看.id;
+  const 负责人名 = 项目.ownerId && !在公海 && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
+  // 看者打不开这个项目（没权限 / 放回公海后原负责人看不到）：不下发改过的人和现值
+  const 能看 = 能管 || (!!看 && 能看项目(看, 带已加入(项目), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
+  // 编辑留痕只在真有「改过」项时才查（先把各行各项的去向算完，见下）
+  let 改动们: { at: Date; userName: string | null; summary: string }[] | null = null;
+  const 取改动们 = async () => 改动们 ??= await prisma.auditLog.findMany({
     where: { action: "update", entity: "Project", entityId: projectId, summary: { contains: "：改了" } },
     orderBy: { at: "desc" }, take: 200, select: { at: true, userName: true, summary: true },
   });
   const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set<string>() }; } });
-  const 谁改的 = (键: string, 之后: Date, 本行: string): { 谁?: string; 时?: string } => {
+  const 谁改的 = async (键: string, 之后: Date, 本行: string): Promise<{ 谁?: string; 时?: string }> => {
     const 名 = 项名(键);
-    const 手改 = 改动们.find((x) => x.at > 之后 && x.summary.split("：改了")[1]?.split("、").includes(名));
+    const 手改 = (await 取改动们()).find((x) => x.at > 之后 && x.summary.split("：改了")[1]?.split("、").includes(名));
     const 再补 = 各次写入键.find((x) => x.id !== 本行 && x.at > 之后 && x.键们.has(键));
     const 取 = 手改 && 再补 ? (手改.at >= 再补.at ? { at: 手改.at, 谁: 手改.userName ?? "" } : { at: 再补.at, 谁: 再补.谁 }) : 手改 ? { at: 手改.at, 谁: 手改.userName ?? "" } : 再补 ? { at: 再补.at, 谁: 再补.谁 } : null;
-    return 取 ? { ...(取.谁 ? { 谁: 取.谁 } : {}), 时: dayjs(取.at).format("MM-DD HH:mm") } : {};
+    return 取?.谁 ? { 谁: 取.谁, 时: dayjs(取.at).format("MM-DD HH:mm") } : {};
   };
   let 领情况: { 能领: boolean; 自己放的: boolean } | null = null;
   const 取领情况 = async () => {
@@ -129,13 +137,16 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
       else if (同值(v, w.旧)) 项态[w.键] = "回原值";
       else if (!同值(v, w.新)) 项态[w.键] = "改过";
     }
-    const 指引: 撤销指引 = { 改过: {} };
+    const 指引: 撤销指引 = { 改过: {}, ...(能看 ? {} : { 可看: false }) };
     const 还能退 = 画.可撤 !== false && 写入.some((w) => !项态[w.键]);
-    if (还能退 && 看 && 行.userId === 看.id && !能管) 指引.项目 = 项目管不了话({ 负责人名, 在公海: !!项目.pooledAt, ...(await 取领情况()) });
-    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 负责人名, 在公海: !!项目.pooledAt });
+    if (还能退 && 看 && 行.userId === 看.id && !能管) 指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, ...(await 取领情况()) });
+    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
     for (const w of 写入) {
       if (项态[w.键] !== "改过") continue;
-      指引.改过[w.键] = 改过下一步({ ...谁改的(w.键, 行.at, 行.id), 现值: (现[w.键 as keyof typeof 现] ?? []).join("、"), 能管, 负责人名, 在公海: !!项目.pooledAt });
+      指引.改过[w.键] = 改过下一步({
+        ...(能看 ? await 谁改的(w.键, 行.at, 行.id) : {}), ...(能看 ? { 现值: (现[w.键 as keyof typeof 现] ?? []).join("、") } : { 现值: "" }),
+        能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }),
+      });
     }
     出.push({
       指引,
@@ -166,7 +177,8 @@ export async function 取恢复回执(me: { id: string }, projectId: string, 上
  * 操作记录里那条 ai_apply：确认写入的本人拿到每一项的去向和撤销入口；系统管理员（操作日志只给他）拿到同一份记录，
  * 只用来看每一项的去向和「下一步」（本人 = false，不出退回按钮）；别人返回 null
  */
-export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审计号: string): Promise<(补画像记录 & { 本人: boolean }) | null> {
+export type 补画像撤销态 = 补画像记录 & { 本人: boolean };
+export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审计号: string): Promise<补画像撤销态 | null> {
   const 行 = await prisma.auditLog.findFirst({ where: { id: 审计号, action: "ai_apply", entity: "Ai", entityId: "project_profile" }, select: { userId: true, detail: true } });
   if (!行) return null;
   const 本人 = 行.userId === me.id;
@@ -191,10 +203,11 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   if (!项) return null;
   const org = await 权限组织();
   const 在公海 = !!项.pooledAt;
-  const 负责人名 = !在公海 && 项.ownerId ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
+  const 自己负责 = !在公海 && 项.ownerId === me.id;
+  const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
-  return { 能管: 能管项目(me, 项, org), 在公海, 负责人名, 自己放的, 能领 };
+  return { 能管: 能管项目(me, 项, org), 在公海, 负责人名, 自己负责, 自己放的, 能领 };
 }
 
 /** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */
