@@ -82,7 +82,8 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     ? await Promise.all([公海客户线们(prisma, 客户们.map((c) => c.id)), 公海项目线们(prisma, 能开项目.filter((p) => p.pooledAt).map((p) => p.id))])
     : [new Map<string, string>(), new Map<string, string>()];
   // 联系人组：所属客户在别线公海 / 判不出 / 没设线的人看的公海里，只给所属客户名，不给职务和打码号码（和「别线只给名字」一致，E-494 r2）
-  const 联系人只名字 = 看线 ? await 公海只给名字的客户(me, 组织, 联系人们.map((c) => c.customerId)) : new Set<string>();
+  // r5：勾两线的人（限 null、不是系统管理员）也要走：判不出线的公海客户谁都不能领，联系人只给名字（同首页 AI 的 公海只给名字的客户）
+  const 联系人只名字 = !范.放行 && !范.管 ? await 公海只给名字的客户(me, 组织, 联系人们.map((c) => c.customerId)) : new Set<string>();
   const 别 = (l: string | undefined) => l !== undefined && !行可见(范, l as never);
   const 别线话 = 范.无权 ? `公海 · ${没设线看公海话}` : "公海 · 别的业务线（只能看）";
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;

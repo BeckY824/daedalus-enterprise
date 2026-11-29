@@ -38,6 +38,7 @@ import { 项目现在 } from "@/app/(app)/overview/project-stats";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 公海看领范围 } from "@/lib/enterprise/pool-line";
+import { 带走并记下 } from "@/lib/carry-over-db";
 import { 公海项目线们 } from "@/lib/enterprise/pool-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -977,6 +978,137 @@ describe("E-494 r3 审查必改（r3-r4）", () => {
       expect(r.ok).toBe(true);
       expect((await prisma.project.findUnique({ where: { id: 外.id } }))?.pooledAt).not.toBeNull();
       expect((await prisma.customer.findUnique({ where: { id: c.id } }))?.salesOwnerId).toBe(内贸销售.id);
+    });
+  });
+});
+
+describe("E-494 r4 审查必改（r5）", () => {
+  const 项目 = (客户id: string, 名: string, o: { 国?: string | null; 池?: boolean; 创建?: string } = {}) =>
+    prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: "", creatorId: 内贸销售.id, pooledAt: o.池 === false ? null : new Date(), phase: "线索", addrCountry: o.国 ?? null } });
+  const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
+    以(me, () => TOOLS.find((t) => t.name === 工具)!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [], 页面: "公海" } as never));
+  const 勾两线 = async (u: 人) => { await prisma.entMember.update({ where: { userId: u.id }, data: { poolBoth: true } }); 忘掉企业版范围(); 忘掉公海线缓存(); };
+  const 仍在公海 = async (id: string) => (await prisma.project.findUnique({ where: { id } }))?.pooledAt != null;
+  /** 客户不在客户公海、负责人 = 负责人id，名下三个线索公海项目：内贸 / 外贸 / 判不出 */
+  const 非公海客户带三项目 = async (负责人id: string) => {
+    序号 += 1;
+    const c = await prisma.customer.create({ data: { name: `R5客${序号}`, phone: `010${String(序号).padStart(8, "0")}`, salesOwnerId: 负责人id } });
+    const 内 = await 项目(c.id, "R5内项目", { 国: "中国" });
+    const 外 = await 项目(c.id, "R5外项目", { 国: "美国" });
+    const 无 = await 项目(c.id, "R5未定项目", { 国: null });
+    return { c, 内, 外, 无 };
+  };
+
+  it("必改 2：客户不在客户公海，管理 / 批量转负责人给内贸销售：名下公海项目只带本线，别线、判不出的留公海", async () => {
+    const { c, 内, 外, 无 } = await 非公海客户带三项目(内贸销管.id);
+    await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 内贸销售.id } });
+    await 以(内贸销管, () => 带走并记下([{ customerId: c.id, 旧: 内贸销管.id }], 内贸销售.id, 内贸销管.id, "assign"));
+    expect(await 仍在公海(内.id)).toBe(false);
+    expect((await prisma.project.findUnique({ where: { id: 内.id } }))?.ownerId).toBe(内贸销售.id);
+    expect(await 仍在公海(外.id)).toBe(true);
+    expect(await 仍在公海(无.id)).toBe(true);
+  });
+  it("必改 2：市场成员手里的客户转给内贸销售（市场转客户）：同样只带本线公海项目", async () => {
+    const 市 = await 造人("mk2", "渠运二", "SALES", "channel_ops", null);
+    const { c, 内, 外, 无 } = await 非公海客户带三项目(市.id);
+    await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 内贸销售.id } });
+    await 以(内贸销管, () => 带走并记下([{ customerId: c.id, 旧: 市.id }], 内贸销售.id, 内贸销管.id, "assign"));
+    expect(await 仍在公海(内.id)).toBe(false);
+    expect(await 仍在公海(外.id)).toBe(true);
+    expect(await 仍在公海(无.id)).toBe(true);
+  });
+
+  it("必改 3：勾了两线都看的人全局搜判不出线的公海客户的联系人：只给所属客户名；本线客户的联系人照给", async () => {
+    const 无 = await 公海客户({});
+    const 内 = await 公海客户({ 国: "中国", 省: "浙江省" });
+    await prisma.contact.create({ data: { customerId: 无.id, name: "判不出联系人阿", position: "未定总监", phone: "02012345678" } });
+    await prisma.contact.create({ data: { customerId: 内.id, name: "内线联系人阿", position: "内线总监", phone: "13987654321" } });
+    await 勾两线(没线销售);
+    const 找 = async (u: 人) => (await 以(u, () => 全局搜索("联系人阿"))).联系人;
+    const a = await 找(没线销售);
+    expect(a.find((x) => x.name === "判不出联系人阿")?.附注).toBe(无.name);
+    expect(a.find((x) => x.name === "内线联系人阿")?.附注).toContain("内线总监");
+    expect((await 找(系统管理员)).find((x) => x.name === "判不出联系人阿")?.附注).toContain("未定总监");
+  });
+
+  describe("必改 4：首页 AI 带条件 / 分组 / 只计数，以及挂在项目下的表", () => {
+    it("分组、只计数、按条件：别线 / 判不出的公海项目不进分组值、条数、条件命中；系统管理员照常", async () => {
+      const c1 = await 公海客户({ 国: "美国" }); const c2 = await 公海客户({ 国: "中国", 省: "浙江省" }); const c3 = await 公海客户({});
+      const 外 = await 项目(c1.id, "R5外甲", { 国: "美国" });
+      const 内 = await 项目(c2.id, "R5内乙", { 国: "中国" });
+      const 无 = await 项目(c3.id, "R5未丙", { 国: null });
+      await prisma.project.update({ where: { id: 外.id }, data: { node: "别线节点XYZ", amount: 98765 } });
+      await prisma.project.update({ where: { id: 无.id }, data: { node: "未定节点QQQ", amount: 55555 } });
+      await prisma.project.update({ where: { id: 内.id }, data: { node: "本线节点OK", amount: 11111 } });
+      const 文 = async (args: Record<string, unknown>, u: 人) => JSON.stringify((await 跑("query_records", { 表: "项目", ...args }, u)).data);
+      const 组 = await 文({ 分组: "金额" }, 内贸销售);
+      expect(组).not.toContain("98765");
+      expect(组).not.toContain("55555");
+      expect(组).toContain("11111");
+      expect(await 文({ 分组: "金额" }, 系统管理员)).toContain("98765");
+      const 数 = JSON.parse(await 文({ 只计数: true }, 内贸销售));
+      expect(数.总数).toBe(1);
+      expect(JSON.parse(await 文({ 只计数: true }, 系统管理员)).总数).toBe(3);
+      // 按金额条件查：别线那条不命中（不能用条件确认别线项目的内容）
+      const 条 = JSON.parse(await 文({ 条件: [{ 字段: "金额", 运算: "等于", 值: 98765 }] }, 内贸销售));
+      expect(条.总数).toBe(0);
+      expect(JSON.parse(await 文({ 条件: [{ 字段: "金额", 运算: "等于", 值: 98765 }] }, 系统管理员)).总数).toBe(1);
+    });
+    it("联系人按电话条件查：别线公海客户的联系人不命中（不确认号码属于谁）；本线命中", async () => {
+      const 外 = await 公海客户({ 国: "美国" });
+      const 内 = await 公海客户({ 国: "中国", 省: "浙江省" });
+      await prisma.contact.create({ data: { customerId: 外.id, name: "外联系人甲", phone: "13911112222" } });
+      await prisma.contact.create({ data: { customerId: 内.id, name: "内联系人乙", phone: "13933334444" } });
+      const 文 = async (号: string, u: 人) => JSON.stringify((await 跑("query_records", { 表: "联系人", 条件: [{ 字段: "电话", 运算: "包含", 值: 号 }] }, u)).data);
+      expect(await 文("13911112222", 内贸销售)).not.toContain(外.name);
+      expect(JSON.parse(await 文("13911112222", 内贸销售)).总数).toBe(0);
+      expect(JSON.parse(await 文("13933334444", 内贸销售)).总数).toBe(1);
+      expect(JSON.parse(await 文("13911112222", 系统管理员)).总数).toBe(1);
+    });
+    it("节点记录：别线 / 判不出的公海项目的节点记录只给所属项目名；本线照给；带条件时别线的不命中", async () => {
+      const 外c = await 公海客户({ 国: "美国" }); const 内c = await 公海客户({ 国: "中国", 省: "浙江省" }); const 无c = await 公海客户({});
+      const 外 = await 项目(外c.id, "R5外节点", { 国: "美国" });
+      const 内 = await 项目(内c.id, "R5内节点", { 国: "中国" });
+      const 无 = await 项目(无c.id, "R5未节点", { 国: null });
+      for (const [p, r] of [[外, "别线原因ABC"], [内, "本线原因DEF"], [无, "未定原因GHI"]] as const) await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 内贸销售.id, kind: "pool-release", reason: r, toPhase: "线索", toNode: "潜客培育" } });
+      const 文 = async (args: Record<string, unknown>, u: 人) => JSON.stringify((await 跑("query_records", { 表: "节点记录", ...args }, u)).data);
+      const a = await 文({}, 内贸销售);
+      expect(a).not.toContain("别线原因ABC");
+      expect(a).not.toContain("未定原因GHI");
+      expect(a).toContain("本线原因DEF");
+      expect(a).toContain("R5外节点");
+      const 管 = await 文({}, 系统管理员);
+      expect(管).toContain("别线原因ABC");
+      const 条 = JSON.parse(await 文({ 条件: [{ 字段: "原因", 运算: "包含", 值: "别线原因" }] }, 内贸销售));
+      expect(条.总数).toBe(0);
+    });
+  });
+
+  describe("必改 5：市场转客户随客户带走的本线公海项目算进持有数", () => {
+    it("接手人已持有 2 个、上限 3：市场客户名下有 2 个本线公海项目，领其中 1 个（连同另 1 个本线共 2 个新进）被拦；只有别线的不拦", async () => {
+      await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 3 } });
+      await setSetting(规则.线索分配.key, true);
+      invalidateSettingsCache();
+      for (const i of [1, 2]) {
+        const 他 = await 公海客户({ 国: "中国" });
+        await prisma.customerPool.deleteMany({ where: { customerId: 他.id } });
+        await prisma.customer.update({ where: { id: 他.id }, data: { salesOwnerId: 内贸销售.id } });
+        await prisma.project.create({ data: { name: `已持有${i}`, customerId: 他.id, ownerId: 内贸销售.id, creatorId: 内贸销售.id, phase: "线索" } });
+      }
+      const 市 = await 造人("mk3", "渠运三", "SALES", "channel_ops", null);
+      const { c, 内, 外 } = await 非公海客户带三项目(市.id);
+      const 内2 = await 项目(c.id, "R5内项目二", { 国: "中国" });
+      const r = await 以(内贸销管, () => 分配线索({ projectId: 内.id, toUserId: 内贸销售.id }));
+      expect(JSON.stringify(r)).toContain("上限");
+      expect(await 仍在公海(内.id)).toBe(true);
+      expect(await 仍在公海(内2.id)).toBe(true);
+      // 只剩别线的：本线只有手上这一个，2 + 1 = 3 不超
+      await prisma.project.update({ where: { id: 内2.id }, data: { addrCountry: "美国" } });
+      忘掉公海线缓存();
+      const r2 = await 以(内贸销管, () => 分配线索({ projectId: 内.id, toUserId: 内贸销售.id }));
+      expect(JSON.stringify(r2)).toContain('"ok":true');
+      expect(await 仍在公海(外.id)).toBe(true);
+      expect(await 仍在公海(内2.id)).toBe(true);
     });
   });
 });

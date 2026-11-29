@@ -138,6 +138,25 @@ export async function 数进手的持有项目(
 }
 
 /**
+ * 市场转客户（客户不在客户公海）随客户带走的、客户名下在公海里的项目里，算持有的有几个（E-494 r5：持有上限不能被这条路绕过）。
+ * 只带线 = 同 带走公海项目 的筛法（null = 全数）；除了 = 手上这个另按 1 个算。不是企业版回 0
+ */
+export async function 数随客户带走的公海持有项目(
+  customerId: string,
+  只带线: string | null,
+  除了: string[],
+  db: Pick<Prisma.TransactionClient, "project"> = prisma,
+): Promise<number> {
+  if (!企业版()) return 0;
+  return 看全部(async () => {
+    const where: Prisma.ProjectWhereInput = { AND: [{ customerId, pooledAt: { not: null } }, 算持有的项目, ...(除了.length ? [{ id: { notIn: 除了 } }] : [])] };
+    if (!只带线) return db.project.count({ where });
+    const 们 = await db.project.findMany({ where, select: { id: true } });
+    return (await (await import("@/lib/enterprise/pool-line")).本线公海项目(db as Prisma.TransactionClient, 们.map((x) => x.id), 只带线)).size;
+  });
+}
+
+/**
  * 市场首次分给销售（X-18）之前要不要先说一句（P-转-07）：这几位客户里，名下有会一起转走的同事项目的（不是客户负责人、不是接手人、不是本次选中的、不在公海、没结局），
  * 才列他们会一起转走的项目（同客户页的预览，除了本次选中的；同事在推的只给个数）；都没有 = 0 个，不弹。接手人没挑（批量自动分配）传空串。调用方先判好 X-18、放开范围
  */
@@ -290,12 +309,14 @@ type 这位带走的 = 带走的 & { 项目: string[]; 公海项目: string[]; �
  * 进来先核对客户还归 新：中间被别人改走（或进了公海）的什么都不动，回 null = 没转成
  */
 async function 带走一位分市场(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, org: 组织 | null): Promise<这位带走的 | null> {
+  // E-494 r5（E-515）：客户不在客户公海时的转负责人 / 市场转客户，客户名下公海项目也只带接手人本线的（别线 / 判不出的留公海）；org 没传（非 assign）= 不筛
+  const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).按接手人带线({ id: 操作人 }, org, 新) : null;
   if (org && 算市场转客户(org, { salesOwnerId: 旧, pool: null }, 新)) {
     const 现在 = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (现在?.salesOwnerId !== 新) return null;
-    if (!现在.pool) return { ...(await 市场转一位(tx, customerId, 旧, 新, 操作人, 客户层分配方式)), 留在原负责人: true };
+    if (!现在.pool) return { ...(await 市场转一位(tx, customerId, 旧, 新, 操作人, 客户层分配方式, true, 带线)), 留在原负责人: true };
   }
-  return 带走一位(tx, customerId, 旧, 新, 操作人, kind);
+  return 带走一位(tx, customerId, 旧, 新, 操作人, kind, true, { 只带线: 带线 });
 }
 
 type 攒着 = { 数: 带走数; 记下: 带走的; 没转成: string[]; 留下: 留下的活[]; 同事待分配: 同事待分配条[] };

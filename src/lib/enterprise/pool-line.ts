@@ -265,6 +265,15 @@ export function 领取带线(操作人: 谁, org: 组织 | null, 接手人: stri
 }
 
 /**
+ * 号码查重领取（P-公海-12，E-515）、客户不在客户公海时的转负责人 / 市场转客户：操作人是市场 / 管理，带线按接手人算（不按操作人的范围）：接手人有业务线 = 那条线，没有 = 只带判得出线的；不拦的（不是企业版 / 测试没开）= null
+ */
+export function 按接手人带线(操作人: 谁, org: 组织 | null, 接手人: string): string | null {
+  if (公海看领范围(操作人, org).放行 || !org) return null;
+  const l = org.成员.get(接手人)?.line;
+  return 是业务线(l) ? l : 只带判得出线;
+}
+
+/**
  * 这几个公海项目里算 线 的（带走公海项目 筛本线用）。判线按「领之前」的样子：客户这时已改成领取人，不能再拿客户现负责人兜底，不然别线项目全成了领取人的线；
  * 查不到的（已删）不在表里，原样放行（不改它们原来的带法）。判不出的不带（E-500：判不出的谁都领不了）
  */
@@ -372,6 +381,21 @@ export async function 公海只给名字的客户(me: 谁, org: 组织 | null, i
   const 缺 = 在公海.filter((id) => !表.has(id));
   const 补 = 缺.length ? await 公海客户线们(prisma, 缺) : new Map<string, 公海线>();
   return new Set(在公海.filter((id) => { const l = 表.get(id) ?? 补.get(id); return !l || !行可领(范, l); }));
+}
+
+/**
+ * 首页 AI 带条件 / 分组 / 只计数的查询用（E-494 r5）：这个人能领的（本线、判得出线的）公海客户、项目 id，查询里公海行只留这些，别线 / 判不出 / 没设线者的公海行不进计数、分组、条件命中。
+ * 回 null = 不用过滤（放行、系统管理员）；没设线的人回两个空表。名单超过 上限 条回 超限（调用方改成「公海的都不算」，不拼几万条的 IN）
+ */
+export async function 公海可领ids(me: 谁, org: 组织 | null, 上限 = 3000): Promise<{ 客户: string[]; 项目: string[]; 超限: boolean } | null> {
+  const 范 = 公海看领范围(me, org);
+  if (不看线(范)) return null;
+  if (范.无权) return { 客户: [], 项目: [], 超限: false };
+  const [客户表, 项目表] = await Promise.all([整个公海客户线们(), 整个公海项目线们()]);
+  const 客户 = [...客户表].filter(([, l]) => 行可领(范, l)).map(([id]) => id);
+  const 项目 = [...项目表].filter(([, l]) => 行可领(范, l)).map(([id]) => id);
+  if (客户.length > 上限 || 项目.length > 上限) return { 客户: [], 项目: [], 超限: true };
+  return { 客户, 项目, 超限: false };
 }
 
 /** 这批里判不出内贸 / 外贸的客户、项目 id（系统管理员设线的入口：没人领得了、要醒目提示） */

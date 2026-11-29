@@ -1239,6 +1239,36 @@ export const TOOLS: Tool[] = [
           where = { AND: [where, { projectId: { in: ids } }] };
         }
       }
+      /*
+        E-494 r5：带条件、分组、只计数的查询，公海里看不到的行（别线、判不出线、没设线者）不能进 where：
+        否则条数、分组值、条件命中本身就把别线公海客户 / 项目的内容露出来（按号码查联系人等于确认号码属于谁）。
+        公海行只留这个人能领的（本线、判得出线的）；项目表只用名字筛的不拦（名字本来就给，查重用）。
+        表 = 项目 / 公海 / 挂在客户下的表 / 挂在项目下的表；其余表不带公海行
+      */
+      let 排了公海 = false;
+      if (企业版()) {
+        const 池 = await import("../enterprise/pool-line");
+        const 字段们 = 表定义.字段 as Record<string, { 列: string }>;
+        const 只用名字 = 规格.表 === "项目" && !规格.分组 && !规格.只计数 && 规格.条件.length > 0 && 规格.条件.every((c) => 字段们[c.字段]?.列 === "name") && !规格.关联;
+        const 要排 = !!规格.分组 || !!规格.只计数 || 规格.条件.length > 0 || !!规格.关联;
+        const 挂项目表 = 关联们[`${规格.表}.项目` as keyof typeof 关联们]?.列 === "project" && 规格.表 !== "项目" && 规格.表 !== "跟进记录";
+        if (要排 && !只用名字 && (规格.表 === "项目" || 规格.表 === "公海" || 客户挂表.includes(规格.表) || 挂项目表)) {
+          const 可领 = await 池.公海可领ids({ id: ctx.userId }, await 读组织());
+          if (可领) {
+            const 客户in = 可领.客户;
+            const 项目in = 可领.项目;
+            const 条件: Record<string, unknown> = 规格.表 === "项目"
+              ? { OR: [{ pooledAt: null }, { id: { in: 项目in } }] }
+              : 规格.表 === "公海"
+                ? { customerId: { in: 客户in } }
+                : 挂项目表
+                  ? { OR: [{ project: { is: { pooledAt: null } } }, { project: { is: { id: { in: 项目in } } } }] }
+                  : { OR: [{ customer: { is: { pool: { is: null } } } }, { customerId: { in: 客户in } }] };
+            where = { AND: [where, 条件] };
+            排了公海 = true;
+          }
+        }
+      }
       // 白名单已经把表名收死了，这里的动态取用是安全的
       const 表 = (prisma as unknown as Record<string, {
         count: (a: unknown) => Promise<number>;
@@ -1253,7 +1283,8 @@ export const TOOLS: Tool[] = [
         带了条件就不说：未归属那张表没按同样的条件筛过，硬加进去反而是错的。
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
-      const 补一句 = 未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "";
+      const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
+        + (排了公海 ? "；公海里你看不到的（别的业务线、还没判出业务线、或你还没设业务线）没算进来" : "");
       const 额外可见 = 未归属 ? { 未归属联系人: 未归属 } : {};
 
       /*
@@ -1288,7 +1319,7 @@ export const TOOLS: Tool[] = [
       // 挂在项目下的表顺带给项目名，项目表顺带给客户名（看不到的客户不给名字，同项目详情页 露客户）
       const 挂项目 = 关联们[`${规格.表}.项目` as keyof typeof 关联们]?.列 === "project";
       const 带 = {
-        ...(挂项目 ? { project: { select: { name: true } } } : {}),
+        ...(挂项目 ? { project: { select: { name: true, id: true, pooledAt: true } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
         // E-494 r3：挂在客户下的表带上客户 id，结果组好后按所属客户是不是只给名字的公海客户收一遍（下面 终结果）
         ...(客户挂表.includes(规格.表) ? { customerId: true } : {}),
@@ -1344,7 +1375,18 @@ export const TOOLS: Tool[] = [
             const 留 = new Set((await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海行.map((r) => ({ id: String(r.id) })), { 判不出也滤: true })).map((r) => r.id));
             return rows.map((r, i) => !r.pooledAt || 留.has(String(r.id)) ? 结果[i] : { 项目: typeof r.name === "string" ? r.name : "（看不到名字）", 说明: 只给名字话 });
           })()
-          : 企业版() && 客户挂表.includes(规格.表)
+          : 企业版() && 挂项目 && 规格.表 !== "项目" && rows.some((r) => (r.project as { pooledAt?: Date | null } | null)?.pooledAt)
+            ? await (async () => {
+              // E-494 r5：挂在项目下的表（卡点、节点记录、回款、线索验证…）：所属项目是公海项目、又是别线 / 判不出 / 没设线者看的，只给所属项目名（同 列项目 的判法）
+              const 公海们 = rows.map((r) => r.project as { id: string; name: string; pooledAt?: Date | null } | null).filter((x): x is { id: string; name: string; pooledAt: Date } => !!x?.pooledAt);
+              const [池, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
+              const 留 = new Set((await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海们.map((x) => ({ id: x.id })), { 判不出也滤: true })).map((x) => x.id));
+              return rows.map((r, i) => {
+                const pr = r.project as { id: string; name: string; pooledAt?: Date | null } | null;
+                return !pr?.pooledAt || 留.has(pr.id) ? 结果[i] : { 所属项目: pr.name, 说明: 只给名字话 };
+              });
+            })()
+            : 企业版() && 客户挂表.includes(规格.表)
             ? await (async () => {
               const 只名字 = await 只给名字的公海客户(ctx, [...new Set(rows.map((r) => String(r.customerId ?? "")).filter(Boolean))]);
               if (!只名字.size) return 结果;

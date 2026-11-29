@@ -1210,9 +1210,9 @@ export async function 领一个公海项目(
   if (拦客户公海里的项目(!!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))))) return { ok: false as const, error: 客户在公海项目不单领提示 };
   // 开关 领项目带走单项目客户 开着时客户名下别的公海项目一起来，一起数（M-公海-18）
   // 市场转客户时客户上同事待分配的项目随客户一起进手，一起数（同 分配线索，M-公海-18）
-  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true) : null;
   // E-503：客户在客户公海时连带带走的公海项目只带领取人本线的（同 领取带线），持有数、带走、市场转客户带过来的都按这一条线
   const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).领取带线(me, org, me.id) : null;
+  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true, 带线) : null;
   if (查上限) {
     const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0, false, 带线);
     if (超) return { ok: false as const, error: 超 };

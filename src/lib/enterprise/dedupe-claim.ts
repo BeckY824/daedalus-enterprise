@@ -125,12 +125,17 @@ export async function 查重可领(meId: string, 号: 验好的号): Promise<boo
 }
 
 /** 名下在线索公海里的项目：取最近进公海的一条（同一刻按建得晚的、id 大的）。多条时只认这一条挂沟通、记分配，别的照「领客户带走公海里的项目」一起归接手人 */
-export async function 最近的公海项目(db: 库, customerId: string): Promise<{ id: string; name: string } | null> {
-  return 看全部(() => db.project.findFirst({
+export async function 最近的公海项目(db: 库, customerId: string, 只在?: (ids: string[]) => Promise<Set<string>>): Promise<{ id: string; name: string } | null> {
+  const 全 = await 看全部(() => db.project.findMany({
     where: { customerId, pooledAt: { not: null } },
     orderBy: [{ pooledAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     select: { id: true, name: true },
+    ...(只在 ? {} : { take: 1 }),
   }));
+  // E-494 r5：企业版按线挑，只在接手人本线、判得出线的项目里挑（别线 / 判不出的留公海，不当目标）
+  if (!只在 || !全.length) return 全[0] ?? null;
+  const 许 = await 只在(全.map((x) => x.id));
+  return 全.find((x) => 许.has(x.id)) ?? null;
 }
 
 /** 出公海以后挂沟通的退路：客户名下归接手人、在推（没结局、不在公海）的最近建的一条 */

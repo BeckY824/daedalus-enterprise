@@ -547,3 +547,26 @@ describe("查重领取用判无效待补", () => {
     expect((await prisma.entLeadMakeup.findFirstOrThrow()).usedAt).toBeNull();
   });
 });
+
+describe("E-494 r5：号码查重领取也按线带（E-515 领取、分配同一把尺）", () => {
+  beforeEach(() => { (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true; });
+  afterEach(() => { delete (globalThis as { __公海按线测试?: boolean }).__公海按线测试; });
+  it("只领旧项目：接手人（内贸）领到的客户，别线的公海项目留在公海，最近那条是本线的作目标；本线那条随客户带走并挂沟通", async () => {
+    查重领取口径.新建线索项目 = false;
+    const c = await 公海客户(总管.id);
+    const 外 = await 公海项目(c.id, 总管.id, new Date("2026-11-01T00:00:00Z"));
+    const 无 = await 公海项目(c.id, 总管.id, new Date("2026-11-05T00:00:00Z"));
+    const 内 = await 公海项目(c.id, 总管.id, new Date("2026-11-10T00:00:00Z"));
+    await prisma.project.update({ where: { id: 内 }, data: { addrCountry: "中国", addrProvince: "浙江省" } });
+    await prisma.project.update({ where: { id: 外 }, data: { addrCountry: "美国" } });
+    await prisma.project.update({ where: { id: 无 }, data: { addrCountry: "日本" } });
+    当(市场);
+    const r = await 查重领取("手机号", c.号, 沟通(), c.id);
+    if (!r.ok) throw new Error(r.error);
+    const 状 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id }, select: { pooledAt: true, ownerId: true } }));
+    expect(await 状(内)).toMatchObject({ pooledAt: null });
+    expect((await 状(内)).ownerId).not.toBe("");
+    expect((await 状(外)).pooledAt).not.toBeNull();
+    expect((await 状(无)).pooledAt).not.toBeNull();
+  });
+});

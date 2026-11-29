@@ -414,7 +414,8 @@ async function 公海客户出手(
 ) {
   const 规则 = await 生效组织规则();
   // E-494 S8（E-503）：领 / 分客户只带领取人本线的公海项目，别线的留在公海；查重领取（附）是市场成员替销售领，照旧整包交出（P-公海-12）。事务里不能再读组织，先判好
-  const 带线 = 企业版() && !附 ? (await import("@/lib/enterprise/pool-line")).领取带线({ id: 操作人 }, await 权限组织(), 给) : null;
+  // r5：查重领取（附）也带线，但按接手人算（操作人是市场成员，不能按他的范围）
+  const 带线 = 企业版() ? await (async () => { const L = await import("@/lib/enterprise/pool-line"); const o = await 权限组织(); return 附 ? L.按接手人带线({ id: 操作人 }, o, 给) : L.领取带线({ id: 操作人 }, o, 给); })() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
@@ -947,7 +948,12 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
     if (不行) return { ok: false, error: 不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 不行 };
     渠道 = 落.id!;
   }
-  const 目标 = await 最近的公海项目(prisma, cid);
+  const 目标 = await 最近的公海项目(prisma, cid, 企业版() ? async (ids) => {
+    // r5：只在接手人本线、判得出线的项目里挑（接手人还没定：按候选的线；判不出 / 别线的留公海）
+    const L = await import("@/lib/enterprise/pool-line");
+    const 表 = await L.公海项目线们(prisma, ids, { 不认客户负责人: true });
+    return new Set(ids.filter((id) => 表.has(id) && 表.get(id) !== L.未定线));
+  } : undefined);
   // 回避：客户的原负责人、最近那条公海项目的历史负责人（都是「最近一次把它放进公海的人」），客户创建人豁免
   const 回避 = 拦原负责人()
     ? [原负责人, 目标 ? await 看全部(() => 历史负责人(prisma, 目标.id)) : null].filter((x): x is string => !!x && 要回避(x, 创建人))

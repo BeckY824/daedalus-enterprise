@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走一位, 数进手的持有项目, 数随客户带走的公海持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
@@ -86,13 +86,16 @@ export async function 公海项目市场转(
   p: { id: string; customerId: string },
   接手人: string,
   自己领: boolean,
+  只带线: string | null = null,
 ): Promise<{ 原: string; 另进: number } | null> {
   if (!企业版()) return null;
   // 老客户重复咨询的线索：客户不动（重复咨询不转客户）
   if (重复咨询不转客户(await 看全部(() => db.project.findUnique({ where: { id: p.id }, select: { source: true } })))) return null;
   const 客户 = await 看全部(() => db.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } }, creator: { select: { userId: true } } } }));
   if (!客户 || !公海项目算市场转(org, 客户, 接手人, 自己领)) return null;
-  return { 原: 客户.salesOwnerId, 另进: await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db) };
+  // E-494 r5：市场转客户（客户不在客户公海）时，转客户给销售还会把客户名下本线的公海项目一起带走，也算进持有数（多拦可以、漏拦不行）
+  const 另公海 = await 数随客户带走的公海持有项目(p.customerId, 只带线, [p.id], db);
+  return { 原: 客户.salesOwnerId, 另进: (await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db)) + 另公海 };
 }
 
 /**
