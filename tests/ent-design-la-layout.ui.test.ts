@@ -411,3 +411,27 @@ for (const w of [375, 390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536]) {
     }
   });
 }
+
+/* F-049 补点（待办 740）：「更多筛选」弹层整个在视口里（右缘 ≤ innerWidth），页面不横滚，弹层里每个字段不比弹层宽、弹层自己不出滚动条 */
+for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
+  it(`「更多筛选」弹层右缘不过视口、页面不横滚、弹层内字段不截（${w} 宽）`, async () => {
+    const { page, errors } = await 开(w);
+    try {
+      await page.getByRole("button", { name: /^更多筛选/ }).click();
+      await expect.poll(() => page.locator(".ant-popover:visible").count()).toBeGreaterThan(0);
+      await page.waitForTimeout(350);
+      const m = await page.evaluate(() => {
+        const p = [...document.querySelectorAll<HTMLElement>(".ant-popover")].find((e) => !e.classList.contains("ant-popover-hidden") && e.getBoundingClientRect().width > 0)!;
+        const pr = p.getBoundingClientRect(), inner = p.querySelector<HTMLElement>(".ant-popover-container, .ant-popover-inner") ?? p;
+        const 越界 = [...inner.querySelectorAll<HTMLElement>("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > pr.right + 0.5; }).length;
+        const d = document.documentElement;
+        return { 右: pr.right, 视口: window.innerWidth, 页宽: d.scrollWidth, 页可视: d.clientWidth, 内宽: inner.scrollWidth, 内可视: inner.clientWidth, 越界 };
+      });
+      expect(m.右, `${w} 宽弹层右缘`).toBeLessThanOrEqual(m.视口);
+      expect(m.页宽, `${w} 宽页面横滚`).toBeLessThanOrEqual(m.页可视);
+      expect(m.内宽, `${w} 宽弹层内容被截`).toBeLessThanOrEqual(m.内可视);
+      expect(m.越界, `${w} 宽弹层内伸出弹层右缘的元素`).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
