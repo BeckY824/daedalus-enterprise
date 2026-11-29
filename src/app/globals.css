@@ -2578,7 +2578,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border-radius: var(--r-ctl); background: var(--success-bg); color: var(--success-text); font-size: var(--fs-min); font-weight: 500; font-variant-numeric: tabular-nums; }
 .prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease) both; }
 @keyframes prop-seal { from { opacity: 0; } to { opacity: 1; } }
-/* 补画像回执逐项退回（E-535）：每项文字折行（备注类明细，不省略），长状态另起一行，退回按钮 / 短状态靠右不缩 */
+/* 补画像回执逐项退回（E-535）：每项文字折行（回执明细，同 .prop-done-push 折行，不省略），长状态另起一行，退回按钮 / 短状态靠右不缩 */
 .proj-profile-ai { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
 .proj-profile-ai-rec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .proj-profile-ai-rec + .proj-profile-ai-rec { padding-top: 8px; border-top: 1px solid var(--line-soft); }
@@ -2591,7 +2591,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
 .prop-done-item-s { color: var(--text-muted); }
 .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; }
-@media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all, .prop-done-acts > .cli-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } .prop-done-item-b, .prof-undo-all { justify-content: flex-end; } }
+@media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all, .prop-done-acts > .cli-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; } .prop-done-acts > .cli-link { justify-content: center; } .prop-done-item-b, .prof-undo-all { justify-content: flex-end; } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }

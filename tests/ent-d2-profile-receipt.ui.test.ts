@@ -81,6 +81,7 @@ it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不�
     expect(r.页).toBe(true);
     expect(r.出).toEqual([]);
     if (w <= 767) for (const b of await page.locator(".prop-done-item-b").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); }
+    if (w <= 767) expect(await page.locator(".prop-done-acts > .cli-link").count()).toBe(2);
     if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 查看
     const 省略 = await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-t").evaluate((e) => ({ 省: getComputedStyle(e).textOverflow, 截: e.scrollWidth > e.clientWidth }));
     expect(省略).toEqual({ 省: "clip", 截: false }); // 备注类明细：折行，不省略
@@ -133,5 +134,20 @@ it("整卡撤销遇到又改过的项：卡留在回执里，退了的标已退�
     expect(await page.locator("[role=alert]").innerText()).toContain("预算能力");
     expect(await page.locator(".prop-done-acts button", { hasText: "撤销" }).count()).toBe(0);
     expect(await page.locator(".prop-done-acts a").count()).toBe(1); // 「查看」还在
+  } finally { await page.close(); }
+});
+
+it("长状态（已改回原值）在项名下方；1280 宽下短项（退回按钮、已退回）与项名同一行", async () => {
+  const { page } = await 渲染并确认(1280, "return {ok:true,退了:['budgetLevel'],没退:[],全退:false}");
+  try {
+    const 同行 = () => page.evaluate(() => [...document.querySelectorAll(".prop-done-item")].map((li) => { const t = li.querySelector(".prop-done-item-t")!.getBoundingClientRect(); const x = li.querySelector(".prop-done-item-b, .prop-done-item-s")!.getBoundingClientRect(); return Math.abs(x.top - t.top) < t.height / 2 + 0.01 && x.height > 0; }));
+    expect(await 同行()).toEqual([true, true]); // 两项都是「退回」按钮
+    await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
+    await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "已退回" }).waitFor();
+    expect(await 同行()).toEqual([true, true]); // 一项「已退回」、一项「退回」
+    // 「已改回原值」目前只由 ProfileUndoList 渲染，这里按同一份类名摆一个，钉样式
+    await page.evaluate(() => { const li = document.querySelector("[data-testid=prop-done-item-priceSense]")!; li.querySelector("button")?.remove(); const s = document.createElement("span"); s.className = "prop-done-item-s is-long"; s.textContent = "已改回原值"; li.appendChild(s); });
+    const 下 = await page.evaluate(() => { const li = document.querySelector("[data-testid=prop-done-item-priceSense]")!; const t = li.querySelector(".prop-done-item-t")!.getBoundingClientRect(); const s = li.querySelector(".prop-done-item-s")!.getBoundingClientRect(); return s.top >= t.bottom - 1; });
+    expect(下).toBe(true);
   } finally { await page.close(); }
 });
