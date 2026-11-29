@@ -130,13 +130,13 @@ function 拆号码段(m: string): string[] {
   return 段;
 }
 
-/** 「公开联系方式」格里认电话串：前面是金额 / 数量词（资本、营收、USD…）或后面跟金额 / 数量单位（元、万、USD…）的数字不收 */
+/** 「公开联系方式」格里认电话串：前面是金额 / 数量词（资本、营收、USD…）或后面跟金额 / 数量单位（紧贴的元、万、亿，万元、USD、复数 units 且后不接数字…）的数字不收 */
 function 格内号码串(值: string): string[] {
   const 出: string[] = [];
   for (const m of 值.matchAll(/\+?\d[\d\s().-]{5,}\d/g)) {
     const 前 = 值.slice(Math.max(0, (m.index ?? 0) - 12), m.index);
     const 后 = 值.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 8);
-    if (/(?:资本|营收|营业额|销售额|金额|收入|利润|USD|EUR|RMB|CNY|US\$|[$€¥￥])\s*[:：]?\s*$/i.test(前) || /^(?:\s*(?:元|万元|亿元|万美元|亿美元|美元|欧元|人民币|万|亿|%|pcs|USD|usd|EUR|eur|RMB|rmb|CNY|cny)|\s+units?)(?=$|[\s，。,;；、)）/])/.test(后)) continue;
+    if (/(?:资本|营收|营业额|销售额|金额|收入|利润|USD|EUR|RMB|CNY|US\$|[$€¥￥])\s*[:：]?\s*$/i.test(前) || /^(?:\s*(?:万元|亿元|万美元|亿美元|美元|欧元|人民币|%|pcs|USD|usd|EUR|eur|RMB|rmb|CNY|cny)|[元万亿]|\s+units(?!\s*\d))(?=$|[\s，。,;；、)）/])/.test(后)) continue;
     出.push(m[0]);
   }
   return 出;

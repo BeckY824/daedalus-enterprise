@@ -472,14 +472,14 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
 
   it("Z12 格内的 8 位日期、金额不当号码：号码照遮，日期 / 金额原样留", async () => {
     const 号 = "55512345"; // 编造
-    const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: `前台 ${号}；成立 20261129；注册资本 12345678 元；年营收 USD 87654321` } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `日期 20261129，注册资本 12345678 元，年营收 USD 87654321`, tools: [] } } } as never;
+    const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: `前台 ${号}；成立 20261129；注册资本 12345678元；年营收 USD 87654321` } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `日期 20261129，注册资本 12345678元，年营收 USD 87654321`, tools: [] } } } as never;
     await 存背调到客户("c1", 脏);
     const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
     for (const t of [data.state, data.report]) {
       expect(t).not.toContain(号);
       expect(t).toContain("尾号 2345");
       expect(t).toContain("20261129");
-      expect(t).toContain("12345678 元");
+      expect(t).toContain("12345678元");
       expect(t).toContain("87654321");
     }
   });
@@ -492,6 +492,17 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     for (const t of [data.state, data.report]) {
       for (const 号 of 号们) expect(t).not.toContain(号);
       for (const 尾 of ["2345", "2346", "2347", "2348"]) expect(t).toContain(`尾号 ${尾}`);
+    }
+  });
+
+  it("Z12 格内号码后跟英文 unit 地址 / 空格后的单字单位：不当金额 / 数量，4 个原号都遮成尾号", async () => {
+    const 号们 = ["55512349", "55512350", "55512351", "55512352"]; // 编造
+    const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: "55512349 unit 3, L；55512350 Unit 3；55512351 元先生；55512352 万 先生" } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: "55512349 unit 3, L，55512350 Unit 3，55512351 元先生，55512352 万 先生", tools: [] } } } as never;
+    await 存背调到客户("c1", 脏);
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    for (const t of [data.state, data.report]) {
+      for (const 号 of 号们) expect(t).not.toContain(号);
+      for (const 尾 of ["2349", "2350", "2351", "2352"]) expect(t).toContain(`尾号 ${尾}`);
     }
   });
 
