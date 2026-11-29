@@ -1917,7 +1917,7 @@ it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看
     expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(3);
     expect(await 卡.locator("[data-testid=prof-undo-push]").innerText()).toContain("这次写入已自动推进了节点，整次不能撤");
     expect(await 卡.locator("[data-testid=prof-undo-hint-push]").innerText()).toContain("画像项可在项目画像里逐项直接改");
-    expect(await 卡.locator("[data-testid=prof-undo-hint-push] a").getAttribute("href")).toBe("/customers/c1?project=p1");
+    expect(await 卡.locator("[data-testid=prof-undo-hint-push] a", { hasText: "项目画像" }).getAttribute("href")).toBe("/customers/c1?project=p1");
     const 三 = 卡.locator("[data-testid=profile-ai-rec]").nth(2);
     expect(await 三.innerText()).toContain("同事甲确认");
     expect(await 三.innerText()).toContain("已改回原值");
