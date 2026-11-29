@@ -1,0 +1,62 @@
+/**
+ * 首页 AI 对话：新对话答完落库、认领上 id、地址换成 ?c= 之后，router.refresh 带回真行之前
+ * （1–3 秒），左侧列表那一行占位不能先消失——旧内容留到新内容就绪（3703 r66）。
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
+
+let browser: Browser, bundle: string;
+const plugin: Plugin = { name: "ent-chat-list-early", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
+  stub(/\/threads$/, 补全动作桩("src/app/(app)/dashboard/threads.ts", ""));
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+beforeAll(async () => {
+  const r = await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import ConversationList from '@/app/(app)/dashboard/ConversationList';
+    import {addTurn, 认领对话, 首页屏} from '@/lib/home-thread';
+    let root;
+    const 真行 = (id, title) => ({ id, title, lastAskedAt: new Date().toISOString(), 条数: 1 });
+    window.__画 = (el, 行) => { root ||= createRoot(el); root.render(<ConfigProvider locale={zhCN}><App component={false}><ConversationList rows={行} /></App></ConfigProvider>); };
+    window.__发 = (q) => addTurn(首页屏, { question: q });
+    window.__认 = (id) => 认领对话(首页屏, id);
+    window.__真行 = 真行;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
+  bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+type W = { __画: (el: Element, 行: unknown[]) => void; __发: (q: string) => void; __认: (id: string) => void; __真行: (id: string, t: string) => unknown };
+
+it("发出第一句 → 占位先出；认领 id 且地址已是 ?c= 但列表还没真行 → 占位仍在；真行到了 → 只剩一行", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://early.test/dashboard");
+  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addScriptTag({ content: bundle });
+  try {
+    await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, []); w.__发("演示用的一句通用问题"); });
+    await page.locator(".chat-row-new").waitFor();
+    // 答完落库：认领 id，地址 replace 成 ?c=
+    await page.evaluate(() => { history.replaceState(null, "", "/dashboard?c=n1"); (window as unknown as W).__认("n1"); });
+    await page.waitForTimeout(80);
+    expect(await page.locator(".chat-row-new").count()).toBe(1);
+    expect(await page.locator(".chat-row-new").innerText()).toContain("演示用的一句通用问题");
+    // router.refresh 带回真行：占位让位，只剩一行
+    await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, [w.__真行("n1", "演示用的一句通用问题")]); });
+    await page.waitForTimeout(80);
+    expect(await page.locator(".chat-row-new").count()).toBe(0);
+    expect(await page.locator(".chat-row-b").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
