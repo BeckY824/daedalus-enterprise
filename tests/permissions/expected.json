@@ -149,6 +149,7 @@
     "动作 app/(app)/customers/[id]/project-only-contact-actions.ts#改仅项目联系人Action": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/[id]/project-only-contact-actions.ts#新增仅项目联系人Action": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/actions.ts#assignSalesOwner": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
+    "动作 app/(app)/customers/actions.ts#取全部客户ids": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/actions.ts#bulkFollowStatus": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/actions.ts#checkDuplicate": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/actions.ts#deleteContract": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},

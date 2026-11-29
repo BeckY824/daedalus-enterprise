@@ -142,6 +142,13 @@ type Props<T> = {
   /** 这一行不让勾（批量操作一律做不了的行）。企业版虚线下属的客户：只能看，勾上去批量什么都会被拦（10-25 实测 F4） */
   不可勾?: (r: T) => boolean;
   /**
+   * 跨页全选（只有客户页给，11-29）：本页可勾的行全勾上、且筛选结果比本页多时，表头上方出
+   * 「已选本页 N 位 · 选择全部 M 位（按当前筛选）」；点了调 取全部 取回全部 id（服务端按同一份筛选、剔掉只读、有上限），
+   * 之后翻页勾选保留（批量 收到的 选中 含页外 id，选中行 只有本页的）。筛键（筛选条件，不含页码）一变就清空。
+   * 不给 = 和原来一样：换页就清掉看不见的勾选
+   */
+  跨页选?: { 总数: number; 筛键: string; 取全部: () => Promise<{ ok: true; ids: string[]; 只读?: number } | { ok: false; error: string }> };
+  /**
    * 每格只占一行，放不下打省略号，悬停看全文（11-04 用户：「所有页面都是这样」，默认开）。
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
    */
@@ -191,7 +198,7 @@ const 骨架格 = {
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -214,11 +221,51 @@ export default function DataList<T extends { id: string }>({
     router.refresh() 之后行数组也会换一个，但 id 没变，只留当前行 原样返回，不会多设一次
   */
   const [上次的行, set上次的行] = useState(行);
+  // 跨页全选（跨页选）：是不是已经选了「全部」、取的时候忙不忙、取不下来的话、剔掉了几位只读
+  const 筛键 = 跨页选?.筛键;
+  const [上筛键, set上筛键] = useState(筛键);
+  const [跨, set跨] = useState(false);
+  const [取中, set取中] = useState(false);
+  const [跨错, set跨错] = useState("");
+  const [跨剔, set跨剔] = useState(0);
+  const 筛变 = 筛键 !== 上筛键;
+  if (筛变) {
+    set上筛键(筛键);
+    set跨(false);
+    set跨错("");
+    set跨剔(0);
+    if (选中.length) set选中([]);
+  } else if (跨 && 选中.length === 0) {
+    set跨(false);
+    set跨剔(0);
+  }
   if (上次的行 !== 行) {
     set上次的行(行);
-    // 只留眼前、而且现在还让勾的行：后退回来先用的是缓存里的旧行，新行到了有的变只读（改了上级），不能还勾着被算进批量（#381 实操）
-    const 留 = 只留当前行(选中, (不可勾 ? 行.filter((r) => !不可勾(r)) : 行).map((r) => r.id));
-    if (留 !== 选中) set选中(留);
+    // 跨页选了全部时翻页不清（页外的勾选就是要留着）；否则只留眼前、而且现在还让勾的行：后退回来先用的是缓存里的旧行，新行到了有的变只读（改了上级），不能还勾着被算进批量（#381 实操）
+    if (!筛变 && !跨) {
+      const 留 = 只留当前行(选中, (不可勾 ? 行.filter((r) => !不可勾(r)) : 行).map((r) => r.id));
+      if (留 !== 选中) set选中(留);
+    }
+  }
+  const 可勾行ids = useMemo(() => (不可勾 ? 行.filter((r) => !不可勾(r)) : 行).map((r) => r.id), [行, 不可勾]);
+  const 本页全勾 = 可勾行ids.length > 0 && 选中.length === 可勾行ids.length && 可勾行ids.every((id) => 选中.includes(id));
+  const 摆跨页条 = !!跨页选 && !!批量 && 替表格 === undefined && (跨 || (!取中 && 本页全勾 && 跨页选.总数 > 行.length) || !!跨错);
+  async function 选全部() {
+    if (!跨页选 || 取中) return;
+    set取中(true);
+    set跨错("");
+    try {
+      const r = await 跨页选.取全部();
+      if (!r.ok) { set跨错(r.error); return; }
+      if (!r.ids.length) { set跨错("按当前筛选没有可选的客户"); return; }
+      set选中(r.ids);
+      set跨剔(r.只读 ?? 0);
+      set跨(true);
+    } catch {
+      set跨错("没取到全部名单，刷新再试");
+    } finally {
+      set取中(false);
+    }
   }
   const 选中行 = useMemo(() => {
     const 在 = new Set(选中);
@@ -579,6 +626,25 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
+      {摆跨页条 && 跨页选 && (
+        <div className="list-xsel" role="status" data-testid="cross-page-select">
+          {跨 ? (
+            <>
+              <span>已选全部 <b>{选中.length}</b> 位（按当前筛选{跨剔 > 0 ? `，只读的 ${跨剔} 位已剔除` : ""}）</span>
+              <button type="button" className="list-xsel-btn" onClick={() => { set选中([]); }}>清除选择</button>
+            </>
+          ) : (
+            <>
+              <span>已选本页 <b>{选中.length}</b> 位</span>
+              <button type="button" className="list-xsel-btn" disabled={取中} onClick={() => void 选全部()}>
+                {取中 ? "正在取全部名单…" : `选择全部 ${跨页选.总数} 位（按当前筛选）`}
+              </button>
+            </>
+          )}
+          {跨错 && <span className="list-xsel-err" role="alert">{跨错}</span>}
+        </div>
+      )}
+
       <Table<T>
         rowKey="id"
         size="middle"
@@ -600,7 +666,7 @@ export default function DataList<T extends { id: string }>({
         }}
         scroll={{ x }}
         expandable={展开}
-        rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(k as string[]), fixed: true, ...勾选框标签 } : undefined}
+        rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签 } : undefined}
         rowClassName={(r) => [新来的.includes(r.id) || 亮?.includes(r.id) ? "row-fresh" : "", 去页.pending && 去的行 === r.id ? "row-going" : "", 行类?.(r) ?? ""].filter(Boolean).join(" ")}
         onRow={
           行链接 || 行点击

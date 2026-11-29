@@ -1,5 +1,6 @@
 "use server";
 
+import { 客户筛选条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
@@ -13,7 +14,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, type 谁 } from "@/lib/team-scope";
+import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的, type 谁 } from "@/lib/team-scope";
 import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
 import { 离职负责人找谁, 离职负责人说法 } from "@/lib/enterprise/departed-owner";
 import { 问同事 } from "@/lib/sync/dedupe-client";
@@ -1449,11 +1450,12 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     // 先记下每位原来归谁：他们没做完的活要跟着走（排查 B3）。
     // 客户状态也记下：一起带出线索公海的项目会让它重算（带走公海项目），记到那几行 pool-claim 上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
-    const 换人的 = await tx.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } });
+    const 换人的 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
     await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId);
-    const res = await tx.customer.updateMany({ where: { id: { in: 换人的.map((c) => c.id) }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } });
+    const res = { count: 0 };
+    for (const 段 of 分段(换人的.map((c) => c.id))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
-      const 已换 = new Set((await tx.customer.findMany({ where: { id: { in: 换人的.map((c) => c.id) }, salesOwnerId }, select: { id: true } })).map((c) => c.id));
+      const 已换 = new Set((await 分段查(换人的.map((c) => c.id), (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId }, select: { id: true } }))).map((c) => c.id));
       return 换人的.filter((c) => 已换.has(c.id));
     });
     const 带 = await 带走并记下在事务里(tx, 换成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 操作人, "assign", org);
@@ -1497,17 +1499,30 @@ async function 转让走交接(me: { id: string; role: string }, to: string, ids
 async function 移交中挡(ids: string[], to: string): Promise<string | null> {
   if (!企业版()) return null;
   // 本来就归接手人的不算换人，不拦
-  const 要换 = (await prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: to } }, select: { id: true } })).map((c) => c.id);
+  const 要换 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: to } }, select: { id: true } }))).map((c) => c.id);
   const 中 = await 交接中的客户(要换);
   if (!中.size) return null;
   const b = await getBusiness();
   return `${中.size} 名${b.customer}正在移交（等接手人确认），不能再转；要换人先撤回，或等对方拒收${中.size < 要换.length ? "，整批已阻止" : ""}`;
 }
 
+/** 一批 id 每段 500 位查一次再拼回来（带否定条件的 IN 过 999 位 Prisma 拆不了批，会整句报错） */
+function 分段(ids: readonly string[]): string[][] {
+  const 出: string[][] = [];
+  for (let i = 0; i < ids.length; i += 500) 出.push(ids.slice(i, i + 500));
+  return 出;
+}
+async function 分段查<T>(ids: readonly string[], 查: (段: string[]) => Promise<T[]>): Promise<T[]> {
+  const 出: T[] = [];
+  for (const 段 of 分段(ids)) 出.push(...(await 查(段)));
+  return 出;
+}
+
 /** 换负责人前（当场换、发起交接都问）：要换人的客户名下有验证中的线索就整批拦（X-77，同 移交中挡 只看真要换的） */
 async function 验证中挡(ids: string[], to: string): Promise<string | null> {
   if (!企业版()) return null;
-  const 要换 = (await prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: to } }, select: { id: true } })).map((c) => c.id);
+  // 带「不等于」的 IN 过 999 位 Prisma 拆不了批（跨页全选一次最多 2000 位）：每段 500 位查
+  const 要换 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: to } }, select: { id: true } }))).map((c) => c.id);
   return 客户有验证中线索(prisma, 要换);
 }
 
@@ -1518,10 +1533,10 @@ async function 验证中挡(ids: string[], to: string): Promise<string | null> {
 async function 都是市场转销售(ids: string[], 接手人: string): Promise<boolean> {
   const org = await 权限组织();
   if (!org) return false;
-  const 们 = await prisma.customer.findMany({
-    where: { id: { in: ids }, salesOwnerId: { not: 接手人 } },
+  const 们 = await 分段查(ids, (段) => prisma.customer.findMany({
+    where: { id: { in: 段 }, salesOwnerId: { not: 接手人 } },
     select: { salesOwnerId: true, pool: { select: { customerId: true } } },
-  });
+  }));
   return 们.length > 0 && 们.every((c) => 算市场转客户(org, c, 接手人));
 }
 function 交接结果(r: BulkResult): { 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } {
@@ -1537,7 +1552,7 @@ function 交接结果(r: BulkResult): { 交接中?: number; 交接已在路上?:
  */
 async function 发起转让交接(me: { id: string; name: string }, ids: string[], to: string, already: number, reason: string | null, 申请 = false): Promise<BulkResult> {
   const b = await getBusiness();
-  const 候选 = await prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: to } }, select: { id: true, salesOwnerId: true } });
+  const 候选 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: to } }, select: { id: true, salesOwnerId: true } }));
   const { 发起, 已在 } = await 看全部(() => 查完再写(async (tx) => {
     const 已在 = await 交接中的客户(候选.map((c) => c.id), tx);
     const 按人 = new Map<string, string[]>();
@@ -2286,3 +2301,38 @@ export async function 推荐人候选(): Promise<{ id: string; name: string }[]>
   return 可选客户();
 }
 
+
+/**
+ * 客户页「选择全部 M 位（按当前筛选）」（跨页全选）：按页上同一份筛选条件取全部客户 id，供批量转让用。
+ * 只是取候选名单，不放宽任何权限：名单走客户读范围（看不到的本来就不出），虚线下属的只读客户在这里剔掉（同复选框不可勾），
+ * 之后 assignSalesOwner 对每一位照旧逐条判（转让挡、公海挡……），有一位不行整批拒。
+ * 上限 2000 位，超了不取、提示缩小筛选；按 id 键集每段 500 位取，不一次拉全表，也不拼上千个参数的 IN
+ */
+const 全选上限 = 2000;
+const 全选每段 = 500;
+export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number } | { ok: false; error: string }> {
+  await requireUser();
+  const where = await 客户筛选条件(条件 ?? {});
+  const 全 = { AND: [where, { deletedAt: null }] };
+  const 总 = await prisma.customer.count({ where: 全 });
+  if (总 > 全选上限) return { ok: false, error: `按当前筛选有 ${总} 位，超过一次最多选 ${全选上限} 位，请先缩小筛选范围` };
+  const ids: string[] = [];
+  let 只读 = 0;
+  let 尾: string | undefined;
+  for (;;) {
+    const 段 = await prisma.customer.findMany({
+      where: { AND: [全, ...(尾 ? [{ id: { gt: 尾 } }] : [])] },
+      orderBy: { id: "asc" },
+      take: 全选每段,
+      select: { id: true },
+    });
+    if (!段.length) break;
+    尾 = 段[段.length - 1].id;
+    const 段ids = 段.map((r) => r.id);
+    const 虚 = new Set(await 虚线只读的(defaultClient, 段ids));
+    只读 += 虚.size;
+    for (const id of 段ids) if (!虚.has(id)) ids.push(id);
+    if (段.length < 全选每段) break;
+  }
+  return { ok: true, ids, 只读 };
+}

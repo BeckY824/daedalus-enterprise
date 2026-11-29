@@ -37,7 +37,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 完整导出 } from "./export-client";
 import { 签约各币 } from "./export-table";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm } from "./usePoolReturnConfirm";
@@ -1563,13 +1563,17 @@ export default function CustomersView({
                 <Button icon={<SwapOutlined rotate={90} />} aria-label="排序" title="排序" className="cust-sort-btn"><span className="cust-sort-txt">排序</span></Button>
               </Dropdown>
             ) : undefined}
+        // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
+        跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={(selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
+          // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
+          const 含页外 = selected.length > 选中行.length;
           return (
           <>
             <PrefetchOnPick />
             {/* 公海页签的老板：「分配给…」= 从公海直接分出去（出公海、记领取时间）；批量分配只换负责人、人还在公海里，这里不摆 */}
-            {!不问归属 && 公海页 && 能分配公海 && <Dropdown
+            {!含页外 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
               menu={{
                 items: 成员选项(分给们).map((o) => ({
                   key: o.value,
@@ -1592,7 +1596,7 @@ export default function CustomersView({
                 转让给同事
               </Button>}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
-            {!不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
+            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
               <>
                 <Button size="small" icon={<UserAddOutlined />}
                   // 勾的全是自己当原负责人的公海客户：领不了，灰着，原因写在旁边
@@ -1631,7 +1635,7 @@ export default function CustomersView({
               </Button>
             ))}
             {/* 批量改跟进状态：企业版不用跟进状态，不摆（10-28 去遗留 A1） */}
-            {!企业 && <Dropdown
+            {!含页外 && !企业 && <Dropdown
               menu={{
                 items: FOLLOW_STATUSES.map((s) => ({
                   key: s,
@@ -1648,7 +1652,7 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {能删 && <Button
+            {!含页外 && 能删 && <Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
