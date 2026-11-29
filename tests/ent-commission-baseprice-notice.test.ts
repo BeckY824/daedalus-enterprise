@@ -14,8 +14,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补发补底价提醒, 补底价键, 读项目提成 } from "@/lib/project/commission-db";
-import { 改项目, 读项目 } from "@/lib/enterprise-import/project-target";
+import { 补发补底价提醒, 补底价键, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 改项目, 读项目, 建项目 } from "@/lib/enterprise-import/project-target";
 
 let 乙: string, 客户: string;
 let 序 = 0;
@@ -47,7 +47,7 @@ describe("进订单没底价：提醒负责人，不拦", () => {
     const 们 = await 提醒们(id);
     expect(们).toHaveLength(1);
     expect(们[0]).toMatchObject({ userId: 乙, link: `/projects/${id}`, feishuStatus: "没推" });
-    expect(们[0].title).toContain("已进订单，还没填项目底价，填上就按当时的比例固定提成");
+    expect(们[0].title).toContain("已进订单，还没填项目底价，请补上");
   });
 
   it("提成行在、底价为空：同样提醒；填了底价：不发", async () => {
@@ -90,6 +90,25 @@ describe("提成卡：待补底价", () => {
     await raw.entCommission.create({ data: { projectId: 订单, basePrice: 1 } });
     expect((await 卡(订单)).待补底价).toBeUndefined();
     expect((await 卡(await 项目())).待补底价).toBeUndefined();
+  });
+});
+
+describe("导入新建订单阶段项目 / 填底价 / 撤回", () => {
+  const 建 = (ownerId: string | null) =>
+    prisma.$transaction((tx) => 建项目(tx, { name: `导入${++序}`, customerId: 客户, stage: "生产备货", status: "OPEN", ownerId }, "2026-11-29T03:00:00.000Z", undefined, 乙));
+  it("建项目直接落订单：有负责人没底价 1 条；没负责人进公海 0 条", async () => {
+    const 有 = await 建(乙);
+    expect(await 提醒们(有)).toHaveLength(1);
+    const 无 = await 建(null);
+    expect(await 提醒们(无)).toHaveLength(0);
+  });
+  it("负责人填上底价：提醒标已读", async () => {
+    const id = await 建(乙);
+    expect((await 提醒们(id))[0].readAt).toBeNull();
+    await raw.entMember.create({ data: { userId: 乙, bizRole: "sales" } });
+    const r = await 存项目底价({ id: 乙, role: "SALES" } as never, id, 5000);
+    expect(r.ok).toBe(true);
+    expect((await 提醒们(id))[0].readAt).not.toBeNull();
   });
 });
 

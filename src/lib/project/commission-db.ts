@@ -183,6 +183,8 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
       update: { basePrice: 值, updatedById: me.id },
     });
     const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id) : false;
+    // 填上底价：同项目的「补底价」提醒标已读（企业版 entNotice 同一张表，事务内直接写）
+    if (值 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: new Date() } });
     return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId };
   });
 }
@@ -282,7 +284,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
     where: { userId_dedupeKey: { userId: p.ownerId, dedupeKey: key } },
     create: {
       id, userId: p.ownerId, kind: 补底价通知种类,
-      title: 通知文字打码(`项目「${p.name}」已进订单，还没填项目底价，填上就按当时的比例固定提成`).slice(0, 200),
+      title: 通知文字打码(`项目「${p.name}」已进订单，还没填项目底价，请补上`).slice(0, 200),
       body: "", link: `/projects/${projectId}`, dedupeKey: key, feishuStatus: "没推", feishuError: "提成提醒只发站内",
     },
     update: {},

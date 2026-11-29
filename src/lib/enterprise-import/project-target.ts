@@ -20,6 +20,7 @@ import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
+import { 提醒补底价 } from "../project/commission-db";
 
 type Tx = Prisma.TransactionClient;
 
@@ -155,6 +156,8 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   });
   await tx.projectNodeLog.create({ data: { projectId: p.id, userId: 记谁, toPhase: 位.phase, toNode: 位.node, toResult: 位.result } });
   if (!负责人) await 无主项目进公海(tx, p.id, 记谁, 现在);
+  // 直接建在订单阶段不经 改项目节点：这里补一条「没底价进订单」提醒（无主进公海的 提醒补底价 自己判掉）
+  if (位.phase === "订单") await 提醒补底价(tx, p.id);
   return p.id;
 }
 
