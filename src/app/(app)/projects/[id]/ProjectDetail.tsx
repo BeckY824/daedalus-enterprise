@@ -2382,7 +2382,8 @@ export default function ProjectDetail({
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
-              {折(卡名("提成"), 提成区, undefined, false)}
+              {/* 待补底价时默认展开：提示在卡里，收起就看不到（11-29） */}
+              {折(卡名("提成"), 提成区, undefined, !!(p.提成?.待补底价 && !p.提成.实际))}
               {嵌入.进程变更卡 && 折(卡名("进程变更"), 变更卡, undefined, false)}
               {p.关联 && 折(卡名("关联客户"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="客户" />, undefined, false)}
               {p.关联 && 折(卡名("关联联系人"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />, undefined, false)}

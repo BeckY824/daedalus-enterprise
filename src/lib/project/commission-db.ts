@@ -322,8 +322,9 @@ export async function 节点变了的提成(
       data: {
         userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
         action: "clear-commission", entity: "Project", entityId: projectId,
-        summary: `项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」，清掉 ${清的.length} 条已固定的实际提成，合计 ${金额格式(合计金额, p?.currency)}`,
-        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 合计金额 }),
+        // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
+        summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」`,
+        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: p?.currency || "CNY" }),
       },
     });
   }

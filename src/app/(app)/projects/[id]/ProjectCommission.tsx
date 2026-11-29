@@ -53,7 +53,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         )}
       </div>
       {/* 已赢单没填底价：单独一条提示，挂在项目底价那行下面，不压在「实际提成」的值上（11-29 E-540） */}
-      {t.待补底价 && !t.实际 && <Alert className="pd-cm-hint" type="warning" showIcon title={<span className="pd-cm-hint-t" title="已赢单，还没填底价，请补上">已赢单，还没填底价，请补上</span>} />}
+      {t.待补底价 && !t.实际 && <Alert className="pd-cm-hint" type="warning" showIcon title="未填底价，请补上" />}
       <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>

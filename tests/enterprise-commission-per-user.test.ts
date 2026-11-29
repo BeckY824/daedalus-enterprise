@@ -285,9 +285,10 @@ describe("退出订单清掉已固定的实际提成（E-531）：写操作记�
     const 记 = await 清记录();
     expect(记).toHaveLength(1);
     expect(记[0]).toMatchObject({ userId: 乙, userName: "乙", entity: "Project" });
-    expect(JSON.parse(记[0].detail!)).toEqual({ 操作人id: 乙, 从阶段: "订单", 从节点: "生产备货", 到阶段: "商机", 到节点: "首款支付", 清掉条数: 1, 清掉金额合计: 合计 });
+    expect(JSON.parse(记[0].detail!)).toEqual({ 操作人id: 乙, 从阶段: "订单", 从节点: "生产备货", 到阶段: "商机", 到节点: "首款支付", 清掉条数: 1, 清掉金额合计: 合计, 币种: expect.any(String) });
     // 摘要里的金额带 ¥ 和千分位（E-540），detail 里仍是数值
     expect(记[0].summary).toContain(`合计 ${金额(合计)}`);
+    expect(记[0].summary.startsWith("清掉 1 条已固定提成，合计 ")).toBe(true);
   });
   it("没固定过（0 条）：清不到东西，不写记录", async () => {
     await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));

@@ -2,6 +2,7 @@
 
 import { Table, Tag, Alert } from "antd";
 import { dayjs } from "@/lib/utils";
+import { 明细文字 } from "@/lib/audit-detail";
 import { useBusiness } from "@/lib/business-client";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
@@ -59,16 +60,6 @@ const ENTITY_LABEL: Record<string, string> = {
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };
-/** 明细是入库时序列化的 JSON，格式化给人看；万一存了非法内容也不能让页面崩 */
-function safeJson(raw: string | null): string {
-  if (!raw) return "";
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
-  } catch {
-    return raw;
-  }
-}
-
 const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_undo: "default",
@@ -110,7 +101,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                         color: "var(--ink-soft)",
                       }}
                     >
-                      {safeJson(r.detail)}
+                      {明细文字(r.detail)}
                     </pre>
                   ),
                 }}
