@@ -265,6 +265,7 @@ async function 固定实际提成(tx: Prisma.TransactionClient, projectId: strin
 export async function 节点变了的提成(
   tx: Prisma.TransactionClient, projectId: string,
   从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string },
+  at?: Date,
 ): Promise<void> {
   if (!企业版() || 从.phase === 到.phase) return;
   if (到.phase === "订单") await 固定实际提成(tx, projectId);
@@ -280,7 +281,7 @@ export async function 节点变了的提成(
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true } });
     await tx.auditLog.create({
       data: {
-        userId: 操作人.id, userName: u?.name ?? "",
+        userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
         action: "clear-commission", entity: "Project", entityId: projectId,
         summary: `项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」，清掉 ${清的.length} 条已固定的实际提成，合计 ${金额}`,
         detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 金额 }),

@@ -290,4 +290,23 @@ describe("退出订单清掉已固定的实际提成（E-531）：写操作记�
     await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
     expect(await 清记录()).toHaveLength(0);
   });
+  it("固定过但合计为空的一条：条数照算，金额只加非空的（这条按 0）", async () => {
+    await 赢单();
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { fixedTotal: null } });
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(JSON.parse(记[0].detail!)).toMatchObject({ 清掉条数: 1, 清掉金额合计: 0 });
+  });
+  it("操作人 id 为空串：照样清、写记录（名字回落「系统」）、事务不回滚；给了 at 就用它", async () => {
+    await 赢单();
+    const at = new Date("2026-01-02T03:04:05Z");
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: "" }, at));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(记[0]).toMatchObject({ userName: "系统" });
+    expect(记[0].at).toEqual(at);
+  });
 });
