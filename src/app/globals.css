@@ -2506,6 +2506,8 @@ button.ais-hd-b { cursor: pointer; }
 .prop-f-block { flex-basis: 100%; align-items: flex-start; }
 .prop-f-block > .prop-f-src.is-open { white-space: normal; overflow-wrap: anywhere; } /* 补画像来源句触屏点开看全文（平时一行省略） */
 .prop-f-block > *:last-child { flex: 1; }
+.prop-f-block.prop-f-wrapsrc { flex-wrap: wrap; } /* 补画像：来源句单独占一行（所有宽度；不用 :has，老内核会退化成 0 宽） */
+.prop-f-block > .prop-f-src { flex: 1 1 100%; }
 /* 内容框 + 下面那一行无意义沟通提示（F-052）叠成一列；min-width 0 让提示的省略号生效、不撑宽卡片 */
 .prop-f-stack { display: flex; flex-direction: column; min-width: 0; }
 /* 整行的多选（AI 卡的阻碍原因）：占满剩下的宽，长标签不把卡撑宽 */
@@ -7085,4 +7087,4 @@ button.proj-miss-chip { cursor: pointer; }
 .profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
 .profile-suggest-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: 28px; cursor: pointer; }
-@media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } .prop-f-block:has(> .prop-f-src) { flex-wrap: wrap; } .prop-f-block > .prop-f-src { flex: 1 1 100%; } }
+@media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }

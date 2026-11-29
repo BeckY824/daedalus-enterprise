@@ -224,7 +224,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
         draft.条们.map((c, i) => {
           const 改条 = (patch: Partial<typeof c>) => 设({ 条们: draft.条们.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
           return (
-            <F key={c.键} label={c.名} 现值={c.现值.join("、")} block>
+            <F key={c.键} label={c.名} 现值={c.现值.join("、")} block wrapSrc>
               <Checkbox aria-label={`补${c.名}`} checked={c.勾} onChange={(e) => 改条({ 勾: e.target.checked })} />
               <Select
                 size="small"
@@ -273,7 +273,7 @@ function Src来源句({ text, title }: { text: string; title: string }) {
       tabIndex={0}
       aria-expanded={开}
       onClick={() => set开(!开)}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), set开(!开))}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && (e.preventDefault(), set开(!开))}
     >
       {text}
     </span>
@@ -281,9 +281,9 @@ function Src来源句({ text, title }: { text: string; title: string }) {
 }
 
 /** 和 ProposalCard 的 Field 同一套样式（prop-f），这里不要逐项勾 */
-function F({ label, children, block, 现值 }: { label: string; children: React.ReactNode; block?: boolean; 现值?: string }) {
+function F({ label, children, block, 现值, wrapSrc }: { label: string; children: React.ReactNode; block?: boolean; 现值?: string; wrapSrc?: boolean }) {
   return (
-    <div className={`prop-f${block ? " prop-f-block" : ""}`}>
+    <div className={`prop-f${block ? " prop-f-block" : ""}${wrapSrc ? " prop-f-wrapsrc" : ""}`}>
       <span className="prop-f-l">{label}</span>
       {现值 !== undefined && (
         <span className="prop-f-was">

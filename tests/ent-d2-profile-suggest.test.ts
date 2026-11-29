@@ -308,14 +308,20 @@ describe("入口接线（源码扫描）", () => {
     expect(host).toMatch(/setTimeout\(\(\) => 收掉/);
     expect(host).toMatch(/usePathname/);
   });
-  it("手机窄屏：补画像来源句换到选项下面整行、一行省略号（不挤成竖条）；类名在组件、规则并进 767 媒体块、不新增 !important", () => {
+  it("手机窄屏：补画像来源句换到选项下面整行、一行省略号（不挤成竖条）；类名在组件、规则在所有宽度（不在媒体块）、不新增 !important", () => {
     const tsx = 读("src/components/ProjectProposalFields.tsx");
     expect(tsx).toMatch(/prop-f-v prop-f-src fulltext/);
     const css = 读("src/app/globals.css");
-    const 行 = css.split("\n").find((l) => l.includes("html.fbt-room .profile-suggest-float") && l.startsWith("@media (max-width: 767px)")) ?? "";
-    expect(行).toMatch(/\.prop-f-block:has\(> \.prop-f-src\) \{ flex-wrap: wrap; \}/);
-    expect(行).toMatch(/\.prop-f-block > \.prop-f-src \{ flex: 1 1 100%; \}/);
-    expect(行).not.toContain("!important");
+    expect(tsx).toMatch(/prop-f\$\{block \? " prop-f-block" : ""\}\$\{wrapSrc \? " prop-f-wrapsrc" : ""\}/);
+    expect(tsx).toMatch(/block wrapSrc>/);
+    expect(tsx).toMatch(/!e\.metaKey && !e\.ctrlKey/);
+    // 规则在所有宽度生效：不在任何 @media 行里、不用 :has；jsdom 量不了布局，实际宽度留给 3703 按 >767 / 375 实测
+    const 规则行 = css.split("\n").filter((l) => /\.prop-f-block\.prop-f-wrapsrc|\.prop-f-block > \.prop-f-src \{ flex: 1 1 100%/.test(l));
+    expect(规则行.length).toBe(2);
+    for (const l of 规则行) expect(l.startsWith("@media")).toBe(false);
+    expect(规则行.join("\n")).toMatch(/\.prop-f-block\.prop-f-wrapsrc \{ flex-wrap: wrap; \}/);
+    expect(规则行.join("\n")).toMatch(/\.prop-f-block > \.prop-f-src \{ flex: 1 1 100%; \}/);
+    expect(css).not.toContain(".prop-f-block:has(");
   });
   it("来源句所有宽度都一行省略（复用 .fulltext）、触屏点一下展开看全文、再点或点外面收起；不用行内 style / !important", () => {
     const tsx = 读("src/components/ProjectProposalFields.tsx");
