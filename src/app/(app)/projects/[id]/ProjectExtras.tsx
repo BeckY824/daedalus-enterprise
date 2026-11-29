@@ -18,7 +18,7 @@ import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种 } fro
 import { dayjs } from "@/lib/utils";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
-import { 改项目画像Action } from "../actions";
+import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
@@ -150,7 +150,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           <span className="muted">
             最近一次 AI 补的 · {dayjs(画像.最近补.at).format("MM-DD HH:mm")}{画像.最近补.本人 ? "" : ` · ${画像.最近补.谁名}确认`} · {画像.最近补.画像项.map((x) => x.名).join("、")}
           </span>
-          <ProfileUndoList key={`${画像.最近补.号}:${JSON.stringify(画像.最近补.项态)}`} 号={画像.最近补.号} projectId={projectId} 画像项={画像.最近补.画像项} 项态={画像.最近补.项态} 能撤={画像.最近补.本人 && 画像.最近补.可撤 && 能改} />
+          <ProfileUndoList key={`${画像.最近补.号}:${JSON.stringify(画像.最近补.项态)}`} 号={画像.最近补.号} projectId={projectId} 画像项={画像.最近补.画像项} 项态={画像.最近补.项态} 能撤={画像.最近补.本人 && 画像.最近补.可撤 && 能改} 撤回={撤回补画像Action} />
         </div>
       )}
       {话 && (话.错 ? <div role="alert" className="cd-task-err">{话.字}</div> : <div role="status" className="cd-transfer-sent">{话.字}</div>)}

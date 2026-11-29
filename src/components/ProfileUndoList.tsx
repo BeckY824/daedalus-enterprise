@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { 撤回补画像Action } from "@/app/(app)/projects/actions";
+import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
 
 /**
  * 补画像「逐项退回 / 整次撤销」的一块（D2）：操作记录里那条 AI 补画像、项目画像那块「最近一次 AI 补的」共用，
@@ -15,9 +15,11 @@ export type 补画像撤销入参 = {
   项态: Record<string, "已退" | "改过">;
   /** 有撤销入口（确认的本人、没带自动推进）；false = 只看 */
   能撤: boolean;
+  /** 撤回入口（调用方传 projects/actions 的 撤回补画像Action；不在这里直接引，免得拖着服务端模块进各页的 UI 测试打包） */
+  撤回: typeof 撤回补画像Action;
 };
 
-export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初态, 能撤 }: 补画像撤销入参) {
+export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初态, 能撤, 撤回 }: 补画像撤销入参) {
   const router = useRouter();
   const [态, set态] = useState(初态);
   const [忙, set忙] = useState(false);
@@ -28,7 +30,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
     set忙(true);
     set错("");
     try {
-      const r = await 撤回补画像Action(projectId, 号, 项们);
+      const r = await 撤回(projectId, 号, 项们);
       if (!r.ok) {
         if (项们?.length === 1 && r.原因) set态((c) => ({ ...c, [项们[0]]: r.原因 === "已退" ? "已退" : "改过" }));
         set错(r.原因 === "改过" && 项们?.length === 1 ? `${画像项.find((x) => x.键 === 项们[0])?.名 ?? ""}：这一项写入后又改过，不能退` : r.error);

@@ -13,14 +13,13 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "d2-undo", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});");
-  stub(/projects\/actions$/, "export const 撤回补画像Action=async(p,号,项们)=>{(window.__撤们=window.__撤们||[]).push([p,号,项们??null]);return window.__回(项们)};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "js", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import List from '@/components/ProfileUndoList';
     const 项=[{键:'budgetLevel',名:'预算能力',旧文:'—',新文:'预算充足'},{键:'priceSense',名:'价格感知',旧文:'—',新文:'价格认可'}];
-    window.__渲=(能撤,项态)=>createRoot(document.getElementById('root')).render(<List 号="n1" projectId="p1" 画像项={项} 项态={项态} 能撤={能撤}/>);
+    window.__渲=(能撤,项态)=>createRoot(document.getElementById('root')).render(<List 撤回={async(p,号,项们)=>{(window.__撤们=window.__撤们||[]).push([p,号,项们??null]);return window.__回(项们)}} 号="n1" projectId="p1" 画像项={项} 项态={项态} 能撤={能撤}/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
