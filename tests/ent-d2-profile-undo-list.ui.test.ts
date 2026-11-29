@@ -101,11 +101,11 @@ it("390 宽：「写入后又改过，不能退」换到下一行，项名不被
 });
 
 it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像」是链接，带 ?project=），不出退回按钮", async () => {
-  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找 李四 在项目画像里直接改" } });
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } });
   try {
     await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，这里不能再退回" }).waitFor();
     const 行 = page.locator("[data-testid=prof-undo-hint-project]");
-    expect(await 行.innerText()).toBe("请找 李四 在项目画像里直接改");
+    expect(await 行.innerText()).toBe("请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回");
     expect(await 行.locator("a").getAttribute("href")).toBe("/customers/c1?project=p1");
     expect(await 行.locator("a").innerText()).toBe("项目画像");
     expect(await page.locator("button").count()).toBe(0);
@@ -113,7 +113,7 @@ it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像�
 });
 
 it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各从哪改", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
+  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你是系统管理员，可直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
   try {
     await page.locator("[data-testid=prof-undo-push]", { hasText: "这次写入已自动推进了节点，整次不能撤" }).waitFor();
@@ -122,7 +122,7 @@ it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各�
 });
 
 it("撤不掉③：某一项又被改过，第一行照旧「写入后又改过，不能退」，第二行写谁几点改成了什么；点退回被拒也出这句", async () => {
-  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项";
+  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项，也可请改它的 张三 改回来";
   const page = await 开(true, { budgetLevel: "改过" }, undefined, { 改过: { budgetLevel: 句 } });
   try {
     const 项 = page.locator("[data-testid=prop-done-item-budgetLevel]");
@@ -142,7 +142,7 @@ it("撤不掉③：某一项又被改过，第一行照旧「写入后又改过�
 });
 
 it("撤不掉②里的「项目看板」是链接（/projects），「项目画像」带 ?project=；两个链接各一个", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
+  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你是系统管理员，可直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
   try {
     const 行 = page.locator("[data-testid=prof-undo-hint-push]");

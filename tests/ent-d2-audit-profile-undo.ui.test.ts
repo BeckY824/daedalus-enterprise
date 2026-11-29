@@ -46,7 +46,7 @@ it("本人、可撤：有退回和整次撤销", async () => {
 });
 
 it("系统管理员看（本人 = false）：没有按钮，改过的下一步照出", async () => {
-  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项";
+  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项，也可请改它的 张三 改回来";
   const page = await 开({ ...基, 本人: false, 项态: { budgetLevel: "改过" }, 指引: { 改过: { budgetLevel: 句 } } });
   try {
     const 行 = page.locator("[data-testid=prof-undo-hint-budgetLevel]");
@@ -65,7 +65,7 @@ it("系统管理员看且项目还管得了（只读 = false）也不出按钮�
 });
 
 it("带了自动推进（可撤 = false）：日志里也显示状态 + 下一步，没有按钮", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
+  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你是系统管理员，可直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
   const page = await 开({ ...基, 可撤: false, 指引: { 改过: {}, 推进: 话 } });
   try {
     await page.locator("[data-testid=prof-undo-push]", { hasText: "这次写入已自动推进了节点，整次不能撤" }).waitFor();
@@ -75,18 +75,18 @@ it("带了自动推进（可撤 = false）：日志里也显示状态 + 下一�
 });
 
 it("本人但项目已转走（只读 = true）：无按钮，状态 + 下一步", async () => {
-  const page = await 开({ ...基, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找 李四 在项目画像里直接改" } } });
+  const page = await 开({ ...基, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } } });
   try {
-    await page.locator("[data-testid=prof-undo-hint-project]", { hasText: "请找 李四 在项目画像里直接改" }).waitFor();
+    await page.locator("[data-testid=prof-undo-hint-project]", { hasText: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" }).waitFor();
     expect(await page.locator("button").count()).toBe(0);
   } finally { await page.close(); }
 });
 
 it("系统管理员看（本人 = false）且写入人已管不了：第三人称原因 + 下一步，无按钮", async () => {
-  const page = await 开({ ...基, 本人: false, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，写入人不能再退回", 下一步: "要改请找 李四 在项目画像里直接改" } } });
+  const page = await 开({ ...基, 本人: false, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，写入人不能再退回", 下一步: "要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } } });
   try {
     await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，写入人不能再退回" }).waitFor();
-    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe("要改请找 李四 在项目画像里直接改");
+    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe("要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回");
     expect(await page.locator("button").count()).toBe(0);
   } finally { await page.close(); }
 });

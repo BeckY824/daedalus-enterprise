@@ -104,7 +104,7 @@ const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字�
 type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
 /** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
 type 画像项态 = Record<string, 项去向>;
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
  * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
@@ -504,7 +504,7 @@ export default function ProposalCard({
         </span>
         <span className="prop-done-t">{describeProposal(draft, b.customer, 字段表, b)}</span>
         <span className="prop-done-acts">
-          {落印?.撤销 && 还有项能退(落印) && (
+          {落印?.撤销 && 还有项能退(落印) && !落印.项目指引 && (
             <button type="button" className="cli-link" onClick={() => void undo()} disabled={撤销中}>
               {撤销中 ? "撤销中…" : "撤销"}
             </button>
@@ -537,7 +537,7 @@ export default function ProposalCard({
                       <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                       {落印.项说明?.[it.键] && 落印.项目 && <ProfileUndoHint 话={落印.项说明[it.键]} projectId={落印.项目} 客户={draft.customerId || undefined} testid={`prof-undo-hint-${it.键}`} />}
                     </>
-                  ) : (
+                  ) : 落印.项目指引 ? null : (
                     <button type="button" className="cli-link prop-done-item-b" onClick={() => void undo([it.键])} disabled={撤销中} aria-label={`退回${it.名}`}>
                       退回
                     </button>
@@ -547,6 +547,12 @@ export default function ProposalCard({
             })}
           </ul>
         ) : null}
+        {落印?.项目指引 && 落印.项目 && 落印.画像项?.some((x) => !落印.项态?.[x.键]) && (
+          <>
+            <span className="muted" data-testid="prop-done-pool">{落印.项目指引.状态}</span>
+            <ProfileUndoHint 话={落印.项目指引.下一步} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
+          </>
+        )}
         {撤错 && (
           <span className="prop-err prop-err-inline" role="alert">
             {撤错}

@@ -54,6 +54,8 @@ export type 恢复回执 = {
   项态: Record<string, 项去向>;
   /** 「又改过」各项的下一步（键 → 一句） */
   项说明: Record<string, string>;
+  /** 项目已转走 / 进了公海 / 本人此刻管不了：刷新后回执上也要写原因 + 下一步（找谁、从哪改），不出退回按钮；可看 = false 时「项目画像」不做链接 */
+  项目指引?: { 状态: string; 下一步: string; 可看?: boolean };
 };
 
 const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
@@ -106,20 +108,20 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   const 自己负责 = !!看 && !在公海 && 项目.ownerId === 看.id;
   const 负责人名 = 项目.ownerId && !在公海 && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
   // 编辑留痕只在真有「改过」项时才查（先把各行各项的去向算完，见下）
-  let 改动们: { at: Date; userName: string | null; summary: string }[] | null = null;
+  let 改动们: { at: Date; userId: string | null; userName: string | null; summary: string }[] | null = null;
   // 操作日志对非管理员只给自己的行（限定层 AuditLog = userId 本人）：别人改的留痕不包 看全部 就读不到，销售本人在项目画像卡上看不到「<人> <时间> 改过」（11-29，3706 实操）。
   // 只在 能看 时才走到这里（谁改的 前有 能看 守着），看不到项目的人不会拿到人和时间
   const 取改动们 = async () => 改动们 ??= await 看全部(() => prisma.auditLog.findMany({
     where: { action: "update", entity: "Project", entityId: projectId, summary: { contains: "：改了" } },
-    orderBy: { at: "desc" }, take: 200, select: { at: true, userName: true, summary: true },
+    orderBy: { at: "desc" }, take: 200, select: { at: true, userId: true, userName: true, summary: true },
   }));
-  const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set<string>() }; } });
-  const 谁改的 = async (键: string, 之后: Date, 本行: string): Promise<{ 谁?: string; 时?: string }> => {
+  const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁Id: x.userId ?? "", 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁Id: x.userId ?? "", 谁: x.userName ?? "", 键们: new Set<string>() }; } });
+  const 谁改的 = async (键: string, 之后: Date, 本行: string): Promise<{ 谁?: string; 时?: string; 本人改的?: boolean }> => {
     const 名 = 项名(键);
     const 手改 = (await 取改动们()).find((x) => x.at > 之后 && x.summary.split("：改了")[1]?.split("、").includes(名));
     const 再补 = 各次写入键.find((x) => x.id !== 本行 && x.at > 之后 && x.键们.has(键));
-    const 取 = 手改 && 再补 ? (手改.at >= 再补.at ? { at: 手改.at, 谁: 手改.userName ?? "" } : { at: 再补.at, 谁: 再补.谁 }) : 手改 ? { at: 手改.at, 谁: 手改.userName ?? "" } : 再补 ? { at: 再补.at, 谁: 再补.谁 } : null;
-    return 取?.谁 ? { 谁: 取.谁, 时: dayjs(取.at).format("MM-DD HH:mm") } : {};
+    const 取 = 手改 && 再补 ? (手改.at >= 再补.at ? { at: 手改.at, 谁Id: 手改.userId ?? "", 谁: 手改.userName ?? "" } : { at: 再补.at, 谁Id: 再补.谁Id, 谁: 再补.谁 }) : 手改 ? { at: 手改.at, 谁Id: 手改.userId ?? "", 谁: 手改.userName ?? "" } : 再补 ? { at: 再补.at, 谁Id: 再补.谁Id, 谁: 再补.谁 } : null;
+    return 取?.谁 ? { 谁: 取.谁, 时: dayjs(取.at).format("MM-DD HH:mm"), ...(!!看 && !!取.谁Id && 取.谁Id === 看.id ? { 本人改的: true } : {}) } : {};
   };
   let 领情况: { 能领: boolean; 自己放的: boolean } | null = null;
   const 取领情况 = async () => {
@@ -148,7 +150,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     const 指引: 撤销指引 = { 改过: {}, ...(能看 ? {} : { 可看: false }) };
     const 还能退 = 画.可撤 !== false && 写入.some((w) => !项态[w.键]);
     if (还能退 && 看 && 行.userId === 看.id && !能管) 指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, ...(await 取领情况()) });
-    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
+    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
     for (const w of 写入) {
       if (项态[w.键] !== "改过") continue;
       指引.改过[w.键] = 改过下一步({
@@ -172,7 +174,7 @@ export async function 取恢复回执(me: { id: string }, projectId: string, 上
   // 每一项都退回去 / 又改过了 = 没有能退的了，不再摆回执
   const 们 = (await 取补画像记录们(projectId, { 谁: me.id }, me as Parameters<typeof 能管项目>[0])).filter(能退).slice(0, 上限);
   return 们.map((r) => ({
-    审计号: r.审计号, at: r.at, 号: r.号, 项态: r.项态, 画像项: r.画像项, 项说明: r.指引.改过,
+    审计号: r.审计号, at: r.at, 号: r.号, 项态: r.项态, 画像项: r.画像项, 项说明: r.指引.改过, ...(r.指引.项目 ? { 项目指引: { ...r.指引.项目, ...(r.指引.可看 === false ? { 可看: false } : {}) } } : {}),
     卡: {
       id: `project_profile-restored-${r.审计号}`, kind: "project_profile", customerId: r.customerId, customerName: r.customerName, reason: "按你刚记的这条沟通补画像",
       targetId: r.项目, targetName: r.项目名, projectId: r.项目, followUpId: "",
@@ -220,15 +222,18 @@ export async function 取项目补画像记录们(projectId: string, 看?: Param
 
 /** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */
 export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], projectId: string) {
-  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } });
+  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { ...权限项目选 } });
   if (!项) return null;
   const org = await 权限组织();
   const 在公海 = !!项.pooledAt;
+  const 能管 = 能管项目(me, 项, org);
+  // 看的人打不开这个项目：下一步里只写角色、不写负责人名（口径同记录里的指引）
+  const 能看 = 能管 || (能看项目(me, 带已加入(项), org) && !(await 原负责人挡着(prisma, me, { id: projectId, pooledAt: 项.pooledAt })));
   const 自己负责 = !在公海 && 项.ownerId === me.id;
   const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
-  return { 能管: 能管项目(me, 项, org), 在公海, 负责人名, 自己负责, 自己放的, 能领 };
+  return { 能管, 能看, 在公海, 负责人名, 自己负责, 自己放的, 能领 };
 }
 
 /** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */

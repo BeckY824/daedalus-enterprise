@@ -173,6 +173,19 @@ it("刷新后恢复：项目页加载就摆回执，逐项「旧 → 新」、�
   } finally { await page.close(); }
 });
 
+it("入口① 刷新后恢复的回执：项目已转走 → 写「项目已转给 谁」+ 下一步（找现在的负责人 / 走转让「项目转让」），不出退回和撤销按钮", async () => {
+  const 指 = { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" };
+  const page = await 开恢复([{ ...恢复一条, 项目指引: 指 }]);
+  try {
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    expect(await page.locator("[data-testid=prop-done-pool]").innerText()).toBe(指.状态);
+    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe(指.下一步);
+    expect(await page.locator("[data-testid=prof-undo-hint-project] a").first().getAttribute("href")).toBe("/customers/c1?project=p1");
+    expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button").count()).toBe(0);
+    expect(await page.locator(".prop-done-acts button", { hasText: "撤销" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("× 关过的回执（localStorage 里有审计号）刷新后不再恢复；非项目页不取", async () => {
   const 关过 = await 开恢复([恢复一条], ["a1"]);
   try {

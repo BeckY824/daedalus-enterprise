@@ -49,16 +49,16 @@ const 回执项 = [
   { 键: "priceSense", 名: "价格感知", 旧文: 长值, 新文: 长值 + "新" },
 ];
 
-async function 渲染并确认(width: number, 撤回: string) {
+async function 渲染并确认(width: number, 撤回: string, 额外: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://d2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
-  await page.evaluate(([c, 项, 撤]) => {
-    Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1" });
+  await page.evaluate(([c, 项, 撤, 外]) => {
+    Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1", ...(外 as object) });
     Reflect.set(window, "__撤回", new Function("项们", 撤 as string));
     (window as unknown as { __render: (a: unknown) => void }).__render(c);
-  }, [卡, 回执项, 撤回] as const);
+  }, [卡, 回执项, 撤回, 额外] as const);
   await page.locator(".prop-ok").click();
   await page.locator("[data-testid=prop-done-items]").waitFor();
   return { page, errors };
@@ -116,7 +116,7 @@ it("这一项写入后又改过：标「不能退」、没有退回按钮；其�
 });
 
 it("撤不掉③在回执里：第一行「写入后又改过，不能退」，第二行灰字写谁几点改成了什么，「项目画像」是带 ?project= 的链接", async () => {
-  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。要改请在项目画像里直接改这一项";
+  const 句 = "张三 11-29 14:05 改过，现在是「预算不足」。请找改它的 张三 改回来（在项目画像里改这一项）；他改不了的，找 李四 在项目画像里直接改";
   const { page } = await 渲染并确认(390, `return {ok:false,error:'预算能力：这一项写入后又改过，不能退',原因:'改过',说明:{budgetLevel:'${句}'}}`);
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
@@ -129,11 +129,11 @@ it("撤不掉③在回执里：第一行「写入后又改过，不能退」，�
   } finally { await page.close(); }
 });
 
-it("撤不掉①在回执里：项目转走后点退回，错误句带「请找 谁 在项目画像里直接改」", async () => {
-  const { page } = await 渲染并确认(390, "return {ok:false,error:'项目已转给 李四，这里不能再退回。请找 李四 在项目画像里直接改'}");
+it("撤不掉①在回执里：项目转走后点退回，错误句带「请找现在的负责人 谁；要拿回项目走转让」", async () => {
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回'}");
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
-    await page.locator("[role=alert]", { hasText: "项目已转给 李四，这里不能再退回。请找 李四 在项目画像里直接改" }).waitFor();
+    await page.locator("[role=alert]", { hasText: "项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" }).waitFor();
   } finally { await page.close(); }
 });
 
@@ -171,5 +171,16 @@ it("长状态（已改回原值）在项名下方；1280 宽下短项（退回�
     await page.evaluate(() => { const li = document.querySelector("[data-testid=prop-done-item-priceSense]")!; li.querySelector("button")?.remove(); const s = document.createElement("span"); s.className = "prop-done-item-s is-long"; s.textContent = "已改回原值"; li.appendChild(s); });
     const 下 = await page.evaluate(() => { const li = document.querySelector("[data-testid=prop-done-item-priceSense]")!; const t = li.querySelector(".prop-done-item-t")!.getBoundingClientRect(); const s = li.querySelector(".prop-done-item-s")!.getBoundingClientRect(); return s.top >= t.bottom - 1; });
     expect(下).toBe(true);
+  } finally { await page.close(); }
+});
+
+it("撤不掉②在回执里：带了自动推进，回执那行写「找 项目负责人 谁（或系统管理员）在项目看板拖回」，「项目看板」是链接", async () => {
+  const 推进 = "已自动推到 需求确认（这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；这次推进的节点你是项目负责人，请在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退））";
+  const { page } = await 渲染并确认(390, "return {ok:true,退了:项们,没退:[],全退:false}", { 推进 });
+  try {
+    const 行 = page.locator("[data-testid=prop-done-push]");
+    await 行.waitFor();
+    expect(await 行.innerText()).toBe(推进);
+    expect(await 行.locator("a", { hasText: "项目看板" }).count()).toBe(1);
   } finally { await page.close(); }
 });
