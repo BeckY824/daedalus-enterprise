@@ -21,8 +21,9 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
-import { 查重可领 } from "@/lib/enterprise/dedupe-claim";
+import { 查重可领, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "@/lib/enterprise/repeat-inquiry";
 import { 号码归属地 } from "@/lib/enterprise/phone-region";
 import { 同号协同情况, type 协同情况 } from "@/lib/enterprise/same-number-collab";
@@ -41,12 +42,13 @@ export type 查号码结果 =
    * 挂靠 = 「重复」时露出负责人（姓名 · 级别 · 状态）、台账那一行的 id（给「申请挂靠」）、是否同组（P-挂靠-01，lib/enterprise/dupe-ledger.ts）
    * 市场可领 = 「公海待捞」、我是市场成员（F-016）：给「领取并记沟通」（pool-actions.ts 查重领取，领了自动分给销售），不给「去领取」（公海页市场成员领不了）。
    *   原负责人是我的：我是客户创建人才给（用户 11-19「仅对创建人豁免，对其他人有效」），给了就不带 原负责人是我（两个不同时为真）
+   * 已标无效 = 「公海待捞」里标了无效的客户（M-权限-03、X-137）：不给「去领取」「领取并记沟通」；可恢复 = 我有恢复权限（系统管理员、回收站副手，本线），向导 / 首页查重框 / AI 卡给「恢复有效」键
    * 出口C = 「重复」、我是市场成员、客户不在公海 / 交接中（重复咨询第一步，lib/enterprise/repeat-inquiry.ts）：给「在 X 名下新建线索」
    *   （customers/repeat-inquiry-actions.ts 出口C建线索）；负责人接不了指定分配的带 交销售，键写「新建线索交销售」（按区域自动分给销售）
    * 在推个数 = 我是市场成员、撞上本机的客户（重复 / 公海待捞 / 我的通讯录已有）：这位客户名下在推的项目个数，含 0（repeat-inquiry.ts 撞号在推个数）。
    *   只有个数，不带项目名；不是市场成员、回收站里的、团队版服务端撞的没有这格
    */
-  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 挂靠?: 撞号露出; 市场可领?: true; 出口C?: 出口C按钮; 在推个数?: number };
+  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 出口C?: 出口C按钮; 在推个数?: number };
 
 export async function 查号码(类型: string, 值: string): Promise<查号码结果> {
   return 查号码内核(类型, 值, true);
@@ -67,10 +69,11 @@ async function 查号码内核(类型: string, 值: string, 记: boolean): Promi
   // 撞了有人在跟的：露出负责人 + 记撞号台账（问同事撞的本机没这位客户，号码撞上 回 null）
   const 挂靠 = 结论.状态 === "重复" ? await 号码撞上(me.id, 我, 号) : null;
   const 市场可领 = 结论.状态 === "公海待捞" && await 查重可领(me.id, 号);
+  const 可恢复 = 结论.状态 === "公海待捞" && 结论.已标无效 && !!(await 查重可恢复(me, 号));
   const 出口C = 结论.状态 === "重复" ? await 出口C按钮给不给(me.id, 号) : null;
   if (记) void 记查询(me.id, "号码", `${号.类型}|${号.键}`, 号码撞别组(挂靠));
   const 在推个数 = 结论.状态 === "重复" || 结论.状态 === "公海待捞" || 结论.状态 === "我的通讯录已有" ? await 撞号在推个数(me.id, 号) : null;
-  return { ok: true, 状态: 结论.状态, 提示: 结论.提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
+  return { ok: true, 状态: 结论.状态, 提示: 结论.提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 
 export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名撞结论; 提示: string } | { ok: false; error: string };
@@ -147,5 +150,29 @@ export async function 从回收站捞回(类型: string, 值: string): Promise<�
     const 联系人 = r.回来的.length - 客户;
     const 提示 = `已从回收站捞回${客户 ? ` ${客户} 位客户（连同联系人、项目、跟进）` : ""}${客户 && 联系人 ? "、" : ""}${联系人 ? ` ${联系人} 位联系人` : ""}`;
     return { ok: true, 提示, 查: await 查号码内核(类型, 值, false) };
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 查重撞上「已标无效」的客户，就地恢复有效（X-137）：只认号码不认 id，服务端重查、重判权限和业务线（查重可恢复），
+ * 再走公海页同一个 恢复有效客户（记审计 pool-restore），回新的查重结论，外面照新结论摆（恢复后就是普通的「公海待捞」，领取 / 分配照现有流程）。
+ * 没权限的、别线的、已被别人先恢复的：说原因 / 按最新结论摆，不报成出错
+ */
+export type 恢复无效结果 = { ok: true; 提示: string; 查: 查号码结果; 已不在?: true } | { ok: false; error: string };
+export async function 恢复无效并重查(类型: string, 值: string): Promise<恢复无效结果> {
+  try {
+    const me = await requireUser();
+    if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+    const 号 = 验号码(类型, 值);
+    if (!号.ok) return { ok: false, error: 号.提示 };
+    const id = await 查重可恢复(me, 号);
+    if (!id) {
+      const 查 = await 查号码内核(类型, 值, false);
+      if (查.ok && 查.状态 === "公海待捞" && 查.已标无效) return { ok: false, error: "只有系统管理员或回收站副手能恢复无效客户（设了业务线的只能恢复本线的）" };
+      return { ok: true, 已不在: true, 提示: "这个客户已不是无效状态了，按最新的查重结果来", 查 };
+    }
+    const r = await 恢复有效客户([id]);
+    if (!r.ok) return { ok: false, error: r.error };
+    return { ok: true, 提示: "已恢复成有效客户，可以照常领取或分配", 查: await 查号码内核(类型, 值, false) };
   } catch (e) { return 不在了(e); }
 }

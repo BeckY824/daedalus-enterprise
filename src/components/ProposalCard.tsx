@@ -42,6 +42,7 @@ import dynamic from "next/dynamic";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
+import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
 import { 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
@@ -197,6 +198,8 @@ export default function ProposalCard({
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 市场成员撞上公海里的客户（F-016）：错误旁边摆「领取并记沟通」 */
   const [公海号, set公海号] = useState<{ 类型: string; 值: string } | null>(null);
+  // 撞上公海里已标无效的客户（X-137）：有恢复权限的给「恢复有效」
+  const [无效号, set无效号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 撞上同事名下的客户、我是市场成员、负责人能接指定分配（重复咨询第一步 · 出口 C）：卡上给「在 X 名下新建线索」 */
   const [同事号, set同事号] = useState<{ 类型: string; 值: string; 负责人名: string; 交销售?: true } | null>(null);
   /** 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数），错误下面一行；服务端不是市场成员不带 */
@@ -296,6 +299,7 @@ export default function ProposalCard({
     setErr("");
     set回收站号(null);
     set公海号(null);
+    set无效号(null);
     set同事号(null);
     set在推个数(null);
     set我名下客户(null);
@@ -348,6 +352,7 @@ export default function ProposalCard({
     setErr(给人看的错(r.error, "没写进去，可以再点一次", "AI 卡"));
     set回收站号(r.回收站号 ?? null);
     set公海号(r.公海号 ?? null);
+    set无效号(r.无效号 ?? null);
     set同事号(r.同事号 ?? null);
     set在推个数(r.在推个数 ?? null);
     set我名下客户(r.我名下客户 ?? null);
@@ -917,6 +922,20 @@ export default function ProposalCard({
           {公海号 && (
             <div className="prop-err-act">
               <DedupeClaimKey 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={() => router.refresh()} />
+            </div>
+          )}
+          {无效号 && (
+            <div className="prop-err-act">
+              <RestoreInvalidKey
+                类型={无效号.类型}
+                值={无效号.值}
+                恢复了={(查) => {
+                  // 恢复后客户回到普通公海：按服务端重查的结论说一句，卡片不再重复建档
+                  set无效号(null);
+                  setErr(查.ok && 查.状态 !== "首次录入" ? 查.提示 : "");
+                  router.refresh();
+                }}
+              />
             </div>
           )}
           {同事号 && (

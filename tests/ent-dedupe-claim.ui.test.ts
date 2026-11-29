@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) {
   stub(/^\.\.\/actions$/, "export const 建档向导=async()=>({ok:true,customerId:'c1',projectId:'p1'});export const 建档只建客户=async()=>({ok:true,customerId:'c2',projectId:null});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   // 查号码：撞上公海里的「星河电子」；市场可领 / 原负责人是我 由用例设
-  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});"));
+  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要系统管理员先恢复',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
   // 出口 C（重复咨询第一步）：框数据给负责人、渠道、撞上的联系人；交的时候记下参数（__C框 补框数据、__C回 换交的结果，由用例设）
   stub(/repeat-inquiry-actions$/, 补全动作桩("src/app/(app)/customers/repeat-inquiry-actions.ts", "export const 出口C框数据=async()=>({ok:true,负责人名:'销售甲某',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],有撞上的联系人:true,...(window.__C框??{})});export const 出口C建线索=async(t,v,f,n)=>{window.__建=[t,v,f,n];return window.__C回??{ok:true,提示:'已转给该客户负责人 销售甲某 跟进（在其名下新建了一条线索），这次的沟通已记在上面；你在项目列表里能看到进度',负责人:'销售甲某'}};"));
   stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att)=>{window.__领=[t,v,f,id,n,att];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
@@ -498,4 +498,39 @@ it("首页查重框（电脑 1280、手机 375）：撞上看不到的同事客�
   try {
     expect(await 不带.locator(".home-dedupe .ant-alert").innerText()).not.toContain("在推项目");
   } finally { await 不带.close(); }
+});
+
+it("已标无效（X-137）：向导、首页查重框都提示「已标无效」、不摆领取；有权限的摆「恢复有效」，点了恢复、面板回普通公海；没权限的只说找谁", async () => {
+  // 建档向导：有权限
+  const 有 = await 开(1280, { __无效: true, __可恢复: true });
+  try {
+    const 向导 = 有.getByRole("dialog").first();
+    expect(await 向导.innerText()).toContain("已标无效");
+    for (const 键 of ["去领取", "领取并记沟通"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+    await 向导.getByTestId("restore-invalid").click();
+    await 有.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
+    // 按新结论摆：回到普通公海待捞，有「去领取」，不再是已标无效（键跟着卸掉，同「从回收站捞回」）
+    await 向导.getByRole("button", { name: "去领取" }).waitFor();
+    expect(await 有.evaluate(() => (window as unknown as { __恢复参数: string[] }).__恢复参数)).toEqual(["手机号", "13905712266"]);
+    expect(await 向导.getByTestId("restore-invalid").count()).toBe(0);
+  } finally { await 有.close(); }
+  // 建档向导：没权限
+  const 无 = await 开(1280, { __无效: true });
+  try {
+    const 向导 = 无.getByRole("dialog").first();
+    expect(await 向导.innerText()).toContain("请找系统管理员恢复");
+    expect(await 向导.getByTestId("restore-invalid").count()).toBe(0);
+    expect(await 向导.getByRole("button", { name: "去领取" }).count()).toBe(0);
+  } finally { await 无.close(); }
+  // 首页「+」查重框
+  const 框有 = await 开(1280, { __查重框: true, __无效: true, __可恢复: true });
+  try {
+    expect(await 框有.locator(".home-dedupe").innerText()).toContain("已标无效");
+    await 框有.getByTestId("restore-invalid").waitFor();
+  } finally { await 框有.close(); }
+  const 框无 = await 开(1280, { __查重框: true, __无效: true });
+  try {
+    expect(await 框无.locator(".home-dedupe").innerText()).toContain("请找系统管理员恢复");
+    expect(await 框无.getByTestId("restore-invalid").count()).toBe(0);
+  } finally { await 框无.close(); }
 });

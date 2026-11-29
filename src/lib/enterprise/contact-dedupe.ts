@@ -352,7 +352,7 @@ export type 查号结论 =
   /** 在用的没撞、回收站里撞了（客户 11-05（X-10））：撞 只有「系统管理员」这个名字，没有客户名、id */
   | { 状态: "回收站里有"; 提示: string; 撞: 撞到的人 }
   /** 原负责人是我 = 我自己放回（或被收回）公海的、企业版原负责人领不回也看不到：向导不给「打开它」「去领取」（11-03 B7-3） */
-  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true };
+  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; 已标无效?: true };
 
 /**
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
@@ -373,6 +373,8 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
     createdAt: 看得见 ? 挑.createdAt.toISOString() : null,
   };
   if (挑.salesOwnerId === 我 && !挑.pool) return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞 };
+  // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
+  if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 提示: 查重提示.已标无效, 撞, 已标无效: true };
   if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const } : {}) };
   const 找谁 = await 离职负责人找谁(挑.salesOwnerId);
   if (找谁) return { 状态: "重复", 提示: 查重提示.重复离职(找谁, 撞.name), 撞: { ...撞, 负责人已离职找: 找谁 } };
@@ -402,7 +404,7 @@ export async function 首条撞的(db: 库, ids: string[]) {
   if (!ids.length) return null;
   const 们 = await 看全部(async () => db.customer.findMany({
     where: { id: { in: ids } },
-    select: { ...显名列, school: true, createdAt: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
+    select: { ...显名列, school: true, createdAt: true, poolInvalidAt: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 1,
   }));

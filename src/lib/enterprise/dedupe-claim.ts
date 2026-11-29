@@ -44,6 +44,8 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "./org";
 import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "./contact-dedupe";
+import { 能恢复, type 谁 } from "./permissions";
+import { 公海别线的 } from "./pool-line-guard";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -121,7 +123,22 @@ export async function 查重可领(meId: string, 号: 验好的号): Promise<boo
   if (!能查重领取(await 权限组织(), meId)) return false;
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
   if (!挑?.pool) return false;
+  if (挑.poolInvalidAt) return false; // 标了无效的谁都领不了（X-137）：不摆领取，摆「已标无效」和恢复入口
   return !(await 发起人领不回(prisma, 挑, meId));
+}
+
+/**
+ * 查重撞上「已标无效」的客户时这位能不能就地恢复（X-137）：权限和公海页、详情页的「恢复有效」同一把——
+ * 系统管理员、回收站副手（能恢复），设了业务线的副手只恢复本线的（公海别线的）；服务端 恢复有效客户 动手时再判一遍。
+ * 回客户 id（只给服务端内部、界面只拿「能」）；不是无效客户、没权限、别线的回 null
+ */
+export async function 查重可恢复(me: 谁, 号: 验好的号): Promise<string | null> {
+  const org = await 权限组织();
+  if (!能恢复(me, org)) return null;
+  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
+  if (!挑?.pool || !挑.poolInvalidAt) return null;
+  if ((await 公海别线的(prisma, me, org, { 客户: [挑.id] })).客户.length) return null;
+  return 挑.id;
 }
 
 /** 名下在线索公海里的项目：取最近进公海的一条（同一刻按建得晚的、id 大的）。多条时只认这一条挂沟通、记分配，别的照「领客户带走公海里的项目」一起归接手人 */
