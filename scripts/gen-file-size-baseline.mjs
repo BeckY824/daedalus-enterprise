@@ -2,7 +2,7 @@
 // 基线内的文件不许超过基线值，基线外的所有文件 ≤600 行。
 // 用法：node scripts/gen-file-size-baseline.mjs                      收紧：已有条目写 min(旧值, 现值)，降到 ≤600 或文件不存在的删掉；不新增条目
 //       node scripts/gen-file-size-baseline.mjs --check              只打印会变的差异
-//       node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径   改名：只把旧键挪到新键，值不变
+//       node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径   改名：旧文件已不存在（或 ≤600）、新文件存在；值取 min(旧值, 新文件行数)，新文件 ≤600 就删键
 //       --root <目录>                                                 指向别的仓库根（测试用）
 // 发现超旧值的文件、或基线外 >600 的文件：打印出来并 exit 1，不会改基线。先拆，或在 PR 里说明理由后手改 JSON。
 import fs from "node:fs";
@@ -25,10 +25,27 @@ if (mi >= 0) {
     console.error("用法：--rename 旧路径 新路径（旧路径要在基线里，新路径不能已在基线里）");
     process.exit(1);
   }
-  const next = { ...old, [to]: old[from] };
+  const lines = (rel) => {
+    const f = path.join(root, rel);
+    if (!fs.existsSync(f)) return undefined;
+    const t = fs.readFileSync(f, "utf8");
+    return t.split("\n").length - (t.endsWith("\n") ? 1 : 0);
+  };
+  const oldNow = lines(from), newNow = lines(to);
+  if (oldNow !== undefined && oldNow > CAP) {
+    console.error(`旧路径 ${from} 还在且 ${oldNow} 行（>${CAP}），不是改名；先 git mv 完再跑，基线未改。`);
+    process.exit(1);
+  }
+  if (newNow === undefined) {
+    console.error(`新路径 ${to} 不存在，基线未改。`);
+    process.exit(1);
+  }
+  const next = { ...old };
   delete next[from];
+  const val = Math.min(old[from], newNow);
+  if (newNow > CAP) next[to] = val;
   save(next);
-  console.log(`基线键改名：${from} → ${to}（值 ${old[from]} 不变）`);
+  console.log(newNow > CAP ? `基线键改名：${from} → ${to}（值 ${val}）` : `基线键 ${from} 已移除（${to} 现 ${newNow} 行 ≤${CAP}）`);
   process.exit(0);
 }
 

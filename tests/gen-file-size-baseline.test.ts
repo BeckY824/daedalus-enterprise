@@ -45,10 +45,26 @@ describe("gen-file-size-baseline", () => {
     expect(跑().status).toBe(0);
     expect(读基线()).toEqual({});
   });
-  it("--rename 只挪键、值不变", () => {
-    写基线({ "src/a.ts": 700, "src/z.ts": 650 });
+  it("--rename 挪键，值取 min(旧值, 新文件行数)", () => {
+    写源码("b.ts", 650); 写基线({ "src/a.ts": 700, "src/z.ts": 650 });
     expect(跑("--rename", "src/a.ts", "src/b.ts").status).toBe(0);
-    expect(读基线()).toEqual({ "src/b.ts": 700, "src/z.ts": 650 });
+    expect(读基线()).toEqual({ "src/b.ts": 650, "src/z.ts": 650 });
     expect(Object.keys(读基线())).toEqual(["src/b.ts", "src/z.ts"]);
+  });
+  it("--rename 绕过：旧 100 行、新 900 行，基线 1500 → 值取 900，不继承 1500", () => {
+    写源码("old.ts", 100); 写源码("new.ts", 900); 写基线({ "src/old.ts": 1500 });
+    expect(跑("--rename", "src/old.ts", "src/new.ts").status).toBe(0);
+    expect(读基线()).toEqual({ "src/new.ts": 900 });
+  });
+  it("--rename：旧文件还大、或新文件不存在：exit 1 且基线不动", () => {
+    写源码("old.ts", 800); 写源码("new.ts", 800); 写基线({ "src/old.ts": 800 });
+    expect(跑("--rename", "src/old.ts", "src/new.ts").status).toBe(1);
+    expect(跑("--rename", "src/old.ts", "src/nonexist.ts").status).toBe(1);
+    expect(读基线()).toEqual({ "src/old.ts": 800 });
+  });
+  it("--rename：新文件 ≤600 行就删键", () => {
+    写源码("new.ts", 300); 写基线({ "src/old.ts": 900 });
+    expect(跑("--rename", "src/old.ts", "src/new.ts").status).toBe(0);
+    expect(读基线()).toEqual({});
   });
 });
