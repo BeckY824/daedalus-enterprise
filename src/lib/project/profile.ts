@@ -23,7 +23,7 @@ type 谁 = { id: string; role: string };
  */
 type 事务 = Prisma.TransactionClient;
 export type 事务内留痕写 = (tx: 事务, 变了: 画像字段[]) => Promise<void>;
-type 事务内留痕上下文 = { 写: 事务内留痕写; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>> };
+type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>> };
 const 事务内留痕 = new AsyncLocalStorage<事务内留痕上下文>();
 export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>): Promise<T> {
   return 事务内留痕.run({ 写, 期望 }, fn);
@@ -45,6 +45,10 @@ export type 画像字段 = 项目画像键;
  * 免得别人改了一项把停用的那项顺手抹掉。字典校验要读库，放在事务外（同 改项目 的 字段权限of）
  */
 export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[] } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
+  // 只取一次：同一调用链里第二次写画像拿不到（事务重试用的是这里取到的局部变量）
+  const 店 = 事务内留痕.getStore();
+  const 留 = 店 && !店.用过 ? 店 : undefined;
+  if (店) 店.用过 = true;
   const org = await 权限组织();
   if (!企业版()) return { ok: false, error: "此版本没有项目画像" };
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
@@ -89,7 +93,6 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, ownerId: true, pooledAt: true, customerId: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改" };
-    const 留 = 事务内留痕.getStore();
     if (留?.期望) {
       // 撤回：写前在事务里再核一遍「现值仍是写进去的值」，不一样就不写（外面的核对到这里之间可能被人改了）
       const 现 = 读现值((await tx.project.findUnique({ where: { id }, select: 画像列 })) as unknown as Record<string, unknown>);

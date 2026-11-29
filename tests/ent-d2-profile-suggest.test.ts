@@ -368,6 +368,18 @@ describe("取建议、确认落库（真库）", () => {
         expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(1);
       });
 
+      it("同链嵌套第二次写画像不再带留痕：只记一次（用过标记）", async () => {
+        await 凭据();
+        let 次数 = 0;
+        const { 带事务内留痕 } = await import("@/lib/project/profile");
+        await 带事务内留痕(async () => { 次数++; }, async () => {
+          await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+          await 改项目画像(乙, 项目id, { budgetLevel: "预算充足" });
+        });
+        expect(次数).toBe(1);
+        expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(0);
+      });
+
       it("事务内再核：外面核完到写之间被改了，回滚并说又改过（原因=改过）", async () => {
         const r = await 凭据();
         // 在撤回事务开始前抢先改掉：模拟外面核对通过之后有人改了

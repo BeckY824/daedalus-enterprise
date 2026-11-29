@@ -111,7 +111,7 @@ it("这一项写入后又改过：标「不能退」、没有退回按钮；其�
 });
 
 it("服务端说这一项已退过（原因=已退）：标已退回、收掉退回按钮，不靠文案", async () => {
-  const { page } = await 渲染并确认(390, "return {ok:false,error:'这几项已经不是写进去的值了，没撤',原因:'已退'}");
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'这一项已经退回去过了',原因:'已退'}");
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
     await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "已退回" }).waitFor();

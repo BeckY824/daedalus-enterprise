@@ -189,7 +189,12 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       if ("错" in 底) return { ok: false, error: 底.错 };
       const 落 = 画像落笔(p.条们, 底.现值, 底.选项);
       if (!Object.keys(落.patch).length) return { ok: false, error: 落.没写.length ? `没有能写的项：${落.没写.join("；")}` : "没有勾上的项" };
-      const 结 = await 改项目画像Action(p.targetId, 落.patch);
+      // 写入后的读回在写入事务里做（经事务内留痕回调、用 tx 读）：写完到读回之间别人改了，不会被记成我们写的
+      const 回读盒: { 值: ReturnType<typeof 读现值> | null } = { 值: null };
+      const 结 = await 带事务内留痕(async (tx) => {
+        const 回行 = await tx.project.findUnique({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
+        回读盒.值 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
+      }, () => 改项目画像Action(p.targetId, 落.patch));
       if (!结.ok) return { ok: false, error: 话(结) };
       const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
       const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
@@ -197,9 +202,8 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
       const 号 = globalThis.crypto.randomUUID();
       // 新值取写入后从库里读回的（字典规范化后和卡上勾的可能不是同一个字），撤回凭它核「现值仍是写进去的」
-      const 回行 = await prisma.project.findFirst({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
-      const 回读 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
-      const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? 回读[键 as keyof typeof 回读] : Array.isArray(v) ? v : v ? [v] : [] }));
+      const 回读 = 回读盒.值;
+      const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? (回读 as Record<string, string[]>)[键] : Array.isArray(v) ? v : v ? [v] : [] }));
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
@@ -314,8 +318,13 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
     });
     记了 = true;
   }, () => 改项目画像Action(projectId, patch as never), 期望);
-  if (!结.ok) return { ok: false, error: 话(结), ...("原因" in 结 && 结.原因 ? { 原因: 结.原因 as "改过" | "已退" } : {}) };
+  if (!结.ok) {
+    const 原因 = "原因" in 结 && 结.原因 ? (结.原因 as "改过" | "已退") : undefined;
+    // 整卡在事务里发现有项刚被改过 / 刚被退过而整单拒：用复数、不沿用逐项的单数话
+    const 错 = !逐项 && 原因 === "改过" ? "写入后有几项又改过，这次没撤，刷新再试" : !逐项 && 原因 === "已退" ? "已经撤过了" : 话(结);
+    return { ok: false, error: 错, ...(原因 ? { 原因 } : {}) };
+  }
   // 改项目画像 在「没有要改的」时不进事务（并发里另一边刚把它退了）：留痕没写，不说撤了
-  if (!记了) return { ok: false, error: "这几项已经不是写进去的值了，没撤", 原因: "已退" };
+  if (!记了) return { ok: false, error: 逐项 ? "这一项已经退回去过了" : "已经撤过了", 原因: "已退" };
   return { ok: true, 项目名, 退了, 没退, 全退: 退后全旧 };
 }
