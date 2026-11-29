@@ -896,6 +896,15 @@ export async function 取补画像撤销态Action(审计号: string): Promise<�
   }
 }
 
+/**
+ * 补画像撤销 / 逐项退回的入口（操作记录、项目画像那块用）：转给 dashboard/apply 的 undoProposal，
+ * 和回执是同一个撤回函数、同一套权限校验（只限确认写入的本人）。动态引入：apply 那边已经引了本文件，不能静态互引
+ */
+export async function 撤回补画像Action(projectId: string, 号: string, 项们?: string[]) {
+  const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+  return undoProposal({ kind: "project_profile", customerId: "", projectId: String(projectId ?? ""), 号: String(号 ?? "") }, 项们);
+}
+
 /** 企业版 MQL 人工判定：线索验证上判合格（推到线索推进）/ 不合格（退回潜客培育 + 培育跟进计划） */
 export async function 判MQLAction(projectId: string, 合格: boolean, 下一步时间?: string | null, 计划内容?: string | null) {
   try {

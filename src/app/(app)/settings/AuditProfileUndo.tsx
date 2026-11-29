@@ -16,5 +16,5 @@ export default function AuditProfileUndo({ id }: { id: string }) {
     return () => { 作废 = true; };
   }, [id]);
   if (!记录 || !记录.可撤) return null;
-  return <ProfileUndoList 号={记录.号} projectId={记录.项目} customerId={记录.customerId} 画像项={记录.画像项} 项态={记录.项态} 能撤 />;
+  return <ProfileUndoList 号={记录.号} projectId={记录.项目} 画像项={记录.画像项} 项态={记录.项态} 能撤 />;
 }

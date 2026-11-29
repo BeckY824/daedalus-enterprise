@@ -55,6 +55,7 @@ import { 项目关联们 } from "@/lib/project/relate";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 合同状态显示, 备货状态显示 } from "@/lib/project/proj-fields";
 import type { 项目画像 } from "./ProjectExtras";
+import { 取最近一次补画像 } from "@/lib/project/profile-receipts";
 import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from "./ProjectDetail";
 import { 去空, 有值 } from "@/lib/empty-value";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
@@ -414,7 +415,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 企业版项目画像、项目附件（P11）：画像和附件是客户那边的资料，公海里同事客户的项目没领之前不给（同 联系人附件）。
   // 项目名单在中栏（@pane/projects/(detail)/layout.tsx → roster-panes.tsx 项目名单），不在这页里读
   const 存的需求 = 读产品需求(p.productNeeds);
+  // 最近一次 AI 补的画像（谁、几点、哪几项、各项去向）：任何看得到画像的人都读得到；撤销入口只给确认写入的本人（前端按「本人」摆，撤回函数照样只认本人）
+  const 最近补记录 = 企业 && 露 ? await 取最近一次补画像(p.id).catch(() => null) : null;
   const 画像: 项目画像 | null = !企业 || !露 ? null : {
+    ...(最近补记录 ? { 最近补: { 号: 最近补记录.号, at: 最近补记录.at, 谁名: 最近补记录.谁名, 本人: 最近补记录.谁 === me.id, 可撤: 最近补记录.可撤, 画像项: 最近补记录.画像项, 项态: 最近补记录.项态 } } : {}),
     项们: await Promise.all(项目画像项.map(async (项) => {
       // 选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示成一串值）；「其他」要另写一句，这里一改就存，不给选
       const 存着 = 项.多选 ? 存的需求 : [p[项.键]].filter((x): x is string => 有值(x));

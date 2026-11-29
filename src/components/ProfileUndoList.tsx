@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { undoProposal } from "@/app/(app)/dashboard/apply";
+import { 撤回补画像Action } from "@/app/(app)/projects/actions";
 
 /**
  * 补画像「逐项退回 / 整次撤销」的一块（D2）：操作记录里那条 AI 补画像、项目画像那块「最近一次 AI 补的」共用，
- * 样式沿用回执（.prop-done-item*）。撤回走 undoProposal → 撤回画像卡，和回执同一个服务端函数、同一套权限校验（只限确认写入的本人）；
+ * 样式沿用回执（.prop-done-item*）。撤回走 撤回补画像Action → undoProposal → 撤回画像卡，和回执同一个服务端函数、同一套权限校验（只限确认写入的本人）；
  * 这里只负责摆出来、点了调、按结果标每一项的去向。
  */
 export type 补画像撤销入参 = {
-  号: string; projectId: string; customerId: string;
+  号: string; projectId: string;
   画像项: { 键: string; 名: string; 旧文: string; 新文: string }[];
   项态: Record<string, "已退" | "改过">;
   /** 有撤销入口（确认的本人、没带自动推进）；false = 只看 */
   能撤: boolean;
 };
 
-export default function ProfileUndoList({ 号, projectId, customerId, 画像项, 项态: 初态, 能撤 }: 补画像撤销入参) {
+export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初态, 能撤 }: 补画像撤销入参) {
   const router = useRouter();
   const [态, set态] = useState(初态);
   const [忙, set忙] = useState(false);
@@ -28,7 +28,7 @@ export default function ProfileUndoList({ 号, projectId, customerId, 画像项,
     set忙(true);
     set错("");
     try {
-      const r = await undoProposal({ kind: "project_profile", customerId, projectId, 号 }, 项们);
+      const r = await 撤回补画像Action(projectId, 号, 项们);
       if (!r.ok) {
         if (项们?.length === 1 && r.原因) set态((c) => ({ ...c, [项们[0]]: r.原因 === "已退" ? "已退" : "改过" }));
         set错(r.原因 === "改过" && 项们?.length === 1 ? `${画像项.find((x) => x.键 === 项们[0])?.名 ?? ""}：这一项写入后又改过，不能退` : r.error);

@@ -19,6 +19,7 @@ import { dayjs } from "@/lib/utils";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action } from "../actions";
+import ProfileUndoList from "@/components/ProfileUndoList";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -27,6 +28,8 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 export type 项目画像 = {
   项们: { 键: 项目画像键; 名: string; 多选: boolean; 选项: string[] }[];
   值: Partial<Record<Exclude<项目画像键, "productNeeds">, string | null>> & { productNeeds: string[] };
+  /** 最近一次 AI 补的（D2）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
+  最近补?: { 号: string; at: string; 谁名: string; 本人: boolean; 可撤: boolean; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 项态: Record<string, "已退" | "改过"> };
 };
 
 type 单选画像键 = Exclude<项目画像键, "productNeeds">;
@@ -142,6 +145,14 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           </div>
         ))}
       </div>
+      {画像.最近补 && (
+        <div className="proj-profile-ai" data-testid="profile-last-ai">
+          <span className="muted">
+            最近一次 AI 补的 · {dayjs(画像.最近补.at).format("MM-DD HH:mm")}{画像.最近补.本人 ? "" : ` · ${画像.最近补.谁名}确认`} · {画像.最近补.画像项.map((x) => x.名).join("、")}
+          </span>
+          <ProfileUndoList key={`${画像.最近补.号}:${JSON.stringify(画像.最近补.项态)}`} 号={画像.最近补.号} projectId={projectId} 画像项={画像.最近补.画像项} 项态={画像.最近补.项态} 能撤={画像.最近补.本人 && 画像.最近补.可撤 && 能改} />
+        </div>
+      )}
       {话 && (话.错 ? <div role="alert" className="cd-task-err">{话.字}</div> : <div role="status" className="cd-transfer-sent">{话.字}</div>)}
     </Card>
   );
