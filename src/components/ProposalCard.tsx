@@ -523,11 +523,11 @@ export default function ProposalCard({
               const 话 = `${it.名}：${it.旧文} → ${it.新文}`;
               return (
                 <li key={it.键} className="prop-done-item" data-testid={`prop-done-item-${it.键}`}>
-                  <span className="prop-done-item-t fulltext" title={话}>{话}</span>
+                  <span className="prop-done-item-t" title={话}>{话}</span>
                   {态 === "已退" ? (
                     <span className="prop-done-item-s">已退回</span>
                   ) : 态 === "回原值" ? (
-                    <span className="prop-done-item-s">已改回原值</span>
+                    <span className="prop-done-item-s is-long">已改回原值</span>
                   ) : 态 === "改过" ? (
                     <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                   ) : (

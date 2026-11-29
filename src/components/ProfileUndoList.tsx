@@ -55,9 +55,9 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
           const 话 = `${it.名}：${it.旧文} → ${it.新文}`;
           return (
             <li key={it.键} className="prop-done-item" data-testid={`prop-done-item-${it.键}`}>
-              <span className="prop-done-item-t fulltext" title={话}>{话}</span>
+              <span className="prop-done-item-t" title={话}>{话}</span>
               {s === "已退" ? <span className="prop-done-item-s">已退回</span>
-                : s === "回原值" ? <span className="prop-done-item-s">已改回原值</span>
+                : s === "回原值" ? <span className="prop-done-item-s is-long">已改回原值</span>
                 : s === "改过" ? <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                 : 能撤 ? <button type="button" className="cli-link prop-done-item-b" onClick={() => void 撤([it.键])} disabled={忙} aria-label={`退回${it.名}`}>退回</button>
                 : null}

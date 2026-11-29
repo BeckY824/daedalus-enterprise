@@ -71,7 +71,7 @@ const 不出卡 = (page: Page) => page.evaluate(() => {
   return { 页: document.documentElement.scrollWidth <= window.innerWidth, 出, 行高 };
 });
 
-it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不横滚、不顶出卡，长项一行「…」", async (w) => {
+it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不横滚、不顶出卡，长项折行不省略", async (w) => {
   const { page, errors } = await 渲染并确认(w, "return {ok:true,退了:项们,没退:[],全退:false}");
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button", { hasText: "退回" }).waitFor();
@@ -80,10 +80,10 @@ it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不�
     const r = await 不出卡(page);
     expect(r.页).toBe(true);
     expect(r.出).toEqual([]);
-    expect(Math.max(...r.行高)).toBeLessThan(w <= 767 ? 56 : 40); // 一行（手机上退回按钮点击区 44，行随之 44）
     if (w <= 767) for (const b of await page.locator(".prop-done-item-b").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); }
+    if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 查看
     const 省略 = await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-t").evaluate((e) => ({ 省: getComputedStyle(e).textOverflow, 截: e.scrollWidth > e.clientWidth }));
-    expect(省略).toEqual({ 省: "ellipsis", 截: true });
+    expect(省略).toEqual({ 省: "clip", 截: false }); // 备注类明细：折行，不省略
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -108,6 +108,9 @@ it("这一项写入后又改过：标「不能退」、没有退回按钮；其�
     expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button").count()).toBe(0);
     expect(await page.locator("[data-testid=prop-done-item-priceSense] button").count()).toBe(1);
     expect((await 不出卡(page)).页).toBe(true);
+    // 长状态另起一行，在项名下面，项名不被它挤窄
+    const 位 = await page.evaluate(() => { const li = document.querySelector("[data-testid=prop-done-item-budgetLevel]")!; const t = li.querySelector(".prop-done-item-t")!.getBoundingClientRect(); const s = li.querySelector(".prop-done-item-s")!.getBoundingClientRect(); return { 下: s.top >= t.bottom - 1, 字: li.querySelector(".prop-done-item-t")!.scrollWidth <= li.querySelector(".prop-done-item-t")!.clientWidth }; });
+    expect(位).toEqual({ 下: true, 字: true });
   } finally { await page.close(); }
 });
 
