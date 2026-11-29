@@ -26,7 +26,7 @@ beforeEach(async () => {
   await prisma.entMember.createMany({ data: [{ userId: "m-dir", bizRole: "director" }, { userId: "m-mk", bizRole: "marketing_mgr" }, { userId: "m-s1", bizRole: "sales" }, { userId: "m-s2", bizRole: "sales" }] });
   const at = new Date("2026-01-01T00:00:00Z");
   await prisma.customer.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: 号(i), name: `c${i}`, phone: "", salesOwnerId: "m-mk", createdAt: at, updatedAt: at })) });
-  const 项 = (id: string, i: number, extra: object) => ({ id: `${id}-${i}`, name: `${id}${i}`, customerId: 号(i), creatorId: "m-mk", phase: "线索", ...extra });
+  const 项 = (id: string, i: number, extra: { ownerId: string; assignMode?: string | null; awaitAssignAt?: Date }) => ({ id: `${id}-${i}`, name: `${id}${i}`, customerId: 号(i), creatorId: "m-mk", phase: "线索", ...extra });
   // A：市场自己的、没填方式（补方式）；B：市场自己的、暂不分配 + 待分配（转方式 + 清待分配）；C：同事 s1 的待分配（清待分配）
   await prisma.project.createMany({ data: [
     ...Array.from({ length: N }, (_, i) => 项("m-pa", i, { ownerId: "m-mk", assignMode: null })),
