@@ -3,6 +3,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
+import { 领取带线 } from "@/lib/enterprise/pool-line";
 import { 历史负责人 } from "@/lib/project/pool-owner";
 import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕 } from "@/lib/project/carry-tasks";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
@@ -50,6 +51,8 @@ export async function 在事务里分公海项目们(
   const 出了的客户 = new Set<string>();
   // 动手前记下这几位客户存的客户状态，分完记到这一下的 pool-claim / 整包出公海的领取行上，撤销时原样还回（cust-status-undo.ts）
   const 动手时 = new Date();
+  // E-494 S8 阶段 3（E-515）：分配和领取同一把尺，客户整体给、项目只带接手人本线的，别线的留公海由对应线单独领（判线同 领取带线）
+  const 带线 = 企业版() ? 领取带线({ id: 操作人 }, org, 给) : null;
   const 原状态 = await 读客户状态(tx, await 项目的客户们(tx, ids));
   for (const id of ids) {
     let 包: 整包出公海 | null = null;
@@ -76,10 +79,10 @@ export async function 在事务里分公海项目们(
       const 几条 = await 换负责人待办(tx, p, 原, 给, 这带);
       // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
       await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(这带, 几条)));
-      if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
+      if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign", 带线);
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
       // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）
-      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false)).同事待分配;
+      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false, 带线)).同事待分配;
       出了的客户.add(p.customerId);
       return null;
     })();

@@ -190,6 +190,7 @@ export async function 客户整包出公海(
   操作人: string = 新,
   带待办?: boolean,
   kind: 换负责人种类 = "claim",
+  只带线: string | null = null,
 ): Promise<整包出公海 | null> {
   if (!企业版()) return null;
   return 看全部(async () => {
@@ -205,7 +206,7 @@ export async function 客户整包出公海(
     const 分 = await 写公海领取(tx, customerId);
     const 带 = c.salesOwnerId !== 新 ? await 带走一位(tx, customerId, c.salesOwnerId, 新, kind === "claim" ? 新 : 操作人, kind) : null;
     // 管理分出去的（pool-assign、分的人不是接手人）：带出公海的项目留痕记「从客户公海分配」（超时未跟进自动转算分给他）；自己领的不记
-    const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null) : [];
+    const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null, 只带线) : [];
     // 撤销整包退回（P-公海-10）只还这次带过来的活，同客户公海分配的 带过来
     const 带过来: 带走的 = { 计划: 带?.计划 ?? [], 待办: 带?.待办 ?? [], 商机: 带?.商机 ?? [], 项目: 带?.项目 ?? [] };
     return { customerId, 旧: c.salesOwnerId, 公海项目, 带过来, ...(分 ? { 分: 分.原 } : {}) };
