@@ -68,19 +68,27 @@ type 写入项 = { 键: string; 旧: string[]; 新: string[] };
 export async function 取补画像记录们(projectId: string, 筛?: { 谁?: string; 审计号?: string; 条数?: number }, 看?: Parameters<typeof 能管项目>[0]): Promise<补画像记录[]> {
   if (!projectId) return [];
   const 项目号 = `"项目":${JSON.stringify(projectId)}`;
-  const 行们 = await prisma.auditLog.findMany({
-    where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", detail: { contains: 项目号 }, ...(筛?.谁 ? { userId: 筛.谁 } : {}), ...(筛?.审计号 ? { id: 筛.审计号 } : {}) },
-    orderBy: { at: "desc" }, take: Math.min(筛?.条数 ?? 30, 记录最多条数), select: { id: true, at: true, detail: true, userId: true, userName: true },
-  });
-  if (!行们.length) return [];
   const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { ...权限项目选, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!项目) return [];
-  const 现 = 读现值(项目 as unknown as Record<string, unknown>);
+  const org = await 权限组织();
+  const 能管 = !!看 && 能管项目(看, 项目, org);
+  // 看者打不开这个项目（没权限 / 放回公海后原负责人看不到）：不下发改过的人和现值
+  const 能看 = 能管 || (!!看 && 能看项目(看, 带已加入(项目), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
+  // 操作日志对非管理员只给自己的行（限定层 AuditLog = userId 本人）：别人确认 / 退回的补画像不包 看全部 就读不到（E-541「这个项目所有 AI 补的都在这里」）。
+  // 只在 调用方传了看者且他能看这个项目 时放开；查询条件始终限定 entityId=project_profile + detail 含这个项目号（不扩到别的项目）。
+  // 看者传了但看不到这个项目：只留他自己确认的行（本人的回执 / 撤销态照旧），别人的不给 = 第三人取到空
+  const 读 = <T,>(f: () => Promise<T>) => (能看 ? 看全部(f) : f());
+  const 只自己 = !能看 && !!看 ? { userId: 看.id } : {};
+  const 行们 = await 读(() => prisma.auditLog.findMany({
+    where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", detail: { contains: 项目号 }, ...(筛?.谁 ? { userId: 筛.谁 } : {}), ...只自己, ...(筛?.审计号 ? { id: 筛.审计号 } : {}) },
+    orderBy: { at: "desc" }, take: Math.min(筛?.条数 ?? 30, 记录最多条数), select: { id: true, at: true, detail: true, userId: true, userName: true },
+  }));
+  if (!行们.length) return [];
   // 这个项目上的撤回留痕：号 → 退过的键
-  const 退们 = await prisma.auditLog.findMany({
+  const 退们 = await 读(() => prisma.auditLog.findMany({
     where: { action: "ai_undo", entity: "Ai", entityId: "project_profile", detail: { contains: 项目号 } },
     select: { detail: true },
-  });
+  }));
   const 退过 = new Map<string, Set<string>>();
   for (const u of 退们) {
     try {
@@ -92,14 +100,11 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     } catch { /* 读不出的留痕当没有 */ }
   }
   // 「又改过」的指引要查：谁、什么时候改的（画像编辑的操作日志只记改了哪几项，现值取库里此刻的）
-  const org = await 权限组织();
-  const 能管 = !!看 && 能管项目(看, 项目, org);
+  const 现 = 读现值(项目 as unknown as Record<string, unknown>);
   const 在公海 = !!项目.pooledAt;
   // 自己负责 = 仍是这个项目的负责人、只是角色变了没有编辑权：不写「已转给 <自己>」
   const 自己负责 = !!看 && !在公海 && 项目.ownerId === 看.id;
   const 负责人名 = 项目.ownerId && !在公海 && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
-  // 看者打不开这个项目（没权限 / 放回公海后原负责人看不到）：不下发改过的人和现值
-  const 能看 = 能管 || (!!看 && 能看项目(看, 带已加入(项目), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
   // 编辑留痕只在真有「改过」项时才查（先把各行各项的去向算完，见下）
   let 改动们: { at: Date; userName: string | null; summary: string }[] | null = null;
   // 操作日志对非管理员只给自己的行（限定层 AuditLog = userId 本人）：别人改的留痕不包 看全部 就读不到，销售本人在项目画像卡上看不到「<人> <时间> 改过」（11-29，3706 实操）。

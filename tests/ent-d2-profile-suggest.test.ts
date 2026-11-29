@@ -354,6 +354,33 @@ describe("取建议、确认落库（真库）", () => {
         expect(await 取项目补画像记录们(项目id)).toHaveLength(50);
       });
 
+      it("E-541 项目画像卡：A 确认的补画像，同项目组员 B 能看到「A 确认」且不是本人；看不到项目的第三人取到空", async () => {
+        const r = await 凭据();
+        await 撤回画像卡(我(), { ...(r.撤销 as object) } as never, ["priceSense"]);
+        const 丁 = await 人("d2-ding");
+        await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales" } });
+        await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
+        // B（组员，能看）：看到乙确认的这一条、各项去向（别人的 ai_undo 也读到）、本人 false 在前端不出撤销
+        const 乙看 = await 取项目补画像记录们(项目id, 乙 as never);
+        const B = await 取项目补画像记录们(项目id, 丙 as never);
+        expect(B).toHaveLength(1);
+        expect(B[0]).toMatchObject({ 谁: 乙.id, 谁名: "乙", 项态: { priceSense: "已退" } });
+        expect(B[0].谁 === 丙.id).toBe(false);
+        expect(乙看[0].谁).toBe(乙.id);
+        // 第三人（不是负责人、不是组员）：空
+        expect(await 取项目补画像记录们(项目id, 丁 as never)).toEqual([]);
+        // 别的项目的记录不会被带出来（查询限定这个项目）
+        expect(await 取项目补画像记录们("别的项目", 丙 as never)).toEqual([]);
+      });
+
+      it("E-541 源码：两条查询（ai_apply / ai_undo）都经 读 = 看全部（能看才放开）；看不到项目的人只留本人的行", () => {
+        const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/profile-receipts.ts"), "utf8");
+        expect(源).toMatch(/const 读 = <T,>\(f: \(\) => Promise<T>\) => \(能看 \? 看全部\(f\) : f\(\)\)/);
+        expect(源).toMatch(/const 行们 = await 读\(\(\) => prisma\.auditLog\.findMany/);
+        expect(源).toMatch(/const 退们 = await 读\(\(\) => prisma\.auditLog\.findMany/);
+        expect(源).toMatch(/const 只自己 = !能看 && !!看 \? \{ userId: 看\.id \} : \{\}/);
+      });
+
       it("没经撤回、现值被改回旧值：标回原值（不可退），不标已退", async () => {
         await 凭据();
         await 改项目画像(乙, 项目id, { budgetLevel: null });
