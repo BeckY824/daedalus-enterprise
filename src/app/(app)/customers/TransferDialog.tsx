@@ -1,7 +1,7 @@
 "use client";
 /**
  * 转让框（原型 cu.transfer「改后」）：原来是三层——选人下拉 → 「会一起转走的项目」框 → 「转让原因」框，合成一个：
- *   选人（默认上次选的，可改；人多可搜）→ 一起转走的项目（换人现取）→ 什么时候生效 → 转让原因（可不选）。
+ *   选人（默认为空，自己选；人多可搜）→ 一起转走的项目（换人现取）→ 什么时候生效 → 转让原因（可不选）。
  * 负责人本人转自己的 = 申请移交（P-转-16 / P-转-01 ①）：写进框里——「X 确认后生效，确认前仍在你名下；7 天不确认自动作废」，
  * 确认键叫「转给 X」；上级、条线总管理、系统管理员直接转（服务端 转让走交接 说了算，这里只是提前说）。
  * 转这件事在框里做：没成（权限被挡、交接中……）原因写在框里、框不关，可以改人再点；成了才关。
@@ -39,24 +39,6 @@ function 归拢<T>(们: readonly T[], 键: (x: T) => string, 名: (x: T) => stri
   for (const x of 们) m.set(键(x), [...(m.get(键(x)) ?? []), 名(x)]);
   return [...m].map(([k, ns]) => 拼(k, ns.join("、")));
 }
-const 上次键 = "cust-transfer-last";
-
-/** 上次转给的人（这台浏览器记的）；读不到就算了 */
-export function 上次转给(): string | undefined {
-  try {
-    return localStorage.getItem(上次键) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-function 记上次(id: string) {
-  try {
-    localStorage.setItem(上次键, id);
-  } catch {
-    /* 隐私窗口等：不记 */
-  }
-}
-
 export default function TransferDialog({
   open,
   onClose,
@@ -98,7 +80,7 @@ export default function TransferDialog({
    */
   自动?: { 预看: () => Promise<自动预看 | null>; 做: (原因: string | null) => Promise<自动结果> };
 }) {
-  const 默认 = () => 固定人?.value ?? (人们.some((p) => p.value === 上次转给()) ? 上次转给() : undefined);
+  const 默认 = () => 固定人?.value;
   const [谁, set谁] = useState<string | undefined>(默认);
   const [选, set选] = useState<string | null>(null);
   const [写, set写] = useState("");
@@ -141,7 +123,7 @@ export default function TransferDialog({
       (x) => {
         if (!还在) return;
         set预看(x);
-        // 默认挑的（上次转给的）不在默认方向能接的人里：清掉，别带着一个会被拒的人
+        // 已选的人不在默认方向能接的人里：清掉，别带着一个会被拒的人
         const 定 = x?.定向;
         if (定 && !有固定人) set谁((w) => (w && 按方向挑(定.候选表, 定.默认线).includes(w) ? w : undefined));
       },
@@ -208,7 +190,6 @@ export default function TransferDialog({
     const 因 = await 跑出原因(() => 做(谁, 要原因 ? 合其他(选, 写) : null, 定向 ? 向 ?? undefined : undefined));
     set忙(false);
     if (因) return set错(因);
-    if (!固定人) 记上次(谁);
     onClose(true);
   }
   const 取消 = () => {
@@ -354,7 +335,6 @@ export default function TransferDialog({
                   set错("");
                 }}
               />
-              {谁 && 谁 === 上次转给() && <span className="cu-tr-hint">默认上次选的</span>}
             </div>
           )}
           {谁 && !自动中 && (

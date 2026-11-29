@@ -90,12 +90,13 @@ it("批量转让框：预看给了定向——方向格默认内贸、下拉只�
   }
 });
 
-it("批量转让框：上次转给的人不在默认方向里——不默认带着他；没给定向（不是市场成员要按方向指定的）不摆方向格、全列", async () => {
+it("批量转让框：浏览器里记着上次转给的人也不再默认带出（默认接手人为空）；没给定向（不是市场成员要按方向指定的）不摆方向格、全列", async () => {
   const 有 = await 开("__转", { 定向: { 候选表: { 内贸: ["u2"], 外贸: ["u3"] }, 默认线: "内贸" } }, 1280, "u4");
   try {
     const 框 = 有.page.getByRole("dialog");
     await 框.getByTestId("transfer-direction-row").waitFor();
     await expect.poll(() => 框.locator(".ant-select-selection-item").filter({ hasText: "外贸管" }).count()).toBe(0);
+    expect(await 框.locator(".ant-select-selection-item").count()).toBe(0);
     expect(有.errors).toEqual([]);
   } finally { await 有.page.close(); }
   const 无 = await 开("__转", {}, 1280);
