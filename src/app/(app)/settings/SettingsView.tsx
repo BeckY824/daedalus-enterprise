@@ -29,6 +29,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { PermTab, RulesTab } from "./IdentityTabs";
+import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
@@ -254,7 +255,7 @@ export default function SettingsView({
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
-    ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <RulesTab /> }] : []),
+    ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
     ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 只拨暂停 /> }] : []),
     ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),

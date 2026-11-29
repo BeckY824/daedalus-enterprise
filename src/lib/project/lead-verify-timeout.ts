@@ -12,6 +12,7 @@
  * 提醒发出的时刻 = 站内通知（EntNotice kind 验证时限）的 createdAt，不另存。销售认领不是验证，不走这个钟。
  * 跑在每分钟那一遍（nightly.ts，排在超时自动转后面）；提醒的开关同「超时未跟进自动转」，落定这一步另要「重复咨询到期自动落定」开着（lead-verify-autosettle.ts，默认关，只落拨开之后才起钟的）。从不抛。
  */
+import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { prisma } from "../prisma";
 import { getSetting, setSetting } from "../settings";
 import { 看全部 } from "../team-scope";
@@ -81,7 +82,9 @@ export const 扫描上限 = 500;
 
 export async function 验证时限扫一遍(现在: Date = new Date(), 上限: number = 扫描上限): Promise<验证时限明细> {
   const 明细: 验证时限明细 = { 提醒: 0, 落定: 0, 没落成: 0 };
-  if (!企业版() || 不执行(现在)) return 明细;
+  if (!企业版()) return 明细;
+  await 刷新公司自定日();
+  if (不执行(现在)) return 明细;
   try {
     if (!(await 超时自动转开着())) return 明细;
     if (await 视图中跳过()) return 明细;

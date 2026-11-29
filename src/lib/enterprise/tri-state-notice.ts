@@ -15,6 +15,7 @@
  *   - 记什么：发成了（这位客户的收件人都记上了）才在钟上记 lastNoticeDay = 今天；待回收提醒另记 noticeCount = 第几次（算三态() 靠它排下一次、判能不能进公海）；被挡请裁决不记
  *   - 第 2 次被三态自动收回起，「已回公海」抄原负责人的直属上级（原负责人停用了按他停用前填的上级，M-公海-28）
  */
+import { 刷新公司自定日 } from "./cn-workday";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -202,6 +203,7 @@ export async function 已回公海通知(们: readonly 自动收了[], org: 组�
 export async function 交接挂起兜底(org: 组织, 今天: string): Promise<number> {
   const 管 = 系统管理员们(org);
   if (!管.length) return 0;
+  await 刷新公司自定日();
   const 超了 = (起: Date) => 交接挂起超了(beijingDay(起), 今天);
   let n = 0;
   const 挂 = (await prisma.entHandover.findMany({ where: { kind: "离职", status: 待确认 }, select: { id: true, fromUserId: true, toUserId: true, createdAt: true, way: true, customerIds: true, projectIds: true }, orderBy: { createdAt: "asc" } })).filter((h) => 超了(h.createdAt));

@@ -1,0 +1,257 @@
+/**
+ * E-490 A：超时自动转满 3 次留最后一位、只提醒直属市场管理（P-转-48）；公司自定放假日 / 补班日（P-转-49）。
+ * 放假日让按工作日算的时限顺延、补班日算工作日（超时转、合并申请 5 个工作日、离职交接 15 个工作日共用 cn-workday.是工作日）；
+ * 只有系统管理员能改、改动留一条操作日志。
+ */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } as Record<string, unknown> }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/enterprise/rules";
+import {
+  超时转扫一遍, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 转满汇总前缀,
+} from "@/lib/enterprise/reply-overdue";
+import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体 } from "@/lib/enterprise/cn-workday";
+import { 到期时刻 } from "@/lib/enterprise/merge-request";
+import { 工作日数 } from "@/lib/enterprise/tri-state";
+import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
+
+const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+
+type 人 = { id: string; name: string };
+let 老板: 人, 甲: 人, 乙: 人, 丙: 人, 丁: 人, 市管: 人, 市场成员: 人, 别的市管: 人;
+async function 造人(email: string, name: string): Promise<人> {
+  const u = await prisma.user.create({ data: { email, name, title: "", role: "SALES", password: "x" } });
+  return { id: u.id, name: u.name };
+}
+let 序 = 0;
+async function 建线索(owner: 人, 创建人: 人, replyEndAt: Date) {
+  序++;
+  const cid = (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: owner.id, contacts: { create: { name: `联系人${序}`, phone: `1390000${String(序).padStart(4, "0")}` } } } })).id;
+  const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: cid, ownerId: owner.id, creatorId: 创建人.id, phase: "线索", node: "潜客培育", bizLine: "内贸", replyEndAt } });
+  await prisma.entLeadAssign.create({ data: { projectId: p.id, toUserId: owner.id, fromUserId: 创建人.id, byUserId: 创建人.id, month: "2026-11", counted: false, createdAt: p.createdAt } });
+  return p.id;
+}
+const 满通知 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 超时通知种类, dedupeKey: { startsWith: 转满汇总前缀 } } });
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  设公司自定日([]);
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  老板 = await 造人("boss", "老板");
+  甲 = await 造人("jia", "甲");
+  乙 = await 造人("yi", "乙");
+  丙 = await 造人("bing", "丙");
+  丁 = await 造人("ding", "丁");
+  市管 = await 造人("mm", "市管");
+  别的市管 = await 造人("mm2", "别的市管");
+  市场成员 = await 造人("mkt", "市场成员");
+  await prisma.entMember.createMany({
+    data: [
+      { userId: 老板.id, bizRole: "director" },
+      { userId: 甲.id, bizRole: "sales", line: "内贸" },
+      { userId: 乙.id, bizRole: "sales", line: "内贸" },
+      { userId: 丙.id, bizRole: "sales", line: "内贸" },
+      { userId: 丁.id, bizRole: "sales", line: "内贸" },
+      { userId: 市管.id, bizRole: "marketing_mgr" },
+      { userId: 别的市管.id, bizRole: "marketing_mgr" },
+      { userId: 市场成员.id, bizRole: "channel_ops", managerId: 市管.id },
+    ],
+  });
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.线索分配.key, true);
+  await setSetting(自动分配不参与key, { [老板.id]: "禁止" });
+  await setSetting(超时转生效key, 京("2026-01-01 00:00").toISOString());
+  invalidateSettingsCache();
+  登录.user = { id: 老板.id, name: 老板.name, email: "boss", role: "SALES", title: "", avatar: null };
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+/** 按 11-20 那几遍的时刻走满三次自动转（16:00 提醒、16:30 转，17:30 提醒、18:00 转，19:00 提醒、19:30 转） */
+async function 走三次() {
+  for (const t of ["16:00", "16:30", "17:30", "18:00", "19:00", "19:30"]) await 超时转扫一遍(京(`2026-11-20 ${t}`));
+}
+
+describe("P-转-48 转满 3 次留在最后一位", () => {
+  it("满 3 次不再转：留在最后一位手里，再提醒本人一次写明不会再转；只提醒建线索的人的直属市场管理一条，别的市场管理、总管理都不收", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    expect(await 已自动转次数(id)).toBe(自动转上限);
+    const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+    expect(最后).not.toBe(甲.id); // 转了 3 次，已经不在最初那位手里
+    expect(await 满通知(市管.id)).toHaveLength(0); // 还没到第 4 次该转的点
+    expect(await 超时转扫一遍(京("2026-11-20 20:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    const 提 = (await prisma.entNotice.findMany({ where: { userId: 最后, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).at(-1)!;
+    expect(提.body).toContain(转满话);
+    expect(提.body).not.toContain("会自动收回");
+    // 到第 4 次该转的点：不转
+    expect(await 超时转扫一遍(京("2026-11-20 21:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(最后);
+    expect(await 已自动转次数(id)).toBe(3);
+    const 满 = await 满通知(市管.id);
+    expect(满).toHaveLength(1);
+    expect(满[0].title).toContain("已满 3 次");
+    expect(满[0].body).toContain("留在最后一位手里");
+    for (const 别人 of [别的市管, 老板, 市场成员, 乙, 丙, 丁]) expect(await 满通知(别人.id)).toHaveLength(0);
+    // 再扫几遍：不重复发、也不转
+    await 超时转扫一遍(京("2026-11-20 21:01"));
+    await 超时转扫一遍(京("2026-11-20 21:30"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    expect(await 已自动转次数(id)).toBe(3);
+    // 盘点：下一步不是转；首页「离超时」不再有转走倒计时
+    const 行 = (await 盘点超时链(京("2026-11-20 21:31"))).find((r) => r.id === id);
+    expect(行?.下一步 ?? null).toBeNull();
+  });
+
+  it("3 次按这条项目一共算：链记录整行没了（重新分出去）也不重数", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await prisma.entReplyOverdue.deleteMany({ where: { projectId: id } });
+    expect(await 已自动转次数(id)).toBe(3);
+  });
+
+  it("没满 3 次照转（第 3 次还能转出去）", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    for (const t of ["16:00", "16:30", "17:30", "18:00"]) await 超时转扫一遍(京(`2026-11-20 ${t}`));
+    expect(await 已自动转次数(id)).toBe(2);
+    await 超时转扫一遍(京("2026-11-20 19:00"));
+    expect(await 超时转扫一遍(京("2026-11-20 19:30"))).toMatchObject({ 转出: 1 });
+    expect(await 已自动转次数(id)).toBe(3);
+  });
+
+  it("建线索的人没有直属市场管理：不提醒任何人（不往上抄送总管理），线索照样不再转", async () => {
+    const id = await 建线索(甲, 老板, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    expect(await 超时转扫一遍(京("2026-11-20 21:00"))).toMatchObject({ 转出: 0 });
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } })).toBe(0);
+  });
+
+  it("同一位市场管理同一轮两条线索都满了：合成一条汇总（E-496），不逐条发", async () => {
+    const a = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    const b = await 建线索(乙, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    expect(await 已自动转次数(a)).toBe(3);
+    expect(await 已自动转次数(b)).toBe(3);
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    const 满 = await 满通知(市管.id);
+    expect(满).toHaveLength(1);
+    expect(满[0].title).toContain("2 条线索");
+  });
+});
+
+describe("P-转-49 公司自定放假日 / 补班日", () => {
+  it("是工作日：公司放假日不算、周末补班日算、压过国务院表（节后调休上班日定成放假、法定放假日定成补班）", () => {
+    expect(是工作日("2026-11-25")).toBe(true);
+    设公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "" }, { 日: "2026-11-28", 类型: "补班", 说明: "" }, { 日: "2026-10-02", 类型: "补班", 说明: "" }, { 日: "2026-10-10", 类型: "放假", 说明: "" }]);
+    expect(是工作日("2026-11-25")).toBe(false);
+    expect(是工作日("2026-11-28")).toBe(true); // 周六补班
+    expect(是工作日("2026-10-02")).toBe(true); // 国庆放假日公司定补班
+    expect(是工作日("2026-10-10")).toBe(false); // 国务院的调休上班日公司定放假
+    expect(是工作日("2026-11-29")).toBe(false); // 没动的周日
+    设公司自定日([]);
+    expect(是工作日("2026-11-25")).toBe(true);
+  });
+
+  it("规整：坏日期、坏类型丢掉，同一天留最后一条，按日期排", () => {
+    expect(规整公司自定日([
+      { 日: "2026-11-26", 类型: "放假", 说明: "a" }, { 日: "2026-02-30", 类型: "放假" }, { 日: "2026-11-24", 类型: "加班" },
+      { 日: "2026-11-26", 类型: "补班", 说明: " b " }, { 日: "2026-11-20", 类型: "放假" }, null, "x",
+    ])).toEqual([{ 日: "2026-11-20", 类型: "放假", 说明: "" }, { 日: "2026-11-26", 类型: "补班", 说明: "b" }]);
+    expect(规整公司自定日("不是数组")).toEqual([]);
+  });
+
+  it("超时转：放假日整天不执行、提醒顺延到下一个工作日 09:00；周六补班日照常计时", () => {
+    // 11-24（周二）21:30 起算：22:30 该提醒落夜里 → 次日 09:00；次日是公司放假日 → 11-26 09:00
+    expect(超时提醒到期(京("2026-11-24 21:30"))).toEqual(京("2026-11-25 09:00"));
+    expect(不执行(京("2026-11-25 10:00"))).toBe(false);
+    设公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "" }, { 日: "2026-11-28", 类型: "补班", 说明: "" }]);
+    expect(不执行(京("2026-11-25 10:00"))).toBe(true);
+    expect(超时提醒到期(京("2026-11-24 21:30"))).toEqual(京("2026-11-26 09:00"));
+    // 周六补班：10:00 起算 11:00 提醒，不用等到周一
+    expect(不执行(京("2026-11-28 11:00"))).toBe(false);
+    expect(超时提醒到期(京("2026-11-28 10:00"))).toEqual(京("2026-11-28 11:00"));
+  });
+
+  it("超时转扫一遍：公司放假日当天不提醒不转；撤掉放假日后同一遍就做", async () => {
+    const id = await 建线索(甲, 老板, 京("2026-11-25 10:00"));
+    设公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "" }]);
+    expect(await 超时转扫一遍(京("2026-11-25 11:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    设公司自定日([]);
+    await setSetting(公司自定日key, []);
+    expect(await 超时转扫一遍(京("2026-11-25 11:00"))).toMatchObject({ 提醒: 1 });
+    expect(id).toBeTruthy();
+  });
+
+  it("合并申请 5 个工作日、离职交接 15 个工作日同用：放假日顺延、补班日算", () => {
+    // 11-23 周一 10:00 发起：5 个工作日 → 11-30 周一
+    expect(到期时刻(京("2026-11-23 10:00")).toISOString()).toBe(京("2026-11-30 10:00").toISOString());
+    设公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "" }]);
+    expect(到期时刻(京("2026-11-23 10:00")).toISOString()).toBe(京("2026-12-01 10:00").toISOString());
+    设公司自定日([{ 日: "2026-11-28", 类型: "补班", 说明: "" }]);
+    expect(到期时刻(京("2026-11-23 10:00")).toISOString()).toBe(京("2026-11-28 10:00").toISOString()); // 周六补班算第 5 个工作日
+    // 12-02 起挂起：到 12-09 有 12-03 04 07 08 09 五个工作日；12-04 公司放假 → 四个
+    设公司自定日([]);
+    expect(工作日数("2026-12-02", "2026-12-09")).toBe(5);
+    设公司自定日([{ 日: "2026-12-04", 类型: "放假", 说明: "" }]);
+    expect(工作日数("2026-12-02", "2026-12-09")).toBe(4);
+  });
+
+  it("系统管理员能存；留痕一条（谁、新增了什么、整份前后）；没变化不再留痕；读出来最近改动里有", async () => {
+    const r = await 存公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "公司团建" }, { 日: "2026-11-28", 类型: "补班", 说明: "" }]);
+    expect(r).toEqual({ ok: true, 变了: true });
+    expect(是工作日("2026-11-25")).toBe(false); // 本进程立刻生效
+    expect(规整公司自定日(await getSetting(公司自定日key))).toHaveLength(2);
+    const 日志 = await prisma.auditLog.findMany({ where: { entity: 公司自定日实体 } });
+    expect(日志).toHaveLength(1);
+    expect(日志[0].userId).toBe(老板.id);
+    expect(日志[0].summary).toContain("新增 2026-11-25放假（公司团建）");
+    expect(JSON.parse(日志[0].detail!)).toMatchObject({ 前: [], 后: [{ 日: "2026-11-25" }, { 日: "2026-11-28" }] });
+    expect(await 存公司自定日([{ 日: "2026-11-28", 类型: "补班", 说明: "" }, { 日: "2026-11-25", 类型: "放假", 说明: "公司团建" }])).toEqual({ ok: true, 变了: false });
+    expect(await prisma.auditLog.count({ where: { entity: 公司自定日实体 } })).toBe(1);
+    // 改说明、删一条：再留一条
+    expect(await 存公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "改了" }])).toEqual({ ok: true, 变了: true });
+    expect(await prisma.auditLog.count({ where: { entity: 公司自定日实体 } })).toBe(2);
+    const 读 = await 读公司自定日();
+    expect(读).toMatchObject({ ok: true, 能改: true });
+    if (读.ok) { expect(读.列表).toHaveLength(1); expect(读.最近).toHaveLength(2); }
+  });
+
+  it("不是系统管理员改被拒（销售、市场管理、没勾也不行的账号），库里不变、不留痕；他们能读、读到能改 = 否", async () => {
+    await 存公司自定日([{ 日: "2026-11-25", 类型: "放假", 说明: "" }]);
+    for (const 谁 of [乙, 市管]) {
+      登录.user = { id: 谁.id, name: 谁.name, email: "x", role: "SALES", title: "", avatar: null };
+      expect(await 存公司自定日([])).toMatchObject({ ok: false, error: expect.stringContaining("只有系统管理员") });
+      expect(await 读公司自定日()).toMatchObject({ ok: true, 能改: false, 列表: [{ 日: "2026-11-25" }] });
+    }
+    expect(规整公司自定日(await getSetting(公司自定日key))).toHaveLength(1);
+    expect(await prisma.auditLog.count({ where: { entity: 公司自定日实体 } })).toBe(1);
+  });
+
+  it("坏输入被拒：日期不对、类型不对、不是数组", async () => {
+    expect(await 存公司自定日("x")).toMatchObject({ ok: false });
+    expect(await 存公司自定日([{ 日: "2026-13-01", 类型: "放假" }])).toMatchObject({ ok: false });
+    expect(await 存公司自定日([{ 日: "2026-11-25", 类型: "加班" }])).toMatchObject({ ok: false });
+    expect(await prisma.auditLog.count({ where: { entity: 公司自定日实体 } })).toBe(0);
+  });
+
+  it("别的进程存的：刷新公司自定日 从库里读回来", async () => {
+    await setSetting(公司自定日key, [{ 日: "2026-11-26", 类型: "放假", 说明: "" }]);
+    expect(是工作日("2026-11-26")).toBe(true);
+    await 刷新公司自定日(true);
+    expect(是工作日("2026-11-26")).toBe(false);
+  });
+});

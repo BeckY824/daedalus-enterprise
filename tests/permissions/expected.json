@@ -407,6 +407,8 @@
     "动作 app/(app)/settings/enterprise-import-actions.ts#改映射重新试跑": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/enterprise-import-actions.ts#正式导入一段": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/enterprise-import-actions.ts#立即同步": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
+    "动作 app/(app)/settings/holiday-actions.ts#存公司自定日": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
+    "动作 app/(app)/settings/holiday-actions.ts#读公司自定日": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/settings/merge-ledger-actions.ts#导出合并台账Action": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/merge-ledger-actions.ts#查合并台账": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/org-actions.ts#删部门": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},

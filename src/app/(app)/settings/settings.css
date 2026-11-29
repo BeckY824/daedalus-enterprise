@@ -206,3 +206,16 @@
   .ml-range-pop .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
   .ml-range-pop .ant-picker-panels { flex-direction: column; }
 }
+
+/* 公司自定放假日 / 补班日（HolidayCard，P-转-49） */
+.set-days-add { margin-bottom: 12px; }
+.set-days-date { width: 150px; }
+.set-days-note { width: 200px; max-width: 100%; }
+.set-days-list { margin: 0; padding: 0; list-style: none; }
+.set-days-i { display: flex; gap: 12px; align-items: center; padding: 4px 0; min-width: 0; }
+.set-days-d, .set-days-t { white-space: nowrap; }
+.set-days-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.set-days-save { margin-top: 12px; }
+.set-days-log { margin-top: 12px; }
+.set-days-log ul { margin: 4px 0 0; padding-left: 18px; }
+.set-days-log li { overflow-wrap: anywhere; }

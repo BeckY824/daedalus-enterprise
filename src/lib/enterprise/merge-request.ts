@@ -30,7 +30,7 @@ import { 只读角色, 只看的人 } from "./permissions";
 import { 接手问题, type 线 } from "./lead-assign";
 import { 是项目线 } from "./assign-line";
 import { 加天 } from "./tri-state";
-import { 是工作日 } from "./cn-workday";
+import { 是工作日, 刷新公司自定日 } from "./cn-workday";
 import { 通知里的客户名 } from "./notice-mask";
 import { notify } from "./notify";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
@@ -325,6 +325,7 @@ export async function 发起合并申请(
   const 现在 = opt.现在 ?? new Date();
   const org = await 权限组织();
   if (!org) return { ok: false, error: "只有企业版能发合并申请" };
+  await 刷新公司自定日();
   const 并掉看得到 = await 发起人看得到的并掉(db, 并掉id);
   try {
     const r = await 看全部(() => db.$transaction(async (tx) => {

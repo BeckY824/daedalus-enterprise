@@ -50,7 +50,7 @@ const ENTITY_LABEL: Record<string, string> = {
   TradeOrder: "订单", Supplier: "供应商",
   // 企业版（2026-10-26 验收 #17：对象一栏露出英文 Project）
   Project: "项目", ProjectMember: "项目组成员", ProjectRole: "项目角色", ProjectExceptionCategory: "异常分类", Attachment: "附件", followup: "沟通记录",
-  EntImportBatch: "企业版导入", EntDept: "部门", EntSnapshot: "数据快照", EntMember: "成员", EntLeadQuota: "分配上限", EntLeadAssign: "线索分配", EntBlocker: "卡点",
+  EntImportBatch: "企业版导入", EntDept: "部门", EntCompanyDays: "公司放假补班日", EntSnapshot: "数据快照", EntMember: "成员", EntLeadQuota: "分配上限", EntLeadAssign: "线索分配", EntBlocker: "卡点",
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",

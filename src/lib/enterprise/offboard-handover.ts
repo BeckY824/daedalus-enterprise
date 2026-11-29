@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 钉住老签约 } from "@/lib/contract-owner";
@@ -220,6 +221,7 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
     }
     // 三态 T12 标的待交接：每位客户最早那次（这位离职成员名下的）
     const 今天 = beijingDay(new Date());
+    await 刷新公司自定日();
     const 标日 = new Map<string, string>();
     for (const 批 of 分批(ids)) {
       for (const x of await prisma.entCustomerStateLog.findMany({ where: { reason: 待交接理由, fromOwnerId: { in: 批 } }, select: { customerId: true, fromOwnerId: true, at: true }, orderBy: { at: "asc" } })) {
