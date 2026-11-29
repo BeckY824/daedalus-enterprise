@@ -1,28 +1,31 @@
 /**
  * 只读的「起算时刻」行（短板清单 #5）：开关总览的卡和组织规则原卡下方各放一份，格式在服务端已经排好（北京时间），这里只显示。
- * 空 =「未启用」；一行省略号、悬停看全文；不给改
+ * 空 =「未启用」；存的值读不出 =「存的值读不出，请联系我们」（和未启用分开）；一行省略号、悬停看全文；不给改
  */
-import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
+import type { 起算时刻们, 起算键 } from "@/lib/enterprise/since-readonly";
 
-export type 起算行 = { id: string; 标: string; 值: string | null };
+export type 起算行 = { id: string; 标: string; 值: string | null; 坏?: boolean };
 
 /** 超时自动转卡下的两行 */
 export const 超时转起算行 = (s: 起算时刻们): 起算行[] => [
-  { id: "reply-since", 标: "从这个时刻起算超时", 值: s.超时转 },
-  { id: "reply-history", 标: "历史数据从这个时刻起算", 值: s.历史起算 },
+  { id: "reply-since", 标: "从这个时刻起算超时", 值: s.超时转, 坏: s.存坏.includes("超时转" satisfies 起算键) },
+  { id: "reply-history", 标: "历史数据从这个时刻起算", 值: s.历史起算, 坏: s.存坏.includes("历史起算") },
 ];
 /** 重复咨询验证时限卡下的一行 */
-export const 验证时限起算行 = (s: 起算时刻们): 起算行[] => [{ id: "verify-since", 标: "从这个时刻起算验证时限", 值: s.验证时限 }];
+export const 验证时限起算行 = (s: 起算时刻们): 起算行[] => [
+  { id: "verify-since", 标: "从这个时刻起算验证时限", 值: s.验证时限, 坏: s.存坏.includes("验证时限") },
+];
 
-export default function SinceLines({ 行们, className = "" }: { 行们: 起算行[]; className?: string }) {
+export default function SinceLines({ 行们, 关着 = false }: { 行们: 起算行[]; 关着?: boolean }) {
   return (
     <>
       {行们.map((r) => {
-        const 话 = `${r.标}：${r.值 ?? "未启用"}`;
+        const 话 = `${r.标}：${r.坏 ? "存的值读不出，请联系我们" : (r.值 ?? "未启用")}`;
         return (
-          <p key={r.id} className={`since-line muted ${className}`.trim()} data-testid={`since-${r.id}`} title={话}>{话}</p>
+          <p key={r.id} className="since-line muted" data-testid={`since-${r.id}`} title={话}>{话}</p>
         );
       })}
+      {关着 && <p className="since-line muted" data-testid="since-off" title="关着不计时，再打开会重记起算时刻">关着不计时，再打开会重记起算时刻</p>}
     </>
   );
 }

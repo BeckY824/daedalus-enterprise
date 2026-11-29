@@ -28,7 +28,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
-      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -61,7 +61,7 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
 });
 const 改动 = { ok: true, 上次: { reply_overdue: { 谁: "总管理", at: "2026-11-20T17:47:08Z", 动作: "打开" }, hold_cap: { 比不出: true } } };
 
-const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）" };
+const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: [] as string[] };
 
 async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark") {
   return 开页(browser, 页包, { ...props(身份), __现: 现状(), __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
@@ -259,4 +259,24 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
   }
   const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: undefined });
   try { expect(await page.locator("[data-testid^=since-]").count()).toBe(0); } finally { await page.close(); }
+});
+
+it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
+  const 坏 = { 超时转: null, 历史起算: "2099-01-01 08:00（北京）（未到）", 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
+    try {
+      expect(await page.locator("[data-testid^=since-]").allInnerTexts()).toEqual([
+        "从这个时刻起算超时：存的值读不出，请联系我们", "历史数据从这个时刻起算：2099-01-01 08:00（北京）（未到）", "关着不计时，再打开会重记起算时刻"]);
+      // 类名理顺：不再叠 org-rule-say，间距由 .org-rule > .since-line 统一，单行省略号生效
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => !e.classList.contains("org-rule-say") && getComputedStyle(e).whiteSpace === "nowrap" && getComputedStyle(e).marginTop === "0px"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: true });
+  try { expect(await page.getByTestId("since-off").count()).toBe(0); } finally { await page.close(); }
+  const { page: p2 } = await 开("系统管理员");
+  try {
+    await p2.getByTestId("switches-tab").waitFor();
+    expect(await p2.getByTestId("sw-card-reply_overdue").getByTestId("since-off").count()).toBe(0);
+  } finally { await p2.close(); }
 });
