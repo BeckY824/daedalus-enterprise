@@ -68,15 +68,7 @@ describe("名下过千：停用 + 离职交接全部交给", () => {
     expect(客户ids.length).toBe(N);
   }, 120000);
 
-  it("放进公海方式：1100 客户 + 1100 项目整笔成功", async () => {
-    await 造一千一(乙);
-    const r = await deactivateUser(乙, 丙, "公海");
-    expect(r).toMatchObject({ ok: true });
-    expect(await prisma.customerPool.count()).toBe(N);
-    expect(await prisma.customer.count({ where: { salesOwnerId: 乙 } })).toBe(0);
-  }, 120000);
-
-  it("停用分拣 + 离职放进公海（项目直进线索公海）过千", async () => {
+  it("停用分拣 + 离职放进公海（底层；企业版入口现拒这种方式）：1100 客户进客户公海 + 1100 项目进线索公海", async () => {
     await 造一千一(乙);
     // 他挂在别人客户上的项目：1100 个，走 进公海项目 那条
     const 别的 = await prisma.customer.create({ data: { name: "别人的", phone: "13911110000", salesOwnerId: 丙 } });
@@ -86,7 +78,8 @@ describe("名下过千：停用 + 离职交接全部交给", () => {
       expect(分.进公海项目.length).toBeGreaterThan(999);
       await 离职放进公海(tx, 分, 甲);
     }, { timeout: 120000 });
-    expect(await prisma.project.count({ where: { ownerId: 乙, pooledAt: { not: null }, customerId: 别的.id } })).toBe(0);
+    expect(await prisma.customerPool.count()).toBe(N);
+    expect(await prisma.customer.count({ where: { salesOwnerId: 乙 } })).toBe(0);
     expect(await prisma.project.count({ where: { customerId: 别的.id, pooledAt: { not: null } } })).toBe(N);
   }, 120000);
 });
@@ -97,12 +90,13 @@ describe("Prisma 纯 in 超 999 是否自己拆批", () => {
     const ids = (await prisma.customer.findMany({ select: { id: true } })).map((c) => c.id);
     expect(ids.length).toBe(N);
     const 结果: Record<string, string> = {};
-    const 试 = async (名: string, f: () => Promise<unknown>) => { try { await f(); 结果[名] = "ok"; } catch (e) { 结果[名] = String((e as Error).message).slice(0, 80); } };
+    const 试 = async (名: string, f: () => Promise<unknown>) => { try { await f(); 结果[名] = "ok"; } catch (e) { 结果[名] = String((e as Error).message).split("\n").filter(Boolean).slice(-1)[0].slice(0, 160); } };
     await 试("findMany", () => prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true } }));
     await 试("count", () => prisma.customer.count({ where: { id: { in: ids } } }));
-    await 试("updateMany", () => prisma.customer.updateMany({ where: { id: { in: ids } }, data: { company: "x" } }));
+    await 试("updateMany", () => prisma.customer.updateMany({ where: { id: { in: ids } }, data: { followStatus: "已联系" } }));
     await 试("findMany+and", () => prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: 乙 }, select: { id: true } }));
     await 试("deleteMany", () => prisma.customer.deleteMany({ where: { id: { in: ids } } }));
-    console.log("PRISMA_IN_1100", JSON.stringify(结果));
+    // 实测结论（Prisma 对「纯 in、不带否定」超 999 自己拆批；带 not / notIn 拆不了、直接报错——见上面几个用例）
+    expect(结果).toEqual({ findMany: "ok", count: "ok", updateMany: "ok", "findMany+and": "ok", deleteMany: "ok" });
   }, 120000);
 });
