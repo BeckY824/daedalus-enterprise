@@ -75,12 +75,29 @@ describe("首页超持有上限小标记的数据", () => {
     await 持有(内乙, 3);
     expect(await 名下超上限的人(内甲)).toEqual([]);
   });
-  it("销管、条线总管理只数自己业务线，系统管理员数全组织", async () => {
+  it("条线总管理只数本线，系统管理员数全组织；销管只数自己和下属", async () => {
     await 规则(true, 1);
     await 持有(内甲, 2);
     await 持有(外甲, 3);
-    expect((await 名下超上限的人(内销管)).map((x) => x.name)).toEqual(["内贸甲"]);
+    expect(await 名下超上限的人(内销管)).toEqual([]); // 内甲不是他的下属
     expect((await 名下超上限的人(内总管)).map((x) => x.name)).toEqual(["内贸甲"]);
     expect((await 名下超上限的人(总管)).map((x) => x.name).sort()).toEqual(["内贸甲", "外贸甲"]);
+  });
+  it("销管只数自己的下属，看不到同线别组", async () => {
+    await 规则(true, 1);
+    await 持有(内甲, 2);
+    await 持有(内乙, 3);
+    await prisma.entMember.update({ where: { userId: 内甲.id }, data: { managerId: 内销管.id } });
+    忘掉企业版范围();
+    expect((await 名下超上限的人(内销管)).map((x) => x.name)).toEqual(["内贸甲"]);
+  });
+  it("有业务线的管理者不含没设线的人", async () => {
+    await 规则(true, 1);
+    const 无线 = await 造人("nl", "无线销售", "SALES", "sales");
+    await 持有(无线, 3);
+    await 持有(内甲, 2);
+    忘掉企业版范围();
+    expect((await 名下超上限的人(内总管)).map((x) => x.name)).toEqual(["内贸甲"]);
+    expect((await 名下超上限的人(总管)).map((x) => x.name).sort()).toEqual(["内贸甲", "无线销售"]);
   });
 });

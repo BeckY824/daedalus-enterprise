@@ -26,7 +26,7 @@ export default function CapOverMark({ 们 }: { 们: readonly 超上限的人[] |
             </li>
           ))}
         </ul>
-        <p className="cap-over-note">要放宽持有上限，请找系统管理员（设置 → 持有上限）。</p>
+        <p className="cap-over-note">要放宽持有上限，请找系统管理员（设置 →「项目模式」→「项目持有上限」）。</p>
       </Modal>
     </div>
   );
