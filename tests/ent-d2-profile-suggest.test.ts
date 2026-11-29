@@ -40,7 +40,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
-const { 取恢复回执, 取撤销态, 取最近一次补画像 } = await import("@/lib/project/profile-receipts");
+const { 取恢复回执, 取撤销态, 取项目补画像记录们 } = await import("@/lib/project/profile-receipts");
 const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
@@ -276,7 +276,7 @@ describe("取建议、确认落库（真库）", () => {
       const 两项 = () => 确认([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"] })]);
       const 凭据 = async () => { const r = await 两项(); if (!r.ok || !r.撤销) throw new Error("确认没成"); return r; };
 
-      it("本人 24 小时内：恢复，每一项带旧文 / 新文，撤销凭据号和确认时一致，项态为空", async () => {
+      it("本人：恢复，每一项带旧文 / 新文，撤销凭据号和确认时一致，项态为空", async () => {
         const r = await 凭据();
         const 们 = await 取恢复回执(乙, 项目id);
         expect(们).toHaveLength(1);
@@ -330,13 +330,39 @@ describe("取建议、确认落库（真库）", () => {
         expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(1);
       });
 
-      it("项目画像入口：最近一次补的任何人都读得到记录（谁、哪几项），撤完仍能看到各项已退", async () => {
+      it("项目画像入口：全部 ai_apply 新到旧、任何人都读得到（谁、哪几项），撤完仍能看到各项已退；最多 50 条", async () => {
         const r = await 凭据();
-        const 最 = await 取最近一次补画像(项目id);
-        expect(最).toMatchObject({ 谁: 乙.id, 可撤: true });
-        expect(最!.画像项.map((x) => x.键)).toEqual(["budgetLevel", "priceSense"]);
+        const 原 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } });
+        for (let i = 1; i <= 2; i++) {
+          const d = JSON.parse(原.detail!); d.画像.号 = globalThis.crypto.randomUUID();
+          await prisma.auditLog.create({ data: { userId: 原.userId, userName: 原.userName, action: "ai_apply", entity: "Ai", entityId: "project_profile", summary: "x", detail: JSON.stringify(d), at: new Date(Date.now() - i * 48 * 3600_000) } });
+        }
+        const 们 = await 取项目补画像记录们(项目id);
+        expect(们).toHaveLength(3);
+        expect(们[0]).toMatchObject({ 审计号: 原.id, 谁: 乙.id, 可撤: true });
+        expect(们[0].画像项.map((x) => x.键)).toEqual(["budgetLevel", "priceSense"]);
+        expect(们.map((x) => x.at)).toEqual([...们.map((x) => x.at)].sort().reverse());
         await 撤回画像卡(我(), r.撤销 as never);
-        expect((await 取最近一次补画像(项目id))!.项态).toEqual({ budgetLevel: "已退", priceSense: "已退" });
+        expect((await 取项目补画像记录们(项目id))[0].项态).toEqual({ budgetLevel: "已退", priceSense: "已退" });
+        const d = JSON.parse(原.detail!);
+        await prisma.auditLog.createMany({ data: Array.from({ length: 55 }, (_, i) => { const x = JSON.parse(原.detail!); x.画像.号 = globalThis.crypto.randomUUID(); return { userId: 原.userId, userName: 原.userName, action: "ai_apply", entity: "Ai", entityId: "project_profile", summary: "x", detail: JSON.stringify(x), at: new Date(Date.now() - (i + 10) * 3600_000) }; }) });
+        expect(d.画像.项目).toBe(项目id);
+        expect(await 取项目补画像记录们(项目id)).toHaveLength(50);
+      });
+
+      it("没经撤回、现值被改回旧值：标回原值（不可退），不标已退", async () => {
+        await 凭据();
+        await 改项目画像(乙, 项目id, { budgetLevel: null });
+        const 们 = await 取恢复回执(乙, 项目id);
+        expect(们[0].项态).toEqual({ budgetLevel: "回原值" });
+      });
+
+      it("取撤销态：项目转走 / 进公海后只读", async () => {
+        await 凭据();
+        const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+        expect((await 取撤销态(我(), 审))!.只读).toBe(false);
+        await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date() } });
+        expect((await 取撤销态(我(), 审))!.只读).toBe(true);
       });
 
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {

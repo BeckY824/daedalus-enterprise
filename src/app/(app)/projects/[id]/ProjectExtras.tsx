@@ -20,6 +20,7 @@ import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
+import type { 项去向 } from "@/lib/project/profile-receipts";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -28,8 +29,8 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 export type 项目画像 = {
   项们: { 键: 项目画像键; 名: string; 多选: boolean; 选项: string[] }[];
   值: Partial<Record<Exclude<项目画像键, "productNeeds">, string | null>> & { productNeeds: string[] };
-  /** 最近一次 AI 补的（D2）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
-  最近补?: { 号: string; at: string; 谁名: string; 本人: boolean; 可撤: boolean; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 项态: Record<string, "已退" | "改过"> };
+  /** AI 补画像记录（D2，新到旧，最多 50 条）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
+  补记录们?: { 号: string; at: string; 谁名: string; 本人: boolean; 可撤: boolean; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 项态: Record<string, 项去向> }[];
 };
 
 type 单选画像键 = Exclude<项目画像键, "productNeeds">;
@@ -52,6 +53,8 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
   const [值, set值] = useState(画像.值);
   // 存的结果写在卡底下（原型 g.notice：不弹顶部提示）：没存上的原因（alert）、或这次存完自动推进到哪（status）
   const [话, set话] = useState<{ 错: boolean; 字: string } | null>(null);
+  // AI 补画像记录默认只露最近 1 条，其余点「展开更多」
+  const [展开记录, set展开记录] = useState(false);
   // 服务端刷新后（别人改了、自己存完 router.refresh）跟着新值走；渲染时比上一次的，不用 effect
   const [上次, set上次] = useState(画像);
   if (画像 !== 上次) {
@@ -145,12 +148,22 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           </div>
         ))}
       </div>
-      {画像.最近补 && (
+      {!!画像.补记录们?.length && (
         <div className="proj-profile-ai" data-testid="profile-last-ai">
-          <span className="muted">
-            最近一次 AI 补的 · {dayjs(画像.最近补.at).format("MM-DD HH:mm")}{画像.最近补.本人 ? "" : ` · ${画像.最近补.谁名}确认`} · {画像.最近补.画像项.map((x) => x.名).join("、")}
-          </span>
-          <ProfileUndoList key={`${画像.最近补.号}:${JSON.stringify(画像.最近补.项态)}`} 号={画像.最近补.号} projectId={projectId} 画像项={画像.最近补.画像项} 项态={画像.最近补.项态} 能撤={画像.最近补.本人 && 画像.最近补.可撤 && 能改} 撤回={撤回补画像Action} />
+          {(展开记录 ? 画像.补记录们 : 画像.补记录们.slice(0, 1)).map((r) => (
+            <div key={r.号} className="proj-profile-ai-rec" data-testid="profile-ai-rec">
+              <span className="muted">
+                AI 补画像 · {dayjs(r.at).format("MM-DD HH:mm")}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
+              </span>
+              <ProfileUndoList key={`${r.号}:${JSON.stringify(r.项态)}`} 号={r.号} projectId={projectId} 画像项={r.画像项} 项态={r.项态} 能撤={r.本人 && r.可撤 && 能改} 撤回={撤回补画像Action} />
+              {r.本人 && !r.可撤 && <span className="muted" data-testid="profile-ai-nocancel">这次带了自动推进，不能撤</span>}
+            </div>
+          ))}
+          {画像.补记录们.length > 1 && (
+            <button type="button" className="cli-link proj-profile-ai-more" data-testid="profile-ai-more" aria-expanded={展开记录} onClick={() => set展开记录((v) => !v)}>
+              {展开记录 ? "收起" : `展开更多（${画像.补记录们.length - 1}）`}
+            </button>
+          )}
         </div>
       )}
       {话 && (话.错 ? <div role="alert" className="cd-task-err">{话.字}</div> : <div role="status" className="cd-transfer-sent">{话.字}</div>)}

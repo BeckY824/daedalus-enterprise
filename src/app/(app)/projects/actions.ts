@@ -871,7 +871,7 @@ export async function 忽略画像建议Action(projectId: string, followUpId: st
   }
 }
 
-/** 项目页加载时取回「我、这个项目、24 小时内」确认写入且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
+/** 项目页加载时取回「我、这个项目」确认写入（不限时间）且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
 export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
   const me = await requireUser();
   try {

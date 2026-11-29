@@ -73,3 +73,28 @@ it("逐项退遇改过：这一项标不能退并提示，别的项照常能退�
     await page.locator("[role=alert]", { hasText: "只有确认写入的那位本人能撤销" }).waitFor();
   } finally { await page.close(); }
 });
+
+it("没经撤回、被改回旧值的项标「已改回原值」，不出退回按钮", async () => {
+  const page = await 开(true, { priceSense: "回原值" });
+  try {
+    await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-s", { hasText: "已改回原值" }).waitFor();
+    expect(await page.locator("[data-testid=prop-done-item-priceSense] button").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("390 宽：「写入后又改过，不能退」换到下一行，项名不被挤成省略号", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
+  await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:300px'></div>" }));
+  await page.goto("http://u.test");
+  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as { __渲: (a: boolean, b: object) => void }).__渲(true, { budgetLevel: "改过" }));
+  try {
+    const 项 = page.locator("[data-testid=prop-done-item-budgetLevel]");
+    await 项.locator(".prop-done-item-s").waitFor();
+    const t = await 项.locator(".prop-done-item-t").boundingBox();
+    const s = await 项.locator(".prop-done-item-s").boundingBox();
+    expect(s!.y).toBeGreaterThanOrEqual(t!.y + t!.height - 1);
+    expect(await 项.locator(".prop-done-item-t").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  } finally { await page.close(); }
+});

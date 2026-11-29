@@ -3,6 +3,7 @@
 import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
+import type { 项去向 } from "@/lib/project/profile-receipts";
 
 import AmountTextInput from "@/components/AmountTextInput";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +101,7 @@ const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字�
 /** 推进：写进去时顺带按必填把项目推了一格（apply 回的 推进），落印下面写一行（11-20）；提示：这条不算有效沟通（E-259），同样写一行 */
 type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
 /** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
-type 画像项态 = Record<string, "已退" | "改过">;
+type 画像项态 = Record<string, 项去向>;
 type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
@@ -525,8 +526,10 @@ export default function ProposalCard({
                   <span className="prop-done-item-t fulltext" title={话}>{话}</span>
                   {态 === "已退" ? (
                     <span className="prop-done-item-s">已退回</span>
+                  ) : 态 === "回原值" ? (
+                    <span className="prop-done-item-s">已改回原值</span>
                   ) : 态 === "改过" ? (
-                    <span className="prop-done-item-s">写入后又改过，不能退</span>
+                    <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                   ) : (
                     <button type="button" className="cli-link prop-done-item-b" onClick={() => void undo([it.键])} disabled={撤销中} aria-label={`退回${it.名}`}>
                       退回

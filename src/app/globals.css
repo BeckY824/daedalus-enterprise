@@ -149,7 +149,6 @@
 
   /* ---------- 几个外观钩子（2026-09-28） ----------
      每一个都等于原来写死的那个值，所以加上它们界面一个像素都不变；暗黑要换的在 dark.css 里换值。 */
-  --seal: var(--ink);                  /* 你确认的那一下（建议卡落的印） */
   /* 左栏当前项的底：16a 起不用蓝底（蓝留给要人点的东西）。2026-11 PR2 外壳（原型 g.feel / g.nav）：
      浅灰底改成白底 + 一层很薄的阴影，像从灰色侧栏里浮起来的一块（Apple 侧栏的选中态）；
      阴影只给明亮（下面 .rail-on-bg 那条），暗黑用自己的 --nav-on-bg、不带阴影 */
@@ -2577,10 +2576,13 @@ button.ais-hd-b { cursor: pointer; }
 /* 落印下面一行：顺带按必填推了一格、推到哪（11-20）。回执句子，同其它回执折行（手机上没有悬停，截了就看不全） */
 .prop-done-push { flex-basis: 100%; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
 .prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border-radius: var(--r-ctl); background: var(--success-bg); color: var(--success-text); font-size: var(--fs-min); font-weight: 500; font-variant-numeric: tabular-nums; }
-.prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease-spring) both; }
-@keyframes prop-seal { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
+.prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease) both; }
+@keyframes prop-seal { from { opacity: 0; } to { opacity: 1; } }
 /* 补画像回执逐项退回（E-535）：每项一行，文字一行省略（.fulltext），退回按钮 / 状态靠右不缩 */
 .proj-profile-ai { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
+.proj-profile-ai-rec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.proj-profile-ai-rec + .proj-profile-ai-rec { padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.proj-profile-ai-more { align-self: flex-start; }
 .prof-undo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .prof-undo > .prop-done-items { align-self: stretch; }
 .prop-done-items { flex-basis: 100%; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2588,6 +2590,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-item-t { flex: 1 1 auto; min-width: 0; color: var(--text-muted); }
 .prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
 .prop-done-item-s { color: var(--text-muted); }
+@media (max-width: 767px) { .prop-done-item:has(> .is-long) { flex-wrap: wrap; row-gap: 2px; } .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }

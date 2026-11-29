@@ -71,7 +71,7 @@ beforeAll(async () => {
       值:{budgetLevel:'预算充足',priceSense:null,decisionChain:null,demandStatus:null,productNeeds:[],purchaseCycle:'半年',productFit:null,valueFit:null,decisionReach:null,competitor:'无竞品·我方独家',deployFit:null,siteStatus:null}};
     const 主题条=(id,status)=>({id,node:'线索验证',title:'主题'+串,body:'内容'+串,status,createdAt:'2026-11-17T02:00:00.000Z',closedAt:null,作者:{id:'c1',name:'教练'+串,身份:'销售教练'},关的人:null,回复们:[],能回:true,能关:true,能删:false});
     window.__主题=()=>root.render(包(<ProjectDetail {...详情(true).props} 教练主题={{们:[主题条('t1','待回复')],能发:true,填写人:{id:'c1',name:'教练',身份:'销售教练'},负责人:{id:'u1',name:'负责人'},项目名:'项目',当前节点:'线索验证',待回复数:1,冻结:false}}/>));
-    window.__画像=(能改)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,关联,画像}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    window.__画像=(能改)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,关联,画像:{...画像,...(window.__补记录们?{补记录们:window.__补记录们}:{})}}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* F-017：线索阶段推过线索验证的补填提示（x 给阶段、进程、有效沟通差、线索验证缺沟通），带画像卡 */
     window.__线索=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,画像,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* 三栏：照 AppShell 桌面那套 .shell > nav.rail + 中栏 + main.main.app-content > 换页那层 div。名单故意按 订单 → 线索 → 空 → 商机 给，组头得照三大阶段排 */
@@ -1896,6 +1896,30 @@ it("画像只读：十二项都在、按序；空的（含需求类型、需求�
     const 关联卡 = page.locator(".proj-side .ant-card").filter({ hasText: /关联(客户|联系人)（/ });
     expect(await 关联卡.locator(".unconfirmed").count()).toBeGreaterThanOrEqual(3);
     expect(await page.getByText("暂未确认").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看其余；本人带自动推进的写「不能撤」，别人的只读写某某确认", async () => {
+  const { page, errors } = await open(true);
+  const 项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }];
+  const 记 = [
+    { 号: "n1", at: "2026-11-29T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: true, 画像项: 项, 项态: {} },
+    { 号: "n2", at: "2026-11-28T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {} },
+    { 号: "n3", at: "2026-11-27T10:00:00.000Z", 谁名: "同事甲", 本人: false, 可撤: true, 画像项: 项, 项态: { budgetLevel: "回原值" } },
+  ];
+  await page.evaluate((r) => { Reflect.set(window, "__补记录们", r); (window as unknown as { __画像: (x: boolean) => void }).__画像(true); }, 记);
+  try {
+    const 卡 = 画像卡(page);
+    await 卡.locator("[data-testid=profile-ai-rec]").first().waitFor();
+    expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(1);
+    expect(await 卡.locator("[data-testid=profile-ai-more]").innerText()).toContain("展开更多（2）");
+    await 卡.locator("[data-testid=profile-ai-more]").click();
+    expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(3);
+    expect(await 卡.locator("[data-testid=profile-ai-nocancel]").innerText()).toContain("这次带了自动推进，不能撤");
+    const 三 = 卡.locator("[data-testid=profile-ai-rec]").nth(2);
+    expect(await 三.innerText()).toContain("同事甲确认");
+    expect(await 三.innerText()).toContain("已改回原值");
+    expect(await 三.locator("button").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

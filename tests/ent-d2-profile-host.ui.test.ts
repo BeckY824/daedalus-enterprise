@@ -158,6 +158,8 @@ it("刷新后恢复：项目页加载就摆回执，逐项「旧 → 新」、�
     expect(await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-s", { hasText: "已退回" }).count()).toBe(1);
     expect(await page.locator(".prop-done-acts button", { hasText: "撤销" }).count()).toBe(1);
     expect(await page.locator(".prop-done-acts a", { hasText: "查看" }).count()).toBe(1);
+    // 恢复回执时头部 × 个数为 0（只留回执自己的 ×）
+    expect(await page.locator(".profile-suggest-close").count()).toBe(0);
     // 单张 × 关掉：当场收、记进 localStorage
     await page.locator("button[aria-label=收起这条回执]").click();
     expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);

@@ -2,16 +2,23 @@
  * 补画像回执刷新后恢复（D2，11-29）：原来回执（逐项退回 / 撤销 / 查看）只在浏览器内存里，刷新就没了。
  * 现在项目页加载时从操作日志取回：本人确认写入的（ai_apply · project_profile）、没撤完且至少还有一项能退的，不限时间。
  * 只恢复最近 3 条：再老的回执从操作记录 / 项目画像那块进（同一个撤回函数）；回执只是入口之一，不堆满屏。
- * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，写入后被人改成别的 = 改过，其余仍可退。
+ * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，没经撤回被改回旧值 = 回原值，写入后被人改成别的 = 改过，其余仍可退。
  */
 import { prisma } from "@/lib/prisma";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
+import { 能管项目 } from "./db";
+import { 权限组织 } from "@/lib/enterprise/org";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 
 export const 最多恢复条数 = 3;
+/** 项目画像那块「AI 补画像记录」最多取多少条（新到旧；再老的从操作记录进） */
+export const 记录最多条数 = 50;
+
+/** 补画像每一项的去向：已退 = ai_undo 里有这一项；回原值 = 没经撤回、被人改回了旧值（不可退）；改过 = 写入后改成别的（不可退）；没有 = 还在，可退 */
+export type 项去向 = "已退" | "回原值" | "改过";
 
 /** 一次 AI 补画像的记录（ai_apply 留痕 + 库里此刻的值 + ai_undo 留痕算出每一项的去向） */
 export type 补画像记录 = {
@@ -19,10 +26,12 @@ export type 补画像记录 = {
   /** 确认写入的人 */
   谁: string; 谁名: string;
   画像项: { 键: string; 名: string; 旧文: string; 新文: string }[];
-  项态: Record<string, "已退" | "改过">;
+  项态: Record<string, 项去向>;
   /** 写入时没带自动推进 = 撤销凭据存在（带了推进的不能从界面撤） */
   可撤: boolean;
   写入: 写入项[];
+  /** 只读：项目已转走 / 进了公海，此刻本人管不了这个项目（只在 取撤销态 里带；true 时不出退回按钮） */
+  只读?: boolean;
 };
 
 export type 恢复回执 = {
@@ -33,7 +42,7 @@ export type 恢复回执 = {
   号: string;
   卡: 画像卡;
   画像项: { 键: string; 名: string; 旧文: string; 新文: string }[];
-  项态: Record<string, "已退" | "改过">;
+  项态: Record<string, 项去向>;
 };
 
 const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
@@ -50,7 +59,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   const 项目号 = `"项目":${JSON.stringify(projectId)}`;
   const 行们 = await prisma.auditLog.findMany({
     where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", detail: { contains: 项目号 }, ...(筛?.谁 ? { userId: 筛.谁 } : {}), ...(筛?.审计号 ? { id: 筛.审计号 } : {}) },
-    orderBy: { at: "desc" }, take: 筛?.条数 ?? 30, select: { id: true, at: true, detail: true, userId: true, userName: true },
+    orderBy: { at: "desc" }, take: Math.min(筛?.条数 ?? 30, 记录最多条数), select: { id: true, at: true, detail: true, userId: true, userName: true },
   });
   if (!行们.length) return [];
   const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
@@ -80,10 +89,12 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     const 写入 = Array.isArray(画.写入) ? 画.写入.filter((w) => w && 项目画像项.some((x) => x.键 === w.键) && Array.isArray(w.旧) && Array.isArray(w.新)) : [];
     if (!写入.length) continue;
     const 退 = 退过.get(画.号);
-    const 项态: Record<string, "已退" | "改过"> = {};
+    const 项态: Record<string, 项去向> = {};
     for (const w of 写入) {
       const v = 现[w.键 as keyof typeof 现];
-      if (退?.has(w.键) || 同值(v, w.旧)) 项态[w.键] = "已退";
+      // 只有撤回留痕里有这一项才算「已退」；没经撤回、现值恰好等于旧值 = 被人改回了原值（不可退）
+      if (退?.has(w.键)) 项态[w.键] = "已退";
+      else if (同值(v, w.旧)) 项态[w.键] = "回原值";
       else if (!同值(v, w.新)) 项态[w.键] = "改过";
     }
     出.push({
@@ -111,15 +122,19 @@ export async function 取恢复回执(me: { id: string }, projectId: string, 上
 }
 
 /** 操作记录里那条 ai_apply：只对确认写入的本人给「撤销 / 逐项退回」入口（别人返回 null，只看记录） */
-export async function 取撤销态(me: { id: string }, 审计号: string): Promise<补画像记录 | null> {
+export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审计号: string): Promise<补画像记录 | null> {
   const 行 = await prisma.auditLog.findFirst({ where: { id: 审计号, action: "ai_apply", entity: "Ai", entityId: "project_profile" }, select: { userId: true, detail: true } });
   if (!行 || 行.userId !== me.id) return null;
   let 项目 = "";
   try { 项目 = String((JSON.parse(行.detail ?? "null") as { 画像?: { 项目?: string } } | null)?.画像?.项目 ?? ""); } catch { /* 读不出就没有 */ }
-  return (await 取补画像记录们(项目, { 审计号 }))[0] ?? null;
+  const r = (await 取补画像记录们(项目, { 审计号 }))[0] ?? null;
+  if (!r) return null;
+  // 项目已转走 / 进了公海：此刻本人管不了它，只读、不出按钮（服务端撤回函数照样会拦）
+  const 项 = await prisma.project.findFirst({ where: { id: 项目 }, select: { ownerId: true, pooledAt: true } });
+  return { ...r, 只读: !项 || !能管项目(me, 项, await 权限组织()) };
 }
 
-/** 项目画像那块：这个项目最近一次 AI 补的（任何人补的都显示；撤销入口前端按「是不是本人」决定给不给，服务端撤回函数照样只认本人） */
-export async function 取最近一次补画像(projectId: string): Promise<补画像记录 | null> {
-  return (await 取补画像记录们(projectId, { 条数: 1 }))[0] ?? null;
+/** 项目画像那块「AI 补画像记录」：这个项目全部 ai_apply（新到旧，最多 50 条；任何人补的都显示，撤销入口前端按「是不是本人」决定给不给，服务端撤回函数照样只认本人） */
+export async function 取项目补画像记录们(projectId: string): Promise<补画像记录[]> {
+  return 取补画像记录们(projectId, { 条数: 记录最多条数 });
 }

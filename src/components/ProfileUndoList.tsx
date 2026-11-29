@@ -3,16 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
+import type { 项去向 } from "@/lib/project/profile-receipts";
 
 /**
- * 补画像「逐项退回 / 整次撤销」的一块（D2）：操作记录里那条 AI 补画像、项目画像那块「最近一次 AI 补的」共用，
+ * 补画像「逐项退回 / 整次撤销」的一块（D2）：操作记录里那条 AI 补画像、项目画像那块「AI 补画像记录」共用，
  * 样式沿用回执（.prop-done-item*）。撤回走 撤回补画像Action → undoProposal → 撤回画像卡，和回执同一个服务端函数、同一套权限校验（只限确认写入的本人）；
  * 这里只负责摆出来、点了调、按结果标每一项的去向。
  */
 export type 补画像撤销入参 = {
   号: string; projectId: string;
   画像项: { 键: string; 名: string; 旧文: string; 新文: string }[];
-  项态: Record<string, "已退" | "改过">;
+  项态: Record<string, 项去向>;
   /** 有撤销入口（确认的本人、没带自动推进）；false = 只看 */
   能撤: boolean;
   /** 撤回入口（调用方传 projects/actions 的 撤回补画像Action；不在这里直接引，免得拖着服务端模块进各页的 UI 测试打包） */
@@ -56,7 +57,8 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
             <li key={it.键} className="prop-done-item" data-testid={`prop-done-item-${it.键}`}>
               <span className="prop-done-item-t fulltext" title={话}>{话}</span>
               {s === "已退" ? <span className="prop-done-item-s">已退回</span>
-                : s === "改过" ? <span className="prop-done-item-s">写入后又改过，不能退</span>
+                : s === "回原值" ? <span className="prop-done-item-s">已改回原值</span>
+                : s === "改过" ? <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                 : 能撤 ? <button type="button" className="cli-link prop-done-item-b" onClick={() => void 撤([it.键])} disabled={忙} aria-label={`退回${it.名}`}>退回</button>
                 : null}
             </li>
