@@ -116,7 +116,8 @@ describe("恢复无效并重查", () => {
 describe("入口三：首页 AI 建档", () => {
   it("没权限的销售：话说已标无效、不带无效号、不带公海号", async () => {
     const r = await AI建档查重详([{ 类型: "手机号", 值: 号, 键: 号 }] as never, { id: 销, name: "小销" });
-    expect(r).toMatchObject({ 话: 查重提示.已标无效 });
+    expect(r).toMatchObject({ 话: 查重提示.已标无效找人 });
+    expect(r?.话).toContain(查重提示.找管理员恢复);
     expect(r).not.toHaveProperty("无效");
     expect(r).not.toHaveProperty("公海");
   });
@@ -124,6 +125,7 @@ describe("入口三：首页 AI 建档", () => {
   it("系统管理员：带无效号，卡片给恢复键", async () => {
     const r = await AI建档查重详([{ 类型: "手机号", 值: 号, 键: 号 }] as never, { id: 管, name: "老板" });
     expect(r).toMatchObject({ 话: 查重提示.已标无效, 无效: { 类型: "手机号", 值: 号 } });
+    expect(r?.话).not.toContain(查重提示.找管理员恢复); // 能恢复的人有恢复键，不加这句
   });
 
   it("applyProposal 把无效号交回卡片（有权限）/ 不交（没权限）", async () => {
@@ -132,7 +134,7 @@ describe("入口三：首页 AI 建档", () => {
     expect(await applyProposal(卡 as never)).toMatchObject({ ok: false, error: 查重提示.已标无效, 无效号: { 类型: "手机号", 值: 号 } });
     当(销, "小销", "SALES");
     const r = await applyProposal(卡 as never);
-    expect(r).toMatchObject({ ok: false, error: 查重提示.已标无效 });
+    expect(r).toMatchObject({ ok: false, error: 查重提示.已标无效找人 });
     expect(r).not.toHaveProperty("无效号");
     expect(await prisma.customer.count()).toBe(1);
   });

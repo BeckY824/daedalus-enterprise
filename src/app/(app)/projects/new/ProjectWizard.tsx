@@ -1313,7 +1313,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 渠道, 触点, 领成了
   }
   // 公海里已标无效的（X-137）：谁都领不了，不给「去领取」；有恢复权限的给「恢复有效」，没权限的说找谁
   if (查.状态 === "公海待捞" && 查.已标无效) {
-    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={捞回了} /> : <span className="cu-said">请找系统管理员恢复</span>}</div>{协同}</div>} />;
+    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={捞回了} /> : <span className="cu-said">{查重提示.找管理员恢复}</span>}</div>{协同}</div>} />;
   }
   // 市场成员撞上公海（F-016）：就地「领取并记沟通」，领了自动分给销售；公海页他领不了，不给「去领取」。
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）
