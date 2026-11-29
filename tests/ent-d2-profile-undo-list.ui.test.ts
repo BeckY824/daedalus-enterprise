@@ -166,10 +166,35 @@ it("看者打不开项目（指引.可看 = false）：「项目画像」留纯�
 import fs from "node:fs";
 it("手机（≤767）下一步灰字里的行内链接扩大命中区到 ≥44（伪元素扩区，不改行高）", () => {
   const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
-  const m = css.match(/@media \(max-width: 767px\) \{ \.prop-done-item-h > \.cli-link \{[^}]*\} \.prop-done-item-h > \.cli-link::after \{([^}]*)\} \}/);
+  const m = css.match(/@media \(max-width: 767px\) \{ \.prop-done-item-h \.cli-link, \.prop-done-item-hi \.cli-link \{[^}]*\} \.prop-done-item-h \.cli-link::after, \.prop-done-item-hi \.cli-link::after \{([^}]*)\} \}/);
   expect(m).not.toBeNull();
   expect(m![1]).toMatch(/height: 44px/);
   expect(m![1]).not.toMatch(/!important/);
+});
+
+it("桌面 240 宽：灰字里「项目画像」「项目看板」链接不折行；整次撤销在扩区之上", async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); page.setDefaultTimeout(5000);
+  await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:240px'></div>" }));
+  await page.goto("http://u.test");
+  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addScriptTag({ content: bundle });
+  const 话 = "画像项请找某某某某某某在项目画像里逐项直接改；节点要退回，请找项目负责人在项目看板把这张卡往前一列拖";
+  await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(true, { budgetLevel: "改过" }, g), { 改过: {}, 推进: 话 } as object);
+  try {
+    const 链 = page.locator("[data-testid=prof-undo-hint-push] a");
+    await 链.nth(1).waitFor();
+    for (let i = 0; i < 2; i++) expect(await 链.nth(i).evaluate((e) => e.getClientRects().length)).toBe(1);
+    const z = await page.locator(".prof-undo-all").evaluate((e) => { const c = getComputedStyle(e); return [c.position, c.zIndex]; });
+    expect(z).toEqual(["relative", "1"]);
+  } finally { await page.close(); }
+});
+
+it("回执行内版本：容器带 prop-done-item-hi 扩区类（不带 -h，布局不变），样式表覆盖它", async () => {
+  const src = fs.readFileSync(path.resolve(__dirname, "../src/components/ProfileUndoHint.tsx"), "utf8");
+  expect(src).toMatch(/行内 \? "prop-done-item-hi" : "prop-done-item-h"/);
+  const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+  expect(css).toMatch(/\.prop-done-item-hi \.cli-link \{ display: inline-block; white-space: nowrap; \}/);
+  expect(css).toMatch(/\.prof-undo-all \{ position: relative; z-index: 1; \}/);
 });
 
 it("390 宽：灰字里「项目画像」「项目看板」链接不折行（单段命中区 ≥44），长句不横滚", async () => {

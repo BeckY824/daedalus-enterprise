@@ -16,7 +16,7 @@ export default function ProfileUndoHint({ 话, projectId, 客户, testid, 行内
   const 见过 = new Set<string>();
   const 段 = 话.split(new RegExp(`(${画像入口名}|${看板入口名})`));
   return (
-    <span className={行内 ? undefined : "prop-done-item-h"} data-testid={testid ?? "prof-undo-hint"}>
+    <span className={行内 ? "prop-done-item-hi" : "prop-done-item-h"} data-testid={testid ?? "prof-undo-hint"}>
       {段.map((x, i) => {
         const 链 = (x === 画像入口名 && !不链画像) || x === 看板入口名;
         if (!链 || 见过.has(x)) return x;
