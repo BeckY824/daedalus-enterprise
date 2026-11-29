@@ -16,10 +16,13 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
 import { 后售培育名 } from "../project/stage-dict";
 import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
+import { 项目画像项, type 项目画像键 } from "../enterprise/dict-kinds";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
 
 export const 项目卡种类 = [
   "project_node", "project_followup", "blocker_resolve", "payment_add", "payment_delete", "lead_verify", "contact_update", "customer_delete",
+  /** 沟通保存后补项目画像（D2，M-Agent-01）：AI 只给建议，人勾了确认才走 改项目画像Action */
+  "project_profile",
 ] as const;
 export type 项目卡Kind = (typeof 项目卡种类)[number];
 
@@ -60,6 +63,12 @@ export const 联系人可改 = {
   name: "姓名", position: "职位", remark: "备注", gender: "性别", birthday: "生日", hobby: "爱好", address: "地址",
 } as const;
 export type 联系人可改字段 = keyof typeof 联系人可改;
+
+/**
+ * 画像建议的一条（project_profile 卡）：值 / 现值都按「串的列表」存（单选最多一个，需求类型可多个）。
+ * 覆盖 = 现在已有值、沟通里明确说了相反的，默认不勾；补空的默认勾上。选项 = 出卡时字典里启用的，卡上下拉用，落库时服务端照字典重校
+ */
+export type 画像条 = { 键: 项目画像键; 名: string; 多选: boolean; 值: string[]; 现值: string[]; 覆盖: boolean; 勾: boolean; 来源: string; 选项: string[] };
 
 export type 项目卡 =
   | (项目Base & {
@@ -104,7 +113,8 @@ export type 项目卡 =
   | (项目Base & { kind: "payment_delete" })
   | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 下一步时间: string; 计划内容: string })
   | (项目Base & { kind: "contact_update"; 改: { field: 联系人可改字段; value: string }[] })
-  | (项目Base & { kind: "customer_delete" });
+  | (项目Base & { kind: "customer_delete" })
+  | (项目Base & { kind: "project_profile"; /** 这条建议是从哪条沟通来的（忽略记在这条上，同一条不再提醒） */ followUpId: string; 条们: 画像条[] });
 
 export type 项目卡结果 = { ok: true; proposal: 项目卡 } | { ok: false; error: string };
 
@@ -259,6 +269,21 @@ export function buildProjectProposal(
     };
   }
 
+  if (kind === "project_profile") {
+    const 原条 = Array.isArray(args.条们) ? args.条们 : [];
+    const 条们: 画像条[] = [];
+    for (const x of 原条.slice(0, 项目画像项.length)) {
+      const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+      const 项 = 项目画像项.find((i) => i.键 === o.键);
+      if (!项 || 条们.some((c) => c.键 === 项.键)) continue;
+      const 列 = (v: unknown) => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).filter((t): t is string => typeof t === "string" && !!t.trim()).map((t) => t.trim().slice(0, 60));
+      const 值 = 列(o.值).slice(0, 项.多选 ? 10 : 1);
+      条们.push({ 键: 项.键, 名: str(o.名, 20), 多选: 项.多选, 值, 现值: 列(o.现值).slice(0, 10), 覆盖: o.覆盖 === true, 勾: o.勾 === true, 来源: str(o.来源, 120), 选项: 列(o.选项).slice(0, 60) });
+    }
+    if (!条们.length) return { ok: false, error: "条们 不能为空：要补哪几项画像" };
+    return { ok: true, proposal: { ...共, kind, followUpId: str(args.followUpId, 60), 条们 } };
+  }
+
   // contact_update
   const 原 = Array.isArray(args.改) ? args.改 : [];
   if (!原.length) return { ok: false, error: `改 不能为空：要改哪几格（${Object.values(联系人可改).join("、")}）` };
@@ -316,13 +341,18 @@ export function 项目卡缺(p: 项目卡): string[] {
     }
     if (p.判 === "异议" && !p.说明) miss.push("说明");
   }
+  if (p.kind === "project_profile") {
+    const 勾 = p.条们.filter((c) => c.勾);
+    if (!勾.length) miss.push("至少勾一项");
+    else if (勾.some((c) => !c.值.length)) miss.push("勾上的项要有值");
+  }
   if (p.kind === "contact_update" && p.改.some((c) => c.field === "name" && !c.value)) miss.push("姓名");
   return miss;
 }
 
 /** 确认之后撤不回来的（「此操作不可撤销」）：只有新记的回款能按 id 删回去 */
 export function 不可撤销(kind: 项目卡Kind): boolean {
-  return kind !== "payment_add";
+  return kind !== "payment_add" && kind !== "project_profile";
 }
 
 const 名 = (p: 项目卡) => p.targetName || (p.候选?.length ? `（${p.候选.length} 个同名，待选）` : "…");
@@ -354,6 +384,7 @@ export function 描述项目卡(p: 项目卡): string {
     case "lead_verify": return `线索「${名(p)}」${p.步 || "验证"}：${p.判 || "…"}`;
     case "contact_update": return `改联系人「${名(p)}」的${p.改.map((c) => 联系人可改[c.field]).join("、")}`;
     case "customer_delete": return `删除客户「${名(p)}」`;
+    case "project_profile": return `AI 建议 · 本人确认：补项目「${名(p)}」的画像（${p.条们.filter((c) => c.勾).map((c) => c.名).join("、") || "…"}）`;
   }
 }
 

@@ -18,6 +18,7 @@ import { DownOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { saveFollowUp, completePlan, saveTask, savePlan } from "./actions";
+import { 请画像建议 } from "@/components/ProfileSuggestHost";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project/project-fields";
@@ -756,6 +757,8 @@ export default function FollowUpForm({
       },
     }, 须知.卡点默认 ? 卡点 : undefined);
     if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
+    // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
+    请画像建议(v.projectId, r.followUpId);
     const 没存上: string[] = [];
     if (附件们.length && r.followUpId) {
       const 错 = await 传沟通附件(r.followUpId, 附件们);

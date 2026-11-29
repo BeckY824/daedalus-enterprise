@@ -7079,3 +7079,6 @@ button.proj-miss-chip { cursor: pointer; }
 @media (min-width: 1200px) {
   .list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { max-width: 216px; }
 }
+
+/* 补画像建议卡（D2）：客户页没有现成的位置，卡浮在右下；项目页直接摆在画像卡上面 */
+.profile-suggest-float { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); }

@@ -18,7 +18,8 @@ import { 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
+import { 读落笔底子, 画像落笔 } from "@/lib/project/profile-suggest";
+import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
@@ -173,6 +174,18 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       });
       if (!结.ok) return { ok: false, error: 话(结) };
       return { ok: true };
+    }
+    case "project_profile": {
+      // 确认只走 改项目画像Action（字典校验、只有负责人能改、留痕、按必填推进都在那里面）；卡上勾的值照库里此刻的样子重算一遍
+      const 底 = await 读落笔底子(p.targetId);
+      if (!底) return { ok: false, error: "这个项目已经不在了，或者你看不到它" };
+      const 落 = 画像落笔(p.条们, 底.现值, 底.选项);
+      if (!Object.keys(落.patch).length) return { ok: false, error: 落.没写.length ? `没有能写的项：${落.没写.join("；")}` : "没有勾上的项" };
+      const 结 = await 改项目画像Action(p.targetId, 落.patch);
+      if (!结.ok) return { ok: false, error: 话(结) };
+      const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
+      const 推进 = 自动推进话of(结);
+      return { ok: true, 项目: p.targetId, 补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`, ...(推进 ? { 推进 } : {}) };
     }
     case "customer_delete": {
       const c = await prisma.customer.findUnique({ where: { id: p.targetId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: true } });

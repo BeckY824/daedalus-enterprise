@@ -1,0 +1,173 @@
+/**
+ * D2 沟通保存后「补画像」建议卡（M-Agent-01，11-29）：AI 只给建议，人勾了确认才写，写入只走 改项目画像
+ *
+ * 钉的是：
+ *   - 整理建议：只补空（现值为空默认勾）；覆盖只在模型明说覆盖且有来源句时留、默认不勾；没来源句不留；字典外的值不留；和现值一样的不留
+ *   - 画像落笔（确认时按库里此刻重算）：补空的项已被别人填上不写；覆盖的项已被改过不写；字典外值不写；没勾不写
+ *   - 取画像建议（真库，模型打桩）：非负责人不出；模型抛错静默回 null、不抛；同一条沟通忽略后不再出
+ *   - 确认落库（做项目卡 → 改项目画像）：只写勾上的；非负责人确认被拒、库里不动
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import type { BusinessConfig } from "@/lib/business-config";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 读产品需求 } from "@/lib/project/profile-rules";
+import { 改项目画像 } from "@/lib/project/profile";
+import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
+import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
+
+const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string } }));
+vi.mock("@/lib/llm", () => ({
+  llmEnabled: async () => true,
+  chatJSON: async () => { if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
+}));
+vi.mock("@/app/(app)/projects/actions", () => ({
+  改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
+  改项目节点: async () => ({ ok: false }), 终止项目进程: async () => ({ ok: false }), 记项目沟通Action: async () => ({ ok: false }),
+  线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
+  总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
+}));
+vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
+vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ ...DEFAULT_BUSINESS, projectMode: true }) }));
+
+const { 做项目卡 } = await import("@/lib/agent/apply-project");
+const { 忽略画像建议Action } = await import("@/app/(app)/projects/profile-suggest-actions");
+
+const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
+const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;
+
+describe("整理建议（纯函数）", () => {
+  it("只补空：现值为空的出、默认勾上；多选值留字典内的", () => {
+    const r = 整理建议({ 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "客户说预算批下来了" }, { 键: "productNeeds", 值: ["常规标品", "瞎编"], 来源: "要标品" }] }, 空现值 as never, 选项);
+    expect(r.map((c) => [c.键, c.值, c.覆盖, c.勾])).toEqual([["budgetLevel", ["预算充足"], false, true], ["productNeeds", ["常规标品"], false, true]]);
+  });
+  it("覆盖：现有值、模型明说覆盖且有来源句才出，默认不勾；没明说覆盖 / 没来源句的不出", () => {
+    const 现 = { ...空现值, budgetLevel: ["预算不足"], priceSense: ["闻价止步"] } as never;
+    const r = 整理建议({ 建议: [
+      { 键: "budgetLevel", 值: "预算充足", 覆盖: true, 来源: "老板说钱不是问题" },
+      { 键: "priceSense", 值: "价格认可", 来源: "嗯" },
+    ] }, 现, 选项);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ 键: "budgetLevel", 覆盖: true, 勾: false, 现值: ["预算不足"] });
+    expect(整理建议({ 建议: [{ 键: "budgetLevel", 值: "预算充足", 覆盖: true, 来源: "" }] }, 现, 选项)).toEqual([]);
+  });
+  it("字典外的值、画像外的键、和现值一样的值都不留", () => {
+    expect(整理建议({ 建议: [{ 键: "budgetLevel", 值: "预算爆表", 来源: "x" }, { 键: "location", 值: "上海", 来源: "x" }, { 键: "priceSense", 值: "价格认可", 来源: "x" }] }, { ...空现值, priceSense: ["价格认可"] } as never, 选项)).toEqual([]);
+    expect(整理建议("乱七八糟", 空现值 as never, 选项)).toEqual([]);
+  });
+});
+
+describe("画像落笔（确认时按库里此刻重算）", () => {
+  const 条 = (o: object) => ({ 键: "budgetLevel", 名: "预算能力", 多选: false, 值: ["预算充足"], 现值: [], 覆盖: false, 勾: true, 来源: "x", 选项: [], ...o }) as never;
+  it("只补空：库里仍为空才写；已被别人填上就不写", () => {
+    expect(画像落笔([条({})], 空现值 as never, 选项).patch).toEqual({ budgetLevel: "预算充足" });
+    const r = 画像落笔([条({})], { ...空现值, budgetLevel: ["预算不足"] } as never, 选项);
+    expect(r.patch).toEqual({});
+    expect(r.没写[0]).toContain("已被填上");
+  });
+  it("没勾不写；覆盖项库里值已变不写、没变才写", () => {
+    expect(画像落笔([条({ 勾: false })], 空现值 as never, 选项).patch).toEqual({});
+    const 覆 = 条({ 覆盖: true, 现值: ["预算不足"] });
+    expect(画像落笔([覆], { ...空现值, budgetLevel: ["预算不足"] } as never, 选项).patch).toEqual({ budgetLevel: "预算充足" });
+    expect(画像落笔([覆], { ...空现值, budgetLevel: ["预算偏紧"] } as never, 选项).patch).toEqual({});
+  });
+  it("字典外值不写（可能刚被停用）", () => {
+    const r = 画像落笔([条({ 值: ["预算爆表"] })], 空现值 as never, 选项);
+    expect(r.patch).toEqual({});
+    expect(r.没写[0]).toContain("不在字典");
+  });
+});
+
+describe("卡本身", () => {
+  it("没勾任何项不能确认；卡不显示「不可撤销」", () => {
+    const b = buildProjectProposal({ id: "a", customerId: "c", customerName: "客", reason: "r" }, "project_profile", { targetId: "p", targetName: "项目", followUpId: "f", 条们: [{ 键: "budgetLevel", 值: ["预算充足"], 勾: false, 来源: "x" }] }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    expect(项目卡缺(b.proposal)).toContain("至少勾一项");
+    expect(不可撤销("project_profile")).toBe(false);
+  });
+});
+
+describe("取建议、确认落库（真库）", () => {
+  let 乙: { id: string; role: string }; let 丙: { id: string; role: string };
+  let 项目id: string; let 沟通id: string;
+  const 人 = async (email: string) => ({ id: (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id, role: "SALES" });
+  const 读 = () => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { budgetLevel: true, priceSense: true, productNeeds: true } });
+  const 卡 = (条们: object[]) => ({ id: "t", kind: "project_profile", customerId: "c", customerName: "客", reason: "人说的", targetId: 项目id, targetName: "QA项目", followUpId: 沟通id, 条们 });
+  const 条 = (o: object) => ({ 键: "budgetLevel", 名: "预算能力", 多选: false, 值: ["预算充足"], 现值: [], 覆盖: false, 勾: true, 来源: "x", 选项: [], ...o });
+
+  beforeEach(async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await resetDb();
+    乙 = await 人("d2-yi"); 丙 = await 人("d2-bing");
+    await prisma.entMember.createMany({ data: [{ userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
+    const 客户 = await prisma.customer.create({ data: { name: "QA-客户", phone: "13800002029", salesOwnerId: 乙.id } });
+    项目id = (await prisma.project.create({ data: { name: "QA项目", customerId: 客户.id, ownerId: 乙.id, creatorId: 乙.id } })).id;
+    const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 乙.id, type: "PHONE", title: "", content: "客户说预算批下来了，价格也能接受" } });
+    沟通id = f.id;
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
+    mocks.当前人 = 乙; mocks.抛 = false;
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算批下来了" }, { 键: "priceSense", 值: "价格认可", 来源: "价格也能接受" }, { 键: "demandStatus", 值: "字典外的值", 来源: "x" }] };
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("负责人能拿到建议卡：只含字典内的两项，补空默认勾", async () => {
+    const r = await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id);
+    expect(r.卡?.kind).toBe("project_profile");
+    expect(r.卡?.条们.map((c) => [c.键, c.勾])).toEqual([["budgetLevel", true], ["priceSense", true]]);
+  });
+
+  it("非负责人不出卡", async () => {
+    expect((await 取画像建议({ ...丙, name: "丙" }, 项目id, 沟通id)).卡).toBeNull();
+  });
+
+  it("取建议失败（模型抛错）：静默回 null、不抛；沟通照样在", async () => {
+    mocks.抛 = true;
+    await expect(取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id)).resolves.toEqual({ 卡: null });
+    expect(await prisma.followUp.count({ where: { id: 沟通id } })).toBe(1);
+  });
+
+  it("忽略后同一条沟通不再出", async () => {
+    expect((await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id)).卡).not.toBeNull();
+    expect(await 忽略画像建议Action(项目id, 沟通id)).toEqual({ ok: true });
+    expect(await prisma.auditLog.count({ where: { entity: "FollowUp", entityId: 沟通id, action: 忽略动作 } })).toBe(1);
+    expect((await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id)).卡).toBeNull();
+  });
+
+  it("确认：只写勾上的；没勾的不动", async () => {
+    const r = await 做项目卡(卡([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"], 勾: false })]) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r.ok).toBe(true);
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: null });
+  });
+
+  it("确认：字典外值不写，整张卡被拒、库里不动", async () => {
+    const r = await 做项目卡(卡([条({ 值: ["预算爆表"] })]) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r.ok).toBe(false);
+    expect((await 读()).budgetLevel).toBeNull();
+  });
+
+  it("确认：非负责人被拒，库里不动", async () => {
+    mocks.当前人 = 丙;
+    const r = await 做项目卡(卡([条({})]) as never, { id: 丙.id, name: "丙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("项目负责人") });
+    expect((await 读()).budgetLevel).toBeNull();
+  });
+
+  it("确认：补空的项已被别人填上就不覆盖", async () => {
+    await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+    const r = await 做项目卡(卡([条({})]) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r.ok).toBe(false);
+    expect((await 读()).budgetLevel).toBe("预算不足");
+  });
+
+  it("多选需求类型：补空写成数组", async () => {
+    const r = await 做项目卡(卡([条({ 键: "productNeeds", 名: "需求类型", 多选: true, 值: ["常规标品", "硬件标品"] })]) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r.ok).toBe(true);
+    expect(读产品需求((await 读()).productNeeds)).toEqual(["常规标品", "硬件标品"]);
+  });
+});

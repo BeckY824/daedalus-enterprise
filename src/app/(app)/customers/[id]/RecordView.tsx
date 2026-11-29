@@ -49,6 +49,7 @@ import { 国家候选, WhatsApp网址, 官网网址, 客户等级, 客户等级�
 import LocalTime from "@/components/LocalTime";
 import CompletePlanModal, { type 要完成的计划 } from "./CompletePlanModal";
 import FollowUpForm from "./FollowUpForm";
+import ProfileSuggestHost from "@/components/ProfileSuggestHost";
 import TaskForm from "./TaskForm";
 import PlanForm from "./PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
@@ -1878,6 +1879,7 @@ export default function RecordView({
       )}
 
       {/* 弹窗：新建/编辑跟进仍用完整表单（字段多），其余小表单也保留 */}
+      {企业 && <ProfileSuggestHost 浮着 />}
       <FollowUpForm
         open={followOpen}
         onClose={() => setFollowOpen(false)}

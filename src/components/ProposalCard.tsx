@@ -132,6 +132,7 @@ export default function ProposalCard({
   报,
   批,
   对话截图,
+  忽略时,
 }: {
   proposal: Proposal;
   记号?: string;
@@ -140,6 +141,8 @@ export default function ProposalCard({
    * 企业版新线索卡上摆缩略图和「存成这条线索的附件」（默认勾上），确认建好后凭首条附件票传到新线索的首条沟通上
    */
   对话截图?: File[];
+  /** 人点了「忽略」（D2 补画像建议：记下这条沟通不再提醒）；只在这一下触发，重挂时读到旧结果不触发 */
+  忽略时?: () => void;
   /** 状态变了就报一声（见 卡况） */
   报?: (id: string, 况: 卡况) => void;
   /** 在合并确认清单里：不画自己的确认 / 忽略按钮，⌘↵ 交给清单；把 卡句柄 交出去 */
@@ -189,6 +192,7 @@ export default function ProposalCard({
   });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
+    if (s === "denied") 忽略时?.();
     if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
   };

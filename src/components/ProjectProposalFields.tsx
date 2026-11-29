@@ -2,7 +2,7 @@
 
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
-import { Select, Input, Tag } from "antd";
+import { Select, Input, Tag, Checkbox } from "antd";
 import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
@@ -214,6 +214,28 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               ) : (
                 <Input size="small" style={{ width: 240 }} value={c.value} onChange={(e) => 改这项(e.target.value)} />
               )}
+            </F>
+          );
+        })}
+
+      {/* 补画像（D2）：每项一行 = 勾选 + 现值 → 建议值（下拉只列字典启用项）+ 来源句；补空默认勾上，覆盖默认不勾并标出来 */}
+      {draft.kind === "project_profile" &&
+        draft.条们.map((c, i) => {
+          const 改条 = (patch: Partial<typeof c>) => 设({ 条们: draft.条们.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+          return (
+            <F key={c.键} label={c.名} 现值={c.现值.join("、")} block>
+              <Checkbox aria-label={`补${c.名}`} checked={c.勾} onChange={(e) => 改条({ 勾: e.target.checked })} />
+              <Select
+                size="small"
+                className="prop-pick"
+                aria-label={`${c.名}的建议值`}
+                mode={c.多选 ? "multiple" : undefined}
+                value={c.多选 ? c.值 : c.值[0]}
+                options={c.选项.map((v) => ({ value: v, label: v, title: v }))}
+                onChange={(v: string | string[]) => 改条({ 值: Array.isArray(v) ? v : v ? [v] : [] })}
+              />
+              {c.覆盖 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
+              <span className="prop-f-v prop-f-wrap" title={c.来源}>沟通里：{c.来源}</span>
             </F>
           );
         })}
