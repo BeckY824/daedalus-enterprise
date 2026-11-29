@@ -781,7 +781,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 原负责人的待办和跟进计划（C-06、E-544）：勾着带给新负责人，不勾关掉；碰了几条写进这行留痕
       // 客户在市场成员手里（渠运 / 市场管理名下，兼任销售的按销售算）：市场成员自己的待办、计划不搬不关（P-转-10），页头传来的勾不算数
       // 动态引：market-transfer → carry-over-db → 本文件
-      const 市场手里 = 企业版() && (await import("@/lib/enterprise/market-transfer")).客户在市场手里(org, await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } })));
+      const 市场手里 = 企业版() && !!org && (await import("@/lib/enterprise/market-transfer")).客户在市场手里(org, await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } })));
       const 带 = 市场手里 ? undefined : 带待办;
       const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带);
       // 没碰待办（换负责人带待办关着、没传勾）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
