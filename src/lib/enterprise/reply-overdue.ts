@@ -138,7 +138,7 @@ import { 读占位词 } from "./tri-state-db";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "./same-number-mark";
 import { 读组织于 } from "./org";
-import { 拆角色, 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
+import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 下一天, 前一天, 刷新公司自定日 } from "./cn-workday";
 
