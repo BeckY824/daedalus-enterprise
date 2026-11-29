@@ -14,11 +14,13 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
+import { defaultClient } from "@/lib/prisma";
+import { 主题写 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 正在切换视图 } from "./view-as";
-import { 录音点评开关键, 录音点评开着, 样例编号头, 样例目录, 读存储情况, type 存储情况 } from "./coach-rec-db";
+import { 录音点评开关键, 录音点评开着, 录音可用, 样例编号头, 样例目录, 读存储情况, type 存储情况 } from "./coach-rec-db";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
@@ -39,7 +41,14 @@ export type 转写设置概况 = {
   上次测试: 测试结果 | null;
   /** 录音存储（PR6 容量闸）：录音目录用了多少、磁盘剩多少；满了 = 拒新录音和传文件 */
   存储: 存储情况;
+  /** 近 30 天转写没成的条数（整理失败且没有转写）：设置卡上显示，管理员能一键重试 */
+  转写失败: number;
 };
+
+export const 失败看几天 = 30;
+/** 一次最多重试几条（防一下子把腾讯云交满） */
+export const 一次重试上限 = 20;
+const 转写失败条件 = () => ({ status: "整理失败", transcript: null, deletedAt: null, audioPurgedAt: null, endedAt: { gte: new Date(Date.now() - 失败看几天 * 86_400_000) } });
 
 type 人 = Actor & { role: string };
 type 结果 = { ok: true; 概况: 转写设置概况 } | { ok: false; error: string };
@@ -55,11 +64,11 @@ async function 能看(me: 人): Promise<boolean> {
 }
 
 async function 概况of(me: 人): Promise<转写设置概况> {
-  const [开, 改, 密钥, 检, 交法, 上次, 存储] = await Promise.all([录音点评开着(), 能改(me), 通道密钥状态(), ffmpeg自检(), 读大文件交法(), getSetting<测试结果>(上次测试键), 读存储情况(true)]);
+  const [开, 改, 密钥, 检, 交法, 上次, 存储, 转写失败] = await Promise.all([录音点评开着(), 能改(me), 通道密钥状态(), ffmpeg自检(), 读大文件交法(), getSetting<测试结果>(上次测试键), 读存储情况(true), defaultClient.entCoachRecording.count({ where: 转写失败条件() })]);
   return {
     开, 能改: 改, 密钥,
     ffmpeg: 检.ok ? { ok: true, 话: `正常（${检.版本}）` } : { ok: false, 话: 检.话 },
-    配了地址: !!站点源(process.env.ENT_PUBLIC_URL), 交法, 上次测试: 上次 && typeof 上次 === "object" && "at" in 上次 ? 上次 : null, 存储,
+    配了地址: !!站点源(process.env.ENT_PUBLIC_URL), 交法, 上次测试: 上次 && typeof 上次 === "object" && "at" in 上次 ? 上次 : null, 存储, 转写失败,
   };
 }
 
@@ -84,6 +93,28 @@ export async function 设录音点评开关(me: 人, 开: boolean): Promise<结�
   await setSetting(录音点评开关键, 开 === true);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 录音点评开关键, summary: `${开 ? "打开" : "关掉"}录音点评（语音转文字）` });
   return { ok: true, 概况: await 概况of(me) };
+}
+
+/**
+ * 重试转写失败的（P-04 护栏）：系统管理员一键把近 30 天「整理失败且没有转写」的录音重新交转写（最多 20 条，老的先），
+ * 走现有转写队列（状态改回「转写中」，转写钟接着做，同重试整理）；不新造队列。只在服务端判：能改后台设置、非切换视图、录音点评开着且通道配好
+ */
+export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了: number; 概况: 转写设置概况 } | { ok: false; error: string }> {
+  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能重试（切换视图时不能重试）" };
+  if (!(await 录音点评开着())) return { ok: false, error: "录音点评还没打开" };
+  if (!(await 录音可用())) return { ok: false, error: "语音转文字还没配好（密钥、ffmpeg 或磁盘空间），先处理再重试" };
+  const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(), select: { id: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 });
+  let 重试了 = 0;
+  for (const { id } of 行们) {
+    const 改 = await 主题写(() => defaultClient.entCoachRecording.updateMany({
+      where: { id, ...转写失败条件() },
+      data: { status: "转写中", asrTaskId: null, asrSubmittedAt: null, error: null, transcript: null, segments: null, speakers: null },
+    }));
+    重试了 += 改.count;
+  }
+  if (重试了) await recordAudit({ user: me, action: "update", entity: "EntCoachRecording", entityId: "asr-retry-failed", summary: `系统管理员重试了 ${重试了} 条转写失败的录音` });
+  return { ok: true, 重试了, 概况: await 概况of(me) };
 }
 
 export async function 设大文件交法(me: 人, 交法: unknown): Promise<结果> {

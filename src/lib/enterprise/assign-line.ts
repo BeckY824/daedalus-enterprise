@@ -204,6 +204,18 @@ export function 本人事业部(org: Pick<组织, "成员" | "部门">, 设: 线
  */
 export const 不进自动分配部门名: readonly string[] = ["义乌档口"];
 
+/**
+ * 改部门名前的提醒（B-09）：旧名带「部门兜底线」「不进自动分配部门名」里的字（营销企划部 / 档口），改名后新名不再带同一个字时，
+ * 线索分配按名兜底就对不上了，回一句白话；不用提醒回 null。只管提醒，兜底逻辑不动
+ */
+export function 改名兜底提醒(旧名: string, 新名: string): string | null {
+  const 键们 = [...Object.keys(部门兜底线), ...不进自动分配部门名.map((k) => (k === "义乌档口" ? "档口" : k))];
+  const 丢 = 键们.filter((k) => 旧名.includes(k) && !新名.includes(k));
+  if (!丢.length) return null;
+  const 话 = 丢.map((k) => (k === "档口" ? "档口整组不进自动分配" : `${k}的人默认按内贸分`)).join("、");
+  return `「${旧名}」这个名字线索分配在用（${话}），是按部门名认的。改名后这条会失效，需要联系我们一起调整；也可以先继续保存。`;
+}
+
 /** 这个人所在部门（连上级）是不是整组不进自动分配的 */
 export function 在不进自动分配部门(org: Pick<组织, "成员" | "部门">, userId: string): boolean {
   const 走过 = new Set<string>();

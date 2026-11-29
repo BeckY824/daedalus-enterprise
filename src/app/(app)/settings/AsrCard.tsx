@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Radio, Switch } from "antd";
 import { useSettingsNote } from "./InlineNote";
-import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接 } from "./asr-actions";
+import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/coach-rec";
 
@@ -24,7 +24,7 @@ const 密钥话: Record<转写设置概况["密钥"], string> = {
 export default function AsrCard() {
   const [就地, 提示条] = useSettingsNote();
   const [概况, set概况] = useState<转写设置概况 | null>(null);
-  const [忙, set忙] = useState<"开关" | "交法" | "测" | null>(null);
+  const [忙, set忙] = useState<"开关" | "交法" | "测" | "重试" | null>(null);
 
   useEffect(() => {
     let 还在 = true;
@@ -39,7 +39,7 @@ export default function AsrCard() {
   const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
   const 打不开 = !概况.开 && !齐了;
 
-  const 包 = async <T extends { ok: true }>(哪个: "开关" | "交法" | "测", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
+  const 包 = async <T extends { ok: true }>(哪个: "开关" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
     try {
       const r = await 做();
@@ -85,6 +85,22 @@ export default function AsrCard() {
         <dd data-testid="asr-storage" className={概况.存储.满了 ? "asr-full" : undefined}>
           录音占 {读GB(概况.存储.用了)}（上限 {读GB(录音目录上限字节)}）{概况.存储.剩 !== null ? `，磁盘还剩 ${读GB(概况.存储.剩)}` : ""}
           {概况.存储.满了 ? `：空间不够了，现在不能录新的、传文件。清掉服务器上别的大文件，或者等过期的录音自动删（草稿 ${草稿保留天} 天、音频 ${音频保留天} 天）` : ""}
+        </dd>
+        <dt className="muted">转写失败（近 30 天）</dt>
+        <dd data-testid="asr-failed">
+          {概况.转写失败} 条
+          {概况.转写失败 > 0 && 概况.能改 && (
+            <Button
+              size="small"
+              className="asr-retry"
+              loading={忙 === "重试"}
+              disabled={!齐了}
+              title={!齐了 ? "密钥、ffmpeg 都好了才能重试" : undefined}
+              onClick={() => void 包("重试", () => 重试转写失败(), (r) => { set概况(r.概况); 就地.success(r.重试了 ? `已重新交给转写 ${r.重试了} 条` : "这些刚好变了，没有要重试的"); })}
+            >
+              重试失败的{概况.转写失败 > 20 ? "（一次 20 条）" : ""}
+            </Button>
+          )}
         </dd>
       </dl>
       <div className="asr-big">

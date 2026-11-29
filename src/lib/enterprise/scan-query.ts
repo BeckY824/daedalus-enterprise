@@ -27,7 +27,12 @@ export async function 扫库检测开着(): Promise<boolean> {
  * 指纹用的子密钥：= sha256("scan4-key:" + 会话密钥)，和会话签名、录音链接、设置加密不共用一把。
  * 注意：会话密钥（AUTH_SECRET）一旦更换，当天已有行的指纹对不上，同人同日同键会重复计数（当天计数偏多），90 天内的老记录也没法再按键关联
  */
-const 子密钥 = (): Buffer => createHash("sha256").update(`scan4-key:${readSecret()}`).digest();
+export const 指纹密钥环境变量 = "SCAN_FP_SECRET";
+/**
+ * 独立指纹密钥（P-03）：设了 SCAN_FP_SECRET 就用它派生，轮换 AUTH_SECRET 不再让指纹对不上；
+ * 没设 = 派生结果和以前逐字节相同（仍来自会话密钥），不改 c2 现有指纹。设了再撤、或第一次设上，当天已有行的指纹也会对不上（同上，当天计数偏多）
+ */
+const 子密钥 = (): Buffer => createHash("sha256").update(`scan4-key:${process.env[指纹密钥环境变量]?.trim() || readSecret()}`).digest();
 
 /** 键指纹：HMAC-SHA256(子密钥, 类型|键) 取 hex。号码传「号码类型|规整后的键」，名字只传 名键(名)（全半角 / 空白 / 大小写归一，不拼公司名） */
 export const 键指纹 = (键类型: 查询键类型, 键: string): string => createHmac("sha256", 子密钥()).update(`${键类型}|${键}`, "utf8").digest("hex");

@@ -74,7 +74,7 @@ import { 录音点评开关键, 取给转写, 样例编号头, 样例目录 } fr
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
 import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文 } from "@/lib/enterprise/coach-rec-jobs";
-import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 上次测试键 } from "@/lib/enterprise/coach-rec-asr-settings";
+import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
@@ -501,6 +501,32 @@ describe("设置「语音转文字」", () => {
     expect(await 设录音点评开关(我("老板"), true)).toMatchObject({ ok: true, 概况: { 开: true } });
     expect(await raw.auditLog.findFirst({ where: { entityId: 录音点评开关键 } })).toMatchObject({ summary: "打开录音点评（语音转文字）" });
     expect(await 设录音点评开关(我("老板"), false)).toMatchObject({ ok: true, 概况: { 开: false } });
+  });
+
+  it("P-04 护栏：近 30 天转写失败条数（整理失败且没转写；有转写的、30 天前的、已删的不算）；重试只有系统管理员", async () => {
+    const 新 = new Date();
+    const 旧 = new Date(Date.now() - 31 * 86_400_000);
+    const 败 = await 放一条({ status: "整理失败", endedAt: 新, error: "x" });
+    await 放一条({ status: "整理失败", endedAt: 新, error: "x" });
+    await 放一条({ status: "整理失败", endedAt: 新, error: "x", transcript: "有转写" });
+    await 放一条({ status: "整理失败", endedAt: 旧, error: "x" });
+    await 放一条({ status: "整理失败", endedAt: 新, error: "x", deletedAt: 新 });
+    await 放一条({ status: "待提交" });
+    const 概 = await 读转写设置(我("老板"));
+    expect(概 && "密钥" in 概 && 概.转写失败).toBe(2);
+    for (const 谁 of ["管理员", "教练", "甲"] as const) expect(await 重试转写失败(我(谁))).toMatchObject({ ok: false });
+    expect((await 行(败)).status).toBe("整理失败");
+    // 开关没开：不重试
+    expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: false });
+    expect((await 行(败)).status).toBe("整理失败");
+    if (!有ffmpeg) return;
+    清自检缓存();
+    await 开关(true);
+    const r = await 重试转写失败(我("老板"));
+    expect(r).toMatchObject({ ok: true, 重试了: 2, 概况: { 转写失败: 0 } });
+    expect(await 行(败)).toMatchObject({ status: "转写中", error: null, asrTaskId: null });
+    expect(await raw.auditLog.count({ where: { entityId: "asr-retry-failed" } })).toBe(1);
+    expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: true, 重试了: 0 });
   });
 
   it.skipIf(!有ffmpeg)("测试连接：两条路都测（假通道）；没配地址的签名地址那条写为什么；样例测完删；结果存起来", async () => {

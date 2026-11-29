@@ -89,6 +89,8 @@
 @media (prefers-reduced-motion: reduce) { .set-note { animation: none; } }
 .team-dept-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0 4px; animation: set-note-in var(--t) var(--ease); }
 .team-dept-edit .ant-input { max-width: 220px; }
+.team-dept-warn { flex-basis: 100%; margin: 0; font-size: var(--fs-note); color: var(--warning-text, var(--danger-text)); }
+.asr-status .asr-retry { margin-left: 8px; }
 .team-dept-parent { min-width: 180px; max-width: 100%; }
 .team-dept-row:has(.team-dept-edit) { flex-wrap: wrap; }
 /* 没存就关先问（st.dirty）：改了就浮出保存条，贴底不跟着滚走 */
