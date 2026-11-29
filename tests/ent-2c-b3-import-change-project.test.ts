@@ -19,7 +19,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
-import { 培育计划来源 } from "@/lib/project/nurture-plan";
+import { 培育计划来源, 撤培育计划话 } from "@/lib/project/nurture-plan";
+import { 将回收提醒头 } from "@/lib/project/timeout";
 import type { 值表 } from "@/lib/enterprise-import/values";
 
 let 导入人: string, 乙: string, 丙: string, 客户: string;
@@ -150,5 +151,93 @@ describe("新行为 2：导入把线索从线索流失改回，作废没用掉�
     const c = await 补(进行中);
     await 改(进行中, { stage: "线索验证", status: "线索流失" });
     expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: c.id } })).voidAt).toBeNull();
+  });
+});
+
+/* ───────────── r4：第 3 批审查（1a06173e）补的测试 ───────────── */
+
+const 提成固定了 = (c: { fixedAt: Date | null; fixedDeal: number | null; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number | null }) =>
+  [c.fixedAt, c.fixedDeal, c.fixedBase, c.fixedRateBase, c.fixedRatePremium, c.fixedTotal].some((x) => x !== null);
+
+describe("第三处行为变化（审查必改 1）：导入把项目改出订单，清掉已固定的实际提成，再进订单按当时的比例重算", () => {
+  it("订单上已固定 → 导入改回商机：fixed* 全清空（同手动那支兜底，保留这一行为）", async () => {
+    const id = await 项目({ phase: "订单", node: "生产备货", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000, fixedAt: new Date("2026-11-20T00:00:00Z"), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9999 } });
+    await 改(id, { stage: "首款到账", status: "OPEN" });
+    expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
+    const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
+    expect(提成固定了(c)).toBe(false);
+    expect(c.basePrice).toBe(80000); // 底价本身不动
+  });
+  it("撤回一次「改进订单」的导入：改进订单时固定、撤回（改回原节点）后 fixed* 回到未固定，不剩没赢单却有实际提成的", async () => {
+    const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
+    await 改(id, { stage: "生产备货", status: "OPEN" });
+    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(true);
+    await 改(id, { stage: "首款到账", status: "OPEN" }); // 撤回 = 把改前的值写回
+    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false);
+    expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
+  });
+});
+
+describe("库里存旧名的项目（10-31 改名前，签约审批 = 合同审批）", () => {
+  it("导入改到新节点：库里写新名，节点痕的 fromNode 记本套名（合同审批）、不记旧名", async () => {
+    const id = await 项目({ phase: "商机", node: "签约审批" });
+    await 改(id, { stage: "首款到账", status: "OPEN" });
+    expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
+    expect(await 痕们(id)).toEqual([expect.objectContaining({ kind: "node", fromNode: "合同审批", toNode: "首款到账" })]);
+  });
+  it("导入只把旧名对到同一个节点：不记节点痕、不写 node（库里仍是旧名）", async () => {
+    const id = await 项目({ phase: "商机", node: "签约审批" });
+    await 改(id, { stage: "合同审批", status: "OPEN" });
+    expect((await 项(id)).node).toBe("签约审批");
+    expect(await 痕们(id)).toEqual([]);
+  });
+});
+
+describe("进订单的同时改金额 / 换负责人：按新值固定", () => {
+  it("同一行里改了金额、换了负责人 → 固定的成交金额取新金额，比例取新负责人单设的那一套", async () => {
+    const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
+    await raw.setting.create({ data: { key: "entCommissionRatesByUser", value: JSON.stringify({ [丙]: { 底价比例: 11, 溢价比例: 44 } }) } });
+    invalidateSettingsCache();
+    await 改(id, { stage: "生产备货", status: "OPEN", amount: 200000, ownerId: 丙 });
+    expect(await 项(id)).toMatchObject({ phase: "订单", ownerId: 丙, amount: 200000 });
+    expect(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } })).toMatchObject({ fixedDeal: 200000, fixedBase: 80000, fixedRateBase: 11, fixedRatePremium: 44 });
+  });
+});
+
+describe("进公海 + 离开潜客培育：撤培育审计只记一条", () => {
+  it("节点那次撤掉计划并记审计，进公海那次再撤是空的、不再记", async () => {
+    const id = await 项目();
+    await 造计划(id, 乙);
+    await 改(id, { ownerId: null, stage: "线索验证", status: "OPEN" });
+    expect(await 计划们(id)).toBe(0);
+    expect(await raw.auditLog.count({ where: { summary: { contains: 撤培育计划话 } } })).toBe(1);
+  });
+});
+
+describe("撤回「线索流失改回进行中」的导入：作废的待补不复原（与撤培育撤回不重建同一种刻意不对称）", () => {
+  it("改回作废待补；撤回（改回线索流失）后结局回到线索流失，待补仍是作废", async () => {
+    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
+    const m = await raw.entLeadMakeup.create({ data: { userId: 乙, projectId: id } });
+    await 改(id, { stage: "线索验证", status: "OPEN" });
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: m.id } })).voidAt).toBeInstanceOf(Date);
+    await 改(id, { stage: "线索验证", status: "线索流失" });
+    expect((await 项(id)).result).toBe("线索流失");
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: m.id } })).voidAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("same-result：只换负责人、不改节点", () => {
+  it("A 换成 B：不记节点痕、不动节点；回收提醒跟着换人（已有的提醒引用同一条，不重复新建）", async () => {
+    const id = await 项目({ phase: "线索", node: "线索验证", name: "换人项目" });
+    const 提醒 = await raw.task.create({ data: { title: `${将回收提醒头("换人项目", "线索验证")}2026-12-01 会自动回到线索公海`, customerId: 客户, ownerId: 乙, done: false } });
+    await 改(id, { ownerId: 丙 });
+    expect(await 项(id)).toMatchObject({ ownerId: 丙, phase: "线索", node: "线索验证" });
+    expect(await 痕们(id)).toEqual([]);
+    const 们 = await raw.task.findMany({});
+    expect(们).toHaveLength(1);
+    expect(们[0]).toMatchObject({ id: 提醒.id, ownerId: 丙 });
   });
 });
