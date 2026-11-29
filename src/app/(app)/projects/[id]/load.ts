@@ -438,9 +438,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 沟通附件 = 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => {
-    const 权 = 沟通附件删权of(me, org, { userId: a.传的人 ?? null, createdAt: new Date(a.createdAt) });
-    if (!权.可删) return a;
-    return 权.依据 === "系统管理员" ? { ...a, 可删: "总" } : { ...a, 可删: "限时", 删截止: 沟通附件删截止({ createdAt: new Date(a.createdAt) }).toISOString() };
+    const { 传的人, ...去人 } = a; // 上传人 id 算完权就去掉，不下发浏览器
+    const 权 = 沟通附件删权of(me, org, { userId: 传的人 ?? null, createdAt: new Date(a.createdAt) });
+    if (!权.可删) return 去人;
+    return 权.依据 === "系统管理员" ? { ...去人, 可删: "总" } : { ...去人, 可删: "限时", 删截止: 沟通附件删截止({ createdAt: new Date(a.createdAt) }).toISOString() };
   };
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
   const 回款们 = 企业 ? await 列回款(p.id) : null;

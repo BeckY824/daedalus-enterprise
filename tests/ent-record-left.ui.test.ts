@@ -223,6 +223,18 @@ it("汇总时间线带沟通附件（F-047）：缩略图 + 点开大图 + 录�
     } finally { await page.close(); }
   }
 });
+it("E-490 B r2：客户详情里本人记的售后回访截图不出删除钮（就算附件带着 可删 也不出；删去项目详情）", async () => {
+  const 底 = 带附件的沟通(1);
+  const 首 = 底.followUps[0]!;
+  const 沟通 = { ...首, 本人售后: true, 附件: (首.附件 ?? []).map((a) => ({ ...a, 可删: "总" })) };
+  const page = await open(true, 1280, true, { followUps: [沟通] });
+  try {
+    const 块 = page.locator("#fu-f9 [data-testid='follow-attachments']");
+    await 块.waitFor();
+    expect(await 块.getByRole("button", { name: /加截图/ }).count()).toBe(1);
+    expect(await 块.getByRole("button", { name: /^删掉 / }).count()).toBe(0);
+  } finally { await page.close(); }
+});
 it("汇总时间线的沟通附件：暗黑下颜色都走 token（文件名是暗黑的字色，块里没有写死的白底）", async () => {
   const page = await open(true, 1280, true, { ...带附件的沟通(2), 只读: true });
   try {

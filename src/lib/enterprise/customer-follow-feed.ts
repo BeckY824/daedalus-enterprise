@@ -398,7 +398,8 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
     rows: 页.map((f) => {
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f);
-      const 附 = 带附件(f) ? 附件表.get(f.id) : undefined;
+      // 客户页不给删：上传人 id 不下发浏览器（沟通附件们 带出来的 传的人 只给服务端算删权用）
+      const 附 = 带附件(f) ? 附件表.get(f.id)?.map(({ 传的人: _人, ...a }) => a) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {

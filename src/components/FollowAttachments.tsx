@@ -15,6 +15,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
  * 图片出缩略图、点开看大图；录音就地播放，旁边给下载。不做 AI 纪要。
  * 能传 = 记这条的人、总管理员、经理（服务端 api/attachments/access.ts 认沟通 同一个判断）；
  * 能删（P-删-11，E-490 第 6 条）按每个附件算：系统管理员任何时候；上传人本人传后 30 分钟内（刚传的这一批也算）；负责人也不行。
+ * 禁删：客户详情的沟通记录（售后回访截图）整块不出删除钮，要删去项目详情（客户页不带 可删 / 删截止）
  * 服务端给 附件.可删 / 删截止，界面到点不再出删除钮，服务端照旧再判一次（lib/enterprise/follow-attach-del.ts）
  *
  * 显示的列表 = prop 里的附件 + 自己刚传的 - 自己刚删的（合并附件，11-02）：记沟通时这一行先以空附件挂上、传完才 refresh，
@@ -23,7 +24,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
  * 粘贴截图（11-17）：焦点在这块或这条沟通里（data-paste-scope，含改沟通内容的文本框，剪贴板里没文字时）Ctrl+V / ⌘V，
  * 走和点选同一个 传一个（lib/paste-upload.ts）
  */
-export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; on变了?: () => void }) {
+export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, 禁删 = false, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; 禁删?: boolean; on变了?: () => void }) {
   /** 就地提示（g.save）：传不上、删不掉的原因写在这一块顶上，不弹顶部提示；几秒后自己收 */
   const [错, set错] = useState<string | null>(null);
   const 错计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,7 +54,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   const 列表 = 合并附件(起始, 新传, 删了);
   /** 这个附件现在能不能删：服务端算好的 可删 + 截止；刚传的（新传里）是自己传的，从入库时刻起算 30 分钟 */
   const 能删 = (a: 附件) => {
-    if (视图中) return false;
+    if (视图中 || 禁删) return false;
     if (a.可删 === "总") return true;
     const 止 = a.可删 === "限时" && a.删截止 ? Date.parse(a.删截止) : 新传.some((x) => x.id === a.id) ? Date.parse(a.createdAt) + 沟通附件本人删分钟 * 60_000 : NaN;
     return 现在 <= 止;
