@@ -118,7 +118,7 @@ describe("改组织规则（企业版持有上限）", () => {
     expect((await 读组织规则()).超时回收.开).toBe(false);
     expect(await 改组织规则(改)).toEqual({ ok: true, 收回: 1 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).pooledAt).not.toBeNull();
-    expect((await 记录()).map((r) => r.summary)).toContain(`组织规则：超时回收：关 → 开；超时回收处理时长：${p.node} 不设 → 3 天；超时计时起算日：2026-11-01 → 不设`);
+    expect((await 记录()).map((r) => r.summary)).toContain(`组织规则：超时回收：关 → 开；超时回收处理时长：${p.node} 默认 7 天 → 3 天；超时计时起算日：2026-11-01 → 不设`);
     mocks.user = { ...mocks.user, id: 乙, role: "SALES" };
     // 11-01 权限只认业务角色：企业版报错不再说老板
     expect(await 预览超时回收(改)).toMatchObject({ ok: false, error: expect.stringContaining("只有系统管理员") });
