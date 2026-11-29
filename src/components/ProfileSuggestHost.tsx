@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { 画像建议事件名 as 事件名 } from "@/lib/profile-suggest-event";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { 卡况 } from "@/components/ProposalCard";
@@ -24,8 +24,15 @@ function 读关掉(): string[] {
 function 记关掉(审计号: string) {
   try { const 新 = [...读关掉().filter((x) => x !== 审计号), 审计号].slice(-50); localStorage.setItem(关掉键, JSON.stringify(新)); } catch { /* 存不了就算了：刷新后还会出来一次 */ }
 }
-/** 项目页路径 → 项目 id（新建 / 挂靠 / 交接这几个子页不是项目） */
-const 项目页 = (路径: string | null): string | null => { const m = /^\/projects\/([^/?#]+)/.exec(路径 ?? ""); return m && !["new", "attach", "handover"].includes(m[1]) ? decodeURIComponent(m[1]) : null; };
+/**
+ * 当前页面的项目 id：企业版项目详情实际在 /customers/<客户id>?project=<项目id>（/projects/<id> 会跳过去），两种都认；
+ * 新建 / 挂靠 / 交接这几个子页不是项目
+ */
+const 项目页 = (路径: string | null, 查询项目: string | null): string | null => {
+  const m = /^\/projects\/([^/?#]+)/.exec(路径 ?? "");
+  if (m) return ["new", "attach", "handover"].includes(m[1]) ? null : decodeURIComponent(m[1]);
+  return /^\/customers\/[^/?#]+\/?$/.test(路径 ?? "") && 查询项目 ? 查询项目 : null;
+};
 
 /**
  * 接 请画像建议 的信号、取建议、画 ProposalCard（卡种类 project_profile，确认只走改项目画像）。
@@ -43,6 +50,7 @@ export default function ProfileSuggestHost() {
   /** 同上，给渲染用（ref 不能在渲染里读）：卡 id → 记号 */
   const [恢复记号, set恢复记号] = useState<Readonly<Record<string, string>>>({});
   const 路径 = usePathname();
+  const 当前项目 = 项目页(路径, useSearchParams()?.get("project") ?? null);
 
   const 收掉 = useCallback((id: string) => {
     const 审计号 = 恢复们.current.get(id);
@@ -87,11 +95,11 @@ export default function ProfileSuggestHost() {
       for (const c of cur) if (!留.includes(c)) { clearTimeout(计时们.current.get(c.id)); 计时们.current.delete(c.id); 况们.current.delete(c.id); 恢复们.current.delete(c.id); }
       return 留.length === cur.length ? cur : 留;
     });
-  }, [路径]);
+  }, [路径, 当前项目]);
 
   // 进项目页：把我在这个项目上确认写入（不限时间）、还没撤完的回执恢复回来（服务端只给本人的）
   useEffect(() => {
-    const 项目 = 项目页(路径);
+    const 项目 = 当前项目;
     if (!项目) return;
     let 作废 = false;
     void import("@/app/(app)/projects/actions")
@@ -115,7 +123,7 @@ export default function ProfileSuggestHost() {
       })
       .catch(() => {});
     return () => { 作废 = true; };
-  }, [路径]);
+  }, [当前项目]);
 
   const 报 = useCallback((id: string, 况: 卡况) => {
     // 恢复回来的回执整卡撤完回到「等你确认」：没有可写的东西了，直接收掉（不当成 × 记）

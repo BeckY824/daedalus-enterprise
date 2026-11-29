@@ -13,7 +13,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "d2-host", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>window.__路径||'/p';");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>window.__路径||'/p';export const useSearchParams=()=>new URLSearchParams(window.__查询||'');");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
@@ -134,6 +134,12 @@ it("390 宽下头部 × 和单张 × 点击区都不小于 44×44", async () => 
     const b = await page.locator(".profile-suggest-one-close").boundingBox();
     expect(b!.width).toBeGreaterThanOrEqual(44);
     expect(b!.height).toBeGreaterThanOrEqual(44);
+    // 逐项「退回」点击区也不小于 44×44；回执外层和顶部那条是实底（不透出下面的按钮）
+    for (const x of await page.locator(".prop-done-item-b").all()) { const bb = (await x.boundingBox())!; expect(bb.width).toBeGreaterThanOrEqual(44); expect(bb.height).toBeGreaterThanOrEqual(44); }
+    for (const sel of [".profile-suggest-float", ".profile-suggest-one-bar"]) {
+      const 底 = await page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(底).toMatch(/^rgb\(/);
+    }
   } finally { await page.close(); }
 });
 
@@ -174,4 +180,40 @@ it("× 关过的回执（localStorage 里有审计号）刷新后不再恢复；
     expect(await 关过.evaluate(() => Reflect.get(window, "__取们"))).toEqual(["p1"]);
     expect(await 关过.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
   } finally { await 关过.close(); }
+});
+
+it("企业版项目详情在 /customers/<客户id>?project=<项目id>：按项目 id 恢复回执；没有 project 参数的客户页不取", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.evaluate(([r]) => { Reflect.set(window, "__路径", "/customers/c9"); Reflect.set(window, "__查询", "project=p7"); Reflect.set(window, "__恢复", r); localStorage.setItem("ent-profile-receipt-dismissed", "[]"); Reflect.set(window, "__撤回", (项们: string[]) => ({ ok: true, 退了: 项们, 没退: [], 全退: false })); }, [[恢复一条]] as const);
+  await page.addScriptTag({ content: bundle });
+  try {
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    expect(await page.evaluate(() => Reflect.get(window, "__取们"))).toEqual(["p7"]);
+  } finally { await page.close(); }
+  const 无 = await browser.newPage(); 无.setDefaultTimeout(5000);
+  await 无.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await 无.goto("http://d2.test");
+  await 无.evaluate(() => { Reflect.set(window, "__路径", "/customers/c9"); Reflect.set(window, "__查询", ""); Reflect.set(window, "__恢复", []); });
+  await 无.addScriptTag({ content: bundle });
+  try {
+    await 无.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 300)));
+    expect(await 无.evaluate(() => Reflect.get(window, "__取们"))).toBeUndefined();
+  } finally { await 无.close(); }
+});
+
+it("点回执 × 后卸载干净：页面里不残留「已写入」文字节点", async () => {
+  const page = await 开();
+  try {
+    await page.locator(".prop-ok").click();
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    expect(await page.evaluate(() => document.body.textContent?.includes("已写入"))).toBe(true);
+    await page.locator("button[aria-label=收起这条回执]").click();
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+    expect(await page.evaluate(() => document.body.textContent ?? "")).not.toContain("已写入");
+    expect(await page.evaluate(() => document.querySelectorAll(".prop-seal, .prop-done").length)).toBe(0);
+    await page.clock.runFor(5_000);
+    expect(await page.evaluate(() => document.body.textContent ?? "")).not.toContain("已写入");
+  } finally { await page.close(); }
 });

@@ -80,7 +80,8 @@ it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不�
     const r = await 不出卡(page);
     expect(r.页).toBe(true);
     expect(r.出).toEqual([]);
-    expect(Math.max(...r.行高)).toBeLessThan(40); // 一行
+    expect(Math.max(...r.行高)).toBeLessThan(w <= 767 ? 56 : 40); // 一行（手机上退回按钮点击区 44，行随之 44）
+    if (w <= 767) for (const b of await page.locator(".prop-done-item-b").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); }
     const 省略 = await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-t").evaluate((e) => ({ 省: getComputedStyle(e).textOverflow, 截: e.scrollWidth > e.clientWidth }));
     expect(省略).toEqual({ 省: "ellipsis", 截: true });
     expect(errors).toEqual([]);

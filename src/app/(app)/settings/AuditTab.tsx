@@ -4,6 +4,7 @@ import { Table, Tag, Alert } from "antd";
 import { UserCell } from "@/components/ui";
 import { dayjs } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
+import { AI明细行们 } from "./audit-ai-detail";
 import AuditProfileUndo from "./AuditProfileUndo";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
@@ -114,7 +115,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                         color: "var(--ink-soft)",
                       }}
                     >
-                      {safeJson(r.detail)}
+                      {AI明细行们(r)?.join("\n") ?? safeJson(r.detail)}
                     </pre>
                     </>
                   ),
