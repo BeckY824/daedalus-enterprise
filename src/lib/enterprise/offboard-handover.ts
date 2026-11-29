@@ -13,6 +13,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
 import { 离职转给接手人 } from "@/lib/offboard-move";
 import { 规则开着 } from "@/lib/enterprise/rules";
+import { 分段 } from "@/lib/sql-chunk";
 import { 待确认, 了结, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -471,9 +472,11 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
     if (范围 === "项目") {
       const 要 = 读ids(h.projectIds);
       // 没开项目模式了：项目不动，按转不了跳过
-      const 转了 = 带项目 && 要.length ? await 转项目(tx, { id: { in: 要 }, ownerId: from, pooledAt: null, result: null }, to, 操作人, true, 离职交接痕) : [];
+      // 转项目 的 where 带 ownerId not 新、拆不了批：按 500 一段调（SQLite 参数上限 999）
+      const 转了: string[] = [];
+      if (带项目) for (const 段 of 分段(要)) 转了.push(...(await 转项目(tx, { id: { in: 段 }, ownerId: from, pooledAt: null, result: null }, to, 操作人, true, 离职交接痕)));
       // 他自己占着待分配的，交过去清待分配（P-转-20、X-84）
-      if (转了.length) await tx.project.updateMany({ where: { id: { in: 转了 }, awaitAssignAt: { not: null } }, data: { awaitAssignAt: null } });
+      for (const 段 of 分段(转了)) await tx.project.updateMany({ where: { id: { in: 段 }, awaitAssignAt: { not: null } }, data: { awaitAssignAt: null } });
       await 整批核上限(tx, 起, "交接", 确认超上限尾);
       const 跳 = 要.length - 转了.length;
       return { 客户: [], 项目: 转了, 同事待分配: [], 段: 离职段({ 项目: 转了.length }), 跳过: 跳 ? `${跳} 个项目` : "" };
