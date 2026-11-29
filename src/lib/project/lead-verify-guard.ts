@@ -52,8 +52,7 @@ export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient
 export async function 客户验证中不能放公海(db: Pick<Prisma.TransactionClient, "entLeadVerify">, customerIds: string[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!企业版() || !customerIds.length) return 出;
-  const 行 = await 分段查(customerIds, (段) => 看全部(() => db.entLeadVerify.findMany({
-    where: { pending: { not: null }, project: { customerId: { in: 段 }, pooledAt: null, deletedAt: null } },
+  const 行 = await 分段查(customerIds, (段) => 看全部(() => db.entLeadVerify.findMany({ where: { pending: { not: null }, project: { customerId: { in: 段 }, pooledAt: null, deletedAt: null } },
     select: { pending: true, project: { select: { name: true, customerId: true } } },
   })));
   for (const v of 行) {

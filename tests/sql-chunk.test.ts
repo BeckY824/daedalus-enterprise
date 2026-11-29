@@ -54,3 +54,17 @@ describe("分段写", () => {
     expect(写).toHaveBeenCalledTimes(次);
   });
 });
+
+describe("分片 的段大小检查", () => {
+  it.each([0, -1, NaN, 1.5, 1000])("每段 %s 直接抛", (n) => {
+    expect(() => 分片([1, 2, 3], n)).toThrow(/1 到 999/);
+  });
+  it("999 可以", () => {
+    expect(分片(数们(1000), 999).map((x) => x.length)).toEqual([999, 1]);
+  });
+  it("一段返回很多行也不爆栈", async () => {
+    const 大 = Array.from({ length: 300000 }, (_, i) => i);
+    const 出 = await 分段查(["a"], async () => 大);
+    expect(出.length).toBe(300000);
+  });
+});

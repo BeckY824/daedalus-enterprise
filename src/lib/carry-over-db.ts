@@ -411,8 +411,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
 export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
-  const 们 = await 分段查(customerIds, (段) => tx.project.findMany({
-    where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
+  const 们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
     select: { id: true, ownerId: true, phase: true, node: true, result: true, customerId: true, name: true, pooledAt: true },
   }));
   if (!们.length) return [];

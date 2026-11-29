@@ -103,8 +103,7 @@ async function 查交付结清客户们(ids: string[], db: 读库): Promise<Map<
     return 表;
   }
   await 看全部(async () => {
-    const 行们 = await 分段查(ids, (段) => db.project.findMany({
-      where: { customerId: { in: 段 }, ...交付结清的项目 },
+    const 行们 = await 分段查(ids, (段) => db.project.findMany({ where: { customerId: { in: 段 }, ...交付结清的项目 },
       select: { customerId: true, closedAt: true },
     }), { 每段: 一批 });
     for (const r of 行们) 记最早(表, r.customerId, r.closedAt);

@@ -14,6 +14,7 @@ export const SQL_每段 = 500;
 
 /** 把数组切成每段 size 个（默认 500），空数组返回 [] */
 export function 分片<T>(xs: readonly T[], size: number = SQL_每段): T[][] {
+  if (!Number.isInteger(size) || size < 1 || size > 999) throw new Error(`分片：每段大小要是 1 到 999 的整数，收到 ${size}`);
   const 出: T[][] = [];
   for (let i = 0; i < xs.length; i += size) 出.push(xs.slice(i, i + size));
   return 出;
@@ -25,7 +26,7 @@ export function 分片<T>(xs: readonly T[], size: number = SQL_每段): T[][] {
  */
 export async function 分段查<K, T>(ids: readonly K[], 查: (段: K[]) => Promise<T[]>, 选项?: { 每段?: number; 保序?: (行: T) => K }): Promise<T[]> {
   const 出: T[] = [];
-  for (const 段 of 分片(ids, 选项?.每段)) 出.push(...(await 查(段)));
+  for (const 段 of 分片(ids, 选项?.每段)) for (const 行 of await 查(段)) 出.push(行);
   const 键 = 选项?.保序;
   if (!键) return 出;
   const 位 = new Map<K, number>();

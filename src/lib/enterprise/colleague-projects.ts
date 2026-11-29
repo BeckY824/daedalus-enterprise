@@ -25,8 +25,7 @@ async function 同事在推项目(db: Pick<Prisma.TransactionClient, "project">,
   const 主 = new Map(们.map((c) => [c.id, c.salesOwnerId]));
   const 有 = new Map<string, 同事项目[]>();
   const ids = [...主.keys()];
-  const 项目 = await 分段查(ids, (段) =>
-    看全部(() => db.project.findMany({ where: { customerId: { in: 段 }, ...在推项目条件 }, select: { customerId: true, ownerId: true } })),
+  const 项目 = await 分段查(ids, (段) => 看全部(() => db.project.findMany({ where: { customerId: { in: 段 }, ...在推项目条件 }, select: { customerId: true, ownerId: true } })),
   );
   for (const p of 项目) if (p.ownerId && p.ownerId !== 主.get(p.customerId)) 有.set(p.customerId, [...(有.get(p.customerId) ?? []), p]);
   return 有;

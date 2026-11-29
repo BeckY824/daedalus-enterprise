@@ -100,8 +100,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
   if (!要数.length) return 句;
   // 进公海前负责人（同 公海前负责人）：最近一条「换到现负责人」的进公海记录的 from，没有就是现负责人
   const 进公海前 = new Map<string, string | null>();
-  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: "pool-release" },
+  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { customerId: true, toOwnerId: true, fromOwnerId: true, at: true, id: true },
   }));
