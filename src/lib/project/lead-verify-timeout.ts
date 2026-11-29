@@ -108,6 +108,8 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     if (!行们.length) return 明细;
     const org = await 读组织();
     const 交给 = await 无效交给(org);
+    let 失败 = 0;
+    let 首错: unknown;
     for (const v of 行们) {
       try {
         const 步 = 实际待(v.pending, 交给) as 待哪步 | null;
@@ -178,9 +180,13 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         });
       } catch (e) {
         明细.没落成++;
+        失败++;
+        if (失败 === 1) 首错 = e;
         console.error(`[验证时限] ${v.projectId} 出错，下一遍再试`, e);
       }
     }
+    // 逐行吞错：这一遍全部行都失败才记一条（有行成功或被跳过就不记）
+    if (失败 === 行们.length) 记夜扫结果("验证时限", { e: 首错 }, 0);
   } catch (e) {
     console.error("[验证时限] 这一遍没扫成，下一遍再试", e);
     记夜扫结果("验证时限", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条

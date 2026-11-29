@@ -159,6 +159,8 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
         orderBy: [{ scheduledAssignAt: "asc" }, { id: "asc" }],
         select: { id: true, name: true, creatorId: true, scheduledAssignAt: true, scheduledAssignTo: true },
       });
+      let 失败 = 0;
+      let 首错: unknown;
       for (const p of 到点) {
         try {
           const r = await 执行一条定时({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, 系统操作人, 现在);
@@ -166,10 +168,14 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
           else 明细.没分出去++;
         } catch (e) {
           明细.没分出去++;
+          失败++;
+          if (失败 === 1) 首错 = e;
           console.error(`[定时分配] ${p.id} 执行出错`, e);
           await 出错告诉管理员({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, e, 现在);
         }
       }
+      // 逐行吞错：这一遍全部行都失败才记一条（有行成功就不记，个案不算夜扫坏了）
+      if (到点.length && 失败 === 到点.length) 记夜扫结果("定时分配", { e: 首错 }, 0);
     });
   } catch (e) {
     console.error("[定时分配] 这一遍没扫成，下一遍再试", e);

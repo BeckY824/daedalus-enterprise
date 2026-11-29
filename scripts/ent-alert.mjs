@@ -219,12 +219,12 @@ export function 评规则(记录, 现在) {
     });
   }
   // R2：总量（只我方）、人数（客户）
-  const 服务端 = 近.filter((x) => x.src === "server");
+  const 服务端 = 非夜扫.filter((x) => x.src === "server");
   if (服务端.length >= 阈值.R2总量) {
-    出.push({ 键: "R2:total", 名: "服务端报错总量突增", 客户: false, 近10: 服务端.length, 近60: 记录.filter((x) => x.src === "server").length, 内容: 明细(服务端, [`规则：服务端出错 10 分钟内合计 ${服务端.length} 次（线 ${阈值.R2总量}）`]) });
+    出.push({ 键: "R2:total", 名: "服务端报错总量突增", 客户: false, 近10: 服务端.length, 近60: 记录.filter((x) => !夜扫出错(x) && x.src === "server").length, 内容: 明细(服务端, [`规则：服务端出错 10 分钟内合计 ${服务端.length} 次（线 ${阈值.R2总量}）`]) });
   }
-  if (人数(近) >= 阈值.R2人数) {
-    出.push({ 键: "R2:people", 名: "多位员工同时撞上报错", 客户: true, 近10: 近.length, 近60: 记录.length, 内容: 明细(近, [`规则：10 分钟内 ${人数(近)} 位员工碰到报错（线 ${阈值.R2人数}），共 ${近.length} 次`]) });
+  if (人数(非夜扫) >= 阈值.R2人数) {
+    出.push({ 键: "R2:people", 名: "多位员工同时撞上报错", 客户: true, 近10: 非夜扫.length, 近60: 记录.filter((x) => !夜扫出错(x)).length, 内容: 明细(非夜扫, [`规则：10 分钟内 ${人数(非夜扫)} 位员工碰到报错（线 ${阈值.R2人数}），共 ${非夜扫.length} 次`]) });
   }
   // R3
   const 库 = 非夜扫.filter((x) => 数据库码.test(x.code ?? ""));
@@ -261,8 +261,8 @@ function 键还在发生(键, 记录, 现在) {
   const 近 = 记录.filter((x) => 时刻(x.t) >= 现在 - 恢复毫秒);
   if (键.startsWith("R1:")) return 近.some((x) => !夜扫出错(x) && `R1:${组键(x)}` === 键);
   if (键.startsWith("R5:")) return 近.some((x) => 夜扫出错(x) && x.route === 键.slice(3));
-  if (键 === "R2:total") return 近.some((x) => x.src === "server");
-  if (键 === "R2:people") return 近.length > 0;
+  if (键 === "R2:total") return 近.some((x) => !夜扫出错(x) && x.src === "server");
+  if (键 === "R2:people") return 近.some((x) => !夜扫出错(x));
   if (键 === "R3:db") return 近.some((x) => !夜扫出错(x) && 数据库码.test(x.code ?? ""));
   return false;
 }

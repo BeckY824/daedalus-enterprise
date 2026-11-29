@@ -683,6 +683,26 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     expect(r.发出.some((x) => x.内容.includes("同类错误连发"))).toBe(false);
   });
 
+  it("R2：夜扫行不计入服务端总量（15 条夜扫 + 3 条真错不发），也不计入人数", async () => {
+    for (let n = 1; n <= 15; n++) 记(1, 3, 夜(`任务${n}`, 1, { src: "server" }), [undefined]);
+    记(3, 2, { route: "/a" }, ["a"]);
+    const r = await 跑();
+    expect(r.发出.some((x) => x.内容.includes("服务端报错总量"))).toBe(false);
+    expect(r.发出.some((x) => x.内容.includes("多位员工"))).toBe(false);
+  });
+
+  it("夜扫一直坏着时 R2 照样能发已恢复（总量、客户群人数两条都是）", async () => {
+    记(15, 3, { route: "/a" }, ["a", "b", "c"]);
+    const 先 = await 跑(T0);
+    expect(先.发出.some((x) => x.内容.includes("服务端报错总量"))).toBe(true);
+    expect(先.发出.some((x) => x.内容.includes("多位员工") && x.客户)).toBe(true);
+    // 之后真错没了，但夜扫每分钟照样写一条
+    for (let m = 1; m <= 71; m++) 记(1, 3 - m, 夜("到期提醒", m, { src: "server" }), [undefined]);
+    const 后 = await 跑(T0 + 70 * 分); // 过了一小时，每小时上限重新算
+    expect(后.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("服务端报错总量"))).toBe(true);
+    expect(后.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("多位员工撞上报错") && x.客户)).toBe(true);
+  });
+
   it("真数据库错误（非夜扫）照旧发客户群，不受夜扫行影响", async () => {
     记(2, 3, { type: "服务端出错", name: "PrismaClientKnownRequestError", code: "P2034", src: "server", route: "/api/x" }, [undefined]);
     记(1, 1, 夜("到期提醒", 1, { code: "P2034", src: "server" }), [undefined]);

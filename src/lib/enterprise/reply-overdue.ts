@@ -754,14 +754,20 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       if (没基准的.length) await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 没基准的 }, stoppedAt: null }, data: { stoppedAt: 现在 } });
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
+      let 失败 = 0;
+      let 首错: unknown;
       for (const p of 们) {
         try {
           await 走一步(p, 回了.has(p.id), 现在, 明细, org);
         } catch (e) {
           明细.没转成++;
+          失败++;
+          if (失败 === 1) 首错 = e;
           console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
         }
       }
+      // 逐行吞错：这一遍全部行都失败才记一条（有行成功就不记）
+      if (失败 === 们.length) 记夜扫结果("超时自动转", { e: 首错 }, 0);
     });
   } catch (e) {
     console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
