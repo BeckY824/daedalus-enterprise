@@ -70,6 +70,9 @@ describe("通讯录同步改掉关键部门名：提醒系统管理员", () => {
     expect(们[0].title).toContain("市场部");
     expect(们[0].body).toContain("设置");
     expect(await prisma.auditLog.count({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } } })).toBe(1);
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } } });
+    expect(JSON.parse(日志.detail ?? "{}")).toEqual({ 部门: "市场部", 旧名: "营销企划部", 新名: "市场部", 提醒人数: 1 });
+    expect(日志.detail).not.toContain(id);
   });
 
   it("无关部门改名不发", async () => {
@@ -117,6 +120,9 @@ describe("通讯录同步改掉关键部门名：提醒系统管理员", () => {
     expect(们).toHaveLength(1);
     expect(们[0].title).toContain("营销企划部");
     expect(们[0].title).toContain("删");
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "EntOrgSync", summary: { contains: "营销企划部" } } });
+    expect(JSON.parse(日志.detail ?? "{}")).toEqual({ 部门: "营销企划部", 旧名: "营销企划部", 新名: "已删除", 提醒人数: 1 });
+    expect(日志.detail).not.toContain(id);
   });
 
   it("关键名部门上游删了但还有人（留着）：名字没丢，不提醒", async () => {
