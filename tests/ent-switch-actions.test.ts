@@ -112,6 +112,12 @@ describe("系统管理员", () => {
     const r3 = await 开关现状();
     if (!r3.ok) throw new Error(r3.error);
     expect(r3.起算时刻).toMatchObject({ 超时转: null, 验证时限: null, 存坏: ["超时转", "验证时限"] });
+    // 超时转存坏且验证时限自记没设：验证时限行也标存坏
+    await prisma.setting.deleteMany({ where: { key: "enterprise.lead_verify_timeout.since" } });
+    invalidateSettingsCache();
+    const r3b = await 开关现状();
+    if (!r3b.ok) throw new Error(r3b.error);
+    expect(r3b.起算时刻).toMatchObject({ 超时转: null, 验证时限: null, 存坏: ["超时转", "验证时限"] });
     // 超时转没设：同样 null，但不算存坏
     await prisma.setting.deleteMany({ where: { key: "enterprise.reply_overdue.since" } });
     invalidateSettingsCache();

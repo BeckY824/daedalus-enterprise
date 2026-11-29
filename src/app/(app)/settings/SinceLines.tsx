@@ -25,7 +25,7 @@ export default function SinceLines({ 行们, 关着 = false }: { 行们: 起算�
           <p key={r.id} className="since-line muted" data-testid={`since-${r.id}`} title={话}>{话}</p>
         );
       })}
-      {关着 && <p className="since-line muted" data-testid="since-off" title="关着不计时，再打开会重记起算时刻">关着不计时，再打开会重记起算时刻</p>}
+      {关着 && <p className="since-line muted" data-testid="since-off" title="关着不计时，再打开会重记超时起算时刻">关着不计时，再打开会重记超时起算时刻</p>}
     </>
   );
 }

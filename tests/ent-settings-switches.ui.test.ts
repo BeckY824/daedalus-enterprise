@@ -267,7 +267,7 @@ it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起�
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
     try {
       expect(await page.locator("[data-testid^=since-]").allInnerTexts()).toEqual([
-        "从这个时刻起算超时：存的值读不出，请联系我们", "历史数据从这个时刻起算：2099-01-01 08:00（北京）（未到）", "关着不计时，再打开会重记起算时刻"]);
+        "从这个时刻起算超时：存的值读不出，请联系我们", "历史数据从这个时刻起算：2099-01-01 08:00（北京）（未到）", "关着不计时，再打开会重记超时起算时刻"]);
       // 类名理顺：不再叠 org-rule-say，间距由 .org-rule > .since-line 统一，单行省略号生效
       expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => !e.classList.contains("org-rule-say") && getComputedStyle(e).whiteSpace === "nowrap" && getComputedStyle(e).marginTop === "0px"))).toBe(true);
     } finally { await page.close(); }

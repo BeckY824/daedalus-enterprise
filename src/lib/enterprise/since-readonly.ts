@@ -48,7 +48,7 @@ export async function 读起算时刻(现在: Date = new Date()): Promise<起算
   const 存坏: 起算键[] = [];
   if (a != null && !ta) 存坏.push("超时转");
   if (b != null && !tb) 存坏.push("历史起算");
-  if ((c != null && !tc) || (a != null && !ta && c != null)) 存坏.push("验证时限");
+  if ((c != null && !tc) || (a != null && !ta)) 存坏.push("验证时限");
   return {
     超时转: ta ? 北京时刻话(a) : null,
     历史起算: tb ? `${北京时刻话(b)}${tb.getTime() > 现在.getTime() ? "（未到）" : ""}` : null,
