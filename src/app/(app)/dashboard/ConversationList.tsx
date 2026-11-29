@@ -2,11 +2,11 @@
 
 import { dayjs } from "@/lib/utils";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown, Input, Modal } from "antd";
 import { PlusOutlined, MoreOutlined } from "@ant-design/icons";
-import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed } from "@/lib/home-thread";
+import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题 } from "./home-look";
 import { 重命名对话, type 对话概要 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
@@ -54,6 +54,10 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
     占位不能先让位（旧内容留到新内容就绪）；真行一到（rows 里有这个 id）占位自己消失
   */
   const 等真行 = !!刚认领 && 刚认领 === 屏对话 && !rows.some((r) => r.id === 刚认领);
+  // 真行到了就把「刚认领」清掉，一次性：之后 rows 里再没有这条（别的标签删了）也不让占位重新冒出
+  useEffect(() => {
+    if (刚认领 && rows.some((r) => r.id === 刚认领)) 清刚认领(首页屏);
+  }, [刚认领, rows]);
   const 占位 = 等真行
     ? 占位标题({ 第一句: 屏[0]?.question, 对话id: null, 刚新建, 看着老对话: false })
     : 占位标题({ 第一句: 屏[0]?.question, 对话id: 屏对话, 刚新建, 看着老对话: !!sp.get("c") });

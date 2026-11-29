@@ -166,6 +166,14 @@ export function useJustClaimed(scope: string): string | null {
   return useSyncExternalStore(subscribe, () => 屏们.get(scope)?.刚认领 ?? null, () => null);
 }
 
+/** 真行到了：认领只管「真行到之前」那一段，用完清掉，之后再没有这条也不能把占位变回来 */
+export function 清刚认领(scope: string) {
+  const s = 屏们.get(scope);
+  if (!s || !s.刚认领) return;
+  s.刚认领 = null;
+  notify();
+}
+
 export function 当前对话(scope: string): string | null {
   return 屏们.get(scope)?.对话id ?? null;
 }
