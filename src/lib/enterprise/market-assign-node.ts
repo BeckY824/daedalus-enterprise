@@ -20,7 +20,8 @@ import { 是市场成员of, type 组织 } from "./org-core";
 import { 是销售角色 } from "./permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅记录用来源 } from "@/lib/project/system-created";
-import { 撤培育计划, type 撤用库 } from "@/lib/project/nurture-plan";
+import type { 撤用库 } from "@/lib/project/nurture-plan";
+import { 批量改项目节点 } from "@/lib/project/node-write";
 
 /** 从哪进哪：企业版、团队版字典里线索阶段前两个节点同名（stage-dict.ts） */
 export const 市场分配从 = "潜客培育";
@@ -73,16 +74,8 @@ export async function 市场分配进线索验证(
       });
       if (!ps.length) continue;
       const 这批 = ps.map((p) => p.id);
-      // 条件再带一遍：读和写之间被人动过的不碰
-      await tx.project.updateMany({ where: { id: { in: 这批 }, phase: "线索", node: 市场分配从, result: null }, data: { node: 市场分配到 } });
-      await tx.projectNodeLog.createMany({
-        data: 这批.map((projectId) => ({
-          projectId, userId: 操作人, kind: "node", reason: 市场分配进验证理由,
-          fromPhase: "线索", fromNode: 市场分配从, fromResult: null, toPhase: "线索", toNode: 市场分配到, toResult: null,
-        })),
-      });
-      // 潜客培育 → 线索验证 = 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396；这里不经 改节点，要自己撤）
-      for (const projectId of 这批) await 撤培育计划(tx, { id: 操作人 }, projectId);
+      // 写项目 + 留痕 + 离开潜客培育撤计划（E-396）都在收口里（2C 批 2）；条件在里面再带一遍
+      await 批量改项目节点(tx, { ids: 这批, 从: { phase: "线索", node: 市场分配从 }, 到节点: 市场分配到, 操作人, reason: 市场分配进验证理由 });
       推.push(...这批);
     }
     return 推;

@@ -31,6 +31,7 @@ import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
+import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
 
@@ -418,12 +419,15 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
   }
 
   // B 结束为重复线索：系统直接记终判无效，不走复核、不记待补（不调 记补位）
-  await tx.project.update({ where: { id: B.id }, data: { result: "线索流失", closedAt: 现在 } });
   const 写 = { verdict: "无效线索", finalResult: "无效线索", invalidReason: 无效原因, pending: null, finalNote: `系统：并入「${A.name}」`.slice(0, 200), finalById: null, finalAt: 现在 };
   await tx.entLeadVerify.upsert({ where: { projectId: B.id }, create: { projectId: B.id, ...写 }, update: 写 });
   await tx.entLeadVerifyLog.create({ data: { projectId: B.id, step: 项目合并验证步, verdict: "无效", reason: 无效原因, note: `系统：并入 → 「${A.name}」`.slice(0, 200), userId: me.id, at: 现在 } });
-  await tx.projectNodeLog.create({
-    data: { projectId: B.id, userId: me.id, at: 现在, fromPhase: B.phase, fromNode: B.node, fromResult: null, toPhase: B.phase, toNode: B.node, toResult: "线索流失", reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
+  // 写结局 + 提成 + 留痕走收口（2C 批 2）。少开撤培育：B 的培育计划上面已经改指 A / 撤掉；补位不记（B 从空结局进线索流失，本来就不在作废补位那条）；客户状态由调用方在事务尾重算 A 的客户
+  await 改项目节点(tx, {
+    projectId: B.id, 从: { phase: B.phase, node: B.node, result: null }, 到: { phase: B.phase, node: B.node, result: "线索流失" },
+    操作人: me, 另写: { closedAt: 现在 },
+    留痕: { userId: me.id, at: 现在, reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
+    少开: { 撤培育: false, 理由: "合并已先把 B 的培育计划改指 A 或撤掉（上面 在潜客培育(A.node)）" },
   });
 
   const 单 = await tx.entCustomerMerge.create({

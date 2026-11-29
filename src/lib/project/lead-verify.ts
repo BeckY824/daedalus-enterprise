@@ -25,6 +25,7 @@ import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
 import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
+import { 改项目节点 } from "./node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
 import { 是总管理 } from "@/lib/enterprise/permissions";
@@ -179,15 +180,12 @@ async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初�
     const v = await tx.entLeadVerify.findUnique({ where: { projectId }, select: { invalidReason: true } });
     if (!(await 抢这一步(tx, projectId, 读, { ...段, verdict: "无效线索", finalResult: "无效线索", pending: null }))) return 判过了;
     const 现在 = new Date();
-    await tx.project.update({ where: { id: p.id }, data: { result: "线索流失", closedAt: 现在 } });
     const 无效原因 = 步 === "销售初判" ? (段.invalidReason as string) : v?.invalidReason;
     const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人初判无效（创建人是销售，初判即终判）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
-    await tx.projectNodeLog.create({
-      data: {
-        projectId: p.id, userId: me.id,
-        fromPhase: p.phase, fromNode: p.node, fromResult: null,
-        toPhase: p.phase, toNode: p.node, toResult: "线索流失", reason: 原因,
-      },
+    // 写结局 + 提成 + 留痕走收口（2C 批 2）；补位（下面）、客户状态（事务尾）留在这里，顺序同迁移前
+    await 改项目节点(tx, {
+      projectId: p.id, 从: { phase: p.phase, node: p.node, result: null }, 到: { phase: p.phase, node: p.node, result: "线索流失" },
+      操作人: me, 另写: { closedAt: 现在 }, 留痕: { userId: me.id, reason: 原因 },
     });
     await tx.entLeadVerifyLog.create({ data: { projectId, step: 步, verdict: "无效", reason: 步 === "销售初判" ? 无效原因 : null, note: 说明 || null, userId: me.id } });
     // 补（M-线索-02，用户 11-20 改）：最终判无效、现负责人在这条线索上占过名额（或这条本身是补发来的）→ 记 1 个判无效待补，
