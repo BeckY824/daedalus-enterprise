@@ -27,7 +27,8 @@ export function 建测试库() {
   // 只建账号，不写业务数据——业务数据由用例自己按链条造，才测得出流程
   execFileSync("npx", ["tsx", "prisma/seed.ts"], { cwd: ROOT, env, stdio: "pipe" });
 
-  // 企业版权限只认业务角色（11-01，没设 = 没权限）：admin 记总管理，张三、李四记销售，和老规矩下各自能做的对得上
+  // 企业版权限只认业务角色（11-01，没设 = 没权限）：admin 记总管理，张三、李四记销售，和老规矩下各自能做的对得上；
+  // E-494 起公海按业务线看领，没设线的销售没有公海权限：张三、李四设内贸线（admin 是系统管理员，两线都行）
   if (process.env.CRM_ENTERPRISE === "1") {
     execFileSync("npx", ["tsx", "-e", `
       const { PrismaClient } = require(process.cwd() + "/src/generated/prisma");
@@ -35,7 +36,7 @@ export function 建测试库() {
       (async () => {
         for (const [email, bizRole] of [["admin", "director"], ["zhangsan", "sales"], ["lisi", "sales"]]) {
           const u = await p.user.findUnique({ where: { email }, select: { id: true } });
-          if (u) await p.entMember.upsert({ where: { userId: u.id }, create: { userId: u.id, bizRole }, update: { bizRole } });
+          if (u) await p.entMember.upsert({ where: { userId: u.id }, create: { userId: u.id, bizRole, ...(email === "admin" ? {} : { line: "内贸" }) }, update: { bizRole, ...(email === "admin" ? {} : { line: "内贸" }) } });
         }
         await p.$disconnect();
       })();
