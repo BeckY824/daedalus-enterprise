@@ -179,7 +179,7 @@ it("录音可用：下拉「录音点评」能点、第二行写怎么录；打�
   await page.getByTestId("coach-topic-new").click();
   const 项 = page.locator(".rec-head-menu .ant-dropdown-menu-item").filter({ hasText: "录音点评" });
   expect(await 项.getAttribute("aria-disabled")).not.toBe("true");
-  expect((await 项.innerText()).replace(/\s+/g, " ")).toBe("录音点评 按住说话；长的点一下开始录");
+  expect((await 项.innerText()).replace(/\s+/g, " ")).toBe("录音点评 按住说话；录音会上传做转写");
   await page.getByTestId("coach-review-voice").click();
   await page.getByTestId("ptt-panel").waitFor();
   expect(await page.getByTestId("ptt-panel").innerText()).toContain("请先告知在场的人正在录音");

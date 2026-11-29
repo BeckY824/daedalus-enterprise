@@ -29,7 +29,9 @@ export const 录音点评未开放 = "录音点评即将开放";
 /** 录音点评发出的主题：标签（话筒、虚线框）；转写下面的小字（改版方案 §4.5） */
 export const 录音点评标签 = "录音点评";
 /** 放开后「录音点评」第二行 */
-const 录音说明 = "按住说话；长的点一下开始录";
+const 录音说明 = "按住说话；录音会上传做转写";
+/** 「传录音文件」第二行（E-539 11-29：点之前就让人知道录音会上传做转写） */
+export const 上传说明 = "手机录音文件；录音会上传做转写";
 const 机器识别话 = "机器识别，可能有错字，以录音为准";
 const 读时长 = (毫秒: number) => `${Math.floor(毫秒 / 60000)}:${String(Math.floor((毫秒 / 1000) % 60)).padStart(2, "0")}`;
 
@@ -50,7 +52,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
   // PR4：开关开着还要能用（密钥 + ffmpeg 自检过）才出「传录音文件」；不能用时下拉和开关关着一样（已有的草稿在沟通卡上照样显示）
   const 录音 = !!数据.录音?.可录;
   const 写项 = { key: "write", label: <span data-testid="coach-review-write">{两行("写点评", "打字写，和原来的「发起主题」一样")}</span>, onClick: () => set开("写") };
-  const 传项 = { key: "upload", label: <span data-testid="coach-review-upload">{两行("传录音文件", "手机录音机、通话录音录好的文件")}</span>, onClick: () => set开("传") };
+  const 传项 = { key: "upload", label: <span data-testid="coach-review-upload">{两行("传录音文件", 上传说明)}</span>, onClick: () => set开("传") };
   const 录项 = 录音
     ? { key: "voice", label: <span data-testid="coach-review-voice">{两行("录音点评", 录音说明)}</span>, onClick: () => set开("录") }
     : { key: "voice", disabled: true, label: <span data-testid="coach-review-voice" title={录音点评未开放}>{两行("录音点评", 录音点评未开放)}</span> };
@@ -76,7 +78,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
         <Drawer open={板} placement="bottom" height="auto" onClose={() => set板(false)} title={<span className="rec-menu-cur-t" title={当前}>{当前}</span>} className="crec-sheet" destroyOnHidden>
           <div className="crec-sheet-list" data-testid="coach-review-sheet">
             <button type="button" className="crec-sheet-item" onClick={() => 选("写")}>{两行("写点评", "打字写，和原来的「发起主题」一样")}</button>
-            <button type="button" className="crec-sheet-item" onClick={() => 选("传")} data-testid="coach-review-upload">{两行("传录音文件", "手机录音机、通话录音录好的文件")}</button>
+            <button type="button" className="crec-sheet-item" onClick={() => 选("传")} data-testid="coach-review-upload">{两行("传录音文件", 上传说明)}</button>
             <button type="button" className="crec-sheet-item" onClick={() => 选("录")} data-testid="coach-review-voice">{两行("录音点评", 录音说明)}</button>
           </div>
         </Drawer>

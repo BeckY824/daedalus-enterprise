@@ -113,6 +113,7 @@ it("开关关着：下拉只有写点评、录音点评，没有传录音文件"
   await page.getByTestId("coach-review-write").waitFor();
   expect(await page.getByTestId("coach-review-upload").count()).toBe(0);
   expect(await page.locator(".rec-head-menu .ant-dropdown-menu-item").count()).toBe(2);
+  expect(await page.locator(".rec-head-menu").innerText()).not.toContain("上传做转写");
   expect(errors).toEqual([]);
   await page.close();
 });
@@ -120,8 +121,12 @@ it("开关关着：下拉只有写点评、录音点评，没有传录音文件"
 it("开着、电脑：下拉多一项传录音文件；选 12MB 文件 → 3 片 → 传完出待提交卡、刷新页面", async () => {
   const { page, errors } = await open("form", { 草稿们: [] }, 1280);
   await page.getByTestId("coach-topic-new").click();
+  // E-539：点之前（下拉里两项录音入口的第二行）就写明录音会上传做转写
+  expect(await page.getByTestId("coach-review-upload").innerText()).toContain("录音会上传做转写");
+  expect(await page.getByTestId("coach-review-voice").innerText()).toContain("录音会上传做转写");
   await page.getByTestId("coach-review-upload").click();
   await page.getByTestId("crec-upload").waitFor();
+  expect(await page.getByTestId("crec-upload-notice").innerText()).toContain("录音会上传做转写");
   expect(await page.getByTestId("crec-start").isDisabled()).toBe(true);
   await page.getByTestId("crec-file").setInputFiles(文件("通话录音.m4a", 12 * MB));
   expect(await page.getByTestId("crec-file-info").innerText()).toContain("12.0MB");
