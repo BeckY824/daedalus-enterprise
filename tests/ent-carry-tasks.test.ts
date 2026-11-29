@@ -300,4 +300,51 @@ describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待�
     await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
     expect(await 看计划(计.id)).toMatchObject({ done: true, subject: `回访演示${进公海关待办尾}` });
   });
+
+  it("全关也不关挂在别的项目上的计划：赢单项目的售后回访、别的项目的培育计划留着，挂本项目的和没挂项目的照关", async () => {
+    // 客户归老板、乙是别的项目的负责人 → 全关；乙另有一个已结束（不算在推）的项目 W，其售后回访挂在 W 上
+    const c = await 客户(老板.id);
+    const p = await 项目(乙.id, c, "一号项目");
+    const w = await 项目(乙.id, c, "赢单项目");
+    await prisma.project.update({ where: { id: w }, data: { result: "交付结清", closedAt: new Date() } });
+    const 回访 = await prisma.followPlan.create({ data: { subject: "售后回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: w } });
+    const 培育 = await prisma.followPlan.create({ data: { subject: "培育", customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: w } });
+    const 挂本 = await prisma.followPlan.create({ data: { subject: "本项目计划", customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: p } });
+    const 没挂 = await 计划(c, 乙.id, "没挂项目");
+    await 放回公海(乙, p);
+    expect(await 看计划(回访.id)).toMatchObject({ done: false, subject: "售后回访" });
+    expect(await 看计划(培育.id)).toMatchObject({ done: false, subject: "培育" });
+    expect(await 看计划(挂本.id)).toMatchObject({ done: true });
+    expect(await 看计划(没挂.id)).toMatchObject({ done: true });
+  });
+
+  it("客户整包进公海（全关一路）：已结束项目的售后回访也不关", async () => {
+    const c = await 客户(乙.id);
+    await 项目(乙.id, c, "一号项目");
+    const w = await 项目(乙.id, c, "赢单项目");
+    await prisma.project.update({ where: { id: w }, data: { result: "交付结清", closedAt: new Date() } });
+    const 回访 = await prisma.followPlan.create({ data: { subject: "售后回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: w } });
+    const 没挂 = await 计划(c, 乙.id, "没挂项目");
+    await prisma.customerPool.create({ data: { customerId: c } });
+    await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
+    expect(await 看计划(回访.id)).toMatchObject({ done: false, subject: "售后回访" });
+    expect(await 看计划(没挂.id)).toMatchObject({ done: true });
+  });
+
+  it("同一刻 A、B 两项目进公海：领 A 不带走挂在 B 上的计划（主题没点名也一样）", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c, "甲项目");
+    const b = await 项目(乙.id, c, "乙项目");
+    const 挂B = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: b } });
+    const 挂B售后 = await prisma.followPlan.create({ data: { subject: "售后", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: b } });
+    const 挂A = await prisma.followPlan.create({ data: { subject: "甲的计划", customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: a } });
+    await prisma.customerPool.create({ data: { customerId: c } });
+    await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
+    await prisma.customerPool.deleteMany({ where: { customerId: c } }); // 客户先被领走，项目留在公海里单领
+    const 领 = await 领取公海项目(丙, a, true);
+    expect(领, JSON.stringify(领)).toMatchObject({ ok: true });
+    expect(await 看计划(挂A.id)).toMatchObject({ ownerId: 丙.id, done: false });
+    expect(await 看计划(挂B.id)).toMatchObject({ ownerId: 乙.id, done: true });
+    expect(await 看计划(挂B售后.id)).toMatchObject({ ownerId: 乙.id, done: true });
+  });
 });

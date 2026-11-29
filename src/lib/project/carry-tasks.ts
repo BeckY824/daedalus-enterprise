@@ -98,7 +98,7 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
       where: { customerId: p.customerId, ownerId: 放.fromOwnerId, done: true, doneAt: 放.at, subject: { endsWith: 进公海关待办尾 } },
       select: { id: true, subject: true, projectId: true, afterSaleProjectId: true },
     });
-    const 计划们 = 计划批.filter((x) => x.projectId === p.id || x.afterSaleProjectId === p.id || x.subject.includes(`「${p.name}」`) || !别的点名.some((名) => x.subject.includes(名)));
+    const 计划们 = 计划批.filter((x) => (!x.projectId || x.projectId === p.id) && (!x.afterSaleProjectId || x.afterSaleProjectId === p.id)).filter((x) => x.projectId === p.id || x.afterSaleProjectId === p.id || x.subject.includes(`「${p.name}」`) || !别的点名.some((名) => x.subject.includes(名)));
     for (const x of 计划们) {
       await tx.followPlan.update({ where: { id: x.id }, data: { done: false, doneAt: null, ownerId: 新, subject: x.subject.slice(0, -进公海关待办尾.length) } });
     }

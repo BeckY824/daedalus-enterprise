@@ -258,7 +258,10 @@ export async function 进公海关待办(
     const 计划们 = await tx.followPlan.findMany({
       where: {
         customerId: p.customerId, ownerId: 原, done: false,
-        ...(全关 ? {} : { OR: [{ subject: { contains: `「${p.name}」` } }, { projectId: p.id }, { afterSaleProjectId: p.id }] }),
+        ...(全关
+          // 全关也不动挂在别的项目上的计划（如已赢单项目的售后回访：他仍是负责人，没进公海）
+          ? { AND: [{ OR: [{ projectId: null }, { projectId: p.id }] }, { OR: [{ afterSaleProjectId: null }, { afterSaleProjectId: p.id }] }] }
+          : { OR: [{ subject: { contains: `「${p.name}」` } }, { projectId: p.id }, { afterSaleProjectId: p.id }] }),
       },
       select: { id: true, subject: true },
     });
