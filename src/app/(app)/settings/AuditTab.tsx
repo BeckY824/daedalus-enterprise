@@ -36,6 +36,8 @@ const ACTION_LABEL: Record<string, string> = {
   "merge-request-void": "合并申请失效", "merge-request-done": "合并申请通过",
   // 疑似重复清单（12-15 第三批 C）：标 / 撤「不是同一个人」，两家客户上各一条（lib/enterprise/dupe-groups.ts）
   "not-dupe": "标不是同一个人", "not-dupe-undo": "撤销不是同一个人",
+  // 项目改阶段 / 节点时清掉已固定的实际提成（commission-db.ts 直接写 auditLog，不走 recordAudit）
+  "clear-commission": "清提成",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {

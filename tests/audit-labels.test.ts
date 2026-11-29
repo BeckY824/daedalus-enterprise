@@ -49,6 +49,10 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
     expect([...对象们].filter((e) => !有.has(e))).toEqual([]);
   });
 
+  it("直接写 auditLog.create 的动作也有中文叫法（clear-commission 清提成）", () => {
+    expect(页).toMatch(/"clear-commission":\s*"清提成"/);
+  });
+
   it("每个动作都在 ACTION_LABEL 里", () => {
     const 有 = 表里有("ACTION_LABEL");
     expect([...动作们].filter((a) => !有.has(a))).toEqual([]);
