@@ -23,6 +23,7 @@ export default function ProfileSuggestHost() {
   const [卡们, set卡们] = useState<画像卡[]>([]);
   const 况们 = useRef(new Map<string, 卡况["状态"]>());
   const 计时们 = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const [完们, set完们] = useState<ReadonlySet<string>>(new Set());
   const 路径 = usePathname();
 
   const 收掉 = useCallback((id: string) => {
@@ -30,6 +31,7 @@ export default function ProfileSuggestHost() {
     if (t) clearTimeout(t);
     计时们.current.delete(id);
     况们.current.delete(id);
+    set完们((cur) => { if (!cur.has(id)) return cur; const n = new Set(cur); n.delete(id); return n; });
     set卡们((cur) => cur.filter((c) => c.id !== id));
   }, []);
 
@@ -69,6 +71,7 @@ export default function ProfileSuggestHost() {
 
   const 报 = useCallback((id: string, 况: 卡况) => {
     况们.current.set(id, 况.状态);
+    set完们((cur) => { if (cur.has(id) === (况.状态 === "done")) return cur; const n = new Set(cur); if (况.状态 === "done") n.add(id); else n.delete(id); return n; });
     const 旧 = 计时们.current.get(id);
     if (旧) clearTimeout(旧);
     计时们.current.delete(id);
@@ -80,18 +83,24 @@ export default function ProfileSuggestHost() {
 
   if (!卡们.length) return null;
   return (
-    <div className="profile-suggest-float" data-testid="profile-suggest-host">
+    <div className="profile-suggest-float" data-testid="profile-suggest-host" onKeyDown={(e) => { if (e.key === "Escape") 卡们.forEach((c) => 收掉(c.id)); }}>
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
         <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}>×</button>
       </div>
       {卡们.map((c) => (
-        <ProposalCard
-          key={c.id}
-          proposal={c}
-          报={报}
-          忽略时={() => { void import("@/app/(app)/projects/actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
-        />
+        <div key={c.id}>
+          {完们.has(c.id) && (
+            <div className="profile-suggest-one-bar">
+              <button type="button" className="profile-suggest-one-close" aria-label="收起这条回执" onClick={() => 收掉(c.id)}>×</button>
+            </div>
+          )}
+          <ProposalCard
+            proposal={c}
+            报={报}
+            忽略时={() => { void import("@/app/(app)/projects/actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
+          />
+        </div>
       ))}
     </div>
   );

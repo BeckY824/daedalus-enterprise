@@ -42,10 +42,10 @@ const 条 = (键: string, 名: string, 值: string) => ({ 键, 名, 多选: fals
 const 卡 = { id: "d2", kind: "project_profile", customerId: "c1", customerName: "客", reason: "按你刚记的这条沟通补画像", targetId: "p1", targetName: "项目", projectId: "p1", followUpId: "f1", 条们: [条("budgetLevel", "预算能力", "预算充足"), 条("priceSense", "价格感知", "价格认可")] };
 const 回执项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }, { 键: "priceSense", 名: "价格感知", 旧文: "—", 新文: "价格认可" }];
 
-async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:false}") {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:false}", 宽 = 1280) {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.route("**/api/profile-suggest", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ 卡 }) }));
+  await page.route("**/api/profile-suggest", r => { const fid = JSON.parse(r.request().postData() ?? "{}").followUpId ?? "f1"; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 卡: { ...卡, id: fid === "f1" ? "d2" : "d3", followUpId: fid } }) }); });
   await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
   await page.evaluate(([项, 撤]) => {
     Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1" });
@@ -93,5 +93,43 @@ it("逐项退遇「改过」：提示带项名", async () => {
     await page.locator("[data-testid=prop-done-items]").waitFor();
     await page.locator("[data-testid=prop-done-item-priceSense] button").click();
     await page.locator("[role=alert]", { hasText: "价格感知：这一项写入后又改过，不能退" }).waitFor();
+  } finally { await page.close(); }
+});
+
+const 再来一张 = (page: import("playwright").Page) => page.evaluate(() => window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f2" } })));
+
+it("回执和待确认卡共存：点回执的单张 × 只收回执，待确认卡还在", async () => {
+  const page = await 开();
+  try {
+    await 再来一张(page);
+    await page.locator(".prop-ok").nth(1).waitFor();
+    await page.locator(".prop-ok").first().click();
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    await page.locator("button[aria-label=收起这条回执]").click();
+    expect(await page.locator("[data-testid=prop-done-items]").count()).toBe(0);
+    expect(await page.locator(".prop-ok").count()).toBe(1);
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("焦点在浮层内按 Esc 收起整个浮层", async () => {
+  const page = await 开();
+  try {
+    await page.locator(".prop-ok").focus();
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("390 宽下头部 × 和单张 × 点击区都不小于 44×44", async () => {
+  const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 390);
+  try {
+    await page.locator(".prop-ok").click();
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    for (const sel of [".profile-suggest-close", ".profile-suggest-one-close"]) {
+      const b = await page.locator(sel).boundingBox();
+      expect(b!.width).toBeGreaterThanOrEqual(44);
+      expect(b!.height).toBeGreaterThanOrEqual(44);
+    }
   } finally { await page.close(); }
 });
