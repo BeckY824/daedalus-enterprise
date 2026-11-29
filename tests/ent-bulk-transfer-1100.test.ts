@@ -70,3 +70,29 @@ it("销管 1100 位带项目、计划、待办：直接转后撤销，整批还�
   expect(await prisma.followPlan.count({ where: { ownerId: "q-s1" } })).toBe(N);
   expect(await prisma.task.count({ where: { ownerId: "q-s1" } })).toBe(N);
 }, 300_000);
+
+it("转让框「自动分配」（还没挑人，新负责人 = 空串）带项目 1100 位：预览同样分段不报错、数对", async () => {
+  await prisma.project.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: `q-p-${i}`, name: `p${i}`, customerId: 号(i), ownerId: "q-s1", creatorId: "q-s1" })) });
+  const r = await 以谁的身份("q-mgr", () => 取全部客户ids({}));
+  if (!r.ok) throw new Error(r.error);
+  const p = await 以谁的身份("q-mgr", () => 转走项目预览of(r.ids, ""));
+  expect(p.项目数).toBe(N);
+});
+
+it("取全部：移交中的客户先剔掉并计入「无权」；条件字段里塞对象被丢掉（不当筛选用）", async () => {
+  await prisma.entHandover.create({ data: { kind: "转让", fromUserId: "q-s1", toUserId: "q-s2", byUserId: "q-s1", customerIds: JSON.stringify([号(0), 号(1), 号(2)]) } });
+  const r = await 以谁的身份("q-mgr", () => 取全部客户ids({}));
+  if (!r.ok) throw new Error(r.error);
+  expect(r.ids.length).toBe(N - 3);
+  expect(r.ids).not.toContain(号(0));
+  expect(r.无权).toBe(3);
+  // keyword 传成对象：丢掉，等于没传，不会让 Prisma 把对象当 where 片段
+  const 注 = await 以谁的身份("q-mgr", () => 取全部客户ids({ keyword: { contains: "c1" }, grade: { not: "x" } } as never));
+  if (!注.ok) throw new Error(注.error);
+  expect(注.ids.length).toBe(N - 3);
+});
+
+it("assignSalesOwner 入口 ids 去重：同一位重复传，只算一位", async () => {
+  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner([号(5), 号(5), 号(6)], "q-s2"));
+  expect(结).toMatchObject({ ok: true, updated: 2 });
+});

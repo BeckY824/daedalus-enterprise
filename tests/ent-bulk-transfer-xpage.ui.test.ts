@@ -111,6 +111,20 @@ it("跨页全选：本页全勾且总数比本页多 -> 出「选择全部 60 �
   }
 });
 
+it("跨页全选：无权转让的剔掉有提示；选了全部后又取消几位，条上改写「已选 N 位」不再写「已选全部」", async () => {
+  const ids = ["c1", "c2", "c3", ...Array.from({ length: 57 }, (_, i) => "x" + i)];
+  const { page, errors } = await 开(1280, { 总: 63, 词: "" }, { __全回: { ok: true, ids, 只读: 0, 无权: 3 } });
+  try {
+    await 勾(page, ["c1", "c2", "c3"]);
+    await 条(page).getByRole("button", { name: /选择全部 63 位/ }).click();
+    await expect.poll(() => 条(page).innerText()).toMatch(/已选全部 60 位（按当前筛选，无权转让或移交中的 3 位已剔除）/);
+    await page.locator('tr[data-row-key="c1"] .ant-checkbox-input').uncheck();
+    await expect.poll(() => 条(page).innerText()).toMatch(/已选 59 位/);
+    expect(await 条(page).innerText()).not.toContain("已选全部");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("跨页全选：选了全部后翻页，页外勾选保留；换了筛选条件才清空；取消选择清空并收起条", async () => {
   const { page, errors } = await 开(1280, { 总: 60, 词: "" }, { __全回: { ok: true, ids: 全ids, 只读: 0 } });
   try {

@@ -147,7 +147,7 @@ type Props<T> = {
    * 之后翻页勾选保留（批量 收到的 选中 含页外 id，选中行 只有本页的）。筛键（筛选条件，不含页码）一变就清空。
    * 不给 = 和原来一样：换页就清掉看不见的勾选
    */
-  跨页选?: { 总数: number; 筛键: string; 取全部: () => Promise<{ ok: true; ids: string[]; 只读?: number } | { ok: false; error: string }> };
+  跨页选?: { 总数: number; 筛键: string; 取全部: () => Promise<{ ok: true; ids: string[]; 只读?: number; 无权?: number } | { ok: false; error: string }> };
   /**
    * 每格只占一行，放不下打省略号，悬停看全文（11-04 用户：「所有页面都是这样」，默认开）。
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
@@ -228,16 +228,21 @@ export default function DataList<T extends { id: string }>({
   const [取中, set取中] = useState(false);
   const [跨错, set跨错] = useState("");
   const [跨剔, set跨剔] = useState(0);
+  const [跨无权, set跨无权] = useState(0);
+  // 取全部那一刻的条数：之后手动取消了几位，条上就不能再写「已选全部」
+  const [跨数, set跨数] = useState(0);
   const 筛变 = 筛键 !== 上筛键;
   if (筛变) {
     set上筛键(筛键);
     set跨(false);
     set跨错("");
     set跨剔(0);
+    set跨无权(0);
     if (选中.length) set选中([]);
   } else if (跨 && 选中.length === 0) {
     set跨(false);
     set跨剔(0);
+    set跨无权(0);
   }
   if (上次的行 !== 行) {
     set上次的行(行);
@@ -260,6 +265,8 @@ export default function DataList<T extends { id: string }>({
       if (!r.ids.length) { set跨错("按当前筛选没有可选的客户"); return; }
       set选中(r.ids);
       set跨剔(r.只读 ?? 0);
+      set跨无权(r.无权 ?? 0);
+      set跨数(r.ids.length);
       set跨(true);
     } catch {
       set跨错("没取到全部名单，刷新再试");
@@ -630,7 +637,7 @@ export default function DataList<T extends { id: string }>({
         <div className="list-xsel" role="status" data-testid="cross-page-select">
           {跨 ? (
             <>
-              <span>已选全部 <b>{选中.length}</b> 位（按当前筛选{跨剔 > 0 ? `，只读的 ${跨剔} 位已剔除` : ""}）</span>
+              <span>{选中.length === 跨数 ? "已选全部" : "已选"} <b>{选中.length}</b> 位（按当前筛选{跨剔 > 0 ? `，只读的 ${跨剔} 位已剔除` : ""}{跨无权 > 0 ? `，无权转让或移交中的 ${跨无权} 位已剔除` : ""}）</span>
               <button type="button" className="list-xsel-btn" onClick={() => { set选中([]); }}>清除选择</button>
             </>
           ) : (

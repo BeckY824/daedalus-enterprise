@@ -1349,6 +1349,8 @@ async function 公海挡(ids: string[]): Promise<string | null> {
 /** 批量改销售负责人 */
 export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown): Promise<BulkResult> {
   const me = await requireUser();
+  // 重复 id 去重：跨页全选 / 手选混着点会带重复，重复的会让「已是他的 / 转成了」几个数对不上
+  ids = [...new Set(ids)];
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
   // 企业版转让原因（10-27，字典「转让原因」，可不选）：停用了的不收；非企业版忽略
@@ -2318,14 +2320,23 @@ export async function 推荐人候选(): Promise<{ id: string; name: string }[]>
  */
 const 全选上限 = 2000;
 const 全选每段 = 500;
-export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number } | { ok: false; error: string }> {
-  await requireUser();
-  const where = await 客户筛选条件(条件 ?? {});
+export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number; 无权: number } | { ok: false; error: string }> {
+  const me = await requireUser();
+  // 条件是前端传回来的：每个字段强转成字符串，对象 / 数组 / 空值一律丢掉（防塞对象进 where）
+  const 干净: Record<string, string> = {};
+  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
+    if (typeof v === "string") 干净[k] = v;
+    else if (typeof v === "number" || typeof v === "boolean") 干净[k] = String(v);
+  }
+  const where = await 客户筛选条件(干净 as 客户条件);
   const 全 = { AND: [where, { deletedAt: null }] };
   const 总 = await prisma.customer.count({ where: 全 });
   if (总 > 全选上限) return { ok: false, error: `按当前筛选有 ${总} 位，超过一次最多选 ${全选上限} 位，请先缩小筛选范围` };
   const ids: string[] = [];
   let 只读 = 0;
+  let 无权 = 0;
+  // 企业版再按转让权限剔：无权转的、已在移交中的（转的时候会整批拒），和只读一样先剔掉，条上说清剔了几位；转的时候照旧逐条判兜底
+  const org = 企业版() ? await 权限组织() : null;
   let 尾: string | undefined;
   for (;;) {
     const 段 = await prisma.customer.findMany({
@@ -2339,8 +2350,16 @@ export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: tr
     const 段ids = 段.map((r) => r.id);
     const 虚 = new Set(await 虚线只读的(defaultClient, 段ids));
     只读 += 虚.size;
-    for (const id of 段ids) if (!虚.has(id)) ids.push(id);
+    let 可转 = 段ids.filter((id) => !虚.has(id));
+    if (企业版() && 可转.length) {
+      const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: 可转 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+      const 中 = await 交接中的客户(可转);
+      const 能 = new Set(们.filter((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org) && !中.has(c.id)).map((c) => c.id));
+      无权 += 可转.length - 能.size;
+      可转 = 可转.filter((id) => 能.has(id));
+    }
+    ids.push(...可转);
     if (段.length < 全选每段) break;
   }
-  return { ok: true, ids, 只读 };
+  return { ok: true, ids, 只读, 无权 };
 }
