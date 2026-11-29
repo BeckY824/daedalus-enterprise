@@ -48,6 +48,8 @@ describe("只有系统管理员拿得到", () => {
     for (const id of [...别人们, 不管设置]) {
       当(id);
       expect(await 开关现状()).toMatchObject({ ok: false, status: 403 });
+      // 起算时刻跟着 开关现状 带出：别的身份连这个字段都没有
+      expect(await 开关现状()).not.toHaveProperty("起算时刻");
       expect(await 读开关改动()).toMatchObject({ ok: false, status: 403 });
     }
   });
