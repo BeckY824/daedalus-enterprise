@@ -921,7 +921,17 @@ export default function ProposalCard({
           )}
           {同事号 && (
             <div className="prop-err-act">
-              <RepeatInquiryKey 类型={同事号.类型} 值={同事号.值} 负责人名={同事号.负责人名} 交销售={!!同事号.交销售} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 建了={() => router.refresh()} />
+              <RepeatInquiryKey 类型={同事号.类型} 值={同事号.值} 负责人名={同事号.负责人名} 交销售={!!同事号.交销售} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 建了={(话) => {
+                // 重复咨询出口建成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认 / 忽略（再点会被撞号拦下）
+                set同事号(null);
+                const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
+                set落印(回执);
+                if (记号) 记下回执(记号, 回执);
+                set刚("落印");
+                setErr("");
+                setState("done");
+                router.refresh();
+              }} />
             </div>
           )}
           {回收站号 && (
