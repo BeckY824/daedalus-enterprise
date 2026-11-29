@@ -32,6 +32,7 @@ let 并数 = 1100;
 let 重数 = 100;
 let 其他数 = 3;
 let 其他名 = ["其他甲", "其他乙", "其他丙"];
+let 并重改于: Date | undefined;
 
 const 分批 = async <X,>(xs: X[], 写: (批: X[]) => Promise<unknown>) => { for (let i = 0; i < xs.length; i += 40) await 写(xs.slice(i, i + 40)); };
 
@@ -50,8 +51,8 @@ async function 造数() {
 = (await prisma.customer.create({ data: { name: "编造客户", phone: "13900000001", salesOwnerId: 管.id } })).id;
   const 基 = { customerId: 客户id, creatorId: 管.id, phase: "线索", node: "线索验证", amount: 10, result: "线索流失", closedAt: T };
   const 留下 = await prisma.project.create({ data: { ...基, name: "留下", ownerId: 管.id, result: null, closedAt: null, id: "keep0" } });
-  const 并们 = Array.from({ length: 并数 }, (_, i) => ({ ...基, id: `m${String(i).padStart(5, "0")}`, name: `被并${i}`, ownerId: i % 2 ? 管.id : 乙id }));
-  const 重们 = Array.from({ length: 重数 }, (_, i) => ({ ...基, id: `d${String(i).padStart(5, "0")}`, name: `重复${i}`, ownerId: 管.id }));
+  const 并们 = Array.from({ length: 并数 }, (_, i) => ({ ...基, id: `m${String(i).padStart(5, "0")}`, name: `被并${i}`, ownerId: i % 2 ? 管.id : 乙id, ...(并重改于 ? { updatedAt: 并重改于 } : {}) }));
+  const 重们 = Array.from({ length: 重数 }, (_, i) => ({ ...基, id: `d${String(i).padStart(5, "0")}`, name: `重复${i}`, ownerId: 管.id, ...(并重改于 ? { updatedAt: 并重改于 } : {}) }));
   const 其们 = 其他名.map((n, i) => ({ ...基, id: `o${String(i).padStart(3, "0")}`, name: n, ownerId: i % 3 === 1 ? 乙id : 管.id, updatedAt: new Date(T.getTime() + i * 1000), expectedDealAt: i % 3 === 0 ? null : new Date(T.getTime() + ((i * 7) % 11) * 86400000) }));
   await 分批([...并们, ...重们, ...其们], (批) => prisma.project.createMany({ data: 批 }));
   await 分批(并们, (批) => prisma.entCustomerMerge.createMany({ data: 批.map((p) => ({ kind: "项目", fromId: p.id, intoId: 留下.id, status: "已合并", byUserId: 管.id, fromName: "被并", detail: "{}", at: T })) }));
@@ -103,8 +104,12 @@ describe("线索流失拆走超过 999 个", () => {
 });
 
 describe("对照：大名单线 300（库里 notIn）和 0（全走内存）结果全等", () => {
+  // 内存路 take = 偏移 + 条数 + 排除.size：要测住「+排除.size」，拆走的并 / 重两批必须在默认序（最近改过在前）里排在其他那批前面，
+  // 所以显式把它们的 updatedAt 设得比其他那批晚；take 少算排除数时，前 take 个全是拆走的行，滤完内存路回空，对照才会红。
   it("同一份造数（拆走 200、其他 30，都不超 999）：首屏三列、「再看」偏移 0/1/2、各种排序全等", async () => {
+    const 旧 = { 并数, 重数, 其他数, 其他名, 并重改于 };
     并数 = 150; 重数 = 50; 其他数 = 30;
+    并重改于 = new Date(T.getTime() + 86400000);
     其他名 = Array.from({ length: 其他数 }, (_, i) => `其他${String(i).padStart(2, "0")}`);
     await 造数();
     const 抓 = async () => {
@@ -134,6 +139,7 @@ describe("对照：大名单线 300（库里 notIn）和 0（全走内存）结�
       expect((流失[4] as string[]).length).toBe(5);
     } finally {
       测试用设大名单线(300);
+      ({ 并数, 重数, 其他数, 其他名, 并重改于 } = 旧);
     }
   }, 120_000);
 });
