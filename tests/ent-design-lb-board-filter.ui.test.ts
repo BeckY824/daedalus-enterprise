@@ -19,7 +19,7 @@ const 列表桩: Plugin = { name: "design-lb-board-list", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   // 导出：window.__导出放 拿到放行的钩子（看导出中那一行），放了回一个结果（看导完那一句）
   stub(/^\.\/export-client$/, "export const 完整导出=async(f,b,进度)=>{进度('正在导出客户：18000 / 19497');await new Promise(r=>window.__导出放=r);return {客户:19497,跟进:63794}};");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 报公海业务线判错=async()=>({ok:false}),放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>({channels:[],建档:null});");
