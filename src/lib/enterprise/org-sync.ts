@@ -25,6 +25,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 占锁 } from "@/lib/proc-lock";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
 import { 建组织, 上级设置问题, 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 是业务角色, 部门最多层数, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 连接键, 当前联网, 读连接配置 } from "@/lib/enterprise-import/adapter";
@@ -267,11 +268,13 @@ export async function 同步通讯录(源: 通讯录来源, opts: { 用户?: Act
     const s = await 读通讯录设置(源);
     const 用户 = opts.用户 ?? (await 记名的人(s.开的人Id));
     try {
-      const r = await 写进去(源, s, 本, 现在);
+      const 变动 = new Map<string, 关键名变动>();
+      const r = await 写进去(源, s, 本, 现在, 变动);
       if (用户 && r.结果 === "成功") {
         await recordAudit({ user: 用户, action: "sync", entity: "EntOrgSync", entityId: 源, summary: `同步${名}通讯录：${r.话}`, detail: { 报告: r.报告 } });
       }
       if (r.结果 === "成功") 忘掉企业版范围();
+      if (变动.size) await 提醒关键部门名变动(源, [...变动.values()], 用户);
       return r;
     } catch (e) {
       console.error(`[企业版通讯录] ${源}`, e);
@@ -280,6 +283,44 @@ export async function 同步通讯录(源: 通讯录来源, opts: { 用户?: Act
   } finally {
     在同步.delete(源);
     占.锁.放();
+  }
+}
+
+/**
+ * 同步改掉 / 删掉了线索分配按名兜底在用的部门名：给在职系统管理员各发一条站内提醒（同一部门同一改法只一条）、写操作日志。
+ * 在事务外跑，出错只记日志，不影响同步结果
+ */
+async function 提醒关键部门名变动(源: 通讯录来源, 变动们: 关键名变动[], 用户: Actor | null): Promise<void> {
+  try {
+    const { 读组织于 } = await import("@/lib/enterprise/org");
+    const { 能改后台设置 } = await import("@/lib/enterprise/permissions");
+    const { notify } = await import("@/lib/enterprise/notify");
+    const org = await 读组织于(prisma);
+    const 管们 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));
+    const 名 = 通讯录来源名[源];
+    for (const v of 变动们) {
+      const 丢 = 丢掉的兜底键(v.旧名, v.新名 ?? "");
+      const 句 = v.新名 === null ? `「${v.旧名}」部门在${名}通讯录同步时被删掉了` : `「${v.旧名}」部门在${名}通讯录同步时改成了「${v.新名}」`;
+      if (管们.length) {
+        await notify(管们, {
+          kind: "部门改名",
+          title: `${句}，线索按部门名分配会找不到它`,
+          body: `线索分配里「${丢.join("」「")}」是按部门名认的，名字对不上后这条兜底就失效了。请到设置 → 组织架构里核对部门名，需要的话联系我们一起调整`,
+          link: "/settings",
+          key: `org-sync-dept-rename:${v.deptId}:${v.旧名}>${v.新名 ?? ""}`,
+        });
+      }
+      await recordAudit({
+        user: 用户 ?? { id: "system", name: "定时同步" },
+        action: "update",
+        entity: "EntOrgSync",
+        entityId: 源,
+        summary: `${名}通讯录同步：${句}（线索分配按名兜底会失效），已提醒系统管理员`,
+        detail: { 部门: v.deptId, 旧名: v.旧名, 新名: v.新名, 提醒人数: 管们.length },
+      });
+    }
+  } catch (e) {
+    console.warn("[企业版通讯录] 关键部门名变动提醒没发出：", e instanceof Error ? e.message : e);
   }
 }
 
@@ -310,7 +351,10 @@ async function 记名的人(id: string | null): Promise<Actor | null> {
   return u ?? null;
 }
 
-async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date): Promise<通讯录一次结果> {
+/** 同步里关键部门名（线索分配按名兜底在用的）被改掉 / 删掉：新名 null = 部门被删 */
+export type 关键名变动 = { deptId: string; 旧名: string; 新名: string | null };
+
+async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date, 变动: Map<string, 关键名变动> = new Map()): Promise<通讯录一次结果> {
   const 名 = 通讯录来源名[源];
   const 报告: string[] = [];
   return prisma.$transaction(
@@ -348,6 +392,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
         }
         if (id) {
           const 原 = 部门有.get(id)!;
+          if (原.name !== name && 丢掉的兜底键(原.name, name).length) 变动.set(id, { deptId: id, 旧名: 原.name, 新名: name });
           if (原.name !== name || (原.parentId ?? null) !== parentId || 原.sort !== d.排序) {
             await tx.entDept.update({ where: { id }, data: { name, parentId, sort: d.排序 } });
             改了++;
@@ -532,6 +577,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
           continue;
         }
         await tx.entDept.delete({ where: { id } });
+        if (丢掉的兜底键(部门有.get(id)!.name, "").length) 变动.set(id, { deptId: id, 旧名: 部门有.get(id)!.name, 新名: null });
         改了++;
       }
 
