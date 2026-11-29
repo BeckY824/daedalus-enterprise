@@ -133,6 +133,11 @@ export async function 恢复(me: 谁, t: 软删表名, id: string): Promise<结�
 async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promise<结果<恢复了>> {
   const r = await 只恢复(t, id, 操作人);
   if (!r.ok) return r;
+  return 恢复后续(t, id, r, 操作人);
+}
+
+/** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
+async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
   if (t === "Customer" && 企业版()) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
@@ -155,13 +160,13 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 /** 停用负责人：恢复的是客户、原负责人已停用时才有（P-删-06），进了公海没有、原负责人是谁，调用方发通知用 */
 export type 恢复了 = { 连带: number; customerId: string | null; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
 
-async function 只恢复(t: 软删表名, id: string, 操作人 = ""): Promise<结果<{ 连带: number; customerId: string | null }>> {
+async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null }>> {
   // 客户状态跟着项目算：项目回来了（单条或随客户连带）要重算，开关事务外读
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目跟客户现负责人走（project/db 引着本文件，转让痕按需取，免得互相引用）
   const 项目跟客户 = t === "Project" && 企业版();
   const { 记转让 } = 项目跟客户 ? await import("../project/db") : { 记转让: null };
-  return prisma.$transaction((tx) => 看已删(async () => {
+  const 办 = (tx: Tx) => 看已删(async () => {
     const 行 = await 表(tx, t).findUnique({ where: { id }, select: t === "Customer" ? { id: true, deletedAt: true } : { id: true, deletedAt: true, customerId: true } });
     const 时刻 = 行?.deletedAt as Date | null | undefined;
     if (!行 || !时刻) return { ok: false as const, error: "这一条已经不在回收站里了，刷新看看" };
@@ -203,7 +208,10 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = ""): Promise<�
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
     return { ok: true as const, 连带, customerId };
-  })).then((r) => { if (r.ok && (t === "Customer" || t === "Project")) 忘掉企业版范围(); return r; }); // 项目回来了，组员看得到的客户名单跟着变
+  });
+  // 外事务（查重捞回整批一个事务）：不在这里忘范围，整批提交后由调用方办
+  if (外事务) return 办(外事务);
+  return prisma.$transaction(办).then((r) => { if (r.ok && (t === "Customer" || t === "Project")) 忘掉企业版范围(); return r; }); // 项目回来了，组员看得到的客户名单跟着变
 }
 
 /**
@@ -218,25 +226,39 @@ export type 捞回的 = { t: "Customer" | "Contact"; id: string; 名: string; �
 export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<结果<{ 回来的: 捞回的[] }>> {
   return 看全部(async () => {
     const 没了 = { ok: false as const, error: "回收站里已经没有这个号码了，刷新看看" };
-    const ids = await 回收站里查号(prisma, 号.类型, 号.值, 号.键);
-    if (!ids.length) return 没了;
+    // 整批一个事务：撞上几位就一起回来，任一位恢复不了整批回滚（不留半批），报第几位、为什么
+    class 整批失败 extends Error {}
+    let 失败原因 = "";
+    const 要办: { t: "Customer" | "Contact"; id: string; 名: string; 连带: number }[] = [];
+    try {
+      await prisma.$transaction(async (tx) => {
+        const ids = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
+        if (!ids.length) { 失败原因 = 没了.error; throw new 整批失败(); }
+        const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列 }));
+        const 恢复这位 = async (t: "Customer" | "Contact", id: string, 名: string) => {
+          const r = await 只恢复(t, id, 操作人, tx);
+          if (!r.ok) { 失败原因 = `第 ${要办.length + 1} 位（${名 || (t === "Customer" ? "客户" : "联系人")}）：${r.error}，整批没恢复`; throw new 整批失败(); }
+          要办.push({ t, id, 名, 连带: r.连带 });
+        };
+        for (const c of 删了的) await 恢复这位("Customer", c.id, 客户显名(c));
+        // 客户回来了，带号的联系人可能是更早单独删的：再查一遍（同一事务里看得到刚恢复的），剩下的都是「客户在、联系人删了」
+        const 还剩 = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
+        const 联系人们 = await 回收站里带号的联系人(tx, 号, 还剩);
+        const 名们 = new Map((await 看已删(() => tx.contact.findMany({ where: { id: { in: 联系人们 } }, select: { id: true, name: true } }))).map((c) => [c.id, c.name]));
+        for (const cid of 联系人们) await 恢复这位("Contact", cid, 名们.get(cid) ?? "");
+        if (!要办.length) { 失败原因 = 没了.error; throw new 整批失败(); }
+      }, { timeout: 30_000, maxWait: 10_000 });
+    } catch (e) {
+      if (e instanceof 整批失败) return { ok: false as const, error: 失败原因 };
+      throw e;
+    }
+    忘掉企业版范围();
+    // 整批提交了，再逐条办后续（负责人去向、潜客培育、三态）：这些不会让恢复失败
     const 回来的: 捞回的[] = [];
-    const 删了的 = await 看已删(() => prisma.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列 }));
-    for (const c of 删了的) {
-      const r = await 恢复一条("Customer", c.id, 操作人);
-      if (!r.ok) return r;
-      回来的.push({ t: "Customer", id: c.id, 名: 客户显名(c), 连带: r.连带, 停用负责人: r.停用负责人 });
+    for (const x of 要办) {
+      const r = await 恢复后续(x.t, x.id, { ok: true as const, 连带: x.连带, customerId: x.t === "Customer" ? x.id : null }, 操作人);
+      回来的.push(x.t === "Customer" && r.ok ? { ...x, 停用负责人: r.停用负责人 } : x);
     }
-    // 客户回来了，带号的联系人可能是更早单独删的：再查一遍，剩下的都是「客户在、联系人删了」
-    const 还剩 = await 回收站里查号(prisma, 号.类型, 号.值, 号.键);
-    const 联系人们 = await 回收站里带号的联系人(prisma, 号, 还剩);
-    const 名们 = new Map((await 看已删(() => prisma.contact.findMany({ where: { id: { in: 联系人们 } }, select: { id: true, name: true } }))).map((c) => [c.id, c.name]));
-    for (const cid of 联系人们) {
-      const r = await 恢复一条("Contact", cid, 操作人);
-      if (!r.ok) return r;
-      回来的.push({ t: "Contact", id: cid, 名: 名们.get(cid) ?? "", 连带: r.连带 });
-    }
-    if (!回来的.length) return 没了;
     return { ok: true as const, 回来的 };
   });
 }

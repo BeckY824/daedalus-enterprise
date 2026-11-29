@@ -398,6 +398,22 @@ describe("查重捞回（客户 11-05：「可以捞回且只有查重触发时�
     expect(await prisma.auditLog.count({ where: { action: "restore", entity: "Contact", entityId: 联系人 } })).toBe(1);
   });
 
+  it("一个号撞上两位删了的客户：第 2 位恢复不了（已并入别人）→ 整批回滚，第 1 位也不回来，报第几位和原因", async () => {
+    const 王五 = (await prisma.customer.create({ data: { name: "王五", phone: "", salesOwnerId: 销售 } })).id;
+    await prisma.contactMethod.create({ data: { customerId: 王五, kind: "phone", value: "13800000001", numberKey: "13800000001" } });
+    await deleteCustomers([张三, 王五]);
+    await prisma.entCustomerMerge.create({ data: { kind: "客户", fromId: 王五, intoId: 李四, status: "已合并", byUserId: 老板, fromName: "王五", detail: "{}" } });
+    当(销售);
+    const r = await 从回收站捞回("手机号", "13800000001");
+    expect(r).toMatchObject({ ok: false });
+    expect(!r.ok && r.error).toMatch(/第 2 位.*已并入.*整批没恢复/);
+    expect(await 回收站里("customer", 张三)).toBe(true);
+    expect(await 回收站里("contact", 联系人)).toBe(true);
+    expect(await 回收站里("project", 项目)).toBe(true);
+    expect(await 回收站里("customer", 王五)).toBe(true);
+    expect(await prisma.auditLog.count({ where: { action: "restore" } })).toBe(0);
+  });
+
   it("没设业务角色、只读管理员捞不了；号码不在回收站里不捞任何东西；格式不对当场说", async () => {
     await deleteCustomers([张三]);
     const 没角色 = (await prisma.user.create({ data: { email: "nobody", name: "没角色", title: "", role: "SALES", password: "x" } })).id;
