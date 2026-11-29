@@ -331,12 +331,14 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // E-494 S8 阶段 3（E-515）：从公海分的，客户名下别的公海项目只带接手人本线的（同 领取带线）；不在公海的分配不碰
+    const 带线 = 企业版() && p.pooledAt ? 领取带线(me, org, input.toUserId) : null;
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
       // 仅记录用的（X-147 待定 5，停在潜客培育）不占持有数，不 +1
       const 另进 = 市场转客户 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
-      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, (算一个持有(p) ? 1 : 0) + 另进);
+      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包, 带线) : await 超上限n(tx, 规则, input.toUserId, (算一个持有(p) ? 1 : 0) + 另进);
       if (超) return { ok: false, 满: true, error: 超 };
     }
     // 分之前的负责人：在公海里的取历史负责人（企业版进公海清了负责人，lib/project/pool-owner.ts）
@@ -358,11 +360,9 @@ async function 分项目给(
     const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
-    // E-494 S8 阶段 3（E-515）：从公海分的，客户名下别的公海项目只带接手人本线的（同 领取带线）；不在公海的分配不碰
-    const 带线 = 企业版() && p.pooledAt ? 领取带线(me, org, input.toUserId) : null;
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
     if (整包) await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign", 带线);
-    else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办);
+    else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办, 带线);
     const 转 = !整包 && 市场转客户 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way, true, 带线) : undefined;
     // 流转线（32G）：市场分配 / 管理指定写线（自动按方向、手动按操作人认），超时转不改。整包出公海的，客户名下跟着进手的项目一起写
     if (线设) {

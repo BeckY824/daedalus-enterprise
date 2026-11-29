@@ -62,7 +62,7 @@ export default async function PoolPage({
   const 全行们 = { 客户: 平.filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])) };
   const 别 = await 公海别线的(prisma, me, 权限org, 全行们);
   const 范 = 公海看领范围(me, 权限org);
-  const 能设线 = !范.放行 && !范.无权 && !范.限;
+  const 能设线 = !范.放行 && !范.无权 && 范.管;
   const 未 = 能设线
     ? await 公海判不出的(prisma, 全行们)
     : { 客户: new Set(别.客户.filter((x) => x.未定).map((x) => x.id)), 项目: new Set(别.项目.filter((x) => x.未定).map((x) => x.id)) };
@@ -73,7 +73,7 @@ export default async function PoolPage({
   const 行ids = (是: (r: (typeof 平)[number]) => boolean) => [...平.filter(是), ...d.行.filter((r) => r.子?.every(是))].map((r) => r.id);
   const 别线ids = 行ids(行按(别客户, 别项目));
   const 未定ids = 行ids(行按(未.客户, 未.项目));
-  const 能报错 = !范.放行 && !范.无权 && !!范.限;
+  const 能报错 = !范.放行 && !范.无权 && !范.管;
   // 系统管理员：还没处理的「线判错了」报错（行 id → 谁：理由），行菜单上提示
   const 报错表 = 能设线 ? await 公海线待处理报错(prisma, 全行们) : new Map<string, { by: string; reason: string }>();
   const 报错们 = Object.fromEntries(平.flatMap((r) => { const 报 = 报错表.get(r.种 === "客户" ? r.customerId : (r.projectId ?? "")); return 报 ? [[r.id, `${报.by}：${报.reason}`] as const] : []; }));

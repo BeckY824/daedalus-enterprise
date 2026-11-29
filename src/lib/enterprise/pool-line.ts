@@ -98,20 +98,22 @@ export type 范围 = {
   无权: boolean;
   /** 不拦（不是企业版、测试里没开按线） */
   放行?: boolean;
+  /** 是系统管理员（只有他有设线 / 改线入口、能看报错名单；勾了「公海两线都看」的人限也是 null，但不是他，E-494 r3 审查必改 1） */
+  管: boolean;
 };
 export function 公海看领范围(me: 谁, org: 组织 | null): 范围 {
-  const 放 = { 限: null, 无权: false, 放行: true };
+  const 放 = { 限: null, 无权: false, 放行: true, 管: false };
   if (!企业版() || !org) return 放;
   // 测试钩子（同 公海分组缓存测试）：别的测试的夹具没有地址、判出来都是判不出，默认关；按线的用例自己打开
   // 只认 vitest 自己设的 VITEST（生产进程里没人设它；tests/ent-pool-line-hook-guard.test.ts 钉死源码只有这一种写法）
   if (process.env.VITEST === "true" && !(globalThis as { __公海按线测试?: boolean }).__公海按线测试) return 放;
-  if (是系统管理员(me, org)) return { 限: null, 无权: false };
+  if (是系统管理员(me, org)) return { 限: null, 无权: false, 管: true };
   // 限哪条线 = 自己成员记录上的业务线；没设线 = 没有公海权限（E-500：设了线再开）
   const m = org.成员.get(me.id);
   // 单勾「公海两线都看」的人（E-506）：两线都看都领，不管设没设线；只管公海，线索分配不读它
-  if (m?.公海两线 && !m.line) return { 限: null, 无权: false };
+  if (m?.公海两线 && !m.line) return { 限: null, 无权: false, 管: false };
   const 限 = m?.line ?? null;
-  return { 限, 无权: !限 };
+  return { 限, 无权: !限, 管: false };
 }
 /** 范围里一行看得见：判不出的设了线的人都看得到 */
 export const 行可见 = (r: 范围, 行线: 公海线): boolean => r.放行 || (!r.无权 && (行线 === 未定线 || !r.限 || 行线 === r.限));
@@ -119,7 +121,7 @@ export const 行可见 = (r: 范围, 行线: 公海线): boolean => r.放行 || 
 export const 行可领 = (r: 范围, 行线: 公海线): boolean => !!r.放行 || (!r.无权 && 行线 !== 未定线 && (!r.限 || 行线 === r.限));
 const 不受限 = (r: 范围): boolean => !!r.放行;
 /** 看公海时不用判线：放行的、系统管理员（限 null、有权）。无权的不在内，下面这些函数仍照实算（调用方应先用 公海无权 短路） */
-const 不看线 = (r: 范围): boolean => !!r.放行 || (!r.无权 && !r.限);
+const 不看线 = (r: 范围): boolean => !!r.放行 || r.管;
 /** 没设业务线的非系统管理员：公海什么都看不到、什么都不能动（调用方先判这个，别去生成整公海的排掉名单） */
 export const 公海无权 = (me: 谁, org: 组织 | null): boolean => 公海看领范围(me, org).无权;
 
@@ -222,7 +224,9 @@ export function 整个公海客户线们(): Promise<Map<string, 公海线>> {
 }
 export const 忘掉公海线缓存 = (): void => { 缓存 = null; 项目缓存 = null; };
 
-/** 项目各算哪条线（项目行：项目地址 → 客户地址 → 首次负责人（项目的、客户的）→ 现负责人 → 管理设线） */
+/**
+ * 项目各算哪条线（项目行：项目自己的管理设线 → 项目地址 → 客户地址 → …）。客户上的管理设线（改线）只管项目自己没有地址判出线的项目：项目地址是链第一格，客户层改线不盖它（E-494 r3 审查）
+ */
 export async function 公海项目线们(db: 库, ids: readonly string[], 选项: { 不认客户负责人?: boolean } = {}): Promise<Map<string, 公海线>> {
   const 出 = new Map<string, 公海线>();
   if (!ids.length) return 出;
@@ -238,22 +242,26 @@ export async function 公海项目线们(db: 库, ids: readonly string[], 选项
   const 电话of = await 客户电话们(db, 项目们.map((p) => p.customer), 客户ids);
   for (const p of 项目们) {
     const 人 = 项首次.get(p.id) ?? 客户首次.get(p.customerId);
-    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 电话们: 电话of.get(p.customerId), 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? (选项.不认客户负责人 ? null : 线表.get(p.customer.salesOwnerId)), 管理设线: p.poolLine ?? p.customer.poolLine }));
+    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 电话们: 电话of.get(p.customerId), 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? (选项.不认客户负责人 ? null : 线表.get(p.customer.salesOwnerId)), 管理设线: p.poolLine ?? (区域定线(区域of(p)) ? null : p.customer.poolLine) }));
   }
   return 出;
 }
 
+/** 「只带判得出线的」：领取人不限线又没有接手线可按（没设线的系统管理员、勾了两线都看的人）时的 只带线 值，判不出的公海项目不带（E-503 / E-505，E-494 r3 审查可改 4） */
+export const 只带判得出线 = "*";
 /**
  * 领客户随客户带走公海项目时按哪条线带（E-494 S8，E-503）：领取人本线的才带，别线的、判不出的留在公海。
- * 领取人的线 = 操作人的范围限（销售、销管、条线总管理 = 自己成员线）；系统管理员不限线，按接手人自己的成员线；都没有 / 不是企业版 / 测试没开按线 = null（不筛，照旧全带）。
+ * 领取人的线 = 操作人的范围限（销售、销管、条线总管理 = 自己成员线）；系统管理员不限线，按接手人自己的成员线；
+ * 不限线又没有可按的线（没设线的系统管理员、勾了两线都看的人领给自己）= 只带判得出线的（判不出的谁都不能领，留在公海），不再「全带」；
+ * 没有公海权限 / 不是企业版 / 测试没开按线 = null（不筛，照旧全带）。
  */
-export function 领取带线(操作人: 谁, org: 组织 | null, 接手人: string): 业务线 | null {
+export function 领取带线(操作人: 谁, org: 组织 | null, 接手人: string): string | null {
   const 范 = 公海看领范围(操作人, org);
   if (范.放行 || !org) return null;
   if (范.限) return 范.限;
   if (范.无权) return null;
   const l = org.成员.get(接手人)?.line;
-  return 是业务线(l) ? l : null;
+  return 是业务线(l) ? l : 只带判得出线;
 }
 
 /**
@@ -262,6 +270,7 @@ export function 领取带线(操作人: 谁, org: 组织 | null, 接手人: stri
  */
 export async function 本线公海项目(db: 库, ids: readonly string[], 线: string): Promise<Set<string>> {
   const 表 = await 公海项目线们(db, ids, { 不认客户负责人: true });
+  if (线 === 只带判得出线) return new Set(ids.filter((id) => !表.has(id) || 表.get(id) !== 未定线));
   return new Set(ids.filter((id) => !表.has(id) || 表.get(id) === 线));
 }
 
@@ -433,7 +442,10 @@ export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: 
     };
     for (const 批 of 分批(客户在)) {
       客户数 += (await tx.customer.updateMany({ where: { id: { in: 批 } }, data: { poolLine: 线值 } })).count;
-      项目数 += (await tx.project.updateMany({ where: { customerId: { in: 批 }, deletedAt: null }, data: { poolLine: 线值 } })).count;
+      // 名下项目只改项目本身没有项目地址判出线的；项目地址已判出线的保持自己的线（项目地址是判线链第一格，客户层的设线 / 改线不盖它）
+      const 名下 = await tx.project.findMany({ where: { customerId: { in: 批 }, deletedAt: null }, select: { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } });
+      const 跟客户 = 名下.filter((p) => !区域定线(区域of(p))).map((p) => p.id);
+      if (跟客户.length) 项目数 += (await tx.project.updateMany({ where: { id: { in: 跟客户 } }, data: { poolLine: 线值 } })).count;
       for (const c of await tx.customer.findMany({ where: { id: { in: 批 } }, select: { ...显名列 } })) 记("Customer", c.id, 客户显名(c));
     }
     for (const 批 of 分批(项目在)) {

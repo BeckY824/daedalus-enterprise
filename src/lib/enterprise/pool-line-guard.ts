@@ -33,7 +33,7 @@ export async function 公海别线的(
   const 客户ids = [...new Set(ids.客户 ?? [])];
   const 项目ids = [...new Set(ids.项目 ?? [])];
   const 范 = 公海看领范围(me, org);
-  if (范.放行 || (!范.无权 && !范.限) || (!客户ids.length && !项目ids.length)) return { 客户: [], 项目: [] };
+  if (范.放行 || 范.管 || (!客户ids.length && !项目ids.length)) return { 客户: [], 项目: [] };
   return 看全部(async () => {
     const [客户表, 项目表] = await Promise.all([
       客户ids.length ? 公海客户线们(db, 客户ids, true) : new Map<string, string>(),
@@ -96,7 +96,7 @@ export async function 公海按线拦(
   const 范 = 公海看领范围(me, org);
   if (范.放行) return null;
   // 系统管理员不限线，但判不出的行不能直接分给同事（E-500：设线之后才放进对应线）；只管分配，标无效 / 恢复 / 撤销分配照旧
-  if (!范.无权 && !范.限) return 动作 === "分配" ? 判不出不能分(db, ids) : null;
+  if (范.管) return 动作 === "分配" ? 判不出不能分(db, ids) : null;
   if (范.无权) return `你还没有设业务线，先请系统管理员给你设上业务线，才能${动作}公海的客户和项目`;
   return 别线话(await 公海别线的(db, me, org, ids), 范.限, 动作);
 }
@@ -120,7 +120,7 @@ export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, id
   if (范.放行) return { 只读: false, 判不出: false, 能设线: false, 无权: false };
   // 没设业务线的非系统管理员：按无权限处理，详情页不给只读整页（E-494 r2，E-500「没设业务线的人先不给公海权限」）
   if (范.无权) return { 只读: true, 判不出: false, 能设线: false, 无权: true };
-  if (!范.限) {
+  if (范.管) {
     // 系统管理员：判不出的行设线，判得出的行改线（E-494 r3，poolLine 在判线链条最前面认）；带出还没处理的报错
     const 未 = await 公海判不出的(db, ids);
     const 判不出 = 未.客户.size + 未.项目.size > 0;

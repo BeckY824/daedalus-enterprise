@@ -144,14 +144,20 @@ export async function 领项目连带超上限(
   p: { id: string; customerId: string } & 持有判定项目,
   另进 = 0,
   整包 = false,
+  只带线: string | null = null,
 ): Promise<string | null> {
   if (!企业版()) return null;
   // 手上这个算持有才进 1 个；仅记录用的（X-147）不占持有数，也不 +1
   const 一 = 算一个持有(p) ? 1 : 0;
+  // 只带线（E-503，同 带走公海项目）：随客户带走的只有本线的，持有数也只数这几个；别线、判不出的留在公海，不算在他头上
   const 带 = (整包 || 公海规则.领项目带走单项目客户) && 公海规则.领客户带走公海里的项目
-    ? await 看全部(async () => (await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))
-      ? tx.project.count({ where: { customerId: p.customerId, pooledAt: { not: null }, id: { not: p.id }, ...算持有的项目 } })
-      : 0)
+    ? await 看全部(async () => {
+      if (!(await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))) return 0;
+      const where = { customerId: p.customerId, pooledAt: { not: null }, id: { not: p.id }, ...算持有的项目 };
+      if (!只带线) return tx.project.count({ where });
+      const 们 = await tx.project.findMany({ where, select: { id: true } });
+      return (await (await import("./pool-line")).本线公海项目(tx, 们.map((x) => x.id), 只带线)).size;
+    })
     : 0;
   return 超上限n(tx, 规则, 新, 一 + 带 + 另进);
 }
@@ -172,9 +178,10 @@ export async function 单项目客户跟着领(
   新: string,
   操作人: string = 新,
   带待办?: boolean,
+  只带线: string | null = null,
 ): Promise<{ customerId: string; 旧: string } | null> {
   if (!企业版() || !公海规则.领项目带走单项目客户) return null;
-  return 客户整包出公海(tx, customerId, 新, 操作人, 带待办);
+  return 客户整包出公海(tx, customerId, 新, 操作人, 带待办, "claim", 只带线);
 }
 
 /**

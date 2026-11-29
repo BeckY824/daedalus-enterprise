@@ -174,6 +174,8 @@ async function 只给名字的公海客户(ctx: { userId: string }, ids: readonl
   const [{ 公海只给名字的客户 }, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
   return 公海只给名字的客户({ id: ctx.userId }, await 权限组织(), ids);
 }
+/** 带 customerId 的表（首页 AI query_records）：所属客户在别线 / 判不出 / 没设线者看的公海里时，这张表的行只给所属客户名（E-494 r3，同「公海」表） */
+const 客户挂表: readonly string[] = ["联系人", "跟进记录", "跟进计划", "商机", "签约", "任务"];
 const 只给名字话 = "这是公海里别的业务线（或还没判出内贸 / 外贸、或你还没设业务线）的客户，只能告诉你名字，看不到号码、档案和跟进";
 /** 公海里的客户负责人一栏只写「公海」：原负责人不该从 AI 这边露出来（公海页签同样不列原负责人） */
 const 客户负责人名 = (c: { pool?: unknown; salesOwner: { name: string } }) => (c.pool ? "公海" : 负责人显示名(c.salesOwner.name));
@@ -1288,6 +1290,8 @@ export const TOOLS: Tool[] = [
       const 带 = {
         ...(挂项目 ? { project: { select: { name: true } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
+        // E-494 r3：挂在客户下的表带上客户 id，结果组好后按所属客户是不是只给名字的公海客户收一遍（下面 终结果）
+        ...(客户挂表.includes(规格.表) ? { customerId: true } : {}),
       };
       const 主键 = 表定义.主键 ?? "id";
       const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
@@ -1331,7 +1335,23 @@ export const TOOLS: Tool[] = [
             const 名们 = new Map((await prisma.customer.findMany({ where: { id: { in: [...只名字] } }, select: 显名列 })).map((c) => [c.id, 客户显名(c)]));
             return rows.map((r, i) => 只名字.has(String(r.customerId)) ? { 客户: 名们.get(String(r.customerId)) ?? "（看不到名字）", 说明: 只给名字话 } : 结果[i]);
           })()
-        : 结果;
+        : 企业版() && 规格.表 === "项目"
+          ? await (async () => {
+            // 公海项目：别线 / 判不出 / 没设线者看的只给名字，和「公海」表、列项目同一把尺（判不出也滤）；行留着、总数不变（只是不给内容）
+            const 公海行 = rows.filter((r) => r.pooledAt);
+            if (!公海行.length) return 结果;
+            const [池, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
+            const 留 = new Set((await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海行.map((r) => ({ id: String(r.id) })), { 判不出也滤: true })).map((r) => r.id));
+            return rows.map((r, i) => !r.pooledAt || 留.has(String(r.id)) ? 结果[i] : { 项目: typeof r.name === "string" ? r.name : "（看不到名字）", 说明: 只给名字话 });
+          })()
+          : 企业版() && 客户挂表.includes(规格.表)
+            ? await (async () => {
+              const 只名字 = await 只给名字的公海客户(ctx, [...new Set(rows.map((r) => String(r.customerId ?? "")).filter(Boolean))]);
+              if (!只名字.size) return 结果;
+              const 名们 = new Map((await prisma.customer.findMany({ where: { id: { in: [...只名字] } }, select: 显名列 })).map((c) => [c.id, 客户显名(c)]));
+              return rows.map((r, i) => 只名字.has(String(r.customerId)) ? { 所属客户: 名们.get(String(r.customerId)) ?? "（看不到名字）", 说明: 只给名字话 } : 结果[i]);
+            })()
+            : 结果;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
         data: { 查询: 话, 总数, 列出: rows.length, 结果: 终结果, ...额外可见 },
