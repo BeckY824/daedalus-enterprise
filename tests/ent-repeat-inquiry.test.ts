@@ -240,6 +240,25 @@ describe("出口 C：在负责人名下新建线索", () => {
     expect(await 本月已分(外贸甲.id)).toBe(2);
   });
 
+  it("防重复提交按时间窗（出口 C 防重）：建一次，9 分钟后再调回已有、线索数不变；11 分钟后再调才新建", async () => {
+    const c = await 同事客户(外贸甲.id);
+    当(市场);
+    const 交 = () => 出口C建线索("手机号", c.号, 沟通(), { 渠道: 新渠道, 对接人: { 撞上的: true }, 负责人名: 外贸甲.name });
+    expect(await 交()).toMatchObject({ ok: true });
+    const 数 = () => prisma.project.count({ where: { customerId: c.id, source: 重复咨询来源 } });
+    expect(await 数()).toBe(1);
+    const 真 = Date.now();
+    const spy = vi.spyOn(Date, "now");
+    try {
+      spy.mockReturnValue(真 + 9 * 60_000);
+      expect(await 交()).toEqual({ ok: true, 提示: 出口C已转过话(外贸甲.name, 10), 负责人: 外贸甲.name });
+      expect(await 数()).toBe(1);
+      spy.mockReturnValue(真 + 11 * 60_000);
+      expect(await 交()).toMatchObject({ ok: true });
+      expect(await 数()).toBe(2);
+    } finally { spy.mockRestore(); }
+  });
+
   it("防重复提交只认出口 C 自己建的：同一人 10 分钟内先查重领取了这位公海客户（同样带标记），再走出口 C 照建", async () => {
     // 公海客户：原负责人外贸甲，领了按区域（139 → 内贸）自动分给乙
     const c = await 同事客户(外贸甲.id);
