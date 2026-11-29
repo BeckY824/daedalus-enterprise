@@ -1122,7 +1122,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
   const [挂的, 词] = await Promise.all([
     prisma.followUpProject.findMany({
       where: {
-        projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 },
+        projectId: { in: 们.map((p) => p.id) },
         followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] } },
       },
       select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
@@ -1130,6 +1130,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
     读占位词(),
   ]);
   const 项目of = new Map(们.map((p) => [p.id, p]));
+  // node 的否定放内存滤（是有效沟通 里已判 节点 !== 同号节点）：大 IN 带否定 Prisma 6 拆不开、报 P2029
   return new Set(挂的.filter(({ projectId, node, followUp: f }) => {
     const p = 项目of.get(projectId);
     return !!p && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() && !建档随手记(f, p) && 是有效沟通(f, node, 词);

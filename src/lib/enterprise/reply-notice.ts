@@ -112,14 +112,15 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   const 最早 = new Date(Math.min(...们.map((p) => 回复提醒时刻(p)!.getTime())));
   const [挂的, 词] = await Promise.all([
     prisma.followUpProject.findMany({
-      where: { projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
+      where: { projectId: { in: 们.map((p) => p.id) }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
       select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
     }),
     读占位词(),
   ]);
   const 提of = new Map(们.map((p) => [p.id, 回复提醒时刻(p)!.getTime()]));
   const 负责人of = new Map(们.map((p) => [p.id, p.ownerId]));
-  return new Set(挂的.filter((f) => f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
+  // node 的否定放内存滤：大 IN 带否定 Prisma 6 拆不开、报 P2029
+  return new Set(挂的.filter((f) => f.node !== 同号节点 && f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
       ? !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
       : 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
