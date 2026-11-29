@@ -58,6 +58,32 @@ import { 项目写工具 } from "./project-tools";
 import { 常用沟通方式of } from "../follow-habit-db";
 const 公海放大上限 = 20_000;
 
+/** E-494 r8：放大轮只取轻量列（主键 + 判线键 + 判在公海要的列 + 排序列 + 日历列），不带正文；滤出前 take 条后再按主键取一次整行 */
+export function 公海放大轻量列(a: { 主键: string; 选键: Record<string, unknown>; 表: string; 挂项目: boolean; 挂客户: boolean; 跟进挂项目: boolean; 排序列?: string; 内部日历列: string[] }): Record<string, unknown> {
+  return {
+    [a.主键]: true, ...a.选键,
+    ...(a.表 === "项目" ? { pooledAt: true } : {}),
+    ...(a.挂项目 ? { project: { select: { id: true, pooledAt: true } } } : {}),
+    ...(a.跟进挂项目 ? { projectNode: { select: { projectId: true, project: { select: { id: true, pooledAt: true } } } } } : {}),
+    ...(a.挂客户 ? { customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } : {}),
+    ...(a.排序列 ? { [a.排序列]: true } : {}),
+    ...Object.fromEntries(a.内部日历列.map((k) => [k, true])),
+  };
+}
+
+/** 跟进记录判公海和判可领都按所属项目（挂了项目看项目，没挂项目看客户） */
+function 跟进记录公海筛(可领: { 项目: Set<string>; 客户: Set<string> }) {
+  return {
+    非公海: { OR: [{ projectNode: { is: { project: { is: { pooledAt: null } } } } }, { AND: [{ projectNode: { is: null } }, { customer: { is: { pool: { is: null } } } }] }] } as Record<string, unknown>,
+    公海: { OR: [{ projectNode: { is: { project: { is: { pooledAt: { not: null } } } } } }, { AND: [{ projectNode: { is: null } }, { customer: { is: { pool: { isNot: null } } } }] }] } as Record<string, unknown>,
+    选键: { customerId: true, projectNode: { select: { projectId: true } } } as Record<string, unknown>,
+    可领有: (r: Record<string, unknown>) => {
+      const pid = (r.projectNode as { projectId?: string } | null)?.projectId;
+      return pid ? 可领.项目.has(pid) : 可领.客户.has(String(r.customerId));
+    },
+  };
+}
+
 export type ToolContext = {
   userId: string;
   userName: string;
@@ -1247,7 +1273,7 @@ export const TOOLS: Tool[] = [
         表 = 项目 / 公海 / 挂在客户下的表 / 挂在项目下的表；其余表不带公海行
       */
       let 排了公海 = false;
-      let 公海筛: { 非公海: Record<string, unknown> | null; 公海: Record<string, unknown>; 选键: Record<string, unknown>; 键: (r: Record<string, unknown>) => string; 可领: Set<string> } | null = null;
+      let 公海筛: { 非公海: Record<string, unknown> | null; 公海: Record<string, unknown>; 选键: Record<string, unknown>; 可领有: (r: Record<string, unknown>) => boolean } | null = null;
       if (企业版()) {
         const 池 = await import("../enterprise/pool-line");
         const 字段们 = 表定义.字段 as Record<string, { 列: string }>;
@@ -1262,12 +1288,14 @@ export const TOOLS: Tool[] = [
               在公海的行先按原条件取候选（只取判线要的键），在内存里用 20 秒线缓存筛掉看不到的，再在内存里计数 / 分组
             */
             const 筛 = 规格.表 === "项目"
-              ? { 非公海: { pooledAt: null }, 公海: { pooledAt: { not: null } }, 选键: { id: true }, 键: (r: Record<string, unknown>) => String(r.id), 可领: 可领.项目 }
+              ? { 非公海: { pooledAt: null }, 公海: { pooledAt: { not: null } }, 选键: { id: true }, 可领有: (r: Record<string, unknown>) => 可领.项目.has(String(r.id)) }
               : 规格.表 === "公海"
-                ? { 非公海: null, 公海: {}, 选键: { customerId: true }, 键: (r: Record<string, unknown>) => String(r.customerId), 可领: 可领.客户 }
+                ? { 非公海: null, 公海: {}, 选键: { customerId: true }, 可领有: (r: Record<string, unknown>) => 可领.客户.has(String(r.customerId)) }
                 : 挂项目表
-                  ? { 非公海: { project: { is: { pooledAt: null } } }, 公海: { project: { is: { pooledAt: { not: null } } } }, 选键: { project: { select: { id: true } } }, 键: (r: Record<string, unknown>) => String((r.project as { id: string } | null)?.id ?? ""), 可领: 可领.项目 }
-                  : { 非公海: { customer: { is: { pool: { is: null } } } }, 公海: { customer: { is: { pool: { isNot: null } } } }, 选键: { customerId: true }, 键: (r: Record<string, unknown>) => String(r.customerId), 可领: 可领.客户 };
+                  ? { 非公海: { project: { is: { pooledAt: null } } }, 公海: { project: { is: { pooledAt: { not: null } } } }, 选键: { project: { select: { id: true } } }, 可领有: (r: Record<string, unknown>) => 可领.项目.has(String((r.project as { id: string } | null)?.id ?? "")) }
+                  : 规格.表 === "跟进记录"
+                  ? 跟进记录公海筛(可领)
+                  : { 非公海: { customer: { is: { pool: { is: null } } } }, 公海: { customer: { is: { pool: { isNot: null } } } }, 选键: { customerId: true }, 可领有: (r: Record<string, unknown>) => 可领.客户.has(String(r.customerId)) };
             公海筛 = 筛;
             排了公海 = true;
           }
@@ -1284,7 +1312,7 @@ export const TOOLS: Tool[] = [
       const 公海候选 = async (额外列: string[]) => {
         const f = 公海筛!;
         const rs = await 表.findMany({ where: { AND: [where, f.公海] }, select: { ...f.选键, ...Object.fromEntries(额外列.map((c) => [c, true])) } });
-        return rs.filter((r) => f.可领.has(f.键(r)));
+        return rs.filter((r) => f.可领有(r));
       };
       const 总数 = 公海筛
         ? (公海筛.非公海 ? await 表.count({ where: { AND: [where, 公海筛.非公海] } }) : 0) + (await 公海候选([])).length
@@ -1295,8 +1323,9 @@ export const TOOLS: Tool[] = [
         带了条件就不说：未归属那张表没按同样的条件筛过，硬加进去反而是错的。
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
+      const 公海话 = "；公海里你看不到的（别的业务线、还没判出业务线、或你还没设业务线）没算进来";
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
-        + (排了公海 ? "；公海里你看不到的（别的业务线、还没判出业务线、或你还没设业务线）没算进来" : "");
+        + (排了公海 ? 公海话 : "");
       const 额外可见 = 未归属 ? { 未归属联系人: 未归属 } : {};
 
       /*
@@ -1337,8 +1366,11 @@ export const TOOLS: Tool[] = [
       const 内部日历列 = Object.values(日历列);
       // 挂在项目下的表顺带给项目名，项目表顺带给客户名（看不到的客户不给名字，同项目详情页 露客户）
       const 挂项目 = 关联们[`${规格.表}.项目` as keyof typeof 关联们]?.列 === "project";
+      const 跟进挂项目 = 企业版() && 规格.表 === "跟进记录";
       const 带 = {
         ...(挂项目 ? { project: { select: { name: true, id: true, pooledAt: true } } } : {}),
+        // E-494 r8：跟进记录挂项目走 projectNode（FollowUpProject），带出所属项目（名字、是否公海），和别的挂项目表同一口径
+        ...(跟进挂项目 ? { projectNode: { select: { project: { select: { name: true, id: true, pooledAt: true } } } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
         // E-494 r3：挂在客户下的表带上客户 id，结果组好后按所属客户是不是只给名字的公海客户收一遍（下面 终结果）
         ...(客户挂表.includes(规格.表) ? { customerId: true } : {}),
@@ -1350,6 +1382,7 @@ export const TOOLS: Tool[] = [
         ? readCalendarSorted(args => 表.findMany(args), where, sel, n as number, 排序列, 日历列[排序列], orderBy![排序列])
         : 表.findMany({ where, orderBy, take: n, select: sel });
       let rows: Record<string, unknown>[];
+      let 没列全: number | null = null;
       if (公海筛) {
         /*
           公海里看不到的行在内存里滤掉；滤完不够 take 条就放大一轮再取。
@@ -1357,23 +1390,18 @@ export const TOOLS: Tool[] = [
         */
         const f = 公海筛;
         const 挂客户 = 规格.表 !== "项目" && 规格.表 !== "公海" && !挂项目;
-        const 轻 = {
-          [主键]: true, ...f.选键,
-          ...(规格.表 === "项目" ? { pooledAt: true } : {}),
-          ...(挂项目 ? { project: { select: { id: true, pooledAt: true } } } : {}),
-          ...(挂客户 ? { customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } : {}),
-          ...(排序列 ? { [排序列]: true } : {}),
-          ...Object.fromEntries(内部日历列.map((k) => [k, true])),
-        };
+        const 轻 = 公海放大轻量列({ 主键, 选键: f.选键, 表: 规格.表, 挂项目, 挂客户, 跟进挂项目, 排序列, 内部日历列 });
         const 留 = (rs: Record<string, unknown>[]) => rs.filter((r) => {
-          const 在公海 = 规格.表 === "项目" ? !!r.pooledAt : 规格.表 === "公海" ? true : 挂项目 ? !!(r.project as { pooledAt?: Date | null } | null)?.pooledAt : !!(r.customer as { pool?: unknown } | null)?.pool;
-          return !在公海 || f.可领.has(f.键(r));
+          const 跟进项目 = 跟进挂项目 ? (r.projectNode as { project?: { pooledAt?: Date | null } | null } | null) : null;
+          const 在公海 = 跟进挂项目 && 跟进项目 ? !!跟进项目.project?.pooledAt : 规格.表 === "项目" ? !!r.pooledAt : 规格.表 === "公海" ? true : 挂项目 ? !!(r.project as { pooledAt?: Date | null } | null)?.pooledAt : !!(r.customer as { pool?: unknown } | null)?.pool;
+          return !在公海 || f.可领有(r);
         });
         let n = take as number;
         for (;;) {
           const 多 = await 取行(n, 轻);
           const 好 = 留(多);
           if (好.length >= (take as number) || 多.length < n || n >= 公海放大上限) {
+            if (好.length < (take as number) && 多.length >= n) { 没列全 = 好.length; }
             const ids = 好.slice(0, take as number).map((r) => r[主键]);
             const 全 = ids.length ? await 表.findMany({ where: { [主键]: { in: ids } }, select }) : [];
             const 序 = new Map(全.map((r) => [r[主键], r]));
@@ -1383,6 +1411,8 @@ export const TOOLS: Tool[] = [
           n = Math.min(n * 8, 公海放大上限);
         }
       } else rows = await 取行(take);
+      // 跟进记录的所属项目从 projectNode 里拿出来，当成和别的挂项目表一样的 project（名字、是否公海）
+      if (跟进挂项目) rows = rows.map(({ projectNode, ...其余 }) => ({ ...其余, project: (projectNode as { project?: unknown } | null)?.project ?? null }));
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
       const 中文 = Object.fromEntries(
         Object.values(表定义.字段 as Record<string, { 列: string; 名: string }>).map((f) => [f.列, f.名]),
@@ -1428,15 +1458,21 @@ export const TOOLS: Tool[] = [
             const 留 = new Set((await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海行.map((r) => ({ id: String(r.id) })), { 判不出也滤: true })).map((r) => r.id));
             return rows.map((r, i) => !r.pooledAt || 留.has(String(r.id)) ? 结果[i] : { 项目: typeof r.name === "string" ? r.name : "（看不到名字）", 说明: 只给名字话 });
           })()
-          : 企业版() && 挂项目 && 规格.表 !== "项目" && rows.some((r) => (r.project as { pooledAt?: Date | null } | null)?.pooledAt)
+          : 企业版() && (挂项目 || 跟进挂项目) && 规格.表 !== "项目" && (rows.some((r) => (r.project as { pooledAt?: Date | null } | null)?.pooledAt) || 跟进挂项目)
             ? await (async () => {
+              // 跟进记录等又挂项目又挂客户的表：挂了项目只看项目，没挂项目才看客户（和判在公海、判可不可领同一口径）
               // E-494 r5：挂在项目下的表（卡点、节点记录、回款、线索验证…）：所属项目是公海项目、又是别线 / 判不出 / 没设线者看的，只给所属项目名（同 列项目 的判法）
               const 公海们 = rows.map((r) => r.project as { id: string; name: string; pooledAt?: Date | null } | null).filter((x): x is { id: string; name: string; pooledAt: Date } => !!x?.pooledAt);
               const [池, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
-              const 留 = new Set((await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海们.map((x) => ({ id: x.id })), { 判不出也滤: true })).map((x) => x.id));
+              const 留 = new Set(公海们.length ? (await 池.滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), 公海们.map((x) => ({ id: x.id })), { 判不出也滤: true })).map((x) => x.id) : []);
+              const 只名字客户 = 跟进挂项目
+                ? await 只给名字的公海客户(ctx, [...new Set(rows.filter((r) => !r.project).map((r) => String(r.customerId ?? "")).filter(Boolean))])
+                : new Set<string>();
+              const 名们 = new Map((只名字客户.size ? await prisma.customer.findMany({ where: { id: { in: [...只名字客户] } }, select: 显名列 }) : []).map((c) => [c.id, 客户显名(c)]));
               return rows.map((r, i) => {
                 const pr = r.project as { id: string; name: string; pooledAt?: Date | null } | null;
-                return !pr?.pooledAt || 留.has(pr.id) ? 结果[i] : { 所属项目: pr.name, 说明: 只给名字话 };
+                if (!pr) return 只名字客户.has(String(r.customerId)) ? { 所属客户: 名们.get(String(r.customerId)) ?? "（看不到名字）", 说明: 只给名字话 } : 结果[i];
+                return !pr.pooledAt || 留.has(pr.id) ? 结果[i] : { 所属项目: pr.name, 说明: 只给名字话 };
               });
             })()
             : 企业版() && 客户挂表.includes(规格.表)
@@ -1448,7 +1484,7 @@ export const TOOLS: Tool[] = [
             })()
             : 结果;
       return {
-        summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
+        summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${没列全 === null ? 补一句 : 补一句.replace(公海话, `${公海话}；按这个排序往后找到 ${公海放大上限} 条还只找到 ${没列全} 条你能看的，再往后的没有继续找（想看更多请加条件缩小范围）`)}`,
         data: { 查询: 话, 总数, 列出: rows.length, 结果: 终结果, ...额外可见 },
       };
     },

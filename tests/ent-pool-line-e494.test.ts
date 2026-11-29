@@ -28,7 +28,7 @@ import { 别线只读话, 公海写入拦 } from "@/lib/enterprise/pool-line-gua
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
 import { 编辑项目, 改项目节点, 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
-import { TOOLS } from "@/lib/agent/tools";
+import { TOOLS, 公海放大轻量列 } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读项目详情, 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -1335,4 +1335,68 @@ describe("E-494 r7（r6 审查必改 1 + 可改）", () => {
       expect(await 仍在公海(无.id)).toBe(true);
     });
   });
+});
+
+describe("E-494 r8（r7 审查可改 3 条 + r6 跟进记录挂项目公海）", () => {
+  const 项目 = (客户id: string, 名: string, o: { 国?: string | null; 池?: boolean } = {}) =>
+    prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: "", creatorId: 内贸销售.id, pooledAt: o.池 === false ? null : new Date(), phase: "线索", addrCountry: o.国 ?? null } });
+  const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
+    以(me, () => TOOLS.find((t) => t.name === 工具)!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [], 页面: "公海" } as never));
+  const 跟 = (客: string, 正文: string, 项?: string) =>
+    prisma.followUp.create({ data: { customerId: 客, ownerId: 外贸销售.id, type: "call", title: "电话", content: 正文, occurredAt: new Date(), ...(项 ? { projectNode: { create: { projectId: 项, node: "潜客培育" } } } : {}) } });
+  const 文 = async (args: Record<string, unknown>, u: 人) => (await 跑("query_records", { 表: "跟进记录", ...args }, u)).data as unknown as { 总数: number; 结果: Record<string, unknown>[] };
+
+  it("跟进记录挂项目：判在公海、判可不可领都按所属项目；没挂项目才看客户（列出 + 计数同口径）", async () => {
+    const 外c = await 公海客户({ 国: "美国" });
+    const 内c = await 公海客户({ 国: "中国", 省: "浙江省" });
+    序号 += 1;
+    const 活 = await prisma.customer.create({ data: { name: `R8活客${序号}`, phone: `010${String(序号).padStart(8, "0")}`, salesOwnerId: 内贸销售.id } });
+    const 外p = await 项目(活.id, "R8外项目", { 国: "美国" }); // 客户不在公海、项目在别线项目公海
+    const 外c2 = await 公海客户({ 国: "美国" });
+    const 外c3 = await 公海客户({ 国: "美国" });
+    const 内p = await 项目(外c2.id, "R8内项目", { 国: "中国" }); // 客户在别线客户公海、项目是本线公海项目
+    const 活p = await 项目(外c3.id, "R8在推项目", { 池: false }); // 客户在别线客户公海、项目不在公海（负责人是我）
+    await prisma.project.update({ where: { id: 活p.id }, data: { ownerId: 内贸销售.id } });
+    await 跟(活.id, "R8正文A别线项目", 外p.id);
+    await 跟(外c2.id, "R8正文B本线项目", 内p.id);
+    await 跟(外c3.id, "R8正文C在推项目", 活p.id);
+    await 跟(外c.id, "R8正文D无项目别线客户");
+    await 跟(内c.id, "R8正文E无项目本线客户");
+    await 跟(活.id, "R8正文F无项目活客户");
+    忘掉公海线缓存();
+    const 条 = { 条件: [{ 字段: "内容", 运算: "包含", 值: "R8正文" }] };
+    const 内 = await 文({ ...条, 取: 20 }, 内贸销售);
+    const 内文 = JSON.stringify(内.结果);
+    expect(内文).not.toContain("R8正文A");
+    expect(内文).not.toContain("R8外项目");
+    for (const k of ["B", "C", "E", "F"]) expect(内文).toContain(`R8正文${k}`);
+    expect(内文).not.toContain("R8正文D");
+    expect(内.总数).toBe(4);
+    expect((await 文({ ...条, 只计数: true }, 内贸销售)).总数).toBe(4);
+    const 管 = JSON.stringify((await 文({ ...条, 取: 20 }, 系统管理员)).结果);
+    for (const k of ["A", "B", "C", "D", "E", "F"]) expect(管).toContain(`R8正文${k}`);
+  }, 60_000);
+
+  it("放大轮的 select 抽成纯函数：只有主键 + 判线键 + 判公海列 + 排序列 + 日历列，没有正文列", () => {
+    const 轻 = 公海放大轻量列({ 主键: "id", 选键: { customerId: true, projectNode: { select: { projectId: true } } }, 表: "跟进记录", 挂项目: false, 挂客户: true, 跟进挂项目: true, 排序列: "occurredAt", 内部日历列: [] });
+    expect(Object.keys(轻).sort()).toEqual(["customer", "customerId", "id", "occurredAt", "projectNode"]);
+    expect(JSON.stringify(轻)).not.toMatch(/content|remark|title|phone/);
+    const 项 = 公海放大轻量列({ 主键: "id", 选键: { id: true }, 表: "项目", 挂项目: false, 挂客户: false, 跟进挂项目: false, 排序列: "name", 内部日历列: [] });
+    expect(Object.keys(项).sort()).toEqual(["id", "name", "pooledAt"]);
+  });
+
+  it("挂项目表（节点记录）列出：别线公海项目的 120 条排前面，本线 25 条在后：放大后凑够 20 条且全是本线", async () => {
+    const 外c = await 公海客户({ 国: "美国" });
+    const 内c = await 公海客户({ 国: "中国", 省: "浙江省" });
+    const 外p = await 项目(外c.id, "R8外节点项目", { 国: "美国" });
+    const 内p = await 项目(内c.id, "R8内节点项目", { 国: "中国" });
+    const 行 = (p: string, 前缀: string, 数: number) => Array.from({ length: 数 }, (_, i) => ({ projectId: p, userId: 内贸销售.id, kind: "pool-release", reason: `R8${前缀}${String(i).padStart(3, "0")}`, toPhase: "线索", toNode: "潜客培育" }));
+    await prisma.projectNodeLog.createMany({ data: [...行(外p.id, "A", 120), ...行(内p.id, "B", 25)] });
+    忘掉公海线缓存();
+    const 参 = { 表: "节点记录", 条件: [{ 字段: "原因", 运算: "包含", 值: "R8" }], 排序: { 字段: "原因", 降序: false }, 取: 20 };
+    const r = (await 跑("query_records", 参, 内贸销售)).data as unknown as { 总数: number; 结果: Record<string, unknown>[] };
+    expect(r.结果).toHaveLength(20);
+    expect(r.结果.every((x) => String(x["原因"]).startsWith("R8B"))).toBe(true);
+    expect(r.总数).toBe(25);
+  }, 60_000);
 });
