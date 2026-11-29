@@ -4,6 +4,7 @@ import { Table, Tag, Alert } from "antd";
 import { UserCell } from "@/components/ui";
 import { dayjs } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
+import AuditProfileUndo from "./AuditProfileUndo";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
 
@@ -58,6 +59,8 @@ const ENTITY_LABEL: Record<string, string> = {
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };
+const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r.detail.includes('"画像"');
+
 /** 明细是入库时序列化的 JSON，格式化给人看；万一存了非法内容也不能让页面崩 */
 function safeJson(raw: string | null): string {
   if (!raw) return "";
@@ -100,6 +103,8 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   // 明细是 JSON，平时折起来，要追细节时再展开
                   rowExpandable: (r) => !!r.detail,
                   expandedRowRender: (r) => (
+                    <>
+                    {是补画像(r) && <AuditProfileUndo id={r.id} />}
                     <pre
                       style={{
                         margin: 0,
@@ -111,6 +116,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                     >
                       {safeJson(r.detail)}
                     </pre>
+                    </>
                   ),
                 }}
                 // 时间两行、动作和对象并一格（10-27）：设置弹窗里不用左右拖，内容那列多留宽度

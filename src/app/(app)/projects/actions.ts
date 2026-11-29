@@ -5,7 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 忽略动作 } from "@/lib/project/profile-suggest";
-import { 取恢复回执, type 恢复回执 } from "@/lib/project/profile-receipts";
+import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像记录 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -882,6 +882,17 @@ export async function 取恢复回执Action(projectId: string): Promise<恢复�
     return await 取恢复回执(me, id);
   } catch {
     return [];
+  }
+}
+
+/** 操作记录里一条 AI 补画像：只有确认写入的本人拿得到每一项的去向（拿到才给撤销 / 逐项退回入口），别人只看记录。撤销本身走 undoProposal，同一个函数 */
+export async function 取补画像撤销态Action(审计号: string): Promise<补画像记录 | null> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return null;
+    return await 取撤销态(me, String(审计号 ?? ""));
+  } catch {
+    return null;
   }
 }
 

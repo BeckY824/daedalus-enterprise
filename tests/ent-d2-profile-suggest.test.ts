@@ -40,7 +40,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
-const { 取恢复回执 } = await import("@/lib/project/profile-receipts");
+const { 取恢复回执, 取撤销态, 取最近一次补画像 } = await import("@/lib/project/profile-receipts");
+const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;
@@ -312,6 +313,30 @@ describe("取建议、确认落库（真库）", () => {
         await 确认([条({})]);
         await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
         expect(await 取恢复回执(乙, 项目id)).toEqual([]);
+      });
+
+      it("操作记录入口：只有确认写入的本人拿到撤销态，别人拿不到；撤销走同一个撤回函数并留 ai_undo", async () => {
+        const r = await 凭据();
+        const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+        expect(await 取撤销态(丙, 审)).toBeNull();
+        mocks.当前人 = 丙;
+        expect(await 取补画像撤销态Action(审)).toBeNull();
+        mocks.当前人 = 乙;
+        const 态 = await 取补画像撤销态Action(审);
+        expect(态).toMatchObject({ 号: (r.撤销 as { 号: string }).号, 项目: 项目id, 可撤: true, 项态: {} });
+        expect(await 撤回画像卡({ id: 丙.id, name: "丙", role: "SALES" }, r.撤销 as never, ["budgetLevel"])).toMatchObject({ ok: false });
+        expect((await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"])).ok).toBe(true);
+        expect((await 取补画像撤销态Action(审))!.项态).toEqual({ budgetLevel: "已退" });
+        expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(1);
+      });
+
+      it("项目画像入口：最近一次补的任何人都读得到记录（谁、哪几项），撤完仍能看到各项已退", async () => {
+        const r = await 凭据();
+        const 最 = await 取最近一次补画像(项目id);
+        expect(最).toMatchObject({ 谁: 乙.id, 可撤: true });
+        expect(最!.画像项.map((x) => x.键)).toEqual(["budgetLevel", "priceSense"]);
+        await 撤回画像卡(我(), r.撤销 as never);
+        expect((await 取最近一次补画像(项目id))!.项态).toEqual({ budgetLevel: "已退", priceSense: "已退" });
       });
 
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {
