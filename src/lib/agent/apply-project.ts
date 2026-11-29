@@ -196,7 +196,7 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: Array.isArray(v) ? v : v ? [v] : [] }));
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 留痕: { 画像: { 号, 写入 } },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 留痕: { 画像: { 号, 项目: p.targetId, 写入 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
         ...(推进 ? { 推进: `${推进}（这次补画像不能从卡上撤销）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（这次补画像不能从卡上撤销）` } : {}),
       };
@@ -224,19 +224,25 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
     where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: me.id, detail: { contains: `"号":${JSON.stringify(号)}` } },
     select: { detail: true },
   });
+  let 留项目 = "";
   let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
   try {
-    const d = JSON.parse(留?.detail ?? "null") as { 画像?: { 写入?: typeof 写入 } } | null;
+    const d = JSON.parse(留?.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入 } } | null;
     写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
+    留项目 = String(d?.画像?.项目 ?? "");
   } catch { /* 读不出就当没有 */ }
   if (!留 || !写入.length) return { ok: false, error: "找不到那次写入的记录，没法撤销" };
+  if (留项目 !== projectId) return { ok: false, error: "这张卡的撤销凭据和项目对不上，没撤" };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
   const 现 = 读现值(行 as unknown as Record<string, unknown>);
   const patch: Record<string, string | string[] | null> = {};
-  for (const w of 写入) {
-    const 项 = 项目画像项.find((x) => x.键 === w.键);
-    if (!项 || !Array.isArray(w.旧) || !Array.isArray(w.新)) return { ok: false, error: "那次写入的记录不完整，没法撤销" };
+  const 项们 = 写入.map((w) => ({ w, 项: 项目画像项.find((x) => x.键 === w.键) }));
+  if (项们.some(({ w, 项 }) => !项 || !Array.isArray(w.旧) || !Array.isArray(w.新))) return { ok: false, error: "那次写入的记录不完整，没法撤销" };
+  const 全是旧值 = 项们.every(({ w, 项 }) => 同值(现[项!.键], w.旧));
+  if (全是旧值 && !项们.every(({ w, 项 }) => 同值(现[项!.键], w.新))) return { ok: false, error: "已经撤过了" };
+  for (const { w, 项: 项o } of 项们) {
+    const 项 = 项o!;
     if (!同值(现[项.键], w.新)) return { ok: false, error: "确认之后又改过，没撤（撤回去会盖掉后来那次改动）" };
     patch[项.键] = 项.多选 ? w.旧 : w.旧[0] ?? null;
   }

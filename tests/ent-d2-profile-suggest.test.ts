@@ -252,6 +252,24 @@ describe("取建议、确认落库（真库）", () => {
       expect(r.推进).toContain("不能从卡上撤销");
     });
 
+    it("X 卡的号配 Y 项目撤不了：以留痕里的项目为准，Y 不动", async () => {
+      const r = await 确认([条({})]);
+      if (!r.ok) throw new Error("确认没成");
+      const 客 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } });
+      const y = await prisma.project.create({ data: { name: "Y项目", customerId: 客.customerId, ownerId: 乙.id, creatorId: 乙.id, budgetLevel: "预算充足" } });
+      const u = await 撤回画像卡(我(), { ...(r.撤销 as object), projectId: y.id } as never);
+      expect(u).toMatchObject({ ok: false, error: expect.stringContaining("对不上") });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: y.id } })).budgetLevel).toBe("预算充足");
+      expect((await 读()).budgetLevel).toBe("预算充足");
+    });
+
+    it("重复撤：第二次报已经撤过了", async () => {
+      const r = await 确认([条({})]);
+      if (!r.ok) throw new Error("确认没成");
+      expect((await 撤回画像卡(我(), r.撤销 as never)).ok).toBe(true);
+      expect(await 撤回画像卡(我(), r.撤销 as never)).toMatchObject({ ok: false, error: "已经撤过了" });
+    });
+
     it("凭据不可信：别人的号 / 瞎填的号撤不了", async () => {
       const r = await 确认([条({})]);
       if (!r.ok) throw new Error("确认没成");
