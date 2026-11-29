@@ -23,6 +23,7 @@ import { 客户名下在推项目进公海, 客户进公海清负责人 } from "
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
 import { 回收原因前缀 } from "@/lib/project/timeout";
@@ -123,15 +124,10 @@ function 刷新(ids: string[]) {
   revalidatePath("/dashboard");
 }
 
-/**
- * 企业版统一公海（P7，迁移 080）：每位客户累计主动退回几次。放进公海 +1、撤销放进 −1（不到 0），
- * 超时回收、离职交接、撤销领取放回去的都不算。走裸 SQL：只是个计数，不该顶掉 updatedAt（「最近更新」排序）
- */
+/** 企业版统一公海（P7，迁移 080）：退回计数，分段裸 SQL 见 lib/enterprise/pool-returns.ts */
 async function 记退回(ids: string[], 加: 1 | -1) {
   if (!企业版() || !ids.length) return;
-  await prisma.$executeRaw(加 === 1
-    ? Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" IN (${Prisma.join(ids)})`
-    : Prisma.sql`UPDATE "Customer" SET "poolReturns" = MAX(0, "poolReturns" - 1) WHERE "id" IN (${Prisma.join(ids)})`);
+  await 记退回计数(ids, 加);
 }
 
 /** 企业版统一公海（P7，迁移 079）：这几位里标了无效的（还在公海里的）。标了无效的不能领、不能分 */
