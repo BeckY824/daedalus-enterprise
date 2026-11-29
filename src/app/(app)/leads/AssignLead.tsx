@@ -336,7 +336,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
         {框里写了 && 转走?.说法 && <一起转说明 说法={转走.说法} />}
         {带待办勾出 && (
           <Form.Item name="带待办" valuePropName="checked" style={{ marginBottom: 0 }}>
-            <Checkbox>原负责人没做完的待办一起转给新负责人</Checkbox>
+            <Checkbox>原负责人没做完的待办、跟进计划一起转给新负责人</Checkbox>
           </Form.Item>
         )}
       </Form>

@@ -44,7 +44,7 @@ async function 打开(市场转客户: boolean): Promise<{ page: Page; errors: s
   await page.locator('[data-testid="assign-line-readonly"]', { hasText: "内贸" }).waitFor();
   return { page, errors };
 }
-const 勾的话 = "原负责人没做完的待办一起转给新负责人";
+const 勾的话 = "原负责人没做完的待办、跟进计划一起转给新负责人";
 
 it("市场首次分给销售：不摆勾", async () => {
   const { page, errors } = await 打开(true);

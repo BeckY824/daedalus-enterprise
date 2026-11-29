@@ -653,7 +653,7 @@ export default function ProjectDetail({
   /** 转让项目（10-30，原名「转给…」；U-项目-07 起点了确认就转、不再等 6 秒撤销）：弹窗开着、选了谁 */
   const [转给框, set转给框] = useState(false);
   const [转给谁, set转给谁] = useState<string | null>(null);
-  /** 企业版 C-06：原负责人没做完的待办一起转给接手人（默认勾，可以手动关掉；pool-rules.ts）。不是企业版不摆这个勾、不传 */
+  /** 企业版 C-06：原负责人没做完的待办、跟进计划一起转给接手人（默认勾，可以手动关掉；pool-rules.ts）。不是企业版不摆这个勾、不传 */
   const 带待办勾出 = p.企业版 && 公海规则.换负责人带待办;
   const [转给带待办, set转给带待办] = useState<boolean>(公海规则.带待办默认勾);
   /** 异常框 / 没成框 / 放回框 / 转让框（同一时刻只开一个）没做成的原因：写在框里、框不关（g.save，不弹顶部提示）；换框、关框就清 */
@@ -2308,7 +2308,7 @@ export default function ProjectDetail({
         />
         {带待办勾出 && (
           <Checkbox style={{ marginBottom: 8 }} checked={转给带待办} onChange={(e) => set转给带待办(e.target.checked)}>
-            原负责人没做完的待办一起转给新负责人
+            原负责人没做完的待办、跟进计划一起转给新负责人
           </Checkbox>
         )}
         <div style={{ color: "var(--text-muted)" }}>

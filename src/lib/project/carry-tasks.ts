@@ -50,11 +50,11 @@ export async function 换负责人待办(
  * 超时未跟进自动转就不起算了——所以 改项目 那时改记 手动转让痕（下面），不靠这一句
  */
 export const 待办痕头 = "原负责人没做完的待办";
-/** 写进换人那行留痕的一句（带了 / 关了几条）；不碰待办返回 null */
+/** 写进换人那行留痕的一句（待办加计划带了 / 关了几条）；不碰待办返回 null */
 export function 待办痕(带: boolean | undefined, 几条: number | null): string | null {
   if (几条 === null || 带 === undefined) return null;
-  if (带) return `${待办痕头}带过来 ${几条} 条`;
-  return 几条 ? `${待办痕头}没带，关掉 ${几条} 条` : `${待办痕头}没带`;
+  if (带) return `${待办痕头}、跟进计划带过来 ${几条} 条`;
+  return 几条 ? `${待办痕头}、跟进计划没带，关掉 ${几条} 条` : `${待办痕头}、跟进计划没带`;
 }
 
 /**
@@ -102,15 +102,15 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
     for (const x of 计划们) {
       await tx.followPlan.update({ where: { id: x.id }, data: { done: false, doneAt: null, ownerId: 新, subject: x.subject.slice(0, -进公海关待办尾.length) } });
     }
-    return 们.length;
+    return 们.length + 计划们.length;
   });
 }
 
 /**
- * 转让：原负责人在这个项目上没做完的待办。认法同 进公海关待办（待办挂客户、不挂项目）：
+ * 转让：原负责人在这个项目上没做完的待办和跟进计划。认法同 进公海关待办（待办挂客户、不挂项目）：
  * 客户不归他（或在公海里）、他在这位客户下也没有别的项目 → 他在这位客户上没做完的都算；
  * 不然（客户还归他、或他还管着这位客户别的项目）只算标题里点了这个项目名的（「项目名」）。
- * 带：改给新负责人，别的不动；不带：标成已完成、标题接 转让关待办尾。返回几条
+ * 带：改给新负责人，别的不动；不带：标成已完成、标题接 转让关待办尾。返回待办加计划一共几条
  */
 async function 转让带待办(
   tx: Prisma.TransactionClient,
@@ -126,10 +126,20 @@ async function 转让带待办(
       where: { customerId: p.customerId, ownerId: 原, done: false, NOT: { title: { endsWith: 撞号提醒尾 } }, ...(全算 ? {} : { title: { contains: `「${p.name}」` } }) },
       select: { id: true, title: true },
     });
-    if (!们.length) return 0;
+    // 跟进计划和待办同一件事（11-29 客户 E-544：转让、交接、退公海三种做法同口径）：范围同待办，
+    // 点名项目的另认挂了这个项目的（售后回访 afterSaleProjectId、培育计划 projectId）；勾 = 改给新负责人，不勾 = 同刻关掉、subject 接同一句尾
+    const 计划们 = await tx.followPlan.findMany({
+      where: {
+        customerId: p.customerId, ownerId: 原, done: false,
+        ...(全算 ? {} : { OR: [{ subject: { contains: `「${p.name}」` } }, { projectId: p.id }, { afterSaleProjectId: p.id }] }),
+      },
+      select: { id: true, subject: true },
+    });
+    if (!们.length && !计划们.length) return 0;
     if (带) {
-      await tx.task.updateMany({ where: { id: { in: 们.map((t) => t.id) } }, data: { ownerId: 新 } });
-      return 们.length;
+      if (们.length) await tx.task.updateMany({ where: { id: { in: 们.map((t) => t.id) } }, data: { ownerId: 新 } });
+      if (计划们.length) await tx.followPlan.updateMany({ where: { id: { in: 计划们.map((x) => x.id) } }, data: { ownerId: 新 } });
+      return 们.length + 计划们.length;
     }
     for (const t of 们) {
       await tx.task.update({
@@ -137,6 +147,12 @@ async function 转让带待办(
         data: { done: true, doneAt: at, ...(t.title.endsWith(转让关待办尾) ? {} : { title: `${t.title}${转让关待办尾}` }) },
       });
     }
-    return 们.length;
+    for (const x of 计划们) {
+      await tx.followPlan.update({
+        where: { id: x.id },
+        data: { done: true, doneAt: at, ...(x.subject.endsWith(转让关待办尾) ? {} : { subject: `${x.subject}${转让关待办尾}` }) },
+      });
+    }
+    return 们.length + 计划们.length;
   });
 }
