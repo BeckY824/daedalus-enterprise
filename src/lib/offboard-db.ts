@@ -113,6 +113,7 @@ export async function 停用分拣(db: 读库, id: string, 方式: 停用方式,
   const 给接手人 = (rows: { id: string; customerId: string | null }[]) => rows.filter((r) => !r.customerId || !去公海的.has(r.customerId)).map((r) => r.id);
 
   // 企业版：他自己的 + 同事待分配的 + 已停用同事进行中的（P-转-18）
+  // 分段后每段参数约 500 + 已停用同事人数（停用同事过约 490 人才会超 999）
   const 停用 = 企业 && 转走的客户.size ? await 停用的同事(db, [id]) : [];
   const 跟客户走的项目 = 转走的客户.size
     ? await 分段查([...转走的客户], (段) => db.project.findMany({

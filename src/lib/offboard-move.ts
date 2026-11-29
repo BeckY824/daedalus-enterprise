@@ -94,8 +94,9 @@ export async function 离职放进公海(tx: Prisma.TransactionClient, 分: 停�
     // 企业版进公海清空负责人（pool-owner.ts），离职的人记在 pool-release 的 from 上 = 历史负责人。
     // 他没做完的待办不在这里关：离职交接里待办归接手人（停用分拣 待办）
     for (const 段 of 分段(们)) await tx.projectNodeLog.createMany({ data: 段.map((p) => 转让痕(p, 操作人, p.ownerId, null, "pool-release", 停用项目进公海理由)) });
+    const 项目进公海时刻 = new Date();
     for (const 段 of 分段(分.进公海项目)) {
-      await tx.project.updateMany({ where: { id: { in: 段 } }, data: { pooledAt: new Date(), nextStepAt: null, nextStepText: null, awaitAssignAt: null, ...(进公海清负责人() ? 换负责人(公海无负责人) : {}) } });
+      await tx.project.updateMany({ where: { id: { in: 段 } }, data: { pooledAt: 项目进公海时刻, nextStepAt: null, nextStepText: null, awaitAssignAt: null, ...(进公海清负责人() ? 换负责人(公海无负责人) : {}) } });
       await 进公海清组员(tx, 段, 操作人);
       await 进公海清验证(tx, 段, 操作人);
       await 进公海关主题(tx, 段, 操作人);

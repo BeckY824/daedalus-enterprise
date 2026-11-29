@@ -21,6 +21,9 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职放进公海 } from "@/lib/offboard-move";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 规则 } from "@/lib/enterprise/rules-table";
 
 const N = 1100;
 let 甲: string;
@@ -67,6 +70,24 @@ describe("名下过千：停用 + 离职交接全部交给", () => {
     expect(await prisma.followPlan.count({ where: { ownerId: 丙 } })).toBe(N);
     expect(客户ids.length).toBe(N);
   }, 120000);
+
+  it("三态开 + 线索分配开：1100 客户 + 1100 线索 + 1100 项目走交接全部（当下归零 + 记交接分配 两条路径）", async () => {
+    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting(规则.线索分配.key, true);
+    invalidateSettingsCache();
+    const { 项目ids } = await 造一千一(乙);
+    await prisma.lead.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: `l-${i}`, name: `线索${i}`, phone: `137${String(i).padStart(8, "0")}`, ownerId: 乙 })) });
+    expect(await deactivateUser(乙, "")).toEqual({ ok: true });
+    const r = await 交接全部(乙, 丙);
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { salesOwnerId: 丙 } })).toBe(N);
+    expect(await prisma.customer.count({ where: { salesOwnerId: 乙 } })).toBe(0);
+    expect(await prisma.lead.count({ where: { ownerId: 丙 } })).toBe(N);
+    expect(await prisma.lead.count({ where: { ownerId: 乙 } })).toBe(0);
+    expect(await prisma.project.count({ where: { ownerId: 丙, id: { in: 项目ids } } })).toBe(N);
+    expect(await prisma.project.count({ where: { ownerId: 乙 } })).toBe(0);
+    expect(await prisma.entLeadAssign.count({ where: { toUserId: 丙 } })).toBe(N);
+  }, 180000);
 
   it("停用分拣 + 离职放进公海（底层；企业版入口现拒这种方式）：1100 客户进客户公海 + 1100 项目进线索公海", async () => {
     await 造一千一(乙);
