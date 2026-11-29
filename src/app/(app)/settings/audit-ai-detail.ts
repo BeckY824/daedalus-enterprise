@@ -9,7 +9,22 @@ const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) =
 const 文 = (v: unknown): string => { const a = Array.isArray(v) ? v.map(String).filter(Boolean) : v == null || v === "" ? [] : [String(v)]; return a.join("、") || "—"; };
 const 时刻 = (iso: unknown, 缺: string): string => { const d = typeof iso === "string" ? dayjs(iso) : null; return d?.isValid() ? d.format("YYYY-MM-DD HH:mm") : 缺; };
 
-export function AI明细行们(r: { action: string; at: string; userName: string; detail: string | null }): string[] | null {
+/**
+ * 补画像那条记录底部「状态」行按此刻实际可撤态写（11-29，3706 实操：转走 / 带推进 / 失权时仍写「可撤销 / 逐项退回」自相矛盾）。
+ * 只认展开时取到的撤销态（AuditProfileUndo）：还没取到 / 取不到就用 AI明细行们 里按明细写的老句。原因在上面的「下一步」灰字里，这里只给结论
+ */
+export type 实际撤销态 = { 可撤: boolean; 只读?: boolean; 画像项: { 键: string }[]; 项态: Record<string, string> };
+export function 状态句(t: 实际撤销态): string {
+  const 都退了 = t.画像项.length > 0 && t.画像项.every((x) => t.项态[x.键] === "已退");
+  if (都退了) return "已确认写入，已全部退回";
+  if (!t.可撤) return `已确认写入，${推进说}`;
+  if (t.只读) return "已确认写入，不能撤（项目此刻已不在原写入人名下或管不了，原因见上）";
+  if (t.画像项.length > 0 && t.画像项.every((x) => !!t.项态[x.键])) return "已确认写入，不能撤（每一项写入后都已退回或改过，原因见上）";
+  return "已确认写入，可撤销 / 逐项退回";
+}
+const 推进说 = "这次写入已自动推进了节点，整次不能撤";
+
+export function AI明细行们(r: { action: string; at: string; userName: string; detail: string | null }, 状态?: string): string[] | null {
   if ((r.action !== "ai_apply" && r.action !== "ai_undo") || !r.detail) return null;
   let d: Record<string, unknown> | null = null;
   try { d = JSON.parse(r.detail) as Record<string, unknown> | null; } catch { return null; }
@@ -21,7 +36,7 @@ export function AI明细行们(r: { action: string; at: string; userName: string
       `写入人：${r.userName || "—"}　时间：${时刻(r.at, "—")}`,
       ...(d["对象"] ? [`项目：${String(d["对象"])}`] : []),
       ...画.写入.map((w) => `${项名(String(w.键 ?? ""))}：${文(w.旧)} → ${文(w.新)}`),
-      `状态：已确认写入，${画.可撤 === false ? "这次写入已自动推进了节点，整次不能撤" : "可撤销 / 逐项退回"}`,
+      `状态：${状态 ?? `已确认写入，${画.可撤 === false ? 推进说 : "可撤销 / 逐项退回"}`}`,
     ];
   }
   const 项们 = d["项们"];

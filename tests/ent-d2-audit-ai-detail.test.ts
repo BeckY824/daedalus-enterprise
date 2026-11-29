@@ -28,3 +28,19 @@ it("认不得的明细返回 null（照旧显示原始内容）", () => {
   expect(AI明细行们({ action: "ai_apply", at: "", userName: "", detail: "坏" })).toBeNull();
   expect(AI明细行们({ action: "update", at: "", userName: "", detail: "{}" })).toBeNull();
 });
+
+import { 状态句 } from "@/app/(app)/settings/audit-ai-detail";
+it("状态行按实际可撤态写：转走 / 失权 / 带推进 / 全退 / 全改过不再写「可撤销」，可撤时照旧", () => {
+  const 项 = [{ 键: "a" }, { 键: "b" }];
+  const 基 = { 可撤: true, 只读: false, 画像项: 项, 项态: {} as Record<string, string> };
+  expect(状态句(基)).toBe("已确认写入，可撤销 / 逐项退回");
+  expect(状态句({ ...基, 项态: { a: "改过" } })).toBe("已确认写入，可撤销 / 逐项退回");
+  expect(状态句({ ...基, 只读: true })).toMatch(/^已确认写入，不能撤（.*原因见上）$/);
+  expect(状态句({ ...基, 项态: { a: "改过", b: "回原值" } })).toMatch(/不能撤.*原因见上/);
+  expect(状态句({ ...基, 可撤: false })).toContain("整次不能撤");
+  expect(状态句({ ...基, 项态: { a: "已退", b: "已退" } })).toBe("已确认写入，已全部退回");
+  for (const t of [{ ...基, 只读: true }, { ...基, 可撤: false }]) expect(状态句(t)).not.toContain("可撤销");
+  // 传入实际态时替换明细里的老句
+  const 行 = AI明细行们({ action: "ai_apply", at: "2026-11-29T10:00:00.000Z", userName: "乙", detail: JSON.stringify({ 画像: { 号, 项目: "p1", 写入: [{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }] } }) }, 状态句({ ...基, 只读: true }))!;
+  expect(行[行.length - 1]).toMatch(/^状态：已确认写入，不能撤/);
+});

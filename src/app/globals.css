@@ -2594,6 +2594,8 @@ button.ais-hd-b { cursor: pointer; }
 .prof-undo > .prop-done-item-h { flex-basis: auto; align-self: stretch; }
 .prop-done-item-h { flex-basis: 100%; min-width: 0; color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all, .prop-done-acts > .cli-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; } .prop-done-acts > .cli-link { justify-content: center; } .prop-done-item-b, .prof-undo-all { justify-content: flex-end; } }
+/* 下一步灰字里的「项目看板」「项目画像」行内链接：手机上可点区扩到 ≥44 高，行高和视觉不变（伪元素扩区，11-29，3706 实操 390 宽 16–36） */
+@media (max-width: 767px) { .prop-done-item-h > .cli-link { position: relative; } .prop-done-item-h > .cli-link::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }

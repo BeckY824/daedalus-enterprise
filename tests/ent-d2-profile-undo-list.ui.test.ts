@@ -162,3 +162,12 @@ it("看者打不开项目（指引.可看 = false）：「项目画像」留纯�
     expect(await 行.locator("a").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+import fs from "node:fs";
+it("手机（≤767）下一步灰字里的行内链接扩大命中区到 ≥44（伪元素扩区，不改行高）", () => {
+  const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+  const m = css.match(/@media \(max-width: 767px\) \{ \.prop-done-item-h > \.cli-link \{[^}]*\} \.prop-done-item-h > \.cli-link::after \{([^}]*)\} \}/);
+  expect(m).not.toBeNull();
+  expect(m![1]).toMatch(/height: 44px/);
+  expect(m![1]).not.toMatch(/!important/);
+});

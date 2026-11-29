@@ -16,6 +16,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 改项目画像 } from "@/lib/project/profile";
+import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
 
@@ -658,6 +659,19 @@ describe("取建议、确认落库（真库）", () => {
           expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).not.toContain("改成了");
         });
 
+        it("6 项目画像卡路径（取项目补画像记录们，销售本人视角）：改过项带「<人> <时间> 改过」", async () => {
+          await 凭据();
+          await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+          await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
+          const 卡 = (await 以谁的身份(乙.id, () => 取项目补画像记录们(项目id, 我())))[0];
+          expect(卡.项态.budgetLevel).toBe("改过");
+          expect(卡.指引.改过.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请在项目画像里直接改这一项$/);
+          // 根因（3706 实操）：限定层对非管理员只给自己的操作日志行，别人改的留痕要包 看全部 才读得到（这里的测试库没开组织规则、限定层不生效，钉源码）
+          const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/profile-receipts.ts"), "utf8");
+          expect(源).toMatch(/取改动们 = async \(\) => 改动们 \?\?= await 看全部\(\(\) => prisma\.auditLog\.findMany\(/);
+          expect(源).toMatch(/能看 \? await 谁改的/);
+        });
+
         it("a 仍是负责人、只是角色变了没有编辑权：不说「已转给自己」，说找系统管理员", async () => {
           const r = await 凭据();
           await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
@@ -681,7 +695,7 @@ describe("取建议、确认落库（真库）", () => {
 
         it("d 编辑留痕只在真有「改过」项时才查（prisma 是代理拦不到调用，这里钉源码：懒取、不在入口无条件查）", async () => {
           const 源 = fs.readFileSync(path.resolve(__dirname, "..", "src/lib/project/profile-receipts.ts"), "utf8");
-          expect(源).toMatch(/const 取改动们 = async \(\) => 改动们 \?\?= await prisma\.auditLog\.findMany/);
+          expect(源).toMatch(/const 取改动们 = async \(\) => 改动们 \?\?= await 看全部\(\(\) => prisma\.auditLog\.findMany/);
           expect(源).not.toMatch(/const 改动们 = await prisma\.auditLog\.findMany/);
           // 没有改过项：照样出记录和项态，指引里没有改过
           await 凭据();

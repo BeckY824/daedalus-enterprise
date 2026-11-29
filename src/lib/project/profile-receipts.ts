@@ -5,6 +5,7 @@
  * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，没经撤回被改回旧值 = 回原值，写入后被人改成别的 = 改过，其余仍可退。
  */
 import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
 import { 能管项目 } from "./db";
@@ -101,10 +102,12 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   const 能看 = 能管 || (!!看 && 能看项目(看, 带已加入(项目), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
   // 编辑留痕只在真有「改过」项时才查（先把各行各项的去向算完，见下）
   let 改动们: { at: Date; userName: string | null; summary: string }[] | null = null;
-  const 取改动们 = async () => 改动们 ??= await prisma.auditLog.findMany({
+  // 操作日志对非管理员只给自己的行（限定层 AuditLog = userId 本人）：别人改的留痕不包 看全部 就读不到，销售本人在项目画像卡上看不到「<人> <时间> 改过」（11-29，3706 实操）。
+  // 只在 能看 时才走到这里（谁改的 前有 能看 守着），看不到项目的人不会拿到人和时间
+  const 取改动们 = async () => 改动们 ??= await 看全部(() => prisma.auditLog.findMany({
     where: { action: "update", entity: "Project", entityId: projectId, summary: { contains: "：改了" } },
     orderBy: { at: "desc" }, take: 200, select: { at: true, userName: true, summary: true },
-  });
+  }));
   const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set<string>() }; } });
   const 谁改的 = async (键: string, 之后: Date, 本行: string): Promise<{ 谁?: string; 时?: string }> => {
     const 名 = 项名(键);

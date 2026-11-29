@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { Table, Tag, Alert } from "antd";
 import { UserCell } from "@/components/ui";
 import { dayjs } from "@/lib/utils";
@@ -83,6 +84,9 @@ const ACTION_COLOR: Record<string, string> = {
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
 export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; 导出?: boolean }) {
   const b = useBusiness();
+  /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
+  const [撤态, set撤态] = useState<Record<string, string>>({});
+  const 报状态 = useCallback((id: string, 句: string) => set撤态((c) => (c[id] === 句 ? c : { ...c, [id]: 句 })), []);
   return (
     <>
               <Alert
@@ -105,7 +109,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   rowExpandable: (r) => !!r.detail,
                   expandedRowRender: (r) => (
                     <>
-                    {是补画像(r) && <AuditProfileUndo id={r.id} />}
+                    {是补画像(r) && <AuditProfileUndo id={r.id} 报状态={报状态} />}
                     <pre
                       style={{
                         margin: 0,
@@ -115,7 +119,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                         color: "var(--ink-soft)",
                       }}
                     >
-                      {AI明细行们(r)?.join("\n") ?? safeJson(r.detail)}
+                      {AI明细行们(r, 撤态[r.id])?.join("\n") ?? safeJson(r.detail)}
                     </pre>
                     </>
                   ),
