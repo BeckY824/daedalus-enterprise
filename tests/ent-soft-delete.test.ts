@@ -414,6 +414,37 @@ describe("查重捞回（客户 11-05：「可以捞回且只有查重触发时�
     expect(await prisma.auditLog.count({ where: { action: "restore" } })).toBe(0);
   });
 
+  it("一个号撞上两位删了的客户：两位都恢复成功，审计 2 条", async () => {
+    const 王五 = (await prisma.customer.create({ data: { name: "王五", phone: "", salesOwnerId: 销售 } })).id;
+    await prisma.contactMethod.create({ data: { customerId: 王五, kind: "phone", value: "13800000001", numberKey: "13800000001" } });
+    await deleteCustomers([张三, 王五]);
+    当(销售);
+    const r = await 从回收站捞回("手机号", "13800000001");
+    expect(r).toMatchObject({ ok: true, 提示: "已从回收站捞回 2 位客户（连同联系人、项目、跟进）" });
+    expect(await 回收站里("customer", 张三)).toBe(false);
+    expect(await 回收站里("customer", 王五)).toBe(false);
+    expect(await prisma.auditLog.count({ where: { action: "restore" } })).toBe(2);
+  });
+
+  it("恢复后续抛错：仍返回成功，两位都已恢复，审计不漏", async () => {
+    const 王五 = (await prisma.customer.create({ data: { name: "王五", phone: "", salesOwnerId: 销售 } })).id;
+    await prisma.contactMethod.create({ data: { customerId: 王五, kind: "phone", value: "13800000001", numberKey: "13800000001" } });
+    await deleteCustomers([张三, 王五]);
+    当(销售);
+    const 三态 = await import("@/lib/enterprise/tri-state-db");
+    const 抛 = vi.spyOn(三态, "存沟通后重算三态").mockRejectedValue(new Error("后续炸了"));
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = await 从回收站捞回("手机号", "13800000001");
+      expect(r).toMatchObject({ ok: true });
+      expect(抛).toHaveBeenCalled();
+      expect(警).toHaveBeenCalled();
+    } finally { 抛.mockRestore(); 警.mockRestore(); }
+    expect(await 回收站里("customer", 张三)).toBe(false);
+    expect(await 回收站里("customer", 王五)).toBe(false);
+    expect(await prisma.auditLog.count({ where: { action: "restore" } })).toBe(2);
+  });
+
   it("没设业务角色、只读管理员捞不了；号码不在回收站里不捞任何东西；格式不对当场说", async () => {
     await deleteCustomers([张三]);
     const 没角色 = (await prisma.user.create({ data: { email: "nobody", name: "没角色", title: "", role: "SALES", password: "x" } })).id;

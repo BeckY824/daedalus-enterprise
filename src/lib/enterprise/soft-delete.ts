@@ -230,11 +230,12 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
     class 整批失败 extends Error {}
     let 失败原因 = "";
     const 要办: { t: "Customer" | "Contact"; id: string; 名: string; 连带: number }[] = [];
+    await 客户状态自动();  // 事务外先把开关缓存载好：事务里再读会在读通道关时等写连接到超时
     try {
       await prisma.$transaction(async (tx) => {
         const ids = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
         if (!ids.length) { 失败原因 = 没了.error; throw new 整批失败(); }
-        const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列 }));
+        const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列, orderBy: { id: "asc" } }));
         const 恢复这位 = async (t: "Customer" | "Contact", id: string, 名: string) => {
           const r = await 只恢复(t, id, 操作人, tx);
           if (!r.ok) { 失败原因 = `第 ${要办.length + 1} 位（${名 || (t === "Customer" ? "客户" : "联系人")}）：${r.error}，整批没恢复`; throw new 整批失败(); }
@@ -253,11 +254,16 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
       throw e;
     }
     忘掉企业版范围();
-    // 整批提交了，再逐条办后续（负责人去向、潜客培育、三态）：这些不会让恢复失败
+    // 整批提交了，再逐条办后续（负责人去向、潜客培育、三态）：出错不影响已恢复，只记警告、照样算回来
     const 回来的: 捞回的[] = [];
     for (const x of 要办) {
-      const r = await 恢复后续(x.t, x.id, { ok: true as const, 连带: x.连带, customerId: x.t === "Customer" ? x.id : null }, 操作人);
-      回来的.push(x.t === "Customer" && r.ok ? { ...x, 停用负责人: r.停用负责人 } : x);
+      try {
+        const r = await 恢复后续(x.t, x.id, { ok: true as const, 连带: x.连带, customerId: x.t === "Customer" ? x.id : null }, 操作人);
+        回来的.push(x.t === "Customer" && r.ok ? { ...x, 停用负责人: r.停用负责人 } : x);
+      } catch (e) {
+        console.warn("查重捞回：恢复后续出错（已恢复，不回滚）", x.t, x.id, e);
+        回来的.push(x);
+      }
     }
     return { ok: true as const, 回来的 };
   });
