@@ -122,12 +122,12 @@ export async function 记随转超上限(
   if (!随转 || 持有 <= 上限) return null;
   const 超 = Math.min(持有 - 上限, 随转);
   const 谁 = await tx.user.findUnique({ where: { id: 接手人 }, select: { name: true } });
-  const 客户行 = await 看全部(() => tx.customer.findUnique({ where: { id: 客户 }, select: { name: true } }));
   const 人 = await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } });
   await tx.auditLog.create({
     data: {
       userId: 操作人, userName: 人?.name ?? "", action: "over-cap", entity: 超上限标记, entityId: 接手人,
-      summary: `${谁?.name ?? "这位成员"}因转入客户「${客户行?.name ?? ""}」的 ${随转} 个项目，持有 ${持有} 个，超持有上限（${上限} 个）${超} 个`,
+      // 不写客户名：悬停给全组织候选人看，跨部门销管不能借它看到别部门客户名（客户在 detail.customerId）
+      summary: `${谁?.name ?? "这位成员"}这次转入 ${随转} 个项目，多超 ${超} 个（转入后持有 ${持有} / 上限 ${上限}）`,
       detail: JSON.stringify({ customerId: 客户, 超, 持有, 上限, 随转 }),
     },
   });

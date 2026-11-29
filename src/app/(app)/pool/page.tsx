@@ -73,7 +73,7 @@ export default async function PoolPage({
   const 候选持有 = 能分配 && users.length && 规则.公海.持有上限开 ? await 各人持有数(prisma, users.map((u) => u.id)) : {};
   // 超上限标记（M-公海-18，客户 11-29）：市场转客户随客户走的项目让他超了上限，转让照常成、记一条标记；现在还超着的人，选人框写「超 n」，悬停看最近一次因哪次转入
   const 超的人 = users.filter((u) => { const 限 = 持有上限of(规则, u.id); return 限 !== null && (候选持有[u.id] ?? 0) > 限; }).map((u) => u.id);
-  const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, select: { entityId: true, summary: true, at: true } }) : [];
+  const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, distinct: ["entityId"], select: { entityId: true, summary: true, at: true } }) : [];
   const 最近标记 = new Map<string, string>();
   for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${dayjs(r.at).format("MM-DD HH:mm")} ${r.summary}`);
   const 候选信息 = Object.fromEntries(users.map((u) => {

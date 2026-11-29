@@ -105,7 +105,10 @@ describe("市场转客户：随客户走的项目算持有、超了不拦只标�
     expect(标).toHaveLength(1);
     expect(标[0]).toMatchObject({ userId: 市场.id, action: "over-cap" });
     expect(JSON.parse(标[0].detail!)).toMatchObject({ customerId: c, 超: 2, 持有: 4, 上限: 2, 随转: 3 });
-    expect(标[0].summary).toContain("超持有上限");
+    // 悬停原样显示 summary：不含客户名（跨部门销管看得到全组织候选人），只写这次多超几个和转入后持有 / 上限
+    const 客户名 = (await prisma.customer.findUniqueOrThrow({ where: { id: c } })).name;
+    expect(标[0].summary).not.toContain(客户名);
+    expect(标[0].summary).toBe(`${甲.name}这次转入 3 个项目，多超 2 个（转入后持有 4 / 上限 2）`);
   });
 
   it("没超不标：上限 5、甲手上 1、带 3 个 → 持有 4，没有标记", async () => {
