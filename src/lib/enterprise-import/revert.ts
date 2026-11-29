@@ -390,6 +390,9 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity") {
       if (现值.customerId) 项目碰过.add(String(现值.customerId));
       if ("customerId" in 原 && 原.customerId) 项目碰过.add(String(原.customerId));
+      // 「改项目」把已有项目改进订单时记的「补底价」提醒：改回之后项目已不在订单阶段就一并删（仍在订单的留着）
+      const 项 = await tx.project.findUnique({ where: { id: row.targetId }, select: { phase: true } });
+      if (项 && 项.phase !== "订单") await tx.entNotice.deleteMany({ where: { dedupeKey: 补底价键(row.targetId) } });
     }
   }
   if (ref) await 退对照(tx, ref, 原对照);
