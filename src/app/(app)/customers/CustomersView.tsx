@@ -449,7 +449,8 @@ export default function CustomersView({
     // 底部撤销条（PR5a showUndo）：事情已经做了，撤销 = 反着做一遍；撤销被挡时条上写原因
     showUndo({
       话: 文案,
-      毫秒: 6000,
+      // 批量转让一次转几百上千位，6 秒偏短：转 ≥100 位停 10 秒，<100 位仍 6 秒（悬停暂停照旧）
+      毫秒: 整批退回 && 原值.length >= 100 ? 10000 : 6000,
       撤销: async () => {
         if (整批退回) {
           const r = await 整批退回();

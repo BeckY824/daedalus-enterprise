@@ -170,3 +170,23 @@ it("跨页全选：没有跨页（总数 = 本页）不出条；服务端拒（�
     expect(拒.errors).toEqual([]);
   } finally { await 拒.page.close(); }
 });
+
+it("转让后撤销条时长：99 位 6 秒、100 位 10 秒", async () => {
+  for (const [位数, 毫秒] of [[99, 6000], [100, 10000]] as const) {
+    const ids = Array.from({ length: 位数 }, (_, i) => "x" + i);
+    const { page, errors } = await 开(1280, { 总: 60, 词: "甲" }, { __全回: { ok: true, ids, 只读: 0 } });
+    try {
+      await 勾(page, ["c1", "c2", "c3"]);
+      await 条(page).getByRole("button", { name: /^选择全部/ }).click();
+      await page.locator(".list-sel").getByRole("button", { name: /转让给同事$/ }).click();
+      const 框 = page.getByRole("dialog");
+      await 框.getByRole("combobox", { name: "转给谁" }).click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+      await 框.getByRole("button", { name: "转给小张" }).click();
+      const 撤销条 = page.locator(".undo-bar");
+      await 撤销条.waitFor();
+      expect(await 撤销条.locator(".undo-ring").evaluate((el) => (el as unknown as HTMLElement).style.getPropertyValue("--undo-ms"))).toBe(`${毫秒}ms`);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
