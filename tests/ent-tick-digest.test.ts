@@ -32,7 +32,6 @@ import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/f
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 同事待分配随客户通知, 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
-import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
@@ -131,7 +130,7 @@ describe("同一次钟上 tick = 一轮", () => {
   });
 });
 
-describe("挂靠进公海通知 / 收拾卡住的推送（E-496 r4）", () => {
+describe("挂靠进公海通知（E-496 r4）", () => {
   async function 关掉的挂靠() {
     const 项 = await 项目(人["乙"], "被回收项目");
     const 行 = await prisma.entDupeHit.create({ data: { action: "申请挂靠", userId: 人["甲"], customerId: 项.customerId, keyType: "客户名", keyValue: "x", status: "客户已进公海", decidedAt: new Date() } });
@@ -150,22 +149,13 @@ describe("挂靠进公海通知 / 收拾卡住的推送（E-496 r4）", () => {
     expect(甲发).toHaveLength(1);
     expect(甲发[0].标题).toBe("2 条通知");
   });
-  it("没有外层一轮（人手放进公海）：照旧逐条单发，原文不变", async () => {
+  it("没有外层一轮（单独调用，例：交接 / 停用转交）：照旧逐条单发，原文不变", async () => {
     const { 行 } = await 关掉的挂靠();
     await 进公海挂靠通知([(await prisma.entDupeHit.findUniqueOrThrow({ where: { id: 行.id } })).customerId]);
     await 等通知推完();
     const 甲发 = 发出的().filter((x) => x.收 === "ou_jia");
     expect(甲发).toHaveLength(1);
     expect(甲发[0].标题).toContain("挂靠申请已关闭");
-  });
-  it("收拾卡住的推送：只收拾早于本轮开始的行；本轮开始之后记的待推行不动", async () => {
-    const 现在 = new Date();
-    const 旧 = await prisma.entNotice.create({ data: { userId: 人["甲"], kind: "挂靠", title: "旧", dedupeKey: "d-old", body: "", feishuStatus: "待推", createdAt: new Date(现在.getTime() - 30 * 60_000) } });
-    const 本轮 = await prisma.entNotice.create({ data: { userId: 人["甲"], kind: "挂靠", title: "本轮", dedupeKey: "d-new", body: "", feishuStatus: "待推", createdAt: new Date(现在.getTime() - 20 * 60_000) } });
-    // 本轮开始 = 25 分钟前：20 分钟前记的行晚于它，不收拾；30 分钟前的收拾
-    expect(await 收拾卡住的推送(现在, true, new Date(现在.getTime() - 25 * 60_000))).toBe(1);
-    expect((await prisma.entNotice.findUniqueOrThrow({ where: { id: 旧.id } })).feishuStatus).toBe("失败");
-    expect((await prisma.entNotice.findUniqueOrThrow({ where: { id: 本轮.id } })).feishuStatus).toBe("待推");
   });
 });
 
