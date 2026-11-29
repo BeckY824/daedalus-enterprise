@@ -2,7 +2,7 @@
  * 项目详情的中栏名单（ProjectRoster）在手机宽度打不开（小修 11-25）：
  *   原因：AppShell 手机那套只给客户详情、首页挂中栏槽位，项目详情页头那颗「显示项目列表」把抽屉开关置成开，
  *         可名单根本没挂上，点了什么都不出。修：手机上 /projects/<id> 也挂（关着是一只抽屉，不占地方）
- *   390：点页头那颗 → 左抽屉出名单，行在屏内、页面不横滚；点一行关抽屉；手机上打开不抢焦点（不弹键盘）
+ *   390：点页头那颗 → 底部抽屉（D2·M2-c K8，同客户名单）出名单，行在屏内、页面不横滚；点一行关抽屉；手机上打开不抢焦点（不弹键盘）
  *   768 / 1024 / 1280：照旧点开抽屉（1366 及以下项目名单默认收进抽屉，lib/roster.ts 项目名单门槛）
  * 真浏览器 + 真 antd + 真 globals.css + 真 AppShell / ProjectRoster / PaneToggle；页面换成只摆页头那颗按钮的假项目页
  */
@@ -58,27 +58,56 @@ async function 开(宽: number): Promise<{ page: Page; errors: string[] }> {
 }
 
 describe("项目详情：手机上也能打开中栏项目名单", () => {
-  it("390：点页头「显示项目列表」→ 左抽屉出名单，行在屏内、不横滚、不抢焦点；点一行关上", async () => {
+  it("390：点页头「显示项目列表」→ 底部抽屉出名单（.pane-sheet、高 min(85dvh,720)、把手 + ×），行在屏内、不横滚、不抢焦点；点一行关上", async () => {
     const { page, errors } = await 开(390);
     try {
       await page.getByRole("button", { name: "显示项目列表" }).click();
-      const 抽屉 = page.locator(".pane-drawer .ant-drawer-content-wrapper");
+      const 抽屉 = page.locator(".pane-drawer.pane-sheet .ant-drawer-content-wrapper");
       await 抽屉.waitFor({ state: "visible" });
       await page.waitForTimeout(450);
       const 行 = 抽屉.locator(".roster-row");
       expect(await 行.count()).toBeGreaterThan(0);
+      expect(await 抽屉.locator(".sheet-grab").count()).toBe(1);
       const 量 = await page.evaluate(() => {
         const w = document.querySelector(".pane-drawer .ant-drawer-content-wrapper")!.getBoundingClientRect();
         const r = document.querySelector(".pane-drawer .roster-row")!.getBoundingClientRect();
+        const x = document.querySelector(".pane-drawer .sheet-x")!.getBoundingClientRect();
         const a = document.activeElement;
-        return { 页: document.documentElement.scrollWidth <= window.innerWidth, 抽屉在屏内: w.left >= 0 && w.right <= window.innerWidth, 行在抽屉里: r.right <= w.right + 1, 搜索框没抢焦点: !(a instanceof HTMLInputElement) };
+        return { 页: document.documentElement.scrollWidth <= window.innerWidth, 抽屉在屏内: w.left >= 0 && w.right <= window.innerWidth, 贴底: Math.abs(w.bottom - window.innerHeight) <= 1, 高: Math.round(w.height) === Math.round(Math.min(window.innerHeight * 0.85, 720)), 行在抽屉里: r.right <= w.right + 1, 叉44: Math.round(x.width) >= 44 && Math.round(x.height) >= 44, 搜索框没抢焦点: !(a instanceof HTMLInputElement) };
       });
-      expect(量).toEqual({ 页: true, 抽屉在屏内: true, 行在抽屉里: true, 搜索框没抢焦点: true });
+      expect(量).toEqual({ 页: true, 抽屉在屏内: true, 贴底: true, 高: true, 行在抽屉里: true, 叉44: true, 搜索框没抢焦点: true });
       const 去 = await 行.nth(1).getAttribute("href");
       expect(去).toMatch(/^\/projects\/pj\d+$/);
       await 行.nth(1).click();
       await 抽屉.waitFor({ state: "hidden" });
       expect(await page.evaluate(() => Reflect.get(window, "__route"))).toBe(去);
+      expect(errors).toEqual([]);
+    } finally { await page.context().close(); }
+  });
+
+  it("390：点 × 关；把手往下拉 >60px 松手关，拉不到 60px 不关；点遮罩关", async () => {
+    const { page, errors } = await 开(390);
+    try {
+      const 抽屉 = page.locator(".pane-drawer.pane-sheet .ant-drawer-content-wrapper");
+      const 开抽屉 = async () => { await page.getByRole("button", { name: "显示项目列表" }).click(); await 抽屉.waitFor({ state: "visible" }); await page.waitForTimeout(450); };
+      const 拉 = (dy: number) => page.evaluate((d) => {
+        const el = document.querySelector(".sheet-top")!;
+        const t = (y: number) => new Touch({ identifier: 1, target: el, clientX: 100, clientY: y });
+        el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [t(100)], changedTouches: [t(100)] }));
+        el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [t(100 + d)] }));
+      }, dy);
+      await 开抽屉();
+      await page.locator(".pane-drawer .sheet-x").click();
+      await 抽屉.waitFor({ state: "hidden" });
+      await 开抽屉();
+      await 拉(40);
+      await page.waitForTimeout(500);
+      expect(await 抽屉.isVisible()).toBe(true);
+      await 拉(80);
+      await 抽屉.waitFor({ state: "hidden" });
+      await 开抽屉();
+      await page.mouse.click(195, 20);
+      await 抽屉.waitFor({ state: "hidden" });
       expect(errors).toEqual([]);
     } finally { await page.context().close(); }
   });
@@ -90,6 +119,7 @@ describe("项目详情：手机上也能打开中栏项目名单", () => {
         await page.getByRole("button", { name: "显示项目列表" }).click();
         const 抽屉 = page.locator(".pane-drawer .ant-drawer-content-wrapper");
         await 抽屉.waitFor({ state: "visible" });
+        expect(await page.locator(".pane-sheet").count(), String(w)).toBe(0);
         expect(await 抽屉.locator(".roster-row").count(), String(w)).toBeGreaterThan(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), String(w)).toBe(true);
         expect(errors).toEqual([]);

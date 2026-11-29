@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
-import { SearchOutlined, TableOutlined } from "@ant-design/icons";
+import { CloseOutlined, SearchOutlined, TableOutlined } from "@ant-design/icons";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 项目名单分组, 未填写组 } from "@/lib/roster-groups";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
@@ -81,6 +81,9 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
   );
   // 手机（≤767）上打开不抢焦点：一聚焦键盘弹起来，半张名单被盖住（同客户名单 CustomerRoster）
   const 手机 = useNarrow("(max-width: 767px)");
+  /* 设计语言 D2 · M2-c（K8）：手机上名单从底部弹出（底部抽屉），顶上把手、右上 ×，往下一拉就关（同客户名单） */
+  const 底部抽屉 = 抽屉里 && 手机;
+  const 拉 = useRef<number | null>(null);
   useEffect(() => {
     if (抽屉开着 && !手机) setTimeout(() => 搜索框.current?.focus(), 80);
   }, [抽屉开着, 手机]);
@@ -129,18 +132,44 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
     );
   };
 
+  const 页头 = (
+    <div className="pane-h">
+      <span className="pane-t">
+        项目
+        <span className="pane-n">{data.rows.length}</span>
+      </span>
+      <Link href="/projects" className="pane-ib" aria-label="项目表格" title="表格视图">
+        <TableOutlined />
+      </Link>
+      {底部抽屉 ? (
+        <button type="button" className="pane-ib sheet-x" aria-label="关闭项目列表" onClick={关名单}>
+          <CloseOutlined />
+        </button>
+      ) : (
+        <PaneToggle 栏="roster" 位置="中栏" 名={叫} />
+      )}
+    </div>
+  );
   const 内容 = (
     <>
-      <div className="pane-h">
-        <span className="pane-t">
-          项目
-          <span className="pane-n">{data.rows.length}</span>
-        </span>
-        <Link href="/projects" className="pane-ib" aria-label="项目表格" title="表格视图">
-          <TableOutlined />
-        </Link>
-        <PaneToggle 栏="roster" 位置="中栏" 名={叫} />
-      </div>
+      {底部抽屉 ? (
+        /* 把手 + 页头这一截往下拉 60px 以上松手就关（名单本身照常上下滑，不抢它的手势） */
+        <div
+          className="sheet-top"
+          onTouchStart={(e) => (拉.current = e.touches[0]?.clientY ?? null)}
+          onTouchEnd={(e) => {
+            const 起 = 拉.current;
+            拉.current = null;
+            const 落 = e.changedTouches[0]?.clientY;
+            if (起 != null && 落 != null && 落 - 起 > 60) 关名单();
+          }}
+        >
+          <div className="sheet-grab" aria-hidden="true" />
+          {页头}
+        </div>
+      ) : (
+        页头
+      )}
       <div className="roster-tabs" role="tablist" aria-label={叫}>
         {(["全部", "本周"] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={页签 === t} className={`roster-tab${页签 === t ? " on" : ""}`} onClick={() => set页签(t)}>
@@ -198,6 +227,21 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
       </div>
     </>
   );
+
+  if (底部抽屉) {
+    return (
+      <Drawer
+        placement="bottom"
+        open={抽屉开着}
+        onClose={关名单}
+        closable={false}
+        styles={{ wrapper: { height: "min(85dvh, 720px)" }, body: { padding: 0, display: "flex", flexDirection: "column" } }}
+        rootClassName="pane-drawer pane-sheet"
+      >
+        {内容}
+      </Drawer>
+    );
+  }
 
   if (抽屉里) {
     return (
