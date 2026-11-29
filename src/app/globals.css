@@ -2231,6 +2231,7 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
   .member-table .ant-btn.row-act.ant-btn-loading:not(.ant-btn-icon-only) > :not(.ant-btn-icon) { visibility: hidden; }
 }
 /* 设置 · 操作日志：日期 / 时分秒两行，动作标签下面写对象 */
+.audit-who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audit-at, .audit-act { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: nowrap; }
 .ant-table-thead > tr > th { font-size: var(--fs-note); font-weight: 500; letter-spacing: 0.01em; }
 /* 表格密度。幻灯片里一行 70px、一屏 4 行；这张表是拿来扫的，一屏得有 15 行以上。
@@ -5191,7 +5192,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .pd-cm-row { display: flex; column-gap: 8px; align-items: baseline; margin-bottom: 8px; min-width: 0; flex-wrap: nowrap; }
 .pd-cm-k { color: var(--text-muted); flex: 0 0 68px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
 .pd-cm-row > :not(.pd-cm-k) { min-width: 0; }
-.pd-cm-row > .pd-cm-warn { color: var(--warning-text); background: var(--warning-bg); border: 1px solid var(--warning-line); border-radius: var(--r-ctl); padding: 0 6px; font-weight: 500; }
+.pd-cm-hint { margin: 0 0 8px; }
 /* 项目底价（输入框 + 保存）：放得下（≥ 160）就摆在值那一列，右栏 1280 只有 140 宽放不下就整组落到下一行占满卡宽，不把数字挤截 */
 .pd-cm-row:has(> .ant-space-compact) { flex-wrap: wrap; row-gap: 4px; }
 .pd-cm-row > .ant-space-compact { flex: 1 1 160px; }

@@ -10,6 +10,7 @@
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
 import { randomUUID } from "node:crypto";
+import { 金额 as 金额格式 } from "@/lib/currency";
 import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 查完再写 } from "../check-then-write";
@@ -314,15 +315,15 @@ export async function 节点变了的提成(
       where: { projectId, fixedAt: { not: null } },
       data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
     });
-    const 金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
+    const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
     const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true } });
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
     await tx.auditLog.create({
       data: {
         userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
         action: "clear-commission", entity: "Project", entityId: projectId,
-        summary: `项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」，清掉 ${清的.length} 条已固定的实际提成，合计 ${金额}`,
-        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 金额 }),
+        summary: `项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」，清掉 ${清的.length} 条已固定的实际提成，合计 ${金额格式(合计金额, p?.currency)}`,
+        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 合计金额 }),
       },
     });
   }

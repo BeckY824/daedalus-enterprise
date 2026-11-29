@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
-import { Button, Card, Input, InputNumber, Modal, Space, Tag } from "antd";
+import { Alert, Button, Card, Input, InputNumber, Modal, Space, Tag } from "antd";
 import { 金额 } from "@/lib/currency";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 两位, 低于底价, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
@@ -52,6 +52,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : "项目底价由项目负责人填"}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
       </div>
+      {/* 已赢单没填底价：单独一条提示，挂在项目底价那行下面，不压在「实际提成」的值上（11-29 E-540） */}
+      {t.待补底价 && !t.实际 && <Alert className="pd-cm-hint" type="warning" showIcon title="已赢单，还没填底价，请补上" />}
       <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
@@ -64,7 +66,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
               : `（赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定）`}</span></span>
           : t.待补底价
-            ? <span className="pd-cm-warn">已赢单，还没填底价，请补上</span>
+            ? <span style={淡}>—</span>
             : <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
