@@ -16,6 +16,7 @@ import { 团队索引, 缓存关着, 索引版本, 记改过, 推送开始, 推�
 import { 包的编号 } from "../sync/crypto";
 import { 合并范围, 推送可写, 挂在已删的上, 算范围, 范围可读, 范围字段, 范围字段之, 行键, type 范围元数据, type 范围索引, type 范围行表, type 读限 } from "../sync/scope-policy";
 import { 查重单次上限, 查重一问上限, 查重哈希格式, type 查重条目, type 查重命中 } from "../sync/dedupe";
+import { 分片 } from "../sql-chunk";
 
 /** denied：403 时被拒的包在本次 packets 里的下标（整批已回滚）；新客户端据此只把这几条转冲突、其余原样重推 */
 /** gone：denied 里挂在已删客户 / 商机下面的那几包（2026-10-19），手机据此说清「客户已被删」，不是「不归你了」 */
@@ -151,8 +152,7 @@ async function 收范围推送事务(accountId: string, teamId: string, device: 
     const 表: 范围行表 = { get: k => { if (!读过.has(k)) 缺.add(k); return rows.get(k); } };
     const 补 = async () => {
       const keys = [...缺]; 缺.clear();
-      for (let i = 0; i < keys.length; i += 400) {
-        const part = keys.slice(i, i + 400);
+      for (const part of 分片(keys, 400)) {
         for (const r of await tx.syncScopedRecord.findMany({ where: { teamId, key: { in: part } } })) rows.set(r.key, JSON.parse(r.metadata) as 范围索引);
         for (const k of part) 读过.add(k);
       }

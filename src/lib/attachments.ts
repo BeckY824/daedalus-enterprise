@@ -19,6 +19,7 @@ import type { PrismaClient } from "@/generated/prisma";
 import { 是附件编号, type 附件, type 归属 } from "./attachment-rules";
 import { 看已删 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
+import { 分段查 } from "./sql-chunk";
 
 /**
  * 附件放哪：桌面端 = 数据目录（每个账号一个，和 crm.db 放一起，自动备份跟着走）；
@@ -215,14 +216,12 @@ export async function 客户附件个数(db: PrismaClient, customerIds: string[]
  */
 export async function 沟通附件们(db: PrismaClient, followUpIds: string[], 目录 = 附件目录()): Promise<Map<string, 附件[]>> {
   const 结果 = new Map<string, 附件[]>();
-  for (let i = 0; i < followUpIds.length; i += 500) {
-    const 行们 = await db.attachment.findMany({ where: { followUpId: { in: followUpIds.slice(i, i + 500) } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true } });
-    for (const r of 行们) {
-      if (!r.followUpId) continue;
-      const 们 = 结果.get(r.followUpId) ?? [];
-      们.push(给界面(r, 目录));
-      结果.set(r.followUpId, 们);
-    }
+  const 行们 = await 分段查(followUpIds, (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true } }));
+  for (const r of 行们) {
+    if (!r.followUpId) continue;
+    const 们 = 结果.get(r.followUpId) ?? [];
+    们.push(给界面(r, 目录));
+    结果.set(r.followUpId, 们);
   }
   return 结果;
 }

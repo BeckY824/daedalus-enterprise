@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 看全部 } from "@/lib/team-scope";
 import { 同事项目几个话 } from "@/lib/carry-over";
+import { 分段查 } from "@/lib/sql-chunk";
 
 type 客户 = { id: string; salesOwnerId: string };
 
@@ -24,12 +25,10 @@ async function 同事在推项目(db: Pick<Prisma.TransactionClient, "project">,
   const 主 = new Map(们.map((c) => [c.id, c.salesOwnerId]));
   const 有 = new Map<string, 同事项目[]>();
   const ids = [...主.keys()];
-  for (let i = 0; i < ids.length; i += 500) {
-    const 项目 = await 看全部(() =>
-      db.project.findMany({ where: { customerId: { in: ids.slice(i, i + 500) }, ...在推项目条件 }, select: { customerId: true, ownerId: true } }),
-    );
-    for (const p of 项目) if (p.ownerId && p.ownerId !== 主.get(p.customerId)) 有.set(p.customerId, [...(有.get(p.customerId) ?? []), p]);
-  }
+  const 项目 = await 分段查(ids, (段) =>
+    看全部(() => db.project.findMany({ where: { customerId: { in: 段 }, ...在推项目条件 }, select: { customerId: true, ownerId: true } })),
+  );
+  for (const p of 项目) if (p.ownerId && p.ownerId !== 主.get(p.customerId)) 有.set(p.customerId, [...(有.get(p.customerId) ?? []), p]);
   return 有;
 }
 

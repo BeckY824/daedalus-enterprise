@@ -7,6 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
@@ -51,18 +52,16 @@ export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient
 export async function 客户验证中不能放公海(db: Pick<Prisma.TransactionClient, "entLeadVerify">, customerIds: string[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!企业版() || !customerIds.length) return 出;
-  for (let i = 0; i < customerIds.length; i += 500) {
-    const 行 = await 看全部(() => db.entLeadVerify.findMany({
-      where: { pending: { not: null }, project: { customerId: { in: customerIds.slice(i, i + 500) }, pooledAt: null, deletedAt: null } },
-      select: { pending: true, project: { select: { name: true, customerId: true } } },
-    }));
-    for (const v of 行) {
-      if (出.has(v.project.customerId) || !v.pending) continue;
-      const 等复核 = (等复核的 as readonly string[]).includes(v.pending);
-      出.set(v.project.customerId, 等复核
-        ? `这位客户有线索「${v.project.name}」在等${v.pending}，${v.pending === "市场复核" ? "复核" : "终判"}完再放公海`
-        : `这位客户有线索「${v.project.name}」复核有结果了（等${v.pending}），先在项目详情「线索验证」里处理完再放公海`);
-    }
+  const 行 = await 分段查(customerIds, (段) => 看全部(() => db.entLeadVerify.findMany({
+    where: { pending: { not: null }, project: { customerId: { in: 段 }, pooledAt: null, deletedAt: null } },
+    select: { pending: true, project: { select: { name: true, customerId: true } } },
+  })));
+  for (const v of 行) {
+    if (出.has(v.project.customerId) || !v.pending) continue;
+    const 等复核 = (等复核的 as readonly string[]).includes(v.pending);
+    出.set(v.project.customerId, 等复核
+      ? `这位客户有线索「${v.project.name}」在等${v.pending}，${v.pending === "市场复核" ? "复核" : "终判"}完再放公海`
+      : `这位客户有线索「${v.project.name}」复核有结果了（等${v.pending}），先在项目详情「线索验证」里处理完再放公海`);
   }
   return 出;
 }

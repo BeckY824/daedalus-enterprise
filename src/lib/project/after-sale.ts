@@ -22,6 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 请求内记住 } from "@/lib/request-memo";
 import { 同名们 } from "./stage-dict";
+import { 分段查 } from "@/lib/sql-chunk";
 
 export { 后售培育名, 显示节点名 } from "./stage-dict";
 
@@ -102,13 +103,11 @@ async function 查交付结清客户们(ids: string[], db: 读库): Promise<Map<
     return 表;
   }
   await 看全部(async () => {
-    for (let i = 0; i < ids.length; i += 一批) {
-      const 行们 = await db.project.findMany({
-        where: { customerId: { in: ids.slice(i, i + 一批) }, ...交付结清的项目 },
-        select: { customerId: true, closedAt: true },
-      });
-      for (const r of 行们) 记最早(表, r.customerId, r.closedAt);
-    }
+    const 行们 = await 分段查(ids, (段) => db.project.findMany({
+      where: { customerId: { in: 段 }, ...交付结清的项目 },
+      select: { customerId: true, closedAt: true },
+    }), { 每段: 一批 });
+    for (const r of 行们) 记最早(表, r.customerId, r.closedAt);
   });
   return 表;
 }
