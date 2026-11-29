@@ -80,7 +80,7 @@ export default async function PoolPage({
     const 部门 = 权限org?.成员.get(u.id)?.deptId;
     const 限 = 持有上限of(规则, u.id);
     const 部 = 部门 ? 权限org?.部门.get(部门) : undefined;
-    return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，超持有上限 ${限} 个` } : undefined }];
+    return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，上限 ${限} 个` } : undefined }];
   }));
   // 项目行直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白；公海里的项目照样过原负责人回避）
   const 链 = await 项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])));
