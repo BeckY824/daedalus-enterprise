@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
+import { dayjs } from "@/lib/utils";
+import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复, 能领公海 } from "@/lib/enterprise/permissions";
@@ -69,11 +71,16 @@ export default async function PoolPage({
   const 上限 = 持有上限of(规则, me.id);
   // 分配选人框（P-界面-43）：每位候选按部门分组、写当前持有 / 上限，满了置灰。持有同 持有数 的口径；上限没开 / 不限的不写（只读查询）
   const 候选持有 = 能分配 && users.length && 规则.公海.持有上限开 ? await 各人持有数(prisma, users.map((u) => u.id)) : {};
+  // 超上限标记（M-公海-18，客户 11-29）：市场转客户随客户走的项目让他超了上限，转让照常成、记一条标记；现在还超着的人，选人框写「超 n」，悬停看最近一次因哪次转入
+  const 超的人 = users.filter((u) => { const 限 = 持有上限of(规则, u.id); return 限 !== null && (候选持有[u.id] ?? 0) > 限; }).map((u) => u.id);
+  const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, select: { entityId: true, summary: true, at: true } }) : [];
+  const 最近标记 = new Map<string, string>();
+  for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${dayjs(r.at).format("MM-DD HH:mm")} ${r.summary}`);
   const 候选信息 = Object.fromEntries(users.map((u) => {
     const 部门 = 权限org?.成员.get(u.id)?.deptId;
     const 限 = 持有上限of(规则, u.id);
     const 部 = 部门 ? 权限org?.部门.get(部门) : undefined;
-    return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限 }];
+    return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，超持有上限 ${限} 个` } : undefined }];
   }));
   // 项目行直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白；公海里的项目照样过原负责人回避）
   const 链 = await 项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])));

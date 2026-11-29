@@ -10,6 +10,9 @@ import { 补客户分配, 还补的客户分配 } from "./customer-assign-way";
 import { 客户分配序号, 分配方式叫法 } from "./dict";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project/system-created";
+import { 算持有的项目 } from "@/lib/project/db";
+import { 持有上限of, 规整组织规则 } from "@/lib/project/org-rules";
+import { 字典of } from "@/lib/project/stage-dict";
 
 /**
  * 市场首次分给销售 = 转客户（X-18）。分配线索、自动分配、客户页新建项目、新客户向导、首页 AI 录入（走向导）都走这一份：
@@ -95,6 +98,42 @@ export async function 公海项目市场转(
   return { 原: 客户.salesOwnerId, 另进: await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db) };
 }
 
+
+/** 超上限标记的留痕类型（AuditLog.entity，entityId = 接手销售）：销售管理在公海分配选人框里看到「超 n」，悬停看因哪次转入 */
+export const 超上限标记 = "持有上限超出";
+
+/**
+ * 市场转客户随客户走的项目算进接手销售的持有数（M-公海-18，客户 11-29：项目到了销售手里就是他自己的，不占名额等于给上限开暗门），
+ * 但不拦这一步转让：转完数一遍，随客户走进手的算持有的项目让他超了上限，照样转成，只记一条「超上限」标记（谁、何时、超几个、因哪次转入）。
+ * 在事务里读规则（事务占着唯一连接，不能走 getSetting）；没开上限 / 不限 / 没超 / 这次没有算持有的项目进手 = 不记
+ */
+export async function 记随转超上限(
+  tx: Prisma.TransactionClient, 接手人: string, 客户: string, 操作人: string, 项目们: string[],
+): Promise<{ 超: number; 持有: number; 上限: number } | null> {
+  if (!企业版() || !项目们.length) return null;
+  const 存 = await 看全部(() => tx.setting.findUnique({ where: { key: "orgRules" } }));
+  let 原: unknown = null;
+  try { 原 = 存 ? JSON.parse(存.value) : null; } catch { 原 = null; }
+  const 上限 = 持有上限of(规整组织规则(原 as never, 字典of(true)), 接手人);
+  if (上限 === null) return null;
+  const 持有条件 = { pooledAt: null, awaitAssignAt: null, ...算持有的项目 };
+  const 持有 = await 看全部(() => tx.project.count({ where: { ownerId: 接手人, ...持有条件 } }));
+  const 随转 = await 看全部(() => tx.project.count({ where: { id: { in: 项目们 }, ownerId: 接手人, ...持有条件 } }));
+  if (!随转 || 持有 <= 上限) return null;
+  const 超 = Math.min(持有 - 上限, 随转);
+  const 谁 = await tx.user.findUnique({ where: { id: 接手人 }, select: { name: true } });
+  const 客户行 = await 看全部(() => tx.customer.findUnique({ where: { id: 客户 }, select: { name: true } }));
+  const 人 = await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } });
+  await tx.auditLog.create({
+    data: {
+      userId: 操作人, userName: 人?.name ?? "", action: "over-cap", entity: 超上限标记, entityId: 接手人,
+      summary: `${谁?.name ?? "这位成员"}因转入客户「${客户行?.name ?? ""}」的 ${随转} 个项目，持有 ${持有} 个，超持有上限（${上限} 个）${超} 个`,
+      detail: JSON.stringify({ customerId: 客户, 超, 持有, 上限, 随转 }),
+    },
+  });
+  return { 超, 持有, 上限 };
+}
+
 /**
  * 客户连同原负责人自己的项目、公海项目、同事待分配的项目、联系人交给销售；同事的别的项目负责人不变（P-转-07）；待办、计划还归市场（P-转-10）。
  * 被带走的项目不写分配记录（不占额度），转让痕记 随客户痕，「我分出去的」靠它显示。
@@ -122,6 +161,8 @@ export async function 市场转一位(tx: Prisma.TransactionClient, customerId: 
   const 补分配 = (await 补客户分配(tx, customerId, 客户分配序号.非自持)) ? [customerId] : [];
   const 同事在推 = new Set(带走.同事待分配.filter((x) => x.在推).map((x) => x.id));
   const 推了 = 推节点 ? await 市场分配进线索验证(tx, 带走.项目.filter((id) => !同事在推.has(id)), 接手人, 操作人) : [];
+  // 随客户走的项目算进接手人的持有数；超了上限不拦，只记标记给销售管理看（客户 11-29）
+  await 记随转超上限(tx, 接手人, customerId, 操作人, [...带走.项目, ...带走.公海项目, ...带走.同事待分配.map((x) => x.id)]);
   return { ...带走, 清待分配: [...带走.清待分配, ...待分配.map((p) => ({ id: p.id, at: p.awaitAssignAt!.toISOString() }))], 补方式, 转方式, 补分配, 推节点: 推了 };
 }
 
