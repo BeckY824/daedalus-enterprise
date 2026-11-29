@@ -270,6 +270,89 @@ describe("取建议、确认落库（真库）", () => {
       expect(await 撤回画像卡(我(), r.撤销 as never)).toMatchObject({ ok: false, error: "已经撤过了" });
     });
 
+    describe("E-535 撤销只限本人 / 留痕 / 逐项退", () => {
+      const 两项 = () => 确认([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"] })]);
+      const 凭据 = async () => { const r = await 两项(); if (!r.ok || !r.撤销) throw new Error("确认没成"); return r; };
+
+      it("确认回执列出每一项（键、名、旧文、新文），逐项退回用", async () => {
+        const r = await 凭据();
+        expect(r.画像项).toEqual([
+          { 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" },
+          { 键: "priceSense", 名: "价格感知", 旧文: "—", 新文: "价格认可" },
+        ]);
+      });
+
+      it("本人整卡撤：各项回到旧值，回执说全退", async () => {
+        const r = await 凭据();
+        const u = await 撤回画像卡(我(), r.撤销 as never);
+        expect(u).toMatchObject({ ok: true, 全退: true, 没退: [] });
+        expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
+      });
+
+      it("本人逐项退 1 项：只退这项，其余不变；再退另一项后才算全退", async () => {
+        const r = await 凭据();
+        const u1 = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
+        expect(u1).toMatchObject({ ok: true, 全退: false, 退了: [{ 键: "budgetLevel", 名: "预算能力" }] });
+        expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: "价格认可" });
+        expect(await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"])).toMatchObject({ ok: false, error: "这一项已经退回去过了" });
+        const u2 = await 撤回画像卡(我(), r.撤销 as never, ["priceSense"]);
+        expect(u2).toMatchObject({ ok: true, 全退: true });
+        expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
+      });
+
+      it("别人撤被拒：整卡和逐项都一样，库里不动、没有撤销留痕", async () => {
+        const r = await 凭据();
+        const 他 = { id: 丙.id, name: "丙", role: "SALES" };
+        expect(await 撤回画像卡(他, r.撤销 as never)).toEqual({ ok: false, error: "只有确认写入的那位本人能撤销" });
+        expect(await 撤回画像卡(他, r.撤销 as never, ["budgetLevel"])).toEqual({ ok: false, error: "只有确认写入的那位本人能撤销" });
+        expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+        expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(0);
+      });
+
+      it("留痕：谁撤的、什么时候、哪个项目的哪几项从什么退回什么；整卡和逐项各一条", async () => {
+        const r = await 凭据();
+        const 前 = Date.now();
+        await 撤回画像卡(我(), r.撤销 as never, ["priceSense"]);
+        const 一 = await prisma.auditLog.findMany({ where: { action: "ai_undo", entityId: "project_profile" } });
+        expect(一).toHaveLength(1);
+        expect(一[0]).toMatchObject({ userId: 乙.id, userName: "乙" });
+        expect(一[0].at.getTime()).toBeGreaterThanOrEqual(前 - 1000);
+        const d = JSON.parse(一[0].detail!);
+        expect(d).toMatchObject({ 项目: 项目id, 项目名: "QA项目", 撤销人: 乙.id, 撤销人名: "乙", 方式: "逐项", 项们: [{ 键: "priceSense", 名: "价格感知", 从: ["价格认可"], 退回: [] }] });
+        expect(new Date(d.撤销于).getTime()).toBe(一[0].at.getTime());
+        await 撤回画像卡(我(), r.撤销 as never);
+        const 二 = await prisma.auditLog.findMany({ where: { action: "ai_undo" }, orderBy: { at: "asc" } });
+        expect(二).toHaveLength(2);
+        expect(JSON.parse(二[1].detail!)).toMatchObject({ 方式: "整卡", 项们: [{ 键: "budgetLevel", 从: ["预算充足"], 退回: [] }] });
+      });
+
+      it("没撤成不留撤销痕迹（改回去失败时留痕跟着回滚 / 不写）", async () => {
+        const r = await 凭据();
+        await 改项目画像(乙, 项目id, { budgetLevel: "预算不足", priceSense: "闻价止步" });
+        expect(await 撤回画像卡(我(), r.撤销 as never)).toMatchObject({ ok: false });
+        expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(0);
+      });
+
+      it("写入后又改过的项不退：整卡跳过它并说明、其余照退；逐项点它被拒", async () => {
+        const r = await 凭据();
+        await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+        expect(await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"])).toEqual({ ok: false, error: "这一项写入后又改过，不能退" });
+        expect(await 读()).toMatchObject({ budgetLevel: "预算不足", priceSense: "价格认可" });
+        const u = await 撤回画像卡(我(), r.撤销 as never);
+        expect(u).toMatchObject({ ok: true, 全退: false, 退了: [{ 键: "priceSense" }], 没退: [{ 键: "budgetLevel", 名: "预算能力" }] });
+        expect(await 读()).toMatchObject({ budgetLevel: "预算不足", priceSense: null });
+        const 留 = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_undo" } })).detail!);
+        expect(留.没退).toEqual([{ 键: "budgetLevel", 名: "预算能力", 原因: "写入后又改过" }]);
+      });
+
+      it("要退的项不在这次写入里 / 空列表：拒", async () => {
+        const r = await 凭据();
+        expect(await 撤回画像卡(我(), r.撤销 as never, ["demandStatus"])).toMatchObject({ ok: false });
+        expect(await 撤回画像卡(我(), r.撤销 as never, [])).toMatchObject({ ok: false });
+        expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+      });
+    });
+
     it("凭据不可信：别人的号 / 瞎填的号撤不了", async () => {
       const r = await 确认([条({})]);
       if (!r.ok) throw new Error("确认没成");

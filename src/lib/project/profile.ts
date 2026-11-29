@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -11,6 +12,20 @@ import { 读产品需求, 存产品需求 } from "./profile-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 谁 = { id: string; role: string };
+
+/**
+ * 事务内留痕预约（补画像撤回，E-535）：撤回要把「谁撤的、撤了什么」和改回去的那次写入落在同一个事务里（要么都有、要么都没有）。
+ * 撤回方在调 改项目画像Action 之前按（人, 项目）预约一个函数，改项目画像 在真写入的事务里取走并执行；不预约的调用不受影响。
+ * 放在服务端模块内存里、不经 Action 参数：参数是浏览器能伪造的，伪造不了一条「撤销」留痕
+ */
+type 事务 = Prisma.TransactionClient;
+const 预约们 = new Map<string, (tx: 事务, 变了: 画像字段[]) => Promise<void>>();
+const 预约键 = (userId: string, projectId: string) => `${userId}\u0001${projectId}`;
+export function 预约事务内留痕(userId: string, projectId: string, 写: (tx: 事务, 变了: 画像字段[]) => Promise<void>): () => void {
+  const k = 预约键(userId, projectId);
+  预约们.set(k, 写);
+  return () => { if (预约们.get(k) === 写) 预约们.delete(k); };
+}
 
 /** 画像各列的 select（按 项目画像项 生成，加项不用改这里） */
 const 画像列 = Object.fromEntries(项目画像项.map((x) => [x.键, true])) as Record<项目画像键, true>;
@@ -73,6 +88,8 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改" };
     await tx.project.update({ where: { id }, data: Object.fromEntries(变了.map((k) => [k, 新[k] ?? null])) });
+    const 留 = 预约们.get(预约键(me.id, id));
+    if (留) await 留(tx, 变了);
     const 推进 = 推 ? await 按必填推进(tx, 规则, me, p.id) : [];
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const, 变了, ...(推进.length ? { 自动推到: 推进 } : {}) };

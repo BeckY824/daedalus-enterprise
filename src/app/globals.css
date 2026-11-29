@@ -2579,6 +2579,12 @@ button.ais-hd-b { cursor: pointer; }
 .prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border: 1.5px solid var(--seal); border-radius: var(--r-ctl); color: var(--seal); font-size: var(--fs-min); font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; rotate: -2deg; }
 .prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease-spring) both; }
 @keyframes prop-seal { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
+/* 补画像回执逐项退回（E-535）：每项一行，文字一行省略（.fulltext），退回按钮 / 状态靠右不缩 */
+.prop-done-items { flex-basis: 100%; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.prop-done-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.prop-done-item-t { flex: 1 1 auto; min-width: 0; color: var(--text-muted); }
+.prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
+.prop-done-item-s { color: var(--text-muted); }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }
