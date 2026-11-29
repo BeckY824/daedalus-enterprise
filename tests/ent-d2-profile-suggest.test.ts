@@ -429,6 +429,20 @@ describe("取建议、确认落库（真库）", () => {
         expect(c.指引.项目?.下一步).toContain("领取（分配）后");
       });
 
+      it("系统管理员看别人写入：写入人已停用 / 已删，第三人称句写「写入人已停用」、不写角色变了", async () => {
+        await 凭据();
+        const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+        const 管 = await prisma.user.create({ data: { email: "d2-admin-off", name: "管", title: "", role: "ADMIN", password: "x" } });
+        await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } });
+        const 管我 = { id: 管.id, name: "管", role: "ADMIN" };
+        await prisma.user.update({ where: { id: 我().id }, data: { active: false } });
+        const a = (await 取撤销态(管我, 审))!;
+        expect(a.只读).toBe(true);
+        expect(a.指引.项目).toEqual({ 状态: "写入人已停用，不能再退回", 下一步: "请系统管理员先把项目转给在职的人，再在项目画像里直接改" });
+        expect(JSON.stringify(a.指引)).not.toContain("角色变了");
+        await prisma.user.update({ where: { id: 我().id }, data: { active: true } });
+      });
+
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {
         const r = await 凭据();
         expect((await 撤回画像卡(我(), r.撤销 as never)).ok).toBe(true);

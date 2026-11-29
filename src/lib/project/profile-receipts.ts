@@ -199,14 +199,16 @@ export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审�
   const 项 = await prisma.project.findFirst({ where: { id: 项目 }, select: { ownerId: true, pooledAt: true } });
   // 本人看：此刻自己管不管得了；系统管理员看别人的：按写入人算（写入人此刻还管得了就不是「不能撤」，只是管理员自己不出按钮）
   const org = await 权限组织();
-  const 写入人 = 本人 || !项 || !行.userId ? me : await prisma.user.findUnique({ where: { id: 行.userId }, select: { id: true, role: true } });
-  const 只读 = !项 || !写入人 || !能管项目(写入人, 项, org);
+  const 写入人 = 本人 || !项 || !行.userId ? me : await prisma.user.findUnique({ where: { id: 行.userId }, select: { id: true, role: true, active: true } });
+  // 写入人已停用 / 已删（查不到）：他不可能再退回，第三人称句改写「写入人已停用」
+  const 写入人停用 = !本人 && !!项 && !!行.userId && (!写入人 || (写入人 as { active?: boolean }).active === false);
+  const 只读 = !项 || !写入人 || 写入人停用 || !能管项目(写入人, 项, org);
   // 管理员看别人写入、写入人此刻管不了：上方也要有原因 + 下一步（第三人称；本人看的那句在记录里已有）。不出按钮
   let 指引 = r.指引;
   if (!本人 && 只读 && 项 && r.可撤 && !指引.项目 && r.画像项.some((x) => !r.项态[x.键])) {
     const 在公海 = !!项.pooledAt;
     const 负责人名 = 项.ownerId && !在公海 && 项.ownerId !== 行.userId ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
-    指引 = { ...指引, 项目: 写入人管不了话({ 负责人名, 在公海 }) };
+    指引 = { ...指引, 项目: 写入人管不了话({ 负责人名, 在公海, 写入人停用 }) };
   }
   return { ...r, 指引, 本人, 只读 };
 }
