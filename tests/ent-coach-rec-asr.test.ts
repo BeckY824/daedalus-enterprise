@@ -515,6 +515,13 @@ describe("设置「语音转文字」", () => {
     const 概 = await 读转写设置(我("老板"));
     expect(概 && "密钥" in 概 && 概.转写失败).toBe(2);
     for (const 谁 of ["管理员", "教练", "甲"] as const) expect(await 重试转写失败(我(谁))).toMatchObject({ ok: false });
+    // 勾了「不管设置」的系统管理员：服务端也拒（读到概况也看不到重试）
+    await raw.entMember.update({ where: { userId: 人.老板 }, data: { noSettings: true } });
+    忘掉企业版范围();
+    expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: false, error: expect.stringContaining("只有系统管理员") });
+    expect((await 行(败)).status).toBe("整理失败");
+    await raw.entMember.update({ where: { userId: 人.老板 }, data: { noSettings: false } });
+    忘掉企业版范围();
     expect((await 行(败)).status).toBe("整理失败");
     // 开关没开：不重试
     expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: false });
@@ -527,6 +534,21 @@ describe("设置「语音转文字」", () => {
     expect(await 行(败)).toMatchObject({ status: "转写中", error: null, asrTaskId: null });
     expect(await raw.auditLog.count({ where: { entityId: "asr-retry-failed" } })).toBe(1);
     expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: true, 重试了: 0 });
+  });
+
+  it.skipIf(!有ffmpeg)("P-04 护栏：管理员重试与录的人同口径——项目没了、录的人已不能动项目的跳过并计数", async () => {
+    清自检缓存();
+    await 开关(true);
+    const 新 = new Date();
+    const 好 = await 放一条({ status: "整理失败", endedAt: new Date(新.getTime() - 5000), error: "x" });
+    // 项目进回收站：录的人（教练）不能再对它发起
+    const 客户 = (await raw.customer.create({ data: { name: "另一个客户", phone: "13800002222", salesOwnerId: 人.甲, bizLine: "外贸" } })).id;
+    const 删项目 = (await raw.project.create({ data: { name: "已删项目", customerId: 客户, ownerId: 人.甲, creatorId: 人.甲, bizLine: "外贸", phase: "线索", node: "线索验证", deletedAt: 新 } })).id;
+    const 坏 = await 放一条({ status: "整理失败", endedAt: new Date(新.getTime() - 9000), error: "x", projectId: 删项目 });
+    const r = await 重试转写失败(我("老板"));
+    expect(r).toMatchObject({ ok: true, 重试了: 1, 跳过: 1 });
+    expect((await 行(好)).status).toBe("转写中");
+    expect((await 行(坏)).status).toBe("整理失败");
   });
 
   it.skipIf(!有ffmpeg)("测试连接：两条路都测（假通道）；没配地址的签名地址那条写为什么；样例测完删；结果存起来", async () => {

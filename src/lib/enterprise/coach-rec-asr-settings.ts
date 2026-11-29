@@ -20,7 +20,9 @@ import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 正在切换视图 } from "./view-as";
-import { 录音点评开关键, 录音点评开着, 录音可用, 样例编号头, 样例目录, 读存储情况, type 存储情况 } from "./coach-rec-db";
+import { 不能开始话 } from "./coach-rec";
+import { 读组织 } from "./org";
+import { 录音点评开关键, 录音点评开着, 录音可用, 读项目, 样例编号头, 样例目录, 读存储情况, type 存储情况 } from "./coach-rec-db";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
@@ -99,22 +101,31 @@ export async function 设录音点评开关(me: 人, 开: boolean): Promise<结�
  * 重试转写失败的（P-04 护栏）：系统管理员一键把近 30 天「整理失败且没有转写」的录音重新交转写（最多 20 条，老的先），
  * 走现有转写队列（状态改回「转写中」，转写钟接着做，同重试整理）；不新造队列。只在服务端判：能改后台设置、非切换视图、录音点评开着且通道配好
  */
-export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了: number; 概况: 转写设置概况 } | { ok: false; error: string }> {
+export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了: number; 跳过: number; 概况: 转写设置概况 } | { ok: false; error: string }> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能重试（切换视图时不能重试）" };
   if (!(await 录音点评开着())) return { ok: false, error: "录音点评还没打开" };
   if (!(await 录音可用())) return { ok: false, error: "语音转文字还没配好（密钥、ffmpeg 或磁盘空间），先处理再重试" };
-  const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(), select: { id: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 });
+  // 多取一些：项目没了、录的人已不能动项目的跳过，不占 20 条的名额
+  const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(), select: { id: true, projectId: true, authorId: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 * 5 });
+  const org = await 读组织();
+  const 作者们 = new Map((await defaultClient.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.authorId))] } }, select: { id: true, role: true } })).map((u) => [u.id, u]));
   let 重试了 = 0;
-  for (const { id } of 行们) {
+  let 跳过 = 0;
+  for (const { id, projectId, authorId } of 行们) {
+    if (重试了 >= 一次重试上限) break;
+    // 与录的人自己「重试整理」同口径：项目还在、录的人现在还能对这个项目发起
+    const p = await 读项目(projectId);
+    const 作者 = 作者们.get(authorId);
+    if (!p || !作者 || 不能开始话(作者, p, org)) { 跳过++; continue; }
     const 改 = await 主题写(() => defaultClient.entCoachRecording.updateMany({
       where: { id, ...转写失败条件() },
       data: { status: "转写中", asrTaskId: null, asrSubmittedAt: null, error: null, transcript: null, segments: null, speakers: null },
     }));
     重试了 += 改.count;
   }
-  if (重试了) await recordAudit({ user: me, action: "update", entity: "EntCoachRecording", entityId: "asr-retry-failed", summary: `系统管理员重试了 ${重试了} 条转写失败的录音` });
-  return { ok: true, 重试了, 概况: await 概况of(me) };
+  if (重试了) await recordAudit({ user: me, action: "update", entity: "EntCoachRecording", entityId: "asr-retry-failed", summary: `系统管理员重试了 ${重试了} 条转写失败的录音${跳过 ? `（另有 ${跳过} 条项目已不在或录的人不能再动，跳过）` : ""}` });
+  return { ok: true, 重试了, 跳过, 概况: await 概况of(me) };
 }
 
 export async function 设大文件交法(me: 人, 交法: unknown): Promise<结果> {

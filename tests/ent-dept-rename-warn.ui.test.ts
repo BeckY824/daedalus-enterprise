@@ -73,3 +73,26 @@ it("营销企划部改名：先提示不保存，再点才存；改字、取消�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("提示出来后按 Esc / 换别的部门改：提示状态清掉，下一次编辑按钮仍是「保存」", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 行 = (名: string) => page.locator(".team-dept-row", { hasText: 名 });
+    const 框 = page.getByLabel("部门名字");
+    await 行("营销企划部").getByRole("button", { name: "改", exact: true }).click();
+    await 框.fill("市场推广部");
+    await page.locator(".team-dept-edit .ant-btn-primary").click();
+    await page.getByTestId("dept-rename-warn").waitFor();
+    await 框.press("Escape");
+    await 行("内贸一组").getByRole("button", { name: "改", exact: true }).click();
+    expect((await page.locator(".team-dept-edit .ant-btn-primary").innerText()).replace(/\s/g, "")).toBe("保存");
+    // 提示出来后直接点别的部门「改」，同样清掉
+    await 行("营销企划部").getByRole("button", { name: "改", exact: true }).click();
+    await 框.fill("市场推广部");
+    await page.locator(".team-dept-edit .ant-btn-primary").click();
+    await page.getByTestId("dept-rename-warn").waitFor();
+    await 行("内贸一组").getByRole("button", { name: "改", exact: true }).click();
+    expect((await page.locator(".team-dept-edit .ant-btn-primary").innerText()).replace(/\s/g, "")).toBe("保存");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

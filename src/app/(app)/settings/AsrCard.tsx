@@ -94,9 +94,9 @@ export default function AsrCard() {
               size="small"
               className="asr-retry"
               loading={忙 === "重试"}
-              disabled={!齐了}
-              title={!齐了 ? "密钥、ffmpeg 都好了才能重试" : undefined}
-              onClick={() => void 包("重试", () => 重试转写失败(), (r) => { set概况(r.概况); 就地.success(r.重试了 ? `已重新交给转写 ${r.重试了} 条` : "这些刚好变了，没有要重试的"); })}
+              disabled={!齐了 || !概况.开}
+              title={!概况.开 ? "录音点评还没打开" : !齐了 ? "密钥、ffmpeg 都好了才能重试" : undefined}
+              onClick={() => void 包("重试", () => 重试转写失败(), (r) => { set概况(r.概况); 就地.success(`${r.重试了 ? `已重新交给转写 ${r.重试了} 条` : "这些刚好变了，没有要重试的"}${r.跳过 ? `，跳过 ${r.跳过} 条（项目已不在或录的人不能再动）` : ""}`); })}
             >
               重试失败的{概况.转写失败 > 20 ? "（一次 20 条）" : ""}
             </Button>
