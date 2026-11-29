@@ -28,7 +28,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
-      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -57,8 +57,11 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
   字段权限表改过: false,
   飞书: { 推送凭据齐了: true, 通讯录凭据齐了: true, 通讯录间隔分钟: 60 },
   录音: { 能打开: true, 测过: false, 密钥: "已配置" },
+  起算时刻: 起算,
 });
 const 改动 = { ok: true, 上次: { reply_overdue: { 谁: "总管理", at: "2026-11-20T17:47:08Z", 动作: "打开" }, hold_cap: { 比不出: true } } };
+
+const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）" };
 
 async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark") {
   return 开页(browser, 页包, { ...props(身份), __现: 现状(), __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
@@ -220,4 +223,40 @@ it("原卡「主动放弃」：线索分配关着时关着的打不开、开着�
       expect(await page.getByTestId("org-rules").innerText()).toContain("先打开「线索分配和配额」才起作用");
     } finally { await page.close(); }
   }
+});
+
+it("起算时刻只读行（#5）：总览卡有值显示北京时间、空显示未启用，无输入框；390 / 1024 / 1280 不横滚、一行省略号", async () => {
+  for (const 宽 of [390, 1024, 1280]) {
+    const { page, errors } = await 开("系统管理员", 宽);
+    try {
+      await page.getByTestId("switches-tab").waitFor();
+      const 行 = page.getByTestId("sw-card-reply_overdue").locator(".since-line");
+      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
+      expect(await page.getByTestId("sw-card-verify_autosettle").locator(".since-line").allInnerTexts()).toEqual(["从这个时刻起算验证时限：2026-11-30 09:05（北京）"]);
+      expect(await page.getByTestId("sw-card-reply_overdue").locator(".since-line input, .since-line button").count()).toBe(0);
+      const 量 = await page.locator(".since-line").evaluateAll((els) => els.map((e) => {
+        const c = getComputedStyle(e);
+        return { 单行: c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis", 溢出内: e.scrollWidth <= e.parentElement!.clientWidth + 1 || c.overflow === "hidden", 标题: e.getAttribute("title") === e.textContent };
+      }));
+      expect(量.length).toBe(3);
+      for (const m of 量) expect(m).toEqual({ 单行: true, 溢出内: true, 标题: true });
+      // 同上面 390 用例的量法：量正文（目录 .set-nav 自带 -3px 外边距），再看每个起算行没伸出卡外
+      expect(await page.evaluate(() => { const b = document.querySelector(".set-body") as HTMLElement; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].filter((e) => e.getBoundingClientRect().right > e.closest(".sw-card")!.getBoundingClientRect().right + 1).length)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下方同样两行；没给起算时刻（别的身份）不出", async () => {
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
+    try {
+      const 行 = page.locator("[data-testid^=since-]");
+      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: undefined });
+  try { expect(await page.locator("[data-testid^=since-]").count()).toBe(0); } finally { await page.close(); }
 });

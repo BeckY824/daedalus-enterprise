@@ -73,6 +73,31 @@ describe("系统管理员", () => {
     expect(r.持有上限).toEqual({ 默认上限: 30, 单设人数: 0, 到上限: 0 });
   });
 
+  it("起算时刻：有值排成北京时间（含跨零点）、没设 / 存坏了 = null（页面写未启用）", async () => {
+    // 16:30Z = 北京次日 00:30（跨零点）；15:59Z = 北京 23:59
+    await setSetting("enterprise.reply_overdue.since", "2026-11-28T16:30:00.000Z");
+    await setSetting("enterprise.reply_overdue.historyFrom", "2026-12-01T15:59:00.000Z");
+    const r = await 开关现状();
+    if (!r.ok) throw new Error(r.error);
+    expect(r.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: "2026-12-01 23:59（北京）", 验证时限: null });
+    await setSetting("enterprise.reply_overdue.historyFrom", "坏的");
+    await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
+    invalidateSettingsCache();
+    const r2 = await 开关现状();
+    if (!r2.ok) throw new Error(r2.error);
+    expect(r2.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）" });
+    // 只读：读一遍不会替人写起算时刻
+    expect(await prisma.setting.count({ where: { key: { in: ["enterprise.reply_overdue.since", "enterprise.reply_overdue.historyFrom", "enterprise.lead_verify_timeout.since"] } } })).toBe(3);
+  });
+
+  it("起算时刻：库里什么都没有时全是 null，读一遍不写库", async () => {
+    const r = await 开关现状();
+    if (!r.ok) throw new Error(r.error);
+    expect(r.起算时刻).toEqual({ 超时转: null, 历史起算: null, 验证时限: null });
+    expect(await prisma.setting.count({ where: { key: { startsWith: "enterprise.re" } } })).toBe(0);
+    expect(await prisma.setting.count({ where: { key: "enterprise.lead_verify_timeout.since" } })).toBe(0);
+  });
+
   it("持有上限到上限人数：同 持有数（db.ts 算持有）——仅记录用的、待分配的不算，普通的、推进出去的算（X-147）", async () => {
     expect(await 改组织规则({ 公海: { 默认上限: 1 } })).toMatchObject({ ok: true });
     const 客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 系统 } })).id;

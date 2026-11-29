@@ -27,6 +27,7 @@ import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/ente
 import { getSetting } from "@/lib/settings";
 import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import type { 组织架构 } from "./OrgTab";
+import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
 import { 提成范围of } from "@/lib/project/commission";
@@ -185,6 +186,7 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
+  const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -207,6 +209,7 @@ export default async function SettingsBody() {
           // 勾了「不管设置」的总管理：只看的提示要说这个，不能说「只有总管理能改」（D2-1）
           不管设置: 是总管理(me, 权限org) && !!权限org?.成员.get(me.id)?.不管设置,
           规则开着: 开关,
+          起算时刻,
           字段权限,
           字段权限挡: 挡("字段权限"),
           改权限,

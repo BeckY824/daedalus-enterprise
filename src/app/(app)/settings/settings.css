@@ -169,6 +169,7 @@
 .sw-dep.sw-no > i { background: var(--warning-bg); color: var(--warning-text); }
 .sw-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; color: var(--text-muted); font-size: var(--fs-min); min-width: 0; }
 .sw-foot > span { min-width: 0; overflow-wrap: anywhere; }
+.since-line { display: block; margin: 6px 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); }
 .sw-link { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; white-space: nowrap; }
 .sw-link:hover { text-decoration: underline; }
 .sw-lock .sw-link, .sw-dep .sw-link { margin-left: 6px; }
