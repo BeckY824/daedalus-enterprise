@@ -2590,7 +2590,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-item-t { flex: 1 1 auto; min-width: 0; color: var(--text-muted); }
 .prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
 .prop-done-item-s { color: var(--text-muted); }
-@media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; } .prop-done-item:has(> .is-long) { flex-wrap: wrap; row-gap: 2px; } .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; } }
+@media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; flex-wrap: wrap; row-gap: 2px; } .prop-done-item-t { flex-basis: 0; } .prop-done-item-b, .prof-undo-all { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; } .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }
