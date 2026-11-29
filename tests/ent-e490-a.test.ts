@@ -1,5 +1,5 @@
 /**
- * E-490 A：超时自动转满 3 次留最后一位、只提醒直属市场管理（P-转-48）；公司自定放假日 / 补班日（P-转-49）。
+ * E-490 A：超时自动转满 3 次留最后一位、只提醒直属上级（销售建的）/ 直属市场管理（市场建的）（P-转-48、E-532）；公司自定放假日 / 补班日（P-转-49）。
  * 放假日让按工作日算的时限顺延、补班日算工作日（超时转、合并申请 5 个工作日、离职交接 15 个工作日共用 cn-workday.是工作日）；
  * 只有系统管理员能改、改动留一条操作日志。
  */
@@ -147,6 +147,34 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     await 走三次();
     await 超时转扫一遍(京("2026-11-20 20:30"));
     expect(await 超时转扫一遍(京("2026-11-20 21:00"))).toMatchObject({ 转出: 0 });
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } })).toBe(0);
+  });
+
+  it("E-532 销售建的线索转满：提醒建线索人的直属上级一条（不要求是市场管理），他的上级、市场管理都不收", async () => {
+    const 销管 = await 造人("sm", "销管");
+    const 销管上级 = await 造人("smu", "销管上级");
+    await prisma.entMember.createMany({ data: [{ userId: 销管上级.id, bizRole: "director" }, { userId: 销管.id, bizRole: "sales_mgr", managerId: 销管上级.id }] });
+    await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 销管.id } });
+    忘掉企业版范围();
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 已自动转次数(id)).toBe(3);
+    const 满 = await 满通知(销管.id);
+    expect(满).toHaveLength(1);
+    expect(满[0].body).toContain("留在最后一位手里");
+    for (const 别人 of [销管上级, 市管, 别的市管, 老板, 丁]) expect(await 满通知(别人.id)).toHaveLength(0);
+    await 超时转扫一遍(京("2026-11-20 21:30"));
+    expect(await 满通知(销管.id)).toHaveLength(1);
+  });
+
+  it("E-532 销售建的线索转满、他没有直属上级：只记日志，谁都不提醒", async () => {
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
     expect(await 已自动转次数(id)).toBe(3);
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } })).toBe(0);
   });
