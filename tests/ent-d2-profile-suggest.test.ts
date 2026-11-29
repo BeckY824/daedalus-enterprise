@@ -8,6 +8,8 @@
  *   - 确认落库（做项目卡 → 改项目画像）：只写勾上的；非负责人确认被拒、库里不动
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import type { BusinessConfig } from "@/lib/business-config";
@@ -34,7 +36,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.i
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { 做项目卡 } = await import("@/lib/agent/apply-project");
-const { 忽略画像建议Action, 取画像建议Action } = await import("@/app/(app)/projects/actions");
+const { 忽略画像建议Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;
@@ -167,5 +169,18 @@ describe("取建议、确认落库（真库）", () => {
     const r = await 做项目卡(卡([条({ 键: "productNeeds", 名: "需求类型", 多选: true, 值: ["常规标品", "硬件标品"] })]) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
     expect(r.ok).toBe(true);
     expect(读产品需求((await 读()).productNeeds)).toEqual(["常规标品", "硬件标品"]);
+  });
+});
+
+describe("入口接线（源码扫描）", () => {
+  const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
+  it("项目详情、客户页选了项目的沟通保存成功后发信号；售后回访不发；布局里只挂一份 Host", () => {
+    expect(读("src/app/(app)/projects/[id]/ProjectDetail.tsx")).toMatch(/if \(!售后\) 请画像建议\(p\.id, r\.followUpId\)/);
+    expect(读("src/app/(app)/customers/[id]/FollowUpForm.tsx")).toMatch(/请画像建议\(v\.projectId, r\.followUpId\)/);
+    expect(读("src/app/(app)/layout.tsx").match(/<ProfileSuggestHost \/>/g)).toHaveLength(1);
+  });
+  it("首页 AI 只认卡种类：不新增出卡工具", () => {
+    expect(读("src/lib/agent/project-tools.ts")).not.toContain("project_profile");
+    expect(读("src/lib/agent/project-proposals.ts")).toContain('"project_profile"');
   });
 });

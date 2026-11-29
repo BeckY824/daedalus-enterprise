@@ -13,6 +13,7 @@ import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
+import ProfileSuggestHost from "@/components/ProfileSuggestHost";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
@@ -183,6 +184,8 @@ export default async function AppLayout({
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
+      {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
+      {企业版() && business.projectMode === true && <ProfileSuggestHost />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}
       <UpdateBanner 载入时={本次构建号()} />
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}

@@ -75,7 +75,6 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法 } from "./money-cell";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
-import ProfileSuggestHost from "@/components/ProfileSuggestHost";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
@@ -2379,7 +2378,6 @@ export default function ProjectDetail({
           <卡名Provider value={项目卡名}>
             <aside className="cd-side" aria-label="项目资料">
               {折("项目资料", 项目卡)}
-              {p.画像 && <ProfileSuggestHost projectId={p.id} />}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
@@ -2436,7 +2434,6 @@ export default function ProjectDetail({
             </div>
             <aside className="proj-side" aria-label="项目资料">
               {折("项目", 项目卡)}
-              {p.画像 && <ProfileSuggestHost projectId={p.id} />}
               {折("项目画像", 画像卡, 画像落点)}
               {p.关联 && 折("关联客户", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="客户" />)}
               {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />)}
