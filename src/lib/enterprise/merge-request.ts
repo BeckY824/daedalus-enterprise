@@ -33,6 +33,7 @@ import { 加天 } from "./tri-state";
 import { 是工作日 } from "./cn-workday";
 import { 通知里的客户名 } from "./notice-mask";
 import { notify } from "./notify";
+import { 记或发, 简种 } from "./digest-round";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
 import {
   读客户, 申请拦的原因, 来源或创建人不同, 执行合并, 合并事务选项, 并发失败话, 已核对话, 刚被改过话, 合并预览, 并掉看不到话,
@@ -850,6 +851,9 @@ export function 给发起人藏名(r: 申请头, 话: string): string {
  *   - 已合并：发起人 + 所有同意人（含最后点同意的那位）
  * 做这件事的人（谁）自己不收，已合并除外；系统判的（到期扫、执行时拦下）谁 = null
  */
+/** E-496：钟上到期扫出的「已失效」等合并申请通知的汇总写法 */
+const 合并通知种 = 简种("合并申请通知", "合并申请通知", 合并申请通知种类, 合并申请页);
+
 async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 合并人 | null, 原因 = ""): Promise<void> {
   if (!企业版()) return;
   try {
@@ -861,8 +865,12 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
     const 给发 = 申请两家话(r, true);
     const 给别人 = 申请两家话(r, false);
     const 别的同意人 = r.approvers.map((x) => x.userId).filter((u) => u !== 谁?.id);
-    const 发 = (收: readonly string[], title: string, body: string, 键: string) =>
-      notify(收.filter((u) => u !== 谁?.id || 事 === "合并"), { kind: 合并申请通知种类, title, body, link: 合并申请页, key: `merge-req:${r.id}:${键}` });
+    // E-496：系统判的（到期扫失效，谁 = null）在钟的那一轮里攒着，同一人同一分钟 1 条；人手点的（谁 有人）照旧逐条
+    const 发 = (收: readonly string[], title: string, body: string, 键: string) => {
+      const 人们 = 收.filter((u) => u !== 谁?.id || 事 === "合并");
+      const n = { kind: 合并申请通知种类, title, body, link: 合并申请页, key: `merge-req:${r.id}:${键}` };
+      return 谁 ? notify(人们, n) : 记或发(人们, 合并通知种, title, n);
+    };
     const 一句 = 原因.trim();
     switch (事) {
       case "收到": {

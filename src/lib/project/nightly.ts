@@ -173,7 +173,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
   const 等 = 先等 ? Promise.race([先等.catch(() => null), new Promise((r) => setTimeout(r, 间隔毫秒).unref?.())]) : null;
   const 来一遍 = (启动: boolean) => {
     if (g.__entNightlyRun) return;
-    // E-496（P-全局-14）：同一分钟所有钟任务 = 同一轮，各任务的飞书通知同一人只发 1 条，tick 末发（任务自己的 在一轮里 并进这一轮）
+    // E-496（P-全局-14）：同一分钟所有钟任务 = 同一轮，各任务的飞书通知同一人只发 1 条，tick 末发（任务自己的 在一轮里 并进这一轮）；到期 / 逾期、超时提醒与转出、超时回收、挂靠转上级、合并申请失效也走这一轮（见 digest-round.ts），人手触发的路径不变
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
       .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))

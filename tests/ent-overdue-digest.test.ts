@@ -21,6 +21,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话 } from "@/lib/enterprise/reply-overdue";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -129,6 +130,24 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(发[0].链接们).toEqual(["https://crm.example.test/dashboard"]);
     // 那 3 行都记已推（合并）
     expect(站内.every((r) => r.feishuStatus === "已推" && r.feishuError?.includes("合并进 1 条汇总"))).toBe(true);
+  });
+
+  it("钟上（外层已开一轮）：超时提醒不自己发，和同一人同一轮别类的钟上提醒合成 1 条；站内仍逐条", async () => {
+    await 建(甲, "2026-11-20 15:00", "项目A");
+    await 建(甲, "2026-11-20 14:30", "项目B");
+    const 别类 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+    await 在一轮里(async (轮) => {
+      expect(await 扫("2026-11-20 16:00")).toMatchObject({ 提醒: 2 });
+      await 轮.记([甲.id], 别类, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    expect(await 超时行(甲.id)).toHaveLength(2);
+    const 发 = 发出的();
+    expect(发).toHaveLength(1);
+    expect(发[0].收).toBe("ou_jia");
+    expect(发[0].标题).toBe("3 条通知");
+    expect(发[0].正文.split("\n").sort()).toEqual(["超时未跟进 2 条", "别类提醒 1 条"].sort());
   });
 
   it("两位负责人各 1 条：各发各的单条（照旧原文，带自己项目名）", async () => {

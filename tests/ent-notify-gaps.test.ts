@@ -23,6 +23,8 @@ vi.mock("@/lib/enterprise/org", async (原) => {
 });
 
 import dayjs from "dayjs";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -270,6 +272,22 @@ describe("公海分配", () => {
   });
 });
 
+/** E-496：钟上（外层已开一轮）里这一类通知不自己发飞书，和同一人同一轮别类的合成 1 条 */
+async function 开飞书给(uid: string, openId: string) {
+  vi.stubEnv("ENT_FEISHU_APP_ID", "cli_test");
+  vi.stubEnv("ENT_FEISHU_APP_SECRET", "s3cr3t");
+  vi.stubEnv("ENT_PUBLIC_URL", "https://crm.example.test/");
+  await setSetting(飞书推送开关键, true);
+  invalidateSettingsCache();
+  await prisma.user.update({ where: { id: uid }, data: { feishuOpenId: openId } });
+  const f = vi.fn(async (url: string, _init?: unknown) => new Response(JSON.stringify(String(url).includes("tenant_access_token") ? { code: 0, tenant_access_token: "tok", expire: 7200 } : { code: 0, data: { message_id: "om_1" } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", f);
+  return () => f.mock.calls.filter((c) => String(c[0]).includes("/im/v1/messages")).map((c) => JSON.parse((c[1] as { body: string }).body) as { receive_id: string; content: string });
+}
+afterEach(() => { vi.unstubAllGlobals(); });
+const 别类种 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+const 记别类 = (轮: import("@/lib/enterprise/digest-round").一轮, uid: string) => 轮.记([uid], 别类种, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
+
 describe("回收、将回收", () => {
   const 时 = (s: string) => new Date(`${s.replace(" ", "T")}:00`);
   const 开着 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } };
@@ -298,6 +316,23 @@ describe("回收、将回收", () => {
     expect(await prisma.task.count({ where: { ownerId: 组长 } })).toBe(0);
     expect(await prisma.task.count({ where: { ownerId: 甲 } })).toBeGreaterThan(0);
   });
+
+  it("钟上（外层已开一轮）：回收通知不自己发飞书，和同一人同一轮别类的合成 1 条", async () => {
+    const p = await 建项目(甲, "2026-10-01 10:00");
+    const 发出的 = await 开飞书给(甲, "ou_jia_clock");
+    await 在一轮里(async (轮) => {
+      expect(await 公海超时收回(系统, 时("2026-10-25 00:05"))).toBe(1);
+      await 记别类(轮, 甲);
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    expect(await 在公海(p)).toBe(true);
+    const 给甲 = 发出的().filter((x) => x.receive_id === "ou_jia_clock");
+    expect(给甲).toHaveLength(1);
+    expect(给甲[0].content).toContain("2 条通知");
+    expect(给甲[0].content).toContain("项目被收回 1 条");
+  });
+
 
   it("将回收：负责人和上级各一条，同一天再扫不重发；待办只给负责人", async () => {
     const p = await 建项目(甲, "2026-10-23 10:00"); // 3 天 → 10-26

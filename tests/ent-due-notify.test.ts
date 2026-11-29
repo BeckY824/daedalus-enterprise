@@ -32,6 +32,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 到期提醒扫一遍, 钟上到期提醒, 忘掉到期提醒节流, 过了提醒时刻, 到期汇总文 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
@@ -630,6 +631,25 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
     expect(飞).toHaveLength(1);
     expect(飞[0].receive_id).toBe("ou_jia");
     expect(飞[0].content).toContain("今天 4 条跟进到期 / 逾期");
+  });
+
+  it("钟上（外层已开一轮）：到期 / 逾期提醒不自己发，和同一人同一轮别类的钟上提醒合成 1 条；站内各自逐条", async () => {
+    await 开飞书();
+    await 计划({ subject: "到期甲" });
+    await 昨天计划({ subject: "逾期甲" });
+    const 别类 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+    await 在一轮里(async (轮) => {
+      await 到期提醒扫一遍(今早);
+      await 轮.记([甲], 别类, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    expect(await 通知们()).toHaveLength(3);
+    const 飞 = 发出的();
+    expect(飞).toHaveLength(1);
+    expect(飞[0].receive_id).toBe("ou_jia");
+    expect(飞[0].content).toContain("3 条通知");
+    expect(飞[0].content).toContain("跟进到期 / 逾期 2 条");
   });
 
   it("只有 1 条：照旧发单条原文，不是汇总", async () => {

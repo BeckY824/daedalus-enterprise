@@ -32,8 +32,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
 import { getSetting, setSetting } from "@/lib/settings";
-import { notify, 挂后台推 } from "./notify";
-import { 推通知们, 推汇总 } from "./feishu-push";
+import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
@@ -208,8 +207,6 @@ function 逾期首日(今: ReturnType<typeof dayjs>, 水位: string | null): Ret
 export const 汇总列几个 = 5;
 const 汇总名字数 = 30;
 type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string };
-/** 一个人一轮 = 一条飞书：本人 = 他自己名下的到期 / 逾期；下属 = 他作为直属上级收到的下属逾期。两段都有就分两段写在同一条里 */
-type 汇总组 = { 人: string; 本人: 汇总条[]; 下属: 汇总条[] };
 
 function 短名(s: string): string {
   const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
@@ -253,17 +250,15 @@ export function 到期汇总文(本人: readonly 汇总条[], 下属: readonly �
   return { 标题: 标题们.join("，"), 正文: [...段们.map((x) => x.join("\n")), "点开站内通知逐条处理（下属的可看到是谁的）。"].join("\n\n") };
 }
 
-/** 一个人一轮的飞书：总共 1 条照旧发那条单条原文，多条合成 1 条（本人 + 下属分两段）。从不抛，站内早已记好 */
-function 发汇总(组: 汇总组): void {
-  try {
-    const 全 = [...组.本人, ...组.下属];
-    if (全.length === 1) return 挂后台推(推通知们([全[0].rowId]));
-    const { 标题, 正文 } = 到期汇总文(组.本人, 组.下属);
-    挂后台推(推汇总(组.人, 全.map((x) => x.rowId), { 标题, 正文, 链接: "/follow-ups/plans" }, "跟进逾期"));
-  } catch (e) {
-    console.error(`[到期提醒] 给 ${组.人} 的汇总飞书没发出，站内通知照旧在`, e);
-  }
-}
+/** E-496：到期 / 逾期提醒进 tick 那一轮（同一人别的钟上提醒一起合成 1 条）；只这一类时正文照旧 本人 + 下属 两段。附 = 到期日、是否到期、属主、这一行是他本人的还是下属的 */
+const 到期提醒种: 汇总种 = {
+  种: "到期逾期", 类名: "跟进到期 / 逾期", kind: "跟进逾期", 称: "跟进提醒",
+  文: (条们) => {
+    const 全 = 条们.map((x) => ({ ...(x.附 as Omit<汇总条, "rowId" | "名"> & { 属本人: boolean }), rowId: x.rowId, 名: x.名 }));
+    const { 标题, 正文 } = 到期汇总文(全.filter((x) => x.属本人), 全.filter((x) => !x.属本人));
+    return { 标题, 正文, 链接: "/follow-ups/plans" };
+  },
+};
 
 async function 扫(现在: Date): Promise<到期提醒明细> {
   const 今 = dayjs(现在).startOf("day");
@@ -304,23 +299,18 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     const 在职 = new Set(在职们.map((u) => u.id));
     const 记过 = new Set(记过们.map((r) => `${r.userId}\n${r.dedupeKey}`));
 
-    // E-496：站内照旧逐条记；飞书不在这里逐条发，按人合成（本人一条「到期 / 逾期」、上级收下属的一条「下属逾期」），整遍扫完再发
-    const 汇 = new Map<string, 汇总组>();
-    for (const t of 条们) {
-      const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`));
-      for (const u of 没记过) {
-        const ids: string[] = [];
-        const 数 = await notify([u], { kind: t.kind, title: t.title, body: t.body, link: t.link, key: t.key, 不推飞书: true, 新记ids: ids });
-        if (!数) continue;
-        明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
-        if (!ids[0]) continue;
-        const 种 = t.属主 && t.属主 !== u ? "下属" : "本人";
-        const 组 = 汇.get(u) ?? { 人: u, 本人: [], 下属: [] };
-        组[种].push({ rowId: ids[0], 名: t.名, 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u });
-        汇.set(u, 组);
+    // E-496：站内照旧逐条记；飞书进这一遍所在的一轮（钟上 = tick 那一轮，同一人这一分钟只 1 条）；单独调用没有外层一轮 = 这里自开一轮，扫完同一人合成 1 条
+    await 在一轮里(async (轮) => {
+      for (const t of 条们) {
+        const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`));
+        for (const u of 没记过) {
+          const 数 = await 轮.记([u], 到期提醒种, t.名, { kind: t.kind, title: t.title, body: t.body, link: t.link, key: t.key }, 1,
+            { 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u, 属本人: !(t.属主 && t.属主 !== u) });
+          if (!数) continue;
+          明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
+        }
       }
-    }
-    for (const 组 of 汇.values()) 发汇总(组);
+    });
   }
   // 扫成了才挪水位：一天只写一次
   if (!有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);

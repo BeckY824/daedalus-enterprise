@@ -163,6 +163,20 @@ describe("同事待分配随客户通知 进一轮", () => {
 });
 
 describe("一次人手操作里不同类型合成且分行（E-503）", () => {
+  it("标题 N 前后一致：只一类时也数实际条数（分给甲 2 次各 3 条 → 「分给你 6 条新线索」，不是站内行数 2）", async () => {
+    const 点 = { id: 人["总管"], name: "总管" } as never;
+    const 批 = async (名: string) => (await Promise.all([1, 2, 3].map((i) => 项目(人["乙"], `${名}${i}`)))).map((p) => ({ projectId: p.id, toUserId: 人["甲"] }));
+    const 一 = await 批("一批"), 二 = await 批("二批");
+    await 在一轮里(async () => {
+      await 分配通知(点, 一, false);
+      await 分配通知(点, 二, false);
+    });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { userId: 人["甲"], kind: "分配" } })).toBe(2);
+    const 发 = 发出的().filter((x) => x.收 === "ou_jia");
+    expect(发).toHaveLength(1);
+    expect(发[0].标题).toBe("分给你 6 条新线索");
+  });
   it("手动分给甲 2 条 + 甲名下待分配项目随客户转走 1 条 → 站内 2 条、飞书 1 条，每类一行；只一类 1 条仍是原文", async () => {
     const 点 = { id: 人["总管"], name: "总管" } as never;
     const 新们 = [(await 项目(人["乙"], "新甲一")).id, (await 项目(人["乙"], "新甲二")).id];

@@ -142,6 +142,7 @@ import { 读组织于 } from "./org";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 下一天, 前一天 } from "./cn-workday";
+import { 攒已记, type 汇总种 } from "./digest-round";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -1033,6 +1034,14 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
 export const 汇总列几个 = 5;
 /** 汇总里一个项目名最多几个字 */
 const 汇总名字数 = 30;
+/** E-496：钟上这一遍里这三类飞书并进 tick 那一轮（同一人几类 = 1 条分行；只一类 = 原来的汇总文） */
+const 超时提醒种: 汇总种 = { 种: "超时提醒", 类名: "超时未跟进", kind: 超时通知种类, 称: "超时通知",
+  文: (条们) => { const 附们 = 条们.map((x) => x.附 as 提醒条 & { 转时: string }); const { 标题, 正文 } = 超时汇总文(附们, 附们[0]?.转时 ?? ""); return { 标题, 正文, 链接: "/dashboard" }; } };
+const 收回汇总种: 汇总种 = { 种: "超时收回", 类名: "超时收回", kind: 超时通知种类, 称: "超时通知",
+  文: (条们) => { const { 标题, 正文 } = 转出汇总文("收回", 条们.map((x) => x.附 as 转出条)); return { 标题, 正文, 链接: null }; } };
+const 分到汇总种: 汇总种 = { 种: "超时分到", 类名: "超时转来", kind: 超时通知种类, 称: "超时通知",
+  文: (条们) => { const { 标题, 正文 } = 转出汇总文("分到", 条们.map((x) => x.附 as 转出条)); return { 标题, 正文, 链接: "/dashboard" }; } };
+
 /** 一轮里给同一位负责人的新超时提醒（站内已记，飞书待合成） */
 type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" };
 
@@ -1074,6 +1083,9 @@ export function 超时汇总文(条们: readonly { name: string; since: Date; �
  */
 async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在: Date): Promise<void> {
   try {
+    // E-496：钟上这一遍在一轮里（nightly 的 tick）= 攒进去，和这一人这一分钟别的钟上提醒合成 1 条；没有（单独调用）= 照旧自己发
+    const 转时 = 短时刻(超时转出到期(现在), 现在) ?? "";
+    if (攒已记(人, 超时提醒种, 条们.map((x) => ({ rowId: x.rowId, 名: x.name, 附: { ...x, 转时 } })))) return;
     if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
     const { 标题, 正文 } = 超时汇总文(条们, 短时刻(超时转出到期(现在), 现在) ?? "");
     挂后台推(推汇总(人, 条们.map((x) => x.rowId), { 标题, 正文, 链接: "/dashboard" }));
@@ -1108,6 +1120,7 @@ export function 转出汇总文(种: "收回" | "分到", 条们: readonly { nam
 /** 一位这一轮的转出飞书：1 条照旧发那条单条（带自己的原文和链接），多条合成 1 条链到首页。从不抛，站内早已记好 */
 async function 发转出汇总(种: "收回" | "分到", 人: string, 条们: readonly 转出条[]): Promise<void> {
   try {
+    if (攒已记(人, 种 === "收回" ? 收回汇总种 : 分到汇总种, 条们.map((x) => ({ rowId: x.rowId, 名: x.name, 附: x })))) return;
     if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
     const { 标题, 正文 } = 转出汇总文(种, 条们);
     // 收回：线索已不在他名下，首页看不到，不带链接；分到：链首页

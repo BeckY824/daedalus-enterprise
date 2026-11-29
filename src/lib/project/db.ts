@@ -58,6 +58,7 @@ import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公�
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
+import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
 import { 进公海后负责人, 历史负责人, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
@@ -1389,6 +1390,10 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
 }
 
 /** 老板改时长前先看：按这份规则现在会有几个项目回到公海（不分谁的，全看） */
+/** E-496：钟上（tick 那一轮里）超时回收 / 回收前一天提醒：同一人这一分钟别的钟上提醒一起合成 1 条；页面打开触发的那遍没有外层一轮 = 照旧逐条 */
+const 将回收种 = 简种("将回收提醒", "项目快到回收时间", "将回收", "/projects");
+const 回收种 = 简种("项目回收", "项目被收回", "回收", "/projects");
+
 export async function 超时预览(规则: 组织规则, 今: Date = new Date()): Promise<number> {
   return 看全部(async () => (await 超时的项目(规则, 今, await 超时成员线(规则))).length);
 }
@@ -1483,7 +1488,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
       });
       if (!建了) continue;
       const 发给 = await 查收件人(p.ownerId);
-      await notify(发给.人们, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
+      await 记或发(发给.人们, 将回收种, p.name, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
       补提醒++;
       continue;
     }
@@ -1518,7 +1523,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
     if (收) 收了.push(p.id);
     if (收) {
       const 发给 = await 查收件人(p.ownerId);
-      await notify(发给.人们, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
+      await 记或发(发给.人们, 回收种, p.name, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
     }
   }
   if (客户也进了.size) await 进公海挂靠通知了([...客户也进了]);
@@ -1584,7 +1589,7 @@ async function 提醒明天收(规则: 组织规则, 今: Date, 成员: 成员�
     });
     if (!建了) continue;
     const 发给 = await 查收件人(p.ownerId);
-    await notify(发给.人们, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
+    await 记或发(发给.人们, 将回收种, p.name, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
     发了++;
   }
   return 发了;

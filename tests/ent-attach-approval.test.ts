@@ -24,6 +24,8 @@ vi.mock("@/lib/team-scope", async (原) => {
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { resetDb } from "./reset";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -64,6 +66,22 @@ async function 现场(opt: { 主管?: boolean } = {}) {
   const 联系人 = await prisma.contact.create({ data: { name: "编的联系人", position: "采购", phone: "13900139000", customerId: 客户.id } });
   return { 主管, 负责人, 乙, 丙, 客户, 联系人 };
 }
+
+/** E-496：钟上（外层已开一轮）里这一类通知不自己发飞书，和同一人同一轮别类的合成 1 条 */
+async function 开飞书给(uid: string, openId: string) {
+  vi.stubEnv("ENT_FEISHU_APP_ID", "cli_test");
+  vi.stubEnv("ENT_FEISHU_APP_SECRET", "s3cr3t");
+  vi.stubEnv("ENT_PUBLIC_URL", "https://crm.example.test/");
+  await setSetting(飞书推送开关键, true);
+  invalidateSettingsCache();
+  await prisma.user.update({ where: { id: uid }, data: { feishuOpenId: openId } });
+  const f = vi.fn(async (url: string, _init?: unknown) => new Response(JSON.stringify(String(url).includes("tenant_access_token") ? { code: 0, tenant_access_token: "tok", expire: 7200 } : { code: 0, data: { message_id: "om_1" } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", f);
+  return () => f.mock.calls.filter((c) => String(c[0]).includes("/im/v1/messages")).map((c) => JSON.parse((c[1] as { body: string }).body) as { receive_id: string; content: string });
+}
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+const 别类种 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+const 记别类 = (轮: import("@/lib/enterprise/digest-round").一轮, uid: string) => 轮.记([uid], 别类种, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
 
 /** 乙 新建客户撞上名字 → 点申请挂靠，回台账那一行的 id */
 async function 申请(x: Awaited<ReturnType<typeof 现场>>, 谁 = x.乙): Promise<string> {
@@ -201,6 +219,24 @@ describe("审批", () => {
 });
 
 describe("24 小时没人处理转实线上级", () => {
+  it("钟上（外层已开一轮）：转上级审批通知不自己发飞书，和同一人同一轮别类的合成 1 条", async () => {
+    const x = await 现场();
+    const id = await 申请(x);
+    const 现在 = new Date();
+    await prisma.entDupeHit.update({ where: { id }, data: { actionAt: new Date(现在.getTime() - (挂靠超时小时 + 1) * 小时) } });
+    const 发出的 = await 开飞书给(x.主管.id, "ou_mgr_clock");
+    await 在一轮里(async (轮) => {
+      expect(await 挂靠超时转上级(现在)).toBe(1);
+      await 记别类(轮, x.主管.id);
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    const 给主管 = 发出的().filter((x2) => x2.receive_id === "ou_mgr_clock");
+    expect(给主管).toHaveLength(1);
+    expect(给主管[0].content).toContain("2 条通知");
+    expect(给主管[0].content).toContain("挂靠申请转给你审批 1 条");
+  });
+
   it("超过 24 小时：转给负责人的直属上级、通知他；没满下一个 24 小时不再转；转过之后原负责人不能再批，上级批准后通知客户负责人", async () => {
     const x = await 现场();
     const id = await 申请(x);
