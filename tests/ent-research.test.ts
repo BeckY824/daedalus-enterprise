@@ -441,6 +441,21 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     for (const 保 of 保们) expect(报告文本(读!.状态)).toContain(保);
   });
 
+  it("Z12 格内独有号码：8 位连写号码只在「公开联系方式」格、搜索 / 读页原文里没有，存档和读出都遮成尾号", async () => {
+    const 号 = "55512345"; // 编造
+    const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: `前台 ${号}，邮箱 a@x.example` } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `公开联系方式：${号}`, tools: [] } }, approach: [`先打 ${号}`] } as never;
+    await 存背调到客户("c1", 脏);
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    for (const t of [data.state, data.report]) {
+      expect(t).not.toContain(号);
+      expect(t).toContain("尾号 2345");
+    }
+    桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
+    const 读 = await 最近企业背调("c1");
+    expect(JSON.stringify(读?.状态)).not.toContain(号);
+    expect(报告文本(读!.状态)).not.toContain(号);
+  });
+
   it("r6：校真实性里 phone / person 项的事实只按号码形状换，UTC +8 日期、年份区间、坐标、IBAN 不被改成尾号", () => {
     const 事实 = "尾号用 Tel 415 555 0100；UTC +8 2024-01-01；同比 +3.2 (2022-2023)；坐标：+31.2304, 121.4737；IBAN：DE89 3704 0044 0532 0130 00";
     const 存 = 校真实性({ 项: [{ key: "phone", 灯: "green", 态: "已核", 事实 }], 总灯: "green", 总字: "x" } as never);
