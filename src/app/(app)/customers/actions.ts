@@ -1408,7 +1408,7 @@ export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原�
     await recordAudit({
       user: me, action: "assign", entity: "Customer",
       summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
-      // 原值也记下：撤销提示条过了 6 秒，还能照着这里手工改回去（排查 D1）
+      // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
       detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}) },
     });
   }
