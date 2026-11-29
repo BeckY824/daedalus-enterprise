@@ -25,7 +25,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放回公海, 领取公海项目, 改项目 } from "@/lib/project/db";
-import { 领客户带走公海项目 } from "@/lib/enterprise/pool-link";
+import { 领客户带走公海项目, 客户名下在推项目进公海 } from "@/lib/enterprise/pool-link";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
@@ -232,5 +232,72 @@ describe("分配（分配公海项目）", () => {
     await 放回公海(乙, p);
     expect(await 分配公海项目([p], 丙.id)).toMatchObject({ ok: true, 分到: [p] });
     expect(await 痕(p, "pool-claim")).toBe("从线索公海分配；原负责人没做完的待办带过来 0 条");
+  });
+});
+
+describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待办和计划同一件事）", () => {
+  const 计划 = (customerId: string, ownerId: string, subject: string, 做完 = false) =>
+    prisma.followPlan.create({ data: { subject, customerId, ownerId, plannedAt: new Date("2026-12-01T02:00:00Z"), done: 做完, ...(做完 ? { doneAt: new Date("2026-10-01T08:00:00Z") } : {}) } });
+  const 看计划 = (id: string) => prisma.followPlan.findUniqueOrThrow({ where: { id } });
+
+  it("手动退回：乙没做完的计划跟待办一起关、subject 接尾；做完的、丙名下的不动", async () => {
+    const { c, p, 没做完 } = await 底子();
+    const 他的 = await 计划(c, 乙.id, "回访演示");
+    const 做完的 = await 计划(c, 乙.id, "旧回访", true);
+    const 别人的 = await 计划(c, 丙.id, "丙的回访");
+    await 放回公海(乙, p);
+    expect(await 看(没做完.id)).toMatchObject({ done: true });
+    expect(await 看计划(他的.id)).toMatchObject({ ownerId: 乙.id, done: true, subject: `回访演示${进公海关待办尾}` });
+    expect((await 看计划(他的.id)).doneAt).not.toBeNull();
+    expect(await 看计划(做完的.id)).toMatchObject({ done: true, subject: "旧回访" });
+    expect(await 看计划(别人的.id)).toMatchObject({ ownerId: 丙.id, done: false, subject: "丙的回访", doneAt: null });
+  });
+
+  it("领回勾选带回：计划重新打开给丙、去尾、计划时间不动；不勾照旧关着、还在乙名下", async () => {
+    const { c, p } = await 底子();
+    const 计 = await 计划(c, 乙.id, "回访演示");
+    await 放回公海(乙, p);
+    expect(await 领取公海项目(丙, p, true)).toEqual({ ok: true });
+    expect(await 看计划(计.id)).toMatchObject({ ownerId: 丙.id, done: false, doneAt: null, subject: "回访演示" });
+    expect((await 看计划(计.id)).plannedAt.toISOString()).toBe("2026-12-01T02:00:00.000Z");
+
+    const 底2 = await 底子();
+    const 计2 = await 计划(底2.c, 乙.id, "回访演示二");
+    await 放回公海(乙, 底2.p);
+    expect(await 领取公海项目(丙, 底2.p, false)).toEqual({ ok: true });
+    expect(await 看计划(计2.id)).toMatchObject({ ownerId: 乙.id, done: true, subject: `回访演示二${进公海关待办尾}` });
+  });
+
+  it("分配公海项目（带勾）也带回计划", async () => {
+    const { c, p } = await 底子();
+    const 计 = await 计划(c, 乙.id, "回访演示");
+    await 放回公海(乙, p);
+    expect(await 分配公海项目([p], 丙.id, true)).toMatchObject({ ok: true });
+    expect(await 看计划(计.id)).toMatchObject({ ownerId: 丙.id, done: false, subject: "回访演示" });
+  });
+
+  it("乙还管着客户别的项目：退一号只关点名「一号项目」的计划，别的留着；二号的计划挂了二号也留", async () => {
+    const c = await 客户(乙.id);
+    const p1 = await 项目(乙.id, c, "一号项目");
+    const p2 = await 项目(乙.id, c, "二号项目");
+    const 一 = await 计划(c, 乙.id, "跟进「一号项目」");
+    const 一挂 = await prisma.followPlan.create({ data: { subject: "售后回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: p1 } });
+    const 二 = await 计划(c, 乙.id, "跟进「二号项目」");
+    const 没点名 = await 计划(c, 乙.id, "别的事");
+    await 放回公海(乙, p1);
+    expect(await 看计划(一.id)).toMatchObject({ done: true });
+    expect(await 看计划(一挂.id)).toMatchObject({ done: true });
+    expect(await 看计划(二.id)).toMatchObject({ done: false, subject: "跟进「二号项目」" });
+    expect(await 看计划(没点名.id)).toMatchObject({ done: false });
+    expect(p2).toBeTruthy();
+  });
+
+  it("客户整体进公海连带项目进公海（客户名下在推项目进公海）：计划同样关", async () => {
+    const c = await 客户(乙.id);
+    await 项目(乙.id, c);
+    const 计 = await 计划(c, 乙.id, "回访演示");
+    await prisma.customerPool.create({ data: { customerId: c } });
+    await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
+    expect(await 看计划(计.id)).toMatchObject({ done: true, subject: `回访演示${进公海关待办尾}` });
   });
 });

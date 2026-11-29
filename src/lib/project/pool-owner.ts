@@ -225,7 +225,7 @@ export async function 是我放回的公海项目条件(db: Pick<Prisma.Transact
 }
 
 /**
- * 项目刚进公海（同一笔事务里、单项目客户跟进公海 之后调）：原负责人在这个项目上没做完的待办标成已完成，记录留着。
+ * 项目刚进公海（同一笔事务里、单项目客户跟进公海 之后调）：原负责人在这个项目上没做完的待办和跟进计划标成已完成，记录留着。
  * 待办挂在客户上、不挂项目：客户也进了公海或客户本来就不归他，且他在这位客户下没有别的在推项目 → 他在这位客户上没做完的都关；
  * 不然（客户还归他、或他还在推别的项目）→ 只关标题里点了这个项目名的（「项目名」，超时提醒、回收前一天提醒都是这样写的）。
  * 别的项目只数在推的：已结束的、已进公海的不算。一次进公海几个项目的（客户整包、超时回收），前面的只关点名的，轮到最后一个才关其余的，
@@ -251,6 +251,21 @@ export async function 进公海关待办(
       await tx.task.update({
         where: { id: t.id },
         data: { done: true, doneAt: at, ...(t.title.endsWith(进公海关待办尾) ? {} : { title: `${t.title}${进公海关待办尾}` }) },
+      });
+    }
+    // 跟进计划同待办一起关（11-29 客户：退公海后原负责人看不到项目，计划留着只会成了永远做不完的东西）：范围同上，
+    // 另外挂了这个项目的（售后回访 afterSaleProjectId、培育计划 projectId）也算点名；标题（subject）接同一句尾，doneAt 同一刻，领回时按它认
+    const 计划们 = await tx.followPlan.findMany({
+      where: {
+        customerId: p.customerId, ownerId: 原, done: false,
+        ...(全关 ? {} : { OR: [{ subject: { contains: `「${p.name}」` } }, { projectId: p.id }, { afterSaleProjectId: p.id }] }),
+      },
+      select: { id: true, subject: true },
+    });
+    for (const x of 计划们) {
+      await tx.followPlan.update({
+        where: { id: x.id },
+        data: { done: true, doneAt: at, ...(x.subject.endsWith(进公海关待办尾) ? {} : { subject: `${x.subject}${进公海关待办尾}` }) },
       });
     }
     return 们.length;

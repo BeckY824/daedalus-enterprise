@@ -69,7 +69,7 @@ export function 接上待办痕(reason: string | null, 痕: string | null): stri
 }
 
 /**
- * 出公海：把最近一次进公海时关掉的那一批重新打开、交给新负责人，标题去掉 进公海关待办尾，到期日、内容不动。
+ * 出公海：把最近一次进公海时关掉的那一批待办和跟进计划重新打开、交给新负责人，标题去掉 进公海关待办尾，到期日、内容不动。
  * 同一刻一起进公海的别的项目，标题点了它们名字、又没点这个项目的不带。返回几条
  */
 async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: string; customerId: string; name: string }, 新: string): Promise<number> {
@@ -92,6 +92,15 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
     const 们 = 一批.filter((t) => t.title.includes(`「${p.name}」`) || !别的点名.some((名) => t.title.includes(名)));
     for (const t of 们) {
       await tx.task.update({ where: { id: t.id }, data: { done: false, doneAt: null, ownerId: 新, title: t.title.slice(0, -进公海关待办尾.length) } });
+    }
+    // 跟进计划同一批带回（进公海关待办 同一刻关的）：认法同待办，subject 去尾、交给新负责人，计划时间、方式不动；不勾照旧关着
+    const 计划批 = await tx.followPlan.findMany({
+      where: { customerId: p.customerId, ownerId: 放.fromOwnerId, done: true, doneAt: 放.at, subject: { endsWith: 进公海关待办尾 } },
+      select: { id: true, subject: true, projectId: true, afterSaleProjectId: true },
+    });
+    const 计划们 = 计划批.filter((x) => x.projectId === p.id || x.afterSaleProjectId === p.id || x.subject.includes(`「${p.name}」`) || !别的点名.some((名) => x.subject.includes(名)));
+    for (const x of 计划们) {
+      await tx.followPlan.update({ where: { id: x.id }, data: { done: false, doneAt: null, ownerId: 新, subject: x.subject.slice(0, -进公海关待办尾.length) } });
     }
     return 们.length;
   });

@@ -481,7 +481,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   }
 
   /** 分配的后果（选人框底下那句、批量后果框）：待办怎么走、号码不全 */
-  const 待办说法 = (名: string) => (公海规则.换负责人带待办 ? (带待办 ? `原负责人没做完的待办一起转给 ${名}` : "原负责人没做完的待办不转") : "");
+  const 待办说法 = (名: string) => (公海规则.换负责人带待办 ? (带待办 ? `原负责人没做完的待办、跟进计划一起转给 ${名}` : "原负责人没做完的待办、跟进计划不转") : "");
   const 不全数 = (们: 公海行[]) => (三态开 ? 们.filter((r) => r.号码不全).length : 0);
 
   /** 批量分配：选人框选好人 → 后果框（P-界面-40 批量分配走后果框）→ 分；成了清掉勾选、给撤销条 */
@@ -981,8 +981,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
               {已选}
               {/* 原型 pool.carry：带待办跟着这一批走，默认勾上，可当场改 */}
               {公海规则.换负责人带待办 && (
-                <Checkbox className="nowrap" checked={带待办} onChange={(e) => set带待办(e.target.checked)} title="原负责人没做完的待办一起转给新负责人">
-                  原负责人的待办一起转
+                <Checkbox className="nowrap" checked={带待办} onChange={(e) => set带待办(e.target.checked)} title="原负责人没做完的待办、跟进计划一起转给新负责人">
+                  原负责人的待办、跟进计划一起转
                 </Checkbox>
               )}
               {/* 「领取」是这一条唯一的主色钮 */}
