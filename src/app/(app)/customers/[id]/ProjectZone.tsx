@@ -36,7 +36,18 @@ export type 项目区数据 = {
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
   已并入口?: ReactNode;
+  /** 我写入的补画像、项目已转走 / 进公海：只读回执（项目名 + 现负责人 + 下一步），不出退回 / 撤销按钮 */
+  转走回执?: { 项目名: string; 状态: string; 下一步: string }[];
 };
+
+export function 转走回执条({ 们 }: { 们?: 项目区数据["转走回执"] }) {
+  if (!们?.length) return null;
+  return (
+    <div className="cd-alert" data-testid="project-zone-moved-receipt">
+      {们.map((r, i) => <div key={i}><b>{r.项目名}</b>：{r.状态}。{r.下一步}</div>)}
+    </div>
+  );
+}
 
 const 锁 = (
   <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden focusable="false">
@@ -341,6 +352,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
               : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」或右上角「更多操作」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
           </div>
+          <转走回执条 们={数据.转走回执} />
           {槽.开建项目 && (
             <button type="button" className="cd-add cd-add-big" onClick={槽.开建项目}>
               ＋ 新建项目
@@ -366,7 +378,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       {...当前}
       已并入口={数据.已并入口}
       嵌入={{
-        页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
+        页签行: <><ProjectSwitch 数据={数据} 当前id={当前.p.id} /><转走回执条 们={数据.转走回执} /></>,
         提醒: 槽.提醒,
         挂动作,
         报忙,

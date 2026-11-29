@@ -21,6 +21,31 @@ import type { 项目卡 } from "@/lib/agent/project-proposals";
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 
 export const 最多恢复条数 = 3;
+/** 客户详情上的只读回执：我写入的补画像，项目已转走 / 进公海 / 我此刻管不了。只给项目名、现负责人名、下一步，不出退回 / 撤销按钮 */
+export type 转走回执 = { 项目名: string; 状态: string; 下一步: string };
+
+/**
+ * 写入人在项目转走后进不了项目页、刷新恢复的回执（取恢复回执Action 对管不了的人返回空）到不了他眼前：
+ * 客户详情项目区（他还能看到这位客户时）补一条只读回执。先用一次查询看这位客户名下有没有我写过的补画像，没有就不再往下查。
+ */
+export async function 取转走回执(me: Parameters<typeof 能管项目>[0], customerId: string): Promise<转走回执[]> {
+  // 限定层下转走的项目写入人看不到，列出来只为和自己的写入留痕对号（只用 id，不出库）
+  const 项目们 = await 看全部(() => prisma.project.findMany({ where: { customerId, deletedAt: null }, select: { id: true }, take: 50 }));
+  if (!项目们.length) return [];
+  const 行们 = await prisma.auditLog.findMany({
+    where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: me.id, OR: 项目们.map((p) => ({ detail: { contains: `"项目":${JSON.stringify(p.id)}` } })) },
+    select: { detail: true }, take: 100,
+  });
+  const 有写 = 项目们.filter((p) => 行们.some((x) => (x.detail ?? "").includes(`"项目":${JSON.stringify(p.id)}`)));
+  const 出: 转走回执[] = [];
+  for (const p of 有写.slice(0, 最多恢复条数)) {
+    // 转走后限定层下写入人读不到这个项目：包 看全部 才取得到项目名 / 现负责人；记录里只给他自己的行，人和现值照 能看 守着（看不到不发）
+    const r = (await 看全部(() => 取补画像记录们(p.id, { 谁: me.id }, me))).find((x) => x.指引.项目);
+    if (r?.指引.项目) 出.push({ 项目名: r.项目名, ...r.指引.项目 });
+  }
+  return 出;
+}
+
 /** 项目画像那块「AI 补画像记录」最多取多少条（新到旧；再老的从操作记录进） */
 export const 记录最多条数 = 50;
 

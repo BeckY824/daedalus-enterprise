@@ -33,7 +33,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
+import { 转走回执条 } from "@/app/(app)/customers/[id]/ProjectZone";
+import { renderToStaticMarkup } from "react-dom/server";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 读项目区, 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -87,6 +90,29 @@ describe("客户详情的项目区", () => {
     const 别家 = (await prisma.customer.create({ data: { name: "别家", phone: "13900000012", salesOwnerId: 甲.id } })).id;
     const 别家项目 = (await prisma.project.create({ data: { name: "别家项目", customerId: 别家, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "需求确认" } })).id;
     expect((await 区(甲, 客户, 别家项目))!.当前?.p.id).toBe(我的);
+  });
+
+  it("我写入的补画像、项目转走后：写入人在项目区拿到只读回执（项目名 + 现负责人 + 下一步），别人和没写过的没有", async () => {
+    // 乙写入补画像；项目当前在乙名下 = 乙管得了，不出回执；转给甲后乙管不了，出回执（乙连这个项目都看不到，只给项目名、现负责人名、下一步）
+    await prisma.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 乙.id, userName: "yi", summary: "x", detail: JSON.stringify({ 画像: { 号: "11111111-1111-1111-1111-111111111111", 项目: 同事的, 可撤: true, 写入: [{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }] } }) } });
+    const 取 = async (u: 人) => (await 以(u, async () => 读项目区(u as never, 客户, await 客户页项目列表(u as never, 客户), null))).转走回执;
+    expect(await 取(乙)).toBeUndefined();
+    await prisma.project.update({ where: { id: 同事的 }, data: { ownerId: 甲.id, budgetLevel: "预算充足" } });
+    忘掉企业版范围();
+    const 们 = await 取(乙);
+    expect(们).toHaveLength(1);
+    expect(们![0]).toMatchObject({ 项目名: "同事在推的项目", 状态: "项目已转给 jia，这里不能再退回" });
+    expect(们![0].下一步).toContain("请找现在的负责人 jia");
+    expect(JSON.stringify(们)).not.toContain("budgetLevel");
+    expect(await 取(甲)).toBeUndefined();
+  });
+
+  it("只读回执条：写项目名 + 状态 + 下一步，不出按钮；没有回执不渲染", () => {
+    expect(renderToStaticMarkup(转走回执条({ 们: undefined }) ?? null)).toBe("");
+    const h = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: "请找现在的负责人 某人" }] })!);
+    expect(h).toContain("项目甲");
+    expect(h).toContain("项目已转给 某人，这里不能再退回。请找现在的负责人 某人");
+    expect(h).not.toContain("<button");
   });
 
   it("没有项目：页签空、当前 null（空状态）", async () => {

@@ -5,7 +5,9 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 取转走回执 } from "@/lib/project/profile-receipts";
 import { 读项目详情 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -82,6 +84,8 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   const 页签们 = 可看.filter((p) => !读不了.has(p.id));
   const 锁数 = await 锁数P;
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
+  // 我写入的补画像、项目已转走 / 进公海：写入人进不了项目页，在客户详情项目区给一条只读回执（企业版；出错当没有）
+  const 转走回执 = 企业版() ? await 取转走回执(me, customerId).catch(() => []) : [];
   const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
-  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前 };
+  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(转走回执.length ? { 转走回执 } : {}) };
 }

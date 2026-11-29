@@ -17,7 +17,7 @@ export type 实际撤销态 = { 可撤: boolean; 只读?: boolean; 画像项: { 
 export function 状态句(t: 实际撤销态): string {
   const 都退了 = t.画像项.length > 0 && t.画像项.every((x) => t.项态[x.键] === "已退");
   if (都退了) return "已确认写入，已全部退回";
-  if (!t.可撤) return `已确认写入，${推进说}`;
+  if (!t.可撤) return `已确认写入，${推进说}（原因和下一步见上）`;
   if (t.画像项.length > 0 && t.画像项.every((x) => !!t.项态[x.键])) return "已确认写入，不能撤（每一项写入后都已退回或改过，原因和下一步见上）";
   if (t.只读) return "已确认写入，不能撤（项目此刻已不在原写入人名下或管不了，原因和下一步见上）";
   return "已确认写入，可撤销 / 逐项退回";

@@ -42,7 +42,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
-const { 取恢复回执, 取撤销态, 取项目补画像记录们 } = await import("@/lib/project/profile-receipts");
+const { 取恢复回执, 取撤销态, 取项目补画像记录们, 取转走回执 } = await import("@/lib/project/profile-receipts");
 const { 状态句 } = await import("@/app/(app)/settings/audit-ai-detail");
 const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
 
@@ -408,6 +408,18 @@ describe("取建议、确认落库（真库）", () => {
         expect(态.指引.项目).toEqual({ 状态: "项目已转给 d2-bing，这里不能再退回", 下一步: "请找现在的负责人 d2-bing，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" });
       });
 
+      it("转走后写入人在客户详情拿到只读回执：项目名 + 现负责人 + 下一步；没转走 / 别人 / 别的客户都没有", async () => {
+        await 凭据();
+        const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
+        expect(await 取转走回执(我(), 客)).toEqual([]);
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+        const 们 = await 取转走回执(我(), 客);
+        expect(们).toEqual([{ 项目名: "QA项目", 状态: "项目已转给 d2-bing，这里不能再退回", 下一步: 项目管不了话({ 负责人名: "d2-bing", 在公海: false, 能领: false, 自己放的: false }).下一步 }]);
+        expect(JSON.stringify(们)).not.toContain("budgetLevel");
+        expect(await 取转走回执({ id: 丙.id, role: "SALES" }, 客)).toEqual([]);
+        expect(await 取转走回执(我(), "不存在的客户")).toEqual([]);
+      });
+
       it("系统管理员看别人写入：只读按写入人算（项目仍在写入人名下 = 不只读；转走 = 只读）", async () => {
         await 凭据();
         const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
@@ -639,7 +651,7 @@ describe("取建议、确认落库（真库）", () => {
         const 有人 = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
         expect(有人).toMatchObject({ ok: false, 原因: "改过" });
         expect((有人 as { error: string }).error).toBe("预算能力：这一项写入后又改过，不能退");
-        expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请在项目画像里直接改这一项，也可请改它的 d2-bing 改回来$/);
+        expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请找改它的 d2-bing 改回来，你也可以在项目画像里直接改这一项$/);
         // 整卡撤：另一项照退、预算能力带下一步
         const 整 = await 撤回画像卡(我(), r.撤销 as never);
         expect(整).toMatchObject({ ok: true, 没退: [{ 键: "budgetLevel", 说明: expect.stringContaining("d2-bing") }] });
@@ -720,7 +732,7 @@ describe("取建议、确认落库（真库）", () => {
           expect((无人 as { 说明: Record<string, string> }).说明.budgetLevel).toBe("现在是「预算不足」。要改请在项目画像里直接改这一项");
           await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
           const 有人 = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
-          expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请在项目画像里直接改这一项，也可请改它的 d2-bing 改回来$/);
+          expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请找改它的 d2-bing 改回来，你也可以在项目画像里直接改这一项$/);
           expect((有人 as { 说明: Record<string, string> }).说明.budgetLevel).not.toContain("改成了");
         });
 
@@ -748,8 +760,8 @@ describe("取建议、确认落库（真库）", () => {
           expect(句).toContain("请找项目负责人 d2-bing（或系统管理员）在项目看板");
           expect(推进下一步({ 能管: false, 能看: false, 负责人名: null, 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人（或系统管理员）在项目看板");
           expect(推进下一步({ 能管: false, 能看: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目看板");
-          // 系统管理员看别人的：写「你是系统管理员，可直接…，也可找项目负责人 X」
-          expect(推进下一步({ 能管: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toBe("画像项可在项目画像里逐项直接改；这次推进的节点你是系统管理员，可直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 d2-bing 拖");
+          // 系统管理员看别人的：写「你有权限直接…，也可找项目负责人 X」
+          expect(推进下一步({ 能管: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toBe("画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 d2-bing 拖");
         });
 
         it("10 R8 口径：拿回项目话写客户详情「更多操作」里的「项目转让」+ P-转-01 四种人；改过人就是现负责人合一句；公海去掉「也可请改它的」", () => {
@@ -781,7 +793,7 @@ describe("取建议、确认落库（真库）", () => {
           await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
           const 卡 = (await 以谁的身份(乙.id, () => 取项目补画像记录们(项目id, 我())))[0];
           expect(卡.项态.budgetLevel).toBe("改过");
-          expect(卡.指引.改过.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请在项目画像里直接改这一项，也可请改它的 d2-bing 改回来$/);
+          expect(卡.指引.改过.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。要改请找改它的 d2-bing 改回来，你也可以在项目画像里直接改这一项$/);
           // 根因（3706 实操）：限定层对非管理员只给自己的操作日志行，别人改的留痕要包 看全部 才读得到（这里的测试库没开组织规则、限定层不生效，钉源码）
           const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/profile-receipts.ts"), "utf8");
           expect(源).toMatch(/取改动们 = async \(\) => 改动们 \?\?= await 看全部\(\(\) => prisma\.auditLog\.findMany\(/);
