@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
 import { Select, Input, Tag, Checkbox } from "antd";
@@ -236,7 +237,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               />
               {c.覆盖 && !c.追加 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
               {c.追加 && <span className="prop-f-v">在原有的基础上增加</span>}
-              <span className="prop-f-v prop-f-src" title={c.来源}>沟通里：{c.来源}</span>
+              <Src来源句 text={`沟通里：${c.来源}`} title={c.来源} />
             </F>
           );
         })}
@@ -248,6 +249,34 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
         </F>
       )}
     </>
+  );
+}
+
+/** 补画像来源句：一行 + 省略号（.fulltext），桌面悬停由全站 TruncTip 出全文；触屏没有悬停，点一下展开、再点或点外面收起 */
+function Src来源句({ text, title }: { text: string; title: string }) {
+  const [开, set开] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!开) return;
+    const 外 = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) set开(false);
+    };
+    document.addEventListener("pointerdown", 外);
+    return () => document.removeEventListener("pointerdown", 外);
+  }, [开]);
+  return (
+    <span
+      ref={ref}
+      className={`prop-f-v prop-f-src fulltext${开 ? " is-open" : ""}`}
+      title={title}
+      role="button"
+      tabIndex={0}
+      aria-expanded={开}
+      onClick={() => set开(!开)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), set开(!开))}
+    >
+      {text}
+    </span>
   );
 }
 

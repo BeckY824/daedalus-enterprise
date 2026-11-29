@@ -310,12 +310,26 @@ describe("入口接线（源码扫描）", () => {
   });
   it("手机窄屏：补画像来源句换到选项下面整行、一行省略号（不挤成竖条）；类名在组件、规则并进 767 媒体块、不新增 !important", () => {
     const tsx = 读("src/components/ProjectProposalFields.tsx");
-    expect(tsx).toMatch(/className="prop-f-v prop-f-src" title=\{c\.来源\}/);
+    expect(tsx).toMatch(/prop-f-v prop-f-src fulltext/);
     const css = 读("src/app/globals.css");
     const 行 = css.split("\n").find((l) => l.includes("html.fbt-room .profile-suggest-float") && l.startsWith("@media (max-width: 767px)")) ?? "";
     expect(行).toMatch(/\.prop-f-block:has\(> \.prop-f-src\) \{ flex-wrap: wrap; \}/);
-    expect(行).toMatch(/\.prop-f-block > \.prop-f-src \{[^}]*flex: 1 1 100%[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+    expect(行).toMatch(/\.prop-f-block > \.prop-f-src \{ flex: 1 1 100%; \}/);
     expect(行).not.toContain("!important");
+  });
+  it("来源句所有宽度都一行省略（复用 .fulltext）、触屏点一下展开看全文、再点或点外面收起；不用行内 style / !important", () => {
+    const tsx = 读("src/components/ProjectProposalFields.tsx");
+    expect(tsx).toMatch(/function Src来源句\(/);
+    expect(tsx).toMatch(/prop-f-v prop-f-src fulltext\$\{开 \? " is-open" : ""\}/);
+    expect(tsx).toMatch(/aria-expanded=\{开\}/);
+    expect(tsx).toMatch(/onClick=\{\(\) => set开\(!开\)\}/);
+    expect(tsx).toMatch(/addEventListener\("pointerdown"/);
+    expect(tsx).toMatch(/<Src来源句 text=\{`沟通里：\$\{c\.来源\}`\} title=\{c\.来源\} \/>/);
+    const css = 读("src/app/globals.css");
+    const 行 = css.split("\n").find((l) => l.startsWith(".prop-f-block > .prop-f-src.is-open")) ?? "";
+    expect(行).toMatch(/white-space: normal/);
+    expect(行).not.toContain("!important");
+    expect(css).toMatch(/\.fulltext,\s*\.clamp,\s*\.clamp-1 \{[^}]*white-space: nowrap/);
   });
   it("首页 AI 只认卡种类：不新增出卡工具", () => {
     expect(读("src/lib/agent/project-tools.ts")).not.toContain("project_profile");
