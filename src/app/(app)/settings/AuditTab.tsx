@@ -84,7 +84,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                 rowKey="id"
                 size="middle"
                 dataSource={logs}
-                // 留个底：手机上（scroll x=480）内容那列还有 136 宽（480-152-96-96），放不下就在框里横滚；1024 的设置页约 494，不滚
+                // 留个底：手机上（scroll x=480）内容那列还有 136 宽（480-152-96-96），再扣展开列约 88 后约 48，放不下就在框里横滚；1024 的设置页约 494，不滚
                 scroll={{ x: 480 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
                 locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
@@ -92,16 +92,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   // 明细平时折起来，要追细节时再展开
                   rowExpandable: (r) => !!r.detail,
                   expandedRowRender: (r) => (
-                    <div
-                      style={{
-                        margin: 0,
-                        fontSize: 12,
-                        textAlign: "left",
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-all",
-                        color: "var(--ink-soft)",
-                      }}
-                    >
+                    <div className="audit-detail">
                       {明细文字(r.detail)}
                     </div>
                   ),
