@@ -11,7 +11,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 公海看领范围, 公海客户线们, 公海项目线们, 行可见 } from "@/lib/enterprise/pool-line";
+import { 公海看领范围, 公海客户线们, 公海项目线们, 公海只给名字的客户, 行可见 } from "@/lib/enterprise/pool-line";
+import { 没设线看公海话 } from "@/lib/enterprise/pool-line-text";
 import type { Prisma } from "@/generated/prisma";
 
 /**
@@ -74,20 +75,23 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 进得了客户详情的直接去客户页那个项目页签（第 2 批审查 #3），拿不准的照旧 /projects/<id> 由项目页判
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   // E-494 2b：别线公海的客户、项目只露名字（用于查重），附注（学校、阶段、节点、所属客户）不给，点进去详情只读；没设线的人公海都当别线
-  const 范 = 公海看领范围(me, await 权限组织());
+  const 组织 = await 权限组织();
+  const 范 = 公海看领范围(me, 组织);
   const 看线 = !范.放行 && (范.无权 || !!范.限);
   const [客户线, 项目线] = 看线
     ? await Promise.all([公海客户线们(prisma, 客户们.map((c) => c.id)), 公海项目线们(prisma, 能开项目.filter((p) => p.pooledAt).map((p) => p.id))])
     : [new Map<string, string>(), new Map<string, string>()];
+  // 联系人组：所属客户在别线公海 / 判不出 / 没设线的人看的公海里，只给所属客户名，不给职务和打码号码（和「别线只给名字」一致，E-494 r2）
+  const 联系人只名字 = 看线 ? await 公海只给名字的客户(me, 组织, 联系人们.map((c) => c.customerId)) : new Set<string>();
   const 别 = (l: string | undefined) => l !== undefined && !行可见(范, l as never);
-  const 别线话 = "公海 · 别的业务线（只能看）";
+  const 别线话 = 范.无权 ? `公海 · ${没设线看公海话}` : "公海 · 别的业务线（只能看）";
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
     客户: [...客户们.map((c) => ({ id: c.id, name: 客户显名(c), 附注: 别(客户线.get(c.id)) ? 别线话 : 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
     项目: 能开项目.map((p) => ({ id: p.id, name: p.name, 附注: 别(项目线.get(p.id)) ? 别线话 : 拼(p.customer ? 客户显名(p.customer) : null, p.phase, p.node), 去: 链.get(p.id) ?? `/projects/${p.id}` })),
     // 联系人没有自己的详情页，点了去所属客户
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 联系人只名字.has(c.customerId) ? 拼(c.customer ? 客户显名(c.customer) : null) : 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone)), 去: `/customers/${c.customerId}` })),
   };
 }
 

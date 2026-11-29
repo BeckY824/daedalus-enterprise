@@ -165,6 +165,16 @@ type 客户范围 = "mine" | "team" | "pool" | "page" | "all";
 const 归属叫法 = { 我: "我负责的", 别人: "同事或下属负责的", 公海: "公海" } as const;
 const 客户归属 = (me: string, c: { salesOwnerId: string | null; pool?: unknown }): string =>
   c.pool ? 归属叫法.公海 : c.salesOwnerId === me ? 归属叫法.我 : 归属叫法.别人;
+/**
+ * E-494 r2：首页 AI 看公海客户按业务线收（别线的、判不出的、没设线的人看的公海 = 只给名字，不给号码、档案、跟进、项目）。
+ * 回这批客户里只能给名字的 id；不是企业版 / 系统管理员 = 空
+ */
+async function 只给名字的公海客户(ctx: { userId: string }, ids: readonly string[]): Promise<Set<string>> {
+  if (!企业版() || !ids.length) return new Set();
+  const [{ 公海只给名字的客户 }, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
+  return 公海只给名字的客户({ id: ctx.userId }, await 权限组织(), ids);
+}
+const 只给名字话 = "这是公海里别的业务线（或还没判出内贸 / 外贸、或你还没设业务线）的客户，只能告诉你名字，看不到号码、档案和跟进";
 /** 公海里的客户负责人一栏只写「公海」：原负责人不该从 AI 这边露出来（公海页签同样不列原负责人） */
 const 客户负责人名 = (c: { pool?: unknown; salesOwner: { name: string } }) => (c.pool ? "公海" : 负责人显示名(c.salesOwner.name));
 function 认客户范围(args: Record<string, unknown>, ctx: ToolContext, 有页面条件: boolean): 客户范围 {
@@ -299,13 +309,14 @@ export const TOOLS: Tool[] = [
         范围 === "mine" ? prisma.customer.count({ where: { AND: [条件, { pool: { is: null } }, { salesOwnerId: { not: me } }] } }) : Promise.resolve(0),
       ]);
       const rows = 范围 === "mine" ? 我的行 : [...我的行, ...(await 取(别的, 30 - 我的行.length))];
+      const 只名字 = await 只给名字的公海客户(ctx, rows.filter((r) => r.pool).map((r) => r.id));
       const data = {
         total,
         shown: rows.length,
         范围: 范围说法[范围],
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 号(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
+        customers: rows.map((r) => 只名字.has(r.id) ? { id: r.id, name: 客户显名(r), 归属: 归属叫法.公海, 说明: 只给名字话 } : ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 号(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
       };
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
@@ -410,14 +421,22 @@ export const TOOLS: Tool[] = [
             data: 附 ?? { 找到: 0, error: "当前可访问范围内未找到该客户；无法据此判断记录不存在还是无权访问" },
           };
         }
-        if (候选.length > 1)
+        if (候选.length > 1) {
+          const 候选只名字 = await 只给名字的公海客户(ctx, 候选.filter((c) => c.pool).map((c) => c.id));
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => 候选只名字.has(c.id) ? { id: c.id, 姓名: 客户显名(c), 归属: 归属叫法.公海, 说明: 只给名字话 } : { id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 负责人: 客户负责人名(c) }) },
           };
+        }
         id = 候选[0].id;
       }
       if (!id) return { summary: "没给客户", data: { error: "id / name 至少给一个" } };
+      // E-494 r2：别线 / 判不出 / 没设线的人看的公海客户只给名字（档案、联系人、跟进原文、名下项目都不读）
+      if ((await 只给名字的公海客户(ctx, [id])).has(id)) {
+        const 名 = await prisma.customer.findUnique({ where: { id }, select: 显名列 });
+        if (!名) return { summary: "当前可访问范围内未找到这位", data: { 找到: 0, error: "当前可访问范围内未找到该客户；无法据此判断记录不存在还是无权访问" } };
+        return { summary: `${客户显名(名)}：${只给名字话}`, data: { id, name: 客户显名(名), 归属: 归属叫法.公海, 说明: 只给名字话 } };
+      }
       // 企业版：挂在我看不到的项目上的沟通不给模型（同客户页沟通记录，P-看-12）；条数、上次跟进都从这批算。非企业版 null 照旧
       const 可见跟进 = await 客户跟进可见条件(await 读我(ctx.userId), id);
       const c = await prisma.customer.findUnique({
@@ -824,7 +843,7 @@ export const TOOLS: Tool[] = [
       */
       // 仅记录用的（X-147，还停在潜客培育）同样照列、不计入（不进统计 = 历史分析 + 仅记录用）
       const 计数where = 并条件(where, 不进统计);
-      const [total, 各阶段, 回填数, rows0] = await Promise.all([
+      const [total0, 各阶段0, 回填数0, rows0] = await Promise.all([
         prisma.project.count({ where: 计数where }),
         prisma.project.groupBy({ by: ["phase"], where: 计数where, _count: { _all: true } }),
         prisma.project.count({ where: 并条件(where, { OR: [历史分析的, 仅记录用的] }) }),
@@ -840,10 +859,23 @@ export const TOOLS: Tool[] = [
       const rows = 企业版() && rows0.some((p) => p.pooledAt)
         ? await (async () => {
           const [{ 滤掉别线公海项目 }, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
-          const 留 = new Set((await 滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), rows0.filter((p) => p.pooledAt))).map((p) => p.id));
+          const 留 = new Set((await 滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), rows0.filter((p) => p.pooledAt), { 判不出也滤: true })).map((p) => p.id));
           return rows0.filter((p) => !p.pooledAt || 留.has(p.id));
         })()
         : rows0;
+      // E-494 r2：问公海项目时，总数、各阶段数、回填数也只数看得到的（别线、判不出、没设线的不数），不然个数把别线公海项目露出来
+      let total = total0, 各阶段 = 各阶段0, 回填数 = 回填数0;
+      if (企业版() && args.pooled === true) {
+        const [池, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
+        const org = await 权限组织();
+        if (池.公海要过滤({ id: ctx.userId }, org)) {
+          const 滤 = <T extends { id: string }>(行: readonly T[]) => 池.滤掉别线公海项目({ id: ctx.userId }, org, 行, { 判不出也滤: true });
+          const 数的 = await 滤(await prisma.project.findMany({ where: 计数where, select: { id: true, phase: true } }));
+          total = 数的.length;
+          各阶段 = [...new Set(数的.map((p) => p.phase))].map((phase) => ({ phase, _count: { _all: 数的.filter((p) => p.phase === phase).length } })) as typeof 各阶段0;
+          回填数 = (await 滤(await prisma.project.findMany({ where: 并条件(where, { OR: [历史分析的, 仅记录用的] }), select: { id: true } }))).length;
+        }
+      }
       const [人, 可见, 后售们] = await Promise.all([
         prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),
         看得到的客户(rows.map((p) => p.customerId)),
@@ -1283,9 +1315,18 @@ export const TOOLS: Tool[] = [
           ]),
         ),
       );
+      // E-494 r2：「公海」表里别线 / 判不出 / 没设线的人看的公海客户只给名字（退回人、原因、时间也不给）
+      const 终结果 = 规格.表 === "公海"
+        ? await (async () => {
+            const 只名字 = await 只给名字的公海客户(ctx, rows.map((r) => String(r.customerId)));
+            if (!只名字.size) return 结果;
+            const 名们 = new Map((await prisma.customer.findMany({ where: { id: { in: [...只名字] } }, select: 显名列 })).map((c) => [c.id, 客户显名(c)]));
+            return rows.map((r, i) => 只名字.has(String(r.customerId)) ? { 客户: 名们.get(String(r.customerId)) ?? "（看不到名字）", 说明: 只给名字话 } : 结果[i]);
+          })()
+        : 结果;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见 },
+        data: { 查询: 话, 总数, 列出: rows.length, 结果: 终结果, ...额外可见 },
       };
     },
   },

@@ -15,6 +15,7 @@ import type { 组织 } from "./org-core";
 import type { 业务线 } from "@/lib/sync/dept-policy";
 import { 公海看领范围, 公海客户线们, 公海项目线们, 公海判不出的, 行可领, 未定线 } from "./pool-line";
 import { 看全部 } from "@/lib/team-scope";
+import { 没设线看公海话 } from "./pool-line-text";
 
 import { 客户显名, 显名列 } from "./customer-title";
 type 库 = Prisma.TransactionClient | typeof prisma;
@@ -67,12 +68,35 @@ export function 别线话(别: 别线的, 线: 业务线 | null, 动作: string)
   return `${句.join("；")}，整批没有${动作}`;
 }
 
+/** 系统管理员分配时：这批公海客户、项目里有判不出内贸 / 外贸的，整批拦，话里点名并说先设线 */
+async function 判不出不能分(db: 库, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<string | null> {
+  const 客户ids = [...new Set(ids.客户 ?? [])];
+  const 项目ids = [...new Set(ids.项目 ?? [])];
+  if (!客户ids.length && !项目ids.length) return null;
+  return 看全部(async () => {
+    const 公海项目ids = 项目ids.length ? (await db.project.findMany({ where: { id: { in: 项目ids }, pooledAt: { not: null } }, select: { id: true } })).map((p) => p.id) : [];
+    const [客户表, 项目表] = await Promise.all([客户ids.length ? 公海客户线们(db, 客户ids) : new Map<string, string>(), 公海项目ids.length ? 公海项目线们(db, 公海项目ids) : new Map<string, string>()]);
+    const 未客户 = 客户ids.filter((id) => 客户表.get(id) === 未定线);
+    const 未项目 = 公海项目ids.filter((id) => 项目表.get(id) === 未定线);
+    if (!未客户.length && !未项目.length) return null;
+    const [客户行, 项目行] = await Promise.all([
+      未客户.length ? db.customer.findMany({ where: { id: { in: 未客户.slice(0, 5) } }, select: { ...显名列 } }) : [],
+      未项目.length ? db.project.findMany({ where: { id: { in: 未项目.slice(0, 5) } }, select: { name: true } }) : [],
+    ]);
+    const 名 = [...客户行.map((c) => `「${客户显名(c)}」`), ...项目行.map((p) => `项目「${p.name}」`)];
+    const 共 = 未客户.length + 未项目.length;
+    return `${名.join("、")}${共 > 名.length ? ` 等 ${共} 个` : ""}还没判出内贸 / 外贸，先设业务线再分配，整批没有分配`;
+  });
+}
+
 /** 一步到位：有不能动的回那句话，全能动（或不限线）回 null。没设业务线的人整批都不能动 */
 export async function 公海按线拦(
   db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }, 动作: string,
 ): Promise<string | null> {
   const 范 = 公海看领范围(me, org);
-  if (范.放行 || (!范.无权 && !范.限)) return null;
+  if (范.放行) return null;
+  // 系统管理员不限线，但判不出的行不能直接分给同事（E-500：设线之后才放进对应线）；只管分配，标无效 / 恢复 / 撤销分配照旧
+  if (!范.无权 && !范.限) return 动作 === "分配" ? 判不出不能分(db, ids) : null;
   if (范.无权) return `你还没有设业务线，先请系统管理员给你设上业务线，才能${动作}公海的客户和项目`;
   return 别线话(await 公海别线的(db, me, org, ids), 范.限, 动作);
 }
@@ -81,17 +105,22 @@ export async function 公海按线拦(
  * 详情页（客户 / 项目）这行公海行对我是什么态（E-494 2b）：只读 = 别线的、判不出的（系统管理员除外，照常）；
  * 判不出 = 没人领得了（系统管理员看到醒目设线入口）；能设线 = 系统管理员（企业版按线开着）。不在公海的行不要调。
  */
-export type 公海详情态 = { 只读: boolean; 判不出: boolean; 能设线: boolean };
+export type 公海详情态 = { 只读: boolean; 判不出: boolean; 能设线: boolean; 无权: boolean };
+export { 没设线看公海话 };
 export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<公海详情态> {
   const 范 = 公海看领范围(me, org);
-  if (范.放行) return { 只读: false, 判不出: false, 能设线: false };
-  if (!范.无权 && !范.限) {
+  if (范.放行) return { 只读: false, 判不出: false, 能设线: false, 无权: false };
+  // 没设业务线的非系统管理员：按无权限处理，详情页不给只读整页（E-494 r2，E-500「没设业务线的人先不给公海权限」）
+  if (范.无权) return { 只读: true, 判不出: false, 能设线: false, 无权: true };
+  if (!范.限) {
+    // 设线只给判不出的行摆（判得出的行 poolLine 不生效；管理员改线兜错判在 E-494 r3 另做）
     const 未 = await 公海判不出的(db, ids);
-    return { 只读: false, 判不出: 未.客户.size + 未.项目.size > 0, 能设线: true };
+    const 判不出 = 未.客户.size + 未.项目.size > 0;
+    return { 只读: false, 判不出, 能设线: 判不出, 无权: false };
   }
   const 别 = await 公海别线的(db, me, org, ids);
   const 全 = [...别.客户, ...别.项目];
-  return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false };
+  return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false, 无权: false };
 }
 
 /**
@@ -102,5 +131,5 @@ export const 别线只读话 = "这是别的业务线（或还没判出业务线
 export async function 公海写入拦(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<string | null> {
   if (!org) return null;
   const 态 = await 公海详情态of(db, me, org, ids);
-  return 态.只读 ? 别线只读话 : null;
+  return 态.无权 ? 没设线看公海话 : 态.只读 ? 别线只读话 : null;
 }

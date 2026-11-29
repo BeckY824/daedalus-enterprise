@@ -32,6 +32,7 @@ import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 公海详情态of } from "@/lib/enterprise/pool-line-guard";
+import { 公海无权 } from "@/lib/enterprise/pool-line";
 import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
@@ -95,6 +96,8 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
  */
 export type 项目详情载入 =
   | { 种: "无" }
+  /** 没设业务线的人点进公海项目：按无权限处理（E-494 r2），页面说「你还没设业务线，暂时不能看公海」 */
+  | { 种: "无线" }
   | { 种: "转向"; 到: string }
   | { 种: "有"; customerId: string; 露: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
 
@@ -138,7 +141,7 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
  * 口径和 读项目详情 + 页面那条跳转一一对上：找不到 / 市场挡 / 能看项目不过 / 公海回避 = 无；市场列表里有 = 转向；
  * 看得到客户（= 露 且 客户入口 详情）= 跳客户页项目页签；看不到客户的（只读卡、只露名字）= 留在项目页读整份
  */
-export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
+export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "无线" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
   if (!企业版()) return { 种: "留" };
   const p = await prisma.project.findUnique({
     where: { id },
@@ -149,7 +152,9 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   const 已加入 = p.members.map((m) => m.userId);
   const 市场 = await 市场去向(me, p, 已加入);
   if (市场) return 市场;
-  if (!能看项目(me, { ...p, 已加入 }, await 权限组织())) return { 种: "无" };
+  const org = await 权限组织();
+  if (!能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
+  if (p.pooledAt && 公海无权(me, org)) return { 种: "无线" };
   // 只负责项目的人（仅项目，lib/enterprise/project-only-customers.ts）：客户看不到也跳客户页，那边是受限客户详情
   if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
   if (p.pooledAt && 原负责人回避()) {
@@ -237,6 +242,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   if (市场) return 市场;
   // 数据层（lib/team-scope.ts 看得到的项目）在「按组织看客户」开着时已经筛过；关着也按业务角色再挡一遍
   if (企业版() && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
+  if (企业版() && p.pooledAt && 公海无权(me, org)) return { 种: "无线" };
   const 能改 = 能管项目(me, p, org);
   const 能转 = 能转让项目(me, p, org);
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）

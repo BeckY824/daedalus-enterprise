@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 回收站副手键 } from "@/lib/enterprise/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海, 撤销公海, 设公海业务线 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 公海分配候选 } from "@/lib/owners";
@@ -132,6 +132,10 @@ describe("公海分配按线（客户）", () => {
     const b = await 公海客户();
     expect(await 以(内贸销管, () => 分配公海([a.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("请系统管理员设线") });
     expect(await 以(外贸条线, () => 分配公海([b.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("请系统管理员设线") });
+    // E-494 r2：系统管理员也不能把判不出的直接分给同事，先设业务线再分配
+    expect(await 以(系统管理员, () => 分配公海([a.id, b.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("先设业务线再分配") });
+    expect(await 在公海(a.id)).toBe(true);
+    await 以(系统管理员, () => 设公海业务线([a.id, b.id], [], "内贸"));
     expect(await 以(系统管理员, () => 分配公海([a.id, b.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 2 });
   });
 

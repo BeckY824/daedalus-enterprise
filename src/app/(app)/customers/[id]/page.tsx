@@ -39,7 +39,9 @@ import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
-import { 公海别线的, 公海详情态of } from "@/lib/enterprise/pool-line-guard";
+import { 公海详情态of } from "@/lib/enterprise/pool-line-guard";
+import { 公海无权 } from "@/lib/enterprise/pool-line";
+import PoolNoLine from "../../pool/PoolNoLine";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
@@ -128,6 +130,8 @@ export default async function CustomerDetailPage({
   customer.plans = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
 
   const 企 = 企业版();
+  // E-494 r2：没设业务线的非系统管理员点进公海客户（搜索、链接）= 无权限，不给只读整页
+  if (企 && customer.pool && (await 公海无权(me, await 权限组织()))) return <PoolNoLine />;
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*
@@ -354,7 +358,7 @@ export default async function CustomerDetailPage({
       公海设线={公海态?.能设线 ? { 判不出: 公海态.判不出 } : undefined}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
       恢复无效={企 && !!customer.pool && !!customer.poolInvalidAt && 能恢复(me, await 权限组织())
-        && !(await 公海别线的(prisma, me, await 权限组织(), { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
+        && !公海态?.只读 ? 恢复有效客户 : undefined}
       能新建项目={!企 || 能新建和领取(me, await 权限组织())}
       能改沟通={可改沟通}
       能删沟通={可删沟通}

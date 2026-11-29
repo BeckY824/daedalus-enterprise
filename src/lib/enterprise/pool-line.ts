@@ -24,6 +24,7 @@ import { 区域定线, 区域of, 按区域分配的角色们 } from "./customer-
 import { 是业务线 } from "./assign-line";
 import { 企业版 } from "./switch";
 import { 是系统管理员 } from "./permissions";
+import { 客户显名, 显名列 } from "./customer-title";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 地址 = Partial<客户地址> | null | undefined;
@@ -268,9 +269,10 @@ export async function 别线公海项目ids(me: 谁, org: 组织 | null, 项目i
 
 /**
  * 一批公海项目里滤掉这个人看不到的别线项目（内存里滤，不拼 NOT IN 名单：渠道名单 / 渠道页「另 M 条在公海」用）。
- * 线来自整个公海的 20 秒缓存；不看线的（放行、系统管理员）原样返回，不触发整公海重算；没设线的什么都看不到，直接空
+ * 线来自整个公海的 20 秒缓存；不看线的（放行、系统管理员）原样返回，不触发整公海重算；没设线的什么都看不到，直接空。
+ * 选项 判不出也滤（首页 AI 用：判不出的和别线一样只给名字，E-494 r2）：默认判不出的留着（设了线的人看得到）
  */
-export async function 滤掉别线公海项目<T extends { id: string }>(me: 谁, org: 组织 | null, 行: readonly T[]): Promise<T[]> {
+export async function 滤掉别线公海项目<T extends { id: string }>(me: 谁, org: 组织 | null, 行: readonly T[], 选项: { 判不出也滤?: boolean } = {}): Promise<T[]> {
   const 范 = 公海看领范围(me, org);
   if (不看线(范)) return [...行];
   if (范.无权 || !行.length) return [];
@@ -278,7 +280,28 @@ export async function 滤掉别线公海项目<T extends { id: string }>(me: 谁
   // S3：缓存里缺的（20 秒内新进公海的）当场算线再补，别线新入公海的不多露那 20 秒；量通常很小
   const 缺 = 行.filter((r) => !表.has(r.id)).map((r) => r.id);
   const 补 = 缺.length ? await 公海项目线们(prisma, 缺) : new Map<string, 公海线>();
-  return 行.filter((r) => { const l = 表.get(r.id) ?? 补.get(r.id); return !l || 行可见(范, l); });
+  return 行.filter((r) => { const l = 表.get(r.id) ?? 补.get(r.id); return !l || (选项.判不出也滤 ? 行可领(范, l) : 行可见(范, l)); });
+}
+
+/** 这个人看公海要不要按线过滤（false = 放行 / 系统管理员，什么都看得到；true 含没设线的） */
+export const 公海要过滤 = (me: 谁, org: 组织 | null): boolean => !不看线(公海看领范围(me, org));
+
+/**
+ * 首页 AI、全局搜索联系人组用：这批客户里「只能给名字」的公海客户 id——别线的、判不出的、没设线的人看到的全部公海客户（E-494 r2）。
+ * 不在公海的客户不算；不看线的（放行、系统管理员）回空。线来自整个公海 20 秒缓存，缓存里缺的当场补算
+ */
+export async function 公海只给名字的客户(me: 谁, org: 组织 | null, ids: readonly string[]): Promise<Set<string>> {
+  const 范 = 公海看领范围(me, org);
+  const 去重 = [...new Set(ids)];
+  if (不看线(范) || !去重.length) return new Set();
+  const 在公海: string[] = [];
+  for (const 批 of 分批(去重)) 在公海.push(...(await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 批 } }, select: { customerId: true } }))).map((r) => r.customerId));
+  if (!在公海.length) return new Set();
+  if (范.无权) return new Set(在公海);
+  const 表 = await 整个公海客户线们();
+  const 缺 = 在公海.filter((id) => !表.has(id));
+  const 补 = 缺.length ? await 公海客户线们(prisma, 缺) : new Map<string, 公海线>();
+  return new Set(在公海.filter((id) => { const l = 表.get(id) ?? 补.get(id); return !l || !行可领(范, l); }));
 }
 
 /** 这批里判不出内贸 / 外贸的客户、项目 id（系统管理员设线的入口：没人领得了、要醒目提示） */
@@ -306,22 +329,50 @@ export async function 领取按线拦(db: 库, me: 谁, org: 组织 | null, ids:
 
 /**
  * 系统管理员给判不出的行设线（E-500：判不出的谁都领不了，设线后才进对应线）。写在专用列 poolLine（客户 + 名下项目，不碰线索流转用的 flowLine），判线链条最后一格认它。
- * 只给系统管理员；只认内贸 / 外贸。入口只做到服务端（界面按钮第 2 阶段）。
+ * 只给系统管理员；只认内贸 / 外贸；只给判不出的行设：地址或负责人已经判出线的行，poolLine 在链条最后一格不会生效，不能报成功，整批拒并点名（E-494 r2，管理员改线兜错判另做）。
+ * 写操作日志（AuditLog，action = pool-line）：谁、何时、哪几行、原线 → 新线，每行一条。
  */
 export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }, 线值: unknown): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
   if (!org || !是系统管理员(me, org)) return { ok: false, error: "只有系统管理员能给公海客户 / 项目设业务线" };
   if (!是业务线(线值)) return { ok: false, error: "业务线只能选内贸或外贸" };
   const 客户ids = [...new Set(ids.客户 ?? [])];
   const 项目ids = [...new Set(ids.项目 ?? [])];
+  const 操作人 = await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } });
   let 客户数 = 0, 项目数 = 0;
+  const 拒: { 话: string } = { 话: "" };
   await prisma.$transaction(async (tx) => {
-    for (const 批 of 分批(客户ids)) {
-      const 在 = (await tx.customer.findMany({ where: { id: { in: 批 }, deletedAt: null, pool: { isNot: null } }, select: { id: true } })).map((c) => c.id);
-      客户数 += (await tx.customer.updateMany({ where: { id: { in: 在 } }, data: { poolLine: 线值 } })).count;
-      项目数 += (await tx.project.updateMany({ where: { customerId: { in: 在 }, deletedAt: null }, data: { poolLine: 线值 } })).count;
+    // 先整批核：谁在公海、谁已判出线（判得出的不能设，整批不做）
+    const 客户在: string[] = [];
+    for (const 批 of 分批(客户ids)) 客户在.push(...(await tx.customer.findMany({ where: { id: { in: 批 }, deletedAt: null, pool: { isNot: null } }, select: { id: true } })).map((c) => c.id));
+    const 项目在: string[] = [];
+    for (const 批 of 分批(项目ids)) 项目在.push(...(await tx.project.findMany({ where: { id: { in: 批 }, deletedAt: null, pooledAt: { not: null } }, select: { id: true } })).map((p) => p.id));
+    const [客户表, 项目表] = await Promise.all([客户在.length ? 公海客户线们(tx, 客户在) : new Map<string, 公海线>(), 项目在.length ? 公海项目线们(tx, 项目在) : new Map<string, 公海线>()]);
+    const 判得出客户 = 客户在.filter((id) => 客户表.get(id) !== undefined && 客户表.get(id) !== 未定线);
+    const 判得出项目 = 项目在.filter((id) => 项目表.get(id) !== undefined && 项目表.get(id) !== 未定线);
+    if (判得出客户.length + 判得出项目.length) {
+      const 名 = [
+        ...(await tx.customer.findMany({ where: { id: { in: 判得出客户.slice(0, 5) } }, select: { ...显名列 } })).map((c) => `「${客户显名(c)}」`),
+        ...(await tx.project.findMany({ where: { id: { in: 判得出项目.slice(0, 5) } }, select: { name: true } })).map((p) => `项目「${p.name}」`),
+      ];
+      const 共 = 判得出客户.length + 判得出项目.length;
+      拒.话 = `${名.join("、")}${共 > 名.length ? ` 等 ${共} 个` : ""}已经按地址或负责人判出内贸 / 外贸，设线对它不生效；只能给判不出的行设线，整批没有设`;
+      return;
     }
-    for (const 批 of 分批(项目ids)) 项目数 += (await tx.project.updateMany({ where: { id: { in: 批 }, deletedAt: null, pooledAt: { not: null } }, data: { poolLine: 线值 } })).count;
+    const 现在 = new Date();
+    const 日志: Prisma.AuditLogCreateManyInput[] = [];
+    const 记 = (entity: string, entityId: string, 名: string) => 日志.push({ at: 现在, userId: me.id, userName: 操作人?.name ?? "", action: "pool-line", entity, entityId, summary: `设公海业务线：${entity === "Customer" ? "" : "项目"}「${名}」${未定线} → ${线值}`, detail: JSON.stringify({ from: 未定线, to: 线值 }) });
+    for (const 批 of 分批(客户在)) {
+      客户数 += (await tx.customer.updateMany({ where: { id: { in: 批 } }, data: { poolLine: 线值 } })).count;
+      项目数 += (await tx.project.updateMany({ where: { customerId: { in: 批 }, deletedAt: null }, data: { poolLine: 线值 } })).count;
+      for (const c of await tx.customer.findMany({ where: { id: { in: 批 } }, select: { ...显名列 } })) 记("Customer", c.id, 客户显名(c));
+    }
+    for (const 批 of 分批(项目在)) {
+      项目数 += (await tx.project.updateMany({ where: { id: { in: 批 } }, data: { poolLine: 线值 } })).count;
+      for (const p of await tx.project.findMany({ where: { id: { in: 批 } }, select: { id: true, name: true } })) 记("Project", p.id, p.name);
+    }
+    if (日志.length) await tx.auditLog.createMany({ data: 日志 });
   });
+  if (拒.话) return { ok: false, error: 拒.话 };
   忘掉公海线缓存();
   return { ok: true, 客户: 客户数, 项目: 项目数 };
 }

@@ -1039,6 +1039,9 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         行链接={(r) => (r.子 ? "" : r.种 === "项目" ? r.项目去 ?? `/projects/${r.projectId}` : `/customers/${r.customerId}`)}
         行点击={(r) => { if (r.子) 切展开(r.id); }}
         浮起操作条
+        // E-494 r2：判不出的行（谁都领不了、分配也被拦）、别线的行批量里勾不上，悬停说原因；客户池并成一行的，下面全是这两种才不让勾
+        不可勾={(r) => (r.子 ? r.子.every((c) => 别线.has(c.id) || 未定.has(c.id)) : 别线.has(r.id) || 未定.has(r.id))}
+        不可勾话={(r) => ((r.子 ? r.子.every((c) => 未定.has(c.id)) : 未定.has(r.id)) ? `${判不出短话}，先设线再领取或分配` : 别线只看话)}
         展开={{ expandedRowKeys: [...展开的, ...条行], showExpandColumn: false, rowExpandable: (r) => !!r.子 || 条行.includes(r.id), expandedRowRender: (r) => (r.子 ? 子列表(r) : 确认条(r)), expandedRowClassName: (r) => (r.子 ? "pool-sub-tr" : "pool-ask-tr") }}
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
         分页={{ 当前页, 每页: pageSize, 总数, 翻页, ...(分项 ? { 单位: (n: ReactNode) => (分项.项目 ? <>{n} 行：客户 {分项.客户} 位、项目 {分项.项目} 个</> : <>{n} 位客户</>) } : {}) }}
