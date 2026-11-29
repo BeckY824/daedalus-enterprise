@@ -69,11 +69,14 @@ export function MeaningNote({ 话 }: { 话: string }) {
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
 
-export default function FollowMeaningLine({ 判定, ...p }: 行参数 & {
+export default function FollowMeaningLine({ 判定, 只提示, ...p }: 行参数 & {
   /** 不传用一页共用的那份 */
   判定?: 判定须知;
+  /** 这个入口服务端不拦（建档向导、线索转项目、查重领取、重复咨询）：开关开着也只说「不算有效沟通」，不说「不能保存」 */
+  只提示?: boolean;
 }) {
   const 共用 = useKnownJudge();
-  const 话 = 意义话of(p, 判定 ?? 共用);
+  const 用 = 判定 ?? 共用;
+  const 话 = 意义话of(p, 只提示 ? { ...用, 拦: false } : 用);
   return 话 ? <MeaningNote 话={话} /> : null;
 }

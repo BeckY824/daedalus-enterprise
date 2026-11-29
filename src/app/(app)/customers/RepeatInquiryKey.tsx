@@ -181,7 +181,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
       <div className="cr-field">
         <span><span className="dc-claim-req">* </span>沟通内容</span>
         <Input.TextArea aria-label="沟通内容" rows={3} value={f.content} placeholder="这次咨询聊了什么" onChange={(e) => setF({ ...f, content: e.target.value })} />
-        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} />
+        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 />
         {框?.ok && 框.没人接 && <span className="muted" data-testid="repeat-inquiry-content-hint">这段会发给销售管理 / 系统管理员，别写客户名和联系方式</span>}
       </div>
       {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}

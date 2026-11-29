@@ -249,7 +249,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       <div className="cr-field">
         <span><span className="dc-claim-req">* </span>沟通内容</span>
         <Input.TextArea aria-label="沟通内容" rows={3} value={f.content} placeholder="这次咨询聊了什么" onChange={(e) => setF({ ...f, content: e.target.value })} />
-        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} />
+        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 />
       </div>
       {/* 不用 <label>：点文件名会把文件选择框也点开（同建档向导） */}
       <div className="cr-field" data-testid="dedupe-claim-attachments">

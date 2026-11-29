@@ -105,7 +105,7 @@ function Body({
           onChange={(v) => v && setF({ ...f, occurredAt: v.format(时间格式) })}
         />
       ), true)}
-      {行("沟通内容", <><Input.TextArea aria-label="沟通内容" rows={4} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} /><FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} /></>, true)}
+      {行("沟通内容", <><Input.TextArea aria-label="沟通内容" rows={4} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} /><FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 /></>, true)}
       {行("下一步时间", (
         <>
           <DatePicker

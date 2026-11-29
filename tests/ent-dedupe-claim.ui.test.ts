@@ -501,7 +501,7 @@ it("首页查重框（电脑 1280、手机 375）：撞上看不到的同事客�
 });
 
 // 733：各处写沟通内容的框，「不足 4 字不算有效沟通」那行灰字和项目页 / 客户页记沟通一致（FollowMeaningLine；只提示，服务端不加拦）
-const 灰字 = "这样写会被判为无意义，不能保存：不足 4 个字，还差 1 个字";
+const 灰字 = "不足 4 个字，还差 1 个字，不算有效沟通";
 
 it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () => {
   const page = await 开(1280);
@@ -509,6 +509,7 @@ it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () =
     const 内容 = page.getByRole("dialog").first().getByLabel("沟通内容");
     await 内容.fill("开店了");
     await expect.poll(() => page.getByRole("dialog").first().getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await page.getByRole("dialog").first().getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
     await 内容.fill("开店了的事");
     await expect.poll(() => page.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }
@@ -522,6 +523,7 @@ it("733 领取并记沟通：3 个字出灰字，写够不出", async () => {
     await 表.waitFor();
     await 表.getByLabel("沟通内容").fill("开店了");
     await expect.poll(() => 表.getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await 表.getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
     await 表.getByLabel("沟通内容").fill("开店了的事");
     await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }
@@ -535,6 +537,7 @@ it("733 重复咨询新建线索：3 个字出灰字，写够不出", async () =
     await 表.waitFor();
     await 表.getByLabel("沟通内容").fill("开店了");
     await expect.poll(() => 表.getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await 表.getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
     await 表.getByLabel("沟通内容").fill("开店了的事");
     await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }

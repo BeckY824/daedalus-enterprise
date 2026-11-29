@@ -138,7 +138,8 @@ it("733 线索转项目首条沟通：3 个字出灰字，写够不出", async (
   try {
     await 装(page, "转");
     await page.getByLabel("沟通内容").fill("开店了");
-    await expect.poll(() => page.getByTestId("follow-meaning").innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 1 个字");
+    await expect.poll(() => page.getByTestId("follow-meaning").innerText()).toBe("不足 4 个字，还差 1 个字，不算有效沟通");
+    expect(await page.getByTestId("follow-meaning").innerText()).not.toContain("不能保存");
     await page.getByLabel("沟通内容").fill("开店了的事");
     await expect.poll(() => page.getByTestId("follow-meaning").count()).toBe(0);
     expect(errors).toEqual([]);
