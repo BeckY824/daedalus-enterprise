@@ -84,37 +84,38 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                 rowKey="id"
                 size="middle"
                 dataSource={logs}
-                // 留个底：手机上（scroll x=480）内容那列还有 176 宽（480-112-96-96），放不下就在框里横滚；1024 的设置页约 494，不滚
+                // 留个底：手机上（scroll x=480）内容那列还有 136 宽（480-152-96-96），放不下就在框里横滚；1024 的设置页约 494，不滚
                 scroll={{ x: 480 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
                 locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
                 expandable={{
-                  // 明细是 JSON，平时折起来，要追细节时再展开
+                  // 明细平时折起来，要追细节时再展开
                   rowExpandable: (r) => !!r.detail,
                   expandedRowRender: (r) => (
-                    <pre
+                    <div
                       style={{
                         margin: 0,
                         fontSize: 12,
+                        textAlign: "left",
                         whiteSpace: "pre-wrap",
                         wordBreak: "break-all",
                         color: "var(--ink-soft)",
                       }}
                     >
                       {明细文字(r.detail)}
-                    </pre>
+                    </div>
                   ),
                 }}
-                // 时间两行、动作和对象并一格（10-27）：设置弹窗里不用左右拖，内容那列多留宽度
+                // 时间一行、动作和对象并一格（10-27）：设置弹窗里不用左右拖，内容那列多留宽度
                 columns={[
                   {
                     title: "时间",
                     dataIndex: "at",
-                    width: 112,
+                    // 一行 YYYY-MM-DD HH:mm（11-29 客户要求），悬停到秒。宽度：最宽的 Linux 字体（DejaVu Sans 14px）实测 127 + 单元格内边距 16 + 余量 9 = 152
+                    width: 152,
                     render: (v: string) => (
-                      <span className="audit-at">
-                        {dayjs(v).format("YYYY-MM-DD")}
-                        <span className="muted">{dayjs(v).format("HH:mm:ss")}</span>
+                      <span className="audit-at" title={dayjs(v).format("YYYY-MM-DD HH:mm:ss")}>
+                        {dayjs(v).format("YYYY-MM-DD HH:mm")}
                       </span>
                     ),
                   },
