@@ -84,15 +84,17 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                 rowKey="id"
                 size="middle"
                 dataSource={logs}
-                // 留个底：手机上（scroll x=480）内容那列还有 136 宽（480-152-96-96），再扣展开列约 88 后约 48，放不下就在框里横滚；1024 的设置页约 494，不滚
-                scroll={{ x: 480 }}
+                // 留个底：手机上（scroll x=560）内容那列还有 168 宽（560-152-96-144），再扣展开列约 88 后约 80，放不下就在框里横滚；1024 的设置页约 494，不滚
+                scroll={{ x: 560 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
                 locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
                 expandable={{
                   // 明细平时折起来，要追细节时再展开
-                  rowExpandable: (r) => !!r.detail,
+                  // 内容列一行省略号只露前半句，所以每条都能展开：首行是完整摘要（可折行），其下才是「键：值」明细（11-29 E-541）
+                  rowExpandable: (r) => !!(r.summary || r.detail),
                   expandedRowRender: (r) => (
                     <div className="audit-detail">
+                      <div className="audit-detail-sum">{r.summary}</div>
                       {明细文字(r.detail)}
                     </div>
                   ),
@@ -120,13 +122,14 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   {
                     title: "动作",
                     dataIndex: "action",
-                    width: 96,
+                    // 最长的标签「撤销不是同一个人」8 字：8×14 + 标签内边距 14 + 单元格内边距 16 = 142，取 144
+                    width: 144,
+                    // 只放动作标签，不再另起一行放对象类型（11-29 E-541：悬在下面像残留）；对象类型留在悬停提示里
                     render: (v: string, r: AuditRow) => (
-                      <span className="audit-act">
+                      <span className="audit-act" title={r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}>
                         <Tag color={ACTION_COLOR[v] ?? "default"} style={{ margin: 0 }}>
                           {动作叫法(v, r.entity)}
                         </Tag>
-                        <span className="muted">{r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}</span>
                       </span>
                     ),
                   },

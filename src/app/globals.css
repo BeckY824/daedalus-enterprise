@@ -2234,7 +2234,8 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .audit-who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audit-detail { margin: 0; font-size: var(--fs-note); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
 .audit-at { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.audit-act { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: nowrap; }
+.audit-act { display: block; white-space: nowrap; }
+.audit-detail-sum { margin-bottom: 6px; color: var(--ink); }
 .ant-table-thead > tr > th { font-size: var(--fs-note); font-weight: 500; letter-spacing: 0.01em; }
 /* 表格密度。幻灯片里一行 70px、一屏 4 行；这张表是拿来扫的，一屏得有 15 行以上。
    高度写在 td 上、内边距压到 4，一行就稳定在 40——头像 30 也撑不开它。 */
