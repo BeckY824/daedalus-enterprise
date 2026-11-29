@@ -11,7 +11,6 @@ import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 不能当负责人 } from "../owners";
 import { 查完再写 } from "../check-then-write";
-import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
@@ -40,14 +39,14 @@ import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间 } from "./timeout";
 import { getSetting, setSetting } from "../settings";
 import { recordAudit } from "../audit";
-import { 在潜客培育, 离开了潜客培育, 撤培育计划, 项目们撤培育计划 } from "./nurture-plan";
+import { 项目们撤培育计划 } from "./nurture-plan";
 import { 读团队 } from "../sync/client";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
 import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
 import { 记沟通编号 } from "./followup-meta";
 import { 下一步文字上限 } from "./project-fields";
-import { 节点变了的提成 } from "./commission-db";
+import { 改项目节点 } from "./node-write";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 无效客户项目不能转提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
@@ -469,30 +468,21 @@ export async function 改节点(
     const 换下一步 = 恢
       ? { nextStepText: typeof 恢.文字 === "string" ? 恢.文字.trim().slice(0, 下一步文字上限) || null : null, nextStepAt: 恢时 && !Number.isNaN(恢时.getTime()) ? 恢时 : null }
       : 清掉的下一步;
-    await tx.project.update({
-      where: { id: p.id },
-      data: {
-        phase: 到.phase, node: 到.node, result, exceptionCategoryId: 类别, exceptionReason: 备注,
+    // 写项目 + 提成 + 撤培育计划 + 作废补位 + 留痕 + 客户状态重算，固定顺序都在收口里（node-write.ts，2C）
+    撤了 = await 改项目节点(tx, {
+      projectId: p.id,
+      从: { phase: 现.phase, node: 现.node, result: 现.result },
+      到: { phase: 到.phase, node: 到.node, result },
+      操作人: me,
+      另写: {
+        result, exceptionCategoryId: 类别, exceptionReason: 备注,
         closedAt: result ? (现.result === result ? p.closedAt : new Date()) : null,
         ...(清下一步 ? 换下一步 : {}),
       },
+      留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 ? 拼备注(原因, 原下一步备注(p)) : 原因 },
+      // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
+      状态重算: { 开: 状态开, 客户ids: [p.customerId] },
     });
-    // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）。企业版进了订单不能退回商机（改节点问题 里拦）
-    await 节点变了的提成(tx, p.id, p.phase, 到.phase);
-    // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
-    // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
-    if (企业版() && (离开了潜客培育(现.node, 到.node) || (!!result && 现.result !== result && 在潜客培育(到.node)))) 撤了 = await 撤培育计划(tx, me, p.id);
-    // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
-    if (企业版() && 现.result === "线索流失" && result !== "线索流失") await 作废补位(tx, p.id);
-    await tx.projectNodeLog.create({
-      data: {
-        projectId: p.id, userId: 代 ? 系统.id : me.id,
-        fromPhase: 现.phase, fromNode: 现.node, fromResult: 现.result,
-        toPhase: 到.phase, toNode: 到.node, toResult: result, categoryId: 类别, reason: 清下一步 ? 拼备注(原因, 原下一步备注(p)) : 原因,
-      },
-    });
-    // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
-    await 跟着项目重算(tx, 状态开, [p.customerId]);
     // 原 = 改之前在哪、下一步是什么：撤销条按它回去（不按页面上可能过时的那份，11-20 审查）
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
   });
@@ -2071,15 +2061,15 @@ export async function 按必填推进详(tx: Prisma.TransactionClient, 规则: �
   const 下 = await 自动推得到(tx, 规则, me, p);
   if (!下) return { 到: [] };
   // 推到下一个节点：带过去的下一步不算新节点的（不然新节点配了下一步必填就直接齐了），清掉，老值记进这行节点变更
-  await tx.project.update({ where: { id: p.id }, data: { phase: 下.phase, node: 下.node, ...(opt.留下一步 ? {} : 清掉的下一步) } });
-  await 节点变了的提成(tx, p.id, p.phase, 下.phase);
   const 自 = 本套位置({ phase: p.phase, node: p.node, result: null }, 字典of(企业版()));
-  if (企业版() && 离开了潜客培育(自.node, 下.node)) await 撤培育计划(tx, me, p.id);
-  await tx.projectNodeLog.create({
-    data: {
-      projectId: p.id, userId: me.id, reason: 拼备注(自动推进理由, opt.留下一步 ? null : 原下一步备注(p)),
-      fromPhase: p.phase, fromNode: 自.node, fromResult: null, toPhase: 下.phase, toNode: 下.node, toResult: null,
-    },
+  // 写项目 + 提成 + 撤培育计划（只认离开培育）+ 留痕走收口（2C）；客户状态重算这里不做：函数里没有 状态开，调用方各自补（第 2 批再并）
+  await 改项目节点(tx, {
+    projectId: p.id,
+    从: { phase: p.phase, node: 自.node, result: null },
+    到: { phase: 下.phase, node: 下.node, result: null },
+    操作人: me,
+    另写: opt.留下一步 ? {} : 清掉的下一步,
+    留痕: { userId: me.id, reason: 拼备注(自动推进理由, opt.留下一步 ? null : 原下一步备注(p)) },
   });
   return { 到: [下.node], 推前: { phase: 自.phase, node: 自.node, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } };
 }
