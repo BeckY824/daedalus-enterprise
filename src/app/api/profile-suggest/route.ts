@@ -1,0 +1,29 @@
+import { getCurrentUser } from "@/lib/auth";
+import { getBusiness } from "@/lib/business";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 取画像建议 } from "@/lib/project/profile-suggest";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+/**
+ * 沟通保存后「补画像」取建议（D2，M-Agent-01）：{ projectId, followUpId } → { 卡: 项目卡 | null }。
+ * 不走 Server Action：Next 在浏览器里把 Server Action 一个一个排队，等模型的十几秒会把同一标签页里的记沟通、改画像都挡在后面；
+ * fetch 不排队。服务端等模型最多 15 秒（不重发、不修 JSON），取不到、没权限、模型没开一律回 { 卡: null }，不弹错；只有没登录回 401。
+ * 谁能拿到卡由 取画像建议 判（项目负责人本人），确认仍走 改项目画像Action
+ */
+export async function POST(req: Request) {
+  const me = await getCurrentUser();
+  if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
+  const 空 = () => Response.json({ 卡: null }, { headers: { "Cache-Control": "no-store" } });
+  try {
+    if (!企业版() || (await 视图拒绝响应()) || (await getBusiness()).projectMode !== true) return 空();
+    const 体 = (await req.json().catch(() => null)) as { projectId?: unknown; followUpId?: unknown } | null;
+    if (!体 || typeof 体 !== "object") return 空();
+    const r = await 取画像建议(me, String(体.projectId ?? ""), String(体.followUpId ?? ""));
+    return Response.json({ 卡: r.卡 }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return 空();
+  }
+}

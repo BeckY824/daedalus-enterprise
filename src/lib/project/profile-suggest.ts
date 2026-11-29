@@ -21,6 +21,8 @@ import type { 画像改动 } from "./profile";
 
 export const 忽略动作 = "ai_profile_dismiss";
 const 沟通原文上限 = 3000;
+/** 服务端等模型最多多久（浏览器 fetch 在等）：不重发、不修 JSON，超时静默 */
+export const 等模型毫秒 = 15_000;
 
 type 现值表 = Record<项目画像键, string[]>;
 type 选项表 = Record<项目画像键, string[]>;
@@ -43,7 +45,7 @@ export async function 读选项表(): Promise<选项表> {
   return 表;
 }
 
-const 同 = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("\u0001") === [...b].sort().join("\u0001");
+export const 同值 = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("\u0001") === [...b].sort().join("\u0001");
 
 /**
  * 把模型回的东西整理成卡上的条：键不是画像 12 项的丢、值不在字典启用项里的丢、和现值一样的丢；
@@ -63,7 +65,14 @@ export function 整理建议(原始: unknown, 现值: 现值表, 选项: 选项�
     // 单选给了字典外的值 = 整条丢；多选只丢外的那几个
     if (!值.length || (!项.多选 && 想.length && 值.length !== 想.length)) continue;
     const 现 = 现值[项.键];
-    if (同(值, 现)) continue;
+    if (同值(值, 现)) continue;
+    // 多选已有值：模型给的当「新增」，卡上默认值 = 旧列表 + 新增（不整个换掉旧列表）；只新增不删旧的，默认勾上，库里列表变了照样不写
+    if (项.多选 && 现.length) {
+      const 并 = [...new Set([...现, ...值])].slice(0, 10);
+      if (同值(并, 现)) continue;
+      出.push({ 键: 项.键, 名: 字典定义[项.种类].名, 多选: true, 值: 并, 现值: 现, 覆盖: true, 追加: true, 勾: true, 来源, 选项: 选项[项.键] });
+      continue;
+    }
     const 覆盖 = 现.length > 0;
     if (覆盖 && o.覆盖 !== true) continue;
     出.push({ 键: 项.键, 名: 字典定义[项.种类].名, 多选: 项.多选, 值, 现值: 现, 覆盖, 勾: !覆盖, 来源, 选项: 选项[项.键] });
@@ -90,8 +99,8 @@ export function 画像落笔(条们: 画像条[], 现值: 现值表, 选项: 选
     if (值.some((t) => !选项[项.键].includes(t))) { 没写.push(`${名}（选项不在字典里，可能刚被停用）`); continue; }
     const 现 = 现值[项.键];
     if (!c.覆盖 && 现.length) { 没写.push(`${名}（已被填上）`); continue; }
-    if (c.覆盖 && !同(现, c.现值 ?? [])) { 没写.push(`${名}（已被改过）`); continue; }
-    if (同(值, 现)) continue;
+    if (c.覆盖 && !同值(现, c.现值 ?? [])) { 没写.push(`${名}（已被改过）`); continue; }
+    if (同值(值, 现)) continue;
     patch[项.键] = 项.多选 ? 值 : 值[0];
     写了.push(名);
   }
@@ -129,7 +138,8 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
     if (!企业版() || !projectId || !followUpId) return 无;
     const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true } }, ...画像列 } });
     if (!项目 || 项目.pooledAt) return 无;
-    if (!能管项目(me, { ownerId: 项目.ownerId, pooledAt: 项目.pooledAt }, await 权限组织())) return 无;
+    // 只给负责人本人出卡（系统管理员在别人项目上不出）；确认时的权限仍是 改项目画像 那套，不动
+    if (项目.ownerId !== me.id || !能管项目(me, { ownerId: 项目.ownerId, pooledAt: 项目.pooledAt }, await 权限组织())) return 无;
     const 沟通 = await prisma.followUp.findFirst({ where: { id: followUpId, projectNode: { projectId } }, select: { id: true, content: true } });
     if (!沟通 || !沟通.content.trim()) return 无;
     const 忽略过 = await prisma.auditLog.findFirst({ where: { entity: "FollowUp", entityId: followUpId, action: 忽略动作 }, select: { id: true } });
@@ -137,7 +147,7 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
     if (!(await llmEnabled())) return 无;
     const 现值 = 读现值(项目 as unknown as Record<string, unknown>);
     const 选项 = await 读选项表();
-    const 回 = await chatJSON(提示词(沟通.content, 现值, 选项), { timeoutMs: 30_000 });
+    const 回 = await chatJSON(提示词(沟通.content, 现值, 选项), { timeoutMs: 等模型毫秒, 不重发: true });
     const 条们 = 整理建议(回, 现值, 选项);
     if (!条们.length) return 无;
     return {
@@ -152,8 +162,12 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
   }
 }
 
-export async function 读落笔底子(projectId: string): Promise<{ 现值: 现值表; 选项: 选项表 } | null> {
+/** 先判能不能管这个项目、再读画像现值（不是负责人的人拿不到「已被填上」这类说明） */
+export async function 读落笔底子(me: { id: string; name: string; role: string }, projectId: string): Promise<{ 现值: 现值表; 选项: 选项表 } | { 错: string }> {
+  const 头 = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } });
+  if (!头) return { 错: "这个项目已经不在了，或者你看不到它" };
+  if (!能管项目(me, 头, await 权限组织())) return { 错: 头.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: 画像列 });
-  if (!行) return null;
+  if (!行) return { 错: "这个项目已经不在了，或者你看不到它" };
   return { 现值: 读现值(行 as unknown as Record<string, unknown>), 选项: await 读选项表() };
 }

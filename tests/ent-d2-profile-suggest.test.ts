@@ -19,14 +19,17 @@ import { 改项目画像 } from "@/lib/project/profile";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
 
-const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string } }));
+const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 选项们: [] as unknown[] }));
 vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
-  chatJSON: async () => { if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
+  chatJSON: async (...a: unknown[]) => { mocks.选项们.push(a[1]); if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
 }));
 vi.mock("@/app/(app)/projects/actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
+  改项目画像Action: async (id: string, patch: never) => {
+    const r = await 改项目画像(mocks.当前人, id, patch);
+    return r.ok && mocks.推到.length ? { ...r, 自动推到: mocks.推到 } : r;
+  },
 }));
 vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }) }));
@@ -35,7 +38,7 @@ vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => (
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-const { 做项目卡 } = await import("@/lib/agent/apply-project");
+const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
@@ -55,6 +58,13 @@ describe("整理建议（纯函数）", () => {
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ 键: "budgetLevel", 覆盖: true, 勾: false, 现值: ["预算不足"] });
     expect(整理建议({ 建议: [{ 键: "budgetLevel", 值: "预算充足", 覆盖: true, 来源: "" }] }, 现, 选项)).toEqual([]);
+  });
+  it("多选已有值：模型补一项 = 旧列表 + 新增，默认勾上、标成追加；没有新增就不出", () => {
+    const 现 = { ...空现值, productNeeds: ["常规标品"] } as never;
+    const r = 整理建议({ 建议: [{ 键: "productNeeds", 值: ["硬件标品"], 来源: "还想要硬件" }] }, 现, 选项);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ 键: "productNeeds", 值: ["常规标品", "硬件标品"], 现值: ["常规标品"], 覆盖: true, 追加: true, 勾: true });
+    expect(整理建议({ 建议: [{ 键: "productNeeds", 值: ["常规标品"], 来源: "x" }] }, 现, 选项)).toEqual([]);
   });
   it("字典外的值、画像外的键、和现值一样的值都不留", () => {
     expect(整理建议({ 建议: [{ 键: "budgetLevel", 值: "预算爆表", 来源: "x" }, { 键: "location", 值: "上海", 来源: "x" }, { 键: "priceSense", 值: "价格认可", 来源: "x" }] }, { ...空现值, priceSense: ["价格认可"] } as never, 选项)).toEqual([]);
@@ -170,6 +180,86 @@ describe("取建议、确认落库（真库）", () => {
     expect(r.ok).toBe(true);
     expect(读产品需求((await 读()).productNeeds)).toEqual(["常规标品", "硬件标品"]);
   });
+
+  it("多选已有值：确认后旧列表保留、新增补上", async () => {
+    await 改项目画像(乙, 项目id, { productNeeds: ["常规标品"] });
+    const 条们 = 整理建议({ 建议: [{ 键: "productNeeds", 值: ["硬件标品"], 来源: "还想要硬件" }] }, { ...空现值, productNeeds: ["常规标品"] } as never, 选项);
+    const r = await 做项目卡(卡(条们) as never, { id: 乙.id, name: "乙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r.ok).toBe(true);
+    expect(读产品需求((await 读()).productNeeds).sort()).toEqual(["常规标品", "硬件标品"]);
+  });
+
+  it("系统管理员在别人项目上不出卡（只给负责人本人）", async () => {
+    const 管 = await prisma.user.create({ data: { email: "d2-admin", name: "管", title: "", role: "ADMIN", password: "x" } });
+    expect((await 取画像建议({ id: 管.id, name: "管", role: "ADMIN" }, 项目id, 沟通id)).卡).toBeNull();
+  });
+
+  it("取建议只发一次、等 15 秒：不重发、不修 JSON", async () => {
+    mocks.选项们.length = 0;
+    await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id);
+    expect(mocks.选项们[0]).toMatchObject({ timeoutMs: 15_000, 不重发: true });
+  });
+
+  it("忽略：非负责人记不上、负责人记得上", async () => {
+    mocks.当前人 = 丙;
+    expect(await 忽略画像建议Action(项目id, 沟通id)).toEqual({ ok: false });
+    expect(await prisma.auditLog.count({ where: { entity: "FollowUp", entityId: 沟通id, action: 忽略动作 } })).toBe(0);
+    mocks.当前人 = 乙;
+    expect(await 忽略画像建议Action(项目id, 沟通id)).toEqual({ ok: true });
+  });
+
+  it("非负责人确认：不读画像现值，只回「只有项目负责人能改」", async () => {
+    mocks.当前人 = 丙;
+    const r = await 做项目卡(卡([条({})]) as never, { id: 丙.id, name: "丙", role: "SALES" }, DEFAULT_BUSINESS as BusinessConfig);
+    expect(r).toMatchObject({ ok: false, error: "只有项目负责人能改" });
+  });
+
+  describe("撤回", () => {
+    const 我 = () => ({ id: 乙.id, name: "乙", role: "SALES" });
+    const 确认 = (条们: object[]) => 做项目卡(卡(条们) as never, 我(), DEFAULT_BUSINESS as BusinessConfig);
+    beforeEach(() => { mocks.推到 = []; });
+
+    it("补空：确认时旧值记进留痕、回执带撤销；撤回后改回空、记 ai_undo 前的留痕可查", async () => {
+      await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
+      const r = await 确认([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"], 现值: ["闻价止步"], 覆盖: true })]);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.撤销).toMatchObject({ kind: "project_profile", projectId: 项目id });
+      const 留 = await prisma.auditLog.findFirst({ where: { action: "ai_apply", entityId: "project_profile" } });
+      const 写入 = JSON.parse(留!.detail!).画像.写入 as { 键: string; 旧: string[]; 新: string[] }[];
+      expect(写入).toEqual(expect.arrayContaining([{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }, { 键: "priceSense", 旧: ["闻价止步"], 新: ["价格认可"] }]));
+      expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+      const u = await 撤回画像卡(我(), r.撤销 as never);
+      expect(u.ok).toBe(true);
+      expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: "闻价止步" });
+    });
+
+    it("现值已被别人改过：整张拒撤，库里不动", async () => {
+      const r = await 确认([条({})]);
+      if (!r.ok) throw new Error("确认没成");
+      await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+      const u = await 撤回画像卡(我(), r.撤销 as never);
+      expect(u).toMatchObject({ ok: false, error: expect.stringContaining("又改过") });
+      expect((await 读()).budgetLevel).toBe("预算不足");
+    });
+
+    it("触发了自动推进：不给撤销，回执写明", async () => {
+      mocks.推到 = ["需求确认"];
+      const r = await 确认([条({})]);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.撤销).toBeUndefined();
+      expect(r.推进).toContain("不能从卡上撤销");
+    });
+
+    it("凭据不可信：别人的号 / 瞎填的号撤不了", async () => {
+      const r = await 确认([条({})]);
+      if (!r.ok) throw new Error("确认没成");
+      expect(await 撤回画像卡({ id: 丙.id, name: "丙", role: "SALES" }, r.撤销 as never)).toMatchObject({ ok: false });
+      expect(await 撤回画像卡(我(), { projectId: 项目id, 号: "00000000-0000-0000-0000-000000000000" })).toMatchObject({ ok: false });
+      expect((await 读()).budgetLevel).toBe("预算充足");
+    });
+  });
 });
 
 describe("入口接线（源码扫描）", () => {
@@ -178,6 +268,27 @@ describe("入口接线（源码扫描）", () => {
     expect(读("src/app/(app)/projects/[id]/ProjectDetail.tsx")).toMatch(/if \(!售后\) 请画像建议\(p\.id, r\.followUpId\)/);
     expect(读("src/app/(app)/customers/[id]/FollowUpForm.tsx")).toMatch(/请画像建议\(v\.projectId, r\.followUpId\)/);
     expect(读("src/app/(app)/layout.tsx").match(/<ProfileSuggestHost \/>/g)).toHaveLength(1);
+  });
+  it("取建议走 route handler + fetch，不走 Server Action（Server Action 在浏览器里排队，会挡住别的保存）", () => {
+    const host = 读("src/components/ProfileSuggestHost.tsx");
+    expect(host).toMatch(/fetch\("\/api\/profile-suggest"/);
+    expect(host).not.toMatch(/取画像建议Action/);
+    expect(读("src/app/(app)/projects/actions.ts")).not.toMatch(/取画像建议/);
+    expect(读("src/app/api/profile-suggest/route.ts")).toMatch(/export async function POST/);
+    expect(读("src/lib/project/profile-suggest.ts")).toMatch(/不重发: true/);
+  });
+  it("卡层级和位置：用现成变量，在设置整页浮层之下、AI 浮标之上，dvh + 安全区，有关闭按钮和自动收起", () => {
+    const css = 读("src/app/globals.css");
+    const 块 = css.slice(css.indexOf(".profile-suggest-float {"), css.indexOf(".profile-suggest-head {"));
+    expect(块).toMatch(/z-index: calc\(var\(--z-sheet\) - 10\)/);
+    expect(块).toMatch(/var\(--shadow-pop\)/);
+    expect(块).toMatch(/100dvh/);
+    expect(块).toMatch(/safe-area-inset-bottom/);
+    expect(块).not.toMatch(/z-index: 1000|rgba\(|100vh/);
+    const host = 读("src/components/ProfileSuggestHost.tsx");
+    expect(host).toMatch(/aria-label="收起补画像建议"/);
+    expect(host).toMatch(/setTimeout\(\(\) => 收掉/);
+    expect(host).toMatch(/usePathname/);
   });
   it("首页 AI 只认卡种类：不新增出卡工具", () => {
     expect(读("src/lib/agent/project-tools.ts")).not.toContain("project_profile");

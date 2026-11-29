@@ -79,6 +79,11 @@ type ChatOpts = {
    * 网关不认这个参数时会 4xx，调用方降级重试时去掉它。
    */
   thinking?: false;
+  /**
+   * true = 只发一次：超时不重发、5xx 不重发、不降级换协议、坏 JSON 不让模型修。等不到就按 timeoutMs 失败（D2 补画像建议：
+   * 浏览器在等，等多久是写死的，不能叠出 60–120 秒）
+   */
+  不重发?: true;
 };
 
 const DEFAULT_MAX_TOKENS = 4000;
@@ -207,7 +212,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
   const 该快 = stream || (opts.maxTokens ?? DEFAULT_MAX_TOKENS) <= 4_000;
   // agent 每一步决策（1500）正常 2–3 秒，25 秒就算卡住；解析 / 简报（默认 4000）正常 9–14 秒，给 45 秒
   const 要多长 = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
-  const 首轮 = 该快 ? Math.min(总超时, stream ? 首字等待毫秒.流式 : 要多长 <= 2_000 ? 首字等待毫秒.短输出 : 首字等待毫秒.中输出) : 总超时;
+  const 首轮 = opts.不重发 ? 总超时 : 该快 ? Math.min(总超时, stream ? 首字等待毫秒.流式 : 要多长 <= 2_000 ? 首字等待毫秒.短输出 : 首字等待毫秒.中输出) : 总超时;
   const 发 = (等: number) =>
     fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
@@ -226,7 +231,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     中等长度的（AI 解析、简报，正常 9–14 秒、首等 45 秒）照旧最多两趟——再多一趟人要等两分钟（J-139）。
     几次都带同一个问题编号，网关只扣一次
   */
-  const 最多 = stream || 要多长 <= 2_000 ? 3 : 2;
+  const 最多 = opts.不重发 ? 1 : stream || 要多长 <= 2_000 ? 3 : 2;
   let 重发过 = false;
   try {
     for (let 第 = 1; ; 第++) {
@@ -250,7 +255,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     502 / 503 / 504：中转站或网关临时出错，原样重发一次（第二轮 AI）。原来 agent 碰到它会退回 JSON 协议「碰巧」救回来，
     现在 agent 不再为 5xx 换协议（换了只是多等），这一跳改在这里做。网关对失败的那次已经退了，重发不会多扣
   */
-  if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过) {
+  if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过 && !opts.不重发) {
     console.warn(`[llm] 上游 ${res.status}，重发一次`);
     await res.body?.cancel().catch(() => {});
     try {
@@ -504,6 +509,7 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
     if (e instanceof Error && e.name === "TimeoutError") {
       throw new Error("AI 响应超时，请稍后重试");
     }
+    if (opts.不重发) throw e;
     // 5xx 在 chatRaw 里已经原样重发过一次了：再降级重试只是给正在出错的上游多加一倍请求
     if (换协议也没用(e)) throw e;
     content = await chatOnce(cfg, system, prompt, opts, false);
@@ -513,6 +519,7 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
   try {
     return JSON.parse(cleaned);
   } catch {
+    if (opts.不重发) throw new Error(JSON格式不对);
     // 带着上次的坏输出重试一次，让模型自己修
     const repairPrompt =
       `${prompt}\n\n【注意】你上一次的输出不是合法 JSON：\n${content.slice(0, 500)}\n` +

@@ -234,7 +234,8 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
                 options={c.选项.map((v) => ({ value: v, label: v, title: v }))}
                 onChange={(v: string | string[]) => 改条({ 值: Array.isArray(v) ? v : v ? [v] : [] })}
               />
-              {c.覆盖 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
+              {c.覆盖 && !c.追加 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
+              {c.追加 && <span className="prop-f-v">在原有的基础上增加</span>}
               <span className="prop-f-v prop-f-wrap" title={c.来源}>沟通里：{c.来源}</span>
             </F>
           );

@@ -18,7 +18,8 @@ import { 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 读落笔底子, 画像落笔 } from "@/lib/project/profile-suggest";
+import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
+import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -26,11 +27,15 @@ import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
 
 type 我 = { id: string; name: string; role: string };
+/** 项目类卡确认后能撤的两种凭据：新记的回款（删回去）、补画像（把各项改回旧值，旧值在 ai_apply 留痕里，凭据只带号） */
+export type 项目卡撤销 =
+  | { kind: "payment_add"; customerId: string; projectId: string; id: string }
+  | { kind: "project_profile"; customerId: string; projectId: string; 号: string };
 /** 和 apply.ts ApplyResult 一个形状（那边 "use server" 文件不能导出类型以外的东西，这里自己写一份） */
 export type 项目卡落库 =
   /** 推进：这张卡写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
   /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」）、项目沟通卡的卡点没发出去那句，卡上落印下面一行 */
-  | { ok: true; message: string; 撤销?: { kind: "payment_add"; customerId: string; projectId: string; id: string }; 项目?: string; 推进?: string; 提示?: string }
+  | { ok: true; message: string; 撤销?: 项目卡撤销; 项目?: string; 推进?: string; 提示?: string }
   | { ok: false; error: string };
 
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
@@ -49,11 +54,11 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig)
   const done = await 分派(p, me);
   if (!done.ok) return done;
   const summary = `确认 AI 建议：${描述项目卡(p)}`;
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason } });
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(done.留痕 ?? {}) } });
   return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(done.撤销 ? { 撤销: done.撤销 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: { kind: "payment_add"; customerId: string; projectId: string; id: string }; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
 
 async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
   switch (p.kind) {
@@ -177,15 +182,24 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
     }
     case "project_profile": {
       // 确认只走 改项目画像Action（字典校验、只有负责人能改、留痕、按必填推进都在那里面）；卡上勾的值照库里此刻的样子重算一遍
-      const 底 = await 读落笔底子(p.targetId);
-      if (!底) return { ok: false, error: "这个项目已经不在了，或者你看不到它" };
+      const 底 = await 读落笔底子(me, p.targetId);
+      if ("错" in 底) return { ok: false, error: 底.错 };
       const 落 = 画像落笔(p.条们, 底.现值, 底.选项);
       if (!Object.keys(落.patch).length) return { ok: false, error: 落.没写.length ? `没有能写的项：${落.没写.join("；")}` : "没有勾上的项" };
       const 结 = await 改项目画像Action(p.targetId, 落.patch);
       if (!结.ok) return { ok: false, error: 话(结) };
-      const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
+      const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
+      const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
-      return { ok: true, 项目: p.targetId, 补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`, ...(推进 ? { 推进 } : {}) };
+      // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
+      const 号 = globalThis.crypto.randomUUID();
+      const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: Array.isArray(v) ? v : v ? [v] : [] }));
+      const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
+      return {
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 留痕: { 画像: { 号, 写入 } },
+        补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
+        ...(推进 ? { 推进: `${推进}（这次补画像不能从卡上撤销）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（这次补画像不能从卡上撤销）` } : {}),
+      };
     }
     case "customer_delete": {
       const c = await prisma.customer.findUnique({ where: { id: p.targetId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: true } });
@@ -196,4 +210,37 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       return { ok: true, 补话: "（进了回收站，30 天内能恢复）" };
     }
   }
+}
+
+/**
+ * 撤回刚确认的补画像卡：旧值 / 新值取自确认时记在 ai_apply 留痕里的那条（凭据只带号，前端带回来的不可信）；
+ * 撤前核对每一项「现在仍是我写进去的值」，有一项被改过就整张都不撤；改回去走 改项目画像Action（权限、字典、留痕都在里面）
+ */
+export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: unknown }): Promise<{ ok: true; 项目名: string } | { ok: false; error: string }> {
+  const 号 = typeof u?.号 === "string" && /^[0-9a-f-]{36}$/.test(u.号) ? u.号 : "";
+  const projectId = String(u?.projectId ?? "");
+  if (!号 || !projectId) return { ok: false, error: "这张卡不支持撤销" };
+  const 留 = await prisma.auditLog.findFirst({
+    where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: me.id, detail: { contains: `"号":${JSON.stringify(号)}` } },
+    select: { detail: true },
+  });
+  let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
+  try {
+    const d = JSON.parse(留?.detail ?? "null") as { 画像?: { 写入?: typeof 写入 } } | null;
+    写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
+  } catch { /* 读不出就当没有 */ }
+  if (!留 || !写入.length) return { ok: false, error: "找不到那次写入的记录，没法撤销" };
+  const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
+  if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
+  const 现 = 读现值(行 as unknown as Record<string, unknown>);
+  const patch: Record<string, string | string[] | null> = {};
+  for (const w of 写入) {
+    const 项 = 项目画像项.find((x) => x.键 === w.键);
+    if (!项 || !Array.isArray(w.旧) || !Array.isArray(w.新)) return { ok: false, error: "那次写入的记录不完整，没法撤销" };
+    if (!同值(现[项.键], w.新)) return { ok: false, error: "确认之后又改过，没撤（撤回去会盖掉后来那次改动）" };
+    patch[项.键] = 项.多选 ? w.旧 : w.旧[0] ?? null;
+  }
+  const 结 = await 改项目画像Action(projectId, patch as never);
+  if (!结.ok) return { ok: false, error: 话(结) };
+  return { ok: true, 项目名: String((行 as { name?: string }).name ?? "") };
 }

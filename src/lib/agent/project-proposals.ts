@@ -68,7 +68,7 @@ export type 联系人可改字段 = keyof typeof 联系人可改;
  * 画像建议的一条（project_profile 卡）：值 / 现值都按「串的列表」存（单选最多一个，需求类型可多个）。
  * 覆盖 = 现在已有值、沟通里明确说了相反的，默认不勾；补空的默认勾上。选项 = 出卡时字典里启用的，卡上下拉用，落库时服务端照字典重校
  */
-export type 画像条 = { 键: 项目画像键; 名: string; 多选: boolean; 值: string[]; 现值: string[]; 覆盖: boolean; 勾: boolean; 来源: string; 选项: string[] };
+export type 画像条 = { 键: 项目画像键; 名: string; 多选: boolean; 值: string[]; 现值: string[]; 覆盖: boolean; /** 多选在原有列表上新增（值 = 旧列表 + 新增）：不算「和现在不一样」，不显示警示 */ 追加?: boolean; 勾: boolean; 来源: string; 选项: string[] };
 
 export type 项目卡 =
   | (项目Base & {
@@ -278,7 +278,7 @@ export function buildProjectProposal(
       if (!项 || 条们.some((c) => c.键 === 项.键)) continue;
       const 列 = (v: unknown) => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).filter((t): t is string => typeof t === "string" && !!t.trim()).map((t) => t.trim().slice(0, 60));
       const 值 = 列(o.值).slice(0, 项.多选 ? 10 : 1);
-      条们.push({ 键: 项.键, 名: str(o.名, 20), 多选: 项.多选, 值, 现值: 列(o.现值).slice(0, 10), 覆盖: o.覆盖 === true, 勾: o.勾 === true, 来源: str(o.来源, 120), 选项: 列(o.选项).slice(0, 60) });
+      条们.push({ 键: 项.键, 名: str(o.名, 20), 多选: 项.多选, 值, 现值: 列(o.现值).slice(0, 10), 覆盖: o.覆盖 === true, ...(o.追加 === true && 项.多选 ? { 追加: true as const } : {}), 勾: o.勾 === true, 来源: str(o.来源, 120), 选项: 列(o.选项).slice(0, 60) });
     }
     if (!条们.length) return { ok: false, error: "条们 不能为空：要补哪几项画像" };
     return { ok: true, proposal: { ...共, kind, followUpId: str(args.followUpId, 60), 条们 } };

@@ -38,7 +38,7 @@ import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai
 import { saveChannel } from "../channels/actions";
 import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
-import { 做项目卡 } from "@/lib/agent/apply-project";
+import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project";
 import { 删回款 } from "../projects/payment-actions";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -57,7 +57,9 @@ export type 撤销凭据 =
    */
   | { kind: "set_status"; customerId: string; field: "followStatus" | "decisionStatus"; to: string; 改成: string }
   /** 全页面 AI 记的一笔项目回款（删掉它）；记这笔时项目被自动推走了就不给（推不回去） */
-  | { kind: "payment_add"; customerId: string; projectId: string; id: string };
+  | { kind: "payment_add"; customerId: string; projectId: string; id: string }
+  /** 补画像卡（D2）：各项旧值 / 新值在确认时记进 ai_apply 留痕，凭据只带那条的号；撤前核对现值仍是写进去的值。写了自动推进的不给 */
+  | { kind: "project_profile"; customerId: string; projectId: string; 号: string };
 
 /**
  * 新线索卡确认后，名片原图该挂到哪（企业版联系人附件）：只用项目时建的是客户 + 主要联系人 → 挂联系人；
@@ -637,6 +639,13 @@ export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok
     if (!删.ok) return { ok: false, error: "error" in 删 && typeof 删.error === "string" ? 删.error : "没删成" };
     放掉凭据(me.id, u);
     await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款` });
+    return { ok: true };
+  }
+  if (u?.kind === "project_profile") {
+    const 撤 = await 撤回画像卡(me, u);
+    if (!撤.ok) return 撤;
+    放掉凭据(me.id, u);
+    await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${撤.项目名}」补的画像` });
     return { ok: true };
   }
   const 名行 = await prisma.customer.findUnique({ where: { id: String(u?.customerId ?? "") }, select: 显名列 });
