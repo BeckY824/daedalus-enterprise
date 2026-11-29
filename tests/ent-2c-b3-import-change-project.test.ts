@@ -1,0 +1,154 @@
+/**
+ * 2C 第 3 批：导入「改项目」（enterprise-import/project-target.ts）走收口 node-write.ts。
+ * 一、same-result（迁移前的代码上先跑绿、迁完不改一个字照样绿）：换负责人 + 改节点、清负责人进公海 + 改节点、出公海 + 改节点——
+ *     留痕先后、留痕 userId、进公海另一行 pool-release 留痕、出公海另一行 transfer 留痕、撤培育计划。
+ * 二、行为变化只有两处（E-527，Even 11-29：「两处都一致，导入同手动」）：
+ *     1. 导入把项目改进订单：和手动一样当场固定实际提成（只有已有提成行、填过底价的才固定，没有就不建）；
+ *     2. 导入把线索从线索流失改回进行中：作废还没用掉的待补，已用掉的不回收（只作废判无效记的那种）。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma, defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-import/project-target";
+import { 公海无负责人 } from "@/lib/project/pool-owner";
+import { 培育计划来源 } from "@/lib/project/nurture-plan";
+import type { 值表 } from "@/lib/enterprise-import/values";
+
+let 导入人: string, 乙: string, 丙: string, 客户: string;
+let 序 = 0;
+
+const 建人 = async (email: string) => (await raw.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+const 项目 = async (补: Record<string, unknown> = {}) =>
+  (await raw.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 乙, creatorId: 导入人, phase: "线索", node: "潜客培育", ...补 } })).id;
+const 项 = (id: string) => raw.project.findUniqueOrThrow({ where: { id } });
+/** 按建的先后（cuid 递增）排；进 / 出公海那行痕的 at 是导入给的「现在」，不能按 at 排 */
+const 痕们 = async (projectId: string) =>
+  (await raw.projectNodeLog.findMany({ where: { projectId }, orderBy: { id: "asc" } })).map(({ id: _i, projectId: _p, at: _a, ...余 }) => 余);
+const 计划们 = (projectId: string) => raw.followPlan.count({ where: { projectId, autoBy: 培育计划来源, done: false } });
+const 造计划 = (projectId: string, ownerId: string) =>
+  raw.followPlan.create({ data: { ownerId, customerId: 客户, projectId, subject: "自动培育", plannedAt: new Date("2026-12-20T02:00:00Z"), autoBy: 培育计划来源, done: false } as never });
+/** 跑一次导入「改项目」：现值取库里当前的（同导入执行的做法） */
+const 改 = (id: string, 改动: 值表) =>
+  prisma.$transaction(async (tx) => 改项目(tx, id, 改动, (await 读项目(tx, id))!, "2026-11-29T03:00:00.000Z", 导入人));
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  导入人 = await 建人("imp");
+  乙 = await 建人("yi");
+  丙 = await 建人("bing");
+  客户 = (await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙 } })).id;
+});
+afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+
+describe("same-result：改项目的负责人 / 公海列 + 节点", () => {
+  it("换负责人 + 改节点：负责人换、节点变，只一行变更痕（userId 取新负责人），自动培育计划撤掉", async () => {
+    const id = await 项目({ awaitAssignAt: new Date("2026-12-01T00:00:00Z") });
+    await 造计划(id, 乙);
+    await 改(id, { ownerId: 丙, stage: "线索验证", status: "OPEN" });
+    expect(await 项(id)).toMatchObject({ ownerId: 丙, awaitAssignAt: null, phase: "线索", node: "线索验证", result: null, pooledAt: null });
+    expect(await 痕们(id)).toEqual([
+      expect.objectContaining({ userId: 丙, kind: "node", fromPhase: "线索", fromNode: "潜客培育", fromResult: null, toPhase: "线索", toNode: "线索验证", toResult: null }),
+    ]);
+    expect(await 计划们(id)).toBe(0);
+  });
+
+  it("清负责人进公海 + 改节点：先一行节点痕（userId 取原负责人）、再一行 pool-release 痕；pooledAt 写上、负责人是公海占位、计划撤掉", async () => {
+    const id = await 项目();
+    await 造计划(id, 乙);
+    await 改(id, { ownerId: null, stage: "线索验证", status: "OPEN" });
+    const p = await 项(id);
+    expect(p).toMatchObject({ ownerId: 公海无负责人, phase: "线索", node: "线索验证", result: null });
+    expect(p.pooledAt).toBeInstanceOf(Date);
+    expect(await 痕们(id)).toEqual([
+      expect.objectContaining({ userId: 乙, kind: "node", fromNode: "潜客培育", toNode: "线索验证" }),
+      expect.objectContaining({ userId: 乙, kind: "pool-release", reason: 无主入池理由, fromOwnerId: 乙, toOwnerId: null, fromNode: "线索验证", toNode: "线索验证" }),
+    ]);
+    expect(await 计划们(id)).toBe(0);
+  });
+
+  it("出公海（给了负责人）+ 改节点：先节点痕、再 transfer 痕（userId 取新负责人），pooledAt 清空", async () => {
+    const id = await 项目({ ownerId: 公海无负责人, pooledAt: new Date("2026-11-20T00:00:00Z") });
+    await 改(id, { ownerId: 丙, stage: "线索验证", status: "OPEN" });
+    expect(await 项(id)).toMatchObject({ ownerId: 丙, node: "线索验证", pooledAt: null });
+    expect(await 痕们(id)).toEqual([
+      expect.objectContaining({ userId: 丙, kind: "node", fromNode: "潜客培育", toNode: "线索验证" }),
+      expect.objectContaining({ userId: 丙, kind: "transfer", fromOwnerId: null, toOwnerId: 丙, fromNode: "线索验证", toNode: "线索验证" }),
+    ]);
+  });
+
+  it("只改结局为线索流失（节点不动、在潜客培育上）：closedAt 写上、一行痕、计划撤掉", async () => {
+    const id = await 项目();
+    await 造计划(id, 乙);
+    await 改(id, { stage: "潜客培育", status: "线索流失" });
+    expect(await 项(id)).toMatchObject({ node: "潜客培育", result: "线索流失", closedAt: expect.any(Date) });
+    expect(await 痕们(id)).toEqual([expect.objectContaining({ userId: 乙, fromResult: null, toResult: "线索流失" })]);
+    expect(await 计划们(id)).toBe(0);
+  });
+});
+
+describe("新行为 1：导入改进订单，当场固定实际提成（同手动）", () => {
+  const 进订单 = (id: string) => 改(id, { stage: "生产备货", status: "OPEN" });
+  it("会触发：有提成行、填过底价 → 固定（fixedAt、成交金额、底价、合计都写上）", async () => {
+    const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
+    await 进订单(id);
+    expect(await 项(id)).toMatchObject({ phase: "订单", node: "生产备货" });
+    const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
+    expect(c.fixedAt).toBeInstanceOf(Date);
+    expect(c).toMatchObject({ fixedDeal: 100000, fixedBase: 80000 });
+    expect(c.fixedTotal).not.toBeNull();
+  });
+  it("不该触发：没有提成行 → 不建；有提成行但没填底价 → 不固定；同阶段换节点 → 不固定", async () => {
+    const 没行 = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await 进订单(没行);
+    expect(await raw.entCommission.count({ where: { projectId: 没行 } })).toBe(0);
+    const 没底价 = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: 没底价 } });
+    await 进订单(没底价);
+    expect((await raw.entCommission.findUniqueOrThrow({ where: { projectId: 没底价 } })).fixedAt).toBeNull();
+    const 同阶段 = await 项目({ phase: "订单", node: "生产备货", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: 同阶段, basePrice: 80000 } });
+    await 改(同阶段, { stage: "物流运输", status: "OPEN" });
+    expect((await raw.entCommission.findUniqueOrThrow({ where: { projectId: 同阶段 } })).fixedAt).toBeNull();
+  });
+});
+
+describe("新行为 2：导入把线索从线索流失改回，作废没用掉的待补，已用掉的不回收", () => {
+  const 补 = (projectId: string, 补充: Record<string, unknown> = {}) => raw.entLeadMakeup.create({ data: { userId: 乙, projectId, ...补充 } });
+  it("会触发：判无效记的待补，没用掉的作废（voidAt 写上）、已用掉的不动", async () => {
+    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
+    const 未用 = await 补(id);
+    const 已用 = await 补(id, { usedAt: new Date("2026-11-25T00:00:00Z"), usedAssignId: "a1", usedProjectId: "p1" });
+    await 改(id, { stage: "线索验证", status: "OPEN" });
+    expect((await 项(id)).result).toBeNull();
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: 未用.id } })).voidAt).toBeInstanceOf(Date);
+    const 用 = await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: 已用.id } });
+    expect(用.voidAt).toBeNull();
+    expect(用.usedAt).toBeInstanceOf(Date);
+  });
+  it("不该触发：线索流失 → 线索流失（只换节点）、主动放弃记的待补（kind 有值）、进行中 → 线索流失，待补都不动", async () => {
+    const 仍流失 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
+    const a = await 补(仍流失);
+    await 改(仍流失, { stage: "线索推进", status: "线索流失" });
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: a.id } })).voidAt).toBeNull();
+    const 放弃 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
+    const b = await 补(放弃, { kind: "giveup" });
+    await 改(放弃, { stage: "线索验证", status: "OPEN" });
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: b.id } })).voidAt).toBeNull();
+    const 进行中 = await 项目({ node: "线索验证" });
+    const c = await 补(进行中);
+    await 改(进行中, { stage: "线索验证", status: "线索流失" });
+    expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: c.id } })).voidAt).toBeNull();
+  });
+});

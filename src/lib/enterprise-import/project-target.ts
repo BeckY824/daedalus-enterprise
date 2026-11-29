@@ -16,7 +16,8 @@ import { 卡点随项目换人, 转让接手理由 } from "../project/blocker";
 import { 将回收提醒跟着换人 } from "../project/db";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";
-import { 在潜客培育, 离开了潜客培育, 撤培育计划 } from "../project/nurture-plan";
+import { 撤培育计划 } from "../project/nurture-plan";
+import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 
@@ -157,74 +158,77 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   return p.id;
 }
 
-/** 改项目的这几格；节点或结局变了记一条节点日志（谁改的记负责人） */
+/**
+ * 改项目的这几格；节点或结局变了记一条节点日志（谁改的记负责人）。
+ * 2C 第 3 批（11-29）拆两次写：负责人 / 公海 / 待分配那几列 + 普通字段先单独写（换负责人 / pooledAt，owner-write-guard 照管），
+ * 再调收口 改项目节点（node-write.ts）写节点 / 结局——不经「另写」传禁列。收口补上两处联动，口径同手动（E-527 Even 11-29「两处都一致」）：
+ * 进订单当场固定实际提成（只有已有提成行、填过底价的才固定）；线索流失改回进行中作废没用掉的待补（已用掉的不回收）。
+ */
 export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string): Promise<void> {
   const 有 = (k: string) => k in 改动;
-  const data: Prisma.ProjectUncheckedUpdateInput = {};
-  if (有("name")) data.name = String(改动.name);
-  if (有("ownerId")) Object.assign(data, 换负责人(串(改动.ownerId) || 公海无负责人)); // 撤回、采用原系统改回「没负责人」是空的，别写成字符串 null
-  if (有("amount")) data.amount = Number(改动.amount ?? 0);
-  if (有("remark")) data.remark = 串(改动.remark);
-  if (有("expectedDealAt")) data.expectedDealAt = 日(改动.expectedDealAt);
-  // 成交需求 / 合同金额 / 定金金额（迁移 097）：清洗时金额和币种成对带，这里照落
-  if (有("dealDemand")) data.dealDemand = 串(改动.dealDemand);
-  if (有("contractAmount")) data.contractAmount = 数(改动.contractAmount);
-  if (有("contractCurrency")) data.contractCurrency = 串(改动.contractCurrency);
-  if (有("depositAmount")) data.depositAmount = 数(改动.depositAmount);
-  if (有("depositCurrency")) data.depositCurrency = 串(改动.depositCurrency);
-  // 换了客户，原来选的联系人就不是这家的了
-  if (有("customerId")) Object.assign(data, { customerId: String(改动.customerId), contactId: null });
   const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
   if (!原) throw new 写不进("项目不在了");
   const 新 = 位置({ stage: 有("stage") ? 改动.stage : 现值.stage, status: 有("status") ? 改动.status : 现值.status });
   // 库里存着旧名（10-31 改名前的 明确需求、成功交付…）的先对到新名再比：同一个节点不算改，不白记一条节点变更
+  const 原节点 = 本套名(原.node, 企业版字典);
   const 原结局 = 原.result ? 本套名(原.result, 企业版字典) : null;
-  if (新.node !== 本套名(原.node, 企业版字典) || 新.result !== 原结局) {
-    Object.assign(data, { phase: 新.phase, node: 新.node, result: 新.result });
-    if (新.result !== "异常状态") Object.assign(data, { exceptionCategoryId: null, exceptionReason: null });
-    await tx.projectNodeLog.create({
-      data: {
-        projectId: id,
-        userId: String(data.ownerId || 原.ownerId || 原.creatorId), // 公海项目负责人是空的，记创建人
-        fromPhase: 原.phase,
-        fromNode: 原.node,
-        fromResult: 原.result,
-        toPhase: 新.phase,
-        toNode: 新.node,
-        toResult: 新.result,
-      },
-    });
-    // 导入 / 同步把项目从潜客培育改走：判 MQL 不合格自动建的培育计划一起撤（E-396；不经 改节点，要自己撤）。
-    // 整批撤回导入时计划不会重建（硬删的，撤回只还项目那几格）
-    // 在潜客培育上只把结局改成线索流失等（节点不动）也算，口径同 db.ts 改节点；操作日志记导入的人，没给记负责人
-    const 原节点 = 本套名(原.node, 企业版字典);
-    if (离开了潜客培育(原节点, 新.node) || (!!新.result && 新.result !== 原结局 && 在潜客培育(新.node))) {
-      await 撤培育计划(tx, { id: 操作人 || String(data.ownerId || 原.ownerId || 原.creatorId) }, id);
-    }
-  }
-  if (!新.result) data.closedAt = null;
-  else if (新.result !== 原结局 || 有("closedAt")) data.closedAt = 日(有("closedAt") ? 改动.closedAt : 现值.closedAt) ?? 原.closedAt ?? new Date(现在);
+  const 节点变了 = 新.node !== 原节点 || 新.result !== 原结局;
+  const 新负责人 = 串(改动.ownerId ?? null) || 公海无负责人; // 撤回、采用原系统改回「没负责人」是空的，别写成字符串 null
   // 负责人从有到无、从无到有，公海跟着走（11-02）：指定默认负责人再导一遍就出公海，撤回、采用原系统改回没负责人就回公海
-  const 进 = 有("ownerId") && data.ownerId === 公海无负责人 && !原.pooledAt;
-  const 出 = 有("ownerId") && data.ownerId !== 公海无负责人 && 原.ownerId === 公海无负责人 && !!原.pooledAt;
-  if (进) data.pooledAt = new Date(现在);
-  if (出) data.pooledAt = null;
-  if (Object.keys(data).length) await tx.project.update({ where: { id }, data });
-  const 位 = { phase: String(data.phase ?? 原.phase), node: String(data.node ?? 原.node), result: "result" in data ? (data.result as string | null) : 原.result };
+  const 进 = 有("ownerId") && 新负责人 === 公海无负责人 && !原.pooledAt;
+  const 出 = 有("ownerId") && 新负责人 !== 公海无负责人 && 原.ownerId === 公海无负责人 && !!原.pooledAt;
+  const 记谁 = String((有("ownerId") ? 新负责人 : "") || 原.ownerId || 原.creatorId); // 公海项目负责人是空的，记创建人
+  const 要写closedAt = !新.result || 新.result !== 原结局 || 有("closedAt");
+  const 新closedAt = !新.result ? null : (日(有("closedAt") ? 改动.closedAt : 现值.closedAt) ?? 原.closedAt ?? new Date(现在));
+  // 第一次写：负责人 / 公海 / 待分配列 + 普通字段（不含节点、结局）。data 写成字面量、条件摊开，project-node-write-guard 一眼扫得到没写节点
+  const 第一次列们 = ["name", "ownerId", "amount", "remark", "expectedDealAt", "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency", "customerId"];
+  const 有第一次 = 第一次列们.some(有) || (节点变了 && 新.result !== "异常状态") || 要写closedAt || 进 || 出;
+  if (有第一次) await tx.project.update({ where: { id }, data: {
+    ...(有("name") ? { name: String(改动.name) } : {}),
+    ...(有("ownerId") ? 换负责人(新负责人) : {}),
+    ...(有("amount") ? { amount: Number(改动.amount ?? 0) } : {}),
+    ...(有("remark") ? { remark: 串(改动.remark) } : {}),
+    ...(有("expectedDealAt") ? { expectedDealAt: 日(改动.expectedDealAt) } : {}),
+    // 成交需求 / 合同金额 / 定金金额（迁移 097）：清洗时金额和币种成对带，这里照落
+    ...(有("dealDemand") ? { dealDemand: 串(改动.dealDemand) } : {}),
+    ...(有("contractAmount") ? { contractAmount: 数(改动.contractAmount) } : {}),
+    ...(有("contractCurrency") ? { contractCurrency: 串(改动.contractCurrency) } : {}),
+    ...(有("depositAmount") ? { depositAmount: 数(改动.depositAmount) } : {}),
+    ...(有("depositCurrency") ? { depositCurrency: 串(改动.depositCurrency) } : {}),
+    // 换了客户，原来选的联系人就不是这家的了
+    ...(有("customerId") ? { customerId: String(改动.customerId), contactId: null } : {}),
+    ...(节点变了 && 新.result !== "异常状态" ? { exceptionCategoryId: null, exceptionReason: null } : {}),
+    ...(要写closedAt ? { closedAt: 新closedAt } : {}),
+    ...(进 ? { pooledAt: new Date(现在) } : {}),
+    ...(出 ? { pooledAt: null } : {}),
+  } });
+  if (节点变了) {
+    // 收口：写节点 / 结局 → 提成（进订单固定）→ 撤培育计划（导入把项目从潜客培育改走、或在潜客培育上落线索流失；整批撤回导入时计划不会重建，硬删的）→ 线索流失改回作废补位 → 留痕
+    // 操作日志记导入的人，没给记负责人；节点日志的 userId 记新负责人（没换就记原负责人 / 创建人）
+    await 改项目节点(tx, {
+      projectId: id,
+      从: { phase: 原.phase, node: 原节点, result: 原结局 },
+      到: 新,
+      操作人: { id: 操作人 || 记谁 },
+      另写: {},
+      留痕: { userId: 记谁 },
+    });
+  }
+  const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };
   if (进) await tx.projectNodeLog.create({ data: 无主留痕(位, id, 原.ownerId || 原.creatorId, 原.ownerId || null, 现在) });
   // 导入把负责人清空使项目进公海：自动培育计划一起撤（E-396；撤回导入不重建）
   if (进) await 撤培育计划(tx, { id: 操作人 || 原.ownerId || 原.creatorId }, id);
   if (出) {
     await tx.projectNodeLog.create({
-      data: { projectId: id, userId: String(data.ownerId), kind: "transfer", fromOwnerId: null, toOwnerId: String(data.ownerId), fromPhase: 位.phase, fromNode: 位.node, fromResult: 位.result, toPhase: 位.phase, toNode: 位.node, toResult: 位.result, at: new Date(现在) },
+      data: { projectId: id, userId: 新负责人, kind: "transfer", fromOwnerId: null, toOwnerId: 新负责人, fromPhase: 位.phase, fromNode: 位.node, fromResult: 位.result, toPhase: 位.phase, toNode: 位.node, toResult: 位.result, at: new Date(现在) },
     });
   }
   // 导入把负责人从一个人换成另一个人（11-03 A2-3）：卡点认领行、「再不跟进就回公海」的提醒跟着项目给新负责人（同转让）；
   // 下一步、沟通本来就挂在项目上不动
-  const 换人 = 有("ownerId") && !!原.ownerId && 原.ownerId !== 公海无负责人 && data.ownerId !== 公海无负责人 && data.ownerId !== 原.ownerId;
+  const 换人 = 有("ownerId") && !!原.ownerId && 原.ownerId !== 公海无负责人 && 新负责人 !== 公海无负责人 && 新负责人 !== 原.ownerId;
   if (换人) {
-    await 卡点随项目换人(tx, id, 原.ownerId, String(data.ownerId), String(data.ownerId), 转让接手理由);
-    await 将回收提醒跟着换人(tx, 原, 原.ownerId, String(data.ownerId));
+    await 卡点随项目换人(tx, id, 原.ownerId, 新负责人, 新负责人, 转让接手理由);
+    await 将回收提醒跟着换人(tx, 原, 原.ownerId, 新负责人);
   }
 }
 
