@@ -1,17 +1,28 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { 沟通意义提示, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
+import { 不算沟通的类型, 沟通意义提示, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
 
 /**
  * 记沟通的内容框下面那一行（F-052）：边写边判，判为无意义（一期：不足 4 个字）时说「这样写会被判为无意义，不能保存：不足 4 个字，还差 N 个字」；
  * 组织开关「无意义沟通不能保存」关着时说「……，不算有效沟通」；只有占位词、只贴链接的不拦，只说不算有效沟通。
  * 判据只在 tri-state-quota.ts 判沟通无意义（**第二期换成按意义判**），服务端 沟通无意义挡 再判一遍、以它为准。
- * 空内容、算有效、跟进任务 / 提醒、同号留痕不出。一行，放不下「…」，悬停全站 TruncTip 浮出全文。
+ * 空内容、算有效、跟进任务 / 提醒、同号留痕不出；改已有的内容没动也不说，**但任务 / 提醒改成沟通类型的除外**（服务端当新记一条沟通、内容没动也判，见 内容没动不说）。一行，放不下「…」，悬停全站 TruncTip 浮出全文。
  *
  * 不 import 服务端动作：首页 AI 卡（ProposalCard）从 沟通可选项目 带回判定后 记下判定；别的框用 useFollowJudge 取。
  */
 export type 判定须知 = { 拦: boolean; 占位词: readonly string[] };
+
+/**
+ * 改已有的一条：内容没动（去首尾空白比）时那一行不说——服务端只在内容改了时拦。例外：原来是任务 / 提醒、现在改成沟通类型，
+ * 服务端当新记一条沟通，内容没动也判（actions.ts 内容动了），所以这时照样要说，免得点保存才被拦
+ */
+export function 内容没动不说(p: { 新内容: string | null | undefined; 旧内容: string | null | undefined; 旧类型: string | null | undefined; 新类型: string | null | undefined }): boolean {
+  if ((p.新内容 ?? "").trim() !== (p.旧内容 ?? "").trim()) return false;
+  const 旧不算 = !!p.旧类型 && 不算沟通的类型.includes(p.旧类型);
+  const 新不算 = !!p.新类型 && 不算沟通的类型.includes(p.新类型);
+  return !(旧不算 && !新不算);
+}
 
 /** 还没取到时的样子：开关默认开、默认占位词（服务端照样会判） */
 export const 默认判定: 判定须知 = { 拦: true, 占位词: 默认占位词 };
