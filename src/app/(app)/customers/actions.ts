@@ -1606,9 +1606,10 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   const ids = 去重.map((x) => x.id);
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
   const 严 = 企业版();
-  const 看得到 = new Set((await prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
-  const 还归他 = new Set((await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: 新负责人 }, select: { id: true } }))).map((c) => c.id));
-  const 在职的 = new Set((await prisma.user.findMany({ where: { id: { in: 去重.map((x) => x.值) }, active: true }, select: { id: true } })).map((u) => u.id));
+  // 上千位一起撤：下面几处 IN 都按段查，不然过 999 个参数报错
+  const 看得到 = new Set((await Promise.all(分段(ids).map((段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } })))).flat().map((c) => c.id));
+  const 还归他 = new Set((await Promise.all(分段(ids).map((段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } }))))).flat().map((c) => c.id));
+  const 在职的 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(去重.map((x) => x.值))] }, active: true }, select: { id: true } })).map((u) => u.id));
   // 只撤我自己刚才那一下（2026-10-28 越权排查）：原值、新负责人都是前端传的，不对上换负责人记录，业务员能把同事的客户「撤」给自己
   const 我换的 = await 是我刚换的(去重.map((x) => ({ customerId: x.id, 原: x.值, 现: 新负责人 })), me.id);
   const 能撤 = (x: { id: string; 值: string }) => 我换的.has(x.id) && 还归他.has(x.id) && (x.值 === me.id || 看得到.has(x.id));
@@ -1628,7 +1629,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   try {
     结果 = await 看全部(() => 查完再写(async (tx) => {
       // 条件里再带一次新负责人：查完到这里之间被人改走了就不动（企业版：整批不动）
-      const 还在 = new Set((await tx.customer.findMany({ where: { id: { in: 退.map((x) => x.id) }, salesOwnerId: 新负责人 }, select: { id: true } })).map((c) => c.id));
+      const 还在 = new Set<string>();
+      for (const 段 of 分段(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
       const 这批 = 退.filter((x) => 还在.has(x.id));
       if (严 && 这批.length < 退.length) return { 错: `${退.length - 这批.length} 位${b.customer}的负责人刚又被改过` };
       if (严 && 带过来) {
@@ -1638,14 +1640,20 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       const 组 = new Map<string, string[]>();
       for (const x of 这批) 组.set(x.值, [...(组.get(x.值) ?? []), x.id]);
       for (const [原, cs] of 组) {
-        await tx.customer.updateMany({ where: { id: { in: cs }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
+        for (const 段 of 分段(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
         // 企业版被撤的那条记录删掉、不另记（P-撤销-01），操作日志照记（下面 recordAudit）
         if (严) await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id);
         else await 记换负责人(tx, cs.map((customerId) => ({ customerId, from: 新负责人, to: 原 })), me.id, "undo");
         if (!带过来) continue;
         const 这几位 = { in: cs };
-        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: 这几位, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
-        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: 这几位, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
+        // 计划、待办的 id 和客户 IN 同时过千会超参数：按 id 分段查出归属客户，在内存里对上这几位，再按 id 分段改
+        const 这组 = new Set(cs);
+        const 要还计划: string[] = [];
+        for (const 段 of 分段(带过来.计划 ?? [])) for (const r of await tx.followPlan.findMany({ where: { id: { in: 段 }, ownerId: 新负责人, done: false }, select: { id: true, customerId: true } })) if (这组.has(r.customerId)) 要还计划.push(r.id);
+        for (const 段 of 分段(要还计划)) await tx.followPlan.updateMany({ where: { id: { in: 段 }, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
+        const 要还待办: string[] = [];
+        for (const 段 of 分段(带过来.待办 ?? [])) for (const r of await tx.task.findMany({ where: { id: { in: 段 }, ownerId: 新负责人, done: false }, select: { id: true, customerId: true } })) if (这组.has(r.customerId)) 要还待办.push(r.id);
+        for (const 段 of 分段(要还待办)) await tx.task.updateMany({ where: { id: { in: 段 }, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
         if (严) await 还待分配状态(tx, 带过来, cs, 新负责人);
         await 还项目(tx, 带过来.项目, cs, 新负责人, 原, me.id);
         // 转客户时一起从线索公海带过来的（P-转-07）：放回线索公海；放不回去整批回滚

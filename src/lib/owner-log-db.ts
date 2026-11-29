@@ -8,6 +8,7 @@ import { 系统 } from "@/lib/project/timeout";
 import { 当下归零, 记撤销转让 } from "@/lib/enterprise/tri-state-transfer";
 import { 待补建进公海关 } from "@/lib/enterprise/unbuilt-record";
 import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
+import { 分段 } from "@/lib/chunk-ids";
 
 /**
  * 客户换负责人的记录（企业版 D-36，2026-10-24）：谁转的、从谁到谁、什么时候；from = 「历史负责人」。
@@ -94,11 +95,12 @@ export async function 是我刚换的(撤: { customerId: string; 原: string; �
   if (!撤.length) return new Set();
   // 只取时限内的记录：最近一条若早于时限，时限内就没有记录，等于撤不了；最近一条在时限内，它也就是时限内最近的那条
   const 起 = new Date(Date.now() - 撤销时限毫秒);
-  const 记录 = await 看全部(() => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: [...new Set(撤.map((x) => x.customerId))] }, at: { gte: 起 } },
+  // 一次撤上千位：大 IN 要分段，orderBy 的 at、id 也要 select，不然 Prisma 拆批合并时 panic（no entry found for key）
+  const 记录 = (await Promise.all(分段([...new Set(撤.map((x) => x.customerId))], 400).map((段) => 看全部(() => prisma.customerOwnerLog.findMany({
+    where: { customerId: { in: 段 }, at: { gte: 起 } },
     orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { customerId: true, userId: true, fromOwnerId: true, toOwnerId: true },
-  }));
+    select: { id: true, at: true, customerId: true, userId: true, fromOwnerId: true, toOwnerId: true },
+  }))))).flat();
   const 最近 = new Map<string, (typeof 记录)[number]>();
   for (const r of 记录) if (!最近.has(r.customerId)) 最近.set(r.customerId, r);
   return new Set(撤.filter((x) => {
@@ -183,6 +185,11 @@ export async function 删被撤的换负责人记录(
   /** 谁撤的（三态 T7 撤销留痕记他）；不传记原转让人 */
   撤销人?: string,
 ): Promise<void> {
+  // 上千位一起撤：按客户分段（每位只看自己最近那条，段与段互不相干）
+  if (Array.isArray(customerId) && customerId.length > 400) {
+    for (const 段 of 分段(customerId, 400)) await 删被撤的换负责人记录(tx, 段, from, to, 撤销人);
+    return;
+  }
   // 一批客户（同一个 from → to）一次查、一次删：每位只删自己最近那条
   const 们 = await tx.customerOwnerLog.findMany({
     where: { customerId: { in: typeof customerId === "string" ? [customerId] : customerId }, fromOwnerId: from, toOwnerId: to, NOT: { kind: "pool-release" } },
