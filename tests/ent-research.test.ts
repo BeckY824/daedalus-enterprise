@@ -484,6 +484,17 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     }
   });
 
+  it("Z12 格内号码后跟称呼 / 地名 / 个人 / 询价前缀：不当金额，4 个原号都遮成尾号", async () => {
+    const 号们 = ["55512345", "55512346", "55512347", "55512348"]; // 编造
+    const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: "询价：55512345；55512346 万经理；55512347 台州办；55512348 个人" } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: "询价 55512345，万经理 55512346，台州办 55512347，个人 55512348", tools: [] } } } as never;
+    await 存背调到客户("c1", 脏);
+    const data = (桩.库.entCustomerResearch.create.mock.calls[0] as unknown as [{ data: Record<string, string> }])[0].data;
+    for (const t of [data.state, data.report]) {
+      for (const 号 of 号们) expect(t).not.toContain(号);
+      for (const 尾 of ["2345", "2346", "2347", "2348"]) expect(t).toContain(`尾号 ${尾}`);
+    }
+  });
+
   it("Z12 fields 某格 value 为数字 / 对象（历史存档）：读出不抛错", async () => {
     const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: 12345678 }, other: { value: { a: 1 } } } } as never;
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });

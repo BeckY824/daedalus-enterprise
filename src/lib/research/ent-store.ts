@@ -135,8 +135,8 @@ function 格内号码串(值: string): string[] {
   const 出: string[] = [];
   for (const m of 值.matchAll(/\+?\d[\d\s().-]{5,}\d/g)) {
     const 前 = 值.slice(Math.max(0, (m.index ?? 0) - 12), m.index);
-    const 后 = 值.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 6);
-    if (/(?:资本|营收|营业额|销售额|金额|价格?|收入|利润|USD|EUR|RMB|CNY|US\$|[$€¥￥])\s*[:：]?\s*$/i.test(前) || /^\s*(?:元|万|亿|美元|欧元|人民币|USD|EUR|RMB|CNY|%|件|个|台|pcs|units?)/i.test(后)) continue;
+    const 后 = 值.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 8);
+    if (/(?:资本|营收|营业额|销售额|金额|收入|利润|USD|EUR|RMB|CNY|US\$|[$€¥￥])\s*[:：]?\s*$/i.test(前) || /^(?:\s*(?:元|万元|亿元|万美元|亿美元|美元|欧元|人民币|万|亿|%|pcs|USD|usd|EUR|eur|RMB|rmb|CNY|cny)|\s+units?)(?=$|[\s，。,;；、)）/])/.test(后)) continue;
     出.push(m[0]);
   }
   return 出;
