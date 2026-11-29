@@ -763,7 +763,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       }
     });
   } catch (e) {
-    console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    console.error(`[超时自动转] 这一遍没扫成（错误码 ${(e as { code?: string })?.code ?? "无"}），整遍已跳过，下一遍再试`, e);
   }
   return 明细;
 }
@@ -1101,13 +1101,14 @@ export async function 负责人跟过的(们: readonly { id: string; ownerId: st
     prisma.followUp.findMany({
       where: {
         customerId: { in: [...new Set(们.map((p) => p.customerId))] }, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] },
-        deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
+        deletedAt: null,
       },
       select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
     }),
     读占位词(),
   ]);
-  const 跟过 = new Set(沟通们.filter((f) => 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
+  // type / title 的否定放内存滤：Prisma 6 下带 notIn / NOT 的大 IN（>999 变量）不能自动拆、报 P2029，整遍会被悄悄跳过
+  const 跟过 = new Set(沟通们.filter((f) => !不是沟通的类型.includes(f.type) && !f.title.startsWith(同号标题)).filter((f) => 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
   return new Set(们.filter((p) => 跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => p.id));
 }
 
