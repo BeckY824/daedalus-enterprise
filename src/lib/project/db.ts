@@ -475,7 +475,7 @@ export async function 改节点(
       到: { phase: 到.phase, node: 到.node, result },
       操作人: me,
       另写: {
-        result, exceptionCategoryId: 类别, exceptionReason: 备注,
+        exceptionCategoryId: 类别, exceptionReason: 备注,
         closedAt: result ? (现.result === result ? p.closedAt : new Date()) : null,
         ...(清下一步 ? 换下一步 : {}),
       },

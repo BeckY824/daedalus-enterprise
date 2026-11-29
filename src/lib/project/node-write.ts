@@ -15,6 +15,10 @@ import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库
 
 type 落点 = { phase: string; node: string; result: string | null };
 
+/** 另写里不许出现的列：节点和结局只走「到」；负责人 / 公海 / 待分配 / 定时分配相关列只走 owner-write.ts 那套（owner-write-guard） */
+const 另写禁列 = ["phase", "node", "result", "ownerId", "creatorId", "pooledAt", "assignMode", "awaitAssignAt", "scheduledAssignAt", "scheduledAssignTo", "assignDir"] as const;
+export type 另写入参 = Omit<Prisma.ProjectUncheckedUpdateInput, (typeof 另写禁列)[number]>;
+
 export type 改项目节点入参 = {
   projectId: string;
   /** 改之前在哪（已按本套名对好） */
@@ -23,7 +27,7 @@ export type 改项目节点入参 = {
   /** 撤培育计划、留痕的操作人 */
   操作人: { id: string };
   /** 除 phase / node 之外一起写进项目的列（result、异常类别、closedAt、下一步清 / 换……）；由调用方按自己的规矩给 */
-  另写: Prisma.ProjectUncheckedUpdateInput;
+  另写: 另写入参;
   /** at：留痕时刻，不给 = 库里默认的现在；合并项目要用自己那一刻的「现在」（和同一笔事务里别的记录同一时刻） */
   留痕: { userId: string; categoryId?: string | null; reason?: string | null; at?: Date };
   /**
@@ -38,7 +42,9 @@ export type 改项目节点入参 = {
 /** 返回撤了几条自动培育计划 */
 export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项目节点入参): Promise<number> {
   const { projectId, 从, 到, 另写, 留痕 } = 入;
-  await tx.project.update({ where: { id: projectId }, data: { phase: 到.phase, node: 到.node, result: 到.result, ...另写 } });
+  // 运行时兜底（类型被 as 绕过时）：另写里带了禁列就报错，不悄悄盖掉「到」或绕开负责人写入口
+  for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
+  await tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } });
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
   await 节点变了的提成(tx, projectId, 从.phase, 到.phase);
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
@@ -77,6 +83,9 @@ export type 批量改项目节点入参 = {
 export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog"> & 撤用库, 入: 批量改项目节点入参): Promise<void> {
   const { ids, 从, 到节点, 操作人, reason } = 入;
   if (!ids.length) return;
+  // 运行时兜底：只许同阶段换到一个非空节点、起点没有结局；类型之外的入参（as 绕过）也不放行
+  if (!到节点 || typeof 到节点 !== "string") throw new Error("批量改项目节点：到节点不能为空");
+  if ("到" in 入 || "另写" in 入) throw new Error("批量改项目节点：不收「到」「另写」，只换同阶段节点");
   // 条件再带一遍：读和写之间被人动过的不碰
   await tx.project.updateMany({ where: { id: { in: [...ids] }, phase: 从.phase, node: 从.node, result: null }, data: { node: 到节点 } });
   await tx.projectNodeLog.createMany({

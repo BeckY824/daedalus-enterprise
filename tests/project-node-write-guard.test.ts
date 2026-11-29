@@ -8,12 +8,19 @@
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import { 源文件们, 找写处, type 写处 } from "./helpers/source-scan";
+import { 源文件们, 找写处, 找写处于源码, type 写处 } from "./helpers/source-scan";
 
 const 文件们 = 源文件们();
-const 写处们 = 找写处(文件们, /\.project\.(update|updateMany|upsert|create|createMany)\(/g);
+/** 含 updateManyAndReturn / createManyAndReturn */
+const 写法 = () => /\.project\.(update|updateMany|updateManyAndReturn|upsert|create|createMany|createManyAndReturn)\(/g;
+/** 经关系嵌套写（customer.update({ data: { projects: { update: … } } }) 之类）：绕开 .project. 的写法 */
+const 嵌套写法 = () => /\bprojects?\s*:\s*\{(?=\s*(?:update|updateMany|upsert|create|createMany|connectOrCreate)\b)/g;
+const 写处们 = 找写处(文件们, 写法());
+const 嵌套写处们 = 找写处(文件们, 嵌套写法());
 
 const 收口文件 = "lib/project/node-write.ts";
+/** 收口里只有这两个函数可以写节点（豁免按函数，不按整文件） */
+const 收口函数们 = ["改项目节点", "批量改项目节点"];
 /** 收口函数的名字（在别的函数里调它 = 走收口） */
 const 收口调用 = /(?<![\p{L}\p{N}_$])(批量)?改项目节点\(/u;
 
@@ -40,11 +47,28 @@ const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "�
 /** 棘轮：只减不增（迁完一条删一条，同时把这个数改小） */
 const 白名单上限 = 18;
 
-const 看不出 = (w: 写处) => !!w.data && (!w.data.startsWith("{") || /\.\.\.\s*[\p{L}_$][\p{L}\p{N}_$.]*\s*[,}]/u.test(w.data));
+/**
+ * 凡 `...` 后面不是 `{` 都算看不出（`...x`、`...f(x)`、`...(c ? v : {})`）。只放行两种看得全的：
+ * `...换负责人(` / `...还负责人(`（只写负责人那几列，owner-write-guard 管）、`...(c ? { 字面量 } : { 字面量 })`（两边都是字面量或上面那两个助手，写没写节点一眼扫得到）
+ */
+const 支 = String.raw`(?:\{[^]*?\}|(?:换负责人|还负责人)\([^()]*\))`;
+const 放行摊开 = new RegExp(String.raw`\.\.\.\s*(?:(?:换负责人|还负责人)\(|\((?:[^?()]|\([^()]*\))*\?\s*${支}\s*:\s*${支}\s*\))`, "gu");
+const 看不出 = (w: 写处) => !!w.data && (!w.data.startsWith("{") || /\.\.\.\s*(?!\{)/.test(w.data.replace(放行摊开, "")));
 const 写节点 = (w: 写处) => !!w.data && /(^|[\s{,])(node|result|phase)\s*[:,}]/.test(w.data);
 const 要管 = (w: 写处) => 写节点(w) || 看不出(w);
 const 白 = (w: 写处) => 白名单.find((x) => x.文件 === w.文件 && x.函数 === w.函数);
-const 走收口 = (w: 写处) => w.文件 === 收口文件;
+const 走收口 = (w: 写处) => w.文件 === 收口文件 && 收口函数们.includes(w.函数);
+
+/** 原生 SQL 写 Project：UPDATE / INSERT [OR x] INTO / REPLACE INTO，表名可带引号、可带 "main". 前缀（不要求紧挨 SET，写法同 owner-write-guard） */
+const SQL写Project = /(?:\bUPDATE\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bREPLACE\s+INTO\b)\s+(?:["`]?main["`]?\s*\.\s*)?["`]?Project["`]?(?![\p{L}\p{N}_$])/iu;
+
+const 摘 = (w: 写处) => `${w.位置}（${w.函数}）  ${(w.data ?? w.参数).replace(/\s+/g, " ").slice(0, 80)}`;
+/** 要管、又不是收口本体、又不在白名单里的写处 */
+const 违规们 = (ws: 写处[]) => ws.filter((w) => 要管(w) && !走收口(w) && !白(w)).map(摘);
+/** 「不写节点」类白名单条目：对应函数里不许有写节点的写处 */
+const 不写节点类违规 = (名单: typeof 白名单, ws: 写处[]) => 名单.filter((x) => x.类 === "不写节点").flatMap((x) => ws.filter((w) => w.文件 === x.文件 && w.函数 === x.函数 && 写节点(w)).map(摘));
+/** 嵌套写：一律算违规（现在没有）；参数是整个关系块 */
+const 嵌套违规们 = (ws: 写处[]) => ws.map((w) => `${w.位置}（${w.函数}）  ${w.参数.replace(/\s+/g, " ").slice(0, 80)}`);
 
 describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
   it("扫得到：写处够多，收口本体和它的调用方都在（防扫描本身坏了白过）", () => {
@@ -56,8 +80,19 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
   });
 
   it("写 node / result / phase（或看不出写没写）的地方，要么是收口本体，要么在白名单里", () => {
-    const 坏 = 写处们.filter((w) => 要管(w) && !走收口(w) && !白(w)).map((w) => `${w.位置}（${w.函数}）  ${w.data!.replace(/\s+/g, " ").slice(0, 80)}`);
-    expect(坏).toEqual([]);
+    expect(违规们(写处们)).toEqual([]);
+  });
+
+  it("不经 .project. 的写法也要管：经关系嵌套写 projects: { update | create … } 一处都没有", () => {
+    expect(嵌套违规们(嵌套写处们)).toEqual([]);
+  });
+
+  it("「不写节点」类白名单：对应函数里确实没有写节点", () => {
+    expect(不写节点类违规(白名单, 写处们)).toEqual([]);
+  });
+
+  it("收口豁免按函数：node-write.ts 里写项目的只有 改项目节点 / 批量改项目节点", () => {
+    expect(写处们.filter((w) => w.文件 === 收口文件 && !收口函数们.includes(w.函数)).map(摘)).toEqual([]);
   });
 
   it("改节点、按必填推进详 不再自己写节点，走收口", () => {
@@ -88,8 +123,52 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
     expect(白名单.length).toBeLessThanOrEqual(白名单上限);
   });
 
-  it("不用原生 SQL 改 Project", () => {
-    const 坏 = 文件们.filter((f) => /UPDATE\s+["`]?Project["`]?\s+SET/i.test(fs.readFileSync(f, "utf8")));
+  it("不用原生 SQL 改 Project（UPDATE / INSERT INTO / REPLACE INTO，含 \"main\".\"Project\"）", () => {
+    const 坏 = 文件们.filter((f) => SQL写Project.test(fs.readFileSync(f, "utf8")));
     expect(坏).toEqual([]);
+  });
+});
+
+/**
+ * 守卫自己能变红：下面每条样例是一段「坏代码」的字符串，用同一套判断去扫，必须报出来（样例不在 src 里，src 不塞坏代码）。
+ * 已知边界（不修）：别名写法 `const P = tx.project; P.update(...)` 扫不到。
+ */
+describe("守卫能变红（样例是字符串源码）", () => {
+  const 扫 = (源: string, 文件 = "lib/x/bad.ts") => 违规们(找写处于源码(源, 文件, 写法()));
+  const 函数壳 = (体: string) => `export async function 坏函数(tx: any) {\n  ${体}\n}\n`;
+
+  it("看不出：`...(c ? v : {})` 和 `...f(x)` 摊开后看不出有没有写节点", () => {
+    expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...(c ? v : {}) } });'))).toHaveLength(1);
+    expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...f(x) } });'))).toHaveLength(1);
+    // 对照：摊开的是对象字面量、没有节点，不算
+    expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...{ remark: "y" } } });'))).toEqual([]);
+  });
+
+  it("AndReturn：updateManyAndReturn / createManyAndReturn 写节点也报", () => {
+    expect(扫(函数壳('await tx.project.updateManyAndReturn({ where: {}, data: { node: "x" } });'))).toHaveLength(1);
+    expect(扫(函数壳('await tx.project.createManyAndReturn({ data: [{ result: "丢单" }] });'))).toHaveLength(1);
+  });
+
+  it("经关系嵌套写：customer.update({ data: { projects: { update: … node … } } }) 报", () => {
+    const 源 = 函数壳('await tx.customer.update({ where: { id: "c" }, data: { projects: { update: { where: { id: "p" }, data: { node: "x" } } } } });');
+    expect(嵌套违规们(找写处于源码(源, "lib/x/bad.ts", 嵌套写法()))).toHaveLength(1);
+    expect(嵌套违规们(找写处于源码(函数壳('await tx.customer.update({ where: { id: "c" }, data: { name: "x" } });'), "lib/x/ok.ts", 嵌套写法()))).toEqual([]);
+  });
+
+  it("原生 SQL：INSERT INTO / REPLACE INTO / 带 main 前缀 / SET 不紧挨都报；改别的表不报", () => {
+    for (const 句 of ['INSERT INTO "Project" (id) VALUES (1)', 'REPLACE INTO Project (id) VALUES (1)', 'INSERT OR REPLACE INTO "main"."Project" (id) VALUES (1)', 'UPDATE "main"."Project"\n  SET node = 1', 'UPDATE Project\nSET node = 1']) expect([句, SQL写Project.test(句)]).toEqual([句, true]);
+    for (const 句 of ['UPDATE "ProjectNodeLog" SET reason = 1', 'INSERT INTO "ProjectMember" (id) VALUES (1)']) expect([句, SQL写Project.test(句)]).toEqual([句, false]);
+  });
+
+  it("收口豁免按函数：node-write.ts 里别的函数写节点照样报，两个收口函数不报", () => {
+    expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { node: "x" } });'), 收口文件)).toHaveLength(1);
+    const 收口内 = 'export async function 改项目节点(tx: any) {\n  await tx.project.update({ where: { id: "a" }, data: { node: "x" } });\n}\n';
+    expect(扫(收口内, 收口文件)).toEqual([]);
+  });
+
+  it("「不写节点」类白名单：函数其实写了节点就报", () => {
+    const 名单 = [{ 文件: "lib/x/bad.ts", 函数: "坏函数", 类: "不写节点" as const, 为什么: "样例" }];
+    expect(不写节点类违规(名单, 找写处于源码(函数壳('await tx.project.update({ where: { id: "a" }, data: { node: "x" } });'), "lib/x/bad.ts", 写法()))).toHaveLength(1);
+    expect(不写节点类违规(名单, 找写处于源码(函数壳('await tx.project.update({ where: { id: "a" }, data: { remark: "x" } });'), "lib/x/bad.ts", 写法()))).toEqual([]);
   });
 });
