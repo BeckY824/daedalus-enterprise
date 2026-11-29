@@ -14,7 +14,7 @@ const 文件们 = 源文件们();
 /** 含 updateManyAndReturn / createManyAndReturn */
 const 写法 = () => /\.project\.(update|updateMany|updateManyAndReturn|upsert|create|createMany|createManyAndReturn)\(/g;
 /** 经关系嵌套写（customer.update({ data: { projects: { update: … } } }) 之类）：绕开 .project. 的写法 */
-const 嵌套写法 = () => /\bprojects?\s*:\s*\{(?=\s*(?:update|updateMany|upsert|create|createMany|connectOrCreate)\b)/g;
+const 嵌套写法 = () => /\bprojects?\s*:\s*\{(?=(?:[^{}]|\{[^{}]*\})*?\b(?:update|updateMany|upsert|create|createMany|connectOrCreate)\s*:)/g;
 const 写处们 = 找写处(文件们, 写法());
 const 嵌套写处们 = 找写处(文件们, 嵌套写法());
 
@@ -51,7 +51,7 @@ const 白名单上限 = 18;
  * 凡 `...` 后面不是 `{` 都算看不出（`...x`、`...f(x)`、`...(c ? v : {})`）。只放行两种看得全的：
  * `...换负责人(` / `...还负责人(`（只写负责人那几列，owner-write-guard 管）、`...(c ? { 字面量 } : { 字面量 })`（两边都是字面量或上面那两个助手，写没写节点一眼扫得到）
  */
-const 支 = String.raw`(?:\{[^]*?\}|(?:换负责人|还负责人)\([^()]*\))`;
+const 支 = String.raw`(?:\{(?:(?!\.\.\.)[^])*?\}|(?:换负责人|还负责人)\([^()]*\))`;
 const 放行摊开 = new RegExp(String.raw`\.\.\.\s*(?:(?:换负责人|还负责人)\(|\((?:[^?()]|\([^()]*\))*\?\s*${支}\s*:\s*${支}\s*\))`, "gu");
 const 看不出 = (w: 写处) => !!w.data && (!w.data.startsWith("{") || /\.\.\.\s*(?!\{)/.test(w.data.replace(放行摊开, "")));
 const 写节点 = (w: 写处) => !!w.data && /(^|[\s{,])(node|result|phase)\s*[:,}]/.test(w.data);
@@ -131,7 +131,7 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
 
 /**
  * 守卫自己能变红：下面每条样例是一段「坏代码」的字符串，用同一套判断去扫，必须报出来（样例不在 src 里，src 不塞坏代码）。
- * 已知边界（不修）：别名写法 `const P = tx.project; P.update(...)` 扫不到。
+ * 已知边界（不修）：本地另定义 / import 改名成 换负责人 / 还负责人 的函数会被放行；带引号键 "node": 和计算键 [k]: 扫不到；别名写法 `const P = tx.project; P.update(...)` 扫不到。
  */
 describe("守卫能变红（样例是字符串源码）", () => {
   const 扫 = (源: string, 文件 = "lib/x/bad.ts") => 违规们(找写处于源码(源, 文件, 写法()));
@@ -140,6 +140,10 @@ describe("守卫能变红（样例是字符串源码）", () => {
   it("看不出：`...(c ? v : {})` 和 `...f(x)` 摊开后看不出有没有写节点", () => {
     expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...(c ? v : {}) } });'))).toHaveLength(1);
     expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...f(x) } });'))).toHaveLength(1);
+    // 三元字面量分支里再摊开变量：不能被当成看得全
+    for (const 摊 of ["...(c ? { ...v } : {})", "...(c ? { a: 1, ...v } : { b: 2 })", "...(c ? {} : { ...v })"]) expect([摊, 扫(函数壳(`await tx.project.update({ where: { id: "a" }, data: { name: "x", ${摊} } });`)).length]).toEqual([摊, 1]);
+    // 对照：两边都是字面量、没有摊开，仍放行
+    expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...(c ? { remark: "y" } : {}) } });'))).toEqual([]);
     // 对照：摊开的是对象字面量、没有节点，不算
     expect(扫(函数壳('await tx.project.update({ where: { id: "a" }, data: { name: "x", ...{ remark: "y" } } });'))).toEqual([]);
   });
@@ -152,6 +156,8 @@ describe("守卫能变红（样例是字符串源码）", () => {
   it("经关系嵌套写：customer.update({ data: { projects: { update: … node … } } }) 报", () => {
     const 源 = 函数壳('await tx.customer.update({ where: { id: "c" }, data: { projects: { update: { where: { id: "p" }, data: { node: "x" } } } } });');
     expect(嵌套违规们(找写处于源码(源, "lib/x/bad.ts", 嵌套写法()))).toHaveLength(1);
+    const 非紧跟 = 函数壳('await tx.customer.update({ where: { id: "c" }, data: { projects: { connect: { id: "p" }, update: { where: { id: "p" }, data: { node: "x" } } } } });');
+    expect(嵌套违规们(找写处于源码(非紧跟, "lib/x/bad.ts", 嵌套写法()))).toHaveLength(1);
     expect(嵌套违规们(找写处于源码(函数壳('await tx.customer.update({ where: { id: "c" }, data: { name: "x" } });'), "lib/x/ok.ts", 嵌套写法()))).toEqual([]);
   });
 

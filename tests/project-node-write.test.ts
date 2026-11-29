@@ -150,6 +150,19 @@ describe("改项目节点：另写 不许盖掉「到」、不许带负责人类
   });
 });
 
+describe("批量改项目节点：读写之间被别人推走", () => {
+  it("updateMany 只改到还在原位的；留痕仍按传进来的 ids 全记（迁移前就是这样，现状钉住）", async () => {
+    const 在 = await 项目({ node: "潜客培育" });
+    const 走了 = await 项目({ node: "潜客培育" });
+    await raw.project.update({ where: { id: 走了 }, data: { node: "线索推进" } });
+    await raw.$transaction((tx) => 批量改项目节点(tx, { ids: [在, 走了], 从: { phase: "线索", node: "潜客培育" }, 到节点: "线索验证", 操作人: 乙.id, reason: "r" }));
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 在 } })).node).toBe("线索验证");
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 走了 } })).node).toBe("线索推进");
+    expect(await raw.projectNodeLog.count({ where: { projectId: 在 } })).toBe(1);
+    expect(await raw.projectNodeLog.count({ where: { projectId: 走了 } })).toBe(1);
+  });
+});
+
 describe("按必填推进详：自动推离潜客培育", () => {
   it("撤掉自动培育计划、留一行自动推进的痕；不触发作废补位（没有结局可恢复）", async () => {
     const id = await 项目({ amount: 100 });

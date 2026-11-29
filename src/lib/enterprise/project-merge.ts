@@ -422,12 +422,11 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
   const 写 = { verdict: "无效线索", finalResult: "无效线索", invalidReason: 无效原因, pending: null, finalNote: `系统：并入「${A.name}」`.slice(0, 200), finalById: null, finalAt: 现在 };
   await tx.entLeadVerify.upsert({ where: { projectId: B.id }, create: { projectId: B.id, ...写 }, update: 写 });
   await tx.entLeadVerifyLog.create({ data: { projectId: B.id, step: 项目合并验证步, verdict: "无效", reason: 无效原因, note: `系统：并入 → 「${A.name}」`.slice(0, 200), userId: me.id, at: 现在 } });
-  // 写结局 + 提成 + 留痕走收口（2C 批 2）。少开撤培育：B 的培育计划上面已经改指 A / 撤掉；补位不记（B 从空结局进线索流失，本来就不在作废补位那条）；客户状态由调用方在事务尾重算 A 的客户
+  // 写结局 + 提成 + 留痕走收口（2C 批 2）。B 的培育计划上面已经改指 A / 撤掉（这里再撤查出来是空的，不记审计）；补位不记（B 从空结局进线索流失，本来就不在作废补位那条）；客户状态由调用方在事务尾重算 A 的客户
   await 改项目节点(tx, {
     projectId: B.id, 从: { phase: B.phase, node: B.node, result: null }, 到: { phase: B.phase, node: B.node, result: "线索流失" },
     操作人: me, 另写: { closedAt: 现在 },
     留痕: { userId: me.id, at: 现在, reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
-    少开: { 撤培育: false, 理由: "合并已先把 B 的培育计划改指 A 或撤掉（上面 在潜客培育(A.node)）" },
   });
 
   const 单 = await tx.entCustomerMerge.create({

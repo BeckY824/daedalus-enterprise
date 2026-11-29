@@ -15,7 +15,7 @@ import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库
 
 type 落点 = { phase: string; node: string; result: string | null };
 
-/** 另写里不许出现的列：节点和结局只走「到」；负责人 / 公海 / 待分配 / 定时分配相关列只走 owner-write.ts 那套（owner-write-guard） */
+/** 另写里不许出现的列：节点和结局只走「到」；负责人 / 公海 / 待分配 / 定时分配相关列由各自入口写（owner-write-guard 只管 ownerId，其余列它不管，所以这里禁掉） */
 const 另写禁列 = ["phase", "node", "result", "ownerId", "creatorId", "pooledAt", "assignMode", "awaitAssignAt", "scheduledAssignAt", "scheduledAssignTo", "assignDir"] as const;
 export type 另写入参 = Omit<Prisma.ProjectUncheckedUpdateInput, (typeof 另写禁列)[number]>;
 
@@ -30,11 +30,6 @@ export type 改项目节点入参 = {
   另写: 另写入参;
   /** at：留痕时刻，不给 = 库里默认的现在；合并项目要用自己那一刻的「现在」（和同一笔事务里别的记录同一时刻） */
   留痕: { userId: string; categoryId?: string | null; reason?: string | null; at?: Date };
-  /**
-   * 少开联动（只许这一项，用一处写一处理由）：撤培育 = false 表示调用方自己已经处理了培育计划（合并项目：A 也在潜客培育就把计划改指 A、不然先撤，
-   * 到写结局这一步 B 名下已经没有计划了），这里不再撤。别的联动不许关，要关先改这里并改守卫。
-   */
-  少开?: { 撤培育: false; 理由: string };
   /** 给了就在留痕之后重算这几位客户的状态（开 = 客户状态自动开关）；不给 = 调用方自己补 */
   状态重算?: { 开: boolean; 客户ids: Iterable<string | null | undefined> };
 };
@@ -50,7 +45,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
   // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
   let 撤了 = 0;
-  if (企业版() && 入.少开?.撤培育 !== false && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 撤培育计划(tx, 入.操作人, projectId);
+  if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 撤培育计划(tx, 入.操作人, projectId);
   // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
   if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 作废补位(tx, projectId);
   await tx.projectNodeLog.create({
@@ -78,7 +73,7 @@ export type 批量改项目节点入参 = {
 
 /**
  * 批量版（市场分配进线索验证）：同阶段、没结局的一批项目换节点，各记一行节点变更，离开潜客培育的撤培育计划。
- * 和单个版同一个顺序：写项目 → 留痕 → 撤培育计划。不重算客户状态、不碰提成（同阶段）——和迁移前一样。返回传进来的 ids（调用方已按条件读出来的这一批）。
+ * 和单个版同一个顺序：写项目 → 留痕 → 撤培育计划。不重算客户状态、不碰提成（同阶段）——和迁移前一样。没有返回值；留痕按传进来的 ids（调用方已读出来的这一批）全记，即使读写之间有的被别人推走、updateMany 实际改到的更少。
  */
 export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog"> & 撤用库, 入: 批量改项目节点入参): Promise<void> {
   const { ids, 从, 到节点, 操作人, reason } = 入;
