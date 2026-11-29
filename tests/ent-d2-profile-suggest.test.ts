@@ -22,21 +22,19 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async () => { if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
 }));
-vi.mock("@/app/(app)/projects/actions", () => ({
+vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
-  改项目节点: async () => ({ ok: false }), 终止项目进程: async () => ({ ok: false }), 记项目沟通Action: async () => ({ ok: false }),
-  线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
-  总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
 }));
 vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
-vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ ...DEFAULT_BUSINESS, projectMode: true }) }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { 做项目卡 } = await import("@/lib/agent/apply-project");
-const { 忽略画像建议Action } = await import("@/app/(app)/projects/profile-suggest-actions");
+const { 忽略画像建议Action, 取画像建议Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;

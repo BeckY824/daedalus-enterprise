@@ -4,6 +4,8 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
+import type { 项目卡 } from "@/lib/agent/project-proposals";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -851,6 +853,35 @@ export async function 改项目画像Action(projectId: string, patch: 画像改�
     }
     return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}) } : r;
   } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 沟通保存后「补画像」建议（D2，M-Agent-01）：取建议。页面在沟通保存成功之后才来调，不堵保存；
+ * 取不到（模型没开、没有可补的、出错）一律回 卡: null，不弹错。规矩见 lib/project/profile-suggest.ts
+ * （放在这个动作文件里：表单页的 UI 测试早就给它写了桩，不用每份再补一个）
+ */
+export async function 取画像建议Action(projectId: string, followUpId: string): Promise<{ 卡: Extract<项目卡, { kind: "project_profile" }> | null }> {
+  // 没登录让 requireUser 自己抛（权限表：未登录 401）；登录之后的任何出错都静默
+  const me = await requireUser();
+  try {
+    if (!企业版() || !(await 开着())) return { 卡: null };
+    return await 取画像建议(me, String(projectId ?? ""), String(followUpId ?? ""));
+  } catch {
+    return { 卡: null };
+  }
+}
+
+/** 人点了「忽略」：记在这条沟通上，同一条之后不再提醒（记操作日志，不加表） */
+export async function 忽略画像建议Action(projectId: string, followUpId: string): Promise<{ ok: boolean }> {
+  const me = await requireUser();
+  try {
+    const f = await prisma.followUp.findFirst({ where: { id: String(followUpId ?? ""), projectNode: { projectId: String(projectId ?? "") } }, select: { id: true } });
+    if (!f) return { ok: false };
+    await recordAudit({ user: me, action: 忽略动作, entity: "FollowUp", entityId: f.id, summary: "忽略了 AI 的补画像建议" });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /** 企业版 MQL 人工判定：线索验证上判合格（推到线索推进）/ 不合格（退回潜客培育 + 培育跟进计划） */
