@@ -1333,7 +1333,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
     <Alert
       type={在公海 ? "warning" : "error"}
       showIcon
-      title={恢复话 ?? 去符号(查.提示)}
+      title={去符号(恢复话 ?? 查.提示)}
       description={
         <div>
           <div>
