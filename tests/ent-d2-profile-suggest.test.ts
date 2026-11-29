@@ -251,7 +251,9 @@ describe("取建议、确认落库（真库）", () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
       expect(r.撤销).toBeUndefined();
-      expect(r.推进).toContain("不能从卡上撤销");
+      expect(r.推进).toContain("整次不能撤");
+      expect(r.推进).toContain("画像项可在项目画像里逐项直接改");
+      expect(r.推进).toContain("节点卡「更多」里改回进程");
     });
 
     it("X 卡的号配 Y 项目撤不了：以留痕里的项目为准，Y 不动", async () => {
@@ -365,6 +367,16 @@ describe("取建议、确认落库（真库）", () => {
         expect((await 取撤销态(我(), 审))!.只读).toBe(true);
       });
 
+      it("记录里的下一步指引：本人看项目转走给出找谁；非本人非系统管理员拿不到", async () => {
+        await 凭据();
+        const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+        expect(await 取撤销态({ id: 丙.id, role: "SALES" }, 审)).toBeNull();
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+        const 态 = (await 取撤销态(我(), 审))!;
+        expect(态).toMatchObject({ 本人: true, 只读: true });
+        expect(态.指引.项目).toEqual({ 状态: "项目已转给 d2-bing，这里不能再退回", 下一步: "请找 d2-bing 在项目画像里直接改" });
+      });
+
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {
         const r = await 凭据();
         expect((await 撤回画像卡(我(), r.撤销 as never)).ok).toBe(true);
@@ -458,7 +470,10 @@ describe("取建议、确认落库（真库）", () => {
       it("写入后又改过的项不退：整卡跳过它并说明、其余照退；逐项点它被拒", async () => {
         const r = await 凭据();
         await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
-        expect(await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"])).toEqual({ ok: false, error: "这一项写入后又改过，不能退", 原因: "改过" });
+        expect(await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"])).toEqual({
+          ok: false, 原因: "改过", error: "预算能力：这一项写入后又改过，不能退。现在是「预算不足」。要改请在项目画像里直接改这一项",
+          说明: { budgetLevel: "现在是「预算不足」。要改请在项目画像里直接改这一项" },
+        });
         expect(await 读()).toMatchObject({ budgetLevel: "预算不足", priceSense: "价格认可" });
         const u = await 撤回画像卡(我(), r.撤销 as never);
         expect(u).toMatchObject({ ok: true, 全退: false, 退了: [{ 键: "priceSense" }], 没退: [{ 键: "budgetLevel", 名: "预算能力" }] });
@@ -507,7 +522,7 @@ describe("取建议、确认落库（真库）", () => {
         // 在撤回事务开始前抢先改掉：模拟外面核对通过之后有人改了
         const { 带事务内留痕 } = await import("@/lib/project/profile");
         const 结 = await 带事务内留痕(async () => { throw new Error("不该写留痕"); }, () => 改项目画像(乙, 项目id, { budgetLevel: null }), { budgetLevel: ["预算不足"] });
-        expect(结).toEqual({ ok: false, error: "这一项写入后又改过，不能退", 原因: "改过" });
+        expect(结).toMatchObject({ ok: false, error: "这一项写入后又改过，不能退", 原因: "改过" });
         expect(await 读()).toMatchObject({ budgetLevel: "预算充足" });
         expect(r.ok).toBe(true);
       });
@@ -524,6 +539,42 @@ describe("取建议、确认落库（真库）", () => {
         expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false });
         expect((await 读()).budgetLevel).toBe("预算充足");
         expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(0);
+      });
+
+      it("撤不掉①：项目转给别人 / 进了公海，接口说清找谁、从哪改", async () => {
+        const r = await 凭据();
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+        const 转 = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
+        expect(转).toEqual({ ok: false, error: "项目已转给 d2-bing，这里不能再退回。请找 d2-bing 在项目画像里直接改" });
+        await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date() } });
+        const 公 = await 撤回画像卡(我(), r.撤销 as never);
+        expect(公).toMatchObject({ ok: false, error: expect.stringContaining("项目已进公海，这里不能再退回。项目在公海，") });
+        expect((公 as { error: string }).error).toContain("项目画像里直接改");
+        expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(0);
+      });
+
+      it("撤不掉②：带了自动推进，接口说清为什么、画像项和节点各从哪改", async () => {
+        mocks.推到 = ["下一节点"];
+        const r = await 确认([条({})]);
+        if (!r.ok) throw new Error("确认没成");
+        const 留 = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).detail!);
+        const 假 = { kind: "project_profile", customerId: "", projectId: 项目id, 号: 留.画像.号 };
+        expect(await 撤回画像卡(我(), 假 as never)).toEqual({ ok: false, error: "这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；节点要退回，请在项目页节点卡「更多」里改回进程（项目负责人或系统管理员能改，只能退到同一阶段内）" });
+        // 项目已转给别人：下一步改成找现在的负责人
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+        expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false, error: expect.stringContaining("画像项请找 d2-bing 在项目画像里逐项直接改") });
+      });
+
+      it("撤不掉③：这一项写入后被别人改过，写明谁、几点、改成了什么；查不到人只写现值", async () => {
+        const r = await 凭据();
+        await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
+        await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
+        const 有人 = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
+        expect(有人).toMatchObject({ ok: false, 原因: "改过" });
+        expect((有人 as { error: string }).error).toMatch(/^预算能力：这一项写入后又改过，不能退。d2-bing \d\d-\d\d \d\d:\d\d 改成了「预算不足」。要改请在项目画像里直接改这一项$/);
+        // 整卡撤：另一项照退、预算能力带下一步
+        const 整 = await 撤回画像卡(我(), r.撤销 as never);
+        expect(整).toMatchObject({ ok: true, 没退: [{ 键: "budgetLevel", 说明: expect.stringContaining("d2-bing") }] });
       });
 
       it("要退的项不在这次写入里 / 空列表：拒", async () => {

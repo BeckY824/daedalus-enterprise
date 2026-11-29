@@ -21,6 +21,7 @@ import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
+import type { 撤销指引 } from "@/lib/project/profile-undo-hint";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -30,7 +31,7 @@ export type 项目画像 = {
   项们: { 键: 项目画像键; 名: string; 多选: boolean; 选项: string[] }[];
   值: Partial<Record<Exclude<项目画像键, "productNeeds">, string | null>> & { productNeeds: string[] };
   /** AI 补画像记录（D2，新到旧，最多 50 条）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
-  补记录们?: { 号: string; at: string; 谁名: string; 本人: boolean; 可撤: boolean; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 项态: Record<string, 项去向> }[];
+  补记录们?: { 号: string; at: string; 谁名: string; 本人: boolean; 可撤: boolean; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 项态: Record<string, 项去向>; 指引: 撤销指引; 客户: string }[];
 };
 
 type 单选画像键 = Exclude<项目画像键, "productNeeds">;
@@ -155,8 +156,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
               <span className="muted">
                 AI 补画像 · {dayjs(r.at).format("MM-DD HH:mm")}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
               </span>
-              <ProfileUndoList key={`${r.号}:${JSON.stringify(r.项态)}`} 号={r.号} projectId={projectId} 画像项={r.画像项} 项态={r.项态} 能撤={r.本人 && r.可撤 && 能改} 撤回={撤回补画像Action} />
-              {r.本人 && !r.可撤 && <span className="muted" data-testid="profile-ai-nocancel">这次带了自动推进，不能撤</span>}
+              <ProfileUndoList key={`${r.号}:${JSON.stringify(r.项态)}`} 号={r.号} projectId={projectId} 画像项={r.画像项} 项态={r.项态} 能撤={r.本人 && r.可撤 && 能改} 撤回={撤回补画像Action} 指引={r.指引} 客户={r.客户} />
             </div>
           ))}
           {画像.补记录们.length > 1 && (

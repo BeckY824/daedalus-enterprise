@@ -112,7 +112,7 @@ export default function ProfileSuggestHost() {
           if (关了.has(r.审计号) || 恢复们.current.has(r.卡.id)) continue;
           const 记号 = `restore:${r.审计号}`;
           const 时 = dayjs(r.at);
-          const 回执 = { at: 时.isSame(dayjs(), "day") ? 时.format("HH:mm") : 时.format("MM-DD HH:mm"), 撤销: { kind: "project_profile", customerId: r.卡.customerId, projectId: 项目, 号: r.号 }, 画像项: r.画像项, 项态: r.项态, 项目 };
+          const 回执 = { at: 时.isSame(dayjs(), "day") ? 时.format("HH:mm") : 时.format("MM-DD HH:mm"), 撤销: { kind: "project_profile", customerId: r.卡.customerId, projectId: 项目, 号: r.号 }, 画像项: r.画像项, 项态: r.项态, 项说明: r.项说明, 项目 };
           记下回执(记号, 回执);
           记下建议结果(记号, "done");
           恢复们.current.set(r.卡.id, r.审计号);

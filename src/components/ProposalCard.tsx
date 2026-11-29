@@ -38,6 +38,8 @@ import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
+import ProfileUndoHint from "@/components/ProfileUndoHint";
+import { 画像入口名 } from "@/lib/project/profile-undo-hint";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
@@ -102,7 +104,7 @@ const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字�
 type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
 /** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
 type 画像项态 = Record<string, 项去向>;
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
  * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
@@ -422,14 +424,14 @@ export default function ProposalCard({
     }
     if (!r.ok) {
       // 补画像逐项退：这一项写入后被人改过，回执里这一项标成不能退，其余项照常能退
-      if (项们?.length === 1 && r.原因) 记项态({ [项们[0]]: r.原因 === "已退" ? "已退" : "改过" });
-      const 项名 = 项们?.length === 1 && r.原因 === "改过" ? 落印.画像项?.find((x) => x.键 === 项们[0])?.名 : undefined;
-      set撤错(项名 ? `${项名}：这一项写入后又改过，不能退` : 给人看的错(r.error, "没撤销成功，可以再点一次", "AI 卡"));
+      if (项们?.length === 1 && r.原因) 记项态({ [项们[0]]: r.原因 === "已退" ? "已退" : "改过" }, r.说明);
+      // 「又改过」「项目转走了」「带了自动推进」：服务端的话已经带着下一步（找谁改、从哪个入口改），原样给人看
+      set撤错(给人看的错(r.error, "没撤销成功，可以再点一次", "AI 卡"));
       return false;
     }
     // 补画像只退了一部分（整卡撤销遇到写入后又改过的项、或者逐项退还剩别的项）：卡留在回执里，各项标上去向
     if (r.全退 === false) {
-      记项态({ ...Object.fromEntries((r.退了 ?? []).map((k) => [k, "已退" as const])), ...Object.fromEntries((r.没退 ?? []).map((x) => [x.键, "改过" as const])) });
+      记项态({ ...Object.fromEntries((r.退了 ?? []).map((k) => [k, "已退" as const])), ...Object.fromEntries((r.没退 ?? []).map((x) => [x.键, "改过" as const])) }, Object.fromEntries((r.没退 ?? []).filter((x) => x.说明).map((x) => [x.键, x.说明!])));
       if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       return true;
     }
@@ -444,10 +446,10 @@ export default function ProposalCard({
     return true;
   }
 
-  function 记项态(增: 画像项态) {
+  function 记项态(增: 画像项态, 说明?: Record<string, string>) {
     set落印((cur) => {
       if (!cur) return cur;
-      const 新 = { ...cur, 项态: { ...(cur.项态 ?? {}), ...增 } };
+      const 新 = { ...cur, 项态: { ...(cur.项态 ?? {}), ...增 }, ...(说明 && Object.keys(说明).length ? { 项说明: { ...(cur.项说明 ?? {}), ...说明 } } : {}) };
       if (记号) 记下回执(记号, 新);
       return 新;
     });
@@ -513,7 +515,7 @@ export default function ProposalCard({
         {/* 顺带按必填推了一格 / 这条不算有效沟通（E-259）：各独占一行（回执句子，同其它回执折行，手机上没有悬停也看得全） */}
         {落印行们(落印).map((行) => (
           <span key={行.种} className="prop-done-push" role="status" data-testid={行.testid}>
-            {行.话}
+            {行.话.includes(画像入口名) && 落印?.项目 ? <ProfileUndoHint 话={行.话} projectId={落印.项目} 客户={draft.customerId || undefined} testid="prop-done-push-hint" 行内 /> : 行.话}
           </span>
         ))}
         {落印?.画像项?.length ? (
@@ -529,7 +531,10 @@ export default function ProposalCard({
                   ) : 态 === "回原值" ? (
                     <span className="prop-done-item-s is-long">已改回原值</span>
                   ) : 态 === "改过" ? (
-                    <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
+                    <>
+                      <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
+                      {落印.项说明?.[it.键] && 落印.项目 && <ProfileUndoHint 话={落印.项说明[it.键]} projectId={落印.项目} 客户={draft.customerId || undefined} testid={`prof-undo-hint-${it.键}`} />}
+                    </>
                   ) : (
                     <button type="button" className="cli-link prop-done-item-b" onClick={() => void undo([it.键])} disabled={撤销中} aria-label={`退回${it.名}`}>
                       退回

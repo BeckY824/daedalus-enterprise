@@ -1904,7 +1904,7 @@ it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看
   const 项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }];
   const 记 = [
     { 号: "n1", at: "2026-11-29T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: true, 画像项: 项, 项态: {} },
-    { 号: "n2", at: "2026-11-28T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {} },
+    { 号: "n2", at: "2026-11-28T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {}, 客户: "c1", 指引: { 改过: {}, 推进: "画像项可在项目画像里逐项直接改；节点要退回，请在项目页节点卡「更多」里改回进程（项目负责人或系统管理员能改，只能退到同一阶段内）" } },
     { 号: "n3", at: "2026-11-27T10:00:00.000Z", 谁名: "同事甲", 本人: false, 可撤: true, 画像项: 项, 项态: { budgetLevel: "回原值" } },
   ];
   await page.evaluate((r) => { Reflect.set(window, "__补记录们", r); (window as unknown as { __画像: (x: boolean) => void }).__画像(true); }, 记);
@@ -1915,7 +1915,9 @@ it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看
     expect(await 卡.locator("[data-testid=profile-ai-more]").innerText()).toContain("展开更多（2）");
     await 卡.locator("[data-testid=profile-ai-more]").click();
     expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(3);
-    expect(await 卡.locator("[data-testid=profile-ai-nocancel]").innerText()).toContain("这次带了自动推进，不能撤");
+    expect(await 卡.locator("[data-testid=prof-undo-push]").innerText()).toContain("这次写入已自动推进了节点，整次不能撤");
+    expect(await 卡.locator("[data-testid=prof-undo-hint-push]").innerText()).toContain("画像项可在项目画像里逐项直接改");
+    expect(await 卡.locator("[data-testid=prof-undo-hint-push] a").getAttribute("href")).toBe("/customers/c1?project=p1");
     const 三 = 卡.locator("[data-testid=profile-ai-rec]").nth(2);
     expect(await 三.innerText()).toContain("同事甲确认");
     expect(await 三.innerText()).toContain("已改回原值");

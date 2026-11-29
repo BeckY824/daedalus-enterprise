@@ -420,7 +420,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const [补记录们, 画像项们] = !企业 || !露
     ? [[], []] as [Awaited<ReturnType<typeof 取项目补画像记录们>>, NonNullable<项目画像>["项们"]]
     : await Promise.all([
-      取项目补画像记录们(p.id).catch(() => []),
+      取项目补画像记录们(p.id, me).catch(() => []),
       Promise.all(项目画像项.map(async (项) => {
         // 选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示成一串值）；「其他」要另写一句，这里一改就存，不给选
         const 存着 = 项.多选 ? 存的需求 : [p[项.键]].filter((x): x is string => 有值(x));
@@ -429,7 +429,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       })),
     ]);
   const 画像: 项目画像 | null = !企业 || !露 ? null : {
-    ...(补记录们.length ? { 补记录们: 补记录们.map((r) => ({ 号: r.号, at: r.at, 谁名: r.谁名, 本人: r.谁 === me.id, 可撤: r.可撤, 画像项: r.画像项, 项态: r.项态 })) } : {}),
+    ...(补记录们.length ? { 补记录们: 补记录们.map((r) => ({ 号: r.号, at: r.at, 谁名: r.谁名, 本人: r.谁 === me.id, 可撤: r.可撤, 画像项: r.画像项, 项态: r.项态, 指引: r.指引, 客户: r.customerId })) } : {}),
     项们: 画像项们,
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],

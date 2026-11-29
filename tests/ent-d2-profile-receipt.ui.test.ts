@@ -115,6 +115,28 @@ it("这一项写入后又改过：标「不能退」、没有退回按钮；其�
   } finally { await page.close(); }
 });
 
+it("撤不掉③在回执里：第一行「写入后又改过，不能退」，第二行灰字写谁几点改成了什么，「项目画像」是带 ?project= 的链接", async () => {
+  const 句 = "张三 11-29 14:05 改成了「预算不足」。要改请在项目画像里直接改这一项";
+  const { page } = await 渲染并确认(390, `return {ok:false,error:'预算能力：这一项写入后又改过，不能退。${句}',原因:'改过',说明:{budgetLevel:'${句}'}}`);
+  try {
+    await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
+    const 行 = page.locator("[data-testid=prof-undo-hint-budgetLevel]");
+    await 行.waitFor();
+    expect(await 行.innerText()).toBe(句);
+    expect(await 行.locator("a").getAttribute("href")).toBe("/customers/c1?project=p1");
+    expect(await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "写入后又改过，不能退" }).count()).toBe(1);
+    expect((await 不出卡(page)).页).toBe(true);
+  } finally { await page.close(); }
+});
+
+it("撤不掉①在回执里：项目转走后点退回，错误句带「请找 谁 在项目画像里直接改」", async () => {
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'项目已转给 李四，这里不能再退回。请找 李四 在项目画像里直接改'}");
+  try {
+    await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
+    await page.locator("[role=alert]", { hasText: "项目已转给 李四，这里不能再退回。请找 李四 在项目画像里直接改" }).waitFor();
+  } finally { await page.close(); }
+});
+
 it("服务端说这一项已退过（原因=已退）：标已退回、收掉退回按钮，不靠文案", async () => {
   const { page } = await 渲染并确认(390, "return {ok:false,error:'这一项已经退回去过了',原因:'已退'}");
   try {

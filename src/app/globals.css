@@ -2591,6 +2591,8 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
 .prop-done-item-s { color: var(--text-muted); }
 .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; }
+.prof-undo > .prop-done-item-h { flex-basis: auto; align-self: stretch; }
+.prop-done-item-h { flex-basis: 100%; min-width: 0; color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all, .prop-done-acts > .cli-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; } .prop-done-acts > .cli-link { justify-content: center; } .prop-done-item-b, .prof-undo-all { justify-content: flex-end; } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */

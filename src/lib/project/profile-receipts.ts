@@ -9,6 +9,11 @@ import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
 import { 能管项目 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 没设业务角色, 能领公海, 只读角色, 能进设置 } from "@/lib/enterprise/permissions";
+import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 历史负责人 } from "./pool-owner";
+import { 项目管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
+import { dayjs } from "@/lib/utils";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
@@ -30,6 +35,8 @@ export type 补画像记录 = {
   /** 写入时没带自动推进 = 撤销凭据存在（带了推进的不能从界面撤） */
   可撤: boolean;
   写入: 写入项[];
+  /** 此刻撤不掉的几种各自的下一步（找谁改、从哪个入口改；三个入口共用，见 profile-undo-hint.ts） */
+  指引: 撤销指引;
   /** 只读：项目已转走 / 进了公海，此刻本人管不了这个项目（只在 取撤销态 里带；true 时不出退回按钮） */
   只读?: boolean;
 };
@@ -43,6 +50,8 @@ export type 恢复回执 = {
   卡: 画像卡;
   画像项: { 键: string; 名: string; 旧文: string; 新文: string }[];
   项态: Record<string, 项去向>;
+  /** 「又改过」各项的下一步（键 → 一句） */
+  项说明: Record<string, string>;
 };
 
 const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
@@ -54,7 +63,7 @@ type 写入项 = { 键: string; 旧: string[]; 新: string[] };
  * 一个项目上的补画像记录们（新的在前）。三个入口（刷新恢复的回执、操作记录、项目画像那块）都从这里取，
  * 撤销 / 退回都走 undoProposal → 撤回画像卡（同一个服务端函数、同一套权限校验），这里只读。
  */
-export async function 取补画像记录们(projectId: string, 筛?: { 谁?: string; 审计号?: string; 条数?: number }): Promise<补画像记录[]> {
+export async function 取补画像记录们(projectId: string, 筛?: { 谁?: string; 审计号?: string; 条数?: number }, 看?: Parameters<typeof 能管项目>[0]): Promise<补画像记录[]> {
   if (!projectId) return [];
   const 项目号 = `"项目":${JSON.stringify(projectId)}`;
   const 行们 = await prisma.auditLog.findMany({
@@ -62,7 +71,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     orderBy: { at: "desc" }, take: Math.min(筛?.条数 ?? 30, 记录最多条数), select: { id: true, at: true, detail: true, userId: true, userName: true },
   });
   if (!行们.length) return [];
-  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
+  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!项目) return [];
   const 现 = 读现值(项目 as unknown as Record<string, unknown>);
   // 这个项目上的撤回留痕：号 → 退过的键
@@ -80,6 +89,29 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
       退过.set(d.号, s);
     } catch { /* 读不出的留痕当没有 */ }
   }
+  // 「又改过」的指引要查：谁、什么时候改的（画像编辑的操作日志只记改了哪几项，现值取库里此刻的）
+  const org = await 权限组织();
+  const 能管 = !!看 && 能管项目(看, 项目, org);
+  const 负责人名 = 项目.ownerId && !项目.pooledAt ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
+  const 改动们 = await prisma.auditLog.findMany({
+    where: { action: "update", entity: "Project", entityId: projectId, summary: { contains: "：改了" } },
+    orderBy: { at: "desc" }, take: 200, select: { at: true, userName: true, summary: true },
+  });
+  const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁: x.userName ?? "", 键们: new Set<string>() }; } });
+  const 谁改的 = (键: string, 之后: Date, 本行: string): { 谁?: string; 时?: string } => {
+    const 名 = 项名(键);
+    const 手改 = 改动们.find((x) => x.at > 之后 && x.summary.split("：改了")[1]?.split("、").includes(名));
+    const 再补 = 各次写入键.find((x) => x.id !== 本行 && x.at > 之后 && x.键们.has(键));
+    const 取 = 手改 && 再补 ? (手改.at >= 再补.at ? { at: 手改.at, 谁: 手改.userName ?? "" } : { at: 再补.at, 谁: 再补.谁 }) : 手改 ? { at: 手改.at, 谁: 手改.userName ?? "" } : 再补 ? { at: 再补.at, 谁: 再补.谁 } : null;
+    return 取 ? { ...(取.谁 ? { 谁: 取.谁 } : {}), 时: dayjs(取.at).format("MM-DD HH:mm") } : {};
+  };
+  let 领情况: { 能领: boolean; 自己放的: boolean } | null = null;
+  const 取领情况 = async () => {
+    if (领情况) return 领情况;
+    const 自己放的 = !!看 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === 看.id;
+    领情况 = { 能领: !!看 && !自己放的 && !没设业务角色(org, 看.id) && !只读角色(看, org) && 能领公海(看, org), 自己放的 };
+    return 领情况;
+  };
   const 出: 补画像记录[] = [];
   for (const 行 of 行们) {
     let d: { 画像?: { 号?: string; 项目?: string; 写入?: 写入项[]; 可撤?: boolean } } | null = null;
@@ -97,7 +129,16 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
       else if (同值(v, w.旧)) 项态[w.键] = "回原值";
       else if (!同值(v, w.新)) 项态[w.键] = "改过";
     }
+    const 指引: 撤销指引 = { 改过: {} };
+    const 还能退 = 画.可撤 !== false && 写入.some((w) => !项态[w.键]);
+    if (还能退 && 看 && 行.userId === 看.id && !能管) 指引.项目 = 项目管不了话({ 负责人名, 在公海: !!项目.pooledAt, ...(await 取领情况()) });
+    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 负责人名, 在公海: !!项目.pooledAt });
+    for (const w of 写入) {
+      if (项态[w.键] !== "改过") continue;
+      指引.改过[w.键] = 改过下一步({ ...谁改的(w.键, 行.at, 行.id), 现值: (现[w.键 as keyof typeof 现] ?? []).join("、"), 能管, 负责人名, 在公海: !!项目.pooledAt });
+    }
     出.push({
+      指引,
       审计号: 行.id, at: 行.at.toISOString(), 号: 画.号, 项目: projectId, 项目名: 项目.name, customerId: 项目.customerId, customerName: 项目.customer?.name ?? "",
       谁: 行.userId ?? "", 谁名: 行.userName ?? "", 画像项: 写入.map((w) => ({ 键: w.键, 名: 项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" })),
       项态, 可撤: 画.可撤 !== false, 写入,
@@ -110,9 +151,9 @@ const 能退 = (r: 补画像记录) => r.可撤 && !r.画像项.every((x) => r.�
 
 export async function 取恢复回执(me: { id: string }, projectId: string, 上限 = 最多恢复条数): Promise<恢复回执[]> {
   // 每一项都退回去 / 又改过了 = 没有能退的了，不再摆回执
-  const 们 = (await 取补画像记录们(projectId, { 谁: me.id })).filter(能退).slice(0, 上限);
+  const 们 = (await 取补画像记录们(projectId, { 谁: me.id }, me as Parameters<typeof 能管项目>[0])).filter(能退).slice(0, 上限);
   return 们.map((r) => ({
-    审计号: r.审计号, at: r.at, 号: r.号, 项态: r.项态, 画像项: r.画像项,
+    审计号: r.审计号, at: r.at, 号: r.号, 项态: r.项态, 画像项: r.画像项, 项说明: r.指引.改过,
     卡: {
       id: `project_profile-restored-${r.审计号}`, kind: "project_profile", customerId: r.customerId, customerName: r.customerName, reason: "按你刚记的这条沟通补画像",
       targetId: r.项目, targetName: r.项目名, projectId: r.项目, followUpId: "",
@@ -121,20 +162,43 @@ export async function 取恢复回执(me: { id: string }, projectId: string, 上
   }));
 }
 
-/** 操作记录里那条 ai_apply：只对确认写入的本人给「撤销 / 逐项退回」入口（别人返回 null，只看记录） */
-export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审计号: string): Promise<补画像记录 | null> {
+/**
+ * 操作记录里那条 ai_apply：确认写入的本人拿到每一项的去向和撤销入口；系统管理员（操作日志只给他）拿到同一份记录，
+ * 只用来看每一项的去向和「下一步」（本人 = false，不出退回按钮）；别人返回 null
+ */
+export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审计号: string): Promise<(补画像记录 & { 本人: boolean }) | null> {
   const 行 = await prisma.auditLog.findFirst({ where: { id: 审计号, action: "ai_apply", entity: "Ai", entityId: "project_profile" }, select: { userId: true, detail: true } });
-  if (!行 || 行.userId !== me.id) return null;
+  if (!行) return null;
+  const 本人 = 行.userId === me.id;
+  if (!本人 && !能进设置(me, await 权限组织())) return null;
   let 项目 = "";
   try { 项目 = String((JSON.parse(行.detail ?? "null") as { 画像?: { 项目?: string } } | null)?.画像?.项目 ?? ""); } catch { /* 读不出就没有 */ }
-  const r = (await 取补画像记录们(项目, { 审计号 }))[0] ?? null;
+  const r = (await 取补画像记录们(项目, { 审计号 }, me))[0] ?? null;
   if (!r) return null;
-  // 项目已转走 / 进了公海：此刻本人管不了它，只读、不出按钮（服务端撤回函数照样会拦）
+  // 项目已转走 / 进了公海：此刻本人管不了它，只读、不出按钮（服务端撤回函数照样会拦，并说下一步）
   const 项 = await prisma.project.findFirst({ where: { id: 项目 }, select: { ownerId: true, pooledAt: true } });
-  return { ...r, 只读: !项 || !能管项目(me, 项, await 权限组织()) };
+  return { ...r, 本人, 只读: !项 || !能管项目(me, 项, await 权限组织()) };
 }
 
 /** 项目画像那块「AI 补画像记录」：这个项目全部 ai_apply（新到旧，最多 50 条；任何人补的都显示，撤销入口前端按「是不是本人」决定给不给，服务端撤回函数照样只认本人） */
-export async function 取项目补画像记录们(projectId: string): Promise<补画像记录[]> {
-  return 取补画像记录们(projectId, { 条数: 记录最多条数 });
+export async function 取项目补画像记录们(projectId: string, 看?: Parameters<typeof 能管项目>[0]): Promise<补画像记录[]> {
+  return 取补画像记录们(projectId, { 条数: 记录最多条数 }, 看);
+}
+
+/** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */
+export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], projectId: string) {
+  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } });
+  if (!项) return null;
+  const org = await 权限组织();
+  const 在公海 = !!项.pooledAt;
+  const 负责人名 = !在公海 && 项.ownerId ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
+  const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
+  const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
+  return { 能管: 能管项目(me, 项, org), 在公海, 负责人名, 自己放的, 能领 };
+}
+
+/** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */
+export async function 取改过说明(me: Parameters<typeof 能管项目>[0], projectId: string, 号: string): Promise<Record<string, string>> {
+  const r = (await 取补画像记录们(projectId, { 谁: me.id }, me)).find((x) => x.号 === 号);
+  return r?.指引.改过 ?? {};
 }

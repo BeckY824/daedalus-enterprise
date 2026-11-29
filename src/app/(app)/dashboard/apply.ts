@@ -630,7 +630,7 @@ async function AI卡建的跟进(userId: string, f: { id: string; createdAt: Dat
 }
 
 /** 补画像撤销的结果：退了哪几项、哪几项写入后又改过没退、是不是整张都回到旧值了（卡才回到「等你确认」） */
-export type 撤销结果 = { ok: true; 退了?: string[]; 没退?: { 键: string; 名: string }[]; 全退?: boolean } | { ok: false; error: string; /** 补画像逐项退：结构化原因，卡按它标这一项的去向 */ 原因?: "改过" | "已退" };
+export type 撤销结果 = { ok: true; 退了?: string[]; 没退?: { 键: string; 名: string; 说明?: string }[]; 全退?: boolean } | { ok: false; error: string; /** 补画像逐项退：结构化原因，卡按它标这一项的去向 */ 原因?: "改过" | "已退"; 说明?: Record<string, string> };
 
 /** 项们：只给补画像卡——只退这几项（键）；不传 = 整卡撤销 */
 export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<撤销结果> {

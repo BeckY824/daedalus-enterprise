@@ -89,7 +89,7 @@ it("别的情形照旧自动收起：忽略后的回执 6 秒收", async () => {
 });
 
 it("逐项退遇「改过」：提示带项名", async () => {
-  const page = await 开("return {ok:false,error:'这一项写入后又改过，不能退',原因:'改过'}");
+  const page = await 开("return {ok:false,error:'价格感知：这一项写入后又改过，不能退。现在是「闻价止步」。要改请在项目画像里直接改这一项',原因:'改过'}");
   try {
     await page.locator(".prop-ok").click();
     await page.locator("[data-testid=prop-done-items]").waitFor();

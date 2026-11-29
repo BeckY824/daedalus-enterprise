@@ -21,6 +21,8 @@ import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
+import { 取撤销现况, 取改过说明 } from "@/lib/project/profile-receipts";
+import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project/profile-undo-hint";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -209,7 +211,7 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       return {
         ok: true, 项目: p.targetId, ...(撤销 ? { 撤销, 画像项 } : {}), 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
-        ...(推进 ? { 推进: `${推进}（这次补画像不能从卡上撤销）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（这次补画像不能从卡上撤销）` } : {}),
+        ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: null })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: null })}）` } : {}),
       };
     }
     case "customer_delete": {
@@ -234,11 +236,11 @@ export type 撤回结果 = {
   ok: true; 项目名: string;
   /** 这次退回去的项（键 → 中文名） */
   退了: { 键: string; 名: string }[];
-  /** 没退的：写入后又改过 */
-  没退: { 键: string; 名: string }[];
+  /** 没退的：写入后又改过（说明 = 谁什么时候改成了什么 + 下一步） */
+  没退: { 键: string; 名: string; 说明?: string }[];
   /** 这次写入的每一项现在都回到了旧值（卡可以回到「等你确认」） */
   全退: boolean;
-} | { ok: false; error: string; /** 结构化原因：卡按它标这一项的去向 */ 原因?: "改过" | "已退" };
+} | { ok: false; error: string; /** 结构化原因：卡按它标这一项的去向 */ 原因?: "改过" | "已退"; /** 原因 = 改过时，各项的下一步（键 → 一句） */ 说明?: Record<string, string> };
 
 const 画像项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
 
@@ -263,8 +265,11 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   } catch { /* 读不出就当没有 */ }
   if (!写入.length) return { ok: false, error: "找不到那次写入的记录，没法撤销" };
   // 写了自动推进的那次不给撤销（推不回去）：服务端兜底，老留痕没有这个字段的照原逻辑
-  if (可撤 === false) return { ok: false, error: "这次补画像带了自动推进，不能从卡上撤销" };
   if (留项目 !== projectId) return { ok: false, error: "这张卡的撤销凭据和项目对不上，没撤" };
+  // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
+  const 现况 = await 取撤销现况(me, projectId);
+  if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 能管: !!现况?.能管, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海 })}` };
+  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的 })) };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
   const 现 = 读现值(行 as unknown as Record<string, unknown>);
@@ -284,16 +289,18 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   // 旧值和新值相同的项（不会有，落笔时丢了）按「在新」算，不会走到下面
   const 能退 = 要退.filter(在新);
   const 改过 = 要退.filter((x) => !在新(x) && !在旧(x));
+  const 改过说明 = 改过.length ? await 取改过说明(me, projectId, 号) : {};
+  const 句 = (键: string) => 改过说明[键] ?? "";
   if (逐项) {
-    if (改过.length) return { ok: false, error: "这一项写入后又改过，不能退", 原因: "改过" };
+    if (改过.length) return { ok: false, error: `${画像项名(改过[0].w.键)}：这一项写入后又改过，不能退${句(改过[0].w.键) ? `。${句(改过[0].w.键)}` : ""}`, 原因: "改过", 说明: 改过说明 };
     if (!能退.length) return { ok: false, error: "这一项已经退回去过了", 原因: "已退" };
   } else if (!能退.length) {
-    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}` : "已经撤过了", 原因: 改过.length ? "改过" : "已退" };
+    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}。${改过.map(({ w }) => `${画像项名(w.键)}：${句(w.键)}`).join("；")}` : "已经撤过了", 原因: 改过.length ? "改过" : "已退", ...(改过.length ? { 说明: 改过说明 } : {}) };
   }
   const patch: Record<string, string | string[] | null> = {};
   for (const { w, 项 } of 能退) patch[项!.键] = 项!.多选 ? w.旧 : w.旧[0] ?? null;
   const 退了 = 能退.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) }));
-  const 没退 = 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) }));
+  const 没退 = 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键), ...(句(w.键) ? { 说明: 句(w.键) } : {}) }));
   // 留痕和改回去同一个事务（要么都有要么都没有）；留痕函数只管这一次调用（AsyncLocalStorage，并发的各带各的）
   const 现在 = new Date();
   let 记了 = false;
@@ -312,7 +319,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
         detail: JSON.stringify({
           号, 项目: projectId, 项目名, 撤销人: me.id, 撤销人名: me.name, 撤销于: 现在.toISOString(), 方式: 逐项 ? "逐项" : "整卡",
           项们: 能退.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键), 从: 现[w.键 as keyof typeof 现], 退回: w.旧 })),
-          ...(没退.length ? { 没退: 没退.map((x) => ({ ...x, 原因: "写入后又改过" })) } : {}),
+          ...(没退.length ? { 没退: 没退.map((x) => ({ 键: x.键, 名: x.名, 原因: "写入后又改过" })) } : {}),
         }),
       },
     });
