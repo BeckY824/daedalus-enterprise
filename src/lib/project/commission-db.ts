@@ -9,7 +9,9 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 查完再写 } from "../check-then-write";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -257,6 +259,38 @@ async function 固定实际提成(tx: Prisma.TransactionClient, projectId: strin
   return true;
 }
 
+export const 补底价通知种类 = "提成";
+export const 补底价键 = (projectId: string) => `commission-base-price:${projectId}`;
+
+/**
+ * 进订单还没填底价：给项目负责人记一条站内提醒，不拦、不推进（E-534，M-提成-01）。
+ * 同一项目只发一次（key 带项目 id）；占位负责人（待分配）、公海里、已删、负责人停用的不发。
+ * 事务里不能走 notify()（它用全局库连接，会和本事务抢写锁），所以直接用 tx 写同一张表、同一个唯一键；不推飞书（记成「没推」）。
+ * 返回新记的条数（存量补发脚本用）
+ */
+export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectId: string): Promise<number> {
+  if (!企业版()) return 0;
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true } });
+  if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
+  const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true } });
+  if (!u?.active) return 0;
+  const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } });
+  if (c?.basePrice != null) return 0;
+  const key = 补底价键(projectId);
+  const id = randomUUID();
+  const r = await tx.entNotice.upsert({
+    where: { userId_dedupeKey: { userId: p.ownerId, dedupeKey: key } },
+    create: {
+      id, userId: p.ownerId, kind: 补底价通知种类,
+      title: 通知文字打码(`项目「${p.name}」已进订单，还没填项目底价，填上就按当时的比例固定提成`).slice(0, 200),
+      body: "", link: `/projects/${projectId}`, dedupeKey: key, feishuStatus: "没推", feishuError: "提成提醒只发站内",
+    },
+    update: {},
+    select: { id: true },
+  });
+  return r.id === id ? 1 : 0;
+}
+
 /**
  * 节点变了（lib/project/node-write.ts 的 改项目节点 在同一笔事务里调；改节点、按必填推进、导入、合并项目、线索验证都经它）：
  * 从别的阶段进到订单 = 赢单，固定实际提成。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
@@ -268,8 +302,10 @@ export async function 节点变了的提成(
   at?: Date,
 ): Promise<void> {
   if (!企业版() || 从.phase === 到.phase) return;
-  if (到.phase === "订单") await 固定实际提成(tx, projectId);
-  else if (从.phase === "订单") {
+  if (到.phase === "订单") {
+    await 固定实际提成(tx, projectId);
+    await 提醒补底价(tx, projectId);
+  } else if (从.phase === "订单") {
     const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
     if (!清的.length) return;
     await tx.entCommission.updateMany({
@@ -293,7 +329,7 @@ export async function 节点变了的提成(
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string },
+  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string; phase?: string },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -322,10 +358,35 @@ export async function 读项目提成(
   const 每人 = 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
     币种: p.currency, 成交金额: p.amount, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    ...(p.phase === "订单" && c?.basePrice == null ? { 待补底价: true } : {}),
     能改: 能改提成(me, p, org),
     能填底价: 能填底价(me, p, org),
     能更正: !!实际 && 能更正提成(me, org),
     组员: [...在组].filter((uid) => uid !== p.ownerId).map((uid) => ({ userId: uid, name: 叫(uid) })),
     分配: Object.fromEntries(分.filter((s) => 在组.has(s.userId)).map((s) => [s.userId, s.percent])),
   };
+}
+
+/**
+ * 存量补发（E-534）：当前在订单阶段、没填底价、负责人在职的项目，各给负责人补一条同样的提醒（同 key，重跑不重复）。
+ * 写 = false 只数不写。逐个项目调 逐行（项目 id、是否新记），脚本拿去写日志；返回 { 符合, 新记 }
+ */
+export async function 补发补底价提醒(
+  db: Prisma.TransactionClient, 写: boolean, 逐行?: (projectId: string, 新记: boolean) => void,
+): Promise<{ 符合: number; 新记: number }> {
+  const 们 = await db.project.findMany({
+    where: { phase: "订单", deletedAt: null, pooledAt: null, awaitAssignAt: null, OR: [{ entCommission: null }, { entCommission: { is: { basePrice: null } } }] },
+    select: { id: true, ownerId: true }, orderBy: { id: "asc" },
+  });
+  const 在职 = new Set((await db.user.findMany({ where: { id: { in: [...new Set(们.map((x) => x.ownerId))] }, active: true }, select: { id: true } })).map((u) => u.id));
+  let 符合 = 0, 新记 = 0;
+  for (const x of 们) {
+    if (!在职.has(x.ownerId)) continue;
+    符合++;
+    if (!写) { 逐行?.(x.id, false); continue; }
+    const n = await 提醒补底价(db, x.id);
+    新记 += n;
+    逐行?.(x.id, n > 0);
+  }
+  return { 符合, 新记 };
 }

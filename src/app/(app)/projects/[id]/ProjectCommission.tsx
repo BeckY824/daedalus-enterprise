@@ -63,7 +63,9 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           ? <span>{钱(t.实际.合计)} <span style={淡}>{t.实际.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
               : `（赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定）`}</span></span>
-          : <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>}
+          : t.待补底价
+            ? <span className="pd-cm-warn">已赢单，还没填底价，填上就固定提成</span>
+            : <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
 
