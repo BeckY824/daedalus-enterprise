@@ -192,7 +192,7 @@ describe("离职（停用）的人", () => {
     const t = (await 卡())!;
     expect([t.比例, t.单设, t.预估?.合计]).toEqual([默认提成比例, null, 8000]);
     // 停用的人没有业务角色，自己推不了节点（11-01）；这里直接走赢单那一步的提成挂钩
-    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, "商机", "订单"));
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "商机", node: "首款支付" }, { phase: "订单", node: "生产备货" }, { id: 乙 }));
     expect(await 固定()).toMatchObject({ fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 8000 });
   });
 
@@ -270,5 +270,24 @@ describe("开关关着照旧", () => {
     expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: expect.stringContaining("没开") });
     expect(await 存的()).toBeNull();
     expect(await 记录()).toEqual([]);
+  });
+});
+
+describe("退出订单清掉已固定的实际提成（E-531）：写操作记录", () => {
+  const 清记录 = () => prisma.auditLog.findMany({ where: { action: "clear-commission", entityId: 项目id } });
+  it("清 1 条有金额：1 条记录，操作人、从哪到哪、条数、金额合计都在", async () => {
+    await 赢单();
+    const 合计 = (await 固定()).fixedTotal!;
+    expect(合计).toBeGreaterThan(0);
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(记[0]).toMatchObject({ userId: 乙, userName: "乙", entity: "Project" });
+    expect(JSON.parse(记[0].detail!)).toEqual({ 操作人id: 乙, 从阶段: "订单", 从节点: "生产备货", 到阶段: "商机", 到节点: "首款支付", 清掉条数: 1, 清掉金额合计: 合计 });
+  });
+  it("没固定过（0 条）：清不到东西，不写记录", async () => {
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect(await 清记录()).toHaveLength(0);
   });
 });

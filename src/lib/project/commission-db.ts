@@ -258,16 +258,33 @@ async function 固定实际提成(tx: Prisma.TransactionClient, projectId: strin
 }
 
 /**
- * 节点变了（lib/project/db.ts 改节点、按必填推进 在同一笔事务里调）：
- * 从别的阶段进到订单 = 赢单，固定实际提成。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做
+ * 节点变了（lib/project/node-write.ts 的 改项目节点 在同一笔事务里调；改节点、按必填推进、导入、合并项目、线索验证都经它）：
+ * 从别的阶段进到订单 = 赢单，固定实际提成。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
+ * 退出订单清掉已固定的实际提成时写一条操作记录（E-531）：谁（操作人）、从哪、改到哪、清了几条、清掉的金额合计；一条没清到不写
  */
-export async function 节点变了的提成(tx: Prisma.TransactionClient, projectId: string, 从: string, 到: string): Promise<void> {
-  if (!企业版() || 从 === 到) return;
-  if (到 === "订单") await 固定实际提成(tx, projectId);
-  else if (从 === "订单") {
+export async function 节点变了的提成(
+  tx: Prisma.TransactionClient, projectId: string,
+  从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string },
+): Promise<void> {
+  if (!企业版() || 从.phase === 到.phase) return;
+  if (到.phase === "订单") await 固定实际提成(tx, projectId);
+  else if (从.phase === "订单") {
+    const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
+    if (!清的.length) return;
     await tx.entCommission.updateMany({
       where: { projectId, fixedAt: { not: null } },
       data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
+    });
+    const 金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
+    const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true } });
+    await tx.auditLog.create({
+      data: {
+        userId: 操作人.id, userName: u?.name ?? "",
+        action: "clear-commission", entity: "Project", entityId: projectId,
+        summary: `项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」，清掉 ${清的.length} 条已固定的实际提成，合计 ${金额}`,
+        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 清掉条数: 清的.length, 清掉金额合计: 金额 }),
+      },
     });
   }
 }
