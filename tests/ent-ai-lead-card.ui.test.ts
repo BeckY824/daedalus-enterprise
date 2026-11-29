@@ -509,3 +509,21 @@ it("别人先恢复了、本卡后点恢复：卡上显示服务端那句「已�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("两次恢复之间客户被删：重查是「首次录入」，卡上不挂红框（Z6 r6 可改2）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "首次录入", 提示: "首次录入，未发现重复", 值: "13812000000" };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "首次录入，未发现重复", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    await expect.poll(() => page.getByTestId("restore-stub").count()).toBe(0);
+    expect(await page.locator(".prop-err").filter({ hasText: "首次录入" }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
