@@ -93,7 +93,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                 rowKey="id"
                 size="middle"
                 dataSource={logs}
-                // 留个底：手机上内容那列至少还有 160 宽，放不下就在框里横滚；1024 的设置页约 494，不滚
+                // 留个底：手机上（scroll x=480）内容那列还有 176 宽（480-112-96-96），放不下就在框里横滚；1024 的设置页约 494，不滚
                 scroll={{ x: 480 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
                 locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
@@ -119,7 +119,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   {
                     title: "时间",
                     dataIndex: "at",
-                    width: 136,
+                    width: 112,
                     render: (v: string) => (
                       <span className="audit-at">
                         {dayjs(v).format("YYYY-MM-DD")}
@@ -130,7 +130,7 @@ export default function AuditTab({ logs, 导出 = false }: { logs: AuditRow[]; �
                   {
                     title: "操作人",
                     dataIndex: "userName",
-                    width: 120,
+                    width: 96,
                     // 只留名字、不放头像圆圈：头像取名字最后一字，「管理员」「系统」这类不是人名的会显示成「员」「统」（11-29 E-540）
                     render: (v: string) => <span className="audit-who" title={v}>{v}</span>,
                   },
