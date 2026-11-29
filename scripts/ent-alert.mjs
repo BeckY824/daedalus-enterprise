@@ -17,6 +17,7 @@
  *   R1 同一「错误名 + 错误码 + 路由」≥5 次（服务端出错 + 浏览器错误边界）→ 只有 1 个人撞上算单员工个案，只发我方；≥2 人发客户群
  *   R2 服务端出错合计 ≥15 次 → 只发我方；≥3 个不同的人碰到错 → 发客户群
  *   R3 数据库类（错误码 P20xx）合计 ≥3 次 → 发客户群
+ *   R5 夜扫任务（nightly.ts 那 15 项）同一项连续失败 ≥3 次 → 只发我方（记录由 lib/telemetry/job-error.ts 写，带连败次数 n，不带客户数据）
  *   R4 探活连续 2 次不通 → 只发我方（「服务挂了」不在客户群那 3 类里）
  * 去重 / 静默：同一条 60 分钟内只报一次；还在发生每满 60 分钟补一条；连续 30 分钟为 0 发「已恢复」（探活通了立即恢复）；
  * 全局每小时最多 6 条（心跳不算），超出的留到下一次；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
@@ -32,11 +33,12 @@ import { fileURLToPath } from "node:url";
 import { 读记录, 汇总 } from "./telemetry-daily.mjs";
 
 export const 窗口毫秒 = 10 * 60_000;
-export const 阈值 = { R1次数: 5, R2总量: 15, R2人数: 3, R3次数: 3, 探活连败: 2 };
+export const 阈值 = { R1次数: 5, R2总量: 15, R2人数: 3, R3次数: 3, R5夜扫连败: 3, 探活连败: 2 };
 export const 重报毫秒 = 60 * 60_000;
 export const 恢复毫秒 = 30 * 60_000;
 export const 每小时上限 = 6;
 const 数据库码 = /^P20\d{2}$/;
+const 夜扫出错 = (x) => x.type === "夜扫任务出错" && x.route?.startsWith("夜扫/");
 const 开放号 = /^ou_[0-9a-z]+$/;
 
 /** ALERT_AT_EVEN → { 有效: open_id[], 无效: string[] }；空配置两个都是空 */
@@ -229,6 +231,25 @@ export function 评规则(记录, 现在) {
     const 码串 = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}×${v}`).join(" ");
     出.push({ 键: "R3:db", 名: "数据库类报错", 客户: true, 近10: 库.length, 近60: 记录.filter((x) => 数据库码.test(x.code ?? "")).length, 内容: 明细(库, [`规则：数据库类错误码 10 分钟内 ${库.length} 次（线 ${阈值.R3次数}）`, `错误码：${码串}`]) });
   }
+  // R5：夜扫某一项连续失败（只发我方）。记录里的 n 是该任务到这次为止连续失败几次，成功一次清零
+  const 夜扫组 = new Map();
+  for (const x of 近) {
+    if (!夜扫出错(x) || !(Number(x.n) >= 阈值.R5夜扫连败)) continue;
+    if (!夜扫组.has(x.route)) 夜扫组.set(x.route, []);
+    夜扫组.get(x.route).push(x);
+  }
+  for (const [路由, rs] of 夜扫组) {
+    const 最大 = Math.max(...rs.map((x) => Number(x.n)));
+    const x = rs[rs.length - 1];
+    出.push({
+      键: `R5:${路由}`,
+      名: "夜扫任务连续失败",
+      客户: false,
+      近10: rs.length,
+      近60: 记录.filter((y) => 夜扫出错(y) && y.route === 路由).length,
+      内容: 明细(rs, [`规则：夜扫任务连续失败 ${最大} 次（线 ${阈值.R5夜扫连败}）`, `任务：${路由.slice(3)}　错误：${x.name || "?"}${x.code ? ` / ${x.code}` : ""}`]),
+    });
+  }
   return 出;
 }
 
@@ -236,6 +257,7 @@ export function 评规则(记录, 现在) {
 function 键还在发生(键, 记录, 现在) {
   const 近 = 记录.filter((x) => 时刻(x.t) >= 现在 - 恢复毫秒);
   if (键.startsWith("R1:")) return 近.some((x) => `R1:${组键(x)}` === 键);
+  if (键.startsWith("R5:")) return 近.some((x) => 夜扫出错(x) && x.route === 键.slice(3));
   if (键 === "R2:total") return 近.some((x) => x.src === "server");
   if (键 === "R2:people") return 近.length > 0;
   if (键 === "R3:db") return 近.some((x) => 数据库码.test(x.code ?? ""));
@@ -394,7 +416,7 @@ async function 运行内(选项) {
   for (const [键, 条] of Object.entries(状态.alerts)) {
     if (键.startsWith("R4:") || 命中键.has(键)) continue;
     if (!键还在发生(键, 记录, 现在)) {
-      const 谁 = 键.startsWith("R1:") ? `同类错误：${键.slice(3).replace(/\|/g, " / ")}` : (规则名[键] ?? 键);
+      const 谁 = 键.startsWith("R5:") ? `夜扫任务连续失败：${键.slice(3)}` : 键.startsWith("R1:") ? `同类错误：${键.slice(3).replace(/\|/g, " / ")}` : (规则名[键] ?? 键);
       待发.push({ 优先: 2, 内容: `[已恢复] ${实例} 过去 30 分钟没有再出现\n${谁}\n首次 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: !!条.客户, 应用: () => delete 状态.alerts[键] });
     }
   }

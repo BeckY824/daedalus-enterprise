@@ -616,3 +616,51 @@ describe("客户群 @ 当班负责人（ALERT_AT_EVEN）", () => {
     expect(全).toContain('<at user_id="ou_abc123"></at>');
   });
 });
+
+describe("R5：夜扫任务连续失败（短板 #2）", () => {
+  const 夜 = (任务: string, n: number, 补: Partial<行> = {}) => ({ type: "夜扫任务出错", name: "Error", route: `夜扫/${任务}`, kind: "nightly", role: "系统", ms: 12, n, msg: `夜扫任务「${任务}」出错`, ...补 });
+
+  it("连败 3 次触发，只发我方不发客户群；2 次不报", async () => {
+    记(1, 3, 夜("到期提醒", 1), [undefined]);
+    记(1, 2, 夜("到期提醒", 2), [undefined]);
+    expect((await 跑()).发出).toHaveLength(0);
+    记(1, 1, 夜("到期提醒", 3), [undefined]);
+    const r = await 跑();
+    expect(r.发出).toHaveLength(1);
+    expect(r.发出[0].客户).toBe(false);
+    expect(发往(OURS)).toHaveLength(1);
+    expect(发往(EVEN)).toHaveLength(0);
+    expect(文本(发往(OURS)[0])).toContain("夜扫任务连续失败");
+    expect(文本(发往(OURS)[0])).toContain("到期提醒");
+  });
+
+  it("成功一次清零（n 从 1 重来）：同一项断断续续失败 3 次但 n 没到 3，不报", async () => {
+    记(1, 6, 夜("定时分配", 1), [undefined]);
+    记(1, 4, 夜("定时分配", 1), [undefined]);
+    记(1, 2, 夜("定时分配", 2), [undefined]);
+    expect((await 跑()).发出).toHaveLength(0);
+  });
+
+  it("不同任务各算各的，不合并", async () => {
+    记(1, 3, 夜("三态提醒", 2), [undefined]);
+    记(1, 2, 夜("验证时限", 2), [undefined]);
+    记(1, 1, 夜("移交作废", 2), [undefined]);
+    expect((await 跑()).发出).toHaveLength(0);
+  });
+
+  it("消息里不带编造的客户名 / 号码（记录里本来就没有，msg 是固定句式）", async () => {
+    记(3, 1, 夜("指定回复提醒", 3), [undefined]);
+    const r = await 跑();
+    const 全 = r.发出.map((x) => x.内容).join("\n");
+    expect(全).not.toMatch(/13800138000|张三丰客户/);
+    expect(全).toContain("指定回复提醒");
+  });
+
+  it("30 分钟没再出现 → 已恢复", async () => {
+    记(1, 1, 夜("挂靠审批", 3), [undefined]);
+    expect((await 跑()).发出).toHaveLength(1);
+    调用们 = [];
+    const r = await 跑(T0 + 40 * 分);
+    expect(r.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("夜扫任务连续失败：夜扫/挂靠审批"))).toBe(true);
+  });
+});

@@ -50,6 +50,8 @@ export type 一行 = {
   digest?: string;
   /** 服务端报错：Prisma 这类 P+4位数字的错误码（只收这个格式；报警脚本 scripts/ent-alert.mjs 用它认数据库类） */
   code?: string;
+  /** 夜扫任务出错（lib/telemetry/job-error.ts）：这个任务已连续失败几次，报警脚本 R5 认它 */
+  n?: number;
   /** 慢请求：HTML / RSC / RSC预取 / ACTION / API；服务端报错：render / route / action / proxy */
   kind?: string;
   ms?: number;
