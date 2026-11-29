@@ -4,6 +4,7 @@
  * 2026-10-13 起公海和客户分两页签：默认「客户」页签不含公海，「公海」页签（?pool=1）只有公海；负责人下拉里不再有「公海」。
  * 2026-10-29（P7 统一公海）：企业版项目模式下公海挪去 /pool 一页看，客户页不再摆页签，?pool=1 转去 /pool；
  * 公海页上没有撤销，原负责人领不回。
+ * E-494 起公海按业务线看领：全局种子里张三、李四设内贸线，造的公海客户带大陆地址（判线 = 内贸），两人才看得到、领得了。
  * 种子库本来就有三个人（多人），公海的入口才出现。造的客户结束时删掉。
  */
 import { test, expect, type Browser, type Page } from "@playwright/test";
@@ -52,7 +53,7 @@ test.beforeAll(async () => {
     await db.user.updateMany({ where: { email: { in: ["zhangsan", "lisi"] } }, data: { active: true } });
     const 张 = await db.user.findUniqueOrThrow({ where: { email: "zhangsan" } });
     // 企业版客户没有电话（E-260）：号记在主要联系人上（退回公海查联系方式按联系人的号判）
-    await db.customer.create({ data: { name: 客户名, phone: "", salesOwnerId: 张.id, contacts: { create: { name: "", phone: "13755550061", isPrimary: true } } } });
+    await db.customer.create({ data: { name: 客户名, phone: "", salesOwnerId: 张.id, addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市", contacts: { create: { name: "", phone: "13755550061", isPrimary: true } } } });
   } finally {
     await db.$disconnect();
   }
@@ -148,7 +149,7 @@ test("客户名很长：/pool 里客户名那一格省略，不压到「项目�
   await db.customer.deleteMany({ where: { name: 名 } });
   await db.user.deleteMany({ where: { email: "pool-long-name" } });
   const 同事 = await db.user.create({ data: { email: "pool-long-name", name: "欧阳长长长长长长长长长长名字的同事", password: "x", role: "SALES", title: "销售", active: false } });
-  const c = await db.customer.create({ data: { name: 名, phone: "13755550062", salesOwnerId: 同事.id } });
+  const c = await db.customer.create({ data: { name: 名, phone: "13755550062", salesOwnerId: 同事.id, addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市" } });
   await db.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
   const 张 = await 一个人(browser, 张三);
   try {
