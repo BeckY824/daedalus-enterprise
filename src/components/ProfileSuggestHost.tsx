@@ -10,14 +10,14 @@ import type { 卡况 } from "@/components/ProposalCard";
 const ProposalCard = dynamic(() => import("@/components/ProposalCard"), { ssr: false });
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
-/** 确认 / 忽略之后回执留几秒再收起（还能撤销的多留一会儿，够人看清、点得到「撤销」） */
-const 回执停留毫秒 = { 无撤销: 6_000, 能撤销: 12_000 };
+/** 忽略（没有可撤的）之后回执留几秒再收起；确认后的回执（带撤销 / 逐项退回）不自动收，销售点「关闭」才收 */
+const 回执停留毫秒 = 6_000;
 
 /**
  * 接 请画像建议 的信号、取建议、画 ProposalCard（卡种类 project_profile，确认只走改项目画像）。
  * 挂在 (app)/layout 里一份，项目详情和客户页共用、浮在右下（在 AI 浮标之上，手机宽度铺满）；不挂在页面组件里，页面的 UI 测试也就不用多拖一串服务端模块。
  * 取建议走 /api/profile-suggest（fetch，不是 Server Action：Server Action 在浏览器里排队，等模型那十几秒会挡住别的保存）。
- * 回执几秒后自动收起，也有关闭按钮；跳到别的页面时已经确认 / 忽略的回执不留
+ * 确认后带撤销的回执不自动收，点关闭才收；忽略 / 没有可撤的回执几秒后自动收起；跳到别的页面时已经确认 / 忽略的回执不留
  */
 export default function ProfileSuggestHost() {
   const [卡们, set卡们] = useState<画像卡[]>([]);
@@ -72,8 +72,9 @@ export default function ProfileSuggestHost() {
     const 旧 = 计时们.current.get(id);
     if (旧) clearTimeout(旧);
     计时们.current.delete(id);
-    if (况.状态 === "done" || 况.状态 === "denied") {
-      计时们.current.set(id, setTimeout(() => 收掉(id), 况.状态 === "done" && 况.能撤 ? 回执停留毫秒.能撤销 : 回执停留毫秒.无撤销));
+    // 确认后的回执（done，能撤 / 逐项退）不设计时，留到销售点「关闭」；忽略后的回执照旧自动收
+    if (况.状态 === "denied" || (况.状态 === "done" && !况.能撤)) {
+      计时们.current.set(id, setTimeout(() => 收掉(id), 回执停留毫秒));
     }
   }, [收掉]);
 
