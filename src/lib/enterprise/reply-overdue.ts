@@ -1030,12 +1030,15 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
 }
 
 const 记过没人提醒 = new Set<string>();
+/** 已经给直属市场管理发过（或查到早发过）转满提醒的项目：本进程不再每分钟重查通知表，通知记录被清理后也不会再发第二次 */
+const 已提醒转满 = new Set<string>();
 type 转满项 = { id: string; 名: string; 现负责人: string };
 /**
  * 转满 3 次后到「转」的点：记下来，这一遍扫完按收件人合成一条发（E-496「同一人同一轮一条汇总」：飞书、站内都是一条，带最早几条项目名）。
  * 同一条项目只提醒一次：这位收件人以前的汇总里带过的项目 id 不再发（key = 汇总里的项目 id 们，同 tri-handover-stuck 的认法）
  */
 async function 记转满(收集: Map<string, 转满项[]>, p: 链项目, org: 组织): Promise<void> {
+  if (已提醒转满.has(p.id)) return;
   const 收 = 转满提醒人(org, p.creatorId);
   if (!收.length) {
     if (!记过没人提醒.has(p.id)) {
@@ -1053,7 +1056,10 @@ async function 发转满汇总(收集: ReadonlyMap<string, readonly 转满项[]>
     const 发过 = new Set((await prisma.entNotice.findMany({ where: { userId: u, dedupeKey: { startsWith: 转满汇总前缀 } }, select: { dedupeKey: true } }))
       .flatMap((n) => (n.dedupeKey ?? "").slice(转满汇总前缀.length).split(",")));
     const 新 = 项们.filter((x, i) => !发过.has(x.id) && 项们.findIndex((y) => y.id === x.id) === i);
-    if (!新.length) continue;
+    if (!新.length) {
+      for (const x of 项们) 已提醒转满.add(x.id);
+      continue;
+    }
     const 名们 = 新.slice(0, 3).map((x) => `「${x.名}」（现在 ${x.现负责人} 手里）`).join("、");
     await notify([u], {
       kind: 超时通知种类,
@@ -1062,6 +1068,7 @@ async function 发转满汇总(收集: ReadonlyMap<string, readonly 转满项[]>
       link: 新.length === 1 ? `/projects/${encodeURIComponent(新[0].id)}` : "/projects",
       key: `${转满汇总前缀}${新.map((x) => x.id).join(",")}`,
     });
+    for (const x of 项们) 已提醒转满.add(x.id);
   }
 }
 

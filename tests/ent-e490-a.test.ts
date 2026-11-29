@@ -114,6 +114,18 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(行?.下一步 ?? null).toBeNull();
   });
 
+  it("转满已提醒后清理通知记录：不再发第二次（链不再每分钟重查）", async () => {
+    await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    await prisma.entNotice.deleteMany({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } });
+    await 超时转扫一遍(京("2026-11-20 21:01"));
+    await 超时转扫一遍(京("2026-11-20 21:30"));
+    expect(await 满通知(市管.id)).toHaveLength(0);
+  });
+
   it("3 次按这条项目一共算：链记录整行没了（重新分出去）也不重数", async () => {
     const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
     await 走三次();
