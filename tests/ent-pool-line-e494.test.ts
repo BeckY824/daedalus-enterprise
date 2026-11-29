@@ -19,7 +19,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 设公海业务线 } from "@/app/(app)/customers/pool-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 领公海项目准备, 领取公海项目 } from "@/lib/project/db";
-import { 未定线, 公海线of, 号码线, 电话定线, 公海客户线们, 公海判不出的, 领取按线拦, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
+import { 设公海线, 报公海线判错, 公海线待处理报错, 未定线, 公海线of, 号码线, 电话定线, 公海客户线们, 公海判不出的, 领取按线拦, 忘掉公海线缓存, 滤掉别线公海项目 } from "@/lib/enterprise/pool-line";
 import { 公海按线拦, 公海别线的, 公海详情态of } from "@/lib/enterprise/pool-line-guard";
 import { 别线只读话, 公海写入拦 } from "@/lib/enterprise/pool-line-guard";
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
@@ -355,13 +355,13 @@ describe("E-494 2b：详情页只读 / 设线入口 / 全局搜索 / 缓存补�
     const 外 = await 公海客户({ 国: "美国" });
     const 无 = await 公海客户({});
     const 态 = async (u: 人, id: string) => 公海详情态of(prisma, u, await 权限组织(), { 客户: [id] });
-    expect(await 态(内贸销售, 内.id)).toEqual({ 只读: false, 判不出: false, 能设线: false, 无权: false });
-    expect(await 态(内贸销售, 外.id)).toEqual({ 只读: true, 判不出: false, 能设线: false, 无权: false });
-    expect(await 态(内贸销售, 无.id)).toEqual({ 只读: true, 判不出: true, 能设线: false, 无权: false });
+    expect(await 态(内贸销售, 内.id)).toEqual({ 只读: false, 判不出: false, 能设线: false, 无权: false, 能报错: true });
+    expect(await 态(内贸销售, 外.id)).toEqual({ 只读: true, 判不出: false, 能设线: false, 无权: false, 能报错: true });
+    expect(await 态(内贸销售, 无.id)).toEqual({ 只读: true, 判不出: true, 能设线: false, 无权: false, 能报错: true });
     expect(await 态(内贸销管, 外.id)).toMatchObject({ 只读: true });
-    // E-494 r2：设线只对判不出的行摆，判得出的行不摆（设了不生效）
-    expect(await 态(系统管理员, 外.id)).toEqual({ 只读: false, 判不出: false, 能设线: false, 无权: false });
-    expect(await 态(系统管理员, 无.id)).toEqual({ 只读: false, 判不出: true, 能设线: true, 无权: false });
+    // E-494 r3：系统管理员判得出的行也摆「改业务线」（poolLine 最先认），带当前线和待处理报错
+    expect(await 态(系统管理员, 外.id)).toEqual({ 只读: false, 判不出: false, 能设线: true, 无权: false, 线: "外贸", 待报错: null });
+    expect(await 态(系统管理员, 无.id)).toEqual({ 只读: false, 判不出: true, 能设线: true, 无权: false, 线: 未定线, 待报错: null });
     expect(await 态(没线销售, 内.id)).toMatchObject({ 只读: true, 无权: true });
   });
   it("项目详情态同一把尺；公海判不出的只认判不出的", async () => {
@@ -379,7 +379,7 @@ describe("E-494 2b：详情页只读 / 设线入口 / 全局搜索 / 缓存补�
     const 无 = await 池项目(null);
     expect(await 以(系统管理员, () => 设公海业务线([], [无.id], "外贸"))).toMatchObject({ ok: true, 项目: 1 });
     忘掉公海线缓存();
-    expect(await 公海详情态of(prisma, 外贸销售, await 权限组织(), { 项目: [无.id] })).toEqual({ 只读: false, 判不出: false, 能设线: false, 无权: false });
+    expect(await 公海详情态of(prisma, 外贸销售, await 权限组织(), { 项目: [无.id] })).toEqual({ 只读: false, 判不出: false, 能设线: false, 无权: false, 能报错: true });
     expect(await 公海详情态of(prisma, 内贸销售, await 权限组织(), { 项目: [无.id] })).toMatchObject({ 只读: true, 判不出: false });
   });
   it("服务端兜底：别线 / 判不出的公海客户、项目，业务员改资料、改阶段、记沟通都拦成只读话；本线、系统管理员不是这句", async () => {
@@ -587,18 +587,18 @@ describe("E-494 r2：首页 AI / 搜索联系人 / 设线 / 没设线 / 分配",
   it("设线：判得出线的行（地址已说了算）不能设，整批拒、不写库、不留日志；判不出的设成功并留日志（谁、哪行、原线 → 新线）", async () => {
     const 外 = await 公海客户({ 国: "美国" });
     const 无 = await 公海客户({});
-    const 拒 = await 以(系统管理员, () => 设公海业务线([外.id, 无.id], [], "内贸"));
+    const 拒 = await 设公海线(系统管理员, await 权限组织(), { 客户: [外.id, 无.id] }, "内贸");
     expect(拒).toMatchObject({ ok: false });
     expect((拒 as { error: string }).error).toContain("已经按地址或负责人判出");
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 无.id } })).poolLine).toBeNull();
     expect(await prisma.auditLog.count({ where: { action: "pool-line" } })).toBe(0);
     const 项 = await 池项目("美国", "已判项目");
-    expect(await 以(系统管理员, () => 设公海业务线([], [项.id], "内贸"))).toMatchObject({ ok: false });
+    expect(await 设公海线(系统管理员, await 权限组织(), { 项目: [项.id] }, "内贸")).toMatchObject({ ok: false });
     expect(await 以(系统管理员, () => 设公海业务线([无.id], [], "外贸"))).toMatchObject({ ok: true, 客户: 1 });
     const 日志 = await prisma.auditLog.findMany({ where: { action: "pool-line" } });
     expect(日志).toHaveLength(1);
     expect(日志[0]).toMatchObject({ userId: 系统管理员.id, userName: "系统管理员", entity: "Customer", entityId: 无.id });
-    expect(JSON.parse(日志[0].detail!)).toEqual({ from: 未定线, to: "外贸" });
+    expect(JSON.parse(日志[0].detail!)).toEqual({ from: 未定线, to: "外贸", report: null });
     expect(日志[0].summary).toContain("外贸");
   });
   it("没设线的人：公海项目详情按无权限（读项目详情 / 项目页去向 回 无线），本线销售照旧；话说「你还没设业务线」", async () => {
@@ -681,5 +681,89 @@ describe("E-494 r3 阶段 1：判线看电话 + 单人两线", () => {
     expect(await 页名们(内贸销售)).toEqual([内, 无].map((c) => c.name).sort());
     // 线索分配读的线字段没动
     expect((await prisma.entMember.findUnique({ where: { userId: 没线销售.id } }))?.line).toBeNull();
+  });
+});
+
+describe("E-494 r3 阶段 2：判错报错、管理员改线、两线同步 + 日志", () => {
+  const 组 = async () => (await 权限组织())!;
+  const 列名们 = async (u: 人) => (await 页名们(u)).sort();
+  it("纯函数：管理设线压过地址 / 电话 / 负责人；没设线照旧", () => {
+    expect(公海线of({ 地址们: [{ addrCountry: "美国" }], 管理设线: "内贸" })).toBe("内贸");
+    expect(公海线of({ 地址们: [{}], 电话们: ["13800138000", "+85212345678"], 管理设线: "外贸" })).toBe("外贸");
+    expect(公海线of({ 地址们: [{ addrCountry: "美国" }], 管理设线: "未知" })).toBe("外贸");
+  });
+  it("报错：本线 / 别线销售都能报；写日志 + 通知系统管理员；不改线；手填线不动", async () => {
+    const 错 = await 公海客户({ 国: "美国", 手填: "内贸" });
+    const r = await 报公海线判错(内贸销售, await 组(), { 客户: 错.id }, "  这是国内公司  ");
+    expect(r).toEqual({ ok: true });
+    expect(await 报公海线判错(外贸销售, await 组(), { 客户: 错.id }, "我看着也像")).toEqual({ ok: true });
+    const 日志 = await prisma.auditLog.findMany({ where: { action: "pool-line-report" }, orderBy: { at: "asc" } });
+    expect(日志).toHaveLength(2);
+    expect(日志[0]).toMatchObject({ userId: 内贸销售.id, entity: "Customer", entityId: 错.id });
+    expect(JSON.parse(日志[0].detail!)).toEqual({ line: "外贸", reason: "这是国内公司" });
+    const 通知 = await prisma.entNotice.findMany({ where: { kind: "公海线报错" } });
+    expect(通知).toHaveLength(2);
+    expect(new Set(通知.map((n) => n.userId))).toEqual(new Set([系统管理员.id]));
+    expect(通知[0].link).toBe(`/customers/${错.id}`);
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: 错.id } });
+    expect(c.poolLine).toBeNull();
+    expect(c.bizLine).toBe("内贸");
+    expect([...(await 公海线待处理报错(prisma, { 客户: [错.id] })).values()][0]).toMatchObject({ by: "外贸销售", reason: "我看着也像" });
+  });
+  it("报错的拦：没理由、太长、系统管理员、没设线的人、不在公海、没有这一行", async () => {
+    const 错 = await 公海客户({ 国: "美国" });
+    expect(await 报公海线判错(内贸销售, await 组(), { 客户: 错.id }, "   ")).toMatchObject({ ok: false });
+    expect(await 报公海线判错(内贸销售, await 组(), { 客户: 错.id }, "长".repeat(201))).toMatchObject({ ok: false });
+    expect(await 报公海线判错(系统管理员, await 组(), { 客户: 错.id }, "x")).toMatchObject({ ok: false });
+    expect(await 报公海线判错(没线销售, await 组(), { 客户: 错.id }, "x")).toMatchObject({ ok: false });
+    await prisma.customerPool.deleteMany({ where: { customerId: 错.id } });
+    expect(await 报公海线判错(内贸销售, await 组(), { 客户: 错.id }, "x")).toMatchObject({ ok: false });
+    expect(await 报公海线判错(内贸销售, await 组(), {}, "x")).toMatchObject({ ok: false });
+    expect(await prisma.auditLog.count({ where: { action: "pool-line-report" } })).toBe(0);
+    expect(await prisma.entNotice.count()).toBe(0);
+  });
+  it("报错项目：写项目日志、通知链到项目页", async () => {
+    const c = await prisma.customer.create({ data: { name: "报项目客", phone: "01099990000", salesOwnerId: await 无负责人占位Id(prisma), addrCountry: "美国" } });
+    const p = await prisma.project.create({ data: { name: "错线项目", customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), addrCountry: "美国" } });
+    expect(await 报公海线判错(内贸销售, await 组(), { 项目: p.id }, "其实是国内")).toEqual({ ok: true });
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { action: "pool-line-report" } })).entity).toBe("Project");
+    expect((await prisma.entNotice.findFirstOrThrow({ where: { kind: "公海线报错" } })).link).toBe(`/projects/${p.id}`);
+  });
+  it("管理员改线：报错 → 改线 → 两线可见 / 领取权限切换、计数同步、日志带依据、手填线不变；非系统管理员改不了", async () => {
+    const 错 = await 公海客户({ 国: "美国", 手填: "内贸" });
+    await 公海客户({ 国: "中国", 省: "浙江省" });
+    expect(await 列名们(外贸销售)).toContain(错.name);
+    expect(await 列名们(内贸销售)).not.toContain(错.name);
+    await 报公海线判错(内贸销售, await 组(), { 客户: 错.id }, "国内公司，地址填错了");
+    expect(await 设公海线(内贸销管, await 组(), { 客户: [错.id] }, "内贸", { 改线: true })).toMatchObject({ ok: false });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 错.id } })).poolLine).toBeNull();
+    expect(await 以(系统管理员, () => 设公海业务线([错.id], [], "内贸"))).toMatchObject({ ok: true, 客户: 1 });
+    // 没清缓存也同步：设公海线 自己忘掉了线缓存
+    expect(await 列名们(内贸销售)).toContain(错.name);
+    expect(await 列名们(外贸销售)).not.toContain(错.name);
+    expect(await 以(外贸销售, () => 领取([错.id]))).toMatchObject({ ok: false });
+    expect(await 以(内贸销售, () => 领取([错.id]))).toMatchObject({ ok: true });
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: 错.id } });
+    expect([c.poolLine, c.bizLine]).toEqual(["内贸", "内贸"]);
+    const 改 = await prisma.auditLog.findFirstOrThrow({ where: { action: "pool-line", entityId: 错.id } });
+    expect(改).toMatchObject({ userId: 系统管理员.id, userName: "系统管理员" });
+    expect(JSON.parse(改.detail!)).toMatchObject({ from: "外贸", to: "内贸", report: { by: "内贸销售", reason: "国内公司，地址填错了" } });
+    expect(改.summary).toContain("外贸 → 内贸");
+    expect(改.summary).toContain("内贸销售");
+    expect((await 公海线待处理报错(prisma, { 客户: [错.id] })).size).toBe(0);
+  });
+  it("改线再改回；已经是这条线整批拒；名下项目一起；判不出的行用同一入口设线", async () => {
+    const 错 = await 公海客户({ 国: "美国" });
+    await prisma.project.create({ data: { name: "错线名下项目", customerId: 错.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date() } });
+    const 管 = async (l: string) => 以(系统管理员, () => 设公海业务线([错.id], [], l));
+    expect(await 管("外贸")).toMatchObject({ ok: false });
+    expect(await 管("内贸")).toMatchObject({ ok: true, 项目: 1 });
+    expect((await prisma.project.findFirstOrThrow({ where: { customerId: 错.id } })).poolLine).toBe("内贸");
+    expect(await 管("外贸")).toMatchObject({ ok: true });
+    expect((await 公海客户线们(prisma, [错.id])).get(错.id)).toBe("外贸");
+    expect(await 管("乱写")).toMatchObject({ ok: false });
+    const 无 = await 公海客户({});
+    expect(await 以(系统管理员, () => 设公海业务线([无.id], [], "外贸"))).toMatchObject({ ok: true });
+    expect(await prisma.auditLog.count({ where: { action: "pool-line" } })).toBe(3);
   });
 });

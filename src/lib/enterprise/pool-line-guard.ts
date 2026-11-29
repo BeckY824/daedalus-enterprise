@@ -13,7 +13,7 @@ import { prisma } from "../prisma";
 import type { 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
 import type { 业务线 } from "@/lib/sync/dept-policy";
-import { 公海看领范围, 公海客户线们, 公海项目线们, 公海判不出的, 行可领, 未定线 } from "./pool-line";
+import { 公海看领范围, 公海客户线们, 公海项目线们, 公海判不出的, 公海线待处理报错, 行可领, 未定线 } from "./pool-line";
 import { 看全部 } from "@/lib/team-scope";
 import { 没设线看公海话 } from "./pool-line-text";
 
@@ -105,7 +105,15 @@ export async function 公海按线拦(
  * 详情页（客户 / 项目）这行公海行对我是什么态（E-494 2b）：只读 = 别线的、判不出的（系统管理员除外，照常）；
  * 判不出 = 没人领得了（系统管理员看到醒目设线入口）；能设线 = 系统管理员（企业版按线开着）。不在公海的行不要调。
  */
-export type 公海详情态 = { 只读: boolean; 判不出: boolean; 能设线: boolean; 无权: boolean };
+export type 公海详情态 = {
+  只读: boolean; 判不出: boolean; 能设线: boolean; 无权: boolean;
+  /** 非系统管理员、有公海权限：能在这一行上点「线判错了」报错（E-505） */
+  能报错?: boolean;
+  /** 现在判成哪条线（内贸 / 外贸 / 未定线）；系统管理员改线时灰掉当前这条 */
+  线?: string;
+  /** 系统管理员看到：这一行上还没处理的报错（谁、理由） */
+  待报错?: { by: string; reason: string } | null;
+};
 export { 没设线看公海话 };
 export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<公海详情态> {
   const 范 = 公海看领范围(me, org);
@@ -113,14 +121,16 @@ export async function 公海详情态of(db: 库, me: 谁, org: 组织 | null, id
   // 没设业务线的非系统管理员：按无权限处理，详情页不给只读整页（E-494 r2，E-500「没设业务线的人先不给公海权限」）
   if (范.无权) return { 只读: true, 判不出: false, 能设线: false, 无权: true };
   if (!范.限) {
-    // 设线只给判不出的行摆（判得出的行 poolLine 不生效；管理员改线兜错判在 E-494 r3 另做）
+    // 系统管理员：判不出的行设线，判得出的行改线（E-494 r3，poolLine 在判线链条最前面认）；带出还没处理的报错
     const 未 = await 公海判不出的(db, ids);
     const 判不出 = 未.客户.size + 未.项目.size > 0;
-    return { 只读: false, 判不出, 能设线: 判不出, 无权: false };
+    const 线表 = new Map<string, string>([...(ids.客户?.length ? await 公海客户线们(db, [...ids.客户]) : []), ...(ids.项目?.length ? await 公海项目线们(db, [...ids.项目]) : [])]);
+    const 报 = [...(await 公海线待处理报错(db, ids)).values()][0];
+    return { 只读: false, 判不出, 能设线: true, 无权: false, 线: [...线表.values()][0], 待报错: 报 ? { by: 报.by, reason: 报.reason } : null };
   }
   const 别 = await 公海别线的(db, me, org, ids);
   const 全 = [...别.客户, ...别.项目];
-  return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false, 无权: false };
+  return { 只读: 全.length > 0, 判不出: 全.some((x) => x.未定), 能设线: false, 无权: false, 能报错: true };
 }
 
 /**

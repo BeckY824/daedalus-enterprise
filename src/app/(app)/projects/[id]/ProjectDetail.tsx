@@ -75,6 +75,7 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法 } from "./money-cell";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
+import PoolLineReport from "@/components/PoolLineReport";
 import { 设公海业务线 } from "../../customers/pool-actions";
 import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
@@ -132,7 +133,7 @@ export type 项目详情 = {
   /** 在项目公海里；能放公海 = 我是负责人且在线索 / 商机阶段；能领取 = 在公海里，且我不是原负责人（企业版按 pool-rules.ts） */
   pooled: boolean; 能放公海: boolean; 能领取: boolean;
   /** 企业版公海项目对我的态（E-494 2b）：只读 = 别线 / 判不出（不摆领取）；判不出 = 没人领得了；能设线 = 系统管理员。不在公海 / 非企业版 = null */
-  公海线?: { 只读: boolean; 判不出: boolean; 能设线: boolean } | null;
+  公海线?: { 只读: boolean; 判不出: boolean; 能设线: boolean; 能报错?: boolean; 线?: string; 待报错?: { by: string; reason: string } | null } | null;
   /** 看的人就是当前负责人（沟通卡头「隐藏接手前」只给他，lib/project/detail-search.ts 能隐藏接手前） */
   我是负责人?: boolean;
   /** 企业版原负责人领不回时那句话：领取按钮照样摆、灰着，悬停给这句；null = 不用灰 */
@@ -2048,10 +2049,11 @@ export default function ProjectDetail({
       {p.能领取 && <Button size={嵌入 ? "small" : undefined} type="primary" disabled={忙} onClick={() => void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了")}>领取</Button>}
       {/* 企业版原负责人：按钮摆着、灰着，悬停说为什么（接口也拦，lib/project/db.ts 领取公海项目） */}
       {p.公海线?.能设线 && (
-        <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: `设为${l}线`, onClick: () => void 跑(() => 设公海业务线([], [p.id], l), `已设为${l}线`) })) }}>
-          <Button size={嵌入 ? "small" : undefined} type={p.公海线.判不出 ? "primary" : "default"} danger={p.公海线.判不出} disabled={忙} aria-label="设公海业务线">设业务线</Button>
+        <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: p.公海线?.判不出 ? `设为${l}线` : `改为${l}线`, disabled: p.公海线?.线 === l, onClick: () => void 跑(() => 设公海业务线([], [p.id], l), p.公海线?.判不出 ? `已设为${l}线` : `已改为${l}线`) })) }}>
+          <Button size={嵌入 ? "small" : undefined} type={p.公海线.判不出 ? "primary" : "default"} danger={p.公海线.判不出} disabled={忙} aria-label="设公海业务线" title={p.公海线.待报错 ? `${p.公海线.待报错.by} 报了线判错：${p.公海线.待报错.reason}` : undefined}>{p.公海线.判不出 ? "设业务线" : p.公海线.待报错 ? "改业务线（有人报错）" : "改业务线"}</Button>
         </Dropdown>
       )}
+      {p.公海线?.能报错 && <PoolLineReport 目标={{ 项目: p.id }} 说={(话, 错) => (错 ? 就地.error(话) : 就地.success(话))} />}
       {!p.能领取 && p.领取不给 && <Tooltip title={p.领取不给}><Button size={嵌入 ? "small" : undefined} type="primary" disabled>领取</Button></Tooltip>}
     </>
   );
@@ -2123,7 +2125,7 @@ export default function ProjectDetail({
       <Button size={钮号} icon={<MoreOutlined />} aria-label="项目的更多操作">{嵌入 ? null : "更多"}</Button>
     </Dropdown>
   );
-  const 企业版页头钮 = (p.能领取 || !!p.领取不给 || !!p.公海线?.能设线 || !!转给钮 || p.能放公海 || !!p.能删 || 摆并进) && (
+  const 企业版页头钮 = (p.能领取 || !!p.领取不给 || !!p.公海线?.能设线 || !!p.公海线?.能报错 || !!转给钮 || p.能放公海 || !!p.能删 || 摆并进) && (
     <Space wrap>
       {领取钮}
       {转给钮}

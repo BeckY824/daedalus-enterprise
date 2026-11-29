@@ -99,6 +99,7 @@ import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
+import PoolLineReport from "@/components/PoolLineReport";
 import { 放进公海, 领取, 撤销公海, 退回原因选项, 设公海业务线 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import { 释义下拉宽 } from "@/components/DictNote";
@@ -207,6 +208,7 @@ export default function RecordView({
   资料改挡 = null,
   能领 = true,
   公海设线,
+  公海能报错,
   能改沟通 = true,
   能删沟通 = true,
   换负责人记录 = [],
@@ -687,7 +689,7 @@ export default function RecordView({
     try {
       const r = await 设公海业务线([customer.id], [], 线);
       if (!r.ok) return void 说就地(r.error, true);
-      说就地(`已设为${线}线（名下 ${r.项目} 个项目一起）`);
+      说就地(`已${公海设线?.判不出 ? "设" : "改"}为${线}线（名下 ${r.项目} 个项目一起）`);
       router.refresh();
     } catch {
       说就地("没设上，请再试一次", true);
@@ -1475,12 +1477,14 @@ export default function RecordView({
               : 管理员只读 || !能领 ? null : 原负责人领不回
               ? <Tooltip title={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></Tooltip>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
+            {公海能报错 && <PoolLineReport 目标={{ 客户: customer.id }} 说={说就地} />}
             {/* E-494 2b：系统管理员给公海客户设内贸 / 外贸；判不出的写成醒目的橙标 + 实心钮（没人领得了，设了才进对应线） */}
             {公海设线 && (
               <>
                 {公海设线.判不出 && <Tag color="orange" title="地址和负责人都查不出内贸 / 外贸：谁都领不了，设线之后才进对应业务线">判不出内贸 / 外贸</Tag>}
-                <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: `设为${l}线`, onClick: () => void 设公海线(l) })) }}>
-                  <Button size="small" type={公海设线.判不出 ? "primary" : "link"} loading={设线中} aria-label="设公海业务线">设业务线</Button>
+                {公海设线.待报错 && <Tag color="gold" title={`${公海设线.待报错.by} 报了线判错：${公海设线.待报错.reason}`}>有人报线判错</Tag>}
+                <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: 公海设线.判不出 ? `设为${l}线` : `改为${l}线`, disabled: 公海设线.线 === l, onClick: () => void 设公海线(l) })) }}>
+                  <Button size="small" type={公海设线.判不出 ? "primary" : "link"} loading={设线中} aria-label="设公海业务线">{公海设线.判不出 ? "设业务线" : "改业务线"}</Button>
                 </Dropdown>
               </>
             )}

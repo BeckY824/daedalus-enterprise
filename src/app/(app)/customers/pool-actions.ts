@@ -1067,12 +1067,20 @@ async function 领旧的这条(
   return { id, 公海: !!a.目标 };
 }
 
-/** E-500：系统管理员给判不出内贸 / 外贸的公海客户 / 项目设线（设了才进对应线；界面入口第 2 阶段） */
+/** E-500：系统管理员给公海客户 / 项目设线 / 改线（判不出的设了才进对应线；判错的改了两线可见同步，E-494 r3：同一入口，改线 = 允许已判出的行） */
 export async function 设公海业务线(客户ids: string[], 项目ids: string[], 线: string): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
   const me = await requireUser();
   if (!企业版()) return { ok: false, error: "仅企业版" };
   const { 设公海线 } = await import("@/lib/enterprise/pool-line");
-  const r = await 设公海线(me, await 权限组织(), { 客户: Array.isArray(客户ids) ? 客户ids.map(String) : [], 项目: Array.isArray(项目ids) ? 项目ids.map(String) : [] }, 线);
+  const r = await 设公海线(me, await 权限组织(), { 客户: Array.isArray(客户ids) ? 客户ids.map(String) : [], 项目: Array.isArray(项目ids) ? 项目ids.map(String) : [] }, 线, { 改线: true });
   if (r.ok) revalidatePath("/pool");
   return r;
+}
+
+/** E-505：销售在公海客户 / 项目上点「线判错了」，带一句理由，通知系统管理员（不改线） */
+export async function 报公海业务线判错(目标: { 客户?: string; 项目?: string }, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!企业版()) return { ok: false, error: "仅企业版" };
+  const { 报公海线判错 } = await import("@/lib/enterprise/pool-line");
+  return 报公海线判错(me, await 权限组织(), { 客户: 目标?.客户 ? String(目标.客户) : undefined, 项目: 目标?.项目 ? String(目标.项目) : undefined }, 理由);
 }

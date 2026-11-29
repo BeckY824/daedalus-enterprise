@@ -2,11 +2,11 @@
  * 公海按业务线看和领（E-494 第 1 阶段，客户最终口径 E-500 11-28）。判线一处写：公海线of（纯函数）+ 批量取料（公海客户线们 / 公海项目线们）。
  * 以后 Even 改口径只动这一个文件。
  *
- * 判线链条（E-500，r3 加电话 E-505）：
+ * 判线链条（E-500，r3 加电话 E-505）：⓪ 管理设线（系统管理员设 / 改的线，poolLine）最先认、压过下面所有；没设才走：
  *   ① 项目地址 → ② 客户地址（大陆不含港澳台 = 内贸，其余含港澳台 = 外贸，复用 customer-region.ts 区域判）
  *   → ②½ 电话（客户和联系人的号码：大陆手机 = 内贸，+ / 00 开头非 86 = 外贸，大陆座机不判；号码互相打架 = 这一步判不出，常量 电话冲突即判不出 默认 true 时整条判不出、不往下看首次负责人，E-509）
  *   → ③ 首次负责人的线（客户换负责人日志里最早的「合格」原负责人：占位账号、没设线的、市场类不承担业务线的角色都跳过，往日志里下一位找；全跳完才落到 ④ 现负责人）
- *   → ④ 现负责人的线（占位账号不算）→ ⑤ 管理设线（系统管理员给判不出的行设的线，存在专用列 poolLine，见 设公海线，flowLine 不参与公海判线）→ 判不出（常量 未定线）
+ *   → ④ 现负责人的线（占位账号不算）→ 判不出（管理设线存在专用列 poolLine，见 设公海线，flowLine 不参与公海判线）（常量 未定线）
  *   不拿手填业务线（bizLine）兜底。
  * 谁看 / 谁领（公海看领范围）：销售、销售管理、条线总管理只看只领本线；系统管理员两线都看都领；没设业务线的非系统管理员没有公海权限，
  *   除非系统管理员给他单勾了「公海两线都看」（EntMember.poolBoth，E-506，只影响公海，不改线索分配）；
@@ -27,6 +27,7 @@ import { 是业务线 } from "./assign-line";
 import { 企业版 } from "./switch";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 没设线看公海话, 报错理由最长 } from "./pool-line-text";
 import { 规整手机号 } from "@/lib/phone";
 import { 是占位号 } from "@/lib/placeholder-phone";
 
@@ -74,6 +75,8 @@ export type 公海线 = 线 | typeof 未定线;
 
 /** 公海里一行算哪条线：内贸 / 外贸 / 未定线（判不出） */
 export function 公海线of(x: 判线料, 冲突即判不出: boolean = 电话冲突即判不出): 公海线 {
+  // 管理设线（系统管理员设 / 改的线，E-494 r3 E-505「判错了管理员能改线」）排最前：改线要压过地址、电话、负责人的判法，否则判错的行改不动
+  if (是业务线(x.管理设线)) return x.管理设线;
   for (const a of x.地址们) {
     const l = 区域定线(区域of(a));
     if (l) return l;
@@ -81,9 +84,9 @@ export function 公海线of(x: 判线料, 冲突即判不出: boolean = 电话�
   const 电 = 电话定线(x.电话们 ?? []);
   if (电 === "冲突") {
     // 号码打架：默认整条判不出，只认管理设线（系统管理员改线，E-494 r3）；关掉开关时当这一步没判出、接着往下
-    if (冲突即判不出) return 是业务线(x.管理设线) ? x.管理设线 : 未定线;
+    if (冲突即判不出) return 未定线;
   } else if (电) return 电;
-  for (const l of [x.首次负责人线, x.现负责人线, x.管理设线]) if (是业务线(l)) return l;
+  for (const l of [x.首次负责人线, x.现负责人线]) if (是业务线(l)) return l;
   return 未定线;
 }
 
@@ -387,10 +390,11 @@ export async function 领取按线拦(db: 库, me: 谁, org: 组织 | null, ids:
 
 /**
  * 系统管理员给判不出的行设线（E-500：判不出的谁都领不了，设线后才进对应线）。写在专用列 poolLine（客户 + 名下项目，不碰线索流转用的 flowLine），判线链条最后一格认它。
- * 只给系统管理员；只认内贸 / 外贸；只给判不出的行设：地址或负责人已经判出线的行，poolLine 在链条最后一格不会生效，不能报成功，整批拒并点名（E-494 r2，管理员改线兜错判另做）。
- * 写操作日志（AuditLog，action = pool-line）：谁、何时、哪几行、原线 → 新线，每行一条。
+ * 只给系统管理员；只认内贸 / 外贸。默认只给判不出的行设（整批里有判得出的就整批拒并点名）；选项.改线 = true 是「改线」（E-494 r3）：判得出的行也能改，
+ * poolLine 在判线链条最前面认，改完两线的公海列表、计数、领取权限随缓存一起换（忘掉公海线缓存）；整批里有已经是这条线的行也整批拒。
+ * 写操作日志（AuditLog，action = pool-line）：谁、何时、哪几行、原线 → 新线、依据哪条报错（公海线判错报错，没人报就不写），每行一条。
  */
-export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }, 线值: unknown): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
+export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] }, 线值: unknown, 选项: { 改线?: boolean } = {}): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
   if (!org || !是系统管理员(me, org)) return { ok: false, error: "只有系统管理员能给公海客户 / 项目设业务线" };
   if (!是业务线(线值)) return { ok: false, error: "业务线只能选内贸或外贸" };
   const 客户ids = [...new Set(ids.客户 ?? [])];
@@ -407,7 +411,10 @@ export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: 
     const [客户表, 项目表] = await Promise.all([客户在.length ? 公海客户线们(tx, 客户在) : new Map<string, 公海线>(), 项目在.length ? 公海项目线们(tx, 项目在) : new Map<string, 公海线>()]);
     const 判得出客户 = 客户在.filter((id) => 客户表.get(id) !== undefined && 客户表.get(id) !== 未定线);
     const 判得出项目 = 项目在.filter((id) => 项目表.get(id) !== undefined && 项目表.get(id) !== 未定线);
-    if (判得出客户.length + 判得出项目.length) {
+    if (选项.改线) {
+      const 已 = [...客户在.filter((id) => 客户表.get(id) === 线值), ...项目在.filter((id) => 项目表.get(id) === 线值)];
+      if (已.length) { 拒.话 = `有 ${已.length} 个客户 / 项目已经是${线值}线，没有改；先刷新看看`; return; }
+    } else if (判得出客户.length + 判得出项目.length) {
       const 名 = [
         ...(await tx.customer.findMany({ where: { id: { in: 判得出客户.slice(0, 5) } }, select: { ...显名列 } })).map((c) => `「${客户显名(c)}」`),
         ...(await tx.project.findMany({ where: { id: { in: 判得出项目.slice(0, 5) } }, select: { name: true } })).map((p) => `项目「${p.name}」`),
@@ -418,7 +425,12 @@ export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: 
     }
     const 现在 = new Date();
     const 日志: Prisma.AuditLogCreateManyInput[] = [];
-    const 记 = (entity: string, entityId: string, 名: string) => 日志.push({ at: 现在, userId: me.id, userName: 操作人?.name ?? "", action: "pool-line", entity, entityId, summary: `设公海业务线：${entity === "Customer" ? "" : "项目"}「${名}」${未定线} → ${线值}`, detail: JSON.stringify({ from: 未定线, to: 线值 }) });
+    const 报错们 = await 公海线待处理报错(tx, { 客户: 客户在, 项目: 项目在 });
+    const 记 = (entity: string, entityId: string, 名: string) => {
+      const 原 = (entity === "Customer" ? 客户表.get(entityId) : 项目表.get(entityId)) ?? 未定线;
+      const 报 = 报错们.get(entityId);
+      日志.push({ at: 现在, userId: me.id, userName: 操作人?.name ?? "", action: "pool-line", entity, entityId, summary: `${选项.改线 ? "改" : "设"}公海业务线：${entity === "Customer" ? "" : "项目"}「${名}」${原} → ${线值}${报 ? `（依据 ${报.by} 的报错：${报.reason}）` : ""}`, detail: JSON.stringify({ from: 原, to: 线值, report: 报 ?? null }) });
+    };
     for (const 批 of 分批(客户在)) {
       客户数 += (await tx.customer.updateMany({ where: { id: { in: 批 } }, data: { poolLine: 线值 } })).count;
       项目数 += (await tx.project.updateMany({ where: { customerId: { in: 批 }, deletedAt: null }, data: { poolLine: 线值 } })).count;
@@ -433,4 +445,67 @@ export async function 设公海线(me: 谁, org: 组织 | null, ids: { 客户?: 
   if (拒.话) return { ok: false, error: 拒.话 };
   忘掉公海线缓存();
   return { ok: true, 客户: 客户数, 项目: 项目数 };
+}
+
+/** 一行上还没处理的「线判错了」报错（最近一条报错之后没有人改过线）：行 id → 谁、理由、报错日志 id */
+export type 线报错 = { id: string; by: string; reason: string; at: Date };
+export async function 公海线待处理报错(db: 库, ids: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<Map<string, 线报错>> {
+  const 全 = [...new Set([...(ids.客户 ?? []), ...(ids.项目 ?? [])])];
+  const 出 = new Map<string, 线报错>();
+  for (const 批 of 分批(全)) {
+    const 日志们 = await db.auditLog.findMany({ where: { entityId: { in: 批 }, action: { in: ["pool-line-report", "pool-line"] } }, orderBy: { at: "asc" }, select: { id: true, at: true, action: true, entityId: true, userName: true, detail: true } });
+    for (const l of 日志们) {
+      if (!l.entityId) continue;
+      if (l.action === "pool-line") { 出.delete(l.entityId); continue; }
+      let reason = "";
+      try { reason = String((JSON.parse(l.detail ?? "{}") as { reason?: unknown }).reason ?? ""); } catch { /* 没写成 JSON 的当没理由 */ }
+      出.set(l.entityId, { id: l.id, by: l.userName, reason, at: l.at });
+    }
+  }
+  return 出;
+}
+
+/**
+ * 公海行上的「线判错了」（E-505：销售能报错）：任何有公海权限的非系统管理员，对公海里的客户 / 项目写一句理由；
+ * 记一条操作日志（action = pool-line-report，系统管理员改线时按它写「依据」），并通知所有系统管理员（站内铃铛 + 飞书，notify 一并推）。
+ * 不动任何线：改线只有系统管理员（设公海线 选项.改线）。同一人、同一行、同一句理由只通知一次（通知去重键）。
+ */
+export async function 报公海线判错(me: 谁, org: 组织 | null, 行: { 客户?: string; 项目?: string }, 理由值: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!企业版() || !org) return { ok: false, error: "仅企业版" };
+  const 范 = 公海看领范围(me, org);
+  if (范.放行) return { ok: false, error: "公海没有按业务线分，没有线可报" };
+  if (范.无权) return { ok: false, error: 没设线看公海话 };
+  if (是系统管理员(me, org)) return { ok: false, error: "你是系统管理员，直接在这一行上改线就行" };
+  const 理由 = typeof 理由值 === "string" ? 理由值.trim() : "";
+  if (!理由) return { ok: false, error: "请写一句理由，系统管理员才知道哪里判错了" };
+  if (理由.length > 报错理由最长) return { ok: false, error: `理由最多 ${报错理由最长} 个字` };
+  const 客户id = 行.客户 && !行.项目 ? String(行.客户) : null;
+  const 项目id = 行.项目 ? String(行.项目) : null;
+  if (!客户id && !项目id) return { ok: false, error: "没指明是哪一行" };
+  let 名 = "", 线: 公海线 = 未定线;
+  if (项目id) {
+    const p = await prisma.project.findFirst({ where: { id: 项目id, deletedAt: null, pooledAt: { not: null } }, select: { id: true, name: true } });
+    if (!p) return { ok: false, error: "这个项目已经不在公海了，刷新看看" };
+    名 = `项目「${p.name}」`;
+    线 = (await 公海项目线们(prisma, [p.id])).get(p.id) ?? 未定线;
+  } else if (客户id) {
+    const c = await prisma.customer.findFirst({ where: { id: 客户id, deletedAt: null, pool: { isNot: null } }, select: { ...显名列 } });
+    if (!c) return { ok: false, error: "这位客户已经不在公海了，刷新看看" };
+    名 = `「${客户显名(c)}」`;
+    线 = (await 公海客户线们(prisma, [客户id])).get(客户id) ?? 未定线;
+  }
+  const entity = 项目id ? "Project" : "Customer";
+  const entityId = (项目id ?? 客户id)!;
+  const 报人 = (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
+  const 现线话 = 线 === 未定线 ? "现在判不出内贸 / 外贸" : `现在判成${线}线`;
+  await prisma.auditLog.create({ data: { at: new Date(), userId: me.id, userName: 报人, action: "pool-line-report", entity, entityId, summary: `公海业务线判错报错：${名}${现线话}；理由：${理由}`, detail: JSON.stringify({ line: 线, reason: 理由 }) } });
+  const { notify } = await import("./notify");
+  const { 系统管理员们 } = await import("./tri-state-people");
+  const { createHash } = await import("node:crypto");
+  await notify(系统管理员们(org), {
+    kind: "公海线报错", title: `${报人} 报了一条公海业务线判错：${名}`, body: `${现线话}。理由：${理由}\n请在这一行上点「改业务线」处理。`,
+    link: 项目id ? `/projects/${项目id}` : `/customers/${客户id}`,
+    key: `pool-line-report:${entityId}:${me.id}:${createHash("sha1").update(理由).digest("hex").slice(0, 8)}`,
+  });
+  return { ok: true };
 }

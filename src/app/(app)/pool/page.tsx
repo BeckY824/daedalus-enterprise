@@ -13,7 +13,7 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 持有上限of } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
-import { 公海判不出的, 公海看领范围 } from "@/lib/enterprise/pool-line";
+import { 公海判不出的, 公海看领范围, 公海线待处理报错 } from "@/lib/enterprise/pool-line";
 import PoolView from "./PoolView";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
@@ -73,6 +73,10 @@ export default async function PoolPage({
   const 行ids = (是: (r: (typeof 平)[number]) => boolean) => [...平.filter(是), ...d.行.filter((r) => r.子?.every(是))].map((r) => r.id);
   const 别线ids = 行ids(行按(别客户, 别项目));
   const 未定ids = 行ids(行按(未.客户, 未.项目));
+  const 能报错 = !范.放行 && !范.无权 && !!范.限;
+  // 系统管理员：还没处理的「线判错了」报错（行 id → 谁：理由），行菜单上提示
+  const 报错表 = 能设线 ? await 公海线待处理报错(prisma, 全行们) : new Map<string, { by: string; reason: string }>();
+  const 报错们 = Object.fromEntries(平.flatMap((r) => { const 报 = 报错表.get(r.种 === "客户" ? r.customerId : (r.projectId ?? "")); return 报 ? [[r.id, `${报.by}：${报.reason}`] as const] : []; }));
   // 持有上限开着（且我不是不限）才在页头写「我手上 N / 上限 M」，领取按钮到上限时灰着写原因（交互规则 A、C）
   const 上限 = 持有上限of(规则, me.id);
   // 分配选人框（P-界面-43）：每位候选按部门分组、写当前持有 / 上限，满了置灰。持有同 持有数 的口径；上限没开 / 不限的不写（只读查询）
@@ -100,6 +104,8 @@ export default async function PoolPage({
       别线ids={别线ids}
       未定ids={未定ids}
       能设线={能设线}
+      能报错={能报错}
+      报错们={报错们}
       users={users}
       候选信息={候选信息}
       无效原因选项={无效原因选项}

@@ -39,6 +39,7 @@ import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib
 import { 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import PoolLineReport from "@/components/PoolLineReport";
 import { 领取, 分配公海, 撤销公海, 设公海业务线, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
@@ -83,6 +84,10 @@ type Props = {
   未定ids?: string[];
   /** 系统管理员：能给判不出的行设业务线（调 设公海业务线） */
   能设线?: boolean;
+  /** 非系统管理员、有公海权限：行「⋯」里能点「线判错了」报错（E-494 r3 E-505） */
+  能报错?: boolean;
+  /** 系统管理员：有人报了线判错、还没处理的行 id → 一句话（谁：理由） */
+  报错们?: Record<string, string>;
   /** 分配给谁（能分配时才有） */
   users: 可选成员[];
   /** 选人框用（P-界面-43）：每位候选的部门（空 = 没分部门）、当前持有 / 上限（上限没开或不限 = null） */
@@ -159,7 +164,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 未定ids = [], 能设线 = false, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 未定ids = [], 能设线 = false, 能报错 = false, 报错们 = {}, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
   const 别线 = new Set(别线ids);
   const 未定 = new Set(未定ids);
   /** 别线的、判不出的：不摆领取（服务端另拦）；系统管理员没有别线，判不出的行摆「设线」 */
@@ -579,17 +584,24 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       set设线中(null);
     }
   }
-  const 设线菜单 = (r: 公海行): NonNullable<MenuProps["items"]> => [
-    { key: "设内贸", label: "设为内贸线", onClick: () => void 设线(r, "内贸") },
-    { key: "设外贸", label: "设为外贸线", onClick: () => void 设线(r, "外贸") },
-  ];
+  const 设线菜单 = (r: 公海行): NonNullable<MenuProps["items"]> => {
+    const 动 = 未定.has(r.id) ? "设为" : "改为";
+    const 报 = 报错们[r.id];
+    return [
+      { key: "设内贸", label: `${动}内贸线${报 ? "（有人报错）" : ""}`, title: 报, onClick: () => void 设线(r, "内贸") },
+      { key: "设外贸", label: `${动}外贸线${报 ? "（有人报错）" : ""}`, title: 报, onClick: () => void 设线(r, "外贸") },
+    ];
+  };
+  /** 销售点「线判错了」的那一行（弹框写理由） */
+  const [报错行, set报错行] = useState<公海行 | null>(null);
 
   /** 行末「⋯」：分配给同事（老板、主管）、标成无效客户。都没有就不放。恢复不进菜单，行上直接放（P-界面-44） */
   function 更多(r: 公海行): MenuProps["items"] {
     const 无效 = r.类 === "无效";
     const items: NonNullable<MenuProps["items"]> = [];
+    if (能报错 && !无效) items.push({ key: "线判错", label: "线判错了", onClick: () => set报错行(r) });
     if (别线.has(r.id)) return items;
-    if (能设线 && 未定.has(r.id)) items.push(...设线菜单(r));
+    if (能设线 && (未定.has(r.id) || !无效)) items.push(...设线菜单(r));
     // P-界面-43：写全「分配给同事」，人多走选人框（不再是二级菜单点人就分）
     if (能分配 && !无效 && 分给谁.length) items.push({ key: "分配", label: "分配给同事", onClick: () => set选人({ 们: [r], 批: false }) });
     if (r.种 === "客户" && !无效 && 能标无效) {
@@ -968,6 +980,13 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
         extra={持有 ? <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span> : undefined}
       />
+      {能报错 && 报错行 && (
+        <PoolLineReport
+          目标={报错行.种 === "项目" && 报错行.projectId ? { 项目: 报错行.projectId } : { 客户: 报错行.customerId }}
+          受控={{ 开: true, 关: () => set报错行(null) }}
+          说={(话, 错) => { if (错) set行错((x) => ({ ...x, [报错行.id]: 话 })); else { 清行错(报错行.id); set报错行(null); } }}
+        />
+      )}
       <DataList<公海行>
         页="pool"
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
