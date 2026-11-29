@@ -253,7 +253,7 @@ describe("取建议、确认落库（真库）", () => {
       expect(r.撤销).toBeUndefined();
       expect(r.推进).toContain("整次不能撤");
       expect(r.推进).toContain("画像项可在项目画像里逐项直接改");
-      expect(r.推进).toContain("请在项目看板把这张卡往前一列拖");
+      expect(r.推进).toContain("请在项目看板（先切到看板）把这张卡往前一列拖");
       expect(r.推进).not.toContain("更多");
     });
 
@@ -560,7 +560,7 @@ describe("取建议、确认落库（真库）", () => {
         if (!r.ok) throw new Error("确认没成");
         const 留 = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).detail!);
         const 假 = { kind: "project_profile", customerId: "", projectId: 项目id, 号: 留.画像.号 };
-        expect(await 撤回画像卡(我(), 假 as never)).toEqual({ ok: false, error: "这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；节点要退回，请在项目看板把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）" });
+        expect(await 撤回画像卡(我(), 假 as never)).toEqual({ ok: false, error: "这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）" });
         // 项目已转给别人：下一步改成找现在的负责人
         await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
         expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false, error: expect.stringContaining("画像项请找 d2-bing 在项目画像里逐项直接改") });
@@ -587,7 +587,7 @@ describe("取建议、确认落库（真库）", () => {
         };
         const 改角色 = (bizRole: string) => prisma.entMember.update({ where: { userId: 乙.id }, data: { bizRole } });
         const 带推进 = async () => { mocks.推到 = ["下一节点"]; const r = await 确认([条({})]); if (!r.ok) throw new Error("确认没成"); };
-        const 退节点 = "节点要退回，请在项目看板把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
+        const 退节点 = "节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）";
 
         it("1 节点退回入口：不再指向节点卡「更多」，写项目看板往前一列拖；取撤销态里的推进话同一句", async () => {
           await 带推进();
@@ -599,14 +599,15 @@ describe("取建议、确认落库（真库）", () => {
         it("2 ② 带推进 + 公海：能领 / 自己放的 / 角色不能领，各写各的", async () => {
           await 带推进();
           const 审 = await 审号();
-          const 后 = "节点要退回，领取后由项目负责人或系统管理员在项目看板把这张卡往前一列拖（只能在同一大阶段内往前退，跨阶段不能退）";
+          const 后 = "节点要退回，领取后由项目负责人或系统管理员在项目看板（先切到看板）把这张卡往前一列拖（只能在同一大阶段内往前退，跨阶段不能退）";
+          const 后能领 = 后.replace("领取后由项目负责人或系统管理员", "领取后你就能");
           await 放公海(false);
-          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，领回后可在项目画像里逐项直接改画像项；${后}`);
+          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，领取（或分配）后可在项目画像里逐项直接改画像项；${后能领}`);
           await 放公海(true);
-          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你放回的项目自己领不回，请找销售管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
+          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你放回的项目自己领不回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
           await prisma.projectNodeLog.deleteMany({ where: { kind: "pool-release" } });
           await 改角色("marketing_mgr");
-          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你的角色不能领取，请找销售管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
+          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你的角色不能领取，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
           // 接口失败文案同一口径
           const 假 = { kind: "project_profile", customerId: "", projectId: 项目id, 号: JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).detail!).画像.号 };
           expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false, error: expect.stringContaining("你的角色不能领取") });
@@ -618,20 +619,20 @@ describe("取建议、确认落库（真库）", () => {
           const 审 = await 审号();
           const 句 = async () => (await 取撤销态(我(), 审))!.指引.改过.budgetLevel;
           await 放公海(false);
-          expect(await 句()).toBe("现在是「预算不足」。项目在公海，领回后可在项目画像里直接改这一项");
+          expect(await 句()).toBe("现在是「预算不足」。项目在公海，领取（或分配）后可在项目画像里直接改这一项");
           await 放公海(true);
           // 默认原负责人回避：看不到这个公海项目，不发现值
           const 回避 = (await 取撤销态(我(), 审))!;
-          expect(回避.指引.改过.budgetLevel).toBe("写入后又被改过；项目已在公海，请找销售管理或系统管理员领取（分配）后在项目画像里改");
+          expect(回避.指引.改过.budgetLevel).toBe("写入后又被改过；项目已在公海，请找销售管理、条线总管理或系统管理员领取（分配）后在项目画像里改");
           expect(回避.指引.可看).toBe(false);
           const { 公海规则 } = await import("@/lib/enterprise/pool-rules");
           const 原 = 公海规则.原负责人看得到公海项目;
           (公海规则 as { 原负责人看得到公海项目: boolean }).原负责人看得到公海项目 = true;
           try {
-            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你放回的项目自己领不回，请找销售管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
+            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你放回的项目自己领不回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
             await prisma.projectNodeLog.deleteMany({ where: { kind: "pool-release" } });
             await 改角色("marketing_mgr");
-            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你的角色不能领取，请找销售管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
+            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你的角色不能领取，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
           } finally { (公海规则 as { 原负责人看得到公海项目: boolean }).原负责人看得到公海项目 = 原; }
         });
 
