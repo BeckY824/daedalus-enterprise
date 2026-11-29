@@ -130,6 +130,18 @@ function 拆号码段(m: string): string[] {
   return 段;
 }
 
+/** 「公开联系方式」格里认电话串：前面是金额 / 数量词（资本、营收、USD…）或后面跟金额 / 数量单位（元、万、USD…）的数字不收 */
+function 格内号码串(值: string): string[] {
+  const 出: string[] = [];
+  for (const m of 值.matchAll(/\+?\d[\d\s().-]{5,}\d/g)) {
+    const 前 = 值.slice(Math.max(0, (m.index ?? 0) - 12), m.index);
+    const 后 = 值.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 6);
+    if (/(?:资本|营收|营业额|销售额|金额|价格?|收入|利润|USD|EUR|RMB|CNY|US\$|[$€¥￥])\s*[:：]?\s*$/i.test(前) || /^\s*(?:元|万|亿|美元|欧元|人民币|USD|EUR|RMB|CNY|%|件|个|台|pcs|units?)/i.test(后)) continue;
+    出.push(m[0]);
+  }
+  return 出;
+}
+
 /** 已知号码表：这次背调里从输入的号、候选依据、搜索 / 读页的标签和结果里认出的号码（纯数字），存档前全文不论上下文都换尾号 */
 export function 已知号码(s: 背调状态): string[] {
   const 文: string[] = [];
@@ -137,7 +149,7 @@ export function 已知号码(s: 背调状态): string[] {
   for (const t of 工具们) 文.push(t.label, t.result ?? "", ...(t.sources ?? []).map((x) => x.title));
   for (const c of s.人?.候选 ?? []) 文.push(c.依据, c.来源?.title ?? "");
   // 各格的值也进表：8 位连写号码只出现在「公开联系方式」格时，搜索 / 读页原文里没有也要遮；该格里的每串数字当电话上下文收
-  for (const [k, v] of Object.entries(s.fields ?? {})) if (typeof v?.value === "string" && v.value) 文.push(v.value, ...(k === "contact" ? (v.value.match(/\+?\d[\d\s().-]{5,}\d/g) ?? []).flatMap(拆号码段).map((m) => `电话 ${m}`) : []));
+  for (const [k, v] of Object.entries(s.fields ?? {})) if (typeof v?.value === "string" && v.value) 文.push(v.value, ...(k === "contact" ? 格内号码串(v.value).flatMap(拆号码段).map((m) => `电话 ${m}`) : []));
   for (const x of [...(s.人?.出现?.号码 ?? []), ...(s.人?.出现?.名字 ?? [])]) 文.push(x.title);
   return 收号码(文, s.人 ? [s.人.号.号, s.人.号.本国, s.人.号.本体] : []);
 }
