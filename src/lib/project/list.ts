@@ -453,11 +453,29 @@ function 列条件(组们: readonly 落列组[], 列: string, 落: (r: 落列组
   for (const g of 组们) if (落(g) === 列) 三.set(JSON.stringify([g.phase, g.node, g.result]), { phase: g.phase, node: g.node, result: g.result });
   if (!三.size) return null;
   const 基: Prisma.ProjectWhereInput = { OR: [...三.values()].map((g) => ({ phase: g.phase, node: g.node, result: g.result })) };
-  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的
+  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的。
+  // id 名单一长（> 大名单线）就不进 SQL：notIn 超变量上限 P2029、in 带排序分页时引擎直接 panic（11-29，导入后拆走过千现实）。
+  // 这时条件只留「同几组」，名单挂在条件对象上（大名单），由 列里一段 取回这一列的 id 后在内存里按名单滤、再切页
   const 细 = 拆出的流失of(列);
-  if (分 && 细) return { AND: [基, { id: { in: 分[细] } }] };
+  if (分 && 细) return 带名单(基, { 包含: 分[细] });
   const 拆走 = 分 && 列 === "线索流失" ? [...分.项目合并, ...分.重复线索] : [];
-  return 拆走.length ? { AND: [基, { id: { notIn: 拆走 } }] } : 基;
+  return 拆走.length ? 带名单(基, { 排除: 拆走 }) : 基;
+}
+
+/** 名单不长（≤ 这个数）照旧写进 SQL；其中一句 where 里还有别的变量，留足余量 */
+const 大名单线 = 300;
+type 大名单 = { 包含?: ReadonlySet<string>; 排除?: ReadonlySet<string> };
+/** 条件对象 → 它要在内存里滤的名单（只有名单长的才登记） */
+const 大名单们 = new WeakMap<object, 大名单>();
+const 是大名单 = (条: object) => 大名单们.has(条);
+function 带名单(基: Prisma.ProjectWhereInput, 名: { 包含?: string[]; 排除?: string[] }): Prisma.ProjectWhereInput {
+  const 长 = (名.包含 ?? 名.排除 ?? []).length > 大名单线;
+  if (长) {
+    const 条: Prisma.ProjectWhereInput = { ...基 };
+    大名单们.set(条, 名.包含 ? { 包含: new Set(名.包含) } : { 排除: new Set(名.排除) });
+    return 条;
+  }
+  return { AND: [基, { id: 名.包含 ? { in: 名.包含 } : { notIn: 名.排除 } }] };
 }
 
 type 落列组 = { phase: string; node: string; result: string | null; 细分?: 拆出的流失 };
@@ -563,6 +581,18 @@ async function 按负责人取ids(w: Prisma.ProjectWhereInput, 序: readonly str
 /** 一列里按 排 的第 偏移+1 起 条数 个项目的 id（只取 id，卡片再一次 include）；按负责人排给这一列每位负责人几个 */
 async function 列里一段(where: Prisma.ProjectWhereInput, 条: Prisma.ProjectWhereInput, 排: 项目排序, 偏移: number, 条数: number, 人?: { 序: string[]; 数: Map<string, number> }): Promise<string[]> {
   const w: Prisma.ProjectWhereInput = { AND: [where, 条] };
+  const 名 = 大名单们.get(条);
+  if (名) {
+    // 名单长：这一列按序只取 id（和 ownerId），在内存里滤、按负责人排时按名字拼音重排，再切页。列条数、顺序、偏移同走 SQL 那条路
+    const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
+    let 行 = await prisma.project.findMany({ where: w, orderBy: 排序of(按负责人 ? "" : 排), select: { id: true, ownerId: true } });
+    行 = 行.filter((r) => (名.包含 ? 名.包含.has(r.id) : !名.排除!.has(r.id)));
+    if (按负责人) {
+      const 位 = new Map((await 负责人顺序([...new Set(行.map((r) => r.ownerId))], 排 === "owner-desc")).map((id, i) => [id, i]));
+      行 = 行.map((r, i) => ({ r, i })).sort((a, b) => 位.get(a.r.ownerId)! - 位.get(b.r.ownerId)! || a.i - b.i).map((x) => x.r);
+    }
+    return 行.slice(偏移, 偏移 + 条数).map((r) => r.id);
+  }
   if (!人) return (await prisma.project.findMany({ where: w, orderBy: 排序of(排), skip: 偏移, take: 条数, select: { id: true } })).map((r) => r.id);
   return 按负责人取ids(w, 人.序, 人.数, 偏移, 条数);
 }
@@ -609,7 +639,7 @@ export async function 读看板一列(me: Parameters<typeof 公海超时收回>[
     const 条 = 列条件(组, 列, 落, 分);
     总 = 组.filter((g) => 落(g) === 列).reduce((n, g) => n + g.数, 0);
     if (!条 || 偏移 >= 总) ids = [];
-    else if (按负责人) {
+    else if (按负责人 && !是大名单(条)) {
       const 按人 = await prisma.project.groupBy({ by: ["ownerId"], where: { AND: [c.where, 条] }, _count: { _all: true } });
       const 数 = new Map(按人.map((g) => [g.ownerId, g._count._all]));
       ids = await 列里一段(c.where, 条, 排, 偏移, 条数, { 序: await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数 });
@@ -854,8 +884,10 @@ export async function 读项目列表(
       ({ 组们: 看板合计, 分 } = await 拆流失组(where, 看板合计, 落, 列键们));
       const 列数 = new Map(列键们.map((k) => [k, 0]));
       for (const g of 看板合计) { const k = 落(g); if (列数.has(k)) 列数.set(k, 列数.get(k)! + g.数); }
-      const 大列 = 列键们.filter((k) => 列数.get(k)! > 每列条数);
-      const 小条们 = 列键们.filter((k) => 列数.get(k)! > 0 && 列数.get(k)! <= 每列条数).flatMap((k) => { const 条 = 列条件(看板合计, k, 落, 分); return 条 ? [条] : []; });
+      // 名单长的列（拆走 / 拆出的 id 过几百）整列走「大列」那一句：id 名单不进 SQL，列里一段 在内存里滤，不管这一列几张
+      const 大名单列 = new Set(列键们.filter((k) => { const 条 = 列条件(看板合计, k, 落, 分); return !!条 && 是大名单(条); }));
+      const 大列 = 列键们.filter((k) => 列数.get(k)! > 每列条数 || (列数.get(k)! > 0 && 大名单列.has(k)));
+      const 小条们 = 列键们.filter((k) => 列数.get(k)! > 0 && 列数.get(k)! <= 每列条数 && !大名单列.has(k)).flatMap((k) => { const 条 = 列条件(看板合计, k, 落, 分); return 条 ? [条] : []; });
       const 大ids = await Promise.all(大列.map((k) => 列里一段(where, 列条件(看板合计, k, 落, 分)!, "", 0, 每列条数)));
       // 小列整列、大列那几个 id、列表页那几行：一句带 include 取回（外面再套一层列表条件），最近留痕再一句
       const 按id = [...大ids.flat(), ...列表ids];

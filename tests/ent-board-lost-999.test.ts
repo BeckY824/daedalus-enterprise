@@ -81,14 +81,12 @@ describe("线索流失拆走超过 999 个", () => {
   });
 
   it("「再看」按负责人排：同样滤掉拆走的，条数对", async () => {
+    // 拼音序：管理员（guan）在乙（yi）前；同一位照默认序（最近改过在前：丙 > 甲）
     const 全 = await 作为(() => 读看板一列(管, { sort: "owner-asc" }, "线索流失", 0, 20));
-    expect(全?.总).toBe(3);
-    expect(全!.行).toHaveLength(3);
-    expect(new Set(名们(全!.行))).toEqual(new Set(其他名));
+    expect([全?.总, 名们(全!.行)]).toEqual([3, ["其他丙", "其他甲", "其他乙"]]);
     const 倒 = await 作为(() => 读看板一列(管, { sort: "owner-desc" }, "线索流失", 0, 20));
-    expect(名们(倒!.行).reverse()).toEqual(名们(全!.行).length ? 名们(倒!.行).reverse() : []);
-    expect(new Set(名们(倒!.行))).toEqual(new Set(其他名));
-    expect((await 作为(() => 读看板一列(管, { sort: "owner-asc" }, "线索流失", 2, 20)))!.行).toHaveLength(1);
+    expect(名们(倒!.行)).toEqual(["其他乙", "其他丙", "其他甲"]);
+    expect(名们((await 作为(() => 读看板一列(管, { sort: "owner-asc" }, "线索流失", 2, 20)))!.行)).toEqual(["其他乙"]);
   });
 
   it("项目合并那列（in 1100 个 id）：首屏 + 「再看」翻页不报错", async () => {

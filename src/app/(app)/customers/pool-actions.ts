@@ -154,6 +154,9 @@ export async function 退回原因选项(): Promise<string[]> {
 }
 
 const 有订单不能放提示 = (客户: string, 订单项目: string) => `${客户}名下有没结束的订单阶段项目${订单项目 ? `（${订单项目}）` : ""}，不能放回公海`;
+/** 放进公海一次最多几位（界面勾选 ≤100，留 5 倍余量；再多的 id 会把一句 where 绑过 SQLite 变量上限） */
+const 放进公海一次最多 = 500;
+
 const 交接中不能放提示 = (客户: string) => `这位${客户}正在转让交接中，先撤回交接再放回公海`;
 
 /**
@@ -169,6 +172,8 @@ export async function 放进公海(ids: string[], 原因?: unknown): Promise<公
   const me = await requireUser();
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
+  // 界面一次勾 ≤100，后面 phase notIn 等句子连 id 一起绑，超过变量上限（P2029）；多的分批放
+  if (ids.length > 放进公海一次最多) return { ok: false, error: `一次最多放回公海 ${放进公海一次最多} 位，请分批操作（这次选了 ${ids.length} 位）` };
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
   const 这些 = await prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
