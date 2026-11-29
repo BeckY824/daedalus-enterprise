@@ -1,10 +1,11 @@
 /**
- * 大文件行数只减不增 + 新文件 ≤600 行（短板清单 Z11）。
+ * 大文件行数只减不增 + 基线外所有文件 ≤600 行（短板清单 Z11）。
  *
  *   1. file-size-baseline.json 里的文件：行数不许超过基线值
- *   2. 不在基线里的 src 下 .ts/.tsx（跳过 generated）：不许超过 600 行
- * 拆小了之后可以把基线改小（棘轮，可选）：node scripts/gen-file-size-baseline.mjs
- * 降到 600 行以内的文件会自动从基线里消失。不要用脚本把基线调大；真要超就先拆。
+ *   2. 不在基线里的 src 下 .ts/.tsx（跳过 generated，老文件也算）：不许超过 600 行
+ *   3. 基线按文件名排序
+ * 拆小了之后可以收紧基线（可选）：node scripts/gen-file-size-baseline.mjs（只收紧，不会调大、不新增）
+ * 改名：node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径。真要超就先拆。
  * 不连库、不 import 业务代码。
  */
 import { describe, it, expect } from "vitest";
@@ -41,18 +42,23 @@ describe("文件行数守卫", () => {
     const 超 = Object.entries(基线表)
       .filter(([f, n]) => (现状[f] ?? 0) > n)
       .map(([f, n]) => `${f}: ${现状[f]} > 基线 ${n}`);
-    expect(超, "大文件变长了：先拆出去一部分再加").toEqual([]);
+    expect(超.join("\n"), "大文件变长了：先拆出去一部分再加，或在同文件删掉等量旧代码；不要改基线").toBe("");
   });
 
-  it("不在基线里的文件 ≤600 行", () => {
+  it("不在大文件名单里的文件 ≤600 行", () => {
     const 超 = Object.entries(现状)
       .filter(([f, n]) => n > 上限 && !(f in 基线表))
       .map(([f, n]) => `${f}: ${n} 行`);
-    expect(超, "新文件别超 600 行，拆成几个").toEqual([]);
+    expect(超.join("\n"), "这个文件不在大文件名单里，超过 600 行了：先拆出一部分；若是改名，跑 node scripts/gen-file-size-baseline.mjs --rename 旧 新").toBe("");
   });
 
   it("基线里的文件都还存在且仍超 600 行（拆小了就更新基线）", () => {
     const 过期 = Object.keys(基线表).filter((f) => !(f in 现状) || 现状[f] <= 上限);
-    expect(过期, "运行 node scripts/gen-file-size-baseline.mjs 更新基线").toEqual([]);
+    expect(过期.join("\n"), "拆小了或已删除：跑 node scripts/gen-file-size-baseline.mjs 收紧；若是改名，跑 node scripts/gen-file-size-baseline.mjs --rename 旧 新").toBe("");
+  });
+
+  it("基线按文件名排序", () => {
+    const 键 = Object.keys(基线表);
+    expect(键).toEqual([...键].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   });
 });
