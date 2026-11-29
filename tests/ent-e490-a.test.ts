@@ -179,6 +179,58 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } })).toBe(0);
   });
 
+  it("E-532 离职的销售建的线索转满：按销售处理，提醒他离职前的直属上级（销售管理）一条", async () => {
+    const 销管 = await 造人("sm2", "销管2");
+    await prisma.entMember.create({ data: { userId: 销管.id, bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 销管.id } });
+    忘掉企业版范围();
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
+    忘掉企业版范围();
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await 满通知(销管.id)).toHaveLength(1);
+    for (const 别人 of [市管, 别的市管, 老板]) expect(await 满通知(别人.id)).toHaveLength(0);
+  });
+
+  it("E-532 既是销售又是市场的人建的线索转满：按销售处理，提醒直属上级（不是市场管理也收）", async () => {
+    await prisma.entMember.update({ where: { userId: 丁.id }, data: { bizRole: "sales,channel_ops", managerId: 乙.id } });
+    忘掉企业版范围();
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await 满通知(乙.id)).toHaveLength(1);
+    expect(await 满通知(市管.id)).toHaveLength(0);
+  });
+
+  it("E-532 销售的直属上级是普通销售（没有管理角色）：照样收 1 条", async () => {
+    await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 乙.id } });
+    忘掉企业版范围();
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await 满通知(乙.id)).toHaveLength(1);
+  });
+
+  it("E-532 销售的直属上级已停用：只记日志不报错，谁都不提醒", async () => {
+    await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 乙.id } });
+    忘掉企业版范围();
+    const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
+    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
+    忘掉企业版范围();
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 已自动转次数(id)).toBe(3);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: 转满汇总前缀 } } })).toBe(0);
+  });
+
   it("同一位市场管理同一轮两条线索都满了：合成一条汇总（E-496），不逐条发", async () => {
     const a = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
     const b = await 建线索(乙, 市场成员, 京("2026-11-20 15:00"));
