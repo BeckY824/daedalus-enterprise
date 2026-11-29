@@ -463,11 +463,16 @@ function 列条件(组们: readonly 落列组[], 列: string, 落: (r: 落列组
 }
 
 /** 名单不长（≤ 这个数）照旧写进 SQL；其中一句 where 里还有别的变量，留足余量 */
-const 大名单线 = 300;
+let 大名单线 = 300;
+export function 测试用设大名单线(n: number) { 大名单线 = n; }
 type 大名单 = { 包含?: ReadonlySet<string>; 排除?: ReadonlySet<string> };
 /** 条件对象 → 它要在内存里滤的名单（只有名单长的才登记） */
 const 大名单们 = new WeakMap<object, 大名单>();
 const 是大名单 = (条: object) => 大名单们.has(条);
+/**
+ * 名单长的条件只许交给 列里一段，不许直接进 SQL，否则会悄悄放宽成没滤掉拆走的
+ * （长名单的条件对象只留「同几组」，名单挂在 大名单们 里，不当 where 用就等于没滤）
+ */
 function 带名单(基: Prisma.ProjectWhereInput, 名: { 包含?: string[]; 排除?: string[] }): Prisma.ProjectWhereInput {
   const 长 = (名.包含 ?? 名.排除 ?? []).length > 大名单线;
   if (长) {
@@ -585,7 +590,9 @@ async function 列里一段(where: Prisma.ProjectWhereInput, 条: Prisma.Project
   if (名) {
     // 名单长：这一列按序只取 id（和 ownerId），在内存里滤、按负责人排时按名字拼音重排，再切页。列条数、顺序、偏移同走 SQL 那条路
     const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
-    let 行 = await prisma.project.findMany({ where: w, orderBy: 排序of(按负责人 ? "" : 排), select: { id: true, ownerId: true } });
+    // 要排除名单、且不是按负责人排：名单最多占掉前面 排除.size 个位置，取 偏移 + 条数 + 排除.size 个够了（结果不变）；按负责人排、要包含名单的维持整列读
+    const 上限: number | undefined = !按负责人 && 名.排除 ? 偏移 + 条数 + 名.排除.size : undefined;
+    let 行 = await prisma.project.findMany({ where: w, orderBy: 排序of(按负责人 ? "" : 排), select: { id: true, ownerId: true }, take: 上限 });
     行 = 行.filter((r) => (名.包含 ? 名.包含.has(r.id) : !名.排除!.has(r.id)));
     if (按负责人) {
       const 位 = new Map((await 负责人顺序([...new Set(行.map((r) => r.ownerId))], 排 === "owner-desc")).map((id, i) => [id, i]));

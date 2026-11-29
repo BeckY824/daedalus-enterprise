@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读项目列表, 读看板一列 } from "@/lib/project/list";
+import { 读项目列表, 读看板一列, 测试用设大名单线 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 
@@ -28,13 +28,14 @@ let 乙id = "";
 let 客户id = "";
 const 作为 = <T,>(fn: () => Promise<T>) => { mocks.user = { ...mocks.user, id: 管.id, name: 管.name, role: 管.role }; 忘掉企业版范围(); return 以谁的身份(管.id, fn); };
 const T = new Date("2026-11-20T03:00:00.000Z");
-const 并数 = 1100;
-const 重数 = 100;
-const 其他名 = ["其他甲", "其他乙", "其他丙"];
+let 并数 = 1100;
+let 重数 = 100;
+let 其他数 = 3;
+let 其他名 = ["其他甲", "其他乙", "其他丙"];
 
 const 分批 = async <X,>(xs: X[], 写: (批: X[]) => Promise<unknown>) => { for (let i = 0; i < xs.length; i += 40) await 写(xs.slice(i, i + 40)); };
 
-beforeAll(async () => {
+async function 造数() {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -51,11 +52,12 @@ beforeAll(async () => {
   const 留下 = await prisma.project.create({ data: { ...基, name: "留下", ownerId: 管.id, result: null, closedAt: null, id: "keep0" } });
   const 并们 = Array.from({ length: 并数 }, (_, i) => ({ ...基, id: `m${String(i).padStart(5, "0")}`, name: `被并${i}`, ownerId: i % 2 ? 管.id : 乙id }));
   const 重们 = Array.from({ length: 重数 }, (_, i) => ({ ...基, id: `d${String(i).padStart(5, "0")}`, name: `重复${i}`, ownerId: 管.id }));
-  const 其们 = 其他名.map((n, i) => ({ ...基, id: `o${i}`, name: n, ownerId: i === 1 ? 乙id : 管.id, updatedAt: new Date(T.getTime() + i * 1000) }));
+  const 其们 = 其他名.map((n, i) => ({ ...基, id: `o${String(i).padStart(3, "0")}`, name: n, ownerId: i % 3 === 1 ? 乙id : 管.id, updatedAt: new Date(T.getTime() + i * 1000), expectedDealAt: i % 3 === 0 ? null : new Date(T.getTime() + ((i * 7) % 11) * 86400000) }));
   await 分批([...并们, ...重们, ...其们], (批) => prisma.project.createMany({ data: 批 }));
   await 分批(并们, (批) => prisma.entCustomerMerge.createMany({ data: 批.map((p) => ({ kind: "项目", fromId: p.id, intoId: 留下.id, status: "已合并", byUserId: 管.id, fromName: "被并", detail: "{}", at: T })) }));
   await 分批(重们, (批) => prisma.projectNodeLog.createMany({ data: 批.map((p) => ({ projectId: p.id, userId: 管.id, at: T, fromPhase: "线索", fromNode: "线索验证", toPhase: "线索", toNode: "线索验证", toResult: "线索流失", reason: "无效原因：重复线索" })) }));
-}, 120_000);
+}
+beforeAll(造数, 120_000);
 
 describe("线索流失拆走超过 999 个", () => {
   const 字典 = () => 字典of(true);
@@ -98,4 +100,40 @@ describe("线索流失拆走超过 999 个", () => {
     const 重 = await 作为(() => 读看板一列(管, {}, 流失细分列键.重复线索, 0, 100));
     expect([重?.总, 重!.行.length]).toEqual([重数, 100]);
   });
+});
+
+describe("对照：大名单线 300（库里 notIn）和 0（全走内存）结果全等", () => {
+  it("同一份造数（拆走 200、其他 30，都不超 999）：首屏三列、「再看」偏移 0/1/2、各种排序全等", async () => {
+    并数 = 150; 重数 = 50; 其他数 = 30;
+    其他名 = Array.from({ length: 其他数 }, (_, i) => `其他${String(i).padStart(2, "0")}`);
+    await 造数();
+    const 抓 = async () => {
+      const 出: unknown[] = [];
+      const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+      const 列们 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
+      出.push(列们.map((c) => [c.列, c.数, c.行.map((r) => r.name)]));
+      for (const 列 of ["线索流失", 流失细分列键.项目合并, 流失细分列键.重复线索]) {
+        for (const sort of ["", "owner-asc", "owner-desc", "deal-asc"]) {
+          for (const 偏移 of [0, 1, 2]) {
+            const r = await 作为(() => 读看板一列(管, { sort }, 列, 偏移, 5));
+            出.push([列, sort, 偏移, r?.总, r?.行.map((x) => x.name)]);
+          }
+        }
+      }
+      return 出;
+    };
+    try {
+      测试用设大名单线(300);
+      const 库里 = await 抓();
+      测试用设大名单线(0);
+      const 内存 = await 抓();
+      expect(内存).toEqual(库里);
+      // 不是空比：线索流失列真有 30 个、前 5 个有名字
+      const 流失 = 库里.find((x) => Array.isArray(x) && x[0] === "线索流失" && x[1] === "" && x[2] === 2) as unknown[];
+      expect(流失[3]).toBe(其他数);
+      expect((流失[4] as string[]).length).toBe(5);
+    } finally {
+      测试用设大名单线(300);
+    }
+  }, 120_000);
 });
