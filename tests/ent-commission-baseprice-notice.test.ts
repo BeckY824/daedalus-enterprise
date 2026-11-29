@@ -94,25 +94,60 @@ describe("提成卡：待补底价", () => {
 });
 
 describe("存量补发（脚本核心）", () => {
+  const S = new Date("2026-10-30T00:00:00+08:00");
+  const 记进订单 = (projectId: string, at: string, 补: Record<string, unknown> = {}) =>
+    raw.projectNodeLog.create({ data: { projectId, userId: 乙, at: new Date(at), fromPhase: "商机", fromNode: "方案报价", toPhase: "订单", toNode: "生产备货", kind: "node", ...补 } });
   it("--dry 只数不写；正式写按负责人在职、没底价、订单阶段，一项目一条；重跑 0 新记", async () => {
     const 要 = await 项目({ phase: "订单", node: "生产备货" });
     const 底价空行 = await 项目({ phase: "订单", node: "生产备货" });
     await raw.entCommission.create({ data: { projectId: 底价空行, basePrice: null } });
+    await 记进订单(底价空行, "2026-11-10T00:00:00Z");
     const 有底价 = await 项目({ phase: "订单", node: "生产备货" });
     await raw.entCommission.create({ data: { projectId: 有底价, basePrice: 9 } });
     await 项目({ phase: "商机" });
     const 停 = await 建人("off", { active: false });
     await 项目({ phase: "订单", node: "生产备货", ownerId: 停 });
-    const 干 = await raw.$transaction((tx) => 补发补底价提醒(tx, false));
-    expect(干).toEqual({ 符合: 2, 新记: 0 });
+    const 干 = await raw.$transaction((tx) => 补发补底价提醒(tx, false, S));
+    expect(干).toEqual({ 符合: 2, 新记: 0, 来源: { 节点记录: 1, 创建时间: 1 } });
     expect(await raw.entNotice.count()).toBe(0);
     const 行: string[] = [];
-    const 写 = await raw.$transaction((tx) => 补发补底价提醒(tx, true, (id, 新) => 行.push(`${id}:${新}`)));
-    expect(写).toEqual({ 符合: 2, 新记: 2 });
+    const 写 = await raw.$transaction((tx) => 补发补底价提醒(tx, true, S, (id, 新) => 行.push(`${id}:${新}`)));
+    expect(写).toMatchObject({ 符合: 2, 新记: 2 });
     expect(行.sort()).toEqual([`${要}:true`, `${底价空行}:true`].sort());
     expect(await 提醒们(要)).toHaveLength(1);
     expect(await 提醒们(有底价)).toHaveLength(0);
-    expect(await raw.$transaction((tx) => 补发补底价提醒(tx, true))).toEqual({ 符合: 2, 新记: 0 });
+    expect(await raw.$transaction((tx) => 补发补底价提醒(tx, true, S))).toMatchObject({ 符合: 2, 新记: 0 });
     expect(await raw.entNotice.count()).toBe(2);
+  });
+
+  it("--since 之前进订单的不选；多次进订单取最近一次；转让行不算；没记录的按创建时间", async () => {
+    const 早 = await 项目({ phase: "订单", node: "生产备货" });
+    await 记进订单(早, "2026-10-29T15:59:00Z"); // 北京 10-29 23:59
+    const 晚 = await 项目({ phase: "订单", node: "生产备货" });
+    await 记进订单(晚, "2026-10-29T16:00:00Z"); // 北京 10-30 00:00，含
+    const 再进 = await 项目({ phase: "订单", node: "生产备货" });
+    await 记进订单(再进, "2026-09-01T00:00:00Z");
+    await 记进订单(再进, "2026-11-20T00:00:00Z");
+    const 仅转让 = await 项目({ phase: "订单", node: "生产备货" });
+    await 记进订单(仅转让, "2026-09-01T00:00:00Z");
+    await 记进订单(仅转让, "2026-11-20T00:00:00Z", { kind: "transfer", fromPhase: "订单" });
+    const 老导入 = await 项目({ phase: "订单", node: "生产备货" });
+    await raw.project.update({ where: { id: 老导入 }, data: { createdAt: new Date("2026-08-01T00:00:00Z") } });
+    const 干 = await raw.$transaction((tx) => 补发补底价提醒(tx, false, S));
+    expect(干).toEqual({ 符合: 2, 新记: 0, 来源: { 节点记录: 2, 创建时间: 0 } });
+    const 行: string[] = [];
+    await raw.$transaction((tx) => 补发补底价提醒(tx, true, S, (id) => 行.push(id)));
+    expect(行.sort()).toEqual([晚, 再进].sort());
+    expect(await 提醒们(早)).toHaveLength(0);
+    expect(await 提醒们(仅转让)).toHaveLength(0);
+    expect(await 提醒们(老导入)).toHaveLength(0);
+  });
+
+  it("since 无效报错；脚本没给 --since 报错退出", async () => {
+    await expect(raw.$transaction((tx) => 补发补底价提醒(tx, false, new Date("x")))).rejects.toThrow("since");
+    const { spawnSync } = await import("node:child_process");
+    const r = spawnSync("npx", ["tsx", "scripts/ent-commission-baseprice-notice.ts", "--dry"], { env: { ...process.env, CRM_ENTERPRISE: "1" }, encoding: "utf8" });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain("--since");
   });
 });
