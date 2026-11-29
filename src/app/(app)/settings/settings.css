@@ -208,7 +208,8 @@
 }
 
 /* 改必填清单前试算、改回上一版（C-05 / C-02）：RevertTrial.tsx */
-.set-trial { margin: var(--s1, 4px) 0 var(--s2, 8px); color: var(--text-muted); overflow-wrap: anywhere; }
+.set-card-fit { min-width: 0; }
+.set-trial { min-width: 0; margin: var(--s1, 4px) 0 var(--s2, 8px); color: var(--text-muted); overflow-wrap: anywhere; }
 .set-trial-warn { color: var(--text); }
 .set-trial-hint { color: var(--text-muted); }
 .set-trial-gap { margin-bottom: var(--s2, 8px); }

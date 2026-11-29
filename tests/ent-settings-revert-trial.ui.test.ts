@@ -23,7 +23,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 试算样子 = { ok: true, 结果: { 总数: 3, 各节点: [{ 节点: "生产备货", 数: 3 }], 前几条: [
-  { id: "p1", 名: "甲项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p2", 名: "乙项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p3", 名: "丙项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }], 只算了: null } };
+  { id: "p1", 名: "甲项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p2", 名: "乙项目", 节点: "生产备货", 还差: ["备货状态（已备货）"] }, { id: "p3", 名: "丙项目超长名称".repeat(8), 节点: "生产备货", 还差: ["备货状态（已备货）"] }], 只算了: null } };
 
 for (const 宽 of [390, 1024, 1366]) {
   it(`${宽}px 必填试算：改了才摆、点开看名单、保存只调改组织规则；不横向溢出`, async () => {
@@ -49,6 +49,9 @@ for (const 宽 of [390, 1024, 1366]) {
       await 条.getByTestId("试算名单").getByText(/甲项目（生产备货，还差：备货状态（已备货））/).waitFor();
       expect(await 条.getByTestId("试算名单").locator("li").count()).toBe(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      // 展开长名单后外层卡片不被 li 的 nowrap 撑宽：省略号生效
+      expect(await 卡.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await 条.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await 卡.getByRole("button", { name: /^保\s*存$/ }).click();
       await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "改组织规则").map(([, a]) => a[0])).toEqual([{ 节点推进: { 必填: { 生产备货: ["已备货"] } } }]);
       expect(errors).toEqual([]);

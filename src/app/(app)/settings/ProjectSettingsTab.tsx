@@ -598,6 +598,7 @@ function AdvanceCard({
   return (
     <Card
       title="节点推进"
+      className="set-card-fit"
       data-set-find="必填"
       extra={
         <Space>
