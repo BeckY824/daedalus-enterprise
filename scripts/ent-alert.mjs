@@ -179,10 +179,10 @@ const 人数 = (rs) => new Set(rs.filter((x) => x.u).map((x) => x.u)).size;
 const 样例 = (rs) => [...rs].reverse().find((x) => x.digest)?.digest;
 const 时刻 = (t) => Date.parse(t);
 
-function 明细(rs, 行们) {
+function 明细(rs, 行们, 夜扫 = false) {
   const ts = rs.map((x) => 时刻(x.t));
   const 样 = 样例(rs);
-  return [...行们, `人数：${人数(rs)}　角色：${角色串(rs)}`, `首次：${双时区(Math.min(...ts))}`, `最近：${双时区(Math.max(...ts))}`, ...(样 ? [`编号样例：${样}`] : [])].join("\n");
+  return [...行们, 夜扫 ? `人数：${人数(rs)}　窗口内出错记录 ${rs.length} 条` : `人数：${人数(rs)}　角色：${角色串(rs)}`, `首次：${双时区(Math.min(...ts))}`, `最近：${双时区(Math.max(...ts))}`, ...(样 ? [`编号样例：${样}`] : [])].join("\n");
 }
 
 /**
@@ -250,7 +250,7 @@ export function 评规则(记录, 现在) {
       客户: false,
       近10: rs.length,
       近60: 记录.filter((y) => 夜扫出错(y) && y.route === 路由).length,
-      内容: 明细(rs, [`规则：夜扫任务连续失败 ${最大} 次（线 ${阈值.R5夜扫连败}）`, `任务：${路由.slice(3)}　错误：${x.name || "?"}${x.code ? ` / ${x.code}` : ""}`]),
+      内容: 明细(rs, [`规则：夜扫任务连续失败 ${最大} 次（线 ${阈值.R5夜扫连败}）`, `任务：${路由.slice(3)}　错误：${x.name || "?"}${x.code ? ` / ${x.code}` : ""}`], true),
     });
   }
   return 出;

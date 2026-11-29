@@ -632,6 +632,9 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     expect(发往(EVEN)).toHaveLength(0);
     expect(文本(发往(OURS)[0])).toContain("夜扫任务连续失败");
     expect(文本(发往(OURS)[0])).toContain("到期提醒");
+    expect(文本(发往(OURS)[0])).toContain("窗口内出错记录 1 条");
+    expect(文本(发往(OURS)[0])).not.toContain("角色：");
+    expect(文本(发往(OURS)[0])).toContain("夜扫任务连续失败 3 次（线 3）");
   });
 
   it("成功一次清零（n 从 1 重来）：同一项断断续续失败 3 次但 n 没到 3，不报", async () => {
