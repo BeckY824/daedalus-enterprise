@@ -20,7 +20,7 @@ import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
-import { 预约事务内留痕 } from "@/lib/project/profile";
+import { 带事务内留痕 } from "@/lib/project/profile";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -196,11 +196,14 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       const 推进 = 自动推进话of(结);
       // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
       const 号 = globalThis.crypto.randomUUID();
-      const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: Array.isArray(v) ? v : v ? [v] : [] }));
+      // 新值取写入后从库里读回的（字典规范化后和卡上勾的可能不是同一个字），撤回凭它核「现值仍是写进去的」
+      const 回行 = await prisma.project.findFirst({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
+      const 回读 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
+      const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? 回读[键 as keyof typeof 回读] : Array.isArray(v) ? v : v ? [v] : [] }));
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销, 画像项 } : {}), 留痕: { 画像: { 号, 项目: p.targetId, 写入 } },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销, 画像项 } : {}), 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
         ...(推进 ? { 推进: `${推进}（这次补画像不能从卡上撤销）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（这次补画像不能从卡上撤销）` } : {}),
       };
@@ -231,7 +234,7 @@ export type 撤回结果 = {
   没退: { 键: string; 名: string }[];
   /** 这次写入的每一项现在都回到了旧值（卡可以回到「等你确认」） */
   全退: boolean;
-} | { ok: false; error: string };
+} | { ok: false; error: string; /** 结构化原因：卡按它标这一项的去向 */ 原因?: "改过" | "已退" };
 
 const 画像项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
 
@@ -247,12 +250,16 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   if (留.userId !== me.id) return { ok: false, error: "只有确认写入的那位本人能撤销" };
   let 留项目 = "";
   let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
+  let 可撤: boolean | undefined;
   try {
-    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入 } } | null;
+    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean } } | null;
+    可撤 = d?.画像?.可撤;
     写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
     留项目 = String(d?.画像?.项目 ?? "");
   } catch { /* 读不出就当没有 */ }
   if (!写入.length) return { ok: false, error: "找不到那次写入的记录，没法撤销" };
+  // 写了自动推进的那次不给撤销（推不回去）：服务端兜底，老留痕没有这个字段的照原逻辑
+  if (可撤 === false) return { ok: false, error: "这次补画像带了自动推进，不能从卡上撤销" };
   if (留项目 !== projectId) return { ok: false, error: "这张卡的撤销凭据和项目对不上，没撤" };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
@@ -274,20 +281,26 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   const 能退 = 要退.filter(在新);
   const 改过 = 要退.filter((x) => !在新(x) && !在旧(x));
   if (逐项) {
-    if (改过.length) return { ok: false, error: "这一项写入后又改过，不能退" };
-    if (!能退.length) return { ok: false, error: "这一项已经退回去过了" };
+    if (改过.length) return { ok: false, error: "这一项写入后又改过，不能退", 原因: "改过" };
+    if (!能退.length) return { ok: false, error: "这一项已经退回去过了", 原因: "已退" };
   } else if (!能退.length) {
-    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}` : "已经撤过了" };
+    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}` : "已经撤过了", 原因: 改过.length ? "改过" : "已退" };
   }
   const patch: Record<string, string | string[] | null> = {};
   for (const { w, 项 } of 能退) patch[项!.键] = 项!.多选 ? w.旧 : w.旧[0] ?? null;
   const 退了 = 能退.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) }));
   const 没退 = 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) }));
-  const 退后全旧 = 全部.every((x) => 能退.includes(x) || 在旧(x));
-
-  // 留痕和改回去同一个事务（要么都有要么都没有）；预约只管这一次调用
+  // 留痕和改回去同一个事务（要么都有要么都没有）；留痕函数只管这一次调用（AsyncLocalStorage，并发的各带各的）
   const 现在 = new Date();
-  const 取消预约 = 预约事务内留痕(me.id, projectId, async (tx) => {
+  let 记了 = false;
+  let 退后全旧 = false;
+  const 期望: Record<string, string[]> = {};
+  for (const { w } of 能退) 期望[w.键] = w.新;
+  const 结 = await 带事务内留痕(async (tx) => {
+    // 全退按写完之后事务里重读的画像判（不用撤前快照：并发的另一项可能同时退了）
+    const 后行 = await tx.project.findUnique({ where: { id: projectId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
+    const 后 = 读现值((后行 ?? {}) as unknown as Record<string, unknown>);
+    退后全旧 = 全部.every(({ w }) => 同值(后[w.键 as keyof typeof 后], w.旧));
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: "ai_undo", entity: "Ai", entityId: "project_profile", at: 现在,
@@ -299,13 +312,10 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
         }),
       },
     });
-  });
-  let 结;
-  try {
-    结 = await 改项目画像Action(projectId, patch as never);
-  } finally {
-    取消预约();
-  }
-  if (!结.ok) return { ok: false, error: 话(结) };
+    记了 = true;
+  }, () => 改项目画像Action(projectId, patch as never), 期望);
+  if (!结.ok) return { ok: false, error: 话(结), ...("原因" in 结 && 结.原因 ? { 原因: 结.原因 as "改过" | "已退" } : {}) };
+  // 改项目画像 在「没有要改的」时不进事务（并发里另一边刚把它退了）：留痕没写，不说撤了
+  if (!记了) return { ok: false, error: "这几项已经不是写进去的值了，没撤", 原因: "已退" };
   return { ok: true, 项目名, 退了, 没退, 全退: 退后全旧 };
 }

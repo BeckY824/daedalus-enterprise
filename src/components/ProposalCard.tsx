@@ -421,7 +421,7 @@ export default function ProposalCard({
     }
     if (!r.ok) {
       // 补画像逐项退：这一项写入后被人改过，回执里这一项标成不能退，其余项照常能退
-      if (项们?.length === 1 && r.error.includes("又改过")) 记项态({ [项们[0]]: "改过" });
+      if (项们?.length === 1 && r.原因) 记项态({ [项们[0]]: r.原因 === "已退" ? "已退" : "改过" });
       set撤错(给人看的错(r.error, "没撤销成功，可以再点一次", "AI 卡"));
       return false;
     }

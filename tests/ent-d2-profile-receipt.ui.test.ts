@@ -100,13 +100,23 @@ it("逐项退 1 项：只带这一项的键；这一项标已退回，另一项�
 });
 
 it("这一项写入后又改过：标「不能退」、没有退回按钮；其余项不受影响", async () => {
-  const { page } = await 渲染并确认(390, "return {ok:false,error:'这一项写入后又改过，不能退'}");
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'这一项写入后又改过，不能退',原因:'改过'}");
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
     await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "写入后又改过，不能退" }).waitFor();
     expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button").count()).toBe(0);
     expect(await page.locator("[data-testid=prop-done-item-priceSense] button").count()).toBe(1);
     expect((await 不出卡(page)).页).toBe(true);
+  } finally { await page.close(); }
+});
+
+it("服务端说这一项已退过（原因=已退）：标已退回、收掉退回按钮，不靠文案", async () => {
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'这几项已经不是写进去的值了，没撤',原因:'已退'}");
+  try {
+    await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
+    await page.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "已退回" }).waitFor();
+    expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button").count()).toBe(0);
+    expect(await page.locator("[data-testid=prop-done-item-priceSense] button").count()).toBe(1);
   } finally { await page.close(); }
 });
 

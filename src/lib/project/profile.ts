@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
@@ -10,21 +11,22 @@ import { 节点推进生效 } from "./required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读产品需求, 存产品需求 } from "./profile-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 读现值, 同值 } from "./profile-suggest";
 
 type 谁 = { id: string; role: string };
 
 /**
- * 事务内留痕预约（补画像撤回，E-535）：撤回要把「谁撤的、撤了什么」和改回去的那次写入落在同一个事务里（要么都有、要么都没有）。
- * 撤回方在调 改项目画像Action 之前按（人, 项目）预约一个函数，改项目画像 在真写入的事务里取走并执行；不预约的调用不受影响。
- * 放在服务端模块内存里、不经 Action 参数：参数是浏览器能伪造的，伪造不了一条「撤销」留痕
+ * 事务内留痕（补画像撤回，E-535）：撤回要把「谁撤的、撤了什么」和改回去的那次写入落在同一个事务里（要么都有、要么都没有）。
+ * 撤回方用 带事务内留痕(写, fn) 把 fn（调 改项目画像Action）包起来，改项目画像 在真写入的事务里取走并执行；不包的调用不受影响。
+ * 走 AsyncLocalStorage（按调用链隔离）：同一个人同一个项目同时逐项退两项，各带各的留痕，不会串；
+ * 不经 Action 参数：参数是浏览器能伪造的，伪造不了一条「撤销」留痕
  */
 type 事务 = Prisma.TransactionClient;
-const 预约们 = new Map<string, (tx: 事务, 变了: 画像字段[]) => Promise<void>>();
-const 预约键 = (userId: string, projectId: string) => `${userId}\u0001${projectId}`;
-export function 预约事务内留痕(userId: string, projectId: string, 写: (tx: 事务, 变了: 画像字段[]) => Promise<void>): () => void {
-  const k = 预约键(userId, projectId);
-  预约们.set(k, 写);
-  return () => { if (预约们.get(k) === 写) 预约们.delete(k); };
+export type 事务内留痕写 = (tx: 事务, 变了: 画像字段[]) => Promise<void>;
+type 事务内留痕上下文 = { 写: 事务内留痕写; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>> };
+const 事务内留痕 = new AsyncLocalStorage<事务内留痕上下文>();
+export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>): Promise<T> {
+  return 事务内留痕.run({ 写, 期望 }, fn);
 }
 
 /** 画像各列的 select（按 项目画像项 生成，加项不用改这里） */
@@ -42,7 +44,7 @@ export type 画像字段 = 项目画像键;
  * 选项来自企业字典（设置 → 项目模式 里改）：新选的得是启用着的；已经存着、后来停用的那项不动它就留着（多选里也是），
  * 免得别人改了一项把停用的那项顺手抹掉。字典校验要读库，放在事务外（同 改项目 的 字段权限of）
  */
-export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[] } | { ok: false; error: string }> {
+export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[] } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
   const org = await 权限组织();
   if (!企业版()) return { ok: false, error: "此版本没有项目画像" };
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
@@ -87,9 +89,20 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, ownerId: true, pooledAt: true, customerId: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改" };
+    const 留 = 事务内留痕.getStore();
+    if (留?.期望) {
+      // 撤回：写前在事务里再核一遍「现值仍是写进去的值」，不一样就不写（外面的核对到这里之间可能被人改了）
+      const 现 = 读现值((await tx.project.findUnique({ where: { id }, select: 画像列 })) as unknown as Record<string, unknown>);
+      const 不符 = 变了.filter((k) => 留.期望![k] && !同值(现[k], 留.期望![k]!));
+      if (不符.length) {
+        // 现值已经是要改回去的值 = 并发的另一次刚退过了；否则是写入后被人又改过
+        const 目标 = (k: 画像字段): string[] => (k === "productNeeds" ? 读产品需求(新[k] ?? null) : 新[k] ? [新[k]!] : []);
+        const 已退 = 不符.every((k) => 同值(现[k], 目标(k)));
+        return { ok: false as const, error: 已退 ? "这一项已经退回去过了" : "这一项写入后又改过，不能退", 原因: 已退 ? ("已退" as const) : ("改过" as const) };
+      }
+    }
     await tx.project.update({ where: { id }, data: Object.fromEntries(变了.map((k) => [k, 新[k] ?? null])) });
-    const 留 = 预约们.get(预约键(me.id, id));
-    if (留) await 留(tx, 变了);
+    if (留) await 留.写(tx, 变了);
     const 推进 = 推 ? await 按必填推进(tx, 规则, me, p.id) : [];
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const, 变了, ...(推进.length ? { 自动推到: 推进 } : {}) };
