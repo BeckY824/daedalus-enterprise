@@ -124,6 +124,23 @@ describe("恢复无效并重查", () => {
     } finally { 桩.mockRestore(); }
   });
 
+  it("两人同时点、且客户在两次之间被领走：不说公海待捞，用查重自己的那句（Z6 r6 可改3）", async () => {
+    当(管, "老板", "ADMIN");
+    const 原 = prisma.customer.updateMany.bind(prisma.customer);
+    const 桩 = vi.spyOn(prisma.customer, "updateMany").mockImplementationOnce((async () => {
+      await 原({ where: { id: 客户id }, data: { poolInvalidAt: null, salesOwnerId: 销 } });
+      await prisma.customerPool.deleteMany({ where: { customerId: 客户id } });
+      return { count: 0 };
+    }) as never);
+    try {
+      const r = await 恢复无效并重查("手机号", 号);
+      expect(r).toMatchObject({ ok: true, 已不在: true });
+      expect(r.ok && r.查.ok && r.查.状态).not.toBe("公海待捞");
+      expect(r.ok && r.提示).not.toBe(查重提示.被别人恢复了);
+      expect(r.ok && r.提示).toBe(r.ok && r.查.ok ? r.查.提示 : "");
+    } finally { 桩.mockRestore(); }
+  });
+
   it("非项目模式：查号码不摆恢复键，恢复无效并重查也不动手", async () => {
     mocks.关项目 = true; // 企业版平时锁着项目模式，这里只验 查重可恢复 自己也判了
     当(管, "老板", "ADMIN");

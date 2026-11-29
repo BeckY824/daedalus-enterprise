@@ -176,7 +176,11 @@ export async function 恢复无效并重查(类型: string, 值: string): Promis
     const r = await 恢复有效客户([id]);
     if (!r.ok) return { ok: false, error: r.error };
     // 别人先恢复了（updated 0）：不说「已恢复」，按最新结论摆
-    if (r.updated === 0) return { ok: true, 已不在: true, 提示: 查重提示.被别人恢复了, 查: await 查号码内核(类型, 值, false) };
+    // 按最新状态说：还在公海才说「被别人恢复了」，已被领走 / 分走的用查重自己的那句
+    if (r.updated === 0) {
+      const 查 = await 查号码内核(类型, 值, false);
+      return { ok: true, 已不在: true, 提示: 查.ok && 查.状态 !== "公海待捞" ? 查.提示 : 查重提示.被别人恢复了, 查 };
+    }
     return { ok: true, 提示: "已恢复成有效客户，可以照常领取或分配", 查: await 查号码内核(类型, 值, false) };
   } catch (e) { return 不在了(e); }
 }
