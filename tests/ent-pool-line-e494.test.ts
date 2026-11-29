@@ -1268,3 +1268,71 @@ describe("E-494 r5 审查必改（r6）", () => {
     });
   });
 });
+
+describe("E-494 r7（r6 审查必改 1 + 可改）", () => {
+  const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
+    以(me, () => TOOLS.find((t) => t.name === 工具)!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [], 页面: "公海" } as never));
+  const 仍在公海 = async (id: string) => (await prisma.project.findUnique({ where: { id } }))?.pooledAt != null;
+  type 列出 = { data: { 总数: number; 结果: Record<string, unknown>[] } };
+
+  it("必改 1：项目表列出，排前面的 200 条是别线公海项目、后面 25 条本线：放大后凑够 20 条且全是本线，顺序同系统管理员按本线滤后的顺序", async () => {
+    const e = await 公海客户({ 国: "美国" });
+    const c = await 公海客户({ 国: "中国", 省: "浙江省" });
+    const 行 = (客: string, 前缀: string, 数: number, 国: string) => Array.from({ length: 数 }, (_, i) => ({ name: `R7批${前缀}${String(i).padStart(3, "0")}`, customerId: 客, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), phase: "线索", addrCountry: 国, amount: 77 }));
+    await prisma.project.createMany({ data: [...行(e.id, "A", 200, "美国"), ...行(c.id, "B", 25, "中国")] });
+    忘掉公海线缓存();
+    const 参 = { 表: "项目", 条件: [{ 字段: "金额", 运算: "等于", 值: 77 }], 排序: { 字段: "名称", 降序: false }, 取: 20 };
+    const 起 = Date.now();
+    const 内 = (await 跑("query_records", 参, 内贸销售)) as unknown as 列出;
+    const 耗时 = Date.now() - 起;
+    console.log(`[r7] 项目表放大场景耗时 ${耗时}ms`);
+    expect(内.data.结果).toHaveLength(20);
+    expect(内.data.结果.every((r) => String(r["项目名称"]).startsWith("R7批B"))).toBe(true);
+    expect(内.data.结果.map((r) => r["项目名称"])).toEqual(Array.from({ length: 20 }, (_, i) => `R7批B${String(i).padStart(3, "0")}`));
+    // 整行字段还在（放大取的是轻量列，最后按主键补整行）
+    expect(内.data.结果[0]).toHaveProperty("阶段");
+    expect(内.data.总数).toBe(25);
+    const 管 = (await 跑("query_records", 参, 系统管理员)) as unknown as 列出;
+    expect(管.data.结果.map((r) => r["项目名称"])).toEqual(Array.from({ length: 20 }, (_, i) => `R7批A${String(i).padStart(3, "0")}`));
+  }, 60_000);
+
+  it("必改 1：联系人表（挂客户）列出，判「客户在公海」那条分支：别线公海客户的 200 位联系人排前面，本线公海客户 25 位在后；不在公海的客户联系人照给", async () => {
+    const e = await 公海客户({ 国: "美国" });
+    const c = await 公海客户({ 国: "中国", 省: "浙江省" });
+    const 活 = await prisma.customer.create({ data: { name: "R7活客户", phone: "01077770000", salesOwnerId: 内贸销售.id } });
+    const 联 = (客: string, 前缀: string, 数: number) => Array.from({ length: 数 }, (_, i) => ({ customerId: 客, name: `R7联${前缀}${String(i).padStart(3, "0")}`, phone: `1${前缀 === "A" ? 3 : 5}${String(900000 + i).padStart(9, "0")}` }));
+    await prisma.contact.createMany({ data: [...联(e.id, "A", 200), ...联(c.id, "B", 25), ...联(活.id, "C", 3)] });
+    忘掉公海线缓存();
+    const 参 = { 表: "联系人", 条件: [{ 字段: "姓名", 运算: "包含", 值: "R7联" }], 排序: { 字段: "姓名", 降序: false }, 取: 20 };
+    const 内 = (await 跑("query_records", 参, 内贸销售)) as unknown as 列出;
+    expect(内.data.结果).toHaveLength(20);
+    expect(内.data.结果.every((r) => String(r["姓名"]).startsWith("R7联B"))).toBe(true);
+    expect(内.data.总数).toBe(28);
+    const 大 = (await 跑("query_records", { ...参, 取: 28 }, 内贸销售)) as unknown as 列出;
+    expect(大.data.结果.map((r) => String(r["姓名"]).slice(0, 4))).not.toContain("R7联A");
+    expect(大.data.结果.filter((r) => String(r["姓名"]).startsWith("R7联C"))).toHaveLength(3);
+  }, 60_000);
+
+  describe("可改：转负责人和分配同一口径（分配带线）", () => {
+    const 三项目 = async (负责人id: string) => {
+      序号 += 1;
+      const c = await prisma.customer.create({ data: { name: `R7客${序号}`, phone: `010${String(序号).padStart(8, "0")}`, salesOwnerId: 负责人id } });
+      const p = (名: string, 国: string | null) => prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), phase: "线索", addrCountry: 国 } });
+      return { c, 内: await p("R7内", "中国"), 外: await p("R7外", "美国"), 无: await p("R7未定", null) };
+    };
+    it("内贸销管把非公海客户转给外贸销售（线和操作人范围对不上）：客户照转，名下公海项目一个都不带", async () => {
+      const { c, 内, 外, 无 } = await 三项目(内贸销管.id);
+      await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 外贸销售.id } });
+      await 以(内贸销管, () => 带走并记下([{ customerId: c.id, 旧: 内贸销管.id }], 外贸销售.id, 内贸销管.id, "assign"));
+      for (const p of [内, 外, 无]) expect(await 仍在公海(p.id)).toBe(true);
+    });
+    it("接手人没设线：判得出线的（内贸、外贸两条线）都带，判不出的留公海；两处持有数和带走同一个口径", async () => {
+      const { c, 内, 外, 无 } = await 三项目(内贸销管.id);
+      await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 没线销售.id } });
+      await 以(内贸销管, () => 带走并记下([{ customerId: c.id, 旧: 内贸销管.id }], 没线销售.id, 内贸销管.id, "assign"));
+      expect(await 仍在公海(内.id)).toBe(false);
+      expect(await 仍在公海(外.id)).toBe(false);
+      expect(await 仍在公海(无.id)).toBe(true);
+    });
+  });
+});

@@ -597,5 +597,7 @@ describe("E-494 r5 / r6：号码查重领取也按线带（E-515 领取、分配
     expect((await 状(外)).pooledAt).not.toBeNull();
     expect(await prisma.followUpProject.count({ where: { projectId: 内 } })).toBe(1);
     expect(await prisma.followUpProject.count({ where: { projectId: 外 } })).toBe(0);
+    // r7：沟通挂在刚从公海带出来的本线项目上 = 不计本月已分（P-转-29），也不查满额
+    expect(await prisma.entLeadAssign.findMany({ where: { projectId: 内 }, select: { counted: true } })).toEqual([{ counted: false }]);
   });
 });

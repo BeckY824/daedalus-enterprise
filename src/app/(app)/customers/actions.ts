@@ -1438,7 +1438,7 @@ async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "custome
   let 另进 = await 数进手的持有项目(ids, 新, { 同事待分配: true }, tx);
   // E-494 r6：客户不在客户公海的转负责人 / 市场转客户，客户名下本线的公海项目随客户一起进手（带走一位 带线 同一把尺），也算进持有数；批量逐位累加
   if (企业版() && ids.length) {
-    const 带线 = org ? (await import("@/lib/enterprise/pool-line")).按接手人带线({ id: 操作人 }, org, 新) : null;
+    const 带线 = org ? (await import("@/lib/enterprise/pool-line")).分配带线({ id: 操作人 }, org, 新) : null;
     const 换人的 = await tx.customer.findMany({ where: { id: { in: [...new Set(ids)] }, salesOwnerId: { not: 新 }, pool: { is: null } }, select: { id: true } });
     for (const c of 换人的) 另进 += await 数随客户带走的公海持有项目(c.id, 带线, [], tx);
   }

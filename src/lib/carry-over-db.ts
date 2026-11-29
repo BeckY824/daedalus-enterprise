@@ -310,7 +310,7 @@ type 这位带走的 = 带走的 & { 项目: string[]; 公海项目: string[]; �
  */
 async function 带走一位分市场(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, org: 组织 | null): Promise<这位带走的 | null> {
   // E-494 r5（E-515）：客户不在客户公海时的转负责人 / 市场转客户，客户名下公海项目也只带接手人本线的（别线 / 判不出的留公海）；org 没传（非 assign）= 不筛
-  const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).按接手人带线({ id: 操作人 }, org, 新) : null;
+  const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).分配带线({ id: 操作人 }, org, 新) : null;
   if (org && 算市场转客户(org, { salesOwnerId: 旧, pool: null }, 新)) {
     const 现在 = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (现在?.salesOwnerId !== 新) return null;

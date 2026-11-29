@@ -995,11 +995,12 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
           // r6：目标项目是接手人看不到的线（地址判出别线）= 没带出来：不报「刚被人动过」，按「没有可领的本线项目」走（客户照领，那条项目留公海，沟通挂在他名下最近的在推项目）
           const 回退 = !新建 && !!目标 && !出.公海项目.includes(目标.id) && !!(await tx.project.findUnique({ where: { id: 目标.id }, select: { pooledAt: true } }))?.pooledAt;
-          const 要查满 = 查满 || (回退 && 候.查满);
+          // r7：回退时客户名下本线的公海项目随客户带出来了，沟通挂在刚带出来的那条上 = 不计本月已分、不查满额（P-转-29：本月已分只数市场分出去的新线索）；没带出来的才走在推项目那条路（照算、查满）
+          const 要查满 = 查满 || (回退 && 候.查满 && 出.公海项目.length === 0);
           if (!补位id && 要查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
           const 挂 = 新建
             ? { id: await 新建这条(tx, { cid, 客户名: 全称或显名(挑), 谁, me: me.id, 渠道, 对接人: 对接人!, 线: 候.向.线, way, org }), 公海: false }
-            : await 领旧的这条(tx, { cid, 谁, 目标: 回退 ? null : 目标, 出, way });
+            : await 领旧的这条(tx, { cid, 谁, 目标: 回退 ? null : 目标, 出, way, 回退 });
           项目id = 挂.id;
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
@@ -1065,15 +1066,17 @@ async function 新建这条(
 /** 只领旧项目那条路（事务里）：最近进公海的那条要真随客户带出来了；没有公海项目 = 补的潜客培育；再没有 = 名下最近建的在推项目。分配方式改成自动分配 */
 async function 领旧的这条(
   tx: Prisma.TransactionClient,
-  a: { cid: string; 谁: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string },
+  a: { cid: string; 谁: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string; 回退?: boolean },
 ): Promise<{ id: string; 公海: boolean }> {
+  // r7：回退（目标是别线、没带出来）时，客户名下本线的公海项目有被带出来的，沟通挂最近建的那条（算从公海带出来的）
+  const 带出的 = a.回退 && !a.目标 && a.出.公海项目.length ? (await tx.project.findFirst({ where: { id: { in: a.出.公海项目 } }, orderBy: { createdAt: "desc" }, select: { id: true } }))?.id ?? "" : "";
   const id = a.目标
     ? (a.出.公海项目.includes(a.目标.id) ? a.目标.id : "")
-    : a.出.记下.培育?.[0] ?? (await 最近的在推项目(tx, a.cid, a.谁)) ?? "";
+    : 带出的 || (a.出.记下.培育?.[0] ?? (await 最近的在推项目(tx, a.cid, a.谁)) ?? "");
   if (!id) throw new 查重领取作废(a.目标 ? "要领的那条公海项目刚被人动过，这次没领" : "这位客户名下没有能挂沟通的在推项目，这次没领");
   await tx.project.update({ where: { id }, data: { assignMode: a.way } });
   // 公海 = 从线索公海里带出来的那条：不计本月已分
-  return { id, 公海: !!a.目标 };
+  return { id, 公海: !!a.目标 || !!带出的 };
 }
 
 /** E-500：系统管理员给公海客户 / 项目设线 / 改线（判不出的设了才进对应线；判错的改了两线可见同步，E-494 r3：同一入口，改线 = 允许已判出的行） */

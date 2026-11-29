@@ -56,6 +56,7 @@ import { buildProposal, 默认填到客户, describeProposal, missingFields, 可
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
 import { 常用沟通方式of } from "../follow-habit-db";
+const 公海放大上限 = 20_000;
 
 export type ToolContext = {
   userId: string;
@@ -1345,30 +1346,41 @@ export const TOOLS: Tool[] = [
       const 主键 = 表定义.主键 ?? "id";
       const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
       const 排序列 = orderBy ? Object.keys(orderBy)[0] : undefined;
-      const 取行 = (n: number | undefined) => 排序列 && 日历列[排序列]
-        ? readCalendarSorted(args => 表.findMany(args), where, select, n as number, 排序列, 日历列[排序列], orderBy![排序列])
-        : 表.findMany({ where, orderBy, take: n, select });
+      const 取行 = (n: number | undefined, sel: Record<string, unknown> = select) => 排序列 && 日历列[排序列]
+        ? readCalendarSorted(args => 表.findMany(args), where, sel, n as number, 排序列, 日历列[排序列], orderBy![排序列])
+        : 表.findMany({ where, orderBy, take: n, select: sel });
       let rows: Record<string, unknown>[];
       if (公海筛) {
-        // 公海里看不到的行在内存里滤掉；滤完不够 take 条就放大一轮再取（行里有 pooledAt / 所属项目 / customerId 可判）
+        /*
+          公海里看不到的行在内存里滤掉；滤完不够 take 条就放大一轮再取。
+          放大取的是轻量列（主键 + 判线键 + 排序列），n 封顶 2 万；滤出前 take 条后按主键取一次整行（r7，E-494 审查 r6 必改 1）
+        */
         const f = 公海筛;
-        const 留 = async (rs: Record<string, unknown>[]) => {
-          const 客户在公海 = new Set<string>();
-          if (规格.表 !== "项目" && 规格.表 !== "公海" && !挂项目) {
-            const cids = [...new Set(rs.map((r) => String(r.customerId)))];
-            for (let i = 0; i < cids.length; i += 500) for (const x of await prisma.customerPool.findMany({ where: { customerId: { in: cids.slice(i, i + 500) } }, select: { customerId: true } })) 客户在公海.add(x.customerId);
-          }
-          return rs.filter((r) => {
-            const 在公海 = 规格.表 === "项目" ? !!r.pooledAt : 规格.表 === "公海" ? true : 挂项目 ? !!(r.project as { pooledAt?: Date | null } | null)?.pooledAt : 客户在公海.has(String(r.customerId));
-            return !在公海 || f.可领.has(f.键(r));
-          });
+        const 挂客户 = 规格.表 !== "项目" && 规格.表 !== "公海" && !挂项目;
+        const 轻 = {
+          [主键]: true, ...f.选键,
+          ...(规格.表 === "项目" ? { pooledAt: true } : {}),
+          ...(挂项目 ? { project: { select: { id: true, pooledAt: true } } } : {}),
+          ...(挂客户 ? { customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } : {}),
+          ...(排序列 ? { [排序列]: true } : {}),
+          ...Object.fromEntries(内部日历列.map((k) => [k, true])),
         };
+        const 留 = (rs: Record<string, unknown>[]) => rs.filter((r) => {
+          const 在公海 = 规格.表 === "项目" ? !!r.pooledAt : 规格.表 === "公海" ? true : 挂项目 ? !!(r.project as { pooledAt?: Date | null } | null)?.pooledAt : !!(r.customer as { pool?: unknown } | null)?.pool;
+          return !在公海 || f.可领.has(f.键(r));
+        });
         let n = take as number;
         for (;;) {
-          const 多 = await 取行(n);
-          const 好 = await 留(多);
-          if (好.length >= (take as number) || 多.length < n || n >= 400_000) { rows = 好.slice(0, take as number); break; }
-          n = Math.min(n * 8, 400_000);
+          const 多 = await 取行(n, 轻);
+          const 好 = 留(多);
+          if (好.length >= (take as number) || 多.length < n || n >= 公海放大上限) {
+            const ids = 好.slice(0, take as number).map((r) => r[主键]);
+            const 全 = ids.length ? await 表.findMany({ where: { [主键]: { in: ids } }, select }) : [];
+            const 序 = new Map(全.map((r) => [r[主键], r]));
+            rows = ids.map((id) => 序.get(id)).filter((r): r is Record<string, unknown> => !!r);
+            break;
+          }
+          n = Math.min(n * 8, 公海放大上限);
         }
       } else rows = await 取行(take);
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
