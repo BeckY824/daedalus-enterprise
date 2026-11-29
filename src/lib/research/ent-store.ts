@@ -116,6 +116,20 @@ export { 全文号码换尾号 };
 // 按号码形状认（full-text-mask 的规则），不用「长得像一串数字」的宽规则：UTC +8 日期、年份区间、坐标、IBAN 里的数字不是号码
 const 换尾号 = (t: string) => 换号码(t, (m) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`);
 
+/** 格内一串数字被空白连起来时（「55512345 55512346」），两侧都 ≥8 位数字就拆成各自的号码 */
+function 拆号码段(m: string): string[] {
+  const 段: string[] = [];
+  let 当 = "";
+  for (const 词 of m.split(/\s+/).filter(Boolean)) {
+    if (当 && 当.replace(/\D/g, "").length >= 8 && 词.replace(/\D/g, "").length >= 8) {
+      段.push(当);
+      当 = 词;
+    } else 当 = 当 ? `${当} ${词}` : 词;
+  }
+  if (当) 段.push(当);
+  return 段;
+}
+
 /** 已知号码表：这次背调里从输入的号、候选依据、搜索 / 读页的标签和结果里认出的号码（纯数字），存档前全文不论上下文都换尾号 */
 export function 已知号码(s: 背调状态): string[] {
   const 文: string[] = [];
@@ -123,7 +137,7 @@ export function 已知号码(s: 背调状态): string[] {
   for (const t of 工具们) 文.push(t.label, t.result ?? "", ...(t.sources ?? []).map((x) => x.title));
   for (const c of s.人?.候选 ?? []) 文.push(c.依据, c.来源?.title ?? "");
   // 各格的值也进表：8 位连写号码只出现在「公开联系方式」格时，搜索 / 读页原文里没有也要遮；该格里的每串数字当电话上下文收
-  for (const [k, v] of Object.entries(s.fields ?? {})) if (v?.value) 文.push(v.value, ...(k === "contact" ? (v.value.match(/\+?\d[\d\s().-]{5,}\d/g) ?? []).map((m) => `电话 ${m}`) : []));
+  for (const [k, v] of Object.entries(s.fields ?? {})) if (typeof v?.value === "string" && v.value) 文.push(v.value, ...(k === "contact" ? (v.value.match(/\+?\d[\d\s().-]{5,}\d/g) ?? []).flatMap(拆号码段).map((m) => `电话 ${m}`) : []));
   for (const x of [...(s.人?.出现?.号码 ?? []), ...(s.人?.出现?.名字 ?? [])]) 文.push(x.title);
   return 收号码(文, s.人 ? [s.人.号.号, s.人.号.本国, s.人.号.本体] : []);
 }
