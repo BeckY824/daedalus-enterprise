@@ -8,8 +8,8 @@ describe("操作记录明细显示层（11-29）", () => {
     expect(o.清掉金额合计).toBe(金额(8000, "CNY"));
     expect(o.清掉条数).toBe(2);
   });
-  it("没有币种按 CNY；USD 用美元", () => {
-    expect(JSON.parse(明细文字('{"金额":5}')).金额).toBe(金额(5, "CNY"));
+  it("没有币种键保留原数字；USD 用美元", () => {
+    expect(JSON.parse(明细文字('{"金额":5}')).金额).toBe(5);
     expect(JSON.parse(明细文字('{"金额":5,"币种":"USD"}')).金额).toBe(金额(5, "USD"));
   });
   it("空 / 非法 JSON 不崩", () => {

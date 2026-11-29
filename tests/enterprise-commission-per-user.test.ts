@@ -314,3 +314,11 @@ describe("退出订单清掉已固定的实际提成（E-531）：写操作记�
     expect(记[0].at).toEqual(at);
   });
 });
+
+describe("未填底价提示按能不能填分两句（11-29）", () => {
+  it("能填：请补上；不能填（如组员）：由项目负责人填", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
+    expect(src).toContain('t.能填底价 ? "未填底价，请补上" : "未填底价，由项目负责人填"');
+  });
+});
