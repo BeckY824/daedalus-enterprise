@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) {
   stub(/^\.\.\/actions$/, "export const 建档向导=async()=>({ok:true,customerId:'c1',projectId:'p1'});export const 建档只建客户=async()=>({ok:true,customerId:'c2',projectId:null});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   // 查号码：撞上公海里的「星河电子」；市场可领 / 原负责人是我 由用例设
-  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
+  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
   // 出口 C（重复咨询第一步）：框数据给负责人、渠道、撞上的联系人；交的时候记下参数（__C框 补框数据、__C回 换交的结果，由用例设）
   stub(/repeat-inquiry-actions$/, 补全动作桩("src/app/(app)/customers/repeat-inquiry-actions.ts", "export const 出口C框数据=async()=>({ok:true,负责人名:'销售甲某',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],有撞上的联系人:true,...(window.__C框??{})});export const 出口C建线索=async(t,v,f,n)=>{window.__建=[t,v,f,n];return window.__C回??{ok:true,提示:'已转给该客户负责人 销售甲某 跟进（在其名下新建了一条线索），这次的沟通已记在上面；你在项目列表里能看到进度',负责人:'销售甲某'}};"));
   stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att)=>{window.__领=[t,v,f,id,n,att];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
@@ -541,4 +541,37 @@ it("已标无效（X-137）：向导、首页查重框都提示「已标无效�
     expect(await 框无.locator(".home-dedupe").innerText()).toContain("请找系统管理员恢复");
     expect(await 框无.getByTestId("restore-invalid").count()).toBe(0);
   } finally { await 框无.close(); }
+});
+
+it("已标无效、点恢复时别人已先恢复（Z6 r6）：向导和首页查重框都显示服务端那句（向导去开头图标），改号码重查后不再显示", async () => {
+  const 回 = `(v)=>({ok:true,已不在:true,提示:'⚠️ 已被别人恢复，现在是公海待捞',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}})`;
+  const 点恢复 = async (page: Page, 面: import("playwright").Locator) => {
+    await 面.getByTestId("restore-invalid").click();
+    await page.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
+  };
+  const 向导页 = await 开(1280, { __无效: true, __可恢复: true });
+  try {
+    await 向导页.evaluate((f) => { (window as unknown as { __恢复回: unknown }).__恢复回 = eval(f); }, 回);
+    const 向导 = 向导页.getByRole("dialog").first();
+    await 点恢复(向导页, 向导);
+    await 向导.getByRole("button", { name: "去领取" }).waitFor();
+    const 标题 = 向导.locator(".ant-alert-title, .ant-alert-message").first();
+    expect((await 标题.innerText()).trim()).toBe("已被别人恢复，现在是公海待捞");
+    // 改号码重查：结果换了对象，不再挂那句
+    await 向导.getByLabel("号码", { exact: true }).fill("13905712277");
+    await 向导.getByLabel("号码", { exact: true }).press("Enter");
+    await 向导.getByText("已标无效").first().waitFor();
+    expect(await 向导.innerText()).not.toContain("已被别人恢复，现在是公海待捞");
+  } finally { await 向导页.close(); }
+  const 框页 = await 开(1280, { __查重框: true, __无效: true, __可恢复: true });
+  try {
+    await 框页.evaluate((f) => { (window as unknown as { __恢复回: unknown }).__恢复回 = eval(f); }, 回);
+    const 框 = 框页.locator(".home-dedupe");
+    await 点恢复(框页, 框);
+    await 框.getByText("已被别人恢复，现在是公海待捞").first().waitFor();
+    await 框页.getByLabel("要查的号码").fill("13905712277");
+    await 框页.getByLabel("要查的号码").press("Enter");
+    await 框.getByText("已标无效").first().waitFor();
+    expect(await 框.innerText()).not.toContain("已被别人恢复，现在是公海待捞");
+  } finally { await 框页.close(); }
 });
