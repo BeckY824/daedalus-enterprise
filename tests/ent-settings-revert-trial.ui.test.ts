@@ -71,14 +71,14 @@ it("改回上一版：先读预览、弹框写差异和必填试算，确认才�
   try {
     await page.evaluate((r) => {
       (window as unknown as { __act: (n: string) => unknown }).__act = (n) => {
-        if (n === "预览回退Action") return { ok: true, 谁: "系统管理员甲", at: "2026-11-28T10:00:00.000Z", 话们: ["节点推进必填：改了 1 个节点"], 试算: r.结果, 回收: { 超时: 2, 三态: { 变: 5, 进公海: 1 } } };
+        if (n === "预览回退Action") return { ok: true, 谁: "系统管理员甲", 后台: false, 行id: "行1", at: "2026-11-28T10:00:00.000Z", 话们: ["节点推进必填：改了 1 个节点"], 试算: r.结果, 节点推进关: false, 回收: { 超时: 2, 三态: { 变: 5, 进公海: 1 }, 三态开关: null } };
         return { ok: true };
       };
     }, 试算样子);
     const 卡 = page.getByTestId("改回上一版");
     await 卡.getByRole("button", { name: "改回上一版" }).click();
     const 框 = page.getByRole("dialog");
-    await 框.getByText(/系统管理员甲/).waitFor();
+    await 框.getByText("这次要撤的是：系统管理员甲 11-28 18:00（北京时间）的那次保存。").waitFor();
     await 框.getByText(/节点推进必填：改了 1 个节点/).waitFor();
     await 框.getByText(/改后有 3 个在推项目卡在这一步会被拦/).waitFor();
     await 框.getByText(/约有 2 个项目会被收回线索公海/).waitFor();
@@ -86,7 +86,20 @@ it("改回上一版：先读预览、弹框写差异和必填试算，确认才�
     expect((await 调用们(page)).filter(([n]) => n === "回退上一版Action").length).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await 框.getByRole("button", { name: "改回上一版" }).click();
-    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "回退上一版Action").length).toBe(1);
+    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "回退上一版Action").map(([, a]) => a[0])).toEqual(["行1"]);
+
+    // 三态开关两种方向、上一版节点推进关、后台改的
+    for (const [回收, 话] of [[{ 超时: null, 三态: null, 三态开关: { 到: "开", 进公海: 4 } }, "改回后客户回收会打开，按现在的数据约 4 位客户会到期进客户公海"], [{ 超时: null, 三态: null, 三态开关: { 到: "关", 进公海: null } }, "改回后客户回收会关掉"]] as const) {
+      await page.evaluate((回) => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览回退Action" ? { ok: true, 谁: "系统", 后台: true, 行id: "行2", at: "2026-11-28T10:00:00.000Z", 话们: [], 试算: null, 节点推进关: true, 回收: 回 } : { ok: true }); }, 回收);
+      await 卡.getByRole("button", { name: "改回上一版" }).click();
+      const 框2 = page.getByRole("dialog");
+      await 框2.getByText(话).waitFor();
+      await 框2.getByText("这次要撤的是：后台改的 11-28 18:00（北京时间）的那次保存。").waitFor();
+      await 框2.getByText("改回后节点推进是关的，不拦任何项目。").waitFor();
+      expect(await 框2.getByText(/卡在这一步会被拦/).count()).toBe(0);
+      await 框2.getByRole("button", { name: /^取\s*消$/ }).click();
+      await 框2.waitFor({ state: "hidden" });
+    }
 
     await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览回退Action" ? { ok: false, error: "还没有更早的一版留痕，没有可以改回去的" } : { ok: true }); });
     await 卡.getByRole("button", { name: "改回上一版" }).click();

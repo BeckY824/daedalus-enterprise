@@ -146,6 +146,54 @@ describe("改回上一版", () => {
     expect(预2.回收.超时).toBe(0);
   });
 
+  it("预览返回最近一行的 id；执行带别的 id（预览后又有人保存）拒并提示重新点", async () => {
+    await 改({ 潜客培育: ["项目级别"] });
+    await 改({ 潜客培育: ["项目级别", "项目标签"] });
+    当(系统, "ADMIN");
+    const 预 = await 预览回退Action();
+    if (!预.ok) throw new Error(预.error);
+    expect(预.后台).toBe(false);
+    await 改({ 潜客培育: ["项目级别", "项目标签", "需求"] });
+    expect(await 回退上一版Action(预.行id)).toEqual({ ok: false, error: "设置刚被改过，请重新点一次" });
+    expect(await 回退上一版Action()).toEqual({ ok: false, error: "设置刚被改过，请重新点一次" });
+    expect((await 读组织规则()).节点推进.必填).toEqual({ 潜客培育: ["项目级别", "项目标签", "需求"] });
+    const 再 = await 预览回退Action();
+    if (!再.ok) throw new Error(再.error);
+    expect(再.行id).not.toBe(预.行id);
+    expect(await 回退上一版Action(再.行id)).toEqual({ ok: true });
+  });
+
+  it("三态开关两版不同：单独预览（现在关上一版开 → 数进公海；现在开上一版关 → 写关掉）；不走天数那句", async () => {
+    当(系统, "ADMIN");
+    const 现 = await 读组织规则();
+    expect(现.三态.开).toBe(false);
+    await 改组织规则({ 三态: { 开: true } });
+    await 改组织规则({ 三态: { 开: false } });
+    const 关到开 = await 预览回退Action();
+    if (!关到开.ok) throw new Error(关到开.error);
+    expect(关到开.回收.三态开关).toEqual({ 到: "开", 进公海: expect.any(Number) });
+    expect(关到开.回收.三态).toBeNull();
+    expect(await 回退上一版Action(关到开.行id)).toEqual({ ok: true });
+    // 现在开着；再保存一次关 → 上一版开... 构造「现在开、上一版关」：先关再开
+    await 改组织规则({ 三态: { 开: false } });
+    await 改组织规则({ 三态: { 开: true } });
+    const 开到关 = await 预览回退Action();
+    if (!开到关.ok) throw new Error(开到关.error);
+    expect(开到关.回收.三态开关).toEqual({ 到: "关", 进公海: null });
+    expect(开到关.回收.三态).toBeNull();
+  });
+
+  it("上一版节点推进是关的：不试算，标节点推进关", async () => {
+    await 项目({ name: "缺级别" });
+    当(系统, "ADMIN");
+    expect(await 改组织规则({ 节点推进: { 开: false, 必填: {} } })).toMatchObject({ ok: true });
+    expect(await 改组织规则({ 节点推进: { 开: true, 必填: { 潜客培育: ["项目级别"] } } })).toMatchObject({ ok: true });
+    const 预 = await 预览回退Action();
+    if (!预.ok) throw new Error(预.error);
+    expect(预.节点推进关).toBe(true);
+    expect(预.试算).toBeNull();
+  });
+
   it("读上一版和写入之间别人保存了：不写、不抹他的改动", async () => {
     await 改({ 潜客培育: ["项目级别"] });
     await 改({ 潜客培育: ["项目级别", "项目标签"] });
@@ -184,6 +232,8 @@ describe("改回上一版", () => {
 
   it("预览给差异和必填试算；回退后设置回到上一版、留一行；不能连着再回", async () => {
     await 项目({ name: "缺标签" });
+    await setSetting("orgRules", { ...默认组织规则, 节点推进: { ...默认组织规则.节点推进, 开: true, 必填: {} } });
+    invalidateSettingsCache();
     await 改({ 潜客培育: ["项目级别"] });
     await 改({ 潜客培育: ["项目级别", "项目标签"] });
     当(系统, "ADMIN");
@@ -195,7 +245,7 @@ describe("改回上一版", () => {
     expect(预.试算?.总数).toBe(1);
     expect(await 日志们()).toHaveLength(2);
 
-    expect(await 回退上一版Action()).toEqual({ ok: true });
+    expect(await 回退上一版Action(预.行id)).toEqual({ ok: true });
     expect((await 读组织规则()).节点推进.必填).toEqual({ 潜客培育: ["项目级别"] });
     const 行们 = await 日志们();
     expect(行们).toHaveLength(3);

@@ -33,8 +33,20 @@ export function 读规则行(detail: string | null): 组织规则 | null {
   }
 }
 
+/** 这行留痕是不是后台脚本写的（整份放在 `新` / `整份新值` 里，不是界面保存的顶层整份） */
+export function 行来自后台(detail: string | null): boolean {
+  if (!detail) return false;
+  try {
+    const o = JSON.parse(detail) as unknown;
+    if (typeof o !== "object" || o === null || Array.isArray(o)) return false;
+    return !["公海", "超时回收", "节点推进", "阶段"].every((k) => typeof (o as Record<string, unknown>)[k] === "object");
+  } catch {
+    return false;
+  }
+}
+
 export type 上一版结果 =
-  | { ok: true; 现在: 组织规则; 上一版: 组织规则; 谁: string; at: string; 话们: string[] }
+  | { ok: true; 现在: 组织规则; 上一版: 组织规则; 谁: string; 后台: boolean; 行id: string; at: string; 话们: string[] }
   | { ok: false; 原因: string };
 
 export async function 读上一版(): Promise<上一版结果> {
@@ -42,7 +54,7 @@ export async function 读上一版(): Promise<上一版结果> {
     where: { entity: "Setting", entityId: "orgRules" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     take: 2,
-    select: { userName: true, at: true, summary: true, detail: true },
+    select: { id: true, userName: true, at: true, summary: true, detail: true },
   });
   if (行们.length < 2) return { ok: false, 原因: "还没有更早的一版留痕，没有可以改回去的" };
   const [最近, 更早] = 行们;
@@ -51,9 +63,11 @@ export async function 读上一版(): Promise<上一版结果> {
   if (!最近规则 || !上一版) return { ok: false, 原因: "上一次是后台改的，没留可回的版本；请直接改设置" };
   const 现在 = await 读组织规则();
   if (JSON.stringify(现在) !== JSON.stringify(最近规则)) return { ok: false, 原因: "现在的设置和最近一次留痕对不上（可能有人在后台直接改过），不能一键改回；请直接改设置" };
-  return { ok: true, 现在, 上一版, 谁: 最近.userName || "系统", at: 最近.at.toISOString(), 话们: 组织规则改动(现在, 上一版).map((x) => x.话) };
+  return { ok: true, 现在, 上一版, 谁: 最近.userName || "系统", 后台: !最近.userName || 行来自后台(最近.detail), 行id: 最近.id, at: 最近.at.toISOString(), 话们: 组织规则改动(现在, 上一版).map((x) => x.话) };
 }
 
 /** 回退前后超时回收 / 三态天数不一样吗（不一样时预览要多告诉「会回收几个 / 几位进公海」） */
 export const 超时有变 = (现在: 组织规则, 上一版: 组织规则) => JSON.stringify(现在.超时回收) !== JSON.stringify(上一版.超时回收);
 export const 三态有变 = (现在: 组织规则, 上一版: 组织规则) => JSON.stringify(现在.三态) !== JSON.stringify(上一版.三态);
+/** 三态开关两版不同（预览单独写一句，不走「天数变」那句） */
+export const 三态开关有变 = (现在: 组织规则, 上一版: 组织规则) => 现在.三态.开 !== 上一版.三态.开;

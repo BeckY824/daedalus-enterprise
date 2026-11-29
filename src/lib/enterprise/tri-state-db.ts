@@ -546,6 +546,25 @@ export async function 三态改天数预览(新三态: 组织规则["三态"], �
   });
 }
 
+/** 三态从关改成开（回退到上一版开着）：按上一版三态规则、现在的数据，约有多少位客户一开就到期进客户公海 */
+export async function 三态开启预览(三态: 组织规则["三态"], 现在: Date = new Date()): Promise<{ 进公海: number }> {
+  const 规则 = await 生效组织规则();
+  const 今天 = beijingDay(现在);
+  return 看全部(async () => {
+    const org = await 读组织();
+    const ids = await 候选客户(prisma);
+    let 进公海 = 0;
+    for (const 批 of 分批(ids)) {
+      const 们 = await 收三态客户(prisma, 批, 规则, org, 现在);
+      for (const c of 们.values()) {
+        const 新 = 算三态(c.事实, 三态, 今天);
+        if (新.计时 && 新.状态 === "该进公海" && !新.被挡) 进公海++;
+      }
+    }
+    return { 进公海 };
+  });
+}
+
 export type 三态夜扫明细 = { 算了: number; 换状态: number; 进公海: string[]; 新被挡: number; 交接中没收: number; 标公海: number };
 const 空明细 = (): 三态夜扫明细 => ({ 算了: 0, 换状态: 0, 进公海: [], 新被挡: 0, 交接中没收: 0, 标公海: 0 });
 
