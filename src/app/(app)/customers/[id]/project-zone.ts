@@ -59,9 +59,10 @@ export function 看不到的在推数(customerId: string, 可看ids: readonly st
  *   - 当前 = 选中那个项目的详情数据，和项目详情页同一个取数（projects/[id]/load.ts），权限 props 一个算法
  *   - 不数锁：受限客户详情（restricted.ts，只负责项目的人）连同事在推项目的个数也不给，锁数恒 0
  *   - 不取留痕：客户详情右栏不摆「项目进程变更」卡（挪进「历史变更」弹窗，11-24），当前项目不取那 200 条节点记录（load.ts 读项目详情）
+ *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -85,7 +86,9 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   const 锁数 = await 锁数P;
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
   // 我写入的补画像、项目已转走 / 进公海：写入人进不了项目页，在客户详情项目区给一条只读回执（企业版；出错当没有）
-  const 转走回执 = 企业版() ? await 取转走回执(me, customerId).catch(() => []) : [];
-  const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
+  const [转走回执, 后售们] = await Promise.all([
+    企业版() && !选项?.不取回执 ? 取转走回执(me, customerId, new Set(可看.map((p) => p.id))).catch(() => []) : Promise.resolve([]),
+    后售项目们(页签们.map((p) => ({ ...p, customerId }))),
+  ]);
   return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(转走回执.length ? { 转走回执 } : {}) };
 }

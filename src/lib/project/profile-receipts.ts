@@ -26,22 +26,25 @@ export type 转走回执 = { 项目名: string; 状态: string; 下一步: strin
 
 /**
  * 写入人在项目转走后进不了项目页、刷新恢复的回执（取恢复回执Action 对管不了的人返回空）到不了他眼前：
- * 客户详情项目区（他还能看到这位客户时）补一条只读回执。先用一次查询看这位客户名下有没有我写过的补画像，没有就不再往下查。
+ * 客户详情项目区（他还能看到这位客户时）补一条只读回执。只出「项目已转给别人」这一种（客户 E-543：告诉他找新负责人）；
+ * 进公海、角色变了不出；我此刻还能看到的项目（已在页签里，传 已看到）不出，避免说两遍。
+ * 查询：项目 id 一次、审计一次（没写过就不再往下）；再逐个有写的项目取记录，凑满 最多恢复条数 条就停。
  */
-export async function 取转走回执(me: Parameters<typeof 能管项目>[0], customerId: string): Promise<转走回执[]> {
-  // 限定层下转走的项目写入人看不到，列出来只为和自己的写入留痕对号（只用 id，不出库）
-  const 项目们 = await 看全部(() => prisma.project.findMany({ where: { customerId, deletedAt: null }, select: { id: true }, take: 50 }));
+export async function 取转走回执(me: Parameters<typeof 能管项目>[0], customerId: string, 已看到?: ReadonlySet<string>): Promise<转走回执[]> {
+  // 限定层下转走的项目写入人看不到，列出来只为和自己的写入留痕对号（只用 id，不出库）；按更新时间新的在前
+  const 项目们 = await 看全部(() => prisma.project.findMany({ where: { customerId, deletedAt: null }, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 50 }));
   if (!项目们.length) return [];
   const 行们 = await prisma.auditLog.findMany({
     where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: me.id, OR: 项目们.map((p) => ({ detail: { contains: `"项目":${JSON.stringify(p.id)}` } })) },
     select: { detail: true }, take: 100,
   });
-  const 有写 = 项目们.filter((p) => 行们.some((x) => (x.detail ?? "").includes(`"项目":${JSON.stringify(p.id)}`)));
+  const 有写 = 项目们.filter((p) => !已看到?.has(p.id) && 行们.some((x) => (x.detail ?? "").includes(`"项目":${JSON.stringify(p.id)}`)));
   const 出: 转走回执[] = [];
-  for (const p of 有写.slice(0, 最多恢复条数)) {
+  for (const p of 有写) {
+    if (出.length >= 最多恢复条数) break;
     // 转走后限定层下写入人读不到这个项目：包 看全部 才取得到项目名 / 现负责人；记录里只给他自己的行，人和现值照 能看 守着（看不到不发）
     const r = (await 看全部(() => 取补画像记录们(p.id, { 谁: me.id }, me))).find((x) => x.指引.项目);
-    if (r?.指引.项目) 出.push({ 项目名: r.项目名, ...r.指引.项目 });
+    if (r?.指引.项目 && r.指引.项目.状态.startsWith("项目已转给")) 出.push({ 项目名: r.项目名, ...r.指引.项目 });
   }
   return 出;
 }

@@ -107,6 +107,15 @@ describe("客户详情的项目区", () => {
     expect(await 取(甲)).toBeUndefined();
   });
 
+  it("受限客户详情传 不取回执：同样转走了也不出回执（不带出别的项目名和现负责人）", async () => {
+    await prisma.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 乙.id, userName: "yi", summary: "x", detail: JSON.stringify({ 画像: { 号: "22222222-2222-2222-2222-222222222222", 项目: 同事的, 可撤: true, 写入: [{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }] } }) } });
+    await prisma.project.update({ where: { id: 同事的 }, data: { ownerId: 甲.id, budgetLevel: "预算充足" } });
+    忘掉企业版范围();
+    const 取 = async (不取回执: boolean) => (await 以(乙, async () => 读项目区(乙 as never, 客户, await 客户页项目列表(乙 as never, 客户), null, { 不取回执 }))).转走回执;
+    expect(await 取(false)).toHaveLength(1);
+    expect(await 取(true)).toBeUndefined();
+  });
+
   it("只读回执条：写项目名 + 状态 + 下一步，不出按钮；没有回执不渲染", () => {
     expect(renderToStaticMarkup(转走回执条({ 们: undefined }) ?? null)).toBe("");
     const h = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: "请找现在的负责人 某人" }] })!);

@@ -6,6 +6,7 @@
  *     只有我自己项目上的联系人给联系方式；不给负责人、级别、状态、备注、客户手机号。我自己建的、挂在我项目上的联系人多给编号（能改）
  *   - 右边 = 只有我自己的项目（读项目区，不数同事项目的锁）；沟通只取我这几个项目上的（含前任记在这几个项目上的），
  *     不调 客户沟通汇总（那里有客户级老跟进、别的项目）；待办只取我名下的
+ * 受限页不出「项目已转走」回执（会带出同客户别的项目名和现负责人名，和「只给我自己的项目」不符），读项目区传 不取回执。
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
 import { 后售项目们 } from "@/lib/project/after-sale";
@@ -81,7 +82,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
 
   const [卡, 项目区, 沟通行, 任务, 计划, 号码种类, 职务选项] = await Promise.all([
     拼卡(me, customerId, 底, new Set(我建的.map((c) => c.id))),
-    读项目区(me, customerId, 项目们, 要的, { 不数锁: true }),
+    读项目区(me, customerId, 项目们, 要的, { 不数锁: true, 不取回执: true }),
     看全部(() => prisma.followUpProject.findMany({
       where: { projectId: { in: ids }, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],

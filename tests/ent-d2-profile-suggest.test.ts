@@ -420,6 +420,26 @@ describe("取建议、确认落库（真库）", () => {
         expect(await 取转走回执(我(), "不存在的客户")).toEqual([]);
       });
 
+      it("转走回执只出「转给别人」：进公海不出；我此刻还能看到的项目（传已看到）不出", async () => {
+        await 凭据();
+        const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
+        await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date() } });
+        expect(await 取转走回执(我(), 客)).toEqual([]);
+        await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: null, ownerId: 丙.id } });
+        expect(await 取转走回执(我(), 客, new Set([项目id]))).toEqual([]);
+        expect(await 取转走回执(我(), 客)).toHaveLength(1);
+      });
+
+      it("同一客户写过 4 个项目、被转走的排第 4（更新时间最旧）也能出回执", async () => {
+        const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
+        const 写 = (项目: string) => prisma.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 乙.id, userName: "yi", summary: "x", detail: JSON.stringify({ 画像: { 号: crypto.randomUUID(), 项目, 可撤: true, 写入: [{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }] } }) } });
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id, budgetLevel: "预算充足", updatedAt: new Date("2020-01-01") } });
+        await 写(项目id);
+        for (const n of ["甲", "乙", "丙"]) { const id = (await prisma.project.create({ data: { name: `QA-${n}`, customerId: 客, ownerId: 乙.id, creatorId: 乙.id } })).id; await 写(id); }
+        const 们 = await 取转走回执(我(), 客);
+        expect(们.map((x) => x.项目名)).toEqual(["QA项目"]);
+      });
+
       it("系统管理员看别人写入：只读按写入人算（项目仍在写入人名下 = 不只读；转走 = 只读）", async () => {
         await 凭据();
         const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
