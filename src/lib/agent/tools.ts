@@ -9,7 +9,7 @@
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
-import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
@@ -610,7 +610,7 @@ export const TOOLS: Tool[] = [
           take: 30,
           select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true },
         }),
-        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: { subject: { endsWith: 进公海关待办尾 } } } }),
+        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
       // 同一个人这一段里跟了几次，合成一行——一周跟同一位五次，列五行只是噪音
       const 按人 = new Map<string, { 姓名: string; 次数: number; 最近: string; 最近聊了: string; 跟进状态: string }>();
@@ -627,7 +627,7 @@ export const TOOLS: Tool[] = [
             跟进状态: statusLabel(ctx.b, f.customer.followStatus),
           });
       }
-      const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: { subject: { endsWith: 进公海关待办尾 } } } });
+      const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
       const 金额 = 合计文字(签约合计(全部签约));
       const 签约数 = 全部签约.length;
       return {

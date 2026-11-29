@@ -7,7 +7,7 @@ import { resetDb } from "./reset";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 认意图 } from "@/lib/agent/intents";
-import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { completePlan } from "@/app/(app)/customers/[id]/actions";
 const tool = (name: string) => TOOLS.find(x => x.name === name)!;
 const ctx = () => ({ userId: state.user.id, userName: "QA", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] });
@@ -61,11 +61,13 @@ it("计划完成时间幂等、撤销清空、再完成重记；旧计划时间�
   await prisma.followPlan.create({ data: { subject: "旧已完成", done: true, customerId, ownerId: state.user.id, plannedAt: new Date("2026-10-10") } });
   expect((await tool("my_recap").run({ period: "this_month" }, ctx())).data).toMatchObject({ 完成的计划: 1, 完成时间未知的旧计划: 1 });
 });
-it("进公海自动关的计划（subject 带尾）不算他完成的：本期数和时间未知数都排除", async () => {
+it("进公海、转让自动关的计划（subject 带尾）不算他完成的：本期数和时间未知数都排除", async () => {
   const 做 = (subject: string, doneAt: Date | null) => prisma.followPlan.create({ data: { subject, done: true, doneAt, customerId, ownerId: state.user.id, plannedAt: new Date("2026-10-10") } });
   await 做("自己做完的", 早上);
   await 做(`自动关的${进公海关待办尾}`, 早上);
   await 做(`旧的自动关${进公海关待办尾}`, null);
+  await 做(`转让关的${转让关待办尾}`, 早上);
+  await 做(`旧的转让关${转让关待办尾}`, null);
   expect((await tool("my_recap").run({ period: "this_month" }, ctx())).data).toMatchObject({ 完成的计划: 1 });
   expect((await tool("my_recap").run({ period: "this_month" }, ctx())).data).not.toHaveProperty("完成时间未知的旧计划");
 });

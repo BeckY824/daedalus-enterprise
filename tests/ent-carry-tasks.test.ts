@@ -390,7 +390,52 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     for (const x of [二号, 二号挂, 没点名]) expect((await 看计划(x.id)).ownerId).toBe(乙.id);
   });
 
+  it("转让全算 / 点名都不动挂在别的项目上的计划：赢单项目的售后回访、别的项目的培育计划，勾 / 不勾都留着", async () => {
+    for (const 勾 of [true, false]) {
+      // 客户归老板、乙在这位客户下只有一号 → 全算；二号（赢单）归乙，回访挂二号（项目转一号时乙已不管二号的情形用同一条 owner）
+      const c = await 客户(老板.id, `全算客户${勾}`);
+      const p = await 项目(乙.id, c, `一号${勾}`);
+      const w = await 项目(丙.id, c, `二号${勾}`);
+      await prisma.project.update({ where: { id: w }, data: { result: "交付结清", closedAt: new Date() } });
+      const 回访 = await prisma.followPlan.create({ data: { subject: "售后回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: w } });
+      const 培育 = await prisma.followPlan.create({ data: { subject: "培育", customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: w } });
+      const 挂本 = await 计划(c, 乙.id, "本项目计划", { projectId: p });
+      const 点名别的 = await prisma.followPlan.create({ data: { subject: `回访「一号${勾}」`, customerId: c, ownerId: 乙.id, plannedAt: new Date(), projectId: w } });
+      expect(await 改项目(老板, p, { name: `一号${勾}`, ownerId: 丙.id, amount: 0 }, 勾)).toMatchObject({ ok: true });
+      for (const x of [回访, 培育, 点名别的]) expect(await 看计划(x.id)).toMatchObject({ ownerId: 乙.id, done: false });
+      expect(await 看计划(挂本.id)).toMatchObject(勾 ? { ownerId: 丙.id, done: false } : { ownerId: 乙.id, done: true });
+    }
+  });
+
   describe("市场成员名下的客户（P-转-10）：待办计划不搬不关", () => {
+    it("客户在市场成员名下、项目归销售乙：乙转丙，待办、计划照搬 / 照关（按原项目负责人判）", async () => {
+      const 市 = await 造人("mkt-cust", "市场某客", "SALES");
+      await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
+      for (const 勾 of [true, false]) {
+        const c = await 客户(市.id, `市场客户乙项目${勾}`);
+        const p = await 项目(乙.id, c, `乙项目${勾}`);
+        const t = await 待办(c, 乙.id, `跟进「乙项目${勾}」`);
+        const 计 = await 计划(c, 乙.id, `回访「乙项目${勾}」`);
+        expect(await 改项目(老板, p, { name: `乙项目${勾}`, ownerId: 丙.id, amount: 0 }, 勾)).toMatchObject({ ok: true });
+        expect(await 看(t.id)).toMatchObject(勾 ? { ownerId: 丙.id, done: false } : { ownerId: 乙.id, done: true });
+        expect(await 看计划(计.id)).toMatchObject(勾 ? { ownerId: 丙.id, done: false } : { ownerId: 乙.id, done: true });
+      }
+    });
+
+    it("客户归销售、项目在市场成员名下：转给销售不搬不关市场成员的待办、计划", async () => {
+      const 市 = await 造人("mkt-proj", "市场某项", "SALES");
+      await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops" } });
+      for (const 勾 of [true, false]) {
+        const c = await 客户(乙.id, `销售客户市场项目${勾}`);
+        const p = await 项目(市.id, c, `市场项目${勾}`);
+        const t = await 待办(c, 市.id, `跟进「市场项目${勾}」`);
+        const 计 = await 计划(c, 市.id, `回访「市场项目${勾}」`);
+        expect(await 改项目(老板, p, { name: `市场项目${勾}`, ownerId: 丙.id, amount: 0 }, 勾)).toMatchObject({ ok: true });
+        expect(await 看(t.id)).toMatchObject({ ownerId: 市.id, done: false });
+        expect(await 看计划(计.id)).toMatchObject({ ownerId: 市.id, done: false });
+      }
+    });
+
     for (const [说法, 角色] of [["市场管理", "marketing_mgr"], ["渠运", "channel_ops"]] as const) {
       it(`${说法}名下项目页头转让，勾 / 不勾都不动待办、计划，留痕记手动转让`, async () => {
         const 市 = await 造人(`mkt-${角色}`, "市场某", "SALES");

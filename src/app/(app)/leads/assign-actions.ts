@@ -35,7 +35,7 @@ import { 超上限n, 算一个持有, 记转让, 将回收提醒跟着换人, �
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/enterprise/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
+import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
@@ -351,8 +351,9 @@ async function 分项目给(
     if (改.count !== 1) return 已被分配;
     // 从线索公海里分出来 = 又在推：客户状态按在推项目优先重算（cust-status-auto-db.ts 进出公海重算）；不在公海的分配不动阶段 / 结局，不用算
     if (p.pooledAt) await 进出公海重算(tx, [p.customerId]);
-    // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数
-    const 带待办 = 市场转客户 ? undefined : input.带待办;
+    // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数；
+    // 原负责人是市场成员的（不看客户归谁，兼任销售按销售算）也不搬不关（P-转-10），同 改项目 转让
+    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : input.带待办;
     await 将回收提醒跟着换人(tx, p, 原, input.toUserId);
     const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
@@ -454,7 +455,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -464,7 +465,7 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     if (!看.ok) return null;
     const 线 = 看.线 ?? "内贸";
     const 项目 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
-    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null) };
+    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId) };
   } catch {
     return null;
   }

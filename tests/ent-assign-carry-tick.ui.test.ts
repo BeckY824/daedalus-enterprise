@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "ent-assign-tick", setup(b) {
     const 记=(n,回)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return 回};
     export const 分配线索=记('分配线索',{ok:true}),批量自动分配=记('批量自动分配',{ok:true,结果:[]}),我分出去的线索=async()=>window.__分出去的||[];
     export const 本月分配情况=async()=>[{userId:'u1',name:'王一',line:'内贸',配额:null,已分:0,加额:0,暂停:false}];
-    export const 项目分配线=async()=>window.__分配线空?null:({线:'内贸',可选:window.__可选空?[]:['u1'],市场转客户:window.__市场转客户});
+    export const 项目分配线=async()=>window.__分配线空?null:({线:'内贸',可选:window.__可选空?[]:['u1'],市场转客户:window.__市场转客户,原是市场成员:window.__原市场});
     export const 分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);if(window.__带走失败)throw new Error('断网');return window.__带走||{项目数:0,项目:[]}};
   `);
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -33,13 +33,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(市场转客户: boolean): Promise<{ page: Page; errors: string[] }> {
+async function 打开(市场转客户: boolean, 原市场 = false): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/leads");
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((v) => { const w = window as unknown as { __市场转客户: boolean; __画: () => void }; w.__市场转客户 = v; w.__画(); }, 市场转客户);
+  await page.evaluate((v) => { const w = window as unknown as { __市场转客户: boolean; __原市场: boolean; __画: () => void }; w.__市场转客户 = v.a; w.__原市场 = v.b; w.__画(); }, { a: 市场转客户, b: 原市场 });
   await page.getByRole("button", { name: "开弹窗" }).click();
   await page.locator('[data-testid="assign-line-readonly"]', { hasText: "内贸" }).waitFor();
   return { page, errors };
@@ -48,6 +48,12 @@ const 勾的话 = "原负责人没做完的待办、跟进计划一起转给新�
 
 it("市场首次分给销售：不摆勾", async () => {
   const { page, errors } = await 打开(true);
+  expect(await page.getByText(勾的话).count()).toBe(0);
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("原负责人是市场成员（客户不在市场手里）：不摆勾", async () => {
+  const { page, errors } = await 打开(false, true);
   expect(await page.getByText(勾的话).count()).toBe(0);
   expect(errors).toEqual([]); await page.close();
 });
