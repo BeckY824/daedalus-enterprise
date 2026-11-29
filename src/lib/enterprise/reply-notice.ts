@@ -34,6 +34,7 @@ import { 读占位词 } from "./tri-state-db";
 import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 分配后未跟进话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 我超时未跟进的, 超时提醒分钟 } from "./reply-overdue";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /** 待客户方确认：问题 1。true = 到点提醒（建议答案 B）；客户选 A（只存不提醒）改 false */
 export const 回复提醒开 = true;
@@ -165,6 +166,7 @@ export async function 指定回复提醒扫一遍(现在: Date = new Date()): Pr
     });
   } catch (e) {
     console.error("[指定回复提醒] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("指定回复提醒", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     return 0;
   }
 }

@@ -35,6 +35,7 @@ import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 客户引, 显名列 } from "./customer-title";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
+import { 记夜扫结果, 记夜扫没跑, 夜扫刚出错 } from "@/lib/telemetry/job-error";
 
 export const 提醒时刻 = { 时: 9, 分: 0 } as const;
 const 钟上间隔毫秒 = 5 * 60_000;
@@ -254,6 +255,7 @@ export async function 到期提醒扫一遍明细(现在: Date = new Date()): Pr
     return await 扫(现在);
   } catch (e) {
     console.error("[到期提醒] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("到期提醒", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     return 空明细();
   }
 }
@@ -270,9 +272,21 @@ const g = globalThis as unknown as { __entDueScanAt?: number };
 export async function 钟上到期提醒明细(现在: Date = new Date()): Promise<到期提醒明细> {
   if (!过了提醒时刻(现在)) return 空明细();
   const 隔了 = g.__entDueScanAt === undefined ? null : 现在.getTime() - g.__entDueScanAt;
-  if (隔了 !== null && 隔了 >= 0 && 隔了 < 钟上间隔毫秒) return 空明细();
+  if (隔了 !== null && 隔了 >= 0 && 隔了 < 钟上间隔毫秒) {
+    记夜扫没跑("到期提醒"); // 节流跳过不算成功：别把连败清零
+    return 空明细();
+  }
+  const 前 = g.__entDueScanAt;
   g.__entDueScanAt = 现在.getTime();
-  return 到期提醒扫一遍明细(现在);
+  try {
+    const r = await 到期提醒扫一遍明细(现在);
+    // 这一遍没扫成（里面吞了错、已记一条）：节流时刻退回去，下一分钟就重试，不躲 5 分钟
+    if (夜扫刚出错("到期提醒")) g.__entDueScanAt = 前;
+    return r;
+  } catch (e) {
+    g.__entDueScanAt = 前;
+    throw e;
+  }
 }
 
 /** 同上，只回新记了几条通知 */

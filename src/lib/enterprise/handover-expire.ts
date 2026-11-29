@@ -21,6 +21,7 @@ import { 视图中跳过 } from "./view-as";
 import { 待确认, 已作废, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -124,6 +125,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
     return 作废了;
   } catch (e) {
     console.error("[移交作废] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("移交作废", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     return 0;
   }
 }

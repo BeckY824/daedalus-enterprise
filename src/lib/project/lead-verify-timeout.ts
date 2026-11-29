@@ -23,6 +23,7 @@ import { 该做, 不执行, 超时提醒到期, 超时转出安排, 超时自动
 import { 重复咨询来源 } from "./system-created";
 import { 有效线索节点 } from "./stage-gates";
 import { 实际待, 无效交给, 被等的人们, 到期落定, type 待哪步 } from "./lead-verify";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 export const 验证时限通知种类 = "验证时限";
 type 钟步 = "市场复核" | "销售终验" | "总管理终判";
@@ -182,6 +183,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     }
   } catch (e) {
     console.error("[验证时限] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("验证时限", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }

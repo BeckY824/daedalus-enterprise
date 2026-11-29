@@ -28,6 +28,7 @@ import { 挂靠进公海状态 } from "@/lib/owner-log-db";
 import { recordAudit } from "@/lib/audit";
 import { 系统 } from "@/lib/project/timeout";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 export const 挂靠超时小时 = 24;
 const 小时毫秒 = 3_600_000;
@@ -296,6 +297,7 @@ export async function 挂靠超时转上级(现在: Date = new Date()): Promise<
     return n;
   } catch (e) {
     console.error("[挂靠审批] 超时转上级出错，下一遍再试", e);
+    记夜扫结果("挂靠审批", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     return 0;
   }
 }

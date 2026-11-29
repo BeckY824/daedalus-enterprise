@@ -17,6 +17,7 @@
  *   R1 同一「错误名 + 错误码 + 路由」≥5 次（服务端出错 + 浏览器错误边界）→ 只有 1 个人撞上算单员工个案，只发我方；≥2 人发客户群
  *   R2 服务端出错合计 ≥15 次 → 只发我方；≥3 个不同的人碰到错 → 发客户群
  *   R3 数据库类（错误码 P20xx）合计 ≥3 次 → 发客户群
+ *   （R1 / R3 不统计夜扫行，夜扫只走 R5）
  *   R5 夜扫任务（nightly.ts 那 15 项）同一项连续失败 ≥3 次 → 只发我方（记录由 lib/telemetry/job-error.ts 写，带连败次数 n，不带客户数据）
  *   R4 探活连续 2 次不通 → 只发我方（「服务挂了」不在客户群那 3 类里）
  * 去重 / 静默：同一条 60 分钟内只报一次；还在发生每满 60 分钟补一条；连续 30 分钟为 0 发「已恢复」（探活通了立即恢复）；
@@ -194,8 +195,10 @@ export function 评规则(记录, 现在) {
   const 近 = 记录.filter((x) => 时刻(x.t) >= 现在 - 窗口毫秒);
   const 出 = [];
   // R1
+  // 夜扫行（type=夜扫任务出错）不进 R1 / R3：它们有 R5 管，且不该借 P 码把夜扫出错推到客户群
+  const 非夜扫 = 近.filter((x) => !夜扫出错(x));
   const 组 = new Map();
-  for (const x of 近) {
+  for (const x of 非夜扫) {
     const k = 组键(x);
     if (!组.has(k)) 组.set(k, []);
     组.get(k).push(x);
@@ -211,7 +214,7 @@ export function 评规则(记录, 现在) {
       名: "同类错误连发",
       客户: !不够人,
       近10: rs.length,
-      近60: 记录.filter((y) => 组键(y) === k).length,
+      近60: 记录.filter((y) => !夜扫出错(y) && 组键(y) === k).length,
       内容: 明细(rs, [`规则：同一类错误 10 分钟内 ${rs.length} 次（线 ${阈值.R1次数}）${不够人 ? (人 === 0 ? "，认不出员工" : "，仅 1 位员工（个案）") : ""}`, `错误：${x.name || "?"}${x.code ? ` / ${x.code}` : ""}　路由：${x.route ?? "?"}`]),
     });
   }
@@ -224,12 +227,12 @@ export function 评规则(记录, 现在) {
     出.push({ 键: "R2:people", 名: "多位员工同时撞上报错", 客户: true, 近10: 近.length, 近60: 记录.length, 内容: 明细(近, [`规则：10 分钟内 ${人数(近)} 位员工碰到报错（线 ${阈值.R2人数}），共 ${近.length} 次`]) });
   }
   // R3
-  const 库 = 近.filter((x) => 数据库码.test(x.code ?? ""));
+  const 库 = 非夜扫.filter((x) => 数据库码.test(x.code ?? ""));
   if (库.length >= 阈值.R3次数) {
     const m = new Map();
     for (const x of 库) 计(m, x.code);
     const 码串 = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}×${v}`).join(" ");
-    出.push({ 键: "R3:db", 名: "数据库类报错", 客户: true, 近10: 库.length, 近60: 记录.filter((x) => 数据库码.test(x.code ?? "")).length, 内容: 明细(库, [`规则：数据库类错误码 10 分钟内 ${库.length} 次（线 ${阈值.R3次数}）`, `错误码：${码串}`]) });
+    出.push({ 键: "R3:db", 名: "数据库类报错", 客户: true, 近10: 库.length, 近60: 记录.filter((x) => !夜扫出错(x) && 数据库码.test(x.code ?? "")).length, 内容: 明细(库, [`规则：数据库类错误码 10 分钟内 ${库.length} 次（线 ${阈值.R3次数}）`, `错误码：${码串}`]) });
   }
   // R5：夜扫某一项连续失败（只发我方）。记录里的 n 是该任务到这次为止连续失败几次，成功一次清零
   const 夜扫组 = new Map();
@@ -256,11 +259,11 @@ export function 评规则(记录, 现在) {
 /** 键对应的「最近 30 分钟还有没有记录」：恢复判断用 */
 function 键还在发生(键, 记录, 现在) {
   const 近 = 记录.filter((x) => 时刻(x.t) >= 现在 - 恢复毫秒);
-  if (键.startsWith("R1:")) return 近.some((x) => `R1:${组键(x)}` === 键);
+  if (键.startsWith("R1:")) return 近.some((x) => !夜扫出错(x) && `R1:${组键(x)}` === 键);
   if (键.startsWith("R5:")) return 近.some((x) => 夜扫出错(x) && x.route === 键.slice(3));
   if (键 === "R2:total") return 近.some((x) => x.src === "server");
   if (键 === "R2:people") return 近.length > 0;
-  if (键 === "R3:db") return 近.some((x) => 数据库码.test(x.code ?? ""));
+  if (键 === "R3:db") return 近.some((x) => !夜扫出错(x) && 数据库码.test(x.code ?? ""));
   return false;
 }
 

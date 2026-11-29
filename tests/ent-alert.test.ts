@@ -663,4 +663,31 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     const r = await 跑(T0 + 40 * 分);
     expect(r.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("夜扫任务连续失败：夜扫/挂靠审批"))).toBe(true);
   });
+  it("夜扫 P2034 连着 3 分钟：不发客户群（R3 不统计夜扫行），只有 R5 发我方", async () => {
+    记(1, 3, 夜("到期提醒", 1, { code: "P2034", src: "server" }), [undefined]);
+    记(1, 2, 夜("到期提醒", 2, { code: "P2034", src: "server" }), [undefined]);
+    记(1, 1, 夜("到期提醒", 3, { code: "P2034", src: "server" }), [undefined]);
+    const r = await 跑();
+    expect(r.发出.map((x) => x.客户)).toEqual([false]);
+    expect(发往(EVEN)).toHaveLength(0);
+    expect(发往(OURS)).toHaveLength(1);
+    expect(文本(发往(OURS)[0])).toContain("夜扫任务连续失败");
+    expect(r.发出.some((x) => x.内容.includes("数据库类报错"))).toBe(false);
+  });
+
+  it("夜扫同一项 ≥5 条：R1 不再重复报（只有 R5 一条）", async () => {
+    for (let n = 1; n <= 5; n++) 记(1, 6 - n, 夜("飞书推送", n), [undefined]);
+    const r = await 跑();
+    expect(r.发出).toHaveLength(1);
+    expect(r.发出[0].内容).toContain("夜扫任务连续失败");
+    expect(r.发出.some((x) => x.内容.includes("同类错误连发"))).toBe(false);
+  });
+
+  it("真数据库错误（非夜扫）照旧发客户群，不受夜扫行影响", async () => {
+    记(2, 3, { type: "服务端出错", name: "PrismaClientKnownRequestError", code: "P2034", src: "server", route: "/api/x" }, [undefined]);
+    记(1, 1, 夜("到期提醒", 1, { code: "P2034", src: "server" }), [undefined]);
+    expect((await 跑()).发出.some((x) => x.客户)).toBe(false);
+    记(1, 2, { type: "服务端出错", name: "PrismaClientKnownRequestError", code: "P2034", src: "server", route: "/api/x" }, [undefined]);
+    expect((await 跑()).发出.some((x) => x.客户)).toBe(true);
+  });
 });

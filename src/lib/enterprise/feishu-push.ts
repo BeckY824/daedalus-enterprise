@@ -26,6 +26,7 @@ import { 通知文字打码 } from "./notice-mask";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 推送先后 } from "./notice-kinds";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
+import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 export const 飞书推送开关键 = "entFeishuPush";
 const 默认基址 = "https://open.feishu.cn";
@@ -253,11 +254,20 @@ let 上次收拾 = 0;
  * 挂在夜扫钟上（只有跑钟的那个进程），每 10 分钟最多扫一次。返回改了几行
  */
 export async function 收拾卡住的推送(现在: Date = new Date(), 不限频 = false): Promise<number> {
-  if (!不限频 && 现在.getTime() - 上次收拾 < 推送卡住分钟 * 60_000) return 0;
+  if (!不限频 && 现在.getTime() - 上次收拾 < 推送卡住分钟 * 60_000) {
+    记夜扫没跑("飞书推送"); // 节流跳过不算成功：别把连败清零
+    return 0;
+  }
+  const 前 = 上次收拾;
   上次收拾 = 现在.getTime();
-  const r = await prisma.entNotice.updateMany({
-    where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
-    data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
-  });
-  return r.count;
+  try {
+    const r = await prisma.entNotice.updateMany({
+      where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
+      data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
+    });
+    return r.count;
+  } catch (e) {
+    上次收拾 = 前; // 没收拾成：节流时刻退回去，下一分钟重试
+    throw e;
+  }
 }

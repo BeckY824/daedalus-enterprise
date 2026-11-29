@@ -141,6 +141,7 @@ import { 读组织于 } from "./org";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 下一天, 前一天 } from "./cn-workday";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -764,6 +765,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     });
   } catch (e) {
     console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("超时自动转", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }

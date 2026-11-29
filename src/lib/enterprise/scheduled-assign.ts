@@ -37,6 +37,7 @@ import type { 组织 } from "./org";
 import { 能分配 } from "./lead-assign";
 import { 只读角色 } from "./permissions";
 import { 是系统管理员of } from "./org-core";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */
 export const 系统操作人: SessionUser = { id: 系统.id, name: 系统.name, email: "", role: "ADMIN", title: "" };
@@ -172,6 +173,7 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
     });
   } catch (e) {
     console.error("[定时分配] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("定时分配", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }
