@@ -2589,6 +2589,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-item { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .prop-done-item-t { flex: 1 1 0; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
 .prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
+.prop-done-item-b { position: relative; z-index: 1; }
 .prop-done-item-s { color: var(--text-muted); }
 .prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; }
 .prof-undo > .prop-done-item-h { flex-basis: auto; align-self: stretch; }

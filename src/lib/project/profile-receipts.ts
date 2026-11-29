@@ -197,7 +197,10 @@ export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审�
   if (!r) return null;
   // 项目已转走 / 进了公海：此刻本人管不了它，只读、不出按钮（服务端撤回函数照样会拦，并说下一步）
   const 项 = await prisma.project.findFirst({ where: { id: 项目 }, select: { ownerId: true, pooledAt: true } });
-  return { ...r, 本人, 只读: !项 || !能管项目(me, 项, await 权限组织()) };
+  // 本人看：此刻自己管不管得了；系统管理员看别人的：按写入人算（写入人此刻还管得了就不是「不能撤」，只是管理员自己不出按钮）
+  const org = await 权限组织();
+  const 写入人 = 本人 || !项 || !行.userId ? me : await prisma.user.findUnique({ where: { id: 行.userId }, select: { id: true, role: true } });
+  return { ...r, 本人, 只读: !项 || !写入人 || !能管项目(写入人, 项, org) };
 }
 
 /** 项目画像那块「AI 补画像记录」：这个项目全部 ai_apply（新到旧，最多 50 条；任何人补的都显示，撤销入口前端按「是不是本人」决定给不给，服务端撤回函数照样只认本人） */

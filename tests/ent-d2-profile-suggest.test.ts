@@ -42,6 +42,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
 const { 取恢复回执, 取撤销态, 取项目补画像记录们 } = await import("@/lib/project/profile-receipts");
+const { 状态句 } = await import("@/app/(app)/settings/audit-ai-detail");
 const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
@@ -404,6 +405,21 @@ describe("取建议、确认落库（真库）", () => {
         const 态 = (await 取撤销态(我(), 审))!;
         expect(态).toMatchObject({ 本人: true, 只读: true });
         expect(态.指引.项目).toEqual({ 状态: "项目已转给 d2-bing，这里不能再退回", 下一步: "请找 d2-bing 在项目画像里直接改" });
+      });
+
+      it("系统管理员看别人写入：只读按写入人算（项目仍在写入人名下 = 不只读；转走 = 只读）", async () => {
+        await 凭据();
+        const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+        const 管 = await prisma.user.create({ data: { email: "d2-admin-ro", name: "管", title: "", role: "ADMIN", password: "x" } });
+        await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } });
+        const 管我 = { id: 管.id, name: "管", role: "ADMIN" };
+        const a = (await 取撤销态(管我, 审))!;
+        expect(a).toMatchObject({ 本人: false, 只读: false });
+        expect(状态句({ ...a })).not.toContain("不能撤");
+        await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+        const b = (await 取撤销态(管我, 审))!;
+        expect(b.只读).toBe(true);
+        expect(状态句({ ...b })).toContain("不能撤");
       });
 
       it("整卡撤完不恢复；写了自动推进（不可撤）的不恢复", async () => {
