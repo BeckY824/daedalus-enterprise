@@ -36,6 +36,13 @@ function 变了几个<T>(a: Record<string, T> = {}, b: Record<string, T> = {}): 
   return [...键].filter((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)).length;
 }
 
+/** 两份 节点 → 值 的表里哪些键变了（多了、少了、值变了都算），逐行写成「键 旧 → 新」；最多列 5 行，超出写「等 N 处」 */
+function 逐行列<T>(a: Record<string, T> = {}, b: Record<string, T> = {}, 键名: (k: string) => string, 显: (v: T | undefined) => string): { 数: number; 行们: string[] } {
+  const 键 = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
+  return { 数: 键.length, 行们: 键.map((k) => `${键名(k)} ${显(a[k])} → ${显(b[k])}`) };
+}
+const 列话 = (行们: string[], 总: number) => (总 > 5 ? `${行们.slice(0, 5).join("；")}等 ${总} 处` : 行们.join("；"));
+
 export function 组织规则改动(旧: 组织规则, 新: 组织规则): 一处改动[] {
   const 出: 一处改动[] = [];
   const 开关项 = (项: string, a: boolean, b: boolean, 开关: 组织规则开关) => {
@@ -58,16 +65,17 @@ export function 组织规则改动(旧: 组织规则, 新: 组织规则): 一处
 
   const t0 = 旧.超时回收, t1 = 新.超时回收;
   开关项("超时回收", t0.开, t1.开, "node_timeout");
-  const 时长 = 变了几个(t0.节点天数, t1.节点天数) + 变了几个(t0.外贸节点天数, t1.外贸节点天数);
-  数项("超时回收处理时长", 时长, `改了 ${时长} 处进程时长`, "改天数", "node_timeout");
+  const 天显 = (v: number | undefined) => (v == null ? "不设" : `${v} 天`);
+  const 内 = 逐行列(t0.节点天数, t1.节点天数, (k) => k, 天显), 外 = 逐行列(t0.外贸节点天数, t1.外贸节点天数, (k) => `外贸·${k}`, 天显);
+  数项("超时回收处理时长", 内.数 + 外.数, 列话([...内.行们, ...外.行们], 内.数 + 外.数), "改天数", "node_timeout");
   值项("超时计时起算日", t0.起算日 ?? "不设", t1.起算日 ?? "不设", "改起算日", "node_timeout");
   开关项("「仅记录用」项目也超时回收", t0.仅记录用也回收 === true, t1.仅记录用也回收 === true, "record_only_recall");
 
   const p0 = 旧.节点推进, p1 = 新.节点推进;
   开关项("节点推进", p0.开, p1.开, "node_advance");
   值项("节点推进管哪些项目", 范围话(p0.范围), 范围话(p1.范围), "改范围", "node_advance");
-  const 必填 = 变了几个(p0.必填, p1.必填);
-  数项("节点推进必填", 必填, `改了 ${必填} 个进程，现在 ${Object.keys(p1.必填).length} 个进程配了必填`, "改必填", "node_advance");
+  const 必填 = 逐行列(p0.必填, p1.必填, (k) => k, (v) => (v?.length ? v.join("、") : "没配"));
+  数项("节点推进必填", 必填.数, `${列话(必填.行们, 必填.数)}（现在 ${Object.keys(p1.必填).length} 个进程配了必填）`, "改必填", "node_advance");
 
   const s0 = 旧.阶段, s1 = 新.阶段;
   if (s0.推进权限 !== s1.推进权限) 值项("谁能往前推进程", s0.推进权限, s1.推进权限, `改成「${s1.推进权限}」`, "push_perm");
@@ -76,12 +84,18 @@ export function 组织规则改动(旧: 组织规则, 新: 组织规则): 一处
   开关项("「仅记录用」项目", s0.仅记录用 === true, s1.仅记录用 === true, "record_only");
   值项("培育计划字数上限", 字数话(s0.培育计划上限), 字数话(s1.培育计划上限), "改字数上限");
   值项("无效原因字数上限", 字数话(s0.无效原因上限), 字数话(s1.无效原因上限), "改字数上限");
-  const 叫法 = 变了几个(s0.出口叫法 as Record<string, unknown>, s1.出口叫法 as Record<string, unknown>);
-  数项("结束状态叫法", 叫法, `改了 ${叫法} 个阶段`, "改叫法");
+  const 叫法 = 逐行列<readonly [string | null, string | null]>(s0.出口叫法 as Record<string, readonly [string | null, string | null]>, s1.出口叫法 as Record<string, readonly [string | null, string | null]>, (k) => k, (v) => (v ? `${v[0] ?? "默认"}/${v[1] ?? "默认"}` : "默认"));
+  数项("结束状态叫法", 叫法.数, 列话(叫法.行们, 叫法.数), "改叫法");
 
   开关项("客户回收", 旧.三态.开, 新.三态.开, "tri_state");
   const { 开: _a, ...天0 } = 旧.三态, { 开: _b, ...天1 } = 新.三态;
-  if (JSON.stringify(天0) !== JSON.stringify(天1)) 出.push({ 项: "客户回收天数", 前: "", 后: "", 话: "客户回收天数：改了", 开关: "tri_state", 动作: "改天数" });
+  if (JSON.stringify(天0) !== JSON.stringify(天1)) {
+    const 行们: string[] = [];
+    for (const 套 of ["内贸", "外贸"] as const) for (const 段 of ["沉睡", "待回收", "进公海"] as const) {
+      if (天0[套]?.[段] !== 天1[套]?.[段]) 行们.push(`${套}${段} ${天0[套]?.[段] ?? "不设"} → ${天1[套]?.[段] ?? "不设"} 天`);
+    }
+    出.push({ 项: "客户回收天数", 前: "", 后: "", 话: `客户回收天数：${行们.length ? 列话(行们, 行们.length) : "改了"}`, 开关: "tri_state", 动作: "改天数" });
+  }
   return 出;
 }
 

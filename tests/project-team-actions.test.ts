@@ -118,7 +118,7 @@ describe("改组织规则（企业版持有上限）", () => {
     expect((await 读组织规则()).超时回收.开).toBe(false);
     expect(await 改组织规则(改)).toEqual({ ok: true, 收回: 1 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).pooledAt).not.toBeNull();
-    expect((await 记录()).map((r) => r.summary)).toContain("组织规则：超时回收：关 → 开；超时回收处理时长：改了 1 处进程时长；超时计时起算日：2026-11-01 → 不设");
+    expect((await 记录()).map((r) => r.summary)).toContain(`组织规则：超时回收：关 → 开；超时回收处理时长：${p.node} 不设 → 3 天；超时计时起算日：2026-11-01 → 不设`);
     mocks.user = { ...mocks.user, id: 乙, role: "SALES" };
     // 11-01 权限只认业务角色：企业版报错不再说老板
     expect(await 预览超时回收(改)).toMatchObject({ ok: false, error: expect.stringContaining("只有系统管理员") });
@@ -141,7 +141,7 @@ describe("改组织规则（企业版持有上限）", () => {
     expect(await 改组织规则({ 节点推进: { 范围: "乱写" as never } })).toMatchObject({ ok: false, error: expect.stringContaining("管哪些项目") });
     // 摘要写哪项从什么变成什么（设置开关 N9）
     expect((await 记录()).map((r) => r.summary)).toEqual([
-      "组织规则：节点推进：关 → 开；节点推进必填：改了 1 个进程，现在 1 个进程配了必填",
+      "组织规则：节点推进：关 → 开；节点推进必填：潜客培育 没配 → 联系方式、来源（现在 1 个进程配了必填）",
       "组织规则：节点推进：开 → 关",
       "组织规则：节点推进：关 → 开",
       "组织规则：节点推进管哪些项目：全部项目 → 开启之后新建的",
