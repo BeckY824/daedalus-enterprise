@@ -1,0 +1,50 @@
+/**
+ * 组织规则「改回上一版」（C-02，只服务端用）：操作日志里 orgRules 每次保存都存了改后整份规则（detail），
+ * 所以最近一次的「上一版」= 它前面那一行的 detail。组织规则 / 必填清单 / 这个键下的开关都在这一个键里，一起能回；
+ * 单键开关（别的 Setting 键）日志只写「打开 / 关掉」没存旧值，这里不做。
+ * 只回最近一次：最近一行本身就是「改回上一版」时不让连着再回（再回等于改回去，要的话自己改）；
+ * 现在的设置和最近一行留的整份对不上（脚本直接改过库）也不回，免得把别人的改动一起抹掉。
+ */
+import { prisma } from "../prisma";
+import { 字典of } from "./stage-dict";
+import { 规整组织规则, type 组织规则 } from "./org-rules";
+import { 组织规则改动 } from "./org-rules-diff";
+import { 读组织规则 } from "./org-rules-store";
+
+export const 回退摘要头 = "改回上一版";
+
+/** 一行 orgRules 日志的 detail（改后整份）：读不出来 = null。只认四大块都是对象的整份（脚本写的别的形状不当一版） */
+export function 读规则行(detail: string | null): 组织规则 | null {
+  if (!detail) return null;
+  try {
+    const raw: unknown = JSON.parse(detail);
+    const 是对象 = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+    if (!是对象(raw)) return null;
+    const o = raw as Record<string, unknown>;
+    if (!["公海", "超时回收", "节点推进", "阶段"].every((k) => 是对象(o[k]))) return null;
+    return 规整组织规则(raw, 字典of(true));
+  } catch {
+    return null;
+  }
+}
+
+export type 上一版结果 =
+  | { ok: true; 现在: 组织规则; 上一版: 组织规则; 谁: string; at: string; 话们: string[] }
+  | { ok: false; 原因: string };
+
+export async function 读上一版(): Promise<上一版结果> {
+  const 行们 = await prisma.auditLog.findMany({
+    where: { entity: "Setting", entityId: "orgRules" },
+    orderBy: [{ at: "desc" }, { id: "desc" }],
+    take: 2,
+    select: { userName: true, at: true, summary: true, detail: true },
+  });
+  if (行们.length < 2) return { ok: false, 原因: "还没有更早的一版留痕，没有可以改回去的" };
+  const [最近, 更早] = 行们;
+  if (最近.summary.startsWith(回退摘要头)) return { ok: false, 原因: "最近一次已经是「改回上一版」，不能连着再回；要改回去请直接改设置" };
+  const 最近规则 = 读规则行(最近.detail), 上一版 = 读规则行(更早.detail);
+  if (!最近规则 || !上一版) return { ok: false, 原因: "最近两次的留痕没存完整的设置，不能一键改回；请直接改设置" };
+  const 现在 = await 读组织规则();
+  if (JSON.stringify(现在) !== JSON.stringify(最近规则)) return { ok: false, 原因: "现在的设置和最近一次留痕对不上（可能有人在后台直接改过），不能一键改回；请直接改设置" };
+  return { ok: true, 现在, 上一版, 谁: 最近.userName || "系统", at: 最近.at.toISOString(), 话们: 组织规则改动(现在, 上一版).map((x) => x.话) };
+}

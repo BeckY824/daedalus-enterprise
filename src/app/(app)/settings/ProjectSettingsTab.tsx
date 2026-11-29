@@ -14,6 +14,8 @@ import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { 写xlsx } from "@/lib/xlsx-write";
 import type { 导出必填拦截Action } from "./required-block-actions";
+import type { 试算必填Action } from "./revert-trial-actions";
+import { RequiredTrialBar, RevertLastCard, type 回退动作 } from "./RevertTrial";
 import { dayjs } from "@/lib/utils";
 import { useBusinessTimeZone } from "@/lib/business-client";
 // 这两张卡（超时回收、节点推进）只在企业版出现（组织规则 只有企业版才读），节点按企业版字典列
@@ -79,6 +81,10 @@ export type 项目设置 = {
    * 走 props 不在这里 import：这个组件不直接引服务端文件，设置页各 UI 用例打包时不用再一个个替换
    */
   导出拦截?: typeof 导出必填拦截Action;
+  /** 改必填清单前试算（只读，C-05）：谁能改必填清单谁有；没给 = 不摆 */
+  试算必填?: typeof 试算必填Action;
+  /** 组织规则改回上一版（C-02）：只系统管理员有；没给 = 不摆 */
+  回退?: 回退动作;
   /**
    * 按人单设的提成比例（10-28）：人们 = 组织里的销售管理、销售（和已经单设过的人），范围 = 他的业务线用哪一套；
    * 比例 = 已单设的（离职的不在里面）。不是企业版 = null / 没给，卡片不出
@@ -162,10 +168,11 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
         项们={value.类别们} 挡={value.挡.字典} 跑={卡("类别").跑} 加={加项目异常类别} 改={改项目异常类别}
       />
       {value.企业选项 && <EntDictCard 各类={value.企业选项} 谁能用配置={value.分配谁能用 ?? {}} 挡={value.挡.字典} 卡={卡} />}
+      {value.组织规则 && value.回退 && <RevertLastCard 回退={value.回退} {...卡("组织规则")} />}
       {value.组织规则 && <HoldCapCard 规则={value.组织规则.公海} 持有={value.持有} 成员={成员} 挡={value.挡.持有上限} {...卡("组织规则")} />}
       {value.组织规则 && <PoolRouteCard />}
       {value.组织规则 && <TimeoutCard 规则={value.组织规则.超时回收} 挡={value.挡.节点时限} 范围={value.时限节点 ?? "全部"} {...卡("组织规则")} />}
-      {value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} {...卡("组织规则")} />}
+      {value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} 试算={value.试算必填} {...卡("组织规则")} />}
       {value.组织规则 && <StageRuleCard 规则={value.组织规则.阶段} 挡={value.挡.阶段规则} {...卡("组织规则")} />}
       {value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
       {value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
@@ -563,9 +570,9 @@ const 同一份 = (a: string[] = [], b: string[] = []) => a.length === b.length 
  * 改范围当场存（和开关一样），存量项目下次保存或点「完成节点」时按必填走
  */
 function AdvanceCard({
-  规则, 挡, 导出, 忙, 跑, 存,
+  规则, 挡, 导出, 试算, 忙, 跑, 存,
 }: {
-  规则: 组织规则["节点推进"]; 挡: string | null; 导出?: typeof 导出必填拦截Action; 忙: boolean;
+  规则: 组织规则["节点推进"]; 挡: string | null; 导出?: typeof 导出必填拦截Action; 试算?: typeof 试算必填Action; 忙: boolean;
   跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法;
 }) {
   const [必填, set必填] = useState<Record<string, string[]>>(规则.必填);
@@ -649,6 +656,7 @@ function AdvanceCard({
               ))}
             </div>
           ))}
+          {!挡 && 试算 && <RequiredTrialBar 必填={必填} 改了={改了} 试算={试算} />}
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
               <SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton>

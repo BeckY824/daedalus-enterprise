@@ -206,3 +206,12 @@
   .ml-range-pop .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
   .ml-range-pop .ant-picker-panels { flex-direction: column; }
 }
+
+/* 改必填清单前试算、改回上一版（C-05 / C-02）：RevertTrial.tsx */
+.set-trial { margin: var(--s1, 4px) 0 var(--s2, 8px); color: var(--text-muted); overflow-wrap: anywhere; }
+.set-trial-warn { color: var(--text); }
+.set-trial-hint { color: var(--text-muted); }
+.set-trial-gap { margin-bottom: var(--s2, 8px); }
+.set-trial-err { margin-top: var(--s2, 8px); color: var(--danger-text); }
+.set-trial-list { margin: var(--s1, 6px) 0 0; padding-left: 20px; }
+.set-trial-list > li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
