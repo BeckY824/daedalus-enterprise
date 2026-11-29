@@ -227,7 +227,7 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const org = await 权限组织();
   const 在公海 = !!项.pooledAt;
   const 能管 = 能管项目(me, 项, org);
-  // 看的人打不开这个项目：下一步里只写角色、不写负责人名（口径同记录里的指引）
+  // 看的人打不开这个项目：现负责人名照写（P-界面-74 ①），改它的人和现值不写（口径同记录里的指引）
   const 能看 = 能管 || (能看项目(me, 带已加入(项), org) && !(await 原负责人挡着(prisma, me, { id: projectId, pooledAt: 项.pooledAt })));
   const 自己负责 = !在公海 && 项.ownerId === me.id;
   const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;

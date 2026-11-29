@@ -75,18 +75,18 @@ it("带了自动推进（可撤 = false）：日志里也显示状态 + 下一�
 });
 
 it("本人但项目已转走（只读 = true）：无按钮，状态 + 下一步", async () => {
-  const page = await 开({ ...基, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } } });
+  const page = await 开({ ...基, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" } } });
   try {
-    await page.locator("[data-testid=prof-undo-hint-project]", { hasText: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" }).waitFor();
+    await page.locator("[data-testid=prof-undo-hint-project]", { hasText: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" }).waitFor();
     expect(await page.locator("button").count()).toBe(0);
   } finally { await page.close(); }
 });
 
 it("系统管理员看（本人 = false）且写入人已管不了：第三人称原因 + 下一步，无按钮", async () => {
-  const page = await 开({ ...基, 本人: false, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，写入人不能再退回", 下一步: "要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } } });
+  const page = await 开({ ...基, 本人: false, 只读: true, 指引: { 改过: {}, 项目: { 状态: "项目已转给 李四，写入人不能再退回", 下一步: "要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" } } });
   try {
     await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，写入人不能再退回" }).waitFor();
-    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe("要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回");
+    expect(await page.locator("[data-testid=prof-undo-hint-project]").innerText()).toBe("要改请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回");
     expect(await page.locator("button").count()).toBe(0);
   } finally { await page.close(); }
 });

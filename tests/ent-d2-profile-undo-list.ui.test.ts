@@ -101,11 +101,11 @@ it("390 宽：「写入后又改过，不能退」换到下一行，项名不被
 });
 
 it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像」是链接，带 ?project=），不出退回按钮", async () => {
-  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回" } });
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" } });
   try {
     await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，这里不能再退回" }).waitFor();
     const 行 = page.locator("[data-testid=prof-undo-hint-project]");
-    expect(await 行.innerText()).toBe("请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人或有权限的上级在项目页头「项目转让」转回");
+    expect(await 行.innerText()).toBe("请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回");
     expect(await 行.locator("a").getAttribute("href")).toBe("/customers/c1?project=p1");
     expect(await 行.locator("a").innerText()).toBe("项目画像");
     expect(await page.locator("button").count()).toBe(0);
