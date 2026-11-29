@@ -2,12 +2,14 @@
  * 公海按业务线看和领（E-494 第 1 阶段，客户最终口径 E-500 11-28）。判线一处写：公海线of（纯函数）+ 批量取料（公海客户线们 / 公海项目线们）。
  * 以后 Even 改口径只动这一个文件。
  *
- * 判线链条（E-500）：
+ * 判线链条（E-500，r3 加电话 E-505）：
  *   ① 项目地址 → ② 客户地址（大陆不含港澳台 = 内贸，其余含港澳台 = 外贸，复用 customer-region.ts 区域判）
+ *   → ②½ 电话（客户和联系人的号码：大陆手机 = 内贸，+ / 00 开头非 86 = 外贸，大陆座机不判；号码互相打架 = 这一步判不出，常量 电话冲突即判不出 默认 true 时整条判不出、不往下看首次负责人，E-509）
  *   → ③ 首次负责人的线（客户换负责人日志里最早的「合格」原负责人：占位账号、没设线的、市场类不承担业务线的角色都跳过，往日志里下一位找；全跳完才落到 ④ 现负责人）
  *   → ④ 现负责人的线（占位账号不算）→ ⑤ 管理设线（系统管理员给判不出的行设的线，存在专用列 poolLine，见 设公海线，flowLine 不参与公海判线）→ 判不出（常量 未定线）
  *   不拿手填业务线（bizLine）兜底。
- * 谁看 / 谁领（公海看领范围）：销售、销售管理、条线总管理只看只领本线；系统管理员两线都看都领；没设业务线的非系统管理员没有公海权限；
+ * 谁看 / 谁领（公海看领范围）：销售、销售管理、条线总管理只看只领本线；系统管理员两线都看都领；没设业务线的非系统管理员没有公海权限，
+ *   除非系统管理员给他单勾了「公海两线都看」（EntMember.poolBoth，E-506，只影响公海，不改线索分配）；
  *   判不出的行：设了线的人和系统管理员都看得到，谁都领不了，系统管理员设线之后才进对应线。
  * 市场成员号码查重后的领取（dedupe-claim.ts）不走这里；全局搜索照旧。
  */
@@ -25,6 +27,8 @@ import { 是业务线 } from "./assign-line";
 import { 企业版 } from "./switch";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 规整手机号 } from "@/lib/phone";
+import { 是占位号 } from "@/lib/placeholder-phone";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 地址 = Partial<客户地址> | null | undefined;
@@ -32,9 +36,32 @@ type 地址 = Partial<客户地址> | null | undefined;
 /** 判不出（地址、首次负责人、现负责人、管理设线都没有） */
 export const 未定线 = "未定线" as const;
 
+/**
+ * 号码打架（同一客户既有大陆号又有境外号，或多个号码互相矛盾）时怎么办。Even 11-29 E-509：直接判不出，不往下看首次负责人。
+ * true = 整条落成判不出（只有管理设线能救）；false = 这一步当没判出，接着看首次负责人 → 现负责人
+ */
+export const 电话冲突即判不出 = true;
+
+/** 一个号码判哪条线：大陆手机 1[3-9]xx 11 位（可带 +86 / 86）= 内贸；+ / 00 开头非 86（含 852 / 853 / 886）= 外贸；大陆座机、占位号、认不出的 = null 不判 */
+export function 号码线(v: string | null | undefined): 线 | null {
+  if (!v || 是占位号(v)) return null;
+  const s = 规整手机号(v);
+  if (/^1[3-9]\d{9}$/.test(s)) return "内贸";
+  if (s.startsWith("+") && !/^\+86/.test(s) && /^\+\d{7,}/.test(s)) return "外贸";
+  return null;
+}
+
+/** 一堆号码合起来判：都不判 = null；都同一线 = 那条线；既有内贸又有外贸 = 冲突 */
+export function 电话定线(号码们: readonly (string | null | undefined)[]): 线 | null | "冲突" {
+  const 线们 = new Set(号码们.map(号码线).filter((l): l is 线 => !!l));
+  return 线们.size > 1 ? "冲突" : ([...线们][0] ?? null);
+}
+
 export type 判线料 = {
   /** 按优先级排好的地址（项目 → 客户）；第一个认得出区域的说了算 */
   地址们: readonly 地址[];
+  /** 客户和联系人的号码（地址判不出时才看；空 = 这一步跳过） */
+  电话们?: readonly (string | null | undefined)[];
   /** 首次负责人当前的成员线（没有 / 没设线 / 市场类 = null） */
   首次负责人线?: string | null;
   /** 现负责人当前的成员线（占位账号、没设线 = null） */
@@ -46,11 +73,16 @@ export type 判线料 = {
 export type 公海线 = 线 | typeof 未定线;
 
 /** 公海里一行算哪条线：内贸 / 外贸 / 未定线（判不出） */
-export function 公海线of(x: 判线料): 公海线 {
+export function 公海线of(x: 判线料, 冲突即判不出: boolean = 电话冲突即判不出): 公海线 {
   for (const a of x.地址们) {
     const l = 区域定线(区域of(a));
     if (l) return l;
   }
+  const 电 = 电话定线(x.电话们 ?? []);
+  if (电 === "冲突") {
+    // 号码打架：默认整条判不出，只认管理设线（系统管理员改线，E-494 r3）；关掉开关时当这一步没判出、接着往下
+    if (冲突即判不出) return 是业务线(x.管理设线) ? x.管理设线 : 未定线;
+  } else if (电) return 电;
   for (const l of [x.首次负责人线, x.现负责人线, x.管理设线]) if (是业务线(l)) return l;
   return 未定线;
 }
@@ -72,7 +104,10 @@ export function 公海看领范围(me: 谁, org: 组织 | null): 范围 {
   if (process.env.VITEST === "true" && !(globalThis as { __公海按线测试?: boolean }).__公海按线测试) return 放;
   if (是系统管理员(me, org)) return { 限: null, 无权: false };
   // 限哪条线 = 自己成员记录上的业务线；没设线 = 没有公海权限（E-500：设了线再开）
-  const 限 = org.成员.get(me.id)?.line ?? null;
+  const m = org.成员.get(me.id);
+  // 单勾「公海两线都看」的人（E-506）：两线都看都领，不管设没设线；只管公海，线索分配不读它
+  if (m?.公海两线 && !m.line) return { 限: null, 无权: false };
+  const 限 = m?.line ?? null;
   return { 限, 无权: !限 };
 }
 /** 范围里一行看得见：判不出的设了线的人都看得到 */
@@ -101,13 +136,26 @@ async function 成员线们(db: 库): Promise<Map<string, string | null>> {
   return new Map((await db.entMember.findMany({ select: { userId: true, line: true, bizRole: true } })).map((m) => [m.userId, 按区域分配的角色们.includes(m.bizRole as never) ? null : m.line]));
 }
 
-type 客户料 = { id: string; salesOwnerId: string; poolLine: string | null; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null };
+type 客户料 = { id: string; phone: string; salesOwnerId: string; poolLine: string | null; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null };
 type 项目料 = { id: string; customerId: string; ownerId: string; poolLine: string | null; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; bizLine: string | null; createdAt: Date };
-const 客户列 = { id: true, salesOwnerId: true, poolLine: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } as const;
+const 客户列 = { id: true, phone: true, salesOwnerId: true, poolLine: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } as const;
 const 项目列 = { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true, ownerId: true, poolLine: true, customerId: true, createdAt: true } as const;
 
 /** 首次负责人合格：不是占位账号、有业务线（没设线 / 市场类在 成员线们 里是 null）；不合格的跳过，往日志里下一位找（E-500） */
 const 合格首次 = (id: string, 占位: ReadonlySet<string>, 线表: ReadonlyMap<string, string | null>): boolean => !占位.has(id) && 是业务线(线表.get(id));
+
+/** 客户的号码们：客户自己的联系电话 + 名下没删的联系人电话（判线「看电话」那一步用）。ids = null：整个客户公海 */
+async function 客户电话们(db: 库, 客户们: readonly { id: string; phone: string }[], ids: readonly string[] | null): Promise<Map<string, string[]>> {
+  const 出 = new Map<string, string[]>(客户们.map((c) => [c.id, c.phone ? [c.phone] : []]));
+  const 取 = async (where: Prisma.ContactWhereInput) => {
+    for (const r of await 看全部(() => db.contact.findMany({ where: { deletedAt: null, phone: { not: null }, ...where }, select: { customerId: true, phone: true } }))) {
+      if (r.phone) 出.get(r.customerId)?.push(r.phone);
+    }
+  };
+  if (ids === null) await 取({ customer: { pool: { isNot: null }, deletedAt: null } });
+  else for (const 批 of 分批(ids)) await 取({ customerId: { in: 批 } });
+  return 出;
+}
 
 /** 各客户最早一位合格的原负责人（批量：一句取全部、内存里留最早） */
 async function 客户首次负责人们(db: 库, ids: readonly string[] | null, 占位: ReadonlySet<string>, 线表: ReadonlyMap<string, string | null>): Promise<Map<string, string>> {
@@ -147,12 +195,13 @@ export async function 公海客户线们(db: 库, ids: readonly string[] | null,
   };
   if (ids === null) await 取({ pool: { isNot: null } });
   else for (const 批 of 分批(ids)) await 取({ id: { in: 批 }, ...(含非公海 ? {} : { pool: { isNot: null } }) });
+  const 电话of = await 客户电话们(db, 客户们, ids === null ? null : 客户们.map((c) => c.id));
   const 项目地址of = new Map<string, 项目料>();
   for (const p of 项目们) if (!项目地址of.has(p.customerId) && 区域定线(区域of(p))) 项目地址of.set(p.customerId, p);
   const 出 = new Map<string, 公海线>();
   for (const c of 客户们) {
     const 人 = 首次.get(c.id);
-    出.set(c.id, 公海线of({ 地址们: [项目地址of.get(c.id), c], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(c.salesOwnerId), 管理设线: c.poolLine }));
+    出.set(c.id, 公海线of({ 地址们: [项目地址of.get(c.id), c], 电话们: 电话of.get(c.id), 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(c.salesOwnerId), 管理设线: c.poolLine }));
   }
   return 出;
 }
@@ -181,10 +230,12 @@ export async function 公海项目线们(db: 库, ids: readonly string[], 选项
   for (const 批 of 分批(ids)) {
     项目们.push(...(await 看全部(() => db.project.findMany({ where: { id: { in: 批 }, deletedAt: null }, select: { ...项目列, customer: { select: 客户列 } } }))));
   }
-  const 客户首次 = await 客户首次负责人们(db, [...new Set(项目们.map((p) => p.customerId))], 占位, 线表);
+  const 客户ids = [...new Set(项目们.map((p) => p.customerId))];
+  const 客户首次 = await 客户首次负责人们(db, 客户ids, 占位, 线表);
+  const 电话of = await 客户电话们(db, 项目们.map((p) => p.customer), 客户ids);
   for (const p of 项目们) {
     const 人 = 项首次.get(p.id) ?? 客户首次.get(p.customerId);
-    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? (选项.不认客户负责人 ? null : 线表.get(p.customer.salesOwnerId)), 管理设线: p.poolLine ?? p.customer.poolLine }));
+    出.set(p.id, 公海线of({ 地址们: [p, p.customer], 电话们: 电话of.get(p.customerId), 首次负责人线: 人 ? 线表.get(人) : null, 现负责人线: 线表.get(p.ownerId) ?? (选项.不认客户负责人 ? null : 线表.get(p.customer.salesOwnerId)), 管理设线: p.poolLine ?? p.customer.poolLine }));
   }
   return 出;
 }
@@ -281,6 +332,13 @@ export async function 滤掉别线公海项目<T extends { id: string }>(me: 谁
   const 缺 = 行.filter((r) => !表.has(r.id)).map((r) => r.id);
   const 补 = 缺.length ? await 公海项目线们(prisma, 缺) : new Map<string, 公海线>();
   return 行.filter((r) => { const l = 表.get(r.id) ?? 补.get(r.id); return !l || (选项.判不出也滤 ? 行可领(范, l) : 行可见(范, l)); });
+}
+
+/** 这批公海项目里判不出内贸 / 外贸的 id（首页 AI 列项目用：判不出的行只给名字，和公海页一个做法，E-494 r3） */
+export async function 公海项目判不出(ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const 表 = await 公海项目线们(prisma, ids);
+  return new Set(ids.filter((id) => 表.get(id) === 未定线));
 }
 
 /** 这个人看公海要不要按线过滤（false = 放行 / 系统管理员，什么都看得到；true 含没设线的） */

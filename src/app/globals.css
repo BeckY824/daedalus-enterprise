@@ -4287,6 +4287,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .member-flag-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
 .member-flag-btn.is-readonly { cursor: default; opacity: 1; }
 .member-sysadmin.is-on { color: var(--brand); }
+.member-pool-both.is-on { color: var(--brand); }
 .member-no-settings.is-on { color: var(--warning); }
 .member-no-settings.is-on::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-45deg); }
 .team-dept-name { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 240px; min-width: 0; }

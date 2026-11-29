@@ -20,6 +20,7 @@ import { 超时转重新起算 } from "@/lib/enterprise/reply-overdue";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
 import type { Prisma } from "@/generated/prisma";
+import { 忘掉公海线缓存 } from "@/lib/enterprise/pool-line";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
@@ -296,6 +297,39 @@ export async function 设不管设置(userId: string, on: boolean): Promise<结�
     }, 事务选项);
     if (!r.ok) return r;
     await recordAudit({ user: who.me, action: "update", entity: "EntMember", entityId: userId, summary: `组织架构：${r.人名} ${on ? "勾上" : "取消"}「不管设置」` });
+    改完了();
+    return { ok: true };
+  } catch (e) {
+    return 回话(e);
+  }
+}
+
+/**
+ * 「公海两线都看」（迁移 185，E-494 r3 / E-506）：系统管理员给没设业务线的人单设，公海内贸外贸两线都能看、能领。
+ * 只影响公海看 / 领（pool-line.ts 公海看领范围），不改线索分配、不碰业务线字段；设了业务线的人不用勾（按本线），所以只给没设线的人勾。
+ * 写操作日志。不影响「留一位系统管理员」守卫
+ */
+export async function 设公海两线都看(userId: string, on: boolean): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  if (typeof on !== "boolean") return { ok: false, error: "只能勾或不勾" };
+  try {
+    const r = await prisma.$transaction(async (tx) => {
+      const { users, 原 } = await 读原(tx);
+      const 人 = users.find((u) => u.id === userId);
+      if (!人 || !人.active) return { ok: false as const, error: "这个人不在职" };
+      const 他 = 原.成员.get(userId);
+      if (on && 他?.line) return { ok: false as const, error: `${人.name}已设了${他.line}线，公海按本线看；要两线都看，先把业务线改成「两边都做」` };
+      await tx.entMember.upsert({
+        where: { userId },
+        create: { userId, bizRole: 合角色(他?.角色们 ?? []), poolBoth: on },
+        update: { poolBoth: on },
+      });
+      return { ok: true as const, 人名: 人.name };
+    }, 事务选项);
+    if (!r.ok) return r;
+    await recordAudit({ user: who.me, action: "update", entity: "EntMember", entityId: userId, summary: `组织架构：${r.人名} ${on ? "勾上" : "取消"}「公海两线都看」`, detail: { poolBoth: on } });
+    忘掉公海线缓存();
     改完了();
     return { ok: true };
   } catch (e) {

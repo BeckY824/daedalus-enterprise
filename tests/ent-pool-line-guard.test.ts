@@ -44,7 +44,7 @@ const 公海客户 = async (o: { 标签?: string | null; 放的人?: 人 | null;
   序号 += 1;
   const 占位 = await 无负责人占位Id(prisma);
   const c = await prisma.customer.create({
-    data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, ...(o.标签 === "内贸" ? { addrCountry: "中国", addrProvince: "广东省" } : o.标签 === "外贸" ? { addrCountry: "美国" } : {}), ...(o.无效 ? { poolInvalidAt: new Date() } : {}) },
+    data: { name: `公海客户${序号}`, phone: `010${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, ...(o.标签 === "内贸" ? { addrCountry: "中国", addrProvince: "广东省" } : o.标签 === "外贸" ? { addrCountry: "美国" } : {}), ...(o.无效 ? { poolInvalidAt: new Date() } : {}) },
   });
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动", userId: o.放的人?.id ?? null } });
   if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release" } });
@@ -53,7 +53,7 @@ const 公海客户 = async (o: { 标签?: string | null; 放的人?: 人 | null;
 /** 线索公海里的项目（客户不在客户公海，归 内贸销售）：负责人清空；标签 = bizLine；放的人 = 记一条项目 pool-release */
 const 公海项目 = async (o: { 标签?: string | null; 放的人?: 人 | null } = {}) => {
   序号 += 1;
-  const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: 内贸销售.id } });
+  const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `010${String(序号).padStart(8, "0")}`, salesOwnerId: 内贸销售.id } });
   const p = await prisma.project.create({ data: { name: `公海项目${序号}`, customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date(), ...(o.标签 === "内贸" ? { addrCountry: "中国", addrProvince: "广东省" } : o.标签 === "外贸" ? { addrCountry: "美国" } : {}) } });
   if (o.放的人) {
     await prisma.projectNodeLog.create({

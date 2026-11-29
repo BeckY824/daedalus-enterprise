@@ -859,17 +859,17 @@ export const TOOLS: Tool[] = [
       const rows = 企业版() && rows0.some((p) => p.pooledAt)
         ? await (async () => {
           const [{ 滤掉别线公海项目 }, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
-          const 留 = new Set((await 滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), rows0.filter((p) => p.pooledAt), { 判不出也滤: true })).map((p) => p.id));
+          const 留 = new Set((await 滤掉别线公海项目({ id: ctx.userId }, await 权限组织(), rows0.filter((p) => p.pooledAt))).map((p) => p.id));
           return rows0.filter((p) => !p.pooledAt || 留.has(p.id));
         })()
         : rows0;
-      // E-494 r2：问公海项目时，总数、各阶段数、回填数也只数看得到的（别线、判不出、没设线的不数），不然个数把别线公海项目露出来
+      // E-494 r2：问公海项目时，总数、各阶段数、回填数也只数看得到的（别线、没设线的不数；判不出的和公海页一样数、只给名字，r3），不然个数把别线公海项目露出来
       let total = total0, 各阶段 = 各阶段0, 回填数 = 回填数0;
       if (企业版() && args.pooled === true) {
         const [池, { 权限组织 }] = await Promise.all([import("../enterprise/pool-line"), import("../enterprise/org")]);
         const org = await 权限组织();
         if (池.公海要过滤({ id: ctx.userId }, org)) {
-          const 滤 = <T extends { id: string }>(行: readonly T[]) => 池.滤掉别线公海项目({ id: ctx.userId }, org, 行, { 判不出也滤: true });
+          const 滤 = <T extends { id: string }>(行: readonly T[]) => 池.滤掉别线公海项目({ id: ctx.userId }, org, 行);
           const 数的 = await 滤(await prisma.project.findMany({ where: 计数where, select: { id: true, phase: true } }));
           total = 数的.length;
           各阶段 = [...new Set(数的.map((p) => p.phase))].map((phase) => ({ phase, _count: { _all: 数的.filter((p) => p.phase === phase).length } })) as typeof 各阶段0;
@@ -886,6 +886,8 @@ export const TOOLS: Tool[] = [
       const me = { id: ctx.userId };
       // 公海里同事客户的项目不露客户名（和项目页一个规矩，见 lib/project/db.ts 的 露客户）；按客户名搜到的也剔掉，免得拿名字试出来
       const 字典 = 字典of(企业版());
+      // E-494 r3：判不出内贸 / 外贸的公海项目（设了线的人看得到行）和公海页一个做法：只给名字，不给阶段、节点、金额；谁都领不了，设线后才进对应线
+      const 判不出们 = 企业版() && rows.some((p) => p.pooledAt) ? await (await import("../enterprise/pool-line")).公海项目判不出(rows.filter((p) => p.pooledAt).map((p) => p.id)) : new Set<string>();
       const 列 = rows.filter((p) => !词 || p.name.includes(词) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
@@ -897,7 +899,13 @@ export const TOOLS: Tool[] = [
         data: {
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
-          项目: 列.map((p) => ({
+          项目: 列.map((p) => 判不出们.has(p.id) ? {
+            id: p.id,
+            名称: p.name,
+            客户: "（公海里还判不出内贸 / 外贸的项目，只给名字）",
+            归属: 归属叫法.公海,
+            说明: "判不出内贸 / 外贸，谁都领不了，要系统管理员先设线；不给阶段、节点、金额",
+          } : ({
             id: p.id,
             名称: p.name,
             ...(露客户(me, p, 可见) ? { customerId: p.customerId, 客户: 客户显名(p.customer) } : { 客户: "（公海里同事的客户，看不到名字）" }),

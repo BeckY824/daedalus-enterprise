@@ -299,6 +299,8 @@ export default async function SettingsBody() {
         ...(项目数 ? { 项目阶段: 阶段数of(u.id) } : {}),
         ...(业务角色of ? { 业务角色: 业务角色of(u) } : {}),
         ...(成员行 && 不管设置们.has(u.id) ? { 不管设置: true } : {}),
+        ...(权限org?.成员.get(u.id)?.公海两线 ? { 公海两线: true } : {}),
+        ...(权限org?.成员.get(u.id) && !权限org.成员.get(u.id)!.line ? { 没设线: true } : {}),
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆
         ...(权限org?.成员.get(u.id)?.角色们.includes("director") ? { 系统管理员: { on: 是系统管理员of(权限org, u.id), 有线: 有线们.has(u.id) } } : {}),
         followCount: u._count.followUps,

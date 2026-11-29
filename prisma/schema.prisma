@@ -1557,6 +1557,8 @@ model EntMember {
   dottedManagerId String?
   /// 「不管设置」（迁移 108，11-01）：总管理勾上以后进不了设置页，其余总管理权限照旧（lib/enterprise/permissions.ts 能进设置）
   noSettings      Boolean  @default(false)
+  /// 「公海两线都看」（迁移 185，E-494 r3 / E-506）：系统管理员给没设业务线的人单设，只影响公海看 / 领（内贸外贸两线都行），不改线索分配；没勾且没设线 = 看不到公海
+  poolBoth        Boolean  @default(false)
   updatedAt       DateTime @updatedAt
 
   @@index([deptId])

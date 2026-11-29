@@ -6,14 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
+import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined, EyeOutlined } from "@ant-design/icons";
 import { UserCell } from "@/components/ui";
 import { ROLES } from "@/lib/constants";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
 import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
-import { 设不管设置, 设系统管理员 } from "./org-actions";
+import { 设不管设置, 设公海两线都看, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import BizRoleSelect from "./BizRoleSelect";
@@ -44,6 +44,10 @@ export type Row = {
   业务角色?: 业务角色[];
   /** 企业版：总管理勾了「不管设置」——还是看全部、能转让，但进不了设置页、改不了后台设置（11-01 C1） */
   不管设置?: boolean;
+  /** 企业版：系统管理员给这个人单勾了「公海两线都看」（E-494 r3）：只影响公海看 / 领 */
+  公海两线?: boolean;
+  /** 企业版、在职：没设业务线（只有这样的人才摆「公海两线都看」小开关） */
+  没设线?: boolean;
   /** 企业版、在职的总管理才有（P-判定-06）：on = 是系统管理员；有线 = 设了业务线（没设线的总管理就是系统管理员，开关关不掉） */
   系统管理员?: { on: boolean; 有线: boolean };
   followCount: number;
@@ -137,6 +141,22 @@ export default function MembersTab({
       if (!res.ok) 就地.error(res.error ?? "没改成，请稍后再试");
       else {
         就地.success(on ? `${r.name} 不再管设置` : `${r.name} 又能管设置了`);
+        router.refresh();
+      }
+    } finally {
+      set改不管设置中(null);
+    }
+  };
+
+  /** 勾 / 取消「公海两线都看」（E-506）：只系统管理员能拨，服务端 org-actions 设公海两线都看 再拦一遍 */
+  const on公海两线 = async (r: Row, on: boolean) => {
+    if (改不管设置中) return;
+    set改不管设置中(r.id);
+    try {
+      const res = await 设公海两线都看(r.id, on);
+      if (!res.ok) 就地.error(res.error ?? "没改成，请稍后再试");
+      else {
+        就地.success(on ? `${r.name} 公海两线都能看、能领了` : `${r.name} 公海不再两线都看`);
         router.refresh();
       }
     } finally {
@@ -390,6 +410,23 @@ export default function MembersTab({
                     </button>
                   </Tooltip>
                 )}
+              {/* 「公海两线都看」（E-494 r3 / E-506）：只给没设业务线的人摆；系统管理员拨，别人只在勾上时看到标记 */}
+              {企业版 && (r.没设线 || r.公海两线) && (isAdmin || r.公海两线) && (
+                <Tooltip title={r.公海两线 ? `公海两线都看：内贸、外贸的公海客户和项目都能看、能领，只影响公海，不改线索分配${isAdmin ? "。点一下取消" : ""}` : "没设业务线，公海看不到。点一下设为「公海两线都看」（只影响公海，不改线索分配）"}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!!r.公海两线}
+                    aria-label={`${r.name} 公海两线都看`}
+                    data-testid="member-pool-both"
+                    className={`member-flag-btn member-pool-both${r.公海两线 ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
+                    aria-disabled={!isAdmin || 改不管设置中 !== null}
+                    onClick={() => { if (isAdmin && 改不管设置中 === null) void on公海两线(r, !r.公海两线); }}
+                  >
+                    <EyeOutlined />
+                  </button>
+                </Tooltip>
+              )}
               {/* 「不管设置」只对总管理有意义（11-01 C1）：能改设置的人拨，别人只在勾上时看到标记。
                   和系统管理员小盾牌一样做成角色标签旁的小图标：原来的「☐ 不管设置」勾选框占掉 84px，120 宽的角色列里总管的角色标签被挤没了 */}
               {/* 只给当前是系统管理员的人摆（不管设置只管系统管理员进不进设置；条线总管理本来就进不了） */}
