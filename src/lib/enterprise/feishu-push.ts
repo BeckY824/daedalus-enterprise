@@ -298,11 +298,11 @@ let 上次收拾 = 0;
  * 之后没有谁再推。口径 M-公海-33「飞书发失败不影响待办、不重试、不补发」：不重推，只把状态如实记成「失败」。
  * 挂在夜扫钟上（只有跑钟的那个进程），每 10 分钟最多扫一次。返回改了几行
  */
-export async function 收拾卡住的推送(现在: Date = new Date(), 不限频 = false): Promise<number> {
+export async function 收拾卡住的推送(现在: Date = new Date(), 不限频 = false, 本轮开始?: Date): Promise<number> {
   if (!不限频 && 现在.getTime() - 上次收拾 < 推送卡住分钟 * 60_000) return 0;
   上次收拾 = 现在.getTime();
   const r = await prisma.entNotice.updateMany({
-    where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
+    where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(Math.min(现在.getTime() - 推送卡住分钟 * 60_000, 本轮开始?.getTime() ?? Infinity)) } }, // 本轮开始之后记的行（tick 末才推）不收拾（E-496）
     data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
   });
   return r.count;
