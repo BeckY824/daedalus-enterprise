@@ -20,7 +20,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/scan-query";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
 import { 查重可领, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";
@@ -173,6 +173,8 @@ export async function 恢复无效并重查(类型: string, 值: string): Promis
     }
     const r = await 恢复有效客户([id]);
     if (!r.ok) return { ok: false, error: r.error };
+    // 别人先恢复了（updated 0）：不说「已恢复」，按最新结论摆
+    if (r.updated === 0) return { ok: true, 已不在: true, 提示: 查重提示.被别人恢复了, 查: await 查号码内核(类型, 值, false) };
     return { ok: true, 提示: "已恢复成有效客户，可以照常领取或分配", 查: await 查号码内核(类型, 值, false) };
   } catch (e) { return 不在了(e); }
 }

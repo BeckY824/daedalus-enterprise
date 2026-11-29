@@ -5,8 +5,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null } }));
+const mocks = vi.hoisted(() => ({ 关项目: false, user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), ...(mocks.关项目 ? { projectMode: false } : {}) }) }; });
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
@@ -23,7 +24,7 @@ let 管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };
 const 号 = "13900000188";
 
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllEnvs(); mocks.关项目 = false; });
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -47,7 +48,10 @@ describe("入口一、二：建档向导 / 首页「+」查重（查号码）", 
     expect(r).toMatchObject({ ok: true, 状态: "公海待捞", 提示: 查重提示.已标无效, 已标无效: true });
     expect(r).not.toHaveProperty("可恢复");
     expect(r).not.toHaveProperty("市场可领");
-    expect(查重提示.已标无效).toContain("系统管理员");
+    // 话术不替有权限的副手说「要系统管理员先恢复」；查重框入口只说状态、不说「本次录入已拦截」
+    expect(查重提示.已标无效).not.toContain("系统管理员");
+    expect(查重提示.已标无效查).not.toContain("拦截");
+    expect(查重提示.已标无效查).not.toContain("系统管理员");
   });
 
   it("系统管理员：已标无效 + 可恢复", async () => {
@@ -86,6 +90,26 @@ describe("恢复无效并重查", () => {
     await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: null } });
     当(管, "老板", "ADMIN");
     expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true, 已不在: true });
+  });
+
+  it("两人同时点：后到的恢复 0 个，提示「已被别人恢复」、不说「已恢复」", async () => {
+    当(管, "老板", "ADMIN");
+    // 查重可恢复 那一刻还是无效、动手前被别人恢复了：让第一次 updateMany 先落空
+    const 原 = prisma.customer.updateMany.bind(prisma.customer);
+    const 桩 = vi.spyOn(prisma.customer, "updateMany").mockImplementationOnce((async () => { await 原({ where: { id: 客户id }, data: { poolInvalidAt: null } }); return { count: 0 }; }) as never);
+    try {
+      const r = await 恢复无效并重查("手机号", 号);
+      expect(r).toMatchObject({ ok: true, 已不在: true, 提示: 查重提示.被别人恢复了 });
+      expect(r.ok && r.提示).not.toContain("已恢复成");
+    } finally { 桩.mockRestore(); }
+  });
+
+  it("非项目模式：查号码不摆恢复键，恢复无效并重查也不动手", async () => {
+    mocks.关项目 = true; // 企业版平时锁着项目模式，这里只验 查重可恢复 自己也判了
+    当(管, "老板", "ADMIN");
+    expect(await 查号码("手机号", 号)).not.toHaveProperty("可恢复");
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: false });
+    expect((await prisma.customer.findUnique({ where: { id: 客户id } }))?.poolInvalidAt).not.toBeNull();
   });
 });
 

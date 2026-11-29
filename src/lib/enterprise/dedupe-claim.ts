@@ -133,6 +133,7 @@ export async function 查重可领(meId: string, 号: 验好的号): Promise<boo
  * 回客户 id（只给服务端内部、界面只拿「能」）；不是无效客户、没权限、别线的回 null
  */
 export async function 查重可恢复(me: 谁, 号: 验好的号): Promise<string | null> {
+  if ((await getBusiness()).projectMode !== true) return null; // 恢复有效客户 只在项目模式里有，跟 查重可领 一样
   const org = await 权限组织();
   if (!能恢复(me, org)) return null;
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
