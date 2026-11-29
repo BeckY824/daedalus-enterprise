@@ -164,6 +164,8 @@ it("提交整理（PR4）：点了 POST submit、卡上变「正在转写」带�
   await 灰.page.getByTestId("coach-topic-new").click();
   await 灰.page.getByTestId("coach-review-write").waitFor();
   expect(await 灰.page.getByTestId("coach-review-upload").count()).toBe(0);
+  // E-539：自检不过时下拉里不出「录音会上传做转写」
+  expect(await 灰.page.locator(".rec-head-menu").innerText()).not.toContain("录音会上传做转写");
   await 灰.page.close();
 });
 
@@ -285,6 +287,7 @@ it("手机 390：底部选择板三项、每项 ≥44 高；传文件框整屏�
   const 项 = await page.locator(".crec-sheet-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(项.length).toBe(3);
   for (const h of 项) expect(h).toBeGreaterThanOrEqual(44);
+  expect(await page.getByTestId("coach-review-sheet").innerText()).toContain("录音会上传做转写");
   expect(await 没撑出(page)).toEqual([]);
   await page.locator(".crec-sheet-item").nth(1).click();
   await page.getByTestId("crec-upload").waitFor();

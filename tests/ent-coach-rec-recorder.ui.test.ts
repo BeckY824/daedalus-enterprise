@@ -183,6 +183,7 @@ it("录音可用：下拉「录音点评」能点、第二行写怎么录；打�
   await page.getByTestId("coach-review-voice").click();
   await page.getByTestId("ptt-panel").waitFor();
   expect(await page.getByTestId("ptt-panel").innerText()).toContain("请先告知在场的人正在录音");
+  expect(await page.getByTestId("ptt-upload-notice").innerText()).toContain("录音会上传做转写");
   expect((await page.getByTestId("ptt-btn").innerText()).replace(/\s+/g, "")).toBe("按住说话");
   expect(await page.locator(".ptt-modal .ant-segmented-item-selected").innerText()).toBe("按住说话");
   expect(errors).toEqual([]);
@@ -617,6 +618,7 @@ it("手机 390：选择板「录音点评」能点；面板从底部升起，按
   await page.getByTestId("coach-review-sheet").waitFor();
   const 录 = page.getByTestId("coach-review-sheet").getByTestId("coach-review-voice");
   expect(await 录.isDisabled()).toBe(false);
+  expect(await page.getByTestId("coach-review-sheet").innerText()).toContain("录音会上传做转写");
   await 录.click();
   await page.getByTestId("ptt-panel").waitFor();
   expect(await page.locator(".ant-drawer-bottom .ptt-panel").count()).toBe(1);

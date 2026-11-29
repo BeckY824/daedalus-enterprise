@@ -41,7 +41,7 @@ const 读时长 = (毫秒: number) => `${Math.floor(毫秒 / 60000)}:${String(Ma
  * 下拉：灰字小标题「项目 · 名字（节点）」（设计语言 D2 · M1-b，和「更多操作 ▾」同一句）→「写点评」（原「发起主题」那只框，字段、服务端都不变）→「录音点评」（灰着、点不动，第二行写为什么）
  * 录音点评 PR2（11-22）：开关开着时（服务端给了 数据.录音）多一项「传录音文件」；手机（≤767）上改成从底部弹出的选择板，三项纵排、整行可点。
  * 开关关着时没有 数据.录音，和原来一模一样；PR4 起还要 数据.录音.可录（密钥 + ffmpeg 自检过）才出「传录音文件」
- * PR3（11-22）：可录时「录音点评」放开（第二行「按住说话，或点按录长的」），打开录音面板 components/CoachRecorder/HoldToTalkPanel.tsx
+ * PR3（11-22）：可录时「录音点评」放开（第二行「按住说话；录音会上传做转写」），打开录音面板 components/CoachRecorder/HoldToTalkPanel.tsx
  */
 export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目主题们 | null | undefined; projectId: string; size?: "small" }) {
   const [开, set开] = useState<"写" | "传" | "录" | null>(null);
