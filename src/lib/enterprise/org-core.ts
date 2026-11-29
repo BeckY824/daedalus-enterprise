@@ -35,6 +35,8 @@ export type 组织 = {
   系统管理员标记?: ReadonlySet<string>;
   /** 停用（离职）的人手填的直属上级：成员里不收停用的人，市场复核要找「离职创建人的直属市场管理」（客户 11-05）时查这里。建组织 填 */
   离职上级?: ReadonlyMap<string, string>;
+  /** 停用（离职）的人停用前的业务角色们（EntMember 行里存着的）：转满提醒要认「离职的建线索人是不是销售」，不再逐条查库。建组织 填 */
+  离职角色?: ReadonlyMap<string, readonly 业务角色[]>;
   /** 停用（离职）的人：通知找人时认得出「负责人停用了」，停用前上级也不在职就推系统管理员（M-公海-49）。建组织 填 */
   停用的?: ReadonlySet<string>;
   /**
@@ -154,12 +156,15 @@ export function 建组织(
   const 部门 = new Map(depts.map((d) => [d.id, d]));
   const 成员 = new Map<string, 组织成员>();
   const 离职上级 = new Map<string, string>();
+  const 离职角色 = new Map<string, 业务角色[]>();
   const 停用的 = new Set<string>();
   for (const u of users) {
     if (!u.active) {
       停用的.add(u.id);
       const 上 = 行.get(u.id)?.managerId;
       if (上 && 上 !== u.id) 离职上级.set(u.id, 上);
+      const 角 = 拆角色(行.get(u.id)?.bizRole);
+      if (角.length) 离职角色.set(u.id, 角);
       continue;
     }
     const m = 行.get(u.id);
@@ -177,7 +182,7 @@ export function 建组织(
       不管设置: !!m?.noSettings,
     });
   }
-  return { 成员, 部门, 离职上级, 停用的 };
+  return { 成员, 部门, 离职上级, 离职角色, 停用的 };
 }
 
 /**

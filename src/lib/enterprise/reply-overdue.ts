@@ -849,14 +849,14 @@ export async function 已自动转次数(projectId: string): Promise<number> {
 }
 /**
  * 转满 3 次的提醒发给谁（E-532）：建线索的人是销售 = 他的直属上级（不要求是什么角色）；是市场同事（或离职的）= 直属上级且是市场管理（离职的按离职前手填的那位）。
- * 既是销售又是市场的人按销售处理（提醒直属上级，不论上级什么角色）；离职的销售也算销售：他不在 org.成员 里认不出角色，由调用方按他停用前的业务角色查好传进来（离职销售）。
+ * 既是销售又是市场的人按销售处理（提醒直属上级，不论上级什么角色）；离职的销售也算销售：他不在 org.成员 里，按建组织时记下的停用前业务角色（org.离职角色）认。
  * 找不到 = 不发、只记日志（只到这一层，不往上抄送）
  */
-export function 转满提醒人(org: 组织, 创建人: string, 离职销售 = false): string[] {
+export function 转满提醒人(org: 组织, 创建人: string): string[] {
   const 在 = org.成员.has(创建人);
   const 上 = 在 ? 直属上级of(org, 创建人) : 离职直属上级(org, 创建人);
   if (!上) return [];
-  if (在 ? 是销售(org, 创建人) : 离职销售) return [上];
+  if (在 ? 是销售(org, 创建人) : !!org.离职角色?.get(创建人)?.includes("sales")) return [上];
   return 管理员类别们of(org, 上).has("市场管理") ? [上] : [];
 }
 export const 转满话 = `这条线索超时自动转满 ${自动转上限} 次了，不会再自动转走，请尽快联系客户并记一条有效沟通`;
@@ -1046,10 +1046,7 @@ type 转满项 = { id: string; 名: string; 现负责人: string };
  */
 async function 记转满(收集: Map<string, 转满项[]>, p: 链项目, org: 组织): Promise<void> {
   if (已提醒转满.has(p.id)) return;
-  // 建线索的人离职了：不在 org.成员 里认不出角色，按他停用前的业务角色（EntMember 行还留着）查一次
-  const 离职销售 = !org.成员.has(p.creatorId)
-    && 拆角色((await 看全部(() => prisma.entMember.findUnique({ where: { userId: p.creatorId }, select: { bizRole: true } })))?.bizRole).includes("sales");
-  const 收 = 转满提醒人(org, p.creatorId, 离职销售);
+  const 收 = 转满提醒人(org, p.creatorId);
   if (!收.length) {
     if (!记过没人提醒.has(p.id)) {
       记过没人提醒.add(p.id);
