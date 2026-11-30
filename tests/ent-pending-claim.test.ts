@@ -18,9 +18,10 @@ import { 项目现在 } from "@/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 
 let 王: { id: string }, 渠道: string;
+let 手机序 = 0; // 固定递增，不用随机号（随机号有撞号的可能）
 
 async function 补建(客户名: string, o: { importBatch?: string | null } = {}) {
-  const c = await prisma.customer.create({ data: { name: 客户名, phone: `139${Math.floor(Math.random() * 1e8)}`, salesOwnerId: 王.id, channelId: 渠道 } });
+  const c = await prisma.customer.create({ data: { name: 客户名, phone: `139${String(++手机序).padStart(8, "0")}`, salesOwnerId: 王.id, channelId: 渠道 } });
   const p = await prisma.project.create({
     data: { customerId: c.id, name: 客户名, phase: "线索", node: "潜客培育", ownerId: 王.id, creatorId: "system", importBatch: o.importBatch === undefined ? 补建批次 : o.importBatch, channelId: 渠道 },
   });

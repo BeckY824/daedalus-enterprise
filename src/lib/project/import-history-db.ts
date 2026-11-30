@@ -192,7 +192,7 @@ async function 写名单日志(key: string, summary: string, detail: Record<stri
   if (!(await 已有回填日志(key))) throw new Error(错);
   return true;
 }
-async function 写回填日志(名单: { 历史待补: string[]; 待认领: string[]; 创建人销售留原样: string[] | null }, 判定时刻: Date): Promise<boolean> {
+async function 写回填日志(名单: { 历史待补: string[]; 待认领: string[]; 创建人销售留原样: string[] }, 判定时刻: Date, 总条数: number): Promise<boolean> {
   const 历史待补 = 名单.历史待补.length, 待认领 = 名单.待认领.length;
   if (历史待补 + 待认领 === 0) return false;
   return 写名单日志(回填记号key, `导入标记回填：历史待补 ${历史待补}、待认领 ${待认领}（${回填执行人}执行，冯巍耀批准，E-577 第四条）`, {
@@ -201,19 +201,25 @@ async function 写回填日志(名单: { 历史待补: string[]; 待认领: stri
     批准人: "冯巍耀（客户方系统管理员）",
     依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领；E-581 四.3：原创建人当前带销售 / 销售管理角色的留原样",
     改前: "无标记",
-    改后: { 历史待补, 待认领, 创建人销售留原样: 名单.创建人销售留原样?.length ?? null },
+    改后: { 历史待补, 待认领, 创建人销售留原样: 名单.创建人销售留原样.length, 写了导入时间的总条数: 总条数 },
     判定时刻: 判定时刻.toISOString(),
-    名单: { 历史待补: 名单.历史待补, 待认领: 名单.待认领, 创建人销售留原样: 名单.创建人销售留原样 ?? "补写日志时无法还原（行已先写）" },
+    名单: { 历史待补: 名单.历史待补, 待认领: 名单.待认领, 创建人销售留原样: 名单.创建人销售留原样 },
     备份: "上线部署前 c2 自动备份",
   }, "导入标记回填日志没写进去");
 }
 /** 日志里存的当次名单（重启补写剩下的行时按它写，不重新计算）；日志缺或名单读不出来 = null */
 async function 读回填日志名单(): Promise<{ 历史待补: string[]; 待认领: string[] } | null> {
-  const 行 = await prisma.auditLog.findFirst({ where: { entity: "Setting", entityId: 回填记号key, userName: 回填执行人 }, orderBy: { at: "asc" }, select: { detail: true } });
-  try {
-    const 单 = JSON.parse(行?.detail ?? "null")?.名单;
-    return Array.isArray(单?.历史待补) && Array.isArray(单?.待认领) ? { 历史待补: 单.历史待补, 待认领: 单.待认领 } : null;
-  } catch { return null; }
+  const 单 = await 读日志名单原样(回填记号key);
+  return Array.isArray(单?.历史待补) && Array.isArray(单?.待认领) ? { 历史待补: 单.历史待补, 待认领: 单.待认领 } : null;
+}
+/** 第二次回填的日志名单（导入的 / 卡着的）；读不出来 = null */
+async function 读回填二日志名单(): Promise<{ 导入: string[]; 卡着: string[] } | null> {
+  const 单 = await 读日志名单原样(回填二记号key);
+  return Array.isArray(单?.导入的) && Array.isArray(单?.卡着的) ? { 导入: 单.导入的, 卡着: 单.卡着的 } : null;
+}
+async function 读日志名单原样(key: string): Promise<any> {
+  const 行 = await prisma.auditLog.findFirst({ where: { entity: "Setting", entityId: key, userName: 回填执行人 }, orderBy: { at: "asc" }, select: { detail: true } });
+  try { return JSON.parse(行?.detail ?? "null")?.名单; } catch { return null; }
 }
 
 /** 服务启动时排着跑（instrumentation.ts）；库里有记号就不再跑，同一进程只跑一次，出错下次启动再试。只企业版 */
@@ -233,7 +239,7 @@ export function 导入标记回填一次(): Promise<number> {
       const 判定时刻 = new Date();
       const 空 = await 导入标记回填({ dryRun: true });
       名单 = 空.名单;
-      有日志 = await 写回填日志(空.名单, 判定时刻);
+      有日志 = await 写回填日志(空.名单, 判定时刻, 空.待标);
     }
     const r = await 导入标记回填({ 按名单: 名单 });
     if (r.待标 > 0 || 有日志) {
@@ -367,7 +373,9 @@ export function 导入标记回填二一次(): Promise<number> {
         数 = r.导入的 + r.卡着的;
       }
     } else {
-      const r = await 导入标记回填二();
+      const 存 = await 读回填二日志名单();
+      if (!存) throw new Error("导入标记回填二日志里的名单读不出来");
+      const r = await 导入标记回填二({ 按名单: { 导入: 存.导入, 卡着: 存.卡着 } });
       数 = r.导入的 + r.卡着的;
     }
     await setSetting(回填二记号key, new Date().toISOString());

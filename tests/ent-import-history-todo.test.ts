@@ -492,6 +492,26 @@ describe("回填二：先日志、后写行、最后写记号", () => {
     expect((await 读(p.id)).importTodo).toBe("待认领");
     expect(await prisma.setting.findUnique({ where: { key: key2 } })).not.toBeNull();
   });
+  it("日志写好后写行失败 → 中间新导入一条非销售负责人的线索 → 重启后它仍为空，已标的行与日志名单逐个一致", async () => {
+    重置回填缓存();
+    const 管 = await 建人("销管", "sales_mgr");
+    const ps = [await 导入线索("管四", { 负责人: 管.id }), await 导入线索("管五", { 负责人: 管.id })];
+    await 导入标记回填一次();
+    重置回填缓存();
+    const 坏 = vi.spyOn(prisma.project, "updateMany").mockRejectedValueOnce(new Error("库忙"));
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 导入标记回填二一次()).toBe(0);
+    错.mockRestore(); 坏.mockRestore();
+    expect(await 日志二()).toHaveLength(1);
+    const 后来 = await 导入线索("管六后来", { 负责人: 管.id });
+    重置回填缓存();
+    expect(await 导入标记回填二一次()).toBe(2);
+    expect((await 读(后来.id)).importTodo).toBeNull();
+    const 明细 = JSON.parse((await 日志二())[0].detail!);
+    const 标了 = (await prisma.project.findMany({ where: { importTodo: { not: null } }, select: { id: true } })).map((r) => r.id).sort();
+    expect(标了).toEqual([...明细.名单.导入的, ...明细.名单.卡着的].sort());
+    expect(标了).toEqual(ps.map((p) => p.id).sort());
+  });
 });
 
 describe("六 卡着的线索里负责人不带销售角色的归待认领", () => {
