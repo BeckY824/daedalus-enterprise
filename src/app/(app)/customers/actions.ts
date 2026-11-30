@@ -60,7 +60,7 @@ import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
+import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/dict";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
@@ -1372,7 +1372,7 @@ async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: strin
   // 待分配期间占着负责人一格的建的人不能转让（P-转-21、29M，客户 E-584 第 3 项）：发起转让、直接转都拦；上级 / 系统管理员不是占位人，不受影响
   // 市场成员的客户分给销售（P-转-17、P-转-10）是分配不是转让、会清待分配标记，不拦；给了接手人才能判，没给（预览等）不拦只看谁能转
   if (接手人 && (await 都是市场转销售(ids, 接手人))) return null;
-  return (await 待分配占位的客户(prisma, me.id, ids)).size ? 待分配不能动 : null;
+  return (await 待分配占位的客户(prisma, me.id, ids)).size ? 待分配不能转让 : null;
 }
 
 

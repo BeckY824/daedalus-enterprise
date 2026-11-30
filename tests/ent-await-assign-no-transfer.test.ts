@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
-import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
+import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -64,7 +64,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
   it("批量转让 / 申请移交：被拒，不生成交接、负责人不动", async () => {
     const c = await 客户(销售.id);
     await 待分配项目(c.id, 销售.id);
-    expect(await assignSalesOwner([c.id], 接手.id, null, undefined, 说明)).toEqual({ ok: false, error: 待分配不能动 });
+    expect(await assignSalesOwner([c.id], 接手.id, null, undefined, 说明)).toEqual({ ok: false, error: 待分配不能转让 });
     expect(await prisma.entHandover.count()).toBe(0);
     expect(await 归谁(c.id)).toBe(销售.id);
   });
@@ -72,7 +72,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
   it("就地改负责人（patchCustomer）同样被拒", async () => {
     const c = await 客户(销售.id);
     await 待分配项目(c.id, 销售.id);
-    expect(await patchCustomer(c.id, "salesOwnerId", 接手.id)).toEqual({ ok: false, error: 待分配不能动 });
+    expect(await patchCustomer(c.id, "salesOwnerId", 接手.id)).toEqual({ ok: false, error: 待分配不能转让 });
     expect(await prisma.entHandover.count()).toBe(0);
     expect(await 归谁(c.id)).toBe(销售.id);
   });
@@ -81,7 +81,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
     const a = await 客户(销售.id);
     const b = await 客户(销售.id);
     await 待分配项目(b.id, 销售.id);
-    expect(await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, 说明)).toEqual({ ok: false, error: 待分配不能动 });
+    expect(await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, 说明)).toEqual({ ok: false, error: 待分配不能转让 });
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
@@ -91,7 +91,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
     const h = await prisma.entHandover.findFirstOrThrow();
     await 待分配项目(c.id, 销售.id);
     当(接手);
-    expect(await 确认交接(h.id)).toEqual({ ok: false, error: 待分配不能动 });
+    expect(await 确认交接(h.id)).toEqual({ ok: false, error: 待分配转让不能生效 });
     expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
     expect(await 归谁(c.id)).toBe(销售.id);
   });

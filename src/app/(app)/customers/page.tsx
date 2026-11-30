@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { prisma } from "@/lib/prisma";
-import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
+import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
@@ -422,7 +422,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-05：这一页里我放不回公海的（和服务端 放进公海 同一个判定）；勾的全是放不了的，批量条不摆「放回公海」
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：这些行不灰
       转让待分配ids={企 ? [...(await 待分配占位的客户(prisma, me.id, rows.filter((r) => !r.pool && !(删权限org && 客户在市场手里(删权限org, { salesOwnerId: r.salesOwnerId, pool: null }))).map((r) => r.id)))] : []}
-      转让待分配话={待分配不能动}
+      转让待分配话={待分配不能转让}
       放不了ids={rows.filter((r) => !能放回客户公海(me, { salesOwnerId: r.salesOwnerId, 在公海: !!r.pool }, 删权限org)).map((r) => r.id)}
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
