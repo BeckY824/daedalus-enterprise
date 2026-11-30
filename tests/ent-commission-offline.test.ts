@@ -234,13 +234,28 @@ describe("待判定（E-566 第三态）", () => {
     expect(await 提成(id)).toBeNull();
   });
 
-  it("提醒去重键只按项目：结清 → 退回 → 再结清，销售管理不会收到第二条", async () => {
+  it("提醒去重键按项目 + 打标时刻：同一次标记下结清 → 退回 → 再结清只一条；重新打待判定后再结清收第二条", async () => {
     const id = await 待判定订单("尾款结算");
     await 结清(id);
     expect(await 提醒()).toHaveLength(1);
     await prisma.project.update({ where: { id }, data: { result: null, closedAt: null } });
     await 结清(id);
     expect(await 提醒()).toHaveLength(1);
+    await prisma.project.update({ where: { id }, data: { result: null, closedAt: null, commissionOfflinePendingAt: new Date(Date.now() + 60_000) } });
+    await 结清(id);
+    expect(await 提醒()).toHaveLength(2);
+  });
+
+  it("销售管理设了「只看某人」：不收结清提醒（收件人和能判的人对齐），提醒仍有人收", async () => {
+    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    await setSetting(只看某人键, { [经理.id]: 乙.id });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const id = await 待判定订单("尾款结算");
+    await 结清(id);
+    const 们 = (await 提醒()).map((n) => n.userId);
+    expect(们).not.toContain(经理.id);
+    expect(们.length).toBeGreaterThan(0);
   });
 
   it("提醒发送抛错：结局推进照常成功，待判定标记不动", async () => {

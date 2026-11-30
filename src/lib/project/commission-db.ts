@@ -46,13 +46,13 @@ export function 能填底价(me: 谁, p: { ownerId: string; pooledAt?: Date | nu
 
 /**
  * 待判定（E-566）该问谁：负责人所在业务线的销售管理（业务角色 sales_mgr、线和负责人同一条；没设线的和没设线的算同线），
- * 加负责人的直属上级里的销售管理。一个都没有（线上没设销售管理）= 系统管理员。收提醒和能在提成卡上选是同一批人，系统管理员另外也能选
+ * 加负责人的直属上级里的销售管理（只看某人的不算，和 能判待判定 对齐）。一个都没有（线上没设销售管理）= 系统管理员。收提醒和能在提成卡上选是同一批人，系统管理员另外也能选
  */
 export function 待判定的人们(org: 组织, ownerId: string): string[] {
   const 线 = org.成员.get(ownerId)?.line ?? null;
   const 上 = 直属上级of(org, ownerId);
   const 管 = [...org.成员.entries()]
-    .filter(([id, m]) => m.角色们.includes("sales_mgr") && id !== ownerId && ((m.line ?? null) === 线 || id === 上))
+    .filter(([id, m]) => m.角色们.includes("sales_mgr") && id !== ownerId && !只看的人(org, id) && ((m.line ?? null) === 线 || id === 上))
     .map(([id]) => id);
   return 管.length ? 管 : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 }

@@ -358,7 +358,7 @@ export async function 改节点(
   const 状态开 = await 客户状态自动();
   const 代 = !!选项?.系统代推;
   // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
-  let 待判定提醒: { id: string; name: string; ownerId: string } | null = null;
+  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null;
   const 结 = await 查完再写(async (tx) => {
     待判定提醒 = null;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
@@ -484,7 +484,7 @@ export async function 改节点(
     // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）。企业版进了订单不能退回商机（改节点问题 里拦）
     await 节点变了的提成(tx, p.id, p.phase, 到.phase);
     if (企业版() && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
-      待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId };
+      待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     }
     // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
     // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
@@ -503,7 +503,7 @@ export async function 改节点(
     // 原 = 改之前在哪、下一步是什么：撤销条按它回去（不按页面上可能过时的那份，11-20 审查）
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
   });
-  const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string } | null;
+  const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
   return 结;
 }
