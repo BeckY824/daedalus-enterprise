@@ -280,6 +280,8 @@ export type 项目详情 = {
   members: 组员[];
   /** 企业版提成卡：不是企业版、我看不了（不是组长 / 组员 / 管理员 / 上级）= null，卡片不出 */
   提成: 提成卡 | null;
+  /** 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定；能打开项目的人都有，不受提成卡范围限制。能填 = 负责人，点了去底价格；不给 = 不摆 */
+  底价提示?: { 能填: boolean } | null;
   /** 删项目时一起删掉的：节点留痕（含转让痕）、项目组、沟通和项目的关联 */
   删前清点: { 留痕: number; 组员: number; 沟通: number };
   /** 企业版项目画像（P11）：不是企业版、公海里没领的不给 */
@@ -489,6 +491,7 @@ export type 项目卡点 = { 们: 卡点卡[]; 能发: boolean; 默认: 卡点�
 
 /** 「项目画像」模块壳的落点 id（F-017「去填」需求状态滚过去）：独立页、嵌在客户页两处画像卡挂同一个 */
 const 画像落点 = "project-profile-fold";
+const 提成落点 = "project-commission-fold";
 /**
  * 弹框里一格的标签（D4 · M7-b / M9-a）：* 在前、说明挪到格子下面（fm-help）
  */
@@ -1371,6 +1374,24 @@ export default function ProjectDetail({
       )}
     </Card>
   );
+  /**
+   * 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定就常驻，不发通知；能打开项目的人都看得到（不看提成卡的可见范围）。
+   * 摆在项目名旁边（嵌在客户页时在项目卡头的收藏星旁）：页头本来就有这块、一进页面就在视线里，状态条那行企业版多半是空的。
+   * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
+   */
+  const 去填底价 = () => {
+    定位到模块(提成落点);
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="项目底价"]`)?.focus({ preventScroll: true }), 400);
+  };
+  const 底价标 = p.企业版 && p.底价提示 ? (
+    <Tooltip title={p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+      {p.底价提示.能填 ? (
+        <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
+      ) : (
+        <Tag color="warning" className="pd-nobase" data-testid="proj-nobase">没填底价</Tag>
+      )}
+    </Tooltip>
+  ) : null;
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1381,6 +1402,7 @@ export default function ProjectDetail({
       extra={嵌入 ? (
         // 嵌在客户页：项目收藏星挪到这张卡头（审查 #2，页签行 1024 宽已经很挤），只管当前页签这个项目；编辑笔照旧在最右
         <span className="cd-card-acts">
+          {底价标}
           <ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />
           {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
@@ -2192,7 +2214,7 @@ export default function ProjectDetail({
   const 页头 = (
     <PageHead
       title={p.name}
-      titleAside={<ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />}
+      titleAside={<><ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />{底价标}</>}
       subtitle={`${项目人说法(p)} · 创建于 ${fmtDateTime(p.createdAt)}`}
       extra={p.企业版 ? 企业版页头钮 || undefined : (
         <Space wrap>
@@ -2449,8 +2471,8 @@ export default function ProjectDetail({
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
-              {/* 待补底价时默认展开：提示在卡里，收起就看不到（11-29） */}
-              {折(卡名("提成"), 提成区, undefined, !!(p.提成?.待补底价 && !p.提成.实际))}
+              {/* 待补底价时默认展开：负责人要在卡里填（提示挪到头部标记了，E-560） */}
+              {折(卡名("提成"), 提成区, 提成落点, !!(p.提成?.待补底价 && !p.提成.实际))}
               {嵌入.进程变更卡 && 折(卡名("进程变更"), 变更卡, undefined, false)}
               {p.关联 && 折(卡名("关联客户"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="客户" />, undefined, false)}
               {p.关联 && 折(卡名("关联联系人"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />, undefined, false)}
@@ -2506,7 +2528,7 @@ export default function ProjectDetail({
               {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />)}
               {折("交付", 交付卡)}
               {折("项目组", 项目组卡)}
-              {折("提成", 提成区)}
+              {折("提成", 提成区, 提成落点)}
               {折("进程变更", 变更卡)}
             </aside>
           </div>

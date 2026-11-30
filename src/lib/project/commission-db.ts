@@ -280,6 +280,8 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
   const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } });
   if (c?.basePrice != null) return 0;
   const key = 补底价键(projectId);
+  // 一个项目只发一次（E-562）：不管发给谁、读没读——退出又进订单、换了负责人都不再发第二条
+  if (await tx.entNotice.findFirst({ where: { dedupeKey: key }, select: { id: true } })) return 0;
   const id = randomUUID();
   const r = await tx.entNotice.upsert({
     where: { userId_dedupeKey: { userId: p.ownerId, dedupeKey: key } },
@@ -328,6 +330,22 @@ export async function 节点变了的提成(
       },
     });
   }
+}
+
+/**
+ * 项目头部的「没填底价」标记（E-560）：订单阶段、没填底价、实际提成还没固定。能打开这个项目的人都给（不看 能看提成：销售教练等看不到提成卡的也看得到），
+ * 常驻、不发通知。能填 = 只有项目负责人（能填底价），头部那一下才可点、去提成卡的底价格；别人只看。不是企业版 → null
+ */
+export async function 读底价提示(
+  me: 谁,
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string },
+  org: 组织 | null,
+  db: Pick<Prisma.TransactionClient, "entCommission">,
+): Promise<{ 能填: boolean } | null> {
+  if (!企业版() || p.phase !== "订单") return null;
+  const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, fixedAt: true } });
+  if (c?.basePrice != null || c?.fixedAt) return null;
+  return { 能填: 能填底价(me, p, org) };
 }
 
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */

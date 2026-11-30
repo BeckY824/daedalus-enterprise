@@ -315,10 +315,13 @@ describe("退出订单清掉已固定的实际提成（E-531）：写操作记�
   });
 });
 
-describe("未填底价提示按能不能填分两句（11-29）", () => {
-  it("能填：请补上；不能填（如组员）：由项目负责人填", async () => {
+describe("未填底价提示按能不能填分两句（11-29；E-560 挪到项目头部）", () => {
+  it("头部标记：能填的点一下去底价格，不能填的（如组员）只看；提成卡里不再重复一条", async () => {
     const { readFileSync } = await import("node:fs");
-    const src = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
-    expect(src).toContain('t.能填底价 ? "未填底价，请补上" : "未填底价，由项目负责人填"');
+    const 头 = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
+    expect(头).toContain("p.底价提示.能填 ? \"这个订单还没填底价，填上就固定提成，点一下去填\"");
+    expect(头).toContain("由项目负责人填");
+    const 卡 = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
+    expect(卡).not.toContain("未填底价，请补上");
   });
 });

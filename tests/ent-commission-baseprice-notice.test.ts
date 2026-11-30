@@ -14,7 +14,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补发补底价提醒, 补底价键, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 补发补底价提醒, 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 读组织 } from "@/lib/enterprise/org";
 import { 改项目, 读项目, 建项目 } from "@/lib/enterprise-import/project-target";
 
 let 乙: string, 客户: string;
@@ -90,6 +91,51 @@ describe("提成卡：待补底价", () => {
     await raw.entCommission.create({ data: { projectId: 订单, basePrice: 1 } });
     expect((await 卡(订单)).待补底价).toBeUndefined();
     expect((await 卡(await 项目())).待补底价).toBeUndefined();
+  });
+});
+
+describe("进订单底价提醒按项目只发一次（E-562）", () => {
+  it("进订单 1 条；退回线索再进订单不再发；换了负责人再进也不发；填底价后标已读", async () => {
+    await raw.entMember.create({ data: { userId: 乙, bizRole: "sales" } });
+    const id = await 项目();
+    await 手动进订单(id);
+    expect(await 提醒们(id)).toHaveLength(1);
+    await raw.project.update({ where: { id }, data: { phase: "线索", node: "潜客培育" } });
+    await 手动进订单(id);
+    expect(await 提醒们(id)).toHaveLength(1);
+    const 丙 = await 建人("bing");
+    await raw.project.update({ where: { id }, data: { phase: "商机", node: "方案报价", ownerId: 丙 } });
+    await 手动进订单(id);
+    expect(await 提醒们(id)).toHaveLength(1);
+    expect((await 提醒们(id))[0].readAt).toBeNull();
+    // 负责人换回乙（只有负责人能填底价）
+    await raw.project.update({ where: { id }, data: { ownerId: 乙 } });
+    expect((await 存项目底价({ id: 乙, role: "SALES" } as never, id, 5000)).ok).toBe(true);
+    expect((await 提醒们(id))[0].readAt).not.toBeNull();
+  });
+});
+
+describe("项目头部的没填底价标记：谁能打开项目谁看得到，不受提成卡范围限制（E-560）", () => {
+  const 读 = async (id: string, me: { id: string; role: string }) => {
+    const p = await raw.project.findUniqueOrThrow({ where: { id } });
+    const org = await 读组织();
+    return { 卡: await 读项目提成(me as never, p, [], org, (u) => u, raw), 标: await 读底价提示(me as never, p, org, raw) };
+  };
+  it("销售教练：看不到提成卡，头部标记照样有；负责人本人有且能填；填了底价、实际提成已固定、不在订单都没有", async () => {
+    const 教练 = await 建人("coach");
+    await raw.entMember.create({ data: { userId: 教练, bizRole: "coach" } });
+    await raw.entMember.create({ data: { userId: 乙, bizRole: "sales" } });
+    const 订单 = await 项目({ phase: "订单", node: "生产备货" });
+    const 教练看 = await 读(订单, { id: 教练, role: "SALES" });
+    expect(教练看.卡).toBeNull();
+    expect(教练看.标).toEqual({ 能填: false });
+    expect((await 读(订单, { id: 乙, role: "SALES" })).标).toEqual({ 能填: true });
+    expect((await 读(await 项目(), { id: 教练, role: "SALES" })).标).toBeNull();
+    await raw.entCommission.create({ data: { projectId: 订单, basePrice: 1 } });
+    expect((await 读(订单, { id: 教练, role: "SALES" })).标).toBeNull();
+    const 固定 = await 项目({ phase: "订单", node: "生产备货" });
+    await raw.entCommission.create({ data: { projectId: 固定, basePrice: null, fixedAt: new Date(), fixedBase: 0, fixedRateBase: 2, fixedRatePremium: 30, fixedDeal: 100, fixedTotal: 1 } });
+    expect((await 读(固定, { id: 乙, role: "SALES" })).标).toBeNull();
   });
 });
 

@@ -3303,3 +3303,32 @@ it.each([390, 768])("已开票 %ipx：超长勾的人名一行「…」、悬停
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
 });
+
+/* E-560：订单没填底价，头部（项目名旁）常驻「没填底价」标记；看不到提成卡的人（销售教练等）也有，只看不能点；负责人点了去提成卡的底价格 */
+it("没填底价标记：看不到提成卡的人头部也有、不可点；负责人可点并聚焦底价格；没给就没有", async () => {
+  const { page, errors } = await open(true);
+  const 摆 = (x: unknown) => page.evaluate((v) => (window as unknown as { __over: (x: unknown) => void }).__over(v), x);
+  try {
+    expect(await page.getByTestId("proj-nobase").count()).toBe(0);
+    await 摆({ 提成: null, 底价提示: { 能填: false } });
+    const 标 = page.locator(".proj-head").getByTestId("proj-nobase");
+    await 标.waitFor();
+    expect(await 标.innerText()).toBe("没填底价");
+    expect(await 标.getAttribute("role")).toBeNull();
+    expect(await page.getByText("提成（").count()).toBe(0);
+    // 名字很长也和名字同一行、不掉出页头
+    const [头, 点] = await Promise.all([page.locator(".proj-head").boundingBox(), 标.boundingBox()]);
+    expect(点!.x + 点!.width).toBeLessThanOrEqual(头!.x + 头!.width + 1);
+    // 负责人：默认那份提成卡带着（能填底价）；点标记 → 提成卡的底价格拿到焦点
+    await 摆({ 底价提示: { 能填: true } });
+    const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+    await 钮.waitFor();
+    await 钮.click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "项目底价");
+    // 提成卡里不再重复一条提示
+    expect(await page.getByText("未填底价").count()).toBe(0);
+    await 摆({ 底价提示: null });
+    expect(await page.getByTestId("proj-nobase").count()).toBe(0);
+  } finally { await page.close(); }
+  expect(errors).toEqual([]);
+});

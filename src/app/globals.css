@@ -5210,8 +5210,9 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .pd-cm-row { display: flex; column-gap: 8px; align-items: baseline; margin-bottom: 8px; min-width: 0; flex-wrap: nowrap; }
 .pd-cm-k { color: var(--text-muted); flex: 0 0 68px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
 .pd-cm-row > :not(.pd-cm-k) { min-width: 0; }
-/* 补底价提示是警示不是列表格子：允许折行，必须读得全（11-29） */
-.pd-cm-hint { margin: 0 0 8px; }
+/* 项目头部「没填底价」标记（E-560）：跟在名字 / 收藏星旁，不折行不压缩；负责人可点去填 */
+.pd-nobase { flex: none; margin-inline-end: 0; }
+.pd-nobase.is-act { cursor: pointer; }
 /* 项目底价（输入框 + 保存）：放得下（≥ 160）就摆在值那一列，右栏 1280 只有 140 宽放不下就整组落到下一行占满卡宽，不把数字挤截 */
 .pd-cm-row:has(> .ant-space-compact) { flex-wrap: wrap; row-gap: 4px; }
 .pd-cm-row > .ant-space-compact { flex: 1 1 160px; }
