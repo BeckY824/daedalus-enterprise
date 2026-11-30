@@ -158,7 +158,14 @@ async function 删多出的旧默认(kind: 字典种类, db: Prisma.TransactionC
  * 不因为默认又往后加了几项就被一起补回来；没有记号（从没补过）的才按全部默认补
  */
 const 补新记号 = (kind: 字典种类) => `entDict.defaultAdded.${kind}`;
-const 补到 = (kind: 字典种类) => Math.max(...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+// 没有默认项的类（运营策略等）补到第 0 号；Math.max 不带 0 会对空数组得 -Infinity（11-30 c2 上写进了一行 -Infinity）
+const 补到 = (kind: 字典种类) => Math.max(0, ...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+/** 记号读成数：不是有限数（-Infinity、NaN、乱写）当没写过 */
+const 记号数 = (v: string | null | undefined): number | undefined => {
+  if (v == null) return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
 async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient) {
   const value = String(补到(kind));
   await db.setting.upsert({ where: { key: 补新记号(kind) }, update: { value }, create: { key: 补新记号(kind), value } });
@@ -166,8 +173,9 @@ async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient)
 async function 补新默认(kind: 字典种类, 停用: readonly string[], db: Prisma.TransactionClient) {
   const { 默认 } = 字典定义[kind];
   const 记 = await db.setting.findUnique({ where: { key: 补新记号(kind) } });
-  if (记 && Number(记.value) >= 补到(kind)) return;
-  const 补过到 = 记 ? Number(记.value) || 0 : 0;
+  const 已补到 = 记号数(记?.value);
+  if (已补到 !== undefined && 已补到 >= 补到(kind)) return;
+  const 补过到 = 已补到 ?? 0;
   const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true } });
   const 缺 = 默认.flatMap((name, i) => (默认号of(kind, i) < 补过到 || 现有.some((x) => x.id === 默认id(kind, i)) || 现有.some((x) => x.name === name) ? [] : [{ name, i }]));
   if (缺.length) {
@@ -318,8 +326,8 @@ function 修补记号们(kind: 字典种类): string[] {
 /** 修补都做过了：企业字典本体 这时只会读不会写，返回的就是这一类按 sort、createdAt 排的全部行 */
 function 修补都做过(kind: 字典种类, 记: ReadonlyMap<string, string>, 有行: boolean): boolean {
   if (!有行) return false;
-  const 补新 = 记.get(补新记号(kind));
-  if (补新 === undefined || !(Number(补新) >= 补到(kind))) return false;
+  const 补新 = 记号数(记.get(补新记号(kind)));
+  if (补新 === undefined || !(补新 >= 补到(kind))) return false;
   return 修补记号们(kind).every((k) => 记.has(k));
 }
 async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字典种类, EntDictItem[]>> {

@@ -83,6 +83,23 @@ describe("企业版选项字典", () => {
     expect((await 企业字典("contactKind")).map((x) => x.name)).toEqual(名);
   });
 
+  it("没有默认项的类（运营策略）：补新记号写 0，不写 -Infinity；库里已有的坏值读到时当没写、自动改回 0", async () => {
+    expect(字典定义.channelStrategy.默认).toHaveLength(0);
+    await 企业字典("channelStrategy");
+    const 记 = () => prisma.setting.findUnique({ where: { key: "entDict.defaultAdded.channelStrategy" } });
+    expect((await 记())?.value).toBe("0");
+    for (const k of 字典种类们) {
+      const v = (await prisma.setting.findUnique({ where: { key: `entDict.defaultAdded.${k}` } }))?.value;
+      if (v !== undefined) expect(Number.isFinite(Number(v))).toBe(true);
+    }
+    // c2 上 11-30 写进去的那一行
+    for (const 坏 of ["-Infinity", "NaN"]) {
+      await prisma.setting.update({ where: { key: "entDict.defaultAdded.channelStrategy" }, data: { value: 坏 } });
+      expect(await 企业字典("channelStrategy")).toEqual([]);
+      expect((await 记())?.value).toBe("0");
+    }
+  });
+
   it("加：排最后、同名回错、停用过的同名重新启用、空 / 太长 / 没有的种类回错", async () => {
     const r = await 加字典项(老板, "recycle", "  客户搬迁 ");
     expect(r.ok).toBe(true);
