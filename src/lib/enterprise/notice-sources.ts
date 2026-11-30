@@ -679,6 +679,24 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
 }
 
 /**
+ * 认领老订单（E-560 第 4 项）：原来挂占位账号的历史订单，销售管理认领给 新 之后，只给 新 发这一条（认领给自己也发：底价还得自己补）。
+ * 还没填底价才提醒补底价；填了就只说一声。链项目详情（提成卡在里面）
+ */
+export async function 认领老订单通知(谁点的: 人, 新: string, projectId: string, 项目名: string): Promise<void> {
+  await 稳("认领老订单通知", async () => {
+    if (!(await 收得到分配(新))) return;
+    const 底价 = (await prisma.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } }))?.basePrice ?? null;
+    await notify([新], {
+      kind: "分配",
+      title: 底价 == null ? `你认领了一个历史订单，还没填底价：${项目名}` : `你认领了一个历史订单：${项目名}`,
+      body: 底价 == null ? `${谁点的.name} 把这个原无负责人的订单认领给了你，请在项目的提成卡里补上项目底价` : `${谁点的.name} 把这个原无负责人的订单认领给了你`,
+      link: `/projects/${projectId}`,
+      key: `orphan-claim:${projectId}:${新}`,
+    });
+  });
+}
+
+/**
  * 客户页给已有客户新建项目、指定别人负责：客户不跟着转，接手人多半打不开客户详情，所以链项目详情；
  * 接手人本来就是这位客户的负责人，才链客户详情。自己留着不发
  */

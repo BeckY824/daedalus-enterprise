@@ -105,7 +105,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 待认领 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
 }: {
   行: 项目行[];
   列: 看板一列[];
@@ -153,6 +153,8 @@ export default function ProjectsView({
   能新建?: boolean;
   /** 企业版：我能处理、名下还有东西没交走的离职成员几位（11-03 B7-2）；null 不摆；0 = 我是谁的直属上级，摆入口不带数 */
   待交接?: number | null;
+  /** 企业版：占位账号名下待认领的老订单几个（E-560 第 4 项，销售管理 / 条线总管理才有）；null 不摆 */
+  待认领?: number | null;
   /**
    * 企业版市场角色（11-04 P-界面-05 / 08）：默认 9 列、5 列锁定、多一列「验证结果」；市场管理多一个「创建人」筛选。
    * 已分给圈外的（只看进度）列表、看板里看得到，点不进详情。null = 别的角色，照旧
@@ -664,12 +666,14 @@ export default function ProjectsView({
 
   const 有分出去钮 = (新线索 || 项目页分) && 线索分配开着;
   const 离职交接钮 = !新线索 && !客户页 && 待交接 != null && <Link key="handover" href="/projects/handover"><Button>{待交接 ? `离职交接 ${待交接}` : "离职交接"}</Button></Link>;
+  const 待认领钮 = !新线索 && !客户页 && 待认领 != null && <Link key="orphan-claim" href="/projects/orphan-claim"><Button>{`待认领老订单 ${待认领}`}</Button></Link>;
   /** 项目专用的几颗按钮：项目页在页头；客户页看板视图在筛选行右端（C17 / C4；11-12 起新增项目挪进客户页页头「新建 ▾」） */
   const 项目按钮 = (
     <>
       {有分出去钮 && <AssignedOutButton />}
       {/* 客户页看板视图的离职交接在客户页页头（C15），这里不再摆一个 */}
       {!市场同序 && 离职交接钮}
+      {待认领钮}
       {!新线索 && !客户页 && !切换进筛选 && 看法钮}
       {市场同序 && 离职交接钮}
       {/* 一个主按钮：新线索页叫「新线索」；企业版项目首页叫「新增项目」，点开先选新客户还是老客户（11-01 去掉旁边的下拉）。

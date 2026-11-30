@@ -10,6 +10,7 @@ import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能新建和领取 } from "@/lib/enterprise/permissions";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
+import { 待认领入口 } from "@/lib/enterprise/orphan-order-claim";
 import { 看板三态点 } from "@/lib/project/board-tri-dots";
 import ProjectsView from "./ProjectsViewLazy";
 import { 项目页筛选 } from "./page-query";
@@ -44,5 +45,5 @@ export async function 项目页(me: SessionUser, 原: 项目页参数, 客户页
   const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
   // 客户页看板（C5，P-界面-19 ②）：卡片客户名后的三态色点，这一屏看得到的卡片（每列的 + 列表页的）一次取钟；三态关着、不是客户页不取
   const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
-  return <ProjectsView 三态点={三态点} {...d} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建和领取(me, await 权限组织())} />;
+  return <ProjectsView 三态点={三态点} {...d} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 待认领={企业版() && !客户页 ? await 待认领入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建和领取(me, await 权限组织())} />;
 }
