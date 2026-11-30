@@ -22,3 +22,8 @@ export function 标计划归属<T extends { ownerId: string }>(
     return { ...p, 他人: true, 可操作: 我是系统管理员, 标签: 角色 ? `${角色} · ${的}` : 的 };
   });
 }
+
+/** 待办卡标题的数：别人名下的计划仍列出但不进数（客户口径：市场留下的计划不能算进销售的工作量）；系统管理员看全部照旧（可操作 = true） */
+export function 计入待办数的计划<T extends { 他人?: boolean; 可操作?: boolean }>(计划们: T[]): T[] {
+  return 计划们.filter((p) => !p.他人 || !!p.可操作);
+}

@@ -1,6 +1,6 @@
 /** E-560 第 6 项：客户详情页计划块，别人名下的计划只读、淡显，标出负责人；自己的行为不变；系统管理员照旧能动 */
 import { describe, expect, it } from "vitest";
-import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
+import { 标计划归属, 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 
 const 计划 = (id: string, ownerId: string) => ({ id, subject: `主题${id}`, ownerId });
 const 人 = { 甲: { name: "甲", bizRole: "marketing_mgr" }, 乙: { name: "乙", bizRole: "sales" } };
@@ -22,5 +22,12 @@ describe("标计划归属", () => {
     const [a, b] = 标计划归属([计划("1", "丙"), 计划("2", "丁")], "乙", false, { 丁: { name: "丁", bizRole: null } });
     expect(a.标签).toBe("其他人的计划");
     expect(b.标签).toBe("丁的计划");
+  });
+  it("待办数只数自己的：别人的仍在列表里但不进数；系统管理员看全部", () => {
+    const 全 = [计划("1", "乙"), 计划("2", "甲"), 计划("3", "甲")];
+    const 普通 = 标计划归属(全, "乙", false, 人);
+    expect(普通).toHaveLength(3);
+    expect(计入待办数的计划(普通).map((p) => p.id)).toEqual(["1"]);
+    expect(计入待办数的计划(标计划归属(全, "乙", true, 人))).toHaveLength(3);
   });
 });

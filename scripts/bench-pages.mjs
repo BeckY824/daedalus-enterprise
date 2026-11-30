@@ -3,22 +3,22 @@
  * 发版固定基准：一组固定页面各测 N 次，记「首屏数据到齐」耗时，输出中位数 / P90 / 最小 / 最大，并存 JSON 供改前改后对比。
  * （客户 E-560：以后发版带固定脚本测，改前改后多跑几轮给分布，不再只说一句「差在抖动范围」。）
  *
- * 用法（只读：只登录、只 GET 页面，不写库）：
+ * 用法（只读业务数据：只登录、只 GET 页面；但登录会写会话 / 登录留痕，所以只对 3703 这类副本跑，不对正式库跑）：
  *   BENCH_ACCOUNT=<账号> BENCH_PASSWORD=<密码> \
- *   node scripts/bench-pages.mjs --base http://127.0.0.1:3703 --out 改前.json [--warm 1] [--runs 15] [--customer-id <客户 id>] [--pages 公海全部,首页]
+ *   node scripts/bench-pages.mjs --base http://127.0.0.1:3703 --out 改前.json [--warm 1] [--runs 15] [--customer-id <客户 id>] [--pages pool-all,home]
  *   （账号、密码也可用 --account / --password；脚本里不存任何密码，密码优先用环境变量，免得进 shell 历史）
  *
  * 改前改后对比（不开浏览器，只读两份 JSON）：
  *   node scripts/bench-pages.mjs --compare 改前.json 改后.json [--threshold-ms 50] [--threshold-pct 10] [--fail]
- *   每页输出中位数差、P90 差（新 - 旧，正 = 变慢）；差值同时超过 毫秒阈值 和 百分比阈值 的标「变慢」/「变快」；--fail 时有「变慢」退出码 1。
+ *   每页输出中位数差、P90 差（新 - 旧，正 = 变慢）；差值同时超过 毫秒阈值 和 百分比阈值 的标「变慢」/「变快」；--fail 时有「变慢」、或有「仅旧」/「仅新」的页（两份页面对不上，不能算过）退出码 1。
  *
- * 固定页面（名字固定，改前改后按名字对）：
- *   公海全部（每页 20）  /pool?pageSize=20
- *   公海商机池（每页 100） /pool?attr=商机池&pageSize=100
- *   订单池               /pool?attr=订单池
- *   客户列表             /customers
- *   首页                 /dashboard
- *   客户详情             /customers/<id>：--customer-id 指定；不给就取客户列表第一行的链接（改前改后要用同一个客户，建议显式给）
+ * 固定页面（名字固定，改前改后按名字对；--pages 认短键或全名，对不上会列出全部合法名并退出 2）：
+ *   pool-all     公海全部（每页20）  /pool?pageSize=20
+ *   pool-opp100  公海商机池（每页100） /pool?attr=商机池&pageSize=100
+ *   orders       订单池               /pool?attr=订单池
+ *   customers    客户列表             /customers
+ *   home         首页                 /dashboard
+ *   customer     客户详情             /customers/<id>：--customer-id 指定；不给就取客户列表第一行的链接（改前改后要用同一个客户，建议显式给）
  *
  * 「首屏数据到齐」= 从发起跳转，到文档 load 完成且页面里不再有流式骨架（data-testid="page-skeleton"）为止。
  * 每页先暖 --warm 次（默认 1，不计入），再测 --runs 次（默认 15）。每次整页重新跳转（同一登录会话，不清缓存）。
@@ -30,12 +30,12 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const 固定页面 = [
-  { 名: "公海全部（每页20）", 路径: "/pool?pageSize=20" },
-  { 名: "公海商机池（每页100）", 路径: "/pool?attr=%E5%95%86%E6%9C%BA%E6%B1%A0&pageSize=100" },
-  { 名: "订单池", 路径: "/pool?attr=%E8%AE%A2%E5%8D%95%E6%B1%A0" },
-  { 名: "客户列表", 路径: "/customers" },
-  { 名: "首页", 路径: "/dashboard" },
-  { 名: "客户详情", 路径: null }, // 运行时按 --customer-id 或客户列表第一行补
+  { 键: "pool-all", 名: "公海全部（每页20）", 路径: "/pool?pageSize=20" },
+  { 键: "pool-opp100", 名: "公海商机池（每页100）", 路径: "/pool?attr=%E5%95%86%E6%9C%BA%E6%B1%A0&pageSize=100" },
+  { 键: "orders", 名: "订单池", 路径: "/pool?attr=%E8%AE%A2%E5%8D%95%E6%B1%A0" },
+  { 键: "customers", 名: "客户列表", 路径: "/customers" },
+  { 键: "home", 名: "首页", 路径: "/dashboard" },
+  { 键: "customer", 名: "客户详情", 路径: null }, // 运行时按 --customer-id 或客户列表第一行补
 ];
 
 /** 中位数 */
@@ -95,18 +95,39 @@ function 读参() {
   return { 参, 取, 有: (k) => 参.includes(k) };
 }
 
+/** 数值参数校验：不合法直接报错退出 2，不悄悄改成默认值 */
+export function 数参(名, 值, 要求, 合法) {
+  const n = 值 === undefined || String(值).trim() === "" ? NaN : Number(值);
+  if (!合法(n)) { console.error(`${名} 必须是${要求}，收到「${值}」`); process.exit(2); }
+  return n;
+}
+
+/** --pages：短键或全名都认；对不上的列出全部合法名后退出 2（不悄悄丢页）。不给 = 全部 */
+export function 选页面(参数) {
+  if (参数 === undefined) return [...固定页面];
+  const 选 = 参数.split(",").map((x) => x.trim()).filter(Boolean);
+  const 找 = (x) => 固定页面.find((p) => p.键 === x || p.名 === x);
+  const 错 = 选.filter((x) => !找(x));
+  if (!选.length || 错.length) {
+    console.error(`--pages 对不上：${错.length ? 错.join("、") : "（空）"}\n合法名：\n` + 固定页面.map((p) => `  ${p.键}  （${p.名}）`).join("\n"));
+    process.exit(2);
+  }
+  return 固定页面.filter((p) => 选.some((x) => 找(x) === p));
+}
+
 async function 测(参们) {
   const { 取 } = 参们;
   const base = (取("--base") ?? "").replace(/\/$/, "");
   const 账号 = 取("--account") ?? process.env.BENCH_ACCOUNT ?? "";
   const 密码 = process.env.BENCH_PASSWORD ?? 取("--password") ?? "";
-  const 暖 = Math.max(0, Number(取("--warm") ?? 1));
-  const 次 = Math.max(1, Number(取("--runs") ?? 15));
+  const 暖 = 数参("--warm", 取("--warm") ?? "1", "非负整数", (n) => Number.isInteger(n) && n >= 0);
+  const 次 = 数参("--runs", 取("--runs") ?? "15", "正整数", (n) => Number.isInteger(n) && n >= 1);
   const 输出 = 取("--out") ?? `bench-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   if (!base || !账号 || !密码) {
-    console.error("用法：BENCH_ACCOUNT=<账号> BENCH_PASSWORD=<密码> node scripts/bench-pages.mjs --base <http://主机:端口> [--out 结果.json] [--warm 1] [--runs 15] [--customer-id <id>] [--pages 名1,名2]\n      node scripts/bench-pages.mjs --compare 旧.json 新.json");
+    console.error("用法：BENCH_ACCOUNT=<账号> BENCH_PASSWORD=<密码> node scripts/bench-pages.mjs --base <http://主机:端口> [--out 结果.json] [--warm 1] [--runs 15] [--customer-id <id>] [--pages 短键1,短键2]\n      node scripts/bench-pages.mjs --compare 旧.json 新.json");
     process.exit(2);
   }
+  let 清单 = 选页面(取("--pages")); // 先校验，名字不对不用开浏览器
   const { chromium } = await import("playwright");
   const 浏览器 = await chromium.launch({ headless: true });
   try {
@@ -116,8 +137,6 @@ async function 测(参们) {
     await 页.fill("#auth-pw", 密码);
     await Promise.all([页.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }), 页.click('button[type="submit"]')]);
 
-    const 选 = 取("--pages")?.split(",");
-    let 清单 = 固定页面.filter((p) => !选 || 选.includes(p.名));
     if (清单.some((p) => p.路径 === null)) {
       let id = 取("--customer-id");
       if (!id) {
@@ -159,9 +178,12 @@ async function 主() {
     const i = 参.indexOf("--compare");
     const [旧文件, 新文件] = [参[i + 1], 参[i + 2]];
     if (!旧文件 || !新文件) { console.error("用法：--compare 旧.json 新.json"); process.exit(2); }
-    const 结果 = 对比(JSON.parse(fs.readFileSync(旧文件, "utf8")), JSON.parse(fs.readFileSync(新文件, "utf8")), { 毫秒: Number(取("--threshold-ms") ?? 50), 百分比: Number(取("--threshold-pct") ?? 10) });
+    const 非负 = (n) => Number.isFinite(n) && n >= 0;
+    const 毫秒 = 数参("--threshold-ms", 取("--threshold-ms") ?? "50", "非负数", 非负);
+    const 百分比 = 数参("--threshold-pct", 取("--threshold-pct") ?? "10", "非负数", 非负);
+    const 结果 = 对比(JSON.parse(fs.readFileSync(旧文件, "utf8")), JSON.parse(fs.readFileSync(新文件, "utf8")), { 毫秒, 百分比 });
     console.log(对比表(结果));
-    if (有("--fail") && Object.values(结果).some((r) => r.判 === "变慢")) process.exit(1);
+    if (有("--fail") && Object.values(结果).some((r) => r.判 === "变慢" || r.判 === "仅旧" || r.判 === "仅新")) process.exit(1);
     return;
   }
   await 测(参们);
