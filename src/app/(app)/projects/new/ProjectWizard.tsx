@@ -63,6 +63,7 @@ import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚�
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
@@ -424,7 +425,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       return 走();
     }
     // 带「请在 X 前记录…」限时那句的是正常的完成提示（E-577），不用警告色
-    set建后话({ 话: 提示, 警: !转走 && !/请在 .+ 前记录/.test(提示) });
+    set建后话({ 话: 提示, 警: !转走 && !只是限时句(提示) });
     // 等点：这一句后果重（我看不到这位客户了），读完点了才走，不按时间自己走
     if (等点) set知道了字(等点);
     if (!转走 || 等点) return void set知道了(() => 走);
