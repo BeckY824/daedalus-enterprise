@@ -349,7 +349,10 @@ export default function MembersTab({
   const 手机 = 屏.md === false;
   const 窄 = 屏.md === true && !屏.xl;
   /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色各让出 4 个像素（操作列保持 132、状态 64，不压到格内下限以下），合计仍 ≤ 652 */
-  const 紧 = 飞书开 && !手机 && !窄 && 屏.xl === true;
+  const 有待认领列 = users.some((u) => u.项目阶段);
+  const 紧 = (飞书开 || 有待认领列) && !手机 && !窄 && 屏.xl === true;
+  // 待认领多占一列：从姓名、角色列匀；飞书列也开着时再放不下，跟进数先收起（1200 宽整页正文只剩 652），宽屏（xxl）照出
+  const 更紧 = 紧 && 飞书开 && 有待认领列;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const columns: ColumnsType<Row> = [
@@ -359,14 +362,14 @@ export default function MembersTab({
       title: "姓名",
       dataIndex: "name",
       // 手机照旧：行尾动作带字（D09），操作列宽 44、姓名列让出 44；桌面两档见上面「列宽三档」
-      width: 手机 ? 146 : 窄 ? 96 : 紧 ? 102 : 124,
+      width: 手机 ? 146 : 窄 ? 96 : 紧 ? (更紧 ? 98 : 飞书开 ? 102 : 92) : 124,
       render: (v) => <UserCell name={v} size={30} />,
     },
     按业务角色
       ? {
           title: "角色",
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 紧 ? 112 : 124,
+          width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -453,10 +456,10 @@ export default function MembersTab({
           },
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
-    ...(users.some((u) => u.项目阶段)
+    ...(有待认领列 && (手机 || 屏.xl)
       ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
       : []),
-    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
+    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: [更紧 ? "xxl" : "xl"] },
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
@@ -605,7 +608,7 @@ export default function MembersTab({
         // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
         // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
         tableLayout="fixed"
-        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏.xl ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
+        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
       />
 
       <Modal
