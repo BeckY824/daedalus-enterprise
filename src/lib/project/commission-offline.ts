@@ -1,0 +1,53 @@
+/**
+ * 企业版项目「提成已线下结清」标记（E-564 第 1 条，选做法 A）。
+ *
+ *   - 背景：老单补上底价后，系统会按底价固定一笔实际提成，可能和当年线下已发的提成重复。标了的项目 固定实际提成（commission-db.ts）直接不固定，
+ *     底价照样能填、照样存；提成卡写「提成已线下结清，不在系统计提」，AI 查提成表不列这些项目，项目合并时标记跟着留下的项目走
+ *   - 谁能标 / 撤销：只有系统管理员（业务角色判，permissions.ts 是系统管理员）。销售、总管理以外的都拒绝；服务端判，界面不摆只是提示
+ *   - 已经固定了实际提成的项目不能再标（要改金额走「更正」）；撤销 = 清掉两列，之后再填底价 / 赢单照常固定
+ *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
+ *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
+ */
+import { 查完再写 } from "@/lib/check-then-write";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 看全部 } from "@/lib/team-scope";
+
+type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
+
+export const 线下结清动作 = "commission-offline";
+export const 撤销线下结清动作 = "commission-offline-undo";
+import { 只有系统管理员能标话 } from "./commission-offline-words";
+export { 线下结清文案, 只有系统管理员能标话 } from "./commission-offline-words";
+
+/** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
+export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
+  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
+  await 视图写拦("Project.commissionOffline");
+  const org = await 权限组织();
+  if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
+  return 查完再写(async (tx) => {
+    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, commissionOfflineSettledAt: true } }));
+    if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
+    if (标) {
+      const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
+      if (c?.fixedAt) return { ok: false as const, error: "这个项目的实际提成已经固定了，不能标线下结清（要改金额请用「更正」）" };
+    }
+    const 改 = await 看全部(() => tx.project.updateMany({
+      where: { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } },
+      data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null },
+    }));
+    if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
+    await tx.auditLog.create({
+      data: {
+        userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
+        summary: `项目「${p.name}」${标 ? "标为提成已线下结清（不在系统计提）" : "撤销提成已线下结清"}`,
+        detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null }) }),
+      },
+    });
+    return { ok: true as const, 变了: true, customerId: p.customerId };
+  });
+}

@@ -991,6 +991,10 @@ model Project {
   invoiced             Boolean                   @default(false)
   invoicedById         String?
   invoicedAt           DateTime?
+  /// 提成已线下结清（企业版，迁移 196，客户 E-564 第 1 条）：标了就不再生成实际提成（底价照填照存）。空 = 没标。
+  /// 只有系统管理员能标 / 撤销（lib/project/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
+  commissionOfflineSettledAt   DateTime?
+  commissionOfflineSettledById String?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
   remark               String?

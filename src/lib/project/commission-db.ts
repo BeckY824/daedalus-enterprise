@@ -14,7 +14,7 @@ import { 查完再写 } from "../check-then-write";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, type 组织 } from "@/lib/enterprise/org";
-import { 只读按线, 是总管理, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 只读按线, 是总管理, 是系统管理员, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -246,8 +246,10 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true, commissionOfflineSettledAt: true } });
   if (!p) return false;
+  // 提成已线下结清（E-564，lib/project/commission-offline.ts）：不在系统计提，底价照存、不固定
+  if (p.commissionOfflineSettledAt) return false;
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
   const 算 = 算提成(p.amount, c.basePrice, 比例)!;
   await tx.entCommission.update({
@@ -275,7 +277,7 @@ export async function 节点变了的提成(tx: Prisma.TransactionClient, projec
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string },
+  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string; commissionOfflineSettledAt?: Date | null },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -292,8 +294,10 @@ export async function 读项目提成(
     org ? 读按人提成比例(org) : ({} as 按人提成比例),
   ]);
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
-  const 预估 = 算提成(p.amount, c?.basePrice, 比例);
-  const 实际 = c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
+  const 线下结清 = !!p.commissionOfflineSettledAt;
+  // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
+  const 预估 = 线下结清 ? null : 算提成(p.amount, c?.basePrice, 比例);
+  const 实际 = !线下结清 && c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
     ? (() => {
         const 当时 = { 底价比例: c.fixedRateBase!, 溢价比例: c.fixedRatePremium! };
         const 算 = 算提成(c.fixedDeal, c.fixedBase, 当时)!;
@@ -301,9 +305,11 @@ export async function 读项目提成(
         return { ...算, 合计, 比例: 当时, 固定于: c.fixedAt!.toISOString(), ...(合计 !== 算.合计 ? { 按算式: 算.合计 } : {}) };
       })()
     : null;
-  const 每人 = 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组).map((x) => ({ ...x, name: 叫(x.userId) }));
+  const 每人 = (线下结清 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
     币种: p.currency, 成交金额: p.amount, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
+    能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
     能改: 能改提成(me, p, org),
     能填底价: 能填底价(me, p, org),
     能更正: !!实际 && 能更正提成(me, org),
