@@ -47,6 +47,7 @@ import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 线索建项目 } from "../project/from-lead";
+import { 导入标记 } from "../project/import-history-db";
 import { 记出公海待补, 回公海收回培育, 补待补的 } from "./nurture-rows";
 import { 沟通挂潜客培育 } from "../project/nurture";
 import { 带走并记下在事务里, 还项目, type 带走的 } from "../carry-over-db";
@@ -951,7 +952,9 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
   }
   const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
   if (!负责人) await 无主项目进公海(tx, 项目Id, 现.操作人, 现.现在);
-  if (现.业务线) await tx.project.update({ where: { id: 项目Id }, data: { bizLine: 现.业务线 } });
+  // 导入标记（E-577）：同 建项目；没负责人的进了公海，owner 空串认不出类
+  const 标 = await 导入标记(tx, { ownerId: 负责人, creatorId: 负责人 ?? 现.操作人 });
+  await tx.project.update({ where: { id: 项目Id }, data: { bizLine: 现.业务线 || undefined, importedAt: 标.importedAt, importTodo: 标.importTodo } });
   await 记("opportunity", 项目Id);
 }
 

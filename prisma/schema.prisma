@@ -969,6 +969,11 @@ model Project {
   exceptionCategory    ProjectExceptionCategory? @relation(fields: [exceptionCategoryId], references: [id], onDelete: SetNull)
   /// 异常状态的备注，可空；恢复时清掉，备注留在节点变更里
   exceptionReason      String?
+  /// 导入标记（企业版 11-30，客户 E-577，迁移 193）：导入写进来的项目（对照表 EntExternalRef 或导入记录 EntImportRow 建项目那行）落库的时刻；空 = 不是导入的。只读标记，写了不改
+  importedAt           DateTime?
+  /// 导入线索待办类（迁移 194）：「历史待补」= 导入时创建人 = 负责人；「待认领」= 创建人 ≠ 负责人。只标外贸线、非 11-17 补建批次、认得出创建人的；空 = 不进这两类。
+  /// 静态口径：落库 / 回填时定下，不随后来换负责人变；是不是还算待办现算（线索阶段、没结局、不在公海、客户名下没有有效沟通，lib/project/import-history.ts）
+  importTodo           String?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
@@ -1139,6 +1144,7 @@ model Project {
   @@index([sourceLeadId])
   @@index([pooledAt])
   @@index([awaitAssignAt])
+  @@index([importTodo])
   /// 指定回复时间到点提醒按时刻扫（迁移 148）
   @@index([replyStartAt])
   @@index([replyEndAt])

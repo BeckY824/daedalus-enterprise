@@ -1,74 +1,137 @@
 /**
- * 导入线索「历史沟通待补」与待认领（导入他建）（import-history.ts，E-577）：两类判定正反例、补一条沟通撤标、非导入不标、通知不重发。
+ * 导入线索「历史沟通待补」与待认领（导入他建）（import-history.ts，E-577）：静态标记（落库 / 回填）、两类现算、并进待认领条件各处数一致、补一条沟通撤标、通知不重发。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 分类导入线索 } from "@/lib/project/import-history";
-import { 分类导入线索们, 各人历史待补数, 发历史待补通知, 历史待补项目ids, type 候选行 } from "@/lib/project/import-history-db";
+import { 定导入待办类, 历史待补条件 } from "@/lib/project/import-history";
+import { 各人历史待补数, 发历史待补通知, 历史待补的ids, 导入标记, 导入标记回填 } from "@/lib/project/import-history-db";
+import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
+import { 持有数, 各人持有数 } from "@/lib/project/db";
+import { 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 补建批次 } from "@/lib/project/system-created";
 
-let 王: { id: string }, 李: { id: string };
+let 王: { id: string }, 李: { id: string }, 张: { id: string };
 
-async function 导入线索(名: string, o: { 创建人?: string; 导入?: boolean; 负责人?: string } = {}): Promise<{ p: 候选行 }> {
+/** 回填前的样子：项目 + 对照表或导入记录里留了痕，importedAt / importTodo 都还空 */
+async function 导入线索(名: string, o: { 创建人?: string; 留痕?: "ref" | "row" | null; 负责人?: string; 补建?: boolean } = {}) {
   const 负责人 = o.负责人 ?? 王.id;
   const c = await prisma.customer.create({ data: { name: 名, phone: `139${Math.floor(Math.random() * 1e8)}`, salesOwnerId: 负责人 } });
-  const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: o.创建人 ?? 负责人 } });
-  if (o.导入 !== false) {
+  const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: o.创建人 ?? 负责人, ...(o.补建 ? { importBatch: 补建批次 } : {}) } });
+  const 留 = o.留痕 === undefined ? "row" : o.留痕;
+  if (留) {
     const b = await prisma.entImportBatch.create({ data: { source: "t", userId: 负责人 } });
-    await prisma.entImportRow.create({ data: { batchId: b.id, entity: "opportunity", externalId: 名, targetId: p.id, kind: "create", written: "{}" } });
+    if (留 === "row") await prisma.entImportRow.create({ data: { batchId: b.id, entity: "opportunity", externalId: 名, targetId: p.id, kind: "create", written: "{}" } });
+    else await prisma.entExternalRef.create({ data: { source: "xbb", entity: "opportunity", externalId: 名, targetId: p.id, fingerprint: "f", written: "{}", raw: "{}", batchId: b.id } });
   }
-  return { p: p as unknown as 候选行 };
+  return p;
 }
 const 记沟通 = (customerId: string, ownerId: string, content = "电话联系了客户，确认了采购时间和预算") =>
   prisma.followUp.create({ data: { type: "CALL", title: "电话", content, customerId, ownerId, occurredAt: new Date() } });
+const 读 = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   王 = await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } });
   李 = await prisma.user.create({ data: { email: "l@t", password: "x", name: "李", role: "SALES" } });
+  张 = await prisma.user.create({ data: { email: "z@t", password: "x", name: "张", role: "SALES" } });
+  await prisma.entMember.createMany({ data: [{ userId: 王.id, bizRole: "sales", line: "外贸" }, { userId: 李.id, bizRole: "sales", line: "外贸" }, { userId: 张.id, bizRole: "sales", line: "内贸" }] });
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
   await prisma.$disconnect();
 });
 
-describe("分类导入线索（纯）", () => {
-  it("原创建人 = 负责人 → 历史待补；≠ → 待认领；系统补建认不出 → 不分类", () => {
-    expect(分类导入线索({ creatorId: "a", ownerId: "a" })).toBe("历史待补");
-    expect(分类导入线索({ creatorId: "a", ownerId: "b" })).toBe("待认领");
-    expect(分类导入线索({ creatorId: "system", ownerId: "b" })).toBeNull();
+describe("定类（纯）", () => {
+  it("创建人 = 负责人 → 历史待补；≠ → 待认领；系统补建 / 空 / 没负责人认不出 → 不分类", () => {
+    expect(定导入待办类({ creatorId: "a", ownerId: "a" }, ["system"])).toBe("历史待补");
+    expect(定导入待办类({ creatorId: "a", ownerId: "b" }, ["system"])).toBe("待认领");
+    expect(定导入待办类({ creatorId: "system", ownerId: "b" }, ["system"])).toBeNull();
+    expect(定导入待办类({ creatorId: "a", ownerId: "" }, ["system"])).toBeNull();
   });
 });
 
-describe("读库判定", () => {
-  it("导入的、原创建人=负责人、没记过沟通 → 历史待补；≠ → 待认领；补一条有效沟通就撤标", async () => {
+describe("回填（导入的 = 对照表 ∪ 导入记录 create；只标外贸线）", () => {
+  it("两条留痕路都认；创建人 ≠ 负责人 = 待认领；内贸线只写 importedAt；补建批次、没留痕的不标；重跑不动", async () => {
+    const a = await 导入线索("甲", { 留痕: "ref" }); // 销帮帮全量导入走对照表
+    const b = await 导入线索("乙", { 创建人: 李.id }); // 走导入记录
+    const n = await 导入线索("内贸", { 负责人: 张.id });
+    const 补 = await 导入线索("补建", { 补建: true });
+    const 非 = await 导入线索("非导入", { 留痕: null });
+    const 报 = await 导入标记回填();
+    expect(报).toMatchObject({ 导入的: 4, 待标: 4, 历史待补: 1, 待认领: 1, 非外贸: 1 });
+    expect(await 读(a.id)).toMatchObject({ importTodo: "历史待补" });
+    expect((await 读(a.id)).importedAt).not.toBeNull();
+    expect(await 读(b.id)).toMatchObject({ importTodo: "待认领" });
+    expect(await 读(n.id)).toMatchObject({ importTodo: null });
+    expect((await 读(n.id)).importedAt).not.toBeNull();
+    expect(await 读(补.id)).toMatchObject({ importTodo: null });
+    expect(await 读(非.id)).toMatchObject({ importTodo: null, importedAt: null });
+    expect(await 导入标记回填()).toMatchObject({ 待标: 0 });
+  });
+  it("客户在对照表里（销帮帮全量导入的客户、上面补建 / 自建的线索）也算导入；别人转给他的不定类、只写 importedAt", async () => {
+    const 客 = await 导入线索("丙", { 留痕: null });
+    await prisma.entExternalRef.create({ data: { source: "xbb", entity: "customer", externalId: "c", targetId: 客.customerId, fingerprint: "f", written: "{}", raw: "{}" } });
+    const 转 = await 导入线索("丁", { 创建人: 李.id });
+    await prisma.entExternalRef.create({ data: { source: "xbb", entity: "customer", externalId: "c2", targetId: 转.customerId, fingerprint: "f", written: "{}", raw: "{}" } });
+    await prisma.projectNodeLog.create({ data: { projectId: 转.id, userId: 李.id, kind: "transfer", toOwnerId: 王.id, toPhase: "线索", toNode: "潜客培育" } });
+    expect(await 导入标记回填()).toMatchObject({ 导入的: 2, 历史待补: 1, 待认领: 0 });
+    expect(await 读(客.id)).toMatchObject({ importTodo: "历史待补" });
+    expect(await 读(转.id)).toMatchObject({ importTodo: null });
+    expect((await 读(转.id)).importedAt).not.toBeNull();
+  });
+  it("dryRun 只数不写", async () => {
     const a = await 导入线索("甲");
-    const b = await 导入线索("乙", { 创建人: 李.id });
-    let 类 = await 分类导入线索们([a.p, b.p]);
-    expect(类.get(a.p.id)).toBe("历史待补");
-    expect(类.get(b.p.id)).toBe("待认领");
-    expect(await 历史待补项目ids()).toEqual([a.p.id]);
+    expect(await 导入标记回填({ dryRun: true })).toMatchObject({ 历史待补: 1 });
+    expect((await 读(a.id)).importedAt).toBeNull();
+  });
+  it("导入落库时的标记：外贸线负责人按 创建人 vs 负责人 定类，内贸线 / 没负责人只写 importedAt", async () => {
+    expect(await 导入标记(prisma, { ownerId: 王.id, creatorId: 王.id })).toMatchObject({ importTodo: "历史待补" });
+    expect(await 导入标记(prisma, { ownerId: 王.id, creatorId: 李.id })).toMatchObject({ importTodo: "待认领" });
+    expect(await 导入标记(prisma, { ownerId: 张.id, creatorId: 张.id })).toMatchObject({ importTodo: null });
+    const 无主 = await 导入标记(prisma, { ownerId: null, creatorId: 李.id });
+    expect(无主.importTodo).toBeNull();
+    expect(无主.importedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("两类现算", () => {
+  it("历史待补：没有有效沟通才算；补一条（谁记的都行）就撤标；任务 / 提醒 / 同号留痕 / 删掉的不算沟通", async () => {
+    const a = await 导入线索("甲");
+    await 导入标记回填();
+    expect(await 历史待补的ids([await 读(a.id)])).toEqual(new Set([a.id]));
     expect(await 各人历史待补数()).toEqual({ [王.id]: 1 });
-    await 记沟通(a.p.customerId, 王.id);
-    await 记沟通(b.p.customerId, 王.id);
-    类 = await 分类导入线索们([a.p, b.p]);
-    expect(类.size).toBe(0);
+    await prisma.followUp.create({ data: { type: "TASK", title: "任务", content: "明天回访", customerId: a.customerId, ownerId: 王.id, occurredAt: new Date() } });
+    await prisma.followUp.create({ data: { type: "CALL", title: "同号再次录入（来源不同）", content: "x", customerId: a.customerId, ownerId: 王.id, occurredAt: new Date() } });
+    await prisma.followUp.create({ data: { type: "CALL", title: "电话", content: "删掉的", customerId: a.customerId, ownerId: 王.id, occurredAt: new Date(), deletedAt: new Date() } });
+    expect((await 历史待补的ids([await 读(a.id)])).size).toBe(1);
+    await 记沟通(a.customerId, 李.id);
+    expect((await 历史待补的ids([await 读(a.id)])).size).toBe(0);
+    expect(await 各人历史待补数()).toEqual({});
   });
-  it("别人记的沟通、负责人的跟进任务 / 提醒、太短的沟通不算已跟进", async () => {
-    const a = await 导入线索("甲");
-    await 记沟通(a.p.customerId, 李.id);
-    await prisma.followUp.create({ data: { type: "TASK", title: "任务", content: "明天回访客户确认", customerId: a.p.customerId, ownerId: 王.id, occurredAt: new Date() } });
-    expect((await 分类导入线索们([a.p])).get(a.p.id)).toBe("历史待补");
+  it("公海 / 有结局 / 删了 / 商机阶段的不算；列表筛选条件同一份", async () => {
+    const 公 = await 导入线索("丁"), 结 = await 导入线索("戊"), 删 = await 导入线索("己"), 商 = await 导入线索("庚"), 好 = await 导入线索("辛");
+    await 导入标记回填();
+    await prisma.project.update({ where: { id: 公.id }, data: { pooledAt: new Date() } });
+    await prisma.project.update({ where: { id: 结.id }, data: { result: "线索流失" } });
+    await prisma.project.update({ where: { id: 删.id }, data: { deletedAt: new Date() } });
+    await prisma.project.update({ where: { id: 商.id }, data: { phase: "商机" } });
+    expect((await prisma.project.findMany({ where: 历史待补条件, select: { id: true } })).map((x) => x.id)).toEqual([好.id]);
   });
-  it("非导入的不标；已进公海 / 有结局 / 删了的不标", async () => {
-    const 非 = await 导入线索("丙", { 导入: false });
-    const 公 = await 导入线索("丁");
-    await prisma.project.update({ where: { id: 公.p.id }, data: { pooledAt: new Date() } });
-    const 结 = await 导入线索("戊");
-    await prisma.project.update({ where: { id: 结.p.id }, data: { result: "线索流失" } });
-    const rows = (await prisma.project.findMany({ where: { id: { in: [非.p.id, 公.p.id, 结.p.id] } } })) as unknown as 候选行[];
-    expect((await 分类导入线索们(rows)).size).toBe(0);
+  it("待认领（导入他建）并进待认领条件：不算持有、单列待认领数、成员表项目数、小标；补沟通后掉出，回到持有", async () => {
+    const 他 = await 导入线索("乙", { 创建人: 李.id });
+    const 自 = await 导入线索("甲");
+    await 导入标记回填();
+    expect((await 待认领的ids([await 读(他.id), await 读(自.id)])).has(他.id)).toBe(true);
+    expect((await 待认领的ids([await 读(自.id)])).size).toBe(0);
+    expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
+    expect(await 持有数(prisma, 王.id)).toBe(1); // 只有历史待补那条自建的算持有
+    expect((await 各人持有数(prisma, [王.id]))[王.id]).toBe(1);
+    expect(await prisma.project.count({ where: { ownerId: 王.id, ...成员表项目数条件 } })).toBe(1);
+    await 记沟通(他.customerId, 王.id);
+    expect((await 各人待认领数([王.id]))[王.id] ?? 0).toBe(0);
+    expect(await 持有数(prisma, 王.id)).toBe(2);
   });
 });
 
@@ -77,13 +140,14 @@ describe("通知", () => {
     const a = await 导入线索("甲");
     await 导入线索("乙");
     await 导入线索("丙", { 负责人: 李.id });
+    await 导入标记回填();
     expect(await 发历史待补通知()).toBe(2);
     expect(await 发历史待补通知()).toBe(0);
     const n = await prisma.entNotice.findMany({ where: { userId: 王.id } });
     expect(n).toHaveLength(1);
     expect(n[0].title).toContain("2 个");
     expect(n[0].link).toBe("/projects?histTodo=1");
-    await 记沟通(a.p.customerId, 王.id);
+    await 记沟通(a.customerId, 王.id);
     expect(await 发历史待补通知()).toBe(0);
   });
 });

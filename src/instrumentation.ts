@@ -32,9 +32,10 @@ async function 跑后台任务() {
   const { 回填一次 } = await import("./lib/project/expected-deal");
   const { 级别D改C一次, 联系人挂靠回填一次 } = await import("./lib/enterprise/customer-v2-db");
   const { 卡点改版一次 } = await import("./lib/project/blocker-migrate");
+  const { 导入标记回填一次 } = await import("./lib/project/import-history-db");
   // 一件做完再开下一件；每件自己接住错误（下次启动再试），前一件失败不挡后一件
   const 老数据活 = (async () => {
-    for (const 做 of [清理一次, 转项目一次, 回填一次, 级别D改C一次, 卡点改版一次, 联系人挂靠回填一次]) await 做().catch(() => null);
+    for (const 做 of [清理一次, 转项目一次, 回填一次, 级别D改C一次, 卡点改版一次, 联系人挂靠回填一次, 导入标记回填一次]) await 做().catch(() => null);
   })();
   // 钟照常每分钟一遍；起钟那遍补跑等老数据活做完（最多等一分钟），不和它们抢写锁
   启动夜扫(60_000, 老数据活);

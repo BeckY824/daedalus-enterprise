@@ -120,6 +120,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位 } from "@/lib/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project/timeout";
+import { 历史待补条件, 导入待认领条件 } from "@/lib/project/import-history";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 分配后未跟进话 } from "@/lib/project/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify } from "./notify";
@@ -509,6 +510,16 @@ async function 换人记录of(们: readonly { id: string; customerId: string }[]
  * 该看的项目：在管的范围里，且（链还在走，或超时基准在起链窗口里、还没起链 / 链停了但基准变了 = 新的一次约定或新的一次分配，整条重来）。
  * 没基准的 = 还在走、但现在算不出基准的链（清了指定回复时间、又没有分配基准），或基准早于生效时刻的（见文件头「生效范围」），调用方停掉
  */
+/**
+ * 导入的历史沟通待补、导入他建的待认领（import-history.ts，E-577）不进计时：这两类是等人补沟通 / 认领的存量，不是新分来的线索；补上沟通、认领后才按平常算。
+ * 原地从 行们 里剔掉（链上的 和 超时时限们 共用）
+ */
+async function 去掉不计时的(行们: { id: string }[]): Promise<void> {
+  if (!行们.length) return;
+  const 不计 = new Set((await prisma.project.findMany({ where: { id: { in: 行们.map((p) => p.id) }, OR: [历史待补条件, 导入待认领条件] }, select: { id: true } })).map((x) => x.id));
+  if (不计.size) 行们.splice(0, 行们.length, ...行们.filter((p) => !不计.has(p.id)));
+}
+
 async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: 组织): Promise<{ 们: 链项目[]; 没基准的: string[] }> {
   const 早 = 往回看起点(现在, 起链往回看天);
   const 晚 = new Date(现在.getTime() - 超时提醒分钟 * 分);
@@ -542,6 +553,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     const 新的 = ids.filter((id) => !有了.has(id));
     if (新的.length) 行们.push(...(await prisma.project.findMany({ where: { id: { in: 新的 } }, orderBy: { id: "asc" }, select: 链上列 })));
   }
+  await 去掉不计时的(行们);
   // 按时、按分配都要分配基准（按时的也只计生效以后新分配 / 自建 / 自领的，11-20），一起读
   const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
   const 导入 = await 导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id));
@@ -613,6 +625,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   if (!们.length || !企业版() || !(await 超时自动转开着())) return 结果;
   const 接手of = new Map(们.map((x) => [x.id, x.接手于]));
   const 行们: 链行[] = await prisma.project.findMany({ where: { id: { in: 们.map((x) => x.id) } }, select: 链上列 });
+  await 去掉不计时的(行们);
   const [生效, 历史, org, 记录, 导入] = await Promise.all([
     超时转生效时刻(现在), 历史起算时刻(现在), 读组织于(prisma), 换人记录of(行们, 往回看起点(现在, 分配起链往回看天 + 1)),
     导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),

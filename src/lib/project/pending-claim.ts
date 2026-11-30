@@ -4,12 +4,13 @@
  *   一、11-17 00:00（北京）之后客户名下没有新增沟通：沟通只算没删、类型不是 TASK / REMIND、标题不是同号留痕的，按 createdAt 算；
  *   二、销售自己没推进过节点：ProjectNodeLog 里没有「非建档（fromPhase 有值）、kind = node、留痕人不是 system / history-analysis」的记录。
  * 待认领不算持有（持有数、到上限人数、限额都不数它），但列表、设置页、统计页都看得见、单列「待认领 N」。
- * 判定一律现算、不存标记：有人记了新沟通或推了节点，下一次查就自动掉出来。
+ * 判定一律现算、不存标记：有人记了新沟通或推了节点，下一次查就自动掉出来。（11-30 并进了导入他建那一支，见 待认领条件 的注释）
  * 只是常量和 where，不碰 prisma，界面、单测都能引（逐行查要用 待认领的ids，在 pending-claim-db.ts）。
  */
 import type { Prisma } from "@/generated/prisma";
 import { 补建批次, 补建创建人, 历史分析留痕人, 仅记录用的 } from "./system-created";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+import { 导入待认领条件 } from "./import-history";
 
 /** 11-17 00:00 北京时间 = 11-16 16:00 UTC */
 export const 待认领沟通起点 = new Date("2026-11-16T16:00:00.000Z");
@@ -21,7 +22,7 @@ const 不算沟通的类型 = ["TASK", "REMIND"];
  * 待认领条件（Prisma where）。放进 NOT 里也安全：importBatch 可空，写成 not null + equals，空的那几行算出 FALSE 而不是 NULL（同 补建的）。
  * 凡是要「排掉待认领」的地方写 NOT: 待认领条件（和别的 NOT 并成数组），要「只看待认领」的地方直接展开
  */
-export const 待认领条件 = {
+export const 补建待认领条件 = {
   importBatch: { not: null, equals: 补建批次 },
   customer: {
     followUps: {
@@ -41,6 +42,13 @@ export const 待认领条件 = {
     },
   },
 } satisfies Prisma.ProjectWhereInput;
+
+/**
+ * 待认领 = 两支并起来（E-577，11-30）：一、11-17 补建批次那类（上面）；二、导入的外贸线索、导入时创建人 ≠ 负责人、客户名下没有有效沟通（import-history.ts，静态标记 Project.importTodo）。
+ * 两支各自带「还在走」的限定的只有第二支（线索阶段、没结局、不在公海、不在回收站）；第一支沿用原样，调用方自己加 还在走。
+ * 展开（...待认领条件）时顶层只有一个 OR 键：和别的 OR 并用要放进 AND
+ */
+export const 待认领条件 = { OR: [补建待认领条件, 导入待认领条件] } satisfies Prisma.ProjectWhereInput;
 
 /** 把 NOT 并上待认领：给已有 where 排掉待认领用（NOT 是数组、对象都认） */
 export function 排待认领(w: Prisma.ProjectWhereInput = {}): Prisma.ProjectWhereInput {
