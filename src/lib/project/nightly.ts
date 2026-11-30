@@ -43,6 +43,7 @@ import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上超时自动转, type 超时转明细 } from "@/lib/enterprise/reply-overdue";
+import { 夜里分析链表 } from "@/lib/enterprise/reply-overdue-stats";
 import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
@@ -149,6 +150,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 钟上指定回复提醒(现在))
       .then((n) => { r.回复提醒 = n; })
       .then(() => undefined, (e) => console.error("[指定回复提醒] 出错，下一遍再试", e))
+      // 超时转链表 EntReplyOverdue 统计保鲜（E-577c）：每天一次，只这一张表；自己不抛，这里再兜一道
+      .then(() => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : null))
+      .then(() => undefined, (e) => console.error("[超时自动转] 链表统计夜间分析出错，下一遍再试", e))
       // 超时未跟进自动转（11-17）：排在指定回复提醒后面；夜里（北京 22:00–08:00）、周末、法定节假日自己不跑；自己不抛，这里再兜一道
       .then(() => 钟上超时自动转(现在))
       .then((x) => { r.超时转 = x; })

@@ -139,6 +139,7 @@ import { 读占位词, 分段查 } from "./tri-state-db";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "./same-number-mark";
+import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于 } from "./org";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
@@ -747,6 +748,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
   try {
     if (!(await 超时自动转开着())) return 明细;
     if (await 视图中跳过()) return 明细;
+    await 链表统计保鲜(); // E-577c：链表统计过期会让每遍从 0.2 秒涨到 20 秒；从不抛
     await 看全部(async () => {
       await 停掉出圈的(现在);
       const 生效 = await 超时转生效时刻(现在, true);
