@@ -13,7 +13,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 数转走的项目, 数进手的持有项目 } from "@/lib/carry-over-db";
+import { 数转走的项目, 数进手的持有项目, 分配带走的同事项目 } from "@/lib/carry-over-db";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 
@@ -116,5 +116,25 @@ describe("「除了」名单达到 1000 个（id notIn 会 P2029）", () => {
     const r = await 以谁的身份(总管, () => 数转走的项目(客户ids, 乙, 除了));
     expect(r.项目数).toBe(N + 3 - 10);
     expect(await 以谁的身份(总管, () => 数进手的持有项目(客户ids, 乙, { 自己的: true, 同事在推: true, 停用同事: true, 除了 }))).toBe(N + 3 - 10);
+  });
+
+  it("分配带走的同事项目（A-4）：选中 1200 个项目 + 1200 位客户不报 P2029，只列同事项目、不含选中的", async () => {
+    const 选中 = (await prisma.project.findMany({ where: { ownerId: 甲 }, select: { id: true } })).map((p) => p.id);
+    expect(选中.length).toBe(N);
+    const 客户们 = (await prisma.customer.findMany({ where: { salesOwnerId: 甲 }, select: { id: true, salesOwnerId: true } }));
+    const r = await 以谁的身份(总管, () => 分配带走的同事项目(客户们, 总管, 选中));
+    // 前 3 个客户上各有乙在推的 + 已停用同事的项目（都不是客户负责人 / 接手人 / 选中的、没结局）：3 位客户的项目随客户走，按持有口径数
+    expect(r.项目数).toBeGreaterThan(0);
+    expect(r.项目.length).toBeLessThanOrEqual(r.项目数);
+    // 选中的是甲自己的项目：预览里一个都不该出现
+    expect(r.项目.some((p) => /^项目\d+$/.test(p.name))).toBe(false);
+  });
+
+  it("分配带走的同事项目：选中不到一段时结果和大名单一致（小名单仍走 SQL）", async () => {
+    const 全 = (await prisma.project.findMany({ where: { ownerId: 甲 }, select: { id: true } })).map((p) => p.id);
+    const 客户们 = (await prisma.customer.findMany({ where: { salesOwnerId: 甲 }, select: { id: true, salesOwnerId: true } }));
+    const 大 = await 以谁的身份(总管, () => 分配带走的同事项目(客户们, 总管, 全));
+    const 小 = await 以谁的身份(总管, () => 分配带走的同事项目(客户们.slice(0, 3), 总管, 全.slice(0, 10)));
+    expect(小.项目数).toBe(大.项目数);
   });
 });

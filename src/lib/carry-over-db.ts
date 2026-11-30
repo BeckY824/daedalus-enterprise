@@ -18,7 +18,7 @@ import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { SQL_每段, 分段查 } from "@/lib/sql-chunk";
+import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 /**
  * 客户换了销售负责人，原负责人在他身上**没做完的活**跟着走（2026-10-02 排查 B3）：
  * 没完成的计划、待办，进行中的商机。原来不跟：客户转给李四以后，到点提醒、早报还发给张三，李四收不到。
@@ -144,8 +144,12 @@ export async function 数进手的持有项目(
       if (别的停用.length && !c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: null, ownerId: { in: 别的停用 } });
     }
     if (!条件.length) return 0;
-    const 除了 = 算.除了?.length ? [{ id: { notIn: 算.除了 } }] : [];
-    return db.project.count({ where: { AND: [{ OR: 条件 }, 算持有的项目, ...除了] } });
+    // 「除了」达到一段就不放进 SQL（id notIn 会 P2029，A-4）：取回 id 在内存里求差，数一样
+    const 内存滤 = 算.除了 && 算.除了.length > SQL_每段 ? new Set(算.除了) : null;
+    const 除了 = 算.除了?.length && !内存滤 ? [{ id: { notIn: 算.除了 } }] : [];
+    const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, 算持有的项目, ...除了] };
+    if (!内存滤) return db.project.count({ where });
+    return (await db.project.findMany({ where, select: { id: true } })).filter((p) => !内存滤.has(p.id)).length;
   });
 }
 
@@ -155,10 +159,18 @@ export async function 数进手的持有项目(
  */
 export async function 分配带走的同事项目(客户们: { id: string; salesOwnerId: string }[], 接手人: string, 选中: string[]): Promise<转走项目预览> {
   if (!客户们.length) return { 项目数: 0, 项目: [] };
-  const 有同事的 = await prisma.project.findMany({
-    where: { id: { notIn: 选中 }, OR: 客户们.map((c) => ({ customerId: c.id, pooledAt: null, result: null, ownerId: { notIn: ["", c.salesOwnerId, ...(接手人 ? [接手人] : [])] } })) },
-    distinct: ["customerId"], select: { customerId: true },
-  });
+  // 客户上千、选中上千：id notIn 名单 + 每位客户一支 OR（各带 notIn）一句放不下（P2029，A-4）。
+  // 客户按 SQL_每段 的 1/5 一段分着查，选中的不放进 SQL、取回 id 后在内存里去掉（同 数转走的项目 的内存求差）
+  const 选了 = new Set(选中);
+  const 有 = new Set<string>();
+  for (const 段 of 分片(客户们, Math.floor(SQL_每段 / 5))) {
+    const 行们 = await prisma.project.findMany({
+      where: { OR: 段.map((c) => ({ customerId: c.id, pooledAt: null, result: null, ownerId: { notIn: ["", c.salesOwnerId, ...(接手人 ? [接手人] : [])] } })) },
+      select: { id: true, customerId: true },
+    });
+    for (const p of 行们) if (!选了.has(p.id)) 有.add(p.customerId);
+  }
+  const 有同事的 = [...有].map((customerId) => ({ customerId }));
   return 数转走的项目(有同事的.map((p) => p.customerId), 接手人, 选中);
 }
 
