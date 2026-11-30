@@ -20,7 +20,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
-import { 公海规则, 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, type 必填项 } from "@/lib/project/required";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
@@ -140,8 +140,6 @@ export type 项目详情 = {
   放回的是我?: boolean;
   /** 服务端读的 企业版()：放回公海的说法跟着它走 */
   企业版: boolean;
-  /** 原负责人是市场成员（不看客户归谁）：转让时他的待办、计划不搬不关，页头不摆「一起转」的勾（load.ts） */
-  原负责人是市场成员?: boolean;
   /** 能删这个项目：企业版系统管理员或负责人本人（销售、销管、渠运，V3.5.1；进回收站），别的版本 = 能改 */
   能删?: boolean;
   /** 摆不摆「换客户」（合并客户第一批，11-25）：企业版、看得到客户、客户负责人本人（能删客户的角色）或系统管理员；拦不拦在预览里说 */
@@ -655,9 +653,6 @@ export default function ProjectDetail({
   /** 转让项目（10-30，原名「转给…」；U-项目-07 起点了确认就转、不再等 6 秒撤销）：弹窗开着、选了谁 */
   const [转给框, set转给框] = useState(false);
   const [转给谁, set转给谁] = useState<string | null>(null);
-  /** 企业版 C-06：原负责人没做完的待办、跟进计划一起转给接手人（默认勾，可以手动关掉；pool-rules.ts）。不是企业版不摆这个勾、不传 */
-  const 带待办勾出 = p.企业版 && 公海规则.换负责人带待办 && !p.原负责人是市场成员;
-  const [转给带待办, set转给带待办] = useState<boolean>(公海规则.带待办默认勾);
   /** 异常框 / 没成框 / 放回框 / 转让框（同一时刻只开一个）没做成的原因：写在框里、框不关（g.save，不弹顶部提示）；换框、关框就清 */
   const 开着的框 = 异常框 ? "异常" : 没成框 ? "没成" : 放回框 ? "放回" : 转给框 ? "转给" : null;
   const [框错原, set框错原] = useState<{ 框: string | null; 话: string } | null>(null);
@@ -1086,7 +1081,7 @@ export default function ProjectDetail({
   };
   const 确认转给 = async (新: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
-    const ok = await 跑(() => 编辑项目(p.id, { name: p.name, ownerId: 新, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contact?.id ?? null }, 带待办勾出 ? 转给带待办 : undefined), `已转给 ${名}`, 框报错);
+    const ok = await 跑(() => 编辑项目(p.id, { name: p.name, ownerId: 新, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contact?.id ?? null }), `已转给 ${名}`, 框报错);
     if (!ok) return;
     set转给框(false);
     // 转完自己还看得到（总管理、上级）就留在这页，看不到才回列表
@@ -2050,7 +2045,7 @@ export default function ProjectDetail({
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
   // 11-01：转让按 能转让 给（总管理、上级能转不能改；负责人本人能改不能自己转），和 lib/project/db.ts 改项目 同一个判断
   const 转给钮 = 能项目转让(p, 候选) && (
-    <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给带待办(公海规则.带待办默认勾); set转给框(true); }}>项目转让</Button>
+    <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
   );
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
@@ -2081,7 +2076,7 @@ export default function ProjectDetail({
     // 忙着时客户页菜单那几项已经灰了（报忙）；这里只防菜单关之前那一下连点
     if (忙) return;
     if (key === "claim") { if (p.能领取) void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了"); }
-    else if (key === "transfer") { set转给谁(null); set转给带待办(公海规则.带待办默认勾); set转给框(true); }
+    else if (key === "transfer") { set转给谁(null); set转给框(true); }
     else if (key === "pool") { if (!等复核) 放回问(); }
     else if (key === "delete") 删问();
     // move（换客户）：客户页自己开框（MergeHost），不递到这里
@@ -2308,11 +2303,6 @@ export default function ProjectDetail({
           onChange={(v: string) => set转给谁(v)}
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
-        {带待办勾出 && (
-          <Checkbox style={{ marginBottom: 8 }} checked={转给带待办} onChange={(e) => set转给带待办(e.target.checked)}>
-            原负责人没做完的待办、跟进计划一起转给新负责人
-          </Checkbox>
-        )}
         <div style={{ color: "var(--text-muted)" }}>
           {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
         </div>

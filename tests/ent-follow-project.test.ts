@@ -29,7 +29,6 @@ import { 转项目 } from "@/lib/carry-over-db";
 import { 改项目 as 导入改项目 } from "@/lib/enterprise-import/project-target";
 import { 将回收提醒 } from "@/lib/project/timeout";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -88,20 +87,20 @@ afterEach(() => {
 });
 
 describe("转让（改项目 换负责人）", () => {
-  it("下一步时间和内容留着；回收提醒交给丙、不勾带待办也不关（普通待办照样关）；卡点认领行给丙", async () => {
+  it("下一步时间和内容留着；回收提醒交给丙、普通待办也一律搬给丙（11-30 不给勾、不关）；卡点认领行给丙", async () => {
     await 回收天数(1);
     const { p, 提醒, 普通, 卡 } = await 底子();
-    expect(await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 }, false)).toMatchObject({ ok: true });
+    expect(await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 })).toMatchObject({ ok: true });
     expect(await 看项目(p)).toMatchObject({ ownerId: 丙.id, nextStepAt: 下一步, nextStepText: "约客户看样" });
     expect(await 看待办(提醒.id)).toMatchObject({ ownerId: 丙.id, done: false, title: 提醒.title });
-    expect(await 看待办(普通.id)).toMatchObject({ ownerId: 乙.id, done: true, title: `回个电话${转让关待办尾}` });
+    expect(await 看待办(普通.id)).toMatchObject({ ownerId: 丙.id, done: false, title: "回个电话" });
     expect(await 认领人(卡)).toEqual([丙.id]);
   });
 
   it("接手重新计时、回收日远了：提醒交给丙后勾掉，不留在乙那", async () => {
     await 回收天数(30);
     const { p, 提醒 } = await 底子();
-    await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 }, true);
+    await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 });
     const t = await 看待办(提醒.id);
     expect(t).toMatchObject({ ownerId: 丙.id, done: true, title: 提醒.title });
     expect(t.doneAt).not.toBeNull();

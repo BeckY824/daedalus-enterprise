@@ -143,14 +143,14 @@ describe("起算的入口", () => {
 
   it("手动转让（改项目，原因是待办痕；换负责人带待办关着时记「手动转让」）：进链", async () => {
     const { p } = await 线索(乙.id, {}, 老板.id);
-    expect(await 改项目(老板, p, { name: "x", ownerId: 丙.id, amount: 0 }, false)).toMatchObject({ ok: true });
+    expect(await 改项目(老板, p, { name: "x", ownerId: 丙.id, amount: 0 })).toMatchObject({ ok: true });
     expect((await 最近痕(p)).reason).toMatch(/^原负责人没做完的待办/);
     expect(await 在链上(p)).toBe(true);
     const 关着 = await 线索(乙.id, {}, 老板.id);
     const 原 = 公海规则.换负责人带待办;
     公海规则.换负责人带待办 = false;
     try {
-      expect(await 改项目(老板, 关着.p, { name: "y", ownerId: 丙.id, amount: 0 }, true)).toMatchObject({ ok: true });
+      expect(await 改项目(老板, 关着.p, { name: "y", ownerId: 丙.id, amount: 0 })).toMatchObject({ ok: true });
     } finally { 公海规则.换负责人带待办 = 原; }
     expect(await 最近痕(关着.p)).toMatchObject({ kind: "transfer", userId: 老板.id, toOwnerId: 丙.id, reason: "手动转让" });
     expect(await 在链上(关着.p)).toBe(true);

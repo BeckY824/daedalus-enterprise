@@ -804,16 +804,16 @@ const 项目字段名: Record<string, string> = {
 };
 
 /** 编辑项目：名称、负责人、金额、币种、备注、主联系人；企业版还有预计成交日期、项目来源、项目级别、项目标签、所在地、需求描述、合同金额、定金金额、痛点标注、合同状态、备货状态、物流状态、物流单号、业务线（改了不重新自动分配） */
-export async function 编辑项目(projectId: string, patch: 编辑项目改动, 带待办?: boolean) {
+export async function 编辑项目(projectId: string, patch: 编辑项目改动) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    // 换了负责人时原负责人的待办（C-06，转让弹窗的勾）：没传按默认勾
+    // 换了负责人时原负责人的待办和跟进计划一律搬给新负责人（E-566，不收勾）
     // 换负责人之前在谁名下（不在公海、不是待分配才算）：市场管理改分要告诉原负责人和上级（11-19）
     const 改前 = patch && typeof patch === "object" && "ownerId" in patch
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } }))
       : null;
-    const r = await 改项目(me, projectId, patch, 带待办勾(带待办));
+    const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({
