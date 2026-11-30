@@ -31,10 +31,10 @@ export async function 带走没做完的(换: { customerId: string; 旧: string 
 /**
  * 客户换人时，哪些项目跟着走（团队版项目模式 1a，2026-10-23 定「整体转」）：这位客户名下的项目
  * 不管原来是谁负责的，都连同客户一起转给新负责人；只有放在项目公海里的不动（等人领）。
- * 企业版传 旧：这一条只管他自己负责的；转客户时公海里的另走 带走公海项目，同事负责的（待分配的、在推的）见 带走一位（P-转-07）
+ * 企业版传 旧：这一条只管他自己负责的（旧 可传多个：公海里挂占位账号的客户，项目可能还挂占位账号，也一起带）；转客户时公海里的另走 带走公海项目，同事负责的（待分配的、在推的）见 带走一位（P-转-07）
  */
-export function 跟着客户转的项目(customerId: string, 旧?: string): Prisma.ProjectWhereInput {
-  return 企业版() && 旧 !== undefined ? { customerId, pooledAt: null, ownerId: 旧 } : { customerId, pooledAt: null };
+export function 跟着客户转的项目(customerId: string, 旧?: string | string[]): Prisma.ProjectWhereInput {
+  return 企业版() && 旧 !== undefined ? { customerId, pooledAt: null, ownerId: Array.isArray(旧) ? { in: 旧 } : 旧 } : { customerId, pooledAt: null };
 }
 
 /**
@@ -385,7 +385,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
     ? await tx.project.findMany({ where: { customerId, pooledAt: null, result: null, awaitAssignAt: { not: null }, ownerId: 实际旧 }, select: { id: true, awaitAssignAt: true } })
     : [];
   // 带项目=false：没开项目模式的离职交接只交客户，不改项目（11-03 B7-2）
-  const 项目 = 带项目 ? await 转项目(tx, 跟着客户转的项目(customerId, 实际旧), 新, 操作人, true, 项目痕) : [];
+  const 项目 = 带项目 ? await 转项目(tx, 跟着客户转的项目(customerId, [...new Set([实际旧, 旧])]), 新, 操作人, true, 项目痕) : [];
   // 转项目 换负责人时已清待分配（owner-write.ts 换负责人，P-转-21）；这里只记下转了哪几个、原来的时刻，撤销按 清待分配 还
   const 清自己的 = 自己待分配.filter((p) => 项目.includes(p.id));
   const 同事在推 = 在推.length ? await 转项目(tx, { id: { in: 在推.map((p) => p.id) } }, 新, 操作人, true, 项目痕) : [];
