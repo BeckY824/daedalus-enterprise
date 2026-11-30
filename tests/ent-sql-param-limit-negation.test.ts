@@ -88,3 +88,33 @@ describe(`名下 ${N} 个客户（超过 999 个参数）`, () => {
     expect(通知.link).toBe("/projects");
   });
 });
+
+describe("「除了」名单达到 1000 个（id notIn 会 P2029）", () => {
+  const 除了数 = 1000;
+  const 取除了 = async () => (await prisma.project.findMany({ where: { ownerId: 甲 }, orderBy: { id: "asc" }, take: 除了数, select: { id: true } })).map((p) => p.id);
+
+  it("转客户预览（数转走的项目）：除了 1000 个不报 P2029，数和列表对", async () => {
+    const 除了 = await 取除了();
+    const r = await 以谁的身份(总管, () => 数转走的项目(客户ids, 乙, 除了));
+    expect(r.项目数).toBe(N + 3 - 除了数);
+    expect(r.项目.length).toBeGreaterThan(0);
+    // 列出来的一个都不在「除了」里（名字对不上 id，这里按名字集合核）
+    const 除了名 = new Set((await prisma.project.findMany({ where: { id: { in: 除了.slice(0, 500) } }, select: { name: true } })).map((p) => p.name));
+    for (const p of r.项目) expect(除了名.has(p.name)).toBe(false);
+  });
+
+  it("持有数（数进手的持有项目）：除了 1000 个不报 P2029，数对", async () => {
+    const 除了 = await 取除了();
+    // 再补 1500 个不存在的 id：名单再长也只该按分段 / 内存处理
+    for (let i = 0; i < 1500; i++) 除了.push(`nope-${i}`);
+    const n = await 以谁的身份(总管, () => 数进手的持有项目(客户ids, 乙, { 自己的: true, 同事在推: true, 停用同事: true, 除了 }));
+    expect(n).toBe(N + 3 - 除了数);
+  });
+
+  it("除了不到一段时结果和原来一样（小名单仍走 SQL）", async () => {
+    const 除了 = (await 取除了()).slice(0, 10);
+    const r = await 以谁的身份(总管, () => 数转走的项目(客户ids, 乙, 除了));
+    expect(r.项目数).toBe(N + 3 - 10);
+    expect(await 以谁的身份(总管, () => 数进手的持有项目(客户ids, 乙, { 自己的: true, 同事在推: true, 停用同事: true, 除了 }))).toBe(N + 3 - 10);
+  });
+});

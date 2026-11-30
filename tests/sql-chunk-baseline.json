@@ -79,7 +79,7 @@
   "lib/enterprise/lead-giveup.ts": 5,
   "lib/enterprise/legacy-cleanup.ts": 3,
   "lib/enterprise/line-viewer.ts": 11,
-  "lib/enterprise/lost-split.ts": 4,
+  "lib/enterprise/lost-split.ts": 3,
   "lib/enterprise/market-assign-node.ts": 3,
   "lib/enterprise/market-transfer.ts": 9,
   "lib/enterprise/market-view-db.ts": 2,

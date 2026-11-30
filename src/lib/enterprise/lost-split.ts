@@ -16,7 +16,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { SQL_每段 } from "@/lib/sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 重复线索名们 } from "./cust-status-auto-db";
 import { 项目单 } from "./project-merge-guard";
 
@@ -121,26 +121,31 @@ export async function 线索流失细分详(
  * 结局线索流失，且 有已合并的项目合并单（被并方）/ 线索验证终判无效线索 / 有一条改到线索流失、备注带「无效原因：」且写着重复线索某个名字的节点变更。
  * 是 线索流失细分详 三条路的宽松版（只放宽、不收紧）：不在这里面的，那边一定判成 { 其他线索流失, 终判: false }，所以先筛再判和全量判结果一样。
  * 合并单不和项目连表，先取已合并的被并方 id（合并单条数小）；包 看全部，同 线索流失细分详
+ *
+ * 取回的是「where 里的候选行」，分两部分取、按 id 合并去重（同一个项目可能两边都中）：
+ *   - 主条件：线索流失 + （终判无效 / 重复线索节点变更），一句，条件里不带 id 名单；
+ *   - 被并方：已并掉的 id 按 分段查 每段 500 个另取（`id in` 超 999 个值又碰上限定层自带的 OR pooledAt not null 会 P2029，Prisma 不拆批），
+ *     不管并掉多少个都不放宽成「全部线索流失」，读的行数只和候选个数有关。
+ * select 不带 id 也会补上（合并去重要用）。
  */
-export async function 细分候选条件(选项: { db?: Pick<读库, "entCustomerMerge" | "entDictItem">; 名们?: readonly string[] } = {}): Promise<Prisma.ProjectWhereInput> {
+export async function 细分候选行<S extends Prisma.ProjectSelect>(where: Prisma.ProjectWhereInput, select: S, 选项: { db?: Pick<读库, "entCustomerMerge" | "entDictItem">; 名们?: readonly string[] } = {}): Promise<Prisma.ProjectGetPayload<{ select: S }>[]> {
   const db = 选项.db ?? prisma;
-  return 看全部(async () => {
+  const { 主, 并掉的ids } = await 看全部(async () => {
     const [并掉的, 名们] = await Promise.all([
       db.entCustomerMerge.findMany({ where: { kind: 项目单, status: "已合并" }, select: { fromId: true } }),
       选项.名们 ? Promise.resolve(选项.名们) : 重复线索名们(db),
     ]);
     const 名 = [...new Set(名们.map((n) => n.trim()).filter(Boolean))];
-    // 已并掉的 id 名单放进 where 超过一段（500）就不放了（超 999 个值又碰上限定层的 pooledAt not null 会 P2029）：
-    // 候选本来就只放宽不收紧，这时放宽成「全部线索流失」，判定在内存里照做，结果不变，只是多读一些行
-    const 并掉的ids = [...new Set(并掉的.map((d) => d.fromId))];
-    if (并掉的ids.length > SQL_每段) return { result: "线索流失" };
-    return {
-      result: "线索流失",
-      OR: [
-        { entLeadVerify: { is: { finalResult: "无效线索" } } },
-        ...(并掉的ids.length ? [{ id: { in: 并掉的ids } }] : []),
-        ...(名.length ? [{ logs: { some: { toResult: "线索流失", OR: 名.map((n) => ({ reason: { startsWith: 无效原因前缀, contains: n } })) } } }] : []),
-      ],
-    };
+    const OR: Prisma.ProjectWhereInput[] = [
+      { entLeadVerify: { is: { finalResult: "无效线索" } } },
+      ...(名.length ? [{ logs: { some: { toResult: "线索流失", OR: 名.map((n) => ({ reason: { startsWith: 无效原因前缀, contains: n } })) } } }] : []),
+    ];
+    return { 主: { result: "线索流失", OR } as Prisma.ProjectWhereInput, 并掉的ids: [...new Set(并掉的.map((d) => d.fromId))] };
   });
+  const 选 = { ...select, id: true } as S & { id: true };
+  type 行 = Prisma.ProjectGetPayload<{ select: S }> & { id: string };
+  const 主行 = (await prisma.project.findMany({ where: { AND: [where, 主] }, select: 选 })) as unknown as 行[];
+  const 并行 = (await 分段查(并掉的ids, (段) => prisma.project.findMany({ where: { AND: [where, { result: "线索流失", id: { in: 段 } }] }, select: 选 }))) as unknown as 行[];
+  const 见 = new Set<string>();
+  return [...主行, ...并行].filter((r) => (见.has(r.id) ? false : (见.add(r.id), true)));
 }

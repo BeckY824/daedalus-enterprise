@@ -10,7 +10,7 @@ import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 留痕
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
-import { 线索流失细分详, 细分候选条件 } from "@/lib/enterprise/lost-split";
+import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 
 /**
@@ -128,16 +128,16 @@ async function 这些人的(只看: 只看谁): Promise<Prisma.ProjectWhereInput
   return 放的 ? { OR: [{ ownerId: 负责人是(只看) }, 放的] } : { ownerId: 负责人是(只看) };
 }
 /**
- * 结局线索流失的这一次结束怎么归（P-界面-66）：先按 细分候选条件 在库里筛出可能不是「手动点的其他线索流失」的（一句），
+ * 结局线索流失的这一次结束怎么归（P-界面-66）：先按 细分候选行 在库里筛出可能不是「手动点的其他线索流失」的（一句），
  * 再交 线索流失细分详 判（同看板拆列那一份）。没进候选的一定是手动点的线索流失、也没有无效终判，不用判。
  * 回 id → 拆出（项目合并 / 重复线索）或 判无效；别的不在回的 Map 里。
  * 时间对齐只管这两列归不归（拆出）；剩下的「其他线索流失」判无效照拆列前的旧规则 = 线索验证终判无效线索（P-界面-66 不改历史：
- * 判无效后改回进程再普通关、closedAt 空的老数据，拆列前算判无效，现在照算）。终判无效的都在候选里（细分候选条件 第一条）
+ * 判无效后改回进程再普通关、closedAt 空的老数据，拆列前算判无效，现在照算）。终判无效的都在候选里（细分候选行 主条件第一条）
  */
 type 流失去向 = { 拆出?: 拆出类; 判无效: boolean };
 async function 流失去向们(where: Prisma.ProjectWhereInput): Promise<{ 去向: Map<string, 流失去向>; 行们: { id: string; phase: string; node: string; result: string | null; pooledAt: Date | null }[] }> {
   const 名们 = await 重复线索名们();
-  const 行们 = await prisma.project.findMany({ where: 并条件(where, await 细分候选条件({ 名们 })), select: { id: true, phase: true, node: true, result: true, pooledAt: true, closedAt: true, entLeadVerify: { select: { finalResult: true } } } });
+  const 行们 = await 细分候选行(where, { id: true, phase: true, node: true, result: true, pooledAt: true, closedAt: true, entLeadVerify: { select: { finalResult: true } } }, { 名们 });
   const 去向 = new Map<string, 流失去向>();
   const 终判无效 = new Set(行们.filter((r) => r.entLeadVerify?.finalResult === "无效线索").map((r) => r.id));
   for (const [id, d] of await 线索流失细分详(行们, { 名们 })) {
@@ -208,7 +208,7 @@ function 后售分组(行们: readonly 后售行[]) {
  * 仅记录用的（X-147，还停在潜客培育的）同样一个都不算，也没有「领走在推照算」的例外：客户原话「不算在推、不进任何转化率的分母」
  * 库里分组数（11-18）：不再把看得到的全部项目逐个读进内存（回填后公海里多出约 6 万个），按 阶段 / 节点 / 结局 / 币种 / 负责人 × 在不在公海 分组，
  * 有结局的另数一组给线索瀑布；本套位置（旧名对新名）对分组的键做，口径和逐个数一样。
- * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选条件 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
+ * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选行 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
  */
 export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目现在> {
   const 字典 = 字典of(企业版());

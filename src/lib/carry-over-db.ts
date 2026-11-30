@@ -18,7 +18,7 @@ import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 分段查 } from "@/lib/sql-chunk";
+import { SQL_每段, 分段查 } from "@/lib/sql-chunk";
 /**
  * 客户换了销售负责人，原负责人在他身上**没做完的活**跟着走（2026-10-02 排查 B3）：
  * 没完成的计划、待办，进行中的商机。原来不跟：客户转给李四以后，到点提醒、早报还发给张三，李四收不到。
@@ -78,16 +78,26 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
       同事条件.push(同事在推的项目(c.id, 主人, 新));
     }
-    const 没选中 = 除了.length ? [{ id: { notIn: 除了 } }] : [];
+    // 「除了」名单：不到一段放进 SQL（id notIn）；达到 1000 个 findMany 会 P2029、Prisma 不替我们拆批，所以超过一段就不放，
+    // 先不带这一条取回 id 在内存里求差（数、列表都按差后的算，和放进 SQL 一样）
+    const 内存滤 = 除了.length > SQL_每段 ? new Set(除了) : null;
+    const 没选中 = 除了.length && !内存滤 ? [{ id: { notIn: 除了 } }] : [];
     // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
     const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
     const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
     const 列 = { orderBy: { createdAt: "asc" as const }, take: 预览列几个 };
-    const [列名的数, 们, 同事数] = await Promise.all([
-      prisma.project.count({ where }),
-      prisma.project.findMany({ where, ...列, select: { name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: 显名列 } } }),
-      prisma.project.count({ where: 同事where }),
-    ]);
+    const 列select = { name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: 显名列 } } as const;
+    const [列名的数, 们, 同事数] = 内存滤
+      ? await (async () => {
+          const 全 = (await prisma.project.findMany({ where, orderBy: 列.orderBy, select: { id: true, ...列select } })).filter((p) => !内存滤.has(p.id));
+          const 同 = (await prisma.project.findMany({ where: 同事where, select: { id: true } })).filter((p) => !内存滤.has(p.id));
+          return [全.length, 全.slice(0, 预览列几个), 同.length] as const;
+        })()
+      : await Promise.all([
+          prisma.project.count({ where }),
+          prisma.project.findMany({ where, ...列, select: 列select }),
+          prisma.project.count({ where: 同事where }),
+        ]);
     const 预: 转走项目预览 = {
       项目数: 列名的数 + 同事数,
       项目: 们.map((p) => {
