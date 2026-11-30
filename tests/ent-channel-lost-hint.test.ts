@@ -84,6 +84,21 @@ describe("E-585 两处同一个数、说法与公式一致", () => {
     expect(已流失话(5, "总线索")).toMatch(/^含已流失 5 条$/);
     expect(已流失话(5, "关联线索")).toMatch(/^不含已流失 5 条$/);
     expect(已流失公式).toContain("总线索 = 关联线索 + 已流失 + 已转商机/订单");
-    expect(已流失公式).toContain("总线索里含已流失，关联线索里不含");
+    expect(已流失公式).toContain("总线索含已流失，关联线索不含");
+    expect(已流失公式).toContain("各渠道的已流失加起来 = 总线索里的已流失");
+    expect(已流失公式).toContain("不是右边按进商机时间数的");
+  });
+  it("多渠道：各行 N 之和 = 顶部 M", () => {
+    const 渠2 = { id: "c2", createdAt: 京("2026-01-01 00:00"), endDate: null };
+    const 统 = [统项({ result: "线索流失" }), 统项({ result: "线索流失" }), 统项({ channelId: "c2", result: "线索流失" }), 统项({ channelId: "c2" })];
+    const 看 = 统.map((p) => 看项({ channelId: p.channelId, phase: p.phase, result: p.result }));
+    const 各 = 算渠道统计([渠, 渠2], 统, [], 今);
+    const 底 = 算看板底数(["c1", "c2"], 看, [], 今).全部;
+    expect(各["c1"].已流失 + 各["c2"].已流失).toBe(3);
+    expect(各["c1"].已流失 + 各["c2"].已流失).toBe(底["c1"].已流失 + 底["c2"].已流失);
+  });
+  it("千分位：1000+ 与卡片其他数字一致", () => {
+    expect(已流失话(1234)).toBe("不含已流失 1,234 条");
+    expect(已流失话(1234, "总线索")).toBe("含已流失 1,234 条");
   });
 });
