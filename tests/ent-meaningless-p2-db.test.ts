@@ -350,7 +350,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   });
 });
 
-describe("E-562 待定的 4 个入口带出的沟通：事后不会被标「未计入」（迁移 195）", () => {
+describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 195）只留作单独豁免", () => {
   const 好沟通 = () => ({ type: "PHONE", method: null, initiator: null, content: "客户确认下周来厂验货", occurredAt: new Date(), nextStepAt: null, nextStepText: null });
   const 新客户 = async (名: string) => (await prisma.customer.create({ data: { name: 名, phone: "", salesOwnerId: 乙 } })).id;
   const 联系人 = { name: "联系人", position: null, phone: null, email: null, wechat: null };
@@ -378,35 +378,39 @@ describe("E-562 待定的 4 个入口带出的沟通：事后不会被标「未�
     return 出;
   }
 
-  it("4 个入口各建一条沟通 → 改成敷衍内容 → 重算 / 记无效标记 / 改内容 → EntFollowUpInvalid 仍为 0 行；待定行各一条", async () => {
+  it("4 个入口各建一条沟通 → 不写待定行；改成敷衍内容后重算 / 记无效标记 / 改内容都被标「未计入」（E-564）", async () => {
     const 们 = await 四条();
     const ids = 们.map(([, id]) => id);
-    expect(await prisma.entFollowUpP2Pending.count({ where: { followUpId: { in: ids } } })).toBe(4);
+    expect(await prisma.entFollowUpP2Pending.count({ where: { followUpId: { in: ids } } })).toBe(0);
+    // 建的是正常内容：当时不标
     expect(await prisma.entFollowUpInvalid.count()).toBe(0);
-    // 改成敷衍内容（直接改库，模拟后来被改）
     await prisma.followUp.updateMany({ where: { id: { in: ids } }, data: { content: "哈哈哈哈哈哈" } });
     // 路 1：重算（后台改词表触发的同一个函数）
     await 重算无效标记(prisma);
-    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
-    // 路 2：记无效标记 / 不带「只记重复」的记重复标记（改内容那条路）
+    expect(await prisma.entFollowUpInvalid.count({ where: { followUpId: { in: ids } } })).toBe(4);
+    // 路 2：记无效标记 / 记重复标记（改内容那条路）仍是标着的
     for (const id of ids) { await 记无效标记(prisma, id); await 记重复标记(prisma, id); }
-    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
-    // 路 3：销售在客户页改内容（saveFollowUp）
+    expect(await prisma.entFollowUpInvalid.count({ where: { followUpId: { in: ids } } })).toBe(4);
+    // 路 3：销售在客户页改回正常内容 → 标记去掉；再改成敷衍 → 又标上
     for (const [, id] of 们) {
       const f = await prisma.followUp.findUniqueOrThrow({ where: { id }, select: { customerId: true, type: true, method: true, initiator: true, contactId: true, status: true, occurredAt: true } });
-      const r = await saveFollowUp({ id, customerId: f.customerId, type: f.type, method: f.method, initiator: f.initiator, contactId: f.contactId, status: f.status, content: "加微信", occurredAt: f.occurredAt.toISOString() } as never);
+      const r = await saveFollowUp({ id, customerId: f.customerId, type: f.type, method: f.method, initiator: f.initiator, contactId: f.contactId, status: f.status, content: "客户确认下周来厂验货", occurredAt: f.occurredAt.toISOString() } as never);
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     }
-    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    expect(await prisma.entFollowUpInvalid.count({ where: { followUpId: { in: ids } } })).toBe(0);
+  }, 60_000);
+
+  it("待定表有行（以后单独豁免用）→ 该条不被标；删了行再重算就标上", async () => {
+    const 们 = await 四条();
+    const ids = 们.map(([, id]) => id);
+    await prisma.followUp.updateMany({ where: { id: { in: ids } }, data: { content: "哈哈哈哈哈哈" } });
+    await prisma.entFollowUpP2Pending.createMany({ data: ids.map((followUpId) => ({ followUpId })) });
     await 重算无效标记(prisma);
-    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
-    // 对照：正常入口记的敷衍沟通照常被标
-    await 记跟进("哈哈哈哈哈哈");
-    expect(await prisma.entFollowUpInvalid.count()).toBe(1);
-    // 以后客户要标这 4 个入口：删待定行再重算一次
+    for (const id of ids) await 记无效标记(prisma, id);
+    expect(await prisma.entFollowUpInvalid.count({ where: { followUpId: { in: ids } } })).toBe(0);
     await prisma.entFollowUpP2Pending.deleteMany();
     await 重算无效标记(prisma);
-    expect(await prisma.entFollowUpInvalid.count()).toBe(5);
+    expect(await prisma.entFollowUpInvalid.count({ where: { followUpId: { in: ids } } })).toBe(4);
   }, 60_000);
 
   it("回填脚本不碰待定行的沟通", async () => {

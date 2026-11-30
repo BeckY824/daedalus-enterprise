@@ -17,7 +17,7 @@ import { 不是同号留痕 } from "./same-number-mark";
 type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "setting">;
 
 /** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */
-export async function 记重复标记(db: 库, followUpId: string, 选: { 只记重复?: boolean; 入口?: string } = {}): Promise<boolean> {
+export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
   const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
   if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
   const 上 = await db.followUp.findFirst({
@@ -31,12 +31,8 @@ export async function 记重复标记(db: 库, followUpId: string, 选: { 只记
   const 重复 = !!上 && 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt);
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
-  // 只记重复 = E-562 客户待定的那 4 个入口（建档向导 ×2、线索转项目、查重领取）：只写拨钟用的重复标记，先不打「未计入」标签、不写 EntFollowUpInvalid
-  // 同时落「待定」标记（迁移 195）：之后改内容 / 重算 / 回填都认它，不会再给这条沟通打 Invalid（以后客户要标：删这张表的行再重算）
-  if (选.只记重复) {
-    await db.entFollowUpP2Pending.upsert({ where: { followUpId }, create: { followUpId, entry: 选.入口 ?? null }, update: {} });
-    await db.entFollowUpInvalid.deleteMany({ where: { followUpId } });
-  } else await 记无效标记(db, followUpId);
+  // E-564 定 5 个入口都标，待定表（EntFollowUpP2Pending，迁移 195）留作以后单独豁免用：不再写入，判一条仍读它，表里没行 = 没有豁免
+  await 记无效标记(db, followUpId);
   return 重复;
 }
 
@@ -57,7 +53,7 @@ export async function 记无效标记(db: 库, followUpId: string, 预读词们?
 type 待判 = { id: string; type: string; title: string; content: string | null; createdAt: Date; source: { followUpId: string } | null; dup: { followUpId: string } | null; p2Pending: { followUpId: string } | null };
 function 判一条(f: 待判, 词们: 判定词表): 无效沟通原因 | null {
   if (不算沟通的类型.includes(f.type) || f.title.startsWith("同号再次录入")) return null;
-  // E-562 待定的 4 个入口带出的沟通：永远不打标（有待定行就回 null，改内容 / 重算 / 记无效标记都走这里）
+  // 待定表有行 = 单独豁免：永远不打标（E-564 起不再写入这张表，表里没行就等于没有豁免）
   if (f.p2Pending) return null;
   // 标记（统计的「无效」、列表的「未计入」）只覆盖二期启用时刻以后写入的沟通（E-562）；没有启用时刻 = 二期未启用，不记
   const 起 = 词们.二期起;
