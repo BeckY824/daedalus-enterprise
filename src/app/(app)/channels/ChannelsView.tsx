@@ -289,7 +289,7 @@ export default function ChannelsView({
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("channels", [
     ...(两层 ? [{ 键: "main", 名: "主渠道", 宽: 160, 默认外露: true, 有值: !!主, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="主渠道" placeholder="全部主渠道" allowClear popupMatchSelectWidth={false} value={主 || undefined} onChange={(v?: string) => set主(v ?? "")} options={主渠道们.filter((m) => m.active || 子渠道数.get(m.id)).map((m) => ({ value: m.id, label: m.active ? m.name : `${m.name}（已停用）` }))} /> }] : []),
     { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
-    ...(!不问归属 ? [{ 键: "ownerId", 名: "渠道负责人", 宽: 160, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="渠道负责人" placeholder="全部渠道负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
+    ...(!不问归属 ? [{ 键: "ownerId", 名: "渠道负责人", 宽: 160, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="渠道负责人" placeholder="渠道负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
     { 键: "active", 名: "状态", 宽: 130, 默认外露: !两层, 有值: !!active, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="状态" placeholder="全部状态" allowClear value={active || undefined} onChange={(v?: string) => setActive(v ?? "")} options={[{ value: "on", label: "已启用" }, { value: "off", label: "已停用" }]} /> },
     ...(!不问归属 ? [{ 键: "creator", 名: "创建人", 宽: 130, 默认外露: false, 有值: !!creator, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="创建人" placeholder="全部创建人" allowClear popupMatchSelectWidth={false} value={creator || undefined} onChange={(v?: string) => setCreator(v ?? "")} options={创建人们.map((x) => ({ value: x, label: x }))} /> }] : []),
   ]);
@@ -454,7 +454,7 @@ export default function ChannelsView({
     : [];
 
   /** 关联线索、有效线索各成一列（客户 11-18 第 10 题选 A），每行一样也不合 */
-  const 线索说明 = `这个渠道的${b.customer}名下，在线索阶段、没流失的项目（扣掉已流失）`;
+  const 线索说明 = `这个渠道的${b.customer}名下，在线索阶段、没流失的项目（扣掉已流失）；这段时间新建、现在已进商机或订单的，也不在这里（所以总线索 = 各渠道关联线索 + 已流失 + 已转商机/订单）`;
   /** 选了时段时商机按进商机的时间数（E-578：客户以为是这段时间建的项目，实际会出现别人建的老项目）；没选时段照旧 */
   const 商机说明 = 有期 ? "按进商机的时间算：这段时间里进商机的项目，不看谁建的、哪天建的" : "眼下在商机阶段的项目";
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */

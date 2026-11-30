@@ -73,7 +73,7 @@ it("筛选标签叫渠道负责人：外露下拉、选了值的标签都带「�
   try {
     expect(await page.getByRole("combobox", { name: "渠道负责人" }).count()).toBe(1);
     expect(await page.getByRole("combobox", { name: "负责人", exact: true }).count()).toBe(0);
-    expect(await page.getByText("全部渠道负责人").count()).toBeGreaterThan(0);
+    expect(await page.getByText("渠道负责人", { exact: true }).count()).toBeGreaterThan(0);
     await page.getByRole("combobox", { name: "渠道负责人" }).click();
     await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "小李" }).click();
     await expect.poll(() => page.locator(".cf-chip").first().innerText().then((t) => t.replace(/\s+/g, ""))).toContain("渠道负责人：小李");
