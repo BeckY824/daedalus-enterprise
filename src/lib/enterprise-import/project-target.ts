@@ -19,7 +19,6 @@ import { 节点所在阶段 } from "./project-values";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划 } from "../project/nurture-plan";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
-import { 导入标记 } from "../project/import-history-db";
 
 type Tx = Prisma.TransactionClient;
 
@@ -129,12 +128,10 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   const 负责人 = 串(v.ownerId ?? null);
   const ownerId = 负责人 || 公海无负责人;
   const 记谁 = 负责人 || 操作人 || "";
-  // 导入标记（E-577）：写进来的项目一律记 importedAt；外贸线负责人名下的再按 创建人 vs 负责人 定「历史待补 / 待认领」（静态）
-  const 标 = await 导入标记(tx, { ownerId: 负责人, creatorId: 记谁 });
+  // 导入标记（E-577）：写进来的项目只记 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
   const p = await tx.project.create({
     data: {
-      importedAt: 标.importedAt,
-      importTodo: 标.importTodo,
+      importedAt: new Date(),
       name: String(v.name),
       customerId: String(v.customerId),
       ownerId,

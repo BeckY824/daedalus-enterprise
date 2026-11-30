@@ -707,12 +707,12 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       漏写: "仓库里的建项目路径都写了；仓库外的潜客培育补数脚本（fill-nurture.mjs，按 nurture.ts 约定）建的项目不写，补写之前的存量也没回填：11-17 补数前正式库 6,799 个项目里只有 124 个有值",
     },
     importedAt: {
-      写入方: ["src/lib/enterprise-import/project-target.ts", "src/lib/project/import-history-db.ts"],
+      写入方: ["src/lib/enterprise-import/project-target.ts", "src/lib/enterprise-import/apply.ts", "src/lib/project/import-history-db.ts"],
       说明: "导入标记（迁移 193，客户 E-577）：导入写进来的项目落库时刻，导入建项目时系统写（建项目 / 线索落项目），老数据由启动回填（导入标记回填一次）补；只读、没有编辑入口",
     },
     importTodo: {
-      写入方: ["src/lib/enterprise-import/project-target.ts", "src/lib/project/import-history-db.ts"],
-      说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，外贸线负责人名下的导入项目按「创建人 vs 负责人」落库时定下、静态不变；是不是还算待办现算（import-history.ts）",
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
     },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],

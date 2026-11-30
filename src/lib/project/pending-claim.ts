@@ -8,9 +8,9 @@
  * 只是常量和 where，不碰 prisma，界面、单测都能引（逐行查要用 待认领的ids，在 pending-claim-db.ts）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 补建批次, 补建创建人, 历史分析留痕人, 仅记录用的 } from "./system-created";
+import { 补建批次, 仅记录用的 } from "./system-created";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 导入待认领条件 } from "./import-history";
+import { 导入待认领条件, 没推进过节点 } from "./import-history";
 
 /** 11-17 00:00 北京时间 = 11-16 16:00 UTC */
 export const 待认领沟通起点 = new Date("2026-11-16T16:00:00.000Z");
@@ -34,13 +34,7 @@ export const 补建待认领条件 = {
       },
     },
   },
-  logs: {
-    none: {
-      kind: "node",
-      fromPhase: { not: null },
-      userId: { notIn: [补建创建人, 历史分析留痕人] },
-    },
-  },
+  ...没推进过节点,
 } satisfies Prisma.ProjectWhereInput;
 
 /**

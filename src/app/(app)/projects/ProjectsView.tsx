@@ -58,12 +58,12 @@ import { 看板工具位 } from "../customers/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
-import { 历史待补叫法, 历史待补提示 } from "@/lib/project/import-history";
+import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
 /** 待认领（pending-claim.ts，E-564）的小标：11-17 补建、客户名下之后没新沟通、没人推进过节点的项目；不算持有。灰色，样式同 重复咨询标 */
-const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={历史待补提示}>{历史待补叫法}</Tag>;
+const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={`${历史待补叫法}：${历史待补提示}`}>{历史待补短叫法}</Tag>;
 const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：11-17 补建、或导入时创建人不是负责人的线索项目，还没人真接手（没有新沟通、没推进过节点），不算在负责人的持有数里；记一条沟通或推进节点就自动不再是待认领">待认领</Tag>;
 const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索">重复咨询</Tag>;
 
@@ -399,7 +399,9 @@ export default function ProjectsView({
     </Tag>
   ) : undefined;
   // 从数据页按导入批次点进来：同样挂一枚能关掉的标签，说清只看 / 排掉了哪一批
-  const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : filters.histTodo ? (
+  const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : undefined;
+  // 历史沟通待补筛（histTodo=1）：和批次标签各自成枚，两个筛同时在时都显示
+  const 待补筛标 = filters.histTodo ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
   ) : undefined;
   // 看不到的客户不给客户名（page.tsx 露客户）：在公海的领了再看；不在公海的（比如组员）领不了，不写「领取」（11-03 B6-1）
@@ -730,7 +732,7 @@ export default function ProjectsView({
       ) : (
       <PageHead
         title={新线索 ? "新线索" : 标题 ?? "项目"}
-        titleAside={卡标 || 批标 ? <>{卡标}{批标}</> : undefined}
+        titleAside={卡标 || 批标 || 待补筛标 ? <>{卡标}{批标}{待补筛标}</> : undefined}
         subtitle={
           新线索
               ? "项目的线索阶段：潜客培育 → 线索验证 → 线索推进，以转商机或线索流失结束；转了商机到「项目」里接着走"

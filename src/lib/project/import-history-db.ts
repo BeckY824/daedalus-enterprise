@@ -7,27 +7,61 @@ import { notify } from "../enterprise/notify";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
-import { 历史待补条件, 历史待补通知, 导入待办业务线, 定导入待办类 } from "./import-history";
+import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 定导入待办类 } from "./import-history";
+import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
+import { 读占位词 } from "../enterprise/tri-state-db";
+import { 同号标题 } from "../enterprise/same-number-mark";
 
-type 库 = Pick<Prisma.TransactionClient, "project">;
+type 库 = Pick<Prisma.TransactionClient, "project" | "followUp">;
 
-const 块 = 800;
+const 块 = 400;
 const 分块 = <T,>(a: readonly T[]): T[][] => Array.from({ length: Math.ceil(a.length / 块) }, (_, i) => a.slice(i * 块, i * 块 + 块));
 const 系统创建人 = [补建创建人, 历史分析留痕人, "system"];
+
+/**
+ * 历史待补现在还算的项目（id + 负责人）：候选（import-history.ts 历史待补候选条件，可再限定在 ids / ownerIds 里）里，
+ * 剔掉「负责人本人在这位客户名下记过有效沟通」的（E-577：算他本人客户、补上就撤标；记录人 = 项目负责人、过 是有效沟通，同 reply-overdue.ts 负责人跟过的，
+ * 任何时候、挂哪条项目都算）。Prisma where 引用不了记录人 = 项目负责人，所以先取候选、再分段查沟通、在内存里判；IN 一段不超过 块 个（两个 IN 合起来 < 999）
+ */
+async function 历史待补集合(限: { ids?: readonly string[]; ownerIds?: readonly string[] }, db: 库 = prisma): Promise<{ id: string; ownerId: string }[]> {
+  const 候选: { id: string; ownerId: string; customerId: string }[] = [];
+  const 查候选 = (额外: Prisma.ProjectWhereInput) => 看全部(() => db.project.findMany({ where: { ...历史待补候选条件, ...额外 }, select: { id: true, ownerId: true, customerId: true } }));
+  if (限.ids) for (const 组 of 分块(限.ids)) 候选.push(...(await 查候选({ id: { in: 组 } })));
+  else if (限.ownerIds) for (const 组 of 分块(限.ownerIds)) 候选.push(...(await 查候选({ ownerId: { in: 组 } })));
+  else 候选.push(...(await 查候选({})));
+  const 有 = 候选.filter((p) => p.ownerId);
+  if (!有.length) return [];
+  const 词 = await 读占位词();
+  const 跟过 = new Set<string>();
+  for (const 组 of 分块(有)) {
+    const 沟通们 = await 看全部(() => db.followUp.findMany({
+      where: {
+        customerId: { in: [...new Set(组.map((p) => p.customerId))] }, ownerId: { in: [...new Set(组.map((p) => p.ownerId))] },
+        deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
+      },
+      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+    }));
+    for (const f of 沟通们) if (是有效沟通(f, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
+  }
+  return 有.filter((p) => !跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => ({ id: p.id, ownerId: p.ownerId }));
+}
+
+/** 全部「历史沟通待补」的项目号（列表 histTodo=1 筛、各人数用；老数据回填前是空的） */
+export async function 全部历史待补的ids(db: 库 = prisma): Promise<string[]> {
+  return (await 历史待补集合({}, db)).map((p) => p.id);
+}
 
 /** 这批项目里哪些是「历史沟通待补」（只对 importTodo 标了的才查库）。传进来的行要带 id、importTodo */
 export async function 历史待补的ids(rows: readonly { id: string; importTodo?: string | null }[], db: 库 = prisma): Promise<Set<string>> {
   const ids = rows.filter((r) => r.importTodo === "历史待补").map((r) => r.id);
   if (!ids.length) return new Set();
-  const 中 = await 看全部(() => db.project.findMany({ where: { id: { in: ids }, ...历史待补条件 }, select: { id: true } }));
-  return new Set(中.map((x) => x.id));
+  return new Set((await 历史待补集合({ ids }, db)).map((x) => x.id));
 }
 
 /** 每人「历史沟通待补」几个（不给 ownerIds = 全部有负责人的） */
 export async function 各人历史待补数(ownerIds?: readonly string[], db: 库 = prisma): Promise<Record<string, number>> {
-  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ...(ownerIds ? { ownerId: { in: [...ownerIds] } } : {}), ...历史待补条件 }, _count: { _all: true } }));
   const 数: Record<string, number> = {};
-  for (const g of 组) if (g.ownerId) 数[g.ownerId] = g._count._all;
+  for (const g of await 历史待补集合(ownerIds ? { ownerIds } : {}, db)) 数[g.ownerId] = (数[g.ownerId] ?? 0) + 1;
   return 数;
 }
 
@@ -53,15 +87,6 @@ async function 外贸负责人们(db: Pick<Prisma.TransactionClient, "entMember"
     for (const m of await db.entMember.findMany({ where: { userId: { in: 组 }, line: 导入待办业务线 }, select: { userId: true, bizRole: true } })) if (m.bizRole.split(",").map((x) => x.trim()).includes("sales")) 出.add(m.userId);
   }
   return 出;
-}
-
-/**
- * 导入落库时给新项目带上的标记：importedAt 一定写；importTodo 只在外贸线负责人、非补建批次、认得出创建人时按 创建人 vs 负责人 定类。
- * 导入代码（apply.ts / project-target.ts）建完项目后调一次
- */
-export async function 导入标记(db: Pick<Prisma.TransactionClient, "entMember">, p: { ownerId: string | null; creatorId: string | null }, 现在: Date = new Date()): Promise<{ importedAt: Date; importTodo: string | null }> {
-  const 类 = p.ownerId && (await 外贸负责人们(db, [p.ownerId])).has(p.ownerId) ? 定导入待办类({ creatorId: p.creatorId, ownerId: p.ownerId }, 系统创建人) : null;
-  return { importedAt: 现在, importTodo: 类 };
 }
 
 /**
@@ -110,8 +135,12 @@ export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pi
 
 /** 回填做过了的记号（Setting）：只做一次，之后销售自建的项目不会被当成导入的补标 */
 export const 回填记号key = "enterprise.import_history.backfilled";
-/** 回填真正写了行时留一条操作日志（E-577：凡脚本动正式库，日志要能落到人）；0 行不写，写日志失败不拦回填 */
-async function 写回填日志(历史待补: number, 待认领: number): Promise<void> {
+/** 回填真正写了行时留一条操作日志（E-577：凡脚本动正式库，日志要能落到人）；条数 = 写完后从库里按 importTodo 数的总数（不是这一轮算的），0 行不写 */
+async function 写回填日志(): Promise<void> {
+  const 组 = await prisma.project.groupBy({ by: ["importTodo"], where: { importTodo: { not: null } }, _count: { _all: true } });
+  const 数 = (类: string) => 组.find((g) => g.importTodo === 类)?._count._all ?? 0;
+  const 历史待补 = 数("历史待补"), 待认领 = 数("待认领");
+  if (历史待补 + 待认领 === 0) return;
   const 执行人 = "Becky（服务方）";
   await recordAudit({
     user: { id: "system", name: 执行人 },
@@ -136,8 +165,13 @@ export function 导入标记回填一次(): Promise<number> {
   g.__entImportMarkFill ??= (async () => {
     if (!企业版() || (await getSetting<string>(回填记号key))) return 0;
     const r = await 导入标记回填();
+    // 先写日志再写记号：日志写失败 → 整段抛出、记号没写、下次启动重跑（回填只补 importedAt 空的，重跑安全；日志按库里总数，重复写也只是多一条同数）
+    if (r.待标 > 0) {
+      await 写回填日志();
+      // 一次性提醒：每位负责人一条汇总，靠通知去重键防重发（人数按「本人没记过有效沟通」口径）
+      await 发历史待补通知().catch((e) => console.error("[导入标记] 历史待补通知没发出去，不影响回填", e));
+    }
     await setSetting(回填记号key, new Date().toISOString());
-    if (r.待标 > 0) await 写回填日志(r.历史待补, r.待认领);
     return r.待标;
   })()
     .catch((e) => {
