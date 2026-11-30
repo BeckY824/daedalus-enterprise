@@ -340,4 +340,20 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
       expect(这条).toMatchObject({ 违反数: 1, 前几: [例.命中], 仅提示: true });
     });
   }
+
+  it("最近跟进对不上：最近跟进为空、名下却有一条没删的沟通 → 命中这一位", () => {
+    const 库 = 复制("b27-lastfollow-null");
+    const db = new DatabaseSync(库);
+    造基础(db);
+    db.prepare(`UPDATE "Customer" SET lastFollowAt = NULL WHERE id = 'cA'`).run();
+    插沟通(db, "f-null", "cA");
+    // 对照：cB 最近跟进空、只有一条已删的沟通 → 不算
+    db.prepare(`UPDATE "Customer" SET lastFollowAt = NULL WHERE id = 'cB'`).run();
+    插沟通(db, "f-null-del", "cB", { deletedAt: t });
+    db.close();
+    const ro = new DatabaseSync(库);
+    const 这条 = 跑不变量(ro).find((x) => x.键 === "最近跟进对不上")!;
+    ro.close();
+    expect(这条).toMatchObject({ 违反数: 1, 前几: ["cA"], 仅提示: true });
+  });
 });
