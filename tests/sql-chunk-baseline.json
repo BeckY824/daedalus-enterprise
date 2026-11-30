@@ -141,7 +141,7 @@
   "lib/project/pool-owner.ts": 14,
   "lib/project/recycle-count.ts": 1,
   "lib/project/relate.ts": 1,
-  "lib/project/required-block.ts": 4,
+  "lib/project/required-block.ts": 3,
   "lib/project/review-extras-db.ts": 2,
   "lib/project/review-extras.ts": 1,
   "lib/project/review-tabs-db.ts": 1,

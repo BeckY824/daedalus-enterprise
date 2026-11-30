@@ -16,6 +16,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { SQL_每段 } from "@/lib/sql-chunk";
 import { 重复线索名们 } from "./cust-status-auto-db";
 import { 项目单 } from "./project-merge-guard";
 
@@ -129,11 +130,15 @@ export async function 细分候选条件(选项: { db?: Pick<读库, "entCustome
       选项.名们 ? Promise.resolve(选项.名们) : 重复线索名们(db),
     ]);
     const 名 = [...new Set(名们.map((n) => n.trim()).filter(Boolean))];
+    // 已并掉的 id 名单放进 where 超过一段（500）就不放了（超 999 个值又碰上限定层的 pooledAt not null 会 P2029）：
+    // 候选本来就只放宽不收紧，这时放宽成「全部线索流失」，判定在内存里照做，结果不变，只是多读一些行
+    const 并掉的ids = [...new Set(并掉的.map((d) => d.fromId))];
+    if (并掉的ids.length > SQL_每段) return { result: "线索流失" };
     return {
       result: "线索流失",
       OR: [
         { entLeadVerify: { is: { finalResult: "无效线索" } } },
-        ...(并掉的.length ? [{ id: { in: [...new Set(并掉的.map((d) => d.fromId))] } }] : []),
+        ...(并掉的ids.length ? [{ id: { in: 并掉的ids } }] : []),
         ...(名.length ? [{ logs: { some: { toResult: "线索流失", OR: 名.map((n) => ({ reason: { startsWith: 无效原因前缀, contains: n } })) } } }] : []),
       ],
     };

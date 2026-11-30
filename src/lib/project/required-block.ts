@@ -16,6 +16,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
+import { 分段查 } from "../sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户编号显示 } from "../customer-no";
 import { beijingWallIso } from "../business-clock";
@@ -111,7 +112,8 @@ export async function 读拦截导出(起: Date, 今: Date = new Date(), 上限:
   const 人ids = [...new Set(行们.map((r) => r.userId))];
   const 客户ids = [...new Set(行们.map((r) => r.customerId).filter((x): x is string => !!x))];
   const [项目们, 人们, 客户们, 变更们] = await Promise.all([
-    项目ids.length ? prisma.project.findMany({ where: { id: { in: 项目ids } }, select: { id: true, name: true, deletedAt: true } }) : [],
+    // 项目数可过 999：Project 在受限身份下自带 OR pooledAt not null，纯 in 超 999 个值也会 P2029，分段查
+    分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, deletedAt: true } })),
     人ids.length ? prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }) : [],
     客户ids.length ? prisma.customer.findMany({ where: { id: { in: 客户ids } }, select: { id: true, name: true, customerNo: true } }) : [],
     项目ids.length
