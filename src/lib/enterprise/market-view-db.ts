@@ -9,6 +9,7 @@ import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 能市场复核, 市场复核要读的, type 组织 } from "./org-core";
+import { 并入留下项目 } from "./visibility";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
 
@@ -21,6 +22,12 @@ export const 读市场身份 = cache(async (我: string): Promise<市场身份 |
   const 成员集 = await 读市场成员们(org);
   const 视角 = 市场视角of(org, 我, 成员集);
   return 视角 ? { 视角, 圈: 市场圈(org, 我, 视角), org, 成员集 } : null;
+});
+
+/** 圈里的人建的项目被合并走后留下的那几个项目（市场项目条件 的 并入，E-575 同类）；不是市场视角 = 空。同一请求内算一次 */
+export const 读市场并入项目 = cache(async (我: string): Promise<string[]> => {
+  const 身份 = await 读市场身份(我);
+  return 身份 ? 看全部(() => 并入留下项目(prisma, 身份.圈)) : [];
 });
 
 /** 是不是按部门认的市场成员、没有市场角色（P-看-17 / X-165，market-view.ts 部门市场无市场角色）；不是企业版 = false */

@@ -37,8 +37,12 @@ export function 市场圈(org: 组织, id: string, 视角: 市场视角): string
   return [id, ...[...实线下属(org, id)].filter((x) => x !== id && 业务线放行(org, id, { ownerId: x }))];
 }
 
-/** 项目列表的 where（和别的条件 AND）。创建人 = 市场管理在筛的那位，不在圈里的当没筛 */
-export function 市场项目条件(我: string, 圈: readonly string[], 创建人 = "") {
+/**
+ * 项目列表的 where（和别的条件 AND）。创建人 = 市场管理在筛的那位，不在圈里的当没筛。
+ * 并入 = 圈里的人建的项目被合并走后、留下的那个项目编号（visibility.ts 并入留下项目，E-575 同类）：视同自己建的、已有负责人，
+ * 同样不在公海（上面 pooledAt: null）；负责人不在圈里，所以只看进度、进不了详情（只看进度 / 市场挡详情照旧）
+ */
+export function 市场项目条件(我: string, 圈: readonly string[], 创建人 = "", 并入: readonly string[] = []) {
   const 筛 = 创建人 && 圈.includes(创建人) ? 创建人 : "";
   return {
     pooledAt: null,
@@ -46,6 +50,7 @@ export function 市场项目条件(我: string, 圈: readonly string[], 创建�
     OR: [
       { ownerId: { in: [...圈] } },
       { creatorId: { in: [...圈] }, ownerId: { not: "" } },
+      ...(并入.length ? [{ id: { in: [...并入] } }] : []),
       { members: { some: { userId: 我, inviteStatus: "JOINED" } } },
     ],
   };
