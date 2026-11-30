@@ -14,6 +14,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
+import { 固定实际提成 } from "./commission-db";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
 
@@ -29,7 +30,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, commissionOfflineSettledAt: true } }));
+    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, commissionOfflineSettledAt: true } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
     if (标) {
@@ -41,11 +42,13 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
       data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null },
     }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
+    // 撤销时：已在订单、底价也填了的，当场按系统规则补固定（否则再存同一个底价会「没变」直接返回、进订单也不会再走，一直卡在预估）
+    const 补固定 = !标 && p.phase === "订单" ? await 固定实际提成(tx, p.id) : false;
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」${标 ? "标为提成已线下结清（不在系统计提）" : "撤销提成已线下结清"}`,
-        detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null }) }),
+        detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null, 补固定 }) }),
       },
     });
     return { ok: true as const, 变了: true, customerId: p.customerId };

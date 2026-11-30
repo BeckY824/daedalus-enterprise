@@ -88,6 +88,16 @@ describe("标了不固定提成", () => {
     expect(await 提成(订单id)).toMatchObject({ fixedTotal: 8000 });
   });
 
+  it("订单阶段、底价已填、标了：撤销时当场补固定，日志记补固定", async () => {
+    await 以(管, () => 标项目提成已线下结清(订单id, true));
+    await 以(乙, () => 存项目底价(乙, 订单id, 100000));
+    expect(await 提成(订单id)).toMatchObject({ fixedAt: null });
+    expect(await 以(管, () => 标项目提成已线下结清(订单id, false))).toMatchObject({ ok: true, 变了: true });
+    expect(await 提成(订单id)).toMatchObject({ fixedAt: expect.any(Date), fixedTotal: 8000 });
+    const 撤 = await prisma.auditLog.findFirst({ where: { entityId: 订单id, action: "commission-offline-undo" } });
+    expect(JSON.parse(撤!.detail ?? "{}")).toMatchObject({ 补固定: true });
+  });
+
   it("标 / 撤各一条操作日志；重复标不变、不重记", async () => {
     await 以(管, () => 标项目提成已线下结清(订单id, true));
     expect(await 以(管, () => 标项目提成已线下结清(订单id, true))).toMatchObject({ ok: true, 变了: false });

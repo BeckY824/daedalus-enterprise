@@ -243,7 +243,7 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 }
 
 /** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
-async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
+export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true, commissionOfflineSettledAt: true } });
