@@ -408,6 +408,35 @@ describe("无效客户", () => {
     expect(审计.map((a) => a.action)).toEqual(["pool-invalid", "pool-restore"]);
   });
 
+  it("一页里有效 3 个、无效 2 个：分配只分有效的，回执带「2 个标了无效，没分」；领取同样带「没领」；整页都有效不带", async () => {
+    当(乙);
+    const 有效 = [await 客户(乙.id), await 客户(乙.id), await 客户(乙.id)];
+    const 无效们 = [await 客户(乙.id), await 客户(乙.id)];
+    await 放进公海([...有效, ...无效们], "客户主动终止");
+    当(经理);
+    expect(await 标无效客户(无效们)).toEqual({ ok: true, updated: 2, unchanged: 0 });
+
+    当(老板);
+    const 分 = await 分配公海([...有效, ...无效们], 丙.id);
+    expect(分).toMatchObject({ ok: true, updated: 3, 无效: 2, 无效说明: "2 个标了无效，没分" });
+    for (const c of 有效) expect(await 负责人(c)).toBe(丙.id);
+    for (const c of 无效们) expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
+
+    // 领取：同一套（有效的领走、无效的跳过），回执写「没领」
+    当(乙);
+    const 新 = await 客户(乙.id);
+    await 放进公海([新], "客户主动终止");
+    当(丙);
+    const 领 = await 领取([新, ...无效们]);
+    expect(领).toMatchObject({ ok: true, updated: 1, 无效: 2, 无效说明: "2 个标了无效，没领" });
+    // 没有无效的：不带这两个字段
+    当(乙);
+    const 再 = await 客户(乙.id);
+    await 放进公海([再], "客户主动终止");
+    当(老板);
+    expect(await 分配公海([再], 丙.id)).not.toHaveProperty("无效");
+  });
+
   it("客户标了无效：从线索公海领它的项目也被拦", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
