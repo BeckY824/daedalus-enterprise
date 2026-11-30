@@ -150,7 +150,7 @@ describe("建档 / 领取成功后的限时提示（E-577）", () => {
     expect(await 起链话([分的.id], t)).toBeNull();
   });
 
-  it("批量领取：同一刻领到的合成一句（N 个线索项目请在 X 前各记录一条有效沟通），被分配的不计数；一个都没有 = null", async () => {
+  it("批量领取：同一刻领到的合成一句（N 个线索项目请在 X 前记录一条有效沟通），被分配的不计数；一个都没有 = null", async () => {
     const t = 京("2026-11-30 10:00");
     const ids: string[] = [];
     for (let i = 0; i < 2; i++) {
@@ -159,8 +159,8 @@ describe("建档 / 领取成功后的限时提示（E-577）", () => {
       await 领(r.id, 甲, t);
       ids.push(r.id);
     }
-    expect(await 起链话(ids, t)).toBe("2 个线索项目请在 今天 14:30 前各记录一条有效沟通");
-    expect(await 起链话([...ids, ids[0]], t)).toBe("2 个线索项目请在 今天 14:30 前各记录一条有效沟通");
+    expect(await 起链话(ids, t)).toBe("2 个线索项目请在 今天 14:30 前记录一条有效沟通");
+    expect(await 起链话([...ids, ids[0]], t)).toBe("2 个线索项目请在 今天 14:30 前记录一条有效沟通");
     expect(await 起链话([], t)).toBeNull();
     expect(await 起链话(["不存在的id"], t)).toBeNull();
   });
@@ -178,5 +178,17 @@ describe("建档 / 领取成功后的限时提示（E-577）", () => {
     const 行 = css.split("\n").find((l) => l.startsWith(".pj-wiz-after {")) ?? "";
     expect(行).toContain("overflow-wrap: anywhere");
     expect(行).not.toMatch(/white-space:\s*nowrap/);
+  });
+
+  it("撤销条带限时那句：折行不截断（钟点不被吃掉）、不上红色", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const 行 = css.split("\n").find((l) => l.startsWith('.undo-bar[data-wrap] .undo-t')) ?? "";
+    expect(行).toContain("white-space: normal");
+    expect(行).not.toContain("danger");
+    for (const f of ["src/app/(app)/customers/CustomersView.tsx", "src/app/(app)/customers/[id]/RecordView.tsx", "src/app/(app)/pool/PoolView.tsx"]) {
+      const 源 = readFileSync(f, "utf8");
+      expect(源, f).toContain("折行: true");
+      expect(源, f).toContain("8000");
+    }
   });
 });

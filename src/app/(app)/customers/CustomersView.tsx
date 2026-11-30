@@ -489,14 +489,17 @@ export default function CustomersView({
       res.联系方式不全 && `${res.联系方式不全} 位联系方式空着或有号码不对，没放（改好再放）`,
       res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`,
     ].filter(Boolean);
-    const 限时 = 动作 === "领取" && res.沟通限时 ? `；${res.沟通限时}` : "";
-    const 文案 = (动作 === "分配" ? `已把 ${res.updated} 位${名}${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}` : `已${名} ${res.updated} 位${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}`) + 限时;
+    const 限时 = 动作 === "领取" && res.沟通限时 ? res.沟通限时 : "";
+    // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿
+    const 主话 = 动作 === "分配" ? `已把 ${res.updated} 位${名}${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}` : `已${名} ${res.updated} 位${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}`;
+    const 文案 = 限时 ? `${限时}；${主话}` : 主话;
     // 撤销放进只撤这次真放进去的（服务端回 放了）：没放的（本来就在公海、被拦下的）交上去会被报成「没撤成」（复审 M1）
     const 原 = 动作 === "放进" ? (res.放了 ?? ids).map((id) => ({ id, 值: "" })) : (res.原负责人 ?? []);
     // 底部撤销条跟着走（换页也在，原型 cu.return「撤销条跟着」）：已经做了，撤销 = 撤销公海 反着做
     showUndo({
       话: 文案,
-      毫秒: 6000,
+      毫秒: 限时 ? 8000 : 6000,
+      ...(限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();

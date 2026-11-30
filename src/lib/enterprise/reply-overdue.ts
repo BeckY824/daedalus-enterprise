@@ -803,43 +803,54 @@ export async function 会按超时计时(projectId: string, 现在: Date = new D
  * 计算在服务端，浏览器只显示。只读，从不抛（出错当没有）
  */
 export async function 起链截止(projectId: string, 现在: Date = new Date()): Promise<Date | null> {
+  return (await 起链截止们([projectId], 现在)).get(projectId) ?? null;
+}
+
+/** 起链截止 的整批版：项目、组织、换人记录、导入、跟过的各查一次，内存里逐条算。只读，从不抛（出错当没有） */
+export async function 起链截止们(projectIds: readonly string[], 现在: Date = new Date()): Promise<Map<string, Date>> {
+  const 结果 = new Map<string, Date>();
+  const ids = [...new Set(projectIds)];
+  if (!ids.length) return 结果;
   try {
-    if (!企业版() || !(await 超时自动转开着())) return null;
-    return await 看全部(async () => {
-      const p = await prisma.project.findUnique({
-        where: { id: projectId },
+    if (!企业版() || !(await 超时自动转开着())) return 结果;
+    await 看全部(async () => {
+      const 行们 = (await prisma.project.findMany({
+        where: { id: { in: ids } },
         select: { ...链上列, phase: true, result: true, pooledAt: true, awaitAssignAt: true, customer: { select: { pool: { select: { customerId: true } } } } },
-      });
-      if (!p || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.customer.pool || !p.ownerId) return null;
+      })).filter((p) => p.phase === "线索" && !p.result && !p.pooledAt && !p.awaitAssignAt && !p.customer.pool && !!p.ownerId);
+      if (!行们.length) return;
       const [org, 记录, 导入, 生效] = await Promise.all([
-        读组织于(prisma), 换人记录of([p], new Date(0)), 导入建的of(p.ownerId === p.creatorId ? [p.id] : []), 超时转生效时刻(现在),
+        读组织于(prisma), 换人记录of(行们, new Date(0)), 导入建的of(行们.filter((p) => p.ownerId === p.creatorId).map((p) => p.id)), 超时转生效时刻(现在),
       ]);
-      const { 基, 按分配, 历史的, 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
-      if (!基 || 基.getTime() < 生效.getTime() || !按分配 || 历史的 || !自助基) return null;
-      if ((await 负责人跟过的([p])).has(p.id)) return null;
-      return 超时转出到期(超时提醒到期(基, true), true);
+      const 候选 = 行们.filter((p) => {
+        const { 基, 按分配, 历史的, 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
+        return !!基 && 基.getTime() >= 生效.getTime() && 按分配 && !历史的 && 自助基;
+      });
+      if (!候选.length) return;
+      const 跟过 = await 负责人跟过的(候选);
+      for (const p of 候选) {
+        if (跟过.has(p.id)) continue;
+        const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
+        结果.set(p.id, 超时转出到期(超时提醒到期(基!, true), true));
+      }
     });
   } catch {
-    return null;
+    结果.clear();
   }
+  return 结果;
 }
 
 /**
- * 一批项目的那句话：各自的截止钟点（截止钟点话）相同的合成一句；一条写「请在 X 前记录一条有效沟通」，多条写「N 个线索项目请在 X 前各记录一条有效沟通」；
- * 钟点不同的（批量领取跨过分钟边界不会差到换天，实际几乎不出现）按钟点分组用「；」连起来。没有会起链的 = null
+ * 一批项目的那句话：各自的截止钟点（截止钟点话）相同的合成一句；一条写「请在 X 前记录一条有效沟通」，同一钟点多条写「N 个线索项目请在 X 前记录一条有效沟通」，
+ * 一组只 1 个写「1 个线索项目请在 X 前记录…」；钟点不同的（批量领取跨过分钟边界不会差到换天，实际几乎不出现）按钟点分组用「；」连起来。没有会起链的 = null
  */
 export async function 起链话(projectIds: readonly string[], 现在: Date = new Date()): Promise<string | null> {
-  const ids = [...new Set(projectIds)];
-  if (!ids.length) return null;
+  const 止们 = await 起链截止们(projectIds, 现在);
+  if (!止们.size) return null;
   const 组 = new Map<string, number>();
-  for (const id of ids) {
-    const 止 = await 起链截止(id, 现在);
-    if (止) { const 话 = 截止钟点话(止, 现在); 组.set(话, (组.get(话) ?? 0) + 1); }
-  }
-  if (!组.size) return null;
-  const 总 = [...组.values()].reduce((a, b) => a + b, 0);
-  if (总 === 1) return `请在 ${[...组.keys()][0]} 前记录一条有效沟通`;
-  return [...组].map(([话, n]) => `${n} 个线索项目请在 ${话} 前各记录一条有效沟通`).join("；");
+  for (const 止 of 止们.values()) { const 话 = 截止钟点话(止, 现在); 组.set(话, (组.get(话) ?? 0) + 1); }
+  if (止们.size === 1) return `请在 ${[...组.keys()][0]} 前记录一条有效沟通`;
+  return [...组].map(([话, n]) => `${n} 个线索项目请在 ${话} 前记录一条有效沟通`).join("；");
 }
 
 /** 同一条同一个原因的「没转成」日志只记一次（钟一分钟一遍，别刷屏） */

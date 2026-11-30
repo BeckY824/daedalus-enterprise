@@ -652,8 +652,9 @@ export default function RecordView({
     const 原 = 动作 === "领取" ? (res.原负责人 ?? []) : [{ id: customer.id, 值: "" }];
     // 成了走底部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
     showUndo({
-      话: 动作 === "放进" ? "已放回公海，谁都能领" : `已领取，负责人改成你${带走说法(res.带走)}${res.沟通限时 ? `；${res.沟通限时}` : ""}`,
-      毫秒: 6000,
+      话: 动作 === "放进" ? "已放回公海，谁都能领" : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
+      毫秒: 动作 === "领取" && res.沟通限时 ? 8000 : 6000,
+      ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
