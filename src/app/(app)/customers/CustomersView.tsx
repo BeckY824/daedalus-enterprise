@@ -478,7 +478,8 @@ export default function CustomersView({
     if (!res.ok) return void 说(res.error, true);
     const 名 = 动作 === "放进" ? "放回公海" : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
     if (!res.updated) {
-      return void 说(动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的");
+      const 空话 = 动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的";
+      return void 说(res.无效说明 ? `${空话}；${res.无效说明}` : 空话);
     }
     const 另 = [
       res.unchanged && (动作 === "放进" ? `${res.unchanged} 位本来就在公海` : `${res.unchanged} 位已被别人领走或不在公海`),

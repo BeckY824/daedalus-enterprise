@@ -265,6 +265,7 @@ async function 客户(ownerId: string) {
 async function 项目(ownerId: string, customerId: string, 补: Record<string, unknown> = {}) {
   return (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } })).id;
 }
+const 名字们 = async (ids: string[]) => (await Promise.all(ids.map(async (id) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).name))).join("、");
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
 const 退回数 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolReturns;
 const 负责人 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
@@ -418,7 +419,7 @@ describe("无效客户", () => {
 
     当(老板);
     const 分 = await 分配公海([...有效, ...无效们], 丙.id);
-    expect(分).toMatchObject({ ok: true, updated: 3, 无效: 2, 无效说明: "2 个标了无效，没分" });
+    expect(分).toMatchObject({ ok: true, updated: 3, 无效: 2, 无效说明: `这几个是无效客户，没分：${await 名字们(无效们)}` });
     for (const c of 有效) expect(await 负责人(c)).toBe(丙.id);
     for (const c of 无效们) expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
 
@@ -428,13 +429,31 @@ describe("无效客户", () => {
     await 放进公海([新], "客户主动终止");
     当(丙);
     const 领 = await 领取([新, ...无效们]);
-    expect(领).toMatchObject({ ok: true, updated: 1, 无效: 2, 无效说明: "2 个标了无效，没领" });
+    expect(领).toMatchObject({ ok: true, updated: 1, 无效: 2, 无效说明: `这几个是无效客户，没领：${await 名字们(无效们)}` });
     // 没有无效的：不带这两个字段
     当(乙);
     const 再 = await 客户(乙.id);
     await 放进公海([再], "客户主动终止");
     当(老板);
     expect(await 分配公海([再], 丙.id)).not.toHaveProperty("无效");
+  });
+
+  it("无效超过 10 个：回执只列前 10 个名字、后面写「等 n 个」；整批都是无效的报错里也逐个列名", async () => {
+    当(乙);
+    const 无效们: string[] = [];
+    for (let i = 0; i < 12; i++) 无效们.push(await 客户(乙.id));
+    const 有效 = await 客户(乙.id);
+    await 放进公海([有效, ...无效们], "客户主动终止");
+    当(经理);
+    await 标无效客户(无效们);
+    当(老板);
+    const 分 = await 分配公海([有效, ...无效们], 丙.id);
+    expect(分).toMatchObject({ ok: true, updated: 1, 无效: 12, 无效说明: `这 12 个是无效客户，没分：${await 名字们(无效们.slice(0, 10))}等 12 个` });
+    const 全无效 = await 分配公海(无效们.slice(0, 3), 丙.id);
+    expect(全无效).toEqual({ ok: false, error: `这几个是无效客户，没分：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });
+    当(丙);
+    const 全领 = await 领取(无效们.slice(0, 3));
+    expect(全领).toEqual({ ok: false, error: `这几个是无效客户，没领：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });
   });
 
   it("客户标了无效：从线索公海领它的项目也被拦", async () => {
