@@ -103,12 +103,14 @@ describe("E-575 合并后创建人仍看得到留下的客户", () => {
     expect(await 看得到(渠运, B)).toBe(true);
   });
 
-  it("留下的客户进了公海：不靠合并这条放开（名单里没有）", async () => {
+  it("留下的客户进了公海：名单不滤（读时判），不靠合并这条放开：「不在公海」的读看不到", async () => {
     const 留 = await 客户(销售.id, 销售.id);
     const 被并 = await 客户(销售.id, 渠运.id);
     await 并(留, 被并);
     await raw.customerPool.create({ data: { customerId: 留, userId: 销售.id } });
-    expect(await 并入留下客户(raw, [渠运.id])).toEqual([]);
+    expect(await 并入留下客户(raw, [渠运.id])).toEqual([留]);
+    忘掉企业版范围();
+    expect(await 照限定(() => 以谁的身份(渠运.id, () => prisma.customer.findFirst({ where: { id: 留, pool: { is: null } }, select: { id: true } })))).toBeNull();
   });
 
   it("合并单 fromCreatorId 是别人的：看不到（反例）", async () => {
