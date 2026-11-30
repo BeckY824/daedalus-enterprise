@@ -88,6 +88,7 @@ import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责�
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -905,6 +906,7 @@ export default function RecordView({
     // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示
     const 领了 = "领取了" in res && res.领取了 ? "已领取并记下跟进，这位现在归你跟进" : "";
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     // 顺带把名下项目按必填推了一格：一起说（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
     set速记话(领了 || 短 || 推 ? { 话: [领了, 短, 推].filter(Boolean).join("；") } : null);
@@ -2235,6 +2237,7 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
         <div className="rec-tl-meta">
           {f.ownerName && <span>{f.ownerName}</span>}
           {f.已修改 && <span title="这条沟通提交后改过，改了什么见操作日志">已修改</span>}
+          {f.未计入 && <未计入标 原因={f.未计入} />}
           {本人能改 && !视图中 && f.本人可改到 && <Typography.Link onClick={onEdit} data-testid="follow-own-edit">修改（{dayjs(f.本人可改到).format("HH:mm")} 前可改）</Typography.Link>}
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
           {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}

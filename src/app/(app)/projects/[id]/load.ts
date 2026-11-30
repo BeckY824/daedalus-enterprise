@@ -1,4 +1,6 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
+import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
 import { 只读客户 } from "@/lib/team-scope";
@@ -452,6 +454,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 问下一步 = !!最近一条 && 能改 && 本人改候选.some((f) => f.id === 最近一条) ? 最近一条 : null;
   const 留痕 = 企业 && 露沟通 && p.followUps.length ? await 沟通留痕们(p.followUps.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
   const 改过的 = 留痕.改过的;
+  // 有效沟通二期（P-沟通-16）：判成无效的标「未计入」
+  const 未计入 = 企业 && 露沟通 && p.followUps.length ? await 未计入原因们(p.followUps.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
   const 系统的 = 本人改候选.length ? await 系统记的沟通们(本人改候选) : new Set<string>();
   const 本人候选 = new Set(本人改候选.filter((f) => !系统的.has(f.id)).map((f) => f.id));
   const 最近写过下一步 = !!问下一步 && 本人候选.has(问下一步) && 留痕.写过下一步;
@@ -536,6 +540,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
           ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 编?.nextAt ? dayjs(编.nextAt).format("YYYY-MM-DD") : null } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
+          ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
         };
       })

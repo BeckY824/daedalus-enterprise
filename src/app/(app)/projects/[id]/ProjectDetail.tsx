@@ -1,5 +1,6 @@
 "use client";
 
+import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -35,6 +36,7 @@ import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/curre
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project/nodes";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
@@ -276,7 +278,9 @@ export type 项目详情 = {
     /** 本人限时改时下一步跟着改（这个项目最近一条、负责人自己记的）：项目上现在的下一步和这条的下一步时间；不给 = 修改框不出这两格 */
     下一步?: { 文字: string; 时间: string | null };
     /** 改过（操作日志里有「改了沟通」）：行上标「已修改」 */
-    已修改?: boolean }[];
+    已修改?: boolean;
+    /** 有效沟通二期（P-沟通-16）：判成无效，行上标「未计入」 */
+    未计入?: 无效沟通原因 }[];
   members: 组员[];
   /** 企业版提成卡：不是企业版、我看不了（不是组长 / 组员 / 管理员 / 上级）= null，卡片不出 */
   提成: 提成卡 | null;
@@ -1954,6 +1958,7 @@ export default function ProjectDetail({
               </span>
               <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
               {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
+              {f.未计入 && <未计入标 原因={f.未计入} testId="follow-not-counted" />}
               {(能改这条(f) || p.可删沟通 || 卡点?.能发) && (
                 // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
                 <span className="proj-fu-kb">
@@ -2946,6 +2951,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       // 本人撤销沟通去掉了（P-沟通-01，11-09），回执里不摆「撤销」。框关了，回执合成一句写在详情底部（一条盖一条，所以合起来说）：
       // 客户三态（C12）这条不算有效沟通时换成一句轻提示（照常保存，不拦）；卡点生成 / 没生成；附件没传上的（出错，role=alert）
       const 短 = 短沟通话of(r);
+      提醒未计入(r);
       const 话们: string[] = [短 ?? "已记下这条沟通"];
       let 调: "success" | "warning" | "error" = 短 ? "warning" : "success";
       if ("卡点" in r && r.卡点) 话们.push(`已生成卡点 ${r.卡点}`);
