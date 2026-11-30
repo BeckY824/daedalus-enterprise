@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+const 只读 = (p: string) => new (DatabaseSync as unknown as new (p: string, o: { readOnly: boolean }) => DatabaseSync)(p, { readOnly: true });
 const ROOT = path.resolve(__dirname, "..");
 let 目录 = "", 包 = "", 库 = "", 名单 = "", 日志 = "", 备份 = "";
 
@@ -44,7 +45,7 @@ beforeEach(() => {
 
 const 跑 = (args: string[], env: Record<string, string> = {}) =>
   spawnSync(process.execPath, [包, 库, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
-const 全 = () => { const d = new DatabaseSync(库, { readOnly: true }); const r = d.prepare("SELECT * FROM Project ORDER BY id").all() as Record<string, unknown>[]; d.close(); return r; };
+const 全 = () => { const d = 只读(库); const r = d.prepare("SELECT * FROM Project ORDER BY id").all() as Record<string, unknown>[]; d.close(); return r; };
 const 标的 = () => 全().filter((r) => r.commissionOfflineSettledAt != null).map((r) => r.id);
 const 写名单 = (ids: string[]) => writeFileSync(名单, `# 注释\n${ids.join("\n")}\n\n`);
 const 日志行 = () => readFileSync(日志, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -90,7 +91,7 @@ describe("空跑和写", () => {
     expect(后.find((x) => x.id === "p5")!.commissionOfflineSettledAt).toBeNull();
     const 备份件 = readdirSync(备份);
     expect(备份件).toHaveLength(1);
-    const b = new DatabaseSync(path.join(备份, 备份件[0]), { readOnly: true });
+    const b = 只读(path.join(备份, 备份件[0]));
     expect((b.prepare("SELECT count(*) n FROM Project WHERE commissionOfflineSettledAt IS NOT NULL").get() as { n: number }).n).toBe(1);
     b.close();
     const 行们 = 日志行();

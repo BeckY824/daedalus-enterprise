@@ -27,20 +27,21 @@ import * as 前缀件 from "./ent-batch-audit-prefix";
 const argv = process.argv.slice(2);
 前缀件.核参数(argv, ["--dry-run", "--write"], ["--ids", "--undo", "--log", "--backup-dir"]);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-const 库 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir"].includes(argv[i - 1])));
+const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir"].includes(argv[i - 1])));
 const 空跑 = argv.includes("--dry-run");
 const 要写 = argv.includes("--write");
 const 撤日志 = 取("--undo");
 const 名单文件 = 取("--ids");
 const 备份目录参 = 取("--backup-dir");
 const 模式数 = [空跑, 要写, 撤日志 != null].filter(Boolean).length;
-if (!库 || 模式数 !== 1) {
+if (!库路径 || 模式数 !== 1) {
   console.error("用法：<crm.db> (--ids <名单> --dry-run | --ids <名单> --write | --undo <日志>)（写和撤销要带 CONFIRM=yes）[--log <文件>] [--backup-dir <目录>]");
   process.exit(2);
 }
 if (撤日志 == null && !名单文件) { console.error("缺 --ids <项目 id 名单>，不跑"); process.exit(2); }
 if (撤日志 != null && 名单文件) { console.error("--undo 按日志撤，不要再带 --ids"); process.exit(2); }
 if ((要写 || 撤日志 != null) && process.env.CONFIRM !== "yes") { console.error("写库 / 撤销要带 CONFIRM=yes"); process.exit(2); }
+const 库: string = 库路径;
 if (!existsSync(库)) { console.error(`库文件不存在：${库}`); process.exit(2); }
 
 const 批次 = `offline-mark-${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 19).replace(/[-:T]/g, "")}-${randomBytes(3).toString("hex")}`;
@@ -83,7 +84,7 @@ function 备份() {
 /* ---------- 撤销 ---------- */
 if (撤日志 != null) {
   let 文: string;
-  try { 文 = readFileSync(撤日志, "utf8"); } catch (e) { 文 = ""; 停(`读不了日志「${撤日志}」：${(e as Error).message}`); }
+  try { 文 = readFileSync(撤日志 as string, "utf8"); } catch (e) { 文 = ""; 停(`读不了日志「${撤日志}」：${(e as Error).message}`); }
   const 标过 = 文.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l) as { 批次: string; 操作: string; id: string; 新: number })
     .filter((x) => x.操作 === "mark");
   if (!标过.length) 停("日志里没有 mark 行，没什么可撤");
