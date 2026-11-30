@@ -208,6 +208,19 @@ describe("存量补发（脚本核心）", () => {
     expect(await 提醒们(老导入)).toHaveLength(0);
   });
 
+  it("补发文案分两类（E-564）：没结局 = 还没填底价；交付结清 = 已结清只差底价；都带项目名；进订单实时发的那条不变", async () => {
+    const 没结局 = await 项目({ phase: "订单", node: "生产备货", name: "甲项目" });
+    const 结清 = await 项目({ phase: "订单", node: "生产备货", name: "乙项目", result: "交付结清" });
+    const 旧名 = await 项目({ phase: "订单", node: "生产备货", name: "丙项目", result: "成功交付" });
+    await raw.$transaction((tx) => 补发补底价提醒(tx, true, S));
+    expect((await 提醒们(没结局))[0].title).toBe("项目「甲项目」还没填底价，请补上");
+    expect((await 提醒们(结清))[0].title).toBe("项目「乙项目」已经结清，只差底价，补上才算得出提成");
+    expect((await 提醒们(旧名))[0].title).toBe("项目「丙项目」已经结清，只差底价，补上才算得出提成");
+    const 实时 = await 项目({ name: "丁项目" });
+    await 手动进订单(实时);
+    expect((await 提醒们(实时))[0].title).toBe("项目「丁项目」已进订单，还没填项目底价，请补上");
+  });
+
   it("since 无效报错；脚本没给 --since 报错退出", async () => {
     await expect(raw.$transaction((tx) => 补发补底价提醒(tx, false, new Date("x")))).rejects.toThrow("since");
     const { spawnSync } = await import("node:child_process");

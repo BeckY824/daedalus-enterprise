@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { 金额 as 金额格式 } from "@/lib/currency";
 import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 同名们 } from "./stage-dict";
 import { 查完再写 } from "../check-then-write";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -265,15 +266,21 @@ async function 固定实际提成(tx: Prisma.TransactionClient, projectId: strin
 export const 补底价通知种类 = "提成";
 export const 补底价键 = (projectId: string) => `commission-base-price:${projectId}`;
 
+/** 存量补发的文案分两类（E-564）：没结局 = 还没填底价；交付结清 = 已结清只差底价；别的结局照没结局那句。进订单时实时发的那条不走这里 */
+function 补发文案(项目名: string, result: string | null): string {
+  if (result && 同名们("交付结清").includes(result)) return `项目「${项目名}」已经结清，只差底价，补上才算得出提成`;
+  return `项目「${项目名}」还没填底价，请补上`;
+}
+
 /**
  * 进订单还没填底价：给项目负责人记一条站内提醒，不拦、不推进（E-534，M-提成-01）。
  * 同一项目只发一次（key 带项目 id）；占位负责人（待分配）、公海里、已删、负责人停用的不发。
  * 事务里不能走 notify()（它用全局库连接，会和本事务抢写锁），所以直接用 tx 写同一张表、同一个唯一键；不推飞书（记成「没推」）。
  * 返回新记的条数（存量补发脚本用）
  */
-export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectId: string): Promise<number> {
+export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectId: string, 选: { 补发?: boolean } = {}): Promise<number> {
   if (!企业版()) return 0;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
   const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true } });
   if (!u?.active) return 0;
@@ -287,7 +294,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
     where: { userId_dedupeKey: { userId: p.ownerId, dedupeKey: key } },
     create: {
       id, userId: p.ownerId, kind: 补底价通知种类,
-      title: 通知文字打码(`项目「${p.name}」已进订单，还没填项目底价，请补上`).slice(0, 200),
+      title: 通知文字打码(选.补发 ? 补发文案(p.name, p.result) : `项目「${p.name}」已进订单，还没填项目底价，请补上`).slice(0, 200),
       body: "", link: `/projects/${projectId}`, dedupeKey: key, feishuStatus: "没推", feishuError: "提成提醒只发站内",
     },
     update: {},
@@ -420,7 +427,7 @@ export async function 补发补底价提醒(
     符合++;
     if (记) 来源.节点记录++; else 来源.创建时间++;
     if (!写) { 逐行?.(x.id, false); continue; }
-    const n = await 提醒补底价(db, x.id);
+    const n = await 提醒补底价(db, x.id, { 补发: true });
     新记 += n;
     逐行?.(x.id, n > 0);
   }
