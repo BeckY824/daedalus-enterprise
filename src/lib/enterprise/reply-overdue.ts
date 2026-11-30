@@ -77,8 +77,9 @@
  *     它自己的 30 分钟前提醒、首页「待回复客户」不传，照旧谁记的都算、只排同号节点）；
  *     按分配、历史 = 基准那一刻之后（createdAt 严格晚于基准）挂在这条项目上、负责人本人记的有效沟通，建的人建档那一刻随手记的
  *     （建的人记的、和项目建档相差不到 建档随手记秒 秒）这一项不算——例：市场建档记了一条沟通、同一分钟自动分给销售，
- *     销售之后没记 → 照样进链；市场、管理之后又记了 → 照样进链。销售自建给自己时建档随手记的那条是负责人本人记的，
- *     会被「之前的跟进也算」（负责人跟过的）算上、链停下（负责人已经和客户沟通过 = 不是首次沟通）。
+ *     销售之后没记 → 照样进链；市场、管理之后又记了 → 照样进链。
+ *     建档向导（带项目 / 只建客户）、客户页新建项目带出的首条沟通（FollowUpProject.withProjectCreate）一律不算已跟进，
+ *     三处判定（按时 / 按分配 / 之前的跟进）都排除它（E-570，11-30）：销售建完必须在时限内再记一条有效沟通，否则照样提醒、转走。
  *     外加三种都看「之前的跟进也算」（见上「生效范围」）。任何时候记了，这条链就停下（这一位不再提醒、不再转）
  *   - 计时口径（11-22 起，见上规则 1「顺延后重新计时」）：计时起点（分配 / 接手 / 指定回复时间）本身落在不执行时段的，从下一个工作日 08:00 起算
  *     （07:30 分来 = 08:00 起算 → 09:00 提醒；不然 06:59 分来 09:00 提醒、07:01 分来反倒 08:01 提醒）；起算后 1 小时提醒落在不执行时段 =
@@ -333,7 +334,7 @@ export function 在起链窗口(基: Date, 按分配: boolean, 现在: Date): bo
   return 基.getTime() >= 往回看起点(现在, 天数).getTime() && 基.getTime() <= 现在.getTime() - 超时提醒分钟 * 分;
 }
 
-/** 建的人建档那一刻随手记的那条（分配后沟通过的 不算它；销售自建的由 负责人跟过的 算上）：建的人记的、和项目建档相差不到 建档随手记秒 秒 */
+/** 建的人建档那一刻随手记的那条（分配后沟通过的 不算它；带 withProjectCreate 的建档首条三处都不算，无标记的老数据靠这条时间兜底）：建的人记的、和项目建档相差不到 建档随手记秒 秒 */
 export const 建档随手记 = (f: { ownerId: string; createdAt: Date }, p: { creatorId: string; createdAt: Date }): boolean =>
   f.ownerId === p.creatorId && Math.abs(f.createdAt.getTime() - p.createdAt.getTime()) < 建档随手记秒 * 1000;
 /**
@@ -1103,11 +1104,12 @@ export async function 负责人跟过的(们: readonly { id: string; ownerId: st
         customerId: { in: [...new Set(们.map((p) => p.customerId))] }, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
-      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true, withProjectCreate: true } } },
     }),
     读占位词(),
   ]);
-  const 跟过 = new Set(沟通们.filter((f) => 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
+  // 建档向导 / 只建客户 / 客户页新建项目带出的首条沟通一律不算「已跟进」（E-570）：销售建完得在时限内再记一条
+  const 跟过 = new Set(沟通们.filter((f) => !f.projectNode?.withProjectCreate && 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
   return new Set(们.filter((p) => 跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => p.id));
 }
 
@@ -1124,14 +1126,14 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
         projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 },
         followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] } },
       },
-      select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
+      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
     }),
     读占位词(),
   ]);
   const 项目of = new Map(们.map((p) => [p.id, p]));
-  return new Set(挂的.filter(({ projectId, node, followUp: f }) => {
+  return new Set(挂的.filter(({ projectId, node, withProjectCreate, followUp: f }) => {
     const p = 项目of.get(projectId);
-    return !!p && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() && !建档随手记(f, p) && 是有效沟通(f, node, 词);
+    return !!p && !withProjectCreate && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() && !建档随手记(f, p) && 是有效沟通(f, node, 词);
   }).map((f) => f.projectId));
 }
 
