@@ -88,15 +88,38 @@ describe("企业版选项字典", () => {
     await 企业字典("channelStrategy");
     const 记 = () => prisma.setting.findUnique({ where: { key: "entDict.defaultAdded.channelStrategy" } });
     expect((await 记())?.value).toBe("0");
+    // 先每一类都读一遍，再断言所有记号都是有限数
+    for (const k of 字典种类们) await 企业字典(k);
     for (const k of 字典种类们) {
       const v = (await prisma.setting.findUnique({ where: { key: `entDict.defaultAdded.${k}` } }))?.value;
-      if (v !== undefined) expect(Number.isFinite(Number(v))).toBe(true);
+      if (v !== undefined) expect(Number.isFinite(Number(v)), k).toBe(true);
     }
-    // c2 上 11-30 写进去的那一行
+    // c2 上 11-30 写进去的那一行（还没人加过项：走 count === 0 分支）
     for (const 坏 of ["-Infinity", "NaN"]) {
       await prisma.setting.update({ where: { key: "entDict.defaultAdded.channelStrategy" }, data: { value: 坏 } });
       expect(await 企业字典("channelStrategy")).toEqual([]);
       expect((await 记())?.value).toBe("0");
+    }
+  });
+
+  it("没有默认项的类已经有人加过项（走 补新默认）：坏记号读后回到 0，行数和 sort 不变，页面字典快路径同结果", async () => {
+    const { 页面字典 } = await import("@/lib/enterprise/dict");
+    expect((await 加字典项(老板, "channelStrategy", "甲")).ok).toBe(true);
+    expect((await 加字典项(老板, "channelStrategy", "乙")).ok).toBe(true);
+    const 键 = "entDict.defaultAdded.channelStrategy";
+    const 取 = async () => (await prisma.entDictItem.findMany({ where: { kind: "channelStrategy" }, orderBy: { sort: "asc" } })).map((x) => [x.id, x.name, x.sort]);
+    const 原 = await 取();
+    expect(原).toHaveLength(2);
+    for (const 坏 of ["-Infinity", "NaN"]) {
+      await prisma.setting.update({ where: { key: 键 }, data: { value: 坏 } });
+      expect((await 企业字典("channelStrategy")).map((x) => x.name)).toEqual(["甲", "乙"]);
+      expect((await prisma.setting.findUnique({ where: { key: 键 } }))?.value).toBe("0");
+      expect(await 取()).toEqual(原);
+      // 再坏一次，这回走 页面字典（有行，快路径才真被判定）
+      await prisma.setting.update({ where: { key: 键 }, data: { value: 坏 } });
+      expect((await 页面字典("channelStrategy")).map((x) => x.name)).toEqual(["甲", "乙"]);
+      expect((await prisma.setting.findUnique({ where: { key: 键 } }))?.value).toBe("0");
+      expect(await 取()).toEqual(原);
     }
   });
 

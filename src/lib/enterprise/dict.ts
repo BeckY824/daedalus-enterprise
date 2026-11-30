@@ -160,11 +160,11 @@ async function 删多出的旧默认(kind: 字典种类, db: Prisma.TransactionC
 const 补新记号 = (kind: 字典种类) => `entDict.defaultAdded.${kind}`;
 // 没有默认项的类（运营策略等）补到第 0 号；Math.max 不带 0 会对空数组得 -Infinity（11-30 c2 上写进了一行 -Infinity）
 const 补到 = (kind: 字典种类) => Math.max(0, ...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
-/** 记号读成数：不是有限数（-Infinity、NaN、乱写）当没写过 */
+/** 记号读成数：NaN（含非数字串）当没写过；±Infinity 照常比较（不改「删了不补回」的口径） */
 const 记号数 = (v: string | null | undefined): number | undefined => {
   if (v == null) return undefined;
   const n = Number(v);
-  return Number.isFinite(n) ? n : undefined;
+  return Number.isNaN(n) ? undefined : n;
 };
 async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient) {
   const value = String(补到(kind));
