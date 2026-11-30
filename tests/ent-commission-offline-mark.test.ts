@@ -34,12 +34,13 @@ beforeEach(() => {
   备份 = path.join(目录, `bak-${序}`);
   const db = new DatabaseSync(库);
   db.exec(`
-    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER);
+    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, result TEXT, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER);
     CREATE TABLE EntCommission (projectId TEXT PRIMARY KEY, basePrice REAL, fixedAt INTEGER);
     INSERT INTO Project (id, name, amount, updatedAt) VALUES ('p1','甲',100,111),('p2','乙',200,222),('p3','丙',300,333),('p4','丁',400,444),('p5','戊',500,555);
     UPDATE Project SET commissionOfflineSettledAt = 999 WHERE id = 'p3';
     INSERT INTO EntCommission VALUES ('p4', 10, 888);
     UPDATE Project SET commissionOfflinePendingAt = 777 WHERE id = 'p5';
+    INSERT INTO Project (id, name, amount, updatedAt, result) VALUES ('p6','己',600,666,'交付结清'),('p7','庚',700,777,'丢单'),('p8','辛',800,888,'成功交付'),('p9','壬',900,999,'');
   `);
   db.close();
 });
@@ -181,4 +182,37 @@ describe("--mode pending（E-566 待判定）", () => {
     expect(标的()).toEqual(["p3"]);
     expect(日志行().find((x) => x.操作 === "skip")).toMatchObject({ id: "p5", 原因: "已有另一种标记" });
   });
+  it("待判定不看结局会打到结清 / 丢单上：已交付结清（含旧名成功交付）单列「已结清」、其他结局单列「已有结局」，都不打、报出 id；线下结清模式不受影响", () => {
+    写名单(["p1", "p6", "p7", "p8", "p9", "p5"]);
+    const 前 = 全();
+    const r = 跑(["--ids", 名单, "--dry-run", "--mode", "pending", "--log", 日志]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("将标 2");
+    expect(r.stdout).toContain("已交付结清跳过 2");
+    expect(r.stdout).toContain("已有其他结局跳过 1");
+    expect(r.stdout).toContain("已有另一种标记（不标）：p5");
+    expect(r.stdout).toMatch(/已交付结清（不打待判定）：p6、p8/);
+    expect(r.stdout).toMatch(/已有其他结局（丢单 \/ 流失等，不打待判定）：p7/);
+    expect(全()).toEqual(前);
+    const w = 写待(["p1", "p6", "p7", "p8", "p9"]);
+    expect(w.status, w.stdout + w.stderr).toBe(0);
+    expect(待的()).toEqual(["p1", "p5", "p9"]);
+    expect(日志行().filter((x) => x.操作 === "skip").map((x) => [x.id, x.原因])).toEqual(expect.arrayContaining([["p6", "已结清"], ["p8", "已结清"], ["p7", "已有结局"]]));
+    // 线下结清模式：结局不拦
+    expect(写(["p6"]).status).toBe(0);
+    expect(标的()).toContain("p6");
+  });
+
+  it("旧日志（mark 行没有「列」字段）--undo：按线下结清那一列清，兼容", () => {
+    const 旧 = path.join(目录, `old-${Date.now()}.jsonl`);
+    writeFileSync(旧, JSON.stringify({ 批次: "offline-mark-old", 操作: "mark", id: "p1", 旧: null, 新: 4242 }) + "\n");
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET commissionOfflineSettledAt = 4242 WHERE id = 'p1'");
+    d.close();
+    expect(标的()).toEqual(["p1", "p3"]);
+    const r = 跑(["--undo", 旧, "--log", path.join(目录, `uo-${Date.now()}.jsonl`), "--backup-dir", 备份], { CONFIRM: "yes" });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(标的()).toEqual(["p3"]);
+  });
+
 });

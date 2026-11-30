@@ -207,6 +207,40 @@ describe("迁移文件", () => {
     }
   });
 
+  it("跑过旧版 196（只有线下结清两列）的库：再整目录跑，200 把「待判定」新列补上，各文件第二遍照样只抛可跳过的错", () => {
+    const 临时库 = path.join(ROOT, "prisma/_migration-200-check.db");
+    rmSync(临时库, { force: true });
+    try {
+      const db = new DatabaseSync(临时库);
+      db.exec('CREATE TABLE "Customer" ("id" TEXT NOT NULL PRIMARY KEY, "name" TEXT, "school" TEXT, "major" TEXT, "grade" TEXT, "remark" TEXT, "phone" TEXT NOT NULL, "attributionCustomerId" TEXT, "referrerCustomerId" TEXT, "salesOwnerId" TEXT, "createdAt" DATETIME, "lastFollowAt" DATETIME)');
+      db.exec('CREATE TABLE "FollowPlan" ("id" TEXT PRIMARY KEY, "done" BOOLEAN, "plannedAt" DATETIME)');
+      db.exec('CREATE TABLE "Opportunity" ("id" TEXT PRIMARY KEY)');
+      db.exec('CREATE TABLE "Task" ("id" TEXT PRIMARY KEY)');
+      db.exec('CREATE TABLE "FollowUp" ("id" TEXT PRIMARY KEY, "customerId" TEXT, "type" TEXT, "ownerId" TEXT, "occurredAt" DATETIME)');
+      db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
+      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
+      db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
+      // 老库：跑到旧版 196 为止（旧 196 只有线下结清两列，没有待判定那列）
+      for (const f of 文件.filter((x) => x < "196")) db.exec(readFileSync(path.join(DIR, f), "utf8"));
+      db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledAt" DATETIME');
+      db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledById" TEXT');
+      const 列名们 = () => (db.prepare('PRAGMA table_info("Project")').all() as { name: string }[]).map((c) => c.name);
+      expect(列名们()).not.toContain("commissionOfflinePendingAt");
+      for (const f of 文件) {
+        try {
+          db.exec(readFileSync(path.join(DIR, f), "utf8"));
+        } catch (e) {
+          expect(可跳过(e), `${f} 抛了 runner 不会放过的错：${(e as Error)?.message}`).toBe(true);
+        }
+      }
+      expect(列名们()).toContain("commissionOfflinePendingAt");
+      expect(列名们()).toContain("commissionOfflineSettledAt");
+      db.close();
+    } finally {
+      rmSync(临时库, { force: true });
+    }
+  });
+
   it("107 老库重建：052 建的老 EntBlocker（followUpId NOT NULL + 级联）→ 跑迁移 → 沟通删了卡点还在、followUpId 置空", () => {
     /*
       客户服务器是老库：EntBlocker 由 052（或当时的 schema.sql）建，followUpId NOT NULL + ON DELETE CASCADE。

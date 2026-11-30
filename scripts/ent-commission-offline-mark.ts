@@ -143,31 +143,36 @@ const ids = [...new Set(全部id)];
 if (!ids.length) 停("名单是空的");
 if (ids.length !== 全部id.length) 说(`名单里有 ${全部id.length - ids.length} 个重复 id，只算一次`);
 
-type 计划项 = { id: string; 状态: "将标" | "已标过" | "已固定" | "已有另一种标记" | "不存在" };
+type 计划项 = { id: string; 状态: "将标" | "已标过" | "已固定" | "已有另一种标记" | "已结清" | "已有结局" | "不存在" };
 function 算计划(): 计划项[] {
   return ids.map((id): 计划项 => {
     const 另一列: 列名 = 待判定模式 ? "commissionOfflineSettledAt" : "commissionOfflinePendingAt";
-    const p = 一(`SELECT id, ${写的列} v, ${另一列} o FROM Project WHERE id = ?`, id);
+    const p = 一(`SELECT id, result r, ${写的列} v, ${另一列} o FROM Project WHERE id = ?`, id);
     if (!p) return { id, 状态: "不存在" };
     if (p.v != null) return { id, 状态: "已标过" };
     if (p.o != null) return { id, 状态: "已有另一种标记" };
     if (数("SELECT count(*) n FROM EntCommission WHERE projectId = ? AND fixedAt IS NOT NULL", id) > 0) return { id, 状态: "已固定" };
+    // 待判定只给还在推进的老订单打：已交付结清的单列「已结清」（该走线下结清 / 系统算，不是待判定），丢单、流失等其他结局也单列报出，都不打
+    if (待判定模式 && p.r != null && String(p.r) !== "") return { id, 状态: p.r === "交付结清" || p.r === "成功交付" ? "已结清" : "已有结局" };
     return { id, 状态: "将标" };
   });
 }
 const 汇总 = (计: 计划项[]) => {
   const 按 = (s: 计划项["状态"]) => 计.filter((x) => x.状态 === s);
-  return { 将标: 按("将标"), 已标过: 按("已标过"), 已固定: 按("已固定"), 另一种: 按("已有另一种标记"), 不存在: 按("不存在") };
+  return { 将标: 按("将标"), 已标过: 按("已标过"), 已固定: 按("已固定"), 另一种: 按("已有另一种标记"), 已结清: 按("已结清"), 已有结局: 按("已有结局"), 不存在: 按("不存在") };
 };
 const 报 = (c: ReturnType<typeof 汇总>) => {
-  说(`名单 ${ids.length} 个（${待判定模式 ? "待判定" : "线下结清"}）：将标 ${c.将标.length}，已标过 ${c.已标过.length}，已固定提成跳过 ${c.已固定.length}，库里找不到 ${c.不存在.length}${c.另一种.length ? `，已有另一种标记跳过 ${c.另一种.length}` : ""}`);
+  说(`名单 ${ids.length} 个（${待判定模式 ? "待判定" : "线下结清"}）：将标 ${c.将标.length}，已标过 ${c.已标过.length}，已固定提成跳过 ${c.已固定.length}，库里找不到 ${c.不存在.length}${c.另一种.length ? `，已有另一种标记跳过 ${c.另一种.length}` : ""}${c.已结清.length ? `，已交付结清跳过 ${c.已结清.length}` : ""}${c.已有结局.length ? `，已有其他结局跳过 ${c.已有结局.length}` : ""}`);
+  if (c.另一种.length) 说(`已有另一种标记（不标）：${c.另一种.map((x) => x.id).join("、")}`);
+  if (c.已结清.length) 说(`已交付结清（不打待判定）：${c.已结清.map((x) => x.id).join("、")}`);
+  if (c.已有结局.length) 说(`已有其他结局（丢单 / 流失等，不打待判定）：${c.已有结局.map((x) => x.id).join("、")}`);
   if (c.已固定.length) 说(`已固定提成（不标）：${c.已固定.map((x) => x.id).join("、")}`);
   if (c.不存在.length) 说(`库里找不到：${c.不存在.map((x) => x.id).join("、")}`);
 };
 
 const 计 = 汇总(算计划());
 报(计);
-for (const x of [...计.已标过, ...计.已固定, ...计.另一种, ...计.不存在]) 记行({ 操作: "skip", id: x.id, 原因: x.状态 });
+for (const x of [...计.已标过, ...计.已固定, ...计.另一种, ...计.已结清, ...计.已有结局, ...计.不存在]) 记行({ 操作: "skip", id: x.id, 原因: x.状态 });
 if (计.不存在.length) 停(`名单里有 ${计.不存在.length} 个 id 库里找不到，整批不写`);
 
 if (空跑) {
