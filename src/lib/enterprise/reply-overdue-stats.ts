@@ -9,6 +9,7 @@
  * 行数和上次值存在内存里，多进程各自跑无害。失败只记日志，不影响扫描。
  */
 import { prisma } from "@/lib/prisma";
+import { 换读通道 } from "@/lib/read-pool";
 
 export const 分析最少行数 = 500;
 export const 分析涨几倍 = 2;
@@ -30,6 +31,8 @@ export function 该分析链表吗(现行数: number, 上次: number | null): bo
 async function 分析一次(): Promise<number | null> {
   try {
     await prisma.$executeRawUnsafe(`ANALYZE "EntReplyOverdue"`);
+    // ANALYZE 只刷新主连接的统计；只读通道的连接在建好时读了旧统计（链表 1 行），之后慢语句都跑在它上面 → 换新通道（旧的延后断开）
+    换读通道();
     const r = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(`SELECT COUNT(*) AS n FROM "EntReplyOverdue"`);
     return Number(r[0]?.n ?? 0);
   } catch (e) {

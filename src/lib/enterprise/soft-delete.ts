@@ -27,6 +27,7 @@ import { 卡点脱离沟通 } from "../project/blocker";
 import { 忘掉企业版范围 } from "./visibility";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
 import { 摘联系人号 } from "./contact-number-detach";
+import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
@@ -335,7 +336,12 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((f) => f.id);
     const 留 = new Set<string>();
     for (const 段 of 切(到期沟通)) for (const id of await 卡点脱离沟通(tx, 段)) 留.add(id);
-    数.FollowUp = (await tx.followUp.deleteMany({ where: { deletedAt: { lt: 线 }, ...(留.size ? { id: { notIn: [...留] } } : {}) } })).count;
+    // notIn: [...留] 只有老库走到（卡点脱不开沟通的才进 留，新库基本是空）；留 超过 900 个会撞 SQLite 999 变量上限，这时改成按到期沟通 id 分段、各段去掉 留 再删
+    if (留.size <= 900) {
+      数.FollowUp = (await tx.followUp.deleteMany({ where: { deletedAt: { lt: 线 }, ...(留.size ? { id: { notIn: [...留] } } : {}) } })).count;
+    } else {
+      for (const 段 of 切(到期沟通.filter((id) => !留.has(id)))) 数.FollowUp += (await tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
+    }
     // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
     for (const 段 of 切((await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id))) await 摘联系人号(tx, 段);
     for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
@@ -345,7 +351,8 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
       数.Customer += (await tx.customer.deleteMany({ where: { id: { in: 段 } } })).count;
     }
     if (数.FollowUp || 数.Project || 数.Customer) await 清孤儿行(tx);
-  })));
+    // 交互式事务默认 5 秒超时：到期的行成千上万时一遍清不完会整个回滚、之后天天败 → 放宽到 60 秒
+  }, { timeout: 60_000, maxWait: 15_000 })));
   return 数;
 }
 
@@ -355,7 +362,15 @@ export async function 每天清一次(现在: Date = new Date()): Promise<Record
   if (!企业版()) return null;
   const 天 = dayjs(现在).format("YYYY-MM-DD");
   if (g.__entTrashPurgedDay === 天) return null;
-  const r = await 清过期(现在);
+  let r: Record<软删表名, number>;
+  try {
+    r = await 清过期(现在);
+  } catch (e) {
+    // 没清成：今天的标记不落，下一分钟再试；同一原因按拉长的间隔告警（日志由夜扫的钟照旧写）
+    await 扫描没扫成告警("回收站", e);
+    throw e;
+  }
+  扫描扫成了("回收站");
   g.__entTrashPurgedDay = 天;
   return r;
 }

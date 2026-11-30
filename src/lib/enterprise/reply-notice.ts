@@ -31,7 +31,7 @@ import { 有内容的沟通 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词, 分段查 } from "./tri-state-db";
-import { 扫描没扫成告警 } from "@/lib/upstream-alert";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 分配后未跟进话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 我超时未跟进的, 超时提醒分钟 } from "./reply-overdue";
@@ -131,7 +131,7 @@ export async function 指定回复提醒扫一遍(现在: Date = new Date()): Pr
   if (!企业版() || !回复提醒开) return 0;
   try {
     if (await 视图中跳过()) return 0;
-    return await 看全部(async () => {
+    const 发了 = await 看全部(async () => {
       const 们 = await 窗口里的(现在);
       if (!们.length) return 0;
       const 回了 = await 已回复的(们);
@@ -164,6 +164,8 @@ export async function 指定回复提醒扫一遍(现在: Date = new Date()): Pr
       }
       return 数;
     });
+    扫描扫成了("指定回复提醒");
+    return 发了;
   } catch (e) {
     console.error("[指定回复提醒] 这一遍没扫成，下一遍再试", e);
     await 扫描没扫成告警("指定回复提醒", e);

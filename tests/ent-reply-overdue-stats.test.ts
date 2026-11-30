@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import * as 读通道模块 from "@/lib/read-pool";
 import { 该分析链表吗, 链表统计保鲜, 夜里分析链表, 忘掉链表分析记号 } from "@/lib/enterprise/reply-overdue-stats";
 
 describe("该分析链表吗", () => {
@@ -21,6 +22,14 @@ describe("该分析链表吗", () => {
 describe("保鲜 / 夜里分析（真库）", () => {
   beforeEach(async () => { await resetDb(); 忘掉链表分析记号(); });
   afterAll(async () => { await prisma.$disconnect(); });
+  it("分析成功后换只读通道（旧的延后断开）；没分析成就不换", async () => {
+    const 换 = vi.spyOn(读通道模块, "换读通道").mockImplementation(() => {});
+    expect(await 链表统计保鲜()).toBe(true);
+    expect(换).toHaveBeenCalledTimes(1);
+    expect(await 链表统计保鲜()).toBe(false);
+    expect(换).toHaveBeenCalledTimes(1);
+    换.mockRestore();
+  });
   it("第一次跑、行数没涨不再跑；夜里一天一次", async () => {
     expect(await 链表统计保鲜()).toBe(true);
     expect(await 链表统计保鲜()).toBe(false);

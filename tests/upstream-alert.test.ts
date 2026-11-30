@@ -55,7 +55,7 @@ describe("余额告警", () => {
 });
 
 describe("扫描没扫成告警", () => {
-  it("同一原因 30 分钟内只告警（日志 + 邮件）一次；换原因、过了 30 分钟、扫成过再败都重新告警", async () => {
+  it("同一原因按 30 分钟 → 2 小时 → 每天一次拉长间隔告警（日志 + 邮件）；换原因、扫成过再败都重新告警", async () => {
     const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
     const 发 = vi.fn(async (_m: { to: string; subject: string; text: string }) => {});
     设置告警发信(发);
@@ -76,9 +76,20 @@ describe("扫描没扫成告警", () => {
     expect(发).toHaveBeenCalledTimes(3);
     // 30 分钟后同一原因再告警一次
     expect(await 扫描没扫成告警("超时自动转", 错, 1_000 + 30 * 60_000, 有SMTP)).toBe(true);
+    // 第 2 次告警之后要隔 2 小时：1 小时后还不告警、2 小时后告警；第 3 次之后每天一次
+    const 二 = 1_000 + 30 * 60_000;
+    expect(await 扫描没扫成告警("超时自动转", 错, 二 + 60 * 60_000, 有SMTP)).toBe(false);
+    expect(await 扫描没扫成告警("超时自动转", 错, 二 + 2 * 60 * 60_000, 有SMTP)).toBe(true);
+    const 三 = 二 + 2 * 60 * 60_000;
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 23 * 60 * 60_000, 有SMTP)).toBe(false);
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 24 * 60 * 60_000, 有SMTP)).toBe(true);
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 48 * 60 * 60_000, 有SMTP)).toBe(true);
     // 扫成了清记录：下次再败马上告警
     扫描扫成了("超时自动转");
-    expect(await 扫描没扫成告警("超时自动转", 错, 1_000 + 30 * 60_000 + 1, 有SMTP)).toBe(true);
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 48 * 60 * 60_000 + 1, 有SMTP)).toBe(true);
+    // 清零后从头：30 分钟间隔
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 48 * 60 * 60_000 + 60_000, 有SMTP)).toBe(false);
+    expect(await 扫描没扫成告警("超时自动转", 错, 三 + 48 * 60 * 60_000 + 1 + 30 * 60_000, 有SMTP)).toBe(true);
   });
   it("没配 SMTP 只打日志；发信失败不抛", async () => {
     const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});

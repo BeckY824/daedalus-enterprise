@@ -14,7 +14,10 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的 } from "@/lib/enterprise/reply-overdue";
-import { 分段查, 分段上限 } from "@/lib/enterprise/tri-state-db";
+import { 分段查, 分段上限, 离职交接中的 } from "@/lib/enterprise/tri-state-db";
+import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
+import * as 视图模块 from "@/lib/enterprise/view-as";
+import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 清扫描告警记录 } from "@/lib/upstream-alert";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -119,6 +122,43 @@ describe("没扫成进告警", () => {
     await 超时转扫一遍(京("2026-11-20 16:03"));
     vi.spyOn(prisma.entReplyOverdue, "updateMany").mockRejectedValue(错);
     await 超时转扫一遍(京("2026-11-20 16:04"));
+    expect(告警()).toHaveLength(2);
+  }, 60_000);
+});
+
+describe("离职交接中的 / 摘联系人号：ids 一次 1100 条不抛、结果对", () => {
+  it("离职交接中的：1100 个客户 id 一次传进去（全部交给 = 按负责人认），分段在函数内部", async () => {
+    await 造在链(1100);
+    await prisma.entHandover.create({ data: { kind: "离职", fromUserId: 甲, toUserId: 乙, byUserId: 老板, way: "全部", status: "待确认" } });
+    const 中 = await 离职交接中的(prisma, Array.from({ length: 1100 }, (_, i) => `c-${i}`).concat(["没有这个客户"]));
+    expect(中.size).toBe(1100);
+    expect(中.has("c-0") && 中.has("c-1099")).toBe(true);
+  }, 120_000);
+
+  it("摘联系人号：1100 位联系人一次传进去，号都摘对（1 条留给客户、其余删）", async () => {
+    await prisma.customer.create({ data: { id: "cc", name: "客户", phone: "13800001111", salesOwnerId: 甲 } });
+    await prisma.contact.createMany({ data: Array.from({ length: 1100 }, (_, i) => ({ id: `ct-${i}`, customerId: "cc", name: `人${i}`, phone: "", isPrimary: false })) });
+    await prisma.contactMethod.createMany({ data: Array.from({ length: 1100 }, (_, i) => ({ id: `cm-${i}`, customerId: "cc", contactId: `ct-${i}`, kind: "phone", value: i === 0 ? "13800001111" : `139${String(i).padStart(8, "0")}`, numberKey: i === 0 ? "13800001111" : `139${String(i).padStart(8, "0")}` })) });
+    const r = await prisma.$transaction((tx) => 摘联系人号(tx, Array.from({ length: 1100 }, (_, i) => `ct-${i}`)));
+    expect(r).toEqual({ 删: 1099, 留给客户: 1 });
+    expect(await prisma.contactMethod.count({ where: { customerId: "cc" } })).toBe(1);
+    expect((await prisma.contactMethod.findUniqueOrThrow({ where: { id: "cm-0" } })).contactId).toBeNull();
+  }, 120_000);
+});
+
+describe("指定回复提醒扫成了清告警记录", () => {
+  it("提醒扫描连败后扫成：下次再败重新告警", async () => {
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 错 = Object.assign(new Error("boom"), { code: "P2029" });
+    const 告警 = () => 日志.mock.calls.filter((c) => String(c[0]).includes("[告警][扫描没扫成]"));
+    const 坏 = vi.spyOn(视图模块, "视图中跳过").mockRejectedValue(错);
+    await 指定回复提醒扫一遍(京("2026-11-20 16:00"));
+    await 指定回复提醒扫一遍(京("2026-11-20 16:01"));
+    expect(告警()).toHaveLength(1);
+    坏.mockRestore();
+    await 指定回复提醒扫一遍(京("2026-11-20 16:02"));
+    vi.spyOn(视图模块, "视图中跳过").mockRejectedValue(错);
+    await 指定回复提醒扫一遍(京("2026-11-20 16:03"));
     expect(告警()).toHaveLength(2);
   }, 60_000);
 });

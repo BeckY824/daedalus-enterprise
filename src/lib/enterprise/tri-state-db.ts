@@ -522,7 +522,8 @@ export async function 离职交接中的(db: 库, ids: readonly string[]): Promi
     if (盖) for (const id of 盖) { if (要.has(id)) 中.add(id); }
     else 走的人.add(h.fromUserId);
   }
-  if (走的人.size) for (const c of await db.customer.findMany({ where: { id: { in: [...ids] }, salesOwnerId: { in: [...走的人] } }, select: { id: true } })) 中.add(c.id);
+  // ids 随客户数增长：分段查（调用方多，在函数内部分段才全覆盖）；走的人是离职交接的人数，量级很小
+  if (走的人.size) for (const c of await 分段查([...ids], (段) => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { in: [...走的人] } }, select: { id: true } }))) 中.add(c.id);
   return 中;
 }
 
