@@ -60,6 +60,7 @@ import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/dict";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
@@ -373,7 +374,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     input = { ...input, salesOwnerId: 改前.salesOwnerId, base: { ...input.base, salesOwnerId: 改前.salesOwnerId } };
   }
   if (改前 && input.salesOwnerId && input.salesOwnerId !== 改前.salesOwnerId) {
-    const 转挡 = await 转让挡(me, [改前.id]);
+    const 转挡 = await 转让挡(me, [改前.id], input.salesOwnerId);
     if (转挡) return { ok: false, error: 转挡 };
     // 12-22：换负责人只走「转让」（要填原因、逐项选同事项目）。按库里现值判：提交值和库里现值不同就是换人，不看 base 里写的是什么
     // （base 是客户端交上来的，伪造成和提交值一样就能绕过必填原因）
@@ -1323,7 +1324,7 @@ export async function 转走项目预览of(ids: string[], 新负责人?: string,
   // 批量提示写「同事在推的项目都保留原负责人」；可那几位市场的客户转过去会全带（市场转一位，market-transfer），所以提示和实际有出入，只在这种混批出现
   const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新)))), 新 ? 转让走交接(me, 新, 们) : null]);
   const 基 = { ...预览, 要确认: 走法 === "申请" };
-  if (!转让框 || !新 || 走法 || !(await 直转要说明(me, 新, 们)) || (await 转让挡(me, 们))) return 基;
+  if (!转让框 || !新 || 走法 || !(await 直转要说明(me, 新, 们)) || (await 转让挡(me, 们, 新))) return 基;
   // 直接转（上级 / 条线总管理 / 系统管理员）：原因必填；只选了一位客户时列同事在推的项目、自动带最近跟进和重复咨询
   const 说明 = { 要说明: true as const };
   if (们.length !== 1) return { ...基, ...说明 };
@@ -1363,11 +1364,15 @@ const 只有管理能转让话 = "只能转出自己的或直属下属的客户�
  * 企业版谁能转这批客户（V3.5.1）：逐个按 能转让客户——负责人本人、实线直属一级上级、条线总管理（条线内）、系统管理员；
  * 公海里的给能管公海的。看全部查：限定层会把看不到的滤掉，查漏了就放过去了
  */
-async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: string[]): Promise<string | null> {
+async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 接手人?: string): Promise<string | null> {
   if (!企业版()) return null;
   const org = await 权限组织();
   const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  return 们.every((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org)) ? null : 只有管理能转让话;
+  if (!们.every((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org))) return 只有管理能转让话;
+  // 待分配期间占着负责人一格的建的人不能转让（P-转-21、29M，客户 E-584 第 3 项）：发起转让、直接转都拦；上级 / 系统管理员不是占位人，不受影响
+  // 市场成员的客户分给销售（P-转-17、P-转-10）是分配不是转让、会清待分配标记，不拦；给了接手人才能判，没给（预览等）不拦只看谁能转
+  if (接手人 && (await 都是市场转销售(ids, 接手人))) return null;
+  return (await 待分配占位的客户(prisma, me.id, ids)).size ? 待分配不能动 : null;
 }
 
 
@@ -1411,7 +1416,7 @@ export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原�
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
   // 企业版转让 / 重新分配：管理、总管理（11-02：「这些都是管理来做。就是销售的上级」）；负责人只转自己的（同 能转让项目）。虚线 / 市场那句更具体，排它后面
-  const 不让 = await 转让挡(me, ids);
+  const 不让 = await 转让挡(me, ids, salesOwnerId);
   if (不让) return { ok: false, error: 不让 };
   const 在公海 = await 公海挡(ids);
   if (在公海) return { ok: false, error: 在公海 };
@@ -2109,7 +2114,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   // 读不到（删了、看不到）不在这里回，留给下面各道检查说各自的原因
   const 进来时负责人 = key === "salesOwnerId" ? (await prisma.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }))?.salesOwnerId : undefined;
   // 企业版：换负责人走转让那条规矩（只转自己的；管理、总管理随便转），公海里的走领取 / 分配；别的格只有负责人能改
-  const 归属挡 = key === "salesOwnerId" ? await 转让挡(me, [id]) ?? await 公海挡([id]) : await 改客户挡(me, id);
+  const 归属挡 = key === "salesOwnerId" ? await 转让挡(me, [id], value ?? undefined) ?? await 公海挡([id]) : await 改客户挡(me, id);
   if (归属挡) return { ok: false, error: 归属挡 };
   // 12-22：行内改负责人旁路关掉，换人一律走「转让」（原因必填、同事项目逐项选）；没换的不拦
   if (企业版() && key === "salesOwnerId" && 进来时负责人 !== undefined && value !== 进来时负责人) return { ok: false, error: 换负责人请用转让话 };

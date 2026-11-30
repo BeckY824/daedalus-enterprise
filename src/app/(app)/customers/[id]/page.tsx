@@ -37,6 +37,7 @@ import { 只读客户, 只读话, 组员的客户 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -312,6 +313,8 @@ export default async function CustomerDetailPage({
       能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, await 权限组织())}
       能转让客户={!企 || 能管公海(me, await 权限组织()) || (customer.salesOwnerId === me.id && 能转出自己的(me, await 权限组织()))}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
+      // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
+      转让待分配话={企 && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null }) && (await 待分配占位的客户(prisma, me.id, [customer.id])).size ? 待分配不能动 : null}
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, await 权限组织())
         && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null })

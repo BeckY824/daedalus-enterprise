@@ -54,6 +54,20 @@ export function 待分配占位(me: { id: string }, p: { ownerId: string; awaitA
 }
 export const 待分配不能动 = "这条新线索在等分配，你只是先占着负责人一格：能看、能改字段，初判、推进、删除要等分给负责人以后";
 
+/**
+ * 这几位客户里，哪几位下面有我占着的待分配项目（P-转-21、29M：待分配期间建的人不能转让）。
+ * 客户转让（批量、编辑、就地改、客户页）和接手人确认都按它拦；放回公海不拦（放回即清待分配标记，见 permissions.ts 能放回公海）。
+ * 看全部：限定层按负责人滤，占位人自己的项目本来看得到，但查漏了就放过去了，所以不限定
+ */
+export async function 待分配占位的客户(db: Prisma.TransactionClient | typeof prisma, 人: string, customerIds: string[]): Promise<Set<string>> {
+  if (!企业版() || !customerIds.length) return new Set();
+  const 们 = await 看全部(() => db.project.findMany({
+    where: { customerId: { in: customerIds }, ownerId: 人, awaitAssignAt: { not: null }, pooledAt: null, deletedAt: null },
+    select: { customerId: true },
+  }));
+  return new Set(们.map((p) => p.customerId));
+}
+
 /** 能分配待分配线索的人：市场管理、销售管理、总管理员（同待分配提醒的收件人，A7 / A10） */
 export function 能分配的人们(org: 组织): string[] {
   return 满额提醒收件人(org, "待分配");

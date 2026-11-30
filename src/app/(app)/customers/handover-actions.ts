@@ -12,6 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
+import { 待分配不能动, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -314,6 +315,9 @@ export async function 确认交接(id: string): Promise<结果> {
   }
 
   const ids = 读ids(h.customerIds);
+  // 待分配期间建的人不能转让（P-转-21、29M）：他自己发起的这笔，确认那一刻客户下他还占着待分配项目就不生效；交接留在待确认，分配后他再发起。
+  // 只看他本人发起的（byUserId = fromUserId）：上级发起的老转让交接不受这条管
+  if (h.byUserId === h.fromUserId && (await 待分配占位的客户(prisma, h.fromUserId, ids)).size) return { ok: false, error: 待分配不能动 };
   // 发起之后名下线索进了验证（X-77）：先不确认，验证走完或撤回验证再来；交接留在待确认
   const 验 = await 客户有验证中线索(prisma, (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: h.fromUserId }, select: { id: true } }))).map((c) => c.id));
   if (验) return { ok: false, error: 验 };
