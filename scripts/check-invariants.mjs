@@ -311,17 +311,18 @@ export const 不变量们 = [
   },
   {
     键: "最近跟进对不上",
-    项: "客户「最近跟进」= 名下没删、不晚于现在的沟通里最晚的发生时间（同号再次录入的系统留痕不算；没有沟通 = 空）",
+    项: "客户「最近跟进」不能早于名下没删、不晚于现在的沟通里最晚的发生时间（同号再次录入的系统留痕不算；没有沟通 = 不查，晚于最晚沟通也不算违规）",
     级别: "待核",
     仅提示: true,
     // 重算口径同 customers/[id]/actions.ts、soft-delete.ts 重算最近跟进（followUp.findFirst occurredAt ≤ now 倒序，任何类型）。
     // 同号再次录入的系统留痕（标题以「同号再次录入」开头，同 src/lib/enterprise/same-number-mark.ts 同号标题 / 不是同号留痕SQL）不续最近跟进，这里也排除。
-    // 精确到毫秒比；导入时「最近跟进」列直接写、后来没重算的会落在这里。附录 C 待核 477
+    // 11-30 改口径（E-562 定）：只有「最近跟进早于最晚沟通」（含最近跟进为空、却有沟通）才算违规；
+    // 最近跟进晚于最晚沟通 / 有值但没有沟通（导入时从来源表直接写的，41 家）不回写，挂历史存量清单，不再报。精确到毫秒比。附录 C 待核 477
     依据: "schema.prisma Customer.lastFollowAt；customers/[id]/actions.ts、soft-delete.ts 重算最近跟进；复盘第 7 类、附录 C",
     sql: `SELECT c.id FROM "Customer" c
           LEFT JOIN (SELECT customerId, MAX(${毫秒("occurredAt")}) AS 末 FROM "FollowUp"
                      WHERE deletedAt IS NULL AND ${毫秒("occurredAt")} <= ${现在毫秒} AND title NOT LIKE '同号再次录入%' GROUP BY customerId) f ON f.customerId = c.id
-          WHERE c.deletedAt IS NULL AND ${毫秒("c.lastFollowAt")} IS NOT f.末`,
+          WHERE c.deletedAt IS NULL AND f.末 IS NOT NULL AND (${毫秒("c.lastFollowAt")} IS NULL OR ${毫秒("c.lastFollowAt")} < f.末)`,
   },
   {
     键: "渠道全称和主渠道名对不上",

@@ -265,13 +265,19 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
     {
       键: "最近跟进对不上",
       // cA：最近跟进存整数毫秒、沟通发生时间存 ISO 文本，同一刻 → 对得上；
-      // cB：最近跟进比实际最后一条晚（删了的那条、未来的那条都不算）→ 命中；cC 没沟通、最近跟进空 → 对得上；
+      // cB：最近跟进比实际最后一条早（删了的那条、未来的那条都不算）→ 命中；cC 没沟通、最近跟进空 → 对得上；
+      // 11-30 改口径（E-562）：最近跟进晚于最晚沟通（cE）、有最近跟进但名下没有沟通（cF，导入时从来源表写的）都不算违规；
       // cD：最后两条是同号再次录入的系统留痕（两种标题），最近跟进停在前一条真沟通 → 对得上（same-number-mark.ts：留痕不续最近跟进）
       造: (db) => {
         db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cA'`).run(t);
         插沟通(db, "f-a", "cA", { occurredAt: "2026-11-02T00:00:00.000Z" });
-        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cB'`).run(毫秒("2026-11-05T00:00:00Z"));
+        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cB'`).run(毫秒("2020-01-01T00:00:00Z"));
         插沟通(db, "f-b", "cB");
+        插客户(db, "cE");
+        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cE'`).run(毫秒("2099-01-01T00:00:00Z"));
+        插沟通(db, "f-e", "cE");
+        插客户(db, "cF");
+        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cF'`).run(t);
         插沟通(db, "f-b-del", "cB", { occurredAt: 毫秒("2026-11-05T00:00:00Z"), deletedAt: t });
         插沟通(db, "f-b-future", "cB", { occurredAt: 毫秒("2099-01-01T00:00:00Z") });
         插客户(db, "cC");
