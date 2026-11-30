@@ -400,6 +400,8 @@ describe("点了以后", () => {
     expect(await 放弃(乙, 新.id, 京("2026-11-20 10:40"))).toMatchObject({ ok: true });
     const 接2 = (await 项目(新.id)).ownerId;
     expect((await 通知(接2)).at(-1)!.body).toContain("前记一条有效沟通");
+    // 钟点 = 超时提醒该转走的时刻（10:40 接手 → 11:40 提醒 → 12:10 转），不是提醒那一刻
+    expect((await 通知(接2)).at(-1)!.body).toContain("请在 今天 12:10 前记一条有效沟通");
   });
 
   it("[审查 c] 占次数时不是唯一键冲突的错：回「没放弃成」，不说本月用过", async () => {

@@ -18,11 +18,13 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
   // 时间在前（「指定回复 今天 21:00 – 22:00 · 名字」），名字再长也不把时间挤出去
   // 时间用服务端多传的 ISO（始 / 终）走 smartTime，远处也补钟点（回复时限的钟点对员工有用，H-A 审查 11-21）；旧数据没有就照摆服务端写好的短串
   const 时 = 早.分配话 ? `${早.始 ? 带钟点smart(早.始) : 早.时} ${早.起算字 ?? "分配"}` : `指定回复 ${时段smart(早.始, 早.终) ?? 早.时}`;
-  const 后 = [早.name, 早.分配话 ?? (早.超时 ? "超时未跟进" : ""), 早.截止话].filter(Boolean).join(" · ");
+  // 截止话放名字前并缩短（「12-01 09:30 前记录」）：客户名再长被省略号吃掉的是名字，不是几点前要记
+  const 截止 = 早.截止话?.replace(/^请在\s*(.+?)\s*前记录一条有效沟通$/u, "$1 前记录");
+  const 后 = [早.name, 早.分配话 ?? (早.超时 ? "超时未跟进" : "")].filter(Boolean).join(" · ");
   return (
     <div className="home-cth-todo" role="status" data-testid="home-reply-due">
       <span className="home-cth-todo-t">待回复客户 {数据.条数} 条{数据.超时 ? <span data-testid="home-reply-overdue" className="home-cth-todo-warn">（超时 {数据.超时} 条）</span> : null}</span>
-      <span className="home-cth-todo-s" title={`${时} · ${后}`}><span className="home-cth-todo-time">{时}</span> · {后}</span>
+      <span className="home-cth-todo-s" title={`${时} · ${截止 ? `${截止} · ` : ""}${后}`}><span className="home-cth-todo-time">{时}</span> · {截止 ? <><span data-testid="home-reply-due-by">{截止}</span> · </> : null}{后}</span>
       <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 ›<LinkPending /></Link>
     </div>
   );

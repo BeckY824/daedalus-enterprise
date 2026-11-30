@@ -52,7 +52,7 @@ import { 超时转的线 } from "./flow-line-core";
 import { 月份 } from "./lead-assign";
 import { 读组织于 } from "./org";
 import { 只读角色 } from "./permissions";
-import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 超时提醒到期, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
+import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 超时提醒到期, 超时转出到期, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
 import { 截止钟点话 } from "@/lib/project/time-fields";
 import type { 客户去向 } from "./reply-overdue";
 import { 超时转令牌 } from "./scheduled-assign-token";
@@ -352,7 +352,7 @@ async function 放出去(
   });
   // 7. 通知：接手人收「分给你」+ 同事主动放弃那句；放弃人收确认
   // 接手人这条会按超时计时（开关开着、分配基准不早于生效时刻）才写那句；生效以前分的线索不计时，不吓人
-  const 计时话 = (await 会按超时计时(projectId, 现在).catch(() => false)) ? `；请在 ${截止钟点话(超时提醒到期(现在), 现在)} 前记一条有效沟通，没记会按超时规则再转走` : "";
+  const 计时话 = (await 会按超时计时(projectId, 现在).catch(() => false)) ? `；请在 ${截止钟点话(超时转出到期(超时提醒到期(现在)), 现在)} 前记一条有效沟通，没记会按超时规则再转走` : "";
   await 分配通知(系统操作人, [{ projectId, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, `${附}${客户名下 ? `；${客户在谁名下话(客户名下)}` : ""}${计时话}`);
   const 客户话 = 客户.去向 === "留给原负责人" ? "你手上还有这位客户别的项目，客户还在你名下；" : 客户.去向 === "跟着走" ? "客户一起给了接手人；" : "";
   await notify([me.id], {

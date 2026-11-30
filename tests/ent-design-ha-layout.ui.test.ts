@@ -76,7 +76,7 @@ beforeAll(async () => {
             {待办 && <>
               <AwaitAssignTodo 数据={{ 条数: 128, 最早: 今天串 + ' 09:30', 最早At: 京('09:30') }} />
               {待办 === true && <CoachTopicTodo 数据={{ 条数: 12, 最早: { at: new Date(今.getTime() - 3600_000).toISOString(), projectId: 'p1', title: '主题' + 长 } }} />}
-              {待办 !== 1 && <ReplyDueTodo 数据={{ 条数: 8, 超时: 3, 最早: { projectId: 'p2', name: 长, 时: 今天串 + ' 21:00 – 22:00', 始: 京('21:00'), 终: 京('22:00'), 超时: true } }} />}
+              {待办 !== 1 && <ReplyDueTodo 数据={{ 条数: 8, 超时: 3, 最早: { projectId: 'p2', name: 长, 时: 今天串 + ' 21:00 – 22:00', 始: 京('21:00'), 终: 京('22:00'), 超时: true, 截止话: '请在 12-01 09:30 前记录一条有效沟通' } }} />}
               {待办 === true && <VerifyInbox 首页 们={[
                 { projectId: 'p3', 项目: '超长项目名' + 长, 负责人: '负责人' + 长, 步: '市场复核', 无效原因: '其他：' + 长, 初判说明: '说明' + 长, 复核说明: null, 异议说明: null, 更新于: new Date(今.getTime() - 2 * 86400_000).toISOString() },
                 { projectId: 'p4', 项目: '二号', 负责人: '乙', 步: '销售终验', 无效原因: null, 初判说明: null, 复核说明: null, 异议说明: null, 更新于: 今.toISOString() },
@@ -147,7 +147,13 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
       // 量词「N 条」、smartTime
       expect(await page.getByTestId("home-await-assign").textContent()).toContain("待分配新线索 128 条最早 今天 09:30");
       expect(await page.getByTestId("home-coach-topics").textContent()).toMatch(/待回复主题 12 条最早 (今天|昨天)/);
-      expect(await page.getByTestId("home-reply-due").textContent()).toContain("待回复客户 8 条（超时 3 条）指定回复 今天 21:00 – 22:00 · ");
+      expect(await page.getByTestId("home-reply-due").textContent()).toContain("待回复客户 8 条（超时 3 条）指定回复 今天 21:00 – 22:00 · 12-01 09:30 前记录 · ");
+      // 截止话在名字前、长客户名也不被省略号吃掉（整段落在可见区内）
+      const 截 = await page.getByTestId("home-reply-due-by").evaluate((el) => {
+        const s = el.parentElement!; const r = el.getBoundingClientRect(); const sr = s.getBoundingClientRect();
+        return { 字: el.textContent, 可见: r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1 };
+      });
+      expect(截, JSON.stringify(截)).toMatchObject({ 字: "12-01 09:30 前记录", 可见: true });
       expect(await page.getByTestId("verify-row-p3").textContent()).toContain(" · 2 天前 · 无效原因");
       // 时间不拆行、整段看得见（不被省略号吃掉，不掉到下一行一半）
       const 时们 = await page.locator(".cli-frame .home-cth-todo-time").evaluateAll((els) => els.map((el) => {

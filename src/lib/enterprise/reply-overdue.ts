@@ -983,7 +983,13 @@ export async function 最近无效沟通of(
 async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promise<string> {
   try {
     const f = await 最近无效沟通of(p, since);
-    return f ? 无效沟通话(f, 现在) : "";
+    if (f) return 无效沟通话(f, 现在);
+    // 负责人在这一位计时以后只有建档时带的首条（withProjectCreate）：它不算已跟进，说清，不然人以为记过了
+    const 建档首条 = await prisma.followUpProject.findFirst({
+      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: since } } },
+      select: { followUpId: true },
+    });
+    return 建档首条 ? "建档时带的首条沟通不算跟进，需再记一条有效沟通。" : "";
   } catch (e) {
     console.error(`[超时自动转] ${p.id} 没查出无效沟通，正文照旧`, e);
     return "";
@@ -1206,13 +1212,14 @@ export type 我超时的 = { id: string; name: string; replyStartAt: Date | null
 export async function 我超时未跟进的(userId: string): Promise<我超时的[]> {
   if (!企业版() || !(await 超时自动转开着())) return [];
   // 生效时刻以前起的链不标（下一遍扫会停掉；扫之前那一分钟也别标出来）
-  const 生效 = await 超时转生效时刻(new Date());
-  const 们 = await prisma.project.findMany({
+  const 现在 = new Date();
+  const 生效 = await 超时转生效时刻(现在);
+  const 们: 链行[] = await prisma.project.findMany({
     where: {
       ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       replyOverdue: { is: { holderId: userId, overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
     },
-    select: { id: true, name: true, ownerId: true, customerId: true, creatorId: true, createdAt: true, replyStartAt: true, replyEndAt: true, replyOverdue: { select: { anchorAt: true, since: true, overdueAt: true, transfers: true } } },
+    select: 链上列,
   });
   if (!们.length) return [];
   // 填了指定回复时间的按它；没填的按链上记的基准（分配时刻）
@@ -1222,33 +1229,22 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     const 按分配 = !定 || 定.getTime() !== p.replyOverdue!.anchorAt.getTime();
     return { ...p, 基: 按分配 ? p.replyOverdue!.anchorAt : 定!, 按分配 };
   });
-  const 回了 = await 记过有效沟通的(带基);
-  // 自建 / 自领第一位按 4 个工作小时（E-570）：基准那一刻现算，同 超时时限们
-  const 自助们 = await 自助的们(带基.filter((p) => p.按分配 && !回了.has(p.id)));
-  return 带基.filter((p) => !回了.has(p.id))
-    .map((p) => {
-      const 行 = p.replyOverdue!;
-      const 自助 = p.按分配 && 自助们.has(p.id) && 行.transfers === 0 && 行.since.getTime() === 行.anchorAt.getTime();
-      return {
-        id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
-        自助, 转走于: 行.overdueAt ? 超时转出到期(行.overdueAt, 自助) : null,
-      };
-    });
-}
-
-/**
- * 这几条（链在走、按分配起的）里哪些的基准是销售自建 / 自领（E-570，首页待办写文案用）：基准那一行现算，同 自助起算。
- * 只查自领那行 pool-claim 和导入标记，条数少（一个人手上超时的几条）
- */
-async function 自助的们(们: readonly { id: string; ownerId: string; creatorId: string; createdAt: Date; replyOverdue: { anchorAt: Date } | null }[]): Promise<Set<string>> {
-  if (!们.length) return new Set();
-  const [org, 痕们, 导入] = await Promise.all([
-    读组织于(prisma),
-    prisma.projectNodeLog.findMany({
-      where: { projectId: { in: 们.map((p) => p.id) }, kind: "pool-claim" },
-      select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true },
-    }),
-    导入建的of(们.filter((p) => p.ownerId === p.creatorId).map((p) => p.id)),
+  const [回了, 历史, org, 记录, 导入] = await Promise.all([
+    记过有效沟通的(带基),
+    历史起算时刻(现在), 读组织于(prisma), 换人记录of(们, 往回看起点(现在, 分配起链往回看天 + 1)),
+    导入建的of(们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
   ]);
-  return new Set(们.filter((p) => 自助起算(p, 痕们.filter((l) => l.projectId === p.id), p.replyOverdue!.anchorAt, 是销售(org, p.ownerId), 导入.has(p.id))).map((p) => p.id));
+  const 余 = 带基.filter((p) => !回了.has(p.id));
+  // 会不会转（可转of：市场自留只提醒不转、没人可转）：条数少，逐条问
+  const 可转们 = new Set((await Promise.all(余.map(async (p) => ((await 可转of(org, p)) ? p.id : null)))).filter((id): id is string => !!id));
+  return 余.map((p) => {
+    const 行 = p.replyOverdue!;
+    // 自建 / 自领第一位按 4 个工作小时（E-570）：和扫描、首页倒计时同一份（算链基；历史起算的链不算）
+    const { 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    const 自助 = 按自助计(自助基, 行.anchorAt, 行.since, 行.transfers);
+    return {
+      id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
+      自助, 转走于: 行.overdueAt && 可转们.has(p.id) ? 超时转出到期(行.overdueAt, 自助) : null,
+    };
+  });
 }

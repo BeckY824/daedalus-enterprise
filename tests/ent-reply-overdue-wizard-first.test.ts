@@ -113,8 +113,8 @@ describe("建档首条一律不算已跟进（E-570）", () => {
     expect((await 负责人跟过的([项])).size).toBe(0);
     expect((await 分配后沟通过的([项])).size).toBe(0);
     expect((await 已回复的([项], true)).size).toBe(0);
-    // 不只认负责人的口径（本文件自己的提醒 / 首页待办）照旧谁记的都算
-    expect((await 已回复的([项])).size).toBe(1);
+    // 不只认负责人的口径（本文件自己的提醒 / 首页待办）照旧谁记的都算，但建档首条也不算（客户口径：无论字数一律不算已跟进）
+    expect((await 已回复的([项])).size).toBe(0);
     await 记(r.id, 甲.id, 京("2026-11-30 10:50"), false, "回访客户确认了数量和付款方式，约了下周三当面谈");
     expect((await 负责人跟过的([项])).size).toBe(1);
     expect((await 分配后沟通过的([项])).size).toBe(1);

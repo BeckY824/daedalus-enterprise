@@ -105,7 +105,7 @@ export function 是有效沟通(
  * 同号再次录入的系统留痕（节点 = 同号节点）不算回复，见文件头。
  * 只认负责人 = 超时未跟进自动转 reply-overdue.ts 按时那一支用（11-20 用户定）：只算记录人是这条项目现负责人（传进来的 ownerId）的，
  * 且按 是有效沟通 判（跟进任务 / 提醒、同号标题也不算，和按分配、之前跟过同一套）；
- * 本文件自己的提醒、首页待办不传，照旧谁记的都算、只排同号节点
+ * 本文件自己的提醒、首页待办不传，照旧谁记的都算、只排同号节点和建档首条（withProjectCreate，客户口径：建档首条无论字数一律不算已跟进）
  */
 export async function 已回复的(们: readonly (两格 & { id: string; ownerId?: string })[], 只认负责人 = false): Promise<Set<string>> {
   if (!们.length) return new Set();
@@ -122,7 +122,7 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   return new Set(挂的.filter((f) => f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
       ? !f.withProjectCreate && !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
-      : 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
+      : !f.withProjectCreate && 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
 }
 
 /** 扫一遍，回新记了几条通知。从不抛 */
@@ -196,7 +196,7 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     const 瞬间 = (d: Date | null | undefined) => d?.toISOString() ?? null;
     const 段of = (p: 两格) => ({ 时: 时of(p), 始: 瞬间(p.replyStartAt), 终: 瞬间(p.replyEndAt) });
     const 超 = 超时们[0];
-    const 截止of = (x: { 转走于: Date | null }) => (x.转走于 ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通` } : {});
+    const 截止of = (x: { 转走于: Date | null }) => (x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通` } : {});
     const 最早 = 超
       ? 超.按分配
         ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: 超.自助 ? 自建后未跟进话(自助提醒分钟) : 分配后未跟进话(超时提醒分钟), ...(超.自助 ? { 起算字: "起算" } : {}), ...截止of(超) }
