@@ -34,6 +34,7 @@ import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import type { 客户回收设置 } from "./RecycleTab";
+import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 
 /**
  * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
@@ -187,6 +188,8 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
+  // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
+  const 历史起算 = org ? await 读历史起算显示() : null;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -215,6 +218,7 @@ export default async function SettingsBody() {
           改权限,
           线索分配: 线索分配?.length ? 线索分配 : null,
           线索不设配额: 不设配额,
+          历史起算: 历史起算 ?? undefined,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),

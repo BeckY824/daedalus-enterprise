@@ -21,6 +21,7 @@ import { 设不设配额, type 分配情况 } from "../leads/assign-actions";
 import LeadAssignCard from "./LeadAssignCard";
 import LineDeptCard from "./LineDeptCard";
 import OrgSyncCard from "./OrgSyncCard";
+import HistoryFromRow, { type 历史起算 } from "./HistoryFromRow";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export type 组织架构 = {
@@ -44,6 +45,8 @@ export type 组织架构 = {
   线索分配: 分配情况 | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
+  /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
+  历史起算?: 历史起算;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */
   市场部门?: string[] | null;
   /** 逐人设的市场成员（11-01）：用户编号；部门不在市场部门也算 */
@@ -299,6 +302,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                   {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
+              {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} />}
               {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
               {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
                 <div className="org-rule org-rule-sub">

@@ -72,6 +72,8 @@ export const 有节假日表 = (年: number): boolean => 展开.has(年);
 
 /** 一个瞬间在北京是哪天（YYYY-MM-DD） */
 export const 北京日 = (t: Date): string => 日串(t.getTime() + 京偏);
+/** 一个瞬间的北京时间（YYYY-MM-DD HH:mm），设置页显示用 */
+export const 北京时刻话 = (t: Date): string => new Date(t.getTime() + 京偏).toISOString().slice(0, 16).replace("T", " ");
 
 /** 没录的年份只提醒一次（钟一分钟一遍，别刷屏） */
 const 提醒过缺表 = new Set<number>();

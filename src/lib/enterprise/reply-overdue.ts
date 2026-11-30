@@ -140,7 +140,7 @@ import { 同号标题 } from "./same-number-mark";
 import { 读组织于 } from "./org";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
-import { 是工作日, 北京日, 下一天, 前一天 } from "./cn-workday";
+import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天 } from "./cn-workday";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -210,6 +210,16 @@ export async function 历史起算时刻(现在: Date): Promise<Date | null> {
   const v = await getSetting<unknown>(历史起算key);
   const t = typeof v === "string" ? new Date(v) : null;
   return t && !Number.isNaN(t.getTime()) && t.getTime() <= 现在.getTime() ? t : null;
+}
+/** 设置页「历史数据起算日期」那一行要的（北京时间）：已设的日期、到没到、今天、自动转的生效时刻（没记过 / 存坏了 = null）。只读两个 Setting */
+export async function 读历史起算显示(现在: Date = new Date()): Promise<{ 日期: string | null; 已到: boolean; 今天: string; 生效于: string | null }> {
+  const 读 = async (key: string): Promise<Date | null> => {
+    const v = await getSetting<unknown>(key);
+    const t = typeof v === "string" ? new Date(v) : null;
+    return t && !Number.isNaN(t.getTime()) ? t : null;
+  };
+  const [历史, 生效] = await Promise.all([读(历史起算key), 读(超时转生效key)]);
+  return { 日期: 历史 ? 北京日(历史) : null, 已到: !!历史 && 历史.getTime() <= 现在.getTime(), 今天: 北京日(现在), 生效于: 生效 ? 北京时刻话(生效) : null };
 }
 /** 历史数据的计时起点：历史起算时刻，项目比它晚建的按建的那一刻，都不早于生效时刻 */
 export const 历史基准 = (历史: Date, 生效: Date, 建于: Date): Date => new Date(Math.max(历史.getTime(), 生效.getTime(), 建于.getTime()));
@@ -639,20 +649,48 @@ let 历史游标 = "";
  * 历史数据起算的候选（裸 SQL，两列比较 Prisma 写不出）：线索阶段、没结局、不在公海（项目和客户）、不在待分配、没删、
  * 有负责人、还没有链或链停了且基准早于 早于（历史起算）；市场成员自留的在 链上的 里排掉。按 id 接着游标取 历史一批 条，取不满下一遍从头
  */
-async function 历史候选(早于: Date): Promise<string[]> {
-  const 取 = (从: string) => prisma.$queryRawUnsafe<{ id: string }[]>(
-    `SELECT p.id FROM "Project" p LEFT JOIN "EntReplyOverdue" r ON r."projectId" = p.id
-     WHERE p.id > ? AND p."phase" = '线索' AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."awaitAssignAt" IS NULL AND p."deletedAt" IS NULL
+/** 历史候选的 SQL（进计时用 带 LIMIT 的 取，设置页预估用同一份条件：线索阶段、没结局、不在公海、不在待分配、没删、有负责人、还没有链或链停了且基准早于 早于） */
+const 历史候选SQL = (限: boolean) => `SELECT p.id FROM "Project" p LEFT JOIN "EntReplyOverdue" r ON r."projectId" = p.id
+     WHERE ${限 ? "p.id > ? AND " : ""}p."phase" = '线索' AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."awaitAssignAt" IS NULL AND p."deletedAt" IS NULL
        AND p."ownerId" <> ''
        AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = p."customerId")
        AND (r."projectId" IS NULL OR (r."stoppedAt" IS NOT NULL AND r."anchorAt" < ?))
-     ORDER BY p.id LIMIT ?`,
-    从, 早于.getTime(), 历史一批,
-  );
+     ORDER BY p.id LIMIT ?`;
+async function 历史候选(早于: Date): Promise<string[]> {
+  const 取 = (从: string) => prisma.$queryRawUnsafe<{ id: string }[]>(历史候选SQL(true), 从, 早于.getTime(), 历史一批);
   let 行 = await 取(历史游标);
   if (!行.length && 历史游标) 行 = await 取("");
   历史游标 = 行.length < 历史一批 ? "" : 行[行.length - 1].id;
   return 行.map((r) => r.id);
+}
+
+/** 设置页预估：候选最多看这么多条、最多算这么久（毫秒），超了就不给数（页面只写「保存后可查看」） */
+export const 历史预估最多条 = 20_000;
+export const 历史预估最多毫秒 = 4_000;
+/**
+ * 设置页「历史数据起算日期」保存前的预估：按当前数据、把起算时刻设成 起，会进计时的线索条数（只读，不写库、不动 历史游标）。
+ * 和真起链同一套判定：同一份候选条件（历史候选SQL）、同一个 算链基（只数 历史的）、扣掉负责人跟过的（负责人本人在这位客户上记过有效沟通）。
+ * 候选太多或算得太慢 = null（不给数）。算的是「一遍扫完」的总数，真起链一遍最多 历史一批 条、分几遍起
+ */
+export async function 历史进计时预估(起: Date, 现在: Date = new Date()): Promise<number | null> {
+  const 开始 = Date.now();
+  const 生效 = await 超时转生效时刻(现在);
+  const 候选 = await prisma.$queryRawUnsafe<{ id: string }[]>(历史候选SQL(false), 历史基准(起, 生效, new Date(0)).getTime(), 历史预估最多条 + 1);
+  if (候选.length > 历史预估最多条) return null;
+  const org = await 读组织于(prisma);
+  const 分配早 = 往回看起点(现在, 分配起链往回看天);
+  let 数 = 0;
+  for (let i = 0; i < 候选.length; i += 历史一批) {
+    if (Date.now() - 开始 > 历史预估最多毫秒) return null;
+    const ids = 候选.slice(i, i + 历史一批).map((r) => r.id);
+    const 行们: 链行[] = await prisma.project.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" }, select: 链上列 });
+    const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
+    const 导入 = await 导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id));
+    const 进的 = 行们.filter((p) => 算链基(p, { 痕of, 分配of, 客户换人of }, 导入.has(p.id), org, 生效, 起).历史的);
+    const 跟过 = await 负责人跟过的(进的);
+    数 += 进的.filter((p) => !跟过.has(p.id)).length;
+  }
+  return 数;
 }
 
 /**

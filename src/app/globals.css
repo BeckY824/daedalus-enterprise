@@ -3412,6 +3412,13 @@ button.ais-hd-b { cursor: pointer; }
 .org-rule-name { min-width: 0; overflow-wrap: anywhere; }
 .org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .org-rule-sub { grid-column: 2; margin-top: 8px; }
+/* 「历史数据起算日期」（settings/HistoryFromRow.tsx）：值、生效时刻各占一行、放不下「…」，悬停看全文；说明可折行 */
+.org-hist-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-hist-ctl { margin-top: 6px; }
+.org-hist-date { width: 160px; }
+.org-hist-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+.org-hist-err { margin: 4px 0 0; color: var(--danger-text); }
+.org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
 .org-rule-gap { margin-bottom: 16px; }
 @media (max-width: 767px) {

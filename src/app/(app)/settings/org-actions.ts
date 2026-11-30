@@ -13,10 +13,11 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
-import { 超时转重新起算 } from "@/lib/enterprise/reply-overdue";
+import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
 import type { Prisma } from "@/generated/prisma";
@@ -368,6 +369,66 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
     return { ok: true };
   } catch (e) {
     return 不在了(e);
+  }
+}
+
+/** 北京日期（YYYY-MM-DD）→ 那天北京 00:00 的时刻；不是真有的日期 = null */
+function 北京零点(日: unknown): Date | null {
+  if (typeof 日 !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(日)) return null;
+  const t = new Date(`${日}T00:00:00+08:00`);
+  return Number.isNaN(t.getTime()) || 北京日(t) !== 日 ? null : t;
+}
+/** 只许填今天（北京）之后的日期：填今天或更早，一存就让历史线索当场进链 */
+function 日期问题(日: unknown, 现在: Date): { t: Date } | { error: string } {
+  const t = 北京零点(日);
+  if (!t) return { error: "日期不对，请重新选" };
+  if ((日 as string) <= 北京日(现在)) return { error: "只能选今天以后的日期" };
+  return { t };
+}
+
+/**
+ * 设置 → 组织规则 →「历史数据起算日期」（E-572）：填一个北京日期 = 那天北京 00:00 起算（存成 ISO 时刻，读取处 reply-overdue.ts 历史起算时刻）；
+ * 空 = 不启用。只许今天以后的日期；清空随时可以。只有能管设置的系统管理员能改（同 设规则），每次改留操作记录（改前、改后）
+ */
+export async function 设历史起算日期(日期: string | null): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  const 现在 = new Date();
+  let 新: Date | null = null;
+  if (日期 != null && 日期 !== "") {
+    const r = 日期问题(日期, 现在);
+    if ("error" in r) return { ok: false, error: r.error };
+    新 = r.t;
+  }
+  try {
+    const 原值 = await getSetting<unknown>(历史起算key);
+    const 原时 = typeof 原值 === "string" ? new Date(原值) : null;
+    const 改前 = 原时 && !Number.isNaN(原时.getTime()) ? 北京日(原时) : "不启用";
+    const 改后 = 新 ? 北京日(新) : "不启用";
+    if (改前 === 改后) return { ok: true };
+    await setSetting(历史起算key, 新 ? 新.toISOString() : null);
+    await recordAudit({
+      user: who.me, action: "update", entity: "Setting", entityId: 历史起算key,
+      summary: `改历史数据起算日期：${改前} → ${改后}`, detail: { 改前, 改后 },
+    });
+    改完了();
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 保存前看一眼：按当前数据，这个日期起算会有多少条历史线索进计时。数 = null：候选太多或算得慢，不给数（界面写「保存后可在…查看」） */
+export async function 预估历史起算(日期: string): Promise<{ ok: true; 数: number | null } | { ok: false; error: string }> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  const r = 日期问题(日期, new Date());
+  if ("error" in r) return { ok: false, error: r.error };
+  try {
+    return { ok: true, 数: await 历史进计时预估(r.t) };
+  } catch (e) {
+    console.error("[历史起算预估]", e);
+    return { ok: true, 数: null };
   }
 }
 
