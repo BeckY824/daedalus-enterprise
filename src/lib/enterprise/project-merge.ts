@@ -28,6 +28,7 @@ import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify";
 import { 忘掉企业版范围 } from "./visibility";
 import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge";
+import { 单已合并, 单已撤回 } from "./merge-kinds";
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
@@ -428,7 +429,7 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
 
   const 单 = await tx.entCustomerMerge.create({
     data: {
-      kind: 项目单, fromId: B.id, intoId: A.id, status: "已合并", byUserId: me.id, fromName: B.name, fromOwnerId: B.ownerId || null, fromCreatorId: B.creatorId || null,
+      kind: 项目单, fromId: B.id, intoId: A.id, status: 单已合并, byUserId: me.id, fromName: B.name, fromOwnerId: B.ownerId || null, fromCreatorId: B.creatorId || null,
       fromChannelId: B.channelId, counts: JSON.stringify(条数), detail: JSON.stringify(明), at: 现在,
     },
   });
@@ -493,7 +494,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
         db.$transaction(async (tx) => {
           const m = await tx.entCustomerMerge.findUnique({ where: { id: mergeId } });
           if (!m || m.kind !== 项目单) throw new 拦下("找不到这张合并单");
-          if (m.status !== "已合并") throw new 拦下("这张合并单已经撤回过了");
+          if (m.status !== 单已合并) throw new 拦下("这张合并单已经撤回过了");
           if (!org || 只读角色(me, org) || 只看的人(org, me.id) || (m.byUserId !== me.id && !是系统管理员(me, org))) throw new 拦下("只有合并的人或系统管理员能撤回合并");
           if (现在.getTime() - m.at.getTime() > 项目合并撤回天数 * 86_400_000) throw new 拦下(项目合并撤回过期话);
           const A = await 读项目(tx, m.intoId, true);
@@ -592,7 +593,7 @@ export async function 在事务里撤回项目合并(
 
   await 重算最近跟进(tx, A.customerId);
   await 跟着项目重算(tx, 开, [A.customerId]);
-  await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
+  await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
   const 留话 = 留.length ? `；${留.length} 条之后被改过，留在原处` : "";
   await tx.auditLog.createMany({
     data: [
@@ -646,15 +647,15 @@ export async function 项目的合并单(db: 库, projectId: string, me: 合并�
   return 们.map((m) => {
     const A = 项目们.get(m.intoId);
     const B = 项目们.get(m.fromId);
-    const 撤 = m.status === "已撤回" ? 读没还原(m.undoLeft) : null;
+    const 撤 = m.status === 单已撤回 ? 读没还原(m.undoLeft) : null;
     let 留下名 = A?.name ?? "";
     try { 留下名 = (JSON.parse(m.detail) as 项目合并明细).留下名 || 留下名; } catch { /* 老格式 */ }
-    const 能撤 = m.status === "已合并" && m.at.getTime() >= 线 && 能写 && !!A && !!B && !A.deletedAt && !B.deletedAt
+    const 能撤 = m.status === 单已合并 && m.at.getTime() >= 线 && 能写 && !!A && !!B && !A.deletedAt && !B.deletedAt
       && (管 || (m.byUserId === me.id && A.ownerId === me.id && !A.pooledAt));
     return {
       id: m.id, 方向: m.intoId === projectId ? "并进来" as const : "并出去" as const, 从: m.fromName, 到: A?.name ?? 留下名, 从id: m.fromId, 到id: m.intoId,
       at: m.at.toISOString(), status: m.status, 谁: 人名.get(m.byUserId) ?? "", 能撤,
-      ...(m.status === "已合并" && !能撤 ? { 不能撤因: 不能撤因of(m, A, B, me, 管, 能写, 线), ...(m.at.getTime() < 线 ? { 过期: true } : {}) } : {}),
+      ...(m.status === 单已合并 && !能撤 ? { 不能撤因: 不能撤因of(m, A, B, me, 管, 能写, 线), ...(m.at.getTime() < 线 ? { 过期: true } : {}) } : {}),
       ...(撤 ? { 没还原: 撤.没还原.map((x) => ({ 类: x.类, 原因: x.原因 })) } : {}),
     };
   });

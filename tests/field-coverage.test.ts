@@ -287,9 +287,10 @@ const 派生: Record<string, Record<string, string>> = {
     fromCustomerName: "同上，给人看（那位之后可能被删）",
     followUpIds: "detachContact 移出时记下原来指着他的跟进记录",
     detachedAt: "移出的时刻，系统打上",
+    createdById: "移出时从 Contact.createdById 带进来（迁移 182，P-挂靠-03 贡献人），挂回时带回去；不给改",
   },
   FollowPlan: { plannedOn: "仅日期的原日历日，保存时派生并随同步保留", plannedHasTime: "明确钟点选择；旧数据未知为空", ownerId: "创建者，不做转派", doneAt: "实际完成时系统记录；撤销完成清空，旧记录未知则为空，不允许手工伪造" },
-  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）", createdById: "只在受限客户详情新增时打上建的人（迁移 135，project-only-contact-actions.ts）；客户详情 saveContact 建的留空 = 不是从受限详情建的。受限详情认「自己建的才能改」，不给改" },
+  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）", createdById: "首次录入的账号（贡献人，P-挂靠-03，迁移 135）：交互新建、导入（原表创建人对上在职账号，否则导入账号）都打上，永久保留，不给改。受限详情认「自己建的、且不是主联系人」才能改" },
   FollowUp: { dueOn: "仅日期原日历日，随派生待办/撤销保存", dueHasTime: "明确钟点选择；旧数据未知为空", ownerId: "记录人，不做转派", deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）" },
   AiConversation: {
     ownerId: "问的人，落库时打上。对话只有自己看得见，转派没有意义",
@@ -486,6 +487,9 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
+    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    invoicedById: "勾已开票的那个人，系统打上；取消时清空",
+    invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
@@ -544,6 +548,9 @@ const 派生: Record<string, Record<string, string>> = {
     fromOwnerId: "换之前的负责人（历史负责人），系统写", toOwnerId: "换之后的负责人，系统写",
     kind: "改负责人、公海领取 / 分配还是成员停用，系统写",
     clockReset: "企业版三态：这次转让归不归零，夜扫 / 三态按钮第一次算到时系统写，之后不改（迁移 127）",
+    reason: "直接转时转让框必填的原因（客户原话摘要），发起人填，转的那一刻写，之后不改（迁移 174）",
+    lastFollowAt: "转的那一刻客户的最近一次跟进时间，系统取，取不到空（迁移 175）",
+    repeatCount: "转的那一刻客户的重复咨询次数，系统取（迁移 176）",
   },
   // 企业版站内通知 + 飞书推送（2026-11-01，迁移 109）：lib/enterprise/notify.ts 系统写，用户只能点已读
   EntNotice: {

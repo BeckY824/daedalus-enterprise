@@ -102,6 +102,11 @@ export type 统计用渠道 = { id: string; createdAt: Date; endDate: Date | nul
 
 export type 渠道统计 = {
   关联线索: number;
+  /**
+   * 同一批项目（同时段、同口径）里，在线索阶段但已有结局的（线索流失，含验证判无效）：不进关联线索，列表上写「另 N 条已流失」，
+   * 顶部总线索卡写「含已流失 M 条」（E-578：总线索数它、下表不数，页面原来没提示）
+   */
+  已流失?: number;
   有效线索: number;
   /** 这批项目里线索验证落定了的（判有效 / 判无效，同看板 已判定()）；0 = 一条都没判过，有效线索显示「—」 */
   已判定: number;
@@ -256,6 +261,16 @@ export function 还在线索(p: Pick<统计用项目, "phase" | "result">, 字�
   return !p.result && 项目在阶段(p, "线索", 字典);
 }
 
+/** 在线索阶段、已有结局（线索流失）的：关联线索不数它，只在旁边写「另 N 条已流失」 */
+export function 已流失线索(p: Pick<统计用项目, "phase" | "result">, 字典: 阶段字典): boolean {
+  return !!p.result && 项目在阶段(p, "线索", 字典);
+}
+
+/** 列表「关联线索」格旁、总线索卡小字用的那句；0 条不写 */
+export function 已流失话(n: number | undefined): string | null {
+  return n && n > 0 ? `另 ${n} 条已流失` : null;
+}
+
 /** 算不算进累计成交 */
 export function 算成交(p: Pick<统计用项目, "phase" | "result">): boolean {
   return p.phase === "订单" && p.result !== "异常状态";
@@ -310,6 +325,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
     const 项 = 项目按渠道.get(c.id) ?? [];
     const 在 = (阶段: "线索" | "商机" | "订单") => 项.filter((p) => 项目在阶段(p, 阶段, 字典));
     const 线索 = 项.filter((p) => 还在线索(p, 字典));
+    const 已流失 = 项.filter((p) => 已流失线索(p, 字典)).length;
     const 有效 = 项.filter(是有效线索);
     const 已判定 = 项.filter((p) => 判定落定(p.判定)).length;
     const 商机 = 在("商机");
@@ -318,6 +334,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
     const 当前投入 = 合计(投入按渠道.get(c.id) ?? []);
     out[c.id] = {
       关联线索: 线索.length,
+      已流失,
       有效线索: 有效.length,
       已判定,
       关联商机: 商机.length,
@@ -343,7 +360,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
  * 一个子渠道都没有给全 0（同空统计）
  */
 export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
-  const 加 = (k: "关联线索" | "有效线索" | "已判定" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
+  const 加 = (k: "关联线索" | "已流失" | "有效线索" | "已判定" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
   const 并转化 = (k: "线索转商机" | "商机转订单"): 转化 => {
     const 分子 = 统计们.reduce((s, x) => s + x[k].分子, 0);
     const 分母 = 统计们.reduce((s, x) => s + x[k].分母, 0);
@@ -354,6 +371,7 @@ export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
   const 当前投入 = 并钱("当前投入");
   return {
     关联线索: 加("关联线索"),
+    已流失: 加("已流失"),
     有效线索: 加("有效线索"),
     已判定: 加("已判定"),
     关联商机: 加("关联商机"),

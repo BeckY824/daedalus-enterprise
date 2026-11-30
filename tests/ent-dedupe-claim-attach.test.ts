@@ -113,7 +113,7 @@ describe("查重领取：要传附件才回票", () => {
     const 挂 = await prisma.followUpProject.findUniqueOrThrow({ where: { followUpId }, select: { projectId: true, project: { select: { ownerId: true } } } });
     expect(挂.project.ownerId).toBe(甲.id);
 
-    expect((await 传一个(followUpId)).status).toBe(403);
+    expect((await 传一个(followUpId)).status).toBe(404);
     const 成 = await 传一个(followUpId, 票);
     expect(成.status).toBe(200);
     const a = ((await 成.json()) as { 附件: { id: string } }).附件;
@@ -126,7 +126,7 @@ describe("查重领取：要传附件才回票", () => {
     当(市场);
     const 别的 = await prisma.followUp.create({ data: { customerId: c.id, ownerId: 市场.id, type: "PHONE", title: "", content: "另一条", status: "已完成", occurredAt: new Date() } });
     await prisma.followUpProject.create({ data: { followUpId: 别的.id, projectId: 挂.projectId, node: "潜客培育" } });
-    expect((await 传一个(别的.id, 票)).status).toBe(403);
+    expect((await 传一个(别的.id, 票)).status).toBe(404);
   });
 
   it("过期的票不认（退回原规矩 403）", async () => {
@@ -136,7 +136,7 @@ describe("查重领取：要传附件才回票", () => {
     if (!r.ok || !r.首条附件票) throw new Error(r.ok ? "没回附件票" : r.error);
     const 钥 = new TextEncoder().encode(readSecret());
     const 过期 = await new SignJWT({ typ: "first-follow-att", fb: 市场.id, ff: r.首条附件票.followUpId }).setProtectedHeader({ alg: "HS256" }).setIssuedAt(1).setExpirationTime(2).sign(钥);
-    expect((await 传一个(r.首条附件票.followUpId, 过期)).status).toBe(403);
+    expect((await 传一个(r.首条附件票.followUpId, 过期)).status).toBe(404);
   });
 
   it("只领旧项目那条路：票配挂在旧公海项目上的那条沟通，带票挂得上", async () => {
@@ -148,7 +148,7 @@ describe("查重领取：要传附件才回票", () => {
     const r = await 查重领取("手机号", c.号, 沟通(), c.id, undefined, true);
     if (!r.ok || !r.首条附件票) throw new Error(r.ok ? "没回附件票" : r.error);
     expect((await prisma.followUpProject.findUniqueOrThrow({ where: { followUpId: r.首条附件票.followUpId } })).projectId).toBe(p.id);
-    expect((await 传一个(r.首条附件票.followUpId)).status).toBe(403);
+    expect((await 传一个(r.首条附件票.followUpId)).status).toBe(404);
     expect((await 传一个(r.首条附件票.followUpId, r.首条附件票.票)).status).toBe(200);
   });
 

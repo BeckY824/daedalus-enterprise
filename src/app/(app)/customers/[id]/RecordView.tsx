@@ -185,6 +185,7 @@ export default function RecordView({
   plan,
   followUps,
   followUpsHasMore = false,
+  被遮沟通 = null,
   users,
   channels,
   aiEnabled,
@@ -796,8 +797,8 @@ export default function RecordView({
    * 「客户转让」（dt.transfer）：选人、一起转走的项目、原因在同一个框里（TransferBox），assignSalesOwner（权限、虚线只读、交接要确认都在服务端挡）。
    * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给底部撤销条
    */
-  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> {
-    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向);
+  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
+    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
     router.refresh();
     if (!res.ok) return { ok: false, error: res.error };
     // 企业版「交接中」（D10）：负责人还没换，等接手人确认，没有可撤销的——框里原地说一句
@@ -818,7 +819,7 @@ export default function RecordView({
     });
     return { ok: true };
   }
-  const 取转走预览 = useCallback((接手人: string) => 转走项目预览of([customer.id], 接手人), [customer.id]);
+  const 取转走预览 = useCallback((接手人: string) => 转走项目预览of([customer.id], 接手人, true), [customer.id]);
   /**
    * 客户转让框选「自动分配」（客户 11-17：市场成员给暂不分配的客户）：服务端挑人、整客户给挑中的销售，只通知接手人；
    * 成了框里原地说分给了谁（「已自动分配给 X」），没挑到人原因写在框里、什么都没动。
@@ -1219,7 +1220,14 @@ export default function RecordView({
   );
   const 时间线 = (
     <div className="rec-tl" ref={时间线框}>
-      {entries.length === 0 && (
+      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（不分谁记的，E-497） */}
+      {被遮沟通 && filter === "全部" && (
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
+          <span className="rec-hidden-follows-t">已分出去的项目上的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+          <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
+        </div>
+      )}
+      {entries.length === 0 && !(被遮沟通 && filter === "全部") && (
         <div style={{ padding: "36px 0", textAlign: "center", color: "var(--text-muted)" }}>
           {filter !== "CONTRACT" && history.hasMore ? "已加载的记录中暂无此类型，可继续加载更早的跟进。" : filter === "全部" ? (摆法.沟通汇总 ? 去项目跟进 ? "还没有沟通记录。点右上「新建沟通」记一条" : `还没有沟通记录。点上方「${跟进按钮字}」记一条` : "还没有任何记录。上面随手记一笔，或粘一段聊天记录让 AI 整理。") : "这个类型下还没有记录"}
         </div>
@@ -1580,14 +1588,14 @@ export default function RecordView({
             {/* 选项里带上现任：负责人是管理员或已停用时不在候选里，原来下拉直接显示一串 id（排查 D8）。
                 一个人用（桌面端）时这两格不摆：下拉里只有自己，摆着只是让人多想一下（和客户表单同一个 独自一人 规则） */}
             {/* 企业版项目模式：客户页不转让（待定 14 红框），负责人只读；要换人在客户列表里整客户转让（连项目一起） */}
-            {!独自一人(users, customer.salesOwnerId) && !摆法.转让 && (
-              <div className="rec-field" style={{ cursor: "default" }} title={去项目跟进 ? "要换负责人：点上方「客户转让」" : "要换负责人：在客户列表里勾上这位，点「转让」"}>
+            {!独自一人(users, customer.salesOwnerId) && (
+              <div className="rec-field rec-owner-ro" title={去项目跟进 ? "要换负责人：点「转让」" : "要换负责人：在客户列表里勾上这位，点「转让」"}>
                 <div className="rec-field-k">销售负责人</div>
-                <div className="rec-field-v">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</div>
+                <div className="rec-field-v rec-owner-v">
+                  <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
+                  {能转让 && <Button type="link" size="small" className="rec-owner-transfer" onClick={开客户转让}>转让</Button>}
+                </div>
               </div>
-            )}
-            {!独自一人(users, customer.salesOwnerId) && 摆法.转让 && (
-              <InlineField 空时横线={企业} customerId={customer.id} field="salesOwnerId" label="销售负责人" value={customer.salesOwnerId} kind="select" options={带上现任(users, customer.salesOwnerId, customer.salesOwnerName)} />
             )}
             {/* 历史负责人（企业版 D-36）：换过负责人才摆；悬停看每次谁转的、从谁到谁、什么时候。停用的人名字照旧显示 */}
             {历史负责人们(换负责人记录, customer.salesOwnerName).length > 0 && (
@@ -1729,7 +1737,7 @@ export default function RecordView({
 
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
-          全部沟通数: `${history.rows.length}${history.hasMore ? "+" : ""}`,
+          全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
           待办: 摆法.待办 ? 节(客户详情待办, 待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,
@@ -1972,6 +1980,7 @@ export default function RecordView({
       />
       <CustomerForm
         open={custOpen}
+        开转让={能转让 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
         editing={customer}
         users={users}
         channels={channels}

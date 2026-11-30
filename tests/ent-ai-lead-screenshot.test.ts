@@ -96,9 +96,9 @@ describe("新线索卡带截图：确认时给录入人签首条附件票", () =
     const 挂 = await prisma.followUpProject.findUniqueOrThrow({ where: { followUpId }, include: { project: true } });
     expect(挂.project.ownerId).toBe(销售);
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: followUpId } })).ownerId).toBe(录入);
-
+    // 原规矩：录入人不是负责人，传不上；P-看-20（总表 P-看-16 11-28 改）市场看不到已分给销售的项目上的沟通，不带票先判「看不到」回 404（旧期 403）
     // 原规矩不放宽：录入人不是负责人，不带票传不上
-    expect((await 传一个(followUpId)).status).toBe(403);
+    expect((await 传一个(followUpId)).status).toBe(404);
     const 成 = await 传一个(followUpId, 票);
     expect(成.status).toBe(200);
     const a = ((await 成.json()) as { 附件: { id: string } }).附件;

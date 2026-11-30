@@ -231,15 +231,15 @@ describe("saveContact 守卫（提交 2）", () => {
     }
   });
 
-  it("客户负责人照常新建；createdById 留空（只有受限详情的两个动作写它）", async () => {
+  it("客户负责人照常新建；createdById 记建的人（P-挂靠-03 贡献人）", async () => {
     const c = await 客户(甲.id);
     忘掉企业版范围();
     const r = await 新建(甲, c, "负责人新建");
     expect(r.ok).toBe(true);
-    expect((await prisma.contact.findFirstOrThrow({ where: { name: "负责人新建" } })).createdById).toBeNull();
+    expect((await prisma.contact.findFirstOrThrow({ where: { name: "负责人新建" } })).createdById).toBe(甲.id);
   });
 
-  it("乙以前当客户负责人时建的联系人：客户转走后，在受限详情里改不了", async () => {
+  it("乙以前当客户负责人时建的非主联系人：客户转走后仍记乙为贡献人，挂在乙项目上的可在受限详情里改（主联系人例外，见下一条）", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(c, 乙.id);
     忘掉企业版范围();
@@ -250,11 +250,11 @@ describe("saveContact 守卫（提交 2）", () => {
     忘掉企业版范围();
     expect(await 以(乙, () => 仅项目可见(乙, c))).toEqual([p]);
     const 详情 = (await 以(乙, () => 读受限客户详情(乙 as never, c, null)))!;
-    expect(详情.可改联系人.map((x) => x.id)).not.toContain(人id);
+    expect(详情.可改联系人.map((x) => x.id)).toContain(人id);
     const 旧 = await prisma.contact.findUniqueOrThrow({ where: { id: 人id } });
-    const r = await 以(乙, () => 改仅项目联系人Action(人id, { name: "乙偷改", 版本: 旧.updatedAt.toISOString() }));
-    expect(r.ok).toBe(false);
-    expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人id } })).name).toBe("乙当负责人时建的");
+    expect(旧.createdById).toBe(乙.id);
+    const r = await 以(乙, () => 改仅项目联系人Action(人id, { name: "乙再改", 版本: 旧.updatedAt.toISOString() }));
+    expect(r.ok).toBe(true);
   });
 });
 
@@ -597,6 +597,18 @@ describe("仅项目联系人（提交 5）", () => {
     expect(旧版.ok).toBe(false);
   });
 
+  it("贡献人是乙的主联系人（导入 / 建档记的）：乙仍改不了（主联系人不随贡献人放开编辑，11-28 定）", async () => {
+    const { c, p } = await 搭();
+    const id = await 联系人(c, "乙记贡献的主联系人", { createdById: 乙.id, isPrimary: true });
+    await 挂项目(p, id);
+    const 行 = await prisma.contact.findUniqueOrThrow({ where: { id } });
+    const 详情 = (await 以(乙, () => 读受限客户详情(乙 as never, c, null)))!;
+    expect(详情.可改联系人.map((x) => x.id)).not.toContain(id);
+    const r = await 以(乙, () => 改仅项目联系人Action(id, { name: "乙改主联系人", 版本: 行.updatedAt.toISOString() }));
+    expect(r.ok).toBe(false);
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id } })).name).toBe("乙记贡献的主联系人");
+  });
+
   it("拒：同事的项目、不存在的项目、不在集合的客户、客户原有的联系人、别人新增的、组员 / 客户负责人走这个动作", async () => {
     const { c, p, q, 老 } = await 搭();
     expect((await 新增(乙, c, q)).ok).toBe(false);
@@ -658,7 +670,7 @@ describe("仅项目客户：客户本身、原有联系人照旧动不了，别�
     const 前 = await prisma.customer.findUniqueOrThrow({ where: { id: c } });
     const 结果们: { ok: boolean }[] = [
       await 以(乙, () => patchCustomer(c, "remark" as never, "乙改备注")),
-      await 以(乙, () => assignSalesOwner([c], 乙.id)),
+      await 以(乙, () => assignSalesOwner([c], 乙.id, null, undefined, { 说明: "测试原因" })),
       // 放进公海：看不到的客户不算数（回 ok、动了 0 位）
       await 以(乙, () => 放进公海([c])).then((r) => ({ ok: r.ok && r.updated > 0 })),
       await 以(乙, () => 三态暂缓回收(c, "x")),
