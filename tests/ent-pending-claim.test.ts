@@ -13,6 +13,7 @@ import { 数新线索 } from "@/lib/project/list";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
+import { 项目现在 } from "@/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 
 let 王: { id: string }, 渠道: string;
@@ -97,5 +98,22 @@ describe("各处数字一致", () => {
     const 乙 = await prisma.project.findFirstOrThrow({ where: { name: "乙" } });
     expect(await 算一个持有含待认领(prisma, { id: 乙.id, phase: "线索", result: null, node: "潜客培育", source: null })).toBe(false);
     expect(await 算一个持有含待认领(prisma, { id: 甲.p.id, phase: "线索", result: null, node: "潜客培育", source: null })).toBe(true);
+  });
+});
+
+describe("数据页按人（数据页按人排待认领 = false）", () => {
+  it("线索 / 商机 / 订单扣掉待认领、「待认领」列有数；阶段分布照算", async () => {
+    await 补建("乙"); // 待认领
+    const 甲 = await 补建("甲");
+    await prisma.followUp.create({ data: { customerId: 甲.c.id, ownerId: 王.id, type: "PHONE", title: "新", content: "x" } }); // 掉出待认领
+    await 补建("丙", { importBatch: null });
+    const r = await 项目现在("CNY");
+    const 行 = r.按人.find((x) => x.id === 王.id)!;
+    expect(行.待认领).toBe(1);
+    expect(行.线索).toBe(2); // 甲 + 丙，乙扣掉
+    expect(行.商机).toBe(0);
+    expect(行.订单).toBe(0);
+    // 阶段分布照算：三个线索项目都在
+    expect(r.阶段.find((x) => x.phase === "线索")!.count).toBe(3);
   });
 });
