@@ -35,6 +35,8 @@ export async function 号码记到主联系人(
   到: 记到,
   号: 验好的号,
   客户名: string | null | undefined,
+  /** 贡献人（P-挂靠-03）：这次新建联系人记谁；没传 = 不记。只在新建时写 */
+  贡献人?: string | null,
 ): Promise<{ contactId: string; 新建: boolean }> {
   const customerId = "刚建的" in 到 ? 到.刚建的 : 到.已有;
   const 格 = 主表哪格[号.类型];
@@ -45,7 +47,7 @@ export async function 号码记到主联系人(
     return { contactId: 有.id, 新建: false };
   }
   const c = await tx.contact.create({
-    data: { name: 客户名拆人名(客户名), isPrimary: true, customerId, ...(格 ? { [格]: 号.值 } : {}) },
+    data: { name: 客户名拆人名(客户名), isPrimary: true, customerId, ...(格 ? { [格]: 号.值 } : {}), ...(贡献人 ? { createdById: 贡献人 } : {}) },
     select: { id: true },
   });
   // 主客户那一行也记进联系人挂靠表（同联系人表单新建，迁移 090）
@@ -108,6 +110,8 @@ export async function 导入号落主联系人(
   原号: string,
   客户名: string | null | undefined,
   能补主表格: (contactId: string) => Promise<boolean> = async () => true,
+  /** 贡献人（P-挂靠-03）：这次新建联系人记谁（导入 = 导入账号）；没传 = 不记 */
+  贡献人?: string | null,
 ): Promise<导入落号> {
   const 原 = 原号.trim();
   if (!原) return { 怎么: "已有" };
@@ -130,7 +134,7 @@ export async function 导入号落主联系人(
   if (号 && (await tx.contactMethod.findFirst({ where: { customerId, kind: { in: [...号码类子表种类] }, numberKey: 号.键, ...活的行 }, select: { id: true } }))) return { 怎么: "已有" };
   const 主 = 们[0];
   if (!主) {
-    const c = await tx.contact.create({ data: { name: 客户名拆人名(客户名), isPrimary: true, phone: 值, customerId }, select: { id: true } });
+    const c = await tx.contact.create({ data: { name: 客户名拆人名(客户名), isPrimary: true, phone: 值, customerId, ...(贡献人 ? { createdById: 贡献人 } : {}) }, select: { id: true } });
     // 主客户那一行也记进联系人挂靠表（审查单 A-15，同 号码记到主联系人、联系人表单新建）
     await tx.contactCustomer.create({ data: { contactId: c.id, customerId } });
     if (号) await 看全部(() => 记号码(tx, { 已有: customerId }, c.id, 号));

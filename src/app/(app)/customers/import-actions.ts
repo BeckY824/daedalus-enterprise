@@ -615,8 +615,8 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         const 联系人 = 企业版() && (有名 || phone)
           ? await tx.contact.create({
               data: 有名
-                ? { name: r.值.contactName!.trim(), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id }
-                : { name: 客户名拆人名(r.值.name), phone, isPrimary: true, customerId: c.id },
+                ? { name: r.值.contactName!.trim(), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 }
+                : { name: 客户名拆人名(r.值.name), phone, isPrimary: true, customerId: c.id, createdById: 现场.操作人 },
               select: { id: true, updatedAt: true },
             })
           : null;
