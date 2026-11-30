@@ -6,6 +6,7 @@ import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
+import { 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -71,8 +72,11 @@ export default async function SettingsBody() {
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: { result: null, pooledAt: null }, _count: { _all: true } })
+    // 11-30（E-564）：口径改成和 持有数 一样的 算持有（线索 / 商机阶段、没结局、不在公海、不待分配、不含仅记录用的和待认领），
+    // 待认领单列一格（各人待认领数）。订单阶段不再进这一列（它不算持有）
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 算持有, _count: { _all: true } })
     : null;
+  const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
   // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
   const 成员行 = 企业版() ? await prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null;
@@ -304,7 +308,7 @@ export default async function SettingsBody() {
         customerCount: u._count.salesCustomers,
         // 老商机表企业版由启动清理清空（11-11 起不再数）；企业版这一列换成上面的项目阶段数
         oppCount: 0,
-        ...(项目数 ? { 项目阶段: 阶段数of(u.id) } : {}),
+        ...(项目数 ? { 项目阶段: 阶段数of(u.id), 待认领: 待认领们?.[u.id] ?? 0 } : {}),
         ...(业务角色of ? { 业务角色: 业务角色of(u) } : {}),
         ...(成员行 && 不管设置们.has(u.id) ? { 不管设置: true } : {}),
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆

@@ -42,6 +42,8 @@ export type Row = {
   oppCount: number;
   /** 企业版：在跟（没结局）的项目按阶段数（线索 / 商机 / 订单）；有它就不摆「商机数」 */
   项目阶段?: Record<string, number>;
+  /** 待认领（pending-claim.ts）：不算在 项目阶段 里，单列一格 */
+  待认领?: number;
   /** 企业版：组织架构里的业务角色（可多个，按固定顺序）；有它角色列就摆它，账号角色退到编辑框里叫「账号权限」 */
   业务角色?: 业务角色[];
   /** 企业版：总管理勾了「不管设置」——还是看全部、能转让，但进不了设置页、改不了后台设置（11-01 C1） */
@@ -451,6 +453,9 @@ export default function MembersTab({
           },
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
+    ...(users.some((u) => u.项目阶段)
+      ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
+      : []),
     { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
     ...(飞书开 && (手机 || 屏.xl)
       ? [{

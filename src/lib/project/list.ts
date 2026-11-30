@@ -30,6 +30,7 @@ import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
+import { 待认领条件 } from "./pending-claim";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -167,7 +168,8 @@ export const 名单最多批 = 4;
  * 老的 Lead 表在企业版不再列，数它会说出一个点进 /leads 对不上的数（10-28 排查）。
  */
 export function 数新线索() {
-  return prisma.project.count({ where: { phase: "线索", result: null, pooledAt: null } });
+  // 待认领（pending-claim.ts，E-564）不进角标：它们本来就没人真接手，进了角标 4 千多个会把首页数撑大
+  return prisma.project.count({ where: { phase: "线索", result: null, pooledAt: null, NOT: 待认领条件 } });
 }
 
 /** 项目列表每页几条：同客户列表（customers/page.tsx），10–100，默认 20 */

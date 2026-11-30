@@ -11,6 +11,7 @@ import { 卡点看板范围 } from "./blocker";
 import { 复盘待办计数 } from "./board-todos-db";
 import { 补项目去 } from "./customer-detail-direct";
 import { 仅记录用的 } from "./system-created";
+import { 待认领条件 } from "./pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 type 谁 = { id: string; role: string };
@@ -124,9 +125,11 @@ export async function 复盘概况of(
 ): Promise<{ 概况: 复盘概况; 预警: 预警行[]; 分布: 卡点分布 }> {
   const 人 = 负责人条件(范围);
   const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : [])] });
-  const [在跟, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
+  const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
-    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的 }) }),
+    // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
+    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件] }) }),
+    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的, ...待认领条件 }) }),
     复盘待办计数(范围, now),
     卡点分布of(me),
     prisma.project.findMany({
@@ -140,6 +143,7 @@ export async function 复盘概况of(
   return {
     概况: {
       在跟,
+      待认领,
       逾期任务: 计数.overdue,
       未解决卡点: 分布.总数,
       已回款: 回款.已回款,

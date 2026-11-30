@@ -32,7 +32,8 @@ import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/l
 import { 分配通知, 分配后估算推送, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 超上限n, 算一个持有, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
+import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 超上限n, 算一个持有含待认领, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/enterprise/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
@@ -336,7 +337,7 @@ async function 分项目给(
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
       // 仅记录用的（X-147 待定 5，停在潜客培育）不占持有数，不 +1
       const 另进 = 市场转客户 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
-      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, (算一个持有(p) ? 1 : 0) + 另进);
+      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, ((await 算一个持有含待认领(tx, p)) ? 1 : 0) + 另进);
       if (超) return { ok: false, 满: true, error: 超 };
     }
     // 分之前的负责人：在公海里的取历史负责人（企业版进公海清了负责人，lib/project/pool-owner.ts）
@@ -1339,6 +1340,8 @@ export type 分配情况 = {
   另补: number;
   /** 当前持有：他名下待跟进、跟进中的线索（企业版只用项目：线索阶段、没结局、不在公海的项目），月初不清 */
   持有: number;
+  /** 待认领（pending-claim.ts）：他名下 11-17 补建批次里没人接手的线索，不算在 持有 里，单列让人看得见；0 = 界面不显示 */
+  待认领: number;
   /** 允许才进自动分配轮转；暂停、禁止都不进 */
   参与: boolean;
   参与状态: 参与状态;
@@ -1367,14 +1370,18 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
   const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && (全看 || 能设配额(org, me, m.userId, 改权限)));
   const ids = 人们.map((m) => m.userId);
   const 月 = 月份();
-  const [计数, 配额, 加额, 持有, 名字, 状态表, 不限额, 估, 待补, 另补] = await Promise.all([
+  const [计数, 配额, 加额, 持有, 待认领们, 名字, 状态表, 不限额, 估, 待补, 另补] = await Promise.all([
     prisma.entLeadAssign.groupBy({ by: ["toUserId"], where: { month: 月, counted: true, toUserId: { in: ids } }, _count: { _all: true } }),
     prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
     本月加额们(ids, 月),
     // 持有数不受「按组织架构看客户」限定：上级看下属手上几条，本来就该看得到这个数。不限定的连接不过软删扩展，回收站里的（P9）自己排掉
     (await 企业版只用项目())
-      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null } }, _count: { _all: true } })
+      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null }, NOT: 待认领条件 }, _count: { _all: true } })
       : defaultClient.lead.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, status: { in: ["待跟进", "跟进中"] } }, _count: { _all: true } }),
+    // 待认领：同上的范围（线索阶段）、只数待认领的，单列
+    (await 企业版只用项目())
+      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null }, AND: [待认领条件] }, _count: { _all: true } })
+      : Promise.resolve([] as { ownerId: string | null; _count: { _all: number } }[]),
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, createdAt: true } }),
     参与状态表(),
     不设配额开着(),
@@ -1385,6 +1392,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
   const 持 = new Map(持有.map((c) => [c.ownerId, c._count._all]));
+  const 待 = new Map(待认领们.map((c) => [c.ownerId, c._count._all]));
   // 和自动分配挑人的先后一样排：进池早的在前
   const 人 = new Map(名字.map((u) => [u.id, u]));
   return 人们
@@ -1399,6 +1407,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
       待补: 待补.get(m.userId) ?? 0,
       另补: 另补.get(m.userId) ?? 0,
       持有: 持.get(m.userId) ?? 0,
+      待认领: 待.get(m.userId) ?? 0,
       参与: 参与状态of(状态表, m.userId) === "允许", 参与状态: 参与状态of(状态表, m.userId), 能设配额: 能设配额(org, me, m.userId, 改权限),
       ...((可选) => ({ 能改参与: 可选.length > 0, 参与可选: 可选 }))(参与可选(org, me, 参与状态of(状态表, m.userId))),
       轮到: 能看轮到(org, me, m.userId) ? (估.get(m.userId) ?? null) : null,

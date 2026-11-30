@@ -35,6 +35,7 @@ import type { 组织规则 } from "./org-rules";
 import { 节点超时天数, 算回收起点的留痕 } from "./timeout";
 import { 同名们, type 阶段字典 } from "./stage-dict";
 import { 不算补建, 补建的, 历史分析的, 仅记录用的 } from "./system-created";
+import { 待认领条件 } from "./pending-claim";
 
 const 有过沟通 = { followUps: { some: { deletedAt: null } } } satisfies Prisma.CustomerWhereInput;
 
@@ -220,7 +221,7 @@ export function 首页卡条件(键: 项目卡键, 规则: 组织规则, 字典:
     case "no-follow":
       // 补建的、历史分析回填的（客户身上就是那批旧沟通）：客户有过沟通就不算没跟进。分两条 NOT 写，历史分析的 用 null 安全的写法
       if (!负责人们) throw new Error("暂未跟进要传这一圈负责人（首页卡条件 第 5 个参数）");
-      return { ...在推, AND: [现负责人没记过沟通(负责人们)], NOT: [{ ...补建的, customer: 有过沟通 }, { ...历史分析的, customer: 有过沟通 }, 仅记录用的] };
+      return { ...在推, AND: [现负责人没记过沟通(负责人们)], NOT: [{ ...补建的, customer: 有过沟通 }, { ...历史分析的, customer: 有过沟通 }, 仅记录用的, 待认领条件] };
     case "due-soon":
       return 即将逾期粗筛(规则, 字典, 今) ?? { id: { in: [] } };
     case "month-won": {

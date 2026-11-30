@@ -19,6 +19,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
 import { 是补建, 不进统计 } from "@/lib/project/system-created";
+import { 待认领的ids } from "@/lib/project/pending-claim-db";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -51,7 +52,7 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
  */
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export async function 取渠道底(渠道ids: string[], 看的人?: { id: string }) {
-  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [] };
+  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行, 落点, 投入们] = await Promise.all([
     prisma.project.findMany({
@@ -70,13 +71,16 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true } }),
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
-  return { 行, 落点, 投入们 };
+  // 待认领（E-564）不进统计，单列个数：只有补建批次的行才查库判
+  const 待认领们 = await 待认领的ids(行);
+  return { 行, 落点, 投入们, 待认领们 };
 }
 
-function 统计项目们({ 行, 落点 }: 渠道底): 统计用项目[] {
+function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项目[] {
   return 行.map((p) => ({
     channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: p.amount, currency: p.currency, createdAt: p.createdAt,
     ...(是补建(p) ? { 补建: true } : {}),
+    ...(待认领们.has(p.id) ? { 待认领: true } : {}),
     // 线索验证的判定：有效线索 只认「有效线索」（同看板，channel-stats.ts 是有效线索）
     判定: p.entLeadVerify?.verdict ?? null,
     // 没有建项目那条日志的（很老的数据）当从线索起

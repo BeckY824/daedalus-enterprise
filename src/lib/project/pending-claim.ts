@@ -1,0 +1,52 @@
+/**
+ * 「待认领」（客户 E-564 第 3、4 条定的口径，11-30）：11-17 补建批次里没人真接手的项目。
+ * 同时满足两条才算：
+ *   一、11-17 00:00（北京）之后客户名下没有新增沟通：沟通只算没删、类型不是 TASK / REMIND、标题不是同号留痕的，按 createdAt 算；
+ *   二、销售自己没推进过节点：ProjectNodeLog 里没有「非建档（fromPhase 有值）、kind = node、留痕人不是 system / history-analysis」的记录。
+ * 待认领不算持有（持有数、到上限人数、限额都不数它），但列表、设置页、统计页都看得见、单列「待认领 N」。
+ * 判定一律现算、不存标记：有人记了新沟通或推了节点，下一次查就自动掉出来。
+ * 只是常量和 where，不碰 prisma，界面、单测都能引（逐行查要用 待认领的ids，在 pending-claim-db.ts）。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
+import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+
+/** 11-17 00:00 北京时间 = 11-16 16:00 UTC */
+export const 待认领沟通起点 = new Date("2026-11-16T16:00:00.000Z");
+
+/** 「新增沟通」要排掉的类型：任务、提醒不是沟通 */
+const 不算沟通的类型 = ["TASK", "REMIND"];
+
+/**
+ * 待认领条件（Prisma where）。放进 NOT 里也安全：importBatch 可空，写成 not null + equals，空的那几行算出 FALSE 而不是 NULL（同 补建的）。
+ * 凡是要「排掉待认领」的地方写 NOT: 待认领条件（和别的 NOT 并成数组），要「只看待认领」的地方直接展开
+ */
+export const 待认领条件 = {
+  importBatch: { not: null, equals: 补建批次 },
+  customer: {
+    followUps: {
+      none: {
+        deletedAt: null,
+        createdAt: { gte: 待认领沟通起点 },
+        type: { notIn: 不算沟通的类型 },
+        NOT: { title: { startsWith: 同号标题 } },
+      },
+    },
+  },
+  logs: {
+    none: {
+      kind: "node",
+      fromPhase: { not: null },
+      userId: { notIn: [补建创建人, 历史分析留痕人] },
+    },
+  },
+} satisfies Prisma.ProjectWhereInput;
+
+/** 把 NOT 并上待认领：给已有 where 排掉待认领用（NOT 是数组、对象都认） */
+export function 排待认领(w: Prisma.ProjectWhereInput = {}): Prisma.ProjectWhereInput {
+  const 原 = w.NOT === undefined ? [] : Array.isArray(w.NOT) ? w.NOT : [w.NOT];
+  return { ...w, NOT: [...原, 待认领条件] };
+}
+
+/** 数据页「按人」要不要把待认领整个排掉（含阶段分布）：客户还没定，先按 false = 只剔持有、阶段分布照算。以后要切到「全不算」改这一个常量 */
+export const 数据页按人排待认领 = false;
