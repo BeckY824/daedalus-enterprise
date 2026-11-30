@@ -252,6 +252,8 @@ export type 项目详情 = {
   能转让?: boolean;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
+  /** 企业版：原负责人在市场手里（转让不搬待办、计划，P-转-10），转让确认句不写待办、计划 */
+  原是市场成员?: true;
   balanceSettled: boolean; balanceSettledBy: string | null; balanceSettledAt: string | null;
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
@@ -2371,7 +2373,7 @@ export default function ProjectDetail({
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
         <div style={{ color: "var(--text-muted)" }}>
-          {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
+          {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
         </div>
         {转给框 && <框里原因 话={框错} />}
       </Modal>

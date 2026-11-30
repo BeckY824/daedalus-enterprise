@@ -114,7 +114,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
 
 /**
  * 手动指派。原负责人 = 界面上看到的负责人（乐观锁，QA #4）：写库时负责人已经不是他了 = 被别人先分走，回「已被分配」不覆盖。
- * 带待办（企业版 C-06，分配弹窗的勾）：分的是新线索（项目）时，原负责人没做完的待办一起转给接手人；没传按默认勾。
+ * 带待办（企业版 C-06）：分的是新线索（项目）、项目不在公海时，原负责人没做完的待办、计划一律跟着转给接手人（P-转-53，不看勾）；项目在公海里（出公海）才按弹窗的勾，没传按默认勾。
  * 市场首次分给销售（X-18）不看这个勾：待办、计划还归原负责人（P-转-10，见 分项目给）
  */
 export async function 分配线索(input: { leadId?: string; projectId?: string; toUserId: string; line?: 线 | null; kind?: 线索种类; 原负责人?: string | null; 带待办?: boolean }): Promise<结果 | { ok: false; error: string; 已被分配: true }> {
@@ -244,7 +244,7 @@ const 项目不在 = "这条新线索已经不在了（或者你看不到它）�
  * 分配线索阶段的项目（企业版「新线索」）：转了商机、线索流失的不用再分；配额同老线索（默认不限额），手动分另外还要过持有上限（超上限）；
  * 自动分配不看持有上限（11-01 清单 A10 / A11：不限额）。
  * 换负责人 = 转让：下一步跟着项目走（11-03 A2-3，超时回收从接手那天重新算），在公海里的出公海、待分配的清掉待分配，记一行转让痕。
- * 带待办（C-06）：手动分才有，原负责人的待办按 lib/project/carry-tasks.ts 带过去或关掉；自动分配不传、不碰。
+ * 带待办（C-06）：手动分才有；项目不在公海一律搬，在公海里出公海才按勾（带过去或关掉，见 lib/project/carry-tasks.ts）；自动分配不传、不碰。
  * 市场首次分给销售（X-18，手动、自动都一样）：服务端不信传来的勾，待办、计划不搬、不关，还归原负责人（P-转-10）；
  * 回 留下 = 这一下走了这条路，分配通知据此告诉接手人客户上还有多少原负责人的活
  */
@@ -354,7 +354,7 @@ async function 分项目给(
     if (p.pooledAt) await 进出公海重算(tx, [p.customerId]);
     // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数；
     // 原负责人是市场成员的（不看客户归谁，兼任销售按销售算）也不搬不关（P-转-10），同 改项目 转让
-    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : input.带待办;
+    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : p.pooledAt || input.带待办 === undefined ? input.带待办 : true; // 没传（自动分配等）不碰；手动分且不在公海：不看勾一律搬（P-转-53）
     await 将回收提醒跟着换人(tx, p, 原, input.toUserId);
     const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
@@ -456,7 +456,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -466,7 +466,7 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     if (!看.ok) return null;
     const 线 = 看.线 ?? "内贸";
     const 项目 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
-    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId) };
+    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
   } catch {
     return null;
   }

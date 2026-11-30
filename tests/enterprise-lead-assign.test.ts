@@ -31,7 +31,7 @@ import { 建组织 } from "@/lib/enterprise/org-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 改项目 } from "@/lib/project/db";
-import { 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
 
@@ -711,7 +711,7 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
     expect((await 项目(R)).ownerId).toBe(市场);
   });
 
-  it("手动分带待办（C-06）：勾着改给接手人，不勾关掉；自动分配不碰", async () => {
+  it("手动分带待办（C-06、P-转-53）：项目不在公海一律搬、不看勾；自动分配不碰", async () => {
     // 客户和项目归一位销售（不是市场首次分给销售，那条见下一个用例）：只分项目，客户负责人不动（P-转-03）
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 两边 } });
     const 待办 = (title: string) => prisma.task.create({ data: { title, customerId: 客户, ownerId: 两边, dueOn: "2026-11-20" } });
@@ -732,16 +732,24 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
     const 那个 = await 待办("「Q」回电话");
     const 那计划 = await prisma.followPlan.create({ data: { subject: "「Q」回访", customerId: 客户, ownerId: 两边, plannedAt: new Date("2026-12-01T02:00:00Z") } });
     expect(await 分配线索({ projectId: Q, toUserId: 内贸, 带待办: false })).toEqual({ ok: true });
-    expect(await 看(那个.id)).toMatchObject({ ownerId: 两边, done: true, title: expect.stringMatching(/^「Q」回电话（项目转给了别人/) });
-    const 关后计划 = await prisma.followPlan.findUniqueOrThrow({ where: { id: 那计划.id } });
-    expect(关后计划).toMatchObject({ ownerId: 两边, done: true, subject: `「Q」回访${转让关待办尾}` });
-    expect(关后计划.doneAt).toEqual((await 看(那个.id)).doneAt);
-    expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: Q, kind: "transfer" } })).reason).toBe("分配方式：指定分配；原负责人没做完的待办、跟进计划没带，关掉 2 条");
+    // 项目不在公海：传了不勾也一律搬（P-转-53）
+    expect(await 看(那个.id)).toMatchObject({ ownerId: 内贸, done: false, title: "「Q」回电话" });
+    expect(await prisma.followPlan.findUniqueOrThrow({ where: { id: 那计划.id } })).toMatchObject({ ownerId: 内贸, done: false, subject: "「Q」回访" });
+    expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: Q, kind: "transfer" } })).reason).toBe("分配方式：指定分配；原负责人没做完的待办、跟进计划带过来 2 条");
 
     const R = await 建项目("R", { ownerId: 两边 });
     const 自动的 = await 待办("「R」回电话");
     expect(await 自动分配线索(R, { 项目: true })).toMatchObject({ ok: true });
     expect(await 看(自动的.id)).toMatchObject({ ownerId: 两边, done: false });
+  });
+
+  it("项目在公海里分出去（出公海）仍按勾：不勾，进公海时关掉的那条照旧关着", async () => {
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 两边 } });
+    const P = await 建项目("S", { ownerId: 两边, pooledAt: new Date() });
+    const 关着 = await prisma.task.create({ data: { title: `「S」回电话${进公海关待办尾}`, customerId: 客户, ownerId: 两边, dueOn: "2026-11-20", done: true, doneAt: new Date() } });
+    当(销售经理);
+    expect(await 分配线索({ projectId: P, toUserId: 内贸, 带待办: false })).toEqual({ ok: true });
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: 关着.id } })).toMatchObject({ ownerId: 两边, done: true });
   });
 
   it("客户归市场、首次分给销售：客户整体交过去，名下别的项目跟着客户走，客户上的待办还归原负责人（第五节问题 1 + P-转-07 + P-转-10）", async () => {
@@ -1192,8 +1200,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     const 内 = await 建项目("内", { bizLine: "内贸" });
     const 外 = await 建项目("外", { bizLine: "外贸" });
     const 暂 = await 建项目("暂", { bizLine: "暂不分配" });
-    expect(await 项目分配线(内)).toEqual({ 线: "内贸", 可选: [内贸], 市场转客户: true, 原是市场成员: true });
-    expect(await 项目分配线(外)).toEqual({ 线: "外贸", 可选: [外贸], 市场转客户: true, 原是市场成员: true });
+    expect(await 项目分配线(内)).toEqual({ 线: "内贸", 可选: [内贸], 市场转客户: true, 原是市场成员: true, 在公海: false });
+    expect(await 项目分配线(外)).toEqual({ 线: "外贸", 可选: [外贸], 市场转客户: true, 原是市场成员: true, 在公海: false });
     const 暂的 = await 项目分配线(暂);
     expect(暂的?.线).toBe("暂不分配");
     expect([...(暂的?.可选 ?? [])].sort()).toEqual([内贸, 外贸].sort());

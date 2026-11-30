@@ -402,7 +402,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await expect.poll(async () => (await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(true);
 });
 
-test("A4 销售路径：弹窗还有带待办的勾", async ({ page }) => {
+test("A4 销售路径：项目不在公海，弹窗没有带待办的勾（一律搬，P-转-53）", async ({ page }) => {
   const 名 = `销售线索${后缀}`;
   const 客户 = await 造客户(`销售客户${后缀}`, 丁.id);
   await 造项目(名, 客户, 丁.id);
@@ -415,7 +415,7 @@ test("A4 销售路径：弹窗还有带待办的勾", async ({ page }) => {
   }
   await 按钮.click();
   const 弹窗 = page.getByRole("dialog", { name: `分配「${名}」` });
-  await expect(弹窗.getByText("原负责人没做完的待办、跟进计划一起转给新负责人")).toBeVisible();
+  await expect(弹窗.getByText("原负责人没做完的待办、跟进计划一起转给新负责人")).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
 
