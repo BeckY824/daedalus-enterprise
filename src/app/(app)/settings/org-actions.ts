@@ -387,7 +387,7 @@ function 日期问题(日: unknown, 现在: Date): { t: Date } | { error: string
 }
 
 /**
- * 设置 → 组织规则 →「历史数据起算日期」（E-572）：填一个北京日期 = 那天北京 00:00 起算（存成 ISO 时刻，读取处 reply-overdue.ts 历史起算时刻）；
+ * 设置 → 组织规则 →「历史数据起算日期」（E-572）：填一个北京日期 = 那天起算（存成那天北京 00:00 的 ISO 时刻，读取处 reply-overdue.ts 历史起算时刻；界面和确认框说的是「当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00」，夜里和休息日扫描本来就不执行）；
  * 空 = 不启用。只许今天以后的日期；清空随时可以。只有能管设置的系统管理员能改（同 设规则），每次改留操作记录（改前、改后）
  */
 export async function 设历史起算日期(日期: string | null): Promise<结果> {
@@ -418,7 +418,7 @@ export async function 设历史起算日期(日期: string | null): Promise<结�
   }
 }
 
-/** 保存前看一眼：按当前数据，这个日期起算会有多少条历史线索进计时。数 = null：候选太多或算得慢，不给数（界面写「保存后可在…查看」） */
+/** 保存前看一眼：按当前数据，这个日期起算会有多少条历史线索进计时。数 = null：候选太多或算得慢，不给数（确认框写「条数这会儿算不出来；起算当天会按上面的规则开始计时」） */
 export async function 预估历史起算(日期: string): Promise<{ ok: true; 数: number | null } | { ok: false; error: string }> {
   const who = await 能改的人();
   if (!who) return 不能改;

@@ -25,7 +25,7 @@ import {
   超时转扫一遍, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
   收回话, 超时转理由, 超时通知种类, 超时转重新起算, 我超时未跟进的, 自留超时话,
   分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链, type 换人痕,
-  超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话,
+  超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话, 历史进计时预估,
 } from "@/lib/enterprise/reply-overdue";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
@@ -1405,6 +1405,44 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 停: 1, 提醒: 0 });
     for (const t of ["2026-11-21 11:00", "2026-11-25 11:00"]) expect(await 超时转扫一遍(京(t))).toMatchObject({ 提醒: 0, 转出: 0 });
     expect((await 项目(r.id)).ownerId).toBe(甲.id);
+  });
+
+  it("[E-572 清空起算日] 历史起算已到、链在走：清空后下一遍扫就把在走的历史链停下，提过醒没转的也不再转，已转走的不收回", async () => {
+    await 设生效(京("2026-11-21 09:30"));
+    await setSetting(历史起算key, 京("2026-12-01 00:00").toISOString());
+    invalidateSettingsCache();
+    const 一 = await 建线索(甲, { createdAt: 京("2026-10-01 00:00") });
+    const 二 = await 建线索(乙, { createdAt: 京("2026-10-01 00:00") });
+    expect(await 超时转扫一遍(京("2026-12-01 09:00"))).toMatchObject({ 提醒: 2, 转出: 0 });
+    expect(await 链(一.id)).toMatchObject({ stoppedAt: null });
+    await setSetting(历史起算key, null);
+    invalidateSettingsCache();
+    expect(await 超时转扫一遍(京("2026-12-01 09:10"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    for (const x of [一, 二]) expect((await 链(x.id))?.stoppedAt).toEqual(京("2026-12-01 09:10"));
+    expect(await 超时转扫一遍(京("2026-12-01 09:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect((await 项目(一.id)).ownerId).toBe(甲.id);
+    expect((await 项目(二.id)).ownerId).toBe(乙.id);
+  });
+
+  it("[E-572 预估] 设置页预估数 = 拨到起算日 08:00 跑一遍扫描真起的历史链数（跟过的不数）；候选超上限 / 超时限返回 null", async () => {
+    await 设生效(京("2026-11-21 09:30"));
+    await 分来(甲, 京("2026-11-10 10:00"));
+    await 建线索(乙, { createdAt: 京("2026-10-01 00:00") });
+    await 建线索(丙, { createdAt: 京("2026-11-01 00:00"), replyEndAt: 京("2026-11-02 15:00") });
+    const 跟过 = await 分来(甲, 京("2026-11-10 10:00"));
+    await 记(跟过.customerId, 甲.id, "电话里报了价，客户说月底定", 京("2026-11-12 15:41"));
+    const 估 = await 历史进计时预估(京("2026-12-01 00:00"), 京("2026-11-30 12:00"));
+    expect(估).toBe(3);
+    // 小上限：候选 4 条超过 3 条 = null；时限 -1 毫秒 = 第一批就超时 = null
+    expect(await 历史进计时预估(京("2026-12-01 00:00"), 京("2026-11-30 12:00"), { 条: 3 })).toBeNull();
+    expect(await 历史进计时预估(京("2026-12-01 00:00"), 京("2026-11-30 12:00"), { 毫秒: -1 })).toBeNull();
+    expect(await 历史进计时预估(京("2026-12-01 00:00"), 京("2026-11-30 12:00"), { 条: 4 })).toBe(3);
+    await setSetting(历史起算key, 京("2026-12-01 00:00").toISOString());
+    invalidateSettingsCache();
+    await 超时转扫一遍(京("2026-12-01 08:00"));
+    await 超时转扫一遍(京("2026-12-01 09:00"));
+    const 在走 = await prisma.entReplyOverdue.count({ where: { stoppedAt: null } });
+    expect(在走).toBe(估);
   });
 
   it("[32G 两步走第二步] 历史基准：不早于生效时刻、比历史起算晚建的按建的那一刻", () => {

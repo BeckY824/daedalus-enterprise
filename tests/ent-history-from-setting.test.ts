@@ -92,6 +92,14 @@ describe("设历史起算日期", () => {
     expect(await 日志们()).toEqual([]);
   });
 
+  it("勾了「不管设置」的总管理被拒：存、预估都不行，一行不写", async () => {
+    await prisma.entMember.update({ where: { userId: 老板 }, data: { noSettings: true } });
+    expect(await 设历史起算日期(天后(10))).toMatchObject({ ok: false, error: "只有总管理能改组织架构" });
+    expect(await 预估历史起算(天后(10))).toMatchObject({ ok: false });
+    expect(await prisma.setting.count({ where: { key: 历史起算key } })).toBe(0);
+    expect(await 日志们()).toEqual([]);
+  });
+
   it("改前值是旧数据里写坏的串：当不启用，照常能存", async () => {
     await setSetting(历史起算key, "不是时刻");
     const 日 = 天后(3);

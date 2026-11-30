@@ -664,7 +664,7 @@ async function 历史候选(早于: Date): Promise<string[]> {
   return 行.map((r) => r.id);
 }
 
-/** 设置页预估：候选最多看这么多条、最多算这么久（毫秒），超了就不给数（页面只写「保存后可查看」） */
+/** 设置页预估：候选最多看这么多条、最多算这么久（毫秒），超了就不给数（确认框写「条数这会儿算不出来」） */
 export const 历史预估最多条 = 20_000;
 export const 历史预估最多毫秒 = 4_000;
 /**
@@ -672,16 +672,17 @@ export const 历史预估最多毫秒 = 4_000;
  * 和真起链同一套判定：同一份候选条件（历史候选SQL）、同一个 算链基（只数 历史的）、扣掉负责人跟过的（负责人本人在这位客户上记过有效沟通）。
  * 候选太多或算得太慢 = null（不给数）。算的是「一遍扫完」的总数，真起链一遍最多 历史一批 条、分几遍起
  */
-export async function 历史进计时预估(起: Date, 现在: Date = new Date()): Promise<number | null> {
+export async function 历史进计时预估(起: Date, 现在: Date = new Date(), 限: { 条?: number; 毫秒?: number } = {}): Promise<number | null> {
+  const 最多条 = 限.条 ?? 历史预估最多条, 最多毫秒 = 限.毫秒 ?? 历史预估最多毫秒;
   const 开始 = Date.now();
   const 生效 = await 超时转生效时刻(现在);
-  const 候选 = await prisma.$queryRawUnsafe<{ id: string }[]>(历史候选SQL(false), 历史基准(起, 生效, new Date(0)).getTime(), 历史预估最多条 + 1);
-  if (候选.length > 历史预估最多条) return null;
+  const 候选 = await prisma.$queryRawUnsafe<{ id: string }[]>(历史候选SQL(false), 历史基准(起, 生效, new Date(0)).getTime(), 最多条 + 1);
+  if (候选.length > 最多条) return null;
   const org = await 读组织于(prisma);
   const 分配早 = 往回看起点(现在, 分配起链往回看天);
   let 数 = 0;
   for (let i = 0; i < 候选.length; i += 历史一批) {
-    if (Date.now() - 开始 > 历史预估最多毫秒) return null;
+    if (Date.now() - 开始 > 最多毫秒) return null;
     const ids = 候选.slice(i, i + 历史一批).map((r) => r.id);
     const 行们: 链行[] = await prisma.project.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" }, select: 链上列 });
     const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));

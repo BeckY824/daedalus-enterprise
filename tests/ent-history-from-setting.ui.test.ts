@@ -19,7 +19,7 @@ beforeAll(async () => {
     const 人=(id,name,bizRole)=>({id,name,deptId:null,bizRole,line:null,managerId:null,dottedManagerId:null});
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[人('a','某某超长名字的业务员'.repeat(3),'sales_mgr')],能改:p.能改,是老板:p.能改,
-      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null,
+      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:!p.规则关,主动放弃:false,无意义沟通拦:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null,
       历史起算:p.历史起算}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -28,7 +28,7 @@ afterAll(async () => { await browser?.close(); });
 const 无日期: 历史 = { 日期: null, 已到: false, 今天: "2026-11-30", 生效于: null };
 const 有日期: 历史 = { 日期: "2026-12-15", 已到: false, 今天: "2026-11-30", 生效于: "2026-11-21 09:30" };
 type 历史 = { 日期: string | null; 已到: boolean; 今天: string; 生效于: string | null };
-type 参 = { 能改: boolean; 历史起算: 历史 };
+type 参 = { 能改: boolean; 历史起算: 历史; 规则关?: boolean };
 const 开 = async (p: 参, width = 1366, 数: number | null = 37) => {
   const page = await browser.newPage({ viewport: { width, height: 860 } });
   page.setDefaultTimeout(5000);
@@ -71,7 +71,9 @@ it("选日期保存：先预估、弹确认写明 08:00 起算 09:00 提醒 09:3
     const 框 = page.getByRole("dialog", { name: "把历史数据起算日期设成 2026-12-20？" });
     await 框.waitFor();
     const 字 = await 框.innerText();
-    expect(字).toContain("到 2026-12-20 08:00 起，负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 转走");
+    expect(字).toContain("2026-12-20 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 转走")
+    expect(字).not.toContain("00:00 起算")
+    expect(字).not.toContain("已过起算日");
     expect(字).toContain("约 37 条线索会进计时");
     expect(字).not.toMatch(/historyFrom|enterprise\./);
     expect(await 调的(page, "预估历史起算")).toEqual([["2026-12-20"]]);
@@ -100,27 +102,45 @@ it("条数算不出来（数 = null）：不写数字，写起算当天按规则
 it("已设日期：显示日期和生效时刻（北京时间）；改成不启用先确认再存 null", async () => {
   const { page, errors } = await 开({ 能改: true, 历史起算: 有日期 });
   try {
-    expect(await page.getByTestId("org-history-from-value").innerText()).toContain("2026-12-15 00:00 起算");
+    expect(await page.getByTestId("org-history-from-value").innerText()).toContain("2026-12-15 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00）");
     expect(await page.getByTestId("org-history-since").innerText()).toContain("2026-11-21 09:30");
     expect(await page.getByTestId("org-history-from-input").inputValue()).toBe("2026-12-15");
     await page.getByTestId("org-history-from-clear").click();
     const 框 = page.getByRole("dialog", { name: "把历史数据起算改成不启用？" });
     await 框.waitFor();
+    expect(await 框.innerText()).toContain("正在计时、还没转走的历史线索会停下、不再转；已经转走的不收回");
     await 框.getByRole("button", { name: "确认不启用" }).click();
     await expect.poll(() => 调的(page, "设历史起算日期")).toEqual([[null]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
+it("已到起算日：保存确认框多一行「已过起算日…」，没到的没有；规则关着这一行写明不计时", async () => {
+  const { page } = await 开({ 能改: true, 历史起算: { ...有日期, 已到: true }, 规则关: true });
+  try {
+    expect(await page.getByTestId("org-history-from").innerText()).toContain("规则关着：到日期也不计时；之后打开规则，历史线索从打开那一刻起计时");
+    await page.getByTestId("org-history-from-input").fill("2026-12-20");
+    await page.getByTestId("org-history-from-save").click();
+    const 框 = page.getByRole("dialog", { name: "把历史数据起算日期设成 2026-12-20？" });
+    await 框.waitFor();
+    expect(await 框.innerText()).toContain("改成新日期后，正在计时的历史线索先停下，到新日期 08:00 重新计时");
+  } finally { await page.close(); }
+});
+
+it("规则开着时没有「规则关着」那句", async () => {
+  const { page } = await 开({ 能改: true, 历史起算: 有日期 });
+  try { expect(await page.getByTestId("org-history-from").innerText()).not.toContain("规则关着"); } finally { await page.close(); }
+});
+
 it("只读（不能改的人）：只显示值和生效时刻，没有日期框和按钮", async () => {
   for (const 历史 of [无日期, 有日期]) {
     const { page, errors } = await 开({ 能改: false, 历史起算: 历史 });
     try {
-      expect(await page.getByTestId("org-history-from-value").innerText()).toBe(历史.日期 ? "2026-12-15 00:00 起算" : "不启用");
+      expect(await page.getByTestId("org-history-from-value").innerText()).toBe(历史.日期 ? "2026-12-15 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00）" : "不启用");
       expect(await page.getByTestId("org-history-from-input").count()).toBe(0);
       expect(await page.getByTestId("org-history-from-save").count()).toBe(0);
       expect(await page.getByTestId("org-history-from-clear").count()).toBe(0);
-      expect(await page.getByTestId("org-history-from").innerText()).toContain("只有系统管理员能改");
+      expect(await page.getByTestId("org-history-from").innerText()).not.toContain("只有系统管理员能改");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
