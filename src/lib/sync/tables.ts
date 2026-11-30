@@ -106,6 +106,8 @@ export const 不同步表 = [
   "EntFollowUpDup",
   // 同上：不算有效沟通的标记（2026-12-01，migrations/194）
   "EntFollowUpInvalid",
+  // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/195）
+  "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
   "EntReplyOverdue",
   // 企业版判无效待补（2026-11-20，migrations/155）：同上

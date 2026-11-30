@@ -24,7 +24,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export async function 线索建项目(
-  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid">,
+  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending">,
   a: {
     线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */

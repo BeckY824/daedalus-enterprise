@@ -48,7 +48,7 @@ import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-sta
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
 import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
-import { 重算无效标记, 未计入原因们, 只算有效, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
+import { 重算无效标记, 记无效标记, 记重复标记, 未计入原因们, 只算有效, 只算无效, 沟通没删, 成员表有效沟通 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
@@ -303,7 +303,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
     expect([有效, 无效]).toEqual([1, 2]);
     // 页面真的是这样数的（SettingsBody 是服务端页面，单测里不渲染：钉住源码里用的就是这两组条件、并把无效数带给成员表）
     const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsBody.tsx"), "utf8");
-    expect(源).toContain("followUps: { where: { ...沟通没删, ...只算有效 } }");
+    expect(源).toContain("followUps: { where: 成员表有效沟通 }");
     expect(源).toContain("where: { ...沟通没删, ...只算无效 }");
     expect(源).toContain("无效跟进数: 无效数们.get(u.id) ?? 0");
   });
@@ -347,5 +347,87 @@ describe("二期启用时刻、无效标记与统计分列", () => {
     // 二期未启用（没有启用时刻）：不带敷衍词，客户端不提示新三条
     await prisma.setting.delete({ where: { key: 二期起键 } });
     expect(await 读沟通判定须知()).not.toHaveProperty("敷衍词");
+  });
+});
+
+describe("E-562 待定的 4 个入口带出的沟通：事后不会被标「未计入」（迁移 195）", () => {
+  const 好沟通 = () => ({ type: "PHONE", method: null, initiator: null, content: "客户确认下周来厂验货", occurredAt: new Date(), nextStepAt: null, nextStepText: null });
+  const 新客户 = async (名: string) => (await prisma.customer.create({ data: { name: 名, phone: "", salesOwnerId: 乙 } })).id;
+  const 联系人 = { name: "联系人", position: null, phone: null, email: null, wechat: null };
+
+  /** 四个入口各建一条沟通，回 [入口名, 沟通 id] */
+  async function 四条() {
+    const { 向导接着建, 只建客户接着建 } = await import("@/lib/project/wizard");
+    const { 线索建项目 } = await import("@/lib/project/from-lead");
+    const { 查重领取记沟通 } = await import("@/lib/enterprise/dedupe-claim");
+    const 出: [string, string][] = [];
+    const 一 = await 新客户("向导客户");
+    const 向导出: { followUpId?: string } = {};
+    await prisma.$transaction((tx) => 向导接着建({ id: 乙 }, { 联系人, 项目: { name: "向导项目", ownerId: 乙, amount: 0, currency: "CNY", remark: null }, 跟进: 好沟通() } as never, 向导出, 记重复标记)(tx, 一));
+    出.push(["建档向导", 向导出.followUpId!]);
+    const 二 = await 新客户("只建客户");
+    const 只建出: { followUpId?: string } = {};
+    await prisma.$transaction((tx) => 只建客户接着建({ id: 乙 }, { 联系人, 跟进: 好沟通() } as never, 只建出, undefined, 记重复标记)(tx, 二));
+    出.push(["只建客户", 只建出.followUpId!]);
+    const 三 = await 新客户("线索客户");
+    await prisma.$transaction(async (tx) => { await 线索建项目(tx, { 线索名: "线索项目", leadId: "lead-x", customerId: 三, ownerId: 乙, creatorId: 乙, 跟进: 好沟通(), 分配方式: null }); });
+    出.push(["线索转项目", (await prisma.followUp.findFirstOrThrow({ where: { customerId: 三 }, select: { id: true } })).id]);
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 }, select: { id: true } })).id;
+    const 四 = await prisma.$transaction((tx) => 查重领取记沟通(tx, 乙, 项目, 好沟通() as never, new Date(), false));
+    出.push(["查重领取", 四]);
+    return 出;
+  }
+
+  it("4 个入口各建一条沟通 → 改成敷衍内容 → 重算 / 记无效标记 / 改内容 → EntFollowUpInvalid 仍为 0 行；待定行各一条", async () => {
+    const 们 = await 四条();
+    const ids = 们.map(([, id]) => id);
+    expect(await prisma.entFollowUpP2Pending.count({ where: { followUpId: { in: ids } } })).toBe(4);
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    // 改成敷衍内容（直接改库，模拟后来被改）
+    await prisma.followUp.updateMany({ where: { id: { in: ids } }, data: { content: "哈哈哈哈哈哈" } });
+    // 路 1：重算（后台改词表触发的同一个函数）
+    await 重算无效标记(prisma);
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    // 路 2：记无效标记 / 不带「只记重复」的记重复标记（改内容那条路）
+    for (const id of ids) { await 记无效标记(prisma, id); await 记重复标记(prisma, id); }
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    // 路 3：销售在客户页改内容（saveFollowUp）
+    for (const [, id] of 们) {
+      const f = await prisma.followUp.findUniqueOrThrow({ where: { id }, select: { customerId: true, type: true, method: true, initiator: true, contactId: true, status: true, occurredAt: true } });
+      const r = await saveFollowUp({ id, customerId: f.customerId, type: f.type, method: f.method, initiator: f.initiator, contactId: f.contactId, status: f.status, content: "加微信", occurredAt: f.occurredAt.toISOString() } as never);
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    }
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    await 重算无效标记(prisma);
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    // 对照：正常入口记的敷衍沟通照常被标
+    await 记跟进("哈哈哈哈哈哈");
+    expect(await prisma.entFollowUpInvalid.count()).toBe(1);
+    // 以后客户要标这 4 个入口：删待定行再重算一次
+    await prisma.entFollowUpP2Pending.deleteMany();
+    await 重算无效标记(prisma);
+    expect(await prisma.entFollowUpInvalid.count()).toBe(5);
+  }, 60_000);
+
+  it("回填脚本不碰待定行的沟通", async () => {
+    const 们 = await 四条();
+    await prisma.followUp.updateMany({ where: { id: { in: 们.map(([, id]) => id) } }, data: { content: "哈哈哈哈哈哈" } });
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../scripts/ent-meaningless-invalid-backfill.ts"), "utf8");
+    expect(源).toContain('NOT EXISTS (SELECT 1 FROM "EntFollowUpP2Pending"');
+  });
+
+  it("成员表「有效」数：不数任务 / 提醒、同号再次录入的留痕、无效的、回收站的", async () => {
+    const 加 = (data: object) => prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "客户确认下周来厂验货", occurredAt: new Date(), ...data } as never });
+    await 加({});
+    await 加({ type: "TASK", content: "任务" });
+    await 加({ type: "REMIND", content: "提醒" });
+    await 加({ title: "同号再次录入", content: "同号" });
+    await 加({ deletedAt: new Date() });
+    const 无效 = await 加({ content: "哈哈哈哈哈哈" });
+    await prisma.entFollowUpInvalid.create({ data: { followUpId: 无效.id, reason: "凑字" } });
+    const 数 = (await prisma.user.findUniqueOrThrow({ where: { id: 乙 }, select: { _count: { select: { followUps: { where: 成员表有效沟通 } } } } }))._count.followUps;
+    expect(数).toBe(1);
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsBody.tsx"), "utf8");
+    expect(源).toContain("followUps: { where: 成员表有效沟通 }");
   });
 });

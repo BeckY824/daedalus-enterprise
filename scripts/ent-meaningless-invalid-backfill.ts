@@ -6,7 +6,7 @@
  * 保存时标记丢了 / 漏了的补上（服务端保存沟通时本来就会记），不是上线必跑步骤。
  * 判定不手填：同一个函数 tri-state-quota.ts 无效沟通原因of（词表读库里 Setting 占位词键 / 敷衍词键，二期启用时刻读 二期起键；
  * AI 起草的按生成结果判；重复上一条只认已存的 EntFollowUpDup，不翻旧账）。
- * 任务、提醒、同号再次录入的系统留痕不是沟通，不记。只写 EntFollowUpInvalid 这一张表（和现有标记不一致的才写），不动沟通本身。
+ * E-562 待定的 4 个入口带出的沟通（EntFollowUpP2Pending，迁移 195）不扫、不记。任务、提醒、同号再次录入的系统留痕不是沟通，不记。只写 EntFollowUpInvalid 这一张表（和现有标记不一致的才写），不动沟通本身。
  *
  * **只写副本**：正式库写入另走流程（先报客户再写）。用法（代码副本根目录）：
  *   npx tsx scripts/ent-meaningless-invalid-backfill.ts <crm.db> --dry-run            只数：会新记几条、删几条、改几条、按原因分布
@@ -57,7 +57,7 @@ const 现有 = new Map((db.prepare('SELECT "followUpId" AS id, reason FROM "EntF
 const 要写: { id: string; 因: string | null }[] = [];
 const 分布: Record<string, number> = {};
 let 扫 = 0;
-for (const f of db.prepare('SELECT id, type, title, content, "createdAt" AS cat FROM "FollowUp"').all() as { id: string; type: string; title: string; content: string | null; cat: unknown }[]) {
+for (const f of db.prepare('SELECT id, type, title, content, "createdAt" AS cat FROM "FollowUp" WHERE NOT EXISTS (SELECT 1 FROM "EntFollowUpP2Pending" p WHERE p."followUpId" = "FollowUp"."id")').all() as { id: string; type: string; title: string; content: string | null; cat: unknown }[]) {
   const 写入 = 时刻(f.cat);
   if (!写入 || 写入.getTime() < 起.getTime()) continue; // 启用前写入的：不动
   扫++;

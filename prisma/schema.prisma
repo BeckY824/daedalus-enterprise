@@ -723,6 +723,8 @@ model FollowUp {
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 194，统计分列用）。见 EntFollowUpInvalid
   invalid     EntFollowUpInvalid?
+  /// 企业版有效沟通二期：E-562 客户待定的 4 个入口带出的沟通，事后不打「未计入」标（迁移 195）。见 EntFollowUpP2Pending
+  p2Pending   EntFollowUpP2Pending?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2166,6 +2168,17 @@ model EntFollowUpInvalid {
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
   reason     String
+  at         DateTime @default(now())
+}
+
+/// 企业版有效沟通二期 · E-562 口径 2：客户还没定的 4 个入口（建档向导 ×2、线索转项目、查重领取和重复咨询）带出的沟通（迁移 195）。
+/// 有这一行 = 这条沟通永远不记「不算有效沟通」标记（EntFollowUpInvalid）：改内容、后台改词表重算、回填脚本都认它。
+/// 没有这一行 = 照常判；迁移里不许 INSERT。以后客户要标这 4 个入口：删这张表的行再重算一次。沟通删了随沟通级联
+model EntFollowUpP2Pending {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 哪个入口带出的（只给人看，不参与判定）
+  entry      String?
   at         DateTime @default(now())
 }
 

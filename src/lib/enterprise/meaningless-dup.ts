@@ -14,10 +14,10 @@ import { prisma } from "@/lib/prisma";
 import { 读占位词 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
 
-type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "setting">;
+type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "setting">;
 
 /** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */
-export async function 记重复标记(db: 库, followUpId: string, 选: { 只记重复?: boolean } = {}): Promise<boolean> {
+export async function 记重复标记(db: 库, followUpId: string, 选: { 只记重复?: boolean; 入口?: string } = {}): Promise<boolean> {
   const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
   if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
   const 上 = await db.followUp.findFirst({
@@ -32,7 +32,11 @@ export async function 记重复标记(db: 库, followUpId: string, 选: { 只记
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
   // 只记重复 = E-562 客户待定的那 4 个入口（建档向导 ×2、线索转项目、查重领取）：只写拨钟用的重复标记，先不打「未计入」标签、不写 EntFollowUpInvalid
-  if (!选.只记重复) await 记无效标记(db, followUpId);
+  // 同时落「待定」标记（迁移 195）：之后改内容 / 重算 / 回填都认它，不会再给这条沟通打 Invalid（以后客户要标：删这张表的行再重算）
+  if (选.只记重复) {
+    await db.entFollowUpP2Pending.upsert({ where: { followUpId }, create: { followUpId, entry: 选.入口 ?? null }, update: {} });
+    await db.entFollowUpInvalid.deleteMany({ where: { followUpId } });
+  } else await 记无效标记(db, followUpId);
   return 重复;
 }
 
@@ -44,15 +48,17 @@ export async function 记重复标记(db: 库, followUpId: string, 选: { 只记
 export async function 记无效标记(db: 库, followUpId: string, 预读词们?: 判定词表): Promise<无效沟通原因 | null> {
   const f = await db.followUp.findUnique({
     where: { id: followUpId },
-    select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } } },
+    select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, p2Pending: { select: { followUpId: true } } },
   });
   if (!f) return null;
   return 落无效标记(db, f, 预读词们 ?? await 读占位词(db));
 }
 
-type 待判 = { id: string; type: string; title: string; content: string | null; createdAt: Date; source: { followUpId: string } | null; dup: { followUpId: string } | null };
+type 待判 = { id: string; type: string; title: string; content: string | null; createdAt: Date; source: { followUpId: string } | null; dup: { followUpId: string } | null; p2Pending: { followUpId: string } | null };
 function 判一条(f: 待判, 词们: 判定词表): 无效沟通原因 | null {
   if (不算沟通的类型.includes(f.type) || f.title.startsWith("同号再次录入")) return null;
+  // E-562 待定的 4 个入口带出的沟通：永远不打标（有待定行就回 null，改内容 / 重算 / 记无效标记都走这里）
+  if (f.p2Pending) return null;
   // 标记（统计的「无效」、列表的「未计入」）只覆盖二期启用时刻以后写入的沟通（E-562）；没有启用时刻 = 二期未启用，不记
   const 起 = 词们.二期起;
   if (!起 || f.createdAt.getTime() < 起.getTime()) return null;
@@ -82,7 +88,7 @@ export async function 重算无效标记(db: 库, 选: { 每批?: number; dryRun
     const 批 = await db.followUp.findMany({
       where: { createdAt: { gte: 起 } },
       orderBy: { id: "asc" }, take: 每批, ...(游标 ? { skip: 1, cursor: { id: 游标 } } : {}),
-      select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } } },
+      select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, p2Pending: { select: { followUpId: true } } },
     });
     if (!批.length) break;
     游标 = 批[批.length - 1].id;
@@ -118,6 +124,8 @@ export async function 重算无效标记(db: 库, 选: { 每批?: number; dryRun
 export const 沟通没删 = { deletedAt: null } satisfies Prisma.FollowUpWhereInput;
 export const 只算有效 = { invalid: { is: null } } satisfies Prisma.FollowUpWhereInput;
 export const 只算无效 = { invalid: { isNot: null } } satisfies Prisma.FollowUpWhereInput;
+/** 成员表「有效」数的条件：没删、不是任务 / 提醒、不是同号再次录入留痕、没有无效标记 */
+export const 成员表有效沟通 = { ...沟通没删, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕, invalid: { is: null } } satisfies Prisma.FollowUpWhereInput;
 
 /**
  * 一批沟通里哪些是「未计入」的（不算有效沟通，列表上标「未计入」、悬停说各自的原因）：id → 原因。

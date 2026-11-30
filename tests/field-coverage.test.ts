@@ -620,6 +620,9 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowUpInvalid: {
     followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 194）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
   },
+  EntFollowUpP2Pending: {
+    followUpId: "哪条沟通，4 个待定入口带出时系统建（迁移 195）", entry: "哪个入口带出的，系统写", at: "记下的那一刻，系统写",
+  },
   EntFollowUpDup: {
     followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 193）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
   },
