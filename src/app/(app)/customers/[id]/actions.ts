@@ -1015,7 +1015,8 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
         if (写了.count === 0) return null;
       }
       // 企业版记下谁建的（迁移 135）：受限客户详情里只负责项目的人只能改自己建的
-      const savedId = input.id ?? (await tx.contact.create({ data })).id;
+      // 贡献人（P-挂靠-03）：首次录入的账号，只在新建时写，编辑不碰
+      const savedId = input.id ?? (await tx.contact.create({ data: { ...data, createdById: me.id } })).id;
       // 企业版：新建的联系人在主客户上记一行挂靠（客户页的联系人卡片、联系人页都按挂靠表 + 主客户列出来）
       if (!input.id && 企业版()) await tx.contactCustomer.create({ data: { contactId: savedId, customerId: 主客户 } });
       /*
@@ -1064,7 +1065,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
  */
 async function 挂上(
   tx: Prisma.TransactionClient,
-  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date } & ReturnType<typeof 规整>,
+  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date; createdById?: string | null } & ReturnType<typeof 规整>,
   customerId: string,
   isPrimary: boolean,
 ) {
@@ -1072,6 +1073,8 @@ async function 挂上(
     data: {
       id: u.id, name: u.name, position: u.position, phone: u.phone, email: u.email, wechat: u.wechat, remark: u.remark,
       isPrimary, customerId, createdAt: u.createdAt,
+      // 贡献人（P-挂靠-03）：移出时记下的原贡献人带回来，永久保留
+      ...(u.createdById ? { createdById: u.createdById } : {}),
     },
   });
   if (isPrimary) await 只留这一个关键(tx, customerId, u.id);
@@ -1107,6 +1110,7 @@ export async function detachContact(id: string) {
           // 存进库的文字：全称或显名（11-19 口径）
           fromCustomerId: c.customerId, fromCustomerName: 全称或显名(c.customer),
           wasPrimary: c.isPrimary,
+          createdById: c.createdById,
           ownerId: me.id,
           followUpIds: 跟进.length ? JSON.stringify(跟进.map((f) => f.id)) : null,
           createdAt: c.createdAt,

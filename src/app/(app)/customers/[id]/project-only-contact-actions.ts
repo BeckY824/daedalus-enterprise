@@ -128,9 +128,10 @@ export async function 改仅项目联系人Action(contactId: unknown, input: unk
     if (typeof contactId !== "string" || !是对象(input)) return { ok: false, error: "参数不对" };
     const 原 = await 看全部(() => prisma.contact.findFirst({
       where: { id: contactId, deletedAt: null },
-      select: { id: true, customerId: true, createdById: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } },
+      select: { id: true, customerId: true, createdById: true, isPrimary: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } },
     }));
-    if (!原 || 原.createdById !== me.id) return 不是你的;
+    // 主联系人不随贡献人放开编辑（P-挂靠-03，11-28 定）：只改自己建的、且不是主联系人
+    if (!原 || 原.createdById !== me.id || 原.isPrimary) return 不是你的;
     const 挡 = await 客户事项挡(me, 原.customerId);
     if (挡) return { ok: false, error: 挡 };
     const 我的 = await 仅项目可见(me, 原.customerId);
@@ -143,7 +144,7 @@ export async function 改仅项目联系人Action(contactId: unknown, input: unk
     if (!备.ok) return 备;
     const { data, 号 } = 备;
     const 写了 = await 看全部(() => prisma.$transaction(async (tx) => {
-      const r = await tx.contact.updateMany({ where: { id: contactId, createdById: me.id, deletedAt: null, ...版本条件(input.版本) }, data });
+      const r = await tx.contact.updateMany({ where: { id: contactId, createdById: me.id, isPrimary: false, deletedAt: null, ...版本条件(input.版本) }, data });
       if (r.count === 0) return false;
       if (号) await tx.contact.update({ where: { id: contactId }, data: await 存联系人号码(tx, 原.customerId, contactId, 号.行们, 原.phone) });
       return true;
