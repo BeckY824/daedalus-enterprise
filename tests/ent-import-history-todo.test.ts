@@ -12,12 +12,13 @@ import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 补建批次 } from "@/lib/project/system-created";
 
+let 手机序 = 0; // 固定递增，不用随机号
 let 王: { id: string }, 李: { id: string }, 张: { id: string }, 赵: { id: string };
 
 /** 回填前的样子：项目 + 对照表或导入记录里留了痕，importedAt / importTodo 都还空 */
 async function 导入线索(名: string, o: { 创建人?: string; 留痕?: "ref" | "row" | null; 负责人?: string; 补建?: boolean } = {}) {
   const 负责人 = o.负责人 ?? 王.id;
-  const c = await prisma.customer.create({ data: { name: 名, phone: `139${Math.floor(Math.random() * 1e8)}`, salesOwnerId: 负责人 } });
+  const c = await prisma.customer.create({ data: { name: 名, phone: `139${String(++手机序).padStart(8, "0")}`, salesOwnerId: 负责人 } });
   const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: o.创建人 ?? 负责人, ...(o.补建 ? { importBatch: 补建批次 } : {}) } });
   const 留 = o.留痕 === undefined ? "row" : o.留痕;
   if (留) {
@@ -504,6 +505,7 @@ describe("回填二：先日志、后写行、最后写记号", () => {
     错.mockRestore(); 坏.mockRestore();
     expect(await 日志二()).toHaveLength(1);
     const 后来 = await 导入线索("管六后来", { 负责人: 管.id });
+    await prisma.project.update({ where: { id: 后来.id }, data: { importedAt: new Date() } }); // 让重算会标上它、按日志补写不会
     重置回填缓存();
     expect(await 导入标记回填二一次()).toBe(2);
     expect((await 读(后来.id)).importTodo).toBeNull();
@@ -518,7 +520,7 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
   const 建档 = new Date("2026-11-05T03:00:00.000Z");
   /** 负责人自己新建的线索项目 + 建档那一条首条沟通（withProjectCreate），不是导入的 */
   async function 卡着线索(名: string, 负责人: string, 首条内容 = "电话联系了客户，确认了采购时间和预算") {
-    const c = await prisma.customer.create({ data: { name: 名, phone: `138${Math.floor(Math.random() * 1e8)}`, salesOwnerId: 负责人 } });
+    const c = await prisma.customer.create({ data: { name: 名, phone: `138${String(++手机序).padStart(8, "0")}`, salesOwnerId: 负责人 } });
     const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: 负责人, createdAt: 建档 } });
     const f = await prisma.followUp.create({ data: { type: "CALL", title: "电话", content: 首条内容, customerId: c.id, ownerId: 负责人, occurredAt: 建档, createdAt: 建档 } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: "潜客培育", withProjectCreate: true } });

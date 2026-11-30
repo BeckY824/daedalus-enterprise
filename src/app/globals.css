@@ -2452,10 +2452,10 @@ button.ais-hd-b { cursor: pointer; }
 .proj-name-tagged { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .proj-name-tagged .proj-repeat-tag { margin-inline-end: 0; flex-shrink: 0; }
 /* 窄屏：小标缩成单字（title 仍是全称），项目名至少留约 4 个汉字再省略；≥768 不变 */
-.proj-repeat-tag .tag-short { display: none; }
+.proj-name-tagged .proj-repeat-tag .tag-short { display: none; }
 @media (max-width: 767px) {
-  .proj-repeat-tag .tag-long { display: none; }
-  .proj-repeat-tag .tag-short { display: inline; }
+  .proj-name-tagged .proj-repeat-tag .tag-long { display: none; }
+  .proj-name-tagged .proj-repeat-tag .tag-short { display: inline; }
   .proj-name-tagged .fulltext { flex: 1 1 auto; min-width: 56px; }
 }
 /* 看板卡片第二行：标签不缩、项目名照旧省略 */
