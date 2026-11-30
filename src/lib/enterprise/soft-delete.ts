@@ -330,15 +330,20 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
   if (!企业版()) return 数;
   await 看全部(() => 看已删(() => prisma.$transaction(async (tx) => {
     // 沟通上的卡点先脱开（卡点照旧在）；老库脱不开的沟通这次跳过
+    // 分段（每分钟扫描路径同类缺陷）：一次到期的行可上千，整串 in 过 SQLite 参数上限（999）→ 这一遍永远清不掉；每段 200 个
+    const 切 = <T,>(xs: T[]): T[][] => { const 出: T[][] = []; for (let i = 0; i < xs.length; i += 200) 出.push(xs.slice(i, i + 200)); return 出; };
     const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((f) => f.id);
-    const 留 = await 卡点脱离沟通(tx, 到期沟通);
+    const 留 = new Set<string>();
+    for (const 段 of 切(到期沟通)) for (const id of await 卡点脱离沟通(tx, 段)) 留.add(id);
     数.FollowUp = (await tx.followUp.deleteMany({ where: { deletedAt: { lt: 线 }, ...(留.size ? { id: { notIn: [...留] } } : {}) } })).count;
     // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
-    await 摘联系人号(tx, (await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id));
+    for (const 段 of 切((await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id))) await 摘联系人号(tx, 段);
     for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
-    await 线索退回(tx, 客户);
-    if (客户.length) 数.Customer = (await tx.customer.deleteMany({ where: { id: { in: 客户 } } })).count;
+    for (const 段 of 切(客户)) {
+      await 线索退回(tx, 段);
+      数.Customer += (await tx.customer.deleteMany({ where: { id: { in: 段 } } })).count;
+    }
     if (数.FollowUp || 数.Project || 数.Customer) await 清孤儿行(tx);
   })));
   return 数;
