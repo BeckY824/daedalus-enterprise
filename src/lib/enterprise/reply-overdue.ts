@@ -502,6 +502,12 @@ async function 可转of(org: 组织, p: { id: string; ownerId: string; creatorId
   return 分来的of(p);
 }
 
+/** 同 可转of，用已读好的分配记录 / 换人留痕在内存里判（不查库；结果与 可转of 一致） */
+export function 可转内存(org: 组织, p: { id: string; ownerId: string; creatorId: string }, 记录: Pick<换人记录, "痕of" | "分配of">): boolean {
+  if (!市场自留(org, p)) return true;
+  return 是分来的(p, (记录.分配of.get(p.id) ?? []).some((a) => a.toUserId === p.ownerId) || (记录.痕of.get(p.id) ?? []).some((l) => 公海分给他(l, p.ownerId)));
+}
+
 async function 分来的of(p: { id: string; ownerId: string; creatorId: string }): Promise<boolean> {
   if (p.ownerId !== p.creatorId) return true;
   const [分, 公海] = await Promise.all([
@@ -950,6 +956,12 @@ export function 无效沟通话(f: { 记于: Date; 内容: string; 原因: 无�
   return f.原因 === "空" || !引 ? `你 ${时} 记的那条沟通没有文字，不算有效沟通。` : `你 ${时} 记的「${引}」${无效原因话[f.原因]}，不算有效沟通。`;
 }
 
+/** 这一位算「已回复」的起点：按时的从提醒时刻起，取它和计时起点 从 里早的（同 已回复的）；最近无效沟通of、建档首条那句共用 */
+export function 无效沟通起(p: 两格 & { 按分配: boolean }, 从: Date): Date {
+  const 提 = p.按分配 ? null : 回复提醒时刻(p);
+  return 提 && 提.getTime() < 从.getTime() ? 提 : 从;
+}
+
 /**
  * 负责人本人在这一位计时以后、挂在这条项目上记过的最近一条无效沟通（E-259）：超时提醒、收回通知里说清它为什么不算。
  * 从 = 这一位的计时起点；按时的从提醒时刻（指定回复时间前 30 分钟）起就算回复（同 已回复的），取早的。
@@ -958,8 +970,7 @@ export function 无效沟通话(f: { 记于: Date; 内容: string; 原因: 无�
 export async function 最近无效沟通of(
   p: 两格 & { id: string; ownerId: string; 按分配: boolean }, 从: Date,
 ): Promise<{ 记于: Date; 内容: string; 原因: 无效沟通原因 } | null> {
-  const 提 = p.按分配 ? null : 回复提醒时刻(p);
-  const 起 = 提 && 提.getTime() < 从.getTime() ? 提 : 从;
+  const 起 = 无效沟通起(p, 从);
   const [挂的, 词] = await Promise.all([
     prisma.followUpProject.findMany({
       where: {
@@ -986,7 +997,7 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
     if (f) return 无效沟通话(f, 现在);
     // 负责人在这一位计时以后只有建档时带的首条（withProjectCreate）：它不算已跟进，说清，不然人以为记过了
     const 建档首条 = await prisma.followUpProject.findFirst({
-      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: since } } },
+      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: 无效沟通起(p, since) } } },
       select: { followUpId: true },
     });
     return 建档首条 ? "建档时带的首条沟通不算跟进，需再记一条有效沟通。" : "";
@@ -1235,8 +1246,8 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     导入建的of(们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
   ]);
   const 余 = 带基.filter((p) => !回了.has(p.id));
-  // 会不会转（可转of：市场自留只提醒不转、没人可转）：条数少，逐条问
-  const 可转们 = new Set((await Promise.all(余.map(async (p) => ((await 可转of(org, p)) ? p.id : null)))).filter((id): id is string => !!id));
+  // 会不会转（同 可转of：市场自留只提醒不转、没人可转）：用上面已读的分配记录 / 留痕在内存里判，不逐条查库
+  const 可转们 = new Set(余.filter((p) => 可转内存(org, p, 记录)).map((p) => p.id));
   return 余.map((p) => {
     const 行 = p.replyOverdue!;
     // 自建 / 自领第一位按 4 个工作小时（E-570）：和扫描、首页倒计时同一份（算链基；历史起算的链不算）

@@ -14,7 +14,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 已回复的, 待回复客户of } from "@/lib/enterprise/reply-notice";
-import { 超时通知种类, 超时转扫一遍, 超时转生效key, 计时加, 我超时未跟进的 } from "@/lib/enterprise/reply-overdue";
+import { 超时通知种类, 超时转扫一遍, 超时转生效key, 计时加, 我超时未跟进的, 可转内存, 无效沟通起 } from "@/lib/enterprise/reply-overdue";
+import { 读组织于 } from "@/lib/enterprise/org";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 type 人 = { id: string; name: string };
@@ -153,5 +154,43 @@ describe("建档首条：正文说明、已回复的（首页待回复 / 30 分�
     expect((await 已回复的([项目])).size).toBe(0);
     await 记(r.id, 甲.id, 京("2026-11-30 09:40"), false, "回访客户确认了数量和付款方式，约了下周三当面谈");
     expect((await 已回复的([项目])).size).toBe(1);
+  });
+});
+
+describe("可转内存（我超时未跟进的不逐条查库）：结果与原 可转of 一致", () => {
+  it("市场自留 = 不转；分回来（分配记录 / 公海分给他）= 可转；非自留 = 可转", async () => {
+    const 市 = await 造人("mkt-mem", "市场内存");
+    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops", line: "内贸" } });
+    忘掉企业版范围();
+    const t = 京("2026-11-30 10:00");
+    const 自留 = await 自建线索(市, t);
+    const 分回 = await 自建线索(市, t);
+    await prisma.entLeadAssign.create({ data: { projectId: 分回.id, toUserId: 市.id, byUserId: 老板.id, month: "2026-11" } });
+    const 公海 = await 自建线索(市, t);
+    await prisma.projectNodeLog.create({ data: { projectId: 公海.id, userId: 老板.id, kind: "pool-claim", fromOwnerId: null, toOwnerId: 市.id, reason: "x", at: t, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
+    const 销 = await 自建线索(甲, t);
+    const org = await 读组织于(prisma);
+    const 行们 = await prisma.project.findMany({ where: { id: { in: [自留.id, 分回.id, 公海.id, 销.id] } }, select: { id: true, ownerId: true, creatorId: true } });
+    const 分配们 = await prisma.entLeadAssign.findMany({ select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } });
+    const 痕们 = await prisma.projectNodeLog.findMany({ where: { kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true } });
+    const 记录 = { 分配of: new Map<string, typeof 分配们>(), 痕of: new Map<string, typeof 痕们>() } as never as Parameters<typeof 可转内存>[2];
+    for (const a of 分配们) if (a.projectId) (记录.分配of as Map<string, unknown[]>).set(a.projectId, [...((记录.分配of as Map<string, unknown[]>).get(a.projectId) ?? []), a]);
+    for (const l of 痕们) (记录.痕of as Map<string, unknown[]>).set(l.projectId, [...((记录.痕of as Map<string, unknown[]>).get(l.projectId) ?? []), l]);
+    const 结果 = Object.fromEntries(行们.map((p) => [p.id, 可转内存(org, p, 记录)]));
+    expect(结果).toEqual({ [自留.id]: false, [分回.id]: true, [公海.id]: true, [销.id]: true });
+  });
+});
+
+describe("无效沟通起 / 建档首条那句同一个起点", () => {
+  it("按时链：建档首条记在提醒时刻与 since 之间，也加那句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await prisma.project.update({ where: { id: r.id }, data: { replyEndAt: 京("2026-11-30 15:00") } });
+    // 提醒时刻 = 指定回复时间前 30 分钟 = 14:30；首条记 14:40，在提醒时刻之后、since（= 15:00 基准）之前
+    await 记(r.id, 甲.id, 京("2026-11-30 14:40"), true);
+    expect(无效沟通起({ replyStartAt: null, replyEndAt: 京("2026-11-30 15:00"), 按分配: false }, 京("2026-11-30 15:00"))).toEqual(京("2026-11-30 14:30"));
+    expect(无效沟通起({ replyStartAt: null, replyEndAt: 京("2026-11-30 15:00"), 按分配: true }, 京("2026-11-30 15:00"))).toEqual(京("2026-11-30 15:00"));
+    await 超时转扫一遍(京("2026-11-30 16:00"));
+    expect((await 通知们(甲.id)).at(-1)!.body).toContain("建档时带的首条沟通不算跟进，需再记一条有效沟通");
   });
 });
