@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 无效跳过话, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 系统, 超时理由 } from "@/lib/project/timeout";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
@@ -938,5 +938,20 @@ describe("客户级放公海、占位负责人的原负责人（11-03 完成度 
     当(丙);
     expect(await 以谁的身份(丙.id, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(c)).toBe(丙.id);
+  });
+});
+
+describe("无效跳过话：回执列名字，超过 10 个只列前 10 个", () => {
+  it("1 个：这个是无效客户", () => {
+    expect(无效跳过话(["甲"], "分")).toBe("这个是无效客户，没分：甲");
+  });
+  it("3 个：这几个，全列", () => {
+    expect(无效跳过话(["甲", "乙", "丙"], "领")).toBe("这几个是无效客户，没领：甲、乙、丙");
+  });
+  it("12 个：这 12 个，只列前 10 个，后面写等 12 个", () => {
+    const 名 = Array.from({ length: 12 }, (_, i) => `客${i + 1}`);
+    const 话 = 无效跳过话(名, "分");
+    expect(话).toBe(`这 12 个是无效客户，没分：${名.slice(0, 10).join("、")}等 12 个`);
+    expect(话).not.toContain("客11");
   });
 });
