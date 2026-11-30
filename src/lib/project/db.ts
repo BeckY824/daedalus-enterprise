@@ -784,7 +784,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       const 市场手里 = 企业版() && !!org && (await import("@/lib/enterprise/market-transfer")).原负责人在市场手里(org, 原);
       const 带 = 市场手里 ? undefined : true;
       const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带);
-      // 没碰待办（换负责人带待办关着、没传勾）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
+      // 没碰待办（开关关着、原负责人是市场成员）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
       await 记转让(tx, p, me.id, 原, 新.ownerId, "transfer", 待办痕(带, 几条) ?? 手动转让痕);
       await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: 新.ownerId }, new Date());
     }
