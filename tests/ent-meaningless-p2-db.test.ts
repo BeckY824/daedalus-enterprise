@@ -350,7 +350,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   });
 });
 
-describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 195）只留作单独豁免", () => {
+describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 199）只留作单独豁免", () => {
   const 好沟通 = () => ({ type: "PHONE", method: null, initiator: null, content: "客户确认下周来厂验货", occurredAt: new Date(), nextStepAt: null, nextStepText: null });
   const 新客户 = async (名: string) => (await prisma.customer.create({ data: { name: 名, phone: "", salesOwnerId: 乙 } })).id;
   const 联系人 = { name: "联系人", position: null, phone: null, email: null, wechat: null };

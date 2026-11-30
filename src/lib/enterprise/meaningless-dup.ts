@@ -31,7 +31,7 @@ export async function 记重复标记(db: 库, followUpId: string): Promise<bool
   const 重复 = !!上 && 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt);
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
-  // E-564 定 5 个入口都标，待定表（EntFollowUpP2Pending，迁移 195）留作以后单独豁免用：不再写入，判一条仍读它，表里没行 = 没有豁免
+  // E-564 定 5 个入口都标，待定表（EntFollowUpP2Pending，迁移 199）留作以后单独豁免用：不再写入，判一条仍读它，表里没行 = 没有豁免
   await 记无效标记(db, followUpId);
   return 重复;
 }
