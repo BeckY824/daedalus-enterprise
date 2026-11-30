@@ -38,7 +38,7 @@ import { 算三态, 解除后几天收, 计时起算日, 三态扫过键, type �
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 规整占位词, type 判定词表, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, type 留痕行 } from "./tri-state-quota";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 规整占位词, type 判定词表, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
@@ -293,7 +293,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
  */
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
-  const 行们 = await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键] } }, select: { key: true, value: true } });
+  const 行们 = await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键] } }, select: { key: true, value: true } });
   const 读 = (键: string, 默认: readonly string[]): readonly string[] => {
     const 行 = 行们.find((x) => x.key === 键);
     if (!行) return 默认;
@@ -303,8 +303,27 @@ export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting">
       return 默认;
     }
   };
-  // 敷衍词表挂在数组上但不可枚举：比较、序列化都只看占位词本身
-  return Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });
+  // 二期启用时刻：没存就写入「当下往前一分钟」（只建不改；并发时后到的 create 撞主键就读已有的），存坏了按没存算
+  let 起: Date | null = null;
+  const 起行 = 行们.find((x) => x.key === 二期起键);
+  if (起行) {
+    try {
+      const d = new Date(JSON.parse(起行.value));
+      if (!Number.isNaN(d.getTime())) 起 = d;
+    } catch { /* 存坏了：当没存，下面不覆盖，按「全部生效」兜底 */ }
+  } else {
+    const 值 = new Date(Date.now() - 生效时刻余量);
+    try {
+      await db.setting.create({ data: { key: 二期起键, value: JSON.stringify(值.toISOString()) } });
+      起 = 值;
+    } catch {
+      const 已有 = await db.setting.findUnique({ where: { key: 二期起键 }, select: { value: true } });
+      try { const d = 已有 ? new Date(JSON.parse(已有.value)) : null; if (d && !Number.isNaN(d.getTime())) 起 = d; } catch { /* 兜底 */ }
+    }
+  }
+  // 敷衍词表、二期启用时刻挂在数组上但不可枚举：比较、序列化都只看占位词本身
+  const 表 = Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });
+  return Object.defineProperty(表, "二期起", { value: 起, enumerable: false });
 }
 
 /** 后台改敷衍短句词表（P-沟通-16 ②，界面以后做）：规整后存；传空数组 = 不认任何敷衍词 */
@@ -321,14 +340,16 @@ export async function 存敷衍词(词们: readonly string[]): Promise<string[]>
  * 要判时多两句读（占位词、是不是 AI 起草的），真的从无效变有效再加一句写
  */
 export async function 记首次有效(
-  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid">,
+  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp">,
   followUpId: string, 改前内容: string | null | undefined, 新内容: string | null | undefined, 现在: Date = new Date(),
 ): Promise<void> {
   if ((改前内容 ?? "").trim() === (新内容 ?? "").trim()) return;
   if (!有内容的沟通(新内容, { AI生成: true })) return;
   const 词们 = await 读占位词(db);
   const AI生成 = !!(await db.followUpSource.findUnique({ where: { followUpId }, select: { followUpId: true } }));
-  if (有内容的沟通(改前内容, { 占位词: 词们, AI生成 }) || !有内容的沟通(新内容, { 占位词: 词们, AI生成 })) return;
+  // 二期三条只管上线后写入的沟通（词表上挂着启用时刻）：历史沟通改字照一期判，所以带上它的写入时间
+  const 写入 = (await db.followUp.findUnique({ where: { id: followUpId }, select: { createdAt: true } }))?.createdAt;
+  if (有内容的沟通(改前内容, { 占位词: 词们, AI生成, 写入 }) || !有内容的沟通(新内容, { 占位词: 词们, AI生成, 写入 })) return;
   await db.entFollowUpFirstValid.upsert({ where: { followUpId }, create: { followUpId, at: 现在 }, update: {} });
 }
 
@@ -362,7 +383,7 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
   const 词们 = 预读词们 ?? await 读占位词(db);
   type 行 = { cid: string; content: string; src: unknown; at: unknown; cat: unknown; vat: unknown; bp: string | null; dup: unknown };
   const 生效 = (x: 行) => { const 写 = 转时刻(x.cat); return 写 ? 沟通生效时刻(转时刻(x.at), 写) : null; };
-  const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1 });
+  const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入: 转时刻(x.cat) });
   const 列 = `f."customerId" AS cid, f.content AS content, EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src, EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup, f."occurredAt" AS at, f."createdAt" AS cat, (SELECT v."at" FROM "EntFollowUpFirstValid" v WHERE v."followUpId" = f.id) AS vat, (SELECT fp."projectId" FROM "FollowUpProject" fp WHERE fp."followUpId" = f.id AND fp."withProjectCreate" = 1) AS bp`;
   const 条件 = `f."deletedAt" IS NULL AND f.content <> '' AND ${不是同号留痕SQL("f")}`;
   const 先看 = await db.$queryRawUnsafe<(行 & { rn: unknown })[]>(

@@ -617,6 +617,9 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
   },
+  EntFollowUpInvalid: {
+    followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 194）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
+  },
   EntFollowUpDup: {
     followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 193）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
   },

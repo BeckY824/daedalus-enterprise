@@ -11,12 +11,17 @@ import { 规则开着 } from "./rules";
 import { 读占位词 } from "./tri-state-db";
 import { 判沟通无意义, 无意义不能存话 } from "./tri-state-quota";
 
-export type 沟通判定须知 = { 拦: boolean; 占位词: readonly string[] };
+/**
+ * 敷衍词 = 后台敷衍短句词表（P-沟通-16 ②），客户端灰字提示用它判「只有敷衍短句」（和服务端同一张词表）。
+ * 注意：③「24 小时内和自己上一条一字不差」只有服务端查得到上一条，客户端不判，保存后由服务端回「短沟通」再醒目提示
+ */
+export type 沟通判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[] };
 
 /** 记沟通的框打开时要的：开关开没开、占位词表（前端那一行提示和服务端同一把尺） */
 export async function 读沟通判定须知(): Promise<沟通判定须知> {
-  const [拦, 占位词] = await Promise.all([规则开着("无意义沟通拦"), 读占位词()]);
-  return { 拦, 占位词 };
+  const [拦, 词表] = await Promise.all([规则开着("无意义沟通拦"), 读占位词()]);
+  // 占位词表本身（JSON 带得过去）+ 敷衍词单独传：数组上挂的属性过不了服务端到客户端那一道
+  return { 拦, 占位词: [...词表], 敷衍词: [...(词表.敷衍 ?? [])] };
 }
 
 /**

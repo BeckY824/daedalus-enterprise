@@ -98,7 +98,8 @@ export type 复盘沟通行 = {
   /** 点这一行去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们）；没给 = /projects/<id>，项目页自己判 */
   项目去?: string;
 };
-export type 复盘沟通 = { 总数: number; 页: number; 行: 复盘沟通行[] };
+/** 总数 = 列表总条数（分页用，含不算有效沟通的）；无效数 = 其中不算有效沟通的（P-沟通-16 统计分列，标题上写「有效 X · 无效 Y」） */
+export type 复盘沟通 = { 总数: number; 页: number; 行: 复盘沟通行[]; 无效数?: number };
 
 /* ───────── 「沟通」页签里的「主题」一档（销售教练角色 PR3b，11-17）：不加第五个页签 ───────── */
 

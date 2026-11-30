@@ -64,7 +64,7 @@ it("空内容不出；写「开店」说不能保存、还差 2 个字；写够�
     await page.locator("#content").fill("开店的事，客户下月开业");
     await expect.poll(() => 行(page).count()).toBe(0);
     await page.locator("#content").fill("跟进跟进");
-    await expect.poll(() => 行(page).innerText()).toBe("只有「跟进」「已联系」这类占位词，不算有效沟通");
+    await expect.poll(() => 行(page).innerText()).toBe("只有「跟进」「已联系」这类占位词。这条不算有效沟通，也不会重置超时计时"); // 二期：不拦的换成醒目 Alert，带原话
     await page.locator("#content").fill("开店");
     await 选(page, "沟通方式", "跟进任务");
     await expect.poll(() => 行(page).count()).toBe(0);
@@ -76,7 +76,7 @@ it("开关关着：只说不算有效沟通，不说不能保存", async () => {
   const { page } = await open({ 判定: { 拦: false, 占位词: [] } });
   try {
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("不足 4 个字，还差 2 个字，不算有效沟通");
+    await expect.poll(() => 行(page).innerText()).toBe("不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时");
   } finally { await page.close(); }
 });
 
@@ -138,7 +138,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
-  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "不足 4 个字，还差 2 个字，不算有效沟通"], [{ 拦: true, 占位词: [] }, "这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字"]] as const) {
+  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时"], [{ 拦: true, 占位词: [] }, "这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字"]] as const) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {

@@ -46,7 +46,9 @@ export type Row = {
   不管设置?: boolean;
   /** 企业版、在职的总管理才有（P-判定-06）：on = 是系统管理员；有线 = 设了业务线（没设线的总管理就是系统管理员，开关关不掉） */
   系统管理员?: { on: boolean; 有线: boolean };
+  /** 有效沟通条数（P-沟通-16：默认只算有效）；无效的单列在 无效跟进数（没传 = 非企业版，不分列） */
   followCount: number;
+  无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
 };
@@ -440,7 +442,13 @@ export default function MembersTab({
           },
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
-    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
+    {
+      title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 58, responsive: ["xl"],
+      // 企业版：「有效/无效」分开写（销售管理一眼看到某人有多少条没算数）；列窄（成员表 1200 宽卡着合计），悬停写全话「有效 X 条、无效 Y 条」；别的版本只一个数
+      render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
+        ? n
+        : <span className="clamp-1" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
+    },
     {
       title: "状态",
       dataIndex: "active",

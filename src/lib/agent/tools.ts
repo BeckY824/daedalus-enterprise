@@ -26,6 +26,7 @@ import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
+import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
@@ -566,7 +567,9 @@ export const TOOLS: Tool[] = [
         原来拿只取了 50 / 30 条的列表去数：这个月 80 笔记录，AI 说 50 笔（2026-10-01 排查 C4）。
         「我签的单」按签约那一刻是谁的单算（ContractOwner，排查 B2）；老签约没有那一行，按客户现在的负责人。
       */
-      const 我的跟进 = { ownerId: ctx.userId, occurredAt: 时间范围 };
+      // 沟通条数默认只算有效沟通（P-沟通-16）；不算有效沟通的单报一个数（无效跟进笔数）
+      const 我的跟进 = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效 };
+      const 我的无效跟进 = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效 };
       const 我的签约 = {
         signedAt: 时间范围,
         OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }],
@@ -583,12 +586,13 @@ export const TOOLS: Tool[] = [
       });
       const ids = [...new Set([...created.map(x => x.entityId), ...imported.map(x => x.customerId), ...convertedIds].filter((id): id is string => typeof id === "string"))];
       const 我新建的 = { id: { in: ids }, createdAt: 时间范围 };
-      const [跟进笔数, 跟过的, 全部签约, 新建数] = await Promise.all([
+      const [跟进笔数, 跟过的, 全部签约, 新建数, 无效笔数] = await Promise.all([
         prisma.followUp.count({ where: 我的跟进 }),
         prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
         // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
         prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } }),
         prisma.customer.count({ where: 我新建的 }),
+        prisma.followUp.count({ where: 我的无效跟进 }),
       ]);
       const [跟进, 签约, 新建, 完成的计划] = await Promise.all([
         prisma.followUp.findMany({
@@ -631,7 +635,7 @@ export const TOOLS: Tool[] = [
       const 签约数 = 全部签约.length;
       return {
         summary:
-          `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔记录` +
+          `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
           `${签约数 ? `，签了 ${签约数} 单共 ${金额}` : "，没有签约"}` +
           `，可核实本人建档 ${新建数} 位`,
         data: {
@@ -641,6 +645,7 @@ export const TOOLS: Tool[] = [
           ...(完成时间未知 ? { 完成时间未知的旧计划: 完成时间未知, 计划说明: "旧已完成计划没有可靠完成时间，未计入本期完成数" } : {}),
           跟了几位: 跟过的.length,
           跟进笔数,
+          ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
           ...(跟进笔数 > 跟进.length || 签约数 > 签约.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
@@ -1196,15 +1201,20 @@ export const TOOLS: Tool[] = [
         groupBy: (a: unknown) => Promise<Record<string, unknown>[]>;
       }>)[表定义.模型];
 
-      const 总数 = await 表.count({ where });
+      // 沟通条数默认只算有效沟通（P-沟通-16）：问「跟进记录有多少 / 按谁分组数」时数有效的，不算有效沟通的另说一个数；列出来看的明细不筛
+      const 数有效 = 规格.表 === "跟进记录" && (规格.只计数 || !!规格.分组);
+      const 数的where = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 总数 = await 表.count({ where: 数的where });
+      const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。
         不加条件数联系人时说一声，不然 AI 报 18、页面写 20，人以为丢了两个（2026-10-01 排查 C4）。
         带了条件就不说：未归属那张表没按同样的条件筛过，硬加进去反而是错的。
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
-      const 补一句 = 未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "";
-      const 额外可见 = 未归属 ? { 未归属联系人: 未归属 } : {};
+      const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
+        + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
+      const 额外可见 = { ...(未归属 ? { 未归属联系人: 未归属 } : {}), ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}) };
 
       /*
         跟进状态、决策状态按设置里改过的显示名说（排查 C7）：存的还是「已试听」，
@@ -1217,7 +1227,7 @@ export const TOOLS: Tool[] = [
 
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
-        const g = await 表.groupBy({ by: [列.列], where, _count: { _all: true } });
+        const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
         const 叫 = await 名字表(g, [列]);
         const 行 = g
           .map((r) => ({ [列.名]: 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)", 条数: (r._count as { _all: number })._all }))

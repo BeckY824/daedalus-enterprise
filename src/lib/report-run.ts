@@ -6,6 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "./prisma";
 import { 签约归属人 } from "./contract-owner";
+import { 只算有效 } from "./enterprise/meaningless-dup";
 import { 带币种, 签约币种, 签约金额 } from "./money-db";
 import { dayjs } from "./utils";
 import { FOLLOW_TYPE_MAP } from "./constants";
@@ -109,7 +110,8 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
   }
 
   const followUps = await prisma.followUp.findMany({
-    where: { ...dateWhere("occurredAt", spec), ...(customerWhere ? { customer: { is: customerWhere } } : {}) },
+    // 沟通条数默认只算有效沟通（P-沟通-16；无效的另有统计，不进报告里的条数）
+    where: { ...dateWhere("occurredAt", spec), ...只算有效, ...(customerWhere ? { customer: { is: customerWhere } } : {}) },
     select: { occurredAt: true, type: true, owner: { select: { id: true, name: true } } },
   });
   return sumRows(

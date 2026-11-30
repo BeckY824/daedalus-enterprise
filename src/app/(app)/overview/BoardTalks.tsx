@@ -107,7 +107,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
     <div className={`btodo-wrap rtalk-wrap${缺 ? " rtalk-has-side" : ""}`}>
       <section className={`btodo-list${换着 ? " is-pending" : ""}`} aria-label="沟通记录列表" aria-busy={换着}>
         <div className="btodo-head">
-          <b className="section-title">项目沟通<span className="card-count">（{数.总数.toLocaleString("zh-CN")}）</span></b>
+          <b className="section-title">项目沟通<span className="card-count">（{数.无效数 ? `有效 ${(数.总数 - 数.无效数).toLocaleString("zh-CN")} · 无效 ${数.无效数.toLocaleString("zh-CN")}` : 数.总数.toLocaleString("zh-CN")}）</span></b>
           <div className="btodo-head-r">{方式下拉}</div>
         </div>
         {数.行.length === 0 ? (

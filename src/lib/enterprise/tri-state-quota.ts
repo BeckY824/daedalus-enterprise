@@ -94,7 +94,17 @@ export function 占位式沟通(内容: string, 词们: readonly string[] = 默�
  * 判定词表：占位词表本身，数组上可挂一份敷衍短句词表（P-沟通-16 ②，读占位词 读出来时一起挂上，
  * 这样所有已经把占位词表递进来的地方（拨钟、额度、超时提醒、提示）不用改签名就一起认后台改的敷衍词）
  */
-export type 判定词表 = readonly string[] & { 敷衍?: readonly string[] };
+export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null };
+/**
+ * 二期启用时刻（P-沟通-16，总控 11-30 定）：新三条（凑字 / 敷衍短句 / 重复上一条）只对 createdAt ≥ 这个时刻的沟通生效，
+ * 历史沟通照一期口径判（否则按内容判的 ①② 会回溯，让老客户的钟前移）。存在 Setting 这个键（值 = ISO 时刻字符串），
+ * 读占位词 第一次读到没有时写入当下（再往前留一分钟，让上线后第一条保存的沟通自己算在内）；测试里直接写这个键注入。
+ * 词表上没挂启用时刻、或调用方没传 写入（正在填的新内容）= 生效
+ */
+export const 二期起键 = "entMeaninglessP2StartAt";
+/** 把后台敷衍词挂到占位词数组上（客户端拿到的是两个分开的数组，判定用同一个函数） */
+export const 带敷衍词 = (占位词: readonly string[] | undefined, 敷衍词: readonly string[] | undefined): 判定词表 =>
+  Object.defineProperty([...(占位词 ?? [])], "敷衍", { value: 敷衍词 ?? 默认敷衍词, enumerable: false });
 /** 默认敷衍短句词表（我方定，后台可改；整条只由这些拼成才算，夹在正常内容里不算） */
 export const 默认敷衍词: readonly string[] = ["好的", "好", "好吧", "好滴", "行", "可以", "嗯", "嗯嗯", "哦", "噢", "收到", "知道了", "了解", "了解了", "明白", "明白了", "谢谢", "多谢", "没问题", "ok", "okay", "thanks", "thankyou", "got it", "noted"];
 /** Setting 里敷衍短句词表的键：值是字符串数组 */
@@ -103,7 +113,14 @@ export const 敷衍词键 = "entTriFillerPhrases";
 export const 醒目无效话 = "这条不算有效沟通，也不会重置超时计时";
 
 /** 一条沟通的判定选项。重复上一条（③）要看同作者同客户的上一条，纯内容判不了，由调用方查好传进来（或读已存的标记） */
-export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean };
+export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null };
+/** 二期三条对这条沟通生效吗：已存的沟通传它的写入时间（createdAt），早于二期启用时刻的照一期判 */
+export function 二期生效(选: 沟通判定选项): boolean {
+  const 起 = 选.占位词?.二期起;
+  if (!起 || 选.写入 === null || 选.写入 === undefined) return true;
+  const t = new Date(选.写入).getTime();
+  return Number.isNaN(t) || t >= 起.getTime();
+}
 
 /** ① 同一个字反复凑字数：去杂后只有一种字（至少 2 个），或英文只是同一个单词反复 */
 function 反复凑字(原: string): boolean {
@@ -146,6 +163,7 @@ export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷
 export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 老 = 老无效原因of(内容, 选);
   if (老) return 老;
+  if (!二期生效(选)) return null;
   const 原 = (内容 ?? "").trim();
   if (!选.AI生成) {
     if (反复凑字(原)) return "凑字";
@@ -229,13 +247,16 @@ export type 沟通意义判定 = {
  *   - 跟进任务 / 提醒、同号再次录入的系统留痕不判（返回不是无意义）；导入、飞书 / 钉钉同步不走记沟通的入口，不拦
  *   - AI 解析出来的同样只量内容本身（不认 AI生成；拨钟那边 有内容的沟通 的 AI生成 有字即有效不动）
  */
-export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean };
+export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[] };
 export function 判沟通无意义(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 = {}): 沟通意义判定 {
   const 不判: 沟通意义判定 = { 无意义: false, 种: null, 还差: 0 };
   if (类型 && 不算沟通的类型.includes(类型)) return 不判;
   if (是同号留痕(选.标题)) return 不判;
   // 只量内容本身：不认 AI生成（AI 解析出来的照最后存进去的内容判，F-052 审查）
-  const 种 = 无效沟通原因of(内容, { 占位词: 选.占位词, 重复上一条: 选.重复上一条 });
+  // 客户端拿到的占位词和敷衍词是两个分开的数组（JSON 带不过数组上挂的属性），这里并起来；
+  // ③ 重复上一条只有服务端查得到上一条，客户端不判（选.重复上一条 只有服务端传）
+  const 词表 = 选.敷衍词 ? 带敷衍词(选.占位词, 选.敷衍词) : 选.占位词;
+  const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条 });
   if (!种) return 不判;
   return { 无意义: 一期拦的.includes(种), 种, 还差: 种 === "太短" ? Math.max(1, 有效沟通最少字数 - 中文字数((内容 ?? "").trim())) : 0 };
 }

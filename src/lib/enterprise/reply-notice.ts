@@ -95,9 +95,9 @@ export const 不是沟通的类型: readonly string[] = ["TASK", "REMIND"];
  * 节点 = 这条沟通挂在项目上的节点（没挂项目 = null）
  */
 export function 是有效沟通(
-  f: { type: string; title: string | null; content: string | null; dup?: unknown }, 节点: string | null | undefined, 占位词: 判定词表,
+  f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date }, 节点: string | null | undefined, 占位词: 判定词表,
 ): boolean {
-  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup });
+  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt });
 }
 
 /**
@@ -122,7 +122,7 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   return new Set(挂的.filter((f) => f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
       ? !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
-      : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup }))).map((f) => f.projectId));
+      : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt }))).map((f) => f.projectId));
 }
 
 /** 扫一遍，回新记了几条通知。从不抛 */

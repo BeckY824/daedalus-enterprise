@@ -241,7 +241,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     const 日期 = 转时刻(x.a);
     const t = 沟通生效时刻(日期 === null ? null : new Date(日期), new Date(写入)).getTime();
     if (t > 今 + 生效时刻余量) return;
-    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1 })) return;
+    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入 })) return;
     有效沟通.set(x.id, Math.max(有效沟通.get(x.id) ?? t, t));
   };
   for (const x of 行们) {
@@ -339,14 +339,14 @@ export async function 短沟通提示(followUpId: string | null | undefined): Pr
     const 开 = await 三态开着();
     const f = await 看全部(() => prisma.followUp.findUnique({
       where: { id: followUpId },
-      select: { content: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, ...(开 ? { customer: { select: { salesOwnerId: true, entClock: { select: { state: true } } } } } : {}) },
+      select: { content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, ...(开 ? { customer: { select: { salesOwnerId: true, entClock: { select: { state: true } } } } } : {}) },
     }));
     if (!f) return null;
-    const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), AI生成: !!f.source, 重复上一条: !!f.dup });
+    const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt });
     // 二期三条（P-沟通-16）：醒目提示不看三态开关（沟通照样标「未计入」、统计分列），AI 起草的只认 ③
     if (原因 && 二期无效原因.includes(原因)) return 原因;
     if (!开 || f.source) return null;
-    const 一期 = 无效沟通原因of(f.content, { 占位词: await 读占位词() });
+    const 一期 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), 写入: f.createdAt });
     if (!一期) return null;
     const 客 = (f as unknown as { customer?: { salesOwnerId: string; entClock: { state: string } | null } | null }).customer;
     const 钟 = 客?.entClock;

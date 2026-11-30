@@ -721,6 +721,8 @@ model FollowUp {
   firstValid  EntFollowUpFirstValid?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 193）。见 EntFollowUpDup
   dup         EntFollowUpDup?
+  /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 194，统计分列用）。见 EntFollowUpInvalid
+  invalid     EntFollowUpInvalid?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2154,6 +2156,19 @@ model EntFollowUpFirstValid {
 /// 保存沟通时（lib/enterprise/meaningless-dup.ts）判：同一作者、同一客户、上一条沟通（不含任务、提醒、同号留痕、已删）24 小时内内容一字不差 → 记一行。
 /// 有这一行 = 这条沟通不算有效沟通（判定同拨钟 / 重置额度一个函数：tri-state-quota.ts 无效沟通原因of 的「重复上一条」）；放行能存，不拦。
 /// 改沟通内容时重判（不再重复就删这一行）；①②两条只看内容、不存标记。沟通删了随沟通级联
+/// 企业版有效沟通二期 · 「这条沟通不算有效沟通」的标记（2026-12-01，迁移 194，P-沟通-16 统计分列）。
+/// 为什么落一列：沟通条数、看板、成员列表要在 SQL / Prisma 里数「有效 X、无效 Y」，而判定是按内容判的（词表、AI 起草、重复上一条），SQL 里写不出来。
+/// 保存 / 改内容时（lib/enterprise/meaningless-dup.ts 记无效标记）按 tri-state-quota.ts 无效沟通原因of 判一次，不算有效就记一行（reason = 原因）；
+/// 判定带着二期启用时刻：上线前的沟通照一期口径。没有这一行 = 有效（或没判过，如导入 / 同步写的），存量用回填脚本（scripts/ent-meaningless-invalid-backfill.ts）补；
+/// 后台改了占位词 / 敷衍词表后重算一遍。这一行只给统计数数用：拨钟、额度、提示、列表上的「未计入」都还是现判同一个函数，不读它。沟通删了随沟通级联
+model EntFollowUpInvalid {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
+  reason     String
+  at         DateTime @default(now())
+}
+
 model EntFollowUpDup {
   followUpId String   @id
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)

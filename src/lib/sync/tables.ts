@@ -104,6 +104,8 @@ export const 不同步表 = [
   "EntFollowUpFirstValid",
   // 企业版有效沟通二期：24 小时内重复上一条的标记（2026-12-01，migrations/193）：同上
   "EntFollowUpDup",
+  // 同上：不算有效沟通的标记（2026-12-01，migrations/194）
+  "EntFollowUpInvalid",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
   "EntReplyOverdue",
   // 企业版判无效待补（2026-11-20，migrations/155）：同上

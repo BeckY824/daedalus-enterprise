@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则, 规则开着, 默认开的规则 } from "@/lib/enterprise/rules";
-import { 占位词键, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/enterprise/tri-state-quota";
+import { 占位词键, 默认敷衍词, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/enterprise/tri-state-quota";
 import { 有效沟通标准话 } from "@/lib/enterprise/reply-overdue";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 规整判定 } from "@/components/FollowMeaningLine";
@@ -81,6 +81,7 @@ describe("沟通意义提示（填写时那一行）", () => {
     expect(无意义不能存话("开店", 判沟通无意义("开店", "PHONE"))).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字。请写清沟通内容");
     expect(规整判定({ ok: true })).toBeNull();
     expect(规整判定({ 拦: false, 占位词: ["跟进", 3] })).toEqual({ 拦: false, 占位词: ["跟进"] });
+    expect(规整判定({ 拦: false, 占位词: ["跟进"], 敷衍词: ["好的", 3] })).toEqual({ 拦: false, 占位词: ["跟进"], 敷衍词: ["好的"] });
   });
 
   it("超时提醒那半句：开着说太短的存不进去、占位词能存但不算，关着说字数和占位词", () => {
@@ -262,7 +263,7 @@ describe("服务端拦（企业版）", () => {
     expect((await 记客户(a, "客户说下周来店里看样品", { sourceText: "客户说好的，下周来店里看样品" })).ok).toBe(true);
     await setSetting(占位词键, ["开店"]);
     invalidateSettingsCache();
-    expect(await 沟通判定须知()).toEqual({ 拦: true, 占位词: ["开店"] });
+    expect(await 沟通判定须知()).toEqual({ 拦: true, 占位词: ["开店"], 敷衍词: [...默认敷衍词] }); // 二期：敷衍词单独传（P-沟通-16）
     const 可 = await 沟通可选项目(a.customerId);
     expect(可).toMatchObject({ ok: true, 判定: { 拦: true, 占位词: ["开店"] } });
   });

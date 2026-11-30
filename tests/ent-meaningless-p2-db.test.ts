@@ -39,29 +39,18 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 都等齐 } from "./query-log";
-import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 三态夜扫, 存沟通后重算三态, 收三态客户 } from "@/lib/enterprise/tri-state-db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 读组织 } from "@/lib/enterprise/org";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
+import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 加天 } from "@/lib/enterprise/tri-state";
-import { 沟通生效时刻 } from "@/lib/enterprise/tri-state-quota";
-import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
+import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
+import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
+import { 重算无效标记, 未计入原因们, 只算有效, 只算无效 } from "@/lib/enterprise/meaningless-dup";
+import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通 } from "@/lib/project/db";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
-import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
-import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
-import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
+import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 
 /*
   保存动作用真实的现在（写入时间是数据库引擎记的，假不了 Date），所以按今天往回数：系统起算日设成 起算前 天前，
@@ -178,5 +167,84 @@ describe("二期三条：放行能存、不拨钟", () => {
     const r = await 记跟进("加微信");
     expect(r.ok).toBe(false);
     expect(await 记跟进("哈哈哈哈哈哈")).toMatchObject({ ok: true, 短沟通: "凑字" });
+  });
+});
+
+describe("二期启用时刻、无效标记与统计分列", () => {
+  const 沟通id = async (content: string) => (await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content }, select: { id: true } })).id;
+
+  it("启用时刻存 Setting（entMeaninglessP2StartAt）：第一次读词表时写入，再读不变", async () => {
+    expect(await prisma.setting.findUnique({ where: { key: 二期起键 } })).toBeNull();
+    const 表 = await 读占位词();
+    const 行 = await prisma.setting.findUniqueOrThrow({ where: { key: 二期起键 } });
+    expect(表.二期起?.toISOString()).toBe(JSON.parse(行.value));
+    expect(Date.now() - 表.二期起!.getTime()).toBeLessThan(120_000);
+    expect((await 读占位词()).二期起?.toISOString()).toBe(JSON.parse(行.value));
+  });
+
+  it("启用时刻在写入时间之后：新三条不生效，凑字的沟通照一期算有效、钟照拨", async () => {
+    await setSetting(二期起键, new Date(Date.now() + 3600_000).toISOString());
+    invalidateSettingsCache();
+    await 开三态(95);
+    await 三态夜扫();
+    expect(await 钟()).toBe("沉睡");
+    const r = await 记跟进("哈哈哈哈哈哈");
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { 短沟通?: string }).短沟通).toBeUndefined();
+    expect(await 钟()).toBe("活跃");
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+  });
+
+  it("保存时记无效标记：新三条和一期的都记，有效的不记；改内容重判", async () => {
+    await 记跟进("哈哈哈哈哈哈");
+    await 记跟进("好的收到谢谢");
+    await 记跟进("加微信");
+    await 记跟进("客户确认下周来厂验货");
+    const 因们 = Object.fromEntries((await prisma.entFollowUpInvalid.findMany({ select: { reason: true, followUp: { select: { content: true } } } })).map((x) => [x.followUp.content, x.reason]));
+    expect(因们).toEqual({ 哈哈哈哈哈哈: "凑字", 好的收到谢谢: "敷衍短句", 加微信: "太短" });
+    const id = await 沟通id("加微信");
+    const r = await saveFollowUp({ id, customerId: 客户, type: "PHONE", status: "已完成", content: "客户已加微信，约周五开会", occurredAt: `${前(0)} 00:00` } as never);
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } })).toBeNull();
+  });
+
+  it("统计默认只算有效，无效另数（只算有效 / 只算无效）", async () => {
+    await 记跟进("哈哈哈哈哈哈");
+    await 记跟进("客户确认下周来厂验货");
+    await 记跟进("客户确认下周来厂验货二");
+    expect(await prisma.followUp.count({ where: { ownerId: 乙, ...只算有效 } })).toBe(2);
+    expect(await prisma.followUp.count({ where: { ownerId: 乙, ...只算无效 } })).toBe(1);
+    expect(await prisma.followUp.count({ where: { ownerId: 乙 } })).toBe(3);
+  });
+
+  it("未计入原因们：一期无效（只提示入口存进来的）和二期三条一样标；启用时刻之前的沟通不标", async () => {
+    await 记跟进("加微信");
+    await 记跟进("哈哈哈哈哈哈");
+    await 记跟进("客户确认下周来厂验货");
+    const 旧 = await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "旧", content: "加微信旧", occurredAt: 那天(30), createdAt: 那天(30) } });
+    const ids = (await prisma.followUp.findMany({ where: { customerId: 客户 }, select: { id: true } })).map((x) => x.id);
+    const 标 = await 未计入原因们(ids);
+    expect(new Set(标.values())).toEqual(new Set(["太短", "凑字"]));
+    expect(标.has(旧.id)).toBe(false);
+    expect(标.size).toBe(2);
+  });
+
+  it("重算无效标记：改了敷衍词表后按新词表补 / 删，dryRun 不写；存量没标记的沟通能补上", async () => {
+    await 记跟进("拿下了拿下了");
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    await 存敷衍词(["拿下了"]);
+    expect(await 重算无效标记(prisma, { dryRun: true })).toMatchObject({ 新记: 1, 删: 0 });
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    expect(await 重算无效标记(prisma)).toMatchObject({ 新记: 1, 删: 0 });
+    expect((await prisma.entFollowUpInvalid.findFirstOrThrow()).reason).toBe("敷衍短句");
+    await 存敷衍词([]);
+    expect(await 重算无效标记(prisma)).toMatchObject({ 新记: 0, 删: 1 });
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    expect(await 重算无效标记(prisma)).toMatchObject({ 扫: 1, 新记: 0, 删: 0, 改: 0 });
+  });
+
+  it("读沟通判定须知：敷衍词单独传（客户端判 ② 用）", async () => {
+    await 存敷衍词(["拿下了"]);
+    expect(await 读沟通判定须知()).toMatchObject({ 敷衍词: ["拿下了"] });
   });
 });

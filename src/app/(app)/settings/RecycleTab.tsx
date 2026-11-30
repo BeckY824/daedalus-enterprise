@@ -13,7 +13,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Space, Switch, Tag } from "antd";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
-import { 三态存占位词 } from "@/app/(app)/customers/tri-state-actions";
+import { 三态存占位词, 三态存敷衍词 } from "@/app/(app)/customers/tri-state-actions";
 import type { 三态规则, 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -30,6 +30,8 @@ export type 客户回收设置 = {
   挡: string | null;
   /** 占位词表；null = 这个人看不了（只有能改后台设置的人能看、能改，同 三态读占位词） */
   占位词: string[] | null;
+  /** 敷衍短句词表（P-沟通-16 ②），规则同占位词；不传 = 不摆这一栏 */
+  敷衍词?: string[] | null;
 };
 
 /** 打开时说清后果（开关旁、确认框里同一句） */
@@ -197,13 +199,22 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
         )}
       </Card>
       <WordsCard 词们={value.占位词} />
+      {value.敷衍词 !== undefined && (
+        <WordsCard
+          词们={value.敷衍词} 名="敷衍词表" 加标签="加一个敷衍词" 存动作={三态存敷衍词}
+          说明="一条沟通整条只是这些词（好的、收到、了解这类敷衍短句）时，放行能存，但不算有效沟通，也不会重置超时计时。"
+        />
+      )}
       {提示条}
     </div>
   );
 }
 
 /** 有效沟通的占位词表（T2）：一条沟通整条只是这些词时，不算有效沟通 */
-function WordsCard({ 词们 }: { 词们: string[] | null }) {
+function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位词", 存动作 = 三态存占位词, 说明 = "一条沟通整条只是这些词时，不算有效沟通，不会重置回收倒计时。" }: {
+  词们: string[] | null; 名?: string; 加标签?: string; 说明?: string;
+  存动作?: (词们: string[]) => Promise<{ ok: true; 词们: string[] } | { ok: false; error: string }>;
+}) {
   const router = useRouter();
   const [表, set表] = useState<string[]>(词们 ?? []);
   // 就地提示（不弹顶部）：已在表里 / 没改成
@@ -212,8 +223,8 @@ function WordsCard({ 词们 }: { 词们: string[] | null }) {
   const [忙, set忙] = useState(false);
   if (!词们) {
     return (
-      <Card title="占位词表">
-        <div className="tri-muted">只有系统管理员能看、能改占位词表。</div>
+      <Card title={名}>
+        <div className="tri-muted">只有系统管理员能看、能改{名}。</div>
       </Card>
     );
   }
@@ -221,7 +232,7 @@ function WordsCard({ 词们 }: { 词们: string[] | null }) {
     set忙(true);
     set提示("");
     try {
-      const r = await 三态存占位词(下一版);
+      const r = await 存动作(下一版);
       if (!r.ok) {
         set提示(r.error);
         return r;
@@ -249,8 +260,8 @@ function WordsCard({ 词们 }: { 词们: string[] | null }) {
     if ((await 存(表.filter((x) => x !== w))).ok) showUndo({ 话: `已删「${w}」`, 撤销: () => 存(原) });
   };
   return (
-    <Card title="占位词表" extra={<span className="tri-muted">{表.length} 个</span>}>
-      <div className="tri-note">一条沟通整条只是这些词时，不算有效沟通，不会重置回收倒计时。</div>
+    <Card title={名} extra={<span className="tri-muted">{表.length} 个</span>}>
+      <div className="tri-note">{说明}</div>
       <div className="tri-words">
         {表.length ? 表.map((w) => (
           <Tag key={w} closable={!忙} onClose={(e) => { e.preventDefault(); void 删(w); }} className="tri-word">
@@ -259,7 +270,7 @@ function WordsCard({ 词们 }: { 词们: string[] | null }) {
         )) : <span className="tri-muted">一个都没有：只按下面那几条判</span>}
       </div>
       <Space.Compact className="tri-word-add">
-        <Input aria-label="加一个占位词" placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
+        <Input aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
         <Button onClick={加} disabled={忙 || !新.trim()}>添加</Button>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
