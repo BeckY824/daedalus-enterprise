@@ -137,7 +137,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 回收站到期清理：和超时回收各管各的，一边出错不拦另一边
       .then(() => (过了夜扫时刻(现在) ? 每天清一次(现在) : null))
       .then((清) => { r.回收站 = 清 ? Object.values(清).reduce((a, b) => a + b, 0) : 0; })
-      .then(() => undefined, (e) => console.error("[回收站] 到期清理出错，下一分钟再试", e))
+      .then(() => undefined, (e) => console.error("[回收站] 到期清理出错，隔 30 分钟再试", e))
       // 到期提醒：同样各管各的（自己不抛，这里再兜一道）
       .then(() => 钟上到期提醒明细(现在))
       .then((x) => { r.到期 = x; })

@@ -59,12 +59,16 @@ describe("2,000+ 条同时进计时", () => {
     const 提醒遍 = await 超时转扫一遍(京("2026-11-20 16:00"));
     const 进计时 = await prisma.entReplyOverdue.count();
     const 提醒了 = await prisma.entNotice.count({ where: { kind: 超时通知种类 } });
+    // 提醒那遍之后：从库里数已停下的链行（stoppedAt 非空）
+    const 库停下 = await prisma.entReplyOverdue.count({ where: { stoppedAt: { not: null } } });
     const 转走遍 = await 超时转扫一遍(京("2026-11-20 16:30"));
     const 转走 = await prisma.project.count({ where: { ownerId: { not: 甲 }, id: { in: 行.map((r) => r.pid) } } });
-    const 停下 = 总 - 转走 - (await prisma.project.count({ where: { ownerId: 甲, id: { in: 行.map((r) => r.pid) }, NOT: { id: { in: 行.slice(0, 停数).map((r) => r.pid) } } } }));
-    console.log(`[2000 验证] 进计时 ${进计时} / 停下 ${提醒遍.停 + 转走遍.停}（库里 ${停数} 条已沟通） / 提醒 ${提醒遍.提醒}（通知 ${提醒了} 条） / 转走 ${转走遍.转出}（库里 ${转走} 条换了负责人）`, JSON.stringify({ 提醒遍, 转走遍, 停下 }));
+    console.log(`[2000 验证] 进计时 ${进计时}（含已停下的 ${库停下} 条） / 停下 ${库停下}（提醒遍报 ${提醒遍.停}） / 提醒 ${提醒遍.提醒}（通知 ${提醒了} 条） / 转走 ${转走遍.转出}（库里 ${转走} 条换了负责人）`, JSON.stringify({ 提醒遍, 转走遍 }));
 
     expect(日志.mock.calls.some((c) => String(c[0]).includes("没扫成") || String(c[0]).includes("[告警]"))).toBe(false);
+    expect(进计时).toBe(总);
+    expect(库停下).toBe(停数);
+    expect(库停下).toBe(提醒遍.停);
     expect(提醒遍.提醒).toBe(总 - 停数);
     expect(提醒了).toBe(总 - 停数);
     expect(转走遍.没转成).toBe(0);

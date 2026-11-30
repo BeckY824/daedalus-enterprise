@@ -356,21 +356,26 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
   return 数;
 }
 
-const g = globalThis as unknown as { __entTrashPurgedDay?: string };
+const g = globalThis as unknown as { __entTrashPurgedDay?: string; __entTrashFailedAt?: number };
+/** 清理失败后至少隔这么久再试：清理是一个长事务，每分钟重试会一直占着写连接 */
+export const 清理失败重试间隔毫秒 = 30 * 60_000;
 /** 夜扫的钟每分钟调一次：同一天只清一遍（服务器重启后再清一遍也无妨，清过的就没了） */
 export async function 每天清一次(现在: Date = new Date()): Promise<Record<软删表名, number> | null> {
   if (!企业版()) return null;
   const 天 = dayjs(现在).format("YYYY-MM-DD");
   if (g.__entTrashPurgedDay === 天) return null;
+  if (g.__entTrashFailedAt !== undefined && 现在.getTime() - g.__entTrashFailedAt < 清理失败重试间隔毫秒) return null;
   let r: Record<软删表名, number>;
   try {
     r = await 清过期(现在);
   } catch (e) {
-    // 没清成：今天的标记不落，下一分钟再试；同一原因按拉长的间隔告警（日志由夜扫的钟照旧写）
+    // 没清成：今天的标记不落，记下失败时刻，隔 30 分钟再试（不每分钟占写连接）；同一原因按拉长的间隔告警（日志由夜扫的钟照旧写）
+    g.__entTrashFailedAt = 现在.getTime();
     await 扫描没扫成告警("回收站", e);
     throw e;
   }
   扫描扫成了("回收站");
+  g.__entTrashFailedAt = undefined;
   g.__entTrashPurgedDay = 天;
   return r;
 }
