@@ -5985,7 +5985,6 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-dash-q { position: relative; }
 :root:root .chan-dash-q::after { content: ""; position: absolute; inset: calc((14px - var(--hit)) / 2); }
 :root:root .chan-dash-kk, :root:root .chan-dash-ks { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-:root:root .chan-dash-eq { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 :root:root .chan-dash-kv { font-size: var(--fs-num); line-height: 1.2; white-space: normal; overflow: visible; text-overflow: clip; }
 :root:root .chan-amt { white-space: nowrap; }
 :root:root .chan-dash-todo .link-plain { color: var(--brand); }

@@ -127,7 +127,7 @@ it("没有已流失的：格子旁、总线索小字都不写", async () => {
 });
 
 for (const width of [390, 768, 1024, 1199, 1280, 1440]) {
-  it(`有已流失的行：页面不横滚、格子里一行带省略（${width} 宽）`, async () => {
+  it(`有已流失的行：页面不横滚、格子里一行带省略、三项式不截断（${width} 宽）`, async () => {
     const { page, errors } = await open(width);
     try {
       expect(await 不横滚(page)).toBe(true);
@@ -137,11 +137,11 @@ for (const width of [390, 768, 1024, 1199, 1280, 1440]) {
       // 说明一行不折：和数字同高（单行）
       const 高 = await page.locator(".chan-lost-note").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24, ws: getComputedStyle(el).whiteSpace }));
       expect(高.ws).toBe("nowrap");
-      // 总线索三项式一行带省略（E-589），悬停写全文
-      const 式 = await page.locator(".chan-dash-eq").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24, ws: getComputedStyle(el).whiteSpace, ov: getComputedStyle(el).textOverflow }));
-      expect(式.ws).toBe("nowrap");
-      expect(式.ov).toBe("ellipsis");
-      expect(式.h).toBeLessThanOrEqual(式.lh + 2);
+      // 总线索三项式（E-589）：三项都露出来、不截断（KPI 小字可换行），悬停写全文
+      const 式 = await page.locator(".chan-dash-eq").first().evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, t: (el as HTMLElement).innerText, ov: getComputedStyle(el).textOverflow }));
+      expect(式.sw).toBeLessThanOrEqual(式.cw + 1);
+      expect(式.t).toContain("已转商机/订单");
+      expect(式.ov).not.toBe("ellipsis");
       expect(高.h).toBeLessThanOrEqual(高.lh + 2);
       await page.locator("[aria-label='统计口径']").getByText("按主渠道").click();
       await expect.poll(() => page.locator(".chan-list .ant-table-thead th").allInnerTexts()).toContain("子渠道数");
