@@ -98,8 +98,8 @@ export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二
 /**
  * 二期启用时刻（P-沟通-16，总控 11-30 定）：新三条（凑字 / 敷衍短句 / 重复上一条）只对 createdAt ≥ 这个时刻的沟通生效，
  * 历史沟通照一期口径判（否则按内容判的 ①② 会回溯，让老客户的钟前移）。存在 Setting 这个键（值 = ISO 时刻字符串），
- * 读占位词 第一次读到没有时写入当下（再往前留一分钟，让上线后第一条保存的沟通自己算在内）；测试里直接写这个键注入。
- * 词表上没挂启用时刻、或调用方没传 写入（正在填的新内容）= 生效
+ * 由上线步骤预写（scripts/ent-meaningless-p2-start.ts，读路径不写库）；测试里直接写这个键注入。
+ * 没有这个键 / 存坏了 = 二期未启用，新三条都不生效；有启用时刻而调用方没传 写入（正在填的新内容）= 生效
  */
 export const 二期起键 = "entMeaninglessP2StartAt";
 /** 把后台敷衍词挂到占位词数组上（客户端拿到的是两个分开的数组，判定用同一个函数） */
@@ -117,7 +117,9 @@ export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean;
 /** 二期三条对这条沟通生效吗：已存的沟通传它的写入时间（createdAt），早于二期启用时刻的照一期判 */
 export function 二期生效(选: 沟通判定选项): boolean {
   const 起 = 选.占位词?.二期起;
-  if (!起 || 选.写入 === null || 选.写入 === undefined) return true;
+  // 没有启用时刻（没预写、存坏了、词表没挂）= 二期未启用：新三条都不生效（只有 scripts/ent-meaningless-p2-start.ts 预写后才开）
+  if (!起) return false;
+  if (选.写入 === null || 选.写入 === undefined) return true;
   const t = new Date(选.写入).getTime();
   return Number.isNaN(t) || t >= 起.getTime();
 }
@@ -255,7 +257,9 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   // 只量内容本身：不认 AI生成（AI 解析出来的照最后存进去的内容判，F-052 审查）
   // 客户端拿到的占位词和敷衍词是两个分开的数组（JSON 带不过数组上挂的属性），这里并起来；
   // ③ 重复上一条只有服务端查得到上一条，客户端不判（选.重复上一条 只有服务端传）
-  const 词表 = 选.敷衍词 ? 带敷衍词(选.占位词, 选.敷衍词) : 选.占位词;
+  // 客户端拿到敷衍词 = 服务端读到了二期启用时刻（读沟通判定须知 没启用时不带敷衍词）：这里补一个「早就启用」的时刻，让新三条（凑字、敷衍短句）在填写时就提示；
+  // 没带敷衍词 = 二期未启用，新三条不判
+  const 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
   const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条 });
   if (!种) return 不判;
   return { 无意义: 一期拦的.includes(种), 种, 还差: 种 === "太短" ? Math.max(1, 有效沟通最少字数 - 中文字数((内容 ?? "").trim())) : 0 };

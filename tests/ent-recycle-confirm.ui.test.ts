@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
-  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});");
+  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

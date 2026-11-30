@@ -303,23 +303,14 @@ export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting">
       return 默认;
     }
   };
-  // 二期启用时刻：没存就写入「当下往前一分钟」（只建不改；并发时后到的 create 撞主键就读已有的），存坏了按没存算
+  // 二期启用时刻：只读，不写库（读路径不带副作用）。没存 / 存坏了 = null = 二期未启用；上线前由 scripts/ent-meaningless-p2-start.ts 预写
   let 起: Date | null = null;
   const 起行 = 行们.find((x) => x.key === 二期起键);
   if (起行) {
     try {
       const d = new Date(JSON.parse(起行.value));
       if (!Number.isNaN(d.getTime())) 起 = d;
-    } catch { /* 存坏了：当没存，下面不覆盖，按「全部生效」兜底 */ }
-  } else {
-    const 值 = new Date(Date.now() - 生效时刻余量);
-    try {
-      await db.setting.create({ data: { key: 二期起键, value: JSON.stringify(值.toISOString()) } });
-      起 = 值;
-    } catch {
-      const 已有 = await db.setting.findUnique({ where: { key: 二期起键 }, select: { value: true } });
-      try { const d = 已有 ? new Date(JSON.parse(已有.value)) : null; if (d && !Number.isNaN(d.getTime())) 起 = d; } catch { /* 兜底 */ }
-    }
+    } catch { /* 存坏了：当未启用 */ }
   }
   // 敷衍词表、二期启用时刻挂在数组上但不可枚举：比较、序列化都只看占位词本身
   const 表 = Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });

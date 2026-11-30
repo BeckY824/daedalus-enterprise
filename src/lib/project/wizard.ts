@@ -261,7 +261,10 @@ export type 建好的 = { contactId: string; projectId: string; followUpId: stri
  * 给 saveCustomer 的「接着建」：主要联系人、建档人、项目（落在潜客培育，记第一行节点变更）、首条跟进挂上项目。
  * 只用 tx；建好的 id 写进 出参，事务提交了才算数
  */
-export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>): 接着建 {
+/** 二期重复标记（lib/enterprise/meaningless-dup.ts 记重复标记）由服务端调用方传进来：本文件会被前端引，直接引会把 prisma 拖进前端包（同 建潜客培育） */
+export type 记重复 = (tx: Prisma.TransactionClient, followUpId: string, 选: { 只记重复?: boolean }) => Promise<unknown>;
+
+export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 记重复?: 记重复): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
@@ -289,6 +292,8 @@ export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: P
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },
     });
+    // 二期（P-沟通-16 ③）：重复标记照记（拨钟用）；E-562 客户待定，先不打「未计入」标签、不写 EntFollowUpInvalid
+    await 记重复?.(tx, 跟进.id, { 只记重复: true });
     // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
     await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: 项目.id, node: 落.node, withProjectCreate: true } });
     await 记沟通编号(tx, 跟进.id, 项目.id, 好.跟进.nextStepAt);
@@ -334,13 +339,15 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
  * 建潜客培育 由服务端调用方传进来（lib/project/nurture.ts 的 补潜客培育）：这个文件新建弹窗（浏览器）也引，
  * 直接引 nurture 会把 team-scope、同步那一串服务端代码拖进前端包
  */
-export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 建潜客培育?: typeof 补潜客培育): 接着建 {
+export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },
     });
+    // 二期（P-沟通-16 ③）：重复标记照记（拨钟用）；E-562 客户待定，先不打「未计入」标签、不写 EntFollowUpInvalid
+    await 记重复?.(tx, 跟进.id, { 只记重复: true });
     if (好.潜客培育) {
       // 潜客培育项目（M-公海-14）：名字、负责人同 saveCustomer 补的那个（客户名、客户负责人），落在第一个节点
       // 项目名用客户显名（11-19 全称选填：空着兜简称 / 客户编号，同 saveCustomer 补的那个）

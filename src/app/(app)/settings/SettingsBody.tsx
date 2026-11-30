@@ -32,7 +32,7 @@ import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/li
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
-import { 只算有效, 只算无效 } from "@/lib/enterprise/meaningless-dup";
+import { 只算有效, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
 import type { 客户回收设置 } from "./RecycleTab";
 
 /**
@@ -64,12 +64,12 @@ export default async function SettingsBody() {
     orderBy: { createdAt: "asc" },
     include: {
       // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
-      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: 只算有效 } } },
+      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: { ...沟通没删, ...只算有效 } } } },
     },
   });
   // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
   const 无效数们 = 企业版()
-    ? new Map((await prisma.followUp.groupBy({ by: ["ownerId"], where: 只算无效, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]))
+    ? new Map((await prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]))
     : null;
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）

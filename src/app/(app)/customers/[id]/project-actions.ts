@@ -60,6 +60,7 @@ import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export type 给客户建项目输入 = {
   customerId: string;
@@ -289,6 +290,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       const f = await tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
       });
+      // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
+      await 记重复标记(tx, f.id);
       // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
       await tx.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: 落.节点, withProjectCreate: true } });
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);

@@ -263,6 +263,10 @@ describe("服务端拦（企业版）", () => {
     expect((await 记客户(a, "客户说下周来店里看样品", { sourceText: "客户说好的，下周来店里看样品" })).ok).toBe(true);
     await setSetting(占位词键, ["开店"]);
     invalidateSettingsCache();
+    // 二期未启用（库里没有启用时刻）：不带敷衍词，客户端不提示新三条
+    expect(await 沟通判定须知()).toEqual({ 拦: true, 占位词: ["开店"] });
+    await setSetting("entMeaninglessP2StartAt", new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
     expect(await 沟通判定须知()).toEqual({ 拦: true, 占位词: ["开店"], 敷衍词: [...默认敷衍词] }); // 二期：敷衍词单独传（P-沟通-16）
     const 可 = await 沟通可选项目(a.customerId);
     expect(可).toMatchObject({ ok: true, 判定: { 拦: true, 占位词: ["开店"] } });

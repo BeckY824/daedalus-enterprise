@@ -3,6 +3,8 @@
  * 和拨钟 / 额度同一个函数（tri-state-quota.ts 无效沟通原因of）。纯判定见 ent-meaningless-p2.test.ts
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
 vi.mock("@/generated/prisma", async (原) => {
@@ -46,7 +48,7 @@ import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-sta
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
 import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
-import { 重算无效标记, 未计入原因们, 只算有效, 只算无效 } from "@/lib/enterprise/meaningless-dup";
+import { 重算无效标记, 未计入原因们, 只算有效, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
@@ -79,6 +81,8 @@ beforeEach(async () => {
   await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求", createdAt: 那天(400), updatedAt: 那天(400) } });
   // 这一份测三态「照存 + 轻提示」：无意义沟通不能保存（F-052，默认开）关着，「OK」这类短沟通照存
   await setSetting(规则.无意义沟通拦.key, false);
+  // 二期启用时刻：读路径不写库，没有这个键 = 二期未启用；这里照上线步骤预写成「一小时前」，下面的沟通都是启用后写入的
+  await setSetting(二期起键, new Date(Date.now() - 3600_000).toISOString());
   invalidateSettingsCache();
 });
 afterEach(async () => {
@@ -173,14 +177,53 @@ describe("二期三条：放行能存、不拨钟", () => {
 describe("二期启用时刻、无效标记与统计分列", () => {
   const 沟通id = async (content: string) => (await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content }, select: { id: true } })).id;
 
-  it("启用时刻存 Setting（entMeaninglessP2StartAt）：第一次读词表时写入，再读不变", async () => {
+  it("读路径不写库：没有启用时刻就读成 null（二期未启用），不会自己补；有就原样读", async () => {
+    await prisma.setting.delete({ where: { key: 二期起键 } });
+    expect((await 读占位词()).二期起).toBeNull();
+    expect((await 读占位词()).二期起).toBeNull();
     expect(await prisma.setting.findUnique({ where: { key: 二期起键 } })).toBeNull();
-    const 表 = await 读占位词();
-    const 行 = await prisma.setting.findUniqueOrThrow({ where: { key: 二期起键 } });
-    expect(表.二期起?.toISOString()).toBe(JSON.parse(行.value));
-    expect(Date.now() - 表.二期起!.getTime()).toBeLessThan(120_000);
-    expect((await 读占位词()).二期起?.toISOString()).toBe(JSON.parse(行.value));
+    await prisma.setting.create({ data: { key: 二期起键, value: JSON.stringify("2026-12-01T00:00:00.000Z") } });
+    expect((await 读占位词()).二期起?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    await prisma.setting.update({ where: { key: 二期起键 }, data: { value: "坏的" } });
+    expect((await 读占位词()).二期起).toBeNull();
   });
+
+  it("没有启用时刻（二期未启用）：凑字 / 敷衍短句 / 重复都不判、不记无效标记，也不写库补键", async () => {
+    await prisma.setting.delete({ where: { key: 二期起键 } });
+    invalidateSettingsCache();
+    const r = await 记跟进("哈哈哈哈哈哈");
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { 短沟通?: string }).短沟通).toBeUndefined();
+    expect(await 记跟进("加微信")).toMatchObject({ ok: true });
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+    expect(await prisma.setting.findUnique({ where: { key: 二期起键 } })).toBeNull();
+    expect(await 重算无效标记(prisma)).toEqual({ 扫: 0, 新记: 0, 删: 0, 改: 0 });
+  });
+
+  it("预写脚本：scripts/ent-meaningless-p2-start.ts 写当下时刻，已存在不覆盖，--force 才覆盖", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { DatabaseSync } = await import("node:sqlite");
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "p2start-"));
+    const 库 = path.join(dir, "t.db");
+    const d = new DatabaseSync(库);
+    d.exec('CREATE TABLE "Setting" ("key" TEXT NOT NULL PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" DATETIME NOT NULL)');
+    d.close();
+    const 跑 = (...参: string[]) => JSON.parse(execFileSync("npx", ["tsx", "scripts/ent-meaningless-p2-start.ts", 库, ...参], { encoding: "utf8", cwd: path.join(__dirname, "..") }).trim().split("\n").pop()!);
+    const 读 = () => { const x = new DatabaseSync(库); const r = x.prepare('SELECT value FROM "Setting" WHERE key = ?').get(二期起键) as { value: string } | undefined; x.close(); return r ? (JSON.parse(r.value) as string) : null; };
+    const 前 = Date.now();
+    expect(跑().结果).toBe("已写入");
+    const 一 = 读()!;
+    expect(new Date(一).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect(跑().结果).toBe("已存在，未覆盖");
+    expect(读()).toBe(一);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(跑("--force").结果).toBe("已覆盖");
+    expect(new Date(读()!).getTime()).toBeGreaterThan(new Date(一).getTime());
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 60_000);
 
   it("启用时刻在写入时间之后：新三条不生效，凑字的沟通照一期算有效、钟照拨", async () => {
     await setSetting(二期起键, new Date(Date.now() + 3600_000).toISOString());
@@ -243,8 +286,66 @@ describe("二期启用时刻、无效标记与统计分列", () => {
     expect(await 重算无效标记(prisma)).toMatchObject({ 扫: 1, 新记: 0, 删: 0, 改: 0 });
   });
 
+  it("重算只看启用时刻以后写入的：之前写入的凑字沟通不补标记", async () => {
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "旧", content: "哈哈哈哈哈哈", occurredAt: 那天(30), createdAt: 那天(30) } });
+    expect(await 重算无效标记(prisma)).toMatchObject({ 扫: 0, 新记: 0 });
+    expect(await prisma.entFollowUpInvalid.count()).toBe(0);
+  });
+
+  it("成员表按人分列：有效 / 无效各数各的，回收站里的两边都不算（SettingsBody 同一组条件）", async () => {
+    await 记跟进("客户确认下周来厂验货");
+    await 记跟进("哈哈哈哈哈哈");
+    await 记跟进("好的收到谢谢");
+    const 删 = (await 记跟进("加微信")) as { id: string };
+    await prisma.followUp.update({ where: { id: 删.id }, data: { deletedAt: new Date() } });
+    const 有效 = (await prisma.user.findUniqueOrThrow({ where: { id: 乙 }, select: { _count: { select: { followUps: { where: { ...沟通没删, ...只算有效 } } } } } }))._count.followUps;
+    const 无效 = (await prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })).find((g) => g.ownerId === 乙)?._count._all;
+    expect([有效, 无效]).toEqual([1, 2]);
+    // 页面真的是这样数的（SettingsBody 是服务端页面，单测里不渲染：钉住源码里用的就是这两组条件、并把无效数带给成员表）
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsBody.tsx"), "utf8");
+    expect(源).toContain("followUps: { where: { ...沟通没删, ...只算有效 } }");
+    expect(源).toContain("where: { ...沟通没删, ...只算无效 }");
+    expect(源).toContain("无效跟进数: 无效数们.get(u.id) ?? 0");
+  });
+
+  it("复盘沟通页签：总数照旧，另给无效数", async () => {
+    await 记跟进("客户确认下周来厂验货");
+    await 记跟进("哈哈哈哈哈哈");
+    const { 复盘沟通of } = await import("@/lib/project/review-tabs-db");
+    const r = await 复盘沟通of(undefined, { 段: "all" });
+    expect(r.总数).toBe(2);
+    expect(r.无效数).toBe(1);
+  });
+
+  it("AI 工具 query_records：只计数 / 分组默认只数有效，另说无效几条；明细不筛", async () => {
+    await 记跟进("客户确认下周来厂验货");
+    await 记跟进("哈哈哈哈哈哈");
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+    const 工具 = TOOLS.find((x) => x.name === "query_records")!;
+    const ctx = { userId: 乙, userName: "乙", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] };
+    const 计 = await 工具.run({ 表: "跟进记录", 只计数: true }, ctx as never);
+    expect(JSON.stringify(计)).toContain("另有 1 条不算有效沟通");
+    expect(JSON.stringify(计.data)).toMatch(/"(总数|条数)":1\b/);
+    expect(JSON.stringify(计.data)).toContain("无效沟通条数");
+    const 明细 = await 工具.run({ 表: "跟进记录" }, ctx as never);
+    expect(JSON.stringify(明细)).not.toContain("不算有效沟通，没数进来");
+  });
+
+  it("报告 runQuery 的跟进次数只算有效", async () => {
+    await 记跟进("客户确认下周来厂验货");
+    await 记跟进("哈哈哈哈哈哈");
+    const { runQuery } = await import("@/lib/report-run");
+    const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+    const 行 = await runQuery({ metric: "followups_count", groupBy: null, from: null, to: null }, DEFAULT_BUSINESS);
+    expect(行.reduce((n, x) => n + x.value, 0)).toBe(1);
+  });
+
   it("读沟通判定须知：敷衍词单独传（客户端判 ② 用）", async () => {
     await 存敷衍词(["拿下了"]);
     expect(await 读沟通判定须知()).toMatchObject({ 敷衍词: ["拿下了"] });
+    // 二期未启用（没有启用时刻）：不带敷衍词，客户端不提示新三条
+    await prisma.setting.delete({ where: { key: 二期起键 } });
+    expect(await 读沟通判定须知()).not.toHaveProperty("敷衍词");
   });
 });

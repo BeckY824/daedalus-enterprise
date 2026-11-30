@@ -443,8 +443,8 @@ export default function MembersTab({
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
     {
-      title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 58, responsive: ["xl"],
-      // 企业版：「有效/无效」分开写（销售管理一眼看到某人有多少条没算数）；列窄（成员表 1200 宽卡着合计），悬停写全话「有效 X 条、无效 Y 条」；别的版本只一个数
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」
+      title: users.some((u) => u.无效跟进数 !== undefined) ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? 80 : 58, responsive: ["xl"],
       render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
         ? n
         : <span className="clamp-1" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),

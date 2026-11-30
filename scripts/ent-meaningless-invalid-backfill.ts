@@ -1,8 +1,11 @@
 /**
  * 有效沟通二期（P-沟通-16 统计分列）：给存量沟通补「不算有效沟通」标记（EntFollowUpInvalid，迁移 194）。一次性数据脚本。
  *
- * 判定不手填：同一个函数 tri-state-quota.ts 无效沟通原因of（词表读库里 Setting 占位词键 / 敷衍词键，二期启用时刻读 二期起键，
- * 上线前写入的沟通照一期口径；AI 起草的按生成结果判；重复上一条只认已存的 EntFollowUpDup，不翻旧账）。
+ * 只处理 createdAt ≥ 二期启用时刻的沟通（E-562：历史判定不动、不做存量回填；统计「无效」和「未计入」只覆盖启用后写入的）。
+ * 库里没有启用时刻（还没跑 scripts/ent-meaningless-p2-start.ts）→ 报错退出 2，不写。保留这个脚本只当安全网：
+ * 保存时标记丢了 / 漏了的补上（服务端保存沟通时本来就会记），不是上线必跑步骤。
+ * 判定不手填：同一个函数 tri-state-quota.ts 无效沟通原因of（词表读库里 Setting 占位词键 / 敷衍词键，二期启用时刻读 二期起键；
+ * AI 起草的按生成结果判；重复上一条只认已存的 EntFollowUpDup，不翻旧账）。
  * 任务、提醒、同号再次录入的系统留痕不是沟通，不记。只写 EntFollowUpInvalid 这一张表（和现有标记不一致的才写），不动沟通本身。
  *
  * **只写副本**：正式库写入另走流程（先报客户再写）。用法（代码副本根目录）：
@@ -33,7 +36,10 @@ const 设置 = (k: string): unknown => {
 };
 const 起原 = 设置(二期起键);
 const 起 = typeof 起原 === "string" && !Number.isNaN(new Date(起原).getTime()) ? new Date(起原) : null;
-if (!起) console.warn(`警告：库里没有 ${二期起键}（还没人读过词表）：按「全部沟通都套二期」算，正式写之前先让服务端读一次词表写入它`);
+if (!起) {
+  console.error(`库里没有（或存坏了）${二期起键}：二期未启用，不回填。先跑 scripts/ent-meaningless-p2-start.ts <crm.db> 预写启用时刻`);
+  process.exit(2);
+}
 const 词表 = Object.defineProperty(
   [...(规整占位词(设置(占位词键)) ?? 默认占位词)], "敷衍", { value: 规整占位词(设置(敷衍词键)) ?? 默认敷衍词, enumerable: false },
 );
@@ -52,9 +58,11 @@ const 要写: { id: string; 因: string | null }[] = [];
 const 分布: Record<string, number> = {};
 let 扫 = 0;
 for (const f of db.prepare('SELECT id, type, title, content, "createdAt" AS cat FROM "FollowUp"').all() as { id: string; type: string; title: string; content: string | null; cat: unknown }[]) {
+  const 写入 = 时刻(f.cat);
+  if (!写入 || 写入.getTime() < 起.getTime()) continue; // 启用前写入的：不动
   扫++;
   const 是沟通 = !不算沟通的类型.includes(f.type) && !(f.title ?? "").startsWith("同号再次录入");
-  const 因 = 是沟通 ? 无效沟通原因of(f.content, { 占位词: 词表, AI生成: AI们.has(f.id), 重复上一条: 重复们.has(f.id), 写入: 时刻(f.cat) }) : null;
+  const 因 = 是沟通 ? 无效沟通原因of(f.content, { 占位词: 词表, AI生成: AI们.has(f.id), 重复上一条: 重复们.has(f.id), 写入 }) : null;
   if (因) 分布[因] = (分布[因] ?? 0) + 1;
   if ((现有.get(f.id) ?? null) !== 因) 要写.push({ id: f.id, 因 });
 }
