@@ -13,8 +13,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "../check-then-write";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 读组织, 直属上级of, 虚线上级of, type 组织 } from "@/lib/enterprise/org";
-import { 只读按线, 是总管理, 是系统管理员, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
+import { 是交付 } from "./nodes";
+import { 只读按线, 只读角色, 是总管理, 是系统管理员, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -41,6 +42,25 @@ export function 能更正提成(me: 谁, org: 组织 | null): boolean {
 export function 能填底价(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean {
   // 负责人本人、且按角色能编辑这个项目（P-判定-02 例外：市场管理当负责人也不能编辑；只读、只看某人也不行。审核 11-18 权限 P1-8）
   return !p.pooledAt && me.id === p.ownerId && 能编辑项目(me, p, org);
+}
+
+/**
+ * 待判定（E-566）该问谁：负责人所在业务线的销售管理（业务角色 sales_mgr、线和负责人同一条；没设线的和没设线的算同线），
+ * 加负责人的直属上级里的销售管理。一个都没有（线上没设销售管理）= 系统管理员。收提醒和能在提成卡上选是同一批人，系统管理员另外也能选
+ */
+export function 待判定的人们(org: 组织, ownerId: string): string[] {
+  const 线 = org.成员.get(ownerId)?.line ?? null;
+  const 上 = 直属上级of(org, ownerId);
+  const 管 = [...org.成员.entries()]
+    .filter(([id, m]) => m.角色们.includes("sales_mgr") && id !== ownerId && ((m.line ?? null) === 线 || id === 上))
+    .map(([id]) => id);
+  return 管.length ? 管 : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
+}
+
+/** 能在提成卡上给「待判定」选线下 / 系统算：系统管理员，或 待判定的人们 里的销售管理。只读角色、只看某人的不行 */
+export function 能判待判定(me: 谁, ownerId: string, org: 组织 | null): boolean {
+  if (!org || 只读角色(me, org)) return false;
+  return 是系统管理员(me, org) || 待判定的人们(org, ownerId).includes(me.id);
 }
 
 /** 改分配：组长（不在公海）、总管理（业务角色）。销售管理、管理员能看不能改 */
@@ -246,10 +266,11 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true, commissionOfflineSettledAt: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p) return false;
   // 提成已线下结清（E-564，lib/project/commission-offline.ts）：不在系统计提，底价照存、不固定
-  if (p.commissionOfflineSettledAt) return false;
+  // 待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
+  if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return false;
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
   const 算 = 算提成(p.amount, c.basePrice, 比例)!;
   await tx.entCommission.update({
@@ -277,7 +298,7 @@ export async function 节点变了的提成(tx: Prisma.TransactionClient, projec
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string; commissionOfflineSettledAt?: Date | null },
+  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -285,7 +306,9 @@ export async function 读项目提成(
 ): Promise<提成卡 | null> {
   if (!企业版()) return null;
   const 在组 = new Set(在组ids);
-  if (!能看提成(me, p, 在组, org)) return null;
+  const 待判定 = !!p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt;
+  // 待判定的项目：销售管理（负责人所在线）要在提成卡上选，不在「能看提成」里的也让看
+  if (!能看提成(me, p, 在组, org) && !(待判定 && 能判待判定(me, p.ownerId, org))) return null;
   const [c, 分, 三套, 按人] = await Promise.all([
     db.entCommission.findUnique({ where: { projectId: p.id } }),
     db.entCommissionSplit.findMany({ where: { projectId: p.id }, orderBy: { percent: "desc" } }),
@@ -296,8 +319,9 @@ export async function 读项目提成(
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
   const 线下结清 = !!p.commissionOfflineSettledAt;
   // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
-  const 预估 = 线下结清 ? null : 算提成(p.amount, c?.basePrice, 比例);
-  const 实际 = !线下结清 && c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
+  const 不计 = 线下结清 || 待判定;
+  const 预估 = 不计 ? null : 算提成(p.amount, c?.basePrice, 比例);
+  const 实际 = !不计 && c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
     ? (() => {
         const 当时 = { 底价比例: c.fixedRateBase!, 溢价比例: c.fixedRatePremium! };
         const 算 = 算提成(c.fixedDeal, c.fixedBase, 当时)!;
@@ -305,11 +329,14 @@ export async function 读项目提成(
         return { ...算, 合计, 比例: 当时, 固定于: c.fixedAt!.toISOString(), ...(合计 !== 算.合计 ? { 按算式: 算.合计 } : {}) };
       })()
     : null;
-  const 每人 = (线下结清 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
+  const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
     币种: p.currency, 成交金额: p.amount, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
+    待判定: 待判定 ? { 时刻: p.commissionOfflinePendingAt!.toISOString() } : null,
+    // 只有结局已经是交付结清、销售管理 / 系统管理员才摆选项；销售只看得到提示
+    能判待判定: 待判定 && 是交付(p.result) && 能判待判定(me, p.ownerId, org),
     能改: 能改提成(me, p, org),
     能填底价: 能填底价(me, p, org),
     能更正: !!实际 && 能更正提成(me, org),

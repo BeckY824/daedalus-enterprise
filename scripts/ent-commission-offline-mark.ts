@@ -3,9 +3,12 @@
  * 标了的项目 固定实际提成（src/lib/project/commission-db.ts）不再生成提成记录。一次性数据脚本，只依赖 node:sqlite（Node ≥ 22.13）。
  *
  * 用法：
- *   npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --ids <项目id名单> --dry-run [--log <文件>]
- *   CONFIRM=yes npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --ids <项目id名单> --write [--log <文件>] [--backup-dir <目录>]
+ *   npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --ids <项目id名单> --dry-run [--mode pending] [--log <文件>]
+ *   CONFIRM=yes npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --ids <项目id名单> --write [--mode pending] [--log <文件>] [--backup-dir <目录>]
  *   CONFIRM=yes npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --undo <写入时的日志文件> [--log <文件>] [--backup-dir <目录>]
+ * --mode：offline（默认）写「提成已线下结清」（commissionOfflineSettledAt）；pending 写「待判定」（commissionOfflinePendingAt，E-566：还在推进的老订单，
+ *   不阻断、不算默认提成，结清时提醒销售管理选线下 / 系统算）。两个标记互斥：offline 模式遇到已待判定的、pending 模式遇到已线下结清的都跳过并报出来；
+ *   --undo 不用带 --mode，按日志里每行写下的那一列清。
  * 名单：每行一个项目 id，空行和 # 开头的行忽略，重复的 id 只算一次。
  * 服务器上没有 tsx：本机先 npx esbuild scripts/ent-commission-offline-mark.ts --bundle --platform=node --format=cjs --target=node22 --outfile=<目录>/mark.cjs，scp 过去用 node 跑。
  *
@@ -25,17 +28,23 @@ import { basename, dirname, join } from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 
 const argv = process.argv.slice(2);
-前缀件.核参数(argv, ["--dry-run", "--write"], ["--ids", "--undo", "--log", "--backup-dir"]);
+前缀件.核参数(argv, ["--dry-run", "--write"], ["--ids", "--undo", "--log", "--backup-dir", "--mode"]);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir"].includes(argv[i - 1])));
+const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir", "--mode"].includes(argv[i - 1])));
 const 空跑 = argv.includes("--dry-run");
 const 要写 = argv.includes("--write");
 const 撤日志 = 取("--undo");
 const 名单文件 = 取("--ids");
 const 备份目录参 = 取("--backup-dir");
+const 模式参 = 取("--mode");
+if (模式参 != null && 模式参 !== "offline" && 模式参 !== "pending") { console.error("--mode 只认 offline 或 pending"); process.exit(2); }
+if (模式参 != null && 取("--undo") != null) { console.error("--undo 按日志里的列撤，不要带 --mode"); process.exit(2); }
+const 待判定模式 = 模式参 === "pending";
+type 列名 = "commissionOfflineSettledAt" | "commissionOfflinePendingAt";
+const 写的列: 列名 = 待判定模式 ? "commissionOfflinePendingAt" : "commissionOfflineSettledAt";
 const 模式数 = [空跑, 要写, 撤日志 != null].filter(Boolean).length;
 if (!库路径 || 模式数 !== 1) {
-  console.error("用法：<crm.db> (--ids <名单> --dry-run | --ids <名单> --write | --undo <日志>)（写和撤销要带 CONFIRM=yes）[--log <文件>] [--backup-dir <目录>]");
+  console.error("用法：<crm.db> (--ids <名单> --dry-run | --ids <名单> --write | --undo <日志>)（写和撤销要带 CONFIRM=yes）[--mode offline|pending] [--log <文件>] [--backup-dir <目录>]");
   process.exit(2);
 }
 if (撤日志 == null && !名单文件) { console.error("缺 --ids <项目 id 名单>，不跑"); process.exit(2); }
@@ -68,7 +77,7 @@ type 行 = Record<string, unknown>;
 const 一 = (sql: string, ...p: (string | number | null)[]) => db.prepare(sql).get(...p) as 行 | undefined;
 const 数 = (sql: string, ...p: (string | number | null)[]) => Number(一(sql, ...p)!.n);
 
-const 已标总数 = () => 数("SELECT count(*) n FROM Project WHERE commissionOfflineSettledAt IS NOT NULL");
+const 已标总数 = (列: 列名 = 写的列) => 数(`SELECT count(*) n FROM Project WHERE ${列} IS NOT NULL`);
 const 项目总数 = () => 数("SELECT count(*) n FROM Project");
 
 function 备份() {
@@ -85,7 +94,7 @@ function 备份() {
 if (撤日志 != null) {
   let 文: string;
   try { 文 = readFileSync(撤日志 as string, "utf8"); } catch (e) { 文 = ""; 停(`读不了日志「${撤日志}」：${(e as Error).message}`); }
-  const 标过 = 文.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l) as { 批次: string; 操作: string; id: string; 新: number })
+  const 标过 = 文.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l) as { 批次: string; 操作: string; id: string; 新: number; 列?: 列名 })
     .filter((x) => x.操作 === "mark");
   if (!标过.length) 停("日志里没有 mark 行，没什么可撤");
   if (new Set(标过.map((x) => x.id)).size !== 标过.length) 停("日志里同一个项目有多条 mark，日志不对");
@@ -93,22 +102,28 @@ if (撤日志 != null) {
   if (日志批次.size !== 1) 停("日志里有多个批次，一次只撤一个批次，请只留一个批次的日志");
   // 撤过的日志再撤：现在的值都不是当时写下的，下面逐行都会跳过
   备份();
-  const 写前总 = 已标总数();
+  // 每行按自己写下的那一列清（旧日志没有「列」= 线下结清那一列）
+  const 列of = (x: { 列?: 列名 }): 列名 => (x.列 === "commissionOfflinePendingAt" ? "commissionOfflinePendingAt" : "commissionOfflineSettledAt");
+  const 用到的列 = [...new Set(标过.map(列of))];
+  const 写前总: Record<string, number> = Object.fromEntries(用到的列.map((c) => [c, 已标总数(c)]));
+  const 清数: Record<string, number> = Object.fromEntries(用到的列.map((c) => [c, 0]));
   const 总数前 = 项目总数();
   db.exec("BEGIN IMMEDIATE");
   try {
     let 清 = 0;
     const 跳: string[] = [];
     for (const x of 标过) {
-      const r = 一("SELECT commissionOfflineSettledAt v FROM Project WHERE id = ?", x.id);
+      const 列 = 列of(x);
+      const r = 一(`SELECT ${列} v FROM Project WHERE id = ?`, x.id);
       if (!r) { 跳.push(x.id); 记行({ 操作: "undo-skip", id: x.id, 原因: "项目不在库里" }); continue; }
       if (r.v !== x.新) { 跳.push(x.id); 记行({ 操作: "undo-skip", id: x.id, 原因: "现在的值不是当时写下的（被改过），不动", 现: r.v ?? null }); continue; }
-      const c = db.prepare("UPDATE Project SET commissionOfflineSettledAt = NULL WHERE id = ? AND commissionOfflineSettledAt = ?").run(x.id, x.新) as { changes: number | bigint };
+      const c = db.prepare(`UPDATE Project SET ${列} = NULL WHERE id = ? AND ${列} = ?`).run(x.id, x.新) as { changes: number | bigint };
       if (Number(c.changes) !== 1) throw new Error(`撤 ${x.id} 不是 1 行`);
       清 += 1;
-      记行({ 操作: "undo", id: x.id, 旧: x.新, 新: null });
+      清数[列] += 1;
+      记行({ 操作: "undo", id: x.id, 列, 旧: x.新, 新: null });
     }
-    if (已标总数() !== 写前总 - 清) throw new Error(`核实数不对：撤后已标总数 ${已标总数()}，应为 ${写前总 - 清}`);
+    for (const c of 用到的列) if (已标总数(c) !== 写前总[c] - 清数[c]) throw new Error(`核实数不对：撤后「${c}」已标总数 ${已标总数(c)}，应为 ${写前总[c] - 清数[c]}`);
     if (项目总数() !== 总数前) throw new Error("Project 总行数变了");
     db.exec("COMMIT");
     说(`撤销完成：清掉 ${清} 个，跳过 ${跳.length} 个${跳.length ? `（${跳.join("、")}）` : ""}`);
@@ -128,33 +143,35 @@ const ids = [...new Set(全部id)];
 if (!ids.length) 停("名单是空的");
 if (ids.length !== 全部id.length) 说(`名单里有 ${全部id.length - ids.length} 个重复 id，只算一次`);
 
-type 计划项 = { id: string; 状态: "将标" | "已标过" | "已固定" | "不存在" };
+type 计划项 = { id: string; 状态: "将标" | "已标过" | "已固定" | "已有另一种标记" | "不存在" };
 function 算计划(): 计划项[] {
   return ids.map((id): 计划项 => {
-    const p = 一("SELECT id, commissionOfflineSettledAt v FROM Project WHERE id = ?", id);
+    const 另一列: 列名 = 待判定模式 ? "commissionOfflineSettledAt" : "commissionOfflinePendingAt";
+    const p = 一(`SELECT id, ${写的列} v, ${另一列} o FROM Project WHERE id = ?`, id);
     if (!p) return { id, 状态: "不存在" };
     if (p.v != null) return { id, 状态: "已标过" };
+    if (p.o != null) return { id, 状态: "已有另一种标记" };
     if (数("SELECT count(*) n FROM EntCommission WHERE projectId = ? AND fixedAt IS NOT NULL", id) > 0) return { id, 状态: "已固定" };
     return { id, 状态: "将标" };
   });
 }
 const 汇总 = (计: 计划项[]) => {
   const 按 = (s: 计划项["状态"]) => 计.filter((x) => x.状态 === s);
-  return { 将标: 按("将标"), 已标过: 按("已标过"), 已固定: 按("已固定"), 不存在: 按("不存在") };
+  return { 将标: 按("将标"), 已标过: 按("已标过"), 已固定: 按("已固定"), 另一种: 按("已有另一种标记"), 不存在: 按("不存在") };
 };
 const 报 = (c: ReturnType<typeof 汇总>) => {
-  说(`名单 ${ids.length} 个：将标 ${c.将标.length}，已标过 ${c.已标过.length}，已固定提成跳过 ${c.已固定.length}，库里找不到 ${c.不存在.length}`);
+  说(`名单 ${ids.length} 个（${待判定模式 ? "待判定" : "线下结清"}）：将标 ${c.将标.length}，已标过 ${c.已标过.length}，已固定提成跳过 ${c.已固定.length}，库里找不到 ${c.不存在.length}${c.另一种.length ? `，已有另一种标记跳过 ${c.另一种.length}` : ""}`);
   if (c.已固定.length) 说(`已固定提成（不标）：${c.已固定.map((x) => x.id).join("、")}`);
   if (c.不存在.length) 说(`库里找不到：${c.不存在.map((x) => x.id).join("、")}`);
 };
 
 const 计 = 汇总(算计划());
 报(计);
-for (const x of [...计.已标过, ...计.已固定, ...计.不存在]) 记行({ 操作: "skip", id: x.id, 原因: x.状态 });
+for (const x of [...计.已标过, ...计.已固定, ...计.另一种, ...计.不存在]) 记行({ 操作: "skip", id: x.id, 原因: x.状态 });
 if (计.不存在.length) 停(`名单里有 ${计.不存在.length} 个 id 库里找不到，整批不写`);
 
 if (空跑) {
-  for (const x of 计.将标) 记行({ 操作: "dry-mark", id: x.id });
+  for (const x of 计.将标) 记行({ 操作: "dry-mark", id: x.id, 列: 写的列 });
   记行({ 操作: "summary", 将标: 计.将标.length });
   说("空跑：什么都没写");
   落盘();
@@ -173,12 +190,12 @@ try {
   const 前更新 = new Map<string, unknown>();
   for (const x of 事务计.将标) 前更新.set(x.id, 一("SELECT updatedAt v FROM Project WHERE id = ?", x.id)!.v);
   for (const x of 事务计.将标) {
-    const c = db.prepare("UPDATE Project SET commissionOfflineSettledAt = ? WHERE id = ? AND commissionOfflineSettledAt IS NULL").run(时刻, x.id) as { changes: number | bigint };
+    const c = db.prepare(`UPDATE Project SET ${写的列} = ? WHERE id = ? AND ${写的列} IS NULL`).run(时刻, x.id) as { changes: number | bigint };
     if (Number(c.changes) !== 1) throw new Error(`标 ${x.id} 不是 1 行`);
-    记行({ 操作: "mark", id: x.id, 旧: null, 新: 时刻, 北京时间: 北京(时刻) });
+    记行({ 操作: "mark", id: x.id, 列: 写的列, 旧: null, 新: 时刻, 北京时间: 北京(时刻) });
   }
   // 写完核实数
-  const 被标 = 数(`SELECT count(*) n FROM Project WHERE commissionOfflineSettledAt = ? AND id IN (${事务计.将标.map(() => "?").join(",") || "NULL"})`, 时刻, ...事务计.将标.map((x) => x.id));
+  const 被标 = 数(`SELECT count(*) n FROM Project WHERE ${写的列} = ? AND id IN (${事务计.将标.map(() => "?").join(",") || "NULL"})`, 时刻, ...事务计.将标.map((x) => x.id));
   if (被标 !== 事务计.将标.length) throw new Error(`核实数不对：被标 ${被标}，应为 ${事务计.将标.length}`);
   if (已标总数() !== 写前总 + 事务计.将标.length) throw new Error(`核实数不对：已标总数 ${已标总数()}，应为 ${写前总 + 事务计.将标.length}`);
   if (项目总数() !== 总数前) throw new Error("Project 总行数变了");

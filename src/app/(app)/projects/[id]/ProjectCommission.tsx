@@ -14,8 +14,8 @@ import { 金额 } from "@/lib/currency";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 两位, 低于底价, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "../commission-actions";
-import { 标项目提成已线下结清 } from "../actions";
-import { 线下结清文案 } from "@/lib/project/commission-offline-words";
+import { 标项目提成已线下结清, 判项目提成待判定 } from "../actions";
+import { 线下结清文案, 待判定文案 } from "@/lib/project/commission-offline-words";
 import SaveButton from "@/components/SaveButton";
 import CountUp from "@/components/CountUp";
 import { 跑给按钮, 框里原因, type 跑法 } from "./detail-note";
@@ -40,7 +40,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
-    <Card title={计数题(卡名("提成"), t.每人.length)} extra={t.线下结清 ? <Tag color="gold">已线下结清</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+    <Card title={计数题(卡名("提成"), t.每人.length)} extra={t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">项目底价</span>
@@ -65,7 +65,23 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           )}
         </div>
       )}
-      {!t.线下结清 && (
+      {t.待判定 && (
+        <div className="pd-cm-row" data-testid="commission-pending">
+          <span className="pd-cm-k">提成</span>
+          <span>{待判定文案}</span>
+          {t.能判待判定 && (
+            <Space size={4}>
+              <Popconfirm title="确认这个项目的提成已经线下结清？确认后不在系统计提。" okText="线下已结清" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清")}>
+                <Button type="link" size="small" disabled={忙}>线下已结清</Button>
+              </Popconfirm>
+              <Popconfirm title="按系统规则算提成？底价已填的，当场固定实际提成。" okText="系统算" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算")}>
+                <Button type="link" size="small" disabled={忙}>系统算</Button>
+              </Popconfirm>
+            </Space>
+          )}
+        </div>
+      )}
+      {!t.线下结清 && !t.待判定 && (
         <>
       <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
       <div className="pd-cm-row">

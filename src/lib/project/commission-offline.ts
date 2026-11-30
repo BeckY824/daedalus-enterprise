@@ -14,14 +14,19 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
-import { 固定实际提成 } from "./commission-db";
+import { 读组织 } from "@/lib/enterprise/org";
+import { notify } from "@/lib/enterprise/notify";
+import { 固定实际提成, 能判待判定, 待判定的人们 } from "./commission-db";
+import { 是交付 } from "./nodes";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
 
 export const 线下结清动作 = "commission-offline";
 export const 撤销线下结清动作 = "commission-offline-undo";
-import { 只有系统管理员能标话 } from "./commission-offline-words";
-export { 线下结清文案, 只有系统管理员能标话 } from "./commission-offline-words";
+import { 只有系统管理员能标话, 只有销售管理能判话 } from "./commission-offline-words";
+export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有销售管理能判话 } from "./commission-offline-words";
+export const 判待判定线下动作 = "commission-pending-offline";
+export const 判待判定系统算动作 = "commission-pending-system";
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
 export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
@@ -30,7 +35,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, commissionOfflineSettledAt: true } }));
+    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
     if (标) {
@@ -39,7 +44,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
     }
     const 改 = await 看全部(() => tx.project.updateMany({
       where: { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } },
-      data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null },
+      data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null, ...(标 ? { commissionOfflinePendingAt: null } : {}) },
     }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 撤销时：已在订单、底价也填了的，当场按系统规则补固定（否则再存同一个底价会「没变」直接返回、进订单也不会再走，一直卡在预估）
@@ -48,9 +53,61 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
       data: {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」${标 ? "标为提成已线下结清（不在系统计提）" : "撤销提成已线下结清"}`,
-        detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null, 补固定 }) }),
+        detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 && p.commissionOfflinePendingAt ? { 原待判定: p.commissionOfflinePendingAt.toISOString() } : {}), ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null, 补固定 }) }),
       },
     });
     return { ok: true as const, 变了: true, customerId: p.customerId };
+  });
+}
+
+/**
+ * 「待判定」（E-566 第三态）：还在推进的老订单打的，不阻断、不算默认提成、不固定实际提成（固定实际提成 跳过）；
+ * 结局推到交付结清那刻（lib/project/db.ts 改节点，事务提交后）提醒负责人所在线的销售管理，点进去在提成卡上选：
+ *   - 线下已结清 → 改成「提成已线下结清」（SettledAt / ById 写上、待判定清掉）；
+ *   - 系统算 → 去掉标记，当场按系统规则固定实际提成（底价已填才固定，没填就留着等负责人填了再固定）。
+ * 只有销售管理（负责人所在线）和系统管理员能选，服务端判；每次改写一条操作日志，和改项目同一个事务
+ */
+export async function 待判定结清提醒(p: { id: string; name: string; ownerId: string }, 结清时刻: Date): Promise<void> {
+  try {
+    const org = await 读组织();
+    if (!org) return;
+    await notify(待判定的人们(org, p.ownerId), {
+      kind: "提成待判定",
+      title: `项目「${p.name}」已交付结清，请确认提成是线下已结清还是系统算`,
+      body: "这个老订单当时标了「提成待判定」，现在结清了：请在项目的提成卡上选「线下已结清」或「系统算」。",
+      link: `/projects/${p.id}`,
+      key: `commission-pending:${p.id}:${结清时刻.getTime()}`,
+    });
+  } catch { /* 通知不能连累推进结局 */ }
+}
+
+export type 判定选择 = "线下" | "系统算";
+
+export async function 判待判定提成(me: 谁 & { name: string }, projectId: string, 选: 判定选择, 现在: Date = new Date()): Promise<结果 & { 固定了?: boolean }> {
+  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
+  if (选 !== "线下" && 选 !== "系统算") return { ok: false, error: "请选「线下已结清」或「系统算」" };
+  await 视图写拦("Project.commissionPending");
+  const org = await 权限组织();
+  return 查完再写(async (tx) => {
+    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if (!能判待判定({ id: me.id, role: me.role ?? "" }, p.ownerId, org)) return { ok: false as const, error: 只有销售管理能判话 };
+    if (!p.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return { ok: false as const, error: "这个项目已经不是「提成待判定」了，刷新看看" };
+    if (!是交付(p.result)) return { ok: false as const, error: "项目还没交付结清，结清后再判定" };
+    const 改 = await 看全部(() => tx.project.updateMany({
+      where: { id: p.id, commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null },
+      data: { commissionOfflinePendingAt: null, ...(选 === "线下" ? { commissionOfflineSettledAt: 现在, commissionOfflineSettledById: me.id } : {}) },
+    }));
+    if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
+    // 系统算：标记去掉后当场固定（底价没填 = 不固定，等负责人填了底价再固定）
+    const 固定了 = 选 === "系统算" ? await 固定实际提成(tx, p.id) : false;
+    await tx.auditLog.create({
+      data: {
+        userId: me.id, userName: me.name, action: 选 === "线下" ? 判待判定线下动作 : 判待判定系统算动作, entity: "Project", entityId: p.id, at: 现在,
+        summary: `项目「${p.name}」提成待判定 → ${选 === "线下" ? "线下已结清（不在系统计提）" : "系统算"}`,
+        detail: JSON.stringify({ 选择: 选, 负责人: p.ownerId, 原待判定: p.commissionOfflinePendingAt.toISOString(), ...(选 === "系统算" ? { 固定了 } : {}) }),
+      },
+    });
+    return { ok: true as const, 变了: true, customerId: p.customerId, 固定了 };
   });
 }

@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读组织 } from "@/lib/enterprise/org";
 import { 存项目底价, 读项目提成 } from "@/lib/project/commission-db";
 import { 改节点 } from "@/lib/project/db";
-import { 标项目提成已线下结清 } from "@/app/(app)/projects/actions";
+import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/(app)/projects/actions";
 import { 线下结清文案, 只有系统管理员能标话 } from "@/lib/project/commission-offline";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 
@@ -163,11 +163,142 @@ describe("合并项目时标记跟着走", () => {
     expect((await 标记(A)).commissionOfflineSettledAt).toEqual(前);
   });
 
+  it("待判定也跟着走：被并的待判定、留下的没带 → 带过去，撤回清回；被并的线下结清、留下的待判定 → 升成线下结清，撤回还原待判定", async () => {
+    const A = (await prisma.project.create({ data: { name: "留下", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id } })).id;
+    const B = (await prisma.project.create({ data: { name: "被并", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, commissionOfflinePendingAt: new Date() } })).id;
+    const 我 = { id: 乙.id, name: 乙.name, role: "SALES" };
+    const r = await 执行项目合并(prisma, A, B, 我, { 已核未开票: true });
+    if (!r.ok) throw new Error(r.error);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: A } })).commissionOfflinePendingAt).not.toBeNull();
+    expect((await 撤回项目合并(prisma, r.mergeId, 我)).ok).toBe(true);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: A } })).commissionOfflinePendingAt).toBeNull();
+    const A2 = (await prisma.project.create({ data: { name: "留下2", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, commissionOfflinePendingAt: new Date() } })).id;
+    const B2 = (await prisma.project.create({ data: { name: "被并2", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id } })).id;
+    await 以(管, () => 标项目提成已线下结清(B2, true));
+    const r2 = await 执行项目合并(prisma, A2, B2, 我, { 已核未开票: true });
+    if (!r2.ok) throw new Error(r2.error);
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: A2 } })).toMatchObject({ commissionOfflinePendingAt: null, commissionOfflineSettledAt: expect.any(Date) });
+    expect((await 撤回项目合并(prisma, r2.mergeId, 我)).ok).toBe(true);
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: A2 } })).toMatchObject({ commissionOfflinePendingAt: expect.any(Date), commissionOfflineSettledAt: null });
+  });
+
   it("两边都没标：合并后留下的也没标", async () => {
     const A = (await prisma.project.create({ data: { name: "留下", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id } })).id;
     const B = (await prisma.project.create({ data: { name: "被并", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id } })).id;
     const r = await 执行项目合并(prisma, A, B, { id: 乙.id, name: 乙.name, role: "SALES" }, { 已核未开票: true });
     expect(r.ok).toBe(true);
     expect((await 标记(A)).commissionOfflineSettledAt).toBeNull();
+  });
+});
+
+describe("待判定（E-566 第三态）", () => {
+  const 待判定订单 = async (node = "生产备货") => {
+    const id = (await prisma.project.create({ data: { name: "编造老订单", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node, amount: 120000, acceptancePassed: true, balanceSettled: true, commissionOfflinePendingAt: new Date() } })).id;
+    return id;
+  };
+  const 提醒 = () => prisma.entNotice.findMany({ where: { kind: "提成待判定" } });
+  const 结清 = async (id: string) => { const r = await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "尾款结算", result: "交付结清" })); if (!r.ok) throw new Error(`结清失败：${r.error}`); return r; };
+
+  it("待判定 + 填底价：照存、不阻断，不固定、没有实际提成；卡上写待判定、不算预估", async () => {
+    const id = await 待判定订单();
+    expect(await 以(乙, () => 存项目底价(乙, id, 100000))).toMatchObject({ ok: true, 变了: true, 固定了: false });
+    expect(await 提成(id)).toMatchObject({ basePrice: 100000, fixedAt: null, fixedTotal: null });
+    const c = await 以(乙, () => 卡(乙, id));
+    expect(c).toMatchObject({ 项目底价: 100000, 预估: null, 实际: null, 每人: [], 线下结清: null, 待判定: { 时刻: expect.any(String) }, 能判待判定: false });
+  });
+
+  it("结清（推到交付结清）：给负责人所在线的销售管理发提醒，销售自己不收；没打标的不发", async () => {
+    const id = await 待判定订单("尾款结算");
+    const 另 = await 待判定订单("尾款结算");
+    await prisma.project.update({ where: { id: 另 }, data: { commissionOfflinePendingAt: null } });
+    expect(await 结清(另)).toMatchObject({ ok: true });
+    expect(await 提醒()).toHaveLength(0);
+    const r = await 结清(id);
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, 变了: true });
+    const 们 = await 提醒();
+    expect(们.map((n) => n.userId)).toEqual([经理.id]);
+    expect(们[0]).toMatchObject({ link: `/projects/${id}`, readAt: null });
+    expect(await 提成(id)).toBeNull();
+  });
+
+  it("结清后：销售看得到提示、没有按钮；销售管理有按钮；别的销售被拒", async () => {
+    const id = await 待判定订单("尾款结算");
+    await 结清(id);
+    expect(await 以(乙, () => 卡(乙, id))).toMatchObject({ 待判定: expect.anything(), 能判待判定: false });
+    expect(await 以(经理, () => 卡(经理, id))).toMatchObject({ 待判定: expect.anything(), 能判待判定: true });
+    expect(await 以(管, () => 卡(管, id))).toMatchObject({ 能判待判定: true });
+    expect(await 以(乙, () => 判项目提成待判定(id, "系统算"))).toMatchObject({ ok: false });
+    expect(await 以(丙, () => 判项目提成待判定(id, "线下"))).toMatchObject({ ok: false });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).commissionOfflinePendingAt).not.toBeNull();
+  });
+
+  it("没结清就判：拒绝（项目还没交付结清）", async () => {
+    const id = await 待判定订单();
+    expect(await 以(经理, () => 判项目提成待判定(id, "线下"))).toMatchObject({ ok: false, error: expect.stringContaining("还没交付结清") });
+  });
+
+  it("选线下：变成「提成已线下结清」，待判定清掉，不固定，日志记", async () => {
+    const id = await 待判定订单("尾款结算");
+    await 以(乙, () => 存项目底价(乙, id, 100000));
+    await 结清(id);
+    expect(await 以(经理, () => 判项目提成待判定(id, "线下"))).toMatchObject({ ok: true, 变了: true });
+    const p = await prisma.project.findUniqueOrThrow({ where: { id } });
+    expect(p).toMatchObject({ commissionOfflinePendingAt: null, commissionOfflineSettledById: 经理.id });
+    expect(p.commissionOfflineSettledAt).not.toBeNull();
+    expect(await 提成(id)).toMatchObject({ fixedAt: null });
+    expect(await 以(乙, () => 卡(乙, id))).toMatchObject({ 线下结清: expect.anything(), 待判定: null });
+    const 日 = await prisma.auditLog.findFirst({ where: { entityId: id, action: "commission-pending-offline" } });
+    expect(日).toMatchObject({ userId: 经理.id });
+    // 再判一次：已经不是待判定了
+    expect(await 以(经理, () => 判项目提成待判定(id, "线下"))).toMatchObject({ ok: false });
+  });
+
+  it("选系统算：去掉标记，当场按系统规则固定实际提成（底价已填），日志记固定了", async () => {
+    const id = await 待判定订单("尾款结算");
+    await 以(乙, () => 存项目底价(乙, id, 100000));
+    await 结清(id);
+    expect(await 以(管, () => 判项目提成待判定(id, "系统算"))).toMatchObject({ ok: true, 变了: true, 固定了: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).commissionOfflinePendingAt).toBeNull();
+    expect(await 提成(id)).toMatchObject({ fixedAt: expect.any(Date), fixedTotal: 8000 });
+    const 日 = await prisma.auditLog.findFirst({ where: { entityId: id, action: "commission-pending-system" } });
+    expect(JSON.parse(日!.detail ?? "{}")).toMatchObject({ 选择: "系统算", 固定了: true });
+  });
+
+  it("选系统算但底价没填：去掉标记、不固定；之后填底价照常固定", async () => {
+    const id = await 待判定订单("尾款结算");
+    await 结清(id);
+    expect(await 以(经理, () => 判项目提成待判定(id, "系统算"))).toMatchObject({ ok: true, 固定了: false });
+    expect(await 提成(id)).toBeNull();
+    expect(await 以(乙, () => 存项目底价(乙, id, 100000))).toMatchObject({ ok: true, 固定了: true });
+  });
+
+  it("别条线的销售管理收不到、不能判；这条线没有销售管理时发给系统管理员", async () => {
+    const 外 = await 造人("mg2", "测试外线销售管理", "SALES", "sales_mgr");
+    await prisma.entMember.update({ where: { userId: 外.id }, data: { line: "外贸" } });
+    await prisma.entMember.update({ where: { userId: 经理.id }, data: { line: null } });
+    忘掉企业版范围();
+    const id = await 待判定订单("尾款结算");
+    await 结清(id);
+    expect((await 提醒()).map((n) => n.userId)).toEqual([经理.id]);
+    expect(await 以(外, () => 判项目提成待判定(id, "线下"))).toMatchObject({ ok: false });
+    await prisma.entMember.update({ where: { userId: 经理.id }, data: { bizRole: "sales" } });
+    忘掉企业版范围();
+    const id2 = await 待判定订单("尾款结算");
+    await 结清(id2);
+    expect((await 提醒()).filter((n) => n.link === `/projects/${id2}`).map((n) => n.userId)).toEqual([管.id]);
+  });
+
+  it("系统管理员直接标线下结清也行（清掉待判定）", async () => {
+    const id = await 待判定订单();
+    expect(await 以(管, () => 标项目提成已线下结清(id, true))).toMatchObject({ ok: true, 变了: true });
+    expect(await prisma.project.findUniqueOrThrow({ where: { id }, select: { commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }))
+      .toMatchObject({ commissionOfflinePendingAt: null, commissionOfflineSettledAt: expect.any(Date) });
+  });
+
+  it("待判定的项目进订单（赢单）也不固定", async () => {
+    const id = (await prisma.project.create({ data: { name: "编造商机", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "首款支付", amount: 120000, commissionOfflinePendingAt: new Date() } })).id;
+    await prisma.entCommission.create({ data: { projectId: id, basePrice: 100000, updatedById: 乙.id } });
+    expect(await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "生产备货" }))).toMatchObject({ ok: true });
+    expect(await 提成(id)).toMatchObject({ basePrice: 100000, fixedAt: null });
   });
 });

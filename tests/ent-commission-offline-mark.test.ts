@@ -34,11 +34,12 @@ beforeEach(() => {
   备份 = path.join(目录, `bak-${序}`);
   const db = new DatabaseSync(库);
   db.exec(`
-    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT);
+    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER);
     CREATE TABLE EntCommission (projectId TEXT PRIMARY KEY, basePrice REAL, fixedAt INTEGER);
     INSERT INTO Project (id, name, amount, updatedAt) VALUES ('p1','甲',100,111),('p2','乙',200,222),('p3','丙',300,333),('p4','丁',400,444),('p5','戊',500,555);
     UPDATE Project SET commissionOfflineSettledAt = 999 WHERE id = 'p3';
     INSERT INTO EntCommission VALUES ('p4', 10, 888);
+    UPDATE Project SET commissionOfflinePendingAt = 777 WHERE id = 'p5';
   `);
   db.close();
 });
@@ -141,5 +142,43 @@ describe("撤销", () => {
     const r = 跑(["--undo", 日志, "--backup-dir", 备份], { CONFIRM: "yes" });
     expect(r.status).toBe(1);
     expect(标的()).toEqual(["p3"]);
+  });
+});
+
+describe("--mode pending（E-566 待判定）", () => {
+  const 待的 = () => 全().filter((r) => r.commissionOfflinePendingAt != null).map((r) => r.id);
+  const 写待 = (ids: string[]) => { 写名单(ids); return 跑(["--ids", 名单, "--write", "--mode", "pending", "--log", 日志, "--backup-dir", 备份], { CONFIRM: "yes" }); };
+
+  it("不认识的模式 / 撤销带模式：退出码 2", () => {
+    写名单(["p1"]);
+    expect(跑(["--ids", 名单, "--dry-run", "--mode", "x"]).status).toBe(2);
+    expect(跑(["--undo", 日志, "--mode", "pending"], { CONFIRM: "yes" }).status).toBe(2);
+  });
+
+  it("空跑：报数、不写；已线下结清的 / 已固定的 / 已待判定的跳过", () => {
+    写名单(["p1", "p2", "p3", "p4", "p5"]);
+    const 前 = 全();
+    const r = 跑(["--ids", 名单, "--dry-run", "--mode", "pending", "--log", 日志]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("将标 2，已标过 1，已固定提成跳过 1，库里找不到 0，已有另一种标记跳过 1");
+    expect(全()).toEqual(前);
+  });
+
+  it("写：只写待判定那一列，线下结清那列不动；日志记列；撤销只清待判定", () => {
+    const r = 写待(["p1", "p2", "p3", "p4"]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(待的()).toEqual(["p1", "p2", "p5"]);
+    expect(标的()).toEqual(["p3"]);
+    expect(日志行().filter((x) => x.操作 === "mark").map((x) => [x.id, x.列])).toEqual([["p1", "commissionOfflinePendingAt"], ["p2", "commissionOfflinePendingAt"]]);
+    const u = 跑(["--undo", 日志, "--log", path.join(目录, `up-${Date.now()}.jsonl`), "--backup-dir", 备份], { CONFIRM: "yes" });
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(待的()).toEqual(["p5"]);
+    expect(标的()).toEqual(["p3"]);
+  });
+
+  it("线下结清模式遇到已待判定的：跳过", () => {
+    expect(写(["p5"]).status).toBe(0);
+    expect(标的()).toEqual(["p3"]);
+    expect(日志行().find((x) => x.操作 === "skip")).toMatchObject({ id: "p5", 原因: "已有另一种标记" });
   });
 });

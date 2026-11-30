@@ -35,6 +35,7 @@ const ACTION_LABEL: Record<string, string> = {
   invoice: "标已开票", "invoice-undo": "撤回已开票",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
   "commission-offline": "标提成已线下结清", "commission-offline-undo": "撤销提成已线下结清",
+  "commission-pending-offline": "待判定 → 提成线下结清", "commission-pending-system": "待判定 → 提成系统算",
   // 合并客户第二批 2b（11-26）：跨负责人合并申请，两家客户上各一条（lib/enterprise/merge-request.ts）
   "merge-request": "发合并申请", "merge-approve": "同意合并", "merge-reject": "拒绝合并", "merge-request-withdraw": "撤回合并申请",
   "merge-request-void": "合并申请失效", "merge-request-done": "合并申请通过",
@@ -78,7 +79,7 @@ const ACTION_COLOR: Record<string, string> = {
   pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default",
-  "commission-offline": "gold", "commission-offline-undo": "default",
+  "commission-offline": "gold", "commission-offline-undo": "default", "commission-pending-offline": "gold", "commission-pending-system": "green",
   "merge-request": "geekblue", "merge-approve": "green", "merge-reject": "warning", "merge-request-withdraw": "default", "merge-request-void": "default", "merge-request-done": "geekblue",
 };
 

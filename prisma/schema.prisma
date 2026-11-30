@@ -995,6 +995,9 @@ model Project {
   /// 只有系统管理员能标 / 撤销（lib/project/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
   commissionOfflineSettledAt   DateTime?
   commissionOfflineSettledById String?
+  /// 提成「待判定」（E-566）：还在推进的老订单打的第三态，不阻断、不算默认提成、不固定实际提成；结清那刻提醒销售管理选线下 / 系统算。
+  /// 和 commissionOfflineSettledAt 互斥（选线下 → 清这列、写上面那列；选系统算 → 清这列）。空 = 没打
+  commissionOfflinePendingAt   DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
   remark               String?
