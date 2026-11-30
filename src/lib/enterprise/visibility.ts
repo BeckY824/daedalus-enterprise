@@ -229,8 +229,9 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 话 };
     // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线。
     // 组员的客户只认本人进的组（11-24 ②，同 按线 项目那一支只认 按线.本人；原来按整条线的人认，线上同事进组的客户也露）
+    const 线并入 = await 并入留下客户(db, 线.人们);
     return {
-      我: [id], 本人: id, 读: 线.人们, 市场: 线.人们, 组员客户: await 组员客户of(db, [id]), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
+      我: [id], 本人: id, 读: 线.人们, 市场: 线.人们, ...(线并入.length ? { 市场并入: 线并入 } : {}), 组员客户: await 组员客户of(db, [id]), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
       互看: false, 别人的: new Set(), 全拦: true, 话, 只读: 话,
     };
   }
@@ -241,11 +242,11 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 目标 = 只看的人(org, id);
   if (目标) {
     const 人们 = [id, 目标];
-    const [回避, 组员客户] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id])]);
-    const 那些 = await db.customer.findMany({ where: 市场相关客户(人们), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
+    const [回避, 组员客户, 并入] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id]), 并入留下客户(db, 人们)]);
+    const 那些 = await db.customer.findMany({ where: 市场相关客户(人们, 并入), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
     const 别人的 = new Set(那些.filter((c) => !看得到(c, [id])).map((c) => c.id));
     for (const c of 组员客户 ?? []) 别人的.add(c);
-    return { 我: [id], 本人: id, 读: 人们, 市场: 人们, 组员客户, 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
+    return { 我: [id], 本人: id, 读: 人们, 市场: 人们, ...(并入.length ? { 市场并入: 并入 } : {}), 组员客户, 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
   }
   // 规则关着：原来一律不限定；11-01 起没设业务角色的照样没权限（只看公海）；
   // 原负责人回避（11-03）规则开不开都算，能看全部的（总管理等）不回避
@@ -316,11 +317,12 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     });
     for (const c of 那些) if (!看得到(c, 范围.写)) 别人的.add(c.id);
   }
+  const 并入 = 市场.length ? await 并入留下客户(db, 市场) : [];
   if (市场.length) {
     // 市场成员相关的客户（11-04 改：负责的 + 建的且不在公海）：看得到、只能看。原来就能动的不降——自己（含实线下属）负责的、公海的，
     // 以及自己负责的项目挂着的客户（在项目下记沟通）都不算只读；只是进了组的照上面组员那条，只读（V3.5.1）
     const 那些 = await db.customer.findMany({
-      where: 市场相关客户(市场),
+      where: 市场相关客户(市场, 并入),
       select: {
         id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } },
         projects: { where: { deletedAt: null }, select: { ownerId: true } },
@@ -339,6 +341,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),
+    ...(并入.length ? { 市场并入: 并入 } : {}),
     ...带市场全看,
     ...带回避,
     ...带组员,
@@ -358,6 +361,35 @@ export function 本线建的名单条件(条线: Pick<按线范围, "人们">, �
 
 /** 组员客户名单的上限：再多 IN 又长、也怕碰 SQLite 参数上限，退回按关联写的子查询 */
 const 组员名单上限 = 300;
+
+/**
+ * 市场成员创建的客户被销售合并走后留下的那家（E-575，P-看-05：「自己创建且不在公海」的口径跟着合并走）：
+ * 合并单（kind 客户、没撤回）的 fromCreatorId 是这几位 → intoId，再顺着「留下的又被并走」追到链尾（A 并入 B、B 再并入 C 时落在 C）；
+ * 只留还在用（没进回收站）、不在公海的。不改 CustomerCreator；撤回后合并单状态变了，下次算范围名单里就没有。
+ * 过上限（组员名单上限）只留前面这些（现库一位运营几张）。db 是底层 defaultClient（不过软删扩展），自己带 deletedAt
+ */
+export async function 并入留下客户(db: PrismaClient, 人们: readonly string[]): Promise<string[]> {
+  if (!人们.length) return [];
+  const 起 = await db.entCustomerMerge.findMany({ where: { kind: "客户", status: "已合并", fromCreatorId: { in: [...人们] } }, select: { intoId: true } });
+  if (!起.length) return [];
+  const 见 = new Set<string>(起.map((m) => m.intoId));
+  let 头 = [...见];
+  for (let 层 = 0; 层 < 20 && 头.length; 层++) {
+    const 下: string[] = [];
+    for (let i = 0; i < 头.length; i += 500) {
+      const 行 = await db.entCustomerMerge.findMany({ where: { kind: "客户", status: "已合并", fromId: { in: 头.slice(i, i + 500) } }, select: { intoId: true } });
+      for (const m of 行) if (!见.has(m.intoId)) { 见.add(m.intoId); 下.push(m.intoId); }
+    }
+    头 = 下;
+  }
+  const 全 = [...见];
+  const 出: string[] = [];
+  for (let i = 0; i < 全.length; i += 500) {
+    const 行 = await db.customer.findMany({ where: { id: { in: 全.slice(i, i + 500) }, deletedAt: null, pool: { is: null } }, select: { id: true } });
+    for (const c of 行) 出.push(c.id);
+  }
+  return 出.slice(0, 组员名单上限);
+}
 
 /** 这几位以组员身份（点了同意）加入的项目挂着的客户编号（见 限定.组员客户）；一个都没有回 undefined，查询不多任何条件 */
 async function 组员客户of(db: PrismaClient, 人们: string[]): Promise<string[] | null | undefined> {

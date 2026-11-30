@@ -15,7 +15,8 @@
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
 import type { PrismaClient, Prisma } from "@/generated/prisma";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 照限定 } from "@/lib/team-scope";
+import { prisma } from "@/lib/prisma";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
@@ -665,14 +666,30 @@ export async function 重算最近跟进(tx: Tx, customerId: string) {
  * 另补：系统管理员判的申请，合并前现算的「本该同意」的同事（项目负责人等），名单里没有的补发这一条，已收过的不重复（E-429 承诺同事合并后照常收合并通知）
  */
 async function 合并后通知({ A, B }: { A: 客户行; B: 客户行 }, me: 合并人, 已另通知: readonly string[] = [], 另补: readonly string[] = []): Promise<void> {
-  const 收 = [...new Set([B.creator?.userId, B.channelOwnerId || B.channel?.channelOwnerId, A.salesOwnerId, B.salesOwnerId, ...另补])].filter((u) => u && u !== me.id && !已另通知.includes(u));
-  await notify(收, {
+  const 收 = [...new Set([B.creator?.userId, B.channelOwnerId || B.channel?.channelOwnerId, A.salesOwnerId, B.salesOwnerId, ...另补])].filter((u): u is string => !!u && u !== me.id && !已另通知.includes(u));
+  // 链接只给打得开的人（E-575）：留下那家对收件人不可见（例如在公海、他不在圈里）就只发文字，不带链接，免得点进去「没有找到这条记录」
+  const 能开 = new Set<string>();
+  for (const u of 收) if (await 看得到留下客户(u, A.id)) 能开.add(u);
+  const 内容 = {
     kind: 合并通知种类,
     title: `「${名(B)}」已并入「${名(A)}」`,
     body: `${me.name}把「${名(B)}」${客户编号文字(B.customerNo) ?? ""}并进了「${名(A)}」${客户编号文字(A.customerNo) ?? ""}，联系人、项目、沟通都已挪过去；${撤回期限天数} 天内可整单撤回。`,
-    link: `/customers/${A.id}`,
     key: `merge:${B.id}:${A.id}:${Date.now()}`,
-  });
+  };
+  await notify(收.filter((u) => 能开.has(u)), { ...内容, link: `/customers/${A.id}` });
+  await notify(收.filter((u) => !能开.has(u)), 内容);
+}
+
+/** 这位按他自己的范围看不看得到留下的客户（走带限定的客户端，限定层说了算）；没判成当看不到、通知不带链接 */
+async function 看得到留下客户(userId: string, 客户id: string): Promise<boolean> {
+  try {
+    const { 以谁的身份 } = await import("./visibility");
+    const 行 = await 照限定(() => 以谁的身份(userId, () => prisma.customer.findFirst({ where: { id: 客户id }, select: { id: true } })));
+    return !!行;
+  } catch (e) {
+    console.warn("[合并客户] 通知收件人可见没判成，不带链接：", e instanceof Error ? e.message : e);
+    return false;
+  }
 }
 
 /* ───────────────────────── 撤回 ───────────────────────── */
