@@ -25,7 +25,7 @@ export const 历史待补筛参数 = "histTodo";
 export const 历史待补列表链接 = `/projects?${历史待补筛参数}=1`;
 
 /** Project.importTodo 的两个取值 */
-export const 导入待办类们 = { 历史待补: "历史待补", 待认领: "待认领" } as const;
+export const 导入待办类们 = { 历史待补: "历史待补", 待认领: "待认领", 卡着待认领: "卡着待认领" } as const;
 export type 导入线索类 = (typeof 导入待办类们)[keyof typeof 导入待办类们];
 
 /** 只标这条业务线负责人名下的（E-577：577 / 276 是外贸那批；别的线先不动） */
@@ -41,10 +41,21 @@ export const 历史待补通知 = {
   键: "import-history-todo:v1",
 } as const;
 
-/** 定类：创建人认不出（空 / 系统补建）或没负责人的不分类；其余创建人 = 负责人 → 历史待补，否则待认领。落库、回填共用 */
-export function 定导入待办类(p: { creatorId: string | null; ownerId: string | null }, 系统创建人: readonly string[]): 导入线索类 | null {
+/** 业务角色串（逗号分隔，含兼任）里有没有这个角色 */
+export const 角色串含 = (bizRole: string | null | undefined, 角色: string): boolean => (bizRole ?? "").split(",").some((x) => x.trim() === 角色);
+/** 带销售角色（sales，含兼任）：负责人认这个（E-581 四.4：负责人不带销售角色的导入线索也归待认领） */
+export const 带销售角色 = (bizRole: string | null | undefined): boolean => 角色串含(bizRole, "sales");
+/** 销售或销售管理（sales / sales_mgr，含兼任）：原创建人认这个（E-581 四.3：创建人当前是销售 / 销售管理的，导入他建的不自动归待认领） */
+export const 带销售类角色 = (bizRole: string | null | undefined): boolean => 角色串含(bizRole, "sales") || 角色串含(bizRole, "sales_mgr");
+
+/**
+ * 定类：创建人认不出（空 / 系统补建）或没负责人的不分类；其余创建人 = 负责人 → 历史待补，否则待认领。落库、回填共用。
+ * 创建人当前带销售 / 销售管理角色（创建人带销售类角色 = true，E-581 四.3）的导入他建不归待认领、不分类（留原样）；历史待补（创建人 = 负责人）不受影响
+ */
+export function 定导入待办类(p: { creatorId: string | null; ownerId: string | null }, 系统创建人: readonly string[], 创建人带销售类角色 = false): 导入线索类 | null {
   if (!p.creatorId || !p.ownerId || 系统创建人.includes(p.creatorId)) return null;
-  return p.creatorId === p.ownerId ? 导入待办类们.历史待补 : 导入待办类们.待认领;
+  if (p.creatorId === p.ownerId) return 导入待办类们.历史待补;
+  return 创建人带销售类角色 ? null : 导入待办类们.待认领;
 }
 
 /** 客户名下没有有效沟通：没删、类型不是任务 / 提醒、不是同号留痕（标题以 同号标题 开头，或挂项目的节点是 同号节点 —— 二者同一个字符串，同 q3 判法）。谁记的都算（待认领那支用） */
@@ -80,5 +91,30 @@ function 导入待办范围(类: 导入线索类): Prisma.ProjectWhereInput {
 }
 /** 历史待补的候选：范围内、标了历史待补。真不真待补还要看负责人本人有没有记过有效沟通（import-history-db.ts 历史待补集合），不能直接当「是」用 */
 export const 历史待补候选条件 = 导入待办范围(导入待办类们.历史待补);
-/** 并进 待认领条件 的那一支：范围内、客户名下没有有效沟通（谁记的都算）、没推进过节点（同补建那支，记一条沟通或推进节点就不再是待认领） */
-export const 导入待认领条件: Prisma.ProjectWhereInput = { ...导入待办范围(导入待办类们.待认领), customer: 客户没有有效沟通, ...没推进过节点 };
+/**
+ * 「卡着」的待认领（E-581 六）：负责人不带销售角色、只有建档那一条沟通、之后没人再记的线索（e577-stuck-list.mjs 口径）。
+ * 这类客户名下本来就有建档首条，客户没有有效沟通 这条用不了；改成「回填判定时刻之后没有新的有效沟通」：沟通起点 = 判定当天，之后任何人记了有效沟通就撤
+ * （建档首条都在这之前；判定当天以后才建、首条在起点之后的，当作已有新沟通，不进这一类）。11-30 17:30（北京）= 09:30Z
+ */
+export const 卡着待认领沟通起点 = new Date("2026-11-30T09:30:00.000Z");
+const 卡着客户没有新沟通 = {
+  followUps: {
+    none: {
+      deletedAt: null,
+      createdAt: { gte: 卡着待认领沟通起点 },
+      type: { notIn: ["TASK", "REMIND"] },
+      AND: [{ NOT: { title: { startsWith: 同号标题 } } }, { NOT: { projectNode: { is: { node: 同号标题 } } } }],
+    },
+  },
+} satisfies Prisma.CustomerWhereInput;
+/**
+ * 并进 待认领条件 的那一支（两种）：
+ *   一、范围内（importTodo = 待认领）、客户名下没有有效沟通（谁记的都算）、没推进过节点（同补建那支，记一条沟通或推进节点就不再是待认领）；
+ *   二、范围内（importTodo = 卡着待认领）、判定时刻之后没有新沟通、没推进过节点。
+ */
+export const 导入待认领条件: Prisma.ProjectWhereInput = {
+  OR: [
+    { ...导入待办范围(导入待办类们.待认领), customer: 客户没有有效沟通, ...没推进过节点 },
+    { ...导入待办范围(导入待办类们.卡着待认领), customer: 卡着客户没有新沟通, ...没推进过节点 },
+  ],
+};

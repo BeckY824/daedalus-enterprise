@@ -7,7 +7,7 @@ import { notify } from "../enterprise/notify";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
-import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 定导入待办类 } from "./import-history";
+import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色, 卡着待认领沟通起点 } from "./import-history";
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
@@ -106,6 +106,29 @@ async function 外贸负责人们(db: Pick<Prisma.TransactionClient, "entMember"
   return 出;
 }
 
+/** 公海领取（负责人自己领的）/ 别人转给他 / 别人分配给他：这几条不是「导入时就在他名下」的。同一套判法 导入标记回填、导入标记回填二 共用 */
+async function 被换手的(db: Pick<Prisma.TransactionClient, "projectNodeLog" | "entLeadAssign">, 组: readonly { id: string; ownerId: string }[]): Promise<Set<string>> {
+  const ids = 组.map((r) => r.id);
+  const 痕 = await 看全部(() => db.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, toOwnerId: true } }));
+  const 分配 = await 看全部(() => db.entLeadAssign.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, toUserId: true, byUserId: true } }));
+  const 出 = new Set<string>();
+  for (const 项 of 组) {
+    const o = 项.ownerId;
+    if (痕.some((l) => l.projectId === 项.id && l.toOwnerId === o && (l.kind === "pool-claim" ? true : l.userId !== o))) 出.add(项.id); // 公海领取 / 别人转给他
+    else if (分配.some((a) => a.projectId === 项.id && a.toUserId === o && a.byUserId !== o && a.byUserId !== "system")) 出.add(项.id);
+  }
+  return 出;
+}
+
+/** 这批人里当前带销售 / 销售管理角色（含兼任）的：原创建人认这个（E-581 四.3）。不看业务线、不看在职 */
+async function 销售类们(db: Pick<Prisma.TransactionClient, "entMember">, ids: readonly (string | null)[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
+    for (const m of await db.entMember.findMany({ where: { userId: { in: 组 } }, select: { userId: true, bizRole: true } })) if (带销售类角色(m.bizRole)) 出.add(m.userId);
+  }
+  return 出;
+}
+
 /**
  * 老数据一次性回填。「导入的」（照 e577/q3.mjs 的判定）= 项目在对照表 EntExternalRef（entity = opportunity）或导入记录 EntImportRow（opportunity、create）里，
  * 或项目挂的客户在对照表里（entity = customer，销帮帮全量导入的客户，上面的线索项目是补建 / 自建的），或项目自己带 importBatch。
@@ -113,29 +136,25 @@ async function 外贸负责人们(db: Pick<Prisma.TransactionClient, "entMember"
  * 把还没标过（importedAt 空）的项目写上 importedAt（取项目建档时间）；外贸线负责人名下的再按 创建人 vs 负责人 定 importTodo。dryRun 只数不写。
  * 返回各类条数（非外贸 = 导入的、负责人不在外贸线的，报给总控）。只在启动回填一次里调；之后项目不再自动补标（销售自建的项目不是导入的）
  */
-export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pick<Prisma.TransactionClient, "project" | "entMember" | "entExternalRef" | "entImportRow" | "projectNodeLog" | "entLeadAssign"> = prisma): Promise<{ 导入的: number; 待标: number; 历史待补: number; 待认领: number; 非外贸: number }> {
+export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pick<Prisma.TransactionClient, "project" | "entMember" | "entExternalRef" | "entImportRow" | "projectNodeLog" | "entLeadAssign"> = prisma): Promise<{ 导入的: number; 待标: number; 历史待补: number; 待认领: number; 非外贸: number; 创建人销售留原样: number }> {
   const 项目号 = new Set<string>();
   for (const r of await 看全部(() => db.entExternalRef.findMany({ where: { entity: "opportunity" }, select: { targetId: true } }))) 项目号.add(r.targetId);
   for (const r of await 看全部(() => db.entImportRow.findMany({ where: { entity: "opportunity", kind: "create" }, select: { targetId: true } }))) 项目号.add(r.targetId);
   const 客户号 = new Set((await 看全部(() => db.entExternalRef.findMany({ where: { entity: "customer" }, select: { targetId: true } }))).map((r) => r.targetId));
   const 全 = await 看全部(() => db.project.findMany({ where: { importedAt: null }, select: { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, importBatch: true } }));
   const 导入们 = 全.filter((r) => 项目号.has(r.id) || 客户号.has(r.customerId) || !!r.importBatch);
-  const 出 = { 导入的: 导入们.length, 待标: 导入们.length, 历史待补: 0, 待认领: 0, 非外贸: 0 };
+  const 出 = { 导入的: 导入们.length, 待标: 导入们.length, 历史待补: 0, 待认领: 0, 非外贸: 0, 创建人销售留原样: 0 };
   for (const 组 of 分块(导入们)) {
     const 外贸 = await 外贸负责人们(db, 组.map((r) => r.ownerId));
-    const ids = 组.map((r) => r.id);
-    const 痕 = await 看全部(() => db.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, toOwnerId: true } }));
-    const 分配 = await 看全部(() => db.entLeadAssign.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, toUserId: true, byUserId: true } }));
-    const 被换手 = new Set<string>();
-    for (const 项 of 组) {
-      const o = 项.ownerId;
-      if (痕.some((l) => l.projectId === 项.id && l.toOwnerId === o && (l.kind === "pool-claim" ? true : l.userId !== o))) 被换手.add(项.id); // 公海领取 / 别人转给他
-      else if (分配.some((a) => a.projectId === 项.id && a.toUserId === o && a.byUserId !== o && a.byUserId !== "system")) 被换手.add(项.id);
-    }
+    const 创建人销售类 = await 销售类们(db, 组.map((r) => r.creatorId));
+    const 被换手 = await 被换手的(db, 组);
     const 分: Record<string, string[]> = { 历史待补: [], 待认领: [], 无: [] };
     for (const r of 组) {
       if (!外贸.has(r.ownerId)) 出.非外贸++; // 含外贸线但不带销售角色的
-      const 类 = r.importBatch !== 补建批次 && 外贸.has(r.ownerId) && !被换手.has(r.id) ? 定导入待办类(r, 系统创建人) : null;
+      const 可定 = r.importBatch !== 补建批次 && 外贸.has(r.ownerId) && !被换手.has(r.id);
+      const 创建人销售 = !!r.creatorId && 创建人销售类.has(r.creatorId);
+      const 类 = 可定 ? 定导入待办类(r, 系统创建人, 创建人销售) : null;
+      if (可定 && !类 && 定导入待办类(r, 系统创建人) === 导入待办类们.待认领) 出.创建人销售留原样++; // E-581 四.3：留原样（只写 importedAt）
       分[类 ?? "无"].push(r.id);
     }
     出.历史待补 += 分.历史待补.length;
@@ -149,6 +168,9 @@ export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pi
   }
   return 出;
 }
+
+/** 日志「操作人」说明（E-581 三：看的人别以为服务方账号有管理员权限）。以后脚本动正式库的日志都带这一句 */
+export const 操作人说明 = "服务方按客户方批准与指令执行，服务方账号本身没有正式库管理员权限";
 
 /** 回填做过了的记号（Setting）：只做一次，之后销售自建的项目不会被当成导入的补标 */
 export const 回填记号key = "enterprise.import_history.backfilled";
@@ -169,8 +191,9 @@ async function 写回填日志(): Promise<boolean> {
     summary: `导入标记回填：历史待补 ${历史待补}、待认领 ${待认领}（${执行人}执行，冯巍耀批准，E-577 第四条）`,
     detail: {
       执行人,
+      操作人说明: 操作人说明,
       批准人: "冯巍耀（客户方系统管理员）",
-      依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领",
+      依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领；E-581 四.3：原创建人当前带销售 / 销售管理角色的留原样",
       改前: "无标记",
       改后: { 历史待补, 待认领 },
       备份: "上线部署前 c2 自动备份",
@@ -203,4 +226,119 @@ export function 导入标记回填一次(): Promise<number> {
       return 0;
     });
   return g.__entImportMarkFill;
+}
+
+/** 在职成员里不带销售角色的（EntMember 有行、账号在职、bizRole 不含 sales，不看业务线）：销管、渠道运营、市场管理等。没有成员行 / 已停用的不算（他们名下的老线索不是这次的范围） */
+async function 在职非销售们(db: Pick<Prisma.TransactionClient, "entMember" | "user">, ids: readonly (string | null)[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
+    const 成员 = (await db.entMember.findMany({ where: { userId: { in: 组 } }, select: { userId: true, bizRole: true } })).filter((m) => !带销售角色(m.bizRole));
+    if (!成员.length) continue;
+    for (const u of await db.user.findMany({ where: { id: { in: 成员.map((m) => m.userId) }, active: true }, select: { id: true } })) 出.add(u.id);
+  }
+  return 出;
+}
+
+/** 「卡着」只看这天之后建的（10-31 00:00 北京）：同 e577-stuck-list.mjs 的 CUT */
+const 卡着建于起点 = new Date("2026-10-30T16:00:00.000Z");
+
+/**
+ * 第二次一次性回填（客户 E-581 四.4 + 六，11-30）：负责人不带销售角色的线索归待认领，两支：
+ *   一、导入的（importedAt 有值、importTodo 空、线索阶段还在走、负责人是在职成员且不带销售角色、不是 11-17 补建批次、不是「被换手」的：公海领取 / 别人转给 / 别人分配，同第一次回填的判法）→ importTodo = 待认领，
+ *       之后是不是「现在还算待认领」按 导入待认领条件 现算（线索阶段、没结局、不在公海、客户名下没有有效沟通、没推进过节点），市场成员自己建的不是导入的（importedAt 空）不动；
+ *   二、「卡着的」（e577-stuck-list.mjs 口径：线索阶段还在走、10-31 之后建、负责人是在职成员且不带销售角色、建档首条有内容、之后负责人没再记过有效沟通），且没被第一支带上 → importTodo = 卡着待认领。
+ * 只写没标过的（importTodo 空）。dryRun 只数不写。返回各类条数
+ */
+export async function 导入标记回填二(opts: { dryRun?: boolean } = {}, db: Pick<Prisma.TransactionClient, "project" | "entMember" | "projectNodeLog" | "entLeadAssign" | "followUp" | "user"> = prisma): Promise<{ 导入的: number; 卡着的: number; 卡着其中已是导入的: number }> {
+  const 出 = { 导入的: 0, 卡着的: 0, 卡着其中已是导入的: 0 };
+  const 选 = { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, importedAt: true, importBatch: true } as const;
+  // 一、导入的
+  const 导 = await 看全部(() => db.project.findMany({
+    where: { importedAt: { not: null }, importTodo: null, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, OR: [{ importBatch: null }, { importBatch: { not: 补建批次 } }] },
+    select: 选,
+  }));
+  const 一 = new Set<string>();
+  for (const 组 of 分块(导)) {
+    const 非销人 = await 在职非销售们(db, 组.map((r) => r.ownerId));
+    const 非销 = 组.filter((r) => 非销人.has(r.ownerId));
+    const 换 = await 被换手的(db, 非销);
+    for (const r of 非销) if (!换.has(r.id)) 一.add(r.id);
+  }
+  出.导入的 = 一.size;
+  // 二、卡着的
+  const 词 = await 读占位词();
+  const 候 = await 看全部(() => db.project.findMany({ where: { phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, importTodo: null, createdAt: { gte: 卡着建于起点 } }, select: 选 }));
+  const 二 = new Set<string>();
+  for (const 组 of 分块(候)) {
+    const 非销负责人 = await 在职非销售们(db, 组.map((r) => r.ownerId));
+    const 小 = 组.filter((r) => 非销负责人.has(r.ownerId));
+    if (!小.length) continue;
+    const 沟通们 = await 看全部(() => db.followUp.findMany({
+      where: { customerId: { in: [...new Set(小.map((r) => r.customerId))] }, deletedAt: null, type: { notIn: [...不是沟通的类型] } },
+      select: { id: true, customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, projectNode: { select: { node: true, projectId: true, withProjectCreate: true } } },
+    }));
+    for (const p of 小) {
+      const L = 沟通们.filter((f) => f.customerId === p.customerId);
+      const 首 = L.filter((f) => (f.projectNode?.projectId === p.id && f.projectNode.withProjectCreate) || (f.ownerId === p.creatorId && Math.abs(f.createdAt.getTime() - p.createdAt.getTime()) < 60000 && (!f.projectNode || f.projectNode.projectId === p.id)))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+      if (!首 || 首.ownerId !== p.ownerId || !是有效沟通(首, 首.projectNode?.node, 词)) continue;
+      if (L.some((f) => f.ownerId === p.ownerId && f.id !== 首.id && f.createdAt > 首.createdAt && 是有效沟通(f, f.projectNode?.node, 词))) continue;
+      // 判定后新沟通撤标的起点（卡着待认领沟通起点）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
+      if (首.createdAt >= 卡着待认领沟通起点) continue;
+      二.add(p.id);
+    }
+  }
+  出.卡着其中已是导入的 = [...二].filter((id) => 一.has(id)).length;
+  for (const id of 一) 二.delete(id);
+  出.卡着的 = 二.size;
+  if (opts.dryRun) return 出;
+  for (const [值, 号们] of [[导入待办类们.待认领, [...一]], [导入待办类们.卡着待认领, [...二]]] as const) {
+    for (const 组 of 分块(号们)) await 看全部(() => db.project.updateMany({ where: { id: { in: 组 }, importTodo: null }, data: { importTodo: 值 } }));
+  }
+  return 出;
+}
+
+/** 第二次回填做过了的记号（Setting）：新键，不和第一次的 回填记号key 混 */
+export const 回填二记号key = "enterprise.import_history.backfilled2";
+async function 写回填二日志(): Promise<boolean> {
+  const 组 = await prisma.project.groupBy({ by: ["importTodo"], where: { importTodo: { in: [导入待办类们.待认领, 导入待办类们.卡着待认领] } }, _count: { _all: true } });
+  const 数 = (类: string) => 组.find((g) => g.importTodo === 类)?._count._all ?? 0;
+  const 执行人 = "Becky（服务方）";
+  const 已有 = () => prisma.auditLog.count({ where: { entity: "Setting", entityId: 回填二记号key, userName: 执行人 } });
+  if (await 已有()) return false;
+  await recordAudit({
+    user: { id: "system", name: 执行人 },
+    action: "update",
+    entity: "Setting",
+    entityId: 回填二记号key,
+    summary: `导入标记回填二：负责人不带销售角色的线索归待认领（${执行人}执行，冯巍耀批准，E-581 四.4、六）`,
+    detail: {
+      执行人,
+      操作人说明,
+      批准人: "冯巍耀（客户方系统管理员）",
+      依据指令: "E-581 四.4：负责人不带销售角色、不在 11-17 补建批次的导入线索归待认领；E-581 六：卡着的线索里负责人不带销售角色的直接归待认领",
+      改前: "无标记",
+      改后: { 待认领合计: 数("待认领"), 卡着待认领: 数("卡着待认领") },
+      备份: "上线部署前 c2 自动备份",
+    },
+  });
+  if (!(await 已有())) throw new Error("导入标记回填二日志没写进去");
+  return true;
+}
+const g2 = globalThis as unknown as { __entImportMarkFill2?: Promise<number> };
+/** 服务启动时排着跑（instrumentation.ts，排在 导入标记回填一次 之后）：同 导入标记回填一次，新记号；日志先写、读回确认，再写记号 */
+export function 导入标记回填二一次(): Promise<number> {
+  g2.__entImportMarkFill2 ??= (async () => {
+    if (!企业版() || (await getSetting<string>(回填二记号key))) return 0;
+    if (!(await getSetting<string>(回填记号key))) return 0; // 第一次回填没做完（importedAt 还没标）：这次不做、不写记号，下次启动再来
+    const r = await 导入标记回填二();
+    if (r.导入的 + r.卡着的 > 0) await 写回填二日志();
+    await setSetting(回填二记号key, new Date().toISOString());
+    return r.导入的 + r.卡着的;
+  })().catch((e) => {
+    g2.__entImportMarkFill2 = undefined;
+    console.error("[导入标记二] 回填出错，下次再试", e);
+    return 0;
+  });
+  return g2.__entImportMarkFill2;
 }

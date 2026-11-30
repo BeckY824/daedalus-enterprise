@@ -33,7 +33,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   王 = (await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } })).id;
   李 = (await prisma.user.create({ data: { email: "l@t", password: "x", name: "李", role: "SALES" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 王, bizRole: "sales", line: "外贸" }, { userId: 李, bizRole: "sales", line: "外贸" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 王, bizRole: "sales", line: "外贸" }, { userId: 李, bizRole: "channel_ops", line: "外贸" }] });
   await setSetting("business", { projectMode: true });
   await setSetting(规则.线索分配.key, true);
   await setSetting(超时转生效key, "2020-01-01T00:00:00.000Z");
