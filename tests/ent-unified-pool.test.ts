@@ -9,6 +9,7 @@
  *   - 无效：老板、主管能标；标了领不了、分不了；只有老板能恢复；都留审计
  *   - 筛排：属性 → 关键词 → 快捷 → 排序；按钮上的数不受快捷本身影响
  */
+import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -265,7 +266,7 @@ async function 客户(ownerId: string) {
 async function 项目(ownerId: string, customerId: string, 补: Record<string, unknown> = {}) {
   return (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } })).id;
 }
-const 名字们 = async (ids: string[]) => (await Promise.all(ids.map(async (id) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).name))).join("、");
+const 名字们 = async (ids: string[]) => (await Promise.all(ids.map(async (id) => 客户显名(await prisma.customer.findUniqueOrThrow({ where: { id } }))))).join("、");
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
 const 退回数 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolReturns;
 const 负责人 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;

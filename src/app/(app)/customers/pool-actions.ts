@@ -155,7 +155,7 @@ async function 无效回执(无效: Set<string>, ids: string[], 动作: "分" | 
   const 名 = new Map<string, string>();
   const 要 = [...无效];
   for (let i = 0; i < 要.length; i += 500) {
-    for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 要.slice(i, i + 500) } }, select: { id: true, name: true } }))) 名.set(c.id, c.name);
+    for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 要.slice(i, i + 500) } }, select: 显名列 }))) 名.set(c.id, 客户显名(c)); // 和公海列表同一个叫法（简称 → 全称 → 编号），全称选填不会出空名
   }
   const 序 = [...new Set(ids)].filter((x) => 无效.has(x)).map((x) => 名.get(x) ?? "（已删除）");
   return { 无效: 无效.size, 无效说明: 无效跳过话(序, 动作) };

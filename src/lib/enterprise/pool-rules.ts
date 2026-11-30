@@ -111,7 +111,7 @@ export const 无效客户不能领短话 = "标了无效，要系统管理员先
 /** 分配 / 领取时被跳过的无效客户，回执逐个列名字：超过 10 个只列前 10 个，后面写「等 n 个」 */
 export function 无效跳过话(names: string[], 动作: "分" | "领"): string {
   const 前 = names.slice(0, 10).join("、");
-  return `这${names.length > 10 ? ` ${names.length} 个` : "几个"}是无效客户，没${动作}：${前}${names.length > 10 ? `等 ${names.length} 个` : ""}`;
+  return `这${names.length > 10 ? ` ${names.length} 个` : names.length === 1 ? "个" : "几个"}是无效客户，没${动作}：${前}${names.length > 10 ? `等 ${names.length} 个` : ""}`;
 }
 /** 给标了无效的公海客户记沟通：记沟通会顺手领取，无效客户领不了（M-权限-03），原来照存一条、人没领到；改成整条不存，说清先恢复（同 P-公海-01 不能领的不记） */
 export const 无效客户不能记沟通话 = "这位客户标了无效，领不了也不能记沟通，要系统管理员先恢复";
