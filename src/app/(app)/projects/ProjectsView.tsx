@@ -63,9 +63,9 @@ import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
 /** 待认领（pending-claim.ts，E-564）的小标：11-17 补建、导入他建、负责人不带销售角色的导入线索、卡着的，客户名下之后没新沟通、没人推进过节点的项目；不算持有。灰色，样式同 重复咨询标 */
-const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={`${历史待补叫法}：${历史待补提示}`}>{历史待补短叫法}</Tag>;
-const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：还没人真接手的线索——11-17 补建的、别人导入给你的（原创建人是销售的除外）、负责人没有销售角色的导入线索，以及负责人没有销售角色、建档后一直没再跟进的线索。不算在持有数里；记一条沟通或推进节点就自动不再是待认领。">待认领</Tag>;
-const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索">重复咨询</Tag>;
+const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={`${历史待补叫法}：${历史待补提示}`}><span className="tag-long">{历史待补短叫法}</span><span className="tag-short">补</span></Tag>;
+const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：还没人真接手的线索——11-17 补建的、别人导入给你的（原创建人是销售的除外）、负责人没有销售角色的导入线索，以及负责人没有销售角色、建档后一直没再跟进的线索。不算在持有数里；记一条沟通或推进节点就自动不再是待认领。"><span className="tag-long">待认领</span><span className="tag-short">待</span></Tag>;
+const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索"><span className="tag-long">重复咨询</span><span className="tag-short">重</span></Tag>;
 
 /** 看板列的颜色：三个阶段沿用商机管道的蓝绿黄（企业版进程列跟所在阶段），成功交付（企业版叫 交付结清）粉、没成（流失 / 丢单）灰 */
 const 列色: Record<看板列, string> = {
