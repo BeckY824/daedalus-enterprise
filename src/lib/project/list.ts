@@ -31,6 +31,7 @@ import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
+import { 待认领的ids } from "./pending-claim-db";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -660,7 +661,7 @@ async function 拼项目行(
   // 公海里的项目负责人一栏写原负责人（企业版库里已清空，从留痕取）
   const 原负责人 = await 历史负责人们(prisma, rows.filter((r) => r.pooledAt).map((r) => r.id));
   const 负责人of = (p: 行带include) => (p.pooledAt ? 原负责人.get(p.id) ?? p.ownerId : p.ownerId);
-  const [人, 可见, 收回, 待复核, 后售们] = await Promise.all([
+  const [人, 可见, 收回, 待复核, 后售们, 待认领们] = await Promise.all([
     // 定时分配的接手人（PR3）一并取名字
     prisma.user.findMany({ where: { id: { in: [...new Set([...rows.map(负责人of), ...rows.flatMap((r) => (r.scheduledAssignTo ? [r.scheduledAssignTo] : []))])] } }, select: { id: true, name: true } }),
     看得到的客户(rows.map((r) => r.customerId)),
@@ -668,6 +669,8 @@ async function 拼项目行(
     c.待复核 ? Promise.resolve(c.待复核) : 企 ? 待我复核的(me) : Promise.resolve([]),
     // 后售培育（P-界面-63）：这一页一次判完（后售项目们，一句查交付结清），不逐行查
     企 ? 后售项目们(rows) : Promise.resolve(new Set<string>()),
+    // 待认领小标（E-564）：只有补建批次的行才查库，一页最多 100 行
+    企 ? 待认领的ids(rows) : Promise.resolve(new Set<string>()),
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
   // 市场视角：等我拍板的市场复核那几条照旧能进详情（复核要看来龙去脉）；验证结果的「待」按规则实际交给谁算（同详情页）
@@ -695,7 +698,7 @@ async function 拼项目行(
     id: p.id, name: p.name, customerId: p.customerId, customerName: 露(p) ? 客户显名({ id: p.customerId, ...p.customer }) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
-    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
+    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
