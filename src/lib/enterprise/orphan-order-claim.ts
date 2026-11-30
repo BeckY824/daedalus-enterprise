@@ -18,6 +18,7 @@ import { 企业版 } from "./switch";
 import { 项目业务线 } from "./assign-line";
 import { 条线的线, 条线范围of } from "./line-viewer";
 import { 不能当负责人话, 只读角色, 只看的人, 是销售角色, 是系统管理员 } from "./permissions";
+import { 查完再写, 库忙错误 } from "@/lib/check-then-write";
 import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
 import { 记换负责人 } from "@/lib/owner-log-db";
 import { 客户显名, 显名列 } from "./customer-title";
@@ -123,11 +124,14 @@ export async function 认领老订单写(me: 谁, projectId: string, 新: string
   const 线 = org.成员.get(新)?.line ?? null;
   if (线 && 线 !== 项目业务线(p, org.成员)) return { ok: false, error: "新负责人不在这个订单的业务线里" };
 
-  const 做 = await 看全部(() => prisma.$transaction(async (tx) => {
+  let 做: boolean;
+  try {
+    做 = await 看全部(() => 查完再写(async (tx) => {
     // 事务里再核一遍：被别人先认了就不动
-    const 还在 = await tx.project.count({ where: { id: p.id, ownerId: 占位, pooledAt: null, deletedAt: null } });
+    const 还在 = await tx.project.count({ where: { id: p.id, ownerId: 占位, phase: "订单", awaitAssignAt: null, pooledAt: null, deletedAt: null } });
     if (!还在) return false;
-    await 转项目(tx, { customerId: p.customerId, pooledAt: null, deletedAt: null, ownerId: 占位 }, 新, me.id, true, 认领痕说明);
+    // 只转这一个项目（同客户别线订单、线索 / 商机阶段的占位项目、待分配的不跟着转）
+    await 转项目(tx, { id: p.id, ownerId: 占位, pooledAt: null, deletedAt: null }, 新, me.id, true, 认领痕说明);
     // 客户也挂占位账号才转客户（客户已经有真负责人的，只转项目）
     const 换 = await tx.customer.updateMany({ where: { id: p.customerId, salesOwnerId: 占位 }, data: { salesOwnerId: 新 } });
     if (换.count) {
@@ -137,6 +141,11 @@ export async function 认领老订单写(me: 谁, projectId: string, 新: string
     }
     return true;
   }, { timeout: 30_000 }));
+  } catch (e) {
+    // 抢锁超时 / 事务超时：什么都没改，给友好提示（照 check-then-write）
+    if (e instanceof 库忙错误) return { ok: false, error: e.message };
+    throw e;
+  }
   if (!做) return { ok: false, error: "这个订单已经有人认领了，刷新看看" };
   return { ok: true, 项目名: p.name, customerId: p.customerId };
 }

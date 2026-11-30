@@ -194,6 +194,18 @@ describe("认领", () => {
     expect(await 项目主(商机.p.id)).toBe(占位);
   });
 
+  it("同客户名下还有别线订单、线索阶段的占位项目：认领一个，另两个不动", async () => {
+    const d = await 摆老订单();
+    const 别线 = await prisma.project.create({ data: { name: "别线订单", customerId: d.c.id, ownerId: 占位, creatorId: 系统, phase: "订单", node: "合同签订", bizLine: "外贸" } });
+    const 线索 = await prisma.project.create({ data: { name: "线索项目", customerId: d.c.id, ownerId: 占位, creatorId: 系统, phase: "线索", node: "新线索", bizLine: "内贸" } });
+    当(内贸管理);
+    expect(await 认领老订单(d.p.id, 内贸销售)).toMatchObject({ ok: true });
+    expect(await 项目主(d.p.id)).toBe(内贸销售);
+    expect(await 项目主(别线.id)).toBe(占位);
+    expect(await 项目主(线索.id)).toBe(占位);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: { in: [别线.id, 线索.id] }, kind: "transfer" } })).toBe(0);
+  });
+
   it("没人认的原样挂着：不认领就什么都不变", async () => {
     const d = await 摆老订单();
     当(内贸管理);
