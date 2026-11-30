@@ -2,7 +2,7 @@
  * E-578 渠道页呈现（只改说法，口径不动）的界面：
  * - 筛选标签叫「渠道负责人」（外露、选了值的「渠道负责人：某某」标签）；
  * - 选了时段，「关联商机」列头提示写「按进商机的时间算……」，没选时段保持原文案；
- * - 「关联线索」格旁写「另 N 条已流失」、顶部总线索小字写「含已流失 M 条」，0 条不写；按主渠道视图同样；
+ * - 「关联线索」格旁写「不含已流失 N 条」、顶部总线索小字写「含已流失 M 条」，0 条不写；按主渠道视图同样；
  * - 390 / 768 / 1024 / 1199 / 1280 / 1440 宽页面不横滚。
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -101,17 +101,17 @@ it("选了时段：关联商机列头提示写按进商机的时间算；没选�
   } finally { await page.close(); }
 });
 
-it("关联线索格旁写「另 N 条已流失」，0 条不写；总线索小字写「含已流失 M 条」，随时段换；按主渠道合计同样", async () => {
+it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索小字写「含已流失 M 条」，随时段换；按主渠道合计同样", async () => {
   const { page, errors } = await open(1280);
   try {
-    expect(await 列字(page, "关联线索")).toEqual(["41 另 12 条已流失", "— 另 1 条已流失", "5"]);
+    expect(await 列字(page, "关联线索")).toEqual(["41 不含已流失 12 条", "— 不含已流失 1 条", "5"]);
     const 总 = page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-ks");
     expect(await 总.innerText()).toContain("含已流失 13 条");
     await 档(page, "本月").click();
-    await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 另 3 条已流失", "—", "2"]);
+    await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 不含已流失 3 条", "—", "2"]);
     await expect.poll(() => 总.innerText()).toContain("含已流失 3 条");
     await page.locator("[aria-label='统计口径']").getByText("按主渠道").click();
-    await expect.poll(() => 列字(page, "关联线索")).toEqual(["9 另 3 条已流失"]);
+    await expect.poll(() => 列字(page, "关联线索")).toEqual(["9 不含已流失 3 条"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -132,7 +132,7 @@ for (const width of [390, 768, 1024, 1199, 1280, 1440]) {
     try {
       expect(await 不横滚(page)).toBe(true);
       await 档(page, "本月").click();
-      await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 另 3 条已流失", "—", "2"]);
+      await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 不含已流失 3 条", "—", "2"]);
       expect(await 不横滚(page)).toBe(true);
       // 说明一行不折：和数字同高（单行）
       const 高 = await page.locator(".chan-lost-note").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24, ws: getComputedStyle(el).whiteSpace }));

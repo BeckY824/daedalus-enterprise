@@ -23,7 +23,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote";
-import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
@@ -370,10 +370,10 @@ export default function ChannelsView({
     sorter: (a, b2) => (键 === "有效线索" ? (有效线索显示(统计(a)) ?? -1) - (有效线索显示(统计(b2)) ?? -1) : 统计(a)[键] - 统计(b2)[键]),
     render: (_: unknown, r: T) => {
       const n = 统计(r)[键];
-      // 关联线索不数已流失的：格子旁写「另 N 条已流失」（E-578），样式同差额说明；0 条不写
+      // 关联线索不数已流失的：格子旁写「不含已流失 N 条」（E-578、E-585），样式同差额说明；0 条不写
       const 流 = 键 === "关联线索" ? 已流失话(统计(r).已流失) : null;
       const 格 = 数格(r, 键, n);
-      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note">{流}</span></span> : 格;
+      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={已流失公式}>{流}</span></span> : 格;
     },
   });
   const 数格 = <T extends 有统计,>(r: T, 键: 数键, n: number) => {
@@ -454,7 +454,7 @@ export default function ChannelsView({
     : [];
 
   /** 关联线索、有效线索各成一列（客户 11-18 第 10 题选 A），每行一样也不合 */
-  const 线索说明 = `这个渠道的${b.customer}名下，在线索阶段、没流失的项目（扣掉已流失）；这段时间新建、现在已进商机或订单的，也不在这里（所以总线索 = 各渠道关联线索 + 已流失 + 已转商机/订单）`;
+  const 线索说明 = `这个渠道的${b.customer}名下，在线索阶段、没流失的项目（不含已流失）；这段时间新建、现在已进商机或订单的，也不在这里（${已流失公式}）`;
   /** 选了时段时商机按进商机的时间数（E-578：客户以为是这段时间建的项目，实际会出现别人建的老项目）；没选时段照旧 */
   const 商机说明 = 有期 ? "按进商机的时间算：这段时间里进商机的项目，不看谁建的、哪天建的" : "眼下在商机阶段的项目";
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */
