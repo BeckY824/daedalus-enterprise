@@ -48,6 +48,10 @@ export const 不能单独转项目 = "项目随客户整体转让，不能单独
 export const 多项目客户走法们 = ["项目可转让", "客户可转让"] as const;
 export type 多项目客户走法 = (typeof 多项目客户走法们)[number];
 
+/** 按业务线设持有上限能设的线（同 assign-line 的 线；这里不引它，避免循环引用） */
+export const 持有上限业务线们 = ["内贸", "外贸"] as const;
+export type 持有上限业务线 = (typeof 持有上限业务线们)[number];
+
 export type 组织规则 = {
   公海: {
     /** 开了才算持有上限；关着时谁都能领、能指派，不限个数 */
@@ -58,6 +62,12 @@ export type 组织规则 = {
     每人上限: Record<string, number>;
     /** 客户名下有多个项目时公海怎么走，见 多项目客户走法们 */
     多项目客户: 多项目客户走法;
+    /**
+     * 按业务线设上限（留的口子，设置页没有入口、默认不启用）：启用 = true 且这条线设了值时，查这条线的持有上限取线上的值；
+     * 没启用、没设这条线、或查的时候没给业务线，都取上面「每人上限 / 默认上限」的值（行为和没有这个字段一样）。
+     * 没存过 = 不带这个字段（规整组织规则 只在存过时才带），所以老规则对象、整份比较的老用例都不受影响
+     */
+    按线上限?: { 启用: boolean; 上限: Partial<Record<持有上限业务线, number>> };
   };
   超时回收: {
     /** 开了才回收；关着时节点时长存着不用，项目沟通也不强制填下一步时间 */
@@ -313,6 +323,14 @@ export function 规整组织规则(raw: unknown, 字典: 阶段字典 = 团队�
       if (uid && n !== null) 每人[uid] = n;
     }
   }
+  const 线上限: Partial<Record<持有上限业务线, number>> = {};
+  const 线原 = (公海.按线上限 && typeof 公海.按线上限 === "object" ? 公海.按线上限 : {}) as Record<string, unknown>;
+  if (线原.上限 && typeof 线原.上限 === "object") {
+    for (const 线 of 持有上限业务线们) {
+      const n = 整数((线原.上限 as Record<string, unknown>)[线], 0, 上限最大);
+      if (n !== null) 线上限[线] = n;
+    }
+  }
   const 超时 = (r.超时回收 && typeof r.超时回收 === "object" ? r.超时回收 : {}) as Record<string, unknown>;
   const 读天数 = (raw: unknown): Record<string, number> => {
     const 出: Record<string, number> = {};
@@ -342,6 +360,7 @@ export function 规整组织规则(raw: unknown, 字典: 阶段字典 = 团队�
       每人上限: 每人,
       // 固定路线 2：存着的旧值不认
       多项目客户: 默认组织规则.公海.多项目客户,
+      ...(线原.启用 === true || Object.keys(线上限).length ? { 按线上限: { 启用: 线原.启用 === true, 上限: 线上限 } } : {}),
     },
     超时回收: {
       开: 超时.开 === true,
@@ -423,6 +442,19 @@ export function 合上改动(现在: 组织规则, 改: 规则改动, 此刻: Da
     }
     if (g.多项目客户 !== undefined) {
       if (g.多项目客户 !== 默认组织规则.公海.多项目客户) return { error: 不能单独转项目 };
+    }
+    if (g.按线上限 !== undefined) {
+      const x = g.按线上限;
+      if (!x || typeof x !== "object" || typeof x.启用 !== "boolean" || !x.上限 || typeof x.上限 !== "object") return { error: "按业务线设的上限格式不对，刷新再试" };
+      const 上限: Partial<Record<持有上限业务线, number>> = {};
+      for (const 线 of 持有上限业务线们) {
+        const v = (x.上限 as Record<string, unknown>)[线];
+        if (v === null || v === undefined || v === "") continue;
+        const n = 整数(v, 0, 上限最大);
+        if (n === null) return { error: `按业务线设的上限请填 0–${上限最大} 的整数` };
+        上限[线] = n;
+      }
+      公海.按线上限 = { 启用: x.启用, 上限 };
     }
   }
   const 超时回收 = { ...现在.超时回收 };
@@ -567,9 +599,12 @@ export function 负责人可推(规则: 组织规则): boolean {
   return 规则.阶段.推进权限 === "负责人可推";
 }
 
-/** 这个人的持有上限；没开上限、或者他的上限填的 999 = null（不限） */
-export function 持有上限of(规则: 组织规则, userId: string): number | null {
+/** 这个人的持有上限；没开上限、或者他的上限填的 999 = null（不限）。业务线：口子，现有调用都不传 */
+export function 持有上限of(规则: 组织规则, userId: string, 业务线?: 持有上限业务线 | null): number | null {
   if (!规则.公海.持有上限开) return null;
+  // 按业务线设（默认不启用）：启用且这条线设了值才取线上的；其余一律取按人设的值（下面两行）
+  const 线 = 业务线 && 规则.公海.按线上限?.启用 ? 规则.公海.按线上限.上限[业务线] : undefined;
+  if (线 !== undefined) return 是不限(线) ? null : 线;
   const n = 规则.公海.每人上限[userId] ?? 规则.公海.默认上限;
   return 是不限(n) ? null : n;
 }
