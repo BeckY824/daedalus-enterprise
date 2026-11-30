@@ -1832,6 +1832,9 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
 .rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 18px; }
 .rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
+/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、只读，标出是谁的；窄屏标签一行省略 */
+.rec-task.is-others, .rec-plan.is-others { opacity: 0.6; }
+.rec-task-who { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
 /* 刚勾完成、还留在原处的那几秒：划线变淡，一眼看得出「这条完了」，也看得出还能撤 */
 .rec-task.is-done .rec-task-t { text-decoration: line-through; color: var(--text-muted); }
 

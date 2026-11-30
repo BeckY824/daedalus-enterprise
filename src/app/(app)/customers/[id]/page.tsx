@@ -37,6 +37,7 @@ import { 只读客户, 只读话, 组员的客户 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -244,6 +245,17 @@ export default async function CustomerDetailPage({
     项目区.已并入口 = <MergedIntoLine 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
   }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
+  // E-560 第 6 项：计划块里别人名下的计划（市场转销售后留在市场手里的）淡显、只读、标出是谁的；自己的行为不变
+  const 计划负责人们 = [...new Set([...(待办计划 ?? []), ...customer.plans].map((p) => p.ownerId))];
+  const 归属人们 = 企 && 计划负责人们.some((x) => x !== me.id)
+    ? await Promise.all([
+        prisma.user.findMany({ where: { id: { in: 计划负责人们 } }, select: { id: true, name: true } }),
+        prisma.entMember.findMany({ where: { userId: { in: 计划负责人们 } }, select: { userId: true, bizRole: true } }),
+      ]).then(([us, ms]) => Object.fromEntries(us.map((u) => [u.id, { name: u.name, bizRole: ms.find((m) => m.userId === u.id)?.bizRole ?? null }])))
+    : {};
+  const 我是系统管理员 = 企 && 是系统管理员(me, await 权限组织());
+  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
+  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺照旧（同联系人老三格的口径）
   const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
   const 联系人一行 = (c: (typeof customer.contacts)[number]) => ({
@@ -447,6 +459,9 @@ export default async function CustomerDetailPage({
               plannedHasTime: customer.plans[0].plannedHasTime,
               method: customer.plans[0].method,
               updatedAt: customer.plans[0].updatedAt.toISOString(),
+              他人: 标过的计划?.他人 ?? false,
+              可操作: 标过的计划?.可操作 ?? true,
+              标签: 标过的计划?.标签 ?? null,
             }
           : null
       }
@@ -456,9 +471,9 @@ export default async function CustomerDetailPage({
       // 「跟进」菜单里的「转让」（P14 第 3 条）：同客户列表批量转让，选人后问原因（字典 transfer）
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id } : undefined}
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
-      待办计划={待办计划
-        ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime }))
+      待办计划={标过的待办计划
+        ? 标过的待办计划
+            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />
