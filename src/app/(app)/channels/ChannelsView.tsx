@@ -23,7 +23,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote";
-import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
@@ -289,7 +289,7 @@ export default function ChannelsView({
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("channels", [
     ...(两层 ? [{ 键: "main", 名: "主渠道", 宽: 160, 默认外露: true, 有值: !!主, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="主渠道" placeholder="全部主渠道" allowClear popupMatchSelectWidth={false} value={主 || undefined} onChange={(v?: string) => set主(v ?? "")} options={主渠道们.filter((m) => m.active || 子渠道数.get(m.id)).map((m) => ({ value: m.id, label: m.active ? m.name : `${m.name}（已停用）` }))} /> }] : []),
     { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
-    ...(!不问归属 ? [{ 键: "ownerId", 名: "负责人", 宽: 150, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="负责人" placeholder="全部负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
+    ...(!不问归属 ? [{ 键: "ownerId", 名: "渠道负责人", 宽: 160, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="渠道负责人" placeholder="全部渠道负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
     { 键: "active", 名: "状态", 宽: 130, 默认外露: !两层, 有值: !!active, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="状态" placeholder="全部状态" allowClear value={active || undefined} onChange={(v?: string) => setActive(v ?? "")} options={[{ value: "on", label: "已启用" }, { value: "off", label: "已停用" }]} /> },
     ...(!不问归属 ? [{ 键: "creator", 名: "创建人", 宽: 130, 默认外露: false, 有值: !!creator, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="创建人" placeholder="全部创建人" allowClear popupMatchSelectWidth={false} value={creator || undefined} onChange={(v?: string) => setCreator(v ?? "")} options={创建人们.map((x) => ({ value: x, label: x }))} /> }] : []),
   ]);
@@ -362,7 +362,7 @@ export default function ChannelsView({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}>?</span>
         </Tooltip>
       </span>
-    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, key: 键, width: 键 === "有效线索" ? 132 : 104, align: "right",
+    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, key: 键, width: 键 === "有效线索" ? 132 : 键 === "关联线索" ? 176 : 104, align: "right",
     // 「有效线索」列 132：表头字 +「?」（16）+ 它点击区多出的 6 + 排序箭头 + 左右 14 内边距，Linux 字体下要 127（PR #413 排版闸门「字溢出」，原 120）
     // 带「?」的那列不要 antd 的「点击升序」提示：悬停时和「?」的说明叠成两个
     ...(键 === "有效线索" ? { showSorterTooltip: false } : {}),
@@ -370,6 +370,13 @@ export default function ChannelsView({
     sorter: (a, b2) => (键 === "有效线索" ? (有效线索显示(统计(a)) ?? -1) - (有效线索显示(统计(b2)) ?? -1) : 统计(a)[键] - 统计(b2)[键]),
     render: (_: unknown, r: T) => {
       const n = 统计(r)[键];
+      // 关联线索不数已流失的：格子旁写「另 N 条已流失」（E-578），样式同差额说明；0 条不写
+      const 流 = 键 === "关联线索" ? 已流失话(统计(r).已流失) : null;
+      const 格 = 数格(r, 键, n);
+      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note">{流}</span></span> : 格;
+    },
+  });
+  const 数格 = <T extends 有统计,>(r: T, 键: 数键, n: number) => {
       // 有效线索（客户 11-18 第 10 题 A）：这批一条都没判过写「—」；判过了照实写，0 也写 0
       if (键 === "有效线索") {
         const 有效 = 有效线索显示(统计(r));
@@ -392,8 +399,7 @@ export default function ChannelsView({
       return 名单段(n, 名单[键])
         ? <Tooltip title={<RosterNote 总数={n} 名单={名单[键]} channelId={id} 键={键} 时段={时段} />}>{链}</Tooltip>
         : <Tooltip title={`在项目列表里看这 ${n} 条`}>{链}</Tooltip>;
-    },
-  });
+  };
   /** 两个转化率列（10-30 B5）：分母 0 显示「—」，鼠标停上去看几个里有几个；口径见 channel-stats.ts 的 算转化 */
   const 转化列 = <T extends 有统计,>(键: "线索转商机" | "商机转订单", 标题: string, 说明: string): 列<T> => ({
     title: <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, key: 键, width: 112, align: "right",
@@ -449,6 +455,8 @@ export default function ChannelsView({
 
   /** 关联线索、有效线索各成一列（客户 11-18 第 10 题选 A），每行一样也不合 */
   const 线索说明 = `这个渠道的${b.customer}名下，在线索阶段、没流失的项目（扣掉已流失）`;
+  /** 选了时段时商机按进商机的时间数（E-578：客户以为是这段时间建的项目，实际会出现别人建的老项目）；没选时段照旧 */
+  const 商机说明 = 有期 ? "按进商机的时间算：这段时间里进商机的项目，不看谁建的、哪天建的" : "眼下在商机阶段的项目";
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */
   const 有效说明 = "线索验证里销售判了「有效」的，和上面看板的「有效线索」同一个数；判无效、还没判的不算，这批一条都没判过显示「—」";
 
@@ -509,7 +517,7 @@ export default function ChannelsView({
     },
     数列<Row>("关联线索", 线索说明),
     数列<Row>("有效线索", 有效说明),
-    数列<Row>("关联商机", "眼下在商机阶段的项目"),
+    数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
     转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"),
     转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，后来到过订单的占几成；导入时直接落在订单的不算在里面"),
@@ -651,7 +659,7 @@ export default function ChannelsView({
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{v}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
     数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`),
-    数列<主渠道汇总>("关联商机", "眼下在商机阶段的项目"),
+    数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
     转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),
     转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),

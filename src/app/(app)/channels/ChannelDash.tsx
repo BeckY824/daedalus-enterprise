@@ -187,7 +187,7 @@ export default function ChannelDash({
           <span className="chan-dash-kk">总线索</span>
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>
           {/* 跨渠道的合计：项目列表按渠道只能单选，只带时间段的链接会混进别的渠道、没渠道的项目，所以这里不链（TOP5 每行能点） */}
-          <span className="chan-dash-ks">按项目创建时间，{含公海(k.公海?.线索)}</span>
+          <span className="chan-dash-ks">按项目创建时间，{含公海(k.公海?.线索)}{k.已流失 > 0 ? `，含已流失 ${数(k.已流失)} 条` : ""}</span>
         </div>
         <div className="chan-dash-k">
           <span className="chan-dash-kk">MQL 有效线索</span>
