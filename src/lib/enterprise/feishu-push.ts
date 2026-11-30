@@ -17,6 +17,7 @@
  *   轮到了才抢成「推送中」；排了超过 推送积压上限分钟 还没轮到的记失败不发（比「收拾卡住的推送」的 10 分钟短）
  * - 发出去之前标题、正文再过一遍号码打码（notice-mask.ts）：notify 写库时已经打过，这里防着别处直接写进表的行
  */
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { multiTenant } from "@/lib/tenant/context";
@@ -237,6 +238,51 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
   } catch (e) {
     // 读库出错之类：整批留着「待推」，不影响主流程
     console.warn("[飞书推送] 这一批没推成：", e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * 汇总推送（E-489）：同一个人的这几条通知（站内逐条记着、都是「待推」）合成 1 条飞书消息发出去。
+ * 门槛、排队、不重试同 推通知们：开关关 / 没配应用 / 没绑飞书 / 账号停用 → 这几行都记「没推」；
+ * 发成了 → 这几行都记「已推」（feishuError 写「合并进 1 条汇总」，可追溯）；发失败、排太久 → 这几行都记「失败」。站内通知不受影响。
+ * uuid = 这几行 id 的摘要：同一批重复调只发一次（飞书一小时内同 uuid 去重）。从不抛
+ */
+export async function 推汇总(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }): Promise<void> {
+  if (!ids.length) return;
+  try {
+    if (await 正在切换视图()) return;
+    const 记 = (状态: "没推" | "失败", 原因: string, 哪些: readonly string[]) =>
+      prisma.entNotice.updateMany({ where: { id: { in: [...哪些] }, feishuStatus: { in: ["待推", "推送中"] } }, data: { feishuStatus: 状态, feishuError: 原因, feishuAt: new Date() } });
+    if (!(await 飞书推送开着())) return void (await 记("没推", "飞书推送没开", ids));
+    const c = await 推送凭据();
+    if (!c) return void (await 记("没推", "没配飞书应用", ids));
+    const 人 = await prisma.user.findUnique({ where: { id: userId }, select: { feishuOpenId: true, active: true } });
+    if (!人?.active) return void (await 记("没推", "账号已停用", ids));
+    const 收 = 人.feishuOpenId;
+    if (!有值(收)) return void (await 记("没推", "没绑飞书", ids));
+    const 待 = (await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true } })).map((r) => r.id).sort();
+    if (!待.length) return;
+    const uuid = `dg${createHash("sha1").update(待.join(",")).digest("hex").slice(0, 40)}`;
+    await 队列().入队([{
+      收件人: 收,
+      先后: 推送先后("超时未跟进"),
+      跑: async () => {
+        const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
+        if (抢.count < 1) return;
+        try {
+          await 发(c, 收, { 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文), 链接: 完整链接(m.链接), uuid });
+          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "已推", feishuError: `合并进 1 条汇总（共 ${待.length} 条）`, feishuAt: new Date() } });
+        } catch (e) {
+          const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;
+          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() } }).catch(() => {});
+        }
+      },
+      过期: async () => {
+        await 记("失败", 排太久话, 待).catch(() => {});
+      },
+    }]);
+  } catch (e) {
+    console.warn("[飞书推送] 汇总没推成：", e instanceof Error ? e.message : e);
   }
 }
 
