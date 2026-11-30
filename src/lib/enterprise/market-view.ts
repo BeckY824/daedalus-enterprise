@@ -97,8 +97,11 @@ export function 部门市场无市场角色(org: 组织 | null, id: string, 市�
  */
 export function 部门市场无市场角色该转向(
   org: 组织 | null, 我: string, 市场成员集: ReadonlySet<string>,
-  p: { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; 已加入?: readonly string[] },
+  p: { id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; 已加入?: readonly string[] },
+  并入项目?: readonly string[],
 ): boolean {
-  if (p.pooledAt || !p.ownerId || p.ownerId === 我 || p.creatorId !== 我 || p.已加入?.includes(我)) return false;
+  // 自己建的项目被合并走后留下的那个（E-575 followup）按自己建的算：id 在并入名单里
+  const 算自己建的 = p.creatorId === 我 || (!!p.id && !!并入项目?.includes(p.id));
+  if (p.pooledAt || !p.ownerId || p.ownerId === 我 || !算自己建的 || p.已加入?.includes(我)) return false;
   return 部门市场无市场角色(org, 我, 市场成员集);
 }

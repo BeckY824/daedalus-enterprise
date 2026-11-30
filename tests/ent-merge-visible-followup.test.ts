@@ -24,6 +24,9 @@ import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 市场进不了详情 } from "@/lib/enterprise/market-view-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 市场部门key } from "@/lib/enterprise/market";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
 
@@ -293,12 +296,66 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     expect(await 看项目(渠运, A)).toBe(true);
   });
 
-  it("写被拒：渠运改、删留下的项目都不成", async () => {
+  it("写被拒：渠运改、删留下的项目都不成（具体的范围错误；删后 deletedAt 仍空）；经 action 项目下加沟通、推进阶段也被拒", async () => {
     const { A, B } = await 造();
     await 并项(A, B);
-    await expect(作为(渠运, () => prisma.project.update({ where: { id: A }, data: { name: "改名" } }))).rejects.toBeTruthy();
-    await expect(作为(渠运, () => prisma.project.delete({ where: { id: A } }))).rejects.toBeTruthy();
+    const 错 = async (p: Promise<unknown>) => { try { await p; } catch (e) { return (e as Error).message; } return null; };
+    const 改 = await 错(作为(渠运, () => prisma.project.update({ where: { id: A }, data: { name: "改名" } })));
+    expect(改).toMatch(/范围|只读|看得到|没有权限|权限/);
+    const 删 = await 错(作为(渠运, () => prisma.project.delete({ where: { id: A } })));
+    expect(删).toMatch(/范围|只读|看得到|没有权限|权限/);
     const 还在 = await raw.project.findUniqueOrThrow({ where: { id: A } });
     expect(还在.name).not.toBe("改名");
+    expect(还在.deletedAt).toBeNull();
+    // 项目侧 action：项目下加沟通、推进阶段
+    const c = 还在.customerId;
+    const 跟进 = await 作为(渠运, () => saveFollowUp({ customerId: c, projectId: A, type: "PHONE", content: "试试写一条", status: "COMPLETED", occurredAt: new Date().toISOString() }));
+    expect(跟进.ok).toBe(false);
+    expect(await raw.followUp.count({ where: { customerId: c } })).toBe(0);
+    const 前 = await raw.project.findUniqueOrThrow({ where: { id: A }, select: { phase: true, node: true } });
+    const 推 = await 作为(渠运, () => 改项目节点(A, { phase: "成交", node: "已签约" }));
+    expect(推.ok).toBe(false);
+    expect(await raw.project.findUniqueOrThrow({ where: { id: A }, select: { phase: true, node: true } })).toEqual(前);
+  });
+
+  it("撤回链中间一环：项目 A 并入 B、B 并入 C，撤回 B 并入 C 后落回 B", async () => {
+    const c = await 客户(销售.id, 销售.id);
+    const C = await 项目(销售.id, c, 销售.id);
+    const B = await 项目(销售.id, c, 销售.id);
+    const A = await 项目(销售.id, c, 渠运.id);
+    await 并项(B, A);
+    const 单 = await 并项(C, B);
+    expect(await 并入留下项目(raw, [渠运.id])).toEqual([C]);
+    const r = await 撤回项目合并(prisma, 单, 销售);
+    expect(r.ok).toBe(true);
+    expect(await 并入留下项目(raw, [渠运.id])).toEqual([B]);
+    expect(await 看项目(渠运, B)).toBe(true);
+    expect(await 看项目(渠运, C)).toBe(false);
+  });
+
+  it("按部门认的市场成员（没市场角色）：点自己建的、被并走后留下的 A 转回列表那行不 404；市场角色直接开 A 也转向", async () => {
+    const 部门 = (await raw.entDept.create({ data: { name: "品牌部" } })).id;
+    const 部门人 = await 造人("bm", "部门人", "SALES");
+    await raw.entMember.create({ data: { userId: 部门人.id, bizRole: "sales", deptId: 部门 } });
+    await raw.setting.upsert({ where: { key: 市场部门key }, update: { value: JSON.stringify([部门]) }, create: { key: 市场部门key, value: JSON.stringify([部门]) } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const c = await 客户(销售.id, 销售.id);
+    const A = await 项目(销售.id, c, 销售.id);
+    const B = await 项目(销售.id, c, 部门人.id);
+    await 并项(A, B);
+    expect(await 并入留下项目(raw, [部门人.id])).toEqual([A]);
+    const 去 = await 作为(部门人, () => 项目页去向(登录.user!, A));
+    expect(去.种).toBe("转向");
+    expect((去 as { 到: string }).到).toContain(`hl=${encodeURIComponent(A)}`);
+    // 别的销售没建过，仍无
+    expect((await 作为(销售二, () => 项目页去向(登录.user!, A))).种).not.toBe("转向");
+    // 市场角色（渠运）直接开 A 也转向，不再 404
+    const A2 = await 项目(销售.id, c, 销售.id);
+    const B2 = await 项目(销售.id, c, 渠运.id);
+    await 并项(A2, B2);
+    const 市场去 = await 作为(渠运, () => 项目页去向(登录.user!, A2));
+    expect(市场去.种).toBe("转向");
+    expect((市场去 as { 到: string }).到).toContain(`hl=${encodeURIComponent(A2)}`);
   });
 });

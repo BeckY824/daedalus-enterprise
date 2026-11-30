@@ -30,6 +30,9 @@ export const 读市场并入项目 = cache(async (我: string): Promise<string[]
   return 身份 ? 看全部(() => 并入留下项目(prisma, 身份.圈)) : [];
 });
 
+/** 我自己建的项目被合并走后留下的那几个项目（按部门认的市场成员没有市场身份，读市场并入项目 给空，这里直接按本人算）。同一请求内算一次 */
+export const 读本人并入项目 = cache(async (我: string): Promise<string[]> => 看全部(() => 并入留下项目(prisma, [我])));
+
 /** 是不是按部门认的市场成员、没有市场角色（P-看-17 / X-165，market-view.ts 部门市场无市场角色）；不是企业版 = false */
 export async function 是部门市场无市场角色(我: string): Promise<boolean> {
   if (!企业版()) return false;

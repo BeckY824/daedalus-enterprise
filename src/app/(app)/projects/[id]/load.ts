@@ -39,9 +39,9 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 市场进不了详情, 读市场身份 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs } from "@/lib/utils";
@@ -121,15 +121,20 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
   if (!企业版()) return null;
   if (!(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt, 已加入 }))) {
     // 先按项目本身筛（自己建的、分给别人、没进组、不在公海，同 部门市场无市场角色该转向 前半），绝大多数打开不多读市场成员设置
-    if (p.creatorId === me.id && p.ownerId && p.ownerId !== me.id && !p.pooledAt && !已加入.includes(me.id)) {
+    // 自己建的项目被合并走后留下的那个（并入名单里）也算自己建的，点进去同样转回列表那行
+    if (p.ownerId && p.ownerId !== me.id && !p.pooledAt && !已加入.includes(me.id)) {
       const org = await 权限组织();
-      if (org && 部门市场无市场角色该转向(org, me.id, await 读市场成员们(org), { ...p, 已加入 }) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: 市场转向地址(p) };
+      const 成员集 = org ? await 读市场成员们(org) : null;
+      if (org && 成员集 && 部门市场无市场角色(org, me.id, 成员集)) {
+        const 并入 = p.creatorId === me.id ? [] : await 读本人并入项目(me.id);
+        if (部门市场无市场角色该转向(org, me.id, 成员集, { ...p, 已加入 }, 并入) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: 市场转向地址(p) };
+      }
     }
     return null;
   }
   const 圈 = (await 读市场身份(me.id))?.圈 ?? [];
   // P-界面-11：落点从项目页换到客户页（X-107：市场角色左栏只有「客户」，客户页就是他们原来的项目页），同样搜项目名、高亮那一行
-  if (p.ownerId && 圈.includes(p.creatorId)) return { 种: "转向", 到: 市场转向地址(p) };
+  if (p.ownerId && (圈.includes(p.creatorId) || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: 市场转向地址(p) };
   return { 种: "无" };
 }
 

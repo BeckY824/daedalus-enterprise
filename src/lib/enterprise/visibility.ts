@@ -397,7 +397,8 @@ async function 并入留下(db: PrismaClient, 人们: readonly string[], kind: s
     const 行 = await db.entCustomerMerge.findMany({ where: { kind, status: 单已合并, fromId: { in: 全.slice(i, i + 500) } }, select: { fromId: true } });
     for (const m of 行) 并掉.add(m.fromId);
   }
-  const 尾 = 全.filter((x) => !并掉.has(x));
+  // 先按编号排序再截断：每次算出的名单一样（不依赖查询返回顺序）
+  const 尾 = 全.filter((x) => !并掉.has(x)).sort();
   if (尾.length > 并入名单警戒) console.warn(`[范围] 合并后创建人可见的${kind}名单 ${尾.length} 个（警戒 ${并入名单警戒}），${尾.length > 并入名单硬上限 ? `超过 ${并入名单硬上限}、只带前面这些` : "名单照带"}`);
   return 尾.slice(0, 并入名单硬上限);
 }

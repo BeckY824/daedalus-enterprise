@@ -22,7 +22,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 历史负责人们, 不回避条件, 回避豁免 } from "./pool-owner";
@@ -626,18 +626,22 @@ export async function 读看板一列(me: Parameters<typeof 公海超时收回>[
  * 先按项目本身筛（自己建的、分给别人、不在公海），绝大多数销售不多读市场成员设置
  */
 async function 部门市场无市场角色转向行(me: Parameters<typeof 能看项目>[0], rows: 行带include[]): Promise<Set<string>> {
-  const 候选 = rows.filter((p) => p.creatorId === me.id && p.ownerId && p.ownerId !== me.id && !p.pooledAt);
-  if (!候选.length) return new Set();
+  const 先 = rows.filter((p) => p.ownerId && p.ownerId !== me.id && !p.pooledAt);
+  if (!先.length) return new Set();
   const org = await 权限组织();
   if (!org) return new Set();
   const 成员集 = await 读市场成员们(org);
   if (!部门市场无市场角色(org, me.id, 成员集)) return new Set();
+  // 自己建的，加上自己建的被合并走后留下的那几个（E-575 followup）
+  const 并入 = new Set(先.some((p) => p.creatorId !== me.id) ? await 读本人并入项目(me.id) : []);
+  const 候选 = 先.filter((p) => p.creatorId === me.id || 并入.has(p.id));
+  if (!候选.length) return new Set();
   const 进组 = new Set((await 看全部(() => prisma.projectMember.findMany({
     where: { userId: me.id, inviteStatus: "JOINED", projectId: { in: 候选.map((p) => p.id) } }, select: { projectId: true },
   }))).map((m) => m.projectId));
   return new Set(候选.filter((p) => {
     const 带 = { ...p, 已加入: 进组.has(p.id) ? [me.id] : [] };
-    return 部门市场无市场角色该转向(org, me.id, 成员集, 带) && !能看项目(me, 带, org);
+    return 部门市场无市场角色该转向(org, me.id, 成员集, 带, [...并入]) && !能看项目(me, 带, org);
   }).map((p) => p.id));
 }
 
