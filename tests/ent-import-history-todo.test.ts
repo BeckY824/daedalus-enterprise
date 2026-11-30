@@ -108,7 +108,12 @@ describe("启动回填写操作日志（E-577 落到人）", () => {
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
     expect(行[0].summary).toBe("导入标记回填：历史待补 1、待认领 1（Becky（服务方）执行，冯巍耀批准，E-577 第四条）");
-    expect(JSON.parse(行[0].detail!)).toMatchObject({ 批准人: "冯巍耀（客户方系统管理员）", 改前: "无标记", 改后: { 历史待补: 1, 待认领: 1 }, 备份: "上线部署前 c2 自动备份" });
+    const 明细 = JSON.parse(行[0].detail!);
+    expect(明细).toMatchObject({ 批准人: "冯巍耀（客户方系统管理员）", 改前: "无标记", 改后: { 历史待补: 1, 待认领: 1 }, 备份: "上线部署前 c2 自动备份" });
+    expect(明细.判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(明细.名单.历史待补).toEqual((await prisma.project.findMany({ where: { importTodo: "历史待补" }, select: { id: true } })).map((r) => r.id));
+    expect(明细.名单.待认领).toEqual((await prisma.project.findMany({ where: { importTodo: "待认领" }, select: { id: true } })).map((r) => r.id));
+    expect(明细.名单.历史待补).toHaveLength(明细.改后.历史待补);
     重置进程缓存();
     expect(await 导入标记回填一次()).toBe(0);
     expect(await 日志们()).toHaveLength(1);
@@ -121,6 +126,7 @@ describe("启动回填写操作日志（E-577 落到人）", () => {
     expect(await 导入标记回填一次()).toBe(0);
     expect(坏).toHaveBeenCalledTimes(1);
     expect(await 日志们()).toHaveLength(0);
+    expect((await prisma.project.findMany({ select: { importedAt: true } })).every((r) => r.importedAt === null)).toBe(true); // 日志没写成：行也没写
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).toBeNull();
     错.mockRestore(); 坏.mockRestore();
     重置进程缓存();
@@ -363,12 +369,62 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     const 行 = await prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } });
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
-    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 待认领合计: 1, 卡着待认领: 0 } });
+    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: "2026-11-30T09:30:00.000Z", 名单: { 导入的: [p.id], 卡着的: [] } });
+    expect(JSON.parse(行[0].detail!).判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(JSON.parse(行[0].detail!).改后).not.toHaveProperty("待认领合计");
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled2" } })).not.toBeNull();
     重置回填缓存();
     expect(await 导入标记回填二一次()).toBe(0);
     expect(await prisma.auditLog.count({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } })).toBe(1);
+  });
+});
+
+describe("回填二：先日志、后写行、最后写记号", () => {
+  const key2 = "enterprise.import_history.backfilled2";
+  const 日志二 = () => prisma.auditLog.findMany({ where: { entity: "Setting", entityId: key2 } });
+  it("日志吞错 → 行不写、记号不写；重启后日志只 1 条，名单与计数一致，行与记号都写上", async () => {
+    重置回填缓存();
+    const 管 = await 建人("销管", "sales_mgr");
+    const ps = [await 导入线索("管一", { 负责人: 管.id }), await 导入线索("管二", { 负责人: 管.id })];
+    await 导入标记回填一次();
+    重置回填缓存();
+    const 坏 = vi.spyOn(prisma.auditLog, "create").mockRejectedValueOnce(new Error("磁盘满"));
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 导入标记回填二一次()).toBe(0);
+    错.mockRestore(); 坏.mockRestore();
+    expect(await 日志二()).toHaveLength(0);
+    for (const p of ps) expect((await 读(p.id)).importTodo).toBeNull();
+    expect(await prisma.setting.findUnique({ where: { key: key2 } })).toBeNull();
+    重置回填缓存();
+    expect(await 导入标记回填二一次()).toBe(2);
+    const 行 = await 日志二();
+    expect(行).toHaveLength(1);
+    const 明细 = JSON.parse(行[0].detail!);
+    expect([...明细.名单.导入的].sort()).toEqual(ps.map((p) => p.id).sort());
+    expect(明细.名单.导入的).toHaveLength(明细.改后.导入的);
+    expect(明细.名单.卡着的).toHaveLength(明细.改后.卡着的);
+    for (const p of ps) expect((await 读(p.id)).importTodo).toBe("待认领");
+    expect(await prisma.setting.findUnique({ where: { key: key2 } })).not.toBeNull();
+  });
+  it("日志已写、行与记号没写成（中途挂）→ 重启不再插日志，照常补写行与记号", async () => {
+    重置回填缓存();
+    const 管 = await 建人("销管", "sales_mgr");
+    const p = await 导入线索("管三", { 负责人: 管.id });
+    await 导入标记回填一次();
+    重置回填缓存();
+    const 坏 = vi.spyOn(prisma.project, "updateMany").mockRejectedValueOnce(new Error("库忙"));
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 导入标记回填二一次()).toBe(0);
+    错.mockRestore(); 坏.mockRestore();
+    expect(await 日志二()).toHaveLength(1);
+    expect((await 读(p.id)).importTodo).toBeNull();
+    expect(await prisma.setting.findUnique({ where: { key: key2 } })).toBeNull();
+    重置回填缓存();
+    expect(await 导入标记回填二一次()).toBe(1);
+    expect(await 日志二()).toHaveLength(1);
+    expect((await 读(p.id)).importTodo).toBe("待认领");
+    expect(await prisma.setting.findUnique({ where: { key: key2 } })).not.toBeNull();
   });
 });
 
