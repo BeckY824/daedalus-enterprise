@@ -389,17 +389,17 @@ describe("点了以后", () => {
     expect(await 放弃(乙, id, 京("2026-11-20 10:21"))).toMatchObject({ ok: true, 接手人: "bing" });
   });
 
-  it("[审查 a] 接手人的分配基准早于超时转生效时刻（这条不计时）：通知里不写「1 小时内记有效沟通」；计时的才写", async () => {
+  it("[审查 a] 接手人的分配基准早于超时转生效时刻（这条不计时）：通知里不写「请在…前记一条有效沟通」；计时的才写", async () => {
     const 老 = await 分来的(甲, 京("2026-11-20 10:00"));
     await setSetting(超时转生效key, 京("2026-11-20 10:05").toISOString());
     invalidateSettingsCache();
     expect(await 放弃(甲, 老.id, 京("2026-11-20 10:10"))).toMatchObject({ ok: true });
     const 接 = (await 项目(老.id)).ownerId;
-    expect((await 通知(接)).at(-1)!.body).not.toContain("小时内记一条有效沟通");
+    expect((await 通知(接)).at(-1)!.body).not.toContain("前记一条有效沟通");
     const 新 = await 分来的(乙, 京("2026-11-20 10:30"));
     expect(await 放弃(乙, 新.id, 京("2026-11-20 10:40"))).toMatchObject({ ok: true });
     const 接2 = (await 项目(新.id)).ownerId;
-    expect((await 通知(接2)).at(-1)!.body).toContain("小时内记一条有效沟通");
+    expect((await 通知(接2)).at(-1)!.body).toContain("前记一条有效沟通");
   });
 
   it("[审查 c] 占次数时不是唯一键冲突的错：回「没放弃成」，不说本月用过", async () => {

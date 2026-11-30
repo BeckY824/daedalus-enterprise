@@ -31,9 +31,9 @@ import { 有内容的沟通 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词 } from "./tri-state-db";
-import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 分配后未跟进话 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 分配后未跟进话, 自建后未跟进话, 截止钟点话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
-import { 我超时未跟进的, 超时提醒分钟 } from "./reply-overdue";
+import { 我超时未跟进的, 超时提醒分钟, 自助提醒分钟 } from "./reply-overdue";
 
 /** 待客户方确认：问题 1。true = 到点提醒（建议答案 B）；客户选 A（只存不提醒）改 false */
 export const 回复提醒开 = true;
@@ -182,7 +182,7 @@ export const 钟上指定回复提醒 = 指定回复提醒扫一遍;
  * 短串没年份、跨年会认错，不从短串认回）。按分配的：始 = 计时起点（分配 / 接手那刻），终 = null
  */
 /** 最早.项目去：项目页会跳去的最终地址（首页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
-export type 待回复客户数 = { 条数: number; 超时?: number; 最早: { projectId: string; name: string; 时: string; 始?: string | null; 终?: string | null; 超时?: true; 分配话?: string; 项目去?: string } | null };
+export type 待回复客户数 = { 条数: number; 超时?: number; 最早: { projectId: string; name: string; 时: string; 始?: string | null; 终?: string | null; 超时?: true; 分配话?: string; 起算字?: string; 截止话?: string; 项目去?: string } | null };
 export async function 待回复客户of(userId: string, 现在: Date = new Date()): Promise<待回复客户数 | null> {
   if (!企业版() || !回复提醒开) return null;
   try {
@@ -196,10 +196,11 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     const 瞬间 = (d: Date | null | undefined) => d?.toISOString() ?? null;
     const 段of = (p: 两格) => ({ 时: 时of(p), 始: 瞬间(p.replyStartAt), 终: 瞬间(p.replyEndAt) });
     const 超 = 超时们[0];
+    const 截止of = (x: { 转走于: Date | null }) => (x.转走于 ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通` } : {});
     const 最早 = 超
       ? 超.按分配
-        ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: 分配后未跟进话(超时提醒分钟) }
-        : { projectId: 超.id, name: 超.name, ...段of(超), 超时: true as const }
+        ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: 超.自助 ? 自建后未跟进话(自助提醒分钟) : 分配后未跟进话(超时提醒分钟), ...(超.自助 ? { 起算字: "起算" } : {}), ...截止of(超) }
+        : { projectId: 超.id, name: 超.name, ...段of(超), 超时: true as const, ...截止of(超) }
       : { projectId: 剩[0].id, name: 剩[0].name, ...段of(剩[0]) };
     return { 条数: 剩.length + 超时们.length, ...(超时们.length ? { 超时: 超时们.length } : {}), 最早 };
   } catch (e) {

@@ -17,8 +17,8 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
   const 早 = 数据.最早;
   // 时间在前（「指定回复 今天 21:00 – 22:00 · 名字」），名字再长也不把时间挤出去
   // 时间用服务端多传的 ISO（始 / 终）走 smartTime，远处也补钟点（回复时限的钟点对员工有用，H-A 审查 11-21）；旧数据没有就照摆服务端写好的短串
-  const 时 = 早.分配话 ? `${早.始 ? 带钟点smart(早.始) : 早.时} 分配` : `指定回复 ${时段smart(早.始, 早.终) ?? 早.时}`;
-  const 后 = [早.name, 早.分配话 ?? (早.超时 ? "超时未跟进" : "")].filter(Boolean).join(" · ");
+  const 时 = 早.分配话 ? `${早.始 ? 带钟点smart(早.始) : 早.时} ${早.起算字 ?? "分配"}` : `指定回复 ${时段smart(早.始, 早.终) ?? 早.时}`;
+  const 后 = [早.name, 早.分配话 ?? (早.超时 ? "超时未跟进" : ""), 早.截止话].filter(Boolean).join(" · ");
   return (
     <div className="home-cth-todo" role="status" data-testid="home-reply-due">
       <span className="home-cth-todo-t">待回复客户 {数据.条数} 条{数据.超时 ? <span data-testid="home-reply-overdue" className="home-cth-todo-warn">（超时 {数据.超时} 条）</span> : null}</span>

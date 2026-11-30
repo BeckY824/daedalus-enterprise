@@ -11,6 +11,9 @@
  *      → 再过 30 分钟还没记 = 自动转给下一位销售。接手人同样：接手 1 小时提醒，再 30 分钟没记再转；每人最多 1.5 小时。
  *      北京时间 22:00–08:00 什么都不执行；周末和法定节假日整天和夜里一样不执行，调休上班的周六周日照常计时（客户 11-21 选方案 B）。
  *      哪天上班见 cn-workday.ts（按年录国务院办公厅通知，没录的年份按周一到周五）。
+ *      E-570（11-30 客户原话）例外：销售自建、自己从公海领的，链上第一位改 4 个工作小时（自助提醒分钟，只数工作日 08:00–22:00，跨夜 / 周末 / 节假日顺延着数，
+ *      不是 08:00 重新计时：周五 20:00 自建 → 周一 10:00 提醒）提醒、再过 30 个计时分钟转，没有「再提醒」；提醒正文写截止钟点（今天 / 明天（MM-DD）HH:MM）。
+ *      不加列：自建 / 自领从基准那一行现算（自助起算），轮转 / 放弃 / 手动换人以后的接手人按被分配算仍 1 小时；指定回复时间的、历史起算的仍 1 小时。
  *      顺延后重新计时（客户 11-22「需要重新计时」，P-转-43）：链上任何一步（超时提醒、自动转）该发的时刻落在不执行时段，
  *      就在下一个工作日 08:00 从头重新计时，09:00 发超时提醒、09:30 还没记才转，员工到岗后有完整的 1 小时 + 30 分钟：
  *        · 周六上午分来 → 下周一 09:00 提醒 → 09:30 转；周五 21:30 分来 → 下周一 09:00 提醒 → 09:30 转
@@ -121,7 +124,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位 } from "@/lib/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project/timeout";
-import { 指定回复文字, 短时刻, 客户在谁名下话, 分配后未跟进话 } from "@/lib/project/time-fields";
+import { 指定回复文字, 短时刻, 客户在谁名下话, 分配后未跟进话, 自建后未跟进话, 截止钟点话 } from "@/lib/project/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify } from "./notify";
 import { 通知文字打码 } from "./notice-mask";
@@ -154,6 +157,12 @@ export const 超时自动转开着 = (): Promise<boolean> => 规则开着("超�
 export const 超时提醒分钟 = 60;
 /** 超时提醒实际发出后再过多少分钟自动转（顺延后重新计时 = 09:00 提醒 + 30 分钟 = 09:30） */
 export const 超时转出分钟 = 30;
+/**
+ * 销售自建、自己从公海领的（只认链上第一位，E-570 客户原话）：起算后过多少「计时分钟」发超时提醒 = 4 个工作小时，
+ * 只数北京工作日 08:00–22:00，跨夜、周末、节假日顺延着数（不是 08:00 重新计时）；提醒后再过 超时转出分钟 个计时分钟转走。
+ * 被分配的、指定回复时间的、接手人（含超时转来的、主动放弃转来的）仍是 超时提醒分钟 / 超时转出分钟
+ */
+export const 自助提醒分钟 = 240;
 /**
  * 北京时间夜里不执行：[起, 止) 点；周末、法定节假日整天不执行（见 不执行）。落在这些时段的一步不顺延着执行，
  * 而是在下一个工作日的 止 点（08:00）从头重新计时（11-22，见文件头规则 1）
@@ -311,6 +320,19 @@ export function 分配基准(
 }
 
 /**
+ * 这条链的基准是不是「销售自建 / 自己从公海领」那一刻（E-570：只这两种给 4 个工作小时）：不加列，从基准那一行现算，
+ * 和 是分配时刻 一样靠时刻对。自建 = 基准是建档那一刻、负责人就是建的人、不是导入的；自领 = 基准是那行 pool-claim、领的人和到的人都是负责人。
+ * 都要负责人是销售（同 分配基准 的 自己的也算）
+ */
+export function 自助起算(
+  p: { ownerId: string; creatorId: string; createdAt?: Date }, 痕们: readonly 换人痕[], 基: Date | null, 自己的也算: boolean, 导入的: boolean,
+): boolean {
+  if (!基 || !自己的也算 || !p.ownerId) return false;
+  if (痕们.some((l) => l.kind === "pool-claim" && l.userId === p.ownerId && l.toOwnerId === p.ownerId && l.at.getTime() === 基.getTime())) return true;
+  return !导入的 && p.ownerId === p.creatorId && p.createdAt?.getTime() === 基.getTime();
+}
+
+/**
  * 这个时刻是不是这条项目的某次换人 / 分配、或建档那一刻（按分配起的链，anchorAt 就是其中一行的时刻；销售自建起的链 = 建档那一刻，
  * 轮转出去以后算不出分配基准了，靠这个钉住、不整行重来；指定回复时间只到分钟，对不上）
  */
@@ -344,12 +366,35 @@ export const 建档随手记 = (f: { ownerId: string; createdAt: Date }, p: { cr
 export const 重新起算于 = (t: Date): Date => 顺延到可执行(t);
 
 /**
+ * 起 往后数 分钟 个计时分钟（E-570）：只数工作日 08:00–22:00；起点在不执行时段 = 从下一个工作日 08:00 数；
+ * 数到当天 22:00 还没数完 = 下一个工作日 08:00 接着数；正好数满在 22:00 = 记在下一个工作日 08:00（不落在夜里）。
+ * 例：周五 20:00 + 240 分钟 = 周五 20–22 两小时 + 周一 08–10 两小时 = 周一 10:00
+ */
+export function 计时加(起: Date, 分钟: number): Date {
+  let t = 顺延到可执行(起);
+  let 余 = 分钟;
+  for (let i = 0; i < 400; i++) {
+    const 日 = 北京日(t);
+    const 收工 = new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) + 夜里.起 * 3_600_000 - 京偏);
+    const 够 = (收工.getTime() - t.getTime()) / 分;
+    if (余 < 够) return new Date(t.getTime() + 余 * 分);
+    余 -= 够;
+    t = 顺延到可执行(收工);
+  }
+  return t;
+}
+
+/** 这一位按几个计时分钟提醒（自助 = 销售自建 / 自领的第一位，见 自助提醒分钟） */
+export const 提醒分钟of = (自助: boolean): number => (自助 ? 自助提醒分钟 : 超时提醒分钟);
+
+/**
  * 计时起点 → 超时提醒该发的时刻（11-22 顺延后重新计时）：
  *   - 起点落在不执行时段（夜里、周末、法定节假日分来 / 接手）= 从下一个工作日 08:00 起算
  *   - 起算 + 1 小时落在不执行时段（如 21:30 分来）= 下一个工作日 08:00 重新起算，09:00 提醒
  *   - 都在工作时段 = 起点 + 1 小时，照旧
  */
-export function 超时提醒到期(起点: Date): Date {
+export function 超时提醒到期(起点: Date, 自助 = false): Date {
+  if (自助) return 计时加(起点, 自助提醒分钟);
   const 到 = new Date(重新起算于(起点).getTime() + 超时提醒分钟 * 分);
   return 不执行(到) ? new Date(重新起算于(到).getTime() + 超时提醒分钟 * 分) : 到;
 }
@@ -361,7 +406,9 @@ export function 超时提醒到期(起点: Date): Date {
  *     09:00 再发一次超时提醒（种 再提醒，正文注明顺延后重新计时）；那次提醒发出后照这里再算一遍 = 09:30 转
  */
 export type 转出安排 = { 种: "转"; 时: Date } | { 种: "再提醒"; 时: Date; 重计于: Date };
-export function 超时转出安排(提醒于: Date): 转出安排 {
+export function 超时转出安排(提醒于: Date, 自助 = false): 转出安排 {
+  // 自助（4 个工作小时那种）：提醒后再数 30 个计时分钟，落在夜里 / 周末的接着往后数，到点直接转，没有「再提醒」
+  if (自助) return { 种: "转", 时: 计时加(提醒于, 超时转出分钟) };
   const 到 = new Date(提醒于.getTime() + 超时转出分钟 * 分);
   if (!不执行(到)) return { 种: "转", 时: 到 };
   const 重计于 = 重新起算于(到);
@@ -372,8 +419,8 @@ export function 超时转出安排(提醒于: Date): 转出安排 {
  * 超时提醒实际发出的时刻 → 预计自动转走的时刻（提醒正文「X 前还没记就转」、首页放弃条倒计时用）：
  * 转出要重新计时的 = 重新计时那天 09:00 再提醒 + 30 分钟 = 09:30
  */
-export function 超时转出到期(提醒于: Date): Date {
-  const 安排 = 超时转出安排(提醒于);
+export function 超时转出到期(提醒于: Date, 自助 = false): Date {
+  const 安排 = 超时转出安排(提醒于, 自助);
   return 安排.种 === "转" ? 安排.时 : new Date(安排.时.getTime() + 超时转出分钟 * 分);
 }
 
@@ -381,10 +428,10 @@ export function 超时转出到期(提醒于: Date): Date {
  * 现在该走哪一步：夜里、周末、法定节假日什么都不做；没发超时提醒 → 到期就提醒；发过 → 到期就转，
  * 转出落在不执行时段的 → 下一个工作日 09:00 再提醒（再提醒），再过 30 分钟才转（见 超时转出安排）
  */
-export function 该做(s: { since: Date; overdueAt: Date | null }, 现在: Date): "提醒" | "再提醒" | "转" | null {
+export function 该做(s: { since: Date; overdueAt: Date | null }, 现在: Date, 自助 = false): "提醒" | "再提醒" | "转" | null {
   if (不执行(现在)) return null;
-  if (!s.overdueAt) return 现在.getTime() >= 超时提醒到期(s.since).getTime() ? "提醒" : null;
-  const 安排 = 超时转出安排(s.overdueAt);
+  if (!s.overdueAt) return 现在.getTime() >= 超时提醒到期(s.since, 自助).getTime() ? "提醒" : null;
+  const 安排 = 超时转出安排(s.overdueAt, 自助);
   return 现在.getTime() >= 安排.时.getTime() ? 安排.种 : null;
 }
 
@@ -484,7 +531,13 @@ type 链行 = {
   replyOverdue: { anchorAt: Date; holderId: string; since: Date; overdueAt: Date | null; tried: string; transfers: number; stoppedAt: Date | null } | null;
 };
 /** 链上的一条：算好的超时基准；按分配 = 没填指定回复时间、按分配时刻起算的那种；历史 = 按历史数据起算进的链（基 = 历史基准） */
-type 链项目 = 链行 & { 基: Date; 按分配: boolean; 历史?: boolean };
+type 链项目 = 链行 & { 基: Date; 按分配: boolean; 历史?: boolean; 自助基: boolean };
+
+/**
+ * 眼下这一位是不是按 4 个工作小时计（E-570）：基准是销售自建 / 自领、没填指定回复时间（按分配）、不是历史起算的，
+ * 且是链上第一位（没轮转过、没被手动换过人：计时起点 = 基准）。轮转 / 放弃 / 手动换人以后的接手人按被分配算，仍 1 小时
+ */
+export const 按自助计 = (自助基: boolean, 基: Date, since: Date, transfers: number): boolean => 自助基 && transfers === 0 && since.getTime() === 基.getTime();
 
 type 换人记录 = { 痕of: Map<string, 换人痕[]>; 分配of: Map<string, 分配行[]>; 客户换人of: Map<string, 客户换人[]> };
 /** 一组项目的换人留痕、分配记录（按项目分好），和它们客户的换负责人记录（按客户分好，只要 从 以后的：认跟着客户带过去的那几行） */
@@ -550,7 +603,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
   for (const p of 行们) {
     const 行 = p.replyOverdue;
     const 在走 = !!行 && !行.stoppedAt;
-    const { 基, 按分配, 历史的 } = 算链基(p, { 痕of, 分配of, 客户换人of }, 导入.has(p.id), org, 生效, 历史);
+    const { 基, 按分配, 历史的, 自助基 } = 算链基(p, { 痕of, 分配of, 客户换人of }, 导入.has(p.id), org, 生效, 历史);
     // 生效时刻以前的分配 / 约定不计时（11-20 事故）：还在走的停掉
     if (!基 || 基.getTime() < 生效.getTime()) {
       if (在走) 没基准的.push(p.id);
@@ -558,7 +611,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     }
     // 停了的链：基准没变的不再看；没在走的都得在起链窗口里（历史的不看窗口）
     if (!在走 && ((行 && 行.anchorAt.getTime() === 基.getTime()) || (!历史的 && !在起链窗口(基, 按分配, 现在)))) continue;
-    们.push({ ...p, 基, 按分配, ...(历史的 ? { 历史: true } : {}) });
+    们.push({ ...p, 基, 按分配, 自助基, ...(历史的 ? { 历史: true } : {}) });
   }
   return { 们, 没基准的 };
 }
@@ -568,7 +621,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
  * 按时 = 指定回复时间；没填 / 生效前的旧时间 = 按分配（分配基准）；算不出、早于生效时刻的按历史起算（开了的话）。
  * 基 = null = 不计时。调用方再判「早于生效时刻」「停了的链基准没变」「起链窗口」
  */
-function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组织, 生效: Date, 历史: Date | null): { 基: Date | null; 按分配: boolean; 历史的: boolean } {
+function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组织, 生效: Date, 历史: Date | null): { 基: Date | null; 按分配: boolean; 历史的: boolean; 自助基: boolean } {
   const 行 = p.replyOverdue;
   const 在走 = !!行 && !行.stoppedAt;
   const 痕 = 记录.痕of.get(p.id) ?? [], 分 = 记录.分配of.get(p.id) ?? [];
@@ -594,7 +647,9 @@ function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组
     基 = 历史基准(历史!, 生效, p.createdAt);
     按分配 = true;
   }
-  return { 基, 按分配, 历史的 };
+  // 4 个工作小时只给销售自建 / 自领、按分配起的（指定回复时间的、历史起算的不给）
+  const 自助基 = 按分配 && !历史的 && 自助起算(p, 痕, 基, 是销售(org, p.ownerId), 导入的);
+  return { 基, 按分配, 历史的, 自助基 };
 }
 
 /** 首页「离超时还剩多久」：超时 = 到这一刻还没记有效沟通就发超时提醒；转走 = 已发超时提醒，到这一刻自动转走 */
@@ -622,14 +677,17 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     const 行 = p.replyOverdue;
     const 接手 = 接手of.get(p.id) ?? 现在;
     if (行 && !行.stoppedAt) {
-      if (行.holderId !== p.ownerId) 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(接手) });
-      else 结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt) } : { 种: "超时", 截止: 超时提醒到期(行.since) });
+      if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(接手) }); continue; }
+      const { 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+      const 自助 = 按自助计(自助基, 行.anchorAt, 行.since, 行.transfers);
+      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt, 自助) } : { 种: "超时", 截止: 超时提醒到期(行.since, 自助) });
       continue;
     }
-    const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    const { 基, 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
     if (!基 || 基.getTime() < 生效.getTime()) continue;
     if (行 && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
-    结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(new Date(Math.max(基.getTime(), 接手.getTime()))) });
+    const 起 = new Date(Math.max(基.getTime(), 接手.getTime()));
+    结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(起, 按自助计(自助基, 基, 起, 0)) });
   }
   return 结果;
 }
@@ -773,7 +831,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
 export const 钟上超时自动转 = 超时转扫一遍;
 
 /** 盘点一条（只读）：下一遍扫到它会做什么。分来 = 是不是分出去的（不是 = 到点只提醒、不转） */
-export type 盘点行 = { id: string; ownerId: string; 按分配: boolean; 基: Date; since: Date; 回了: boolean; 分来: boolean; 起链: boolean; 下一步: "提醒" | "再提醒" | "转" | null };
+export type 盘点行 = { id: string; ownerId: string; 按分配: boolean; 自助: boolean; 基: Date; since: Date; 回了: boolean; 分来: boolean; 起链: boolean; 下一步: "提醒" | "再提醒" | "转" | null };
 
 /**
  * 只读盘点（上线前数影响面、3703 实操核对用）：现在这一刻在链上的项目、各自基准、记没记过有效沟通、下一遍会走哪一步。
@@ -799,9 +857,10 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
         since = 行.since; overdueAt = 行.overdueAt;
       }
       const 分来 = await 可转of(org, p);
-      const 步 = 回了.has(p.id) ? null : 该做({ since, overdueAt }, 白天);
+      const 自助 = 按自助计(p.自助基, p.基, since, 行?.holderId === p.ownerId ? 行.transfers : 0);
+      const 步 = 回了.has(p.id) ? null : 该做({ since, overdueAt }, 白天, 自助);
       // 不是分来的（自留）只提醒不转：转、为转出重新计时的再提醒都不会走
-      行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || 步 === "再提醒") && !分来 ? null : 步 });
+      行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 自助, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || 步 === "再提醒") && !分来 ? null : 步 });
     }
     return 行们;
   });
@@ -854,7 +913,8 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   } else {
     since = 行.since; overdueAt = 行.overdueAt; 试过 = 读试过(行.tried); transfers = 行.transfers;
   }
-  const 步 = 该做({ since, overdueAt }, 现在);
+  const 自助 = 按自助计(p.自助基, 基, since, transfers);
+  const 步 = 该做({ since, overdueAt }, 现在, 自助);
   if (!步) return;
   // 市场成员自留的只提醒本人、不转（第 1 题 B；销售自建、自领的用户 11-20 改成照转）：链留着（首页待办照标超时），换了负责人再按新的人算
   const 分来 = await 可转of(org, p);
@@ -862,12 +922,12 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   if (步 === "再提醒" && !分来) return;
   if (步 === "提醒" || 步 === "再提醒") {
     const 重计于 = 步 === "再提醒" && overdueAt ? 重新起算于(new Date(overdueAt.getTime() + 超时转出分钟 * 分)) : null;
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 重计于);
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 重计于, 自助);
     // 按持有人条件写：这一分钟里负责人点了主动放弃、链已改给接手人的，不覆盖
     await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
   } else if (步 === "转" && 分来) {
-    if (await 转出去(p, 基, 试过, transfers, 现在, since)) 明细.转出++;
+    if (await 转出去(p, 基, 试过, transfers, 现在, since, 自助)) 明细.转出++;
     else 明细.没转成++;
   }
 }
@@ -975,13 +1035,15 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
  * 正文注明，去重键带上它（同一位、同一计时起点的第一次提醒已经用过不带它的键）。
  * 这次提醒 + 30 分钟又落在不执行时段的（停机补跑到 21:45 才发等），正文写明下一个工作日再提醒一次、几点前没记才转
  */
-async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 重计于: Date | null = null) {
-  const 安排 = 超时转出安排(现在);
-  const 转时 = 短时刻(超时转出到期(现在), 现在);
+async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 重计于: Date | null = null, 自助 = false) {
+  const 安排 = 超时转出安排(现在, 自助);
+  // 截止钟点（E-570）：转走的时刻，写成「今天 13:00」「明天（12-02）09:30」；已按工作时段顺延，不落在夜里
+  const 转时 = 截止钟点话(超时转出到期(现在, 自助), 现在);
   const 重计话 = 重计于 ? `上次超时提醒后转出时间落在非工作时段，已顺延到 ${短时刻(重计于, 现在)} 重新计时。` : "";
   const 再提醒话 = 安排.种 === "再提醒" ? `转出时间落在非工作时段，顺延到 ${短时刻(安排.重计于, 现在)} 重新计时、${短时刻(安排.时, 现在)} 再提醒一次，` : "";
   const 头 = 接手的 ? `接手已满 ${超时提醒分钟 / 60} 小时还没记有效沟通`
     : p.历史 ? `这条线索从 ${短时刻(p.基, 现在)} 起按规则计时（你在这位客户上还没有跟进记录），已满 ${超时提醒分钟 / 60} 小时还没记有效沟通`
+    : 自助 ? `${自建后未跟进话(自助提醒分钟)}（${短时刻(p.基, 现在)} 起算），还没记有效沟通`
     : p.按分配 ? `${分配后未跟进话(超时提醒分钟)}（${短时刻(p.基, 现在)} 分给你），还没记有效沟通`
     : `指定回复时间 ${指定回复文字(p.replyStartAt, p.replyEndAt, 现在)} 已过，还没记有效沟通`;
   // 负责人本人在这一位计时以后记过、但不算有效沟通的（E-259）：说清那条为什么不算，不然人以为记过了
@@ -990,7 +1052,7 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
   await notify([p.ownerId], {
     kind: 超时通知种类,
     title: `超时未跟进：${p.name}`,
-    body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}${转时} 前还没记，这条线索会自动收回、分给其他成员` : `${头}。${无效话}${本人记}。${自留超时话}`,
+    body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}请在 ${转时} 前记录一条有效沟通，没记这条线索会自动收回、分给其他成员` : `${头}。${无效话}${本人记}。${自留超时话}`,
     // 发这一刻他还能放弃（11-21）：带 ?giveup=1，飞书、铃铛多一个「放弃（豁免）」
     link: await 带放弃链接(p.ownerId, p.id, `/projects/${encodeURIComponent(p.id)}`, 现在),
     key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${重计于 ? `:重计:${重计于.toISOString()}` : ""}`,
@@ -998,7 +1060,7 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
 }
 
 /** 自动转一次；转成了回 true */
-async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: number, 现在: Date, since: Date): Promise<boolean> {
+async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: number, 现在: Date, since: Date, 自助 = false): Promise<boolean> {
   const 原 = p.ownerId;
   const 原名 = (await prisma.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "原负责人";
   const 附 = `${超时转理由}（原负责人 ${原名} 超时没记有效沟通）`;
@@ -1036,7 +1098,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   await notify([原], {
     kind: 超时通知种类,
     title: `${收回话}：${p.name}`,
-    body: `${p.历史 ? "按规则开始计时以后" : p.按分配 ? "分到你手上以后" : `指定回复时间 ${指定回复文字(p.replyStartAt, p.replyEndAt, 现在)} 过后`}一直没记有效沟通，系统已自动收回，分给了 ${r.接手人}${客户话}${无效话 ? `。${无效话.replace(/。$/u, "")}` : ""}`,
+    body: `${p.历史 ? "按规则开始计时以后" : 自助 ? "你自建 / 自领以后" : p.按分配 ? "分到你手上以后" : `指定回复时间 ${指定回复文字(p.replyStartAt, p.replyEndAt, 现在)} 过后`}一直没记有效沟通，系统已自动收回，分给了 ${r.接手人}${客户话}${无效话 ? `。${无效话.replace(/。$/u, "")}` : ""}`,
     key: `reply-overdue-out:${p.id}:${原}:${现在.toISOString()}`,
   });
   return true;
@@ -1138,7 +1200,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
 }
 
 /** 首页待办的一条超时：按分配 = 没填指定回复时间的（分配于 = 链上这一位的计时起点：第一位是分配时刻，轮转来的是他接手那刻），文案不写「指定回复时间」 */
-export type 我超时的 = { id: string; name: string; replyStartAt: Date | null; replyEndAt: Date | null; 按分配: boolean; 分配于: Date | null };
+export type 我超时的 = { id: string; name: string; replyStartAt: Date | null; replyEndAt: Date | null; 按分配: boolean; 分配于: Date | null; 自助: boolean; 转走于: Date | null };
 
 /** 首页待办：我手上发过超时提醒、还没记有效沟通的（链还在走） */
 export async function 我超时未跟进的(userId: string): Promise<我超时的[]> {
@@ -1150,7 +1212,7 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
       ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       replyOverdue: { is: { holderId: userId, overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
     },
-    select: { id: true, name: true, ownerId: true, customerId: true, creatorId: true, createdAt: true, replyStartAt: true, replyEndAt: true, replyOverdue: { select: { anchorAt: true, since: true } } },
+    select: { id: true, name: true, ownerId: true, customerId: true, creatorId: true, createdAt: true, replyStartAt: true, replyEndAt: true, replyOverdue: { select: { anchorAt: true, since: true, overdueAt: true, transfers: true } } },
   });
   if (!们.length) return [];
   // 填了指定回复时间的按它；没填的按链上记的基准（分配时刻）
@@ -1161,6 +1223,32 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     return { ...p, 基: 按分配 ? p.replyOverdue!.anchorAt : 定!, 按分配 };
   });
   const 回了 = await 记过有效沟通的(带基);
+  // 自建 / 自领第一位按 4 个工作小时（E-570）：基准那一刻现算，同 超时时限们
+  const 自助们 = await 自助的们(带基.filter((p) => p.按分配 && !回了.has(p.id)));
   return 带基.filter((p) => !回了.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? p.replyOverdue!.since : null }));
+    .map((p) => {
+      const 行 = p.replyOverdue!;
+      const 自助 = p.按分配 && 自助们.has(p.id) && 行.transfers === 0 && 行.since.getTime() === 行.anchorAt.getTime();
+      return {
+        id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
+        自助, 转走于: 行.overdueAt ? 超时转出到期(行.overdueAt, 自助) : null,
+      };
+    });
+}
+
+/**
+ * 这几条（链在走、按分配起的）里哪些的基准是销售自建 / 自领（E-570，首页待办写文案用）：基准那一行现算，同 自助起算。
+ * 只查自领那行 pool-claim 和导入标记，条数少（一个人手上超时的几条）
+ */
+async function 自助的们(们: readonly { id: string; ownerId: string; creatorId: string; createdAt: Date; replyOverdue: { anchorAt: Date } | null }[]): Promise<Set<string>> {
+  if (!们.length) return new Set();
+  const [org, 痕们, 导入] = await Promise.all([
+    读组织于(prisma),
+    prisma.projectNodeLog.findMany({
+      where: { projectId: { in: 们.map((p) => p.id) }, kind: "pool-claim" },
+      select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true },
+    }),
+    导入建的of(们.filter((p) => p.ownerId === p.creatorId).map((p) => p.id)),
+  ]);
+  return new Set(们.filter((p) => 自助起算(p, 痕们.filter((l) => l.projectId === p.id), p.replyOverdue!.anchorAt, 是销售(org, p.ownerId), 导入.has(p.id))).map((p) => p.id));
 }

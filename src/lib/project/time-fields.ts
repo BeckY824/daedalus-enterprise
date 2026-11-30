@@ -49,6 +49,23 @@ export function 短时刻(d: Date | string | null | undefined, 今 = new Date())
   return 墙.startsWith(今年) ? 墙.slice(5) : 墙;
 }
 
+/**
+ * 截止钟点（E-570，客户要「请在今天 13:00 前…」把时间直接算给他）：北京墙钟的「今天 HH:MM」「明天（MM-DD）HH:MM」，
+ * 更远的写「MM-DD（周几）HH:MM」，不在今年的补年份。传进来的截止点调用方已按工作时段顺延好，不落在夜里
+ */
+export function 截止钟点话(d: Date | string, 今 = new Date()): string {
+  const 墙 = 时刻转北京墙钟(d);
+  const 今墙 = 时刻转北京墙钟(今);
+  if (!墙 || !今墙) return "";
+  const 日数 = (w: string) => Date.UTC(+w.slice(0, 4), +w.slice(5, 7) - 1, +w.slice(8, 10)) / 86_400_000;
+  const 差 = 日数(墙) - 日数(今墙);
+  const 钟 = 墙.slice(11, 16);
+  if (差 === 0) return `今天 ${钟}`;
+  if (差 === 1) return `明天（${墙.slice(5, 10)}）${钟}`;
+  const 周 = "日一二三四五六"[new Date(日数(墙) * 86_400_000).getUTCDay()];
+  return `${墙.startsWith(今墙.slice(0, 4)) ? 墙.slice(5, 10) : 墙.slice(0, 10)}（周${周}）${钟}`;
+}
+
 export type 指定回复 = { replyStartAt: Date | null; replyEndAt: Date | null };
 /** 项目上这两列的列名（编辑项目比较改没改、留痕叫法用） */
 export const 回复键们 = ["replyStartAt", "replyEndAt"] as const;
@@ -122,3 +139,5 @@ export const 客户在谁名下话 = (名: string) => `该客户在 ${名} 名�
  * 首页待办、通知里不写「指定回复时间」，写这句；纯文字，浏览器也用
  */
 export const 分配后未跟进话 = (提醒分钟: number): string => `分配后 ${提醒分钟 / 60} 小时未跟进`;
+/** 销售自建、自己从公海领的那种（E-570，4 个工作小时，只数 08:00–22:00 的工作日）：首页待办、通知里写这句 */
+export const 自建后未跟进话 = (提醒分钟: number): string => `自建 / 自领后 ${提醒分钟 / 60} 个工作小时未跟进`;
