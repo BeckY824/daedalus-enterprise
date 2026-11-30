@@ -795,6 +795,53 @@ export async function 会按超时计时(projectId: string, 现在: Date = new D
   });
 }
 
+/**
+ * 建档 / 领取成功后那句「请在 X 前记录一条有效沟通」（E-577：立刻提示、写具体钟点；跨 22:00、周末、节假日的写顺延后的钟点）。
+ * 只给「会起 4 个工作小时自助链」的项目：开关开着、线索阶段在负责人手上、基准是销售自建 / 自领、没填指定回复时间、
+ * 基准不早于生效时刻、负责人在这位客户上还没记过有效沟通。被分配（1 小时那种）、指定了回复时间、导入、非销售（市场自留）、
+ * 公海 / 待分配里的都不出。X = 这条链的转走时刻，和超时提醒正文、首页截止话同一个函数（截止钟点话(超时转出到期(…))）。
+ * 计算在服务端，浏览器只显示。只读，从不抛（出错当没有）
+ */
+export async function 起链截止(projectId: string, 现在: Date = new Date()): Promise<Date | null> {
+  try {
+    if (!企业版() || !(await 超时自动转开着())) return null;
+    return await 看全部(async () => {
+      const p = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: { ...链上列, phase: true, result: true, pooledAt: true, awaitAssignAt: true, customer: { select: { pool: { select: { customerId: true } } } } },
+      });
+      if (!p || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.customer.pool || !p.ownerId) return null;
+      const [org, 记录, 导入, 生效] = await Promise.all([
+        读组织于(prisma), 换人记录of([p], new Date(0)), 导入建的of(p.ownerId === p.creatorId ? [p.id] : []), 超时转生效时刻(现在),
+      ]);
+      const { 基, 按分配, 历史的, 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
+      if (!基 || 基.getTime() < 生效.getTime() || !按分配 || 历史的 || !自助基) return null;
+      if ((await 负责人跟过的([p])).has(p.id)) return null;
+      return 超时转出到期(超时提醒到期(基, true), true);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 一批项目的那句话：各自的截止钟点（截止钟点话）相同的合成一句；一条写「请在 X 前记录一条有效沟通」，多条写「N 个线索项目请在 X 前各记录一条有效沟通」；
+ * 钟点不同的（批量领取跨过分钟边界不会差到换天，实际几乎不出现）按钟点分组用「；」连起来。没有会起链的 = null
+ */
+export async function 起链话(projectIds: readonly string[], 现在: Date = new Date()): Promise<string | null> {
+  const ids = [...new Set(projectIds)];
+  if (!ids.length) return null;
+  const 组 = new Map<string, number>();
+  for (const id of ids) {
+    const 止 = await 起链截止(id, 现在);
+    if (止) { const 话 = 截止钟点话(止, 现在); 组.set(话, (组.get(话) ?? 0) + 1); }
+  }
+  if (!组.size) return null;
+  const 总 = [...组.values()].reduce((a, b) => a + b, 0);
+  if (总 === 1) return `请在 ${[...组.keys()][0]} 前记录一条有效沟通`;
+  return [...组].map(([话, n]) => `${n} 个线索项目请在 ${话} 前各记录一条有效沟通`).join("；");
+}
+
 /** 同一条同一个原因的「没转成」日志只记一次（钟一分钟一遍，别刷屏） */
 const 记过没转成 = new Map<string, string>();
 function 记没转成(projectId: string, 为什么: string) {

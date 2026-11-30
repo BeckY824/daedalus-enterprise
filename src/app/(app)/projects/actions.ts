@@ -73,7 +73,7 @@ import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/pro
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
+import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -338,7 +338,9 @@ export async function 建档向导(输入: 建档向导输入) {
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
     // 去：整页建档建好了去哪——项目页会跳去客户页的直接给那个地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）；不跳的不带
     const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
-    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
+    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
+    const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
+    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -695,6 +697,9 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `从线索公海领取项目「${p?.name ?? ""}」` });
       刷新项目(projectId, p?.customerId);
+      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的链第一位按 4 个工作小时
+      const 话 = 企业版() ? await 起链话([projectId]) : null;
+      if (话) return { ...r, 提示: 话 };
     }
     return r;
   } catch (e) { return 不在了(e); }

@@ -23,6 +23,7 @@ import { 客户名下在推项目进公海, 客户进公海清负责人 } from "
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
 import { 回收原因前缀 } from "@/lib/project/timeout";
@@ -113,6 +114,8 @@ export type 公海结果 =
       公海项目?: string[];
       /** 领取时一起勾的项目行（领取 带 项目ids）：领到哪几个、没领到的各为什么；和客户同一个事务、同一次核持有上限 */
       项目?: { 领到: string[]; 没领到: { id: string; 原因: string }[]; 整包?: 整包撤销 };
+      /** 领取成功后那句「请在 X 前记录一条有效沟通」（E-577）：这次领到的线索项目里会起 4 个工作小时自助链的，服务端算好钟点（跨 22:00 / 周末 / 节假日写顺延后的）；没有就不带 */
+      沟通限时?: string;
     }
   | { ok: false; error: string };
 
@@ -308,7 +311,8 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     const r = await 领取公海项目们(me, 项目们, 带待办勾(带待办));
     if (!r.ok) return r;
     await 记项目领取(me, r.领到);
-    return { ok: true, updated: 0, unchanged: 0, 没权限: 0, 项目: { 领到: r.领到, 没领到: r.没领到 } };
+    const 话 = 企业版() ? await 起链话(r.领到) : null;
+    return { ok: true, updated: 0, unchanged: 0, 没权限: 0, 项目: { 领到: r.领到, 没领到: r.没领到 }, ...(话 ? { 沟通限时: 话 } : {}) };
   }
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 管理员只读（11-02）：公海看得到、领不走。下面的事务包着 看全部，team-scope 拦不到
@@ -358,9 +362,12 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     : undefined;
   if (项目结果?.同事待分配.length) await 同事待分配随客户通知(me.id, me.id, 项目结果.同事待分配);
   await 记项目领取(me, 项目结果?.领到 ?? []);
+  // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：随客户带过来的、一起勾的线索项目，各按自己的钟点（同一刻领的钟点一样，合成一句）
+  const 话 = 企业版() ? await 起链话([...公海项目, ...(项目结果?.领到 ?? [])]) : null;
+  const 限时 = 话 ? { 沟通限时: 话 } : {};
   if (!领到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...(项目 ? { 项目 } : {}) };
+    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...(项目 ? { 项目 } : {}), ...限时 };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -369,7 +376,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     detail: { ids: 领到.map((x) => x.id), 原负责人: 领到.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
   });
   刷新(ids);
-  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}) };
+  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}), ...限时 };
 }
 
 /** 一起领到的项目行：操作日志一条、刷新项目页（单个领 领取项目 那边按个记，这里一批一条） */
