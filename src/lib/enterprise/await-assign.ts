@@ -72,6 +72,15 @@ export async function 待分配占位的客户(db: Prisma.TransactionClient | ty
   return new Set(们.map((p) => p.customerId));
 }
 
+/**
+ * 待分配占位的客户 的内存版：用调用方已读出的这位客户名下的项目判（客户详情页，省一次查库）。同一口径：项目 ownerId=我、awaitAssignAt 有值、不在公海、没删。
+ * 服务端拦截仍走查库版
+ */
+export function 占着待分配的项目在内(人: string, 项目们: readonly { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null; deletedAt?: Date | null }[]): boolean {
+  if (!企业版()) return false;
+  return 项目们.some((p) => p.ownerId === 人 && !!p.awaitAssignAt && !p.pooledAt && !p.deletedAt);
+}
+
 /** 能分配待分配线索的人：市场管理、销售管理、总管理员（同待分配提醒的收件人，A7 / A10） */
 export function 能分配的人们(org: 组织): string[] {
   return 满额提醒收件人(org, "待分配");

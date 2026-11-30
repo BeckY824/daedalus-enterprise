@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
-import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
+import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -135,5 +135,27 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
     expect((await 待分配占位的客户(prisma, 销售.id, [c.id])).size).toBe(0);
     await prisma.project.update({ where: { id: p.id }, data: { pooledAt: null, deletedAt: new Date() } });
     expect((await 待分配占位的客户(prisma, 销售.id, [c.id])).size).toBe(0);
+  });
+});
+
+describe("占着待分配的项目在内（客户详情内存版）和 待分配占位的客户 同口径", () => {
+  it("各种组合：占位 / 别人占位 / 已分配 / 进公海 / 已删 / 没项目", async () => {
+    const c = await 客户(销售.id);
+    const 组合 = [
+      { 名: "我占着", 建: { ownerId: 销售.id, awaitAssignAt: new Date() }, 要: true },
+      { 名: "同事占着", 建: { ownerId: 同事.id, awaitAssignAt: new Date() }, 要: false },
+      { 名: "已分配（没标记）", 建: { ownerId: 销售.id, awaitAssignAt: null }, 要: false },
+      { 名: "进公海", 建: { ownerId: 销售.id, awaitAssignAt: new Date(), pooledAt: new Date() }, 要: false },
+      { 名: "已删", 建: { ownerId: 销售.id, awaitAssignAt: new Date(), deletedAt: new Date() }, 要: false },
+    ];
+    for (const g of 组合) {
+      await prisma.project.deleteMany({ where: { customerId: c.id } });
+      await prisma.project.create({ data: { name: g.名, customerId: c.id, creatorId: 销售.id, phase: "线索", node: "线索验证", ...g.建 } });
+      const 行 = await prisma.project.findMany({ where: { customerId: c.id }, select: { ownerId: true, awaitAssignAt: true, pooledAt: true, deletedAt: true } });
+      const 查库 = (await 待分配占位的客户(prisma, 销售.id, [c.id])).has(c.id);
+      expect(占着待分配的项目在内(销售.id, 行), g.名).toBe(查库);
+      expect(查库, g.名).toBe(g.要);
+    }
+    expect(占着待分配的项目在内(销售.id, [])).toBe(false);
   });
 });
