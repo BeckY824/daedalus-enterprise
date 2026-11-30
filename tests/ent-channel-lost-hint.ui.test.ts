@@ -2,7 +2,7 @@
  * E-578 渠道页呈现（只改说法，口径不动）的界面：
  * - 筛选标签叫「渠道负责人」（外露、选了值的「渠道负责人：某某」标签）；
  * - 选了时段，「关联商机」列头提示写「按进商机的时间算……」，没选时段保持原文案；
- * - 「关联线索」格旁写「不含已流失 N 条」、顶部总线索小字写「含已流失 M 条」，0 条不写；按主渠道视图同样；
+ * - 「关联线索」格旁写「不含已流失 N 条」、顶部总线索小字写「= 关联线索 A + 已流失 L + 已转商机/订单 C」（三个数都写，0 也写）；按主渠道视图同样；
  * - 390 / 768 / 1024 / 1199 / 1280 / 1440 宽页面不横滚。
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -36,8 +36,8 @@ beforeAll(async () => {
     const 行=(id,name,全,全流,月,月流)=>({id,name,phone:null,remark:null,active:true,attr:'公域引流',platform:name,mainId:'m1',strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'u2',channelOwnerName:'小李',
       统计:统(全,全流),期统计:{本月:统(月,月流),本季:统(全,全流)}});
     const rows=[行('a',长名+'|账号一',41,12,7,3),行('b','账号二',0,1,0,0),行('c','短名',5,0,2,0)];
-    const 空期={线索:0,已流失:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
-    const 底数={本月:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.期统计.本月.关联项目,已流失:r.期统计.本月.已流失}])),本季:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失}])),全部:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失}]))};
+    const 空期={线索:0,已流失:0,关联线索:0,已转:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 底数={本月:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.期统计.本月.关联项目,已流失:r.期统计.本月.已流失,关联线索:r.期统计.本月.关联线索}])),本季:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失,关联线索:r.统计.关联线索}])),全部:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失,关联线索:r.统计.关联线索}]))};
     const 关=location.hash==='#nolost';
     const 用=关?rows.map((r)=>({...r,统计:{...r.统计,已流失:0},期统计:{本月:{...r.期统计.本月,已流失:0},本季:{...r.期统计.本季,已流失:0}}})):rows;
     const 底=关?Object.fromEntries(Object.entries(底数).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([i,x])=>[i,{...x,已流失:0}]))])):底数;
@@ -101,15 +101,15 @@ it("选了时段：关联商机列头提示写按进商机的时间算；没选�
   } finally { await page.close(); }
 });
 
-it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索小字写「含已流失 M 条」，随时段换；按主渠道合计同样", async () => {
+it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索三项式随时段换；按主渠道合计同样", async () => {
   const { page, errors } = await open(1280);
   try {
     expect(await 列字(page, "关联线索")).toEqual(["41 不含已流失 12 条", "— 不含已流失 1 条", "5"]);
-    const 总 = page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-ks");
-    expect(await 总.innerText()).toContain("含已流失 13 条");
+    const 总 = page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-eq");
+    expect(await 总.innerText()).toBe("= 关联线索 46 + 已流失 13 + 已转商机/订单 0");
     await 档(page, "本月").click();
     await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 不含已流失 3 条", "—", "2"]);
-    await expect.poll(() => 总.innerText()).toContain("含已流失 3 条");
+    await expect.poll(() => 总.innerText()).toBe("= 关联线索 9 + 已流失 3 + 已转商机/订单 0");
     await page.locator("[aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => 列字(page, "关联线索")).toEqual(["9 不含已流失 3 条"]);
     expect(errors).toEqual([]);
@@ -120,7 +120,7 @@ it("没有已流失的：格子旁、总线索小字都不写", async () => {
   const { page, errors } = await open(1280, "#nolost");
   try {
     expect(await 列字(page, "关联线索")).toEqual(["41", "—", "5"]);
-    expect(await page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-ks").innerText()).not.toContain("已流失");
+    expect(await page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-eq").innerText()).toContain("已流失 0");
     expect(await page.locator(".chan-lost-note").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -137,6 +137,11 @@ for (const width of [390, 768, 1024, 1199, 1280, 1440]) {
       // 说明一行不折：和数字同高（单行）
       const 高 = await page.locator(".chan-lost-note").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24, ws: getComputedStyle(el).whiteSpace }));
       expect(高.ws).toBe("nowrap");
+      // 总线索三项式一行带省略（E-589），悬停写全文
+      const 式 = await page.locator(".chan-dash-eq").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24, ws: getComputedStyle(el).whiteSpace, ov: getComputedStyle(el).textOverflow }));
+      expect(式.ws).toBe("nowrap");
+      expect(式.ov).toBe("ellipsis");
+      expect(式.h).toBeLessThanOrEqual(式.lh + 2);
       expect(高.h).toBeLessThanOrEqual(高.lh + 2);
       await page.locator("[aria-label='统计口径']").getByText("按主渠道").click();
       await expect.poll(() => page.locator(".chan-list .ant-table-thead th").allInnerTexts()).toContain("子渠道数");

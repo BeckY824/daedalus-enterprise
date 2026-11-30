@@ -104,7 +104,7 @@ export type 渠道统计 = {
   关联线索: number;
   /**
    * 同一批项目（同时段、同口径）里，在线索阶段但已有结局的（线索流失，含验证判无效）：不进关联线索，列表上写「不含已流失 N 条」，
-   * 顶部总线索卡写「含已流失 M 条」（N、M 同一数，E-585）（E-578：总线索数它、下表不数，页面原来没提示）
+   * 顶部总线索卡写三项式（E-589，已流失 M = N 之和）（E-578：总线索数它、下表不数，页面原来没提示）
    */
   已流失?: number;
   有效线索: number;
@@ -266,16 +266,25 @@ export function 已流失线索(p: Pick<统计用项目, "phase" | "result">, �
   return !!p.result && 项目在阶段(p, "线索", 字典);
 }
 
-/** 已流失条数的公式一句白话：关联线索、总线索两处悬停都用它（E-585：两处说法要和它一致） */
+/** 总线索三项的公式一句白话：关联线索、总线索两处悬停都用它（E-585、E-589：两处说法要和它一致） */
 export const 已流失公式 = "总线索 = 关联线索 + 已流失 + 已转商机/订单（都按这段时间新建的项目数）。总线索含已流失，关联线索不含；各渠道的已流失加起来 = 总线索里的已流失。已转商机/订单不是右边按进商机时间数的「关联商机/订单」。";
 
-/**
- * 关联线索格旁、总线索卡小字用的那句；0 条不写，两处同一个数、同一个来源（渠道统计.已流失）。
- * 「关联线索」不含已流失 → 写「不含已流失 N 条」；「总线索」含已流失 → 写「含已流失 N 条」（E-585：原来一处「另」一处「含」读着矛盾）
- */
-export function 已流失话(n: number | undefined, 位: "关联线索" | "总线索" = "关联线索"): string | null {
+/** 关联线索格旁用的那句「不含已流失 N 条」；0 条不写 */
+export function 已流失话(n: number | undefined): string | null {
   if (!n || n <= 0) return null;
-  return 位 === "总线索" ? `含已流失 ${n.toLocaleString("zh-CN")} 条` : `不含已流失 ${n.toLocaleString("zh-CN")} 条`;
+  return `不含已流失 ${n.toLocaleString("zh-CN")} 条`;
+}
+
+/** E-589 顶部总线索卡小字：三个数都露出来，0 也写 */
+export function 总线索三项话(a: number, l: number, c: number): string {
+  const f = (n: number) => n.toLocaleString("zh-CN");
+  return `= 关联线索 ${f(a)} + 已流失 ${f(l)} + 已转商机/订单 ${f(c)}`;
+}
+
+/** 总线索卡悬停：公式整句 + 本期三个数和合计 */
+export function 总线索悬停(a: number, l: number, c: number, t: number): string {
+  const f = (n: number) => n.toLocaleString("zh-CN");
+  return `${已流失公式}（本期：关联线索 ${f(a)}、已流失 ${f(l)}、已转商机/订单 ${f(c)}，合计 总线索 ${f(t)}）`;
 }
 
 /** 算不算进累计成交 */
