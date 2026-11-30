@@ -12,7 +12,8 @@
  * 名单：每行一个项目 id，空行和 # 开头的行忽略，重复的 id 只算一次。
  * 服务器上没有 tsx：本机先 npx esbuild scripts/ent-commission-offline-mark.ts --bundle --platform=node --format=cjs --target=node22 --outfile=<目录>/mark.cjs，scp 过去用 node 跑。
  *
- * 只设一列：UPDATE Project SET commissionOfflineSettledAt（updatedAt、谁标的那列、别的表一概不碰；不写 AuditLog，留痕就是逐行日志）。
+ * 只设一列：UPDATE Project SET commissionOfflineSettledAt（updatedAt、谁标的那列、别的表一概不碰）。
+ * 另在同一个事务里往 AuditLog 写一条能落到具体人的操作日志（E-577：写入成功一条、撤销成功一条；userName「Becky（服务方）」，detail 带 执行人 / 批准人 / 依据指令 / 改前 / 改后 / 备份）；空跑不写。
  *   - 只处理名单里的项目；名单里有库里找不到的 id 整批不写（退出码 1）
  *   - 已经标过的：跳过，不改时刻（也不记进撤销名单）；已经固定了实际提成的：跳过并报出来（要改金额走「更正」，不标）
  *   - 写：先 VACUUM INTO 备份（默认放在库文件同目录），再一个 BEGIN IMMEDIATE 事务里逐行写、逐行记日志（JSON Lines，每行一个项目），
@@ -86,8 +87,35 @@ function 备份() {
   const 文件 = join(目录, `${basename(库)}.before-${批次}.db`);
   if (existsSync(文件)) 停(`备份文件已存在，拒绝覆盖：${文件}`);
   db.exec(`VACUUM INTO '${文件.replace(/'/g, "''")}'`);
+  本次备份 = 文件;
   说(`已备份 → ${文件}`);
   记行({ 操作: "backup", 文件 });
+}
+
+const 执行人 = "Becky（服务方）";
+const 批准人 = "冯巍耀（客户方系统管理员）";
+let 本次备份 = "";
+/** E-577：脚本动正式库留一条落到人的 AuditLog，和数据写入同一个事务（调用处在 BEGIN 之后、COMMIT 之前） */
+function 记审计(动作: "写入" | "撤销", 列: 列名, 条数: number, 前: string, 后: string) {
+  const 名 = 列 === "commissionOfflinePendingAt" ? "待判定" : "已线下结清";
+  const 依据 = 列 === "commissionOfflinePendingAt" ? "E-566：给在推的订单阶段老订单项目打「待判定」标记" : "E-566、E-568：给提成异常状态的项目打「已线下结清」标记";
+  const 时 = 北京(Date.now());
+  const 日志名 = basename(日志文件);
+  const 行 = {
+    summary: `提成「${名}」标记${动作} ${条数} 个项目（批次 ${批次}，${执行人} 执行，冯巍耀批准，${依据.split("：")[0]}）`,
+    detail: JSON.stringify({
+      执行人: `${执行人}：用运维脚本在正式库${动作 === "写入" ? `给项目打提成「${名}」标记` : `把本批项目的提成「${名}」标记清掉（撤销）`}（北京 ${时}）`,
+      批准人,
+      依据指令: 依据,
+      改前: 前,
+      改后: `${后}（逐行日志：${日志名}）`,
+      备份: 本次备份 ? basename(本次备份) : "无",
+      批次,
+    }),
+  };
+  const r = db.prepare("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(randomBytes(12).toString("hex"), Date.now(), "system", 执行人, "update", "Project", 批次, 行.summary, 行.detail) as { changes: number | bigint };
+  if (Number(r.changes) !== 1) throw new Error("操作日志没写进去");
 }
 
 /* ---------- 撤销 ---------- */
@@ -125,6 +153,7 @@ if (撤日志 != null) {
     }
     for (const c of 用到的列) if (已标总数(c) !== 写前总[c] - 清数[c]) throw new Error(`核实数不对：撤后「${c}」已标总数 ${已标总数(c)}，应为 ${写前总[c] - 清数[c]}`);
     if (项目总数() !== 总数前) throw new Error("Project 总行数变了");
+    if (清 > 0) 记审计("撤销", 用到的列[0], 清, `${清} 个项目带着标记（写入时的日志里 ${标过.length} 个）`, `已清掉 ${清} 个，跳过 ${跳.length} 个；库里该标记总数 ${写前总[用到的列[0]]} → ${已标总数(用到的列[0])}`);
     db.exec("COMMIT");
     说(`撤销完成：清掉 ${清} 个，跳过 ${跳.length} 个${跳.length ? `（${跳.join("、")}）` : ""}`);
     记行({ 操作: "summary", 清, 跳过: 跳.length });
@@ -205,6 +234,7 @@ try {
   if (已标总数() !== 写前总 + 事务计.将标.length) throw new Error(`核实数不对：已标总数 ${已标总数()}，应为 ${写前总 + 事务计.将标.length}`);
   if (项目总数() !== 总数前) throw new Error("Project 总行数变了");
   for (const [id, v] of 前更新) if (一("SELECT updatedAt v FROM Project WHERE id = ?", id)!.v !== v) throw new Error(`${id} 的 updatedAt 变了（只该动那一列）`);
+  if (事务计.将标.length > 0) 记审计("写入", 写的列, 事务计.将标.length, `${事务计.将标.length} 个项目没有该标记（库里已标总数 ${写前总}）`, `已标 ${事务计.将标.length} 个，库里已标总数 ${写前总} → ${已标总数()}`);
   db.exec("COMMIT");
   说(`写完：标了 ${事务计.将标.length} 个（${北京(时刻)}），库里已标总数 ${写前总} → ${已标总数()}；撤销用日志 ${日志文件}`);
   记行({ 操作: "summary", 标了: 事务计.将标.length, 已标总数: 已标总数() });
