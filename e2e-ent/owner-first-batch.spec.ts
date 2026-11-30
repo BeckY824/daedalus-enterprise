@@ -322,7 +322,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await 接手人.pressSequentially(丁.name);
   await expect(那项).toBeVisible();
   await 那项.click();
-  await expect(弹窗.getByText("原负责人没做完的待办一起转给新负责人")).toHaveCount(0);
+  await expect(弹窗.getByText("原负责人没做完的待办、跟进计划一起转给新负责人")).toHaveCount(0);
   // 11-15 起确认键直接写「分给 某某」（原型 pr.assign），分成了不弹顶部提示：弹窗收起、结果写回那一行「已分给 某某 ✓」
   await 弹窗.getByRole("button", { name: `分给 ${丁.name}`, exact: true }).click();
   await expect(弹窗).toBeHidden();
@@ -415,7 +415,7 @@ test("A4 销售路径：弹窗还有带待办的勾", async ({ page }) => {
   }
   await 按钮.click();
   const 弹窗 = page.getByRole("dialog", { name: `分配「${名}」` });
-  await expect(弹窗.getByText("原负责人没做完的待办一起转给新负责人")).toBeVisible();
+  await expect(弹窗.getByText("原负责人没做完的待办、跟进计划一起转给新负责人")).toBeVisible();
   await page.keyboard.press("Escape");
 });
 
