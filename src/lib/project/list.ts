@@ -32,7 +32,7 @@ import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
-import { 历史待补的ids, 全部历史待补的ids } from "./import-history-db";
+import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -243,8 +243,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 企 = 企业版();
   const 规则 = 企 ? await 生效组织规则() : null;
   const 今 = new Date();
-  const 历史待补号们 = 企 && sp.histTodo === "1" ? await 全部历史待补的ids() : [];
-  const 分段号 = (a: string[]) => Array.from({ length: Math.ceil(a.length / 500) }, (_, i) => a.slice(i * 500, i * 500 + 500));
+  const 历史待补条件 = 企 && sp.histTodo === "1" ? await 历史待补列表条件() : null;
   // 首页指标卡的筛选只在企业版认；条件和卡上 count 用的是同一份（home-cards.ts），数对得上
   const 卡 = 规则 ? 认首页卡(sp.f) : "";
   // 点卡进来的，和卡上的数同一圈（首页卡范围：按负责人，最下级只看自己，上级看自己 + 下属，总管理 / 管理员全看），数对得上
@@ -297,8 +296,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
     ...(批 ? [批次条件(批)!] : []),
-    // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：先算出项目号，每段 500 个 in 并成 OR（一句里不超过 999 个参数）
-    ...(企 && sp.histTodo === "1" ? [{ OR: 历史待补号们.length ? 分段号(历史待补号们).map((组) => ({ id: { in: 组 } })) : [{ id: "" }] }] : []),
+    // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
+    ...(历史待补条件 ? [历史待补条件] : []),
     /*
       按号码筛中的是客户：只算「客户看得到」的（11-12 堵口子）。原来按「露客户」算——自己负责的项目、客户不归我也算中，
       只负责项目的人（project-only-customers.ts）输个号码看自己的项目留不留，就试得出看不到的客户的电话、联系人电话。

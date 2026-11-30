@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 定导入待办类, 历史待补候选条件 } from "@/lib/project/import-history";
 import { 建项目 } from "@/lib/enterprise-import/project-target";
-import { 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次 } from "@/lib/project/import-history-db";
+import { 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次 } from "@/lib/project/import-history-db";
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
@@ -112,11 +112,47 @@ describe("启动回填写操作日志（E-577 落到人）", () => {
     expect(await 导入标记回填一次()).toBe(0);
     expect(await 日志们()).toHaveLength(1);
   });
+  it("日志没写进去（recordAudit 吞错）→ 不写记号；下次启动补上日志再写记号，日志只 1 条", async () => {
+    重置进程缓存();
+    await 导入线索("甲");
+    const 坏 = vi.spyOn(prisma.auditLog, "create").mockRejectedValueOnce(new Error("磁盘满"));
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 导入标记回填一次()).toBe(0);
+    expect(坏).toHaveBeenCalledTimes(1);
+    expect(await 日志们()).toHaveLength(0);
+    expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).toBeNull();
+    错.mockRestore(); 坏.mockRestore();
+    重置进程缓存();
+    await 导入标记回填一次();
+    expect(await 日志们()).toHaveLength(1);
+    expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();
+    重置进程缓存();
+    await 导入标记回填一次();
+    expect(await 日志们()).toHaveLength(1);
+  });
   it("0 行不写日志", async () => {
     重置进程缓存();
     await 导入线索("非导入", { 留痕: null });
     expect(await 导入标记回填一次()).toBe(0);
     expect(await 日志们()).toHaveLength(0);
+  });
+});
+
+describe("列表 histTodo 筛的 where 不超参数上限", () => {
+  it("1,000 个候选（现算也 1,000 个）不报错；排除 3 个后 = 997 个，分页正确", async () => {
+    const 客 = await prisma.customer.create({ data: { name: "批量", phone: "13900000000", salesOwnerId: 王.id } });
+    const now = new Date();
+    await prisma.project.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ customerId: 客.id, name: `量${i}`, phase: "线索", node: "潜客培育", ownerId: 王.id, creatorId: 王.id, importedAt: now, importTodo: "历史待补" })) });
+    const 全 = await 历史待补列表条件();
+    expect(await prisma.project.count({ where: 全 })).toBe(1000);
+    // 另一位的 3 条：本人记过沟通 → 现算掉出，但静态标记还在
+    const 另客 = await prisma.customer.create({ data: { name: "已补", phone: "13900000001", salesOwnerId: 李.id } });
+    await prisma.project.createMany({ data: Array.from({ length: 3 }, (_, i) => ({ customerId: 另客.id, name: `补${i}`, phase: "线索", node: "潜客培育", ownerId: 李.id, creatorId: 李.id, importedAt: now, importTodo: "历史待补" })) });
+    await 记沟通(另客.id, 李.id);
+    const 条 = await 历史待补列表条件();
+    expect(await prisma.project.count({ where: 条 })).toBe(1000);
+    expect(await prisma.project.findMany({ where: 条, take: 10, skip: 995, orderBy: { id: "asc" } })).toHaveLength(5);
+    expect((await prisma.project.findMany({ where: 条, select: { name: true } })).some((p) => p.name.startsWith("补"))).toBe(false);
   });
 });
 

@@ -51,6 +51,23 @@ export async function 全部历史待补的ids(db: 库 = prisma): Promise<string
   return (await 历史待补集合({}, db)).map((p) => p.id);
 }
 
+/** 列表 histTodo 筛一句 where 里 id 参数的上限（SQLite 一句 999 个参数，留足别的条件的余量） */
+export const 列表筛参数上限 = 900;
+
+/**
+ * 列表 histTodo=1 的 where：现算的集合 ≤ 上限 → 直接 id in；超了不拼大 OR，改成「静态候选条件 + 排除掉候选里已不算的」（id notIn 排除集），
+ * 在库里筛、分页照旧正确。两边取小的一边写（集合小用 in，排除集小用 notIn）；排除集也超上限（候选 > 2 倍上限，现实里几乎不会）才分段并 AND
+ */
+export async function 历史待补列表条件(db: 库 = prisma): Promise<Prisma.ProjectWhereInput> {
+  const 集 = new Set(await 全部历史待补的ids(db));
+  if (!集.size) return { id: "" };
+  const 分段 = (a: string[]) => Array.from({ length: Math.ceil(a.length / 500) }, (_, i) => a.slice(i * 500, i * 500 + 500));
+  if (集.size <= 列表筛参数上限) return { OR: 分段([...集]).map((组) => ({ id: { in: 组 } })) };
+  const 候选 = await 看全部(() => db.project.findMany({ where: 历史待补候选条件, select: { id: true } }));
+  const 排除 = 候选.map((p) => p.id).filter((id) => !集.has(id));
+  return { AND: [历史待补候选条件, ...(排除.length ? 分段(排除).map((组) => ({ id: { notIn: 组 } })) : [])] };
+}
+
 /** 这批项目里哪些是「历史沟通待补」（只对 importTodo 标了的才查库）。传进来的行要带 id、importTodo */
 export async function 历史待补的ids(rows: readonly { id: string; importTodo?: string | null }[], db: 库 = prisma): Promise<Set<string>> {
   const ids = rows.filter((r) => r.importTodo === "历史待补").map((r) => r.id);
@@ -136,12 +153,14 @@ export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pi
 /** 回填做过了的记号（Setting）：只做一次，之后销售自建的项目不会被当成导入的补标 */
 export const 回填记号key = "enterprise.import_history.backfilled";
 /** 回填真正写了行时留一条操作日志（E-577：凡脚本动正式库，日志要能落到人）；条数 = 写完后从库里按 importTodo 数的总数（不是这一轮算的），0 行不写 */
-async function 写回填日志(): Promise<void> {
+async function 写回填日志(): Promise<boolean> {
   const 组 = await prisma.project.groupBy({ by: ["importTodo"], where: { importTodo: { not: null } }, _count: { _all: true } });
   const 数 = (类: string) => 组.find((g) => g.importTodo === 类)?._count._all ?? 0;
   const 历史待补 = 数("历史待补"), 待认领 = 数("待认领");
-  if (历史待补 + 待认领 === 0) return;
+  if (历史待补 + 待认领 === 0) return false;
   const 执行人 = "Becky（服务方）";
+  const 已有 = () => prisma.auditLog.count({ where: { entity: "Setting", entityId: 回填记号key, userName: 执行人 } });
+  if (await 已有()) return false; // 上一轮日志写进去了、只是记号没写成：不重复插
   await recordAudit({
     user: { id: "system", name: 执行人 },
     action: "update",
@@ -157,6 +176,9 @@ async function 写回填日志(): Promise<void> {
       备份: "上线部署前 c2 自动备份",
     },
   });
+  // recordAudit 自己吞错（日志是旁路）；这里要求「真写进去」：读回确认，没有就抛出 → 不写记号，下次启动重试（客户 E-577 要求每次脚本动正式库都有日志）
+  if (!(await 已有())) throw new Error("导入标记回填日志没写进去");
+  return true;
 }
 
 /** 服务启动时排着跑（instrumentation.ts）；库里有记号就不再跑，同一进程只跑一次，出错下次启动再试。只企业版 */
@@ -165,9 +187,10 @@ export function 导入标记回填一次(): Promise<number> {
   g.__entImportMarkFill ??= (async () => {
     if (!企业版() || (await getSetting<string>(回填记号key))) return 0;
     const r = await 导入标记回填();
-    // 先写日志再写记号：日志写失败 → 整段抛出、记号没写、下次启动重跑（回填只补 importedAt 空的，重跑安全；日志按库里总数，重复写也只是多一条同数）
-    if (r.待标 > 0) {
-      await 写回填日志();
+    // 先写日志再写记号：日志没真写进去（recordAudit 吞错，所以读回确认）→ 整段抛出、记号没写、下次启动重试。
+    // 重试时回填已补完（r.待标 = 0），但库里有标记而日志缺，照样补写；已有日志就不重复插
+    const 补写 = await 写回填日志();
+    if (r.待标 > 0 || 补写) {
       // 一次性提醒：每位负责人一条汇总，靠通知去重键防重发（人数按「本人没记过有效沟通」口径）
       await 发历史待补通知().catch((e) => console.error("[导入标记] 历史待补通知没发出去，不影响回填", e));
     }
