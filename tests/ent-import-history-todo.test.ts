@@ -137,6 +137,43 @@ describe("启动回填写操作日志（E-577 落到人）", () => {
     await 导入标记回填一次();
     expect(await 日志们()).toHaveLength(1);
   });
+  it("空跑之后、写行之前新增一条符合条件的导入：不被这次写入（名单外），日志名单 = 库里被标的行", async () => {
+    重置进程缓存();
+    const 甲 = await 导入线索("甲");
+    const 乙 = await 导入线索("乙", { 创建人: 赵.id });
+    let 新id = "";
+    const 原 = prisma.auditLog.create.bind(prisma.auditLog) as (a: unknown) => Promise<unknown>;
+    const 插 = vi.spyOn(prisma.auditLog, "create").mockImplementationOnce(((a: unknown) => 导入线索("新来").then((p) => { 新id = p.id; return 原(a); })) as never);
+    expect(await 导入标记回填一次()).toBe(3);
+    插.mockRestore();
+    const 明细 = JSON.parse((await 日志们())[0].detail!);
+    expect(明细.名单.历史待补).toEqual([甲.id]);
+    expect(明细.名单.待认领).toEqual([乙.id]);
+    expect(await 读(新id)).toMatchObject({ importTodo: null });
+    expect((await 读(新id)).importedAt).not.toBeNull();
+    const 标 = await prisma.project.findMany({ where: { importTodo: { in: ["历史待补", "待认领"] } }, select: { id: true, importTodo: true } });
+    expect(标.filter((r) => r.importTodo === "历史待补").map((r) => r.id)).toEqual(明细.名单.历史待补);
+    expect(标.filter((r) => r.importTodo === "待认领").map((r) => r.id)).toEqual(明细.名单.待认领);
+  });
+  it("写行中途断了：重启按日志里的名单补写剩下的行（不重新计算），期间新增的不被写，日志仍 1 条", async () => {
+    重置进程缓存();
+    const 甲 = await 导入线索("甲");
+    const 乙 = await 导入线索("乙", { 创建人: 赵.id });
+    const 断 = vi.spyOn(prisma.project, "updateMany").mockRejectedValueOnce(new Error("断了"));
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 导入标记回填一次()).toBe(0);
+    断.mockRestore(); 错.mockRestore();
+    expect(await 日志们()).toHaveLength(1);
+    expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).toBeNull();
+    const 新 = await 导入线索("新来");
+    重置进程缓存();
+    await 导入标记回填一次();
+    expect(await 日志们()).toHaveLength(1);
+    expect(await 读(甲.id)).toMatchObject({ importTodo: "历史待补" });
+    expect(await 读(乙.id)).toMatchObject({ importTodo: "待认领" });
+    expect(await 读(新.id)).toMatchObject({ importTodo: null });
+    expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();
+  });
   it("0 行不写日志", async () => {
     重置进程缓存();
     await 导入线索("非导入", { 留痕: null });
@@ -160,6 +197,35 @@ describe("列表 histTodo 筛的 where 不超参数上限", () => {
     expect(await prisma.project.count({ where: 条 })).toBe(1000);
     expect(await prisma.project.findMany({ where: 条, take: 10, skip: 995, orderBy: { id: "asc" } })).toHaveLength(5);
     expect((await prisma.project.findMany({ where: 条, select: { name: true } })).some((p) => p.name.startsWith("补"))).toBe(false);
+  });
+});
+
+describe("列表 histTodo 筛：两边都超上限时分段", () => {
+  const 批 = async (客: string, 人: string, 数: number, 名: string, 标: Date) => {
+    for (let i = 0; i < 数; i += 500) await prisma.project.createMany({ data: Array.from({ length: Math.min(500, 数 - i) }, (_, j) => ({ customerId: 客, name: `${名}${i + j}`, phase: "线索", node: "潜客培育", ownerId: 人, creatorId: 人, importedAt: 标, importTodo: "历史待补" })) });
+  };
+  const 跑 = async (算数: number, 掉数: number) => {
+    const 客 = await prisma.customer.create({ data: { name: "算", phone: "13900000010", salesOwnerId: 王.id } });
+    const 另客 = await prisma.customer.create({ data: { name: "掉", phone: "13900000011", salesOwnerId: 李.id } });
+    const now = new Date();
+    await 批(客.id, 王.id, 算数, "算", now);
+    await 批(另客.id, 李.id, 掉数, "掉", now);
+    await 记沟通(另客.id, 李.id); // 李名下这批：本人记过沟通 → 现算掉出，静态标记还在
+    const 条 = await 历史待补列表条件();
+    return { 条, 找: await prisma.project.findMany({ where: 条, select: { name: true } }) };
+  };
+  it("现算集合 1,000 < 排除 1,100，都 > 900：in 一侧分段 OR，结果恰是现算的 1,000 条", async () => {
+    const { 条, 找 } = await 跑(1000, 1100);
+    expect(JSON.stringify(条).startsWith('{"OR"')).toBe(true);
+    expect((条 as { OR: unknown[] }).OR).toHaveLength(2);
+    expect(找).toHaveLength(1000);
+    expect(找.every((p) => p.name.startsWith("算"))).toBe(true);
+  });
+  it("现算集合 1,200 > 排除 1,000，都 > 900：notIn 一侧分段 AND，结果恰是现算的 1,200 条", async () => {
+    const { 条, 找 } = await 跑(1200, 1000);
+    expect((条 as { AND: unknown[] }).AND).toHaveLength(3); // 候选条件 + 2 段排除
+    expect(找).toHaveLength(1200);
+    expect(找.every((p) => p.name.startsWith("算"))).toBe(true);
   });
 });
 
