@@ -40,7 +40,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
-    <Card title={计数题(卡名("提成"), t.每人.length)} extra={t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+    <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">项目底价</span>
@@ -113,7 +113,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
         </>
       )}
-      {!t.线下结清 && t.能标线下结清 && (
+      {!t.线下结清 && !t.待判定 && t.能标线下结清 && (
         <div className="pd-cm-row">
           <Popconfirm title="标记后，这个项目不再在系统里计提成（底价照样能填），以后可以撤销。确定标记？" okText="标记" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, true), "已标记")}>
             <Button type="link" size="small" disabled={忙}>标记为提成已线下结清</Button>

@@ -491,7 +491,7 @@ const 派生: Record<string, Record<string, string>> = {
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
-    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 196，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
+    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
     commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",

@@ -15,7 +15,7 @@ import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 是交付 } from "./nodes";
-import { 只读按线, 只读角色, 是总管理, 是系统管理员, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 只读按线, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -59,7 +59,7 @@ export function 待判定的人们(org: 组织, ownerId: string): string[] {
 
 /** 能在提成卡上给「待判定」选线下 / 系统算：系统管理员，或 待判定的人们 里的销售管理。只读角色、只看某人的不行 */
 export function 能判待判定(me: 谁, ownerId: string, org: 组织 | null): boolean {
-  if (!org || 只读角色(me, org)) return false;
+  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   return 是系统管理员(me, org) || 待判定的人们(org, ownerId).includes(me.id);
 }
 

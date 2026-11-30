@@ -67,7 +67,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
  *   - 系统算 → 去掉标记，当场按系统规则固定实际提成（底价已填才固定，没填就留着等负责人填了再固定）。
  * 只有销售管理（负责人所在线）和系统管理员能选，服务端判；每次改写一条操作日志，和改项目同一个事务
  */
-export async function 待判定结清提醒(p: { id: string; name: string; ownerId: string }, 结清时刻: Date): Promise<void> {
+export async function 待判定结清提醒(p: { id: string; name: string; ownerId: string }): Promise<void> {
   try {
     const org = await 读组织();
     if (!org) return;
@@ -76,7 +76,8 @@ export async function 待判定结清提醒(p: { id: string; name: string; owner
       title: `项目「${p.name}」已交付结清，请确认提成是线下已结清还是系统算`,
       body: "这个老订单当时标了「提成待判定」，现在结清了：请在项目的提成卡上选「线下已结清」或「系统算」。",
       link: `/projects/${p.id}`,
-      key: `commission-pending:${p.id}:${结清时刻.getTime()}`,
+      // 只按项目 id 去重：退回再结清 / 撤销再点来回点，不重复发（调用方的 new Date() 不进键）
+      key: `commission-pending:${p.id}`,
     });
   } catch { /* 通知不能连累推进结局 */ }
 }

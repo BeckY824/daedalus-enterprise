@@ -183,14 +183,14 @@ describe("--mode pending（E-566 待判定）", () => {
     expect(日志行().find((x) => x.操作 === "skip")).toMatchObject({ id: "p5", 原因: "已有另一种标记" });
   });
   it("待判定不看结局会打到结清 / 丢单上：已交付结清（含旧名成功交付）单列「已结清」、其他结局单列「已有结局」，都不打、报出 id；线下结清模式不受影响", () => {
-    写名单(["p1", "p6", "p7", "p8", "p9", "p5"]);
+    写名单(["p1", "p6", "p7", "p8", "p9", "p3"]);
     const 前 = 全();
     const r = 跑(["--ids", 名单, "--dry-run", "--mode", "pending", "--log", 日志]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain("将标 2");
     expect(r.stdout).toContain("已交付结清跳过 2");
     expect(r.stdout).toContain("已有其他结局跳过 1");
-    expect(r.stdout).toContain("已有另一种标记（不标）：p5");
+    expect(r.stdout).toContain("已有另一种标记（不标）：p3");
     expect(r.stdout).toMatch(/已交付结清（不打待判定）：p6、p8/);
     expect(r.stdout).toMatch(/已有其他结局（丢单 \/ 流失等，不打待判定）：p7/);
     expect(全()).toEqual(前);

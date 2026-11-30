@@ -1178,7 +1178,7 @@ export const TOOLS: Tool[] = [
         // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
         if (我 !== null || (提成表 && (企业版() || 本人?.role !== "ADMIN"))) {
           const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
-          // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；项目表上有「提成已线下结清时间」可查
+          // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；项目表上有「提成已线下结清时间」「提成待判定时间」可查
           let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt))).map((p) => p.id);
           if (提成表 && 本人) {
             const org = await 读组织();

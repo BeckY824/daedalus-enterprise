@@ -504,7 +504,7 @@ export async function 改节点(
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
   });
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string } | null;
-  if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒, new Date());
+  if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
   return 结;
 }
 

@@ -174,6 +174,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if (有("depositCurrency")) data.depositCurrency = 串(改动.depositCurrency);
   // 换了客户，原来选的联系人就不是这家的了
   if (有("customerId")) Object.assign(data, { customerId: String(改动.customerId), contactId: null });
+  // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
+  // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
   const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
   if (!原) throw new 写不进("项目不在了");
   const 新 = 位置({ stage: 有("stage") ? 改动.stage : 现值.stage, status: 有("status") ? 改动.status : 现值.status });
