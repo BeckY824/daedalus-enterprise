@@ -23,6 +23,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户名下交付结清 } from "@/lib/project/after-sale";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们 } from "./market-view-db";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
@@ -35,11 +36,13 @@ import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 
 export type 沟通游标 = { occurredAt: string; id: string };
+/** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格） */
+export type 汇总页 = { rows: FollowUpRow[]; hasMore: boolean; 被遮?: { 条数: number; 最近: string } };
 export const 汇总每页 = 50;
 /** 一位客户最多汇总多少个项目（查询里 in 的上限；正常远到不了） */
 const 项目上限 = 500;
 
-type 项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; result: string | null; nextStepAt: Date | null; nextStepText: string | null; updatedAt: Date; members: { inviteStatus: string }[] };
+type 项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null; result: string | null; nextStepAt: Date | null; nextStepText: string | null; updatedAt: Date; members: { inviteStatus: string }[] };
 
 /**
  * 这位客户、当前这位看得到沟通内容的项目（主客户是它的 + 关联进来的；连挂过 = 再加历史上挂过这位跟进的）。
@@ -61,7 +64,7 @@ async function 看得到的项目们(me: { id: string; role?: string }, customer
   const ps: Awaited<ReturnType<typeof 查一段>> = [];
   const 查一段 = (段: string[]) => prisma.project.findMany({
     where: { id: { in: 段 } },
-    select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, nextStepText: true, updatedAt: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
+    select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, nextStepAt: true, nextStepText: true, updatedAt: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   });
   for (let i = 0; i < ids.length; i += 400) ps.push(...(await 查一段(ids.slice(i, i + 400))));
   ps.sort((x, y) => y.updatedAt.getTime() - x.updatedAt.getTime());
@@ -186,9 +189,9 @@ function 按时间线顺序(a: { occurredAt: Date; id: string }, b: { occurredAt
  * 一页：新的在前，游标是不可变的排序边界（同 loadFollowHistory）。
  * 调用方先确认这位客户当前这位看得到（客户页本身就要看得到）。
  */
-export async function 客户沟通汇总(me: { id: string; role?: string }, customerId: string, before?: 沟通游标, 可见: 可见法 = 看得到的客户): Promise<{ rows: FollowUpRow[]; hasMore: boolean }> {
+export async function 客户沟通汇总(me: { id: string; role?: string }, customerId: string, before?: 沟通游标, 可见: 可见法 = 看得到的客户): Promise<汇总页> {
   const 项目们 = await 汇总的项目(me, customerId, 可见);
-  return 汇总一页(customerId, 项目们, before, { me, 项目: await 本人售后项目(me, customerId, new Set(项目们.keys())) });
+  return 汇总一页(customerId, 项目们, before, { me, 项目: await 本人售后项目(me, customerId, new Set(项目们.keys())) }, undefined, me);
 }
 
 /**
@@ -197,7 +200,7 @@ export async function 客户沟通汇总(me: { id: string; role?: string }, cust
  */
 export async function 客户沟通汇总一条(me: { id: string; role?: string }, customerId: string, id: string, 可见: 可见法 = 看得到的客户): Promise<FollowUpRow | null> {
   const 项目们 = await 汇总的项目(me, customerId, 可见);
-  const { rows } = await 汇总一页(customerId, 项目们, undefined, { me, 项目: await 本人售后项目(me, customerId, new Set(项目们.keys())) }, id);
+  const { rows } = await 汇总一页(customerId, 项目们, undefined, { me, 项目: await 本人售后项目(me, customerId, new Set(项目们.keys())) }, id, me);
   return rows[0] ?? null;
 }
 
@@ -205,14 +208,14 @@ export async function 客户沟通汇总一条(me: { id: string; role?: string }
  * 客户页渲染一次要两样（沟通记录第一页 + 「跟进」菜单）：看得到的项目只算一遍（连挂过 = true），
  * 菜单滤掉只从「挂过」来的——和分开调 客户沟通汇总、跟进去处们 结果一样，少算一遍项目（主客户、关联、项目行、客户可见、回避各一句）
  */
-export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[{ rows: FollowUpRow[]; hasMore: boolean }, 跟进去处[]]> {
+export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[]]> {
   const [们, org] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织()]);
   const 菜单 = 们.filter((x) => !x.只挂过);
   const 名表 = 项目名表(们);
   // 售后去处补进来的那批（客户负责人看不到的交付结清项目）顺带给汇总收「本人售后」那一段：不另查
   const 售后 = await 售后去处(me, customerId, 菜单, org, 客);
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }), 排去处(me, 菜单, org, 售后)];
+  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me), 排去处(me, 菜单, org, 售后)];
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
@@ -230,7 +233,7 @@ export function 最近一句取法(行们: readonly { id: string; lastFollowAt: 
   return {
     where: { customerId: { in: 有.map((r) => r.id) } },
     orderBy: [{ customerId: "asc" as const }, { occurredAt: "desc" as const }, { id: "desc" as const }],
-    select: { customerId: true, occurredAt: true, content: true, title: true, projectNode: { select: { projectId: true } } },
+    select: { id: true, customerId: true, occurredAt: true, content: true, title: true, projectNode: { select: { projectId: true } } },
   } satisfies Prisma.FollowUpFindManyArgs;
 }
 
@@ -272,8 +275,11 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     for (const p of ps) if (露客户(me, p, 看得到) && !回避.has(p.id)) 能看.add(p.id);
     for (const p of 删) 删了的.set(p.id, p.customerId);
   }
+  // 市场视角 / 部门市场：最近那一句挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给这一句（P-看-20；时间在 lastFollowAt 里照旧）。不是这两种人不读项目
+  const 被遮的 = await 被遮的沟通们(me, [...最近.values()].map((f) => f.id));
   const 结果: Record<string, string> = {};
   for (const [cid, f] of 最近) {
+    if (被遮的.has(f.id)) continue;
     const pid = 按项目滤 ? f.projectNode?.projectId : undefined;
     if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
     const 句 = (f.content || f.title).replace(/\s+/g, " ").trim().slice(0, 一句字数);
@@ -295,9 +301,13 @@ export async function 客户跟进可见条件(me: { id: string; role?: string }
   ]);
   const 这位的项目 = [...项目们.keys(), ...删了的.map((p) => p.id)];
   // 本人记的售后回访（11-25 审查）：同 汇总一页 那一段，AI 查询、重读一条、挑客户近况也看得到
-  const 本人 = 本人售后条件(me.id, await 本人售后项目(me, customerId, new Set(项目们.keys())));
+  const 本人项目们 = await 本人售后项目(me, customerId, new Set(项目们.keys()));
+  const 本人 = 本人售后条件(me.id, 本人项目们);
   const 段们: Prisma.FollowUpWhereInput[] = [{ projectNode: null }, ...(这位的项目.length ? [{ projectNode: { projectId: { in: 这位的项目 } } }] : []), ...本人];
-  return 段们.length === 1 ? 段们[0] : { OR: 段们 };
+  const 并 = 段们.length === 1 ? 段们[0] : { OR: 段们 };
+  // 市场成员看已分给销售的客户：已分出去的项目上的沟通不给（P-看-20，不分谁记的），翻页、重读一条、AI 查近况、挑客户近况都过这一道
+  const 被遮 = await 被遮沟通条件(me, [...这位的项目, ...本人项目们.keys()]);
+  return 被遮 ? { AND: [并, { NOT: 被遮 }] } : 并;
 }
 
 /**
@@ -316,26 +326,29 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
     回避豁免(me).then((免) => (免 ? null : 不回避条件(prisma, me.id))),
   ]);
   // 总管理、系统管理员：项目读、客户读都没限定、没有要回避的 → 不加任何过滤（调用方按 null = 不滤处理）
-  if (!项目读 && !客户读 && !回避) return null;
+  // 市场成员看已分给销售的沟通（P-看-20）：已分出去的项目上的不给，AI 跨客户搜沟通同一道
+  const 被遮 = await 被遮沟通条件宽(me.id);
+  if (!项目读 && !客户读 && !回避 && !被遮) return null;
   const 看得到的项目: Prisma.ProjectWhereInput = { AND: [
     ...(项目读 ? [项目读 as Prisma.ProjectWhereInput] : []),
     { OR: [{ customer: { AND: [...(客户读 ? [客户读 as Prisma.CustomerWhereInput] : []), { deletedAt: null }] } }, { pooledAt: null, ownerId: me.id }] },
     ...(回避 ? [回避] : []),
   ] };
-  return { OR: [
+  const 可见: Prisma.FollowUpWhereInput = { OR: [
     { projectNode: null },
     { projectNode: { project: 看得到的项目 } },
     { projectNode: { project: { deletedAt: { not: null } } } },
     // 本人售后回访也过公海回避（C-01，同单客户版：项目进公海、我是原负责人时整段不给）
     { ownerId: me.id, afterSale: true, projectNode: 回避 ? { project: 回避 } : { isNot: null } },
   ] };
+  return 被遮 ? { AND: [可见, { NOT: 被遮 }] } : 可见;
 }
 
 /**
  * 本人售后：本人记的售后回访那一段（本人售后项目）——收进这位客户那一句；这几条标 本人售后（客户页这条能传截图 / 录音、项目名不做链接，项目页我进不去），
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
-async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string): Promise<{ rows: FollowUpRow[]; hasMore: boolean }> {
+async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }): Promise<汇总页> {
   const ids = [...项目们.keys()];
   /*
     这位客户名下进了回收站的项目：挂在上面、记在这位客户名下的沟通照旧留在客户下（删项目时就是这么说的），
@@ -356,8 +369,10 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   ] }] : []), ...(只这条 ? [{ id: 只这条 }] : [])];
   const 别的客户 = ids.length ? (await 挂项目的客户们(ids)).filter((c) => c !== customerId) : [];
   const 这位的项目 = [...ids, ...删了的];
+  // 被遮的项目（P-看-20，尺 = 项目详情进不去）：先判出项目 id 再按 id 列表查，不在 where 里挂跨表子查询（85k 级每句多 35–60 ms）
+  const 被遮 = 我 ? await 被遮沟通条件(我, [...这位的项目, ...(本人售后?.项目.keys() ?? [])]) : null;
   const 一位 = (c: string, 条件: Prisma.FollowUpWhereInput) => 看全部(() => prisma.followUp.findMany({
-    where: { AND: [{ customerId: c }, 条件, ...游标] },
+    where: { AND: [{ customerId: c }, 条件, ...游标, ...(被遮 ? [{ NOT: 被遮 }] : [])] },
     orderBy: followHistoryOrder, take: 汇总每页 + 1,
     include: { ...followHistoryInclude, projectNode: { select: { projectId: true } } },
   }));
@@ -369,6 +384,13 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   ]);
   const rows = 各句.length === 1 ? 各句[0] : 各句.flat().sort(按时间线顺序).slice(0, 汇总每页 + 1);
   const 页 = rows.slice(0, 汇总每页);
+  // 被遮的那几条（P-看-20）只数个数和最近一次时间：整位客户一份，第一页给（翻页、重读一条不带）；查询条件里已经把它们挡在 rows 外
+  const 摘要 = 被遮 && !before && !只这条
+    ? await 看全部(() => prisma.followUp.aggregate({
+        where: { AND: [{ customerId: { in: [customerId, ...别的客户] } }, 被遮, { projectNode: { projectId: { in: 这位的项目 } } }] },
+        _count: { _all: true }, _max: { occurredAt: true },
+      }))
+    : null;
   // 删了的项目不标（上面的 删了的）
   const 项目of = (f: (typeof 页)[number]) => (f.projectNode && (项目们.has(f.projectNode.projectId) || 是本人售后(f)) ? f.projectNode.projectId : null);
   // 只能是这位客户名下、我记的售后回访（查询条件就是这么收的），这里再按同样几格认一遍
@@ -408,5 +430,6 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
       };
     }),
     hasMore: rows.length > 汇总每页,
+    ...(摘要?._count._all && 摘要._max.occurredAt ? { 被遮: { 条数: 摘要._count._all, 最近: 摘要._max.occurredAt.toISOString() } } : {}),
   };
 }

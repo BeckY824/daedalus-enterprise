@@ -452,6 +452,7 @@ export default async function CustomerDetailPage({
       }
       followUps={汇总 ? 汇总.rows : customer.followUps.slice(0, 50).map(serializeFollowHistory)}
       followUpsHasMore={汇总 ? 汇总.hasMore : customer.followUps.length > 50}
+      被遮沟通={汇总?.被遮 ?? null}
       跟进去处={跟进去处}
       // 「跟进」菜单里的「转让」（P14 第 3 条）：同客户列表批量转让，选人后问原因（字典 transfer）
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id } : undefined}

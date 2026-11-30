@@ -12,7 +12,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "import-trash-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>window.__捞回;");
+  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>window.__捞回;export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^\.\/import-actions$/, "export {};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

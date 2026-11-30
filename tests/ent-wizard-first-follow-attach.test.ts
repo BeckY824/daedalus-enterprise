@@ -121,8 +121,8 @@ describe("建档向导：要传附件才回票", () => {
     expect(首条.projectId).toBe(r.projectId);
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: followUpId } })).ownerId).toBe(录入);
 
-    // 原规矩：录入人不是负责人，不带票传不上（组员只能看，不放宽）
-    expect((await 传一个(followUpId)).status).toBe(403);
+    // 原规矩：录入人不是负责人，传不上；P-看-20 后市场看不到已分出去的项目上的沟通，不带票先判「看不到」回 404（旧期 403）
+    expect((await 传一个(followUpId)).status).toBe(404);
     const 成 = await 传一个(followUpId, 票);
     expect(成.status).toBe(200);
     const a = ((await 成.json()) as { 附件: { id: string } }).附件;
@@ -136,7 +136,7 @@ describe("建档向导：要传附件才回票", () => {
     当(录入);
     const 别的 = await prisma.followUp.create({ data: { customerId: r.customerId, ownerId: 录入, type: "PHONE", title: "", content: "另一条", status: "已完成", occurredAt: new Date() } });
     await prisma.followUpProject.create({ data: { followUpId: 别的.id, projectId: r.projectId, node: "潜客培育" } });
-    expect((await 传一个(别的.id, 票)).status).toBe(403);
+    expect((await 传一个(别的.id, 票)).status).toBe(404);
   });
 });
 
