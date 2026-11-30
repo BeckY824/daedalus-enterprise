@@ -1,7 +1,10 @@
 /** 市场视角的读库部分：认人、圈、等我拍板的市场复核。规矩在 market-view.ts */
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 看已删 } from "./soft-delete-core";
+import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
@@ -63,16 +66,95 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
   const 身份 = await 读市场身份(我);
   if (!身份 || !projectIds.length) return new Set();
   const ids = [...new Set(projectIds)];
-  const [行, 复核] = await Promise.all([
-    看全部(() => prisma.project.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, ownerId: true, pooledAt: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
-    })),
-    等我复核的(我, 身份.org, ids),
-  ]);
+  // 分段查（F-057）：公海页一屏可带上千个项目，整串 in 过 SQLite 参数上限
+  const 行: { id: string; ownerId: string; pooledAt: Date | null; members: { userId: string }[] }[] = [];
+  const 复核 = new Set<string>();
+  for (let i = 0; i < ids.length; i += 400) {
+    const 段 = ids.slice(i, i + 400);
+    const [r, f] = await Promise.all([
+      看全部(() => prisma.project.findMany({
+        where: { id: { in: 段 } },
+        select: { id: true, ownerId: true, pooledAt: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
+      })),
+      等我复核的(我, 身份.org, 段),
+    ]);
+    行.push(...r);
+    for (const x of f) 复核.add(x);
+  }
   const out = new Set<string>();
   for (const r of 行) {
     if (市场挡详情(身份.org, 我, 身份.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: r.members.map((m) => m.userId) }, 复核.has(r.id))) out.add(r.id);
   }
+  return out;
+}
+
+/**
+ * 被遮的沟通（P-看-20，E-497；11-28 口径 A）：同一把尺 = 「这条项目我进不进得去详情」。
+ * 市场视角（市场成员、市场管理）：市场挡详情（负责人不在圈里、我没进组、不在公海、不是等我拍板的市场复核）；
+ * 按部门认的市场成员、没有市场角色（P-看-17）：不在公海、能看项目 不过；别的角色一律不遮。
+ * 读项目行时连回收站里的项目一起读（挂在已删项目上、记在客户名下的沟通照旧按负责人遮，客户页、客户列表、左侧名单同口径）。
+ */
+type 被遮身份 = { 种: "市场"; org: 组织; 成员集: Set<string>; 圈: string[] } | { 种: "部门"; org: 组织 };
+const 读被遮身份 = cache(async (我: string): Promise<被遮身份 | null> => {
+  if (!企业版()) return null;
+  const org = await 读组织();
+  const 成员集 = await 读市场成员们(org);
+  const 视角 = 市场视角of(org, 我, 成员集);
+  if (视角) return { 种: "市场", org, 成员集, 圈: 市场圈(org, 我, 视角) };
+  return 部门市场无市场角色(org, 我, 成员集) ? { 种: "部门", org } : null;
+});
+
+/** 这批项目里哪些我（市场视角 / 部门市场）进不了详情、该遮沟通。不是这两种人 = 空集，不读项目 */
+export async function 被遮项目们(我: { id: string; role?: string | null }, projectIds: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const ids = [...new Set(projectIds)];
+  if (!ids.length) return out;
+  const 身 = await 读被遮身份(我.id);
+  if (!身) return out;
+  const 行 = await 看全部(() => 看已删(() => prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true, ...权限项目选 } })));
+  const 复核 = 身.种 === "市场" ? await 等我复核的(我.id, 身.org, ids) : null;
+  for (const r of 行) {
+    const p = 带已加入(r);
+    if (r.pooledAt) continue;
+    const 挡 = 身.种 === "市场"
+      ? 市场挡详情(身.org, 我.id, 身.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: p.已加入 }, 复核!.has(r.id))
+      : !能看项目(我, p, 身.org);
+    if (挡) out.add(r.id);
+  }
+  return out;
+}
+
+/** 给 where 用：这批项目里被遮的那几个上的沟通。没有被遮的 = null（不加条件） */
+export async function 被遮沟通条件(我: { id: string; role?: string | null }, projectIds: readonly string[]): Promise<Prisma.FollowUpWhereInput | null> {
+  const 遮 = await 被遮项目们(我, projectIds);
+  return 遮.size ? { projectNode: { projectId: { in: [...遮] } } } : null;
+}
+
+/**
+ * 不知道是哪批项目时用（AI 跨客户搜沟通、首页 AI 我的跟进）：保守的子查询写法，宁可多遮不漏。不是这两种人 = null
+ * - 市场视角：负责人不在圈里、没进组、不在公海的项目上的沟通都遮（等我拍板的市场复核那几条也遮）
+ * - 部门市场（P-看-17）：只遮「自己建的、已分给别人、没进组、不在公海」的项目上的沟通；
+ *   不按「非自己负责」一刀切，免得兼销售管理 / 条线总管理、按部门认下属项目点得进详情的人，在这两处被多遮
+ */
+export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowUpWhereInput | null> {
+  const 身 = await 读被遮身份(我);
+  if (!身) return null;
+  const 没进组 = { members: { none: { userId: 我, inviteStatus: "JOINED" as const } } };
+  const 项目条件: Prisma.ProjectWhereInput = 身.种 === "市场"
+    ? { pooledAt: null, ownerId: { notIn: 身.圈 }, ...没进组 }
+    : { pooledAt: null, creatorId: 我, ownerId: { not: 我 }, ...没进组 };
+  return { projectNode: { is: { project: { is: 项目条件 } } } };
+}
+
+/**
+ * 逐条判用（客户列表、左侧名单「最近一句」）：这几条沟通里哪些被遮。挂的项目直接从 FollowUpProject 读（不走 select 嵌套：
+ * 软删扩展会把已删项目的嵌套关联滤成 null，判成不遮，和客户页对不上）。不是这两种人不读库
+ */
+export async function 被遮的沟通们(我: { id: string; role?: string | null }, followUpIds: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!followUpIds.length || !(await 读被遮身份(我.id))) return out;
+  const 挂 = await 看全部(() => 看已删(() => prisma.followUpProject.findMany({ where: { followUpId: { in: [...followUpIds] } }, select: { followUpId: true, projectId: true } })));
+  const 遮 = await 被遮项目们(我, 挂.map((x) => x.projectId));
+  for (const x of 挂) if (遮.has(x.projectId)) out.add(x.followUpId);
   return out;
 }

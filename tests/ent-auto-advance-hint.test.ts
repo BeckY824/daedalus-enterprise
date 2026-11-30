@@ -138,6 +138,29 @@ describe("真库", () => {
     }
   });
 
+  it("组员记沟通（P-沟通-05，E-490 5 守护）：直接走服务端 记项目沟通（项目页入口），必填已齐也不推、不回推进、不写项目下一步，沟通照记", async () => {
+    await setSetting("orgRules", 开着({ 痛点挖掘: ["预算能力"] }));
+    const 丙 = await 人("bing", "SALES", "sales");
+    const p = await prisma.project.create({ data: { name: "丙的项目", customerId: 客户, ownerId: 丙.id, creatorId: 丙.id, phase: "商机", node: "痛点挖掘", budgetLevel: "预算充足", nextStepText: "丙定的下一步" } });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: 乙.id, inviteStatus: "JOINED" } });
+    当(乙);
+    // 对照：负责人（丙）同样必填已齐，会推（证明这份数据确实满足推进条件）
+    const 对照 = await prisma.project.create({ data: { name: "对照", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "痛点挖掘", budgetLevel: "预算充足" } });
+    const 推了 = await 以谁的身份(乙.id, () => 记项目沟通({ id: 乙.id, role: "SALES" }, 对照.id, { type: "PHONE", content: "负责人电话聊了预算", occurredAt: new Date().toISOString(), 阶段: "商机" }));
+    expect(推了).toMatchObject({ ok: true, 自动推到: ["方案敲定"] });
+    // 组员记：组员还硬塞了下一步，也不认
+    const r = await 以谁的身份(乙.id, () => 记项目沟通({ id: 乙.id, role: "SALES" }, p.id, { type: "PHONE", content: "组员电话聊了预算", occurredAt: new Date().toISOString(), 下一步: "组员想改", 下一步时间: new Date(Date.now() + 864e5).toISOString(), 阶段: "商机" }));
+    expect(r.ok).toBe(true);
+    expect(r).not.toHaveProperty("自动推到");
+    expect(r).not.toHaveProperty("推前");
+    expect(r.ok && r.写了下一步).toBe(false);
+    const 后 = await prisma.project.findUniqueOrThrow({ where: { id: p.id } });
+    expect(后.node).toBe("痛点挖掘");
+    expect(后.nextStepText).toBe("丙定的下一步");
+    expect(await prisma.projectNodeLog.count({ where: { projectId: p.id } })).toBe(0);
+    expect(await prisma.followUpProject.count({ where: { projectId: p.id } })).toBe(1);
+  });
+
   it("我负责 P1、又是同事 P2 的组员（复审①）：记沟通只推我能改节点的 P1，P2 不推；挂到 P2 记也照推我自己的 P1", async () => {
     await setSetting("orgRules", 开着({ 痛点挖掘: ["预算能力"] }));
     const 丙 = await 人("bing", "SALES", "sales");
