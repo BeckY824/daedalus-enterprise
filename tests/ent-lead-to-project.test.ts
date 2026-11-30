@@ -51,6 +51,8 @@ describe("老线索转项目", () => {
     await 线索({ name: "丁公司", status: "已放弃", ownerId: 张伟 });
 
     expect(await 老线索转项目()).toEqual({ 项目: 2, 新客户: 2, 新联系人: 1, 跳过: [] });
+    // 贡献人（Z7，P-挂靠-03）：老线索建的联系人记线索负责人
+    expect((await prisma.contact.findMany({ select: { createdById: true } })).map((c) => c.createdById)).toEqual([张伟]);
 
     const 项目们 = await prisma.project.findMany({ include: { customer: true, contact: true }, orderBy: { name: "asc" } });
     expect(项目们.map((p) => p.sourceLeadId).sort()).toEqual([a.id, b.id].sort());
