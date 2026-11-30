@@ -217,7 +217,7 @@ async function 读回填二日志名单(): Promise<{ 导入: string[]; 卡着: s
   const 单 = await 读日志名单原样(回填二记号key);
   return Array.isArray(单?.导入的) && Array.isArray(单?.卡着的) ? { 导入: 单.导入的, 卡着: 单.卡着的 } : null;
 }
-async function 读日志名单原样(key: string): Promise<any> {
+async function 读日志名单原样(key: string): Promise<Record<string, unknown> | null | undefined> {
   const 行 = await prisma.auditLog.findFirst({ where: { entity: "Setting", entityId: key, userName: 回填执行人 }, orderBy: { at: "asc" }, select: { detail: true } });
   try { return JSON.parse(行?.detail ?? "null")?.名单; } catch { return null; }
 }
