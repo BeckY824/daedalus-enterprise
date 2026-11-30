@@ -69,9 +69,11 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 条件: Prisma.ProjectWhereInput[] = [];
     const 同事条件: Prisma.ProjectWhereInput[] = [];
     const 主 = new Map<string, string>();
+    const 占 = new Map<string, string>(); // 客户此刻挂的负责人（公海里是占位）：它名下的项目也随转，预览不标「待分配」
     for (const c of 换人的) {
       const 主人 = await 公海前负责人(prisma, c.id, c.salesOwnerId);
       主.set(c.id, 主人);
+      占.set(c.id, c.salesOwnerId);
       条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 === c.salesOwnerId ? 主人 : { in: [主人, c.salesOwnerId] } }); // 和 带走一位 同口径：公海前负责人是真人时，挂占位名下的也会带走
       if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
       if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
@@ -90,7 +92,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       项目数: 列名的数 + 同事数,
       项目: 们.map((p) => {
         // 客户负责人自己的不用写；公海里的写「线索公海」，同事占着、待分配的写「待分配」（P-转-07：转之前列清楚）
-        const 负责人 = p.pooledAt ? "线索公海" : p.ownerId && p.ownerId !== 主.get(p.customerId) ? "待分配" : "";
+        const 负责人 = p.pooledAt ? "线索公海" : p.ownerId && p.ownerId !== 主.get(p.customerId) && p.ownerId !== 占.get(p.customerId) ? "待分配" : "";
         return { name: p.name, 客户: 客户显名(p.customer), ...(负责人 ? { 负责人 } : {}) };
       }),
     };

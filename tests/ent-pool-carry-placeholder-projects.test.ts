@@ -82,7 +82,9 @@ describe("公海客户挂占位账号、项目也挂占位账号", () => {
   it("领取：项目随客户转给领取人；撤销后客户和项目都还原", async () => {
     const c = await 客户在公海(true);
     const p = await 建项目(c, 占位);
-    expect((await 数转走的项目([c], 丙.id)).项目数).toBe(1); // 预览和真转同口径，不重数
+    const 预 = await 数转走的项目([c], 丙.id);
+    expect(预.项目数).toBe(1); // 预览和真转同口径，不重数
+    expect(预.项目[0].负责人).toBeUndefined(); // 占位名下的不标「待分配」
     const r = 回执(await 以(丙, () => 领取([c])));
     expect(await 客户负责人(c)).toBe(丙.id);
     expect(await 项目负责人(p)).toBe(丙.id);
