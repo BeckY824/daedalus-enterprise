@@ -72,9 +72,9 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     for (const c of 换人的) {
       const 主人 = await 公海前负责人(prisma, c.id, c.salesOwnerId);
       主.set(c.id, 主人);
-      条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 });
+      条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 === c.salesOwnerId ? 主人 : { in: [主人, c.salesOwnerId] } }); // 和 带走一位 同口径：公海前负责人是真人时，挂占位名下的也会带走
       if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
-      if (含同事在推) 同事条件.push(同事在推的项目(c.id, 主人, 新));
+      if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
     }
     const 没选中 = 除了.length ? [{ id: { notIn: 除了 } }] : [];
     // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除

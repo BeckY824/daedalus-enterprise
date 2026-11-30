@@ -21,6 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 数转走的项目 } from "@/lib/carry-over-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;
@@ -81,6 +82,7 @@ describe("公海客户挂占位账号、项目也挂占位账号", () => {
   it("领取：项目随客户转给领取人；撤销后客户和项目都还原", async () => {
     const c = await 客户在公海(true);
     const p = await 建项目(c, 占位);
+    expect((await 数转走的项目([c], 丙.id)).项目数).toBe(1); // 预览和真转同口径，不重数
     const r = 回执(await 以(丙, () => 领取([c])));
     expect(await 客户负责人(c)).toBe(丙.id);
     expect(await 项目负责人(p)).toBe(丙.id);
