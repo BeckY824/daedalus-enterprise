@@ -7,6 +7,7 @@ import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
 import { 各人待认领数 } from "@/lib/project/pending-claim-db";
+import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -72,9 +73,9 @@ export default async function SettingsBody() {
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
-    // 11-30（E-564）：口径改成和 持有数 一样的 算持有（线索 / 商机阶段、没结局、不在公海、不待分配、不含仅记录用的和待认领），
-    // 待认领单列一格（各人待认领数）。订单阶段不再进这一列（它不算持有）
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 算持有, _count: { _all: true } })
+    // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
+    // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } })
     : null;
   const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。

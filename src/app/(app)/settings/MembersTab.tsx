@@ -448,8 +448,10 @@ export default function MembersTab({
           width: 手机 ? 72 : 52,
           render: (_: unknown, r: Row) => {
             const 总 = 三阶段.reduce((a, ph) => a + (r.项目阶段?.[ph] ?? 0), 0);
-            return 总 ? (
-              <Popover trigger="click" content={按阶段说(r.项目阶段 ?? {})}>
+            const 待 = r.待认领 ?? 0;
+            // 弹层里多一行「待认领 N」（不在这个总数里）：768–1199 宽看不到「待认领」那一列时也能看到
+            return 总 || 待 ? (
+              <Popover trigger="click" content={<span data-testid={`member-stages-${r.id}`}>{按阶段说(r.项目阶段 ?? {}) || "线索 0 · 商机 0 · 订单 0"}{待 ? <><br />待认领 {待}（不在总数里）</> : null}</span>}>
                 <Button type="link" size="small" style={{ padding: 0 }} aria-label={`${r.name} 的项目分阶段`}>{总}</Button>
               </Popover>
             ) : 0;

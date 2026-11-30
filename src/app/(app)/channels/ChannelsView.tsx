@@ -718,6 +718,8 @@ export default function ChannelsView({
       {按主看 && <span className="chan-dash-basis">看板按子渠道算</span>}
     </>
   );
+  // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
+  const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
     <>
@@ -727,6 +729,7 @@ export default function ChannelsView({
       <div className="chan-period-note chan-list-head" data-testid="chan-period-note">
         <b className="section-title">{两层 && 按主看 ? "主渠道" : "渠道"}<span className="card-count">（{(两层 && 按主看 ? 主行们.length : rows.length).toLocaleString("zh-CN")}）</span></b>
         <span className="chan-period-label">· 统计：{时段字(期, 时段)}</span>
+        {待认领合计 > 0 && <span className="chan-period-label" data-testid="chan-pending-note" title={`另有 ${待认领合计} 个待认领的项目没算进上面的数（11-17 补建后没人接手的）`}>· 另有 {待认领合计} 个待认领没算在内</span>}
         <Tooltip trigger={["hover", "focus"]} title={<span className="chan-period-hint">{列表时段说明}</span>}>
           <span className="chan-dash-q" tabIndex={0} role="button" aria-label="列表按哪段时间算">?</span>
         </Tooltip>

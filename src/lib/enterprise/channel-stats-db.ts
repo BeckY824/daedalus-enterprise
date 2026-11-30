@@ -19,7 +19,8 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
 import { 是补建, 不进统计 } from "@/lib/project/system-created";
-import { 待认领的ids } from "@/lib/project/pending-claim-db";
+import { 还在走 } from "@/lib/project/pending-claim-db";
+import { 待认领条件 } from "@/lib/project/pending-claim";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -54,7 +55,7 @@ export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export async function 取渠道底(渠道ids: string[], 看的人?: { id: string }) {
   if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
-  const [行, 落点, 投入们] = await Promise.all([
+  const [行, 落点, 投入们, 待认领行] = await Promise.all([
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids),
       select: {
@@ -69,10 +70,12 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     // 在公海的那几条：只数公海页「渠道名单」里看得到的，点「另 M 条在公海」落地条数 = M
     名单落点(渠道ids, 看的人),
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true } }),
+    // 待认领（E-564）不进统计，单列个数：条件并进渠道项目条件一句查完（不把上千 id 传进 IN）。只剔还在走的（不在公海、没结局、没进回收站），
+    // 点进去才对得上列表上带小标的那几个
+    prisma.project.findMany({ where: { AND: [渠道项目条件(渠道ids), 还在走, 待认领条件] }, select: { id: true } }),
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
-  // 待认领（E-564）不进统计，单列个数：只有补建批次的行才查库判
-  const 待认领们 = await 待认领的ids(行);
+  const 待认领们 = new Set(待认领行.map((r) => r.id));
   return { 行, 落点, 投入们, 待认领们 };
 }
 

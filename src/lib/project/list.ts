@@ -169,7 +169,7 @@ export const 名单最多批 = 4;
  * 老的 Lead 表在企业版不再列，数它会说出一个点进 /leads 对不上的数（10-28 排查）。
  */
 export function 数新线索() {
-  // 待认领（pending-claim.ts，E-564）不进角标：它们本来就没人真接手，进了角标 4 千多个会把首页数撑大
+  // 待认领（pending-claim.ts，E-564）不进角标：它们本来就没人真接手，进了角标 4 千多个会把首页数撑大。/leads 列表照样列出它们（同 ProjectsView），每行带灰色「待认领」小标，数差就是带这个小标的行
   return prisma.project.count({ where: { phase: "线索", result: null, pooledAt: null, NOT: 待认领条件 } });
 }
 

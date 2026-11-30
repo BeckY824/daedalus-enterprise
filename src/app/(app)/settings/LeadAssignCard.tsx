@@ -141,7 +141,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                       )}
                     </span>
                   </td>
-                  <td>{r.持有}{(r.待认领 ?? 0) > 0 ? <span className="muted" data-testid={`org-lead-pending-${r.userId}`}>（待认领 {r.待认领}）</span> : null}</td>
+                  <td>{r.持有}{(r.待认领 ?? 0) > 0 ? <sup className="muted" title={`另有 ${r.待认领} 个待认领，不算持有`} data-testid={`org-lead-pending-${r.userId}`}> 待认领 {r.待认领}</sup> : null}</td>
                   <td>
                     {(() => {
                       const 现在 = r.userId in 拨了 ? 拨了[r.userId] : r.参与状态;

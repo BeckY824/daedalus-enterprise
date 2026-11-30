@@ -6,7 +6,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 持有数, 各人持有数, 算持有, 算一个持有含待认领 } from "@/lib/project/db";
-import { 待认领条件, 待认领沟通起点 } from "@/lib/project/pending-claim";
+import { 待认领条件, 待认领沟通起点, 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 复盘概况of } from "@/lib/project/review-extras-db";
 import { 待认领的ids, 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 补建批次 } from "@/lib/project/system-created";
 import { 数新线索 } from "@/lib/project/list";
@@ -115,5 +116,64 @@ describe("数据页按人（数据页按人排待认领 = false）", () => {
     expect(行.订单).toBe(0);
     // 阶段分布照算：三个线索项目都在
     expect(r.阶段.find((x) => x.phase === "线索")!.count).toBe(3);
+  });
+});
+
+describe("边界与补充（审查第二轮）", () => {
+  it("沟通起点前后 1 毫秒：差 1 毫秒仍待认领，正好在起点就算新沟通", async () => {
+    const { c, p } = await 补建("甲");
+    const 基 = { customerId: c.id, ownerId: 王.id, type: "PHONE", title: "沟通", content: "x" };
+    await prisma.followUp.create({ data: { ...基, createdAt: new Date(待认领沟通起点.getTime() - 1) } });
+    expect(await 待(p.id)).toBe(true);
+    await prisma.followUp.create({ data: { ...基, createdAt: new Date(待认领沟通起点.getTime()) } });
+    expect(await 待(p.id)).toBe(false);
+    const { c: c2, p: p2 } = await 补建("乙");
+    await prisma.followUp.create({ data: { ...基, customerId: c2.id, createdAt: new Date(待认领沟通起点.getTime() + 1) } });
+    expect(await 待(p2.id)).toBe(false);
+  });
+
+  it("沟通记在同一个客户的别的项目上，也让这个补建项目掉出待认领（判定看客户名下沟通）", async () => {
+    const { c, p } = await 补建("甲");
+    await prisma.project.create({ data: { customerId: c.id, name: "甲-另一个", phase: "线索", node: "线索验证", ownerId: 王.id, creatorId: 王.id } });
+    expect(await 待(p.id)).toBe(true);
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 王.id, type: "PHONE", title: "挂在别的项目上的沟通", content: "x" } });
+    expect(await 待(p.id)).toBe(false);
+  });
+
+  it("公海、已结局的补建项目不带待认领小标、不进待认领 N、不进渠道统计的待认领", async () => {
+    const 甲 = await 补建("甲"); // 还在走
+    const 公海 = await 补建("公海");
+    const 结局 = await 补建("结局");
+    await prisma.project.update({ where: { id: 公海.p.id }, data: { pooledAt: new Date() } });
+    await prisma.project.update({ where: { id: 结局.p.id }, data: { result: "流失" } });
+    const ids = await 待认领的ids([甲.p, 公海.p, 结局.p]);
+    expect([...ids]).toEqual([甲.p.id]);
+    expect(await 待(公海.p.id)).toBe(true); // 条件本身不管公海 / 结局，由 待认领的ids 加还在走
+    const 统计 = (await 读渠道统计([{ id: 渠道, createdAt: new Date("2026-01-01"), endDate: null }], new Date()))[渠道];
+    expect(统计.待认领).toBe(1);
+  });
+
+  it("成员表「项目数」：订单阶段照数、待认领和仅记录用的不数，和弹层按三阶段对得上", async () => {
+    await 补建("待认领的"); // 排掉
+    const 订单 = await 补建("订单的", { importBatch: null });
+    await prisma.project.update({ where: { id: 订单.p.id }, data: { phase: "订单", node: "合同签订" } });
+    await 补建("线索的", { importBatch: null });
+    const 公海 = await 补建("公海的", { importBatch: null });
+    await prisma.project.update({ where: { id: 公海.p.id }, data: { pooledAt: new Date() } });
+    const 组 = await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } });
+    const 王的 = Object.fromEntries(组.filter((g) => g.ownerId === 王.id).map((g) => [g.phase, g._count._all]));
+    expect(王的).toEqual({ 线索: 1, 订单: 1 });
+    expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
+  });
+
+  it("复盘「待认领」格：在跟不数它，待认领单列；掉出后回到在跟", async () => {
+    const { c } = await 补建("甲");
+    await 补建("丙", { importBatch: null });
+    const 读 = async () => (await 复盘概况of(undefined, { id: 王.id, role: "SALES" }, "CNY")).概况;
+    let r = await 读();
+    expect([r.在跟, r.待认领]).toEqual([1, 1]);
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 王.id, type: "PHONE", title: "新", content: "x" } });
+    r = await 读();
+    expect([r.在跟, r.待认领 ?? 0]).toEqual([2, 0]);
   });
 });

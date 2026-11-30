@@ -8,7 +8,7 @@
  * 只是常量和 where，不碰 prisma，界面、单测都能引（逐行查要用 待认领的ids，在 pending-claim-db.ts）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
+import { 补建批次, 补建创建人, 历史分析留痕人, 仅记录用的 } from "./system-created";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 
 /** 11-17 00:00 北京时间 = 11-16 16:00 UTC */
@@ -50,3 +50,6 @@ export function 排待认领(w: Prisma.ProjectWhereInput = {}): Prisma.ProjectWh
 
 /** 数据页「按人」要不要把待认领整个排掉（含阶段分布）：客户还没定，先按 false = 只剔持有、阶段分布照算。以后要切到「全不算」改这一个常量 */
 export const 数据页按人排待认领 = false;
+
+/** 设置页成员表「项目数」（弹层按线索 / 商机 / 订单三阶段）：没结局、不在公海，减仅记录用的和待认领。不能用 算持有（它排掉订单阶段、待分配，弹层订单恒为 0，和数据页按人对不上） */
+export const 成员表项目数条件 = { result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件] } satisfies Prisma.ProjectWhereInput;
