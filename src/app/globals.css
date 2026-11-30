@@ -1348,6 +1348,20 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-field-editing { background: var(--row-hover); cursor: default; }
 .rec-field-k { font-size: var(--fs-note); color: var(--text-muted); line-height: 22px; overflow-wrap: anywhere; } /* 不再 nowrap：自定义的长字段名在 66px 里折行，不压到右边的值上；内置最长的「渠道负责人」65px 照旧一行 */
 .rec-field-v { font-size: var(--fs-body); color: var(--ink); line-height: 22px; word-break: break-word; }
+/* 12-22：负责人格只读 + 旁边「转让」 */
+.rec-field.rec-owner-ro { cursor: default; }
+.rec-field-v.rec-owner-v { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rec-owner-v > .rec-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-owner-transfer.ant-btn.ant-btn-sm { padding: 0; height: auto; }
+/* 12-22：转让框「同事在推的项目 · 逐项选」 */
+.ti-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.ti-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.ti-grow { flex: 1; }
+.ti-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ti-row > .ti-ell > .ti-ell { display: block; }
+.csq-chips.ti-chips { flex: none; }
+/* 原因框右下的「0 / 200」绝对定位在框下方，给它留一行，别压到下面「自动带上」那行 */
+.ti-why .ant-input-textarea-show-count { margin-bottom: 24px; }
 .rec-field-empty { color: var(--empty-fg); }
 .rec-field-saving { opacity: 0.5; }
 .rec-field-hint { margin-top: var(--s1); font-size: var(--fs-min); color: var(--text-muted); }
@@ -1487,6 +1501,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-att-src { display: flex; align-items: center; min-width: 0; color: var(--text-muted); font-size: var(--fs-note, 12px); }
 .proj-att-src > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-att-link.ant-btn { padding-inline: 0; height: auto; font-size: inherit; max-width: 100%; }
+.proj-inv-all.ant-btn { padding-inline: 0; }
 .proj-att-link.ant-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .att-compact > .muted { font-size: var(--fs-note, 12px); }
@@ -2217,6 +2232,11 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .rkpi-warn-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .rkpi-warn-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; font-size: var(--fs-note); color: var(--text-muted); }
 .rkpi-warn-d { font-size: var(--fs-note); color: var(--warning-text); }
+/* 设置 · 团队成员：飞书绑定列（未绑弱提示、一行省略号）和上面的筛选 */
+.member-filter { margin-bottom: 14px; }
+.member-filter .member-filter-sel { width: 140px; }
+.member-fs-col { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-fs-off { color: var(--text-muted); }
 /* 设置 · 团队成员：登录名 · 职位小字放名字下面，对齐名字（头像 30 + 间距 8） */
 /* 手机宽度放不下就在表里左右拖，不把整页撑宽（10-27：去掉 scroll.x 以后 390 宽溢出 14px） */
 .member-table { overflow-x: auto; }
