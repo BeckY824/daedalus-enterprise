@@ -487,6 +487,9 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
+    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    invoicedById: "勾已开票的那个人，系统打上；取消时清空",
+    invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
@@ -545,6 +548,9 @@ const 派生: Record<string, Record<string, string>> = {
     fromOwnerId: "换之前的负责人（历史负责人），系统写", toOwnerId: "换之后的负责人，系统写",
     kind: "改负责人、公海领取 / 分配还是成员停用，系统写",
     clockReset: "企业版三态：这次转让归不归零，夜扫 / 三态按钮第一次算到时系统写，之后不改（迁移 127）",
+    reason: "直接转时转让框必填的原因（客户原话摘要），发起人填，转的那一刻写，之后不改（迁移 174）",
+    lastFollowAt: "转的那一刻客户的最近一次跟进时间，系统取，取不到空（迁移 175）",
+    repeatCount: "转的那一刻客户的重复咨询次数，系统取（迁移 176）",
   },
   // 企业版站内通知 + 飞书推送（2026-11-01，迁移 109）：lib/enterprise/notify.ts 系统写，用户只能点已读
   EntNotice: {
