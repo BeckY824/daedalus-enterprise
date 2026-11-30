@@ -2919,6 +2919,9 @@ button.ais-hd-b { cursor: pointer; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item { max-width: min(300px, 30vw); white-space: nowrap; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-num { font-variant-numeric: tabular-nums; }
+/* 关联线索格旁「另 N 条已流失」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
+.chan-num-lost { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; }
+.chan-num-lost .chan-lost-note { font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 渠道总览看板（11-03，ChannelDash.tsx）：一排 6 个数 / 漏斗·分布·预警 / 三层转化率·TOP5。按看板自己的宽度排（container query），
    字只用正文色、次要色，颜色只给色块。分布那格收起时剩两格撑满 */
 .chan-dash { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s4); min-width: 0; }
