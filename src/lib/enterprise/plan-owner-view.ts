@@ -23,7 +23,7 @@ export function 标计划归属<T extends { ownerId: string }>(
   });
 }
 
-/** 待办卡标题的数：别人名下的计划仍列出但不进数（客户口径：市场留下的计划不能算进销售的工作量）；系统管理员看全部照旧（可操作 = true） */
-export function 计入待办数的计划<T extends { 他人?: boolean; 可操作?: boolean }>(计划们: T[]): T[] {
-  return 计划们.filter((p) => !p.他人 || !!p.可操作);
+/** 待办卡标题的数：别人名下的计划仍列出但不进数（客户口径：市场留下的计划不能算进销售的工作量）；系统管理员也只数本人的，和首页、计划页同口径（可操作只管按钮） */
+export function 计入待办数的计划<T extends { 他人?: boolean }>(计划们: T[]): T[] {
+  return 计划们.filter((p) => !p.他人);
 }
