@@ -2,7 +2,7 @@
  * 中转站余额不足的告警（lib/upstream-alert.ts）：认得出几家的说法、每次打日志、邮件 30 分钟最多一封
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { 是余额不足, 余额告警, 设置告警发信 } from "@/lib/upstream-alert";
+import { 是余额不足, 余额告警, 设置告警发信, 扫描没扫成告警, 扫描扫成了, 清扫描告警记录 } from "@/lib/upstream-alert";
 
 const 有SMTP = { SMTP_HOST: "smtp.x", SMTP_USER: "u", SMTP_PASS: "p", SMTP_FROM: "a@x", ALERT_TO: "ops@x" } as unknown as NodeJS.ProcessEnv;
 
@@ -51,5 +51,41 @@ describe("余额告警", () => {
     设置告警发信(async () => { throw new Error("smtp down"); });
     await expect(余额告警("gateway", "x", 5_000_000, 有SMTP)).resolves.toBeUndefined();
     expect(日志.mock.calls.some((c) => String(c[0]).includes("邮件发不出去"))).toBe(true);
+  });
+});
+
+describe("扫描没扫成告警", () => {
+  it("同一原因 30 分钟内只告警（日志 + 邮件）一次；换原因、过了 30 分钟、扫成过再败都重新告警", async () => {
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 发 = vi.fn(async (_m: { to: string; subject: string; text: string }) => {});
+    设置告警发信(发);
+    清扫描告警记录();
+    const 错 = Object.assign(new Error("Query parameter limit exceeded 842"), { code: "P2029" });
+    expect(await 扫描没扫成告警("超时自动转", 错, 1_000, 有SMTP)).toBe(true);
+    expect(String(日志.mock.calls[0][0])).toContain("[告警][扫描没扫成] 超时自动转");
+    expect(发).toHaveBeenCalledTimes(1);
+    expect(发.mock.calls[0][0]).toMatchObject({ to: "ops@x", subject: "【告警】超时自动转扫描没扫成" });
+    // 之后每分钟都败：同一原因不再刷
+    expect(await 扫描没扫成告警("超时自动转", 错, 61_000, 有SMTP)).toBe(false);
+    expect(await 扫描没扫成告警("超时自动转", Object.assign(new Error("Query parameter limit exceeded 900"), { code: "P2029" }), 121_000, 有SMTP)).toBe(false);
+    expect(发).toHaveBeenCalledTimes(1);
+    expect(日志).toHaveBeenCalledTimes(1);
+    // 换原因 = 另一条；另一套扫描 = 另一条
+    expect(await 扫描没扫成告警("超时自动转", new Error("database is locked"), 130_000, 有SMTP)).toBe(true);
+    expect(await 扫描没扫成告警("指定回复提醒", 错, 131_000, 有SMTP)).toBe(true);
+    expect(发).toHaveBeenCalledTimes(3);
+    // 30 分钟后同一原因再告警一次
+    expect(await 扫描没扫成告警("超时自动转", 错, 1_000 + 30 * 60_000, 有SMTP)).toBe(true);
+    // 扫成了清记录：下次再败马上告警
+    扫描扫成了("超时自动转");
+    expect(await 扫描没扫成告警("超时自动转", 错, 1_000 + 30 * 60_000 + 1, 有SMTP)).toBe(true);
+  });
+  it("没配 SMTP 只打日志；发信失败不抛", async () => {
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    设置告警发信(async () => { throw new Error("smtp down"); });
+    清扫描告警记录();
+    expect(await 扫描没扫成告警("甲", new Error("x"), 1, {} as NodeJS.ProcessEnv)).toBe(true);
+    expect(await 扫描没扫成告警("乙", new Error("x"), 1, 有SMTP)).toBe(false);
+    expect(日志.mock.calls.some((c) => String(c[0]).includes("本身出错"))).toBe(true);
   });
 });

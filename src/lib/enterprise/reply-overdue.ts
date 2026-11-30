@@ -135,7 +135,8 @@ import { 超时转令牌 } from "./scheduled-assign-token";
 import { 规则开着 } from "./rules";
 import { 待办痕头, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project/carry-tasks";
 import { 同号节点 } from "./same-number-collab";
-import { 读占位词 } from "./tri-state-db";
+import { 读占位词, 分段查 } from "./tri-state-db";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "./same-number-mark";
 import { 读组织于 } from "./org";
@@ -442,10 +443,10 @@ const 自留不计 = (org: 组织, p: { ownerId: string; creatorId: string }, �
  */
 async function 导入建的of(ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const 对照 = new Set((await prisma.entExternalRef.findMany({ where: { entity: "opportunity", targetId: { in: [...ids] } }, select: { targetId: true } })).map((r) => r.targetId));
+  const 对照 = new Set((await 分段查(ids, (段) => prisma.entExternalRef.findMany({ where: { entity: "opportunity", targetId: { in: 段 } }, select: { targetId: true } }))).map((r) => r.targetId));
   const 余 = ids.filter((id) => !对照.has(id));
   if (!余.length) return 对照;
-  const 导入行 = await prisma.entImportRow.findMany({ where: { entity: "opportunity", kind: "create", targetId: { in: 余 } }, select: { targetId: true } });
+  const 导入行 = await 分段查(余, (段) => prisma.entImportRow.findMany({ where: { entity: "opportunity", kind: "create", targetId: { in: 段 } }, select: { targetId: true } }));
   return new Set([...对照, ...导入行.map((r) => r.targetId)]);
 }
 
@@ -493,12 +494,12 @@ async function 换人记录of(们: readonly { id: string; customerId: string }[]
   if (!们.length) return { 痕of, 分配of, 客户换人of };
   const ids = 们.map((p) => p.id);
   const [痕们, 分配们, 客户们] = await Promise.all([
-    prisma.projectNodeLog.findMany({
-      where: { projectId: { in: [...ids] }, kind: { in: ["transfer", "pool-claim"] } },
+    分段查(ids, (段) => prisma.projectNodeLog.findMany({
+      where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } },
       select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true },
-    }),
-    prisma.entLeadAssign.findMany({ where: { projectId: { in: [...ids] } }, select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } }),
-    prisma.customerOwnerLog.findMany({ where: { customerId: { in: [...new Set(们.map((p) => p.customerId))] }, at: { gte: 从 } }, select: { customerId: true, toOwnerId: true, at: true, kind: true, userId: true } }),
+    })),
+    分段查(ids, (段) => prisma.entLeadAssign.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } })),
+    分段查([...new Set(们.map((p) => p.customerId))], (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, at: { gte: 从 } }, select: { customerId: true, toOwnerId: true, at: true, kind: true, userId: true } })),
   ]);
   for (const { projectId, ...l } of 痕们) 痕of.set(projectId, [...(痕of.get(projectId) ?? []), l]);
   for (const { projectId, ...a } of 分配们) if (projectId) 分配of.set(projectId, [...(分配of.get(projectId) ?? []), a]);
@@ -541,7 +542,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     const 有了 = new Set(行们.map((p) => p.id));
     const ids = await 历史候选(历史基准(历史, 生效, new Date(0)));
     const 新的 = ids.filter((id) => !有了.has(id));
-    if (新的.length) 行们.push(...(await prisma.project.findMany({ where: { id: { in: 新的 } }, orderBy: { id: "asc" }, select: 链上列 })));
+    if (新的.length) 行们.push(...(await 分段查(新的, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, orderBy: { id: "asc" }, select: 链上列 }))));
   }
   // 按时、按分配都要分配基准（按时的也只计生效以后新分配 / 自建 / 自领的，11-20），一起读
   const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
@@ -613,7 +614,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !企业版() || !(await 超时自动转开着())) return 结果;
   const 接手of = new Map(们.map((x) => [x.id, x.接手于]));
-  const 行们: 链行[] = await prisma.project.findMany({ where: { id: { in: 们.map((x) => x.id) } }, select: 链上列 });
+  const 行们: 链行[] = await 分段查(们.map((x) => x.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 链上列 }));
   const [生效, 历史, org, 记录, 导入] = await Promise.all([
     超时转生效时刻(现在), 历史起算时刻(现在), 读组织于(prisma), 换人记录of(行们, 往回看起点(现在, 分配起链往回看天 + 1)),
     导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
@@ -751,7 +752,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       const 生效 = await 超时转生效时刻(现在, true);
       const org = await 读组织于(prisma);
       const { 们, 没基准的 } = await 链上的(现在, 生效, await 历史起算时刻(现在), org);
-      if (没基准的.length) await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 没基准的 }, stoppedAt: null }, data: { stoppedAt: 现在 } });
+      if (没基准的.length) await 分段查(没基准的, async (段) => [await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 段 }, stoppedAt: null }, data: { stoppedAt: 现在 } })]);
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
@@ -792,7 +793,10 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     });
   } catch (e) {
     console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    await 扫描没扫成告警("超时自动转", e);
+    return 明细;
   }
+  扫描扫成了("超时自动转");
   return 明细;
 }
 
@@ -1222,14 +1226,15 @@ export async function 记过有效沟通的(
  */
 export async function 负责人跟过的(们: readonly { id: string; ownerId: string; customerId: string }[]): Promise<Set<string>> {
   if (!们.length) return new Set();
+  // 按条分段：每段自己的客户、负责人（各 ≤ 分段上限）进 IN；两个 IN 是交叉的超集，对不上的下面按 客户|负责人 再筛，所以分段不改结果
   const [沟通们, 词] = await Promise.all([
-    prisma.followUp.findMany({
+    分段查(们, (段) => prisma.followUp.findMany({
       where: {
-        customerId: { in: [...new Set(们.map((p) => p.customerId))] }, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] },
+        customerId: { in: [...new Set(段.map((p) => p.customerId))] }, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
       select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
-    }),
+    })),
     读占位词(),
   ]);
   const 跟过 = new Set(沟通们.filter((f) => 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
@@ -1244,13 +1249,13 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
   if (!们.length) return new Set();
   const 最早 = new Date(Math.min(...们.map((p) => p.基.getTime())));
   const [挂的, 词] = await Promise.all([
-    prisma.followUpProject.findMany({
+    分段查(们, (段) => prisma.followUpProject.findMany({
       where: {
-        projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 },
-        followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] } },
+        projectId: { in: 段.map((p) => p.id) }, node: { not: 同号节点 },
+        followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] } },
       },
       select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
-    }),
+    })),
     读占位词(),
   ]);
   const 项目of = new Map(们.map((p) => [p.id, p]));
