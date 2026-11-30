@@ -719,6 +719,8 @@ model FollowUp {
   entMeta     EntFollowUpMeta?
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
+  /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 193）。见 EntFollowUpDup
+  dup         EntFollowUpDup?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2146,6 +2148,18 @@ model EntFollowUpFirstValid {
   followUpId String   @id
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   at         DateTime
+}
+
+/// 企业版有效沟通二期 · 「24 小时内和自己上一条沟通一字不差」的标记（2026-12-01，迁移 193，P-沟通-16 ③）。
+/// 保存沟通时（lib/enterprise/meaningless-dup.ts）判：同一作者、同一客户、上一条沟通（不含任务、提醒、同号留痕、已删）24 小时内内容一字不差 → 记一行。
+/// 有这一行 = 这条沟通不算有效沟通（判定同拨钟 / 重置额度一个函数：tri-state-quota.ts 无效沟通原因of 的「重复上一条」）；放行能存，不拦。
+/// 改沟通内容时重判（不再重复就删这一行）；①②两条只看内容、不存标记。沟通删了随沟通级联
+model EntFollowUpDup {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 对上的那一条（上一条沟通）的编号；不建外键（上一条后来删了标记仍在，当时它是有效的上一条）
+  prevId     String
+  at         DateTime @default(now())
 }
 
 /// 企业版教练主题（2026-11-17，迁移 144，判定在 lib/enterprise/coach-topic.ts）：销售教练、上级、系统管理员在项目「沟通记录」卡里发起的点评或建议，

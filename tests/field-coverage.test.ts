@@ -617,6 +617,9 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
   },
+  EntFollowUpDup: {
+    followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 193）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
+  },
   EntLeadMakeup: {
     userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",
     projectId: "哪条线索判了无效，判死时系统记",

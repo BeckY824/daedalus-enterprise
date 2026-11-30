@@ -25,7 +25,7 @@ import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数, 三态起算日 } from "./tri-state";
 import { 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 无效沟通原因of, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, type 无效沟通原因 } from "./tri-state-quota";
+import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
@@ -214,14 +214,15 @@ export async function 读冷项目(projectIds: readonly string[], 现在: Date =
   if (!(await 三态开着(规则))) return {};
   const 问 = projectIds.map(() => "?").join(", ");
   const 合格 = `p.id IN (${问}) AND p."phase" IN ('线索', '商机') AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."deletedAt" IS NULL`;
-  const 行们 = await prisma.$queryRawUnsafe<{ t: string; id: string; a: unknown; b: unknown; content: string | null; src: unknown }[]>(
+  const 行们 = await prisma.$queryRawUnsafe<{ t: string; id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
     `SELECT 'p' AS t, p.id AS id, p."createdAt" AS a,
-  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src
+  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup
 FROM "Project" p WHERE ${合格}
 UNION ALL
-SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src FROM (
+SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src, x.dup AS dup FROM (
   SELECT fp."projectId" AS pid, f."occurredAt" AS at, f."createdAt" AS cat, f.content AS content,
     EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
+    EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup,
     ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId" JOIN "Project" p ON p.id = fp."projectId"
   WHERE ${合格} AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")}
@@ -234,13 +235,13 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   const 看过 = new Map<string, number>();
   /** 每个项目最近一条有效沟通的生效时刻 */
   const 有效沟通 = new Map<string, number>();
-  const 收 = (x: { id: string; a: unknown; b: unknown; content: string | null; src: unknown }) => {
+  const 收 = (x: { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }) => {
     const 写入 = 转时刻(x.b);
     if (写入 === null) return;
     const 日期 = 转时刻(x.a);
     const t = 沟通生效时刻(日期 === null ? null : new Date(日期), new Date(写入)).getTime();
     if (t > 今 + 生效时刻余量) return;
-    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true })) return;
+    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1 })) return;
     有效沟通.set(x.id, Math.max(有效沟通.get(x.id) ?? t, t));
   };
   for (const x of 行们) {
@@ -254,9 +255,10 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   for (const [id, n] of 看过) {
     if (n < 冷项目看沟通条数 || 有效沟通.has(id)) continue;
     for (let 跳 = n; !有效沟通.has(id); 跳 += 200) {
-      const 往前 = await prisma.$queryRawUnsafe<{ id: string; a: unknown; b: unknown; content: string | null; src: unknown }[]>(
+      const 往前 = await prisma.$queryRawUnsafe<{ id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
         `SELECT fp."projectId" AS id, f."occurredAt" AS a, f."createdAt" AS b, f.content AS content,
-    EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src
+    EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
+    EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
   WHERE fp."projectId" = ? AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
         id,
@@ -333,20 +335,26 @@ function 上级链(org: 组织, userId: string): Set<string> {
  */
 export async function 短沟通提示(followUpId: string | null | undefined): Promise<无效沟通原因 | null> {
   try {
-    if (!followUpId || !(await 三态开着())) return null;
+    if (!followUpId) return null;
+    const 开 = await 三态开着();
     const f = await 看全部(() => prisma.followUp.findUnique({
       where: { id: followUpId },
-      select: { content: true, source: { select: { followUpId: true } }, customer: { select: { salesOwnerId: true, entClock: { select: { state: true } } } } },
+      select: { content: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, ...(开 ? { customer: { select: { salesOwnerId: true, entClock: { select: { state: true } } } } } : {}) },
     }));
-    if (!f || f.source) return null;
-    const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词() });
-    if (!原因) return null;
-    const 钟 = f.customer?.entClock;
+    if (!f) return null;
+    const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), AI生成: !!f.source, 重复上一条: !!f.dup });
+    // 二期三条（P-沟通-16）：醒目提示不看三态开关（沟通照样标「未计入」、统计分列），AI 起草的只认 ③
+    if (原因 && 二期无效原因.includes(原因)) return 原因;
+    if (!开 || f.source) return null;
+    const 一期 = 无效沟通原因of(f.content, { 占位词: await 读占位词() });
+    if (!一期) return null;
+    const 客 = (f as unknown as { customer?: { salesOwnerId: string; entClock: { state: string } | null } | null }).customer;
+    const 钟 = 客?.entClock;
     if (!钟 || 钟.state === "公海") return null;
     const org = await 读组织();
-    const 主 = f.customer!.salesOwnerId;
+    const 主 = 客!.salesOwnerId;
     if (是市场角色(org, 主) && !是销售角色(org, 主)) return null;
-    return 原因;
+    return 一期;
   } catch {
     return null;
   }

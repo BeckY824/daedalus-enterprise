@@ -907,12 +907,12 @@ export async function 最近无效沟通of(
       },
       orderBy: { followUp: { createdAt: "desc" } },
       take: 20,
-      select: { followUp: { select: { content: true, createdAt: true } } },
+      select: { followUp: { select: { content: true, createdAt: true, dup: { select: { followUpId: true } } } } },
     }),
     读占位词(),
   ]);
   for (const { followUp: f } of 挂的) {
-    const 原因 = 无效沟通原因of(f.content, { 占位词: 词 });
+    const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup });
     if (原因) return { 记于: f.createdAt, 内容: f.content ?? "", 原因 };
   }
   return null;
@@ -942,7 +942,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
       const f = await prisma.followUp.findUnique({
         where: { id: followUpId },
         select: {
-          ownerId: true, type: true, title: true, content: true, deletedAt: true,
+          ownerId: true, type: true, title: true, content: true, deletedAt: true, dup: { select: { followUpId: true } },
           projectNode: {
             select: {
               node: true,
@@ -955,7 +955,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
       if (!f || f.deletedAt || !挂 || 不是沟通的类型.includes(f.type) || (f.title ?? "").startsWith(同号标题) || 挂.node === 同号节点) return null;
       const p = 挂.project;
       if (p.ownerId !== f.ownerId || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return null;
-      const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词() });
+      const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), 重复上一条: !!f.dup });
       if (!原因) return null;
       if (!(await 超时时限们([{ id: p.id, 接手于: 现在 }], 现在)).has(p.id)) return null;
       // 负责人在这位客户上已经记过有效沟通（之前的跟进也算）：链下一遍就停，不说「计时不会停」
@@ -1103,7 +1103,7 @@ export async function 负责人跟过的(们: readonly { id: string; ownerId: st
         customerId: { in: [...new Set(们.map((p) => p.customerId))] }, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
-      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+      select: { customerId: true, ownerId: true, type: true, title: true, content: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true } } },
     }),
     读占位词(),
   ]);
@@ -1124,7 +1124,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
         projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 },
         followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] } },
       },
-      select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
+      select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     }),
     读占位词(),
   ]);

@@ -27,7 +27,7 @@ import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通 } from "./tri-state-quota";
+import { 有内容的沟通, type 判定词表 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词 } from "./tri-state-db";
@@ -95,9 +95,9 @@ export const 不是沟通的类型: readonly string[] = ["TASK", "REMIND"];
  * 节点 = 这条沟通挂在项目上的节点（没挂项目 = null）
  */
 export function 是有效沟通(
-  f: { type: string; title: string | null; content: string | null }, 节点: string | null | undefined, 占位词: readonly string[],
+  f: { type: string; title: string | null; content: string | null; dup?: unknown }, 节点: string | null | undefined, 占位词: 判定词表,
 ): boolean {
-  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词 });
+  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup });
 }
 
 /**
@@ -113,7 +113,7 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   const [挂的, 词] = await Promise.all([
     prisma.followUpProject.findMany({
       where: { projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
-      select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
+      select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     }),
     读占位词(),
   ]);
@@ -122,7 +122,7 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   return new Set(挂的.filter((f) => f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
       ? !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
-      : 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
+      : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup }))).map((f) => f.projectId));
 }
 
 /** 扫一遍，回新记了几条通知。从不抛 */
