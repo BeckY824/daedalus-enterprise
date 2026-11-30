@@ -5,6 +5,7 @@ import { 看全部 } from "../team-scope";
 import { 企业版 } from "../enterprise/switch";
 import { notify } from "../enterprise/notify";
 import { getSetting, setSetting } from "@/lib/settings";
+import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
 import { 历史待补条件, 历史待补通知, 导入待办业务线, 定导入待办类 } from "./import-history";
 
@@ -109,6 +110,26 @@ export async function 导入标记回填(opts: { dryRun?: boolean } = {}, db: Pi
 
 /** 回填做过了的记号（Setting）：只做一次，之后销售自建的项目不会被当成导入的补标 */
 export const 回填记号key = "enterprise.import_history.backfilled";
+/** 回填真正写了行时留一条操作日志（E-577：凡脚本动正式库，日志要能落到人）；0 行不写，写日志失败不拦回填 */
+async function 写回填日志(历史待补: number, 待认领: number): Promise<void> {
+  const 执行人 = "Becky（服务方）";
+  await recordAudit({
+    user: { id: "system", name: 执行人 },
+    action: "update",
+    entity: "Setting",
+    entityId: 回填记号key,
+    summary: `导入标记回填：历史待补 ${历史待补}、待认领 ${待认领}（${执行人}执行，冯巍耀批准，E-577 第四条）`,
+    detail: {
+      执行人,
+      批准人: "冯巍耀（客户方系统管理员）",
+      依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领",
+      改前: "无标记",
+      改后: { 历史待补, 待认领 },
+      备份: "上线部署前 c2 自动备份",
+    },
+  });
+}
+
 /** 服务启动时排着跑（instrumentation.ts）；库里有记号就不再跑，同一进程只跑一次，出错下次启动再试。只企业版 */
 const g = globalThis as unknown as { __entImportMarkFill?: Promise<number> };
 export function 导入标记回填一次(): Promise<number> {
@@ -116,6 +137,7 @@ export function 导入标记回填一次(): Promise<number> {
     if (!企业版() || (await getSetting<string>(回填记号key))) return 0;
     const r = await 导入标记回填();
     await setSetting(回填记号key, new Date().toISOString());
+    if (r.待标 > 0) await 写回填日志(r.历史待补, r.待认领);
     return r.待标;
   })()
     .catch((e) => {

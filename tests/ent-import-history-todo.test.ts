@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 定导入待办类, 历史待补条件 } from "@/lib/project/import-history";
-import { 各人历史待补数, 发历史待补通知, 历史待补的ids, 导入标记, 导入标记回填 } from "@/lib/project/import-history-db";
+import { 各人历史待补数, 发历史待补通知, 历史待补的ids, 导入标记, 导入标记回填, 导入标记回填一次 } from "@/lib/project/import-history-db";
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
@@ -93,6 +93,31 @@ describe("回填（导入的 = 对照表 ∪ 导入记录 create；只标外贸�
     const 无主 = await 导入标记(prisma, { ownerId: null, creatorId: 李.id });
     expect(无主.importTodo).toBeNull();
     expect(无主.importedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("启动回填写操作日志（E-577 落到人）", () => {
+  const 重置进程缓存 = () => { (globalThis as unknown as { __entImportMarkFill?: unknown }).__entImportMarkFill = undefined; };
+  const 日志们 = () => prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled" } });
+  it("真写了行：插一条，落到执行人 / 批准人 / 依据；记号在后重跑不重复写", async () => {
+    重置进程缓存();
+    await 导入线索("甲");
+    await 导入线索("乙", { 创建人: 李.id });
+    expect(await 导入标记回填一次()).toBe(2);
+    const 行 = await 日志们();
+    expect(行).toHaveLength(1);
+    expect(行[0].userName).toBe("Becky（服务方）");
+    expect(行[0].summary).toBe("导入标记回填：历史待补 1、待认领 1（Becky（服务方）执行，冯巍耀批准，E-577 第四条）");
+    expect(JSON.parse(行[0].detail!)).toMatchObject({ 批准人: "冯巍耀（客户方系统管理员）", 改前: "无标记", 改后: { 历史待补: 1, 待认领: 1 }, 备份: "上线部署前 c2 自动备份" });
+    重置进程缓存();
+    expect(await 导入标记回填一次()).toBe(0);
+    expect(await 日志们()).toHaveLength(1);
+  });
+  it("0 行不写日志", async () => {
+    重置进程缓存();
+    await 导入线索("非导入", { 留痕: null });
+    expect(await 导入标记回填一次()).toBe(0);
+    expect(await 日志们()).toHaveLength(0);
   });
 });
 
