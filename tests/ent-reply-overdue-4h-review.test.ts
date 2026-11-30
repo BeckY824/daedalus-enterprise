@@ -14,8 +14,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 已回复的, 待回复客户of } from "@/lib/enterprise/reply-notice";
-import { 超时通知种类, 超时转扫一遍, 超时转生效key, 计时加, 我超时未跟进的, 可转内存, 无效沟通起 } from "@/lib/enterprise/reply-overdue";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 超时通知种类, 超时转扫一遍, 超时转生效key, 计时加, 我超时未跟进的, 无效沟通起 } from "@/lib/enterprise/reply-overdue";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 type 人 = { id: string; name: string };
@@ -157,27 +156,37 @@ describe("建档首条：正文说明、已回复的（首页待回复 / 30 分�
   });
 });
 
-describe("可转内存（我超时未跟进的不逐条查库）：结果与原 可转of 一致", () => {
-  it("市场自留 = 不转；分回来（分配记录 / 公海分给他）= 可转；非自留 = 可转", async () => {
+describe("可转内存（我超时未跟进的不逐条查库）：走真实路径，看「转走于」", () => {
+  it("市场自留 = 不转；分回来（分配记录 / 公海分给他 / 分出去又分回来）= 可转；反例（分给别人、自己领）= 不转", async () => {
     const 市 = await 造人("mkt-mem", "市场内存");
     await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops", line: "内贸" } });
     忘掉企业版范围();
     const t = 京("2026-11-30 10:00");
+    const 分配 = (projectId: string, toUserId: string, byUserId: string, createdAt: Date) =>
+      prisma.entLeadAssign.create({ data: { projectId, toUserId, byUserId, month: "2026-11", createdAt } });
+    const 领 = (projectId: string, userId: string) =>
+      prisma.projectNodeLog.create({ data: { projectId, userId, kind: "pool-claim", fromOwnerId: null, toOwnerId: 市.id, reason: "x", at: t, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
     const 自留 = await 自建线索(市, t);
     const 分回 = await 自建线索(市, t);
-    await prisma.entLeadAssign.create({ data: { projectId: 分回.id, toUserId: 市.id, byUserId: 老板.id, month: "2026-11" } });
+    await 分配(分回.id, 市.id, 老板.id, t);
     const 公海 = await 自建线索(市, t);
-    await prisma.projectNodeLog.create({ data: { projectId: 公海.id, userId: 老板.id, kind: "pool-claim", fromOwnerId: null, toOwnerId: 市.id, reason: "x", at: t, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
-    const 销 = await 自建线索(甲, t);
-    const org = await 读组织于(prisma);
-    const 行们 = await prisma.project.findMany({ where: { id: { in: [自留.id, 分回.id, 公海.id, 销.id] } }, select: { id: true, ownerId: true, creatorId: true } });
-    const 分配们 = await prisma.entLeadAssign.findMany({ select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } });
-    const 痕们 = await prisma.projectNodeLog.findMany({ where: { kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true } });
-    const 记录 = { 分配of: new Map<string, typeof 分配们>(), 痕of: new Map<string, typeof 痕们>() } as never as Parameters<typeof 可转内存>[2];
-    for (const a of 分配们) if (a.projectId) (记录.分配of as Map<string, unknown[]>).set(a.projectId, [...((记录.分配of as Map<string, unknown[]>).get(a.projectId) ?? []), a]);
-    for (const l of 痕们) (记录.痕of as Map<string, unknown[]>).set(l.projectId, [...((记录.痕of as Map<string, unknown[]>).get(l.projectId) ?? []), l]);
-    const 结果 = Object.fromEntries(行们.map((p) => [p.id, 可转内存(org, p, 记录)]));
-    expect(结果).toEqual({ [自留.id]: false, [分回.id]: true, [公海.id]: true, [销.id]: true });
+    await 领(公海.id, 老板.id);
+    const 分给别人 = await 自建线索(市, t);
+    await 分配(分给别人.id, 乙.id, 老板.id, t);
+    const 自己领 = await 自建线索(市, t);
+    await 领(自己领.id, 市.id);
+    const 又分回 = await 自建线索(市, t);
+    await 分配(又分回.id, 乙.id, 老板.id, t);
+    await 分配(又分回.id, 市.id, 老板.id, new Date(t.getTime() + 60_000));
+    const ids = [自留, 分回, 公海, 分给别人, 自己领, 又分回];
+    for (const r of ids) await prisma.entReplyOverdue.create({ data: { projectId: r.id, anchorAt: t, holderId: 市.id, since: t, overdueAt: 京("2026-11-30 14:00"), tried: "[]", transfers: 0 } });
+    const 列 = await 我超时未跟进的(市.id);
+    const 转走于 = (id: string) => 列.find((x) => x.id === id)?.转走于;
+    expect(列).toHaveLength(ids.length);
+    expect(转走于(自留.id)).toBeNull();
+    expect(转走于(分给别人.id)).toBeNull();
+    expect(转走于(自己领.id)).toBeNull();
+    for (const r of [分回, 公海, 又分回]) expect(转走于(r.id)).not.toBeNull();
   });
 });
 
