@@ -3,6 +3,7 @@ import { 不掉公海的状态, 无负责人占位邮箱 } from "@/lib/pool";
 import { 能进公海的阶段 } from "@/lib/project/db";
 import { 有同事在推的客户 } from "@/lib/enterprise/colleague-projects";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
+import { 分片 } from "@/lib/sql-chunk";
 
 /**
  * 停用成员（离职交接，企业版 D-36，2026-10-24）：他名下的东西怎么分。停用前的清点、停用本身都按这一处分，
@@ -95,10 +96,11 @@ export async function 停用分拣(db: 读库, id: string, 方式: 停用方式,
   let 留给接手人 = 不在公海;
   let 去公海: typeof 客户们 = [];
   if (公海 && 不在公海.length) {
-    const 有订单 = new Set((await db.project.findMany({
-      where: { customerId: { in: 不在公海.map((c) => c.id) }, pooledAt: null, result: null, phase: { notIn: [...可进公海阶段] } },
-      select: { customerId: true },
-    })).map((p) => p.customerId));
+    // 名下客户可上千个：in 超 999 又带 notIn，Prisma 不拆批会报 P2029，按段查（tests/ent-sql-param-limit-negation.test.ts）
+    const 有订单 = new Set<string>();
+    for (const 段 of 分片(不在公海.map((c) => c.id))) {
+      for (const p of await db.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null, result: null, phase: { notIn: [...可进公海阶段] } }, select: { customerId: true } })) 有订单.add(p.customerId);
+    }
     const 同事在推 = await 有同事在推的客户(db, 不在公海.map((c) => ({ id: c.id, salesOwnerId: id })));
     const 留 = (c: (typeof 客户们)[number]) => 不掉公海的状态.includes(c.followStatus) || 有订单.has(c.id) || 同事在推.has(c.id);
     留给接手人 = 不在公海.filter(留);
@@ -112,15 +114,16 @@ export async function 停用分拣(db: 读库, id: string, 方式: 停用方式,
 
   // 企业版：他自己的 + 同事待分配的 + 已停用同事进行中的（P-转-18）
   const 停用 = 企业 && 转走的客户.size ? await 停用的同事(db, [id]) : [];
-  const 跟客户走的项目 = 转走的客户.size
-    ? await db.project.findMany({
-        where: {
-          customerId: { in: [...转走的客户] }, pooledAt: null,
-          ...(企业 ? { OR: [{ ownerId: id }, { awaitAssignAt: { not: null }, ownerId: { not: "" } }, ...(停用.length ? [{ ownerId: { in: 停用 }, result: null }] : [])] } : {}),
-        },
-        select: { id: true, ownerId: true, awaitAssignAt: true },
-      })
-    : [];
+  const 跟客户走的项目: { id: string; ownerId: string; awaitAssignAt: Date | null }[] = [];
+  for (const 段 of 分片([...转走的客户])) {
+    跟客户走的项目.push(...(await db.project.findMany({
+      where: {
+        customerId: { in: 段 }, pooledAt: null,
+        ...(企业 ? { OR: [{ ownerId: id }, { awaitAssignAt: { not: null }, ownerId: { not: "" } }, ...(停用.length ? [{ ownerId: { in: 停用 }, result: null }] : [])] } : {}),
+      },
+      select: { id: true, ownerId: true, awaitAssignAt: true },
+    })));
+  }
   const 跟客户走 = 跟客户走的项目.map((p) => p.id);
   // 进公海客户上他自己负责的线索 / 商机项目由 离职放进公海 一起放进线索公海（客户名下在推项目进公海），这里不重复算；
   // 本来在公海的客户上，还归他的（没进线索公海的）留着，谁领客户谁带走

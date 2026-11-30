@@ -56,7 +56,8 @@ export function 同事在推的项目(customerId: string, 主人: string, 新: s
  */
 export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = []): Promise<转走项目预览> {
   if (!ids.length) return { 项目数: 0, 项目: [] };
-  const 换人的 = await prisma.customer.findMany({ where: { id: { in: [...new Set(ids)] }, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } });
+  // 一位销售名下可上千个客户：in 超 999 又带字段级 not，Prisma 不拆批会报 P2029，走分段查
+  const 换人的 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!换人的.length) return { 项目数: 0, 项目: [] };
   return 看全部(async () => {
     if (!企业版()) {
