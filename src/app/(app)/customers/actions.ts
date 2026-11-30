@@ -41,6 +41,7 @@ import { 查电话, 规整手机号, 认回打码号 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
+import { 分片 } from "@/lib/sql-chunk";
 import { 带走并记下在事务里, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
@@ -1351,7 +1352,13 @@ async function 同事在推清单(customerId: string, 新: string): Promise<同�
 async function 直转要说明(me: { id: string }, 新: string, ids: string[]): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
   if (await 都是市场转销售(ids, 新)) return false;
-  return (await 看全部(() => prisma.customer.count({ where: { id: { in: ids }, salesOwnerId: { notIn: [me.id, 新] } } }))) > 0;
+  // 分段（带 notIn 否定，Prisma 拆不了批；一位销售名下上千个客户整串 in 会 P2029）：任一段有别人的就够了
+  return 看全部(async () => {
+    for (const 段 of 分片(ids)) {
+      if ((await prisma.customer.count({ where: { id: { in: 段 }, salesOwnerId: { notIn: [me.id, 新] } } })) > 0) return true;
+    }
+    return false;
+  });
 }
 
 

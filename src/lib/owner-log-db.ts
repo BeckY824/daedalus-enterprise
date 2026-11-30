@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { 换负责人记录 } from "@/lib/owner-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 系统 } from "@/lib/project/timeout";
@@ -42,8 +43,9 @@ export async function 取转让留痕(ids: readonly string[], 原因: string): P
   const 出 = new Map<string, 转让留痕>();
   if (!ids.length) return 出;
   const [客户们, 重复们] = await 看全部(() => Promise.all([
-    prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: { id: true, lastFollowAt: true } }),
-    prisma.project.groupBy({ by: ["repeatOfCustomerId"], where: { repeatOfCustomerId: { in: [...ids] } }, _count: { _all: true } }),
+    // 一次转上千位客户：整串 in 过 SQLite 参数上限会 P2029，分段查（各段键不重叠，groupBy 结果直接拼）
+    分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, lastFollowAt: true } })),
+    分段查(ids, (段) => prisma.project.groupBy({ by: ["repeatOfCustomerId"], where: { repeatOfCustomerId: { in: 段 } }, _count: { _all: true } })),
   ]));
   const 次 = new Map(重复们.map((r) => [r.repeatOfCustomerId as string, r._count._all]));
   for (const c of 客户们) 出.set(c.id, { 原因, 最近跟进: c.lastFollowAt ?? null, 重复咨询: 次.get(c.id) ?? 0 });

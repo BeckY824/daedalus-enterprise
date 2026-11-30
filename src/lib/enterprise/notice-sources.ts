@@ -293,7 +293,7 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
     if (!按人.size) return;
     const 人们 = await prisma.user.findMany({ where: { id: { in: [...按人.keys(), 操作人, 新] } }, select: { id: true, name: true, active: true } });
     const 人 = new Map(人们.map((u) => [u.id, u]));
-    const 客户们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(在推.map((p) => p.customerId))] } }, select: 显名列 }));
+    const 客户们 = await 看全部(() => 分段查([...new Set(在推.map((p) => p.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })));
     const 客户名 = new Map(客户们.map((x) => [x.id, 客户显名(x)]));
     for (const [同事, 们] of 按人) {
       if (!人.get(同事)?.active) continue;

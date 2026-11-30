@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
@@ -38,11 +39,9 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
   const org = await 权限组织();
   // 能看项目 要的列同一份（含待分配本线放开那几格，P-转-42）：少带了这里会把项目页刚放行跳过来的那条筛掉
   // 分段查（F-057）：一位客户挂上千个项目时整串 in 过 SQLite 参数上限（限定层还带回避否定条件，Prisma 拆不了批 → P2029）
+  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }));
   const 能看们 = new Set<string>();
-  for (let i = 0; i < ids.length; i += 400) {
-    const 行 = await prisma.project.findMany({ where: { id: { in: ids.slice(i, i + 400) } }, select: { id: true, ...权限项目选 } });
-    for (const r of 行) if (能看项目(me, 带已加入(r), org)) 能看们.add(r.id);
-  }
+  for (const r of 行们) if (能看项目(me, 带已加入(r), org)) 能看们.add(r.id);
   return 能看们;
 }
 
