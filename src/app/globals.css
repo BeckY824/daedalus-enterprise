@@ -1718,6 +1718,11 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-plan-m { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; margin-left: auto; }
 .rec-plan-m.is-over { color: var(--danger-text); }
 .rec-tl { padding: 4px 16px 10px; }
+/* 市场成员看已分给销售的客户：已分出去的项目上的沟通只摆条数和最近一次时间（P-看-20） */
+.rec-hidden-follows { display: flex; gap: 12px; padding: 8px 0; color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; }
+/* 放不下时先省略前半句，最近一次的时间始终留着（手机宽度） */
+.rec-hidden-follows-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-hidden-follows-m { flex: none; margin-left: auto; white-space: nowrap; }
 .rec-tl-item { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
 .rec-tl-item:last-child { border-bottom: none; }
 .rec-tl-dot { width: 36px; height: 36px; border-radius: var(--r-card); display: grid; place-items: center; color: var(--on-ink); font-size: var(--ic); flex: none; }
