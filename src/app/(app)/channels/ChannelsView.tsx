@@ -729,7 +729,7 @@ export default function ChannelsView({
       <div className="chan-period-note chan-list-head" data-testid="chan-period-note">
         <b className="section-title">{两层 && 按主看 ? "主渠道" : "渠道"}<span className="card-count">（{(两层 && 按主看 ? 主行们.length : rows.length).toLocaleString("zh-CN")}）</span></b>
         <span className="chan-period-label">· 统计：{时段字(期, 时段)}</span>
-        {待认领合计 > 0 && <span className="chan-period-label" data-testid="chan-pending-note" title={`另有 ${待认领合计} 个待认领的项目没算进上面的数（11-17 补建后没人接手的）`}>· 另有 {待认领合计} 个待认领没算在内</span>}
+        {待认领合计 > 0 && <span className="chan-period-label" data-testid="chan-pending-note" title={`另有 ${待认领合计.toLocaleString("zh-CN")} 个待认领的项目没算进上面的数（11-17 补建后没人接手的）`}>· 另有 {待认领合计.toLocaleString("zh-CN")} 个待认领没算在内</span>}
         <Tooltip trigger={["hover", "focus"]} title={<span className="chan-period-hint">{列表时段说明}</span>}>
           <span className="chan-dash-q" tabIndex={0} role="button" aria-label="列表按哪段时间算">?</span>
         </Tooltip>
