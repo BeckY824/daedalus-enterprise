@@ -16,7 +16,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 申请恢复无效号码的客户, 恢复无效并重查 } from "@/app/(app)/customers/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 申请话, 默认驳回理由 } from "@/lib/enterprise/restore-request";
+import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 驳回恢复申请, 读我的通知 } from "@/app/(app)/notice-actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
@@ -192,6 +192,24 @@ describe("驳回恢复申请（E-599 二）", () => {
     expect(await 驳回恢复申请(客户id, "   ")).toMatchObject({ ok: false });
     expect(await 驳回恢复申请(客户id, "字".repeat(201))).toMatchObject({ ok: false });
     expect(await prisma.entNotice.count({ where: { kind: "驳回恢复" } })).toBe(0);
+  });
+
+  it("选「其他」自写理由：通知正文不带「其他：」；只选其他没写算没写", async () => {
+    await 申请();
+    当(管, "老板", "ADMIN");
+    expect(await 驳回恢复申请(客户id, "其他：")).toMatchObject({ ok: false, error: "请写一句驳回理由" });
+    expect(await 驳回恢复申请(客户id, "其他：同行留的号")).toMatchObject({ ok: true });
+    await 等通知推完();
+    const 条 = await prisma.entNotice.findFirstOrThrow({ where: { kind: "驳回恢复" } });
+    expect(条.body).toBe("同行留的号（驳回人 老板）");
+  });
+
+  it("驳回通知已发、日志没写成：这条申请也不再算待处理", async () => {
+    await 申请();
+    当(管, "老板", "ADMIN");
+    expect(await 驳回恢复申请(客户id, "理由甲")).toMatchObject({ ok: true });
+    await prisma.auditLog.deleteMany({ where: { action: "restore-reject" } });
+    expect(await 有待驳回申请(客户id)).toBe(false);
   });
 
   it("只通知一次：重复点、并发点只生效一次", async () => {

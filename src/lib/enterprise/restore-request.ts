@@ -21,6 +21,7 @@ import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedu
 import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
 export { 默认驳回理由 } from "./dict-kinds";
+import { 拆其他, 其他项 } from "./dict-kinds";
 
 export const 申请动作 = "restore-request";
 export const 申请通知种类 = "申请恢复";
@@ -65,8 +66,10 @@ async function 待处理申请们(客户id: string): Promise<{ id: string; userI
   });
   if (!申请们.length) return [];
   const 驳 = await 被驳回的申请ids(客户id);
-  const 回过 = new Set((await prisma.entNotice.findMany({ where: { dedupeKey: { in: 申请们.map((a) => `restore-request-done:${a.id}`) } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey));
-  return 申请们.filter((a) => !驳.has(a.id) && !回过.has(`restore-request-done:${a.id}`));
+  // 驳回通知已发也算驳回过（发完通知、写日志前中断时，别让这条一直挂着）
+  const 键们 = 申请们.flatMap((a) => [`restore-request-done:${a.id}`, `restore-reject:${a.id}`]);
+  const 回过 = new Set((await prisma.entNotice.findMany({ where: { dedupeKey: { in: 键们 } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey));
+  return 申请们.filter((a) => !驳.has(a.id) && !回过.has(`restore-request-done:${a.id}`) && !回过.has(`restore-reject:${a.id}`));
 }
 
 /** 这位无效客户上此刻有没有还在等的恢复申请（详情页、铃铛决定摆不摆「驳回」） */
@@ -85,7 +88,9 @@ export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文
   if ((await getBusiness()).projectMode !== true) return { ok: false, error: "企业版项目模式才有无效客户" };
   const org = await 读组织();
   if (!系统管理员们(org).includes(me.id)) return { ok: false, error: "只有收到申请的系统管理员能驳回" };
-  const 理由 = (理由原文 ?? "").trim();
+  // 后果框选「其他」交上来的是「其他：…」，申请人只看写的那句
+  const 拆 = 拆其他((理由原文 ?? "").trim());
+  const 理由 = (拆.写 || (拆.选 === 其他项 ? "" : 拆.选) || "").trim();
   if (!理由) return { ok: false, error: "请写一句驳回理由" };
   if (理由.length > 驳回理由上限) return { ok: false, error: `理由最多 ${驳回理由上限} 个字` };
   const 客户 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true, customerNo: true, poolInvalidAt: true, pool: { select: { customerId: true } } } });
