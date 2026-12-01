@@ -161,7 +161,7 @@ describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
   };
   const 固定 = async (名: string) => {
     const p = await prisma.project.findFirstOrThrow({ where: { name: 名 } });
-    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, "商机", "订单"));
+    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, { phase: "商机", node: "首款支付" }, { phase: "订单", node: "生产备货" }, { id: "" }));
     return prisma.entCommission.findUnique({ where: { projectId: p.id } });
   };
 
@@ -238,7 +238,7 @@ describe("底价币种（迁移 201）：填底价记成交币种，对不上就
   const 行 = async (名: string) => prisma.entCommission.findUnique({ where: { projectId: (await 项(名)).id } });
   const 进订单 = async (名: string) => {
     const p = await 项(名);
-    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, "商机", "订单"));
+    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, { phase: "商机", node: "首款支付" }, { phase: "订单", node: "生产备货" }, { id: "" }));
     return 行(名);
   };
   const 填 = async (名: string, v: number | null) => 存项目底价(管, (await 项(名)).id, v);

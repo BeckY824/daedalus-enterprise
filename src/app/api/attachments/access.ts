@@ -241,7 +241,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
  * 删：只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
  * 不是凭证的附件回 null，由调用方走原来的 认附件父记录
  */
-export async function 认凭证附件(attachmentId: string, 要改: boolean | "删"): Promise<{ 叫法: string } | { 错: string; 状态: number } | null> {
+export async function 认凭证附件(attachmentId: string, 要改: boolean | "删"): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number } | null> {
   const c = await defaultClient.entInvalidProof.findUnique({ where: { attachmentId } });
   if (!c) return null;
   if (!企业版()) return { 错: "此版本未开放", 状态: 404 };
