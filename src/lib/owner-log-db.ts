@@ -146,6 +146,21 @@ export async function 公海前负责人(tx: Pick<Prisma.TransactionClient, "cus
 }
 
 /**
+ * 公海前负责人 的批量版：一批客户各自的「进公海前负责人」，回 客户 id → 那位（结果逐位和逐位调 公海前负责人 一致）。
+ * 每位客户 旧 不同：按客户分段拉 pool-release 记录（orderBy 的 at、id 也要 select），再在内存里留 to === 该客户的 旧 的，
+ * 去掉合并挪来的，取最近一条；没有记录 = 旧 自己
+ */
+export async function 公海前负责人们(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entCustomerMerge">, 客户们: { id: string; 旧: string }[]): Promise<Map<string, string>> {
+  const 旧of = new Map(客户们.map((c) => [c.id, c.旧]));
+  const 记录 = await 分段查([...旧of.keys()], (段) => tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, customerId: true, toOwnerId: true, fromOwnerId: true } }), { 每段: 400 });
+  const 对得上 = 记录.filter((r) => r.toOwnerId === 旧of.get(r.customerId));
+  const 出 = new Map<string, string>();
+  for (const r of await 去掉合并挪来的(tx, 对得上)) if (!出.has(r.customerId)) 出.set(r.customerId, r.fromOwnerId ?? 旧of.get(r.customerId)!);
+  for (const [id, 旧] of 旧of) if (!出.has(id)) 出.set(id, 旧);
+  return 出;
+}
+
+/**
  * 公海里的客户，人们 里谁是「最近一次进公海时的负责人」（P-公海-04 原负责人回避）：回 客户 id → 那位。
  * 只认最近一次：最近那条「换到占位账号」的 from 才算；曾经负责过、后来转走的人不算（范围不比项目侧 公海里历史负责人是 更宽）。
  * 只看挂占位账号的客户：负责人还是真人的是部署前进公海的老数据，调用方接着按 salesOwnerId 认。

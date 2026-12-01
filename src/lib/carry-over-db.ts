@@ -4,7 +4,7 @@ import { 记转让, 转让痕, 收回提醒尾, 旧收回提醒尾, 将回收提
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
-import { 记换负责人, 公海前负责人, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
+import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
 import { 历史负责人们 } from "@/lib/project/pool-owner";
 import { 公海领走接手理由 } from "@/lib/project/blocker";
 import { 是将回收提醒 } from "@/lib/project/timeout";
@@ -77,6 +77,8 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: p.name, 客户: 客户显名(p.customer) })) };
     }
     const 主 = new Map<string, string>();
+    // 整批客户的「进公海前负责人」一次批量查（按段拉，不再每位客户串行两三句）
+    const 各主 = await 公海前负责人们(prisma, 换人的.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
     const 内存滤 = 除了.length > SQL_每段 ? new Set(除了) : null;
     // 「除了」名单：不到一段放进 SQL（id notIn）；超过一段 findMany 会 P2029、Prisma 不替我们拆批，所以不放，先不带这一条取回 id 在内存里求差（数、列表都按差后的算，和放进 SQL 一样）
     const 没选中 = 除了.length && !内存滤 ? [{ id: { notIn: 除了 } }] : [];
@@ -88,7 +90,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       const 条件: Prisma.ProjectWhereInput[] = [];
       const 同事条件: Prisma.ProjectWhereInput[] = [];
       for (const c of 段) {
-        const 主人 = await 公海前负责人(prisma, c.id, c.salesOwnerId);
+        const 主人 = 各主.get(c.id)!;
         主.set(c.id, 主人);
         条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 });
         if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
