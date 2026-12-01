@@ -127,6 +127,16 @@ describe("居间费 + 其他费用不超过合同金额", () => {
     const 底 = { ...空钱, contractAmount: 100, contractCurrency: "CNY", brokerFee: 40, otherFee: 10 };
     expect(项目成交钱改成({ contractAmount: 30 }, 底)).toMatchObject({ ok: false, error: expect.stringContaining("不能超过合同金额") });
   });
+  it("库里旧值已超、只改别的字段放行；动了金额三项之一仍拦", () => {
+    const 超 = { ...空钱, contractAmount: 100, contractCurrency: "CNY", brokerFee: 80, otherFee: 50 };
+    expect(项目成交钱改成({ dealDemand: "只改需求" }, 超)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ contractAmount: 100 }, 超)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ otherFee: 60 }, 超)).toMatchObject({ ok: false, error: "居间费加其他费用不能超过合同金额" });
+  });
+  it("按分取整比较：1000.7 + 0.1 = 1000.8 放行", () => {
+    expect(项目成交钱改成({ contractAmount: 1000.8, brokerFee: 1000.7, otherFee: 0.1 }, 空钱)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ contractAmount: 1000.8, brokerFee: 1000.7, otherFee: 0.11 }, 空钱)).toMatchObject({ ok: false });
+  });
   it("单项费用超 1 万亿报错", () => {
     expect(项目成交钱改成({ brokerFee: 1e12 + 1 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("居间费") });
     expect(项目成交钱改成({ otherFee: 2e12 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("其他费用") });

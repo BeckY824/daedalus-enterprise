@@ -37,7 +37,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     try {
       const res = await 改开票金额(改.id, 新值, 原因);
       if (!res.ok) { set弹错(res.error); return; }
-      if (!res.变了) { set弹错("没有变化"); return; }
+      if (!res.变了) { set弹错("金额和现在一样，无需保存"); return; }
       set改(null);
       router.refresh();
     } catch {
@@ -68,8 +68,8 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         const 负 = r.可开票金额 < 0;
         return (
           <Popover trigger="click" content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
-            <span title={明细} role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"}>
-              {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">（费用超过合同金额，请核对）</span>}
+            <span role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
+              {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">核对</span>}
             </span>
           </Popover>
         );

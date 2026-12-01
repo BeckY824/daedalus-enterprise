@@ -15,7 +15,7 @@ export type 可开票底子 = {
 export type 可开票结果 = { 值: number | null; 手改: boolean };
 
 /** 去掉浮点尾巴（0.1 + 0.2 之类），保留两位小数 */
-const 两位 = (n: number) => Math.round(n * 100) / 100;
+export const 两位 = (n: number) => Math.round(n * 100) / 100;
 
 export function 可开票金额(p: 可开票底子): 可开票结果 {
   if (p.invoiceAmountOverride != null) return { 值: p.invoiceAmountOverride, 手改: true };

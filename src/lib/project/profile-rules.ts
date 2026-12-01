@@ -7,6 +7,7 @@
  */
 import { 是国内, 联系人地址上限, 规整地址, 认企业级别, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种, 是币种 } from "@/lib/currency";
+import { 两位 } from "@/lib/project/invoice-amount";
 
 /** 详细地址（定位）最多几个字：和联系人地址一个上限 */
 export const 详细地址上限 = 联系人地址上限;
@@ -184,6 +185,8 @@ export function 项目成交钱改成(
     otherFee = r.值;
   }
   // 居间费 + 其他费用不能超过合同金额（合同金额空放行）
-  if (合同.数 !== null && (brokerFee ?? 0) + (otherFee ?? 0) > 合同.数) return { ok: false, error: "居间费加其他费用不能超过合同金额" };
+  // 库里旧值本来就超的，只改别的字段要放行：三项至少一项和库里原值不同才拦；按分取整比较，避开浮点尾巴
+  const 金额动了 = 合同.数 !== (原.contractAmount ?? null) || brokerFee !== (原.brokerFee ?? null) || otherFee !== (原.otherFee ?? null);
+  if (金额动了 && 合同.数 !== null && 两位((brokerFee ?? 0) + (otherFee ?? 0)) > 两位(合同.数)) return { ok: false, error: "居间费加其他费用不能超过合同金额" };
   return { ok: true, 值: { dealDemand, contractAmount: 合同.数, contractCurrency: 合同.币, depositAmount: 定金.数, depositCurrency: 定金.币, brokerFee, otherFee } };
 }
