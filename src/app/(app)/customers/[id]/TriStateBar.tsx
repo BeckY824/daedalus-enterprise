@@ -10,6 +10,7 @@ import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 
+// 这里的类名对的是条上的 .tri-bar.X / .tri-st.X（globals.css），不是列表标签、看板色点用的 .tri-驻场暂缓（tri-state-ui.css）；条上没有品牌色那一档，驻场暂缓先和沉睡同灰
 const 标签色 = { 沉睡: "sleep", 待回收: "pend", 暂缓回收中: "hold", 驻场暂缓: "sleep" } as const;
 
 /**

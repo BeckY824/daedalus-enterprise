@@ -313,8 +313,11 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
       </div>
       {(概.态 === "暂缓中" || 概.态 === "已到期" || 概.态 === "待开始") && (
         <div className="tri-set-row">
-          <span className="nowrap" data-testid="onsite-status">
-            {名(概.userId)}：{概.态 === "待开始" ? `${概.起日} 开始，${概.到期日} 到期` : `${概.起日} 起${概.态 === "暂缓中" ? `，${概.到期日} 到期自动恢复计时` : `，已于 ${概.到期日} 到期，已恢复计时`}`}
+          {/* 整句不 nowrap（390 宽约 450px 会溢出）：句子可折行，只把两个日期各包一层 nowrap，日期不被拦腰折断 */}
+          <span data-testid="onsite-status">
+            {名(概.userId)}：{概.态 === "待开始"
+              ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
+              : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
           {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓())}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
           {概.态 !== "待开始" && <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓())}>续 14 天</Button>}
