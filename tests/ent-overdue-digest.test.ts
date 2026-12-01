@@ -288,6 +288,37 @@ describe("超时汇总文（纯函数）", () => {
     expect(r.正文).toContain("2. 乙（第 3 次）");
     expect(r.正文).toContain("3. 丙（已转满 3 次）");
   });
+  it("合并条只在转 / 再提醒带（第 N 次），自留和转满不带；转满条不出现「自己留着跟」", () => {
+    const r = 超时汇总文([{ ...条("甲", "2026-11-20 14:00", "转"), 次: 2 }, { ...条("乙", "2026-11-20 15:00", "再提醒"), 次: 1 }, { ...条("丙", "2026-11-20 15:30", "自留"), 次: 1 }], "16:30");
+    expect(r.正文).toContain("1. 甲（第 2 次）");
+    expect(r.正文).toContain("2. 乙（第 1 次）");
+    expect(r.正文).toContain("3. 丙\n");
+    expect(r.正文).not.toContain("丙（第");
+    const 满 = 超时汇总文([{ ...条("丁", "2026-11-20 14:00", "满"), 次: 4 }], "");
+    expect(满.正文).toContain("丁（已转满 3 次）");
+    expect(满.正文).not.toContain("自己留着跟");
+  });
+
+  it("端到端：自动转 1 次后新负责人单条正文含「第 2 次超时提醒」，合并条含「（第 2 次）」", async () => {
+    await prisma.user.update({ where: { id: 丙.id }, data: { feishuOpenId: "ou_bing" } });
+    for (const n of ["A", "B", "C", "D"]) await 建(甲, "2026-11-20 15:00", `项目${n}`);
+    await 扫("2026-11-20 16:00");
+    await 扫("2026-11-20 16:30"); // 转给乙 / 丙
+    const 们 = await prisma.project.findMany({ where: { name: { startsWith: "项目" } }, select: { ownerId: true } });
+    const 数 = new Map<string, number>();
+    for (const x of 们) 数.set(x.ownerId!, (数.get(x.ownerId!) ?? 0) + 1);
+    const [新主, 条数] = [...数.entries()].sort((a, b) => b[1] - a[1])[0];
+    expect(条数).toBeGreaterThanOrEqual(2);
+    const 开 = fetchMock.mock.calls.length;
+    await 扫("2026-11-20 17:30"); // 新负责人接手满 1 小时 → 第 2 次提醒
+    const 站内 = (await 超时行(新主)).filter((r) => r.body.includes("第 2 次超时提醒"));
+    expect(站内).toHaveLength(条数);
+    const 发 = 发出的().slice(0).filter((x) => x.标题 === `超时未跟进：${条数} 条`);
+    expect(发.length).toBeGreaterThanOrEqual(1);
+    expect(发.at(-1)!.正文).toContain("（第 2 次）");
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(开);
+  });
+
   it("转满的条写「已自动转满 3 次，不会再自动转走」，不算自留；汇总转时不计入", () => {
     const r = 超时汇总文([条("甲", "2026-11-20 14:00", "满"), 条("乙", "2026-11-20 15:00", "满"), 条("丙", "2026-11-20 15:30", "自留")], "");
     expect(r.正文).toContain("其中 2 条已自动转满 3 次，不会再自动转走");
