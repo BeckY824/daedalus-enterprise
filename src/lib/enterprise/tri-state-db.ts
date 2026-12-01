@@ -691,7 +691,7 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
     await (await import("./attach-approval")).进公海挂靠通知(明细.进公海);
     await recordAudit({
       user: 系统, action: "pool", entity: "Customer", entityId: 明细.进公海.length === 1 ? 明细.进公海[0] : null,
-      summary: `${明细.进公海.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
+      summary: `${明细.进公海.length} 位客户即将回收阶段期满、提醒都没人处理，自动进客户公海`,
       detail: { ids: 明细.进公海, 三态: 规则.三态 },
     });
     // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
