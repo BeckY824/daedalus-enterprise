@@ -96,6 +96,13 @@ describe("首页 AI 查公海默认不含历史导入隐藏的客户（E-679 阶
     expect(默认.data.总数).toBe((await 跑("search_customers", { scope: "pool" }, 总管)).data!["total" as never]);
   });
 
+  it("query_records 公海表带客户名包含条件 = 找具体客户，不隐藏（同公海页有关键词不隐藏）", async () => {
+    const 查 = async (关联: unknown) => (await 跑("query_records", { 表: "公海", 条件: [], 关联, 只计数: true }, 总管)) as { data: { 总数: number; 已隐藏说明?: string } };
+    const 名 = await 查({ 路径: "公海.客户", 条件: [{ 字段: "姓名", 运算: "包含", 值: "公海隐藏" }] });
+    expect(名.data.总数).toBe(1);
+    expect(名.data.已隐藏说明).toBeUndefined();
+  });
+
   it("库里没有任何标记：不加条件、不写已隐藏", async () => {
     await raw.project.updateMany({ data: { historyHideAt: null } });
     const r = (await 跑("query_records", { 表: "公海", 条件: [], 只计数: true }, 总管)) as { summary: string; data: { 已隐藏说明?: string } };

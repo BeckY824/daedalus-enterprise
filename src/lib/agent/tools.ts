@@ -137,6 +137,17 @@ const 日期区间 = (a: unknown, b: unknown) => {
 const 区间条件 = (r: { from?: Dayjs; to?: Dayjs }) =>
   r.from || r.to ? { ...(r.from ? { gte: r.from.startOf("day").toDate() } : {}), ...(r.to ? { lte: r.to.endOf("day").toDate() } : {}) } : null;
 
+/** 公海表带了「客户名 / 简称 / 编号 / 电话」的包含或等于条件 = 在找具体客户，同公海页「有关键词不隐藏」，不加历史导入隐藏条件（E-679） */
+function 按客户找人(规格: 查询规格, b: BusinessConfig): boolean {
+  const 到 = 规格.关联 && 关联们[规格.关联.路径]?.到;
+  if (!到 || 规格.关联!.条件.length === 0) return false;
+  const 定义 = 查询表(到, b).字段;
+  return 规格.关联!.条件.some((c) => {
+    const 列 = (Object.hasOwn(定义, c.字段) ? 定义[c.字段] : Object.values(定义).find((f) => f.名 === c.字段))?.列;
+    return (c.运算 === "包含" || c.运算 === "等于") && ["name", "shortName", "customerNo", "phone"].includes(列 ?? "");
+  });
+}
+
 /** 规格里有没有用到电话列（筛选、关联上的筛选、排序、分组） */
 function 用到电话(规格: 查询规格, b: BusinessConfig): boolean {
   const 是号 = (表: 表名, 名: string) => {
@@ -1206,7 +1217,7 @@ export const TOOLS: Tool[] = [
 
       // 公海表默认不含历史导入默认隐藏的客户（E-679 阶段 4，同公海页）；传 hist=true 才全列。已隐藏几位另说
       let 隐话 = "";
-      if (规格.表 === "公海" && 企业版() && args.hist !== true) {
+      if (规格.表 === "公海" && 企业版() && args.hist !== true && !按客户找人(规格, ctx.b)) {
         const 隐 = await 隐藏历史客户条件();
         if (隐) {
           const 隐藏数 = await 表.count({ where: { AND: [where, { customer: { is: 隐 } }] } });
