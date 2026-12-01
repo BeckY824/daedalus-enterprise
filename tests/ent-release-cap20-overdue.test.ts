@@ -164,7 +164,7 @@ describe("E-615 待审批的线索退出超时扫描；驳回后从驳回那一�
     const 乙线 = await prisma.project.create({ data: { name: "撤销线索", customerId: cid, ownerId: 甲, creatorId: 老板, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-11-20 10:00") } });
     await prisma.entReleaseCap.create({ data: { userId: 甲, day: "2026-11-20", kind: "project", targetId: 乙线.id, status: "已作废", decidedAt: 京("2026-11-20 17:50"), note: "撤销放回" } });
     const { 重计时刻们 } = await import("@/lib/enterprise/release-cap");
-    expect((await 重计时刻们(prisma, [{ id: 乙线.id, customerId: cid }])).get(乙线.id)).toEqual(京("2026-11-20 16:40")); // 客户行的作废（16:40）算，项目行的撤销（17:50）不算
+    expect((await 重计时刻们(prisma, [{ id: 乙线.id, customerId: cid, ownerId: 甲 }])).get(乙线.id)).toEqual(京("2026-11-20 16:40")); // 客户行的作废（16:40）算，项目行的撤销（17:50）不算
   }, 60_000);
 });
 
@@ -230,4 +230,20 @@ describe("E-615 三态开着：待审批客户不进公海、不发待回收提�
     await prisma.project.update({ where: { id: p.id }, data: { ownerId: 乙 } });
     expect(await 候选客户(prisma)).toContain(c);
   });
+
+  it("客户级驳回只重计申请人名下的线索：同客户下别人负责的、链已停的线索不起链、不提醒、不转走", async () => {
+    const { cid } = await 建按分配的();
+    const 乙线 = await prisma.project.create({ data: { name: "别人的线索", customerId: cid, ownerId: 乙, creatorId: 老板, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-11-20 10:00") } });
+    await prisma.entLeadAssign.create({ data: { projectId: 乙线.id, toUserId: 乙, fromUserId: 老板, byUserId: 老板, month: "2026-11", counted: false, createdAt: 京("2026-11-20 10:00") } });
+    await prisma.entReplyOverdue.create({ data: { projectId: 乙线.id, anchorAt: 京("2026-11-20 10:00"), holderId: 乙, since: 京("2026-11-20 10:00"), overdueAt: 京("2026-11-20 11:00"), stoppedAt: 京("2026-11-20 11:30") } });
+    const 行 = await prisma.entReleaseCap.create({ data: { userId: 甲, day: "2026-11-20", kind: "customer", targetId: cid, status: "待审批" } });
+    await 驳回(行.id, 京("2026-11-20 16:40"));
+    const { 重计时刻们, 近期重计的项目ids } = await import("@/lib/enterprise/release-cap");
+    expect((await 重计时刻们(prisma, [{ id: 乙线.id, customerId: cid, ownerId: 乙 }])).size).toBe(0);
+    expect(await 近期重计的项目ids(prisma, 京("2026-11-01 00:00"))).not.toContain(乙线.id);
+    await 超时转扫一遍(京("2026-11-20 17:45"));
+    expect(await prisma.entNotice.count({ where: { userId: 乙, kind: 超时通知种类 } })).toBe(0);
+    expect((await 项目(乙线.id)).ownerId).toBe(乙);
+    expect((await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: 乙线.id } })).stoppedAt).not.toBeNull();
+  }, 60_000);
 });

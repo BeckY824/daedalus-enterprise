@@ -38,7 +38,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 历史负责人, 历史负责人们, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
-import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
@@ -1151,7 +1151,7 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
     if (行.kind === "customer") {
       const r = await 以谁的身份(u.id, () => 放进公海核心(身, [行.targetId], 行.reason, true));
       if (r.ok && r.updated > 0) 成.push(行.id);
-      else await 作废(行.id, r.ok ? "这位客户已经不在他名下或已在公海，没有放回" : r.error);
+      else await 作废(行.id, r.ok ? 客户不在名下说明 : r.error);
       return;
     }
     const opts = (() => { try { return JSON.parse(行.opts ?? "null") as { 验证放行?: boolean } | null; } catch { return null; } })();

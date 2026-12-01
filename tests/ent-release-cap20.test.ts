@@ -396,7 +396,7 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
     const 前 = Date.now();
     await 以(上级, () => 驳回放回([行.id], "不放"));
     const { 重计时刻们 } = await import("@/lib/enterprise/release-cap");
-    const 重计 = (await 重计时刻们(raw, [{ id: p, customerId: c }])).get(p)!;
+    const 重计 = (await 重计时刻们(raw, [{ id: p, customerId: c, ownerId: 乙.id }])).get(p)!;
     expect(重计.getTime()).toBeGreaterThanOrEqual(前 - 1000);
     const 项 = (await raw.project.findUnique({ where: { id: p } }))!;
     expect(项.replyStartAt).toEqual(旧);
@@ -436,7 +436,7 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
     const 行们 = await raw.entReleaseCap.findMany({ where: { userId: 乙.id } });
     expect(行们.map((r) => `${r.status}|${r.note}`).sort()).toEqual(["已作废|已不在申请人名下", "已作废|已不在申请人名下"]);
     const { 重计时刻们 } = await import("@/lib/enterprise/release-cap");
-    expect((await 重计时刻们(raw, [{ id: p, customerId: c }])).size).toBe(0);
+    expect((await 重计时刻们(raw, [{ id: p, customerId: c, ownerId: 乙.id }])).size).toBe(0);
   });
 
   it("撤销放回按那条已放回记录自己的日子作废（昨天放的今天撤也能找到）", async () => {

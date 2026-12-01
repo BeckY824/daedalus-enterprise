@@ -553,7 +553,7 @@ export const 按自助计 = (自助基: boolean, 基: Date, since: Date, transfe
 
 type 换人记录 = { 痕of: Map<string, 换人痕[]>; 分配of: Map<string, 分配行[]>; 客户换人of: Map<string, 客户换人[]>; 重计of?: Map<string, Date> };
 /** 一组项目的换人留痕、分配记录（按项目分好），和它们客户的换负责人记录（按客户分好，只要 从 以后的：认跟着客户带过去的那几行） */
-async function 换人记录of(们: readonly { id: string; customerId: string }[], 从: Date): Promise<换人记录> {
+async function 换人记录of(们: readonly { id: string; customerId: string; ownerId: string }[], 从: Date): Promise<换人记录> {
   const 痕of = new Map<string, 换人痕[]>(), 分配of = new Map<string, 分配行[]>(), 客户换人of = new Map<string, 客户换人[]>();
   if (!们.length) return { 痕of, 分配of, 客户换人of, 重计of: new Map() };
   const ids = 们.map((p) => p.id);
