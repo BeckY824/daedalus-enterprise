@@ -152,11 +152,7 @@ export async function 公海前负责人(tx: Pick<Prisma.TransactionClient, "cus
  */
 export async function 公海前负责人们(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entCustomerMerge">, 客户们: { id: string; 旧: string }[]): Promise<Map<string, string>> {
   const 旧of = new Map(客户们.map((c) => [c.id, c.旧]));
-  const 记录 = await 分段查([...旧of.keys()], (段) => tx.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: "pool-release" },
-    orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { id: true, at: true, customerId: true, toOwnerId: true, fromOwnerId: true },
-  }), { 每段: 400 });
+  const 记录 = await 分段查([...旧of.keys()], (段) => tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, customerId: true, toOwnerId: true, fromOwnerId: true } }), { 每段: 400 });
   const 对得上 = 记录.filter((r) => r.toOwnerId === 旧of.get(r.customerId));
   const 出 = new Map<string, string>();
   for (const r of await 去掉合并挪来的(tx, 对得上)) if (!出.has(r.customerId)) 出.set(r.customerId, r.fromOwnerId ?? 旧of.get(r.customerId)!);
