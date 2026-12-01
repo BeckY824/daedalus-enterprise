@@ -141,8 +141,6 @@ type Props<T> = {
   行类?: (r: T) => string | undefined;
   /** 这一行不让勾（批量操作一律做不了的行）。企业版虚线下属的客户：只能看，勾上去批量什么都会被拦（10-25 实测 F4） */
   不可勾?: (r: T) => boolean;
-  /** 不让勾的行，悬停勾选框说为什么（公海：判不出 / 别线的行，E-494 r2） */
-  不可勾话?: (r: T) => string | undefined;
   /**
    * 跨页全选（只有客户页给，11-29）：本页可勾的行全勾上、且筛选结果比本页多时，表头上方出
    * 「已选本页 N 位 · 选择全部 M 位（按当前筛选）」；点了调 取全部 取回全部 id（服务端按同一份筛选、剔掉只读、有上限），
@@ -485,7 +483,7 @@ export default function DataList<T extends { id: string }>({
   const 勾选框标签 = {
     getTitleCheckboxProps: () => ({ "aria-label": "全选本页" }),
     getCheckboxProps: (r: T) => ({
-      ...(不可勾?.(r) ? { disabled: true, ...(不可勾话?.(r) ? { title: 不可勾话(r) } : {}) } : {}),
+      ...(不可勾?.(r) ? { disabled: true } : {}),
       "aria-label": 行名(r) ? `选中 ${行名(r)}` : "选中这一行",
     }),
   };
