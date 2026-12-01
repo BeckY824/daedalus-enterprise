@@ -207,7 +207,7 @@ describe("迁移文件", () => {
     }
   });
 
-  it("跑过旧版 196（只有线下结清两列）的库：再整目录跑，200 把「待判定」新列补上，各文件第二遍照样只抛可跳过的错", () => {
+  it("跑过旧版线下结清迁移（只有线下结清两列）的库：再整目录跑，200 把「待判定」新列补上，各文件第二遍照样只抛可跳过的错", () => {
     const 临时库 = path.join(ROOT, "prisma/_migration-200-check.db");
     rmSync(临时库, { force: true });
     try {
@@ -220,7 +220,7 @@ describe("迁移文件", () => {
       db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
       db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
       db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
-      // 老库：跑到旧版 196 为止（旧 196 只有线下结清两列，没有待判定那列）
+      // 老库：跑到旧版线下结清迁移（原 196，现 20261203100000）为止（旧版只有线下结清两列，没有待判定那列）
       for (const f of 文件.filter((x) => x < "196")) db.exec(readFileSync(path.join(DIR, f), "utf8"));
       db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledAt" DATETIME');
       db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledById" TEXT');
