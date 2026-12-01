@@ -566,7 +566,8 @@ export const TOOLS: Tool[] = [
         原来拿只取了 50 / 30 条的列表去数：这个月 80 笔记录，AI 说 50 笔（2026-10-01 排查 C4）。
         「我签的单」按签约那一刻是谁的单算（ContractOwner，排查 B2）；老签约没有那一行，按客户现在的负责人。
       */
-      const 我的跟进 = { ownerId: ctx.userId, occurredAt: 时间范围 };
+      // 这里只数「我自己记的」：市场视角 / 部门市场只遮别人记的沟通（E-585，P-看-20），记录人 = 我的照常给，所以不再加遮挡条件
+      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围 };
       const 我的签约 = {
         signedAt: 时间范围,
         OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }],

@@ -130,6 +130,8 @@ export type RecordProps = {
   能放公海?: boolean;
   /** 企业版转让客户：管理、总管理，负责人转自己的（11-02；服务端 assignSalesOwner 同样拦）。默认能 */
   能转让客户?: boolean;
+  /** 我在这位客户下占着待分配项目时的原因话（P-转-21：待分配期间建的人不能转让）；有值 = 「客户转让」灰着、悬停写这句，服务端 转让挡 同一个判定 */
+  转让待分配话?: string | null;
   /** 负责人本人转自己的走申请移交（X4）：页头按钮、框标题统一叫「客户转让」（11-12），框里写明要接手人确认、7 天不确认作废 */
   转让要申请?: boolean;
   /**
@@ -247,6 +249,8 @@ export type RecordProps = {
   plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string } | null;
   followUps: FollowUpRow[];
   followUpsHasMore?: boolean;
+  /** 市场成员看已分给销售的客户（P-看-20，E-585 按记录人分）：已分出去的项目上别人记的沟通（自己记的照常给）不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */
+  被遮沟通?: { 条数: number; 最近: string } | null;
   /**
    * 企业版只用项目（P14 第 3 条）：「跟进」菜单列的项目——主客户是这位的 + 关联进来的，只含我看得到沟通内容的。
    * 下一步：项目下一步时间（待办里摆一行只读的，第 2 条）。null = 不是项目模式，「跟进」照旧就地记

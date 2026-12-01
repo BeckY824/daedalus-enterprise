@@ -573,7 +573,14 @@ describe("计时范围（11-18 第 1 题 B；用户 11-20「包括」：销售�
     const { id } = await 建线索(甲, { replyEndAt: 京("2026-11-20 15:00") });
     await prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 甲.id, byUserId: 老板.id, month: "2026-11", counted: true } });
     await 超时转扫一遍(京("2026-11-20 16:00"));
-    expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 转出: 1 });
+    // 接手人那条分配记录的月份取系统时钟（月份()），不是扫描传入的「现在」：不固定住的话，过了 11 月就记到 2026-12 里
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(京("2026-11-20 16:30"));
+      expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 转出: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await prisma.entLeadAssign.count({ where: { month: "2026-11", counted: true, toUserId: 甲.id } })).toBe(1);
     expect(await prisma.entLeadAssign.count({ where: { month: "2026-11", counted: true, toUserId: 乙.id } })).toBe(1);
   });

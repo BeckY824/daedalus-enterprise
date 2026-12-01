@@ -56,7 +56,7 @@ const 伸出格子 = (page: Page) => page.evaluate(() => [...document.querySelec
 }));
 const 点得中 = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }));
 const 键 = '[aria-label="编辑 销售甲"], [aria-label="停用成员 销售甲"], [aria-label="恢复成员 走了的丙"]';
-const 全八列 = ["姓名", "角色", "负责客户", "项目数", "跟进数", "状态"];
+const 全八列 = ["姓名", "角色", "负责客户", "项目数", "待认领", "跟进数", "状态"];
 
 for (const w of [1024, 1199, 1200, 1240, 1264, 1280, 1440, 1536]) {
   it(`${w} 宽：成员表不横滚、列宽合计 ≤ 正文 − 8，格子里不伸出、动作点得中`, async () => {
@@ -158,7 +158,7 @@ it("390 手机：成员表列宽、内边距、动作「图标 + 字」照旧", 
   const { page, errors } = await 开(390);
   try {
     const a = await 量(page);
-    expect(a.列.filter((x) => x > 0)).toEqual([146, 120, 72, 84, 136]);
+    expect(a.列.filter((x) => x > 0)).toEqual([146, 120, 72, 72, 84, 136]);
     expect(a.边.every((p) => p === "8px")).toBe(true);
     const b = page.getByRole("button", { name: "编辑 销售甲", exact: true });
     expect((await b.innerText()).trim()).toBe("编辑");

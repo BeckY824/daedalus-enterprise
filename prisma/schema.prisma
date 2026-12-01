@@ -429,6 +429,7 @@ model UnassignedContact {
   fromCustomerId   String? // 原来是谁的。不连外键：那位之后可能被删了
   fromCustomerName String? // 原来那位的名字，给人看
   wasPrimary       Boolean? // 移出时是否关键；老数据未记录则为空，不推测
+  createdById      String? // 移出前联系人的贡献人（Contact.createdById，迁移 182），挂回时带回去；不连外键
   followUpIds      String? // 原来指着他的跟进记录 id（JSON 数组）。挂回原来那位时接回去
   detachedAt       DateTime @default(now())
   createdAt        DateTime @default(now())
@@ -968,6 +969,11 @@ model Project {
   exceptionCategory    ProjectExceptionCategory? @relation(fields: [exceptionCategoryId], references: [id], onDelete: SetNull)
   /// 异常状态的备注，可空；恢复时清掉，备注留在节点变更里
   exceptionReason      String?
+  /// 导入标记（企业版 11-30，客户 E-577，迁移 193）：导入写进来的项目（对照表 EntExternalRef 或导入记录 EntImportRow 建项目那行）落库的时刻；空 = 不是导入的。只读标记，写了不改
+  importedAt           DateTime?
+  /// 导入线索待办类（迁移 194）：「历史待补」= 导入时创建人 = 负责人；「待认领」= 创建人 ≠ 负责人。只标外贸线、非 11-17 补建批次、认得出创建人的；空 = 不进这两类。
+  /// 静态口径：落库 / 回填时定下，不随后来换负责人变；是不是还算待办现算（线索阶段、没结局、不在公海、客户名下没有有效沟通，lib/project/import-history.ts）
+  importTodo           String?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
@@ -984,6 +990,12 @@ model Project {
   acceptancePassed     Boolean                   @default(false)
   acceptancePassedById String?
   acceptancePassedAt   DateTime?
+  /// 已开票（企业版 12-15 第三批，迁移 176，客户 E-335 / E-337 / E-363）：谁勾的、何时。勾了这个项目不能做项目合并（两边任一勾了都拦）。
+  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（lib/project/invoiced.ts）。
+  /// 勾、取消各记一条操作日志（AuditLog entity Project，action invoice / invoice-undo），客户详情「历史变更」项目块按它列
+  invoiced             Boolean                   @default(false)
+  invoicedById         String?
+  invoicedAt           DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
   remark               String?
@@ -1132,6 +1144,7 @@ model Project {
   @@index([sourceLeadId])
   @@index([pooledAt])
   @@index([awaitAssignAt])
+  @@index([importTodo])
   /// 指定回复时间到点提醒按时刻扫（迁移 148）
   @@index([replyStartAt])
   @@index([replyEndAt])
@@ -1377,6 +1390,10 @@ model CustomerOwnerLog {
   kind        String   @default("assign")
   /// 企业版客户三态（迁移 127，M-公海-20 / M-公海-37）：这次转让 / 离职交接归不归零，第一次被三态算到时存下，之后不再按新规则重算；空 = 还没算过或不是这两种
   clockReset  Boolean?
+  /// 12-22 逐项选（迁移 190–192）：上级 / 条线总管理 / 系统管理员直接转时必填的原因（客户原话摘要），连同转的那一刻的最近一次跟进时间、重复咨询次数一起留痕；别的换人为空
+  reason      String?
+  lastFollowAt DateTime?
+  repeatCount Int?
 
   @@index([customerId])
 }

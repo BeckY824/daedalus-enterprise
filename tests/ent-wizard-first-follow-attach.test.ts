@@ -121,7 +121,7 @@ describe("建档向导：要传附件才回票", () => {
     expect(首条.projectId).toBe(r.projectId);
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: followUpId } })).ownerId).toBe(录入);
 
-    // 原规矩：录入人不是负责人，不带票传不上（组员只能看，不放宽）
+    // 原规矩：录入人不是负责人，传不上（E-585：自己记的沟通不被 P-看-20 遮，仍走原来的 403）
     expect((await 传一个(followUpId)).status).toBe(403);
     const 成 = await 传一个(followUpId, 票);
     expect(成.status).toBe(200);
