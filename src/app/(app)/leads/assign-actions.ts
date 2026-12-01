@@ -322,7 +322,7 @@ async function 分项目给(
     // 线索公海里分出来的照记一行分配记录（我分出去的、撤销自动分配要用），counted=false、不查满额
     // 判无效补发（invalid-makeup.ts，用户 11-20）：自动分配给了有方向对得上的待补的人 = 补发，同样 counted=false、不查满额，不影响轮转
     // 例外（E-666 七）：无效客户恢复后分的，恢复也是分配，照新线索计本月已分、查满额（restore-count.ts）
-    const 恢复算数 = !!p.pooledAt && (await 恢复过要计数(tx, p.customerId, p.pooledAt));
+    const 恢复算数 = 整包 && (await 恢复过要计数(tx, p.customerId));
     const 补位id = input.用补位 && counted && !p.pooledAt ? await 找待用补位(tx, input.toUserId, input.用补位.线) : null;
     const 这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位id;
     if (查额 && (!p.pooledAt || 恢复算数) && !补位id) {
