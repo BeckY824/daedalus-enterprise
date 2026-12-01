@@ -2,6 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
@@ -916,6 +917,11 @@ export function 算一个持有(p: 持有判定项目): boolean {
 /** 算持有的项目条件（同 持有数 去掉 ownerId / awaitAssignAt）：线索 / 商机阶段、没结局 */
 export const 算持有的项目 = { result: null, phase: { in: [...能进公海的阶段] as string[] }, NOT: [仅记录用的, 待认领条件] };
 
+/** 超了持有上限的提示末尾：超了几个、找谁放宽（持有上限只有系统管理员能在设置里改；写角色名不写人名，客户 11-29） */
+export function 超了找谁话(超: number): string {
+  return `（这次会超出 ${超} 个；要放宽持有上限，请找系统管理员）`;
+}
+
 /**
  * 一次再给 userId 进 进 个算持有的项目，会不会超持有上限（同 超上限 的算法，进 = 1 时报错一字不差）。
  * 11-09 M-公海-18：领多项目的公海客户、确认交接、接待分配（客户换人带走同事待分配的项目）这三处一次进好几个，用这个拦
@@ -932,8 +938,8 @@ export async function 超上限n(
   const 有 = await 持有数(db, userId);
   if (有 + 进 <= 上限) return null;
   const 谁 = (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "这位成员";
-  if (进 === 1) return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，到持有上限（${上限} 个）了，先推进或放回一些再接`;
-  return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，再接这 ${进} 个就超持有上限（${上限} 个）了，先推进或放回一些再接`;
+  if (进 === 1) return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，到持有上限（${上限} 个）了，先推进或放回一些再接${超了找谁话(有 + 进 - 上限)}`;
+  return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，再接这 ${进} 个就超持有上限（${上限} 个）了，先推进或放回一些再接${超了找谁话(有 + 进 - 上限)}`;
 }
 
 /**
@@ -967,7 +973,7 @@ export type 整批动作 = "领" | "接" | "分配" | "交接";
  */
 export function 整批超上限话(谁: string, 起: { 上限: number; 有: number }, 要: number, 动作: 整批动作 = "接", 尾?: string): string {
   const 剩 = Math.max(0, 起.上限 - 起.有);
-  return `${谁}名下现在有 ${起.有} 个线索 / 商机阶段的项目，持有上限 ${起.上限} 个，这次要${动作} ${要} 个，最多还能${动作} ${剩} 个；超了上限，${尾 ?? `这一批一个都没${动作}，先推进或放回一些，或者少选几个再${动作}`}`;
+  return `${谁}名下现在有 ${起.有} 个线索 / 商机阶段的项目，持有上限 ${起.上限} 个，这次要${动作} ${要} 个，最多还能${动作} ${剩} 个；超了上限，${尾 ?? `这一批一个都没${动作}，先推进或放回一些，或者少选几个再${动作}`}${超了找谁话(起.有 + 要 - 起.上限)}`;
 }
 
 async function 抛整批超上限(
@@ -989,7 +995,7 @@ export async function 整批核上限(
 
 /**
  * 写之前在同一个事务里核（M-公海-18）：给只算一部分进手项目的地方用——接待分配只数同事待分配的、建项目指派只数新建的 1 个 + 市场转客户带的同事待分配的，
- * 原负责人自己的项目跟着客户走照旧不拦，写完再数会把那些也算进去、拦多了。进 由调用方在同一个事务里、写之前数好；
+ * 原负责人自己的项目跟着客户走算持有但不拦（超了记超上限标记，记随转超上限），写完再数会把那些也算进去、拦多了。进 由调用方在同一个事务里、写之前数好；
  * 事务一个接一个跑，数的时候并发的那次要么还没开始、要么已经写完，不会两次都过
  */
 export async function 写前核上限(
@@ -1735,6 +1741,8 @@ export async function 记项目沟通(
       await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())) } });
       await 记沟通编号(tx, 跟进.id, p.id, 好.nextStepAt, now);
       await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
+      // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
+      await 记重复标记(tx, 跟进.id);
       // 企业版组员不一定看得到这位客户（客户是负责人的）：最近跟进时间只是跟着记一笔，不按范围拦
       const c = await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } }));
       if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await 看全部(() => tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } }));

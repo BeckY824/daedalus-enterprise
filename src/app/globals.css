@@ -2251,6 +2251,8 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 /* 手机宽度放不下就在表里左右拖，不把整页撑宽（10-27：去掉 scroll.x 以后 390 宽溢出 14px） */
 .member-table { overflow-x: auto; }
 .member-table .ant-table-thead th { white-space: nowrap; }
+/* 「有效/无效」格内「12/3」：整段不折行、不截（列宽 80 / 手机 90 放得下） */
+.member-table .member-follow-split { white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 桌面（≥ 768）：格子左右内边距 8 → 4、标签内边距 9 → 4，和 MembersTab「列宽三档」配套，设置正文里整表不横滚（11-23）；勾选列照旧 */
 @media (min-width: 768px) {
   .member-table.ant-table-wrapper .ant-table :is(.ant-table-thead > tr > th, .ant-table-tbody > tr > td):not(.ant-table-selection-column) { padding-inline: 4px; }
@@ -3467,6 +3469,15 @@ button.ais-hd-b { cursor: pointer; }
 .org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .org-rule-sub { grid-column: 2; margin-top: 8px; }
 .org-rule > .since-line { grid-column: 2; margin: 0; }
+/* 「历史数据起算日期」（settings/HistoryFromRow.tsx）：值、生效时刻各占一行、放不下「…」，悬停看全文；说明可折行 */
+.org-hist-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 起算日期这行只放「日期 起算 · 已到/未到」，状态紧跟日期；说明在 .org-hist-note 里。390 宽放不下时允许折行，不再把句尾的状态截掉 */
+.org-hist-from-line { white-space: normal; overflow-wrap: anywhere; }
+.org-hist-ctl { margin-top: 6px; }
+.org-hist-date { width: 160px; }
+.org-hist-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+.org-hist-err { margin: 4px 0 0; color: var(--danger-text); }
+.org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
 .org-rule-gap { margin-bottom: 16px; }
 @media (max-width: 767px) {
@@ -7189,3 +7200,10 @@ button.proj-miss-chip { cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
 @media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }
+
+/* 首页一行「名下 N 人超持有上限」点开的名单（dashboard/CapOverMark.tsx，客户 11-29）：姓名一行省略号、持有 / 上限、超几个 */
+.cap-over-list { margin: 0; padding: 0; list-style: none; }
+.cap-over-row { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.cap-over-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cap-over-x { color: var(--warning-text); font-weight: 600; }
+.cap-over-note { margin: var(--s3) 0 0; color: var(--text-muted); font-size: var(--fs-note); }
