@@ -94,6 +94,21 @@ afterAll(async () => {
   fs.rmSync(临时.dir, { recursive: true, force: true });
 });
 
+describe("条数多时分段查（SQLite 一句最多 999 个变量）", () => {
+  it("1100 条今天到期：不报错，每条都发、水位照常挪；再扫不重发", async () => {
+    const N = 1100;
+    await prisma.customer.createMany({ data: Array.from({ length: N }, (_, i) => ({ name: `量客户${i}`, phone: `139${String(i).padStart(8, "0")}`, salesOwnerId: 甲 })) });
+    const 客们 = await prisma.customer.findMany({ where: { name: { startsWith: "量客户" } }, select: { id: true } });
+    expect(客们).toHaveLength(N);
+    await prisma.followPlan.createMany({ data: 客们.map((c) => ({ subject: "量回访", plannedAt: 今早, plannedOn: "2026-11-02", customerId: c.id, ownerId: 甲, done: false })) });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await 到期提醒扫一遍(今早)).toBe(N);
+    expect(err).not.toHaveBeenCalled();
+    expect(await prisma.entNotice.count()).toBe(N);
+    expect(await 到期提醒扫一遍(今早)).toBe(0);
+  }, 120_000);
+});
+
 describe("今天到期才提醒", () => {
   it("跟进计划：给负责人，一条，点开有自己的项目去项目页、没有去客户页", async () => {
     const 有项目的客户 = await 新客户();

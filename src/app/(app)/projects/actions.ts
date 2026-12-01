@@ -28,6 +28,7 @@ import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
+import { 勾已开票 } from "@/lib/project/invoiced";
 import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
@@ -72,7 +73,7 @@ import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/pro
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
+import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -337,7 +338,9 @@ export async function 建档向导(输入: 建档向导输入) {
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
     // 去：整页建档建好了去哪——项目页会跳去客户页的直接给那个地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）；不跳的不带
     const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
-    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
+    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
+    const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
+    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -490,7 +493,10 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   // 首条沟通的截图 / 附件：挂在潜客培育项目上的这条首条沟通，同建档签票给录入人（凭票认首条沟通 要它挂着项目）
   const 附件票 = 企 && 输入.要传附件 === true && 建了.followUpId && 建了.projectId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
   // 市场成员选了项目分配方式（11-18）：自动分配分给谁 / 已指派给谁 / 暂不分配那句；转走 = 客户已不在我名下，弹窗不跳客户页
-  const 去向 = { ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
+  // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起 4 小时链；转走（客户已不在我名下）不写
+  const 起话 = 企 && !r.转走 && 建了.projectId ? await 起链话([建了.projectId]) : null;
+  const 提示 = [r.提示, 起话].filter(Boolean).join("；");
+  const 去向 = { ...(提示 ? { 提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
   return { ok: true as const, customerId: r.id, projectId: null, ...(企 ? { contactId: 建了.contactId ?? null } : {}), ...去向, ...(附件票 ? { 附件票 } : {}) };
 }
 
@@ -694,6 +700,9 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `从线索公海领取项目「${p?.name ?? ""}」` });
       刷新项目(projectId, p?.customerId);
+      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的链第一位按 4 个工作小时
+      const 话 = 企业版() ? await 起链话([projectId]) : null;
+      if (话) return { ...r, 提示: 话 };
     }
     return r;
   } catch (e) { return 不在了(e); }
@@ -711,6 +720,23 @@ export async function 勾项目交付(projectId: string, 项: 交付项, 勾: bo
         summary: `项目「${p?.name ?? ""}」${勾 ? "勾上" : "取消"}「${交付项们[项]}」`,
       });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
+      刷新项目(projectId, p?.customerId);
+    }
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 勾 / 取消项目「已开票」（12-15 第三批，lib/project/invoiced.ts）：能勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。
+ * 权限、期限、操作日志都在 勾已开票 里（日志和改项目同一个事务），这里只管登录、开关、刷新
+ */
+export async function 勾项目已开票(projectId: string, 勾: boolean) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 勾已开票(me, projectId, 勾 === true);
+    if (r.ok && r.变了) {
+      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
       刷新项目(projectId, p?.customerId);
     }
     return r;
@@ -804,16 +830,16 @@ const 项目字段名: Record<string, string> = {
 };
 
 /** 编辑项目：名称、负责人、金额、币种、备注、主联系人；企业版还有预计成交日期、项目来源、项目级别、项目标签、所在地、需求描述、合同金额、定金金额、痛点标注、合同状态、备货状态、物流状态、物流单号、业务线（改了不重新自动分配） */
-export async function 编辑项目(projectId: string, patch: 编辑项目改动, 带待办?: boolean) {
+export async function 编辑项目(projectId: string, patch: 编辑项目改动) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    // 换了负责人时原负责人的待办（C-06，转让弹窗的勾）：没传按默认勾
+    // 换了负责人时原负责人的待办和跟进计划一律搬给新负责人（E-566，不收勾）
     // 换负责人之前在谁名下（不在公海、不是待分配才算）：市场管理改分要告诉原负责人和上级（11-19）
     const 改前 = patch && typeof patch === "object" && "ownerId" in patch
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } }))
       : null;
-    const r = await 改项目(me, projectId, patch, 带待办勾(带待办));
+    const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({
@@ -1094,7 +1120,7 @@ export async function 预览客户回收(改: 规则改动) {
  */
 async function 项目能记沟通(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, 售后回访: boolean): Promise<boolean> {
   if (typeof projectId !== "string" || !projectId) return false;
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, result: true } }));
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true } }));
   if (!p || p.pooledAt) return false;
   const 组员 = await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } }, select: { inviteStatus: true } });
   if (是交付(p.result)) return !(await 核售后回访(me, p, 售后回访, 组员?.inviteStatus));
@@ -1181,7 +1207,7 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
   try {
     const me = await requireUser();
     if (!(await 开着()) || !企业版() || typeof projectId !== "string" || !projectId) return { ok: true, 能记: false };
-    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, phase: true, node: true, result: true, nextStepAt: true, createdAt: true, customerId: true, contactId: true, bizLine: true, source: true } });
+    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, nextStepAt: true, createdAt: true, customerId: true, contactId: true, bizLine: true, source: true } });
     // 客户负责人不一定看得到别人负责的项目（企业版项目不跟客户走）：限定层没给的只认交付结清的（售后回访，下面再核人），同 记项目沟通
     const p = (await 取()) ?? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null));
     if (!p || p.pooledAt) return { ok: true, 能记: false };

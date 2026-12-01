@@ -230,7 +230,7 @@ describe("N 市场分给销售：停在潜客培育的进线索验证", () => {
     const c = await 建客户(市管.id, 市管.id);
     const P = await 建项目(c, { ownerId: 市管.id, creatorId: 市管.id, node: "潜客培育" });
     当(市管);
-    const r = await assignSalesOwner([c], 销售.id);
+    const r = await assignSalesOwner([c], 销售.id, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(销售.id);
     expect(await 节点(P)).toBe("线索验证");
@@ -364,7 +364,7 @@ describe("P 等复核时客户整位放进公海", () => {
     expect(await 销售初判(销管 as never, P, "无效", { invalidReason: "需求不存在" })).toEqual({ ok: true });
     expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: P } })).pending).toBe("市场复核");
     当(销管);
-    const r = await 放进公海([c], "客户主动终止");
+    const r = await 放进公海([c], "线索质量不达标");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/在等市场复核，复核完再放公海/);
     expect((await prisma.entLeadVerify.findUnique({ where: { projectId: P } }))?.pending).toBe("市场复核");
@@ -378,7 +378,7 @@ describe("P 等复核时客户整位放进公海", () => {
     const P = await 建项目(在验的, { ownerId: 销管.id, creatorId: 渠道运营.id, node: "线索验证" });
     expect(await 销售初判(销管 as never, P, "无效", { invalidReason: "需求不存在" })).toEqual({ ok: true });
     当(销管);
-    const r = await 放进公海([能放的, 在验的], "客户主动终止");
+    const r = await 放进公海([能放的, 在验的], "线索质量不达标");
     expect(r).toMatchObject({ ok: true, updated: 1, 验证中: 1 });
     expect(await prisma.customerPool.count({ where: { customerId: 能放的 } })).toBe(1);
     expect(await prisma.customerPool.count({ where: { customerId: 在验的 } })).toBe(0);
