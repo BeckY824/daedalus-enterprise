@@ -39,7 +39,7 @@ import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
-import FollowMeaningLine from "@/components/FollowMeaningLine";
+import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib/project/stage-dict";
@@ -2793,7 +2793,7 @@ function EditFollowModal({ projectId, f, 外贸, 要下一步 = false, 限时到
           <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：内容改了才说（服务端也只在内容改了时拦） */}
-          {!格错("沟通内容") && content.trim() !== f.content.trim() && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} />}
+          {!格错("沟通内容") && !内容没动不说({ 新内容: content, 旧内容: f.content, 旧类型: f.type, 新类型: type }) && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} />}
         </div>
         {改下一步 && (<>
           <div data-fk="下一步计划">

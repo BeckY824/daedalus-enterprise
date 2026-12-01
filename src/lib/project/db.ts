@@ -51,6 +51,7 @@ import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
 import { 记沟通编号 } from "./followup-meta";
 import { 下一步文字上限 } from "./project-fields";
 import { 改项目节点 } from "./node-write";
+import { 待判定结清提醒 } from "./commission-offline";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 无效客户项目不能转提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
@@ -360,7 +361,10 @@ export async function 改节点(
   // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读
   const 状态开 = await 客户状态自动();
   const 代 = !!选项?.系统代推;
-  return 查完再写(async (tx) => {
+  // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
+  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null;
+  const 结 = await 查完再写(async (tx) => {
+    待判定提醒 = null;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
@@ -489,9 +493,16 @@ export async function 改节点(
       // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
       状态重算: { 开: 状态开, 客户ids: [p.customerId] },
     });
+    // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566；只在这里记，提交后发）
+    if (企业版() && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
+      待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
+    }
     // 原 = 改之前在哪、下一步是什么：撤销条按它回去（不按页面上可能过时的那份，11-20 审查）
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
   });
+  const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
+  if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
+  return 结;
 }
 
 /**

@@ -40,6 +40,7 @@ import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
+import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -167,7 +168,8 @@ export default async function CustomerDetailPage({
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
-    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复, 凭证们,
+    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
+    归属人们, 组织, 凭证们,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -247,6 +249,21 @@ export default async function CustomerDetailPage({
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
+    // E-560 第 6 项：计划块里别人名下的计划（市场转销售后留在市场手里的）淡显、只读、标出是谁的；自己的行为不变。
+    // 负责人名单跟上面各句并行取（待办计划那 20 条同一句条件再取一遍负责人，不等 只项目几样），不多一轮串行往返
+    企
+      ? (只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { ownerId: true } }) : Promise.resolve([] as { ownerId: string }[]))
+          .then(async (待办们) => {
+            const 负责人们 = [...new Set([...待办们, ...customer.plans].map((p) => p.ownerId))];
+            if (!负责人们.some((x) => x !== me.id)) return {} as Record<string, { name: string; bizRole: string | null }>;
+            const [us, ms] = await Promise.all([
+              prisma.user.findMany({ where: { id: { in: 负责人们 } }, select: { id: true, name: true } }),
+              prisma.entMember.findMany({ where: { userId: { in: 负责人们 } }, select: { userId: true, bizRole: true } }),
+            ]);
+            return Object.fromEntries(us.map((u) => [u.id, { name: u.name, bizRole: ms.find((m) => m.userId === u.id)?.bizRole ?? null }]));
+          })
+      : Promise.resolve({} as Record<string, { name: string; bizRole: string | null }>),
+    企 ? 权限组织() : Promise.resolve(null),
     凭证们P,
   ]);
   const 冷项目 = 三态?.冷 ?? {};
@@ -257,6 +274,9 @@ export default async function CustomerDetailPage({
     项目区.已并入口 = <MergedIntoLine 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
   }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
+  const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
+  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
+  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺照旧（同联系人老三格的口径）
   const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
   const 联系人一行 = (c: (typeof customer.contacts)[number]) => ({
@@ -291,7 +311,6 @@ export default async function CustomerDetailPage({
     ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
-  const 组织 = await 权限组织();
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   return (
     <CustomerDetail
@@ -476,6 +495,9 @@ export default async function CustomerDetailPage({
               plannedHasTime: customer.plans[0].plannedHasTime,
               method: customer.plans[0].method,
               updatedAt: customer.plans[0].updatedAt.toISOString(),
+              他人: 标过的计划?.他人 ?? false,
+              可操作: 标过的计划?.可操作 ?? true,
+              标签: 标过的计划?.标签 ?? null,
             }
           : null
       }
@@ -486,9 +508,9 @@ export default async function CustomerDetailPage({
       // 「跟进」菜单里的「转让」（P14 第 3 条）：同客户列表批量转让，选人后问原因（字典 transfer）
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id } : undefined}
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
-      待办计划={待办计划
-        ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
+      待办计划={标过的待办计划
+        ? 标过的待办计划
+            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

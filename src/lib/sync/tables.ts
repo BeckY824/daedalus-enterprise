@@ -182,6 +182,7 @@ export const 指向人的列: [string, string][] = [
   ["Project", "creatorId"],
   ["Project", "balanceSettledById"],
   ["Project", "invoicedById"],
+  ["Project", "commissionOfflineSettledById"],
   ["Project", "acceptancePassedById"],
   ["ProjectMember", "userId"],
   ["ProjectMember", "invitedById"],

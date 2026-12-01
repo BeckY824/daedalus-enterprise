@@ -659,7 +659,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "lib/project/wizard.ts#向导接着建": ["app/(app)/projects/actions.ts#建档向导"],
     "lib/project/wizard.ts#只建客户接着建": ["app/(app)/projects/actions.ts#只建客户写"],
     "lib/project/from-lead.ts#线索建项目": ["app/(app)/leads/actions.ts#转项目之后"],
-    "lib/enterprise/soft-delete.ts#表": ["lib/enterprise/soft-delete.ts#恢复一条"],
+    "lib/enterprise/soft-delete.ts#表": ["lib/enterprise/soft-delete.ts#恢复后续"],
     "lib/enterprise/dedupe-claim.ts#查重领取记沟通": ["app/(app)/customers/pool-actions.ts#查重领取"],
     // 合并客户（11-25）：沟通在事务里挪，事务提交后外层重算——撤回合并重算两家；项目换客户、撤销换客户重算原客户和目标客户
     "lib/enterprise/customer-merge.ts#带回新挂的": ["lib/enterprise/customer-merge.ts#撤回合并"],

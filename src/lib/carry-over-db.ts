@@ -33,10 +33,10 @@ export async function 带走没做完的(换: { customerId: string; 旧: string 
 /**
  * 客户换人时，哪些项目跟着走（团队版项目模式 1a，2026-10-23 定「整体转」）：这位客户名下的项目
  * 不管原来是谁负责的，都连同客户一起转给新负责人；只有放在项目公海里的不动（等人领）。
- * 企业版传 旧：这一条只管他自己负责的；转客户时公海里的另走 带走公海项目，同事负责的（待分配的、在推的）见 带走一位（P-转-07）
+ * 企业版传 旧：这一条只管他自己负责的（旧 可传多个：公海里挂占位账号的客户，项目可能还挂占位账号，也一起带）；转客户时公海里的另走 带走公海项目，同事负责的（待分配的、在推的）见 带走一位（P-转-07）
  */
-export function 跟着客户转的项目(customerId: string, 旧?: string): Prisma.ProjectWhereInput {
-  return 企业版() && 旧 !== undefined ? { customerId, pooledAt: null, ownerId: 旧 } : { customerId, pooledAt: null };
+export function 跟着客户转的项目(customerId: string, 旧?: string | string[]): Prisma.ProjectWhereInput {
+  return 企业版() && 旧 !== undefined ? { customerId, pooledAt: null, ownerId: Array.isArray(旧) ? { in: 旧 } : 旧 } : { customerId, pooledAt: null };
 }
 
 /**
@@ -77,6 +77,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: p.name, 客户: 客户显名(p.customer) })) };
     }
     const 主 = new Map<string, string>();
+    const 占 = new Map<string, string>(); // 客户此刻挂的负责人（公海里是占位）：它名下的项目也随转，预览不标「待分配」
     // 整批客户的「进公海前负责人」一次批量查（按段拉，不再每位客户串行两三句）
     const 各主 = await 公海前负责人们(prisma, 换人的.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
     const 内存滤 = 除了.length > SQL_每段 ? new Set(除了) : null;
@@ -92,9 +93,10 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       for (const c of 段) {
         const 主人 = 各主.get(c.id)!;
         主.set(c.id, 主人);
-        条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 });
+        占.set(c.id, c.salesOwnerId);
+        条件.push({ customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 === c.salesOwnerId ? 主人 : { in: [主人, c.salesOwnerId] } }); // 和 带走一位 同口径：公海前负责人是真人时，挂占位名下的也会带走
         if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
-        if (含同事在推) 同事条件.push(同事在推的项目(c.id, 主人, 新));
+        if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
       }
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
@@ -122,7 +124,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       项目数: 列名的数 + 同事数,
       项目: 们.slice(0, 预览列几个).map((p) => {
         // 客户负责人自己的不用写；公海里的写「线索公海」，同事占着、待分配的写「待分配」（P-转-07：转之前列清楚）
-        const 负责人 = p.pooledAt ? "线索公海" : p.ownerId && p.ownerId !== 主.get(p.customerId) ? "待分配" : "";
+        const 负责人 = p.pooledAt ? "线索公海" : p.ownerId && p.ownerId !== 主.get(p.customerId) && p.ownerId !== 占.get(p.customerId) ? "待分配" : "";
         return { name: p.name, 客户: 客户显名(p.customer), ...(负责人 ? { 负责人 } : {}) };
       }),
     };
@@ -476,7 +478,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
     ? await tx.project.findMany({ where: { customerId, pooledAt: null, result: null, awaitAssignAt: { not: null }, ownerId: 实际旧 }, select: { id: true, awaitAssignAt: true } })
     : [];
   // 带项目=false：没开项目模式的离职交接只交客户，不改项目（11-03 B7-2）
-  const 项目 = 带项目 ? await 转项目(tx, 跟着客户转的项目(customerId, 实际旧), 新, 操作人, true, 项目痕) : [];
+  const 项目 = 带项目 ? await 转项目(tx, 跟着客户转的项目(customerId, [...new Set([实际旧, 旧])]), 新, 操作人, true, 项目痕) : [];
   // 转项目 换负责人时已清待分配（owner-write.ts 换负责人，P-转-21）；这里只记下转了哪几个、原来的时刻，撤销按 清待分配 还
   const 清自己的 = 自己待分配.filter((p) => 项目.includes(p.id));
   const 同事在推 = 在推.length ? await 转项目(tx, { id: { in: 在推.map((p) => p.id) } }, 新, 操作人, true, 项目痕) : [];

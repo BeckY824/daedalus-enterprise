@@ -593,3 +593,46 @@ it("已标无效、点恢复时别人已先恢复（Z6 r6）：向导和首页�
     expect(await 框.innerText()).not.toContain("已被别人恢复，现在是公海待捞");
   } finally { await 框页.close(); }
 });
+
+// 733：各处写沟通内容的框，「不足 4 字不算有效沟通」那行灰字和项目页 / 客户页记沟通一致（FollowMeaningLine；只提示，服务端不加拦）
+const 灰字 = "不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时"; // 12-03 有效沟通二期（P-沟通-16）：不拦的这一行换成醒目的 Alert，话尾带「也不会重置超时计时」
+
+it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () => {
+  const page = await 开(1280);
+  try {
+    const 内容 = page.getByRole("dialog").first().getByLabel("沟通内容");
+    await 内容.fill("开店了");
+    await expect.poll(() => page.getByRole("dialog").first().getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await page.getByRole("dialog").first().getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
+    await 内容.fill("开店了的事");
+    await expect.poll(() => page.getByTestId("follow-meaning").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("733 领取并记沟通：3 个字出灰字，写够不出", async () => {
+  const page = await 开(1280, { __可领: true });
+  try {
+    await page.getByRole("dialog").first().getByTestId("dedupe-claim").click();
+    const 表 = page.getByTestId("dedupe-claim-form");
+    await 表.waitFor();
+    await 表.getByLabel("沟通内容").fill("开店了");
+    await expect.poll(() => 表.getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await 表.getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
+    await 表.getByLabel("沟通内容").fill("开店了的事");
+    await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("733 重复咨询新建线索：3 个字出灰字，写够不出", async () => {
+  const page = await 开(1280, { __重复: true });
+  try {
+    await page.getByRole("dialog").first().getByTestId("repeat-inquiry").click();
+    const 表 = page.getByTestId("repeat-inquiry-form");
+    await 表.waitFor();
+    await 表.getByLabel("沟通内容").fill("开店了");
+    await expect.poll(() => 表.getByTestId("follow-meaning").innerText()).toBe(灰字);
+    expect(await 表.getByTestId("follow-meaning").innerText()).not.toContain("不能保存"); // 开关开着，这 4 个入口服务端不拦，不许说假话
+    await 表.getByLabel("沟通内容").fill("开店了的事");
+    await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
+  } finally { await page.close(); }
+});
