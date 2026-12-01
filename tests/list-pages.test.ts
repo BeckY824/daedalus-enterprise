@@ -95,4 +95,15 @@ describe("J-014 联系人页按微信号搜", () => {
     expect(rows.map((r) => [r.name, r.未归属])).toEqual([["王总", false], ["赵姐", true]]);
     expect(el.props.总数).toBe(2);
   });
+
+  it("微信号只在联系人号码子表里的（Contact.wechat 空）也搜得到；删了的联系人不算", async () => {
+    const c = await 造客户(我, { name: "远山资本" });
+    const 王 = await prisma.contact.create({ data: { name: "王总", customerId: c.id } });
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 王.id, kind: "wechat", value: "WxSub_Wang9", numberKey: "wxsub_wang9" } });
+    const 删 = await prisma.contact.create({ data: { name: "离职的", customerId: c.id, deletedAt: new Date() } });
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 删.id, kind: "wechat", value: "WxSub_Gone9", numberKey: "wxsub_gone9" } });
+    const 搜 = async (keyword: string) => ((await ContactsPage({ searchParams: Promise.resolve({ keyword }) })) as unknown as 元素).props.rows as { name: string }[];
+    expect((await 搜("wxsub_wang9")).map((r) => r.name)).toEqual(["王总"]);
+    expect(await 搜("WxSub_Gone9")).toEqual([]);
+  });
 });

@@ -40,10 +40,10 @@ beforeEach(async () => {
   老板 = await 建人("boss", "ADMIN", "director");
   销售 = await 建人("s1", "SALES", "sales");
   销售乙 = await 建人("s2", "SALES", "sales");
-  藏号的 = await 建人("cs", "SALES", "sales_ops");
+  藏号的 = await 建人("cs", "SALES", "coach");
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.字段权限.key, true);
-  await setSetting(字段权限key, { 电话: { sales_ops: "藏" } });
+  await setSetting(字段权限key, { 电话: { coach: "藏" } });
   invalidateSettingsCache();
   忘掉企业版范围();
 
@@ -61,9 +61,12 @@ beforeEach(async () => {
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "whatsapp", value: "+86 135 6666 7777", numberKey: "8613566667777" } });
   // 座机不算手机号
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "landline", value: "02188889999", numberKey: "02188889999" } });
+  // 微信号只在子表（12-01 F-058 顺带发现）：联系人 wechat 列空
+  await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "wechat", value: "WxSub_Cai9", numberKey: "wxsub_cai9" } });
   const d = await 客("D删了的联系人", "15000000103", 销售, "2026-06-30T16:00:00.000Z");
   const 删 = await prisma.contact.create({ data: { name: "离职的", phone: "13377778888", customerId: d.id, deletedAt: new Date() } });
   await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "phone", value: "13377778888", numberKey: "13377778888" } });
+  await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "wechat", value: "wx_gone_d", numberKey: "wx_gone_d" } });
   await prisma.customer.create({ data: { name: "E外贸", phone: "", salesOwnerId: 销售, extra: { create: { whatsapp: "+86 131-1111-2222" } }, createdAt: new Date("2026-04-01T00:00:00Z") } });
   // 别人的客户：同一个号段，销售甲按号码筛不出来
   await 客("F同事的", "13912349999", 销售乙, "2026-04-01T00:00:00Z");
@@ -106,6 +109,8 @@ describe("手机号筛选", () => {
   it("电话藏着的人（Y27）不按号码比：phone 当没筛，搜索框按号码也搜不到", async () => {
     await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
     const 全部 = await 名们(藏号的, {});
+    // 对照：角色设对了（coach 看全部）才有意义；原来写成不存在的 sales_ops，什么都看不到，下面的 [] 全是空过
+    expect(全部.length).toBeGreaterThan(0);
     expect(await 名们(藏号的, { phone: "13912345678" })).toEqual(全部);
     expect(await 名们(藏号的, { keyword: "13912345678" })).toEqual([]);
   });
@@ -140,12 +145,32 @@ describe("搜索框按号码", () => {
     expect(await 名们(老板, { keyword: "88889999" })).toEqual([]);
   });
 
+  it("微信号只在联系人号码子表里的客户，搜索框按微信号搜得到（整串、片段、大小写不拘）；删进回收站的联系人的不算；「手机号」筛选不认微信", async () => {
+    for (const k of ["WxSub_Cai9", "wxsub_cai9", "Sub_Cai"]) expect(await 名们(老板, { keyword: k }), k).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "wx_gone_d" })).toEqual([]);
+    expect(await 名们(老板, { phone: "Cai9" })).toEqual([]);
+  });
+
   it("座机：电话「藏」着的人（销售教练）搜座机号也搜不到（关键词列表、弹窗两条路）", async () => {
     await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
+    // 对照：同一个角色按名字搜得到、老板按座机搜得到，下面的 [] 才是「藏着搜不到」而不是「什么都看不到」
+    expect(await 名们(藏号的, { keyword: "C子表" })).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "88889999" })).toEqual(["C子表"]);
     expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
     expect(await 名们(藏号的, { keyword: "021-88889999" })).toEqual([]);
     const 弹窗 = await 以谁的身份(藏号的, async () => (await prisma.customer.findMany({ where: await 客户关键词条件("88889999", true, 藏号的), select: { name: true } })).map((r) => r.name));
     expect(弹窗).toEqual([]);
+  });
+
+  it("微信（子表里的）：电话「藏」着的人照样搜得到——微信不是电话；先证明这个角色真搜得到客户（对照），再断言微信", async () => {
+    await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
+    // 对照：这个角色按名字搜得到，说明角色、范围、数据都设对了，下面的空 / 非空才有意义
+    expect(await 名们(藏号的, { keyword: "C子表" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "WxSub_Cai9" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "wxsub_cai9" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "wx_gone_d" })).toEqual([]);
+    // 同一个角色按座机、手机号仍搜不到（藏着）
+    expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
   });
 
   it("号码片段：明写的 +86 / 0086 去掉，只裸写 86 的短片段不猜", () => {

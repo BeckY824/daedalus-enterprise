@@ -89,6 +89,8 @@
 @media (prefers-reduced-motion: reduce) { .set-note { animation: none; } }
 .team-dept-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0 4px; animation: set-note-in var(--t) var(--ease); }
 .team-dept-edit .ant-input { max-width: 220px; }
+.team-dept-warn { flex-basis: 100%; margin: 0; font-size: var(--fs-note); color: var(--warning-text, var(--danger-text)); }
+.asr-status .asr-retry { margin-left: 8px; }
 .team-dept-parent { min-width: 180px; max-width: 100%; }
 .team-dept-row:has(.team-dept-edit) { flex-wrap: wrap; }
 /* 没存就关先问（st.dirty）：改了就浮出保存条，贴底不跟着滚走 */
@@ -220,3 +222,17 @@
 .set-days-log { margin-top: 12px; }
 .set-days-log ul { margin: 4px 0 0; padding-left: 18px; }
 .set-days-log li { overflow-wrap: anywhere; }
+
+/* 改必填清单前试算、改回上一版（C-05 / C-02）：RevertTrial.tsx */
+.set-card-fit { min-width: 0; }
+.set-trial { min-width: 0; margin: var(--s1, 4px) 0 var(--s2, 8px); color: var(--text-muted); overflow-wrap: anywhere; }
+.set-trial-warn { color: var(--text); }
+.set-trial-hint { color: var(--text-muted); }
+.set-trial-gap { margin-bottom: var(--s2, 8px); }
+.set-trial-err { margin-top: var(--s2, 8px); color: var(--danger-text); }
+.set-trial-list { margin: var(--s1, 6px) 0 0; padding-left: 20px; }
+/* 「节点 · 还差 xxx · 项目名」：前两段不省略（先说卡在哪、差什么），放不下只让项目名「…」，整句悬停看全 */
+.set-trial-list > li { min-width: 0; white-space: nowrap; } /* li 保持 list-item，序号才在；横排放进里面一层 */
+.set-trial-row { display: flex; min-width: 0; overflow: hidden; }
+.set-trial-node { flex: none; max-width: 100%; }
+.set-trial-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
