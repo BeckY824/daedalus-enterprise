@@ -20,6 +20,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 被隐藏SQL, 被隐藏逐位SQL } from "@/lib/enterprise/unified-pool-sql";
 import { 读公海页筛 } from "@/app/(app)/pool/filters";
 
 const 前 = new Date("2026-11-14T00:00:00Z"); // 历史导入时刻（入池、最后跟进都在它之前）
@@ -122,6 +123,24 @@ describe("隐藏判定", () => {
     const b = await 公海客户(); await 项目(b);
     expect((await 读({ 来源: ch.id })).隐藏历史数).toBe(1);
     expect((await 读()).隐藏历史数).toBe(2);
+  });
+});
+
+describe("被隐藏的两种写法（整集 / 逐位）口径一样", () => {
+  it("各种组合下两种写法挑出同一批客户，且就是预期的那几位", async () => {
+    const 隐 = await 公海客户(); await 项目(隐);
+    const 混 = await 公海客户(); await 项目(混); await 项目(混, { historyHideAt: null });
+    const 再入 = await 公海客户(); await 项目(再入, { pooledAt: 后 });
+    const 领走 = await 公海客户(); await 项目(领走, { pooledAt: null });
+    const 跟进晚 = await 公海客户({ lastFollowAt: 后 }); await 项目(跟进晚);
+    const 零 = await 公海客户();
+    const 只剩已删 = await 公海客户(); await 项目(只剩已删, { deletedAt: 后 });
+    const 隐加已删 = await 公海客户(); await 项目(隐加已删); await 项目(隐加已删, { historyHideAt: null, deletedAt: 后 });
+    const 取 = async (条件: string) => (await raw.$queryRawUnsafe<{ id: string }[]>(`SELECT c.id AS id FROM "Customer" c WHERE ${条件}`)).map((r) => r.id).sort();
+    const 整集 = await 取(被隐藏SQL);
+    expect(整集).toEqual([隐, 隐加已删].sort());
+    expect(await 取(被隐藏逐位SQL)).toEqual(整集);
+    void 混; void 再入; void 领走; void 跟进晚; void 零; void 只剩已删;
   });
 });
 

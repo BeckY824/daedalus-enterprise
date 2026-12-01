@@ -18,7 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式, 含词 } from "@/lib/search-keyword";
-import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, 隐藏数SQL, type 客户行筛 } from "./unified-pool-sql";
+import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数 } from "./pool-count-cache";
 import { 按主键取没删的 } from "./soft-delete-core";
@@ -441,6 +441,40 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
 }
 
 /**
+ * 默认隐藏生效时（没开开关、没关键词）的拆开数：默认各组 + 被隐藏的客户数一趟出（大的那句按快捷只扫一遍公海、带「隐」一列，30 人共用一个缓存键），
+ * 商机 / 订单名单、回避的人那几位各按「默认」「开关打开」两个口径分别数（几十到几千位，逐位判隐藏，几毫秒）。
+ * 默认各组与 拆开数分组(筛) 逐组一样，被隐藏数 = 开关打开的合计 − 默认的合计（口径同「同一套筛选下开关打开多出来的」）
+ */
+export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认: 分组行[]; 隐藏数: number }> {
+  const 全筛: 客户行筛 = { ...筛, 显示历史导入: true };
+  const 大 = 按快捷分组数含隐SQL(筛);
+  const 有非线索 = 筛.商机.length > 0 || 筛.订单.length > 0;
+  const 非默认 = 非线索分组数SQL(筛), 非全 = 非线索分组数SQL(全筛);
+  const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值));
+  const [大行, 非默认行, 非全行] = await Promise.all([
+    取<{ 快捷: string | null; 不全: number | bigint | null; 隐: number | bigint | null; n: number | bigint }>(大),
+    有非线索 ? 取<分组行>(非默认) : [],
+    有非线索 ? 取<分组行>(非全) : [],
+  ]);
+  const 默认大 = 大行.filter((r) => Number(r.隐 ?? 0) === 0).map(({ 快捷, 不全, n }) => ({ 快捷, 不全, n }));
+  // 全：同一 (快捷, 不全) 的「隐」两份加起来（合分组按键覆盖，不能带两行同键）
+  const 全大 = [...大行.reduce((m, { 快捷, 不全, n }) => {
+    const k = JSON.stringify([快捷, 不全 === null ? null : Number(不全)]);
+    const 旧 = m.get(k);
+    return m.set(k, 旧 ? { ...旧, n: Number(旧.n) + Number(n) } : { 快捷, 不全, n: Number(n) });
+  }, new Map<string, { 快捷: string | null; 不全: number | bigint | null; n: number | bigint }>()).values()];
+  let 默认 = 合分组(默认大, 非默认行 as 分组行[]);
+  let 全 = 合分组(全大, 非全行 as 分组行[]);
+  if (筛.排掉.length) {
+    const [掉默认, 掉全] = await Promise.all([取<分组行>(排掉分组数SQL(筛)), 取<分组行>(排掉分组数SQL(全筛))]);
+    默认 = 减分组(默认, 掉默认);
+    全 = 减分组(全, 掉全);
+  }
+  const 合 = (xs: readonly 分组行[]) => xs.reduce((a, g) => a + Number(g.n), 0);
+  return { 默认, 隐藏数: Math.max(0, 合(全) - 合(默认)) };
+}
+
+/**
  * 公海页（没渠道名单）：客户行在库里、项目行在内存里，口径和 筛排 一样（tests/ent-unified-pool-paging.test.ts 拿改前的内存写法对拍）。
  *   - 客户行：按 (属性, 快捷, 号码不全) 分组数一次，页签数 / 快捷数 / 总数 / 号码不全数都从这张表加；这一页按排序取一段，再按 id 取这一页的资料
  *   - 项目行：照旧取全（量小），筛排 筛、并、排、数
@@ -470,7 +504,9 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);
   const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
-  const 组 = (await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
+  // 默认隐藏生效（没开开关、没关键词）：各组数和「已隐藏 N 位」一趟出；否则照旧
+  const 带隐 = !词 && 要隐藏历史(筛) ? await 拆开数分组带隐(筛) : null;
+  const 组 = (带隐 ? 带隐.默认 : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
   // 数：属性数在关键词 / 来源 / 号码不全之后；快捷数再在属性之后；总数再在快捷之后（同 筛排）
@@ -543,8 +579,8 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const 这页 = await 补这一页(me, 骨这页, 页行);
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 总数
     : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
-  // 已隐藏历史导入 N 位：只在隐藏生效时（没开开关、没关键词）现数，同一套筛选下比开关打开少的那几位；3 秒短缓存，键里带整句 + 回避名单
-  const 隐藏历史数 = 要隐藏历史(筛) ? await (async () => { const q = 隐藏数SQL(筛); return Number((await 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(q.sql, ...q.值)))[0]?.n ?? 0); })() : 0;
+  // 已隐藏历史导入 N 位：只在隐藏生效时（没开开关、没关键词）有，同一套筛选下比开关打开少的那几位，和各组数一趟出（拆开数分组带隐）
+  const 隐藏历史数 = 带隐 ? 带隐.隐藏数 : 0;
   // 库里有：不看筛选，公海里有没有这个人看得到的行（默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
   const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进 ? 组.length > 0 || (隐藏历史数 > 0) : await 有公海客户(排掉));
   return { 行: 这页, 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
