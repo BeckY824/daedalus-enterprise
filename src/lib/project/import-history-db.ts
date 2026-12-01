@@ -406,9 +406,10 @@ export const 小标回填开关环境变量 = "CRM_POOL_TAG_BACKFILL";
  * 且放回的人（pool-release 留痕上的原负责人）在这位客户名下一条有效沟通都没记过（记录人 = 他本人、过 是有效沟通，同 历史待补集合 的口径，任何时候、挂哪条项目都算）。
  * 原负责人从留痕取：放回时负责人已清空。只读，不写库
  */
-async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "projectNodeLog" | "followUp">, 项目们: readonly { id: string; customerId: string; pooledAt: Date }[], 只认入池时刻 = false): Promise<string[]> {
+async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "projectNodeLog" | "followUp" | "setting">, 项目们: readonly { id: string; customerId: string; pooledAt: Date }[], 只认入池时刻 = false): Promise<string[]> {
   const 出: string[] = [];
-  const 词 = await 读占位词();
+  // 用传进来的库读（放回公海在事务里调；用全局 prisma 会在 SQLite 上等事务持的写锁到超时）
+  const 词 = await 读占位词(db);
   for (const 组 of 分块(项目们)) {
     const 留痕 = await 看全部(() => db.projectNodeLog.findMany({
       where: { projectId: { in: 组.map((p) => p.id) }, kind: "pool-release" },
