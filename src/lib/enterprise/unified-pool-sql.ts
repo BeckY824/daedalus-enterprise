@@ -54,11 +54,11 @@ export const 导入未沟通SQL = `c.id IN (SELECT q."customerId" FROM "Project"
  * 历史导入项目默认隐藏（E-679，Project.historyHideAt，迁移 20261203000000）：客户被隐藏 = 名下没删的项目里至少有一个带标记，且没删的项目没有一个「不满足隐藏条件」。
  * 项目满足隐藏条件 = 在公海（pooledAt 非空）且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）。
  * 领走（pooledAt 清空）、再进公海（pooledAt 变大）、补跟进（lastFollowAt 变大，或清标记帮手 history-hide.ts 直接清）、领取补的新项目（没标记）都让客户不再被隐藏。
- * 先找带标记的项目的客户（不相关子查询，整句只扫一遍项目表物化成集合；原来的相关 EXISTS 对 6.7 万位公海客户逐位探一次，默认页 p95 +100%，量时见 tests/ent-pool-history-bench.test.ts），没标记的客户第一步就出局；客户 0 项目不隐藏
+ * 两段、全是不相关子查询（整句各物化一次，不对每位客户再探）：带标记的客户集（部分索引，没标记时是空集、第一步就出局）；「有项目不满足条件」的客户集 = 项目本身不满足（没标记 / 不在公海 / pooledAt 晚于标记）∪ 客户 lastFollowAt 晚于该项目标记；原来两段相关子查询对 6.7 万位公海客户逐位探一次，默认页 p95 +100%，量时见 tests/ent-pool-history-bench.test.ts；客户 0 项目不在集里 = 不隐藏
  */
 export const 被隐藏SQL = `(c.id IN (SELECT q."customerId" FROM "Project" q WHERE q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL)
-  AND NOT EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL
-    AND NOT (q."pooledAt" IS NOT NULL AND q."historyHideAt" IS NOT NULL AND q."pooledAt" <= q."historyHideAt" AND (c."lastFollowAt" IS NULL OR c."lastFollowAt" <= q."historyHideAt"))))`;
+  AND c.id NOT IN (SELECT q."customerId" FROM "Project" q WHERE q."deletedAt" IS NULL AND (q."historyHideAt" IS NULL OR q."pooledAt" IS NULL OR q."pooledAt" > q."historyHideAt")
+    UNION SELECT q."customerId" FROM "Project" q JOIN "Customer" k ON k.id = q."customerId" WHERE q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL AND k."lastFollowAt" > q."historyHideAt"))`;
 
 export type 客户行筛 = {
   /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；有关键词（词 非空）时不隐藏（搜得到就显示） */

@@ -5,6 +5,7 @@
  *   POOL_BENCH=1 npx vitest run --maxWorkers=1 tests/ent-pool-history-bench.test.ts
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { appendFileSync } from "node:fs";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "x", email: "x@local", role: "SALES", title: "", avatar: null as string | null },
@@ -30,6 +31,9 @@ const 次数 = 30;
 // E-679 量时：BENCH_MARK=1 给回填项目都带 historyHideAt（被隐藏的状态）；BENCH_BASE=1 是在改前代码（没有这列、没有新筛选）上跑，只量三个能对比的
 const 带标记 = process.env.BENCH_MARK === "1";
 const 改前代码 = process.env.BENCH_BASE === "1";
+
+// BENCH_OUT=文件路径：量时结果同时追加写进文件（vitest 对通过的用例不打印 console）
+const 出 = (行: string) => { console.log(行); if (process.env.BENCH_OUT) appendFileSync(process.env.BENCH_OUT, `${行}\n`); };
 
 let 总管理: { id: string; name: string; role: string };
 
@@ -105,10 +109,10 @@ describe.skipIf(!跑)("公海页量时：6.5 万历史分析回填", () => {
       const 跟进久 = await 量({ 跟进档: "over90" });
       const 跟进近 = await 量({ 跟进档: "7" });
       const 跟进开关 = await 量({ 跟进档: "over90", 显示历史导入: "1" });
-      console.log(`[公海页量时] 隐藏${带标记 ? "生效" : "无标记"}：默认总数 ${头.总数}；hist=1 p50 ${开关.p50}ms p95 ${开关.p95}ms；超过 90 天没动 p50 ${跟进久.p50}ms p95 ${跟进久.p95}ms；7 天内 p50 ${跟进近.p50}ms p95 ${跟进近.p95}ms；超过 90 天 + hist=1 p50 ${跟进开关.p50}ms p95 ${跟进开关.p95}ms`);
+      出(`[公海页量时] 隐藏${带标记 ? "生效" : "无标记"}：默认总数 ${头.总数}；hist=1 p50 ${开关.p50}ms p95 ${开关.p95}ms；超过 90 天没动 p50 ${跟进久.p50}ms p95 ${跟进久.p95}ms；7 天内 p50 ${跟进近.p50}ms p95 ${跟进近.p95}ms；超过 90 天 + hist=1 p50 ${跟进开关.p50}ms p95 ${跟进开关.p95}ms`);
     }
-    console.log(`[公海页量时] 公海客户 ${回填几位 + 平常几位} 位 / 回填项目 ${回填几位} 个；总数 ${头.总数}；属性数 ${JSON.stringify(头.属性数)}`);
-    console.log(`[公海页量时] 默认 p50 ${默认.p50}ms p95 ${默认.p95}ms；商机池 p50 ${商机池.p50}ms p95 ${商机池.p95}ms；按跟进排 p50 ${第二页.p50}ms p95 ${第二页.p95}ms`);
+    出(`[公海页量时] 公海客户 ${回填几位 + 平常几位} 位 / 回填项目 ${回填几位} 个；总数 ${头.总数}；属性数 ${JSON.stringify(头.属性数)}`);
+    出(`[公海页量时] 默认 p50 ${默认.p50}ms p95 ${默认.p95}ms；商机池 p50 ${商机池.p50}ms p95 ${商机池.p95}ms；按跟进排 p50 ${第二页.p50}ms p95 ${第二页.p95}ms`);
     expect(头.行.length).toBe(50);
     expect(默认.p95).toBeLessThan(500);
   }, 600_000);
