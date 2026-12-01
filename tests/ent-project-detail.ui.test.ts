@@ -3234,18 +3234,18 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).click();
     await 框.waitFor();
     expect(await 框.innerText()).toContain("原来 开票人 勾的");
-    await 框.getByRole("button", { name: "撤回已开票" }).click();
+    await 框.getByRole("button", { name: "取消已开票标记" }).click();
     await 框.waitFor({ state: "hidden" });
     expect(await page.evaluate(() => (window as unknown as 开票窗).__开票)).toEqual([["p1", true], ["p1", false]]);
-    expect(await page.locator(".pd-note").innerText()).toContain("已撤回已开票");
+    expect(await page.locator(".pd-note").innerText()).toContain("已取消已开票标记");
     // 别人刚撤过（变了:false）：不说「已撤回」，照实说已经是未开票了
     await page.evaluate(() => { (window as unknown as 开票窗).__开票回 = { ok: true, 变了: false }; });
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).click();
     await 框.waitFor();
-    await 框.getByRole("button", { name: "撤回已开票" }).click();
+    await 框.getByRole("button", { name: "取消已开票标记" }).click();
     await 框.waitFor({ state: "hidden" });
     await page.locator(".pd-note", { hasText: "已经是未开票了" }).waitFor();
-    expect(await page.locator(".pd-note").innerText()).not.toContain("已撤回已开票");
+    expect(await page.locator(".pd-note").innerText()).not.toContain("已取消已开票标记");
     // 没有勾 / 撤回过：不摆「变更记录」
     expect(await page.getByTestId("proj-invoiced-log").count()).toBe(0);
     // 有记录（E-373 ③）：点「变更记录」列最近几条，写清谁勾的 / 撤回的、负责人是谁（负责人打开自己的项目看得到）
@@ -3257,7 +3257,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     const 记 = page.getByTestId("proj-invoiced-log-list");
     await 记.waitFor();
     expect(await 记.innerText()).toContain("2026-12-01 10:00 开票人 标为已开票（负责人 编造负责人）");
-    expect(await 记.innerText()).toContain("撤回已开票（负责人 编造负责人；原来 开票人 2026-11-29 10:00 勾的）");
+    expect(await 记.innerText()).toContain("取消已开票标记（负责人 编造负责人；原来 开票人 2026-11-29 10:00 勾的）");
     // 「全部见历史变更」只在客户详情嵌入版摆（点的是客户名下那一行的「历史变更」入口）；这里是独立挂载，不摆
     expect(await 记.getByTestId("proj-invoiced-log-all").count()).toBe(0);
     await page.keyboard.press("Escape");
@@ -3268,7 +3268,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     await page.evaluate(() => { const w = window as unknown as 开票窗; w.__开票回 = { ok: false, error: "勾上已超过 30 天，谁都不能取消" }; });
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).click();
     await 框.waitFor();
-    await 框.getByRole("button", { name: "撤回已开票" }).click();
+    await 框.getByRole("button", { name: "取消已开票标记" }).click();
     await 框.getByText("勾上已超过 30 天，谁都不能取消").waitFor();
     await 框.getByRole("button", { name: /取\s*消/ }).click();
     // 不是企业版 / 没给这一格：不摆

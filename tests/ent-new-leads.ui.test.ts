@@ -810,7 +810,7 @@ it("项目列表里只看进度的行（已分给销售、点不进详情）：�
       const 只看行 = page.locator("tr.row-readonly");
       expect(await 只看行.count()).toBe(1);
       const 注 = 只看行.locator(".proj-ro-note");
-      expect(await 注.innerText()).toBe("只看进度");
+      expect(await 注.innerText()).toBe("已分给销售，只能看进度");
       expect(await 注.getAttribute("title")).toBe("已分给销售，只能看进度");
       expect(await 只看行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
       expect(await 注.isVisible()).toBe(true);
@@ -831,7 +831,7 @@ it("项目列表里同时「只看进度 + 重复咨询」的行：重复咨询�
     const 行 = page.locator("tr.row-readonly");
     expect(await 行.locator(".proj-repeat-tag").count()).toBe(1);
     expect(await 行.locator(".proj-repeat-tag").innerText()).toMatch(/重复咨询/);
-    expect(await 行.locator(".proj-ro-note").innerText()).toBe("只看进度");
+    expect(await 行.locator(".proj-ro-note").innerText()).toBe("已分给销售，只能看进度");
     expect(await 行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

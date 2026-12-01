@@ -267,7 +267,7 @@ it("项目区空状态三种组合：没项目 / 只有已分给销售的（只�
     await 画(page, { 空: true, 只看: 2 });
     expect(await 标题()).toBe("有 2 个项目已分给销售");
     const 提示 = page.getByTestId("project-zone-readonly-hint");
-    expect(await 提示.innerText()).toMatch(/进度在「我分出去的」/);
+    expect(await 提示.innerText()).toMatch(/进度在这里看/);
     expect(await 提示.getByRole("link").getAttribute("href")).toBe("/customers?q=%E7%94%B2&hl=p9");
     expect(await page.locator(".cd-pj .cd-lock").count()).toBe(0);
     // 只看进度 + 锁着：一句说完，不再说「没有你能看的项目」
@@ -281,11 +281,11 @@ it("项目区空状态三种组合：没项目 / 只有已分给销售的（只�
     // 有交付结清可记售后回访：标题照旧，只多一行指到「我分出去的」
     await 画(page, { 空: true, 只看: 1, 售后: true });
     expect(await 标题()).toBe("没有在推的项目");
-    expect(await page.getByTestId("project-zone-readonly-hint").innerText()).toMatch(/有 1 个项目已分给销售，进度在「我分出去的」/);
-    // 按部门认的市场成员（没有市场角色、客户页没有「我分出去的」）：不点名它，链接同一个
+    expect(await page.getByTestId("project-zone-readonly-hint").innerText()).toMatch(/有 1 个项目已分给销售，进度在这里看/);
+    // 按部门认的市场成员（没有市场角色、客户页没有「我分出去的」）：原话与市场角色同一套，链接同一个
     await 画(page, { 空: true, 只看: 2, 按部门: true });
     const 部门提示 = page.getByTestId("project-zone-readonly-hint");
-    expect(await 部门提示.innerText()).toMatch(/进度点这里看，这里点不开详情/);
+    expect(await 部门提示.innerText()).toMatch(/进度在这里看/);
     expect(await 部门提示.innerText()).not.toMatch(/我分出去的/);
     expect(await 部门提示.getByRole("link").getAttribute("href")).toBe("/customers?q=%E7%94%B2&hl=p9");
     expect(errors).toEqual([]);

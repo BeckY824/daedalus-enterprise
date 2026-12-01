@@ -353,11 +353,8 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
           {/* 市场成员自己建、已分给销售的项目：只看进度、不当页签（3703 12-01）。说清在哪看，点过去搜到它、高亮那一行 */}
           {数据.只看进度数 ? (
             <div className="cd-empty-d" data-testid="project-zone-readonly-hint">
-              {槽.记售后回访 ? `有 ${数据.只看进度数} 个项目已分给销售，` : ""}{数据.只看进度按部门 ? "进度" : "进度在"}
-              {数据.只看进度按部门
-                ? (数据.只看进度去 ? <Link href={数据.只看进度去}>点这里看<LinkPending /></Link> : "点这里看")
-                : (数据.只看进度去 ? <Link href={数据.只看进度去}>「我分出去的」<LinkPending /></Link> : "「我分出去的」")}
-              ，这里点不开详情。
+              {槽.记售后回访 ? `有 ${数据.只看进度数} 个项目已分给销售，` : ""}
+              {数据.只看进度去 ? <Link href={数据.只看进度去}>进度在这里看<LinkPending /></Link> : "进度在这里看"}
             </div>
           ) : null}
           <div className="cd-empty-d">

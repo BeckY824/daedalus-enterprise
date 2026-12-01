@@ -77,7 +77,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
       await tx.auditLog.create({
         data: {
           userId: me.id, userName: me.name, action: 勾 ? 已开票动作 : 撤回已开票动作, entity: "Project", entityId: p.id, at: 现在,
-          summary: `项目「${p.name}」${勾 ? "标为已开票" : "撤回已开票"}（${括}）`,
+          summary: `项目「${p.name}」${勾 ? "标为已开票" : "取消已开票标记"}（${括}）`,
           detail: JSON.stringify(勾 ? { 已开票: true, 负责人: p.ownerId } : { 已开票: false, 负责人: p.ownerId, 原勾的人: p.invoicedById, 原勾的时刻: p.invoicedAt?.toISOString() ?? null }),
         },
       });
@@ -139,5 +139,5 @@ export function 已开票历史文(a: { action: string; detail: string | null },
   const 负责 = typeof 原.负责人 === "string" ? [`负责人 ${叫(原.负责人) ?? "已不在的成员"}`] : [];
   if (a.action === 已开票动作) return { 文: "标为已开票", 因: 负责 };
   const 人 = 原.原勾的人 ? 叫(原.原勾的人) ?? "已不在的成员" : null;
-  return { 文: "撤回已开票", 因: [...负责, ...(人 && 原.原勾的时刻 ? [`原来 ${人} ${时刻字(new Date(原.原勾的时刻))} 勾的`] : [])] };
+  return { 文: "取消已开票标记", 因: [...负责, ...(人 && 原.原勾的时刻 ? [`原来 ${人} ${时刻字(new Date(原.原勾的时刻))} 勾的`] : [])] };
 }

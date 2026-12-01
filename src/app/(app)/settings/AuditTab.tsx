@@ -32,7 +32,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
-  invoice: "标已开票", "invoice-undo": "撤回已开票",
+  invoice: "标已开票", "invoice-undo": "取消已开票标记",
   // 合并客户第二批 2b（11-26）：跨负责人合并申请，两家客户上各一条（lib/enterprise/merge-request.ts）
   "merge-request": "发合并申请", "merge-approve": "同意合并", "merge-reject": "拒绝合并", "merge-request-withdraw": "撤回合并申请",
   "merge-request-void": "合并申请失效", "merge-request-done": "合并申请通过",
