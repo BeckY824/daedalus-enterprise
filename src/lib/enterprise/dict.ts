@@ -13,7 +13,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 拆主动终止, 主动终止没写好, 主动终止项, 主动终止前缀, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -374,6 +374,12 @@ export async function 选的原因(kind: 字典种类, v: unknown): Promise<{ ok
   if (!企业版()) return { ok: true, 值: null };
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return { ok: true, 值: null };
+  // 回收原因选「客户主动终止」要写清说明（E-604 三）：存成「客户主动终止：xxx」，不少于 20 字；这一项被停用 / 改名了就当普通值，下面照旧报不在字典里
+  if (kind === "recycle" && 拆主动终止(n) && (await 可选项(kind)).includes(主动终止项)) {
+    const 错 = 主动终止没写好(n);
+    if (错) return { ok: false, error: 错 };
+    return { ok: true, 值: `${主动终止前缀}${拆主动终止(n)!.写.trim()}` };
+  }
   // 选「其他」要写一句：存成「其他：xxx」，只要「其他」这一项还启用着
   const 其他错 = 其他没写好(n);
   if (其他错) return { ok: false, error: 其他错 };

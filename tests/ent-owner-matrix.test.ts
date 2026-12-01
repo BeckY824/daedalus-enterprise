@@ -368,7 +368,7 @@ describe("B 两个公海分开", () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
     const 联 = await 联系人(c, "王联系");
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
     expect((await 项目of(p)).pooledAt).not.toBeNull();
     expect(await 以(丙, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(丙.id);
@@ -405,21 +405,21 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("C 矩阵·客户放公海：客户负责人清空，名下项目随包清负责人", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人已清空(c)).toBe(true);
     expect(await 项目of(p)).toMatchObject({ ownerId: "" });
   });
 
   it("C 矩阵·客户放公海：原负责人记进客户历史负责人", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     const 记 = await prisma.customerOwnerLog.findMany({ where: { customerId: c } });
     expect(记.map((x) => x.fromOwnerId)).toContain(甲.id);
   });
 
   it("C 原负责人不能领回（走真入口）；别人能领", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     忘掉企业版范围();
     const r = await 以(甲, () => 领取([c]));
     expect(await 客户在公海(c)).toBe(true);
@@ -443,7 +443,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     const 放好 = async () => {
       const c = await 客户(甲.id);
       const p = await 项目(c, 甲.id);
-      await 以(甲, () => 放进公海([c], "客户主动终止"));
+      await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
       忘掉企业版范围();
       return { c, p };
     };
@@ -512,7 +512,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("第五节 4（保留）：名下有同事在推的项目，不能放公海", async () => {
     const c = await 客户(甲.id);
     await 项目(c, 乙.id);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     expect(r).toMatchObject({ ok: false });
     expect(await 客户在公海(c)).toBe(false);
     expect(await 客户负责人(c)).toBe(甲.id);
@@ -521,7 +521,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("第五节 4（保留）：名下有未结束的订单阶段项目，不能放公海", async () => {
     const c = await 客户(甲.id);
     await 项目(c, 甲.id, { phase: "订单" });
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     expect(r).toMatchObject({ ok: false });
     expect(await 客户在公海(c)).toBe(false);
   });
@@ -530,7 +530,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     const c = await 客户(甲.id);
     await 项目(c, 甲.id, { phase: "订单", name: "自己的大单" });
     await 项目(c, 乙.id, { phase: "订单", name: "同事的单子" });
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     if (r.ok) throw new Error("应被拦");
     expect(r.error).toContain("「自己的大单」");
     expect(r.error).toContain("另外有 1 个同事在推的项目");
@@ -538,7 +538,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     expect(r.error).not.toContain(乙.name);
     // 一位能放、一位被订单拦：提示条也带上名字
     const 能放的 = await 客户(甲.id);
-    const 部分 = await 以(甲, () => 放进公海([c, 能放的], "客户主动终止"));
+    const 部分 = await 以(甲, () => 放进公海([c, 能放的], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     expect(部分).toMatchObject({ ok: true, updated: 1, 有订单: 1 });
     if (部分.ok) expect(部分.订单项目).toBe("「自己的大单」；另外有 1 个同事在推的项目");
   });
@@ -551,7 +551,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
   const 放公海的客户 = async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     忘掉企业版范围();
     return { c, p, 动作前负责人: await 客户负责人(c), 动作前历史: await 历史条数(c) };
   };
@@ -617,7 +617,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
     const 前 = await 历史条数(c);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
     忘掉企业版范围();
     expect(await 以(甲, () => 撤销公海("放进", [{ id: c, 值: 甲.id }], undefined, undefined, 公海回执(r).公海项目))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(甲.id);

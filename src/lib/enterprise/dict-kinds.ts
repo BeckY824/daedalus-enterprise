@@ -261,3 +261,32 @@ export function 其他没写好(v: string | null | undefined): string | null {
   if (t.length > 其他补充上限) return `「其他」后面最多写 ${其他补充上限} 个字`;
   return null;
 }
+
+/**
+ * 回收原因选「客户主动终止」要写清说明（E-604 三，11-30 客户原话：必须写清客户怎么说的、什么时候说的，自由文本不少于 20 字；
+ * 不再要求有沟通记录——客户电话里说不做了，销售手上本来就可能没有记录）。存成「客户主动终止：xxx」（同「其他：xxx」）。
+ * 去掉所有空白（含中间的）后数字数，全空格 = 0 字。服务端（dict.ts 选的原因，只管 recycle）判，下拉（ConsequenceDialog 长说明项）只是提示
+ */
+export const 主动终止项 = "客户主动终止";
+export const 主动终止前缀 = "客户主动终止：";
+export const 主动终止字数下限 = 20;
+export const 主动终止字数上限 = 200;
+export const 主动终止提示 = `请写清客户怎么说的、什么时候说的（不少于 ${主动终止字数下限} 字）`;
+export const 主动终止字数 = (写: string): number => [...写.replace(/\s+/g, "")].length;
+
+/** 提交值是「客户主动终止」或「客户主动终止：xxx」：拆出说明；不是这一项返回 null */
+export function 拆主动终止(v: string | null | undefined): { 写: string } | null {
+  if (!v) return null;
+  if (v === 主动终止项) return { 写: "" };
+  if (v.startsWith(主动终止前缀)) return { 写: v.slice(主动终止前缀.length) };
+  return null;
+}
+
+/** 说明没写够 / 太长：给一句提示；没问题（含不是这一项）= null */
+export function 主动终止没写好(v: string | null | undefined): string | null {
+  const 拆 = 拆主动终止(v);
+  if (!拆) return null;
+  if (主动终止字数(拆.写) < 主动终止字数下限) return 主动终止提示;
+  if (拆.写.trim().length > 主动终止字数上限) return `说明最多写 ${主动终止字数上限} 个字`;
+  return null;
+}

@@ -33,6 +33,7 @@ import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
+import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
 import { 生效组织规则 } from "./org-rules-store";
@@ -1055,6 +1056,8 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 进公海关主题(tx, [p.id], me.id, 现在);
     await 项目们撤培育计划(tx, me, [p.id]);
     await 记转让(tx, p, me.id, p.ownerId, null, "pool-release", reason, 现在);
+    // E-604 三：导入的线索、负责人没记过有效沟通就手动放回 → 公海里带「导入后未沟通即放回」小标（建项目向导公海捞取不是放回，不标）
+    if (!选项?.分配放行) await 标导入未沟通放回(tx, [p.id], 现在);
     // 企业版项目退回只进线索公海，客户不动（M-公海-02；开关 单项目客户跟着进公海 关着，pool-link.ts）；p 是改之前查的，ownerId 还是原负责人
     if (await 单项目客户跟进公海(tx, p, me.id, 现在, reason)) 客户也进了 = p.customerId;
     await 进公海关待办(tx, p, p.ownerId, 现在);

@@ -104,7 +104,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("真从公海领的照常撤：回到公海、负责人清空，原负责人记录还在（M-公海-03、P-撤销-01）", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([c.id], "客户主动终止")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1 });
     当(小王);
     const r = await 领取([c.id]);
     if (!r.ok) throw new Error(r.error);
@@ -119,7 +119,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("老板撤自己的分配照常；另一位老板拿同样的数据撤不了", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(老板);
     const r = await 分配公海([c.id], 小王.id);
     if (!r.ok) throw new Error(r.error);
@@ -136,7 +136,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("只认 30 分钟内的那一下：31 分钟前领的撤不了，不还、不进公海、不写撤销记录", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(小王);
     const r = await 领取([c.id]);
     if (!r.ok) throw new Error(r.error);
@@ -150,7 +150,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("31 分钟前的分配老板也撤不了", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(老板);
     const r = await 分配公海([c.id], 小王.id);
     if (!r.ok) throw new Error(r.error);
@@ -161,7 +161,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("销管分给自己管理范围外的人（总管理）：撤不了，只说「接手的人不在你的管理范围内」那一条", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(组长);
     const r = await 分配公海([c.id], 老板.id);
     if (!r.ok) throw new Error(r.error);
@@ -178,7 +178,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("销管分给范围外的人、再过了时限：仍判不出的那几位用原来的总括说法", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(组长);
     const r = await 分配公海([c.id], 小王.id);
     if (!r.ok) throw new Error(r.error);
@@ -198,7 +198,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
   it("分给原负责人的照常撤：放回公海；31 分钟前的撤不了", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(老板);
     const r = await 分配公海([c.id], 小李.id);
     if (!r.ok) throw new Error(r.error);
@@ -220,7 +220,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("放进去之后被同事领走了：一位都没撤成，ok:false 说清原因，客户还归领走的人", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([c.id], "客户主动终止")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1 });
     当(小王);
     expect(await 领取([c.id])).toMatchObject({ ok: true, updated: 1 });
     当(小李);
@@ -235,7 +235,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("放进公海 → 撤销 → 再撤销：第二次说「这位刚才已经撤回了」，算撤成", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([c.id], "客户主动终止")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1 });
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toEqual({ ok: true, updated: 1, unchanged: 0, 没权限: 0 });
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toEqual({ ok: true, updated: 0, unchanged: 0, 没权限: 0, 已撤回: 1, 提示: "这位刚才已经撤回了" });
     expect(await 归谁(c.id)).toBe(小李.id);
@@ -245,7 +245,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("撤销放进公海：操作日志先记、再发通知（另一个标签页同时撤时按日志认已撤回，窗口缩小，小修 1126-g 第 2 条）", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     通知时.日志数.length = 0;
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     expect(通知时.日志数).toEqual([1]);
@@ -256,7 +256,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const b = await 客户(小李.id);
     const d = await 客户(小李.id);
     当(小李);
-    await 放进公海([a.id, b.id, d.id], "客户主动终止");
+    await 放进公海([a.id, b.id, d.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(await 撤销公海("放进", [{ id: a.id, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     expect(await 撤销公海("放进", [b, d].map((x) => ({ id: x.id, 值: "" })))).toMatchObject({ ok: true, updated: 2 });
     // a 那条撤销日志挪到 10 分钟前；a 撤回之后（5 分钟前）有一条领取记录 → a 算动过；
@@ -276,7 +276,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("判法局限：撤回之后负责人被不写换负责人记录的路换走，照样说刚才已经撤回了、不动负责人", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 小王.id } });
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toEqual({ ok: true, updated: 0, unchanged: 0, 没权限: 0, 已撤回: 1, 提示: "这位刚才已经撤回了" });
@@ -287,9 +287,9 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("撤回之后又放进公海、被同事领走了：再撤销照旧说被人领走", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(小王);
     expect(await 领取([c.id])).toMatchObject({ ok: true, updated: 1 });
     当(小李);
@@ -300,7 +300,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("撤销条的撤回不认别人的操作日志：同事撤回过同一位，不算我撤回的", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     await 撤销公海("放进", [{ id: c.id, 值: "" }]);
     当(小王);
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toEqual({ ok: false, error: "这位已经被人领走或分走了，这次没有撤销" });
@@ -310,7 +310,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const a = await 客户(小李.id);
     const b = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([a.id, b.id], "客户主动终止")).toMatchObject({ ok: true, updated: 2 });
+    expect(await 放进公海([a.id, b.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 2 });
     const 原 = [{ id: a.id, 值: "" }, { id: b.id, 值: "" }];
     expect(await 撤销公海("放进", 原)).toEqual({ ok: true, updated: 2, unchanged: 0, 没权限: 0 });
     expect(await 撤销公海("放进", 原)).toEqual({ ok: true, updated: 0, unchanged: 0, 没权限: 0, 已撤回: 2, 提示: "2 位刚才已经撤回了" });
@@ -321,7 +321,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const b = await 客户(小李.id);
     const d = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([a.id, b.id, d.id], "客户主动终止")).toMatchObject({ ok: true, updated: 3 });
+    expect(await 放进公海([a.id, b.id, d.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 3 });
     expect(await 撤销公海("放进", [{ id: a.id, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     当(小王);
     await 领取([b.id]);
@@ -339,7 +339,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
   it("过了撤销时限：还在公海里，ok:false 说过了时限", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止");
+    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     await prisma.customerPool.updateMany({ where: { customerId: c.id }, data: { at: new Date(Date.now() - 31 * 60_000) } });
     expect(await 撤销公海("放进", [{ id: c.id, 值: "" }])).toEqual({ ok: false, error: "这位过了撤销时限或不是你放进公海的，这次没有撤销" });
     expect(await 在公海(c.id)).toBe(true);
@@ -349,7 +349,7 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const a = await 客户(小李.id);
     const b = await 客户(小李.id);
     当(小李);
-    expect(await 放进公海([a.id, b.id], "客户主动终止")).toMatchObject({ ok: true, updated: 2 });
+    expect(await 放进公海([a.id, b.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 2 });
     当(小王);
     await 领取([b.id]);
     当(小李);
@@ -370,9 +370,9 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const 已在 = await 客户(小王.id);
     const 别人的 = await 客户(小王.id);
     当(小王);
-    await 放进公海([已在.id], "客户主动终止");
+    await 放进公海([已在.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     当(小李);
-    const r = await 放进公海([放的.id, 已在.id, 别人的.id], "客户主动终止");
+    const r = await 放进公海([放的.id, 已在.id, 别人的.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r).toMatchObject({ ok: true, updated: 1, unchanged: 1, 没权限: 1, 放了: [放的.id] });
     if (!r.ok) throw new Error("没放成");
     expect(await 撤销公海("放进", r.放了!.map((id) => ({ id, 值: "" })))).toEqual({ ok: true, updated: 1, unchanged: 0, 没权限: 0 });
@@ -385,8 +385,8 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     const 早放 = await 客户(小李.id);
     const 这次 = await 客户(小李.id);
     当(小李);
-    await 放进公海([早放.id], "客户主动终止");
-    const r = await 放进公海([早放.id, 这次.id], "客户主动终止");
+    await 放进公海([早放.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    const r = await 放进公海([早放.id, 这次.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r).toMatchObject({ ok: true, updated: 1, unchanged: 1, 放了: [这次.id] });
     if (!r.ok) throw new Error("没放成");
     expect(await 撤销公海("放进", r.放了!.map((id) => ({ id, 值: "" })))).toMatchObject({ ok: true, updated: 1 });

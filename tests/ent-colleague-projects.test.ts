@@ -143,13 +143,13 @@ describe("P-公海-06 手动放进公海：客户负责人自己的项目一起�
     const 名 = (await 项目of(在跑)).name;
     await prisma.task.create({ data: { title: `跟进「${名}」`, customerId: c, ownerId: 乙.id } });
     当(乙);
-    const r = await 放进公海([c], "客户主动终止");
+    const r = await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r).toMatchObject({ ok: true, updated: 1, 公海项目: [在跑] });
     expect(await 在客户公海(c)).toBe(true);
     const p = await 项目of(在跑);
     expect(p.pooledAt).not.toBeNull();
     expect(p.ownerId).toBe("");
-    expect(await raw.projectNodeLog.findFirstOrThrow({ where: { projectId: 在跑, kind: "pool-release" } })).toMatchObject({ userId: 乙.id, fromOwnerId: 乙.id, reason: "回收原因：客户主动终止" });
+    expect(await raw.projectNodeLog.findFirstOrThrow({ where: { projectId: 在跑, kind: "pool-release" } })).toMatchObject({ userId: 乙.id, fromOwnerId: 乙.id, reason: "回收原因：客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的" });
     expect(await raw.task.count({ where: { customerId: c, ownerId: 乙.id, done: false } })).toBe(0);
     expect(await 项目of(赢了)).toMatchObject({ ownerId: 乙.id, pooledAt: null });
     expect(await 项目of(同事赢了)).toMatchObject({ ownerId: 丙.id, pooledAt: null });
@@ -168,7 +168,7 @@ describe("P-公海-06 手动放进公海：客户负责人自己的项目一起�
     const 丙的 = await 项目(丙.id, c);
     await 项目(丙.id, c);
     当(乙);
-    const r = await 放进公海([c], "客户主动终止");
+    const r = await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r).toEqual({
       ok: false,
       error: `「${(await 客户of(c)).name}」名下有 2 个同事在推的项目，先转走或结束再放进公海`,
@@ -186,7 +186,7 @@ describe("P-公海-06 手动放进公海：客户负责人自己的项目一起�
     await 项目(丙.id, 挡);
     const 放 = await 客户(乙.id);
     当(乙);
-    expect(await 放进公海([挡, 放], "客户主动终止")).toMatchObject({ ok: true, updated: 1, 同事在推: 1, 同事项目: `「${(await 客户of(挡)).name}」有 1 个同事在推的项目` });
+    expect(await 放进公海([挡, 放], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1, 同事在推: 1, 同事项目: `「${(await 客户of(挡)).name}」有 1 个同事在推的项目` });
     expect(await 在客户公海(挡)).toBe(false);
     expect(await 在客户公海(放)).toBe(true);
   });
@@ -199,7 +199,7 @@ describe("P-公海-06 手动放进公海：客户负责人自己的项目一起�
     for (let i = 0; i < 5; i++) 丙的2.push(await 项目(丙.id, 丁客));
     await 项目(乙.id, 丁客); // 自己的不列
     当(乙);
-    const r = await 放进公海([甲客, 丁客], "客户主动终止");
+    const r = await 放进公海([甲客, 丁客], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     if (r.ok) throw new Error("应该被拦");
     expect(r.error).toBe(
       `2 位客户名下有同事负责、还没结束的项目：「${(await 客户of(甲客)).name}」有 1 个同事在推的项目；` +
@@ -217,7 +217,7 @@ describe("M-公海-02 例外二：项目放回公海带客户时，名下有同�
     const c = await 客户(乙.id);
     const 乙的 = await 项目(乙.id, c);
     await 项目(丙.id, c);
-    expect(await 放回公海(乙, 乙的, "客户主动终止")).toEqual({ ok: true });
+    expect(await 放回公海(乙, 乙的, "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toEqual({ ok: true });
     expect((await 项目of(乙的)).pooledAt).not.toBeNull();
     expect(await 在客户公海(c)).toBe(false);
   });

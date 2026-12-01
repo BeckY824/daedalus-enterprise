@@ -11,6 +11,7 @@ import { 历史待补候选条件, 历史待补通知, 导入待办业务线, �
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
+import { 离职理由们 } from "../enterprise/unified-pool";
 
 type 库 = Pick<Prisma.TransactionClient, "project" | "followUp">;
 
@@ -393,4 +394,73 @@ export function 导入标记回填二一次(): Promise<number> {
     return 0;
   });
   return g2.__entImportMarkFill2;
+}
+
+/* ───── 导入后未沟通即放回公海小标（客户 E-604 三）───── */
+
+/** 小标回填的总开关：环境变量 CRM_POOL_TAG_BACKFILL=1 才让 导入未沟通放回标回填 写库，默认不写（同 CRM_IMPORT_BACKFILL）；写正式库前要先向客户报数和名单 */
+export const 小标回填开关环境变量 = "CRM_POOL_TAG_BACKFILL";
+
+/**
+ * 这批放回公海的项目里，哪些该带「导入后未沟通即放回」小标：导入的（importedAt 有值）线索阶段项目，
+ * 且放回的人（pool-release 留痕上的原负责人）在这位客户名下一条有效沟通都没记过（记录人 = 他本人、过 是有效沟通，同 历史待补集合 的口径，任何时候、挂哪条项目都算）。
+ * 原负责人从留痕取：放回时负责人已清空。只读，不写库
+ */
+async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "projectNodeLog" | "followUp">, 项目们: readonly { id: string; customerId: string; pooledAt: Date }[]): Promise<string[]> {
+  const 出: string[] = [];
+  const 词 = await 读占位词();
+  for (const 组 of 分块(项目们)) {
+    const 留痕 = await 看全部(() => db.projectNodeLog.findMany({
+      where: { projectId: { in: 组.map((p) => p.id) }, kind: "pool-release" },
+      select: { projectId: true, fromOwnerId: true, userId: true, at: true, reason: true }, orderBy: { at: "desc" },
+    }));
+    const 放的 = new Map<string, { fromOwnerId: string | null; userId: string; reason: string | null }>();
+    for (const l of 留痕) if (!放的.has(l.projectId)) 放的.set(l.projectId, l);
+    // 手动放回才算：系统（超时回收）、离职交接放进来的不标
+    const 手动 = 组.filter((p) => { const l = 放的.get(p.id); return !!l?.fromOwnerId && l.userId !== "system" && !(离职理由们.includes(l.reason ?? "")); });
+    if (!手动.length) continue;
+    const 跟过 = new Set<string>();
+    const 沟通们 = await 看全部(() => db.followUp.findMany({
+      where: {
+        customerId: { in: [...new Set(手动.map((p) => p.customerId))] }, ownerId: { in: [...new Set(手动.map((p) => 放的.get(p.id)!.fromOwnerId!))] },
+        deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
+      },
+      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+    }));
+    for (const f of 沟通们) if (是有效沟通(f, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
+    for (const p of 手动) if (!跟过.has(`${p.customerId}|${放的.get(p.id)!.fromOwnerId}`)) 出.push(p.id);
+  }
+  return 出;
+}
+
+/**
+ * 放回公海那一刻、同一笔事务里调（项目放回、客户放回带着项目进公海；在 记转让 pool-release 之后）：满足条件的写 poolTagAt = 放回时刻（= pooledAt）。返回标了哪些。
+ * 只企业版；不是导入的、不是线索阶段、放回的人记过有效沟通的不标
+ */
+export async function 标导入未沟通放回(tx: Prisma.TransactionClient, 项目ids: readonly string[], 放回时刻: Date): Promise<string[]> {
+  if (!企业版() || !项目ids.length) return [];
+  const 候选: { id: string; customerId: string; pooledAt: Date }[] = [];
+  for (const 组 of 分块(项目ids)) {
+    候选.push(...(await 看全部(() => tx.project.findMany({ where: { id: { in: 组 }, importedAt: { not: null }, phase: "线索" }, select: { id: true, customerId: true } }))).map((p) => ({ ...p, pooledAt: 放回时刻 })));
+  }
+  const 标 = await 该带小标的(tx, 候选);
+  for (const 组 of 分块(标)) await 看全部(() => tx.project.updateMany({ where: { id: { in: 组 } }, data: { poolTagAt: 放回时刻 } }));
+  return 标;
+}
+
+/**
+ * 历史已放回的补标（默认不跑）：现在在项目公海里（pooledAt 有值）、导入的线索阶段项目，最近一条 pool-release 是手动放回、原负责人没记过有效沟通的，
+ * 写 poolTagAt = pooledAt。dryRun 只数、给名单；非 dryRun 要 CRM_POOL_TAG_BACKFILL=1 才写（没开返回 { 开关: false } 不写）。可重跑：已标的（poolTagAt = pooledAt）不重复写
+ */
+export async function 导入未沟通放回标回填(opts: { dryRun?: boolean } = {}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<{ 开关: boolean; 候选: number; 该标: number; 已标: number; 名单: string[] }> {
+  const 全 = await 看全部(() => db.project.findMany({ where: { importedAt: { not: null }, phase: "线索", pooledAt: { not: null }, deletedAt: null }, select: { id: true, customerId: true, pooledAt: true, poolTagAt: true } }));
+  const 已标 = new Set(全.filter((p) => p.poolTagAt && p.pooledAt && p.poolTagAt.getTime() === p.pooledAt.getTime()).map((p) => p.id));
+  const 该 = await 该带小标的(db as Prisma.TransactionClient, 全.map((p) => ({ id: p.id, customerId: p.customerId, pooledAt: p.pooledAt! })));
+  const 名单 = 该.filter((id) => !已标.has(id));
+  const 开关 = process.env[小标回填开关环境变量] === "1";
+  if (!opts.dryRun && 开关 && 名单.length) {
+    const 时刻 = new Map(全.map((p) => [p.id, p.pooledAt!]));
+    for (const id of 名单) await 看全部(() => db.project.updateMany({ where: { id }, data: { poolTagAt: 时刻.get(id)! } }));
+  }
+  return { 开关, 候选: 全.length, 该标: 该.length, 已标: 已标.size, 名单 };
 }

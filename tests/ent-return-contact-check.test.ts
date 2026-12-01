@@ -71,7 +71,7 @@ afterEach(() => {
 describe("客户放回公海", () => {
   it("没有联系人：拦，说联系方式是空的", async () => {
     const id = await 客户("");
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toBe(联系方式空话);
     expect(await 在客户公海(id)).toBe(false);
@@ -79,7 +79,7 @@ describe("客户放回公海", () => {
 
   it("主要联系人电话填了但不对：拦，说哪位联系人哪个号不对", async () => {
     const id = await 客户("12");
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/^联系人「主联系人」的[^「]*「12」.*改好再退回公海$/);
     expect(await 在客户公海(id)).toBe(false);
@@ -87,7 +87,7 @@ describe("客户放回公海", () => {
 
   it("主要联系人电话对：放行", async () => {
     const id = await 客户("13900001234");
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(true);
     expect(await 在客户公海(id)).toBe(true);
   });
@@ -95,13 +95,13 @@ describe("客户放回公海", () => {
   it("Customer.phone 有旧值也不查：号不对但联系人的号对，照放（客户没有电话）", async () => {
     const id = (await prisma.customer.create({ data: { name: `客户${++序}`, phone: "12", salesOwnerId: 乙.id } })).id;
     await 联系人(id, { phone: "13900001234" });
-    expect((await 放进公海([id], "客户主动终止")).ok).toBe(true);
+    expect((await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).ok).toBe(true);
     expect(await 在客户公海(id)).toBe(true);
   });
 
   it("Customer.phone 有旧值、没有联系人：照样算空，拦", async () => {
     const id = (await prisma.customer.create({ data: { name: `客户${++序}`, phone: "13900001234", salesOwnerId: 乙.id } })).id;
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(!r.ok && r.error).toBe(联系方式空话);
     expect(await 在客户公海(id)).toBe(false);
   });
@@ -109,14 +109,14 @@ describe("客户放回公海", () => {
   it("没写主要联系人、普通联系人有对的号：放行（联系人的号都算联系方式）", async () => {
     const id = await 客户("");
     await 联系人(id, { phone: "13900001234" });
-    expect((await 放进公海([id], "客户主动终止")).ok).toBe(true);
+    expect((await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).ok).toBe(true);
     expect(await 在客户公海(id)).toBe(true);
   });
 
   it("主要联系人电话对、但另一位联系人的邮箱不对：拦（要全部正确）", async () => {
     const id = await 客户("13900001234");
     await 联系人(id, { name: "王五", email: "不是邮箱" });
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/联系人「王五」的.*改好再退回公海/);
     expect(await 在客户公海(id)).toBe(false);
@@ -126,7 +126,7 @@ describe("客户放回公海", () => {
     const id = await 客户("13900001234");
     const 删 = await 联系人(id, { email: "不是邮箱" });
     await raw.contact.update({ where: { id: 删 }, data: { deletedAt: new Date() } });
-    expect((await 放进公海([id], "客户主动终止")).ok).toBe(true);
+    expect((await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).ok).toBe(true);
   });
 
   it("跟着进项目公海的项目挂了别家联系人、号不对：拦", async () => {
@@ -135,7 +135,7 @@ describe("客户放回公海", () => {
     const 外 = await 联系人(别家, { name: "外援", phone: "abc" });
     const p = await 项目(id);
     await prisma.projectContact.create({ data: { projectId: p, contactId: 外 } });
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/联系人「外援」/);
   });
@@ -144,7 +144,7 @@ describe("客户放回公海", () => {
     const 好 = await 客户("13900001234");
     const 空 = await 客户("");
     const 错 = await 客户("1");
-    const r = await 放进公海([好, 空, 错], "客户主动终止");
+    const r = await 放进公海([好, 空, 错], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(true);
     expect(r.ok && r.联系方式不全).toBe(2);
     expect(await 在客户公海(好)).toBe(true);
@@ -155,7 +155,7 @@ describe("客户放回公海", () => {
   it("批量全都退不了：报第一位的错，前面带客户名", async () => {
     const 空 = await 客户("");
     const 错 = await 客户("1");
-    const r = await 放进公海([空, 错], "客户主动终止");
+    const r = await 放进公海([空, 错], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/^「客户\d+」/);
   });
@@ -163,7 +163,7 @@ describe("客户放回公海", () => {
   it("所有角色都一样：系统管理员放别人的客户也拦", async () => {
     当(老板);
     const id = await 客户("");
-    const r = await 放进公海([id], "客户主动终止");
+    const r = await 放进公海([id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toBe(联系方式空话);
   });

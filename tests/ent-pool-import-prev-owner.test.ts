@@ -131,7 +131,7 @@ describe("导入的公海客户：补记原负责人前后", () => {
     const c = await 导入的公海客户();
     await 补记(c, 甲.id);
     expect((await 以(乙, () => 领取([c]))).ok).toBe(true);
-    expect((await 以(乙, () => 放进公海([c], "客户主动终止"))).ok).toBe(true);
+    expect((await 以(乙, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).ok).toBe(true);
     忘掉企业版范围();
 
     expect([...(await 公海客户原负责人是(prisma, [甲.id, 乙.id], [c])).entries()]).toEqual([[c, 乙.id]]);
@@ -166,7 +166,7 @@ describe("原负责人名下导入客户超过回避名单上限（宽条件那�
     for (const c of 们) await 补记(c, 甲.id);
     // 甲名下没补记的一位：乙放进公海的，甲不该被挡
     const 乙的 = (await prisma.customer.create({ data: { name: "乙的客户", phone: "", salesOwnerId: 乙.id, bizLine: "内贸", contacts: { create: { name: "乙的联系人", phone: "13600000001", isPrimary: true } } } })).id;
-    expect((await 以(乙, () => 放进公海([乙的], "客户主动终止"))).ok).toBe(true);
+    expect((await 以(乙, () => 放进公海([乙的], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).ok).toBe(true);
     忘掉企业版范围();
 
     const 甲看 = await 公海页里(甲);
