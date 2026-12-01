@@ -110,7 +110,7 @@ export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: Audit
                     <div className="audit-detail">
                       {是补画像(r) && <AuditProfileUndo id={r.id} 报状态={报状态} />}
                       <div className="audit-detail-sum">{r.summary}</div>
-                      {AI明细行们(r, 撤态[r.id]) ? <pre style={{ margin: 0, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-all", color: "var(--ink-soft)" }}>{AI明细行们(r, 撤态[r.id])!.join("\n")}</pre> : 明细文字(r.detail)}
+                      {AI明细行们(r, 撤态[r.id]) ? <div>{AI明细行们(r, 撤态[r.id])!.join("\n")}</div> : 明细文字(r.detail)}
                     </div>
                   ),
                 }}
