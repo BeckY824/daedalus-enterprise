@@ -24,11 +24,11 @@ export default function RequiredBlockTab({ rows }: { rows: 拦截记录行[] }) 
         locale={{ emptyText: "还没有人被拦下过" }}
         columns={[
           {
-            title: "时间", dataIndex: "at", width: 100,
+            // 一行 YYYY-MM-DD HH:mm，悬停到秒；宽度同操作记录（AuditTab）152，.audit-at 是单行 nowrap
+            title: "时间", dataIndex: "at", width: 152,
             render: (v: string) => (
-              <span className="audit-at">
-                {dayjs(v).format("YYYY-MM-DD")}
-                <span className="muted">{dayjs(v).format("HH:mm:ss")}</span>
+              <span className="audit-at" title={dayjs(v).format("YYYY-MM-DD HH:mm:ss")}>
+                {dayjs(v).format("YYYY-MM-DD HH:mm")}
               </span>
             ),
           },
