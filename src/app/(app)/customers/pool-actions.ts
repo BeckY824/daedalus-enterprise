@@ -52,6 +52,7 @@ import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
+import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
@@ -958,7 +959,8 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, 新建 || !目标);
   const way = await 分配方式叫法(1);
   // 计不计本月已分：只领旧项目那条路挂的是线索公海里带出来的那条 = 不计（同 assign-actions 这条算数 = counted && !p.pooledAt），也就不卡满额
-  const 查满 = 候.查满 && (新建 || !目标);
+  const 恢复过 = await 恢复过要计数(prisma, cid);
+  const 查满 = 候.查满 && (新建 || !目标 || 恢复过);
   const 跳过 = new Set(候.底.不参与);
   let 底 = 候.底;
   let 重挑 = 0;
@@ -989,9 +991,11 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           // 判无效补发（invalid-makeup.ts，用户 11-20）：他有方向对得上的待补 = 补发，不算本月已分、不查满额
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
           if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
-          const 挂 = 新建
+          const 挂0 = 新建
             ? { id: await 新建这条(tx, { cid, 客户名: 全称或显名(挑), 谁, me: me.id, 渠道, 对接人: 对接人!, 线: 候.向.线, way, org }), 公海: false }
             : await 领旧的这条(tx, { cid, 谁, 目标, 出, way });
+          // 无效客户恢复后领的：恢复也是分配，旧项目那条路也计本月已分（E-666 七；公海行出手时已删，按领取前读到的结论）
+          const 挂 = 挂0.公海 && 恢复过 ? { ...挂0, 公海: false } : 挂0;
           项目id = 挂.id;
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
