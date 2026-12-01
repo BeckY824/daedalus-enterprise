@@ -1037,13 +1037,15 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       const 表 = await 号码种类表();
       return 号.行们.map((x) => `${种类叫法(表, x.kind)} ${x.value}`).join("；") || "（空）";
     })() : undefined;
-    // E-628 四-3：编辑记改前 / 改后（号码、类型、职位都在里面），号码变了的另在客户上记一行资料修改，历史变更页看得到
+    // E-628 四-3：编辑记改前 / 改后（号码、类型、职位都在里面），号码变了的另在客户上记一行资料修改，历史变更页看得到。
+    // 改后从库里重读（号码几行写进去之后的样子），不按表单拼：表单没带号码几行时按老三格拼会把子表里的号记成假改动
     const 改前后 = input.id && 原 ? await (async () => {
-      const 原名 = 原.name, 原职位 = 原.position;
+      const 现 = await prisma.contact.findUnique({ where: { id: 落库id }, select: { name: true, position: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true } } } });
+      if (!现) return null;
       const 前文 = await 联系方式文(原);
-      const 后文 = await 联系方式文(号 ? { phone: data.phone, email: data.email, wechat: data.wechat, contactMethods: 号.行们 } : { phone: data.phone, email: data.email, wechat: data.wechat });
-      await 记联系号码改动({ user: me, customerId: 主客户, 姓名: data.name ?? "", 前: 前文, 后: 后文 });
-      return 前后明细({ 姓名: 原名, 职位: 原职位, 联系方式: 前文 }, { 姓名: data.name, 职位: data.position, 联系方式: 后文 });
+      const 后文 = await 联系方式文(现);
+      await 记联系号码改动({ user: me, customerId: 主客户, 姓名: 现.name ?? "", 前: 前文, 后: 后文 });
+      return 前后明细({ 姓名: 原.name, 职位: 原.position, 联系方式: 前文 }, { 姓名: 现.name, 职位: 现.position, 联系方式: 后文 });
     })() : null;
     await recordAudit({
       user: me, action: input.id ? "update" : "create", entity: "Contact", entityId: 落库id,
@@ -1134,7 +1136,7 @@ export async function detachContact(id: string) {
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: id,
       summary: `把联系人「${c.name}」从${全称或显名(c.customer)}移出（联系人页里还留着）`,
-      detail: { 姓名: c.name },
+      detail: { 姓名: c.name, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
     return { ok: true as const, 原来是关键: c.isPrimary };
@@ -1206,7 +1208,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
       user: me, action: "update", entity: "Contact", entityId: u.id,
       summary: `修改未归属的联系人「${data.name}」`,
       detail: {
-        ...前后明细({ 姓名: u.name, 职位: u.position, 联系方式: await 联系方式文(u) }, { 姓名: data.name, 职位: data.position, 联系方式: await 联系方式文(data) }),
+        ...(前后明细({ 姓名: u.name, 职位: u.position, 联系方式: await 联系方式文(u) }, { 姓名: data.name, 职位: data.position, 联系方式: await 联系方式文(data) }) ?? {}),
         姓名: data.name, 职位: data.position, 电话: data.phone, 微信: data.wechat,
       },
     });
@@ -1254,7 +1256,7 @@ export async function deleteContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除${await 客户名(c.customerId)}的联系人「${c.name}」`,
-      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone },
+      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
     const 快照: 删掉的联系人 = {

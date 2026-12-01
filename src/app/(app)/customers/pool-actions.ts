@@ -240,13 +240,20 @@ export async function 放进公海(ids: string[], 原因?: unknown): Promise<公
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 能放, 选.值, 公海项目);
   // E-628 四 / E-615 一：管理员（上级、总管理、系统管理员）代放回留痕、2 分钟内放回打标记；只标不拦。客户和跟着进公海的项目各记一行
-  const 留 = await 记放回留痕(me, [
-    ...能放.map((c) => ({ 类: "Customer" as const, id: c.id, 客户id: c.id, 原负责人: c.salesOwnerId || null })),
-    ...(await 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 公海项目 }, kind: "pool-release", userId: me.id, at: { gte: new Date(Date.now() - 60_000) } }, select: { projectId: true, fromOwnerId: true, project: { select: { customerId: true } } } }))).map((l) => ({ 类: "Project" as const, id: l.projectId, 客户id: l.project.customerId, 原负责人: l.fromOwnerId })),
-  ], 选.值 ?? null).catch(() => ({ 代放回: [] as string[] }));
+  // 查项目日志那句也在 catch 里：出错不影响已提交的放回、界面不报错
+  const 留 = await (async () => {
+    const 项目们 = 公海项目.length
+      ? await 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 公海项目 }, kind: "pool-release", userId: me.id, at: { gte: new Date(Date.now() - 60_000) } }, select: { projectId: true, fromOwnerId: true, project: { select: { customerId: true } } } }))
+      : [];
+    return 记放回留痕(me, [
+      ...能放.map((c) => ({ 类: "Customer" as const, id: c.id, 客户id: c.id, 原负责人: c.salesOwnerId || null })),
+      ...项目们.map((l) => ({ 类: "Project" as const, id: l.projectId, 客户id: l.project.customerId, 原负责人: l.fromOwnerId })),
+    ], 选.值 ?? null);
+  })().catch(() => ({ 代放回: [] as string[], 代放回客户: 0, 代放回项目: 0 }));
+  const 代说 = [留.代放回客户 ? `${b.customer} ${留.代放回客户} 条` : "", 留.代放回项目 ? `项目 ${留.代放回项目} 条` : ""].filter(Boolean).join("、");
   await recordAudit({
     user: me, action: "pool", entity: "Customer", entityId: 能放.length === 1 ? 能放[0].id : null,
-    summary: `把 ${能放.length} 名${b.customer}放进公海${留.代放回.length ? `（其中 ${留.代放回.length} 条是代放回，原负责人不是操作人）` : ""}`,
+    summary: `把 ${能放.length} 名${b.customer}放进公海${代说 ? `（其中 ${代说} 是代放回，原负责人不是操作人）` : ""}`,
     detail: { ids: 能放.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}), ...(留.代放回.length ? { 代放回: 留.代放回 } : {}) },
   });
   刷新(ids);

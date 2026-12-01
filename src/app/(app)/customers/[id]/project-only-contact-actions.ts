@@ -151,14 +151,15 @@ export async function 改仅项目联系人Action(contactId: unknown, input: unk
       return true;
     }));
     if (!写了) return { ok: false, error: 版本冲突 };
-    // E-628 四-3：记改前 / 改后；号码变了的另在客户上记一行资料修改
+    // E-628 四-3：记改前 / 改后；号码变了的另在客户上记一行资料修改。改后从库里重读，不按表单拼（同 saveContact）
+    const 现 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, position: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true } } } }));
     const 前文 = await 联系方式文(原);
-    const 后文 = await 联系方式文(号 ? { phone: data.phone, email: data.email, wechat: data.wechat, contactMethods: 号.行们 } : { phone: data.phone, email: data.email, wechat: data.wechat });
+    const 后文 = await 联系方式文(现 ?? { phone: data.phone, email: data.email, wechat: data.wechat });
     await 记联系号码改动({ user: me, customerId: 原.customerId, 姓名: data.name ?? "", 前: 前文, 后: 后文 });
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: contactId,
       summary: `修改自己新增的联系人「${data.name}」`,
-      detail: { ...前后明细({ 姓名: 原.name, 职位: 原.position, 联系方式: 前文 }, { 姓名: data.name, 职位: data.position, 联系方式: 后文 }), 姓名: data.name, 职位: data.position },
+      detail: { ...(前后明细({ 姓名: 原.name, 职位: 原.position, 联系方式: 前文 }, { 姓名: 现?.name ?? data.name, 职位: 现?.position ?? data.position, 联系方式: 后文 }) ?? {}), 姓名: data.name, 职位: data.position },
     });
     revalidatePath(`/customers/${原.customerId}`);
     return { ok: true, id: contactId };

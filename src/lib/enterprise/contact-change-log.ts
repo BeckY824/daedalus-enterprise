@@ -24,11 +24,12 @@ export async function 联系方式文(源: 联系方式源): Promise<string> {
 
 export type 联系人快照 = { 姓名: string | null | undefined; 职位?: string | null; 联系方式: string };
 
-/** Contact 那条日志 detail 里的「改前」「改后」 */
-export function 前后明细(前: 联系人快照, 后: 联系人快照) {
-  const 取 = (s: 联系人快照) => ({ 姓名: s.姓名 ?? "", 职位: s.职位 ?? "", 联系方式: s.联系方式 });
-  return { 改前: 取(前), 改后: 取(后) };
+/** Contact 那条日志 detail 里的「改前」「改后」；改前改后一样（没改点了保存）回 null：不写「改前」，放回留痕也就不算改过联系人 */
+export function 前后明细(前: 联系人快照, 后: 联系人快照): { 改前: ReturnType<typeof 取快照>; 改后: ReturnType<typeof 取快照> } | null {
+  const a = 取快照(前), b = 取快照(后);
+  return a.姓名 === b.姓名 && a.职位 === b.职位 && a.联系方式 === b.联系方式 ? null : { 改前: a, 改后: b };
 }
+const 取快照 = (s: 联系人快照) => ({ 姓名: s.姓名 ?? "", 职位: s.职位 ?? "", 联系方式: s.联系方式 });
 
 /** 号码变了：在客户上记一行资料修改，历史变更页「资料修改」里显示「联系人「X」联系号码：旧 → 新」。没变不记 */
 export async function 记联系号码改动(a: { user: Actor; customerId: string; 姓名: string; 前: string; 后: string }) {

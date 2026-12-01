@@ -678,7 +678,9 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
     const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
     const r = await 放回公海(me, projectId, 原因);
     if (r.ok && 原负责人) {
-      await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null).catch(() => null);
+      // 原因像客户那条一样过字典（选的原因 / 选「其他」的前缀），不拿用户传来的原文
+      const 选 = await 选的原因("recycle", 原因).catch(() => null);
+      await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 选?.ok ? 选.值 : null).catch(() => null);
     }
     if (r.ok) {
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
