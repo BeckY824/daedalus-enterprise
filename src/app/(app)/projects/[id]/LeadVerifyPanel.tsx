@@ -16,8 +16,8 @@ import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";
-import InvalidProofUpload, { type 已传凭证 } from "@/components/InvalidProofUpload";
-import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
+import { 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 
 
 // 11-01：显示客户定的六个叫法（v.叫法），颜色和项目卡那一行一样
@@ -99,7 +99,9 @@ export default function LeadVerifyPanel({
    * 判定框开着写在判定框里（框不关），没开写在按钮下面。成了验证结果、时间线自己会变，回执照常写在详情底部
    */
   const [错, set错] = useState<string | null>(null);
-  const 跑这: 跑法 = (f, 成了) => 跑(f, 成了, { 报错: set错 });
+  // 服务端说凭证已失效：清掉本地凭证状态，要重新上传
+  const 报凭证错 = (话: string | null) => { if (话 === 凭证无效话) { 丢弃凭证(凭证); set凭证(null); } set错(话); };
+  const 跑这: 跑法 = (f, 成了) => 跑(f, 成了, { 报错: 报凭证错 });
   /*
     D04（设计语言 E2）：「放回公海」照 P-界面-40 走后果框（原来是 antd 气泡确认「退回线索公海？」，漏网的一处）——
     标题写「把「项目名」退回线索公海」，后果分条（只退它 / 领不回 / 记作主动退回），确认键写「退回公海」；没退成原因写在框里、框不关。
@@ -175,7 +177,7 @@ export default function LeadVerifyPanel({
               </div>
             )}
             {有字典 ? (
-              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={set无效原因} options={无效原因选项} />
+              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
@@ -357,7 +359,7 @@ export default function LeadVerifyPanel({
         title={弹框?.title}
         okText="确定"
         okButtonProps={{ disabled: !弹框?.ok, loading: 忙, danger: !!弹框?.danger || 框 === "无效" }}
-        onCancel={() => { 稿.丢掉(); set框(null); set错(null); }}
+        onCancel={() => { 稿.丢掉(); 丢弃凭证(凭证); set凭证(null); set框(null); set错(null); }}
         onOk={async () => {
           if (!弹框?.ok) return;
           if (await 弹框.做()) {

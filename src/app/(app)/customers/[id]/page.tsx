@@ -133,6 +133,7 @@ export default async function CustomerDetailPage({
   customer.plans = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
 
   const 企 = 企业版();
+  const 凭证们 = 企 ? (await 列无效凭证({ customerId: customer.id })).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) : [];
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*
@@ -423,7 +424,8 @@ export default async function CustomerDetailPage({
         signedAmount: customer.contracts.reduce((a, c) => a + 签约金额(c), 0),
         signedTotals: 签约合计(customer.contracts),
         // 标了无效（公海回收站，P-公海-09）：详情页和公海列表一样摆「无效」标、领取灰着（M-权限-03 无效客户不能领）
-        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: (await 列无效凭证({ customerId: customer.id })).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}) } : null,
+        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}) } : null,
+        ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
         extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
         updatedAt: customer.updatedAt.toISOString(),

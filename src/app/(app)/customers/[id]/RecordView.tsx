@@ -1501,6 +1501,8 @@ export default function RecordView({
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
+        {/* 凭证不只在公海无效的客户上：项目里判无效挂的凭证（客户不在公海）也在这里摆 */}
+        {!customer.pool?.无效 && <InvalidProofList 凭证们={customer.无效凭证 ?? []} />}
         {customer.pool?.无效 && !恢复无效 && !管理员只读 && 能领 && <span id="rec-pool-why" className="rec-tags-n" title={无效客户不能领短话}>{无效客户不能领短话}</span>}
         {/* 一个数都没有就不出现：「预计签约 —」占着一行却什么也没说 */}
         {/* 企业版不摆（10-28 去遗留 A4）：成交看项目，不看签约 */}

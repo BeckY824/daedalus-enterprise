@@ -90,7 +90,11 @@ export async function DELETE(_req: Request, ctx: 参数) {
   if (是附件编号(id) && !(await prisma.attachment.findFirst({ where: { id }, select: { id: true } }))) return NextResponse.json({ ok: true });
   const r = await 取(id, "删");
   if ("错" in r) return NextResponse.json({ error: r.错 }, { status: r.状态 });
-  await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
+  // 凭证附件：先条件删凭证行（只删没挂上的），删到恰好一行才删文件；这一刻被别处挂上了（0 行）就不删文件
+  if (await prisma.entInvalidProof.findUnique({ where: { attachmentId: r.a.id }, select: { id: true } })) {
+    const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
+    if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
+  }
   await 删附件(prisma, r.a.id);
   await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）`, detail: { 名字: r.a.name, 大小: r.a.size } });
   return NextResponse.json({ ok: true });

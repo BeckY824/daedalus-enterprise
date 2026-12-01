@@ -23,7 +23,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
-import InvalidProofUpload, { type 已传凭证 } from "@/components/InvalidProofUpload";
+import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
+import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 
 export type 后果条 = {
   /** 打头的小标签，两三个字：领不回 / 一起退 / 之后 / 全部删掉 / 不动 */
@@ -114,12 +115,19 @@ export default function ConsequenceDialog({
     set错("");
     const 因 = await 跑出原因(() => 要凭证 && 传的 ? 做(原因值 ?? undefined, 传的.id) : 做(原因值 ?? undefined));
     set忙(false);
-    if (因) set错(因);
-    else onClose(true);
+    if (因) {
+      set错(因);
+      // 服务端说凭证已失效（被占用 / 被清掉）：清掉本地凭证状态，要重新上传才能再提交
+      if (因 === 凭证无效话) { 丢弃凭证(传的); set传的(null); }
+    } else onClose(true);
   }
 
   const 取消 = () => {
-    if (!忙) onClose(false);
+    if (忙) return;
+    // 关框不提交：传了没用的凭证丢掉
+    丢弃凭证(传的);
+    set传的(null);
+    onClose(false);
   };
 
   return (
@@ -174,6 +182,8 @@ export default function ConsequenceDialog({
                 className="csq-chip"
                 disabled={忙}
                 onClick={() => {
+                  // 换了别的原因：传好的凭证用不上，丢掉
+                  if (传的 && o !== 凭证?.当原因是) { 丢弃凭证(传的); set传的(null); }
                   set选(o);
                   set错("");
                   if (o === 其他项) requestAnimationFrame(() => 写框.current?.focus());

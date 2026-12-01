@@ -29,7 +29,7 @@ import { 补潜客培育 } from "@/lib/project/nurture";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
-import { 核无效原因附件, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
+import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
@@ -517,6 +517,13 @@ async function 合无效原因(附: { 备注?: string | null; 无效原因?: str
   return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 选.值 === 需附件的无效原因 ? 选.值 : null };
 }
 
+/** 审计 detail 里写挂上的凭证附件编号（没用凭证的不写这一项） */
+async function 凭证detail(原因: string | null | undefined, 凭证: unknown): Promise<{ 凭证附件?: string[] }> {
+  if (!原因) return {};
+  const 们 = await 凭证附件编号([凭证]);
+  return 们.length ? { 凭证附件: 们 } : {};
+}
+
 /** 附件门槛的钩子：交给 改节点 的 同事务，在权限、待分配、被并拦都过了之后、同一个事务里核（E-637 审查：没权限的人不该先被说缺附件） */
 function 附件钩子(projectId: string, 原因: string | null | undefined, 用户: string, 凭证: unknown) {
   if (!原因) return undefined;
@@ -549,7 +556,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}`,
-        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null },
+        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证)) },
       });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
@@ -675,7 +682,7 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `终止进程：项目「${p?.name ?? ""}」在 ${到.phase}·${到.node} 终止（${到.result}${类别 ? `：${类别}` : ""}）`,
-        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 带?.备注?.trim() || null, 终止进程: true },
+        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 带?.备注?.trim() || null, 终止进程: true, ...(await 凭证detail(因.核附件原因, 附?.凭证)) },
       });
       刷新项目(projectId, p?.customerId);
     }
@@ -915,7 +922,7 @@ export async function 判MQLAction(projectId: string, 合格: boolean, 下一步
 }
 
 /** 线索验证（P12）五个入口共用：登录、项目模式、企业版，成了记审计（谁判了什么）、刷新列表和详情 */
-async function 验证一步(projectId: string, 说法: (项目: string) => string, 做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<{ ok: true; 自动推到?: string[] } | { ok: false; error: string }>) {
+async function 验证一步(projectId: string, 说法: (项目: string) => string, 做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<{ ok: true; 自动推到?: string[] } | { ok: false; error: string }>, 凭证?: unknown) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -923,7 +930,8 @@ async function 验证一步(projectId: string, 说法: (项目: string) => strin
     const r = await 做(me);
     if (r.ok) {
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } }));
-      await recordAudit({ user: me, action: "update", entity: "EntLeadVerify", entityId: projectId, summary: 说法(p?.name ?? "") });
+      const 附 = await 凭证附件编号([凭证]);
+      await recordAudit({ user: me, action: "update", entity: "EntLeadVerify", entityId: projectId, summary: 说法(p?.name ?? ""), ...(附.length ? { detail: { 凭证附件: 附 } } : {}) });
       await 验证待办通知(me, projectId);
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
@@ -941,7 +949,7 @@ export async function 线索初判Action(
   附: { invalidReason?: string | null; 凭证?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
 ) {
   return 验证一步(projectId, (名) => `项目「${名}」线索初判：${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
-    (me) => 销售初判(me, projectId, 判, 附 ?? {}));
+    (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" ? 附?.凭证 : undefined);
 }
 
 /** 2. 市场复核：判有效（回销售终验）/ 判无效（线索流失） */

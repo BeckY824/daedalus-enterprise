@@ -94,7 +94,7 @@ export const 不同步表 = [
   "EntDupeHit",
   // 企业版扫库检测的查询记录与触发名单（2026-11-27，迁移 178）：同上
   "EntScanQuery", "EntScanTrigger",
-  // 企业版客户终止凭证（2026-12-01，迁移 198）：同上
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：同上
   "EntInvalidProof",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
@@ -197,7 +197,7 @@ export const 指向人的列: [string, string][] = [
   ["EntScanQuery", "userId"],
   ["EntScanTrigger", "userId"],
   ["EntScanTrigger", "notifiedTo"],
-  // 企业版客户终止凭证（2026-12-01，迁移 198）：上传人，不建外键
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
   ["EntInvalidProof", "createdBy"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],

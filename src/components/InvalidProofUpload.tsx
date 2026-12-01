@@ -8,6 +8,12 @@ import { 凭证提示话 } from "@/lib/enterprise/invalid-attach-texts";
 
 export type 已传凭证 = { id: string; attachmentId: string; name: string };
 
+/** 没提交就丢掉的凭证（关弹框、换了原因）：服务端只删没挂上的，已挂上的删不掉也无妨；不等结果、不报错 */
+export function 丢弃凭证(v: 已传凭证 | null | undefined): void {
+  if (!v) return;
+  void fetch(`/api/attachments/${v.attachmentId}`, { method: "DELETE" }).catch(() => {});
+}
+
 /**
  * 「上传客户终止凭证」控件（E-637 阶段 2）：后果框里选了「销售自述客户终止、无沟通佐证」时出现在原因框下。
  * 查询 = 「customerId=…」或「projectId=…」，POST /api/invalid-proof?{查询}&name=；传完显示文件名、可删（DELETE /api/attachments/{attachmentId}，

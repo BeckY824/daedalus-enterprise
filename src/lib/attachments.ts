@@ -251,7 +251,7 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
   g.__附件清理 = 现在;
   try {
     // 只挂商机的附件不再查商机表（11-11）：企业版商机表由启动清理清空，挂商机的一律算孤儿
-    // 客户终止凭证（迁移 198，E-637）：上传了一天还没挂到无效记录上的作废，行删了文件就按下面的孤儿一并清
+    // 客户终止凭证（迁移 200，E-637）：上传了一天还没挂到无效记录上的作废，行删了文件就按下面的孤儿一并清
     await db.entInvalidProof.deleteMany({ where: { usedAt: null, createdAt: { lt: new Date(现在 - 一天) } } });
     const 凭证附件 = new Set((await db.entInvalidProof.findMany({ select: { attachmentId: true } })).map((x) => x.attachmentId));
     const 行们 = await db.attachment.findMany({ select: { id: true, leadId: true, contactId: true, projectId: true, followUpId: true } });

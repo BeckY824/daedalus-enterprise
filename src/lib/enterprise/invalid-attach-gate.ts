@@ -27,7 +27,7 @@ export async function 最近沟通有附件(customerId: string, 库: Prisma.Tran
 }
 
 /** 凭证选项：凭证 = 客户编号 → 凭证编号（上传接口给的 id）；用户 = 提交的人；项目 = 项目入口的项目编号 */
-export type 凭证选项 = { 凭证?: Record<string, string> | null; 用户: string; 项目?: string | null };
+export type 凭证选项 = { 凭证?: Record<string, string> | null; 用户: string; 项目?: string | null; /** 只读核对（存在、属这位客户、本人上传、未用），不占用；调用方在自己的事务里抢到这一步之后再 挂无效凭证 */ 只核?: boolean };
 
 /**
  * 选的原因是这一项时，逐个客户核：最近沟通带附件，或给了本人刚传的凭证；有一个不过就回那句提示，都过或原因不是这一项回 null。
@@ -43,18 +43,24 @@ export async function 核无效原因附件(原因值: string | null | undefined
   for (const id of 们) {
     const 凭证id = 给的[id];
     if (凭证id !== undefined) {
-      if (!选 || typeof 凭证id !== "string" || !(await 挂凭证(库, 凭证id, id, 选.用户, 选.项目 ?? null, 原因值))) return 凭证无效话;
+      if (!选 || typeof 凭证id !== "string") return 凭证无效话;
+      if (选.只核 ? !(await 核凭证(库, 凭证id, id, 选.用户, 选.项目 ?? null)) : !(await 挂无效凭证(库, 凭证id, id, 选.用户, 选.项目 ?? null, 原因值))) return 凭证无效话;
     } else if (!(await 最近沟通有附件(id, 库))) return 无效要附件话;
   }
   return null;
 }
 
-/** 把凭证挂到这条无效记录：必须是这位客户的、本人上传的、没用过的、文件行还在；条件更新抢占，抢不到（别处同时用了）就算失效 */
-async function 挂凭证(库: Prisma.TransactionClient, 凭证id: string, 客户: string, 用户: string, 项目: string | null, 原因: string): Promise<boolean> {
+/** 只读核对凭证：是这位客户的、本人上传的、没用过的、文件行还在（不占用） */
+async function 核凭证(库: Prisma.TransactionClient, 凭证id: string, 客户: string, 用户: string, 项目: string | null): Promise<boolean> {
   const c = await 库.entInvalidProof.findUnique({ where: { id: 凭证id } });
   if (!c || c.customerId !== 客户 || c.createdBy !== 用户 || c.usedAt) return false;
   if (项目 && c.projectId && c.projectId !== 项目) return false;
-  if (!(await 库.attachment.count({ where: { id: c.attachmentId } }))) return false;
+  return (await 库.attachment.count({ where: { id: c.attachmentId } })) > 0;
+}
+
+/** 把凭证挂到这条无效记录：必须是这位客户的、本人上传的、没用过的、文件行还在；条件更新抢占，抢不到（别处同时用了）就算失效 */
+export async function 挂无效凭证(库: Prisma.TransactionClient, 凭证id: string, 客户: string, 用户: string, 项目: string | null, 原因: string): Promise<boolean> {
+  if (!(await 核凭证(库, 凭证id, 客户, 用户, 项目))) return false;
   const r = await 库.entInvalidProof.updateMany({ where: { id: 凭证id, usedAt: null }, data: { usedAt: new Date(), reason: 原因, ...(项目 ? { projectId: 项目 } : {}) } });
   return r.count === 1;
 }
@@ -71,4 +77,11 @@ export async function 列无效凭证(where: { customerId?: string; projectId?: 
     const a = 件.get(r.attachmentId);
     return a ? [{ id: r.id, attachmentId: r.attachmentId, name: a.name, mime: a.mime, reason: r.reason, createdAt: r.createdAt, createdBy: r.createdBy, projectId: r.projectId }] : [];
   });
+}
+
+/** 凭证编号 → 已挂上的凭证附件编号（审计记录 detail 里写，事后抽查对得上哪份文件） */
+export async function 凭证附件编号(凭证ids: readonly unknown[], 库: Prisma.TransactionClient = prisma): Promise<string[]> {
+  const ids = 凭证ids.filter((x): x is string => typeof x === "string" && !!x);
+  if (!ids.length) return [];
+  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null } }, select: { attachmentId: true } })).map((x) => x.attachmentId);
 }
