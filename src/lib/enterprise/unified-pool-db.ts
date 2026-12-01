@@ -28,6 +28,8 @@ import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from 
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 拦原负责人 } from "./pool-rules";
+import { 能看公海小标 } from "./permissions";
+import { 权限组织 } from "./org";
 import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
@@ -355,7 +357,9 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
  * 选.数号码不全（客户三态开着才给，三态界面 B 组 C14）：顺带数「号码不全 N」按钮上的 N =
  * 在现在这些筛选上再点「号码不全」会列出几行（同一份全量行在内存里再筛一遍，不多查库；客户池并行、取上限的框、渠道名单拆行都同列表）
  */
-export async function 读公海页(me: { id: string; name: string; role?: string }, sp0: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选: { 数号码不全?: boolean; 看小标?: boolean } = {}) {
+export async function 读公海页(me: { id: string; name: string; role?: string }, sp0: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选0: { 数号码不全?: boolean; 看小标?: boolean } = {}) {
+  // 小标权限服务端再判一遍（和页面同一个 能看公海小标）：页面传了 看小标 也要过这道
+  const 选 = { ...选0, 看小标: !!选0.看小标 && 能看公海小标(me, await 权限组织()) };
   // 「导入后未沟通即放回」小标和它的筛选只给销售管理、总管理、系统管理员（E-604 三，页面按权限传 选.看小标）：别人带了筛选参数也忽略
   const sp: 公海筛选 = 选.看小标 || !sp0.导入未沟通 ? sp0 : { ...sp0, 导入未沟通: "" };
   // 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：按项目一条一行，和渠道页数的是同一句（list.ts 公海名单条件）

@@ -47,7 +47,7 @@ export const 属性SQL = `CASE
 END`;
 
 /** 客户名下有项目带小标：poolTagAt = pooledAt 才算现在带着（被领走再进公海 pooledAt 变了，自动失效），回收站里的项目不算 */
-export const 导入未沟通SQL = `EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL)`;
+export const 导入未沟通SQL = `c.id IN (SELECT q."customerId" FROM "Project" q WHERE q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL)`;
 
 export type 客户行筛 = {
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */

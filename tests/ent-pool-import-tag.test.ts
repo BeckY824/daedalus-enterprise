@@ -141,6 +141,14 @@ describe("导入后未沟通即放回小标", () => {
     expect(带标(await 项目of(p))).toBe(false);
   });
 
+  it("回填只认入池时刻那条留痕：更早一轮手动放回、这次是别的路径直接进公海的不标", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") });
+    await 放回公海(乙, p, 够); // 更早一轮手动放回（留痕 at = 那一刻）
+    await raw.project.update({ where: { id: p }, data: { poolTagAt: null, pooledAt: new Date("2026-12-01T09:00:00Z") } }); // 后来被领走，这次进公海没有 pool-release 留痕
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 0, 名单: [] });
+  });
+
   it("回填：默认不写（只给名单）；开了开关才写，可重跑", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") });

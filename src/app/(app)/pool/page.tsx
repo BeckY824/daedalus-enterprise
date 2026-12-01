@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能恢复, 能领公海, 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能恢复, 能领公海, 能看公海小标 } from "@/lib/enterprise/permissions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
@@ -43,7 +43,7 @@ export default async function PoolPage({
   const 权限org = await 权限组织();
   const 能分配 = 能管公海(me, 权限org);
   // 「导入后未沟通即放回」小标和筛选只给销售管理、总管理、系统管理员（E-604 三）；销售看不到，带 poolTag 也不生效（读公海页再判一遍）
-  const 能看小标 = 能分配 || 是系统管理员(me, 权限org);
+  const 能看小标 = 能看公海小标(me, 权限org);
   // 组织规则在设置缓存里读：客户三态关着时「号码不全」的标签、筛选都不出（P-界面-19 ⑦），地址栏带了也当没筛
   const 规则P = 生效组织规则();
   const [d, users, 规则, 有, 渠道筛选项, 无效原因选项] = await Promise.all([

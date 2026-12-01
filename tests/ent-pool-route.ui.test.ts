@@ -8,6 +8,7 @@
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -289,6 +290,17 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
     expect(await 标.count()).toBe(能 ? 1 : 0);
     if (能) {
       expect(await 标.first().innerText()).toBe("导入后未沟通即放回");
+      // 样式规则没被切断：小标右外边距 4px；公海属性标签（.pool-attr）外边距 0、底色仍走 --tag-bg
+      expect(await 标.first().evaluate((e) => getComputedStyle(e).marginInlineEnd)).toBe("4px");
+      // 本页没摆属性列也要验：造一个同类名的标签探针
+      const 探 = await page.evaluate(() => {
+        const t = document.createElement("span"); t.className = "ant-tag pool-attr"; document.body.append(t);
+        const r = document.createElement("i"); r.style.background = "var(--tag-bg)"; document.body.append(r);
+        const out = { margin: getComputedStyle(t).margin, bg: getComputedStyle(t).backgroundColor, want: getComputedStyle(r).backgroundColor };
+        t.remove(); r.remove(); return out;
+      });
+      expect(探.margin).toBe("0px");
+      expect(探.bg).toBe(探.want);
       expect(await page.locator(".clamp[title*='导入后未沟通即放回']").count()).toBe(1);
       // 一行：标签和同格的文字不折行（clamp 一行省略）
       expect(await page.locator(".clamp").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
@@ -304,4 +316,11 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+// globals.css 里 .pool-attr / .pool-imp-tag 两条规则的选择器要完整（审查 E-604：曾被新规则插进中间切断）
+it("globals.css：.pool-attr 和 .pool-imp-tag 选择器完整、各占一行", () => {
+  const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
+  expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-attr \{ margin: 0; background: var\(--tag-bg\);/m);
+  expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-imp-tag \{ margin-inline-end: 4px; \}$/m);
 });
