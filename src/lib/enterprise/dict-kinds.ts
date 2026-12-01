@@ -232,6 +232,8 @@ export const 选项名上限 = 20;
  * 下拉（components/DictSelect.tsx）和服务端（dict.ts 选的原因）都用这几个
  */
 export const 其他项 = "其他";
+/** 驳回「申请恢复无效客户」的默认理由（E-599 二）：弹框里预选，可改成「其他」自己写 */
+export const 默认驳回理由 = "该客户已核实为无效，不予恢复";
 export const 其他前缀 = "其他：";
 export const 其他补充上限 = 30;
 

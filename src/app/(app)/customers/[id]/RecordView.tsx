@@ -37,6 +37,7 @@ import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
 import { showUndo } from "@/components/UndoBar";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
@@ -201,6 +202,7 @@ export default function RecordView({
   自动指定候选,
   原负责人领不回 = false,
   恢复无效,
+  驳回申请,
   只读: 只读档 = false,
   只读话: 全只读话 = "这是虚线下属的客户：只能看，不能改、不能转",
   只读横幅,
@@ -680,6 +682,27 @@ export default function RecordView({
     setFollowOpen(true);
   }
 
+  /** 驳回「申请恢复」（E-599 二）：弹后果框写理由（预填可改、必填）；成了刷新，这颗键随申请处理完消失 */
+  async function 驳回这批申请() {
+    if (!驳回申请) return;
+    await 问后果({
+      题: "驳回这位客户的恢复申请",
+      后果: [
+        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字", 级: "警" },
+        { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
+      ],
+      是: "驳回并通知申请人",
+      危: false,
+      原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
+      做: async (理由) => {
+        const r = await 驳回申请(customer.id, 理由 ?? "");
+        if (!r.ok) return { ok: false, error: r.error };
+        说就地(r.提示);
+        router.refresh();
+        return { ok: true };
+      },
+    });
+  }
   /** 公海回收站里的无效客户恢复成有效（系统管理员、回收站副手；同公海列表行上的「恢复」）：成了刷新，标和灰着的领取一起没了，没成原因写在页头下面 */
   const [恢复中, set恢复中] = useState(false);
   async function 恢复这位() {
@@ -1462,7 +1485,10 @@ export default function RecordView({
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
             {customer.pool.无效
               ? (恢复无效
-                ? <Button size="small" type="link" loading={恢复中} onClick={() => void 恢复这位()}>恢复</Button>
+                ? <>
+                    <Button size="small" type="link" loading={恢复中} onClick={() => void 恢复这位()}>恢复</Button>
+                    {驳回申请 && <Button size="small" type="link" onClick={() => void 驳回这批申请()} data-testid="reject-restore">驳回申请</Button>}
+                  </>
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
               : 管理员只读 || !能领 ? null : 原负责人领不回

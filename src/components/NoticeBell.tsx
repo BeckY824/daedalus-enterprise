@@ -9,10 +9,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { businessDayjs } from "@/lib/business-clock";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
-import { 读我的通知, 读未读通知数, 标已读, 全部标已读 } from "@/app/(app)/notice-actions";
+import { 读我的通知, 读未读通知数, 标已读, 全部标已读, 驳回恢复申请 } from "@/app/(app)/notice-actions";
 import type { 通知行 } from "@/lib/enterprise/notify";
 import { 去放弃参数, 放弃后要离开 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
+import { useConsequence } from "@/components/ConsequenceDialog";
+import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
 
 /**
@@ -142,6 +144,29 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     set放的({ 通知: r.id, 项目: r.放弃项目, 去: r.link ? 去放弃参数(r.link) : null });
   };
 
+  /** 「驳回」（申请恢复无效客户，E-599 二）：弹后果框写理由（预填「该客户已核实为无效，不予恢复」可改，必填）；成了这条换成「已驳回」 */
+  const [问后果, 后果框] = useConsequence();
+  const [驳回成, set驳回成] = useState<ReadonlySet<string>>(new Set());
+  const 点驳回 = async (r: 通知行) => {
+    const 客 = r.驳回客户;
+    if (!客) return;
+    const 成了 = await 问后果({
+      题: "驳回这条恢复申请",
+      后果: [
+        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字", 级: "警" },
+        { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
+      ],
+      是: "驳回并通知申请人",
+      危: false,
+      原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
+      做: async (理由) => {
+        const x = await 驳回恢复申请(客, 理由 ?? "");
+        return x.ok ? { ok: true } : { ok: false, error: x.error };
+      },
+    });
+    if (成了) set驳回成((原) => new Set(原).add(客));
+  };
+
   const 全读 = async () => {
     set忙(true);
     try {
@@ -222,6 +247,13 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           <Button size="large" danger className="notice-giveup-btn" onClick={() => 点放弃(r)} data-testid="notice-giveup">放弃（豁免）</Button>
                         </div>
                       ) : null}
+                      {r.驳回客户 && 驳回成.has(r.驳回客户) ? (
+                        <div className="notice-giveup-done" role="status" data-testid="notice-reject-done">已驳回，申请人已收到通知</div>
+                      ) : r.驳回客户 ? (
+                        <div className="notice-giveup">
+                          <Button size="large" className="notice-giveup-btn" onClick={() => void 点驳回(r)} data-testid="notice-reject-restore">驳回</Button>
+                        </div>
+                      ) : null}
                       {通知要展开(r.body) && (
                         <button type="button" className="notice-more" aria-expanded={展开的.has(r.id)} onClick={() => 切展开(r.id)}>
                           {展开的.has(r.id) ? "收起" : "展开全文"}
@@ -235,6 +267,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
           </Drawer>
         </ConfigProvider>
       )}
+      {后果框}
       {放的 && (
         <GiveUpDialog
           key={放的.通知}

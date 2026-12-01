@@ -94,6 +94,8 @@ export type 通知行 = {
   id: string; kind: string; title: string; body: string; link: string | null; read: boolean; createdAt: string;
   /** 这条带「放弃（豁免）」、且此刻我还能放弃那条线索（notice-actions.ts 读我的通知 现判，11-21）：那条项目 id；铃铛原地弹放弃框 */
   放弃项目?: string;
+  /** 这条是「申请恢复」、我是接收人、客户此刻还是无效且申请还在等（notice-actions.ts 现判，E-599 二）：那位客户 id；铃铛里多一颗「驳回」 */
+  驳回客户?: string;
 };
 
 export async function 我的通知(userId: string, 条数 = 30): Promise<通知行[]> {
