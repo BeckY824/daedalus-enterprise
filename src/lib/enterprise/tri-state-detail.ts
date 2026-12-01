@@ -22,7 +22,7 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 三态起算日 } from "./tri-state";
+import { 算三态, 差天, 待回收提醒次数, 三态起算日, 沉睡抄上级第几天 } from "./tri-state";
 import { 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, type 无效沟通原因 } from "./tri-state-quota";
@@ -103,7 +103,7 @@ export function 拼三态条(me: 谁, c: 三态客户, r: 在计时, org: 组织
     const 底 = { 状态: "沉睡" as const, 文字, 悬停: `${文字}（${动静说明}）` };
     const 钮 = 持钮(true);
     if (钮) return { ...底, 按钮们: [钮], 旁注: 上级 ? "代负责人选，留痕写「上级代选」" : 指向 };
-    if (上级 && !能代选了(r)) return { ...底, 按钮们: [], 旁注: `沉睡待定满 30 天（第 ${代选起始(r)} 天）起你也能代选「我还在跟」` };
+    if (上级 && !能代选了(r)) return { ...底, 按钮们: [], 旁注: `沉睡待定第 ${沉睡抄上级第几天(r.节点天)} 天（第 ${代选起始(r)} 天）起你也能代选「我还在跟」` };
     if (本人 || 上级) return { ...底, 按钮们: [], 旁注: 不能持话() };
     return { ...底, 按钮们: [], 旁注: "沉睡待定阶段由负责人和直属上级处理" };
   }

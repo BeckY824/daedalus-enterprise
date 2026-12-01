@@ -26,8 +26,10 @@ export const 三态扫过键 = "entTriStateScanned";
 export const 扫过的是这份规则 = (记号: unknown, 三态: unknown): boolean => typeof 记号 === "string" && 记号.length > 11 && 记号.slice(11) === JSON.stringify(三态);
 /** 导入那批豁免几天（M-公海-35）：基准日不早于「导入完成日 + 30」 */
 export const 导入豁免天数 = 30;
-/** 沉睡第几天起加直属上级（M-公海-17「沉睡第 30 天（第 120 天）起加上直属上级」），从进沉睡那天数 */
-export const 沉睡抄上级第几天 = 30;
+/** 沉睡第几天起加直属上级（E-657：沉睡待定长度的三分之一取整，至少 1；21/42 设置即沉睡第 7 天），从进沉睡那天数。只管提醒和代选发给谁，不动天数 */
+export const 沉睡抄上级第几天 = (天: { 沉睡: number; 待回收: number }) => Math.max(1, Math.floor((天.待回收 - 天.沉睡) / 3));
+/** 沉睡周提醒的间隔：进入沉睡后每满 7 天一次，周末照发（E-657） */
+export const 沉睡提醒间隔 = 7;
 export { 待回收提醒日, 待回收提醒次数 } from "./recycle-remind-days";
 /** 补发时两次提醒之间至少隔几天、最后一次提醒后再隔几天才能进公海：floor(N / 3)，至少 1 */
 export const 待回收提醒间隔 = (进公海间隔天数: number) => Math.max(1, Math.floor(进公海间隔天数 / 3));
@@ -220,7 +222,6 @@ export function 加月(d: string, n: number): string {
   const 月末 = new Date(Date.UTC(年, 月份 + 1, 0)).getUTCDate();
   return 出日(Date.UTC(年, 月份, Math.min(dd, 月末)));
 }
-const 是周一 = (d: string) => new Date(转日(d)).getUTCDay() === 1;
 /**
  * 离职交接 / 待交接「15 个工作日」改扣法定节假日（E-431 / E-432）的生效日（北京日期，12-02 上线）：
  * 挂起日（起日）在这一天及以后的走 cn-workday 的 是工作日（扣法定节假日、认调休），更早的老交接照旧只数周一到周五。
@@ -442,7 +443,8 @@ function 排待回收提醒(节点: { 待回收: string; 进公海: string }, �
 function 算提醒(状态: 三态, n: number, 天: { 沉睡: number; 待回收: number; 进公海: number }, 今天: string, 被挡: boolean, 排期: 待回收排期 | null, 挡起日: string, 暂缓回收日: string | null, 沉睡节点日: string, 进入沉睡提醒日: string | null, 最后推后日: string | null): 今天提醒 | null {
   if (状态 === "沉睡") {
     const 沉睡第 = n - 天.沉睡;
-    const 带上级 = 沉睡第 >= 沉睡抄上级第几天;
+    const 起点 = 沉睡抄上级第几天(天);
+    const 带上级 = 沉睡第 >= 起点;
     const 主送: 提醒级[] = 带上级 ? ["本人", "直属上级"] : ["本人"];
     // 进入沉睡那条：这一轮（发的日子不早于沉睡节点日）没发过就今天发，进入当天是正点、之后是补发；已发过就不再发
     // 旧一轮：发的日子早于沉睡节点日，或不晚于本钟最后一次推后。推后当天沉睡提醒一律不发，下一天起补
@@ -450,8 +452,10 @@ function 算提醒(状态: 三态, n: number, 天: { 沉睡: number; 待回收: 
     const 本轮发过 = !!进入沉睡提醒日 && 进入沉睡提醒日 >= 沉睡节点日 && !(最后推后日 !== null && 进入沉睡提醒日 <= 最后推后日);
     if (!本轮发过) return { 事由: "进入沉睡", 主送, 抄送: [] };
     if (进入沉睡提醒日 === 今天) return null;
-    if (沉睡第 === 沉睡抄上级第几天) return { 事由: "沉睡抄上级", 主送, 抄送: [] };
-    if (是周一(今天)) return { 事由: "沉睡周提醒", 主送, 抄送: [] };
+    // 起点当天与周提醒同日合并成一条（按周提醒发、已带上级）
+    const 周日 = 沉睡第 > 0 && 沉睡第 % 沉睡提醒间隔 === 0;
+    if (周日) return { 事由: "沉睡周提醒", 主送, 抄送: [] };
+    if (沉睡第 === 起点) return { 事由: "沉睡抄上级", 主送, 抄送: [] };
     return null;
   }
   if (状态 === "待回收") {

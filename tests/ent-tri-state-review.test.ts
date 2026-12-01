@@ -192,7 +192,7 @@ describe("负责人停用", () => {
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
     await 过(120);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家沉睡待定满 30 天"]);
+    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家沉睡待定已到上级起点"]);
   });
 });
 

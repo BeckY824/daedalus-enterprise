@@ -3,7 +3,7 @@
  * 「第 N 天」都从 2026-11-01（系统起算日）数，除非另说。
  */
 import { describe, it, expect } from "vitest";
-import { 算三态, 换负责人归零, 成交条件满足, 加天, 加月, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/enterprise/tri-state";
+import { 算三态, 沉睡抄上级第几天, 换负责人归零, 成交条件满足, 加天, 加月, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/enterprise/tri-state";
 import { 默认三态规则, type 三态规则 } from "@/lib/project/org-rules";
 
 const 起 = "2026-11-01";
@@ -37,10 +37,12 @@ describe("边界日（普通客户 90 / 180 / +30）", () => {
     expect(看(0)).toEqual(["活跃", 90, null, null, null]);
     expect(看(89)).toEqual(["活跃", 1, null, null, null]);
     expect(看(90)).toEqual(["沉睡", 90, "进入沉睡", ["本人"], []]);
-    expect(看(92)).toEqual(["沉睡", 88, "沉睡周提醒", ["本人"], []]); // 2027-02-01 周一
+    expect(看(92)).toEqual(["沉睡", 88, null, null, null]); // 2027-02-01 周一：不再按周一发（E-657）
+    expect(看(97)).toEqual(["沉睡", 83, "沉睡周提醒", ["本人"], []]); // 沉睡第 7 天，不分周几
+    expect(看(104)).toEqual(["沉睡", 76, "沉睡周提醒", ["本人"], []]);
     expect(看(119)).toEqual(["沉睡", 61, null, null, null]);
-    expect(看(120)).toEqual(["沉睡", 60, "沉睡抄上级", ["本人", "直属上级"], []]);
-    expect(看(127)).toEqual(["沉睡", 53, "沉睡周提醒", ["本人", "直属上级"], []]); // 周一，已带上级
+    expect(看(120)).toEqual(["沉睡", 60, "沉睡抄上级", ["本人", "直属上级"], []]); // 沉睡长度 90 → 起点第 30 天
+    expect(看(125)).toEqual(["沉睡", 55, "沉睡周提醒", ["本人", "直属上级"], []]); // 沉睡第 35 天，已带上级
     expect(看(179)).toEqual(["沉睡", 1, null, null, null]);
     expect(看(180)).toEqual(["待回收", 30, "待回收提醒", ["条线总管理"], ["本人", "直属上级"]]);
     expect(看(189)).toEqual(["待回收", 21, null, null, null]);
@@ -266,7 +268,9 @@ describe("规则天数改了节点跟着变（不写死 90 / 180 / 210）", () =
     const 看 = (n: number) => { const r = 当天(n, { ...睡过(60, n), ...按时(100, n, 7) }, g); return [r.状态, r.提醒?.事由 ?? null, r.提醒?.第几次 ?? null]; };
     expect(看(59)).toEqual(["活跃", null, null]);
     expect(看(60)).toEqual(["沉睡", "进入沉睡", null]);
-    expect(看(90)).toEqual(["沉睡", "沉睡抄上级", null]);
+    expect(看(67)).toEqual(["沉睡", "沉睡周提醒", null]);
+    expect(看(73)).toEqual(["沉睡", "沉睡抄上级", null]); // 沉睡长度 40 → 起点第 13 天
+    expect(看(90)).toEqual(["沉睡", null, null]);
     expect(看(100)).toEqual(["待回收", "待回收提醒", 1]);
     expect(看(106)).toEqual(["待回收", null, null]);
     expect(看(107)).toEqual(["待回收", "待回收提醒", 2]);
@@ -289,9 +293,37 @@ describe("规则天数改了节点跟着变（不写死 90 / 180 / 210）", () =
     expect(当天(124, { 本轮待回收提醒次数: 3, 本轮最近待回收提醒日: 日(117) }, g).状态).toBe("该进公海");
   });
 
-  it("沉睡段短于 30 天：不发抄上级那条", () => {
-    const g = { ...规则, 内贸: { 沉睡: 90, 待回收: 110, 进公海: 30 } };
-    expect(Array.from({ length: 20 }, (_, i) => 当天(90 + i, 睡过(90, 90 + i), g).提醒?.事由).filter((x) => x === "沉睡抄上级")).toEqual([]);
+  it("E-657：沉睡长度三分之一起抄上级，之后每次周提醒都带上级；周六周日照发", () => {
+    const g = { ...规则, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 30 } };
+    const 看 = (n: number) => { const r = 当天(n, 睡过(21, n), g); return [r.提醒?.事由 ?? null, r.提醒?.主送 ?? null]; };
+    expect(看(21)).toEqual(["进入沉睡", ["本人"]]);
+    expect(看(27)).toEqual([null, null]);
+    expect(看(28)).toEqual(["沉睡周提醒", ["本人", "直属上级"]]); // 沉睡第 7 天 = 起点，与周提醒合并成一条
+    expect(看(35)).toEqual(["沉睡周提醒", ["本人", "直属上级"]]);
+    expect(看(41)).toEqual([null, null]);
+    expect(看(42)).toEqual(["待回收提醒", ["条线总管理"]]); // 沉睡长度 21：第 42 天已是待回收，换发待回收提醒
+    expect(看(29)).toEqual([null, null]);
+  });
+
+  it("E-657：周六周日照发（沉睡第 7 / 14 ... 天不看周几）", () => {
+    const 周几 = (n: number) => new Date(`${日(n)}T00:00:00Z`).getUTCDay();
+    const g = { ...规则, 内贸: { 沉睡: 21, 待回收: 70, 进公海: 30 } };
+    const 周日们 = [28, 35, 42, 49, 56, 63, 69].map((n) => ({ n, 周: 周几(n), 事由: 当天(n, 睡过(21, n), g).提醒?.事由 }));
+    expect(周日们.filter((x) => x.n !== 69).every((x) => x.事由 === "沉睡周提醒")).toBe(true);
+    expect(new Set(周日们.slice(0, 6).map((x) => x.周)).size).toBe(1); // 每次都是同一个周几，换起点就落在周末
+    const 周末起点 = [0, 1, 2, 3, 4, 5, 6].map((d) => 21 + d).filter((S) => [0, 6].includes(周几(S + 7)));
+    expect(周末起点.length).toBe(2);
+    for (const S of 周末起点) expect(当天(S + 7, 睡过(S, S + 7), { ...规则, 内贸: { 沉睡: S, 待回收: S + 49, 进公海: 30 } }).提醒?.事由).toBe("沉睡周提醒");
+  });
+
+  it("E-657：沉睡长度很短（2 天）时起点为 1", () => {
+    const g = { ...规则, 内贸: { 沉睡: 90, 待回收: 92, 进公海: 30 } };
+    expect(沉睡抄上级第几天({ 沉睡: 90, 待回收: 92 })).toBe(1);
+    expect(沉睡抄上级第几天({ 沉睡: 21, 待回收: 42 })).toBe(7);
+    expect(沉睡抄上级第几天({ 沉睡: 90, 待回收: 180 })).toBe(30);
+    const r = 当天(91, 睡过(90, 91), g);
+    expect(r.状态).toBe("沉睡");
+    expect(r.提醒).toMatchObject({ 事由: "沉睡抄上级", 主送: ["本人", "直属上级"] });
   });
 });
 
