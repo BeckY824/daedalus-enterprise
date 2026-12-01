@@ -7,24 +7,13 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 客户关键词条件, 设三字索引, 拆搜索词 } from "@/lib/search-keyword";
-import { 号键SQL } from "@/lib/phone-dedupe";
 
-const 原来 = [
-  ['c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE e.whatsapp GLOB ? OR e.whatsapp GLOB ? OR e.email GLOB ? OR e.wechat GLOB ? OR e.country GLOB ? OR e.website GLOB ? OR e."alibabaId" GLOB ?)',
-    'EXISTS (SELECT 1 FROM "CustomerExtra" e WHERE e."customerId"=c.id AND (e.whatsapp GLOB ? OR e.whatsapp GLOB ? OR e.email GLOB ? OR e.wechat GLOB ? OR e.country GLOB ? OR e.website GLOB ? OR e."alibabaId" GLOB ?))'],
-  // 联系人这句带着「不在回收站里」（企业版软删，P9）；换回 EXISTS 时同样带上
-  ['c.id IN (SELECT t."customerId" FROM "Contact" t WHERE t."deletedAt" IS NULL AND (t.name GLOB ? OR t.phone GLOB ? OR t.phone GLOB ? OR t.email GLOB ? OR t.wechat GLOB ?))',
-    'EXISTS (SELECT 1 FROM "Contact" t WHERE t."customerId"=c.id AND t."deletedAt" IS NULL AND (t.name GLOB ? OR t.phone GLOB ? OR t.phone GLOB ? OR t.email GLOB ? OR t.wechat GLOB ?))'],
-] as const;
-
-/** 号键比 那一句加在 WhatsApp / 联系人电话后面，新旧两种写法同样插进去 */
-function 加号键([现, 旧]: readonly [string, string]): [string, string] {
-  const [列, 锚] = 现.includes('"CustomerExtra"') ? ["e.whatsapp", "e.email GLOB ?"] : ["t.phone", "t.email GLOB ?"];
-  // 联系人电话的号键按 rowid 子查询走表达式索引（迁移 142，search-keyword.ts 联系人号键SQL）；EXISTS 那边同样插这一句，两边只差 IN / EXISTS
-  const 比 = 列 === "t.phone" ? `t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)` : `${号键SQL(列)} GLOB ?`;
-  const 插 = `${比} OR ${锚}`;
-  return [现.replace(锚, 插), 旧.replace(锚, 插)];
-}
+/*
+  公海客户号码只认整号（2026-12-01）后，扩展资料、联系人两张子表的那句拆成了几句（不在公海：片段 / 在公海：整号），
+  每句仍是 c.id IN (SELECT x."customerId" FROM "表" x WHERE …)。对拍时把每一句的开头换回 EXISTS（相关写法），其余原样；
+  这批数据里没有公海客户，新旧两种写法命中应一致
+*/
+const 子表句开头 = /c\.id IN \(SELECT (e|t)\."customerId" FROM "(CustomerExtra|Contact)" \1 WHERE /g;
 
 let owner = "";
 beforeAll(async () => {
@@ -79,14 +68,21 @@ async function 两边(k: string) {
     const 新 = (await db.customer.findMany({ where, select: { id: true }, orderBy: { id: "asc" } })).map((r) => r.id);
     expect(spy).toHaveBeenCalledTimes(1);
     const [sql, ...values] = spy.mock.calls[0] as [string, ...unknown[]];
-    let 旧sql = sql;
-    for (const 对 of 原来) {
-      // 像号码的关键词（11-11）：两张子表里多一句按号键比（号键比），换成同样多一句的 EXISTS；联系人号码子表那句本来就是 IN，原样留着
-      const [现, 旧] = sql.includes(对[0]) ? 对 : 加号键(对);
-      // 关键词拆成几个词（2F）就有几段，每段各换一遍
-      expect(旧sql.split(现).length - 1).toBe(拆搜索词(k).length);
-      旧sql = 旧sql.split(现).join(旧);
+    const 句数 = [...sql.matchAll(子表句开头)].length;
+    // 关键词拆成几个词（2F）就有几段，每段都有这些子表句
+    expect(句数).toBeGreaterThanOrEqual(拆搜索词(k).length * 2);
+    // 逐句换：开头换成相关的 EXISTS，条件整体加括号（原来 IN 子查询里可能是几个 OR）
+    let 旧sql = "";
+    let 位 = 0;
+    for (const m of sql.matchAll(子表句开头)) {
+      const 始 = m.index!, 条件始 = 始 + m[0].length;
+      let 深 = 1, i = 条件始;
+      for (; i < sql.length && 深 > 0; i++) { if (sql[i] === "(") 深++; else if (sql[i] === ")") 深--; }
+      const 条件 = sql.slice(条件始, i - 1); // 不含收尾的 )
+      旧sql += sql.slice(位, 始) + `EXISTS (SELECT 1 FROM "${m[2]}" ${m[1]} WHERE ${m[1]}."customerId"=c.id AND (${条件}))`;
+      位 = i;
     }
+    旧sql += sql.slice(位);
     const 旧 = (await db.$queryRawUnsafe<{ id: string }[]>(旧sql, ...values)).map((r) => r.id).sort();
     return { 新, 旧 };
   } finally { spy.mockRestore(); }

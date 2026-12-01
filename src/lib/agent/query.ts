@@ -34,6 +34,7 @@ import {
 } from "../constants";
 import { 同名们, 后售培育名 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
+import { 号码片段, 整号键们 } from "../search-terms";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
 
@@ -909,8 +910,17 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
     ] };
   }
   switch (c.运算) {
-    case "包含":
-      return { [列]: { contains: String(c.值) } };
+    case "包含": {
+      const v = String(c.值);
+      // 公海客户名下的联系人：电话只认整号、微信 / 邮箱只认整串（防片段试探打码号，lib/search-terms 整号键们）；不在公海的照旧包含
+      if (表 === "联系人" && (列 === "phone" || 列 === "wechat" || 列 === "email")) {
+        return { OR: [
+          { customer: { pool: null }, [列]: { contains: v } },
+          { customer: { pool: { isNot: null } }, [列]: 列 === "phone" ? { in: 整号键们(号码片段(v)) } : { equals: v } },
+        ] };
+      }
+      return { [列]: { contains: v } };
+    }
     case "等于":
       return { [列]: c.值 };
     case "不等于":

@@ -16,7 +16,7 @@
  */
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 包含模式, 号码片段, 号码藏着, 客户关键词条件, 客户号码条件, 线索关键词条件 } from "@/lib/search-keyword";
+import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件 } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -53,12 +53,16 @@ export function 像号码(q: string): string | null {
  */
 async function 号码命中的id(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
   const p = 包含模式(片段);
+  const 键们 = 整号键们(片段);
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
   const [联系人, 散的, 渠道] = await Promise.all([
     取(
-      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)) LIMIT 200`,
+      // 公海客户名下的联系人只认整号（防片段试探打码号，整号键们）；不在公海的照旧包含
+      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ((t."customerId" NOT IN (SELECT "customerId" FROM "CustomerPool") AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)))${键们.length ? ` OR (t."customerId" IN (SELECT "customerId" FROM "CustomerPool") AND (${号键SQL('t."phone"')} IN (${键们.map(() => "?").join(", ")}) OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} IN (${键们.map(() => "?").join(", ")}))))` : ""}) LIMIT 200`,
       p,
       p,
+      ...键们,
+      ...键们,
     ),
     取(`SELECT id FROM "UnassignedContact" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 200`, p),
     取(`SELECT id FROM "Channel" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 200`, p),

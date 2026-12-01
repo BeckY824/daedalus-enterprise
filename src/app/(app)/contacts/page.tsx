@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
-import { 搜索词, 号码片段, 号码藏着 } from "@/lib/search-keyword";
+import { 搜索词, 号码片段, 号码藏着, 联系人号码微信条件 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
 import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -23,15 +23,15 @@ export default async function ContactsPage({
   // 关键词去掉前后空格再搜（2026-10-04 J-008）：复制来的「张三 」原来一个都搜不到
   const 词 = 搜索词(sp.keyword);
   // 企业版电话设成「藏」的人不按号码搜（Y27）；开关关着照旧
-  const 号码条件 = 词 && !(await 号码藏着()) ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
+  const 藏号 = !!词 && (await 号码藏着());
+  const 号码条件 = 词 && !藏号 ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
 
   const where: Prisma.ContactWhereInput = 词
     ? {
         OR: [
           { name: { contains: 词 } },
-          ...号码条件,
-          // 搜索框写着能搜微信（2026-10-02 排查 H6）
-          { wechat: { contains: 词 } },
+          // 号码、微信（搜索框写着能搜微信，2026-10-02 排查 H6）：公海客户名下的联系人只认整号 / 整串相等（防片段试探打码号）
+          ...联系人号码微信条件(词, !藏号),
           { customer: { name: { contains: 词 } } },
           // 客户名称选填（11-19）：没全称的客户按简称也搜得到他的联系人（同 relate-actions）
           { customer: { shortName: { contains: 词 } } },
