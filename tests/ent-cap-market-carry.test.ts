@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 持有数 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 
@@ -151,12 +151,12 @@ describe("市场转客户：随客户走的项目算持有、超了不拦只标�
     expect(await 标记们(甲.id)).toHaveLength(0);
   });
 
-  it("客户详情改负责人 + 只给他设了每人上限 5（默认 999）：持有 4 + 3 个带过去 = 7，记留痕，悬停读的是留痕句、不是兜底句", async () => {
+  it("总管理转给他（换负责人只走「转让」，12-22 起客户详情改负责人被挡）+ 只给他设了每人上限 5（默认 999）：持有 4 + 3 个带过去 = 7，记留痕，悬停读的是留痕句、不是兜底句", async () => {
     await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 999, 每人上限: { [甲.id]: 5 } } });
     invalidateSettingsCache();
     await 先有(甲, 4);
     const c = await 市场客户(3);
-    expect(await 以(总管, () => patchCustomer(c, "salesOwnerId", 甲.id))).toMatchObject({ ok: true });
+    expect(await 以(总管, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true });
     expect(await 持有数(prisma, 甲.id)).toBe(7);
     const 标 = await 标记们(甲.id);
     expect(标).toHaveLength(1);

@@ -377,6 +377,7 @@ export default function MembersTab({
   const 更紧 = 紧 && 飞书开 && 有待认领列;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
+  const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -501,8 +502,8 @@ export default function MembersTab({
       ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
       : []),
     {
-      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。宽度 58（比单数字的 52 宽一点放「12/3」），1200 以下仍先收起
-      title: users.some((u) => u.无效跟进数 !== undefined) ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? 80 : 58, responsive: [更紧 ? "xxl" : "xl"],
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 58（比单数字的 52 宽一点放「12/3」；1200 宽已贴着正文−8，3703 要看），没有时 52，1200 以下仍先收起
+      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? 80 : 有无效列 ? 58 : 52, responsive: [更紧 ? "xxl" : "xl"],
       render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
         ? n
         : <span className="clamp-1" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
