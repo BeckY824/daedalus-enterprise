@@ -77,11 +77,14 @@ export async function 在事务里分公海项目们(
       await tx.project.update({ where: { id }, data: { ...换负责人(给), pooledAt: null, nextStepAt: null, nextStepText: null } });
       // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
       const 原 = (await 历史负责人(tx, id)) ?? (p.ownerId || null);
-      // 市场转客户的待办计划还归市场（P-转-10），勾不算数
+      // 市场转客户的待办计划还归市场（P-转-10），勾不算数——客户层（单项目客户跟着领、整包出公海）照此不带
       const 这带 = 转 ? undefined : 带;
-      const 几条 = await 换负责人待办(tx, p, 原, 给, 这带);
+      // 项目层按原项目负责人判（12-03，和项目页头转让同一原则「转让带计划」）：原负责人是销售、只是客户在市场手里，他在这个项目上没做完的
+      // 待办、计划照搬；原负责人就是市场成员自己（转.原）才不搬。客户层搬的是客户负责人（市场成员）名下的，和这里原负责人不同人，不重复
+      const 项目带 = 转 && 原 === 转.原 ? undefined : 带;
+      const 几条 = await 换负责人待办(tx, p, 原, 给, 项目带);
       // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
-      await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(这带, 几条)));
+      await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(项目带, 几条)));
       if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
       // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）

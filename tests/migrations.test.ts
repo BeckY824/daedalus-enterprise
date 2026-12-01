@@ -27,7 +27,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表, 许可清理号键的文件, 许可清理号键的语句, 许可删除的索引, 许可删除的触发器 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR = path.join(ROOT, "migrations");
@@ -74,7 +74,7 @@ describe("迁移文件", () => {
 
   it("只能加东西：不允许 DROP / DELETE / UPDATE / INSERT（只放过 066 那 7 张表的 DROP TABLE IF EXISTS）", () => {
     // 107 的重建（建新表 / 拷 / 删旧 / 改名）一句一句钉在 tests/migration-files-guard.test.ts，这里不重复放行
-    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件)) {
+    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件)) {
       const sql = 去许可删除(去注释(f));
       for (const [禁, re] of 禁止的语句) {
         expect(re.test(sql), `${f} 含有不允许的语句：${禁}`).toBe(false);
@@ -118,7 +118,13 @@ describe("迁移文件", () => {
     expect(拦(`DROP TABLE IF EXISTS "TradeOrder"; DROP TABLE IF EXISTS "Customer";`)).toEqual(["DROP"]);
     // 真有 DROP 的只有 066 和 107（重建 EntBlocker）这两个文件
     const 带删除 = 文件.filter((f) => /\bDROP\b/i.test(去注释(f)));
-    expect(带删除).toEqual([许可删除的文件, 许可重建的文件]);
+    expect(带删除.sort()).toEqual([许可清理号键的文件, 许可删除的文件, 许可重建的文件].sort());
+    // 号键清理那份：只许名单里的索引 / 触发器、IF EXISTS，名单全删到
+    const 句 = 去注释(许可清理号键的文件).split(";").map((x) => x.trim()).filter(Boolean);
+    for (const x of 句) expect(x, x).toMatch(许可清理号键的语句);
+    expect(句.length).toBe(许可删除的索引.length + 许可删除的触发器.length);
+    expect(许可清理号键的语句.test('DROP TABLE IF EXISTS "Customer_phoneKey_idx"')).toBe(false);
+    expect(许可清理号键的语句.test('DROP INDEX IF EXISTS "Customer_deletedAt_createdAt_id_idx"')).toBe(false);
   });
 
   it("ALTER TABLE 只许 ADD COLUMN——改列、改约束、改名都得走 REBUILD_DB=1（107 的重建改名除外，另钉）", () => {

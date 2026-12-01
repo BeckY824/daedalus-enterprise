@@ -49,3 +49,13 @@ export const 许可搜索索引的文件 = "141-search-trigram.sql";
 export const 许可搜索索引的表 = ["CustomerSearch", "CustomerExtraSearch"];
 /** 触发器挂在哪几张源表上 */
 export const 许可搜索索引的源表 = ["Customer", "CustomerExtra"];
+
+/**
+ * 迁移目录里第四个例外（2026-12-03，migrations/20261203200000-phone-key-dot.sql）：号键替换表加了「.」，式子变了，
+ * 老名字的五个号键表达式索引、141 的六个老触发器要删掉（新的由 021 / 137 / 142 / 156 / 141 用带 2 的新名字建）。
+ * 只许 `DROP INDEX|TRIGGER IF EXISTS "<名单里的名字>"` 这一种写法，不碰任何表和数据。名单只许删、不许往里加。
+ */
+export const 许可清理号键的文件 = "20261203200000-phone-key-dot.sql";
+export const 许可删除的索引 = ["Customer_phoneKey_idx", "Contact_phoneKey_idx", "ContactMethod_kind_valueKey_idx", "CustomerExtra_wechatPhoneKey_idx", "CustomerExtra_whatsappPhoneKey_idx"];
+export const 许可删除的触发器 = ["CustomerSearch_ai", "CustomerSearch_ad", "CustomerSearch_au", "CustomerExtraSearch_ai", "CustomerExtraSearch_ad", "CustomerExtraSearch_au"];
+export const 许可清理号键的语句 = new RegExp(`^DROP (?:INDEX IF EXISTS "(?:${许可删除的索引.join("|")})"|TRIGGER IF EXISTS "(?:${许可删除的触发器.join("|")})")$`);
