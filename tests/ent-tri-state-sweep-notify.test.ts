@@ -177,3 +177,51 @@ describe("站内按人合成（阶段 3）", () => {
     expect(await 记(人[1])).toHaveLength(0);
   });
 });
+
+describe("按收件人归堆与切批（复审 r2）", () => {
+  const 回 = (u: string) => prisma.entNotice.findMany({ where: { userId: u, dedupeKey: { startsWith: "tri-pooled:" } }, select: { title: true, body: true } });
+
+  it("两位停用负责人归到同一位上级 → 该上级 1 条（一位收件人一批）", async () => {
+    const 甲 = (await prisma.user.create({ data: { email: "jia", name: "甲", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 甲, bizRole: "sales_mgr", line: "内贸" } });
+    await prisma.entMember.updateMany({ where: { userId: { in: 人 } }, data: { managerId: 甲, line: "内贸" } });
+    await prisma.customer.updateMany({ data: { bizLine: "内贸" } });
+    await prisma.user.updateMany({ where: { id: { in: 人 } }, data: { active: false } });
+    invalidateSettingsCache();
+    夜扫回海批.大小 = 2;
+    await 三态夜扫(第(211));
+    expect(await prisma.customerPool.count()).toBe(4);
+    const 给甲 = await 回(甲);
+    expect(给甲).toHaveLength(1);
+    expect(给甲[0].title).toContain("4 位客户");
+    expect(await 日志()).toBe(1);
+  });
+
+  it("切批不超过上限：放这一堆会超就先切掉当前批（单人超上限的除外）", async () => {
+    夜扫回海批.大小 = 3;
+    // 乙 2 位、丙 2 位：2+2 > 3 → 两批，不是一批 4 位
+    await 三态夜扫(第(211));
+    expect(await prisma.customerPool.count()).toBe(4);
+    expect(await 日志()).toBe(2);
+  });
+});
+
+describe("已回公海正文字数与补发标题", () => {
+  const 一位 = (id: string, 名: string) => ({ id, name: 名, shortName: null, customerNo: null, 原负责人: "", 第几次: 1, bizLine: "内贸" as string | null });
+
+  it("长客户名：正文不超 2000 字，「另有 N 家」行不被截掉", async () => {
+    const org = await 读组织();
+    const 长 = "长".repeat(80);
+    await 已回公海通知(Array.from({ length: 30 }, (_, i) => 一位(`z-${i}-xxxx`, `${长}${i}`)).map((x) => ({ ...x, 原负责人: 人[0] })), org, "2026-11-01");
+    const [n] = await prisma.entNotice.findMany({ where: { userId: 人[0], dedupeKey: { startsWith: "tri-pooled:" } } });
+    expect(n.body.length).toBeLessThanOrEqual(2000);
+    expect(n.body.split("\n").at(-1)).toMatch(/^……另有 \d+ 家/);
+  });
+
+  it("补发的标题带日期、不写「今天」", async () => {
+    const org = await 读组织();
+    await 已回公海通知(["a", "b"].map((id) => ({ ...一位(`${id}-1-xxxx`, `客户${id}`), 原负责人: 人[0] })), org, "2026-11-01", "11-01");
+    const [n] = await prisma.entNotice.findMany({ where: { userId: 人[0], dedupeKey: { startsWith: "tri-pooled:" } } });
+    expect(n.title).toBe("2 位客户（11-01 自动）即将回收阶段期满没人处理，已回客户公海");
+  });
+});

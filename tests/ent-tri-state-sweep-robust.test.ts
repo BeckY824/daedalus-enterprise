@@ -9,13 +9,32 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
-const 坏 = vi.hoisted(() => ({ ids: new Set<string>() }));
+const 坏 = vi.hoisted(() => ({ ids: new Set<string>(), 一次: new Set<string>() }));
+const 通知崩 = vi.hoisted(() => ({ 次: 0 }));
+vi.mock("@/lib/enterprise/tri-state-notice", async (orig) => {
+  const m = await orig<typeof import("@/lib/enterprise/tri-state-notice")>();
+  return {
+    ...m,
+    已回公海通知: async (...a: Parameters<typeof m.已回公海通知>) => {
+      if (通知崩.次 > 0) {
+        通知崩.次--;
+        throw new Error("模拟：补发发通知失败");
+      }
+      return m.已回公海通知(...a);
+    },
+  };
+});
 vi.mock("@/lib/enterprise/pool-link", async (orig) => {
   const m = await orig<typeof import("@/lib/enterprise/pool-link")>();
   return {
     ...m,
     客户名下在推项目进公海: async (tx: unknown, 们: { id: string }[], ...rest: unknown[]) => {
       if (们.some((c) => 坏.ids.has(c.id))) throw new Error("模拟：写项目失败");
+      const 一 = 们.find((c) => 坏.一次.has(c.id));
+      if (一) {
+        坏.一次.delete(一.id);
+        throw new Error("模拟：库忙一次");
+      }
       return (m.客户名下在推项目进公海 as (...a: unknown[]) => Promise<unknown>)(tx, 们, ...rest);
     },
   };
@@ -23,7 +42,7 @@ vi.mock("@/lib/enterprise/pool-link", async (orig) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 三态夜扫, 三态扫过键 } from "@/lib/enterprise/tri-state-db";
+import { 三态夜扫, 三态扫过键, 夜扫回海批 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
@@ -38,6 +57,8 @@ beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
   坏.ids.clear();
+  坏.一次.clear();
+  夜扫回海批.重试等待毫秒 = 0;
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.spyOn(console, "error").mockImplementation(() => {});
   乙 = (await prisma.user.create({ data: { email: "yi", name: "乙", title: "", role: "SALES", password: "x" } })).id;
@@ -52,6 +73,9 @@ beforeEach(async () => {
   await prisma.entCustomerClock.updateMany({ data: { noticeCount: 3, lastNoticeDay: 加天(起, 200) } });
 });
 afterEach(() => {
+  通知崩.次 = 0;
+  夜扫回海批.重试等待毫秒 = 3000;
+  夜扫回海批.出错上限 = 50;
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -95,5 +119,45 @@ describe("逐位兜错", () => {
     const 三晚 = await 三态夜扫(第(213));
     expect(三晚!.进公海).toEqual([客户们[1]]);
     expect(await 公海里()).toEqual([...客户们].sort());
+  });
+});
+
+describe("补发出错、第二轮重试、出错过多", () => {
+  it("补发已回公海提醒抛错：记一笔后当晚照收", async () => {
+    // 造一位「前一晚自动进了公海、还没发过已回公海」的客户，让补发走到发通知这一步，并让它抛错
+    const 补 = (await prisma.customer.create({ data: { name: "补发客户", phone: "13900000001", salesOwnerId: 乙, createdAt: new Date("2026-10-01T10:00:00+08:00") } })).id;
+    await prisma.entCustomerStateLog.create({ data: { customerId: 补, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海：模拟", at: 第(210) } });
+    await prisma.customerOwnerLog.create({ data: { customerId: 补, userId: 乙, kind: "pool-release", fromOwnerId: 乙, at: 第(210) } });
+    通知崩.次 = 1;
+    const 明细 = await 三态夜扫(第(211));
+    expect(通知崩.次).toBe(0);
+    expect(明细!.进公海).toHaveLength(3);
+    expect(await 公海里()).toEqual([...客户们].sort());
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("补发已回公海提醒出错"), expect.any(Error));
+  });
+
+  it("第一次抛错、第二轮成功的那位当晚收进，有通知，不算出错", async () => {
+    坏.一次.add(客户们[1]);
+    const 明细 = await 三态夜扫(第(211));
+    expect(明细!.出错).toEqual([]);
+    expect(明细!.进公海.sort()).toEqual([...客户们].sort());
+    expect(await 公海里()).toEqual([...客户们].sort());
+    const 通知 = await prisma.entNotice.findMany({ where: { userId: 乙, dedupeKey: { startsWith: "tri-pooled:" } } });
+    expect(通知).toHaveLength(1);
+    expect(通知[0].title).toContain("今天 3 位客户");
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "自动进客户公海时出错" } } })).toBe(0);
+  });
+
+  it("出错超过上限：不写「当天已扫」记号，下一分钟重来；修好后收上", async () => {
+    夜扫回海批.出错上限 = 1;
+    坏.ids.add(客户们[0]);
+    坏.ids.add(客户们[1]);
+    const 明细 = await 三态夜扫(第(211));
+    expect(明细!.出错).toHaveLength(2);
+    expect(String((await getSetting<string>(三态扫过键)) ?? "")).not.toContain(加天(起, 211));
+    坏.ids.clear();
+    const 再 = await 三态夜扫(第(211));
+    expect(再!.进公海.sort()).toEqual([客户们[0], 客户们[1]].sort());
+    expect(String(await getSetting<string>(三态扫过键))).toContain(加天(起, 211));
   });
 });

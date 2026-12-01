@@ -170,11 +170,13 @@ async function 人名(ids: string[]): Promise<Map<string, string>> {
 
 /** 「已回公海」合成通知里最多列几家，其余写「另有 N 家」（同 汇总文字 的 30） */
 const 回海列几家 = 30;
+/** 列出的家数行合起来最多多少字：notify.ts 正文 2000 字截断，要给「另有 N 家」行和抄送句留 200 字，放不下的并进「另有 N 家」 */
+const 回海正文字数 = 1800;
 
 type 回海条 = { x: 自动收了; 负责人: string };
 
 /** 一位收件人这一轮的「已回公海」：只 1 家保持原来那句（带客户名）；2 家起合成一条「今天 N 位客户已回客户公海」，正文逐家列、点进去到公海页 */
-function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string): { title: string; body: string } {
+function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string, 日标?: string): { title: string; body: string } {
   const 数 = 条们.length;
   if (数 === 1) {
     const { x } = 条们[0];
@@ -183,12 +185,21 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
     if (种类 === "代收") return { title: `停用账号名下的客户「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
     return { title: `下属的客户「${通知里的客户名(x)}」第 ${x.第几次} 次被自动收回，已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定" };
   }
+  // 日标 = 补发那条（隔天才发）：不写「今天」，带客户进公海那天的日期
+  const 量 = 日标 ? `${数} 位客户（${日标} 自动）` : `今天 ${数} 位客户`;
   const title =
-    种类 === "本人" ? `今天 ${数} 位客户即将回收阶段期满没人处理，已回客户公海`
-    : 种类 === "代收" ? `停用账号名下今天 ${数} 位客户即将回收阶段期满没人处理，已回客户公海`
-    : `下属今天 ${数} 位客户第 2 次起被自动收回，已回客户公海`;
-  const 行 = 条们.slice(0, 回海列几家).map(({ x, 负责人 }) => `「${通知里的客户名(x)}」${x.第几次 >= 2 ? `（第 ${x.第几次} 次被自动收回）` : ""}${种类 === "本人" ? "" : `，原负责人 ${名(负责人)}`}`);
-  if (数 > 回海列几家) 行.push(`……另有 ${数 - 回海列几家} 家，到客户公海里看`);
+    种类 === "本人" ? `${量}即将回收阶段期满没人处理，已回客户公海`
+    : 种类 === "代收" ? `停用账号名下${量}即将回收阶段期满没人处理，已回客户公海`
+    : `下属${量}第 2 次起被自动收回，已回客户公海`;
+  const 全行 = 条们.map(({ x, 负责人 }) => `「${通知里的客户名(x)}」${x.第几次 >= 2 ? `（第 ${x.第几次} 次被自动收回）` : ""}${种类 === "本人" ? "" : `，原负责人 ${名(负责人)}`}`);
+  const 行: string[] = [];
+  let 字 = 0;
+  for (const l of 全行.slice(0, 回海列几家)) {
+    if (字 + l.length + 1 > 回海正文字数) break;
+    行.push(l);
+    字 += l.length + 1;
+  }
+  if (行.length < 数) 行.push(`……另有 ${数 - 行.length} 家，到客户公海里看`);
   return { title, body: 行.join("\n") + (种类 === "抄送" ? "\n要不要标无效由条线总管理在公海回收站里定" : "") };
 }
 
@@ -198,7 +209,7 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
  * 夜扫一批里同一位负责人的客户不拆（tri-state-db.ts 按负责人分批），所以一位负责人当晚一条。
  * key = tri-pooled:<日>:<这一组里最小的客户 id>（抄送另加 :cc）：同一人同一组重发不重复；补发（崩后重跑）取的是还没发过的那些，最小 id 不会和已发的撞
  */
-export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string): Promise<void> {
+export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
   const 本 = new Map<string, 回海条[]>();
   const 代 = new Map<string, 回海条[]>();
   const 抄 = new Map<string, 回海条[]>();
@@ -221,7 +232,7 @@ export async function 已回公海通知(们: readonly 自动收了[], org: 组�
   const 发 = async (种类: "本人" | "代收" | "抄送", m: Map<string, 回海条[]>) => {
     for (const [u, 条们] of m) {
       const 最小 = 条们.map((c) => c.x.id).sort()[0];
-      const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）");
+      const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）", 日标);
       await notify([u], { kind: "回收", title, body, link: "/pool", key: `tri-pooled:${今天}:${最小}${种类 === "抄送" ? ":cc" : ""}` });
     }
   };

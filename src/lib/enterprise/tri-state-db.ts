@@ -42,6 +42,7 @@ import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效�
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
+import { 找直属上级, 本人在职 } from "./tri-state-people";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -576,6 +577,8 @@ export async function 三态夜扫(现在: Date = new Date()): Promise<三态夜
   const 明细 = await 看全部(() => 按客户扫(规则, 现在, 今天));
   // S8：市场成员判定变了的人报给系统管理员（动态引：那边引着 notify、audit）
   await (await import("./tri-state-market")).市场成员变化(await 读组织(), 今天);
+  // 出错超过 夜扫回海批.出错上限 位：不是个别客户的事，是整段出了问题。不写「当天已扫」记号，让下一分钟重来
+  if (明细.出错.length > 夜扫回海批.出错上限) return 明细;
   await setSetting(三态扫过键, `${今天} ${JSON.stringify(规则.三态)}`);
   return 明细;
 }
@@ -665,20 +668,32 @@ async function 标掉公海里的(现在: Date, 今天: string): Promise<number>
 }
 
 /** 一批最多收多少位再做后手（挂靠通知、操作日志、已回公海通知）；同一位负责人的不拆开（站内按人合成一条，E-672）。测试可改小 */
-export const 夜扫回海批 = { 大小: 500 };
+export const 夜扫回海批 = { 大小: 500, 重试等待毫秒: 3000, 出错上限: 50 };
 /** 已发过「已回公海」的客户 id，按上海日存最近 3 天（Setting）：崩后重跑靠它认出「已进公海、没发过」的补发 */
 export const 回海已通知键 = "entTriPooledNotified";
 type 回海已通知 = Record<string, string[]>;
 
-/** 把要收的按原负责人归堆，堆（整位负责人）凑够 夜扫回海批.大小 就切一批；一位负责人超过一批的整位一批 */
-async function 按负责人分批(ids: readonly string[]): Promise<string[][]> {
-  const 主 = new Map<string, string>();
-  for (const 段 of 分批(ids)) for (const c of await prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })) 主.set(c.id, c.salesOwnerId);
+/**
+ * 把要收的按「收件人」归堆：在职负责人 = 本人；停用负责人 = 他停用前的直属上级（找直属上级，同 已回公海通知 的代收），
+ * 同一位代收上级 / 系统管理员一晚只收一条，所以他们的客户归成一堆。堆（整堆）放进当前批会超 夜扫回海批.大小 就先切掉当前批再放；
+ * 一堆自己超过一批的单独一批
+ */
+async function 按负责人分批(ids: readonly string[], org: 组织): Promise<string[][]> {
+  const 主 = new Map<string, { 人: string; 线: string | null }>();
+  for (const 段 of 分批(ids)) for (const c of await prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, bizLine: true } })) 主.set(c.id, { 人: c.salesOwnerId, 线: c.bizLine });
   const 堆 = new Map<string, string[]>();
-  for (const id of ids) 堆.set(主.get(id) ?? "", [...(堆.get(主.get(id) ?? "") ?? []), id]);
+  for (const id of ids) {
+    const m = 主.get(id);
+    const 键 = !m ? "" : 本人在职(org, m.人) ? `本:${m.人}` : `代:${[...找直属上级(org, m.线, m.人)].sort().join(",")}`;
+    堆.set(键, [...(堆.get(键) ?? []), id]);
+  }
   const 批们: string[][] = [];
   let 当前: string[] = [];
   for (const 人 of 堆.values()) {
+    if (当前.length && 当前.length + 人.length > 夜扫回海批.大小) {
+      批们.push(当前);
+      当前 = [];
+    }
     当前.push(...人);
     if (当前.length >= 夜扫回海批.大小) {
       批们.push(当前);
@@ -699,7 +714,8 @@ async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今
   忘掉企业版范围();
   await (await import("./attach-approval")).进公海挂靠通知(ids);
   // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
-  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天);
+  // 补发（三态 = null）是隔天才发的：标题带上客户进公海那天的日期，不写「今天」
+  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5));
   await recordAudit({
     user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null,
     summary: `${ids.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
@@ -737,8 +753,9 @@ async function 补发回海提醒(org: 组织, 今天: string): Promise<number> 
     ]);
     for (const c of 客户们) {
       const 这条 = 要.filter((x) => x.customerId === c.id).at(-1);
-      const 从 = 放.find((x) => x.customerId === c.id)?.fromOwnerId;
-      if (!这条 || !从) continue;
+      if (!这条) continue;
+      const 从 = 放.find((x) => x.customerId === c.id && x.at <= 这条.at)?.fromOwnerId;
+      if (!从) continue;
       const 日 = beijingDay(这条.at);
       按日.set(日, [...(按日.get(日) ?? []), { id: c.id, name: c.name, shortName: c.shortName, customerNo: c.customerNo, 原负责人: 从, 第几次: 全痕.filter((x) => x.customerId === c.id && x.at <= 这条.at).length, bizLine: c.bizLine }]);
     }
@@ -754,7 +771,12 @@ async function 补发回海提醒(org: 组织, 今天: string): Promise<number> 
 async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string): Promise<三态夜扫明细> {
   const org = await 读组织();
   // 上一遍收到一半崩了：已进公海、还没发过「已回公海」的先补发（要在 要收 判空之前，崩后重跑时他们已不是候选了）
-  await 补发回海提醒(org, 今天);
+  // 补发出错不能拦住今晚的扫：记一笔，下一晚再补
+  try {
+    await 补发回海提醒(org, 今天);
+  } catch (e) {
+    console.error("三态夜扫：补发已回公海提醒出错，今晚照扫，下一晚再补", e);
+  }
   const ids = await 候选客户(prisma);
   const 明细 = 空明细();
   const 要收: string[] = [];
@@ -769,11 +791,10 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
   await 钉住老签约();
   const 号码表 = await 退回号码种类表();
   // 按批收、收完一批就做这一批的后手（挂靠通知、操作日志、已回公海通知）：中途崩了，已收完的批不丢提醒（E-672）
-  for (const 批 of await 按负责人分批(收)) {
-    const 收了: 自动收了[] = [];
+  const 逐位收 = async (批: readonly string[], 收了: 自动收了[], 出错: { id: string; 错: string }[]) => {
     for (const id of 批) {
       // 逐位兜错：一位抛错（库忙用尽、事务超时、数据异常）只跳过这一位，当晚其余照收；
-      // 夜扫整段仍算成功、记号照写，不会因为同一位一直出错每分钟整套重算
+      // 夜扫整段仍算成功、记号照写，不会因为同一位一直出错每分钟整套重算（出错太多除外，见 三态夜扫）
       try {
         const x = await 自动进公海一位(id, 规则, org, 现在, 今天, 号码表);
         if (x) {
@@ -781,12 +802,29 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
           明细.进公海.push(id);
         }
       } catch (e) {
-        明细.出错.push({ id, 错: (e instanceof Error ? e.message : String(e)).slice(0, 300) });
-        console.error(`三态夜扫：客户 ${id} 自动进公海出错，已跳过`, e);
+        出错.push({ id, 错: (e instanceof Error ? e.message : String(e)).slice(0, 300) });
+        // 只给前 20 条打堆栈，其余只打 id（几千位同错时不刷屏）
+        if (出错.length <= 20) console.error(`三态夜扫：客户 ${id} 自动进公海出错，已跳过`, e);
+        else console.error(`三态夜扫：客户 ${id} 自动进公海出错，已跳过`);
       }
     }
-    await 收完一批后(收了, org, 今天, 规则.三态);
+  };
+  const 批们 = await 按负责人分批(收, org);
+  let 末批: 自动收了[] = [];
+  const 第一轮出错: { id: string; 错: string }[] = [];
+  for (const [i, 批] of 批们.entries()) {
+    const 收了: 自动收了[] = [];
+    await 逐位收(批, 收了, 第一轮出错);
+    // 最后一批的后手留到出错的重试之后再做（重试收上的并进来）
+    if (i === 批们.length - 1) 末批 = 收了;
+    else await 收完一批后(收了, org, 今天, 规则.三态);
   }
+  // 所有批收完后，出错的隔几秒再试一轮（库忙多半是一时的）；第二轮仍失败的才记日志留到次日
+  if (第一轮出错.length) {
+    if (夜扫回海批.重试等待毫秒 > 0) await new Promise((r) => setTimeout(r, 夜扫回海批.重试等待毫秒));
+    await 逐位收(第一轮出错.map((x) => x.id), 末批, 明细.出错);
+  }
+  await 收完一批后(末批, org, 今天, 规则.三态);
   if (明细.出错.length) {
     await recordAudit({
       user: 系统, action: "pool", entity: "Customer", entityId: null,
