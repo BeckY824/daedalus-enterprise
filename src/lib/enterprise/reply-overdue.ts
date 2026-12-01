@@ -641,13 +641,24 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     超时转生效时刻(现在), 历史起算时刻(现在), 读组织于(prisma), 换人记录of(行们, 往回看起点(现在, 分配起链往回看天 + 1)),
     导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
   ]);
+  // 转满次数一次取回（≤400 一段，免得循环里逐条 count）
+  const 转次数们 = new Map<string, number>();
+  const 带转出ids = 行们.filter((p) => p.replyOverdue && !p.replyOverdue.stoppedAt && p.replyOverdue.holderId === p.ownerId && p.replyOverdue.overdueAt).map((p) => p.id);
+  for (let i = 0; i < 带转出ids.length; i += 400) {
+    const 段 = await prisma.projectNodeLog.groupBy({
+      by: ["projectId"],
+      where: { projectId: { in: 带转出ids.slice(i, i + 400) }, kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } },
+      _count: true,
+    });
+    for (const g of 段) 转次数们.set(g.projectId, g._count);
+  }
   for (const p of 行们) {
     const 行 = p.replyOverdue;
     const 接手 = 接手of.get(p.id) ?? 现在;
     if (行 && !行.stoppedAt) {
       if (行.holderId !== p.ownerId) 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(接手) });
       // 转满 3 次的不会再转走：不显示「转走」倒计时（P-转-48）
-      else if (行.overdueAt && (await 已自动转次数(p.id)) >= 自动转上限) continue;
+      else if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) continue;
       else 结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt) } : { 种: "超时", 截止: 超时提醒到期(行.since) });
       continue;
     }
@@ -947,7 +958,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   // 转满 3 次（P-转-48）：留在最后一位手里不再转，提醒和自留一样只到本人，到「转」那一步再提醒一次建线索人的直属上级
   const 满 = 能转 && (await 已自动转次数(p.id)) >= 自动转上限;
   const 分来 = 能转 && !满;
-  if (满 && 步 === "转") await 记转满(转满们, p, org);
+  if (满 && (步 === "转" || 步 === "再提醒")) await 记转满(转满们, p, org);
   // 再提醒 = 转出落在不执行时段、下一个工作日 08:00 重新计时后的那次提醒（11-22）；自留的本来就不转，不用为转出重新计时
   if (步 === "再提醒" && !分来) return;
   if (步 === "提醒" || 步 === "再提醒") {

@@ -192,6 +192,22 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(await 满通知(销管.id)).toHaveLength(1);
   });
 
+  it("转满后第 4 次「转」落在不执行时段（提醒发在北京 21:45，转点 22:15）：转为「再提醒」也记转满，直属上级收 1 条汇总、不转出、再扫不重发", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    expect(await 已自动转次数(id)).toBe(自动转上限);
+    const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+    expect(await 超时转扫一遍(京("2026-11-20 21:45"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    for (const t of ["2026-11-20 22:00", "2026-11-20 23:30", "2026-11-21 09:30", "2026-11-22 09:30", "2026-11-23 09:30"]) {
+      expect(await 超时转扫一遍(京(t))).toMatchObject({ 转出: 0 });
+    }
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    expect(await 已自动转次数(id)).toBe(3);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(最后);
+    await 超时转扫一遍(京("2026-11-23 10:30"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+  });
+
   it("E-532 销售建的线索转满、他没有直属上级：只记日志，谁都不提醒", async () => {
     const id = await 建线索(甲, 丁, 京("2026-11-20 15:00"));
     await 走三次();
