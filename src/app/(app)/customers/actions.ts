@@ -42,7 +42,7 @@ import { 查电话, 规整手机号, 认回打码号 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
-import { 分片 } from "@/lib/sql-chunk";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, 数随客户带走的公海持有项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
@@ -1603,18 +1603,6 @@ async function 移交中挡(ids: string[], to: string): Promise<string | null> {
   return `${中.size} 名${b.customer}正在移交（等接手人确认），不能再转；要换人先撤回，或等对方拒收${中.size < 要换.length ? "，整批已阻止" : ""}`;
 }
 
-/** 一批 id 每段 500 位查一次再拼回来（带否定条件的 IN 过 999 位 Prisma 拆不了批，会整句报错） */
-function 分段(ids: readonly string[]): string[][] {
-  const 出: string[][] = [];
-  for (let i = 0; i < ids.length; i += 500) 出.push(ids.slice(i, i + 500));
-  return 出;
-}
-async function 分段查<T>(ids: readonly string[], 查: (段: string[]) => Promise<T[]>): Promise<T[]> {
-  const 出: T[] = [];
-  for (const 段 of 分段(ids)) 出.push(...(await 查(段)));
-  return 出;
-}
-
 /** 换负责人前（当场换、发起交接都问）：要换人的客户名下有验证中的线索就整批拦（X-77，同 移交中挡 只看真要换的） */
 async function 验证中挡(ids: string[], to: string): Promise<string | null> {
   if (!企业版()) return null;
@@ -1704,8 +1692,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
   const 严 = 企业版();
   // 上千位一起撤：下面几处 IN 都按段查，不然过 999 个参数报错
-  const 看得到 = new Set((await Promise.all(分段(ids).map((段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } })))).flat().map((c) => c.id));
-  const 还归他 = new Set((await Promise.all(分段(ids).map((段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } }))))).flat().map((c) => c.id));
+  const 看得到 = new Set((await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
+  const 还归他 = new Set((await 分段查(ids, (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })))).map((c) => c.id));
   const 在职的 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(去重.map((x) => x.值))] }, active: true }, select: { id: true } })).map((u) => u.id));
   // 只撤我自己刚才那一下（2026-10-28 越权排查）：原值、新负责人都是前端传的，不对上换负责人记录，业务员能把同事的客户「撤」给自己
   const 我换的 = await 是我刚换的(去重.map((x) => ({ customerId: x.id, 原: x.值, 现: 新负责人 })), me.id);
@@ -1727,7 +1715,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
     结果 = await 看全部(() => 查完再写(async (tx) => {
       // 条件里再带一次新负责人：查完到这里之间被人改走了就不动（企业版：整批不动）
       const 还在 = new Set<string>();
-      for (const 段 of 分段(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
+      for (const 段 of 分片(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
       const 这批 = 退.filter((x) => 还在.has(x.id));
       if (严 && 这批.length < 退.length) return { 错: `${退.length - 这批.length} 位${b.customer}的负责人刚又被改过` };
       if (严 && 带过来) {
@@ -1737,7 +1725,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       const 组 = new Map<string, string[]>();
       for (const x of 这批) 组.set(x.值, [...(组.get(x.值) ?? []), x.id]);
       for (const [原, cs] of 组) {
-        for (const 段 of 分段(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
+        for (const 段 of 分片(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
         // 企业版被撤的那条记录删掉、不另记（P-撤销-01），操作日志照记（下面 recordAudit）
         if (严) await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id);
         else await 记换负责人(tx, cs.map((customerId) => ({ customerId, from: 新负责人, to: 原 })), me.id, "undo");
