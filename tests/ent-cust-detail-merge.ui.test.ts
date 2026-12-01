@@ -128,7 +128,7 @@ beforeAll(async () => {
           卡:{客户:{name:o.公司名||'客户A',shortName:'A',school:null,customerType:null,customerAttr:null,地区:'',addrDetail:null,website:null},联系人:[{name:'王总',position:'采购',给联系方式:true,phone:'138****0001',email:null,wechat:null,号码们:[]},{name:'李工',position:null,给联系方式:false,phone:null,email:null,wechat:null,号码们:[]}]},
           可改联系人:[],项目区:{customerId:'a',页签们:o.空?[]:o.两个?页签们:[页签们[0]],锁数:0,当前:o.空?null:当前},
           沟通:[{id:'rf1',type:'PHONE',method:null,content:'我项目上的沟通',occurredAt:'2026-10-03T02:00:00.000Z',who:'QA',项目:{id:'p1',名:'项目一'}},{id:'rf2',type:'OTHER',method:null,content:'没填方式的沟通',occurredAt:'2026-10-02T02:00:00.000Z',who:'QA',项目:{id:'p1',名:'项目一'}}],
-          待办:{任务:[],计划:[]},号码种类:[],职务选项:[]}}/>
+          待办:o.带标?{任务:[{id:'t1',title:'打电话',dueAt:null,dueHasTime:null,接手自:'乙'},{id:'t2',title:'自己建的任务',dueAt:null,dueHasTime:null},{id:'t3',title:'长名任务',dueAt:null,dueHasTime:null,接手自:'AbdulRahmanIbnMohammedAlSaudiArabianTradingCompanyRepresentative'}],计划:[{id:'p1',subject:'回访',plannedAt:null,plannedHasTime:null,接手自:'乙'}]}:{任务:[],计划:[]},号码种类:[],职务选项:[]}}/>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -192,6 +192,31 @@ it("页签切换后左栏「关键」跟着换：本项目主联系人排最前�
     expect(await page.locator(".rec-contact", { hasText: "李工" }).getByTestId("contact-project-role").count()).toBe(0);
     expect(await page.locator(".cd-pj-pills").getByRole("tab", { selected: true }).getAttribute("href")).toBe("/customers/a?project=p2");
     expect(await page.locator(".rec-zone").getAttribute("data-project")).toBe("p2");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("受限客户详情：搬来的待办、计划带「从 乙 接手带来」小标，自己建的没有；长名一行省略；1280 / 375 不横滚", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    for (const w of [1280, 375]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.evaluate(() => (window as unknown as { __renderR: (o: object) => void }).__renderR({ 带标: true }));
+      await page.getByTestId("restricted-customer-detail").waitFor();
+      const 行 = (t: string) => page.locator(".rec-task", { hasText: t });
+      expect(await page.locator(".rec-task-carry").count(), `宽 ${w}`).toBe(3);
+      expect(await 行("回访").locator(".rec-task-carry").innerText()).toBe("从 乙 接手带来");
+      expect(await 行("打电话").locator(".rec-task-carry").innerText()).toBe("从 乙 接手带来");
+      expect(await 行("自己建的任务").locator(".rec-task-carry").count()).toBe(0);
+      const m = await 行("长名任务").locator(".rec-task-carry").evaluate((e) => ({ 高: e.getBoundingClientRect().height, 省略: e.scrollWidth > e.clientWidth }));
+      expect(m.高).toBeLessThan(30);
+      expect(m.省略).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `宽 ${w}`).toBe(true);
+    }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

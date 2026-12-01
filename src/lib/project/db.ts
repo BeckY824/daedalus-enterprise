@@ -34,6 +34,7 @@ import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
+import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
 import { 生效组织规则 } from "./org-rules-store";
@@ -650,14 +651,14 @@ async function 在职(tx: Prisma.TransactionClient, userId: string) {
  * 负责人得在职，主联系人得是这位客户的。节点、交付两项不走这里。
  * 换负责人 = 转让：能转让项目的人（企业版 = 总管理、负责人的实线上级、负责人本人；不是企业版 = 负责人本人、老板、主管）能转，
  * 只改这一个项目，记谁、何时、从谁到谁；别的字段 = 编辑内容，只给 能管项目 的人（企业版 C2：总管理、上级能转不能改）。
- * 带待办（企业版 C-06，转让弹窗的勾）：原负责人在这个项目上没做完的待办带给新负责人 / 关掉，没传不碰（lib/project/carry-tasks.ts）。
+ * 转让带待办（企业版 C-06，11-30 客户 E-566：项目转让和客户转让同一把尺）：原负责人在这个项目上没做完的待办、跟进计划一律搬给新负责人，不给勾、接口也不收这个参数（lib/project/carry-tasks.ts）。
  * 公海里的项目能转让的人指了新负责人 = 出公海。建档人（creatorId）不在这里、哪里都不给改。
  * 没传的 = 不动（11-02 卡片就地改一次只交一格）：名称、负责人、金额、币种、备注也按「传了才改」，
  * 别拿打开页面时的旧值把别人刚改的盖回去，也不会因为顺手带了只能看的金额被字段权限拦
  */
 export type 编辑项目改动 = Partial<向导项目> & { contactId?: string | null; expectedDealAt?: string | null; projTag?: string | null; logisticsStatus?: string | null } & Partial<Record<keyof 项目级别和地址, string | null>>
   & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号>;
-export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动, 带待办?: boolean): Promise<结果 & { 变了?: string[]; 自动推到?: string[] }> {
+export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动): Promise<结果 & { 变了?: string[]; 自动推到?: string[] }> {
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
   // 项目来源补的是「只有主渠道」的占位：先看这人改不改得了这个项目，再落成子渠道名留空的那条渠道（channel-main.ts 落到渠道，在事务外）
   if (企业版() && 是主渠道入口(patch.channelId)) {
@@ -781,10 +782,14 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (换人) {
       const 原 = p.pooledAt ? (await 历史负责人(tx, p.id)) ?? (p.ownerId || null) : p.ownerId;
       await 将回收提醒跟着换人(tx, p, 原, 新.ownerId);
-      // 原负责人的待办（C-06）：勾着带给新负责人，不勾关掉；碰了几条写进这行留痕
-      const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带待办);
-      // 没碰待办（换负责人带待办关着、没传勾）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
-      await 记转让(tx, p, me.id, 原, 新.ownerId, "transfer", 待办痕(带待办, 几条) ?? 手动转让痕);
+      // 原负责人的待办和跟进计划（C-06、E-544、E-566）：一律搬给新负责人、不给勾；碰了几条写进这行留痕
+      // 原项目负责人是市场成员（渠运 / 市场管理，兼任销售的按销售算，不看客户归谁）：市场成员自己的待办、计划不搬不关（P-转-10）
+      // 动态引：market-transfer → carry-over-db → 本文件
+      const 市场手里 = 企业版() && !!org && (await import("@/lib/enterprise/market-transfer")).原负责人在市场手里(org, 原);
+      const 带 = 市场手里 ? undefined : true;
+      const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带);
+      // 没碰待办（开关关着、原负责人是市场成员）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
+      await 记转让(tx, p, me.id, 原, 新.ownerId, "transfer", 待办痕(带, 几条) ?? 手动转让痕);
       await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: 新.ownerId }, new Date());
     }
     const 推进 = await 按必填推进(tx, 规则, me, p.id);
@@ -1073,6 +1078,8 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 进公海关主题(tx, [p.id], me.id, 现在);
     await 项目们撤培育计划(tx, me, [p.id]);
     await 记转让(tx, p, me.id, p.ownerId, null, "pool-release", reason, 现在);
+    // E-604 三：导入的线索、负责人没记过有效沟通就手动放回 → 公海里带「导入后未沟通即放回」小标（建项目向导公海捞取不是放回，不标）
+    if (!选项?.分配放行) await 标导入未沟通放回(tx, [p.id], 现在);
     // 企业版项目退回只进线索公海，客户不动（M-公海-02；开关 单项目客户跟着进公海 关着，pool-link.ts）；p 是改之前查的，ownerId 还是原负责人
     if (await 单项目客户跟进公海(tx, p, me.id, 现在, reason)) 客户也进了 = p.customerId;
     await 进公海关待办(tx, p, p.ownerId, 现在);

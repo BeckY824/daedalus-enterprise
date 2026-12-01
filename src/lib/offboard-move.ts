@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
 import { 转项目 } from "@/lib/carry-over-db";
-import { 离职交接痕 } from "@/lib/project/carry-tasks";
+import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/owner-log-db";
 import { 转让痕 } from "@/lib/project/db";
 import { 进公海清负责人, 公海无负责人, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
@@ -40,6 +40,7 @@ export async function 离职转给接手人(
   await 记换负责人(tx, 分.客户.map((customerId) => ({ customerId, from: id, to: 接手人 })), 操作人, "deactivate");
   await tx.task.updateMany({ where: { id: { in: 分.待办 } }, data: { ownerId: 接手人 } });
   await tx.followPlan.updateMany({ where: { id: { in: 分.计划 } }, data: { ownerId: 接手人 } });
+  await 标接手带来(tx, { 待办: 分.待办, 计划: 分.计划 }, id);
   /**
    * 线索、渠道原本漏了转交：
    *   线索      —— 留在停用的人名下，列表按负责人筛选时谁都看不到，等于丢了

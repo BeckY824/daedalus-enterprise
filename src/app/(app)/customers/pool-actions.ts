@@ -17,7 +17,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 带走并记下在事务里, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户原负责人是, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
 import type { 带走数 } from "@/lib/carry-over";
 import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/enterprise/pool-rules";
@@ -28,6 +28,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
+import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
 import { 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
@@ -302,6 +303,8 @@ async function 放进公海连项目(tx: Prisma.TransactionClient, 们: { id: st
     await tx.customerPool.createMany({ data: 们.map((c) => ({ customerId: c.id, userId: 操作人, reason, at: 现在, ...(原.has(c.id) ? { prevCustStatus: 存原状态(原.get(c.id)) } : {}) })) });
     // 先项目后清负责人：项目那边靠客户原来的负责人认「他自己负责的」
     const 项目 = await 客户名下在推项目进公海(tx, 们, 操作人, reason === "手动" ? null : reason, 现在);
+    // E-604 三：导入的线索、原负责人没记过有效沟通就手动放回 → 公海里带小标
+    await 标导入未沟通放回(tx, 项目, 现在);
     await 客户进公海清负责人(tx, 们, 操作人);
     return 项目;
   });
@@ -803,8 +806,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 还给谁：x.值 是占位账号时活本来挂在进公海前的负责人名下，按 pool-release 认；客户本身回占位账号
       if (带过来) {
         const 实际旧 = 企业版() ? await 公海前负责人(tx, x.id, x.值) : x.值;
-        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
-        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
+        await 还带过来的活(tx, 带过来, x.id, 现, 实际旧);
         await 还项目(tx, 带过来.项目, x.id, 现, 实际旧, me.id);
       }
       // 出公海时补的潜客培育项目：没动过的删掉；动过的整笔回滚，这一位不撤
