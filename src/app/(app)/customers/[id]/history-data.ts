@@ -24,7 +24,7 @@ import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 批量批次, 批量说明, 折批量 } from "@/lib/enterprise/history-batch";
 import { 换负责人怎么来的, 转让留痕一句 } from "@/lib/owner-log";
 import { 无负责人占位名 } from "@/lib/pool";
-import { 人名显示, 历史分析来源, 补建创建人, 补建批次, 来源字 } from "@/lib/project/system-created";
+import { 人名显示, 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 位置文字, 换人文字 } from "@/lib/project/node-log-text";
 import { 字典of, 显示节点名 } from "@/lib/project/stage-dict";
@@ -355,7 +355,7 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
 /** 项目建档那一格：建档时间、建档人、怎么来的、首个节点、首任负责人；库里有的才摆 */
 async function 项目建档(projectId: string): Promise<建档格 | null> {
   const [p, 首节点, 首换人, 导入, 建档痕] = await 看全部(() => Promise.all([
-    prisma.project.findUnique({ where: { id: projectId }, select: { createdAt: true, creatorId: true, ownerId: true, source: true, importBatch: true, awaitAssignAt: true, phase: true, node: true, result: true } }),
+    prisma.project.findUnique({ where: { id: projectId }, select: { createdAt: true, creatorId: true, ownerId: true, source: true, importBatch: true, awaitAssignAt: true, phase: true, node: true, result: true, contractAmount: true } }),
     prisma.projectNodeLog.findFirst({ where: { projectId, kind: "node" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { fromPhase: true, fromNode: true, fromResult: true, toPhase: true, toNode: true, toResult: true } }),
     prisma.projectNodeLog.findFirst({ where: { projectId, kind: { not: "node" } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { fromOwnerId: true } }),
     prisma.entImportRow.findFirst({ where: { entity: "opportunity", targetId: projectId, kind: "create" }, select: { id: true } }),
@@ -370,6 +370,7 @@ async function 项目建档(projectId: string): Promise<建档格 | null> {
     : p.creatorId === 补建创建人 || p.importBatch === 补建批次 ? "系统补建（潜客培育）"
     : 导入 ? "导入"
     : 建档痕 && 批量批次(建档痕, 叫.原名(建档痕.userId)) ? "导入（后台补录）"
+    : p.source === 历史成交无合同来源 && !是历史成交无合同(p) ? `${来源字(p.source)}（已填合同金额，照常计入合计）`
     : p.source ? 来源字(p.source) : "普通";
   // 首个节点：建档那一行（没有来处）落在哪；第一行就是换节点的，换之前那格就是首个；一次没换过 = 现在这格
   const 首 = 首节点

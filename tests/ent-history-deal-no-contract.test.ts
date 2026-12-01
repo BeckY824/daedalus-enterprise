@@ -22,6 +22,8 @@ import { 项目现在 } from "../src/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 import { 无合同不计金额说明, 列头金额说明 } from "@/lib/project/amount-pending-words";
 import { 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
+import { 读项目详情 } from "../src/app/(app)/projects/[id]/load";
+import { 项目历史页 } from "../src/app/(app)/customers/[id]/history-data";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人;
@@ -115,5 +117,14 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
   it("数据来源筛选认这个值", async () => {
     const d = await 以(管, () => 读项目列表(管, { source: 历史成交无合同来源 } as never, undefined, undefined));
     expect(d.总数).toBe(3);
+  });
+  it("详情「数据来源」与建档「怎么来的」：补了合同金额后不再写无合同，说一句照常计入合计", async () => {
+    const 无合同 = await prisma.project.findFirstOrThrow({ where: { name: "历史无合同甲" } });
+    const 详 = async (id: string) => { const r = await 以(管, () => 读项目详情(管 as never, id)); if (r.种 !== "有") throw new Error("没读到"); return r.props.p.数据来源; };
+    expect(await 详(无合同.id)).toBe("历史成交・无合同");
+    expect(await 详(填合同id)).toBe("历史成交・无合同（已填合同金额，照常计入合计）");
+    const 怎么来 = async (id: string) => (await 项目历史页(id, (x) => x)).建档?.行们.find((r) => r.键 === "怎么来的")?.值;
+    expect(await 怎么来(无合同.id)).toBe("历史成交・无合同");
+    expect(await 怎么来(填合同id)).toBe("历史成交・无合同（已填合同金额，照常计入合计）");
   });
 });
