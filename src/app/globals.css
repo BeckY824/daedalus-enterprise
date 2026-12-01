@@ -2451,6 +2451,8 @@ button.ais-hd-b { cursor: pointer; }
 /* 项目列表项目名前「重复咨询」小标签（重复咨询第一步）：标签不缩，名字照旧单行省略（.fulltext） */
 .proj-name-tagged { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .proj-name-tagged .proj-repeat-tag { margin-inline-end: 0; flex-shrink: 0; }
+/* 「只看进度」行（已分给销售，点不进详情）：项目名后一枚不缩的小字，手机没有悬停也看得见 */
+.proj-name-tagged .proj-ro-note { flex: none; color: var(--text-muted); font-size: var(--fs-min); white-space: nowrap; cursor: default; }
 /* 看板卡片第二行：标签不缩、项目名照旧省略 */
 .pipe-card-m .proj-repeat-tag { flex: none; margin-inline-end: var(--s1); }
 /* 首页查重框里「在 X 名下新建线索」（重复咨询出口 C）：另起一行，键和结果那句可折行 */

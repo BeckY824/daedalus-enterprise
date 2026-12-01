@@ -61,6 +61,7 @@ import FilterSelect from "@/components/FilterSelect";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
+const 只看进度说明 = "已分给销售，只能看进度";
 const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索">重复咨询</Tag>;
 
 /** 看板列的颜色：三个阶段沿用商机管道的蓝绿黄（企业版进程列跟所在阶段），成功交付（企业版叫 交付结清）粉、没成（流失 / 丢单）灰 */
@@ -456,7 +457,10 @@ export default function ProjectsView({
     // 常驻：第一列是「这一行是谁」，钉左边、表格按列宽排；不钉的话长客户名、长负责人名把它和「进程」挤成两个字一行
     // 项目名整段显示、放不下折行（10-30 用户：「要显示完整」，原来两行截断）；企业版每格一行、放不下省略号悬停看全（11-01 会议 §11，DataList 单行）
     // 老客户重复咨询（重复咨询第一步）：项目名前一枚小标签「重复咨询」，悬停说清来历；名字照旧放不下省略号
-    { title: "项目", dataIndex: "name", width: 170, 常驻: true, render: (v: string, r: 项目行) => (r.重复咨询
+    // 只看进度（已分给销售、点不进详情）：名字悬停说明 + 行尾小字「只看进度」（手机没有悬停，小字就是提示），不靠颜色
+    { title: "项目", dataIndex: "name", width: 170, 常驻: true, render: (v: string, r: 项目行) => (r.只看进度
+      ? <span className="proj-name-tagged"><span className="fulltext" title={`${v}：${只看进度说明}`}>{v}</span><span className="proj-ro-note" title={只看进度说明}>只看进度</span></span>
+      : r.重复咨询
       ? <span className="proj-name-tagged">{重复咨询标}<span className="fulltext" title={v}>{v}</span></span>
       : <span className="fulltext" title={v}>{v}</span>) },
     { title: b.customer, key: "customer", width: 160, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
