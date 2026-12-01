@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
@@ -36,10 +36,15 @@ export async function 验证中不能改派(db: Pick<Prisma.TransactionClient, "
  */
 export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient, "entLeadVerify">, customerIds: string[]): Promise<string | null> {
   if (!企业版() || !customerIds.length) return null;
-  const v = await 看全部(() => db.entLeadVerify.findFirst({
-    where: { pending: { not: null }, project: { customerId: { in: customerIds }, pooledAt: null, deletedAt: null } },
-    select: { pending: true, project: { select: { name: true } } },
-  }));
+  // 带「不为空」的 IN 过 999 位 Prisma 拆不了批：每段 500 位各查一条，找到就停
+  let v: { pending: string | null; project: { name: string } } | null = null;
+  for (const 段 of 分片(customerIds)) {
+    v = await 看全部(() => db.entLeadVerify.findFirst({
+      where: { pending: { not: null }, project: { customerId: { in: 段 }, pooledAt: null, deletedAt: null } },
+      select: { pending: true, project: { select: { name: true } } },
+    }));
+    if (v) break;
+  }
   if (!v) return null;
   return `名下项目「${v.project.name}」的线索在验证中（等${v.pending}），不能换负责人；验证走完或先撤回验证再转`;
 }
