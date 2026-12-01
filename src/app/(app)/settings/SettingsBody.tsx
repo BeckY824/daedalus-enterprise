@@ -36,6 +36,7 @@ import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/li
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
 import type { 客户回收设置 } from "./RecycleTab";
 
 /**
@@ -67,10 +68,14 @@ export default async function SettingsBody() {
     orderBy: { createdAt: "asc" },
     include: {
       // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
-      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: true } },
+      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: 成员表有效沟通 } } },
     },
   });
   const 飞书开着 = 企业版() && ((await 飞书登录凭据()) !== null || users.some((u) => !!u.feishuOpenId));
+  // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
+  const 无效数们 = 企业版()
+    ? new Map((await prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]))
+    : null;
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
@@ -240,8 +245,9 @@ export default async function SettingsBody() {
     「客户回收」一栏（客户三态的开关、天数、占位词，P-界面-19 ⑧ / 构想页 C16）：企业版项目模式、进得了设置的人才有。
     开关和天数谁能改同服务端 改组织规则 的三态那一块（各进程时限）；占位词表只给能改后台设置的人读（同 三态读占位词）
   */
+  const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null }
+    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null }
     : null;
   /*
     线索配额（PR10b ③）：「后台设置谁能改」表里线索配额默认给直属上级、虚线上级（edit-perm-table.ts），
@@ -322,6 +328,7 @@ export default async function SettingsBody() {
         followCount: u._count.followUps,
         // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
         ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
+        ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),
       }))}
     />
   );

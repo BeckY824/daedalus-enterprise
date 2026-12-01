@@ -54,7 +54,9 @@ export type Row = {
   没设线?: boolean;
   /** 企业版、在职的总管理才有（P-判定-06）：on = 是系统管理员；有线 = 设了业务线（没设线的总管理就是系统管理员，开关关不掉） */
   系统管理员?: { on: boolean; 有线: boolean };
+  /** 有效沟通条数（P-沟通-16：默认只算有效）；无效的单列在 无效跟进数（没传 = 非企业版，不分列） */
   followCount: number;
+  无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
 };
@@ -498,7 +500,13 @@ export default function MembersTab({
     ...(有待认领列 && (手机 || 屏.xl)
       ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
       : []),
-    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: [更紧 ? "xxl" : "xl"] },
+    {
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。宽度 58（比单数字的 52 宽一点放「12/3」），1200 以下仍先收起
+      title: users.some((u) => u.无效跟进数 !== undefined) ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? 80 : 58, responsive: [更紧 ? "xxl" : "xl"],
+      render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
+        ? n
+        : <span className="clamp-1" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
+    },
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出

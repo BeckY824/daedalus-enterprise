@@ -36,6 +36,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
@@ -654,6 +655,7 @@ export default function FollowUpForm({
     const 话们: { 话: string; 错?: boolean }[] = [];
     // 客户三态（C12）：新记的这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     if (短) 话们.push({ 话: 短 });
     // 客户上记的沟通顺带把名下项目按必填推了一格（saveFollowUp → 客户存了推项目）：说推了哪个、推到哪（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
@@ -724,6 +726,7 @@ export default function FollowUpForm({
     resetAi();
     守.存好了();
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     if (短) 话们.push({ 话: 短 });
     if ("下次计划id" in res && res.下次计划id && 下次) 话们.push({ 话: `下次回访排在 ${下次.format("M 月 D 日")}` });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
@@ -790,6 +793,7 @@ export default function FollowUpForm({
     if (推话) 话们.push({ 话: 推话 });
     // 客户三态（C12）：这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(r);
+    提醒未计入(r);
     if (短) 话们.push({ 话: 短 });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
     else {

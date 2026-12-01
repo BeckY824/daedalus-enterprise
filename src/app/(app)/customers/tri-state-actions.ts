@@ -6,7 +6,10 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 继续持有, 暂缓回收动作, 让同事结束项目动作, type 三态动作结果 } from "@/lib/enterprise/tri-state-hold";
-import { 读占位词, 存占位词 } from "@/lib/enterprise/tri-state-db";
+import { 读占位词, 存占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
+import { 重算无效标记 } from "@/lib/enterprise/meaningless-dup";
+import { prisma } from "@/lib/prisma";
+import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 
@@ -64,5 +67,31 @@ export async function 三态存占位词(词们: string[]): Promise<{ ok: true; 
   const me = await requireUser();
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有系统管理员能改占位词表" };
   if (!Array.isArray(词们)) return { ok: false, error: "词表格式不对" };
-  return { ok: true, 词们: await 存占位词(词们) };
+  const 旧 = [...(await 读占位词())];
+  const 新 = await 存占位词(词们);
+  await 词表改了(me, "占位词表", 旧, 新);
+  return { ok: true, 词们: 新 };
+}
+
+/** 后台改敷衍短句词表（P-沟通-16 ②）：整张换掉，回规整后的；只有系统管理员；写操作留痕，改完重算无效标记（统计分列跟着词表走） */
+export async function 三态存敷衍词(词们: string[]): Promise<{ ok: true; 词们: string[] } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有系统管理员能改敷衍词表" };
+  if (!Array.isArray(词们)) return { ok: false, error: "词表格式不对" };
+  const 旧 = [...((await 读占位词()).敷衍 ?? [])];
+  const 新 = await 存敷衍词(词们);
+  await 词表改了(me, "敷衍词表", 旧, 新);
+  return { ok: true, 词们: 新 };
+}
+
+/** 占位词 / 敷衍词表改了：留痕（加了哪些、删了哪些），再把「不算有效沟通」的标记按新词表重算一遍（只写和现状不一致的） */
+async function 词表改了(me: { id: string; name: string }, 名: string, 旧: string[], 新: string[]) {
+  const 加 = 新.filter((w) => !旧.includes(w));
+  const 删 = 旧.filter((w) => !新.includes(w));
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: 名 === "敷衍词表" ? "entTriFillerPhrases" : "entTriPlaceholderWords",
+    summary: `修改${名}：加 ${加.length} 个、删 ${删.length} 个，现有 ${新.length} 个`,
+    detail: { 加, 删 },
+  });
+  if (加.length || 删.length) await 重算无效标记(prisma);
 }

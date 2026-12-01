@@ -44,6 +44,7 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "./org";
 import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "./contact-dedupe";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能恢复, type 谁 } from "./permissions";
 import { 公海别线的 } from "./pool-line-guard";
 
@@ -222,6 +223,8 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     const 跟进 = await tx.followUp.create({
       data: { type: 好.type, method: 好.method, initiator: 好.initiator, content: 好.content, occurredAt: 好.occurredAt, title: "", status: "已完成", customerId: p.customerId, contactId: p.contactId, ownerId: 记的人 },
     });
+    // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
+    await 记重复标记(tx, 跟进.id);
     await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())), withProjectCreate: 建项目带出 } });
     await 记沟通编号(tx, 跟进.id, p.id, null, now);
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
