@@ -23,7 +23,7 @@ import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 读项目提成, 节点变了的提成 } from "@/lib/project/commission-db";
+import { 读项目提成, 节点变了的提成, 存项目底价 } from "@/lib/project/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; role: string };
@@ -229,5 +229,69 @@ describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
     const d = await 作为(() => 读项目列表(管, { pool: "1", recycled: "0" }, undefined, { 每列: true, 要列表页: false }));
     const m = Object.fromEntries(d.看板合计.filter((g) => g.phase === "订单").map((g) => [g.currency, [g.数, g.amount]]));
     expect(m).toEqual({ USD: [1, 100], CNY: [1, 50] });
+  });
+});
+
+describe("底价币种（迁移 201）：填底价记成交币种，对不上就不固定、重填放行", () => {
+  const 项 = (名: string) => prisma.project.findFirstOrThrow({ where: { name: 名 } });
+  const 卡 = async (名: string) => 读项目提成(管, await 项(名), [], await 读组织(), () => "x", prisma);
+  const 行 = async (名: string) => prisma.entCommission.findUnique({ where: { projectId: (await 项(名)).id } });
+  const 进订单 = async (名: string) => {
+    const p = await 项(名);
+    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, "商机", "订单"));
+    return 行(名);
+  };
+  const 填 = async (名: string, v: number | null) => 存项目底价(管, (await 项(名)).id, v);
+
+  beforeAll(async () => {
+    await 建("币种-订单美元", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 500, contractCurrency: "USD" });
+    await 建("币种-商机", { phase: "商机", node: "需求确认", amount: 3000, contractAmount: 500, contractCurrency: "USD" });
+    await 建("币种-旧数据跨币", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 500, contractCurrency: "USD" });
+    await 建("币种-旧数据同币", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 4000, contractCurrency: "CNY" });
+    await 建("币种-事后改币种", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 4000, contractCurrency: "CNY" });
+    for (const n of ["币种-旧数据跨币", "币种-旧数据同币"]) await prisma.entCommission.create({ data: { projectId: (await 项(n)).id, basePrice: 100 } });
+  });
+
+  it("订单阶段填底价：记合同币种；底价币种 == 展示币种 → 照常算并固定", async () => {
+    expect(await 填("币种-订单美元", 100)).toMatchObject({ ok: true, 变了: true, 固定了: true });
+    expect(await 行("币种-订单美元")).toMatchObject({ basePrice: 100, basePriceCurrency: "USD", fixedDeal: 500 });
+    const c = (await 卡("币种-订单美元"))!;
+    expect(c.提示).toBeUndefined();
+    expect(c.实际).not.toBeNull();
+  });
+
+  it("商机阶段填底价：记项目币种（商机不取合同币种）", async () => {
+    expect(await 填("币种-商机", 100)).toMatchObject({ ok: true, 变了: true });
+    expect(await 行("币种-商机")).toMatchObject({ basePriceCurrency: "CNY" });
+    const c = (await 卡("币种-商机"))!;
+    expect(c.提示).toBeUndefined();
+    expect(c.预估).not.toBeNull();
+  });
+
+  it("旧数据（底价币种空）且展示币种 != 项目币种 → 不固定、提示重填；重填后放行并固定", async () => {
+    expect((await 卡("币种-旧数据跨币"))).toMatchObject({ 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect((await 进订单("币种-旧数据跨币"))?.fixedAt).toBeNull();
+    // 重填同一个数也要写币种、放行
+    expect(await 填("币种-旧数据跨币", 100)).toMatchObject({ ok: true, 变了: true, 固定了: true });
+    expect(await 行("币种-旧数据跨币")).toMatchObject({ basePriceCurrency: "USD", fixedDeal: 500 });
+    expect((await 卡("币种-旧数据跨币"))!.提示).toBeUndefined();
+  });
+
+  it("旧数据（底价币种空）且展示币种 == 项目币种 → 照常算并固定", async () => {
+    expect((await 卡("币种-旧数据同币"))!.提示).toBeUndefined();
+    expect((await 进订单("币种-旧数据同币"))?.fixedAt).not.toBeNull();
+  });
+
+  it("底价币种有值但和现在展示币种不同（填后改了合同币种）→ 提示重填、不固定；重填放行；清空底价连币种一起清", async () => {
+    const p = await 项("币种-事后改币种");
+    await prisma.entCommission.create({ data: { projectId: p.id, basePrice: 100, basePriceCurrency: "CNY" } });
+    await prisma.project.update({ where: { id: p.id }, data: { contractCurrency: "EUR" } });
+    expect(await 卡("币种-事后改币种")).toMatchObject({ 币种: "EUR", 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect((await 进订单("币种-事后改币种"))?.fixedAt).toBeNull();
+    expect(await 填("币种-事后改币种", 100)).toMatchObject({ ok: true, 变了: true, 固定了: true });
+    expect(await 行("币种-事后改币种")).toMatchObject({ basePriceCurrency: "EUR" });
+    // 已固定的不让改；换一个没固定的验证清空
+    expect(await 填("币种-商机", null)).toMatchObject({ ok: true, 变了: true });
+    expect(await 行("币种-商机")).toMatchObject({ basePrice: null, basePriceCurrency: null });
   });
 });
