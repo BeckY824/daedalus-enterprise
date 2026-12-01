@@ -251,7 +251,7 @@ export default function RecordView({
   const 只读 = !!只读档 || 管理员只读;
   const 全只读 = 只读档 === "全" || 管理员只读;
   // 市场成员相关的客户（10-31）也是「全」只读，但不是虚线下属：黄条、提示照服务端那句说（11-03 D3-5）
-  const 虚线的 = !全只读话.includes("市场成员");
+  const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
   const AI已用完 = useAiOutOfCredits();

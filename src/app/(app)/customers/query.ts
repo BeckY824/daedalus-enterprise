@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma";
 import { dayjs, maskPhone } from "@/lib/utils";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
-import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
+import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -437,9 +437,11 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
         const 组员 = await 组员客户段();
         // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 scope-sql 看得到的）：算好的编号名单；过上限时上面 有市场只读 已走老路
         const 线建 = (await 现在的条线建的客户(defaultClient)) ?? [];
-        const 线建sql = 线建.length ? ` OR c.id IN (${线建.map(() => "?").join(", ")})` : "";
+        // 创建人只读（E-602，同 scope-sql 看得到的）：算好的编号名单；过上限时上面 有市场只读 已走老路
+        const 创建 = (await 现在的创建人客户(defaultClient)) ?? [];
+        const 线建sql = (线建.length ? ` OR c.id IN (${线建.map(() => "?").join(", ")})` : "") + (创建.length ? ` OR c.id IN (${创建.map(() => "?").join(", ")})` : "");
         段.push(`(c."salesOwnerId" IN (${q})${组员.sql}${线建sql})`);
-        值.push(...ids, ...组员.参数, ...线建);
+        值.push(...ids, ...组员.参数, ...线建, ...创建);
         // 带了 OR：deletedAt 前加 +，不然没统计信息的 SQLite 嫌 OR 贵、改顺 deletedAt 索引扫整表（同 scope-sql 名下那句）
         if (组员.sql || 线建sql) 段[1] = '+c."deletedAt" IS NULL';
       } else { 段.push(`(c."salesOwnerId" IN (${q}) OR c."channelOwnerId" IN (${q}))`); 值.push(...ids, ...ids); }

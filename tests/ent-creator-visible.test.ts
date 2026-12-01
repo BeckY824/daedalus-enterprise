@@ -1,0 +1,228 @@
+/**
+ * E-602 / F-058 创建人只读：任何身份的创建人（销售、销售管理、渠道运营）都能只读看到「自己创建、现由别人负责、不在公海」的客户。
+ * 钉的是：可见（列表、搜索快路、老路对拍）、只读（改 / 转 / 记沟通都拦、话是创建人那句）、只放开客户 + 联系人（沟通、合同、线索不露）、
+ * 项目区只列项目名 / 负责人 / 阶段（不放开项目表本身）、没创建过的人快路不变（有市场只读 = false）、名单过上限退回关联条件结果一样。
+ * 用拷出来的一份库、显式单连接，不碰共用的测试库。
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+const 临时 = vi.hoisted(() => {
+  const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+  const os = process.getBuiltinModule("node:os") as typeof import("node:os");
+  const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-ent-creator-"));
+  fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db"), path.join(dir, "A.db"));
+  if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
+  return { dir, 我: null as null | { id: string; name: string; email: string; role: string } };
+});
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 临时.我, getCurrentUser: async () => 临时.我 }));
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@/generated/prisma");
+  const { 加上限定 } = await import("@/lib/team-scope");
+  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
+  return { prisma: 加上限定(raw), defaultClient: raw };
+});
+
+import { prisma as db, defaultClient as raw } from "@/lib/prisma";
+import { 以谁的身份, 忘掉企业版范围, 创建人只读话, 创建人或同事只读话 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 只读客户, 只读话, 有市场只读, 虚线只读挡 } from "@/lib/team-scope";
+import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
+
+const 老板 = "c_boss";
+const 创销 = "c_sales"; // 销售，创建人
+const 创管 = "c_mgr"; // 销售管理，创建人
+const 下属 = "c_sub"; // 创管的实线下属
+const 创运 = "c_ops"; // 渠道运营（市场成员），创建人
+const 负责 = "c_owner"; // 别的销售，负责人
+const 外人 = "c_other";
+
+const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
+const 名单 = async (id: string) => (await 作为(id, () => db.customer.findMany({ orderBy: { name: "asc" } }))).map((c) => c.name);
+const 客户 = (name: string) => raw.customer.findFirstOrThrow({ where: { name }, include: { pool: true } });
+const 当 = (id: string) => { 临时.我 = { id, name: id, email: `${id}@x.com`, role: id === 老板 ? "ADMIN" : "SALES" }; };
+const 存设置 = async (key: string, v: unknown) => {
+  await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
+  忘掉企业版范围();
+};
+
+beforeAll(async () => {
+  process.env.CRM_ENTERPRISE = "1";
+  delete process.env.DESKTOP_LOCAL;
+  for (const t of ["ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerPool", "CustomerClaim", "CustomerCreator", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
+  for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  for (const id of [老板, 创销, 创管, 下属, 创运, 负责, 外人]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: id === 老板 ? "ADMIN" : "SALES", active: true } });
+  await raw.entDept.createMany({ data: [{ id: "d_s", name: "销售部" }, { id: "d_m", name: "市场部" }] });
+  await raw.entMember.createMany({
+    data: [
+      { userId: 老板, bizRole: "director" },
+      { userId: 创销, bizRole: "sales", deptId: "d_s" },
+      { userId: 创管, bizRole: "sales_mgr", deptId: "d_s" },
+      { userId: 下属, bizRole: "sales", deptId: "d_s", managerId: 创管 },
+      { userId: 创运, bizRole: "channel_ops", deptId: "d_m" },
+      { userId: 负责, bizRole: "sales", deptId: "d_s" },
+      { userId: 外人, bizRole: "sales", deptId: "d_s" },
+    ],
+  });
+  const 建 = async (name: string, salesOwnerId: string, 创建人?: string) => {
+    const c = await raw.customer.create({ data: { name, phone: `139${String(name.charCodeAt(0)).padStart(8, "0")}`, salesOwnerId } });
+    if (创建人) await raw.customerCreator.create({ data: { customerId: c.id, userId: 创建人 } });
+    return c.id;
+  };
+  const K1 = await 建("K1销售建的", 负责, 创销);
+  await 建("K2销管建的", 负责, 创管);
+  await 建("K3销售自己负责", 创销, 创销);
+  await 建("K4销管建下属负责", 下属, 创管); // 下属负责：本来就看得到，不算创建人只读
+  const K5 = await 建("K5渠运建的", 负责, 创运);
+  const K6 = await 建("K6销售建的进了公海", 负责, 创销);
+  await raw.customerPool.create({ data: { customerId: K6 } });
+  await 建("K7销售建的软删", 负责, 创销).then((id) => raw.customer.update({ where: { id }, data: { deletedAt: new Date() } }));
+  await 建("K8无关", 负责);
+  void K5;
+  await raw.project.create({ data: { name: "PK1", customerId: K1, creatorId: 负责, ownerId: 负责, phase: "商机", node: "明确需求" } });
+  await raw.contact.create({ data: { customerId: K1, name: "联系人甲", phone: "13900000001" } });
+  await raw.followUp.create({ data: { customerId: K1, title: "别人记的沟通", content: "x", type: "PHONE", ownerId: 负责 } });
+  await 存设置(规则.按组织看客户.key, true);
+});
+
+beforeEach(() => 忘掉企业版范围());
+afterAll(async () => {
+  delete process.env.CRM_ENTERPRISE;
+  忘掉企业版范围();
+  await raw.$disconnect();
+  fs.rmSync(临时.dir, { recursive: true, force: true });
+});
+
+describe("可见：三种身份的创建人", () => {
+  it("销售：自己建、别人负责、不在公海的看得到；公海的、软删的、无关的不算；外人看不到", async () => {
+    // K6 在公海：公海客户人人看得到，按公海规则，不算创建人只读
+    expect((await 名单(创销)).filter((n) => n !== "K6销售建的进了公海")).toEqual(["K1销售建的", "K3销售自己负责"]);
+    expect(await 名单(外人)).not.toContain("K1销售建的");
+  });
+  it("销售管理：自己建的、下属负责的（本来就看得到）都在；别人负责的创建的看得到", async () => {
+    expect((await 名单(创管)).filter((n) => n !== "K6销售建的进了公海")).toEqual(["K2销管建的", "K4销管建下属负责"]);
+  });
+  it("渠道运营（市场成员，走市场相关客户那支）：自己建的看得到", async () => {
+    expect((await 名单(创运)).filter((n) => n !== "K6销售建的进了公海")).toEqual(["K5渠运建的"]);
+  });
+  it("总管理照旧看全部", async () => {
+    expect((await 名单(老板)).length).toBe(7);
+  });
+});
+
+describe("只读：改、转、记沟通都拦，话是创建人那句", () => {
+  it("销售创建人", async () => {
+    const k = await 客户("K1销售建的");
+    expect(await 作为(创销, () => 只读客户(raw, k))).toBe("全");
+    expect(await 作为(创销, () => 只读话(raw))).toBe(创建人只读话);
+    await expect(作为(创销, () => db.customer.update({ where: { id: k.id }, data: { major: "x" } }))).rejects.toThrow(/创建人/);
+    当(创销);
+    expect(await 作为(创销, () => patchCustomer(k.id, "major", "改"))).toEqual({ ok: false, error: 创建人只读话 });
+    expect(await 作为(创销, () => assignSalesOwner([k.id], 创销, null, undefined, { 说明: "测试原因" }))).toEqual({ ok: false, error: 创建人只读话 });
+    await expect(作为(创销, () => db.followUp.create({ data: { customerId: k.id, title: "x", content: "x", type: "PHONE", ownerId: 创销 } }))).rejects.toThrow();
+    expect((await 客户("K1销售建的")).salesOwnerId).toBe(负责);
+    expect(await raw.followUp.count({ where: { customerId: k.id } })).toBe(1);
+  });
+  it("销售管理创建人", async () => {
+    const k = await 客户("K2销管建的");
+    expect(await 作为(创管, () => 只读客户(raw, k))).toBe("全");
+    expect(await 作为(创管, () => 只读话(raw))).toBe(创建人只读话);
+    await expect(作为(创管, () => db.customer.update({ where: { id: k.id }, data: { major: "x" } }))).rejects.toThrow(/创建人/);
+  });
+  it("自己负责的、下属负责的不降：照常能改", async () => {
+    const own = await 客户("K3销售自己负责");
+    expect(await 作为(创销, () => 只读客户(raw, own))).toBe(false);
+    await 作为(创销, () => db.customer.update({ where: { id: own.id }, data: { major: "改了" } }));
+    expect((await 客户("K3销售自己负责")).major).toBe("改了");
+  });
+});
+
+describe("不放大：只放开客户和联系人", () => {
+  it("沟通、项目表本身、合同、线索不跟着露", async () => {
+    const k = await 客户("K1销售建的");
+    expect(await 作为(创销, () => db.followUp.count({ where: { customerId: k.id } }))).toBe(0);
+    expect(await 作为(创销, () => db.project.count({ where: { customerId: k.id } }))).toBe(0);
+    expect(await 作为(创销, () => db.contract.count({ where: { customerId: k.id } }))).toBe(0);
+    expect(await 作为(创销, () => db.contact.count({ where: { customerId: k.id } }))).toBe(1);
+  });
+  it("项目区只列项目名、负责人、阶段 / 节点；负责人本人、外人、公海的客户不给", async () => {
+    const k = await 客户("K1销售建的");
+    const 行 = await 作为(创销, () => 创建人看的项目们({ id: 创销 } as never, k.id, []));
+    expect(行).toEqual([{ id: expect.any(String), 名: "PK1", 负责人: 负责, 阶段: "商机", 节点: "明确需求" }]);
+    expect(Object.keys(行[0]).sort()).toEqual(["名", "id", "节点", "负责人", "阶段"].sort());
+    expect(await 创建人看的项目们({ id: 外人 } as never, k.id, [])).toEqual([]);
+    expect(await 创建人看的项目们({ id: 负责 } as never, k.id, [])).toEqual([]);
+    expect(await 创建人看的项目们({ id: 创销 } as never, k.id, [行[0].id])).toEqual([]);
+  });
+});
+
+describe("搜索与快路：快路和老路一致，没创建过的人快路不变", () => {
+  it("销售创建人：快路带名单，搜得到；和老路同一批", async () => {
+    当(创销);
+    await 作为(创销, async () => {
+      expect(await 有市场只读(raw)).toBe(false);
+      const 快 = await 关键词分页({ keyword: "K1" }, 1, 20);
+      expect(快).not.toBeNull();
+      const 老 = (await db.customer.findMany({ where: await 客户筛选条件({ keyword: "K1" }), select: { id: true } })).map((r) => r.id);
+      expect(快!.ids.slice().sort()).toEqual(老.slice().sort());
+      expect(快!.ids.length).toBe(1);
+    });
+  });
+  it("外人搜不到", async () => {
+    当(外人);
+    await 作为(外人, async () => {
+      const 快 = await 关键词分页({ keyword: "K1" }, 1, 20);
+      expect(快?.ids ?? []).toEqual([]);
+    });
+  });
+  it("没创建过别人负责客户的人：有市场只读 = false，快路不退", async () => {
+    当(下属);
+    expect(await 作为(下属, () => 有市场只读(raw))).toBe(false);
+    expect(await 作为(创管, () => 有市场只读(raw))).toBe(false);
+  });
+});
+
+describe("名单过上限（2,000 客户规模）：退回关联条件、结果一致、不慢", () => {
+  it("销售管理创建 2,000 位别人负责的客户", async () => {
+    await raw.customer.createMany({ data: Array.from({ length: 2000 }, (_, i) => ({ id: `big_${i}`, name: `大批${String(i).padStart(4, "0")}`, phone: `137${String(i).padStart(8, "0")}`, salesOwnerId: 负责 })) });
+    await raw.customerCreator.createMany({ data: Array.from({ length: 2000 }, (_, i) => ({ customerId: `big_${i}`, userId: 创管 })) });
+    忘掉企业版范围();
+    await 作为(创管, async () => {
+      expect(await 有市场只读(raw)).toBe(true); // 过上限：快路让给 Prisma
+      const t0 = Date.now();
+      const n = await db.customer.count();
+      const 页 = await db.customer.findMany({ where: { name: { startsWith: "大批" } }, take: 50, orderBy: { name: "asc" } });
+      const ms = Date.now() - t0;
+      expect(n).toBe(2000 + 3); // K2、K4、公海的 K6
+      expect(页.length).toBe(50);
+      expect(ms).toBeLessThan(2000);
+      const 只读 = await 只读客户(raw, { id: "big_5", salesOwnerId: 负责, pool: null });
+      expect(只读).toBe("全");
+    });
+  });
+});
+
+describe("批量操作被挡的话", () => {
+  it("选中创建人只读的客户：单选给创建人那句；自己负责的不被挡", async () => {
+    const a = await 客户("K1销售建的");
+    const own = await 客户("K3销售自己负责");
+    expect(await 作为(创销, () => 虚线只读挡(raw, [a.id]))).toBe(创建人只读话);
+    expect(await 作为(创销, () => 虚线只读挡(raw, [own.id]))).toBeNull();
+  });
+});
+
+describe("混合只读话", () => {
+  it("导出常量文字固定", () => {
+    expect(创建人只读话).toContain("创建人");
+    expect(创建人或同事只读话).toContain("创建的");
+  });
+  it("只读话 对只有创建只读的人给创建人那句", async () => {
+    expect(await 作为(创销, () => 只读话(raw))).toBe(创建人只读话);
+  });
+});

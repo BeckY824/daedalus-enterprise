@@ -130,6 +130,12 @@ export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客�
  * 范围里算好带下来（visibility.ts，判定同 line-viewer.ts 本线的项目）：项目 = 本线建的项目 where；客户 = 名下有本线建的项目的客户编号，
  * 过上限是 null，退回 客户条件（按关联写的子查询），裸 SQL 快路回 null 走 Prisma（有市场只读）。只读：只在读里并进去，写照旧只按 我；这些客户在 别人的 里
  */
+/**
+ * 创建人只读（E-602 / F-058）：自己创建、现由别人负责、不在公海的客户，任何身份的创建人都看得到、只能看（visibility.ts 创建人客户编号）。
+ * 名单 = 算好的客户编号，过上限是 null，退回 {creator.userId = 本人, 不在公海}（比名单宽：含负责人是自己下属的，那些本来就看得到，OR 起来一样）。
+ * 只放开客户本身、联系人、客户档案（限定条件 的 Customer / Contact 那几张），不放开沟通、计划、线索、合同；项目在客户页项目区另读
+ */
+export type 创建人客户读 = { 名单: string[] | null; 本人: string };
 export type 条线建的读 = { 项目: Record<string, unknown>; 客户: string[] | null; 客户条件: Record<string, unknown> };
 /**
  * 原负责人回避（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。范围里算好带下来，钩子里不现查（enterprise/visibility.ts 公海回避of）：
@@ -149,6 +155,8 @@ export type 限定 = {
   只读?: string;
   /** 条线总管理的「创建人在本线」（P-看-18），见 条线建的读 */
   条线建的?: 条线建的读;
+  /** 创建人只读（E-602），见 创建人客户读 */
+  创建人客户?: 创建人客户读;
   公海回避?: 公海回避;
   /**
    * 项目组员（V3.5.1）级联看得到的客户编号，范围里算好带下来（enterprise/visibility.ts 组员客户of）：读时并进「看得到」那一句。
@@ -287,7 +295,7 @@ export async function 虚线只读挡(db: PrismaClient, ids: string[]): Promise<
   if (!中.length) return null;
   const x = await 现在的限定(db);
   // 多选那句跟单选那句（话）说同一个原因（条线总管理说本线、组员说加入的项目……）；话 不是「这是…：只能看」那样的照原来
-  const 是 = x.话?.match(/^这是(.+?)：只能看/)?.[1] ?? (x.读 && x.市场 ? "虚线下属或市场成员相关的客户" : x.市场 ? "市场成员相关的客户" : "虚线下属的客户");
+  const 是 = x.话?.match(/^这是(.+?)：只能看/)?.[1] ?? (x.话?.includes("创建人") ? "你创建的、同事负责的客户" : x.读 && x.市场 ? "虚线下属或市场成员相关的客户" : x.市场 ? "市场成员相关的客户" : "虚线下属的客户");
   return ids.length === 1 ? x.话 ?? "" : `选中的有 ${中.length} 位是${是}：只能看，不能改、不能转、不能删。去掉${中.length > 1 ? "这几位" : "这位"}再试`;
 }
 
@@ -298,7 +306,13 @@ export async function 虚线只读挡(db: PrismaClient, ids: string[]): Promise<
 export async function 有市场只读(db: PrismaClient): Promise<boolean> {
   const x = await 现在的限定(db);
   // 条线建的客户名单过上限（null）：裸 SQL 不另写关联子查询，同样走 Prisma
-  return !!x.市场?.length || !!x.市场全看?.length || x.条线建的?.客户 === null;
+  // 创建人只读名单过上限（null）同理
+  return !!x.市场?.length || !!x.市场全看?.length || x.条线建的?.客户 === null || x.创建人客户?.名单 === null;
+}
+
+/** 这个请求创建人只读多看得到的客户编号（E-602；裸 SQL 快路自己拼上，见 限定.创建人客户）。没有回 undefined；过上限 null（有市场只读 已让快路回 null） */
+export async function 现在的创建人客户(db: PrismaClient): Promise<string[] | null | undefined> {
+  return (await 现在的限定(db)).创建人客户?.名单;
 }
 
 /** 这个请求条线总管理按「创建人在本线」多看得到的客户编号（P-看-18；裸 SQL 快路自己拼上，见 限定.条线建的）。没有回 undefined；过上限 null（有市场只读 已让快路回 null） */
@@ -340,9 +354,9 @@ export async function 项目读条件(db: PrismaClient): Promise<Record<string, 
 }
 
 async function 读条件of(db: PrismaClient, model: "Customer" | "Project"): Promise<Record<string, unknown> | null> {
-  const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目 } = await 现在的限定(db);
+  const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户 } = await 现在的限定(db);
   if (!我) return 公海回避 ? 只回避条件(model, 公海回避) : null;
-  return 限定条件(model, 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, model === "Project" ? 待分配放开 : undefined, 本人, 条线建的, 市场并入, 市场并入项目);
+  return 限定条件(model, 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, model === "Project" ? 待分配放开 : undefined, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
 }
 
 /**
@@ -455,7 +469,7 @@ export function 看得到(c: { salesOwnerId: string | null; channelOwnerId?: str
  * 计划 / 待办都挂在客户上、全放开；线索只放开挂了客户的；未归属联系人、操作日志照旧只看自己的。
  * 本人 = 组员条件认的那一位（见 限定.本人）；不传按 谁们 认。条线建的 = 条线总管理补「创建人在本线」（P-看-18），只在读时传
  */
-export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市场?: readonly string[], 按线?: 按线读, 回避?: 公海回避, 组员?: string[] | null, 市场全看?: readonly string[], 不在公海 = false, 待分配放开?: Record<string, unknown>, 本人?: string, 条线建的?: 条线建的读, 市场并入?: readonly string[], 市场并入项目?: readonly string[]): Record<string, unknown> | null {
+export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市场?: readonly string[], 按线?: 按线读, 回避?: 公海回避, 组员?: string[] | null, 市场全看?: readonly string[], 不在公海 = false, 待分配放开?: Record<string, unknown>, 本人?: string, 条线建的?: 条线建的读, 市场并入?: readonly string[], 市场并入项目?: readonly string[], 创建人客户?: 创建人客户读): Record<string, unknown> | null {
   const 我 = 等于(谁们);
   // 组员条件只认本人（11-24 ②）：项目、组员的客户、卡点里「点了同意的组员」那一支
   const 组员人 = 本人 ?? 我;
@@ -496,9 +510,16 @@ export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市�
   const 避客 = 回避 ? (去公海 ? 非公海的回避条件(回避) : 回避客户条件(回避)) : null;
   const 避项 = 回避 ? 回避项目条件(回避) : null;
   const 客户 = 避客 ? { AND: [原客户, 避客] } : 原客户;
+  // 创建人只读（E-602）：只并进客户、联系人、客户档案这几张；沟通、计划、线索、合同不放开（创建人不看别人的过程数据）。创建的客户不在公海、不是回避的，不过 避客
+  const 创建段 = 企业版() && 创建人客户 ? (创建人客户.名单 === null ? { creator: { userId: 创建人客户.本人 }, pool: { is: null } } : 创建人客户.名单.length ? { id: { in: 创建人客户.名单 } } : null) : null;
+  const 带创建 = 创建段 ? { OR: [客户, 创建段] } : 客户;
   switch (model) {
     case "Customer":
-      return 客户;
+      return 带创建;
+    case "Contact":
+    case "ContactCustomer":
+    case "CustomerExtra":
+      return { customer: 带创建 };
     case "Task":
     case "FollowPlan":
       // 回避的客户上，负责人还是我的待办、计划也不出（客户都看不到，点进去是空的）
@@ -819,7 +840,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation)) 记一次写库();
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
           const args = (企业版() && !在看已删() ? 去掉已删(model, operation, 原参数) : 原参数) as typeof 原参数;
-          const { 我, 互看, 别人的, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目 } = await 现在的限定(db);
+          const { 我, 互看, 别人的, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户 } = await 现在的限定(db);
           if (!我) {
             if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);
             // 规则关着（别人都不限定）：只加原负责人回避这一段，读写都挡
@@ -831,7 +852,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           }
           // 有只读的客户：团队版互看、企业版虚线下属、市场成员相关（10-31）、待分配对本线管理放开的新线索（P-转-42，读得到改不到）。
           // 读谁 / 读互看 = 查、数、带出来的关联按哪个范围放开
-          const 有只读 = 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || 别人的.size > 0;
+          const 有只读 = 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || !!创建人客户 || 别人的.size > 0;
           const 读谁 = 读 ?? 我;
           const 读互看 = !读 && 互看;
           if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话);
@@ -841,9 +862,9 @@ export function 加上限定(db: PrismaClient): PrismaClient {
             if (typeof id === "string" && 别人的.has(id)) throw new 只读错误(话);
           }
           // 带出来的关联都是读：市场那段跟着放开。写（改、删）照旧只按 我，市场相关的改不到
-          const a = 限定关联(model, (args ?? {}) as 查询参数, (m) => 限定条件(m, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目));
+          const a = 限定关联(model, (args ?? {}) as 查询参数, (m) => 限定条件(m, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户));
           const 线索放 = 线索全看 && model === "Lead";
-          const 条件 = !限定的操作.has(operation) ? null : 线索放 || 写操作.has(operation) ? 写范围条件(model, { 我, 线索全看, 线索圈, 公海回避, 本人 }) : 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, model === "Customer" && 限在非公海(a.where), 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目);
+          const 条件 = !限定的操作.has(operation) ? null : 线索放 || 写操作.has(operation) ? 写范围条件(model, { 我, 线索全看, 线索圈, 公海回避, 本人 }) : 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, model === "Customer" && 限在非公海(a.where), 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
           // 原来的 where 原样摊开、条件并进 AND：findUnique / update / delete 要求唯一键留在最外层
           const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
           const q = 写操作.has(operation) ? q0.finally(记一次写库) : q0;
@@ -859,7 +880,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
               // 要说「待分配的只能看和分配」之前，先按读范围数一下这一条（#392 审查）：数不到 = 真不在了、或本来就看不到（不是放开的那条），原样抛，
               // 免得没有可分配的也提示「只能分配」。交互式事务里不数（SQLite 只开一条连接，事务外再查要等到事务超时），照旧直接提示
               if (!市场 && !读 && !话 && 待分配放开 && !事务里.getStore()) {
-                const 读条件 = 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目);
+                const 读条件 = 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
                 const 表 = (db as unknown as Record<string, { count?: (x: unknown) => Promise<number> }>)[model[0].toLowerCase() + model.slice(1)];
                 const 有 = 表?.count ? await 表.count({ where: 读条件 ? 并限定(a.where, 读条件) : a.where }).catch(() => 1) : 1;
                 if (!有) throw e;

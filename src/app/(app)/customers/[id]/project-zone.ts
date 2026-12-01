@@ -95,6 +95,29 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
 }
 
 /**
+ * 创建人只读（E-602 / F-058）：我创建、现由别人负责、不在公海的客户，名下的项目不当页签（进不了详情），在项目区只列一行行的只读摘要：
+ * 项目名、负责人、阶段 / 节点（和客户列表的项目行同口径）。只给这三样，不给金额、沟通、合同。我负责的客户、公海的客户不适用，回空。
+ * 可看ids = 页签上摆着的（进得了详情的），不重复列
+ */
+export async function 创建人看的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]) {
+  const 客 = await 看全部(() => prisma.customer.findFirst({
+    where: { id: customerId, deletedAt: null, creator: { userId: me.id }, pool: { is: null }, NOT: { salesOwnerId: me.id } },
+    select: { id: true },
+  }));
+  if (!客) return [];
+  const 可看 = new Set(可看ids);
+  const 行 = (await 看全部(() => prisma.project.findMany({
+    where: { customerId, deletedAt: null, pooledAt: null },
+    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true },
+    orderBy: { updatedAt: "desc" },
+  }))).filter((p) => !可看.has(p.id));
+  if (!行.length) return [];
+  const 人们 = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(行.map((p) => p.ownerId))] } }, select: { id: true, name: true } }));
+  const 名 = new Map(人们.map((u) => [u.id, u.name]));
+  return 行.map((p) => ({ id: p.id, 名: p.name, 负责人: 名.get(p.ownerId) ?? "—", 阶段: p.phase, 节点: 节点字(p) }));
+}
+
+/**
  * 客户详情的项目区（11-12 客户详情合并第 2 批）：
  *   - 页签 = 这位客户名下我能看的项目（列表已经过限定层、去掉了我回避的公海项目；这里再按 能看项目 挡一遍，同项目详情页）
  *   - 锁数 = 看不到的同事在推项目个数（只给个数，P-看-12）
@@ -134,5 +157,7 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   const 按部门 = 只看.length > 0 && !(await 读市场身份(me.id)); // 没有市场角色、按部门认的市场成员：客户页没有「我分出去的」切换（身份读过一次已缓存）
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
   const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
-  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
+  // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
+  const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
+  return { customerId, ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
 }
