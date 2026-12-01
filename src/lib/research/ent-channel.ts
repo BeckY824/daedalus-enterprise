@@ -1,7 +1,7 @@
 /**
  * 企业通道（2026-11-12）：企业版私有部署上的背调。模型调用和联网搜索都走「设置 → AI 接入」配的那个中转站，不另要密钥。
  *
- *   搜索   中转站自带搜索，GPT 那一支（/responses + web_search，providers.ts gpt搜索）；默认模型 = 设置 → AI 接入里配的模型（不支持联网搜索就跳过搜索、只读页），
+ *   搜索   中转站自带搜索，GPT 那一支（/responses + web_search，providers.ts gpt搜索）；默认模型 = 设置 → AI 接入里配的模型（中转站明确说不支持联网搜索就跳过搜索、只读页，进度和报告开头写「这次没联网搜索，只读了官网等页面」），
  *          RESEARCH_SEARCH_MODEL 可换。**不用 Claude 那一支**，也不拿它当备用：卡住（超时）原样重搜一次 GPT，还不行就是不行
  *   分析   每一步挑工具、写摘要、最后打分写报告：通道不带 模型调用，编排用本机 llm.ts（同一个中转站），
  *          模型名照背调原来的选法（price.ts 背调模型们：RESEARCH_REPORT_MODEL / RESEARCH_SUMMARY_MODEL，默认 gpt-5.5）
@@ -9,8 +9,9 @@
  *          核验回 null → 真实性那几项写「没核成」，报告照出、不报错
  *   计次   不扣我们服务器的背调次数（这里没有我们的服务器）：每人每天的次数、同一客户的进行中锁在 ent-limits.ts，stream.ts 开跑前查
  *
- * 搜不了不静默：这次背调里一次都还没搜成、搜索就报错（中转站没有这个模型 / 不认联网搜索 / Key 不对 / 连不上），
- * 抛 背调停（带一句中文），编排那边整次停下、不拿没搜索的材料硬出一份报告（run.ts 搜 的 catch）
+ * 搜不了不静默：这次背调里一次都还没搜成、搜索就报错，抛 背调停；只有明确信号（回应里没有联网搜索 / 400·404 且报错提到模型或 tools）
+ * 才算「模型不支持」、才跳过搜索（且没指定 RESEARCH_SEARCH_MODEL）；429 / 408 / 413 / 5xx / 非 JSON 一律按「连不上」停（不静默降质）。
+ * 开关「客户背调」关着时企业通道根本不会被选到（stream.ts 最前挡）。抛 背调停（带一句中文），编排那边整次停下、不拿没搜索的材料硬出一份报告（run.ts 搜 的 catch）
  */
 import type { LlmConfig } from "../llm-config";
 import type { 背调通道 } from "./channel";
@@ -38,14 +39,18 @@ export const 企业搜索话 = {
   连不上: "联网搜索调不通（中转站超时或连不上），请稍后再试，或在设置 → AI 接入确认；这次没出报告",
 } as const;
 
-/** 第一次搜就失败：按状态码说成一句人话 */
+/** 中转站明确说「这个模型不支持联网搜索」：回应里没有联网搜索（providers.ts 的 422）、或 400/404 且报错文字提到模型 / tools */
+export function 明确不支持联网(e: unknown): boolean {
+  if (!(e instanceof 搜索出错)) return false;
+  if (e.status === 422) return e.message.includes("没有联网搜索");
+  return (e.status === 400 || e.status === 404) && /model|tools?\b|模型/i.test(e.message);
+}
+
+/** 第一次搜就失败：按状态码说成一句人话。只有明确信号才说「没模型」；429 / 408 / 413 / 5xx / 非 JSON 都按「连不上」停，不当成没模型 */
 export function 搜索失败话(e: unknown, 模型: string): string {
   const status = e instanceof 搜索出错 ? e.status : (e as { status?: number })?.status;
   if (status === 401 || status === 403) return 企业搜索话.鉴权;
-  if (status && status >= 400 && status < 500) return 企业搜索话.没模型(模型);
-  if (e instanceof 搜索出错 && e.message.includes("没有联网搜索")) return 企业搜索话.没模型(模型);
-  // 502（回的不是 JSON、搜索工具自己报错）多半也是这家中转站这个模型不支持联网搜索
-  if (status === 502) return 企业搜索话.没模型(模型);
+  if (明确不支持联网(e)) return 企业搜索话.没模型(模型);
   return 企业搜索话.连不上;
 }
 
@@ -80,6 +85,7 @@ export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企
     async 开始() {
       return { ok: true, 扣了: 1, 还剩: 0, 模型: 模型们.报告, 摘要模型: 模型们.摘要, 搜索上限: 搜索上限(env) };
     },
+    没联网: () => 搜不了,
     async 搜索(_runId, query, signal) {
       if (搜不了) return [];
       try {
@@ -90,7 +96,7 @@ export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企
         if (signal?.aborted || 搜成过) throw e;
         console.warn("[research/ent] 联网搜索失败：", e instanceof Error ? e.message : String(e));
         const 话 = 搜索失败话(e, 搜索模型);
-        if (!指定搜索模型 && 话 === 企业搜索话.没模型(搜索模型)) {
+        if (!指定搜索模型 && 明确不支持联网(e)) {
           搜不了 = true;
           return [];
         }

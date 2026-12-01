@@ -961,6 +961,7 @@ export async function 设客户背调开关(开: boolean): Promise<void> {
   if (!企业版() || !(await 本机说了算(me))) throw new Error("只有系统管理员能改");
   if (typeof 开 !== "boolean") throw new Error("开关只能开或关");
   await 设客户背调(开);
+  revalidatePath("/", "layout");
   await recordAudit({
     user: me, action: "update", entity: "Setting", entityId: "entResearchOn",
     summary: 开 ? "打开了「客户背调」" : "关掉了「客户背调」",

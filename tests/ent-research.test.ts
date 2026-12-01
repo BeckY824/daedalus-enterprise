@@ -168,7 +168,15 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     [new 搜索出错("401", 401), 企业搜索话.鉴权],
     [new 搜索出错("403", 403), 企业搜索话.鉴权],
     [new 搜索出错("model not found", 404), 企业搜索话.没模型("gpt-5.5")],
-    [new 搜索出错("bad gateway", 502), 企业搜索话.没模型("gpt-5.5")],
+    [new 搜索出错("GPT 回应里没有联网搜索（模型 gpt-5.5）", 422), 企业搜索话.没模型("gpt-5.5")],
+    [new 搜索出错("上游返回 400：tools not supported", 400), 企业搜索话.没模型("gpt-5.5")],
+    // 不是明确信号的一律按「连不上」停，不当成没模型、不静默跳过搜索
+    [new 搜索出错("bad gateway", 502), 企业搜索话.连不上],
+    [new 搜索出错("rate limit", 429), 企业搜索话.连不上],
+    [new 搜索出错("timeout", 408), 企业搜索话.连不上],
+    [new 搜索出错("too large", 413), 企业搜索话.连不上],
+    [new 搜索出错("上游返回 400：bad request", 400), 企业搜索话.连不上],
+    [new 搜索出错("GPT 搜索返回的不是 JSON", 502), 企业搜索话.连不上],
     [new TypeError("fetch failed"), 企业搜索话.连不上],
   ])("第一次就失败（%s）→ 背调停 + 中文一句", async (e, 话) => {
     const 通道 = 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-5.5" }, { 搜索服务: 坏搜索(e) });
@@ -217,6 +225,10 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     expect(await 通道.搜索("r", "a")).toEqual([]);
     expect(await 通道.搜索("r", "b")).toEqual([]);
     expect(搜).toHaveBeenCalledTimes(2); // 第一次搜的原样重试一次，之后不再碰
+    expect(通道.没联网?.()).toBe(true);
+    // 429 / 5xx 不是「模型不支持」：不跳过，整次停
+    const 限流 = await 企业通道(cfg, {}, { 搜索服务: 坏搜索(new 搜索出错("rate limit", 429)) }).搜索("r", "a").catch((x) => x);
+    expect(限流).toBeInstanceOf(背调停);
     // 鉴权 / 连不上不是「模型不支持」：照旧整次停
     const 错 = await 企业通道(cfg, {}, { 搜索服务: 坏搜索(new 搜索出错("401", 401)) }).搜索("r", "a").catch((x) => x);
     expect(错).toBeInstanceOf(背调停);
@@ -645,6 +657,10 @@ describe("背调一次（stream.ts）的闸门", () => {
       const r = await 背调一次(body, 收().send, new AbortController().signal);
       expect(r).toEqual({ ok: false, error: "背调未开启" });
     }
+    // 找人（只有号码、没公司）也走同一道开关：关着时被拒、不调搜索、不记用量
+    const 找 = await 背调一次({ company: undefined, person: { name: "Anna Beispiel", phone: "+49 40 0000 0000" } }, 收().send, new AbortController().signal);
+    expect(找).toEqual({ ok: false, error: "背调未开启" });
+    expect(桩.找公司).not.toHaveBeenCalled();
     expect(桩.跑背调).not.toHaveBeenCalled();
     expect(桩.记用量).not.toHaveBeenCalled();
   });

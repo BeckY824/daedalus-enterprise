@@ -38,6 +38,8 @@ export type 背调通道 = {
   价目(signal?: AbortSignal): Promise<{ 扣次: number; 还剩: number | null; 不限?: boolean }>;
   开始(runId: string, signal?: AbortSignal): Promise<开始回应>;
   搜索(runId: string, query: string, signal?: AbortSignal): Promise<搜索结果[]>;
+  /** 企业通道：中转站的模型不支持联网搜索、这次已跳过搜索（只读页）。编排据此在进度和报告里说一句 */
+  没联网?(): boolean;
   读页(runId: string, url: string, signal?: AbortSignal): Promise<读页结果>;
   /**
    * 程序直查（域名、官网、邮箱、电话、制裁名单、工商库、税号）：不经模型、不另扣次数。
