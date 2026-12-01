@@ -1016,6 +1016,12 @@ model Project {
   contractCurrency     String?
   depositAmount        Float?
   depositCurrency      String?
+  /// 居间费、其他费用（E-628，迁移 20261201100000）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
+  /// 历史不补录。可开票金额 = 合同金额 − 居间费 − 其他费用（lib/project/invoice-amount.ts），不存库
+  brokerFee            Float?
+  otherFee             Float?
+  /// 财务手改的可开票金额（E-628）：有值时开票列表以它为准并标「已手改」；改前改后、原因、操作人、时刻记在操作日志（AuditLog action invoice-amount）。空 = 按公式算
+  invoiceAmountOverride Float?
   /// 痛点标注（企业版，迁移 101）：多行自由文本，项目详情「成交需求」下面一行，编辑项目里可改；可空
   painPoints           String?
   /// 合同状态（企业版，迁移 101）：起草中 / 待对方确认 / 待我方确认 / 对方修改中 / 我方修改中 / 已生效 / 已终止（lib/project/proj-fields.ts 合同状态们）。

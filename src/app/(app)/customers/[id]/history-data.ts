@@ -170,7 +170,7 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        UNION ALL SELECT 'p', l."at" FROM "ProjectNodeLog" l WHERE l."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', v."at" FROM "EntLeadVerifyLog" v WHERE v."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', bl."at" FROM "EntBlockerLog" bl JOIN "EntBlocker" b ON b."id" = bl."blockerId" WHERE b."projectId" IN (SELECT value FROM json_each(?))
-       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND pa."action" IN (?, ?)
+       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND pa."action" IN (${已开票动作们.map(() => "?").join(", ")})
      ) GROUP BY part`,
     ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, ids, ids, ...已开票动作们,
   ));

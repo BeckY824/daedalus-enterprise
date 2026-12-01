@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 能用开票列表, 没权限话 } from "@/lib/project/invoice-list";
 import { 勾已开票 } from "@/lib/project/invoiced";
+import { 改可开票金额 } from "@/lib/project/invoice-adjust";
 import { 不在了 } from "@/lib/not-there";
 
 /**
@@ -15,6 +16,20 @@ export async function 勾开票列表(projectId: string, 勾: boolean) {
     const me = await requireUser();
     if (!(await 能用开票列表(me))) return { ok: false as const, error: 没权限话 };
     const r = await 勾已开票(me, String(projectId ?? ""), 勾 === true, new Date(), true);
+    if (r.ok && r.变了) revalidatePath("/invoicing");
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 财务手改可开票金额（E-628）：新值空 = 恢复按公式算；原因必填；留操作日志（改前、改后、原因、操作人、时刻）。
+ * 身份、范围、已开票不让改都在 lib/project/invoice-adjust.ts 判
+ */
+export async function 改开票金额(projectId: string, 新值: number | null, 原因: string) {
+  try {
+    const me = await requireUser();
+    if (!(await 能用开票列表(me))) return { ok: false as const, error: 没权限话 };
+    const r = await 改可开票金额(me, String(projectId ?? ""), 新值, 原因);
     if (r.ok && r.变了) revalidatePath("/invoicing");
     return r;
   } catch (e) { return 不在了(e); }

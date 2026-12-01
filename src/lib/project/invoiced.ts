@@ -21,6 +21,8 @@ import { dayjs } from "@/lib/utils";
 import { 看全部, 开票写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
+import { 可开票币种, 可开票金额 } from "./invoice-amount";
+import { 金额 } from "@/lib/currency";
 import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "./invoiced-words";
 
 export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "./invoiced-words";
@@ -30,7 +32,9 @@ type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 /** 操作日志的动作名：勾上 / 撤回（AuditTab 动作叫法、历史变更项目块都认这两个） */
 export const 已开票动作 = "invoice";
 export const 撤回已开票动作 = "invoice-undo";
-export const 已开票动作们 = [已开票动作, 撤回已开票动作] as const;
+/** 财务手改可开票金额（E-628，lib/project/invoice-adjust.ts）：和勾 / 撤回同属「开票」记录，历史变更、变更记录一起列 */
+export const 改可开票金额动作 = "invoice-amount";
+export const 已开票动作们 = [已开票动作, 撤回已开票动作, 改可开票金额动作] as const;
 /** 项目详情那一格「变更记录」摆几条 */
 const 记录条数 = 3;
 
@@ -58,7 +62,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
   return 查完再写(async (tx) => {
     // 按读范围找：看不到的（别的团队的、不相干的）和真删了的一样回「不在了」，不露出有这个项目
     // 全部订单 = 财务开票列表进来的（E-593）：越过读范围按 id 找，没删的都找得到；别的入口照旧按读范围
-    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? 已成交条件 : {}) }, select: { id: true, name: true, ownerId: true, invoiced: true, invoicedById: true, invoicedAt: true } });
+    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? 已成交条件 : {}) }, select: { id: true, name: true, ownerId: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedById: true, invoicedAt: true } });
     const p = await (全部订单 ? 看全部(找) : 找());
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.invoiced === 勾) return { ok: true as const, 变了: false };
@@ -77,12 +81,16 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
       const 负责人 = 名们.get(p.ownerId) ?? "已不在的成员";
       const 原勾的人 = !勾 && p.invoicedById ? 名们.get(p.invoicedById) ?? "已不在的成员" : null;
       // E-373 ③：写清谁勾的（userId / userName）、这个项目负责人是谁（摘要 + 明细 负责人）
-      const 括 = [`负责人 ${负责人}`, ...(原勾的人 && p.invoicedAt ? [`原来 ${原勾的人} ${时刻字(p.invoicedAt)} 勾的`] : [])].join("；");
+      // E-628：勾上那一刻的可开票金额写进日志（公式或手改值，当时的合同金额、居间费、其他费用一并留底）
+      const 开 = 可开票金额(p);
+      const 开币 = 可开票币种(p);
+      const 开字 = 开.值 === null ? "—" : 金额(开.值, 开币);
+      const 括 = [`负责人 ${负责人}`, ...(勾 ? [`可开票金额 ${开字}${开.手改 ? "（已手改）" : ""}`] : []), ...(原勾的人 && p.invoicedAt ? [`原来 ${原勾的人} ${时刻字(p.invoicedAt)} 勾的`] : [])].join("；");
       await tx.auditLog.create({
         data: {
           userId: me.id, userName: me.name, action: 勾 ? 已开票动作 : 撤回已开票动作, entity: "Project", entityId: p.id, at: 现在,
           summary: `项目「${p.name}」${勾 ? "标为已开票" : "取消已开票标记"}（${括}）`,
-          detail: JSON.stringify(勾 ? { 已开票: true, 负责人: p.ownerId } : { 已开票: false, 负责人: p.ownerId, 原勾的人: p.invoicedById, 原勾的时刻: p.invoicedAt?.toISOString() ?? null }),
+          detail: JSON.stringify(勾 ? { 已开票: true, 负责人: p.ownerId, 可开票金额: 开.值, 已手改: 开.手改, 币种: 开币, 合同金额: p.contractAmount, 居间费: p.brokerFee, 其他费用: p.otherFee } : { 已开票: false, 负责人: p.ownerId, 原勾的人: p.invoicedById, 原勾的时刻: p.invoicedAt?.toISOString() ?? null }),
         },
       });
       return { ok: true as const, 变了: true };
@@ -138,10 +146,15 @@ export function 已开票明细人(detail: string | null): string[] {
 
 /** 历史变更项目块那一行的文字（history-data.ts、项目详情变更记录用）：勾上 / 撤回；因 = 负责人（E-373 ③，老记录没记就不写）、撤回带原来谁何时勾的 */
 export function 已开票历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null): { 文: string; 因: string[] } {
-  let 原: { 负责人?: string | null; 原勾的人?: string | null; 原勾的时刻?: string | null } = {};
+  let 原: { 负责人?: string | null; 原勾的人?: string | null; 原勾的时刻?: string | null; 可开票金额?: number | null; 已手改?: boolean; 币种?: string; 改前?: number | null; 改后?: number | null; 改后已手改?: boolean; 原因?: string } = {};
   try { 原 = a.detail ? JSON.parse(a.detail) : {}; } catch { /* 明细坏了只写动作 */ }
   const 负责 = typeof 原.负责人 === "string" ? [`负责人 ${叫(原.负责人) ?? "已不在的成员"}`] : [];
-  if (a.action === 已开票动作) return { 文: "标为已开票", 因: 负责 };
+  const 币 = typeof 原.币种 === "string" ? 原.币种 : undefined;
+  const 钱 = (v: number | null | undefined) => (typeof v === "number" ? 金额(v, 币) : "—");
+  if (a.action === 改可开票金额动作) {
+    return { 文: 原.改后已手改 === false ? "恢复按公式算可开票金额" : "手改可开票金额", 因: [`改前 ${钱(原.改前)}，改后 ${钱(原.改后)}`, ...(原.原因 ? [`原因：${原.原因}`] : []), ...负责] };
+  }
+  if (a.action === 已开票动作) return { 文: "标为已开票", 因: [...负责, ...(原.可开票金额 !== undefined ? [`可开票金额 ${钱(原.可开票金额)}${原.已手改 ? "（已手改）" : ""}`] : [])] };
   const 人 = 原.原勾的人 ? 叫(原.原勾的人) ?? "已不在的成员" : null;
   return { 文: "取消已开票标记", 因: [...负责, ...(人 && 原.原勾的时刻 ? [`原来 ${人} ${时刻字(new Date(原.原勾的时刻))} 勾的`] : [])] };
 }

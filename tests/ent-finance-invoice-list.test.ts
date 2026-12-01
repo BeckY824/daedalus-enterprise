@@ -1,6 +1,6 @@
 /**
  * 财务「开票」列表（E-593 一，lib/project/invoice-list.ts + app/(app)/invoicing/actions.ts）：
- *   财务和系统管理员能列全部订单（含看不到的客户的），接口只返回 客户 / 订单号 / 金额 / 开票状态（没有沟通、提成、联系人、负责人），
+ *   财务和系统管理员能列全部订单（含看不到的客户的），接口只返回 客户 / 订单号 / 可开票金额（及明细）/ 开票状态（没有沟通、提成、联系人、负责人），
  *   能勾、能取消（30 天规则照现有）且留操作日志；销售 / 市场 / 销管一律 403；财务原有可见范围不放宽（项目详情照旧看不到别人的）。
  * 测试数据都是编的。
  */
@@ -21,7 +21,7 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 已开票撤回天数 } from "@/lib/project/invoiced";
 import { 读开票页, 能用开票列表, 没权限话 } from "@/lib/project/invoice-list";
-import { 勾开票列表 } from "@/app/(app)/invoicing/actions";
+import { 勾开票列表, 改开票金额 } from "@/app/(app)/invoicing/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string, deptId: string | null = null): Promise<人> => {
@@ -73,7 +73,7 @@ describe("财务开票列表", () => {
       if (!r.ok) continue;
       expect(r.总数).toBe(3);
       expect(r.行.map((x) => x.订单号).sort()).toEqual(["编造订单一", "编造订单三", "编造订单二"]);
-      expect(r.行.find((x) => x.订单号 === "编造订单二")).toMatchObject({ 客户: "编造客户二", 金额: 2500, 金额来源: "金额", 已开票: false });
+      expect(r.行.find((x) => x.订单号 === "编造订单二")).toMatchObject({ 客户: "编造客户二", 可开票金额: null, 已手改: false, 已开票: false });
     }
   });
 
@@ -132,27 +132,108 @@ describe("财务开票列表", () => {
     }
   });
 
-  it("接口只返回四样（客户 / 订单号 / 金额 / 开票状态）：没有沟通、提成、联系方式、负责人、备注", async () => {
+  it("接口只返回开票要的几样（客户 / 订单号 / 可开票金额及明细 / 开票状态）：没有沟通、提成、联系方式、负责人、备注", async () => {
     const r = await 以(财务, () => 读开票页(财务, {}));
     if (!r.ok) throw new Error("应该放行");
-    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户", "取消不给", "已开票", "币种", "订单号", "金额", "金额来源"].sort());
+    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户", "取消不给", "已开票", "币种", "订单号", "可开票金额", "已手改", "合同金额", "居间费", "其他费用"].sort());
     const 文 = JSON.stringify(r);
     for (const 不该有 of ["13900000002", "机密备注", "沟通机密", "测试销售甲", "ownerId", "commission", "remark", "phone"]) expect(文).not.toContain(不该有);
   });
 
-  it("金额列：合同金额优先（币种取合同币种）、没填回落金额、都空为空", async () => {
+  it("可开票金额（E-628）：合同金额 − 居间费 − 其他费用，空费用按 0、币种跟合同金额；合同金额空整格为空；明细带合同金额、居间费、其他费用", async () => {
     const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).customerId;
     const 造 = async (name: string, data: Record<string, unknown>) => (await prisma.project.create({ data: { name, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, ...data } as never })).id;
-    const 甲 = await 造("编造金额甲", { phase: "订单", node: "合同签订", amount: 10, contractAmount: 888, contractCurrency: "USD" });
-    const 乙 = await 造("编造金额乙", { phase: "订单", node: "合同签订", amount: 77 });
-    const 丙 = await 造("编造金额丙", { phase: "订单", node: "合同签订", amount: 0 });
+    await 造("编造金额甲", { phase: "订单", node: "合同签订", amount: 10, contractAmount: 1000, contractCurrency: "USD", brokerFee: 100.1, otherFee: 50.2 });
+    await 造("编造金额乙", { phase: "订单", node: "合同签订", amount: 77, contractAmount: 500, brokerFee: 20 });
+    await 造("编造金额丙", { phase: "订单", node: "合同签订", amount: 88 });
+    await 造("编造金额丁", { phase: "订单", node: "合同签订", amount: 5, brokerFee: 9 });
     const r = await 以(财务, () => 读开票页(财务, { pageSize: "100" } as never));
     if (!r.ok) throw new Error("应该放行");
     const 找 = (n: string) => r.行.find((x) => x.订单号 === n);
-    expect(找("编造金额甲")).toMatchObject({ 金额: 888, 金额来源: "合同金额", 币种: "USD" });
-    expect(找("编造金额乙")).toMatchObject({ 金额: 77, 金额来源: "金额" });
-    expect(找("编造金额丙")).toMatchObject({ 金额: null, 金额来源: null });
-    expect([甲, 乙, 丙].length).toBe(3);
+    expect(找("编造金额甲")).toMatchObject({ 可开票金额: 849.7, 已手改: false, 币种: "USD", 合同金额: 1000, 居间费: 100.1, 其他费用: 50.2 });
+    expect(找("编造金额乙")).toMatchObject({ 可开票金额: 480, 居间费: 20, 其他费用: null });
+    // 合同金额空：不回落「金额」，整格为空（填了居间费也一样）
+    expect(找("编造金额丙")).toMatchObject({ 可开票金额: null, 合同金额: null });
+    expect(找("编造金额丁")).toMatchObject({ 可开票金额: null, 居间费: 9 });
+  });
+
+  describe("财务手改可开票金额（E-628）", () => {
+    const 改单 = async () => {
+      const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).customerId;
+      return (await prisma.project.create({ data: { name: "编造手改单", customerId: 客, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "合同签订", amount: 1, contractAmount: 1000, contractCurrency: "CNY", brokerFee: 100, otherFee: 50 } as never })).id;
+    };
+    const 手改日志 = (id: string) => prisma.auditLog.findMany({ where: { entity: "Project", entityId: id, action: "invoice-amount" }, orderBy: { at: "asc" } });
+    const 列 = async (id: string) => { const r = await 以(财务, () => 读开票页(财务, { pageSize: "100" } as never)); if (!r.ok) throw new Error("应该放行"); return r.行.find((x) => x.id === id)!; };
+
+    it("必须填原因：空原因、全空白不给改；原因超长不给改；负数不给改", async () => {
+      const id = await 改单();
+      for (const 因 of ["", "   "]) expect(await 以(财务, () => 改开票金额(id, 800, 因))).toMatchObject({ ok: false, error: expect.stringContaining("原因") });
+      expect(await 以(财务, () => 改开票金额(id, 800, "字".repeat(201)))).toMatchObject({ ok: false });
+      expect(await 以(财务, () => 改开票金额(id, -1, "核对过"))).toMatchObject({ ok: false });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id } })).invoiceAmountOverride).toBeNull();
+      expect(await 手改日志(id)).toHaveLength(0);
+    });
+
+    it("手改：显示以手改值为准并标已手改；操作日志记改前、改后、原因、操作人、时刻；改合同金额 / 居间费不再影响手改值", async () => {
+      const id = await 改单();
+      expect((await 列(id)).可开票金额).toBe(850);
+      expect(await 以(财务, () => 改开票金额(id, 800, "  客户口头减了 50  "))).toEqual({ ok: true, 变了: true });
+      const 行 = await 列(id);
+      expect(行).toMatchObject({ 可开票金额: 800, 已手改: true, 合同金额: 1000, 居间费: 100 });
+      const 痕 = await 手改日志(id);
+      expect(痕).toHaveLength(1);
+      expect(痕[0]).toMatchObject({ userId: 财务.id, userName: 财务.name, entityId: id });
+      expect(痕[0].at).toBeInstanceOf(Date);
+      expect(JSON.parse(痕[0].detail ?? "{}")).toMatchObject({ 改前: 850, 改后: 800, 原因: "客户口头减了 50", 改前已手改: false, 改后已手改: true, 币种: "CNY" });
+      expect(痕[0].summary).toContain("客户口头减了 50");
+      await prisma.project.update({ where: { id }, data: { brokerFee: 300 } });
+      expect((await 列(id)).可开票金额).toBe(800);
+      // 再改一次：改前是上次的手改值
+      expect(await 以(财务, () => 改开票金额(id, 700, "再核一次"))).toEqual({ ok: true, 变了: true });
+      expect(JSON.parse((await 手改日志(id))[1].detail ?? "{}")).toMatchObject({ 改前: 800, 改后: 700, 改前已手改: true });
+      // 同值不重复记
+      expect(await 以(财务, () => 改开票金额(id, 700, "没变"))).toEqual({ ok: true, 变了: false });
+      expect(await 手改日志(id)).toHaveLength(2);
+    });
+
+    it("新值空 = 恢复按公式算，同样要原因、留记录", async () => {
+      const id = await 改单();
+      await 以(财务, () => 改开票金额(id, 800, "先手改"));
+      expect(await 以(财务, () => 改开票金额(id, null, ""))).toMatchObject({ ok: false });
+      expect(await 以(财务, () => 改开票金额(id, null, "合同又改了，按公式"))).toEqual({ ok: true, 变了: true });
+      expect(await 列(id)).toMatchObject({ 可开票金额: 850, 已手改: false });
+      expect(JSON.parse((await 手改日志(id))[1].detail ?? "{}")).toMatchObject({ 改前: 800, 改后: 850, 改后已手改: false });
+    });
+
+    it("已标已开票的不让改；勾已开票时把当时的可开票金额（含手改标记）写进操作记录", async () => {
+      const id = await 改单();
+      expect(await 以(财务, () => 勾开票列表(id, true))).toMatchObject({ ok: true, 变了: true });
+      const 勾痕 = (await 日志(id))[0];
+      expect(JSON.parse(勾痕.detail ?? "{}")).toMatchObject({ 可开票金额: 850, 已手改: false, 合同金额: 1000, 居间费: 100, 其他费用: 50 });
+      expect(勾痕.summary).toContain("可开票金额");
+      expect(await 以(财务, () => 改开票金额(id, 700, "已开票后想改"))).toMatchObject({ ok: false, error: expect.stringContaining("已开票") });
+      // 取消后改了再勾：记手改值
+      await 以(管, () => 勾开票列表(id, false));
+      await 以(财务, () => 改开票金额(id, 700, "取消后改"));
+      await 以(财务, () => 勾开票列表(id, true));
+      const 痕 = await 日志(id);
+      expect(JSON.parse(痕[痕.length - 1].detail ?? "{}")).toMatchObject({ 可开票金额: 700, 已手改: true });
+    });
+
+    it("销售 / 市场 / 销管一律不能改；没成交的订单改不了；只读管理员里的财务能改", async () => {
+      const id = await 改单();
+      for (const u of [销售, 销管, 市场]) expect(await 以(u, () => 改开票金额(id, 1, "试试"))).toMatchObject({ ok: false });
+      expect(await 以(财务, () => 改开票金额(公海的, 1, "试试"))).toMatchObject({ ok: false });
+      expect(await 以(财务, () => 改开票金额(线索的, 1, "试试"))).toMatchObject({ ok: false });
+      const 只读财务 = await 造人("rof2", "测试只读财务二", "SALES", "admin");
+      开票列表财务.add(只读财务.id);
+      await setSetting(可标已开票键, [财务.id, 只读财务.id]);
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      expect(await 以(只读财务, () => 改开票金额(id, 600, "只读财务改"))).toEqual({ ok: true, 变了: true });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id } })).invoiceAmountOverride).toBe(600);
+      expect(await 手改日志(id)).toHaveLength(1);
+    });
   });
 
   it("按开票状态、时间筛，翻页", async () => {

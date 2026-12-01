@@ -117,8 +117,11 @@ export type 项目成交钱 = {
   contractCurrency: string | null;
   depositAmount: number | null;
   depositCurrency: string | null;
+  /** 居间费、其他费用（E-628）：和合同金额同币种（不另存币种）；空按 0 算可开票金额 */
+  brokerFee: number | null;
+  otherFee: number | null;
 };
-export const 成交钱键 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"] as const;
+export const 成交钱键 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency", "brokerFee", "otherFee"] as const;
 /** 需求描述（原成交需求，列 dealDemand）最多几个字：和项目备注一个上限 */
 export const 成交需求上限 = 500;
 
@@ -165,5 +168,18 @@ export function 项目成交钱改成(
   if (!合同.ok) return 合同;
   const 定金 = 一项("depositAmount", "depositCurrency", "定金金额");
   if (!定金.ok) return 定金;
-  return { ok: true, 值: { dealDemand, contractAmount: 合同.数, contractCurrency: 合同.币, depositAmount: 定金.数, depositCurrency: 定金.币 } };
+  // 居间费、其他费用（E-628）：没传 = 原样；空 = 清掉；负数、认不出的数报错。币种跟合同金额，不另存
+  let brokerFee = 原.brokerFee ?? null;
+  if (patch.brokerFee !== undefined) {
+    const r = 认这格金额(patch.brokerFee, "居间费");
+    if (!r.ok) return r;
+    brokerFee = r.值;
+  }
+  let otherFee = 原.otherFee ?? null;
+  if (patch.otherFee !== undefined) {
+    const r = 认这格金额(patch.otherFee, "其他费用");
+    if (!r.ok) return r;
+    otherFee = r.值;
+  }
+  return { ok: true, 值: { dealDemand, contractAmount: 合同.数, contractCurrency: 合同.币, depositAmount: 定金.数, depositCurrency: 定金.币, brokerFee, otherFee } };
 }

@@ -1,5 +1,5 @@
 /**
- * 财务「开票」列表（E-593 一）：财务和系统管理员能打开全部订单（项目），只看和开票有关的四样——客户、订单号、金额、开票状态——能勾、能取消，
+ * 财务「开票」列表（E-593 一）：财务和系统管理员能打开全部订单（项目），只看和开票有关的几样——客户、订单号、可开票金额（E-628：合同金额 − 居间费 − 其他费用，明细悬停看）、开票状态——能勾、能取消，
  * 其他一律不给看不给改（沟通、提成、联系人、负责人都不出现）。
  *
  *   - 谁能进：能进开票名单（permissions.ts：系统管理员或 permissions.ts 开票列表财务 里写死的两位财务账号（E-618）；销售教练、只看某人的不行；只读管理员只有名单里的才行）。不新增角色
@@ -16,6 +16,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
 import { 已开票撤回天数 } from "./invoiced-words";
+import { 可开票币种, 可开票金额 } from "./invoice-amount";
 
 export const 开票状态们 = ["", "yes", "no"] as const;
 export type 开票状态 = (typeof 开票状态们)[number];
@@ -24,10 +25,15 @@ export type 开票行 = {
   id: string;
   客户: string;
   订单号: string;
-  /** 合同金额优先；没填回落 金额；都空 null（界面显示「—」） */
-  金额: number | null;
-  /** 金额取自哪：合同金额没填回落时为「金额」，界面悬停注明 */
-  金额来源: "合同金额" | "金额" | null;
+  /** 可开票金额（E-628）= 合同金额 − 居间费 − 其他费用，财务手改过以手改值为准；合同金额没填且没手改 null（界面显示「—」） */
+  可开票金额: number | null;
+  /** 财务手改过（界面标「已手改」） */
+  已手改: boolean;
+  /** 明细（悬停）：合同金额、居间费、其他费用，空 = null */
+  合同金额: number | null;
+  居间费: number | null;
+  其他费用: number | null;
+  /** 和合同金额同币种（合同金额没币种落项目币种） */
   币种: string;
   已开票: boolean;
   /** 能不能点「取消已开票标记」：null = 能，字 = 不能的原因（服务端按身份和 30 天算好，界面灰着只是提示） */
@@ -88,21 +94,23 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, invoiced: true, invoicedAt: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, customer: { select: 显名列 } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
-    const 合同有 = p.contractAmount != null && p.contractAmount > 0;
-    const 金额有 = p.amount != null && p.amount > 0;
+    const 开 = 可开票金额(p);
     return {
-    id: p.id,
-    客户: 客户显名(p.customer),
-    订单号: p.name,
-    金额: 合同有 ? p.contractAmount : 金额有 ? p.amount : null,
-    金额来源: 合同有 ? "合同金额" : 金额有 ? "金额" : null,
-    币种: 合同有 ? (p.contractCurrency || p.currency) : p.currency,
-    已开票: p.invoiced,
-    取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
+      id: p.id,
+      客户: 客户显名(p.customer),
+      订单号: p.name,
+      可开票金额: 开.值,
+      已手改: 开.手改,
+      合同金额: p.contractAmount,
+      居间费: p.brokerFee,
+      其他费用: p.otherFee,
+      币种: 可开票币种(p),
+      已开票: p.invoiced,
+      取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
     };
   });
   return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org) };

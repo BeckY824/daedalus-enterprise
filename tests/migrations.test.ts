@@ -61,7 +61,7 @@ const 禁止的语句: [string, RegExp][] = [
 describe("迁移文件", () => {
   it("目录里要有按序号命名的 .sql", () => {
     expect(文件.length).toBeGreaterThan(0);
-    for (const f of 文件) expect(f, `${f} 不符合 NNN-说明.sql 的命名`).toMatch(/^\d{3}-[a-z0-9-]+\.sql$/);
+    for (const f of 文件) expect(f, `${f} 不符合 NNN-说明.sql（新迁移用 14 位时间戳 YYYYMMDDHHMMSS-说明.sql）的命名`).toMatch(/^(\d{3}|\d{14})-[a-z0-9-]+\.sql$/);
   });
 
   it("只能加东西：不允许 DROP / DELETE / UPDATE / INSERT（只放过 066 那 7 张表的 DROP TABLE IF EXISTS）", () => {
