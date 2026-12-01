@@ -23,7 +23,7 @@ import { 列表不问归属ID } from "@/lib/solo";
 import { dayjs, fmtDate, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
-import { 待核旁注, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
+import { 待核旁注, 异常不计金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { categorical } from "@/lib/palette";
 import { 认首页卡, 首页卡口径 } from "@/lib/project/home-cards";
@@ -817,9 +817,9 @@ export default function ProjectsView({
                       <span className="pipe-dot" style={{ background: 列色[c.色] }} />
                       <b title={c.阶段 ? `${c.阶段}阶段` : undefined}>{c.名}</b>
                       <span className="pipe-n"><CountUp 值={这列数} 记号={`pipe-n:${c.列}`} 只滚变化 /></span>
-                      <span className="pipe-sum" title={sum}>{sum}</span>
+                      <span className="pipe-sum" title={(c.异常单数 ?? 0) > 0 ? `${sum}（${异常不计金额说明}）` : sum}>{sum}</span>
                     </div>
-                    {c.待核数 > 0 && <div className="pipe-pending" title={`${sum}，${待核旁注(c.待核数)}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
+                    {c.待核数 > 0 && <div className="pipe-pending" title={`${sum}，${待核旁注(c.待核数)}${(c.异常单数 ?? 0) > 0 ? `（${异常不计金额说明}）` : ""}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
                     <div className="pipe-bar" style={{ background: 列色[c.色] }} />
                     {/* 等筛选回包：卡片原地留着、整块变淡（见上面 筛前），不再整列换成骨架卡 */}
                     {这列卡.length === 0 && <div className="pipe-empty">{在筛 ? "这一列没有对得上的项目" : c.空态}</div>}

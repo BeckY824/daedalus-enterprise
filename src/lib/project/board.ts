@@ -87,7 +87,7 @@ export const 未填标签 = "未填标签";
 export type 看板卡片 = Omit<项目行, 看板卡片裁掉>;
 
 /** 列：分列用的 key；名：列头写的；色：按哪一档上色（团队版五列各自，企业版进程列跟所在阶段、出口列跟成功交付 / 没成）；阶段：进程列所在阶段（出口列没有） */
-export type 看板一列 = { 列: string; 名: string; 色: 列名; 阶段?: 阶段; 空态: string; 数: number; 合计: 币种合计[]; 待核数: number; 行: 看板卡片[] };
+export type 看板一列 = { 列: string; 名: string; 色: 列名; 阶段?: 阶段; 空态: string; 数: number; 合计: 币种合计[]; 待核数: number; 异常单数?: number; 行: 看板卡片[] };
 
 const 五列空态: Record<列名, string> = {
   线索: "还没有在培育的线索",
@@ -97,7 +97,7 @@ const 五列空态: Record<列名, string> = {
   没成: "没有流失或丢掉的项目",
 };
 
-type 列定义 = Omit<看板一列, "数" | "合计" | "待核数" | "行">;
+type 列定义 = Omit<看板一列, "数" | "合计" | "待核数" | "异常单数" | "行">;
 
 /**
  * 企业版（11-03 反馈 6：「项目看板的显示不要用现在的阶段，而是所有进程，例如潜客培育等」）：
@@ -169,6 +169,9 @@ export function 拆出的流失of(列: string): 拆出的流失 | null {
 /** 落列认的几格：阶段 / 进程 / 结局，线索流失拆出去的带 细分 */
 type 落列行 = Pick<项目行, "phase" | "node" | "result"> & { 细分?: 拆出的流失 };
 
+/** 订单阶段的异常状态（不计入金额合计，E-666） */
+const 异常结局 = "异常状态";
+
 function 列定义们(字典?: 阶段字典, 只看阶段?: string): 列定义[] {
   return 字典?.名 === "企业版" ? 进程列们(字典, 只看阶段) : 看板列们.map((c) => ({ 列: c, 名: c, 色: c, 空态: 五列空态[c] }));
 }
@@ -195,8 +198,13 @@ export function 看板分列(行: 项目行[], 字典?: 阶段字典, 只看阶�
   return 列们.map((定) => {
     // 每列各自取数（客户页看板，11-12）：服务端已按当前排序给了这一列的前几个，照给的序摆，不再按最近改过重排
     const 这列 = 每列 ? (每列[定.列] ?? []) : 行.filter((r) => 落(r) === 定.列).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    if (!全部) return { ...定, 数: 这列.length, 合计: 按币种合计(这列, (r) => 订单展示金额(r).数, (r) => 订单展示金额(r).币种), 待核数: 这列.filter((r) => r.amountPending).length, 行: 这列 };
+    // 订单阶段结局是「异常状态」的单不进对外口径（客户 E-666）：留在列里、数量照旧含，金额合计和「含待核 N 单」剔掉
+    if (!全部) {
+      const 计 = 这列.filter((r) => r.result !== 异常结局);
+      return { ...定, 数: 这列.length, 合计: 按币种合计(计, (r) => 订单展示金额(r).数, (r) => 订单展示金额(r).币种), 待核数: 计.filter((r) => r.amountPending).length, 异常单数: 这列.length - 计.length, 行: 这列 };
+    }
     const 组 = 全部.filter((g) => 落(g) === 定.列);
-    return { ...定, 数: 组.reduce((n, g) => n + g.数, 0), 合计: 按币种合计(组, (g) => g.amount, (g) => g.currency), 待核数: 组.reduce((n, g) => n + (g.待核 ?? 0), 0), 行: 这列 };
+    const 计组 = 组.filter((g) => g.result !== 异常结局);
+    return { ...定, 数: 组.reduce((n, g) => n + g.数, 0), 合计: 按币种合计(计组, (g) => g.amount, (g) => g.currency), 待核数: 计组.reduce((n, g) => n + (g.待核 ?? 0), 0), 异常单数: 组.reduce((n, g) => n + (g.result === 异常结局 ? g.数 : 0), 0), 行: 这列 };
   });
 }
