@@ -16,6 +16,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key, 历史起算key } from "@/lib/enterprise/reply-overdue";
 import { 驳回后重新计时 } from "@/lib/enterprise/release-cap";
 import { 候选客户, 三态夜扫 } from "@/lib/enterprise/tri-state-db";
@@ -245,5 +246,18 @@ describe("E-615 三态开着：待审批客户不进公海、不发待回收提�
     expect(await prisma.entNotice.count({ where: { userId: 乙, kind: 超时通知种类 } })).toBe(0);
     expect((await 项目(乙线.id)).ownerId).toBe(乙);
     expect((await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: 乙线.id } })).stoppedAt).not.toBeNull();
+  }, 60_000);
+});
+
+describe("E-615 待审批放回的线索退出首页「待首步跟进」（起链前）", () => {
+  it("自建线索起链前首页有一行；因单日超 20 条挂起待审批后不再显示、条数不算它（驳回后的重新计时见上面几条）", async () => {
+    const t = 京("2026-11-30 10:00");
+    const c = await prisma.customer.create({ data: { name: "自建客户", phone: "", salesOwnerId: 甲, contacts: { create: { name: "联系人", phone: "13900006666", isPrimary: true } } } });
+    const p = await prisma.project.create({ data: { name: "自建线索", customerId: c.id, ownerId: 甲, creatorId: 甲, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: t } });
+    const 现 = new Date(t.getTime() + 60_000);
+    expect(await 待回复客户of(甲, 现)).toMatchObject({ 条数: 1, 最早: { projectId: p.id } });
+    const 行 = await 挂审批(p.id);
+    expect(await 待回复客户of(甲, 现)).toBeNull();
+    expect(行.status).toBe("待审批");
   }, 60_000);
 });

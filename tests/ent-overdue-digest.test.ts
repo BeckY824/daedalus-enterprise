@@ -151,6 +151,26 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(发[0].正文.split("\n").sort()).toEqual(["超时未跟进 2 条", "别类提醒 1 条"].sort());
   });
 
+  it("钟上攒进一轮：4 小时链和 1 小时链混着，汇总正文的转走时刻按每条自己的截止算（不是统一用 1 小时链那个）", async () => {
+    // 1 小时链：老板分给甲、没填指定回复时间，20:30 分的；4 小时链：甲 16:00 自己建的；北京 21:45 扫（夜里，两条链的转走截止不同）
+    const c1 = await prisma.customer.create({ data: { name: "一时客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "联一", phone: "13900001111", isPrimary: true } } } });
+    const p1 = await prisma.project.create({ data: { name: "一时线索", customerId: c1.id, ownerId: 甲.id, creatorId: 老板.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-12-01 20:30") } });
+    await prisma.entLeadAssign.create({ data: { projectId: p1.id, toUserId: 甲.id, fromUserId: 老板.id, byUserId: 老板.id, month: "2026-11", counted: false, createdAt: 京("2026-12-01 20:30") } });
+    const c4 = await prisma.customer.create({ data: { name: "四时客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "联四", phone: "13900002222", isPrimary: true } } } });
+    await prisma.project.create({ data: { name: "四时线索", customerId: c4.id, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-12-01 16:00") } });
+    const 现 = 京("2026-12-01 21:45");
+    await 在一轮里(async () => { expect(await 超时转扫一遍(现)).toMatchObject({ 提醒: 2 }); });
+    await 等通知推完();
+    const 发 = 发出的();
+    expect(发).toHaveLength(1);
+    const 一 = 超时转出到期(现), 四 = 超时转出到期(现, true);
+    expect(一.getTime()).not.toBe(四.getTime());
+    // 夜里 21:45：4 小时链那条会转（次日 08:15），1 小时链那条顺延再提醒；汇总写会转那条自己的截止，不是 1 小时链统一的 09:30
+    // （两条都会转且截止不同时前缀「最早」，由 汇总转时 纯函数用例覆盖）
+    expect(发[0].正文).toContain(`${截止钟点话(四, 现)} 前还没记`);
+    expect(发[0].正文).not.toContain(截止钟点话(一, 现));
+  }, 60_000);
+
   it("两位负责人各 1 条：各发各的单条（照旧原文，带自己项目名）", async () => {
     await 建(甲, "2026-11-20 15:00", "项目甲");
     await 建(乙, "2026-11-20 15:00", "项目乙");

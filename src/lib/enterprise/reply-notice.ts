@@ -210,9 +210,10 @@ const 起链前最多条 = 50;
 /** 第一步：只取候选行（和 我超时未跟进的 并发发；「超时自动转」关着连这次查询也不发）；超时的排除放事后 起链前算 */
 async function 起链前候选(userId: string, 现在: Date): Promise<{ id: string; name: string }[]> {
   if (!(await 超时自动转开着())) return [];
+  const 挂 = await 待审批的项目ids(prisma, userId); // E-615：待审批放回的线索退出起链前提示
   return prisma.project.findMany({
     where: {
-      ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
+      ownerId: userId, phase: "线索", ...(挂.length ? { id: { notIn: 挂 } } : {}), result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       // 填了指定回复时间的走上面的指定回复窗口 / 1 小时那条链，不在这里（起链前只管没填的自建 / 自领）
       replyStartAt: null, replyEndAt: null,
       updatedAt: { gte: new Date(现在.getTime() - 起链前往回看天 * 86_400_000) },

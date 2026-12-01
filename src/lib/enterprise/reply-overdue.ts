@@ -875,10 +875,12 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
   try {
     if (!企业版() || !(await 超时自动转开着())) return 结果;
     await 看全部(async () => {
-      const 行们 = (await prisma.project.findMany({
+      const 行们全 = (await prisma.project.findMany({
         where: { id: { in: ids } },
         select: { ...链上列, phase: true, result: true, pooledAt: true, awaitAssignAt: true, customer: { select: { pool: { select: { customerId: true } } } } },
       })).filter((p) => p.phase === "线索" && !p.result && !p.pooledAt && !p.awaitAssignAt && !p.customer.pool && !!p.ownerId);
+      const 挂 = new Set(await 待审批的项目ids(prisma)); // E-615：待审批放回的线索不起链
+      const 行们 = 行们全.filter((p) => !挂.has(p.id));
       if (!行们.length) return;
       const [org, 记录, 导入, 生效] = await Promise.all([
         读组织于(prisma), 换人记录of(行们, new Date(0)), 导入建的of(行们.filter((p) => p.ownerId === p.creatorId).map((p) => p.id)), 超时转生效时刻(现在),
@@ -1340,7 +1342,7 @@ export function 汇总转时(条们: readonly { 转: "转" | "再提醒" | "自�
 async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在: Date): Promise<void> {
   try {
     // E-496：钟上这一遍在一轮里（nightly 的 tick）= 攒进去，和这一人这一分钟别的钟上提醒合成 1 条；没有（单独调用）= 照旧自己发
-    const 转时 = 短时刻(超时转出到期(现在), 现在) ?? "";
+    const 转时 = 汇总转时(条们, 现在);
     if (攒已记(人, 超时提醒种, 条们.map((x) => ({ rowId: x.rowId, 名: x.name, 附: { ...x, 转时 } })))) return;
     if (条们.length === 1) return 挂后台推(推通知们([条们[0].rowId]));
     const { 标题, 正文 } = 超时汇总文(条们, 汇总转时(条们, 现在));
