@@ -14,6 +14,7 @@
 import { 管理员类别们of, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
 import { notify } from "./notify";
+import { 记或发, 列项, type 汇总种 } from "./digest-round";
 import { 规则开着 } from "./rules";
 import { 挑不到原因, 待分配链接 } from "./await-assign-core";
 import { 待分配范围 } from "./await-assign-scope";
@@ -36,6 +37,12 @@ export function 满额提醒收件人(org: 组织, 原因: 提醒原因 = "满�
 
 const 新id = (今: Date) => `${今.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const 名单of = (线索: readonly string[]) => `${线索.slice(0, 10).join("、")}${线索.length > 10 ? ` 等 ${线索.length} 条` : ""}`;
+
+/** E-496：钟上定时分配到点分不出去，同一轮同一人收到的几次待分配提醒 → 飞书 1 条（站内逐条照旧） */
+export const 待分配汇总种: 汇总种 = {
+  种: "待分配", kind: "待分配",
+  文: (条们) => ({ 标题: `待分配：${条们.length} 次新线索没自动分出去`, 正文: ["这几条新线索没自动分出去，留在新线索、没有负责人：去新线索手动分：", ...列项(条们)].join("\n"), 链接: 待分配链接 }),
+};
 
 /** 满额（铃铛 + 飞书）：线索名是这一次点击里因都已满额没分出去的那几条；空的不发，不是企业版不发 */
 export async function 发满额提醒(org: 组织, 线索: string[], 谁点的: string): Promise<void> {
@@ -85,7 +92,7 @@ export async function 发待分配提醒(org: 组织, 线索: readonly { id: str
   for (const [k, 人们] of 组) {
     const 这批 = new Set(k.split("\n"));
     const 名们 = 线索.filter((x) => 这批.has(x.id)).map((x) => x.名);
-    await notify(人们, {
+    await 记或发(人们, 待分配汇总种, 名们.join("、"), {
       kind: "待分配",
       title: `待分配：${名们.length} 条新线索没自动分出去`,
       body: `${名单of(名们)}（${谁建的} 建的）。${为什么 ? `${为什么}。` : ""}线索留在新线索、没有负责人：去新线索手动分。`,
