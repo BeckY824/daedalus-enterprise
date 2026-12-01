@@ -6,9 +6,12 @@ import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
+import { 各人待认领数 } from "@/lib/project/pending-claim-db";
+import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 导出必填拦截Action } from "./required-block-actions";
@@ -18,9 +21,9 @@ import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
-import { 读组织, 直属上级of, 虚线上级of, 权限组织 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 是总管理 } from "@/lib/enterprise/permissions";
+import { 能进设置, 是总管理, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
@@ -67,11 +70,15 @@ export default async function SettingsBody() {
       _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: true } },
     },
   });
+  const 飞书开着 = 企业版() && ((await 飞书登录凭据()) !== null || users.some((u) => !!u.feishuOpenId));
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: { result: null, pooledAt: null }, _count: { _all: true } })
+    // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
+    // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } })
     : null;
+  const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
   // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
   const 成员行 = 企业版() ? await prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null;
@@ -187,6 +194,7 @@ export default async function SettingsBody() {
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
   const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
+  const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -220,6 +228,11 @@ export default async function SettingsBody() {
           只看某人: Object.fromEntries(org.只看某人 ?? []),
           回收站副手: [...(org.回收站副手 ?? [])],
           无主线索复核人: org.无主线索复核人 ?? null,
+          // 名单原文（含已停用的）：停用的人照留一项、标「已停用，请去掉」，不显示成编号、也不被保存悄悄剔掉
+          可标已开票: 开票原文,
+          可标已开票停用: users.filter((u) => !u.active && 开票原文.includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
+          // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
+          可标已开票候选: [...org.成员.keys()].filter((id) => 能进开票名单(id, org)),
         };
       })()
     : null;
@@ -299,13 +312,14 @@ export default async function SettingsBody() {
         customerCount: u._count.salesCustomers,
         // 老商机表企业版由启动清理清空（11-11 起不再数）；企业版这一列换成上面的项目阶段数
         oppCount: 0,
-        ...(项目数 ? { 项目阶段: 阶段数of(u.id) } : {}),
+        ...(项目数 ? { 项目阶段: 阶段数of(u.id), 待认领: 待认领们?.[u.id] ?? 0 } : {}),
         ...(业务角色of ? { 业务角色: 业务角色of(u) } : {}),
         ...(成员行 && 不管设置们.has(u.id) ? { 不管设置: true } : {}),
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆
         ...(权限org?.成员.get(u.id)?.角色们.includes("director") ? { 系统管理员: { on: 是系统管理员of(权限org, u.id), 有线: 有线们.has(u.id) } } : {}),
         followCount: u._count.followUps,
-        ...(u.feishuOpenId ? { 飞书已绑: true } : {}),
+        // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
+        ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
       }))}
     />
   );

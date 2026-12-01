@@ -18,7 +18,7 @@ import {
   周期们, 周期起点, 算看板, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
   type 档, type 看板底数, type 看板渠道, type 看板公海,
 } from "@/lib/enterprise/channel-dash";
-import { 名单段 } from "@/lib/enterprise/channel-stats";
+import { 名单段, 总线索三项话, 总线索悬停 } from "@/lib/enterprise/channel-stats";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
@@ -188,6 +188,7 @@ export default function ChannelDash({
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>
           {/* 跨渠道的合计：项目列表按渠道只能单选，只带时间段的链接会混进别的渠道、没渠道的项目，所以这里不链（TOP5 每行能点） */}
           <span className="chan-dash-ks">按项目创建时间，{含公海(k.公海?.线索)}</span>
+          <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
         <div className="chan-dash-k">
           <span className="chan-dash-kk">MQL 有效线索</span>

@@ -42,10 +42,12 @@ export type 后果框参数 = {
   补充?: React.ReactNode;
   /** 确认键上的字：那件事本身，「退回公海」「删除」「转让」 */
   是: string;
+  /** 取消键上的字，默认「取消」；确认键字里也带「取消」时换一个（如「保留标记」），免得两键撞名 */
+  否?: string;
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
-  原因?: { 选项: readonly string[]; 叫?: string };
+  原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string };
   /** 要先勾上才让确认：「我知道签约也会删掉」 */
   须知?: string;
   /** 确认之后做的事。回 { ok:false, error } 或抛错 = 没成：原因写在框里，框不关 */
@@ -56,6 +58,7 @@ export type 后果框参数 = {
 
 export default function ConsequenceDialog({
   open,
+  否,
   onClose,
   题,
   后果,
@@ -71,7 +74,7 @@ export default function ConsequenceDialog({
   /** 取消、点遮罩、Esc、做成了之后都调它；做成了时 成了 = true */
   onClose: (成了: boolean) => void;
 }) {
-  const [选, set选] = useState<string | null>(null);
+  const [选, set选] = useState<string | null>(open ? 原因?.默认选 ?? null : null);
   const [写, set写] = useState("");
   const [勾, set勾] = useState(false);
   const [忙, set忙] = useState(false);
@@ -83,7 +86,7 @@ export default function ConsequenceDialog({
   if (open !== 上次开) {
     set上次开(open);
     if (open) {
-      set选(null);
+      set选(原因?.默认选 ?? null);
       set写("");
       set勾(false);
       set错("");
@@ -123,7 +126,7 @@ export default function ConsequenceDialog({
       footer={
         <div className="csq-foot">
           <Button onClick={取消} disabled={忙}>
-            取消
+            {否 ?? "取消"}
           </Button>
           <Button
             type="primary"

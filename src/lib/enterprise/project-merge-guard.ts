@@ -10,8 +10,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 回收站保留天数 } from "./soft-delete-core";
 
-/** 合并单 kind：项目合并（同一张 EntCustomerMerge，fromId / intoId 是项目 id） */
-export const 项目单 = "项目";
+import { 项目单, 单已合并 } from "./merge-kinds";
+/** 合并单 kind：项目合并（同一张 EntCustomerMerge，fromId / intoId 是项目 id）；取值在 merge-kinds.ts */
+export { 项目单 };
 /** 项目合并单撤回期限（天）：同客户合并 */
 export const 项目合并撤回天数 = 回收站保留天数;
 /**
@@ -41,7 +42,7 @@ export async function 项目合并单们(db: 读单, projectIds: readonly string
   if (!企业版() || !projectIds.length) return 出;
   const ids = [...new Set(projectIds)];
   const 们 = await db.entCustomerMerge.findMany({
-    where: { kind: 项目单, status: "已合并", at: { gte: 期限起(现在) }, OR: [{ fromId: { in: ids } }, { intoId: { in: ids } }] },
+    where: { kind: 项目单, status: 单已合并, at: { gte: 期限起(现在) }, OR: [{ fromId: { in: ids } }, { intoId: { in: ids } }] },
     orderBy: { at: "desc" },
     select: { id: true, fromId: true, intoId: true, fromName: true, detail: true, at: true },
   });
@@ -84,7 +85,7 @@ export const 对照已随合并话 = (留下名: string) =>
 export async function 对照被项目合并改指(db: 读单, refId: string): Promise<{ 留下名: string } | null> {
   if (!企业版() || !refId) return null;
   const 们 = await db.entCustomerMerge.findMany({
-    where: { kind: 项目单, status: "已合并", detail: { contains: refId } },
+    where: { kind: 项目单, status: 单已合并, detail: { contains: refId } },
     orderBy: { at: "desc" },
     select: { detail: true },
   });

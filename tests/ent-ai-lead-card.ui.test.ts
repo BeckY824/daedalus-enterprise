@@ -28,6 +28,7 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -463,6 +464,66 @@ it("撞上自己名下的同名客户：卡上出现「记到这位客户上」�
     await 钮.click();
     await page.waitForFunction(() => Reflect.get(window, "__选项"));
     expect(await page.evaluate(() => Reflect.get(window, "__选项"))).toEqual({ 记到客户: "c7" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("撞上已标无效的客户、恢复后：市场成员接上「领取并记沟通」；不是市场成员提示去公海领取 / 分配（Z6 r3）", async () => {
+  for (const [查, 该有, 领] of [
+    [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000", 市场可领: true }, "在公海", true],
+    [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000" }, "已恢复，可去公海领取 / 分配", false],
+  ] as const) {
+    const { page, errors } = await open(1280);
+    try {
+      await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+      await 选(page, "分配方式", "自动分配");
+      await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+      if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+      await 格(page, "下一步计划").locator("input").fill("发报价单");
+      await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+      await page.locator(".prop-ok").click();
+      await page.getByTestId("restore-stub").click();
+      await page.locator(".prop-err").getByText(该有, { exact: false }).waitFor();
+      expect(await page.getByTestId("claim-stub").count()).toBe(领 ? 1 : 0);
+      expect((await page.locator(".prop-err").innerText()).match(/公海领取/g)?.length ?? 0).toBeLessThanOrEqual(1);
+      expect(await page.getByTestId("restore-stub").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("别人先恢复了、本卡后点恢复：卡上显示服务端那句「已被别人恢复，现在是公海待捞」，不自己拼「已恢复」（Z6 r6）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000" };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "已被别人恢复，现在是公海待捞", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    await page.locator(".prop-err").getByText("已被别人恢复，现在是公海待捞", { exact: true }).waitFor();
+    expect(await page.locator(".prop-err").innerText()).not.toContain("已恢复，可去公海领取");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("两次恢复之间客户被删：重查是「首次录入」，卡上不挂红框（Z6 r6 可改2）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "首次录入", 提示: "首次录入，未发现重复", 值: "13812000000" };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "首次录入，未发现重复", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    await expect.poll(() => page.getByTestId("restore-stub").count()).toBe(0);
+    expect(await page.locator(".prop-err").filter({ hasText: "首次录入" }).count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

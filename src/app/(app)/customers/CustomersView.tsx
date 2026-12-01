@@ -301,6 +301,9 @@ type Props = {
   /** 这一页里我放不回公海的（P-公海-05，同服务端 能放回客户公海：不是能转让这位的、已在公海的）：勾的里一位都放不了时批量条不摆「放回公海」；
    *  有放得了的照摆，放不了的服务端跳过、提示几位没放 */
   放不了ids?: string[];
+  /** 这一页里我占着待分配项目的客户（P-转-21：待分配期间建的人不能转让，服务端 转让挡 同一个判定）和那句原因；勾到了「转让给同事」灰着、悬停写这句 */
+  转让待分配ids?: string[];
+  转让待分配话?: string;
   /** 公海里不是我这条业务线的（P-公海-07）：不摆「分配给…」 */
   公海别线ids?: string[];
   /** 企业版虚线下属的客户（这一页里的）：只能看——不摆编辑 / 删除、不让勾批量（10-25 实测 F4）。团队版一律空 */
@@ -355,7 +358,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -407,7 +410,7 @@ export default function CustomersView({
   const [转让框, set转让框] = useState<{ ids: string[]; 清空: () => void } | null>(null);
   /** 转让框是懒块：第一次开才挂，挂上以后不卸（关的动画照放） */
   const [转让框挂过, set转让框挂过] = useState(false);
-  const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id), [转让框]);
+  const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id, true), [转让框]);
   /**
    * 批量转让框的自动分配（客户 11-17）：页面递了两个动作才有。预看 = 勾的里几位能自动分、别的为什么不行；
    * 做 = 一位一位自动分，结果框里原地列（分给了谁、几位没分成）。分出去了就清勾选、刷新列表；没有撤销条（同单个转让框的自动分配）。
@@ -489,13 +492,17 @@ export default function CustomersView({
       res.联系方式不全 && `${res.联系方式不全} 位联系方式空着或有号码不对，没放（改好再放）`,
       res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`,
     ].filter(Boolean);
-    const 文案 = 动作 === "分配" ? `已把 ${res.updated} 位${名}${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}` : `已${名} ${res.updated} 位${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}`;
+    const 限时 = 动作 === "领取" && res.沟通限时 ? res.沟通限时 : "";
+    // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿
+    const 主话 = 动作 === "分配" ? `已把 ${res.updated} 位${名}${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}` : `已${名} ${res.updated} 位${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}`;
+    const 文案 = 限时 ? `${限时}；${主话}` : 主话;
     // 撤销放进只撤这次真放进去的（服务端回 放了）：没放的（本来就在公海、被拦下的）交上去会被报成「没撤成」（复审 M1）
     const 原 = 动作 === "放进" ? (res.放了 ?? ids).map((id) => ({ id, 值: "" })) : (res.原负责人 ?? []);
     // 底部撤销条跟着走（换页也在，原型 cu.return「撤销条跟着」）：已经做了，撤销 = 撤销公海 反着做
     showUndo({
       话: 文案,
-      毫秒: 6000,
+      毫秒: 限时 ? 8000 : 6000,
+      ...(限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
@@ -1354,11 +1361,12 @@ export default function CustomersView({
         原因选项={转让原因?.选项}
         自己={转让原因?.自己}
         自动={转让框自动}
-        做={async (人id, 原因, 方向) => {
+        批量={(转让框?.ids.length ?? 0) > 1}
+        做={async (人id, 原因, 方向, 逐项) => {
           if (!转让框) return;
           const ids = 转让框.ids;
           const 名 = 成员选项(users).find((o) => o.value === 人id)?.label ?? "";
-          const res = await assignSalesOwner(ids, 人id, 原因, 方向);
+          const res = await assignSalesOwner(ids, 人id, 原因, 方向, 逐项);
           // 权限被挡、交接中……：原因写在框里，框不关，不提示成功
           if (!res.ok) return res;
           // 企业版「交接中」（D10）：一位都没发起 = 没成，原因写在框里
@@ -1584,10 +1592,13 @@ export default function CustomersView({
             {/* 企业版批量分配（转让）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦） */}
             {!不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页)) &&
               // 按钮文字写全（P-界面-43）；选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
-              <Button size="small" icon={<UserSwitchOutlined />}
-                onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>
-                转让给同事
-              </Button>}
+              (() => {
+                const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话 : "";
+                return <span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
+                  onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>
+                  转让给同事
+                </Button></span>;
+              })()}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
             {!不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
               <>
@@ -1689,6 +1700,9 @@ export default function CustomersView({
       {表单料 && <CustomerForm
         open={formOpen && 已水合}
         editing={editing}
+        开转让={editing && !editing.pool && !只读的.has(editing.id) && !转让待分配ids.includes(editing.id) && !不问归属 && !公海页 && (!企业 || 能分配公海 || 能转出自己的)
+          ? () => { const id = editing.id; setFormOpen(false); setEditing(null); set转让框挂过(true); set转让框({ ids: [id], 清空: () => {} }); }
+          : undefined}
         users={users}
         channels={表单料.channels}
         负责人只能自己={负责人只能自己}

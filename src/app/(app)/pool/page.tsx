@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能恢复, 能领公海 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能恢复, 能领公海, 能看公海小标 } from "@/lib/enterprise/permissions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
@@ -42,10 +42,12 @@ export default async function PoolPage({
   const 按名单 = 按名单of(筛);
   const 权限org = await 权限组织();
   const 能分配 = 能管公海(me, 权限org);
+  // 「导入后未沟通即放回」小标和筛选只给销售管理、总管理、系统管理员（E-604 三）；销售看不到，带 poolTag 也不生效（读公海页再判一遍）
+  const 能看小标 = 能看公海小标(me, 权限org);
   // 组织规则在设置缓存里读：客户三态关着时「号码不全」的标签、筛选都不出（P-界面-19 ⑦），地址栏带了也当没筛
   const 规则P = 生效组织规则();
   const [d, users, 规则, 有, 渠道筛选项, 无效原因选项] = await Promise.all([
-    规则P.then((r) => 读公海页(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "" }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch } : undefined, { 数号码不全: r.三态.开 })),
+    规则P.then((r) => 读公海页(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch } : undefined, { 数号码不全: r.三态.开, 看小标: 能看小标 })),
     // 分配给谁：老板、主管才用得上；只列能当负责人的，不限业务线（P-转-08）
     能分配 ? 公海分配候选(me) : Promise.resolve([]),
     规则P,
@@ -83,7 +85,8 @@ export default async function PoolPage({
       {...d}
       行={d.行.map((r) => (r.子 ? { ...r, 子: r.子.map(带去) } : 带去(r)))}
       pageSize={pageSize}
-      filters={筛}
+      filters={能看小标 ? 筛 : { ...筛, poolTag: "" }}
+      能看小标={能看小标}
       三态开={规则.三态.开}
       渠道筛选项={渠道筛选项}
       能标无效={能分配}
