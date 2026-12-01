@@ -18,7 +18,9 @@ let 王: { id: string }, 李: { id: string }, 张: { id: string }, 赵: { id: st
 /** 回填前的样子：项目 + 对照表或导入记录里留了痕，importedAt / importTodo 都还空 */
 async function 导入线索(名: string, o: { 创建人?: string; 留痕?: "ref" | "row" | null; 负责人?: string; 补建?: boolean } = {}) {
   const 负责人 = o.负责人 ?? 王.id;
-  const c = await prisma.customer.create({ data: { name: 名, phone: `139${String(++手机序).padStart(8, "0")}`, salesOwnerId: 负责人 } });
+  // 客户挂在销售（王）名下、项目才归 负责人：销管名下没有客户，第三条（客户和项目两样都要有）不成立，才是「没承接」
+
+  const c = await prisma.customer.create({ data: { name: 名, phone: `139${String(++手机序).padStart(8, "0")}`, salesOwnerId: 王.id } });
   const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: o.创建人 ?? 负责人, ...(o.补建 ? { importBatch: 补建批次 } : {}) } });
   const 留 = o.留痕 === undefined ? "row" : o.留痕;
   if (留) {
@@ -521,7 +523,7 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
   const 建档 = new Date("2026-11-05T03:00:00.000Z");
   /** 负责人自己新建的线索项目 + 建档那一条首条沟通（withProjectCreate），不是导入的 */
   async function 卡着线索(名: string, 负责人: string, 首条内容 = "电话联系了客户，确认了采购时间和预算") {
-    const c = await prisma.customer.create({ data: { name: 名, phone: `138${String(++手机序).padStart(8, "0")}`, salesOwnerId: 负责人 } });
+    const c = await prisma.customer.create({ data: { name: 名, phone: `138${String(++手机序).padStart(8, "0")}`, salesOwnerId: 王.id } });
     const p = await prisma.project.create({ data: { customerId: c.id, name: 名, phase: "线索", node: "潜客培育", ownerId: 负责人, creatorId: 负责人, createdAt: 建档 } });
     const f = await prisma.followUp.create({ data: { type: "CALL", title: "电话", content: 首条内容, customerId: c.id, ownerId: 负责人, occurredAt: 建档, createdAt: 建档 } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: "潜客培育", withProjectCreate: true } });
@@ -656,6 +658,15 @@ describe("E-604 四：带销售角色 = 销售，或实际承接分发的销管�
     expect(await 导入标记回填二()).toMatchObject({ 导入的: 1 });
     expect((await 读(承项.id)).importTodo).toBeNull();
     expect((await 读(没项.id)).importTodo).toBe("待认领");
+  });
+  it("回填二：销管名下只有这批线索、且有客户 → 算承接（第三条按字面，不排除这批本身）、不归待认领", async () => {
+    const 管 = await 建人("管", "sales_mgr");
+    const 客 = await prisma.customer.create({ data: { name: "客本批", phone: "13600000099", salesOwnerId: 管.id } });
+    const 项 = await 导入线索("本批", { 负责人: 管.id, 创建人: 赵.id });
+    await prisma.project.update({ where: { id: 项.id }, data: { customerId: 客.id } });
+    await 导入标记回填();
+    await 导入标记回填二();
+    expect((await 读(项.id)).importTodo).toBeNull();
   });
   it("dryRun：只出名单数 + 取数时刻，不写库（两步都是）", async () => {
     const 管 = await 建人("管", "sales_mgr");

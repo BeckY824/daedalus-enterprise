@@ -128,9 +128,9 @@ type 承接库 = Pick<Prisma.TransactionClient, "entMember" | "entLeadAssign" | 
  *   一、被分配过：分配日志（EntLeadAssign，指定分配 / 自动分配都在这张表，way 区分）里当过接手人（toUserId）；
  *   二、从公海领过：线索公海领取（ProjectNodeLog pool-claim，领的人是 userId / toOwnerId）或客户公海领取（CustomerClaim.userId）；
  *   三、现在名下有客户和项目：负责的客户（salesOwnerId，没删）和负责的项目（ownerId，没删）都至少有一条。
- * 排除项目：这些项目（及它们的客户）不算第三条的「名下」——回填二判的就是这批线索，不能拿它们证明负责人承接过
+ * 第三条按字面算，不排除正在判的这批线索及其客户（回填一、回填二同口径；12-01 报数 1,102 批里 3 位纯销管因名下有项目被判为实际承接，即此口径）
  */
-export async function 实际承接们(db: 承接库, ids: readonly (string | null)[], 排除项目: ReadonlySet<string> = new Set()): Promise<Set<string>> {
+export async function 实际承接们(db: 承接库, ids: readonly (string | null)[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
     for (const a of await db.entLeadAssign.findMany({ where: { toUserId: { in: 组 } }, select: { toUserId: true }, distinct: ["toUserId"] })) 出.add(a.toUserId);
@@ -141,19 +141,18 @@ export async function 实际承接们(db: 承接库, ids: readonly (string | nul
     for (const c of await db.customerClaim.findMany({ where: { userId: { in: 组 } }, select: { userId: true }, distinct: ["userId"] })) if (c.userId) 出.add(c.userId);
     const 余 = 组.filter((id) => !出.has(id));
     if (!余.length) continue;
-    const 项目们 = await 看全部(() => db.project.findMany({ where: { ownerId: { in: 余 }, deletedAt: null }, select: { id: true, ownerId: true, customerId: true } }));
-    const 排客户 = new Set(项目们.filter((p) => 排除项目.has(p.id)).map((p) => p.customerId));
-    const 有项目 = new Set(项目们.filter((p) => !排除项目.has(p.id)).map((p) => p.ownerId));
+    const 项目们 = await 看全部(() => db.project.findMany({ where: { ownerId: { in: 余 }, deletedAt: null }, select: { ownerId: true } }));
+    const 有项目 = new Set(项目们.map((p) => p.ownerId));
     if (!有项目.size) continue;
-    for (const c of await 看全部(() => db.customer.findMany({ where: { salesOwnerId: { in: [...有项目] }, deletedAt: null }, select: { id: true, salesOwnerId: true } }))) {
-      if (!排客户.has(c.id)) 出.add(c.salesOwnerId);
+    for (const c of await 看全部(() => db.customer.findMany({ where: { salesOwnerId: { in: [...有项目] }, deletedAt: null }, select: { salesOwnerId: true } }))) {
+      出.add(c.salesOwnerId);
     }
   }
   return 出;
 }
 
 /** 这批人里「带销售角色」的（E-604 四）：销售（含兼任）；或销售管理且实际承接分发的。回填一认原创建人、回填二认负责人，两步共用这一处。运行当时的角色（取数时刻现读）。纯管理员 / 其他角色不算 */
-export async function 带销售角色们(db: 承接库, ids: readonly (string | null)[], 排除项目: ReadonlySet<string> = new Set()): Promise<Set<string>> {
+export async function 带销售角色们(db: 承接库, ids: readonly (string | null)[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   const 待查管 = new Map<string, string>();
   for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
@@ -162,7 +161,7 @@ export async function 带销售角色们(db: 承接库, ids: readonly (string | 
       else if (带销售类角色(m.bizRole)) 待查管.set(m.userId, m.bizRole);
     }
   }
-  if (待查管.size) for (const id of await 实际承接们(db, [...待查管.keys()], 排除项目)) 出.add(id);
+  if (待查管.size) for (const id of await 实际承接们(db, [...待查管.keys()])) 出.add(id);
   return 出;
 }
 
@@ -303,10 +302,10 @@ export function 导入标记回填一次(): Promise<number> {
 }
 
 /** 在职成员里不带销售角色的（EntMember 有行、账号在职、bizRole 不含 sales，不看业务线）：销管、渠道运营、市场管理等。没有成员行 / 已停用的不算（他们名下的老线索不是这次的范围） */
-async function 在职非销售们(db: 承接库 & Pick<Prisma.TransactionClient, "user">, ids: readonly (string | null)[], 排除项目: ReadonlySet<string> = new Set()): Promise<Set<string>> {
+async function 在职非销售们(db: 承接库 & Pick<Prisma.TransactionClient, "user">, ids: readonly (string | null)[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
-    const 带 = await 带销售角色们(db, 组, 排除项目); // E-604 四：销售、或实际承接的销管不算「非销售」
+    const 带 = await 带销售角色们(db, 组); // E-604 四：销售、或实际承接的销管不算「非销售」
     const 成员 = (await db.entMember.findMany({ where: { userId: { in: 组 } }, select: { userId: true, bizRole: true } })).filter((m) => !带.has(m.userId));
     if (!成员.length) continue;
     for (const u of await db.user.findMany({ where: { id: { in: 成员.map((m) => m.userId) }, active: true }, select: { id: true } })) 出.add(u.id);
@@ -342,11 +341,9 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
   }));
   const 一 = new Set<string>();
   const 词 = await 读占位词();
-  // 本步正在判的线索（一、二两支的候选）：不拿它们证明负责人「名下有客户和项目」
   const 候 = await 看全部(() => db.project.findMany({ where: { phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, importTodo: null, createdAt: { gte: 卡着建于起点 } }, select: 选 }));
-  const 待判项目 = new Set<string>([...导.map((r) => r.id), ...候.map((r) => r.id)]);
   for (const 组 of 分块(导)) {
-    const 非销人 = await 在职非销售们(db, 组.map((r) => r.ownerId), 待判项目);
+    const 非销人 = await 在职非销售们(db, 组.map((r) => r.ownerId));
     const 非销 = 组.filter((r) => 非销人.has(r.ownerId));
     const 换 = await 被换手的(db, 非销);
     for (const r of 非销) if (!换.has(r.id)) 一.add(r.id);
@@ -355,7 +352,7 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
   // 二、卡着的（候选上面已读）
   const 二 = new Set<string>();
   for (const 组 of 分块(候)) {
-    const 非销负责人 = await 在职非销售们(db, 组.map((r) => r.ownerId), 待判项目);
+    const 非销负责人 = await 在职非销售们(db, 组.map((r) => r.ownerId));
     const 小 = 组.filter((r) => 非销负责人.has(r.ownerId));
     if (!小.length) continue;
     const 沟通们 = await 看全部(() => db.followUp.findMany({
