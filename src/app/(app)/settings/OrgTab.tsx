@@ -493,7 +493,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       </Card>
 
       <Card title="可标已开票" extra={只看} data-testid="org-invoice-markers" data-set-find="已开票 开票">
-        <p className="muted">系统管理员之外，这些人也能在项目上勾「已开票」，看得到的项目都能勾（勾了的项目不能合并）；撤回仍只有系统管理员，限勾上后 30 天内，过了 30 天谁都不能改。只能选系统管理员和财务（职位是财务，或在财务部门）的人。点名字上的 × 再保存就收回，他之前勾的照旧留在项目和历史变更里。</p>
+        <p className="muted">系统管理员之外，这些人也能在项目上勾「已开票」，看得到的项目都能勾（勾了的项目不能合并）；取消已开票标记仍只有系统管理员，限勾上后 30 天内，过了 30 天谁都不能改。只能选系统管理员和财务（职位是财务，或在财务部门）的人。点名字上的 × 再保存就收回，他之前勾的照旧留在项目和历史变更里。</p>
         <Select mode="multiple" allowClear className="org-pick" aria-label="可标已开票" disabled={!能改 || 忙("开票")}
           placeholder="没有（只有系统管理员能勾）" optionFilterProp="name"
           value={开票人} onChange={(v: string[]) => set开票草稿({ 基于: 页面开票, 人: v })}

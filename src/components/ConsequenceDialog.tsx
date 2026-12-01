@@ -42,6 +42,8 @@ export type 后果框参数 = {
   补充?: React.ReactNode;
   /** 确认键上的字：那件事本身，「退回公海」「删除」「转让」 */
   是: string;
+  /** 取消键上的字，默认「取消」；确认键字里也带「取消」时换一个（如「保留标记」），免得两键撞名 */
+  否?: string;
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
@@ -56,6 +58,7 @@ export type 后果框参数 = {
 
 export default function ConsequenceDialog({
   open,
+  否,
   onClose,
   题,
   后果,
@@ -123,7 +126,7 @@ export default function ConsequenceDialog({
       footer={
         <div className="csq-foot">
           <Button onClick={取消} disabled={忙}>
-            取消
+            {否 ?? "取消"}
           </Button>
           <Button
             type="primary"
