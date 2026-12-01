@@ -41,6 +41,7 @@ import { 企业版 } from "../enterprise/switch";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type Tx = Prisma.TransactionClient;
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
@@ -299,6 +300,7 @@ export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promis
   for (const id of 客户们) {
     await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, id, id);
   }
+  await 清历史隐藏标记(tx, [...客户们]);
 }
 
 const 对照数据 = (r: 引用行) => ({ targetId: r.targetId, fingerprint: r.fingerprint, written: r.written, raw: r.raw, batchId: r.batchId });

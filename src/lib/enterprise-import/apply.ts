@@ -68,6 +68,7 @@ import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";
@@ -1305,6 +1306,7 @@ async function 收尾(批次Id: string, 用户: Actor): Promise<void> {
         if (!at) continue;
         await prisma.customer.updateMany({ where: { id: g.customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: at } }] }, data: { lastFollowAt: at } });
       }
+      await 清历史隐藏标记(prisma, 组.map((g) => g.customerId));
     }
   });
   const n = await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "applying" }, data: { status: "done", finishedAt: new Date() } });

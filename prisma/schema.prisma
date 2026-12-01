@@ -983,6 +983,9 @@ model Project {
   /// 导入后未沟通即放回公海小标（迁移 197，客户 E-604 三）：导入的线索项目在负责人名下没有有效沟通就手动放回公海时，写放回那一刻（= 当时的 pooledAt）。
   /// 只在 poolTagAt = pooledAt 时算「现在带着这个小标」：之后被领走、再进公海（pooledAt 变了）自动失效，不用到处清；销管、总管理在公海里能按它筛
   poolTagAt            DateTime?
+  /// 历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻；空 = 不隐藏。
+  /// 项目算「被隐藏」= pooledAt 非空 且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）；领走、再进公海、补跟进都自动失效，写沟通的入口另调 清历史隐藏标记 清掉它
+  historyHideAt        DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉

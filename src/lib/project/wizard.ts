@@ -25,6 +25,7 @@ import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterpri
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
 import { 联系人姓名问题, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 规整指定回复, type 指定回复 } from "./time-fields";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 export const 项目名上限 = 60;
 export const 备注上限 = 500;
@@ -294,6 +295,7 @@ export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: P
     await 记沟通编号(tx, 跟进.id, 项目.id, 好.跟进.nextStepAt);
     if (好.企业) await 记沟通标记(tx, 跟进.id, 项目.id, 落.phase, false);
     await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+    await 清历史隐藏标记(tx, customerId);
     Object.assign(出参, { contactId: 联系人.id, projectId: 项目.id, followUpId: 跟进.id });
   });
 }
@@ -356,6 +358,7 @@ export function 只建客户接着建(me: { id: string }, 好: 规整好的只�
       await 记沟通编号(tx, 跟进.id, projectId, 好.跟进.nextStepAt);
       await 记沟通标记(tx, 跟进.id, projectId, 第一个节点.phase, false);
       await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+      await 清历史隐藏标记(tx, customerId);
       return void Object.assign(出参, { contactId: 联系人.id, followUpId: 跟进.id, planId: null, projectId });
     }
     let planId: string | null = null;
@@ -368,6 +371,7 @@ export function 只建客户接着建(me: { id: string }, 好: 规整好的只�
       })).id;
     }
     await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+    await 清历史隐藏标记(tx, customerId);
     Object.assign(出参, { contactId: 联系人.id, followUpId: 跟进.id, planId, projectId: null });
   });
 }

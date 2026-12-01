@@ -50,6 +50,7 @@ import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -475,6 +476,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       // 照回放时的重算（lib/sync/local.ts 重算派生）写，多滤软删和同号留痕；日期在库里怎么存不用这里管
       if (同事的) await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, input.customerId, input.customerId);
       else await tx.customer.update({ where: { id: input.customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+      await 清历史隐藏标记(tx, input.customerId); // 补填旧日期的跟进 lastFollowAt 不变大，标记不会自己失效
       return { ok: true as const, id, 待办id, 下次计划id, audits };
     })).catch((e: unknown) => {
       if (e instanceof 挂不上项目) return { ok: false as const, error: e.message };
@@ -568,6 +570,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
         where: { id: customerId },
         data: { lastFollowAt: latest?.occurredAt ?? null },
       });
+      await 清历史隐藏标记(tx, customerId);
     });
     await 存沟通后重算三态(customerId);
   
@@ -845,6 +848,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       audits.push({ user, action: "update", entity: "FollowPlan", entityId: 计划.id, summary: `撤销完成跟进计划「${计划.subject}」（${全称或显名(customer)}）` });
       const latest = await tx.followUp.findFirst({ where: { customerId: input.customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
       await tx.customer.update({ where: { id: input.customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+      await 清历史隐藏标记(tx, input.customerId);
       return { ok: true as const, audits };
     });
     if (!result.ok) return result;

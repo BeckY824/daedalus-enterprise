@@ -38,6 +38,7 @@ import { 挂靠联系人不能合成 } from "./merge-hints";
 import { 号码脱敏器 } from "./phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -655,6 +656,7 @@ async function 留下项目挂回来的人(tx: Tx, A: string, 回了人: string[
 export async function 重算最近跟进(tx: Tx, customerId: string) {
   const latest = await tx.followUp.findFirst({ where: { customerId, deletedAt: null, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
   await tx.customer.updateMany({ where: { id: customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+  await 清历史隐藏标记(tx, customerId);
 }
 
 /**
