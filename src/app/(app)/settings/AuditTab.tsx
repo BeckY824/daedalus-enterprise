@@ -21,7 +21,7 @@ export type AuditRow = {
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
   convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议",
-  pool: "放回公海", claim: "领取", import: "导入", merge: "合并",
+  pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
   reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",

@@ -7120,3 +7120,8 @@ button.proj-miss-chip { cursor: pointer; }
 @media (min-width: 1200px) {
   .list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { max-width: 216px; }
 }
+
+/* 放回公海审批页（E-612） */
+.ls-release-gap { margin-bottom: 12px; }
+.ls-release-ops { margin-bottom: 8px; }
+.ls-release-warn { margin-top: 8px; color: var(--warning-text); }

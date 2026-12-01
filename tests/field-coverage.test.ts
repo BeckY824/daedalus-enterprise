@@ -656,6 +656,13 @@ const 派生: Record<string, Record<string, string>> = {
     at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算", endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时空），当前登录账号",
     mergeId: "执行后的合并单，系统写", approvers: "关系字段",
   },
+  // 放回公海每日限额台账（E-612，迁移 199）：lib/enterprise/release-cap.ts 系统写，界面只点批准 / 驳回
+  EntReleaseCap: {
+    userId: "放回的人，当前登录账号", day: "放回那一刻的北京日，系统算", kind: "放回的是客户还是项目，系统写", targetId: "放回的客户 / 项目，操作的对象",
+    status: "已放回 / 待审批 / 已批准 / 已驳回 / 已作废：放回、批准、驳回、撤销、失效时系统写", reason: "选的退回原因，放回时照存", opts: "批准后照这个放（如验证放行），系统写",
+    approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
+    note: "驳回理由（上级写）/ 作废原因（系统写）",
+  },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",
     projects: "他涉及的项目，系统写", status: "待同意 / 同意 / 拒绝，本人点", note: "拒绝时本人写的一句话", decidedAt: "本人同意 / 拒绝的那一刻，系统写",

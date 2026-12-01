@@ -2411,3 +2411,34 @@ model EntMergeApprover {
   @@index([requestId])
   @@index([userId, status])
 }
+
+/// 企业版放回公海每日限额台账（迁移 199，E-612）：单人单日放回公海超过 20 条，第 21 条起挂「待直属上级审批」，批了才进公海。
+/// 一条放回 = 一行：直接放的记「已放回」，超出的记「待审批」；批了「已批准」、驳回「已驳回」、撤销 / 失效「已作废」。
+/// 当日用量 = 该人该北京日的 已放回 + 待审批 + 已批准。超时自动收回、离职停用放进公海不走这里、不记
+model EntReleaseCap {
+  id           String    @id @default(cuid())
+  /// 放回的人（申请人）
+  userId       String
+  /// 北京自然日 YYYY-MM-DD（按发起那一刻算）
+  day          String
+  /// customer（放回的是客户）/ project（放回的是项目）：一个客户连带的项目不另算
+  kind         String
+  targetId     String
+  /// 已放回 / 待审批 / 已批准 / 已驳回 / 已作废
+  status       String
+  /// 选的退回原因（字典「回收原因」的值）
+  reason       String?
+  /// 批了之后照这个放：JSON，如 { 验证放行: true }
+  opts         String?
+  /// 审批人（直属上级）；没有 / 停用 = 空，交给总管理
+  approverId   String?
+  decidedById  String?
+  decidedAt    DateTime?
+  /// 驳回理由 / 作废原因
+  note         String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, day, status])
+  @@index([status, approverId])
+  @@index([kind, targetId, status])
+}
