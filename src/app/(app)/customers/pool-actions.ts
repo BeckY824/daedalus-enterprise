@@ -26,6 +26,7 @@ import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/ca
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
+import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
 import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
@@ -135,15 +136,10 @@ function 刷新(ids: string[]) {
   revalidatePath("/dashboard");
 }
 
-/**
- * 企业版统一公海（P7，迁移 080）：每位客户累计主动退回几次。放进公海 +1、撤销放进 −1（不到 0），
- * 超时回收、离职交接、撤销领取放回去的都不算。走裸 SQL：只是个计数，不该顶掉 updatedAt（「最近更新」排序）
- */
+/** 企业版统一公海（P7，迁移 080）：退回计数，分段裸 SQL 见 lib/enterprise/pool-returns.ts */
 async function 记退回(ids: string[], 加: 1 | -1) {
   if (!企业版() || !ids.length) return;
-  await prisma.$executeRaw(加 === 1
-    ? Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" IN (${Prisma.join(ids)})`
-    : Prisma.sql`UPDATE "Customer" SET "poolReturns" = MAX(0, "poolReturns" - 1) WHERE "id" IN (${Prisma.join(ids)})`);
+  await 记退回计数(ids, 加);
 }
 
 /** 企业版统一公海（P7，迁移 079）：这几位里标了无效的（还在公海里的）。标了无效的不能领、不能分 */
@@ -166,6 +162,9 @@ export async function 退回原因选项(): Promise<string[]> {
 }
 
 const 有订单不能放提示 = (客户: string, 订单项目: string) => `${客户}名下有没结束的订单阶段项目${订单项目 ? `（${订单项目}）` : ""}，不能放回公海`;
+/** 放进公海一次最多几位（界面勾选 ≤100，留 5 倍余量；再多的 id 会把一句 where 绑过 SQLite 变量上限） */
+const 放进公海一次最多 = 500;
+
 const 交接中不能放提示 = (客户: string) => `这位${客户}正在转让交接中，先撤回交接再放回公海`;
 
 /**
@@ -186,6 +185,8 @@ export async function 放进公海(ids: string[], 原因?: unknown): Promise<公
 async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 原因: unknown, 跳过限额: boolean): Promise<公海结果> {
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
+  // 界面一次勾 ≤100，后面 phase notIn 等句子连 id 一起绑，超过变量上限（P2029）；多的分批放
+  if (ids.length > 放进公海一次最多) return { ok: false, error: `一次最多放回公海 ${放进公海一次最多} 位，请分批操作（这次选了 ${ids.length} 位）` };
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
   const 这些 = await prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });

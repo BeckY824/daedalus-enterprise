@@ -1032,7 +1032,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       if (失败 === 们.length) 记夜扫结果("超时自动转", { e: 首错 }, 0);
     });
   } catch (e) {
-    console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    console.error(`[超时自动转] 这一遍没扫成（错误码 ${(e as { code?: string })?.code ?? "无"}），整遍已跳过，下一遍再试`, e);
     记夜扫结果("超时自动转", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     await 扫描没扫成告警("超时自动转", e);
     return 明细;
@@ -1588,14 +1588,14 @@ export async function 负责人跟过的(们: readonly { id: string; ownerId: st
     分段查(们, (段) => prisma.followUp.findMany({
       where: {
         customerId: { in: [...new Set(段.map((p) => p.customerId))] }, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] },
-        deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
+        deletedAt: null,
       },
       select: { customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true, withProjectCreate: true } } },
     })),
     读占位词(),
   ]);
   // 建档向导 / 只建客户 / 客户页新建项目带出的首条沟通一律不算「已跟进」（E-570）：销售建完得在时限内再记一条
-  const 跟过 = new Set(沟通们.filter((f) => !f.projectNode?.withProjectCreate && 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
+  const 跟过 = new Set(沟通们.filter((f) => !f.projectNode?.withProjectCreate && !不是沟通的类型.includes(f.type) && !f.title.startsWith(同号标题) && 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
   return new Set(们.filter((p) => 跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => p.id));
 }
 
@@ -1609,7 +1609,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
   const [挂的, 词] = await Promise.all([
     分段查(们, (段) => prisma.followUpProject.findMany({
       where: {
-        projectId: { in: 段.map((p) => p.id) }, node: { not: 同号节点 },
+        projectId: { in: 段.map((p) => p.id) },
         followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] } },
       },
       select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
@@ -1617,6 +1617,7 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
     读占位词(),
   ]);
   const 项目of = new Map(们.map((p) => [p.id, p]));
+  // node 的否定放内存滤（是有效沟通 里已判 节点 !== 同号节点）：大 IN 带否定 Prisma 6 拆不开、报 P2029
   return new Set(挂的.filter(({ projectId, node, withProjectCreate, followUp: f }) => {
     const p = 项目of.get(projectId);
     return !!p && !withProjectCreate && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() && !建档随手记(f, p) && 是有效沟通(f, node, 词);

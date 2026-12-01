@@ -13,6 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "./settings";
 import { 主号, 号键, 号键替换 } from "./phone";
 import { 视图中跳过 } from "./enterprise/view-as";
+import { 分段查 } from "./sql-chunk";
 
 const 键 = "phone.extKeptSince";
 
@@ -65,12 +66,7 @@ type 能裸查 = { $queryRawUnsafe: Prisma.TransactionClient["$queryRawUnsafe"] 
  */
 export async function 按号键找(db: 能裸查, 键们: string[]): Promise<{ id: string; phone: string }[]> {
   const 键 = [...new Set(键们.filter(Boolean))];
-  const 出: { id: string; phone: string }[] = [];
-  for (let i = 0; i < 键.length; i += 500) {
-    const 段 = 键.slice(i, i + 500);
-    出.push(...(await db.$queryRawUnsafe<{ id: string; phone: string }[]>(按号键找SQL(段.length), ...段)));
-  }
-  return 出;
+  return 分段查(键, (段) => db.$queryRawUnsafe<{ id: string; phone: string }[]>(按号键找SQL(段.length), ...段));
 }
 
 /**
