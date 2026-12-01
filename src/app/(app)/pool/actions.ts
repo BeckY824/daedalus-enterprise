@@ -27,6 +27,7 @@ import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/c
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
+import { 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
@@ -71,6 +72,10 @@ export async function 标无效客户(ids: string[], 原因?: unknown): Promise<
   // 能标了才认原因：权限、业务线那几句照旧先说
   const 选 = await 选的原因("invalid", 原因);
   if (!选.ok) return 选;
+  // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：只核这次真会标的那几位
+  const 会标 = await prisma.customer.findMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, select: { id: true } });
+  const 附件错 = await 核无效原因附件(选.值, 会标.map((c) => c.id));
+  if (附件错) return { ok: false, error: 附件错 };
   // 只改还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）
   const r = await prisma.customer.updateMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
   if (r.count) {

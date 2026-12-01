@@ -29,6 +29,7 @@ import { 补潜客培育 } from "@/lib/project/nurture";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
+import { 核无效原因附件, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
 import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
@@ -505,12 +506,16 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
  * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核
  * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注
  */
-async function 合无效原因(附: { 备注?: string | null; 无效原因?: string | null } | null | undefined): Promise<{ ok: true; 备注: string | null } | { ok: false; error: string }> {
+async function 合无效原因(projectId: string, 附: { 备注?: string | null; 无效原因?: string | null } | null | undefined): Promise<{ ok: true; 备注: string | null } | { ok: false; error: string }> {
   const 备注 = typeof 附?.备注 === "string" ? 附.备注 : null;
   if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注 };
   const 选 = await 选的原因("invalid", 附.无效原因);
   if (!选.ok) return 选;
   if (!选.值) return { ok: true, 备注 };
+  // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：改项目节点、终止项目进程两处共用这里
+  const 客户 = 选.值 === 需附件的无效原因 ? await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } }) : null;
+  const 附件错 = await 核无效原因附件(选.值, 客户 ? [客户.customerId] : []);
+  if (附件错) return { ok: false, error: 附件错 };
   return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n") };
 }
 
@@ -523,7 +528,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
-    const 因 = await 合无效原因(异常);
+    const 因 = await 合无效原因(projectId, 异常);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
@@ -649,7 +654,7 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const 因 = await 合无效原因(附);
+    const 因 = await 合无效原因(projectId, 附);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 带 = 附 && typeof 附 === "object" ? { categoryId: 附.categoryId ?? null, 备注: 因.备注 } : undefined;
     const r = await 终止进程(me, projectId, 带);

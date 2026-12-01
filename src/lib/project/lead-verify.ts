@@ -23,6 +23,7 @@ import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
+import { 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
 import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -199,17 +200,21 @@ async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初�
 }
 
 /** 无效原因：字典里有启用的无效原因就得从里面选（「其他」要写一句）；字典空着（没配）写一句也行（字数上限看组织规则，默认不设） */
-async function 核无效原因(v: unknown): Promise<{ ok: true; 值: string } | { ok: false; error: string }> {
+async function 核无效原因(v: unknown, customerId: string): Promise<{ ok: true; 值: string } | { ok: false; error: string }> {
   const 写的 = 字(v, Infinity);
   if (!写的) return { ok: false, error: "判无效要选或写一个无效原因" };
   if (!(await 可选项("invalid")).length) {
     // 自由写的字数上限按组织规则（M-节点-03）：数据交接期默认不设，管理员设了才拦（原来写死 200、超了悄悄截掉）
     const 上限 = (await 生效组织规则()).阶段.无效原因上限;
     if (上限 !== null && 写的.length > 上限) return { ok: false, error: `无效原因最多 ${上限} 个字` };
+    const 空典附件错 = await 核无效原因附件(写的, [customerId]);
+    if (空典附件错) return { ok: false, error: 空典附件错 };
     return { ok: true, 值: 写的 };
   }
   const 选 = await 选的原因("invalid", 写的);
   if (!选.ok) return 选;
+  const 附件错 = await 核无效原因附件(选.值, [customerId]);
+  if (附件错) return { ok: false, error: 附件错 };
   return { ok: true, 值: 选.值 ?? 写的 };
 }
 
@@ -246,7 +251,7 @@ export async function 销售初判(
     if (!r.ok) return r;
     return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
   }
-  const 原因 = await 核无效原因(附.invalidReason);
+  const 原因 = await 核无效原因(附.invalidReason, p.customerId);
   if (!原因.ok) return 原因;
   if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return 判死(me, p.id, 读, "销售初判", 说明, { ...清空, ...验证人, invalidReason: 原因.值 });
   const 交给 = await 无效交给(org);
