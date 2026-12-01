@@ -75,7 +75,7 @@ it("无权不放宽：销售按页上默认「我负责的」筛选只取到自�
   expect(r.ids.every((id) => Number(id.slice(3)) < 600)).toBe(true);
   expect(r.ids.length).toBeGreaterThan(0);
   const 别人的 = Array.from({ length: 1100 }, (_, i) => 号(i));
-  const 拒 = await 以谁的身份("sa-s1", () => assignSalesOwner(别人的, "sa-s2"));
+  const 拒 = await 以谁的身份("sa-s1", () => assignSalesOwner(别人的, "sa-s2", null, undefined, { 说明: "测试原因" }));
   expect(拒.ok).toBe(false);
   expect(await prisma.customer.count({ where: { salesOwnerId: "sa-s1" } })).toBe(600);
   expect(await prisma.customer.count({ where: { salesOwnerId: "sa-s2" } })).toBe(500);
@@ -87,7 +87,7 @@ it("取回的 2000 位（每位名下一个项目）交给 assignSalesOwner：�
   const r = await 取全部客户ids({});
   if (!r.ok) throw new Error(r.error);
   expect(r.ids).toHaveLength(2000);
-  const 结 = await assignSalesOwner(r.ids, "sa-s2");
+  const 结 = await assignSalesOwner(r.ids, "sa-s2", null, undefined, { 说明: "测试原因" });
   expect(结.ok).toBe(true);
   expect(await prisma.customer.count({ where: { salesOwnerId: "sa-s2" } })).toBe(2000);
   expect(await prisma.project.count({ where: { ownerId: "sa-s2" } })).toBe(2000);
@@ -99,7 +99,7 @@ it("负责人本人一次转 1100 位自己的客户：走申请移交（接手�
   const r = await 以谁的身份("sa-s1", () => 取全部客户ids({ scope: "mine" } as never));
   if (!r.ok) throw new Error(r.error);
   expect(r.ids).toHaveLength(1100);
-  const 结 = await 以谁的身份("sa-s1", () => assignSalesOwner(r.ids, "sa-s2"));
+  const 结 = await 以谁的身份("sa-s1", () => assignSalesOwner(r.ids, "sa-s2", null, undefined, { 说明: "测试原因" }));
   expect(结.ok).toBe(true);
   expect(await prisma.customer.count({ where: { salesOwnerId: "sa-s1" } })).toBe(1100);
   expect(await prisma.entHandover.count()).toBeGreaterThan(0);

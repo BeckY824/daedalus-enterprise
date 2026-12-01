@@ -43,7 +43,7 @@ it("市场成员名下 1100 位转给销售再撤销：带过来项（清待分�
   const r = await 以谁的身份("m-dir", () => 取全部客户ids({}));
   if (!r.ok) throw new Error(r.error);
   expect(r.ids.length).toBe(N);
-  const 结 = await 以谁的身份("m-dir", () => assignSalesOwner(r.ids, "m-s2"));
+  const 结 = await 以谁的身份("m-dir", () => assignSalesOwner(r.ids, "m-s2", null, undefined, { 说明: "测试原因" }));
   expect(结.ok).toBe(true);
   if (!结.ok || !结.原值) throw new Error("没有原值");
   const 带 = 结.带过来;

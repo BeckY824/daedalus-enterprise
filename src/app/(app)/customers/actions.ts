@@ -1736,7 +1736,9 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         await 还项目(tx, 带过来.项目, cs, 新负责人, 原, me.id);
         // 转客户时一起从线索公海带过来的（P-转-07）：放回线索公海；放不回去整批回滚
         if (严) {
-          const 们 = await tx.project.findMany({ where: { id: { in: (带过来.公海项目 ?? []).filter((p) => typeof p === "string") }, customerId: 这几位 }, select: { id: true, customerId: true } });
+          const 公海项目ids = (带过来.公海项目 ?? []).filter((p) => typeof p === "string");
+          const 在这几位 = new Set(cs);
+          const 们 = (await 分段查(公海项目ids, (段) => tx.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } }))).filter((p) => 在这几位.has(p.customerId));
           // 带出公海时重算过的客户状态：各位这几个项目 pool-claim 上记的原值（cust-status-undo.ts），撤回项目公海 会删那一行，先读
           const 按客户 = new Map<string, string[]>();
           for (const p of 们) 按客户.set(p.customerId, [...(按客户.get(p.customerId) ?? []), p.id]);

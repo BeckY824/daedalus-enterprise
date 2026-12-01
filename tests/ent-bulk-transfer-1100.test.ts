@@ -47,7 +47,7 @@ it("销管 1100 位带项目：取全部 → 转让框预览 → 直接转，都
   expect(r.ids.length).toBe(N);
   const p = await 以谁的身份("q-mgr", () => 转走项目预览of(r.ids, "q-s2"));
   expect(p.项目数).toBe(N);
-  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner(r.ids, "q-s2"));
+  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner(r.ids, "q-s2", null, undefined, { 说明: "测试原因" }));
   expect(结.ok).toBe(true);
   expect(await prisma.customer.count({ where: { salesOwnerId: "q-s2" } })).toBe(N);
   expect(await prisma.project.count({ where: { ownerId: "q-s2" } })).toBe(N);
@@ -60,7 +60,7 @@ it("销管 1100 位带项目、计划、待办：直接转后撤销，整批还�
   await prisma.task.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: `q-t-${i}`, title: `t${i}`, customerId: 号(i), ownerId: "q-s1" })) });
   const r = await 以谁的身份("q-mgr", () => 取全部客户ids({}));
   if (!r.ok) throw new Error(r.error);
-  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner(r.ids, "q-s2"));
+  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner(r.ids, "q-s2", null, undefined, { 说明: "测试原因" }));
   expect(结.ok).toBe(true);
   if (!结.ok || !结.原值) throw new Error("没有原值");
   const 撤 = await 以谁的身份("q-mgr", () => 撤销改负责人(结.原值!, "q-s2", 结.带过来));
@@ -69,6 +69,21 @@ it("销管 1100 位带项目、计划、待办：直接转后撤销，整批还�
   expect(await prisma.project.count({ where: { ownerId: "q-s1" } })).toBe(N);
   expect(await prisma.followPlan.count({ where: { ownerId: "q-s1" } })).toBe(N);
   expect(await prisma.task.count({ where: { ownerId: "q-s1" } })).toBe(N);
+}, 300_000);
+
+it("销管 1100 位名下都带线索公海项目：直接转后大批量撤销，公海项目放回线索公海、整批还回", async () => {
+  await prisma.project.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: `q-pp-${i}`, name: `pp${i}`, customerId: 号(i), ownerId: "", creatorId: "q-s1", phase: "线索", pooledAt: new Date("2026-01-02T00:00:00Z") })) });
+  const r = await 以谁的身份("q-mgr", () => 取全部客户ids({}));
+  if (!r.ok) throw new Error(r.error);
+  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner(r.ids, "q-s2", null, undefined, { 说明: "测试原因" }));
+  expect(结.ok).toBe(true);
+  if (!结.ok || !结.原值) throw new Error("没有原值");
+  expect((结.带过来?.公海项目 ?? []).length).toBe(N);
+  expect(await prisma.project.count({ where: { pooledAt: null, ownerId: "q-s2" } })).toBe(N);
+  const 撤 = await 以谁的身份("q-mgr", () => 撤销改负责人(结.原值!, "q-s2", 结.带过来));
+  expect(撤).toMatchObject({ ok: true, updated: N });
+  expect(await prisma.customer.count({ where: { salesOwnerId: "q-s1", pool: null, id: { startsWith: "q-0" } } })).toBe(N);
+  expect(await prisma.project.count({ where: { pooledAt: { not: null } } })).toBe(N);
 }, 300_000);
 
 it("转让框「自动分配」（还没挑人，新负责人 = 空串）带项目 1100 位：预览同样分段不报错、数对", async () => {
@@ -93,6 +108,6 @@ it("取全部：移交中的客户先剔掉并计入「无权」；条件字段�
 });
 
 it("assignSalesOwner 入口 ids 去重：同一位重复传，只算一位", async () => {
-  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner([号(5), 号(5), 号(6)], "q-s2"));
+  const 结 = await 以谁的身份("q-mgr", () => assignSalesOwner([号(5), 号(5), 号(6)], "q-s2", null, undefined, { 说明: "测试原因" }));
   expect(结).toMatchObject({ ok: true, updated: 2 });
 });
