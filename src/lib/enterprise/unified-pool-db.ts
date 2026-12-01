@@ -19,6 +19,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式, 含词 } from "@/lib/search-keyword";
 import { 分组数SQL, 取一段SQL, 键毫秒, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, 隐藏数SQL, type 客户行筛 } from "./unified-pool-sql";
+import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数 } from "./pool-count-cache";
 import { 按主键取没删的 } from "./soft-delete-core";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
@@ -467,7 +468,8 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     }) : [],
   ]);
   const { 商机, 订单 } = 名单;
-  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" ? { 显示历史导入: true } : {}) };
+  const 跟进 = 跟进范围算(sp);
+  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
   const 组 = (await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
@@ -544,7 +546,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   // 已隐藏历史导入 N 位：只在隐藏生效时（没开开关、没关键词）现数，同一套筛选下比开关打开少的那几位；3 秒短缓存，键里带整句 + 回避名单
   const 隐藏历史数 = 要隐藏历史(筛) ? await (async () => { const q = 隐藏数SQL(筛); return Number((await 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(q.sql, ...q.值)))[0]?.n ?? 0); })() : 0;
   // 库里有：不看筛选，公海里有没有这个人看得到的行（默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
-  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" ? 组.length > 0 || (隐藏历史数 > 0) : await 有公海客户(排掉));
+  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进 ? 组.length > 0 || (隐藏历史数 > 0) : await 有公海客户(排掉));
   return { 行: 这页, 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
 }
 

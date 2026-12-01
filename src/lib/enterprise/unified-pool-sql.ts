@@ -14,6 +14,7 @@
  *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
  */
 import { 自动理由 } from "@/lib/pool";
+import type { 跟进范围 } from "./pool-follow-filter";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
@@ -77,6 +78,8 @@ export type 客户行筛 = {
   词?: readonly 一个词[];
   来源?: string;
   号码不全?: boolean;
+  /** 最后一条跟进时间（E-679 阶段 3，pool-follow-filter.ts）：c."lastFollowAt" 区间（毫秒，含两头）或「从没跟进」（空）；和属性 / 快捷 / 回避 / 关键词 / 隐藏都是 AND */
+  跟进?: 跟进范围 | null;
   /** 只看名下有项目带「导入后未沟通即放回」小标的（E-604 三）：EXISTS(Project poolTagAt = pooledAt)，走 Project_customerId / poolTagAt 索引 */
   导入未沟通?: boolean;
 };
@@ -120,6 +123,11 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
   }
   if (筛.号码不全) 段.push(`p."phoneIncomplete" = 1`);
   if (筛.导入未沟通) 段.push(导入未沟通SQL);
+  if (筛.跟进) {
+    if (筛.跟进.从没) 段.push(`c."lastFollowAt" IS NULL`);
+    if (筛.跟进.起 !== undefined) { 段.push(`c."lastFollowAt" >= ?`); 值.push(筛.跟进.起); }
+    if (筛.跟进.止 !== undefined) { 段.push(`c."lastFollowAt" <= ?`); 值.push(筛.跟进.止); }
+  }
   if (要隐藏历史(筛)) 段.push(`NOT ${被隐藏SQL}`);
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
   // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms

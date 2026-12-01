@@ -30,6 +30,8 @@ import PoolAssignPicker from "./PoolAssignPicker";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
+import FollowRangeFilter from "@/components/FollowRangeFilter";
+import { 跟进档们, 跟进档叫法, 是跟进档 } from "@/lib/enterprise/pool-follow-filter";
 import { useCustomFilters } from "@/components/CustomFilters";
 import { PageHead, RowLink } from "@/components/ui";
 import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/utils";
@@ -68,6 +70,8 @@ type Props = {
     poolTag?: string;
     /** 显示历史导入（E-679，地址栏 hist=1）：默认不显示服务方批量结束的历史导入客户；翻页、换池都带着 */
     hist?: string;
+    /** 最后一条跟进时间（E-679 阶段 3）：follow 快选档，followFrom / followTo 自定义起止日（北京日）；两种写法互不叠加 */
+    follow?: string; followFrom?: string; followTo?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
@@ -175,7 +179,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 窄 = 屏.xl === false;
   const 数 = (n: number) => n.toLocaleString("zh-CN");
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
-  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag));
+  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
@@ -852,6 +856,22 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         <CreatedRangeFilter style={style} from={f.createdFrom} to={f.createdTo} 改={(v) => 改名单(v)} />
       ),
     },
+    // 最后一条跟进时间（E-679 阶段 3）：快选档 + 自定义起止日，和「显示历史导入」独立；选一种就清掉另一种
+    {
+      键: "follow", 名: "最后跟进", 宽: 160, 默认外露: false, 有值: !!f.follow,
+      渲染: (style: CSSProperties) => (
+        <FilterSelect style={style} aria-label="最后跟进" placeholder="最后跟进时间" allowClear popupMatchSelectWidth={false}
+          value={是跟进档(f.follow) ? f.follow : undefined}
+          onChange={(v?: string) => apply({ follow: v ?? "", followFrom: "", followTo: "" })}
+          options={跟进档们.map((k) => ({ value: k, label: 跟进档叫法[k] }))} />
+      ),
+    },
+    {
+      键: "followRange", 名: "跟进日期", 宽: 240, 默认外露: false, 有值: !!(f.followFrom || f.followTo),
+      渲染: (style: CSSProperties) => (
+        <FollowRangeFilter style={style} from={f.followFrom ?? ""} to={f.followTo ?? ""} 改={(v) => apply(v)} />
+      ),
+    },
     {
       键: "channelId", 名: "客户来源", 宽: 150, 默认外露: false, 有值: !!f.channelId,
       渲染: (style: CSSProperties) => (
@@ -946,7 +966,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   );
 
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
-  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag);
+  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag) && !filters.follow && !filters.followFrom && !filters.followTo;
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
     : `${filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目"}，换个条件或点「重置」看全部`;
   /** 行下确认条 / 没领到的原因（K4）：表格展开行；客户池并成一行的照旧展开子列表 */

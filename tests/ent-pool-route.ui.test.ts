@@ -65,6 +65,11 @@ beforeAll(async () => {
       <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
         <Pool 行={标行} 总数={2} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:2,线索池:0,商机池:0,订单池:2,客户池:0}} 截断={false} 库里有 filters={{keyword:'',attr:'订单池',quick:'',sort:'',poolTag:筛}} 能标无效 能恢复 能分配 users={[]} 持有={null} 能看小标={能看小标}/>
       </main></div></BusinessProvider></App>);
+    // E-679：显示历史导入开关（旁边写已隐藏 N 位）+ 最后跟进筛选
+    window.__render4=(hist,隐藏数,follow)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+      <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
+        <Pool 行={行} 总数={1} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:1,线索池:0,商机池:0,订单池:1,客户池:0}} 截断={false} 库里有 隐藏历史数={隐藏数} filters={{keyword:'',attr:'',quick:'',sort:'',channelId:'',projChannel:'',phase:'',createdFrom:'',createdTo:'',hist,follow,followFrom:'',followTo:''}} 能标无效 能恢复 能分配 users={[]} 持有={null}/>
+      </main></div></BusinessProvider></App>);
     // 1024 宽：左边 220 的导航 + 内容区 24 内边距，同 app 外框
     window.__render=(quick='',三态)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
@@ -313,6 +318,38 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
       await 钮.click();
       expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map(u => new URL(u, location.href).searchParams.get("poolTag")))).toEqual(["1"]);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// E-679：「显示历史导入」开关：默认不勾、旁写已隐藏 N 位；勾上写 hist=1、N 消失；最后跟进筛选在更多筛选里，选档写 follow 并清掉自定义日期
+it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和最后跟进筛选", async (w) => {
+  const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  const 去 = () => page.evaluate(() => (window as unknown as { __去: string[] }).__去.map(u => new URL(u, location.href).search));
+  try {
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.evaluate(() => (window as unknown as { __render4: (a: string, b: number, c: string) => void }).__render4("", 6, ""));
+    await page.locator(".pool-fl").waitFor();
+    const 框 = page.getByRole("checkbox", { name: "显示历史导入" });
+    expect(await 框.count()).toBe(1);
+    expect(await 框.isChecked()).toBe(false);
+    expect((await page.getByTestId("pool-hist-n").innerText()).trim()).toBe("已隐藏历史导入 6 位");
+    await 框.click();
+    expect((await 去()).at(-1)).toContain("hist=1");
+    // 勾上后重画：开关是勾的、N 不摆
+    await page.evaluate(() => (window as unknown as { __render4: (a: string, b: number, c: string) => void }).__render4("1", 0, ""));
+    expect(await page.getByRole("checkbox", { name: "显示历史导入" }).isChecked()).toBe(true);
+    expect(await page.getByTestId("pool-hist-n").count()).toBe(0);
+    // 最后跟进快选：更多筛选里选「超过 90 天没动」
+    await page.getByRole("button", { name: /更多筛选/ }).click();
+    await page.getByRole("combobox", { name: "最后跟进" }).click();
+    await page.getByText("超过 90 天没动", { exact: true }).click();
+    const 末 = (await 去()).at(-1)!;
+    expect(末).toContain("follow=over90");
+    expect(末).toContain("hist=1"); // 开关独立，改筛选不丢
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
