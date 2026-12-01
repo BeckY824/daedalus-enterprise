@@ -5,6 +5,8 @@
  * - 界面只传号码（类型 + 值），不传客户 id：申请人看不到无效客户的其他信息；服务端重查、确认这个号码当前确实撞到一家已标无效的公海客户才发
  * - 同一人对同一客户 24 小时内只发一次，再点说「已申请过，等系统管理员处理」
  * - 系统管理员恢复后（pool/actions 恢复有效客户）给 30 天内申请过的人回一条「你申请恢复的客户 NO.xxx 已恢复」，一次申请只回一次
+ * - 驳回（E-599 二）：收到申请的系统管理员判定这个客户确实无效，写一句理由驳回，给还在等的申请人各发一条「未恢复」；
+ *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
  */
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
@@ -18,10 +20,14 @@ import { 客户显名 } from "./customer-title";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
+export { 默认驳回理由 } from "./dict-kinds";
 
 export const 申请动作 = "restore-request";
 export const 申请通知种类 = "申请恢复";
 export const 恢复回执种类 = "恢复回执";
+export const 驳回动作 = "restore-reject";
+export const 驳回通知种类 = "驳回恢复";
+export const 驳回理由上限 = 200;
 const 去重毫秒 = 24 * 3600_000;
 const 回执窗毫秒 = 30 * 24 * 3600_000;
 
@@ -31,11 +37,84 @@ export const 申请话 = {
   不是无效: "这个客户已不是无效状态了，请重新查重",
   能自己恢复: "你有恢复权限，可以直接恢复",
   没人可通知: "现在没有在岗的系统管理员可以通知，请直接联系公司管理员",
+  已驳回: "你的申请已被驳回，不予恢复",
 } as const;
 
 export type 申请结果 = { ok: true; 提示: string; 已申请过?: true; 已不在?: true } | { ok: false; error: string };
 
 type 人 = { id: string; name: string };
+
+/** 这位客户上已被驳回的申请（申请那行日志的 id）：驳回那行日志的明细里记着 */
+async function 被驳回的申请ids(客户id: string): Promise<Set<string>> {
+  const 行们 = await prisma.auditLog.findMany({ where: { action: 驳回动作, entityId: 客户id, at: { gte: new Date(Date.now() - 回执窗毫秒) } }, select: { detail: true } });
+  const 们 = new Set<string>();
+  for (const r of 行们) {
+    try {
+      const ids = (JSON.parse(r.detail ?? "null") as { 申请ids?: unknown } | null)?.申请ids;
+      if (Array.isArray(ids)) for (const i of ids) if (typeof i === "string") 们.add(i);
+    } catch { /* 明细不是 JSON 就当没有 */ }
+  }
+  return 们;
+}
+
+/** 还在等的申请：30 天内申请过、没被驳回、也没收到过「已恢复」回执 */
+async function 待处理申请们(客户id: string): Promise<{ id: string; userId: string }[]> {
+  const 申请们 = await prisma.auditLog.findMany({
+    where: { action: 申请动作, entityId: 客户id, at: { gte: new Date(Date.now() - 回执窗毫秒) } },
+    select: { id: true, userId: true }, orderBy: { at: "asc" },
+  });
+  if (!申请们.length) return [];
+  const 驳 = await 被驳回的申请ids(客户id);
+  const 回过 = new Set((await prisma.entNotice.findMany({ where: { dedupeKey: { in: 申请们.map((a) => `restore-request-done:${a.id}`) } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey));
+  return 申请们.filter((a) => !驳.has(a.id) && !回过.has(`restore-request-done:${a.id}`));
+}
+
+/** 这位无效客户上此刻有没有还在等的恢复申请（详情页、铃铛决定摆不摆「驳回」） */
+export async function 有待驳回申请(客户id: string): Promise<boolean> {
+  return (await 待处理申请们(客户id)).length > 0;
+}
+
+export type 驳回结果 = { ok: true; 提示: string; 已处理?: true } | { ok: false; error: string };
+
+/**
+ * 收到申请的系统管理员驳回恢复申请：给这位客户上还在等的申请人各发一条「未恢复」（带理由、驳回人），写操作日志。
+ * 只有在岗系统管理员（申请的接收人）能驳回；客户已恢复不能驳回；已驳回过的申请不再发（同一批重复点 / 并发点只生效一次）
+ */
+export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文: string): Promise<驳回结果> {
+  if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+  if ((await getBusiness()).projectMode !== true) return { ok: false, error: "企业版项目模式才有无效客户" };
+  const org = await 读组织();
+  if (!系统管理员们(org).includes(me.id)) return { ok: false, error: "只有收到申请的系统管理员能驳回" };
+  const 理由 = (理由原文 ?? "").trim();
+  if (!理由) return { ok: false, error: "请写一句驳回理由" };
+  if (理由.length > 驳回理由上限) return { ok: false, error: `理由最多 ${驳回理由上限} 个字` };
+  const 客户 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true, customerNo: true, poolInvalidAt: true, pool: { select: { customerId: true } } } });
+  if (!客户) return { ok: false, error: "没找到这位客户" };
+  if (!客户.pool || !客户.poolInvalidAt) return { ok: false, error: "这个客户已经恢复了，不能再驳回申请" };
+  const 待 = await 待处理申请们(客户.id);
+  if (!待.length) return { ok: true, 已处理: true, 提示: "这批申请已经处理过了" };
+  const 号显 = 客户编号显示(客户);
+  const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(待.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
+  const 要通知 = 待.filter((a) => a.userId !== me.id && 在职.has(a.userId));
+  let 新发 = 0;
+  for (const a of 要通知) {
+    新发 += await notify([a.userId], {
+      kind: 驳回通知种类,
+      title: `你申请恢复的客户 ${号显} 未恢复`,
+      body: `${理由}（驳回人 ${me.name}）`,
+      link: null,
+      key: `restore-reject:${a.id}`,
+    });
+  }
+  // 要通知的一条都没记上 = 同一刻另一次点击已经驳回了
+  if (要通知.length && !新发) return { ok: true, 已处理: true, 提示: "这批申请已经处理过了" };
+  await recordAudit({
+    user: me, action: 驳回动作, entity: "Customer", entityId: 客户.id,
+    summary: `驳回恢复无效客户 ${号显} 的申请：${理由}`,
+    detail: { 申请ids: 待.map((a) => a.id), 通知了: 新发, 理由 },
+  });
+  return { ok: true, 提示: 新发 ? `已驳回，并通知了 ${新发} 位申请人` : "已驳回（申请人已不在岗，没有通知）" };
+}
 
 /** 申请人 me 对这个号码撞上的无效客户发起恢复申请。号码已验过格式 */
 export async function 申请恢复无效客户(me: 人, 号: 验好的号): Promise<申请结果> {
@@ -47,7 +126,7 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true } });
   if (!客户) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, select: { id: true } });
-  if (过) return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+  if (过) return { ok: true, 已申请过: true, 提示: (await 被驳回的申请ids(客户.id)).has(过.id) ? 申请话.已驳回 : 申请话.已申请过 };
   const 收 = 系统管理员们(await 读组织());
   if (!收.length) return { ok: false, error: 申请话.没人可通知 };
   const 号显 = 客户编号显示(客户);
@@ -84,11 +163,14 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
       select: { id: true, userId: true, entityId: true },
     });
     if (!申请们.length) return;
+    // 驳回过的申请不再收「已恢复」：驳回和恢复互斥
+    const 驳 = new Set<string>();
+    for (const id of new Set(申请们.map((a) => a.entityId ?? ""))) for (const x of await 被驳回的申请ids(id)) 驳.add(x);
     const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
     const 客户们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } });
     const 号 = new Map(客户们.map((c) => [c.id, 客户编号显示(c)]));
     for (const a of 申请们) {
-      if (a.userId === me.id || !在职.has(a.userId) || !a.entityId) continue;
+      if (a.userId === me.id || !在职.has(a.userId) || !a.entityId || 驳.has(a.id)) continue;
       await notify([a.userId], {
         kind: 恢复回执种类,
         title: `你申请恢复的客户 ${号.get(a.entityId) ?? ""} 已恢复`,
