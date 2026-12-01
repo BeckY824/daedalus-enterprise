@@ -431,23 +431,26 @@ export function 财务的(org: 组织 | null, id: string): boolean {
   return false;
 }
 
+/** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
+export const 开票列表财务 = new Set(["cd4eh1t1dxiqop5iqcxxrhn83", "cac5a486e2a309fe20889da44"]);
+
 /**
  * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：
  * 财务的人即使业务角色是只读管理员也算；销售教练（有 coach 角色的）、设了「只看某人」的不算。其他写操作的只读拦照旧
  */
 export function 只读的财务(id: string, org: 组织 | null): boolean {
-  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 财务的(org, id);
+  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 开票列表财务.has(id);
 }
 
 /**
- * 能不能进「可标已开票」名单（E-373 ②）：在职、系统管理员或财务的人（财务的，含业务角色是只读管理员的财务）；销售教练、设了「只看某人」的人不能进；
+ * 能不能进开票列表 / 「可标已开票」名单（E-373 ②，E-618 改按人写死）：在职、系统管理员或 开票列表财务 里的人（含业务角色是只读管理员的）；销售教练、设了「只看某人」的人不能进；
  * 非财务的只读管理员不能进。设置页下拉候选、服务端 设可标已开票 都按这个；勾的时候 能标已开票 按当下再判一遍（进了名单后不再是财务的勾不了）
  */
 export function 能进开票名单(id: string, org: 组织 | null): boolean {
   if (老() || !org || !org.成员.has(id)) return false;
   if (只读角色({ id }, org)) return 只读的财务(id, org);
   if (只看的人(org, id)) return false;
-  return 是系统管理员({ id }, org) || 财务的(org, id);
+  return 是系统管理员({ id }, org) || 开票列表财务.has(id);
 }
 
 /**

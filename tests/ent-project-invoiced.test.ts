@@ -25,13 +25,9 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 只看某人键 } from "@/lib/enterprise/org";
 import { 勾已开票, 已开票撤回天数, 已开票拦合并, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票格of } from "@/lib/project/invoiced";
-import { 能进开票名单, 只读的财务, 财务的 } from "@/lib/enterprise/permissions";
+import { 能进开票名单, 只读的财务, 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
-import feishuContacts from "./fixtures/ent-feishu-contacts.json";
-import { 换联网, 连接键 } from "@/lib/enterprise-import/adapter";
-import { 同步通讯录 } from "@/lib/enterprise/org-sync";
-import { 假网, type 录制 } from "./helpers/ent-fake-net";
 import { 勾项目已开票 } from "@/app/(app)/projects/actions";
 import { 设可标已开票 } from "@/app/(app)/settings/org-actions";
 import { 项目历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
@@ -50,6 +46,9 @@ const 日志 = (id: string) => prisma.auditLog.findMany({ where: { entity: "Proj
 const 天 = 86_400_000;
 
 let 项目id = "", 客户id = "", 应收组id = "";
+// 开票名单是按人写死的产品常量（E-618）：测试用自己造的账号 id 临时加进去，用完还原，不把测试 id 写进产品常量
+const 原开票财务 = [...开票列表财务];
+afterEach(() => { 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); });
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -63,6 +62,7 @@ beforeEach(async () => {
   只读 = await 造人("ad", "测试只读", "SALES", "admin");
   教练 = await 造人("co", "测试教练", "SALES", "coach");
   只看 = await 造人("w1", "测试只看", "SALES", "marketing_mgr");
+  开票列表财务.add(被指定.id);
   await setSetting("business", { projectMode: true });
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(可标已开票键, [被指定.id, 只读.id, 教练.id, 只看.id]);
@@ -112,18 +112,16 @@ describe("谁能勾", () => {
   });
 
   it("名单里的财务被设只看某人、或是销售教练：回原来那句「不能标」，不说「你已不是财务」", async () => {
-    for (const u of [教练, 只看]) await prisma.user.update({ where: { id: u.id }, data: { title: "财务专员" } });
+    for (const u of [教练, 只看]) 开票列表财务.add(u.id);
     忘掉企业版范围();
-    const org = await 权限组织();
     for (const u of [教练, 只看]) {
-      expect(财务的(org, u.id)).toBe(true);
       expect(await 以(u, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不能标已开票话 });
     }
     expect((await 读(项目id)).invoiced).toBe(false);
   });
 
   it("只读管理员身份的财务：能进名单、能勾、30 天内能取消；非财务的只读管理员仍不行；其他写照旧拦", async () => {
-    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } });
+    开票列表财务.add(只读.id);
     忘掉企业版范围();
     const org = await 权限组织();
     expect(只读的财务(只读.id, org)).toBe(true);
@@ -142,49 +140,13 @@ describe("谁能勾", () => {
     await expect(以(只读, () => prisma.project.update({ where: { id: 项目id }, data: { name: "改名" } }))).rejects.toThrow();
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name).toBe("编造项目一");
     // 非财务的只读管理员、教练（哪怕职位写财务）、只看某人的：照旧不行
-    await prisma.user.update({ where: { id: 只读.id }, data: { title: "" } });
-    await prisma.user.update({ where: { id: 教练.id }, data: { title: "财务" } });
+    开票列表财务.delete(只读.id);
+    开票列表财务.add(教练.id);
     忘掉企业版范围();
     const org2 = await 权限组织();
     expect(能进开票名单(只读.id, org2)).toBe(false);
     expect(能进开票名单(教练.id, org2)).toBe(false);
     expect(await 以(只读, () => 勾项目已开票(项目id, false))).toMatchObject({ ok: false });
-  });
-
-  it("飞书同步：上游职务「财务专员」改「销售」，职位跟着变，再勾就拦（E-375）", async () => {
-    // 名单里的人在飞书是 ou-s1（zs@example.com），部门不在财务：只靠职位认
-    const zs = await 造人("zs", "测试财务丙", "SALES", "sales");
-    await prisma.user.update({ where: { id: zs.id }, data: { email: "zs@example.com" } });
-    await setSetting(可标已开票键, [zs.id]);
-    // 项目挂到他名下：看得到才勾得上
-    await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: zs.id } });
-    await prisma.project.update({ where: { id: 项目id }, data: { ownerId: zs.id } });
-    await setSetting(连接键("feishu"), { appId: "cli_fake", appSecret: "fake-secret" });
-    const 录 = (职务: string): 录制 => {
-      const r = JSON.parse(JSON.stringify(feishuContacts)) as 录制;
-      for (const 响应们 of Object.values(r.路由))
-        for (const x of 响应们 as { body?: { data?: { items?: { open_id?: string; job_title?: string }[] } } }[])
-          for (const it of x.body?.data?.items ?? []) if (it.open_id === "ou-s1") it.job_title = 职务;
-      return r;
-    };
-    try {
-      换联网(假网(录("财务专员")).网);
-      expect((await 同步通讯录("feishu")).结果).toBe("成功");
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: zs.id } })).title).toBe("财务专员");
-      invalidateSettingsCache();
-      忘掉企业版范围();
-      expect(await 以(zs, () => 勾项目已开票(项目id, true))).toEqual({ ok: true, 变了: true });
-      expect(await 以(管, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
-      换联网(假网(录("销售")).网);
-      await 同步通讯录("feishu");
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: zs.id } })).title).toBe("销售");
-      invalidateSettingsCache();
-      忘掉企业版范围();
-      expect(await 以(zs, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不再是财务话 });
-      expect((await 读(项目id)).invoiced).toBe(false);
-    } finally {
-      换联网(null);
-    }
   });
 });
 
@@ -242,10 +204,10 @@ describe("名单设置", () => {
     expect(await 以(销售, () => 设可标已开票([被指定.id]))).toMatchObject({ ok: false });
     expect(await 以(管, () => 设可标已开票([只读.id]))).toMatchObject({ ok: false, error: expect.stringContaining("不能标已开票") });
     // 财务的只读管理员进得了名单
-    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } });
+    开票列表财务.add(只读.id);
     忘掉企业版范围();
     expect(await 以(管, () => 设可标已开票([只读.id]))).toEqual({ ok: true });
-    await prisma.user.update({ where: { id: 只读.id }, data: { title: "" } });
+    开票列表财务.delete(只读.id);
     忘掉企业版范围();
     await setSetting(可标已开票键, null);
     invalidateSettingsCache();
@@ -369,10 +331,8 @@ describe("看得到就能勾（E-373 ①）、负责人看得到记录（E-373 �
 });
 
 describe("名单只限系统管理员和财务（E-373 ②）、能随时收回", () => {
-  it("财务的 = 职位含「财务」或部门 / 上级部门名含「财务」；能进名单 = 系统管理员或财务的，只读三类不行", async () => {
+  it("能进名单 = 系统管理员或写死名单里的人（E-618）；只读三类不行；职位 / 部门含「财务」但不在名单的进不了", async () => {
     const org = await 权限组织();
-    expect(财务的(org, 被指定.id)).toBe(true);
-    expect(财务的(org, 销售.id)).toBe(false);
     expect(能进开票名单(被指定.id, org)).toBe(true);
     expect(能进开票名单(管.id, org)).toBe(true);
     expect(能进开票名单(销售.id, org)).toBe(false);
@@ -382,31 +342,27 @@ describe("名单只限系统管理员和财务（E-373 ②）、能随时收回"
     expect(能进开票名单(教练.id, await 权限组织())).toBe(false);
   });
 
-  it("职位是财务、部门不在财务（E-375）：能进名单、能勾；职位改掉且不在财务部门 → 再勾拦", async () => {
-    // 被指定调出财务部门，职位写「财务」：占一样就算
-    await prisma.entMember.update({ where: { userId: 被指定.id }, data: { deptId: null } });
-    await prisma.user.update({ where: { id: 被指定.id }, data: { title: " 财务 " } });
-    // 销售写「财务主管」（含「财务」二字）也算；职位空着的以部门为准
+  it("职位写财务、或在财务部门，但不在写死名单：进不了名单、勾不了；名单里的人换职位 / 换部门照样进", async () => {
     await prisma.user.update({ where: { id: 销售.id }, data: { title: "  财务主管" } });
-    await setSetting(可标已开票键, null);
+    await prisma.entMember.update({ where: { userId: 只看.id }, data: { deptId: 应收组id } });
+    await prisma.user.update({ where: { id: 被指定.id }, data: { title: "销售" } });
+    await prisma.entMember.update({ where: { userId: 被指定.id }, data: { deptId: null } });
+    await setSetting(可标已开票键, [销售.id, 被指定.id]);
     invalidateSettingsCache();
     忘掉企业版范围();
     const org = await 权限组织();
-    expect(财务的(org, 被指定.id)).toBe(true);
-    expect(财务的(org, 销售.id)).toBe(true);
-    expect(财务的(org, 教练.id)).toBe(false);
+    expect(能进开票名单(销售.id, org)).toBe(false);
+    expect(await 以(销售, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不再是财务话 });
     expect(能进开票名单(被指定.id, org)).toBe(true);
-    expect(await 以(管, () => 设可标已开票([被指定.id]))).toEqual({ ok: true });
-    invalidateSettingsCache();
-    忘掉企业版范围();
     expect(await 以(被指定, () => 勾项目已开票(项目id, true))).toEqual({ ok: true, 变了: true });
     expect(await 以(管, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
-    // 职位改掉、部门也不在财务：再勾拦
-    await prisma.user.update({ where: { id: 被指定.id }, data: { title: "销售" } });
+  });
+
+  it("名单里的人停用后进不了名单", async () => {
+    await prisma.user.update({ where: { id: 被指定.id }, data: { active: false } });
+    invalidateSettingsCache();
     忘掉企业版范围();
     expect(能进开票名单(被指定.id, await 权限组织())).toBe(false);
-    expect(await 以(被指定, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不再是财务话 });
-    expect((await 读(项目id)).invoiced).toBe(false);
   });
 
   it("名单里非财务、非系统管理员的人：设置时拒（明确的错），勾时拒（库里手塞进去的、后来调出财务的）", async () => {
@@ -418,8 +374,8 @@ describe("名单只限系统管理员和财务（E-373 ②）、能随时收回"
     invalidateSettingsCache();
     忘掉企业版范围();
     expect(await 以(销售, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不再是财务话 });
-    // 被指定调出财务部门：照样拦
-    await prisma.entMember.update({ where: { userId: 被指定.id }, data: { deptId: null } });
+    // 被指定从写死名单里拿掉：照样拦
+    开票列表财务.delete(被指定.id);
     忘掉企业版范围();
     expect(await 以(被指定, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不再是财务话 });
     expect((await 读(项目id)).invoiced).toBe(false);

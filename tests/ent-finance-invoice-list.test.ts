@@ -18,6 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 已开票撤回天数 } from "@/lib/project/invoiced";
 import { 读开票页, 能用开票列表, 没权限话 } from "@/lib/project/invoice-list";
 import { 勾开票列表 } from "@/app/(app)/invoicing/actions";
@@ -31,6 +32,8 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string, 
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 const 天 = 86_400_000;
 
+// 开票名单是按人写死的产品常量（E-618）：测试用自己造的账号 id 临时加进去，用完还原
+const 原开票财务 = [...开票列表财务];
 let 管: 人, 销售: 人, 财务: 人, 销管: 人, 市场: 人;
 let 看得到的: string, 看不到的: string, 已结束的: string, 公海的: string, 线索的: string, 丢单的: string;
 beforeEach(async () => {
@@ -43,6 +46,7 @@ beforeEach(async () => {
   财务 = await 造人("fin", "测试财务乙", "SALES", "sales", 财务中心.id);
   销管 = await 造人("sm", "测试销管", "SALES", "sales_mgr");
   市场 = await 造人("mk", "测试市场", "SALES", "marketing_mgr");
+  开票列表财务.add(财务.id);
   await setSetting("business", { projectMode: true });
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(可标已开票键, [财务.id]);
@@ -58,7 +62,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); });
 const 日志 = (id: string) => prisma.auditLog.findMany({ where: { entity: "Project", entityId: id, action: { in: ["invoice", "invoice-undo"] } }, orderBy: { at: "asc" } });
 
 describe("财务开票列表", () => {
@@ -76,7 +80,7 @@ describe("财务开票列表", () => {
   it("只读管理员身份的财务：能进开票列表、能勾 / 取消别的客户的订单（只改开票状态）；非财务的只读管理员仍 403", async () => {
     const 只读财务 = await 造人("rof", "测试只读财务", "SALES", "admin");
     const 只读非财务 = await 造人("ron", "测试只读甲", "SALES", "admin");
-    await prisma.user.update({ where: { id: 只读财务.id }, data: { title: "财务" } });
+    开票列表财务.add(只读财务.id);
     await setSetting(可标已开票键, [财务.id, 只读财务.id]);
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -91,6 +95,29 @@ describe("财务开票列表", () => {
     expect(await 以(只读非财务, () => 能用开票列表(只读非财务))).toBe(false);
     expect(await 以(只读非财务, () => 勾开票列表(看不到的, true))).toMatchObject({ ok: false });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(false);
+  });
+
+  it("职位 / 部门含「财务」但不在写死名单的人：进不了开票列表、勾不了（E-618）；名单里的人停用后也进不了", async () => {
+    const 部门财务 = await 造人("fd", "测试部门财务", "SALES", "sales", (await prisma.entDept.findFirstOrThrow({ where: { name: "编造财务中心" } })).id);
+    const 职位财务 = await 造人("ft", "测试职位财务", "SALES", "sales");
+    await prisma.user.update({ where: { id: 职位财务.id }, data: { title: "财务主管" } });
+    const 只读职位财务 = await 造人("fr", "测试只读职位财务", "SALES", "admin");
+    await prisma.user.update({ where: { id: 只读职位财务.id }, data: { title: "财务" } });
+    await setSetting(可标已开票键, [部门财务.id, 职位财务.id, 只读职位财务.id]);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    for (const u of [部门财务, 职位财务, 只读职位财务]) {
+      expect(await 以(u, () => 能用开票列表(u))).toBe(false);
+      expect(await 以(u, () => 读开票页(u, {}))).toEqual({ ok: false, status: 403, error: 没权限话 });
+      expect(await 以(u, () => 勾开票列表(看不到的, true))).toEqual({ ok: false, error: 没权限话 });
+    }
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(false);
+    // 名单里的人停用后进不了
+    expect(await 以(财务, () => 能用开票列表(财务))).toBe(true);
+    await prisma.user.update({ where: { id: 财务.id }, data: { active: false } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect(await 以(财务, () => 能用开票列表(财务))).toBe(false);
   });
 
   it("没成交的不列也勾不了：公海里的、线索阶段的、丢单的", async () => {
