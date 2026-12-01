@@ -36,8 +36,6 @@ import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
-import { 公海详情态of } from "@/lib/enterprise/pool-line-guard";
-import { 公海无权 } from "@/lib/enterprise/pool-line";
 import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
@@ -103,8 +101,6 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
  */
 export type 项目详情载入 =
   | { 种: "无" }
-  /** 没设业务线的人点进公海项目：按无权限处理（E-494 r2），页面说「你还没设业务线，暂时不能看公海」 */
-  | { 种: "无线" }
   | { 种: "转向"; 到: string }
   | { 种: "有"; customerId: string; 露: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
 
@@ -153,7 +149,7 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
  * 口径和 读项目详情 + 页面那条跳转一一对上：找不到 / 市场挡 / 能看项目不过 / 公海回避 = 无；市场列表里有 = 转向；
  * 看得到客户（= 露 且 客户入口 详情）= 跳客户页项目页签；看不到客户的（只读卡、只露名字）= 留在项目页读整份
  */
-export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "无线" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
+export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
   if (!企业版()) return { 种: "留" };
   const p = await prisma.project.findUnique({
     where: { id },
@@ -164,9 +160,7 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   const 已加入 = p.members.map((m) => m.userId);
   const 市场 = await 市场去向(me, p, 已加入);
   if (市场) return 市场;
-  const org = await 权限组织();
-  if (!能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
-  if (p.pooledAt && 公海无权(me, org)) return { 种: "无线" };
+  if (!能看项目(me, { ...p, 已加入 }, await 权限组织())) return { 种: "无" };
   // 只负责项目的人（仅项目，lib/enterprise/project-only-customers.ts）：客户看不到也跳客户页，那边是受限客户详情
   if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
   if (p.pooledAt && 原负责人回避()) {
@@ -254,7 +248,6 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   if (市场) return 市场;
   // 数据层（lib/team-scope.ts 看得到的项目）在「按组织看客户」开着时已经筛过；关着也按业务角色再挡一遍
   if (企业版() && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
-  if (企业版() && p.pooledAt && 公海无权(me, org)) return { 种: "无线" };
   const 能改 = 能管项目(me, p, org);
   const 能转 = 能转让项目(me, p, org);
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
@@ -303,9 +296,6 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 叫 = (uid: string | null) => (uid ? 人名显示(uid, 名, { 不在: "已不在的成员" }) : null);
   // 企业版「非原负责人均可领取」：原负责人看得到领取按钮、灰着（pool-rules.ts）
   const 原负责人领不回 = 公海 && me.id === 上一任 && 拦原负责人();
-  // E-494 2b：别线的、判不出的公海项目只读（不摆领取）；系统管理员照常，判不出的给设线入口
-  const 公海线 = 企业 && 公海 ? await 公海详情态of(prisma, me, org, { 项目: [p.id] }) : null;
-  const 线上不给领 = !!(公海线 && (公海线.只读 || 公海线.判不出));
 
   // 企业版超时回收：线索 / 商机阶段记沟通要填下一步时间；算出哪天会自动回公海（和 lib/project/db.ts 公海超时收回 同一个起点）
   // 仅记录用的不回收时不强制（X-147 待定 6）
@@ -532,10 +522,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     能改组员: 能改组员(me, p, org),
     // 原负责人领不回（企业版按 pool-rules.ts，别的版本本来就不能自己领回）；企业版按钮灰着摆、别的版本照旧不摆
     // 没设业务角色、只读管理员（11-03 D3-7 ④）：「领取」整个不摆，灰的也不摆
-    公海线,
-    能领取: 公海 && 能领 && !线上不给领 && (企业 ? !原负责人领不回 && !p.result && !拦单独领项目() && !拦客户公海里的项目(!!p.customer.pool) : me.id !== 上一任),
+    能领取: 公海 && 能领 && (企业 ? !原负责人领不回 && !p.result && !拦单独领项目() && !拦客户公海里的项目(!!p.customer.pool) : me.id !== 上一任),
     // 项目不能单独领（10-31 晚定）：按钮灰着、说去领客户
-    领取不给: !能领 || 线上不给领 ? null : 原负责人领不回 ? 原负责人不能领回提示 : 公海 && 企业 && p.result ? `这个项目已经结束（${p.result}），不能单独领取` : 公海 && 拦单独领项目() ? 项目不能单独领提示 : 公海 && 拦客户公海里的项目(!!p.customer.pool) ? 客户在公海项目不单领提示 : null,
+    领取不给: !能领 ? null : 原负责人领不回 ? 原负责人不能领回提示 : 公海 && 企业 && p.result ? `这个项目已经结束（${p.result}），不能单独领取` : 公海 && 拦单独领项目() ? 项目不能单独领提示 : 公海 && 拦客户公海里的项目(!!p.customer.pool) ? 客户在公海项目不单领提示 : null,
     进公海: 最近放回 ? { 方式: 认放回(最近放回.reason), 谁: 叫(最近放回.userId)! } : null,
     // 最近一次是不是我放回的：公海提示条只对放回的那位说「是你放回去的」，别人（如看别人退回的管理员）不说。
     // 最近放回认的是不限条数的放回留痕；系统超时收回的操作人是「系统」，不算我；没留痕的老数据按原负责人认
