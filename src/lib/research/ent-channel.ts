@@ -1,7 +1,7 @@
 /**
  * 企业通道（2026-11-12）：企业版私有部署上的背调。模型调用和联网搜索都走「设置 → AI 接入」配的那个中转站，不另要密钥。
  *
- *   搜索   中转站自带搜索，GPT 那一支（/responses + web_search，providers.ts gpt搜索）；默认模型照 默认搜索模型.gpt，
+ *   搜索   中转站自带搜索，GPT 那一支（/responses + web_search，providers.ts gpt搜索）；默认模型 = 设置 → AI 接入里配的模型（不支持联网搜索就跳过搜索、只读页），
  *          RESEARCH_SEARCH_MODEL 可换。**不用 Claude 那一支**，也不拿它当备用：卡住（超时）原样重搜一次 GPT，还不行就是不行
  *   分析   每一步挑工具、写摘要、最后打分写报告：通道不带 模型调用，编排用本机 llm.ts（同一个中转站），
  *          模型名照背调原来的选法（price.ts 背调模型们：RESEARCH_REPORT_MODEL / RESEARCH_SUMMARY_MODEL，默认 gpt-5.5）
@@ -57,12 +57,16 @@ export type 企业通道依赖 = {
 
 export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企业通道依赖 = {}): 背调通道 {
   const 模型们 = 背调模型们(env);
-  const 搜索模型 = env.RESEARCH_SEARCH_MODEL?.trim() || 默认搜索模型.gpt;
+  // 默认跟随「设置 → AI 接入」里配的那一个模型（cfg.model）；环境变量 RESEARCH_SEARCH_MODEL 仍可覆盖（管理员明说的，不支持联网就整次停下说清）
+  const 指定搜索模型 = env.RESEARCH_SEARCH_MODEL?.trim();
+  const 搜索模型 = 指定搜索模型 || cfg.model?.trim() || 默认搜索模型.gpt;
   const 搜 = 依赖.搜索服务 ?? gpt搜索({ baseUrl: cfg.baseUrl.replace(/\/+$/, ""), apiKey: cfg.apiKey, models: [] }, 搜索模型, 搜索结果量(env), { 要搜过: true });
   const 读 = 依赖.读页 ?? ((url: string, opts: { signal?: AbortSignal }) => 读网页(url, opts));
   const 核 = 依赖.核验 ?? ((请求: Omit<核验请求, "runId">, opts: { signal?: AbortSignal }) => 核验(请求, opts));
   /** 这次背调里搜成过没有：搜成过以后再失败，就只是这一次没搜到（编排照常换个说法），不整次停 */
   let 搜成过 = false;
+  /** 跟随设置里的模型、而它不支持联网搜索：这次背调跳过搜索步骤、只用读页（官网 / 线索页），不整次停 */
+  let 搜不了 = false;
   return {
     名: "企业",
     扣次: 1,
@@ -77,6 +81,7 @@ export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企
       return { ok: true, 扣了: 1, 还剩: 0, 模型: 模型们.报告, 摘要模型: 模型们.摘要, 搜索上限: 搜索上限(env) };
     },
     async 搜索(_runId, query, signal) {
+      if (搜不了) return [];
       try {
         const r = await 卡了重搜一次(搜, undefined, query, { signal });
         搜成过 = true;
@@ -84,7 +89,12 @@ export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企
       } catch (e) {
         if (signal?.aborted || 搜成过) throw e;
         console.warn("[research/ent] 联网搜索失败：", e instanceof Error ? e.message : String(e));
-        throw new 背调停(搜索失败话(e, 搜索模型));
+        const 话 = 搜索失败话(e, 搜索模型);
+        if (!指定搜索模型 && 话 === 企业搜索话.没模型(搜索模型)) {
+          搜不了 = true;
+          return [];
+        }
+        throw new 背调停(话);
       }
     },
     async 读页(_runId, url, signal) {

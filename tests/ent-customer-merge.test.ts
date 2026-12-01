@@ -269,6 +269,17 @@ describe("逐表挪、去重", () => {
     await 撤回合并(prisma, r.mergeId, 老板);
     expect(await raw.entDupeHit.findUniqueOrThrow({ where: { id: h.id } })).toMatchObject({ customerId: b, approverId: 丙.id });
   });
+
+  it("被并客户的背调历史转到留下的客户；撤回转回 B", async () => {
+    const a = await 客户(乙.id);
+    const b = await 客户(丙.id);
+    const 行 = await raw.entCustomerResearch.create({ data: { customerId: b, state: "{}", report: "r", createdById: 丙.id, createdByName: "丙" } });
+    const r = await 执行合并(prisma, a, b, 老板);
+    if (!r.ok) throw new Error(r.error);
+    expect((await raw.entCustomerResearch.findUniqueOrThrow({ where: { id: 行.id } })).customerId).toBe(a);
+    expect((await 撤回合并(prisma, r.mergeId, 老板)).ok).toBe(true);
+    expect((await raw.entCustomerResearch.findUniqueOrThrow({ where: { id: 行.id } })).customerId).toBe(b);
+  });
 });
 
 describe("撤回", () => {

@@ -56,7 +56,7 @@ const plugin: Plugin = {
   setup(b) {
     const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
     stub(/\.css$/, "");
-    stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+    stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     stub(
       /research\/actions$/,
@@ -100,7 +100,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
+type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒" | "收尾挡"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
 async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.width ?? 1366, height: 900 } });
   page.setDefaultTimeout(8000);
@@ -113,6 +113,11 @@ async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; er
     请求.push(JSON.parse(r.request().postData() ?? "{}"));
     if (o.流 === "挂着") return; // 一直不回：卡停在进行中
     if (o.流 === "拒") return r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "result", ok: false, error: "今天的背调次数用完了" })}\n\n` });
+    if (o.流 === "收尾挡") {
+      // 步骤都动过（卡上本来会把出错原吞掉），最后一刻被挡：服务端带固定码
+      const 挡 = [{ type: "research-start", 扣次: 1 }, ...事件.map((e) => ({ type: "research", e })), { type: "result", ok: false, error: "这位客户已在公海", code: "research-final-blocked" }];
+      return r.fulfill({ contentType: "text/event-stream", body: 挡.map((x) => `data: ${JSON.stringify(x)}\n\n`).join("") });
+    }
     const sse = [{ type: "research-start", 扣次: 1 }, ...事件.map((e) => ({ type: "research", e })), { type: "result", ok: true, answer: { text: "报告", records: [], customers: [], proposals: [], research: 最终, 存了: { id: "r-2", customerId: "c1" } } }]
       .map((x) => `data: ${JSON.stringify(x)}\n\n`)
       .join("");
@@ -195,6 +200,21 @@ it("没公司：弹窗空着、必填；填了先写进客户公司字段（patc
     await expect.poll(() => 请求.length).toBe(1);
     expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([["c1", "school", "Lumora Trading GmbH"]]);
     expect(请求).toEqual([{ mode: "research", company: "Lumora Trading GmbH", customerId: "c1" }]);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+it("跑完收尾被客户背调挡挡下：卡上说清「结果没存、照常算 1 次」（步骤动过也不吞），并刷新「能发起」", async () => {
+  const { page, errors } = await open({ 流: "收尾挡" });
+  try {
+    const 卡 = page.locator(".ent-rs-card");
+    await 卡.getByRole("button", { name: "开始背调" }).click();
+    await 弹窗(page).getByRole("button", { name: "开始背调" }).click();
+    await 卡.getByRole("alert").waitFor();
+    expect(await 卡.getByRole("alert").textContent()).toContain("这次背调跑完时客户的情况变了（已进公海或你不能再改它），结果没存，这次照常算 1 次");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
+    expect(errors).toEqual([]);
   } finally {
     await page.close();
   }

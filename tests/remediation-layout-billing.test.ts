@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { customer: { count: async () => {state
 // 左栏两个角标走 lib/scope-sql.ts（带范围时裸 SQL 数，10-28 企业版 P1）
 vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => false }));
 vi.mock("@/lib/favorites", () => ({ 读收藏: async () => {state.queries.push("favorites");return []}, 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
 vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));

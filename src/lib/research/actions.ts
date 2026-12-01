@@ -31,6 +31,7 @@ import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
+import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调 } from "./ent-store";
 import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -65,6 +66,7 @@ export async function 存背调到客户(customerId: string, 状态原始: unkno
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要存到哪位客户？" };
   // 企业版：存进背调表（不写跟进）；能编辑这位客户的人才能存，同发起
   if (企业版()) {
+    if (!(await 客户背调开着())) return { ok: false, error: 背调未开话 };
     const 挡 = await 客户背调挡(me, customerId);
     if (挡) return { ok: false, error: 挡 };
     // 真实性是浏览器交上来的：灯和总字服务端按项重算、完整号码换尾号（ent-store.ts 校真实性），不照单全收

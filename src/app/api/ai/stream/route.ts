@@ -99,7 +99,7 @@ export async function POST(req: Request) {
          * 简报那一支在 generateBrief 里面扣：它也是记录页之外能被直接调用的动作，
          * 扣在它身上才堵得住；这里再扣一次就成了一问两扣。自部署版不走闸门。
          */
-        let res: { ok: true; answer: unknown } | { ok: false; error: string };
+        let res: { ok: true; answer: unknown } | { ok: false; error: string; code?: string };
         if (body.mode === "agent" && typeof body.question === "string") {
           const question = body.question;
           res = await 带额度(
@@ -172,7 +172,7 @@ export async function POST(req: Request) {
         } else {
           res = { ok: false, error: "不认识的请求" };
         }
-        send(res.ok ? { type: "result", ok: true, answer: res.answer } : { type: "result", ok: false, error: res.error });
+        send(res.ok ? { type: "result", ok: true, answer: res.answer } : { type: "result", ok: false, error: res.error, ...("code" in res && res.code ? { code: res.code } : {}) });
       } catch (e) {
         // 次数该退的已经在 带额度 里退过了，这里只管把错误说成人话
         // requireUser 未登录时会 redirect()，在路由里表现为抛错

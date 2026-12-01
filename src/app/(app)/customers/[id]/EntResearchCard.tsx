@@ -19,6 +19,9 @@
  * 谁能发起由页面算好传进来（能发起：能编辑这位客户的人，只读 / 只读管理员 / 切换视图都不行），服务端发起时再判一遍
  */
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AI流错误码 } from "@/lib/ai-stream-codes";
+import { 收尾挡话 } from "@/lib/research/stream-texts";
 import { App, Button, Card, Drawer, Form, Grid, Input, Modal } from "antd";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
@@ -78,6 +81,7 @@ export default function EntResearchCard({
   const 键 = `research:${customerId}`;
   const job = useJob<StreamJob<背调答案>>(键);
   const 客户公司 = (档案?.company ?? "").trim();
+  const router = useRouter();
   const [数据, set数据] = useState<卡数据 | null>(null);
   const [抽屉, set抽屉] = useState<null | "报告" | "过程">(null);
   const [框, set框] = useState<弹窗 | null>(null);
@@ -159,8 +163,18 @@ export default function EntResearchCard({
   const 另按 = 上次 && 上次.公司 && !同名(上次.公司, 客户公司) ? 上次.公司 : null;
   // 服务端开跑前就拒了（次数用完、别人在跑、没权限）：任务里的状态还是 runStream 垫的初始状态，一步都没动 → 当没有结果、把原因摆出来
   const 动过 = (r?: 背调状态) => !!r && Object.values(r.stages).some((x) => x.status !== "idle");
-  const 出错原 = job?.status === "error" && !job.value?.answer?.research && !动过(job.value?.research) ? job.error : undefined;
+  // 跑完收尾被挡（客户进了公海 / 不能再改）：任务里的步骤是动过的，但这一句必须说清「没存、照常算 1 次」，认服务端的固定码
+  const 收尾被挡 = job?.status === "error" && job.code === AI流错误码.收尾挡;
+  const 出错原 = 收尾被挡 ? 收尾挡话 : job?.status === "error" && !job.value?.answer?.research && !动过(job.value?.research) ? job.error : undefined;
   const 出错 = 出错原 && 先写了公司名 ? `${出错原}（公司名已写进${b.customer}资料）` : 出错原;
+  // 被挡下说明这位客户的权限 / 归属变了：刷新服务端算的「能发起」，按钮跟着现状走
+  const 挡了刷新 = useRef<number>(0);
+  useEffect(() => {
+    if (收尾被挡 && job && 挡了刷新.current !== job.startedAt) {
+      挡了刷新.current = job.startedAt;
+      router.refresh();
+    }
+  }, [收尾被挡, job, router]);
   const 能点 = 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 

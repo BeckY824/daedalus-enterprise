@@ -25,7 +25,10 @@ import { 模拟查IP } from "./mock";
 import { 找公司, 认号码, type 候选公司, type 出现 } from "./person";
 import { 客户背调对象 } from "./subject";
 import type { 搜索结果 } from "./types";
+import { AI流错误码 } from "@/lib/ai-stream-codes";
+import { 收尾挡话 } from "./stream-texts";
 import { 占一次, 锁客户 } from "./ent-limits";
+import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 首页背调挡 } from "./ent-store";
 
 /** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
@@ -149,7 +152,7 @@ export async function 背调一次(
   body: { company: unknown; customerId?: unknown; need?: unknown; mail?: unknown; person?: unknown; runId?: unknown; pick?: unknown },
   send: (obj: unknown) => void,
   signal: AbortSignal,
-): Promise<{ ok: true; answer: 背调回答 | 找人回答 } | { ok: false; error: string }> {
+): Promise<{ ok: true; answer: 背调回答 | 找人回答 } | { ok: false; error: string; code?: string }> {
   if (body.person && !body.company) return 找人一次({ person: body.person, need: body.need }, send, signal);
   const 公司 = 收公司名(body.company);
   if (!公司) return { ok: false, error: "要背调的公司名写得不对（2–120 个字）" };
@@ -166,6 +169,7 @@ export async function 背调一次(
       每人每天次数（客户页 + 首页合计）；同一位客户同时只跑一次（ent-limits.ts）。首页对话框里的公司背调只查登录（上面 requireUser）+ 次数
   */
   const 企 = 企业版();
+  if (企 && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
   const 客户号 = typeof body.customerId === "string" && body.customerId ? body.customerId : undefined;
   if (企 && 客户号) {
     const 挡 = await 客户背调挡(user, 客户号);
@@ -198,7 +202,7 @@ async function 背调跑(
   通道0: Parameters<typeof 跑背调>[0]["通道"],
   send: (obj: unknown) => void,
   signal: AbortSignal,
-): Promise<{ ok: true; answer: 背调回答 } | { ok: false; error: string }> {
+): Promise<{ ok: true; answer: 背调回答 } | { ok: false; error: string; code?: string }> {
   let 公司 = 公司0;
   const 通道 = { 通道: 通道0 };
   const b = await getBusiness();
@@ -306,7 +310,11 @@ async function 背调跑(
   // 企业版客户页发起的：一次背调要跑几分钟，期间客户可能进了公海 / 换了负责人。收尾再判一遍同开头的挡：挡下了存不进去，这次不记用量、不扣当天次数
   if (企业版() && 客户 && r.状态.done) {
     const 收尾挡 = await 客户背调挡(user, 客户.id);
-    if (收尾挡) return { ok: false, error: `${收尾挡}（这次背调跑完时客户的情况变了，结果没存、没扣次数）` };
+    if (收尾挡) {
+      // 搜索和模型都已经花了钱：同「停下也记 1 次」的口径记 1 次用量（不存背调），反复「开始 → 等客户被挡」绕不开每日上限
+      await recordAiUse(user, "research", `AI 背调（跑完时客户已被挡，没存）：「${公司.slice(0, 60)}」${收尾挡.slice(0, 60)}`, 客户.id);
+      return { ok: false, error: 收尾挡话, code: AI流错误码.收尾挡 };
+    }
   }
   await recordAiUse(user, "research", `AI 背调：「${公司.slice(0, 60)}」（搜索 ${r.状态.usage.searches} 次、读 ${r.状态.usage.pages} 页${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`, 客户?.id);
   /*
