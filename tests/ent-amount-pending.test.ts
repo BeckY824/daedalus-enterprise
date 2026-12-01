@@ -19,18 +19,18 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 项目现在 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { 切项目金额待核 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-let 管: 人, 销售: 人, 销管: 人, 只读: 人;
+let 管: 人, 销售: 人, 销管: 人, 只读: 人, 线总: 人;
 let 客户id = "", 渠道id = "", 待核项目 = "";
 
-const 造人 = async (key: string, name: string, role: string, bizRole: string): Promise<人> => {
+const 造人 = async (key: string, name: string, role: string, bizRole: string, line?: string): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(line ? { line } : {}) } });
   return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };
@@ -44,6 +44,7 @@ describe("金额待核", () => {
     销售 = await 造人("s1", "测试销售", "SALES", "sales");
     销管 = await 造人("sm", "测试销管", "SALES", "sales_mgr");
     只读 = await 造人("ad", "测试只读", "SALES", "admin");
+    线总 = await 造人("ld", "测试线总", "SALES", "director", "外贸");
     await setSetting("business", { projectMode: true });
     invalidateSettingsCache();
     渠道id = (await prisma.channel.create({ data: { name: "渠道甲|官方", attr: "公域引流", platform: "抖音", channelOwnerId: 管.id } })).id;
@@ -75,8 +76,8 @@ describe("金额待核", () => {
     expect(统[渠道id].累计成交待核).toBe(2);
   });
 
-  it("只有系统管理员能切：销售、销售管理、只读管理员切不了，库里不动、不记日志", async () => {
-    for (const u of [销售, 销管, 只读]) {
+  it("只有系统管理员能切：销售、销售管理、只读管理员、条线总管理切不了，库里不动、不记日志", async () => {
+    for (const u of [销售, 销管, 只读, 线总]) {
       const r = await 以(u, () => 切项目金额待核(待核项目, false));
       expect(r.ok).toBe(false);
     }
@@ -95,5 +96,26 @@ describe("金额待核", () => {
     expect(await 以(管, () => 切项目金额待核(待核项目, false))).toEqual({ ok: true, 变了: false });
     expect(await 以(管, () => 切项目金额待核(待核项目, true))).toEqual({ ok: true, 变了: true });
     expect(await prisma.auditLog.count({ where: { entityId: 待核项目, action: { in: ["amount-pending", "amount-pending-off"] } } })).toBe(2);
+  });
+  it("只数展示币种是本位币的、在跟的待核单：外币待核、公海里的、仅记录用的都不进「含待核 N 单」（一段页同）", async () => {
+    const 建 = (名: string, o: Record<string, unknown>) => prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: 管.id, creatorId: 管.id, channelId: 渠道id, currency: "CNY", ...o } as never });
+    const 前 = await 以(管, () => 项目现在("CNY"));
+    const 前段 = await 以(管, () => 项目一段(new Date(Date.now() - 86400000), new Date(Date.now() + 86400000), "day", "CNY"));
+    const 新建 = [
+      await 建("外币待核商机", { phase: "商机", node: "共识方案", amount: 300, currency: "USD", amountPending: true }),
+      await 建("外币待核订单", { phase: "订单", node: "生产备货", amount: 1, currency: "CNY", contractAmount: 900, contractCurrency: "USD", amountPending: true }),
+      await 建("公海待核商机", { phase: "商机", node: "共识方案", amount: 300, amountPending: true, pooledAt: new Date() }),
+      await 建("仅记录用待核", { phase: "线索", node: "潜客培育", source: "record-only", amount: 300, amountPending: true }),
+      await 建("外币待核成交", { phase: "订单", node: "尾款结算", result: "成功交付", closedAt: new Date(), amount: 200, currency: "USD", amountPending: true }),
+    ];
+    try {
+      const 后 = await 以(管, () => 项目现在("CNY"));
+      expect(后.待核).toEqual(前.待核);
+      const 后段 = await 以(管, () => 项目一段(new Date(Date.now() - 86400000), new Date(Date.now() + 86400000), "day", "CNY"));
+      expect(后段.合计.交付金额待核).toBe(前段.合计.交付金额待核);
+      expect(后段.合计.成功交付).toBe(前段.合计.成功交付 + 1);
+    } finally {
+      await prisma.project.deleteMany({ where: { id: { in: 新建.map((x) => x.id) } } });
+    }
   });
 });

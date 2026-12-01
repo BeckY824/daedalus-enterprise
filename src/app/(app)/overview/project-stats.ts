@@ -252,7 +252,8 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     数组(领走的历史条件),
     后售那些,
     流失去向们(范围),
-    prisma.project.groupBy({ by: ["phase"], where: 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }), _count: { _all: true } }),
+    // 待核单只数展示币种 = 本位币的（外币单的金额不进合计，不该算进「含待核 N 单」），所以按展示币种分组再筛
+    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }), ["phase", "currency"] as const),
   ]);
   const 后 = 后售分组(后售行们);
   const [不在公海, 在公海, 结了组, 领走的历史] = [
@@ -327,7 +328,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     公海: 个数(进行中.filter((p) => p.pooledAt)),
     按人: (await 起名(人)).sort((a, b) => b.商机金额 + b.订单金额 - (a.商机金额 + a.订单金额) || b.线索 + b.商机 + b.订单 - (a.线索 + a.商机 + a.订单)),
     外币,
-    待核: { 商机: 待核组.find((g) => g.phase === "商机")?._count._all ?? 0, 订单: 待核组.find((g) => g.phase === "订单")?._count._all ?? 0 },
+    待核: { 商机: 待核组.filter((g) => g.phase === "商机" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0), 订单: 待核组.filter((g) => g.phase === "订单" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0) },
     漏斗: 项目漏斗of(rows),
     线索节点: 线索节点of([...全部行.filter((p) => !p.result), ...[...结了.values()].filter((g) => (g.n ?? 1) > 0), ...拆出行], 字典),
     线索转商机: 线索转商机of(rows),
@@ -441,7 +442,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
       const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
       if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
       合计.交付金额 += 算;
-      if (p.amountPending) 交付待核++;
+      if (钱.币种 === 本位币 && p.amountPending) 交付待核++;
       const x = 行(p.ownerId);
       x.成功交付++;
       x.交付金额 += 算;
