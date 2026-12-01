@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码片段, 号码藏着 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -65,6 +65,8 @@ export default async function ContactsPage({
     负责人候选(),
   ]);
   const 号 = await 号码脱敏器();
+  // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
+  const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
   const 另挂 = await 联系人另挂(rows.map((c) => c.id));
   /*
@@ -90,9 +92,9 @@ export default async function ContactsPage({
         id: c.id,
         name: c.name,
         position: c.position,
-        phone: 号(c.phone),
-        email: c.email,
-        wechat: c.wechat,
+        phone: 公海脱敏(号, 公海们.has(c.customer.id))(c.phone),
+        email: 公海脱敏文字(公海们.has(c.customer.id))(c.email),
+        wechat: 公海脱敏文字(公海们.has(c.customer.id))(c.wechat),
         isPrimary: c.isPrimary,
         fromCustomerId: null as string | null,
         wasPrimary: null as boolean | null,

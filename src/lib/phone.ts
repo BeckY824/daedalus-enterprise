@@ -9,6 +9,7 @@
  * 纯函数，浏览器和服务端都能用。
  */
 import { maskPhone } from "./utils";
+import { 是公海码 } from "./pool-phone-mask";
 import { 是占位号, 占位号提示 } from "./placeholder-phone";
 import { 全角数字转半角 } from "./fullwidth";
 
@@ -228,6 +229,7 @@ export function 录入电话(v: string | null | undefined, opts: { 必填: boole
 export function 认回打码号<T extends string | null | undefined>(交回: T, 原: string | null | undefined): T | string {
   const v = (交回 ?? "").trim();
   if (!v.includes("*") || !原) return 交回;
-  return maskPhone(原) === v ? 原 : 交回;
+  // 公海客户的号在服务端打的是另一种码（lib/pool-phone-mask.ts），一样认回原号
+  return maskPhone(原) === v || 是公海码(v, 原) ? 原 : 交回;
 }
 

@@ -29,7 +29,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -159,7 +159,7 @@ export default async function CustomerDetailPage({
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
   const aiP = llmEnabled();
   const [
-    号, users, channels, 挂来的, 另挂, 只项目几样,
+    号藏, users, channels, 挂来的, 另挂, 只项目几样,
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
@@ -244,6 +244,12 @@ export default async function CustomerDetailPage({
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
   ]);
+  // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
+  const 在公海 = !!customer.pool;
+  const 号 = 公海脱敏(号藏, 在公海);
+  const 文字 = 公海脱敏文字(在公海);
+  // 挂来的联系人（主客户是别家）：主客户在公海里，号码按公海打码，不因挂在这位名下就露出来
+  const 挂来主在公海 = 企 && !在公海 && 挂来的.length ? await 在公海的客户们(挂来的.map((x) => x.主客户.id)) : new Set<string>();
   const 冷项目 = 三态?.冷 ?? {};
   if (项目区) 项目区.页签们 = 项目区.页签们.map((t) => (冷项目[t.id] != null ? { ...t, 冷天数: 冷项目[t.id] } : t));
   // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
@@ -252,15 +258,18 @@ export default async function CustomerDetailPage({
     项目区.已并入口 = <MergedIntoLine 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
   }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
-  // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺照旧（同联系人老三格的口径）
-  const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
-  const 联系人一行 = (c: (typeof customer.contacts)[number]) => ({
+  // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
+  const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
+    const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海);
+    const 字 = 公海脱敏文字(在公海 || 主在公海);
+    const 电 = 公海脱敏(号藏, 在公海 || 主在公海);
+    return {
     id: c.id,
     name: c.name,
     position: c.position,
-    phone: 号(c.phone),
-    email: c.email,
-    wechat: c.wechat,
+    phone: 电(c.phone),
+    email: 字(c.email),
+    wechat: 字(c.wechat),
     isPrimary: c.isPrimary,
     remark: c.remark,
     updatedAt: c.updatedAt.toISOString(),
@@ -271,10 +280,11 @@ export default async function CustomerDetailPage({
           hobby: c.hobby,
           address: c.address,
           // 带上 id 和 默认（主号，12-15 第三批 B）：「设为主号」按 id 认那一行（号码打了码认不出），主号那一行标「主号」
-          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
+          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 出(x.kind, x.value) })),
         }
       : {}),
-  });
+    };
+  };
 
   // 客户转让框里「指定分配 / 自动分配」的选择（客户 11-17）：市场成员 + 暂不分配的客户才摆，判定和服务端 客户自动分配 同一份
   const 能自动分 = 企 && !customer.pool && !!customer.salesOwnerId && (await 页面可自动分配(me, { id: customer.id, salesOwnerId: customer.salesOwnerId, bizLine: customer.bizLine, pool: null }));
@@ -424,14 +434,14 @@ export default async function CustomerDetailPage({
         // 标了无效（公海回收站，P-公海-09）：详情页和公海列表一样摆「无效」标、领取灰着（M-权限-03 无效客户不能领）
         pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true } : {}) } : null,
         // WhatsApp 也是号码：共享试用区和电话一样打码
-        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
+        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp), wechat: 文字(x.wechat), email: 文字(x.email), alibabaId: 文字(x.alibabaId) }; })(),
         updatedAt: customer.updatedAt.toISOString(),
       }}
       contacts={[
         ...customer.contacts.map((c) => ({ ...联系人一行(c), ...(另挂[c.id] ? { 另挂: 另挂[c.id] } : {}) })),
         // 挂来的：主要联系人说的是主客户那边的，在这位客户上不算
         ...挂来的.map((x) => ({
-          ...联系人一行(x.contact),
+          ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
           isPrimary: false,
           挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: x.主客户.name, 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
         })),

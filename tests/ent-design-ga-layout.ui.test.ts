@@ -250,7 +250,7 @@ it("G3 / G-新4：1024 不摆「当前进程」，两列时间并成一列两行
   const { page, errors } = await 开(1024);
   try {
     const 头 = await page.locator("thead th").allInnerTexts();
-    expect(头.map((x) => x.trim()).filter(Boolean)).toEqual(["客户名称", "公海属性", "项目名称", "入池 / 跟进", "入池原因", "操作"]);
+    expect(头.map((x) => x.trim()).filter(Boolean)).toEqual(["客户名称", "公海属性", "项目名称", "入池 / 跟进", "入池原因", "有无电话", "操作"]);
     const 两行 = page.locator("tr[data-row-key='c1'] td.dl-col-时间");
     expect((await 两行.innerText()).split("\n").map((x) => x.trim())).toEqual([expect.stringMatching(/今天/), "2025 年 10 月 26 日"]);
     expect(await 两行.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

@@ -11,8 +11,50 @@
  */
 import { 字段权限of } from "./field-perm";
 import { maskPhone } from "@/lib/utils";
+import { prisma } from "@/lib/prisma";
+import { 公海打码号, 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
   const 藏 = (await 字段权限of(userId))("电话") === "藏";
   return <T extends string | null>(p: T): T => (藏 && p ? (maskPhone(p) as T) : p);
+}
+
+// ———— 公海客户的号码（E-628 三）————
+export type 号码出口 = <T extends string | null>(p: T) => T;
+
+/**
+ * 公海里的客户号码在服务端打码：前 3 后 4 / 座机只留区号（规则见 lib/pool-phone-mask.ts），领回或分到自己名下（不在公海了）才看全。
+ * 「看不到」的角色照旧先走 号码脱敏器（藏优先，比公海码更严也不变）：藏过的值和原值不一样，原样用藏的结果；没藏才按公海码。
+ * 在公海为 false 时原样返回传进来的出口。管理角色没有例外：总管理、系统管理员在公海里一样打码，领回才看全。
+ * 所有出口（详情、联系人卡片、列表、搜索、选客户、导出、AI、复制、拨号）都过这一个函数，不各写一份。
+ */
+export function 公海脱敏(号: (p: string | null) => string | null, 在公海: boolean, 种类?: string): 号码出口 {
+  if (!在公海) return 号 as 号码出口;
+  return <T extends string | null>(p: T): T => {
+    if (!p) return p;
+    const 藏后 = 号(p);
+    if (藏后 !== p) return 藏后 as T;
+    return 公海打码号(p, 种类) as T;
+  };
+}
+
+/** 微信、邮箱、旺旺这类非电话的联系方式：公海里只留前 2 位，其余原样 */
+export function 公海脱敏文字(在公海: boolean): <T extends string | null | undefined>(p: T) => T {
+  return <T extends string | null | undefined>(p: T): T => (在公海 && p ? (公海打码文字(p) as T) : p);
+}
+
+/** 联系方式子表一行（kind + value）出口：号码类走 号（含藏，公海里再打公海码），非号码类公海里打前 2 位 */
+export function 联系方式脱敏(号: (p: string | null) => string | null, 在公海: boolean): (kind: string, value: string) => string {
+  return (kind, value) => (号码类种类.has(kind) ? 公海脱敏(号, 在公海, kind)(value) : 在公海 ? 公海打码文字(value) : value);
+}
+
+/** 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表 */
+export async function 在公海的客户们(ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  const 去重 = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < 去重.length; i += 500) {
+    const 行 = await prisma.customerPool.findMany({ where: { customerId: { in: 去重.slice(i, i + 500) } }, select: { customerId: true } });
+    for (const r of 行) 出.add(r.customerId);
+  }
+  return 出;
 }
