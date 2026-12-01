@@ -20,7 +20,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户原负责人是, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
 import type { 带走数 } from "@/lib/carry-over";
-import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 拦原负责人, 原负责人不能领回提示, 公海规则, 无效跳过话 } from "@/lib/enterprise/pool-rules";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
@@ -85,6 +85,10 @@ export type 公海结果 =
       没权限: number;
       /** E-612：今天放回已超 20 条，挂成「待直属上级审批」的几位（线索仍在自己名下，批了才进公海） */
       待审批?: number;
+      /** 分配 / 领取：这批里标了无效、被跳过的几位（统一公海 P7；已含在 没权限 里，没有无效的不带）。界面单独说「n 个标了无效，没分 / 没领」 */
+      无效?: number;
+      /** 同上的现成一句话（部分跳过时回执明说，原来静默只分有效的；整批都是无效的走 error） */
+      无效说明?: string;
       /** 放进公海：名下有没结束的订单阶段项目、没放的几位（企业版，B1-4） */
       有订单?: number;
       /** 拦住那几位的订单项目：自己负责的写名字，同事的只给个数（P-看-12 例外） */
@@ -154,6 +158,17 @@ async function 无效的(ids: string[]): Promise<Set<string>> {
     for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 这批 }, pool: { isNot: null }, poolInvalidAt: { not: null } }, select: { id: true } }))) 无效.add(c.id);
   }
   return 无效;
+}
+/** 部分跳过时回执里那一句：无效 = 这批里标了无效、没动的几位，逐个列客户名（按传进来的顺序，超过 10 个写「等 n 个」） */
+async function 无效回执(无效: Set<string>, ids: string[], 动作: "分" | "领") {
+  if (!无效.size) return {};
+  const 名 = new Map<string, string>();
+  const 要 = [...无效];
+  for (let i = 0; i < 要.length; i += 500) {
+    for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 要.slice(i, i + 500) } }, select: 显名列 }))) 名.set(c.id, 客户显名(c)); // 和公海列表同一个叫法（简称 → 全称 → 编号），全称选填不会出空名
+  }
+  const 序 = [...new Set(ids)].filter((x) => 无效.has(x)).map((x) => 名.get(x) ?? "（已删除）");
+  return { 无效: 无效.size, 无效说明: 无效跳过话(序, 动作) };
 }
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
 
@@ -390,7 +405,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 无效 = await 无效的(ids);
   const 原负责人的 = 不能领.size;
   for (const id of 无效) 不能领.add(id);
-  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效不能领提示 };
+  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；要系统管理员先恢复` : 无效不能领提示 };
   // 一起勾的项目行：事务外先备好（进门、钉老签约）；进不了门的整批项目各记一句，客户照领
   const 项目备 = 项目们.length ? await 领公海项目准备(me, 项目们, 带待办勾(带待办)) : null;
   // 换负责人之前先把老签约「签约那一刻是谁的」钉住（排查 X1，和批量分配一样）
@@ -409,7 +424,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 限时 = 话 ? { 沟通限时: 话 } : {};
   if (!领到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...(项目 ? { 项目 } : {}), ...限时 };
+    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...(await 无效回执(无效, ids, "领")), ...(项目 ? { 项目 } : {}), ...限时 };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -418,7 +433,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     detail: { ids: 领到.map((x) => x.id), 原负责人: 领到.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
   });
   刷新(ids);
-  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}), ...限时 };
+  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, ...(await 无效回执(无效, ids, "领")), 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}), ...限时 };
 }
 
 /** 一起领到的项目行：操作日志一条、刷新项目页（单个领 领取项目 那边按个记，这里一批一条） */
@@ -553,7 +568,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (移交中) return { ok: false, error: 移交中 };
   // 企业版：标了无效的分不出去（统一公海 P7），算「没权限」那几位
   const 无效 = await 无效的(ids);
-  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: "标了无效的客户不能分配，要系统管理员先恢复" };
+  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；要系统管理员先恢复` : "标了无效的客户不能分配，要系统管理员先恢复" };
   await 钉住老签约();
   // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
   const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办) } } : undefined;
@@ -565,7 +580,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   await 记项目分配(me, 给, 分项目结果);
   if (!分到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 无效.size, 没权限: 无效.size, ...(项目 ? { 项目, 给谁: 给 } : {}) };
+    return { ok: true, updated: 0, unchanged: ids.length - 无效.size, 没权限: 无效.size, ...(await 无效回执(无效, ids, "分")), ...(项目 ? { 项目, 给谁: 给 } : {}) };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -575,7 +590,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   });
   刷新(ids);
   await 公海分配通知(me, 给.id, "客户", 分到.map((x) => x.id), 公海项目.length);
-  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size, 没权限: 无效.size, 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}) };
+  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size, 没权限: 无效.size, ...(await 无效回执(无效, ids, "分")), 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}) };
 }
 
 /** 一起分出去的项目行：事务提交了才记操作日志、发分配通知、告诉随客户换了负责人的同事（同 分配公海项目） */
