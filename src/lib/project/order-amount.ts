@@ -32,7 +32,7 @@ export function 展示外币条件(币: string): Prisma.ProjectWhereInput {
   return {
     OR: [
       { AND: [订单不取合同条件, { currency: { not: 币 }, amount: { gt: 0 } }] },
-      { AND: [订单取合同条件, { contractAmount: { gt: 0 } }, { OR: [{ contractCurrency: { not: null, notIn: [币] } }, { contractCurrency: null, currency: { not: 币 } }] }] },
+      { AND: [订单取合同条件, { contractAmount: { gt: 0 } }, { OR: [{ contractCurrency: { not: null, notIn: [币, ""] } }, { contractCurrency: { in: [""] }, currency: { not: 币 } }, { contractCurrency: null, currency: { not: 币 } }] }] },
     ],
   };
 }

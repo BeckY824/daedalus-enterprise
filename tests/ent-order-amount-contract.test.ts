@@ -17,13 +17,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 订单展示金额, 按展示金额分组 } from "@/lib/project/order-amount";
-import { 读项目列表 } from "@/lib/project/list";
+import { 订单展示金额, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
+import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 读项目提成 } from "@/lib/project/commission-db";
+import { 读项目提成, 节点变了的提成 } from "@/lib/project/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; role: string };
@@ -128,6 +128,13 @@ describe("四处汇总一致（读库）", () => {
     expect(美.阶段.find((a) => a.phase === "订单")?.amount).toBe(46350);
   });
 
+  it("一致性：看板订单列合计 = 数据页订单金额（本位币 CNY / USD 各一遍）", async () => {
+    const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const 看板订单 = (币: string) => d.看板合计.filter((g) => g.phase === "订单" && !g.result && g.currency === 币).reduce((n, g) => n + g.amount, 0);
+    expect((await 项目现在("CNY")).阶段.find((a) => a.phase === "订单")!.amount).toBe(看板订单("CNY"));
+    expect((await 项目现在("USD")).阶段.find((a) => a.phase === "订单")!.amount).toBe(看板订单("USD"));
+  });
+
   it("渠道统计：累计成交订单按合同口径、按合同币种分币种", async () => {
     const 统 = await 读渠道统计([{ id: 渠道id, createdAt: new Date("2020-01-01"), endDate: null }], new Date());
     const 成交 = Object.fromEntries(统[渠道id].累计成交.map((x) => [x.币种, x.合计]));
@@ -144,5 +151,83 @@ describe("四处汇总一致（读库）", () => {
     expect(await 卡("订单合同美元")).toMatchObject({ 币种: "USD", 成交金额: 46350 });
     expect(await 卡("订单合同空")).toMatchObject({ 币种: "CNY", 成交金额: 800 });
     expect(await 卡("商机带合同")).toMatchObject({ 币种: "CNY", 成交金额: 9000 });
+  });
+});
+
+describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
+  const 卡 = async (名: string) => {
+    const p = await prisma.project.findFirstOrThrow({ where: { name: 名 } });
+    return 读项目提成(管, p, [], await 读组织(), () => "x", prisma);
+  };
+  const 固定 = async (名: string) => {
+    const p = await prisma.project.findFirstOrThrow({ where: { name: 名 } });
+    await prisma.$transaction((tx) => 节点变了的提成(tx, p.id, "商机", "订单"));
+    return prisma.entCommission.findUnique({ where: { projectId: p.id } });
+  };
+
+  beforeAll(async () => {
+    // 公海里的订单（后筛路径只在项目公海里生效）
+    await 建("公海合同美元", { phase: "订单", node: "生产备货", amount: 300000, contractAmount: 100, contractCurrency: "USD" });
+    await 建("公海合同同币", { phase: "订单", node: "生产备货", amount: 5, contractAmount: 50, contractCurrency: "CNY" });
+    await prisma.project.updateMany({ where: { name: { startsWith: "公海合同" } }, data: { pooledAt: new Date() } });
+    // 提成：底价都按金额币种（CNY）填
+    const 提 = async (名: string, o: 建参) => {
+      const p = await 建(名, o);
+      await prisma.entCommission.create({ data: { projectId: p.id, basePrice: 1000 } });
+    };
+    await 提("提成跨币种", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 500, contractCurrency: "USD" });
+    await 提("提成同币种", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 4000, contractCurrency: "CNY" });
+    await 提("提成合同币种空串", { phase: "订单", node: "生产备货", amount: 3000, contractAmount: 4000, contractCurrency: "" });
+  });
+
+  it("提成卡：合同币种与金额币种不同且已填底价 → 预估不算、给提示；同币种 / 合同币种空串照算", async () => {
+    const 跨 = (await 卡("提成跨币种"))!;
+    expect(跨).toMatchObject({ 币种: "USD", 成交金额: 500, 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect(跨.每人.every((x) => x.金额 == null || x.金额 === 0)).toBe(true);
+    const 同 = (await 卡("提成同币种"))!;
+    expect(同).toMatchObject({ 币种: "CNY", 成交金额: 4000 });
+    expect(同.预估).not.toBeNull();
+    expect(同.提示).toBeUndefined();
+    // 合同币种空串 = 退回项目币种 CNY，不算跨币种
+    const 空 = (await 卡("提成合同币种空串"))!;
+    expect(空.币种).toBe("CNY");
+    expect(空.预估).not.toBeNull();
+    expect(空.提示).toBeUndefined();
+  });
+
+  it("进订单固定实际提成：跨币种不固定；同币种、合同币种空串照固定", async () => {
+    expect((await 固定("提成跨币种"))?.fixedAt).toBeNull();
+    const 同 = await 固定("提成同币种");
+    expect(同?.fixedAt).not.toBeNull();
+    expect(同?.fixedDeal).toBe(4000);
+    expect((await 固定("提成合同币种空串"))?.fixedAt).not.toBeNull();
+  });
+
+  it("展示外币条件：合同币种空串 / null 同样退回项目币种（CNY 订单不算外币）", async () => {
+    const 数 = await prisma.project.count({ where: { AND: [{ name: "提成合同币种空串" }, 展示外币条件("CNY")] } });
+    expect(数).toBe(0);
+    const 外 = await prisma.project.count({ where: { AND: [{ name: "提成合同币种空串" }, 展示外币条件("USD")] } });
+    expect(外).toBe(1);
+  });
+
+  it("宽词一次取全路径：看板合计与分列各取一致（订单取合同金额 + 合同币种）", async () => {
+    const 合计 = async () => {
+      const d = await 作为(() => 读项目列表(管, { 客户: { id: { in: [客户id] } } }, undefined, { 每列: true, 要列表页: false }));
+      return d.看板合计.map((g) => `${g.phase}|${g.node}|${g.result}|${g.currency}|${g.数}|${g.amount}`).sort();
+    };
+    测试用设客户名单一次取全线(1e9);
+    const 分列各取 = await 合计();
+    测试用设客户名单一次取全线(0);
+    try {
+      const 一次取全 = await 合计();
+      expect(一次取全).toEqual(分列各取);
+      expect(一次取全.some((x) => x.startsWith("订单|生产备货|null|USD|"))).toBe(true);
+    } finally { 测试用设客户名单一次取全线(2000); }
+  });
+
+  it("后筛路径（收回次数筛，项目公海）：看板合计按合同金额 / 合同币种", async () => {
+    const d = await 作为(() => 读项目列表(管, { pool: "1", recycled: "0" }, undefined, { 每列: true, 要列表页: false }));
+    const m = Object.fromEntries(d.看板合计.filter((g) => g.phase === "订单").map((g) => [g.currency, [g.数, g.amount]]));
+    expect(m).toEqual({ USD: [1, 100], CNY: [1, 50] });
   });
 });
