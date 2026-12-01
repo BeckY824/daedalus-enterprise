@@ -980,6 +980,9 @@ model Project {
   /// 导入线索待办类（迁移 194）：「历史待补」= 导入时创建人 = 负责人；「待认领」= 创建人 ≠ 负责人。只标外贸线、非 11-17 补建批次、认得出创建人的；空 = 不进这两类。
   /// 静态口径：落库 / 回填时定下，不随后来换负责人变；是不是还算待办现算（线索阶段、没结局、不在公海、客户名下没有有效沟通，lib/project/import-history.ts）
   importTodo           String?
+  /// 导入后未沟通即放回公海小标（迁移 197，客户 E-604 三）：导入的线索项目在负责人名下没有有效沟通就手动放回公海时，写放回那一刻（= 当时的 pooledAt）。
+  /// 只在 poolTagAt = pooledAt 时算「现在带着这个小标」：之后被领走、再进公海（pooledAt 变了）自动失效，不用到处清；销管、总管理在公海里能按它筛
+  poolTagAt            DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
@@ -1150,6 +1153,7 @@ model Project {
   @@index([sourceLeadId])
   @@index([pooledAt])
   @@index([awaitAssignAt])
+  @@index([poolTagAt])
   @@index([importTodo])
   /// 指定回复时间到点提醒按时刻扫（迁移 148）
   @@index([replyStartAt])

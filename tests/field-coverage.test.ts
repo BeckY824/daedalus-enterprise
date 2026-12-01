@@ -714,6 +714,11 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       写入方: ["src/lib/project/import-history-db.ts"],
       说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
     },
+    poolTagAt: {
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
+      仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
+    },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],
       说明: "线索转项目时系统记下是哪条线索来的，之后不改",

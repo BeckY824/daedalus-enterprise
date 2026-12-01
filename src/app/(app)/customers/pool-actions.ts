@@ -26,6 +26,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
+import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
 import { 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
@@ -265,6 +266,8 @@ async function 放进公海连项目(tx: Prisma.TransactionClient, 们: { id: st
     await tx.customerPool.createMany({ data: 们.map((c) => ({ customerId: c.id, userId: 操作人, reason, at: 现在, ...(原.has(c.id) ? { prevCustStatus: 存原状态(原.get(c.id)) } : {}) })) });
     // 先项目后清负责人：项目那边靠客户原来的负责人认「他自己负责的」
     const 项目 = await 客户名下在推项目进公海(tx, 们, 操作人, reason === "手动" ? null : reason, 现在);
+    // E-604 三：导入的线索、原负责人没记过有效沟通就手动放回 → 公海里带小标
+    await 标导入未沟通放回(tx, 项目, 现在);
     await 客户进公海清负责人(tx, 们, 操作人);
     return 项目;
   });

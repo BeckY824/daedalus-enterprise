@@ -94,7 +94,7 @@ describe("P-公海-04 原负责人只认最近一次进公海时那位", () => {
   it("曾经负责、早就转走的人不算原负责人，领得到；最近放的人领不回", async () => {
     const c = await 客户(甲.id);
     await 总管转(c, 乙.id);
-    await 以(乙, () => 放进公海([c], "客户主动终止"));
+    await 以(乙, () => 放进公海([c], "线索质量不达标"));
     const 原 = await 公海客户原负责人是(prisma, [甲.id, 乙.id], [c]);
     expect([...原.entries()]).toEqual([[c, 乙.id]]);
     expect(await 我放出去的公海客户([{ id: c, 在公海: true, salesOwnerId: await 负责人of(c) }], 甲.id)).toEqual([]);
@@ -106,9 +106,9 @@ describe("P-公海-04 原负责人只认最近一次进公海时那位", () => {
 
   it("进出两次：只拦最后一次放的，第一次放的人又能领", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     await 以(丙, () => 领取([c]));
-    await 以(丙, () => 放进公海([c], "客户主动终止"));
+    await 以(丙, () => 放进公海([c], "线索质量不达标"));
     const 原 = await 公海客户原负责人是(prisma, [甲.id, 丙.id], [c]);
     expect([...原.entries()]).toEqual([[c, 丙.id]]);
     expect((await 以(丙, () => 领取([c]))).ok).toBe(false);
@@ -132,7 +132,7 @@ describe("部署空档：老数据旧字段照样认", () => {
 describe("P-撤销-01 撤销和 pool-release", () => {
   it("撤销领取：删 占位→领取人 那条，进公海那条留着，原负责人还是领不回", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     const r = 公海回执(await 以(丙, () => 领取([c])));
     expect(await prisma.customerOwnerLog.count({ where: { customerId: c } })).toBe(2);
     await 以(丙, () => 撤销公海("领取", r.原负责人 ?? [], r.带过来, undefined, r.公海项目));
@@ -144,7 +144,7 @@ describe("P-撤销-01 撤销和 pool-release", () => {
 
   it("撤销放进公海：负责人按记录还回去、那条删掉，不信前端传的值", async () => {
     const c = await 客户(甲.id);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     if (!r.ok) throw new Error(r.error);
     await 以(甲, () => 撤销公海("放进", [{ id: c, 值: 丙.id }], undefined, undefined, r.公海项目));
     expect(await 负责人of(c)).toBe(甲.id);
@@ -181,7 +181,7 @@ describe("存量公海客户补记脚本", () => {
   it("不在公海的、已经挂占位的不动", async () => {
     const 平常 = await 客户(甲.id);
     const 新进的 = await 客户(乙.id);
-    await 以(乙, () => 放进公海([新进的], "客户主动终止"));
+    await 以(乙, () => 放进公海([新进的], "线索质量不达标"));
     expect((await 补记存量公海客户(true)).客户).toBe(0);
     expect(await 负责人of(平常)).toBe(甲.id);
     expect(await prisma.customerOwnerLog.count({ where: { customerId: 新进的 } })).toBe(1);
@@ -194,7 +194,7 @@ describe("进公海前钉住老签约（X-03 业绩不靠公海里的负责人�
   it("手动放公海：老签约还算原负责人的", async () => {
     const c = await 客户(甲.id);
     const 约 = await 老签约(c);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     expect((await prisma.contractOwner.findUniqueOrThrow({ where: { contractId: 约.id } })).salesOwnerId).toBe(甲.id);
   });
 
@@ -213,7 +213,7 @@ describe("领客户按真正的原负责人找活", () => {
   it("客户公海里负责人挂占位，原负责人没做完的计划还是跟着领取人走", async () => {
     const c = await 客户(甲.id);
     const 计划 = await prisma.followPlan.create({ data: { customerId: c, ownerId: 甲.id, subject: "回访", plannedAt: new Date("2026-12-01T00:00:00Z") } });
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     await 以(丙, () => 领取([c]));
     expect((await prisma.followPlan.findUniqueOrThrow({ where: { id: 计划.id } })).ownerId).toBe(丙.id);
   });
@@ -235,10 +235,10 @@ describe("领客户按真正的原负责人找活", () => {
 describe("X-03 离职交接只列不在公海的客户", () => {
   it("最近一次由他放进公海的客户算「本来在公海」，不进转交；早转走的不算他的", async () => {
     const 他放的 = await 客户(甲.id);
-    await 以(甲, () => 放进公海([他放的], "客户主动终止"));
+    await 以(甲, () => 放进公海([他放的], "线索质量不达标"));
     const 早转走 = await 客户(甲.id);
     await 总管转(早转走, 乙.id);
-    await 以(乙, () => 放进公海([早转走], "客户主动终止"));
+    await 以(乙, () => 放进公海([早转走], "线索质量不达标"));
     const 他的 = await 客户(甲.id);
     const 分 = await 停用分拣(prisma, 甲.id, "转交", true);
     expect(分.本来在公海).toEqual([他放的]);

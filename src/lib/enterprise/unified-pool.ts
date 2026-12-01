@@ -245,6 +245,11 @@ export type 公海行 = {
   子?: 公海行[];
   /** 号码不全（T10）：三态到期自动收回时查过号码、空的 / 不对的。只有客户行有，只用来筛 */
   号码不全?: boolean;
+  /**
+   * 带着「导入后未沟通即放回」小标（E-604 三）：客户行 = 名下有项目 poolTagAt = pooledAt；项目行 = 这个项目；客户池并出来的行 = 子里有一个。
+   * 只给销售管理、总管理、系统管理员（读公海页 选.看小标）：别人这一格不带，销售看不到、也筛不了
+   */
+  导入未沟通?: boolean;
   /** 项目行点了去哪：项目页会跳去的最终地址（公海页服务端按 lib/project/customer-detail-direct.ts 算，跳转优化 PR-A）；没给 = /projects/<id> */
   项目去?: string;
   /** 客户来源（渠道 id），只用来筛。项目行：项目自己选的优先，没选跟客户——客户不露（同事的客户）就当没有，不能筛一下试出同事客户从哪来 */
@@ -252,7 +257,12 @@ export type 公海行 = {
 };
 
 /** 号码不全 = "1" 只看打了「号码不全」的（T10，界面筛选项以后做） */
-export type 公海筛选 = { 属性?: string; 快捷?: string; 排序?: string; keyword?: string; 来源?: string; 号码不全?: string };
+export type 公海筛选 = { 属性?: string; 快捷?: string; 排序?: string; keyword?: string; 来源?: string; 号码不全?: string;
+  /** "1" 只看带「导入后未沟通即放回」小标的；只对能看小标的人生效（读公海页 选.看小标），别人传了也忽略 */
+  导入未沟通?: string };
+
+/** 小标上写的字（E-604 三） */
+export const 导入未沟通小标 = "导入后未沟通即放回";
 
 export const 是公海属性 = (v: unknown): v is 公海属性 => typeof v === "string" && (公海属性们 as readonly string[]).includes(v);
 /**
@@ -295,6 +305,7 @@ export function 并客户池(子们: readonly 公海行[]): 公海行 {
     进程明细: 序.map((x) => `${x.项目名 ?? "项目"}：${x.进程 ?? 没原因}`).join("；"),
     创建时间: 序.reduce((m, x) => (时(x.创建时间) > 时(m) ? x.创建时间 : m), 新.创建时间),
     原负责人是我: 序.every((x) => x.原负责人是我),
+    ...(序.some((x) => x.导入未沟通) ? { 导入未沟通: true } : {}),
     子: 序,
   };
 }
@@ -338,7 +349,9 @@ export function 筛排(全部: readonly 公海行[], sp: 公海筛选, 选: { �
   const 按来源 = sp.来源 ? 搜到.filter((r) => r.来源id === sp.来源) : 搜到;
   // 号码不全（T10）同来源，算在所有计数前面；按客户认（打了标的客户下的项目子行一起留着，并完再看）
   const 不全客户 = sp.号码不全 === "1" ? new Set(全部.filter((r) => r.号码不全).map((r) => r.customerId)) : null;
-  const 搜 = 不全客户 ? 按来源.filter((r) => 不全客户.has(r.customerId)) : 按来源;
+  const 按不全 = 不全客户 ? 按来源.filter((r) => 不全客户.has(r.customerId)) : 按来源;
+  // 导入后未沟通即放回小标（E-604 三）同来源，算在所有计数前面；按行认（客户行看名下项目、项目行看自己，读公海骨架 填）
+  const 搜 = sp.导入未沟通 === "1" ? 按不全.filter((r) => r.导入未沟通) : 按不全;
   const 搜并 = 并(搜);
   const 属性数 = { 全部: 搜并.length, 线索池: 0, 商机池: 0, 订单池: 0, 客户池: 0 } as Record<公海属性 | "全部", number>;
   for (const r of 搜并) 属性数[r.属性]++;

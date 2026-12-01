@@ -23,7 +23,7 @@ import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";
 import {
   能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置,
   只读角色, 能看全部, 是总管理, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 是管理层, type 权限项目,
-  能新建和领取, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话,
+  能看公海小标, 能新建和领取, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话,
 } from "@/lib/enterprise/permissions";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能加组员 } from "@/lib/project/db";
@@ -208,6 +208,13 @@ describe("不管设置（总管理勾上）", () => {
 describe("能管公海（分给同事、撤销分配、放回别人的、标无效）", () => {
   it("只有总管理、销售管理；市场管理、管理员、销售、没角色都不行", () => {
     expect(["dir", "mgr", "mkt", "adm", "s", "bare"].map((id) => 能管公海(当(id), org))).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("能看公海小标（导入后未沟通即放回，E-604 三）", () => {
+  it("销管、总管理、系统管理员能看；销售、只读管理员、市场管理、没角色不能；不借 能管公海", () => {
+    expect(["dir", "mgr", "bare", "s", "s2", "adm", "mkt", "ops"].map((id) => 能看公海小标(当(id), org))).toEqual([true, true, false, false, false, false, false, false]);
+    expect(能看公海小标(当("dir"), null)).toBe(false);
   });
 });
 
