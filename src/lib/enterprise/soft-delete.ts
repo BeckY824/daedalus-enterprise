@@ -28,6 +28,7 @@ import { 忘掉企业版范围 } from "./visibility";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
 import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
+import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
@@ -364,7 +365,10 @@ export async function 每天清一次(现在: Date = new Date()): Promise<Record
   if (!企业版()) return null;
   const 天 = dayjs(现在).format("YYYY-MM-DD");
   if (g.__entTrashPurgedDay === 天) return null;
-  if (g.__entTrashFailedAt !== undefined && 现在.getTime() - g.__entTrashFailedAt < 清理失败重试间隔毫秒) return null;
+  if (g.__entTrashFailedAt !== undefined && 现在.getTime() - g.__entTrashFailedAt < 清理失败重试间隔毫秒) {
+    记夜扫没跑("回收站清理"); // 节流跳过不算成功：别把连败清零
+    return null;
+  }
   let r: Record<软删表名, number>;
   try {
     r = await 清过期(现在);

@@ -1,5 +1,7 @@
 "use client";
 
+import SinceLines, { 超时转起算行 } from "./SinceLines";
+import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { useSettingsNote } from "./InlineNote";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -24,6 +26,8 @@ import OrgSyncCard from "./OrgSyncCard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export type 组织架构 = {
+  /** 超时自动转的两个起算时刻（只读，服务端排成北京时间；没给 = 不显示） */
+  起算时刻?: 起算时刻们;
   部门: 组织部门[];
   /** 在职的人；managerId = 手填的直属上级（停用了的当没填） */
   成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null }[];
@@ -299,6 +303,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                   {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
+              {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻)} 关着={!开着(名)} />}
               {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
               {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
                 <div className="org-rule org-rule-sub">
@@ -321,7 +326,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
 
       {能改 && <OrgSyncCard />}
 
-      <Card title="字段权限" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
+      <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
           打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码）。
           没动过的格都是能改。总管理不受限。「用推荐表」填的是我们建议的默认（成交段渠道、市场只能看，项目组员只改备注），保存后再打开规则。
@@ -520,7 +525,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         )}
       </Card>
 
-      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人">
+      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人 销售教练">
         <p className="muted">业务线用来分线索：内贸线索只分给内贸的人，外贸同理，「两边都做」两种都能分到。虚线上级只能看他的客户，不能改、不能转。
           「只看某人」：这个人只看选中的人建的、负责的数据（公海照常），不当负责人、不能改；设了的人不能当别人的直属上级。</p>
         <ul className="team-dept-members" data-testid="org-members">

@@ -1026,12 +1026,12 @@ async function 覆盖(width: number, x: Record<string, unknown>) {
 
 // 9f（X-78）：线索验证中不参与超时回收，回收日那格写「验证中，不回收」，不写日期
 it("验证中的线索：回收日写「验证中，不回收」；不在验证中照写日期", async () => {
-  const { page, errors } = await 覆盖(1280, { 回收日: "2026-12-01", 验证不收: true });
+  const { page, errors } = await 覆盖(1280, { 回收日: "2099-12-01", 验证不收: true });
   try {
     expect(await page.getByTestId("proj-recycle-verifying").innerText()).toBe("验证中，不回收");
     expect(await page.locator(".proj-where-label").count()).toBe(1);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).not.toContain("回公海");
-    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: "2026-12-01" });
+    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: "2099-12-01" });
     await page.locator(".proj-where-label").waitFor();
     expect(await page.getByTestId("proj-recycle-verifying").count()).toBe(0);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).toContain("回公海");

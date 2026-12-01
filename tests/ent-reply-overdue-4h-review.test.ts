@@ -94,6 +94,19 @@ describe("首页待办截止话（只在会转、且钟点还没过时写）", (
   });
 });
 
+describe("E-597 四.1 首页待办从建档起就显示（不等超时）", () => {
+  it("销售自建后马上有这一行：没超时、条数 1、截止于 = 转走时刻；记了有效沟通后消失；过了转走钟点前一刻还写剩余", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    const 待 = await 待回复客户of(甲.id, new Date(t.getTime() + 60_000));
+    expect(待).toMatchObject({ 条数: 1, 最早: { projectId: r.id, 截止话: "请在 今天 14:30 前记录一条有效沟通", 截止于: 京("2026-11-30 14:30").toISOString() } });
+    expect(待?.超时).toBeUndefined();
+    expect(待?.最早?.超时).toBeUndefined();
+    // 到了转走钟点：不再写截止（下一遍扫会转走）
+    expect((await 待回复客户of(甲.id, 京("2026-11-30 14:31")))?.最早?.截止于).toBeUndefined();
+  });
+});
+
 describe("自领、手动转让、计时加", () => {
   it("自领（公海 pool-claim、领的人 = 接手人）走 4 个工作小时：14:00 提醒、14:30 转", async () => {
     const t = 京("2026-11-30 10:00");

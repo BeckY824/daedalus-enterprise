@@ -18,7 +18,8 @@ import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 组织 } from "./org-core";
 import { 能分配线索 } from "./permissions";
 import { 规则开着 } from "./rules";
-import { notify } from "./notify";
+import { 记或发 } from "./digest-round";
+import type { 汇总种 } from "./digest-round";
 import {
   月份, 本月加额们, 生效配额, 前面几条, 计不计数, 自动候选人们, 认参与状态, 企划线索计数key, 自动分配不参与key, 不设配额key,
   起算时刻key, 认起算时刻, 起算补, 月初of, 按行数已分, 参与状态of, 接手问题, 挂补位,
@@ -241,6 +242,9 @@ export function 轮到话(x: 轮到, 你 = "你"): string {
   return x.待补 ? `${话}（${待补来源话(x.待补, x.放弃待补)}，优先补）` : 话;
 }
 
+/** E-503：和同一轮 / 同一次人手操作里的别类合成 1 条飞书时，这一类写「快轮到 N 条」 */
+const 快轮到种: 汇总种 = { 种: "快轮到", 类名: "快轮到", kind: 快轮到kind, 文: (条们) => ({ 标题: `自动分配快轮到你了 ${条们.length} 条`, 正文: "按现在的数估的。", 链接: "/dashboard" }) };
+
 /**
  * 分配以后给候选池里的销售判断要不要推「快轮到」（边沿触发，见文件头）。只推本人；出任何错由调用方吞掉。
  * 返回这次新推了几位（测试用）
@@ -254,7 +258,7 @@ export async function 快轮到提醒(org: 组织): Promise<number> {
   const 轮 = new Map(收到.map((c) => [c.toUserId, c._count._all]));
   let 推了 = 0;
   for (const [userId, x] of 近的) {
-    推了 += await notify([userId], {
+    推了 += await 记或发([userId], 快轮到种, "快轮到", {
       kind: 快轮到kind,
       title: `自动分配快轮到你了：${轮到话(x)}`,
       body: `按现在的数估的。${估算说明}。`,

@@ -15,6 +15,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 登录 = vi.hoisted(() => ({ 人: null as null | { id: string; name: string; role: string } }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser: async () => ({ email: "", title: "", ...登录.人! }) }));
 
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -52,6 +54,22 @@ async function 项目(ownerId: string, customerId: string, 补: Record<string, u
   return (await raw.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId || 老板.id, ...补 } })).id;
 }
 const 申请 = (id: string) => raw.entMergeRequest.findUniqueOrThrow({ where: { id }, include: { approvers: true } });
+/** E-496：钟上（外层已开一轮）里这一类通知不自己发飞书，和同一人同一轮别类的合成 1 条 */
+async function 开飞书给(uid: string, openId: string) {
+  vi.stubEnv("ENT_FEISHU_APP_ID", "cli_test");
+  vi.stubEnv("ENT_FEISHU_APP_SECRET", "s3cr3t");
+  vi.stubEnv("ENT_PUBLIC_URL", "https://crm.example.test/");
+  await setSetting(飞书推送开关键, true);
+  invalidateSettingsCache();
+  await prisma.user.update({ where: { id: uid }, data: { feishuOpenId: openId } });
+  const f = vi.fn(async (url: string, _init?: unknown) => new Response(JSON.stringify(String(url).includes("tenant_access_token") ? { code: 0, tenant_access_token: "tok", expire: 7200 } : { code: 0, data: { message_id: "om_1" } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", f);
+  return () => f.mock.calls.filter((c) => String(c[0]).includes("/im/v1/messages")).map((c) => JSON.parse((c[1] as { body: string }).body) as { receive_id: string; content: string });
+}
+afterEach(() => { vi.unstubAllGlobals(); });
+const 别类种 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+const 记别类 = (轮: import("@/lib/enterprise/digest-round").一轮, uid: string) => 轮.记([uid], 别类种, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
+
 /** 2026-11-27 是周五；北京 15:00 = UTC 07:00 */
 const 周五下午 = new Date("2026-11-27T07:00:00Z");
 
@@ -748,6 +766,23 @@ describe("动作层（customers/merge-actions.ts）", () => {
     expect(await 等我同意的合并申请()).toEqual([]);
     以(乙);
     expect(await 我发起的合并申请()).toMatchObject([{ id, 状态: 申请状态.已拒绝 }]);
+  });
+
+  it("钟上（外层已开一轮）：失效通知不自己发飞书，和同一人同一轮别类的合成 1 条", async () => {
+    const a = await 客户(乙.id), b = await 客户(丙.id);
+    const r1 = await 发起合并申请(prisma, a, b, 乙, { 现在: 周五下午 });
+    if (!r1.ok) throw new Error("发起失败");
+    const 发出的 = await 开飞书给(乙.id, "ou_yi_clock");
+    await 在一轮里(async (轮) => {
+      expect(await 钟上扫过期合并申请(new Date("2026-12-04T07:00:00Z"))).toBe(1);
+      await 记别类(轮, 乙.id);
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    const 给乙 = 发出的().filter((x) => x.receive_id === "ou_yi_clock");
+    expect(给乙).toHaveLength(1);
+    expect(给乙[0].content).toContain("2 条通知");
+    expect(给乙[0].content).toContain("合并申请通知 1 条");
   });
 
   it("每分钟的钟：钟上扫过期合并申请 把过了到期时刻的改已失效，没到的不动", async () => {

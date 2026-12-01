@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
   "src/components/AskBox.tsx": "只是首页问答的输入框外壳，唯一调用方 dashboard/Composer.tsx 已按对话接了草稿",
   "src/components/ProjectProposalFields.tsx": "AI 项目卡上的几格，draft 由外层 ProposalCard 持有、草稿也由它统一存",
   "src/components/research/MailPaste.tsx": "框里写明「原文不上传、不保存，关掉就没了」：询盘邮件原文不进浏览器存储；粘贴来的，丢了再粘一次",

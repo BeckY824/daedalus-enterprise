@@ -34,7 +34,7 @@ import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
-import { 算三态, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
+import { 算三态, 加天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
@@ -58,6 +58,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project/system-created";
+import { 待审批的客户ids } from "./release-cap";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 号码种类表 = Awaited<ReturnType<typeof 退回号码种类表>>;
@@ -494,7 +495,9 @@ export async function 三态开着(规则?: 组织规则): Promise<boolean> {
 /** 计时范围里可能有的客户：有负责人、不在公海、没标无效（市场成员名下的算的时候再排）；已删的软删统一滤掉 */
 export async function 候选客户(db: 库): Promise<string[]> {
   const 占位 = await 无负责人占位Id(db);
-  return (await db.customer.findMany({ where: { pool: { is: null }, poolInvalidAt: null, salesOwnerId: { not: 占位 } }, select: { id: true }, orderBy: { id: "asc" } })).map((c) => c.id);
+  // E-612/615：挂着「待审批放回」的客户不进候选（不提醒、不被三态收回；批了进公海、驳回后下一遍照常算）
+  const 待审批 = await 待审批的客户ids(db);
+  return (await db.customer.findMany({ where: { pool: { is: null }, poolInvalidAt: null, salesOwnerId: { not: 占位 } }, select: { id: true }, orderBy: { id: "asc" } })).map((c) => c.id).filter((id) => !待审批.has(id));
 }
 
 /**
@@ -533,25 +536,29 @@ export async function 离职交接中的(db: 库, ids: readonly string[]): Promi
  * 只读不写（收三态客户 不写库，归不归零只算不存）；三态没开 = null（关着时改天数不重算任何人）。
  * 是估数：交接中不收、夜里提醒补发这些不细抠，界面写「约」
  */
-export async function 三态改天数预览(新三态: 组织规则["三态"], 现在: Date = new Date()): Promise<{ 变: number; 进公海: number } | null> {
+export async function 三态改天数预览(新三态: 组织规则["三态"], 现在: Date = new Date()): Promise<{ 变: number; 进公海: number; 将收?: number } | null> {
   const 规则 = await 生效组织规则();
   if (!(await 三态开着(规则))) return null;
   const 今天 = beijingDay(现在);
+  const 明天 = 加天(今天, 1);
   return 看全部(async () => {
     const org = await 读组织();
     const ids = await 候选客户(prisma);
-    let 变 = 0, 进公海 = 0;
+    let 变 = 0, 进公海 = 0, 将收 = 0;
     for (const 批 of 分批(ids)) {
       const 们 = await 收三态客户(prisma, 批, 规则, org, 现在);
       for (const c of 们.values()) {
         const 旧 = 算三态(c.事实, 规则.三态, 今天);
         const 新 = 算三态(c.事实, 新三态, 今天);
-        if (!旧.计时 || !新.计时 || 旧.状态 === 新.状态) continue;
+        if (!旧.计时 || !新.计时) continue;
+        // 已在即将回收、改小天数后最早进公海日落到明天以内（状态没变，不算「变」，但会在今晚或之后一两天集中进公海）
+        if (旧.状态 === 新.状态 && 新.状态 === "待回收" && !新.被挡 && 新.最早进公海日 && 新.最早进公海日 <= 明天 && !(旧.最早进公海日 && 旧.最早进公海日 <= 明天)) 将收++;
+        if (旧.状态 === 新.状态) continue;
         变++;
         if (新.状态 === "该进公海" && !新.被挡) 进公海++;
       }
     }
-    return { 变, 进公海 };
+    return 将收 > 0 ? { 变, 进公海, 将收 } : { 变, 进公海 };
   });
 }
 
@@ -691,7 +698,7 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
     await (await import("./attach-approval")).进公海挂靠通知(明细.进公海);
     await recordAudit({
       user: 系统, action: "pool", entity: "Customer", entityId: 明细.进公海.length === 1 ? 明细.进公海[0] : null,
-      summary: `${明细.进公海.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
+      summary: `${明细.进公海.length} 位客户即将回收阶段期满、提醒都没人处理，自动进客户公海`,
       detail: { ids: 明细.进公海, 三态: 规则.三态 },
     });
     // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
@@ -708,6 +715,7 @@ export async function 自动进公海一位(id: string, 规则: 组织规则, or
   return 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [id], 规则, org, 现在)).get(id);
     if (!c) return null;
+    if ((await 待审批的客户ids(tx)).has(id)) return null; // 待审批放回期间不被系统收走
     const r = 算三态(c.事实, 规则.三态, 今天);
     if (!r.计时 || r.状态 !== "该进公海" || r.被挡) return null;
     if ((await 交接挡住的(tx, [id])).size) return null;

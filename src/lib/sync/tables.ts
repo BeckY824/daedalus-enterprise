@@ -114,6 +114,8 @@ export const 不同步表 = [
   "EntCustomerMerge",
   // 企业版跨负责人合并申请和同意人（2026-11-26，迁移 174）：同上；申请执行时调的是这台库里的合并，也只在这台做
   "EntMergeRequest", "EntMergeApprover",
+  // 企业版单日放回上限的审批单（迁移 199）：同上；只在这台服务器上审批、放回
+  "EntReleaseCap",
 ] as const;
 
 /**
@@ -265,6 +267,10 @@ export const 指向人的列: [string, string][] = [
   ["EntMergeRequest", "endedById"],
   ["EntMergeApprover", "userId"],
   ["EntMergeApprover", "fromUserId"],
+  // 企业版单日放回上限审批单（迁移 199）：谁申请、谁审批、谁决定；不建外键
+  ["EntReleaseCap", "userId"],
+  ["EntReleaseCap", "approverId"],
+  ["EntReleaseCap", "decidedById"],
 ];
 
 /**

@@ -22,6 +22,7 @@ import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 算持有 } from "@/lib/project/db";
+import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
@@ -30,6 +31,7 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
 const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能进设置看开关" });
@@ -62,6 +64,8 @@ export type 开关现状 = {
   字段权限表改过: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
+  /** 3 个库内起算时刻（只读，服务端排成北京时间；null = 未启用） */
+  起算时刻: 起算时刻们;
 };
 
 export async function 开关现状(): Promise<开关现状 | 拒> {
@@ -69,7 +73,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 落定, 组织规则, 字段表, 推送, 通讯录, 录音, 持有] = await Promise.all([
+  const [开们, 不设, 扫库, 落定, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
@@ -80,7 +84,8 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     通讯录概况(),
     读转写设置(人.me),
     // 同 持有数（db.ts 算持有：排待分配、仅记录用的）
-    prisma.project.groupBy({ by: ["ownerId"], where: 算持有, _count: { _all: true } }),
+    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
+    读起算时刻(),
   ]);
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
@@ -122,6 +127,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
       测过: !!录音概况?.上次测试,
       密钥: 录音概况?.密钥 ?? "未配置",
     },
+    起算时刻: 起算,
   };
 }
 

@@ -26,6 +26,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
+import { 占额度们, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -60,6 +61,7 @@ import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公�
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
+import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
 import { 进公海后负责人, 历史负责人, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
@@ -866,7 +868,9 @@ export const 算持有 = { ...算持有底, NOT: [仅记录用的, 待认领条�
 
 export async function 持有数(db: Pick<Prisma.TransactionClient, "project">, userId: string): Promise<number> {
   // 数的是 userId 手上真有几个，不按谁在看限定（11-03 A3-1：市场管理分配时看不到别人名下的，少数了、突破上限）
-  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有 } }));
+  // E-615：挂着待审批放回的线索不计入持有（批了进公海、驳回后才重新算）
+  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">, userId);
+  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) } }));
 }
 
 /** 几个人各自持有几个（同 持有数 的口径，一次查完）：公海「分配给同事」选人框写「n / 上限」、满了置灰用（只读） */
@@ -874,7 +878,8 @@ export async function 各人持有数(db: Pick<Prisma.TransactionClient, "projec
   const 们 = [...new Set(userIds)];
   const 数: Record<string, number> = Object.fromEntries(们.map((id) => [id, 0]));
   if (!们.length) return 数;
-  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有 }, _count: { _all: true } }));
+  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">);
+  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } }));
   for (const g of 组) if (g.ownerId) 数[g.ownerId] = g._count._all;
   return 数;
 }
@@ -1026,7 +1031,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核
  */
-export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean }): Promise<结果> {
+export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean }): Promise<结果 | { ok: true; 待审批: true; 审批人: string[] }> {
   // 企业版可选「回收原因」（字典），事务外先核；记在 pool-release 那行的 reason
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
@@ -1035,8 +1040,10 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   let 客户也进了: string | null = null;
-  const r: 结果 = await 查完再写(async (tx) => {
+  let 挂起: { 审批人: string[]; 行id: string } | null = null;
+  const r: 结果 | { ok: true; 待审批: true; 审批人: string[] } = await 查完再写(async (tx) => {
     客户也进了 = null;
+    挂起 = null;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" };
@@ -1052,6 +1059,18 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     }
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
     if (等着) return { ok: false as const, error: 等着 };
+    // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
+    // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
+    if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {
+      const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 选项?.验证放行 ? { 验证放行: true } : null });
+      if (!额.ok) return { ok: false as const, error: 额.error };
+      if (额.已挂着.length) return { ok: false as const, error: 额度话.已在审批 };
+      if (额.挂起.length) {
+        const 行 = await tx.entReleaseCap.findFirst({ where: { userId: me.id, kind: "project", targetId: p.id, status: "待审批" }, select: { id: true } });
+        挂起 = { 审批人: 额.审批人?.收 ?? [], 行id: 行?.id ?? p.id };
+        return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [] };
+      }
+    }
     const 现在 = new Date();
     // 企业版进公海清空负责人（pool-owner.ts），原负责人记在这行 pool-release 的 from 上
     await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
@@ -1071,6 +1090,14 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (企业版()) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" = ${p.customerId}`);
     return { ok: true as const };
   });
+  // 挂了待审批：线索还在他名下，什么都没动；事务提交了再通知审批人
+  if (r.ok && "待审批" in r && 挂起) {
+    const 名 = (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
+    await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id);
+    return r;
+  }
+  // E-615：系统管理员不受限但留痕
+  if (r.ok && !(选项?.分配放行)) await 记管理员放回(me, org, "project", [String(projectId ?? "")]);
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
   // 客户跟着进了客户公海：关掉的挂靠申请事务提交了再通知申请人（P-挂靠-01 / 02）
@@ -1396,8 +1423,10 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
   const 节点 = [...new Set([...Object.keys(规则.超时回收.节点天数), ...Object.keys(规则.超时回收.外贸节点天数 ?? {})])];
   const 有默认 = !!字典of(企业版()).默认超时天数;
   if (!规则.超时回收.开 || (!节点.length && !有默认)) return [];
+  const 挂 = await 待审批的项目ids(prisma); // E-615：待审批放回的线索退出超时回收
   const 们 = await 补回收起点留痕(await prisma.project.findMany({
     where: {
+      ...(挂.length ? { id: { notIn: 挂 } } : {}),
       pooledAt: null, result: null, phase: { in: [...能进公海的阶段] }, ...(有默认 ? {} : { node: { in: 节点 } }), customer: { pool: { is: null } }, ...(ownerId ? { ownerId } : {}),
       ...验证中不收(),
     },
@@ -1407,6 +1436,10 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
   const 中 = 企业版() && 们.length ? await 交接中的客户([...new Set(们.map((p) => p.customerId))]) : new Set<string>();
   return 们.filter((p) => !中.has(p.customerId) && !!项目回收日(规则, p, 成员));
 }
+
+/** E-496：钟上（tick 那一轮里）超时回收 / 回收前一天提醒：同一人这一分钟别的钟上提醒一起合成 1 条；页面打开触发的那遍没有外层一轮 = 照旧逐条 */
+const 将回收种 = 简种("将回收提醒", "项目快到回收时间", "将回收", "/projects");
+const 回收种 = 简种("项目回收", "项目被收回", "回收", "/projects");
 
 /** 老板改时长前先看：按这份规则现在会有几个项目回到公海（不分谁的，全看） */
 export async function 超时预览(规则: 组织规则, 今: Date = new Date()): Promise<number> {
@@ -1503,7 +1536,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
       });
       if (!建了) continue;
       const 发给 = await 查收件人(p.ownerId);
-      await notify(发给.人们, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
+      await 记或发(发给.人们, 将回收种, p.name, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
       补提醒++;
       continue;
     }
@@ -1538,7 +1571,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
     if (收) 收了.push(p.id);
     if (收) {
       const 发给 = await 查收件人(p.ownerId);
-      await notify(发给.人们, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
+      await 记或发(发给.人们, 回收种, p.name, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
     }
   }
   if (客户也进了.size) await 进公海挂靠通知了([...客户也进了]);
@@ -1604,7 +1637,7 @@ async function 提醒明天收(规则: 组织规则, 今: Date, 成员: 成员�
     });
     if (!建了) continue;
     const 发给 = await 查收件人(p.ownerId);
-    await notify(发给.人们, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
+    await 记或发(发给.人们, 将回收种, p.name, { kind: "将回收", title, body: 发给.说明, link: `/projects/${p.id}`, key: `due-soon:${p.id}:${今天}` });
     发了++;
   }
   return 发了;

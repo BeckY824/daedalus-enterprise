@@ -20,8 +20,9 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时转出到期 } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时转出到期, 超时次数话 } from "@/lib/enterprise/reply-overdue";
 import { 截止钟点话 } from "@/lib/project/time-fields";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -122,7 +123,7 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     const 发 = 发出的();
     expect(发).toHaveLength(1);
     expect(发[0].收).toBe("ou_jia");
-    expect(发[0].标题).toBe("超时未跟进：超时 3 条");
+    expect(发[0].标题).toBe("超时未跟进：3 条");
     // 最早超时在前
     expect(发[0].正文).toMatch(/1\. 项目C[\s\S]*2\. 项目B[\s\S]*3\. 项目A/);
     expect(发[0].正文).not.toContain("等 3 条");
@@ -131,6 +132,44 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     // 那 3 行都记已推（合并）
     expect(站内.every((r) => r.feishuStatus === "已推" && r.feishuError?.includes("合并进 1 条汇总"))).toBe(true);
   });
+
+  it("钟上（外层已开一轮）：超时提醒不自己发，和同一人同一轮别类的钟上提醒合成 1 条；站内仍逐条", async () => {
+    await 建(甲, "2026-11-20 15:00", "项目A");
+    await 建(甲, "2026-11-20 14:30", "项目B");
+    const 别类 = { 种: "别类", 类名: "别类提醒", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `别${c.length}`, 正文: "x", 链接: null }) };
+    await 在一轮里(async (轮) => {
+      expect(await 扫("2026-11-20 16:00")).toMatchObject({ 提醒: 2 });
+      await 轮.记([甲.id], 别类, "别一", { kind: "指定回复", title: "别一", body: "", link: null, key: "别一" });
+      expect(发出的()).toHaveLength(0);
+    });
+    await 等通知推完();
+    expect(await 超时行(甲.id)).toHaveLength(2);
+    const 发 = 发出的();
+    expect(发).toHaveLength(1);
+    expect(发[0].收).toBe("ou_jia");
+    expect(发[0].标题).toBe("3 条通知");
+    expect(发[0].正文.split("\n").sort()).toEqual(["超时未跟进 2 条", "别类提醒 1 条"].sort());
+  });
+
+  it("钟上攒进一轮：4 小时链和 1 小时链混着，汇总正文的转走时刻按每条自己的截止算（不是统一用 1 小时链那个）", async () => {
+    // 1 小时链：老板分给甲、没填指定回复时间，20:30 分的；4 小时链：甲 16:00 自己建的；北京 21:45 扫（夜里，两条链的转走截止不同）
+    const c1 = await prisma.customer.create({ data: { name: "一时客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "联一", phone: "13900001111", isPrimary: true } } } });
+    const p1 = await prisma.project.create({ data: { name: "一时线索", customerId: c1.id, ownerId: 甲.id, creatorId: 老板.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-12-01 20:30") } });
+    await prisma.entLeadAssign.create({ data: { projectId: p1.id, toUserId: 甲.id, fromUserId: 老板.id, byUserId: 老板.id, month: "2026-11", counted: false, createdAt: 京("2026-12-01 20:30") } });
+    const c4 = await prisma.customer.create({ data: { name: "四时客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "联四", phone: "13900002222", isPrimary: true } } } });
+    await prisma.project.create({ data: { name: "四时线索", customerId: c4.id, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-12-01 16:00") } });
+    const 现 = 京("2026-12-01 21:45");
+    await 在一轮里(async () => { expect(await 超时转扫一遍(现)).toMatchObject({ 提醒: 2 }); });
+    await 等通知推完();
+    const 发 = 发出的();
+    expect(发).toHaveLength(1);
+    const 一 = 超时转出到期(现), 四 = 超时转出到期(现, true);
+    expect(一.getTime()).not.toBe(四.getTime());
+    // 夜里 21:45：4 小时链那条会转（次日 08:15），1 小时链那条顺延再提醒；汇总写会转那条自己的截止，不是 1 小时链统一的 09:30
+    // （两条都会转且截止不同时前缀「最早」，由 汇总转时 纯函数用例覆盖）
+    expect(发[0].正文).toContain(`${截止钟点话(四, 现)} 前还没记`);
+    expect(发[0].正文).not.toContain(截止钟点话(一, 现));
+  }, 60_000);
 
   it("两位负责人各 1 条：各发各的单条（照旧原文，带自己项目名）", async () => {
     await 建(甲, "2026-11-20 15:00", "项目甲");
@@ -153,8 +192,8 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     const 发 = 发出的();
     expect(发).toHaveLength(2);
     const 甲发 = 发.find((x) => x.收 === "ou_jia")!, 乙发 = 发.find((x) => x.收 === "ou_yi")!;
-    expect(甲发.标题).toBe("超时未跟进：超时 2 条");
-    expect(乙发.标题).toBe("超时未跟进：超时 3 条");
+    expect(甲发.标题).toBe("超时未跟进：2 条");
+    expect(乙发.标题).toBe("超时未跟进：3 条");
     expect(甲发.正文).not.toContain("乙");
     expect(乙发.正文).not.toContain("甲");
   });
@@ -166,7 +205,7 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     await 扫("2026-11-20 16:00");
     const 发 = 发出的();
     expect(发).toHaveLength(1);
-    expect(发[0].标题).toBe("超时未跟进：超时 7 条");
+    expect(发[0].标题).toBe("超时未跟进：7 条");
     for (const n of ["01", "02", "03", "04", "05"]) expect(发[0].正文).toContain(`项目${n}`);
     for (const n of ["06", "07"]) expect(发[0].正文).not.toContain(`项目${n}`);
     expect(发[0].正文).toContain("等 7 条");
@@ -184,7 +223,7 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     await 扫("2026-11-20 16:10"); // 老的还没到 30 分钟转出点
     const 发 = 发出的();
     expect(发).toHaveLength(2);
-    expect(发[1].标题).toBe("超时未跟进：超时 2 条");
+    expect(发[1].标题).toBe("超时未跟进：2 条");
     expect(发[1].正文).toMatch(/新1[\s\S]*新2/);
     expect(发[1].正文).not.toContain("老1");
     await 扫("2026-11-20 16:11"); // 同一轮再扫：都提醒过了
@@ -245,11 +284,11 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
 });
 
 describe("超时汇总文（纯函数）", () => {
-  const 条 = (name: string, since: string, 转: "转" | "再提醒" | "自留" = "转") => ({ name, since: 京(since), 转 });
+  const 条 = (name: string, since: string, 转: "转" | "再提醒" | "自留" | "满" = "转") => ({ name, since: 京(since), 转 });
   it("标题带「超时 N 条」；最早的在前；打码；名字过长截断；按种类写尾巴", () => {
     const 项 = [条("13800138000 的需求", "2026-11-20 15:00"), 条("甲".repeat(40), "2026-11-20 14:00", "自留"), 条("丙", "2026-11-20 14:30", "再提醒")];
     const r = 超时汇总文(项, "16:30");
-    expect(r.标题).toBe("超时未跟进：超时 3 条");
+    expect(r.标题).toBe("超时未跟进：3 条");
     expect(r.正文).toContain("需负责人本人记录有效沟通");
     expect(r.正文).not.toContain("13800138000");
     expect(r.正文).toContain(`${"甲".repeat(29)}…`);
@@ -257,6 +296,55 @@ describe("超时汇总文（纯函数）", () => {
     expect(r.正文).toContain("其中 1 条 16:30 前还没记有效沟通的，会自动收回");
     expect(r.正文).toContain("其中 1 条转出时间落在非工作时段");
     expect(r.正文).toContain("其中 1 条是你自己留着跟的，不会自动转走");
+  });
+  it("次数话：已转 N 次写第 N+1 次；转满后不写第 N 次；汇总里每个线索名后带（第 N 次）", () => {
+    expect(超时次数话(0)).toBe("（第 1 次超时提醒，已自动转 0 次，满 3 次不再自动转）");
+    expect(超时次数话(2)).toBe("（第 3 次超时提醒，已自动转 2 次，满 3 次不再自动转）");
+    expect(超时次数话(3)).toBe("（已自动转满 3 次，不会再自动转走）");
+    expect(超时次数话(3)).not.toContain("第");
+    const r = 超时汇总文([{ ...条("甲", "2026-11-20 14:00"), 次: 1 }, { ...条("乙", "2026-11-20 15:00"), 次: 3 }, { ...条("丙", "2026-11-20 16:00", "满"), 次: 4 }], "16:30");
+    expect(r.标题).toBe("超时未跟进：3 条");
+    expect(r.正文).toContain("1. 甲（第 1 次）");
+    expect(r.正文).toContain("2. 乙（第 3 次）");
+    expect(r.正文).toContain("3. 丙（已转满 3 次）");
+  });
+  it("合并条只在转 / 再提醒带（第 N 次），自留和转满不带；转满条不出现「自己留着跟」", () => {
+    const r = 超时汇总文([{ ...条("甲", "2026-11-20 14:00", "转"), 次: 2 }, { ...条("乙", "2026-11-20 15:00", "再提醒"), 次: 1 }, { ...条("丙", "2026-11-20 15:30", "自留"), 次: 1 }], "16:30");
+    expect(r.正文).toContain("1. 甲（第 2 次）");
+    expect(r.正文).toContain("2. 乙（第 1 次）");
+    expect(r.正文).toContain("3. 丙\n");
+    expect(r.正文).not.toContain("丙（第");
+    const 满 = 超时汇总文([{ ...条("丁", "2026-11-20 14:00", "满"), 次: 4 }], "");
+    expect(满.正文).toContain("丁（已转满 3 次）");
+    expect(满.正文).not.toContain("自己留着跟");
+  });
+
+  it("端到端：自动转 1 次后新负责人单条正文含「第 2 次超时提醒」，合并条含「（第 2 次）」", async () => {
+    await prisma.user.update({ where: { id: 丙.id }, data: { feishuOpenId: "ou_bing" } });
+    for (const n of ["A", "B", "C", "D"]) await 建(甲, "2026-11-20 15:00", `项目${n}`);
+    await 扫("2026-11-20 16:00");
+    await 扫("2026-11-20 16:30"); // 转给乙 / 丙
+    const 们 = await prisma.project.findMany({ where: { name: { startsWith: "项目" } }, select: { ownerId: true } });
+    const 数 = new Map<string, number>();
+    for (const x of 们) 数.set(x.ownerId!, (数.get(x.ownerId!) ?? 0) + 1);
+    const [新主, 条数] = [...数.entries()].sort((a, b) => b[1] - a[1])[0];
+    expect(条数).toBeGreaterThanOrEqual(2);
+    const 开 = fetchMock.mock.calls.length;
+    await 扫("2026-11-20 17:30"); // 新负责人接手满 1 小时 → 第 2 次提醒
+    const 站内 = (await 超时行(新主)).filter((r) => r.body.includes("第 2 次超时提醒"));
+    expect(站内).toHaveLength(条数);
+    const 发 = 发出的().slice(0).filter((x) => x.标题 === `超时未跟进：${条数} 条`);
+    expect(发.length).toBeGreaterThanOrEqual(1);
+    expect(发.at(-1)!.正文).toContain("（第 2 次）");
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(开);
+  });
+
+  it("转满的条写「已自动转满 3 次，不会再自动转走」，不算自留；汇总转时不计入", () => {
+    const r = 超时汇总文([条("甲", "2026-11-20 14:00", "满"), 条("乙", "2026-11-20 15:00", "满"), 条("丙", "2026-11-20 15:30", "自留")], "");
+    expect(r.正文).toContain("其中 2 条已自动转满 3 次，不会再自动转走");
+    expect(r.正文).toContain("其中 1 条是你自己留着跟的，不会自动转走");
+    expect(r.正文).not.toContain("其中 3 条是你自己留着跟的");
+    expect(汇总转时([{ 转: "满", 截止: 京("2026-11-20 16:00") }], 京("2026-11-20 15:00"))).toBe("");
   });
 });
 
