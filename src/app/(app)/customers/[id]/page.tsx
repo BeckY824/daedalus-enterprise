@@ -318,7 +318,6 @@ export default async function CustomerDetailPage({
     ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
-  const 组织 = await 权限组织();
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   return (
     <CustomerDetail
