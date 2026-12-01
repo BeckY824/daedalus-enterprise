@@ -69,6 +69,7 @@ import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
 import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, type 项目成交钱 } from "@/lib/project/profile-rules";
+import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
@@ -77,7 +78,7 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法 } from "./money-cell";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
@@ -261,6 +262,8 @@ export type 项目详情 = {
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
+  /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
+  金额待核?: { 待核: boolean; 能切: boolean };
   /** kind 不是 node 的行是换负责人（转让 / 放回公海 / 从公海领取），transfer 记从谁到谁；category 是进异常时选的类别 */
   logs: {
     id: string; at: string; who: string; from: 位置 | null; to: 位置; reason: string | null; category: string | null;
@@ -1084,6 +1087,12 @@ export default function ProjectDetail({
       },
     });
   };
+  /** 标 / 取消「金额待核」（E-658 二）：可撤销、有操作日志，不再弹确认框；权限服务端判 */
+  const 切待核 = async (待核: boolean) => {
+    const r = await 切项目金额待核(p.id, 待核);
+    if (r.ok) { if (r.变了) 就地.success(待核 ? "已标为金额待核" : "已取消金额待核"); else 就地.info(待核 ? "已经是待核了" : "已经不是待核了"); router.refresh(); }
+    else 就地.error(r.error);
+  };
   /** 「终止进程」（M-节点-04）：按所在阶段落到 线索流失 / 丢单 / 异常状态；先确认，再到写原因 / 选类别的框 */
   const 终止到 = p.企业版 && !p.result ? 终止结局(当前, 字典) : null;
   const 开终止 = () => {
@@ -1478,6 +1487,19 @@ export default function ProjectDetail({
           编辑器={钱编辑器("金额")}
         />
       </div>
+      {p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+        <div {...资料行()} data-testid="proj-amount-pending">
+          <span {...键}>金额核实</span>
+          {p.金额待核.待核
+            ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
+            : <span className="proj-one">—</span>}
+          {p.金额待核.能切 && (
+            <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
+              {p.金额待核.待核 ? "取消待核" : "标为待核"}
+            </Button>
+          )}
+        </div>
+      )}
       {p.企业版 && p.成交钱 && (
         <>
           <div {...资料行()}>

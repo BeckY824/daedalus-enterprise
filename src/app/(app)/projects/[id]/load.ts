@@ -68,6 +68,7 @@ import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 已开票格of, 已开票不能合并 } from "@/lib/project/invoiced";
+import { 能切金额待核 } from "@/lib/project/amount-pending";
 
 /**
  * 重复咨询「其他在推项目」那一格：看得到的那几个补上直达地址（补项目去，同 repeat-unbuilt.ts 待补建一栏），
@@ -524,6 +525,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
     // 已开票（12-15 第三批）：企业版才有；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
     ...(企业 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
+    // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
+    ...(企业 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({
       id: l.id, at: l.at.toISOString(), who: 叫(l.userId)!,
       from: l.fromNode ? { phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult } : null,

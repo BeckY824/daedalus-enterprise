@@ -489,6 +489,7 @@ const 派生: Record<string, Record<string, string>> = {
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
     invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",

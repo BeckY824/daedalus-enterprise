@@ -1007,6 +1007,9 @@ model Project {
   invoicedAt           DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
+  /// 金额待核（企业版 12-02，迁移 202，客户 E-658 二）：这单的金额还没核实，照旧计入看板 / 数据页 / 渠道统计合计，但列头注「含待核 N 单」、卡片带「待核」角标，不许当成已核数出现在对外材料里。
+  /// 只有系统管理员（总管理）在项目详情金额旁切换（lib/project/amount-pending.ts），每次切换写一条操作日志（改前改后）；其他角色只看到角标。默认 false
+  amountPending        Boolean                   @default(false)
   remark               String?
   /// 成交需求、合同金额、定金金额（企业版，迁移 097）：客户原表的「意向产品」「合同金额」「定金金额 + 定金币种」三列照原样进来，界面上可编辑。
   /// 都可空；两个金额各带一个币种（取值同 currency，lib/currency.ts 是币种），金额空时币种也存空。

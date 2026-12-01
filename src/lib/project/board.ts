@@ -72,6 +72,8 @@ export type 项目行 = {
   /** 合同金额 / 合同币种（订单阶段列头合计以它为准，order-amount.ts；老调用方不给 = 当空） */
   contractAmount?: number | null;
   contractCurrency?: string | null;
+  /** 金额待核（Project.amountPending，E-658 二）：卡片、列表金额旁一枚「待核」角标；不待核不给 */
+  amountPending?: true;
   updatedAt: string;
   /** 创建（入库）时间 ISO（11-11 列表可选列「创建时间」、按它排）；老调用方不给 */
   createdAt?: string;
@@ -85,7 +87,7 @@ export const 未填标签 = "未填标签";
 export type 看板卡片 = Omit<项目行, 看板卡片裁掉>;
 
 /** 列：分列用的 key；名：列头写的；色：按哪一档上色（团队版五列各自，企业版进程列跟所在阶段、出口列跟成功交付 / 没成）；阶段：进程列所在阶段（出口列没有） */
-export type 看板一列 = { 列: string; 名: string; 色: 列名; 阶段?: 阶段; 空态: string; 数: number; 合计: 币种合计[]; 行: 看板卡片[] };
+export type 看板一列 = { 列: string; 名: string; 色: 列名; 阶段?: 阶段; 空态: string; 数: number; 合计: 币种合计[]; 待核数: number; 行: 看板卡片[] };
 
 const 五列空态: Record<列名, string> = {
   线索: "还没有在培育的线索",
@@ -95,7 +97,7 @@ const 五列空态: Record<列名, string> = {
   没成: "没有流失或丢掉的项目",
 };
 
-type 列定义 = Omit<看板一列, "数" | "合计" | "行">;
+type 列定义 = Omit<看板一列, "数" | "合计" | "待核数" | "行">;
 
 /**
  * 企业版（11-03 反馈 6：「项目看板的显示不要用现在的阶段，而是所有进程，例如潜客培育等」）：
@@ -150,7 +152,7 @@ export function 卡片小字(r: 看板卡片, 字典?: 阶段字典, 细分?: �
  * 看板列头按全部筛选结果算用的一组（11-11 项目列表服务端分页）：库里按 阶段 / 进程 / 结局 / 币种 分组数出来的个数和金额和。
  * 卡片只摆这一页的，列头的数和金额是全部的（lib/project/list.ts 读项目列表 的 看板合计）
  */
-export type 看板合计组 = { phase: string; node: string; result: string | null; currency: string; amount: number; 数: number; 细分?: 拆出的流失 };
+export type 看板合计组 = { phase: string; node: string; result: string | null; currency: string; amount: number; 数: number; 待核?: number; 细分?: 拆出的流失 };
 
 /**
  * 看板「线索流失」拆出的两列（P-界面-66）：列键带前缀，免得和进程名、结局撞上；名就叫「项目合并」「重复线索」。
@@ -193,8 +195,8 @@ export function 看板分列(行: 项目行[], 字典?: 阶段字典, 只看阶�
   return 列们.map((定) => {
     // 每列各自取数（客户页看板，11-12）：服务端已按当前排序给了这一列的前几个，照给的序摆，不再按最近改过重排
     const 这列 = 每列 ? (每列[定.列] ?? []) : 行.filter((r) => 落(r) === 定.列).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    if (!全部) return { ...定, 数: 这列.length, 合计: 按币种合计(这列, (r) => 订单展示金额(r).数, (r) => 订单展示金额(r).币种), 行: 这列 };
+    if (!全部) return { ...定, 数: 这列.length, 合计: 按币种合计(这列, (r) => 订单展示金额(r).数, (r) => 订单展示金额(r).币种), 待核数: 这列.filter((r) => r.amountPending).length, 行: 这列 };
     const 组 = 全部.filter((g) => 落(g) === 定.列);
-    return { ...定, 数: 组.reduce((n, g) => n + g.数, 0), 合计: 按币种合计(组, (g) => g.amount, (g) => g.currency), 行: 这列 };
+    return { ...定, 数: 组.reduce((n, g) => n + g.数, 0), 合计: 按币种合计(组, (g) => g.amount, (g) => g.currency), 待核数: 组.reduce((n, g) => n + (g.待核 ?? 0), 0), 行: 这列 };
   });
 }

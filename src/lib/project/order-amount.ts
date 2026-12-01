@@ -69,3 +69,25 @@ export async function 按展示金额分组<K extends string>(
   for (const r of 二) 并(r, ((r.contractCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { contractAmount: number | null }).contractAmount) ?? 0);
   return [...出.values()];
 }
+
+/**
+ * 按展示金额分组，同时数每组里「金额待核」的单数（Project.amountPending，E-658 二：待核单照旧计入合计，只是要看得出来）。
+ * 同样两句 groupBy（by 里多带 amountPending，再合回 by 的键），不多查询。每组多一个 待核（个数）
+ */
+export async function 按展示金额分组含待核<K extends string>(
+  db: { project: unknown },
+  where: Prisma.ProjectWhereInput,
+  by: readonly K[],
+): Promise<(分组行<K> & { 待核: number })[]> {
+  const 细 = await 按展示金额分组(db, where, [...by, "amountPending"] as const);
+  const 出 = new Map<string, 分组行<K> & { 待核: number }>();
+  for (const g of 细 as unknown as (分组行<K> & { amountPending: boolean })[]) {
+    const key = JSON.stringify(by.map((k) => (g as Record<string, unknown>)[k]));
+    const 有 = 出.get(key);
+    const 待 = g.amountPending ? g._count._all : 0;
+    if (有) { 有._count._all += g._count._all; 有._sum.amount += g._sum.amount; 有.待核 += 待; continue; }
+    const { amountPending: _略, ...余 } = g;
+    出.set(key, { ...余, _count: { _all: g._count._all }, _sum: { amount: g._sum.amount }, 待核: 待 } as unknown as 分组行<K> & { 待核: number });
+  }
+  return [...出.values()];
+}
