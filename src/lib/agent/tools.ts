@@ -44,7 +44,7 @@ import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
-import { 公海脱敏, 在公海的客户们 } from "../enterprise/phone-mask";
+import { 公海脱敏, 公海文字打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字 } from "../pool-phone-mask";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
@@ -449,11 +449,13 @@ export const TOOLS: Tool[] = [
       // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
       const 号C = 公海脱敏(号, !!c.pool);
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
+      // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打（审查必改 1）；客户名、项目名不动
+      const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
       c.plans = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const offset = ctx.recordOffset;
-      const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: (f.source?.text ?? f.content).slice(0, 160) }));
+      const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: 文C(f.source?.text ?? f.content).slice(0, 160) }));
       // 编号接着上次的走
-      const timeline = formatTimeline(c.followUps, { numbered: true }).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
+      const timeline = 文C(formatTimeline(c.followUps, { numbered: true })).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
       const sources = c.followUps.filter((f) => f.source?.text).length;
       const b = ctx.b;
       /*
@@ -482,7 +484,7 @@ export const TOOLS: Tool[] = [
         阶段: p.phase,
         节点: 显示节点名(p.node, 后售们.has(p.id), 字典of(企业版())),
         结局: p.result ?? "进行中",
-        下一步: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
+        下一步: p.nextStepText ? 文C(p.nextStepText) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
         负责人: p.pooledAt ? "在公海" : (项目负责人.get(p.ownerId) ?? "已不在的成员"),
         // 历史分析回填的照列、标来源，不计入个数（system-created.ts，25E）
         ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
@@ -505,10 +507,10 @@ export const TOOLS: Tool[] = [
             ? // 外贸模版（2026-10-05）：不说推荐来源、预计签约（界面上没有）；签约就叫订单（订单号那张表 2026-10-29 删了）
               `订单 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
             : `推荐来源 ${c.referrerCustomer?.name ?? c.channel?.name ?? "无"}；预计签约 ${c.expectedSignOn ?? (c.expectedSignAt ? dayjs(c.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
-        }；备注：${c.remark || "无"}`,
+        }；备注：${文C(c.remark || "") || "无"}`,
         contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${字C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
-        openTasks: c.tasks.map((t) => `${t.title}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
-        nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${c.plans[0].subject}` : null,
+        openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
+        nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
         timeline: timeline || "（从未跟进过）",
         ...(只用项目 ? { 项目, ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
@@ -1244,11 +1246,12 @@ export const TOOLS: Tool[] = [
       const 内部日历列 = Object.values(日历列);
       // 挂在项目下的表顺带给项目名，项目表顺带给客户名（看不到的客户不给名字，同项目详情页 露客户）
       const 挂项目 = 关联们[`${规格.表}.项目` as keyof typeof 关联们]?.列 === "project";
+      const 客户子表们 = new Set(["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约"]);
       const 带 = {
         ...(挂项目 ? { project: { select: { name: true } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
         // 联系人要认所属客户在不在公海（下面电话、微信、邮箱按公海打码）；输出时 customerId 这一列本来就滤掉
-        ...(规格.表 === "联系人" ? { customerId: true } : {}),
+        ...(客户子表们.has(规格.表) ? { customerId: true } : {}),
       };
       const 主键 = 表定义.主键 ?? "id";
       const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
@@ -1275,17 +1278,22 @@ export const TOOLS: Tool[] = [
           })()
         : () => true;
       // 公海里的客户（E-628 三）：客户表、联系人表里的电话、微信、邮箱在服务端打公海码，领回才看全；用全号筛仍搜得到，只是显示打码
-      const 在公海们 = 规格.表 === "客户" || 规格.表 === "联系人"
+      const 在公海们 = 规格.表 === "客户" || 客户子表们.has(规格.表)
         ? await 在公海的客户们(rows.map((r) => String(规格.表 === "客户" ? r[主键] : r.customerId)))
         : new Set<string>();
       const 行在公海 = (r: Record<string, unknown>) => 在公海们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
+      // 公海客户名下的文本列（备注、沟通标题与内容、任务标题、计划主题…）里写的号码也打公海码（审查必改 1）；名字、职务这类不动
+      const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
+      const 名字列 = new Set(["name", "shortName", "position"]);
+      const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
+        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && 行在公海(r) ? 公海文字打码(x, true) : x;
       const 结果 = rows.map((r) =>
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId").map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
             k === "project" ? (v as { name: string } | null)?.name ?? null
               : k === "customer" ? (露(r) ? (v ? 客户显名(v as Parameters<typeof 客户显名>[0]) : null) : "（客户对你不可见）")
-              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(号, 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v)),
+              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(号, 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
         ),
       );

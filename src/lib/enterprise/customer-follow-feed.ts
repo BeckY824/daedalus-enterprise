@@ -28,6 +28,7 @@ import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们 } from ".
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
 import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/project/pool-owner";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 import type { 附件 } from "@/lib/attachment-rules";
@@ -278,11 +279,13 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   // 市场视角 / 部门市场：最近那一句挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给这一句（P-看-20；时间在 lastFollowAt 里照旧）。不是这两种人不读项目
   const 被遮的 = await 被遮的沟通们(me, [...最近.values()].map((f) => f.id));
   const 结果: Record<string, string> = {};
+  // 公海里的客户：这一句里写的号码打公海码（E-628 三 审查必改 1），先打码再截
+  const 公海们 = 最近.size ? await 在公海的客户们([...最近.keys()]) : new Set<string>();
   for (const [cid, f] of 最近) {
     if (被遮的.has(f.id)) continue;
     const pid = 按项目滤 ? f.projectNode?.projectId : undefined;
     if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
-    const 句 = (f.content || f.title).replace(/\s+/g, " ").trim().slice(0, 一句字数);
+    const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid)).replace(/\s+/g, " ").trim().slice(0, 一句字数);
     if (句) 结果[cid] = 句;
   }
   return 结果;
@@ -384,6 +387,8 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   ]);
   const rows = 各句.length === 1 ? 各句[0] : 各句.flat().sort(按时间线顺序).slice(0, 汇总每页 + 1);
   const 页 = rows.slice(0, 汇总每页);
+  // 公海里的客户名下的记录：内容里写的号码打公海码（E-628 三 审查必改 1）；按记在哪位客户名下认，关联项目带进来的别家记录也按它自己的
+  const 公海们 = 页.length ? await 在公海的客户们([...new Set(页.map((f) => f.customerId))]) : new Set<string>();
   // 被遮的那几条（P-看-20）只数个数和最近一次时间：整位客户一份，第一页给（翻页、重读一条不带）；查询条件里已经把它们挡在 rows 外
   const 摘要 = 被遮 && !before && !只这条
     ? await 看全部(() => prisma.followUp.aggregate({
@@ -419,7 +424,7 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   return {
     rows: 页.map((f) => {
       const pid = 项目of(f);
-      const 行 = serializeFollowHistory(f);
+      const 行 = serializeFollowHistory(f, 公海们.has(f.customerId));
       const 附 = 带附件(f) ? 附件表.get(f.id) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);

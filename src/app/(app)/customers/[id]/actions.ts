@@ -13,7 +13,7 @@ import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 领取 } from "../pool-actions";
-import { 认回打码号, 号键 } from "@/lib/phone";
+import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
@@ -968,11 +968,16 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       子表里还没有行的老联系人，号码几行是拿老三格拼的，电话也从联系人表认回
     */
     const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
+    let 打码对不上 = false;
     const 交的号们 = 企业版() && input.企业 && Array.isArray(input.企业.号码们)
-      ? input.企业.号码们.map((r) => (r && typeof r.value === "string" && r.value.includes("*")
-          ? { ...r, value: 原号们.find((o) => o.kind === r.kind && 认回打码号(r.value, o.value) === o.value)?.value ?? r.value }
-          : r))
+      ? input.企业.号码们.map((r) => {
+          if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
+          const 认 = 认回其一(r.value, r.kind, 原号们);
+          if ("不认" in 认) { 打码对不上 = true; return r; }
+          return { ...r, value: 认.号 };
+        })
       : null;
+    if (打码对不上) return { ok: false, error: 打码号对不上话 };
     // 只验新加的、改过的行（11-17）：原来就有、一字没动的老号（导入进来的、改规矩之前存的）照原样留着，不挡改别的格
     const 号 = 交的号们 ? await 验联系人号码们(交的号们, 原?.contactMethods.map((x) => x.kind) ?? [], 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])) : []) : null;
     if (号 && !号.ok) return 号;

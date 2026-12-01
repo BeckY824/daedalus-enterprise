@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码片段, 号码藏着 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -98,7 +98,7 @@ export default async function ContactsPage({
         isPrimary: c.isPrimary,
         fromCustomerId: null as string | null,
         wasPrimary: null as boolean | null,
-        remark: c.remark,
+        remark: 公海文字打码(c.remark, 公海们.has(c.customer.id)),
         updatedAt: c.updatedAt.toISOString(),
         未归属: false,
         原来: null as string | null,

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 号码脱敏器, 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 客户筛选条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
@@ -108,8 +108,8 @@ export async function 导出客户(条件: 客户条件): Promise<
       occurredAt: f.occurredAt.toISOString(),
       type: f.type,
       method: f.method,
-      title: f.title,
-      content: f.content,
+      title: 公海文字打码(f.title, !!人.get(f.customerId)?.pool),
+      content: 公海文字打码(f.content, !!人.get(f.customerId)?.pool),
       status: f.status,
       ownerName: f.owner.name,
       customerNo: 人.get(f.customerId)?.customerNo ?? null,
@@ -253,7 +253,7 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
   const 联系人 = await 主联系人们(取到.map((f) => f.customerId));
   const rows = 取到.map((f) => ({ ...f, customer: { ...f.customer, contacts: 联系人.get(f.customerId) ?? [] } }));
   await 让一让();
-  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 全称或显名(f.customer), phone: 公海脱敏(号, !!f.customer.pool)(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: f.title, content: f.content, status: f.status, ownerName: f.owner.name }));
+  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 全称或显名(f.customer), phone: 公海脱敏(号, !!f.customer.pool)(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 公海文字打码(f.title, !!f.customer.pool), content: 公海文字打码(f.content, !!f.customer.pool), status: f.status, ownerName: f.owner.name }));
   return { 类别: "跟进" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 跟进每批 ? rows.at(-1)!.id : null };
 }
 

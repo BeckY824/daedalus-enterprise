@@ -13,6 +13,7 @@ import { 字段权限of } from "./field-perm";
 import { maskPhone } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
+import { 逐个号码 } from "./notice-mask";
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
   const 藏 = (await 字段权限of(userId))("电话") === "藏";
@@ -57,4 +58,13 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
     for (const r of 行) 出.add(r.customerId);
   }
   return 出;
+}
+
+/**
+ * 公海客户的自由文本（备注、沟通内容、历史变更理由、导出备注列、AI 读到的备注）里写的号码也打公海码（E-628 三 审查必改 1）。
+ * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里。
+ */
+export function 公海文字打码<T extends string | null | undefined>(s: T, 在公海: boolean): T {
+  if (!在公海 || !s || !/\d|[０-９]/.test(s)) return s;
+  return 逐个号码(s, (m) => 公海打码号(m)) as T;
 }

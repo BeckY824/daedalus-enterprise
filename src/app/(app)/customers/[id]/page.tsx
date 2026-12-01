@@ -29,7 +29,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -271,7 +271,7 @@ export default async function CustomerDetailPage({
     email: 字(c.email),
     wechat: 字(c.wechat),
     isPrimary: c.isPrimary,
-    remark: c.remark,
+    remark: 公海文字打码(c.remark, 在公海 || 主在公海),
     updatedAt: c.updatedAt.toISOString(),
     ...(企
       ? {
@@ -419,7 +419,7 @@ export default async function CustomerDetailPage({
         touchpoint: customer.touchpoint,
         expectedSignAt: scheduleValue(customer.expectedSignAt, customer.expectedSignOn),
         lastFollowAt: customer.lastFollowAt?.toISOString() ?? null,
-        remark: customer.remark,
+        remark: 公海文字打码(customer.remark, 在公海),
         referrerCustomerId: customer.referrerCustomerId,
         channelId: customer.channelId,
     channelName: customer.channel?.name ?? null,
@@ -451,7 +451,7 @@ export default async function CustomerDetailPage({
         amount: 签约金额(c),
         currency: 签约币种(c),
         signedAt: c.signedAt.toISOString(),
-        remark: c.remark,
+        remark: 公海文字打码(c.remark, 在公海),
       }))}
       tasks={customer.tasks.map((t) => ({
         id: t.id,
@@ -473,7 +473,7 @@ export default async function CustomerDetailPage({
             }
           : null
       }
-      followUps={汇总 ? 汇总.rows : customer.followUps.slice(0, 50).map(serializeFollowHistory)}
+      followUps={汇总 ? 汇总.rows : customer.followUps.slice(0, 50).map((f) => serializeFollowHistory(f, 在公海))}
       followUpsHasMore={汇总 ? 汇总.hasMore : customer.followUps.length > 50}
       被遮沟通={汇总?.被遮 ?? null}
       跟进去处={跟进去处}

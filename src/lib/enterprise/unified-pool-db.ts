@@ -342,7 +342,7 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
   const 客户ids = 页.filter((r) => r.种 === "客户").map((r) => r.customerId);
   // 客户池并出来的那行：按里面每个项目补
   const 页里的项目 = 页.flatMap((r) => (r.种 === "项目" ? r.子 ?? [r] : [])).flatMap((r) => (r.projectId ? [骨.公海项目.get(r.projectId)!] : []));
-  const [名下们, 我放走的, 可见] = await Promise.all([
+  const [名下们, 我放走的, 可见, 有电话们] = await Promise.all([
     骨.有客户的项目 || !客户ids.length
       ? null
       // 一页的客户按 id 点名；一页大过 一批id数（只有测试、导出这类一次要全部的）照旧按公海全部框，不拼过长的名单
@@ -350,10 +350,11 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
     // 客户进公海清负责人后（M-公海-03）原负责人在历史记录里；管理员不回避、看得到这一行，按钮照样要灰
     骨.拦 && 客户ids.length ? 看全部(() => 公海客户原负责人是(prisma, [me.id], 客户ids)) : new Map<string, string>(),
     骨.有客户可见 || !页里的项目.length ? null : 看得到的客户(页里的项目.map((p) => p.customerId)),
+    // 公海列表「有无电话」（不出号码，只回 id），和上面三句同时取
+    客户有电话们(客户ids),
   ]);
   // 后售培育：这一页客户名下的项目一次判完
   const 后售们 = 名下们 ? await 后售项目们([...名下们.values()].flat()) : new Set<string>();
-  const 有电话们 = await 客户有电话们(客户ids);
   const 补项目 = (r: 公海行): 公海行 => {
     const p = 可见 && r.projectId ? 骨.公海项目.get(r.projectId) : undefined;
     return p ? { ...r, ...项目客户格(露客户(me, p, 可见!), p) } : r;
