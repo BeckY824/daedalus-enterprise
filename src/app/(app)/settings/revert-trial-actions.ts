@@ -12,21 +12,39 @@ import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { getBusiness } from "@/lib/business";
-import { 超时预览 } from "@/lib/project/db";
+import { 超时预览, 公海超时收回 } from "@/lib/project/db";
 import { 三态改天数预览, 三态开启预览 } from "@/lib/enterprise/tri-state-db";
-import { 合上改动 } from "@/lib/project/org-rules";
-import { 读组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
+import { 合上改动, type 组织规则 } from "@/lib/project/org-rules";
+import { 读组织规则, 条件存组织规则 } from "@/lib/project/org-rules-store";
+import { 查完再写 } from "@/lib/check-then-write";
+import type { 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 回退摘要头, 读上一版, 超时有变, 三态有变, 三态开关有变 } from "@/lib/project/org-rules-revert";
 import { 试算必填, type 试算结果 } from "@/lib/project/required-trial";
 
 const 只有系统管理员话 = "只有系统管理员能改回上一版";
 
-/** 预览 / 回退共用的门：企业版、项目模式开着、能改必填字段（同试算口径，勾了「不管设置」的拒） */
-async function 挡回退(me: Awaited<ReturnType<typeof requireUser>>): Promise<string | null> {
+/** 回退涉及的几块各过哪道「谁能改」（同保存时 projects/actions.ts 挡组织规则 的对应：公海 = 持有上限，超时回收 / 三态 = 节点时限，节点推进 = 必填字段，阶段 = 阶段规则） */
+const 块们: [keyof Pick<组织规则, "公海" | "超时回收" | "节点推进" | "阶段" | "三态">, 设置项名][] = [["公海", "持有上限"], ["超时回收", "节点时限"], ["节点推进", "必填字段"], ["阶段", "阶段规则"], ["三态", "节点时限"]];
+
+type 我 = Awaited<ReturnType<typeof requireUser>>;
+
+/** 预览 / 回退共用的第一道门：企业版、项目模式开着、至少有一块能改（读上一版之前先拦，不给没权限的人看留痕） */
+async function 挡回退(me: 我): Promise<string | null> {
   if (!企业版()) return "组织规则是企业版的功能";
   if ((await getBusiness()).projectMode !== true) return "项目模式没开：请管理员在「设置 → 业务配置」里打开";
-  return (await 挡改设置(me, "必填字段")) ? 只有系统管理员话 : null;
+  for (const [, 项] of 块们) if (!(await 挡改设置(me, 项))) return null;
+  return 只有系统管理员话;
+}
+
+/** 第二道门：读到上一版以后，按现在和上一版真不一样的那几块逐块过 挡改设置；一块都没变就按必填字段那道 */
+async function 挡回退涉及的块(me: 我, 现在: 组织规则, 上一版: 组织规则): Promise<string | null> {
+  const 涉及 = 块们.filter(([k]) => JSON.stringify(现在[k]) !== JSON.stringify(上一版[k]));
+  for (const [, 项] of 涉及.length ? 涉及 : [块们[2]]) {
+    const 挡 = await 挡改设置(me, 项);
+    if (挡) return 挡.replace(/能改$/, "能改回上一版");
+  }
+  return null;
 }
 
 export async function 试算必填Action(必填: Record<string, string[] | null>): Promise<{ ok: true; 结果: 试算结果 } | { ok: false; error: string }> {
@@ -55,10 +73,15 @@ export async function 预览回退Action(): Promise<回退预览> {
     if (挡) return { ok: false, error: 挡 };
     const r = await 读上一版();
     if (!r.ok) return { ok: false, error: r.原因 };
+    const 块挡 = await 挡回退涉及的块(me, r.现在, r.上一版);
+    if (块挡) return { ok: false, error: 块挡 };
     // 必填清单有变才试算（没变就不扫项目）
     // 上一版节点推进是关的：回退后谁都不拦，不试算
     const 节点推进关 = r.上一版.节点推进.开 === false;
-    const 试算 = !节点推进关 && JSON.stringify(r.现在.节点推进.必填) !== JSON.stringify(r.上一版.节点推进.必填) ? await 试算必填(r.现在, r.上一版) : null;
+    // 节点推进从关变开：现在没拦过任何项目，清单没变也要按上一版整份清单对全部节点试算（旧 = 空清单）
+    const 关到开 = r.现在.节点推进.开 === false && r.上一版.节点推进.开 === true;
+    const 试算基: 组织规则 = 关到开 ? { ...r.现在, 节点推进: { ...r.现在.节点推进, 必填: {} } } : r.现在;
+    const 试算 = !节点推进关 && (关到开 || JSON.stringify(r.现在.节点推进.必填) !== JSON.stringify(r.上一版.节点推进.必填)) ? await 试算必填(试算基, r.上一版) : null;
     // 三态开关两版不同：单独一句；两边都开、天数不同才走「约 X 位进客户公海」
     const 开关变 = 三态开关有变(r.现在, r.上一版);
     const 三态开关 = 开关变 ? (r.上一版.三态.开 ? { 到: "开" as const, 进公海: (await 三态开启预览(r.上一版.三态)).进公海 } : { 到: "关" as const, 进公海: null }) : null;
@@ -74,27 +97,35 @@ export async function 预览回退Action(): Promise<回退预览> {
   }
 }
 
-export async function 回退上一版Action(行id?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function 回退上一版Action(行id?: string): Promise<{ ok: true; 收回?: number } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
     const 挡 = await 挡回退(me);
     if (挡) return { ok: false, error: 挡 };
     const 核 = await 读上一版();
     if (!核.ok) return { ok: false, error: 核.原因 };
+    const 块挡 = await 挡回退涉及的块(me, 核.现在, 核.上一版);
+    if (块挡) return { ok: false, error: 块挡 };
     // 预览和执行绑同一行：预览之后又有人保存过，最近一行就不是用户看到的那次，不撤
     if (行id !== 核.行id) return { ok: false, error: "设置刚被改过，请重新点一次" };
-    // 读上一版、核对、写入之间别人保存了：现值不再是核对时的值就不写，免得静默抹掉他的改动
+    // 读上一版、核对、写入之间别人保存了：比较和写入在同一个事务里，现值不再是核对时的值（或最近一行留痕换了）就不写，免得静默抹掉他的改动
     const r = 核;
-    if (JSON.stringify(await 读组织规则()) !== JSON.stringify(r.现在)) return { ok: false, error: "刚刚有人改过设置，没改回去；请刷新后再看" };
-    await 存组织规则(r.上一版);
+    const 写了 = await 查完再写((tx) => 条件存组织规则(tx, r.现在, r.上一版, r.行id));
+    if (!写了) return { ok: false, error: "刚刚有人改过设置，没改回去；请刷新后再看" };
     const 新 = await 读组织规则();
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: "orgRules",
       summary: `${回退摘要头}：${组织规则改动摘要(r.现在, 新).replace(/^组织规则：/, "")}`,
       detail: 新,
     });
+    // 超时回收有变：同正常保存，当场按上一版扫一遍（预览里说的「会收回几个」就是这一遍）；扫失败不让回退算失败，下次扫库照收
+    let 收回 = 0;
+    if (超时有变(r.现在, r.上一版)) {
+      try { 收回 = await 公海超时收回(me); } catch (e) { console.error("[改回上一版] 超时回收没扫成，等下次扫库", e); }
+    }
     revalidatePath("/settings");
-    return { ok: true };
+    if (收回) revalidatePath("/projects");
+    return 收回 ? { ok: true, 收回 } : { ok: true };
   } catch {
     return { ok: false, error: "没改回去，请稍后再试" };
   }

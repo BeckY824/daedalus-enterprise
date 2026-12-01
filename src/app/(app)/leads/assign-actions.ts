@@ -216,7 +216,7 @@ async function 分给(
     if (input.复核 && !(await input.复核(tx))) return 换人;
     if (查额) {
       const 已分 = await 本月已分(input.toUserId, 月, tx);
-      const 配额 = await 配额of(input.toUserId, tx);
+      const 配额 = await 配额of(input.toUserId, tx, 月);
       if (满了(已分, 配额)) return { ok: false, 满: true, error: `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` };
     }
     // 写的时候 where 带上刚读到的负责人：中间被别人改了就一行都不动
@@ -328,7 +328,7 @@ async function 分项目给(
     const 这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位id;
     if (查额 && (!p.pooledAt || 恢复算数) && !补位id) {
       const 已分 = await 本月已分(input.toUserId, 月, tx);
-      const 配额 = await 配额of(input.toUserId, tx);
+      const 配额 = await 配额of(input.toUserId, tx, 月);
       if (满了(已分, 配额)) return { ok: false, 满: true, error: `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` };
     }
     // 唯一例外（规划第五节问题 1）：客户负责人有市场角色且没有销售角色（兼任按销售算）、接手人是销售角色 = 市场第一次分给销售，算转客户。

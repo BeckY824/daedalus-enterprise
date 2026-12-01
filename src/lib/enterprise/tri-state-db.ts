@@ -598,7 +598,8 @@ export async function 三态改天数预览(新三态: 组织规则["三态"], �
 
 /** 三态从关改成开（回退到上一版开着）：按上一版三态规则、现在的数据，约有多少位客户一开就到期进客户公海 */
 export async function 三态开启预览(三态: 组织规则["三态"], 现在: Date = new Date()): Promise<{ 进公海: number }> {
-  const 规则 = await 生效组织规则();
+  // 收三态客户 里换负责人的认定等也读 规则.三态：按上一版三态收事实，不能混着现在的
+  const 规则: 组织规则 = { ...(await 生效组织规则()), 三态 };
   const 今天 = beijingDay(现在);
   return 看全部(async () => {
     const org = await 读组织();

@@ -2561,6 +2561,7 @@ button.ais-hd-b { cursor: pointer; }
 .prop-f-block > *:last-child { flex: 1; }
 .prop-f-block.prop-f-wrapsrc { flex-wrap: wrap; } /* 补画像：来源句单独占一行（所有宽度；不用 :has，老内核会退化成 0 宽） */
 .prop-f-block > .prop-f-src { flex: 1 1 100%; }
+.prop-f-wrapsrc > .prop-pick { flex: 1 1 0; width: auto; min-width: 120px; } /* 补画像：勾选框和下拉同一行（下拉 width:100% 在 wrap 行里会掉到下一行） */
 /* 内容框 + 下面那一行无意义沟通提示（F-052）叠成一列；min-width 0 让提示的省略号生效、不撑宽卡片 */
 .prop-f-stack { display: flex; flex-direction: column; min-width: 0; }
 /* 整行的多选（AI 卡的阻碍原因）：占满剩下的宽，长标签不把卡撑宽 */
@@ -4699,7 +4700,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
    提醒条（.cd-alert）、页签行（.cd-zh）、项目告示（.cd-notice）、中栏、右栏都是 .cd-zb 这张网格的直接子项。
    提醒条只占第一列（= 中栏宽）、右边那格空着；页签行、告示横跨整行；中栏和右栏落在同一行，顶边天然对齐。
    单栏时 1 / -1 也就是那一列。以后页签行挪位置 / 去掉，只改这里的放法，提醒条和两栏不用动 */
-.cd-zb > .cd-alert { grid-column: 1; min-width: 0; }
+.cd-zb > .cd-alert { grid-column: 1; min-width: 0; overflow-wrap: anywhere; } /* 转走回执的长英文项目名无空格也折行，不撑出列 */
 /* 中栏钉第一列、右栏钉最后一列：提醒条占了第一行左格后，中栏不会被自动排到右格；单栏时 -2 / -1 就是那一列 */
 .cd-zb > .cd-mid { grid-column: 1 / 2; }
 .cd-zb > .cd-side { grid-column: -2 / -1; }

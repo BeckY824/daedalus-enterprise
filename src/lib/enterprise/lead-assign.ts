@@ -250,6 +250,11 @@ export function 月初of(d = new Date()): Date {
   return businessDayjs(d).startOf("month").toDate();
 }
 
+/** 某个「YYYY-MM」的月初（业务时区）：超时转出 / 补跑按它跑的那个月算，跨月零点不能拿真实时间的月初 */
+export function 月初of月(月: string): Date {
+  return businessDayjs(`${月}-01`).startOf("month").toDate();
+}
+
 /** 不限额时比本月已分谁少 */
 const 已分差 = (a: 候选人, b: 候选人) => a.已分 - b.已分;
 
