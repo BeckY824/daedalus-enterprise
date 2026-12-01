@@ -79,9 +79,14 @@ export async function 列无效凭证(where: { customerId?: string; projectId?: 
   });
 }
 
-/** 凭证编号 → 已挂上的凭证附件编号（审计记录 detail 里写，事后抽查对得上哪份文件） */
-export async function 凭证附件编号(凭证ids: readonly unknown[], 库: Prisma.TransactionClient = prisma): Promise<string[]> {
+/**
+ * 凭证编号 → 已挂上的凭证附件编号（审计记录 detail 里写，事后抽查对得上哪份文件）。
+ * 范围：只认本人上传、且属本项目或本批客户的（防别人的凭证编号混进审计）
+ */
+export async function 凭证附件编号(凭证ids: readonly unknown[], 范围: { 用户: string; 项目?: string | null; 客户们?: readonly string[] }, 库: Prisma.TransactionClient = prisma): Promise<string[]> {
   const ids = 凭证ids.filter((x): x is string => typeof x === "string" && !!x);
   if (!ids.length) return [];
-  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null } }, select: { attachmentId: true } })).map((x) => x.attachmentId);
+  const 属于 = [...(范围.项目 ? [{ projectId: 范围.项目 }] : []), ...(范围.客户们?.length ? [{ customerId: { in: [...范围.客户们] } }] : [])];
+  if (!属于.length) return [];
+  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null }, createdBy: 范围.用户, OR: 属于 }, select: { attachmentId: true } })).map((x) => x.attachmentId);
 }

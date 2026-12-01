@@ -7,7 +7,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
+  /** 核无效原因附件跑完之后插一手（模拟读名单之后的并发变化），参数是同一个事务 */
+  核后: null as null | ((tx: unknown) => Promise<void>),
 }));
+vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/invalid-attach-gate")>();
+  return { ...m, 核无效原因附件: async (...a: Parameters<typeof m.核无效原因附件>) => { const r = await m.核无效原因附件(...a); await mocks.核后?.(a[2]); return r; } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -66,6 +72,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   忘掉企业版范围();
+  mocks.核后 = null;
 });
 
 
@@ -144,7 +151,57 @@ describe("公海标无效：凭证", () => {
   });
 });
 
+describe("公海标无效：只标核过名单里的", () => {
+  it("读名单之后才进公海的客户不被标（防绕过门槛）；名单里的照标", async () => {
+    const 在池 = await 客户();
+    const 晚进 = await 客户();
+    当(乙);
+    expect(await 放进公海([在池], "线索质量不达标")).toMatchObject({ ok: true });
+    await 沟通(在池, { 附件: true });
+    当(老板);
+    mocks.核后 = async (tx) => {
+      await (tx as typeof prisma).customer.update({ where: { id: 晚进 }, data: { pool: { create: { reason: "线索质量不达标", userId: 乙.id } } } });
+    };
+    const r = await 标无效客户([在池, 晚进], 需附件的无效原因);
+    expect(r).toEqual({ ok: true, updated: 1, unchanged: 1 });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 在池 } })).poolInvalidAt).not.toBeNull();
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 晚进 } })).poolInvalidAt).toBeNull();
+  });
+});
+
 describe("项目页入口：凭证", () => {
+  it("审计 detail 带凭证附件：改节点、终止项目进程各一条；别人的凭证编号不混进审计", async () => {
+    const c = await 客户();
+    const a = await 项目(c);
+    const b = await 项目(c);
+    当(乙);
+    const p1 = await 造凭证(c, 乙.id, a);
+    expect(await 改项目节点(a, 流失, { 无效原因: 需附件的无效原因, 备注: "客户说不做了", 凭证: p1 })).toMatchObject({ ok: true });
+    const p2 = await 造凭证(c, 乙.id, b);
+    expect(await 终止项目进程(b, { 无效原因: 需附件的无效原因, 备注: "客户说不做了", 凭证: p2 })).toMatchObject({ ok: true });
+    const 附件号 = async (id: string) => (await prisma.entInvalidProof.findUniqueOrThrow({ where: { id }, select: { attachmentId: true } })).attachmentId;
+    const 审 = async (实体id: string) => (await prisma.auditLog.findMany({ where: { entityId: 实体id } })).map((x) => String(x.detail ?? ""));
+    expect((await 审(a)).some((d) => d.includes("凭证附件"))).toBe(true);
+    const 号1 = await 附件号(p1);
+    const 号2 = await 附件号(p2);
+    expect((await 审(a)).some((d) => d.includes(号1))).toBe(true);
+    expect((await 审(b)).some((d) => d.includes("终止进程") && d.includes(号2))).toBe(true);
+    // 别人（老板）的凭证编号：不是本人上传，不进审计
+    const { 凭证附件编号 } = await import("@/lib/enterprise/invalid-attach-gate");
+    expect(await 凭证附件编号([p1], { 用户: 老板.id, 项目: a })).toEqual([]);
+    expect(await 凭证附件编号([p1], { 用户: 乙.id, 项目: b })).toEqual([]);
+    expect(await 凭证附件编号([p1], { 用户: 乙.id, 项目: a })).toEqual([号1]);
+  });
+  it("重复提交同一结局：不占第二份凭证", async () => {
+    const c = await 客户();
+    const id = await 项目(c);
+    当(乙);
+    const p1 = await 造凭证(c, 乙.id, id);
+    expect(await 改项目节点(id, 流失, { 无效原因: 需附件的无效原因, 备注: "客户说不做了", 凭证: p1 })).toMatchObject({ ok: true });
+    const p2 = await 造凭证(c, 乙.id, id);
+    await 改项目节点(id, 流失, { 无效原因: 需附件的无效原因, 备注: "客户说不做了", 凭证: p2 });
+    expect((await prisma.entInvalidProof.findUniqueOrThrow({ where: { id: p2 } })).usedAt).toBeNull();
+  });
   it("改项目节点：凭证放行、结局写入、凭证带项目编号", async () => {
     const c = await 客户();
     const id = await 项目(c);

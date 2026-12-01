@@ -518,9 +518,9 @@ async function 合无效原因(附: { 备注?: string | null; 无效原因?: str
 }
 
 /** 审计 detail 里写挂上的凭证附件编号（没用凭证的不写这一项） */
-async function 凭证detail(原因: string | null | undefined, 凭证: unknown): Promise<{ 凭证附件?: string[] }> {
+async function 凭证detail(原因: string | null | undefined, 凭证: unknown, 用户: string, 项目: string): Promise<{ 凭证附件?: string[] }> {
   if (!原因) return {};
-  const 们 = await 凭证附件编号([凭证]);
+  const 们 = await 凭证附件编号([凭证], { 用户, 项目 });
   return 们.length ? { 凭证附件: 们 } : {};
 }
 
@@ -556,7 +556,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}`,
-        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证)) },
+        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证, me.id, projectId)) },
       });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
@@ -682,7 +682,7 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `终止进程：项目「${p?.name ?? ""}」在 ${到.phase}·${到.node} 终止（${到.result}${类别 ? `：${类别}` : ""}）`,
-        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 带?.备注?.trim() || null, 终止进程: true, ...(await 凭证detail(因.核附件原因, 附?.凭证)) },
+        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 带?.备注?.trim() || null, 终止进程: true, ...(await 凭证detail(因.核附件原因, 附?.凭证, me.id, projectId)) },
       });
       刷新项目(projectId, p?.customerId);
     }
@@ -930,7 +930,7 @@ async function 验证一步(projectId: string, 说法: (项目: string) => strin
     const r = await 做(me);
     if (r.ok) {
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } }));
-      const 附 = await 凭证附件编号([凭证]);
+      const 附 = await 凭证附件编号([凭证], { 用户: me.id, 项目: projectId });
       await recordAudit({ user: me, action: "update", entity: "EntLeadVerify", entityId: projectId, summary: 说法(p?.name ?? ""), ...(附.length ? { detail: { 凭证附件: 附 } } : {}) });
       await 验证待办通知(me, projectId);
       await 记这个项目的自动推进(me, projectId, r.自动推到);
@@ -949,7 +949,7 @@ export async function 线索初判Action(
   附: { invalidReason?: string | null; 凭证?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
 ) {
   return 验证一步(projectId, (名) => `项目「${名}」线索初判：${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
-    (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" ? 附?.凭证 : undefined);
+    (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" && (附?.invalidReason ?? "").trim() === 需附件的无效原因 ? 附?.凭证 : undefined);
 }
 
 /** 2. 市场复核：判有效（回销售终验）/ 判无效（线索流失） */

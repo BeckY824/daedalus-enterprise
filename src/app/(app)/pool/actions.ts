@@ -90,10 +90,12 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   let 结: { 错: string | null; r: { count: number } | null };
   try {
     结 = await prisma.$transaction(async (tx) => {
-      const 附件错 = await 核无效原因附件(选.值, 会标.map((c) => c.id), tx, { 凭证: 凭证们, 用户: me.id });
+      const 会标ids = 会标.map((c) => c.id);
+      const 附件错 = await 核无效原因附件(选.值, 会标ids, tx, { 凭证: 凭证们, 用户: me.id });
       if (附件错) return { 错: 附件错, r: null } as const;
-      // 只改还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）
-      const r = await tx.customer.updateMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
+      // 只改核过名单里、还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）；
+      // 读名单之后才进公海的客户不在核过的名单里，不标（防绕过门槛）
+      const r = await tx.customer.updateMany({ where: { id: { in: 会标ids }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
       // 核附件时按「会标」的名单挂了凭证；这期间有人被领走 / 被别人标了，标上的比核过的少：整个事务回滚（凭证也跟着撤），不留挂了凭证没标上的
       if (r.count < 会标.length) throw new 同时被改();
       return { 错: null, r } as const;
@@ -105,7 +107,7 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   if (结.错 !== null || !结.r) return { ok: false, error: 结.错 ?? 无效要附件话 };
   const r = 结.r;
   if (r.count) {
-    const 附件们 = await 凭证附件编号(Object.values(凭证们));
+    const 附件们 = await 凭证附件编号(Object.values(凭证们), { 用户: me.id, 客户们: Object.keys(凭证们) });
     await recordAudit({
       user: me, action: "pool-invalid", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null,
       summary: `把公海里 ${r.count} 名客户标成无效客户${选.值 ? `（原因：${选.值}）` : ""}`,

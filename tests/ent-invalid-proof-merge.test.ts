@@ -18,6 +18,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
+import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
 import { 认凭证附件 } from "@/app/api/attachments/access";
 
@@ -90,5 +91,40 @@ describe("凭证跟着合并走", () => {
     expect((await 撤回项目合并(prisma, r.mergeId, 乙)).ok).toBe(true);
     expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: p.id } })).projectId).toBe(b);
     expect(await 列无效凭证({ projectId: a })).toEqual([]);
+  });
+
+  it("撤回客户合并：项目被改过整组留 A，它上面的凭证不改回 B，A 详情仍看得到；没挂项目的照常回 B", async () => {
+    const ch = await raw.channel.create({ data: { name: "测试渠道|甲", channelOwnerId: 丙.id } });
+    const ch2 = await raw.channel.create({ data: { name: "测试渠道|乙", channelOwnerId: 丙.id } });
+    const a = await 客户(乙.id);
+    const b = (await raw.customer.create({ data: { name: `测试客户${++序}`, phone: "", salesOwnerId: 乙.id, channelId: ch.id, contacts: { create: { name: "联系人x", phone: "13900009999", isPrimary: true } } } })).id;
+    const pj = await 项目(乙.id, b);
+    const 随项目 = await 凭证(b, pj);
+    const 客户级 = await 凭证(b, null);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
+    if (!r.ok) throw new Error(r.error);
+    await raw.project.update({ where: { id: pj }, data: { channelId: ch2.id } });
+    const u = await 撤回合并(prisma, r.mergeId, 乙);
+    if (!u.ok) throw new Error(u.error);
+    expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: 随项目.id } })).customerId).toBe(a);
+    expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: 客户级.id } })).customerId).toBe(b);
+    expect((await 列无效凭证({ customerId: a })).map((x) => x.id)).toEqual([随项目.id]);
+    expect(u.没还原).toEqual(expect.arrayContaining([expect.objectContaining({ id: 随项目.id, 原因: "随项目留在原处" })]));
+  });
+
+  it("项目换客户：项目上的凭证 customerId 跟着换，客户级的（没挂项目）不动；撤销换回", async () => {
+    const x = await 客户(乙.id);
+    const y = await 客户(乙.id);
+    const pj = await 项目(乙.id, x);
+    const 项目凭证 = await 凭证(x, pj);
+    const 客户凭证 = await 凭证(x, null);
+    const r = await 项目换客户(prisma, pj, y, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: 项目凭证.id } })).customerId).toBe(y);
+    expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: 客户凭证.id } })).customerId).toBe(x);
+    expect((await 列无效凭证({ customerId: y })).map((v) => v.id)).toEqual([项目凭证.id]);
+    expect(await 撤销换客户(prisma, r.logId, 乙)).toEqual({ ok: true });
+    expect((await raw.entInvalidProof.findUniqueOrThrow({ where: { id: 项目凭证.id } })).customerId).toBe(x);
   });
 });

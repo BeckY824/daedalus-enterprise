@@ -452,12 +452,13 @@ export async function 改节点(
     }
     // 线索流失、丢单的原因只记在节点变更里，项目上的 exceptionReason 是异常状态专用
     const 原因 = 企业版() && 要写原因(result) ? (异常?.备注 ?? "").trim().slice(0, 原因上限) || null : 备注;
+    if (现.phase === 到.phase && 现.node === 到.node && 现.result === result && p.exceptionCategoryId === 类别 && (p.exceptionReason ?? null) === 备注) {
+      return { ok: true as const, 变了: false };
+    }
+    // 同事务钩子（如占用凭证）放在「状态没变就返回」之后：重复提交同一结局不占凭证
     if (选项?.同事务) {
       const 先 = await 选项.同事务(tx);
       if (先) return { ok: false as const, error: 先.error };
-    }
-    if (现.phase === 到.phase && 现.node === 到.node && 现.result === result && p.exceptionCategoryId === 类别 && (p.exceptionReason ?? null) === 备注) {
-      return { ok: true as const, 变了: false };
     }
     // 企业版换了节点：下一步计划 / 时间只算当前节点的，清掉，老值记进这次节点变更（换下一步）。
     // 撤销（带 期望在）且带回了推之前的下一步：换成那一份，不清（11-20 审查：撤销 = 回到原样）。
