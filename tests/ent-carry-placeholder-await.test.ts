@@ -36,7 +36,8 @@ describe("带走一位：同事待分配不含占位账号名下的", () => {
     const 同事的 = (await prisma.project.create({ data: { name: "同事名下", customerId: c, ownerId: 同事, creatorId: 操作, awaitAssignAt: at } })).id;
     const 带 = await prisma.$transaction((tx) => 带走一位(tx, c, 占位, 新, 操作, "assign"));
     expect(带.同事待分配.map((x) => x.id)).toEqual([同事的]);
-    expect(带.清待分配.map((x) => x.id)).not.toContain(占位的);
+    // 占位名下的跟着转、清了待分配，要记进清待分配（撤销按它还回待分配）；同事的另走「同事待分配」，也记
+    expect(带.清待分配.find((x) => x.id === 占位的)?.at).toBe(at.toISOString());
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 占位的 } })).toMatchObject({ ownerId: 新, awaitAssignAt: null });
   });
 });
