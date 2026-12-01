@@ -125,11 +125,11 @@ describe("必填拦截导出：被拦项目 > 999 个", () => {
 });
 
 describe("静态：list.ts 列条件里剩下的两处 in / notIn 必须先过段大小", () => {
-  it("id in 分[细] 和 id notIn 拆走 各自前面都有「length > SQL_每段」分流（守卫基线里这两行没删，靠这条钉住）", () => {
+  it("id in 分[细] 和 id notIn 拆走 各自前面都有「length > 大名单线」分流（阈值默认 = SQL_每段，board-lost 支可调）（守卫基线里这两行没删，靠这条钉住）", () => {
     const 源 = fs.readFileSync(path.join(__dirname, "..", "src/lib/project/list.ts"), "utf8");
     const 体 = 源.slice(源.indexOf("function 列条件("), 源.indexOf("type 落列组"));
-    expect(体.match(/\.length > SQL_每段/g)?.length).toBe(2);
-    expect(体).toMatch(/分\[细\]\.length > SQL_每段 \? \{ 条: 基, 滤/);
-    expect(体).toMatch(/拆走\.length > SQL_每段 \? \{ 条: 基, 滤/);
+    expect(体.match(/\.length > 大名单线/g)?.length).toBe(2);
+    expect(体).toMatch(/分\[细\]\.length > 大名单线 \? \{ 条: 基, 滤/);
+    expect(体).toMatch(/拆走\.length > 大名单线 \? \{ 条: 基, 滤/);
   });
 });
