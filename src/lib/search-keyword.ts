@@ -199,7 +199,14 @@ const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."custome
  * 联系人号码子表里的微信号（12-02）：老 Contact.wechat 只存一个，子表里多出来的微信号搜索框原来比不到。按文字比 value（不是号码，不过号键），
  * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用，微信不是电话，电话「藏」着也照搜
  */
-const 联系人子表微信SQL = () => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?)`;
+const 联系人子表微信子查询 = (取: "customerId" | "contactId") => `SELECT m."${取}" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?`;
+const 联系人子表微信SQL = () => `c.id IN (${联系人子表微信子查询("customerId")})`;
+
+/** 全局搜索「联系人」组用（同一句子表微信 SQL，取联系人 id）：子表里有这个微信的联系人，联系人没删的才算 */
+export async function 子表微信联系人ids(词: string): Promise<string[]> {
+  const rows = await prisma.$queryRawUnsafe<{ contactId: string }[]>(联系人子表微信子查询("contactId"), 包含模式(词));
+  return rows.map((r) => r.contactId);
+}
 
 /**
  * 「手机号」筛选（11-11 客户列表、项目列表的更多筛选）：只比号码，和搜索框里像号码的那一半同一套——
