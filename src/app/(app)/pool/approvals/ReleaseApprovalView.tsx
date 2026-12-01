@@ -62,12 +62,12 @@ export default function ReleaseApprovalView({ 行们, 上限 }: { 行们: 行[];
   return (
     <div className="ls-release-approval">
       <PageHead title="放回公海审批" />
-      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={`同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。`} />
-      {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} style={{ marginBottom: 12 }} message={话.字} />}
+      <Alert type="info" showIcon className="ls-release-gap" message={`同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。`} />
+      {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} className="ls-release-gap" message={话.字} />}
       <Card size="small">
         {行们.length === 0 ? <Empty description="没有等你审批的放回" /> : (
           <>
-            <Space style={{ marginBottom: 8 }}>
+            <Space className="ls-release-ops">
               <Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button>
               <Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button>
             </Space>
@@ -76,7 +76,7 @@ export default function ReleaseApprovalView({ 行们, 上限 }: { 行们: 行[];
         )}
       </Card>
       <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条放回`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
-        <div style={{ marginBottom: 8 }}>线索会留在申请人名下，你写的理由会发给他。</div>
+        <div className="ls-release-ops">线索会留在申请人名下，你写的理由会发给他。</div>
         <Input.TextArea rows={3} maxLength={200} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="写一句驳回理由（必填）" aria-label="驳回理由" />
       </Modal>
     </div>

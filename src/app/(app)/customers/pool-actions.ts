@@ -1194,11 +1194,11 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
 
 /** 上级驳回放回：理由必写；线索留在申请人名下，申请人收到一条「没有批准」通知 */
 export async function 驳回放回(ids: string[], 理由原文: string): Promise<审批结果> {
+  const 门 = await 进门审批(ids);
+  if (!门.ok) return 门;
   const 理由 = (typeof 理由原文 === "string" ? 理由原文 : "").trim();
   if (!理由) return { ok: false, error: "请写一句驳回理由" };
   if (理由.length > 驳回理由上限) return { ok: false, error: `理由最多 ${驳回理由上限} 个字` };
-  const 门 = await 进门审批(ids);
-  if (!门.ok) return 门;
   const 抢到 = new Set(await 抢定(门.行们.map((r) => r.id), "已驳回", 门.me.id, 理由));
   const 驳 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!驳.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
