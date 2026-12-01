@@ -603,6 +603,8 @@ export type 嵌在客户页 = {
   页签行: ReactNode;
   /** 客户三态提醒条（客户页给，有才摆）：只占中栏宽、在进程卡正上方 */
   提醒?: ReactNode;
+  /** 补画像 / 项目已转走的只读回执条（客户页给，有才摆）：和提醒条一样是 .cd-zb 的直接子项，放在进程卡卡头外面，长名 / 多条不撑高卡头 */
+  转走回执?: ReactNode;
   /** 客户页「更多操作 ▾」点了哪项：这里把处理函数挂给客户页（卸载时挂 null），客户页调它 */
   挂动作?: (做: ((key: 项目动作键) => void) | null) => void;
   /** 正在提交时告诉客户页：「更多操作 ▾」里的项跟着灰（卸载时报 false） */
@@ -2521,6 +2523,7 @@ export default function ProjectDetail({
       <section className="rec-zone" aria-label={`项目：${p.name}`} data-project={p.id}>
         <div className="cd-zb">
           {嵌入.提醒 && <div className="cd-alert">{嵌入.提醒}</div>}
+          {嵌入.转走回执}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
           {已并入口}
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
