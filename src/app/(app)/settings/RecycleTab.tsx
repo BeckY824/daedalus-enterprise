@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Space, Switch, Tag } from "antd";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
 import { 三态存占位词 } from "@/app/(app)/customers/tri-state-actions";
-import type { 三态规则, 三态天数 } from "@/lib/project/org-rules";
+import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
@@ -41,7 +41,7 @@ const 套们 = ["内贸", "外贸"] as const;
 const 项们: { k: keyof 三态天数; 前: string; 后: string; 最小: number; 最大: number }[] = [
   { k: "沉睡", 前: "没有有效沟通满", 后: "天进入沉睡待定", 最小: 1, 最大: 3650 },
   { k: "待回收", 前: "没有有效沟通满", 后: "天进入即将回收", 最小: 2, 最大: 3650 },
-  { k: "进公海", 前: "进入即将回收后再满", 后: "天自动进客户公海", 最小: 1, 最大: 365 },
+  { k: "进公海", 前: "进入即将回收后再满", 后: "天自动进客户公海", 最小: 进公海最小, 最大: 365 },
 ];
 
 export default function RecycleTab({ value }: { value: 客户回收设置 }) {
@@ -138,7 +138,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
       后果: [
         { 标: "改了", 话: `${改了的.join("；")}。` },
         { 标: "全员", 级: "警", 话: "今晚（北京时间 0 点后）起按新天数对全员重算，白天有人记了沟通的客户当场按新天数算。" },
-        ...(数 ? [{ 标: "影响", 级: "警" as const, 话: 数.变 ? `按现在的数据，约 ${数.变} 位客户的状态会变${数.进公海 ? `，其中约 ${数.进公海} 位会到期自动进客户公海` : ""}。` : "按现在的数据，没有客户的状态会变。" }] : []),
+        ...(数 ? [{ 标: "影响", 级: "警" as const, 话: 数.变 ? `按现在的数据，约 ${数.变} 位客户的状态会变${数.进公海 ? `，其中约 ${数.进公海} 位会到期自动进客户公海` : ""}。` : "按现在的数据，没有客户的状态会变。" }, ...(数.将收 ? [{ 标: "集中收回", 级: "警" as const, 话: `另有约 ${数.将收} 位已在即将回收中的客户，会在今晚或之后一两天集中进客户公海。` }] : [])] : []),
         { 标: "能改回", 话: "改回原来的天数，当晚再按原来的算一次；已经进公海的不会回来" },
       ],
       是: "确认修改",
@@ -183,7 +183,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           </div>
         ))}
         <div className="tri-note">
-          「进入即将回收后再满 N 天自动进客户公海」可填 1–365 天。填 21 天及以上：进入即将回收后分三次提醒，间隔约为 N 的三分之一（默认 30 天就是第 0、10、20 天各提醒一次）；不到 21 天：三次提醒按天数平均分（如 9 天就在第 0、3、6 天提醒）；1–2 天：每天提醒一次。提醒都发过、满 N 天还没处理，自动进客户公海。
+          「进入即将回收后再满 N 天自动进客户公海」可填 {进公海最小}–365 天。21 天及以上：分三次提醒，间隔约为 N 的三分之一（默认 30 天就是第 0、10、20 天）；3–20 天：三次提醒按天数平均分（如 9 天就在第 0、3、6 天）；1–2 天：每天提醒一次。提醒都发过、满 N 天还没处理，在第 N 天凌晨自动进客户公海。
         </div>
         <div className="tri-note">
           客户名下内贸、外贸项目都有时取较长的一套；没有项目或项目都是「暂不分配」的按内贸。改了天数当晚按新的重算。
