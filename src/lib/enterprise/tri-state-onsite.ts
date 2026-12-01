@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 加天, type 驻场暂缓段 } from "./tri-state";
+import { 加天, 算三态, type 驻场暂缓段 } from "./tri-state";
 import { 读组织, type 组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 系统管理员们 } from "./tri-state-people";
@@ -37,10 +37,12 @@ export type 驻场暂缓当前 = {
   /** 提前撤销的日子（那天起恢复计时）；没撤 null */
   撤销日: string | null;
   续了几次: number;
+  /** 暂缓开始时已经「该进公海」（到期）的客户：不受影响，不冻结、不顺延（E-677） */
+  不受影响ids?: string[];
   /** 到期那晚已经给系统管理员发过提醒 */
   到期已提醒: boolean;
 };
-export type 驻场暂缓存档 = { 当前: 驻场暂缓当前 | null; 历史: { userId: string; 起日: string; 止日: string }[] };
+export type 驻场暂缓存档 = { 当前: 驻场暂缓当前 | null; 历史: { userId: string; 起日: string; 止日: string; 不受影响ids?: string[] }[] };
 
 const 空存档 = (): 驻场暂缓存档 => ({ 当前: null, 历史: [] });
 const 是日 = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -51,10 +53,10 @@ export function 规整存档(v: unknown): 驻场暂缓存档 {
   const o = v as { 当前?: Partial<驻场暂缓当前> | null; 历史?: unknown };
   const c = o.当前;
   const 当前 = c && typeof c.userId === "string" && 是日(c.起日) && 是日(c.到期日) && typeof c.发起人Id === "string"
-    ? { userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒 }
+    ? { userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒, 不受影响ids: Array.isArray(c.不受影响ids) ? c.不受影响ids.filter((x): x is string => typeof x === "string") : [] }
     : null;
   const 历史 = Array.isArray(o.历史)
-    ? o.历史.filter((x): x is { userId: string; 起日: string; 止日: string } => !!x && typeof x.userId === "string" && 是日(x.起日) && 是日(x.止日))
+    ? o.历史.filter((x): x is { userId: string; 起日: string; 止日: string; 不受影响ids?: string[] } => !!x && typeof x.userId === "string" && 是日(x.起日) && 是日(x.止日))
     : [];
   return { 当前, 历史 };
 }
@@ -73,10 +75,17 @@ export function 现在暂缓中(存: 驻场暂缓存档, 今天: string): 驻场
 }
 
 /** 某位负责人已经结束 / 排好结束日的暂缓段们（算三态 加到基准日）；还在暂缓的那段也带上，止日是到期日，提前撤销再改短 */
-export function 某人的暂缓段们(存: 驻场暂缓存档, userId: string): 驻场暂缓段[] {
-  const 段: 驻场暂缓段[] = 存.历史.filter((x) => x.userId === userId).map((x) => ({ 起: x.起日, 止: x.止日 }));
-  if (存.当前 && 存.当前.userId === userId) 段.push({ 起: 存.当前.起日, 止: 止日of(存.当前) });
+export function 某人的暂缓段们(存: 驻场暂缓存档, userId: string, customerId?: string): 驻场暂缓段[] {
+  const 受 = (免: string[] | undefined) => !customerId || !(免 ?? []).includes(customerId);
+  const 段: 驻场暂缓段[] = 存.历史.filter((x) => x.userId === userId && 受(x.不受影响ids)).map((x) => ({ 起: x.起日, 止: x.止日 }));
+  if (存.当前 && 存.当前.userId === userId && 受(存.当前.不受影响ids)) 段.push({ 起: 存.当前.起日, 止: 止日of(存.当前) });
   return 段;
+}
+
+/** 这位客户今天算不算在暂缓里：负责人在暂缓中、且开始暂缓时它没到期（不在不受影响名单里） */
+export function 客户在暂缓(存: 驻场暂缓存档, 今天: string, ownerId: string | null | undefined, customerId: string): boolean {
+  const 在 = 现在暂缓中(存, 今天);
+  return !!在 && 在.userId === ownerId && !(在.不受影响ids ?? []).includes(customerId);
 }
 
 export type 暂缓结果 = { ok: true; 到期日: string } | { ok: false; error: string };
@@ -104,7 +113,7 @@ async function 改存档(me: 谁, org: 组织, 改: (存: 驻场暂缓存档) =>
 function 收进历史(存: 驻场暂缓存档): 驻场暂缓存档 {
   const c = 存.当前;
   if (!c) return 存;
-  return { 当前: null, 历史: [...存.历史, { userId: c.userId, 起日: c.起日, 止日: 止日of(c) }] };
+  return { 当前: null, 历史: [...存.历史, { userId: c.userId, 起日: c.起日, 止日: 止日of(c), 不受影响ids: c.不受影响ids ?? [] }] };
 }
 
 type 名表 = Map<string, string>;
@@ -121,17 +130,36 @@ async function 重算名下(userId: string, 现在: Date) {
   }
 }
 
+/** 开始暂缓这一刻，这位名下已经「该进公海」（到期）的客户：不受影响（E-677 第 4 条）。三态没开 / 算不出来 = 没有 */
+async function 已到期的客户(userId: string, 现在: Date): Promise<string[]> {
+  try {
+    const db = await import("./tri-state-db");
+    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    if (!(await db.三态开着(规则))) return [];
+    const ids = (await prisma.customer.findMany({ where: { salesOwnerId: userId, pool: { is: null }, poolInvalidAt: null }, select: { id: true } })).map((c) => c.id);
+    if (!ids.length) return [];
+    const 们 = await db.收三态客户(prisma, ids, 规则, await 读组织(), 现在);
+    const 今天 = beijingDay(现在);
+    return ids.filter((id) => { const c = 们.get(id); const r = c && 算三态(c.事实, 规则.三态, 今天); return !!r && r.计时 && r.状态 === "该进公海"; });
+  } catch (e) {
+    console.error("驻场暂缓：查已到期客户失败", e);
+    return [];
+  }
+}
+
 /** 打：给 userId 开 30 天暂缓。已有一位在暂缓中 = 拒（提示是谁） */
 export async function 开驻场暂缓(me: 谁, userId: string, 现在: Date = new Date()): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
+  if (!能改后台设置(me, org)) return { ok: false, error: 没权限 };
   if (!org.成员.has(userId)) return { ok: false, error: "这位成员不在职，不能设置驻场暂缓" };
   const 今天 = beijingDay(现在);
   const 到期日 = 加天(今天, 驻场暂缓天数);
+  const 免 = await 已到期的客户(userId, 现在);
   const r = await 改存档(me, org, (存) => {
     const 在 = 现在暂缓中(存, 今天);
     if (在) return `已有一位在驻场暂缓（${名字(表, 在.userId)}，${在.到期日} 到期），同一时间只能一位；先撤销再设置`;
-    return { 当前: { userId, 起日: 今天, 到期日, 发起人Id: me.id, 撤销日: null, 续了几次: 0, 到期已提醒: false }, 历史: 收进历史(存).历史 };
+    return { 当前: { userId, 起日: 今天, 到期日, 发起人Id: me.id, 撤销日: null, 续了几次: 0, 到期已提醒: false, 不受影响ids: 免 }, 历史: 收进历史(存).历史 };
   });
   if (!r.ok) return r;
   await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: userId, summary: `驻场暂缓：给 ${名字(表, userId)} 开启，${今天} 起 ${驻场暂缓天数} 天（${到期日} 到期自动恢复计时）`, detail: { 驻场暂缓: "开启", 起日: 今天, 到期日 } });
@@ -167,6 +195,8 @@ export async function 续驻场暂缓(me: 谁, 现在: Date = new Date()): Promi
   const 今天 = beijingDay(现在);
   let 新到期 = "";
   let 对象 = "";
+  // 到期后再续 = 重新停表，那一刻已经到期的客户同样不受影响；先按现存档的负责人查一遍
+  const 免2 = await 已到期的客户((await 读驻场暂缓()).当前?.userId ?? "", 现在);
   const r = await 改存档(me, org, (存) => {
     const c = 存.当前;
     if (!c || (c.撤销日 && c.撤销日 <= 今天)) return "现在没有可续的驻场暂缓；已撤销的请重新设置";
@@ -177,7 +207,7 @@ export async function 续驻场暂缓(me: 谁, 现在: Date = new Date()): Promi
     }
     新到期 = 加天(今天, 驻场暂缓天数);
     const 收 = 收进历史(存);
-    return { 当前: { userId: c.userId, 起日: 今天, 到期日: 新到期, 发起人Id: me.id, 撤销日: null, 续了几次: c.续了几次 + 1, 到期已提醒: false }, 历史: 收.历史 };
+    return { 当前: { userId: c.userId, 起日: 今天, 到期日: 新到期, 发起人Id: me.id, 撤销日: null, 续了几次: c.续了几次 + 1, 到期已提醒: false, 不受影响ids: 免2 }, 历史: 收.历史 };
   });
   if (!r.ok) return r;
   await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: 对象, summary: `驻场暂缓：续 ${驻场暂缓天数} 天（${名字(表, 对象)}），新到期日 ${新到期}`, detail: { 驻场暂缓: "续期", 到期日: 新到期 } });

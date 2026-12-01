@@ -10,7 +10,7 @@ import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 
-const 标签色 = { 沉睡: "sleep", 待回收: "pend", 暂缓回收中: "hold" } as const;
+const 标签色 = { 沉睡: "sleep", 待回收: "pend", 暂缓回收中: "hold", 驻场暂缓: "sleep" } as const;
 
 /**
  * 客户三态状态条（P-界面-19 ③，构想页 C10）：客户名一行下面，属于客户层；只在沉睡 / 待回收 / 暂缓回收中时由服务端给，活跃什么都不摆。

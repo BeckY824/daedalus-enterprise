@@ -42,7 +42,7 @@ import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效�
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
-import { 读驻场暂缓, 现在暂缓中, 某人的暂缓段们, 驻场暂缓到期检查 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 某人的暂缓段们, 驻场暂缓到期检查 } from "./tri-state-onsite";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -162,7 +162,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
   const 起算日 = 规则.超时回收.起算日 || undefined;
   const 成员线 = new Map([...org.成员].map(([id, m]) => [id, { line: m.line }]));
   const 暂缓存 = await 读驻场暂缓();
-  const 暂缓人 = 现在暂缓中(暂缓存, beijingDay(现在))?.userId ?? null;
+  const 暂缓今天 = beijingDay(现在);
   for (const 批 of 分批(ids)) {
     const 这批 = new Set(批);
     const 预读客户 = 预读.客户们?.filter((c) => 这批.has(c.id));
@@ -264,8 +264,8 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         已删: false,
         无效: !!c.poolInvalidAt,
         负责人是市场: 有负责人 && 是市场角色(org, c.salesOwnerId) && !是销售角色(org, c.salesOwnerId),
-        驻场暂缓中: 有负责人 && c.salesOwnerId === 暂缓人,
-        驻场暂缓段们: 有负责人 ? 某人的暂缓段们(暂缓存, c.salesOwnerId) : [],
+        驻场暂缓中: 有负责人 && 客户在暂缓(暂缓存, 暂缓今天, c.salesOwnerId, c.id),
+        驻场暂缓段们: 有负责人 ? 某人的暂缓段们(暂缓存, c.salesOwnerId, c.id) : [],
         最近沟通日: 沟通?.日 ?? null,
         最近有内容沟通日: 沟通?.日 ?? null,
         // T4：从公海领走 / 分走是新一轮持有，额度回满（不看前手用掉的）；市场首次分配、转让、离职交接不回满

@@ -35,6 +35,8 @@ import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/li
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
+import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 
 /**
@@ -229,7 +231,7 @@ export default async function SettingsBody() {
           可标已开票: 开票原文,
           可标已开票停用: users.filter((u) => !u.active && 开票原文.includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
           // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
-          可标已开票候选: [...org.成员.keys()].filter((id) => 能进开票名单(id, org)),
+          可标已开票候选: [...(org?.成员.keys() ?? [])].filter((id) => 能进开票名单(id, org)),
         };
       })()
     : null;
@@ -238,7 +240,13 @@ export default async function SettingsBody() {
     开关和天数谁能改同服务端 改组织规则 的三态那一块（各进程时限）；占位词表只给能改后台设置的人读（同 三态读占位词）
   */
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null }
+    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null,
+        // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
+        驻场暂缓: 可改 ? await (async () => {
+          const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));
+          const 名 = new Map(users.map((u) => [u.id, u.name]));
+          return { 概览, 名们: Object.fromEntries([...(org?.成员.keys() ?? [])].map((id) => [id, 名.get(id) ?? ""])), 候选: [...(org?.成员.keys() ?? [])].filter((id) => 名.has(id)).map((id) => ({ id, name: 名.get(id)! })) };
+        })() : null }
     : null;
   /*
     线索配额（PR10b ③）：「后台设置谁能改」表里线索配额默认给直属上级、虚线上级（edit-perm-table.ts），

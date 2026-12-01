@@ -23,6 +23,9 @@ import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
 import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 现在暂缓中 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 三态标们, 三态筛选条件 } from "@/lib/enterprise/tri-state-list";
+import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
+import { 三态标字 } from "@/lib/enterprise/tri-state-label";
 import { beijingDay } from "@/lib/business-clock";
 
 const 事实 = (改: Partial<三态事实> = {}): 三态事实 => ({
@@ -40,11 +43,12 @@ describe("驻场暂缓 · 纯函数", () => {
     expect(算三态(事实({ 驻场暂缓中: true, 负责人是市场: true }), 规则, "2026-12-01")).toMatchObject({ 原因: "市场成员名下" });
   });
 
-  it("顺延天：只算起日晚于归零日的段；暂缓期间或之后有沟通的不扣", () => {
+  it("顺延天（冻结）：每段从 max(归零日, 起日) 到止日不走；回岗后的沟通不扣", () => {
     const 段 = [{ 起: "2026-03-01", 止: "2026-03-31" }, { 起: "2026-06-01", 止: "2026-06-11" }];
     expect(驻场暂缓顺延天(段, "2026-02-01")).toBe(40);
-    expect(驻场暂缓顺延天(段, "2026-03-15")).toBe(10);
-    expect(驻场暂缓顺延天(段, "2026-06-01")).toBe(0);
+    expect(驻场暂缓顺延天(段, "2026-03-15")).toBe(16 + 10);
+    expect(驻场暂缓顺延天(段, "2026-06-01")).toBe(10);
+    expect(驻场暂缓顺延天(段, "2026-06-20")).toBe(0);
     expect(驻场暂缓顺延天(undefined, "2026-02-01")).toBe(0);
   });
 
@@ -57,10 +61,11 @@ describe("驻场暂缓 · 纯函数", () => {
     expect(算三态(事实({ 系统起算日: 起算 }), 规则, 止)).toMatchObject({ 第几天: 70 });
   });
 
-  it("暂缓期间有有效沟通：从那天起重算第 0 天，暂缓天数不再扣", () => {
+  it("暂缓期间有有效沟通（E-677）：计时归零，但冻结期内不走，冻结结束那天才是第 0 天", () => {
     const 起 = "2026-03-01", 止 = "2026-03-21";
-    const r = 算三态(事实({ 最近沟通日: "2026-03-05", 驻场暂缓段们: [{ 起, 止 }] }), 规则, 止);
-    expect(r).toMatchObject({ 计时: true, 归零日: "2026-03-05", 第几天: 16 });
+    const 段们 = [{ 起, 止 }];
+    expect(算三态(事实({ 最近沟通日: "2026-03-05", 驻场暂缓段们: 段们 }), 规则, 止)).toMatchObject({ 计时: true, 基准日: 止, 第几天: 0 });
+    expect(算三态(事实({ 最近沟通日: "2026-03-05", 驻场暂缓段们: 段们 }), 规则, "2026-03-31")).toMatchObject({ 第几天: 10 });
   });
 });
 
@@ -111,20 +116,38 @@ describe("驻场暂缓 · 落库", () => {
     expect(日志.length).toBe(2);
   });
 
-  it("暂缓期间有有效沟通：从那天起重新算第 0 天（和别人一样）", async () => {
+  it("暂缓期间有有效沟通：归零，冻结结束后从 0 开始走（不是沟通当天就开始）", async () => {
     await 开驻场暂缓(管, 乙, 时(0));
-    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", occurredAt: 时(5) } });
-    // 沟通日期在暂缓期间、但晚于今天的会被当写入时间（真实现在）；这里直接按沟通日算
-    const 规则们 = await 生效组织规则();
-    const c = (await 收三态客户(prisma, [客户], 规则们, await 读组织(), 时(30))).get(客户)!;
-    const 沟通日 = c.事实.最近沟通日;
-    expect(沟通日).not.toBeNull();
-    const r = 算三态(c.事实, 规则们.三态, 日(30));
-    expect(r.计时).toBe(true);
-    if (r.计时) {
-      expect(r.归零日).toBe(沟通日);
-      expect(r.第几天).toBe(Math.round((Date.parse(日(30)) - Date.parse(沟通日!)) / 86400_000));
-    }
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", occurredAt: 时(0) } });
+    expect(await 算(10)).toMatchObject({ 计时: false });
+    expect(await 算(30)).toMatchObject({ 计时: true, 第几天: 0, 状态: "活跃" });
+    expect(await 算(40)).toMatchObject({ 第几天: 10 });
+  });
+
+  it("刚进池、计时为 0 的客户冻结满 30 天：第 51 天第一次提醒、第 73 天进公海（21 / 42 / 1）", async () => {
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 今天 }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
+    invalidateSettingsCache();
+    const 进公海格 = (await 生效组织规则()).三态.内贸.进公海;
+    await 开驻场暂缓(管, 乙, 时(0));
+    expect(await 算(29)).toMatchObject({ 计时: false });
+    expect(await 算(50)).toMatchObject({ 计时: true, 状态: "活跃", 提醒: null });
+    const r51 = await 算(51);
+    // 第 51 天进沉睡待定、当天第一次提醒；进公海节点是第 73 天（冻结 30 天 + 原来的 43 天）
+    expect(r51).toMatchObject({ 计时: true, 状态: "沉睡", 第几天: 21, 提醒: { 事由: "进入沉睡" }, 节点: { 进公海: 日(30 + 42 + 进公海格) } });
+    // 第三格填 1（E-677 的 21 / 42 / 1，需要 #579「进公海最小 1」）时就是第 73 天；本分支还没有 #579，按生效的第三格算
+    if (进公海格 === 1) expect(r51.计时 && r51.节点.进公海).toBe(日(73));
+  });
+
+  it("冻结开始时已经到期的客户不受影响：照常计时、照常收；别的客户冻结", async () => {
+    const 到期 = 客户;
+    const 别的 = (await prisma.customer.create({ data: { name: "客户丙", phone: "", salesOwnerId: 乙, createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人三", phone: "13800000003", isPrimary: true } } } })).id;
+    await prisma.entCustomerClock.create({ data: { customerId: 到期, state: "待回收", enteredDay: 日(-100), noticeCount: 3, lastNoticeDay: 日(-80) } });
+    await 开三态(400);
+    expect(await 算(0, 到期)).toMatchObject({ 计时: true, 状态: "该进公海" });
+    await 开驻场暂缓(管, 乙, 时(0));
+    expect((await 读驻场暂缓()).当前?.不受影响ids).toEqual([到期]);
+    expect(await 算(5, 到期)).toMatchObject({ 计时: true, 状态: "该进公海" });
+    expect(await 算(5, 别的)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
   });
 
   it("30 天到期自动恢复计时，提醒发起人和所有系统管理员；没续就一直恢复", async () => {
@@ -171,5 +194,23 @@ describe("驻场暂缓 · 落库", () => {
     expect(await 续驻场暂缓(管, 时(65))).toMatchObject({ ok: true, 到期日: 日(95) });
     expect(await 算(70)).toMatchObject({ 计时: false });
     expect(await 算(95)).toMatchObject({ 计时: true, 第几天: 70 + 5 });
+  });
+
+  it("入口：列表标签、状态筛选、详情状态条都读暂缓；撤销后回到真实状态，别人不受影响", async () => {
+    const 规则们 = await 生效组织规则();
+    const 他 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 丙, createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人二", phone: "13800000002", isPrimary: true } } } })).id;
+    await 开驻场暂缓(管, 乙, new Date());
+    const 标 = await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }, { id: 他, salesOwnerId: 丙, 在公海: false }], 规则们.三态, 今天);
+    expect(标[客户]).toEqual({ 态: "驻场暂缓" });
+    expect(三态标字(标[客户])).toBe("驻场暂缓");
+    expect(标[他]).toBeUndefined();
+    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [乙] } });
+    const 条 = await 读三态条(管, 客户);
+    expect(条).toMatchObject({ 状态: "驻场暂缓", 按钮们: [] });
+    expect(await 读三态条(管, 他)).toBeNull();
+    await 撤驻场暂缓(管, new Date());
+    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [] } });
+    expect(await 读三态条(管, 客户)).toBeNull();
+    expect((await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }], 规则们.三态, 今天))[客户]).toBeUndefined();
   });
 });
