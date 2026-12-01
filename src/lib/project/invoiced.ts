@@ -18,7 +18,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能标已开票, 财务的, 取消已开票不给, type 谁 } from "@/lib/enterprise/permissions";
 import { dayjs } from "@/lib/utils";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 开票写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
 import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "./invoiced-words";
@@ -42,7 +42,8 @@ const 时刻字 = (d: Date) => dayjs(d).format("YYYY-MM-DD HH:mm");
  * 勾 / 取消「已开票」。权限、30 天都在这里判（服务端），界面灰着只是提示。
  * 看得到就能勾（E-373 ①）：事务里先按我的读范围找这个项目（看不到 = 「不在了」），找到了再在 看全部 里写——
  * 别人名下的、别的团队的、虚线下属的都勾得上。看全部 只放开范围：只读拦（只读管理员 / 销售教练）在限定层照旧拦，
- * 切换视图这里先显式拦一道（视图写拦，不靠限定层里那道），身份上 能标已开票 已把只读三类、只看某人的挡掉。
+ * 只有这一笔已开票的写包在 开票写 里放过（只读管理员里的财务，身份上 能标已开票 已判；教练、非财务只读管理员、只看某人的先被挡掉）。
+ * 切换视图这里先显式拦一道（视图写拦，不靠限定层里那道）。
  * 改项目和写操作日志在同一个事务里：日志没写上整笔回滚（留痕是客户要的「进台账」，不能只改不记）
  */
 export async function 勾已开票(me: 谁 & { name: string }, projectId: string, 勾: boolean, 现在: Date = new Date(), 全部订单 = false): Promise<结果> {
@@ -67,10 +68,10 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
     }
     return 看全部(async () => {
       // 条件更新：SQLite 写事务独占，到这里没人能插进来；改到 0 行（别处刚改成目标值）按「没变」回、不重复记日志
-      const 改 = await tx.project.updateMany({
+      const 改 = await 开票写(() => tx.project.updateMany({
         where: { id: p.id, invoiced: !勾 },
         data: { invoiced: 勾, invoicedById: 勾 ? me.id : null, invoicedAt: 勾 ? 现在 : null },
-      });
+      }));
       if (!改.count) return { ok: true as const, 变了: false };
       const 名们 = new Map((await tx.user.findMany({ where: { id: { in: [p.ownerId, ...(!勾 && p.invoicedById ? [p.invoicedById] : [])] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const 负责人 = 名们.get(p.ownerId) ?? "已不在的成员";

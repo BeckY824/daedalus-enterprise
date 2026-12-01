@@ -25,7 +25,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 只看某人键 } from "@/lib/enterprise/org";
 import { 勾已开票, 已开票撤回天数, 已开票拦合并, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票格of } from "@/lib/project/invoiced";
-import { 能进开票名单, 财务的 } from "@/lib/enterprise/permissions";
+import { 能进开票名单, 只读的财务, 财务的 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import feishuContacts from "./fixtures/ent-feishu-contacts.json";
@@ -111,15 +111,44 @@ describe("谁能勾", () => {
     expect(await 日志(项目id)).toHaveLength(0);
   });
 
-  it("名单里的财务被设只看某人、改成只读角色：回原来那句「不能标」，不说「你已不是财务」", async () => {
-    for (const u of [只读, 只看]) await prisma.user.update({ where: { id: u.id }, data: { title: "财务专员" } });
+  it("名单里的财务被设只看某人、或是销售教练：回原来那句「不能标」，不说「你已不是财务」", async () => {
+    for (const u of [教练, 只看]) await prisma.user.update({ where: { id: u.id }, data: { title: "财务专员" } });
     忘掉企业版范围();
     const org = await 权限组织();
-    for (const u of [只读, 只看]) {
+    for (const u of [教练, 只看]) {
       expect(财务的(org, u.id)).toBe(true);
       expect(await 以(u, () => 勾项目已开票(项目id, true))).toEqual({ ok: false, error: 不能标已开票话 });
     }
     expect((await 读(项目id)).invoiced).toBe(false);
+  });
+
+  it("只读管理员身份的财务：能进名单、能勾、30 天内能取消；非财务的只读管理员仍不行；其他写照旧拦", async () => {
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } });
+    忘掉企业版范围();
+    const org = await 权限组织();
+    expect(只读的财务(只读.id, org)).toBe(true);
+    expect(能进开票名单(只读.id, org)).toBe(true);
+    expect(await 以(只读, () => 勾项目已开票(项目id, true))).toEqual({ ok: true, 变了: true });
+    expect(await 读(项目id)).toMatchObject({ invoiced: true, invoicedById: 只读.id });
+    expect((await 日志(项目id))[0]).toMatchObject({ action: "invoice", userId: 只读.id });
+    expect(await 以(只读, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
+    expect((await 读(项目id)).invoiced).toBe(false);
+    // 超 30 天只读的财务不能取消（只有系统管理员）
+    await 以(只读, () => 勾项目已开票(项目id, true));
+    const 过期 = new Date(Date.now() + (已开票撤回天数 + 1) * 天);
+    expect((await 以(只读, () => 勾已开票(只读, 项目id, false, 过期))).ok).toBe(false);
+    expect((await 读(项目id)).invoiced).toBe(true);
+    // 开票以外的写照旧拦：改项目名走限定层只读拦
+    await expect(以(只读, () => prisma.project.update({ where: { id: 项目id }, data: { name: "改名" } }))).rejects.toThrow();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name).toBe("编造项目一");
+    // 非财务的只读管理员、教练（哪怕职位写财务）、只看某人的：照旧不行
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "" } });
+    await prisma.user.update({ where: { id: 教练.id }, data: { title: "财务" } });
+    忘掉企业版范围();
+    const org2 = await 权限组织();
+    expect(能进开票名单(只读.id, org2)).toBe(false);
+    expect(能进开票名单(教练.id, org2)).toBe(false);
+    expect(await 以(只读, () => 勾项目已开票(项目id, false))).toMatchObject({ ok: false });
   });
 
   it("飞书同步：上游职务「财务专员」改「销售」，职位跟着变，再勾就拦（E-375）", async () => {
@@ -212,9 +241,17 @@ describe("名单设置", () => {
     invalidateSettingsCache();
     expect(await 以(销售, () => 设可标已开票([被指定.id]))).toMatchObject({ ok: false });
     expect(await 以(管, () => 设可标已开票([只读.id]))).toMatchObject({ ok: false, error: expect.stringContaining("不能标已开票") });
+    // 财务的只读管理员进得了名单
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } });
+    忘掉企业版范围();
+    expect(await 以(管, () => 设可标已开票([只读.id]))).toEqual({ ok: true });
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "" } });
+    忘掉企业版范围();
+    await setSetting(可标已开票键, null);
+    invalidateSettingsCache();
     expect(await 以(管, () => 设可标已开票([被指定.id]))).toEqual({ ok: true });
     expect(await prisma.setting.findUnique({ where: { key: 可标已开票键 } })).toMatchObject({ value: JSON.stringify([被指定.id]) });
-    expect(await prisma.auditLog.count({ where: { entity: "Setting", entityId: 可标已开票键 } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: "Setting", entityId: 可标已开票键 } })).toBe(2);
   });
 
   it("名单里有已停用的人：照留不拦保存（不自动剔人）；新加已停用的人报错点名", async () => {

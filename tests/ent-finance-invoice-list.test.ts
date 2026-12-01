@@ -73,6 +73,26 @@ describe("财务开票列表", () => {
     }
   });
 
+  it("只读管理员身份的财务：能进开票列表、能勾 / 取消别的客户的订单（只改开票状态）；非财务的只读管理员仍 403", async () => {
+    const 只读财务 = await 造人("rof", "测试只读财务", "SALES", "admin");
+    const 只读非财务 = await 造人("ron", "测试只读甲", "SALES", "admin");
+    await prisma.user.update({ where: { id: 只读财务.id }, data: { title: "财务" } });
+    await setSetting(可标已开票键, [财务.id, 只读财务.id]);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect(await 以(只读财务, () => 能用开票列表(只读财务))).toBe(true);
+    const r = await 以(只读财务, () => 读开票页(只读财务, {}));
+    expect(r.ok && r.总数).toBe(3);
+    expect(r.ok && r.能勾).toBe(true);
+    expect(await 以(只读财务, () => 勾开票列表(看不到的, true))).toMatchObject({ ok: true, 变了: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoicedById).toBe(只读财务.id);
+    expect(await 以(只读财务, () => 勾开票列表(看不到的, false))).toMatchObject({ ok: true, 变了: true });
+    expect((await 日志(看不到的)).map((a) => a.action)).toEqual(["invoice", "invoice-undo"]);
+    expect(await 以(只读非财务, () => 能用开票列表(只读非财务))).toBe(false);
+    expect(await 以(只读非财务, () => 勾开票列表(看不到的, true))).toMatchObject({ ok: false });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(false);
+  });
+
   it("没成交的不列也勾不了：公海里的、线索阶段的、丢单的", async () => {
     const r = await 以(财务, () => 读开票页(财务, {}));
     const 名 = r.ok ? r.行.map((x) => x.订单号) : [];
