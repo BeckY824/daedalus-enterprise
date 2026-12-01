@@ -19,6 +19,10 @@ const 临时 = vi.hoisted(() => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 临时.我, getCurrentUser: async () => 临时.我 }));
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
+});
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -33,7 +37,8 @@ import { 只读客户, 只读话, 有市场只读, 虚线只读挡 } from "@/lib
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
-import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
+import { 客户沟通汇总, 客户沟通汇总一条, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
+import { 认附件父记录 } from "@/app/api/attachments/access";
 
 const 老板 = "c_boss";
 const 创销 = "c_sales"; // 销售，创建人
@@ -172,20 +177,81 @@ describe("不放大：只放开客户和联系人", () => {
   });
 });
 
-describe("沟通不放开：客户页「沟通记录」和列表「最近跟进」那一句", () => {
-  it("创建人调 客户沟通汇总：没挂项目的老沟通不给；负责人本人照常", async () => {
-    const k = await 客户("K1销售建的");
-    expect((await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k.id))).rows).toEqual([]);
-    const 负责的 = await 作为(负责, () => 客户沟通汇总({ id: 负责, role: "SALES" }, k.id));
-    expect(负责的.rows.length).toBe(1);
+describe("沟通按记录人分（E-613，同市场 P-看-20）：创建人看本人记的正文和截图，别人记的只给条数和最近时间", () => {
+  // K1：负责人记 1 条（挂项目 PK1）；创建人本人记 2 条（一条挂项目带截图、一条不挂项目）
+  const 记 = async (k: string, 项目: string | null, ownerId: string, title: string, 时: number) => {
+    const f = await raw.followUp.create({ data: { customerId: k, title, content: `${title}正文`, type: "PHONE", ownerId, occurredAt: new Date(Date.now() - 时 * 3600_000) } });
+    if (项目) await raw.followUpProject.create({ data: { followUpId: f.id, projectId: 项目, node: "明确需求" } });
+    return f;
+  };
+  let K: string, 本人带图: string, 本人无项目: string, 别人带图: string;
+  beforeAll(async () => {
+    K = (await 客户("K1销售建的")).id;
+    const 项目 = (await raw.project.findFirstOrThrow({ where: { customerId: K } })).id;
+    const 本1 = await 记(K, 项目, 创销, "本人带图", 5);
+    本人带图 = 本1.id;
+    await raw.attachment.create({ data: { followUpId: 本1.id, name: "我的.png", mime: "image/png", size: 10, sha256: "own-1", userId: 创销 } });
+    本人无项目 = (await 记(K, null, 创销, "本人无项目", 6)).id;
+    const 别 = await 记(K, 项目, 负责, "别人带图", 1);
+    别人带图 = 别.id;
+    await raw.attachment.create({ data: { followUpId: 别.id, name: "别人的.png", mime: "image/png", size: 10, sha256: "other-1", userId: 负责 } });
   });
-  it("创建人调 列表最近一句们（按项目滤 true / false）：K1 不返回；负责人本人给", async () => {
-    const k = await 客户("K1销售建的");
-    const 行 = [{ id: k.id, lastFollowAt: new Date(Date.now() - 1000) }];
+  it("创建人调 客户沟通汇总：只有本人记的两条（正文 + 本人截图），别人记的只给条数和最近时间", async () => {
+    const r = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, K));
+    expect(r.rows.map((x) => x.id).sort()).toEqual([本人带图, 本人无项目].sort());
+    const 图 = r.rows.find((x) => x.id === 本人带图)!;
+    expect(图.content).toContain("本人带图正文");
+    expect(图.附件?.length).toBe(1);
+    expect(r.rows.find((x) => x.id === 本人无项目)!.附件).toBeUndefined();
+    expect(r.rows.some((x) => x.id === 别人带图 || JSON.stringify(x).includes("别人带图"))).toBe(false);
+    // 别人记的 1 条（beforeAll 里原有的没挂项目的老沟通也是负责人记的，一并算）
+    const 别人数 = await raw.followUp.count({ where: { customerId: K, ownerId: { not: 创销 } } });
+    expect(r.被遮).toEqual({ 条数: 别人数, 最近: (await raw.followUp.aggregate({ where: { customerId: K, ownerId: { not: 创销 } }, _max: { occurredAt: true } }))._max.occurredAt!.toISOString(), 创建人: true });
+    // 项目名不给（项目本身看不到）
+    expect(r.rows.every((x) => x.项目 === null)).toBe(true);
+  });
+  it("重读一条：本人记的给，别人记的 null", async () => {
+    expect((await 作为(创销, () => 客户沟通汇总一条({ id: 创销, role: "SALES" }, K, 本人带图)))?.id).toBe(本人带图);
+    expect(await 作为(创销, () => 客户沟通汇总一条({ id: 创销, role: "SALES" }, K, 别人带图))).toBeNull();
+  });
+  it("截图接口（认附件父记录）：本人记的那条放行看，别人记的 404；传、删仍拦", async () => {
+    当(创销);
+    const 看 = (id: string, 要改: boolean | "删" = false) => 作为(创销, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: id }, 要改));
+    expect("错" in (await 看(本人带图))).toBe(false);
+    const 挡 = await 看(别人带图);
+    expect("错" in 挡 && 挡.状态).toBe(404);
+    expect("错" in (await 看(本人带图, true))).toBe(true);
+    expect("错" in (await 看(本人带图, "删"))).toBe(true);
+    // 没挂项目的本人沟通：接口本来就要挂项目，不放
+    expect("错" in (await 看(本人无项目))).toBe(true);
+    // 外人照旧不行
+    当(外人);
+    expect("错" in (await 作为(外人, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: 本人带图 }, false)))).toBe(true);
+  });
+  it("负责人本人照常：全部沟通都给、没有被遮那一格", async () => {
+    const r = await 作为(负责, () => 客户沟通汇总({ id: 负责, role: "SALES" }, K));
+    expect(r.被遮).toBeUndefined();
+    expect(r.rows.map((x) => x.id)).toEqual(expect.arrayContaining([别人带图, 本人带图, 本人无项目]));
+  });
+  it("列表最近一句们：最近一条是别人记的 → 不给句子；本人记的最近一条 → 给；按项目滤 true / false 一样", async () => {
+    const 行 = [{ id: K, lastFollowAt: new Date() }];
     for (const 滤 of [true, false]) {
       expect(await 作为(创销, () => 列表最近一句们({ id: 创销, role: "SALES" }, 行, 滤))).toEqual({});
-      expect(Object.keys(await 作为(负责, () => 列表最近一句们({ id: 负责, role: "SALES" }, 行, 滤)))).toEqual([k.id]);
+      expect(Object.keys(await 作为(负责, () => 列表最近一句们({ id: 负责, role: "SALES" }, 行, 滤)))).toEqual([K]);
     }
+    // 本人再记一条最新的 → 给本人那一句
+    const 新 = await raw.followUp.create({ data: { customerId: K, title: "本人最新", content: "本人最新一句", type: "PHONE", ownerId: 创销, occurredAt: new Date() } });
+    try {
+      for (const 滤 of [true, false]) {
+        expect((await 作为(创销, () => 列表最近一句们({ id: 创销, role: "SALES" }, 行, 滤)))[K]).toContain("本人最新");
+      }
+    } finally {
+      await raw.followUp.delete({ where: { id: 新.id } });
+    }
+  });
+  it("写仍全拦：创建人在这位客户上记沟通被拦", async () => {
+    const k = await 客户("K1销售建的");
+    expect(await 作为(创销, () => 只读客户(raw, k))).toBe("全");
   });
 });
 

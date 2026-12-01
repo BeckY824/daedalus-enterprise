@@ -1,5 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
+import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
@@ -134,7 +134,15 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
-  if (!f) return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
+  if (!f) {
+    // 创建人只读（E-613，同市场 P-看-20 按记录人判）：只因创建人身份看得到的客户，本人记的那条的截图、录音本人能看（限定层不放开沟通表，按 id 取全再核）；
+    // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行
+    if (!要改) {
+      const 本人的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id }, select: { customerId: true, projectNode: { select: { projectId: true } } } }));
+      if (本人的?.projectNode && (await 仅创建人看得到的(defaultClient, [本人的.customerId])).size) return { 叫法: "这条沟通记录" };
+    }
+    return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
+  }
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核
   const 本人售后 = 要改 !== "删" && f.afterSale && f.ownerId === 我.id;
   const 取挂 = () => prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true } });

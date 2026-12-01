@@ -1248,8 +1248,8 @@ export default function RecordView({
     <div className="rec-tl" ref={时间线框}>
       {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`${被遮沟通.创建人 ? "别人记的沟通" : "已分出去的项目上别人记的沟通"} ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。${被遮沟通.创建人 ? "你只能看自己记的沟通" : "要看内容请点进项目的沟通"}`}>
+          <span className="rec-hidden-follows-t">{被遮沟通.创建人 ? `别人记的沟通 ${被遮沟通.条数} 条，你只能看自己记的` : `已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，要看请点进项目`}</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
