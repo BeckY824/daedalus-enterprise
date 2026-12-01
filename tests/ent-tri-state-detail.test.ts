@@ -95,7 +95,7 @@ describe("C10 状态条", () => {
     expect(本人.按钮们).toMatchObject([{ 动作: "继续持有", 字: "我还在跟", 要理由: false, 主: true }]);
     expect(本人.按钮们[0].说明).toBe("「我还在跟」和「写理由继续持有」共用一个额度：每次顺延 30 天、钟不归零；沉睡待定、即将回收两轮各限一次；累计最多 3 次、合计 90 天；已用 0 次");
     expect(本人.旁注).toContain("右上角「更多操作」转让或退回公海");
-    expect(await 条("甲", 95)).toMatchObject({ 按钮们: [], 旁注: "沉睡待定第 30 天（第 120 天）起你也能代选「我还在跟」" });
+    expect(await 条("甲", 95)).toMatchObject({ 按钮们: [], 旁注: "沉睡待定满 30 天（第 120 天）起你也能代选「我还在跟」" });
     expect(await 条("丙", 95)).toMatchObject({ 按钮们: [], 旁注: "沉睡待定阶段由负责人和直属上级处理" });
     expect(await 条("总内", 95)).toMatchObject({ 按钮们: [] });
     await 三态夜扫(早(121));
@@ -167,19 +167,17 @@ describe("C10 逐身份：按钮和服务端判定一致", () => {
   });
 
   /*
-    又是直属上级、又是本线总管理（总内当乙的直属上级）：E-657 起代选从沉睡长度的三分之一起（沉睡 90、待回收 100 → 第 3 天、第 93 天），
-    上级一定在待回收节点前就能代选，「上级还没到代选日、按总管理算」的分支走不到（代码留着兜底）。
-    第 91 天上级还不能代选；第 95 天沉睡轮上级能代选；第 105 天待回收轮按上级给按钮、留痕记上级代选；只是上级的甲照旧没按钮
+    又是直属上级、又是本线总管理（总内当乙的直属上级）：待回收节点 − 沉睡节点 < 30 天的设置下（沉睡 90、待回收 100，代选从第 120 天起），
+    第 105 天上级还不能代选，按总管理算——给「写理由继续持有」、调得成、留痕记总管理代选；只是上级的甲照旧没按钮、调不成。沉睡轮不变
   */
-  it("待回收 · 上级 + 总管理（代选起点 = 沉睡长度三分之一）：沉睡第 3 天前不能、之后按上级代选", async () => {
+  it("待回收 · 上级 + 总管理（上级还没到代选日）：按总管理给按钮、能调成，留痕记总管理代选；沉睡轮照旧不给", async () => {
     const 短 = { 沉睡: 90, 待回收: 100, 进公海: 30 };
     await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: 短, 外贸: 短 } });
     await prisma.entMember.update({ where: { userId: 人.乙.id }, data: { managerId: 人.总内.id } });
-    await 三态夜扫(早(91));
-    expect((await 条("总内", 91))!.状态).toBe("沉睡");
-    expect(await 按钮("总内", 91)).toEqual([]);
-    expect((await 继续持有(人.总内, 客户, null, 白天(91))).ok).toBe(false);
-    expect((await 条("总内", 95))!.按钮们.map((b) => b.动作)).toEqual(["继续持有"]);
+    await 三态夜扫(早(95));
+    expect((await 条("总内", 95))!.状态).toBe("沉睡");
+    expect(await 按钮("总内", 95)).toEqual([]);
+    expect((await 继续持有(人.总内, 客户, null, 白天(95))).ok).toBe(false);
     await 三态夜扫(早(105));
     const 条们 = (await 条("总内", 105))!;
     expect(条们.状态).toBe("待回收");
@@ -188,7 +186,7 @@ describe("C10 逐身份：按钮和服务端判定一致", () => {
     expect((await 继续持有(人.甲, 客户, "还在谈合同", 白天(105))).ok).toBe(false);
     expect((await 继续持有(人.总内, 客户, "还在谈合同", 白天(105))).ok).toBe(true);
     const 末 = await prisma.entCustomerStateLog.findFirst({ where: { customerId: 客户, userId: 人.总内.id }, orderBy: { at: "desc" } });
-    expect(末).toMatchObject({ via: "上级代选", reason: "由 总内 代选：还在谈合同" });
+    expect(末).toMatchObject({ via: "总管理代选", reason: "由 总内 代选：还在谈合同" });
   });
 
   for (const 动作 of ["继续持有", "暂缓回收", "让同事结束项目"] as const) {
