@@ -184,7 +184,7 @@ describe("驻场暂缓 · 落库", () => {
     await 开三态(400);
     const x = await 恢复影响of(c, await 读组织());
     expect(x).toMatchObject({ 总数: 1, 最早日: 日(14), 最早数: 1, 窗内数: 1 });
-    expect(影响话(x)).toContain(`最早一批 ${日(14)} 进公海，共 1 位`);
+    expect(影响话(x)).toContain(`最早一批 ${日(14)} 进公海，最多 1 位`);
   });
 
   it("开始日：手填、不许过去、不填不生效；排在以后的到起日前照常计时，可取消", async () => {
@@ -235,13 +235,57 @@ describe("驻场暂缓 · 落库", () => {
 
   it("续 14 天：暂缓中续 = 到期日顺延 14 天；到期后续 = 从今天重新停表，中间恢复计时的几天照常算", async () => {
     await 开驻场暂缓(管, 乙, 日(0), 时(0));
-    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: true, 到期日: 日(28) });
-    expect(await 算(27)).toMatchObject({ 计时: false });
-    expect(await 算(28)).toMatchObject({ 计时: true, 第几天: 70 });
-    // 到期后（第 33 天，恢复计时 5 天）再续：从第 33 天起再停 14 天
+    // 封顶：第 10 天续，新到期 = min(14 + 14, 10 + 14) = 24（剩余不超过 14 天）
+    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: true, 到期日: 日(24) });
+    expect(await 算(23)).toMatchObject({ 计时: false });
+    expect(await 算(24)).toMatchObject({ 计时: true, 第几天: 70 });
+    // 到期后（第 33 天，恢复计时 9 天）再续：从第 33 天起再停 14 天
     expect(await 续驻场暂缓(管, 时(33))).toMatchObject({ ok: true, 到期日: 日(47) });
     expect(await 算(40)).toMatchObject({ 计时: false });
-    expect(await 算(47)).toMatchObject({ 计时: true, 第几天: 70 + 5 });
+    expect(await 算(47)).toMatchObject({ 计时: true, 第几天: 70 + 9 });
+  });
+
+  it("续封顶：冻结期内续，新到期 = min(原到期 + 14, 今天 + 14)；已满 14 天再点（两个窗口连点）不叠", async () => {
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    // 开始当天剩 14 天，已满：拒绝，到期日不变、不记续次
+    expect(await 续驻场暂缓(管, 时(0))).toMatchObject({ ok: false });
+    expect((await 读驻场暂缓()).当前).toMatchObject({ 到期日: 日(14), 续了几次: 0 });
+    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: true, 到期日: 日(24) });
+    // 同一天另一个窗口再点：已是今天 + 14，不再叠
+    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: false });
+    expect((await 读驻场暂缓()).当前).toMatchObject({ 到期日: 日(24), 续了几次: 1 });
+    // 隔两天再续：只补到今天 + 14
+    expect(await 续驻场暂缓(管, 时(12))).toMatchObject({ ok: true, 到期日: 日(26) });
+  });
+
+  it("已到期的客户：到期后第 N 天续，之前靠冻结才没到期的客户不受影响名单里不出现；同一人第二次被打暂缓同理", async () => {
+    // 客户进了待回收，靠第一段冻结才没到期：到第 20 天（冻结已结束 6 天）续，冻结的历史还在，仍不算已到期
+    await 开三态(190);
+    await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "待回收", enteredDay: 日(-30), noticeCount: 3, lastNoticeDay: 日(-10) } });
+    expect(await 算(0)).toMatchObject({ 计时: true, 第几天: 190 });
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    expect((await 读驻场暂缓()).当前?.不受影响ids).toEqual([]);
+    // 第 20 天：冻结 14 天后走了 6 天 = 第 196 天，没到期（不算冻结会是第 210 天，该进公海）
+    expect(await 算(20)).toMatchObject({ 计时: true, 第几天: 196 });
+    expect(await 算(20)).toMatchObject({ 计时: true, 状态: expect.not.stringMatching(/^该进公海$/) });
+    expect(await 续驻场暂缓(管, 时(20))).toMatchObject({ ok: true, 到期日: 日(34) });
+    expect((await 读驻场暂缓()).当前?.不受影响ids).toEqual([]);
+    // 撤销后同一人第二次被打暂缓：前两段历史照样算冻结
+    await 撤驻场暂缓(管, 时(25));
+    await 开驻场暂缓(管, 乙, 日(30), 时(30));
+    expect((await 读驻场暂缓()).当前?.不受影响ids).toEqual([]);
+  });
+
+  it("无效 / 公海客户挂着原负责人：不被「驻场暂缓」筛出，也不标驻场暂缓", async () => {
+    const 规则们 = await 生效组织规则();
+    const 无效 = (await prisma.customer.create({ data: { name: "无效客户", phone: "", salesOwnerId: 乙, poolInvalidAt: new Date(), createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人四", phone: "13800000004", isPrimary: true } } } })).id;
+    await 开驻场暂缓(管, 乙, 今天, new Date());
+    const 条件 = await 三态筛选条件("驻场暂缓");
+    expect(await prisma.customer.findMany({ where: 条件 ?? {}, select: { id: true } })).toEqual([{ id: 客户 }]);
+    const 标 = await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }, { id: 无效, salesOwnerId: 乙, 在公海: false }, { id: "公海客户", salesOwnerId: 乙, 在公海: true }], 规则们.三态, 今天);
+    expect(标[客户]).toEqual({ 态: "驻场暂缓" });
+    expect(标[无效]).toBeUndefined();
+    expect(标["公海客户"]).toBeUndefined();
   });
 
   it("入口：列表标签、状态筛选、详情状态条都读暂缓；撤销后回到真实状态，别人不受影响", async () => {
@@ -252,12 +296,12 @@ describe("驻场暂缓 · 落库", () => {
     expect(标[客户]).toEqual({ 态: "驻场暂缓" });
     expect(三态标字(标[客户])).toBe("驻场暂缓");
     expect(标[他]).toBeUndefined();
-    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [乙] } });
+    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [乙] }, pool: { is: null }, poolInvalidAt: null });
     const 条 = await 读三态条(管, 客户);
     expect(条).toMatchObject({ 状态: "驻场暂缓", 按钮们: [] });
     expect(await 读三态条(管, 他)).toBeNull();
     await 撤驻场暂缓(管, new Date());
-    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [] } });
+    expect(await 三态筛选条件("驻场暂缓")).toEqual({ salesOwnerId: { in: [] }, pool: { is: null }, poolInvalidAt: null });
     expect(await 读三态条(管, 客户)).toBeNull();
     expect((await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }], 规则们.三态, 今天))[客户]).toBeUndefined();
   });

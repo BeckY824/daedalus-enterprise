@@ -57,7 +57,9 @@ export async function 三态标们(
   const 暂缓存 = await 读驻场暂缓();
   const 暂缓人 = 现在暂缓中(暂缓存, 今天)?.userId ?? null;
   const 暂缓免 = 现在暂缓中(暂缓存, 今天)?.不受影响ids ?? [];
-  const 是暂缓的 = (r: { id: string; salesOwnerId?: string }) => 客户在暂缓(暂缓存, 今天, r.salesOwnerId, r.id);
+  // 无效客户不是「在计时的」，不标暂缓（同筛选条件）
+  const 无效们 = 暂缓人 ? new Set((await prisma.customer.findMany({ where: { id: { in: 要.map((r) => r.id) }, poolInvalidAt: { not: null } }, select: { id: true } })).map((x) => x.id)) : new Set<string>();
+  const 是暂缓的 = (r: { id: string; salesOwnerId?: string }) => !无效们.has(r.id) && 客户在暂缓(暂缓存, 今天, r.salesOwnerId, r.id);
   const 计时的 = 要.filter((r) => !是市场的(r) && !是暂缓的(r));
   for (const r of 要) if (是市场的(r)) 出[r.id] = { 态: "不计时" };
   for (const r of 要) if (!是市场的(r) && 是暂缓的(r)) 出[r.id] = { 态: "驻场暂缓" };
@@ -103,7 +105,7 @@ export async function 三态筛选条件(值: string | undefined): Promise<Prism
   const 暂缓在 = 现在暂缓中(await 读驻场暂缓(), beijingDay(new Date()));
   const 暂缓人 = 暂缓在?.userId ?? null;
   const 免 = 暂缓在?.不受影响ids ?? [];
-  if (值 === "驻场暂缓") return { salesOwnerId: { in: 暂缓人 && !市场.includes(暂缓人) ? [暂缓人] : [] }, ...(免.length ? { id: { notIn: 免 } } : {}) };
+  if (值 === "驻场暂缓") return { salesOwnerId: { in: 暂缓人 && !市场.includes(暂缓人) ? [暂缓人] : [] }, pool: { is: null }, poolInvalidAt: null, ...(免.length ? { id: { notIn: 免 } } : {}) };
   const 钟 = 值 === "沉睡" ? { state: "沉睡" } : { state: "待回收", blocked: 值 === "暂缓回收中" };
   // 暂缓人名下开始暂缓时就到期的客户不受影响，仍按钟筛
   return { entClock: { is: 钟 }, OR: [{ salesOwnerId: { notIn: [...市场, ...(暂缓人 ? [暂缓人] : [])] } }, ...(暂缓人 && 免.length ? [{ id: { in: 免 }, salesOwnerId: { notIn: 市场 } }] : [])] };
