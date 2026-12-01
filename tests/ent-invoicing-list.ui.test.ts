@@ -23,9 +23,9 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
     const 行=[
-      {id:'a',客户:'编造客户有限公司'.repeat(8),订单号:'编造项目订单名称很长很长'.repeat(6),金额:123456.5,币种:'CNY',已开票:false,取消不给:null},
-      {id:'b',客户:'编造客户乙',订单号:'编造项目乙',金额:2000,币种:'USD',已开票:true,取消不给:null},
-      {id:'c',客户:'编造客户丙',订单号:'编造项目丙',金额:3000,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
+      {id:'a',客户:'编造客户有限公司'.repeat(8),订单号:'编造项目订单名称很长很长'.repeat(6),金额:123456.5,金额来源:'合同金额',币种:'CNY',已开票:false,取消不给:null},
+      {id:'b',客户:'编造客户乙',订单号:'编造项目乙',金额:2000,金额来源:'合同金额',币种:'USD',已开票:true,取消不给:null},
+      {id:'c',客户:'编造客户丙',订单号:'编造项目丙',金额:3000,金额来源:'金额',币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
     createRoot(document.getElementById('root')).render(<App><InvoicingView 行={行} 总数={3} 页={1} 每页={20} 能勾={true} 条件={{status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -49,7 +49,7 @@ async function 打开(宽: number): Promise<{ page: Page; errors: string[] }> {
 for (const 宽 of [1280, 390]) {
   it(`${宽} 宽：列头「项目 / 订单」，页面不横滚，行不被长名字撑高`, async () => {
     const { page, errors } = await 打开(宽);
-    expect(await page.locator("thead th").allInnerTexts()).toEqual(expect.arrayContaining(["客户", "项目 / 订单", "金额", "开票状态"]));
+    expect(await page.locator("thead th").allInnerTexts()).toEqual(expect.arrayContaining(["客户", "项目 / 订单", "合同金额", "开票状态"]));
     expect(await page.locator("thead").innerText()).not.toContain("订单号");
     const 量 = await page.evaluate(() => ({
       页横滚: document.documentElement.scrollWidth > window.innerWidth,

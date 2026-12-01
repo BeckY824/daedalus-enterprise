@@ -24,7 +24,10 @@ export type 开票行 = {
   id: string;
   客户: string;
   订单号: string;
-  金额: number;
+  /** 合同金额优先；没填回落 金额；都空 null（界面显示「—」） */
+  金额: number | null;
+  /** 金额取自哪：合同金额没填回落时为「金额」，界面悬停注明 */
+  金额来源: "合同金额" | "金额" | null;
   币种: string;
   已开票: boolean;
   /** 能不能点「取消已开票标记」：null = 能，字 = 不能的原因（服务端按身份和 30 天算好，界面灰着只是提示） */
@@ -85,17 +88,22 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, amount: true, currency: true, invoiced: true, invoicedAt: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, invoiced: true, invoicedAt: true, customer: { select: 显名列 } },
     }),
   ]));
-  const 行 = 取.map((p): 开票行 => ({
+  const 行 = 取.map((p): 开票行 => {
+    const 合同有 = p.contractAmount != null && p.contractAmount > 0;
+    const 金额有 = p.amount != null && p.amount > 0;
+    return {
     id: p.id,
     客户: 客户显名(p.customer),
     订单号: p.name,
-    金额: p.amount,
-    币种: p.currency,
+    金额: 合同有 ? p.contractAmount : 金额有 ? p.amount : null,
+    金额来源: 合同有 ? "合同金额" : 金额有 ? "金额" : null,
+    币种: 合同有 ? (p.contractCurrency || p.currency) : p.currency,
     已开票: p.invoiced,
     取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
-  }));
+    };
+  });
   return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org) };
 }

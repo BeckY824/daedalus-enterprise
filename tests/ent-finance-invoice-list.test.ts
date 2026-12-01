@@ -73,7 +73,7 @@ describe("财务开票列表", () => {
       if (!r.ok) continue;
       expect(r.总数).toBe(3);
       expect(r.行.map((x) => x.订单号).sort()).toEqual(["编造订单一", "编造订单三", "编造订单二"]);
-      expect(r.行.find((x) => x.订单号 === "编造订单二")).toMatchObject({ 客户: "编造客户二", 金额: 2500, 已开票: false });
+      expect(r.行.find((x) => x.订单号 === "编造订单二")).toMatchObject({ 客户: "编造客户二", 金额: 2500, 金额来源: "金额", 已开票: false });
     }
   });
 
@@ -135,9 +135,24 @@ describe("财务开票列表", () => {
   it("接口只返回四样（客户 / 订单号 / 金额 / 开票状态）：没有沟通、提成、联系方式、负责人、备注", async () => {
     const r = await 以(财务, () => 读开票页(财务, {}));
     if (!r.ok) throw new Error("应该放行");
-    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户", "取消不给", "已开票", "币种", "订单号", "金额"].sort());
+    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户", "取消不给", "已开票", "币种", "订单号", "金额", "金额来源"].sort());
     const 文 = JSON.stringify(r);
     for (const 不该有 of ["13900000002", "机密备注", "沟通机密", "测试销售甲", "ownerId", "commission", "remark", "phone"]) expect(文).not.toContain(不该有);
+  });
+
+  it("金额列：合同金额优先（币种取合同币种）、没填回落金额、都空为空", async () => {
+    const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).customerId;
+    const 造 = async (name: string, data: Record<string, unknown>) => (await prisma.project.create({ data: { name, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, ...data } as never })).id;
+    const 甲 = await 造("编造金额甲", { phase: "订单", node: "合同签订", amount: 10, contractAmount: 888, contractCurrency: "USD" });
+    const 乙 = await 造("编造金额乙", { phase: "订单", node: "合同签订", amount: 77 });
+    const 丙 = await 造("编造金额丙", { phase: "订单", node: "合同签订", amount: 0 });
+    const r = await 以(财务, () => 读开票页(财务, { pageSize: "100" } as never));
+    if (!r.ok) throw new Error("应该放行");
+    const 找 = (n: string) => r.行.find((x) => x.订单号 === n);
+    expect(找("编造金额甲")).toMatchObject({ 金额: 888, 金额来源: "合同金额", 币种: "USD" });
+    expect(找("编造金额乙")).toMatchObject({ 金额: 77, 金额来源: "金额" });
+    expect(找("编造金额丙")).toMatchObject({ 金额: null, 金额来源: null });
+    expect([甲, 乙, 丙].length).toBe(3);
   });
 
   it("按开票状态、时间筛，翻页", async () => {
