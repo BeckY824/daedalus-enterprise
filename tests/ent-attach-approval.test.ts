@@ -454,7 +454,7 @@ describe("客户进公海：待处理的挂靠申请直接关（P-挂靠-01 公�
   it("负责人把客户放进公海：申请关成「客户已进公海」，处理人留空、记处理时刻，申请人收到「可去公海领取」；审批人不跟到占位账号上", async () => {
     const x = await 现场();
     const id = await 申请(x);
-    const r = await 作为(x.负责人, () => 放进公海([x.客户.id], "客户主动终止"));
+    const r = await 作为(x.负责人, () => 放进公海([x.客户.id], "线索质量不达标"));
     expect(r).toMatchObject({ ok: true, updated: 1 });
     await 等通知推完();
     const 行 = await prisma.entDupeHit.findUnique({ where: { id } });
