@@ -506,17 +506,25 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
  * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核
  * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注
  */
-async function 合无效原因(projectId: string, 附: { 备注?: string | null; 无效原因?: string | null } | null | undefined): Promise<{ ok: true; 备注: string | null } | { ok: false; error: string }> {
+async function 合无效原因(projectId: string, 附: { 备注?: string | null; 无效原因?: string | null } | null | undefined): Promise<{ ok: true; 备注: string | null; 核附件原因?: string | null } | { ok: false; error: string }> {
   const 备注 = typeof 附?.备注 === "string" ? 附.备注 : null;
   if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注 };
   const 选 = await 选的原因("invalid", 附.无效原因);
   if (!选.ok) return 选;
   if (!选.值) return { ok: true, 备注 };
   // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：改项目节点、终止项目进程两处共用这里
-  const 客户 = 选.值 === 需附件的无效原因 ? await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } }) : null;
-  const 附件错 = await 核无效原因附件(选.值, 客户 ? [客户.customerId] : []);
-  if (附件错) return { ok: false, error: 附件错 };
-  return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n") };
+  // 附件门槛放到权限检查之后：把「要核的原因」交回去，由 改节点 的同事务钩子在能改节点之后核（没权限的人先说没权限）
+  return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 选.值 === 需附件的无效原因 ? 选.值 : null };
+}
+
+/** 附件门槛的钩子：交给 改节点 的 同事务，在权限、待分配、被并拦都过了之后、同一个事务里核（E-637 审查：没权限的人不该先被说缺附件） */
+function 附件钩子(projectId: string, 原因: string | null | undefined) {
+  if (!原因) return undefined;
+  return async (tx: Prisma.TransactionClient) => {
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    const 错 = await 核无效原因附件(原因, p?.customerId ? [p.customerId] : [], tx);
+    return 错 ? { ok: false as const, error: 错 } : null;
+  };
 }
 
 /**
@@ -532,7 +540,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
-    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 入口: 认入口(入口), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
+    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 入口: 认入口(入口), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, exceptionCategory: { select: { name: true } } } });
       const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null;
@@ -657,7 +665,7 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
     const 因 = await 合无效原因(projectId, 附);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 带 = 附 && typeof 附 === "object" ? { categoryId: 附.categoryId ?? null, 备注: 因.备注 } : undefined;
-    const r = await 终止进程(me, projectId, 带);
+    const r = await 终止进程(me, projectId, 带, 因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因) } : undefined);
     if (r.ok && r.变了 && r.到) {
       const 到 = r.到;
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, exceptionCategory: { select: { name: true } } } });

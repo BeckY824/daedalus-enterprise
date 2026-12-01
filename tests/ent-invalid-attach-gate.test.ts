@@ -19,6 +19,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 企业字典 } from "@/lib/enterprise/dict";
 import { 需附件的无效原因, 无效要附件话, 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
+import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户 } from "@/app/(app)/pool/actions";
 import { 改项目节点, 终止项目进程 } from "@/app/(app)/projects/actions";
@@ -89,6 +90,23 @@ describe("核无效原因附件（共用一处）", () => {
   });
 });
 
+describe("最近一条的认法（同号留痕、未来时间）", () => {
+  it("系统同号留痕在后不影响：看它前面那条真沟通", async () => {
+    const c = await 客户();
+    await 沟通(c, { at: 日(3), 附件: true });
+    await prisma.followUp.create({ data: { type: "PHONE", title: `${同号标题}（来源不同）`, content: "系统记的", customerId: c, ownerId: 乙.id, occurredAt: 日(0) } });
+    expect(await 核无效原因附件(需附件的无效原因, [c])).toBeNull();
+    await 沟通(c, { at: 日(1) });
+    expect(await 核无效原因附件(需附件的无效原因, [c])).toBe(无效要附件话);
+  });
+  it("未来时间的沟通不算最近一条", async () => {
+    const c = await 客户();
+    await 沟通(c, { at: 日(2), 附件: true });
+    await 沟通(c, { at: new Date(Date.now() + 5 * 86400000) });
+    expect(await 核无效原因附件(需附件的无效原因, [c])).toBeNull();
+  });
+});
+
 describe("公海标无效", () => {
   it("没附件拒、一行不写；补了带附件的沟通过；别的原因照旧", async () => {
     const c = await 客户();
@@ -100,6 +118,20 @@ describe("公海标无效", () => {
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).poolInvalidAt).toBeNull();
     await 沟通(c, { 附件: true });
     expect(await 标无效客户([c], 需附件的无效原因)).toEqual({ ok: true, updated: 1, unchanged: 0 });
+  });
+  it("销售、市场管理标不了：先说没权限，不说缺附件", async () => {
+    const c = await 客户();
+    当(乙);
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
+    const 市管 = await 造人("mm", "市管", "SALES");
+    await prisma.entMember.create({ data: { userId: 市管.id, bizRole: "marketing_mgr" } });
+    for (const u of [乙, 市管]) {
+      当(u);
+      const r = await 标无效客户([c], 需附件的无效原因);
+      expect(r.ok).toBe(false);
+      expect((r as { error?: string }).error).not.toBe(无效要附件话);
+    }
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).poolInvalidAt).toBeNull();
   });
   it("没有沟通拒；别的原因不受影响", async () => {
     const c = await 客户();
@@ -120,20 +152,56 @@ describe("项目页入口：改项目节点、终止项目进程、线索初判"
     const id = await 项目(c);
     await 沟通(c);
     for (const r of [
-      await 改项目节点(id, { phase: "线索", node: "线索流失" } as never, { 无效原因: 需附件的无效原因 }),
+      await 改项目节点(id, { phase: "线索", node: "线索验证", result: "线索流失" } as never, { 无效原因: 需附件的无效原因 }),
       await 终止项目进程(id, { 无效原因: 需附件的无效原因 }),
     ]) expect(r).toMatchObject({ ok: false, error: 无效要附件话 });
     const 别 = await 终止项目进程(id, { 无效原因: "联系方式无效" });
     expect((别 as { error?: string }).error).not.toBe(无效要附件话);
   });
-  it("改项目节点、终止项目进程：有附件时不被这道门拦", async () => {
+  it("改项目节点：有附件真写入（结局落线索流失）", async () => {
     const c = await 客户();
     const id = await 项目(c);
     await 沟通(c, { 附件: true });
-    const a = await 终止项目进程(id, { 无效原因: 需附件的无效原因 });
-    expect((a as { error?: string }).error).not.toBe(无效要附件话);
-    const b = await 改项目节点(id, { phase: "线索", node: "线索流失" } as never, { 无效原因: 需附件的无效原因 });
-    expect((b as { error?: string }).error).not.toBe(无效要附件话);
+    当(乙);
+    const b = await 改项目节点(id, { phase: "线索", node: "线索验证", result: "线索流失" } as never, { 无效原因: 需附件的无效原因, 备注: "客户说不做了" });
+    expect(b).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
+  });
+  it("终止项目进程：有附件真写入", async () => {
+    const c = await 客户();
+    const id = await 项目(c);
+    await 沟通(c, { 附件: true });
+    当(乙);
+    const a = await 终止项目进程(id, { 无效原因: 需附件的无效原因, 备注: "客户说不做了" });
+    expect(a).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeTruthy();
+  });
+  it("终止项目进程：别的原因不带附件也写入", async () => {
+    const c = await 客户();
+    const id = await 项目(c);
+    当(乙);
+    expect(await 终止项目进程(id, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeTruthy();
+  });
+  it("没权限的人（销售管理、非负责人销售）：先说没权限，不说缺附件", async () => {
+    const c = await 客户();
+    const id = await 项目(c);
+    await 沟通(c);
+    const 销管 = await 造人("sm", "销管", "SALES");
+    await prisma.entMember.create({ data: { userId: 销管.id, bizRole: "sales_mgr" } });
+    const 丙 = await 造人("bing", "丙", "SALES");
+    await prisma.entMember.create({ data: { userId: 丙.id, bizRole: "sales" } });
+    for (const u of [销管, 丙]) {
+      当(u);
+      for (const r of [
+        await 改项目节点(id, { phase: "线索", node: "线索验证", result: "线索流失" } as never, { 无效原因: 需附件的无效原因 }),
+        await 终止项目进程(id, { 无效原因: 需附件的无效原因 }),
+      ]) {
+        expect(r.ok).toBe(false);
+        expect((r as { error?: string }).error).not.toBe(无效要附件话);
+      }
+    }
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeNull();
   });
   it("线索初判：没附件拒、没沟通拒、有附件过；别的原因不受影响", async () => {
     const c = await 客户();
@@ -143,9 +211,11 @@ describe("项目页入口：改项目节点、终止项目进程、线索初判"
     await 沟通(c);
     expect(await 判(需附件的无效原因)).toEqual({ ok: false, error: 无效要附件话 });
     expect((await 判("联系方式无效")).ok).toBe(true);
+    expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: id } })).invalidReason).toBe("联系方式无效");
     const c2 = await 客户();
     const id2 = await 项目(c2);
     await 沟通(c2, { 附件: true });
     expect((await 销售初判(乙, id2, "无效", { invalidReason: 需附件的无效原因 })).ok).toBe(true);
+    expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: id2 } })).invalidReason).toBe(需附件的无效原因);
   });
 });

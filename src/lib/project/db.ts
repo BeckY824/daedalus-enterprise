@@ -507,6 +507,7 @@ export async function 改节点(
  */
 export async function 终止进程(
   me: 谁, projectId: string, 附?: { categoryId?: string | null; 备注?: string | null },
+  选项?: { 同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null> },
 ): Promise<结果 & { 变了?: boolean; 到?: 位置 }> {
   if (!企业版()) return { ok: false, error: "终止进程只在企业版有" };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true, node: true, result: true } });
@@ -517,7 +518,7 @@ export async function 终止进程(
   const 结局 = 终止结局(p, 字典);
   if (!结局) return { ok: false, error: "认不出项目在哪个阶段，刷新看看" };
   const 到: 位置 = { ...本套位置({ phase: p.phase, node: p.node }, 字典), result: 结局 };
-  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null });
+  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null }, 选项?.同事务 ? { 同事务: 选项.同事务 } : undefined);
   return r.ok ? { ...r, 到 } : r;
 }
 
