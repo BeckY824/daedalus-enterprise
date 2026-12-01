@@ -7,10 +7,10 @@ import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { bucketOf, 刻度们, type 粒度 } from "./data";
 import { 项目漏斗of, type 漏斗格 } from "./funnel";
-import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
+import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
-import { 订单展示金额, 订单金额列, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
+import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选条件 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
@@ -186,7 +186,7 @@ function 后售分组(行们: readonly 后售行[]) {
   const 桶 = () => new Map<string, 组>();
   const 们 = { 不在公海: 桶(), 在公海: 桶(), 结了: 桶(), 领走的历史: 桶() };
   const 记 = (m: Map<string, 组>, r: 后售行, 全键: boolean) => {
-    const 钱 = 订单展示金额(r);
+    const 钱 = 合计金额(r);
     const g: 组 = 全键
       ? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, ownerId: r.ownerId, _count: { _all: 0 }, _sum: { amount: 0 } }
       : { phase: r.phase, node: r.node, result: r.result, _count: { _all: 0 }, _sum: { amount: 0 } };
@@ -239,7 +239,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
   const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
-  // 金额按「订单展示金额」（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
+  // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
   const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
   const 不在公海条件 = 并条件(范围, { pooledAt: null });
@@ -259,7 +259,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     数组(在公海条件),
     数结了(结了条件),
     // 外币：在跟的、不是本位币、金额大于 0 的个数（分组的金额是合计，看不出哪几个是 0，单数）
-    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币)) }),
+    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币), { NOT: 历史成交无合同的 }) }),
     数组(领走的历史条件),
     后售那些,
     流失去向们(范围),
@@ -404,7 +404,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...订单金额列 } }),
+    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列 } }),
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
     后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
@@ -450,7 +450,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     合计[r]++;
     if (r === "成功交付") {
       进桶(p.closedAt!, "成功交付");
-      const 钱 = 订单展示金额(p);
+      const 钱 = 合计金额(p);
       const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
       if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
       合计.交付金额 += 算;

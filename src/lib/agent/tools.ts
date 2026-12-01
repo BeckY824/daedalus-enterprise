@@ -26,7 +26,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
-import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
+import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
@@ -954,6 +954,8 @@ export const TOOLS: Tool[] = [
             多久没动: `${dayjs().diff(p.updatedAt, "day")} 天`,
             ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
             ...(是仅记录用(p) ? { 数据来源: `${来源字(p.source)}（为记一条沟通建的，不算在推、不计入个数和统计）` } : {}),
+            // 历史成交・无合同（E-672 第四节）：个数照算，金额不进合计；AI 汇总订单金额时要扣掉，别把它说成「金额 0 的订单」
+            ...(是历史成交无合同(p) ? { 数据来源: `${来源字(p.source)}（已成交但没有合同的老单：算订单个数，金额不计入合计）` } : {}),
           })),
         },
       };

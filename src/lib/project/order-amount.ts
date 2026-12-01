@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 历史成交无合同的, 是历史成交无合同 } from "./system-created";
 
 /**
  * 订单阶段的金额口径（客户 12-01 定）：订单阶段一律以「合同金额」contractAmount 为准（币种用合同币种 contractCurrency），
@@ -8,7 +9,7 @@ import type { Prisma } from "@/generated/prisma";
  *
  * 取舍：合同金额只认「空（null）」才退回金额，0 算填了；合同币种空（老数据只填了金额）时币种退回项目币种 currency。
  */
-export type 带金额的项目 = { phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null };
+export type 带金额的项目 = { phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null; source?: string | null };
 
 /** 订单展示金额(项目) → 这个项目现在算多少钱、什么币种 */
 export function 订单展示金额(p: 带金额的项目): { 数: number; 币种: string } {
@@ -16,8 +17,19 @@ export function 订单展示金额(p: 带金额的项目): { 数: number; 币种
   return { 数: p.amount, 币种: p.currency };
 }
 
+/**
+ * 「合计」用的金额：同 订单展示金额，只是「历史成交・无合同」的单记 0（E-672 第四节，system-created.ts 历史成交无合同来源）。
+ * 个数照旧算；单个项目自己的金额栏（卡片、列表、详情）仍用 订单展示金额。凡是把金额加起来的地方（列头、数据页、渠道统计累计成交）用这个
+ */
+export function 合计金额(p: 带金额的项目): { 数: number; 币种: string } {
+  const 钱 = 订单展示金额(p);
+  return 是历史成交无合同(p) ? { 数: 0, 币种: 钱.币种 } : 钱;
+}
+
 /** 取这两列就够订单展示金额用（select 里展开） */
 export const 订单金额列 = { phase: true, amount: true, currency: true, contractAmount: true, contractCurrency: true } as const;
+/** 合计用（合计金额）还要多取来源 */
+export const 合计金额列 = { ...订单金额列, source: true } as const;
 
 /** 库里等价条件：订单阶段、合同金额有值（这批取合同金额 + 合同币种） */
 export const 订单取合同条件: Prisma.ProjectWhereInput = { phase: "订单", contractAmount: { not: null } };
@@ -37,7 +49,7 @@ export function 展示外币条件(币: string): Prisma.ProjectWhereInput {
   };
 }
 
-type 分组行<K extends string> = { [P in K]: P extends "currency" ? string : unknown } & { currency: string; _count: { _all: number }; _sum: { amount: number } };
+type 分组行<K extends string> = { [P in K]: P extends "currency" ? string : unknown } & { currency: string; _count: { _all: number }; _sum: { amount: number }; 无合同?: number };
 
 /**
  * 按展示金额分组合计（SQL 侧等价表达）：groupBy 没法写 coalesce，就拆两句——
@@ -52,21 +64,24 @@ export async function 按展示金额分组<K extends string>(
   by: readonly K[],
 ): Promise<分组行<K>[]> {
   const proj = db.project as { groupBy: (a: unknown) => Promise<Record<string, unknown>[]> };
-  const [一, 二] = await Promise.all([
-    proj.groupBy({ by: [...by], where: { AND: [where, 订单不取合同条件] }, _count: { _all: true }, _sum: { amount: true } }),
+  // ① 里排掉「历史成交・无合同」的单（金额不进合计）；它们由 ③ 单独数个数并回同一组、金额记 0，另记 无合同 个数给列头悬停用
+  const [一, 二, 三] = await Promise.all([
+    proj.groupBy({ by: [...by], where: { AND: [where, 订单不取合同条件, { NOT: 历史成交无合同的 }] }, _count: { _all: true }, _sum: { amount: true } }),
     proj.groupBy({ by: [...by, "contractCurrency"], where: { AND: [where, 订单取合同条件] }, _count: { _all: true }, _sum: { contractAmount: true } }),
+    proj.groupBy({ by: [...by], where: { AND: [where, 历史成交无合同的] }, _count: { _all: true } }),
   ]);
   const 出 = new Map<string, 分组行<K>>();
-  const 并 = (行: Record<string, unknown>, 币种: string, 个: number, 钱: number) => {
+  const 并 = (行: Record<string, unknown>, 币种: string, 个: number, 钱: number, 无合同 = 0) => {
     const 键值: Record<string, unknown> = {};
     for (const k of by) 键值[k] = k === "currency" ? 币种 : 行[k];
     const key = JSON.stringify(by.map((k) => 键值[k]));
     const 有 = 出.get(key) as 分组行<K> | undefined;
-    if (有) { 有._count._all += 个; 有._sum.amount += 钱; return; }
-    出.set(key, { ...键值, _count: { _all: 个 }, _sum: { amount: 钱 } } as unknown as 分组行<K>);
+    if (有) { 有._count._all += 个; 有._sum.amount += 钱; if (无合同) 有.无合同 = (有.无合同 ?? 0) + 无合同; return; }
+    出.set(key, { ...键值, _count: { _all: 个 }, _sum: { amount: 钱 }, ...(无合同 ? { 无合同 } : {}) } as unknown as 分组行<K>);
   };
   for (const r of 一) 并(r, r.currency as string, (r._count as { _all: number })._all, ((r._sum as { amount: number | null }).amount) ?? 0);
   for (const r of 二) 并(r, ((r.contractCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { contractAmount: number | null }).contractAmount) ?? 0);
+  for (const r of 三) 并(r, r.currency as string, (r._count as { _all: number })._all, 0, (r._count as { _all: number })._all);
   return [...出.values()];
 }
 
@@ -85,9 +100,9 @@ export async function 按展示金额分组含待核<K extends string>(
     const key = JSON.stringify(by.map((k) => (g as Record<string, unknown>)[k]));
     const 有 = 出.get(key);
     const 待 = g.amountPending ? g._count._all : 0;
-    if (有) { 有._count._all += g._count._all; 有._sum.amount += g._sum.amount; 有.待核 += 待; continue; }
+    if (有) { 有._count._all += g._count._all; 有._sum.amount += g._sum.amount; 有.待核 += 待; if (g.无合同) 有.无合同 = (有.无合同 ?? 0) + g.无合同; continue; }
     const { amountPending: _略, ...余 } = g;
-    出.set(key, { ...余, _count: { _all: g._count._all }, _sum: { amount: g._sum.amount }, 待核: 待 } as unknown as 分组行<K> & { 待核: number });
+    出.set(key, { ...余, _count: { _all: g._count._all }, _sum: { amount: g._sum.amount }, 待核: 待, ...(g.无合同 ? { 无合同: g.无合同 } : {}) } as unknown as 分组行<K> & { 待核: number });
   }
   return [...出.values()];
 }

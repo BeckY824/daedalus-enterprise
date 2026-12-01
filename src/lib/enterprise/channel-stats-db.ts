@@ -22,7 +22,7 @@ import { 权限组织 } from "./org";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
 import { 是补建, 不进统计, 补建批次 } from "@/lib/project/system-created";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";
-import { 订单展示金额 } from "@/lib/project/order-amount";
+import { 合计金额 } from "@/lib/project/order-amount";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -64,7 +64,7 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
       where: 渠道项目条件(渠道ids),
       select: {
         id: true, createdAt: true, creatorId: true, importBatch: true, importTodo: true,
-        channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true,
+        channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true,
         customer: { select: { channelId: true } },
         entLeadVerify: { select: { verdict: true } },
         // 不在这里 orderBy：Prisma 6.16 父行过千时嵌套关系带 orderBy 会让查询引擎崩（record.rs「no entry found for key」），取回来再排
@@ -86,7 +86,7 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
 
 function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项目[] {
   return 行.map((p) => ({
-    channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: 订单展示金额(p).数, currency: 订单展示金额(p).币种, ...(p.amountPending ? { amountPending: true } : {}), createdAt: p.createdAt,
+    channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: 合计金额(p).数, currency: 合计金额(p).币种, ...(p.amountPending ? { amountPending: true } : {}), createdAt: p.createdAt,
     ...(是补建(p) ? { 补建: true } : {}),
     ...(待认领们.has(p.id) ? { 待认领: true } : {}),
     // 线索验证的判定：有效线索 只认「有效线索」（同看板，channel-stats.ts 是有效线索）
