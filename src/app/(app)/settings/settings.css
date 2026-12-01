@@ -220,3 +220,13 @@
 .set-days-log { margin-top: 12px; }
 .set-days-log ul { margin: 4px 0 0; padding-left: 18px; }
 .set-days-log li { overflow-wrap: anywhere; }
+
+/* 改必填清单前试算、改回上一版（C-05 / C-02）：RevertTrial.tsx */
+.set-card-fit { min-width: 0; }
+.set-trial { min-width: 0; margin: var(--s1, 4px) 0 var(--s2, 8px); color: var(--text-muted); overflow-wrap: anywhere; }
+.set-trial-warn { color: var(--text); }
+.set-trial-hint { color: var(--text-muted); }
+.set-trial-gap { margin-bottom: var(--s2, 8px); }
+.set-trial-err { margin-top: var(--s2, 8px); color: var(--danger-text); }
+.set-trial-list { margin: var(--s1, 6px) 0 0; padding-left: 20px; }
+.set-trial-list > li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
