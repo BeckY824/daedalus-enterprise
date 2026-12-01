@@ -67,10 +67,7 @@ export const 待分配转让不能生效 = "原负责人在这位客户下还有
 export async function 待分配占位的客户(db: Prisma.TransactionClient | typeof prisma, 人: string, customerIds: string[]): Promise<Set<string>> {
   if (!企业版() || !customerIds.length) return new Set();
   // 带「不为空」的 IN 过 999 位 Prisma 拆不了批：每段 500 位查
-  const 们 = await 分段查(customerIds, (段) => 看全部(() => db.project.findMany({
-    where: { customerId: { in: 段 }, ownerId: 人, awaitAssignAt: { not: null }, pooledAt: null, deletedAt: null },
-    select: { customerId: true },
-  })));
+  const 们 = await 分段查(customerIds, (段) => 看全部(() => db.project.findMany({ where: { customerId: { in: 段 }, ownerId: 人, awaitAssignAt: { not: null }, pooledAt: null, deletedAt: null }, select: { customerId: true } })));
   return new Set(们.map((p) => p.customerId));
 }
 
