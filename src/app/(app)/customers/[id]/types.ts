@@ -155,6 +155,11 @@ export type RecordProps = {
    * 页面把服务端动作（pool/actions 恢复有效客户）当参数递进来；不给 = 不摆，领取灰着、写原因
    */
   恢复无效?: (ids: string[]) => Promise<{ ok: true; updated: number; unchanged: number } | { ok: false; error: string }>;
+  /**
+   * 无效客户上有还在等的「申请恢复」、我是收到申请的在岗系统管理员（E-599 二）：详情页摆「驳回申请」，弹框写理由（预填可改、必填），申请人收到「未恢复」通知。
+   * 页面把服务端动作（notice-actions 驳回恢复申请）当参数递进来；不给 = 不摆
+   */
+  驳回申请?: (客户id: string, 理由: string) => Promise<{ ok: true; 提示: string; 已处理?: true } | { ok: false; error: string }>;
   /** 换负责人记录（企业版 D-36），时间正序；左栏「历史负责人」用，没有就不摆 */
   换负责人记录?: import("@/lib/owner-log").换负责人记录[];
   /**

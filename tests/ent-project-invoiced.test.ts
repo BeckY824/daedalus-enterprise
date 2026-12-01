@@ -168,7 +168,7 @@ describe("谁能取消（E-363 四②）", () => {
     expect(await 读(项目id)).toEqual({ invoiced: false, invoicedById: null, invoicedAt: null });
     const 痕 = await 日志(项目id);
     expect(痕.map((x) => x.action)).toEqual(["invoice", "invoice-undo"]);
-    expect(痕[1].summary).toContain("撤回已开票（负责人 测试财务乙；原来 测试财务乙");
+    expect(痕[1].summary).toContain("取消已开票标记（负责人 测试财务乙；原来 测试财务乙");
     expect(JSON.parse(痕[1].detail!)).toMatchObject({ 已开票: false, 原勾的人: 被指定.id });
     // 撤了能再勾，重新起算
     expect(await 以(被指定, () => 勾项目已开票(项目id, true))).toEqual({ ok: true, 变了: true });
@@ -233,7 +233,7 @@ describe("历史变更项目块", () => {
     await 以(管, () => 勾项目已开票(项目id, false));
     const 页 = await 项目历史页(项目id, (x) => x);
     const 开票 = 页.行们.flatMap((r) => (r.种 === "事件" ? [r.事件] : r.事件们)).filter((e) => e.标 === "开票");
-    expect(开票.map((e) => e.文)).toEqual(["撤回已开票", "标为已开票"]);
+    expect(开票.map((e) => e.文)).toEqual(["取消已开票标记", "标为已开票"]);
     expect(开票[0].因[0]).toBe("负责人 测试财务乙");
     expect(开票[0].因[1]).toMatch(/^原来 测试管 \d{4}-\d{2}-\d{2} \d{2}:\d{2} 勾的$/);
     expect(开票[1].因).toEqual(["负责人 测试财务乙"]);
@@ -309,7 +309,7 @@ describe("看得到就能勾（E-373 ①）、负责人看得到记录（E-373 �
     await 以(管, () => 勾项目已开票(销售项目, false));
     const 格 = await 以(销售, async () => 已开票格of(销售, await 权限组织(), { id: 销售项目, invoiced: false, invoicedAt: null }, null));
     expect(格.能勾).toBe(false);
-    expect(格.记录?.map((r) => [r.谁, r.文, r.因[0]])).toEqual([["测试管", "撤回已开票", "负责人 测试销售甲"], ["测试财务乙", "标为已开票", "负责人 测试销售甲"]]);
+    expect(格.记录?.map((r) => [r.谁, r.文, r.因[0]])).toEqual([["测试管", "取消已开票标记", "负责人 测试销售甲"], ["测试财务乙", "标为已开票", "负责人 测试销售甲"]]);
     expect(格.记录![0].因[1]).toMatch(/^原来 测试财务乙 /);
     // 没勾过的项目不带记录
     const 空 = await 以(被指定, async () => 已开票格of(被指定, await 权限组织(), { id: 项目id, invoiced: false, invoicedAt: null }, null));

@@ -11,12 +11,14 @@ import { recordAudit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 我的通知, 未读通知数, 标通知已读, 全部通知已读, type 通知行 } from "@/lib/enterprise/notify";
 import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
 import { 我能放弃的, 放弃链接项目 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
+import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
+import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 
 /** 铃铛里一批最多判几条能放弃（通知最近 30 条，带放弃链接的只是其中一部分） */
 const 铃铛放弃最多 = 30;
@@ -33,10 +35,19 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
   // 去项目页的链接换成项目页会跳去的最终地址（跳转优化 PR-A：点了不经过重定向那段空白；?giveup=1 照样带着，同项目页那条跳转）。
   // 放弃项目 按原链接认，先认再换
   const 到 = await 改直达链接们(me, 行们.map((r) => r.link));
+  // 「申请恢复」那条：我是接收人、客户此刻还是无效、申请还在等的才给「驳回」（E-599 二）；已恢复 / 已驳回 / 我不是接收人都不摆
+  const 申请客户 = (r: 通知行) => (r.kind === 申请通知种类 ? /^\/customers\/([^/?#]+)$/.exec(r.link ?? "")?.[1] : undefined);
+  const 驳回们 = new Set<string>();
+  const 申请们 = [...new Set(行们.map(申请客户).filter((x): x is string => !!x))];
+  if (申请们.length && 系统管理员们(await 读组织()).includes(me.id)) {
+    const 无效 = await prisma.customer.findMany({ where: { id: { in: 申请们 }, poolInvalidAt: { not: null }, pool: { isNot: null } }, select: { id: true } });
+    for (const c of 无效) if (await 有待驳回申请(c.id)) 驳回们.add(c.id);
+  }
   return {
     行们: 行们.map((r, i) => {
       const id = 放弃链接项目(r.link);
-      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id } : {}) };
+      const 客 = 申请客户(r);
+      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id } : {}), ...(客 && 驳回们.has(客) ? { 驳回客户: 客 } : {}) };
     }),
     未读,
   };
@@ -60,6 +71,14 @@ export async function 全部标已读(): Promise<number> {
   const me = await requireUser();
   await 全部通知已读(me.id);
   return 0;
+}
+
+/** 驳回「申请恢复无效客户」（E-599 二）：铃铛、客户详情页共用；只有收到申请的在岗系统管理员，理由必填 */
+export async function 驳回恢复申请(客户id: string, 理由: string): Promise<驳回结果> {
+  const me = await requireUser();
+  const r = await 驳回恢复申请内核(me, String(客户id ?? ""), String(理由 ?? ""));
+  if (r.ok) revalidatePath(`/customers/${客户id}`);
+  return r;
 }
 
 /* ───────────────────────── 飞书推送开关 ───────────────────────── */

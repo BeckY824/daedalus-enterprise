@@ -22,6 +22,7 @@ import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources"
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
 import { 查重可领, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "@/lib/enterprise/repeat-inquiry";
@@ -182,5 +183,19 @@ export async function 恢复无效并重查(类型: string, 值: string): Promis
       return { ok: true, 已不在: true, 提示: 查.ok && 查.状态 !== "公海待捞" ? 查.提示 : 查重提示.被别人恢复了, 查 };
     }
     return { ok: true, 提示: "已恢复成有效客户，可以照常领取或分配", 查: await 查号码内核(类型, 值, false) };
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 查重撞上「已标无效」的客户、我自己恢复不了：当场「申请恢复这个客户」，给在岗系统管理员发站内通知（lib/enterprise/restore-request.ts）。
+ * 只认号码不认 id（申请人看不到无效客户的其他信息），服务端重查确实撞到一家已标无效的公海客户才发；同一人同一客户 24 小时一次
+ */
+export async function 申请恢复无效号码的客户(类型: string, 值: string): Promise<申请结果> {
+  try {
+    const me = await requireUser();
+    if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+    const 号 = 验号码(类型, 值);
+    if (!号.ok) return { ok: false, error: 号.提示 };
+    return await 申请恢复无效客户(me, 号);
   } catch (e) { return 不在了(e); }
 }
