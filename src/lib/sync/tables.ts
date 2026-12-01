@@ -124,6 +124,8 @@ export const 不同步表 = [
   "EntMergeRequest", "EntMergeApprover",
   // 企业版单日放回上限的审批单（迁移 199）：同上；只在这台服务器上审批、放回
   "EntReleaseCap",
+  // 企业版客户背调（2026-11-12，migrations/183）：同上
+  "EntCustomerResearch",
 ] as const;
 
 /**
@@ -282,6 +284,8 @@ export const 指向人的列: [string, string][] = [
   ["EntReleaseCap", "userId"],
   ["EntReleaseCap", "approverId"],
   ["EntReleaseCap", "decidedById"],
+  // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
+  ["EntCustomerResearch", "createdById"],
 ];
 
 /**

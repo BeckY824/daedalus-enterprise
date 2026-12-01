@@ -1,6 +1,7 @@
 /**
  * 背调去哪儿搜、去哪儿读网页、找谁扣次数——「通道」。编排（run.ts）只认这四个动作，不管背后是谁。
  *
+ *   企业    企业版私有部署：模型和联网搜索都走「设置 → AI 接入」配的中转站，读页、核验在本机（ent-channel.ts，2026-11-12）
  *   云端    桌面端登录了我们的账号：打 /api/gateway/v1/research/*，设备令牌鉴权，扣的是这个账号的 AI 次数。
  *           搜索 Key 在服务器上（中转站自带的 Claude / GPT 搜索），桌面端永远拿不到
  *   模拟    开发、单测、e2e：不联网、不花钱，结果是编的（.example 域名），见 mock.ts
@@ -15,9 +16,11 @@ import { 模拟通道 } from "./mock";
 import { 网关模型 } from "./gateway-model";
 import type { 模型调用 } from "./run";
 import type { 核验请求, 核验回应 } from "./verify/types";
+import { getLlmConfig, type LlmConfig } from "../llm-config";
+import { 企业通道 } from "./ent-channel";
 
 export type 背调通道 = {
-  名: "云端" | "模拟";
+  名: "云端" | "模拟" | "企业";
   /** 这次背调扣了几次（开始以后是服务器回的实数；开始前是 0） */
   扣次: number;
   /** 最后打分 + 写报告用哪个模型：服务器在 start 的回应里定（固定 gpt-5.5，「保证最后回复的质量」）；开始前是猜的 */
@@ -150,12 +153,16 @@ export function 云端通道(cfg: { baseUrl: string; apiKey: string; models: str
  * 界面上摆不摆背调的入口（首页的「背调」键、客户页的「背调」按钮、「帮我背调 X」直接出背调卡）。
  *
  * 和下面 选通道 是同一套判断（桌面端那条死代码第三批删了）：
- * 开发和 mock 也摆。剩下的是不在桌面端的正式环境——自部署 / 企业版网页，那里永远走不通，
- * 摆出来只会点出一句「背调目前只在桌面端可用」，所以干脆不摆（10-24，企业版 10-27 测试前）
+ * 开发和 mock 也摆；企业版开了 AI（设置 → AI 接入配了中转站，有AI = llmEnabled()）也摆，走企业通道（2026-11-12）。
+ * 剩下的是不在桌面端的正式环境——自部署、没配 AI 的企业版，那里走不通，摆出来只会点出一句用不了，所以不摆（10-24）
  */
-export function 背调有入口(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.CRM_RESEARCH_CHANNEL === "mock" || env.NODE_ENV !== "production";
+export function 背调有入口(env: NodeJS.ProcessEnv = process.env, 有AI = false): boolean {
+  if (env.CRM_RESEARCH_CHANNEL === "mock" || env.NODE_ENV !== "production") return true;
+  return env.CRM_ENTERPRISE === "1" && 有AI;
 }
+
+/** 企业版没配 AI（设置 → AI 接入）就背调不了：这一句 */
+export const 企业没接AI话 = "AI 还没接入：请在设置 → AI 接入配好中转站后再背调";
 
 /**
  * 这台机器上背调走哪条通道。
@@ -163,8 +170,16 @@ export function 背调有入口(env: NodeJS.ProcessEnv = process.env): boolean {
  * CRM_RESEARCH_CHANNEL=mock 强制走模拟（e2e、演示）；开发环境没登录云端时也走模拟，省得每次开发都要登录。
  * 正式环境没登录云端就是用不了——不偷偷退到模拟，那样人会拿一份编的报告当真。
  */
-export async function 选通道(env: NodeJS.ProcessEnv = process.env): Promise<通道结果> {
+export async function 选通道(env: NodeJS.ProcessEnv = process.env, 读配置: () => Promise<LlmConfig | null> = getLlmConfig): Promise<通道结果> {
   if (env.CRM_RESEARCH_CHANNEL === "mock") return { ok: true, 通道: 模拟通道() };
+  /*
+    企业版（2026-11-12）：正式环境走企业通道，用设置里配的中转站；没配就说清去哪配，不退到模拟（那会拿编的报告当真）。
+    开发环境照旧走模拟，省得本机开发一点背调就真花中转站的钱；要在本机试企业通道设 CRM_RESEARCH_CHANNEL=ent
+  */
+  if (env.CRM_ENTERPRISE === "1" && (env.NODE_ENV === "production" || env.CRM_RESEARCH_CHANNEL === "ent")) {
+    const cfg = await 读配置();
+    return cfg ? { ok: true, 通道: 企业通道(cfg, env) } : { ok: false, error: 企业没接AI话 };
+  }
   // 原来桌面端登录了云端走 云端通道 那一支，死代码第三批删了（企业版里 本地模式() 恒为假）；云端通道 本身还留着，见报告
   if (env.NODE_ENV !== "production") return { ok: true, 通道: 模拟通道() };
   return { ok: false, error: "背调目前只在桌面端可用" };

@@ -41,6 +41,8 @@ import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -384,6 +386,8 @@ export default async function CustomerDetailPage({
       })() : undefined}
       只能看的格={await 只能看的格P}
       管理员只读={企 && 只读角色(me, 组织)}
+      // 企业版客户背调卡（11-12）：能编辑这位客户的人才摆发起按钮；只读 / 只读管理员 / 切换视图只看历史。服务端发起时再判一遍（ent-store.ts 客户背调挡）
+      企业背调={企 ? { 能发起: !只读 && !(await 正在切换视图()) && 能发起客户背调(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织) } : undefined}
       // 资料格给不给点、摆不摆笔：和 patchCustomer / patchCustomerRegion 的 改客户挡 同一口径（PR #401 实操：总管理看别人的、公海客户原来有笔存不了）
       // 公海里改的入口不摆，删按删除挡另判（#403 审查）：删联系人 = deleteContact 的 删除挡（负责人本人或系统管理员）；删联系人附件 = access.ts 公海里只按系统管理员
       资料改挡={企 && !只读 ? await (async () => {

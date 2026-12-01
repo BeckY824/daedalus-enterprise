@@ -83,7 +83,14 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      // 浏览器断开 / 点停以后流已经取消，enqueue 会抛「Controller is already closed」：不能让它冲破后面的收尾（背调停下也记 1 次的那步）
+      const send = (obj: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        } catch {
+          /* 对面已经走了 */
+        }
+      };
       const emit: Emit = (e) => send({ type: "step", at: Date.now(), ...e });
       try {
         /**
@@ -187,7 +194,11 @@ export async function POST(req: Request) {
                   : "生成失败";
         send({ type: "result", ok: false, error: msg, ...(超时 ? { code: AI流错误码.超时 } : {}) });
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          /* 已经取消 */
+        }
       }
     },
   });
