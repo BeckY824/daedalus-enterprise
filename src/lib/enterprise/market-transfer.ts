@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 带走一位, 数进手的持有项目, 数随客户带走的公海持有项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
@@ -94,16 +94,13 @@ export async function 公海项目市场转(
   p: { id: string; customerId: string },
   接手人: string,
   自己领: boolean,
-  只带线: string | null = null,
 ): Promise<{ 原: string; 另进: number } | null> {
   if (!企业版()) return null;
   // 老客户重复咨询的线索：客户不动（重复咨询不转客户）
   if (重复咨询不转客户(await 看全部(() => db.project.findUnique({ where: { id: p.id }, select: { source: true } })))) return null;
   const 客户 = await 看全部(() => db.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } }, creator: { select: { userId: true } } } }));
   if (!客户 || !公海项目算市场转(org, 客户, 接手人, 自己领)) return null;
-  // E-494 r5：市场转客户（客户不在客户公海）时，转客户给销售还会把客户名下本线的公海项目一起带走，也算进持有数（多拦可以、漏拦不行）
-  const 另公海 = await 数随客户带走的公海持有项目(p.customerId, 只带线, [p.id], db);
-  return { 原: 客户.salesOwnerId, 另进: (await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db)) + 另公海 };
+  return { 原: 客户.salesOwnerId, 另进: await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db) };
 }
 
 /**
@@ -118,8 +115,8 @@ export async function 公海项目市场转(
  * 推节点（审核 11-18，market-assign-node.ts）：原负责人（市场）自己的、同事待分配的项目停在潜客培育的，进线索验证，记在 推节点，撤销推回；
  * 同事在推的（P-转-07 一起带过来的，可能是销售自己建的）不推。公海领取 / 公海分配传 false，不推
  */
-export async function 市场转一位(tx: Prisma.TransactionClient, customerId: string, 原: string, 接手人: string, 操作人: string, way: string, 推节点 = true, 只带线: string | null = null) {
-  const 带走 = await 带走一位(tx, customerId, 原, 接手人, 操作人, "assign", true, { 留下待办计划: true, 项目痕: 随客户痕, 记录种类: "market-assign", 同事在推: "全带", 只带线 });
+export async function 市场转一位(tx: Prisma.TransactionClient, customerId: string, 原: string, 接手人: string, 操作人: string, way: string, 推节点 = true) {
+  const 带走 = await 带走一位(tx, customerId, 原, 接手人, 操作人, "assign", true, { 留下待办计划: true, 项目痕: 随客户痕, 记录种类: "market-assign", 同事在推: "全带" });
   // 带过来的都有负责人了：清掉待分配，不然批量里后面几条还会被当成没分的，再分给别人
   const 待分配 = await tx.project.findMany({ where: { customerId, ownerId: 接手人, awaitAssignAt: { not: null } }, select: { id: true, awaitAssignAt: true } });
   if (待分配.length) await tx.project.updateMany({ where: { id: { in: 待分配.map((p) => p.id) } }, data: { awaitAssignAt: null } });
@@ -140,9 +137,9 @@ export async function 市场转一位(tx: Prisma.TransactionClient, customerId: 
  * 项目入口用：回 留下，分配通知据此告诉接手人客户上还有多少原负责人的活；
  * 同事待分配 = 随客户换了负责人的同事待分配项目，调用方事务提交后发 同事待分配随客户通知（P-转-19）
  */
-export async function 转客户给销售(tx: Prisma.TransactionClient, customerId: string, 原: string, 接手人: string, 操作人: string, way: string, 推节点 = true, 只带线: string | null = null): Promise<{ 留下: 留下的活; 同事待分配: 同事待分配条[]; 带过来: 带走的 }> {
+export async function 转客户给销售(tx: Prisma.TransactionClient, customerId: string, 原: string, 接手人: string, 操作人: string, way: string, 推节点 = true): Promise<{ 留下: 留下的活; 同事待分配: 同事待分配条[]; 带过来: 带走的 }> {
   await tx.customer.update({ where: { id: customerId }, data: { salesOwnerId: 接手人 } });
-  const 带走 = await 市场转一位(tx, customerId, 原, 接手人, 操作人, way, 推节点, 只带线);
+  const 带走 = await 市场转一位(tx, customerId, 原, 接手人, 操作人, way, 推节点);
   // 带过来：撤销自动分配（auto-assign-undo.ts）整批还原用，同客户层撤销的 带过来
   const { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 原标 } = 带走;
   return { 留下: { customerId, 原 }, 同事待分配: 带走.同事待分配, 带过来: { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 推节点: 带走.推节点, 原标 } };
