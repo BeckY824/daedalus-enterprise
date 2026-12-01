@@ -198,10 +198,30 @@ describe("创建人负责着名下在推项目：不再算只读", () => {
       忘掉企业版范围();
       const k = await 客户("K9创建人负责项目");
       expect(await 作为(创销, () => 只读客户(raw, k))).toBe(false);
+      expect((await 作为(创销, () => db.customer.findUnique({ where: { id: k.id } })))?.id).toBe(k.id);
+      expect(await 名单(创销)).toContain("K9创建人负责项目");
       await 作为(创销, () => db.followUp.create({ data: { customerId: k.id, title: "项目上记的", content: "x", type: "PHONE", ownerId: 创销 } }));
       expect(await raw.followUp.count({ where: { customerId: k.id } })).toBe(1);
     } finally {
       await raw.followUp.deleteMany({ where: { customerId: 号.id } });
+      await raw.project.delete({ where: { id: 项目.id } });
+      await raw.customerCreator.deleteMany({ where: { customerId: 号.id } });
+      await raw.customer.delete({ where: { id: 号.id } });
+      忘掉企业版范围();
+    }
+  });
+
+  it("实线下属负责着该客户名下的在推项目：创建人读得到、不 404", async () => {
+    const 号 = await raw.customer.create({ data: { name: "K10下属负责项目", phone: "13900000100", salesOwnerId: 负责 } });
+    await raw.customerCreator.create({ data: { customerId: 号.id, userId: 创管 } });
+    const 项目 = await raw.project.create({ data: { name: "PK10", customerId: 号.id, creatorId: 下属, ownerId: 下属, phase: "商机", node: "明确需求" } });
+    try {
+      忘掉企业版范围();
+      expect((await 作为(创管, () => db.customer.findUnique({ where: { id: 号.id } })))?.id).toBe(号.id);
+      expect(await 名单(创管)).toContain("K10下属负责项目");
+      const k = await 客户("K10下属负责项目");
+      expect(await 作为(创管, () => 只读客户(raw, k))).toBe(false);
+    } finally {
       await raw.project.delete({ where: { id: 项目.id } });
       await raw.customerCreator.deleteMany({ where: { customerId: 号.id } });
       await raw.customer.delete({ where: { id: 号.id } });

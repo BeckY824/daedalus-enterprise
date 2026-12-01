@@ -314,10 +314,11 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 创建只读 = new Set<string>();
   let 带创建: { 创建人客户?: 创建人客户读 } = {};
   if (!市场.includes(id)) {
-    const 名单 = await 创建人客户编号(db, id, 范围.读 ?? 写, 写);
-    for (const c of 名单) 创建只读.add(c);
+    const 名单 = await 创建人客户编号(db, id, 范围.读 ?? 写);
+    const 自己负责 = 名单.length ? await 名下有负责项目的(db, 名单, 写) : new Set<string>();
+    for (const c of 名单) if (!自己负责.has(c)) 创建只读.add(c);
     // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
-    if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !组员只读.has(c) && !线建只读.has(c))) } };
+    if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !自己负责.has(c) && !组员只读.has(c) && !线建只读.has(c))) } };
   }
   if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
@@ -386,14 +387,26 @@ const 创建人名单上限 = 300;
  * 创建人只读的客户编号（E-602 / F-058）：CustomerCreator 是我、不在公海、没进回收站、负责人不在 读（自己 + 下属 + 虚线）里——
  * 在里面的本来就看得到，公海的按公海规则。db 是底层 defaultClient，所以回收站自己滤。按编号排序，名单稳定
  */
-export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[], 写: readonly string[] = [我]): Promise<string[]> {
+export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[]): Promise<string[]> {
   const 行 = await db.customerCreator.findMany({
-    // 我（含实线下属）负责着这位客户名下在推项目的不算只读（同组员那支：自己负责的项目挂着的客户，在项目下记沟通）
-    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] }, projects: { none: { deletedAt: null, ownerId: { in: [...写] } } } } },
+    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] } } },
     select: { customerId: true },
     orderBy: { customerId: "asc" },
   });
   return 行.map((r) => r.customerId);
+}
+
+/**
+ * 名单里「名下有 写 负责的未删项目」的那几位（同组员那支：自己或实线下属负责着项目的客户，在项目下记沟通，不算只读）。
+ * 只从 创建只读 / 仅 里减，名单本身不动（名单过上限退回 { creator, pool: null } 时也一致）。db 是底层 defaultClient
+ */
+async function 名下有负责项目的(db: PrismaClient, 名单: readonly string[], 写: readonly string[]): Promise<Set<string>> {
+  const 有 = new Set<string>();
+  for (let i = 0; i < 名单.length; i += 500) {
+    const 行 = await db.project.findMany({ where: { customerId: { in: 名单.slice(i, i + 500) }, deletedAt: null, ownerId: { in: [...写] } }, select: { customerId: true } });
+    for (const r of 行) if (r.customerId) 有.add(r.customerId);
+  }
+  return 有;
 }
 
 /** 组员客户名单的上限：再多 IN 又长、也怕碰 SQLite 参数上限，退回按关联写的子查询 */
