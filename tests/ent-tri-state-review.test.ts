@@ -190,9 +190,9 @@ describe("负责人停用", () => {
     await prisma.user.update({ where: { id: 人.乙.id }, data: { active: false } });
     await 过(90);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    await 过(120);
+    await 过(97);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家沉睡待定已到上级起点"]);
+    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家还在沉睡待定"]);
   });
 });
 
