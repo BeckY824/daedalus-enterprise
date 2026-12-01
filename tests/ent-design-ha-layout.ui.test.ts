@@ -147,13 +147,13 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
       // 量词「N 条」、smartTime
       expect(await page.getByTestId("home-await-assign").textContent()).toContain("待分配新线索 128 条最早 今天 09:30");
       expect(await page.getByTestId("home-coach-topics").textContent()).toMatch(/待回复主题 12 条最早 (今天|昨天)/);
-      expect(await page.getByTestId("home-reply-due").textContent()).toContain("待回复客户 8 条（超时 3 条）还有 3 小时 20 分 · ");
+      expect(await page.getByTestId("home-reply-due").textContent()).toContain("待回复客户 8 条（超时 3 条）还剩 3 小时 20 分 · ");
       // 剩余时间（E-597 四.1，钟点在悬停）在名字前、长客户名也不被省略号吃掉（整段落在可见区内）
       const 截 = await page.getByTestId("home-reply-due-by").evaluate((el) => {
         const s = el.parentElement!; const r = el.getBoundingClientRect(); const sr = s.getBoundingClientRect();
         return { 字: el.textContent, 可见: r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1 };
       });
-      expect(截, JSON.stringify(截)).toMatchObject({ 字: "还有 3 小时 20 分", 可见: true });
+      expect(截, JSON.stringify(截)).toMatchObject({ 字: "还剩 3 小时 20 分", 可见: true });
       expect(await page.getByTestId("verify-row-p3").textContent()).toContain(" · 2 天前 · 无效原因");
       // 时间不拆行、整段看得见（不被省略号吃掉，不掉到下一行一半）
       const 时们 = await page.locator(".cli-frame .home-cth-todo-time").evaluateAll((els) => els.map((el) => {
