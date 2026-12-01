@@ -399,7 +399,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     await prisma.projectNodeLog.create({ data: { projectId: 转.id, userId: 赵.id, kind: "transfer", toOwnerId: 管.id, toPhase: "线索", toNode: "潜客培育" } });
     const 市自建 = await 导入线索("市自建", { 负责人: 市.id, 留痕: null }); // 潜客培育自己负责、不是导入的
     const 销导 = await 导入线索("销导");
-    const 商机 = await 导入线索("商机", { 负责人: 张.id }); // 不放在销管名下：名下有项目 + 客户算实际承接（E-604）
+    const 商机 = await 导入线索("商机", { 负责人: 管.id });
     await prisma.project.update({ where: { id: 商机.id }, data: { phase: "商机" } });
     await 导入标记回填();
     // 第一次回填不碰这几条（负责人不是外贸销售）
@@ -412,7 +412,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     expect((await 读(销导.id)).importTodo).toBe("历史待补");
     expect((await 待认领的ids([await 读(管导.id), await 读(渠导.id), await 读(无导.id), await 读(市自建.id)])).size).toBe(2);
     expect((await 各人待认领数([管.id]))[管.id]).toBe(2); // 三条里属于管的：管导 + 11-17 补建那条（补建自己那支）
-    expect(await 持有数(prisma, 管.id)).toBe(1); // 被转来的算持有
+    expect(await 持有数(prisma, 管.id)).toBe(2); // 被转来的、已进商机阶段的算持有
     expect(await 导入标记回填二()).toMatchObject({ 导入的: 0 }); // 重跑不动
   });
   it("补一条沟通 / 推进节点就掉出（和 256 同一套动态口径）", async () => {
@@ -647,6 +647,16 @@ describe("E-604 四：带销售角色 = 销售，或实际承接分发的销管�
     await 项目客户(管.id);
     await prisma.customer.updateMany({ where: { salesOwnerId: 管.id }, data: { deletedAt: new Date() } });
     expect((await 带销售角色们(prisma, [管.id])).has(管.id)).toBe(false);
+  });
+  it("公海领取只认接手人：管理者分给别人（userId=销管、toOwnerId=别人）不算销管承接；自己领（toOwnerId 空）算", async () => {
+    const 分 = await 建人("分", "sales_mgr"); // 点按钮把线索从公海分给别人
+    const 收 = await 建人("收", "sales_mgr"); // 被分到的人
+    const 自 = await 建人("自", "sales_mgr"); // toOwnerId 空、自己领
+    const 项 = await 导入线索("公海分", { 留痕: null });
+    await prisma.projectNodeLog.create({ data: { projectId: 项.id, userId: 分.id, kind: "pool-claim", toOwnerId: 收.id, toPhase: "线索", toNode: "潜客培育" } });
+    await prisma.projectNodeLog.create({ data: { projectId: 项.id, userId: 自.id, kind: "pool-claim", toOwnerId: null, toPhase: "线索", toNode: "潜客培育" } });
+    const 留 = await 带销售角色们(prisma, [分.id, 收.id, 自.id]);
+    expect([分, 收, 自].filter((u) => 留.has(u.id)).map((u) => u.id)).toEqual([收.id, 自.id]);
   });
   it("回填二：负责人是实际承接的销管 → 不归待认领；没承接的销管照旧归", async () => {
     const 承 = await 建人("承", "sales_mgr");

@@ -126,19 +126,20 @@ type 承接库 = Pick<Prisma.TransactionClient, "entMember" | "entLeadAssign" | 
 /**
  * 销售管理「实际承接分发」的人（E-604 四，取代 E-597 五）：三条判据占一就算，不看头衔——
  *   一、被分配过：分配日志（EntLeadAssign，指定分配 / 自动分配都在这张表，way 区分）里当过接手人（toUserId）；
- *   二、从公海领过：线索公海领取（ProjectNodeLog pool-claim，领的人是 userId / toOwnerId）或客户公海领取（CustomerClaim.userId）；
+ *   二、从公海领过：线索公海领取（ProjectNodeLog pool-claim，接手人 = coalesce(toOwnerId, userId)；管理者分给别人时 userId 是管理者，不算）或客户公海领取（CustomerClaim.userId）；
  *   三、现在名下有客户和项目：负责的客户（salesOwnerId，没删）和负责的项目（ownerId，没删）都至少有一条。
  * 第三条按字面算，不排除正在判的这批线索及其客户（回填一、回填二同口径；12-01 报数 1,102 批里 3 位纯销管因名下有项目被判为实际承接，即此口径）
  */
 export async function 实际承接们(db: 承接库, ids: readonly (string | null)[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   for (const 组 of 分块([...new Set(ids.filter((x): x is string => !!x))])) {
-    for (const a of await db.entLeadAssign.findMany({ where: { toUserId: { in: 组 } }, select: { toUserId: true }, distinct: ["toUserId"] })) 出.add(a.toUserId);
-    for (const l of await db.projectNodeLog.findMany({ where: { kind: "pool-claim", OR: [{ userId: { in: 组 } }, { toOwnerId: { in: 组 } }] }, select: { userId: true, toOwnerId: true } })) {
-      if (组.includes(l.userId)) 出.add(l.userId);
-      if (l.toOwnerId && 组.includes(l.toOwnerId)) 出.add(l.toOwnerId);
+    for (const a of await 看全部(() => db.entLeadAssign.findMany({ where: { toUserId: { in: 组 } }, select: { toUserId: true }, distinct: ["toUserId"] }))) 出.add(a.toUserId);
+    // 只认接手人（同已报数脚本 coalesce(toOwnerId, userId)）：有 toOwnerId 的以它为准，管理者从公海分给别人时 userId 是管理者、不算他承接
+    for (const l of await 看全部(() => db.projectNodeLog.findMany({ where: { kind: "pool-claim", OR: [{ toOwnerId: { in: 组 } }, { toOwnerId: null, userId: { in: 组 } }] }, select: { userId: true, toOwnerId: true } }))) {
+      const 接手 = l.toOwnerId ?? l.userId;
+      if (组.includes(接手)) 出.add(接手);
     }
-    for (const c of await db.customerClaim.findMany({ where: { userId: { in: 组 } }, select: { userId: true }, distinct: ["userId"] })) if (c.userId) 出.add(c.userId);
+    for (const c of await 看全部(() => db.customerClaim.findMany({ where: { userId: { in: 组 } }, select: { userId: true }, distinct: ["userId"] }))) if (c.userId) 出.add(c.userId);
     const 余 = 组.filter((id) => !出.has(id));
     if (!余.length) continue;
     const 项目们 = await 看全部(() => db.project.findMany({ where: { ownerId: { in: 余 }, deletedAt: null }, select: { ownerId: true } }));
@@ -230,14 +231,15 @@ async function 写名单日志(key: string, summary: string, detail: Record<stri
   if (!(await 已有回填日志(key))) throw new Error(错);
   return true;
 }
-async function 写回填日志(名单: { 历史待补: string[]; 待认领: string[]; 创建人销售留原样: string[] }, 判定时刻: Date, 总条数: number): Promise<boolean> {
+async function 写回填日志(名单: { 历史待补: string[]; 待认领: string[]; 创建人销售留原样: string[] }, 判定时刻: Date, 总条数: number, 取数时刻: string): Promise<boolean> {
   const 历史待补 = 名单.历史待补.length, 待认领 = 名单.待认领.length;
   if (历史待补 + 待认领 === 0) return false;
   return 写名单日志(回填记号key, `导入标记回填：历史待补 ${历史待补}、待认领 ${待认领}（${回填执行人}执行，冯巍耀批准，E-577 第四条）`, {
     执行人: 回填执行人,
     操作人说明: 操作人说明,
     批准人: "冯巍耀（客户方系统管理员）",
-    依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领；E-581 四.3：原创建人当前带销售 / 销售管理角色的留原样",
+    依据指令: "E-577 第四条：577 个留给本人标历史沟通待补、276 个归待认领；E-604 四：带销售角色＝销售，或实际承接分发的销管（被分配过 / 公海领过 / 名下有客户和项目）；E-581 四.3：原创建人带销售角色的留原样",
+    角色取数时刻: 取数时刻,
     改前: "无标记",
     改后: { 历史待补, 待认领, 创建人销售留原样: 名单.创建人销售留原样.length, 判定时已写导入时间的条数: 总条数 },
     判定时刻: 判定时刻.toISOString(),
@@ -283,7 +285,7 @@ export function 导入标记回填一次(): Promise<number> {
       const 判定时刻 = new Date();
       const 空 = await 导入标记回填({ dryRun: true });
       名单 = 空.名单;
-      有日志 = await 写回填日志(空.名单, 判定时刻, 空.待标);
+      有日志 = await 写回填日志(空.名单, 判定时刻, 空.待标, 空.取数时刻);
     }
     const r = await 导入标记回填({ 按名单: 名单 });
     if (r.待标 > 0 || 有日志) {
@@ -386,13 +388,14 @@ async function 写待认领标记(db: Pick<Prisma.TransactionClient, "project">,
 
 /** 第二次回填做过了的记号（Setting）：新键，不和第一次的 回填记号key 混 */
 export const 回填二记号key = "enterprise.import_history.backfilled2";
-async function 写回填二日志(名单: { 导入: string[]; 卡着: string[] }, 判定时刻: Date): Promise<boolean> {
+async function 写回填二日志(名单: { 导入: string[]; 卡着: string[] }, 判定时刻: Date, 取数时刻: string): Promise<boolean> {
   const 导入的 = 名单.导入.length, 卡着的 = 名单.卡着.length;
   return 写名单日志(回填二记号key, `导入标记回填二：负责人不带销售角色的线索归待认领，导入的 ${导入的}、卡着的 ${卡着的}（${回填执行人}执行，冯巍耀批准，E-581 四.4、六）`, {
     执行人: 回填执行人,
     操作人说明,
     批准人: "冯巍耀（客户方系统管理员）",
-    依据指令: "E-581 四.4：负责人不带销售角色、不在 11-17 补建批次的导入线索归待认领；E-581 六：卡着的线索里负责人不带销售角色的直接归待认领",
+    依据指令: "E-581 四.4：负责人不带销售角色、不在 11-17 补建批次的导入线索归待认领；E-581 六：卡着的线索里负责人不带销售角色的直接归待认领；E-604 四：带销售角色＝销售，或实际承接分发的销管（被分配过 / 公海领过 / 名下有客户和项目）",
+    角色取数时刻: 取数时刻,
     改前: "无标记",
     改后: { 导入的: 导入的, 卡着的: 卡着的 },
     判定时刻: 判定时刻.toISOString(),
@@ -415,7 +418,7 @@ export function 导入标记回填二一次(): Promise<number> {
       const 判定时刻 = new Date();
       const 空 = await 导入标记回填二({ dryRun: true });
       if (空.导入的 + 空.卡着的 > 0) {
-        await 写回填二日志(空.名单, 判定时刻);
+        await 写回填二日志(空.名单, 判定时刻, 空.取数时刻);
         const r = await 导入标记回填二({ 按名单: 空.名单 });
         数 = r.导入的 + r.卡着的;
       }
