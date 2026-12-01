@@ -587,7 +587,7 @@ describe("合并客户后按挪来的沟通重算三态", () => {
     const B = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true, createdAt: 那天(400) } } } })).id;
     const B项目 = (await prisma.project.create({ data: { name: "乙项目", customerId: B, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } })).id;
     const f = await prisma.followUp.create({ data: { customerId: B, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", status: "已完成", occurredAt: new Date() } });
-    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: B项目, node: "明确需求" } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: B项目, node: "线索验证" } });
     await 三态夜扫();
     expect(await 钟()).toBe("沉睡");
     const 我 = { id: 乙, name: "乙", role: "SALES" };
