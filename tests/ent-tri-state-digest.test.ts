@@ -16,7 +16,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
 import { beijingDay } from "@/lib/business-clock";
-import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
+import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
@@ -221,7 +222,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
     expect(发出的()).toHaveLength(0);
   });
 
-  it("08:00 那一遍（同一次 钟上三态提醒 调用）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async () => {
+  it("08:00 那一遍（同一轮里 钟上三态提醒 + 钟上交接挂起兜底）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async () => {
     const 日 = (n: number) => 加天("2026-11-01", n);
     const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
     const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
@@ -236,7 +237,11 @@ describe("交接挂起兜底：系统管理员合成", () => {
     await 停用并标待交接("g1");
     fetchMock.mockClear();
     // 第 210 天 00:05 没跑（停机）：08:00 这一遍补跑夜扫（老客户回公海，通知系）、再发交接挂起兜底（也通知系）
-    await 钟上三态提醒(八点(210));
+    // 生产里 nightly 把同一分钟的钟任务包在一轮里（三态提醒、交接兜底各自独立，Z4 起 钟上三态提醒 不再带交接挂起）：这里照样包一轮
+    await 在一轮里(async () => {
+      await 钟上三态提醒(八点(210));
+      await 钟上交接挂起兜底(八点(210));
+    });
     await 等通知推完();
     const 行 = [...(await 站内(系, "tri-pooled:")), ...(await 站内(系, `tri-daily:${日(210)}`)), ...(await 站内(系, "tri-offboard-stuck:"))];
     expect(行).toHaveLength(3);

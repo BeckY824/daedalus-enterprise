@@ -141,6 +141,8 @@ type Props<T> = {
   行类?: (r: T) => string | undefined;
   /** 这一行不让勾（批量操作一律做不了的行）。企业版虚线下属的客户：只能看，勾上去批量什么都会被拦（10-25 实测 F4） */
   不可勾?: (r: T) => boolean;
+  /** 不让勾的行，悬停勾选框说为什么（公海：判不出 / 别线的行，E-494 r2） */
+  不可勾话?: (r: T) => string | undefined;
   /**
    * 每格只占一行，放不下打省略号，悬停看全文（11-04 用户：「所有页面都是这样」，默认开）。
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
@@ -191,7 +193,7 @@ const 骨架格 = {
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 不可勾话, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -429,7 +431,7 @@ export default function DataList<T extends { id: string }>({
   const 勾选框标签 = {
     getTitleCheckboxProps: () => ({ "aria-label": "全选本页" }),
     getCheckboxProps: (r: T) => ({
-      ...(不可勾?.(r) ? { disabled: true } : {}),
+      ...(不可勾?.(r) ? { disabled: true, ...(不可勾话?.(r) ? { title: 不可勾话(r) } : {}) } : {}),
       "aria-label": 行名(r) ? `选中 ${行名(r)}` : "选中这一行",
     }),
   };

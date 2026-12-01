@@ -73,7 +73,9 @@ describe("横幅文案", () => {
   });
   it("客户页把算好的横幅传给记录页，记录页优先用它", () => {
     const 页 = readFileSync("src/app/(app)/customers/[id]/page.tsx", "utf8");
-    expect(页).toMatch(/只读横幅=\{企 && 只读 === "全"/);
+    // E-494：公海别线 / 判不出走公海态那句横幅，原「只读 === "全"」那条路径接在其后
+    expect(页).toMatch(/只读横幅=\{企 && 公海态\?\.只读 \? /);
+    expect(页).toMatch(/: 企 && 只读 === "全" \? await/);
     const 记录 = readFileSync("src/app/(app)/customers/[id]/RecordView.tsx", "utf8");
     expect(记录).toContain("只读横幅?.标题 ??");
     expect(记录).toContain("只读横幅?.说明 ??");

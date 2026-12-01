@@ -292,6 +292,43 @@ describe("历史变更：号码按看的人打码（审查后补）", () => {
   });
 });
 
+describe("历史变更：联系人号码改动逐个号码打码；放回留痕进项目历史（12-02 三件）", () => {
+  let 戊: string, 戊项目: string;
+  beforeAll(async () => {
+    戊 = (await raw.customer.create({ data: { name: "QA-戊", phone: "13800007770", salesOwnerId: 销售A, createdAt: 天(1) } })).id;
+    戊项目 = (await raw.project.create({ data: { name: "QA-戊的项目", customerId: 戊, ownerId: 销售A, creatorId: 销售A, createdAt: 天(2) } })).id;
+    await raw.auditLog.createMany({ data: [
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Customer", entityId: 戊, at: 天(3), summary: "修改联系人「王」的联系号码", detail: JSON.stringify([{ 字段: "联系人「王」联系号码", 原值: "手机 13800007771；座机 021-66660001", 新值: "手机 13800007772；邮箱 a@b.com" }]) },
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Project", entityId: 戊项目, at: 天(4), summary: "改联系人后 2 分钟内放回：放回公海「QA-戊的项目」", detail: JSON.stringify([{ 字段: "放回公海", 原值: "负责人 A", 新值: "公海" }, { 字段: "标记", 原值: "（空）", 新值: "改联系人后 2 分钟内放回" }]) },
+      // 同一个项目上别的 update（不是放回留痕）不放进项目历史
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Project", entityId: 戊项目, at: 天(5), summary: "改了项目名", detail: JSON.stringify({ 项目名: "x" }) },
+    ] });
+  });
+  it("藏电话的角色：一格里几个号逐个打码，带类型名、邮箱原样，不整串打", async () => {
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 电话: { director: "藏" } });
+    invalidateSettingsCache();
+    try {
+      const 包 = JSON.stringify(await 翻完((fn) => 以(总管, "SALES", fn), "全部", 戊));
+      for (const n of ["13800007771", "13800007772", "66660001"]) expect(包, n).not.toContain(n);
+      expect(包).toContain("手机 138****7771");
+      expect(包).toContain("邮箱 a@b.com");
+    } finally {
+      await setSetting(规则.字段权限.key, false);
+      invalidateSettingsCache();
+    }
+  });
+  it("项目历史带放回留痕一种，别的 Project update 不放进来；条数对得上", async () => {
+    const r = await A做(() => 读项目历史们(戊, 戊项目));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const 文们 = 事件们(r.展开!.行们).map((e) => e.文);
+    expect(文们.some((x) => x.includes("放回公海「QA-戊的项目」"))).toBe(true);
+    expect(文们.some((x) => x.includes("改了项目名"))).toBe(false);
+    expect(r.项目们.find((p) => p.id === 戊项目)?.条数).toBe(1);
+  });
+});
+
 describe("历史变更：状态没变不记在取数时筛，一页满 30 或到底（审查后补）", () => {
   it("只看「状态」：最新 40 条都是没变不记的，第一页照样给出最早那条真变了的，到底了不出「更早的」", async () => {
     const r = await A做(() => 读客户历史(丁, "状态", null));

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 客户读条件 } from "@/lib/team-scope";
+import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 现在的创建人客户, 客户读条件 } from "@/lib/team-scope";
 import { 缓存分组数 } from "@/lib/enterprise/pool-count-cache";
 import { 在看已删, 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -39,7 +39,10 @@ async function 看得到的(): Promise<{ where: string; 参数: string[]; 名下
     : 组员名单?.length ? { sql: ` OR c.id IN (${组员名单.map(() => "?").join(",")})`, 参数: 组员名单 } : { sql: "", 参数: [] as string[] };
   // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 team-scope 限定.条线建的）：算好的编号名单；过上限时 有市场只读 已让这里回 null
   const 线建名单 = 企业版() ? await 现在的条线建的客户(defaultClient) : undefined;
-  const 组员 = 线建名单?.length ? { sql: `${组员段.sql} OR c.id IN (${线建名单.map(() => "?").join(",")})`, 参数: [...组员段.参数, ...线建名单] } : 组员段;
+  const 组员线建 = 线建名单?.length ? { sql: `${组员段.sql} OR c.id IN (${线建名单.map(() => "?").join(",")})`, 参数: [...组员段.参数, ...线建名单] } : 组员段;
+  // 创建人只读（E-602，同 team-scope 限定.创建人客户）：算好的编号名单，一并 OR 进去；过上限时 有市场只读 已让这里回 null
+  const 创建名单 = 企业版() ? await 现在的创建人客户(defaultClient) : undefined;
+  const 组员 = 创建名单?.length ? { sql: `${组员线建.sql} OR c.id IN (${创建名单.map(() => "?").join(",")})`, 参数: [...组员线建.参数, ...创建名单] } : 组员线建;
   // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
   const 渠道 = 企业版() ? { sql: "", 参数: [] as string[] } : { sql: ` OR c."channelOwnerId" IN (${占})`, 参数: 们 };
   // 回避的名单（不含「负责人是他的公海客户」那一半）：名下这一路不在公海，只剩名单这一段
@@ -83,7 +86,7 @@ export async function 看得到的客户数(): Promise<number> {
   const 范围 = await 看得到的();
   if (!范围) {
     // 不限定的人：一句数完（只走 deletedAt 索引）
-    if (!(await 读的我(defaultClient))) return prisma.customer.count();
+    if (!(await 读的我(defaultClient))) return (await prisma.customer.count()) - (await 别线公海可见数());
     // 限定了但裸 SQL 接不住的（看得到的() 只对这两种回 null：有市场只读、原负责人回避名单过上限）：照样拆两路（第二轮 11-14）——不在公海的走 Prisma，
     // 限定层见到「不在公海」会去掉「OR 在公海」那支（team-scope 限在非公海）；公海那头 = 公海页签数。原来一句带 OR 整表扫，市场相关的人 50 ms
     // 不在公海的那句（市场相关的人单句 ~29 ms，OR 里带建档人那支、只能顺 deletedAt 索引扫）人人范围不同，按范围短时缓存（第四轮 11-14）：
@@ -108,8 +111,9 @@ export async function 看得到的非公海数(): Promise<number> {
   const 范围 = await 看得到的();
   if (范围) return 名下数(范围.名下);
   if (await 读的我(defaultClient)) return 限定的不在公海数();
-  const [全部, 公海] = await Promise.all([prisma.customer.count(), 看得到的公海数()]);
-  return 全部 - 公海;
+  // 公海数已经减了别线的，全部里还含着它们：非公海 = 全部 − 公海（原值）= 全部 − (公海数 + 别线数)
+  const [全部, 公海, 别线] = await Promise.all([prisma.customer.count(), 看得到的公海数(), 别线公海可见数()]);
+  return 全部 - 公海 - 别线;
 }
 
 /** 名下这一路（不在公海）几位：走负责人索引，只碰自己那几千行 */
@@ -145,7 +149,38 @@ export async function 未删公海数(): Promise<number> {
  * 回避的人减掉他回避的那几位：负责人走 salesOwnerId 索引、名单走主键，只碰他自己那点行，不扫公海表。名单过上限走 Prisma。
  * 一次渲染里只数一遍（React cache；第二轮 11-14：客户页的页签数和左栏角标里的看得到的客户数各数一遍）；Server Action、路由处理器里照常每次现数
  */
-export const 看得到的公海数 = cache(公海数现数);
+export const 看得到的公海数 = cache(async (): Promise<number> => (await 公海数现数()) - (await 别线公海可见数()));
+
+/**
+ * 这个人公海页签里本来数得到、但按业务线看不到的别线客户几位（E-494：页签数、左栏角标、列表条数同一个范围）。
+ * 不受限的人（系统管理员、没开按线）= 0。别线名单来自 pool-line.ts（整个公海一次 5 句，进程内缓存 20 秒），
+ * 这里只数「名单 ∩ 公海 ∩ 没回避」：回避的那几位本来就不在公海数里，不能减两遍（回避名单过上限时走 Prisma，限定层自己滤掉回避的）
+ */
+export const 别线公海可见数 = cache(别线公海可见数现数);
+async function 别线公海可见数现数(): Promise<number> {
+  if (!企业版()) return 0;
+  const [{ 现在的人id }, { 权限组织 }, { 别线公海客户ids, 公海无权 }] = await Promise.all([import("@/lib/enterprise/visibility"), import("@/lib/enterprise/org"), import("@/lib/enterprise/pool-line")]);
+  const id = await 现在的人id();
+  if (!id) return 0;
+  const 组织 = await 权限组织();
+  // E-494：没设线的人公海整个看不到：别线 = 全部公海（回避的本来就不在公海数里），不去生成整公海的 id 名单
+  if (公海无权({ id }, 组织)) return 公海数现数();
+  const 别 = await 别线公海客户ids({ id }, 组织);
+  if (!别.length) return 0;
+  const 回避 = await 现在的公海回避(defaultClient);
+  if (回避?.客户 === null) {
+    let n = 0;
+    for (let i = 0; i < 别.length; i += 800) n += await prisma.customer.count({ where: { id: { in: 别.slice(i, i + 800) }, pool: { isNot: null } } });
+    return n;
+  }
+  const 避 = 回避 ? 回避段(回避.本人, 回避.客户 ?? []) : { sql: "", 参数: [] as string[] };
+  const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(
+    `SELECT COUNT(*) AS n FROM "Customer" c WHERE c."deletedAt" IS NULL AND c.id IN (SELECT value FROM json_each(?)) AND c.id IN (SELECT "customerId" FROM "CustomerPool")${避.sql}`,
+    JSON.stringify(别),
+    ...避.参数,
+  );
+  return Number(r.n);
+}
 
 async function 公海数现数(): Promise<number> {
   const 回避 = await 现在的公海回避(defaultClient);

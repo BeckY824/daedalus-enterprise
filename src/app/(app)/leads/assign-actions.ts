@@ -20,6 +20,7 @@ import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 自动落定开着, 自动落定开关key, 自动落定生效key, 自动落定生效时刻 } from "@/lib/enterprise/lead-verify-autosettle";
+import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分配方式叫法, 挡分配方式, 选的原因 } from "@/lib/enterprise/dict";
 import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
@@ -40,13 +41,14 @@ import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客�
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
+import { 分配带走的同事项目, 数进手的持有项目, 数随客户带走的公海持有项目 } from "@/lib/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, 线部门key, 规整线部门, 线勾了部门, 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 是业务线, type 线部门, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 历史负责人, 原负责人回避, 原负责人挡着 } from "@/lib/project/pool-owner";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 分配带线 } from "@/lib/enterprise/pool-line";
 import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方向, 方向分配理由, 本人事业部, type 分配方向 } from "@/lib/enterprise/customer-region";
@@ -321,9 +323,11 @@ async function 分项目给(
     // 公海分配不计名额（11-18 客户定第 2 题：「本月已分」只数市场分出去的新线索；公海页、项目列表两处都不算）：
     // 线索公海里分出来的照记一行分配记录（我分出去的、撤销自动分配要用），counted=false、不查满额
     // 判无效补发（invalid-makeup.ts，用户 11-20）：自动分配给了有方向对得上的待补的人 = 补发，同样 counted=false、不查满额，不影响轮转
+    // 例外（E-666 七）：无效客户恢复后分的，恢复也是分配，照新线索计本月已分、查满额（restore-count.ts）
+    const 恢复算数 = 整包 && (await 恢复过要计数(tx, p.customerId));
     const 补位id = input.用补位 && counted && !p.pooledAt ? await 找待用补位(tx, input.toUserId, input.用补位.线) : null;
-    const 这条算数 = counted && !p.pooledAt && !补位id;
-    if (查额 && !p.pooledAt && !补位id) {
+    const 这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位id;
+    if (查额 && (!p.pooledAt || 恢复算数) && !补位id) {
       const 已分 = await 本月已分(input.toUserId, 月, tx);
       const 配额 = await 配额of(input.toUserId, tx);
       if (满了(已分, 配额)) return { ok: false, 满: true, error: `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` };
@@ -333,12 +337,15 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // E-494 S8 阶段 3（E-515）：从公海分的，客户名下别的公海项目只带接手人本线的（同 领取带线）；不在公海的分配不碰
+    // r5：市场转客户（客户不在客户公海、转客户给销售会连客户名下公海项目一起带）按接手人本线带，不按操作人（市场成员没有公海范围）
+    const 带线 = 企业版() && (p.pooledAt || 市场转客户) ? 分配带线(me, org, input.toUserId) : null;
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
       // 仅记录用的（X-147 待定 5，停在潜客培育）不占持有数，不 +1
-      const 另进 = 市场转客户 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
-      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, ((await 算一个持有含待认领(tx, p)) ? 1 : 0) + 另进);
+      const 另进 = 市场转客户 ? (await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx)) + (await 数随客户带走的公海持有项目(p.customerId, 带线, [p.id], tx)) : 0;
+      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包, 带线) : await 超上限n(tx, 规则, input.toUserId, ((await 算一个持有含待认领(tx, p)) ? 1 : 0) + 另进);
       if (超) return { ok: false, 满: true, error: 超 };
     }
     // 分之前的负责人：在公海里的取历史负责人（企业版进公海清了负责人，lib/project/pool-owner.ts）
@@ -363,9 +370,9 @@ async function 分项目给(
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
-    if (整包) await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign");
-    else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办);
-    const 转 = !整包 && 市场转客户 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way) : undefined;
+    if (整包) await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign", 带线);
+    else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办, 带线);
+    const 转 = !整包 && 市场转客户 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way, true, 带线) : undefined;
     // 流转线（32G）：市场分配 / 管理指定写线（自动按方向、手动按操作人认），超时转不改。整包出公海的，客户名下跟着进手的项目一起写
     if (线设) {
       const 跟着的 = 整包 ? (await tx.project.findMany({ where: { customerId: p.customerId, ownerId: input.toUserId }, select: { id: true } })).map((x) => x.id) : [];

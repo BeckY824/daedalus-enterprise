@@ -458,12 +458,13 @@ export async function 改节点(
     }
     // 线索流失、丢单的原因只记在节点变更里，项目上的 exceptionReason 是异常状态专用
     const 原因 = 企业版() && 要写原因(result) ? (异常?.备注 ?? "").trim().slice(0, 原因上限) || null : 备注;
+    if (现.phase === 到.phase && 现.node === 到.node && 现.result === result && p.exceptionCategoryId === 类别 && (p.exceptionReason ?? null) === 备注) {
+      return { ok: true as const, 变了: false };
+    }
+    // 同事务钩子（如占用凭证）放在「状态没变就返回」之后：重复提交同一结局不占凭证
     if (选项?.同事务) {
       const 先 = await 选项.同事务(tx);
       if (先) return { ok: false as const, error: 先.error };
-    }
-    if (现.phase === 到.phase && 现.node === 到.node && 现.result === result && p.exceptionCategoryId === 类别 && (p.exceptionReason ?? null) === 备注) {
-      return { ok: true as const, 变了: false };
     }
     // 企业版换了节点：下一步计划 / 时间只算当前节点的，清掉，老值记进这次节点变更（换下一步）。
     // 撤销（带 期望在）且带回了推之前的下一步：换成那一份，不清（11-20 审查：撤销 = 回到原样）。
@@ -519,6 +520,7 @@ export async function 改节点(
  */
 export async function 终止进程(
   me: 谁, projectId: string, 附?: { categoryId?: string | null; 备注?: string | null },
+  选项?: { 同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null> },
 ): Promise<结果 & { 变了?: boolean; 到?: 位置 }> {
   if (!企业版()) return { ok: false, error: "终止进程只在企业版有" };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true, node: true, result: true } });
@@ -529,7 +531,7 @@ export async function 终止进程(
   const 结局 = 终止结局(p, 字典);
   if (!结局) return { ok: false, error: "认不出项目在哪个阶段，刷新看看" };
   const 到: 位置 = { ...本套位置({ phase: p.phase, node: p.node }, 字典), result: 结局 };
-  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null });
+  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null }, 选项?.同事务 ? { 同事务: 选项.同事务 } : undefined);
   return r.ok ? { ...r, 到 } : r;
 }
 
@@ -1210,6 +1212,11 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   if (企业版() && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  // E-494：只能领本业务线的公海项目（单个、批量、详情页、项目菜单都过这一处）
+  if (企业版()) {
+    const 别线 = await (await import("@/lib/enterprise/pool-line")).领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds });
+    if (别线) return { ok: false, error: 别线 };
+  }
   const 规则 = await 生效组织规则();
   // 动态引：market-transfer → carry-over-db → 本文件
   const 市场 = 企业版() ? await import("@/lib/enterprise/market-transfer") : null;
@@ -1262,9 +1269,11 @@ export async function 领一个公海项目(
   if (拦客户公海里的项目(!!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))))) return { ok: false as const, error: 客户在公海项目不单领提示 };
   // 开关 领项目带走单项目客户 开着时客户名下别的公海项目一起来，一起数（M-公海-18）
   // 市场转客户时客户上同事待分配的项目随客户一起进手，一起数（同 分配线索，M-公海-18）
-  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true) : null;
+  // E-503：客户在客户公海时连带带走的公海项目只带领取人本线的（同 领取带线），持有数、带走、市场转客户带过来的都按这一条线
+  const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).领取带线(me, org, me.id) : null;
+  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true, 带线) : null;
   if (查上限) {
-    const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0);
+    const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0, false, 带线);
     if (超) return { ok: false as const, error: 超 };
   }
   await tx.project.update({ where: { id: p.id }, data: { ...换负责人(me.id), pooledAt: null } });
@@ -1273,10 +1282,10 @@ export async function 领一个公海项目(
   const 几条 = await 换负责人待办(tx, p, 原, me.id, 带);
   await 记转让(tx, p, me.id, 原, me.id, "pool-claim", 待办痕(带, 几条));
   // 企业版线索公海的项目单独领，客户负责人不变（M-公海-06；开关 领项目带走单项目客户 关着，pool-link.ts）
-  await 单项目客户跟着领(tx, p.customerId, me.id, me.id, 带);
+  await 单项目客户跟着领(tx, p.customerId, me.id, me.id, 带, 带线);
   // 例外：客户创建人、负责人都是市场 → 客户整体给领的销售，记「分配」不算转客户（P-公海-11、X-60）
   // 推节点 false：销售自己领，不是市场分配，带过来的不推进线索验证（审核 11-18）
-  const 同事待分配 = 转 && 市场 ? (await 看全部(() => 市场.转客户给销售(tx, p.customerId, 转.原, me.id, me.id, way, false))).同事待分配 : [];
+  const 同事待分配 = 转 && 市场 ? (await 看全部(() => 市场.转客户给销售(tx, p.customerId, 转.原, me.id, me.id, way, false, 带线))).同事待分配 : [];
   return { ok: true as const, 同事待分配, customerId: p.customerId };
 }
 

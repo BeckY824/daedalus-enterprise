@@ -16,6 +16,8 @@ import DictSelect from "@/components/DictSelect";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 少动 } from "@/lib/reduced-motion";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import InvalidProofList from "@/components/InvalidProofList";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
@@ -69,16 +71,20 @@ import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
 import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, type 项目成交钱 } from "@/lib/project/profile-rules";
+import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法 } from "./money-cell";
+import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import PoolLineReport from "@/components/PoolLineReport";
+import { 设公海业务线 } from "../../customers/pool-actions";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
@@ -125,6 +131,8 @@ export type 项目详情 = {
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
   /** 企业版线索阶段：线索有效性验证（P12）的判定、待哪步、时间线 */
   线索验证?: 线索验证;
+  /** 企业版：这个项目上挂着的客户终止凭证（无效原因「销售自述客户终止、无沟通佐证」，E-637）；没有 = 不给 */
+  无效凭证?: { attachmentId: string; name: string }[];
   ownerId: string; ownerName: string; creatorName: string; createdAt: string;
   /** 历史负责人（只企业版有，别的版本是空的）：把这个项目放回过公海的人，最近放回的在前，同一个人只列一次 */
   historyOwners: string[];
@@ -133,6 +141,8 @@ export type 项目详情 = {
   exceptionReason: string | null; exceptionCategory: string | null;
   /** 在项目公海里；能放公海 = 我是负责人且在线索 / 商机阶段；能领取 = 在公海里，且我不是原负责人（企业版按 pool-rules.ts） */
   pooled: boolean; 能放公海: boolean; 能领取: boolean;
+  /** 企业版公海项目对我的态（E-494 2b）：只读 = 别线 / 判不出（不摆领取）；判不出 = 没人领得了；能设线 = 系统管理员。不在公海 / 非企业版 = null */
+  公海线?: { 只读: boolean; 判不出: boolean; 能设线: boolean; 能报错?: boolean; 线?: string; 待报错?: { by: string; reason: string } | null } | null;
   /** 看的人就是当前负责人（沟通卡头「隐藏接手前」只给他，lib/project/detail-search.ts 能隐藏接手前） */
   我是负责人?: boolean;
   /** 企业版原负责人领不回时那句话：领取按钮照样摆、灰着，悬停给这句；null = 不用灰 */
@@ -226,6 +236,8 @@ export type 项目详情 = {
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
   成交钱?: 项目成交钱;
+  /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
+  可开票手改?: number | null;
   /**
    * 企业版痛点标注、合同状态（迁移 101）：不是企业版不传；某一项字段权限是「藏」就没有那个键（不摆那一行、编辑框不交）。
    * 合同状态空着是 null（写「—」，下拉能选回「—」）
@@ -262,6 +274,8 @@ export type 项目详情 = {
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
+  /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
+  金额待核?: { 待核: boolean; 能切: boolean };
   /** kind 不是 node 的行是换负责人（转让 / 放回公海 / 从公海领取），transfer 记从谁到谁；category 是进异常时选的类别 */
   logs: {
     id: string; at: string; who: string; from: 位置 | null; to: 位置; reason: string | null; category: string | null;
@@ -459,7 +473,9 @@ const 补填框不偏移: PopoverProps["align"] = { offset: [0, 0] };
  * 公海提示条那句（项目页、客户页项目区同一个）：能领说领了怎样；领不了说为什么。
  * 「是你放回去的」只对真放回的那位说（放回的是我）：原来领不了又没给原因的一律这么说，管理员看别人退回的项目也被说成「你放回去的」（11-20 c2 实操）
  */
-function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "放回的是我">): string {
+function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "放回的是我" | "公海线">): string {
+  if (p.公海线?.判不出) return p.公海线.能设线 ? "还没判出内贸 / 外贸（地址和负责人都查不到），谁都领不了；设线之后对应业务线才能领取" : "还没判出内贸 / 外贸，你只能看；系统管理员设线之后对应业务线才能领取";
+  if (p.公海线?.只读) return "别的业务线的公海项目，你只能看，不能领取和修改";
   if (p.能领取) return "领取了你就是负责人，可以接着推进程";
   if (p.领取不给 === 原负责人不能领回提示) return `你是原负责人，${原负责人不能领回提示}，等同事领取`;
   if (p.领取不给) return p.领取不给;
@@ -888,9 +904,10 @@ export default function ProjectDetail({
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
       原因: { 选项: p.原因选项.无效, 叫: "无效原因（必选）" },
+      凭证: { 当原因是: 需附件的无效原因, 查询: `projectId=${encodeURIComponent(p.id)}` },
       是: "判无效",
-      做: async (因) => {
-        const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null }));
+      做: async (因, 凭证id) => {
+        const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
         router.refresh();
       },
@@ -1068,7 +1085,7 @@ export default function ProjectDetail({
       后果: 勾
         ? [
           { 标: "不能并", 话: "勾上后这个项目不能做项目合并", 级: "警" },
-          { 标: "取消标记", 话: `${已开票撤回天数} 天内只有系统管理员能取消已开票标记，过了 ${已开票撤回天数} 天谁都不能改`, 级: "危" },
+          { 标: "取消标记", 话: `${已开票撤回天数} 天内财务和系统管理员都能取消已开票标记，过了 ${已开票撤回天数} 天只有系统管理员能取消`, 级: "危" },
           { 标: "留痕", 话: "谁勾的、何时、项目负责人是谁记进历史变更和操作日志，负责人打开项目看得到" },
         ]
         : [
@@ -1085,6 +1102,12 @@ export default function ProjectDetail({
         return r;
       },
     });
+  };
+  /** 标 / 取消「金额待核」（E-658 二）：可撤销、有操作日志，不再弹确认框；权限服务端判 */
+  const 切待核 = async (待核: boolean) => {
+    const r = await 切项目金额待核(p.id, 待核);
+    if (r.ok) { if (r.变了) 就地.success(待核 ? "已标为金额待核" : "已取消金额待核"); else 就地.info(待核 ? "已经是待核了" : "已经不是待核了"); router.refresh(); }
+    else 就地.error(r.error);
   };
   /** 「终止进程」（M-节点-04）：按所在阶段落到 线索流失 / 丢单 / 异常状态；先确认，再到写原因 / 选类别的框 */
   const 终止到 = p.企业版 && !p.result ? 终止结局(当前, 字典) : null;
@@ -1402,6 +1425,7 @@ export default function ProjectDetail({
             {p.线索验证.我能 && <span style={{ color: "var(--brand)" }}>去处理</span>}
             <RightOutlined aria-hidden style={{ fontSize: 10, color: "var(--text-muted)" }} />
           </Button>
+          <InvalidProofList 凭证们={p.无效凭证 ?? []} />
         </div>
       )}
       <div {...资料行()}><span {...键}>{b.customer}</span>{p.客户入口 === "只读卡" && p.客户卡名 ? <CustomerReadonlyCard projectId={p.id} name={p.客户卡名.name} company={p.客户卡名.school} /> : p.customer ? <CustomerLink id={p.客户入口 === "文字" ? null : p.customer.id} name={p.customer.name} company={p.customer.school} /> : <span style={{ color: "var(--text-muted)" }}>{p.pooled ? "领取后可见" : "无权查看"}</span>}</div>
@@ -1480,6 +1504,19 @@ export default function ProjectDetail({
           编辑器={钱编辑器("金额")}
         />
       </div>
+      {p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+        <div {...资料行()} data-testid="proj-amount-pending">
+          <span {...键}>金额核实</span>
+          {p.金额待核.待核
+            ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
+            : <span className="proj-one">—</span>}
+          {p.金额待核.能切 && (
+            <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
+              {p.金额待核.待核 ? "取消待核" : "标为待核"}
+            </Button>
+          )}
+        </div>
+      )}
       {p.企业版 && p.成交钱 && (
         <>
           <div {...资料行()}>
@@ -1505,6 +1542,28 @@ export default function ProjectDetail({
               存={(v) => 存钱格("合同金额", v)}
               编辑器={钱编辑器("合同金额")}
             />
+          </div>
+          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
+            <div key={列} {...资料行()}>
+              <span {...键}>{名}</span>
+              <ProjectInlineField<钱格值>
+                名={名}
+                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
+                能改={字段能改("商机金额")}
+                回车存
+                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
+                存={(v) => 存钱格(名, v)}
+                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
+              />
+            </div>
+          ))}
+          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
+          <div {...资料行()}>
+            <span {...键}>可开票金额</span>
+            {(() => {
+              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
+              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+            })()}
           </div>
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
@@ -1555,7 +1614,7 @@ export default function ProjectDetail({
         </>
       )}
       {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
-          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
+          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
       {p.已开票 && (
         <div {...资料行()} data-testid="proj-invoiced">
           <span {...键}>已开票</span>
@@ -2114,6 +2173,12 @@ export default function ProjectDetail({
     <>
       {p.能领取 && <Button size={嵌入 ? "small" : undefined} type="primary" disabled={忙} onClick={() => void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了")}>领取</Button>}
       {/* 企业版原负责人：按钮摆着、灰着，悬停说为什么（接口也拦，lib/project/db.ts 领取公海项目） */}
+      {p.公海线?.能设线 && (
+        <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: p.公海线?.判不出 ? `设为${l}线` : `改为${l}线`, disabled: p.公海线?.线 === l, onClick: () => void 跑(() => 设公海业务线([], [p.id], l), p.公海线?.判不出 ? `已设为${l}线` : `已改为${l}线`) })) }}>
+          <Button size={嵌入 ? "small" : undefined} type={p.公海线.判不出 ? "primary" : "default"} danger={p.公海线.判不出} disabled={忙} aria-label="设公海业务线" title={p.公海线.待报错 ? `${p.公海线.待报错.by} 报了线判错：${p.公海线.待报错.reason}` : undefined}>{p.公海线.判不出 ? "设业务线" : p.公海线.待报错 ? "改业务线（有人报错）" : "改业务线"}</Button>
+        </Dropdown>
+      )}
+      {p.公海线?.能报错 && <PoolLineReport 目标={{ 项目: p.id }} 说={(话, 错) => (错 ? 就地.error(话) : 就地.success(话))} />}
       {!p.能领取 && p.领取不给 && <Tooltip title={p.领取不给}><Button size={嵌入 ? "small" : undefined} type="primary" disabled>领取</Button></Tooltip>}
     </>
   );
@@ -2192,7 +2257,7 @@ export default function ProjectDetail({
       <Button size={钮号} icon={<MoreOutlined />} aria-label="项目的更多操作">{嵌入 ? null : "更多"}</Button>
     </Dropdown>
   );
-  const 企业版页头钮 = (p.能领取 || !!p.领取不给 || !!转给钮 || p.能放公海 || !!p.能删 || 摆并进) && (
+  const 企业版页头钮 = (p.能领取 || !!p.领取不给 || !!p.公海线?.能设线 || !!p.公海线?.能报错 || !!转给钮 || p.能放公海 || !!p.能删 || 摆并进) && (
     <Space wrap>
       {领取钮}
       {转给钮}
@@ -2265,7 +2330,7 @@ export default function ProjectDetail({
       {!p.放弃 && <GiveUpBanner projectId={p.id} />}
       {p.线索验证 && (
         <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => set验证开着(false)} destroyOnHidden>
-          <LeadVerifyPanel projectId={p.id} 项目名={p.name} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []}
+          <LeadVerifyPanel projectId={p.id} 项目名={p.name} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
             重复线索名={p.重复咨询?.重复线索名}
             有效还差={没有效沟通 ? p.有效沟通差 : []}
             沟通半句={沟通半句}

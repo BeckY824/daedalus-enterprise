@@ -38,6 +38,8 @@ export type 项目区数据 = {
   只看进度去?: string;
   /** 按部门认的市场成员（没有市场角色）：客户页没有「我分出去的」切换，说明不点名它 */
   只看进度按部门?: boolean;
+  /** 创建人只读（E-602 / F-058）：我创建、现由别人负责的客户名下的项目，只列项目名、负责人、阶段 / 节点，点不进详情；没有 = 不给 */
+  创建人看的项目?: { id: string; 名: string; 负责人: string; 阶段: string; 节点: string }[];
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
@@ -317,6 +319,8 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
 function 空标题(数据: 项目区数据): string {
   const 只看 = 数据.只看进度数 ?? 0;
   if (只看 > 0) return 数据.锁数 > 0 ? `有 ${只看} 个项目已分给销售，另有 ${数据.锁数} 个你看不到` : `有 ${只看} 个项目已分给销售`;
+  // 创建人看得到项目的负责人和阶段，不说「没有你能看的项目」「还没有项目」（E-602）
+  if (数据.创建人看的项目?.length) return `这位客户有 ${数据.创建人看的项目.length} 个项目`;
   return 数据.锁数 > 0 ? "没有你能看的项目" : "这位客户还没有项目";
 }
 
@@ -356,6 +360,17 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
               {槽.记售后回访 ? `有 ${数据.只看进度数} 个项目已分给销售，` : ""}
               {数据.只看进度去 ? <Link href={数据.只看进度去}>进度在这里看<LinkPending /></Link> : "进度在这里看"}
             </div>
+          ) : null}
+          {数据.创建人看的项目?.length ? (
+            <ul className="cd-empty-d cd-creator-pj" data-testid="project-zone-creator-list">
+              {数据.创建人看的项目.map((p) => (
+                <li key={p.id}>
+                  <span className="cd-creator-pj-n" title={p.名}>{p.名}</span>
+                  <span className="cd-creator-pj-o" title={`负责人 ${p.负责人}`}>{p.负责人}</span>
+                  <span className="cd-creator-pj-s" title={`${p.阶段} · ${p.节点}`}>{p.阶段} · {p.节点}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`

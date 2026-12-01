@@ -10,6 +10,7 @@ import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
+import { 订单展示金额, 订单金额列, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选条件 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
@@ -41,6 +42,8 @@ export type 项目现在 = {
   按人: 人行现在[];
   /** 进行中但不是本位币的，金额没算进来 */
   外币: number;
+  /** 金额待核（E-658 二）：在跟的商机 / 订单里待核的单数，已含在上面阶段金额里，界面注「含待核 N 单」 */
+  待核: { 商机: number; 订单: number };
   /** 全周期漏斗：看得到的全部项目（含已结束的）走到了哪一步（funnel.ts） */
   漏斗: 漏斗格[];
   /** 线索瀑布（P15）：线索阶段各节点停着几个、流出去几个（线索节点of；后售培育单独一行） */
@@ -172,7 +175,7 @@ function 拆后售<G extends 分组>(全: readonly G[], 后: readonly G[]): (G &
   return 出;
 }
 
-type 后售行 = { id: string; phase: string; node: string; result: string | null; currency: string; ownerId: string; amount: number; pooledAt: Date | null; source: string | null };
+type 后售行 = { id: string; phase: string; node: string; result: string | null; currency: string; ownerId: string; amount: number; contractAmount?: number | null; contractCurrency?: string | null; pooledAt: Date | null; source: string | null };
 /**
  * 后售那片的项目（范围 ∪ 领走的历史 里的）按 项目现在 那四句分组数的口径分好组：
  *   历史分析来源的 = 领走的历史（范围 排掉了历史分析，能进来的只有领走在推的那条路）；
@@ -183,13 +186,14 @@ function 后售分组(行们: readonly 后售行[]) {
   const 桶 = () => new Map<string, 组>();
   const 们 = { 不在公海: 桶(), 在公海: 桶(), 结了: 桶(), 领走的历史: 桶() };
   const 记 = (m: Map<string, 组>, r: 后售行, 全键: boolean) => {
+    const 钱 = 订单展示金额(r);
     const g: 组 = 全键
-      ? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, ownerId: r.ownerId, _count: { _all: 0 }, _sum: { amount: 0 } }
+      ? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, ownerId: r.ownerId, _count: { _all: 0 }, _sum: { amount: 0 } }
       : { phase: r.phase, node: r.node, result: r.result, _count: { _all: 0 }, _sum: { amount: 0 } };
     const k = JSON.stringify([g.phase, g.node, g.result, g.currency ?? null, g.ownerId ?? null]);
     const 有 = m.get(k) ?? g;
     有._count._all++;
-    有._sum.amount += r.amount;
+    有._sum.amount += 钱.数;
     m.set(k, 有);
   };
   for (const r of 行们) {
@@ -212,6 +216,17 @@ function 后售分组(行们: readonly 后售行[]) {
  * 有结局的另数一组给线索瀑布；本套位置（旧名对新名）对分组的键做，口径和逐个数一样。
  * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选条件 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
  */
+/** 在公海条件里、还没结局、按业务线这个人看不到的项目几个（名单分批 800 个一句，同一份限定、同一套筛选） */
+async function 别线公海进行中数(在公海条件: Prisma.ProjectWhereInput): Promise<number> {
+  const { 当前人别线公海项目ids, 分批, 当前人公海无权 } = await import("@/lib/enterprise/pool-line");
+  // 没设线的人公海整个看不到：别线 = 在公海条件里全部进行中的，不去生成整公海的 id 名单
+  if (await 当前人公海无权()) return prisma.project.count({ where: 并条件(在公海条件, { result: null }) });
+  const 别 = await 当前人别线公海项目ids();
+  let n = 0;
+  for (const 批 of 分批(别)) n += await prisma.project.count({ where: 并条件(在公海条件, { result: null, id: { in: 批 } }) });
+  return n;
+}
+
 export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目现在> {
   const 字典 = 字典of(企业版());
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
@@ -224,7 +239,8 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
   const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
-  const 数组 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: [...键], where, _count: { _all: true }, _sum: { amount: true } });
+  // 金额按「订单展示金额」（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
+  const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
   const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
   const 不在公海条件 = 并条件(范围, { pooledAt: null });
   const 在公海条件 = 并条件(范围, { pooledAt: { not: null } });
@@ -236,17 +252,19 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 不按行查库，也不把五句分组数各套一遍（8.5 万客户量级上五句要多 40 ms，一句约 10 ms，tests/perf-85k-data-page.test.ts）
   const 后售那些 = 后售那片().then((后) => prisma.project.findMany({
     where: 并条件({ OR: [范围, 领走的历史条件] }, 后),
-    select: { id: true, phase: true, node: true, result: true, currency: true, ownerId: true, amount: true, pooledAt: true, source: true },
+    select: { id: true, phase: true, node: true, result: true, currency: true, ownerId: true, amount: true, contractAmount: true, contractCurrency: true, pooledAt: true, source: true },
   }));
-  const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失] = await Promise.all([
+  const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失, 待核组] = await Promise.all([
     数组(不在公海条件),
     数组(在公海条件),
     数结了(结了条件),
     // 外币：在跟的、不是本位币、金额大于 0 的个数（分组的金额是合计，看不出哪几个是 0，单数）
-    prisma.project.count({ where: 并条件(在跟条件, { currency: { not: 本位币 }, amount: { gt: 0 } }) }),
+    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币)) }),
     数组(领走的历史条件),
     后售那些,
     流失去向们(范围),
+    // 待核单只数展示币种 = 本位币的（外币单的金额不进合计，不该算进「含待核 N 单」），所以按展示币种分组再筛
+    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }), ["phase", "currency"] as const),
   ]);
   const 后 = 后售分组(后售行们);
   const [不在公海, 在公海, 结了组, 领走的历史] = [
@@ -318,9 +336,11 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     节点,
     结局: 结局们of(字典).map((result) => ({ result, count: 个数(rows.filter((p) => p.result === result)) })),
     流失拆出,
-    公海: 个数(进行中.filter((p) => p.pooledAt)),
+    // E-494：别线的公海项目不数（和公海页同一个范围）；不受限的人名单是空的，一句不多查
+    公海: 个数(进行中.filter((p) => p.pooledAt)) - await 别线公海进行中数(在公海条件),
     按人: (await 起名(人)).sort((a, b) => b.商机金额 + b.订单金额 - (a.商机金额 + a.订单金额) || b.线索 + b.商机 + b.订单 - (a.线索 + a.商机 + a.订单)),
     外币,
+    待核: { 商机: 待核组.filter((g) => g.phase === "商机" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0), 订单: 待核组.filter((g) => g.phase === "订单" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0) },
     漏斗: 项目漏斗of(rows),
     线索节点: 线索节点of([...全部行.filter((p) => !p.result), ...[...结了.values()].filter((g) => (g.n ?? 1) > 0), ...拆出行], 字典),
     线索转商机: 线索转商机of(rows),
@@ -331,7 +351,7 @@ export type 段桶 = { label: string; 新建: number; 转商机: number; 转订�
 export type 人行一段 = { id: string; name: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number };
 
 export type 项目一段 = {
-  合计: { 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 线索流失: number; 丢单: number; 异常状态: number };
+  合计: { 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 线索流失: number; 丢单: number; 异常状态: number; 交付金额待核?: number };
   trend: 段桶[];
   按人: 人行一段[];
   /** 这一段成功交付的外币项目，金额没算进来 */
@@ -384,7 +404,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amount: true, currency: true } }),
+    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...订单金额列 } }),
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
     后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
@@ -423,15 +443,18 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
   const 合计 = { 新建: 新.length, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 线索流失: 0, 丢单: 0, 异常状态: 0 };
   for (const k of 数过) 合计[k.startsWith("转商机") ? "转商机" : "转订单"]++;
   let 外币 = 0;
+  let 交付待核 = 0;
   for (const p of 结) {
     const r = (是交付(p.result) ? "成功交付" : p.result) as "成功交付" | "线索流失" | "丢单" | "异常状态";
     if (!(r in 合计)) continue;
     合计[r]++;
     if (r === "成功交付") {
       进桶(p.closedAt!, "成功交付");
-      const 算 = p.currency === 本位币 ? p.amount : 0;
-      if (p.currency !== 本位币 && p.amount > 0) 外币++;
+      const 钱 = 订单展示金额(p);
+      const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
+      if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
       合计.交付金额 += 算;
+      if (钱.币种 === 本位币 && p.amountPending) 交付待核++;
       const x = 行(p.ownerId);
       x.成功交付++;
       x.交付金额 += 算;
@@ -444,7 +467,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
   ]);
 
   return {
-    合计,
+    合计: { ...合计, ...(交付待核 > 0 ? { 交付金额待核: 交付待核 } : {}) },
     成交: 成交了.size,
     trend: [...桶.values()].sort((a, b) => a.label.localeCompare(b.label)),
     按人: (await 起名(人)).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),

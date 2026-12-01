@@ -16,6 +16,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 是交付 } from "./nodes";
 import { 只读按线, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 订单展示金额, 订单金额列 } from "./order-amount";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -174,7 +175,16 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   return r;
 }
 
-const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, phase: true, customerId: true } as const;
+const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, ...订单金额列 } as const;
+
+/**
+ * 底价和现在的成交金额是不是同一个币种（12-01）：填底价时记下当时提成卡显示的成交币种（basePriceCurrency）。
+ * 记了的：和现在显示的成交币种一样才算；没记的（旧数据，只会按金额币种填）：和项目币种 currency 比。不一样 = 要按现在的币种重填底价
+ */
+export function 底价币种对得上(c: { basePrice: number | null; basePriceCurrency?: string | null } | null | undefined, 展示币种: string, 项目币种: string): boolean {
+  if (c?.basePrice == null) return true;
+  return (c.basePriceCurrency || 项目币种) === 展示币种;
+}
 
 /**
  * 填 / 改 / 清项目底价。已经赢单固定了的不让改（企业版进了订单不能退回商机，固定后就不变）；
@@ -194,11 +204,13 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     const 有 = await tx.entCommission.findUnique({ where: { projectId: p.id } });
     if (有?.fixedAt) return { ok: false as const, error: "已经赢单，实际提成已固定，不能再改" };
     const 前 = 有?.basePrice ?? null;
-    if (前 === 值) return { ok: true as const, 变了: false };
+    // 记下填的时候提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；清掉底价就一起清
+    const 币 = 值 == null ? null : 订单展示金额(p).币种;
+    if (前 === 值 && (有?.basePriceCurrency ?? null) === 币) return { ok: true as const, 变了: false };
     await tx.entCommission.upsert({
       where: { projectId: p.id },
-      create: { projectId: p.id, basePrice: 值, updatedById: me.id },
-      update: { basePrice: 值, updatedById: me.id },
+      create: { projectId: p.id, basePrice: 值, basePriceCurrency: 币, updatedById: me.id },
+      update: { basePrice: 值, basePriceCurrency: 币, updatedById: me.id },
     });
     const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id) : false;
     return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId };
@@ -266,13 +278,17 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p) return false;
   // 提成已线下结清（E-564，lib/project/commission-offline.ts）：不在系统计提，底价照存、不固定
   // 待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
   if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return false;
+  // 成交金额 = 订单展示金额（合同金额优先，空才用金额；进订单这一刻项目已是订单阶段）
+  const 成交 = 订单展示金额({ ...p, phase: "订单" });
+  // 底价的币种和现在的成交币种不同（旧数据按金额币种填、合同币种另有；或填后改了合同币种）：不固定，提成卡提示按合同币种重填底价
+  if (!底价币种对得上(c, 成交.币种, p.currency)) return false;
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
-  const 算 = 算提成(p.amount, c.basePrice, 比例)!;
+  const 算 = 算提成(成交.数, c.basePrice, 比例)!;
   await tx.entCommission.update({
     where: { projectId },
     data: { fixedAt: new Date(), fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计 },
@@ -298,7 +314,7 @@ export async function 节点变了的提成(tx: Prisma.TransactionClient, projec
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -320,7 +336,10 @@ export async function 读项目提成(
   const 线下结清 = !!p.commissionOfflineSettledAt;
   // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
   const 不计 = 线下结清 || 待判定;
-  const 预估 = 不计 ? null : 算提成(p.amount, c?.basePrice, 比例);
+  const 成交 = 订单展示金额(p);
+  // 底价币种和现在的成交币种不同：预估不算，提示重填
+  const 币种不符 = !底价币种对得上(c, 成交.币种, p.currency);
+  const 预估 = 不计 || 币种不符 ? null : 算提成(成交.数, c?.basePrice, 比例);
   const 实际 = !不计 && c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
     ? (() => {
         const 当时 = { 底价比例: c.fixedRateBase!, 溢价比例: c.fixedRatePremium! };
@@ -331,12 +350,13 @@ export async function 读项目提成(
     : null;
   const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
-    币种: p.currency, 成交金额: p.amount, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    币种: 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
     待判定: 待判定 ? { 时刻: p.commissionOfflinePendingAt!.toISOString() } : null,
     // 只有结局已经是交付结清、销售管理 / 系统管理员才摆选项；销售只看得到提示
     能判待判定: 待判定 && 是交付(p.result) && 能判待判定(me, p.ownerId, org),
+    ...(!不计 && 币种不符 && !实际 ? { 提示: `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在成交币种是 ${成交.币种}，请按 ${成交.币种} 重填` } : {}),
     能改: 能改提成(me, p, org),
     能填底价: 能填底价(me, p, org),
     能更正: !!实际 && 能更正提成(me, org),

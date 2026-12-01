@@ -1435,6 +1435,11 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-inline-edit { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .proj-inline-money { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .proj-inline-money > * { flex: 1 1 110px; min-width: 0; }
+/* 开票列表手改可开票金额弹窗（E-628） */
+.inv-adjust-line { margin: 0 0 8px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-tip { cursor: pointer; }
+.inv-neg, .inv-neg-hint { color: var(--danger-text); }
+.inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
 /* 交付卡里的备货状态、物流状态、物流单号（迁移 154）：和下面两个勾隔开一点 */
 .proj-stock-rows { min-width: 0; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .proj-inline-err { color: var(--danger-text); overflow-wrap: anywhere; }
@@ -2938,6 +2943,8 @@ button.ais-hd-b { cursor: pointer; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-num { font-variant-numeric: tabular-nums; }
 /* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
+.chan-num-money { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
+.chan-num-money .chan-num-note { font-size: var(--fs-note); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 累计成交下一行「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
 .chan-num-lost { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; }
 .chan-num-lost .chan-lost-note { font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 渠道总览看板（11-03，ChannelDash.tsx）：一排 6 个数 / 漏斗·分布·预警 / 三层转化率·TOP5。按看板自己的宽度排（container query），
@@ -3217,6 +3224,7 @@ button.ais-hd-b { cursor: pointer; }
 .pipe-dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; flex: none; }
 .pipe-n { font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 这一列压着多少钱。管道是拿来看钱怎么分布的，只数张数看不出这个 */
+.pipe-pending { margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 列头合计下一行：「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
 .pipe-sum { margin-left: auto; font-size: var(--fs-note); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 几种币种并排时可能放不下，悬停看全 */
 .pipe-bar { height: 3px; border-radius: 999px; opacity: 0.5; margin: var(--s2) 0 var(--s3); }
 .pipe-empty { padding: var(--s4) 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
@@ -3782,6 +3790,17 @@ button.ais-hd-b { cursor: pointer; }
 .csq-chip:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
+.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
+.inv-proof-btn:hover { color: var(--brand-deep); }
+.inv-proof-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
+.inv-proof-list a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csq-proof { margin-top: 12px; min-width: 0; }
+.csq-proof-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.csq-proof-file { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.csq-proof-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
+.csq-proof .csq-more { margin-top: 6px; }
+.csq-proof .csq-err { margin-top: 8px; }
 .csq-ack { margin-top: 14px; }
 .csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -4337,6 +4356,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .member-flag-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
 .member-flag-btn.is-readonly { cursor: default; opacity: 1; }
 .member-sysadmin.is-on { color: var(--brand); }
+.member-pool-both.is-on { color: var(--brand); }
 .member-no-settings.is-on { color: var(--warning); }
 .member-no-settings.is-on::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-45deg); }
 .team-dept-name { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 240px; min-width: 0; }
@@ -4712,6 +4732,13 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .cd-empty { padding: 48px 16px; text-align: center; background: var(--panel); border-radius: var(--r-card); }
 .cd-empty-t { color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
 .cd-empty-d { margin-top: 6px; color: var(--text-muted); font-size: var(--fs-note); }
+/* 创建人只读（E-602）：项目区只列项目名、负责人、阶段 / 节点，一行省略 + 悬停 */
+.cd-creator-pj { list-style: none; padding: 0; }
+.cd-creator-pj li { display: flex; gap: 8px; min-width: 0; }
+.cd-creator-pj-n { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-creator-pj-o, .cd-creator-pj-s { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-creator-pj-o { max-width: 30%; }
+.cd-creator-pj-s { max-width: 35%; }
 
 /* 沟通卡头：标题 + 计数 +「本项目 / 这位客户全部」；放不下时右边按钮落到下一行，标题不截 */
 .cd-comm-t { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }

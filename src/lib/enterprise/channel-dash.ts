@@ -24,7 +24,7 @@
  */
 import type { 币种合计 } from "../currency";
 import { beijingDay } from "../business-clock";
-import { 合计, 判定落定, 算产出比, 算成交, 算渠道统计, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
+import { 合计, 判定落定, 成交待核数, 算产出比, 算成交, 算渠道统计, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
 import { 字典of, type 阶段字典 } from "../project/stage-dict";
 import { 渠道启用 } from "./channel-main-core";
 
@@ -167,6 +167,8 @@ export function 算分期统计(渠道们: 统计用渠道[], 项目们: 统计�
       s.关联商机 = 格.商机.length;
       s.关联订单 = 格.订单.length;
       s.累计成交 = 合计(格.订单.filter(算成交));
+      delete s.累计成交待核;
+      Object.assign(s, 成交待核数(格.订单.filter(算成交)));
       Object.assign(s, 算产出比(s.累计成交, s.当前投入));
       if (s.名单) {
         const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });

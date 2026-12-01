@@ -19,6 +19,8 @@ export type 组织成员 = {
   dottedManagerId: string | null;
   /** 「不管设置」（迁移 108）：总管理勾上以后进不了设置页 */
   不管设置: boolean;
+  /** 「公海两线都看」（迁移 185，E-494 r3）：系统管理员单设，只影响公海看 / 领，不改线索分配 */
+  公海两线?: boolean;
   /** 账号的职位（User.title，去首尾空格）；读组织 带上，财务的 认「职位含财务」（E-375）。没带 = 空串 */
   职位?: string;
 };
@@ -166,7 +168,7 @@ const 是业务线 = (x: unknown): x is 业务线 => x === "内贸" || x === "�
 
 export function 建组织(
   users: readonly { id: string; role: string; active: boolean; title?: string | null }[],
-  members: readonly { userId: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null; noSettings?: boolean | null }[],
+  members: readonly { userId: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null; noSettings?: boolean | null; poolBoth?: boolean | null }[],
   depts: readonly 组织部门[],
 ): 组织 {
   const 行 = new Map(members.map((m) => [m.userId, m]));
@@ -197,6 +199,7 @@ export function 建组织(
       managerId: m?.managerId ?? null,
       dottedManagerId: m?.dottedManagerId ?? null,
       不管设置: !!m?.noSettings,
+      公海两线: !!m?.poolBoth,
       职位: (u.title ?? "").trim(),
     });
   }

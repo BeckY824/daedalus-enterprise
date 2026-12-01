@@ -289,6 +289,7 @@ const 挪表 = [
   ["entFollowUpMark", "followUpId", "projectId", {}],
   ["entFollowUpMeta", "followUpId", "projectId", {}],
   ["attachment", "id", "projectId", {}],
+  ["entInvalidProof", "id", "projectId", {}],
   ["entCoachRecording", "id", "projectId", {}],
   ["entCoachTopic", "id", "projectId", {}],
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],

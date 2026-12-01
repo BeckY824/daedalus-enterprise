@@ -269,6 +269,11 @@ export async function 改客户挡(me: 谁, id?: string | null): Promise<string 
   if (!id) return 只读角色(me, org) ? 只读话of(me, org) : null;
   const c = await defaultClient.customer.findUnique({ where: { id }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c) return null; // 不在了：后面照原样报「已删除」
+  // E-494 2b 兜底：别线 / 判不出的公海客户，业务员从任何改资料入口都不让写（话比「先领取」准）
+  if (c.pool) {
+    const 拦 = await (await import("./pool-line-guard")).公海写入拦(defaultClient, me, org, { 客户: [id] });
+    if (拦) return 拦;
+  }
   return 改客户挡of(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org);
 }
 

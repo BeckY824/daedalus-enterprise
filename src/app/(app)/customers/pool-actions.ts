@@ -29,14 +29,16 @@ import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
 import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
 import { 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
-import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
+import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 领取按线拦 } from "@/lib/enterprise/pool-line";
 import { 历史负责人, 历史负责人们, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
@@ -55,8 +57,9 @@ import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
+import { 恢复过要计数, 记恢复分配 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
-import { 本月分配行, 读挑人底子 } from "@/lib/enterprise/assign-eta";
+import { 本月分配行, 读挑人底子, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
@@ -291,10 +294,22 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   await 记退回(放了的.map((c) => c.id), 1);
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 放了的, 选.值, 公海项目);
+  // E-628 四 / E-615 一：管理员（上级、总管理、系统管理员）代放回留痕、2 分钟内放回打标记；只标不拦。客户和跟着进公海的项目各记一行
+  // 查项目日志那句也在 catch 里：出错不影响已提交的放回、界面不报错
+  const 留 = await (async () => {
+    const 项目们 = 公海项目.length
+      ? await 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 公海项目 }, kind: "pool-release", userId: me.id, at: { gte: new Date(Date.now() - 60_000) } }, select: { projectId: true, fromOwnerId: true, project: { select: { customerId: true } } } }))
+      : [];
+    return 记放回留痕(me, [
+      ...放了的.map((c) => ({ 类: "Customer" as const, id: c.id, 客户id: c.id, 原负责人: c.salesOwnerId || null })),
+      ...项目们.map((l) => ({ 类: "Project" as const, id: l.projectId, 客户id: l.project.customerId, 原负责人: l.fromOwnerId })),
+    ], 选.值 ?? null);
+  })().catch(() => ({ 代放回: [] as string[], 代放回客户: 0, 代放回项目: 0 }));
+  const 代说 = [留.代放回客户 ? `${b.customer} ${留.代放回客户} 条` : "", 留.代放回项目 ? `项目 ${留.代放回项目} 条` : ""].filter(Boolean).join("、");
   await recordAudit({
     user: me, action: "pool", entity: "Customer", entityId: 放了的.length === 1 ? 放了的[0].id : null,
-    summary: `把 ${放了的.length} 名${b.customer}放进公海`,
-    detail: { ids: 放了的.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}) },
+    summary: `把 ${放了的.length} 名${b.customer}放进公海${代说 ? `（其中 ${代说} 是代放回，原负责人不是操作人）` : ""}`,
+    detail: { ids: 放了的.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}), ...(留.代放回.length ? { 代放回: 留.代放回 } : {}) },
   });
   刷新(ids);
   return {
@@ -378,6 +393,11 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   if (企业版() && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: 没业务角色不能领话 };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  // E-494：只能领本业务线的（服务端同一把尺，不只是界面藏按钮）
+  if (企业版()) {
+    const 别线 = await 领取按线拦(prisma, me, await 权限组织(), { 客户: ids });
+    if (别线) return { ok: false, error: 别线 };
+  }
   // 正在移交 / 交接中的不能领（X-38 → P-转-05）：自动回收可能把等确认的客户放进公海，领走了接手人确认时就落空
   const 移交中 = await 移交中不能领(ids, "领");
   if (移交中) return { ok: false, error: 移交中 };
@@ -469,8 +489,13 @@ async function 公海客户出手(
    *（新建线索项目、记分配、写沟通），抛错整笔回滚、一个都不出公海；公海项目痕 = 带出线索公海的项目那行 pool-claim 的原因开头（不给：管理分出去的记 公海分配痕）
    */
   附?: { 补的方式?: string; 公海项目痕?: string; 然后?: (tx: Prisma.TransactionClient, 出: { 到: 出公海原值[]; 记下: 带走的; 公海项目: string[] }) => Promise<void> },
+  /** 公海页分配（分配公海）传：恢复过的客户计本月已分、查满额（E-666 七，restore-count.ts）；查重领取自己记，不传 */
+  恢复计数?: { way: string; 查额: boolean },
 ) {
   const 规则 = await 生效组织规则();
+  // E-494 S8（E-503）：领 / 分客户只带领取人本线的公海项目，别线的留在公海；查重领取（附）是市场成员替销售领，照旧整包交出（P-公海-12）。事务里不能再读组织，先判好
+  // r5：查重领取（附）也带线，但按接手人算（操作人是市场成员，不能按他的范围）
+  const 带线 = 企业版() ? await (async () => { const L = await import("@/lib/enterprise/pool-line"); const o = await 权限组织(); return L.分配带线({ id: 操作人 }, o, 给); })() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
@@ -487,6 +512,11 @@ async function 公海客户出手(
         const c = await tx.customer.findUnique({ where: { id }, select: { salesOwnerId: true, poolInvalidAt: true } });
         // 客户没了、查完到这一刻之间被标了无效（企业版统一公海）：不领
         if (!c || (企业版() && c.poolInvalidAt)) continue;
+        // 恢复也是分配（E-666 七）：恢复过的客户，公海页分给他算本月已分、满额整批拦（和整包指定分配同一把尺）；要在删公海那一行之前判
+        if (恢复计数 && 企业版() && (await 恢复过要计数(tx, id))) {
+          const 满 = await 记恢复分配(tx, { 给, 操作人, 原: c.salesOwnerId || null, projectId: null, way: 恢复计数.way, 查额: 恢复计数.查额 });
+          if (满) throw new 整批超上限(满);
+        }
         // 团队范围同步（2026-10-14）：先改负责人、最后删公海那一行
         if (c.salesOwnerId !== 给) await tx.customer.update({ where: { id }, data: { salesOwnerId: 给 } });
         // 客户状态原值不在这里记：事务末尾 原状态记到出公海痕 统一记（prevCustStatus 先清掉，免得留着上一次领取的）
@@ -498,7 +528,7 @@ async function 公海客户出手(
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
       // 企业版：名下放在项目公海里的项目一起归他（领客户即领项目，pool-link.ts）
-      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null)) : [];
+      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null), 带线) : [];
       return { 到, 数, 记下, 公海项目 };
     });
     const 项目结果 = 项目?.ids.length ? await 在事务里领公海项目们(tx, 项目.me, 项目.ids, 项目.上下文) : null;
@@ -571,9 +601,11 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；要系统管理员先恢复` : "标了无效的客户不能分配，要系统管理员先恢复" };
   await 钉住老签约();
   // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
-  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办) } } : undefined;
+  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()) } } : undefined;
   // 一个事务分完、整批核持有上限（M-公海-18，11-10）：超了一个都不分；一起勾的项目行同一个事务、合起来核（11-11）
-  const r = await 公海客户出手([...new Set(ids)].filter((x) => !无效.has(x)), 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode));
+  // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时）
+  const 恢复计数 = 企业版() ? { way: await 分配方式叫法(0), 查额: !(await 不设配额开着()) } : undefined;
+  const r = await 公海客户出手([...new Set(ids)].filter((x) => !无效.has(x)), 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode), undefined, 恢复计数);
   if (!r.ok) return { ok: false, error: r.超 };
   const { 到: 分到, 数: 带走, 记下: 带过来, 公海项目, 分项目结果 } = r.值;
   const 项目 = 分项目结果 ? { 领到: 分项目结果.分到, 没领到: 分项目结果.没分到, ...(分项目结果.整包.原.length ? { 整包: 分项目结果.整包 } : {}) } : undefined;
@@ -1008,7 +1040,12 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
     if (不行) return { ok: false, error: 不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 不行 };
     渠道 = 落.id!;
   }
-  const 目标 = await 最近的公海项目(prisma, cid);
+  const 目标 = await 最近的公海项目(prisma, cid, 企业版() ? async (ids) => {
+    // r5：只在接手人本线、判得出线的项目里挑（接手人还没定：按候选的线；判不出 / 别线的留公海）
+    const L = await import("@/lib/enterprise/pool-line");
+    const 表 = await L.公海项目线们(prisma, ids, { 不认客户负责人: true });
+    return new Set(ids.filter((id) => 表.has(id) && 表.get(id) !== L.未定线));
+  } : undefined);
   // 回避：客户的原负责人、最近那条公海项目的历史负责人（都是「最近一次把它放进公海的人」），客户创建人豁免
   const 回避 = 拦原负责人()
     ? [原负责人, 目标 ? await 看全部(() => 历史负责人(prisma, 目标.id)) : null].filter((x): x is string => !!x && 要回避(x, 创建人))
@@ -1018,7 +1055,8 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, 新建 || !目标);
   const way = await 分配方式叫法(1);
   // 计不计本月已分：只领旧项目那条路挂的是线索公海里带出来的那条 = 不计（同 assign-actions 这条算数 = counted && !p.pooledAt），也就不卡满额
-  const 查满 = 候.查满 && (新建 || !目标);
+  const 恢复过 = await 恢复过要计数(prisma, cid);
+  const 查满 = 候.查满 && (新建 || !目标 || 恢复过);
   const 跳过 = new Set(候.底.不参与);
   let 底 = 候.底;
   let 重挑 = 0;
@@ -1048,10 +1086,16 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           if (挑接手人(底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined), 跳过, 查满, 底.不限额) !== 谁) throw new 查重领取换人(false);
           // 判无效补发（invalid-makeup.ts，用户 11-20）：他有方向对得上的待补 = 补发，不算本月已分、不查满额
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
-          if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
-          const 挂 = 新建
+          // r6：目标项目是接手人看不到的线（地址判出别线）= 没带出来：不报「刚被人动过」，按「没有可领的本线项目」走（客户照领，那条项目留公海，沟通挂在他名下最近的在推项目）
+          const 回退 = !新建 && !!目标 && !出.公海项目.includes(目标.id) && !!(await tx.project.findUnique({ where: { id: 目标.id }, select: { pooledAt: true } }))?.pooledAt;
+          // r7：回退时客户名下本线的公海项目随客户带出来了，沟通挂在刚带出来的那条上 = 不计本月已分、不查满额（P-转-29：本月已分只数市场分出去的新线索）；没带出来的才走在推项目那条路（照算、查满）
+          const 要查满 = 查满 || (回退 && 候.查满 && 出.公海项目.length === 0);
+          if (!补位id && 要查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
+          const 挂0 = 新建
             ? { id: await 新建这条(tx, { cid, 客户名: 全称或显名(挑), 谁, me: me.id, 渠道, 对接人: 对接人!, 线: 候.向.线, way, org }), 公海: false }
-            : await 领旧的这条(tx, { cid, 谁, 目标, 出, way });
+            : await 领旧的这条(tx, { cid, 谁, 目标: 回退 ? null : 目标, 出, way, 回退 });
+          // 无效客户恢复后领的：恢复也是分配，旧项目那条路也计本月已分（E-666 七；公海行出手时已删，按领取前读到的结论）
+          const 挂 = 挂0.公海 && 恢复过 ? { ...挂0, 公海: false } : 挂0;
           项目id = 挂.id;
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
@@ -1117,15 +1161,35 @@ async function 新建这条(
 /** 只领旧项目那条路（事务里）：最近进公海的那条要真随客户带出来了；没有公海项目 = 补的潜客培育；再没有 = 名下最近建的在推项目。分配方式改成自动分配 */
 async function 领旧的这条(
   tx: Prisma.TransactionClient,
-  a: { cid: string; 谁: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string },
+  a: { cid: string; 谁: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string; 回退?: boolean },
 ): Promise<{ id: string; 公海: boolean }> {
+  // r7：回退（目标是别线、没带出来）时，客户名下本线的公海项目有被带出来的，沟通挂最近建的那条（算从公海带出来的）
+  const 带出的 = a.回退 && !a.目标 && a.出.公海项目.length ? (await tx.project.findFirst({ where: { id: { in: a.出.公海项目 } }, orderBy: { createdAt: "desc" }, select: { id: true } }))?.id ?? "" : "";
   const id = a.目标
     ? (a.出.公海项目.includes(a.目标.id) ? a.目标.id : "")
-    : a.出.记下.培育?.[0] ?? (await 最近的在推项目(tx, a.cid, a.谁)) ?? "";
+    : 带出的 || (a.出.记下.培育?.[0] ?? (await 最近的在推项目(tx, a.cid, a.谁)) ?? "");
   if (!id) throw new 查重领取作废(a.目标 ? "要领的那条公海项目刚被人动过，这次没领" : "这位客户名下没有能挂沟通的在推项目，这次没领");
   await tx.project.update({ where: { id }, data: { assignMode: a.way } });
   // 公海 = 从线索公海里带出来的那条：不计本月已分
-  return { id, 公海: !!a.目标 };
+  return { id, 公海: !!a.目标 || !!带出的 };
+}
+
+/** E-500：系统管理员给公海客户 / 项目设线 / 改线（判不出的设了才进对应线；判错的改了两线可见同步，E-494 r3：同一入口，改线 = 允许已判出的行） */
+export async function 设公海业务线(客户ids: string[], 项目ids: string[], 线: string): Promise<{ ok: true; 客户: number; 项目: number } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!企业版()) return { ok: false, error: "仅企业版" };
+  const { 设公海线 } = await import("@/lib/enterprise/pool-line");
+  const r = await 设公海线(me, await 权限组织(), { 客户: Array.isArray(客户ids) ? 客户ids.map(String) : [], 项目: Array.isArray(项目ids) ? 项目ids.map(String) : [] }, 线, { 改线: true });
+  if (r.ok) revalidatePath("/pool");
+  return r;
+}
+
+/** E-505：销售在公海客户 / 项目上点「线判错了」，带一句理由，通知系统管理员（不改线） */
+export async function 报公海业务线判错(目标: { 客户?: string; 项目?: string }, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!企业版()) return { ok: false, error: "仅企业版" };
+  const { 报公海线判错 } = await import("@/lib/enterprise/pool-line");
+  return 报公海线判错(me, await 权限组织(), { 客户: 目标?.客户 ? String(目标.客户) : undefined, 项目: 目标?.项目 ? String(目标.项目) : undefined }, 理由);
 }
 
 // ───────── E-612 放回公海每日限额：上级审批 ─────────

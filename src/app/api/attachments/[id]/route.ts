@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachment-rules";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
-import { 认附件父记录 } from "../access";
+import { 认附件父记录, 认凭证附件 } from "../access";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!是附件编号(id)) return { 错: "找不到这个附件", 状态: 404 } as const;
   const a = await prisma.attachment.findFirst({ where: { id } });
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
-  const 父 = await 认附件父记录(a, 要改);
+  const 父 = (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
   return { a, 叫法: 父.叫法 };
 }
@@ -90,6 +90,11 @@ export async function DELETE(_req: Request, ctx: 参数) {
   if (是附件编号(id) && !(await prisma.attachment.findFirst({ where: { id }, select: { id: true } }))) return NextResponse.json({ ok: true });
   const r = await 取(id, "删");
   if ("错" in r) return NextResponse.json({ error: r.错 }, { status: r.状态 });
+  // 凭证附件：先条件删凭证行（只删没挂上的），删到恰好一行才删文件；这一刻被别处挂上了（0 行）就不删文件
+  if (await prisma.entInvalidProof.findUnique({ where: { attachmentId: r.a.id }, select: { id: true } })) {
+    const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
+    if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
+  }
   await 删附件(prisma, r.a.id);
   await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）`, detail: { 名字: r.a.name, 大小: r.a.size } });
   return NextResponse.json({ ok: true });

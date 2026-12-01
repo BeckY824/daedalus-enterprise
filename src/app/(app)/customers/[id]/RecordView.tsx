@@ -98,11 +98,13 @@ import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 截止说法, 已过期 } from "@/lib/deadline";
 import { 金额, 金额或空, 合计文字 } from "@/lib/currency";
+import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
-import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
+import PoolLineReport from "@/components/PoolLineReport";
+import { 放进公海, 领取, 撤销公海, 退回原因选项, 设公海业务线 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import { 释义下拉宽 } from "@/components/DictNote";
 import { 客户编号显示 } from "@/lib/customer-no";
@@ -110,6 +112,7 @@ import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import InvalidProofList from "@/components/InvalidProofList";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -212,6 +215,8 @@ export default function RecordView({
   管理员只读 = false,
   资料改挡 = null,
   能领 = true,
+  公海设线,
+  公海能报错,
   能改沟通 = true,
   能删沟通 = true,
   换负责人记录 = [],
@@ -253,7 +258,7 @@ export default function RecordView({
   const 只读 = !!只读档 || 管理员只读;
   const 全只读 = 只读档 === "全" || 管理员只读;
   // 市场成员相关的客户（10-31）也是「全」只读，但不是虚线下属：黄条、提示照服务端那句说（11-03 D3-5）
-  const 虚线的 = !全只读话.includes("市场成员");
+  const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
   const AI已用完 = useAiOutOfCredits();
@@ -684,6 +689,23 @@ export default function RecordView({
     set售后只列(售后 && !record?.id ? 只列 : null);
     setFollowInit({ record, aiText });
     setFollowOpen(true);
+  }
+
+  /** 系统管理员给这位公海客户（和名下项目）设内贸 / 外贸；别的进程最长 20 秒后认 */
+  const [设线中, set设线中] = useState(false);
+  async function 设公海线(线: "内贸" | "外贸") {
+    if (设线中) return;
+    set设线中(true);
+    try {
+      const r = await 设公海业务线([customer.id], [], 线);
+      if (!r.ok) return void 说就地(r.error, true);
+      说就地(`已${公海设线?.判不出 ? "设" : "改"}为${线}线（名下 ${r.项目} 个项目一起）`);
+      router.refresh();
+    } catch {
+      说就地("没设上，请再试一次", true);
+    } finally {
+      set设线中(false);
+    }
   }
 
   /** 驳回「申请恢复」（E-599 二）：弹后果框写理由（预填可改、必填）；成了刷新，这颗键随申请处理完消失 */
@@ -1264,8 +1286,8 @@ export default function RecordView({
     <div className="rec-tl" ref={时间线框}>
       {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`${被遮沟通.创建人 ? "别人记的沟通" : "已分出去的项目上别人记的沟通"} ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。${被遮沟通.创建人 ? "你只能看自己记的沟通" : "要看内容请点进项目的沟通"}`}>
+          <span className="rec-hidden-follows-t">{被遮沟通.创建人 ? `别人记的沟通 ${被遮沟通.条数} 条，你只能看自己记的` : `已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，要看请点进项目`}</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
@@ -1499,6 +1521,7 @@ export default function RecordView({
             <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
+            {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}
             {customer.pool.无效
               ? (恢复无效
                 ? <>
@@ -1510,8 +1533,21 @@ export default function RecordView({
               : 管理员只读 || !能领 ? null : 原负责人领不回
               ? <Tooltip title={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></Tooltip>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
+            {公海能报错 && <PoolLineReport 目标={{ 客户: customer.id }} 说={说就地} />}
+            {/* E-494 2b：系统管理员给公海客户设内贸 / 外贸；判不出的写成醒目的橙标 + 实心钮（没人领得了，设了才进对应线） */}
+            {公海设线 && (
+              <>
+                {公海设线.判不出 && <Tag color="orange" title="地址和负责人都查不出内贸 / 外贸：谁都领不了，设线之后才进对应业务线">判不出内贸 / 外贸</Tag>}
+                {公海设线.待报错 && <Tag color="gold" title={`${公海设线.待报错.by} 报了线判错：${公海设线.待报错.reason}`}>有人报线判错</Tag>}
+                <Dropdown trigger={["click"]} menu={{ items: (["内贸", "外贸"] as const).map((l) => ({ key: l, label: 公海设线.判不出 ? `设为${l}线` : `改为${l}线`, disabled: 公海设线.线 === l, onClick: () => void 设公海线(l) })) }}>
+                  <Button size="small" type={公海设线.判不出 ? "primary" : "link"} loading={设线中} aria-label="设公海业务线">{公海设线.判不出 ? "设业务线" : "改业务线"}</Button>
+                </Dropdown>
+              </>
+            )}
           </span>
         )}
+        {/* 凭证不只在公海无效的客户上：项目里判无效挂的凭证（客户不在公海）也在这里摆 */}
+        {!customer.pool?.无效 && <InvalidProofList 凭证们={customer.无效凭证 ?? []} />}
         {customer.pool?.无效 && !恢复无效 && !管理员只读 && 能领 && <span id="rec-pool-why" className="rec-tags-n" title={无效客户不能领短话}>{无效客户不能领短话}</span>}
         {/* 一个数都没有就不出现：「预计签约 —」占着一行却什么也没说 */}
         {/* 企业版不摆（10-28 去遗留 A4）：成交看项目，不看签约 */}
@@ -1729,7 +1765,7 @@ export default function RecordView({
                   <span className="rec-mini-sub">
                     <Tag style={{ margin: 0 }}>{p.phase}</Tag>
                     <span className="rec-mini-m" title={p.result ?? p.node}>{p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node}</span>
-                    <span className="rec-mini-m rec-mini-money">{金额或空(p.amount, p.currency, true)}</span>
+                    <span className="rec-mini-m rec-mini-money">{金额或空(订单展示金额(p).数, 订单展示金额(p).币种, true)}</span>
                     {主项目身份.get(p.id)?.length ? <span className="rec-mini-m" title={`项目身份：${主项目身份.get(p.id)!.join("、")}`}>{主项目身份.get(p.id)!.join("、")}</span> : null}
                   </span>
                 </RowLink>

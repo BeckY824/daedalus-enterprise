@@ -94,6 +94,8 @@ export const 不同步表 = [
   "EntDupeHit",
   // 企业版扫库检测的查询记录与触发名单（2026-11-27，迁移 178）：同上
   "EntScanQuery", "EntScanTrigger",
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：同上
+  "EntInvalidProof",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
@@ -129,7 +131,9 @@ export const 不同步表 = [
  */
 export const 不同步列: Record<string, string[]> = {
   // customerNo：客户编号（11-17 PR-1）企业版服务器上发号、唯一索引，不随团队同步带到别的机器
-  Customer: ["lastFollowAt", "customerNo"],
+  Customer: ["lastFollowAt", "customerNo", "poolLine"],
+  // poolLine：企业版公海业务线（迁移 184，E-494），只在企业版服务器上有意义，不随团队同步
+  Project: ["poolLine"],
   User: ["password", "role"],
 };
 
@@ -198,6 +202,8 @@ export const 指向人的列: [string, string][] = [
   ["EntScanQuery", "userId"],
   ["EntScanTrigger", "userId"],
   ["EntScanTrigger", "notifiedTo"],
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
+  ["EntInvalidProof", "createdById"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],

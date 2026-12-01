@@ -597,6 +597,23 @@ describe("仅项目联系人（提交 5）", () => {
     expect(旧版.ok).toBe(false);
   });
 
+  it("改自己新增的联系人记改前改后（E-628 四-3）：改了写「改前」、原样保存不写；放回时认得", async () => {
+    const { c, p } = await 搭();
+    await 新增(乙, c, p);
+    const 行 = await prisma.contact.findFirstOrThrow({ where: { name: "乙新加的" } });
+    const r = await 以(乙, () => 改仅项目联系人Action(行.id, { name: "乙新加的", position: "新职位", 版本: 行.updatedAt.toISOString() }));
+    expect(r.ok).toBe(true);
+    const 日 = (await prisma.auditLog.findMany({ where: { entity: "Contact", entityId: 行.id, action: "update" } })).map((l) => JSON.parse(l.detail!));
+    expect(日).toHaveLength(1);
+    expect(日[0].改后.职位).toBe("新职位");
+    // 原样再存一次：不再写「改前」
+    const 新版 = await prisma.contact.findUniqueOrThrow({ where: { id: 行.id } });
+    expect((await 以(乙, () => 改仅项目联系人Action(行.id, { name: "乙新加的", position: "新职位", 版本: 新版.updatedAt.toISOString() }))).ok).toBe(true);
+    const 日2 = (await prisma.auditLog.findMany({ where: { entity: "Contact", entityId: 行.id, action: "update" }, orderBy: { at: "asc" } }));
+    expect(日2).toHaveLength(2);
+    expect(日2.filter((l) => l.detail?.includes("改前"))).toHaveLength(1);
+  });
+
   it("贡献人是乙的主联系人（导入 / 建档记的）：乙仍改不了（主联系人不随贡献人放开编辑，11-28 定）", async () => {
     const { c, p } = await 搭();
     const id = await 联系人(c, "乙记贡献的主联系人", { createdById: 乙.id, isPrimary: true });

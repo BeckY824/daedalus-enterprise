@@ -32,3 +32,4 @@ tests/nav-pending-entries.test.ts
 tests/nav-smooth-routes.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
+tests/ent-pool-line-hook-guard.test.ts

@@ -16,6 +16,7 @@ import { 列表不问归属 } from "@/lib/solo";
 import { PageHead, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import { 合计文字 } from "@/lib/currency";
+import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
 import { saveChannel, toggleChannel, deleteChannel } from "./actions";
 import { useBusiness } from "@/lib/business-client";
@@ -414,7 +415,16 @@ export default function ChannelsView({
     title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, key: 键, width: 144, align: "right",
     // 排序只看本位币那一份（不换汇）
     sorter: (a, b2) => 本位(统计(a)[键]) - 本位(统计(b2)[键]),
-    render: (_: unknown, r: T) => (统计(r)[键].length ? <span className="chan-num nowrap">{合计文字(统计(r)[键], b.currency)}</span> : 无),
+    render: (_: unknown, r: T) => {
+      if (!统计(r)[键].length) return 无;
+      const 待核 = 键 === "累计成交" ? 待核旁注(统计(r).累计成交待核 ?? 0) : "";
+      return (
+        <span className="chan-num-money">
+          <span className="chan-num nowrap">{合计文字(统计(r)[键], b.currency)}</span>
+          {待核 && <span className="muted chan-num-note" title={`${合计文字(统计(r)[键], b.currency)}，${待核}`}>{待核}</span>}
+        </span>
+      );
+    },
   });
 
   /** 产出比平均值 / 最高值 / 最低值（显示产出比分布 打开才摆）：同一个「渠道名称」下各来源的产出比，抽屉里也用 */
