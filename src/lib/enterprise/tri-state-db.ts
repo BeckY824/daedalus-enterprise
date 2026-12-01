@@ -555,8 +555,9 @@ export async function 三态改天数预览(新三态: 组织规则["三态"], �
   });
 }
 
-export type 三态夜扫明细 = { 算了: number; 换状态: number; 进公海: string[]; 新被挡: number; 交接中没收: number; 标公海: number };
-const 空明细 = (): 三态夜扫明细 => ({ 算了: 0, 换状态: 0, 进公海: [], 新被挡: 0, 交接中没收: 0, 标公海: 0 });
+/** 出错 = 自动进公海时某一位的事务抛了错：跳过这一位、当晚其余照收，错误记进操作日志（客户 id + 错误，E-672） */
+export type 三态夜扫明细 = { 算了: number; 换状态: number; 进公海: string[]; 新被挡: number; 交接中没收: number; 标公海: number; 出错: { id: string; 错: string }[] };
+const 空明细 = (): 三态夜扫明细 => ({ 算了: 0, 换状态: 0, 进公海: [], 新被挡: 0, 交接中没收: 0, 标公海: 0, 出错: [] });
 
 /** 自动进公海收了的一位：原负责人、这是第几次被三态自动收回（含这次，M-公海-28） */
 export type 自动收了 = { id: string; name: string; shortName?: string | null; customerNo?: number | null; 原负责人: string; 第几次: number; bizLine?: string | null };
@@ -680,11 +681,25 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string):
   const 收了: 自动收了[] = [];
   const 号码表 = await 退回号码种类表();
   for (const id of 收) {
-    const x = await 自动进公海一位(id, 规则, org, 现在, 今天, 号码表);
-    if (x) {
-      收了.push(x);
-      明细.进公海.push(id);
+    // 逐位兜错：一位抛错（库忙用尽、事务超时、数据异常）只跳过这一位，当晚其余照收；
+    // 夜扫整段仍算成功、记号照写，不会因为同一位一直出错每分钟整套重算（E-672）
+    try {
+      const x = await 自动进公海一位(id, 规则, org, 现在, 今天, 号码表);
+      if (x) {
+        收了.push(x);
+        明细.进公海.push(id);
+      }
+    } catch (e) {
+      明细.出错.push({ id, 错: (e instanceof Error ? e.message : String(e)).slice(0, 300) });
+      console.error(`三态夜扫：客户 ${id} 自动进公海出错，已跳过`, e);
     }
+  }
+  if (明细.出错.length) {
+    await recordAudit({
+      user: 系统, action: "pool", entity: "Customer", entityId: null,
+      summary: `${明细.出错.length} 位客户自动进客户公海时出错，已跳过（当晚其余照收，这几位次日 00:05 再试）`,
+      detail: { 出错: 明细.出错.slice(0, 200), 共: 明细.出错.length },
+    }).catch(() => {});
   }
   if (明细.进公海.length) {
     忘掉企业版范围();
