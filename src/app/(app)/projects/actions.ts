@@ -938,7 +938,7 @@ const 短 = (v: unknown) => String(v ?? "").trim().slice(0, 100);
 /** 1. 销售初判：有效 / 无效（要无效原因，交复核）/ 还需培育（同 MQL 不合格，要下一次培育日期和计划） */
 export async function 线索初判Action(
   projectId: string, 判: 初判,
-  附: { invalidReason?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
+  附: { invalidReason?: string | null; 凭证?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
 ) {
   return 验证一步(projectId, (名) => `项目「${名}」线索初判：${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
     (me) => 销售初判(me, projectId, 判, 附 ?? {}));

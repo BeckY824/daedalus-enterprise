@@ -11,9 +11,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
 
-export const 需附件的无效原因 = "销售自述客户终止、无沟通佐证";
-export const 无效要附件话 = "请先补一条带附件的沟通，或上传客户终止凭证";
-export const 凭证无效话 = "客户终止凭证已失效，请重新上传";
+import { 需附件的无效原因, 无效要附件话, 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
+
+export { 需附件的无效原因, 无效要附件话, 凭证无效话 };
 
 /** 这位客户最近一条沟通（没删、不算任务提醒和系统同号留痕、不算未来时间，按发生时间倒序第一条）有没有附件 */
 export async function 最近沟通有附件(customerId: string, 库: Prisma.TransactionClient = prisma): Promise<boolean> {

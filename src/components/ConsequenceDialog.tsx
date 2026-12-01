@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import InvalidProofUpload, { type 已传凭证 } from "@/components/InvalidProofUpload";
 
 export type 后果条 = {
   /** 打头的小标签，两三个字：领不回 / 一起退 / 之后 / 全部删掉 / 不动 */
@@ -48,10 +49,15 @@ export type 后果框参数 = {
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
   原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string };
+  /**
+   * 选中「当原因是」那一项时，原因框下出现「上传客户终止凭证」（E-637）；传好的凭证 id 作为 做 的第二个参数。
+   * 查询 = 「customerId=…」（公海）或「projectId=…」（项目），给 POST /api/invalid-proof。没给 = 不出现
+   */
+  凭证?: { 当原因是: string; 查询: string };
   /** 要先勾上才让确认：「我知道签约也会删掉」 */
   须知?: string;
   /** 确认之后做的事。回 { ok:false, error } 或抛错 = 没成：原因写在框里，框不关 */
-  做: (原因?: string) => 做的结果 | Promise<做的结果>;
+  做: (原因?: string, 凭证id?: string) => 做的结果 | Promise<做的结果>;
   /** 框宽，默认 440 */
   宽?: number;
 };
@@ -66,6 +72,7 @@ export default function ConsequenceDialog({
   是,
   危 = true,
   原因,
+  凭证,
   须知,
   做,
   宽 = 440,
@@ -77,6 +84,7 @@ export default function ConsequenceDialog({
   const [选, set选] = useState<string | null>(open ? 原因?.默认选 ?? null : null);
   const [写, set写] = useState("");
   const [勾, set勾] = useState(false);
+  const [传的, set传的] = useState<已传凭证 | null>(null);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const 写框 = useRef<HTMLInputElement>(null);
@@ -89,6 +97,7 @@ export default function ConsequenceDialog({
       set选(原因?.默认选 ?? null);
       set写("");
       set勾(false);
+      set传的(null);
       set错("");
       set忙(false);
     }
@@ -96,13 +105,14 @@ export default function ConsequenceDialog({
 
   const 原因值 = 原因 ? 合其他(选, 写) : undefined;
   const 原因齐 = !原因 || (!!选 && (选 !== 其他项 || !!写.trim()));
+  const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
 
   async function 确认() {
     if (!能确认) return;
     set忙(true);
     set错("");
-    const 因 = await 跑出原因(() => 做(原因值 ?? undefined));
+    const 因 = await 跑出原因(() => 要凭证 && 传的 ? 做(原因值 ?? undefined, 传的.id) : 做(原因值 ?? undefined));
     set忙(false);
     if (因) set错(因);
     else onClose(true);
@@ -191,6 +201,7 @@ export default function ConsequenceDialog({
           )}
         </div>
       )}
+      {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
       {须知 && (
         <Checkbox className="csq-ack" checked={勾} disabled={忙} onChange={(e) => set勾(e.target.checked)}>
           {须知}

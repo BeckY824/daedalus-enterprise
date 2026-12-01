@@ -15,6 +15,9 @@ import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理�
 import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import InvalidProofList from "@/components/InvalidProofList";
+import InvalidProofUpload, { type 已传凭证 } from "@/components/InvalidProofUpload";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 
 
 // 11-01：显示客户定的六个叫法（v.叫法），颜色和项目卡那一行一样
@@ -52,6 +55,7 @@ export default function LeadVerifyPanel({
   缺有效沟通话,
   不给推,
   线索验证必填 = [],
+  无效凭证,
   有效还差 = [],
   沟通半句 = "",
   on去填,
@@ -72,6 +76,8 @@ export default function LeadVerifyPanel({
   不给推: string | null;
   /** 组织规则里「线索验证」节点配的必填（顶上「判定依据」按它写，和推进时拦的是同一份）；没开节点推进 = 空 = 只看需求状态 */
   线索验证必填?: readonly 必填项[];
+  /** 这个项目上挂着的客户终止凭证（E-637），显示在无效原因旁 */
+  无效凭证?: { attachmentId: string; name: string }[];
   /** 判「有效」还差的几项（叫法，ProjectDetail 有效沟通差）：「有效」灰着的原因写成缺项小块（设计语言 D4 · M6-a，D36），和进程卡那块同一个样子 */
   有效还差?: readonly string[];
   /** 「前两节点要沟通」开着时还要记的那条沟通（接在说明后面） */
@@ -83,6 +89,8 @@ export default function LeadVerifyPanel({
 }) {
   const [框, set框] = useState<null | "无效" | "培育" | "异议" | "复核有效" | "复核无效">(null);
   const [无效原因, set无效原因] = useState<string | null>(null);
+  /** 选「销售自述客户终止、无沟通佐证」时本次上传的客户终止凭证（E-637） */
+  const [凭证, set凭证] = useState<已传凭证 | null>(null);
   const [说明, set说明] = useState("");
   const [培育日, set培育日] = useState<string | null>(null);
   const [培育计划, set培育计划] = useState("");
@@ -125,6 +133,7 @@ export default function LeadVerifyPanel({
 
   const 开 = (k: NonNullable<typeof 框>) => {
     set无效原因(null);
+    set凭证(null);
     set说明("");
     set培育日(null);
     set培育计划("");
@@ -150,7 +159,7 @@ export default function LeadVerifyPanel({
       return {
         title: "判为无效线索",
         ok: 原因好了,
-        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
+        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
         身: (
           <>
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }} data-testid="lead-verify-invalid-hint">
@@ -170,6 +179,7 @@ export default function LeadVerifyPanel({
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
+            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
             <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="初判说明" />
           </>
         ),
@@ -258,6 +268,7 @@ export default function LeadVerifyPanel({
         <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>
         {v.待 && <span style={{ color: "var(--text-muted)" }} data-testid="lead-verify-pending">{等谁[v.待]}</span>}
         {v.无效原因 && <span style={{ color: "var(--text-muted)", overflowWrap: "anywhere", minWidth: 0 }}>无效原因：{v.无效原因}</span>}
+        <InvalidProofList 凭证们={无效凭证 ?? []} />
       </div>
       {v.我能 && (
         <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

@@ -3778,6 +3778,17 @@ button.ais-hd-b { cursor: pointer; }
 .csq-chip:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
+.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
+.inv-proof-btn:hover { color: var(--brand-deep); }
+.inv-proof-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
+.inv-proof-list a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csq-proof { margin-top: 12px; min-width: 0; }
+.csq-proof-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.csq-proof-file { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.csq-proof-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
+.csq-proof .csq-more { margin-top: 6px; }
+.csq-proof .csq-err { margin-top: 8px; }
 .csq-ack { margin-top: 14px; }
 .csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
