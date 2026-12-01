@@ -3,6 +3,7 @@
 import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
+import type { 项去向 } from "@/lib/project/profile-receipts";
 
 import AmountTextInput from "@/components/AmountTextInput";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -37,6 +38,8 @@ import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
+import ProfileUndoHint from "@/components/ProfileUndoHint";
+import { 画像入口名 } from "@/lib/project/profile-undo-hint";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
@@ -99,7 +102,10 @@ export const 新线索企业 = createContext<新线索企业格 | null>(null);
 const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字典.节点们.线索.indexOf(有效线索节点) + 1 || undefined);
 
 /** 推进：写进去时顺带按必填把项目推了一格（apply 回的 推进），落印下面写一行（11-20）；提示：这条不算有效沟通（E-259），同样写一行 */
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
+/** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
+type 画像项态 = Record<string, 项去向>;
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
  * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
@@ -133,6 +139,7 @@ export default function ProposalCard({
   报,
   批,
   对话截图,
+  忽略时,
 }: {
   proposal: Proposal;
   记号?: string;
@@ -141,6 +148,8 @@ export default function ProposalCard({
    * 企业版新线索卡上摆缩略图和「存成这条线索的附件」（默认勾上），确认建好后凭首条附件票传到新线索的首条沟通上
    */
   对话截图?: File[];
+  /** 人点了「忽略」（D2 补画像建议：记下这条沟通不再提醒）；只在这一下触发，重挂时读到旧结果不触发 */
+  忽略时?: () => void;
   /** 状态变了就报一声（见 卡况） */
   报?: (id: string, 况: 卡况) => void;
   /** 在合并确认清单里：不画自己的确认 / 忽略按钮，⌘↵ 交给清单；把 卡句柄 交出去 */
@@ -190,6 +199,7 @@ export default function ProposalCard({
   });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
+    if (s === "denied") 忽略时?.();
     if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
   };
@@ -321,7 +331,7 @@ export default function ProposalCard({
       return false;
     }
     if (r.ok) {
-      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}) };
+      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}) };
       set落印(回执);
       if (记号) 记下回执(记号, 回执);
       set刚("落印");
@@ -403,13 +413,13 @@ export default function ProposalCard({
   }
 
   /** 撤销成了不弹提示：卡片原地褪回「等你确认」就是回答；没撤成，原因写在回执行里（原型 g.undo / g.notice） */
-  async function undo(): Promise<boolean> {
+  async function undo(项们?: string[]): Promise<boolean> {
     if (!落印?.撤销) return false;
     set撤销中(true);
     set撤错("");
     let r: Awaited<ReturnType<typeof undoProposal>>;
     try {
-      r = await undoProposal(落印.撤销);
+      r = await undoProposal(落印.撤销, 项们);
     } catch (e) {
       const 因 = 给人看的错(e, "网络或服务出错", "AI 卡");
       set撤错(因.startsWith("没撤销成功") ? 因 : `没撤销成功：${因}，可以再点一次`);
@@ -418,8 +428,19 @@ export default function ProposalCard({
       set撤销中(false);
     }
     if (!r.ok) {
+      // 补画像逐项退：这一项写入后被人改过，回执里这一项标成不能退，其余项照常能退
+      if (项们?.length === 1 && r.原因) 记项态({ [项们[0]]: r.原因 === "已退" ? "已退" : "改过" }, r.说明);
+      // 整卡撤销、各项都又改过：每一项标成不能退，下一步只在各项下面灰字显示一次（错误句不重复）
+      else if (r.原因 === "改过" && r.说明) 记项态(Object.fromEntries(Object.keys(r.说明).map((k) => [k, "改过" as const])), r.说明);
+      // 「又改过」只留一句事实、下一步在各项下面；「项目转走了」「带了自动推进」：服务端的话已经带着下一步（找谁改、从哪个入口改），原样给人看
       set撤错(给人看的错(r.error, "没撤销成功，可以再点一次", "AI 卡"));
       return false;
+    }
+    // 补画像只退了一部分（整卡撤销遇到写入后又改过的项、或者逐项退还剩别的项）：卡留在回执里，各项标上去向
+    if (r.全退 === false) {
+      记项态({ ...Object.fromEntries((r.退了 ?? []).map((k) => [k, "已退" as const])), ...Object.fromEntries((r.没退 ?? []).map((x) => [x.键, "改过" as const])) }, Object.fromEntries((r.没退 ?? []).filter((x) => x.说明).map((x) => [x.键, x.说明!])));
+      if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
+      return true;
     }
     if (建出的去处.current) 忘掉刚建的(建出的去处.current);
     建出的去处.current = null;
@@ -430,6 +451,16 @@ export default function ProposalCard({
     if (记号) 清掉建议结果(记号);
     router.refresh();
     return true;
+  }
+
+  function 记项态(增: 画像项态, 说明?: Record<string, string>) {
+    set落印((cur) => {
+      if (!cur) return cur;
+      const 新 = { ...cur, 项态: { ...(cur.项态 ?? {}), ...增 }, ...(说明 && Object.keys(说明).length ? { 项说明: { ...(cur.项说明 ?? {}), ...说明 } } : {}) };
+      if (记号) 记下回执(记号, 新);
+      return 新;
+    });
+    router.refresh();
   }
 
   const 提示 = 停用卡 ? "这张卡不能确认" : 勾了.length === 0 ? "一项都没选" : missing.length ? `还差${missing.join("、")}` : "";
@@ -478,7 +509,7 @@ export default function ProposalCard({
         </span>
         <span className="prop-done-t">{describeProposal(draft, b.customer, 字段表, b)}</span>
         <span className="prop-done-acts">
-          {落印?.撤销 && (
+          {落印?.撤销 && 还有项能退(落印) && !落印.项目指引 && (
             <button type="button" className="cli-link" onClick={() => void undo()} disabled={撤销中}>
               {撤销中 ? "撤销中…" : "撤销"}
             </button>
@@ -491,9 +522,42 @@ export default function ProposalCard({
         {/* 顺带按必填推了一格 / 这条不算有效沟通（E-259）：各独占一行（回执句子，同其它回执折行，手机上没有悬停也看得全） */}
         {落印行们(落印).map((行) => (
           <span key={行.种} className="prop-done-push" role="status" data-testid={行.testid}>
-            {行.话}
+            {行.话.includes(画像入口名) && 落印?.项目 ? <ProfileUndoHint 话={行.话} projectId={落印.项目} 客户={draft.customerId || undefined} testid="prop-done-push-hint" 行内 /> : 行.话}
           </span>
         ))}
+        {落印?.画像项?.length ? (
+          <ul className="prop-done-items" data-testid="prop-done-items">
+            {落印.画像项.map((it) => {
+              const 态 = 落印.项态?.[it.键];
+              const 话 = `${it.名}：${it.旧文} → ${it.新文}`;
+              return (
+                <li key={it.键} className="prop-done-item" data-testid={`prop-done-item-${it.键}`}>
+                  <span className="prop-done-item-t" title={话}>{话}</span>
+                  {态 === "已退" ? (
+                    <span className="prop-done-item-s">已退回</span>
+                  ) : 态 === "回原值" ? (
+                    <span className="prop-done-item-s is-long">已改回原值</span>
+                  ) : 态 === "改过" ? (
+                    <>
+                      <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
+                      {落印.项说明?.[it.键] && 落印.项目 && <ProfileUndoHint 话={落印.项说明[it.键]} projectId={落印.项目} 客户={draft.customerId || undefined} testid={`prof-undo-hint-${it.键}`} />}
+                    </>
+                  ) : 落印.项目指引 ? null : (
+                    <button type="button" className="cli-link prop-done-item-b" onClick={() => void undo([it.键])} disabled={撤销中} aria-label={`退回${it.名}`}>
+                      退回
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {落印?.项目指引 && 落印.项目 && 落印.画像项?.some((x) => !落印.项态?.[x.键]) && (
+          <>
+            <span className="muted" data-testid="prop-done-pool">{落印.项目指引.状态}</span>
+            <ProfileUndoHint 话={落印.项目指引.下一步} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
+          </>
+        )}
         {撤错 && (
           <span className="prop-err prop-err-inline" role="alert">
             {撤错}
@@ -1108,6 +1172,11 @@ function 现值文本(p: Proposal, field: string, b: BusinessConfig): string | u
 }
 
 /** 确认之后「查看」去哪：新线索去建成的项目，项目类卡去那个项目，删客户回客户列表 */
+/** 整卡「撤销」还有没有意义：补画像的每一项都已退回 / 写入后又改过时没有了（只剩「查看」） */
+function 还有项能退(r: 落印回执): boolean {
+  return !r.画像项?.length || r.画像项.some((x) => !r.项态?.[x.键]);
+}
+
 function 查看去处(p: Proposal, 落印: 落印回执 | null): string {
   // 去项目的：服务端确认时算好的最终地址（落印.直达，跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白），没有的照旧给项目页
   if (p.kind === "add_lead") return 落印?.项目 ? 落印.直达?.[落印.项目] ?? `/projects/${落印.项目}` : "/leads";

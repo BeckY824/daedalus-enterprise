@@ -23,14 +23,14 @@ import { 列表不问归属ID } from "@/lib/solo";
 import { dayjs, fmtDate, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
-import { 待核旁注, 异常不计金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
+import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { categorical } from "@/lib/palette";
 import { 认首页卡, 首页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import { 重复咨询来源, 仅记录用来源, 来源字 } from "@/lib/project/system-created";
+import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 来源字 } from "@/lib/project/system-created";
 import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
@@ -636,7 +636,7 @@ export default function ProjectsView({
               键: "source", 名: "数据来源", 宽: 150, 默认外露: false, 有值: !!f.source,
               渲染: (style: CSSProperties) => (
                 <FilterSelect style={style} aria-label="数据来源" placeholder="全部来源" allowClear value={f.source || undefined} onChange={(v?: string) => apply({ source: v ?? "" })}
-                  options={[重复咨询来源, 仅记录用来源].map((v) => ({ value: v, label: 来源字(v) }))} popupMatchSelectWidth={false} />
+                  options={[重复咨询来源, 仅记录用来源, 历史成交无合同来源].map((v) => ({ value: v, label: 来源字(v) }))} popupMatchSelectWidth={false} />
               ),
             },
           ]
@@ -817,9 +817,9 @@ export default function ProjectsView({
                       <span className="pipe-dot" style={{ background: 列色[c.色] }} />
                       <b title={c.阶段 ? `${c.阶段}阶段` : undefined}>{c.名}</b>
                       <span className="pipe-n"><CountUp 值={这列数} 记号={`pipe-n:${c.列}`} 只滚变化 /></span>
-                      <span className="pipe-sum" title={(c.异常单数 ?? 0) > 0 ? `${sum}（${异常不计金额说明}）` : sum}>{sum}</span>
+                      <span className="pipe-sum" title={列头金额说明(sum, c)}>{sum}</span>
                     </div>
-                    {c.待核数 > 0 && <div className="pipe-pending" title={`${sum}，${待核旁注(c.待核数)}${(c.异常单数 ?? 0) > 0 ? `（${异常不计金额说明}）` : ""}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
+                    {c.待核数 > 0 && <div className="pipe-pending" title={`${列头金额说明(sum, c)}，${待核旁注(c.待核数)}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
                     <div className="pipe-bar" style={{ background: 列色[c.色] }} />
                     {/* 等筛选回包：卡片原地留着、整块变淡（见上面 筛前），不再整列换成骨架卡 */}
                     {这列卡.length === 0 && <div className="pipe-empty">{在筛 ? "这一列没有对得上的项目" : c.空态}</div>}
