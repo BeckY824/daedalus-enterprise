@@ -114,12 +114,12 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
   for (const p of plans)
     详.set(`plan:${p.id}`, {
       key: `plan:${p.id}`, kind: "plan", id: p.id, 时间: p.plannedAt, 明确钟点: p.plannedHasTime, 内容: p.subject,
-      customerId: p.customerId, customerName: p.customerName, ownerId: p.ownerId, ownerName: p.ownerName, ...(p.afterSaleProjectId ? 回访挂(p.id, p.customerId) : 挂(p.customerId)),
+      customerId: p.customerId, customerName: p.customerName, ownerId: p.ownerId, ownerName: p.ownerName, ...(p.接手自 ? { 接手自: p.接手自 } : {}), ...(p.afterSaleProjectId ? 回访挂(p.id, p.customerId) : 挂(p.customerId)),
     });
   for (const t of tasks)
     详.set(`task:${t.id}`, {
       key: `task:${t.id}`, kind: "task", id: t.id, 时间: t.dueAt, 明确钟点: t.dueHasTime, 内容: t.title,
-      customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName, ...挂(t.customerId),
+      customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName, ...(t.接手自 ? { 接手自: t.接手自 } : {}), ...挂(t.customerId),
     });
   // 轻列表和详情之间有人完成了的：详情里没有，跳过（条数是轻列表那一刻的）
   return 要.flatMap((x) => {

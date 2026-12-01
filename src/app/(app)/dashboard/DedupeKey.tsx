@@ -14,6 +14,7 @@ import { 查号码, type 查号码结果 } from "../customers/number-actions";
 import RescueKey from "../customers/RescueKey";
 import DedupeClaimKey from "../customers/DedupeClaimKey";
 import RestoreInvalidKey from "../customers/RestoreInvalidKey";
+import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -88,7 +89,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
             title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.提示}
             description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
               // 公海里已标无效的（X-137）：有恢复权限的给「恢复有效」，没权限的说找谁；不给领取
-              : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <span>{查重提示.找管理员恢复}</span>)
+              : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
               // 市场成员撞上公海（F-016）：就地领取并记沟通，领了自动分给销售
               : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}<DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} /></>
               : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null ? (

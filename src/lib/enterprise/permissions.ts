@@ -374,6 +374,16 @@ export function 能拨参与暂停(me: 谁, org: 组织 | null): boolean {
 }
 
 /**
+ * 公海「导入后未沟通即放回」小标和筛选（E-604 三）：销售管理、总管理（含条线总管理）、系统管理员能看；销售、只读管理员、没设业务角色的不能。
+ * 页面和服务端（读公海页）用同一个判定，不借 能管公海
+ */
+export function 能看公海小标(me: 谁, org: 组织 | null): boolean {
+  if (老()) return false;
+  if (!org || 只读角色(me, org)) return false;
+  return 是系统管理员(me, org) || 有(org, me.id, ["director", "sales_mgr"]);
+}
+
+/**
  * 公海：分给同事、撤销分配、把别人的客户放回公海、标无效客户（原 constants.ts 管全队客户 = 账号 ADMIN / MANAGER）：
  * 总管理（系统管理员、条线总管理）、销售管理。恢复无效客户另走 能恢复
  */

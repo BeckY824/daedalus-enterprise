@@ -119,7 +119,8 @@ describe("删客户 / 退回公海 / 离职放进公海", () => {
     await 备计划(c, 甲.id, p, 别);
     await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 甲.id }], 导入的人.id, null, new Date()));
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).pooledAt).not.toBeNull();
-    expect(await 剩下()).toEqual(该留的);
+    // 11-29：连带进公海时原负责人的人手计划同待办一起关（subject 接尾），自动培育计划照旧撤
+    expect(await 剩下()).toEqual(["人手加的（项目进了公海，自动关闭）", "已完成的自动", "别的项目的自动"].sort());
     expect(await 撤的日志()).toHaveLength(1);
   });
 

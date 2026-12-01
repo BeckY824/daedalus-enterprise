@@ -9,6 +9,7 @@ import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 能市场复核, 市场复核要读的, type 组织 } from "./org-core";
+import { 并入留下项目 } from "./visibility";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
 
@@ -22,6 +23,15 @@ export const 读市场身份 = cache(async (我: string): Promise<市场身份 |
   const 视角 = 市场视角of(org, 我, 成员集);
   return 视角 ? { 视角, 圈: 市场圈(org, 我, 视角), org, 成员集 } : null;
 });
+
+/** 圈里的人建的项目被合并走后留下的那几个项目（市场项目条件 的 并入，E-575 同类）；不是市场视角 = 空。同一请求内算一次 */
+export const 读市场并入项目 = cache(async (我: string): Promise<string[]> => {
+  const 身份 = await 读市场身份(我);
+  return 身份 ? 看全部(() => 并入留下项目(prisma, 身份.圈)) : [];
+});
+
+/** 我自己建的项目被合并走后留下的那几个项目（按部门认的市场成员没有市场身份，读市场并入项目 给空，这里直接按本人算）。同一请求内算一次 */
+export const 读本人并入项目 = cache(async (我: string): Promise<string[]> => 看全部(() => 并入留下项目(prisma, [我])));
 
 /** 是不是按部门认的市场成员、没有市场角色（P-看-17 / X-165，market-view.ts 部门市场无市场角色）；不是企业版 = false */
 export async function 是部门市场无市场角色(我: string): Promise<boolean> {
@@ -89,7 +99,7 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
 }
 
 /**
- * 被遮的沟通（P-看-20，E-497；11-28 口径 A）：同一把尺 = 「这条项目我进不进得去详情」。
+ * 被遮的沟通（P-看-20，E-497；11-28 口径 A；11-30 E-585 改按记录人分：别人记的遮，本人记的不遮）：同一把尺 = 「这条项目我进不进得去详情」。
  * 市场视角（市场成员、市场管理）：市场挡详情（负责人不在圈里、我没进组、不在公海、不是等我拍板的市场复核）；
  * 按部门认的市场成员、没有市场角色（P-看-17）：不在公海、能看项目 不过；别的角色一律不遮。
  * 读项目行时连回收站里的项目一起读（挂在已删项目上、记在客户名下的沟通照旧按负责人遮，客户页、客户列表、左侧名单同口径）。
@@ -124,10 +134,10 @@ export async function 被遮项目们(我: { id: string; role?: string | null },
   return out;
 }
 
-/** 给 where 用：这批项目里被遮的那几个上的沟通。没有被遮的 = null（不加条件） */
+/** 给 where 用：这批项目里被遮的那几个上、别人记的沟通（E-585：记录人 = 我的不遮）。没有被遮的 = null（不加条件） */
 export async function 被遮沟通条件(我: { id: string; role?: string | null }, projectIds: readonly string[]): Promise<Prisma.FollowUpWhereInput | null> {
   const 遮 = await 被遮项目们(我, projectIds);
-  return 遮.size ? { projectNode: { projectId: { in: [...遮] } } } : null;
+  return 遮.size ? { ownerId: { not: 我.id }, projectNode: { projectId: { in: [...遮] } } } : null;
 }
 
 /**
@@ -143,7 +153,8 @@ export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowU
   const 项目条件: Prisma.ProjectWhereInput = 身.种 === "市场"
     ? { pooledAt: null, ownerId: { notIn: 身.圈 }, ...没进组 }
     : { pooledAt: null, creatorId: 我, ownerId: { not: 我 }, ...没进组 };
-  return { projectNode: { is: { project: { is: 项目条件 } } } };
+  // E-585：只遮别人记的，记录人 = 我的照常给（ownerId 非空）
+  return { ownerId: { not: 我 }, projectNode: { is: { project: { is: 项目条件 } } } };
 }
 
 /**
@@ -153,8 +164,13 @@ export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowU
 export async function 被遮的沟通们(我: { id: string; role?: string | null }, followUpIds: readonly string[]): Promise<Set<string>> {
   const out = new Set<string>();
   if (!followUpIds.length || !(await 读被遮身份(我.id))) return out;
-  const 挂 = await 看全部(() => 看已删(() => prisma.followUpProject.findMany({ where: { followUpId: { in: [...followUpIds] } }, select: { followUpId: true, projectId: true } })));
+  const [挂, 本人记的] = await Promise.all([
+    看全部(() => 看已删(() => prisma.followUpProject.findMany({ where: { followUpId: { in: [...followUpIds] } }, select: { followUpId: true, projectId: true } }))),
+    // E-585：记录人 = 我的不遮（取记录人单独查，不走 select 嵌套，同上）
+    看全部(() => 看已删(() => prisma.followUp.findMany({ where: { id: { in: [...followUpIds] }, ownerId: 我.id }, select: { id: true } }))),
+  ]);
+  const 自己的 = new Set(本人记的.map((x) => x.id));
   const 遮 = await 被遮项目们(我, 挂.map((x) => x.projectId));
-  for (const x of 挂) if (遮.has(x.projectId)) out.add(x.followUpId);
+  for (const x of 挂) if (遮.has(x.projectId) && !自己的.has(x.followUpId)) out.add(x.followUpId);
   return out;
 }

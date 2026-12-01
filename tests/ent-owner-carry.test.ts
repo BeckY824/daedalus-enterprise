@@ -234,7 +234,7 @@ describe("决定一 1：别的入口带活不变", () => {
     expect((await 待办of(t)).ownerId).toBe(乙.id);
     expect(await 客户负责人(c)).toBe(甲.id);
     const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: p, kind: "transfer", toOwnerId: 乙.id } });
-    expect(痕.reason).toContain("带过来 1 条");
+    expect(痕.reason).toContain("待办、跟进计划带过来 1 条");
   });
 });
 
@@ -530,7 +530,7 @@ describe("客户公海里的项目不能单独分配（M-公海-06、X-13）", (
   const 放进去 = async () => {
     const c = await 客户(甲.id);
     const 们 = [await 项目(c, 甲.id), await 项目(c, 甲.id), await 项目(c, 甲.id)];
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     return { c, 们, 占位: await 客户负责人(c) };
   };
   /** 被拦 = 项目还在公海、没负责人，客户也没人接，没写分配记录 */
@@ -628,7 +628,7 @@ describe("客户公海里的项目不能经转让单独动（M-公海-06、X-13�
   const 放进去 = async () => {
     const c = await 客户(甲.id);
     const 们 = [await 项目(c, 甲.id), await 项目(c, 甲.id)];
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     return { c, 们 };
   };
   const 转 = (me: 人, p: string, 给: 人) => 以(me, () => 改项目({ id: me.id, role: me.role }, p, { ownerId: 给.id }));
@@ -1156,7 +1156,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
     await 开着的(别的事, 丙.id, "别的事");
     expect((await 项目of(二号)).ownerId).toBe(丙.id);
     const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: 一号, kind: "pool-claim" } });
-    expect(痕.reason).toContain("带过来 1 条");
+    expect(痕.reason).toContain("待办、跟进计划带过来 1 条");
   });
 
   it("先后放回两个：各关各的；放最后一个才关没点名的，各自的领取人各带各的", async () => {
@@ -1277,7 +1277,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
         [await 待办(c, 甲.id, "跟进「结束的」"), "跟进「结束的」"],
         [await 待办(c, 甲.id, "别的事"), "别的事"],
       ] as const;
-      const 放 = await 以(甲, () => 放进公海([c], "客户主动终止"));
+      const 放 = await 以(甲, () => 放进公海([c], "线索质量不达标"));
       expect(放).toMatchObject({ ok: true, updated: 1 });
       for (const [id, title] of 们) await 关着的(id, 甲.id, title);
       return { c, 们, 放 };
@@ -1297,7 +1297,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
       await 项目(c, 甲.id, { name: "二号" });
       const 两个都点 = "一起跟进「一号」「二号」";
       const 点两个 = await 待办(c, 甲.id, 两个都点);
-      expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+      expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
       await 关着的(点两个, 甲.id, 两个都点);
       expect(await 以(丙, () => 领取([c], true))).toMatchObject({ ok: true, updated: 1 });
       await 开着的(点两个, 丙.id, 两个都点);
@@ -1878,12 +1878,13 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
 
     it("P-转-19 停用的同事、点转让的人自己不收", async () => {
       const c = await 客户(甲.id);
-      const 自己的 = await 项目(c, 总管.id, { awaitAssignAt: new Date() });
+      // 点转让的人自己不能占着待分配（待分配期间建档人转不了，P-转-21，见 ent-await-assign-no-transfer）：他名下的是普通项目
+      const 自己的 = await 项目(c, 总管.id);
       const 停了 = await 项目(c, 乙.id, { awaitAssignAt: new Date() });
       await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
       const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
       if (!r.ok) throw new Error(r.error);
-      expect(await 负责人of(自己的)).toBe(丙.id);
+      expect(await 负责人of(自己的)).toBe(总管.id); // 同事在推的不随客户转（12-22）
       expect(await 负责人of(停了)).toBe(丙.id);
       expect((await 通知们(总管.id)).filter((n) => n.title.includes("你名下待分配"))).toHaveLength(0);
       expect((await 通知们(乙.id)).filter((n) => n.title.includes("你名下待分配"))).toHaveLength(0);
@@ -2337,11 +2338,11 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       });
     });
 
-    it("确认转让交接：原负责人自己待分配的也算进手，超了拦", async () => {
+    it("确认转让交接：原负责人名下的项目算进手，超了拦（他自己占着待分配时转不了，P-转-21，见 ent-await-assign-no-transfer）", async () => {
       await 上限(1);
       await 项目(await 客户(丙.id), 丙.id);
       const c = await 客户(甲.id);
-      await 项目(c, 甲.id, { awaitAssignAt: 时刻 });
+      await 项目(c, 甲.id);
       expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
       const [h] = (await 以(丙, () => 待确认的交接())).等我确认;
       const r = await 以(丙, () => 确认交接(h.id));
@@ -2708,7 +2709,7 @@ describe("待分配：暂不分配不标（P-转-03、X-90）；凡换负责人�
   it("客户进客户公海、在推项目跟进线索公海：清", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id, { awaitAssignAt: 时刻, phase: "线索" });
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     expect((await 项目of(p)).awaitAssignAt).toBeNull();
   });
 

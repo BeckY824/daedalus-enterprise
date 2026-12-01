@@ -52,8 +52,9 @@ beforeAll(async () => {
     const 项目={跟进去处:[],待办计划:[],followUps:[]};
     // 恢复无效 = 页面递进来的服务端动作（pool/actions 恢复有效客户）；window.__恢复回 换回什么
     const 恢复=async(ids)=>{(window.__恢复??=[]).push(ids);await new Promise(r=>setTimeout(r,30));return window.__恢复回??{ok:true,updated:1,unchanged:0}};
-    window.__render=({无效,能恢复,能领=true,管理员只读=false})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
-      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'',salesOwnerName:'原负责人'+长,signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:{reason:'手动',...(无效?{无效:true}:{})}}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能领={能领} 管理员只读={管理员只读} 恢复无效={能恢复?恢复:undefined} {...项目}/>
+    const 驳回=async(id,理由)=>{(window.__驳回??=[]).push([id,理由]);await new Promise(r=>setTimeout(r,30));return window.__驳回回??{ok:true,提示:'已驳回，并通知了 1 位申请人'}};
+    window.__render=({无效,能恢复,能领=true,管理员只读=false,能驳回=false})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
+      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'',salesOwnerName:'原负责人'+长,signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:{reason:'手动',...(无效?{无效:true}:{})}}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能领={能领} 管理员只读={管理员只读} 恢复无效={能恢复?恢复:undefined} 驳回申请={能驳回?驳回:undefined} {...项目}/>
     </div></main></div></BusinessProvider></App></ConfigProvider>);
   `, 详情桩);
   browser = await chromium.launch();
@@ -144,4 +145,34 @@ it("没标无效的公海客户：没有「无效」标，领取照旧能点", a
     expect(await 领取钮(page).isDisabled()).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("[E-599 二] 能恢复且有待处理申请：多一颗「驳回申请」，弹框理由预选可改，交了刷新、就地说结果；没给 驳回申请 的没有", async () => {
+  for (const w of 宽们) {
+    const { page, errors } = await 开({ 无效: true, 能恢复: true, 能驳回: true }, w);
+    try {
+      const 钮 = page.getByTestId("reject-restore");
+      expect(await 钮.count(), `宽 ${w}`).toBe(1);
+      // 375 这里的外壳照桌面摆了左栏（公海那一格从 232 起），真手机上它从页边起：看那一格自己的长度够不够在 375 里放下（留 32 左右边距）
+      if (w < 768) expect(await page.evaluate(() => { const 格 = document.querySelector(".rec-pool")!.getBoundingClientRect(); const 键 = document.querySelector('[data-testid="reject-restore"]')!.getBoundingClientRect(); return 键.right - 格.left <= innerWidth - 32; }), `宽 ${w}`).toBe(true);
+      else expect(await 点得到(page, '[data-testid="reject-restore"]'), `宽 ${w}`).toBe(true);
+      await 钮.click();
+      const 框 = page.getByRole("dialog", { name: "驳回这位客户的恢复申请" });
+      await 框.waitFor();
+      expect(await 框.getByRole("radio", { name: "该客户已核实为无效，不予恢复" }).getAttribute("aria-checked")).toBe("true");
+      // 服务端没成：原因写在框里
+      await page.evaluate(() => { Reflect.set(window, "__驳回回", { ok: false, error: "这个客户已经恢复了，不能再驳回申请" }); });
+      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("alert").waitFor();
+      await page.evaluate(() => { Reflect.deleteProperty(window, "__驳回回"); });
+      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as { __驳回?: unknown }).__驳回 ?? null))).toBe(JSON.stringify([["a", "该客户已核实为无效，不予恢复"], ["a", "该客户已核实为无效，不予恢复"]]));
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0)).toBe(1);
+      await expect.poll(() => page.locator("body").innerText()).toContain("已驳回，并通知了 1 位申请人");
+      if (w >= 768) expect(await 不撑出(page), `宽 ${w}`).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开({ 无效: true, 能恢复: true }, 1280);
+  try { expect(await page.getByTestId("reject-restore").count()).toBe(0); } finally { await page.close(); }
 });

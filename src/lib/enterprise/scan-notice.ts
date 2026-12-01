@@ -16,6 +16,7 @@ import { 读组织 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
+import { 分段查 } from "./tri-state-db";
 import { 扫库检测开着 } from "./scan-query";
 
 export const 扫库阈值 = { 次数: 50, 撞号率: 0.6 } as const;
@@ -89,7 +90,7 @@ async function 发近几天(今天: string): Promise<number> {
   });
   if (!条们.length) return 0;
   const org = await 读组织();
-  const 名们 = new Map((await prisma.user.findMany({ where: { id: { in: 条们.map((x) => x.userId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名们 = new Map((await 分段查([...new Set(条们.map((x) => x.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   let 发了 = 0;
   for (const t of 条们) {
     // 在职：手填的直属上级；查询人已停用：停用前手填的上级（在职才算）。没填 / 停用 / 填自己 = null → 系统管理员们（不兜条线总管理）

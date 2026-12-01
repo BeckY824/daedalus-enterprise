@@ -72,6 +72,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
               <span className="rec-task-k">计划</span>
               <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>
               <span className="rec-task-due">{p.plannedAt ? (p.plannedHasTime ? fmtDateTime(p.plannedAt) : fmtDate(p.plannedAt)) : null}</span>
+              {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
             </div>
           ))}
           {待办.任务.map((t) => (
@@ -79,6 +80,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
               <span className="rec-task-k">任务</span>
               <span className="rec-task-t">{t.title}</span>
               <span className="rec-task-due">{t.dueAt ? (t.dueHasTime ? fmtDateTime(t.dueAt) : fmtDate(t.dueAt)) : null}</span>
+              {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             </div>
           ))}
         </div>

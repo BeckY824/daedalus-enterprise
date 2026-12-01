@@ -37,6 +37,7 @@ import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
 import { showUndo } from "@/components/UndoBar";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
@@ -193,6 +194,7 @@ export default function RecordView({
   已收藏 = false,
   能放公海 = false,
   能转让客户 = true,
+  转让待分配话 = null,
   转让要申请 = false,
   自动分配,
   自动分配方向,
@@ -200,6 +202,7 @@ export default function RecordView({
   自动指定候选,
   原负责人领不回 = false,
   恢复无效,
+  驳回申请,
   只读: 只读档 = false,
   只读话: 全只读话 = "这是虚线下属的客户：只能看，不能改、不能转",
   只读横幅,
@@ -680,6 +683,27 @@ export default function RecordView({
     setFollowOpen(true);
   }
 
+  /** 驳回「申请恢复」（E-599 二）：弹后果框写理由（预填可改、必填）；成了刷新，这颗键随申请处理完消失 */
+  async function 驳回这批申请() {
+    if (!驳回申请) return;
+    await 问后果({
+      题: "驳回这位客户的恢复申请",
+      后果: [
+        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字", 级: "警" },
+        { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
+      ],
+      是: "驳回并通知申请人",
+      危: false,
+      原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
+      做: async (理由) => {
+        const r = await 驳回申请(customer.id, 理由 ?? "");
+        if (!r.ok) return { ok: false, error: r.error };
+        说就地(r.提示);
+        router.refresh();
+        return { ok: true };
+      },
+    });
+  }
   /** 公海回收站里的无效客户恢复成有效（系统管理员、回收站副手；同公海列表行上的「恢复」）：成了刷新，标和灰着的领取一起没了，没成原因写在页头下面 */
   const [恢复中, set恢复中] = useState(false);
   async function 恢复这位() {
@@ -842,9 +866,11 @@ export default function RecordView({
   const 能转让 = 去项目跟进 && !只读 && 能转让客户 && !customer.pool && 转让候选.length > 0;
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
+  /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
+  const 转让灰 = 能转让 ? 转让待分配话 : null;
   /** 「更多操作 ▾」里客户那一组（原「客户操作 ▾」，11-12 用户）：客户转让、客户退回公海，给不给照原来两颗按钮 */
   const 客户操作项: NonNullable<MenuProps["items"]> = [
-    ...(能转让 ? [{ key: "cust-transfer", label: 两行("客户转让", "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
+    ...(能转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
     ...(能退回公海 ? [{ key: "cust-pool", label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
@@ -855,7 +881,7 @@ export default function RecordView({
    */
   /* 客户三态状态条（C10）：只在沉睡 / 待回收 / 暂缓回收中时服务端才给；三态关着、活跃时什么都不摆。
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
-  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 ? 开客户转让 : null} /> : null;
+  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
   // 「换客户」「并进另一个项目」的框在 合并口 里：没递 合并口（只读等）就不摆
   const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge") || !!合并口);
   const 点项目项 = (key: (typeof 项目菜单项们)[number]["key"]) => {
@@ -1101,6 +1127,7 @@ export default function RecordView({
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
+          {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
       {下一步行.map((p) => (
@@ -1129,6 +1156,7 @@ export default function RecordView({
           >
             <Checkbox checked={已完成(t)} disabled={只读} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
+            {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
             <span className="rec-task-due" title={t.dueAt ? fmtDateTime(t.dueAt) : undefined} style={{ color: !已完成(t) && 已过期(t.dueAt) ? "var(--danger)" : undefined }}>
               {t.dueAt ? 截止说法(t.dueAt) : ""}
@@ -1221,10 +1249,10 @@ export default function RecordView({
   );
   const 时间线 = (
     <div className="rec-tl" ref={时间线框}>
-      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（不分谁记的，E-497） */}
+      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
+          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
@@ -1460,7 +1488,10 @@ export default function RecordView({
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
             {customer.pool.无效
               ? (恢复无效
-                ? <Button size="small" type="link" loading={恢复中} onClick={() => void 恢复这位()}>恢复</Button>
+                ? <>
+                    <Button size="small" type="link" loading={恢复中} onClick={() => void 恢复这位()}>恢复</Button>
+                    {驳回申请 && <Button size="small" type="link" onClick={() => void 驳回这批申请()} data-testid="reject-restore">驳回申请</Button>}
+                  </>
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
               : 管理员只读 || !能领 ? null : 原负责人领不回
@@ -1594,7 +1625,7 @@ export default function RecordView({
                 <div className="rec-field-k">销售负责人</div>
                 <div className="rec-field-v rec-owner-v">
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
-                  {能转让 && <Button type="link" size="small" className="rec-owner-transfer" onClick={开客户转让}>转让</Button>}
+                  {能转让 && <span title={转让灰 ?? undefined}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></span>}
                 </div>
               </div>
             )}
@@ -1981,7 +2012,7 @@ export default function RecordView({
       />
       <CustomerForm
         open={custOpen}
-        开转让={能转让 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
+        开转让={能转让 && !转让灰 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
         editing={customer}
         users={users}
         channels={channels}

@@ -706,6 +706,19 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
         "线索转化（project/from-lead.ts 按建给谁）、导入建项目（enterprise-import/apply.ts 导入分配方式，按原表那一行）也经 proj-fields.ts 新项目默认值 写（11-17 复盘第 5 类补上）",
       漏写: "仓库里的建项目路径都写了；仓库外的潜客培育补数脚本（fill-nurture.mjs，按 nurture.ts 约定）建的项目不写，补写之前的存量也没回填：11-17 补数前正式库 6,799 个项目里只有 124 个有值",
     },
+    importedAt: {
+      写入方: ["src/lib/enterprise-import/project-target.ts", "src/lib/enterprise-import/apply.ts", "src/lib/project/import-history-db.ts"],
+      说明: "导入标记（迁移 193，客户 E-577）：导入写进来的项目落库时刻，导入建项目时系统写（建项目 / 线索落项目），老数据由启动回填（导入标记回填一次）补；只读、没有编辑入口",
+    },
+    importTodo: {
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
+    },
+    poolTagAt: {
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
+      仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
+    },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],
       说明: "线索转项目时系统记下是哪条线索来的，之后不改",
@@ -729,6 +742,12 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       仓库外: "同 source：只有一次性回填脚本写，仓库里没有写入方",
     },
   },
+  Task: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
+  },
   FollowUp: {
     afterSale: {
       写入方: ["src/lib/project/db.ts", "src/app/(app)/customers/[id]/actions.ts"],
@@ -736,6 +755,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   FollowPlan: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
     afterSaleProjectId: {
       写入方: ["src/app/(app)/customers/[id]/actions.ts"],
       说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",

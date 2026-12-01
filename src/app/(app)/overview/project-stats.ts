@@ -1,3 +1,4 @@
+import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
@@ -22,7 +23,8 @@ import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
  */
 
 export type 节点格 = { phase: 阶段; node: string; count: number; amount: number };
-export type 人行现在 = { id: string; name: string; 线索: number; 商机: number; 订单: number; 商机金额: number; 订单金额: number };
+/** 待认领（pending-claim.ts，E-564）：他名下 11-17 补建批次里没人接手的在推项目，不算在 线索 / 商机 / 订单 里（数据页按人排待认领 = true 时整个不算，这一列恒 0） */
+export type 人行现在 = { id: string; name: string; 线索: number; 商机: number; 订单: number; 商机金额: number; 订单金额: number; 待认领: number };
 
 export type 项目现在 = {
   阶段: { phase: 阶段; count: number; amount: number }[];
@@ -215,10 +217,12 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
   // 导入批次（11-19，import-batch.ts）：只看 / 排掉某一批，所有项目的数都套上；不给 = 全部，和原来一样
   const 批 = 批次条件(批次);
-  const 范围 = 并条件(谁的, 不进统计, 批);
+  // 待认领按人怎么算还没定（E-564）：数据页按人排待认领 = false 只在「按人」那几列剔除（阶段分布照算），true 时整个范围都排掉
+  const 排 = 数据页按人排待认领 ? { NOT: 待认领条件 } : undefined;
+  const 范围 = 并条件(谁的, 不进统计, 批, 排);
   // 历史分析的项目被人领走、还在推的（领客户时一起带走的进行中项目）：是这个人手上真在跟的，只进阶段 / 节点 / 按人 / 外币（同 持有数、复盘「在跟」），
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
-  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 仅记录用的 });
+  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   const 数组 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: [...键], where, _count: { _all: true }, _sum: { amount: true } });
   const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
@@ -272,12 +276,25 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
 
   // 公海里的不算在谁头上（负责人还是原来那个人，可人已经不管它了）
   const 人 = new Map<string, 人行现在>();
+  // 待认领不算在这个人头上（算持有同口径），单列「待认领」；只有没排掉时才有，历史分析领走的那批本来就不是补建批次
+  const 待认领组 = 数据页按人排待认领
+    ? []
+    : await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 并条件(在跟条件, 待认领条件), _count: { _all: true } });
+  const 待 = new Map(待认领组.map((g) => [`${g.ownerId}|${g.phase}`, g._count._all]));
+  for (const g of 待认领组) if (g.ownerId && !人.has(g.ownerId)) 人.set(g.ownerId, { id: g.ownerId, name: "", 线索: 0, 商机: 0, 订单: 0, 商机金额: 0, 订单金额: 0, 待认领: 0 });
+  for (const g of 待认领组) if (g.ownerId) 人.get(g.ownerId)!.待认领 += g._count._all;
   for (const p of 在跟) {
-    const r = 人.get(p.ownerId) ?? { id: p.ownerId, name: "", 线索: 0, 商机: 0, 订单: 0, 商机金额: 0, 订单金额: 0 };
+    const r = 人.get(p.ownerId) ?? { id: p.ownerId, name: "", 线索: 0, 商机: 0, 订单: 0, 商机金额: 0, 订单金额: 0, 待认领: 0 };
+    // 分组行 p 是 phase × 节点 × 币种 × 负责人，待认领那一组按 phase 扣（待认领都在线索阶段的潜客培育，扣完不会出负数；金额不动）
     if (p.phase === "线索") r.线索 += p.n;
     else if (p.phase === "商机") { r.商机 += p.n; r.商机金额 += 钱(p); }
     else if (p.phase === "订单") { r.订单 += p.n; r.订单金额 += 钱(p); }
     人.set(p.ownerId, r);
+  }
+  for (const r of 人.values()) {
+    r.线索 = Math.max(0, r.线索 - (待.get(`${r.id}|线索`) ?? 0));
+    r.商机 = Math.max(0, r.商机 - (待.get(`${r.id}|商机`) ?? 0));
+    r.订单 = Math.max(0, r.订单 - (待.get(`${r.id}|订单`) ?? 0));
   }
   // 线索瀑布：没结局的照 全部行（含公海里的，数退回公海）；有结局的一组，流失去向们 判出来的那几个从同键（阶段 / 节点 / 结局 / 后售）那组减掉、各自另成一行
   const 后售的 = new Set(后售行们.map((r) => r.id));

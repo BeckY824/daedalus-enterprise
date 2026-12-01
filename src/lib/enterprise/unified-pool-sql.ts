@@ -46,6 +46,9 @@ export const 属性SQL = `CASE
   ELSE ${字面("线索池")}
 END`;
 
+/** 客户名下有项目带小标：poolTagAt = pooledAt 才算现在带着（被领走再进公海 pooledAt 变了，自动失效），回收站里的项目不算 */
+export const 导入未沟通SQL = `c.id IN (SELECT q."customerId" FROM "Project" q WHERE q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL)`;
+
 export type 客户行筛 = {
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */
   商机: readonly string[];
@@ -62,6 +65,8 @@ export type 客户行筛 = {
   词?: readonly 一个词[];
   来源?: string;
   号码不全?: boolean;
+  /** 只看名下有项目带「导入后未沟通即放回」小标的（E-604 三）：EXISTS(Project poolTagAt = pooledAt)，走 Project_customerId / poolTagAt 索引 */
+  导入未沟通?: boolean;
 };
 
 /** 客户行筛 里的一个词 */
@@ -99,6 +104,7 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
     值.push(筛.来源);
   }
   if (筛.号码不全) 段.push(`p."phoneIncomplete" = 1`);
+  if (筛.导入未沟通) 段.push(导入未沟通SQL);
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
   // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms
   if (名单词) {

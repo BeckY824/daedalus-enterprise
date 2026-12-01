@@ -20,7 +20,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
-import { 公海规则, 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, type 必填项 } from "@/lib/project/required";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
@@ -42,6 +42,7 @@ import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib
 import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import LeadVerifyPanel from "./LeadVerifyPanel";
+import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
@@ -155,6 +156,8 @@ export type 项目详情 = {
   流失细分?: "项目合并" | "重复线索";
   /** 企业版后售培育（P-界面-63，after-sale.ts）：停在潜客培育、客户名下有交付结清的；进程条第一格、「现在在」写后售培育。存的仍是潜客培育，不是 = 不带 */
   后售?: true;
+  /** 历史沟通待补（import-history.ts，E-577）：导入的线索、创建人 = 负责人、客户名下还没有有效沟通；顶上一句提示，补上沟通后自动没了。load.ts 现算 */
+  历史待补?: true;
   /** 能往项目组里拉人：能改的人，企业版加上已进组的项目组员（V3.5.1） */
   能加组员?: boolean;
   /** 能换组员角色、移出组员：能改内容的人；公海里的项目系统管理员也能（X-72） */
@@ -252,6 +255,8 @@ export type 项目详情 = {
   能转让?: boolean;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
+  /** 企业版：原负责人在市场手里（转让不搬待办、计划，P-转-10），转让确认句不写待办、计划 */
+  原是市场成员?: true;
   balanceSettled: boolean; balanceSettledBy: string | null; balanceSettledAt: string | null;
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
@@ -662,9 +667,6 @@ export default function ProjectDetail({
   /** 转让项目（10-30，原名「转给…」；U-项目-07 起点了确认就转、不再等 6 秒撤销）：弹窗开着、选了谁 */
   const [转给框, set转给框] = useState(false);
   const [转给谁, set转给谁] = useState<string | null>(null);
-  /** 企业版 C-06：原负责人没做完的待办一起转给接手人（默认勾，可以手动关掉；pool-rules.ts）。不是企业版不摆这个勾、不传 */
-  const 带待办勾出 = p.企业版 && 公海规则.换负责人带待办;
-  const [转给带待办, set转给带待办] = useState<boolean>(公海规则.带待办默认勾);
   /** 异常框 / 没成框 / 放回框 / 转让框（同一时刻只开一个）没做成的原因：写在框里、框不关（g.save，不弹顶部提示）；换框、关框就清 */
   const 开着的框 = 异常框 ? "异常" : 没成框 ? "没成" : 放回框 ? "放回" : 转给框 ? "转给" : null;
   const [框错原, set框错原] = useState<{ 框: string | null; 话: string } | null>(null);
@@ -1060,23 +1062,24 @@ export default function ProjectDetail({
   /** 勾 / 撤回「已开票」：后果框写清勾了不能并、撤回期限；没成原因写在框里（服务端 勾已开票 判权限和 30 天） */
   const 问已开票 = (格: 已开票格, 勾: boolean) => {
     void 问后果({
-      题: 勾 ? `把「${p.name}」标为已开票？` : `撤回「${p.name}」的已开票？`,
+      题: 勾 ? `把「${p.name}」标为已开票？` : `取消「${p.name}」的已开票标记？`,
       后果: 勾
         ? [
           { 标: "不能并", 话: "勾上后这个项目不能做项目合并", 级: "警" },
-          { 标: "撤回", 话: `${已开票撤回天数} 天内只有系统管理员能撤回，过了 ${已开票撤回天数} 天谁都不能改`, 级: "危" },
+          { 标: "取消标记", 话: `${已开票撤回天数} 天内只有系统管理员能取消已开票标记，过了 ${已开票撤回天数} 天谁都不能改`, 级: "危" },
           { 标: "留痕", 话: "谁勾的、何时、项目负责人是谁记进历史变更和操作日志，负责人打开项目看得到" },
         ]
         : [
-          { 标: "之后", 话: "撤回后这个项目又能合并；要标回来得重新勾" },
-          { 标: "留痕", 话: `撤回记进历史变更和操作日志（原来 ${格.谁 ?? "已不在的成员"} 勾的）` },
+          { 标: "之后", 话: "取消后这个项目又能合并；要标回来得重新勾" },
+          { 标: "留痕", 话: `取消记进历史变更和操作日志（原来 ${格.谁 ?? "已不在的成员"} 勾的）` },
         ],
-      是: 勾 ? "标为已开票" : "撤回已开票",
+      是: 勾 ? "标为已开票" : "取消已开票标记",
+      否: 勾 ? undefined : "保留标记",
       危: !勾,
       做: async () => {
         const r = await 勾项目已开票(p.id, 勾);
         // 变了 为假 = 别人刚勾过 / 撤过（已是这个值），不说「已标为」，照实说、刷新看最新
-        if (r.ok) { if (r.变了) 就地.success(勾 ? "已标为已开票" : "已撤回已开票"); else 就地.info(勾 ? "已经是已开票了" : "已经是未开票了"); router.refresh(); }
+        if (r.ok) { if (r.变了) 就地.success(勾 ? "已标为已开票" : "已取消已开票标记"); else 就地.info(勾 ? "已经是已开票了" : "已经是未开票了"); router.refresh(); }
         return r;
       },
     });
@@ -1117,7 +1120,7 @@ export default function ProjectDetail({
   };
   const 确认转给 = async (新: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
-    const ok = await 跑(() => 编辑项目(p.id, { name: p.name, ownerId: 新, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contact?.id ?? null }, 带待办勾出 ? 转给带待办 : undefined), `已转给 ${名}`, 框报错);
+    const ok = await 跑(() => 编辑项目(p.id, { name: p.name, ownerId: 新, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contact?.id ?? null }), `已转给 ${名}`, 框报错);
     if (!ok) return;
     set转给框(false);
     // 转完自己还看得到（总管理、上级）就留在这页，看不到才回列表
@@ -2115,7 +2118,7 @@ export default function ProjectDetail({
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
   // 11-01：转让按 能转让 给（总管理、上级能转不能改；负责人本人能改不能自己转），和 lib/project/db.ts 改项目 同一个判断
   const 转给钮 = 能项目转让(p, 候选) && (
-    <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给带待办(公海规则.带待办默认勾); set转给框(true); }}>项目转让</Button>
+    <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
   );
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
@@ -2146,7 +2149,7 @@ export default function ProjectDetail({
     // 忙着时客户页菜单那几项已经灰了（报忙）；这里只防菜单关之前那一下连点
     if (忙) return;
     if (key === "claim") { if (p.能领取) void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了"); }
-    else if (key === "transfer") { set转给谁(null); set转给带待办(公海规则.带待办默认勾); set转给框(true); }
+    else if (key === "transfer") { set转给谁(null); set转给框(true); }
     else if (key === "pool") { if (!等复核) 放回问(); }
     else if (key === "delete") 删问();
     // move（换客户）：客户页自己开框（MergeHost），不递到这里
@@ -2350,7 +2353,7 @@ export default function ProjectDetail({
           if (ok) { set放回框(false); 走开(); }
         }}
       >
-        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办会自动关闭。客户和客户负责人不动。</div>
+        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办和跟进计划会自动关闭，之后有人领回时可以勾选带回。客户和客户负责人不动。</div>
         <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
         {放回框 && <框里原因 话={框错} />}
       </Modal>
@@ -2373,13 +2376,8 @@ export default function ProjectDetail({
           onChange={(v: string) => set转给谁(v)}
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
-        {带待办勾出 && (
-          <Checkbox style={{ marginBottom: 8 }} checked={转给带待办} onChange={(e) => set转给带待办(e.target.checked)}>
-            原负责人没做完的待办一起转给新负责人
-          </Checkbox>
-        )}
         <div style={{ color: "var(--text-muted)" }}>
-          {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
+          {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
         </div>
         {转给框 && <框里原因 话={框错} />}
       </Modal>
@@ -2397,6 +2395,9 @@ export default function ProjectDetail({
 
       {/* 给放弃（有入口）：提示条在告示里。不给放弃的那一下（从通知带 ?giveup=1 来，弹一句为什么）挂在 弹窗们 里 */}
       {p.放弃 && <GiveUpBanner projectId={p.id} 入口={p.放弃} 打开判无效={p.线索验证 ? () => set验证开着(true) : undefined} />}
+
+      {/* 历史沟通待补（E-577）：电脑、手机、客户页嵌入的项目区同一个组件、同一句话 */}
+      {p.历史待补 && <Alert type="info" showIcon style={提示条下距} data-testid="proj-hist-todo" title={历史待补详情提示} />}
 
       {异常 && (
         <Alert
@@ -2431,7 +2432,7 @@ export default function ProjectDetail({
           {嵌入.提醒 && <div className="cd-alert">{嵌入.提醒}</div>}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
           {已并入口}
-          {(p.pooled || 异常 || p.客户在谁名下 || p.放弃) && <div className="cd-notice">{告示}</div>}
+          {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid">
             {节点卡}
             {/* 「这位客户全部」是客户页那条时间线，不归这个搜索框管：切过去时清掉词（审查 #6）；搜索框原地变淡、点不了，不再藏起来让下面的卡往上跳（dt.scope） */}
