@@ -19,6 +19,7 @@
 .tri-沉睡 { background: var(--hover); color: var(--text-muted); }
 .tri-待回收 { background: var(--warning-bg); color: var(--warning-text); }
 .tri-暂缓回收中 { background: color-mix(in srgb, var(--cat-violet) 12%, var(--panel)); color: color-mix(in srgb, var(--cat-violet) 75%, var(--text)); }
+.tri-驻场暂缓 { background: var(--brand-bg); color: var(--brand); }
 .tri-不计时 { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
 
 /* 看板卡片客户名后的色点（C5） */
@@ -55,8 +56,8 @@
 /* 设置 → 客户回收 */
 .tri-recycle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .tri-muted { color: var(--text-muted); }
-.tri-note { color: var(--text-muted); margin-bottom: 12px; }
-.tri-note-top { color: var(--text-muted); margin-top: 12px; }
+.tri-note { color: var(--text-muted); margin-bottom: 12px; white-space: normal; overflow-wrap: anywhere; }
+.tri-note-top { color: var(--text-muted); margin-top: 12px; white-space: normal; overflow-wrap: anywhere; }
 .tri-set { margin-bottom: 12px; }
 .tri-set-t { font-weight: 500; margin-bottom: 8px; }
 .tri-set-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
@@ -65,3 +66,5 @@
 .tri-word.ant-tag { margin-inline-end: 0; max-width: 240px; }
 .tri-word-t { display: inline-block; vertical-align: bottom; max-width: 200px; }
 .tri-word-add { max-width: 320px; width: 100%; }
+.tri-onsite-select { min-width: 200px; }
+.tri-onsite-date { width: 160px; }
