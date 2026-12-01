@@ -414,7 +414,7 @@ describe("无效客户", () => {
     当(乙);
     const 有效 = [await 客户(乙.id), await 客户(乙.id), await 客户(乙.id)];
     const 无效们 = [await 客户(乙.id), await 客户(乙.id)];
-    await 放进公海([...有效, ...无效们], "客户主动终止");
+    await 放进公海([...有效, ...无效们], "线索质量不达标");
     当(经理);
     expect(await 标无效客户(无效们)).toEqual({ ok: true, updated: 2, unchanged: 0 });
 
@@ -427,14 +427,14 @@ describe("无效客户", () => {
     // 领取：同一套（有效的领走、无效的跳过），回执写「没领」
     当(乙);
     const 新 = await 客户(乙.id);
-    await 放进公海([新], "客户主动终止");
+    await 放进公海([新], "线索质量不达标");
     当(丙);
     const 领 = await 领取([新, ...无效们]);
     expect(领).toMatchObject({ ok: true, updated: 1, 无效: 2, 无效说明: `这几个是无效客户，没领：${await 名字们(无效们)}` });
     // 没有无效的：不带这两个字段
     当(乙);
     const 再 = await 客户(乙.id);
-    await 放进公海([再], "客户主动终止");
+    await 放进公海([再], "线索质量不达标");
     当(老板);
     expect(await 分配公海([再], 丙.id)).not.toHaveProperty("无效");
   });
@@ -444,7 +444,7 @@ describe("无效客户", () => {
     const 无效们: string[] = [];
     for (let i = 0; i < 12; i++) 无效们.push(await 客户(乙.id));
     const 有效 = await 客户(乙.id);
-    await 放进公海([有效, ...无效们], "客户主动终止");
+    await 放进公海([有效, ...无效们], "线索质量不达标");
     当(经理);
     await 标无效客户(无效们);
     当(老板);

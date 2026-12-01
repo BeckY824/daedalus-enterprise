@@ -36,6 +36,7 @@ beforeEach(() => {
   db.exec(`
     CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, result TEXT, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER);
     CREATE TABLE EntCommission (projectId TEXT PRIMARY KEY, basePrice REAL, fixedAt INTEGER);
+    CREATE TABLE AuditLog (id TEXT PRIMARY KEY, at INTEGER, userId TEXT, userName TEXT, action TEXT, entity TEXT, entityId TEXT, summary TEXT, detail TEXT);
     INSERT INTO Project (id, name, amount, updatedAt) VALUES ('p1','甲',100,111),('p2','乙',200,222),('p3','丙',300,333),('p4','丁',400,444),('p5','戊',500,555);
     UPDATE Project SET commissionOfflineSettledAt = 999 WHERE id = 'p3';
     INSERT INTO EntCommission VALUES ('p4', 10, 888);
