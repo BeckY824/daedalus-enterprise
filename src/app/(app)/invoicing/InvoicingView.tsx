@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Input, Modal, Tag } from "antd";
+import { App, Button, Input, Modal, Popover, Tag } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DataList, { type 列 } from "@/components/DataList";
 import FilterSelect from "@/components/FilterSelect";
@@ -11,7 +11,7 @@ import { PageHead } from "@/components/ui";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
-import { 手改原因上限 } from "@/lib/project/invoice-amount";
+import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
 type 条件 = { status: string; createdFrom: string; createdTo: string };
@@ -37,8 +37,11 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     try {
       const res = await 改开票金额(改.id, 新值, 原因);
       if (!res.ok) { set弹错(res.error); return; }
+      if (!res.变了) { set弹错("没有变化"); return; }
       set改(null);
       router.refresh();
+    } catch {
+      set弹错("保存没成功，请稍后再试");
     } finally { set存着(false); }
   };
 
@@ -60,10 +63,15 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       render: (_: unknown, r) => {
         if (r.可开票金额 == null) return "—";
         const 空 = (n: number | null) => (n == null ? "—" : 金额(n, r.币种));
+        const 公式 = 可开票金额({ contractAmount: r.合同金额, brokerFee: r.居间费, otherFee: r.其他费用, invoiceAmountOverride: null }).值;
+        const 明细 = `合同金额 ${空(r.合同金额)}；居间费 ${空(r.居间费)}；其他费用 ${空(r.其他费用)}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
+        const 负 = r.可开票金额 < 0;
         return (
-          <span title={`合同金额 ${空(r.合同金额)}；居间费 ${空(r.居间费)}；其他费用 ${空(r.其他费用)}${r.已手改 ? "；财务手改过，以手改值为准" : ""}`}>
-            {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}
-          </span>
+          <Popover trigger="click" content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
+            <span title={明细} role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"}>
+              {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">（费用超过合同金额，请核对）</span>}
+            </span>
+          </Popover>
         );
       },
     },

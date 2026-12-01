@@ -1437,6 +1437,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-inline-money > * { flex: 1 1 110px; min-width: 0; }
 /* 开票列表手改可开票金额弹窗（E-628） */
 .inv-adjust-line { margin: 0 0 8px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-tip { cursor: pointer; }
+.inv-neg, .inv-neg-hint { color: var(--danger-text); }
 .inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
 /* 交付卡里的备货状态、物流状态、物流单号（迁移 154）：和下面两个勾隔开一点 */
 .proj-stock-rows { min-width: 0; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }

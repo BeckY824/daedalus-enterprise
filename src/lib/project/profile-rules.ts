@@ -126,10 +126,12 @@ export const 成交钱键 = ["dealDemand", "contractAmount", "contractCurrency",
 export const 成交需求上限 = 500;
 
 /** 金额一格：空 = null；要是不小于 0 的数（界面交的是数字；导入那边先用 认金额 认好再来） */
-function 认这格金额(v: unknown, 名: string): { ok: true; 值: number | null } | { ok: false; error: string } {
+const 费用上限 = 1e12;
+function 认这格金额(v: unknown, 名: string, 上限?: number): { ok: true; 值: number | null } | { ok: false; error: string } {
   if (v === null || v === undefined || v === "") return { ok: true, 值: null };
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(/,/g, "").trim()) : NaN;
   if (!Number.isFinite(n) || n < 0) return { ok: false, error: `${名}要填不小于 0 的数字` };
+  if (上限 !== undefined && n > 上限) return { ok: false, error: `${名}不能超过 1 万亿` };
   return { ok: true, 值: n };
 }
 
@@ -171,15 +173,17 @@ export function 项目成交钱改成(
   // 居间费、其他费用（E-628）：没传 = 原样；空 = 清掉；负数、认不出的数报错。币种跟合同金额，不另存
   let brokerFee = 原.brokerFee ?? null;
   if (patch.brokerFee !== undefined) {
-    const r = 认这格金额(patch.brokerFee, "居间费");
+    const r = 认这格金额(patch.brokerFee, "居间费", 费用上限);
     if (!r.ok) return r;
     brokerFee = r.值;
   }
   let otherFee = 原.otherFee ?? null;
   if (patch.otherFee !== undefined) {
-    const r = 认这格金额(patch.otherFee, "其他费用");
+    const r = 认这格金额(patch.otherFee, "其他费用", 费用上限);
     if (!r.ok) return r;
     otherFee = r.值;
   }
+  // 居间费 + 其他费用不能超过合同金额（合同金额空放行）
+  if (合同.数 !== null && (brokerFee ?? 0) + (otherFee ?? 0) > 合同.数) return { ok: false, error: "居间费加其他费用不能超过合同金额" };
   return { ok: true, 值: { dealDemand, contractAmount: 合同.数, contractCurrency: 合同.币, depositAmount: 定金.数, depositCurrency: 定金.币, brokerFee, otherFee } };
 }

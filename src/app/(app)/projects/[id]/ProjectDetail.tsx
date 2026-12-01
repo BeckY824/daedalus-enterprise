@@ -1526,7 +1526,7 @@ export default function ProjectDetail({
             <span {...键}>可开票金额</span>
             {(() => {
               const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
-              return 结.值 === null ? 待填("可开票金额") : <span className="proj-one" data-tip={结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+              return 结.值 === null ? 待填("可开票金额") : <span className="proj-one" data-tip={结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}{结.值 < 0 && <span className="inv-neg-hint">（费用超过合同金额，请核对）</span>}</span>;
             })()}
           </div>
           {p.项目新字段?.contractStatus !== undefined && (

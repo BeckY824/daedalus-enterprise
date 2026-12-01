@@ -117,6 +117,22 @@ describe("项目成交钱改成", () => {
   });
 });
 
+describe("居间费 + 其他费用不超过合同金额", () => {
+  it("合计超过合同金额拦下；等于放行；合同金额空放行", () => {
+    expect(项目成交钱改成({ contractAmount: 100, brokerFee: 60, otherFee: 50 }, 空钱)).toMatchObject({ ok: false, error: "居间费加其他费用不能超过合同金额" });
+    expect(项目成交钱改成({ contractAmount: 100, brokerFee: 60, otherFee: 40 }, 空钱)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ brokerFee: 999, otherFee: 999 }, 空钱)).toMatchObject({ ok: true });
+  });
+  it("只把合同金额改小到费用之下也拦", () => {
+    const 底 = { ...空钱, contractAmount: 100, contractCurrency: "CNY", brokerFee: 40, otherFee: 10 };
+    expect(项目成交钱改成({ contractAmount: 30 }, 底)).toMatchObject({ ok: false, error: expect.stringContaining("不能超过合同金额") });
+  });
+  it("单项费用超 1 万亿报错", () => {
+    expect(项目成交钱改成({ brokerFee: 1e12 + 1 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("居间费") });
+    expect(项目成交钱改成({ otherFee: 2e12 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("其他费用") });
+  });
+});
+
 describe("字段权限表", () => {
   it("五格都挂在「金额」那一行（不另开开关）", () => {
     for (const k of ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"]) expect(项目列字段[k]).toBe("商机金额");
