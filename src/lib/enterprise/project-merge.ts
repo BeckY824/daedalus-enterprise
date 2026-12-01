@@ -426,7 +426,11 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
 
   // 提成已线下结清标记跟着走：B 带了、A 没带，标记带到 A（A 本来带了就不动）；撤回时只清合并写下的那一条。
   // 「待判定」（E-566）同理：B 待判定、A 什么都没带，带过去；A 已是待判定的不动——B 是线下结清也不升（保守：客户口径是结清时由销售管理确认，不因并入就替他定了）
-  if (B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+  // 留下的项目提成已固定（entCommission.fixedAt 有值，已把表并完）：不带，和手动标记「已固定不能标」同一口径
+  const A提成已固定 = !!(await tx.entCommission.findUnique({ where: { projectId: A.id }, select: { fixedAt: true } }))?.fixedAt;
+  if (A提成已固定) {
+    // 不带标记
+  } else if (B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
     await tx.project.update({ where: { id: A.id }, data: { commissionOfflineSettledAt: B.commissionOfflineSettledAt, commissionOfflineSettledById: B.commissionOfflineSettledById } });
     明.带标记 = { 时刻: B.commissionOfflineSettledAt.toISOString(), 谁: B.commissionOfflineSettledById };
   } else if (B.commissionOfflinePendingAt && !B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {

@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
   stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>p.建了&&p.建了('已交给销售')}/>}");
+  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -306,6 +306,23 @@ it("撞同事的号：重复咨询那一步建成后，卡片收成回执，确�
     await page.locator(".prop-done").waitFor();
     expect(await page.locator(".prop-ok").count()).toBe(0);
     expect(await page.locator(".prop-done").innerText()).toContain("已交给销售");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 出口 C 没建成（框里取消 / 没交成，回调不调 建了）：卡片不置已处理，确认 / 忽略键还在、没有已处理落印（small-1129c 带来的口径，补在 1129 的 repeat-stub 上）
+it("撞同事的号：重复咨询那一步没建成（回调不调 建了），确认 / 忽略键还在、没有回执", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => { Reflect.set(window, "__撞同事", true); Reflect.set(window, "__不建", true); });
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("repeat-stub").click();
+    await page.waitForTimeout(300);
+    expect(await page.locator(".prop-done").count()).toBe(0);
+    expect(await page.locator(".prop-ok").count()).toBe(1);
+    expect(await page.locator(".prop-no").count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
