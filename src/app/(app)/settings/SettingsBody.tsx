@@ -245,7 +245,7 @@ export default async function SettingsBody() {
         驻场暂缓: 可改 ? await (async () => {
           const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));
           const 名 = new Map(users.map((u) => [u.id, u.name]));
-          return { 概览, 名们: Object.fromEntries([...(org?.成员.keys() ?? [])].map((id) => [id, 名.get(id) ?? ""])), 候选: [...(org?.成员.keys() ?? [])].filter((id) => 名.has(id)).map((id) => ({ id, name: 名.get(id)! })) };
+          return { 今天: beijingDay(new Date()), 概览, 名们: Object.fromEntries([...(org?.成员.keys() ?? [])].map((id) => [id, 名.get(id) ?? ""])), 候选: [...(org?.成员.keys() ?? [])].filter((id) => 名.has(id)).map((id) => ({ id, name: 名.get(id)! })) };
         })() : null }
     : null;
   /*

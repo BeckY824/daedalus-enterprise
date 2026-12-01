@@ -21,7 +21,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
-import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 现在暂缓中 } from "@/lib/enterprise/tri-state-onsite";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 现在暂缓中, 恢复影响of, 影响话 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 三态标们, 三态筛选条件 } from "@/lib/enterprise/tri-state-list";
 import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
@@ -100,42 +100,42 @@ describe("驻场暂缓 · 落库", () => {
 
   it("暂缓中不进沉睡、夜扫不动钟；撤销后接着原来的天数走", async () => {
     expect(await 算(0)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
-    expect(await 开驻场暂缓(管, 乙, 时(0))).toMatchObject({ ok: true, 到期日: 日(30) });
-    // 暂缓中：第 20 天本来是第 90 天沉睡，现在不计时
-    expect(await 算(20)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
-    await 三态夜扫(时(20));
+    expect(await 开驻场暂缓(管, 乙, 日(0), 时(0))).toMatchObject({ ok: true, 到期日: 日(14) });
+    // 暂缓中：第 10 天，现在不计时
+    expect(await 算(10)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
+    await 三态夜扫(时(10));
     const 钟 = await prisma.entCustomerClock.findUnique({ where: { customerId: 客户 } });
     expect(钟?.state === undefined || 钟.state === "活跃").toBe(true);
-    // 第 20 天回岗：当天仍是第 70 天；再过 15 天是 85，不是 105 沉睡
-    expect(await 撤驻场暂缓(管, 时(20))).toMatchObject({ ok: true });
-    expect(await 算(20)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
-    expect(await 算(35)).toMatchObject({ 第几天: 85, 状态: "活跃" });
-    expect(await 算(45)).toMatchObject({ 第几天: 95, 状态: "沉睡" });
+    // 第 10 天回岗：当天仍是第 70 天；再过 15 天是 85（不是 95 沉睡），再过 10 天 95 才进沉睡
+    expect(await 撤驻场暂缓(管, 时(10))).toMatchObject({ ok: true });
+    expect(await 算(10)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
+    expect(await 算(25)).toMatchObject({ 第几天: 85, 状态: "活跃" });
+    expect(await 算(35)).toMatchObject({ 第几天: 95, 状态: "沉睡" });
     // 撤销、开启都有操作日志
     const 日志 = await prisma.auditLog.findMany({ where: { summary: { startsWith: "驻场暂缓" } } });
     expect(日志.length).toBe(2);
   });
 
   it("暂缓期间有有效沟通：归零，冻结结束后从 0 开始走（不是沟通当天就开始）", async () => {
-    await 开驻场暂缓(管, 乙, 时(0));
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", occurredAt: 时(0) } });
     expect(await 算(10)).toMatchObject({ 计时: false });
-    expect(await 算(30)).toMatchObject({ 计时: true, 第几天: 0, 状态: "活跃" });
-    expect(await 算(40)).toMatchObject({ 第几天: 10 });
+    expect(await 算(14)).toMatchObject({ 计时: true, 第几天: 0, 状态: "活跃" });
+    expect(await 算(24)).toMatchObject({ 第几天: 10 });
   });
 
-  it("刚进池、计时为 0 的客户冻结满 30 天：第 51 天第一次提醒、第 73 天进公海（21 / 42 / 1）", async () => {
+  it("刚进池、计时为 0 的客户冻结满 14 天：第 35 天第一次提醒、第 57 天进公海（21 / 42 / 1）", async () => {
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 今天 }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
     invalidateSettingsCache();
     const 进公海格 = (await 生效组织规则()).三态.内贸.进公海;
-    await 开驻场暂缓(管, 乙, 时(0));
-    expect(await 算(29)).toMatchObject({ 计时: false });
-    expect(await 算(50)).toMatchObject({ 计时: true, 状态: "活跃", 提醒: null });
-    const r51 = await 算(51);
-    // 第 51 天进沉睡待定、当天第一次提醒；进公海节点是第 73 天（冻结 30 天 + 原来的 43 天）
-    expect(r51).toMatchObject({ 计时: true, 状态: "沉睡", 第几天: 21, 提醒: { 事由: "进入沉睡" }, 节点: { 进公海: 日(30 + 42 + 进公海格) } });
-    // 第三格填 1（E-677 的 21 / 42 / 1，需要 #579「进公海最小 1」）时就是第 73 天；本分支还没有 #579，按生效的第三格算
-    if (进公海格 === 1) expect(r51.计时 && r51.节点.进公海).toBe(日(73));
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    expect(await 算(13)).toMatchObject({ 计时: false });
+    expect(await 算(34)).toMatchObject({ 计时: true, 状态: "活跃", 提醒: null });
+    const r35 = await 算(35);
+    // 第 35 天进沉睡待定、当天第一次提醒；进公海节点是第 57 天（冻结 14 天 + 原来的 43 天）
+    expect(r35).toMatchObject({ 计时: true, 状态: "沉睡", 第几天: 21, 提醒: { 事由: "进入沉睡" }, 节点: { 进公海: 日(14 + 42 + 进公海格) } });
+    // 第三格填 1（E-680 的 21 / 42 / 1，需要 #579「进公海最小 1」）时就是第 57 天；本分支还没有 #579，按生效的第三格算
+    if (进公海格 === 1) expect(r35.计时 && r35.节点.进公海).toBe(日(57));
   });
 
   it("冻结开始时已经到期的客户不受影响：照常计时、照常收；别的客户冻结", async () => {
@@ -144,62 +144,110 @@ describe("驻场暂缓 · 落库", () => {
     await prisma.entCustomerClock.create({ data: { customerId: 到期, state: "待回收", enteredDay: 日(-100), noticeCount: 3, lastNoticeDay: 日(-80) } });
     await 开三态(400);
     expect(await 算(0, 到期)).toMatchObject({ 计时: true, 状态: "该进公海" });
-    await 开驻场暂缓(管, 乙, 时(0));
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
     expect((await 读驻场暂缓()).当前?.不受影响ids).toEqual([到期]);
     expect(await 算(5, 到期)).toMatchObject({ 计时: true, 状态: "该进公海" });
     expect(await 算(5, 别的)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
   });
 
-  it("30 天到期自动恢复计时，提醒发起人和所有系统管理员；没续就一直恢复", async () => {
-    await 开驻场暂缓(管, 乙, 时(0));
-    expect(await 算(29)).toMatchObject({ 计时: false });
-    expect(await 算(30)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
-    await 三态夜扫(时(30));
+  it("14 天到期自动恢复计时；到期前 2 天预告，到期当天提醒，都写恢复后放掉多少位；没续就一直恢复", async () => {
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    expect(await 算(13)).toMatchObject({ 计时: false });
+    expect(await 算(14)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
+    await 三态夜扫(时(11));
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-onsite-pre" } } })).toBe(0);
+    await 三态夜扫(时(12));
+    await 等通知推完();
+    const 预告 = await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "tri-onsite-pre" } } });
+    expect(预告.map((n) => n.userId)).toEqual([甲]);
+    expect(预告[0].body).toContain("恢复计时后：他名下在计时的客户共 1 位");
+    await 三态夜扫(时(13));
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-onsite-pre" } } })).toBe(1);
+    await 三态夜扫(时(14));
     await 等通知推完();
     const 通知 = await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "tri-onsite-expire" } } });
     expect(通知.map((n) => n.userId)).toEqual([甲]);
+    expect(通知[0].body).toContain("恢复计时后：他名下在计时的客户共 1 位");
     expect((await 读驻场暂缓()).当前?.到期已提醒).toBe(true);
-    // 再扫一次不重复提醒
-    await 三态夜扫(时(31));
+    await 三态夜扫(时(15));
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-onsite-expire" } } })).toBe(1);
   });
 
+  it("恢复影响：写出总数、最早一批进公海的日期和人数、14 天内人数", async () => {
+    // 第 70 天的客户，恢复当天（到期日）算：沉睡 / 待回收 / 进公海节点都在 14 天窗外时没有人进公海
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    const c = (await 读驻场暂缓()).当前!;
+    expect(await 恢复影响of(c, await 读组织())).toMatchObject({ 总数: 1, 最早日: null, 窗内数: 0, 窗止: 日(28) });
+    expect(影响话(await 恢复影响of(c, await 读组织()))).toContain("没有客户会进公海");
+    // 一位冻结前就在待回收、提醒发够的：恢复当天就进公海（在不受影响名单里则不冻结——这里用起算日更早的另一位负责人名下客户验证最早日 = 到期日）
+    await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "待回收", enteredDay: 日(-100), noticeCount: 3, lastNoticeDay: 日(-80) } });
+    await 开三态(400);
+    const x = await 恢复影响of(c, await 读组织());
+    expect(x).toMatchObject({ 总数: 1, 最早日: 日(14), 最早数: 1, 窗内数: 1 });
+    expect(影响话(x)).toContain(`最早一批 ${日(14)} 进公海，共 1 位`);
+  });
+
+  it("开始日：手填、不许过去、不填不生效；排在以后的到起日前照常计时，可取消", async () => {
+    expect(await 开驻场暂缓(管, 乙, "", 时(0))).toMatchObject({ ok: false });
+    const 过去 = await 开驻场暂缓(管, 乙, 日(-1), 时(0));
+    expect(过去).toMatchObject({ ok: false });
+    expect(!过去.ok && 过去.error).toContain("不能早于今天");
+    expect(await 读驻场暂缓()).toMatchObject({ 当前: null });
+    expect(await 开驻场暂缓(管, 乙, 日(5), 时(0))).toMatchObject({ ok: true, 到期日: 日(19) });
+    // 起日前：照常计时，不被提前冻结
+    expect(await 算(3)).toMatchObject({ 计时: true, 第几天: 73 });
+    expect(await 算(5)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
+    expect(await 续驻场暂缓(管, 时(1))).toMatchObject({ ok: false });
+    expect(await 撤驻场暂缓(管, 时(2))).toMatchObject({ ok: true });
+    expect((await 读驻场暂缓()).当前).toBeNull();
+    expect(await 算(5)).toMatchObject({ 计时: true, 第几天: 75 });
+  });
+
+  it("起日在以后：起日当晚夜扫前定下「开始那刻已到期」的客户", async () => {
+    await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "待回收", enteredDay: 日(-100), noticeCount: 3, lastNoticeDay: 日(-80) } });
+    await 开三态(400);
+    await 开驻场暂缓(管, 乙, 日(3), 时(0));
+    expect((await 读驻场暂缓()).当前).toMatchObject({ 免已定: false, 不受影响ids: [] });
+    await 三态夜扫(时(3));
+    expect((await 读驻场暂缓()).当前).toMatchObject({ 免已定: true, 不受影响ids: [客户] });
+  });
+
   it("只限一位：已有人在暂缓，再给别人设被拒；撤销后可以换人", async () => {
-    await 开驻场暂缓(管, 乙, 时(0));
-    const r = await 开驻场暂缓(管, 丙, 时(1));
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    const r = await 开驻场暂缓(管, 丙, 日(1), 时(1));
     expect(r).toMatchObject({ ok: false });
     expect(!r.ok && r.error).toContain("已有一位");
     await 撤驻场暂缓(管, 时(2));
-    expect(await 开驻场暂缓(管, 丙, 时(3))).toMatchObject({ ok: true });
+    expect(await 开驻场暂缓(管, 丙, 日(3), 时(3))).toMatchObject({ ok: true });
     expect(现在暂缓中(await 读驻场暂缓(), 日(4))?.userId).toBe(丙);
   });
 
   it("只有系统管理员能打 / 撤 / 续：没设业务角色、普通销售都被拒", async () => {
     const 无角色 = (await prisma.user.create({ data: { email: "丁", name: "丁", title: "", role: "ADMIN", password: "x" } })).id;
     for (const me of [{ id: 乙, name: "乙" }, { id: 无角色, name: "丁" }]) {
-      expect(await 开驻场暂缓(me, 乙, 时(0))).toMatchObject({ ok: false });
+      expect(await 开驻场暂缓(me, 乙, 日(0), 时(0))).toMatchObject({ ok: false });
     }
-    await 开驻场暂缓(管, 乙, 时(0));
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
     expect(await 撤驻场暂缓({ id: 乙, name: "乙" }, 时(1))).toMatchObject({ ok: false });
     expect(await 续驻场暂缓({ id: 乙, name: "乙" }, 时(1))).toMatchObject({ ok: false });
     expect(现在暂缓中(await 读驻场暂缓(), 日(2))?.userId).toBe(乙);
   });
 
-  it("续 30 天：暂缓中续 = 到期日顺延 30 天；到期后续 = 从今天重新停表，中间恢复计时的几天照常算", async () => {
-    await 开驻场暂缓(管, 乙, 时(0));
-    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: true, 到期日: 日(60) });
-    expect(await 算(59)).toMatchObject({ 计时: false });
-    expect(await 算(60)).toMatchObject({ 计时: true, 第几天: 70 });
-    // 到期后（第 65 天，恢复计时 5 天）再续：从第 65 天起再停 30 天
-    expect(await 续驻场暂缓(管, 时(65))).toMatchObject({ ok: true, 到期日: 日(95) });
-    expect(await 算(70)).toMatchObject({ 计时: false });
-    expect(await 算(95)).toMatchObject({ 计时: true, 第几天: 70 + 5 });
+  it("续 14 天：暂缓中续 = 到期日顺延 14 天；到期后续 = 从今天重新停表，中间恢复计时的几天照常算", async () => {
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    expect(await 续驻场暂缓(管, 时(10))).toMatchObject({ ok: true, 到期日: 日(28) });
+    expect(await 算(27)).toMatchObject({ 计时: false });
+    expect(await 算(28)).toMatchObject({ 计时: true, 第几天: 70 });
+    // 到期后（第 33 天，恢复计时 5 天）再续：从第 33 天起再停 14 天
+    expect(await 续驻场暂缓(管, 时(33))).toMatchObject({ ok: true, 到期日: 日(47) });
+    expect(await 算(40)).toMatchObject({ 计时: false });
+    expect(await 算(47)).toMatchObject({ 计时: true, 第几天: 70 + 5 });
   });
 
   it("入口：列表标签、状态筛选、详情状态条都读暂缓；撤销后回到真实状态，别人不受影响", async () => {
     const 规则们 = await 生效组织规则();
     const 他 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 丙, createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人二", phone: "13800000002", isPrimary: true } } } })).id;
-    await 开驻场暂缓(管, 乙, new Date());
+    await 开驻场暂缓(管, 乙, 今天, new Date());
     const 标 = await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }, { id: 他, salesOwnerId: 丙, 在公海: false }], 规则们.三态, 今天);
     expect(标[客户]).toEqual({ 态: "驻场暂缓" });
     expect(三态标字(标[客户])).toBe("驻场暂缓");

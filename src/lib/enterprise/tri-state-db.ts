@@ -42,7 +42,7 @@ import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效�
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
-import { 读驻场暂缓, 客户在暂缓, 某人的暂缓段们, 驻场暂缓到期检查 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 某人的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查 } from "./tri-state-onsite";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -265,7 +265,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         无效: !!c.poolInvalidAt,
         负责人是市场: 有负责人 && 是市场角色(org, c.salesOwnerId) && !是销售角色(org, c.salesOwnerId),
         驻场暂缓中: 有负责人 && 客户在暂缓(暂缓存, 暂缓今天, c.salesOwnerId, c.id),
-        驻场暂缓段们: 有负责人 ? 某人的暂缓段们(暂缓存, c.salesOwnerId, c.id) : [],
+        驻场暂缓段们: 有负责人 ? 某人的暂缓段们(暂缓存, c.salesOwnerId, c.id, 暂缓今天) : [],
         最近沟通日: 沟通?.日 ?? null,
         最近有内容沟通日: 沟通?.日 ?? null,
         // T4：从公海领走 / 分走是新一轮持有，额度回满（不看前手用掉的）；市场首次分配、转让、离职交接不回满
@@ -577,6 +577,8 @@ export async function 三态夜扫(现在: Date = new Date()): Promise<三态夜
   const 今天 = beijingDay(现在);
   const 旧 = await getSetting<string>(三态扫过键);
   if (typeof 旧 === "string" && 旧.slice(0, 10) === 今天) return 空明细();
+  // 驻场暂缓：今天才开始的那一段，先把「这一刻已经该进公海」的客户定下来，再按冻结扫
+  await 驻场暂缓开始检查(今天, 现在);
   const 明细 = await 看全部(() => 按客户扫(规则, 现在, 今天));
   // S8：市场成员判定变了的人报给系统管理员（动态引：那边引着 notify、audit）
   await (await import("./tri-state-market")).市场成员变化(await 读组织(), 今天);

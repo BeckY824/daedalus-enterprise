@@ -32,7 +32,7 @@ export type 客户回收设置 = {
   /** 占位词表；null = 这个人看不了（只有能改后台设置的人能看、能改，同 三态读占位词） */
   占位词: string[] | null;
   /** 驻场暂缓（E-671）：只有系统管理员给；null = 看不了 */
-  驻场暂缓?: { 概览: 驻场暂缓概览; 名们: Record<string, string>; 候选: { id: string; name: string }[] } | null;
+  驻场暂缓?: { 今天: string; 概览: 驻场暂缓概览; 名们: Record<string, string>; 候选: { id: string; name: string }[] } | null;
 };
 
 /** 打开时说清后果（开关旁、确认框里同一句） */
@@ -282,6 +282,7 @@ function WordsCard({ 词们 }: { 词们: string[] | null }) {
 function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场暂缓"]> }) {
   const router = useRouter();
   const [选, set选] = useState<string | undefined>();
+  const [起日, set起日] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const 概 = 数据.概览;
@@ -292,7 +293,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     try {
       const r = await 动作();
       if (!r.ok) set错(r.error ?? "没办成，请稍后再试");
-      else { set选(undefined); router.refresh(); }
+      else { set选(undefined); set起日(""); router.refresh(); }
     } catch (出错) {
       set错(动作出错话(出错, "没办成，请稍后再试"));
     } finally {
@@ -300,28 +301,32 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     }
   };
   return (
-    <Card title="驻场暂缓" extra={<span className="tri-muted">{概.态 === "暂缓中" ? "暂缓中" : "未启用"}</span>}>
+    <Card title="驻场暂缓" extra={<span className="tri-muted">{概.态 === "暂缓中" ? "暂缓中" : 概.态 === "待开始" ? "已排好，未开始" : "未启用"}</span>}>
       <div className="tri-note">
-        给一位负责人暂停回收计时（同一时间只能一位，一次最多 30 天）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
-        回岗（撤销）后接着原来的天数走，暂缓那段天数不算；暂缓期间有有效沟通的，从那天起重新算第 0 天。30 天到期自动恢复计时并提醒系统管理员，要继续请再点一次「续 30 天」。
+        给一位负责人冻结回收计时（同一时间只能一位，一次最多 14 天，开始日手填；不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
+        回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。开始那天已经到期的客户不受影响。
+        到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。
       </div>
-      {概.态 === "暂缓中" || 概.态 === "已到期" ? (
+      {(概.态 === "暂缓中" || 概.态 === "已到期" || 概.态 === "待开始") && (
         <div className="tri-set-row">
-          <span className="nowrap" data-testid="onsite-status">{名(概.userId)}：{概.起日} 起{概.态 === "暂缓中" ? `，${概.到期日} 到期自动恢复计时` : `，已于 ${概.到期日} 到期，已恢复计时`}</span>
-          {概.态 === "暂缓中" && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓())}>撤销（回岗）</Button>}
-          <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓())}>续 30 天</Button>
+          <span className="nowrap" data-testid="onsite-status">
+            {名(概.userId)}：{概.态 === "待开始" ? `${概.起日} 开始，${概.到期日} 到期` : `${概.起日} 起${概.态 === "暂缓中" ? `，${概.到期日} 到期自动恢复计时` : `，已于 ${概.到期日} 到期，已恢复计时`}`}
+          </span>
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓())}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
+          {概.态 !== "待开始" && <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓())}>续 14 天</Button>}
         </div>
-      ) : null}
-      {概.态 !== "暂缓中" && (
+      )}
+      {概.态 !== "暂缓中" && 概.态 !== "待开始" && (
         <div className="tri-set-row">
           <Select
             aria-label="选择驻场暂缓的负责人" placeholder="选一位负责人" showSearch optionFilterProp="label" className="tri-onsite-select"
             value={选} onChange={set选} disabled={忙} options={数据.候选.map((u) => ({ value: u.id, label: u.name }))}
           />
-          <Button type="primary" disabled={忙 || !选} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选))}>开始暂缓 30 天</Button>
+          <Input type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" min={数据.今天} value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
+          <Button type="primary" disabled={忙 || !选 || !起日 || 起日 < 数据.今天} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>排上 14 天暂缓</Button>
         </div>
       )}
-      {概.态 === "暂缓中" && <div className="tri-muted">已有一位在暂缓中，同一时间只能一位；要换人请先撤销。</div>}
+      {(概.态 === "暂缓中" || 概.态 === "待开始") && <div className="tri-muted">已有一位{概.态 === "待开始" ? "排着" : "在暂缓中"}，同一时间只能一位；要换人请先{概.态 === "待开始" ? "取消" : "撤销"}。</div>}
       {错 && <div className="tri-err" role="alert">{错}</div>}
     </Card>
   );

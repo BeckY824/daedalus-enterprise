@@ -86,8 +86,8 @@ async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) =
     throw e;
   }
 }
-export async function 三态开驻场暂缓(userId: string): Promise<暂缓结果> {
-  return 暂缓接住((me) => 开驻场暂缓(me, userId));
+export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
+  return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
 }
 export async function 三态撤驻场暂缓(): Promise<暂缓结果> {
   return 暂缓接住((me) => 撤驻场暂缓(me));
