@@ -91,7 +91,7 @@ beforeEach(async () => {
   // 企业版客户没有电话（E-260）：号记在主要联系人上
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true, createdAt: 那天(400) } } } })).id;
   // 11-17 沟通必须挂项目：客户页记的沟通要有一个在推项目（一个就自动挂它），和客户一样是 400 天前建的
-  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求", createdAt: 那天(400), updatedAt: 那天(400) } });
+  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } });
   // 这一份测三态「照存 + 轻提示」：无意义沟通不能保存（F-052，默认开）关着，「OK」这类短沟通照存
   await setSetting(规则.无意义沟通拦.key, false);
   invalidateSettingsCache();
@@ -282,7 +282,7 @@ describe("同号再次录入不续三态钟（11-20）", () => {
     // 不在开头的照存
     expect(await saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content: "电话聊了预算和交付时间", occurredAt: `${今天} 00:00`, title: "关于同号再次录入的说明" })).toMatchObject({ ok: true });
     const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
-    expect(await 记项目沟通({ id: 乙, role: "SALES" } as never, 项目, { type: "PHONE", content: "电话聊了预算和交付时间", occurredAt: `${今天} 00:00`, 下一步: "下周报价", 阶段: "商机", 额外: { title: "同号再次录入" } } as never)).toMatchObject({ ok: false, error: 同号标题不许用话 });
+    expect(await 记项目沟通({ id: 乙, role: "SALES" } as never, 项目, { type: "PHONE", content: "电话聊了预算和交付时间", occurredAt: `${今天} 00:00`, 下一步: "下周报价", 阶段: "线索", 额外: { title: "同号再次录入" } } as never)).toMatchObject({ ok: false, error: 同号标题不许用话 });
     expect(await prisma.followUp.count({ where: { customerId: 客户, title: { startsWith: "同号再次录入" } } })).toBe(0);
     // 纯判定：改同号留痕时标题必须原样（去头尾空格后一字不差），清空、改成别的、换成另一种同号标题都拒；不是留痕的不许改成同号开头
     expect(同号标题问题("同号再次录入", "同号再次录入")).toBeNull();
@@ -585,7 +585,7 @@ describe("合并客户后按挪来的沟通重算三态", () => {
     await 开三态(95);
     // B 也是 400 天前建的、项目也旧：A 变活跃只能是挪来的那条沟通
     const B = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true, createdAt: 那天(400) } } } })).id;
-    const B项目 = (await prisma.project.create({ data: { name: "乙项目", customerId: B, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求", createdAt: 那天(400), updatedAt: 那天(400) } })).id;
+    const B项目 = (await prisma.project.create({ data: { name: "乙项目", customerId: B, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } })).id;
     const f = await prisma.followUp.create({ data: { customerId: B, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", status: "已完成", occurredAt: new Date() } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: B项目, node: "明确需求" } });
     await 三态夜扫();
@@ -610,7 +610,7 @@ describe("合并客户后按挪来的沟通重算三态", () => {
     const 丙 = (await prisma.user.create({ data: { email: "丙", name: "丙", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 丙, bizRole: "sales", line: "内贸" } });
     const B = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true, createdAt: 那天(400) } } } })).id;
-    await prisma.project.create({ data: { name: "乙项目", customerId: B, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求", createdAt: 那天(400), updatedAt: 那天(400) } });
+    await prisma.project.create({ data: { name: "乙项目", customerId: B, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } });
     const 转 = await prisma.customerOwnerLog.create({ data: { customerId: B, userId: 乙, fromOwnerId: 丙, toOwnerId: 乙, kind: "assign", clockReset: true, at: 那天(7) } });
     await 三态夜扫();
     expect(await 钟()).toBe("沉睡");
