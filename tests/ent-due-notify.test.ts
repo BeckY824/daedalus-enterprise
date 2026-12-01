@@ -4,6 +4,8 @@
  * 已完成 / 已结束 / 公海 / 已删 / 停用的人不提醒；卡点到期日不提醒；北京跨日；不是企业版、切换视图不发；挂在夜扫钟上且只挂这一处；飞书开着顺带推。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 import fs from "node:fs";
 import path from "node:path";
 
