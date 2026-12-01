@@ -74,7 +74,8 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法 } from "./money-cell";
+import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
@@ -225,6 +226,8 @@ export type 项目详情 = {
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
   成交钱?: 项目成交钱;
+  /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
+  可开票手改?: number | null;
   /**
    * 企业版痛点标注、合同状态（迁移 101）：不是企业版不传；某一项字段权限是「藏」就没有那个键（不摆那一行、编辑框不交）。
    * 合同状态空着是 null（写「—」，下拉能选回「—」）
@@ -1503,6 +1506,28 @@ export default function ProjectDetail({
               存={(v) => 存钱格("合同金额", v)}
               编辑器={钱编辑器("合同金额")}
             />
+          </div>
+          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
+            <div key={列} {...资料行()}>
+              <span {...键}>{名}</span>
+              <ProjectInlineField<钱格值>
+                名={名}
+                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
+                能改={字段能改("商机金额")}
+                回车存
+                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
+                存={(v) => 存钱格(名, v)}
+                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
+              />
+            </div>
+          ))}
+          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
+          <div {...资料行()}>
+            <span {...键}>可开票金额</span>
+            {(() => {
+              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
+              return 结.值 === null ? 待填("可开票金额") : <span className="proj-one" data-tip={结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+            })()}
           </div>
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
