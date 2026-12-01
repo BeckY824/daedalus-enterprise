@@ -110,6 +110,7 @@ import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import InvalidProofList from "@/components/InvalidProofList";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -1494,6 +1495,7 @@ export default function RecordView({
             <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
+            {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}
             {customer.pool.无效
               ? (恢复无效
                 ? <>
@@ -1507,6 +1509,8 @@ export default function RecordView({
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
+        {/* 凭证不只在公海无效的客户上：项目里判无效挂的凭证（客户不在公海）也在这里摆 */}
+        {!customer.pool?.无效 && <InvalidProofList 凭证们={customer.无效凭证 ?? []} />}
         {customer.pool?.无效 && !恢复无效 && !管理员只读 && 能领 && <span id="rec-pool-why" className="rec-tags-n" title={无效客户不能领短话}>{无效客户不能领短话}</span>}
         {/* 一个数都没有就不出现：「预计签约 —」占着一行却什么也没说 */}
         {/* 企业版不摆（10-28 去遗留 A4）：成交看项目，不看签约 */}

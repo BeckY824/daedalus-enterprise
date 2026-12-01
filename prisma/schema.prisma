@@ -2447,3 +2447,26 @@ model EntReleaseCap {
   @@index([status, approverId])
   @@index([kind, targetId, status])
 }
+
+/// 客户终止凭证（2026-12-01，迁移 200，E-637 新口径）：无效原因「销售自述客户终止、无沟通佐证」下，最近一条沟通没附件时的另一条路——
+/// 标无效时上传一份凭证（图片 / PDF：聊天截图、公告、通话记录截图、客户书面回复）。文件走附件存储（Attachment 行不挂任何父记录，权限、读取都按这张表认），
+/// 不进沟通表、不算任何人的沟通。上传先于提交：usedAt 空 = 还没挂到任何一条无效记录（一天后清掉）；提交时同事务里写 usedAt / projectId / reason（条件更新，一份只能挂一次）。
+/// 不建外键。lib/enterprise/invalid-attach-gate.ts
+model EntInvalidProof {
+  id           String    @id @default(cuid())
+  customerId   String
+  /// 项目入口（改节点、终止进程、线索初判）上传时的项目；公海标无效为空。挂上时也会补写
+  projectId    String?
+  attachmentId String    @unique
+  /// 挂上时的无效原因
+  reason       String?
+  /// 上传人
+  createdById  String
+  createdAt    DateTime  @default(now())
+  /// 挂到无效记录的时刻；空 = 还没用
+  usedAt       DateTime?
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([usedAt, createdAt])
+}

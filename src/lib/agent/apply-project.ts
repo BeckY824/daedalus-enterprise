@@ -18,6 +18,7 @@ import { 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
 import { 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -147,7 +148,11 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
         : p.步 === "销售终验" ? await 销售终验Action(p.targetId, p.判 === "接受", p.说明 || null)
         : p.步 === "总管理终判" ? await 总管理终判Action(p.targetId, p.判 === "有效", p.说明 || null)
         : await 销售认领Action(p.targetId, p.判 === "继续");
-      if (!结.ok) return { ok: false, error: 话(结) };
+      if (!结.ok) {
+        // 「销售自述客户终止、无沟通佐证」要附件佐证（E-637）：AI 里不传凭证，叫人去页面传
+        const 错 = 话(结);
+        return { ok: false, error: 错 === 无效要附件话 ? "这个无效原因要附件佐证：请到页面（项目详情 → 线索验证 → 判无效）上传客户终止凭证，或先补一条带附件的沟通" : 错 };
+      }
       return { ok: true, 项目: p.targetId };
     }
     case "contact_update": {
