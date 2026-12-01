@@ -11,7 +11,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
 import { 能改这条沟通, 能删沟通, 不能删沟通话 } from "@/lib/enterprise/follow-perm";
-import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
@@ -217,4 +217,28 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   if ("错" in 底) return null;
   const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
+}
+
+/**
+ * 客户终止凭证（EntInvalidProof，E-637 新口径）这个附件的权限：不挂任何父记录，按凭证表认。
+ * 看：能看到这位客户的人（带限定的客户查得到），或能管公海的人（公海里的客户限定层可能看不到），或上传人本人；
+ * 删：只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
+ * 不是凭证的附件回 null，由调用方走原来的 认附件父记录
+ */
+export async function 认凭证附件(attachmentId: string, 要改: boolean | "删"): Promise<{ 叫法: string } | { 错: string; 状态: number } | null> {
+  const c = await defaultClient.entInvalidProof.findUnique({ where: { attachmentId } });
+  if (!c) return null;
+  if (!企业版()) return { 错: "此版本未开放", 状态: 404 };
+  const 我 = await getCurrentUser();
+  if (!我) return { 错: "请先登录", 状态: 401 };
+  const 叫法 = "客户终止凭证";
+  if (要改) {
+    if (c.createdBy !== 我.id) return { 错: "只有上传的人能删凭证", 状态: 403 };
+    if (c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };
+    return { 叫法 };
+  }
+  if (c.createdBy === 我.id) return { 叫法 };
+  if ((await 看得到的客户([c.customerId])).has(c.customerId)) return { 叫法 };
+  if (能管公海(我, await 权限组织())) return { 叫法 };
+  return { 错: "找不到这个附件", 状态: 404 };
 }

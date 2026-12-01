@@ -27,7 +27,7 @@ import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/c
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
-import { 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
+import { 核无效原因附件, 无效要附件话 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
@@ -54,12 +54,21 @@ function 刷新() {
   revalidatePath("/projects");
 }
 
+/** 前端交来的凭证：客户编号 → 凭证编号；形状不对的丢掉（后面核不过就是「已失效」） */
+function 读凭证们(v: unknown): Record<string, string> {
+  const 出: Record<string, string> = {};
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === "string" && x) 出[k] = x;
+  }
+  return 出;
+}
+
 /**
  * 老板、主管把公海里的客户标成无效：标了的领不了、分不了。已经是无效的算没变。
  * 原因（P-界面-42，11-15）：设置里字典「无效原因」的一项，选「其他」写一句存成「其他：xxx」；可不传（老调用照旧）。
  * 不另加字段：原因记进这一条操作记录（审计日志 summary + detail.原因）；「入池原因」一列仍是退回时的原因，不被覆盖
  */
-export async function 标无效客户(ids: string[], 原因?: unknown): Promise<标记结果> {
+export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: unknown): Promise<标记结果> {
   const me = await requireUser();
   const org = await 权限组织();
   if (!能管公海(me, org)) return { ok: false, error: "只有总管理和销售管理能标无效客户" };
@@ -72,12 +81,18 @@ export async function 标无效客户(ids: string[], 原因?: unknown): Promise<
   // 能标了才认原因：权限、业务线那几句照旧先说
   const 选 = await 选的原因("invalid", 原因);
   if (!选.ok) return 选;
-  // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：只核这次真会标的那几位
+  // 「销售自述客户终止、无沟通佐证」：最近一条沟通带附件，或每位各传一份客户终止凭证（E-637 新口径）；只核这次真会标的那几位。
+  // 凭证挂上和标无效同一个事务（标不上凭证跟着回滚）
   const 会标 = await prisma.customer.findMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, select: { id: true } });
-  const 附件错 = await 核无效原因附件(选.值, 会标.map((c) => c.id));
-  if (附件错) return { ok: false, error: 附件错 };
-  // 只改还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）
-  const r = await prisma.customer.updateMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
+  const 凭证们 = 读凭证们(凭证);
+  const 结 = await prisma.$transaction(async (tx) => {
+    const 附件错 = await 核无效原因附件(选.值, 会标.map((c) => c.id), tx, { 凭证: 凭证们, 用户: me.id });
+    if (附件错) return { 错: 附件错, r: null } as const;
+    // 只改还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）
+    return { 错: null, r: await tx.customer.updateMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } }) } as const;
+  });
+  if (结.错 !== null || !结.r) return { ok: false, error: 结.错 ?? 无效要附件话 };
+  const r = 结.r;
   if (r.count) {
     await recordAudit({
       user: me, action: "pool-invalid", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null,

@@ -6,6 +6,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
 import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
 import { 读归属, 认父记录 } from "./access";
+import { 读体 } from "@/lib/attachment-body";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -52,26 +53,6 @@ export async function GET(req: Request) {
   const 分类 = 读分类(new URL(req.url).searchParams, 挂在);
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
   return NextResponse.json({ 附件: await 列附件(prisma, 挂在, undefined, 分类.值) }, { headers: 不存 });
-}
-
-/** 读请求体，超过上限就不读了：回 超了 = 读到的字节数（至少超了这么多） */
-async function 读体(req: Request): Promise<Uint8Array | { 超了: number } | null> {
-  if (!req.body) return null;
-  const 读 = req.body.getReader();
-  const 块们: Uint8Array[] = [];
-  let 共 = 0;
-  for (;;) {
-    const { done, value } = await 读.read();
-    if (done) break;
-    共 += value.byteLength;
-    if (共 > 附件上限字节) { await 读.cancel().catch(() => undefined); return { 超了: 共 }; }
-    块们.push(value);
-  }
-  if (!共) return null;
-  const 体 = new Uint8Array(共);
-  let i = 0;
-  for (const b of 块们) { 体.set(b, i); i += b.byteLength; }
-  return 体;
 }
 
 const 整数 = (s: string | null) => {
