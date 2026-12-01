@@ -31,6 +31,7 @@ import { 钟上超时自动转 } from "@/lib/enterprise/reply-overdue";
 import { 钟上验证时限 } from "@/lib/project/lead-verify-timeout";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
+import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 
 const 路由们 = () => 行们.值.map((x) => String(x.route).slice(3));
 const ns = (任务: string) => 行们.值.filter((x) => String(x.route) === `夜扫/${任务}`).map((x) => x.n);
@@ -97,6 +98,22 @@ describe("先记节流时刻的两项：出错回滚节流，不躲着", () => {
     await 盯夜扫任务("x", async () => { 记夜扫结果("x", { e: new Error("a") }, 0); });
     expect(ns("x")).toEqual([1, 2, 1]);
     expect(路由们().every((r) => r === "x")).toBe(true);
+  });
+});
+
+describe("回收站清理：失败后的节流期不清零连败", () => {
+  it("失败一次后，30 分钟节流内再跑包装：不清零，n 保持 1；节流后再败 n=2", async () => {
+    const g = globalThis as unknown as { __entTrashPurgedDay?: string; __entTrashFailedAt?: number };
+    g.__entTrashPurgedDay = undefined;
+    g.__entTrashFailedAt = undefined;
+    await expect(盯夜扫任务("回收站清理", () => 每天清一次(new Date()))).rejects.toThrow();
+    expect(ns("回收站清理")).toEqual([1]);
+    走分钟(5);
+    await expect(盯夜扫任务("回收站清理", () => 每天清一次(new Date()))).resolves.toBeNull();
+    走分钟(40);
+    await expect(盯夜扫任务("回收站清理", () => 每天清一次(new Date()))).rejects.toThrow();
+    expect(ns("回收站清理")).toEqual([1, 2]);
+    g.__entTrashFailedAt = undefined;
   });
 });
 
