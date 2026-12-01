@@ -18,6 +18,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 是销售角色 } from "./permissions";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅记录用来源 } from "@/lib/project/system-created";
 import type { 撤用库 } from "@/lib/project/nurture-plan";
@@ -104,12 +105,13 @@ export async function 推回潜客培育(
   ids: readonly string[] | undefined, 接手人: string, 选项: { 不早于?: Date; 操作人?: string } = {},
 ): Promise<string[]> {
   if (!企业版() || !ids?.length) return [];
-  const 们 = [...new Set(ids.filter((x) => typeof x === "string" && x))].slice(0, 500);
+  const 们 = [...new Set(ids.filter((x) => typeof x === "string" && x))];
   if (!们.length) return [];
-  const ps = await tx.project.findMany({
-    where: { id: { in: 们 }, ownerId: 接手人, phase: "线索", node: 市场分配到, result: null, pooledAt: null },
+  // 一次撤销一批客户（批量转移、推节点攒在一起）可超过 500：按 500 一段全量查，不再截断静默丢后面的
+  const ps = await 分段查(们, (段) => tx.project.findMany({
+    where: { id: { in: 段 }, ownerId: 接手人, phase: "线索", node: 市场分配到, result: null, pooledAt: null },
     select: { id: true },
-  });
+  }));
   const 还了: string[] = [];
   for (const p of ps) {
     const 末 = await tx.projectNodeLog.findFirst({

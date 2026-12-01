@@ -36,7 +36,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 销售初判, 能拍板, 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/enterprise/org";
-import { 市场分配进验证理由, 算市场分给销售 } from "@/lib/enterprise/market-assign-node";
+import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project/system-created";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -449,4 +449,20 @@ describe("X-147 待定 4：仅记录用的市场分给销售也停在潜客培�
     expect(await 分配线索({ projectId: 普, toUserId: 销售.id, 原负责人: 市管.id })).toMatchObject({ ok: false, error: expect.stringContaining("持有上限") });
     expect(await 分配线索({ projectId: 记, toUserId: 销售.id, 原负责人: 市管.id })).toMatchObject({ ok: true });
   });
+});
+
+describe("推回潜客培育：超过 500 个全部处理（不截断）", () => {
+  it("R-1 一次推回 620 个，全部回潜客培育、节点变更行删净", async () => {
+    const c = await 建客户(销售.id, 市管.id);
+    const N = 620;
+    const ids: string[] = [];
+    for (let i = 0; i < N; i++) ids.push(await 建项目(c, { ownerId: 销售.id, creatorId: 市管.id, node: "线索验证" }));
+    await prisma.projectNodeLog.createMany({
+      data: ids.map((projectId) => ({ projectId, userId: 市管.id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "线索验证", reason: 市场分配进验证理由, kind: "node" })),
+    });
+    const 还了 = await prisma.$transaction((tx) => 推回潜客培育(tx, ids, 销售.id), { timeout: 120000 });
+    expect(还了.length).toBe(N);
+    expect(await prisma.project.count({ where: { id: { in: ids }, node: "潜客培育" } })).toBe(N);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: { in: ids } } })).toBe(0);
+  }, 180000);
 });
