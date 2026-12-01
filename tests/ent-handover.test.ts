@@ -24,7 +24,7 @@ import { setSetting } from "@/lib/settings";
 import { deactivateUser, reactivateUser, 停用清点 } from "@/app/(app)/settings/actions";
 import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接, 撤回交接, 拒收交接 } from "@/app/(app)/customers/handover-actions";
-import { 了结 } from "@/lib/enterprise/handover-db";
+import { 了结, 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
@@ -269,6 +269,19 @@ describe("交接中的客户不能删（P-删-10）", () => {
     expect(await prisma.customer.count()).toBe(2);
     expect(await 撤回交接((await 一笔()).id)).toMatchObject({ ok: true });
     expect(await deleteCustomers([a.id])).toMatchObject({ ok: true });
+  });
+});
+
+describe("交接中的客户 分段查", () => {
+  it("1100 个客户同在一笔待确认转让交接里：不撞 SQLite 参数上限，全部报出；不在交接里的不报", async () => {
+    const ids = Array.from({ length: 1100 }, (_, i) => `hc-${i}`);
+    await prisma.customer.createMany({ data: ids.map((id, i) => ({ id, name: `批量客户${i}`, phone: "", salesOwnerId: 销售.id })) });
+    const 外 = await 客户(销售.id);
+    await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 销售.id, toUserId: 接手.id, byUserId: 老板.id, customerIds: JSON.stringify(ids), counts: "{}" } });
+    当(老板);
+    const 中 = await 交接中的客户([...ids, 外.id]);
+    expect(中.size).toBe(1100);
+    expect(中.has(外.id)).toBe(false);
   });
 });
 
