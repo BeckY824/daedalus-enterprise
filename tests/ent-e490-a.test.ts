@@ -95,6 +95,8 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     const 提 = (await prisma.entNotice.findMany({ where: { userId: 最后, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).at(-1)!;
     expect(提.body).toContain(转满话);
     expect(提.body).not.toContain("会自动收回");
+    expect(提.body).toContain("（已自动转满 3 次，不会再自动转走）");
+    expect(提.body).not.toContain("次超时提醒");
     // 到第 4 次该转的点：不转
     expect(await 超时转扫一遍(京("2026-11-20 21:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(最后);
