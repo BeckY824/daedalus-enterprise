@@ -15,6 +15,7 @@ import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, type 组织 } from "@/lib/enterprise/org";
 import { 只读按线, 是总管理, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 订单展示金额 } from "./order-amount";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -246,10 +247,11 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, ownerId: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true } });
   if (!p) return false;
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
-  const 算 = 算提成(p.amount, c.basePrice, 比例)!;
+  // 成交金额 = 订单展示金额（合同金额优先，空才用金额；进订单这一刻项目已是订单阶段）
+  const 算 = 算提成(订单展示金额({ ...p, phase: "订单" }).数, c.basePrice, 比例)!;
   await tx.entCommission.update({
     where: { projectId },
     data: { fixedAt: new Date(), fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计 },
@@ -275,7 +277,7 @@ export async function 节点变了的提成(tx: Prisma.TransactionClient, projec
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; amount: number; currency: string },
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -292,7 +294,8 @@ export async function 读项目提成(
     org ? 读按人提成比例(org) : ({} as 按人提成比例),
   ]);
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
-  const 预估 = 算提成(p.amount, c?.basePrice, 比例);
+  const 成交 = 订单展示金额(p);
+  const 预估 = 算提成(成交.数, c?.basePrice, 比例);
   const 实际 = c?.fixedAt && c.fixedBase != null && c.fixedRateBase != null && c.fixedRatePremium != null
     ? (() => {
         const 当时 = { 底价比例: c.fixedRateBase!, 溢价比例: c.fixedRatePremium! };
@@ -303,7 +306,7 @@ export async function 读项目提成(
     : null;
   const 每人 = 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
-    币种: p.currency, 成交金额: p.amount, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    币种: 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     能改: 能改提成(me, p, org),
     能填底价: 能填底价(me, p, org),
     能更正: !!实际 && 能更正提成(me, org),

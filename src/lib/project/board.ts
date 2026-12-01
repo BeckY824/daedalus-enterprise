@@ -6,6 +6,7 @@ import { 按币种合计, type 币种合计 } from "../currency";
 import { 有值 } from "../empty-value";
 import { 看板列, 看板列们, 是阶段, 本套位置, type 看板列 as 列名 } from "./nodes";
 import { 阶段们, 是交付, 结局叫法, 显示节点名, type 阶段, type 阶段字典 } from "./stage-dict";
+import { 订单展示金额 } from "./order-amount";
 
 export type 项目行 = {
   id: string;
@@ -68,6 +69,9 @@ export type 项目行 = {
   验证全文?: string | null;
   amount: number;
   currency: string;
+  /** 合同金额 / 合同币种（订单阶段列头合计以它为准，order-amount.ts；老调用方不给 = 当空） */
+  contractAmount?: number | null;
+  contractCurrency?: string | null;
   updatedAt: string;
   /** 创建（入库）时间 ISO（11-11 列表可选列「创建时间」、按它排）；老调用方不给 */
   createdAt?: string;
@@ -189,7 +193,7 @@ export function 看板分列(行: 项目行[], 字典?: 阶段字典, 只看阶�
   return 列们.map((定) => {
     // 每列各自取数（客户页看板，11-12）：服务端已按当前排序给了这一列的前几个，照给的序摆，不再按最近改过重排
     const 这列 = 每列 ? (每列[定.列] ?? []) : 行.filter((r) => 落(r) === 定.列).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    if (!全部) return { ...定, 数: 这列.length, 合计: 按币种合计(这列, (r) => r.amount, (r) => r.currency), 行: 这列 };
+    if (!全部) return { ...定, 数: 这列.length, 合计: 按币种合计(这列, (r) => 订单展示金额(r).数, (r) => 订单展示金额(r).币种), 行: 这列 };
     const 组 = 全部.filter((g) => 落(g) === 定.列);
     return { ...定, 数: 组.reduce((n, g) => n + g.数, 0), 合计: 按币种合计(组, (g) => g.amount, (g) => g.currency), 行: 这列 };
   });
