@@ -442,6 +442,8 @@ export function 导入标记回填二一次(): Promise<number> {
 /* ───── 导入后未沟通即放回公海小标（客户 E-604 三）───── */
 
 /** 小标回填的总开关：环境变量 CRM_POOL_TAG_BACKFILL=1 才让 导入未沟通放回标回填 写库，默认不写（同 CRM_IMPORT_BACKFILL）；写正式库前要先向客户报数和名单 */
+/** 小标上线时刻（北京 2026-12-01 15:39）：回填只补这之后漏打的放回 */
+export const 小标上线时刻 = new Date("2026-12-01T07:39:00Z");
 export const 小标回填开关环境变量 = "CRM_POOL_TAG_BACKFILL";
 
 /**
@@ -481,7 +483,8 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
     const 放的 = new Map<string, { fromOwnerId: string | null; userId: string; reason: string | null }>();
     // 回填（只认入池时刻）：只认时刻 = 这个项目现在 pooledAt 的那条留痕；更早一轮手动放回、这次是别的路径进公海的不算
     const 入池 = new Map(组.map((p) => [p.id, p.pooledAt.getTime()]));
-    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || l.at.getTime() === 入池.get(l.projectId))) 放的.set(l.projectId, l);
+    // 回填另外只认小标上线之后的放回：上线前的放回按客户口径不带标、不补打
+    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || (l.at.getTime() === 入池.get(l.projectId) && l.at.getTime() >= 小标上线时刻.getTime()))) 放的.set(l.projectId, l);
     // 手动放回才算：系统（超时回收）、离职交接放进来的不标
     const 手动 = 组.filter((p) => { const l = 放的.get(p.id); return !!l?.fromOwnerId && l.userId !== 系统操作人 && l.userId !== 历史分析留痕人 && !(离职理由们.includes(l.reason ?? "")); });
     if (!手动.length) continue;
@@ -517,6 +520,7 @@ export async function 标导入未沟通放回(tx: Prisma.TransactionClient, 项
 }
 
 /**
+ * 只补上线后漏打的；上线前的放回按客户口径不带标、不补打（入池留痕时间 < 小标上线时刻 的不补）。
  * 历史已放回的补标（默认不跑）：现在在项目公海里（pooledAt 有值）、导入的线索阶段项目，入池时刻那条 pool-release 是手动放回、原负责人没记过有效沟通的，
  * 写 poolTagAt = pooledAt。dryRun 只数、给名单；非 dryRun 要 CRM_POOL_TAG_BACKFILL=1 才写（没开返回 { 开关: false } 不写）。可重跑：已标的（poolTagAt = pooledAt）不重复写
  */

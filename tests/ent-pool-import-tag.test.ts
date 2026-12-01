@@ -150,6 +150,7 @@ describe("导入后未沟通即放回小标", () => {
   });
 
   it("回填：默认不写（只给名单）；开了开关才写，可重跑", async () => {
+    vi.setSystemTime(new Date("2026-12-01T08:00:00Z")); // 小标上线之后的放回
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") });
     await 放回公海(乙, p, 够);
@@ -226,7 +227,28 @@ describe("「导入的线索」不再只认 importedAt（c2 上全空）", () =>
     expect(带标(await 项目of(p))).toBe(false);
   });
 
+  it("回填只补上线后的放回：上线前（07:39Z 之前）的放回补不出、上线后的补得出", async () => {
+    const c = await 客户(乙.id);
+    const 前 = await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") });
+    vi.setSystemTime(new Date("2026-12-01T07:38:59Z"));
+    await 放回公海(乙, 前, 够);
+    const c2 = await 客户(乙.id);
+    const 后 = await 项目(乙.id, c2, { importedAt: new Date("2026-11-01T00:00:00Z") });
+    vi.setSystemTime(new Date("2026-12-01T07:39:00Z"));
+    await 放回公海(乙, 后, 够);
+    await raw.project.updateMany({ where: { id: { in: [前, 后] } }, data: { poolTagAt: null } }); // 假装都漏打了
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 1, 名单: [后] });
+  });
+
+  it("导入客户名下、销售后来手动新建的线索项目：被人手放回且原负责人无沟通 → 带标（按客户是否导入判断）", async () => {
+    const c = await 客户(乙.id); await 来源("customer", c);
+    const p = await 项目(乙.id, c); // 项目自己没来源、没 importedAt，是销售后来手动建的
+    expect(await 放回公海(乙, p, 够)).toEqual({ ok: true });
+    expect(带标(await 项目of(p))).toBe(true);
+  });
+
   it("回填（只给名单）也认客户来源", async () => {
+    vi.setSystemTime(new Date("2026-12-01T08:00:00Z"));
     const c = await 客户(乙.id); await 来源("customer", c);
     const p = await 项目(乙.id, c);
     await 放回公海(乙, p, 够);
