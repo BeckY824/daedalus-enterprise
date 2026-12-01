@@ -39,6 +39,7 @@ export const 申请话 = {
   能自己恢复: "你有恢复权限，可以直接恢复",
   没人可通知: "现在没有在岗的系统管理员可以通知，请直接联系公司管理员",
   已驳回: "你的申请已被驳回，不予恢复",
+  没发出去: "通知没发出去，请稍后再点一次",
 } as const;
 
 export type 申请结果 = { ok: true; 提示: string; 已申请过?: true; 已不在?: true } | { ok: false; error: string };
@@ -137,17 +138,23 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   const 号显 = 客户编号显示(客户);
   const 现在 = new Date();
   const 新记ids: string[] = [];
+  const 申请键 = `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 去重毫秒)}`;
   await notify(收, {
     kind: 申请通知种类,
     title: `${me.name} 申请恢复无效客户：${客户显名(客户)}`,
     body: `客户号 ${号显}，申请人 ${me.name}，申请时刻 ${businessDayjs(现在).format("M 月 D 日 HH:mm")}。恢复后客户回到公海，申请人可照常领取或分配。`,
     link: `/customers/${客户.id}`,
-    // 同一人同一客户同一分钟只记一次：挡住双击、两个窗口同时点；24 小时的限制靠上面查操作日志
-    key: `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 60_000)}`,
+    // 同一人同一客户同一个 24 小时段只记一次：挡住双击、两个窗口同时点、跨分钟连点（日志写在通知之后，缝里查不到）；
+    // 24 小时的滚动限制靠上面查操作日志，段 ≥ 滚动窗，所以段键不会比日志多挡
+    key: 申请键,
     新记ids,
   });
-  // 一条都没记上 = 同一刻另一次点击已经发了
-  if (!新记ids.length) return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+  // 一条都没记上：键已在 = 同一刻另一次点击已经发了；键根本不在 = 通知没写成（notify 吞了错），别说「已申请过」
+  if (!新记ids.length) {
+    const 已有 = await prisma.entNotice.count({ where: { kind: 申请通知种类, dedupeKey: 申请键, userId: { in: 收 } } });
+    if (!已有) return { ok: false, error: 申请话.没发出去 };
+    return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+  }
   await recordAudit({
     user: me, action: 申请动作, entity: "Customer", entityId: 客户.id,
     summary: `申请恢复无效客户 ${号显}`,

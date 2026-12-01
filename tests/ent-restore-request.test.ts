@@ -97,6 +97,28 @@ describe("申请恢复无效号码的客户", () => {
     expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(1);
   });
 
+  it("跨分钟连点（窗口之间日志还没写）：通知键按 24 小时段，不会因换了分钟再发一遍", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    const 键们 = (await prisma.entNotice.findMany({ where: { kind: "申请恢复" }, select: { dedupeKey: true } })).map((n) => n.dedupeKey);
+    expect(new Set(键们).size).toBe(1);
+    expect(键们[0]).toBe(`restore-request:${客户id}:${销}:${Math.floor(Date.now() / (24 * 3600_000))}`);
+  });
+
+  it("通知一条都没记上（不是重复）：说没发出去让再点，不说已申请过、不记日志", async () => {
+    当(销, "小销", "SALES");
+    const 坏 = vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("db busy"));
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = await 申请恢复无效号码的客户("手机号", 号);
+      expect(r).toMatchObject({ ok: false });
+      expect(r).not.toHaveProperty("已申请过");
+      expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(0);
+    } finally { 坏.mockRestore(); 警.mockRestore(); }
+    // 恢复后再点能发
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
+  });
+
   it("号码没撞到无效客户：服务端不发（客户已恢复 / 号码没人用 / 格式错）", async () => {
     当(销, "小销", "SALES");
     expect(await 申请恢复无效号码的客户("手机号", "13900009999")).toMatchObject({ ok: true, 已不在: true, 提示: 申请话.不是无效 });
