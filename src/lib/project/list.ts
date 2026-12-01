@@ -969,7 +969,9 @@ export async function 列表里的项目(me: { id: string; role?: string }, 候�
  */
 export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput): Promise<Prisma.ProjectWhereInput> {
   const 露 = await 露客户条件(me);
-  return { AND: [候选, { pooledAt: { not: null } }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : [])] };
+  const 基 = { AND: [候选, { pooledAt: { not: null } }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : [])] };
+  // E-494：别线公海项目不在这里排（NOT IN 名单会超 SQL 参数上限）：调用方取回名单后用 pool-line.ts 的 滤掉别线公海项目 在内存里滤
+  return 基;
 }
 
 /** 公海页按项目一条一行时的筛选（地址栏 projChannel / phase / createdFrom / createdTo / batch / open）；空的那项不筛 */

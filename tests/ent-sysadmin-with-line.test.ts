@@ -18,7 +18,12 @@ import {
 import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能改设置, 设置项们 } from "@/lib/enterprise/edit-perm-table";
-import { 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
+import { 公海看领范围 } from "@/lib/enterprise/pool-line";
+
+const 限线of = (me: { id: string; role?: string | null }, org: Parameters<typeof 公海看领范围>[1]) => {
+  (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = true;
+  try { return 公海看领范围(me, org).限; } finally { (globalThis as { __公海按线测试?: boolean }).__公海按线测试 = false; }
+};
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; active?: boolean };
 
@@ -74,7 +79,7 @@ describe("有标记 + 设了线：系统管理员权限全在，同时是本线�
     expect(能改客户(me, 外贸客户, org)).toBe(true);
     expect(能转让客户(me, 外贸客户, org)).toBe(true);
     expect(能转让项目(me, { ...外贸项目, pooledAt: new Date(), ownerId: "sOut" }, org)).toBe(true);
-    expect(公海操作限线(me, org)).toBeNull();
+    expect(限线of(me, org)).toBeNull();
     expect(业务线放行(org, "boss", { ownerId: "sOut" })).toBe(true);
   });
 
@@ -97,7 +102,7 @@ describe("总管理没标记 + 设了线：只是条线总管理（照旧）", (
     expect(能看全部(me, org)).toBe(false);
     expect(能改设置(org, me, "线索配额", {})).toBe(true);
     expect(设置项们.filter((项) => 项 !== "线索配额").some((项) => 能改设置(org, me, 项, {}))).toBe(false);
-    expect(公海操作限线(me, org)).toBe("外贸");
+    expect(限线of(me, org)).toBe("外贸");
   });
 
   it("是外贸线条线总管理：看本线，别线的看不到、改不了", () => {
