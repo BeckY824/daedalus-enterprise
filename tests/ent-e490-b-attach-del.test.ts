@@ -28,7 +28,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
-import { 沟通附件删权of, 沟通附件超时话 } from "@/lib/enterprise/follow-attach-del";
+import { 沟通附件删权of, 沟通附件超时话, 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import { 建组织 } from "@/lib/enterprise/org-core";
 
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-e490b-"));
@@ -147,5 +147,19 @@ describe("沟通附件删权of（纯函数）", () => {
     expect(沟通附件删权of({ id: "b" }, org, { userId: "a", createdAt: 传时 }, 后(60))).toMatchObject({ 可删: false });
     expect(沟通附件删权of({ id: "a" }, org, { userId: null, createdAt: 传时 }, 后(60))).toMatchObject({ 可删: false });
     expect(沟通附件删权of({ id: "d" }, org, { userId: null, createdAt: 传时 }, 后(99999))).toMatchObject({ 可删: true, 依据: "系统管理员" });
+  });
+  it("附件带删权（项目详情、客户详情沟通记录共用）：本人 30 分钟内给 限时 + 删截止、超时不给、系统管理员给 总；上传人 id 都不带出去", () => {
+    const 刚传 = new Date(Date.now() - 5 * 60_000);
+    const 附 = (传的人: string | null) => ({ id: "x", name: "n.png", mime: "image/png", size: 1, width: 1, height: 1, createdAt: 刚传.toISOString(), 有文件: true, 传的人 });
+    const 止 = new Date(刚传.getTime() + 30 * 60_000).toISOString();
+    const 本人内 = 附件带删权({ id: "a" }, org, 附("a"));
+    expect(本人内).toMatchObject({ 可删: "限时", 删截止: 止 });
+    const 超时 = 附件带删权({ id: "a" }, org, { ...附("a"), createdAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+    expect(超时.可删).toBeUndefined();
+    const 管理员 = 附件带删权({ id: "d" }, org, { ...附(null), createdAt: new Date(Date.now() - 99 * 3600_000).toISOString() });
+    expect(管理员.可删).toBe("总");
+    expect(附件带删权({ id: "b" }, org, 附("a")).可删).toBeUndefined();
+    expect(附件带删权(null, org, 附("a")).可删).toBeUndefined();
+    for (const r of [本人内, 超时, 管理员, 附件带删权(null, org, 附("a"))]) expect("传的人" in r).toBe(false);
   });
 });

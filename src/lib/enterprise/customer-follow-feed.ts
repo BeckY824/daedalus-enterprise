@@ -12,6 +12,7 @@
  */
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通附件们 } from "@/lib/attachments";
+import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
@@ -424,6 +425,7 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   // 本人售后那几条里 30 分钟内的（本人限时改，follow-perm.ts）：沟通类型、不是导入 / 系统留痕；没有就不查
   const 现在 = new Date();
   const 限时候选 = 本人售后 ? 页.filter((f) => 是本人售后(f) && 要挂项目的类型(f.type) && 本人限时可改of(本人售后.me, f, 现在)) : [];
+  const 删权组织 = 挂项目的.length ? await 权限组织() : null;
   const [改过的, 附件表, 系统的] = await Promise.all([
     改过的沟通们(页.map((f) => f.id)),
     挂项目的.length ? 沟通附件们(prisma, 挂项目的) : Promise.resolve(new Map<string, 附件[]>()),
@@ -434,8 +436,8 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
     rows: 页.map((f) => {
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f);
-      // 客户页不给删：上传人 id 不下发浏览器（沟通附件们 带出来的 传的人 只给服务端算删权用）
-      const 附 = 带附件(f) ? 附件表.get(f.id)?.map(({ 传的人: _人, ...a }) => a) : undefined;
+      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
+      const 附 = 带附件(f) ? 附件表.get(f.id)?.map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {
