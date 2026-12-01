@@ -22,7 +22,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 通知里的客户名 } from "./notice-mask";
-import { 收三态客户, 候选客户, 分批, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
+import { 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -230,13 +230,10 @@ export async function 交接挂起兜底(org: 组织, 今天: string): Promise<n
   for (const h of 挂) if (!推过.has(h.id)) 新挂of.set(h.fromUserId, [...(新挂of.get(h.fromUserId) ?? []), h]);
   const 标们 = await prisma.entCustomerStateLog.findMany({ where: { reason: 待交接理由 }, select: { customerId: true, fromOwnerId: true, at: true }, orderBy: { at: "asc" } });
   // 还挂在那位停用的人名下、不在公海里的才算（交出去了、进了公海的不再催）
-  // id 可能上千：按 500 一段查（SQLite 变量上限，P2029）
-  const 标过的 = [...new Set(标们.map((x) => x.customerId))];
-  const 在名下: { id: string; salesOwnerId: string }[] = [];
-  for (const 批 of 分批(标过的)) {
-    在名下.push(...(await prisma.customer.findMany({ where: { id: { in: 批 }, pool: { is: null }, salesOwner: { active: false } }, select: { id: true, salesOwnerId: true } })));
-  }
-  const 还在 = new Set(在名下.filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
+  const 还在 = new Set((await 分段查([...new Set(标们.map((x) => x.customerId))], (段) => prisma.customer.findMany({
+    where: { id: { in: 段 }, pool: { is: null }, salesOwner: { active: false } },
+    select: { id: true, salesOwnerId: true },
+  }))).filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
   // 已经在离职交接里等确认的不在这里催（T6 那条管）
   for (const id of await 离职交接中的(prisma, [...还在])) 还在.delete(id);
   const 按人 = new Map<string, { 起: Date; 数: Set<string> }>();

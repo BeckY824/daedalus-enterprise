@@ -45,6 +45,8 @@ export type 计划行 = {
   有WhatsApp: boolean;
   ownerId: string;
   ownerName: string;
+  /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
+  接手自?: string;
   /** 售后回访顺手排的下次回访（E-283）：给哪个交付结清项目排的；普通计划没有这一格 */
   afterSaleProjectId?: string;
   /** 回访计划核得过时去哪（lib/project/after-sale-plan-link.ts 带回访去处，计划页才补） */
@@ -61,6 +63,8 @@ export type 待办行 = {
   customerName: string;
   ownerId: string;
   ownerName: string;
+  /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
+  接手自?: string;
 };
 
 /** 轻列表的一行：[key, 时间, 负责人在 负责人 里的下标]。先计划后待办，各按库里的顺序 */
@@ -88,6 +92,7 @@ const 成计划 = (p: Prisma.FollowPlanGetPayload<{ include: typeof 计划详情
   有WhatsApp: !!p.customer.extra?.whatsapp?.trim(),
   ownerId: p.owner.id,
   ownerName: p.owner.name,
+  ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}),
   ...(p.afterSaleProjectId ? { afterSaleProjectId: p.afterSaleProjectId } : {}),
 });
 
@@ -101,6 +106,7 @@ const 成待办 = (t: Prisma.TaskGetPayload<{ include: typeof 待办详情 }>): 
   customerName: 客户显名(t.customer),
   ownerId: t.owner.id,
   ownerName: t.owner.name,
+  ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
 });
 
 /**

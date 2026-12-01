@@ -263,7 +263,7 @@ export type 建好的 = { contactId: string; projectId: string; followUpId: stri
  */
 export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId } });
+    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     // 企业版建档选了跟进节点就落在那，团队版一律潜客培育
     const 落 = { phase: 第一个节点.phase, node: 好.企业?.节点 ?? 第一个节点.node };
@@ -336,7 +336,7 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
  */
 export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 建潜客培育?: typeof 补潜客培育): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId } });
+    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },

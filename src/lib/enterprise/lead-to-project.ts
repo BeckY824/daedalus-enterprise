@@ -75,7 +75,7 @@ export async function 老线索转项目(): Promise<转项目计数 | null> {
           if (l.contact?.trim() || l.phone?.trim() || l.email?.trim()) {
             联系人Id = (
               await tx.contact.create({
-                data: { name: l.contact?.trim() || 客户名拆人名(l.name), phone: l.phone?.trim() || null, email: l.email, isPrimary: true, customerId },
+                data: { name: l.contact?.trim() || 客户名拆人名(l.name), phone: l.phone?.trim() || null, email: l.email, isPrimary: true, customerId, createdById: 负责人 },
                 select: { id: true },
               })
             ).id;

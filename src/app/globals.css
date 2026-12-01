@@ -1501,6 +1501,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-att-src { display: flex; align-items: center; min-width: 0; color: var(--text-muted); font-size: var(--fs-note, 12px); }
 .proj-att-src > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-att-link.ant-btn { padding-inline: 0; height: auto; font-size: inherit; max-width: 100%; }
+.proj-inv-all.ant-btn { padding-inline: 0; }
 .proj-att-link.ant-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .att-compact > .muted { font-size: var(--fs-note, 12px); }
@@ -1717,6 +1718,11 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-plan-m { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; margin-left: auto; }
 .rec-plan-m.is-over { color: var(--danger-text); }
 .rec-tl { padding: 4px 16px 10px; }
+/* 市场成员看已分给销售的客户：已分出去的项目上的沟通只摆条数和最近一次时间（P-看-20） */
+.rec-hidden-follows { display: flex; gap: 12px; padding: 8px 0; color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; }
+/* 放不下时先省略前半句，最近一次的时间始终留着（手机宽度） */
+.rec-hidden-follows-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-hidden-follows-m { flex: none; margin-left: auto; white-space: nowrap; }
 .rec-tl-item { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
 .rec-tl-item:last-child { border-bottom: none; }
 .rec-tl-dot { width: 36px; height: 36px; border-radius: var(--r-card); display: grid; place-items: center; color: var(--on-ink); font-size: var(--ic); flex: none; }
@@ -1830,6 +1836,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-task-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
 .rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 18px; }
+/* 从某某接手带来（E-597 四.3）：一行省略、悬停看全，不挤掉到期时间 */
+.rec-task .rec-task-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
 /* 刚勾完成、还留在原处的那几秒：划线变淡，一眼看得出「这条完了」，也看得出还能撤 */
 .rec-task.is-done .rec-task-t { text-decoration: line-through; color: var(--text-muted); }
@@ -2113,6 +2121,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-k-over { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btodo-k-go { margin-left: auto; white-space: nowrap; }
+/* 从某某接手带来（E-597 四.3）：列表内容列、看板卡各一个，一行省略、悬停看全，窄屏不撑出横向滚动 */
+.btodo-ct { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.btodo-ct .btodo-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btodo-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 任务：回收提醒 + 通用细横条（卡点分布也用） */
 .btodo-recycle-sum { color: var(--warning-text); font-size: var(--fs-note); }
 .btodo-recycle-off { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
@@ -2226,6 +2238,11 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .rkpi-warn-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .rkpi-warn-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; font-size: var(--fs-note); color: var(--text-muted); }
 .rkpi-warn-d { font-size: var(--fs-note); color: var(--warning-text); }
+/* 设置 · 团队成员：飞书绑定列（未绑弱提示、一行省略号）和上面的筛选 */
+.member-filter { margin-bottom: 14px; }
+.member-filter .member-filter-sel { width: 140px; }
+.member-fs-col { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-fs-off { color: var(--text-muted); }
 /* 设置 · 团队成员：登录名 · 职位小字放名字下面，对齐名字（头像 30 + 间距 8） */
 /* 手机宽度放不下就在表里左右拖，不把整页撑宽（10-27：去掉 scroll.x 以后 390 宽溢出 14px） */
 .member-table { overflow-x: auto; }
@@ -2440,6 +2457,15 @@ button.ais-hd-b { cursor: pointer; }
 /* 项目列表项目名前「重复咨询」小标签（重复咨询第一步）：标签不缩，名字照旧单行省略（.fulltext） */
 .proj-name-tagged { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .proj-name-tagged .proj-repeat-tag { margin-inline-end: 0; flex-shrink: 0; }
+/* 「只看进度」行（已分给销售，点不进详情）：项目名后一枚不缩的小字，手机没有悬停也看得见 */
+.proj-name-tagged .proj-ro-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-size: var(--fs-min); white-space: nowrap; cursor: default; }
+/* 窄屏：小标缩成单字（title 仍是全称），项目名至少留约 4 个汉字再省略；≥768 不变 */
+.proj-repeat-tag .tag-short { display: none; }
+@media (max-width: 767px) {
+  .proj-name-tagged .proj-repeat-tag .tag-long { display: none; }
+  .proj-name-tagged .proj-repeat-tag .tag-short { display: inline; }
+  .proj-name-tagged .fulltext { flex: 1 1 auto; min-width: 56px; }
+}
 /* 看板卡片第二行：标签不缩、项目名照旧省略 */
 .pipe-card-m .proj-repeat-tag { flex: none; margin-inline-end: var(--s1); }
 /* 首页查重框里「在 X 名下新建线索」（重复咨询出口 C）：另起一行，键和结果那句可折行 */
@@ -2908,6 +2934,9 @@ button.ais-hd-b { cursor: pointer; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item { max-width: min(300px, 30vw); white-space: nowrap; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-num { font-variant-numeric: tabular-nums; }
+/* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
+.chan-num-lost { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; }
+.chan-num-lost .chan-lost-note { font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 渠道总览看板（11-03，ChannelDash.tsx）：一排 6 个数 / 漏斗·分布·预警 / 三层转化率·TOP5。按看板自己的宽度排（container query），
    字只用正文色、次要色，颜色只给色块。分布那格收起时剩两格撑满 */
 .chan-dash { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s4); min-width: 0; }
@@ -3115,6 +3144,7 @@ button.ais-hd-b { cursor: pointer; }
 .plan-row-m { flex: 1; min-width: 0; }
 .plan-row-t { display: block; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 计划标题一行省略、悬停看全（11-04，推翻 10-30 折行） */
 .plan-row-s { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); }
+.plan-row .plan-row-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 从某某接手带来：一行省略、悬停看全（E-597） */
 .plan-row-d { flex: none; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 改 / 删：悬停或键盘落到这一行时才出现，平时不和截止时间抢眼（2026-10-02 排查 3-4） */
 .plan-row-act { flex: none; display: inline-flex; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
@@ -3766,6 +3796,8 @@ button.ais-hd-b { cursor: pointer; }
 .undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2） */
 .undo-bar[data-state="半"] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+/* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）：钟点在最前，整句折行读完，不上红色 */
+.undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
 .undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-tag);
   background: transparent; font: inherit; font-size: var(--fs-note); font-weight: 600; color: var(--brand); cursor: pointer;
   transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
@@ -4383,8 +4415,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .pool-many > .pool-many-n { margin-inline-end: 0; flex: none; }
 
 
-/* ================= 16a 全站观感（2026-11-11，客户两页样板用户认可后铺开） =================
-   值都在 :root（主色 #0A66D8、文字三档；D-55 11-23 起 --card-line 为 --field-line、--shadow-card 为很淡的一层影、卡片圆角 --r-mod）。
+/* ================= 16a 全站观感（2026-11-11，客户两页样板用户认可后铺开） ==========   值都在 :root（主色 #0A66D8、文字三档；D-55 11-23 起 --card-line 为 --field-line、--shadow-card 为很淡的一层影、卡片圆角 --r-mod）。
    这一块只放「形」：卡片不画框、浮层同一阴影和圆角、标签降色、表格成卡、看板去掉框里套框。
    暗黑时这些规则照样吃，值换成 dark.css 那套，不会坏 */
 
@@ -5866,8 +5897,7 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root .cd-comm .cd-seg > button { height: 36px; }
 }
 
-/* ==========================================================================
-   设计语言 D5（11-21，规范 M10–M12）：项目资料、画像、附件、加载 / 找不到。
+/* ===================================================================   设计语言 D5（11-21，规范 M10–M12）：项目资料、画像、附件、加载 / 找不到。
    ========================================================================== */
 /* M10 项目资料：行距 34（行高 24 + 上下各 5，右栏长约 80px）、悬停整行浅底 + 行尾铅笔、改的时候标签和控件顶对齐。
    只管资料行 .proj-info-row（行内样式不再带 marginBottom / alignItems，不用 !important） */
@@ -6064,8 +6094,7 @@ button.proj-miss-chip { cursor: pointer; }
      项目页同（K3，设计语言 E2：带「离职交接」的角色 375 宽标题原来挤成一字一行） */
   :root:root :is(.cust-market, .proj-page) > .page-head > :first-child { flex-basis: 100% !important; }
 }
-/* =====================================================================
-   设计语言 H-A（11-21，首页骨架、顶部提示、输入框、指标卡；依据 现在-首页-20261121.md H0 / H4 / H6 / H7）。
+/* ==============================================================   设计语言 H-A（11-21，首页骨架、顶部提示、输入框、指标卡；依据 现在-首页-20261121.md H0 / H4 / H6 / H7）。
    ===================================================================== */
 /* H-新4：还没问时问答卡 + 指标卡这一组上下居中照留（11-11 用户定）；问答卡变高（多行、命令表、展开指标卡）时
    HomeChat usePinCenter 把多出来的那半往下挪（--ck-nudge），顶边不动、整块不往上跳 */
@@ -6282,8 +6311,7 @@ button.proj-miss-chip { cursor: pointer; }
 }
 /* 「我已完成」框：每格有标签，格间 12 */
 :root:root .bk-done-form { display: flex; flex-direction: column; gap: var(--s3); }
-/* =====================================================================
-   设计语言 H-B（11-22，全站外壳：左栏 / 顶栏、⌘K、铃铛；依据 现在-首页-20261121.md H1 / H2 / H3）。
+/* ==============================================================   设计语言 H-B（11-22，全站外壳：左栏 / 顶栏、⌘K、铃铛；依据 现在-首页-20261121.md H1 / H2 / H3）。
    ===================================================================== */
 /* H-新11：铃铛的红数收进钮的右上角（NoticeBell 不给 offset）：不压出 32 的钮、不压到左栏边，99+ 也一样；
    窄栏（rail-mini）同一条 */
@@ -6420,6 +6448,8 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .pool-cut { font-size: var(--fs-note); }
 /* G3 公海属性：中性灰标签（D10：绿只给完成）；项目名 = 客户名写灰字「同客户名」；日期 13 号、等宽、右对齐（列上 align），并成两行的 12 号 */
 :root:root .ant-tag.ant-tag.ant-tag.pool-attr { margin: 0; background: var(--tag-bg); color: var(--tag-fg); border-color: transparent; }
+/* E-604 三：导入后未沟通即放回小标（入池原因格里，和「无效」红标同位；一行放不下由外层 .clamp 省略） */
+:root:root .ant-tag.ant-tag.ant-tag.pool-imp-tag { margin-inline-end: 4px; }
 :root:root .ant-table-cell .pool-same, :root:root .ant-table-cell a.pool-same { color: var(--text-muted); }
 :root:root .ant-table-cell.pool-tcol { font-size: var(--fs-note); }
 :root:root .pool-t { font-variant-numeric: tabular-nums; }
@@ -6484,8 +6514,7 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root .pool-sub-row > .pool-sub-act { flex: 1 0 auto; flex-wrap: wrap; }
 }
 
-/* =====================================================================
-   设计语言 HC-1（11-22，首页对话：骨架、头部、列宽、待办、滚动、390 对话栏；
+/* ==============================================================   设计语言 HC-1（11-22，首页对话：骨架、头部、列宽、待办、滚动、390 对话栏；
    依据 现在-首页对话-20261122.md HC-01/02/03/04/07/21/22/24/25，用户 11-22 选 C0-A / C1-A / C2-A / C3-A / C5-A / C12-A / C13-A）。
    只首页驾驶舱问过之后（HomeChat 给 .cli 加 .cli-paper）；右侧 AI 面板（窄）照旧
    ===================================================================== */
@@ -6754,8 +6783,7 @@ button.proj-miss-chip { cursor: pointer; }
 /* D19 卡片标题一个号：设置里卡片内的小节标题（Typography.Title level 5，antd 16）和卡头（15，--fs-section）同号 */
 :root:root .set-body h5.ant-typography { font-size: var(--fs-section); }
 
-/* ================= 卡片改进 · 第一阶段：客户详情三栏（11-23，原型-卡片改进-20261123「改后」；用户 11-23 定最终外观：现状主题、白页面底 + 白卡） =================
-   外观只剩一套（11-23 删了换皮主题和底色开关），这段就是默认样子。前缀 :root:root:root（权重 0,3,0）：原来挂的是
+/* ================= 卡片改进 · 第一阶段：客户详情三栏（11-23，原型-卡片改进-20261123「改后」；用户 11-23 定最终外观：现状主题、白页面底 + 白卡） ==========   外观只剩一套（11-23 删了换皮主题和底色开关），这段就是默认样子。前缀 :root:root:root（权重 0,3,0）：原来挂的是
    「现状主题 + 不是白底一张纸」（:root:is(:not([data-skin]), [data-skin="now"]):not([data-paper="white"])，0,3,0），
    条件删了、权重不降（同外观那段 :root:root 的做法），少一档就会和别的规则先后颠倒。
    客户详情（.rec-page，含嵌着的项目区）和项目详情页（.proj-wrap）共用 ProjectFold / ProjectDetail 的卡，一起改；进程卡卡头、沟通范围钮只有客户详情有。
@@ -6865,8 +6893,7 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root:root .rec-zone .cd-comm-bar > .cd-seg > button { height: 28px; }
 }
 
-/* ================= 卡片改进 · 第三阶段：复盘任务页、首页指标卡、客户详情右栏其余卡（11-23，原型-卡片改进-20261123「改后」） =================
-   前缀和第一阶段一样（:root:root:root）。
+/* ================= 卡片改进 · 第三阶段：复盘任务页、首页指标卡、客户详情右栏其余卡（11-23，原型-卡片改进-20261123「改后」） ==========   前缀和第一阶段一样（:root:root:root）。
      9. 复盘 · 任务：统计条（逾期 / 今天到期 / 本周到期 / 全部待办）是一整张卡，格与格之间 1px --field-line 从卡顶贯通到卡底；
         选中 = --brand-bg 底 + 底边 2px 品牌色条（左右各缩 16、不碰圆角）+ 标签品牌深色 600；悬停只给浅底、不给色条；2×2 下条落在所选那一格底边
     10. 复盘页签底线（antd Tabs 的 nav::before）--line → --field-line；选中页签的 2px 下划线压在它上面

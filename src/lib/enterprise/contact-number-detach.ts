@@ -14,6 +14,14 @@ import { 验号码 } from "./contact-format";
 
 type Tx = Prisma.TransactionClient;
 
+/** SQLite 一句最多 999 个变量：in 数组分段，每段 400（同 tri-state-db 分段上限；这里不 import 它，免得循环依赖） */
+const 段长 = 400;
+function 切<T>(xs: readonly T[]): T[][] {
+  const 出: T[][] = [];
+  for (let i = 0; i < xs.length; i += 段长) 出.push(xs.slice(i, i + 段长));
+  return 出;
+}
+
 /** 客户主表电话规整成子表的查重键（手机号；验不过 = 空） */
 function 主表电话键(phone: string | null | undefined): string {
   if (!phone) return "";
@@ -25,17 +33,17 @@ function 主表电话键(phone: string | null | undefined): string {
 export async function 摘联系人号(tx: Tx, contactIds: string | readonly string[]): Promise<{ 删: number; 留给客户: number }> {
   const ids = [...new Set(typeof contactIds === "string" ? [contactIds] : contactIds)];
   if (!ids.length) return { 删: 0, 留给客户: 0 };
-  const 行们 = await tx.contactMethod.findMany({ where: { contactId: { in: ids } }, select: { id: true, customerId: true, kind: true, numberKey: true } });
+  const 行们: { id: string; customerId: string; kind: string; numberKey: string | null }[] = [];
+  for (const 段 of 切(ids)) 行们.push(...(await tx.contactMethod.findMany({ where: { contactId: { in: 段 } }, select: { id: true, customerId: true, kind: true, numberKey: true } })));
   if (!行们.length) return { 删: 0, 留给客户: 0 };
   const 客户ids = [...new Set(行们.filter((m) => m.kind === "phone").map((m) => m.customerId))];
-  const 主表键 = new Map(
-    (客户ids.length ? await tx.customer.findMany({ where: { id: { in: 客户ids } }, select: { id: true, phone: true } }) : [])
-      .map((c) => [c.id, 主表电话键(c.phone)] as const),
-  );
+  const 主表行: { id: string; phone: string | null }[] = [];
+  for (const 段 of 切(客户ids)) 主表行.push(...(await tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, phone: true } })));
+  const 主表键 = new Map(主表行.map((c) => [c.id, 主表电话键(c.phone)] as const));
   const 留 = 行们.filter((m) => m.kind === "phone" && !!m.numberKey && 主表键.get(m.customerId) === m.numberKey).map((m) => m.id);
   const 留集 = new Set(留);
   const 删 = 行们.filter((m) => !留集.has(m.id)).map((m) => m.id);
-  if (留.length) await tx.contactMethod.updateMany({ where: { id: { in: 留 } }, data: { contactId: null } });
-  if (删.length) await tx.contactMethod.deleteMany({ where: { id: { in: 删 } } });
+  for (const 段 of 切(留)) await tx.contactMethod.updateMany({ where: { id: { in: 段 } }, data: { contactId: null } });
+  for (const 段 of 切(删)) await tx.contactMethod.deleteMany({ where: { id: { in: 段 } } });
   return { 删: 删.length, 留给客户: 留.length };
 }

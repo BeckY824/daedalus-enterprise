@@ -139,6 +139,14 @@ export const 分批 = <T,>(xs: readonly T[], n = 500): T[][] => {
   for (let i = 0; i < xs.length; i += n) 出.push(xs.slice(i, i + n));
   return 出;
 };
+/** SQLite 一句最多 999 个变量（Prisma 超了抛 P2029）：`in: <随条数增长的数组>` 一律分段查，每段不超过这个数，留余量给同句里别的条件 */
+export const 分段上限 = 400;
+/** 分段查：按 分段上限（默认）切开逐段查、结果拼起来；空数组不查库。顺序执行，不一下占满连接 */
+export async function 分段查<T, R>(xs: readonly T[], 查: (段: T[]) => Promise<R[]>, n = 分段上限): Promise<R[]> {
+  const 出: R[] = [];
+  for (const 段 of 分批(xs, n)) 出.push(...(await 查(段)));
+  return 出;
+}
 const 较晚日 = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a > b ? a : b);
 
 /**
@@ -514,8 +522,8 @@ export async function 离职交接中的(db: 库, ids: readonly string[]): Promi
     if (盖) for (const id of 盖) { if (要.has(id)) 中.add(id); }
     else 走的人.add(h.fromUserId);
   }
-  // ids 可能上千（交接挂起兜底按人合并的客户）：SQLite 变量上限，按 500 一段查（P2029）
-  if (走的人.size) for (const 批 of 分批([...ids])) for (const c of await db.customer.findMany({ where: { id: { in: 批 }, salesOwnerId: { in: [...走的人] } }, select: { id: true } })) 中.add(c.id);
+  // ids 随客户数增长：分段查（调用方多，在函数内部分段才全覆盖）；走的人是离职交接的人数，量级很小
+  if (走的人.size) for (const c of await 分段查([...ids], (段) => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { in: [...走的人] } }, select: { id: true } }))) 中.add(c.id);
   return 中;
 }
 

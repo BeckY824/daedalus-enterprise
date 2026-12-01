@@ -287,9 +287,10 @@ const 派生: Record<string, Record<string, string>> = {
     fromCustomerName: "同上，给人看（那位之后可能被删）",
     followUpIds: "detachContact 移出时记下原来指着他的跟进记录",
     detachedAt: "移出的时刻，系统打上",
+    createdById: "移出时从 Contact.createdById 带进来（迁移 182，P-挂靠-03 贡献人），挂回时带回去；不给改",
   },
   FollowPlan: { plannedOn: "仅日期的原日历日，保存时派生并随同步保留", plannedHasTime: "明确钟点选择；旧数据未知为空", ownerId: "创建者，不做转派", doneAt: "实际完成时系统记录；撤销完成清空，旧记录未知则为空，不允许手工伪造" },
-  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）", createdById: "只在受限客户详情新增时打上建的人（迁移 135，project-only-contact-actions.ts）；客户详情 saveContact 建的留空 = 不是从受限详情建的。受限详情认「自己建的才能改」，不给改" },
+  Contact: { deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）", createdById: "首次录入的账号（贡献人，P-挂靠-03，迁移 135）：交互新建、导入（原表创建人对上在职账号，否则导入账号）都打上，永久保留，不给改。受限详情认「自己建的、且不是主联系人」才能改" },
   FollowUp: { dueOn: "仅日期原日历日，随派生待办/撤销保存", dueHasTime: "明确钟点选择；旧数据未知为空", ownerId: "记录人，不做转派", deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）" },
   AiConversation: {
     ownerId: "问的人，落库时打上。对话只有自己看得见，转派没有意义",
@@ -486,6 +487,9 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
+    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    invoicedById: "勾已开票的那个人，系统打上；取消时清空",
+    invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
@@ -702,6 +706,19 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
         "线索转化（project/from-lead.ts 按建给谁）、导入建项目（enterprise-import/apply.ts 导入分配方式，按原表那一行）也经 proj-fields.ts 新项目默认值 写（11-17 复盘第 5 类补上）",
       漏写: "仓库里的建项目路径都写了；仓库外的潜客培育补数脚本（fill-nurture.mjs，按 nurture.ts 约定）建的项目不写，补写之前的存量也没回填：11-17 补数前正式库 6,799 个项目里只有 124 个有值",
     },
+    importedAt: {
+      写入方: ["src/lib/enterprise-import/project-target.ts", "src/lib/enterprise-import/apply.ts", "src/lib/project/import-history-db.ts"],
+      说明: "导入标记（迁移 193，客户 E-577）：导入写进来的项目落库时刻，导入建项目时系统写（建项目 / 线索落项目），老数据由启动回填（导入标记回填一次）补；只读、没有编辑入口",
+    },
+    importTodo: {
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
+    },
+    poolTagAt: {
+      写入方: ["src/lib/project/import-history-db.ts"],
+      说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
+      仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
+    },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],
       说明: "线索转项目时系统记下是哪条线索来的，之后不改",
@@ -725,6 +742,12 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       仓库外: "同 source：只有一次性回填脚本写，仓库里没有写入方",
     },
   },
+  Task: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
+  },
   FollowUp: {
     afterSale: {
       写入方: ["src/lib/project/db.ts", "src/app/(app)/customers/[id]/actions.ts"],
@@ -732,6 +755,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   FollowPlan: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
     afterSaleProjectId: {
       写入方: ["src/app/(app)/customers/[id]/actions.ts"],
       说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",
