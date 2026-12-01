@@ -40,7 +40,7 @@ async function 项目(ownerId: string, customerId: string) {
 /** 已挂上的凭证（上传人 = 丙） */
 async function 凭证(customerId: string, projectId: string | null) {
   const a = await raw.attachment.create({ data: { name: "终止.jpg", mime: "image/jpeg", size: 1, sha256: "c".repeat(64), tag: "终止凭证", userId: 丙.id } });
-  const p = await raw.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdBy: 丙.id, usedAt: new Date(), reason: "x" } });
+  const p = await raw.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdById: 丙.id, usedAt: new Date(), reason: "x" } });
   return { id: p.id, attachmentId: a.id };
 }
 

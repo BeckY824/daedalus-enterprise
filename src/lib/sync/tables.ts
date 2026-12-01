@@ -198,7 +198,7 @@ export const 指向人的列: [string, string][] = [
   ["EntScanTrigger", "userId"],
   ["EntScanTrigger", "notifiedTo"],
   // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
-  ["EntInvalidProof", "createdBy"],
+  ["EntInvalidProof", "createdById"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],

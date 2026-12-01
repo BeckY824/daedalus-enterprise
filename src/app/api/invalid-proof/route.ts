@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     customerId = p.customerId;
     projectId = p.id;
   }
-  if (await defaultClient.entInvalidProof.count({ where: { customerId, createdBy: 我.id, usedAt: null } }) >= 每人每客户最多待用) {
+  if (await defaultClient.entInvalidProof.count({ where: { customerId, createdById: 我.id, usedAt: null } }) >= 每人每客户最多待用) {
     return NextResponse.json({ error: "还有几份没用上的凭证，先删掉不要的再传" }, { status: 400 });
   }
 
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
   const a = await 存附件(prisma, { 挂在: {} as never, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: "终止凭证" });
   let 凭证;
   try {
-    凭证 = await defaultClient.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdBy: 我.id } });
+    凭证 = await defaultClient.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdById: 我.id } });
   } catch (e) {
     await 删附件(prisma, a.id);
     throw e;

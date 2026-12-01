@@ -79,7 +79,7 @@ afterEach(() => {
 /** 直接造一份凭证（等于上传接口的结果）；本人 = 乙 */
 async function 造凭证(customerId: string, by: string, projectId: string | null = null) {
   const a = await prisma.attachment.create({ data: { name: "聊天截图.jpg", mime: "image/jpeg", size: 10, sha256: "b".repeat(64), tag: "终止凭证", userId: by } });
-  return (await prisma.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdBy: by } })).id;
+  return (await prisma.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdById: by } })).id;
 }
 const 项目 = async (c: string) =>
   (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 老板.id, node: "线索验证" } })).id;
@@ -262,7 +262,7 @@ describe("上传接口 /api/invalid-proof 与读取", () => {
     expect(res.status).toBe(200);
     const { 凭证 } = await res.json();
     const 行 = await prisma.entInvalidProof.findUniqueOrThrow({ where: { id: 凭证.id } });
-    expect(行).toMatchObject({ customerId: c, projectId: null, createdBy: 老板.id, usedAt: null });
+    expect(行).toMatchObject({ customerId: c, projectId: null, createdById: 老板.id, usedAt: null });
     expect(await prisma.followUp.count({ where: { customerId: c, title: { contains: "凭证" } } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { summary: { startsWith: "上传客户终止凭证" } } })).toBe(1);
     // 传完直接标无效

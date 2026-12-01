@@ -51,7 +51,7 @@ async function 备好() {
   const c = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙.id } })).id;
   const id = (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 老板.id, node: "线索验证" } })).id;
   const a = await prisma.attachment.create({ data: { name: "x.jpg", mime: "image/jpeg", size: 10, sha256: "b".repeat(64), tag: "终止凭证", userId: 乙.id } });
-  const p = (await prisma.entInvalidProof.create({ data: { customerId: c, projectId: id, attachmentId: a.id, createdBy: 乙.id } })).id;
+  const p = (await prisma.entInvalidProof.create({ data: { customerId: c, projectId: id, attachmentId: a.id, createdById: 乙.id } })).id;
   return { c, id, p };
 }
 const 判 = (id: string, p: string) => 销售初判(乙, id, "无效", { invalidReason: 需附件的无效原因, 凭证: p });

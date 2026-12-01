@@ -53,7 +53,7 @@ export async function 核无效原因附件(原因值: string | null | undefined
 /** 只读核对凭证：是这位客户的、本人上传的、没用过的、文件行还在（不占用） */
 async function 核凭证(库: Prisma.TransactionClient, 凭证id: string, 客户: string, 用户: string, 项目: string | null): Promise<boolean> {
   const c = await 库.entInvalidProof.findUnique({ where: { id: 凭证id } });
-  if (!c || c.customerId !== 客户 || c.createdBy !== 用户 || c.usedAt) return false;
+  if (!c || c.customerId !== 客户 || c.createdById !== 用户 || c.usedAt) return false;
   if (项目 && c.projectId && c.projectId !== 项目) return false;
   return (await 库.attachment.count({ where: { id: c.attachmentId } })) > 0;
 }
@@ -65,7 +65,7 @@ export async function 挂无效凭证(库: Prisma.TransactionClient, 凭证id: s
   return r.count === 1;
 }
 
-export type 无效凭证 = { id: string; attachmentId: string; name: string; mime: string; reason: string | null; createdAt: Date; createdBy: string; projectId: string | null };
+export type 无效凭证 = { id: string; attachmentId: string; name: string; mime: string; reason: string | null; createdAt: Date; createdById: string; projectId: string | null };
 
 /** 这位客户（或这个项目）上已经挂上无效记录的凭证，新的在前。客户详情、项目详情显示无效原因处用（调用方先核过能看这位客户） */
 export async function 列无效凭证(where: { customerId?: string; projectId?: string }, 库: Prisma.TransactionClient = prisma): Promise<无效凭证[]> {
@@ -75,7 +75,7 @@ export async function 列无效凭证(where: { customerId?: string; projectId?: 
   const 件 = new Map(件们.map((a) => [a.id, a]));
   return 行们.flatMap((r) => {
     const a = 件.get(r.attachmentId);
-    return a ? [{ id: r.id, attachmentId: r.attachmentId, name: a.name, mime: a.mime, reason: r.reason, createdAt: r.createdAt, createdBy: r.createdBy, projectId: r.projectId }] : [];
+    return a ? [{ id: r.id, attachmentId: r.attachmentId, name: a.name, mime: a.mime, reason: r.reason, createdAt: r.createdAt, createdById: r.createdById, projectId: r.projectId }] : [];
   });
 }
 
@@ -88,5 +88,5 @@ export async function 凭证附件编号(凭证ids: readonly unknown[], 范围: 
   if (!ids.length) return [];
   const 属于 = [...(范围.项目 ? [{ projectId: 范围.项目 }] : []), ...(范围.客户们?.length ? [{ customerId: { in: [...范围.客户们] } }] : [])];
   if (!属于.length) return [];
-  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null }, createdBy: 范围.用户, OR: 属于 }, select: { attachmentId: true } })).map((x) => x.attachmentId);
+  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null }, createdById: 范围.用户, OR: 属于 }, select: { attachmentId: true } })).map((x) => x.attachmentId);
 }

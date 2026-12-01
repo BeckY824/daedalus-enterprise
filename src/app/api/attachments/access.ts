@@ -233,11 +233,11 @@ export async function 认凭证附件(attachmentId: string, 要改: boolean | "�
   if (!我) return { 错: "请先登录", 状态: 401 };
   const 叫法 = "客户终止凭证";
   if (要改) {
-    if (c.createdBy !== 我.id) return { 错: "只有上传的人能删凭证", 状态: 403 };
+    if (c.createdById !== 我.id) return { 错: "只有上传的人能删凭证", 状态: 403 };
     if (c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };
     return { 叫法 };
   }
-  if (c.createdBy === 我.id) return { 叫法 };
+  if (c.createdById === 我.id) return { 叫法 };
   if ((await 看得到的客户([c.customerId])).has(c.customerId)) return { 叫法 };
   if (能管公海(我, await 权限组织())) return { 叫法 };
   return { 错: "找不到这个附件", 状态: 404 };

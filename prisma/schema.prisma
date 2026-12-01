@@ -2425,7 +2425,7 @@ model EntInvalidProof {
   /// 挂上时的无效原因
   reason       String?
   /// 上传人
-  createdBy    String
+  createdById  String
   createdAt    DateTime  @default(now())
   /// 挂到无效记录的时刻；空 = 还没用
   usedAt       DateTime?
