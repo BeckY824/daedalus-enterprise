@@ -126,7 +126,7 @@ const 可写: Record<string, string[]> = {
     "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
-    // 企业版居间费、其他费用（迁移 20261201100000，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
+    // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
     "brokerFee", "otherFee",
     // 企业版痛点标注、合同状态（迁移 101）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）；合同状态新建项目时写「起草中」
     "painPoints", "contractStatus",
@@ -492,7 +492,7 @@ const 派生: Record<string, Record<string, string>> = {
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
     invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
-    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 20261201100000）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
+    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",

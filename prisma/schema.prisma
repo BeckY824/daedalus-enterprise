@@ -1021,7 +1021,7 @@ model Project {
   contractCurrency     String?
   depositAmount        Float?
   depositCurrency      String?
-  /// 居间费、其他费用（E-628，迁移 20261201100000）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
+  /// 居间费、其他费用（E-628，迁移 203）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
   /// 历史不补录。可开票金额 = 合同金额 − 居间费 − 其他费用（lib/project/invoice-amount.ts），不存库
   brokerFee            Float?
   otherFee             Float?
