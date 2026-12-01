@@ -216,7 +216,7 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   // 售后去处补进来的那批（客户负责人看不到的交付结清项目）顺带给汇总收「本人售后」那一段：不另查
   const 售后 = await 售后去处(me, customerId, 菜单, org, 客);
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me), 排去处(me, 菜单, org, 售后)];
+  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后)];
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
@@ -351,7 +351,7 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
  * 本人售后：本人记的售后回访那一段（本人售后项目）——收进这位客户那一句；这几条标 本人售后（客户页这条能传截图 / 录音、项目名不做链接，项目页我进不去），
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
-async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }): Promise<汇总页> {
+async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
   const ids = [...项目们.keys()];
   /*
     这位客户名下进了回收站的项目：挂在上面、记在这位客户名下的沟通照旧留在客户下（删项目时就是这么说的），
@@ -388,7 +388,10 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   const rows = 各句.length === 1 ? 各句[0] : 各句.flat().sort(按时间线顺序).slice(0, 汇总每页 + 1);
   const 页 = rows.slice(0, 汇总每页);
   // 公海里的客户名下的记录：内容里写的号码打公海码（E-628 三 审查必改 1）；按记在哪位客户名下认，关联项目带进来的别家记录也按它自己的
-  const 公海们 = 页.length ? await 在公海的客户们([...new Set(页.map((f) => f.customerId))]) : new Set<string>();
+  // 调用方（客户页）已经读过这位客户在不在公海就不再查她那一份，只点名别家的（少一句 SQL）
+  const 要问的 = [...new Set(页.map((f) => f.customerId))].filter((x) => 本客户在公海 === undefined || x !== customerId);
+  const 公海们 = 要问的.length ? await 在公海的客户们(要问的) : new Set<string>();
+  if (本客户在公海) 公海们.add(customerId);
   // 被遮的那几条（P-看-20）只数个数和最近一次时间：整位客户一份，第一页给（翻页、重读一条不带）；查询条件里已经把它们挡在 rows 外
   const 摘要 = 被遮 && !before && !只这条
     ? await 看全部(() => prisma.followUp.aggregate({
