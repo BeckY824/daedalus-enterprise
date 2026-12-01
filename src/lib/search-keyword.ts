@@ -196,6 +196,12 @@ export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;
 
 /**
+ * 联系人号码子表里的微信号（12-02）：老 Contact.wechat 只存一个，子表里多出来的微信号搜索框原来比不到。按文字比 value（不是号码，不过号键），
+ * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用，微信不是电话，电话「藏」着也照搜
+ */
+const 联系人子表微信SQL = () => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?)`;
+
+/**
  * 「手机号」筛选（11-11 客户列表、项目列表的更多筛选）：只比号码，和搜索框里像号码的那一半同一套——
  * 输入先去空格、横杠、括号、明写的 +86 / 0086（号码片段），库里那一侧按号键比；包含就算（输后几位、中间一段都行），至少 3 位数字。
  * 比哪些：客户电话、外贸档案 WhatsApp、没删的联系人的电话、联系人号码子表里的手机号 / WhatsApp（联系人没删的）。
@@ -308,6 +314,7 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
       parts.push(`c.id IN (SELECT t."customerId" FROM "Contact" t WHERE t."deletedAt" IS NULL AND (t.name GLOB ? OR ${藏号 ? "" : "t.phone GLOB ? OR t.phone GLOB ? OR "}${号键比 ? `${联系人号键SQL()} OR ` : ""}t.email GLOB ? OR t.wechat GLOB ?))`);
       values.push(pattern, ...号值, ...(号键比 ? [phonePattern] : []), pattern, pattern);
       if (号键比) { parts.push(联系人子表号SQL(true)); values.push(phonePattern); }
+      parts.push(联系人子表微信SQL()); values.push(pattern);
     }
     return { sql: `(${parts.join(" OR ")})`, values, 走索引: true };
   }
@@ -335,6 +342,7 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
     values.push(pattern,...号值,...(号键比 ? [phonePattern] : []),pattern,pattern);
     // 联系人号码子表（企业版，ContactMethod）里的手机号、WhatsApp（11-11）：老 Contact.phone 只存了一个号，多出来的号只在子表里
     if (号键比) { parts.push(联系人子表号SQL(true)); values.push(phonePattern); }
+    parts.push(联系人子表微信SQL()); values.push(pattern);
   }
   return { sql: `(${parts.join(" OR ")})`, values };
 }

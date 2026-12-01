@@ -61,9 +61,12 @@ beforeEach(async () => {
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "whatsapp", value: "+86 135 6666 7777", numberKey: "8613566667777" } });
   // 座机不算手机号
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "landline", value: "02188889999", numberKey: "02188889999" } });
+  // 微信号只在子表（12-01 F-058 顺带发现）：联系人 wechat 列空
+  await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "wechat", value: "WxSub_Cai9", numberKey: "wxsub_cai9" } });
   const d = await 客("D删了的联系人", "15000000103", 销售, "2026-06-30T16:00:00.000Z");
   const 删 = await prisma.contact.create({ data: { name: "离职的", phone: "13377778888", customerId: d.id, deletedAt: new Date() } });
   await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "phone", value: "13377778888", numberKey: "13377778888" } });
+  await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "wechat", value: "wx_gone_d", numberKey: "wx_gone_d" } });
   await prisma.customer.create({ data: { name: "E外贸", phone: "", salesOwnerId: 销售, extra: { create: { whatsapp: "+86 131-1111-2222" } }, createdAt: new Date("2026-04-01T00:00:00Z") } });
   // 别人的客户：同一个号段，销售甲按号码筛不出来
   await 客("F同事的", "13912349999", 销售乙, "2026-04-01T00:00:00Z");
@@ -138,6 +141,12 @@ describe("搜索框按号码", () => {
     // 联系人删进回收站的座机不算
     await prisma.contact.updateMany({ where: { customerId: (await prisma.customer.findFirstOrThrow({ where: { name: "C子表" } })).id, name: "采购" }, data: { deletedAt: new Date() } });
     expect(await 名们(老板, { keyword: "88889999" })).toEqual([]);
+  });
+
+  it("微信号只在联系人号码子表里的客户，搜索框按微信号搜得到（整串、片段、大小写不拘）；删进回收站的联系人的不算；「手机号」筛选不认微信", async () => {
+    for (const k of ["WxSub_Cai9", "wxsub_cai9", "Sub_Cai"]) expect(await 名们(老板, { keyword: k }), k).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "wx_gone_d" })).toEqual([]);
+    expect(await 名们(老板, { phone: "Cai9" })).toEqual([]);
   });
 
   it("座机：电话「藏」着的人（销售教练）搜座机号也搜不到（关键词列表、弹窗两条路）", async () => {
