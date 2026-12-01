@@ -444,6 +444,7 @@ export default async function CustomerDetailPage({
         dueAt: scheduleValue(t.dueAt, t.dueOn),
         dueHasTime: t.dueHasTime,
         done: t.done,
+        ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
       }))}
       plan={
         customer.plans[0]
@@ -466,7 +467,7 @@ export default async function CustomerDetailPage({
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
       待办计划={待办计划
         ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime }))
+            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

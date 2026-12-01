@@ -233,6 +233,8 @@ export type 带走的 = {
   补分配?: string[];
   /** 市场转给销售时从潜客培育推进线索验证的项目（market-assign-node.ts）：撤销推回潜客培育 */
   推节点?: string[];
+  /** 计划 / 待办搬之前各自的 carriedFrom（id → 原标，没有 = null）：撤销按它还回去，不是清成空（E-597 四.3）；老记录没有 = 当空 */
+  原标?: Record<string, string | null>;
 };
 
 /**
@@ -321,6 +323,7 @@ function 攒进(攒: 攒着, customerId: string, 旧: string, 这位: 这位带�
   if (这位.转方式?.length) (记下.转方式 ??= []).push(...这位.转方式);
   if (这位.补分配?.length) (记下.补分配 ??= []).push(...这位.补分配);
   if (这位.推节点?.length) (记下.推节点 ??= []).push(...这位.推节点);
+  if (这位.原标) 记下.原标 = { ...记下.原标, ...这位.原标 };
   数.计划和待办 += 这位.计划.length + 这位.待办.length;
   数.商机 += 这位.商机.length;
   数.项目 = (数.项目 ?? 0) + 这位.项目.length + 这位.公海项目.length;
@@ -337,6 +340,20 @@ function 攒进(攒: 攒着, customerId: string, 旧: string, 这位: 这位带�
  * AI 建档撞号的提醒同理：是告诉原负责人「某某撞了你的客户」，客户转给触发人后跟过去就成了「你撞了你自己」（11-04 线上）；
  * 离职交接例外：接手人接的是原负责人的位置，撞号还得有人核对，跟着交过去
  */
+/**
+ * 撤销转让 / 分配时把带过来的计划、待办还给原负责人，标还成搬之前的（带过来.原标，没有 = 空）。
+ * 客户限定 customerId（单个或 in）；现 = 现在挂着的人，还在他名下、没做完的才还
+ */
+export async function 还带过来的活(tx: Prisma.TransactionClient, 带: 带走的, customerId: string | { in: string[] }, 现: string, 还给: string): Promise<void> {
+  const 分 = (idList: string[]) => {
+    const m = new Map<string | null, string[]>();
+    for (const id of idList) { const v: unknown = 带.原标?.[id]; const k = typeof v === "string" && v ? v.slice(0, 100) : null; m.set(k, [...(m.get(k) ?? []), id]); }
+    return m;
+  };
+  for (const [标, ids] of 分(带.计划)) await tx.followPlan.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
+  for (const [标, ids] of 分(带.待办)) await tx.task.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
+}
+
 export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWhereInput[] {
   return [收回提醒尾, 旧收回提醒尾, ...(kind === "deactivate" ? [] : [撞号提醒尾])].map((尾) => ({ NOT: { title: { endsWith: 尾 } } }));
 }
@@ -362,13 +379,19 @@ export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWher
 export async function 带走一位(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, 带项目 = true, 选项: { 留下待办计划?: boolean; 项目痕?: string; 记录种类?: 换负责人种类; 同事在推?: "全带" | readonly string[]; 留痕?: ReadonlyMap<string, 转让留痕> } = {}) {
   const 实际旧 = 企业版() ? await 公海前负责人(tx, customerId, 旧) : 旧;
   const 留下 = 选项.留下待办计划 === true;
-  const 计划 = 留下 ? [] : (await tx.followPlan.findMany({ where: { customerId, ownerId: 实际旧, done: false }, select: { id: true } })).map((x) => x.id);
-  const 待办 = 留下 ? [] : (await tx.task.findMany({ where: { customerId, ownerId: 实际旧, done: false, AND: 不跟着转的提醒(kind) }, select: { id: true } })).map((x) => x.id);
+  const 计划们 = 留下 ? [] : await tx.followPlan.findMany({ where: { customerId, ownerId: 实际旧, done: false }, select: { id: true, carriedFrom: true } });
+  const 待办们 = 留下 ? [] : await tx.task.findMany({ where: { customerId, ownerId: 实际旧, done: false, AND: 不跟着转的提醒(kind) }, select: { id: true, title: true, carriedFrom: true } });
+  const 计划 = 计划们.map((x) => x.id);
+  const 待办 = 待办们.map((x) => x.id);
+  // 搬之前各自的标：撤销按它还（不是清成空）
+  const 原标: Record<string, string | null> = {};
+  for (const x of [...计划们, ...待办们]) 原标[x.id] = x.carriedFrom ?? null;
   // 商机不再跟着转（11-11）：企业版只用项目，商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空；撤销数据里这一格留着空数组，老撤销条照样认
   const 商机: string[] = [];
   if (计划.length) await tx.followPlan.updateMany({ where: { id: { in: 计划 } }, data: { ownerId: 新 } });
   if (待办.length) await tx.task.updateMany({ where: { id: { in: 待办 } }, data: { ownerId: 新 } });
-  if (实际旧 !== 新) await 标接手带来(tx, { 待办, 计划 }, 实际旧);
+  // 系统提醒（将回收提醒）不标「接手带来」：不是原负责人答应的活
+  if (实际旧 !== 新) await 标接手带来(tx, { 待办: 待办们.filter((t) => !/^项目「.*」在「.*」再不跟进，/.test(t.title)).map((t) => t.id), 计划 }, 实际旧);
   const 转客户 = 企业版() && kind === "assign";
   // 跟着客户转过去的项目，留痕原因都带个开头（超时未跟进自动转靠它认「跟着带过去的」，不起算）：离职交接 / 跟着客户；市场转给销售传 随客户痕
   const 项目痕 = 选项.项目痕 ?? (kind === "deactivate" ? 离职交接痕 : 跟着客户痕);
@@ -399,7 +422,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
     : [];
   await 记换负责人(tx, [{ customerId, from: 旧, to: 新 }], 操作人, 选项.记录种类 ?? kind, 选项.留痕);
   return {
-    计划, 待办, 商机, 项目: [...项目, ...同事待分配, ...同事在推, ...停用同事], 公海项目, 清待分配: [...待分配, ...清自己的].map((p) => ({ id: p.id, at: p.awaitAssignAt!.toISOString() })),
+    计划, 待办, 原标, 商机, 项目: [...项目, ...同事待分配, ...同事在推, ...停用同事], 公海项目, 清待分配: [...待分配, ...清自己的].map((p) => ({ id: p.id, at: p.awaitAssignAt!.toISOString() })),
     // 随客户换了负责人的同事项目（待分配的 + 在推的）：事务提交后通知各自的同事（P-转-19）；接手人自己占着的只清了状态，不算
     同事待分配: [
       ...待分配.filter((p) => p.ownerId !== 新).map((p): 同事待分配条 => ({ id: p.id, 原: p.ownerId, customerId })),

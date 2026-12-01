@@ -29,7 +29,8 @@ import { 领客户带走公海项目, 客户名下在推项目进公海 } from "
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
-import { 带走一位 } from "@/lib/carry-over-db";
+import { 带走一位, 还带过来的活 } from "@/lib/carry-over-db";
+import { 将回收提醒头 } from "@/lib/project/timeout";
 import { 离职转给接手人 } from "@/lib/offboard-move";
 import { 停用分拣 } from "@/lib/offboard-db";
 
@@ -498,6 +499,20 @@ describe("搬过去的标「从谁接手带来」（11-30 客户 E-597 四.3：�
     });
     expect(await 看(t.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
     expect(await 计划看(x.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+  });
+
+  it("客户转让（带走一位）：系统提醒（将回收提醒）照搬但不标；撤销按搬之前的标还（本来带着前一位的标还前一位）", async () => {
+    const c = await 客户(乙.id);
+    const 提醒 = await 待办(c, 乙.id, `${将回收提醒头("一号项目", "初次接触")}2026-12-20 会自动回到线索公海`);
+    const 老标 = await prisma.task.create({ data: { title: "发资料", customerId: c, ownerId: 乙.id, dueOn: "2026-11-21", carriedFrom: "前一位老张" } });
+    const 新活 = await 待办(c, 乙.id, "回个电话");
+    const 带 = await prisma.$transaction((tx) => 带走一位(tx, c, 乙.id, 丙.id, 老板.id, "assign"));
+    expect((await 看(提醒.id)).carriedFrom).toBeNull();
+    expect(await 看(老标.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+    expect(带.原标).toMatchObject({ [老标.id]: "前一位老张", [新活.id]: null });
+    await prisma.$transaction((tx) => 还带过来的活(tx, 带, c, 丙.id, 乙.id));
+    expect(await 看(老标.id)).toMatchObject({ ownerId: 乙.id, carriedFrom: "前一位老张" });
+    expect(await 看(新活.id)).toMatchObject({ ownerId: 乙.id, carriedFrom: null });
   });
 
   it("公海分配（出公海）带回的也标；不勾照旧关着、不标", async () => {

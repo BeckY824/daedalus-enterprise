@@ -141,8 +141,8 @@ export async function 转客户给销售(tx: Prisma.TransactionClient, customerI
   await tx.customer.update({ where: { id: customerId }, data: { salesOwnerId: 接手人 } });
   const 带走 = await 市场转一位(tx, customerId, 原, 接手人, 操作人, way, 推节点);
   // 带过来：撤销自动分配（auto-assign-undo.ts）整批还原用，同客户层撤销的 带过来
-  const { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配 } = 带走;
-  return { 留下: { customerId, 原 }, 同事待分配: 带走.同事待分配, 带过来: { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 推节点: 带走.推节点 } };
+  const { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 原标 } = 带走;
+  return { 留下: { customerId, 原 }, 同事待分配: 带走.同事待分配, 带过来: { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 推节点: 带走.推节点, 原标 } };
 }
 
 /**

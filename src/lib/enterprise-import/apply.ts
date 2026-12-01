@@ -49,7 +49,7 @@ import { 公海无负责人 } from "../project/pool-owner";
 import { 线索建项目 } from "../project/from-lead";
 import { 记出公海待补, 回公海收回培育, 补待补的 } from "./nurture-rows";
 import { 沟通挂潜客培育 } from "../project/nurture";
-import { 带走并记下在事务里, 还项目, type 带走的 } from "../carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走的 } from "../carry-over-db";
 import { 记换负责人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
@@ -550,8 +550,7 @@ async function 撤回导入换的负责人(tx: Tx, customerId: string, 现: stri
   const 带 = 记录?.带走;
   if (!带) return;
   const 还给 = 记录.从;
-  if (带.计划.length) await tx.followPlan.updateMany({ where: { id: { in: 带.计划 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: null } });
-  if (带.待办.length) await tx.task.updateMany({ where: { id: { in: 带.待办 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: null } });
+  await 还带过来的活(tx, 带, customerId, 现, 还给);
   await 还待分配状态(tx, 带, customerId, 现);
   await 还项目(tx, 带.项目, customerId, 现, 还给, 谁);
   for (const id of 带.公海项目 ?? []) await 撤回项目公海(tx, id, 现, 谁);

@@ -30,11 +30,8 @@ export async function 标接手带来(tx: Prisma.TransactionClient, 活: { 待�
   if (活.计划?.length) await tx.followPlan.updateMany({ where: { id: { in: [...活.计划] } }, data: { carriedFrom: 名 } });
 }
 
-/** 撤销（原样还回原负责人）时把标清掉：还回去的就是他自己的了 */
-export async function 清接手带来(tx: Prisma.TransactionClient, 活: { 待办?: readonly string[]; 计划?: readonly string[] }): Promise<void> {
-  if (活.待办?.length) await tx.task.updateMany({ where: { id: { in: [...活.待办] } }, data: { carriedFrom: null } });
-  if (活.计划?.length) await tx.followPlan.updateMany({ where: { id: { in: [...活.计划] } }, data: { carriedFrom: null } });
-}
+/** 转让搬走的待办、计划（撤销自动分配的还原单用）：id + 搬之前各自的 carriedFrom（原标，没有 = null），撤销时原样还回去 */
+export type 搬走的 = { 待办: string[]; 计划: string[]; 原标: Record<string, string | null> };
 
 /** 界面上出不出「待办一起转」这个勾 */
 export function 换人带待办开着(): boolean {
@@ -57,11 +54,13 @@ export async function 换负责人待办(
   新: string,
   带?: boolean,
   at: Date = new Date(),
+  /** 传了就把转让搬走的 id 和原标交出来（只转让这条路有；出公海不填） */
+  搬走?: 搬走的,
 ): Promise<number | null> {
   if (带 === undefined || !换人带待办开着()) return null;
   if (p.pooledAt) return 带 ? 出公海带回待办(tx, p, 新) : 0;
   if (!原 || 原 === 新) return 0;
-  return 转让带待办(tx, p, 原, 新, 带, at);
+  return 转让带待办(tx, p, 原, 新, 带, at, 搬走);
 }
 
 /**
@@ -141,7 +140,7 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
 async function 转让带待办(
   tx: Prisma.TransactionClient,
   p: { id: string; customerId: string; name: string },
-  原: string, 新: string, 带: boolean, at: Date,
+  原: string, 新: string, 带: boolean, at: Date, 搬走?: 搬走的,
 ): Promise<number> {
   return 看全部(async () => {
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
@@ -150,7 +149,7 @@ async function 转让带待办(
     const 们 = await tx.task.findMany({
       // AI 建档撞号的提醒是给原负责人本人的，转让时不带也不关（同 carry-over-db 带走一位）
       where: { customerId: p.customerId, ownerId: 原, done: false, NOT: { title: { endsWith: 撞号提醒尾 } }, ...(全算 ? {} : { title: { contains: `「${p.name}」` } }) },
-      select: { id: true, title: true },
+      select: { id: true, title: true, carriedFrom: true },
     });
     // 跟进计划和待办同一件事（11-29 客户 E-544：转让、交接、退公海三种做法同口径）：范围同待办，
     // 点名项目的另认挂了这个项目的（售后回访 afterSaleProjectId、培育计划 projectId）；勾 = 改给新负责人，不勾 = 同刻关掉、subject 接同一句尾
@@ -161,10 +160,14 @@ async function 转让带待办(
         AND: [{ OR: [{ projectId: null }, { projectId: p.id }] }, { OR: [{ afterSaleProjectId: null }, { afterSaleProjectId: p.id }] }],
         ...(全算 ? {} : { OR: [{ subject: { contains: `「${p.name}」` } }, { projectId: p.id }, { afterSaleProjectId: p.id }] }),
       },
-      select: { id: true, subject: true },
+      select: { id: true, subject: true, carriedFrom: true },
     });
     if (!们.length && !计划们.length) return 0;
     if (带) {
+      if (搬走) {
+        for (const t of 们) { 搬走.待办.push(t.id); 搬走.原标[t.id] = t.carriedFrom ?? null; }
+        for (const x of 计划们) { 搬走.计划.push(x.id); 搬走.原标[x.id] = x.carriedFrom ?? null; }
+      }
       if (们.length) await tx.task.updateMany({ where: { id: { in: 们.map((t) => t.id) } }, data: { ownerId: 新 } });
       if (计划们.length) await tx.followPlan.updateMany({ where: { id: { in: 计划们.map((x) => x.id) } }, data: { ownerId: 新 } });
       await 标接手带来(tx, { 待办: 们.map((t) => t.id), 计划: 计划们.map((x) => x.id) }, 原);

@@ -754,6 +754,18 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
     expect(await prisma.task.findUniqueOrThrow({ where: { id: 关着.id } })).toMatchObject({ ownerId: 两边, done: true });
   });
 
+  it("出公海的自动分配没传勾：按「带待办默认勾」走（同转让一把尺，E-597 四.3）", async () => {
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 两边 } });
+    const 放时 = new Date("2026-11-20T08:00:00.000Z");
+    const P = await 建项目("T", { ownerId: 两边, pooledAt: 放时 });
+    await prisma.projectNodeLog.create({ data: { projectId: P, kind: "pool-release", userId: 两边, fromOwnerId: 两边, at: 放时, fromNode: "初次接触", toPhase: "线索", toNode: "初次接触" } });
+    const 关着 = await prisma.task.create({ data: { title: `「T」回电话${进公海关待办尾}`, customerId: 客户, ownerId: 两边, dueOn: "2026-11-20", done: true, doneAt: 放时 } });
+    当(销售经理);
+    const r = await 自动分配线索(P, { 项目: true });
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: 关着.id } })).toMatchObject({ ownerId: (r as { toUserId: string }).toUserId, done: false, title: "「T」回电话", carriedFrom: "两边小赵" });
+  });
+
   it("客户归市场、首次分给销售：客户整体交过去，名下别的项目跟着客户走，客户上的待办还归原负责人（第五节问题 1 + P-转-07 + P-转-10）", async () => {
     const 别的 = await 建项目("别的项目");
     const P = await 建项目("P");

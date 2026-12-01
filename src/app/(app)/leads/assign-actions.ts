@@ -52,7 +52,7 @@ import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方
 import { 项目号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 要按方向指定, 指定方向候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
-import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾 } from "@/lib/project/carry-tasks";
+import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
   企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 满了, 接手问题, 能分配, 能设配额, 能改参与, 线索种类, 计不计数, 配额of, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
@@ -355,9 +355,10 @@ async function 分项目给(
     if (p.pooledAt) await 进出公海重算(tx, [p.customerId]);
     // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数；
     // 原负责人是市场成员的（不看客户归谁，兼任销售按销售算）也不搬不关（P-转-10），同 改项目 转让
-    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : p.pooledAt ? input.带待办 : true; // 不在公海：手动、自动分配（含超时转）都不看勾一律搬（P-转-53，E-597 四.3 自动分配同一把尺）；出公海没传勾的不碰
+    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : p.pooledAt ? 带待办勾(input.带待办) : true; // 不在公海：手动、自动分配（含超时转）都不看勾一律搬（P-转-53，E-597 四.3 自动分配同一把尺）；出公海没传勾的按「带待办默认勾」走（客户原话：一律搬，和转让同一把尺）
     await 将回收提醒跟着换人(tx, p, 原, input.toUserId);
-    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办);
+    const 搬走: 搬走的 = { 待办: [], 计划: [], 原标: {} };
+    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办, undefined, 搬走);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
@@ -384,6 +385,7 @@ async function 分项目给(
     const 还原: 自动分配还原 = {
       原, 待分配: p.awaitAssignAt?.toISOString() ?? null, 公海: p.pooledAt?.toISOString() ?? null, ...(改方式 ? { 暂不分配: true } : {}),
       ...(转 && 客户 ? { 客户: { customerId: p.customerId, 原: 客户.salesOwnerId, 带过来: 转.带过来 } } : {}),
+      ...(搬走.待办.length || 搬走.计划.length ? { 项目带过来: 搬走 } : {}),
     };
     // 分之前真在某人名下（不在公海、不是待分配、有负责人）才带原名下（11-19 市场管理改分通知）
     const 原名下 = !p.pooledAt && !p.awaitAssignAt && p.ownerId ? p.ownerId : undefined;
