@@ -44,7 +44,7 @@ const 时刻字 = (d: Date) => dayjs(d).format("YYYY-MM-DD HH:mm");
  * 切换视图这里先显式拦一道（视图写拦，不靠限定层里那道），身份上 能标已开票 已把只读三类、只看某人的挡掉。
  * 改项目和写操作日志在同一个事务里：日志没写上整笔回滚（留痕是客户要的「进台账」，不能只改不记）
  */
-export async function 勾已开票(me: 谁 & { name: string }, projectId: string, 勾: boolean, 现在: Date = new Date()): Promise<结果> {
+export async function 勾已开票(me: 谁 & { name: string }, projectId: string, 勾: boolean, 现在: Date = new Date(), 全部订单 = false): Promise<结果> {
   if (!企业版()) return { ok: false, error: "已开票只在企业版有" };
   await 视图写拦("Project.invoice");
   const org = await 权限组织();
@@ -55,7 +55,9 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
   if (身份不给) return { ok: false, error: 身份不给 };
   return 查完再写(async (tx) => {
     // 按读范围找：看不到的（别的团队的、不相干的）和真删了的一样回「不在了」，不露出有这个项目
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, invoiced: true, invoicedById: true, invoicedAt: true } });
+    // 全部订单 = 财务开票列表进来的（E-593）：越过读范围按 id 找，没删的都找得到；别的入口照旧按读范围
+    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? { deletedAt: null } : {}) }, select: { id: true, name: true, ownerId: true, invoiced: true, invoicedById: true, invoicedAt: true } });
+    const p = await (全部订单 ? 看全部(找) : 找());
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.invoiced === 勾) return { ok: true as const, 变了: false };
     if (!勾) {

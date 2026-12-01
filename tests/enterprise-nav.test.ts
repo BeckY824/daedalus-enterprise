@@ -19,6 +19,13 @@ describe("企业版根目录", () => {
     expect(r.filter((x) => x.挂要跟).map((x) => x.key)).toEqual(["/customers"]);
   });
 
+  it("财务和系统管理员多一项「开票」（E-593），别人的左栏不变；开票页亮开票、页名叫开票", () => {
+    expect(企业版根目录("客户", true).map((x) => x.label)).toEqual(["首页", "复盘", "渠道", "公海", "客户", "开票"]);
+    expect(企业版根目录("客户").map((x) => x.label)).not.toContain("开票");
+    expect(企业版亮项("/invoicing", null)).toBe("/invoicing");
+    expect(企业版页名("/invoicing", null, "客户")).toBe("开票");
+  });
+
   it("公海指统一公海 /pool（P7）", () => {
     expect(公海入口).toBe("/pool");
   });
