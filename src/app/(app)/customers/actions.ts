@@ -1750,7 +1750,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         }
       }
       return { 退了: 这批.map((x) => ({ id: x.id, salesOwnerId: x.值 })) };
-    }));
+    }, { timeout: 撤销事务超时(退.length) }));
   } catch (e) {
     if (e instanceof 撤销对不上) 结果 = { 错: e.message };
     else throw e;
@@ -1766,6 +1766,11 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   }
   revalidateCustomer();
   return { ok: true, updated: 退了.length, unchanged: ids.length - 退了.length, missing: 0 };
+}
+
+/** 撤销改负责人的事务超时：500 位以下用默认 15 秒（同单条），500 位及以上给 60 秒（不低于转让那一侧：接待分配写 30 秒、确认交接 30 秒） */
+function 撤销事务超时(位数: number): number {
+  return 位数 >= 500 ? 60_000 : 15_000;
 }
 
 /** 撤销做到一半发现对不上：抛它让事务整个回滚（查完再写 只对 SQLite 忙重试，这个原样抛出来） */
