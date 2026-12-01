@@ -224,7 +224,13 @@ async function 读日志名单原样(key: string): Promise<Record<string, unknow
 
 /** 服务启动时排着跑（instrumentation.ts）；库里有记号就不再跑，同一进程只跑一次，出错下次启动再试。只企业版 */
 const g = globalThis as unknown as { __entImportMarkFill?: Promise<number> };
+/** 启动回填的总开关（12-01）：环境变量 CRM_IMPORT_BACKFILL=1 才跑，默认不跑。关着时 一次 / 二一次 直接返回 0，不写项目行、不写日志、不写记号（以后打开还能跑一次） */
+export const 回填开关环境变量 = "CRM_IMPORT_BACKFILL";
+export function 回填开关开着(): boolean {
+  return process.env[回填开关环境变量] === "1";
+}
 export function 导入标记回填一次(): Promise<number> {
+  if (!回填开关开着()) return Promise.resolve(0);
   g.__entImportMarkFill ??= (async () => {
     if (!企业版() || (await getSetting<string>(回填记号key))) return 0;
     // 先日志、后写行：先空跑算出名单、写日志并读回确认，再按这份名单写行（日志名单 = 实际写入；空跑之后才多出来的导入不在名单里，只写 importedAt）。
@@ -358,6 +364,7 @@ async function 写回填二日志(名单: { 导入: string[]; 卡着: string[] }
 const g2 = globalThis as unknown as { __entImportMarkFill2?: Promise<number> };
 /** 服务启动时排着跑（instrumentation.ts，排在 导入标记回填一次 之后）：同 导入标记回填一次，新记号；日志先写、读回确认，再写记号 */
 export function 导入标记回填二一次(): Promise<number> {
+  if (!回填开关开着()) return Promise.resolve(0);
   g2.__entImportMarkFill2 ??= (async () => {
     if (!企业版() || (await getSetting<string>(回填二记号key))) return 0;
     if (!(await getSetting<string>(回填记号key))) return 0; // 第一次回填没做完（importedAt 还没标）：这次不做、不写记号，下次启动再来
