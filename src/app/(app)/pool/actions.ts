@@ -33,6 +33,7 @@ import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterpr
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
+import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
 export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true } | { ok: false; error: string };
@@ -179,11 +180,12 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   // 客户在客户公海里的会整包换客户负责人（P-公海-10）、客户还在市场手里的整体给这位销售（P-公海-11）：事务外先钉住老签约（没缺的就不写）
   if (企业版()) await 钉住老签约();
   const way = 企业版() ? await 分配方式叫法(0) : "";
+  const 查额 = 企业版() && !(await 不设配额开着()); // 恢复过的客户整包出公海计本月已分、查满额（E-666 七），设置事务外读好
   // 一个事务分完（M-公海-18，11-10 用户定）：分不了的（被人领走、已结束、验证中……）各说各的原因、不拦别的；
   // 持有上限整批核：动手前记下他名下原有几个，全部写完再数，超了整个事务回滚、一个都不分，回那句话（并发的后到那次同样整批失败）
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
     const 起 = await 持有上限起点(tx, 规则, 给.id);
-    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办) });
+    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办), 查额 });
     await 整批核上限(tx, 起, "接");
     return 结果;
   })));
