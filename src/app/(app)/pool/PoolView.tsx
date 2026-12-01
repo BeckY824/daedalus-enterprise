@@ -136,7 +136,7 @@ type 没到 = { 名: string; 原因: string };
 /** 领取 / 分配做完的结果：调用方决定写在哪（行下、批量条里、表格上方），不弹顶部提示 */
 type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
-  | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string };
+  | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
 
 /** 表格上方一条就地提示：这一批有几个没领到 / 没分出去，能展开看每一条为什么，可以关掉 */
 function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没到[]; 关: () => void }) {
@@ -353,9 +353,11 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       return { ok: false, error: 动作 === "领取" ? "一个都没领到" : "一个都没分出去", 没领到 };
     }
     const 带走 = 客户res?.ok ? 带走说法(客户res.带走) : "";
+    // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：服务端算好钟点，批量领的合成一句
+    const 限时 = 动作 === "领取" && 客户res?.ok && 客户res.沟通限时 ? 客户res.沟通限时 : "";
     const 单 = 们.length === 1 && !先拦.length;
     const 文案 = 动作 === "领取"
-      ? (单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`)
+      ? `${限时 ? `${限时}；` : ""}${单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`}`
       : (单 ? `已把${叫(们[0])}分给 ${给谁?.name ?? "同事"}${带走}` : `已分给 ${给谁?.name ?? "同事"} ${到数} 个${没领到.length ? `，${没领到.length} 个没分出去` : ""}`);
     // 撤销（底部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
     const 撤销 = async (): Promise<做的结果> => {
@@ -424,7 +426,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     const 到项目 = new Set(项目到);
     const 到行 = 选的.filter((r) => (r.子 ? r.子.some((c) => !!c.projectId && 到项目.has(c.projectId)) : r.种 === "客户" ? 到客户.has(r.customerId) : !!r.projectId && 到项目.has(r.projectId))).map((r) => r.id);
     const 字 = 动作 === "领取" ? "已领取 ✓" : `已分给 ${给谁?.name ?? "同事"} ✓`;
-    return { ok: true, 文案, 没领到, 撤销, 到行, 字 };
+    return { ok: true, 文案, 没领到, 撤销, 到行, 字, ...(限时 ? { 限时: true } : {}) };
   }
 
   /** 做成了：底部 6 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
@@ -436,7 +438,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     else router.refresh();
     showUndo({
       话: r.文案,
-      毫秒: 6000,
+      毫秒: r.限时 ? 8000 : 6000,
+      ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
       撤销: async () => {
         const x = await r.撤销();

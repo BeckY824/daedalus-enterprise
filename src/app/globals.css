@@ -3789,6 +3789,8 @@ button.ais-hd-b { cursor: pointer; }
 .undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2） */
 .undo-bar[data-state="半"] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+/* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）：钟点在最前，整句折行读完，不上红色 */
+.undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
 .undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-tag);
   background: transparent; font: inherit; font-size: var(--fs-note); font-weight: 600; color: var(--brand); cursor: pointer;
   transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }

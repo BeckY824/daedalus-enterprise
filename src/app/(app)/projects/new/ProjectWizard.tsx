@@ -34,6 +34,7 @@ import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
+import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
@@ -63,6 +64,7 @@ import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚�
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
@@ -423,7 +425,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       await new Promise((ok) => setTimeout(ok, 落定停留));
       return 走();
     }
-    set建后话({ 话: 提示, 警: !转走 });
+    // 带「请在 X 前记录…」限时那句的是正常的完成提示（E-577），不用警告色
+    set建后话({ 话: 提示, 警: !转走 && !只是限时句(提示) });
     // 等点：这一句后果重（我看不到这位客户了），读完点了才走，不按时间自己走
     if (等点) set知道了字(等点);
     if (!转走 || 等点) return void set知道了(() => 走);
@@ -1315,7 +1318,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
   }
   // 公海里已标无效的（X-137）：谁都领不了，不给「去领取」；有恢复权限的给「恢复有效」，没权限的说找谁
   if (查.状态 === "公海待捞" && 查.已标无效) {
-    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={恢复了 ?? 捞回了} /> : <span className="cu-said">{查重提示.找管理员恢复}</span>}</div>{协同}</div>} />;
+    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={恢复了 ?? 捞回了} /> : <><span className="cu-said">{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={查.值} /></>}</div>{协同}</div>} />;
   }
   // 市场成员撞上公海（F-016）：就地「领取并记沟通」，领了自动分给销售；公海页他领不了，不给「去领取」。
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）

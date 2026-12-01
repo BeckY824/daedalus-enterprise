@@ -20,7 +20,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话 } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时转出到期 } from "@/lib/enterprise/reply-overdue";
+import { 截止钟点话 } from "@/lib/project/time-fields";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -414,5 +415,27 @@ describe("转出汇总文（纯函数）", () => {
     expect(收.正文).toContain(`1. ${"甲".repeat(29)}…`);
     expect(收.正文).toContain("等 7 条");
     expect(收.正文.split("\n").filter((l) => /^\d\. /.test(l))).toHaveLength(汇总列几个);
+  });
+});
+
+describe("汇总里的转走时刻：自建 4 小时链和 1 小时链混在一轮（4h 合 main 审查必改）", () => {
+  it("北京 21:45 发提醒：取会转走的最早截止，写法同单条；自助链次日 08:15", () => {
+    const 现在 = new Date("2026-12-01T13:45:00Z"); // 北京 12-01（周二）21:45
+    const 自助截止 = 超时转出到期(现在, true);
+    const 一时截止 = 超时转出到期(现在);
+    const 条们 = [
+      { 转: "转" as const, 截止: 一时截止 },
+      { 转: "转" as const, 截止: 自助截止 },
+      { 转: "自留" as const, 截止: new Date(0) },
+    ];
+    const 早 = new Date(Math.min(自助截止.getTime(), 一时截止.getTime()));
+    const 话 = 汇总转时(条们, 现在);
+    expect(话).toBe(`${自助截止.getTime() !== 一时截止.getTime() ? "最早 " : ""}${截止钟点话(早, 现在)}`);
+    expect(截止钟点话(自助截止, 现在)).toContain("08:15");
+    expect(话).toContain("08:15");
+  });
+  it("只有自留 / 再提醒：不写转走时刻", () => {
+    const 现在 = new Date("2026-12-01T05:00:00Z");
+    expect(汇总转时([{ 转: "自留", 截止: 现在 }, { 转: "再提醒", 截止: 现在 }], 现在)).toBe("");
   });
 });
