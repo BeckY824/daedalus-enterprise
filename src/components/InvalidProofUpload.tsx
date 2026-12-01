@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Spin, Upload } from "antd";
+import { useRef, useState } from "react";
+import { Button, Spin } from "antd";
 import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { 规整文件名, 超限说明 } from "@/lib/attachment-rules";
 import { 凭证提示话 } from "@/lib/enterprise/invalid-attach-texts";
@@ -22,6 +22,8 @@ export function 丢弃凭证(v: 已传凭证 | null | undefined): void {
 export default function InvalidProofUpload({ 查询, 值, on改, disabled = false }: { 查询: string; 值: 已传凭证 | null; on改: (v: 已传凭证 | null) => void; disabled?: boolean }) {
   const [传着, set传着] = useState(false);
   const [错, set错] = useState("");
+  // 原生选文件：antd Upload 会把 rc-upload 一整串带进所有页面共用的首屏包（后果框全站共用，速度闸门首页首屏 JS +17KB）
+  const 选文件 = useRef<HTMLInputElement>(null);
 
   async function 传(f: File) {
     const 名 = 规整文件名(f.name);
@@ -68,9 +70,8 @@ export default function InvalidProofUpload({ 查询, 值, on改, disabled = fals
         </div>
       ) : (
         <div className="csq-proof-add">
-          <Upload showUploadList={false} accept="image/*,.pdf,application/pdf" disabled={disabled || 传着} beforeUpload={(f) => { void 传(f); return false; }}>
-            <Button size="small" icon={<PaperClipOutlined />} disabled={disabled || 传着}>上传客户终止凭证</Button>
-          </Upload>
+          <input ref={选文件} type="file" accept="image/*,.pdf,application/pdf" hidden disabled={disabled || 传着} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void 传(f); }} />
+          <Button size="small" icon={<PaperClipOutlined />} disabled={disabled || 传着} onClick={() => 选文件.current?.click()}>上传客户终止凭证</Button>
           {传着 && <span className="muted"><Spin size="small" /> 正在传…</span>}
         </div>
       )}
