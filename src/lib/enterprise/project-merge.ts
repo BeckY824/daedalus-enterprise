@@ -51,7 +51,7 @@ export const 项目合并撤回过期话 = `合并已超过 ${项目合并撤回
 
 const 项目列 = {
   id: true, name: true, customerId: true, ownerId: true, creatorId: true, phase: true, node: true, result: true, closedAt: true,
-  pooledAt: true, awaitAssignAt: true, deletedAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, channel: { select: { channelOwnerId: true } },
+  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, channel: { select: { channelOwnerId: true } },
 } satisfies Prisma.ProjectSelect;
 type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
@@ -333,6 +333,8 @@ export type 项目合并明细 = {
   自查?: { 两个项目都未开票: true; 谁: string; 时间: string };
   /** 被并掉的项目合并前的结局和线索验证（null = 原来没有验证这一行），和合并写下的无效原因 */
   被并: { result: string | null; closedAt: string | null; 验证: Record<string, unknown> | null; 无效原因: string };
+  /** 被并掉的项目带「提成已线下结清」标记、留下的没带：合并把标记带到留下的项目上（E-564），撤回时标记还是这一条才清；旧单没有这一项 */
+  带标记?: { 时刻: string; 谁: string | null; 种?: "待判定" };
 };
 
 type 通用表 = {
@@ -419,6 +421,16 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     const 余 = B行.filter((x) => !重.includes(x)).map((x) => x.id as string);
     for (const 段 of 分段(余)) await 表(tx, t).updateMany({ where: { id: { in: 段 } }, data: { projectId: A.id } });
     明.改指[键(t, "projectId")] = 余;
+  }
+
+  // 提成已线下结清标记跟着走：B 带了、A 没带，标记带到 A（A 本来带了就不动）；撤回时只清合并写下的那一条。
+  // 「待判定」（E-566）同理：B 待判定、A 什么都没带，带过去；A 已是待判定的不动——B 是线下结清也不升（保守：客户口径是结清时由销售管理确认，不因并入就替他定了）
+  if (B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflineSettledAt: B.commissionOfflineSettledAt, commissionOfflineSettledById: B.commissionOfflineSettledById } });
+    明.带标记 = { 时刻: B.commissionOfflineSettledAt.toISOString(), 谁: B.commissionOfflineSettledById };
+  } else if (B.commissionOfflinePendingAt && !B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflinePendingAt: B.commissionOfflinePendingAt } });
+    明.带标记 = { 时刻: B.commissionOfflinePendingAt.toISOString(), 谁: null, 种: "待判定" };
   }
 
   // B 结束为重复线索：系统直接记终判无效，不走复核、不记待补（不调 记补位）
@@ -577,6 +589,14 @@ export async function 在事务里撤回项目合并(
     }
   }
 
+  // 提成已线下结清标记：合并带到 A 的那一条，A 上还是它才清（A 之后被人撤销又重标过的不动）；带的是待判定就清待判定
+  if (明.带标记) {
+    const 时 = new Date(明.带标记.时刻);
+    const 回 = 明.带标记.种 === "待判定"
+      ? await tx.project.updateMany({ where: { id: A.id, commissionOfflinePendingAt: 时 }, data: { commissionOfflinePendingAt: null } })
+      : await tx.project.updateMany({ where: { id: A.id, commissionOfflineSettledAt: 时 }, data: { commissionOfflineSettledAt: null, commissionOfflineSettledById: null } });
+    if (!回.count) 记("project", A.id, "合并带过去的「提成已线下结清 / 待判定」标记之后被改过，没清回");
+  }
   // 组员：合并没动过（B 的组员行一直在，A 没加人），撤回不用还原
   // 被并掉的项目：结局、终判、原因还是合并写下的，清回原值；对不上的不动
   const 现验证 = await tx.entLeadVerify.findUnique({ where: { projectId: B.id } });
