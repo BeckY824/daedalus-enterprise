@@ -19,11 +19,13 @@ import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/owner-
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 将回收提醒跟着换人 } from "@/lib/project/db";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
-import { 带过来对不上, 还项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 是将回收提醒 } from "@/lib/project/timeout";
 import { 退回补位 } from "./invalid-makeup";
+import type { 搬走的 } from "@/lib/project/carry-tasks";
 
 /** 自动分配成了之后回给界面的「还原单」：撤销时原样交回来 */
 export type 自动分配还原 = {
@@ -37,9 +39,16 @@ export type 自动分配还原 = {
   暂不分配?: boolean;
   /** 市场转销售连客户一起转了：客户、原客户负责人、一起带过去的 */
   客户?: { customerId: string; 原: string; 带过来: 带走的 };
+  /** 项目层换人搬走的待办、计划（不在公海的转让一律搬，E-597 四.3）：id + 搬之前的标（原标），撤销时还回原负责人、标还成原样 */
+  项目带过来?: 搬走的;
 };
 
 const ids = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string").slice(0, 500) : []);
+const 原标们 = (x: unknown): Record<string, string | null> => {
+  const r: Record<string, string | null> = {};
+  if (x && typeof x === "object") for (const [k, v] of Object.entries(x as Record<string, unknown>).slice(0, 1000)) r[k] = typeof v === "string" && v ? v.slice(0, 100) : null;
+  return r;
+};
 const 串或空 = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
 
 /** 前端带回来的还原单不可信：只留形状对的 */
@@ -55,8 +64,17 @@ export function 规整还原单(x: unknown): 自动分配还原 | null {
       : [];
     单.客户 = {
       customerId: c.customerId, 原: c.原,
-      带过来: { 计划: ids(带.计划), 待办: ids(带.待办), 商机: ids(带.商机), 项目: ids(带.项目), 公海项目: ids(带.公海项目), 清待分配: 清, 补方式: ids(带.补方式), 转方式: ids(带.转方式), 补分配: ids(带.补分配), 推节点: ids(带.推节点) },
+      带过来: { 计划: ids(带.计划), 待办: ids(带.待办), 商机: ids(带.商机), 项目: ids(带.项目), 公海项目: ids(带.公海项目), 清待分配: 清, 补方式: ids(带.补方式), 转方式: ids(带.转方式), 补分配: ids(带.补分配), 推节点: ids(带.推节点), ...(Object.keys(原标们(带.原标)).length ? { 原标: 原标们(带.原标) } : {}) },
     };
+  }
+  const 搬 = o.项目带过来 as Record<string, unknown> | undefined;
+  if (搬 && typeof 搬 === "object") {
+    const 待办 = ids(搬.待办);
+    const 计划 = ids(搬.计划);
+    const 标 = (搬.原标 && typeof 搬.原标 === "object" ? 搬.原标 : {}) as Record<string, unknown>;
+    const 原标: Record<string, string | null> = {};
+    for (const id of [...待办, ...计划]) 原标[id] = typeof 标[id] === "string" && 标[id] ? (标[id] as string).slice(0, 100) : null;
+    if (待办.length || 计划.length) 单.项目带过来 = { 待办, 计划, 原标 };
   }
   return 单;
 }
@@ -106,11 +124,35 @@ export async function 撤回自动分配(
     await tx.customer.update({ where: { id: 客.customerId }, data: { salesOwnerId: 客.原 } });
     await 删被撤的换负责人记录(tx, 客.customerId, 客.原, 现, 操作人);
     const 这位 = { in: [客.customerId] };
-    await tx.followPlan.updateMany({ where: { id: { in: 客.带过来.计划 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原 } });
-    await tx.task.updateMany({ where: { id: { in: 客.带过来.待办 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原 } });
+    await 还带过来的活(tx, 客.带过来, 这位, 现, 客.原);
     await 还待分配状态(tx, 带过来, 客.customerId, 现);
     if (补.length) await tx.project.updateMany({ where: { id: { in: 补 }, customerId: 客.customerId, ownerId: 现, assignMode: 方式 }, data: { assignMode: null } });
     await 还项目(tx, (客.带过来.项目 ?? []).filter((id) => id !== projectId), 客.customerId, 现, 客.原, 操作人);
+  }
+  // 项目层搬走的待办、计划（不在公海的转让一律搬）：原样还给原负责人、标还成搬之前的；对不上（被改过、做完、换人）整批抛
+  const 搬 = 单.项目带过来;
+  if (搬) {
+    const 待办 = [...new Set(搬.待办)];
+    const 计划 = [...new Set(搬.计划)];
+    // 原标只认真实成员姓名（还原单不可信，乱写的当空）；只认「这次带过来」的：现在的标 = 原负责人姓名（转让时刚标的），夹带接手人自己的待办对不上
+    const 传来 = [...new Set([...待办, ...计划].map((id) => 搬.原标[id]).filter((v): v is string => typeof v === "string" && !!v))];
+    const 真名 = new Set(传来.length ? (await tx.user.findMany({ where: { name: { in: 传来 } }, select: { name: true } })).map((u) => u.name) : []);
+    const 原名 = (await tx.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "\u0000";
+    const 还 = { customerId: p.customerId, ownerId: 现, done: false };
+    const 还计划 = { ...还, carriedFrom: 原名 };
+    // 将回收提醒转让时不标，按标题认
+    const 待办行 = 待办.length ? (await tx.task.findMany({ where: { id: { in: 待办 }, ...还 }, select: { id: true, title: true, carriedFrom: true } })).filter((t) => 是将回收提醒(t.title) || t.carriedFrom === 原名) : [];
+    const 待办可还 = new Set(待办行.map((t) => t.id));
+    const 对 = 待办行.length + (计划.length ? await tx.followPlan.count({ where: { id: { in: 计划 }, ...还计划 } }) : 0);
+    if (对 !== 待办.length + 计划.length) throw new 对不上(`一起转过去的待办、计划里有 ${待办.length + 计划.length - 对} 条已经被改过（换了人、做完了或删了）`);
+    // 标按搬之前的值分组还（有的本来就带着前一位的标，不是清成空）
+    const 组 = (idList: string[]) => {
+      const m = new Map<string | null, string[]>();
+      for (const id of idList) { const v = 搬.原标[id] ?? null; const k = v && 真名.has(v) ? v : null; m.set(k, [...(m.get(k) ?? []), id]); }
+      return m;
+    };
+    for (const [标, 们] of 组(待办)) await tx.task.updateMany({ where: { id: { in: 们.filter((i) => 待办可还.has(i)) }, ...还 }, data: { ownerId: 原, carriedFrom: 标 } });
+    for (const [标, 们] of 组(计划)) await tx.followPlan.updateMany({ where: { id: { in: 们 }, ...还计划 }, data: { ownerId: 原, carriedFrom: 标 } });
   }
   // 项目本身：提醒、卡点认领先换回去，再还负责人和待分配时刻（条件带上现负责人：中间被人改了就一行都不动）
   await 将回收提醒跟着换人(tx, p, 现, 原);

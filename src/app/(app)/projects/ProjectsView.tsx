@@ -62,6 +62,7 @@ import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
+const 只看进度说明 = "已分给销售，只能看进度";
 /** 待认领（pending-claim.ts，E-564）的小标：11-17 补建、导入他建、负责人不带销售角色的导入线索、卡着的，客户名下之后没新沟通、没人推进过节点的项目；不算持有。灰色，样式同 重复咨询标 */
 const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={`${历史待补叫法}：${历史待补提示}`}><span className="tag-long">{历史待补短叫法}</span><span className="tag-short">补</span></Tag>;
 const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：还没人真接手的线索——11-17 补建的、别人导入给你的（原创建人是销售的除外）、负责人没有销售角色的导入线索，以及负责人没有销售角色、建档后一直没再跟进的线索。不算在持有数里；记一条沟通或推进节点就自动不再是待认领。"><span className="tag-long">待认领</span><span className="tag-short">待</span></Tag>;
@@ -464,8 +465,9 @@ export default function ProjectsView({
     // 常驻：第一列是「这一行是谁」，钉左边、表格按列宽排；不钉的话长客户名、长负责人名把它和「进程」挤成两个字一行
     // 项目名整段显示、放不下折行（10-30 用户：「要显示完整」，原来两行截断）；企业版每格一行、放不下省略号悬停看全（11-01 会议 §11，DataList 单行）
     // 老客户重复咨询（重复咨询第一步）：项目名前一枚小标签「重复咨询」，悬停说清来历；名字照旧放不下省略号
-    { title: "项目", dataIndex: "name", width: 170, 常驻: true, render: (v: string, r: 项目行) => (r.重复咨询 || r.待认领 || r.历史待补
-      ? <span className="proj-name-tagged">{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}<span className="fulltext" title={v}>{v}</span></span>
+    // 只看进度（已分给销售、点不进详情）：名字悬停说明 + 行尾小字「只看进度」（手机没有悬停，小字就是提示），不靠颜色；小标照常带
+    { title: "项目", dataIndex: "name", width: 170, 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
+      ? <span className="proj-name-tagged">{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}<span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>{只看进度说明}</span>}</span>
       : <span className="fulltext" title={v}>{v}</span>) },
     { title: b.customer, key: "customer", width: 160, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列

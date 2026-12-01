@@ -155,6 +155,11 @@ export type RecordProps = {
    * 页面把服务端动作（pool/actions 恢复有效客户）当参数递进来；不给 = 不摆，领取灰着、写原因
    */
   恢复无效?: (ids: string[]) => Promise<{ ok: true; updated: number; unchanged: number } | { ok: false; error: string }>;
+  /**
+   * 无效客户上有还在等的「申请恢复」、我是收到申请的在岗系统管理员（E-599 二）：详情页摆「驳回申请」，弹框写理由（预填可改、必填），申请人收到「未恢复」通知。
+   * 页面把服务端动作（notice-actions 驳回恢复申请）当参数递进来；不给 = 不摆
+   */
+  驳回申请?: (客户id: string, 理由: string) => Promise<{ ok: true; 提示: string; 已处理?: true } | { ok: false; error: string }>;
   /** 换负责人记录（企业版 D-36），时间正序；左栏「历史负责人」用，没有就不摆 */
   换负责人记录?: import("@/lib/owner-log").换负责人记录[];
   /**
@@ -244,7 +249,7 @@ export type RecordProps = {
   customer: CustomerRow;
   contacts: ContactRow[];
   contracts: ContractRow[];
-  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean }[];
+  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
   plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string } | null;
   followUps: FollowUpRow[];
@@ -259,7 +264,7 @@ export type RecordProps = {
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
   转让原因?: { 选项: string[]; 自己: string };
   /** 企业版只用项目（P14 第 2 条）：待办卡里摆的跟进计划，这位客户所有没完成的（只读，到计划页去办）。不给 = 别的版本 */
-  待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null }[];
+  待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string }[];
   users: 可选成员[];
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */

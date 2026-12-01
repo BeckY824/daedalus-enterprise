@@ -46,6 +46,9 @@ import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
+import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
+import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
 import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
@@ -358,6 +361,8 @@ export default async function CustomerDetailPage({
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
       恢复无效={企 && !!customer.pool && !!customer.poolInvalidAt && 能恢复(me, await 权限组织())
         && !(await 公海别线的(prisma, me, await 权限组织(), { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
+      // 无效客户上有还在等的恢复申请、我是收到申请的系统管理员：摆「驳回申请」（E-599 二）
+      驳回申请={企 && !!customer.pool && !!customer.poolInvalidAt && 系统管理员们(await 读组织()).includes(me.id) && await 有待驳回申请(customer.id) ? 驳回恢复申请 : undefined}
       能新建项目={!企 || 能新建和领取(me, await 权限组织())}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
@@ -444,6 +449,7 @@ export default async function CustomerDetailPage({
         dueAt: scheduleValue(t.dueAt, t.dueOn),
         dueHasTime: t.dueHasTime,
         done: t.done,
+        ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
       }))}
       plan={
         customer.plans[0]
@@ -466,7 +472,7 @@ export default async function CustomerDetailPage({
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
       待办计划={待办计划
         ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime }))
+            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

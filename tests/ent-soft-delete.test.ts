@@ -256,6 +256,23 @@ describe("30 天到期清理", () => {
     expect(await 每天清一次(new Date(后.getTime() + 天))).toMatchObject({ FollowUp: 1 });
     expect(await raw.followUp.count()).toBe(0);
   });
+
+  it("每天清一次：清理失败后下一分钟不重试，隔满 30 分钟才再试", async () => {
+    await deleteCustomers([张三]);
+    const 后 = new Date(Date.now() + 80 * 天);
+    const 分 = 60_000;
+    const 事务 = vi.spyOn(raw, "$transaction").mockRejectedValue(new Error("db busy"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(每天清一次(后)).rejects.toThrow("db busy");
+    expect(事务).toHaveBeenCalledTimes(1);
+    // 下一分钟、29 分钟：不再碰库
+    expect(await 每天清一次(new Date(后.getTime() + 分))).toBeNull();
+    expect(await 每天清一次(new Date(后.getTime() + 29 * 分))).toBeNull();
+    expect(事务).toHaveBeenCalledTimes(1);
+    // 满 30 分钟：再试（这回放行，清成功）
+    事务.mockRestore();
+    expect(await 每天清一次(new Date(后.getTime() + 30 * 分))).toMatchObject({ Customer: 1 });
+  });
 });
 
 describe("谁能看、恢复、彻底删除", () => {

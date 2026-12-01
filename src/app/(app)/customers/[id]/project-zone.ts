@@ -6,6 +6,9 @@ import { 仅记录用的 } from "@/lib/project/system-created";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的 } from "@/lib/enterprise/market-view-db";
+import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读项目详情 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -59,6 +62,39 @@ export function 看不到的在推数(customerId: string, 可看ids: readonly st
 }
 
 /**
+ * 我（市场成员 / 市场管理 / 按部门认的市场成员）自己建、已分给销售的项目：不当页签、点不进详情，只在客户页「我分出去的」里看进度。
+ * 项目区空状态要说「有 N 个项目已分给销售」，不说「还没有项目」。口径同 projects/[id]/load.ts 市场去向 和列表的 只看进度（lib/project/list.ts）：
+ * 不在公海、有别的负责人、建的人在我的圈里（或被合并留下的）、不是等我拍板的市场复核。
+ * 可看ids = 页签上摆着的（进得了详情的）；不是市场身份的人（绝大多数）只读一次缓存的身份、不查项目。
+ */
+export async function 只看进度的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]): Promise<{ id: string; name: string }[]> {
+  const 身份 = await 读市场身份(me.id);
+  let org = 身份?.org ?? null;
+  let 成员集 = 身份?.成员集 ?? null;
+  if (!身份) {
+    org = await 权限组织();
+    成员集 = org ? await 读市场成员们(org) : null;
+    if (!org || !成员集 || !部门市场无市场角色(org, me.id, 成员集)) return [];
+  }
+  const 可看 = new Set(可看ids);
+  const 行 = (await 看全部(() => prisma.project.findMany({
+    where: { customerId, deletedAt: null, pooledAt: null, NOT: { ownerId: me.id } },
+    select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, updatedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
+    orderBy: { updatedAt: "desc" },
+  }))).map(带已加入).filter((p) => p.ownerId && !可看.has(p.id));
+  if (!行.length) return [];
+  if (身份) {
+    const 并入 = new Set(await 读市场并入项目(me.id));
+    const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id));
+    if (!候选.length) return [];
+    const 复核 = await 等我复核的(me.id, 身份.org, 候选.map((p) => p.id));
+    return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId, 已加入: p.已加入 }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name }));
+  }
+  const 并入 = await 读本人并入项目(me.id);
+  return 行.filter((p) => 部门市场无市场角色该转向(org, me.id, 成员集!, p, 并入)).map((p) => ({ id: p.id, name: p.name }));
+}
+
+/**
  * 客户详情的项目区（11-12 客户详情合并第 2 批）：
  *   - 页签 = 这位客户名下我能看的项目（列表已经过限定层、去掉了我回避的公海项目；这里再按 能看项目 挡一遍，同项目详情页）
  *   - 锁数 = 看不到的同事在推项目个数（只给个数，P-看-12）
@@ -88,8 +124,15 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
     读不了.add(id);
   }
   const 页签们 = 可看.filter((p) => !读不了.has(p.id));
-  const 锁数 = await 锁数P;
+  let 锁数 = await 锁数P;
+  // 只看进度的（我分出去的）：不当页签。「能看项目 过、读详情被转向」的已不在锁数里；能看项目 不过的（按部门认的市场成员）在锁数里，要扣掉，
+  // 不然空状态同一句里又说「已分给销售」又说「看不到」。受限客户详情（不数锁）不查
+  const 只看 = 选项?.不数锁 || 当前 ? [] : await 只看进度的项目们(me, customerId, 页签们.map((p) => p.id));
+  const 可看ids = new Set(可看.map((p) => p.id));
+  const 在锁里 = 只看.filter((p) => !可看ids.has(p.id));
+  if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
+  const 按部门 = 只看.length > 0 && !(await 读市场身份(me.id)); // 没有市场角色、按部门认的市场成员：客户页没有「我分出去的」切换（身份读过一次已缓存）
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
   const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
-  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前 };
+  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
 }

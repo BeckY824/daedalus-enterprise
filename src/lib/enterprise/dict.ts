@@ -13,7 +13,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -264,7 +264,7 @@ export async function 全部企业字典() {
 /** 下拉里能选的名字（停用的不出）；不是企业版 = 空 */
 export async function 可选项(kind: 字典种类): Promise<string[]> {
   if (!企业版()) return [];
-  return (await 企业字典(kind)).filter(能选).map((x) => x.name);
+  return (await 企业字典(kind)).filter(能选).map((x) => x.name).filter((n) => !(kind === "recycle" && 是已撤回收原因(n)));
 }
 
 /** 下拉里能选的：启用着、且不是以前当「没填」用的占位词（暂不确认 / 暂未确认 / 待定，11-11：没填就显示「—」，不给选） */
@@ -340,7 +340,8 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
 /** 同 可选项，走 页面字典 */
 export const 页面可选项 = cache(async (kind: 字典种类): Promise<string[]> => {
   if (!企业版()) return [];
-  return 可选名们(await 页面字典(kind));
+  const 名们 = 可选名们(await 页面字典(kind));
+  return kind === "recycle" ? 名们.filter((n) => !是已撤回收原因(n)) : 名们;
 });
 /** 一类字典行里下拉能选的名字（同 页面可选项 的筛法）：已经拿到行的（如物流状态还要认已签收）用它，不用再读一遍 */
 export function 可选名们(行们: readonly EntDictItem[]): string[] {
@@ -374,6 +375,7 @@ export async function 选的原因(kind: 字典种类, v: unknown): Promise<{ ok
   if (!企业版()) return { ok: true, 值: null };
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return { ok: true, 值: null };
+  if (kind === "recycle" && 是已撤回收原因(n)) return { ok: false, error: 已撤回收原因话 };
   // 选「其他」要写一句：存成「其他：xxx」，只要「其他」这一项还启用着
   const 其他错 = 其他没写好(n);
   if (其他错) return { ok: false, error: 其他错 };

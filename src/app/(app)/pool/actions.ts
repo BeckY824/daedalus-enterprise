@@ -30,6 +30,7 @@ import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
 export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true } | { ok: false; error: string };
@@ -101,6 +102,7 @@ export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
       summary: `把 ${r.count} 名无效客户恢复成有效`,
       detail: { ids: 们 },
     });
+    await 恢复了回给申请人(me, 们);
     刷新();
   }
   return { ok: true, updated: r.count, unchanged: 们.length - r.count };
