@@ -335,6 +335,31 @@ it("没 AI 权限（模型没配）：记一条沟通弹窗里没有「手动录
   } finally { await page.close(); }
 });
 
+it("E-628：项目卡合同金额后面是居间费、其他费用、可开票金额；可开票金额 = 合同金额 − 居间费 − 其他费用（只读），手改过标「已手改」", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 摆 = (x: object) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), x);
+    await 摆({ 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50 }, 项目来源: null });
+    const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
+    await 卡.locator('[data-empty="定金金额"]').waitFor();
+    const 字 = await 卡.innerText();
+    expect(字.indexOf("合同金额")).toBeLessThan(字.indexOf("居间费"));
+    expect(字.indexOf("居间费")).toBeLessThan(字.indexOf("其他费用"));
+    expect(字.indexOf("其他费用")).toBeLessThan(字.indexOf("可开票金额"));
+    expect(字).toMatch(/居间费\s*¥\s*100\b/);
+    expect(字).toMatch(/其他费用\s*¥\s*50\b/);
+    expect(字).toMatch(/可开票金额\s*¥\s*850\b/);
+    expect(字).not.toContain("已手改");
+    // 只读：没有「改可开票金额」入口；居间费、其他费用有就地改
+    expect(await 卡.getByRole("button", { name: "改可开票金额" }).count()).toBe(0);
+    expect(await 卡.getByRole("button", { name: "改居间费" }).count()).toBe(1);
+    expect(await 卡.getByRole("button", { name: "改其他费用" }).count()).toBe(1);
+    await 摆({ 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50 }, 可开票手改: 700, 项目来源: null });
+    await expect.poll(async () => await 卡.innerText()).toMatch(/可开票金额\s*¥\s*700\S*\s*（已手改）/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律写「—」（浅灰、悬停写未填哪格）；0 算填了", async () => {
   const { page, errors } = await open(true);
   try {
@@ -346,7 +371,7 @@ it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律�
     expect(字.indexOf("定金金额")).toBeLessThan(字.indexOf("合同金额"));
     expect(字).toMatch(/定金金额\s*US\$\s*0\b/);
     expect(await 卡.locator('[data-empty="定金金额"]').count()).toBe(0);
-    for (const 名 of ["合同金额", "需求描述", "预计成交日期", "项目来源"]) {
+    for (const 名 of ["合同金额", "居间费", "其他费用", "可开票金额", "需求描述", "预计成交日期", "项目来源"]) {
       const 格 = 卡.locator(`[data-empty="${名}"]`);
       expect(await 格.innerText()).toBe("—");
       expect(await 格.getAttribute("title")).toBe(`未填：${名}`);
@@ -739,6 +764,33 @@ it("编辑项目框：金额 / 定金金额敲了认不出的字（NaN），草�
     await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
     const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)![1]);
     expect(交).toMatchObject({ amount: 1234567.89, depositAmount: 20000, contractAmount: 90000 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("E-628：编辑项目框里合同金额后面有居间费、其他费用两格（非负、可空），保存交 brokerFee / otherFee；认不出的字挡住保存", async () => {
+  const { page, errors } = await open(true);
+  try {
+    await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
+      成交钱: { contractAmount: 80000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 500, otherFee: null } }));
+    await 编辑钮(page).click();
+    const 框 = page.locator(".ant-modal-container");
+    const 居间 = 框.getByRole("spinbutton", { name: "居间费" });
+    const 其他 = 框.getByRole("spinbutton", { name: "其他费用" });
+    await 居间.waitFor();
+    expect(await 居间.inputValue()).toBe("500");
+    expect(await 其他.inputValue()).toBe("");
+    // 币种固定跟合同金额：这两格旁边没有币种下拉
+    expect(await 框.getByRole("combobox", { name: /居间费|其他费用/ }).count()).toBe(0);
+    await 其他.fill("约3千");
+    await expect.poll(() => 框.getByRole("button", { name: /保\s*存/ }).isDisabled()).toBe(true);
+    await 其他.fill("300");
+    await 居间.fill("");
+    await expect.poll(() => 框.getByRole("button", { name: /保\s*存/ }).isDisabled()).toBe(false);
+    await 框.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
+    const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)![1]);
+    expect(交).toMatchObject({ contractAmount: 80000, brokerFee: null, otherFee: 300 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
@@ -3213,7 +3265,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     const 框 = page.locator(".ant-modal-container");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("勾上后这个项目不能做项目合并");
-    expect(await 框.innerText()).toContain("30 天内只有系统管理员能取消已开票标记，过了 30 天谁都不能改");
+    expect(await 框.innerText()).toContain("30 天内财务和系统管理员都能取消已开票标记，过了 30 天只有系统管理员能取消");
     expect(await page.evaluate(() => (window as unknown as 开票窗).__开票 ?? [])).toEqual([]);
     await 框.getByRole("button", { name: "标为已开票" }).click();
     await 框.waitFor({ state: "hidden" });

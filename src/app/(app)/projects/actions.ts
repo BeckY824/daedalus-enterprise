@@ -876,7 +876,7 @@ export async function 改项目异常类别(id: string, patch: { name?: string; 
 const 项目字段名: Record<string, string> = {
   name: "名称", ownerId: "负责人", amount: "金额", currency: "币种", remark: "备注", contactId: "主联系人", expectedDealAt: "预计成交日期", channelId: "项目来源",
   level: "项目级别", projTag: "项目标签", addrCountry: "所在地", addrProvince: "所在地", addrCity: "所在地", addrDistrict: "所在地", location: "详细地址",
-  dealDemand: "需求描述", contractAmount: "合同金额", contractCurrency: "合同金额", depositAmount: "定金金额", depositCurrency: "定金金额",
+  dealDemand: "需求描述", contractAmount: "合同金额", contractCurrency: "合同金额", depositAmount: "定金金额", depositCurrency: "定金金额", brokerFee: "居间费", otherFee: "其他费用",
   painPoints: "痛点标注", contractStatus: "合同状态", bizLine: "业务线",
   stockStatus: "备货状态", logisticsStatus: "物流状态", trackingNo: "物流单号",
   replyStartAt: "指定回复时间", replyEndAt: "指定回复时间",

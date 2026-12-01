@@ -40,7 +40,7 @@ const 写一批: typeof 只写一批 = async (id, ...r) => {
   return 只写一批(id, ...r);
 };
 
-const 空钱: 项目成交钱 = { dealDemand: null, contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null };
+const 空钱: 项目成交钱 = { dealDemand: null, contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, brokerFee: null, otherFee: null };
 
 describe("认币种", () => {
   it("代码大小写、前后空格都认", () => {
@@ -72,7 +72,17 @@ describe("认币种", () => {
 });
 
 describe("项目成交钱改成", () => {
-  const 原: 项目成交钱 = { dealDemand: "样机 2 台", contractAmount: 1000, contractCurrency: "USD", depositAmount: 300, depositCurrency: "USD" };
+  const 原: 项目成交钱 = { dealDemand: "样机 2 台", contractAmount: 1000, contractCurrency: "USD", depositAmount: 300, depositCurrency: "USD", brokerFee: null, otherFee: null };
+
+  it("居间费、其他费用（E-628）：没传原样；传数存数、空清掉、不带币种；负数 / 认不出的报错", () => {
+    expect(项目成交钱改成({ brokerFee: 120.5, otherFee: "30" }, 原)).toMatchObject({ ok: true, 值: { brokerFee: 120.5, otherFee: 30, contractAmount: 1000, contractCurrency: "USD" } });
+    const 有费 = { ...原, brokerFee: 100, otherFee: 20 };
+    expect(项目成交钱改成({ contractAmount: 2000 }, 有费)).toMatchObject({ ok: true, 值: { brokerFee: 100, otherFee: 20, contractAmount: 2000 } });
+    expect(项目成交钱改成({ brokerFee: null, otherFee: "" }, 有费)).toMatchObject({ ok: true, 值: { brokerFee: null, otherFee: null } });
+    expect(项目成交钱改成({ brokerFee: 0 }, 有费)).toMatchObject({ ok: true, 值: { brokerFee: 0 } });
+    expect(项目成交钱改成({ brokerFee: -1 }, 原)).toMatchObject({ ok: false, error: expect.stringContaining("居间费") });
+    expect(项目成交钱改成({ otherFee: "abc" }, 原)).toMatchObject({ ok: false, error: expect.stringContaining("其他费用") });
+  });
 
   it("没传 = 原样", () => {
     expect(项目成交钱改成({}, 原)).toEqual({ ok: true, 值: 原 });
@@ -107,6 +117,32 @@ describe("项目成交钱改成", () => {
   });
 });
 
+describe("居间费 + 其他费用不超过合同金额", () => {
+  it("合计超过合同金额拦下；等于放行；合同金额空放行", () => {
+    expect(项目成交钱改成({ contractAmount: 100, brokerFee: 60, otherFee: 50 }, 空钱)).toMatchObject({ ok: false, error: "居间费加其他费用不能超过合同金额" });
+    expect(项目成交钱改成({ contractAmount: 100, brokerFee: 60, otherFee: 40 }, 空钱)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ brokerFee: 999, otherFee: 999 }, 空钱)).toMatchObject({ ok: true });
+  });
+  it("只把合同金额改小到费用之下也拦", () => {
+    const 底 = { ...空钱, contractAmount: 100, contractCurrency: "CNY", brokerFee: 40, otherFee: 10 };
+    expect(项目成交钱改成({ contractAmount: 30 }, 底)).toMatchObject({ ok: false, error: expect.stringContaining("不能超过合同金额") });
+  });
+  it("库里旧值已超、只改别的字段放行；动了金额三项之一仍拦", () => {
+    const 超 = { ...空钱, contractAmount: 100, contractCurrency: "CNY", brokerFee: 80, otherFee: 50 };
+    expect(项目成交钱改成({ dealDemand: "只改需求" }, 超)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ contractAmount: 100 }, 超)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ otherFee: 60 }, 超)).toMatchObject({ ok: false, error: "居间费加其他费用不能超过合同金额" });
+  });
+  it("按分取整比较：1000.7 + 0.1 = 1000.8 放行", () => {
+    expect(项目成交钱改成({ contractAmount: 1000.8, brokerFee: 1000.7, otherFee: 0.1 }, 空钱)).toMatchObject({ ok: true });
+    expect(项目成交钱改成({ contractAmount: 1000.8, brokerFee: 1000.7, otherFee: 0.11 }, 空钱)).toMatchObject({ ok: false });
+  });
+  it("单项费用超 1 万亿报错", () => {
+    expect(项目成交钱改成({ brokerFee: 1e12 + 1 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("居间费") });
+    expect(项目成交钱改成({ otherFee: 2e12 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("其他费用") });
+  });
+});
+
 describe("字段权限表", () => {
   it("五格都挂在「金额」那一行（不另开开关）", () => {
     for (const k of ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"]) expect(项目列字段[k]).toBe("商机金额");
@@ -119,7 +155,7 @@ describe("改项目：成交需求 / 合同金额 / 定金金额（真库）", (
   const 读 = () =>
     prisma.project.findUniqueOrThrow({
       where: { id: 项目id },
-      select: { amount: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true },
+      select: { amount: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true },
     });
   const 基 = { name: "QA-成交钱项目", amount: 0 };
 
@@ -140,7 +176,11 @@ describe("改项目：成交需求 / 合同金额 / 定金金额（真库）", (
     const r = await 改项目(乙, 项目id, 交);
     expect(r).toMatchObject({ ok: true });
     expect(new Set(r.ok ? r.变了 : [])).toEqual(new Set(["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"]));
-    expect(await 读()).toEqual({ amount: 0, dealDemand: "样机 2 台", contractAmount: 12000, contractCurrency: "USD", depositAmount: 3000, depositCurrency: "USD" });
+    expect(await 读()).toEqual({ amount: 0, dealDemand: "样机 2 台", contractAmount: 12000, contractCurrency: "USD", depositAmount: 3000, depositCurrency: "USD", brokerFee: null, otherFee: null });
+    // 居间费、其他费用（E-628）：同一条路径存、读，只改它们不动别的格
+    expect(await 改项目(乙, 项目id, { ...基, brokerFee: 200, otherFee: 30 })).toMatchObject({ ok: true, 变了: expect.arrayContaining(["brokerFee", "otherFee"]) });
+    expect(await 读()).toMatchObject({ brokerFee: 200, otherFee: 30, contractAmount: 12000 });
+    expect(await 改项目(乙, 项目id, { ...基, brokerFee: null, otherFee: null })).toMatchObject({ ok: true });
     expect(await 改项目(乙, 项目id, { ...交, dealDemand: "样机 2 台" })).toEqual({ ok: true, 变了: [] });
     // 只改金额：成交钱那几格不动；不传这几格（老的入口）= 不动
     expect(await 改项目(乙, 项目id, { ...基, amount: 500 })).toMatchObject({ ok: true, 变了: ["amount"] });

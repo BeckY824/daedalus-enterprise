@@ -228,7 +228,7 @@ describe("占位值：和服务端一个口径", () => {
 
 describe("打开时格子里的值", () => {
   it("占位值、0 不带进来，旁边说一句为什么", () => {
-    const p = 项目({ name: "暂无", 成交钱: { dealDemand: "-", contractAmount: 0, contractCurrency: null, depositAmount: null, depositCurrency: null }, 项目新字段: { painPoints: "暂无" } });
+    const p = 项目({ name: "暂无", 成交钱: { dealDemand: "-", contractAmount: 0, contractCurrency: null, depositAmount: null, depositCurrency: null, brokerFee: null, otherFee: null }, 项目新字段: { painPoints: "暂无" } });
     expect(初始草稿("项目名称", p)).toBeNull();
     expect(初始草稿("需求描述", p)).toBeNull();
     expect(初始草稿("痛点标注", p)).toBeNull();

@@ -77,7 +77,8 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法 } from "./money-cell";
+import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
@@ -231,6 +232,8 @@ export type 项目详情 = {
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
   成交钱?: 项目成交钱;
+  /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
+  可开票手改?: number | null;
   /**
    * 企业版痛点标注、合同状态（迁移 101）：不是企业版不传；某一项字段权限是「藏」就没有那个键（不摆那一行、编辑框不交）。
    * 合同状态空着是 null（写「—」，下拉能选回「—」）
@@ -1076,7 +1079,7 @@ export default function ProjectDetail({
       后果: 勾
         ? [
           { 标: "不能并", 话: "勾上后这个项目不能做项目合并", 级: "警" },
-          { 标: "取消标记", 话: `${已开票撤回天数} 天内只有系统管理员能取消已开票标记，过了 ${已开票撤回天数} 天谁都不能改`, 级: "危" },
+          { 标: "取消标记", 话: `${已开票撤回天数} 天内财务和系统管理员都能取消已开票标记，过了 ${已开票撤回天数} 天只有系统管理员能取消`, 级: "危" },
           { 标: "留痕", 话: "谁勾的、何时、项目负责人是谁记进历史变更和操作日志，负责人打开项目看得到" },
         ]
         : [
@@ -1534,6 +1537,28 @@ export default function ProjectDetail({
               编辑器={钱编辑器("合同金额")}
             />
           </div>
+          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
+            <div key={列} {...资料行()}>
+              <span {...键}>{名}</span>
+              <ProjectInlineField<钱格值>
+                名={名}
+                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
+                能改={字段能改("商机金额")}
+                回车存
+                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
+                存={(v) => 存钱格(名, v)}
+                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
+              />
+            </div>
+          ))}
+          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
+          <div {...资料行()}>
+            <span {...键}>可开票金额</span>
+            {(() => {
+              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
+              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+            })()}
+          </div>
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1583,7 +1608,7 @@ export default function ProjectDetail({
         </>
       )}
       {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
-          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
+          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
       {p.已开票 && (
         <div {...资料行()} data-testid="proj-invoiced">
           <span {...键}>已开票</span>
