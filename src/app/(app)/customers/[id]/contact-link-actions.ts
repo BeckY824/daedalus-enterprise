@@ -20,6 +20,7 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { 记联系号码改动 } from "@/lib/enterprise/contact-change-log";
 import { 看全部, 同事的客户, 只读话, 只读客户 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 不在了 } from "@/lib/not-there";
@@ -220,8 +221,9 @@ export async function 设为主号(contactId: string, 号码id: string): Promise
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: contactId,
       summary: `把${全称或显名(人.customer)}的联系人「${人.name || "—"}」的主号换成 ${r.新}`,
-      detail: { 原主号: r.原 ?? "（空）", 新主号: r.新, ...(r.补了原号 ? { 说明: "原主号补进号码几行" } : r.原号满了 ? { 说明: `号码已记满 ${每人最多号码} 个，原主号没补进号码几行，只记在这条里` } : {}) },
+      detail: { 改前: { 联系方式: `主号 ${r.原 ?? "（空）"}` }, 改后: { 联系方式: `主号 ${r.新}` }, 原主号: r.原 ?? "（空）", 新主号: r.新, ...(r.补了原号 ? { 说明: "原主号补进号码几行" } : r.原号满了 ? { 说明: `号码已记满 ${每人最多号码} 个，原主号没补进号码几行，只记在这条里` } : {}) },
     });
+    await 记联系号码改动({ user: me, customerId: 人.customerId, 姓名: 人.name, 前: `主号 ${r.原 ?? "（空）"}`, 后: `主号 ${r.新}` });
     刷新(人.customerId);
     return { ok: true };
   } catch (e) {
