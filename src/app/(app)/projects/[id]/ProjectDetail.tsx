@@ -77,9 +77,8 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法 } from "./money-cell";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
-import { 放回额度预告 } from "../../customers/pool-actions";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
@@ -2131,7 +2130,7 @@ export default function ProjectDetail({
       set预告话(null);
       set放回框(true);
       // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
-      void 放回额度预告(1).then((预) => set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null)).catch(() => {});
+      void 项目放回额度预告().then((预) => set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null)).catch(() => {});
       return;
     }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示

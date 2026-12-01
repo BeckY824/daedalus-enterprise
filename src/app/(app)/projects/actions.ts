@@ -669,6 +669,11 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
   } catch (e) { return 不在了(e); }
 }
 
+/** E-612：放回前预告今天会不会挂待上级审批（项目详情的放回框用）；取数在 customers/pool-actions */
+export async function 项目放回额度预告() {
+  return (await import("../customers/pool-actions")).放回额度预告(1);
+}
+
 /** 负责人把项目放回项目公海（线索 / 商机阶段） */
 export async function 放回项目公海(projectId: string, 原因?: string | null) {
   try {

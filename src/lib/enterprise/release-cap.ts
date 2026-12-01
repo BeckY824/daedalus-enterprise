@@ -155,3 +155,40 @@ export async function 通知申请人结果(
     key: `release-cap-done:${首行id}`,
   });
 }
+
+/** 系统管理员放回公海不受限但留痕（E-615）：每次放回写一条操作日志（谁、哪天、几条，批量一条带条数和 ids），日志里动作叫「管理员放回公海」 */
+export async function 记管理员放回(me: 谁 & { name?: string }, org: 组织 | null, kind: "customer" | "project", ids: string[]): Promise<void> {
+  if (!企业版() || !org || !ids.length || !是系统管理员(me, org)) return;
+  const { recordAudit } = await import("@/lib/audit");
+  await recordAudit({
+    user: me as Parameters<typeof recordAudit>[0]["user"], action: "admin-release", entity: kind === "customer" ? "Customer" : "Project",
+    entityId: ids.length === 1 ? ids[0] : null,
+    summary: `系统管理员放回公海 ${ids.length} 条${kind === "customer" ? "客户" : "项目"}（${beijingDay(new Date())}）`,
+    detail: { 条数: ids.length, ids, 日: beijingDay(new Date()) },
+  });
+}
+
+/**
+ * 挂着待审批的项目 id（E-615）：待审批的项目本身 + 待审批客户名下还没进公海的项目。
+ * 这些线索「退出超时计时、不计持有」：超时扫描（reply-overdue 链上的）、持有数（project/db 持有数）都排除它们；
+ * 批准进公海、驳回（从驳回时刻起重新计时，见 驳回后重新计时）、作废后恢复。userId 给了只看他名下的
+ */
+export async function 待审批的项目ids(db: Pick<Prisma.TransactionClient, "entReleaseCap" | "project">, userId?: string): Promise<string[]> {
+  const 行 = await db.entReleaseCap.findMany({ where: { status: "待审批", ...(userId ? { userId } : {}) }, select: { kind: true, targetId: true } });
+  if (!行.length) return [];
+  const 项目 = new Set(行.filter((r) => r.kind === "project").map((r) => r.targetId));
+  const 客户 = 行.filter((r) => r.kind === "customer").map((r) => r.targetId);
+  if (客户.length) for (const p of await db.project.findMany({ where: { customerId: { in: 客户 }, pooledAt: null }, select: { id: true } })) 项目.add(p.id);
+  return [...项目];
+}
+
+/** 驳回（或作废）后从这一刻起重新正常计时：这些项目的超时链从现在起算，不补算待审批期间的时间 */
+export async function 驳回后重新计时(行们: { kind: string; targetId: string }[], 现在: Date = new Date()): Promise<void> {
+  const 客户 = 行们.filter((r) => r.kind === "customer").map((r) => r.targetId);
+  const ids = new Set(行们.filter((r) => r.kind === "project").map((r) => r.targetId));
+  if (客户.length) for (const p of await prisma.project.findMany({ where: { customerId: { in: 客户 }, pooledAt: null }, select: { id: true } })) ids.add(p.id);
+  if (!ids.size) return;
+  // 有链的：起点挪到现在、清已提醒标记；没链的：靠 replyStartAt 从现在起算
+  await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: [...ids] }, stoppedAt: null }, data: { since: 现在, anchorAt: 现在, overdueAt: null } });
+  await prisma.project.updateMany({ where: { id: { in: [...ids] }, replyOverdue: { is: null } }, data: { replyStartAt: 现在, replyEndAt: null } });
+}

@@ -26,7 +26,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
-import { 占额度们, 通知待审批, 额度话 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -862,7 +862,9 @@ export const 算持有 = { ...算持有底, NOT: [仅记录用的, 待认领条�
 
 export async function 持有数(db: Pick<Prisma.TransactionClient, "project">, userId: string): Promise<number> {
   // 数的是 userId 手上真有几个，不按谁在看限定（11-03 A3-1：市场管理分配时看不到别人名下的，少数了、突破上限）
-  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有 } }));
+  // E-615：挂着待审批放回的线索不计入持有（批了进公海、驳回后才重新算）
+  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">, userId);
+  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) } }));
 }
 
 /** 几个人各自持有几个（同 持有数 的口径，一次查完）：公海「分配给同事」选人框写「n / 上限」、满了置灰用（只读） */
@@ -870,7 +872,8 @@ export async function 各人持有数(db: Pick<Prisma.TransactionClient, "projec
   const 们 = [...new Set(userIds)];
   const 数: Record<string, number> = Object.fromEntries(们.map((id) => [id, 0]));
   if (!们.length) return 数;
-  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有 }, _count: { _all: true } }));
+  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">);
+  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } }));
   for (const g of 组) if (g.ownerId) 数[g.ownerId] = g._count._all;
   return 数;
 }
@@ -1085,6 +1088,8 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id);
     return r;
   }
+  // E-615：系统管理员不受限但留痕
+  if (r.ok && !(选项?.分配放行)) await 记管理员放回(me, org, "project", [String(projectId ?? "")]);
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
   // 客户跟着进了客户公海：关掉的挂靠申请事务提交了再通知申请人（P-挂靠-01 / 02）
@@ -1410,8 +1415,10 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
   const 节点 = [...new Set([...Object.keys(规则.超时回收.节点天数), ...Object.keys(规则.超时回收.外贸节点天数 ?? {})])];
   const 有默认 = !!字典of(企业版()).默认超时天数;
   if (!规则.超时回收.开 || (!节点.length && !有默认)) return [];
+  const 挂 = await 待审批的项目ids(prisma); // E-615：待审批放回的线索退出超时回收
   const 们 = await 补回收起点留痕(await prisma.project.findMany({
     where: {
+      ...(挂.length ? { id: { notIn: 挂 } } : {}),
       pooledAt: null, result: null, phase: { in: [...能进公海的阶段] }, ...(有默认 ? {} : { node: { in: 节点 } }), customer: { pool: { is: null } }, ...(ownerId ? { ownerId } : {}),
       ...验证中不收(),
     },

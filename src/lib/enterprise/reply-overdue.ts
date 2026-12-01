@@ -118,6 +118,7 @@
  * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑），排在定时分配、指定回复提醒后面。
  * 一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键；链走到哪一步记在 EntReplyOverdue（迁移 150）。任何一步出错只记日志，从不往外抛
  */
+import { 待审批的项目ids } from "./release-cap";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
@@ -589,10 +590,13 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
   const 早 = 往回看起点(现在, 起链往回看天);
   const 晚 = new Date(现在.getTime() - 超时提醒分钟 * 分);
   const 分配早 = 往回看起点(现在, 分配起链往回看天);
+  // E-615：待审批放回的线索退出超时计时（不提醒、不转走 / 收回），驳回后从驳回时刻起重新计
+  const 待审批们 = await 待审批的项目ids(prisma);
   const 没在走 = { OR: [{ replyOverdue: { is: null } }, { replyOverdue: { is: { stoppedAt: { not: null } } } }] };
   const 行们: 链行[] = await prisma.project.findMany({
     where: {
       phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
+      ...(待审批们.length ? { id: { notIn: 待审批们 } } : {}),
       OR: [
         { replyOverdue: { is: { stoppedAt: null } } },
         { AND: [没在走, { replyEndAt: { gte: 早, lte: 晚 } }] },

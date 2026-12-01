@@ -3,7 +3,8 @@
 import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
-import { 放回额度预告, 退回原因选项 } from "./pool-actions";
+import * as 池动作 from "./pool-actions";
+import { 退回原因选项 } from "./pool-actions";
 import { 预告话 } from "@/lib/enterprise/release-cap-words";
 
 // 原负责人领不回、也看不到（企业版口径，pool-rules.ts）；这个框只有企业版弹（11-03 B1-2）
@@ -19,7 +20,8 @@ export const 退回后果: 后果条[] = [
 /** E-612：今天放回超 20 条的，确认框里多摆一条「待审批」；预告取不到 = 不摆，不挡放回 */
 export async function 额度后果条(条数: number): Promise<后果条[]> {
   try {
-    const 预 = await 放回额度预告(条数);
+    // 命名空间取用：取不到（桩、老页面）就当没有预告，不挡放回
+    const 预 = await 池动作.放回额度预告(条数);
     return 预.会挂起 > 0 ? [{ 标: "待审批", 级: "警", 话: 预告话(预.已用, 预.会挂起, 预.审批人) }] : [];
   } catch {
     return [];

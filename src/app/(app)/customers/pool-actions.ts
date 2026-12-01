@@ -38,7 +38,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 历史负责人, 历史负责人们, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
-import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 能批, 抢定, 通知申请人结果, 每日上限, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
@@ -266,6 +266,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
     刷新(ids);
     return { ok: true, updated: 0, unchanged: 已在.length, 没权限, 待审批: 待审批数, 放了: [] };
   }
+  if (!跳过限额) await 记管理员放回(me, 组织, "customer", 放了的.map((x) => x.id)); // E-615：系统管理员不受限但留痕
   忘掉企业版范围(); // 原负责人回避名单变了，这一下就要看不到（范围缓存 10 秒）
   // 进公海关掉的挂靠申请：事务提交了再通知申请人（P-挂靠-01 / 02）
   if (企业版()) await 进公海挂靠通知(放了的.map((c) => c.id));
@@ -1128,7 +1129,8 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
   const 成: string[] = [];
   const 没成: { id: string; 原因: string }[] = [];
   const 作废 = async (id: string, 原因: string) => {
-    await prisma.entReleaseCap.update({ where: { id }, data: { status: "已作废", note: 原因 } });
+    const 行 = await prisma.entReleaseCap.update({ where: { id }, data: { status: "已作废", note: 原因 } });
+    await 驳回后重新计时([行]); // 没放成：线索留在他名下，从现在起重新计时
     没成.push({ id, 原因 });
   };
   for (const 行 of 行们) {
@@ -1202,6 +1204,7 @@ export async function 驳回放回(ids: string[], 理由原文: string): Promise
   const 抢到 = new Set(await 抢定(门.行们.map((r) => r.id), "已驳回", 门.me.id, 理由));
   const 驳 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!驳.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
+  await 驳回后重新计时(驳);
   const 按人 = new Map<string, string[]>();
   for (const r of 驳) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
   for (const [人, rows] of 按人) await 通知申请人结果(人, false, rows.length, 门.me.name, rows[0], 理由);

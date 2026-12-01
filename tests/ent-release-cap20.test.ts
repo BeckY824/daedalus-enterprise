@@ -24,7 +24,8 @@ import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 待我批的放回 } from "@/lib/enterprise/release-cap";
+import { 持有数 } from "@/lib/project/db";
+import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { beijingDay } from "@/lib/business-clock";
 
@@ -360,5 +361,64 @@ describe("E-612 不计入的入口", () => {
     await 加(丙.id, "已放回");
     await 加(乙.id, "已放回", "2020-01-01");
     expect((await 以(乙, () => 放回额度预告(0))).已用).toBe(3);
+  });
+});
+
+describe("E-615 待审批期间退出超时计时、不计持有；系统管理员留痕", () => {
+  it("待审批的项目 / 待审批客户名下的项目：不计持有；批准进公海或驳回后恢复计数", async () => {
+    const c1 = await 客户(乙.id, "持有客户一");
+    const c2 = await 客户(乙.id, "持有客户二");
+    const p1 = await 项目(乙.id, c1, "持有项目一");
+    const p2 = await 项目(乙.id, c2, "持有项目二");
+    const 基 = await 持有数(raw, 乙.id);
+    expect(基).toBe(2);
+    await 垫(乙, 20);
+    await 以(乙, async () => 放进公海([c1], await 原因())); // 客户挂审批：名下项目 p1 也退出
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([p1]);
+    expect(await 持有数(raw, 乙.id)).toBe(1);
+    await 以(乙, () => 放回项目公海(p2));
+    expect(await 持有数(raw, 乙.id)).toBe(0);
+    const 行们 = await raw.entReleaseCap.findMany({ where: { status: "待审批" } });
+    await 以(上级, () => 驳回放回(行们.map((x) => x.id), "不放"));
+    expect(await 持有数(raw, 乙.id)).toBe(2);
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([]);
+  });
+
+  it("驳回后从驳回时刻重新计时：超时链的起点挪到驳回那一刻、提醒标记清掉", async () => {
+    await 垫(乙, 20);
+    const c = await 客户(乙.id, "计时客户");
+    const p = await 项目(乙.id, c, "计时项目");
+    const 旧 = new Date(Date.now() - 5 * 86400_000);
+    await raw.entReplyOverdue.create({ data: { projectId: p, anchorAt: 旧, holderId: 乙.id, since: 旧, overdueAt: 旧 } });
+    await 以(乙, () => 放回项目公海(p));
+    const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: p } }))!;
+    const 前 = Date.now();
+    await 以(上级, () => 驳回放回([行.id], "不放"));
+    const 链 = (await raw.entReplyOverdue.findUnique({ where: { projectId: p } }))!;
+    expect(链.since.getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect(链.overdueAt).toBeNull();
+  });
+
+  it("待审批的线索不进超时扫描的链（链上的查询排除它）", () => {
+    const 源 = readFileSync("src/lib/enterprise/reply-overdue.ts", "utf8");
+    expect(源).toContain("待审批的项目ids(prisma)");
+    expect(源).toContain("id: { notIn: 待审批们 }");
+    expect(readFileSync("src/lib/project/db.ts", "utf8")).toContain("待审批放回的线索退出超时回收");
+  });
+
+  it("系统管理员放回（批量一条带条数和 ids、项目一条）都写「管理员放回公海」日志，普通销售不写", async () => {
+    const ids = await 多个客户(乙.id, 3);
+    await 以(总管, async () => 放进公海(ids, await 原因()));
+    const c = await 客户(乙.id, "管理员项目客户");
+    const p = await 项目(乙.id, c, "管理员项目");
+    await 以(总管, () => 放回项目公海(p));
+    const 日志 = await raw.auditLog.findMany({ where: { action: "admin-release" }, orderBy: { at: "asc" } });
+    expect(日志).toHaveLength(2);
+    expect(JSON.parse(日志[0].detail!)).toMatchObject({ 条数: 3, ids: expect.arrayContaining(ids) });
+    expect(日志[0].userId).toBe(总管.id);
+    expect(JSON.parse(日志[1].detail!)).toMatchObject({ 条数: 1 });
+    const [x] = await 多个客户(丙.id, 1);
+    await 以(丙, async () => 放进公海([x], await 原因()));
+    expect(await raw.auditLog.count({ where: { action: "admin-release" } })).toBe(2);
   });
 });
