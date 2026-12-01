@@ -36,7 +36,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { MeaningNote, 意义话of } from "@/components/FollowMeaningLine";
+import { MeaningNote, 意义话of, 内容没动不说 } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -804,7 +804,7 @@ export default function FollowUpForm({
     内容框下面那一行（F-052）：改已有的、内容没动的不说（服务端只在内容改了时拦）；
     AI 解析过的同样只量框里最后的内容，同服务端
   */
-  const 意义话 = record?.id && (内容 ?? "").trim() === (record.content ?? "").trim() ? null
+  const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
     : 意义话of({ 内容, 类型: type, 标题: record?.title }, 判定);
   const 内容提示 = 意义话 ? <MeaningNote 话={意义话} /> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
