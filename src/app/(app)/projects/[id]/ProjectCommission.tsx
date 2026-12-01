@@ -57,7 +57,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {t.线下结清 && (
         <div className="pd-cm-row" data-testid="commission-offline">
           <span className="pd-cm-k">提成</span>
-          <span>{线下结清文案}</span>
+          <span className="pd-cm-desc" title={线下结清文案}>{线下结清文案}</span>
           {t.能标线下结清 && (
             <Popconfirm title="撤销后按系统规则计提；已在订单且填了底价的，会当场固定实际提成。确定撤销？" okText="撤销" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, false), "已撤销")}>
               <Button type="link" size="small" disabled={忙}>撤销标记</Button>
@@ -68,7 +68,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {t.待判定 && (
         <div className="pd-cm-row pd-cm-pending" data-testid="commission-pending">
           <span className="pd-cm-k">提成</span>
-          <span>{待判定文案}</span>
+          <span className="pd-cm-desc" title={待判定文案}>{待判定文案}</span>
           {t.能判待判定 && (
             <Space size={4} className="pd-cm-pending-act">
               <Popconfirm title="确认这个项目的提成已经线下结清？确认后不在系统计提。" okText="线下已结清" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清")}>
