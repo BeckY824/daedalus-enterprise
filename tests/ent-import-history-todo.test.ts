@@ -34,6 +34,7 @@ const 读 = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  vi.stubEnv("CRM_IMPORT_BACKFILL", "1"); // 启动回填默认关，这份用例测的是开着的行为
   await resetDb();
   王 = await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } });
   李 = await prisma.user.create({ data: { email: "l@t", password: "x", name: "李", role: "SALES" } });
@@ -565,5 +566,41 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
     const 报 = await 导入标记回填二();
     expect(报).toMatchObject({ 导入的: 1, 卡着的: 0, 卡着其中已是导入的: 1 });
     expect(await 读(p.id)).toMatchObject({ importTodo: "待认领" });
+  });
+});
+
+describe("启动回填总开关 CRM_IMPORT_BACKFILL（默认关）", () => {
+  const 重置 = () => {
+    (globalThis as unknown as { __entImportMarkFill?: unknown }).__entImportMarkFill = undefined;
+    (globalThis as unknown as { __entImportMarkFill2?: unknown }).__entImportMarkFill2 = undefined;
+  };
+  it("开关关（没设 / 不是 1）：两次回填都不跑，项目行不变、没日志、没记号；打开后还能跑一次", async () => {
+    for (const 值 of [undefined, "", "0"]) {
+      vi.stubEnv("CRM_IMPORT_BACKFILL", 值 as string);
+      if (值 === undefined) delete process.env.CRM_IMPORT_BACKFILL;
+      重置();
+      const p = await 导入线索("甲");
+      const 前 = await 读(p.id);
+      expect(await 导入标记回填一次()).toBe(0);
+      expect(await 导入标记回填二一次()).toBe(0);
+      expect(await 读(p.id)).toEqual(前);
+      expect(await prisma.auditLog.count({ where: { entity: "Setting" } })).toBe(0);
+      expect(await prisma.setting.count({ where: { key: { in: ["enterprise.import_history.backfilled", "enterprise.import_history.backfilled2"] } } })).toBe(0);
+      await prisma.project.deleteMany({});
+    }
+    vi.stubEnv("CRM_IMPORT_BACKFILL", "1");
+    重置();
+    await 导入线索("乙");
+    expect(await 导入标记回填一次()).toBe(1);
+    expect(await prisma.setting.count({ where: { key: "enterprise.import_history.backfilled" } })).toBe(1);
+    重置();
+    expect(await 导入标记回填一次()).toBe(0); // 开着也只跑一次
+  });
+  it("关着时只读展示不报错", async () => {
+    vi.stubEnv("CRM_IMPORT_BACKFILL", "0");
+    重置();
+    await 导入线索("甲");
+    expect(await 全部历史待补的ids()).toEqual([]);
+    expect(await 各人历史待补数()).toEqual({});
   });
 });
