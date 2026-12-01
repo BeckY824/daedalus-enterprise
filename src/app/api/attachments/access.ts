@@ -136,9 +136,9 @@ async function 认沟通(followUpId: string, 要改: boolean | "删"): Promise<{
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
   if (!f) {
     // 创建人只读（E-613，同市场 P-看-20 按记录人判）：只因创建人身份看得到的客户，本人记的那条的截图、录音本人能看（限定层不放开沟通表，按 id 取全再核）；
-    // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行
+    // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行；挂在回收站项目 / 项目公海里的也不给（同负责人那边 认项目 404）
     if (!要改) {
-      const 本人的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id }, select: { customerId: true, projectNode: { select: { projectId: true } } } }));
+      const 本人的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id, projectNode: { is: { project: { is: { deletedAt: null, pooledAt: null } } } } }, select: { customerId: true, projectNode: { select: { projectId: true } } } }));
       if (本人的?.projectNode && (await 仅创建人看得到的(defaultClient, [本人的.customerId])).size) return { 叫法: "这条沟通记录" };
     }
     return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };

@@ -255,6 +255,83 @@ describe("沟通按记录人分（E-613，同市场 P-看-20）：创建人看�
   });
 });
 
+describe("本人记的沟通截图收紧（E-613 审查）：不在名单里的客户、软删、回收站项目、项目公海都 404；汇总翻页不带被遮", () => {
+  const 项目于 = (customerId: string, name: string, extra: Record<string, unknown> = {}) => raw.project.create({ data: { name, customerId, creatorId: 负责, ownerId: 负责, phase: "商机", node: "明确需求", ...extra } });
+  const 记 = async (customerId: string, projectId: string, ownerId: string, title: string, 时 = 1) => {
+    const f = await raw.followUp.create({ data: { customerId, title, content: `${title}正文`, type: "PHONE", ownerId, occurredAt: new Date(Date.now() - 时 * 60_000) } });
+    await raw.followUpProject.create({ data: { followUpId: f.id, projectId, node: "明确需求" } });
+    await raw.attachment.create({ data: { followUpId: f.id, name: `${title}.png`, mime: "image/png", size: 10, sha256: `sha-${f.id}`, userId: ownerId } });
+    return f.id;
+  };
+  const 看 = (id: string) => 作为(创销, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: id }, false));
+  const 是404 = async (id: string) => { const r = await 看(id); return "错" in r && r.状态 === 404; };
+  it("本人记在不在名单里的客户（公海、别人的）名下的带图沟通：截图 404", async () => {
+    当(创销);
+    const 公海客户 = (await 客户("K6销售建的进了公海")).id;
+    const 别人客户 = (await 客户("K8无关")).id;
+    const a = await 记(公海客户, (await 项目于(公海客户, "PK6")).id, 创销, "公海本人");
+    const b = await 记(别人客户, (await 项目于(别人客户, "PK8")).id, 创销, "别人客户本人");
+    expect(await 是404(a)).toBe(true);
+    expect(await 是404(b)).toBe(true);
+  });
+  it("客户进公海后 / 沟通软删后：本人那条截图 404", async () => {
+    当(创销);
+    const k = (await raw.customer.create({ data: { name: "收紧甲", phone: "13900000010", salesOwnerId: 负责 } })).id;
+    await raw.customerCreator.create({ data: { customerId: k, userId: 创销 } });
+    const f = await 记(k, (await 项目于(k, "PK10")).id, 创销, "本人K10");
+    expect("错" in (await 看(f))).toBe(false);
+    await raw.followUp.update({ where: { id: f }, data: { deletedAt: new Date() } });
+    expect(await 是404(f)).toBe(true);
+    await raw.followUp.update({ where: { id: f }, data: { deletedAt: null } });
+    expect("错" in (await 看(f))).toBe(false);
+    await raw.customerPool.create({ data: { customerId: k } });
+    忘掉企业版范围();
+    expect(await 是404(f)).toBe(true);
+    await raw.customerPool.deleteMany({ where: { customerId: k } });
+    忘掉企业版范围();
+  });
+  it("本人记在回收站项目 / 项目公海项目上：截图 404，正文照给（同市场：本人记的不遮），不带图", async () => {
+    当(创销);
+    const k = (await raw.customer.create({ data: { name: "收紧乙", phone: "13900000011", salesOwnerId: 负责 } })).id;
+    await raw.customerCreator.create({ data: { customerId: k, userId: 创销 } });
+    const 好 = await 项目于(k, "PK11好");
+    const 删 = await 项目于(k, "PK11删", { deletedAt: new Date() });
+    const 海 = await 项目于(k, "PK11海", { pooledAt: new Date() });
+    const 好f = await 记(k, 好.id, 创销, "本人好项目");
+    const 删f = await 记(k, 删.id, 创销, "本人删项目");
+    const 海f = await 记(k, 海.id, 创销, "本人海项目");
+    expect("错" in (await 看(好f))).toBe(false);
+    expect(await 是404(删f)).toBe(true);
+    expect(await 是404(海f)).toBe(true);
+    const r = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k));
+    const 行 = (id: string) => r.rows.find((x) => x.id === id);
+    expect(行(好f)?.附件?.length).toBe(1);
+    expect(行(删f)?.content).toContain("本人删项目正文");
+    expect(行(删f)?.附件).toBeUndefined();
+    expect(行(海f)?.content).toContain("本人海项目正文");
+    expect(行(海f)?.附件).toBeUndefined();
+  });
+  it("汇总翻页：本人记 55 条，第二页（带 before）不带被遮那格、hasMore 正确", async () => {
+    当(创销);
+    const k = (await raw.customer.create({ data: { name: "收紧丙", phone: "13900000012", salesOwnerId: 负责 } })).id;
+    await raw.customerCreator.create({ data: { customerId: k, userId: 创销 } });
+    const p = (await 项目于(k, "PK12")).id;
+    await raw.followUp.createMany({ data: Array.from({ length: 55 }, (_, i) => ({ customerId: k, title: `本${i}`, content: "x", type: "PHONE", ownerId: 创销, occurredAt: new Date(Date.now() - (i + 10) * 60_000) })) });
+    await 记(k, p, 负责, "别人K12", 0);
+    const 第一 = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k));
+    expect(第一.rows.length).toBe(50);
+    expect(第一.hasMore).toBe(true);
+    expect(第一.被遮?.条数).toBe(1);
+    expect(第一.被遮?.创建人).toBe(true);
+    const 末 = 第一.rows[49];
+    const 第二 = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k, { occurredAt: new Date(末.occurredAt).toISOString(), id: 末.id }));
+    expect(第二.rows.length).toBe(5);
+    expect(第二.hasMore).toBe(false);
+    expect(第二.被遮).toBeUndefined();
+    expect(第二.rows.every((x) => x.content === "x")).toBe(true);
+  });
+});
+
 describe("创建人负责着名下在推项目：不再算只读", () => {
   it("创建人负责的在推项目挂在别人负责的客户上：客户不降只读，项目上记沟通成功", async () => {
     const 号 = await raw.customer.create({ data: { name: "K9创建人负责项目", phone: "13900000099", salesOwnerId: 负责 } });

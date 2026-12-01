@@ -36,7 +36,7 @@ import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 
 export type 沟通游标 = { occurredAt: string; id: string };
-/** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格） */
+/** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格；创建人只读那支 = 别人记的那几条，翻页不带，本人记的不进这一格） */
 export type 汇总页 = { rows: FollowUpRow[]; hasMore: boolean; 被遮?: { 条数: number; 最近: string; 创建人?: true } };
 export const 汇总每页 = 50;
 /** 一位客户最多汇总多少个项目（查询里 in 的上限；正常远到不了） */
@@ -415,7 +415,11 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
     别的客户名下那几条（关联项目带进来的）不一定过得了，带了会是点不开的破图，所以不带
   */
   // 创建人只读那一支：本人记的、挂了项目的就带（项目本身看不到，附件接口认沟通 同一道只认记录人）
-  const 带附件 = (f: (typeof 页)[number]) => f.customerId === customerId && (仅创建 ? !!f.projectNode : !!项目of(f));
+  // 挂在回收站项目 / 项目公海里的不带图（附件接口 认沟通 同一道 404）；正文照给（同市场那支：本人记的不遮）
+  const 创建人可带图项目 = 仅创建 && 页.some((f) => f.projectNode)
+    ? new Set((await 看全部(() => prisma.project.findMany({ where: { id: { in: [...new Set(页.flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] }, deletedAt: null, pooledAt: null }, select: { id: true } }))).map((p) => p.id))
+    : new Set<string>();
+  const 带附件 = (f: (typeof 页)[number]) => f.customerId === customerId && (仅创建 ? !!f.projectNode && 创建人可带图项目.has(f.projectNode.projectId) : !!项目of(f));
   const 挂项目的 = 页.filter(带附件).map((f) => f.id);
   // 本人售后那几条里 30 分钟内的（本人限时改，follow-perm.ts）：沟通类型、不是导入 / 系统留痕；没有就不查
   const 现在 = new Date();
