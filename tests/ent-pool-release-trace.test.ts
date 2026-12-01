@@ -1,6 +1,6 @@
 /**
  * 12-02 上线第二、三件（客户 E-628 四、E-615 一）：
- *   2. 改联系人 / 领取分配后 2 分钟内放回：打标记，只标不拦；超过 2 分钟不标
+ *   2. 改联系人后 2 分钟内放回：打标记，只标不拦；超过 2 分钟不标
  *   3. 管理员（别人的客户）代放回：留痕写明操作人、原负责人、原因；自己放自己的、没有标记的不多记
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
-import { 记放回留痕, 标记改联系人, 标记刚到手 } from "@/lib/enterprise/pool-release-trace";
+import { 记放回留痕, 标记改联系人 } from "@/lib/enterprise/pool-release-trace";
 
 let 甲: { id: string; name: string }, 乙: { id: string; name: string };
 let cid: string;
@@ -63,9 +63,9 @@ describe("放回留痕：代放回与 2 分钟内放回", () => {
     expect((await 日志们("Customer", cid)).filter((l) => l.detail?.includes(标记改联系人))).toHaveLength(1);
   });
 
-  it("领取 / 分配到手 2 分钟内放回：打标记", async () => {
+  it("领取后 2 分钟内放回、没改联系人：不打标", async () => {
     await prisma.customerOwnerLog.create({ data: { customerId: cid, userId: 甲.id, fromOwnerId: null, toOwnerId: 乙.id, kind: "claim" } });
     await 记放回留痕(乙, [{ 类: "Customer", id: cid, 客户id: cid, 原负责人: 乙.id }], null);
-    expect((await 日志们("Customer", cid)).filter((l) => l.detail?.includes(标记刚到手))).toHaveLength(1);
+    expect((await 日志们("Customer", cid)).filter((l) => l.detail?.includes("标记"))).toHaveLength(0);
   });
 });
