@@ -17,7 +17,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import {
-  超时转扫一遍, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀,
+  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀,
 } from "@/lib/enterprise/reply-overdue";
 import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体 } from "@/lib/enterprise/cn-workday";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
@@ -134,6 +134,26 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     await 超时转扫一遍(京("2026-12-01 14:30"));
     expect(await 已自动转次数(p.id)).toBe(3);
     expect(await 满通知(市管.id)).toHaveLength(1);
+  });
+
+  it("4 个工作小时那类（销售自建的第一位）转走也计入 3 次：第 1 次 4 小时 + 接手人 1 小时 ×2 转满，第 4 次不转、只提醒建线索人的直属上级一条，首页没有转走倒计时", async () => {
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 老板.id } });
+    忘掉企业版范围();
+    const cid = (await prisma.customer.create({ data: { name: "自建客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "自建联系人", phone: "13900008888" } } } })).id;
+    const p = await prisma.project.create({ data: { name: "自建线索", customerId: cid, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-11-20 10:00") } });
+    // 自建第一位：10:00 起算，14:00 提醒、14:30 转（第 1 次）；接手人 1 小时：15:30 提醒、16:00 转；17:00 提醒、17:30 转（第 3 次）
+    for (const t of ["13:59", "14:00", "14:30", "15:30", "16:00", "17:00", "17:30"]) await 超时转扫一遍(京(`2026-11-20 ${t}`));
+    expect(await 已自动转次数(p.id)).toBe(自动转上限);
+    const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId;
+    // 第 4 次：18:30 提醒（写明不再转）、19:00 该转的点不转
+    expect(await 超时转扫一遍(京("2026-11-20 18:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 19:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId).toBe(最后);
+    expect(await 已自动转次数(p.id)).toBe(3);
+    expect(await 满通知(老板.id)).toHaveLength(1);
+    const 首页 = (await 我超时未跟进的(最后)).find((x) => x.id === p.id);
+    expect(首页).toBeTruthy();
+    expect(首页!.转走于).toBeNull();
   });
 
   it("转满已提醒后清理通知记录：不再发第二次（链不再每分钟重查）", async () => {
