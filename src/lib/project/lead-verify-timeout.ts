@@ -25,6 +25,7 @@ import { 自动落定开着, 自动落定生效key, 自动落定生效时刻 } f
 import { 重复咨询来源 } from "./system-created";
 import { 有效线索节点 } from "./stage-gates";
 import { 实际待, 无效交给, 被等的人们, 到期落定, type 待哪步 } from "./lead-verify";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 export const 验证时限通知种类 = "验证时限";
 type 钟步 = "市场复核" | "销售终验" | "总管理终判";
@@ -136,6 +137,8 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     return await 在一轮里(async (轮) => {
     const org = await 读组织();
     const 交给 = await 无效交给(org);
+    let 失败 = 0;
+    let 首错: unknown;
     for (const v of 行们) {
       try {
         const 步 = 实际待(v.pending, 交给) as 待哪步 | null;
@@ -213,13 +216,18 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         });
       } catch (e) {
         明细.没落成++;
+        失败++;
+        if (失败 === 1) 首错 = e;
         console.error(`[验证时限] ${v.projectId} 出错，下一遍再试`, e);
       }
     }
+    // 逐行吞错：这一遍全部行都失败才记一条（有行成功或被跳过就不记）
+    if (失败 === 行们.length) 记夜扫结果("验证时限", { e: 首错 }, 0);
     return 明细;
     });
   } catch (e) {
     console.error("[验证时限] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("验证时限", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }

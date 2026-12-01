@@ -152,6 +152,7 @@ import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别�
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 下一天, 前一天, 刷新公司自定日 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -944,6 +945,8 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
       const 转满们 = new Map<string, 转满项[]>();
+      let 失败 = 0;
+      let 首错: unknown;
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
       const 排好 = [...们].sort((a, b) => (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
       const 收齐 = new Map<string, 提醒条[]>();
@@ -969,6 +972,8 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
             await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), 收转出);
           } catch (e) {
             明细.没转成++;
+            失败++;
+            if (失败 === 1) 首错 = e;
             console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
           }
           if (i === 排好.length - 1 || 排好[i + 1].ownerId !== p.ownerId) await 发这位(p.ownerId);
@@ -984,9 +989,12 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       } catch (e) {
         console.error("[超时自动转] 转满提醒没发出去，下一遍再试", e);
       }
+      // 逐行吞错：这一遍全部行都失败才记一条（有行成功就不记）
+      if (失败 === 们.length) 记夜扫结果("超时自动转", { e: 首错 }, 0);
     });
   } catch (e) {
     console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("超时自动转", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
     await 扫描没扫成告警("超时自动转", e);
     return 明细;
   }

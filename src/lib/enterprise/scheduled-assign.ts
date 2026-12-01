@@ -38,6 +38,7 @@ import type { 组织 } from "./org";
 import { 能分配 } from "./lead-assign";
 import { 只读角色 } from "./permissions";
 import { 是系统管理员of } from "./org-core";
+import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */
 export const 系统操作人: SessionUser = { id: 系统.id, name: 系统.name, email: "", role: "ADMIN", title: "" };
@@ -165,6 +166,8 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
         orderBy: [{ scheduledAssignAt: "asc" }, { id: "asc" }],
         select: { id: true, name: true, creatorId: true, scheduledAssignAt: true, scheduledAssignTo: true },
       });
+      let 失败 = 0;
+      let 首错: unknown;
       for (const p of 到点) {
         try {
           const r = await 执行一条定时({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, 系统操作人, 现在);
@@ -172,13 +175,18 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
           else 明细.没分出去++;
         } catch (e) {
           明细.没分出去++;
+          失败++;
+          if (失败 === 1) 首错 = e;
           console.error(`[定时分配] ${p.id} 执行出错`, e);
           await 出错告诉管理员({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, e, 现在);
         }
       }
+      // 逐行吞错：这一遍全部行都失败才记一条（有行成功就不记，个案不算夜扫坏了）
+      if (到点.length && 失败 === 到点.length) 记夜扫结果("定时分配", { e: 首错 }, 0);
     }));
   } catch (e) {
     console.error("[定时分配] 这一遍没扫成，下一遍再试", e);
+    记夜扫结果("定时分配", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }
