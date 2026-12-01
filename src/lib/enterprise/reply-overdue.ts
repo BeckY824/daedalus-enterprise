@@ -1301,12 +1301,12 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   let 排除 = [...new Set([...本轮排除(试过, 原), ...放弃过])];
   const 新轮排除 = [...new Set([原, ...放弃过])];
   let 新一轮 = false;
-  let r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附);
+  let r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在);
   // 这一轮人人都超时过了：开新一轮，仍不给现负责人
   if (!r.ok && r.挑不到 && 新轮排除.length < 排除.length) {
     新一轮 = true;
     排除 = 新轮排除;
-    r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附);
+    r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在);
   }
   if (!r.ok) {
     记没转成(p.id, r.error);
