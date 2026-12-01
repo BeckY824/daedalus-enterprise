@@ -27,6 +27,7 @@ import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 选的原因, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
 import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
 import { 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
@@ -238,10 +239,15 @@ export async function 放进公海(ids: string[], 原因?: unknown): Promise<公
   await 记退回(能放.map((c) => c.id), 1);
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 能放, 选.值, 公海项目);
+  // E-628 四 / E-615 一：管理员（上级、总管理、系统管理员）代放回留痕、2 分钟内放回打标记；只标不拦。客户和跟着进公海的项目各记一行
+  const 留 = await 记放回留痕(me, [
+    ...能放.map((c) => ({ 类: "Customer" as const, id: c.id, 客户id: c.id, 原负责人: c.salesOwnerId || null })),
+    ...(await 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 公海项目 }, kind: "pool-release", userId: me.id, at: { gte: new Date(Date.now() - 60_000) } }, select: { projectId: true, fromOwnerId: true, project: { select: { customerId: true } } } }))).map((l) => ({ 类: "Project" as const, id: l.projectId, 客户id: l.project.customerId, 原负责人: l.fromOwnerId })),
+  ], 选.值 ?? null).catch(() => ({ 代放回: [] as string[] }));
   await recordAudit({
     user: me, action: "pool", entity: "Customer", entityId: 能放.length === 1 ? 能放[0].id : null,
-    summary: `把 ${能放.length} 名${b.customer}放进公海`,
-    detail: { ids: 能放.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}) },
+    summary: `把 ${能放.length} 名${b.customer}放进公海${留.代放回.length ? `（其中 ${留.代放回.length} 条是代放回，原负责人不是操作人）` : ""}`,
+    detail: { ids: 能放.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}), ...(留.代放回.length ? { 代放回: 留.代放回 } : {}) },
   });
   刷新(ids);
   return {

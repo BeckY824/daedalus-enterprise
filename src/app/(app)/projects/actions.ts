@@ -14,6 +14,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 读的我 } from "@/lib/team-scope";
@@ -673,7 +674,12 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    // E-628 四 / E-615 一：放回前读下原负责人（放回后负责人清空），放回后留代放回 / 2 分钟内放回的痕；只标不拦
+    const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
     const r = await 放回公海(me, projectId, 原因);
+    if (r.ok && 原负责人) {
+      await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null).catch(() => null);
+    }
     if (r.ok) {
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));
