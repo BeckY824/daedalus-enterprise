@@ -1,6 +1,7 @@
 "use client";
 
 import { 待审批话 } from "@/lib/enterprise/release-cap-words";
+import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
@@ -472,7 +473,8 @@ export default function RecordView({
   /** 企业版待办卡多摆的两样（P14 第 2 条）：没完成的跟进计划、进行中项目的下一步（10-29 起有一句「做什么」+ 可空的时间；老数据只有时间） */
   const 计划行 = 去项目跟进 ? 待办计划 : [];
   const 下一步行 = 去项目跟进 ? (跟进去处 ?? []).filter((p) => !p.结束 && (p.下一步 || p.下一步文字)) : [];
-  const 待办数 = openTasks.length + 计划行.length + 下一步行.length;
+  // E-560：别人名下的计划（市场留下的）仍列出但不算我的工作量；系统管理员看全部照旧（可操作 = true）
+  const 待办数 = openTasks.length + 计入待办数的计划(计划行).length + 下一步行.length;
 
   /**
    * 待办勾完成：这一条原地留几秒（划线），提示里给「撤销」，然后再收起（交互审查 S7-③）。
@@ -1128,9 +1130,13 @@ export default function RecordView({
     <>
       {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
       {计划行.map((p) => (
-        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className="rec-task">
+        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
-          <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>
+          {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
+          {p.他人 && !p.可操作
+            ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
+            : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
+          {p.他人 && p.标签 && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
@@ -1819,7 +1825,7 @@ export default function RecordView({
 
           {现计划 && 摆法.下次跟进 && 计划话?.错 && <div role="alert" className="cd-task-err">{计划话.话}</div>}
           {现计划 && plan && 摆法.下次跟进 && (
-            <div className="rec-plan" data-focus={`plan:${plan.id}`}>
+            <div className={`rec-plan${plan.他人 ? " is-others" : ""}`} data-focus={`plan:${plan.id}`}>
               <span className="rec-plan-k">下次跟进</span>
               <span className="rec-plan-v">
                 {plan.subject} · {plan.method}
@@ -1828,7 +1834,8 @@ export default function RecordView({
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
               </span>
-              {!只读 && (
+              {plan.他人 && plan.标签 && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
+              {!只读 && plan.可操作 !== false && (
                 <>
                   <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>
                     改
@@ -1940,7 +1947,7 @@ export default function RecordView({
         record={followInit.record}
         initialAiText={followInit.aiText}
         /* 到期了（今天或更早）的那条计划：记完这一笔默认顺手完成它（审查 M9） */
-        待收口计划={plan && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
+        待收口计划={plan && plan.可操作 !== false && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
         完成了计划={(p, 已完成) => void 完成计划(p, `跟进已记录，计划「${p.subject}」一并完成`, 已完成)}
         contacts={contacts}
         opportunities={[]}
