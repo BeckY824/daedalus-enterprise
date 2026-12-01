@@ -42,7 +42,7 @@ function 标量字段(): Record<string, string[]> {
 const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
-  EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings", "poolBoth"],
+  EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],
@@ -699,10 +699,6 @@ const 派生: Record<string, Record<string, string>> = {
 type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
   Customer: {
-    poolLine: {
-      写入方: ["src/lib/enterprise/pool-line.ts"],
-      说明: "公海业务线（迁移 184，E-494）：系统管理员给判不出内贸 / 外贸的公海客户设的线（pool-line.ts 设公海线，服务端动作 设公海业务线）；公海判线链条最后一格只认它，不复用 flowLine",
-    },
     flowLine: {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 158，32G）：名下线索最近一次写的流转线，跟着 Project.flowLine 一起写（flow-line.ts 写流转线，裸 SQL 不碰 updatedAt）；公海按线可见用它",
@@ -719,10 +715,6 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   Project: {
-    poolLine: {
-      写入方: ["src/lib/enterprise/pool-line.ts"],
-      说明: "公海业务线（迁移 184，E-494）：同 Customer.poolLine，设线时客户名下的项目、单设的公海项目一起写",
-    },
     flowLine: {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 157，32G）：内贸 / 外贸，市场分配那一刻按方向写、销售 / 市场新增按新增人事业部写、管理手动指定按接收人事业部改；超时转、公海领取不改（规则见 flow-line-core.ts）；超时转只在这条线里转",

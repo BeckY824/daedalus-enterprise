@@ -1212,11 +1212,6 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   if (企业版() && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
-  // E-494：只能领本业务线的公海项目（单个、批量、详情页、项目菜单都过这一处）
-  if (企业版()) {
-    const 别线 = await (await import("@/lib/enterprise/pool-line")).领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds });
-    if (别线) return { ok: false, error: 别线 };
-  }
   const 规则 = await 生效组织规则();
   // 动态引：market-transfer → carry-over-db → 本文件
   const 市场 = 企业版() ? await import("@/lib/enterprise/market-transfer") : null;
@@ -1269,11 +1264,9 @@ export async function 领一个公海项目(
   if (拦客户公海里的项目(!!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))))) return { ok: false as const, error: 客户在公海项目不单领提示 };
   // 开关 领项目带走单项目客户 开着时客户名下别的公海项目一起来，一起数（M-公海-18）
   // 市场转客户时客户上同事待分配的项目随客户一起进手，一起数（同 分配线索，M-公海-18）
-  // E-503：客户在客户公海时连带带走的公海项目只带领取人本线的（同 领取带线），持有数、带走、市场转客户带过来的都按这一条线
-  const 带线 = 企业版() && org ? (await import("@/lib/enterprise/pool-line")).领取带线(me, org, me.id) : null;
-  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true, 带线) : null;
+  const 转 = 市场 && org ? await 市场.公海项目市场转(tx, org, p, me.id, true) : null;
   if (查上限) {
-    const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0, false, 带线);
+    const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0);
     if (超) return { ok: false as const, error: 超 };
   }
   await tx.project.update({ where: { id: p.id }, data: { ...换负责人(me.id), pooledAt: null } });
@@ -1282,10 +1275,10 @@ export async function 领一个公海项目(
   const 几条 = await 换负责人待办(tx, p, 原, me.id, 带);
   await 记转让(tx, p, me.id, 原, me.id, "pool-claim", 待办痕(带, 几条));
   // 企业版线索公海的项目单独领，客户负责人不变（M-公海-06；开关 领项目带走单项目客户 关着，pool-link.ts）
-  await 单项目客户跟着领(tx, p.customerId, me.id, me.id, 带, 带线);
+  await 单项目客户跟着领(tx, p.customerId, me.id, me.id, 带);
   // 例外：客户创建人、负责人都是市场 → 客户整体给领的销售，记「分配」不算转客户（P-公海-11、X-60）
   // 推节点 false：销售自己领，不是市场分配，带过来的不推进线索验证（审核 11-18）
-  const 同事待分配 = 转 && 市场 ? (await 看全部(() => 市场.转客户给销售(tx, p.customerId, 转.原, me.id, me.id, way, false, 带线))).同事待分配 : [];
+  const 同事待分配 = 转 && 市场 ? (await 看全部(() => 市场.转客户给销售(tx, p.customerId, 转.原, me.id, me.id, way, false))).同事待分配 : [];
   return { ok: true as const, 同事待分配, customerId: p.customerId };
 }
 
