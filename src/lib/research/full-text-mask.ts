@@ -21,7 +21,11 @@ const 号码们: RegExp[] = [
   new RegExp(`${电话词}${无邻}0\\d{2,4}[\\s-]\\d{3,4}[\\s-]\\d{3,4}(?!\\d)`, "gi"), // 英式本地 020 7946 0958
 ];
 const 尾 = (m: string) => `尾号 ${m.replace(/\D/g, "").slice(-4)}`;
-const 全角数字 = (t: string) => t.replace(/[０-９＋－]/g, (c) => (c === "＋" ? "+" : c === "－" ? "-" : String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
+// 全角括号只在「（0 开头的 2-3 位区号）」时换半角（Tel：（021）58881234）：别的全角括号文字不动
+export const 全角数字 = (t: string) =>
+  t
+    .replace(/[０-９＋－]/g, (c) => (c === "＋" ? "+" : c === "－" ? "-" : String.fromCharCode(c.charCodeAt(0) - 0xfee0)))
+    .replace(/（(0[1-9]\d{1,2})）/g, "($1)");
 // IBAN（两个大写字母 + 两位校验 + 分组）整串先认出来跳过，里面的数字串不当号码
 const IBAN = /(?<![A-Za-z\d])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z\d])/g;
 function 换段(t: string, f: (m: string) => string): string {

@@ -18,7 +18,7 @@ import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 全文号码换尾号, 换号码, 收号码 } from "./full-text-mask";
+import { 全文号码换尾号, 换号码, 收号码, 全角数字 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
 
@@ -149,7 +149,7 @@ export function 已知号码(s: 背调状态): string[] {
   for (const t of 工具们) 文.push(t.label, t.result ?? "", ...(t.sources ?? []).map((x) => x.title));
   for (const c of s.人?.候选 ?? []) 文.push(c.依据, c.来源?.title ?? "");
   // 各格的值也进表：8 位连写号码只出现在「公开联系方式」格时，搜索 / 读页原文里没有也要遮；该格里的每串数字当电话上下文收
-  for (const [k, v] of Object.entries(s.fields ?? {})) if (typeof v?.value === "string" && v.value) 文.push(v.value, ...(k === "contact" ? 格内号码串(v.value).flatMap(拆号码段).map((m) => `电话 ${m}`) : []));
+  for (const [k, v] of Object.entries(s.fields ?? {})) if (typeof v?.value === "string" && v.value) 文.push(v.value, ...(k === "contact" ? 格内号码串(全角数字(v.value)).flatMap(拆号码段).map((m) => `电话 ${m}`) : []));
   for (const x of [...(s.人?.出现?.号码 ?? []), ...(s.人?.出现?.名字 ?? [])]) 文.push(x.title);
   return 收号码(文, s.人 ? [s.人.号.号, s.人.号.本国, s.人.号.本体] : []);
 }

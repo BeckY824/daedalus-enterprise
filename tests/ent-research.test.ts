@@ -441,6 +441,17 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     for (const 保 of 保们) expect(报告文本(读!.状态)).toContain(保);
   });
 
+  it("全角括号座机：「Tel：（021）58881234」「电话：（0755）8888 1234」照遮成尾号，括号外的全角括号文字不动；已知号码表也收得到", () => {
+    const 句 = "Tel：（021）58881234；电话：（0755）8888 1234；（注）成立于 2015 年（2022-2023 同比 +3.2）";
+    const 出 = 全文号码换尾号(句);
+    expect(出).not.toContain("58881234");
+    expect(出).not.toContain("8888 1234");
+    expect(出).toContain("尾号 1234");
+    expect(出).toContain("（注）");
+    expect(出).toContain("（2022-2023 同比 +3.2）");
+    expect(收号码(["Tel：（021）58881234"])).toContain("02158881234");
+  });
+
   it("Z12 格内独有号码：8 位连写号码只在「公开联系方式」格、搜索 / 读页原文里没有，存档和读出都遮成尾号", async () => {
     const 号 = "55512345"; // 编造
     const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: `前台 ${号}，邮箱 a@x.example` } }, stages: { ...跑完.stages, basics: { ...跑完.stages.basics, status: "done", summary: `公开联系方式：${号}`, tools: [] } }, approach: [`先打 ${号}`] } as never;
@@ -595,6 +606,20 @@ describe("背调一次（stream.ts）的闸门", () => {
     expect(桩.库.entCustomerResearch.create).toHaveBeenCalledTimes(1);
     expect(桩.库.followUp.create).not.toHaveBeenCalled();
     expect(客户在跑("c1")).toBeNull(); // 跑完放锁
+  });
+
+  it("跑到一半客户进了公海：存不进去，不扣当天次数（不记用量）、不写背调表，回那句话说清没存没扣", async () => {
+    // 开头那次挡判：客户还在负责人名下；跑完收尾再判：已进公海
+    桩.跑背调.mockImplementation(async () => {
+      桩.库.customer.findUnique.mockResolvedValue({ id: "c1", salesOwnerId: null, pool: { customerId: "c1" } });
+      return { ok: true, 状态: 跑完, runId: "run-x", 材料: [] };
+    });
+    const r = await 背调一次({ company: "Lumora Trading GmbH", customerId: "c1" }, 收().send, new AbortController().signal);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("没扣次数");
+    expect(桩.记用量).not.toHaveBeenCalled();
+    expect(桩.库.entCustomerResearch.create).not.toHaveBeenCalled();
+    expect(客户在跑("c1")).toBeNull();
   });
 
   it("只读管理员 / 切换视图：不跑、不占次数", async () => {

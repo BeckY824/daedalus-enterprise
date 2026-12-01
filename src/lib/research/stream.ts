@@ -303,6 +303,11 @@ async function 背调跑(
     if (企业版() && r.花过 && !r.退了) await recordAiUse(user, "research", `AI 背调（中途停下）：「${公司.slice(0, 60)}」${r.error.slice(0, 60)}`, 客户?.id);
     return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
   }
+  // 企业版客户页发起的：一次背调要跑几分钟，期间客户可能进了公海 / 换了负责人。收尾再判一遍同开头的挡：挡下了存不进去，这次不记用量、不扣当天次数
+  if (企业版() && 客户 && r.状态.done) {
+    const 收尾挡 = await 客户背调挡(user, 客户.id);
+    if (收尾挡) return { ok: false, error: `${收尾挡}（这次背调跑完时客户的情况变了，结果没存、没扣次数）` };
+  }
   await recordAiUse(user, "research", `AI 背调：「${公司.slice(0, 60)}」（搜索 ${r.状态.usage.searches} 次、读 ${r.状态.usage.pages} 页${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`, 客户?.id);
   /*
     企业版：客户页发起的跑完就存（EntCustomerResearch，不用再点「存进客户」、不写跟进、不动客户资料）。
