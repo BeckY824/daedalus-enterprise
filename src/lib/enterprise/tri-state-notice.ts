@@ -22,7 +22,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 通知里的客户名 } from "./notice-mask";
-import { 收三态客户, 候选客户, 分批, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
+import { 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -192,7 +192,7 @@ export async function 已回公海通知(们: readonly 自动收了[], org: 组�
 }
 
 /**
- * 交接挂起兜底（T6 / T12）：超过 15 个工作日（周一到周五，不扣节假日、不认调休）或超过 30 个自然日（S1，先到者）没人接手的，推系统管理员裁决，每笔只推一次。
+ * 交接挂起兜底（T6 / T12）：超过 15 个工作日（12-02 起新挂起的扣法定节假日、认调休，更早的老交接只数周一到周五）或超过 30 个自然日（S1，先到者）没人接手的，推系统管理员裁决，每笔只推一次。
  *   - T6：离职交接待接手人确认，从发起那天数；11-13 起一位离职成员可能有好几笔单条的：按离职成员合成一条，只带这次新超期、还没推过的那几笔
  *     （key = tri-handover-stuck:<离职成员>:<这几笔 id>，同一天重跑 key 一样不重复发；老 key tri-handover-stuck:<交接 id> 也认成推过）；
  *   - T12：负责人停用、客户标了「待交接」（tri-state-db.ts 待交接理由）还挂在他名下，按人合成一条，从他名下最早那位标的那天数；
@@ -212,10 +212,10 @@ export async function 交接挂起兜底(org: 组织, 今天: string): Promise<n
   for (const h of 挂) if (!推过.has(h.id)) 新挂of.set(h.fromUserId, [...(新挂of.get(h.fromUserId) ?? []), h]);
   const 标们 = await prisma.entCustomerStateLog.findMany({ where: { reason: 待交接理由 }, select: { customerId: true, fromOwnerId: true, at: true }, orderBy: { at: "asc" } });
   // 还挂在那位停用的人名下、不在公海里的才算（交出去了、进了公海的不再催）
-  const 还在 = new Set((await prisma.customer.findMany({
-    where: { id: { in: [...new Set(标们.map((x) => x.customerId))] }, pool: { is: null }, salesOwner: { active: false } },
+  const 还在 = new Set((await 分段查([...new Set(标们.map((x) => x.customerId))], (段) => prisma.customer.findMany({
+    where: { id: { in: 段 }, pool: { is: null }, salesOwner: { active: false } },
     select: { id: true, salesOwnerId: true },
-  })).filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
+  }))).filter((c) => 标们.some((x) => x.customerId === c.id && x.fromOwnerId === c.salesOwnerId)).map((c) => c.id));
   // 已经在离职交接里等确认的不在这里催（T6 那条管）
   for (const id of await 离职交接中的(prisma, [...还在])) 还在.delete(id);
   const 按人 = new Map<string, { 起: Date; 数: Set<string> }>();

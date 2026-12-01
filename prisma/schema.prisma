@@ -429,6 +429,7 @@ model UnassignedContact {
   fromCustomerId   String? // 原来是谁的。不连外键：那位之后可能被删了
   fromCustomerName String? // 原来那位的名字，给人看
   wasPrimary       Boolean? // 移出时是否关键；老数据未记录则为空，不推测
+  createdById      String? // 移出前联系人的贡献人（Contact.createdById，迁移 182），挂回时带回去；不连外键
   followUpIds      String? // 原来指着他的跟进记录 id（JSON 数组）。挂回原来那位时接回去
   detachedAt       DateTime @default(now())
   createdAt        DateTime @default(now())
@@ -763,6 +764,9 @@ model Task {
   customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   ownerId    String
   owner      User      @relation(fields: [ownerId], references: [id])
+  /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 195）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
+  /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
+  carriedFrom String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -792,6 +796,9 @@ model FollowPlan {
   /// 不建外键；人手加的计划、发版前建的计划这两列都是空，不动
   projectId  String?
   autoBy     String?
+  /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 196）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
+  /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
+  carriedFrom String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -968,6 +975,14 @@ model Project {
   exceptionCategory    ProjectExceptionCategory? @relation(fields: [exceptionCategoryId], references: [id], onDelete: SetNull)
   /// 异常状态的备注，可空；恢复时清掉，备注留在节点变更里
   exceptionReason      String?
+  /// 导入标记（企业版 11-30，客户 E-577，迁移 193）：导入写进来的项目（对照表 EntExternalRef 或导入记录 EntImportRow 建项目那行）落库的时刻；空 = 不是导入的。只读标记，写了不改
+  importedAt           DateTime?
+  /// 导入线索待办类（迁移 194）：「历史待补」= 导入时创建人 = 负责人；「待认领」= 创建人 ≠ 负责人。只标外贸线、非 11-17 补建批次、认得出创建人的；空 = 不进这两类。
+  /// 静态口径：落库 / 回填时定下，不随后来换负责人变；是不是还算待办现算（线索阶段、没结局、不在公海、客户名下没有有效沟通，lib/project/import-history.ts）
+  importTodo           String?
+  /// 导入后未沟通即放回公海小标（迁移 197，客户 E-604 三）：导入的线索项目在负责人名下没有有效沟通就手动放回公海时，写放回那一刻（= 当时的 pooledAt）。
+  /// 只在 poolTagAt = pooledAt 时算「现在带着这个小标」：之后被领走、再进公海（pooledAt 变了）自动失效，不用到处清；销管、总管理在公海里能按它筛
+  poolTagAt            DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
@@ -984,6 +999,12 @@ model Project {
   acceptancePassed     Boolean                   @default(false)
   acceptancePassedById String?
   acceptancePassedAt   DateTime?
+  /// 已开票（企业版 12-15 第三批，迁移 176，客户 E-335 / E-337 / E-363）：谁勾的、何时。勾了这个项目不能做项目合并（两边任一勾了都拦）。
+  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（lib/project/invoiced.ts）。
+  /// 勾、取消各记一条操作日志（AuditLog entity Project，action invoice / invoice-undo），客户详情「历史变更」项目块按它列
+  invoiced             Boolean                   @default(false)
+  invoicedById         String?
+  invoicedAt           DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
   remark               String?
@@ -1132,6 +1153,8 @@ model Project {
   @@index([sourceLeadId])
   @@index([pooledAt])
   @@index([awaitAssignAt])
+  @@index([poolTagAt])
+  @@index([importTodo])
   /// 指定回复时间到点提醒按时刻扫（迁移 148）
   @@index([replyStartAt])
   @@index([replyEndAt])
@@ -1377,6 +1400,10 @@ model CustomerOwnerLog {
   kind        String   @default("assign")
   /// 企业版客户三态（迁移 127，M-公海-20 / M-公海-37）：这次转让 / 离职交接归不归零，第一次被三态算到时存下，之后不再按新规则重算；空 = 还没算过或不是这两种
   clockReset  Boolean?
+  /// 12-22 逐项选（迁移 190–192）：上级 / 条线总管理 / 系统管理员直接转时必填的原因（客户原话摘要），连同转的那一刻的最近一次跟进时间、重复咨询次数一起留痕；别的换人为空
+  reason      String?
+  lastFollowAt DateTime?
+  repeatCount Int?
 
   @@index([customerId])
 }
@@ -2324,7 +2351,7 @@ model EntCustomerMerge {
 
 /// 企业版跨负责人合并客户的合并申请（迁移 174，2026-11-26，客户 E-280 / E-331 第二批 2b）：一张申请一行，B（fromId）并进 A（intoId）。
 /// 留下那家的客户负责人发起（他不是销售时由他的直属上级或能接分配的销售发起，E-331 一.1）；要同意的人一位一行在 EntMergeApprover。
-/// 5 个工作日内没全同意就失效（周一到周五，不扣节假日）；全同意时只比四项（负责人、阶段、回款或提成、被判无效）再判，
+/// 5 个工作日内没全同意就失效（周一到周五，扣法定节假日，按 cn-workday 表）；全同意时只比四项（负责人、阶段、回款或提成、被判无效）再判，
 /// 都没变才调第一批的 执行合并（lib/enterprise/merge-request.ts）。执行后的合并单记在 mergeId，撤回照第一批整单撤回。
 /// 指向人和客户的列都不建外键（B 清掉以后申请照留）
 model EntMergeRequest {
@@ -2371,7 +2398,7 @@ model EntMergeApprover {
   why              String
   /// 他涉及的项目（JSON 数组：id、名字、哪家客户）
   projects         String          @default("[]")
-  /// 待同意 / 同意 / 拒绝
+  /// 待同意 / 同意 / 拒绝 / 不用处理（申请已结束、这一行没处理）
   status           String          @default("待同意")
   /// 拒绝时写的一句话
   note             String?

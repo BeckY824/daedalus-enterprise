@@ -54,8 +54,8 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
     "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(a.name)}`,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox",
-    // 文件存进去以后不再改：同一个编号永远是同一份字节
-    "Cache-Control": "private, max-age=31536000, immutable",
+    // 文件字节不变，但谁能看会变（市场成员看已分出去的项目上的沟通，P-看-20）：每次先回源核权限再用缓存，没变就 304（带 ETag），不再长缓存 immutable
+    "Cache-Control": "private, no-cache",
     "Accept-Ranges": "bytes",
     ETag: `"${a.sha256}"`,
   });

@@ -662,3 +662,32 @@ it("主号标 390：跟在号码后、不出卡、不横滚；只一个手机不
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   } finally { await page.close(); }
 });
+
+for (const 宽 of [1280, 375]) {
+  it(`客户详情待办卡（E-597 四.3）：搬来的待办、计划各带「从 某某 接手带来」小标，自己建的没有；宽 ${宽}：长客户名场景下长原负责人名一行省略、不撑出横向滚动`, async () => {
+    const 长人名 = "AbdulRahmanIbnMohammedAlSaudiArabianTradingCompanyRepresentative";
+    const page = await open(true, 宽, true, {
+      待办计划: [
+        { id: "fp1", subject: "回访报价", plannedAt: "2026-10-31T02:00:00.000Z", plannedHasTime: false, 接手自: 长人名 },
+        { id: "fp2", subject: "自己建的计划", plannedAt: "2026-10-31T02:00:00.000Z", plannedHasTime: false },
+      ],
+      tasks: [
+        { id: "t1", title: "搬来的待办，标题也很长很长很长很长很长很长很长很长很长很长很长很长很长", dueAt: "2026-10-30T02:00:00.000Z", dueHasTime: false, done: false, 接手自: "乙" },
+        { id: "t2", title: "自己建的待办", dueAt: "2026-10-30T02:00:00.000Z", dueHasTime: false, done: false },
+      ],
+    });
+    try {
+      const 标 = page.locator(".rec-task-carry");
+      expect(await 标.count()).toBe(2);
+      expect(await page.locator(".rec-task", { hasText: "搬来的待办" }).locator(".rec-task-carry").innerText()).toBe("从 乙 接手带来");
+      expect(await page.locator(".rec-task", { hasText: "自己建的待办" }).locator(".rec-task-carry").count()).toBe(0);
+      expect(await page.locator(".rec-task", { hasText: "自己建的计划" }).locator(".rec-task-carry").count()).toBe(0);
+      const 长 = page.locator(".rec-task", { hasText: "回访报价" }).locator(".rec-task-carry");
+      expect(await 长.getAttribute("title")).toBe(`从 ${长人名} 接手带来`);
+      const m = await 长.evaluate((e) => ({ 高: e.getBoundingClientRect().height, 省略: e.scrollWidth > e.clientWidth, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      expect(m.高).toBeLessThan(30);
+      expect(m.省略).toBe(true);
+      expect(m.页).toBeLessThanOrEqual(0);
+    } finally { await page.close(); }
+  });
+}

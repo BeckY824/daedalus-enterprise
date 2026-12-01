@@ -19,6 +19,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
+import { 自动落定开着, 自动落定开关key, 自动落定生效key, 自动落定生效时刻 } from "@/lib/enterprise/lead-verify-autosettle";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分配方式叫法, 挡分配方式, 选的原因 } from "@/lib/enterprise/dict";
 import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
@@ -31,11 +32,12 @@ import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/l
 import { 分配通知, 分配后估算推送, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 超上限n, 算一个持有, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
+import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 超上限n, 算一个持有含待认领, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/enterprise/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
+import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
@@ -50,7 +52,7 @@ import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方
 import { 项目号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 要按方向指定, 指定方向候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
-import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾 } from "@/lib/project/carry-tasks";
+import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
   企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 满了, 接手问题, 能分配, 能设配额, 能改参与, 线索种类, 计不计数, 配额of, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
@@ -113,7 +115,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
 
 /**
  * 手动指派。原负责人 = 界面上看到的负责人（乐观锁，QA #4）：写库时负责人已经不是他了 = 被别人先分走，回「已被分配」不覆盖。
- * 带待办（企业版 C-06，分配弹窗的勾）：分的是新线索（项目）时，原负责人没做完的待办一起转给接手人；没传按默认勾。
+ * 带待办（企业版 C-06）：分的是新线索（项目）、项目不在公海时，原负责人没做完的待办、计划一律跟着转给接手人（P-转-53，不看勾）；项目在公海里（出公海）才按弹窗的勾，没传按默认勾。
  * 市场首次分给销售（X-18）不看这个勾：待办、计划还归原负责人（P-转-10，见 分项目给）
  */
 export async function 分配线索(input: { leadId?: string; projectId?: string; toUserId: string; line?: 线 | null; kind?: 线索种类; 原负责人?: string | null; 带待办?: boolean }): Promise<结果 | { ok: false; error: string; 已被分配: true }> {
@@ -243,7 +245,7 @@ const 项目不在 = "这条新线索已经不在了（或者你看不到它）�
  * 分配线索阶段的项目（企业版「新线索」）：转了商机、线索流失的不用再分；配额同老线索（默认不限额），手动分另外还要过持有上限（超上限）；
  * 自动分配不看持有上限（11-01 清单 A10 / A11：不限额）。
  * 换负责人 = 转让：下一步跟着项目走（11-03 A2-3，超时回收从接手那天重新算），在公海里的出公海、待分配的清掉待分配，记一行转让痕。
- * 带待办（C-06）：手动分才有，原负责人的待办按 lib/project/carry-tasks.ts 带过去或关掉；自动分配不传、不碰。
+ * 带待办（C-06）：手动分才有；项目不在公海一律搬，在公海里出公海才按勾（带过去或关掉，见 lib/project/carry-tasks.ts）；自动分配不传、不碰。
  * 市场首次分给销售（X-18，手动、自动都一样）：服务端不信传来的勾，待办、计划不搬、不关，还归原负责人（P-转-10）；
  * 回 留下 = 这一下走了这条路，分配通知据此告诉接手人客户上还有多少原负责人的活
  */
@@ -335,7 +337,7 @@ async function 分项目给(
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
       // 仅记录用的（X-147 待定 5，停在潜客培育）不占持有数，不 +1
       const 另进 = 市场转客户 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
-      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, (算一个持有(p) ? 1 : 0) + 另进);
+      const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, ((await 算一个持有含待认领(tx, p)) ? 1 : 0) + 另进);
       if (超) return { ok: false, 满: true, error: 超 };
     }
     // 分之前的负责人：在公海里的取历史负责人（企业版进公海清了负责人，lib/project/pool-owner.ts）
@@ -351,10 +353,12 @@ async function 分项目给(
     if (改.count !== 1) return 已被分配;
     // 从线索公海里分出来 = 又在推：客户状态按在推项目优先重算（cust-status-auto-db.ts 进出公海重算）；不在公海的分配不动阶段 / 结局，不用算
     if (p.pooledAt) await 进出公海重算(tx, [p.customerId]);
-    // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数
-    const 带待办 = 市场转客户 ? undefined : input.带待办;
+    // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数；
+    // 原负责人是市场成员的（不看客户归谁，兼任销售按销售算）也不搬不关（P-转-10），同 改项目 转让
+    const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : p.pooledAt ? 带待办勾(input.带待办) : true; // 不在公海：手动、自动分配（含超时转）都不看勾一律搬（P-转-53，E-597 四.3 自动分配同一把尺）；出公海没传勾的按「带待办默认勾」走（客户原话：一律搬，和转让同一把尺）
     await 将回收提醒跟着换人(tx, p, 原, input.toUserId);
-    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办);
+    const 搬走: 搬走的 = { 待办: [], 计划: [], 原标: {} };
+    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办, undefined, 搬走);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
@@ -381,6 +385,7 @@ async function 分项目给(
     const 还原: 自动分配还原 = {
       原, 待分配: p.awaitAssignAt?.toISOString() ?? null, 公海: p.pooledAt?.toISOString() ?? null, ...(改方式 ? { 暂不分配: true } : {}),
       ...(转 && 客户 ? { 客户: { customerId: p.customerId, 原: 客户.salesOwnerId, 带过来: 转.带过来 } } : {}),
+      ...(搬走.待办.length || 搬走.计划.length ? { 项目带过来: 搬走 } : {}),
     };
     // 分之前真在某人名下（不在公海、不是待分配、有负责人）才带原名下（11-19 市场管理改分通知）
     const 原名下 = !p.pooledAt && !p.awaitAssignAt && p.ownerId ? p.ownerId : undefined;
@@ -454,7 +459,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -464,7 +469,7 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     if (!看.ok) return null;
     const 线 = 看.线 ?? "内贸";
     const 项目 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
-    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null) };
+    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
   } catch {
     return null;
   }
@@ -1215,6 +1220,34 @@ export async function 设扫库检测(on: boolean): Promise<结果> {
   }
 }
 
+/**
+ * 设置 →「开关总览」里的「重复咨询到期自动落定」开关（E-424）。同扫库检测一道门：只有系统管理员（能改后台设置）。
+ * 默认关；从关拨到开时把那一刻存进 自动落定生效key，只对拨开之后才起钟的生效。写 Setting + 操作日志（摘要「打开 / 关掉」打头）
+ */
+export async function 设重复咨询自动落定(on: boolean): Promise<结果> {
+  const me = await requireUser();
+  try {
+    const org = await 读组织();
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改这个开关" };
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await 自动落定开着()) === on) {
+      // 已开但生效时刻读不出（缺 / 坏）：补写一次，不重复写审计；否则扫描永远一条都不落定
+      if (on && !(await 自动落定生效时刻())) await setSetting(自动落定生效key, new Date().toISOString());
+      return { ok: true };
+    }
+    if (on) await setSetting(自动落定生效key, new Date().toISOString());
+    await setSetting(自动落定开关key, on);
+    await recordAudit({
+      user: me, action: "update", entity: "Setting", entityId: 自动落定开关key,
+      summary: on ? "打开重复咨询到期自动落定" : "关掉重复咨询到期自动落定",
+    });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
 export type 线部门设置 = { 设的: 线部门; 还没勾: 线[]; 能改: boolean };
 
 /**
@@ -1310,6 +1343,8 @@ export type 分配情况 = {
   另补: number;
   /** 当前持有：他名下待跟进、跟进中的线索（企业版只用项目：线索阶段、没结局、不在公海的项目），月初不清 */
   持有: number;
+  /** 待认领（pending-claim.ts）：他名下 11-17 补建批次、导入时创建人不是负责人、负责人不带销售角色的导入线索、建档后一直没再跟进的（卡着）这几类里没人接手的线索，不算在 持有 里，单列让人看得见；0 = 界面不显示 */
+  待认领: number;
   /** 允许才进自动分配轮转；暂停、禁止都不进 */
   参与: boolean;
   参与状态: 参与状态;
@@ -1338,14 +1373,18 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
   const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && (全看 || 能设配额(org, me, m.userId, 改权限)));
   const ids = 人们.map((m) => m.userId);
   const 月 = 月份();
-  const [计数, 配额, 加额, 持有, 名字, 状态表, 不限额, 估, 待补, 另补] = await Promise.all([
+  const [计数, 配额, 加额, 持有, 待认领们, 名字, 状态表, 不限额, 估, 待补, 另补] = await Promise.all([
     prisma.entLeadAssign.groupBy({ by: ["toUserId"], where: { month: 月, counted: true, toUserId: { in: ids } }, _count: { _all: true } }),
     prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
     本月加额们(ids, 月),
     // 持有数不受「按组织架构看客户」限定：上级看下属手上几条，本来就该看得到这个数。不限定的连接不过软删扩展，回收站里的（P9）自己排掉
     (await 企业版只用项目())
-      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null } }, _count: { _all: true } })
+      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null }, NOT: 待认领条件 }, _count: { _all: true } })
       : defaultClient.lead.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, status: { in: ["待跟进", "跟进中"] } }, _count: { _all: true } }),
+    // 待认领：同上的范围（线索阶段）、只数待认领的，单列
+    (await 企业版只用项目())
+      ? defaultClient.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: ids }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, customer: { deletedAt: null }, AND: [待认领条件] }, _count: { _all: true } })
+      : Promise.resolve([] as { ownerId: string | null; _count: { _all: number } }[]),
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, createdAt: true } }),
     参与状态表(),
     不设配额开着(),
@@ -1356,6 +1395,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
   const 持 = new Map(持有.map((c) => [c.ownerId, c._count._all]));
+  const 待 = new Map(待认领们.map((c) => [c.ownerId, c._count._all]));
   // 和自动分配挑人的先后一样排：进池早的在前
   const 人 = new Map(名字.map((u) => [u.id, u]));
   return 人们
@@ -1370,6 +1410,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
       待补: 待补.get(m.userId) ?? 0,
       另补: 另补.get(m.userId) ?? 0,
       持有: 持.get(m.userId) ?? 0,
+      待认领: 待.get(m.userId) ?? 0,
       参与: 参与状态of(状态表, m.userId) === "允许", 参与状态: 参与状态of(状态表, m.userId), 能设配额: 能设配额(org, me, m.userId, 改权限),
       ...((可选) => ({ 能改参与: 可选.length > 0, 参与可选: 可选 }))(参与可选(org, me, 参与状态of(状态表, m.userId))),
       轮到: 能看轮到(org, me, m.userId) ? (估.get(m.userId) ?? null) : null,

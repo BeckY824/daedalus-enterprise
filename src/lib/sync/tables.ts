@@ -146,6 +146,8 @@ export const 指向人的列: [string, string][] = [
   ["Channel", "createdById"],
   // 联系人谁建的（2026-11-12，migrations/135，只在受限客户详情新增时写）：不建外键
   ["Contact", "createdById"],
+  // 移出的联系人带着原贡献人（迁移 182）：不建外键
+  ["UnassignedContact", "createdById"],
   ["Customer", "salesOwnerId"],
   ["Customer", "channelOwnerId"],
   ["CustomerPool", "userId"],
@@ -169,6 +171,7 @@ export const 指向人的列: [string, string][] = [
   ["Project", "ownerId"],
   ["Project", "creatorId"],
   ["Project", "balanceSettledById"],
+  ["Project", "invoicedById"],
   ["Project", "acceptancePassedById"],
   ["ProjectMember", "userId"],
   ["ProjectMember", "invitedById"],

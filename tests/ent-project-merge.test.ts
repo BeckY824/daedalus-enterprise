@@ -164,6 +164,29 @@ describe("前提：谁能并、哪些拦", () => {
     expect(await 菜单(a)).toEqual({});
   });
 
+  it("[12-01] 已开票的项目不能并：留下方、被并方都拦（预览、执行、候选灰着、详情菜单灰着）；撤回已开票后可并", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const x = await 项目(乙.id, c, { invoiced: true });
+    const 话 = expect.stringContaining("已开票，不能合并");
+    expect(await 项目合并预览(prisma, x, a, 乙)).toMatchObject({ 能并: false, 原因: [话] });
+    expect(await 项目合并预览(prisma, a, x, 乙)).toMatchObject({ 能并: false, 原因: [话] });
+    expect(await 执行项目合并(prisma, x, a, 乙, { 已核未开票: true })).toMatchObject({ ok: false, error: 话 });
+    expect(await 执行项目合并(prisma, a, x, 乙, { 已核未开票: true })).toMatchObject({ ok: false, error: 话 });
+    expect(await raw.entCustomerMerge.count()).toBe(0);
+    const 候 = (await 能并进的项目(prisma, a, 乙)).列;
+    expect(候).toEqual([expect.objectContaining({ id: x, 不能: expect.stringContaining("已开票，不能合并") })]);
+    登录.user = { ...乙, email: "yi", title: "", avatar: null };
+    const r = await 读项目详情(登录.user as never, x);
+    if (r.种 !== "有") throw new Error("没读到项目");
+    expect(r.props.p.并进).toEqual({ 灰: expect.stringContaining("已开票，不能合并") });
+    expect(阶段和钱拦({ name: "x", phase: "线索", invoiced: true }, "并掉", { 回款: 0, 提成: 0 })).toEqual(["「x」已开票，不能合并"]);
+    await raw.project.update({ where: { id: x }, data: { invoiced: false } });
+    expect((await 能并进的项目(prisma, a, 乙)).列).toEqual([expect.objectContaining({ id: x })]);
+    expect((await 能并进的项目(prisma, a, 乙)).列[0].不能).toBeUndefined();
+    expect(await 执行项目合并(prisma, x, a, 乙, { 已核未开票: true })).toMatchObject({ ok: true });
+  });
+
   it("[E-331] 留下的候选：到商机 / 订单的、已签合同的灰着列在能选的后面、写原因；预览、执行照样拦；只剩灰的菜单照开，一个都没有才灰", async () => {
     const c = await 客户(乙.id);
     const b = await 项目(乙.id, c);

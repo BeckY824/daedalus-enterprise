@@ -123,7 +123,8 @@ describe("c1 60 天：真库扫", () => {
     await 计划("潜客培育：自动", "mql-nurture");
     await 计划("人手加的", null);
     expect(await 扫(沪("2026-12-31T00:01:00"))).toBe(1);
-    expect((await prisma.followPlan.findMany()).map((x) => x.subject)).toEqual(["人手加的"]);
+    // 11-29：退公海时原负责人没做完的计划同待办一起关（subject 接尾、done），不删
+    expect((await prisma.followPlan.findMany()).map((x) => [x.subject, x.done])).toEqual([["人手加的（项目进了公海，自动关闭）", true]]);
     expect(await prisma.auditLog.count({ where: { entity: "FollowPlan", action: "delete" } })).toBe(1);
   });
 
