@@ -25,7 +25,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveContact, deleteContact, detachContact } from "@/app/(app)/customers/[id]/actions";
-import { 设为主号 } from "@/app/(app)/customers/[id]/contact-link-actions";
+import { 设为主号, 解除挂靠, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { 记放回留痕, 标记改联系人, 放回留痕字段 } from "@/lib/enterprise/pool-release-trace";
 import { 项目历史页 } from "@/app/(app)/customers/[id]/history-data";
 import { saveBusiness, getBusiness } from "@/lib/business";
@@ -152,6 +152,24 @@ describe("2 分钟窗口与各种改法", () => {
     await raw.auditLog.deleteMany({ where: { entity: "Customer", entityId: k.c } });
     await 放(k, new Date(+现在 + 1000)); // 这次那条日志已是 121 秒前
     expect(await 标们("Customer", k.c)).toHaveLength(0);
+  });
+
+  it("解除挂靠后放回：打标", async () => {
+    const k = await 客户(乙.id, "解挂");
+    const 他 = await 客户(乙.id, "挂靠方");
+    const 链 = await raw.contactCustomer.create({ data: { contactId: 他.人, customerId: k.c } });
+    expect((await 以(乙, () => 解除挂靠(链.id))).ok).toBe(true);
+    await 放(k, new Date());
+    expect(await 标们("Customer", k.c)).toHaveLength(1);
+  });
+
+  it("换主客户后放回原客户：打标（日志在新客户上，靠 原主客户id 认）", async () => {
+    const k = await 客户(乙.id, "原主");
+    const 新 = await 客户(乙.id, "新主");
+    const r = await 以(乙, () => 换主客户(k.人, 新.c));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    await 放(k, new Date());
+    expect(await 标们("Customer", k.c)).toHaveLength(1);
   });
 
   it("删联系人后放回：打标", async () => {

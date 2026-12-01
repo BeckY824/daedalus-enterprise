@@ -187,7 +187,7 @@ export async function 换主客户(contactId: string, newCustomerId: string): Pr
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: newCustomerId,
       summary: `联系人「${人.name}」的主客户从「${原.日志名}」换成「${新.日志名}」（「${原.日志名}」留作挂靠）`,
-      detail: { 联系人: 人.name, 原主客户: 原.日志名, 新主客户: 新.日志名 },
+      detail: { 联系人: 人.name, 原主客户: 原.日志名, 新主客户: 新.日志名, 原主客户id: 人.customerId },
     });
     刷新(人.customerId, newCustomerId);
     return { ok: true };

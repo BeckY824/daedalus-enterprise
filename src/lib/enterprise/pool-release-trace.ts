@@ -8,7 +8,7 @@
  * 「改过联系人」认这几种（都是 2 分钟窗口内、原负责人或放回的人做的）：
  *   - 改联系人 / 设为主号 / 改仅项目联系人：Contact 日志带「改前」（改前改后一样的不写「改前」，不算）
  *   - 删联系人、把联系人从客户上移出：Contact 日志 detail 里带 所属客户id（删号再放回正是最该抓的）
- *   - 解除挂靠、换主客户：写在 Customer 日志上，按摘要认
+ *   - 解除挂靠、换主客户：写在 Customer 日志上，按摘要认（换主客户另认 detail 的 原主客户id）
  */
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
@@ -39,7 +39,7 @@ async function 快速判定(们: readonly 放回对象[], 操作人: string, 现
   const 窗 = { at: { gte: 起, lte: new Date(+现在 + 1000) }, userId: { in: 人们 } };
   const [联系人日志, 挂靠日志] = await Promise.all([
     看全部(() => prisma.auditLog.findMany({ where: { entity: "Contact", action: { in: ["update", "delete"] }, ...窗 }, select: { entityId: true, userId: true, action: true, detail: true } })),
-    看全部(() => prisma.auditLog.findMany({ where: { entity: "Customer", action: "update", entityId: { in: 客户ids }, ...窗 }, select: { entityId: true, userId: true, summary: true } })),
+    看全部(() => prisma.auditLog.findMany({ where: { entity: "Customer", action: "update", OR: [{ entityId: { in: 客户ids } }, { summary: { contains: "的主客户从" } }], ...窗 }, select: { entityId: true, userId: true, summary: true, detail: true } })),
   ]);
   // 客户id → 做过改动的人们
   const 改过 = new Map<string, Set<string>>();
@@ -57,7 +57,14 @@ async function 快速判定(们: readonly 放回对象[], 操作人: string, 现
     if (!客户 && l.action === "update" && d.includes("改前") && l.entityId) 客户 = 联系人属于.get(l.entityId);
     记(客户, l.userId);
   }
-  for (const l of 挂靠日志) if (挂靠改动摘要.test(l.summary)) 记(l.entityId, l.userId);
+  for (const l of 挂靠日志) {
+    if (!挂靠改动摘要.test(l.summary)) continue;
+    记(l.entityId, l.userId);
+    // 换主客户的日志记在新客户上，原客户也要认（换走后又放回原客户）
+    if (l.detail?.includes("原主客户id")) {
+      try { 记((JSON.parse(l.detail) as { 原主客户id?: string }).原主客户id, l.userId); } catch { /* 不是 JSON 就不认 */ }
+    }
+  }
   return (o) => {
     const 人们 = 改过.get(o.客户id);
     return !!人们 && (人们.has(操作人) || (!!o.原负责人 && 人们.has(o.原负责人)));
