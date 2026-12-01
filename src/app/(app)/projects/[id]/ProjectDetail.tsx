@@ -42,6 +42,7 @@ import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib
 import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import LeadVerifyPanel from "./LeadVerifyPanel";
+import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
@@ -155,6 +156,8 @@ export type 项目详情 = {
   流失细分?: "项目合并" | "重复线索";
   /** 企业版后售培育（P-界面-63，after-sale.ts）：停在潜客培育、客户名下有交付结清的；进程条第一格、「现在在」写后售培育。存的仍是潜客培育，不是 = 不带 */
   后售?: true;
+  /** 历史沟通待补（import-history.ts，E-577）：导入的线索、创建人 = 负责人、客户名下还没有有效沟通；顶上一句提示，补上沟通后自动没了。load.ts 现算 */
+  历史待补?: true;
   /** 能往项目组里拉人：能改的人，企业版加上已进组的项目组员（V3.5.1） */
   能加组员?: boolean;
   /** 能换组员角色、移出组员：能改内容的人；公海里的项目系统管理员也能（X-72） */
@@ -2392,6 +2395,9 @@ export default function ProjectDetail({
       {/* 给放弃（有入口）：提示条在告示里。不给放弃的那一下（从通知带 ?giveup=1 来，弹一句为什么）挂在 弹窗们 里 */}
       {p.放弃 && <GiveUpBanner projectId={p.id} 入口={p.放弃} 打开判无效={p.线索验证 ? () => set验证开着(true) : undefined} />}
 
+      {/* 历史沟通待补（E-577）：电脑、手机、客户页嵌入的项目区同一个组件、同一句话 */}
+      {p.历史待补 && <Alert type="info" showIcon style={提示条下距} data-testid="proj-hist-todo" title={历史待补详情提示} />}
+
       {异常 && (
         <Alert
           type="error" showIcon style={{ marginBottom: 16 }}
@@ -2425,7 +2431,7 @@ export default function ProjectDetail({
           {嵌入.提醒 && <div className="cd-alert">{嵌入.提醒}</div>}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
           {已并入口}
-          {(p.pooled || 异常 || p.客户在谁名下 || p.放弃) && <div className="cd-notice">{告示}</div>}
+          {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid">
             {节点卡}
             {/* 「这位客户全部」是客户页那条时间线，不归这个搜索框管：切过去时清掉词（审查 #6）；搜索框原地变淡、点不了，不再藏起来让下面的卡往上跳（dt.scope） */}

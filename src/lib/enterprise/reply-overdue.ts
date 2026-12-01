@@ -120,6 +120,8 @@ import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位 } from "@/lib/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project/timeout";
+import { 导入待认领条件 } from "@/lib/project/import-history";
+import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 分配后未跟进话 } from "@/lib/project/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";
@@ -135,9 +137,11 @@ import { 超时转令牌 } from "./scheduled-assign-token";
 import { 规则开着 } from "./rules";
 import { 待办痕头, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project/carry-tasks";
 import { 同号节点 } from "./same-number-collab";
-import { 读占位词 } from "./tri-state-db";
+import { 读占位词, 分段查 } from "./tri-state-db";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "./same-number-mark";
+import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于 } from "./org";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
@@ -442,10 +446,10 @@ const 自留不计 = (org: 组织, p: { ownerId: string; creatorId: string }, �
  */
 async function 导入建的of(ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const 对照 = new Set((await prisma.entExternalRef.findMany({ where: { entity: "opportunity", targetId: { in: [...ids] } }, select: { targetId: true } })).map((r) => r.targetId));
+  const 对照 = new Set((await 分段查(ids, (段) => prisma.entExternalRef.findMany({ where: { entity: "opportunity", targetId: { in: 段 } }, select: { targetId: true } }))).map((r) => r.targetId));
   const 余 = ids.filter((id) => !对照.has(id));
   if (!余.length) return 对照;
-  const 导入行 = await prisma.entImportRow.findMany({ where: { entity: "opportunity", kind: "create", targetId: { in: 余 } }, select: { targetId: true } });
+  const 导入行 = await 分段查(余, (段) => prisma.entImportRow.findMany({ where: { entity: "opportunity", kind: "create", targetId: { in: 段 } }, select: { targetId: true } }));
   return new Set([...对照, ...导入行.map((r) => r.targetId)]);
 }
 
@@ -476,11 +480,11 @@ export const 有效沟通标准话 = (拦: boolean): string =>
 export const 自留超时话 = "这条是你自己留着跟的，不会自动转走，请尽快联系客户并记一条有效沟通";
 
 const 链上列 = {
-  id: true, name: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, replyStartAt: true, replyEndAt: true,
+  id: true, name: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, replyStartAt: true, replyEndAt: true, importTodo: true,
   replyOverdue: { select: { anchorAt: true, holderId: true, since: true, overdueAt: true, tried: true, transfers: true, stoppedAt: true } },
 } as const;
 type 链行 = {
-  id: string; name: string; ownerId: string; creatorId: string; customerId: string; createdAt: Date; replyStartAt: Date | null; replyEndAt: Date | null;
+  id: string; name: string; ownerId: string; creatorId: string; customerId: string; createdAt: Date; replyStartAt: Date | null; replyEndAt: Date | null; importTodo?: string | null;
   replyOverdue: { anchorAt: Date; holderId: string; since: Date; overdueAt: Date | null; tried: string; transfers: number; stoppedAt: Date | null } | null;
 };
 /** 链上的一条：算好的超时基准；按分配 = 没填指定回复时间、按分配时刻起算的那种；历史 = 按历史数据起算进的链（基 = 历史基准） */
@@ -493,12 +497,12 @@ async function 换人记录of(们: readonly { id: string; customerId: string }[]
   if (!们.length) return { 痕of, 分配of, 客户换人of };
   const ids = 们.map((p) => p.id);
   const [痕们, 分配们, 客户们] = await Promise.all([
-    prisma.projectNodeLog.findMany({
-      where: { projectId: { in: [...ids] }, kind: { in: ["transfer", "pool-claim"] } },
+    分段查(ids, (段) => prisma.projectNodeLog.findMany({
+      where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } },
       select: { projectId: true, kind: true, userId: true, reason: true, fromOwnerId: true, toOwnerId: true, at: true },
-    }),
-    prisma.entLeadAssign.findMany({ where: { projectId: { in: [...ids] } }, select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } }),
-    prisma.customerOwnerLog.findMany({ where: { customerId: { in: [...new Set(们.map((p) => p.customerId))] }, at: { gte: 从 } }, select: { customerId: true, toOwnerId: true, at: true, kind: true, userId: true } }),
+    })),
+    分段查(ids, (段) => prisma.entLeadAssign.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, toUserId: true, byUserId: true, createdAt: true } })),
+    分段查([...new Set(们.map((p) => p.customerId))], (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, at: { gte: 从 } }, select: { customerId: true, toOwnerId: true, at: true, kind: true, userId: true } })),
   ]);
   for (const { projectId, ...l } of 痕们) 痕of.set(projectId, [...(痕of.get(projectId) ?? []), l]);
   for (const { projectId, ...a } of 分配们) if (projectId) 分配of.set(projectId, [...(分配of.get(projectId) ?? []), a]);
@@ -510,6 +514,17 @@ async function 换人记录of(们: readonly { id: string; customerId: string }[]
  * 该看的项目：在管的范围里，且（链还在走，或超时基准在起链窗口里、还没起链 / 链停了但基准变了 = 新的一次约定或新的一次分配，整条重来）。
  * 没基准的 = 还在走、但现在算不出基准的链（清了指定回复时间、又没有分配基准），或基准早于生效时刻的（见文件头「生效范围」），调用方停掉
  */
+/**
+ * 导入的历史沟通待补、导入他建的待认领（import-history.ts，E-577）里，哪些不按「历史数据起算」计时：这两类是等人补沟通 / 认领的存量，不是新分来的线索。
+ * 只剔历史起算来的那部分（调用方在 算链基 之后判 历史的）：带标项目被别人转让 / 分配、自建自领的照常进链，补上沟通、认领后也按平常算
+ */
+async function 历史起算不计的(行们: readonly { id: string; importTodo?: string | null }[]): Promise<Set<string>> {
+  if (!行们.length) return new Set();
+  const 出 = await 历史待补的ids(行们); // 只认负责人本人记的有效沟通撤标；没标的不查库
+  for (const x of await 分段查(行们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...导入待认领条件 }, select: { id: true } }))) 出.add(x.id);
+  return 出;
+}
+
 async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: 组织): Promise<{ 们: 链项目[]; 没基准的: string[] }> {
   const 早 = 往回看起点(现在, 起链往回看天);
   const 晚 = new Date(现在.getTime() - 超时提醒分钟 * 分);
@@ -541,8 +556,9 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     const 有了 = new Set(行们.map((p) => p.id));
     const ids = await 历史候选(历史基准(历史, 生效, new Date(0)));
     const 新的 = ids.filter((id) => !有了.has(id));
-    if (新的.length) 行们.push(...(await prisma.project.findMany({ where: { id: { in: 新的 } }, orderBy: { id: "asc" }, select: 链上列 })));
+    if (新的.length) 行们.push(...(await 分段查(新的, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, orderBy: { id: "asc" }, select: 链上列 }))));
   }
+  const 不计 = await 历史起算不计的(行们);
   // 按时、按分配都要分配基准（按时的也只计生效以后新分配 / 自建 / 自领的，11-20），一起读
   const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
   const 导入 = await 导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id));
@@ -551,6 +567,11 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     const 行 = p.replyOverdue;
     const 在走 = !!行 && !行.stoppedAt;
     const { 基, 按分配, 历史的 } = 算链基(p, { 痕of, 分配of, 客户换人of }, 导入.has(p.id), org, 生效, 历史);
+    // 导入待补 / 待认领的只不按历史起算计时（E-577）；分配、自建照常。历史起算来的：还在走的停掉
+    if (历史的 && 不计.has(p.id)) {
+      if (在走) 没基准的.push(p.id);
+      continue;
+    }
     // 生效时刻以前的分配 / 约定不计时（11-20 事故）：还在走的停掉
     if (!基 || 基.getTime() < 生效.getTime()) {
       if (在走) 没基准的.push(p.id);
@@ -613,7 +634,8 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !企业版() || !(await 超时自动转开着())) return 结果;
   const 接手of = new Map(们.map((x) => [x.id, x.接手于]));
-  const 行们: 链行[] = await prisma.project.findMany({ where: { id: { in: 们.map((x) => x.id) } }, select: 链上列 });
+  const 行们: 链行[] = await 分段查(们.map((x) => x.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 链上列 }));
+  const 不计 = await 历史起算不计的(行们);
   const [生效, 历史, org, 记录, 导入] = await Promise.all([
     超时转生效时刻(现在), 历史起算时刻(现在), 读组织于(prisma), 换人记录of(行们, 往回看起点(现在, 分配起链往回看天 + 1)),
     导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
@@ -626,7 +648,8 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
       else 结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt) } : { 种: "超时", 截止: 超时提醒到期(行.since) });
       continue;
     }
-    const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    const { 基, 历史的 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    if (历史的 && 不计.has(p.id)) continue; // 导入待补 / 待认领不按历史起算计时
     if (!基 || 基.getTime() < 生效.getTime()) continue;
     if (行 && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
     结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(new Date(Math.max(基.getTime(), 接手.getTime()))) });
@@ -746,12 +769,13 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
   try {
     if (!(await 超时自动转开着())) return 明细;
     if (await 视图中跳过()) return 明细;
+    await 链表统计保鲜(); // E-577c：链表统计过期会让每遍从 0.2 秒涨到 20 秒；从不抛
     await 看全部(async () => {
       await 停掉出圈的(现在);
       const 生效 = await 超时转生效时刻(现在, true);
       const org = await 读组织于(prisma);
       const { 们, 没基准的 } = await 链上的(现在, 生效, await 历史起算时刻(现在), org);
-      if (没基准的.length) await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 没基准的 }, stoppedAt: null }, data: { stoppedAt: 现在 } });
+      if (没基准的.length) await 分段查(没基准的, async (段) => [await prisma.entReplyOverdue.updateMany({ where: { projectId: { in: 段 }, stoppedAt: null }, data: { stoppedAt: 现在 } })]);
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
@@ -792,7 +816,10 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     });
   } catch (e) {
     console.error("[超时自动转] 这一遍没扫成，下一遍再试", e);
+    await 扫描没扫成告警("超时自动转", e);
+    return 明细;
   }
+  扫描扫成了("超时自动转");
   return 明细;
 }
 
@@ -1222,14 +1249,15 @@ export async function 记过有效沟通的(
  */
 export async function 负责人跟过的(们: readonly { id: string; ownerId: string; customerId: string }[]): Promise<Set<string>> {
   if (!们.length) return new Set();
+  // 按条分段：每段自己的客户、负责人（各 ≤ 分段上限）进 IN；两个 IN 是交叉的超集，对不上的下面按 客户|负责人 再筛，所以分段不改结果
   const [沟通们, 词] = await Promise.all([
-    prisma.followUp.findMany({
+    分段查(们, (段) => prisma.followUp.findMany({
       where: {
-        customerId: { in: [...new Set(们.map((p) => p.customerId))] }, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] },
+        customerId: { in: [...new Set(段.map((p) => p.customerId))] }, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
       select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
-    }),
+    })),
     读占位词(),
   ]);
   const 跟过 = new Set(沟通们.filter((f) => 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
@@ -1244,13 +1272,13 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
   if (!们.length) return new Set();
   const 最早 = new Date(Math.min(...们.map((p) => p.基.getTime())));
   const [挂的, 词] = await Promise.all([
-    prisma.followUpProject.findMany({
+    分段查(们, (段) => prisma.followUpProject.findMany({
       where: {
-        projectId: { in: 们.map((p) => p.id) }, node: { not: 同号节点 },
-        followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(们.map((p) => p.ownerId))] } },
+        projectId: { in: 段.map((p) => p.id) }, node: { not: 同号节点 },
+        followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] } },
       },
       select: { projectId: true, node: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
-    }),
+    })),
     读占位词(),
   ]);
   const 项目of = new Map(们.map((p) => [p.id, p]));

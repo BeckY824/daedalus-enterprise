@@ -83,6 +83,8 @@ export type 统计用项目 = {
   createdAt?: Date;
   /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档的「关联项目」不算它，「全部」照算 */
   补建?: boolean;
+  /** 待认领（project/pending-claim.ts，E-564）：11-17 补建批次里没人接手的。不进任何一格统计，只在 渠道统计.待认领 里单列个数 */
+  待认领?: boolean;
   /** 建项目时落在哪个阶段（建项目那条节点日志的 toPhase）；不给当「线索」——手动建、线索转项目、向导都从线索起 */
   起步阶段?: string;
   /** 节点日志里到过的阶段（每条 toPhase）；不给就只看眼下的 phase */
@@ -103,8 +105,8 @@ export type 统计用渠道 = { id: string; createdAt: Date; endDate: Date | nul
 export type 渠道统计 = {
   关联线索: number;
   /**
-   * 同一批项目（同时段、同口径）里，在线索阶段但已有结局的（线索流失，含验证判无效）：不进关联线索，列表上写「另 N 条已流失」，
-   * 顶部总线索卡写「含已流失 M 条」（E-578：总线索数它、下表不数，页面原来没提示）
+   * 同一批项目（同时段、同口径）里，在线索阶段但已有结局的（线索流失，含验证判无效）：不进关联线索，列表上写「不含已流失 N 条」，
+   * 顶部总线索卡写三项式（E-589，已流失 M = N 之和）（E-578：总线索数它、下表不数，页面原来没提示）
    */
   已流失?: number;
   有效线索: number;
@@ -113,6 +115,8 @@ export type 渠道统计 = {
   关联商机: number;
   关联订单: number;
   关联项目: number;
+  /** 这批渠道项目里待认领的个数（没算进上面任何一格）；没有 = 不给，界面不显示 */
+  待认领?: number;
   累计成交: 币种合计[];
   当前投入: 币种合计[];
   /** 总投入产出比；算不了是 null，原因见 产出比说明 */
@@ -261,14 +265,30 @@ export function 还在线索(p: Pick<统计用项目, "phase" | "result">, 字�
   return !p.result && 项目在阶段(p, "线索", 字典);
 }
 
-/** 在线索阶段、已有结局（线索流失）的：关联线索不数它，只在旁边写「另 N 条已流失」 */
+/** 在线索阶段、已有结局（线索流失）的：关联线索不数它，只在旁边写「不含已流失 N 条」 */
 export function 已流失线索(p: Pick<统计用项目, "phase" | "result">, 字典: 阶段字典): boolean {
   return !!p.result && 项目在阶段(p, "线索", 字典);
 }
 
-/** 列表「关联线索」格旁、总线索卡小字用的那句；0 条不写 */
+/** 总线索三项的公式一句白话：关联线索、总线索两处悬停都用它（E-585、E-589：两处说法要和它一致） */
+export const 已流失公式 = "总线索 = 关联线索 + 已流失 + 已转商机/订单（都按这段时间新建的项目数）。总线索含已流失，关联线索不含；各渠道的已流失加起来 = 总线索里的已流失。已转商机/订单不是右边按进商机时间数的「关联商机/订单」。";
+
+/** 关联线索格旁用的那句「不含已流失 N 条」；0 条不写 */
 export function 已流失话(n: number | undefined): string | null {
-  return n && n > 0 ? `另 ${n} 条已流失` : null;
+  if (!n || n <= 0) return null;
+  return `不含已流失 ${n.toLocaleString("zh-CN")} 条`;
+}
+
+/** E-589 顶部总线索卡小字：三个数都露出来，0 也写 */
+export function 总线索三项话(a: number, l: number, c: number): string {
+  const f = (n: number) => n.toLocaleString("zh-CN");
+  return `= 关联线索 ${f(a)} + 已流失 ${f(l)} + 已转商机/订单 ${f(c)}`;
+}
+
+/** 总线索卡悬停：公式整句 + 本期三个数和合计 */
+export function 总线索悬停(a: number, l: number, c: number, t: number): string {
+  const f = (n: number) => n.toLocaleString("zh-CN");
+  return `${已流失公式}（本期：关联线索 ${f(a)}、已流失 ${f(l)}、已转商机/订单 ${f(c)}，合计 总线索 ${f(t)}）`;
 }
 
 /** 算不算进累计成交 */
@@ -322,7 +342,9 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
   const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });
   const out: Record<string, 渠道统计> = {};
   for (const c of 渠道们) {
-    const 项 = 项目按渠道.get(c.id) ?? [];
+    const 全项 = 项目按渠道.get(c.id) ?? [];
+    const 项 = 全项.filter((p) => !p.待认领);
+    const 待认领数 = 全项.length - 项.length;
     const 在 = (阶段: "线索" | "商机" | "订单") => 项.filter((p) => 项目在阶段(p, 阶段, 字典));
     const 线索 = 项.filter((p) => 还在线索(p, 字典));
     const 已流失 = 项.filter((p) => 已流失线索(p, 字典)).length;
@@ -340,6 +362,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
       关联商机: 商机.length,
       关联订单: 订单.length,
       关联项目: 项.length,
+      ...(待认领数 > 0 ? { 待认领: 待认领数 } : {}),
       累计成交,
       当前投入,
       ...算产出比(累计成交, 当前投入),
@@ -377,6 +400,7 @@ export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
     关联商机: 加("关联商机"),
     关联订单: 加("关联订单"),
     关联项目: 加("关联项目"),
+    ...(统计们.some((x) => x.待认领) ? { 待认领: 统计们.reduce((s, x) => s + (x.待认领 ?? 0), 0) } : {}),
     累计成交,
     当前投入,
     ...算产出比(累计成交, 当前投入),

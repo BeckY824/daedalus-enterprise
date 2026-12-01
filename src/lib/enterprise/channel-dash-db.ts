@@ -20,7 +20,9 @@ import { 是补建 } from "@/lib/project/system-created";
 export async function 读看板底数(渠道ids: string[], 今: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<看板底数> {
   if (渠道ids.length === 0) return 算看板底数([], [], [], 今, 区间);
   // 底：渠道页和列表统计共用的那一份（channel-stats-db.ts 取渠道底，11-18 提速），给了就不再读库；渠道要是同一批
-  const { 行, 落点, 投入们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  const { 行: 全行, 落点, 投入们, 待认领们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  // 待认领（E-564）不进看板的数，同列表统计
+  const 行 = 全行.filter((p) => !待认领们.has(p.id));
   return 算看板底数(
     渠道ids,
     行.map((p) => ({

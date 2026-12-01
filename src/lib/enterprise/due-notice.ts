@@ -30,6 +30,8 @@ import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
 import { getSetting, setSetting } from "@/lib/settings";
 import { notify } from "./notify";
+import { 分段查 } from "./tri-state-db";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
@@ -70,11 +72,11 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
   if (!行们.length) return [];
   // 计划不挂项目：这位负责人在这个客户下有进行中的项目就点去项目页（取最近动过的），不然他是客户负责人就去客户页。
   // 别人的项目他不一定打得开；客户也不是他的（市场分出去后活还归他 P-转-10、项目已结束）客户页多半 404，去计划页，那里能勾完成
-  const 项目们 = await prisma.project.findMany({
-    where: { customerId: { in: [...new Set(行们.map((p) => p.customerId))] }, result: null, pooledAt: null },
-    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    select: { id: true, customerId: true, ownerId: true },
-  });
+  // 分段查：每段各自有序，合起来再按「最近动过」排一遍，保证每位取到的是最近那个
+  const 项目们 = (await 分段查([...new Set(行们.map((p) => p.customerId))], (段) => prisma.project.findMany({
+    where: { customerId: { in: 段 }, result: null, pooledAt: null },
+    select: { id: true, customerId: true, ownerId: true, updatedAt: true },
+  }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const 他的项目 = new Map<string, string>();
   for (const p of 项目们) {
     const 键 = `${p.customerId}\n${p.ownerId}`;
@@ -86,7 +88,7 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
   */
   const 带回访 = 行们.filter((p) => p.afterSaleProjectId);
   const 角色 = 带回访.length
-    ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(带回访.map((p) => p.ownerId))] } }, select: { id: true, role: true } })).map((u) => [u.id, u.role]))
+    ? new Map((await 分段查([...new Set(带回访.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((u) => [u.id, u.role]))
     : new Map<string, string>();
   const 回访去 = await 回访计划去项目(带回访, (p) => (角色.has(p.ownerId) ? { id: p.ownerId, role: 角色.get(p.ownerId)! } : null));
   return 行们.map((p) => {
@@ -165,7 +167,7 @@ async function 补上级(们: 逾期条[], 没读成?: () => void): Promise<条[
   try {
     const [org, 人们] = await Promise.all([
       读组织(),
-      prisma.user.findMany({ where: { id: { in: [...new Set(们.map((t) => t.负责人))] } }, select: { id: true, name: true } }),
+      分段查([...new Set(们.map((t) => t.负责人))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
     ]);
     底 = { org, 名: new Map(人们.map((u) => [u.id, u.name])) };
   } catch (e) {
@@ -228,8 +230,9 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     const 涉及 = [...new Set(条们.flatMap((t) => t.人们))];
     const 键们 = [...new Set(条们.map((t) => t.key))];
     const [在职们, 记过们] = await Promise.all([
-      prisma.user.findMany({ where: { id: { in: 涉及 }, active: true }, select: { id: true } }),
-      prisma.entNotice.findMany({ where: { dedupeKey: { in: 键们 } }, select: { userId: true, dedupeKey: true } }),
+      // 分段查：涉及的人、去重键随条数增长，整串 in 过 SQLite 参数上限（999）
+      分段查(涉及, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } })),
+      分段查(键们, (段) => prisma.entNotice.findMany({ where: { dedupeKey: { in: 段 } }, select: { userId: true, dedupeKey: true } })),
     ]);
     const 在职 = new Set(在职们.map((u) => u.id));
     const 记过 = new Set(记过们.map((r) => `${r.userId}\n${r.dedupeKey}`));
@@ -251,9 +254,12 @@ export async function 到期提醒扫一遍明细(现在: Date = new Date()): Pr
   if (!企业版() || !过了提醒时刻(现在)) return 空明细();
   try {
     if (await 视图中跳过()) return 空明细();
-    return await 扫(现在);
+    const 明细 = await 扫(现在);
+    扫描扫成了("到期提醒");
+    return 明细;
   } catch (e) {
     console.error("[到期提醒] 这一遍没扫成，下一遍再试", e);
+    await 扫描没扫成告警("到期提醒", e);
     return 空明细();
   }
 }

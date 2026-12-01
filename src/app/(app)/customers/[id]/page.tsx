@@ -37,6 +37,7 @@ import { 只读客户, 只读话, 组员的客户 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -143,17 +144,20 @@ export default async function CustomerDetailPage({
   const 规则P = 只项目 ? 生效组织规则() : null;
   // 企业版只用项目：商机一节换成这位名下的项目（10-26）；库里存着旧节点名 / 旧结局的按企业版的新名显示（10-31 改名）
   // 先摆成 promise：项目区（读项目区）挂在它后面和下面的大 Promise.all 并行（第 2 批审查 #4）
-  const 项目们P = 只项目
-    // 公海里我是历史负责人的项目不列（C-01）：和「历史变更」弹窗的项目块同一个函数（project-zone.ts 客户页项目列表）
-    ? 客户页项目列表(me, customer.id).then((ps) => ps.map(({ updatedAt: _u, ...p }) => 本套位置(p, 企业版字典)))
+  // 公海里我是历史负责人的项目不列（C-01）：和「历史变更」弹窗的项目块同一个函数（project-zone.ts 客户页项目列表）
+  const 项目行P = 只项目 ? 客户页项目列表(me, customer.id) : null;
+  const 项目们P = 项目行P
+    ? 项目行P.then((ps) => ps.map(({ updatedAt: _u, ownerId: _o, awaitAssignAt: _a, deletedAt: _d, ...p }) => 本套位置(p, 企业版字典)))
     : null;
+  // 我是否占着待分配：用上面已读出的项目在内存判，不再查库（和服务端拦截 待分配占位的客户 同口径）
+  const 占位P = 项目行P ? 项目行P.then((ps) => 占着待分配的项目在内(me.id, ps)) : Promise.resolve(false);
   // 客户详情合并（11-12 第 2 批）：企业版项目模式下右边是项目区，?project=<id> 选页签；按项目详情页同一个取数读当前项目
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
   const aiP = llmEnabled();
   const [
     号, users, channels, 挂来的, 另挂, 只项目几样,
-    sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 参与项目们, 只读, 客户状态选项,
+    sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
     三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
@@ -189,6 +193,7 @@ export default async function CustomerDetailPage({
       : [],
     // 企业版只用项目：商机一节换成这位名下的项目（10-26）；库里存着旧节点名 / 旧结局的按企业版的新名显示（10-31 改名）
     项目们P,
+    占位P,
     // 企业版项目关联（P17）：这位关联在哪些项目上、什么身份；只列看得到的项目（限定层），概览名称按后台改过的出口叫法叫
     // 不是主客户的那几行点了去别家客户页：直接给项目页会跳去的地址（跳转优化 PR-A）；没有这种行不多查
     规则P ? 规则P.then((r) => 客户参与的项目(customer.id, 字典of(true, r.阶段.出口叫法))).then((rs) => (rs?.some((x) => !x.主) ? 补项目去(me, rs, (x) => (x.主 ? null : x.projectId)) : rs)) : null,
@@ -312,6 +317,8 @@ export default async function CustomerDetailPage({
       能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, await 权限组织())}
       能转让客户={!企 || 能管公海(me, await 权限组织()) || (customer.salesOwnerId === me.id && 能转出自己的(me, await 权限组织()))}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
+      // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
+      转让待分配话={企 && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, await 权限组织())
         && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null })

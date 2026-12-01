@@ -1878,12 +1878,13 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
 
     it("P-转-19 停用的同事、点转让的人自己不收", async () => {
       const c = await 客户(甲.id);
-      const 自己的 = await 项目(c, 总管.id, { awaitAssignAt: new Date() });
+      // 点转让的人自己不能占着待分配（待分配期间建档人转不了，P-转-21，见 ent-await-assign-no-transfer）：他名下的是普通项目
+      const 自己的 = await 项目(c, 总管.id);
       const 停了 = await 项目(c, 乙.id, { awaitAssignAt: new Date() });
       await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
       const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
       if (!r.ok) throw new Error(r.error);
-      expect(await 负责人of(自己的)).toBe(丙.id);
+      expect(await 负责人of(自己的)).toBe(总管.id); // 同事在推的不随客户转（12-22）
       expect(await 负责人of(停了)).toBe(丙.id);
       expect((await 通知们(总管.id)).filter((n) => n.title.includes("你名下待分配"))).toHaveLength(0);
       expect((await 通知们(乙.id)).filter((n) => n.title.includes("你名下待分配"))).toHaveLength(0);
@@ -2337,11 +2338,11 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       });
     });
 
-    it("确认转让交接：原负责人自己待分配的也算进手，超了拦", async () => {
+    it("确认转让交接：原负责人名下的项目算进手，超了拦（他自己占着待分配时转不了，P-转-21，见 ent-await-assign-no-transfer）", async () => {
       await 上限(1);
       await 项目(await 客户(丙.id), 丙.id);
       const c = await 客户(甲.id);
-      await 项目(c, 甲.id, { awaitAssignAt: 时刻 });
+      await 项目(c, 甲.id);
       expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
       const [h] = (await 以(丙, () => 待确认的交接())).等我确认;
       const r = await 以(丙, () => 确认交接(h.id));
