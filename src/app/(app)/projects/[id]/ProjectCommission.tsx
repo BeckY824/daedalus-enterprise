@@ -52,6 +52,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : "项目底价由项目负责人填"}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
       </div>
+      {/* 没填底价的提示挪到项目头部常驻（E-560，ProjectDetail 底价标）：卡里不再重复一条 */}
       <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
@@ -63,7 +64,11 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           ? <span>{钱(t.实际.合计)} <span style={淡}>{t.实际.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
               : `（赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定）`}</span></span>
-          : <span style={淡}>{t.提示 ? "重填底价后固定" : <>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</>}</span>}
+          : t.提示
+            ? <span style={淡}>重填底价后固定</span>
+            : t.待补底价
+              ? <span style={淡}>—</span>
+              : <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
 

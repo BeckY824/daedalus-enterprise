@@ -55,7 +55,7 @@
   "app/(app)/projects/new/SameNumberEntry.tsx": 2,
   "app/(app)/reports/ReportsView.tsx": 11,
   "app/(app)/settings/AiSettingsTab.tsx": 13,
-  "app/(app)/settings/AuditTab.tsx": 3,
+  "app/(app)/settings/AuditTab.tsx": 2,
   "app/(app)/settings/BusinessSettingsTab.tsx": 10,
   "app/(app)/settings/EnterpriseImportReport.tsx": 17,
   "app/(app)/settings/EnterpriseImportTab.tsx": 14,
