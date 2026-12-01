@@ -608,15 +608,15 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
   // 驳回 / 作废后重新计时的：停了的链、没链的也要捞进来（不受起链窗口限制，起点在 算链基 里取晚）
   const 重计们 = await 近期重计的项目ids(prisma, 分配早);
   const 没在走 = { OR: [{ replyOverdue: { is: null } }, { replyOverdue: { is: { stoppedAt: { not: null } } } }] };
-  const 行们: 链行[] = await prisma.project.findMany({
+  const 基条件 = { phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null } } as const;
+  const 待审批挂 = new Set(待审批们); // 待审批的在内存里滤，不进 SQL 的 notIn（和 重计们 同句过千会超参数）
+  const 主行们 = await prisma.project.findMany({
     where: {
-      phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
-      ...(待审批们.length ? { id: { notIn: 待审批们 } } : {}),
+      ...基条件,
       OR: [
         { replyOverdue: { is: { stoppedAt: null } } },
         { AND: [没在走, { replyEndAt: { gte: 早, lte: 晚 } }] },
         { AND: [没在走, { replyEndAt: null, replyStartAt: { gte: 早, lte: 晚 } }] },
-        ...(重计们.length ? [{ AND: [没在走, { id: { in: 重计们 } }] }] : []),
         // 按分配：这几天里有过转让 / 公海分配留痕、或这几天里建的（新建时直接给销售只有分配记录）；准的下面按 分配基准 再判。
         // 填了指定回复时间的也收（11-20 审查）：生效后新分配、带着生效前旧回复时间的改按分配（下面），旧回复时间早过了 3 天也得进得来
         {
@@ -629,6 +629,9 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
     orderBy: { id: "asc" },
     select: 链上列,
   });
+  // 重计们 数不定：另按段查（同样的基条件 + 没在走），并进来按 id 去重排序，和原来 OR 一句里的结果一样
+  const 重计行们 = await 分段查(重计们, (段) => prisma.project.findMany({ where: { ...基条件, AND: [没在走, { id: { in: 段 } }] }, orderBy: { id: "asc" }, select: 链上列 }));
+  const 行们: 链行[] = [...new Map([...主行们, ...重计行们].map((p) => [p.id, p])).values()].filter((p) => !待审批挂.has(p.id)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // 历史数据起算（见文件头）：有负责人、不在公海、不在待分配、不是市场成员自留的（分来的、自建的、领取的、导入的都收）、
   // 还没有链的（或链停了、基准早于历史起算）线索，一遍最多 历史一批 条，
   // 按项目 id 接着上一遍往后取、取完从头再来（还没到点的、不够格的不会一直占着名额）
@@ -915,10 +918,10 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
   try {
     if (!企业版() || !(await 超时自动转开着())) return 结果;
     await 看全部(async () => {
-      const 行们全 = (await prisma.project.findMany({
-        where: { id: { in: ids } },
+      const 行们全 = (await 分段查(ids, (段) => prisma.project.findMany({
+        where: { id: { in: 段 } },
         select: { ...链上列, phase: true, result: true, pooledAt: true, awaitAssignAt: true, customer: { select: { pool: { select: { customerId: true } } } } },
-      })).filter((p) => p.phase === "线索" && !p.result && !p.pooledAt && !p.awaitAssignAt && !p.customer.pool && !!p.ownerId);
+      }))).filter((p) => p.phase === "线索" && !p.result && !p.pooledAt && !p.awaitAssignAt && !p.customer.pool && !!p.ownerId);
       const 挂 = new Set(await 待审批的项目ids(prisma)); // E-615：待审批放回的线索不起链
       const 行们 = 行们全.filter((p) => !挂.has(p.id));
       if (!行们.length) return;
@@ -1635,14 +1638,14 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
   const 现在 = new Date();
   const 生效 = await 超时转生效时刻(现在);
   const 挂 = await 待审批的项目ids(prisma, userId); // E-615：待审批放回的线索退出超时，首页不挂「已超时」
-  const 们: 链行[] = await prisma.project.findMany({
+  const 挂集 = new Set(挂); // 待审批的在内存里滤，不进 SQL 的 notIn（待审批数不定）
+  const 们: 链行[] = (await prisma.project.findMany({
     where: {
-      ...(挂.length ? { id: { notIn: 挂 } } : {}),
       ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       replyOverdue: { is: { holderId: userId, overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
     },
     select: 链上列,
-  });
+  })).filter((p) => !挂集.has(p.id));
   if (!们.length) return [];
   // 填了指定回复时间的按它；没填的按链上记的基准（分配时刻）
   // 指定回复时间和链上的基准对不上 = 历史数据起算进的链（指定回复时间早就过了），同按分配
