@@ -12,6 +12,7 @@
  * 已含 B 来的那几行，C 上一并排除
  */
 import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** customer-merge.ts 客户单、改指键("customerOwnerLog", "customerId")：两边要一致（tests/ent-customer-merge-owner-log.test.ts 按行为钉住） */
 const 客户单 = "客户";
@@ -23,14 +24,12 @@ type 读合并单 = Pick<Prisma.TransactionClient, "entCustomerMerge">;
 export async function 合并挪来的换人记录(db: 读合并单, customerIds: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   const ids = [...new Set(customerIds)];
-  for (let i = 0; i < ids.length; i += 400) {
-    const 单们 = await db.entCustomerMerge.findMany({ where: { kind: 客户单, intoId: { in: ids.slice(i, i + 400) } }, select: { detail: true } });
-    for (const m of 单们) {
-      let 明: unknown;
-      try { 明 = JSON.parse(m.detail); } catch { continue; }
-      const 行 = (明 as { 改指?: Record<string, unknown> } | null)?.改指?.[换人键];
-      if (Array.isArray(行)) for (const id of 行) if (typeof id === "string") 出.add(id);
-    }
+  const 单们 = await 分段查(ids, (段) => db.entCustomerMerge.findMany({ where: { kind: 客户单, intoId: { in: 段 } }, select: { detail: true } }), { 每段: 400 });
+  for (const m of 单们) {
+    let 明: unknown;
+    try { 明 = JSON.parse(m.detail); } catch { continue; }
+    const 行 = (明 as { 改指?: Record<string, unknown> } | null)?.改指?.[换人键];
+    if (Array.isArray(行)) for (const id of 行) if (typeof id === "string") 出.add(id);
   }
   return 出;
 }

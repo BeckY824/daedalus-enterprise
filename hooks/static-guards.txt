@@ -31,3 +31,5 @@ tests/ent-channel-read-no-write.test.ts
 tests/nav-pending-entries.test.ts
 tests/nav-smooth-routes.test.ts
 tests/ent-pool-line-hook-guard.test.ts
+tests/sql-chunk-guard.test.ts
+tests/sql-chunk.test.ts

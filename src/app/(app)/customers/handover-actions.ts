@@ -37,6 +37,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { notify } from "@/lib/enterprise/notify";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
   kind: 交接种类;
@@ -81,13 +82,6 @@ function 读个数(s: string): Record<string, number> {
   }
 }
 
-/** 一次 in 查带多少个 id：SQLite 一句的参数个数有上限，客户多的交接分段查 */
-const 每段 = 500;
-async function 分段查<T>(ids: string[], 查: (段: string[]) => Promise<T[]>): Promise<T[]> {
-  const 出: T[] = [];
-  for (let i = 0; i < ids.length; i += 每段) 出.push(...(await 查(ids.slice(i, i + 每段))));
-  return 出;
-}
 
 /**
  * 每笔待确认的转让，确认那一刻会一起转来几个项目（「全部 N 个项目（同事在推的项目不随客户转）」那半句）。
@@ -107,8 +101,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
   if (!要数.length) return 句;
   // 进公海前负责人（同 公海前负责人）：最近一条「换到现负责人」的进公海记录的 from，没有就是现负责人
   const 进公海前 = new Map<string, string | null>();
-  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: "pool-release" },
+  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { customerId: true, toOwnerId: true, fromOwnerId: true, at: true, id: true },
   }));
