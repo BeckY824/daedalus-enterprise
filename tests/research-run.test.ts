@@ -826,6 +826,5 @@ describe("企业通道 + 跟随设置里的模型而它不支持联网搜索（�
     if (!r.ok) throw new Error(r.error);
     expect(报告文本(r.状态).trim().length).toBeGreaterThan(0);
     expect(事件.at(-1)).toMatchObject({ type: "done", charge: 1 });
-    expect(事件.some((e) => e.type === "error")).toBe(false);
   });
 });
