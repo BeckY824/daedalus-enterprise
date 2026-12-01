@@ -126,7 +126,7 @@ describe("渠道列表统计跟看板时间段", () => {
     expect(共用).toEqual(各读各);
     expect(各读各[0].全部[渠道].关联项目).toBeGreaterThan(0);
     // 给了一份空底：库里明明有项目，两边都按这份算（没再自己读库）
-    const 空底 = Promise.resolve({ 行: [], 落点: null, 投入们: [] });
+    const 空底 = Promise.resolve({ 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() });
     const [分, 板] = await 以谁的身份(老板.id, () => Promise.all([读渠道分期统计(渠道们(), 今, null, 老板, 空底), 读看板底数([渠道], 今, null, 老板, 空底)]));
     expect(分.全部[渠道].关联项目).toBe(0);
     expect(板.全部[渠道]?.线索 ?? 0).toBe(0);
