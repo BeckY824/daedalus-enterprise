@@ -1,0 +1,147 @@
+/**
+ * E-679：公海页默认隐藏历史导入的客户（Project.historyHideAt）。
+ * 客户被隐藏 = 在公海、名下没删的项目至少 1 个带标记、全部项目都满足「pooledAt <= historyHideAt 且客户 lastFollowAt 空或 <= historyHideAt」。
+ * 默认隐藏（页签数、快捷数、总数、翻页都按隐藏后算），hist=1 全列，有关键词不隐藏；开关旁的「已隐藏 N 位」现算。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma, defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 读公海页筛 } from "@/app/(app)/pool/filters";
+
+const 前 = new Date("2026-11-14T00:00:00Z"); // 历史导入时刻（入池、最后跟进都在它之前）
+const 标 = new Date("2026-12-10T00:00:00Z"); // historyHideAt
+const 后 = new Date("2026-12-12T00:00:00Z");
+let 老板: { id: string; name: string; role: string };
+let 序 = 0;
+
+async function 公海客户(补: { lastFollowAt?: Date | null; name?: string } = {}) {
+  序++;
+  const id = (await prisma.customer.create({ data: { name: 补.name ?? `客户${序}`, phone: "", salesOwnerId: 老板.id, lastFollowAt: 补.lastFollowAt === undefined ? 前 : 补.lastFollowAt } })).id;
+  await raw.customerPool.create({ data: { customerId: id, userId: null, reason: "手动", at: 前 } });
+  return id;
+}
+async function 项目(customerId: string, 补: Record<string, unknown> = {}) {
+  return (await raw.project.create({ data: { name: `项目${++序}`, customerId, ownerId: 老板.id, creatorId: 老板.id, pooledAt: 前, historyHideAt: 标, ...补 } })).id;
+}
+const 读 = async (sp: Record<string, string> = {}, 页大 = 50) => (await 读公海页(老板, sp, 1, 页大, undefined, {})) as Awaited<ReturnType<typeof 读公海页>> & { 隐藏历史数: number };
+const 客户们 = (页: Awaited<ReturnType<typeof 读>>) => 页.行.map((r) => r.customerId).sort();
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  const u = await prisma.user.create({ data: { email: "boss", name: "老板", title: "", role: "ADMIN", password: "x" } });
+  老板 = { id: u.id, name: u.name, role: "ADMIN" };
+  mocks.user = { ...mocks.user, id: u.id };
+  await prisma.entMember.create({ data: { userId: u.id, bizRole: "director" } });
+  await setSetting("business", { projectMode: true });
+});
+afterEach(() => {
+  测试里开公海分组缓存(false);
+  vi.unstubAllEnvs();
+  忘掉企业版范围();
+});
+
+describe("隐藏判定", () => {
+  it("全项目都带标记、入池和最后跟进都不晚于标记 → 隐藏；hist=1 全列；数、页签数、总数跟着", async () => {
+    const 隐 = await 公海客户(); await 项目(隐);
+    const 隐二 = await 公海客户({ lastFollowAt: null }); await 项目(隐二); await 项目(隐二);
+    const 平 = await 公海客户(); await 项目(平, { historyHideAt: null });
+    const 默认 = await 读();
+    expect(客户们(默认)).toEqual([平]);
+    expect(默认.总数).toBe(1);
+    expect(默认.属性数.全部).toBe(1);
+    expect(默认.隐藏历史数).toBe(2);
+    const 全 = await 读({ 显示历史导入: "1" });
+    expect(客户们(全)).toEqual([隐, 隐二, 平].sort());
+    expect(全.总数).toBe(3);
+    expect(全.隐藏历史数).toBe(0);
+  });
+
+  it("没标记的项目 / 0 项目的客户不隐藏；有一个项目没标记就整位显示", async () => {
+    const 零 = await 公海客户();
+    const 混 = await 公海客户(); await 项目(混); await 项目(混, { historyHideAt: null });
+    expect(客户们(await 读())).toEqual([零, 混].sort());
+  });
+
+  it("再进公海（pooledAt 晚于标记）、领走（pooledAt 空）、最后跟进晚于标记 → 显示", async () => {
+    const 再进 = await 公海客户(); await 项目(再进, { pooledAt: 后 });
+    const 领走 = await 公海客户(); await 项目(领走, { pooledAt: null });
+    const 跟进 = await 公海客户({ lastFollowAt: 后 }); await 项目(跟进);
+    const 边界 = await 公海客户({ lastFollowAt: 标 }); await 项目(边界, { pooledAt: 标 });
+    const 默认 = await 读();
+    expect(客户们(默认)).toEqual([再进, 领走, 跟进].sort());
+    expect(默认.隐藏历史数).toBe(1); // 边界：等于标记的算「没动过」，仍隐藏
+    expect(客户们(await 读({ 显示历史导入: "1" }))).toEqual([再进, 领走, 跟进, 边界].sort());
+  });
+
+  it("回收站里的项目不算：只剩已删项目的客户当 0 项目，不隐藏；隐藏项目 + 已删的新项目仍隐藏", async () => {
+    const 只剩已删 = await 公海客户(); await 项目(只剩已删, { deletedAt: 前 });
+    const 另 = await 公海客户(); await 项目(另); await 项目(另, { historyHideAt: null, pooledAt: null, deletedAt: 前 });
+    expect(客户们(await 读())).toEqual([只剩已删]);
+  });
+
+  it("有关键词时不隐藏（搜得到就显示），N 不摆", async () => {
+    const 隐 = await 公海客户({ name: "某某公司" }); await 项目(隐);
+    expect(客户们(await 读({ keyword: "某某" }))).toEqual([隐]);
+    expect((await 读({ keyword: "某某" })).隐藏历史数).toBe(0);
+    expect(客户们(await 读())).toEqual([]);
+  });
+
+  it("补一条跟进后（清标记帮手）显示；快捷数、翻页总数一致", async () => {
+    const a = await 公海客户(); await 项目(a);
+    const b = await 公海客户(); await 项目(b);
+    const c = await 公海客户(); await 项目(c, { historyHideAt: null });
+    expect((await 读({}, 10)).总数).toBe(1);
+    expect((await 读({}, 10)).属性数.线索池).toBe(1);
+    await 清历史隐藏标记(raw, a);
+    const 后页 = await 读({}, 10);
+    expect(客户们(后页)).toEqual([a, c].sort());
+    expect(后页.总数).toBe(2);
+    expect(后页.隐藏历史数).toBe(1);
+  });
+
+  it("来源 / 属性筛选下，N 是同一套筛选下藏的", async () => {
+    const ch = await raw.channel.create({ data: { name: "渠道甲", channelOwnerId: 老板.id } });
+    const a = await 公海客户(); await raw.customer.update({ where: { id: a }, data: { channelId: ch.id } }); await 项目(a);
+    const b = await 公海客户(); await 项目(b);
+    expect((await 读({ 来源: ch.id })).隐藏历史数).toBe(1);
+    expect((await 读()).隐藏历史数).toBe(2);
+  });
+});
+
+describe("缓存：开关不同的两个人同一时刻看到不同的数", () => {
+  it("缓存开着，先看默认再看 hist=1，数不串", async () => {
+    测试里开公海分组缓存(true);
+    const 隐 = await 公海客户(); await 项目(隐);
+    const 平 = await 公海客户(); await 项目(平, { historyHideAt: null });
+    const 默认 = await 读();
+    const 全 = await 读({ 显示历史导入: "1" });
+    const 默认二 = await 读();
+    expect([默认.总数, 全.总数, 默认二.总数]).toEqual([1, 2, 1]);
+    expect([默认.隐藏历史数, 全.隐藏历史数]).toEqual([1, 0]);
+  });
+});
+
+describe("地址栏 hist 读成筛选（filters.ts），翻页重拼不丢", () => {
+  it("hist=1 留着，别的值当没开", () => {
+    expect(读公海页筛({ hist: "1" }).hist).toBe("1");
+    expect(读公海页筛({ hist: "0" }).hist).toBe("");
+    expect(读公海页筛({}).hist).toBe("");
+  });
+});

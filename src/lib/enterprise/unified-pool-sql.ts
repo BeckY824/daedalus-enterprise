@@ -49,7 +49,19 @@ END`;
 /** 客户名下有项目带小标：poolTagAt = pooledAt 才算现在带着（被领走再进公海 pooledAt 变了，自动失效），回收站里的项目不算 */
 export const 导入未沟通SQL = `c.id IN (SELECT q."customerId" FROM "Project" q WHERE q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL)`;
 
+/**
+ * 历史导入项目默认隐藏（E-679，Project.historyHideAt，迁移 20261203000000）：客户被隐藏 = 名下没删的项目里至少有一个带标记，且没删的项目没有一个「不满足隐藏条件」。
+ * 项目满足隐藏条件 = 在公海（pooledAt 非空）且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）。
+ * 领走（pooledAt 清空）、再进公海（pooledAt 变大）、补跟进（lastFollowAt 变大，或清标记帮手 history-hide.ts 直接清）、领取补的新项目（没标记）都让客户不再被隐藏。
+ * 先 EXISTS 找带标记的项目（走 Project_customerId），没标记的客户第一步就出局；客户 0 项目不隐藏
+ */
+export const 被隐藏SQL = `(EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL
+    AND NOT (q."pooledAt" IS NOT NULL AND q."historyHideAt" IS NOT NULL AND q."pooledAt" <= q."historyHideAt" AND (c."lastFollowAt" IS NULL OR c."lastFollowAt" <= q."historyHideAt"))))`;
+
 export type 客户行筛 = {
+  /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；有关键词（词 非空）时不隐藏（搜得到就显示） */
+  显示历史导入?: boolean;
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */
   商机: readonly string[];
   订单: readonly string[];
@@ -78,6 +90,9 @@ export type 一个词 = {
   编号?: number | null;
 };
 
+/** 这次查询要不要排掉被隐藏的历史导入客户：没开「显示历史导入」且没有关键词 */
+export const 要隐藏历史 = (筛: Pick<客户行筛, "显示历史导入" | "词">) => !筛.显示历史导入 && !(筛.词 && 筛.词.length > 0);
+
 /**
  * FROM + WHERE（别名 p = CustomerPool、c = Customer），属性 / 快捷两个表达式另给。
  * 从名单出发（第四轮 11-14，拆开数用）：只看名单上的几位，FROM 改成 名单 j → 公海表 → 客户表，逐位走主键，不扫公海表；名单的 ? 排在最前
@@ -105,6 +120,7 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
   }
   if (筛.号码不全) 段.push(`p."phoneIncomplete" = 1`);
   if (筛.导入未沟通) 段.push(导入未沟通SQL);
+  if (要隐藏历史(筛)) 段.push(`NOT ${被隐藏SQL}`);
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
   // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms
   if (名单词) {
@@ -145,6 +161,12 @@ export function 分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] }
 export function 按快捷分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
   const d = 底({ ...筛, 排掉: [] });
   return { sql: `SELECT ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2`, 值: d.值 };
+}
+
+/** 被隐藏的历史导入客户数（页面开关旁「已隐藏历史导入 N 位」）：同一套筛选（来源、号码不全、回避掉的……）下，开关打开比默认多出来的几位 */
+export function 隐藏数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 显示历史导入: true });
+  return { sql: `SELECT COUNT(*) AS n ${d.sql} AND ${被隐藏SQL}`, 值: d.值 };
 }
 
 /** 商机 / 订单名单上的几位（不排回避的）按 (属性, 快捷, 号码不全) 分组 */

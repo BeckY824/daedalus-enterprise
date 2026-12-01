@@ -55,6 +55,8 @@ type Props = {
   属性数: Record<公海属性 | "全部", number>;
   截断: boolean;
   库里有: boolean;
+  /** 默认隐藏了几位历史导入的客户（E-679）：只有公海页平常的样子（客户行在库里分页那条路）才给，没给 = 渠道名单，不摆开关；开了「显示历史导入」或有关键词时是 0 */
+  隐藏历史数?: number;
   /**
    * projChannel / phase：渠道名单（渠道页「另 M 条在公海」点进来）；不进筛选栏，页头挂一枚能关掉的标签。
    * createdFrom / createdTo：项目创建时间（「更多筛选」里的「创建时间」，渠道看板 TOP5 点进来也带）；筛了按项目一条一行
@@ -64,6 +66,8 @@ type Props = {
     phoneIncomplete?: string;
     /** 导入后未沟通即放回小标（E-604 三）：=1 只看带小标的；没有看小标的权限服务端不认、页面不摆 */
     poolTag?: string;
+    /** 显示历史导入（E-679，地址栏 hist=1）：默认不显示服务方批量结束的历史导入客户；翻页、换池都带着 */
+    hist?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
@@ -157,7 +161,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -930,6 +934,17 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     </div>
   );
 
+  /** 显示历史导入（E-679）：服务方批量结束的历史导入客户默认不列（没人领走、没人补跟进之前），勾上才列；旁边写藏了几位。渠道名单那条路不隐藏，不摆 */
+  const 历史开关 = 隐藏历史数 === undefined ? undefined : (
+    <span className="pool-hist nowrap">
+      <Checkbox checked={f.hist === "1"} onChange={(e) => apply({ hist: e.target.checked ? "1" : "" })}
+        title="历史导入的、还没人领走也没人跟进过的公海客户默认不列；勾上就和以前一样全列">
+        显示历史导入
+      </Checkbox>
+      {f.hist !== "1" && 隐藏历史数 > 0 && <span className="pool-n" data-testid="pool-hist-n">已隐藏历史导入 {数(隐藏历史数)} 位</span>}
+    </span>
+  );
+
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
   const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag);
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
@@ -944,7 +959,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         title="公海"
         // G0：标题后挂总数（四池之和，--count-fg，同客户列表「客户 N」的位置）；跟着搜索 / 来源变，不跟池子、入池方式变。
         // 名单类标签（渠道名单 / 导入批次 / 数据页点进来的「公海里进行中的项目」）跟在后面
-        titleAside={<><span className="pool-head-n" title="四个池加起来">{数(属性数.全部)}</span>{名单标}{批标}{进行中标}</>}
+        titleAside={<><span className="pool-head-n" title="四个池加起来">{数(属性数.全部)}</span>{名单标}{批标}{进行中标}{历史开关}</>}
         subtitle="没人负责的客户和项目都在这里：领了就归你"
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
         extra={持有 ? <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span> : undefined}

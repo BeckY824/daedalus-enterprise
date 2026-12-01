@@ -153,7 +153,9 @@ async function 造公海项目(n: number) {
 }
 
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
-const 新 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize)); };
+// 隐藏历史数（E-679）是新加的一格，改前的写法没有；它的口径另在 tests/ent-pool-history-hide.test.ts 钉，这里对拍时去掉
+const 去隐藏数 = <T extends object>(r: T): Omit<T, "隐藏历史数"> => { const { 隐藏历史数: _隐, ...余 } = r as T & { 隐藏历史数?: number }; return 余; };
+const 新 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize)).then(去隐藏数); };
 const 旧 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 旧读公海页(u, sp, page, pageSize)); };
 
 /** 这段取回了多少行（含带出来的关联行）、查了几次库 */
@@ -332,7 +334,8 @@ describe("统一公海：每翻一页少取多少", () => {
       // 第四轮（11-14）分组数拆成按快捷、非线索两句（全部那份人人共用一个缓存键），回避的人再多减排掉的一句：再多两句（测试里缓存关着，句句现数）；
       // 11-18 客户行的属性改在库里聚合（unified-pool-db.ts 公海客户属性名单，只回商机池 / 订单池的 id）：换掉把公海全部客户的名下项目取回内存那句，
       // 另为这一页的客户取名下项目（属性、有没有项目）一句，净多一句
-      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 8);
+      // E-679 历史导入默认隐藏：再多「已隐藏 N 位」现数一句（3 秒短缓存，测试里缓存关着）
+      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 9);
       expect(新量后页.次).toBe(新量.次);
     }
   });
@@ -346,7 +349,7 @@ describe("统一公海：每翻一页少取多少", () => {
  */
 describe("统一公海：公海过 2000 位，更早入池的照样搜得到、数得全", () => {
   const 内存 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 内存读公海页(u, sp, page, pageSize, undefined, 选)); };
-  const 新带 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize, undefined, 选)); };
+  const 新带 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize, undefined, 选)).then(去隐藏数); };
 
   beforeAll(async () => {
     // 再放 公海取上限 位进客户公海，入池时间全是同一刻（同刻的按客户 id 定序）、比前面那些都早；号码不全的隔三位一位
