@@ -159,28 +159,37 @@ describe("谁能勾", () => {
   });
 });
 
-describe("谁能取消（E-363 四②）", () => {
-  it("勾后 30 天内：勾的人自己（被指定）撤不了，只有系统管理员能撤；撤回记 invoice-undo，带原来谁何时勾的", async () => {
+describe("谁能取消（E-363 四②，E-599 三改）", () => {
+  it("勾后 30 天内：勾的财务自己能取消、系统管理员也能；取消记 invoice-undo，带原来谁何时勾的", async () => {
     await 以(被指定, () => 勾项目已开票(项目id, true));
-    expect(await 以(被指定, () => 勾项目已开票(项目id, false))).toMatchObject({ ok: false, error: `勾上 ${已开票撤回天数} 天内只有系统管理员能撤回` });
-    expect((await 读(项目id)).invoiced).toBe(true);
-    expect(await 以(管, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
+    expect(await 以(被指定, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
     expect(await 读(项目id)).toEqual({ invoiced: false, invoicedById: null, invoicedAt: null });
+    // 再勾再由系统管理员取消
+    await 以(被指定, () => 勾项目已开票(项目id, true));
+    expect(await 以(管, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
     const 痕 = await 日志(项目id);
-    expect(痕.map((x) => x.action)).toEqual(["invoice", "invoice-undo"]);
+    expect(痕.map((x) => x.action)).toEqual(["invoice", "invoice-undo", "invoice", "invoice-undo"]);
     expect(痕[1].summary).toContain("取消已开票标记（负责人 测试财务乙；原来 测试财务乙");
     expect(JSON.parse(痕[1].detail!)).toMatchObject({ 已开票: false, 原勾的人: 被指定.id });
     // 撤了能再勾，重新起算
     expect(await 以(被指定, () => 勾项目已开票(项目id, true))).toEqual({ ok: true, 变了: true });
   });
 
-  it("过了 30 天谁都不能改，系统管理员也不行；没记勾的时刻的按过期算", async () => {
+  it("不是财务也不是系统管理员的取消不了（名单里有但已不是财务、销售）", async () => {
+    await 以(被指定, () => 勾项目已开票(项目id, true));
+    expect((await 以(销售, () => 勾项目已开票(项目id, false))).ok).toBe(false);
+    expect((await 读(项目id)).invoiced).toBe(true);
+  });
+
+  it("过了 30 天：财务取消不了（话写「超过 30 天，请找系统管理员」），系统管理员能取消；没记勾的时刻的按过期算", async () => {
     const 勾时 = new Date(Date.now() - (已开票撤回天数 + 1) * 天);
     await prisma.project.update({ where: { id: 项目id }, data: { invoiced: true, invoicedById: 被指定.id, invoicedAt: 勾时 } });
-    expect(await 以(管, () => 勾项目已开票(项目id, false))).toMatchObject({ ok: false, error: `勾上已超过 ${已开票撤回天数} 天，谁都不能取消` });
-    await prisma.project.update({ where: { id: 项目id }, data: { invoicedAt: null } });
-    expect((await 以(管, () => 勾项目已开票(项目id, false))).ok).toBe(false);
+    expect(await 以(被指定, () => 勾项目已开票(项目id, false))).toMatchObject({ ok: false, error: `超过 ${已开票撤回天数} 天，请找系统管理员` });
     expect((await 读(项目id)).invoiced).toBe(true);
+    expect(await 以(管, () => 勾项目已开票(项目id, false))).toEqual({ ok: true, 变了: true });
+    await prisma.project.update({ where: { id: 项目id }, data: { invoiced: true, invoicedById: 被指定.id, invoicedAt: null } });
+    expect((await 以(被指定, () => 勾项目已开票(项目id, false))).ok).toBe(false);
+    expect((await 以(管, () => 勾项目已开票(项目id, false))).ok).toBe(true);
   });
 
   it("第 30 天整还在期限内（按传入的现在算）", async () => {

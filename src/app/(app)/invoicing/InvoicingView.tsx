@@ -14,7 +14,7 @@ import { 勾开票列表 } from "./actions";
 
 type 条件 = { status: string; createdFrom: string; createdTo: string };
 
-/** 财务开票列表（E-593 一）：只摆 客户、订单号、金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
+/** 财务开票列表（E-593 一）：只摆 客户、项目 / 订单、金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
 export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件 }) {
   const router = useRouter();
   const { message } = App.useApp();
@@ -33,7 +33,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
 
   const 列们: 列<开票行>[] = [
     { key: "customer", title: "客户", dataIndex: "客户", 常驻: true, width: 200 },
-    { key: "order", title: "订单号", dataIndex: "订单号", width: 220 },
+    { key: "order", title: "项目 / 订单", dataIndex: "订单号", width: 220 },
     { key: "amount", title: "金额", dataIndex: "金额", align: "right", width: 140, render: (_: unknown, r) => 金额(r.金额, r.币种) },
     { key: "state", title: "开票状态", dataIndex: "已开票", width: 110, render: (_: unknown, r) => (r.已开票 ? <Tag color="green">已开票</Tag> : <Tag>未开票</Tag>) },
     {
@@ -51,7 +51,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
   const 有筛 = !!(f.status || f.createdFrom || f.createdTo);
   return (
     <>
-      <PageHead title="开票" subtitle="全部订单，只列客户、订单号、金额、开票状态" />
+      <PageHead title="开票" subtitle="已成交的订单，只列客户、项目 / 订单、金额、开票状态" />
       <DataList<开票行>
         页="invoicing"
         回来还原
@@ -59,7 +59,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         列={列们}
         行={行}
         加载中={pending}
-        空态={{ title: "还没有订单", hint: "有订单后这里按开票状态列出，财务在这里勾已开票。" }}
+        空态={{ title: "还没有已成交的订单", hint: "有成交的订单后这里按开票状态列出，财务在这里勾已开票。" }}
         筛选={(
           <>
             <FilterSelect aria-label="开票状态" placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}

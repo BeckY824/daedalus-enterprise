@@ -32,7 +32,7 @@ const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { .
 const 天 = 86_400_000;
 
 let 管: 人, 销售: 人, 财务: 人, 销管: 人, 市场: 人;
-let 看得到的: string, 看不到的: string;
+let 看得到的: string, 看不到的: string, 已结束的: string, 公海的: string, 线索的: string, 丢单的: string;
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -48,8 +48,13 @@ beforeEach(async () => {
   await setSetting(可标已开票键, [财务.id]);
   const c1 = await prisma.customer.create({ data: { name: "编造客户一", phone: "13900000001", salesOwnerId: 财务.id } });
   const c2 = await prisma.customer.create({ data: { name: "编造客户二", phone: "13900000002", salesOwnerId: 销售.id, remark: "机密备注" } });
-  看得到的 = (await prisma.project.create({ data: { name: "编造订单一", customerId: c1.id, ownerId: 财务.id, creatorId: 财务.id, amount: 100 } })).id;
-  看不到的 = (await prisma.project.create({ data: { name: "编造订单二", customerId: c2.id, ownerId: 销售.id, creatorId: 销售.id, amount: 2500, remark: "沟通机密" } })).id;
+  看得到的 = (await prisma.project.create({ data: { name: "编造订单一", customerId: c1.id, ownerId: 财务.id, creatorId: 财务.id, amount: 100, phase: "订单", node: "合同签订" } })).id;
+  看不到的 = (await prisma.project.create({ data: { name: "编造订单二", customerId: c2.id, ownerId: 销售.id, creatorId: 销售.id, amount: 2500, remark: "沟通机密", phase: "订单", node: "合同签订" } })).id;
+  const 造 = async (name: string, data: Record<string, unknown>) => (await prisma.project.create({ data: { name, customerId: c2.id, ownerId: 销售.id, creatorId: 销售.id, amount: 10, ...data } as never })).id;
+  已结束的 = await 造("编造订单三", { phase: "订单", node: "尾款结算", result: "交付结清" });
+  公海的 = await 造("编造订单四", { phase: "订单", node: "合同签订", pooledAt: new Date() });
+  线索的 = await 造("编造线索五", { phase: "线索", node: "潜客培育" });
+  丢单的 = await 造("编造丢单六", { phase: "订单", node: "合同签订", result: "丢单" });
   invalidateSettingsCache();
   忘掉企业版范围();
 });
@@ -57,14 +62,26 @@ afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 const 日志 = (id: string) => prisma.auditLog.findMany({ where: { entity: "Project", entityId: id, action: { in: ["invoice", "invoice-undo"] } }, orderBy: { at: "asc" } });
 
 describe("财务开票列表", () => {
-  it("财务能列全部订单，包括看不到的客户的；系统管理员也能", async () => {
+  it("财务能列已成交的订单（含已结束的），包括看不到的客户的；系统管理员也能；公海里的、线索、丢单的不列", async () => {
     for (const u of [财务, 管]) {
       const r = await 以(u, () => 读开票页(u, {}));
       expect(r.ok).toBe(true);
       if (!r.ok) continue;
-      expect(r.总数).toBe(2);
-      expect(r.行.map((x) => x.订单号).sort()).toEqual(["编造订单一", "编造订单二"]);
+      expect(r.总数).toBe(3);
+      expect(r.行.map((x) => x.订单号).sort()).toEqual(["编造订单一", "编造订单三", "编造订单二"]);
       expect(r.行.find((x) => x.订单号 === "编造订单二")).toMatchObject({ 客户: "编造客户二", 金额: 2500, 已开票: false });
+    }
+  });
+
+  it("没成交的不列也勾不了：公海里的、线索阶段的、丢单的", async () => {
+    const r = await 以(财务, () => 读开票页(财务, {}));
+    const 名 = r.ok ? r.行.map((x) => x.订单号) : [];
+    for (const 不该有 of ["编造订单四", "编造线索五", "编造丢单六"]) expect(名).not.toContain(不该有);
+    // 已结束（交付结清）的照样能勾
+    expect(await 以(财务, () => 勾开票列表(已结束的, true))).toEqual({ ok: true, 变了: true });
+    for (const id of [公海的, 线索的, 丢单的]) {
+      expect((await 以(财务, () => 勾开票列表(id, true))).ok).toBe(false);
+      expect((await prisma.project.findUniqueOrThrow({ where: { id } })).invoiced).toBe(false);
     }
   });
 
@@ -81,9 +98,10 @@ describe("财务开票列表", () => {
     const 已 = await 以(财务, () => 读开票页(财务, { 状态: "yes" }));
     const 未 = await 以(财务, () => 读开票页(财务, { 状态: "no" }));
     expect(已.ok && 已.行.map((x) => x.订单号)).toEqual(["编造订单二"]);
-    expect(未.ok && 未.行.map((x) => x.订单号)).toEqual(["编造订单一"]);
+    expect(未.ok && 未.行.map((x) => x.订单号).sort()).toEqual(["编造订单一", "编造订单三"]);
     const 页 = await 以(财务, () => 读开票页(财务, { pageSize: 10, page: 2 }));
     expect(页.ok && 页.行).toHaveLength(0);
+    expect(页.ok && 页.总数).toBe(3);
     const 段 = await 以(财务, () => 读开票页(财务, { from: "2000-01-01", to: "2000-01-02" }));
     expect(段.ok && 段.总数).toBe(0);
   });
@@ -114,20 +132,39 @@ describe("勾 / 取消", () => {
     expect(痕[0].summary).toContain("编造订单二");
   });
 
-  it("取消：系统管理员 30 天内能取消并留日志；财务按现有规则不能；超过 30 天谁都不能", async () => {
-    await 以(财务, () => 勾开票列表(看不到的, true));
-    const 财务取消 = await 以(财务, () => 勾开票列表(看不到的, false));
-    expect(财务取消.ok).toBe(false);
-    const 行 = await 以(财务, () => 读开票页(财务, { 状态: "yes" }));
-    expect(行.ok && 行.行[0].取消不给).toContain("只有系统管理员");
-    expect(await 以(管, () => 勾开票列表(看不到的, false))).toEqual({ ok: true, 变了: true });
-    expect((await 日志(看不到的)).map((a) => a.action)).toEqual(["invoice", "invoice-undo"]);
-    // 重新勾后把勾的时刻改到 31 天前：管理员也取消不了
-    await 以(财务, () => 勾开票列表(看不到的, true));
-    await prisma.project.update({ where: { id: 看不到的 }, data: { invoicedAt: new Date(Date.now() - (已开票撤回天数 + 1) * 天) } });
-    const 过 = await 以(管, () => 勾开票列表(看不到的, false));
-    expect(过.ok).toBe(false);
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(true);
+  describe("取消（E-599 三.3：30 天内财务自己能取消，超过 30 天只有系统管理员）", () => {
+    // 只钉 Date：数据库仍走真实异步
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-01T10:00:00+08:00")); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("30 天内：财务能取消并留日志；系统管理员也能", async () => {
+      await 以(财务, () => 勾开票列表(看不到的, true));
+      const 行 = await 以(财务, () => 读开票页(财务, { 状态: "yes" }));
+      expect(行.ok && 行.行[0].取消不给).toBeNull();
+      const 走 = () => vi.setSystemTime(new Date(Date.now() + 60_000));
+      走();
+      expect(await 以(财务, () => 勾开票列表(看不到的, false))).toEqual({ ok: true, 变了: true });
+      走();
+      await 以(财务, () => 勾开票列表(看不到的, true));
+      走();
+      expect(await 以(管, () => 勾开票列表(看不到的, false))).toEqual({ ok: true, 变了: true });
+      expect((await 日志(看不到的)).map((a) => a.action)).toEqual(["invoice", "invoice-undo", "invoice", "invoice-undo"]);
+    });
+
+    it("第 30 天整还能取消，超过一毫秒财务不能（话写超过 30 天，请找系统管理员），系统管理员能；服务端判，不靠界面", async () => {
+      await 以(财务, () => 勾开票列表(看不到的, true));
+      vi.setSystemTime(new Date(Date.now() + 已开票撤回天数 * 天));
+      expect((await 以(财务, () => 读开票页(财务, { 状态: "yes" }))).ok).toBe(true);
+      const 整 = await 以(财务, () => 读开票页(财务, { 状态: "yes" }));
+      expect(整.ok && 整.行[0].取消不给).toBeNull();
+      vi.setSystemTime(new Date(Date.now() + 1));
+      const 过 = await 以(财务, () => 读开票页(财务, { 状态: "yes" }));
+      expect(过.ok && 过.行[0].取消不给).toBe(`超过 ${已开票撤回天数} 天，请找系统管理员`);
+      expect(await 以(财务, () => 勾开票列表(看不到的, false))).toEqual({ ok: false, error: `超过 ${已开票撤回天数} 天，请找系统管理员` });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(true);
+      expect(await 以(管, () => 勾开票列表(看不到的, false))).toEqual({ ok: true, 变了: true });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: 看不到的 } })).invoiced).toBe(false);
+    });
   });
 
   it("财务的可见范围不放宽：别人客户的订单详情照旧读不到", async () => {

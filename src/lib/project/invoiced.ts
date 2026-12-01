@@ -5,7 +5,7 @@
  *   - 看得到的项目都能勾（E-373 ①）：别人名下的、别的团队的也行；看不到的回「不在了」。名单只限系统管理员和财务（E-373 ②，permissions.ts 能进开票名单），
  *     勾的时候按当下再判；名单收回后他之前勾的照旧在项目和历史里
  *   - 日志写清谁勾的、负责人是谁（E-373 ③）：项目详情那一格「变更记录」摆最近几条，负责人打开项目看得到
- *   - 取消：勾后 30 天内只有系统管理员能撤回，过了 30 天谁都不能改（permissions.ts 取消已开票不给）。取消后能重新勾，重新起算
+ *   - 取消：勾后 30 天内财务和系统管理员都能取消，过了 30 天只有系统管理员能取消（permissions.ts 取消已开票不给）。取消后能重新勾，重新起算
  *   - 留痕：勾、取消各写一条操作日志（AuditLog entity Project，action 已开票动作 / 撤回已开票动作），和改项目同一个事务；
  *     客户详情「历史变更」项目块按这两种动作列（customers/[id]/history-data.ts），不另建表
  *   - 勾了就不能做项目合并：两边任一勾了都拦（已开票拦合并），和「已签合同」同一处（project-merge.ts 阶段和钱拦）。客户合并不并项目，不受影响
@@ -20,6 +20,7 @@ import { 能标已开票, 财务的, 取消已开票不给, type 谁 } from "@/l
 import { dayjs } from "@/lib/utils";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { 已成交条件 } from "./invoice-list";
 import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "./invoiced-words";
 
 export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "./invoiced-words";
@@ -56,7 +57,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
   return 查完再写(async (tx) => {
     // 按读范围找：看不到的（别的团队的、不相干的）和真删了的一样回「不在了」，不露出有这个项目
     // 全部订单 = 财务开票列表进来的（E-593）：越过读范围按 id 找，没删的都找得到；别的入口照旧按读范围
-    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? { deletedAt: null } : {}) }, select: { id: true, name: true, ownerId: true, invoiced: true, invoicedById: true, invoicedAt: true } });
+    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? 已成交条件 : {}) }, select: { id: true, name: true, ownerId: true, invoiced: true, invoicedById: true, invoicedAt: true } });
     const p = await (全部订单 ? 看全部(找) : 找());
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.invoiced === 勾) return { ok: true as const, 变了: false };

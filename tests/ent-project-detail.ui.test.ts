@@ -3213,7 +3213,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     const 框 = page.locator(".ant-modal-container");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("勾上后这个项目不能做项目合并");
-    expect(await 框.innerText()).toContain("30 天内只有系统管理员能取消已开票标记，过了 30 天谁都不能改");
+    expect(await 框.innerText()).toContain("30 天内财务和系统管理员都能取消已开票标记，过了 30 天只有系统管理员能取消");
     expect(await page.evaluate(() => (window as unknown as 开票窗).__开票 ?? [])).toEqual([]);
     await 框.getByRole("button", { name: "标为已开票" }).click();
     await 框.waitFor({ state: "hidden" });
