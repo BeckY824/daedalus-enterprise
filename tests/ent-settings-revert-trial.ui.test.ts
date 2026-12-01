@@ -46,9 +46,16 @@ for (const 宽 of [390, 1024, 1366]) {
       expect(试算调用[0][1][0]).toEqual({ 生产备货: ["已备货"] });
       expect(await 条.getByTestId("试算名单").count()).toBe(0);
       await 条.getByRole("button", { name: "看项目名单" }).click();
-      await 条.getByTestId("试算名单").getByText(/甲项目（生产备货，还差：备货状态（已备货））/).waitFor();
+      await 条.getByTestId("试算名单").getByText(/生产备货 · 还差 备货状态（已备货） · 甲项目/).waitFor();
       expect(await 条.getByTestId("试算名单").locator("li").count()).toBe(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      // 「节点 · 还差 xxx」两段不省略，只有超长项目名「…」（丙项目超长名称 × 8）
+      const 段 = await 条.getByTestId("试算名单").locator("li").nth(2).evaluate((li) => {
+        const 节 = li.querySelector(".set-trial-node")!, 名 = li.querySelector(".set-trial-name")!;
+        return { 节截: 节.scrollWidth > 节.clientWidth, 名截: 名.scrollWidth > 名.clientWidth };
+      });
+      expect(段.节截).toBe(false);
+      if (宽 === 390) expect(段.名截).toBe(true);
       // 展开长名单后外层卡片不被 li 的 nowrap 撑宽：省略号生效
       expect(await 卡.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await 条.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

@@ -25,8 +25,11 @@ function 名单({ r }: { r: 试算结果 }) {
     <div data-testid="试算名单">
       <ol className="set-trial-list">
         {r.前几条.map((x) => (
-          <li key={x.id} title={`${x.名}（${x.节点}，还差：${x.还差.join("、")}）`}>
-            {x.名}（{x.节点}，还差：{x.还差.join("、")}）
+          <li key={x.id} title={`${x.节点} · 还差 ${x.还差.join("、")} · ${x.名}`}>
+            <span className="set-trial-row">
+              <span className="set-trial-node">{x.节点} · 还差 {x.还差.join("、")} · </span>
+              <span className="set-trial-name">{x.名}</span>
+            </span>
           </li>
         ))}
       </ol>
