@@ -32,6 +32,8 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 记或发, 列项, type 一轮, type 汇总种 } from "./digest-round";
+import { 企业版 } from "./switch";
+import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
@@ -89,18 +91,35 @@ export async function 钟上三态提醒(现在: Date = new Date()): Promise<三
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(三态提醒水位键)) === 今天) return null;
   // 今天 00:05 那遍没跑过（停机补跑）：先补跑一遍状态。补跑用现在的规则——停机期间没有更早的、当晚生效的规则可用
-  // 同一轮：补跑夜扫里的「已回公海」、每日汇总、交接挂起兜底都攒进这一轮，最后同一人发 1 条飞书；中途出错已记的照发。
+  // 同一轮：补跑夜扫里的「已回公海」、每日汇总都攒进这一轮，最后同一人发 1 条飞书；中途出错已记的照发。
   // 钟上整个 tick 已开一轮（nightly.ts）时并进它，同一分钟别的钟任务的通知也合进同一条
   const 明细 = await 在一轮里(async () => {
     await 三态夜扫(现在);
     return 看全部(async () => {
       const 发了 = await 发三态提醒(await 夜扫时的规则(规则), 现在, 今天);
-      await 交接挂起兜底(await 读组织(), 今天);
       return 发了;
     });
   });
   await setSetting(三态提醒水位键, 今天);
   return 明细;
+}
+
+/** Setting 里的水位：交接挂起兜底上一次跑完的那天（上海日）；和三态提醒水位各记各的 */
+export const 交接兜底水位键 = "entHandoverStuckDay";
+
+/**
+ * 交接挂起兜底的每日一遍（nightly.ts 调，和 钟上三态提醒 并列；P-转-25 ①：超 15 个工作日或 30 天推系统管理员裁决，不依赖三态开关）：
+ * 北京 08:00 起、今天还没跑过才跑；企业版、项目模式开着就跑（三态关着也跑）。每笔只推一次靠 notify 的 key 和 交接挂起兜底 里的「推过」去重，
+ * 三态开着时三态那一遍不再调它，所以不会发两遍。返回推了几条，没到点 / 跑过了 / 没开 = null
+ */
+export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
+  if (!过了三态提醒时刻(现在)) return null;
+  if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+  const 今天 = beijingDay(现在);
+  if ((await getSetting<string>(交接兜底水位键)) === 今天) return null;
+  const n = await 看全部(async () => 交接挂起兜底(await 读组织(), 今天));
+  await setSetting(交接兜底水位键, 今天);
+  return n;
 }
 
 /**
