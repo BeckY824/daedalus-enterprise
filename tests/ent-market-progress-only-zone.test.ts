@@ -4,6 +4,18 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[] }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  // 同 ent-cust-detail-queries：带 query 事件的子类，开着时记下每句 SQL
+  class 记数Client extends m.PrismaClient {
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null }, 在请求: false }));
 vi.mock("next/headers", async (原) => ({
   ...(await 原<object>()),
@@ -109,5 +121,37 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
     const 他建 = await 项目("普通销售建的", 同事, 普通销售);
     const 普 = await 区(普通销售, await 客户of(他建));
     expect(普.只看进度数).toBeUndefined();
+  });
+
+  it("有当前项目（有可看项目的客户）时不多查「只看进度」那句项目表；没有可看项目才查", async () => {
+    // 渠运自己负责一个项目（可看、当前项目）+ 同客户已分给同事的一个（只看进度）：当前有了，不查
+    const 自己 = await 项目("自己的", 纯渠运, 纯渠运);
+    const 客户 = await 客户of(自己);
+    await 同客户加("分出去的", 客户, 同事, 纯渠运);
+    // 只看进度的项目们 那句项目表：只取 id、name、ownerId、creatorId、pooledAt、updatedAt 六列（别的句子列更多或更少）
+    const 六列 = ["id", "name", "ownerId", "creatorId", "pooledAt", "updatedAt"].map((c) => "`main`.`Project`.`" + c + "`").join(", ");
+    const 只看那句 = () => 记.句.filter((q) => q.replace(/\s+/g, " ").startsWith("SELECT " + 六列 + " FROM")).length;
+    记.开 = true;
+    try {
+      记.句 = [];
+      const 有 = await 区(纯渠运, 客户);
+      expect(有.当前).not.toBeNull();
+      expect(有.只看进度数).toBeUndefined();
+      expect(只看那句()).toBe(0);
+      // 对照：只有分出去的（没有可看项目）→ 查一次、给个数
+      const 仅 = await 项目("只分出去的", 同事, 纯渠运);
+      记.句 = [];
+      const 空 = await 区(纯渠运, await 客户of(仅));
+      expect(空.当前).toBeNull();
+      expect(空.只看进度数).toBe(1);
+      expect(只看那句()).toBe(1);
+    } finally { 记.开 = false; }
+  });
+
+  it("只看进度按部门：按部门认的市场成员带标记（说明不点名「我分出去的」），有市场角色的不带", async () => {
+    const a = await 项目("华东一期", 同事, 市场部销售);
+    expect((await 区(市场部销售, await 客户of(a))).只看进度按部门).toBe(true);
+    const b = await 项目("华南一期", 同事, 纯渠运);
+    expect((await 区(纯渠运, await 客户of(b))).只看进度按部门).toBeUndefined();
   });
 });

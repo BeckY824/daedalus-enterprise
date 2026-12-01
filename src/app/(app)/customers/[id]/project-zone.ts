@@ -79,16 +79,16 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
   const 可看 = new Set(可看ids);
   const 行 = (await 看全部(() => prisma.project.findMany({
     where: { customerId, deletedAt: null, pooledAt: null, NOT: { ownerId: me.id } },
-    select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, updatedAt: true },
+    select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, updatedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
     orderBy: { updatedAt: "desc" },
-  }))).filter((p) => p.ownerId && !可看.has(p.id));
+  }))).map(带已加入).filter((p) => p.ownerId && !可看.has(p.id));
   if (!行.length) return [];
   if (身份) {
     const 并入 = new Set(await 读市场并入项目(me.id));
     const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id));
     if (!候选.length) return [];
     const 复核 = await 等我复核的(me.id, 身份.org, 候选.map((p) => p.id));
-    return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name }));
+    return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId, 已加入: p.已加入 }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name }));
   }
   const 并入 = await 读本人并入项目(me.id);
   return 行.filter((p) => 部门市场无市场角色该转向(org, me.id, 成员集!, p, 并入)).map((p) => ({ id: p.id, name: p.name }));
@@ -127,11 +127,12 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   let 锁数 = await 锁数P;
   // 只看进度的（我分出去的）：不当页签。「能看项目 过、读详情被转向」的已不在锁数里；能看项目 不过的（按部门认的市场成员）在锁数里，要扣掉，
   // 不然空状态同一句里又说「已分给销售」又说「看不到」。受限客户详情（不数锁）不查
-  const 只看 = 选项?.不数锁 ? [] : await 只看进度的项目们(me, customerId, 页签们.map((p) => p.id));
+  const 只看 = 选项?.不数锁 || 当前 ? [] : await 只看进度的项目们(me, customerId, 页签们.map((p) => p.id));
   const 可看ids = new Set(可看.map((p) => p.id));
   const 在锁里 = 只看.filter((p) => !可看ids.has(p.id));
   if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
+  const 按部门 = 只看.length > 0 && !(await 读市场身份(me.id)); // 没有市场角色、按部门认的市场成员：客户页没有「我分出去的」切换（身份读过一次已缓存）
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
   const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
-  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
+  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
 }
