@@ -326,7 +326,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
 
       {能改 && <OrgSyncCard />}
 
-      <Card title="字段权限" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
+      <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
           打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码）。
           没动过的格都是能改。总管理不受限。「用推荐表」填的是我们建议的默认（成交段渠道、市场只能看，项目组员只改备注），保存后再打开规则。
@@ -525,7 +525,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         )}
       </Card>
 
-      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人">
+      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人 销售教练">
         <p className="muted">业务线用来分线索：内贸线索只分给内贸的人，外贸同理，「两边都做」两种都能分到。虚线上级只能看他的客户，不能改、不能转。
           「只看某人」：这个人只看选中的人建的、负责的数据（公海照常），不当负责人、不能改；设了的人不能当别人的直属上级。</p>
         <ul className="team-dept-members" data-testid="org-members">

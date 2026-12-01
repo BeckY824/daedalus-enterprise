@@ -147,6 +147,22 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
   } finally { await page.close(); }
 });
 
+it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志、开关总览 4 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员"));
+  try {
+    const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
+    await 搜.fill("教练");
+    await page.getByRole("tab", { name: /团队成员/ }).filter({ hasText: "团队成员 › 销售教练" }).waitFor();
+    expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
+    const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
+    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题", "开关总览 开关总览 › 销售教练"]);
+    await 搜.fill("销售教练");
+    await page.getByRole("tab", { name: /团队成员/ }).waitFor();
+    await 搜.press("Enter");
+    await page.getByRole("tab", { selected: true }).filter({ hasText: "团队成员" }).waitFor();
+  } finally { await page.close(); }
+});
+
 it("设系统管理员：先弹后果框；取消不提交，确认了才提交", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
