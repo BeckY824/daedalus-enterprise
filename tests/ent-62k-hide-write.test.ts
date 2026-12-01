@@ -139,6 +139,8 @@ describe("ent-62k-hide-write", () => {
     expect(汇总[0].userId).toBe("system");
     expect(汇总[0].userName).toBe("Becky（服务方）");
     expect(汇总[0].summary).toContain("服务方账号本身没有正式库管理员权限");
+    expect(查<{ e: string | null }>("SELECT entityId e FROM AuditLog")[0].e).toBeNull();
+    expect(r.stdout).toContain("非整数 0（应 0）");
     const 行们 = readFileSync(日志, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(行们.filter((o) => o.类 === "行").length).toBe(6);
     expect(行们.find((o) => o.类 === "行" && o.项目id === "p1")).toMatchObject({ 改前: { result: null, closedAt: null, historyHideAt: null }, 改后: { result: "线索流失", closedAt: H, historyHideAt: H } });
@@ -171,8 +173,7 @@ describe("ent-62k-hide-write", () => {
     d.exec("UPDATE Project SET ownerId = 'u-9', pooledAt = NULL WHERE id = 'p2'"); // 写后被领走
     d.exec("UPDATE Customer SET lastFollowAt = lastFollowAt + 9999999999999 WHERE id = 'c6'"); // 写后补了跟进
     d.close();
-    const 撤日志 = path.join(目录, `undo${序}.jsonl`);
-    const 撤 = (...x: string[]) => 跑(库, "--撤回", 批次, "--读日志", 日志, "--备份", path.join(目录, `bu${序}-${x.length}.db`), "--log", 撤日志, ...x);
+    const 撤 = (...x: string[]) => 跑(库, "--撤回", 批次, "--读日志", 日志, "--备份", path.join(目录, `bu${序}-${x.length}.db`), "--log", path.join(目录, `undo${序}-${x.length}.jsonl`), ...x);
     const dry = 跑(库, "--撤回", 批次, "--读日志", 日志, "--dry");
     expect(dry.status).toBe(0);
     expect(dry.stdout).toContain("可撤 4、跳过 2");
@@ -197,6 +198,88 @@ describe("ent-62k-hide-write", () => {
     expect(再.status).toBe(1);
     expect(再.stdout).toContain("已经撤回过");
     expect(查("SELECT 1 FROM AuditLog").length).toBe(2);
+    expect(查<{ e: string | null }>("SELECT entityId e FROM AuditLog").every((x) => x.e === null)).toBe(true);
+  });
+
+  it("撤回中途某段出错：汇总「完成」为 false，可再跑撤回补完；补完后再撤被拒", () => {
+    expect(写().status).toBe(0);
+    const 批次 = /"批次":"(e62k-\d{14}-[0-9a-f]{6})"/.exec(readFileSync(日志, "utf8"))![1];
+    const d = new DatabaseSync(库);
+    d.exec("CREATE TRIGGER 拦 BEFORE DELETE ON ProjectNodeLog WHEN OLD.projectId = 'p5' BEGIN SELECT RAISE(ABORT, '模拟第3段出错'); END");
+    d.close();
+    const 撤 = (n: string) => 跑(库, "--撤回", 批次, "--读日志", 日志, "--备份", path.join(目录, `bu${序}-${n}.db`), "--log", path.join(目录, `undo${序}-${n}.jsonl`), "--分段", "2");
+    const r1 = 撤("a");
+    expect(r1.status).toBe(1);
+    expect(r1.stdout).toContain("可再跑同一条撤回补完");
+    const 汇 = () => 查<{ detail: string }>("SELECT detail FROM AuditLog WHERE detail LIKE '%\"类\":\"撤回\"%'").map((x) => JSON.parse(x.detail));
+    expect(汇().map((x) => x.完成)).toEqual([false]);
+    expect(查("SELECT 1 FROM Project WHERE id IN ('p1','p2') AND historyHideAt IS NOT NULL").length).toBe(0); // 前两段已提交
+    expect(查("SELECT 1 FROM Project WHERE id IN ('p5','p6') AND historyHideAt IS NOT NULL").length).toBe(2);
+    const d2 = new DatabaseSync(库);
+    d2.exec("DROP TRIGGER 拦");
+    d2.close();
+    const r2 = 撤("b");
+    expect(r2.status).toBe(0);
+    expect(r2.stdout).toContain("未完成的撤回记录");
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+    expect(查("SELECT 1 FROM ProjectNodeLog WHERE userId = 'system'").length).toBe(0);
+    expect(汇().map((x) => x.完成).sort()).toEqual([false, true]);
+    const r3 = 撤("c");
+    expect(r3.status).toBe(1);
+    expect(r3.stdout).toContain("已经撤回过");
+  });
+
+  it("分段写时段间有项目被改了 phase：该项目被跳过（超过 --允许跳过 则停）", () => {
+    const d = new DatabaseSync(库);
+    // 写 p1 时顺手把还没写到的 p6 改成商机阶段（模拟段间被人动过）
+    d.exec("CREATE TRIGGER 动 AFTER UPDATE OF historyHideAt ON Project WHEN NEW.id = 'p1' BEGIN UPDATE Project SET phase = '商机' WHERE id = 'p6'; END");
+    d.close();
+    const 停r = 写("--分段", "1");
+    expect(停r.status).toBe(1);
+    expect(停r.stdout).toContain("超过 --允许跳过 0");
+    expect(查("SELECT 1 FROM Project WHERE id = 'p6' AND historyHideAt IS NOT NULL").length).toBe(0);
+    // 换个库、允许跳 1：p6 被跳过，其余照写
+    const 库2 = path.join(目录, `ph${序}.db`);
+    copyFileSync(基库, 库2);
+    const d2 = new DatabaseSync(库2);
+    d2.exec("CREATE TRIGGER 动 AFTER UPDATE OF historyHideAt ON Project WHEN NEW.id = 'p1' BEGIN UPDATE Project SET phase = '商机' WHERE id = 'p6'; END");
+    d2.close();
+    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--备份", path.join(目录, `bph${序}.db`), "--log", path.join(目录, `lph${序}.jsonl`), "--分段", "1", "--允许跳过", "1");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("跳过 1 个）");
+    expect(查("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id", 库2).map((x) => x.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
+  });
+
+  it("--限 按客户截断：同一位客户的项目全部进本批；写完再算一遍显示剩余总数", () => {
+    const d = new DatabaseSync(库);
+    for (const id of ["p1b", "p1c"]) d.prepare("INSERT INTO Project (id, customerId, ownerId, phase, node, pooledAt, source, importBatch) VALUES (?, 'c1', '', '线索', '潜客培育', 1, 'history-analysis', ?)").run(id, 批);
+    d.prepare("INSERT INTO Project (id, customerId, ownerId, phase, node, pooledAt, source, importBatch) VALUES ('p2b', 'c2', '', '线索', '潜客培育', 1, 'history-analysis', ?)").run(批); // c1 三个、c2 两个，共 5 个
+    d.close();
+    const dry = 跑(库, "--dry", "--不动名单", 名单, "--限", "2");
+    expect(dry.status).toBe(0);
+    expect(dry.stdout).toContain("待写 3 个（--限 2，同一位客户的项目一并带上后的实数；限前 9）");
+    const r = 跑(库, "--expect", "3", "--不动名单", 名单, "--备份", 备份, "--log", 日志, "--限", "2");
+    expect(r.status).toBe(0);
+    expect(查("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id").map((x) => x.id)).toEqual(["p1", "p1b", "p1c"]);
+    expect(r.stdout).toContain("再算一遍待写：6（剩余总数");
+  });
+
+  it("库里缺列：退出码 1，备份之前就退", () => {
+    const d = new DatabaseSync(库);
+    d.exec("ALTER TABLE Project DROP COLUMN historyHideAt");
+    d.close();
+    const r = 写();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("Project.historyHideAt");
+    expect(existsSync(备份)).toBe(false);
+  });
+
+  it("--log 文件已存在：退出码 2，什么都不写", () => {
+    writeFileSync(日志, "旧\n");
+    const r = 写();
+    expect(r.status).toBe(2);
+    expect(existsSync(备份)).toBe(false);
+    expect(readFileSync(日志, "utf8")).toBe("旧\n");
   });
 
   it("参数不认识 / 写库缺必填：退出码 2，不打开库", () => {

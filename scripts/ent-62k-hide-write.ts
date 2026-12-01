@@ -26,9 +26,12 @@
  *        （--dry 同样可用：只列要撤的和要跳过的，不写）
  *   --expect N   实写前核待写行数（有 --限 时核限后的数），不等整批不写、连备份都不做，退出码 1
  *   --分段 N     每 N 个项目一个事务（默认单事务）。段间若有行被人动过（领走、补跟进等）：超过 --允许跳过（默认 0）就停，已提交的段留着，用 --撤回 回退
- *   --限 N       只写前 N 个（按客户编号、项目 id 排序），小批试写用；撤回照样按批次号
+ *   --限 N       只写前 N 个项目（按客户编号、项目 id 排序），小批试写用；取满 N 个后，当前这位客户剩下的项目一并带上（同一位客户只落一个批次），
+ *                所以实数可能多于 N；--expect 核的、dry 打印的都是截断后的实数。写完「再算一遍待写」显示不受 --限 截断的剩余总数。撤回照样按批次号
  *   --撤回       只动「当前值仍等于本批写入值」的行：result / closedAt / historyHideAt 仍是写入值、仍无负责人、pooledAt 没变、客户没有新跟进、节点记录还在；
- *                其余跳过并列清单（退出码仍 0）。同一批只能撤一次，再撤退出码 1。字典项照旧停用
+ *                其余跳过并列清单（退出码仍 0）。撤回汇总行 detail 带「完成」：中途某段出错则为 false，可再跑撤回补完（判() 幂等，已撤的自动跳过，--log 换新文件名）；
+ *                已「完成: true」的再撤退出码 1。字典项照旧停用
+ *   --log 指向的文件已存在也退出码 2（不追加）。开头先用 PRAGMA table_info 核用到的列，缺了退出码 1（在备份之前）。
  *   参数不认识 / 缺必填一律退出码 2，库都不打开。出问题整批（或本段）回滚、退出码 1。
  * 顺序：备份 → --dry → 小批 --限 200 --expect 200 并回读 → 全量（--expect 剩余数）→ 再 --dry 应为 0。
  * 日志不含客户名，只有客户编号和项目 id。
@@ -83,6 +86,7 @@ if (撤参 != null) {
 } else {
   if (!空跑 && (预期 === undefined || !备份文件 || !日志文件 || !不动名单)) 用法错("写库要带 --expect N、--备份 <备份.db>、--log <批次.jsonl>、--不动名单 <csv>");
 }
+if (日志文件 && existsSync(日志文件)) 用法错(`--log 指向的文件已存在：${日志文件}（不追加，换个名字）`);
 if (!空跑 && process.env.CONFIRM !== "yes") 用法错("写库要带 CONFIRM=yes");
 
 const 打开 = DatabaseSync as unknown as new (路径: string, 选项?: { readOnly: boolean }) => DatabaseSync;
@@ -100,6 +104,27 @@ const 记 = (s: string) => { console.log(s); 日志们.push(s); };
 const 停 = (m: string): never => { console.log(`停：${m}`); process.exitCode = 1; db.close(); process.exit(1); };
 const 写jsonl = (o: Record<string, unknown>) => { if (日志文件) appendFileSync(日志文件, JSON.stringify(o) + "\n"); };
 if (日志文件) { mkdirSync(dirname(日志文件), { recursive: true }); }
+
+/* ---------- 列核对 ---------- */
+const 要用的列: Record<string, string[]> = {
+  Project: ["id", "customerId", "ownerId", "phase", "node", "result", "closedAt", "pooledAt", "historyHideAt", "source", "importBatch", "deletedAt"],
+  Customer: ["id", "customerNo", "name", "phone", "lastFollowAt", "deletedAt"],
+  CustomerPool: ["customerId"],
+  ContactMethod: ["customerId", "value"],
+  Contact: ["customerId", "phone", "wechat", "deletedAt"],
+  CustomerExtra: ["customerId", "wechat", "whatsapp", "email"],
+  ProjectNodeLog: ["id", "projectId", "userId", "at", "fromPhase", "fromNode", "fromResult", "toPhase", "toNode", "toResult", "reason", "categoryId", "kind"],
+  AuditLog: ["id", "at", "userId", "userName", "action", "entity", "entityId", "summary", "detail"],
+  EntDictItem: ["id", "kind", "name", "sort", "active", "createdAt"],
+};
+function 核列() {
+  const 缺: string[] = [];
+  for (const [表, 列们] of Object.entries(要用的列)) {
+    const 有 = new Set(全(`PRAGMA table_info("${表}")`).map((r) => String(r.name)));
+    for (const 列 of 列们) if (!有.has(列)) 缺.push(`${表}.${列}`);
+  }
+  if (缺.length) 停(`库里缺脚本要用的列：${缺.join("、")}（先上代码 / 迁移），什么都没写`);
+}
 
 /* ---------- 选批 ---------- */
 type 分类 = "线索进行中" | "商机进行中" | "线索已结" | "商机已结";
@@ -129,7 +154,7 @@ function 读不动名单(): Set<number> {
 const 占位名 = (n: string) => { const t = n.trim(); return [...t].length !== 1 && (/^\d+$/.test(t) || /^(test|测试crm)$/i.test(t)); };
 
 type 选批 = { 待写: 待写[]; 底数: number; 不动: { 无联系方式: number; 占位名: number; 名单: number; 合计: number }; 名单多出: number; 形态不符: string[]; 限前: number };
-function 选(): 选批 {
+function 选(不截断 = false): 选批 {
   const 名单 = 读不动名单();
   const 底 = 全(`
     SELECT p.id AS pid, p.customerId AS cid, c.customerNo AS no, c.name AS cname, p.phase, p.node, p.result, p.closedAt, p.pooledAt, c.lastFollowAt AS lf,
@@ -170,8 +195,13 @@ function 选(): 选批 {
   }
   const 多 = [...名单].filter((n) => !在底.has(n)).length;
   const 限前 = 待.length;
+  let 截 = 待.length;
+  if (限 && !不截断 && 待.length > 限) {
+    截 = 限;
+    while (截 < 待.length && 待[截].客户编号 === 待[截 - 1].客户编号) 截 += 1; // 同一位客户的项目不拆进两个批次
+  }
   return {
-    待写: 限 ? 待.slice(0, 限) : 待, 底数: 底.length, 限前, 形态不符: 不符, 名单多出: 多,
+    待写: 待.slice(0, 截), 底数: 底.length, 限前, 形态不符: 不符, 名单多出: 多,
     不动: { 无联系方式: 不动客户.无.size, 占位名: 不动客户.占.size, 名单: 不动客户.单.size, 合计: 不动客户.并.size },
   };
 }
@@ -202,11 +232,12 @@ function 写入或空跑() {
   const H = Math.floor(T0 / 1000) * 1000;
   const 批次 = `e62k-${北京(H).replace(/[-: ]/g, "")}-${randomBytes(3).toString("hex")}`;
   记(`# ${件名} · ${空跑 ? "空跑（只读）" : "写"} · 北京 ${北京(T0)} · 库 ${库} · 执行 ${执行人} · 依据 ${依据}${空跑 ? "" : ` · 批次 ${批次} · H=${H}`}`);
+  核列();
   const s = 选();
   const 类数 = 统计(s.待写);
   记(`认批：来源批次 ${来源批次}，公海无负责人且客户在公海的项目 ${s.底数} 个`);
   记(`不动的客户（按客户编号）：无联系方式 ${s.不动.无联系方式}、非单字占位名 ${s.不动.占位名}、名单文件 ${s.不动.名单}，并集 ${s.不动.合计} 位${不动名单 ? "" : "（没给 --不动名单）"}；名单文件里不在底数里的 ${s.名单多出} 位`);
-  记(`待写 ${s.待写.length} 个${限 ? `（--限 ${限}，限前 ${s.限前}）` : ""}：线索进行中→线索流失 ${类数.线索进行中}、商机进行中→丢单 ${类数.商机进行中}、线索已结只加隐藏 ${类数.线索已结}、商机已结只加隐藏 ${类数.商机已结}；其中新结束 ${类数.线索进行中 + 类数.商机进行中}，新增节点记录同数`);
+  记(`待写 ${s.待写.length} 个${限 ? `（--限 ${限}，同一位客户的项目一并带上后的实数；限前 ${s.限前}）` : ""}：线索进行中→线索流失 ${类数.线索进行中}、商机进行中→丢单 ${类数.商机进行中}、线索已结只加隐藏 ${类数.线索已结}、商机已结只加隐藏 ${类数.商机已结}；其中新结束 ${类数.线索进行中 + 类数.商机进行中}，新增节点记录同数`);
   const 字典 = 一("SELECT id, active FROM EntDictItem WHERE kind = 'invalid' AND name = ?", 原因字典名);
   记(`无效原因字典「${原因字典名}」：${字典 ? (Number(字典.active) ? "已有且启用（写入会停下）" : "已有，停用，沿用") : "没有，写入时新增（停用）"}`);
   if (s.形态不符.length) {
@@ -229,7 +260,8 @@ function 写入或空跑() {
   备份(备份文件!);
   const 切 = 分段切(s.待写.length, 段);
   写jsonl({ 类: "批次", 批次, H, 北京: 北京(H), 执行: 执行人, 说明: 无权限句, 依据, 来源批次, 库, 备份: 备份文件, 待写: s.待写.length, 分类: 类数, 段数: 切.length, 限 });
-  const 读行 = db.prepare(`SELECT p.ownerId, p.pooledAt, p.result, p.closedAt, p.historyHideAt, p.deletedAt, c.lastFollowAt AS lf
+  const 读行 = db.prepare(`SELECT p.ownerId, p.pooledAt, p.result, p.closedAt, p.historyHideAt, p.deletedAt, c.lastFollowAt AS lf,
+    p.phase, p.node, c.deletedAt AS cdel, EXISTS(SELECT 1 FROM CustomerPool cp WHERE cp.customerId = p.customerId) AS 在池
     FROM Project p JOIN Customer c ON c.id = p.customerId WHERE p.id = ?`);
   const 写结束 = db.prepare("UPDATE Project SET result = ?, closedAt = ?, historyHideAt = ? WHERE id = ? AND result IS NULL AND closedAt IS NULL AND historyHideAt IS NULL");
   const 只隐藏 = db.prepare("UPDATE Project SET historyHideAt = ? WHERE id = ? AND historyHideAt IS NULL");
@@ -246,15 +278,16 @@ function 写入或空跑() {
           const 序号 = Number(一("SELECT coalesce(max(sort), 0) + 1 AS n FROM EntDictItem WHERE kind = 'invalid'")?.n);
           db.prepare("INSERT INTO EntDictItem (id, kind, name, sort, active, createdAt) VALUES (?, 'invalid', ?, ?, 0, ?)").run(新id(H), 原因字典名, 序号, H);
         }
-        db.prepare("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?, ?, 'system', ?, 'update', 'Project', ?, ?, ?)")
-          .run(新id(H), H, 执行人, 批次,
+        db.prepare("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?, ?, 'system', ?, 'update', 'Project', NULL, ?, ?)")
+          .run(新id(H), H, 执行人,
             `${前缀(批次)} ${件名}：计划 ${s.待写.length} 个项目（新结束 ${类数.线索进行中 + 类数.商机进行中}、只加隐藏 ${类数.线索已结 + 类数.商机已结}），${无权限句}`,
             JSON.stringify({ 批次, 执行: 执行人, 依据, 脚本, 类: "写入", H, 北京: 北京(H), 说明: 无权限句, 来源批次, 计划: s.待写.length, 分类: 类数, 逐行日志: 日志文件, 备份: 备份文件 }));
       }
       for (const r of s.待写.slice(a, b)) {
         const 现 = 读行.get(r.项目id) as 行 | undefined;
         const 变了 = !现 || 现.deletedAt != null || !((现.ownerId ?? "") === "") || 毫秒或空(现.pooledAt) !== r.pooledAt
-          || (现.result ?? null) !== r.result || 毫秒或空(现.closedAt) !== r.closedAt || 现.historyHideAt != null || 毫秒或空(现.lf) !== r.客户最后跟进;
+          || (现.result ?? null) !== r.result || 毫秒或空(现.closedAt) !== r.closedAt || 现.historyHideAt != null || 毫秒或空(现.lf) !== r.客户最后跟进
+          || String(现.phase) !== r.阶段 || String(现.node) !== r.节点 || 现.cdel != null || Number(现.在池) !== 1;
         if (变了) {
           跳过们.push(`项目 ${r.项目id}（客户 NO.${r.客户编号}）写入前被动过，跳过`);
           if (跳过们.length > 允许跳过) throw new Error(`${跳过们.length} 个项目在计划后被人动过，超过 --允许跳过 ${允许跳过}：${跳过们.slice(0, 5).join("；")}`);
@@ -290,11 +323,15 @@ function 写入或空跑() {
     非整数: Number(一("SELECT count(*) n FROM Project WHERE historyHideAt IS NOT NULL AND typeof(historyHideAt) <> 'integer'")?.n),
     有结局无结束时间: Number(一("SELECT count(*) n FROM Project WHERE historyHideAt = ? AND result IS NOT NULL AND closedAt IS NULL", H)?.n),
     节点: Number(一("SELECT count(*) n FROM ProjectNodeLog WHERE kind = 'node' AND userId = 'system' AND at = ? AND reason = ?", H, 节点原因)?.n),
+    非整时刻: Number(一(`SELECT (SELECT count(*) FROM Project WHERE closedAt = ? AND typeof(closedAt) <> 'integer')
+      + (SELECT count(*) FROM ProjectNodeLog WHERE at = ? AND userId = 'system' AND typeof(at) <> 'integer')
+      + (SELECT count(*) FROM AuditLog WHERE at = ? AND userName = ? AND typeof(at) <> 'integer')
+      + (SELECT count(*) FROM EntDictItem WHERE kind = 'invalid' AND name = ? AND typeof(createdAt) <> 'integer') AS n`, H, H, H, 执行人, 原因字典名)?.n),
     一位: 一("SELECT historyHideAt h, typeof(historyHideAt) t FROM Project WHERE historyHideAt = ? LIMIT 1", H) };
-  记(`回读：带隐藏标记 ${核.条}（应 ${写了}）、非整数 ${核.非整数}（应 0）、有结局无结束时间 ${核.有结局无结束时间}（应 0）、新节点记录 ${核.节点}（应 ${结束了}）、抽一位 historyHideAt = ${核.一位?.h} 类型 ${核.一位?.t}`);
-  const 坏 = 核.条 !== 写了 || 核.非整数 !== 0 || 核.有结局无结束时间 !== 0 || 核.节点 !== 结束了 || (写了 > 0 && (核.一位?.t !== "integer" || Number(核.一位?.h) !== H));
-  const 再 = 选();
-  记(`再算一遍待写：${再.待写.length}（全部写完应为 0；跳过 ${跳过们.length} 个）`);
+  记(`回读：带隐藏标记 ${核.条}（应 ${写了}）、非整数 ${核.非整数}（应 0）、有结局无结束时间 ${核.有结局无结束时间}（应 0）、新节点记录 ${核.节点}（应 ${结束了}）、closedAt/节点 at/审计 at/字典 createdAt 非整数 ${核.非整时刻}（应 0）、抽一位 historyHideAt = ${核.一位?.h} 类型 ${核.一位?.t}`);
+  const 坏 = 核.条 !== 写了 || 核.非整数 !== 0 || 核.有结局无结束时间 !== 0 || 核.节点 !== 结束了 || 核.非整时刻 !== 0 || (写了 > 0 && (核.一位?.t !== "integer" || Number(核.一位?.h) !== H));
+  const 再 = 选(true);
+  记(`再算一遍待写：${再.待写.length}（剩余总数，不受 --限 截断；全部写完应为 0；跳过 ${跳过们.length} 个）`);
   if (坏) 停(`回读不对，请按批次 ${批次} 撤回并查：${JSON.stringify(核)}`);
   写jsonl({ 类: "完成", 批次, H, 写了, 结束了, 跳过: 跳过们 });
   记(`已写：${写了} 个项目（新结束 ${结束了}），批次 ${批次}，H=${H}（${北京(H)}）；耗时 ${Math.round(performance.now() - 开始)} ms。撤回：--撤回 ${批次} --读日志 ${日志文件}`);
@@ -311,8 +348,11 @@ function 撤回() {
   记(`# ${件名} · 撤回 ${批次} · ${空跑 ? "空跑（只读）" : "写"} · 北京 ${北京(T0)} · 库 ${库} · 执行 ${执行人}`);
   const 汇总 = 全("SELECT id, detail FROM AuditLog WHERE at >= ? AND json_valid(detail) AND json_extract(detail, '$.批次') = ?", H, 批次);
   if (!汇总.some((r) => JSON.parse(String(r.detail)).类 === "写入")) 停(`AuditLog 里没有批次 ${批次} 的写入汇总，不撤`);
+  核列();
   const 撤过 = 全("SELECT detail FROM AuditLog WHERE at >= ? AND json_valid(detail) AND json_extract(detail, '$.撤的批次') = ?", H, 批次);
-  if (撤过.length) 停(`批次 ${批次} 已经撤回过（${撤过.length} 条撤回记录），同一批只能撤一次`);
+  const 撤完 = 撤过.filter((r) => JSON.parse(String(r.detail)).完成 === true);
+  if (撤完.length) 停(`批次 ${批次} 已经撤回过（完成的撤回记录 ${撤完.length} 条），不再撤`);
+  if (撤过.length) 记(`注意：批次 ${批次} 有 ${撤过.length} 条未完成的撤回记录（中途出过错），本次接着补，已撤的行会自动跳过`);
   const 行们: 日志行[] = readFileSync(读日志!, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l) as 行 & { 批次?: string; 类?: string })
     .filter((o) => o.类 === "行" && o.批次 === 批次) as unknown as 日志行[];
   if (!行们.length) 停(`--读日志 里没有批次 ${批次} 的逐行记录`);
@@ -348,13 +388,13 @@ function 撤回() {
   let 撤了 = 0, 又跳过 = 0;
   const 汇总id = 新id(T0);
   const 摘要 = (撤n: number, 跳n: number) => `${前缀(撤号)} 撤回批次 ${批次}：撤 ${撤n} 个、跳过 ${跳n} 个（写后被动过）；${无权限句}`;
-  const 详情 = (撤n: number, 跳n: number) => JSON.stringify({ 批次: 撤号, 执行: 执行人, 依据, 脚本, 类: "撤回", 撤的批次: 批次, H, 撤: 撤n, 跳过: 跳n, 逐行日志: 日志文件, 备份: 备份文件 });
+  const 详情 = (撤n: number, 跳n: number, 完成: boolean) => JSON.stringify({ 批次: 撤号, 执行: 执行人, 依据, 脚本, 类: "撤回", 撤的批次: 批次, 完成, H, 撤: 撤n, 跳过: 跳n, 逐行日志: 日志文件, 备份: 备份文件 });
   const 空段 = 切.length ? 切 : ([[0, 0]] as [number, number][]);
   空段.forEach(([a, b], 序) => {
     db.exec("BEGIN IMMEDIATE");
     try {
-      if (序 === 0) db.prepare("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?, ?, 'system', ?, 'update', 'Project', ?, ?, ?)")
-        .run(汇总id, T0, 执行人, 撤号, 摘要(可撤.length, 清单.length), 详情(可撤.length, 清单.length));
+      if (序 === 0) db.prepare("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?, ?, 'system', ?, 'update', 'Project', NULL, ?, ?)")
+        .run(汇总id, T0, 执行人, 摘要(可撤.length, 清单.length), 详情(可撤.length, 清单.length, false));
       for (const r of 可撤.slice(a, b)) {
         const 因 = 判(r); // 事务里再核一遍
         if (因) { 又跳过 += 1; 写jsonl({ 类: "跳过", 撤号, 撤的批次: 批次, 项目id: r.项目id, 客户编号: r.客户编号, 原因: 因 }); 记(`  跳过\t项目 ${r.项目id}\t客户 NO.${r.客户编号}\t${因}`); continue; }
@@ -363,11 +403,11 @@ function 撤回() {
         撤了 += 1;
         写jsonl({ 类: "撤", 撤号, 撤的批次: 批次, 项目id: r.项目id, 客户编号: r.客户编号, 改前: { result: r.改后.result, closedAt: r.改后.closedAt, historyHideAt: r.改后.historyHideAt }, 改后: { result: r.改前.result, closedAt: r.改前.closedAt, historyHideAt: null }, 节点记录id: r.节点记录id });
       }
-      if (序 === 空段.length - 1) db.prepare("UPDATE AuditLog SET summary = ?, detail = ? WHERE id = ?").run(摘要(撤了, 清单.length + 又跳过), 详情(撤了, 清单.length + 又跳过), 汇总id);
+      if (序 === 空段.length - 1) db.prepare("UPDATE AuditLog SET summary = ?, detail = ? WHERE id = ?").run(摘要(撤了, 清单.length + 又跳过), 详情(撤了, 清单.length + 又跳过, true), 汇总id);
       db.exec("COMMIT");
     } catch (e) {
       try { db.exec("ROLLBACK"); } catch { /* 已回滚 */ }
-      停(`撤回第 ${序 + 1}/${空段.length} 段出错，本段已回滚${序 ? "（前面的段已提交，可再跑撤回补）" : "，库不变"}：${(e as Error).message}`);
+      停(`撤回第 ${序 + 1}/${空段.length} 段出错，本段已回滚${序 ? "（前面的段已提交，可再跑同一条撤回补完，--log 换新文件名）" : "，库不变"}：${(e as Error).message}`);
     }
   });
   记(`已撤 ${撤了} 个，跳过 ${清单.length + 又跳过} 个（清单见上，也在 ${日志文件}）；撤回批次 ${撤号}；字典项「${原因字典名}」照旧停用；耗时 ${Math.round(performance.now() - 开始)} ms`);
