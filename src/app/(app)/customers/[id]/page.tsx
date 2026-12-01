@@ -163,6 +163,8 @@ export default async function CustomerDetailPage({
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
   const aiP = llmEnabled();
+  // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
+  const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
     号, users, channels, 挂来的, 另挂, 只项目几样,
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
@@ -188,7 +190,7 @@ export default async function CustomerDetailPage({
           // 售后回访（11-25）：客户负责人、在不在公海手上就有，判交付结清项目能不能记时不再查
           客户页沟通两样(me, customer.id, 页面看得到的客户, { 客户负责人: customer.salesOwnerId, 客户在公海: !!customer.pool }),
           页面可选项("transfer"),
-          prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }),
+          待办计划P!,
         ])
       : null,
     客户来源线索(customer.id),
@@ -250,9 +252,9 @@ export default async function CustomerDetailPage({
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
     // E-560 第 6 项：计划块里别人名下的计划（市场转销售后留在市场手里的）淡显、只读、标出是谁的；自己的行为不变。
-    // 负责人名单跟上面各句并行取（待办计划那 20 条同一句条件再取一遍负责人，不等 只项目几样），不多一轮串行往返
+    // 负责人名单跟上面各句并行取（直接用待办计划那 20 条的 ownerId，不等 只项目几样），不多一轮串行往返
     企
-      ? (只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { ownerId: true } }) : Promise.resolve([] as { ownerId: string }[]))
+      ? (待办计划P ?? Promise.resolve([] as { ownerId: string }[]))
           .then(async (待办们) => {
             const 负责人们 = [...new Set([...待办们, ...customer.plans].map((p) => p.ownerId))];
             if (!负责人们.some((x) => x !== me.id)) return {} as Record<string, { name: string; bizRole: string | null }>;

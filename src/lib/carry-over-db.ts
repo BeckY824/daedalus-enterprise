@@ -466,7 +466,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   const 项目痕 = 选项.项目痕 ?? (kind === "deactivate" ? 离职交接痕 : 跟着客户痕);
   // 同事负责、正在待分配的（用户 11-09 定）：先查（原负责人自己的转完也归 新，不能混进来）；转项目 跳过接手人自己占着的，那些只清状态
   const 待分配 = 带项目 && 企业版() && (kind === "assign" || kind === "deactivate")
-    ? await tx.project.findMany({ where: { customerId, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [实际旧, ""] } }, select: { id: true, awaitAssignAt: true, ownerId: true } })
+    ? await tx.project.findMany({ where: { customerId, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [实际旧, 旧, ""] } }, select: { id: true, awaitAssignAt: true, ownerId: true } })
     : [];
   // 同事在推的（转客户才带）：先查出各自负责人，事务提交后通知（P-转-19）
   // 12-22 起默认不带：只有市场首次分给销售（全带，照旧）和转让框里上级逐项勾了「随客户转」的那几个（id 列表）才带

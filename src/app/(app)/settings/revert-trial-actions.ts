@@ -17,6 +17,7 @@ import { 三态改天数预览, 三态开启预览 } from "@/lib/enterprise/tri-
 import { 合上改动, type 组织规则 } from "@/lib/project/org-rules";
 import { 读组织规则, 条件存组织规则 } from "@/lib/project/org-rules-store";
 import { 查完再写 } from "@/lib/check-then-write";
+import { invalidateSettingsCache } from "@/lib/settings";
 import type { 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 回退摘要头, 读上一版, 超时有变, 三态有变, 三态开关有变 } from "@/lib/project/org-rules-revert";
@@ -112,6 +113,7 @@ export async function 回退上一版Action(行id?: string): Promise<{ ok: true;
     const r = 核;
     const 写了 = await 查完再写((tx) => 条件存组织规则(tx, r.现在, r.上一版, r.行id));
     if (!写了) return { ok: false, error: "刚刚有人改过设置，没改回去；请刷新后再看" };
+    invalidateSettingsCache(); // 条件存组织规则 直写库、不走 setSetting，缓存里还是旧值（org-rules-store 约定调用方清）
     const 新 = await 读组织规则();
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: "orgRules",

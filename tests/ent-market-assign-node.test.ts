@@ -451,6 +451,33 @@ describe("X-147 待定 4：仅记录用的市场分给销售也停在潜客培�
   });
 });
 
+describe("推回潜客培育：各项目最后一条节点日志分段一次取，不逐项目查（12-01 班车审查建议 3）", () => {
+  it("3 个项目：一个最后一条被后来的推进盖过不动、两个照还；节点日志只走 findMany、不走逐项目 findFirst", async () => {
+    const c = await 建客户(销售.id, 市管.id);
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await 建项目(c, { ownerId: 销售.id, creatorId: 市管.id, node: "线索验证" }));
+    await prisma.projectNodeLog.createMany({
+      data: ids.map((projectId) => ({ projectId, userId: 市管.id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "线索验证", reason: 市场分配进验证理由, kind: "node", at: new Date("2026-11-01T00:00:00Z") })),
+    });
+    await prisma.projectNodeLog.create({ data: { projectId: ids[1], userId: 销售.id, fromPhase: "线索", fromNode: "线索验证", toPhase: "线索", toNode: "线索验证", reason: "后来又改了", kind: "node", at: new Date("2026-11-02T00:00:00Z") } });
+    const 数 = { findFirst: 0, findMany: 0 };
+    const 还了 = await prisma.$transaction((tx) => {
+      const 包 = {
+        project: tx.project,
+        projectNodeLog: {
+          findFirst: (...a: Parameters<typeof tx.projectNodeLog.findFirst>) => { 数.findFirst++; return tx.projectNodeLog.findFirst(...a); },
+          findMany: (...a: Parameters<typeof tx.projectNodeLog.findMany>) => { 数.findMany++; return tx.projectNodeLog.findMany(...a); },
+          delete: (...a: Parameters<typeof tx.projectNodeLog.delete>) => tx.projectNodeLog.delete(...a),
+        },
+      } as unknown as Parameters<typeof 推回潜客培育>[0];
+      return 推回潜客培育(包, ids, 销售.id);
+    });
+    expect(还了.sort()).toEqual([ids[0], ids[2]].sort());
+    expect(数.findFirst).toBe(0);
+    expect(数.findMany).toBe(1);
+  });
+});
+
 describe("推回潜客培育：超过 500 个全部处理（不截断）", () => {
   it("R-1 一次推回 620 个，全部回潜客培育、节点变更行删净", async () => {
     const c = await 建客户(销售.id, 市管.id);

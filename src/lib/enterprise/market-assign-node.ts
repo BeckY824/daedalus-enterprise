@@ -112,13 +112,14 @@ export async function 推回潜客培育(
     where: { id: { in: 段 }, ownerId: 接手人, phase: "线索", node: 市场分配到, result: null, pooledAt: null },
     select: { id: true },
   }));
+  // 各项目最后一条节点日志：分段一次取（at、id 倒序），内存里每项目留第一条，不再每项目查一次（上千条一笔事务会超时）
+  const 末们 = new Map<string, { id: string; reason: string | null; fromNode: string | null; toNode: string | null; userId: string | null; at: Date }>();
+  const 项目ids = ps.map((p) => p.id);
+  const 日志们 = await 分段查(项目ids, (段) => tx.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, projectId: true, reason: true, fromNode: true, toNode: true, userId: true, at: true } }));
+  for (const l of 日志们) if (!末们.has(l.projectId)) 末们.set(l.projectId, l);
   const 还了: string[] = [];
   for (const p of ps) {
-    const 末 = await tx.projectNodeLog.findFirst({
-      where: { projectId: p.id, kind: "node" },
-      orderBy: [{ at: "desc" }, { id: "desc" }],
-      select: { id: true, reason: true, fromNode: true, toNode: true, userId: true, at: true },
-    });
+    const 末 = 末们.get(p.id);
     if (!末 || 末.reason !== 市场分配进验证理由 || 末.fromNode !== 市场分配从 || 末.toNode !== 市场分配到) continue;
     if (选项.操作人 && 末.userId !== 选项.操作人) continue;
     if (选项.不早于 && 末.at.getTime() < 选项.不早于.getTime()) continue;
