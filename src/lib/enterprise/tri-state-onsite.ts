@@ -90,6 +90,35 @@ export function 某人的暂缓段们(存: 驻场暂缓存档, userId: string, c
   return 段;
 }
 
+/**
+ * 这位客户自己的冻结段们（转让不丢冻结天数）：每一任负责人名下期间，只取那一任在这段期间内的暂缓段，再合并去重叠。
+ * 冻结中把客户转出（不归零）：原负责人冻结到转出日为止的天数跟着客户走；转给有冻结历史的人：只算客户在他名下期间的段，转入前的不白拿。
+ * 换人日志（正序）给了 from / to 才能切；没有日志 = 没换过人，整段照旧按现任算。归零的转让不受影响（顺延只数归零日之后）
+ */
+export type 换人切点 = { at: Date; fromOwnerId?: string | null };
+export function 客户的暂缓段们(存: 驻场暂缓存档, 现任Id: string, customerId: string, 今天: string, 换人们: readonly 换人切点[]): 驻场暂缓段[] {
+  const 切 = (userId: string, 起: string | null, 止: string | null): 驻场暂缓段[] =>
+    某人的暂缓段们(存, userId, customerId, 今天)
+      .map((x) => ({ 起: 起 && 起 > x.起 ? 起 : x.起, 止: 止 && 止 < x.止 ? 止 : x.止 }))
+      .filter((x) => x.起 < x.止);
+  let 段: 驻场暂缓段[] = [];
+  let 起: string | null = null;
+  for (const r of 换人们) {
+    const 日 = beijingDay(r.at);
+    if (r.fromOwnerId) 段 = 段.concat(切(r.fromOwnerId, 起, 日));
+    起 = 日;
+  }
+  段 = 段.concat(切(现任Id, 起, null));
+  段.sort((a, b) => (a.起 < b.起 ? -1 : a.起 > b.起 ? 1 : 0));
+  const 并: 驻场暂缓段[] = [];
+  for (const x of 段) {
+    const 末 = 并[并.length - 1];
+    if (末 && x.起 <= 末.止) 末.止 = x.止 > 末.止 ? x.止 : 末.止;
+    else 并.push({ ...x });
+  }
+  return 并;
+}
+
 /** 这位客户今天算不算在暂缓里：负责人在暂缓中、且开始暂缓时它没到期（不在不受影响名单里） */
 export function 客户在暂缓(存: 驻场暂缓存档, 今天: string, ownerId: string | null | undefined, customerId: string): boolean {
   const 在 = 现在暂缓中(存, 今天);

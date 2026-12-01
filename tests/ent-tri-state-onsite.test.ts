@@ -21,7 +21,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
-import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 现在暂缓中, 恢复影响of, 影响话 } from "@/lib/enterprise/tri-state-onsite";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 现在暂缓中, 恢复影响of, 影响话, 客户的暂缓段们, 规整存档 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 三态标们, 三态筛选条件 } from "@/lib/enterprise/tri-state-list";
 import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
@@ -114,6 +114,38 @@ describe("驻场暂缓 · 落库", () => {
     // 撤销、开启都有操作日志
     const 日志 = await prisma.auditLog.findMany({ where: { summary: { startsWith: "驻场暂缓" } } });
     expect(日志.length).toBe(2);
+  });
+
+  /** 不归零的转让：写换人日志 + 改负责人 */
+  const 转让 = async (从: string, 到: string, n: number) => {
+    await prisma.customerOwnerLog.create({ data: { customerId: 客户, userId: 甲, fromOwnerId: 从, toOwnerId: 到, kind: "assign", at: 时(n), clockReset: false } });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 到 } });
+  };
+
+  it("冻结中转让（不归零）：已冻结的天数跟着客户走，转出后按新负责人照常走，当晚不进公海", async () => {
+    await 开驻场暂缓(管, 乙, 日(0), 时(0));
+    await 转让(乙, 丙, 10);
+    // 转让当天：冻结了 10 天，基准日顺延 10 天，仍是第 70 天（不是 80）
+    expect(await 算(10)).toMatchObject({ 计时: true, 第几天: 70, 状态: "活跃" });
+    expect(await 算(20)).toMatchObject({ 第几天: 80 });
+    await 三态夜扫(时(10));
+    expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(0);
+  });
+
+  it("转给有冻结历史的人：只算客户在他名下期间的段，转入前的冻结不白拿", async () => {
+    await 开驻场暂缓(管, 丙, 日(0), 时(0));
+    await 撤驻场暂缓(管, 时(5));
+    await 转让(乙, 丙, 20);
+    // 丙 [0,5) 的冻结在客户转入前，不算：第 20 天仍是 70 + 20
+    expect(await 算(20)).toMatchObject({ 计时: true, 第几天: 90 });
+    expect(await 算(25)).toMatchObject({ 第几天: 95 });
+  });
+
+  it("客户的暂缓段们：切到各任名下期间、合并去重叠；没换过人照旧", () => {
+    const 存 = 规整存档({ 当前: null, 历史: [{ userId: "A", 起日: "2026-03-01", 止日: "2026-03-15" }, { userId: "B", 起日: "2026-02-01", 止日: "2026-02-10" }] });
+    const 换 = [{ at: new Date("2026-03-11T10:00:00+08:00"), fromOwnerId: "A" }];
+    expect(客户的暂缓段们(存, "B", "c", "2026-04-01", 换)).toEqual([{ 起: "2026-03-01", 止: "2026-03-11" }]);
+    expect(客户的暂缓段们(存, "A", "c", "2026-04-01", [])).toEqual([{ 起: "2026-03-01", 止: "2026-03-15" }]);
   });
 
   it("暂缓期间有有效沟通：归零，冻结结束后从 0 开始走（不是沟通当天就开始）", async () => {

@@ -153,7 +153,7 @@ export async function 撤销计次们(db: Pick<Prisma.TransactionClient, "entCus
   return 出;
 }
 
-export type 换人行 = { id?: string; at: Date; kind: string; clockReset?: boolean | null };
+export type 换人行 = { id?: string; at: Date; kind: string; clockReset?: boolean | null; fromOwnerId?: string | null };
 /** 换负责人日志 + 撤销计次，按时间先后并起来 */
 export const 并上撤销计次 = (日志: readonly 换人行[], 计次: readonly 换人行[] | undefined): 换人行[] =>
   计次?.length ? [...日志, ...计次].sort((a, b) => a.at.getTime() - b.at.getTime()) : [...日志];
