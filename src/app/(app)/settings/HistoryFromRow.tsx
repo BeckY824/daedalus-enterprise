@@ -88,8 +88,8 @@ export default function HistoryFromRow({ 值, 能改, 规则开着 = true }: { �
     <div className="org-rule-sub" data-testid="org-history-from">
       {后果框}
       <b className="org-hist-line">历史数据起算日期</b>
-      <span className="org-hist-line" title={值.日期 ?? "不启用"} data-testid="org-history-from-value">
-        {值.日期 ? `${值.日期} 起算（${起算说}）${值.已到 ? "，已到" : ""}` : "不启用"}
+      <span className="org-hist-line org-hist-from-line" title={值.日期 ?? "不启用"} data-testid="org-history-from-value">
+        {值.日期 ? `${值.日期} 起算 · ${值.已到 ? "已到" : "未到"}` : "不启用"}
       </span>
       {能改 && (
         <Space wrap className="org-hist-ctl">

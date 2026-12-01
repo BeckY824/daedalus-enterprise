@@ -102,7 +102,7 @@ it("条数算不出来（数 = null）：不写数字，写起算当天按规则
 it("已设日期：显示日期和生效时刻（北京时间）；改成不启用先确认再存 null", async () => {
   const { page, errors } = await 开({ 能改: true, 历史起算: 有日期 });
   try {
-    expect(await page.getByTestId("org-history-from-value").innerText()).toContain("2026-12-15 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00）");
+    expect(await page.getByTestId("org-history-from-value").innerText()).toBe("2026-12-15 起算 · 未到"); // 起算说明只在 org-hist-note 里，不在这行重复
     expect(await page.getByTestId("org-history-since").innerText()).toContain("2026-11-21 09:30");
     expect(await page.getByTestId("org-history-from-input").inputValue()).toBe("2026-12-15");
     await page.getByTestId("org-history-from-clear").click();
@@ -136,7 +136,7 @@ it("只读（不能改的人）：只显示值和生效时刻，没有日期框�
   for (const 历史 of [无日期, 有日期]) {
     const { page, errors } = await 开({ 能改: false, 历史起算: 历史 });
     try {
-      expect(await page.getByTestId("org-history-from-value").innerText()).toBe(历史.日期 ? "2026-12-15 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00）" : "不启用");
+      expect(await page.getByTestId("org-history-from-value").innerText()).toBe(历史.日期 ? "2026-12-15 起算 · 未到" : "不启用");
       expect(await page.getByTestId("org-history-from-input").count()).toBe(0);
       expect(await page.getByTestId("org-history-from-save").count()).toBe(0);
       expect(await page.getByTestId("org-history-from-clear").count()).toBe(0);
@@ -160,6 +160,9 @@ it.each([390, 768, 1024, 1280])("宽 %ipx：能改 / 只读都不横向撑出，
         const h = await page.getByTestId(id).evaluate((e) => ({ 行高: parseFloat(getComputedStyle(e).lineHeight), 高: e.getBoundingClientRect().height }));
         expect(h.高).toBeLessThanOrEqual(h.行高 * 1.5);
       }
+      // 状态跟在日期后面、整句露全（不被省略号截掉）：390 宽下句尾「未到」可见
+      const 值 = await page.getByTestId("org-history-from-value").evaluate((e) => ({ 截: e.scrollWidth > e.clientWidth, 字: (e as HTMLElement).innerText }));
+      expect(值).toEqual({ 截: false, 字: "2026-12-15 起算 · 未到" });
     } finally { await page.close(); }
   }
 });

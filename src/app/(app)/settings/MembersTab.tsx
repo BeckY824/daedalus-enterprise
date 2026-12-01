@@ -465,11 +465,11 @@ export default function MembersTab({
       ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
       : []),
     {
-      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 58（比单数字的 52 宽一点放「12/3」；1200 宽已贴着正文−8，3703 要看），没有时 52，1200 以下仍先收起
-      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? 80 : 有无效列 ? 58 : 52, responsive: [更紧 ? "xxl" : "xl"],
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 80（手机 90；58 时表头「有效/无效」折行、格内 clamp-1 把「12/3」截掉；加宽 22 后各档合计仍 ≤ 646，在 1200 宽正文−8 = 652 以内，不用从别的列匀），没有时 52，1200 以下仍先收起
+      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? (有无效列 ? 90 : 80) : 有无效列 ? 80 : 52, responsive: [更紧 ? "xxl" : "xl"],
       render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
         ? n
-        : <span className="clamp-1" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
+        : <span className="num member-follow-split" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
     },
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
