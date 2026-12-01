@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
 import { 只读客户 } from "@/lib/team-scope";
@@ -39,9 +40,9 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 市场进不了详情, 读市场身份 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs } from "@/lib/utils";
@@ -65,7 +66,7 @@ import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
 import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 已开票格of } from "@/lib/project/invoiced";
+import { 已开票格of, 已开票不能合并 } from "@/lib/project/invoiced";
 
 /**
  * 重复咨询「其他在推项目」那一格：看得到的那几个补上直达地址（补项目去，同 repeat-unbuilt.ts 待补建一栏），
@@ -121,15 +122,20 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
   if (!企业版()) return null;
   if (!(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt, 已加入 }))) {
     // 先按项目本身筛（自己建的、分给别人、没进组、不在公海，同 部门市场无市场角色该转向 前半），绝大多数打开不多读市场成员设置
-    if (p.creatorId === me.id && p.ownerId && p.ownerId !== me.id && !p.pooledAt && !已加入.includes(me.id)) {
+    // 自己建的项目被合并走后留下的那个（并入名单里）也算自己建的，点进去同样转回列表那行
+    if (p.ownerId && p.ownerId !== me.id && !p.pooledAt && !已加入.includes(me.id)) {
       const org = await 权限组织();
-      if (org && 部门市场无市场角色该转向(org, me.id, await 读市场成员们(org), { ...p, 已加入 }) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: 市场转向地址(p) };
+      const 成员集 = org ? await 读市场成员们(org) : null;
+      if (org && 成员集 && 部门市场无市场角色(org, me.id, 成员集)) {
+        const 并入 = p.creatorId === me.id ? [] : await 读本人并入项目(me.id);
+        if (部门市场无市场角色该转向(org, me.id, 成员集, { ...p, 已加入 }, 并入) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: 市场转向地址(p) };
+      }
     }
     return null;
   }
   const 圈 = (await 读市场身份(me.id))?.圈 ?? [];
   // P-界面-11：落点从项目页换到客户页（X-107：市场角色左栏只有「客户」，客户页就是他们原来的项目页），同样搜项目名、高亮那一行
-  if (p.ownerId && 圈.includes(p.creatorId)) return { 种: "转向", 到: 市场转向地址(p) };
+  if (p.ownerId && (圈.includes(p.creatorId) || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: 市场转向地址(p) };
   return { 种: "无" };
 }
 
@@ -376,6 +382,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 合并客户第一批（11-25）：从另一位客户挪过来的（合并客户 / 项目换客户）写「从 NO.xxxxx「B」并入」；原客户名字只给看得到它的人
     // 后售培育（P-界面-63）：停在潜客培育、客户名下有交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
     ...(企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {}),
+    // 历史沟通待补（E-577）：导入标了「历史待补」的才查库，现算（客户名下有了有效沟通就自动没了）
+    ...(企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {}),
     并入自: await 项目来历(prisma, p.id, p.customerId, async (id) => (await 页面看得到的客户([id])).has(id)),
     // 「换客户」：看得到客户、客户负责人本人（能删客户的角色）或系统管理员才摆；同事负责没结束的、交接中、业务线不同……在预览里说（同 project-move-customer.ts 拦的原因）
     能换客户: 看得到客户.has(p.customerId) && !!org && !只读角色(me, org) && !只看的人(org, me.id)
@@ -571,12 +579,13 @@ async function 已并入of(me: SessionUser, projectId: string): Promise<项目�
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
 async function 并进菜单(
   me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>,
-  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null },
+  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean },
 ): Promise<{ 灰?: string } | null> {
   if (!org || 只读角色(me, org) || 只看的人(org, me.id) || p.pooledAt || p.awaitAssignAt) return null;
   if (!是系统管理员(me, org) && p.ownerId !== me.id) return null;
   if (p.result) return { 灰: `项目已经结束（${p.result}），不能再并` };
   if (!能并的阶段.并掉.includes(p.phase)) return { 灰: `在${p.phase}阶段，只有${能并的阶段.并掉.join("、")}阶段的项目能并进另一个项目` };
   if (签了合同(p)) return { 灰: 已签合同的项目不能合并 };
+  if (p.invoiced) return { 灰: 已开票不能合并(p.name) };
   return (await 有并进的候选(prisma, { id: p.id, customerId: p.customerId, ownerId: p.ownerId ?? "" })) ? {} : { 灰: "这位客户名下没有同一位负责人在推的别的项目" };
 }

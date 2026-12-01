@@ -17,6 +17,7 @@
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
@@ -31,7 +32,7 @@ import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 同事项目几个话 } from "@/lib/carry-over";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "./visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
 import { 号码脱敏器 } from "./phone-mask";
@@ -47,11 +48,8 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export const 撤回期限天数 = 回收站保留天数;
 export const 合并通知种类 = "合并客户";
 export const 已核对话 = "已核对，按留下那家的来源和创建人";
-/** 合并单 kind：客户合并 / 合成联系人（单独合成的 parentId 空；合并客户时勾的挂在客户合并单下） */
-export const 客户单 = "客户";
-export const 联系人单 = "联系人";
-/** 第二批 2a 项目合并单（同 project-merge-guard.ts 项目单；这里另写一份免得引它） */
-const 项目合并单 = "项目";
+/** 合并单 kind / status 的取值收在 merge-kinds.ts；这里照旧导出，老调用方不用改 */
+export { 客户单, 联系人单 };
 /** 项目换客户 / 撤回合并时，项目联系人挂靠到项目新归属的客户那一行的说明（project-move-customer.ts 也用） */
 export const 挂靠说明 = "随项目换客户挂过来";
 
@@ -418,7 +416,7 @@ export async function 执行合并(db: 库, 留下id: string, 并掉id: string, 
             const 并 = 现.find((c) => c.id === x.并) ?? 两位.get(x.并)!;
             const 明 = await 合成一对(tx, 留, 并, 现在);
             await tx.entCustomerMerge.create({
-              data: { kind: 联系人单, fromId: 并.id, intoId: 留.id, parentId: 结.mergeId, status: "已合并", byUserId: me.id, fromName: 并.name, detail: JSON.stringify(明), at: 现在 },
+              data: { kind: 联系人单, fromId: 并.id, intoId: 留.id, parentId: 结.mergeId, status: 单已合并, byUserId: me.id, fromName: 并.name, detail: JSON.stringify(明), at: 现在 },
             });
           }
           结.合成 = 对们.length;
@@ -565,7 +563,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
 
   const 单 = await tx.entCustomerMerge.create({
     data: {
-      kind: 客户单, fromId: B.id, intoId: A.id, status: "已合并", byUserId: me.id,
+      kind: 客户单, fromId: B.id, intoId: A.id, status: 单已合并, byUserId: me.id,
       fromName: B.name ?? "", fromNo: B.customerNo, fromOwnerId: B.salesOwnerId || null, fromCreatorId: B.creator?.userId ?? null,
       fromChannelId: B.channelId, fromTouchpoint: B.touchpoint, counts: JSON.stringify(条数), detail: JSON.stringify(明), at: 现在,
     },
@@ -683,7 +681,6 @@ async function 合并后通知({ A, B }: { A: 客户行; B: 客户行 }, me: 合
 /** 这位按他自己的范围看不看得到留下的客户（走带限定的客户端，限定层说了算）；没判成当看不到、通知不带链接 */
 async function 看得到留下客户(userId: string, 客户id: string): Promise<boolean> {
   try {
-    const { 以谁的身份 } = await import("./visibility");
     const 行 = await 照限定(() => 以谁的身份(userId, () => prisma.customer.findFirst({ where: { id: 客户id }, select: { id: true } })));
     return !!行;
   } catch (e) {
@@ -698,7 +695,7 @@ export type 没还原 = { 类: string; id: string; 原因: string };
 
 /** B 已并入哪位（还在撤回期内的合并单）；回收站、旧链接跳转用 */
 export async function 并入去向(db: Pick<Tx, "entCustomerMerge">, customerId: string): Promise<{ mergeId: string; intoId: string; at: Date } | null> {
-  const m = await db.entCustomerMerge.findFirst({ where: { kind: 客户单, fromId: customerId, status: "已合并" }, orderBy: { at: "desc" }, select: { id: true, intoId: true, at: true } });
+  const m = await db.entCustomerMerge.findFirst({ where: { kind: 客户单, fromId: customerId, status: 单已合并 }, orderBy: { at: "desc" }, select: { id: true, intoId: true, at: true } });
   return m ? { mergeId: m.id, intoId: m.intoId, at: m.at } : null;
 }
 
@@ -713,7 +710,7 @@ export function 并入后去处(intoId: string, fromId: string, sp: Record<strin
 /** A 页顶上那句「NO.xxxxx「B」已并入这位客户」：merged 参数对得上一张没撤回、并进 A 的合并单才给；对不上给 null */
 export async function 并入提示(db: 库, 留下id: string, merged: string | null | undefined): Promise<string | null> {
   if (!merged || !企业版()) return null;
-  const m = await db.entCustomerMerge.findFirst({ where: { kind: 客户单, fromId: merged, intoId: 留下id, status: "已合并" }, orderBy: { at: "desc" }, select: { fromName: true, fromNo: true } });
+  const m = await db.entCustomerMerge.findFirst({ where: { kind: 客户单, fromId: merged, intoId: 留下id, status: 单已合并 }, orderBy: { at: "desc" }, select: { fromName: true, fromNo: true } });
   if (!m) return null;
   const 编号 = 客户编号文字(m.fromNo);
   return `${编号 ?? ""}${m.fromName ? `「${m.fromName}」` : ""}已并入这位客户，原来的链接都会跳到这里`;
@@ -737,7 +734,7 @@ export async function 项目来历(
          WHERE m."kind" = ? AND m."intoId" = ? AND m."status" = ? AND instr(m."detail", ?) > 0
        UNION ALL SELECT 'a', a."at", NULL, NULL, NULL, a."detail" FROM "AuditLog" a WHERE a."entity" = 'Project' AND a."entityId" = ? AND a."action" = ?
      ) ORDER BY at DESC LIMIT 8`,
-    客户单, customerId, "已合并", `"id":${JSON.stringify(projectId)},"挪客户":true`, projectId, "project-move-customer",
+    客户单, customerId, 单已合并, `"id":${JSON.stringify(projectId)},"挪客户":true`, projectId, "project-move-customer",
   ));
   const 时刻 = (v: bigint | number | string | Date) => (v instanceof Date ? v : new Date(typeof v === "bigint" ? Number(v) : v));
   const m行 = 行们.find((r) => r.k === "m");
@@ -769,7 +766,7 @@ const 并入一句 = (编号: string | null | undefined, 名字: string | null |
 /** 联系人已合成进哪位（还没撤回的合成单）；回收站用 */
 export async function 合成去向(db: 库, contactIds: string[]): Promise<Map<string, { mergeId: string; intoId: string; parentId: string | null }>> {
   if (!contactIds.length) return new Map();
-  const 们 = await db.entCustomerMerge.findMany({ where: { kind: 联系人单, fromId: { in: contactIds }, status: "已合并" }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true, parentId: true } });
+  const 们 = await db.entCustomerMerge.findMany({ where: { kind: 联系人单, fromId: { in: contactIds }, status: 单已合并 }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true, parentId: true } });
   const m = new Map<string, { mergeId: string; intoId: string; parentId: string | null }>();
   for (const x of 们) if (!m.has(x.fromId)) m.set(x.fromId, { mergeId: x.id, intoId: x.intoId, parentId: x.parentId });
   return m;
@@ -778,7 +775,7 @@ export async function 合成去向(db: 库, contactIds: string[]): Promise<Map<s
 /** 几位客户各自并入了哪位（还没撤回的合并单）；回收站列表、导入撤回、全局搜索用 */
 export async function 并入去向们(db: 库, customerIds: string[]): Promise<Map<string, { mergeId: string; intoId: string; at: Date }>> {
   if (!customerIds.length) return new Map();
-  const 们 = await db.entCustomerMerge.findMany({ where: { kind: 客户单, fromId: { in: customerIds }, status: "已合并" }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true, at: true } });
+  const 们 = await db.entCustomerMerge.findMany({ where: { kind: 客户单, fromId: { in: customerIds }, status: 单已合并 }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true, at: true } });
   const m = new Map<string, { mergeId: string; intoId: string; at: Date }>();
   for (const x of 们) if (!m.has(x.fromId)) m.set(x.fromId, { mergeId: x.id, intoId: x.intoId, at: x.at });
   return m;
@@ -811,7 +808,7 @@ export async function 合成联系人(db: 库, 留id: string, 并id: string, me:
         if ((await 交接中的客户([c.id], tx)).has(c.id)) throw new 拦下(`「${名(c)}」正在转让交接中，等接手人确认或撤回交接后再合成`);
         if (c.poolInvalidAt) throw new 拦下(`「${名(c)}」标了无效客户，先由系统管理员恢复再合成`);
         const 明 = await 合成一对(tx, 留, 并, 现在);
-        const 单 = await tx.entCustomerMerge.create({ data: { kind: 联系人单, fromId: 并.id, intoId: 留.id, status: "已合并", byUserId: me.id, fromName: 并.name, detail: JSON.stringify(明), at: 现在 } });
+        const 单 = await tx.entCustomerMerge.create({ data: { kind: 联系人单, fromId: 并.id, intoId: 留.id, status: 单已合并, byUserId: me.id, fromName: 并.name, detail: JSON.stringify(明), at: 现在 } });
         await tx.auditLog.createMany({
           data: [
             { userId: me.id, userName: me.name, action: "merge", entity: "Contact", entityId: 留.id, at: 现在, summary: `合成联系人：把「${并.name}」合成进这位联系人，${撤回期限天数} 天内可撤回`, detail: JSON.stringify({ mergeId: 单.id, 并掉: 并.id }) },
@@ -843,8 +840,8 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   if (!企业版()) return { ok: false, error: "只有企业版能撤回合并" };
   const 看单 = await db.entCustomerMerge.findUnique({ where: { id: mergeId }, select: { kind: true } });
   if (看单?.kind === 联系人单) return 撤回合成(db, mergeId, me, 现在);
-  // 第二批 2a：项目合并单走 project-merge.ts（按需取：它引着这个文件）
-  if (看单?.kind === 项目合并单) return (await import("./project-merge")).撤回项目合并(db, mergeId, me, 现在);
+  // 第二批 2a：项目单走 project-merge.ts（按需取：它引着这个文件）
+  if (看单?.kind === 项目单) return (await import("./project-merge")).撤回项目合并(db, mergeId, me, 现在);
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   const 结: 没还原[] = [];
@@ -858,7 +855,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
         db.$transaction(async (tx) => {
           const m = await tx.entCustomerMerge.findUnique({ where: { id: mergeId } });
           if (!m || m.kind !== 客户单) throw new 拦下("找不到这张合并单");
-          if (m.status !== "已合并") throw new 拦下("这张合并单已经撤回过了");
+          if (m.status !== 单已合并) throw new 拦下("这张合并单已经撤回过了");
           if (!org || 只读角色(me, org) || 只看的人(org, me.id) || (m.byUserId !== me.id && !是系统管理员(me, org))) throw new 拦下("只有合并的人或系统管理员能撤回合并");
           if (现在.getTime() - m.at.getTime() > 撤回期限天数 * 86_400_000) throw new 拦下(`合并已超过 ${撤回期限天数} 天，不能整单撤回`);
           const [A, B] = await Promise.all([
@@ -884,11 +881,11 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
             const { 在事务里撤回项目合并 } = await import("./project-merge");
             for (const 段 of 分段(挪来项目, 200)) {
               const 们 = await tx.entCustomerMerge.findMany({
-                where: { kind: 项目合并单, status: "已合并", at: { gte: m.at }, OR: [{ fromId: { in: 段 } }, { intoId: { in: 段 } }] },
+                where: { kind: 项目单, status: 单已合并, at: { gte: m.at }, OR: [{ fromId: { in: 段 } }, { intoId: { in: 段 } }] },
                 orderBy: [{ at: "desc" }, { id: "desc" }],
               });
               for (const 子 of 们) {
-                if ((await tx.entCustomerMerge.findUnique({ where: { id: 子.id }, select: { status: true } }))?.status !== "已合并") continue;
+                if ((await tx.entCustomerMerge.findUnique({ where: { id: 子.id }, select: { status: true } }))?.status !== 单已合并) continue;
                 结.push(...(await 在事务里撤回项目合并(tx, 子, me, 现在, 开)).没还原);
                 拆开项目++;
               }
@@ -900,7 +897,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           const 单独们 = new Map<string, Awaited<ReturnType<typeof tx.entCustomerMerge.findMany>>[number]>();
           for (const 段 of 分段(人们, 200)) {
             const 们 = await tx.entCustomerMerge.findMany({
-              where: { kind: 联系人单, parentId: null, status: "已合并", at: { gte: m.at }, OR: [{ fromId: { in: 段 } }, { intoId: { in: 段 } }] },
+              where: { kind: 联系人单, parentId: null, status: 单已合并, at: { gte: m.at }, OR: [{ fromId: { in: 段 } }, { intoId: { in: 段 } }] },
             });
             if (!们.length) continue;
             const 在A = new Set((await tx.contact.findMany({ where: { id: { in: [...new Set(们.map((x) => x.intoId))] }, customerId: A.id }, select: { id: true } })).map((x) => x.id));
@@ -909,14 +906,14 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           for (const 子 of [...单独们.values()].sort((x, y) => y.at.getTime() - x.at.getTime() || (y.id < x.id ? -1 : 1))) {
             const 留 = await 拆开一对(tx, 子.detail, 子.intoId, 子.fromId);
             结.push(...留);
-            await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
+            await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
             await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "merge-undo", entity: "Contact", entityId: 子.intoId, at: 现在, summary: `撤回合并客户时先拆开合成：「${子.fromName}」已拆回`, detail: JSON.stringify({ mergeId: 子.id, 随: m.id, 没还原: 留 }) } });
             拆开合成++;
           }
           // 合并时勾的「是同一个人」：先拆开（「并」那位回来、还挂在 A 名下），下面再随联系人一起挪回 B
-          for (const 子 of await tx.entCustomerMerge.findMany({ where: { parentId: m.id, kind: 联系人单, status: "已合并" } })) {
+          for (const 子 of await tx.entCustomerMerge.findMany({ where: { parentId: m.id, kind: 联系人单, status: 单已合并 } })) {
             结.push(...(await 拆开一对(tx, 子.detail, 子.intoId, 子.fromId)));
-            await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id } });
+            await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id } });
           }
           // 拆开合成时没能回到原来那位的号码 / 沟通（之后又合成到别人身上了，不连锁拆）：留在原处，挪回时也不改客户，免得号码挂 A 的人、记 B 的账
           const 拆没回 = new Set(结.map((x) => x.id));
@@ -925,7 +922,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           await 重算最近跟进(tx, A.id);
           await 重算最近跟进(tx, B.id);
           await 跟着项目重算(tx, 开, [A.id, B.id]);
-          await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(结, 拆开合成) } });
+          await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(结, 拆开合成) } });
           const 留话 = `${拆开项目 ? `；${拆开项目话(拆开项目)}` : ""}${拆开合成 ? `；${拆开合成话(拆开合成)}` : ""}${结.length ? `；${结.length} 条之后被改过，留在原处` : ""}`;
           await tx.auditLog.createMany({
             data: [
@@ -1003,7 +1000,7 @@ async function 撤回合成(db: 库, mergeId: string, me: 合并人, 现在: Dat
           const m = await tx.entCustomerMerge.findUnique({ where: { id: mergeId } });
           if (!m) throw new 拦下("找不到这张合成单");
           if (m.parentId) throw new 拦下("这两位是合并客户时合成的，请撤回那次合并客户");
-          if (m.status !== "已合并") throw new 拦下("这张合成单已经撤回过了");
+          if (m.status !== 单已合并) throw new 拦下("这张合成单已经撤回过了");
           if (!org || 只读角色(me, org) || 只看的人(org, me.id) || (m.byUserId !== me.id && !是系统管理员(me, org))) throw new 拦下("只有合成的人或系统管理员能撤回");
           if (现在.getTime() - m.at.getTime() > 撤回期限天数 * 86_400_000) throw new 拦下(`合成已超过 ${撤回期限天数} 天，不能撤回`);
           const 并 = await tx.contact.findUnique({ where: { id: m.fromId }, select: { id: true, name: true, customerId: true } });
@@ -1015,7 +1012,7 @@ async function 撤回合成(db: 库, mergeId: string, me: 合并人, 现在: Dat
           // 拦法同撤回合并：客户在转让交接中不让撤（P-删-10）
           if (主 && (await 交接中的客户([主.id], tx)).has(主.id)) throw new 拦下(`「${名(主)}」正在转让交接中，等接手人确认或撤回交接后再撤回合成`);
           const 留 = await 拆开一对(tx, m.detail, m.intoId, m.fromId);
-          await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(留) } });
+          await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(留) } });
           await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "merge-undo", entity: "Contact", entityId: m.intoId, at: 现在, summary: `撤回合成联系人：「${并.name}」已拆回${留.length ? `；${留.length} 条之后被改过，留在原处` : ""}`, detail: JSON.stringify({ mergeId: m.id, 没还原: 留 }) } });
           return 留;
         }, 合并事务选项),
