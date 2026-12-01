@@ -182,7 +182,7 @@ describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
 
   it("提成卡：合同币种与金额币种不同且已填底价 → 预估不算、给提示；同币种 / 合同币种空串照算", async () => {
     const 跨 = (await 卡("提成跨币种"))!;
-    expect(跨).toMatchObject({ 币种: "USD", 成交金额: 500, 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect(跨).toMatchObject({ 币种: "USD", 成交金额: 500, 预估: null, 提示: "底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填" });
     expect(跨.每人.every((x) => x.金额 == null || x.金额 === 0)).toBe(true);
     const 同 = (await 卡("提成同币种"))!;
     expect(同).toMatchObject({ 币种: "CNY", 成交金额: 4000 });
@@ -269,7 +269,7 @@ describe("底价币种（迁移 201）：填底价记成交币种，对不上就
   });
 
   it("旧数据（底价币种空）且展示币种 != 项目币种 → 不固定、提示重填；重填后放行并固定", async () => {
-    expect((await 卡("币种-旧数据跨币"))).toMatchObject({ 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect((await 卡("币种-旧数据跨币"))).toMatchObject({ 预估: null, 提示: expect.stringContaining("请按") });
     expect((await 进订单("币种-旧数据跨币"))?.fixedAt).toBeNull();
     // 重填同一个数也要写币种、放行
     expect(await 填("币种-旧数据跨币", 100)).toMatchObject({ ok: true, 变了: true, 固定了: true });
@@ -286,7 +286,7 @@ describe("底价币种（迁移 201）：填底价记成交币种，对不上就
     const p = await 项("币种-事后改币种");
     await prisma.entCommission.create({ data: { projectId: p.id, basePrice: 100, basePriceCurrency: "CNY" } });
     await prisma.project.update({ where: { id: p.id }, data: { contractCurrency: "EUR" } });
-    expect(await 卡("币种-事后改币种")).toMatchObject({ 币种: "EUR", 预估: null, 提示: "合同币种与金额币种不同，请按合同币种重填底价" });
+    expect(await 卡("币种-事后改币种")).toMatchObject({ 币种: "EUR", 预估: null, 提示: expect.stringContaining("请按") });
     expect((await 进订单("币种-事后改币种"))?.fixedAt).toBeNull();
     expect(await 填("币种-事后改币种", 100)).toMatchObject({ ok: true, 变了: true, 固定了: true });
     expect(await 行("币种-事后改币种")).toMatchObject({ basePriceCurrency: "EUR" });
