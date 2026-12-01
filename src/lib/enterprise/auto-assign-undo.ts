@@ -106,8 +106,8 @@ export async function 撤回自动分配(
     await tx.customer.update({ where: { id: 客.customerId }, data: { salesOwnerId: 客.原 } });
     await 删被撤的换负责人记录(tx, 客.customerId, 客.原, 现, 操作人);
     const 这位 = { in: [客.customerId] };
-    await tx.followPlan.updateMany({ where: { id: { in: 客.带过来.计划 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原 } });
-    await tx.task.updateMany({ where: { id: { in: 客.带过来.待办 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原 } });
+    await tx.followPlan.updateMany({ where: { id: { in: 客.带过来.计划 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原, carriedFrom: null } });
+    await tx.task.updateMany({ where: { id: { in: 客.带过来.待办 }, customerId: 这位, ownerId: 现, done: false }, data: { ownerId: 客.原, carriedFrom: null } });
     await 还待分配状态(tx, 带过来, 客.customerId, 现);
     if (补.length) await tx.project.updateMany({ where: { id: { in: 补 }, customerId: 客.customerId, ownerId: 现, assignMode: 方式 }, data: { assignMode: null } });
     await 还项目(tx, (客.带过来.项目 ?? []).filter((id) => id !== projectId), 客.customerId, 现, 客.原, 操作人);

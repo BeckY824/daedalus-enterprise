@@ -29,6 +29,9 @@ import { 领客户带走公海项目, 客户名下在推项目进公海 } from "
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
+import { 带走一位 } from "@/lib/carry-over-db";
+import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 停用分拣 } from "@/lib/offboard-db";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -443,5 +446,64 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
       expect((await 看(t.id)).ownerId).toBe(丙.id);
       expect((await 看计划(计.id)).ownerId).toBe(丙.id);
     });
+  });
+});
+
+describe("搬过去的标「从谁接手带来」（11-30 客户 E-597 四.3：别让新负责人以为是自己答应的）", () => {
+  const 计划看 = (id: string) => prisma.followPlan.findUniqueOrThrow({ where: { id } });
+
+  it("转让：搬到丙的待办、计划标乙的名字；丙自己建的不标；乙没搬走的（做完的）不标", async () => {
+    const { c, p, 没做完, 做完了 } = await 底子();
+    const 计划 = await prisma.followPlan.create({ data: { subject: "回访演示", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    const 丙的 = await 待办(c, 丙.id, "丙自己的");
+    await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 });
+    expect(await 看(没做完.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+    expect(await 计划看(计划.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+    expect((await 看(丙的.id)).carriedFrom).toBeNull();
+    expect((await 看(做完了.id)).carriedFrom).toBeNull();
+  });
+
+  it("再转一次显示最近一次的原负责人（丙 → 老板，标丙，不是乙）", async () => {
+    const { p, 没做完 } = await 底子();
+    await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 });
+    expect((await 看(没做完.id)).carriedFrom).toBe("乙");
+    await 改项目(老板, p, { name: "一号项目", ownerId: 乙.id, amount: 0 });
+    expect(await 看(没做完.id)).toMatchObject({ ownerId: 乙.id, carriedFrom: "丙" });
+  });
+
+  it("出公海带回：领走的人那边标进公海前的负责人（进公海时关掉的那条本身不标）", async () => {
+    const { p, 没做完 } = await 底子();
+    await 放回公海(乙, p);
+    expect((await 看(没做完.id)).carriedFrom).toBeNull();
+    expect(await 领取公海项目(丙, p, true)).toEqual({ ok: true });
+    expect(await 看(没做完.id)).toMatchObject({ ownerId: 丙.id, done: false, carriedFrom: "乙" });
+  });
+
+  it("客户转让（带走一位）：客户上没做完的待办、计划标原负责人", async () => {
+    const c = await 客户(乙.id);
+    const t = await 待办(c, 乙.id, "回个电话");
+    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    await prisma.$transaction((tx) => 带走一位(tx, c, 乙.id, 丙.id, 老板.id, "assign"));
+    expect(await 看(t.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+    expect(await 计划看(x.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+  });
+
+  it("离职交接：交给接手人的待办、计划标离职的人", async () => {
+    const c = await 客户(乙.id);
+    const t = await 待办(c, 乙.id, "回个电话");
+    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    await prisma.$transaction(async (tx) => {
+      const 分 = await 停用分拣(tx, 乙.id, "转交", true);
+      await 离职转给接手人(tx, 分, 乙.id, 丙.id, 老板.id, false);
+    });
+    expect(await 看(t.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+    expect(await 计划看(x.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
+  });
+
+  it("公海分配（出公海）带回的也标；不勾照旧关着、不标", async () => {
+    const { p, 没做完 } = await 底子();
+    await 放回公海(乙, p);
+    await 分配公海项目([p], 丙.id, true);
+    expect(await 看(没做完.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
   });
 });

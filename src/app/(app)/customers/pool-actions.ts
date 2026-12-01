@@ -757,8 +757,8 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 还给谁：x.值 是占位账号时活本来挂在进公海前的负责人名下，按 pool-release 认；客户本身回占位账号
       if (带过来) {
         const 实际旧 = 企业版() ? await 公海前负责人(tx, x.id, x.值) : x.值;
-        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
-        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
+        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧, carriedFrom: null } });
+        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧, carriedFrom: null } });
         await 还项目(tx, 带过来.项目, x.id, 现, 实际旧, me.id);
       }
       // 出公海时补的潜客培育项目：没动过的删掉；动过的整笔回滚，这一位不撤

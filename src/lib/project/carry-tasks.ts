@@ -8,13 +8,33 @@
  * 同一刻进公海的几个项目（超时回收一次扫的、客户整包）是同一批：标题只点了别的项目名的留给那个项目，没点名的、同时点了这个项目的谁先出公海谁带走。
  * 已经做完的待办（doneAt 对不上、标题没那句尾巴）不会被重新打开。
  * 开关在 lib/enterprise/pool-rules.ts（换负责人带待办、带待办默认勾）；不是企业版、开关关着都不碰；调用方没传勾只对公海领取 / 分配成立，项目转让和不在公海的分配线索一律搬。
- * 没传勾的有两种：自动分配；市场首次分给销售（X-18，手动、自动都算，分项目给 不看弹窗的勾，待办、计划还归原负责人，P-转-10）
+ * 没传勾只剩两种：公海出公海的自动分配（不碰）；市场首次分给销售（X-18，手动、自动都算，分项目给 不看弹窗的勾，待办、计划还归原负责人，P-转-10）。
+ * 不在公海的项目换人（手动、自动分配、超时转、定时分配到点）不看勾一律搬，同转让（11-30 客户 E-597 四.3）；搬过去的待办、计划标 carriedFrom（标接手带来）
  */
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
+
+/**
+ * 搬过去的待办、跟进计划标「从 某某 接手带来」（11-30 客户 E-597 四.3：别让新负责人以为是自己答应的）：
+ * carriedFrom 记原负责人姓名（当时的快照）；再搬一次覆盖成最近一次的原负责人；新负责人自己建的不标。
+ * 所有把待办 / 计划的负责人搬给别人的入口都在同一笔事务里调这个（转让、分配、超时转、出公海、客户转让、离职交接）
+ */
+export async function 标接手带来(tx: Prisma.TransactionClient, 活: { 待办?: readonly string[]; 计划?: readonly string[] }, 原负责人: string | null | undefined): Promise<void> {
+  if (!原负责人 || (!活.待办?.length && !活.计划?.length)) return;
+  const 名 = (await tx.user.findUnique({ where: { id: 原负责人 }, select: { name: true } }))?.name;
+  if (!名) return;
+  if (活.待办?.length) await tx.task.updateMany({ where: { id: { in: [...活.待办] } }, data: { carriedFrom: 名 } });
+  if (活.计划?.length) await tx.followPlan.updateMany({ where: { id: { in: [...活.计划] } }, data: { carriedFrom: 名 } });
+}
+
+/** 撤销（原样还回原负责人）时把标清掉：还回去的就是他自己的了 */
+export async function 清接手带来(tx: Prisma.TransactionClient, 活: { 待办?: readonly string[]; 计划?: readonly string[] }): Promise<void> {
+  if (活.待办?.length) await tx.task.updateMany({ where: { id: { in: [...活.待办] } }, data: { carriedFrom: null } });
+  if (活.计划?.length) await tx.followPlan.updateMany({ where: { id: { in: [...活.计划] } }, data: { carriedFrom: null } });
+}
 
 /** 界面上出不出「待办一起转」这个勾 */
 export function 换人带待办开着(): boolean {
@@ -68,6 +88,10 @@ export function 接上待办痕(reason: string | null, 痕: string | null): stri
   return [reason, 痕].filter(Boolean).join("；") || null;
 }
 
+async function 原名(tx: Prisma.TransactionClient, id: string): Promise<string | null> {
+  return (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
+}
+
 /**
  * 出公海：把最近一次进公海时关掉的那一批待办和跟进计划重新打开、交给新负责人，标题去掉 进公海关待办尾，到期日、内容不动。
  * 同一刻一起进公海的别的项目，标题点了它们名字、又没点这个项目的不带。返回几条
@@ -89,9 +113,11 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
       where: { customerId: p.customerId, ownerId: 放.fromOwnerId, done: true, doneAt: 放.at, title: { endsWith: 进公海关待办尾 } },
       select: { id: true, title: true },
     });
+    // 撤回连带项目是还给原来那位（放.fromOwnerId = 新）：还是他自己的，不标
+    const 名 = 放.fromOwnerId === 新 ? null : await 原名(tx, 放.fromOwnerId);
     const 们 = 一批.filter((t) => t.title.includes(`「${p.name}」`) || !别的点名.some((名) => t.title.includes(名)));
     for (const t of 们) {
-      await tx.task.update({ where: { id: t.id }, data: { done: false, doneAt: null, ownerId: 新, title: t.title.slice(0, -进公海关待办尾.length) } });
+      await tx.task.update({ where: { id: t.id }, data: { done: false, doneAt: null, ownerId: 新, title: t.title.slice(0, -进公海关待办尾.length), carriedFrom: 名 } });
     }
     // 跟进计划同一批带回（进公海关待办 同一刻关的）：认法同待办，subject 去尾、交给新负责人，计划时间、方式不动；不勾照旧关着
     const 计划批 = await tx.followPlan.findMany({
@@ -100,7 +126,7 @@ async function 出公海带回待办(tx: Prisma.TransactionClient, p: { id: stri
     });
     const 计划们 = 计划批.filter((x) => (!x.projectId || x.projectId === p.id) && (!x.afterSaleProjectId || x.afterSaleProjectId === p.id)).filter((x) => x.projectId === p.id || x.afterSaleProjectId === p.id || x.subject.includes(`「${p.name}」`) || !别的点名.some((名) => x.subject.includes(名)));
     for (const x of 计划们) {
-      await tx.followPlan.update({ where: { id: x.id }, data: { done: false, doneAt: null, ownerId: 新, subject: x.subject.slice(0, -进公海关待办尾.length) } });
+      await tx.followPlan.update({ where: { id: x.id }, data: { done: false, doneAt: null, ownerId: 新, subject: x.subject.slice(0, -进公海关待办尾.length), carriedFrom: 名 } });
     }
     return 们.length + 计划们.length;
   });
@@ -141,6 +167,7 @@ async function 转让带待办(
     if (带) {
       if (们.length) await tx.task.updateMany({ where: { id: { in: 们.map((t) => t.id) } }, data: { ownerId: 新 } });
       if (计划们.length) await tx.followPlan.updateMany({ where: { id: { in: 计划们.map((x) => x.id) } }, data: { ownerId: 新 } });
+      await 标接手带来(tx, { 待办: 们.map((t) => t.id), 计划: 计划们.map((x) => x.id) }, 原);
       return 们.length + 计划们.length;
     }
     for (const t of 们) {

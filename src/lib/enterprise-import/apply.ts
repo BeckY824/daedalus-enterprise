@@ -550,8 +550,8 @@ async function 撤回导入换的负责人(tx: Tx, customerId: string, 现: stri
   const 带 = 记录?.带走;
   if (!带) return;
   const 还给 = 记录.从;
-  if (带.计划.length) await tx.followPlan.updateMany({ where: { id: { in: 带.计划 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给 } });
-  if (带.待办.length) await tx.task.updateMany({ where: { id: { in: 带.待办 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给 } });
+  if (带.计划.length) await tx.followPlan.updateMany({ where: { id: { in: 带.计划 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: null } });
+  if (带.待办.length) await tx.task.updateMany({ where: { id: { in: 带.待办 }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: null } });
   await 还待分配状态(tx, 带, customerId, 现);
   await 还项目(tx, 带.项目, customerId, 现, 还给, 谁);
   for (const id of 带.公海项目 ?? []) await 撤回项目公海(tx, id, 现, 谁);
