@@ -192,7 +192,8 @@ export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 // 用时再拼（号键SQL 在别的用例里会被 mock 掉，模块加载时就调会让整个导入失败）。
 // 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey_idx，带 customerId、contactId），
 // 7.4 万行不再每行现算 20 层 replace（137 ms → 5 ms，11-14）。不换成 numberKey：那是查重的键，规则和号键不一样（WhatsApp 的键小写了等），换过去搜出来的会变
-const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;
+// CROSS JOIN 只是钉连接顺序：有 sqlite_stat1 的真库上规划器会把 Contact 放外层、走 ContactMethod_contactId_idx（号码搜索 200–270ms）；钉成子表在外层才走上面的表达式索引（20–74ms）。不用 INDEXED BY，索引缺了照样能跑
+const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;
 
 /**
  * 「手机号」筛选（11-11 客户列表、项目列表的更多筛选）：只比号码，和搜索框里像号码的那一半同一套——
