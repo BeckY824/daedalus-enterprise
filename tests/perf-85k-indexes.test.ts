@@ -87,6 +87,12 @@ describe("迁移 137 的索引", () => {
     expect(p).toContain(号键索引名);
     expect(p).toContain("ContactMethod_kind_valueKey_idx");
   });
+
+  it("号码关键词的联系人子表钉成 CROSS JOIN（子表在外层）：正式库有 sqlite_stat1 时规划器否则会把 Contact 放外层、走 contactId 索引（200–270ms → 20–74ms）；本库没统计信息复现不了，只钉写法，索引照样读", async () => {
+    const w = (await 客户号码SQL("138 0013"))!;
+    expect(w.sql).toContain('FROM "ContactMethod" m CROSS JOIN "Contact" mt');
+    expect(w.sql).not.toContain("INDEXED BY");
+  });
 });
 
 describe("查询计划：Prisma 实际发出的语句", () => {
