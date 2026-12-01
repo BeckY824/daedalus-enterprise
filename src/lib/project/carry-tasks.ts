@@ -14,6 +14,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 是将回收提醒 } from "./timeout";
 import { 看全部 } from "@/lib/team-scope";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 
@@ -170,7 +171,8 @@ async function 转让带待办(
       }
       if (们.length) await tx.task.updateMany({ where: { id: { in: 们.map((t) => t.id) } }, data: { ownerId: 新 } });
       if (计划们.length) await tx.followPlan.updateMany({ where: { id: { in: 计划们.map((x) => x.id) } }, data: { ownerId: 新 } });
-      await 标接手带来(tx, { 待办: 们.map((t) => t.id), 计划: 计划们.map((x) => x.id) }, 原);
+      // 系统提醒（将回收提醒）不标「接手带来」：全算时同客户其他项目的提醒也在里面
+      await 标接手带来(tx, { 待办: 们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id), 计划: 计划们.map((x) => x.id) }, 原);
       return 们.length + 计划们.length;
     }
     for (const t of 们) {

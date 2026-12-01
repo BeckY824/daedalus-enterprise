@@ -7,6 +7,7 @@ import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker
 import { 记换负责人, 公海前负责人, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
 import { 历史负责人们 } from "@/lib/project/pool-owner";
 import { 公海领走接手理由 } from "@/lib/project/blocker";
+import { 是将回收提醒 } from "@/lib/project/timeout";
 import { 标接手带来, 换负责人待办, 待办痕, 接上待办痕, 跟着客户痕, 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 预览列几个, type 带走数, type 转走项目预览 } from "@/lib/carry-over";
@@ -345,13 +346,20 @@ function 攒进(攒: 攒着, customerId: string, 旧: string, 这位: 这位带�
  * 客户限定 customerId（单个或 in）；现 = 现在挂着的人，还在他名下、没做完的才还
  */
 export async function 还带过来的活(tx: Prisma.TransactionClient, 带: 带走的, customerId: string | { in: string[] }, 现: string, 还给: string): Promise<void> {
+  // 还原单是前端带回来的、不可信：原标只认真实成员姓名（不是就当空，免得乱写的字落进别人待办 / 喂给对方 AI）；
+  // 只还「这次带过来」的：现在的标 = 原负责人姓名（转让时刚标的）；将回收提醒转让时不标，按标题认
+  const 传来 = [...new Set(Object.values(带.原标 ?? {}).filter((v): v is string => typeof v === "string" && !!v).map((v) => v.slice(0, 100)))];
+  const 真名 = new Set(传来.length ? (await tx.user.findMany({ where: { name: { in: 传来 } }, select: { name: true } })).map((u) => u.name) : []);
+  const 还给名 = (await tx.user.findUnique({ where: { id: 还给 }, select: { name: true } }))?.name ?? null;
   const 分 = (idList: string[]) => {
     const m = new Map<string | null, string[]>();
-    for (const id of idList) { const v: unknown = 带.原标?.[id]; const k = typeof v === "string" && v ? v.slice(0, 100) : null; m.set(k, [...(m.get(k) ?? []), id]); }
+    for (const id of idList) { const v: unknown = 带.原标?.[id]; const k = typeof v === "string" && v && 真名.has(v.slice(0, 100)) ? v.slice(0, 100) : null; m.set(k, [...(m.get(k) ?? []), id]); }
     return m;
   };
-  for (const [标, ids] of 分(带.计划)) await tx.followPlan.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
-  for (const [标, ids] of 分(带.待办)) await tx.task.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
+  const 计划们 = new Set((await tx.followPlan.findMany({ where: { id: { in: 带.计划 }, customerId, ownerId: 现, done: false, ...(还给名 ? { carriedFrom: 还给名 } : {}) }, select: { id: true } })).map((x) => x.id));
+  const 待办们 = new Set((await tx.task.findMany({ where: { id: { in: 带.待办 }, customerId, ownerId: 现, done: false }, select: { id: true, title: true, carriedFrom: true } })).filter((t) => 是将回收提醒(t.title) || (!!还给名 && t.carriedFrom === 还给名) || !还给名).map((t) => t.id));
+  for (const [标, ids] of 分(带.计划.filter((id) => 计划们.has(id)))) await tx.followPlan.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
+  for (const [标, ids] of 分(带.待办.filter((id) => 待办们.has(id)))) await tx.task.updateMany({ where: { id: { in: ids }, customerId, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
 }
 
 export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWhereInput[] {
@@ -391,7 +399,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   if (计划.length) await tx.followPlan.updateMany({ where: { id: { in: 计划 } }, data: { ownerId: 新 } });
   if (待办.length) await tx.task.updateMany({ where: { id: { in: 待办 } }, data: { ownerId: 新 } });
   // 系统提醒（将回收提醒）不标「接手带来」：不是原负责人答应的活
-  if (实际旧 !== 新) await 标接手带来(tx, { 待办: 待办们.filter((t) => !/^项目「.*」在「.*」再不跟进，/.test(t.title)).map((t) => t.id), 计划 }, 实际旧);
+  if (实际旧 !== 新) await 标接手带来(tx, { 待办: 待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id), 计划 }, 实际旧);
   const 转客户 = 企业版() && kind === "assign";
   // 跟着客户转过去的项目，留痕原因都带个开头（超时未跟进自动转靠它认「跟着带过去的」，不起算）：离职交接 / 跟着客户；市场转给销售传 随客户痕
   const 项目痕 = 选项.项目痕 ?? (kind === "deactivate" ? 离职交接痕 : 跟着客户痕);

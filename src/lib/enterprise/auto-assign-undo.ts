@@ -23,6 +23,7 @@ import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } fro
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 是将回收提醒 } from "@/lib/project/timeout";
 import { 退回补位 } from "./invalid-makeup";
 import type { 搬走的 } from "@/lib/project/carry-tasks";
 
@@ -133,17 +134,25 @@ export async function 撤回自动分配(
   if (搬) {
     const 待办 = [...new Set(搬.待办)];
     const 计划 = [...new Set(搬.计划)];
+    // 原标只认真实成员姓名（还原单不可信，乱写的当空）；只认「这次带过来」的：现在的标 = 原负责人姓名（转让时刚标的），夹带接手人自己的待办对不上
+    const 传来 = [...new Set([...待办, ...计划].map((id) => 搬.原标[id]).filter((v): v is string => typeof v === "string" && !!v))];
+    const 真名 = new Set(传来.length ? (await tx.user.findMany({ where: { name: { in: 传来 } }, select: { name: true } })).map((u) => u.name) : []);
+    const 原名 = (await tx.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "\u0000";
     const 还 = { customerId: p.customerId, ownerId: 现, done: false };
-    const 对 = (待办.length ? await tx.task.count({ where: { id: { in: 待办 }, ...还 } }) : 0) + (计划.length ? await tx.followPlan.count({ where: { id: { in: 计划 }, ...还 } }) : 0);
+    const 还计划 = { ...还, carriedFrom: 原名 };
+    // 将回收提醒转让时不标，按标题认
+    const 待办行 = 待办.length ? (await tx.task.findMany({ where: { id: { in: 待办 }, ...还 }, select: { id: true, title: true, carriedFrom: true } })).filter((t) => 是将回收提醒(t.title) || t.carriedFrom === 原名) : [];
+    const 待办可还 = new Set(待办行.map((t) => t.id));
+    const 对 = 待办行.length + (计划.length ? await tx.followPlan.count({ where: { id: { in: 计划 }, ...还计划 } }) : 0);
     if (对 !== 待办.length + 计划.length) throw new 对不上(`一起转过去的待办、计划里有 ${待办.length + 计划.length - 对} 条已经被改过（换了人、做完了或删了）`);
     // 标按搬之前的值分组还（有的本来就带着前一位的标，不是清成空）
     const 组 = (idList: string[]) => {
       const m = new Map<string | null, string[]>();
-      for (const id of idList) { const k = 搬.原标[id] ?? null; m.set(k, [...(m.get(k) ?? []), id]); }
+      for (const id of idList) { const v = 搬.原标[id] ?? null; const k = v && 真名.has(v) ? v : null; m.set(k, [...(m.get(k) ?? []), id]); }
       return m;
     };
-    for (const [标, 们] of 组(待办)) await tx.task.updateMany({ where: { id: { in: 们 }, ...还 }, data: { ownerId: 原, carriedFrom: 标 } });
-    for (const [标, 们] of 组(计划)) await tx.followPlan.updateMany({ where: { id: { in: 们 }, ...还 }, data: { ownerId: 原, carriedFrom: 标 } });
+    for (const [标, 们] of 组(待办)) await tx.task.updateMany({ where: { id: { in: 们.filter((i) => 待办可还.has(i)) }, ...还 }, data: { ownerId: 原, carriedFrom: 标 } });
+    for (const [标, 们] of 组(计划)) await tx.followPlan.updateMany({ where: { id: { in: 们 }, ...还计划 }, data: { ownerId: 原, carriedFrom: 标 } });
   }
   // 项目本身：提醒、卡点认领先换回去，再还负责人和待分配时刻（条件带上现负责人：中间被人改了就一行都不动）
   await 将回收提醒跟着换人(tx, p, 现, 原);
