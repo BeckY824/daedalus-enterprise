@@ -184,8 +184,8 @@ describe("② 交接预告 / 作废", () => {
     const 甲发 = 发出的().filter((x) => x.收 === "ou_jia");
     expect(甲发).toHaveLength(1);
     expect(甲发[0].标题).toBe("2 条通知");
-    expect(甲发[0].正文).toContain("【");
-    expect(甲发[0].正文).toContain("自动作废");
+    // E-503：每类单独一行，不糊成一句
+    expect(甲发[0].正文.split("\n")).toEqual(expect.arrayContaining(["移交申请即将作废 1 条", "移交申请已作废 1 条"]));
   });
 });
 
@@ -369,7 +369,7 @@ describe("⑤ 定时分配到点", () => {
     const 发 = 发出的().filter((x) => x.收 === "ou_mkt");
     expect(发).toHaveLength(1);
     expect(发[0].标题).toBe("2 条通知");
-    expect(发[0].正文).toContain("【");
+    expect(发[0].正文.split("\n")).toEqual(expect.arrayContaining(["定时分配没分出去 1 条", "新线索没自动分出去 1 条"]));
   });
   it("「分给你」：一轮里分给同一人 2 条 → 飞书 1 条、站内 2 条；不开一轮的单次操作仍逐条", async () => {
     const 项目ids: string[] = [];

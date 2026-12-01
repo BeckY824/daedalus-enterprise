@@ -38,6 +38,7 @@ import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterpr
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
 import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-state-db";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
@@ -169,15 +170,16 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 钟上扫过期合并申请(现在))
       .then(() => undefined, (e) => console.error("[合并申请] 扫过期出错，下一遍再试", e))
       // 飞书推送卡在「待推 / 推送中」的（进程重启、批次出错）记成失败，不重推（M-公海-33）；每 10 分钟最多一次
-      .then(() => 收拾卡住的推送(现在))
+      .then(() => 收拾卡住的推送(现在)) // 本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）
       .then(() => undefined, (e) => console.error("[飞书推送] 收拾卡住的行出错，下一遍再试", e))
       .then(() => { if (启动 || 补了停机的(r)) console.log(补跑日志行(r, 启动)); });
   };
   const 等 = 先等 ? Promise.race([先等.catch(() => null), new Promise((r) => setTimeout(r, 间隔毫秒).unref?.())]) : null;
   const 来一遍 = (启动: boolean) => {
     if (g.__entNightlyRun) return;
+    // E-496（P-全局-14）：同一分钟所有钟任务 = 同一轮，各任务的飞书通知同一人只发 1 条，tick 末发（任务自己的 在一轮里 并进这一轮）；到期 / 逾期、超时提醒与转出、超时回收、挂靠转上级、合并申请失效也走这一轮（见 digest-round.ts），人手触发的路径不变
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
-      .then(() => 跑一遍(启动))
+      .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))
       .finally(() => { g.__entNightlyRun = undefined; });
   };

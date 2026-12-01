@@ -20,6 +20,7 @@ import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
+import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
@@ -33,6 +34,9 @@ export const 挂靠超时小时 = 24;
 const 小时毫秒 = 3_600_000;
 const 申请 = { action: "申请挂靠" } as const;
 export const 挂靠页 = "/projects/attach";
+/** E-496：钟上超时转上级审批的通知并进 tick 那一轮（同一人这一分钟别的钟上提醒一起 1 条）；没有外层一轮 = 逐条 */
+const 挂靠转审批种 = 简种("挂靠转审批", "挂靠申请转给你审批", "挂靠", 挂靠页);
+const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
 
 /** 负责人的实线上级（转审批用）：在职负责人 = 直属上级；离职负责人 = 他手填的直属上级（在职的）；都没有 = null */
 function 实线上级(org: 组织, ownerId: string | null): string | null {
@@ -183,7 +187,8 @@ export async function 进公海挂靠通知(customerIds: readonly string[]): Pro
     // 按号码撞上的：申请人没见过客户名，写撞上的号码——打码（P-转-12 提醒里不带手机号，审核 11-18 P1-2）
     const 客 = 客户.get(r.customerId);
     const 哪家 = r.keyType === "客户名" && 客 ? `客户「${客.称呼}」` : `撞到的客户（按${撞的写法(r.keyType, r.keyValue)}）`;
-    await notify([r.userId], {
+    // 钟上超时回收顺带关的：外层有一轮就并进去（E-496）；人手触发没有外层一轮 = 逐条不变
+    await 记或发([r.userId], 挂靠进公海种, 哪家, {
       kind: "挂靠",
       title: `挂靠申请已关闭：${哪家}已进公海`,
       body: "客户进了公海，没有负责人审批这次挂靠；要跟这家客户，可去公海领取",
@@ -285,7 +290,7 @@ export async function 挂靠超时转上级(现在: Date = new Date()): Promise<
         summary: `挂靠申请（客户「${客户名}」）${原停用 ? `审批人「${原}」已停用` : `${挂靠超时小时} 小时没人处理`}，审批人从「${原 || "（没有）"}」转给「${上名}」`,
         detail: { 挂靠申请: 行.id, customerId: 行.customerId, 申请人: 行.userId, 原审批人: 行.approverId, 新审批人: 上, 原因: 原停用 ? "审批人已停用" : "超时" },
       });
-      await notify([上], {
+      await 记或发([上], 挂靠转审批种, 客户名, {
         kind: "挂靠",
         title: `挂靠申请${原停用 ? "的审批人已停用" : ` ${挂靠超时小时} 小时没人处理`}，转给你审批：客户「${客户名}」`,
         body: `${人.get(行.userId) ?? ""} 申请挂靠 ${(负责人 && 人.get(负责人)) || "已离职同事"} 负责的这位客户，${原停用 ? "原审批人已停用" : `${原 || "原审批人"} ${挂靠超时小时} 小时没处理`}。到「挂靠申请」里批准或拒绝`,
