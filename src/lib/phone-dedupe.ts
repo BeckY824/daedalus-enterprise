@@ -44,7 +44,7 @@ export async function 记下分机留存起(): Promise<void> {
   索引没建上（还没跑迁移的库）也照样对，只是退回全表扫。
 */
 
-export const 号键索引名 = "Customer_phoneKey_idx";
+export const 号键索引名 = "Customer_phoneKey2_idx";
 
 const SQL字面 = (c: string) => (c === "\t" ? "char(9)" : c === "\n" ? "char(10)" : c === "\r" ? "char(13)" : `'${c.replace(/'/g, "''")}'`);
 

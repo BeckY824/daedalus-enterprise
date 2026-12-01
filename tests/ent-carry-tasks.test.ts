@@ -408,6 +408,38 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
       expect(await 看计划(计.id)).toMatchObject({ ownerId: 丙.id, done: false });
     });
 
+    it("客户在市场成员名下、项目归销售乙、乙放回公海后老板分配线索给丙（11-29 边角，12-03 统一）：乙的待办、计划和项目页头转让一样搬到丙，客户层不重复搬", async () => {
+      const 市 = await 造人("mkt-pool", "市场某分配", "SALES");
+      await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
+      const c = await 客户(市.id, `市场客户分配线索`);
+      const p = await 项目(乙.id, c, `分配线索项目`);
+      const t = await 待办(c, 乙.id, `跟进「分配线索项目」`);
+      const 计 = await 计划(c, 乙.id, `回访「分配线索项目」`);
+      const 市待办 = await 待办(c, 市.id, `市场自己的待办`);
+      expect(await 放回公海(乙, p)).toMatchObject({ ok: true });
+      expect(await 分配公海项目([p], 丙.id, true)).toMatchObject({ ok: true, 分到: [p] });
+      expect(await 看(t.id)).toMatchObject({ ownerId: 丙.id, done: false });
+      expect(await 看计划(计.id)).toMatchObject({ ownerId: 丙.id, done: false });
+      // 客户层仍照 P-转-10：市场成员自己的待办不搬（客户转给丙了，待办还归市场）
+      expect(await 看(市待办.id)).toMatchObject({ ownerId: 市.id, done: false });
+    });
+
+    it("客户在市场成员甲名下、项目原归另一位市场成员丁、放回公海后分配给丙：丁的待办、计划不搬（P-转-10，原负责人是任一市场角色）", async () => {
+      const 甲 = await 造人("mkt-a-pool", "市场甲分配", "SALES");
+      await prisma.entMember.create({ data: { userId: 甲.id, bizRole: "marketing_mgr" } });
+      const 丁 = await 造人("mkt-d-pool", "市场丁分配", "SALES");
+      await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "channel_ops" } });
+      const c = await 客户(甲.id, `市场客户另一位市场项目`);
+      const p = await 项目(丁.id, c, `丁项目放回公海`);
+      const t = await 待办(c, 丁.id, `跟进「丁项目放回公海」`);
+      const 计 = await 计划(c, 丁.id, `回访「丁项目放回公海」`);
+      expect(await 放回公海(丁, p)).toMatchObject({ ok: true });
+      expect(await 分配公海项目([p], 丙.id, true)).toMatchObject({ ok: true, 分到: [p] });
+      // 退公海时已关；分配给丙不带回（不归丙、不重开），归属仍在丁
+      expect(await 看(t.id)).toMatchObject({ ownerId: 丁.id, done: true });
+      expect(await 看计划(计.id)).toMatchObject({ ownerId: 丁.id });
+    });
+
     it("客户归销售、项目在市场成员名下：转给销售不搬不关市场成员的待办、计划", async () => {
       const 市 = await 造人("mkt-proj", "市场某项", "SALES");
       await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops" } });
