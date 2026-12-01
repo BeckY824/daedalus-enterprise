@@ -1,0 +1,84 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Button, Card, Empty, Input, Modal, Space, Table } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { PageHead } from "@/components/ui";
+import { dayjs } from "@/lib/utils";
+import { 批准放回, 驳回放回 } from "../../customers/pool-actions";
+
+type 行 = { id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; createdAt: string; day: string };
+const 省略 = { ellipsis: true } as const;
+
+/** 放回公海审批：一张表，勾几条整批批 / 驳回，也可以逐条点。名称、人名可能很长：固定列宽 + 省略号，窄屏不横向溢出 */
+export default function ReleaseApprovalView({ 行们, 上限 }: { 行们: 行[]; 上限: number }) {
+  const router = useRouter();
+  const [选, set选] = useState<string[]>([]);
+  const [忙, set忙] = useState(false);
+  const [话, set话] = useState<{ 型: "success" | "error" | "warning"; 字: string } | null>(null);
+  const [驳, set驳] = useState<string[] | null>(null);
+  const [理由, set理由] = useState("");
+
+  const 批 = async (ids: string[]) => {
+    if (!ids.length || 忙) return;
+    set忙(true);
+    const r = await 批准放回(ids).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
+    set忙(false);
+    if (!r.ok) return set话({ 型: "error", 字: r.error });
+    set话({ 型: r.没成.length ? "warning" : "success", 字: `已批准 ${r.批了} 条，已放进公海${r.没成.length ? `；${r.没成.length} 条没放成：${r.没成[0].原因}` : ""}` });
+    set选([]);
+    router.refresh();
+  };
+  const 驳回 = async () => {
+    if (!驳 || 忙) return;
+    set忙(true);
+    const r = await 驳回放回(驳, 理由).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
+    set忙(false);
+    if (!r.ok) return set话({ 型: "error", 字: r.error });
+    set话({ 型: "success", 字: "已驳回，线索仍在申请人名下，已通知他" });
+    set驳(null);
+    set理由("");
+    set选([]);
+    router.refresh();
+  };
+
+  const 列: ColumnsType<行> = [
+    { title: "申请人", dataIndex: "申请人", width: 110, ...省略 },
+    { title: "类型", dataIndex: "kind", width: 70, render: (k: string) => (k === "customer" ? "客户" : "项目") },
+    { title: "名称", dataIndex: "名称", width: 220, ...省略 },
+    { title: "退回原因", dataIndex: "reason", width: 140, ...省略, render: (v: string | null) => v ?? "—" },
+    { title: "申请时间", dataIndex: "createdAt", width: 150, render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm") },
+    {
+      title: "", key: "op", width: 150, render: (_, r) => (
+        <Space size={4}>
+          <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id])}>批准</Button>
+          <Button size="small" disabled={忙} onClick={() => set驳([r.id])}>驳回</Button>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div className="ls-release-approval">
+      <PageHead title="放回公海审批" />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={`同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。`} />
+      {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} style={{ marginBottom: 12 }} message={话.字} />}
+      <Card size="small">
+        {行们.length === 0 ? <Empty description="没有等你审批的放回" /> : (
+          <>
+            <Space style={{ marginBottom: 8 }}>
+              <Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button>
+              <Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button>
+            </Space>
+            <Table<行> rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={列} dataSource={行们} rowSelection={{ selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
+          </>
+        )}
+      </Card>
+      <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条放回`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
+        <div style={{ marginBottom: 8 }}>线索会留在申请人名下，你写的理由会发给他。</div>
+        <Input.TextArea rows={3} maxLength={200} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="写一句驳回理由（必填）" aria-label="驳回理由" />
+      </Modal>
+    </div>
+  );
+}

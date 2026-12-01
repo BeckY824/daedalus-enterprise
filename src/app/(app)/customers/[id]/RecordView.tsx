@@ -1,5 +1,6 @@
 "use client";
 
+import { 待审批话 } from "@/lib/enterprise/release-cap-words";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
@@ -78,7 +79,7 @@ import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
-import { usePoolReturnConfirm } from "../usePoolReturnConfirm";
+import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { useWidth } from "@/lib/roster";
 import PaneToggle from "@/components/PaneToggle";
@@ -794,18 +795,24 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "6 秒内可以撤销" },
+        ...(await 额度后果条(1)),
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       是: "退回公海",
       做: async (原因) => {
         const r = await 放进公海([customer.id], 原因 ?? null);
         if (!r.ok) return r;
-        if (!r.updated) return { ok: false, error: "已经在公海里了，刷新看看" };
+        if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
         结果 = r;
       },
     });
     const r = 结果 as Awaited<ReturnType<typeof 放进公海>> | null;
     if (!成了 || !r || !r.ok) return;
+    // E-612：今天已超 20 条，挂了待直属上级审批：客户还在自己名下，留在详情页，不放撤销条
+    if (!r.updated && r.待审批) {
+      router.refresh();
+      return void 说就地(待审批话(r.待审批), false);
+    }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
       毫秒: 6000,

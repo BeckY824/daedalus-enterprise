@@ -1,5 +1,6 @@
 "use client";
 
+import { 待审批话, 待审批另 } from "@/lib/enterprise/release-cap-words";
 import LandingNote from "@/components/LandingNote";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import CopyValue from "@/components/CopyValue";
@@ -491,6 +492,7 @@ export default function CustomersView({
       res.同事在推 && `${res.同事在推} 位名下有同事负责、还没结束的项目，没放${res.同事项目 ? `（${res.同事项目}）` : ""}`,
       res.联系方式不全 && `${res.联系方式不全} 位联系方式空着或有号码不对，没放（改好再放）`,
       res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`,
+      res.待审批 && 待审批另(res.待审批),
     ].filter(Boolean);
     const 限时 = 动作 === "领取" && res.沟通限时 ? res.沟通限时 : "";
     // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿
@@ -519,6 +521,12 @@ export default function CustomersView({
   async function 退回做(ids: string[], 原因?: string | null) {
     const res = await 放进公海(ids, 原因);
     if (!res.ok) return res;
+    // E-612：全超出今日 20 条上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
+    if (!res.updated && res.待审批) {
+      router.refresh();
+      void 说(待审批话(res.待审批), false);
+      return;
+    }
     if (!res.updated) {
       router.refresh();
       return { ok: false, error: "选中的没有能退回的：" + ([
@@ -1622,7 +1630,7 @@ export default function CustomersView({
                     const ids = [...selected];
                     // 确认框和工具条按钮统一叫「退回公海」（11-12 用户定 D3）
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
-                    const 问 = await 问放回公海(`把 ${ids.length} 位退回公海`, true, "退回公海", (原因) => 退回做(ids, 原因));
+                    const 问 = await 问放回公海(`把 ${ids.length} 位退回公海`, true, "退回公海", (原因) => 退回做(ids, 原因), ids.length);
                     if (问) 清空();
                     return;
                   }

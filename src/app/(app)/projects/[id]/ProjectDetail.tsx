@@ -77,6 +77,8 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法 } from "./money-cell";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
+import { 放回额度预告 } from "../../customers/pool-actions";
+import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
 import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -648,6 +650,7 @@ export default function ProjectDetail({
   const [终止中, set终止中] = useState(false);
   const [无效原因, set无效原因] = useState<string | null>(null);
   const [放回框, set放回框] = useState(false);
+  const [预告话, set预告话] = useState<string | null>(null);
   const [回收原因, set回收原因] = useState<string | null>(null);
   const [原因, set原因] = useState("");
   const [类别, set类别] = useState<string | null>(null);
@@ -2123,7 +2126,14 @@ export default function ProjectDetail({
   );
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
-    if (p.企业版) { set回收原因(null); set放回框(true); return; }
+    if (p.企业版) {
+      set回收原因(null);
+      set预告话(null);
+      set放回框(true);
+      // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
+      void 放回额度预告(1).then((预) => set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null)).catch(() => {});
+      return;
+    }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
     void 问后果({
       题: "把项目退回公海？",
@@ -2356,6 +2366,7 @@ export default function ProjectDetail({
       >
         <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办会自动关闭。客户和客户负责人不动。</div>
         <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
+        {放回框 && 预告话 && <div style={{ marginTop: 8, color: "var(--warning-text)" }}>{预告话}</div>}
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 

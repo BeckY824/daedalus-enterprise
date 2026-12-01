@@ -12,6 +12,7 @@
  * 11-20 之前是「本月配额 +1」（lead-assign.ts 加一条配额，没设配额的不加、不设配额模式下不起作用），已停用。
  * 每一步记一行 EntLeadVerifyLog（谁、何时、判了什么、说明），详情页小时间线读它。不是企业版一律拦，一行不写。
  */
+import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
@@ -329,6 +330,8 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean):
   const 时 = new Date();
   const r = await 放回公海(me, 核.p.id, undefined, { 验证放行: true });
   if (!r.ok) return r;
+  // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
+  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交 };
   await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 核.p.id, step: "销售认领", verdict: "退回公海", userId: me.id, at: 时 } }));
   return { ok: true };
 }

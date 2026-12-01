@@ -4,6 +4,7 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 额度话 } from "@/lib/enterprise/release-cap";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -674,6 +675,8 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     const r = await 放回公海(me, projectId, 原因);
+    // E-612：今天已超 20 条，挂了待直属上级审批，项目还在他名下、什么都没动
+    if (r.ok && "待审批" in r) return { ok: false as const, error: 额度话.项目已提交, 待审批: true as const };
     if (r.ok) {
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));

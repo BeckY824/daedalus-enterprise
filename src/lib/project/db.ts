@@ -26,6 +26,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
+import { 占额度们, 通知待审批, 额度话 } from "@/lib/enterprise/release-cap";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -1021,7 +1022,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核
  */
-export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean }): Promise<结果> {
+export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean }): Promise<结果 | { ok: true; 待审批: true; 审批人: string[] }> {
   // 企业版可选「回收原因」（字典），事务外先核；记在 pool-release 那行的 reason
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
@@ -1030,8 +1031,10 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   let 客户也进了: string | null = null;
-  const r: 结果 = await 查完再写(async (tx) => {
+  let 挂起: { 审批人: string[]; 行id: string } | null = null;
+  const r: 结果 | { ok: true; 待审批: true; 审批人: string[] } = await 查完再写(async (tx) => {
     客户也进了 = null;
+    挂起 = null;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" };
@@ -1047,6 +1050,18 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     }
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
     if (等着) return { ok: false as const, error: 等着 };
+    // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
+    // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
+    if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {
+      const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 选项?.验证放行 ? { 验证放行: true } : null });
+      if (!额.ok) return { ok: false as const, error: 额.error };
+      if (额.已挂着.length) return { ok: false as const, error: 额度话.已在审批 };
+      if (额.挂起.length) {
+        const 行 = await tx.entReleaseCap.findFirst({ where: { userId: me.id, kind: "project", targetId: p.id, status: "待审批" }, select: { id: true } });
+        挂起 = { 审批人: 额.审批人?.收 ?? [], 行id: 行?.id ?? p.id };
+        return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [] };
+      }
+    }
     const 现在 = new Date();
     // 企业版进公海清空负责人（pool-owner.ts），原负责人记在这行 pool-release 的 from 上
     await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
@@ -1064,6 +1079,12 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (企业版()) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" = ${p.customerId}`);
     return { ok: true as const };
   });
+  // 挂了待审批：线索还在他名下，什么都没动；事务提交了再通知审批人
+  if (r.ok && "待审批" in r && 挂起) {
+    const 名 = (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
+    await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id);
+    return r;
+  }
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
   // 客户跟着进了客户公海：关掉的挂靠申请事务提交了再通知申请人（P-挂靠-01 / 02）
