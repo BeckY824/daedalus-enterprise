@@ -247,7 +247,7 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
  * 发成了 → 这几行都记「已推」（feishuError 写「合并进 1 条汇总」，可追溯）；发失败、排太久 → 这几行都记「失败」。站内通知不受影响。
  * uuid = 这几行 id 的摘要：同一批重复调只发一次（飞书一小时内同 uuid 去重）。从不抛
  */
-export async function 推汇总(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }): Promise<void> {
+export async function 推汇总(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }, 种类 = "超时未跟进"): Promise<void> {
   if (!ids.length) return;
   try {
     if (await 正在切换视图()) return;
@@ -265,7 +265,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
     const uuid = `dg${createHash("sha1").update(待.join(",")).digest("hex").slice(0, 40)}`;
     await 队列().入队([{
       收件人: 收,
-      先后: 推送先后("超时未跟进"),
+      先后: 推送先后(种类),
       跑: async () => {
         const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
         if (抢.count < 1) return;
