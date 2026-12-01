@@ -2451,6 +2451,13 @@ button.ais-hd-b { cursor: pointer; }
 /* 项目列表项目名前「重复咨询」小标签（重复咨询第一步）：标签不缩，名字照旧单行省略（.fulltext） */
 .proj-name-tagged { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .proj-name-tagged .proj-repeat-tag { margin-inline-end: 0; flex-shrink: 0; }
+/* 窄屏：小标缩成单字（title 仍是全称），项目名至少留约 4 个汉字再省略；≥768 不变 */
+.proj-repeat-tag .tag-short { display: none; }
+@media (max-width: 767px) {
+  .proj-name-tagged .proj-repeat-tag .tag-long { display: none; }
+  .proj-name-tagged .proj-repeat-tag .tag-short { display: inline; }
+  .proj-name-tagged .fulltext { flex: 1 1 auto; min-width: 56px; }
+}
 /* 看板卡片第二行：标签不缩、项目名照旧省略 */
 .pipe-card-m .proj-repeat-tag { flex: none; margin-inline-end: var(--s1); }
 /* 首页查重框里「在 X 名下新建线索」（重复咨询出口 C）：另起一行，键和结果那句可折行 */
