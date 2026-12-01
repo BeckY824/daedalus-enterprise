@@ -61,8 +61,8 @@ function 落点(expr: string): string[] | null {
   const 甲 = 落点(e.slice(问 + 1, 冒)), 乙 = 落点(e.slice(冒 + 1));
   return 甲 && 乙 ? [...甲, ...乙] : null;
 }
-/** 去客户 / 项目详情（不算 /projects/attach、/projects/handover、/projects/new 这几个列表类的页） */
-const 去详情 = (开头: string) => /^\/(customers|projects)\//.test(开头) && !/^\/projects\/(attach|handover|new)(\?|$)/.test(开头);
+/** 去客户 / 项目详情（不算 /projects/attach、/projects/handover、/projects/orphan-claim、/projects/new 这几个列表类的页） */
+const 去详情 = (开头: string) => /^\/(customers|projects)\//.test(开头) && !/^\/projects\/(attach|handover|orphan-claim|new)(\?|$)/.test(开头);
 
 /** 从 i 起读一个平衡的 {…} / (…) / 引号串，回结束位置（不含） */
 function 读平衡(s: string, i: number): number {
