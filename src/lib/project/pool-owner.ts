@@ -258,6 +258,7 @@ export async function 进公海关待办(
     const 计划们 = await tx.followPlan.findMany({
       where: {
         customerId: p.customerId, ownerId: 原, done: false,
+        autoBy: null, // 系统自动建的计划（潜客培育等）不关、由撤销口子照旧撤，免得接尾关掉后撤不到
         ...(全关
           // 全关也不动挂在别的项目上的计划（如已赢单项目的售后回访：他仍是负责人，没进公海）
           ? { AND: [{ OR: [{ projectId: null }, { projectId: p.id }] }, { OR: [{ afterSaleProjectId: null }, { afterSaleProjectId: p.id }] }] }
