@@ -471,13 +471,19 @@ function 列条件(组们: readonly 落列组[], 列: string, 落: (r: 落列组
   for (const g of 组们) if (落(g) === 列) 三.set(JSON.stringify([g.phase, g.node, g.result]), { phase: g.phase, node: g.node, result: g.result });
   if (!三.size) return null;
   const 基: Prisma.ProjectWhereInput = { OR: [...三.values()].map((g) => ({ phase: g.phase, node: g.node, result: g.result })) };
-  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的
+  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的。
+  // id 名单一长（> 大名单线）就不进 SQL：notIn 超变量上限 P2029、in 带排序分页时引擎直接 panic（11-29，导入后拆走过千现实）。
+  // 这时条件只留「同几组」，名单挂在条件对象上（大名单），由 列里一段 取回这一列的 id 后在内存里按名单滤、再切页
   const 细 = 拆出的流失of(列);
-  if (分 && 细) return 分[细].length > SQL_每段 ? { 条: 基, 滤: { 集: new Set(分[细]), 含: true } } : { 条: { AND: [基, { id: { in: 分[细] } }] } };
+  if (分 && 细) return 分[细].length > 大名单线 ? { 条: 基, 滤: { 集: new Set(分[细]), 含: true } } : { 条: { AND: [基, { id: { in: 分[细] } }] } };
   const 拆走 = 分 && 列 === "线索流失" ? [...分.项目合并, ...分.重复线索] : [];
   if (!拆走.length) return { 条: 基 };
-  return 拆走.length > SQL_每段 ? { 条: 基, 滤: { 集: new Set(拆走), 含: false } } : { 条: { AND: [基, { id: { notIn: 拆走 } }] } };
+  return 拆走.length > 大名单线 ? { 条: 基, 滤: { 集: new Set(拆走), 含: false } } : { 条: { AND: [基, { id: { notIn: 拆走 } }] } };
 }
+
+/** 名单不长（≤ 这个数）照旧写进 SQL，长的挂 滤 在内存求差 / 求交；默认一段 500。测试里可调小（tests/ent-board-lost-999.test.ts 对照 300 和 0） */
+let 大名单线: number = SQL_每段;
+export function 测试用设大名单线(n: number) { 大名单线 = n; }
 
 type 落列组 = { phase: string; node: string; result: string | null; 细分?: 拆出的流失 };
 /** 线索流失里拆出去的两类各是哪些项目（列条件用）；这一屏看板没有拆出的列 = null */
