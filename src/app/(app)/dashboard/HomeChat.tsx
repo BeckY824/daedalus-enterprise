@@ -19,6 +19,8 @@ import { useHomeTurns } from "./useHomeTurns";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
 import ReplyDueTodo from "./ReplyDueTodo";
+import CapOverMark from "./CapOverMark";
+import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import AssignEtaLine from "./AssignEtaLine";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
@@ -49,7 +51,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -101,6 +103,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   待复核?: ReactNode;
   /** 企业版首页置顶「新分到你的线索，可以放弃（豁免）」（11-21，GiveUpHomeTodo）：页面画好递进来；没有 = 不画。排在所有待办最前 */
   放弃条?: ReactNode;
+  /** 首页一行「名下 N 人超持有上限」（客户 11-29，CapOverMark）：管理角色才有数据；空 = 不画 */
+  超上限们?: readonly 超上限的人[];
   /** 首页才给：企业版只用项目时启用中的渠道名。给了就摆「名片」键，新建线索卡的来源从这里选 */
   渠道名们?: string[];
   /** 企业版开了超时回收：新线索卡的下一步时间必填 */
@@ -181,6 +185,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       <ReplyDueTodo 数据={待回复客户} />
       {待复核}
       <AssignEtaLine 轮到={轮到} />
+      <CapOverMark 们={超上限们} />
     </>
   );
 

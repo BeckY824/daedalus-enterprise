@@ -7153,3 +7153,10 @@ button.proj-miss-chip { cursor: pointer; }
 .ls-release-gap { margin-bottom: 12px; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
+
+/* 首页一行「名下 N 人超持有上限」点开的名单（dashboard/CapOverMark.tsx，客户 11-29）：姓名一行省略号、持有 / 上限、超几个 */
+.cap-over-list { margin: 0; padding: 0; list-style: none; }
+.cap-over-row { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.cap-over-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cap-over-x { color: var(--warning-text); font-weight: 600; }
+.cap-over-note { margin: var(--s3) 0 0; color: var(--text-muted); font-size: var(--fs-note); }

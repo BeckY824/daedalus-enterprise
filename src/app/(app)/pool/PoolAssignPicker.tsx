@@ -31,7 +31,7 @@ function 记最近(id: string) {
   }
 }
 
-export type 选人项 = { value: string; label: string; 组?: string; 组序?: number; 持有?: number | null; 上限?: number | null };
+export type 选人项 = { value: string; label: string; 组?: string; 组序?: number; 持有?: number | null; 上限?: number | null; 超?: { 个: number; 提示: string } };
 const 满了 = (p: 选人项) => p.上限 != null && p.持有 != null && p.持有 >= p.上限;
 const 没分部门 = "没分部门";
 
@@ -204,7 +204,7 @@ export default function PoolAssignPicker({
                   <span className="pool-pick-av" aria-hidden>{p.label.slice(0, 1)}</span>
                   <span className="pool-pick-n">{p.label}</span>
                   {p.上限 != null && p.持有 != null && (
-                    <span className="pool-pick-cap">{满 ? "满了 · " : ""}{p.持有} / {p.上限}</span>
+                    <span className="pool-pick-cap" title={p.超?.提示}>{p.超 ? `超 ${p.超.个} · ` : 满 ? "满了 · " : ""}{p.持有} / {p.上限}</span>
                   )}
                   {p.value === 选中 && <CheckOutlined className="pool-pick-ok" aria-hidden />}
                 </div>
