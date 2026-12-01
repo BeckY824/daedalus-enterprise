@@ -3213,7 +3213,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     const 框 = page.locator(".ant-modal-container");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("勾上后这个项目不能做项目合并");
-    expect(await 框.innerText()).toContain("30 天内只有系统管理员能撤回，过了 30 天谁都不能改");
+    expect(await 框.innerText()).toContain("30 天内只有系统管理员能取消已开票标记，过了 30 天谁都不能改");
     expect(await page.evaluate(() => (window as unknown as 开票窗).__开票 ?? [])).toEqual([]);
     await 框.getByRole("button", { name: "标为已开票" }).click();
     await 框.waitFor({ state: "hidden" });
@@ -3229,7 +3229,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     expect(await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).isDisabled()).toBe(true);
     expect(await page.getByTestId("proj-invoiced-box").getAttribute("title")).toBe("勾上 30 天内只有系统管理员能撤回");
     expect(await page.getByTestId("proj-invoiced-by").innerText()).toBe("开票人 · 2026-12-01 10:00");
-    // 系统管理员 30 天内：能撤回，框里写原来谁勾的，确认键「撤回已开票」
+    // 系统管理员 30 天内：能撤回，框里写原来谁勾的，确认键「取消已开票标记」
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null } }));
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).click();
     await 框.waitFor();
@@ -3251,7 +3251,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     // 有记录（E-373 ③）：点「变更记录」列最近几条，写清谁勾的 / 撤回的、负责人是谁（负责人打开自己的项目看得到）
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回", 记录: [
       { id: "a2", 何时: "2026-12-01T02:00:00.000Z", 谁: "开票人", 文: "标为已开票", 因: ["负责人 编造负责人"] },
-      { id: "a1", 何时: "2026-11-30T02:00:00.000Z", 谁: "测试管", 文: "撤回已开票", 因: ["负责人 编造负责人", "原来 开票人 2026-11-29 10:00 勾的"] },
+      { id: "a1", 何时: "2026-11-30T02:00:00.000Z", 谁: "测试管", 文: "取消已开票标记", 因: ["负责人 编造负责人", "原来 开票人 2026-11-29 10:00 勾的"] },
     ] } }));
     await page.getByTestId("proj-invoiced-log").click();
     const 记 = page.getByTestId("proj-invoiced-log-list");
@@ -3270,7 +3270,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     await 框.waitFor();
     await 框.getByRole("button", { name: "取消已开票标记" }).click();
     await 框.getByText("勾上已超过 30 天，谁都不能取消").waitFor();
-    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await 框.getByRole("button", { name: /^取\s*消$/ }).click();
     // 不是企业版 / 没给这一格：不摆
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: undefined }));
     await page.getByTestId("proj-invoiced").waitFor({ state: "detached" });
