@@ -66,11 +66,11 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         </div>
       )}
       {t.待判定 && (
-        <div className="pd-cm-row" data-testid="commission-pending">
+        <div className="pd-cm-row pd-cm-pending" data-testid="commission-pending">
           <span className="pd-cm-k">提成</span>
           <span>{待判定文案}</span>
           {t.能判待判定 && (
-            <Space size={4}>
+            <Space size={4} className="pd-cm-pending-act">
               <Popconfirm title="确认这个项目的提成已经线下结清？确认后不在系统计提。" okText="线下已结清" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清")}>
                 <Button type="link" size="small" disabled={忙}>线下已结清</Button>
               </Popconfirm>

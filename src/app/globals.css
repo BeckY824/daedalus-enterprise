@@ -5269,6 +5269,10 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 项目底价（输入框 + 保存）：放得下（≥ 160）就摆在值那一列，右栏 1280 只有 140 宽放不下就整组落到下一行占满卡宽，不把数字挤截 */
 .pd-cm-row:has(> .ant-space-compact) { flex-wrap: wrap; row-gap: 4px; }
 .pd-cm-row > .ant-space-compact { flex: 1 1 160px; }
+/* 「提成待判定」行（说明 + 两个按钮）：390 宽放不下就让按钮另起一行，说明不被挤成 4–5 行；和上一条同写法 */
+.pd-cm-row.pd-cm-pending { flex-wrap: wrap; row-gap: 4px; }
+.pd-cm-pending > :not(.pd-cm-k, .pd-cm-pending-act) { flex: 1 1 160px; }
+.pd-cm-pending-act { flex: none; }
 .pd-cm-row > .ant-space-compact > .ant-input-number { flex: 1 1 auto; min-width: 0; }
 .pd-team-row.is-new { animation: cd-pj-flash-in var(--t) var(--ease); }
 .pd-split { display: flex; width: 100%; height: 10px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: var(--line-soft); }
