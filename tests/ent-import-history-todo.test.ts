@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 定导入待办类, 历史待补候选条件, 带销售类角色, 带销售角色 } from "@/lib/project/import-history";
 import { 建项目 } from "@/lib/enterprise-import/project-target";
-import { 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db";
+import { 带销售角色们, 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db";
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
@@ -349,10 +349,11 @@ describe("四.3 原创建人当前是销售 / 销售管理的，导入他建不�
     expect(定导入待办类({ creatorId: "a", ownerId: "b" }, ["system"], false)).toBe("待认领");
     expect(定导入待办类({ creatorId: "a", ownerId: "a" }, ["system"], true)).toBe("历史待补");
   });
-  it("回填：创建人是销售 / 销管（含兼任）的留原样，其他创建人照旧；留原样的只写 importedAt、不进待认领、报数单列", async () => {
+  it("回填：创建人是销售（含兼任）、或实际承接的销管留原样，其他创建人（没承接的销管、渠运、没角色）照旧进待认领；留原样的只写 importedAt、报数单列", async () => {
     const 销建 = await 建人("销建", "sales", "内贸");
-    const 管建 = await 建人("管建", "sales_mgr", "外贸");
+    const 管建 = await 建人("管建", "sales_mgr", "外贸"); // 没承接：待认领
     const 兼建 = await 建人("兼建", "marketing_mgr,sales_mgr", "外贸");
+    await prisma.entLeadAssign.create({ data: { month: "2026-11", projectId: "x", toUserId: 兼建.id, byUserId: 王.id } }); // 被分配过 = 承接
     const 渠建 = await 建人("渠建", "channel_ops", "外贸");
     const a = await 导入线索("甲", { 创建人: 销建.id });
     const b = await 导入线索("乙", { 创建人: 管建.id });
@@ -360,15 +361,14 @@ describe("四.3 原创建人当前是销售 / 销售管理的，导入他建不�
     const d = await 导入线索("丁", { 创建人: 渠建.id });
     const e = await 导入线索("戊", { 创建人: 赵.id });
     const 报 = await 导入标记回填();
-    expect(报).toMatchObject({ 导入的: 5, 待认领: 2, 创建人销售留原样: 3 });
-    for (const x of [a, b, c]) {
+    expect(报).toMatchObject({ 导入的: 5, 待认领: 3, 创建人销售留原样: 2 });
+    for (const x of [a, c]) {
       expect(await 读(x.id)).toMatchObject({ importTodo: null });
       expect((await 读(x.id)).importedAt).not.toBeNull();
     }
-    expect(await 读(d.id)).toMatchObject({ importTodo: "待认领" });
-    expect(await 读(e.id)).toMatchObject({ importTodo: "待认领" });
-    expect((await 各人待认领数([王.id]))[王.id]).toBe(2);
-    expect((await 待认领的ids([await 读(a.id), await 读(b.id)])).size).toBe(0);
+    for (const x of [b, d, e]) expect(await 读(x.id)).toMatchObject({ importTodo: "待认领" });
+    expect((await 各人待认领数([王.id]))[王.id]).toBe(3);
+    expect((await 待认领的ids([await 读(a.id), await 读(c.id)])).size).toBe(0);
   });
   it("回填日志：说明服务方账号没有正式库管理员权限，且写明留原样的依据", async () => {
     重置回填缓存();
@@ -397,7 +397,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     await prisma.projectNodeLog.create({ data: { projectId: 转.id, userId: 赵.id, kind: "transfer", toOwnerId: 管.id, toPhase: "线索", toNode: "潜客培育" } });
     const 市自建 = await 导入线索("市自建", { 负责人: 市.id, 留痕: null }); // 潜客培育自己负责、不是导入的
     const 销导 = await 导入线索("销导");
-    const 商机 = await 导入线索("商机", { 负责人: 管.id });
+    const 商机 = await 导入线索("商机", { 负责人: 张.id }); // 不放在销管名下：名下有项目 + 客户算实际承接（E-604）
     await prisma.project.update({ where: { id: 商机.id }, data: { phase: "商机" } });
     await 导入标记回填();
     // 第一次回填不碰这几条（负责人不是外贸销售）
@@ -410,7 +410,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     expect((await 读(销导.id)).importTodo).toBe("历史待补");
     expect((await 待认领的ids([await 读(管导.id), await 读(渠导.id), await 读(无导.id), await 读(市自建.id)])).size).toBe(2);
     expect((await 各人待认领数([管.id]))[管.id]).toBe(2); // 三条里属于管的：管导 + 11-17 补建那条（补建自己那支）
-    expect(await 持有数(prisma, 管.id)).toBe(2); // 被转来的 + 商机阶段的那条算持有
+    expect(await 持有数(prisma, 管.id)).toBe(1); // 被转来的算持有
     expect(await 导入标记回填二()).toMatchObject({ 导入的: 0 }); // 重跑不动
   });
   it("补一条沟通 / 推进节点就掉出（和 256 同一套动态口径）", async () => {
@@ -602,5 +602,76 @@ describe("启动回填总开关 CRM_IMPORT_BACKFILL（默认关）", () => {
     await 导入线索("甲");
     expect(await 全部历史待补的ids()).toEqual([]);
     expect(await 各人历史待补数()).toEqual({});
+  });
+});
+
+describe("E-604 四：带销售角色 = 销售，或实际承接分发的销管（取代 E-597 五）", () => {
+  const 项目客户 = async (负责人: string) => {
+    const c = await prisma.customer.create({ data: { name: `客${++手机序}`, phone: `137${String(手机序).padStart(8, "0")}`, salesOwnerId: 负责人 } });
+    await prisma.project.create({ data: { customerId: c.id, name: `项${手机序}`, phase: "商机", node: "需求确认", ownerId: 负责人, creatorId: 负责人 } });
+  };
+  it("销售 → 留；销管三判据各中一条 → 留；三条都没中 → 待认领；纯管理员 / 其他角色 → 待认领", async () => {
+    const 销 = await 建人("销", "sales");
+    const 管分 = await 建人("管分", "sales_mgr"); // 被分配过
+    await prisma.entLeadAssign.create({ data: { month: "2026-11", projectId: "p1", toUserId: 管分.id, byUserId: 王.id, way: "自动分配" } });
+    const 管领 = await 建人("管领", "sales_mgr"); // 线索公海领过
+    const 领项 = await 导入线索("领项", { 留痕: null });
+    await prisma.projectNodeLog.create({ data: { projectId: 领项.id, userId: 管领.id, kind: "pool-claim", toOwnerId: 管领.id, toPhase: "线索", toNode: "潜客培育" } });
+    const 管客领 = await 建人("管客领", "sales_mgr"); // 客户公海领过
+    const 客 = await prisma.customer.create({ data: { name: "客领", phone: "13600000001", salesOwnerId: 王.id } });
+    await prisma.customerClaim.create({ data: { customerId: 客.id, userId: 管客领.id } });
+    const 管有 = await 建人("管有", "sales_mgr"); // 名下有客户和项目
+    await 项目客户(管有.id);
+    const 管无 = await 建人("管无", "sales_mgr"); // 三条都没中
+    const 管半 = await 建人("管半", "sales_mgr"); // 只有客户、没有项目：第三条要两样都有，不算
+    await prisma.customer.create({ data: { name: "半", phone: "13600000002", salesOwnerId: 管半.id } });
+    const 渠 = await 建人("渠", "channel_ops");
+    const 管理员 = await prisma.user.create({ data: { email: "adm@t", password: "x", name: "管理员", role: "ADMIN" } });
+    await prisma.entMember.create({ data: { userId: 管理员.id, bizRole: "general_mgr" } });
+    await 项目客户(渠.id); await 项目客户(管理员.id); // 纯管理员 / 渠运名下再多客户项目也不算
+    await prisma.entLeadAssign.create({ data: { month: "2026-11", projectId: "p2", toUserId: 管理员.id, byUserId: 王.id } });
+    const 人们 = { 销, 管分, 管领, 管客领, 管有, 管无, 管半, 渠, 管理员 };
+    const 留 = await 带销售角色们(prisma, Object.values(人们).map((u) => u.id));
+    expect(Object.entries(人们).filter(([, u]) => 留.has(u.id)).map(([k]) => k)).toEqual(["销", "管分", "管领", "管客领", "管有"]);
+    // 回填一：按创建人分流
+    for (const [k, u] of Object.entries(人们)) await 导入线索(`建-${k}`, { 创建人: u.id });
+    const 报 = await 导入标记回填();
+    expect(报).toMatchObject({ 创建人销售留原样: 5, 待认领: 4 });
+    expect(报.取数时刻).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+  it("销管只有「被分配过」但是别人的：不算；删了的客户项目不算第三条", async () => {
+    const 管 = await 建人("管", "sales_mgr");
+    await prisma.entLeadAssign.create({ data: { month: "2026-11", projectId: "p", toUserId: 王.id, fromUserId: 管.id, byUserId: 管.id } }); // 他把别人分出去，不是接手人
+    await 项目客户(管.id);
+    await prisma.customer.updateMany({ where: { salesOwnerId: 管.id }, data: { deletedAt: new Date() } });
+    expect((await 带销售角色们(prisma, [管.id])).has(管.id)).toBe(false);
+  });
+  it("回填二：负责人是实际承接的销管 → 不归待认领；没承接的销管照旧归", async () => {
+    const 承 = await 建人("承", "sales_mgr");
+    await prisma.entLeadAssign.create({ data: { month: "2026-11", projectId: "p", toUserId: 承.id, byUserId: 王.id } });
+    const 没 = await 建人("没", "sales_mgr");
+    const 承项 = await 导入线索("承项", { 负责人: 承.id, 创建人: 赵.id });
+    const 没项 = await 导入线索("没项", { 负责人: 没.id, 创建人: 赵.id });
+    await 导入标记回填();
+    expect(await 导入标记回填二()).toMatchObject({ 导入的: 1 });
+    expect((await 读(承项.id)).importTodo).toBeNull();
+    expect((await 读(没项.id)).importTodo).toBe("待认领");
+  });
+  it("dryRun：只出名单数 + 取数时刻，不写库（两步都是）", async () => {
+    const 管 = await 建人("管", "sales_mgr");
+    const 渠 = await 建人("渠", "channel_ops");
+    const a = await 导入线索("甲", { 创建人: 管.id });
+    const b = await 导入线索("乙", { 负责人: 渠.id, 创建人: 赵.id });
+    const 前 = Date.now();
+    const 空 = await 导入标记回填({ dryRun: true });
+    expect(空).toMatchObject({ 待认领: 1, 创建人销售留原样: 0 });
+    expect(new Date(空.取数时刻).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect((await 读(a.id)).importedAt).toBeNull();
+    expect((await 读(a.id)).importTodo).toBeNull();
+    await 导入标记回填();
+    const 空二 = await 导入标记回填二({ dryRun: true });
+    expect(空二).toMatchObject({ 导入的: 1 });
+    expect(空二.取数时刻).toMatch(/^\d{4}-/);
+    expect((await 读(b.id)).importTodo).toBeNull();
   });
 });
