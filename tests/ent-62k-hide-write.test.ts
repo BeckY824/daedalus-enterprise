@@ -1,0 +1,208 @@
+/**
+ * 六万历史导入项目写入脚本（scripts/ent-62k-hide-write.ts）：临时 SQLite 里只建脚本用到的表，造小数据，esbuild 打成 cjs 用 node 跑。
+ * 覆盖：dry 行数、expect 不符整批不写、分段 = 一次、撤回只动未改的行、重复撤回被拒、historyHideAt 是整数、不动的那类不进名单。客户名全是编造的。
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { build } from "esbuild";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+const ROOT = path.resolve(__dirname, "..");
+const 批 = "20261118T181620-b9a6f4";
+const 点 = "历史导入・非在跟";
+let 目录 = "", cjs = "", 基库 = "", 名单 = "", 序 = 0;
+
+beforeAll(async () => {
+  目录 = mkdtempSync(path.join(tmpdir(), "ent-62k-"));
+  cjs = path.join(目录, "w.cjs");
+  await build({ entryPoints: [path.join(ROOT, "scripts/ent-62k-hide-write.ts")], bundle: true, platform: "node", format: "cjs", target: "node22", outfile: cjs, logLevel: "silent" });
+  基库 = path.join(目录, "base.db");
+  const db = new DatabaseSync(基库);
+  db.exec(`
+    CREATE TABLE Customer (id TEXT PRIMARY KEY, customerNo INTEGER, name TEXT, phone TEXT, lastFollowAt INTEGER, deletedAt INTEGER);
+    CREATE TABLE CustomerPool (customerId TEXT PRIMARY KEY);
+    CREATE TABLE ContactMethod (id TEXT, customerId TEXT, value TEXT);
+    CREATE TABLE Contact (id TEXT, customerId TEXT, phone TEXT, wechat TEXT, deletedAt INTEGER);
+    CREATE TABLE CustomerExtra (customerId TEXT PRIMARY KEY, wechat TEXT, whatsapp TEXT, email TEXT);
+    CREATE TABLE Project (id TEXT PRIMARY KEY, customerId TEXT, ownerId TEXT, phase TEXT, node TEXT, result TEXT, closedAt INTEGER, pooledAt INTEGER, historyHideAt INTEGER,
+      source TEXT, importBatch TEXT, deletedAt INTEGER, exceptionCategoryId TEXT, exceptionReason TEXT, nextStepAt INTEGER, nextStepText TEXT);
+    CREATE TABLE ProjectNodeLog (id TEXT PRIMARY KEY, projectId TEXT, userId TEXT, at INTEGER, fromPhase TEXT, fromNode TEXT, fromResult TEXT, toPhase TEXT, toNode TEXT, toResult TEXT,
+      reason TEXT, categoryId TEXT, kind TEXT DEFAULT 'node', fromOwnerId TEXT, toOwnerId TEXT, prevCustStatus TEXT);
+    CREATE TABLE AuditLog (id TEXT PRIMARY KEY, at INTEGER, userId TEXT, userName TEXT, action TEXT, entity TEXT, entityId TEXT, summary TEXT, detail TEXT);
+    CREATE TABLE EntDictItem (id TEXT PRIMARY KEY, kind TEXT, name TEXT, sort INTEGER, active INTEGER, createdAt INTEGER, UNIQUE(kind, name));
+  `);
+  const 旧 = Date.UTC(2026, 10, 14, 14, 0, 0);
+  // [编号, 名字, 手机, 阶段, 结局, closedAt, 其它]
+  type 造 = { no: number; name: string; phone: string | null; phase?: string; result?: string | null; closed?: number | null; 批?: string; 池?: boolean; 删?: boolean; owner?: string };
+  const 们: 造[] = [
+    { no: 1, name: "甲公司", phone: "13800000001" },
+    { no: 2, name: "乙公司", phone: "13800000002", phase: "商机", result: null },
+    { no: 3, name: "丙公司", phone: "13800000003", result: "线索流失", closed: 旧 - 1e6 },
+    { no: 4, name: "丁公司", phone: "13800000004", phase: "商机", result: "丢单", closed: 旧 - 2e6 },
+    { no: 5, name: "李", phone: "13800000005" }, // 单字名，进本批
+    { no: 6, name: "戊公司", phone: "13800000006" },
+    { no: 7, name: "己公司", phone: null }, // 无联系方式：不动
+    { no: 8, name: "test", phone: "13800000008" }, // 占位名：不动
+    { no: 9, name: "12345678", phone: "13800000009" }, // 数字名：不动
+    { no: 10, name: "庚公司", phone: "13800000010" }, // 名单文件里：不动
+    { no: 11, name: "辛公司", phone: "13800000011", owner: "u-1" }, // 已领走
+    { no: 12, name: "壬公司", phone: "13800000012", 池: false }, // 客户不在公海
+    { no: 13, name: "癸公司", phone: "13800000013", 删: true },
+    { no: 14, name: "子公司", phone: "13800000014", 批: "other" },
+  ];
+  for (const c of 们) {
+    db.prepare("INSERT INTO Customer VALUES (?, ?, ?, ?, ?, ?)").run(`c${c.no}`, c.no, c.name, c.phone, 旧 - 5e6, c.删 ? 1 : null);
+    if (c.池 !== false) db.prepare("INSERT INTO CustomerPool VALUES (?)").run(`c${c.no}`);
+    db.prepare("INSERT INTO Project (id, customerId, ownerId, phase, node, result, closedAt, pooledAt, source, importBatch) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'history-analysis', ?)")
+      .run(`p${c.no}`, `c${c.no}`, c.owner ?? "", c.phase ?? "线索", c.phase === "商机" ? "方案敲定" : "潜客培育", c.result ?? null, c.closed ?? null, 旧, c.批 ?? 批);
+  }
+  db.prepare("INSERT INTO ContactMethod VALUES ('m1', 'c7', '  ')").run(); // 空白号码不算联系方式
+  db.prepare("INSERT INTO ProjectNodeLog (id, projectId, userId, at, toPhase, toNode, kind) VALUES ('old1', 'p1', 'history-analysis', ?, '线索', '潜客培育', 'pool-release')").run(旧);
+  db.close();
+  名单 = path.join(目录, "不动.csv");
+  writeFileSync(名单, "﻿# 取数时刻：测试\n客户编号,客户名,类别\n10,x,y\n");
+});
+afterAll(() => { if (目录) rmSync(目录, { recursive: true, force: true }); });
+
+let 库 = "", 备份 = "", 日志 = "";
+beforeEach(() => {
+  序 += 1;
+  库 = path.join(目录, `t${序}.db`);
+  copyFileSync(基库, 库);
+  备份 = path.join(目录, `bak${序}.db`);
+  日志 = path.join(目录, `log${序}.jsonl`);
+});
+
+const 跑 = (...args: string[]) => spawnSync(process.execPath, ["--no-warnings", cjs, ...args], { encoding: "utf8", env: { ...process.env, CONFIRM: "yes" } });
+const 写 = (...extra: string[]) => 跑(库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志, ...extra);
+const 查 = <T = Record<string, unknown>>(sql: string, db路径 = 库) => { const d = new (DatabaseSync as unknown as new (p: string, o: { readOnly: boolean }) => DatabaseSync)(db路径, { readOnly: true }); try { return d.prepare(sql).all() as T[]; } finally { d.close(); } };
+// 进本批：1 线索进行中、2 商机进行中、3 线索已结、4 商机已结、5 单字名、6 线索进行中 = 6 个
+const 状态 = (db路径 = 库) => {
+  const H = Number(查<{ h: number }>("SELECT max(historyHideAt) h FROM Project", db路径)[0].h);
+  return 查<{ id: string; result: string | null; closedAt: number | null; historyHideAt: number | null }>("SELECT id, result, closedAt, historyHideAt FROM Project ORDER BY id", db路径)
+    .map((r) => ({ ...r, closedAt: r.closedAt === H ? "H" : r.closedAt, historyHideAt: r.historyHideAt === H ? "H" : r.historyHideAt }));
+};
+
+describe("ent-62k-hide-write", () => {
+  it("--dry：只算行数和编号，不写", () => {
+    const 表 = path.join(目录, `list${序}.csv`);
+    const r = 跑(库, "--dry", "--不动名单", 名单, "--expect", "6", "--列表", 表);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("待写 6 个");
+    expect(r.stdout).toContain("线索进行中→线索流失 3、商机进行中→丢单 1、线索已结只加隐藏 1、商机已结只加隐藏 1");
+    expect(readFileSync(表, "utf8").trim().split("\n").length).toBe(7);
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+    expect(查("SELECT 1 FROM AuditLog").length).toBe(0);
+  });
+
+  it("不动的那类（无联系方式、占位名、名单里的、已领走、不在公海、已删、别的批次）不进名单", () => {
+    const 表 = path.join(目录, `list${序}.csv`);
+    expect(跑(库, "--dry", "--不动名单", 名单, "--列表", 表).status).toBe(0);
+    const 编号 = readFileSync(表, "utf8").trim().split("\n").slice(1).map((l) => Number(l.split(",")[0]));
+    expect(编号).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("--expect 不符：整批不写，连备份都不做", () => {
+    const r = 跑(库, "--expect", "7", "--不动名单", 名单, "--备份", 备份, "--log", 日志);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("--expect 7，不等，整批不写");
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+    expect(查("SELECT 1 FROM Project WHERE result IS NOT NULL AND id IN ('p1','p2')").length).toBe(0);
+    expect(existsSync(备份)).toBe(false);
+  });
+
+  it("写入内容：结束 + 节点记录 + 字典（停用）+ 汇总；整数毫秒；逐行日志", () => {
+    const r = 写();
+    expect(r.status).toBe(0);
+    const 行 = 查<{ id: string; result: string | null; closedAt: number | null; historyHideAt: number | null; t: string }>("SELECT id, result, closedAt, historyHideAt, typeof(historyHideAt) t FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id");
+    expect(行.map((x) => x.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    expect(行.every((x) => x.t === "integer" && Number.isInteger(x.historyHideAt))).toBe(true);
+    const H = Number(行[0].historyHideAt);
+    expect(new Set(行.map((x) => x.historyHideAt)).size).toBe(1);
+    const 按 = Object.fromEntries(行.map((x) => [x.id, x]));
+    expect([按.p1.result, 按.p2.result, 按.p5.result, 按.p6.result]).toEqual(["线索流失", "丢单", "线索流失", "线索流失"]);
+    expect([按.p1.closedAt, 按.p2.closedAt, 按.p5.closedAt, 按.p6.closedAt]).toEqual([H, H, H, H]);
+    expect(按.p3.closedAt).not.toBe(H); // 早已结束的不改
+    expect(按.p3.result).toBe("线索流失");
+    expect(查("SELECT 1 FROM Project WHERE result IS NOT NULL AND closedAt IS NULL").length).toBe(0);
+    expect(查("SELECT 1 FROM Project WHERE id IN ('p7','p8','p10','p11','p14') AND (historyHideAt IS NOT NULL OR result IS NOT NULL)").length).toBe(0);
+    const 节点 = 查<{ projectId: string; toResult: string; reason: string; userId: string; at: number; kind: string }>("SELECT * FROM ProjectNodeLog WHERE userId = 'system' ORDER BY projectId");
+    expect(节点.map((n) => n.projectId)).toEqual(["p1", "p2", "p5", "p6"]);
+    expect(节点.every((n) => n.kind === "node" && n.at === H && n.reason === `无效原因：${点}`)).toBe(true);
+    expect(查("SELECT 1 FROM ProjectNodeLog WHERE id = 'old1'").length).toBe(1);
+    expect(查<{ active: number }>(`SELECT active FROM EntDictItem WHERE kind = 'invalid' AND name = '${点}'`)[0].active).toBe(0);
+    const 汇总 = 查<{ userId: string; userName: string; summary: string }>("SELECT userId, userName, summary FROM AuditLog");
+    expect(汇总.length).toBe(1);
+    expect(汇总[0].userId).toBe("system");
+    expect(汇总[0].userName).toBe("Becky（服务方）");
+    expect(汇总[0].summary).toContain("服务方账号本身没有正式库管理员权限");
+    const 行们 = readFileSync(日志, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(行们.filter((o) => o.类 === "行").length).toBe(6);
+    expect(行们.find((o) => o.类 === "行" && o.项目id === "p1")).toMatchObject({ 改前: { result: null, closedAt: null, historyHideAt: null }, 改后: { result: "线索流失", closedAt: H, historyHideAt: H } });
+    expect(existsSync(备份)).toBe(true);
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL", 备份).length).toBe(0);
+    // 再空跑应为 0
+    const 再 = 跑(库, "--dry", "--不动名单", 名单);
+    expect(再.stdout).toContain("待写 0 个");
+  });
+
+  it("--分段 2 的结果和一次写一致", () => {
+    expect(写().status).toBe(0);
+    const 一次 = 状态();
+    const 库2 = path.join(目录, `seg${序}.db`);
+    copyFileSync(基库, 库2);
+    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--备份", path.join(目录, `bs${序}.db`), "--log", path.join(目录, `ls${序}.jsonl`), "--分段", "2");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("第 3/3 段已提交");
+    expect(状态(库2)).toEqual(一次);
+    const 节点 = (p: string) => 查<{ projectId: string; toResult: string }>("SELECT projectId, toResult FROM ProjectNodeLog WHERE userId = 'system' ORDER BY projectId", p);
+    expect(节点(库2)).toEqual(节点(库));
+    const H = new Set(查<{ h: number }>("SELECT historyHideAt h FROM Project WHERE historyHideAt IS NOT NULL", 库2).map((x) => x.h));
+    expect(H.size).toBe(1);
+  });
+
+  it("--撤回：只动未改的行，被领走 / 补跟进的跳过并列清单；重复撤回被拒", () => {
+    expect(写().status).toBe(0);
+    const 批次 = /"批次":"(e62k-\d{14}-[0-9a-f]{6})"/.exec(readFileSync(日志, "utf8"))![1];
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET ownerId = 'u-9', pooledAt = NULL WHERE id = 'p2'"); // 写后被领走
+    d.exec("UPDATE Customer SET lastFollowAt = lastFollowAt + 9999999999999 WHERE id = 'c6'"); // 写后补了跟进
+    d.close();
+    const 撤日志 = path.join(目录, `undo${序}.jsonl`);
+    const 撤 = (...x: string[]) => 跑(库, "--撤回", 批次, "--读日志", 日志, "--备份", path.join(目录, `bu${序}-${x.length}.db`), "--log", 撤日志, ...x);
+    const dry = 跑(库, "--撤回", 批次, "--读日志", 日志, "--dry");
+    expect(dry.status).toBe(0);
+    expect(dry.stdout).toContain("可撤 4、跳过 2");
+    const r = 撤();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("已撤 4 个，跳过 2 个");
+    expect(r.stdout).toContain("写后已被领走");
+    expect(r.stdout).toContain("写后客户补过跟进");
+    const 按 = Object.fromEntries(查<{ id: string; result: string | null; closedAt: number | null; historyHideAt: number | null }>("SELECT id, result, closedAt, historyHideAt FROM Project").map((x) => [x.id, x]));
+    for (const id of ["p1", "p3", "p4", "p5"]) expect(按[id].historyHideAt).toBeNull();
+    expect([按.p1.result, 按.p1.closedAt, 按.p5.result, 按.p5.closedAt]).toEqual([null, null, null, null]);
+    expect(按.p3.result).toBe("线索流失"); // 早已结束的结局不动
+    expect(按.p3.closedAt).not.toBeNull();
+    expect(按.p2.result).toBe("丢单"); // 被领走的不动
+    expect(按.p2.historyHideAt).not.toBeNull();
+    expect(按.p6.result).toBe("线索流失");
+    expect(查("SELECT projectId FROM ProjectNodeLog WHERE userId = 'system' ORDER BY projectId").map((x) => x.projectId)).toEqual(["p2", "p6"]);
+    expect(查("SELECT 1 FROM ProjectNodeLog WHERE id = 'old1'").length).toBe(1);
+    expect(查<{ active: number }>(`SELECT active FROM EntDictItem WHERE name = '${点}'`)[0].active).toBe(0);
+    // 重复撤回被拒
+    const 再 = 撤("--分段", "1");
+    expect(再.status).toBe(1);
+    expect(再.stdout).toContain("已经撤回过");
+    expect(查("SELECT 1 FROM AuditLog").length).toBe(2);
+  });
+
+  it("参数不认识 / 写库缺必填：退出码 2，不打开库", () => {
+    expect(跑(库, "--wat").status).toBe(2);
+    expect(跑(库, "--expect", "6").status).toBe(2);
+    expect(跑(库, "--撤回", "bad", "--读日志", "x").status).toBe(2);
+    expect(spawnSync(process.execPath, ["--no-warnings", cjs, 库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志], { encoding: "utf8", env: { ...process.env, CONFIRM: "" } }).status).toBe(2);
+  });
+});
