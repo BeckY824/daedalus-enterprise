@@ -101,6 +101,7 @@ describe("金额待核", () => {
     const 建 = (名: string, o: Record<string, unknown>) => prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: 管.id, creatorId: 管.id, channelId: 渠道id, currency: "CNY", ...o } as never });
     const 前 = await 以(管, () => 项目现在("CNY"));
     const 前段 = await 以(管, () => 项目一段(new Date(Date.now() - 86400000), new Date(Date.now() + 86400000), "day", "CNY"));
+    expect(前段.合计.交付金额待核).toBe(1); // 正向：人民币「待核成交」要数进一段待核，防止被改成恒 0
     const 新建 = [
       await 建("外币待核商机", { phase: "商机", node: "共识方案", amount: 300, currency: "USD", amountPending: true }),
       await 建("外币待核订单", { phase: "订单", node: "生产备货", amount: 1, currency: "CNY", contractAmount: 900, contractCurrency: "USD", amountPending: true }),
