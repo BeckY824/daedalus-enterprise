@@ -182,6 +182,12 @@ export async function 待审批的项目ids(db: Pick<Prisma.TransactionClient, "
   return [...项目];
 }
 
+/** 挂着待审批放回的客户 id（客户级三态「待回收」钟排除：待审批期间不提醒、不被系统收回） */
+export async function 待审批的客户ids(db: Pick<Prisma.TransactionClient, "entReleaseCap">): Promise<Set<string>> {
+  const 行 = await db.entReleaseCap.findMany({ where: { status: "待审批", kind: "customer" }, select: { targetId: true } });
+  return new Set(行.map((r) => r.targetId));
+}
+
 /** 驳回（或作废）后从这一刻起重新正常计时：这些项目的超时链从现在起算，不补算待审批期间的时间 */
 export async function 驳回后重新计时(行们: { kind: string; targetId: string }[], 现在: Date = new Date()): Promise<void> {
   const 客户 = 行们.filter((r) => r.kind === "customer").map((r) => r.targetId);

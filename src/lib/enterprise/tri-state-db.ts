@@ -58,6 +58,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project/system-created";
+import { 待审批的客户ids } from "./release-cap";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 号码种类表 = Awaited<ReturnType<typeof 退回号码种类表>>;
@@ -494,7 +495,9 @@ export async function 三态开着(规则?: 组织规则): Promise<boolean> {
 /** 计时范围里可能有的客户：有负责人、不在公海、没标无效（市场成员名下的算的时候再排）；已删的软删统一滤掉 */
 export async function 候选客户(db: 库): Promise<string[]> {
   const 占位 = await 无负责人占位Id(db);
-  return (await db.customer.findMany({ where: { pool: { is: null }, poolInvalidAt: null, salesOwnerId: { not: 占位 } }, select: { id: true }, orderBy: { id: "asc" } })).map((c) => c.id);
+  // E-612/615：挂着「待审批放回」的客户不进候选（不提醒、不被三态收回；批了进公海、驳回后下一遍照常算）
+  const 待审批 = await 待审批的客户ids(db);
+  return (await db.customer.findMany({ where: { pool: { is: null }, poolInvalidAt: null, salesOwnerId: { not: 占位 } }, select: { id: true }, orderBy: { id: "asc" } })).map((c) => c.id).filter((id) => !待审批.has(id));
 }
 
 /**
@@ -708,6 +711,7 @@ export async function 自动进公海一位(id: string, 规则: 组织规则, or
   return 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [id], 规则, org, 现在)).get(id);
     if (!c) return null;
+    if ((await 待审批的客户ids(tx)).has(id)) return null; // 待审批放回期间不被系统收走
     const r = 算三态(c.事实, 规则.三态, 今天);
     if (!r.计时 || r.状态 !== "该进公海" || r.被挡) return null;
     if ((await 交接挡住的(tx, [id])).size) return null;
