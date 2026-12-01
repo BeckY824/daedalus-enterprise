@@ -10,6 +10,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { 跑背调, 认来源, 账目网址, 账目摘要, type 模型调用 } from "@/lib/research/run";
 import { 模拟通道 } from "@/lib/research/mock";
+import { 企业通道 } from "@/lib/research/ent-channel";
+import { 搜索出错 } from "@/lib/research/providers";
 import { 背调上限, 社媒搜索次数, 阶段表, type 研究事件 } from "@/lib/research/types";
 import type { 背调通道 } from "@/lib/research/channel";
 import type { 老客户 } from "@/lib/research/similar";
@@ -805,5 +807,25 @@ describe("认来源（10-17 AC 回放：mini 带来源少 16 点，原来要一�
   });
   it("编的网址、空的、不是网址的：认不出", () => {
     for (const u of ["https://made-up.example/x", "", "官网", null, undefined, "https://lumora…"]) expect(认来源(材料, u)).toBeUndefined();
+  });
+});
+
+describe("企业通道 + 跟随设置里的模型而它不支持联网搜索（编排层，12-03）", () => {
+  it("搜索一律回空、读页返回官网文本：整次背调照常出报告，次数扣 1，不报错", async () => {
+    const 搜 = vi.fn(async () => Promise.reject(new 搜索出错("no model", 404)));
+    const 读 = vi.fn(async (url: string) => ({ url, title: "Lumora 官网", text: `Lumora Trading GmbH, Hamburg. Founded 2009, about 40 staff. High-bay and street lights distributor. Contact sales@lumora-trading.example`, 截断了: false }));
+    const 通道 = 企业通道({ baseUrl: "https://relay.example/v1", apiKey: "test-key", model: "deepseek-v4-flash" }, {}, {
+      搜索服务: { 名: "gpt", search: 搜 },
+      读页: 读,
+      核验: async () => { throw new TypeError("fetch failed"); },
+    });
+    const { r, 事件 } = await 跑({ 通道 });
+    expect(搜).toHaveBeenCalled();
+    expect(读).toHaveBeenCalled();
+    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error(r.error);
+    expect(报告文本(r.状态).trim().length).toBeGreaterThan(0);
+    expect(事件.at(-1)).toMatchObject({ type: "done", charge: 1 });
+    expect(事件.some((e) => e.type === "error")).toBe(false);
   });
 });
