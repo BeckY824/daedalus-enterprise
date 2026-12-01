@@ -55,7 +55,7 @@ const 占位 = async () => (await prisma.user.findUniqueOrThrow({ where: { email
 async function 小王领一位() {
   const c = await 客户(小李.id);
   当(小李);
-  expect(await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1 });
+  expect(await 放进公海([c.id], "线索质量不达标")).toMatchObject({ ok: true, updated: 1 });
   当(小王);
   const r = await 领取([c.id]);
   if (!r.ok) throw new Error(r.error);
@@ -111,7 +111,7 @@ describe("撤销领取 / 分配不盖别人刚改的负责人（C1）", () => {
   it("撤销分配同理：老板二次点撤销前客户被转给丙，撤销被拒、不盖", async () => {
     const c = await 客户(小李.id);
     当(小李);
-    await 放进公海([c.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    await 放进公海([c.id], "线索质量不达标");
     当(老板);
     const r = await 分配公海([c.id], 小王.id);
     if (!r.ok) throw new Error(r.error);
@@ -126,7 +126,7 @@ describe("撤销领取 / 分配不盖别人刚改的负责人（C1）", () => {
     const 甲 = await 客户(小李.id);
     const 乙 = await 客户(小李.id);
     当(小李);
-    await 放进公海([甲.id, 乙.id], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    await 放进公海([甲.id, 乙.id], "线索质量不达标");
     当(小王);
     const r = await 领取([甲.id, 乙.id]);
     if (!r.ok) throw new Error(r.error);

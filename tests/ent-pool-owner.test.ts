@@ -186,7 +186,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
       { projectId: p, userId: 丁.id, inviteStatus: "JOINED" },
     ] });
     当(乙);
-    const r = await 以谁的身份(乙.id, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以谁的身份(乙.id, () => 放进公海([c], "线索质量不达标"));
     if (!r.ok) throw new Error(r.error);
     expect(r.公海项目).toEqual([p]);
     expect(await prisma.projectMember.count({ where: { projectId: p } })).toBe(0);

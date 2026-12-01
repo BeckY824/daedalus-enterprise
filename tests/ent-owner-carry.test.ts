@@ -530,7 +530,7 @@ describe("客户公海里的项目不能单独分配（M-公海-06、X-13）", (
   const 放进去 = async () => {
     const c = await 客户(甲.id);
     const 们 = [await 项目(c, 甲.id), await 项目(c, 甲.id), await 项目(c, 甲.id)];
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     return { c, 们, 占位: await 客户负责人(c) };
   };
   /** 被拦 = 项目还在公海、没负责人，客户也没人接，没写分配记录 */
@@ -628,7 +628,7 @@ describe("客户公海里的项目不能经转让单独动（M-公海-06、X-13�
   const 放进去 = async () => {
     const c = await 客户(甲.id);
     const 们 = [await 项目(c, 甲.id), await 项目(c, 甲.id)];
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     return { c, 们 };
   };
   const 转 = (me: 人, p: string, 给: 人) => 以(me, () => 改项目({ id: me.id, role: me.role }, p, { ownerId: 给.id }));
@@ -1277,7 +1277,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
         [await 待办(c, 甲.id, "跟进「结束的」"), "跟进「结束的」"],
         [await 待办(c, 甲.id, "别的事"), "别的事"],
       ] as const;
-      const 放 = await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+      const 放 = await 以(甲, () => 放进公海([c], "线索质量不达标"));
       expect(放).toMatchObject({ ok: true, updated: 1 });
       for (const [id, title] of 们) await 关着的(id, 甲.id, title);
       return { c, 们, 放 };
@@ -1297,7 +1297,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
       await 项目(c, 甲.id, { name: "二号" });
       const 两个都点 = "一起跟进「一号」「二号」";
       const 点两个 = await 待办(c, 甲.id, 两个都点);
-      expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+      expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
       await 关着的(点两个, 甲.id, 两个都点);
       expect(await 以(丙, () => 领取([c], true))).toMatchObject({ ok: true, updated: 1 });
       await 开着的(点两个, 丙.id, 两个都点);
@@ -2709,7 +2709,7 @@ describe("待分配：暂不分配不标（P-转-03、X-90）；凡换负责人�
   it("客户进客户公海、在推项目跟进线索公海：清", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id, { awaitAssignAt: 时刻, phase: "线索" });
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     expect((await 项目of(p)).awaitAssignAt).toBeNull();
   });
 

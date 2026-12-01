@@ -716,7 +716,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
     poolTagAt: {
       写入方: ["src/lib/project/import-history-db.ts"],
-      说明: "导入后未沟通即放回公海小标（迁移 195，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
+      说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
       仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
     },
     sourceLeadId: {

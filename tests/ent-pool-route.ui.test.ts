@@ -52,11 +52,17 @@ beforeAll(async () => {
     const 行=[{id:'c1',种:'客户',customerId:'c1',projectId:null,客户名:'某某超长名字的智能制造装备与工业自动化系统集成有限公司',项目名:null,进程:null,属性:'订单池',最后跟进:null,入池时间:new Date().toISOString(),创建时间:new Date().toISOString(),类:'主动退回',累计:1,进程明细:null,入池原因:'—',快捷:'首次退回',原负责人是我:false}];
     // 客户池并成一行（11-11）：一位客户三个项目，名字都超长
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司二期扩建项目';
-    const 子=[3,2,1].map(i=>({id:'p:'+i,种:'项目',customerId:'k1',projectId:''+i,客户名:'客户池里的一位超长名字的客户有限责任公司',项目名:长+i,进程:'商机-方案敲定',属性:'客户池',最后跟进:null,入池时间:new Date(Date.UTC(2026,9,i)).toISOString(),创建时间:new Date().toISOString(),类:'主动退回',累计:1,进程明细:null,入池原因:'客户主动终止合作并要求暂停所有沟通',快捷:'首次退回',原负责人是我:i===1}));
+    const 子=[3,2,1].map(i=>({id:'p:'+i,种:'项目',customerId:'k1',projectId:''+i,客户名:'客户池里的一位超长名字的客户有限责任公司',项目名:长+i,进程:'商机-方案敲定',属性:'客户池',最后跟进:null,入池时间:new Date(Date.UTC(2026,9,i)).toISOString(),创建时间:new Date().toISOString(),类:'主动退回',累计:1,进程明细:null,入池原因:'线索质量不达标合作并要求暂停所有沟通',快捷:'首次退回',原负责人是我:i===1}));
     const 并行={...子[0],id:'k:k1',projectId:null,进程明细:'x',子};
     window.__render2=()=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
         <Pool 行={[...行,并行]} 总数={2} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:2,线索池:0,商机池:0,订单池:1,客户池:1}} 截断={false} 库里有 filters={{keyword:'',attr:'',quick:'',sort:''}} 能标无效 能恢复 能分配 users={[{id:'u1',name:'同事甲',email:'a'}]} 持有={null}/>
+      </main></div></BusinessProvider></App>);
+    // E-604 三：导入后未沟通即放回小标 + 筛选（只有能看小标的才摆）
+    const 标行=[{...行[0],导入未沟通:true},{...行[0],id:'c2',customerId:'c2',客户名:'没标的客户'}];
+    window.__render3=(能看小标,筛)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+      <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
+        <Pool 行={标行} 总数={2} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:2,线索池:0,商机池:0,订单池:2,客户池:0}} 截断={false} 库里有 filters={{keyword:'',attr:'订单池',quick:'',sort:'',poolTag:筛}} 能标无效 能恢复 能分配 users={[]} 持有={null} 能看小标={能看小标}/>
       </main></div></BusinessProvider></App>);
     // 1024 宽：左边 220 的导航 + 内容区 24 内边距，同 app 外框
     window.__render=(quick='',三态)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
@@ -268,4 +274,34 @@ it.each([1024, 1280, 1366])("公海页 %ipx：三态开着「号码不全 N」�
       expect(开.errors).toEqual([]);
     } finally { await 开.page.close(); }
   }
+});
+
+// E-604 三：公海列表小标「导入后未沟通即放回」+ 筛选，只给销售管理、总管理、系统管理员；销售看不到
+it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公海页 %ipx 能看小标=%s：小标和筛选按权限出现，一行省略 + 悬停，不横向撑出", async (w, 能) => {
+  const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  try {
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.evaluate(([c, f]) => (window as unknown as { __render3: (a: boolean, b: string) => void }).__render3(c as boolean, f as string), [能, ""]);
+    await page.locator(".pool-fl").waitFor();
+    const 标 = page.locator(".pool-imp-tag");
+    expect(await 标.count()).toBe(能 ? 1 : 0);
+    if (能) {
+      expect(await 标.first().innerText()).toBe("导入后未沟通即放回");
+      expect(await page.locator(".clamp[title*='导入后未沟通即放回']").count()).toBe(1);
+      // 一行：标签和同格的文字不折行（clamp 一行省略）
+      expect(await page.locator(".clamp").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+    }
+    expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即放回" }).count() > 0).toBe(能);
+    await page.getByRole("button", { name: /更多筛选/ }).click();
+    const 钮 = page.getByRole("button", { name: "导入后未沟通即放回" });
+    expect(await 钮.count()).toBe(能 ? 1 : 0);
+    if (能) {
+      await 钮.click();
+      expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map(u => new URL(u, location.href).searchParams.get("poolTag")))).toEqual(["1"]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

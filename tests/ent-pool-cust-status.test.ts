@@ -305,7 +305,7 @@ describe("撤销还回原值（服务端留痕，复审 11-25）", () => {
       return { c, 推: await 项目(c, 甲.id) };
     };
     const a = await 造();
-    const r = await 以(甲, () => 放进公海([a.c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以(甲, () => 放进公海([a.c], "线索质量不达标"));
     if (!r.ok) throw new Error(r.error);
     expect(r.公海项目).toEqual([a.推]);
     expect(r).not.toHaveProperty("原负责人");
@@ -317,7 +317,7 @@ describe("撤销还回原值（服务端留痕，复审 11-25）", () => {
     expect(await 状态(a.c)).toBe("意向");
     // 少带：项目留在线索公海，客户按重算（流失）
     const b = await 造();
-    const r2 = await 以(甲, () => 放进公海([b.c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r2 = await 以(甲, () => 放进公海([b.c], "线索质量不达标"));
     if (!r2.ok) throw new Error(r2.error);
     expect(await 以(甲, () => 撤销公海("放进", [{ id: b.c, 值: "" }], r2.带过来, undefined, []))).toMatchObject({ ok: true, updated: 1 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: b.推 } })).pooledAt).not.toBeNull();
@@ -330,7 +330,7 @@ describe("撤销还回原值（服务端留痕，复审 11-25）", () => {
     const b = await 客户(甲.id, "意向");
     await 项目(b, 甲.id, { result: "线索流失" });
     const 推b = await 项目(b, 甲.id);
-    const r = await 以(甲, () => 放进公海([a, b], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以(甲, () => 放进公海([a, b], "线索质量不达标"));
     if (!r.ok) throw new Error(r.error);
     // 撤销走到事务外那一步（认过 a、b 都还在公海）时，b 被丙领走（客户公海那一行没了，带出来的项目归丙）：重算成潜在
     mocks.钉住时 = async () => {
@@ -484,11 +484,11 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
     // 丙自己放过一位客户进公海：他身上有原负责人回避（回避客户条件 NOT「负责人是他 ∧ 在公海」）
     const 他放的 = await 客户(丙.id, "潜在");
     await 项目(他放的, 丙.id);
-    expect(await 以(丙, () => 放进公海([他放的], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(丙, () => 放进公海([他放的], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     // 甲放进公海的客户：负责人挂占位账号（M-公海-03），名下在推项目一起进线索公海
     const c = await 客户(甲.id, "意向");
     const p = await 项目(c, 甲.id);
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     const 进公海后 = await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { salesOwnerId: true, custStatus: true } });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取([c]));
@@ -510,7 +510,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
   it("同一位并发撤两次（双击 / 两个请求同时到）：先到的撤成，后到的撞公海主键（P2002）不抛、不算失败，只回一句「这位刚才已经撤回公海了」", async () => {
     const c = await 客户(甲.id, "意向");
     const p = await 项目(c, 甲.id);
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取([c]));
     if (!r.ok) throw new Error(r.error);
@@ -542,7 +542,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
       们.push(c);
     }
     const [撤, 已, 改] = 们;
-    expect(await 以(甲, () => 放进公海(们, "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 3 });
+    expect(await 以(甲, () => 放进公海(们, "线索质量不达标"))).toMatchObject({ ok: true, updated: 3 });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取(们));
     if (!r.ok) throw new Error(r.error);
@@ -570,7 +570,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
       await 项目(c, 甲.id);
       们.push(c);
     }
-    expect(await 以(甲, () => 放进公海(们, "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 2 });
+    expect(await 以(甲, () => 放进公海(们, "线索质量不达标"))).toMatchObject({ ok: true, updated: 2 });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取(们));
     if (!r.ok) throw new Error(r.error);
@@ -579,7 +579,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
     expect((全 as { 提示?: string }).提示).toBeUndefined();
     const c = await 客户(甲.id, "意向");
     await 项目(c, 甲.id);
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     忘掉企业版范围();
     const r2 = await 以(丙, () => 领取([c]));
     if (!r2.ok) throw new Error(r2.error);
@@ -594,7 +594,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
       await 项目(c, owner.id);
       们.push(c);
     }
-    expect(await 以(owner, () => 放进公海(们, "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: n });
+    expect(await 以(owner, () => 放进公海(们, "线索质量不达标"))).toMatchObject({ ok: true, updated: n });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取(们));
     if (!r.ok) throw new Error(r.error);
@@ -630,7 +630,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
     const 丁 = await 造人("ding", "销售丁某", "SALES", "sales");
     const 好 = await 客户(甲.id, "意向");
     await 项目(好, 甲.id);
-    expect(await 以(甲, () => 放进公海([好], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([好], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     // 负责人还是已停用的丁、在公海里的客户（老数据 / 停用前进的公海；企业版放进公海会改成占位账号，这里直接摆）
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
     const 停 = await 客户(丁.id, "意向");
@@ -654,7 +654,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
     const 有 = await 客户(甲.id, "意向");
     await 项目(有, 甲.id);
     const 零 = await 客户(甲.id, "意向");
-    expect(await 以(甲, () => 放进公海([有, 零], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"))).toMatchObject({ ok: true, updated: 2 });
+    expect(await 以(甲, () => 放进公海([有, 零], "线索质量不达标"))).toMatchObject({ ok: true, updated: 2 });
     忘掉企业版范围();
     const r = await 以(丙, () => 领取([有, 零]));
     if (!r.ok) throw new Error(r.error);

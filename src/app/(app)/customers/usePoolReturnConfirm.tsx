@@ -4,7 +4,6 @@ import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
 import { 退回原因选项 } from "./pool-actions";
-import { 主动终止项 } from "@/lib/enterprise/dict-kinds";
 
 // 原负责人领不回、也看不到（企业版口径，pool-rules.ts）；这个框只有企业版弹（11-03 B1-2）
 export const 一起退说明 = "名下联系人、项目一起退回公海，同事领了客户就一起归他；原负责人不能再领回来，也看不到它了；6 秒内可以撤销。";
@@ -45,7 +44,7 @@ export function usePoolReturnConfirm() {
       题: 标题.replace(/[？?]\s*$/, ""),
       后果: 退回后果,
       是: 确认字,
-      原因: 选项.length ? { 选项, 叫: "退回原因", 长说明项: 主动终止项 } : undefined,
+      原因: 选项.length ? { 选项, 叫: "退回原因" } : undefined,
       做: (因) => {
         选 = 因 ?? null;
         return 做?.(选);

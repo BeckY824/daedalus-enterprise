@@ -6438,7 +6438,9 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .pool-note { border-color: var(--brand-line); background: var(--brand-bg); color: var(--ink); font-size: var(--fs-note); }
 :root:root .pool-cut { font-size: var(--fs-note); }
 /* G3 公海属性：中性灰标签（D10：绿只给完成）；项目名 = 客户名写灰字「同客户名」；日期 13 号、等宽、右对齐（列上 align），并成两行的 12 号 */
-:root:root .ant-tag.ant-tag.ant-tag.pool-attr { margin: 0; background: var(--tag-bg); color: var(--tag-fg); border-color: transparent; }
+:root:root .ant-tag.ant-tag.ant-tag/* E-604 三：导入后未沟通即放回小标（入池原因格里，和「无效」红标同位；一行放不下由外层 .clamp 省略） */
+.ant-tag.pool-imp-tag { margin-inline-end: 4px; }
+.pool-attr { margin: 0; background: var(--tag-bg); color: var(--tag-fg); border-color: transparent; }
 :root:root .ant-table-cell .pool-same, :root:root .ant-table-cell a.pool-same { color: var(--text-muted); }
 :root:root .ant-table-cell.pool-tcol { font-size: var(--fs-note); }
 :root:root .pool-t { font-variant-numeric: tabular-nums; }

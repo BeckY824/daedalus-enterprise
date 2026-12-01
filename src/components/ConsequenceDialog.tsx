@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
-import { 其他项, 其他补充上限, 合其他, 主动终止字数, 主动终止字数上限, 主动终止字数下限, 主动终止提示 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 
 export type 后果条 = {
@@ -47,7 +47,7 @@ export type 后果框参数 = {
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
-  原因?: { 选项: readonly string[]; 叫?: string; /** 选这一项要写够字的说明（回收原因的「客户主动终止」，E-604 三）：提交给 做 的是「该项：说明」，服务端再判 */ 长说明项?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string };
+  原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string };
   /** 要先勾上才让确认：「我知道签约也会删掉」 */
   须知?: string;
   /** 确认之后做的事。回 { ok:false, error } 或抛错 = 没成：原因写在框里，框不关 */
@@ -94,9 +94,8 @@ export default function ConsequenceDialog({
     }
   }
 
-  const 要长说明 = !!原因?.长说明项 && 选 === 原因.长说明项;
-  const 原因值 = 原因 ? (要长说明 ? `${选}：${写.trim()}` : 合其他(选, 写)) : undefined;
-  const 原因齐 = !原因 || (!!选 && (选 !== 其他项 || !!写.trim()) && (!要长说明 || 主动终止字数(写) >= 主动终止字数下限));
+  const 原因值 = 原因 ? 合其他(选, 写) : undefined;
+  const 原因齐 = !原因 || (!!选 && (选 !== 其他项 || !!写.trim()));
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
 
   async function 确认() {
@@ -168,26 +167,12 @@ export default function ConsequenceDialog({
                   set选(o);
                   set错("");
                   if (o === 其他项) requestAnimationFrame(() => 写框.current?.focus());
-                  if (o === 原因.长说明项) set写("");
                 }}
               >
                 {o}
               </button>
             ))}
           </div>
-          {要长说明 && (
-            <Input.TextArea
-              className="csq-other"
-              rows={3}
-              maxLength={主动终止字数上限}
-              showCount
-              disabled={忙}
-              placeholder={主动终止提示}
-              aria-label={`${原因.叫 ?? "原因"}：${原因.长说明项}的说明`}
-              value={写}
-              onChange={(e) => set写(e.target.value)}
-            />
-          )}
           {选 === 其他项 && (
             <Input
               ref={(r) => {

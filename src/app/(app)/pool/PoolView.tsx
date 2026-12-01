@@ -38,7 +38,7 @@ import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
-import { 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
@@ -62,6 +62,8 @@ type Props = {
   filters: { keyword: string; attr: string; quick: string; sort: string; channelId: string; projChannel: string; phase: string; createdFrom: string; createdTo: string;
     /** 号码不全（三态 T10）：=1 只看三态自动收回时打了「号码不全」的客户；三态关着服务端不认、页面不摆 */
     phoneIncomplete?: string;
+    /** 导入后未沟通即放回小标（E-604 三）：=1 只看带小标的；没有看小标的权限服务端不认、页面不摆 */
+    poolTag?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
@@ -93,6 +95,8 @@ type Props = {
   三态开?: boolean;
   /** 「号码不全」上的数 = 在现在这些筛选上再点它会列出几行（三态开着才给，lib/enterprise/unified-pool-db.ts 读公海页） */
   号码不全数?: number | null;
+  /** 能看「导入后未沟通即放回」小标和筛选（销售管理、总管理、系统管理员，E-604 三）；销售没有，行上不带这一格、筛选不摆 */
+  能看小标?: boolean;
   /**
    * 领客户前数「会一起转走的项目」（customers/actions 转走项目预览of，页面当参数递进来）：行内点「领取」时原地确认里列出来，
    * 和客户详情页领取前那个框同一份数（P-转-07 / M-公海-05）。不给 = 不列（老调用方、界面测试）
@@ -153,7 +157,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -167,7 +171,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 窄 = 屏.xl === false;
   const 数 = (n: number) => n.toLocaleString("zh-CN");
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
-  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete));
+  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag));
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
@@ -705,8 +709,9 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 入池原因那一格：退回原因（M-公海-09）；标了无效的前面多一个红标，原因照旧写（无效是入池方式，不是原因） */
   const 原因格 = (r: 公海行): ReactNode => (
-    <span className="clamp" title={r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}>
+    <span className="clamp" title={`${能看小标 && r.导入未沟通 ? `${导入未沟通小标}。` : ""}${r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}`}>
       {r.类 === "无效" && <Tag color="red" style={{ marginInlineEnd: 4 }}>无效</Tag>}
+      {能看小标 && r.导入未沟通 && <Tag className="pool-imp-tag">{导入未沟通小标}</Tag>}
       <span className={r.入池原因 === 没原因 ? "muted" : undefined}>{r.入池原因}</span>
     </span>
   );
@@ -846,6 +851,17 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         <FilterSelect style={style} aria-label="客户来源" placeholder="全部客户来源" allowClear showSearch popupMatchSelectWidth={false} value={f.channelId || undefined} onChange={(v?: string) => apply({ channelId: v ?? "" })} options={渠道筛选项} />
       ),
     },
+    // 导入后未沟通即放回（E-604 三）：只看带这个小标的公海行，再点一次取消；只有销售管理、总管理、系统管理员有，收在「更多筛选」里（同号码不全，不折第三行）
+    ...(能看小标 ? [{
+      键: "poolTag", 名: 导入未沟通小标, 宽: 160, 默认外露: false, 有值: f.poolTag === "1",
+      渲染: (style: CSSProperties) => (
+        <Button style={style} className="nowrap" aria-pressed={f.poolTag === "1"} type={f.poolTag === "1" ? "primary" : "default"} ghost={f.poolTag === "1"}
+          title="只看导入的线索、放回公海时原负责人没沟通过的客户"
+          onClick={() => apply({ poolTag: f.poolTag === "1" ? "" : "1" })}>
+          {导入未沟通小标}
+        </Button>
+      ),
+    }] : []),
     // 号码不全（C14，三态开着才有）：只看三态自动收回时打了「号码不全」的客户，再点一次取消。
     // 收在「更多筛选」里（可钉到外面）：公海筛选行 1024 宽有筛选时已满两行，摆外面会折出第三行（11-12 量过）；三态关着这一项不在
     ...(三态开 ? [{
@@ -912,7 +928,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   );
 
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
-  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete);
+  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag);
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
     : `${filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目"}，换个条件或点「重置」看全部`;
   /** 行下确认条 / 没领到的原因（K4）：表格展开行；客户池并成一行的照旧展开子列表 */

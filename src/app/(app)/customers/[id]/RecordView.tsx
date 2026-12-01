@@ -37,7 +37,7 @@ import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 其他项, 默认驳回理由, 主动终止项 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
 import { showUndo } from "@/components/UndoBar";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
@@ -794,7 +794,7 @@ export default function RecordView({
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "6 秒内可以撤销" },
       ],
-      ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）", 长说明项: 主动终止项 } } : {}),
+      ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       是: "退回公海",
       做: async (原因) => {
         const r = await 放进公海([customer.id], 原因 ?? null);

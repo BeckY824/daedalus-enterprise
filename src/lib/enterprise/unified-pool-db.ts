@@ -127,6 +127,8 @@ function 项目客户格(露: boolean, p: { customerId: string; channelId: strin
 type 全取 = { 客户的项目: boolean; 客户可见: boolean;
   /** 客户行在不在骨架里取：读公海页 没名单时客户行改在库里分页（读客户行一页），骨架只取项目行；渠道名单照旧全取 */
   不取客户?: boolean;
+  /** 带「导入后未沟通即放回」小标（E-604 三）：只有能看小标的人才取（读公海页 选.看小标）；不取就一行都不带 */
+  小标?: boolean;
   /** 渠道名单（11-11）：只取挂着这些公海项目的客户 / 这些公海项目（名单的条件，见 读公海页），名单之外的公海行一行不取 */
   只要?: Prisma.ProjectWhereInput };
 
@@ -166,6 +168,22 @@ async function 公海客户属性名单(): Promise<{ 商机: string[]; 订单: s
   const 商机: string[] = [], 订单: string[] = [];
   for (const x of 行们) (Number(x.位) === 1 ? 商机 : 订单).push(x.id);
   return { 商机, 订单 };
+}
+
+/**
+ * 这些客户里哪几位名下有项目带「导入后未沟通即放回」小标（poolTagAt = pooledAt，回收站里的不算；同 unified-pool-sql.ts 导入未沟通SQL）。
+ * 按客户 id 点名、分批，走 Project_customerId 索引
+ */
+async function 带小标的客户(ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (let i = 0; i < ids.length; i += 一批id数) {
+    const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT DISTINCT q."customerId" AS id FROM "Project" q WHERE q."customerId" IN (SELECT value FROM json_each(?)) AND q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL`,
+      JSON.stringify(ids.slice(i, i + 一批id数)),
+    );
+    for (const r of 行) 出.add(r.id);
+  }
+  return 出;
 }
 
 /** 一行客户行（骨架、库里分页两条路同一个拼法）。没全取的项目格先按「一个项目都看不到」摆，补这一页 再填 */
@@ -215,7 +233,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
       where: { pooledAt: { not: null }, customer: { pool: null }, ...(全取.只要 ? { AND: [全取.只要] } : {}) },
       orderBy: { pooledAt: "desc" },
       select: {
-        id: true, name: true, phase: true, node: true, result: true, pooledAt: true, ownerId: true, customerId: true, createdAt: true, channelId: true,
+        id: true, name: true, phase: true, node: true, result: true, pooledAt: true, poolTagAt: true, ownerId: true, customerId: true, createdAt: true, channelId: true,
         customer: { select: { name: true, shortName: true, customerNo: true, lastFollowAt: true, poolReturns: true, channelId: true } },
       },
     }),
@@ -258,7 +276,8 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   // 历史负责人看不到公海里的这个项目（总管理 / 管理员不算）
   const 回避 = 原负责人回避() && !(await 回避豁免(me));
 
-  const 客户行: 公海行[] = 客户们.map((c) => 拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们));
+  const 带标客户 = 全取.小标 && 客户们.length ? await 带小标的客户(客户们.map((c) => c.id)) : new Set<string>();
+  const 客户行: 公海行[] = 客户们.map((c) => ({ ...拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们), ...(带标客户.has(c.id) ? { 导入未沟通: true } : {}) }));
   const 留下的项目 = 项目们.filter((p) => !(回避 && 最近放回.get(p.id)?.fromOwnerId === me.id));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
@@ -272,6 +291,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
       项目名: p.name,
       进程: 进.进程, 进程明细: null,
       属性: 项目行属性,
+      ...(全取.小标 && p.poolTagAt && p.pooledAt && p.poolTagAt.getTime() === p.pooledAt.getTime() ? { 导入未沟通: true } : {}),
       最后跟进: p.customer.lastFollowAt?.toISOString() ?? null,
       入池时间: p.pooledAt!.toISOString(),
       创建时间: p.createdAt.toISOString(),
@@ -335,14 +355,16 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
  * 选.数号码不全（客户三态开着才给，三态界面 B 组 C14）：顺带数「号码不全 N」按钮上的 N =
  * 在现在这些筛选上再点「号码不全」会列出几行（同一份全量行在内存里再筛一遍，不多查库；客户池并行、取上限的框、渠道名单拆行都同列表）
  */
-export async function 读公海页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选: { 数号码不全?: boolean } = {}) {
+export async function 读公海页(me: { id: string; name: string; role?: string }, sp0: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选: { 数号码不全?: boolean; 看小标?: boolean } = {}) {
+  // 「导入后未沟通即放回」小标和它的筛选只给销售管理、总管理、系统管理员（E-604 三，页面按权限传 选.看小标）：别人带了筛选参数也忽略
+  const sp: 公海筛选 = 选.看小标 || !sp0.导入未沟通 ? sp0 : { ...sp0, 导入未沟通: "" };
   // 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：按项目一条一行，和渠道页数的是同一句（list.ts 公海名单条件）
   // 按创建时间筛（11-11，渠道看板 TOP5 点进来带时间段）也走名单：时间是项目的创建时间，客户行按项目拆开才数得对
   const 候选 = 名单 ? 公海名单候选(名单) : null;
   const 名单条件 = 候选 ? await 公海名单条件(me, 候选) : null;
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
   if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);
-  const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件 });
+  const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件, 小标: !!选.看小标 });
   const 全部行 = await 按名单展开(骨, 名单条件);
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: true });
@@ -420,12 +442,12 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
  *   - 两边不相交（客户行的客户在客户公海，项目行的客户不在），数直接相加；行按同一个排序键（时间倒序、同刻比行 id）合起来切这一页：
  *     第 i 位客户行在合起来的第 i + 排在它前面的项目行数 位，所以要切 [起, 起+页大小) 只用取客户行第 起−项目行数 位到 起+页大小 位
  */
-async function 读公海页_库里分页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 选: { 数号码不全?: boolean }) {
+async function 读公海页_库里分页(me: { id: string; name: string; role?: string }, sp: 公海筛选, page: number, pageSize: number, 选: { 数号码不全?: boolean; 看小标?: boolean }) {
   // 关键词拆成词（23D，同 筛排 的 公海词们）：每个词都要中，各词可中在客户名、简称、编号、项目名不同的格
   const 词们 = 公海词们(sp.keyword);
   const 词 = 词们.length > 0;
   // 项目行（和骨架同一套取法，只是不取客户行；自动回收也在这里先跑）
-  const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true });
+  const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true, 小标: !!选.看小标 });
   const 项目筛 = 筛排(骨.行, sp);
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
@@ -441,7 +463,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     }) : [],
   ]);
   const { 商机, 订单 } = 名单;
-  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}) };
+  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号 }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}) };
   const 组 = (await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
@@ -505,17 +527,18 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   for (let i = 0; i < 页客户ids.length; i += 一批id数) 页项目们.push(...(await 定属性的项目({ customerId: { in: 页客户ids.slice(i, i + 一批id数) } })));
   const 定属性 = 按客户分(页项目们);
   const 骨这页 = { ...骨, 有客户的项目: false, 没项目客户: new Set(页客户ids.filter((id) => !定属性.has(id))) };
+  const 带标 = 选.看小标 ? await 带小标的客户(页客户ids) : new Set<string>();
   const 页行 = 落位.flatMap((x): 公海行[] => {
     if (x.项目) return [x.项目];
     const c = 客户of.get(x.客户!);
     const pool = 池of.get(x.客户!);
-    return c && pool ? [拼客户行(me, c, pool, [], 骨.字典, 骨这页.没项目客户.has(c.id), 定属性.get(c.id) ?? [], 拦, new Set())] : [];
+    return c && pool ? [{ ...拼客户行(me, c, pool, [], 骨.字典, 骨这页.没项目客户.has(c.id), 定属性.get(c.id) ?? [], 拦, new Set()), ...(带标.has(c.id) ? { 导入未沟通: true } : {}) }] : [];
   });
   const 这页 = await 补这一页(me, 骨这页, 页行);
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 总数
     : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
   // 库里有：不看筛选，公海里有没有这个人看得到的行
-  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" ? 组.length > 0 : await 有公海客户(排掉));
+  const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" ? 组.length > 0 : await 有公海客户(排掉));
   return { 行: 这页, 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
 }
 

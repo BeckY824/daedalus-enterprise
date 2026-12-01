@@ -120,7 +120,7 @@ describe("入池原因与快捷", () => {
     expect(项目入池类(null)).toBe("主动退回");
   });
   it("入池原因列：主动退回写退回原因，没选「—」；超时回收、离职交接写自己", () => {
-    expect(入池原因文字("主动退回", "回收原因：客户主动终止")).toBe("客户主动终止");
+    expect(入池原因文字("主动退回", "回收原因：线索质量不达标")).toBe("线索质量不达标");
     expect(入池原因文字("主动退回", "名下唯一的项目进了项目公海，客户一起放进公海；回收原因：其他：预算砍了")).toBe("其他：预算砍了");
     expect(入池原因文字("主动退回", "手动")).toBe("—");
     expect(入池原因文字("主动退回", null)).toBe("—");
@@ -290,7 +290,7 @@ describe("退回次数", () => {
   it("放进公海 +1，撤销放进 −1，不到 0", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true, updated: 1 });
     expect(await 退回数(c)).toBe(1);
     expect(await 撤销公海("放进", [{ id: c, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     expect(await 退回数(c)).toBe(0);
@@ -363,7 +363,7 @@ describe("无效客户", () => {
   it("标无效带原因（P-界面-42）：字典「无效原因」里的才收、「其他」要写；原因记进审计，不覆盖入池原因", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    await 放进公海([c], "线索质量不达标");
     当(经理);
     expect(await 标无效客户([c], "不在字典里的原因")).toMatchObject({ ok: false });
     expect(await 标无效客户([c], "其他")).toMatchObject({ ok: false });
@@ -372,13 +372,13 @@ describe("无效客户", () => {
     const 审 = await prisma.auditLog.findFirstOrThrow({ where: { action: "pool-invalid", entityId: c } });
     expect(审.summary).toContain("原因：联系方式无效");
     expect(JSON.parse(审.detail!)).toEqual({ ids: [c], 原因: "联系方式无效" });
-    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toContain("客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toContain("线索质量不达标");
   });
 
   it("业务员标不了、主管能标；标了谁都领不了、分不了；只有老板能恢复；都留审计", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    await 放进公海([c], "线索质量不达标");
 
     当(丙);
     expect(await 标无效客户([c])).toEqual({ ok: false, error: "只有总管理和销售管理能标无效客户" });
@@ -394,7 +394,7 @@ describe("无效客户", () => {
     expect(await 分配公海([c], 丙.id)).toMatchObject({ ok: false });
     const 页 = await 读公海页(老板, { 快捷: "无效客户" }, 1, 20);
     // 无效是入池方式（红标），入池原因列照旧写退回原因
-    expect(页.行.map((r) => [r.customerId, r.类, r.入池原因])).toEqual([[c, "无效", "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"]]);
+    expect(页.行.map((r) => [r.customerId, r.类, r.入池原因])).toEqual([[c, "无效", "线索质量不达标"]]);
 
     当(经理);
     expect(await 恢复有效客户([c])).toEqual({ ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" });
@@ -412,7 +412,7 @@ describe("无效客户", () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    await 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的");
+    await 放进公海([c], "线索质量不达标");
     当(老板);
     await 标无效客户([c]);
     const r = await 领取公海项目(丙, p);
@@ -488,7 +488,7 @@ describe("关键词搜简称（11-17 客户抬头 PR-0）", () => {
     await 简称(a, "恒信");
     await 简称(b, "恒信达贸易");
     当(乙);
-    expect(await 放进公海([a, b, 不中], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的")).toMatchObject({ ok: true, updated: 3 });
+    expect(await 放进公海([a, b, 不中], "线索质量不达标")).toMatchObject({ ok: true, updated: 3 });
     当(丙);
     // 读公海页按这个请求是谁认范围（回避）：搜之前切成这个人
     const 搜 = async (u: 人, keyword: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, { keyword }, 1, 20)).行.map((r) => r.customerId).sort()); };

@@ -18,7 +18,7 @@ import { 少动 } from "@/lib/reduced-motion";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 其他没写好, 不填项, 去不填, 未选占位, 主动终止项, 主动终止前缀, 主动终止字数, 主动终止字数上限, 主动终止字数下限, 主动终止提示 } from "@/lib/enterprise/dict-kinds";
+import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 公海规则, 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, type 必填项 } from "@/lib/project/required";
@@ -649,8 +649,6 @@ export default function ProjectDetail({
   const [无效原因, set无效原因] = useState<string | null>(null);
   const [放回框, set放回框] = useState(false);
   const [回收原因, set回收原因] = useState<string | null>(null);
-  /** 回收原因选「客户主动终止」时写的说明（E-604 三，不少于 20 字） */
-  const [终止说明, set终止说明] = useState("");
   const [原因, set原因] = useState("");
   const [类别, set类别] = useState<string | null>(null);
   const [编辑开着, set编辑开着] = useState(false);
@@ -2125,7 +2123,7 @@ export default function ProjectDetail({
   );
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
-    if (p.企业版) { set回收原因(null); set终止说明(""); set放回框(true); return; }
+    if (p.企业版) { set回收原因(null); set放回框(true); return; }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
     void 问后果({
       题: "把项目退回公海？",
@@ -2348,19 +2346,16 @@ export default function ProjectDetail({
         open={放回框}
         title="把项目退回公海？"
         okText="项目退回公海"
-        okButtonProps={{ loading: 忙, disabled: !!其他没写好(回收原因) || (回收原因 === 主动终止项 && 主动终止字数(终止说明) < 主动终止字数下限) }}
+        okButtonProps={{ loading: 忙, disabled: !!其他没写好(回收原因) }}
         onCancel={() => set放回框(false)}
         onOk={async () => {
-          const ok = await 跑(() => 放回项目公海(p.id, 回收原因 === 主动终止项 ? `${主动终止前缀}${终止说明.trim()}` : 回收原因), undefined, 框报错);
+          const ok = await 跑(() => 放回项目公海(p.id, 回收原因), undefined, 框报错);
           // 企业版放回后原负责人看不到这个项目了（C-01，lib/project/pool-owner.ts 原负责人回避），回项目列表
           if (ok) { set放回框(false); 走开(); }
         }}
       >
         <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办会自动关闭。客户和客户负责人不动。</div>
         <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
-        {回收原因 === 主动终止项 && (
-          <Input.TextArea className="csq-other" rows={3} maxLength={主动终止字数上限} showCount value={终止说明} onChange={(e) => set终止说明(e.target.value)} placeholder={主动终止提示} aria-label="客户主动终止的说明" />
-        )}
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 

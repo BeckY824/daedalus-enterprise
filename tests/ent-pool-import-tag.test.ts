@@ -1,7 +1,8 @@
 /**
  * E-604 三：
  *   1. 导入的线索、负责人没记过有效沟通就手动放回公海 → 项目带 poolTagAt（= pooledAt）「导入后未沟通即放回」小标
- *   2. 回收原因选「客户主动终止」：说明必填、去空白后不少于 20 字（服务端判）；不再要求有沟通记录
+ *   2. 放回公海的原因里不再有「客户主动终止」（E-608 四，服务端拒、选项里没有）
+ *   3. 公海列表显示小标 + 筛选：只给销售管理、总管理、系统管理员（读公海页 选.看小标），两条路（客户行 SQL、项目行内存）都接
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -20,14 +21,15 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放回公海 } from "@/lib/project/db";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 选的原因 } from "@/lib/enterprise/dict";
+import { 选的原因, 可选项 } from "@/lib/enterprise/dict";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 导入未沟通放回标回填 } from "@/lib/project/import-history-db";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
 let 乙: 人;
 let 序 = 0;
-const 够 = `客户主动终止：${"客户电话里说今年不做了，周一上午说的".padEnd(20, "。")}`;
+const 够 = "线索质量不达标";
 
 async function 造人(email: string, name: string, role: string): Promise<人> {
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
@@ -65,35 +67,28 @@ afterEach(() => {
   忘掉企业版范围();
 });
 
-describe("客户主动终止：说明不少于 20 字", () => {
-  it("边界：19 字拒、20 字过、全空格拒、只写项名拒；前后空白去掉再存", async () => {
-    expect(await 选的原因("recycle", `客户主动终止：${"字".repeat(19)}`)).toMatchObject({ ok: false, error: expect.stringContaining("20") });
-    expect(await 选的原因("recycle", `客户主动终止：${"字".repeat(20)}`)).toEqual({ ok: true, 值: `客户主动终止：${"字".repeat(20)}` });
-    expect(await 选的原因("recycle", `客户主动终止：${" ".repeat(30)}`)).toMatchObject({ ok: false });
-    expect(await 选的原因("recycle", "客户主动终止")).toMatchObject({ ok: false, error: expect.stringContaining("20") });
-    expect(await 选的原因("recycle", `客户主动终止：  ${"字".repeat(20)}  `)).toEqual({ ok: true, 值: `客户主动终止：${"字".repeat(20)}` });
-    // 中间夹空格不算字：10 个字 + 10 个空格 = 10 字
-    expect(await 选的原因("recycle", `客户主动终止：${"字 ".repeat(10)}`)).toMatchObject({ ok: false });
-    // 别的原因照旧；这条只管回收原因
+describe("放回公海不能选「客户主动终止」（E-608 四）", () => {
+  it("服务端拒：裸值、带说明的、前后空白都拒；别的原因照旧", async () => {
+    expect(await 选的原因("recycle", "客户主动终止")).toMatchObject({ ok: false, error: expect.stringContaining("客户主动终止") });
+    expect(await 选的原因("recycle", `客户主动终止：${"字".repeat(30)}`)).toMatchObject({ ok: false });
+    expect(await 选的原因("recycle", "  客户主动终止  ")).toMatchObject({ ok: false });
     expect(await 选的原因("recycle", "超时未跟进")).toEqual({ ok: true, 值: "超时未跟进" });
   });
 
-  it("入口一、客户放回公海（单个 / 批量同一个动作）：没写够拒、写够过，且不要求有沟通记录", async () => {
-    const c = await 客户(乙.id);
-    await 项目(乙.id, c);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: false, error: expect.stringContaining("20") });
-    expect(await 放进公海([c], `客户主动终止：${"字".repeat(19)}`)).toMatchObject({ ok: false });
-    expect(await raw.followUp.count({ where: { customerId: c } })).toBe(0);
-    expect(await 放进公海([c], 够)).toMatchObject({ ok: true, updated: 1 });
-    expect((await raw.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toBe(`回收原因：${够}`);
+  it("选项里没有（含老库字典里还存着这一项的）", async () => {
+    expect(await 可选项("recycle")).not.toContain("客户主动终止");
+    await raw.entDictItem.create({ data: { kind: "recycle", name: "客户主动终止", active: true, sort: 99 } });
+    expect(await 可选项("recycle")).not.toContain("客户主动终止");
+    expect(await 可选项("recycle")).toContain("线索质量不达标");
   });
 
-  it("入口二、项目放回公海：没写够拒、写够过", async () => {
+  it("入口一、客户放回公海：拒；入口二、项目放回公海：拒；库里没落东西", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
-    expect(await 放回公海(乙, p, "客户主动终止")).toMatchObject({ ok: false, error: expect.stringContaining("20") });
-    expect(await 放回公海(乙, p, `客户主动终止：${" ".repeat(25)}`)).toMatchObject({ ok: false });
-    expect(await 放回公海(乙, p, 够)).toEqual({ ok: true });
+    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: false });
+    expect(await 放回公海(乙, p, "客户主动终止")).toMatchObject({ ok: false });
+    expect(await raw.customerPool.count({ where: { customerId: c } })).toBe(0);
+    expect((await 项目of(p)).pooledAt).toBeNull();
   });
 });
 
@@ -159,5 +154,67 @@ describe("导入后未沟通即放回小标", () => {
     await 导入未沟通放回标回填();
     expect(带标(await 项目of(p))).toBe(true);
     expect(await 导入未沟通放回标回填()).toMatchObject({ 已标: 1, 名单: [] });
+  });
+});
+
+
+describe("公海列表小标 + 筛选（第二阶段）", () => {
+  const 导入 = { importedAt: new Date("2026-11-01T00:00:00Z") };
+  /** 三类行：A 客户行带标（客户放进公海带项目）、B 客户行没标（有沟通）、C 项目行带标（项目放回，客户不进公海，别人名下的客户） */
+  async function 造三() {
+    const a = await 客户(乙.id); await 项目(乙.id, a, 导入); await 放进公海([a], 够);
+    const b = await 客户(乙.id); await 项目(乙.id, b, 导入); await 记沟通(b, 乙.id); await 放进公海([b], 够);
+    const cc = await 客户(老板.id); const cp = await 项目(乙.id, cc, 导入); await 放回公海(乙, cp, 够);
+    return { a, b, cc, cp };
+  }
+  const 读 = (sp: Record<string, string>, 看小标: boolean, 页大 = 50) => 读公海页(老板, sp, 1, 页大, undefined, { 看小标 });
+  const 带的 = (页: Awaited<ReturnType<typeof 读>>) => 页.行.filter((r) => r.导入未沟通).map((r) => r.customerId).sort();
+
+  it("能看小标：客户行、项目行都带；筛选只剩带标的；总数、属性数跟着", async () => {
+    const { a, b, cc } = await 造三();
+    const 全 = await 读({}, true);
+    expect(全.总数).toBe(3);
+    expect(带的(全)).toEqual([a, cc].sort());
+    expect(全.行.find((r) => r.customerId === b)?.导入未沟通).toBeUndefined();
+    const 筛 = await 读({ 导入未沟通: "1" }, true);
+    expect(筛.行.map((r) => r.customerId).sort()).toEqual([a, cc].sort());
+    expect(筛.总数).toBe(2);
+    expect(筛.属性数.全部).toBe(2);
+  });
+
+  it("销售（不能看小标）：行不带这一格，带筛选参数也忽略（总数不变）", async () => {
+    await 造三();
+    const 全 = await 读({ 导入未沟通: "1" }, false);
+    expect(全.总数).toBe(3);
+    expect(带的(全)).toEqual([]);
+    expect(全.行.some((r) => "导入未沟通" in r)).toBe(false);
+  });
+
+  it("组合：筛选和关键词、排序一起用；被领走再进公海旧标失效；回收站项目不算", async () => {
+    const { a, cp } = await 造三();
+    expect((await 读({ 导入未沟通: "1", keyword: "不存在的词" }, true)).总数).toBe(0);
+    expect((await 读({ 导入未沟通: "1", 排序: "created" }, true)).总数).toBe(2);
+    // 项目行：pooledAt 变了就不带
+    await raw.project.update({ where: { id: cp }, data: { pooledAt: new Date("2026-12-02T00:00:00Z") } });
+    expect((await 读({ 导入未沟通: "1" }, true)).总数).toBe(1);
+    // 客户行：名下项目进回收站就不带
+    await raw.project.updateMany({ where: { customerId: a }, data: { deletedAt: new Date() } });
+    expect((await 读({ 导入未沟通: "1" }, true)).总数).toBe(0);
+  });
+
+  it("2,000 行公海筛选：结果对、不慢", async () => {
+    const 批 = Array.from({ length: 2000 }, (_, i) => ({ id: `perf-c${i}`, name: `批量客户${i}`, phone: "", salesOwnerId: 乙.id }));
+    await raw.customer.createMany({ data: 批 });
+    await raw.customerPool.createMany({ data: 批.map((c, i) => ({ customerId: c.id, userId: null, reason: "项目超时", at: new Date(1_780_000_000_000 + i * 1000) })) });
+    const 标 = new Date("2026-11-30T00:00:00Z");
+    await raw.project.createMany({ data: 批.slice(0, 40).map((c, i) => ({ id: `perf-p${i}`, name: `批量项目${i}`, customerId: c.id, ownerId: 乙.id, creatorId: 乙.id, pooledAt: 标, poolTagAt: 标 })) });
+    await raw.project.createMany({ data: 批.slice(40, 80).map((c, i) => ({ id: `perf-q${i}`, name: `批量旧标${i}`, customerId: c.id, ownerId: 乙.id, creatorId: 乙.id, pooledAt: new Date(标.getTime() + 1000), poolTagAt: 标 })) });
+    const t = Date.now();
+    const 筛 = await 读({ 导入未沟通: "1" }, true, 20);
+    const 用 = Date.now() - t;
+    expect(筛.总数).toBe(40);
+    expect(筛.行).toHaveLength(20);
+    expect(筛.行.every((r) => r.导入未沟通)).toBe(true);
+    expect(用).toBeLessThan(1500);
   });
 });

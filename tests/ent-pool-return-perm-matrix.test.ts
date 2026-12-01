@@ -121,7 +121,7 @@ describe("客户放回公海：角色 × 客户归谁（P-公海-02）", () => {
     const me = 人们[谁];
     const c = await 客户(人们[负责人].id);
     const org = await 以(me, () => 权限组织());
-    const r = await 以(me, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以(me, () => 放进公海([c], "线索质量不达标"));
     expect(await 在公海(c), `服务端：${JSON.stringify(r)}`).toBe(期望);
     if (期望) expect(r).toMatchObject({ ok: true, updated: 1 });
     expect(能放回客户公海(me, { salesOwnerId: 人们[负责人].id, 在公海: false }, org), "纯函数").toBe(期望);
@@ -136,7 +136,7 @@ describe("客户放回公海：角色 × 客户归谁（P-公海-02）", () => {
     const me = 人们["销售管理"];
     const 能 = await 客户(人们["带人的销售"].id);
     const 不能 = await 客户(人们["组员"].id);
-    const r = await 以(me, () => 放进公海([能, 不能], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以(me, () => 放进公海([能, 不能], "线索质量不达标"));
     expect(r).toMatchObject({ ok: true, updated: 1, 没权限: 1 });
     expect([await 在公海(能), await 在公海(不能)]).toEqual([true, false]);
   });
@@ -144,7 +144,7 @@ describe("客户放回公海：角色 × 客户归谁（P-公海-02）", () => {
   it("全放不了：说清谁能放", async () => {
     const me = 人们["销售管理"];
     const c = await 客户(人们["组员"].id);
-    const r = await 以(me, () => 放进公海([c], "客户主动终止：客户在电话里说今年预算砍掉不做了，周一上午说的"));
+    const r = await 以(me, () => 放进公海([c], "线索质量不达标"));
     expect(r.ok).toBe(false);
     expect((r as { error: string }).error).toMatch(/负责人.*直属上级/);
   });
