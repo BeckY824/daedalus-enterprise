@@ -135,7 +135,7 @@ export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客�
  * 名单 = 算好的客户编号，过上限是 null，退回 {creator.userId = 本人, 不在公海}（比名单宽：含负责人是自己下属的，那些本来就看得到，OR 起来一样）。
  * 只放开客户本身、联系人、客户档案（限定条件 的 Customer / Contact 那几张），不放开沟通、计划、线索、合同；项目在客户页项目区另读
  */
-export type 创建人客户读 = { 名单: string[] | null; 本人: string };
+export type 创建人客户读 = { 名单: string[] | null; 本人: string; /** 只因创建人身份看得到的客户（不含组员客户、本线建的）；名单过上限时仍是全的 */ 仅: ReadonlySet<string> };
 export type 条线建的读 = { 项目: Record<string, unknown>; 客户: string[] | null; 客户条件: Record<string, unknown> };
 /**
  * 原负责人回避（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。范围里算好带下来，钩子里不现查（enterprise/visibility.ts 公海回避of）：
@@ -308,6 +308,12 @@ export async function 有市场只读(db: PrismaClient): Promise<boolean> {
   // 条线建的客户名单过上限（null）：裸 SQL 不另写关联子查询，同样走 Prisma
   // 创建人只读名单过上限（null）同理
   return !!x.市场?.length || !!x.市场全看?.length || x.条线建的?.客户 === null || x.创建人客户?.名单 === null;
+}
+
+/** 这批客户里哪些「只因创建人身份看得到」（E-602）：沟通 / 最近一句不放开，按它挡（enterprise/customer-follow-feed.ts） */
+export async function 仅创建人看得到的(db: PrismaClient, ids: readonly string[]): Promise<Set<string>> {
+  const 仅 = (await 现在的限定(db)).创建人客户?.仅;
+  return 仅 ? new Set(ids.filter((i) => 仅.has(i))) : new Set();
 }
 
 /** 这个请求创建人只读多看得到的客户编号（E-602；裸 SQL 快路自己拼上，见 限定.创建人客户）。没有回 undefined；过上限 null（有市场只读 已让快路回 null） */

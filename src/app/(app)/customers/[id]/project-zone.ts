@@ -100,6 +100,9 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
  * 可看ids = 页签上摆着的（进得了详情的），不重复列
  */
 export async function 创建人看的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]) {
+  // 市场成员走市场那条原规则（P-看-20），不多给负责人 / 阶段 / 节点
+  const org = await 权限组织();
+  if (org && (await 读市场成员们(org)).has(me.id)) return [];
   const 客 = await 看全部(() => prisma.customer.findFirst({
     where: { id: customerId, deletedAt: null, creator: { userId: me.id }, pool: { is: null }, NOT: { salesOwnerId: me.id } },
     select: { id: true },

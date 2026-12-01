@@ -1372,6 +1372,8 @@ model CustomerCreator {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   userId     String
   at         DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// 客户换负责人的记录（企业版 D-36，2026-10-24）：谁转的、从谁到谁、什么时候，只增不改。

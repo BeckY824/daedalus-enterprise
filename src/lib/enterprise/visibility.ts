@@ -314,9 +314,10 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 创建只读 = new Set<string>();
   let 带创建: { 创建人客户?: 创建人客户读 } = {};
   if (!市场.includes(id)) {
-    const 名单 = await 创建人客户编号(db, id, 范围.读 ?? 写);
+    const 名单 = await 创建人客户编号(db, id, 范围.读 ?? 写, 写);
     for (const c of 名单) 创建只读.add(c);
-    if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id } };
+    // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
+    if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !组员只读.has(c) && !线建只读.has(c))) } };
   }
   if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
@@ -385,9 +386,10 @@ const 创建人名单上限 = 300;
  * 创建人只读的客户编号（E-602 / F-058）：CustomerCreator 是我、不在公海、没进回收站、负责人不在 读（自己 + 下属 + 虚线）里——
  * 在里面的本来就看得到，公海的按公海规则。db 是底层 defaultClient，所以回收站自己滤。按编号排序，名单稳定
  */
-export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[]): Promise<string[]> {
+export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[], 写: readonly string[] = [我]): Promise<string[]> {
   const 行 = await db.customerCreator.findMany({
-    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] } } },
+    // 我（含实线下属）负责着这位客户名下在推项目的不算只读（同组员那支：自己负责的项目挂着的客户，在项目下记沟通）
+    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] }, projects: { none: { deletedAt: null, ownerId: { in: [...写] } } } } },
     select: { customerId: true },
     orderBy: { customerId: "asc" },
   });

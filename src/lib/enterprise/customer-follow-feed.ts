@@ -14,7 +14,7 @@ import { 改过的沟通们 } from "./follow-edited";
 import { 沟通附件们 } from "@/lib/attachments";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 看全部, 客户读条件, 项目读条件 } from "@/lib/team-scope";
+import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
@@ -249,9 +249,11 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   if (!取法) return {};
   const 今 = Date.now();
   const 全 = await 看全部(() => prisma.followUp.findMany(取法));
+  // 只因创建人身份看得到的客户（E-602）：最近一句不给，列表只留 lastFollowAt 时间
+  const 仅创建 = await 仅创建人看得到的(defaultClient, [...new Set(全.map((f) => f.customerId))]);
   const 最近 = new Map<string, (typeof 全)[number]>();
   // 同号再次录入的系统留痕不续最近跟进（same-number-mark.ts），句子也跳过它，和 lastFollowAt 对得上；读回来再滤，不改句子（计划钉在 perf-85k-indexes）
-  for (const f of 全) if (f.occurredAt.getTime() <= 今 && !是同号留痕(f.title) && !最近.has(f.customerId)) 最近.set(f.customerId, f);
+  for (const f of 全) if (f.occurredAt.getTime() <= 今 && !是同号留痕(f.title) && !仅创建.has(f.customerId) && !最近.has(f.customerId)) 最近.set(f.customerId, f);
   const pids = 按项目滤 ? [...new Set([...最近.values()].flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] : [];
   const 能看 = new Set<string>();
   const 删了的 = new Map<string, string>();
@@ -349,6 +351,9 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
 async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }): Promise<汇总页> {
+  // 只因创建人身份看得到的客户（E-602 / F-058）：只放开客户、联系人、档案，沟通一条不给（含没挂项目的、挂在已删项目上的老沟通）；
+  // 名单过上限退回关联条件时 仅 照样是全的，判定同一份
+  if ((await 仅创建人看得到的(defaultClient, [customerId])).size) return { rows: [], hasMore: false };
   const ids = [...项目们.keys()];
   /*
     这位客户名下进了回收站的项目：挂在上面、记在这位客户名下的沟通照旧留在客户下（删项目时就是这么说的），
