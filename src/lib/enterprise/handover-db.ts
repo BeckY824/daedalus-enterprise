@@ -18,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "./org";
 import { 是总管理 } from "./permissions";
+import { 分段查 } from "./tri-state-db";
 
 /** 撤回别人发起的交接、看全部还没确认的交接：总管理（不是企业版：账号管理员） */
 export async function 能撤回别人的交接(我: { id: string; role: string }): Promise<boolean> {
@@ -51,7 +52,7 @@ export async function 交接中的客户(ids: string[], db: Pick<Prisma.Transact
   const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: { customerIds: true } }));
   const 中 = [...new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((id) => 要.has(id)))];
   if (!中.length) return new Set();
-  return new Set((await db.customer.findMany({ where: { id: { in: 中 } }, select: { id: true } })).map((c) => c.id));
+  return new Set((await 分段查(中, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
 }
 
 /** 这位成员有没有还没确认的离职交接（任意一笔） */

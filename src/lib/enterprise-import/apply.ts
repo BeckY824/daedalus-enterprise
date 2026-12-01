@@ -951,7 +951,8 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
   }
   const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
   if (!负责人) await 无主项目进公海(tx, 项目Id, 现.操作人, 现.现在);
-  if (现.业务线) await tx.project.update({ where: { id: 项目Id }, data: { bizLine: 现.业务线 } });
+  // 导入标记（E-577）：只写 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
+  await tx.project.update({ where: { id: 项目Id }, data: { bizLine: 现.业务线 || undefined, importedAt: new Date() } });
   await 记("opportunity", 项目Id);
 }
 

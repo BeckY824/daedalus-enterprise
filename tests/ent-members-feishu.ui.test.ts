@@ -14,7 +14,7 @@ beforeAll(async () => {
   bundle = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import MembersTab from '@/app/(app)/settings/MembersTab';
-    const 人=(id,name,角色,绑)=>({id,name,email:id,title:'',role:'SALES',active:true,customerCount:12,oppCount:0,项目阶段:{线索:2,商机:1},业务角色:角色,系统管理员:{on:false,有线:true},不管设置:false,followCount:30,...(绑===undefined?{}:{飞书已绑:绑})});
+    const 人=(id,name,角色,绑)=>({id,name,email:id,title:'',role:'SALES',active:true,customerCount:12,oppCount:0,项目阶段:{线索:2,商机:1},待认领:2,业务角色:角色,系统管理员:{on:false,有线:true},不管设置:false,followCount:30,...(绑===undefined?{}:{飞书已绑:绑})});
     window.__render=({宽,接飞书,多数据})=>{
       const g=接飞书?(x)=>x:undefined;
       const 们=[人('boss','老板',['director','sales'],g?true:undefined),人('u1','销售甲',['sales'],g?false:undefined),人('u2','销售乙',['sales'],g?true:undefined),人('u3','渠道丁',['channel_ops','sales'],g?false:undefined)];
@@ -93,6 +93,41 @@ describe("飞书列", () => {
       expect(a.sw, JSON.stringify(a)).toBeLessThanOrEqual(a.cw);
       expect(a.合计).toBeLessThanOrEqual(a.cw - 8);
       expect(await page.getByLabel("飞书绑定筛选").first().isVisible()).toBe(true);
+    } finally { await page.close(); }
+  });
+  it("1536 宽接了飞书：表头有「待认领」、没有「跟进数」（xxl 以下收起），整表不横滚", async () => {
+    const { page } = await 开(1536);
+    try {
+      const 头 = await 表头(page);
+      expect(头).toContain("待认领");
+      expect(头).not.toContain("跟进数");
+      const a = await 量(page);
+      expect(a.sw, JSON.stringify(a)).toBeLessThanOrEqual(a.cw);
+      expect(a.合计).toBeLessThanOrEqual(a.cw - 8);
+    } finally { await page.close(); }
+  });
+  for (const w of [768, 1199, 1240]) {
+    it(`${w} 宽接了飞书：整表不横滚、合计 ≤ 正文 − 8`, async () => {
+      const { page } = await 开(w);
+      try {
+        const a = await 量(page);
+        expect(a.sw, JSON.stringify(a)).toBeLessThanOrEqual(a.cw);
+        expect(a.合计, JSON.stringify(a)).toBeLessThanOrEqual(a.cw - 8);
+      } finally { await page.close(); }
+    });
+  }
+  it("390 宽：页面不横滚（表自己可横滚）", async () => {
+    const { page } = await 开(390);
+    try {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally { await page.close(); }
+  });
+  it("1024 宽（待认领列收起）：项目数弹层里多一行「待认领 N」", async () => {
+    const { page } = await 开(1024);
+    try {
+      expect(await 表头(page)).not.toContain("待认领");
+      await page.getByRole("button", { name: "销售甲 的项目分阶段" }).click();
+      expect(await page.locator("[data-testid='member-stages-u1']").innerText()).toContain("待认领 2");
     } finally { await page.close(); }
   });
   it("没接飞书的部署：不出列、不出筛选", async () => {

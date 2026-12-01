@@ -167,6 +167,7 @@ export function ProjectNowView({ 数, 本位币, 单人, 概况, 客户, 出口�
       render: (v: number, r: 人行现在) => (v ? <Link href={链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{v}</Link> : 0) },
     { title: "商机", dataIndex: "商机", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
     { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
+    { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
     { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
     { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
   ];

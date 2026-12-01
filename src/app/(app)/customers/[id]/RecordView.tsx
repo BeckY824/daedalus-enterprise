@@ -193,6 +193,7 @@ export default function RecordView({
   已收藏 = false,
   能放公海 = false,
   能转让客户 = true,
+  转让待分配话 = null,
   转让要申请 = false,
   自动分配,
   自动分配方向,
@@ -842,9 +843,11 @@ export default function RecordView({
   const 能转让 = 去项目跟进 && !只读 && 能转让客户 && !customer.pool && 转让候选.length > 0;
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
+  /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
+  const 转让灰 = 能转让 ? 转让待分配话 : null;
   /** 「更多操作 ▾」里客户那一组（原「客户操作 ▾」，11-12 用户）：客户转让、客户退回公海，给不给照原来两颗按钮 */
   const 客户操作项: NonNullable<MenuProps["items"]> = [
-    ...(能转让 ? [{ key: "cust-transfer", label: 两行("客户转让", "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
+    ...(能转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
     ...(能退回公海 ? [{ key: "cust-pool", label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
@@ -855,7 +858,7 @@ export default function RecordView({
    */
   /* 客户三态状态条（C10）：只在沉睡 / 待回收 / 暂缓回收中时服务端才给；三态关着、活跃时什么都不摆。
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
-  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 ? 开客户转让 : null} /> : null;
+  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
   // 「换客户」「并进另一个项目」的框在 合并口 里：没递 合并口（只读等）就不摆
   const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge") || !!合并口);
   const 点项目项 = (key: (typeof 项目菜单项们)[number]["key"]) => {
@@ -1221,10 +1224,10 @@ export default function RecordView({
   );
   const 时间线 = (
     <div className="rec-tl" ref={时间线框}>
-      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（不分谁记的，E-497） */}
+      {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
+          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
@@ -1594,7 +1597,7 @@ export default function RecordView({
                 <div className="rec-field-k">销售负责人</div>
                 <div className="rec-field-v rec-owner-v">
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
-                  {能转让 && <Button type="link" size="small" className="rec-owner-transfer" onClick={开客户转让}>转让</Button>}
+                  {能转让 && <span title={转让灰 ?? undefined}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></span>}
                 </div>
               </div>
             )}
@@ -1981,7 +1984,7 @@ export default function RecordView({
       />
       <CustomerForm
         open={custOpen}
-        开转让={能转让 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
+        开转让={能转让 && !转让灰 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
         editing={customer}
         users={users}
         channels={channels}

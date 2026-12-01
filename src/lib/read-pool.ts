@@ -170,3 +170,23 @@ export async function 关读通道(): Promise<void> {
   g.__读通道 = undefined;
   await x?.原.$disconnect();
 }
+
+/** 旧通道延后多久再断开（毫秒）：让还在跑的页面查询收尾，不掐断 */
+export const 旧通道延后断开毫秒 = 30_000;
+
+/**
+ * 换一个新的只读通道（E-577c，11-30）：SQLite 的统计（ANALYZE 的结果）每个连接在建好时读一份，之后不更新。
+ * 主连接上 ANALYZE 后，只读通道里已建好的连接仍按旧统计选计划（链表只记 1 行时，每遍 3–5 秒，换新后 0.3–0.5 秒）。
+ * 做法：先建新通道、替换引用（之后的新查询都走新的），旧客户端延后 旧通道延后断开毫秒 再 $disconnect，不掐断进行中的查询。
+ * 没开只读通道 / 还没建过：什么也不做。定时器 unref，不拖住进程退出
+ */
+export function 换读通道(延后毫秒: number = 旧通道延后断开毫秒): void {
+  const 旧 = g.__读通道;
+  if (!旧 || !读通道开着()) return;
+  g.__读通道 = undefined;
+  读通道();
+  const t = setTimeout(() => {
+    旧.原.$disconnect().catch((e) => console.error("[只读通道] 旧通道断开失败", e));
+  }, 延后毫秒);
+  if (typeof t === "object" && "unref" in t) t.unref();
+}

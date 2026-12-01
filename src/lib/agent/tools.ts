@@ -27,7 +27,6 @@ import { 看得到的客户, 露客户 } from "../project/db";
 import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
-import { 被遮沟通条件宽 } from "../enterprise/market-view-db";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
@@ -567,9 +566,8 @@ export const TOOLS: Tool[] = [
         原来拿只取了 50 / 30 条的列表去数：这个月 80 笔记录，AI 说 50 笔（2026-10-01 排查 C4）。
         「我签的单」按签约那一刻是谁的单算（ContractOwner，排查 B2）；老签约没有那一行，按客户现在的负责人。
       */
-      // 市场视角 / 部门市场（P-看-20）：我记在已分出去的项目上的沟通也不进条数和正文（不分谁记的，E-497），同客户页的尺；别的角色 = 不加条件
-      const 被遮 = await 被遮沟通条件宽(ctx.userId);
-      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...(被遮 ? { NOT: 被遮 } : {}) };
+      // 这里只数「我自己记的」：市场视角 / 部门市场只遮别人记的沟通（E-585，P-看-20），记录人 = 我的照常给，所以不再加遮挡条件
+      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围 };
       const 我的签约 = {
         signedAt: 时间范围,
         OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }],

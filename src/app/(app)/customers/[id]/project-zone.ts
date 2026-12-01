@@ -27,7 +27,7 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   const 行 = await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, updatedAt: true, createdAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   });
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
