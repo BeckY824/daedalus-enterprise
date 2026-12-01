@@ -1804,6 +1804,8 @@ model EntCommission {
   project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// 项目底价（对方表里的「项目底价」）；null = 还没填，赢单时没填就先不固定，填上那一刻再固定
   basePrice        Float?
+  /// 填底价时提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；null = 旧数据（按金额币种填的）。和现在显示的币种不同 = 不固定、提示重填（迁移 201）
+  basePriceCurrency String?
   /// 最后改底价的人
   updatedById      String?
   /// 实际提成固定下来的时间；null = 还没赢单（只显示预估）

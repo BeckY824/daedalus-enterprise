@@ -164,6 +164,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntCommission: {
     projectId: "哪个项目，一个项目一行；存项目底价时按项目定，不改",
     updatedById: "最后改项目底价的人，当前登录账号",
+    basePriceCurrency: "填 / 改底价时提成卡显示的成交币种（订单阶段取订单展示金额的币种，商机阶段取项目币种），存项目底价时系统写，清底价一起清；旧数据为空（迁移 201）",
     fixedAt: "赢单（进订单阶段）那一刻打上，企业版进了订单不能退，之后不变",
     fixedDeal: "赢单时的成交金额，从项目金额抄过来",
     fixedBase: "赢单时的项目底价",
