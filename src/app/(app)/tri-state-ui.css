@@ -53,7 +53,7 @@
 .tri-pending { margin-bottom: 16px; }
 .tri-pending-p.ant-typography { font-size: var(--fs-note); margin-top: 0; }
 /* 设置 → 客户回收 */
-.tri-recycle { display: grid; gap: 16px; }
+.tri-recycle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .tri-muted { color: var(--text-muted); }
 .tri-note { color: var(--text-muted); margin-bottom: 12px; }
 .tri-note-top { color: var(--text-muted); margin-top: 12px; }
