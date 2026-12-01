@@ -27,6 +27,9 @@ const 跑 = process.env.POOL_BENCH === "1";
 const 回填几位 = Number(process.env.POOL_BENCH_N ?? 65_000);
 const 平常几位 = 1_700;
 const 次数 = 30;
+// E-679 量时：BENCH_MARK=1 给回填项目都带 historyHideAt（被隐藏的状态）；BENCH_BASE=1 是在改前代码（没有这列、没有新筛选）上跑，只量三个能对比的
+const 带标记 = process.env.BENCH_MARK === "1";
+const 改前代码 = process.env.BENCH_BASE === "1";
 
 let 总管理: { id: string; name: string; role: string };
 
@@ -60,7 +63,7 @@ describe.skipIf(!跑)("公海页量时：6.5 万历史分析回填", () => {
       return {
         id: `h${i}`, name: `历史${i}`, customerId: `c${i}`, ownerId: "", creatorId: 补建创建人, phase, node, result,
         closedAt: result ? new Date(Date.UTC(2023, i % 36, 1)) : null, pooledAt: new Date(t0 + i * 1_000),
-        createdAt: new Date(Date.UTC(2022, i % 40, 1)), source: 历史分析来源, importBatch: "bench-1",
+        createdAt: new Date(Date.UTC(2022, i % 40, 1)), source: 历史分析来源, importBatch: "bench-1", ...(带标记 ? { historyHideAt: new Date(Date.UTC(2026, 11, 10)) } : {}),
       };
     });
     await 分批(回填们, (批) => raw.project.createMany({ data: 批 }));
@@ -97,6 +100,13 @@ describe.skipIf(!跑)("公海页量时：6.5 万历史分析回填", () => {
     const 默认 = await 量({});
     const 商机池 = await 量({ 属性: "商机池" });
     const 第二页 = await 量({ 排序: "follow" });
+    if (!改前代码) {
+      const 开关 = await 量({ 显示历史导入: "1" });
+      const 跟进久 = await 量({ 跟进档: "over90" });
+      const 跟进近 = await 量({ 跟进档: "7" });
+      const 跟进开关 = await 量({ 跟进档: "over90", 显示历史导入: "1" });
+      console.log(`[公海页量时] 隐藏${带标记 ? "生效" : "无标记"}：默认总数 ${头.总数}；hist=1 p50 ${开关.p50}ms p95 ${开关.p95}ms；超过 90 天没动 p50 ${跟进久.p50}ms p95 ${跟进久.p95}ms；7 天内 p50 ${跟进近.p50}ms p95 ${跟进近.p95}ms；超过 90 天 + hist=1 p50 ${跟进开关.p50}ms p95 ${跟进开关.p95}ms`);
+    }
     console.log(`[公海页量时] 公海客户 ${回填几位 + 平常几位} 位 / 回填项目 ${回填几位} 个；总数 ${头.总数}；属性数 ${JSON.stringify(头.属性数)}`);
     console.log(`[公海页量时] 默认 p50 ${默认.p50}ms p95 ${默认.p95}ms；商机池 p50 ${商机池.p50}ms p95 ${商机池.p95}ms；按跟进排 p50 ${第二页.p50}ms p95 ${第二页.p95}ms`);
     expect(头.行.length).toBe(50);
