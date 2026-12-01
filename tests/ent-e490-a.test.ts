@@ -17,7 +17,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import {
-  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀,
+  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 超时时限们, 超时短沟通提示,
 } from "@/lib/enterprise/reply-overdue";
 import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体 } from "@/lib/enterprise/cn-workday";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
@@ -173,6 +173,53 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     await 走三次();
     await prisma.entReplyOverdue.deleteMany({ where: { projectId: id } });
     expect(await 已自动转次数(id)).toBe(3);
+  });
+
+  it("转满后首页时限仍是「超时」不是「转走」，超时短沟通提示仍有提示（lead-giveup 首页不退回「还剩 N 天可放弃」）", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30")); // 转满后提醒本人一次
+    expect(await 已自动转次数(id)).toBe(3);
+    const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+    const 时限 = (await 超时时限们([{ id, 接手于: 京("2026-11-20 20:31") }], 京("2026-11-20 20:31"))).get(id);
+    expect(时限).toBeTruthy();
+    expect(时限!.种).toBe("超时");
+    expect(时限!.种).not.toBe("转走");
+    const p = await prisma.project.findUniqueOrThrow({ where: { id } });
+    const f = await prisma.followUp.create({ data: { type: "WECHAT", content: "加微信", occurredAt: 京("2026-11-20 20:31"), createdAt: 京("2026-11-20 20:31"), title: "", status: "已完成", customerId: p.customerId, ownerId: 最后 } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: id, node: p.node } });
+    expect(await 超时短沟通提示(f.id, 京("2026-11-20 20:32"))).toBe("太短");
+  });
+
+  it("手动转、主动放弃的转移记录不计入 3 次（只数系统自动转）", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    const 行 = { projectId: id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育", fromOwnerId: 甲.id, toOwnerId: 乙.id };
+    await prisma.projectNodeLog.createMany({
+      data: [
+        { ...行, userId: 老板.id, kind: "transfer", reason: "手动转给乙" },
+        { ...行, userId: 甲.id, kind: "transfer", reason: "主动放弃" },
+        { ...行, userId: 甲.id, kind: "pool-release", reason: "主动放弃" },
+      ],
+    });
+    expect(await 已自动转次数(id)).toBe(0);
+  });
+
+  it("转满后手动换人：新负责人仍不自动转，直属上级不再收第二条汇总", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    const 旧 = (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+    const 新 = [甲, 乙, 丙, 丁].find((x) => x.id !== 旧)!;
+    await prisma.project.update({ where: { id }, data: { ownerId: 新.id } });
+    await prisma.projectNodeLog.create({ data: { projectId: id, userId: 老板.id, kind: "transfer", fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育", fromOwnerId: 旧, toOwnerId: 新.id, reason: "手动换人" } });
+    expect(await 已自动转次数(id)).toBe(3);
+    for (const t of ["2026-11-21 09:30", "2026-11-21 10:30", "2026-11-21 11:30", "2026-11-21 14:00", "2026-11-21 16:00"]) {
+      expect(await 超时转扫一遍(京(t))).toMatchObject({ 转出: 0 });
+    }
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(新.id);
+    expect(await 满通知(市管.id)).toHaveLength(1);
   });
 
   it("没满 3 次照转（第 3 次还能转出去）", async () => {

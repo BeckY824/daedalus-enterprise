@@ -720,9 +720,9 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     if (行 && !行.stoppedAt) {
       if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(接手) }); continue; }
       // 转满 3 次的不会再转走：不显示「转走」倒计时（P-转-48）
-      if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) continue;
       const { 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
       const 自助 = 按自助计(自助基, 行.anchorAt, 行.since, 行.transfers);
+      if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) { 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(行.since, 自助) }); continue; }
       结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt, 自助) } : { 种: "超时", 截止: 超时提醒到期(行.since, 自助) });
       continue;
     }
@@ -1242,7 +1242,7 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
     key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${重计于 ? `:重计:${重计于.toISOString()}` : ""}`,
   });
   // 去重键挡掉的（这条早提醒过）没有新行，不进汇总
-  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? "自留" : 安排.种 === "再提醒" ? "再提醒" : "转", 截止: 超时转出到期(现在, 自助) });
+  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 安排.种 === "再提醒" ? "再提醒" : "转", 截止: 超时转出到期(现在, 自助) });
 }
 
 /** 超时提醒汇总里最多列几个项目（最早超时的） */
@@ -1251,7 +1251,7 @@ export const 汇总列几个 = 5;
 const 汇总名字数 = 30;
 /** 一轮里给同一位负责人的新超时提醒（站内已记，飞书待合成） */
 /** 截止 = 这条会被转走的时刻（自建 / 自领第一位按 4 小时链算，和单条正文同一个函数）；「再提醒」那句只适用于 1 小时链，自助链不走再提醒 */
-type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留"; 截止: Date };
+type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" | "满"; 截止: Date };
 
 /** 汇总里的项目名：去空白、打码、过长截断 */
 function 名(s: string): string {
@@ -1260,16 +1260,18 @@ function 名(s: string): string {
 }
 
 /** 汇总飞书的标题和正文（纯函数，测试直接比）。N = 这一轮给他新记的超时提醒条数，列 汇总列几个 个最早超时的 */
-export function 超时汇总文(条们: readonly { name: string; since: Date; 转: "转" | "再提醒" | "自留" }[], 转时: string): { 标题: string; 正文: string } {
+export function 超时汇总文(条们: readonly { name: string; since: Date; 转: "转" | "再提醒" | "自留" | "满" }[], 转时: string): { 标题: string; 正文: string } {
   const N = 条们.length;
   const 早们 = [...条们].sort((a, b) => a.since.getTime() - b.since.getTime() || (a.name < b.name ? -1 : 1)).slice(0, 汇总列几个);
   const 转数 = 条们.filter((x) => x.转 === "转").length;
   const 再数 = 条们.filter((x) => x.转 === "再提醒").length;
   const 留数 = 条们.filter((x) => x.转 === "自留").length;
+  const 满数 = 条们.filter((x) => x.转 === "满").length;
   const 尾 = [
     转数 ? `其中 ${转数} 条 ${转时} 前还没记有效沟通的，会自动收回、分给其他成员` : "",
     再数 ? `其中 ${再数} 条转出时间落在非工作时段，顺延到下一个工作日重新计时、再提醒一次` : "",
     留数 ? `其中 ${留数} 条是你自己留着跟的，不会自动转走` : "",
+    满数 ? `其中 ${满数} 条已自动转满 3 次，不会再自动转走` : "",
   ].filter(Boolean);
   return {
     标题: `超时未跟进：超时 ${N} 条`,
@@ -1290,7 +1292,7 @@ export function 超时汇总文(条们: readonly { name: string; since: Date; �
  * 飞书没开 / 没绑 / 发失败：只记在那几行的 feishuStatus，站内早已记好、不受影响。从不抛
  */
 /** 汇总里「X 前还没记」的 X：只看会转走的那几条，取最早的截止，写法同单条（截止钟点话）；几条截止不同时写「最早 X」 */
-export function 汇总转时(条们: readonly { 转: "转" | "再提醒" | "自留"; 截止: Date }[], 现在: Date): string {
+export function 汇总转时(条们: readonly { 转: "转" | "再提醒" | "自留" | "满"; 截止: Date }[], 现在: Date): string {
   const 转的 = 条们.filter((x) => x.转 === "转").map((x) => x.截止.getTime());
   if (!转的.length) return "";
   const 早 = Math.min(...转的);
