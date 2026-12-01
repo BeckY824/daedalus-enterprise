@@ -437,3 +437,29 @@ describe("混合只读话", () => {
     expect(await 作为(创销, () => 只读话(raw))).toBe(创建人只读话);
   });
 });
+
+describe("客户列表「我参与的」页签带创建人只读客户（E-602 补缺口）", () => {
+  const 名们 = async (scope: "joined" | "mine") => (await db.customer.findMany({ where: await 客户筛选条件({ scope }), select: { name: true } })).map((r) => r.name).sort();
+  it("纯销售创建人：我参与的里有 K1，没有公海 / 软删 / 自己负责 / 别人建的", async () => {
+    当(创销);
+    await 作为(创销, async () => {
+      const 参 = await 名们("joined");
+      expect(参).toContain("K1销售建的");
+      for (const 不 of ["K2销管建的", "K3销售自己负责", "K6销售建的进了公海", "K7销售建的软删", "K8无关"]) expect(参).not.toContain(不);
+      // 自己负责的 K3 只在我负责的，不重复
+      expect(await 名们("mine")).toContain("K3销售自己负责");
+      expect(await 名们("mine")).not.toContain("K1销售建的");
+    });
+  });
+  it("行是只读的", async () => {
+    当(创销);
+    await 作为(创销, async () => {
+      const k1 = await db.customer.findFirst({ where: { name: "K1销售建的" }, select: { id: true, salesOwnerId: true } });
+      expect(await 只读客户(db, k1!)).toBeTruthy();
+    });
+  });
+  it("没创建过的外人：我参与的里没有", async () => {
+    当(外人);
+    await 作为(外人, async () => expect(await 名们("joined")).toEqual([]));
+  });
+});

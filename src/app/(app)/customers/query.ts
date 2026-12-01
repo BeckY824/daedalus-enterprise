@@ -84,7 +84,7 @@ export type 客户条件 = {
 };
 
 /**
- * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）、负责人不是我；
+ * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）或我是创建人（只读，E-602）、负责人不是我；
  * visible / 没带 = 不收窄（可见范围照旧由限定层管）
  */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
@@ -92,7 +92,10 @@ export async function 客户范围条件(scope: string | undefined, userId?: str
   const me = userId ?? (await requireUser()).id;
   if (scope === "mine") return { salesOwnerId: me };
   // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
-  return { AND: [{ salesOwnerId: { not: me } }, 客户id集合(await 组员客户编号(defaultClient, [me]))] };
+  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责的客户也放进「我参与的」（只读行）；名单读限定层算好的那份，过上限（null）时按关联条件，范围层照旧再收一道
+  const 创建 = await 现在的创建人客户(defaultClient);
+  const 创建段: Prisma.CustomerWhereInput[] = 创建 === null ? [{ creator: { userId: me }, pool: { is: null } }] : 创建?.length ? [客户id集合(创建)] : [];
+  return { AND: [{ salesOwnerId: { not: me } }, 创建段.length ? { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), ...创建段] } : 客户id集合(await 组员客户编号(defaultClient, [me]))] };
 }
 
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
