@@ -187,13 +187,10 @@ const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WH
  * 客户本身挂在子表上、contactId 空的号页面上不显示，同退回公海查联系方式 return-contact-check.ts，不算）。值按号键比
  */
 export const 子表可搜号类 = ["phone", "whatsapp"] as const;
-/** 搜索框 / 全局搜索 / 选客户弹窗再多认座机（12-01）；「手机号」筛选仍只比 子表可搜号类（座机不算手机号） */
-export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 // 用时再拼（号键SQL 在别的用例里会被 mock 掉，模块加载时就调会让整个导入失败）。
 // 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey_idx，带 customerId、contactId），
 // 7.4 万行不再每行现算 20 层 replace（137 ms → 5 ms，11-14）。不换成 numberKey：那是查重的键，规则和号键不一样（WhatsApp 的键小写了等），换过去搜出来的会变
-// CROSS JOIN 只是钉连接顺序：有 sqlite_stat1 的真库上规划器会把 Contact 放外层、走 ContactMethod_contactId_idx（号码搜索 200–270ms）；钉成子表在外层才走上面的表达式索引（20–74ms）。不用 INDEXED BY，索引缺了照样能跑
-const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;
+const 联系人子表号SQL = () => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${子表可搜号类.map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;
 
 /**
  * 「手机号」筛选（11-11 客户列表、项目列表的更多筛选）：只比号码，和搜索框里像号码的那一半同一套——
@@ -266,7 +263,7 @@ export type 另比一词 = (词: string) => Promise<{ sql: string; values: strin
 function 联系人电话段(phone: string | null, pattern: string, phonePattern: string): { parts: string[]; values: string[] } {
   const parts = [`c.id IN (SELECT t."customerId" FROM "Contact" t WHERE t."deletedAt" IS NULL AND (t.phone GLOB ? OR t.phone GLOB ?${phone ? ` OR ${联系人号键SQL()}` : ""}))`];
   const values = [pattern, phonePattern, ...(phone ? [phonePattern] : [])];
-  if (phone) { parts.push(联系人子表号SQL(true)); values.push(phonePattern); }
+  if (phone) { parts.push(联系人子表号SQL()); values.push(phonePattern); }
   return { parts, values };
 }
 
@@ -307,7 +304,7 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
       const 号值 = 藏号 ? [] : [pattern, phonePattern];
       parts.push(`c.id IN (SELECT t."customerId" FROM "Contact" t WHERE t."deletedAt" IS NULL AND (t.name GLOB ? OR ${藏号 ? "" : "t.phone GLOB ? OR t.phone GLOB ? OR "}${号键比 ? `${联系人号键SQL()} OR ` : ""}t.email GLOB ? OR t.wechat GLOB ?))`);
       values.push(pattern, ...号值, ...(号键比 ? [phonePattern] : []), pattern, pattern);
-      if (号键比) { parts.push(联系人子表号SQL(true)); values.push(phonePattern); }
+      if (号键比) { parts.push(联系人子表号SQL()); values.push(phonePattern); }
     }
     return { sql: `(${parts.join(" OR ")})`, values, 走索引: true };
   }
@@ -334,7 +331,7 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
     parts.push(`c.id IN (SELECT t."customerId" FROM "Contact" t WHERE t."deletedAt" IS NULL AND (t.name GLOB ? OR ${藏号 ? "" : "t.phone GLOB ? OR t.phone GLOB ? OR "}${号键比 ? `${联系人号键SQL()} OR ` : ""}t.email GLOB ? OR t.wechat GLOB ?))`);
     values.push(pattern,...号值,...(号键比 ? [phonePattern] : []),pattern,pattern);
     // 联系人号码子表（企业版，ContactMethod）里的手机号、WhatsApp（11-11）：老 Contact.phone 只存了一个号，多出来的号只在子表里
-    if (号键比) { parts.push(联系人子表号SQL(true)); values.push(phonePattern); }
+    if (号键比) { parts.push(联系人子表号SQL()); values.push(phonePattern); }
   }
   return { sql: `(${parts.join(" OR ")})`, values };
 }

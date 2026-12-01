@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 客户筛选条件, 客户行字段, 成客户行, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
-import { 号码片段, 客户关键词条件 } from "@/lib/search-keyword";
+import { 号码片段 } from "@/lib/search-keyword";
 import { maskPhone } from "@/lib/utils";
 
 let 老板: string, 销售: string, 销售乙: string, 藏号的: string;
@@ -123,29 +123,6 @@ describe("搜索框按号码", () => {
     expect(await 名们(老板, { keyword: "137 2222 3333" })).toEqual(["B联系人"]);
     expect(await 名们(老板, { keyword: "13644445555" })).toEqual(["C子表"]);
     expect(await 名们(老板, { keyword: "13377778888" })).toEqual([]);
-  });
-
-  it("座机（12-01）：联系人号码子表里只有座机的客户，按完整号、带区号横杠、不带区号的后段都搜得到；手机号照旧；「手机号」筛选仍不认座机", async () => {
-    for (const k of ["02188889999", "021-88889999", "021 8888 9999", "88889999"]) expect(await 名们(老板, { keyword: k }), k).toEqual(["C子表"]);
-    expect(await 名们(老板, { keyword: "13644445555" })).toEqual(["C子表"]);
-    expect(await 名们(老板, { keyword: "13722223333" })).toEqual(["B联系人"]);
-    expect(await 名们(老板, { keyword: "02177778888" })).toEqual([]);
-    expect(await 名们(老板, { phone: "88889999" })).toEqual([]);
-    // 选客户弹窗、全局搜索那条路（onlyPicker）
-    const 弹窗 = async (谁: string, k: string) => 以谁的身份(谁, async () => (await prisma.customer.findMany({ where: await 客户关键词条件(k, true, 谁), select: { name: true } })).map((r) => r.name));
-    expect(await 弹窗(老板, "021-88889999")).toEqual(["C子表"]);
-    expect(await 弹窗(老板, "13644445555")).toEqual(["C子表"]);
-    // 联系人删进回收站的座机不算
-    await prisma.contact.updateMany({ where: { customerId: (await prisma.customer.findFirstOrThrow({ where: { name: "C子表" } })).id, name: "采购" }, data: { deletedAt: new Date() } });
-    expect(await 名们(老板, { keyword: "88889999" })).toEqual([]);
-  });
-
-  it("座机：电话「藏」着的人（销售教练）搜座机号也搜不到（关键词列表、弹窗两条路）", async () => {
-    await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
-    expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
-    expect(await 名们(藏号的, { keyword: "021-88889999" })).toEqual([]);
-    const 弹窗 = await 以谁的身份(藏号的, async () => (await prisma.customer.findMany({ where: await 客户关键词条件("88889999", true, 藏号的), select: { name: true } })).map((r) => r.name));
-    expect(弹窗).toEqual([]);
   });
 
   it("号码片段：明写的 +86 / 0086 去掉，只裸写 86 的短片段不猜", () => {

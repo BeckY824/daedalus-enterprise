@@ -47,14 +47,14 @@ export function 像号码(q: string): string | null {
 /**
  * 按号码找时，各张表里号键（去空格、横杠、括号、+，全角转半角）包含这串数字的行 id（批次 20a）。
  * 裸 SQL 只取 id，行照旧经 prisma 限定层取，可见范围不放宽；每张最多先取 200 个候选。
- * 联系人连号码子表（ContactMethod 的手机号 / WhatsApp / 座机）一起比：老 Contact.phone 只存一个号，多出来的号只在子表里
+ * 联系人连号码子表（ContactMethod 的手机号 / WhatsApp）一起比：老 Contact.phone 只存一个号，多出来的号只在子表里
  */
 async function 号码命中的id(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
   const p = 包含模式(片段);
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
   const [联系人, 散的, 渠道] = await Promise.all([
     取(
-      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)) LIMIT 200`,
+      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp') AND ${号键SQL("m.value")} GLOB ?)) LIMIT 200`,
       p,
       p,
     ),

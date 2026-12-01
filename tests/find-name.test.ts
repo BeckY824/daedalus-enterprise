@@ -47,17 +47,6 @@ describe("名字在别处", () => {
     expect((await 名字在别处("周经理", 原样))[0]).toMatchObject({ 表: "团队成员" });
   });
 
-  it("按号码找：联系人号码子表里的座机也认（12-01），手机号照旧", async () => {
-    const u = await prisma.user.create({ data: { email: "l", name: "负责人", title: "销售", role: "SALES", password: "x" } });
-    const c = await prisma.customer.create({ data: { name: "某客户", phone: "", salesOwnerId: u.id } });
-    const 联 = await prisma.contact.create({ data: { name: "座机联系人", phone: null, customerId: c.id } });
-    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "landline", value: "010-12345678", numberKey: "01012345678" } });
-    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "phone", value: "13500001111", numberKey: "13500001111" } });
-    for (const 号 of ["01012345678", "12345678"]) expect((await 名字在别处("找号", 原样, { 号码: 号 })).map((x) => x.表), 号).toContain("联系人");
-    expect((await 名字在别处("找号", 原样, { 号码: "13500001111" })).map((x) => x.表)).toContain("联系人");
-    expect(await 名字在别处("找号", 原样, { 号码: "01099990000" })).toEqual([]);
-  });
-
   it("成员那条不给电话——那是同事的私人号码，不是客户资料", async () => {
     await prisma.user.create({ data: { email: "z", name: "周经理", title: "经理", role: "SALES", password: "x" } });
     const r = await 名字在别处("周经理", 原样);
