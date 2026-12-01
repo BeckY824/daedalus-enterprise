@@ -2935,6 +2935,8 @@ button.ais-hd-b { cursor: pointer; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-num { font-variant-numeric: tabular-nums; }
 /* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
+.chan-num-money { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
+.chan-num-money .chan-num-note { font-size: var(--fs-note); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 累计成交下一行「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
 .chan-num-lost { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; }
 .chan-num-lost .chan-lost-note { font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 渠道总览看板（11-03，ChannelDash.tsx）：一排 6 个数 / 漏斗·分布·预警 / 三层转化率·TOP5。按看板自己的宽度排（container query），
@@ -3214,6 +3216,7 @@ button.ais-hd-b { cursor: pointer; }
 .pipe-dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; flex: none; }
 .pipe-n { font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 这一列压着多少钱。管道是拿来看钱怎么分布的，只数张数看不出这个 */
+.pipe-pending { margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 列头合计下一行：「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
 .pipe-sum { margin-left: auto; font-size: var(--fs-note); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 几种币种并排时可能放不下，悬停看全 */
 .pipe-bar { height: 3px; border-radius: 999px; opacity: 0.5; margin: var(--s2) 0 var(--s3); }
 .pipe-empty { padding: var(--s4) 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }

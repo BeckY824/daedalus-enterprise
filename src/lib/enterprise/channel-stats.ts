@@ -77,6 +77,8 @@ export type 统计用项目 = {
   result: string | null;
   amount: number;
   currency: string;
+  /** 金额待核（Project.amountPending，E-658 二）：照旧计入累计成交，只数个数、列上注「含待核 N 单」；不给 = 不待核 */
+  amountPending?: boolean;
   /** 线索验证的判定（EntLeadVerify.verdict）；没有那一行 = null / 不给（当没判）。有效线索 只认「有效线索」 */
   判定?: string | null;
   /** 项目创建时间：按时间段（本月 / 本季 / 自定义）算列表统计时用（2D），不给只进「全部」 */
@@ -118,6 +120,8 @@ export type 渠道统计 = {
   /** 这批渠道项目里待认领的个数（没算进上面任何一格）；没有 = 不给，界面不显示 */
   待认领?: number;
   累计成交: 币种合计[];
+  /** 累计成交里金额待核的单数（已含在累计成交里）；没有 = 不给，界面不注 */
+  累计成交待核?: number;
   当前投入: 币种合计[];
   /** 总投入产出比；算不了是 null，原因见 产出比说明 */
   产出比: number | null;
@@ -317,6 +321,12 @@ export function 合计(行: { amount: number; currency: string }[]): 币种合�
   return [...m.entries()].map(([币种, 合]) => ({ 币种, 合计: 分(合) })).sort((a, b) => b.合计 - a.合计);
 }
 
+/** 累计成交里待核的单数（算成交 那批里 amountPending 的）；0 = 不给这一项 */
+export function 成交待核数(们: Pick<统计用项目, "amountPending">[]): { 累计成交待核?: number } {
+  const n = 们.filter((p) => p.amountPending).length;
+  return n > 0 ? { 累计成交待核: n } : {};
+}
+
 /** 总投入产出比，两位小数 */
 export function 算产出比(成交: 币种合计[], 投入: 币种合计[]): { 产出比: number | null; 产出比说明: string | null } {
   const 投 = 投入.filter((x) => x.合计 !== 0);
@@ -353,6 +363,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
     const 商机 = 在("商机");
     const 订单 = 在("订单");
     const 累计成交 = 合计(项.filter(算成交));
+    const 成交待核 = 成交待核数(项.filter(算成交));
     const 当前投入 = 合计(投入按渠道.get(c.id) ?? []);
     out[c.id] = {
       关联线索: 线索.length,
@@ -364,6 +375,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
       关联项目: 项.length,
       ...(待认领数 > 0 ? { 待认领: 待认领数 } : {}),
       累计成交,
+      ...成交待核,
       当前投入,
       ...算产出比(累计成交, 当前投入),
       累计运营天数: 运营天数(c.createdAt, c.endDate, 今天),
@@ -402,6 +414,7 @@ export function 合并统计(统计们: 渠道统计[]): 渠道统计 {
     关联项目: 加("关联项目"),
     ...(统计们.some((x) => x.待认领) ? { 待认领: 统计们.reduce((s, x) => s + (x.待认领 ?? 0), 0) } : {}),
     累计成交,
+    ...(统计们.some((x) => x.累计成交待核) ? { 累计成交待核: 统计们.reduce((s, x) => s + (x.累计成交待核 ?? 0), 0) } : {}),
     当前投入,
     ...算产出比(累计成交, 当前投入),
     累计运营天数: 统计们.reduce((m, x) => Math.max(m, x.累计运营天数), 0),
