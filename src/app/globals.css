@@ -149,7 +149,6 @@
 
   /* ---------- 几个外观钩子（2026-09-28） ----------
      每一个都等于原来写死的那个值，所以加上它们界面一个像素都不变；暗黑要换的在 dark.css 里换值。 */
-  --seal: var(--ink);                  /* 你确认的那一下（建议卡落的印） */
   /* 左栏当前项的底：16a 起不用蓝底（蓝留给要人点的东西）。2026-11 PR2 外壳（原型 g.feel / g.nav）：
      浅灰底改成白底 + 一层很薄的阴影，像从灰色侧栏里浮起来的一块（Apple 侧栏的选中态）；
      阴影只给明亮（下面 .rail-on-bg 那条），暗黑用自己的 --nav-on-bg、不带阴影 */
@@ -2553,7 +2552,10 @@ button.ais-hd-b { cursor: pointer; }
 .prop-f-wrap { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
 .prop-f > .ant-input, .prop-f > .ant-select, .prop-f > .ant-picker, .prop-f > .amount-text { min-width: 0; max-width: 100%; }
 .prop-f-block { flex-basis: 100%; align-items: flex-start; }
+.prop-f-block > .prop-f-src.is-open { white-space: normal; overflow-wrap: anywhere; } /* 补画像来源句触屏点开看全文（平时一行省略） */
 .prop-f-block > *:last-child { flex: 1; }
+.prop-f-block.prop-f-wrapsrc { flex-wrap: wrap; } /* 补画像：来源句单独占一行（所有宽度；不用 :has，老内核会退化成 0 宽） */
+.prop-f-block > .prop-f-src { flex: 1 1 100%; }
 /* 内容框 + 下面那一行无意义沟通提示（F-052）叠成一列；min-width 0 让提示的省略号生效、不撑宽卡片 */
 .prop-f-stack { display: flex; flex-direction: column; min-width: 0; }
 /* 整行的多选（AI 卡的阻碍原因）：占满剩下的宽，长标签不把卡撑宽 */
@@ -2622,9 +2624,30 @@ button.ais-hd-b { cursor: pointer; }
 .prop-done-t { flex: 1 1 180px; min-width: 0; }
 /* 落印下面一行：顺带按必填推了一格、推到哪（11-20）。回执句子，同其它回执折行（手机上没有悬停，截了就看不全） */
 .prop-done-push { flex-basis: 100%; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border: 1.5px solid var(--seal); border-radius: var(--r-ctl); color: var(--seal); font-size: var(--fs-min); font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; rotate: -2deg; }
-.prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease-spring) both; }
-@keyframes prop-seal { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
+.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: 20px; border-radius: var(--r-ctl); background: var(--success-bg); color: var(--success-text); font-size: var(--fs-min); font-weight: 500; font-variant-numeric: tabular-nums; }
+.prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease) both; }
+@keyframes prop-seal { from { opacity: 0; } to { opacity: 1; } }
+/* 补画像回执逐项退回（E-535）：每项文字折行（回执明细，同 .prop-done-push 折行，不省略），长状态另起一行，退回按钮 / 短状态靠右不缩 */
+.proj-profile-ai { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
+.proj-profile-ai-rec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.proj-profile-ai-rec + .proj-profile-ai-rec { padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.proj-profile-ai-more { align-self: flex-start; }
+.prof-undo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.prof-undo > .prop-done-items { align-self: stretch; }
+.prop-done-items { flex-basis: 100%; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.prop-done-item { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.prop-done-item-t { flex: 1 1 0; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.prop-done-item-b, .prop-done-item-s { flex: none; white-space: nowrap; }
+.prop-done-item-b { position: relative; z-index: 1; }
+.prop-done-item-s { color: var(--text-muted); }
+.prop-done-item-s.is-long { flex-basis: 100%; white-space: normal; }
+.prof-undo > .prop-done-item-h { flex-basis: auto; align-self: stretch; }
+.prop-done-item-h { flex-basis: 100%; min-width: 0; color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .prop-done-items { gap: 0; } .prop-done-item { min-height: 44px; } .prop-done-item-b, .prof-undo-all, .prop-done-acts > .cli-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; } .prop-done-acts > .cli-link { justify-content: center; } .prop-done-item-b, .prof-undo-all { justify-content: flex-end; } }
+/* 下一步灰字里的「项目看板」「项目画像」行内链接：手机上可点区扩到 ≥44 高，行高和视觉不变（伪元素扩区，11-29，3706 实操 390 宽 16–36） */
+.prop-done-item-h .cli-link, .prop-done-item-hi .cli-link { display: inline-block; white-space: nowrap; }
+.prof-undo-all { position: relative; z-index: 1; }
+@media (max-width: 767px) { .prop-done-item-h .cli-link, .prop-done-item-hi .cli-link { position: relative; } .prop-done-item-h .cli-link::after, .prop-done-item-hi .cli-link::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); } }
 .prop-done-acts { display: inline-flex; align-items: center; gap: 12px; }
 /* 撤销：墨擦掉，框从实线的墨色褪回铅笔。比落印快——反悔不该还要等一段戏 */
 .prop.is-unsealed { animation: prop-unseal var(--t) var(--ease) both; }
@@ -7160,3 +7183,10 @@ button.proj-miss-chip { cursor: pointer; }
 .ls-release-gap { margin-bottom: 12px; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
+/* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
+.profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); }
+.profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
+.profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: 28px; cursor: pointer; }
+.profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
+@media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
+@media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }

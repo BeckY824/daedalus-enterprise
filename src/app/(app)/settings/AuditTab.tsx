@@ -1,9 +1,12 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { Table, Tag, Alert } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 明细文字 } from "@/lib/audit-detail";
 import { useBusiness } from "@/lib/business-client";
+import { AI明细行们 } from "./audit-ai-detail";
+import AuditProfileUndo from "./AuditProfileUndo";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
 
@@ -64,6 +67,8 @@ const ENTITY_LABEL: Record<string, string> = {
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };
+const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r.detail.includes('"画像"');
+
 const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_undo: "default",
@@ -77,6 +82,9 @@ const ACTION_COLOR: Record<string, string> = {
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
 export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: AuditRow[]; 导出?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
   const b = useBusiness();
+  /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
+  const [撤态, set撤态] = useState<Record<string, string>>({});
+  const 报状态 = useCallback((id: string, 句: string) => set撤态((c) => (c[id] === 句 ? c : { ...c, [id]: 句 })), []);
   return (
     <>
               <Alert
@@ -100,8 +108,9 @@ export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: Audit
                   rowExpandable: (r) => !!(r.summary || r.detail),
                   expandedRowRender: (r) => (
                     <div className="audit-detail">
+                      {是补画像(r) && <AuditProfileUndo id={r.id} 报状态={报状态} />}
                       <div className="audit-detail-sum">{r.summary}</div>
-                      {明细文字(r.detail)}
+                      {AI明细行们(r, 撤态[r.id]) ? <pre style={{ margin: 0, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-all", color: "var(--ink-soft)" }}>{AI明细行们(r, 撤态[r.id])!.join("\n")}</pre> : 明细文字(r.detail)}
                     </div>
                   ),
                 }}

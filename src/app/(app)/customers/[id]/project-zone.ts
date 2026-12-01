@@ -5,10 +5,12 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 取转走回执 } from "@/lib/project/profile-receipts";
 import { 读项目详情 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -127,9 +129,10 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
  *   - 当前 = 选中那个项目的详情数据，和项目详情页同一个取数（projects/[id]/load.ts），权限 props 一个算法
  *   - 不数锁：受限客户详情（restricted.ts，只负责项目的人）连同事在推项目的个数也不给，锁数恒 0
  *   - 不取留痕：客户详情右栏不摆「项目进程变更」卡（挪进「历史变更」弹窗，11-24），当前项目不取那 200 条节点记录（load.ts 读项目详情）
+ *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -159,8 +162,12 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
   const 按部门 = 只看.length > 0 && !(await 读市场身份(me.id)); // 没有市场角色、按部门认的市场成员：客户页没有「我分出去的」切换（身份读过一次已缓存）
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
-  const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
+  // 我写入的补画像、项目已转走 / 进公海：写入人进不了项目页，在客户详情项目区给一条只读回执（企业版；出错当没有）
+  const [转走回执, 后售们] = await Promise.all([
+    企业版() && !选项?.不取回执 ? 取转走回执(me, customerId, new Set(可看.map((p) => p.id))).catch(() => []) : Promise.resolve([]),
+    后售项目们(页签们.map((p) => ({ ...p, customerId }))),
+  ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
   const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
-  return { customerId, ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
+  return { customerId, ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

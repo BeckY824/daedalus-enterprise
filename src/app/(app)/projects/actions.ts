@@ -5,6 +5,8 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 额度话 } from "@/lib/enterprise/release-cap";
+import { 忽略动作 } from "@/lib/project/profile-suggest";
+import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -940,6 +942,56 @@ export async function 改项目画像Action(projectId: string, patch: 画像改�
     }
     return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}) } : r;
   } catch (e) { return 不在了(e); }
+}
+
+/** 人点了「忽略」：记在这条沟通上，同一条之后不再提醒（记操作日志，不加表） */
+export async function 忽略画像建议Action(projectId: string, followUpId: string): Promise<{ ok: boolean }> {
+  const me = await requireUser();
+  try {
+    // 只有出得了卡的人（项目负责人）才有「忽略」可记：别人给任意一条沟通记忽略，会让负责人那边不再出卡
+    const 项目 = await prisma.project.findFirst({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true } });
+    if (!项目 || 项目.ownerId !== me.id || !能管项目(me, 项目, await 权限组织())) return { ok: false };
+    const f = await prisma.followUp.findFirst({ where: { id: String(followUpId ?? ""), projectNode: { projectId: String(projectId ?? "") } }, select: { id: true } });
+    if (!f) return { ok: false };
+    await recordAudit({ user: me, action: 忽略动作, entity: "FollowUp", entityId: f.id, summary: "忽略了 AI 的补画像建议" });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** 项目页加载时取回「我、这个项目」确认写入（不限时间）且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
+export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return [];
+    const id = String(projectId ?? "");
+    const 项目 = await prisma.project.findFirst({ where: { id }, select: { ownerId: true, pooledAt: true } });
+    if (!项目 || !能管项目(me, 项目, await 权限组织())) return [];
+    return await 取恢复回执(me, id);
+  } catch {
+    return [];
+  }
+}
+
+/** 操作记录里一条 AI 补画像：只有确认写入的本人拿得到每一项的去向（拿到才给撤销 / 逐项退回入口），别人只看记录。撤销本身走 undoProposal，同一个函数 */
+export async function 取补画像撤销态Action(审计号: string): Promise<补画像撤销态 | null> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return null;
+    return await 取撤销态(me, String(审计号 ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 补画像撤销 / 逐项退回的入口（操作记录、项目画像那块用）：转给 dashboard/apply 的 undoProposal，
+ * 和回执是同一个撤回函数、同一套权限校验（只限确认写入的本人）。动态引入：apply 那边已经引了本文件，不能静态互引
+ */
+export async function 撤回补画像Action(projectId: string, 号: string, 项们?: string[]) {
+  const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+  return undoProposal({ kind: "project_profile", customerId: "", projectId: String(projectId ?? ""), 号: String(号 ?? "") }, 项们);
 }
 
 /** 企业版 MQL 人工判定：线索验证上判合格（推到线索推进）/ 不合格（退回潜客培育 + 培育跟进计划） */
