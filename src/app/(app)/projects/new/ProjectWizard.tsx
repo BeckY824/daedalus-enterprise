@@ -34,6 +34,7 @@ import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
+import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
@@ -1315,7 +1316,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
   }
   // 公海里已标无效的（X-137）：谁都领不了，不给「去领取」；有恢复权限的给「恢复有效」，没权限的说找谁
   if (查.状态 === "公海待捞" && 查.已标无效) {
-    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={恢复了 ?? 捞回了} /> : <span className="cu-said">{查重提示.找管理员恢复}</span>}</div>{协同}</div>} />;
+    return <Alert type="error" showIcon title={去符号(查.提示)} description={<div><div>{撞?.name ? `${撞.name} · ` : ""}在公海 · 已标无效</div><div className="prop-err-act">{查.可恢复 ? <RestoreInvalidKey 类型={类型} 值={查.值} 恢复了={恢复了 ?? 捞回了} /> : <><span className="cu-said">{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={查.值} /></>}</div>{协同}</div>} />;
   }
   // 市场成员撞上公海（F-016）：就地「领取并记沟通」，领了自动分给销售；公海页他领不了，不给「去领取」。
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）
