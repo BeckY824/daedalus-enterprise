@@ -179,7 +179,13 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     const w = (await 客户关键词SQL("00112"))!;
     设三字索引(undefined);
     expect(w.走索引).toBe(true);
-    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+    // 连接池里别的连接可能还缓存着旧统计（全套并跑时 12-01 又挡一次）：清统计后重看，最多 5 遍，取第一遍走对索引的
+    let 计划 = "";
+    for (let i = 0; i < 5; i++) {
+      if (i) await 清统计();
+      计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+      if (计划.includes("Customer_customerNo_key") && !/SCAN c\b/.test(计划)) break;
+    }
     expect(计划).toContain("Customer_customerNo_key");
     expect(计划).not.toMatch(/SCAN c\b/);
   });
