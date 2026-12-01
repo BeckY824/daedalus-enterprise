@@ -45,10 +45,11 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
   if (!企.ok) return 企;
   const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
   let 打码对不上 = false;
+  const 用过 = new Map<string, number>();
   const 交的号们 = input.企业 && Array.isArray(input.企业.号码们)
     ? input.企业.号码们.map((r) => {
         if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
-        const 认 = 认回其一(r.value, r.kind, 原号们);
+        const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
         if ("不认" in 认) { 打码对不上 = true; return r; }
         return { ...r, value: 认.号 };
       })

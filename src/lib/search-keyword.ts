@@ -185,12 +185,12 @@ const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WH
 /*
   公海客户的号码只认整号（防止拿片段试探打码号）：
   每个电话 / 微信 / 邮箱条件拆成两句——不在公海的客户照旧片段包含；在公海的客户只认整号（号键整串相等）或整串相等（微信、邮箱等）。
-  两句都写成各自子查询里的 customerId [NOT] IN (SELECT customerId FROM CustomerPool)（主键索引，不物化 7 万行），外层仍是 c.id IN (…)，走索引的判断不变。
+  两句都写成各自子查询里的相关子查询 [NOT] EXISTS (SELECT 1 FROM CustomerPool pp WHERE pp.customerId = …)（主键索引逐行点查，不物化 7 万行；IN 子查询在 7 万行库上会物化），外层仍是 c.id IN (…)，走索引的判断不变。
   整号 = 搜的号码片段（去空格横杠、+86 / 0086）≥ 7 位（手机 11 位、座机含区号 ≥ 7 位）时，库里那一侧号键 = 它（手机另认库里带 86 / 0086 的老写法）；
   不到 7 位的片段对公海客户不命中任何号码。
 */
-const 池内SQL = (id: string) => `${id} IN (SELECT "customerId" FROM "CustomerPool")`;
-const 池外SQL = (id: string) => `${id} NOT IN (SELECT "customerId" FROM "CustomerPool")`;
+const 池内SQL = (id: string) => `EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = ${id})`;
+const 池外SQL = (id: string) => `NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = ${id})`;
 type 条 = { sql: string; values: string[] };
 const 占位们 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
@@ -309,18 +309,22 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   const 键们 = 整号键们(phone);
   const 出: 条[] = [];
   const 活 = `t."deletedAt" IS NULL`;
-  if (全) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND t.name GLOB ?)`, values: [pattern] });
   const 片: 条[] = [];
   if (比号) {
     片.push({ sql: "t.phone GLOB ?", values: [pattern] }, { sql: "t.phone GLOB ?", values: [phonePattern] });
     if (phone) 片.push({ sql: 联系人号键SQL(), values: [phonePattern] });
   }
   if (全) 片.push({ sql: "t.email GLOB ?", values: [pattern] }, { sql: "t.wechat GLOB ?", values: [pattern] });
-  if (片.length) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND ${池外SQL('t."customerId"')} AND (${片.map((x) => x.sql).join(" OR ")}))`, values: 片.flatMap((x) => x.values) });
   const 整: 条[] = [];
   if (比号 && 键们.length) 整.push({ sql: 联系人号键整SQL(键们.length), values: 键们 });
   if (全) { const e = 整串模式(k, true); 整.push({ sql: "t.email GLOB ?", values: [e] }, { sql: "t.wechat GLOB ?", values: [e] }); }
-  if (整.length) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND ${池内SQL('t."customerId"')} AND (${整.map((x) => x.sql).join(" OR ")}))`, values: 整.flatMap((x) => x.values) });
+  // 池外片段包含、池内整串相等合成一次 Contact 扫描：GLOB 写在前，池判断只对 GLOB 中了的行点查
+  const 两路: 条[] = [];
+  // 姓名不分公海，也并进同一次扫描
+  if (全) 两路.push({ sql: "t.name GLOB ?", values: [pattern] });
+  if (片.length) 两路.push({ sql: `((${片.map((x) => x.sql).join(" OR ")}) AND ${池外SQL('t."customerId"')})`, values: 片.flatMap((x) => x.values) });
+  if (整.length) 两路.push({ sql: `((${整.map((x) => x.sql).join(" OR ")}) AND ${池内SQL('t."customerId"')})`, values: 整.flatMap((x) => x.values) });
+  if (两路.length) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND (${两路.map((x) => x.sql).join(" OR ")}))`, values: 两路.flatMap((x) => x.values) });
   if (比号 && phone) {
     出.push({ sql: 联系人子表号SQL(true, true), values: [phonePattern] });
     if (键们.length) 出.push({ sql: 联系人子表整号SQL(true, 键们.length), values: 键们 });
@@ -420,13 +424,30 @@ export async function 客户关键词条件(raw: unknown, onlyPicker = false, us
  * 联系人列表 / 全局搜索（Prisma 写法）里联系人电话、微信那两格怎么比：所属客户不在公海 = 包含；在公海 = 整号 / 整串相等（见 整号键们）。
  * 比号 = false（电话藏着的人）只比微信。返回的是 OR 的几项，调用方并进自己的 OR
  */
-export function 联系人号码微信条件(w: string, 比号: boolean): Prisma.ContactWhereInput[] {
+export async function 联系人号码微信条件(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
   const phone = 号码片段(w);
-  const 键们 = 整号键们(phone);
+  // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
+  const ids = await 公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]);
   return [
     { customer: { pool: null }, OR: [...(比号 ? [{ phone: { contains: phone ?? w } }] : []), { wechat: { contains: w } }] },
-    { customer: { pool: { isNot: null } }, OR: [...(比号 && 键们.length ? [{ phone: { in: 键们 } }] : []), { wechat: { equals: w } }] },
+    ...(ids.length ? [{ id: { in: ids } }] : []),
   ];
+}
+
+/**
+ * 公海客户名下的联系人里，电话（号键整号相等，库里带 +86 / +1 / 空格横杠的老写法照样认）、微信、邮箱（整串相等、不分大小写）命中这个词的联系人 id。
+ * 没删的联系人；整号不足 7 位时电话不命中任何行（整号键们 为空）
+ */
+export async function 公海联系人整号命中(w: string, 列们: readonly ("phone" | "wechat" | "email")[]): Promise<string[]> {
+  const 键们 = 列们.includes("phone") ? 整号键们(号码片段(w)) : [];
+  const e = 整串模式(w, true);
+  const 句: string[] = [], 值: string[] = [];
+  if (键们.length) { 句.push(`${号键SQL('t."phone"')} IN (${占位们(键们.length)})`); 值.push(...键们); }
+  if (列们.includes("wechat")) { 句.push("t.wechat GLOB ?"); 值.push(e); }
+  if (列们.includes("email")) { 句.push("t.email GLOB ?"); 值.push(e); }
+  if (!句.length) return [];
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND (${句.join(" OR ")}) AND ${池内SQL('t."customerId"')}`, ...值);
+  return rows.map((r) => r.id);
 }
 
 /** 线索与客户共用号码片段/Unicode字面规则；裸查询仅取ID，最终列表仍走权限限定。 */

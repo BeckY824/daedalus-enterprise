@@ -14,7 +14,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -50,7 +50,7 @@ import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } 
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -1145,6 +1145,14 @@ export const TOOLS: Tool[] = [
       const 映射: 名映射 = { 人: new Map(), 部门: new Map() };
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (企业版() && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
+      if (企业版()) {
+        // 联系人电话 / 微信 / 邮箱「包含」：公海客户名下的只认整号 / 整串，先 raw SQL 取好 id（query.ts 名映射.联系人整号）
+        const 整号 = 用到的联系人整号(规格, ctx.b);
+        if (整号.length) {
+          映射.联系人整号 = new Map();
+          for (const x of 整号) 映射.联系人整号.set(联系人整号键(x.列, x.值), await 公海联系人整号命中(x.值, [x.列]));
+        }
+      }
       for (const n of 名字.人) {
         let 们 = await prisma.user.findMany({ where: { name: n }, select: { id: true } });
         if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n } }, select: { id: true } });

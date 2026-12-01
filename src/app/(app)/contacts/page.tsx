@@ -26,12 +26,13 @@ export default async function ContactsPage({
   const 藏号 = !!词 && (await 号码藏着());
   const 号码条件 = 词 && !藏号 ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
 
+  const 号码微信 = 词 ? await 联系人号码微信条件(词, !藏号) : [];
   const where: Prisma.ContactWhereInput = 词
     ? {
         OR: [
           { name: { contains: 词 } },
           // 号码、微信（搜索框写着能搜微信，2026-10-02 排查 H6）：公海客户名下的联系人只认整号 / 整串相等（防片段试探打码号）
-          ...联系人号码微信条件(词, !藏号),
+          ...号码微信,
           { customer: { name: { contains: 词 } } },
           // 客户名称选填（11-19）：没全称的客户按简称也搜得到他的联系人（同 relate-actions）
           { customer: { shortName: { contains: 词 } } },

@@ -219,15 +219,22 @@ export function 录入电话(v: string | null | undefined, opts: { 必填: boole
   return r;
 }
 
-export const 打码号对不上话 = "号码已打码，请刷新后再改";
+export const 打码号对不上话 = "号码已打码，领回后再改";
 
 /**
  * 号码几行（多个原号）里认回打码号：同种类里能对上这个打码样子的原号不止一个（两个不同的号打出同一个样子，公海码尤其容易：只留前 3 后 4 / 座机只留区号）时
- * 不认、不猜第一个（审查可改 ①，猜错会把另一个号覆盖掉）：返回 { 不认: true }，调用方回 打码号对不上话。对上一个返回它，一个都对不上原样返回交回的值（交给后面的校验去拒）。
+ * 按同种类出现顺序逐个对应（同 打码还原，调用方一次提交共用一个 用过 表）；提交里同一个样子比原号多、对不上才返回 { 不认: true }，调用方回 打码号对不上话。对上一个返回它，一个都对不上原样返回交回的值（交给后面的校验去拒）。
  */
-export function 认回其一(交回: string, 种类: string, 原们: readonly { kind: string; value: string }[]): { 号: string } | { 不认: true } {
+export function 认回其一(交回: string, 种类: string, 原们: readonly { kind: string; value: string }[], 用过: Map<string, number> = new Map()): { 号: string } | { 不认: true } {
   const 对上 = [...new Set(原们.filter((o) => o.kind === 种类 && o.value && 认回打码号(交回, o.value) === o.value).map((o) => o.value))];
-  if (对上.length > 1) return { 不认: true };
+  if (对上.length > 1) {
+    // 几个原号打出同一个样子：按同种类、同样子在提交里出现的顺序逐个对应原号的先后（同 打码还原），不够对的才不认
+    const 键 = `${种类}\u0000${交回}`;
+    const i = 用过.get(键) ?? 0;
+    if (i >= 对上.length) return { 不认: true };
+    用过.set(键, i + 1);
+    return { 号: 对上[i] };
+  }
   return { 号: 对上[0] ?? 交回 };
 }
 

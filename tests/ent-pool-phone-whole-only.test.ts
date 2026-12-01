@@ -48,6 +48,11 @@ beforeAll(async () => {
   await 造("cpool", 池, 占位.id);
   await raw.customerPool.create({ data: { customerId: "cpool", reason: "手动", at: new Date(Date.UTC(2026, 9, 1)) } });
   await 造("cown", 名下, u.id);
+  // 库里存带格式的老写法（+86 / +1 / 空格横杠）、微信大小写混着的公海联系人：整号搜得到
+  await raw.customer.create({ data: { id: "cfmt", name: "池客户戊", phone: "", salesOwnerId: 占位.id } });
+  await raw.customerPool.create({ data: { customerId: "cfmt", reason: "手动", at: new Date(Date.UTC(2026, 9, 1)) } });
+  await raw.contact.create({ data: { id: "pfmt1", name: "联系fmt1", phone: "+86 139-1234-9876", wechat: "WeChatAbCd77", customerId: "cfmt", isPrimary: true } });
+  await raw.contact.create({ data: { id: "pfmt2", name: "联系fmt2", phone: "+1 650-555-0123", customerId: "cfmt" } });
   忘掉企业版范围();
 }, 120_000);
 afterAll(async () => {
@@ -132,6 +137,15 @@ describe("选客户弹窗、全局搜索、联系人页", () => {
     expect(await 全(词们.名下手机片段)).toContain(名下.name);
     expect(await 全(词们.名下微信片段)).toContain("联系cown");
   });
+  it("联系人页 / 全局搜索联系人组：库里存 +86 / +1 写法整号搜得到、微信大小写不同整号搜得到", async () => {
+    for (const f of [页, 全]) {
+      expect(await f("13912349876")).toContain("联系fmt1");
+      expect(await f("+1 650-555-0123")).toContain("联系fmt2");
+      expect(await f("wechatabcd77")).toContain("联系fmt1");
+      expect(await f("2349876")).not.toContain("联系fmt1");
+      expect(await f("echatabcd")).not.toContain("联系fmt1");
+    }
+  });
   it("联系人页搜索框", async () => {
     for (const k of [词们.池手机片段, 词们.池微信片段]) expect(await 页(k)).not.toContain("联系cpool");
     expect(await 页(词们.池手机整号)).toContain("联系cpool");
@@ -151,6 +165,14 @@ describe("AI：query_records 联系人表、找人按号码", () => {
     expect(await 查("微信", 词们.池微信整号)).toContain("联系cpool");
     expect(await 查("电话", 词们.名下手机片段)).toContain("联系cown");
     expect(await 查("微信", 词们.名下微信片段)).toContain("联系cown");
+  });
+  it("query_records 联系人：库里存 +86 / +1 写法整号搜得到、微信大小写不同整号搜得到，片段搜不到", async () => {
+    expect(await 查("电话", "13912349876")).toContain("联系fmt1");
+    expect(await 查("电话", "+1 650 555 0123")).toContain("联系fmt2");
+    expect(await 查("电话", "6505550123")).not.toContain("联系fmt2");
+    expect(await 查("电话", "1234987")).not.toContain("联系fmt1");
+    expect(await 查("微信", "wechatabcd77")).toContain("联系fmt1");
+    expect(await 查("微信", "WECHATABCD")).not.toContain("联系fmt1");
   });
   it("找人按号码（名字在别处）：手机、座机", async () => {
     const 找 = async (p: string) => JSON.stringify(await 以谁的身份(总管理, () => 名字在别处(p, (x) => x, { 号码: p, 我: 总管理 })));

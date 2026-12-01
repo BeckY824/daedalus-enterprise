@@ -455,7 +455,7 @@ export default async function CustomerDetailPage({
       }))}
       tasks={customer.tasks.map((t) => ({
         id: t.id,
-        title: t.title,
+        title: 公海文字打码(t.title, 在公海),
         dueAt: scheduleValue(t.dueAt, t.dueOn),
         dueHasTime: t.dueHasTime,
         done: t.done,
@@ -465,7 +465,7 @@ export default async function CustomerDetailPage({
         customer.plans[0]
           ? {
               id: customer.plans[0].id,
-              subject: customer.plans[0].subject,
+              subject: 公海文字打码(customer.plans[0].subject, 在公海),
               plannedAt: scheduleValue(customer.plans[0].plannedAt, customer.plans[0].plannedOn)!,
               plannedHasTime: customer.plans[0].plannedHasTime,
               method: customer.plans[0].method,
@@ -482,7 +482,7 @@ export default async function CustomerDetailPage({
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
       待办计划={待办计划
         ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
+            .map((p) => ({ id: p.id, subject: 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

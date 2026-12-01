@@ -38,7 +38,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
   const 项目条件 = 词们.map((w) => ({ OR: [{ name: { contains: w } }, { customer: { name: { contains: w } } }, { customer: { shortName: { contains: w } } }] }));
-  const 联系人条件 = 词们.map((w) => ({ OR: [{ name: { contains: w } }, ...联系人号码微信条件(w, !藏号)] }));
+  const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
   const [客户们, 项目们, 联系人们] = await Promise.all([
     prisma.customer.findMany({

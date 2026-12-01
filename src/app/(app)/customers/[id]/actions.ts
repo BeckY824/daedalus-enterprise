@@ -14,7 +14,7 @@ import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 领取 } from "../pool-actions";
 import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
@@ -969,10 +969,11 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     */
     const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
     let 打码对不上 = false;
+    const 用过 = new Map<string, number>();
     const 交的号们 = 企业版() && input.企业 && Array.isArray(input.企业.号码们)
       ? input.企业.号码们.map((r) => {
           if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
-          const 认 = 认回其一(r.value, r.kind, 原号们);
+          const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
           if ("不认" in 认) { 打码对不上 = true; return r; }
           return { ...r, value: 认.号 };
         })
@@ -1254,7 +1255,7 @@ export async function deleteContact(id: string) {
     const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海), email: 字(c.email), wechat: 字(c.wechat), remark: c.remark,
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };

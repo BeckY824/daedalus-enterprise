@@ -34,7 +34,6 @@ import {
 } from "../constants";
 import { 同名们, 后售培育名 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
-import { 号码片段, 整号键们 } from "../search-terms";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
 
@@ -850,7 +849,29 @@ export type 名映射 = {
    * 不给 = 照旧（后售培育查 0 条、潜客培育含后售）
    */
   后售?: Record<string, unknown>;
+  /**
+   * 联系人的电话 / 微信 / 邮箱「包含」条件里公海那一半：键 = `${列}\u0000${值}`，值 = 公海联系人里整号 / 整串命中的联系人 id
+   * （库里带 +86 / +1 的老号、大小写不同的微信要 raw SQL 才比得对，调用方按 用到的联系人整号 先取好）。不给 = 公海那一半不命中任何行
+   */
+  联系人整号?: Map<string, string[]>;
 };
+
+export const 联系人整号键 = (列: string, 值: string) => `${列}\u0000${值}`;
+
+/** 规格里「联系人」表电话 / 微信 / 邮箱的「包含」条件（含关联上的），调用方据此先取公海那一半的 id */
+export function 用到的联系人整号(s: 查询规格, b?: BusinessConfig): { 列: "phone" | "wechat" | "email"; 值: string }[] {
+  const 出: { 列: "phone" | "wechat" | "email"; 值: string }[] = [];
+  const 收 = (表: 表名, cs: 条件[]) => {
+    if (表 !== "联系人") return;
+    for (const c of cs) {
+      const 列 = 认字段(表, c.字段, b).列;
+      if (c.运算 === "包含" && (列 === "phone" || 列 === "wechat" || 列 === "email")) 出.push({ 列, 值: String(c.值) });
+    }
+  };
+  收(s.表, s.条件);
+  if (s.关联) 收(关联们[s.关联.路径].到, s.关联.条件);
+  return 出;
+}
 
 /** 规格里有没有按项目「节点」比后售培育 / 潜客培育（有才去取 后售条件） */
 export function 用到后售培育(s: 查询规格, b?: BusinessConfig): boolean {
@@ -914,9 +935,10 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
       const v = String(c.值);
       // 公海客户名下的联系人：电话只认整号、微信 / 邮箱只认整串（防片段试探打码号，lib/search-terms 整号键们）；不在公海的照旧包含
       if (表 === "联系人" && (列 === "phone" || 列 === "wechat" || 列 === "email")) {
+        const ids = 映射?.联系人整号?.get(联系人整号键(列, v)) ?? [];
         return { OR: [
           { customer: { pool: null }, [列]: { contains: v } },
-          { customer: { pool: { isNot: null } }, [列]: 列 === "phone" ? { in: 整号键们(号码片段(v)) } : { equals: v } },
+          ...(ids.length ? [{ id: { in: ids } }] : []),
         ] };
       }
       return { [列]: { contains: v } };

@@ -57,6 +57,8 @@ beforeAll(async () => {
     });
   }
   await db.contact.createMany({ data: 联系人 });
+  // 一部分客户在公海（每 3 位一个）：池内 / 池外两路都要有命中
+  await db.customerPool.createMany({ data: Array.from({ length: 20 }, (_, i) => ({ customerId: `kw-${String(i * 3).padStart(2, "0")}`, reason: "手动", at: new Date(Date.UTC(2026, 9, 1)) })) });
 });
 afterAll(async () => { 设三字索引(undefined); await db.$disconnect(); });
 
@@ -84,7 +86,11 @@ async function 两边(k: string) {
     }
     旧sql += sql.slice(位);
     const 旧 = (await db.$queryRawUnsafe<{ id: string }[]>(旧sql, ...values)).map((r) => r.id).sort();
-    return { 新, 旧 };
+    // 公海判断：相关的 [NOT] EXISTS（新）和原来的 x [NOT] IN (SELECT customerId FROM CustomerPool) 命中同一批
+    const 池旧sql = sql.replace(/(NOT )?EXISTS \(SELECT 1 FROM "CustomerPool" pp WHERE pp\."customerId" = (\w+\.(?:"\w+"|\w+))\)/g, (_m, 非, id) => `${id} ${非 ? "NOT IN" : "IN"} (SELECT "customerId" FROM "CustomerPool")`);
+    expect(池旧sql).not.toBe(sql);
+    const 池旧 = (await db.$queryRawUnsafe<{ id: string }[]>(池旧sql, ...values)).map((r) => r.id).sort();
+    return { 新, 旧, 池旧 };
   } finally { spy.mockRestore(); }
 }
 
@@ -100,8 +106,9 @@ const 关键词 = [
 ];
 
 it.each(关键词)("「%s」：IN 子查询和原来的 EXISTS 命中同一批客户", async (k) => {
-  const { 新, 旧 } = await 两边(k);
+  const { 新, 旧, 池旧 } = await 两边(k);
   expect(新).toEqual(旧);
+  expect(新).toEqual(池旧);
 });
 
 it("对拍不是空对空：子表各自真有命中，且有只靠子表才命中的客户", async () => {

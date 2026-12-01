@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { 公海打码号, 公海打码文字, 公海打码行, 是公海码 } from "@/lib/pool-phone-mask";
 import { 认回打码号 } from "@/lib/phone";
+import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 
 describe("公海号码打码规则（E-628 三）", () => {
   it("手机：前 3 后 4", () => {
@@ -35,5 +36,12 @@ describe("公海号码打码规则（E-628 三）", () => {
     expect(认回打码号("010-****", "010-88886666")).toBe("010-88886666");
     expect(认回打码号("wx****", "wxid_abcdef")).toBe("wxid_abcdef");
     expect(是公海码("138****0000", "13812345678")).toBe(false);
+  });
+});
+
+describe("公海文字打码：没有号码原样返回", () => {
+  it("文字里一个号码都没换时，全角数字也不转半角", () => {
+    expect(公海文字打码("第１２次沟通，价格１００", true)).toBe("第１２次沟通，价格１００");
+    expect(公海文字打码("打 13711112222", true)).toBe("打 137****2222");
   });
 });

@@ -66,5 +66,8 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
  */
 export function 公海文字打码<T extends string | null | undefined>(s: T, 在公海: boolean): T {
   if (!在公海 || !s || !/\d|[０-９]/.test(s)) return s;
-  return 逐个号码(s, (m) => 公海打码号(m)) as T;
+  let 换了 = false;
+  const 出 = 逐个号码(s, (m) => { const 码 = 公海打码号(m); if (码 !== m) 换了 = true; return 码; });
+  // 一个号码都没换（文字里没有像号码的）原样返回，不做全角转半角之类的顺手改动
+  return (换了 ? 出 : s) as T;
 }

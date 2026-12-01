@@ -58,7 +58,7 @@ async function 号码命中的id(片段: string): Promise<{ 联系人: string[];
   const [联系人, 散的, 渠道] = await Promise.all([
     取(
       // 公海客户名下的联系人只认整号（防片段试探打码号，整号键们）；不在公海的照旧包含
-      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ((t."customerId" NOT IN (SELECT "customerId" FROM "CustomerPool") AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)))${键们.length ? ` OR (t."customerId" IN (SELECT "customerId" FROM "CustomerPool") AND (${号键SQL('t."phone"')} IN (${键们.map(() => "?").join(", ")}) OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} IN (${键们.map(() => "?").join(", ")}))))` : ""}) LIMIT 200`,
+      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ((NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)))${键们.length ? ` OR (EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} IN (${键们.map(() => "?").join(", ")}) OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} IN (${键们.map(() => "?").join(", ")}))))` : ""}) LIMIT 200`,
       p,
       p,
       ...键们,
