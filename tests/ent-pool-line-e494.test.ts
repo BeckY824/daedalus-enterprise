@@ -41,7 +41,7 @@ import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 公海看领范围 } from "@/lib/enterprise/pool-line";
 import { 带走并记下 } from "@/lib/carry-over-db";
-import { 公海项目线们 } from "@/lib/enterprise/pool-line";
+import { 公海项目线们, 整个公海客户线们, 整个公海项目线们 } from "@/lib/enterprise/pool-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 内贸销管: 人, 外贸条线: 人, 内贸销售: 人, 外贸销售: 人, 没线销售: 人;
@@ -1399,4 +1399,37 @@ describe("E-494 r8（r7 审查可改 3 条 + r6 跟进记录挂项目公海）",
     expect(r.结果.every((x) => String(x["原因"]).startsWith("R8B"))).toBe(true);
     expect(r.总数).toBe(25);
   }, 60_000);
+});
+
+describe("整个公海判线表与读者无关（原负责人回避不污染共享缓存）", () => {
+  const 造 = async () => {
+    // 内贸销管自己放回公海的客户（没地址，靠首次负责人定线 = 内贸）；回避会把这条留痕对他自己藏起来
+    const c = await 公海客户({ 首次: 内贸销管.id });
+    return c;
+  };
+  const 读 = async (谁先: 人, 谁后: 人) => {
+    忘掉公海线缓存();
+    const 先 = await 以(谁先, () => 整个公海客户线们());
+    const 先表 = new Map(先);
+    忘掉公海线缓存();
+    await 以(谁后, () => 整个公海客户线们());
+    return 先表;
+  };
+  it("客户：内贸销管先读、总管理先读，判线表一致", async () => {
+    const c = await 造();
+    const 甲 = await 读(内贸销管, 系统管理员);
+    const 乙 = await 读(系统管理员, 内贸销管);
+    expect(甲.get(c.id)).toBe("内贸");
+    expect([...甲]).toEqual([...乙]);
+  });
+  it("项目：内贸销管先读、总管理先读，判线表一致", async () => {
+    const c = await 造();
+    const p = await prisma.project.create({ data: { name: "回避项目", customerId: c.id, ownerId: "", creatorId: 内贸销售.id, pooledAt: new Date() } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, kind: "pool-release", toPhase: "x", toNode: "x", fromOwnerId: 内贸销管.id, userId: 内贸销管.id } as never });
+    const 读项目 = async (谁: 人) => { 忘掉公海线缓存(); return new Map(await 以(谁, () => 整个公海项目线们())); };
+    const 甲 = await 读项目(内贸销管);
+    const 乙 = await 读项目(系统管理员);
+    expect([...甲]).toEqual([...乙]);
+    expect(甲.get(p.id)).toBe("内贸");
+  });
 });

@@ -166,7 +166,7 @@ async function 客户电话们(db: 库, 客户们: readonly { id: string; phone:
 async function 客户首次负责人们(db: 库, ids: readonly string[] | null, 占位: ReadonlySet<string>, 线表: ReadonlyMap<string, string | null>): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   const 取 = async (where: Prisma.CustomerOwnerLogWhereInput) => {
-    const 行 = await db.customerOwnerLog.findMany({ where: { fromOwnerId: { not: null }, ...where }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { customerId: true, fromOwnerId: true } });
+    const 行 = await 看全部(() => db.customerOwnerLog.findMany({ where: { fromOwnerId: { not: null }, ...where }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { customerId: true, fromOwnerId: true } }));
     for (const r of 行) if (r.fromOwnerId && 合格首次(r.fromOwnerId, 占位, 线表) && !出.has(r.customerId)) 出.set(r.customerId, r.fromOwnerId);
   };
   if (ids === null) await 取({ customer: { pool: { isNot: null } } });
@@ -178,7 +178,7 @@ async function 客户首次负责人们(db: 库, ids: readonly string[] | null, 
 async function 项目首次负责人们(db: 库, ids: readonly string[], 占位: ReadonlySet<string>, 线表: ReadonlyMap<string, string | null>): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   for (const 批 of 分批(ids)) {
-    const 行 = await db.projectNodeLog.findMany({ where: { projectId: { in: 批 }, kind: { in: ["pool-release", "transfer"] }, fromOwnerId: { not: null } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, fromOwnerId: true } });
+    const 行 = await 看全部(() => db.projectNodeLog.findMany({ where: { projectId: { in: 批 }, kind: { in: ["pool-release", "transfer"] }, fromOwnerId: { not: null } }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, fromOwnerId: true } }));
     for (const r of 行) if (r.fromOwnerId && 合格首次(r.fromOwnerId, 占位, 线表) && !出.has(r.projectId)) 出.set(r.projectId, r.fromOwnerId);
   }
   return 出;
@@ -216,7 +216,7 @@ let 缓存: { 于: number; 值: Promise<Map<string, 公海线>> } | null = null;
 export function 整个公海客户线们(): Promise<Map<string, 公海线>> {
   const 现 = Date.now();
   if (!缓存 || process.env.NODE_ENV === "test" || 现 - 缓存.于 > 20_000) {
-    const 值 = 公海客户线们(prisma, null);
+    const 值 = 看全部(() => 公海客户线们(prisma, null));
     值.catch(() => { if (缓存?.值 === 值) 缓存 = null; });
     缓存 = { 于: 现, 值 };
   }
@@ -313,7 +313,7 @@ let 项目缓存: { 于: number; 值: Promise<Map<string, 公海线>> } | null =
 export function 整个公海项目线们(): Promise<Map<string, 公海线>> {
   const 现 = Date.now();
   if (!项目缓存 || process.env.NODE_ENV === "test" || 现 - 项目缓存.于 > 20_000) {
-    const 值 = 看全部(() => prisma.project.findMany({ where: { pooledAt: { not: null }, deletedAt: null }, select: { id: true } })).then((rs) => 公海项目线们(prisma, rs.map((r) => r.id)));
+    const 值 = 看全部(async () => { const rs = await prisma.project.findMany({ where: { pooledAt: { not: null }, deletedAt: null }, select: { id: true } }); return 公海项目线们(prisma, rs.map((r) => r.id)); });
     值.catch(() => { if (项目缓存?.值 === 值) 项目缓存 = null; });
     项目缓存 = { 于: 现, 值 };
   }
