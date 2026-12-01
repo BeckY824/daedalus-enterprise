@@ -14,6 +14,8 @@ vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
 vi.mock("@/lib/phone-dedupe", () => ({ 记下分机留存起: async () => {} }));
+// 左栏「开票」入口按 能用开票列表 算（E-593），要读组织名单；这条测试只管计数，桩掉它
+vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => false }));
 vi.mock("@/lib/enterprise/notify", () => ({ 未读通知数: async () => 0 }));
 const AppShell = vi.hoisted(() => () => null);
 vi.mock("@/components/AppShell", () => ({ default: AppShell }));

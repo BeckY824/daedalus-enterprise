@@ -75,7 +75,7 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
   });
 
   it("编号不重复（docker-entrypoint.sh 按文件名排序跑，同号谁先谁后靠运气）", () => {
-    const 号 = 迁移.map((f) => f.split("-")[0]);
+    const 号 = 迁移.map((f) => f.split("-")[0]); // 三位编号或 14 位时间戳，整段不重复
     expect(new Set(号).size).toBe(号.length);
   });
 });

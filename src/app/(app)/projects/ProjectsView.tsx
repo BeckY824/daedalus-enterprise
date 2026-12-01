@@ -22,6 +22,8 @@ import { useUrlFilters } from "@/lib/url-filters";
 import { 列表不问归属ID } from "@/lib/solo";
 import { dayjs, fmtDate, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 金额, 合计文字 } from "@/lib/currency";
+import { 订单展示金额 } from "@/lib/project/order-amount";
+import { 待核旁注, 异常不计金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { categorical } from "@/lib/palette";
 import { 认首页卡, 首页卡口径 } from "@/lib/project/home-cards";
@@ -66,6 +68,7 @@ const 只看进度说明 = "已分给销售，只能看进度";
 /** 待认领（pending-claim.ts，E-564）的小标：11-17 补建、导入他建、负责人不带销售角色的导入线索、卡着的，客户名下之后没新沟通、没人推进过节点的项目；不算持有。灰色，样式同 重复咨询标 */
 const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title={`${历史待补叫法}：${历史待补提示}`}><span className="tag-long">{历史待补短叫法}</span><span className="tag-short">补</span></Tag>;
 const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：还没人真接手的线索——11-17 补建的、别人导入给你的（原创建人是销售的除外）、负责人没有销售角色的导入线索，以及负责人没有销售角色、建档后一直没再跟进的线索。不算在持有数里；记一条沟通或推进节点就自动不再是待认领。"><span className="tag-long">待认领</span><span className="tag-short">待</span></Tag>;
+const 待核角标 = <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="amount-pending-badge">{待核角标字}</Tag>;
 const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索"><span className="tag-long">重复咨询</span><span className="tag-short">重</span></Tag>;
 
 /** 看板列的颜色：三个阶段沿用商机管道的蓝绿黄（企业版进程列跟所在阶段），成功交付（企业版叫 交付结清）粉、没成（流失 / 丢单）灰 */
@@ -474,7 +477,7 @@ export default function ProjectsView({
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
     ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => (r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无) }] : []),
-    { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => 金额(r.amount, r.currency) },
+    { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => { const 钱 = 订单展示金额(r); return r.amountPending ? <>{待核角标}{金额(钱.数, 钱.币种)}</> : 金额(钱.数, 钱.币种); } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —
@@ -814,8 +817,9 @@ export default function ProjectsView({
                       <span className="pipe-dot" style={{ background: 列色[c.色] }} />
                       <b title={c.阶段 ? `${c.阶段}阶段` : undefined}>{c.名}</b>
                       <span className="pipe-n"><CountUp 值={这列数} 记号={`pipe-n:${c.列}`} 只滚变化 /></span>
-                      <span className="pipe-sum" title={sum}>{sum}</span>
+                      <span className="pipe-sum" title={(c.异常单数 ?? 0) > 0 ? `${sum}（${异常不计金额说明}）` : sum}>{sum}</span>
                     </div>
+                    {c.待核数 > 0 && <div className="pipe-pending" title={`${sum}，${待核旁注(c.待核数)}${(c.异常单数 ?? 0) > 0 ? `（${异常不计金额说明}）` : ""}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
                     <div className="pipe-bar" style={{ background: 列色[c.色] }} />
                     {/* 等筛选回包：卡片原地留着、整块变淡（见上面 筛前），不再整列换成骨架卡 */}
                     {这列卡.length === 0 && <div className="pipe-empty">{在筛 ? "这一列没有对得上的项目" : c.空态}</div>}
@@ -842,7 +846,7 @@ export default function ProjectsView({
                           tabIndex={能进 ? 0 : undefined}
                           role={能进 ? "link" : undefined}
                           title={异常 && 异常说明(r) ? `异常：${异常说明(r)}` : `${r.customerName ?? 领了再看(r)} · ${小字}${能进 ? "" : " · 已分给他人，只看进度"}`}
-                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}，${金额(r.amount, r.currency)}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
+                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}，${金额(订单展示金额(r).数, 订单展示金额(r).币种)}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
                           onClick={() => { if (!卡拖?.刚拖过()) 去(); }}
                           onMouseEnter={能进 ? () => 预取.进(项目地址(r)) : undefined}
                           onMouseLeave={能进 ? 预取.出 : undefined}
@@ -892,7 +896,7 @@ export default function ProjectsView({
                             <span className="pipe-card-o" style={异常 ? { color: "var(--danger-text)" } : undefined}>
                               {小字}
                             </span>
-                            <span className="pipe-card-a">{金额(r.amount, r.currency)}</span>
+                            <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>
                           </div>
                           {r.pooled ? (
                             <div className="pipe-card-m"><span className="pipe-card-o"><Tag style={{ marginInlineEnd: 0 }}>在公海</Tag></span></div>

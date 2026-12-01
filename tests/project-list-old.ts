@@ -160,7 +160,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
-    amount: p.amount, currency: p.currency, updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
+    amount: p.amount, currency: p.currency, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
   return {
     行,

@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { 三态夜扫, 收三态客户, 写一批, 公海状态, 被挡理由, 暂缓解除理由, 待交接理由 } from "@/lib/enterprise/tri-state-db";
 import { 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
+import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 继续持有, 暂缓回收动作 } from "@/lib/enterprise/tri-state-hold";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project/org-rules";
@@ -41,6 +41,8 @@ const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默�
 async function 过(n: number) {
   await 三态夜扫(早(n));
   await 钟上三态提醒(八点(n));
+  // 交接挂起兜底是 nightly 里和三态提醒并列的独立一遍（Z4），不再挂在三态提醒里
+  await 钟上交接挂起兜底(八点(n));
 }
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "总内" | "总外" | "系", { id: string; name: string }>;

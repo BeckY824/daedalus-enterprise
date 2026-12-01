@@ -62,6 +62,14 @@ describe("迁移文件", () => {
   it("目录里要有按序号命名的 .sql", () => {
     expect(文件.length).toBeGreaterThan(0);
     for (const f of 文件) expect(f, `${f} 不符合 NNN-说明.sql（新迁移用 14 位时间戳 YYYYMMDDHHMMSS-说明.sql）的命名`).toMatch(/^(\d{3}|\d{14})-[a-z0-9-]+\.sql$/);
+    for (const f of 文件) {
+      const 号 = f.split("-")[0];
+      if (号.length === 3) expect(Number(号), `${f}：三位编号只许到 199，之后用 14 位时间戳`).toBeLessThanOrEqual(199);
+      else {
+        const d = new Date(Date.UTC(+号.slice(0, 4), +号.slice(4, 6) - 1, +号.slice(6, 8), +号.slice(8, 10), +号.slice(10, 12), +号.slice(12, 14)));
+        expect(d.toISOString().replace(/\D/g, "").slice(0, 14), `${f}：时间戳不是合法日期时间`).toBe(号);
+      }
+    }
   });
 
   it("只能加东西：不允许 DROP / DELETE / UPDATE / INSERT（只放过 066 那 7 张表的 DROP TABLE IF EXISTS）", () => {

@@ -43,6 +43,7 @@ import { 公海规则, 原负责人不能领回提示, 项目不能单独领提�
 import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -541,8 +542,10 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       是: "标成无效",
       // P-界面-42：字典常用项做小块，「其他」原地写（后果框自带）；字典一项都没启用就不问
       原因: 无效原因选项.length ? { 选项: 无效原因选项, 叫: "无效原因" } : undefined,
-      做: async (原因) => {
-        const res = await 标无效客户([r.customerId], 原因);
+      // 「销售自述客户终止、无沟通佐证」：最近一条沟通没附件时上传客户终止凭证（E-637）；公海现在只一位一位标，没有批量标无效
+      凭证: { 当原因是: 需附件的无效原因, 查询: `customerId=${encodeURIComponent(r.customerId)}` },
+      做: async (原因, 凭证id) => {
+        const res = 凭证id ? await 标无效客户([r.customerId], 原因, { [r.customerId]: 凭证id }) : await 标无效客户([r.customerId], 原因);
         router.refresh();
         if (!res.ok) return res;
         if (!res.updated) return { ok: false, error: "已经是无效客户，或者已被领走" };

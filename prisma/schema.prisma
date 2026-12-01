@@ -1010,6 +1010,9 @@ model Project {
   invoicedAt           DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
+  /// 金额待核（企业版 12-02，迁移 202，客户 E-658 二）：这单的金额还没核实，照旧计入看板 / 数据页 / 渠道统计合计，但列头注「含待核 N 单」、卡片带「待核」角标，不许当成已核数出现在对外材料里。
+  /// 只有系统管理员（总管理）在项目详情金额旁切换（lib/project/amount-pending.ts），每次切换写一条操作日志（改前改后）；其他角色只看到角标。默认 false
+  amountPending        Boolean                   @default(false)
   remark               String?
   /// 成交需求、合同金额、定金金额（企业版，迁移 097）：客户原表的「意向产品」「合同金额」「定金金额 + 定金币种」三列照原样进来，界面上可编辑。
   /// 都可空；两个金额各带一个币种（取值同 currency，lib/currency.ts 是币种），金额空时币种也存空。
@@ -1019,6 +1022,12 @@ model Project {
   contractCurrency     String?
   depositAmount        Float?
   depositCurrency      String?
+  /// 居间费、其他费用（E-628，迁移 203）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
+  /// 历史不补录。可开票金额 = 合同金额 − 居间费 − 其他费用（lib/project/invoice-amount.ts），不存库
+  brokerFee            Float?
+  otherFee             Float?
+  /// 财务手改的可开票金额（E-628）：有值时开票列表以它为准并标「已手改」；改前改后、原因、操作人、时刻记在操作日志（AuditLog action invoice-amount）。空 = 按公式算
+  invoiceAmountOverride Float?
   /// 痛点标注（企业版，迁移 101）：多行自由文本，项目详情「成交需求」下面一行，编辑项目里可改；可空
   painPoints           String?
   /// 合同状态（企业版，迁移 101）：起草中 / 待对方确认 / 待我方确认 / 对方修改中 / 我方修改中 / 已生效 / 已终止（lib/project/proj-fields.ts 合同状态们）。
@@ -1385,6 +1394,8 @@ model CustomerCreator {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   userId     String
   at         DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// 客户换负责人的记录（企业版 D-36，2026-10-24）：谁转的、从谁到谁、什么时候，只增不改。
@@ -1807,6 +1818,8 @@ model EntCommission {
   project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// 项目底价（对方表里的「项目底价」）；null = 还没填，赢单时没填就先不固定，填上那一刻再固定
   basePrice        Float?
+  /// 填底价时提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；null = 旧数据（按金额币种填的）。和现在显示的币种不同 = 不固定、提示重填（迁移 201）
+  basePriceCurrency String?
   /// 最后改底价的人
   updatedById      String?
   /// 实际提成固定下来的时间；null = 还没赢单（只显示预估）
@@ -2444,4 +2457,27 @@ model EntReleaseCap {
   @@index([userId, day, status])
   @@index([status, approverId])
   @@index([kind, targetId, status])
+}
+
+/// 客户终止凭证（2026-12-01，迁移 200，E-637 新口径）：无效原因「销售自述客户终止、无沟通佐证」下，最近一条沟通没附件时的另一条路——
+/// 标无效时上传一份凭证（图片 / PDF：聊天截图、公告、通话记录截图、客户书面回复）。文件走附件存储（Attachment 行不挂任何父记录，权限、读取都按这张表认），
+/// 不进沟通表、不算任何人的沟通。上传先于提交：usedAt 空 = 还没挂到任何一条无效记录（一天后清掉）；提交时同事务里写 usedAt / projectId / reason（条件更新，一份只能挂一次）。
+/// 不建外键。lib/enterprise/invalid-attach-gate.ts
+model EntInvalidProof {
+  id           String    @id @default(cuid())
+  customerId   String
+  /// 项目入口（改节点、终止进程、线索初判）上传时的项目；公海标无效为空。挂上时也会补写
+  projectId    String?
+  attachmentId String    @unique
+  /// 挂上时的无效原因
+  reason       String?
+  /// 上传人
+  createdById  String
+  createdAt    DateTime  @default(now())
+  /// 挂到无效记录的时刻；空 = 还没用
+  usedAt       DateTime?
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([usedAt, createdAt])
 }
