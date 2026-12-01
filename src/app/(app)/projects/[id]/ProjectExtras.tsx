@@ -203,7 +203,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
                   ? <Button type="link" size="small" className="proj-att-link" title={g.来源} onClick={() => 去看(g.followUpId)}>{g.来源}</Button>
                   : <span title={g.来源}>{g.来源}</span>}
               </div>
-              <FollowAttachments followUpId={g.followUpId} 附件={g.附件} 能传={false} 能删={false} />
+              <FollowAttachments followUpId={g.followUpId} 附件={g.附件} 能传={false} />
             </div>
           ))
         )}
