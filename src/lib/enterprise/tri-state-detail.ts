@@ -30,6 +30,7 @@ import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角�
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
+import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
 
 /** 状态条上的一颗按钮：动作对应 customers/tri-state-actions.ts（客户转让走客户页头那个框） */
@@ -45,7 +46,7 @@ export type 三态条按钮 = {
 };
 
 export type 三态条 = {
-  状态: "沉睡" | "待回收" | "暂缓回收中";
+  状态: "沉睡" | "待回收" | "暂缓回收中" | "驻场暂缓";
   /** 标签后面那一句（一行，放不下省略号） */
   文字: string;
   /** 悬停看到的（文字全文 + 说明） */
@@ -165,6 +166,13 @@ export async function 读客户三态(me: 谁, 客户: 页面客户, 现在: Dat
   const org = await 读组织();
   const 钟 = 客户.entClock ?? null;
   let 条: 三态条 | null = null, 活跃 = 钟?.state === "活跃";
+  // 驻场暂缓（E-671）：负责人今天在暂缓中，不看钟（钟停在原状态），状态条写一句、不给按钮
+  const 暂缓存 = await 读驻场暂缓();
+  const 暂缓 = 现在暂缓中(暂缓存, beijingDay(现在));
+  if (暂缓 && 客户在暂缓(暂缓存, beijingDay(现在), 客户.salesOwnerId, 客户.id) && !客户.pool && !客户.poolInvalidAt) {
+    const 文字 = `负责人驻场期间不计回收时间，${暂缓.到期日} 前回岗接着原来的天数走`;
+    return { 条: { 状态: "驻场暂缓", 文字, 悬停: `${文字}。暂缓期间有有效沟通，从那天起重新算第 0 天`, 按钮们: [], 旁注: null }, 活跃: false };
+  }
   if (钟 && (钟.state === "沉睡" || 钟.state === "待回收")) {
     const [换人, 占位Id, 占位词] = await Promise.all([换负责人原行of(客户.id), 页面占位Id(), 页面占位词()]);
     const c = (await 看全部(() => 收三态客户(prisma, [客户.id], 规则, org, 现在, { 客户们: [{ ...客户, entClock: 钟 }], 换人, 占位词, 占位Id }))).get(客户.id);

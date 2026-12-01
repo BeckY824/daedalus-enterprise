@@ -42,6 +42,7 @@ import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效�
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
+import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查 } from "./tri-state-onsite";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -161,6 +162,8 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
   const 占位 = 预读.占位Id !== undefined ? 预读.占位Id : await 无负责人占位Id只读(db);
   const 起算日 = 规则.超时回收.起算日 || undefined;
   const 成员线 = new Map([...org.成员].map(([id, m]) => [id, { line: m.line }]));
+  const 暂缓存 = await 读驻场暂缓();
+  const 暂缓今天 = beijingDay(现在);
   for (const 批 of 分批(ids)) {
     const 这批 = new Set(批);
     const 预读客户 = 预读.客户们?.filter((c) => 这批.has(c.id));
@@ -196,7 +199,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
     const 导入 = await 导入完成日们(db, 批);
     const 预读换人 = 预读.换人 && 预读客户 && 预读客户.length === 批.length ? 预读.换人.filter((x) => 这批.has(x.customerId)) : null;
     // 合并客户挪来的（B 的）换人记录不拨 A 的钟：合并本身不拨钟、留下那家自己的历史优先（merge-moved-logs.ts）
-    const 换人 = await 去掉合并挪来的(db, 预读换人 ?? await db.customerOwnerLog.findMany({ where: { customerId: { in: 批 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true }, orderBy: [{ at: "asc" }, { id: "asc" }] }));
+    const 换人 = await 去掉合并挪来的(db, 预读换人 ?? await db.customerOwnerLog.findMany({ where: { customerId: { in: 批 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] }));
     const 痕: 痕原行[] = await db.entCustomerStateLog.findMany({
       where: { customerId: { in: 批 } },
       select: { id: true, customerId: true, at: true, userId: true, fromState: true, toState: true, via: true, reason: true, holdDays: true, fromOwnerId: true },
@@ -262,6 +265,8 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         已删: false,
         无效: !!c.poolInvalidAt,
         负责人是市场: 有负责人 && 是市场角色(org, c.salesOwnerId) && !是销售角色(org, c.salesOwnerId),
+        驻场暂缓中: 有负责人 && 客户在暂缓(暂缓存, 暂缓今天, c.salesOwnerId, c.id),
+        驻场暂缓段们: 有负责人 ? 客户的暂缓段们(暂缓存, c.salesOwnerId, c.id, 暂缓今天, 换人of.get(c.id) ?? []) : [],
         最近沟通日: 沟通?.日 ?? null,
         最近有内容沟通日: 沟通?.日 ?? null,
         // T4：从公海领走 / 分走是新一轮持有，额度回满（不看前手用掉的）；市场首次分配、转让、离职交接不回满
@@ -470,7 +475,7 @@ export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕">, r:
 
 export function 换状态理由(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>): string {
   if (从 === 公海状态) return "从客户公海领走 / 分走，换了负责人，重新起算";
-  if (到 === "活跃") return r.订单在推 ? "名下有订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
+  if (到 === "活跃") return r.订单在推 ? "名下有商机或订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
   if (到 === "沉睡") return 从 === "待回收" ? "继续持有顺延，退回沉睡待定" : `满 ${r.节点天.沉睡} 天没动静，进入沉睡待定`;
   return `满 ${r.节点天.待回收} 天没动静，进入即将回收`;
 }
@@ -579,9 +584,13 @@ export async function 三态夜扫(现在: Date = new Date()): Promise<三态夜
   const 今天 = beijingDay(现在);
   const 旧 = await getSetting<string>(三态扫过键);
   if (typeof 旧 === "string" && 旧.slice(0, 10) === 今天) return 空明细();
+  // 驻场暂缓：今天才开始的那一段，先把「这一刻已经该进公海」的客户定下来，再按冻结扫
+  await 驻场暂缓开始检查(今天, 现在);
   const 明细 = await 看全部(() => 按客户扫(规则, 现在, 今天));
   // S8：市场成员判定变了的人报给系统管理员（动态引：那边引着 notify、audit）
   await (await import("./tri-state-market")).市场成员变化(await 读组织(), 今天);
+  // 驻场暂缓到期：恢复计时（上面按客户扫已按「今天不在暂缓」算过）、提醒系统管理员
+  await 驻场暂缓到期检查(await 读组织(), 今天);
   await setSetting(三态扫过键, `${今天} ${JSON.stringify(规则.三态)}`);
   return 明细;
 }

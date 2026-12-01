@@ -9,6 +9,7 @@ import { 继续持有, 暂缓回收动作, 让同事结束项目动作, type 三
 import { 读占位词, 存占位词 } from "@/lib/enterprise/tri-state-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, type 暂缓结果 } from "@/lib/enterprise/tri-state-onsite";
 
 const 刷新 = (id: string) => {
   revalidatePath("/customers");
@@ -65,4 +66,32 @@ export async function 三态存占位词(词们: string[]): Promise<{ ok: true; 
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有系统管理员能改占位词表" };
   if (!Array.isArray(词们)) return { ok: false, error: "词表格式不对" };
   return { ok: true, 词们: await 存占位词(词们) };
+}
+
+/**
+ * 驻场暂缓（E-671 / E-675）：设置页「客户回收」里给一位负责人暂停回收计时。权限、只限一位、操作日志都在 lib/enterprise/tri-state-onsite.ts，
+ * 这里只套登录、刷新，和只读被拦（切换视图、团队互看）的那一句
+ */
+async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<暂缓结果>): Promise<暂缓结果> {
+  const me = await requireUser();
+  try {
+    const r = await 做(me);
+    if (r.ok) {
+      revalidatePath("/settings");
+      revalidatePath("/customers");
+    }
+    return r;
+  } catch (e) {
+    if ((e as { code?: string } | null)?.code === "CRM_READONLY") return { ok: false, error: (e as Error).message };
+    throw e;
+  }
+}
+export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
+  return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
+}
+export async function 三态撤驻场暂缓(): Promise<暂缓结果> {
+  return 暂缓接住((me) => 撤驻场暂缓(me));
+}
+export async function 三态续驻场暂缓(): Promise<暂缓结果> {
+  return 暂缓接住((me) => 续驻场暂缓(me));
 }
