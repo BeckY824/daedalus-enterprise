@@ -69,6 +69,13 @@ beforeAll(async () => {
   const 甲的人 = (await raw.contact.create({ data: { customerId: 甲, name: "QA搜索-甲联系人", phone: "13900003001" } })).id;
   const 乙的人 = (await raw.contact.create({ data: { customerId: 乙, name: "QA搜索-乙联系人", phone: "13900003002" } })).id;
   await raw.contactCustomer.createMany({ data: [{ contactId: 甲的人, customerId: 甲 }, { contactId: 乙的人, customerId: 乙 }] });
+  // 微信号只在联系人号码子表里（Contact.wechat 空）；乙那条用来验越权，删了的联系人那条验不算
+  await raw.contactMethod.createMany({ data: [
+    { customerId: 甲, contactId: 甲的人, kind: "wechat", value: "WxSubGs_Jia9", numberKey: "wxsubgs_jia9" },
+    { customerId: 乙, contactId: 乙的人, kind: "wechat", value: "WxSubGs_Yi9", numberKey: "wxsubgs_yi9" },
+  ] });
+  const 删的人 = (await raw.contact.create({ data: { customerId: 甲, name: "QA搜索-离职的", deletedAt: new Date() } })).id;
+  await raw.contactMethod.create({ data: { customerId: 甲, contactId: 删的人, kind: "wechat", value: "WxSubGs_Gone9", numberKey: "wxsubgs_gone9" } });
   // 回收站里的一位（企业版软删）：谁搜都不出
   await raw.customer.create({ data: { name: "QA搜索-已删公司", phone: "13800003009", salesOwnerId: 销售A, deletedAt: new Date() } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
@@ -123,6 +130,13 @@ describe("全局搜索按角色限定范围（U-项目-04）", () => {
     expect(r.客户[0].去).toBe(`/customers/${甲}`);
     const 人 = await 搜(销售A, "13900003001");
     expect(人.联系人.map((x) => [x.name, x.去])).toEqual([["QA搜索-甲联系人", `/customers/${甲}`]]);
+  });
+
+  it("联系人号码子表里的微信号也搜得到（大小写不分）；别人的、删了的联系人不出", async () => {
+    expect((await 搜(销售A, "wxsubgs_jia9")).联系人.map((x) => [x.name, x.去])).toEqual([["QA搜索-甲联系人", `/customers/${甲}`]]);
+    expect(名字们(await 搜(老板, "WxSubGs_Yi9", "ADMIN")).联系人).toEqual(["QA搜索-乙联系人"]);
+    expect((await 搜(销售A, "WxSubGs_Yi9")).联系人).toEqual([]);
+    expect((await 搜(老板, "WxSubGs_Gone9", "ADMIN")).联系人).toEqual([]);
   });
 
   it("一个字不搜；不是企业版一律给空", async () => {
