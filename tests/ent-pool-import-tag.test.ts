@@ -23,7 +23,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 选的原因, 可选项 } from "@/lib/enterprise/dict";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 导入未沟通放回标回填 } from "@/lib/project/import-history-db";
+import { 导入未沟通放回标回填, 标导入未沟通放回 } from "@/lib/project/import-history-db";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -165,6 +165,75 @@ describe("导入后未沟通即放回小标", () => {
   });
 });
 
+
+describe("「导入的线索」不再只认 importedAt（c2 上全空）", () => {
+  const 来源 = (entity: string, targetId: string) =>
+    raw.entExternalRef.create({ data: { source: "xbb", entity, externalId: `ext-${targetId}`, targetId, fingerprint: "f", written: "{}", raw: "{}" } });
+  /** 直接按「留痕 + 标」走：留痕人、原负责人、理由可指定（走放回公海入口时留痕人固定是当前用户） */
+  async function 带留痕标(p: string, 留痕: { userId: string; fromOwnerId: string | null; reason?: string }) {
+    const 现在 = new Date("2026-12-01T03:00:00Z");
+    await raw.project.update({ where: { id: p }, data: { pooledAt: 现在 } });
+    await raw.projectNodeLog.create({ data: { projectId: p, userId: 留痕.userId, at: 现在, toPhase: "线索", toNode: "潜客培育", kind: "pool-release", fromOwnerId: 留痕.fromOwnerId, reason: 留痕.reason ?? 够 } });
+    await raw.$transaction(async (tx) => { await 标导入未沟通放回(tx as never, [p], 现在); });
+    return 带标(await 项目of(p));
+  }
+
+  it("importedAt 空、客户在对照表 → 带标", async () => {
+    const c = await 客户(乙.id); await 来源("customer", c);
+    const p = await 项目(乙.id, c);
+    expect(await 放回公海(乙, p, 够)).toEqual({ ok: true });
+    expect(带标(await 项目of(p))).toBe(true);
+  });
+
+  it("importedAt 空、项目自己在对照表 / 客户在导入记录（create）→ 带标", async () => {
+    const c = await 客户(乙.id); const p = await 项目(乙.id, c); await 来源("opportunity", p);
+    await 放回公海(乙, p, 够);
+    expect(带标(await 项目of(p))).toBe(true);
+    const c2 = await 客户(乙.id); const p2 = await 项目(乙.id, c2);
+    const b = await raw.entImportBatch.create({ data: { source: "excel" } });
+    await raw.entImportRow.create({ data: { batchId: b.id, entity: "customer", externalId: "e1", targetId: c2, kind: "create", written: "{}" } });
+    await 放回公海(乙, p2, 够);
+    expect(带标(await 项目of(p2))).toBe(true);
+  });
+
+  it("补建项目（11-17 潜客培育，客户导入、项目自己没来源）→ 带标", async () => {
+    const c = await 客户(乙.id); await 来源("customer", c);
+    const p = await 项目(乙.id, c, { importBatch: "补建", creatorId: "system" });
+    await 放回公海(乙, p, 够);
+    expect(带标(await 项目of(p))).toBe(true);
+  });
+
+  it("纯新建客户的项目（没有任何导入来源）→ 不带；别的客户在对照表也不连累", async () => {
+    const 别 = await 客户(乙.id); await 来源("customer", 别);
+    const c = await 客户(乙.id); const p = await 项目(乙.id, c);
+    await 放回公海(乙, p, 够);
+    expect(带标(await 项目of(p))).toBe(false);
+  });
+
+  it("系统自动回收 / 离职交接 / 历史分析留痕 → 不带；销售自选「超时未跟进」算人手 → 带", async () => {
+    const mk = async () => { const c = await 客户(乙.id); await 来源("customer", c); return 项目(乙.id, c); };
+    expect(await 带留痕标(await mk(), { userId: "system", fromOwnerId: 乙.id, reason: "超时未跟进" })).toBe(false);
+    expect(await 带留痕标(await mk(), { userId: 老板.id, fromOwnerId: 乙.id, reason: "成员停用，放进公海" })).toBe(false);
+    expect(await 带留痕标(await mk(), { userId: "history-analysis", fromOwnerId: 乙.id })).toBe(false);
+    expect(await 带留痕标(await mk(), { userId: "history-analysis", fromOwnerId: null })).toBe(false);
+    expect(await 带留痕标(await mk(), { userId: 乙.id, fromOwnerId: 乙.id, reason: "超时未跟进" })).toBe(true);
+  });
+
+  it("原负责人在这位客户上有有效沟通 → 不带（客户导入、importedAt 空）", async () => {
+    const c = await 客户(乙.id); await 来源("customer", c);
+    const p = await 项目(乙.id, c); await 记沟通(c, 乙.id);
+    await 放回公海(乙, p, 够);
+    expect(带标(await 项目of(p))).toBe(false);
+  });
+
+  it("回填（只给名单）也认客户来源", async () => {
+    const c = await 客户(乙.id); await 来源("customer", c);
+    const p = await 项目(乙.id, c);
+    await 放回公海(乙, p, 够);
+    await raw.project.update({ where: { id: p }, data: { poolTagAt: null } });
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 1, 名单: [p] });
+  });
+});
 
 describe("公海列表小标 + 筛选（第二阶段）", () => {
   const 导入 = { importedAt: new Date("2026-11-01T00:00:00Z") };
