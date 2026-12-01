@@ -160,4 +160,33 @@ describe("补发出错、第二轮重试、出错过多", () => {
     expect(再!.进公海.sort()).toEqual([客户们[0], 客户们[1]].sort());
     expect(String(await getSetting<string>(三态扫过键))).toContain(加天(起, 211));
   });
+
+  it("出错持续：前 3 次不写记号、不写明细日志，第 4 次照写记号并留「出错过多已放弃」+ 明细", async () => {
+    夜扫回海批.出错上限 = 1;
+    坏.ids.add(客户们[0]);
+    坏.ids.add(客户们[1]);
+    const 已扫 = async () => String((await getSetting<string>(三态扫过键)) ?? "").includes(加天(起, 211));
+    for (let i = 1; i <= 3; i++) {
+      await 三态夜扫(第(211));
+      expect(await 已扫()).toBe(false);
+    }
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "自动进客户公海时出错" } } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "已放弃" } } })).toBe(0);
+    await 三态夜扫(第(211));
+    expect(await 已扫()).toBe(true);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "自动进客户公海时出错" } } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "出错过多" } } })).toBe(1);
+    // 次日计数重来
+    坏.ids.clear();
+    await 三态夜扫(第(212));
+    expect(String(await getSetting<string>(三态扫过键))).toContain(加天(起, 212));
+  });
+
+  it("过了北京 06:00 的那遍：出错过多也照写记号", async () => {
+    夜扫回海批.出错上限 = 1;
+    坏.ids.add(客户们[0]);
+    坏.ids.add(客户们[1]);
+    await 三态夜扫(new Date(`${加天(起, 211)}T06:05:00+08:00`));
+    expect(String(await getSetting<string>(三态扫过键))).toContain(加天(起, 211));
+  });
 });
