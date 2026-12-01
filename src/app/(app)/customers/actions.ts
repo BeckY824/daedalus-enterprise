@@ -41,7 +41,7 @@ import { 查电话, 规整手机号, 认回打码号 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
-import { 带走并记下在事务里, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
@@ -1704,8 +1704,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         else await 记换负责人(tx, cs.map((customerId) => ({ customerId, from: 新负责人, to: 原 })), me.id, "undo");
         if (!带过来) continue;
         const 这几位 = { in: cs };
-        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: 这几位, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
-        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: 这几位, ownerId: 新负责人, done: false }, data: { ownerId: 原 } });
+        await 还带过来的活(tx, 带过来, 这几位, 新负责人, 原);
         if (严) await 还待分配状态(tx, 带过来, cs, 新负责人);
         await 还项目(tx, 带过来.项目, cs, 新负责人, 原, me.id);
         // 转客户时一起从线索公海带过来的（P-转-07）：放回线索公海；放不回去整批回滚

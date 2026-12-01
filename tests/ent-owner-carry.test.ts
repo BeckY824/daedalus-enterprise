@@ -234,7 +234,7 @@ describe("决定一 1：别的入口带活不变", () => {
     expect((await 待办of(t)).ownerId).toBe(乙.id);
     expect(await 客户负责人(c)).toBe(甲.id);
     const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: p, kind: "transfer", toOwnerId: 乙.id } });
-    expect(痕.reason).toContain("带过来 1 条");
+    expect(痕.reason).toContain("待办、跟进计划带过来 1 条");
   });
 });
 
@@ -1156,7 +1156,7 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
     await 开着的(别的事, 丙.id, "别的事");
     expect((await 项目of(二号)).ownerId).toBe(丙.id);
     const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: 一号, kind: "pool-claim" } });
-    expect(痕.reason).toContain("带过来 1 条");
+    expect(痕.reason).toContain("待办、跟进计划带过来 1 条");
   });
 
   it("先后放回两个：各关各的；放最后一个才关没点名的，各自的领取人各带各的", async () => {

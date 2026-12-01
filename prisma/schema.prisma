@@ -764,6 +764,9 @@ model Task {
   customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   ownerId    String
   owner      User      @relation(fields: [ownerId], references: [id])
+  /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 195）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
+  /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
+  carriedFrom String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -793,6 +796,9 @@ model FollowPlan {
   /// 不建外键；人手加的计划、发版前建的计划这两列都是空，不动
   projectId  String?
   autoBy     String?
+  /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 196）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
+  /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
+  carriedFrom String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

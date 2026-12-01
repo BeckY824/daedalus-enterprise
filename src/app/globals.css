@@ -1836,6 +1836,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-task-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
 .rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 18px; }
+/* 从某某接手带来（E-597 四.3）：一行省略、悬停看全，不挤掉到期时间 */
+.rec-task .rec-task-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
 /* 刚勾完成、还留在原处的那几秒：划线变淡，一眼看得出「这条完了」，也看得出还能撤 */
 .rec-task.is-done .rec-task-t { text-decoration: line-through; color: var(--text-muted); }
@@ -2119,6 +2121,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-k-over { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btodo-k-go { margin-left: auto; white-space: nowrap; }
+/* 从某某接手带来（E-597 四.3）：列表内容列、看板卡各一个，一行省略、悬停看全，窄屏不撑出横向滚动 */
+.btodo-ct { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.btodo-ct .btodo-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btodo-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 任务：回收提醒 + 通用细横条（卡点分布也用） */
 .btodo-recycle-sum { color: var(--warning-text); font-size: var(--fs-note); }
 .btodo-recycle-off { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
@@ -3138,6 +3144,7 @@ button.ais-hd-b { cursor: pointer; }
 .plan-row-m { flex: 1; min-width: 0; }
 .plan-row-t { display: block; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 计划标题一行省略、悬停看全（11-04，推翻 10-30 折行） */
 .plan-row-s { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); }
+.plan-row .plan-row-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 从某某接手带来：一行省略、悬停看全（E-597） */
 .plan-row-d { flex: none; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 改 / 删：悬停或键盘落到这一行时才出现，平时不和截止时间抢眼（2026-10-02 排查 3-4） */
 .plan-row-act { flex: none; display: inline-flex; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }

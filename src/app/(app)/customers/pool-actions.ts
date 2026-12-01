@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 带走并记下在事务里, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户原负责人是, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
 import type { 带走数 } from "@/lib/carry-over";
 import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/enterprise/pool-rules";
@@ -764,8 +764,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 还给谁：x.值 是占位账号时活本来挂在进公海前的负责人名下，按 pool-release 认；客户本身回占位账号
       if (带过来) {
         const 实际旧 = 企业版() ? await 公海前负责人(tx, x.id, x.值) : x.值;
-        await tx.followPlan.updateMany({ where: { id: { in: 带过来.计划 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
-        await tx.task.updateMany({ where: { id: { in: 带过来.待办 }, customerId: x.id, ownerId: 现, done: false }, data: { ownerId: 实际旧 } });
+        await 还带过来的活(tx, 带过来, x.id, 现, 实际旧);
         await 还项目(tx, 带过来.项目, x.id, 现, 实际旧, me.id);
       }
       // 出公海时补的潜客培育项目：没动过的删掉；动过的整笔回滚，这一位不撤

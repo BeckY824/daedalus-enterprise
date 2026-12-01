@@ -737,6 +737,12 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       仓库外: "同 source：只有一次性回填脚本写，仓库里没有写入方",
     },
   },
+  Task: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
+  },
   FollowUp: {
     afterSale: {
       写入方: ["src/lib/project/db.ts", "src/app/(app)/customers/[id]/actions.ts"],
@@ -744,6 +750,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   FollowPlan: {
+    carriedFrom: {
+      写入方: ["src/lib/project/carry-tasks.ts"],
+      说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
+    },
     afterSaleProjectId: {
       写入方: ["src/app/(app)/customers/[id]/actions.ts"],
       说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",
