@@ -118,7 +118,7 @@
  * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑），排在定时分配、指定回复提醒后面。
  * 一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键；链走到哪一步记在 EntReplyOverdue（迁移 150）。任何一步出错只记日志，从不往外抛
  */
-import { 待审批的项目ids } from "./release-cap";
+import { 待审批的项目ids, 重计时刻们, 近期重计的项目ids, 清理离开名下的待审批 } from "./release-cap";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
@@ -543,7 +543,7 @@ type 链行 = {
   replyOverdue: { anchorAt: Date; holderId: string; since: Date; overdueAt: Date | null; tried: string; transfers: number; stoppedAt: Date | null } | null;
 };
 /** 链上的一条：算好的超时基准；按分配 = 没填指定回复时间、按分配时刻起算的那种；历史 = 按历史数据起算进的链（基 = 历史基准） */
-type 链项目 = 链行 & { 基: Date; 按分配: boolean; 历史?: boolean; 自助基: boolean };
+type 链项目 = 链行 & { 基: Date; 按分配: boolean; 历史?: boolean; 重计?: boolean; 自助基: boolean };
 
 /**
  * 眼下这一位是不是按 4 个工作小时计（E-570）：基准是销售自建 / 自领、没填指定回复时间（按分配）、不是历史起算的，
@@ -551,12 +551,13 @@ type 链项目 = 链行 & { 基: Date; 按分配: boolean; 历史?: boolean; 自
  */
 export const 按自助计 = (自助基: boolean, 基: Date, since: Date, transfers: number): boolean => 自助基 && transfers === 0 && since.getTime() === 基.getTime();
 
-type 换人记录 = { 痕of: Map<string, 换人痕[]>; 分配of: Map<string, 分配行[]>; 客户换人of: Map<string, 客户换人[]> };
+type 换人记录 = { 痕of: Map<string, 换人痕[]>; 分配of: Map<string, 分配行[]>; 客户换人of: Map<string, 客户换人[]>; 重计of?: Map<string, Date> };
 /** 一组项目的换人留痕、分配记录（按项目分好），和它们客户的换负责人记录（按客户分好，只要 从 以后的：认跟着客户带过去的那几行） */
 async function 换人记录of(们: readonly { id: string; customerId: string }[], 从: Date): Promise<换人记录> {
   const 痕of = new Map<string, 换人痕[]>(), 分配of = new Map<string, 分配行[]>(), 客户换人of = new Map<string, 客户换人[]>();
-  if (!们.length) return { 痕of, 分配of, 客户换人of };
+  if (!们.length) return { 痕of, 分配of, 客户换人of, 重计of: new Map() };
   const ids = 们.map((p) => p.id);
+  const 重计of = await 重计时刻们(prisma, 们); // E-615：驳回 / 作废后重新计时的起点（见 算链基）
   const [痕们, 分配们, 客户们] = await Promise.all([
     分段查(ids, (段) => prisma.projectNodeLog.findMany({
       where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } },
@@ -568,7 +569,7 @@ async function 换人记录of(们: readonly { id: string; customerId: string }[]
   for (const { projectId, ...l } of 痕们) 痕of.set(projectId, [...(痕of.get(projectId) ?? []), l]);
   for (const { projectId, ...a } of 分配们) if (projectId) 分配of.set(projectId, [...(分配of.get(projectId) ?? []), a]);
   for (const { customerId, ...c } of 客户们) 客户换人of.set(customerId, [...(客户换人of.get(customerId) ?? []), c]);
-  return { 痕of, 分配of, 客户换人of };
+  return { 痕of, 分配of, 客户换人of, 重计of };
 }
 
 /**
@@ -592,6 +593,8 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
   const 分配早 = 往回看起点(现在, 分配起链往回看天);
   // E-615：待审批放回的线索退出超时计时（不提醒、不转走 / 收回），驳回后从驳回时刻起重新计
   const 待审批们 = await 待审批的项目ids(prisma);
+  // 驳回 / 作废后重新计时的：停了的链、没链的也要捞进来（不受起链窗口限制，起点在 算链基 里取晚）
+  const 重计们 = await 近期重计的项目ids(prisma, 分配早);
   const 没在走 = { OR: [{ replyOverdue: { is: null } }, { replyOverdue: { is: { stoppedAt: { not: null } } } }] };
   const 行们: 链行[] = await prisma.project.findMany({
     where: {
@@ -601,6 +604,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
         { replyOverdue: { is: { stoppedAt: null } } },
         { AND: [没在走, { replyEndAt: { gte: 早, lte: 晚 } }] },
         { AND: [没在走, { replyEndAt: null, replyStartAt: { gte: 早, lte: 晚 } }] },
+        ...(重计们.length ? [{ AND: [没在走, { id: { in: 重计们 } }] }] : []),
         // 按分配：这几天里有过转让 / 公海分配留痕、或这几天里建的（新建时直接给销售只有分配记录）；准的下面按 分配基准 再判。
         // 填了指定回复时间的也收（11-20 审查）：生效后新分配、带着生效前旧回复时间的改按分配（下面），旧回复时间早过了 3 天也得进得来
         {
@@ -619,18 +623,19 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
   if (历史) {
     const 有了 = new Set(行们.map((p) => p.id));
     const ids = await 历史候选(历史基准(历史, 生效, new Date(0)));
-    const 新的 = ids.filter((id) => !有了.has(id));
+    const 待审批集 = new Set(待审批们);
+    const 新的 = ids.filter((id) => !有了.has(id) && !待审批集.has(id)); // E-615：待审批的不经历史路进链
     if (新的.length) 行们.push(...(await 分段查(新的, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, orderBy: { id: "asc" }, select: 链上列 }))));
   }
   const 不计 = await 历史起算不计的(行们);
   // 按时、按分配都要分配基准（按时的也只计生效以后新分配 / 自建 / 自领的，11-20），一起读
-  const { 痕of, 分配of, 客户换人of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
+  const { 痕of, 分配of, 客户换人of, 重计of } = await 换人记录of(行们, new Date(分配早.getTime() - 天));
   const 导入 = await 导入建的of(行们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id));
   const 们: 链项目[] = [], 没基准的: string[] = [];
   for (const p of 行们) {
     const 行 = p.replyOverdue;
     const 在走 = !!行 && !行.stoppedAt;
-    const { 基, 按分配, 历史的, 自助基 } = 算链基(p, { 痕of, 分配of, 客户换人of }, 导入.has(p.id), org, 生效, 历史);
+    const { 基, 按分配, 历史的, 重计的, 自助基 } = 算链基(p, { 痕of, 分配of, 客户换人of, 重计of }, 导入.has(p.id), org, 生效, 历史);
     // 导入待补 / 待认领的只不按历史起算计时（E-577）；分配、自建照常。历史起算来的：还在走的停掉
     if (历史的 && 不计.has(p.id)) {
       if (在走) 没基准的.push(p.id);
@@ -642,8 +647,8 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
       continue;
     }
     // 停了的链：基准没变的不再看；没在走的都得在起链窗口里（历史的不看窗口）
-    if (!在走 && ((行 && 行.anchorAt.getTime() === 基.getTime()) || (!历史的 && !在起链窗口(基, 按分配, 现在)))) continue;
-    们.push({ ...p, 基, 按分配, 自助基, ...(历史的 ? { 历史: true } : {}) });
+    if (!在走 && ((行 && 行.anchorAt.getTime() === 基.getTime()) || (!历史的 && !重计的 && !在起链窗口(基, 按分配, 现在)))) continue;
+    们.push({ ...p, 基, 按分配, 自助基, ...(历史的 && !重计的 ? { 历史: true } : {}), ...(重计的 ? { 重计: true } : {}) });
   }
   return { 们, 没基准的 };
 }
@@ -653,7 +658,7 @@ async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: �
  * 按时 = 指定回复时间；没填 / 生效前的旧时间 = 按分配（分配基准）；算不出、早于生效时刻的按历史起算（开了的话）。
  * 基 = null = 不计时。调用方再判「早于生效时刻」「停了的链基准没变」「起链窗口」
  */
-function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组织, 生效: Date, 历史: Date | null): { 基: Date | null; 按分配: boolean; 历史的: boolean; 自助基: boolean } {
+function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组织, 生效: Date, 历史: Date | null): { 基: Date | null; 按分配: boolean; 历史的: boolean; 重计的: boolean; 自助基: boolean } {
   const 行 = p.replyOverdue;
   const 在走 = !!行 && !行.stoppedAt;
   const 痕 = 记录.痕of.get(p.id) ?? [], 分 = 记录.分配of.get(p.id) ?? [];
@@ -679,9 +684,17 @@ function 算链基(p: 链行, 记录: 换人记录, 导入的: boolean, org: 组
     基 = 历史基准(历史!, 生效, p.createdAt);
     按分配 = true;
   }
-  // 4 个工作小时只给销售自建 / 自领、按分配起的（指定回复时间的、历史起算的不给）
-  const 自助基 = 按分配 && !历史的 && 自助起算(p, 痕, 基, 是销售(org, p.ownerId), 导入的);
-  return { 基, 按分配, 历史的, 自助基 };
+  // E-615：放回公海被驳回 / 作废（线索留在他名下）的，从驳回那一刻重新计时：和原基准取晚的，按分配那一套走（1 小时提醒、30 分钟转），
+  // 不受起链窗口、历史起算限制；绝不改 replyStartAt / replyEndAt。没有负责人 / 市场自留不计时的不重起
+  const 重计 = 记录.重计of?.get(p.id);
+  const 重计的 = !!重计 && !!p.ownerId && !自留不计(org, p, 导入的) && (!基 || 基.getTime() < 重计.getTime());
+  if (重计的) {
+    基 = 重计!;
+    按分配 = true;
+  }
+  // 4 个工作小时只给销售自建 / 自领、按分配起的（指定回复时间的、历史起算的、驳回后重新计的不给）
+  const 自助基 = 按分配 && !历史的 && !重计的 && 自助起算(p, 痕, 基, 是销售(org, p.ownerId), 导入的);
+  return { 基, 按分配, 历史的, 重计的, 自助基 };
 }
 
 /** 首页「离超时还剩多久」：超时 = 到这一刻还没记有效沟通就发超时提醒；转走 = 已发超时提醒，到这一刻自动转走 */
@@ -700,7 +713,8 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !企业版() || !(await 超时自动转开着())) return 结果;
   const 接手of = new Map(们.map((x) => [x.id, x.接手于]));
-  const 行们: 链行[] = await 分段查(们.map((x) => x.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 链上列 }));
+  const 待审批集 = new Set(await 待审批的项目ids(prisma)); // E-615：待审批放回的线索退出超时计时，首页也不倒计
+  const 行们: 链行[] = (await 分段查(们.map((x) => x.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 链上列 }))).filter((p) => !待审批集.has(p.id));
   const 不计 = await 历史起算不计的(行们);
   const [生效, 历史, org, 记录, 导入] = await Promise.all([
     超时转生效时刻(现在), 历史起算时刻(现在), 读组织于(prisma), 换人记录of(行们, 往回看起点(现在, 分配起链往回看天 + 1)),
@@ -709,17 +723,20 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   for (const p of 行们) {
     const 行 = p.replyOverdue;
     const 接手 = 接手of.get(p.id) ?? 现在;
-    if (行 && !行.stoppedAt) {
+    // E-615：驳回后重新计时：在走的链基准和重计起点对不上 = 下一遍扫会整行重来，这里同口径按新起点算（同 链上的）
+    const 新 = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    const 重来 = !!行 && !行.stoppedAt && 新.重计的 && !!新.基 && 行.anchorAt.getTime() !== 新.基.getTime();
+    if (行 && !行.stoppedAt && !重来) {
       if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(接手) }); continue; }
       const { 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
       const 自助 = 按自助计(自助基, 行.anchorAt, 行.since, 行.transfers);
       结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 超时转出到期(行.overdueAt, 自助) } : { 种: "超时", 截止: 超时提醒到期(行.since, 自助) });
       continue;
     }
-    const { 基, 自助基, 历史的 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
+    const { 基, 自助基, 历史的 } = 新;
     if (历史的 && 不计.has(p.id)) continue; // 导入待补 / 待认领不按历史起算计时
     if (!基 || 基.getTime() < 生效.getTime()) continue;
-    if (行 && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
+    if (行 && 行.stoppedAt && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
     const 起 = new Date(Math.max(基.getTime(), 接手.getTime()));
     结果.set(p.id, { 种: "超时", 截止: 超时提醒到期(起, 按自助计(自助基, 基, 起, 0)) });
   }
@@ -899,6 +916,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     await 链表统计保鲜(); // E-577c：链表统计过期会让每遍从 0.2 秒涨到 20 秒；从不抛
     await 看全部(async () => {
       await 停掉出圈的(现在);
+      await 清理离开名下的待审批(现在).catch((e) => console.error("[超时自动转] 清理离开名下的待审批失败", e)); // E-615：目标已不在申请人名下的待审批行自动作废
       const 生效 = await 超时转生效时刻(现在, true);
       const org = await 读组织于(prisma);
       const { 们, 没基准的 } = await 链上的(现在, 生效, await 历史起算时刻(现在), org);
@@ -1015,7 +1033,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   if (行 && 行.anchorAt.getTime() !== 基.getTime()) {
     await prisma.entReplyOverdue.deleteMany({ where: { projectId: p.id } });
     行 = null;
-    if (!p.历史 && !在起链窗口(基, p.按分配, 现在)) return;
+    if (!p.历史 && !p.重计 && !在起链窗口(基, p.按分配, 现在)) return;
   }
   if (回了) {
     await 记链(p.id, { anchorAt: 基, holderId: p.ownerId, since: 行?.since ?? 基, overdueAt: 行?.overdueAt ?? null, stoppedAt: 现在 });
@@ -1449,8 +1467,10 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
   // 生效时刻以前起的链不标（下一遍扫会停掉；扫之前那一分钟也别标出来）
   const 现在 = new Date();
   const 生效 = await 超时转生效时刻(现在);
+  const 挂 = await 待审批的项目ids(prisma, userId); // E-615：待审批放回的线索退出超时，首页不挂「已超时」
   const 们: 链行[] = await prisma.project.findMany({
     where: {
+      ...(挂.length ? { id: { notIn: 挂 } } : {}),
       ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       replyOverdue: { is: { holderId: userId, overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
     },
@@ -1469,7 +1489,8 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     历史起算时刻(现在), 读组织于(prisma), 换人记录of(们, 往回看起点(现在, 分配起链往回看天 + 1)),
     导入建的of(们.filter((p) => !!p.ownerId && p.ownerId === p.creatorId).map((p) => p.id)),
   ]);
-  const 余 = 带基.filter((p) => !回了.has(p.id));
+  // 驳回后重新计时：重计起点晚于链基准的，下一遍扫会整行重来，首页先不挂（同 链上的）
+  const 余 = 带基.filter((p) => !回了.has(p.id) && !((记录.重计of?.get(p.id)?.getTime() ?? 0) > p.replyOverdue!.anchorAt.getTime()));
   // 会不会转（同 可转of：市场自留只提醒不转、没人可转）：用上面已读的分配记录 / 留痕在内存里判，不逐条查库
   const 可转们 = new Set(余.filter((p) => 可转内存(org, p, 记录)).map((p) => p.id));
   return 余.map((p) => {

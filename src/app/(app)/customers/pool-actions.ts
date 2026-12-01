@@ -9,7 +9,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 放回公海 } from "@/lib/project/db";
 import { notify } from "@/lib/enterprise/notify";
 import { 是系统管理员, 能管公海, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/enterprise/permissions";
@@ -1129,23 +1129,35 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
   const 成: string[] = [];
   const 没成: { id: string; 原因: string }[] = [];
   const 作废 = async (id: string, 原因: string) => {
-    const 行 = await prisma.entReleaseCap.update({ where: { id }, data: { status: "已作废", note: 原因 } });
-    await 驳回后重新计时([行]); // 没放成：线索留在他名下，从现在起重新计时
+    // 没放成：线索留在他名下，从现在起重新计时（超时 / 三态的重新计时都从这行的 decidedAt 读，见 重计时刻们）
+    const 行 = await prisma.entReleaseCap.update({ where: { id }, data: { status: "已作废", note: 原因, decidedAt: new Date() } });
+    await 驳回后重新计时([行]);
     没成.push({ id, 原因 });
   };
   for (const 行 of 行们) {
+    // 每条单独兜住：一条放回时抛了，只作废这一条（线索留在他名下、重新计时），不连累后面的、也不让这条停在「已批准」没放成
+    try {
+      await 放一条(行);
+    } catch (e) {
+      console.error("[放回审批] 照申请人放回出错", e);
+      await 作废(行.id, "放回时出错，没有放回").catch(() => {});
+    }
+  }
+  async function 放一条(行: (typeof 行们)[number]): Promise<void> {
     const u = await prisma.user.findUnique({ where: { id: 行.userId } });
-    if (!u || !u.active) { await 作废(行.id, "申请人已停用，没有放回"); continue; }
+    if (!u || !u.active) { await 作废(行.id, "申请人已停用，没有放回"); return; }
+    // 照申请人的身份放（可见范围、回避名单按他算，不按批准的上级）
+    const 身 = u as Awaited<ReturnType<typeof requireUser>>;
     if (行.kind === "customer") {
-      const r = await 放进公海核心(u as Awaited<ReturnType<typeof requireUser>>, [行.targetId], 行.reason, true);
+      const r = await 以谁的身份(u.id, () => 放进公海核心(身, [行.targetId], 行.reason, true));
       if (r.ok && r.updated > 0) 成.push(行.id);
       else await 作废(行.id, r.ok ? "这位客户已经不在他名下或已在公海，没有放回" : r.error);
-      continue;
+      return;
     }
     const opts = (() => { try { return JSON.parse(行.opts ?? "null") as { 验证放行?: boolean } | null; } catch { return null; } })();
     const 时 = new Date();
-    const r = await 放回公海(u as Awaited<ReturnType<typeof requireUser>>, 行.targetId, 行.reason, { 跳过限额: true, ...(opts?.验证放行 ? { 验证放行: true } : {}) });
-    if (!r.ok || "待审批" in r) { await 作废(行.id, r.ok ? "没有放回" : r.error); continue; }
+    const r = await 以谁的身份(u.id, () => 放回公海(身, 行.targetId, 行.reason, { 跳过限额: true, ...(opts?.验证放行 ? { 验证放行: true } : {}) }));
+    if (!r.ok || "待审批" in r) { await 作废(行.id, r.ok ? "没有放回" : r.error); return; }
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: 行.targetId }, select: { name: true, customerId: true } }));
     const 选了 = 行.reason?.trim() || null;
     await recordAudit({ user: u as Awaited<ReturnType<typeof requireUser>>, action: "update", entity: "Project", entityId: 行.targetId, summary: `把项目「${p?.name ?? ""}」放回线索公海（上级审批后）${选了 ? `（${选了}）` : ""}`, ...(选了 ? { detail: { 回收原因: 选了 } } : {}) });

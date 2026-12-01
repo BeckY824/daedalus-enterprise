@@ -384,19 +384,76 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
     expect(await 待审批的项目ids(raw, 乙.id)).toEqual([]);
   });
 
-  it("驳回后从驳回时刻重新计时：超时链的起点挪到驳回那一刻、提醒标记清掉", async () => {
+  it("驳回后重新计时的起点从台账的驳回时刻读：不改项目的回复时间两格、不动已有的链行（扫描行为见 ent-release-cap20-overdue）", async () => {
     await 垫(乙, 20);
     const c = await 客户(乙.id, "计时客户");
     const p = await 项目(乙.id, c, "计时项目");
     const 旧 = new Date(Date.now() - 5 * 86400_000);
+    await raw.project.update({ where: { id: p }, data: { replyStartAt: 旧, replyEndAt: 旧 } });
     await raw.entReplyOverdue.create({ data: { projectId: p, anchorAt: 旧, holderId: 乙.id, since: 旧, overdueAt: 旧 } });
     await 以(乙, () => 放回项目公海(p));
     const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: p } }))!;
     const 前 = Date.now();
     await 以(上级, () => 驳回放回([行.id], "不放"));
-    const 链 = (await raw.entReplyOverdue.findUnique({ where: { projectId: p } }))!;
-    expect(链.since.getTime()).toBeGreaterThanOrEqual(前 - 1000);
-    expect(链.overdueAt).toBeNull();
+    const { 重计时刻们 } = await import("@/lib/enterprise/release-cap");
+    const 重计 = (await 重计时刻们(raw, [{ id: p, customerId: c }])).get(p)!;
+    expect(重计.getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    const 项 = (await raw.project.findUnique({ where: { id: p } }))!;
+    expect(项.replyStartAt).toEqual(旧);
+    expect(项.replyEndAt).toEqual(旧);
+    expect((await raw.entReplyOverdue.findUnique({ where: { projectId: p } }))!.since).toEqual(旧);
+  });
+
+  it("待审批的项目只认申请人名下：转给别人的项目、别人名下客户的挂起行不算", async () => {
+    const c = await 客户(乙.id, "转手客户");
+    const p = await 项目(乙.id, c, "转手项目");
+    await raw.entReleaseCap.create({ data: { userId: 乙.id, day: 今日(), kind: "project", targetId: p, status: "待审批" } });
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([p]);
+    await raw.project.update({ where: { id: p }, data: { ownerId: 丙.id } });
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([]);
+    expect(await 待审批的项目ids(raw)).toEqual([]);
+    // 客户行：客户转给别人了，名下项目也不算
+    const c2 = await 客户(乙.id, "转手客户二");
+    const p2 = await 项目(乙.id, c2, "转手项目二");
+    await raw.entReleaseCap.create({ data: { userId: 乙.id, day: 今日(), kind: "customer", targetId: c2, status: "待审批" } });
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([p2]);
+    await raw.customer.update({ where: { id: c2 }, data: { salesOwnerId: 丙.id } });
+    expect(await 待审批的项目ids(raw, 乙.id)).toEqual([]);
+  });
+
+  it("目标离开申请人名下（转走、进公海）：待审批行自动作废，说明「已不在申请人名下」，不算重新计时；上级列表里不再出现", async () => {
+    const c = await 客户(乙.id, "离开客户");
+    const p = await 项目(乙.id, c, "离开项目");
+    const c2 = await 客户(乙.id, "离开客户二");
+    await raw.entReleaseCap.createMany({ data: [
+      { userId: 乙.id, day: 今日(), kind: "project", targetId: p, status: "待审批", approverId: 上级.id },
+      { userId: 乙.id, day: 今日(), kind: "customer", targetId: c2, status: "待审批", approverId: 上级.id },
+    ] });
+    expect((await 以(上级, async () => 待我批的放回(上级, (await 权限组织())!))).length).toBe(2);
+    await raw.project.update({ where: { id: p }, data: { ownerId: 丙.id } });
+    await raw.customerPool.create({ data: { customerId: c2, userId: 乙.id, reason: "手动" } });
+    expect((await 以(上级, async () => 待我批的放回(上级, (await 权限组织())!))).length).toBe(0);
+    const 行们 = await raw.entReleaseCap.findMany({ where: { userId: 乙.id } });
+    expect(行们.map((r) => `${r.status}|${r.note}`).sort()).toEqual(["已作废|已不在申请人名下", "已作废|已不在申请人名下"]);
+    const { 重计时刻们 } = await import("@/lib/enterprise/release-cap");
+    expect((await 重计时刻们(raw, [{ id: p, customerId: c }])).size).toBe(0);
+  });
+
+  it("撤销放回按那条已放回记录自己的日子作废（昨天放的今天撤也能找到）", async () => {
+    const { 作废已放回 } = await import("@/lib/enterprise/release-cap");
+    await raw.entReleaseCap.create({ data: { userId: 乙.id, day: "2020-05-05", kind: "customer", targetId: "旧客户", status: "已放回" } });
+    expect(await 作废已放回(raw, 乙.id, "customer", ["旧客户"])).toBe(1);
+    const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: "旧客户" } }))!;
+    expect(行).toMatchObject({ status: "已作废", note: "撤销放回", day: "2020-05-05" });
+  });
+
+  it("批准放回：每条单独兜住，照申请人身份放（以谁的身份），出错只作废这一条并重新计时", () => {
+    const 源 = readFileSync("src/app/(app)/customers/pool-actions.ts", "utf8");
+    expect(源).toContain("await 放一条(行)");
+    expect(源).toContain("放回时出错，没有放回");
+    expect(源).toContain("以谁的身份(u.id, () => 放进公海核心(");
+    expect(源).toContain("以谁的身份(u.id, () => 放回公海(");
+    expect(源).toMatch(/status: "已作废", note: 原因, decidedAt: new Date\(\) \}[\s\S]{0,80}驳回后重新计时\(\[行\]\)/);
   });
 
   it("待审批的线索不进超时扫描的链（链上的查询排除它）", () => {

@@ -19,6 +19,7 @@
  * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑）。停机补跑按状态判：开机那遍把「提醒时刻已过、截止没到」的照常提醒，
  * 过了截止的不补；一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键。不碰到期提醒的水位。任何一步出错只记日志，从不往外抛
  */
+import { 待审批的项目ids } from "./release-cap";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { notify } from "./notify";
@@ -75,9 +76,11 @@ type 行 = { id: string; name: string; ownerId: string; awaitAssignAt: Date | nu
 async function 窗口里的(现在: Date, ownerId?: string): Promise<行[]> {
   const 晚 = new Date(现在.getTime() + 回复提前分钟 * 60_000);
   const 早 = new Date(现在.getTime() - 往回看天 * 86_400_000);
+  const 挂 = await 待审批的项目ids(prisma, ownerId); // E-615：待审批放回的线索退出指定回复提醒
   const 们 = await prisma.project.findMany({
     where: {
       result: null, pooledAt: null, customer: { pool: null },
+      ...(挂.length ? { id: { notIn: 挂 } } : {}),
       ...(ownerId ? { ownerId, awaitAssignAt: null } : {}),
       OR: [{ replyStartAt: { gte: 早, lte: 晚 } }, { replyStartAt: null, replyEndAt: { gte: 现在, lte: 晚 } }],
     },

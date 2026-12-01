@@ -22,6 +22,7 @@ import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 算持有 } from "@/lib/project/db";
+import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
@@ -80,7 +81,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     通讯录概况(),
     读转写设置(人.me),
     // 同 持有数（db.ts 算持有：排待分配、仅记录用的）
-    prisma.project.groupBy({ by: ["ownerId"], where: 算持有, _count: { _all: true } }),
+    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
   ]);
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
