@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 客户筛选条件, 客户行字段, 成客户行, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
-import { 号码片段, 客户关键词条件 } from "@/lib/search-keyword";
+import { 号码片段, 拆搜索词, 客户关键词条件 } from "@/lib/search-keyword";
 import { maskPhone } from "@/lib/utils";
 
 let 老板: string, 销售: string, 销售乙: string, 藏号的: string;
@@ -179,6 +179,17 @@ describe("搜索框按号码", () => {
     expect(号码片段("(+86) 138 0000")).toBe("1380000");
     expect(号码片段("86138")).toBe("86138");
     expect(号码片段("8613800001111")).toBe("13800001111");
+  });
+
+  it("号码片段含「.」门槛高（12-03 审）：日期、版本号、小数不当号码、照旧按空格拆；带点的国外座机仍算", () => {
+    for (const v of ["12.03", "2024.12.03", "1.5.0", "3.5 4.0", "03.12.2024"]) expect(号码片段(v), v).toBeNull();
+    expect(拆搜索词("3.5 4.0")).toEqual(["3.5", "4.0"]);
+    expect(号码片段("+33 123.45.67.89")).toBe("33123456789");
+    expect(号码片段("33123.45.67.89")).toBe("33123456789");
+    expect(号码片段("+33 1.2")).toBe("3312");
+    expect(号码片段("138.0000")).toBe("1380000");
+    // 不含点的门槛不变：3 位起
+    expect(号码片段("123")).toBe("123");
   });
 });
 
