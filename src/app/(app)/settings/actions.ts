@@ -37,6 +37,7 @@ import { saveLlmConfig, clearLlmConfig, resolveLlmConfigForTest, testLlm, type M
 import { getBusiness, saveBusiness, mergeBusiness, 企业版锁定, 状态名问题, 阶段名问题, type BusinessConfig } from "@/lib/business";
 import { 判断可用 } from "@/lib/jev/client";
 import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
+import { 客户背调开着, 设客户背调 } from "@/lib/research/ent-switch";
 import { 视图外部拒, 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 
 /** 密码最短长度。界面上有校验，但接口直调能绕开，空密码会让任何人登进来 */
@@ -946,4 +947,29 @@ export async function 找总管理开通(项: string): Promise<{ ok: true; 发�
   });
   const 人 = await prisma.user.findMany({ where: { id: { in: 管们 } }, select: { name: true } });
   return { ok: true, 发给: 人.map((u) => u.name) };
+}
+
+/* ---------- 企业版「客户背调」总开关（默认关；系统管理员在设置 → AI 接入里拨） ---------- */
+/** 12-02：只有系统管理员能拨（条线总管理、别的管理员都不行）：开着就是花中转站的钱 */
+async function 是系统管理员(me: { id: string; role: string }): Promise<boolean> {
+  const org = await 权限组织();
+  return !!org && 是系统管理员of(org, me.id) && (await 本机说了算(me));
+}
+
+export async function 查客户背调开关(): Promise<{ 可用: boolean; 已开: boolean }> {
+  const me = await requireUser();
+  if (!企业版() || !(await 是系统管理员(me))) return { 可用: false, 已开: false };
+  return { 可用: true, 已开: await 客户背调开着() };
+}
+
+export async function 设客户背调开关(开: boolean): Promise<void> {
+  const me = await requireUser();
+  if (!企业版() || !(await 是系统管理员(me))) throw new Error("只有系统管理员能改");
+  if (typeof 开 !== "boolean") throw new Error("开关只能开或关");
+  await 设客户背调(开);
+  revalidatePath("/", "layout");
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: "entResearchOn",
+    summary: 开 ? "打开了「客户背调」" : "关掉了「客户背调」",
+  });
 }

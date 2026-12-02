@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import type { chatTools, ToolMessage, 工具声明, 工具调用 } from "../llm";
 import type { BusinessConfig } from "../business-config";
 import type { 背调通道 } from "./channel";
-import { 背调上限, 社媒搜索次数, 阶段表, 字段表, type 研究事件, type 阶段号, type 字段键, type 来源, type 搜索结果, type 必查项, type 在卖型号 } from "./types";
+import { 背调上限, 没联网话, 社媒搜索次数, 阶段表, 字段表, type 研究事件, type 阶段号, type 字段键, type 来源, type 搜索结果, type 必查项, type 在卖型号 } from "./types";
 import { 认必查, 认型号, 认联系人, 认型号对比, 认开发信, 必查转风险, 母公司查询, 认画像, 认发现, 认匹配, 认证提醒 } from "./extras";
 import { 算相关性, 清洗评档, type 评档, type 风险 } from "./score";
 import { 认像的老客户, 老客户表文本, 老客户维度档, type 老客户 } from "./similar";
@@ -92,7 +92,8 @@ export type 背调结果 =
       /** 这次查到的全部材料（网址 + 正文）。产品里不用；对比实验拿它核「来源里真有这句」（scripts/research-bench.ts） */
       材料: { url: string; text: string }[];
     }
-  | { ok: false; error: string; 退了: boolean };
+  /** 花过 = 用户自己停 / 断线，或搜索、读页已经动过；开头就出错的（什么都没查到）没有这个 */
+  | { ok: false; error: string; 退了: boolean; 花过?: boolean };
 
 /** 每一步最多几次工具调用（搜 + 读合计）。整次还受 背调上限 管，哪个先到算哪个 */
 // risks 另有程序先发的一次母公司搜索（母公司查询），模型自己最多再调 3 次，合起来还是 4 次。
@@ -342,6 +343,7 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
     }
   };
   let 工具号 = 0;
+  let 说过没联网 = false;
   /** 每一步挑工具、写摘要用摘要模型（可以是便宜的 mini）；最后打分写报告那一步单独传报告模型（通道.模型，固定 gpt-5.5） */
   /** 每次调用都带上这是哪一步（X-Research-Stage）：服务器看到最后一步交出去了才算跑完。超时是每一趟的，卡了 gateway-model 会重发一次 */
   const opts = (stage: 阶段号, 模型名?: string, 推理?: ChatOpts["reasoningEffort"]): ChatOpts => ({ model: 模型名 ?? 通道.摘要模型 ?? 通道.模型, signal, requestId: runId, feature: "research", researchStage: stage, temperature: 0, thinking: false, timeoutMs: 背调超时.模型每次, maxTokens: 背调输出上限, ...(stage === "approach" ? { reasoningEffort: 推理 ?? 背调打分推理强度 } : {}) });
@@ -377,6 +379,11 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
       }
       发({ type: "tool", stage, id, kind: "search", label, status: "done", result: `${rs.length} 条结果`, ms: Date.now() - t0, sources: 新.slice(0, 6) });
       发({ type: "usage", searches: 搜索数 + 社媒数, pages: 读页数 });
+      if (通道.没联网?.() && !说过没联网) {
+        说过没联网 = true;
+        发({ type: "no-web" });
+        发({ type: "thought", stage, text: 没联网话 });
+      }
       看钱();
       // 带上和「已有材料」同一套编号：来源可以填编号（认来源），这一步新搜到的不带号，模型照着位置猜就会对错条
       return rs.length ? rs.map((r) => `- ${号.has(r.url) ? `[${号.get(r.url)}] ` : ""}${r.title}\n  ${r.url}\n  ${(r.snippet ?? "").slice(0, 300)}`).join("\n") : "没有搜到结果，换个说法或换个角度再搜。";
@@ -384,6 +391,9 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
       if (signal?.aborted) throw e;
       const msg = e instanceof Error ? e.message : "搜索出错";
       发({ type: "tool", stage, id, kind: "search", label, status: "error", result: 全句(msg, 120), ms: Date.now() - t0 });
+      // 通道说搜不了（企业通道：中转站没有可联网搜索的模型、第一次搜就调不通，ent-channel.ts）：整次停下、把那句话交出去，
+      // 不把「搜索失败」交给模型接着跑——那样出来的是一份没搜索、凭模型记忆写的报告
+      if ((e as { 背调停?: boolean })?.背调停) throw e;
       看钱(msg);
       return `搜索失败：${msg}`;
     }
@@ -900,7 +910,9 @@ export async function 跑背调(input: 背调输入): Promise<背调结果> {
   // 一条材料都没搜到也照样出报告（写明没查到）；一分钱没花的（开头就停了）服务器退回
   const 收 = await 通道.收尾(runId, !停在, { searches: 搜索数 + 社媒数, pages: 读页数, 取消 });
   const 退了 = (收?.退了 ?? 0) > 0;
-  if (!材料.length && 停在) return { ok: false, error: `${出错 ?? "没跑完"}${退了 ? "，这次不扣次数" : ""}`, 退了 };
+  // 花过：用户自己停 / 断线，或搜索、读页已经动过；企业通道「开头就出错」（中转站搜不了、第一步模型 5xx）什么都没花，不算
+  const 花过 = 取消 || 搜索数 + 社媒数 + 读页数 > 0;
+  if (!材料.length && 停在) return { ok: false, error: `${出错 ?? "没跑完"}${退了 ? "，这次不扣次数" : ""}`, 退了, ...(花过 ? { 花过: true } : {}) };
   if (停在) 不完整 = true;
   发({ type: "done", charge: 通道.扣次, 不完整, 退了 });
   return { ok: true, 状态, runId, 材料: 材料.map((m) => ({ url: m.url, text: m.text })) };

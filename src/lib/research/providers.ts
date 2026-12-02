@@ -284,7 +284,11 @@ export function 解析GPT回应(data: unknown): 搜索结果[] {
   return 出;
 }
 
-export function gpt搜索(cfg: 网关配置, model: string = 默认搜索模型.gpt, 结果量?: "low" | "medium" | "high"): 搜索服务 {
+/**
+ * 要搜过（企业通道用，2026-11-12）：回应里一次 web_search_call 都没有、也没认出结果 = 这家中转站的这个模型没真去搜
+ * （不认 web_search 工具时有的中转站照样 200、让模型凭记忆答一段），抛 搜索出错，不当成「搜了、没结果」
+ */
+export function gpt搜索(cfg: 网关配置, model: string = 默认搜索模型.gpt, 结果量?: "low" | "medium" | "high", 选项: { 要搜过?: boolean } = {}): 搜索服务 {
   return {
     名: "gpt",
     async search(query, opts) {
@@ -311,7 +315,13 @@ export function gpt搜索(cfg: 网关配置, model: string = 默认搜索模型.
         u && typeof u.input_tokens === "number"
           ? { model: String((data as { model?: unknown }).model ?? model), input: u.input_tokens, output: typeof u.output_tokens === "number" ? u.output_tokens : 0, cached: 缓存 }
           : undefined;
-      return { results: 解析GPT回应(data), usage };
+      const results = 解析GPT回应(data);
+      if (选项.要搜过 && !results.length) {
+        const output = (data as { output?: unknown })?.output;
+        const 搜过 = Array.isArray(output) && output.some((x) => (x as { type?: string })?.type === "web_search_call");
+        if (!搜过) throw new 搜索出错(`GPT 回应里没有联网搜索（模型 ${model}）`, 422);
+      }
+      return { results, usage };
     },
   };
 }

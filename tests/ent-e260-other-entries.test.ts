@@ -38,6 +38,7 @@ import { 软删客户, 软删一条, 恢复 } from "@/lib/enterprise/soft-delete
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 新建客户并存背调 } from "@/lib/research/actions";
+import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 初始状态 } from "@/lib/research/state";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
@@ -261,6 +262,7 @@ describe("12 主联系人第一个号口径统一", () => {
 
 describe("13 AI 背调新建客户：企业版邮箱照旧写客户档案", () => {
   it("有电话有邮箱：电话落主联系人，邮箱进客户档案（不进联系人）", async () => {
+    await 设客户背调(true); // 12-02 Z12：背调总开关默认关，系统管理员打开后才能新建存背调
     const s = { ...初始状态({ name: "Acme GmbH" }), done: true };
     const r = await 新建客户并存背调({ name: "Acme GmbH", email: "info@acme.example", phone: "13800005555" }, s);
     expect(r.ok).toBe(true);

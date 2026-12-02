@@ -100,12 +100,17 @@ test("首页说「帮我背调 XX」：先出确认卡，开始后 6 步展开�
   try {
     const c = await db.customer.findFirst({ where: { name: "Lumora Trading GmbH" }, include: { followUps: true, extra: true } });
     expect(c?.extra?.source).toBe("AI 背调");
-    const 报告 = c?.followUps.find((f) => f.title.startsWith("背调｜Lumora Trading GmbH"));
-    expect(报告?.type).toBe("OTHER");
-    expect(报告?.content).toContain("【来源】");
-    expect(报告?.content).toContain("https://lumora-trading.example/about");
-    expect(报告?.content).toContain("【真实性】");
-    const 文 = 报告?.content ?? "";
+    // 企业版：背调存进背调表（EntCustomerResearch），不再写成跟进（M-背调-03）；非企业版仍是跟进「背调｜…」
+    const 报告 = 企业版
+      ? c && (await db.entCustomerResearch.findFirst({ where: { customerId: c.id }, orderBy: { createdAt: "desc" } }))
+      : c?.followUps.find((f) => f.title.startsWith("背调｜Lumora Trading GmbH"));
+    if (企业版) expect(c?.followUps.some((f) => f.title.startsWith("背调｜"))).toBe(false);
+    else expect((报告 as { type?: string } | undefined)?.type).toBe("OTHER");
+    const 正文 = 企业版 ? (报告 as { report?: string } | null)?.report : (报告 as { content?: string } | undefined)?.content;
+    expect(正文).toContain("【来源】");
+    expect(正文).toContain("https://lumora-trading.example/about");
+    expect(正文).toContain("【真实性】");
+    const 文 = 正文 ?? "";
     for (const [前, 后] of [["【结论】", "【已核实】"], ["【已核实】", "【关键发现】"], ["【关键发现】", "【产品匹配】"], ["【产品匹配】", "【切入步骤】"], ["【切入步骤】", "【来源】"]]) {
       expect(文.indexOf(前), `${前} 要有`).toBeGreaterThanOrEqual(0);
       expect(文.indexOf(前), `${前} 在 ${后} 前面`).toBeLessThan(文.indexOf(后));
@@ -257,11 +262,31 @@ test.describe("客户页的背调按钮", () => {
   });
 
   test("有公司：按钮提示写清查谁，卡片抬头是公司、联系人是客户名，存进这位客户的跟进", async ({ page }) => {
-    test.skip(企业版, "企业版客户页不摆背调按钮（客户页摆法 背调）");
     test.setTimeout(120_000);
     const id = await 造客户({ name: "ZEESHAN AFZAL", phone: "+33616988559", school: "ISHA.A SAS", extra: { country: "法国", whatsapp: "+33616988559" } });
     await 登录(page);
     await page.goto(`/customers/${id}`);
+    if (企业版) {
+      // 企业版（11-12）：左栏「客户背调」卡，点「开始背调」弹窗确认公司名（预填客户的），确定才跑；跑完服务端自动存进 EntCustomerResearch（不记成跟进）
+      const 卡 = page.locator(".ent-rs-card");
+      await 卡.getByRole("button", { name: "开始背调" }).click();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await expect(框.getByLabel("公司名称")).not.toHaveValue("");
+      await 框.getByRole("button", { name: "开始背调" }).click();
+      await expect(卡.getByRole("button", { name: "看完整报告" })).toBeVisible({ timeout: 90_000 });
+      await expect(卡).toContainText("管理员发起");
+      await 卡.getByRole("button", { name: "看完整报告" }).click();
+      const 抽屉 = page.getByRole("dialog", { name: /^客户背调 · / });
+      await expect(抽屉.locator(".rs-card")).toBeVisible();
+      const db = 连库();
+      try {
+        expect(await db.entCustomerResearch.count({ where: { customerId: id } })).toBe(1);
+        expect(await db.followUp.count({ where: { customerId: id, title: { startsWith: "背调｜" } } })).toBe(0);
+      } finally {
+        await db.$disconnect();
+      }
+      return;
+    }
     // 右上角「AI」打开右栏（客户说的「右上角点击背调」就是这里）
     await page.getByRole("button", { name: "thunderbolt AI", exact: true }).click();
     const 按钮 = page.getByRole("button", { name: "背调", exact: true });
@@ -284,11 +309,26 @@ test.describe("客户页的背调按钮", () => {
   });
 
   test("没公司有国际号码：先找公司（按钮就是确认，不再出确认卡），点选候选接着背调那家", async ({ page }) => {
-    test.skip(企业版, "企业版客户页不摆背调按钮（客户页摆法 背调）");
     test.setTimeout(150_000);
     const id = await 造客户({ name: "Anna Beispiel 客户页", phone: "+49 40 0000 0000" });
     await 登录(page);
     await page.goto(`/customers/${id}`);
+    if (企业版) {
+      // 企业版（11-12 用户定）：没公司不再先找公司，弹窗里填公司名，先写进客户资料再背调，整次只记 1 次
+      await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await expect(框.getByLabel("公司名称")).toHaveValue("");
+      await 框.getByLabel("公司名称").fill("Lumora Trading GmbH");
+      await 框.getByRole("button", { name: "开始背调" }).click();
+      await expect(page.locator(".ent-rs-card").getByRole("button", { name: "看完整报告" })).toBeVisible({ timeout: 90_000 });
+      const db = 连库();
+      try {
+        expect((await db.customer.findUnique({ where: { id }, select: { school: true } }))?.school).toBe("Lumora Trading GmbH");
+      } finally {
+        await db.$disconnect();
+      }
+      return;
+    }
     // 右上角「AI」打开右栏（客户说的「右上角点击背调」就是这里）
     await page.getByRole("button", { name: "thunderbolt AI", exact: true }).click();
     const 按钮 = page.getByRole("button", { name: "背调", exact: true });
@@ -301,10 +341,19 @@ test.describe("客户页的背调按钮", () => {
   });
 
   test("公司、官网、国际号码都没有：点了就地说清补哪样，不开跑", async ({ page }) => {
-    test.skip(企业版, "企业版客户页不摆背调按钮（客户页摆法 背调）");
     const id = await 造客户({ name: "只有名字的客户", phone: "13800138222" });
     await 登录(page);
     await page.goto(`/customers/${id}`);
+    if (企业版) {
+      // 企业版：没公司也是弹窗填公司名（必填），取消不写不跑
+      await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+      const 框 = page.getByRole("dialog", { name: "开始背调" });
+      await 框.getByRole("button", { name: "开始背调" }).click();
+      await expect(框).toContainText("填上公司名称");
+      await 框.getByRole("button", { name: /取\s*消/ }).click();
+      await expect(框).toBeHidden();
+      return;
+    }
     // 右上角「AI」打开右栏（客户说的「右上角点击背调」就是这里）
     await page.getByRole("button", { name: "thunderbolt AI", exact: true }).click();
     const 按钮 = page.getByRole("button", { name: "背调", exact: true });
