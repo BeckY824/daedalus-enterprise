@@ -216,6 +216,16 @@ describe("撤回 = 退回原负责人", () => {
     expect((await prisma.task.findUniqueOrThrow({ where: { id: 待办.id } })).ownerId).toBe(接手.id);
   });
 
+  it("项目异议（P-转-10）：随转项目，接手人之后改成市场成员，撤回只把项目退回原负责人，项目上的待办不搬", async () => {
+    const { 转的, 项目行 } = await 转一单();
+    const 待办 = await prisma.task.create({ data: { customerId: (await 项目现(转的.id)).customerId, ownerId: 接手.id, title: `回访「${(await 项目现(转的.id)).name}」`, dueAt: new Date(Date.now() + 日) } });
+    await 提(项目行, 同事);
+    await prisma.entMember.update({ where: { userId: 接手.id }, data: { bizRole: "marketing_mgr", managerId: null } });
+    expect(await 裁定(线总管, 项目行.id, "撤回", "确实是同事在跟")).toMatchObject({ ok: true, 结果: "撤回" });
+    expect((await 项目现(转的.id)).ownerId).toBe(同事.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 待办.id } })).ownerId).toBe(接手.id);
+  });
+
   it("客户异议（r4 必改 2）：随转的同事项目带一条将回收提醒，客户异议撤回后这条仍归接手人（不退给原负责人）", async () => {
     const a = await 客户(销售.id, { bizLine: "内贸" });
     await 项目(a.id, 销售.id);
