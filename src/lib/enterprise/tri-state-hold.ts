@@ -17,7 +17,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
-import { 算三态, 加天, 差天, 沉睡抄上级第几天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
+import { 算三态, 加天, 差天, 代选起点天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
 import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数 } from "./tri-state-quota";
 import { 收三态客户, 写钟, 三态开着, 存归零, type 三态客户 } from "./tri-state-db";
 import { 读组织 } from "./org";
@@ -33,7 +33,7 @@ export type 在计时 = Extract<三态结果, { 计时: true }>;
 const 没开话 = "客户三态没开";
 const 不在计时话 = (原因: string) => `这位客户现在不计三态（${原因}）`;
 /** 上级代选从沉睡第几天起（M-公海-23「沉睡第 30 天（第 120 天）起」），从进沉睡那天数 */
-export const 代选起始 = (r: 在计时) => r.节点天.沉睡 + 沉睡抄上级第几天;
+export const 代选起始 = (r: 在计时) => r.节点天.沉睡 + 代选起点天;
 export const 能代选了 = (r: 在计时) => r.状态 !== "活跃" && r.第几天 >= 代选起始(r);
 
 /** 到期暂缓回收（被挡）的按待回收这一轮算（T11：暂缓用满后走继续持有） */
@@ -53,7 +53,7 @@ export function 继续持有身份(me: 谁, c: 三态客户, r: 在计时, org: 
   const 上级 = 是上级 && (能代选了(r) || !是总管理);
   const 总管理 = 是总管理 && !上级;
   if (!本人 && !上级 && !总管理) return { 错: 待回收轮 ? "只有负责人本人、直属上级、这条线的总管理或系统管理员能继续持有" : "只有负责人本人或直属上级能继续持有" };
-  if (上级 && !能代选了(r)) return { 错: `直属上级从沉睡待定第 ${沉睡抄上级第几天} 天（第 ${代选起始(r)} 天）起才能代选` };
+  if (上级 && !能代选了(r)) return { 错: `直属上级从沉睡待定第 ${代选起点天} 天（第 ${代选起始(r)} 天）起才能代选` };
   if (!r.继续持有.能推) return { 错: r.继续持有.不能原因 ?? "现在不能继续持有" };
   return { 身份: 本人 ? "本人" : 上级 ? "上级" : "总管理", 轮: 待回收轮 ? "待回收" : "沉睡" };
 }

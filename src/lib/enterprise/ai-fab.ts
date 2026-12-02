@@ -1,4 +1,4 @@
-import { 企业版亮项 } from "./nav";
+import { 企业版亮项, 开票入口 } from "./nav";
 
 /**
  * 企业版项目模式右下角那枚 AI 浮标（定稿 #13：首页以外的根目录，右下角圆形 Agent 浮标，类 Siri）。
@@ -15,5 +15,6 @@ import { 企业版亮项 } from "./nav";
 export function 浮标显示(路径: string, pool: string | null, o: { 企业版项目: boolean; 有AI: boolean; 面板开着: boolean }): boolean {
   if (!o.企业版项目 || !o.有AI || o.面板开着) return false;
   const 项 = 企业版亮项(路径, pool);
-  return 项 !== null && 项 !== "/dashboard";
+  // 开票页只有四个字段，不挂 AI 浮标（E-593：沟通、提成这些不给，AI 也不加入口）
+  return 项 !== null && 项 !== "/dashboard" && 项 !== 开票入口;
 }

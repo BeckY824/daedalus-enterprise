@@ -318,6 +318,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
+  ["entInvalidProof", "customerId"],
 ] as const;
 type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -610,7 +611,7 @@ async function 带回新挂的(tx: Tx, A: string, B: string, 项目们: string[]
  * 撤回合并「只改一格」时随整组留下的联系人 / 项目留在原处的行（id → 原因）：
  *   - 号码、联系人挂靠：contactId 是留下的联系人
  *   - 沟通：经 FollowUpProject 挂在留下的项目上；没挂项目、contactId 是留下的联系人
- *   - 卡点：projectId 是留下的项目
+ *   - 卡点、客户终止凭证：projectId 是留下的项目
  */
 async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: ReadonlySet<string>, 留项目: ReadonlySet<string>): Promise<Map<string, string>> {
   const 随 = new Map<string, string>();
@@ -631,6 +632,8 @@ async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: Read
       for (const r of await tx.followUpProject.findMany({ where: { followUpId: { in: 段 }, projectId: { in: 项目们 } }, select: { followUpId: true } })) 随.set(r.followUpId, "随项目留在原处");
     if (t === "entBlocker" && 项目们.length)
       for (const r of await tx.entBlocker.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
+    if (t === "entInvalidProof" && 项目们.length)
+      for (const r of await tx.entInvalidProof.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
   }
   return 随;
 }

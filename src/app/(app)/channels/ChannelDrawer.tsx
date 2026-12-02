@@ -19,6 +19,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
+import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { isFormValidationError } from "@/lib/form-validation";
 import { dayjs, fmtDate } from "@/lib/utils";
 import Link from "next/link";
@@ -254,7 +255,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
               }]
             : []),
           // 没数的「—」和别的空值一个色（--empty-fg，D02），不用墨色
-          { key: "成交", label: "累计成交", span: "filled", children: !s?.累计成交?.length ? 无 : 钱(s?.累计成交) },
+          { key: "成交", label: "累计成交", span: "filled", children: !s?.累计成交?.length ? 无 : <>{钱(s?.累计成交)}{!!s?.累计成交待核 && <span className="muted chan-num-note" title={待核旁注(s.累计成交待核)}> · {待核旁注(s.累计成交待核)}</span>}</> },
           { key: "投入", label: "当前投入", span: "filled", children: !s?.当前投入?.length ? 无 : 钱(s?.当前投入) },
         ]}
       />

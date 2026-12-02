@@ -23,7 +23,7 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Form,Select,Space} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AmountInput, {金额框认不出提示, 金额框挡住话, 金额认不出} from '@/components/AmountInput';
     import ProjectInlineField from '@/app/(app)/projects/[id]/ProjectInlineField';
-    import {钱编辑器, 钱格存法} from '@/app/(app)/projects/[id]/money-cell';
+    import {钱编辑器, 钱格存法, 费编辑器} from '@/app/(app)/projects/[id]/money-cell';
     import {草稿范围} from '@/components/FormDraft';
     import {金额 as 显金额} from '@/lib/currency';
     function 拼框({起}){
@@ -67,9 +67,10 @@ beforeAll(async () => {
     function 就地({起,格='金额'}){
       const [值,set值]=useState(起);
       const 空=(x)=>格==='金额'?!x.数:x.数===null;
+      const x币=(x)=>x.币;
       return <div style={{padding:16}}><div style={{display:'flex',gap:12,alignItems:'center',width:280,minWidth:0}}>
         <span style={{flex:'0 0 4.3em'}}>{格}</span>
-        <ProjectInlineField 名={格} 值={值} 能改 回车存 显示={(x)=>空(x)?'待填写':显金额(x.数,x.币)} 存={async(x)=>{const r=await 存(格,x);if(!r)set值(x);return r;}} 编辑器={钱编辑器(格)}/>
+        <ProjectInlineField 名={格} 值={值} 能改 回车存 显示={(x)=>空(x)?'待填写':显金额(x.数,x.币)} 存={async(x)=>{const r=await 存(格,x);if(!r)set值(x);return r;}} 编辑器={格==='居间费'||格==='其他费用'?费编辑器(格,x币(值)):钱编辑器(格)}/>
       </div><button id='别处'>别处</button></div>;
     }
     const root=createRoot(document.getElementById('root'));
@@ -431,16 +432,18 @@ it("29O：就地改金额敲「约5万」直接点别处（失焦存被拒）→
   } finally { await page.close(); }
 });
 
-it.each(["合同金额", "定金金额"])("就地改%s：清空回车 / 清空点别处都交 null，格子显示待填写", async (格) => {
+it.each(["合同金额", "定金金额", "居间费", "其他费用"])("就地改%s：清空回车 / 清空点别处都交 null，格子显示待填写（居间费、其他费用只交数、没有币种下拉）", async (格) => {
   for (const 怎么存 of ["回车", "点别处"] as const) {
     const { page, errors } = await open("__就地", { 格, 值: { 数: 5000, 币: "USD" } }, 1280);
     try {
       await page.getByRole("button", { name: `改${格}` }).click();
       await 框(page, 格).waitFor();
+      if (格 === "居间费" || 格 === "其他费用") expect(await page.locator(".proj-inline-money .ant-select").count()).toBe(0);
       await 框(page, 格).fill("");
       if (怎么存 === "回车") await 框(page, 格).press("Enter");
       else await page.locator("#别处").click();
-      await expect.poll(() => 交了(page)).toEqual([格 === "合同金额" ? { contractAmount: null, contractCurrency: "USD" } : { depositAmount: null, depositCurrency: "USD" }]);
+      const 该交 = { 合同金额: { contractAmount: null, contractCurrency: "USD" }, 定金金额: { depositAmount: null, depositCurrency: "USD" }, 居间费: { brokerFee: null }, 其他费用: { otherFee: null } }[格];
+      await expect.poll(() => 交了(page)).toEqual([该交]);
       await expect.poll(() => page.locator(".proj-inline-money").count()).toBe(0);
       expect(await page.locator(".proj-inline-val").innerText()).toBe("待填写");
       expect(errors).toEqual([]);
