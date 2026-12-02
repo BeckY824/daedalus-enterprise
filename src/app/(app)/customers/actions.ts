@@ -1444,7 +1444,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   const 验 = await 验证中挡(ids, salesOwnerId);
   if (验) return { ok: false, error: 验 };
   // 12-22 异议：未裁定的异议挂着，客户不能再转（申请移交那一路也一样，所以放在分路之前）
-  const 异议拦 = await 客户有未裁定异议(prisma, (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true } }))).map((c) => c.id), "再转");
+  const 异议拦 = await 客户有未裁定异议(prisma, (await prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: { not: salesOwnerId } }, select: { id: true } })).map((c) => c.id), "再转");
   if (异议拦) return { ok: false, error: 异议拦 };
   const 挡 = await 挡字段(me.id, ["销售负责人"]);
   if (挡) return { ok: false, error: 挡 };
