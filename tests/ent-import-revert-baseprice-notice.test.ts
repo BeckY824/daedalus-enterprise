@@ -93,4 +93,15 @@ describe("导入撤回：补底价提醒", () => {
     expect(await 提醒数()).toBe(0);
     expect(await prisma.entNotice.count({ where: { id: 他.id } })).toBe(1);
   });
+  it("导入前已有的补底价提醒（项目当时不在订单）→ 导入改进订单再撤回，该提醒仍在", async () => {
+    await 导([客户表(), 商机表("需求确认", "12万")]);
+    const p = await 项目();
+    await prisma.entNotice.create({ data: { userId: p.ownerId!, kind: "提成", title: "导入前就有的补底价提醒", body: "", dedupeKey: 补底价键(p.id), createdAt: new Date(Date.now() - 3600_000) } });
+    const 二 = await 导([商机表("备货安装", "12万")]);
+    expect((await 项目()).phase).toBe("订单");
+    await 撤回一批(二, 我);
+    expect((await 项目()).phase).not.toBe("订单");
+    expect(await 提醒数()).toBe(1);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(p.id), title: "导入前就有的补底价提醒" } })).toBe(1);
+  });
 });
