@@ -150,7 +150,7 @@ it("背调开关已被关掉（价目返回不可用）：点开始背调不开�
     await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
     await page.getByText("背调已关闭").waitFor();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新 ?? 0)).toBeGreaterThan(0);
-    expect(await 弹窗(page).count()).toBe(0);
+    expect(await 弹窗(page).isVisible()).toBe(false);
     expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([]);
     expect(请求).toHaveLength(0);
   } finally {

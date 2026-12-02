@@ -665,11 +665,11 @@ describe("背调一次（stream.ts）的闸门", () => {
     桩.背调开.v = false;
     for (const body of [{ company: "Lumora Trading GmbH", customerId: "c1" }, { company: "Lumora Trading GmbH" }]) {
       const r = await 背调一次(body, 收().send, new AbortController().signal);
-      expect(r).toEqual({ ok: false, error: "背调未开启" });
+      expect(r).toEqual({ ok: false, error: "背调未开启", code: "research-off" });
     }
     // 找人（只有号码、没公司）也走同一道开关：关着时被拒、不调搜索、不记用量
     const 找 = await 背调一次({ company: undefined, person: { name: "Anna Beispiel", phone: "+49 40 0000 0000" } }, 收().send, new AbortController().signal);
-    expect(找).toEqual({ ok: false, error: "背调未开启" });
+    expect(找).toEqual({ ok: false, error: "背调未开启", code: "research-off" });
     expect(桩.找公司).not.toHaveBeenCalled();
     expect(桩.跑背调).not.toHaveBeenCalled();
     expect(桩.记用量).not.toHaveBeenCalled();
