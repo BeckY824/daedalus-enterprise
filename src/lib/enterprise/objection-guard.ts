@@ -64,6 +64,8 @@ export async function 改回异议人记已退回(
   db: 写, 操作人: { id: string; name?: string }, 新负责人: string, 对象: { customerId?: string; customerIds?: readonly string[]; projectId?: string },
   /** 批量调用时传进来，不用每位客户各读一遍组织 */
   已读org?: 组织 | null,
+  /** 每写成一行就 push 进来：整批写到一半抛错时，调用方凭它拿到已经记成「已退回」的行，补留痕和通知，不丢 */
+  已记?: EntTransferObjection[],
 ): Promise<EntTransferObjection[]> {
   if (!企业版()) return [];
   const 客户们 = [...new Set([...(对象.customerId ? [对象.customerId] : []), ...(对象.customerIds ?? [])])];
@@ -78,7 +80,11 @@ export async function 改回异议人记已退回(
   for (const 行 of 行们) {
     const judgeNote = `${行.judgeNote ?? ""}${行.judgeNote ? "；" : ""}手工退回：${操作人.name ?? "系统管理员"}已把负责人改回异议人（改负责人时自动记）`.slice(0, 600);
     const r = await db.entTransferObjection.updateMany({ where: { id: 行.id, status: 异议待手工退回 }, data: { status: 异议已退回, judgeNote } });
-    if (r.count) 记了.push({ ...行, status: 异议已退回, judgeNote });
+    if (r.count) {
+      const 记 = { ...行, status: 异议已退回, judgeNote };
+      记了.push(记);
+      已记?.push(记);
+    }
   }
   return 记了;
 }

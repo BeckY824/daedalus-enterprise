@@ -396,6 +396,42 @@ describe("改回异议人批量记已退回的逐位容错", () => {
     expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 乙.行.id } })).status).toBe("已退回");
     expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 甲.行.id } })).status).toBe("待手工退回");
   });
+
+  it("整批写到第 2 行才抛错：第 1 行已记成已退回的照补留痕和通知，也不再给这位客户新记异议入口（审查必改）", async () => {
+    const 单 = async () => {
+      const x = await 客户(销售.id, { bizLine: "内贸" });
+      当(组长);
+      expect(await assignSalesOwner([x.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回" })).toMatchObject({ ok: true, updated: 1 });
+      const 行 = (await 行们()).find((r) => r.kind === "客户" && r.customerId === x.id)!;
+      expect(await assignSalesOwner([x.id], 同事二.id, null, undefined, { 说明: "再转一次" })).toMatchObject({ ok: true, updated: 1 });
+      await 提(行, 销售);
+      expect(await 裁定(线总管, 行.id, "撤回", "撤回")).toMatchObject({ ok: true, 结果: "待手工退回" });
+      return { x, 行 };
+    };
+    const 甲 = await 单();
+    const 乙 = await 单();
+    当(老板);
+    // 整批的逐行写：第 1 行写成、第 2 行抛错（只抛一次，降级逐位重试照常）
+    const 原 = prisma.entTransferObjection.updateMany.bind(prisma.entTransferObjection);
+    let 写次 = 0;
+    const spy = vi.spyOn(prisma.entTransferObjection, "updateMany").mockImplementation(((args: { where?: { status?: string } }) => {
+      if (args?.where?.status === "待手工退回" && ++写次 === 2) return Promise.reject(new Error("模拟写到第 2 行出错"));
+      return 原(args as never);
+    }) as never);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await assignSalesOwner([甲.x.id, 乙.x.id], 销售.id, null, undefined, { 说明: "手工退回" })).toMatchObject({ ok: true, updated: 2 });
+    } finally { spy.mockRestore(); warn.mockRestore(); }
+    expect(写次).toBeGreaterThanOrEqual(2);
+    for (const { x, 行 } of [甲, 乙]) {
+      expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 行.id } })).status, x.name).toBe("已退回");
+      // 每一位（含第 1 行已写成的那位）都有留痕和通知
+      expect((await 通知们(销售.id)).some((n) => n.dedupeKey === `objection-done:${行.id}:objector:hand`), `${x.name}通知`).toBe(true);
+      expect((await prisma.auditLog.findMany({ where: { entityId: x.id, summary: { contains: "手工退回" } } })).length, `${x.name}留痕`).toBeGreaterThan(0);
+    }
+    // 被换掉的同事二不生成新的异议入口
+    expect((await 行们()).filter((r) => r.objectorUserId === 同事二.id)).toHaveLength(0);
+  });
 });
 
 describe("撤销改负责人带走异议行（审查 M2）", () => {

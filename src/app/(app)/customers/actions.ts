@@ -1493,10 +1493,15 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 整批查失败（库抖了、个别客户的行有问题）不能连累整批：退回逐位客户各试一次，每位自己 catch，同改回前逐位的容错
   const 自动退回们: EntTransferObjection[] = [];
   if (转成了.length) {
-    const org = await 权限组织();
+    // 整批写到一半出错：已写成「已退回」的行在 已记 里，先并进 自动退回们（补留痕和通知，也不再给这几位客户新记异议入口），再逐位降级
+    const 已记: EntTransferObjection[] = [];
+    let org: Awaited<ReturnType<typeof 权限组织>> | undefined;
     try {
-      自动退回们.push(...(await 改回异议人记已退回(prisma, me, salesOwnerId, { customerIds: 转成了.map((c) => c.id) }, org)));
+      org = await 权限组织(); // 读组织出错也降级，不让整个转让报错
+      await 改回异议人记已退回(prisma, me, salesOwnerId, { customerIds: 转成了.map((c) => c.id) }, org, 已记);
+      自动退回们.push(...已记);
     } catch (e) {
+      自动退回们.push(...已记);
       console.warn("[异议] 改回记已退回整批没写上，改逐位再试：", e);
       for (const c of 转成了) {
         try { 自动退回们.push(...(await 改回异议人记已退回(prisma, me, salesOwnerId, { customerId: c.id }, org))); } catch (e2) { console.warn("[异议] 改回记已退回没写上：", c.id, e2); }
