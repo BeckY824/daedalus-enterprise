@@ -58,13 +58,14 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
   飞书: { 推送凭据齐了: true, 通讯录凭据齐了: true, 通讯录间隔分钟: 60 },
   录音: { 能打开: true, 测过: false, 密钥: "已配置" },
   起算时刻: 起算,
+  环境自检: { 飞书推送: true, 通讯录同步: true, 录音: false },
 });
 const 改动 = { ok: true, 上次: { reply_overdue: { 谁: "总管理", at: "2026-11-20T17:47:08Z", 动作: "打开" }, hold_cap: { 比不出: true } } };
 
 const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: [] as string[] };
 
-async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark") {
-  return 开页(browser, 页包, { ...props(身份), __现: 现状(), __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
+async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark", 录音态?: boolean | "解不开") {
+  return 开页(browser, 页包, { ...props(身份), __现: { ...现状(), ...(录音态 === undefined ? {} : { 环境自检: { 飞书推送: true, 通讯录同步: true, 录音: 录音态 } }) }, __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
@@ -279,4 +280,23 @@ it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起�
     await p2.getByTestId("switches-tab").waitFor();
     expect(await p2.getByTestId("sw-card-reply_overdue").getByTestId("since-off").count()).toBe(0);
   } finally { await p2.close(); }
+});
+
+it("连接凭据自检行：顶上一行三类只显示 已设 / 没设（录音解不开另写），不含任何值", async () => {
+  const { page, errors } = await 开("系统管理员", 1280);
+  try {
+    await page.getByTestId("switches-tab").waitFor();
+    expect(await page.getByTestId("sw-env-check").innerText()).toMatch(/飞书推送：已设[\s\S]*通讯录同步：已设[\s\S]*录音：没设/);
+    expect(await page.getByTestId("sw-env-check").innerText()).not.toMatch(/ENT_|secret|key/i);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("连接凭据自检行：录音密钥解不开时写「密钥解不开，要重写」，不写成没设", async () => {
+  const { page, errors } = await 开("系统管理员", 1280, 0, undefined, "解不开");
+  try {
+    await page.getByTestId("switches-tab").waitFor();
+    expect(await page.getByTestId("sw-env-录音").innerText()).toMatch(/录音：密钥解不开，要重写/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

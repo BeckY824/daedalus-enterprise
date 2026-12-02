@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 存通讯录凭据 } from "@/lib/enterprise/org-sync";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
@@ -50,6 +51,7 @@ describe("只有系统管理员拿得到", () => {
       expect(await 开关现状()).toMatchObject({ ok: false, status: 403 });
       // 起算时刻跟着 开关现状 带出：别的身份连这个字段都没有
       expect(await 开关现状()).not.toHaveProperty("起算时刻");
+      expect(await 开关现状()).not.toHaveProperty("环境自检");
       expect(await 读开关改动()).toMatchObject({ ok: false, status: 403 });
     }
   });
@@ -73,6 +75,45 @@ describe("系统管理员", () => {
     expect(r.字段权限表改过).toBe(false);
     expect(r.全员).toBe(7);
     expect(r.持有上限).toEqual({ 默认上限: 30, 单设人数: 0, 到上限: 0 });
+  });
+
+  it("连接凭据自检：库里有 / 只在 env / 都没有 / 录音解不开；返回不含任何值", async () => {
+    const 清 = () => { for (const k of ["ENT_FEISHU_APP_ID", "ENT_FEISHU_APP_SECRET", "ENT_DINGTALK_APP_KEY", "ENT_DINGTALK_APP_SECRET", "ENT_TENCENT_ASR_SECRET_ID", "ENT_TENCENT_ASR_SECRET_KEY", "ENT_TENCENT_ASR_SECRET_ID_ENC", "ENT_TENCENT_ASR_SECRET_KEY_ENC", "ENT_ASR_FAKE"]) vi.stubEnv(k, ""); };
+    const 读 = async () => { invalidateSettingsCache(); const r = await 开关现状(); if (!r.ok) throw new Error(r.error); return r; };
+    清();
+    // 都没有
+    expect((await 读()).环境自检).toEqual({ 飞书推送: false, 通讯录同步: false, 录音: false });
+    // 只设一半不算
+    vi.stubEnv("ENT_FEISHU_APP_ID", "SENTINEL-FS-ID-77");
+    expect((await 读()).环境自检).toMatchObject({ 飞书推送: false, 通讯录同步: false });
+    // 只在 env：已设
+    vi.stubEnv("ENT_FEISHU_APP_SECRET", "SENTINEL-FS-SEC-88");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID", "SENTINEL-ID-1");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY", "SENTINEL-KEY-2");
+    const r1 = await 读();
+    expect(r1.环境自检).toEqual({ 飞书推送: true, 通讯录同步: true, 录音: true });
+    expect(JSON.stringify(r1)).not.toMatch(/SENTINEL/);
+    // 库里有（设置页填的）、env 为空：已设
+    清();
+    await 存通讯录凭据("feishu", { appId: "SENTINEL-DB-ID", appSecret: "SENTINEL-DB-SEC" }, { id: 系统, name: "系统" });
+    const r2 = await 读();
+    expect(r2.环境自检).toMatchObject({ 飞书推送: true, 通讯录同步: true, 录音: false });
+    expect(JSON.stringify(r2)).not.toMatch(/SENTINEL/);
+    // 钉钉只在 env：通讯录同步已设、飞书推送没设
+    清();
+    await prisma.setting.deleteMany({ where: { key: { contains: "feishu" } } }); invalidateSettingsCache();
+    vi.stubEnv("ENT_DINGTALK_APP_KEY", "k"); vi.stubEnv("ENT_DINGTALK_APP_SECRET", "s");
+    expect((await 读()).环境自检).toMatchObject({ 飞书推送: false, 通讯录同步: true });
+    // 录音：假通道已设；=0 没设；密文解不开 = 第三态
+    清(); vi.stubEnv("ENT_ASR_FAKE", "1");
+    expect((await 读()).环境自检.录音).toBe(true);
+    vi.stubEnv("ENT_ASR_FAKE", "0");
+    expect((await 读()).环境自检.录音).toBe(false);
+    清();
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID_ENC", "SENTINEL-坏密文"); vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY_ENC", "SENTINEL-坏密文");
+    const r3 = await 读();
+    expect(r3.环境自检.录音).toBe("解不开");
+    expect(JSON.stringify(r3)).not.toMatch(/SENTINEL/);
   });
 
   it("起算时刻：有值排成北京时间（含跨零点）、没设 / 存坏了 = null（页面写未启用）", async () => {

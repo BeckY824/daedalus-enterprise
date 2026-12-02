@@ -31,6 +31,7 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
@@ -66,14 +67,19 @@ export type 开关现状 = {
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
   /** 3 个库内起算时刻（只读，服务端排成北京时间；null = 未启用） */
   起算时刻: 起算时刻们;
+  /** 连接凭据设没设（库里设置页填的优先、环境变量兜底，和运行时取法一致；只有布尔 / 三态，服务端算好，不带任何值） */
+  环境自检: 连接凭据自检;
 };
+
+/** 录音「解不开」= 密钥在但换过 auth-secret 解不开，要重写 */
+export type 连接凭据自检 = { 飞书推送: boolean; 通讯录同步: boolean; 录音: boolean | "解不开" };
 
 export async function 开关现状(): Promise<开关现状 | 拒> {
   const 人 = await 认人();
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 落定, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算] = await Promise.all([
+  const [开们, 不设, 扫库, 落定, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
@@ -86,6 +92,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     // 同 持有数（db.ts 算持有：排待分配、仅记录用的）
     待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
     读起算时刻(),
+    通道密钥状态(),
   ]);
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
@@ -128,6 +135,11 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
       密钥: 录音概况?.密钥 ?? "未配置",
     },
     起算时刻: 起算,
+    环境自检: {
+      飞书推送: !!推送?.配了应用,
+      通讯录同步: 通讯录.ok && 通讯录.来源们.some((s) => s.凭据.齐了),
+      录音: 密钥态 === "解不开" ? "解不开" : 密钥态 === "已配置" || 密钥态 === "假通道",
+    },
   };
 }
 
