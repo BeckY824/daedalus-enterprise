@@ -78,7 +78,7 @@ export default function ProfileSuggestHost() {
         signal: 控制.signal,
       })
         .then((res) => (res.ok ? (res.json() as Promise<{ 卡?: 画像卡 | null }>) : null))
-        .then((r) => { if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]); })
+        .then((r) => { if (r?.卡) 要聚焦.current = true; if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]); })
         .catch(() => {});
     };
     window.addEventListener(事件名, 收);
@@ -143,6 +143,16 @@ export default function ProfileSuggestHost() {
   }, [收掉]);
 
   const 有卡 = 卡们.length > 0;
+  /** 新取到的建议卡出现时把焦点移进卡（直接按 Esc 能收）；刷新后恢复的回执不抢焦点 */
+  const 要聚焦 = useRef(false);
+  const 浮层 = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!要聚焦.current || !有卡) return;
+    要聚焦.current = false;
+    const 现焦 = document.activeElement;
+    if (现焦 instanceof HTMLElement && 浮层.current?.contains(现焦)) return;
+    浮层.current?.focus({ preventScroll: true });
+  }, [卡们, 有卡]);
   const 卡id们 = useRef<string[]>([]);
   useEffect(() => { 卡id们.current = 卡们.map((c) => c.id); }, [卡们]);
   // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；开「记沟通」时（ent-profile-suggest-hide 事件）先收卡，不盖住弹窗和按钮
@@ -165,7 +175,7 @@ export default function ProfileSuggestHost() {
 
   if (!有卡) return null;
   return (
-    <div className="profile-suggest-float" data-testid="profile-suggest-host">
+    <div ref={浮层} tabIndex={-1} className="profile-suggest-float" data-testid="profile-suggest-host">
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
         {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}

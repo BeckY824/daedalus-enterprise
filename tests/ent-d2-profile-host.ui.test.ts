@@ -360,3 +360,21 @@ it("390 宽：转走回执里超长英文项目名一行省略，不撑出横滚
     expect(r.页宽).toBeLessThanOrEqual(390);
   } finally { await page.close(); }
 });
+
+it("卡弹出时焦点移进卡里（不用先点一下，直接按 Esc 就能收）", async () => {
+  const page = await 开();
+  try {
+    const 在卡里 = await page.evaluate(() => !!document.activeElement?.closest("[data-testid=profile-suggest-host]"));
+    expect(在卡里).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("1280×900 下卡高不超过 100dvh-160（内部滚动，不整屏盖住）", async () => {
+  const page = await 开();
+  try {
+    const b = await page.locator("[data-testid=profile-suggest-host]").boundingBox();
+    expect(b!.height).toBeLessThanOrEqual(900 - 160);
+  } finally { await page.close(); }
+});
