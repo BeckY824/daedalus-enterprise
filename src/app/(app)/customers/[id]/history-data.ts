@@ -37,6 +37,8 @@ import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
 import { 认放回 } from "../../projects/[id]/load";
 import { 已开票动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
+import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
+import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数 } from "./project-zone";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
@@ -319,8 +321,17 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
 /* ============================ 项目块 ============================ */
 
 
-/** 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目） */
+/** 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目；E-745 市场创建人只读全看名下项目） */
 export async function 客户页可看项目(me: SessionUser, customerId: string) {
+  if (await 是市场创建全看客户(me.id, customerId)) {
+    const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
+    const 行 = await 看全部(() => prisma.project.findMany({
+      where: { customerId },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    }));
+    return (回避.size ? 行.filter((p) => !回避.has(p.id)) : 行).map((p) => 本套位置(p, 企业版字典));
+  }
   const 列表 = await 客户页项目列表(me, customerId);
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   return 列表.filter((p) => 能看.has(p.id)).map((p) => 本套位置(p, 企业版字典));

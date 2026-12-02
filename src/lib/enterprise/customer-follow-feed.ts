@@ -25,7 +25,8 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户名下交付结清 } from "@/lib/project/after-sale";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们 } from "./market-view-db";
+import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户导入旧跟进ids, 创建人们客户导入旧跟进ids } from "./market-view-db";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
@@ -281,18 +282,43 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   }
   // 市场视角 / 部门市场：最近那一句挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给这一句（P-看-20；时间在 lastFollowAt 里照旧）。不是这两种人不读项目
   const 被遮的 = await 被遮的沟通们(me, [...最近.values()].map((f) => f.id));
+  // E-745：有市场角色的人对自己（市场管理含直属下级）创建的客户放开非导入沟通；导入旧跟进保持基线不变
+  const 创建人们 = await 市场可全看创建人们(me.id);
+  const 全看客 = 创建人们 && 最近.size
+    ? new Set((await 分段查([...最近.keys()], (段) => 看全部(() => defaultClient.customerCreator.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, userId: true } }))))
+        .filter((c) => 创建人们.has(c.userId)).map((c) => c.customerId))
+    : new Set<string>();
+  const 导入集 = 全看客.size
+    ? await 是导入旧跟进们([...最近.entries()].filter(([cid]) => 全看客.has(cid)).map(([, f]) => f.id))
+    : new Set<string>();
   const 结果: Record<string, string> = {};
   for (const [cid, f] of 最近) {
-    if (被遮的.has(f.id)) continue;
-    const 仅 = 仅创建.has(cid);
-    if (仅 && f.ownerId !== me.id) continue;
-    // 创建人只读那一支：本人记的不再按项目可见滤（项目本来就看不到）
-    const pid = 按项目滤 && !仅 ? f.projectNode?.projectId : undefined;
-    if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
+    const 市场全看 = 全看客.has(cid) && !导入集.has(f.id);
+    if (!市场全看) {
+      if (被遮的.has(f.id)) continue;
+      const 仅 = 仅创建.has(cid);
+      if (仅 && f.ownerId !== me.id) continue;
+      // 创建人只读那一支：本人记的不再按项目可见滤（项目本来就看不到）
+      const pid = 按项目滤 && !仅 ? f.projectNode?.projectId : undefined;
+      if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
+    }
     const 句 = (f.content || f.title).replace(/\s+/g, " ").trim().slice(0, 一句字数);
     if (句) 结果[cid] = 句;
   }
   return 结果;
+}
+
+function 分导入条件(导入ids: readonly string[]): { 非导入: Prisma.FollowUpWhereInput; 导入: Prisma.FollowUpWhereInput } {
+  const 排: Prisma.FollowUpWhereInput[] = [];
+  const 是: Prisma.FollowUpWhereInput[] = [];
+  for (const 段 of 分片(导入ids, 400)) {
+    排.push({ id: { notIn: 段 } });
+    是.push({ id: { in: 段 } });
+  }
+  return {
+    非导入: 排.length === 1 ? 排[0] : { AND: 排 },
+    导入: 是.length === 1 ? 是[0] : { OR: 是 },
+  };
 }
 
 /**
@@ -302,6 +328,9 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
  */
 export async function 客户跟进可见条件(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户): Promise<Prisma.FollowUpWhereInput | null> {
   if (!(await 企业版只用项目())) return null;
+  const 市场全看 = await 是市场创建全看客户(me.id, customerId);
+  const 导入ids = 市场全看 ? await 客户导入旧跟进ids(customerId) : [];
+  if (市场全看 && !导入ids.length) return null;
   const [项目们, 删了的] = await Promise.all([
     汇总的项目(me, customerId, 可见),
     看全部(() => 看已删(() => prisma.project.findMany({ where: { customerId, deletedAt: { not: null } }, select: { id: true }, take: 项目上限 }))),
@@ -314,7 +343,10 @@ export async function 客户跟进可见条件(me: { id: string; role?: string }
   const 并 = 段们.length === 1 ? 段们[0] : { OR: 段们 };
   // 市场成员看已分给销售的客户：已分出去的项目上的沟通不给（P-看-20，不分谁记的），翻页、重读一条、AI 查近况、挑客户近况都过这一道
   const 被遮 = await 被遮沟通条件(me, [...这位的项目, ...本人项目们.keys()]);
-  return 被遮 ? { AND: [并, { NOT: 被遮 }] } : 并;
+  const 基线 = 被遮 ? { AND: [并, { NOT: 被遮 }] } : 并;
+  if (!市场全看) return 基线;
+  const { 非导入, 导入 } = 分导入条件(导入ids);
+  return { OR: [非导入, { AND: [导入, 基线] }] };
 }
 
 /**
@@ -348,7 +380,16 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
     // 本人售后回访也过公海回避（C-01，同单客户版：项目进公海、我是原负责人时整段不给）
     { ownerId: me.id, afterSale: true, projectNode: 回避 ? { project: 回避 } : { isNot: null } },
   ] };
-  return 被遮 ? { AND: [可见, { NOT: 被遮 }] } : 可见;
+  const 基线 = 被遮 ? { AND: [可见, { NOT: 被遮 }] } : 可见;
+  const 创建人们 = await 市场可全看创建人们(me.id);
+  if (!创建人们) return 基线;
+  const 建的人段: Prisma.FollowUpWhereInput[] = [];
+  for (const 段 of 分片([...创建人们], 400)) 建的人段.push({ customer: { creator: { userId: { in: 段 } } } });
+  const 建的人条件 = 建的人段.length === 1 ? 建的人段[0] : { OR: 建的人段 };
+  const 导入ids = await 创建人们客户导入旧跟进ids([...创建人们]);
+  if (!导入ids.length) return { OR: [基线, 建的人条件] };
+  const { 非导入 } = 分导入条件(导入ids);
+  return { OR: [基线, { AND: [建的人条件, 非导入] }] };
 }
 
 /**
@@ -359,7 +400,10 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
   const 仅创建 = (await 仅创建人看得到的(defaultClient, [customerId])).size > 0;
+  const 市场全看 = 我 ? await 是市场创建全看客户(我.id, customerId) : false;
   if (仅创建 && !我) return { rows: [], hasMore: false };
+  const 导入ids = 市场全看 ? await 客户导入旧跟进ids(customerId) : [];
+  const 导入集 = new Set(导入ids);
   const ids = 仅创建 ? [] : [...项目们.keys()];
   /*
     这位客户名下进了回收站的项目：挂在上面、记在这位客户名下的沟通照旧留在客户下（删项目时就是这么说的），
@@ -382,21 +426,34 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   const 这位的项目 = [...ids, ...删了的];
   // 被遮的项目（P-看-20，尺 = 项目详情进不去）：先判出项目 id 再按 id 列表查，不在 where 里挂跨表子查询（85k 级每句多 35–60 ms）
   const 被遮 = 仅创建 ? { ownerId: { not: 我!.id } } satisfies Prisma.FollowUpWhereInput : 我 ? await 被遮沟通条件(我, [...这位的项目, ...(本人售后?.项目.keys() ?? [])]) : null;
-  const 一位 = (c: string, 条件: Prisma.FollowUpWhereInput) => 看全部(() => prisma.followUp.findMany({
-    where: { AND: [{ customerId: c }, 条件, ...游标, ...(被遮 ? [{ NOT: 被遮 }] : [])] },
+  const 一位 = (c: string, 条件: Prisma.FollowUpWhereInput, 遮: Prisma.FollowUpWhereInput | null = 被遮) => 看全部(() => prisma.followUp.findMany({
+    where: { AND: [{ customerId: c }, 条件, ...游标, ...(遮 ? [{ NOT: 遮 }] : [])] },
     orderBy: followHistoryOrder, take: 汇总每页 + 1,
     include: { ...followHistoryInclude, projectNode: { select: { projectId: true } } },
   }));
   const 本人们 = 本人售后?.项目 ?? new Map<string, string>();
   const 这位段们: Prisma.FollowUpWhereInput[] = 仅创建 ? [{ ownerId: 我!.id }] : [{ projectNode: null }, ...(这位的项目.length ? [{ projectNode: { projectId: { in: 这位的项目 } } }] : []), ...(本人售后 ? 本人售后条件(本人售后.me.id, 本人们) : [])];
+  const 基线段 = 这位段们.length === 1 ? 这位段们[0] : { OR: 这位段们 };
+  let 这位条件 = 基线段;
+  let 这位遮 = 被遮;
+  if (市场全看) {
+    这位遮 = null;
+    if (!导入ids.length) 这位条件 = {};
+    else {
+      const { 非导入, 导入 } = 分导入条件(导入ids);
+      const 基线可见 = 被遮 ? { AND: [基线段, { NOT: 被遮 }] } : 基线段;
+      这位条件 = { OR: [非导入, { AND: [导入, 基线可见] }] };
+    }
+  }
   const 各句 = await Promise.all([
-    一位(customerId, 这位段们.length === 1 ? 这位段们[0] : { OR: 这位段们 }),
+    一位(customerId, 这位条件, 这位遮),
     ...别的客户.map((c) => 一位(c, { projectNode: { projectId: { in: ids } } })),
   ]);
   const rows = 各句.length === 1 ? 各句[0] : 各句.flat().sort(按时间线顺序).slice(0, 汇总每页 + 1);
   const 页 = rows.slice(0, 汇总每页);
   // 被遮的那几条（P-看-20）只数个数和最近一次时间：整位客户一份，第一页给（翻页、重读一条不带）；查询条件里已经把它们挡在 rows 外
-  const 摘要 = 被遮 && !before && !只这条
+  // E-745：市场成员对自己（市场管理含直属下级）创建的客户不显示被遮条数
+  const 摘要 = !市场全看 && 被遮 && !before && !只这条
     ? await 看全部(() => prisma.followUp.aggregate({
         where: { AND: [{ customerId: { in: [customerId, ...别的客户] } }, 被遮, ...(仅创建 ? [] : [{ projectNode: { projectId: { in: 这位的项目 } } }])] },
         _count: { _all: true }, _max: { occurredAt: true },
@@ -418,10 +475,22 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   */
   // 创建人只读那一支：本人记的、挂了项目的就带（项目本身看不到，附件接口认沟通 同一道只认记录人）
   // 挂在回收站项目 / 项目公海里的不带图（附件接口 认沟通 同一道 404）；正文照给（同市场那支：本人记的不遮）
-  const 创建人可带图项目 = 仅创建 && 页.some((f) => f.projectNode)
+  const 创建人可带图项目 = 仅创建 && (!市场全看 || 页.some((f) => 导入集.has(f.id) && f.projectNode)) && 页.some((f) => f.projectNode)
     ? new Set((await 看全部(() => prisma.project.findMany({ where: { id: { in: [...new Set(页.flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] }, deletedAt: null, pooledAt: null }, select: { id: true } }))).map((p) => p.id))
     : new Set<string>();
-  const 带附件 = (f: (typeof 页)[number]) => f.customerId === customerId && (仅创建 ? !!f.projectNode && 创建人可带图项目.has(f.projectNode.projectId) : !!项目of(f));
+  const 全看额外项目 = 市场全看
+    ? [...new Set(页.filter((f) => f.customerId === customerId && !导入集.has(f.id) && f.projectNode && !项目们.has(f.projectNode.projectId)).map((f) => f.projectNode!.projectId))]
+    : [];
+  const 全看可带图项目 = 全看额外项目.length
+    ? new Set((await 分段查(全看额外项目, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, pooledAt: null }, select: { id: true } })))).map((p) => p.id))
+    : new Set<string>();
+  const 带附件 = (f: (typeof 页)[number]) => {
+    if (f.customerId !== customerId) return false;
+    if (市场全看 && !导入集.has(f.id)) {
+      return !!f.projectNode && (!!项目of(f) || 全看可带图项目.has(f.projectNode.projectId));
+    }
+    return 仅创建 ? !!f.projectNode && 创建人可带图项目.has(f.projectNode.projectId) : !!项目of(f);
+  };
   const 挂项目的 = 页.filter(带附件).map((f) => f.id);
   // 本人售后那几条里 30 分钟内的（本人限时改，follow-perm.ts）：沟通类型、不是导入 / 系统留痕；没有就不查
   const 现在 = new Date();
