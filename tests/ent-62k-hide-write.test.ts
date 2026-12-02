@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 const 跑 = (...args: string[]) => spawnSync(process.execPath, ["--no-warnings", cjs, ...args], { encoding: "utf8", env: { ...process.env, CONFIRM: "yes" } });
-const 写 = (...extra: string[]) => 跑(库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志, ...extra);
+const 写 = (...extra: string[]) => 跑(库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志, ...(extra.includes("--基准") ? [] : ["--基准", String(Date.now())]), ...extra);
 const 查 = <T = Record<string, unknown>>(sql: string, db路径 = 库) => { const d = new (DatabaseSync as unknown as new (p: string, o: { readOnly: boolean }) => DatabaseSync)(db路径, { readOnly: true }); try { return d.prepare(sql).all() as T[]; } finally { d.close(); } };
 // 进本批：1 线索进行中、2 商机进行中、3 线索已结、4 商机已结、5 单字名、6 线索进行中 = 6 个
 const 状态 = (db路径 = 库) => {
@@ -106,7 +106,7 @@ describe("ent-62k-hide-write", () => {
   });
 
   it("--expect 不符：整批不写，连备份都不做", () => {
-    const r = 跑(库, "--expect", "7", "--不动名单", 名单, "--备份", 备份, "--log", 日志);
+    const r = 跑(库, "--expect", "7", "--不动名单", 名单, "--基准", String(Date.now()), "--备份", 备份, "--log", 日志);
     expect(r.status).toBe(1);
     expect(r.stdout).toContain("--expect 7，不等，整批不写");
     expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
@@ -156,7 +156,7 @@ describe("ent-62k-hide-write", () => {
     const 一次 = 状态();
     const 库2 = path.join(目录, `seg${序}.db`);
     copyFileSync(基库, 库2);
-    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--备份", path.join(目录, `bs${序}.db`), "--log", path.join(目录, `ls${序}.jsonl`), "--分段", "2");
+    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--基准", String(Date.now()), "--备份", path.join(目录, `bs${序}.db`), "--log", path.join(目录, `ls${序}.jsonl`), "--分段", "2");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("第 3/3 段已提交");
     expect(状态(库2)).toEqual(一次);
@@ -244,7 +244,7 @@ describe("ent-62k-hide-write", () => {
     const d2 = new DatabaseSync(库2);
     d2.exec("CREATE TRIGGER 动 AFTER UPDATE OF historyHideAt ON Project WHEN NEW.id = 'p1' BEGIN UPDATE Project SET phase = '商机' WHERE id = 'p6'; END");
     d2.close();
-    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--备份", path.join(目录, `bph${序}.db`), "--log", path.join(目录, `lph${序}.jsonl`), "--分段", "1", "--允许跳过", "1");
+    const r = 跑(库2, "--expect", "6", "--不动名单", 名单, "--基准", String(Date.now()), "--备份", path.join(目录, `bph${序}.db`), "--log", path.join(目录, `lph${序}.jsonl`), "--分段", "1", "--允许跳过", "1");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("跳过 1 个）");
     expect(查("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id", 库2).map((x) => x.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
@@ -258,7 +258,7 @@ describe("ent-62k-hide-write", () => {
     const dry = 跑(库, "--dry", "--不动名单", 名单, "--限", "2");
     expect(dry.status).toBe(0);
     expect(dry.stdout).toContain("待写 3 个（--限 2，同一位客户的项目一并带上后的实数；限前 9）");
-    const r = 跑(库, "--expect", "3", "--不动名单", 名单, "--备份", 备份, "--log", 日志, "--限", "2");
+    const r = 跑(库, "--expect", "3", "--不动名单", 名单, "--基准", String(Date.now()), "--备份", 备份, "--log", 日志, "--限", "2");
     expect(r.status).toBe(0);
     expect(查("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id").map((x) => x.id)).toEqual(["p1", "p1b", "p1c"]);
     expect(r.stdout).toContain("再算一遍待写：6（剩余总数");
@@ -345,10 +345,31 @@ describe("ent-62k-hide-write", () => {
     expect(readFileSync(日志, "utf8")).toBe("旧\n");
   });
 
+  it("真写缺 --基准：退出码 2；不带 --待写名单 时按 --基准 过滤", () => {
+    // 1. 缺 --基准 返回 exit 2
+    const noBase = 跑(库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志);
+    expect(noBase.status).toBe(2);
+    expect(noBase.stderr).toContain("--基准");
+    expect(existsSync(备份)).toBe(false);
+
+    // 2. 不带 --待写名单 时，选() 按 --基准 过滤（基准后补过跟进的客户被排除）
+    const dry = 跑(库, "--dry", "--不动名单", 名单);
+    expect(dry.status).toBe(0);
+    const 基准 = Number(/基准时刻=(\d+)/.exec(dry.stdout)![1]);
+    const d = new DatabaseSync(库);
+    d.prepare("UPDATE Customer SET lastFollowAt = ? WHERE id = 'c1'").run(基准 + 5000);
+    d.close();
+
+    const r = 跑(库, "--expect", "5", "--不动名单", 名单, "--基准", String(基准), "--备份", 备份, "--log", 日志);
+    expect(r.status).toBe(0);
+    expect(查<{ id: string }>("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id").map((x) => x.id)).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+    expect(查<{ historyHideAt: number | null }>("SELECT historyHideAt FROM Project WHERE id = 'p1'")[0].historyHideAt).toBeNull();
+  });
+
   it("参数不认识 / 写库缺必填：退出码 2，不打开库", () => {
     expect(跑(库, "--wat").status).toBe(2);
     expect(跑(库, "--expect", "6").status).toBe(2);
     expect(跑(库, "--撤回", "bad", "--读日志", "x").status).toBe(2);
-    expect(spawnSync(process.execPath, ["--no-warnings", cjs, 库, "--expect", "6", "--不动名单", 名单, "--备份", 备份, "--log", 日志], { encoding: "utf8", env: { ...process.env, CONFIRM: "" } }).status).toBe(2);
+    expect(spawnSync(process.execPath, ["--no-warnings", cjs, 库, "--expect", "6", "--不动名单", 名单, "--基准", String(Date.now()), "--备份", 备份, "--log", 日志], { encoding: "utf8", env: { ...process.env, CONFIRM: "" } }).status).toBe(2);
   });
 });

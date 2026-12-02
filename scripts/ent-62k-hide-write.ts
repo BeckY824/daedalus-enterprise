@@ -21,7 +21,7 @@
  *   AuditLog 只写批次汇总 1 行（撤回另写 1 行），不逐项目写；逐项目的改前 / 改后写 jsonl（--log）。
  * 用法（本机，代码副本根目录；服务器没有 tsx，先 esbuild 打成 cjs 再 scp，同 ent-e218-two-status-write.ts 头注）：
  *   空跑：npx tsx scripts/ent-62k-hide-write.ts <crm.db> --dry --不动名单 <449.csv> [--expect 61629] [--列表 <out.csv>]
- *   写入：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --备份 <备份.db> --log <批次.jsonl> [--基准 <空跑毫秒>] [--待写名单 <dry列表.csv>] [--分段 5000] [--限 200] [--允许跳过 0]
+ *   写入：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --基准 <空跑毫秒> --备份 <备份.db> --log <批次.jsonl> [--待写名单 <dry列表.csv>] [--分段 5000] [--限 200] [--允许跳过 0]
  *   撤回：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --撤回 <批次号> --读日志 <原批次.jsonl> --备份 <备份.db> --log <撤回.jsonl> [--分段 N]
  *        （--dry 同样可用：只列要撤的和要跳过的，不写）
  *   --基准 Ms    空跑时打印的基准时刻（整数毫秒）；真写每行再核 Customer.lastFollowAt <= 基准时刻，晚于它则跳过并写入跳过清单
@@ -88,7 +88,7 @@ if (撤参 != null) {
   if (!读日志) 用法错("撤回要带 --读日志 <原批次的 jsonl>（逐项目的写入值都在里面）");
   if (!空跑 && (!备份文件 || !日志文件)) 用法错("撤回写库要带 --备份 <备份.db> 和 --log <撤回日志.jsonl>");
 } else {
-  if (!空跑 && (预期 === undefined || !备份文件 || !日志文件 || !不动名单)) 用法错("写库要带 --expect N、--备份 <备份.db>、--log <批次.jsonl>、--不动名单 <csv>");
+  if (!空跑 && (预期 === undefined || 基准参 === undefined || !备份文件 || !日志文件 || !不动名单)) 用法错("写库要带 --expect N、--基准 <空跑毫秒>、--备份 <备份.db>、--log <批次.jsonl>、--不动名单 <csv>");
 }
 if (日志文件 && existsSync(日志文件)) 用法错(`--log 指向的文件已存在：${日志文件}（不追加，换个名字）`);
 if (!空跑 && process.env.CONFIRM !== "yes") 用法错("写库要带 CONFIRM=yes");
@@ -283,7 +283,7 @@ function 写入或空跑() {
   const 批次 = `e62k-${北京(H).replace(/[-: ]/g, "")}-${randomBytes(3).toString("hex")}`;
   记(`# ${件名} · ${空跑 ? "空跑（只读）" : "写"} · 北京 ${北京(T0)} · 库 ${库} · 执行 ${执行人} · 依据 ${依据} · 基准时刻=${基准时刻}${空跑 ? "" : ` · 批次 ${批次} · H=${H}`}`);
   核列();
-  const s = 选();
+  const s = 选(false, 基准参);
   const 类数 = 统计(s.待写);
   记(`认批：来源批次 ${来源批次}，公海无负责人且客户在公海的项目 ${s.底数} 个`);
   记(`不动的客户（按客户编号）：无联系方式 ${s.不动.无联系方式}、非单字占位名 ${s.不动.占位名}、名单文件 ${s.不动.名单}，并集 ${s.不动.合计} 位${不动名单 ? "" : "（没给 --不动名单）"}；名单文件里不在底数里的 ${s.名单多出} 位`);
