@@ -51,6 +51,7 @@ import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/o
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
 import { 盯夜扫任务 } from "@/lib/telemetry/job-error";
+import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
 import { dayjs } from "../utils";
 
 export const 夜扫时刻 = { 时: 0, 分: 5 } as const;
@@ -183,6 +184,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 合并申请 5 个工作日没全部同意的记「已失效」（合并客户第二批 2b）
       .then(() => 盯夜扫任务("合并申请", () => 钟上扫过期合并申请(现在)))
       .then(() => undefined, (e) => console.error("[合并申请] 扫过期出错，下一遍再试", e))
+      // 跨负责人项目合并申请 5 个工作日没确认的记「已失效」（E-380）
+      .then(() => 盯夜扫任务("跨并申请扫过期", () => 钟上扫过期跨并申请(现在)))
+      .then(() => undefined, (e) => console.error("[跨负责人项目合并] 扫过期出错，下一遍再试", e))
       // 飞书推送卡在「待推 / 推送中」的（进程重启、批次出错）记成失败，不重推（M-公海-33）；每 10 分钟最多一次
       .then(() => 盯夜扫任务("飞书推送", () => 收拾卡住的推送(现在))) // 本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）
       .then(() => undefined, (e) => console.error("[飞书推送] 收拾卡住的行出错，下一遍再试", e))
