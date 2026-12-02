@@ -215,6 +215,8 @@ test("只有人名 + 电话（10-18）：先判号码，找公司出候选，点
   test.setTimeout(150_000);
   await 登录(page);
   await 进背调(page);
+  // 价目还没回来时背调发不出去（Composer 背调能发），Enter 会被静默吞掉：等价目那句出来再输入，同前几条
+  await expect(page.getByText("背调 · 开发环境用模拟数据，不扣次数")).toBeVisible();
   const 框 = page.getByPlaceholder("输入公司名、官网或一句需求，比如：帮我查 Rexel 适不适合我们");
 
   // 1. 名字 + 号码：模拟搜索里这个号码出现在 Lumora 的名录页上 → 候选 → 点选 → 背调这家
