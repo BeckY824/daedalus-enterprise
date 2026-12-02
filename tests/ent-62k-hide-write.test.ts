@@ -307,6 +307,36 @@ describe("ent-62k-hide-write", () => {
     expect(完成.跳过清单).toHaveLength(3);
   });
 
+  it("--待写名单 混进不动名单客户 / 别批次 / 非 history-analysis 项目：整批停下不写", () => {
+    // 1. 混进不动名单客户（p10 -> 客户 NO.10 在不动名单里）
+    const csv不动 = path.join(目录, `bad-nodone-${序}.csv`);
+    writeFileSync(csv不动, "客户编号,项目编号,类\n1,p1,线索进行中\n10,p10,线索进行中\n");
+    const r1 = 跑(库, "--expect", "1", "--不动名单", 名单, "--待写名单", csv不动, "--基准", String(Date.now()), "--备份", 备份, "--log", 日志);
+    expect(r1.status).toBe(1);
+    expect(r1.stdout).toContain("不动名单客户");
+    expect(existsSync(备份)).toBe(false);
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+
+    // 2. 混进别批次项目（p14 importBatch = 'other'）
+    const csv别批 = path.join(目录, `bad-batch-${序}.csv`);
+    writeFileSync(csv别批, "客户编号,项目编号,类\n1,p1,线索进行中\n14,p14,线索进行中\n");
+    const r2 = 跑(库, "--expect", "1", "--不动名单", 名单, "--待写名单", csv别批, "--基准", String(Date.now()), "--备份", path.join(目录, `b2-${序}.db`), "--log", path.join(目录, `l2-${序}.jsonl`));
+    expect(r2.status).toBe(1);
+    expect(r2.stdout).toContain("不符合批次/来源/状态要求");
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+
+    // 3. 混进非 history-analysis 项目
+    const d = new DatabaseSync(库);
+    d.prepare("INSERT INTO Project (id, customerId, ownerId, phase, node, pooledAt, source, importBatch) VALUES ('p-manual', 'c1', '', '线索', '潜客培育', 1, 'manual', ?)").run(批);
+    d.close();
+    const csv非历史 = path.join(目录, `bad-src-${序}.csv`);
+    writeFileSync(csv非历史, "客户编号,项目编号,类\n1,p1,线索进行中\n1,p-manual,线索进行中\n");
+    const r3 = 跑(库, "--expect", "1", "--不动名单", 名单, "--待写名单", csv非历史, "--基准", String(Date.now()), "--备份", path.join(目录, `b3-${序}.db`), "--log", path.join(目录, `l3-${序}.jsonl`));
+    expect(r3.status).toBe(1);
+    expect(r3.stdout).toContain("不符合批次/来源/状态要求");
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+  });
+
   it("--log 文件已存在：退出码 2，什么都不写", () => {
     writeFileSync(日志, "旧\n");
     const r = 写();

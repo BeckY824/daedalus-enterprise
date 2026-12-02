@@ -167,6 +167,12 @@ function 读待写名单(): string[] {
   return [...new Set(行们.map((l) => l.split(",")[列]?.trim()).filter((x): x is string => Boolean(x)))];
 }
 
+const 联系方式SQL = `(CASE WHEN (c.phone IS NOT NULL AND trim(c.phone) <> '')
+  OR EXISTS (SELECT 1 FROM ContactMethod m WHERE m.customerId = c.id AND trim(m.value) <> '')
+  OR EXISTS (SELECT 1 FROM Contact t WHERE t.customerId = c.id AND t.deletedAt IS NULL AND ((t.phone IS NOT NULL AND trim(t.phone) <> '') OR (t.wechat IS NOT NULL AND trim(t.wechat) <> '')))
+  OR EXISTS (SELECT 1 FROM CustomerExtra e WHERE e.customerId = c.id AND ((e.wechat IS NOT NULL AND trim(e.wechat) <> '') OR (e.whatsapp IS NOT NULL AND trim(e.whatsapp) <> '') OR (e.email IS NOT NULL AND trim(e.email) <> '')))
+  THEN 1 ELSE 0 END) AS has`;
+
 type 选批 = { 待写: 待写[]; 底数: number; 不动: { 无联系方式: number; 占位名: number; 名单: number; 合计: number }; 名单多出: number; 形态不符: string[]; 限前: number };
 function 选(不截断 = false, 过滤基准?: number): 选批 {
   const 名单 = 读不动名单();
@@ -177,19 +183,30 @@ function 选(不截断 = false, 过滤基准?: number): 选批 {
         db.exec("CREATE TEMP TABLE IF NOT EXISTS _plan_ids (id TEXT PRIMARY KEY); DELETE FROM _plan_ids;");
         const ins = db.prepare("INSERT OR IGNORE INTO _plan_ids (id) VALUES (?)");
         for (const pid of 指定项目) ins.run(pid);
+        const 非批 = 全(`
+          SELECT ids.id AS pid, p.id AS found, p.source, p.importBatch, p.deletedAt, c.deletedAt AS cdel, p.historyHideAt
+          FROM _plan_ids ids
+          LEFT JOIN Project p ON p.id = ids.id
+          LEFT JOIN Customer c ON c.id = p.customerId
+          WHERE p.id IS NULL OR c.id IS NULL OR p.source <> 'history-analysis' OR p.importBatch <> ?
+            OR p.deletedAt IS NOT NULL OR c.deletedAt IS NOT NULL OR p.historyHideAt IS NOT NULL`, 来源批次);
+        if (非批.length) {
+          for (const x of 非批.slice(0, 20)) 记(`  名单不合规：项目 ${x.pid}（found=${x.found ?? "无"}, source=${x.source ?? "无"}, importBatch=${x.importBatch ?? "无"}, deletedAt=${x.deletedAt ?? "空"}, historyHideAt=${x.historyHideAt ?? "空"}）`);
+          停(`--待写名单 里有 ${非批.length} 个项目不符合批次/来源/状态要求，整批不写`);
+        }
         return 全(`
           SELECT p.id AS pid, p.customerId AS cid, c.customerNo AS no, c.name AS cname, p.phase, p.node, p.result, p.closedAt, p.pooledAt, c.lastFollowAt AS lf,
-            1 AS has
-          FROM _plan_ids ids JOIN Project p ON p.id = ids.id JOIN Customer c ON c.id = p.customerId
-          ORDER BY c.customerNo, p.id`);
+            ${联系方式SQL}
+          FROM _plan_ids ids
+          JOIN Project p ON p.id = ids.id
+          JOIN Customer c ON c.id = p.customerId
+          LEFT JOIN CustomerPool cp ON cp.customerId = c.id
+          WHERE p.source = 'history-analysis' AND p.importBatch = ? AND p.deletedAt IS NULL AND c.deletedAt IS NULL AND p.historyHideAt IS NULL
+          ORDER BY c.customerNo, p.id`, 来源批次);
       })()
     : 全(`
     SELECT p.id AS pid, p.customerId AS cid, c.customerNo AS no, c.name AS cname, p.phase, p.node, p.result, p.closedAt, p.pooledAt, c.lastFollowAt AS lf,
-      (CASE WHEN (c.phone IS NOT NULL AND trim(c.phone) <> '')
-        OR EXISTS (SELECT 1 FROM ContactMethod m WHERE m.customerId = c.id AND trim(m.value) <> '')
-        OR EXISTS (SELECT 1 FROM Contact t WHERE t.customerId = c.id AND t.deletedAt IS NULL AND ((t.phone IS NOT NULL AND trim(t.phone) <> '') OR (t.wechat IS NOT NULL AND trim(t.wechat) <> '')))
-        OR EXISTS (SELECT 1 FROM CustomerExtra e WHERE e.customerId = c.id AND ((e.wechat IS NOT NULL AND trim(e.wechat) <> '') OR (e.whatsapp IS NOT NULL AND trim(e.whatsapp) <> '') OR (e.email IS NOT NULL AND trim(e.email) <> '')))
-        THEN 1 ELSE 0 END) AS has
+      ${联系方式SQL}
     FROM Project p JOIN Customer c ON c.id = p.customerId JOIN CustomerPool cp ON cp.customerId = c.id
     WHERE p.source = 'history-analysis' AND p.importBatch = ? AND p.deletedAt IS NULL AND p.pooledAt IS NOT NULL
       AND (p.ownerId IS NULL OR p.ownerId = '') AND c.deletedAt IS NULL AND p.historyHideAt IS NULL
@@ -202,13 +219,11 @@ function 选(不截断 = false, 过滤基准?: number): 选批 {
   for (const r of 底) {
     const no = Number(r.no);
     在底.add(no);
-    if (!指定项目.length) {
-      const 无 = Number(r.has) === 0, 占 = 占位名(String(r.cname ?? "")), 单 = 名单.has(no);
-      if (无) 不动客户.无.add(no);
-      if (占) 不动客户.占.add(no);
-      if (单) 不动客户.单.add(no);
-      if (无 || 占 || 单) { 不动客户.并.add(no); continue; }
-    }
+    const 无 = Number(r.has) === 0, 占 = 占位名(String(r.cname ?? "")), 单 = 名单.has(no);
+    if (无) 不动客户.无.add(no);
+    if (占) 不动客户.占.add(no);
+    if (单) 不动客户.单.add(no);
+    if (无 || 占 || 单) { 不动客户.并.add(no); continue; }
     const phase = String(r.phase), result = (r.result as string | null) ?? null;
     let 类: 分类 | null = null;
     if (phase === "线索" && result == null) 类 = "线索进行中";
@@ -220,10 +235,12 @@ function 选(不截断 = false, 过滤基准?: number): 选批 {
       项目id: String(r.pid), 客户id: String(r.cid), 客户编号: no, 分类: 类, 阶段: phase, 节点: String(r.node),
       result, closedAt: 毫秒或空(r.closedAt), pooledAt: Number(r.pooledAt ?? 0), 客户最后跟进: 毫秒或空(r.lf),
     });
-    if (!指定项目.length) {
-      if (进行中(类) && r.closedAt != null) 不符.push(`项目 ${r.pid}（客户 NO.${no}）没结局却有 closedAt`);
-      if (!进行中(类) && r.closedAt == null) 不符.push(`项目 ${r.pid}（客户 NO.${no}）已有结局却没有 closedAt`);
-    }
+    if (进行中(类) && r.closedAt != null) 不符.push(`项目 ${r.pid}（客户 NO.${no}）没结局却有 closedAt`);
+    if (!进行中(类) && r.closedAt == null) 不符.push(`项目 ${r.pid}（客户 NO.${no}）已有结局却没有 closedAt`);
+  }
+  if (指定项目.length && 不动客户.单.size > 0) {
+    const 列表 = [...不动客户.单].sort((a, b) => a - b).slice(0, 20).map((n) => `NO.${n}`).join("、");
+    停(`--待写名单 里混进 ${不动客户.单.size} 位不动名单客户（${列表}），整批停下不写`);
   }
   const 多 = [...名单].filter((n) => !在底.has(n)).length;
   const 限前 = 待.length;
@@ -294,7 +311,7 @@ function 写入或空跑() {
   const 切 = 分段切(s.待写.length, 段);
   写jsonl({ 类: "批次", 批次, H, 基准时刻, 北京: 北京(H), 执行: 执行人, 说明: 无权限句, 依据, 来源批次, 库, 备份: 备份文件, 待写: s.待写.length, 分类: 类数, 段数: 切.length, 限 });
   const 读行 = db.prepare(`SELECT p.ownerId, p.pooledAt, p.result, p.closedAt, p.historyHideAt, p.deletedAt, c.lastFollowAt AS lf,
-    p.phase, p.node, c.deletedAt AS cdel, EXISTS(SELECT 1 FROM CustomerPool cp WHERE cp.customerId = p.customerId) AS 在池
+    p.phase, p.node, p.source, p.importBatch, c.deletedAt AS cdel, EXISTS(SELECT 1 FROM CustomerPool cp WHERE cp.customerId = p.customerId) AS 在池
     FROM Project p JOIN Customer c ON c.id = p.customerId WHERE p.id = ?`);
   const 写结束 = db.prepare("UPDATE Project SET result = ?, closedAt = ?, historyHideAt = ? WHERE id = ? AND result IS NULL AND closedAt IS NULL AND historyHideAt IS NULL");
   const 只隐藏 = db.prepare("UPDATE Project SET historyHideAt = ? WHERE id = ? AND historyHideAt IS NULL");
@@ -306,6 +323,7 @@ function 写入或空跑() {
     const 现 = 读行.get(r.项目id) as 行 | undefined;
     if (!现) return "项目或客户不在了";
     if (现.deletedAt != null || 现.cdel != null) return "项目或客户进了回收站";
+    if (现.source !== "history-analysis" || 现.importBatch !== 来源批次) return "项目来源或批次不符";
     if (Number(现.在池) !== 1) return "客户已不在公海（CustomerPool 无行）";
     if (!((现.ownerId ?? "") === "")) return "项目已有负责人（已被领取或分配）";
     const 现跟进 = 毫秒或空(现.lf);
