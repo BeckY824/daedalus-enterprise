@@ -29,7 +29,8 @@ import { 记换负责人 } from "@/lib/owner-log-db";
 import { 企业版 } from "./switch";
 import { 看已删 } from "./soft-delete-core";
 import { notify } from "./notify";
-import { 读组织 } from "./org";
+import { 读组织, type 组织 } from "./org";
+import { 原负责人在市场手里 } from "./market-transfer";
 import { 重算裁定人们 } from "./objection";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 单已合并 } from "./merge-kinds";
@@ -108,11 +109,13 @@ export async function 评估退回(db: Db, 行: Pick<EntTransferObjection, "kind
 class 裁定拦 extends Error {}
 
 /** 在事务里真退：项目一个个退（待办跟着走、验证钟从头）、客户异议再退客户本身。对不上（刚被改）抛 裁定拦，整笔回滚 */
-async function 执行退回(tx: Db, 行: EntTransferObjection, 评估: Extract<退回评估, { 自动: true }>, 裁定人: string, 说明: string): Promise<{ 项目数: number; 退了客户: boolean; 计划数?: number; 待办数?: number }> {
+async function 执行退回(tx: Db, org: 组织, 行: EntTransferObjection, 评估: Extract<退回评估, { 自动: true }>, 裁定人: string, 说明: string): Promise<{ 项目数: number; 退了客户: boolean; 计划数?: number; 待办数?: number }> {
   const 话 = `异议撤回，退回原负责人：${说明}`;
+  // 接手人是市场成员（有市场角色、没销售角色）：他自己的待办、跟进计划转让时本来就没搬过，退回也不搬（P-转-10，同 原负责人在市场手里 那把尺）
+  const 搬 = 原负责人在市场手里(org, 行.toOwnerId) ? undefined : true;
   for (const p of 评估.项目) {
-    const 几条 = await 换负责人待办(tx, { id: p.id, customerId: p.customerId, name: p.name, pooledAt: null }, 行.toOwnerId, 评估.还给, true);
-    const 动 = await 转项目(tx, { id: p.id, ownerId: 行.toOwnerId, pooledAt: null, result: null }, 评估.还给, 裁定人, true, 接上待办痕(待办痕(true, 几条) ?? 手动转让痕, 话));
+    const 几条 = await 换负责人待办(tx, { id: p.id, customerId: p.customerId, name: p.name, pooledAt: null }, 行.toOwnerId, 评估.还给, 搬);
+    const 动 = await 转项目(tx, { id: p.id, ownerId: 行.toOwnerId, pooledAt: null, result: null }, 评估.还给, 裁定人, true, 接上待办痕(待办痕(搬, 几条) ?? 手动转让痕, 话));
     if (!动.length) throw new 裁定拦(`「${p.name}」刚被别人改过，这次没退，请刷新再裁定`);
   }
   if (行.kind !== "客户") return { 项目数: 评估.项目.length, 退了客户: false };
@@ -123,7 +126,7 @@ async function 执行退回(tx: Db, 行: EntTransferObjection, 评估: Extract<�
   // 按条件找：这位客户 + 现在归接手人 + 没做完 + 转让时刻前就有（接手人转让后自己新建的不退）+ 转让那一刻被换过手（updatedAt ≥ 转让时刻前一点，
   // 接手人转让前就有、没被带动过的不算）；已完成的不动；转让时不跟着转的提醒待办也不动。同一事务里做
   const 日志 = await tx.customerOwnerLog.findUnique({ where: { id: 行.ownerLogId ?? "" }, select: { at: true } });
-  if (!日志) return { 项目数: 评估.项目.length, 退了客户: true, 计划数: 0, 待办数: 0 };
+  if (!日志 || !搬) return { 项目数: 评估.项目.length, 退了客户: true, 计划数: 0, 待办数: 0 };
   const 起 = new Date(日志.at.getTime() - 当次窗口毫秒);
   const 带 = { customerId: 行.customerId, ownerId: 行.toOwnerId, done: false, createdAt: { lte: 日志.at }, updatedAt: { gte: 起 } };
   const 计划们 = await tx.followPlan.findMany({ where: 带, select: { id: true } });
@@ -388,7 +391,7 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
           if (e instanceof 拦下) throw new 裁定拦(e.message);
           throw e;
         }
-      } else if (评?.自动) 盒.退 = await 执行退回(tx, 行, 评, me.id, 话);
+      } else if (评?.自动) 盒.退 = await 执行退回(tx, org, 行, 评, me.id, 话);
       else if (评) 手工原因 = 评.原因;
     }, { timeout: 30_000 });
   } catch (e) {
