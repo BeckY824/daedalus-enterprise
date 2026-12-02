@@ -33,7 +33,7 @@ describe("看板分列", () => {
       行({ phase: "订单", node: "尾款结算", result: "成功交付", amount: 7, currency: "EUR" }),
     ]);
     const 看 = Object.fromEntries(列.map((c) => [c.列, { 数: c.数, 合计: c.合计 }]));
-    expect(看.订单).toEqual({ 数: 3, 合计: [{ 币种: "CNY", 合计: 130 }, { 币种: "USD", 合计: 50 }] });
+    expect(看.订单).toEqual({ 数: 3, 合计: [{ 币种: "CNY", 合计: 130 }] }); // 异常状态那单（USD 50）数量含、金额不计（E-666）
     expect(看.没成).toEqual({ 数: 2, 合计: [{ 币种: "CNY", 合计: 9 }] });
     expect(看.成功交付).toEqual({ 数: 1, 合计: [{ 币种: "EUR", 合计: 7 }] });
     expect(看.线索.数).toBe(0);

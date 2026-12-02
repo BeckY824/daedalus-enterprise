@@ -101,6 +101,12 @@ const 类型名: Partial<Record<NumberType & string, string>> = {
   VOICEMAIL: "语音信箱",
 };
 
+/** 电话在「事实」里只留尾号（存档、页面、复制报告、外发给模型都不带完整号码；P-AI-01 / P-教练-05） */
+export function 尾号(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  return `尾号 ${d.slice(-4)}`;
+}
+
 /** 公司国家：电话不带 + 时按它解析；自报国家：拿来比归属国（没有就和公司国家比） */
 export function 查电话(电话们: string[], 公司国家?: string, 自报国家?: string): 核验项 {
   const 列 = [...new Set(电话们.map((x) => x.trim()).filter((x) => x.replace(/\D/g, "").length >= 6))].slice(0, 3);
@@ -114,23 +120,22 @@ export function 查电话(电话们: string[], 公司国家?: string, 自报国�
     const 虚构 = 是虚构号码(raw, 公司国家);
     if (虚构) {
       总 = 最坏(总, "red");
-      句.push(`${raw}：这是虚构号码——${虚构}，不会分给任何真实用户；请对方给真实的公司电话`);
+      句.push(`${尾号(raw)}：这是虚构号码——${虚构}，不会分给任何真实用户；请对方给真实的公司电话`);
       continue;
     }
     const n = parsePhoneNumberFromString(raw, (公司国家 as CountryCode | undefined) ?? undefined);
     if (!n || !n.isValid()) {
       总 = 最坏(总, "yellow");
-      句.push(`${raw}：不是有效号码`);
+      句.push(`${尾号(raw)}：不是有效号码`);
       continue;
     }
     const 国 = n.country;
     const 类 = n.getType();
     const 类字 = (类 && 类型名[类]) ?? "号码";
-    const 号 = n.formatInternational();
     const 怪类 = 类 === "VOIP" || 类 === "PERSONAL_NUMBER" || 类 === "PREMIUM_RATE";
     const 对不上 = 比 && 国 && !同一国(国, 比);
     总 = 最坏(总, 对不上 || 怪类 ? "yellow" : "green");
-    句.push(`${号}：${国名(国)}${类字}${怪类 ? "（虚拟号段，常用来注册账号）" : ""}${对不上 ? `；和${比谁}${国名(比)}对不上` : ""}`);
+    句.push(`${尾号(raw)}：${国名(国)}${类字}${怪类 ? "（虚拟号段，常用来注册账号）" : ""}${对不上 ? `；和${比谁}${国名(比)}对不上` : ""}`);
   }
   return { key: "phone", 灯: 总, 态: "已核", 事实: 句.join("；") };
 }

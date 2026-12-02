@@ -19,10 +19,7 @@ import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 项目单 } from "./project-merge-guard";
-
-/** 客户合并单 kind（同 customer-merge.ts 客户单；这里另写一份免得引它的值） */
-const 客户合并单 = "客户";
+import { 客户单, 项目单 } from "./merge-kinds";
 import { recordAudit } from "@/lib/audit";
 import { 是日期, 创建时间段 } from "@/lib/custom-date-range";
 import type { 合并人 } from "./customer-merge";
@@ -84,7 +81,7 @@ const 日 = (v: unknown): string | null => (是日期(v) ? v : null);
 const 规整 = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 
 /** 这行说的客户：项目合并是留下项目所属客户（明细.客户），公海客户合并是留下的那家（intoId） */
-const 客户idOf = (m: { kind: string; intoId: string }, 明: 明细) => (m.kind === 客户合并单 ? m.intoId : 字(明.客户));
+const 客户idOf = (m: { kind: string; intoId: string }, 明: 明细) => (m.kind === 客户单 ? m.intoId : 字(明.客户));
 
 export async function 能看合并台账(me: 合并人): Promise<boolean> {
   return 企业版() && 是系统管理员(me, await 权限组织());
@@ -97,7 +94,7 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
   const 段 = 创建时间段(日(条件?.起) ?? undefined, 日(条件?.止) ?? undefined);
   const 词 = 规整(字(条件?.词)).slice(0, 60);
   const 单们 = await 看全部(() => db.entCustomerMerge.findMany({
-    where: { OR: [{ kind: 项目单 }, { kind: 客户合并单, detail: { contains: '"公海":true' } }], status: { in: [...台账状态] }, ...(段 ? { at: { ...(段.gte ? { gte: 段.gte } : {}), ...(段.lte ? { lte: 段.lte } : {}) } } : {}) },
+    where: { OR: [{ kind: 项目单 }, { kind: 客户单, detail: { contains: '"公海":true' } }], status: { in: [...台账状态] }, ...(段 ? { at: { ...(段.gte ? { gte: 段.gte } : {}), ...(段.lte ? { lte: 段.lte } : {}) } } : {}) },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     // 有搜索词时先多拿一些再筛（名字不在列上）；没词直接按上限拿、多拿一条判截断
     take: 词 ? 台账上限 * 4 : 台账上限 + 1,
@@ -122,7 +119,7 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
 
   const 全部 = 单们.flatMap((m): 台账行[] => {
     const 明 = 明们.get(m.id)!;
-    const 公海单 = m.kind === 客户合并单;
+    const 公海单 = m.kind === 客户单;
     if (公海单 && 明.公海 !== true) return [];
     const 客户id = 客户idOf(m, 明) || null;
     const 客 = 客户id ? 客们.get(客户id) : undefined;

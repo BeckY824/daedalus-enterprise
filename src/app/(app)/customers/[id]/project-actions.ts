@@ -27,6 +27,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 只读话, 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
 import { 没设业务角色, 只读角色, 只读话of } from "@/lib/enterprise/permissions";
@@ -60,6 +61,7 @@ import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export type 给客户建项目输入 = {
   customerId: string;
@@ -289,6 +291,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       const f = await tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
       });
+      // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
+      await 记重复标记(tx, f.id);
       // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
       await tx.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: 落.节点, withProjectCreate: true } });
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);
@@ -338,7 +342,10 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 还看得到 = !去向.转走 || !!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }));
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人
     const 附件票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
-    return { ok: true, projectId, ...去向, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };
+    // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时；指定给别人 / 自动分配走了的不写
+    const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
+    const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
+    return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };
   } catch (e) {
     return 不在了(e);
   }

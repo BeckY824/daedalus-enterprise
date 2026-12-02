@@ -83,7 +83,14 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      // 浏览器断开 / 点停以后流已经取消，enqueue 会抛「Controller is already closed」：不能让它冲破后面的收尾（背调停下也记 1 次的那步）
+      const send = (obj: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        } catch {
+          /* 对面已经走了 */
+        }
+      };
       const emit: Emit = (e) => send({ type: "step", at: Date.now(), ...e });
       try {
         /**
@@ -92,7 +99,7 @@ export async function POST(req: Request) {
          * 简报那一支在 generateBrief 里面扣：它也是记录页之外能被直接调用的动作，
          * 扣在它身上才堵得住；这里再扣一次就成了一问两扣。自部署版不走闸门。
          */
-        let res: { ok: true; answer: unknown } | { ok: false; error: string };
+        let res: { ok: true; answer: unknown } | { ok: false; error: string; code?: string };
         if (body.mode === "agent" && typeof body.question === "string") {
           const question = body.question;
           res = await 带额度(
@@ -165,7 +172,7 @@ export async function POST(req: Request) {
         } else {
           res = { ok: false, error: "不认识的请求" };
         }
-        send(res.ok ? { type: "result", ok: true, answer: res.answer } : { type: "result", ok: false, error: res.error });
+        send(res.ok ? { type: "result", ok: true, answer: res.answer } : { type: "result", ok: false, error: res.error, ...("code" in res && res.code ? { code: res.code } : {}) });
       } catch (e) {
         // 次数该退的已经在 带额度 里退过了，这里只管把错误说成人话
         // requireUser 未登录时会 redirect()，在路由里表现为抛错
@@ -187,7 +194,11 @@ export async function POST(req: Request) {
                   : "生成失败";
         send({ type: "result", ok: false, error: msg, ...(超时 ? { code: AI流错误码.超时 } : {}) });
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          /* 已经取消 */
+        }
       }
     },
   });

@@ -302,6 +302,22 @@ describe("粘贴切人导入的对列（企业版，P-抬头-13）", () => {
     expect(await prisma.customer.count()).toBe(0);
     expect(await prisma.contact.count()).toBe(0);
   });
+
+  it("E-698：联系人名夹带渠道词（「张三/微信」）去掉、原文进联系人备注；「王微信」原样", async () => {
+    清空暂存();
+    await prisma.entMember.update({ where: { userId: "tester-id" }, data: { bizRole: "director" } });
+    忘掉企业版范围();
+    const 表头 = ["联系人", "手机号"];
+    const r = await 执行导入({ 表头, 数据: [["张三/微信", "13800000191"], ["王微信", "13800000192"]], 映射: 猜列(表头, 企()), 重复行: "跳过" }, "a.xlsx");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.新建).toBe(2);
+    const 张 = await prisma.contact.findFirstOrThrow({ where: { phone: "13800000191" } });
+    expect(张.name).toBe("张三");
+    expect(张.remark).toContain("张三/微信");
+    const 王 = await prisma.contact.findFirstOrThrow({ where: { phone: "13800000192" } });
+    expect(王.name).toBe("王微信");
+    expect(王.remark ?? "").not.toContain("原文");
+  });
 });
 
 describe("名称框提示、像人名灰字三处同一句（11-19）", () => {

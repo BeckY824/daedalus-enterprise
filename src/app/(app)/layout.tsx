@@ -5,6 +5,7 @@ import { 读收藏, 读项目收藏 } from "@/lib/favorites";
 import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
+import { 能用开票列表 } from "@/lib/project/invoice-list";
 import AppShell from "@/components/AppShell";
 import { 数角标 } from "@/lib/reminders-db";
 import { getBusiness } from "@/lib/business";
@@ -13,6 +14,7 @@ import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
+import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
@@ -27,6 +29,9 @@ import { AiMeterProvider } from "@/components/AiCost";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
 import { 背调有入口 } from "@/lib/research/channel";
+import { 能首页背调 } from "@/lib/research/ent-store";
+import { 客户背调开着 } from "@/lib/research/ent-switch";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
 import { 槽位 } from "@/components/SlotSkeleton";
@@ -94,6 +99,8 @@ export default async function AppLayout({
         return 0;
       });
 
+  // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
+  const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
@@ -149,7 +156,7 @@ export default async function AppLayout({
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
       {/* 反馈：托管版和桌面端有我们这个云可发，自部署的开源版没有，按钮改去 GitHub issues；企业版不放反馈键 */}
       <AiMeterProvider 初值={AI计次}>
-      <ResearchEntryProvider value={背调有入口()}>
+      <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -159,6 +166,7 @@ export default async function AppLayout({
         // 企业版只用项目一条线：左栏和 ⌘K 没有商机，线索叫「新线索」（lib/enterprise/project-only.ts）
         企业版项目={企业版() && business.projectMode === true}
         企业版={企业版()}
+        有开票入口={有开票入口}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}
         产品名={自定产品名() ?? undefined}
@@ -183,6 +191,8 @@ export default async function AppLayout({
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
+      {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
+      {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}
       <UpdateBanner 载入时={本次构建号()} />
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}

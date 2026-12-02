@@ -6,33 +6,45 @@ import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
+import { 各人待认领数 } from "@/lib/project/pending-claim-db";
+import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
+import { 读上一版 } from "@/lib/project/org-rules-revert";
+import { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 import { 导出必填拦截Action } from "./required-block-actions";
+import { 日志范围of } from "@/lib/enterprise/log-scope";
+import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
-import { 读组织, 直属上级of, 虚线上级of, 权限组织 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 是总管理 } from "@/lib/enterprise/permissions";
+import { 能进设置, 是总管理, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
 import { getSetting } from "@/lib/settings";
 import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import type { 组织架构 } from "./OrgTab";
+import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
+import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
+import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
+import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 
 /**
  * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
@@ -42,12 +54,6 @@ import type { 客户回收设置 } from "./RecycleTab";
  */
 export default async function SettingsBody() {
   const me = await requireUser();
-
-  // 操作日志只增不删，长期会很大，这里只取最近 200 条给人翻
-  const logs = await prisma.auditLog.findMany({
-    orderBy: { at: "desc" },
-    take: 200,
-  });
 
   /**
    * 机器那一栏：托管版里用这个账号登录过桌面端的机器。
@@ -63,14 +69,22 @@ export default async function SettingsBody() {
     orderBy: { createdAt: "asc" },
     include: {
       // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
-      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: true } },
+      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: 成员表有效沟通 } } },
     },
   });
+  const 飞书开着 = 企业版() && ((await 飞书登录凭据()) !== null || users.some((u) => !!u.feishuOpenId));
+  // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
+  const 无效数们 = 企业版()
+    ? new Map((await prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]))
+    : null;
   // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
   // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
   const 项目数 = (await 企业版只用项目())
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: { result: null, pooledAt: null }, _count: { _all: true } })
+    // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
+    // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } })
     : null;
+  const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
   // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
   const 成员行 = 企业版() ? await prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null;
@@ -93,6 +107,14 @@ export default async function SettingsBody() {
   const { 可看, 可改, 只读, 只个人 } = 范围;
   // 导入导出、导出记录、回收站这些栏的老判断（同 可看）
   const 可进 = 企业版() ? 能进设置(me, 权限org) : me.role === "ADMIN";
+  /*
+    操作日志、必填拦截记录（E-490 第 3 条、E-497 第 2 条）：系统管理员全部；企业版销售管理只看自己 + 下属，只看不导出（log-scope.ts）。
+    操作日志只增不删，长期会很大，这里只取最近 200 条给人翻；范围外的人不取数
+  */
+  const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
+  const 销管看日志 = 企业版() && 只个人 && !!日志范围;
+  const logs = await 读操作日志(日志范围);
+  const 拦截记录 = 销管看日志 ? await 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
   const 项目设置底 = business.projectMode && !只个人
@@ -185,6 +207,10 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
+  const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
+  // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
+  const 历史起算 = org ? await 读历史起算显示() : null;
+  const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -207,16 +233,23 @@ export default async function SettingsBody() {
           // 勾了「不管设置」的总管理：只看的提示要说这个，不能说「只有总管理能改」（D2-1）
           不管设置: 是总管理(me, 权限org) && !!权限org?.成员.get(me.id)?.不管设置,
           规则开着: 开关,
+          起算时刻,
           字段权限,
           字段权限挡: 挡("字段权限"),
           改权限,
           线索分配: 线索分配?.length ? 线索分配 : null,
           线索不设配额: 不设配额,
+          历史起算: 历史起算 ?? undefined,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
           回收站副手: [...(org.回收站副手 ?? [])],
           无主线索复核人: org.无主线索复核人 ?? null,
+          // 名单原文（含已停用的）：停用的人照留一项、标「已停用，请去掉」，不显示成编号、也不被保存悄悄剔掉
+          可标已开票: 开票原文,
+          可标已开票停用: users.filter((u) => !u.active && 开票原文.includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
+          // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
+          可标已开票候选: [...(org?.成员.keys() ?? [])].filter((id) => 能进开票名单(id, org)),
         };
       })()
     : null;
@@ -224,8 +257,15 @@ export default async function SettingsBody() {
     「客户回收」一栏（客户三态的开关、天数、占位词，P-界面-19 ⑧ / 构想页 C16）：企业版项目模式、进得了设置的人才有。
     开关和天数谁能改同服务端 改组织规则 的三态那一块（各进程时限）；占位词表只给能改后台设置的人读（同 三态读占位词）
   */
+  const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 可改 ? [...(await 读占位词())] : null }
+    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
+        // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
+        驻场暂缓: 可改 ? await (async () => {
+          const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));
+          const 名 = new Map(users.map((u) => [u.id, u.name]));
+          return { 今天: beijingDay(new Date()), 概览, 名们: Object.fromEntries([...(org?.成员.keys() ?? [])].map((id) => [id, 名.get(id) ?? ""])), 候选: [...(org?.成员.keys() ?? [])].filter((id) => 名.has(id)).map((id) => ({ id, name: 名.get(id)! })) };
+        })() : null }
     : null;
   /*
     线索配额（PR10b ③）：「后台设置谁能改」表里线索配额默认给直属上级、虚线上级（edit-perm-table.ts），
@@ -243,6 +283,11 @@ export default async function SettingsBody() {
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
   const 有回收站 = 企业版() && (await 能管回收站(me));
 
+  // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
+  const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段
+    ? { 预览: 预览回退Action, 执行: 回退上一版Action, 不能回: await 读上一版().then((r) => (r.ok ? undefined : r.原因), () => undefined) }
+    : undefined;
+
   const 成日志行 = (l: (typeof logs)[number]) => ({
     id: l.id,
     at: l.at.toISOString(),
@@ -255,7 +300,7 @@ export default async function SettingsBody() {
 
   return (
     <SettingsView
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined }}
+      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}
@@ -282,7 +327,9 @@ export default async function SettingsBody() {
       business={business}
       aiUsage={aiUsage}
       机器={机器}
-      logs={(只个人 ? [] : logs).map(成日志行)}
+      logs={logs.map(成日志行)}
+      销管看日志={销管看日志}
+      拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
@@ -296,13 +343,15 @@ export default async function SettingsBody() {
         customerCount: u._count.salesCustomers,
         // 老商机表企业版由启动清理清空（11-11 起不再数）；企业版这一列换成上面的项目阶段数
         oppCount: 0,
-        ...(项目数 ? { 项目阶段: 阶段数of(u.id) } : {}),
+        ...(项目数 ? { 项目阶段: 阶段数of(u.id), 待认领: 待认领们?.[u.id] ?? 0 } : {}),
         ...(业务角色of ? { 业务角色: 业务角色of(u) } : {}),
         ...(成员行 && 不管设置们.has(u.id) ? { 不管设置: true } : {}),
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆
         ...(权限org?.成员.get(u.id)?.角色们.includes("director") ? { 系统管理员: { on: 是系统管理员of(权限org, u.id), 有线: 有线们.has(u.id) } } : {}),
         followCount: u._count.followUps,
-        ...(u.feishuOpenId ? { 飞书已绑: true } : {}),
+        // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
+        ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
+        ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),
       }))}
     />
   );

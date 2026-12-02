@@ -42,6 +42,8 @@ export type 背调状态 = {
   /** 报告里引用过的来源，按第一次出现的顺序编号（界面上的 [1] [2]） */
   sources: 来源[];
   usage: { searches: number; pages: number };
+  /** 这次没联网搜索（企业通道的模型不支持），只读了官网等页面。老报告没有 */
+  没联网?: boolean;
   done?: { charge: number; 不完整: boolean; 退了?: boolean };
   /**
    * 只有人名 + 电话、没有公司（person.ts）：找公司那几次搜索、认出的候选、号码 / 名字在哪出现过。
@@ -141,6 +143,8 @@ export function 归约(s: 背调状态, e: 研究事件): 背调状态 {
       return { ...s, 认证提醒: e.提醒 };
     case "usage":
       return { ...s, usage: { searches: e.searches, pages: e.pages } };
+    case "no-web":
+      return s.没联网 ? s : { ...s, 没联网: true };
     case "done":
       return { ...s, done: { charge: e.charge, 不完整: e.不完整, 退了: e.退了 } };
     case "person":

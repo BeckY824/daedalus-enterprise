@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 import {
   沟通条件, 夹页, 复盘列表每页,
@@ -35,7 +36,7 @@ async function 取沟通(
 ): Promise<复盘沟通> {
   const 每页 = q.每页 ?? 复盘列表每页;
   const where = 沟通条件(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
-  const 总数 = await prisma.followUp.count({ where });
+  const [总数, 无效数] = await Promise.all([prisma.followUp.count({ where }), prisma.followUp.count({ where: { AND: [where, 只算无效] } })]);
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   if (!总数) return { 总数, 页, 行: [] };
   const 们 = await prisma.followUp.findMany({
@@ -58,6 +59,7 @@ async function 取沟通(
   );
   return {
     总数,
+    ...(无效数 ? { 无效数 } : {}),
     页,
     行: 们.flatMap((f) =>
       f.projectNode

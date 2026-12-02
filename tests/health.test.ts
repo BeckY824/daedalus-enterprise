@@ -1,7 +1,7 @@
 /**
  * /api/health 是唯一一个不需要凭证、不看租户的接口。钉两件事：
  * 回的版本号就是 package.json 里的（发版后拿它确认镜像真换了），
- * 以及除了 ok 和 version 什么都不回——多一个字段就是多一条信息泄露。
+ * 以及除了 ok 和 version 什么都不回（唯一例外：跨进程锁降级时多一个 lockDegraded）——多一个字段就是多一条信息泄露。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";

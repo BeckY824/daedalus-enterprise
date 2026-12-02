@@ -8,6 +8,7 @@
  *   Windows 1024：搜索框 + 铃铛一行不折、页面不横向溢出；抽屉标题和「全部已读」不折行；超长标题截断
  *   暗黑：标题字是暗底的浅色；减弱动态：抽屉不走过渡
  *   此刻还能放弃的（服务端给 放弃项目，11-21）：条目下多一颗「放弃（豁免）」，点了原地弹放弃框、交了换成「已放弃，转给 X」；
+ *   「申请恢复」那条服务端给了 驳回客户（E-599 二）：多一颗「驳回」，点了弹后果框、理由预选「该客户已核实为无效，不予恢复」可改成「其他」自己写（必填）、交了换成「已驳回，申请人已收到通知」；没给的没有这颗
  *   链接带 ?giveup=1 但服务端没给 放弃项目（现在放弃不了）的没有这颗；点条目本身去不带参数的
  */
 import { beforeAll, afterAll, expect, it } from "vitest";
@@ -28,6 +29,7 @@ const plugin: Plugin = { name: "ent-notice-bell", setup(b) {
     export const 读未读通知数=async()=>未();
     export const 标已读=async(id)=>{记('标:'+id);window.__通知=window.__通知.map(r=>r.id===id?{...r,read:true}:r);return 未()};
     export const 全部标已读=async()=>{记('全部');window.__通知=window.__通知.map(r=>({...r,read:true}));return 0};
+    export const 驳回恢复申请=async(...a)=>{记('驳回:'+a.join('|'));return window.__驳回回||{ok:true,提示:'已驳回'}};
   `);
   // 放弃框（projects/[id]/GiveUpDialog）的动作：记下调用，回 window.__放弃回 或成功
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
@@ -358,5 +360,58 @@ it("初始未读晚到（11-26 layout 不等这个数）：铃铛先出、不带
     await page.getByRole("button", { name: /^未读，自动分配给你/ }).click();
     await expect.poll(() => 铃(page).getAttribute("aria-label")).toBe("通知，1 条未读");
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[E-599 二] 「申请恢复」条目：有 驳回客户 才有「驳回」键；理由预选可改、必填；交了换成已驳回；没成写在框里", async () => {
+  const 行们 = [
+    { id: "r1", kind: "申请恢复", title: "小销 申请恢复无效客户：甲", body: "客户号 NO.1", link: "/customers/c1", 驳回客户: "c1", read: false, createdAt: 刚才(0) },
+    { id: "r2", kind: "申请恢复", title: "小另 申请恢复无效客户：乙", body: "客户号 NO.2", link: "/customers/c2", read: false, createdAt: 刚才(1) },
+  ];
+  for (const w of [1280, 390]) {
+    const { page, errors } = await 打开(行们, { width: w, 减弱: true });
+    try {
+      await 铃(page).click();
+      await page.locator(".notice-drawer .ant-drawer-section").waitFor();
+      expect(await page.getByTestId("notice-reject-restore").count()).toBe(1);
+      const 键 = page.getByTestId("notice-reject-restore");
+      expect((await 键.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      await 键.click();
+      const 框 = page.getByRole("dialog", { name: "驳回这条恢复申请" });
+      await 框.waitFor();
+      const 盒 = (await 框.boundingBox())!;
+      expect(盒.x).toBeGreaterThanOrEqual(0);
+      expect(盒.x + 盒.width).toBeLessThanOrEqual(w);
+      // 预选默认理由，确认键可点；改成「其他」不写就点不了
+      expect(await 框.getByRole("radio", { name: "该客户已核实为无效，不予恢复" }).getAttribute("aria-checked")).toBe("true");
+      await 框.getByRole("radio", { name: "其他" }).click();
+      expect(await 框.getByRole("button", { name: "驳回并通知申请人" }).isDisabled()).toBe(true);
+      await 框.getByPlaceholder("具体是什么（必填）").fill("资料对不上");
+      // 服务端没成：原因写在框里、框不关
+      await page.evaluate(() => { (window as unknown as { __驳回回: unknown }).__驳回回 = { ok: false, error: "这个客户已经恢复了，不能再驳回申请" }; });
+      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("alert").waitFor();
+      expect(await 框.getByRole("alert").innerText()).toContain("已经恢复了");
+      await page.evaluate(() => { Reflect.deleteProperty(window, "__驳回回"); });
+      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await page.getByTestId("notice-reject-done").waitFor();
+      expect(await page.getByTestId("notice-reject-restore").count()).toBe(0);
+      const 调 = (await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"));
+      expect(调).toEqual(["驳回:c1|其他：资料对不上", "驳回:c1|其他：资料对不上"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () => {
+  const 行们 = [{ id: "r1", kind: "申请恢复", title: "小销 申请恢复无效客户：甲", body: "", link: "/customers/c1", 驳回客户: "c1", read: true, createdAt: 刚才(0) }];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.getByTestId("notice-reject-restore").click();
+    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
+    await page.getByTestId("notice-reject-done").waitFor();
+    expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复"]);
   } finally { await page.close(); }
 });
