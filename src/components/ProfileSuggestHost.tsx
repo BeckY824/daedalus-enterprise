@@ -151,7 +151,11 @@ export default function ProfileSuggestHost() {
     const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id, { 记: false }));
     const 按键 = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector(".ant-modal-wrap:not([style*='display: none']), [role='dialog'][aria-modal='true']")) return;
+      if (document.querySelector(".ant-modal-wrap:not([style*='display: none'])")) return;
+      // 只认真正可见的弹窗：背调卡里一直挂着、display:none / hidden 的「开始背调」弹窗不算（getClientRects 对 display:none 祖先和 hidden 都为空）
+      const 有可见弹窗 = Array.from(document.querySelectorAll<HTMLElement>("[role='dialog'][aria-modal='true']"))
+        .some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+      if (有可见弹窗) return;
       全收();
     };
     document.addEventListener("keydown", 按键);
