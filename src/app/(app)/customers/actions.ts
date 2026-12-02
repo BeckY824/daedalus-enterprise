@@ -1489,13 +1489,12 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 改完又被别人改走的不算转成：不通知、不计数、不进撤销（撤销会把别人的改动盖掉）
   const 转成了 = 换成了.filter((c) => !没转成.includes(c.id));
   // 12-22 审查 M1：系统管理员把客户改回给异议人（待手工退回里的），顺带记成「已退回」
-  const 手工退回了 = new Set<string>();
-  const 自动退回们: EntTransferObjection[] = [];
-  for (const c of 转成了) {
-    const 记了 = await 改回异议人记已退回(prisma, me, salesOwnerId, { customerId: c.id }).catch((e) => { console.warn("[异议] 改回记已退回没写上：", e); return [] as EntTransferObjection[]; });
-    // 手工退回走转让：这位客户被换掉的人（原是接手人）不再记新的异议入口，等于对裁定结果再开一轮
-    if (记了.length) { 手工退回了.add(c.id); 自动退回们.push(...记了); }
-  }
+  // 整批查一次（转上百位时不逐位各查一次）；org 读一遍传进去
+  const 自动退回们: EntTransferObjection[] = 转成了.length
+    ? await 改回异议人记已退回(prisma, me, salesOwnerId, { customerIds: 转成了.map((c) => c.id) }, await 权限组织()).catch((e) => { console.warn("[异议] 改回记已退回没写上：", e); return [] as EntTransferObjection[]; })
+    : [];
+  // 手工退回走转让：这位客户被换掉的人（原是接手人）不再记新的异议入口，等于对裁定结果再开一轮
+  const 手工退回了 = new Set<string>(自动退回们.map((r) => r.customerId));
   if (自动退回们.length) await 自动记已退回后补(me, 自动退回们);
   // 12-22 第 2 阶段：直接转（写了原因那一路）时，被换掉的客户负责人、随客户转走在推项目的同事各记一行异议入口（30 天），通知里带「提异议」
   const 异议 = 要说明 && 转成了.some((c) => !手工退回了.has(c.id)) ? await 记转让异议入口(me, salesOwnerId, 转成了.filter((c) => !手工退回了.has(c.id)).map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), 同事待分配) : undefined;

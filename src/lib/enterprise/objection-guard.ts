@@ -9,7 +9,7 @@
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
-import { 读组织 } from "./org";
+import { 读组织, type 组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
 import { 分段查 } from "@/lib/sql-chunk";
 
@@ -61,16 +61,19 @@ type 写 = Pick<Prisma.TransactionClient, "entTransferObjection">;
  * 和「已手工退回」按钮同一个终态、同一种说明写法。不是系统管理员办的不记（要他自己去点「已手工退回」）。返回记成「已退回」的那几行（调用方在提交后补留痕和通知）
  */
 export async function 改回异议人记已退回(
-  db: 写, 操作人: { id: string; name?: string }, 新负责人: string, 对象: { customerId?: string; projectId?: string },
+  db: 写, 操作人: { id: string; name?: string }, 新负责人: string, 对象: { customerId?: string; customerIds?: readonly string[]; projectId?: string },
+  /** 批量调用时传进来，不用每位客户各读一遍组织 */
+  已读org?: 组织 | null,
 ): Promise<EntTransferObjection[]> {
   if (!企业版()) return [];
-  const 或: Prisma.EntTransferObjectionWhereInput[] = [];
-  if (对象.customerId) 或.push({ kind: "客户", customerId: 对象.customerId });
-  if (对象.projectId) 或.push({ kind: "项目", projectId: 对象.projectId });
-  if (!或.length) return [];
-  const org = await 读组织();
+  const 客户们 = [...new Set([...(对象.customerId ? [对象.customerId] : []), ...(对象.customerIds ?? [])])];
+  if (!客户们.length && !对象.projectId) return [];
+  const org = 已读org ?? (await 读组织());
   if (!org || !系统管理员们(org).includes(操作人.id)) return [];
-  const 行们 = await db.entTransferObjection.findMany({ where: { status: 异议待手工退回, objectorUserId: 新负责人, OR: 或 } });
+  const 行们 = [
+    ...(await 分段查(客户们, (段) => db.entTransferObjection.findMany({ where: { status: 异议待手工退回, objectorUserId: 新负责人, kind: "客户", customerId: { in: 段 } } }))),
+    ...(对象.projectId ? await db.entTransferObjection.findMany({ where: { status: 异议待手工退回, objectorUserId: 新负责人, kind: "项目", projectId: 对象.projectId } }) : []),
+  ];
   const 记了: EntTransferObjection[] = [];
   for (const 行 of 行们) {
     const judgeNote = `${行.judgeNote ?? ""}${行.judgeNote ? "；" : ""}手工退回：${操作人.name ?? "系统管理员"}已把负责人改回异议人（改负责人时自动记）`.slice(0, 600);
