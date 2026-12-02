@@ -19,12 +19,15 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Popconfirm,Button} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import UpdateBanner from '@/components/UpdateBanner';import {useFormDraft} from '@/components/FormDraft';import {登记未提交,撤未提交} from '@/lib/swap-guard';
+    import SaveButton from '@/components/SaveButton';
     window.__sg={登记未提交,撤未提交};
     function 草稿框(){const [t,setT]=React.useState('');useFormDraft({键:'测稿',值:{t},带回:(v)=>setT(String(v.t??''))});return <textarea data-testid="ta" value={t} onChange={e=>setT(e.target.value)}/>;}
+    function 设置卡(){const [改了,set改了]=React.useState(false);return <div><button type="button" data-testid="set-dirty" onClick={()=>set改了(true)}>改一项</button><SaveButton data-testid="set-save" disabled={!改了} 做={async()=>{set改了(false);return {ok:true};}}>保存</SaveButton></div>;}
     function 晚撑高(){const [h,setH]=React.useState(location.search.includes('late')?300:4000);React.useEffect(()=>{if(h<4000){const k=setTimeout(()=>setH(4000),1000);return()=>clearTimeout(k)}},[]);return <div style={{height:h}}/>;}
     window.addEventListener('crm:before-reload',()=>{sessionStorage.setItem('刷新前','1')});
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
       <UpdateBanner 载入时="build-A"/>
+      <设置卡/>
       <草稿框/><晚撑高/>
       <div style={{height:location.search.includes('late')?300:4000}}>
         <Popconfirm title="确定？" okText="好" cancelText="不" getPopupContainer={()=>document.body}><Button data-testid="pc">删除</Button></Popconfirm>
@@ -61,6 +64,20 @@ async function 换了(page: Page, 文档: { 次: number }, 前: number) {
   await expect.poll(() => 文档.次).toBe(前 + 1);
   await page.getByTestId("pc").waitFor();
 }
+
+it("设置页卡片改了没保存时换版被挡住，保存后放行", async () => {
+  const { page, 文档 } = await 开();
+  try {
+    await 点亮(page);
+    await page.getByTestId("update-bar").waitFor();
+    await page.getByTestId("set-dirty").click();
+    await 过(page, 11 * 60_000);
+    expect(文档.次, "改过没保存，不换").toBe(1);
+    await page.getByTestId("set-save").click();
+    await 过(page, 11 * 60_000);
+    await 换了(page, 文档, 1);
+  } finally { await page.close(); }
+});
 
 it("有未提交录入不换；提交（撤掉）后、满足空闲条件才换，调的是「存好再刷新」", async () => {
   const { page, 文档 } = await 开();
