@@ -3,8 +3,8 @@
 /**
  * 周报「历史成交补填金额」一节（E-699 第四节 3）：只读，列「数据来源 = 历史成交・无合同」且合同金额已填的单，谁填的、什么时候填的。
  * 同 lib/project/history-deal-fill.ts 的 读历史成交补填。只读库（readOnly），不写任何东西；只输出项目尾号 / 金额 / 币种 / 填写人 / 北京时间，不写客户名、项目名。
- * 用法：node --no-warnings scripts/ent-history-deal-fill-report.cjs <crm.db> [--起 YYYY-MM-DD]（北京日期，含当天；给了只列该日之后补填的）
- * 留痕找不到的（经导入同步等别的入口填的）照列、填写人写「未留痕」，不会漏。
+ * 用法：node --no-warnings scripts/ent-history-deal-fill-report.cjs <crm.db> [--起 YYYY-MM-DD]（北京日期，含当天；给了只列该日之后补填的留痕单，未留痕的单照列）
+ * 留痕找不到的（经导入同步等别的入口填的）照列（带 --起 也照列）、填写人写「未留痕」，不会漏。
  */
 "use strict";
 const { DatabaseSync } = require("node:sqlite");
@@ -24,9 +24,9 @@ const 项目们 = db.prepare("select id, contractAmount, contractCurrency from P
 const 痕们 = db.prepare("select entityId, userName, at from AuditLog where entity = 'Project' and json_valid(detail) and json_extract(detail,'$.类') = '历史成交补填合同金额' order by at, id").all();
 const 最后 = new Map(痕们.map((l) => [l.entityId, l]));
 const 行们 = 项目们.map((p) => { const l = 最后.get(p.id); return { 尾: String(p.id).slice(-6), 金额: p.contractAmount, 币: p.contractCurrency ?? "", 人: l ? l.userName : "未留痕", 时: l ? Number(l.at) : null }; })
-  .filter((r) => 起 == null || (r.时 != null && r.时 >= 起));
+  .filter((r) => 起 == null || r.时 == null || r.时 >= 起);
 console.log("## 历史成交补填金额");
-console.log(`- 条件：数据来源 = 历史成交・无合同、合同金额已填${起文 ? `、${起文} 起补填` : ""}；共 ${行们.length} 单（其中未留痕 ${行们.filter((r) => r.时 == null).length}）`);
+console.log(`- 条件：数据来源 = 历史成交・无合同、合同金额已填${起文 ? `、${起文} 起补填（未留痕的照列）` : ""}；共 ${行们.length} 单（其中未留痕 ${行们.filter((r) => r.时 == null).length}）`);
 if (行们.length) {
   console.log(["", "| 项目尾号 | 合同金额 | 币种 | 填写人 | 填写时间（北京） |", "|---|---|---|---|---|", ...行们.map((r) => `| ${r.尾} | ${r.金额} | ${r.币} | ${r.人} | ${r.时 == null ? "" : bj(r.时)} |`)].join("\n"));
 }
