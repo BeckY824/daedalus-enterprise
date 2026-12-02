@@ -1,5 +1,6 @@
 "use client";
 
+import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 待审批话 } from "@/lib/enterprise/release-cap-words";
 import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
@@ -785,6 +786,7 @@ export default function RecordView({
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
     // 沟通必须挂项目（11-17，取代 P-界面-35）：没有能记的在推项目也打开，弹框里说先建项目、给「新建项目」（不自动建项目）；写好的内容留在框里
+    请收起画像建议();
     openFollow(null);
   }
 

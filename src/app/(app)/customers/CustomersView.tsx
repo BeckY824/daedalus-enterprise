@@ -64,7 +64,7 @@ import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/en
 import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
 import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
@@ -493,7 +493,7 @@ export default function CustomersView({
     const 名 = 动作 === "放进" ? "放回公海" : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
     if (!res.updated) {
       const 空话 = 动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的";
-      return void 说(res.无效说明 ? `${空话}；${res.无效说明}` : 空话);
+      return void 说(并入无效说明(空话, res.无效说明));
     }
     const 另 = [
       res.unchanged && (动作 === "放进" ? `${res.unchanged} 位本来就在公海` : `${res.unchanged} 位已被别人领走或不在公海`),

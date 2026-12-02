@@ -52,7 +52,7 @@ export function 转走回执条({ 们 }: { 们?: 项目区数据["转走回执"]
   if (!们?.length) return null;
   return (
     <div className="cd-alert" data-testid="project-zone-moved-receipt">
-      {们.map((r, i) => <div key={i}><b>{r.项目名}</b>：{r.状态}。{r.下一步}</div>)}
+      {们.map((r, i) => <div key={i}><b title={r.项目名}>{r.项目名}</b>：{r.状态}。{r.下一步}</div>)}
     </div>
   );
 }

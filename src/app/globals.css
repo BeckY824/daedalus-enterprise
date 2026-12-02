@@ -2272,7 +2272,7 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 }
 /* 设置 · 操作日志：日期 / 时分秒两行，动作标签下面写对象；操作人列：只放名字、一行省略号 */
 .audit-who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.audit-detail { margin: 0; font-size: var(--fs-note); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
+.audit-detail { margin: 0; font-size: var(--fs-body); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
 .audit-at { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .audit-act { display: block; white-space: nowrap; }
 .audit-detail-sum { margin-bottom: 6px; color: var(--ink); }
@@ -4705,6 +4705,8 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
    提醒条只占第一列（= 中栏宽）、右边那格空着；页签行、告示横跨整行；中栏和右栏落在同一行，顶边天然对齐。
    单栏时 1 / -1 也就是那一列。以后页签行挪位置 / 去掉，只改这里的放法，提醒条和两栏不用动 */
 .cd-zb > .cd-alert { grid-column: 1; min-width: 0; overflow-wrap: anywhere; } /* 转走回执的长英文项目名无空格也折行，不撑出列 */
+.cd-alert > div { min-width: 0; }
+.cd-alert > div > b { display: inline-block; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } /* 转走回执的项目名一行省略（悬停看全），不撑出横滚（12-03 3703 390 宽 916） */
 /* 中栏钉第一列、右栏钉最后一列：提醒条占了第一行左格后，中栏不会被自动排到右格；单栏时 -2 / -1 就是那一列 */
 .cd-zb > .cd-mid { grid-column: 1 / 2; }
 .cd-zb > .cd-side { grid-column: -2 / -1; }
@@ -7216,12 +7218,22 @@ button.proj-miss-chip { cursor: pointer; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
-.profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); }
+.profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
 .profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: 28px; cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
-@media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }
+/* 桌面卡宽 300（= 客户页右栏宽），不盖中栏「新建沟通」（1280 下钮 x862–950，卡左缘 964）；窄屏卡让出 AI 浮标（40 高 + 16 边 + 间距） */
+@media (max-width: 767px) {
+  .profile-suggest-float { width: min(420px, calc(100vw - 32px)); bottom: calc(80px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 70px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+}
+/* 触屏：卡里确认 / 忽略 / 勾选行 / 来源句的盒子本身 ≥44 高（12-03 实操量的是盒子，伪元素扩区不算） */
+@media (pointer: coarse), (max-width: 767px) {
+  .profile-suggest-float .prop-ok, .profile-suggest-float .prop-no { min-height: var(--hit-touch); justify-content: center; }
+  .profile-suggest-float .prop-f-pick { min-height: var(--hit-touch); }
+  .profile-suggest-float .prop-f-src { min-height: var(--hit-touch); box-sizing: border-box; padding-block: 11px; }
+}
 
 /* 首页一行「名下 N 人超持有上限」点开的名单（dashboard/CapOverMark.tsx，客户 11-29）：姓名一行省略号、持有 / 上限、超几个 */
 .cap-over-list { margin: 0; padding: 0; list-style: none; }
