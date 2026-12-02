@@ -1630,7 +1630,9 @@ export default function CustomersView({
                     const ids = [...selected];
                     // 确认框和工具条按钮统一叫「退回公海」（11-12 用户定 D3）
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
-                    const 问 = await 问放回公海(批量退回题(ids.length), true, "退回公海", (原因) => 退回做(ids, 原因), ids.length);
+                    // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
+                    const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
                     if (问) 清空();
                     return;
                   }
