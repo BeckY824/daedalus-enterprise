@@ -9,6 +9,7 @@
  * 纯函数，浏览器和服务端都能用。
  */
 import { maskPhone } from "./utils";
+import { 是公海码 } from "./pool-phone-mask";
 import { 是占位号, 占位号提示 } from "./placeholder-phone";
 import { 全角数字转半角 } from "./fullwidth";
 
@@ -218,6 +219,25 @@ export function 录入电话(v: string | null | undefined, opts: { 必填: boole
   return r;
 }
 
+export const 打码号对不上话 = "号码已打码，领回后再改";
+
+/**
+ * 号码几行（多个原号）里认回打码号：同种类里能对上这个打码样子的原号不止一个（两个不同的号打出同一个样子，公海码尤其容易：只留前 3 后 4 / 座机只留区号）时
+ * 按同种类出现顺序逐个对应（同 打码还原，调用方一次提交共用一个 用过 表）；提交里同一个样子比原号多、对不上才返回 { 不认: true }，调用方回 打码号对不上话。对上一个返回它，一个都对不上原样返回交回的值（交给后面的校验去拒）。
+ */
+export function 认回其一(交回: string, 种类: string, 原们: readonly { kind: string; value: string }[], 用过: Map<string, number> = new Map()): { 号: string } | { 不认: true } {
+  const 对上 = [...new Set(原们.filter((o) => o.kind === 种类 && o.value && 认回打码号(交回, o.value) === o.value).map((o) => o.value))];
+  if (对上.length > 1) {
+    // 几个原号打出同一个样子：按同种类、同样子在提交里出现的顺序逐个对应原号的先后（同 打码还原），不够对的才不认
+    const 键 = `${种类}\u0000${交回}`;
+    const i = 用过.get(键) ?? 0;
+    if (i >= 对上.length) return { 不认: true };
+    用过.set(键, i + 1);
+    return { 号: 对上[i] };
+  }
+  return { 号: 对上[0] ?? 交回 };
+}
+
 /**
  * 表单交回来的号码，如果正是我们打码给人看的那个样子（共享试用区，`138****1111`），就当没改、认回原号。
  *
@@ -228,6 +248,7 @@ export function 录入电话(v: string | null | undefined, opts: { 必填: boole
 export function 认回打码号<T extends string | null | undefined>(交回: T, 原: string | null | undefined): T | string {
   const v = (交回 ?? "").trim();
   if (!v.includes("*") || !原) return 交回;
-  return maskPhone(原) === v ? 原 : 交回;
+  // 公海客户的号在服务端打的是另一种码（lib/pool-phone-mask.ts），一样认回原号
+  return maskPhone(原) === v || 是公海码(v, 原) ? 原 : 交回;
 }
 

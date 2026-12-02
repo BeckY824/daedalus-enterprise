@@ -14,9 +14,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, requireAdmin: async () => mocks.user }));
-vi.mock("@/lib/enterprise/phone-mask", async () => {
+vi.mock("@/lib/enterprise/phone-mask", async (原) => {
   const { maskPhone } = await import("@/lib/utils");
   return {
+    ...(await 原<object>()),
     号码脱敏器: async () => <T extends string | null>(p: T): T => (p ? (maskPhone(p) as T) : p),
   };
 });
