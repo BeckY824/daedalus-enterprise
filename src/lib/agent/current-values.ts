@@ -14,7 +14,7 @@ import { dayjs } from "../utils";
  */
 export const 现值选取 = {
   id: true, name: true, shortName: true, customerNo: true, phone: true, school: true, grade: true, major: true,
-  followStatus: true, decisionStatus: true, expectedSignAt: true, expectedSignOn: true, remark: true,
+  followStatus: true, decisionStatus: true, expectedSignAt: true, expectedSignOn: true, remark: true, salesOwnerId: true,
   salesOwner: { select: { name: true } },
   channelOwner: { select: { name: true } },
   channel: { select: { name: true } },
@@ -44,4 +44,10 @@ export function 现值表(found: 现值客户): Record<string, string> {
 export async function 读现值(customerId: string): Promise<Record<string, string> | null> {
   const found = await prisma.customer.findUnique({ where: { id: customerId }, select: 现值选取 });
   return found ? 现值表(found) : null;
+}
+
+/** 同 读现值，另回负责人：对比时号码打码要按记录负责人判（教练叠加，phone-mask.ts） */
+export async function 读现值带负责人(customerId: string): Promise<{ 表: Record<string, string>; 负责人: string } | null> {
+  const found = await prisma.customer.findUnique({ where: { id: customerId }, select: 现值选取 });
+  return found ? { 表: 现值表(found), 负责人: found.salesOwnerId } : null;
 }

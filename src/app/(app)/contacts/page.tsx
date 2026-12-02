@@ -90,7 +90,7 @@ export default async function ContactsPage({
         id: c.id,
         name: c.name,
         position: c.position,
-        phone: 号(c.phone),
+        phone: 号(c.phone, { 负责人: c.customer.salesOwner.id, 客户: c.customer.id }),
         email: c.email,
         wechat: c.wechat,
         isPrimary: c.isPrimary,

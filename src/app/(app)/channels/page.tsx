@@ -120,7 +120,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
         id: c.id,
         name: c.name,
         // 表单里不再问电话，编辑时原样交回去（打码的由 认回打码号 认回原号，不会被抹掉）
-        phone: 号(c.phone),
+        phone: 号(c.phone, { 负责人: c.channelOwnerId }),
         remark: c.remark,
         active: c.active,
         attr: c.attr,

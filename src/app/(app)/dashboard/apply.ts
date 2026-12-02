@@ -2,7 +2,7 @@
 
 import { scheduleValue } from "@/lib/schedule-date";
 
-import { 读现值 } from "@/lib/agent/current-values";
+import { 读现值带负责人 } from "@/lib/agent/current-values";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -517,10 +517,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     现值是前端交回来的，可能被人改过——只用来判断「是不是过时了」，不拿它写库。
   */
   if ((p.kind === "update_customer" || p.kind === "set_status") && input.现值) {
-    const 此刻原样 = await 读现值(c.id);
-    // 卡上的现值电话是打过码的（共享试用区），比对时这边也按同样的打码比
+    const 此刻原样 = await 读现值带负责人(c.id);
+    // 卡上的现值电话是打过码的（共享试用区），比对时这边也按同样的打码比（教练叠加按记录负责人，同卡上那一份）
     const 号 = await 号码脱敏器();
-    const 此刻: Record<string, string> | null = 此刻原样 ? { ...此刻原样, phone: 号(此刻原样.phone) } : null;
+    const 此刻: Record<string, string> | null = 此刻原样 ? { ...此刻原样.表, phone: 号(此刻原样.表.phone, { 负责人: 此刻原样.负责人, 客户: c.id }) } : null;
     const 要改 = p.kind === "set_status" ? [p.field] : p.changes.map((x) => x.field);
     const 动过 = 要改.filter((f) => f in input.现值! && 此刻 && 此刻[f] !== input.现值![f]);
     if (此刻 && 动过.length) {
@@ -534,10 +534,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     改渠道卡也核对（第二轮 AI A3）：卡上记着电话 / 备注的「现在」，期间人在渠道页刚改过要改的那一格，就不拿卡上的旧判断盖回去
   */
   if (p.kind === "update_channel" && input.现值) {
-    const 渠道们 = await prisma.channel.findMany({ where: { name: p.channelName.trim() }, select: { phone: true, remark: true }, take: 2 });
+    const 渠道们 = await prisma.channel.findMany({ where: { name: p.channelName.trim() }, select: { phone: true, remark: true, channelOwnerId: true }, take: 2 });
     if (渠道们.length === 1) {
       const 号 = await 号码脱敏器();
-      const 此刻 = { phone: 号(渠道们[0].phone ?? ""), remark: 渠道们[0].remark ?? "" };
+      const 此刻 = { phone: 号(渠道们[0].phone ?? "", { 负责人: 渠道们[0].channelOwnerId }), remark: 渠道们[0].remark ?? "" };
       const 动过 = (["phone", "remark"] as const).filter((f) => p[f].trim() && f in input.现值! && 此刻[f] !== input.现值![f]);
       if (动过.length) {
         const 说 = 动过.map((f) => `「${f === "phone" ? "电话" : "备注"}」已经是「${此刻[f] || "空"}」`).join("，");

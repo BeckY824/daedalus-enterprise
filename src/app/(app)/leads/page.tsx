@@ -102,7 +102,7 @@ export default async function LeadsPage({
         name: l.name,
         contact: l.contact,
         // 共享试用区打码，和客户、联系人同一个出口（2026-10-02 排查 A6）
-        phone: 号(l.phone),
+        phone: 号(l.phone, { 负责人: l.ownerId }),
         email: l.email,
         industry: l.industry,
         source: l.source,

@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import type { 号码脱敏函数 as 脱敏函数型 } from "../enterprise/phone-mask";
 import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -91,12 +92,12 @@ export type ToolContext = {
    *
    * 不给就是不打码（自部署实例、单测）——那也是 `号码脱敏器()` 在非多租户下的行为。
    */
-  号?: <T extends string | null>(p: T) => T;
+  号?: 脱敏函数型;
 };
 
 
 /** ctx 没带脱敏器时原样返回。自部署实例本来就该看见真号 */
-export const 脱敏 = (ctx: ToolContext) => ctx.号 ?? (<T extends string | null>(p: T): T => p);
+export const 脱敏 = (ctx: ToolContext): 脱敏函数型 => ctx.号 ?? (<T extends string | null>(p: T, _记录?: unknown): T => p);
 export type ToolResult = {
   summary: string;
   data: unknown;
@@ -307,7 +308,7 @@ export const TOOLS: Tool[] = [
         范围: 范围说法[范围],
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 号(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
+        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 号(客户电话(r), { 负责人: r.salesOwnerId, 客户: r.id }), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
       };
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
@@ -401,7 +402,7 @@ export const TOOLS: Tool[] = [
           where: 客户按名条件(name),
           take: 6,
           orderBy: { lastFollowAt: "desc" },
-          select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
+          select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, salesOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
         });
         if (!候选.length) {
           // 和 search_customers 同一条：查无此人时把别的表一起看了，别让模型只会说「没有」
@@ -415,7 +416,7 @@ export const TOOLS: Tool[] = [
         if (候选.length > 1)
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c), { 负责人: c.salesOwnerId, 客户: c.id }), 负责人: 客户负责人名(c) })) },
           };
         id = 候选[0].id;
       }
@@ -496,13 +497,13 @@ export const TOOLS: Tool[] = [
         // 电话一定要给：不给的话模型会如实说「系统里没存电话」，
         // 然后建议人去补一条**本来就存在**的数据——比缺功能更伤，
         // 它是在向用户断言 CRM 丢了东西
-        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号(主联系人电话(c.contacts)) || "未填"}` : `电话 ${号(c.phone) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号(c.extra.whatsapp) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
+        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号(主联系人电话(c.contacts), { 负责人: c.salesOwnerId, 客户: c.id }) || "未填"}` : `电话 ${号(c.phone, { 负责人: c.salesOwnerId, 客户: c.id }) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号(c.extra.whatsapp, { 负责人: c.salesOwnerId, 客户: c.id }) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
           外贸精简(b)
             ? // 外贸模版（2026-10-05）：不说推荐来源、预计签约（界面上没有）；签约就叫订单（订单号那张表 2026-10-29 删了）
               `订单 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
             : `推荐来源 ${c.referrerCustomer?.name ?? c.channel?.name ?? "无"}；预计签约 ${c.expectedSignOn ?? (c.expectedSignAt ? dayjs(c.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
         }；备注：${c.remark || "无"}`,
-        contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号(p.phone)}`, p.wechat && `微信 ${p.wechat}`, p.email && `邮箱 ${p.email}`].filter(Boolean).join("、") || "没留联系方式"}`),
+        contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号(p.phone, { 负责人: c.salesOwnerId, 客户: c.id })}`, p.wechat && `微信 ${p.wechat}`, p.email && `邮箱 ${p.email}`].filter(Boolean).join("、") || "没留联系方式"}`),
         openTasks: c.tasks.map((t) => `${t.title}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
         nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${c.plans[0].subject}` : null,
         timeline: timeline || "（从未跟进过）",
@@ -610,7 +611,7 @@ export const TOOLS: Tool[] = [
           where: 我新建的,
           orderBy: { createdAt: "desc" },
           take: 30,
-          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true },
+          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, salesOwnerId: true },
         }),
         prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
@@ -649,7 +650,7 @@ export const TOOLS: Tool[] = [
           跟过的人: [...按人.values()],
           签约: 签约.map((c) => ({ 客户: 客户显名(c.customer), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
           签约合计: 金额,
-          新建的客户: 新建.map((c) => ({ 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
+          新建的客户: 新建.map((c) => ({ 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c), { 负责人: c.salesOwnerId, 客户: c.id }), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
         },
       };
     },
@@ -727,6 +728,7 @@ export const TOOLS: Tool[] = [
         take: 50,
         select: {
           id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true } },
+          channelOwnerId: true,
           channelOwner: { select: { name: true } },
           // 这个关系名叫 directCustomers，其实是 channelId 命中的整条链（转介绍来的也继承链顶渠道）
           directCustomers: { select: { referrerCustomerId: true, contracts: { select: { amount: true, ...带币种.签约 } } } },
@@ -749,7 +751,7 @@ export const TOOLS: Tool[] = [
           连转介绍一共: 汇总[c.id].chainCustomers,
           // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
           这条链的签约额: 汇总[c.id].chainMoney.length ? 合计文字(汇总[c.id].chainMoney) : 0,
-          电话: 号(c.phone ?? null),
+          电话: 号(c.phone ?? null, { 负责人: c.channelOwnerId }),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
         })),
@@ -775,7 +777,7 @@ export const TOOLS: Tool[] = [
         prisma.lead.count({ where }),
         prisma.lead.findMany({
           where, orderBy: { createdAt: "desc" }, take: 30,
-          select: { id: true, name: true, contact: true, phone: true, source: true, status: true, industry: true, customerId: true, owner: { select: { name: true } } },
+          select: { id: true, name: true, contact: true, phone: true, source: true, status: true, industry: true, customerId: true, ownerId: true, owner: { select: { name: true } } },
         }),
       ]);
       return {
@@ -783,7 +785,7 @@ export const TOOLS: Tool[] = [
         data: {
           总数: total,
           线索: rows.map((l) => ({
-            id: l.id, 名称: l.name, 联系人: l.contact, 电话: 号(l.phone),
+            id: l.id, 名称: l.name, 联系人: l.contact, 电话: 号(l.phone, { 负责人: l.ownerId }),
             来源: l.source, 状态: l.status, 行业: l.industry,
             负责人: l.owner?.name ?? null,
             // 按状态认，和报表的转化率一个口径（排查 C7）：客户后来被删了，customerId 会被置空，但这条线索确实转化过
@@ -1275,7 +1277,7 @@ export const TOOLS: Tool[] = [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
             k === "project" ? (v as { name: string } | null)?.name ?? null
               : k === "customer" ? (露(r) ? (v ? 客户显名(v as Parameters<typeof 客户显名>[0]) : null) : "（客户对你不可见）")
-              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 号(v) : 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v)),
+              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 号(v, { 负责人: ((r as Record<string, unknown>).salesOwnerId ?? (r as Record<string, unknown>).ownerId ?? (r as Record<string, unknown>).channelOwnerId) as string | undefined }) : 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v)),
           ]),
         ),
       );
@@ -1371,7 +1373,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
           */
           const 表 = 现值表(found);
           const 号 = 脱敏(ctx);
-          现值 = { ...表, phone: 号(表.phone) };
+          现值 = { ...表, phone: 号(表.phone, { 负责人: found.salesOwnerId, 客户: found.id }) };
         }
       }
       /*
@@ -1380,14 +1382,14 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
       */
       if (kind === "update_channel") {
         const 名 = str(a.channelName, 60);
-        let 渠道们 = 名 ? await prisma.channel.findMany({ where: { name: 名 }, select: { name: true, phone: true, remark: true }, take: 2 }) : [];
+        let 渠道们 = 名 ? await prisma.channel.findMany({ where: { name: 名 }, select: { name: true, phone: true, remark: true, channelOwnerId: true }, take: 2 }) : [];
         /*
           精确名对不上再按「包含」找一次（2026-10-25）：人说「抖音」，库里叫「抖音直播」。
           只有唯一一个包含它的渠道才换成库里的全名——确认时 apply.ts 按全名精确找，不换就必然「没有这个渠道」。
           原来模型为了避开这一步，会先调 list_channels 核对名字，查完常常就答了张清单、卡没出（#159 对照）。
         */
         if (名 && 渠道们.length === 0) {
-          const 近似 = await prisma.channel.findMany({ where: { name: { contains: 名 } }, select: { name: true, phone: true, remark: true }, take: 2 });
+          const 近似 = await prisma.channel.findMany({ where: { name: { contains: 名 } }, select: { name: true, phone: true, remark: true, channelOwnerId: true }, take: 2 });
           if (近似.length === 1) {
             渠道们 = 近似;
             a = { ...a, channelName: 近似[0].name };
@@ -1397,7 +1399,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         }
         if (渠道们.length === 1) {
           const 号 = 脱敏(ctx);
-          现值 = { phone: 号(渠道们[0].phone ?? ""), remark: 渠道们[0].remark ?? "" };
+          现值 = { phone: 号(渠道们[0].phone ?? "", { 负责人: 渠道们[0].channelOwnerId }), remark: 渠道们[0].remark ?? "" };
         }
       }
       // 同一个对象同一类提议只留一张，模型重复调用不会刷出一摞卡

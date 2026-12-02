@@ -78,7 +78,10 @@ export type 怎么找 = {
  * @param 号 号码脱敏器（共享工作区打码）。**必须传**，否则会绕开那道闸
  * @param 法 按号码还是按名字、名字是包含还是开头（批次 20a）。不给 = 按名字包含，同原来
  */
-export async function 名字在别处(名: string, 号: (p: string | null) => string | null, 法: 怎么找 = {}): Promise<别处命中[]> {
+/** 号码脱敏器的形状：第二个参数交记录负责人，教练叠加的人按它判（phone-mask.ts） */
+export type 脱敏函数 = (p: string | null, 记录?: { 负责人?: string | null; 客户?: string | null }) => string | null;
+
+export async function 名字在别处(名: string, 号: 脱敏函数, 法: 怎么找 = {}): Promise<别处命中[]> {
   const q = 名.trim();
   if (!q) return [];
   const 名条件 = 法.开头 ? { startsWith: q } : { contains: q };
@@ -92,12 +95,12 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
       take: 每表最多,
-      select: { name: true, phone: true, active: true, remark: true, main: { select: { active: true } }, channelOwner: { select: { name: true } } },
+      select: { name: true, phone: true, active: true, remark: true, main: { select: { active: true } }, channelOwnerId: true, channelOwner: { select: { name: true } } },
     }),
     prisma.contact.findMany({
       where: 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 },
       take: 每表最多,
-      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: 显名列 } },
+      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, salesOwnerId: true } } },
     }),
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
     prisma.unassignedContact.findMany({
@@ -109,7 +112,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       // 线索有两个人名字段：线索本身的名称（多半是公司）和它的联系人；按号码时比电话（号键）
       where: 线索条件,
       take: 每表最多,
-      select: { name: true, contact: true, phone: true, status: true },
+      select: { name: true, contact: true, phone: true, status: true, ownerId: true },
     }),
     // 同事只按名字找：成员不给电话，按号码找到同事等于把私人号码对上了人
     片段
@@ -126,7 +129,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     out.push({
       表: "渠道",
       条数: 渠道.length,
-      记录: 渠道.map((c) => ({ 名称: c.name, 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: c.remark ?? null })),
+      记录: 渠道.map((c) => ({ 名称: c.name, 电话: 号(c.phone, { 负责人: c.channelOwnerId }), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: c.remark ?? null })),
       怎么查: `list_channels（keyword="${q}"）`,
     });
   if (联系人.length || 散的.length)
@@ -135,7 +138,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人.map((c) => ({ 姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
+        ...联系人.map((c) => ({ 姓名: c.name, 电话: 号(c.phone, { 负责人: c.customer?.salesOwnerId, 客户: c.customerId }), 职位: c.position ?? null, 微信: c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -147,7 +150,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     out.push({
       表: "线索",
       条数: 线索.length,
-      记录: 线索.map((l) => ({ 线索: l.name, 联系人: l.contact ?? null, 电话: 号(l.phone), 状态: l.status })),
+      记录: 线索.map((l) => ({ 线索: l.name, 联系人: l.contact ?? null, 电话: 号(l.phone, { 负责人: l.ownerId }), 状态: l.status })),
       怎么查: `list_leads（keyword="${q}"）`,
     });
   if (成员.length)
@@ -175,7 +178,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
  */
 /** 叫：存储值 → 这家的叫法（外贸「已签约」显示成「已下单」，2026-10-06 G.3 实测模型照抄了原值） */
 /** 我：问的人。给了就每位客户标归属（我负责的 / 同事或下属负责的 / 公海，P-看-03） */
-export async function 找人(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string): Promise<别处命中[]> {
+export async function 找人(名: string, 号: 脱敏函数, 叫: (v: string) => string = (v) => v, 我?: string): Promise<别处命中[]> {
   return (await 找人详(名, 号, 叫, 我)).命中;
 }
 
@@ -232,7 +235,7 @@ async function 找客户(词: string, 法: 怎么找) {
   });
 }
 
-async function 一轮(词: string, 号: (p: string | null) => string | null, 叫: (v: string) => string, 法: 怎么找): Promise<别处命中[]> {
+async function 一轮(词: string, 号: 脱敏函数, 叫: (v: string) => string, 法: 怎么找): Promise<别处命中[]> {
   const [客户, 其余] = await Promise.all([找客户(词, 法), 名字在别处(词, 号, 法)]);
   const 我 = 法.我;
   const out: 别处命中[] = [];
@@ -240,7 +243,7 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
     out.push({
       表: "客户",
       条数: 客户.length,
-      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c), { 负责人: c.salesOwnerId, 客户: c.id }), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
         ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })),
@@ -256,7 +259,7 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
  *   - 给的是名字：原样包含比；一条都没有再按 名字变体 退一步（标 模糊）
  * 都走限定层，看不到的照样看不到
  */
-export async function 找人详(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string): Promise<找人结果> {
+export async function 找人详(名: string, 号: 脱敏函数, 叫: (v: string) => string = (v) => v, 我?: string): Promise<找人结果> {
   const q = 名.trim();
   if (!q) return { 命中: [] };
   const 号码 = 像号码(q);

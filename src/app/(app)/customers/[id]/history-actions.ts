@@ -8,7 +8,7 @@
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 绑负责人 } from "@/lib/enterprise/phone-mask";
 import { 看得到的客户, 客户历史页, 客户页可看项目, 历史项目们, 项目历史页 } from "./history-data";
 import { 是历史筛选, type 历史游标 } from "./history-types";
 
@@ -32,16 +32,17 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
     企业版只用项目().then(async (开) => (开 ? (await 客户页可看项目(me, customerId)).map((p) => p.id) : [])),
     号码脱敏器(me.id),
   ]);
-  return { ok: true as const, ...(await 客户历史页(me, c, 筛, 可看, 号, before)) };
+  return { ok: true as const, ...(await 客户历史页(me, c, 筛, 可看, 绑负责人(号, c.salesOwnerId, c.id), before)) };
 }
 
 /** 项目块：看得到的项目一节一节（名字、阶段、条数）+ 看不到的个数；展开 = 顺带取这一个的第一页（当前打开的项目默认展开） */
 export async function 读项目历史们(customerId: string, 展开?: string | null) {
   const me = await requireUser();
   if (!企业版() || !是id(customerId)) return 不在;
-  if (!(await 看得到的客户(customerId))) return 不在;
+  const 客 = await 看得到的客户(customerId);
+  if (!客) return 不在;
   if (!(await 企业版只用项目())) return { ok: true as const, 项目们: [], 看不到: 0, 展开: null };
-  const 号 = await 号码脱敏器(me.id);
+  const 号 = 绑负责人(await 号码脱敏器(me.id), 客.salesOwnerId, 客.id);
   const r = await 历史项目们(me, customerId, 号);
   const 开 = 是id(展开) && r.项目们.some((p) => p.id === 展开) ? 展开 : null;
   return { ok: true as const, ...r, 展开: 开 ? { id: 开, ...(await 项目历史页(开, 号)) } : null };
@@ -53,8 +54,9 @@ export async function 读项目历史(customerId: string, projectId: string, bef
   if (!企业版() || !是id(customerId)) return 不在;
   if (!是id(projectId)) return 项目不在;
   if (!游标对(before)) return 游标坏了;
-  if (!(await 看得到的客户(customerId))) return 不在;
+  const 客 = await 看得到的客户(customerId);
+  if (!客) return 不在;
   if (!(await 企业版只用项目())) return 项目不在;
   if (!(await 客户页可看项目(me, customerId)).some((p) => p.id === projectId)) return 项目不在;
-  return { ok: true as const, ...(await 项目历史页(projectId, await 号码脱敏器(me.id), before)) };
+  return { ok: true as const, ...(await 项目历史页(projectId, 绑负责人(await 号码脱敏器(me.id), 客.salesOwnerId, 客.id), before)) };
 }

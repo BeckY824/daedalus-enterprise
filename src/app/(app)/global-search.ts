@@ -59,7 +59,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       where: { AND: 联系人条件 },
       orderBy: [{ isPrimary: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
       take: 每组上限,
-      select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: { ...显名列, salesOwnerId: true } } },
     }),
   ]);
 
@@ -77,7 +77,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     客户: [...客户们.map((c) => ({ id: c.id, name: 客户显名(c), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
     项目: 能开项目.map((p) => ({ id: p.id, name: p.name, 附注: 拼(p.customer ? 客户显名(p.customer) : null, p.phase, p.node), 去: 链.get(p.id) ?? `/projects/${p.id}` })),
     // 联系人没有自己的详情页，点了去所属客户
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone, { 负责人: c.customer?.salesOwnerId, 客户: c.customerId })), 去: `/customers/${c.customerId}` })),
   };
 }
 

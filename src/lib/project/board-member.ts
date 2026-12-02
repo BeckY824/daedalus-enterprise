@@ -3,6 +3,7 @@ import { 成员选项 } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
+import { 是教练叠加 } from "@/lib/enterprise/permissions";
 
 /**
  * 企业版复盘页（任务 / 卡点 / 沟通 / 数据四个页签）、首页指标卡按人看（P15，10-29 定稿；11-01 改成和项目列表同一条范围）。
@@ -23,6 +24,8 @@ const 无人 = "__无";
  * 和项目列表用同一个 组织范围of（读 ?? 写），不另写一套
  */
 export function 复盘负责人of(org: 组织, 我: string): string[] | null {
+  // 销售教练叠在别的业务角色上（12-03）：纯教练看全部人，叠加的人取并集 = 至少全部人（组织范围of 里叠加的人只按别的角色算，窄了）
+  if (是教练叠加({ id: 我 }, org)) return null;
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return null;
   return [...new Set(范围.读 ?? 范围.写)].filter((id) => id !== 无人);

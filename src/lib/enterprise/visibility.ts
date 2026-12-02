@@ -214,7 +214,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 叠 = { 是: false };
   const x = await 算内(db, id, 叠);
   // 销售教练叠在别的可写角色上（12-03）：写的范围就是别的角色算出来的（我 / 别人的 不动），读放开到全部（team-scope.ts 全看）
-  return 叠.是 && x ? { ...x, 全看: true } : x;
+  return 叠.是 && x ? { ...x, 全看: true, 话: x.话 ?? "这是同事负责的客户：只能看，不能改" } : x;
 }
 
 async function 算内(db: PrismaClient, id: string | null, 叠: { 是: boolean }): Promise<限定 | null> {

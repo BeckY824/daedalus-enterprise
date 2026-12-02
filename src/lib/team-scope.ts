@@ -253,7 +253,20 @@ export async function 只读客户(db: PrismaClient, c: { id?: string; salesOwne
 /** 按编号认「这是同事的客户」（互看时只读）：用缓存里的名单，不现查。保存、改一格之前先问，给人话而不是等数据库回找不到 */
 export async function 同事的客户(db: PrismaClient, id: string): Promise<boolean> {
   const x = await 现在的限定(db);
+  if (x.全看) return (await 全看里写不到的(db, x, [id])).length > 0;
   return x.别人的.has(id);
+}
+
+/**
+ * 教练叠加（全看）的人：读到全部、写只在别的角色那一份里。这批客户里哪些「看得到、写不到」（= 同事的客户，只读）：
+ * 不预先数全表（别人的 不放它们），要判的时候按写范围条件查这几位。事务外用（db 传底层 defaultClient）
+ */
+async function 全看里写不到的(db: PrismaClient, x: 限定, ids: string[]): Promise<string[]> {
+  if (!x.我 || !ids.length) return [];
+  const 条件 = 写范围条件("Customer", { ...x, 我: x.我 });
+  if (!条件) return [];
+  const 写得到 = new Set((await db.customer.findMany({ where: { AND: [{ id: { in: ids } }, 条件] }, select: { id: true } })).map((c) => c.id));
+  return ids.filter((id) => !写得到.has(id));
 }
 
 /** 只读客户被挡时那一句：企业版虚线下属用 虚线只读话、市场成员相关用 市场只读话，团队版互看用 只读错误 的默认话 */
@@ -268,6 +281,7 @@ export async function 只读话(db: PrismaClient): Promise<string> {
  */
 export async function 虚线只读的(db: PrismaClient, ids: string[]): Promise<string[]> {
   const x = await 现在的限定(db);
+  if (x.全看) return 全看里写不到的(db, x, ids);
   return x.全拦 ? ids.filter((id) => x.别人的.has(id)) : [];
 }
 

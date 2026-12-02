@@ -1261,7 +1261,7 @@ export async function deleteContact(id: string) {
     刷新联系人(c.customerId);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone), email: c.email, wechat: c.wechat, remark: c.remark,
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, me.id), email: c.email, wechat: c.wechat, remark: c.remark,
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
@@ -1288,7 +1288,7 @@ export async function deleteUnassignedContact(id: string) {
     刷新联系人();
     const 快照: 删掉的联系人 = {
       哪种: "未归属",
-      id: u.id, name: u.name, position: u.position, phone: await 快照号码(u.phone), email: u.email, wechat: u.wechat, remark: u.remark,
+      id: u.id, name: u.name, position: u.position, phone: await 快照号码(u.phone, me.id), email: u.email, wechat: u.wechat, remark: u.remark,
       fromCustomerId: u.fromCustomerId, fromCustomerName: u.fromCustomerName, followUpIds: u.followUpIds,
       ownerId: u.ownerId,
       wasPrimary: u.wasPrimary,
@@ -1304,8 +1304,9 @@ export async function deleteUnassignedContact(id: string) {
  * 撤销快照会交回界面：企业版里号码和页面上一样过一遍打码（字段权限藏电话的角色直接调接口也拿不到原号），撤销时按删除记录认回。
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
-async function 快照号码(p: string | null) {
-  return 企业版() ? (await 号码脱敏器())(p) : p;
+/** 负责人 = 删除的人（能删的只有记录负责人本人 / 系统管理员，教练叠加的人在自己范围内 = 照别的角色显示） */
+async function 快照号码(p: string | null, 负责人?: string | null) {
+  return 企业版() ? (await 号码脱敏器())(p, { 负责人 }) : p;
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */

@@ -137,7 +137,7 @@ export async function 拼卡(me: 谁, customerId: string, { 客户, 自己项目
     },
     联系人: 联系人行.map((c) => {
       if (!自己项目的人.has(c.id)) return { name: c.name, position: c.position, 给联系方式: false, phone: null, email: null, wechat: null, 号码们: [] };
-      const 号码们 = 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : x.value }));
+      const 号码们 = 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value, { 负责人: me.id }) : x.value }));
       const 第一 = (kind: string) => 号码们.find((x) => x.kind === kind)?.value ?? null;
       return {
         ...(给编号的?.has(c.id) ? { id: c.id } : {}),

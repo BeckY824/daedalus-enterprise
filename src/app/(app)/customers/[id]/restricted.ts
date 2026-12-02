@@ -102,12 +102,12 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
     客户: { id: 客户行.id, name: 客户抬头(客户行, 仅我的项目名((await 抬头节点们(prisma, [客户行], 后售项目们))[客户行.id], 项目行[0]?.name)) },
     卡,
     可改联系人: 我建的.map((c) => ({
-      id: c.id, name: c.name, position: c.position, phone: 号(c.phone), email: c.email, wechat: c.wechat,
+      id: c.id, name: c.name, position: c.position, phone: 号(c.phone, { 负责人: me.id }), email: c.email, wechat: c.wechat,
       // 受限详情里联系人不能设主要联系人（第一期）
       isPrimary: false,
       remark: c.remark, updatedAt: c.updatedAt.toISOString(),
       gender: c.gender, birthday: c.birthday, hobby: c.hobby, address: c.address,
-      号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
+      号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value, { 负责人: me.id }) : x.value })),
     })),
     项目区,
     沟通: 沟通行.map((r) => ({
