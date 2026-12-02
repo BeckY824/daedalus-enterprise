@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -659,7 +660,7 @@ async function 跨并待确认of(me: SessionUser, org: Awaited<ReturnType<typeof
   const 们 = (() => { try { return JSON.parse(r.confirmerIds) as { userId: string; 层级: string }[]; } catch { return []; } })();
   const 另一 = r.fromProjectId === projectId ? r.intoProjectId : r.fromProjectId;
   const [人们, 另项, 被并项] = await 看全部(() => Promise.all([
-    prisma.user.findMany({ where: { id: { in: 们.map((x) => x.userId) } }, select: { id: true, name: true } }),
+    分段查(们.map((x) => x.userId), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
     prisma.project.findFirst({ where: { id: 另一 }, select: { name: true } }),
     prisma.project.findFirst({ where: { id: r.fromProjectId }, select: { bizLine: true } }),
   ]));

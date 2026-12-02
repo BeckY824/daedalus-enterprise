@@ -17,6 +17,7 @@
  */
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -31,6 +32,7 @@ import { notify } from "./notify";
 import { 读组织 } from "./org";
 import { 重算裁定人们 } from "./objection";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 单已合并 } from "./merge-kinds";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 系统管理员们 } from "./tri-state-people";
 import { 项目合并单们 } from "./project-merge-guard";
@@ -66,7 +68,7 @@ export async function 评估退回(db: Db, 行: Pick<EntTransferObjection, "kind
   }
   const 在职 = (await db.user.findUnique({ where: { id: 还给 }, select: { active: true } }))?.active === true;
   if (!在职) return 不行("原负责人已停用", 行.targetName);
-  const 读项目们 = (ids: string[]) => 看全部(() => 看已删(() => db.project.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } })));
+  const 读项目们 = (ids: string[]) => 看全部(() => 看已删(() => 分段查(ids, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } }))));
   const 现状of = async (ps: Awaited<ReturnType<typeof 读项目们>>) => {
     const 并 = await 项目合并单们(db, ps.map((p) => p.id));
     return new Map(ps.map((p) => [p.id, 算不能自动退({ 已删除: !!p.deletedAt, 被并: 并.get(p.id)?.我是 === "被并", 进公海: !!p.pooledAt, 已结束: p.result !== null, 现负责人: p.ownerId }, 行.toOwnerId)]));
@@ -132,8 +134,8 @@ async function 执行退回(tx: Db, 行: EntTransferObjection, 评估: Extract<�
     where: { ...带, AND: [...不跟着转的提醒("assign"), ...仍归他的项目.map((p) => ({ NOT: { title: { contains: `「${p.name}」` } } }))] },
     select: { id: true },
   });
-  const 计划r = 计划们.length ? await tx.followPlan.updateMany({ where: { id: { in: 计划们.map((x) => x.id) }, ownerId: 行.toOwnerId, done: false }, data: { ownerId: 评估.还给 } }) : { count: 0 };
-  const 待办r = 待办们.length ? await tx.task.updateMany({ where: { id: { in: 待办们.map((x) => x.id) }, ownerId: 行.toOwnerId, done: false }, data: { ownerId: 评估.还给 } }) : { count: 0 };
+  const 计划r = 计划们.length ? await 分段写(计划们.map((x) => x.id), (段) => tx.followPlan.updateMany({ where: { id: { in: 段 }, ownerId: 行.toOwnerId, done: false }, data: { ownerId: 评估.还给 } })) : { count: 0 };
+  const 待办r = 待办们.length ? await 分段写(待办们.map((x) => x.id), (段) => tx.task.updateMany({ where: { id: { in: 段 }, ownerId: 行.toOwnerId, done: false }, data: { ownerId: 评估.还给 } })) : { count: 0 };
   return { 项目数: 评估.项目.length, 退了客户: true, 计划数: 计划r.count, 待办数: 待办r.count };
 }
 
@@ -155,10 +157,10 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
   const 人ids = [...new Set(行们.flatMap((r) => [r.objectorUserId, r.operatorUserId, r.toOwnerId, ...(r.judgedById ? [r.judgedById] : [])]))];
   const 合并ids = 行们.flatMap((r) => (r.kind === 合并异议类 && r.mergeId ? [r.mergeId] : []));
   const [人们, 日志们, 客户们, 合并们] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }),
-    prisma.customerOwnerLog.findMany({ where: { id: { in: 行们.flatMap((r) => (r.ownerLogId ? [r.ownerLogId] : [])) } }, select: { id: true, reason: true, at: true } }),
-    看全部(() => 看已删(() => prisma.customer.findMany({ where: { id: { in: 行们.map((r) => r.customerId) } }, select: 显名列 }))),
-    合并ids.length ? 看全部(() => prisma.entCustomerMerge.findMany({ where: { id: { in: 合并ids } }, select: { id: true, at: true, detail: true, fromName: true } })) : [],
+    分段查(人ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    分段查(行们.flatMap((r) => (r.ownerLogId ? [r.ownerLogId] : [])), (段) => prisma.customerOwnerLog.findMany({ where: { id: { in: 段 } }, select: { id: true, reason: true, at: true } })),
+    看全部(() => 看已删(() => 分段查(行们.map((r) => r.customerId), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))),
+    合并ids.length ? 看全部(() => 分段查(合并ids, (段) => prisma.entCustomerMerge.findMany({ where: { id: { in: 段 } }, select: { id: true, at: true, detail: true, fromName: true } }))) : [],
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 合并类行：「转让于」= 合并那一刻，「转让原因」= 一句话说清哪个并进哪个
@@ -169,7 +171,7 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
   const 日志 = new Map<string, { reason: string | null; at: Date }>([...日志们.map((l) => [l.id, l] as const), ...[...合并].map(([id, m]) => [id, m] as const)]);
   const 客户名 = new Map(客户们.map((c) => [c.id, 客户显名(c)]));
   const 现裁 = await 重算裁定人们(行们.filter((r) => r.status === 异议待裁定));
-  const 现裁名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...现裁.values()].flatMap((x) => x.ids))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 现裁名 = new Map((await 分段查([...new Set([...现裁.values()].flatMap((x) => x.ids))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const org = 我 ? await 读组织() : null;
   const 出: 待裁定行[] = [];
   for (const r of 行们) {
@@ -266,8 +268,8 @@ export async function 特殊裁定台账(userId: string, 月?: string | null): P
   })).filter(是本人裁定).slice(0, 台账条数上限);
   if (!行们.length) return [];
   const [人们, 客户们] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => [r.operatorUserId, r.toOwnerId, r.objectorUserId]))] } }, select: { id: true, name: true } }),
-    看全部(() => 看已删(() => prisma.customer.findMany({ where: { id: { in: 行们.map((r) => r.customerId) } }, select: 显名列 }))),
+    分段查([...new Set(行们.flatMap((r) => [r.operatorUserId, r.toOwnerId, r.objectorUserId]))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    看全部(() => 看已删(() => 分段查(行们.map((r) => r.customerId), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))),
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 客 = new Map(客户们.map((c) => [c.id, c]));
@@ -327,7 +329,7 @@ export async function 钟上特殊裁定月通知(现在: Date = new Date()): Pr
 const 话of = (r: EntTransferObjection) => `${对象叫(r.kind)}「${r.targetName}」`;
 
 async function 名们of(ids: string[]): Promise<Map<string, string>> {
-  return new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return new Map((await 分段查([...new Set(ids)], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
 }
 
 export type 裁定结果 = { ok: true; 结果: "维持" | "撤回" | "待手工退回"; 说: string } | { ok: false; error: string };
@@ -377,7 +379,7 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
       if (评?.自动 && 评.合并单) {
         // 项目合并类：同事务撤回这张合并单（谁撤 = 裁定人；30 天不再校，其余前置在 评估退回 / 事务里再核）；这一行已是撤回态，不会被「终止」覆盖
         const m = await tx.entCustomerMerge.findUnique({ where: { id: 评.合并单 } });
-        if (!m || m.status !== "已合并") throw new 裁定拦("这次合并刚被撤回，请刷新再裁定");
+        if (!m || m.status !== 单已合并) throw new 裁定拦("这次合并刚被撤回，请刷新再裁定");
         try {
           const 撤 = await 看已删(() => 看全部(() => 在事务里撤回项目合并(tx, m, { ...me, role: me.role ?? "" }, 现在, 开, true, 行.id)));
           盒.合并 = { 客户: 撤.客户, 通知: 撤.通知 };
@@ -505,7 +507,7 @@ async function 手工退回合并(me: { id: string; name: string; role?: string 
       const m = 行.mergeId ? await tx.entCustomerMerge.findUnique({ where: { id: 行.mergeId } }) : null;
       if (!m) throw new 裁定拦("合并单不在了，请联系技术同事");
       let 本单撤了 = false;
-      if (m.status === "已合并") {
+      if (m.status === 单已合并) {
         const 拦 = await 看已删(() => 看全部(() => 合并撤不了的原因(tx, m, 现在)));
         if (拦) throw new 裁定拦(`这次合并现在还撤不了：${拦}。处理掉再点「撤回合并并结案」`);
         try {

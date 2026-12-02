@@ -7,6 +7,7 @@
  */
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { notify } from "./notify";
 import { 合并异议类, 异议可提, 异议待裁定, 异议已撤销, 异议因撤回终止, 终止说明 } from "./objection-core";
 import { 重算裁定人们 } from "./objection";
@@ -41,7 +42,7 @@ export async function 终止合并异议(tx: Tx, mergeId: string, 撤回人: { i
 export async function 通知合并异议终止(终止: readonly EntTransferObjection[], 谁撤: string): Promise<void> {
   if (!终止.length) return;
   const 现裁 = await 重算裁定人们(终止);
-  const 异议人们 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(终止.map((r) => r.objectorUserId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 异议人们 = new Map((await 分段查([...new Set(终止.map((r) => r.objectorUserId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   for (const 行 of 终止) {
     const 异议人 = 异议人们.get(行.objectorUserId) ?? "";
     const 裁 = (现裁.get(行.id)?.ids ?? (行.judgeIds ? (JSON.parse(行.judgeIds) as string[]) : [])).filter((x) => x !== 行.objectorUserId && x !== undefined);

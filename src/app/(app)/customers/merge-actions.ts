@@ -12,6 +12,7 @@
  *   - 搜要并的那家：系统管理员不限；别人搜看得到、不在公海的（同事负责的标要申请），看不到的同事客户只按完整号码精确命中（第二批 2b-3；E-277 f2：免得变成全公司查号）
  * 首页 AI 不给这些动作（合并是结构性改动，要人在预览里核对、勾选）：lib/ai 不引这个文件。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -548,7 +549,7 @@ export async function 跨并候选们(留下id: string): Promise<跨并候选[]>
   }));
   const 管 = 是系统管理员(me, org);
   const 能 = 行们.filter((b) => b.ownerId && (A.ownerId === me.id || 管 || 算确认人(org, { ownerId: b.ownerId, bizLine: b.bizLine }).some((x) => x.userId === me.id)));
-  const 人们 = 能.length ? await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(能.map((b) => b.ownerId!))] } }, select: { id: true, name: true } })) : [];
+  const 人们 = 能.length ? await 看全部(() => 分段查([...new Set(能.map((b) => b.ownerId!))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))) : [];
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));
   return 能.map((b) => ({ id: b.id, name: b.name || "未命名项目", node: b.node, 负责人: 叫.get(b.ownerId!) ?? "同事" }));
 }
@@ -564,7 +565,7 @@ export async function 预览跨并(留下id: string, 并掉id: string): Promise<
   if (!(await 项目都看得到([留下id]))) return { ok: false, 原因: [项目看不到.error] };
   const r = await 跨并预览(prisma, 留下id, 并掉id, me);
   if (!r.ok) return { ok: false, 原因: r.原因 };
-  const 人们 = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...r.确认人.map((x) => x.userId), r.A.ownerId!, r.B.ownerId!] } }, select: { id: true, name: true } }));
+  const 人们 = await 看全部(() => 分段查([...r.确认人.map((x) => x.userId), r.A.ownerId!, r.B.ownerId!], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })));
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));
   return {
     ok: true, 直接: r.直接,
@@ -644,7 +645,7 @@ async function 跨并行们(where: Prisma.EntProjectMergeRequestWhereInput, 只�
   // 等我确认的（审查建议 1）：发起时存的名单 ∪ 现在按组织重算的（和服务端 处理跨并申请 认的同一批），原确认人停用 / 调岗后新上级也看得到、点得了
   if (只留我是确认人 && 行们.length) {
     const org = await 权限组织();
-    const 线们 = new Map((await 看全部(() => prisma.project.findMany({ where: { id: { in: 行们.map((r) => r.fromProjectId) } }, select: { id: true, bizLine: true } }))).map((x) => [x.id, x.bizLine]));
+    const 线们 = new Map((await 看全部(() => 分段查(行们.map((r) => r.fromProjectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, bizLine: true } })))).map((x) => [x.id, x.bizLine]));
     行们 = 行们.filter((r) => 是确认人of(org, r, 线们.get(r.fromProjectId), 只留我是确认人)).slice(0, 50);
   }
   if (!行们.length) return [];
@@ -652,10 +653,10 @@ async function 跨并行们(where: Prisma.EntProjectMergeRequestWhereInput, 只�
   const 确 = 行们.map((r) => ({ r, 们: 读JSON<{ userId: string; 层级: string }[]>(r.confirmerIds, []) }));
   const 人ids = [...new Set([...行们.flatMap((r) => [r.byUserId, r.fromOwnerId, r.intoOwnerId]), ...确.flatMap((x) => x.们.map((c) => c.userId))])];
   const [项目们, 人们, 客户们, 沟通们] = await 看全部(() => Promise.all([
-    prisma.project.findMany({ where: { id: { in: 项ids } }, select: { id: true, name: true, node: true } }),
-    prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }),
-    prisma.customer.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.customerId))] } }, select: { id: true, name: true, shortName: true, customerNo: true } }),
-    prisma.followUpProject.groupBy({ by: ["projectId"], where: { projectId: { in: 项ids } }, _count: { _all: true } }),
+    分段查(项ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, node: true } })),
+    分段查(人ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    分段查([...new Set(行们.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true } })),
+    分段查(项ids, (段) => prisma.followUpProject.groupBy({ by: ["projectId"], where: { projectId: { in: 段 } }, _count: { _all: true } })),
   ]));
   const 项 = new Map(项目们.map((p) => [p.id, p]));
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));

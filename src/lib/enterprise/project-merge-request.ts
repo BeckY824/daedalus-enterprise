@@ -17,6 +17,7 @@
  */
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 权限组织, 是系统管理员of, type 组织 } from "./org";
 import { 管理员类别们of, 直属上级of } from "./org-core";
@@ -379,10 +380,8 @@ export async function 钟上扫过期跨并申请(现在: Date = new Date()): Pr
  */
 export async function 跨并暂停中的项目(db: Pick<库, "entProjectMergeRequest">, ids: readonly string[], 现在: Date = new Date()): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const 行 = await db.entProjectMergeRequest.findMany({
-    where: { OR: [{ fromProjectId: { in: [...ids] } }, { intoProjectId: { in: [...ids] } }], status: { in: [跨并状态.待确认, 跨并状态.执行中] }, expiresAt: { gt: 现在 } },
-    select: { fromProjectId: true, intoProjectId: true },
-  });
+  // 一句里 ids 要出现两次（from / into），每段 400 个 → 最多 800 个参数；同一张申请可能在两段里都命中，下面按 Set 收，重复无碍
+  const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.待确认, 跨并状态.执行中] }, expiresAt: { gt: 现在 } }, select: { fromProjectId: true, intoProjectId: true } }), { 每段: 400 });
   const 要 = new Set(ids);
   return new Set(行.flatMap((x) => [x.fromProjectId, x.intoProjectId]).filter((id) => 要.has(id)));
 }
@@ -391,10 +390,8 @@ export async function 跨并暂停中的项目(db: Pick<库, "entProjectMergeReq
 export async function 跨并重新起算时刻们(db: Pick<库, "entProjectMergeRequest">, ids: readonly string[]): Promise<Map<string, Date>> {
   const 出 = new Map<string, Date>();
   if (!ids.length) return 出;
-  const 行 = await db.entProjectMergeRequest.findMany({
-    where: { OR: [{ fromProjectId: { in: [...ids] } }, { intoProjectId: { in: [...ids] } }], status: { in: [跨并状态.已失效, 跨并状态.已拒绝, 跨并状态.已撤回] }, endedAt: { not: null } },
-    select: { fromProjectId: true, intoProjectId: true, endedAt: true },
-  });
+  // 同上：每段 400，重复的申请取最近 endedAt，不受影响
+  const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.已失效, 跨并状态.已拒绝, 跨并状态.已撤回] }, endedAt: { not: null } }, select: { fromProjectId: true, intoProjectId: true, endedAt: true } }), { 每段: 400 });
   const 要 = new Set(ids);
   for (const x of 行) {
     const t = x.endedAt!;
@@ -409,7 +406,7 @@ export async function 跨并重新起算时刻们(db: Pick<库, "entProjectMerge
 
 /** 客户合并申请（merge-request.ts）发起前用：这位客户名下有跨负责人项目合并申请在等确认 */
 export async function 客户有跨并申请(db: Pick<库, "entProjectMergeRequest">, customerIds: readonly string[]): Promise<boolean> {
-  return !!(await db.entProjectMergeRequest.findFirst({ where: { customerId: { in: [...customerIds] }, status: { in: [跨并状态.待确认, 跨并状态.执行中] } }, select: { id: true } }));
+  return (await 分段查([...customerIds], (段) => db.entProjectMergeRequest.findMany({ where: { customerId: { in: 段 }, status: { in: [跨并状态.待确认, 跨并状态.执行中] } }, select: { id: true }, take: 1 }))).length > 0;
 }
 
 export type { 跨并信息 };

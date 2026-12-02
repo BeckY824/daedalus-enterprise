@@ -12,6 +12,7 @@
  */
 import type { EntTransferObjection } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 企业版 } from "./switch";
@@ -79,7 +80,7 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
     const 管理员们 = await 在职系统管理员们();
     const 管理员集 = new Set(管理员们);
     const 现裁 = await 重算裁定人们(到点.map((x) => x.r));
-    const 人名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(到点.map((x) => x.r.objectorUserId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const 人名 = new Map((await 分段查([...new Set(到点.map((x) => x.r.objectorUserId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     for (const { r, 第 } of 到点) {
       const 裁定人 = [...new Set(现裁.get(r.id)?.ids ?? [])];
       const 只管理员 = [...管理员集].filter((id) => !裁定人.includes(id));

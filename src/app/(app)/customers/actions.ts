@@ -1748,9 +1748,11 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         // 状态已是「待裁定」时撤销照常放行，先读出这几行，提交后通知异议人和裁定人
         if (严) {
           await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id);
-          const 条件 = { customerId: { in: cs }, operatorUserId: me.id, toOwnerId: 新负责人 };
-          作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
-          await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被撤销，异议作废" } });
+          for (const 段 of 分片(cs)) {
+            const 条件 = { customerId: { in: 段 }, operatorUserId: me.id, toOwnerId: 新负责人 };
+            作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
+            await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被撤销，异议作废" } });
+          }
         } else {
           await 记换负责人(tx, cs.map((customerId) => ({ customerId, from: 新负责人, to: 原 })), me.id, "undo");
         }

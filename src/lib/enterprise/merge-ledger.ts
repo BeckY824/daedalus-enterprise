@@ -19,7 +19,8 @@ import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 客户单, 项目单 } from "./merge-kinds";
+import { 客户单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
+import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 是日期, 创建时间段 } from "@/lib/custom-date-range";
 import type { 合并人 } from "./customer-merge";
@@ -30,7 +31,7 @@ type 库 = Pick<PrismaClient, "entCustomerMerge" | "user" | "customer"> & Partia
 type 结果<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** 台账列的两种状态（2b 以后的 待同意 / 已拒绝 / 已作废 不进台账） */
-export const 台账状态 = ["已合并", "已撤回"] as const;
+export const 台账状态 = [单已合并, 单已撤回] as const;
 /** 一次最多列 / 导多少单：超了只给最新的这些、标截断，界面和导出都说清 */
 export const 台账上限 = 5000;
 export const 只有系统管理员能看台账 = "只有系统管理员能看合并台账";
@@ -112,7 +113,7 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
   const 项目条件 = 类型 === "跨负责人" ? { kind: 项目单, detail: { contains: '"跨负责人"' } } : 类型 === "同负责人" ? { kind: 项目单, NOT: { detail: { contains: '"跨负责人"' } } } : { kind: 项目单 };
   const 公海条件 = { kind: 客户单, detail: { contains: '"公海":true' } };
   const 单们 = await 看全部(() => db.entCustomerMerge.findMany({
-    where: { OR: 类型 === "公海客户" ? [公海条件] : 类型 ? [项目条件] : [项目条件, 公海条件], status: { in: [...台账状态] }, ...(段 ? { at: { ...(段.gte ? { gte: 段.gte } : {}), ...(段.lte ? { lte: 段.lte } : {}) } } : {}) },
+    where: { OR: 类型 === "公海客户" ? [公海条件] : 类型 ? [项目条件] : [项目条件, 公海条件], status: { in: [单已合并, 单已撤回] }, ...(段 ? { at: { ...(段.gte ? { gte: 段.gte } : {}), ...(段.lte ? { lte: 段.lte } : {}) } } : {}) },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     // 有搜索词时先多拿一些再筛（名字不在列上）；没词直接按上限拿、多拿一条判截断
     take: 词 ? 台账上限 * 4 : 台账上限 + 1,
@@ -134,8 +135,8 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
   // 申请时间（走申请的跨负责人行）、撤回路径里「异议裁定撤回」要查的异议行
   const 申请ids = [...new Set(单们.map((m) => 字(明们.get(m.id)?.跨负责人?.申请id)).filter(Boolean))];
   const [申请们, 裁定撤回们] = await Promise.all([
-    申请ids.length && db.entProjectMergeRequest ? 看全部(() => db.entProjectMergeRequest!.findMany({ where: { id: { in: 申请ids } }, select: { id: true, at: true } })) : [],
-    db.entTransferObjection ? 看全部(() => db.entTransferObjection!.findMany({ where: { mergeId: { in: 单们.filter((m) => m.status === "已撤回" && 明们.get(m.id)?.跨负责人).map((m) => m.id) }, status: { in: ["撤回", "已退回"] } }, select: { mergeId: true, status: true, judgeNote: true } })) : [],
+    申请ids.length && db.entProjectMergeRequest ? 看全部(() => 分段查(申请ids, (段) => db.entProjectMergeRequest!.findMany({ where: { id: { in: 段 } }, select: { id: true, at: true } }))) : [],
+    db.entTransferObjection ? 看全部(() => 分段查(单们.filter((m) => m.status === 单已撤回 && 明们.get(m.id)?.跨负责人).map((m) => m.id), (段) => db.entTransferObjection!.findMany({ where: { mergeId: { in: 段 }, status: { in: ["撤回", "已退回"] } }, select: { mergeId: true, status: true, judgeNote: true } }))) : [],
   ]);
   const 申请时间of = new Map(申请们.map((a) => [a.id, a.at]));
   // 「已退回」只有在「撤回合并并结案」那一步里把合并单撤了的才算异议裁定撤回（judgeNote 带这句）；先由系统管理员自己撤了合并、事后才点已手工退回的，仍是「系统管理员撤」
@@ -153,7 +154,7 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
     const 客户状态 = !客户id || (客 && !客.deletedAt) ? "在" : 客 ? "回收站" : "已删";
     const 自查时间 = 读时刻(明.自查?.时间);
     const 跨 = 公海单 ? undefined : 明.跨负责人;
-    const 撤回路径 = !跨 || m.status !== "已撤回" ? "" : 异议撤回的.has(m.id) ? "异议裁定撤回" : m.undoneById && m.undoneById === 字(跨.确认人) ? "确认人撤" : m.undoneById && m.undoneById === 字(跨.发起人) ? "发起人撤" : "系统管理员撤";
+    const 撤回路径 = !跨 || m.status !== 单已撤回 ? "" : 异议撤回的.has(m.id) ? "异议裁定撤回" : m.undoneById && m.undoneById === 字(跨.确认人) ? "确认人撤" : m.undoneById && m.undoneById === 字(跨.发起人) ? "发起人撤" : "系统管理员撤";
     return [{
       id: m.id,
       类型: 公海单 ? "公海客户合并" : "项目合并",
@@ -180,8 +181,8 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
       自查人: 字(明.自查?.谁),
       自查时间: 自查时间 ? 自查时间.toISOString() : null,
       状态: m.status,
-      撤回人: m.status === "已撤回" ? 人名(m.undoneById) : "",
-      撤回时间: m.status === "已撤回" && m.undoneAt ? m.undoneAt.toISOString() : null,
+      撤回人: m.status === 单已撤回 ? 人名(m.undoneById) : "",
+      撤回时间: m.status === 单已撤回 && m.undoneAt ? m.undoneAt.toISOString() : null,
     }];
   });
   const 筛 = 词 ? 全部.filter((r) => [r.客户, r.留下项目, r.被并项目, r.被并客户, r.确认人, r.被并负责人].some((x) => 规整(x).includes(词))) : 全部;

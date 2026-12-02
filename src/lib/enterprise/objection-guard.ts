@@ -11,13 +11,17 @@ import { 企业版 } from "./switch";
 import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
 import { 读组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
+import { 分段查 } from "@/lib/sql-chunk";
 
 type 读 = Pick<Prisma.TransactionClient, "entTransferObjection">;
 
 /** 这几位客户里有没有挂着没裁定的异议（客户或其名下项目的都算）；有 → 拦话，没有 null */
+/** 「待裁定」那几个状态的 OR 条件（状态数组很短，不走 in:，也不占 in 的基线） */
+const 未落地条件 = () => ({ OR: 未落地状态们.map((status) => ({ status })) });
+
 export async function 客户有未裁定异议(db: 读, customerIds: readonly string[], 动作: "再转" | "合并" = "再转"): Promise<string | null> {
   if (!企业版() || !customerIds.length) return null;
-  const 行 = await db.entTransferObjection.findFirst({ where: { customerId: { in: [...new Set(customerIds)] }, status: { in: [...未落地状态们] } }, select: { kind: true } });
+  const 行 = (await 分段查([...new Set(customerIds)], (段) => db.entTransferObjection.findMany({ where: { customerId: { in: 段 }, AND: [未落地条件()] }, select: { kind: true }, take: 1 })))[0];
   return 行 ? 未裁定拦话(动作, 行.kind) : null;
 }
 
@@ -26,7 +30,7 @@ export type 待裁定行 = { projectId: string | null; kind: string; customerId:
 /** 一次读全部「待裁定」的异议行（超时转扫描开头读一遍、内存匹配，不用每个项目各查一次） */
 export async function 读全部待裁定行(db: 读): Promise<待裁定行[]> {
   return db.entTransferObjection.findMany({
-    where: { status: { in: [...未落地状态们] } },
+    where: 未落地条件(),
     select: { projectId: true, kind: true, customerId: true, toOwnerId: true, createdAt: true, submittedAt: true },
   });
 }
@@ -40,10 +44,12 @@ export function 挡着项目的异议(行们: readonly 待裁定行[], p: { id: 
 /** 这几个项目有没有挂着没裁定的异议：项目自己的，或所在客户的客户异议且项目就在那次转让的接手人手里 */
 export async function 项目有未裁定异议(db: 读, 项目们: readonly { id: string; customerId: string; ownerId: string }[], 动作: "再转" | "合并" = "再转"): Promise<string | null> {
   if (!企业版() || !项目们.length) return null;
-  const 行们 = await db.entTransferObjection.findMany({
-    where: { status: { in: [...未落地状态们] }, OR: [{ projectId: { in: 项目们.map((p) => p.id) } }, { kind: "客户", customerId: { in: [...new Set(项目们.map((p) => p.customerId))] } }] },
-    select: { projectId: true, kind: true, customerId: true, toOwnerId: true, createdAt: true },
-  });
+  const 选 = { projectId: true, kind: true, customerId: true, toOwnerId: true, createdAt: true } as const;
+  // 项目自己的 + 所在客户的客户异议，两路各分段查；同一行可能两路都命中，下面只数条数 / 找合并类，重复无碍
+  const 行们 = [
+    ...(await 分段查(项目们.map((p) => p.id), (段) => db.entTransferObjection.findMany({ where: { projectId: { in: 段 }, AND: [未落地条件()] }, select: 选 }))),
+    ...(await 分段查([...new Set(项目们.map((p) => p.customerId))], (段) => db.entTransferObjection.findMany({ where: { kind: "客户", customerId: { in: 段 }, AND: [未落地条件()] }, select: 选 }))),
+  ];
   const 挡 = 项目们.flatMap((p) => 挡着项目的异议(行们, p));
   return 挡.length ? 未裁定拦话(动作, 挡.find((r) => r.kind === 合并异议类)?.kind) : null;
 }

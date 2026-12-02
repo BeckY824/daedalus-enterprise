@@ -173,7 +173,7 @@ export const 撤回过不能直接并话 = "这对项目撤回过，要并请重
 /** 同一对项目（同 from / into 或反向）有已撤回的跨负责人合并单（明细里有「跨负责人」） */
 export async function 撤回过的跨并对(db: Tx | 库, a: string, b: string): Promise<boolean> {
   const 单 = await db.entCustomerMerge.findFirst({
-    where: { kind: 项目单, status: "已撤回", detail: { contains: '"跨负责人"' }, OR: [{ fromId: b, intoId: a }, { fromId: a, intoId: b }] },
+    where: { kind: 项目单, status: 单已撤回, detail: { contains: '"跨负责人"' }, OR: [{ fromId: b, intoId: a }, { fromId: a, intoId: b }] },
     select: { id: true },
   });
   return !!单;
@@ -698,7 +698,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
  * 返回拦的原因，null = 能撤。30 天期限不核（异议在期内提即可，裁定撤回不再校，终审 1）；其余前置照校
  */
 export async function 合并撤不了的原因(tx: Tx, m: { id: string; status: string; fromId: string; intoId: string }, 现在: Date = new Date()): Promise<string | null> {
-  if (m.status !== "已合并") return "这张合并单已经撤回过了";
+  if (m.status !== 单已合并) return "这张合并单已经撤回过了";
   const [A, B] = [await 读项目(tx, m.intoId, true), await 读项目(tx, m.fromId, true)];
   if (!A || !B) return "项目已彻底删除，不能撤回合并";
   for (const p of [A, B]) if (p.deletedAt) return `「${名(p)}」在回收站里，先恢复再撤回合并`;

@@ -18,6 +18,8 @@ import { 客户显名, 显名列 } from "./customer-title";
 import type { 同事待分配条 } from "./notice-sources";
 import { 合并异议类, 事of, 对象叫, 异议可提, 异议已撤销, 异议待裁定, 异议理由上限, 异议截止, 异议期天数, 算裁定人, type 裁定人结果 } from "./objection-core";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 单已合并 } from "./merge-kinds";
 
 export type 异议入口们 = {
   /** 被换掉的客户负责人 → 他那几条客户异议行 */
@@ -40,7 +42,7 @@ export async function 记转让异议入口(操作人: { id: string; name: strin
     const 旧of = new Map(转成.map((c) => [c.customerId, c.旧]));
     const 在推们 = 在推条们.filter((x) => x.在推 && 旧of.has(x.customerId));
     const 人ids = [...new Set([...转成.map((c) => c.旧), ...在推们.map((x) => x.原)])];
-    const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: 人ids }, active: true }, select: { id: true } })).map((u) => u.id));
+    const 在职 = new Set((await 分段查(人ids, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }))).map((u) => u.id));
     const 可 = (id: string) => 在职.has(id) && id !== 操作人.id && id !== 新;
     const 日志 = new Map<string, { id: string; at: Date }>();
     for (const customerId of new Set([...转成.map((c) => c.customerId)])) {
@@ -51,9 +53,9 @@ export async function 记转让异议入口(操作人: { id: string; name: strin
       }));
       if (l) 日志.set(customerId, l);
     }
-    const 客户们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...日志.keys()] } }, select: 显名列 }));
+    const 客户们 = await 看全部(() => 分段查([...日志.keys()], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })));
     const 客户名 = new Map(客户们.map((c) => [c.id, 客户显名(c)]));
-    const 项目们 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 在推们.map((x) => x.id) } }, select: { id: true, name: true } }));
+    const 项目们 = await 看全部(() => 分段查(在推们.map((x) => x.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })));
     const 项目名 = new Map(项目们.map((p) => [p.id, p.name]));
     const 记 = async (customerId: string, objectorUserId: string, projectId: string | null, 名: string) => {
       const l = 日志.get(customerId);
@@ -140,9 +142,9 @@ export async function 重算裁定人们(行们: readonly (Pick<EntTransferObjec
   const org = await 读组织();
   const 合并ids = [...new Set(行们.flatMap((r) => (!r.ownerLogId && r.mergeId ? [r.mergeId] : [])))];
   const [日志们, 客户们, 合并们] = await Promise.all([
-    prisma.customerOwnerLog.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.ownerLogId ? [r.ownerLogId] : [])))] } }, select: { id: true, fromOwnerId: true } }),
-    看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.customerId))] } }, select: { id: true, bizLine: true } })),
-    合并ids.length ? 看全部(() => prisma.entCustomerMerge.findMany({ where: { id: { in: 合并ids } }, select: { id: true, fromOwnerId: true } })) : [],
+    分段查([...new Set(行们.flatMap((r) => (r.ownerLogId ? [r.ownerLogId] : [])))], (段) => prisma.customerOwnerLog.findMany({ where: { id: { in: 段 } }, select: { id: true, fromOwnerId: true } })),
+    看全部(() => 分段查([...new Set(行们.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, bizLine: true } }))),
+    合并ids.length ? 看全部(() => 分段查(合并ids, (段) => prisma.entCustomerMerge.findMany({ where: { id: { in: 段 } }, select: { id: true, fromOwnerId: true } }))) : [],
   ]);
   const 原 = new Map<string, string | null>([...日志们.map((l) => [l.id, l.fromOwnerId] as const), ...合并们.map((m) => [m.id, m.fromOwnerId] as const)]);
   const 线 = new Map(客户们.map((c) => [c.id, c.bizLine]));
@@ -162,7 +164,7 @@ export async function 我的异议(userId: string, 现在: Date = new Date()): P
   const 现裁 = await 重算裁定人们(行们.filter((r) => r.status === 异议待裁定));
   const 裁们of = (r: (typeof 行们)[number]): string[] => 现裁.get(r.id)?.ids ?? (r.judgeIds ? (JSON.parse(r.judgeIds) as string[]) : []);
   const ids = [...new Set(行们.flatMap((r) => [r.operatorUserId, r.toOwnerId, ...裁们of(r)]))];
-  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 转 = (r: (typeof 行们)[number]): 异议行 => ({
     id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: r.targetName, 状态: r.status, 操作人: 名.get(r.operatorUserId) ?? "", 新负责人: 名.get(r.toOwnerId) ?? "",
     转让于: r.createdAt.toISOString(), 截止: r.expiresAt.toISOString(), 剩几天: 剩几天(r.expiresAt, 现在), 过期: r.expiresAt < 现在,
@@ -197,7 +199,7 @@ export async function 提异议(me: { id: string; name: string }, id: unknown, �
     合并类 && 行.mergeId ? 看全部(() => prisma.entCustomerMerge.findUnique({ where: { id: 行.mergeId! }, select: { status: true, fromOwnerId: true } })) : null,
   ]);
   // 合并类：合并单已撤回（入口本该已作废，兜底再核一遍）
-  if (合并类 && 合并单?.status !== "已合并") return { ok: false, error: "这次合并已撤回，不用再提异议" };
+  if (合并类 && 合并单?.status !== 单已合并) return { ok: false, error: "这次合并已撤回，不用再提异议" };
   const 裁 = 算裁定人(org, 行.operatorUserId, 客户?.bizLine, (合并类 ? 合并单?.fromOwnerId : 日志?.fromOwnerId) ?? me.id, me.id, 行.toOwnerId);
   if (!裁.ids.length) return { ok: false, error: "找不到裁定人，请联系系统管理员" };
   // 并发 / 双击：只有第一次把「可提」改成「待裁定」，后到的命中 0 行
@@ -209,7 +211,7 @@ export async function 提异议(me: { id: string; name: string }, id: unknown, �
     const 现 = await prisma.entTransferObjection.findUnique({ where: { id: 行.id }, select: { status: true } });
     return { ok: false, error: 现?.status === 异议已撤销 ? (合并类 ? "这次合并已撤回，不用再提异议" : "这次转让已被撤销，不用再提异议") : "这一条已经提过异议了，等裁定" };
   }
-  const 人们 = await prisma.user.findMany({ where: { id: { in: [...裁.ids, 行.operatorUserId, 行.toOwnerId] } }, select: { id: true, name: true, active: true } });
+  const 人们 = await 分段查([...裁.ids, 行.operatorUserId, 行.toOwnerId], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, active: true } }));
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 摘要 = `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的${事of(行.kind)}提了异议，由${裁.角色}裁定${裁.本人发起 ? "（本人发起、无人回避）" : ""}${裁.本人接手 ? "（本人接手、本人裁定（无人回避））" : ""}`;
   const 明细 = { 异议: 行.id, 换负责人记录: 行.ownerLogId, 合并单: 行.mergeId, 对象: 行.targetKey, 理由: 话, 裁定人: 裁.ids, ...(裁.本人发起 ? { 本人发起: true } : {}), ...(裁.本人接手 ? { 本人接手: true } : {}) };

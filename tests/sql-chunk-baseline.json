@@ -91,7 +91,7 @@
   "lib/enterprise/market-view.ts": 3,
   "lib/enterprise/market.ts": 2,
   "lib/enterprise/meaningless-dup.ts": 4,
-  "lib/enterprise/merge-ledger.ts": 3,
+  "lib/enterprise/merge-ledger.ts": 2,
   "lib/enterprise/merge-request.ts": 4,
   "lib/enterprise/notice-sources.ts": 28,
   "lib/enterprise/offboard-handover.ts": 11,
