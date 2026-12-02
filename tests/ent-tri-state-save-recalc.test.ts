@@ -647,6 +647,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "lib/enterprise/legacy-cleanup.ts#清理老数据": "只把沟通从商机上解挂，不改内容和日期",
     "lib/enterprise/same-number-collab.ts#同号只记备注": "只有导入在用（apply.ts），整批；系统留痕不算沟通，夜扫也按标题排除",
     "lib/enterprise/same-number-collab.ts#同号再次录入": "系统留痕不算沟通、不续钟（11-03 设计、用户 11-20）；夜扫按标题排除（same-number-mark.ts）",
+    "app/(app)/customers/repeat-inquiry-actions.ts#沉睡换人": "E-706 出口 C 遇沉睡客户：记的是「同号再次录入」系统留痕，同 同号再次录入，不算沟通、不续钟；夜扫按标题排除（same-number-mark.ts）",
     "lib/enterprise/soft-delete.ts#清过期": "回收站过期真删，删的本来就是已软删、不算数的沟通",
     "lib/enterprise-import/apply.ts#建": "导入，整批，夜扫补",
     "lib/enterprise-import/apply.ts#改": "导入，整批，夜扫补",
