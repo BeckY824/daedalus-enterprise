@@ -11,7 +11,7 @@ import { 企业版 } from "./switch";
 import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
 import { 读组织, type 组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 
 type 读 = Pick<Prisma.TransactionClient, "entTransferObjection">;
 
@@ -21,8 +21,12 @@ const 未落地条件 = () => ({ OR: 未落地状态们.map((status) => ({ statu
 
 export async function 客户有未裁定异议(db: 读, customerIds: readonly string[], 动作: "再转" | "合并" = "再转"): Promise<string | null> {
   if (!企业版() || !customerIds.length) return null;
-  const 行 = (await 分段查([...new Set(customerIds)], (段) => db.entTransferObjection.findMany({ where: { customerId: { in: 段 }, AND: [未落地条件()] }, select: { kind: true }, take: 1 })))[0];
-  return 行 ? 未裁定拦话(动作, 行.kind) : null;
+  // 逐段 findFirst，命中就停（不用把后面几段也查完）
+  for (const 段 of 分片([...new Set(customerIds)])) {
+    const 行 = await db.entTransferObjection.findFirst({ where: { customerId: { in: 段 }, AND: [未落地条件()] }, select: { kind: true } });
+    if (行) return 未裁定拦话(动作, 行.kind);
+  }
+  return null;
 }
 
 export type 待裁定行 = { projectId: string | null; kind: string; customerId: string; toOwnerId: string; createdAt: Date; submittedAt?: Date | null };
