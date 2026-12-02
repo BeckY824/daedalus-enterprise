@@ -388,6 +388,31 @@ describe("ent-62k-hide-write", () => {
     expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
   });
 
+  it("空跑后项目被改成线索流失：真写时类别和名单「类」列对不上，记成意外跳过并按 --允许跳过 停批", () => {
+    const 表 = path.join(目录, `cls-${序}.csv`);
+    const dry = 跑(库, "--dry", "--不动名单", 名单, "--列表", 表);
+    expect(dry.status).toBe(0);
+    expect(readFileSync(表, "utf8")).toContain("p1,线索进行中");
+    const 基准 = /基准时刻=(\d+)/.exec(dry.stdout)![1];
+    const d = new DatabaseSync(库);
+    d.prepare("UPDATE Project SET result = '线索流失', closedAt = ? WHERE id = 'p1'").run(Number(基准) - 1000);
+    d.close();
+    const r = 跑(库, "--expect", "6", "--不动名单", 名单, "--待写名单", 表, "--基准", 基准, "--允许跳过", "0", "--备份", 备份, "--log", 日志);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("项目类别与待写名单不符");
+    expect(r.stdout).toContain("超过 --允许跳过 0");
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+    // 允许跳过 1：只这一行被跳过，其余照写
+    const 库b = path.join(目录, `cls-b-${序}.db`);
+    copyFileSync(基库, 库b);
+    const d2 = new DatabaseSync(库b);
+    d2.prepare("UPDATE Project SET result = '线索流失', closedAt = ? WHERE id = 'p1'").run(Number(基准) - 1000);
+    d2.close();
+    const r2 = 跑(库b, "--expect", "6", "--不动名单", 名单, "--待写名单", 表, "--基准", 基准, "--允许跳过", "1", "--备份", path.join(目录, `cls-bak-${序}.db`), "--log", path.join(目录, `cls-${序}.jsonl`));
+    expect(r2.status).toBe(0);
+    expect(查<{ id: string }>("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id", 库b).map((x) => x.id)).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+  });
+
   it("--log 文件已存在：退出码 2，什么都不写", () => {
     writeFileSync(日志, "旧\n");
     const r = 写();

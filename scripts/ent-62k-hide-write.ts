@@ -159,13 +159,18 @@ function 读不动名单(): Set<number> {
 
 const 占位名 = (n: string) => { const t = n.trim(); return [...t].length !== 1 && (/^\d+$/.test(t) || /^(test|测试crm)$/i.test(t)); };
 
+// 名单 csv 里「类」列（空跑 --列表 导出）：项目 id → 空跑时的分类；没有「类」列就不核
+const 名单类 = new Map<string, string>();
 function 读待写名单(): string[] {
   if (!待写名单) return [];
   const 行们 = readFileSync(待写名单, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
   const 头 = 行们[0]?.split(",") ?? [];
   const 头位 = 头.findIndex((h) => h.trim() === "项目编号");
   const 列 = 头位 >= 0 ? 头位 : 1;
+  const 类位 = 头.findIndex((h) => h.trim() === "类");
   if (头位 >= 0) 行们.shift();
+  名单类.clear();
+  if (类位 >= 0) for (const l of 行们) { const c = l.split(","); const id = c[列]?.trim(); const 类 = c[类位]?.trim(); if (id && 类) 名单类.set(id, 类); }
   return [...new Set(行们.map((l) => l.split(",")[列]?.trim()).filter((x): x is string => Boolean(x)))];
 }
 
@@ -333,6 +338,8 @@ function 写入或空跑() {
     if (现跟进 !== null && 现跟进 > 基准时刻) return { 原因: "空跑后客户补过跟进（lastFollowAt 晚于基准时刻）", 预期: true };
     if (现跟进 !== r.客户最后跟进) return { 原因: "写入前客户最后跟进时间变化", 预期: false };
     if (现.historyHideAt != null) return { 原因: "项目已有历史隐藏标记", 预期: false };
+    const 名单里的类 = 名单类.get(r.项目id);
+    if (名单里的类 !== undefined && 名单里的类 !== r.分类) return { 原因: `项目类别与待写名单不符（名单「${名单里的类}」，现为「${r.分类}」）`, 预期: false };
     if (毫秒或空(现.pooledAt) !== r.pooledAt || (现.result ?? null) !== r.result || 毫秒或空(现.closedAt) !== r.closedAt
       || String(现.phase) !== r.阶段 || String(现.node) !== r.节点) return { 原因: "项目状态在计划后被动过", 预期: false };
     return null;
