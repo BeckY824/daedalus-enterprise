@@ -30,10 +30,10 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Select} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import Host from '@/components/ProfileSuggestHost';
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><Host/></BusinessProvider></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><Host/><Select id='sel' style={{position:'fixed',left:10,top:10,width:120}} options={[{value:'a',label:'甲'}]}/></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -245,22 +245,60 @@ it("焦点在卡外按 Esc 收卡；有弹窗开着时 Esc 让给弹窗、不收
   } finally { await page.close(); }
 });
 
-it("点页面上的「新建沟通」按钮先收卡", async () => {
+it("开「记沟通」发 ent-profile-suggest-hide 事件先收卡（不按按钮文字匹配）", async () => {
   const page = await 开();
   try {
-    await page.evaluate(() => { const b = document.createElement("button"); b.textContent = "新建沟通"; b.id = "nc"; b.style.cssText = "position:fixed;left:10px;top:10px"; document.body.appendChild(b); });
+    await page.evaluate(() => { const b = document.createElement("button"); b.textContent = "新建沟通"; b.id = "nc"; b.style.cssText = "position:fixed;left:10px;top:60px"; document.body.appendChild(b); });
     await page.locator("#nc").click();
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event("ent-profile-suggest-hide")));
+    await page.locator("[data-testid=profile-suggest-host]").waitFor({ state: "detached" });
     expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("antd 下拉开着时 Esc 让给下拉、不收卡", async () => {
+  const page = await 开();
+  try {
+    await page.locator("#sel").click({ force: true });
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").waitFor();
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("恢复来的回执：Esc / 开记沟通收卡不写「× 关掉」记号，刷新（重挂）仍恢复；回执上的 × 才写", async () => {
+  const page = await 开恢复([恢复一条]);
+  try {
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event("ent-profile-suggest-hide")));
+    await page.locator("[data-testid=profile-suggest-host]").waitFor({ state: "detached" });
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem("ent-profile-receipt-dismissed"))).not.toContain("a1");
+    await page.evaluate(() => { document.getElementById("root")!.innerHTML = ""; });
+    await page.addScriptTag({ content: bundle });
+    await page.locator("[data-testid=prop-done-items]").waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Escape");
+    await page.locator("[data-testid=profile-suggest-host]").waitFor({ state: "detached" });
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem("ent-profile-receipt-dismissed"))).not.toContain("a1");
   } finally { await page.close(); }
 });
 
 it("站内跳到项目页：不把回执再拉回来（只在刷新 / 直接打开那一页恢复）", async () => {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.route("**/api/profile-suggest", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ 卡: { ...卡, id: "d9", followUpId: "f9" } }) }));
   await page.goto("http://d2.test");
   await page.evaluate(() => { Reflect.set(window, "__路径", "/customers/c1"); Reflect.set(window, "__查询", ""); Reflect.set(window, "__恢复", []); });
   await page.addScriptTag({ content: bundle });
   try {
+    await page.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 300)));
+    expect(await page.evaluate(() => Reflect.get(window, "__取们"))).toBeUndefined();
+    // 真的跳转：路径 / 查询改成项目页，再让 Host 重渲染（来一张新卡）
+    await page.evaluate(() => { Reflect.set(window, "__查询", "project=p1"); window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f9" } })); });
+    await page.locator(".prop-ok").waitFor();
     await page.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 300)));
     expect(await page.evaluate(() => Reflect.get(window, "__取们"))).toBeUndefined();
   } finally { await page.close(); }

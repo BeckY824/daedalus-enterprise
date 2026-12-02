@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { 画像建议事件名 as 事件名 } from "@/lib/profile-suggest-event";
+import { 画像建议事件名 as 事件名, 画像建议收起事件名 } from "@/lib/profile-suggest-event";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { 卡况 } from "@/components/ProposalCard";
 import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
 import type { 恢复回执 } from "@/lib/project/profile-receipts";
 import { dayjs } from "@/lib/utils";
 
-const ProposalCard = dynamic(() => import("@/components/ProposalCard"), { ssr: false });
+const ProposalCard = dynamic(() => import("@/components/ProposalCard").catch(() => ({ default: () => null })), { ssr: false });
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 /** 忽略（没有可撤的）之后回执留几秒再收起；确认后的回执（带撤销 / 逐项退回）不自动收，销售点「关闭」才收 */
@@ -54,9 +54,10 @@ export default function ProfileSuggestHost() {
   /** 第一次画出来时的页面（路径 + 项目）：回执恢复只在这一页做（刷新 / 直接打开）；站内跳到项目页不再把回执拉回来盖住画像行的「改」 */
   const 初始页 = useRef(`${路径 ?? ""}|${当前项目 ?? ""}`);
 
-  const 收掉 = useCallback((id: string) => {
+  /** 记 = false：只清状态，不把恢复回执的审计号写进「× 关掉」记号（Esc / 点新建沟通收卡用，刷新后回执还在） */
+  const 收掉 = useCallback((id: string, 选项?: { 记?: boolean }) => {
     const 审计号 = 恢复们.current.get(id);
-    if (审计号) { 记关掉(审计号); 恢复们.current.delete(id); }
+    if (审计号) { if (选项?.记 !== false) 记关掉(审计号); 恢复们.current.delete(id); }
     const t = 计时们.current.get(id);
     if (t) clearTimeout(t);
     计时们.current.delete(id);
@@ -144,22 +145,18 @@ export default function ProfileSuggestHost() {
   const 有卡 = 卡们.length > 0;
   const 卡id们 = useRef<string[]>([]);
   useEffect(() => { 卡id们.current = 卡们.map((c) => c.id); }, [卡们]);
-  // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；点「新建沟通」先收卡，不盖住弹窗和按钮
+  // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；开「记沟通」时（ent-profile-suggest-hide 事件）先收卡，不盖住弹窗和按钮
   useEffect(() => {
     if (!有卡) return;
-    const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id));
+    const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id, { 记: false }));
     const 按键 = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector(".ant-modal-wrap:not([style*='display: none']), [role='dialog'][aria-modal='true']")) return;
       全收();
     };
-    const 点击 = (e: MouseEvent) => {
-      const b = (e.target as Element | null)?.closest?.("button");
-      if (b && !b.closest(".profile-suggest-float") && (b.textContent ?? "").includes("新建沟通")) 全收();
-    };
     document.addEventListener("keydown", 按键);
-    document.addEventListener("click", 点击, true);
-    return () => { document.removeEventListener("keydown", 按键); document.removeEventListener("click", 点击, true); };
+    window.addEventListener(画像建议收起事件名, 全收);
+    return () => { document.removeEventListener("keydown", 按键); window.removeEventListener(画像建议收起事件名, 全收); };
   }, [有卡, 收掉]);
 
   if (!有卡) return null;

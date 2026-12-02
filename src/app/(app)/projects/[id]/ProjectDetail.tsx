@@ -3,6 +3,7 @@
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
+import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -679,6 +680,7 @@ export default function ProjectDetail({
   // 企业版线索验证弹窗（11-01）：项目卡「线索验证」那一行点开，从初判到判定都在框里做
   const [验证开着, set验证开着] = useState(false);
   const [记一条开着, set记一条开着] = useState(false);
+  const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); };
   const [发卡点于, set发卡点于] = useState<string | null>(null);
   /** 沟通的「…」菜单：正在改哪一条 / 删除问句开在哪一条上 */
   const [改沟通于, set改沟通于] = useState<项目详情["followUps"][number] | null>(null);
@@ -717,7 +719,7 @@ export default function ProjectDetail({
   const 交付叫法 = 结局叫法(交付结局, 字典);
   const 交付了 = 是交付(p.result);
   /** 沟通卡头的主按钮：交付结清的项目上换成「记售后回访」（11-25，能记沟通的照旧「新建沟通」） */
-  const 售后钮 = p.能记售后回访 ? { 字: "记售后回访", onClick: () => set记一条开着(true), disabled: 忙, testid: "follow-card-after-sale" } : null;
+  const 售后钮 = p.能记售后回访 ? { 字: "记售后回访", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-after-sale" } : null;
   // 企业版交付结清只能在尾款结算点（客户 11-19 定稿）：不在那一步 = 那句话（交付卡按钮不摆），服务端 改节点问题 同一条
   const 交付不在尾款 = p.企业版 && p.交付只在尾款 && !交付了 ? 交付不在尾款话(当前, null, 字典) : null;
   const 异常 = p.result === "异常状态";
@@ -1014,7 +1016,7 @@ export default function ProjectDetail({
     const 法 = (填法表 as Record<string, (typeof 填法表)[keyof typeof 填法表] | undefined>)[键];
     if (法?.控件 === "窗外") {
       const 去 = 法.去;
-      if (去 === "沟通" && p.能记沟通) { set记一条开着(true); return; }
+      if (去 === "沟通" && p.能记沟通) { 开记一条(); return; }
       if ((去 === "附件" || 去 === "回款") && document.getElementById(去 === "附件" ? "project-attachments-fold" : "project-payments-fold")) {
         定位到模块(去 === "附件" ? "project-attachments-fold" : "project-payments-fold");
         return;
@@ -1190,7 +1192,7 @@ export default function ProjectDetail({
   /** 「完成节点」框里填不了的必填：关框，打开或滚到能填的地方 */
   const 去补必填 = (去: 窗外去处, 项?: string) => {
     set头部框(null);
-    if (去 === "沟通") set记一条开着(true);
+    if (去 === "沟通") 开记一条();
     else if (去 === "线索验证") set验证开着(true);
     else if (去 === "附件") { if (!项 || !定位到附件格(项)) 定位到模块("project-attachments-fold"); }
     else if (去 === "回款") 定位到模块("project-payments-fold");
@@ -1276,7 +1278,7 @@ export default function ProjectDetail({
             </Space.Compact>
           ))}
         {/* 嵌在客户页：新建沟通只留沟通卡头那颗主按钮（总控 11-12 定，用户原话「新建沟通放沟通模块最上方右侧」），⌘N 的 data-cmd-new 也挂那颗 */}
-        {p.能记沟通 && !嵌入 && <Button type="primary" data-cmd-new disabled={忙} onClick={() => set记一条开着(true)}>新增沟通</Button>}
+        {p.能记沟通 && !嵌入 && <Button type="primary" data-cmd-new disabled={忙} onClick={() => 开记一条()}>新增沟通</Button>}
       </>
     );
   };
@@ -1959,7 +1961,7 @@ export default function ProjectDetail({
       </div>
       {/* 售后回访（11-25，E-283）：交付结清了，能记的人在这张卡上直接点「记售后回访」（项目、标记都带好） */}
       {交付了 && p.能记售后回访 && (
-        <Button className="pd-as-btn" disabled={忙} onClick={() => set记一条开着(true)} data-testid="after-sale-visit">记售后回访</Button>
+        <Button className="pd-as-btn" disabled={忙} onClick={() => 开记一条()} data-testid="after-sale-visit">记售后回访</Button>
       )}
       {/* 企业版交付结清只在尾款结算这一步摆按钮（客户 11-19 定稿）；别的节点上面那行写清要先推到哪 */}
       {!交付了 && !交付不在尾款 && (
@@ -2101,7 +2103,7 @@ export default function ProjectDetail({
       <button type="button" className={看全部沟通 ? "on" : undefined} aria-pressed={看全部沟通} onClick={() => { set看全部沟通(true); set搜(""); }}>这位客户全部</button>
     </span>
   );
-  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => set记一条开着(true), disabled: 忙, testid: "follow-card-new", 主快捷: true } : 售后钮;
+  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new", 主快捷: true } : 售后钮;
   const 客户页售后 = 嵌入?.记售后回访 && !售后钮 ? { 字: "记售后回访", onClick: 嵌入.记售后回访, disabled: 忙, testid: "cust-after-sale-visit" }
     // 售后钮已占主按钮、字也是「记售后回访」：另一颗写清是别的项目，免得两颗同名
     : 售后钮 && 嵌入?.页签外售后回访 ? { 字: "其他项目售后回访", onClick: 嵌入.页签外售后回访, disabled: 忙, testid: "cust-after-sale-visit-other" } : null;
@@ -2137,9 +2139,9 @@ export default function ProjectDetail({
             {能隐藏 && <Button size="small" aria-pressed={隐藏中} title="隐藏归属人不是你的沟通，只是不显示，不删数据" onClick={() => set只看接手后(!只看接手后)} data-testid="follow-hide-before">{隐藏中 ? "显示全部" : "隐藏接手前"}</Button>}
             {/* 独立项目页（看不到客户的实线 / 虚线上级留在这页，能发点评）：「发起点评 ▾」留在沟通卡头，不挪到页头（这页页头 11-01 只留转让、退回公海） */}
             <StartReviewButton 数据={教练主题} projectId={p.id} size="small" />
-            <FoldSplit 色={模块钮色.沟通} 主={p.能记沟通 ? { 字: "新增沟通", onClick: () => set记一条开着(true), disabled: 忙, testid: "follow-card-new" } : 售后钮} />
+            <FoldSplit 色={模块钮色.沟通} 主={p.能记沟通 ? { 字: "新增沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new" } : 售后钮} />
           </Space>
-        ) : p.能记沟通 ? <Button type="link" size="small" disabled={忙} onClick={() => set记一条开着(true)}>记一条</Button>
+        ) : p.能记沟通 ? <Button type="link" size="small" disabled={忙} onClick={() => 开记一条()}>记一条</Button>
           // 别的版本照旧给「去客户页记一条」
           : p.customer && <Link href={`/customers/${p.customer.id}`}>去{b.customer}页记一条<LinkPending /></Link>
       }

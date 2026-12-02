@@ -7216,7 +7216,6 @@ button.proj-miss-chip { cursor: pointer; }
 .profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: 28px; cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
-@media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }
 /* 窄屏：卡让出 AI 浮标（40 高 + 16 边 + 间距）；确认 / 忽略 / 来源句点击区补到 44 高，视觉不变（伪元素 / 负外边距扩区，12-02 3703 实操 390 宽 28 / 22） */
 @media (max-width: 767px) {
   .profile-suggest-float { bottom: calc(80px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }

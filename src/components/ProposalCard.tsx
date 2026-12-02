@@ -39,7 +39,7 @@ import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
 // 回执里的「撤不掉怎么办」说明：只在补画像回执出来后才画，那一串文案不进首页首屏 JS（速度闸门 A，PR #596）
-const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint"));
+const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint").catch(() => ({ default: () => null })));
 import { 画像入口名 } from "@/lib/project/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
@@ -56,7 +56,7 @@ import { 给人看的错 } from "@/lib/action-error";
 import { useFormDraft } from "@/components/FormDraft";
 
 // 项目类卡的格子（11-01 速度闸门）：AI 面板每一页都在，这块只有项目卡用到，出卡时才去拿，不进每页首屏
-const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposalFields"), { ssr: false });
+const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposalFields").catch(() => ({ default: () => null })), { ssr: false });
 
 /**
  * AI 建议卡：唯一一条让模型的输出进到数据库的路。

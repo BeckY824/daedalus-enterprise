@@ -21,7 +21,7 @@ import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
 import ReplyDueTodo from "./ReplyDueTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
-const CapOverMark = dynamic(() => import("./CapOverMark"));
+const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import AssignEtaLine from "./AssignEtaLine";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
