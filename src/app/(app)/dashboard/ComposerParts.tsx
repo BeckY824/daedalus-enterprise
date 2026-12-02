@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dropdown, Tooltip } from "antd";
-import { ArrowUpOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@ant-design/icons";
 import Shortcut from "@/components/Shortcut";
 import AskFiles, { type 附件 } from "@/components/AskFiles";
 import { AiRemaining } from "@/components/AiCost";
@@ -197,7 +197,8 @@ export function QueueChip({ 排队, on取消 }: { 排队: Turn[]; on取消: (id:
   );
 }
 
-export function SendKey({ 在跑, onStop, canSend, on发 }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void }) {
+/** 等价目：背调价目还没取回来，按了先排队（钮转圈），回来再发 */
+export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void; 等价目?: boolean }) {
   if (在跑)
     return (
       <Tooltip title="打断（Esc）">
@@ -218,8 +219,8 @@ export function SendKey({ 在跑, onStop, canSend, on发 }: { 在跑: boolean; o
         onClick: ({ key }) => on发(key === "queue"),
       }}
     >
-      <button type="button" className="cli-send" onClick={() => on发(false)} disabled={!canSend} aria-label="发送">
-        <ArrowUpOutlined />
+      <button type="button" className={等价目 ? "cli-send cli-send-wait" : "cli-send"} onClick={() => on发(false)} disabled={!canSend} aria-label={等价目 ? "发送（背调价目取回中，取回后自动发）" : "发送"} {...(等价目 ? { "aria-busy": true } : {})}>
+        {等价目 ? <LoadingOutlined spin /> : <ArrowUpOutlined />}
       </button>
     </Dropdown>
   );

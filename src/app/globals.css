@@ -2760,6 +2760,7 @@ button.ais-hd-b { cursor: pointer; }
 .cli-file button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--text-faint); font-size: var(--fs-min); display: inline-flex; }
 .cli-file button:hover { color: var(--danger); }
 .cli-send { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.cli-send-wait { cursor: progress; }
 .cli-send:disabled { background: var(--line); color: var(--on-ink); cursor: default; }
 /* home.ask：从灰变成能发的那一下弹一下（选择器开始命中时动画才起，所以只在「变可点」那一刻放）；用 transform，不碰按下的 scale */
 .cli-send:not(:disabled) { animation: cli-send-on var(--t) var(--ease-spring) backwards; }

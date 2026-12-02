@@ -30,6 +30,7 @@ import AskBox from "@/components/AskBox";
 import { 认背调意图 } from "@/lib/research/intent";
 import { 认背调对象 } from "@/lib/research/target";
 import { 背调价目 } from "@/lib/research/actions";
+import { 背调发送去向 } from "@/lib/research/send-gate";
 import MailPaste from "@/components/research/MailPaste";
 import { useResearchEntry } from "@/components/research/ResearchEntry";
 import { 像邮件原文, type 邮件信号 } from "@/lib/research/verify/mail";
@@ -213,6 +214,8 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     初值就是地址上的 q（2026-10-04，J-158）：外面来的 /dashboard?q=… 只把问题填进来等回车；
     是本应用 ⌘K 交过来的，下面那个 effect 会直接发出去（submit 会把框清空）
   */
+  /** 背调价目还没回来时按了发送：排着的那一句（价目回来后自动发） */
+  const 待背调 = useRef<string | null>(null);
   const [q, setQ] = useState(() => 地址栏.get("q") ?? "");
   /*
     打了没发的问题留草稿（11-17，components/FormDraft.tsx）：刷新、发版后回到首页接着问；发出去（框清空）草稿跟着删。
@@ -295,7 +298,13 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
       问答次数用完了不挡——背调次数是另一本账
     */
     if (背调模式) {
-      if (!调.背调能发) return;
+      const 去向 = 背调发送去向(调.背调价);
+      if (去向 === "等价目") {
+        // 价目还在取：先记下，价目回来后由下面那个 effect 接着发；钮转圈，字留在框里，不静默
+        待背调.current = typed;
+        return;
+      }
+      if (去向 === "不发") return;
       const 对象 = 认背调对象(typed);
       const turn = addTurn(scope, {
         question: typed,
@@ -394,7 +403,19 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     : [];
   /** 打了一个斜杠开头、却一条命令都对不上：就地说一句，不再回车后整行静默清空 */
   const 没这个命令 = showCmds && q.trim().length > 1 && cmdMatches.length === 0;
-  const canSend = q.trim().length > 0 && (背调模式 ? 调.背调能发 : !AI已用完);
+  const 等价目 = 背调模式 && 调.背调价 == null;
+  const canSend = q.trim().length > 0 && (背调模式 ? 等价目 || 调.背调能发 : !AI已用完);
+  /** 价目回来了：排着的那一句可用就照常发；不可用就不发（原因在输入框下面那句），退出背调模式也丢掉 */
+  const 价目 = 调.背调价;
+  useEffect(() => {
+    const 句 = 待背调.current;
+    if (句 == null) return;
+    if (!背调模式) { 待背调.current = null; return; }
+    if (价目 == null) return;
+    待背调.current = null;
+    if (背调发送去向(价目) === "发") submit(句);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在价目回来 / 退出背调模式时接着发；submit 每次渲染都是新的
+  }, [价目, 背调模式]);
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
   const 摆建议 = empty && !空库 && suggestions.length > 0 && 模式 === "宽";
   const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
@@ -530,7 +551,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               on指命令={setCmdIdx}
             />
           }
-          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} on发={(排队) => submit(q, { queue: 排队 })} />}
+          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 等价目={等价目} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
             按键(e, { q, setQ, cmdMatches, cmdIdx, setCmdIdx, showCmds, 摆建议, suggestions, suggIdx, setSuggIdx, 提示粘贴: 粘.提示粘贴, 收起提示: () => 粘.set提示粘贴(null), 在跑: running != null, stop, 问这条, submit })
           }
