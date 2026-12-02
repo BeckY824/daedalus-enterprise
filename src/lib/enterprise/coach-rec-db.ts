@@ -73,7 +73,7 @@ const 不行 = (error: string, 状态: number): 错 => ({ ok: false, error, 状�
 const 项目选 = { id: true, name: true, ...权限项目选 } as const;
 type 项目行 = { id: string; name: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; bizLine: string | null; deletedAt: Date | null; result: string | null;
   phase: string; awaitAssignAt: Date | null; scheduledAssignAt: Date | null; members: { userId: string }[] };
-async function 读项目(projectId: unknown): Promise<(主题项目 & { id: string; name: string }) | null> {
+export async function 读项目(projectId: unknown): Promise<(主题项目 & { id: string; name: string }) | null> {
   if (typeof projectId !== "string" || !/^[\w-]{1,64}$/.test(projectId)) return null;
   const p = (await defaultClient.project.findUnique({ where: { id: projectId }, select: 项目选 })) as 项目行 | null;
   return p ? { ...p, 已加入: p.members.map((m) => m.userId) } : null;

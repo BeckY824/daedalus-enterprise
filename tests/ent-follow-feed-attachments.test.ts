@@ -127,30 +127,38 @@ afterAll(async () => {
 });
 
 describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
-  it("渠运看自己建、已分给销售的客户：自己建的项目上那条带截图；看不到的项目上的沟通和附件都不出", async () => {
+  it("渠运看自己建、已分给销售的客户：别人记的只剩条数 + 最近时间，自己记的给正文 + 自己传的截图（E-585）；看不到的项目上的更不出", async () => {
     const r = await 看汇总(渠运, 甲);
-    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "销售跟进", "潜客培育"]);
+    // 已分出去的项目上别人（销售）记的对市场成员只剩条数 + 最近时间，自己记的照常（P-看-20，E-585，tests/ent-market-follow-hide.test.ts 细测）
+    expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "潜客培育"]);
+    expect(r.被遮?.条数).toBe(1);
     expect(附件of(r.rows)).toEqual({ 潜客培育: ["潜客培育-0.png", "潜客培育-1.png"] });
     expect(JSON.stringify(r)).not.toContain("销售项目的沟通");
     expect(JSON.stringify(r)).not.toContain("同事项目的沟通");
-    // 没附件的那条不带这个字段（不是空数组）
-    expect(r.rows.find((x) => x.title === "销售跟进")).not.toHaveProperty("附件");
     const 放行 = await 和接口一样(渠运, 甲, r.rows);
     expect(放行.size).toBe(2);
   });
 
-  it("渠运：给看的附件传、删接口照旧挡（只读）", async () => {
+  it("渠运：给看的附件传、删接口照旧挡（只读）；别人记的沟通附件接口 404", async () => {
     当(渠运);
     const 传 = await 以谁的身份(渠运, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: 沟通["潜客培育"] }, true));
     const 删 = await 以谁的身份(渠运, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: 沟通["潜客培育"] }, "删"));
+    // 自己记的：看放行，传（原来就是组员 / 记录人规矩，这里不是项目负责人也没进组）、删照原来的判（E-585 不放宽）
     expect("错" in 传 && 传.状态).toBe(403);
-    expect("错" in 删 && 删.状态).toBe(403);
+    expect("错" in 删).toBe(true);
+    // 销售记的（已分出去的项目）：连附件接口都不给（404），传、删更不行
+    for (const 要改 of [true, "删"] as const) {
+      const 别 = await 以谁的身份(渠运, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId: 沟通["销售跟进"] }, 要改));
+      expect("错" in 别 && 别.状态).toBe(404);
+    }
   });
 
-  it("市场管理看自己建、已分给销售的客户：自己建的项目上那条带截图，和接口一致", async () => {
+  it("市场管理看自己建、已分给销售的客户（11-28 口径 A：详情进不去就遮；E-585 按记录人分）：自己记的给，别人记的只剩条数，和接口一致", async () => {
     const r = await 看汇总(市管, 乙);
+    // E-585：乙上只有市管自己记的一条，照常给正文 + 自己传的截图，没有别人记的 = 不遮
     expect(附件of(r.rows)).toEqual({ 市管的潜客培育: ["市管的潜客培育-0.png"] });
-    await 和接口一样(市管, 乙, r.rows);
+    expect(r.被遮).toBeUndefined();
+    expect((await 和接口一样(市管, 乙, r.rows)).size).toBe(1);
   });
 
   it("市场管理看下属渠运建的客户：给的附件和接口放行的一样（一张不多）", async () => {
@@ -172,13 +180,14 @@ describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
   });
 
   it("翻页：第二页上的沟通附件照样带", async () => {
-    for (let i = 0; i < 汇总每页; i++) await 记(甲, 销售, `新跟进${i}`, 10 + i, 项目["渠运建的项目"]);
-    const 一 = await 看汇总(渠运, 甲);
+    for (let i = 0; i < 汇总每页; i++) await 记(甲, 渠运, `新跟进${i}`, 10 + i, 项目["渠运建的项目"]);
+    // 渠运对已分出去的项目上的沟通不给附件（E-497），翻页看附件跟着销售负责人的视角
+    const 一 = await 看汇总(销售, 甲);
     expect(一.hasMore).toBe(true);
     expect(附件of(一.rows)).toEqual({});
     const 末 = 一.rows[一.rows.length - 1];
-    const 二 = await 看汇总(渠运, 甲, { occurredAt: 末.occurredAt, id: 末.id });
-    expect(附件of(二.rows)).toEqual({ 潜客培育: ["潜客培育-0.png", "潜客培育-1.png"] });
+    const 二 = await 看汇总(销售, 甲, { occurredAt: 末.occurredAt, id: 末.id });
+    expect(附件of(二.rows)).toEqual({ 销售项目的沟通: ["销售项目的沟通-0.png"], 潜客培育: ["潜客培育-0.png", "潜客培育-1.png"] });
   });
 
   it("关联项目带进来、记在别的客户名下的沟通：不带附件（接口 认沟通 要看得到那位客户，带了会是破图）", async () => {

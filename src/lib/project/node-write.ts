@@ -1,0 +1,94 @@
+/**
+ * 项目节点 / 结局的写入收口（2C 第 1 批，2026-11-29）：写 Project.phase / node / result 的地方，联动（提成、撤培育计划、作废补位、节点变更留痕、客户状态）
+ * 都在这一个函数里按固定顺序做，不再各入口自己抄一份。校验（权限、必填、推进关）不在这里，留在调用方（改节点、按必填推进详）。
+ * 守卫：tests/project-node-write-guard.test.ts——别处直接写 node / result / phase 的，除白名单外一律红。
+ *
+ * 固定顺序（和原来改节点一致）：写项目 → 提成（只在换阶段）→ 撤培育计划（读旧位置）→ 作废补位 → 留痕 → 客户状态重算（可选，最后一步，读到的是写完的新状态）。
+ * 只收 tx，不自己开事务。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
+import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 节点变了的提成 } from "./commission-db";
+import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
+
+type 落点 = { phase: string; node: string; result: string | null };
+
+/** 另写里不许出现的列：节点和结局只走「到」；负责人 / 公海 / 待分配 / 定时分配相关列由各自入口写（owner-write-guard 只管 ownerId，其余列它不管，所以这里禁掉） */
+const 另写禁列 = ["phase", "node", "result", "ownerId", "creatorId", "pooledAt", "assignMode", "awaitAssignAt", "scheduledAssignAt", "scheduledAssignTo", "assignDir"] as const;
+export type 另写入参 = Omit<Prisma.ProjectUncheckedUpdateInput, (typeof 另写禁列)[number]>;
+
+export type 改项目节点入参 = {
+  projectId: string;
+  /** 改之前在哪（已按本套名对好） */
+  从: 落点;
+  到: 落点;
+  /** 撤培育计划、留痕的操作人 */
+  操作人: { id: string };
+  /** 除 phase / node 之外一起写进项目的列（result、异常类别、closedAt、下一步清 / 换……）；由调用方按自己的规矩给 */
+  另写: 另写入参;
+  /** at：留痕时刻，不给 = 库里默认的现在；合并项目要用自己那一刻的「现在」（和同一笔事务里别的记录同一时刻） */
+  留痕: { userId: string; categoryId?: string | null; reason?: string | null; at?: Date };
+  /** 给了就在留痕之后重算这几位客户的状态（开 = 客户状态自动开关）；不给 = 调用方自己补 */
+  状态重算?: { 开: boolean; 客户ids: Iterable<string | null | undefined> };
+};
+
+/** 返回撤了几条自动培育计划 */
+export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项目节点入参): Promise<number> {
+  const { projectId, 从, 到, 另写, 留痕 } = 入;
+  // 运行时兜底（类型被 as 绕过时）：另写里带了禁列就报错，不悄悄盖掉「到」或绕开负责人写入口
+  for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
+  await tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } });
+  // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
+  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at);
+  // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
+  // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
+  let 撤了 = 0;
+  if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 撤培育计划(tx, 入.操作人, projectId);
+  // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
+  if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 作废补位(tx, projectId);
+  await tx.projectNodeLog.create({
+    data: {
+      projectId, userId: 留痕.userId, ...(留痕.at ? { at: 留痕.at } : {}),
+      fromPhase: 从.phase, fromNode: 从.node, fromResult: 从.result,
+      toPhase: 到.phase, toNode: 到.node, toResult: 到.result,
+      ...(留痕.categoryId !== undefined ? { categoryId: 留痕.categoryId } : {}),
+      ...(留痕.reason !== undefined ? { reason: 留痕.reason } : {}),
+    },
+  });
+  if (入.状态重算) await 跟着项目重算(tx, 入.状态重算.开, 入.状态重算.客户ids);
+  return 撤了;
+}
+
+export type 批量改项目节点入参 = {
+  ids: readonly string[];
+  /** 只改这个位置上的（读和写之间被人动过的不碰）；结局必须是空 */
+  从: { phase: string; node: string };
+  /** 同阶段换节点（阶段变了的提成要逐行读，这里不管；要换阶段先改这里） */
+  到节点: string;
+  操作人: string;
+  reason: string;
+};
+
+/**
+ * 批量版（市场分配进线索验证）：同阶段、没结局的一批项目换节点，各记一行节点变更，离开潜客培育的撤培育计划。
+ * 和单个版同一个顺序：写项目 → 留痕 → 撤培育计划。不重算客户状态、不碰提成（同阶段）——和迁移前一样。没有返回值；留痕按传进来的 ids（调用方已读出来的这一批）全记，即使读写之间有的被别人推走、updateMany 实际改到的更少。
+ */
+export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog"> & 撤用库, 入: 批量改项目节点入参): Promise<void> {
+  const { ids, 从, 到节点, 操作人, reason } = 入;
+  if (!ids.length) return;
+  // 运行时兜底：只许同阶段换到一个非空节点、起点没有结局；类型之外的入参（as 绕过）也不放行
+  if (!到节点 || typeof 到节点 !== "string") throw new Error("批量改项目节点：到节点不能为空");
+  if ("到" in 入 || "另写" in 入) throw new Error("批量改项目节点：不收「到」「另写」，只换同阶段节点");
+  // 条件再带一遍：读和写之间被人动过的不碰
+  await tx.project.updateMany({ where: { id: { in: [...ids] }, phase: 从.phase, node: 从.node, result: null }, data: { node: 到节点 } });
+  await tx.projectNodeLog.createMany({
+    data: ids.map((projectId) => ({
+      projectId, userId: 操作人, kind: "node", reason,
+      fromPhase: 从.phase, fromNode: 从.node, fromResult: null, toPhase: 从.phase, toNode: 到节点, toResult: null,
+    })),
+  });
+  // 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396）
+  if (企业版() && 离开了潜客培育(从.node, 到节点)) for (const projectId of ids) await 撤培育计划(tx, { id: 操作人 }, projectId);
+}

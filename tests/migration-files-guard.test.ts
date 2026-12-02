@@ -7,7 +7,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表, 许可清理号键的文件, 许可清理号键的语句 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -25,7 +25,7 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
   const 许可删除 = new RegExp(`^DROP TABLE IF EXISTS "(${许可删除的表.join("|")})"$`, "i");
 
   it("每一句都是 CREATE … IF NOT EXISTS 或 ALTER TABLE … ADD COLUMN（只增不改；只放过 066 那 7 张表的 DROP TABLE IF EXISTS，107 的重建另一条钉死）", () => {
-    const 违规 = 迁移.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件).flatMap((f) => 语句(f).filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s))).map((s) => `${f}: ${s.slice(0, 60)}`));
+    const 违规 = 迁移.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件).flatMap((f) => 语句(f).filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s))).map((s) => `${f}: ${s.slice(0, 60)}`));
     expect(违规).toEqual([]);
   });
 
@@ -43,6 +43,12 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
     const 违规 = 行.filter((l) => !许可.some((re) => re.test(l))).map((l) => l.slice(0, 80));
     expect(违规).toEqual([]);
     expect(行.filter((l) => l.startsWith("CREATE TRIGGER")).length).toBe(6);
+  });
+
+  it("号键清理那份（20261203200000）每一句都在 DROP INDEX / TRIGGER IF EXISTS 名单里", () => {
+    expect(迁移).toContain(许可清理号键的文件);
+    const 违规 = 语句(许可清理号键的文件).filter((s) => !许可清理号键的语句.test(s));
+    expect(违规).toEqual([]);
   });
 
   it("066 正好删那 7 张表、先子表后父表（外键开着时父表先删会被子表挡住）", () => {
@@ -75,7 +81,7 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
   });
 
   it("编号不重复（docker-entrypoint.sh 按文件名排序跑，同号谁先谁后靠运气）", () => {
-    const 号 = 迁移.map((f) => f.slice(0, 3));
+    const 号 = 迁移.map((f) => f.split("-")[0]); // 三位编号或 14 位时间戳，整段不重复
     expect(new Set(号).size).toBe(号.length);
   });
 });

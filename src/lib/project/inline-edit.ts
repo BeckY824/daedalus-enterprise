@@ -9,8 +9,10 @@ import { 沟通时间格式 } from "./project-fields";
 /** 钱这一格：数 空 = 没填 */
 export type 钱格值 = { 数: number | null; 币: string };
 
-/** 项目卡上三格钱各自存到哪两列。金额 这列不能空（库里 0 = 没填），清掉存 0；定金、合同金额 空 = 清掉，币种服务端跟着清 */
-export function 钱格改动(格: "金额" | "定金金额" | "合同金额", v: 钱格值) {
+/** 项目卡上几格钱各自存到哪几列。金额 这列不能空（库里 0 = 没填），清掉存 0；定金、合同金额 空 = 清掉，币种服务端跟着清；居间费、其他费用（E-628）只存数，币种跟合同金额 */
+export function 钱格改动(格: "金额" | "定金金额" | "合同金额" | "居间费" | "其他费用", v: 钱格值) {
+  if (格 === "居间费") return { brokerFee: v.数 };
+  if (格 === "其他费用") return { otherFee: v.数 };
   if (格 === "金额") return { amount: v.数 ?? 0, currency: v.币 };
   if (格 === "定金金额") return { depositAmount: v.数, depositCurrency: v.币 };
   return { contractAmount: v.数, contractCurrency: v.币 };

@@ -38,7 +38,7 @@ beforeAll(async () => {
       阶段:[{phase:'线索',count:12,amount:0},{phase:'商机',count:8,amount:98765432},{phase:'订单',count:3,amount:12345678}],
       节点:阶段们.flatMap(p=>统计节点们(p).map((node,i)=>({phase:p,node,count:i+1,amount:1000000*i}))),
       流失拆出:{项目合并:1,重复线索:0},结局:[{result:'线索流失',count:2},{result:'丢单',count:1},{result:'交付结清',count:5},{result:'异常状态',count:1}],
-      公海:2,外币:1,
+      公海:2,外币:1,待核:{商机:0,订单:0},
       漏斗:项目漏斗of([...Array(12)].map(()=>({phase:'线索',result:null})).concat([...Array(8)].map(()=>({phase:'商机',result:null})),[...Array(5)].map(()=>({phase:'订单',result:'成功交付'})))),
       按人:[1,2,3].map(i=>({id:'u'+i,name:长+i,线索:4,商机:3,订单:1,商机金额:98765432,订单金额:12345678})),
       线索节点:统计节点们('线索').map((node,i)=>({node,count:i+2,流失:i,判无效:i===1?1:0,项目合并:i===1?1:0,重复线索:i===2?1:0,退回公海:i===0?2:0})),

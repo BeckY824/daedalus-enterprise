@@ -12,6 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
+import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -36,6 +37,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { notify } from "@/lib/enterprise/notify";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
   kind: 交接种类;
@@ -80,18 +82,11 @@ function 读个数(s: string): Record<string, number> {
   }
 }
 
-/** 一次 in 查带多少个 id：SQLite 一句的参数个数有上限，客户多的交接分段查 */
-const 每段 = 500;
-async function 分段查<T>(ids: string[], 查: (段: string[]) => Promise<T[]>): Promise<T[]> {
-  const 出: T[] = [];
-  for (let i = 0; i < ids.length; i += 每段) 出.push(...(await 查(ids.slice(i, i + 每段))));
-  return 出;
-}
 
 /**
- * 每笔待确认的转让，确认那一刻会一起转来几个项目（「全部 N 个项目（含 M 个同事在推的…）」那半句）。
+ * 每笔待确认的转让，确认那一刻会一起转来几个项目（「全部 N 个项目（同事在推的项目不随客户转）」那半句）。
  * 口径同原来逐笔调的 数转走的项目（carry-over-db.ts，企业版那一支）：只数此刻还归原负责人、不在公海的客户；
- * 线索公海里的 + 原负责人（客户挂占位账号的：进公海前负责人）自己的 + 同事占着待分配的，去掉已经归接手人的；另加同事在推的。
+ * 线索公海里的 + 原负责人（客户挂占位账号的：进公海前负责人）自己的 + 同事占着待分配的，去掉已经归接手人的；同事在推的不算（12-22 起不随客户转）。
  * 原来每笔查一轮、每位客户再查一条进公海记录，客户页每次加载都调（代码体检 5.2 N+1 第 2 条）：
  * 改成所有笔的客户、进公海记录、项目各一次 in 查，内存里按笔分，查库次数不随笔数、客户数涨。在 看全部 里调
  */
@@ -106,8 +101,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
   if (!要数.length) return 句;
   // 进公海前负责人（同 公海前负责人）：最近一条「换到现负责人」的进公海记录的 from，没有就是现负责人
   const 进公海前 = new Map<string, string | null>();
-  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: "pool-release" },
+  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { customerId: true, toOwnerId: true, fromOwnerId: true, at: true, id: true },
   }));
@@ -121,17 +115,16 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
     else 项目.set(p.customerId, [p]);
   }
   for (const { h, 还归他 } of 每笔) {
-    let 列名的 = 0, 同事的 = 0;
+    let 列名的 = 0;
     for (const c of 还归他) {
       const 主人 = 进公海前.get(`${c}|${h.fromUserId}`) ?? h.fromUserId;
       for (const p of 项目.get(c) ?? []) {
         if (p.ownerId !== h.toUserId && (p.pooledAt || p.ownerId === 主人 || p.awaitAssignAt)) 列名的++;
-        // 同 同事在推的项目（carry-over-db.ts）
-        if (!p.pooledAt && !p.awaitAssignAt && p.result === null && p.ownerId !== 主人 && p.ownerId !== h.toUserId && p.ownerId !== "") 同事的++;
+        // 12-22 起同事在推的项目不随客户转（负责人本人转客户一律不带，E-339:6），不再数
       }
     }
-    const 项目数 = 列名的 + 同事的;
-    if (项目数) 句.set(h.id, `全部 ${项目数} 个项目${同事的 ? `（含 ${同事的} 个同事在推的，负责人一起改成你）` : ""}`);
+    const 项目数 = 列名的;
+    if (项目数) 句.set(h.id, `全部 ${项目数} 个项目（同事在推的项目不随客户转）`);
   }
   return 句;
 }
@@ -166,7 +159,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.flatMap((h) => [h.fromUserId, h.toUserId, h.byUserId]))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     const 前几位 = 行.flatMap((h) => 读ids(h.customerIds).slice(0, 列几位));
     const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 }))).map((c) => [c.id, 客户显名(c)]));
-    // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的只给个数（P-转-07、X-49）
+    // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的 12-22 起不随客户转、不再数（原 P-转-07、X-49）
     const 项目句 = await 转让项目句(行.filter((h) => h.kind === "转让"));
     // 离职单条交项目：项目名（看板上交的是挂在别人客户上的项目，接手人要知道是哪个）
     const 项目ids = 行.filter((h) => h.kind === "离职").flatMap((h) => 读ids(h.projectIds).slice(0, 列几位));
@@ -179,7 +172,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
         从: 人.get(h.fromUserId) ?? "（已删除的成员）", 给: 人.get(h.toUserId) ?? "（已删除的成员）", 发起人: 人.get(h.byUserId) ?? "（已删除的成员）",
         自己的: h.fromUserId === h.byUserId,
         // 转让里市场转给销售的待办、计划不搬（P-转-10）；离职和别的转让都带走。确认时只转不在公海的，这里同样按不在公海判。
-        // 转让：名下全部项目都转（同事在推的、待分配的一起，P-转-07 Even 口径）；离职：在职同事负责的不动（P-转-14）
+        // 转让：名下自己的项目转（同事待分配的照旧跟着；同事在推的 12-22 起不随客户转）；离职：在职同事负责的不动（P-转-14）
         确认说明: h.kind !== "转让"
           ? 离职确认说明(离职范围of(h.way))
           : org && 算市场转客户(org, { salesOwnerId: h.fromUserId, pool: null }, h.toUserId)
@@ -228,13 +221,13 @@ function 刷新() {
 
 /**
  * 确认了超持有上限（M-公海-18，11-09 拦；11-11 起核和转在同一个事务里）：交接回滚成待确认，那句话的后半句。
- * 拦的范围照旧：离职 = 此刻分拣给接手人的、转让 = 此刻还归原负责人的客户一起带过来的（他自己的、线索公海里的、同事待分配的、同事在推的），
+ * 拦的范围照旧：离职 = 此刻分拣给接手人的、转让 = 此刻还归原负责人的客户一起带过来的（他自己的、线索公海里的、同事待分配的；同事在推的 12-22 起不转），
  * 都是真转进接手人手上的，所以写完再数（整批核上限）就是原来事务外先数的那个数
  */
 
 /**
  * 接手人确认：到这时才真转。离职按此刻重新分拣（发起之后他名下又多出、少了的都对得上），给接手人的那半照离职老规矩转；
- * 转让只转此刻还归原负责人的（中间被人改给了别人的不动），名下的活照老规矩一起走（项目连同事在推的一起转，P-转-07）。
+ * 转让只转此刻还归原负责人的（中间被人改给了别人的不动），名下的活照老规矩一起走（项目只转自己的，同事在推的不随客户转，12-22）。
  * 「待确认 → 已确认」带着条件改，和撤回、拒收同时点只成一个
  */
 export async function 确认交接(id: string): Promise<结果> {
@@ -315,8 +308,11 @@ export async function 确认交接(id: string): Promise<结果> {
   }
 
   const ids = 读ids(h.customerIds);
+  // 待分配期间建的人不能转让（P-转-21、29M）：他自己发起的这笔，确认那一刻客户下他还占着待分配项目就不生效；交接留在待确认，分配后他再发起。
+  // 只看他本人发起的（byUserId = fromUserId）：上级发起的老转让交接不受这条管
+  if (h.byUserId === h.fromUserId && (await 待分配占位的客户(prisma, h.fromUserId, ids)).size) return { ok: false, error: 待分配转让不能生效 };
   // 发起之后名下线索进了验证（X-77）：先不确认，验证走完或撤回验证再来；交接留在待确认
-  const 验 = await 客户有验证中线索(prisma, (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: h.fromUserId }, select: { id: true } }))).map((c) => c.id));
+  const 验 = await 客户有验证中线索(prisma, (await 分段查(ids, (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: { id: true } })))).map((c) => c.id));
   if (验) return { ok: false, error: 验 };
   const org = await 权限组织();
   // 改客户负责人、名下的活和项目跟着走、核持有上限，一个事务做完（M-公海-18，11-11）：超了整笔回滚，交接还是待确认、什么都没转
@@ -324,8 +320,8 @@ export async function 确认交接(id: string): Promise<结果> {
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
-    const 还归他 = (await tx.customer.findMany({ where: { id: { in: ids }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } })).map((c) => c.id);
-    if (还归他.length) await tx.customer.updateMany({ where: { id: { in: 还归他 } }, data: { salesOwnerId: me.id } });
+    const 还归他 = (await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
+    for (const 段 of 分片(还归他)) await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: me.id } });
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);

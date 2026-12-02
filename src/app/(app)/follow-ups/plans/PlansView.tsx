@@ -42,6 +42,8 @@ type Plan = {
   有WhatsApp?: boolean;
   ownerId: string;
   ownerName: string;
+  /** 从谁手里接手带来的（原负责人姓名，E-597 四.3） */
+  接手自?: string;
   /** 回访计划（E-283）核得过时：客户名点了去它的交付结清项目（服务端 带回访去处） */
   回访去?: string;
 };
@@ -57,6 +59,8 @@ type Task = {
   customerName: string;
   ownerId: string;
   ownerName: string;
+  /** 从谁手里接手带来的（原负责人姓名，E-597 四.3） */
+  接手自?: string;
 };
 
 /** 旧记录未留存实际完成时间时保留 null，不拿编辑时间代替。 */
@@ -90,6 +94,7 @@ type 事项 = {
   ownerId: string;
   ownerName: string;
   回访去?: string;
+  接手自?: string;
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组，只能点进项目去改 */
@@ -102,10 +107,12 @@ const 计划成事项 = (p: Plan): 事项 => ({
   key: `plan:${p.id}`, kind: "plan", id: p.id, 标题: p.subject, 时间: p.plannedAt, 明确钟点: p.plannedHasTime, 方式: p.method, 版本: p.updatedAt,
   customerId: p.customerId, customerName: p.customerName, 有WhatsApp: p.有WhatsApp, ownerId: p.ownerId, ownerName: p.ownerName,
   ...(p.回访去 ? { 回访去: p.回访去 } : {}),
+  ...(p.接手自 ? { 接手自: p.接手自 } : {}),
 });
 const 待办成事项 = (t: Task): 事项 => ({
   key: `task:${t.id}`, kind: "task", id: t.id, 标题: t.title, 时间: t.dueAt, 明确钟点: t.dueHasTime, 版本: t.updatedAt,
   customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName,
+  ...(t.接手自 ? { 接手自: t.接手自 } : {}),
 });
 
 /**
@@ -584,6 +591,8 @@ function 组块({
                     : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
                   {x.方式 && <Tag style={{ margin: 0 }}>{x.方式}</Tag>}
                   <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
+                  {/* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3）；一行省略、悬停看全 */}
+                  {x.接手自 && <Tag className="plan-row-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
                 </span>
               </span>
               {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}

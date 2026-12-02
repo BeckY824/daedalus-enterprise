@@ -1,7 +1,9 @@
 "use client";
 
+import SinceLines, { 超时转起算行 } from "./SinceLines";
+import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { useSettingsNote } from "./InlineNote";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, Input, Select, Space, Switch, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -10,20 +12,24 @@ import SaveButton from "@/components/SaveButton";
 import { 角色名, 业务角色, 部门最多层数, 角色组合问题 } from "@/lib/sync/dept-policy";
 import BizRoleSelect, { 总管级 } from "./BizRoleSelect";
 import { 部门树, type 组织部门 } from "@/lib/enterprise/org-tree";
+import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
 import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/enterprise/edit-perm-table";
 import { 市场部门们 } from "@/lib/enterprise/market";
-import { 建部门, 改部门, 删部门, 设成员, 设规则, 设字段权限, 设改权限, 设市场部门, 设只看某人, 设回收站副手, 设无主线索复核人, type 成员改动 } from "./org-actions";
+import { 建部门, 改部门, 删部门, 设成员, 设规则, 设字段权限, 设改权限, 设市场部门, 设只看某人, 设回收站副手, 设可标已开票, 设无主线索复核人, type 成员改动 } from "./org-actions";
 import { 设不设配额, type 分配情况 } from "../leads/assign-actions";
 import LeadAssignCard from "./LeadAssignCard";
 import LineDeptCard from "./LineDeptCard";
 import OrgSyncCard from "./OrgSyncCard";
+import HistoryFromRow, { type 历史起算 } from "./HistoryFromRow";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export type 组织架构 = {
+  /** 超时自动转的两个起算时刻（只读，服务端排成北京时间；没给 = 不显示） */
+  起算时刻?: 起算时刻们;
   部门: 组织部门[];
   /** 在职的人；managerId = 手填的直属上级（停用了的当没填） */
   成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null }[];
@@ -44,6 +50,8 @@ export type 组织架构 = {
   线索分配: 分配情况 | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
+  /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
+  历史起算?: 历史起算;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */
   市场部门?: string[] | null;
   /** 逐人设的市场成员（11-01）：用户编号；部门不在市场部门也算 */
@@ -54,6 +62,12 @@ export type 组织架构 = {
   回收站副手?: string[];
   /** 无主线索复核人（11-18）：市场复核找不到建的人、客户创建人那两条链时由他复核；null = 没设，交系统管理员 */
   无主线索复核人?: string | null;
+  /** 可标已开票（12-15 第三批）：系统管理员之外能勾项目「已开票」的人；取消：30 天内财务和系统管理员都能，过 30 天只有系统管理员 */
+  可标已开票?: string[];
+  /** 能进「可标已开票」名单的人（E-373 ②：系统管理员和开票列表财务（E-618 按人写死），服务端 permissions.ts 能进开票名单 算好）；不在里面的不出现在下拉，已在名单里的标「不能标，请去掉」 */
+  可标已开票候选?: string[];
+  /** 名单里已停用（离职）的人：照留一项标「已停用，请去掉」，保存不拦（收回由系统管理员手动去掉） */
+  可标已开票停用?: { id: string; name: string }[];
 };
 type 结果 = Promise<{ ok: boolean; error?: string; 提示?: string; 要确认?: string }>;
 
@@ -174,8 +188,13 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
     删一行后果说得完（有子部门或人时删不了，服务端挡），用原地确认
   */
   const [编, set编] = useState<{ 建在?: string; 改?: string; 名: string; 上级: string | null } | null>(null);
+  const [已提醒, set已提醒] = useState(false);
   const 存编 = async () => {
     if (!编 || !编.名.trim()) return;
+    // B-09：旧名是线索分配按名兜底在用的（营销企划部 / 义乌档口），第一次点保存先说一句，再点才存
+    const 提醒 = 编.改 ? 改名兜底提醒(树.find((x) => x.d.id === 编.改)?.d.name ?? "", 编.名.trim()) : null;
+    if (提醒 && !已提醒) return void set已提醒(true);
+    set已提醒(false);
     const ok = 编.改
       ? await 跑("部门", () => 改部门(编.改!, { name: 编.名, parentId: 编.上级 }), `已改部门「${编.名.trim()}」`)
       : await 跑("部门", () => 建部门(编.名, 编.建在 ?? null), `已建部门「${编.名.trim()}」`);
@@ -250,6 +269,16 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
   const [副手草稿, set副手草稿] = useState<{ 基于: string; 人: string[] } | null>(null);
   const 副手 = 副手草稿 && 副手草稿.基于 === 页面副手 ? 副手草稿.人 : (value.回收站副手 ?? []);
   const 副手改了 = JSON.stringify(副手) !== 页面副手;
+  const 页面开票 = JSON.stringify(value.可标已开票 ?? []);
+  const [开票草稿, set开票草稿] = useState<{ 基于: string; 人: string[] } | null>(null);
+  const 开票人 = 开票草稿 && 开票草稿.基于 === 页面开票 ? 开票草稿.人 : (value.可标已开票 ?? []);
+  const 开票改了 = JSON.stringify(开票人) !== 页面开票;
+  // 可标已开票的候选（E-373 ②）：只列系统管理员和财务（职位或部门）的人（服务端算好的 可标已开票候选，设可标已开票 照拦）。
+  // 已经在名单里、后来不再符合的（调出了财务、改了角色、设了只看某人）照留一项、标明，好让人去掉，不显示成一串编号
+  const 开票候选 = new Set(value.可标已开票候选 ?? []);
+  const 开票选项: { value: string; name: string; label: ReactNode }[] = value.成员.filter((m) => 开票候选.has(m.id) || 开票人.includes(m.id)).map((m) => ({ value: m.id, name: m.name, label: 开票候选.has(m.id) ? m.name : <span title="已不符合条件（调出了财务、改了角色或设了只看某人），勾不进去">{`${m.name}（不能标，请去掉）`}</span> }));
+  const 停用开票 = (value.可标已开票停用 ?? []).filter((u) => 开票人.includes(u.id));
+  开票选项.push(...停用开票.map((u) => ({ value: u.id, name: u.name, label: <span title="已停用（离职），不能再标已开票，请去掉；他之前勾的照旧留">{`${u.name}（已停用，请去掉）`}</span> })));
   const 页面无主 = value.无主线索复核人 ?? null;
   const [无主草稿, set无主草稿] = useState<{ 基于: string | null; 人: string | null } | null>(null);
   const 无主 = 无主草稿 && 无主草稿.基于 === 页面无主 ? 无主草稿.人 : 页面无主;
@@ -283,6 +312,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                   {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
+              {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
+              {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} />}
               {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
               {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
                 <div className="org-rule org-rule-sub">
@@ -305,7 +336,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
 
       {能改 && <OrgSyncCard />}
 
-      <Card title="字段权限" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
+      <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
           打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码）。
           没动过的格都是能改。总管理不受限。「用推荐表」填的是我们建议的默认（成交段渠道、市场只能看，项目组员只改备注），保存后再打开规则。
@@ -404,8 +435,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               {断 && <Tag color="warning">上级断了</Tag>}
               {能改 && (
                 <span className="team-dept-acts">
-                  {n < 部门最多层数 && !断 && <Button size="small" type="link" onClick={() => set编({ 建在: d.id, 名: "", 上级: d.id })}>加子部门</Button>}
-                  <Button size="small" type="link" onClick={() => set编({ 改: d.id, 名: d.name, 上级: d.parentId })}>改</Button>
+                  {n < 部门最多层数 && !断 && <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 建在: d.id, 名: "", 上级: d.id }); }}>加子部门</Button>}
+                  <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 改: d.id, 名: d.name, 上级: d.parentId }); }}>改</Button>
                   <InlineConfirm 问="有子部门或人时删不了" 是="删" 做={() => 跑("部门", () => 删部门(d.id), `删了部门「${d.name}」`).then((ok) => ({ ok }))}>
                     <Button size="small" type="link" danger>删</Button>
                   </InlineConfirm>
@@ -414,14 +445,15 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               {编 && (编.改 === d.id || 编.建在 === d.id) && (
                 <div className="team-dept-edit" role="group" aria-label={编.改 ? `改部门「${d.name}」` : `在「${d.name}」下面建子部门`}>
                   <Input autoFocus size="small" maxLength={40} aria-label="部门名字" placeholder="部门名字，如：内贸一组" value={编.名}
-                    onChange={(e) => set编({ ...编, 名: e.target.value })} onPressEnter={() => void 存编()}
-                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set编(null); } }} />
+                    onChange={(e) => { set已提醒(false); set编({ ...编, 名: e.target.value }); }} onPressEnter={() => void 存编()}
+                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set已提醒(false); set编(null); } }} />
                   {编.改 && (
                     <Select size="small" className="team-dept-parent" aria-label="上级部门" value={编.上级 ?? "__顶"}
                       options={[{ value: "__顶", label: "（一级部门，没有上级）" }, ...可挪到(d)]} onChange={(v: string) => set编({ ...编, 上级: v === "__顶" ? null : v })} />
                   )}
-                  <Button size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? "保存" : "建"}</Button>
-                  <Button size="small" onClick={() => set编(null)}>取消</Button>
+                  <Button size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
+                  <Button size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
+                  {已提醒 && 编.改 && 改名兜底提醒(d.name, 编.名.trim()) && <p className="team-dept-warn" role="alert" data-testid="dept-rename-warn">{改名兜底提醒(d.name, 编.名.trim())}</p>}
                 </div>
               )}
             </div>
@@ -476,6 +508,20 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         )}
       </Card>
 
+      <Card title="可标已开票" extra={只看} data-testid="org-invoice-markers" data-set-find="已开票 开票">
+        <p className="muted">系统管理员之外，这些人也能在项目上勾「已开票」，看得到的项目都能勾（勾了的项目不能合并）；取消已开票标记：勾上后 30 天内他们自己能取消，过了 30 天只有系统管理员能取消。只能选系统管理员和财务（职位是财务，或在财务部门）的人。点名字上的 × 再保存就收回，他之前勾的照旧留在项目和历史变更里。</p>
+        <Select mode="multiple" allowClear className="org-pick" aria-label="可标已开票" disabled={!能改 || 忙("开票")}
+          placeholder="没有（只有系统管理员能勾）" optionFilterProp="name"
+          value={开票人} onChange={(v: string[]) => set开票草稿({ 基于: 页面开票, 人: v })}
+          options={开票选项} />
+        {能改 && (
+          <Space wrap className="org-save-row">
+            <SaveButton disabled={!开票改了 || 忙("开票")} data-testid="org-invoice-markers-save" 做={() => 存("开票", () => 设可标已开票(开票人))}>保存</SaveButton>
+            <Button disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
+          </Space>
+        )}
+      </Card>
+
       <Card title="无主线索复核人" extra={只看} data-testid="org-orphan-reviewer">
         <p className="muted">线索判无效、交市场复核时，先找建这条线索的市场成员和他的直属市场管理，再找客户创建人和他的直属市场管理；都找不到（系统补建的、建的人离职了又没有直属市场管理）就交给这位复核、发通知给他。没设交系统管理员。</p>
         <Select allowClear showSearch className="org-pick" aria-label="无主线索复核人" disabled={!能改 || 忙("无主")}
@@ -490,7 +536,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         )}
       </Card>
 
-      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人">
+      <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人 销售教练">
         <p className="muted">业务线用来分线索：内贸线索只分给内贸的人，外贸同理，「两边都做」两种都能分到。虚线上级只能看他的客户，不能改、不能转。
           「只看某人」：这个人只看选中的人建的、负责的数据（公海照常），不当负责人、不能改；设了的人不能当别人的直属上级。</p>
         <ul className="team-dept-members" data-testid="org-members">

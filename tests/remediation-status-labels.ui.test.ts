@@ -6,10 +6,12 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "business-form-boundaries", setup(b) {
   b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "router", namespace: "qa" }));
   b.onResolve({ filter: /\/EmptyState$/ }, () => ({ path: "demo", namespace: "qa" }));
+  b.onResolve({ filter: /\/HolidayCard$/ }, () => ({ path: "holiday", namespace: "qa" }));
   b.onResolve({ filter: /^\.\/actions$/ }, a => a.importer.endsWith("BusinessSettingsTab.tsx") ? ({ path: "save", namespace: "qa" }) : undefined);
   b.onLoad({ filter: /.*/, namespace: "qa" }, a => ({ resolveDir: process.cwd(), contents: a.path === "router"
     ? "export const useRouter=()=>({refresh:()=>window.__refresh++})"
     : a.path === "demo" ? "export function DemoDataSection(){return null}"
+    : a.path === "holiday" ? "export default function HolidayCard(){return null}"
     : "export async function saveBusinessSettings(v){window.__calls.push(v);if(window.__fail)throw Error('offline');return {ok:true}}" }));
 } };
 beforeAll(async () => {

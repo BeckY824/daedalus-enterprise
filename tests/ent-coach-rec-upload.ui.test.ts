@@ -113,6 +113,7 @@ it("开关关着：下拉只有写点评、录音点评，没有传录音文件"
   await page.getByTestId("coach-review-write").waitFor();
   expect(await page.getByTestId("coach-review-upload").count()).toBe(0);
   expect(await page.locator(".rec-head-menu .ant-dropdown-menu-item").count()).toBe(2);
+  expect(await page.locator(".rec-head-menu").innerText()).not.toContain("上传做转写");
   expect(errors).toEqual([]);
   await page.close();
 });
@@ -120,8 +121,12 @@ it("开关关着：下拉只有写点评、录音点评，没有传录音文件"
 it("开着、电脑：下拉多一项传录音文件；选 12MB 文件 → 3 片 → 传完出待提交卡、刷新页面", async () => {
   const { page, errors } = await open("form", { 草稿们: [] }, 1280);
   await page.getByTestId("coach-topic-new").click();
+  // E-539：点之前（下拉里两项录音入口的第二行）就写明录音会上传做转写
+  expect(await page.getByTestId("coach-review-upload").innerText()).toContain("录音会上传做转写");
+  expect(await page.getByTestId("coach-review-voice").innerText()).toContain("录音会上传做转写");
   await page.getByTestId("coach-review-upload").click();
   await page.getByTestId("crec-upload").waitFor();
+  expect(await page.getByTestId("crec-upload-notice").innerText()).toContain("录音会上传做转写");
   expect(await page.getByTestId("crec-start").isDisabled()).toBe(true);
   await page.getByTestId("crec-file").setInputFiles(文件("通话录音.m4a", 12 * MB));
   expect(await page.getByTestId("crec-file-info").innerText()).toContain("12.0MB");
@@ -159,6 +164,8 @@ it("提交整理（PR4）：点了 POST submit、卡上变「正在转写」带�
   await 灰.page.getByTestId("coach-topic-new").click();
   await 灰.page.getByTestId("coach-review-write").waitFor();
   expect(await 灰.page.getByTestId("coach-review-upload").count()).toBe(0);
+  // E-539：自检不过时下拉里不出「录音会上传做转写」
+  expect(await 灰.page.locator(".rec-head-menu").innerText()).not.toContain("录音会上传做转写");
   await 灰.page.close();
 });
 
@@ -280,6 +287,7 @@ it("手机 390：底部选择板三项、每项 ≥44 高；传文件框整屏�
   const 项 = await page.locator(".crec-sheet-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(项.length).toBe(3);
   for (const h of 项) expect(h).toBeGreaterThanOrEqual(44);
+  expect(await page.getByTestId("coach-review-sheet").innerText()).toContain("录音会上传做转写");
   expect(await 没撑出(page)).toEqual([]);
   await page.locator(".crec-sheet-item").nth(1).click();
   await page.getByTestId("crec-upload").waitFor();

@@ -155,6 +155,8 @@ type 换客户明细 = {
   /** 这次改指的沟通、卡点 id */
   沟通们?: string[];
   卡点们?: string[];
+  /** 项目上的客户终止凭证（EntInvalidProof）：customerId 同步换，撤回时改回 */
+  凭证们?: string[];
   /** 项目关联客户里本来就有目标客户的那行（连身份），整行 */
   删掉关联?: Record<string, unknown>[];
   /** 重复咨询原始客户、序号的原值和新值 */
@@ -176,6 +178,8 @@ async function 挪项目(tx: Tx, p: 项目行, 原: 客户行, 目标: 客户行
   const 沟通 = 沟通们.length;
   const 卡点们 = (await tx.entBlocker.findMany({ where: { projectId: p.id, customerId: 原.id }, select: { id: true } })).map((x) => x.id);
   if (卡点们.length) await tx.entBlocker.updateMany({ where: { id: { in: 卡点们 } }, data: { customerId: 目标.id } });
+  const 凭证们 = (await tx.entInvalidProof.findMany({ where: { projectId: p.id, customerId: 原.id }, select: { id: true } })).map((x) => x.id);
+  if (凭证们.length) await tx.entInvalidProof.updateMany({ where: { id: { in: 凭证们 } }, data: { customerId: 目标.id } });
   const 删掉关联 = await tx.projectCustomer.findMany({ where: { projectId: p.id, customerId: 目标.id } });
   if (删掉关联.length) await tx.projectCustomer.deleteMany({ where: { id: { in: 删掉关联.map((x) => x.id) } } });
   // 项目联系人挂靠到目标客户（主客户就是目标客户的、已挂着的跳过）
@@ -187,7 +191,7 @@ async function 挪项目(tx: Tx, p: 项目行, 原: 客户行, 目标: 客户行
   const 要挂 = 人们.filter((id) => !已在.has(id));
   const 挂靠行 = 要挂.length ? (await tx.contactCustomer.createManyAndReturn({ data: 要挂.map((contactId) => ({ contactId, customerId: 目标.id, note: 挂靠说明 })), select: { id: true } })).map((x) => x.id) : [];
   const 话 = `项目换客户：「${p.name}」从「${名(原)}」${客户编号文字(原.customerNo) ?? ""}换到「${名(目标)}」${客户编号文字(目标.customerNo) ?? ""}（${沟通} 条沟通${要挂.length ? `，${要挂.length} 位项目联系人挂靠过去` : ""}）`;
-  const 明: 换客户明细 = { projectId: p.id, 从: 原.id, 到: 目标.id, 沟通, 挂靠: 要挂, 版本: 2, 挂靠行, 沟通们, 卡点们, 删掉关联, ...(重复 ? { 重复 } : {}) };
+  const 明: 换客户明细 = { projectId: p.id, 从: 原.id, 到: 目标.id, 沟通, 挂靠: 要挂, 版本: 2, 挂靠行, 沟通们, 卡点们, 凭证们, 删掉关联, ...(重复 ? { 重复 } : {}) };
   const detail = JSON.stringify(明);
   const 项目日志 = await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 换客户动作, entity: "Project", entityId: p.id, at: 现在, summary: 话, detail }, select: { id: true } });
   await tx.auditLog.createMany({
@@ -283,6 +287,7 @@ async function 反着挪(tx: Tx, p: 项目行, 明: 换客户明细): Promise<vo
   await tx.project.update({ where: { id: p.id }, data: { customerId: 从, ...(重复还是 ? { repeatOfCustomerId: 重复!.原客户, repeatSeq: 重复!.原序 } : {}) } });
   if (明.沟通们?.length) await tx.followUp.updateMany({ where: { id: { in: 明.沟通们 }, customerId: 到 }, data: { customerId: 从 } });
   if (明.卡点们?.length) await tx.entBlocker.updateMany({ where: { id: { in: 明.卡点们 }, customerId: 到 }, data: { customerId: 从 } });
+  if (明.凭证们?.length) await tx.entInvalidProof.updateMany({ where: { id: { in: 明.凭证们 }, customerId: 到 }, data: { customerId: 从 } });
   if (明.挂靠行?.length) await tx.contactCustomer.deleteMany({ where: { id: { in: 明.挂靠行 }, customerId: 到, note: 挂靠说明 } });
   for (const r of 明.删掉关联 ?? []) {
     const 有 = await tx.projectCustomer.findFirst({ where: { projectId: p.id, customerId: r.customerId as string }, select: { id: true } });

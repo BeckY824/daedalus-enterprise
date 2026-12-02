@@ -26,7 +26,6 @@
   --violet: #a78bfa; --violet-bg: rgb(167 139 250 / 12%); --violet-text: #b7a3f7; /* 紫 75% 混正文色，暗底上比 --violet 亮一档 */
   --pencil: var(--text-faint); --pencil-text: var(--text-muted);
   --heat-on: var(--brand); --heat-off: var(--line);
-  --seal: var(--ink);
   --nav-on-bg: var(--brand-bg); --nav-on-fg: var(--brand-deep);
   --logo-frame: #e6ebf2; --logo-line: #6f97ff;
   --card-raise-a: 0.3;

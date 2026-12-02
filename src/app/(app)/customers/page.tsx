@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { prisma } from "@/lib/prisma";
+import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
+import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import VerifyInbox from "../projects/VerifyInbox";
@@ -405,6 +407,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 待复核们 = 待复核原.map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
   const 视图 = (
     <CustomersView
+      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} /> : undefined}
       待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -418,6 +421,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能删={删挡 == null}
       删不了ids={企 ? rows.filter((r) => !能删除(me, 删权限org, r.pool ? null : r.salesOwnerId)).map((r) => r.id) : []}
       // P-公海-05：这一页里我放不回公海的（和服务端 放进公海 同一个判定）；勾的全是放不了的，批量条不摆「放回公海」
+      // 市场成员手里的客户分给销售是分配（P-转-17），不拦：这些行不灰
+      转让待分配ids={企 ? [...(await 待分配占位的客户(prisma, me.id, rows.filter((r) => !r.pool && !(删权限org && 客户在市场手里(删权限org, { salesOwnerId: r.salesOwnerId, pool: null }))).map((r) => r.id)))] : []}
+      转让待分配话={待分配不能转让}
       放不了ids={rows.filter((r) => !能放回客户公海(me, { salesOwnerId: r.salesOwnerId, 在公海: !!r.pool }, 删权限org)).map((r) => r.id)}
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
@@ -518,12 +524,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       出口叫法={组织规则?.阶段.出口叫法}
     />
   );
-  // 没有等确认的交接就只放列表，和原来一样
-  if (!交接 || (!交接.等我确认.length && !交接.我发起的.length)) return 视图;
-  return (
-    <>
-      <HandoverPending {...交接} 候选={users} 我={me.id} />
-      {视图}
-    </>
-  );
+  // 交接条走插槽（交接条=），有没有交接页根都是同一个 CustomersView：以前没交接直接回视图、有交接换成 Fragment，提交转让后根节点一变视图被重挂
+  return 视图;
 }

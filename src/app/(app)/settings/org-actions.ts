@@ -13,14 +13,16 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
-import { 超时转重新起算 } from "@/lib/enterprise/reply-overdue";
+import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
+import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
 import type { Prisma } from "@/generated/prisma";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 名单只限财务话 } from "@/lib/project/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
@@ -370,6 +372,66 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
   }
 }
 
+/** 北京日期（YYYY-MM-DD）→ 那天北京 00:00 的时刻；不是真有的日期 = null */
+function 北京零点(日: unknown): Date | null {
+  if (typeof 日 !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(日)) return null;
+  const t = new Date(`${日}T00:00:00+08:00`);
+  return Number.isNaN(t.getTime()) || 北京日(t) !== 日 ? null : t;
+}
+/** 只许填今天（北京）之后的日期：填今天或更早，一存就让历史线索当场进链 */
+function 日期问题(日: unknown, 现在: Date): { t: Date } | { error: string } {
+  const t = 北京零点(日);
+  if (!t) return { error: "日期不对，请重新选" };
+  if ((日 as string) <= 北京日(现在)) return { error: "只能选今天以后的日期" };
+  return { t };
+}
+
+/**
+ * 设置 → 组织规则 →「历史数据起算日期」（E-572）：填一个北京日期 = 那天起算（存成那天北京 00:00 的 ISO 时刻，读取处 reply-overdue.ts 历史起算时刻；界面和确认框说的是「当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00」，夜里和休息日扫描本来就不执行）；
+ * 空 = 不启用。只许今天以后的日期；清空随时可以。只有能管设置的系统管理员能改（同 设规则），每次改留操作记录（改前、改后）
+ */
+export async function 设历史起算日期(日期: string | null): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  const 现在 = new Date();
+  let 新: Date | null = null;
+  if (日期 != null && 日期 !== "") {
+    const r = 日期问题(日期, 现在);
+    if ("error" in r) return { ok: false, error: r.error };
+    新 = r.t;
+  }
+  try {
+    const 原值 = await getSetting<unknown>(历史起算key);
+    const 原时 = typeof 原值 === "string" ? new Date(原值) : null;
+    const 改前 = 原时 && !Number.isNaN(原时.getTime()) ? 北京日(原时) : "不启用";
+    const 改后 = 新 ? 北京日(新) : "不启用";
+    if (改前 === 改后) return { ok: true };
+    await setSetting(历史起算key, 新 ? 新.toISOString() : null);
+    await recordAudit({
+      user: who.me, action: "update", entity: "Setting", entityId: 历史起算key,
+      summary: `改历史数据起算日期：${改前} → ${改后}`, detail: { 改前, 改后 },
+    });
+    改完了();
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 保存前看一眼：按当前数据，这个日期起算会有多少条历史线索进计时。数 = null：候选太多或算得慢，不给数（确认框写「条数这会儿算不出来；起算当天会按上面的规则开始计时」） */
+export async function 预估历史起算(日期: string): Promise<{ ok: true; 数: number | null } | { ok: false; error: string }> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  const r = 日期问题(日期, new Date());
+  if ("error" in r) return { ok: false, error: r.error };
+  try {
+    return { ok: true, 数: await 历史进计时预估(r.t) };
+  } catch (e) {
+    console.error("[历史起算预估]", e);
+    return { ok: true, 数: null };
+  }
+}
+
 /** 「后台设置谁能改」里管的那几样（字段权限表等）：企业版，再按表查；能改给 me，不能改给那句话 */
 async function 能改这项(项: 设置项名): Promise<{ me: SessionUser } | { error: string }> {
   if (!企业版()) return { error: "这是企业版组织架构里的设置" };
@@ -506,6 +568,45 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
     await setSetting(回收站副手键, 存);
     const 名 = 设.length ? (await prisma.user.findMany({ where: { id: { in: 设 } }, select: { name: true } })).map((u) => u.name).join("、") : "清空";
     await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 回收站副手键, summary: `改回收站副手（${名}）`, detail: 存 });
+    改完了();
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/**
+ * 可标已开票（12-15 第三批，客户 E-337 / E-373）：系统管理员之外能勾项目「已开票」的人（不新增角色）；取消仍只有系统管理员、限勾后 30 天内。
+ * 只能选系统管理员和 开票列表财务（E-618 按人写死）里的人（E-373 ②，permissions.ts 能进开票名单）；销售教练、设了「只看某人」的人、不在写死名单的只读管理员不能进（名单里的只读管理员可以）。空 = 清空。
+ * 已在名单里、后来不再符合的人照留（设置页标「不能标，请去掉」，勾的时候服务端按当下拦），只拦新加进来的。
+ * 收回（从名单去掉）记一条操作日志写清加了谁、收回了谁；他之前勾的不动（E-373 ③）
+ */
+export async function 设可标已开票(ids: unknown): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  try {
+    const 设 = 规整市场部门(ids);
+    if (!设) return { ok: false, error: "选的人不对，刷新再试" };
+    const org = await 读组织();
+    // 名单原文（含已停用的）：停用的人本来就在名单里的照留，不拦整笔保存（收回由系统管理员手动去掉，不自动剔人）
+    const 原文 = 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value);
+    const 原 = new Set(原文);
+    const 新加 = 设.filter((id) => !原.has(id));
+    const 不在组织 = 设.filter((id) => !org.成员.has(id) && !原.has(id));
+    if (不在组织.length) {
+      const 停用的 = await prisma.user.findMany({ where: { id: { in: 不在组织 }, active: false }, select: { id: true, name: true } });
+      if (停用的.length) return { ok: false, error: `${停用的.map((u) => u.name).join("、")} 已停用，不能加进名单，请先去掉再保存` };
+      return { ok: false, error: "选的人有的已经不在组织里了，刷新再选" };
+    }
+    if (新加.some((id) => org.只看某人?.has(id) || (只读角色({ id }, org) && !能进开票名单(id, org)))) return { ok: false, error: "销售教练、设了「只看某人」的人、不在开票名单的只读管理员不能标已开票，换一位" };
+    if (新加.some((id) => !能进开票名单(id, org))) return { ok: false, error: `${名单只限财务话}，换一位` };
+    const 收回 = [...原].filter((id) => !设.includes(id));
+    const 存 = 设.length ? 设 : null;
+    await setSetting(可标已开票键, 存);
+    const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...新加, ...收回] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const 叫 = (xs: string[]) => xs.map((id) => 名.get(id) ?? "已不在的成员").join("、");
+    const 段 = [...(新加.length ? [`加上 ${叫(新加)}`] : []), ...(收回.length ? [`收回 ${叫(收回)}（之前勾的不动）`] : [])];
+    await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 可标已开票键, summary: `改可标已开票名单：${段.join("；") || "没变"}`, detail: { 名单: 存, 加上: 新加, 收回 } });
     改完了();
     return { ok: true };
   } catch (e) {

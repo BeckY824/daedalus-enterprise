@@ -9,6 +9,7 @@
  * 撤销（P-撤销-01 按原样回滚）：补的还成空、公海领取还回原值，都只在这一格还是我们写进去的那个值时才还
  */
 import type { Prisma } from "@/generated/prisma";
+import { 分段写 } from "@/lib/sql-chunk";
 import { 客户分配叫法, 是客户分配项, 客户分配序号 } from "./dict";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
@@ -59,7 +60,7 @@ export async function 还补的客户分配(db: 库, customerIds: unknown, 只�
   if (!ids.length) return;
   const 叫法 = await 客户分配叫法(客户分配序号.非自持, db);
   if (!叫法) return;
-  await db.customer.updateMany({ where: { id: { in: ids }, assignWay: 叫法 }, data: { assignWay: null } });
+  await 分段写(ids, (段) => db.customer.updateMany({ where: { id: { in: 段 }, assignWay: 叫法 }, data: { assignWay: null } }));
 }
 
 /**

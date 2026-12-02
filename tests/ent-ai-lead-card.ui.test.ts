@@ -24,11 +24,12 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
+  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -293,6 +294,39 @@ it("撞上公海转领取并记沟通（F-054）：勾了存截图，对话截�
   }
 });
 
+// 待办 736：撞同事的号走完「重复咨询」出口建成后，卡片置已处理（回执一行），不再留着可点的确认 / 忽略
+it("撞同事的号：重复咨询那一步建成后，卡片收成回执，确认键没了（再点会被撞号拦下）", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞同事", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("repeat-stub").click();
+    await page.locator(".prop-done").waitFor();
+    expect(await page.locator(".prop-ok").count()).toBe(0);
+    expect(await page.locator(".prop-done").innerText()).toContain("已交给销售");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 出口 C 没建成（框里取消 / 没交成，回调不调 建了）：卡片不置已处理，确认 / 忽略键还在、没有已处理落印（small-1129c 带来的口径，补在 1129 的 repeat-stub 上）
+it("撞同事的号：重复咨询那一步没建成（回调不调 建了），确认 / 忽略键还在、没有回执", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => { Reflect.set(window, "__撞同事", true); Reflect.set(window, "__不建", true); });
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("repeat-stub").click();
+    await page.waitForTimeout(300);
+    expect(await page.locator(".prop-done").count()).toBe(0);
+    expect(await page.locator(".prop-ok").count()).toBe(1);
+    expect(await page.locator(".prop-no").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 // 11-18：市场成员选自动分配，业务线换成可改的「分配方向」：默认 区域 → 手机号 → 我的事业部，写明来源；只写城市也算区域；判不出显示未填提示，确认不卡业务线
 it("市场自动分配：分配方向默认按区域 / 电话 / 本人事业部，写明来源；改了交上去（1024）", async () => {
   const 没手机 = { phone: "", 联系方式: [{ kind: "email", value: "a@b.test" }] };
@@ -463,6 +497,66 @@ it("撞上自己名下的同名客户：卡上出现「记到这位客户上」�
     await 钮.click();
     await page.waitForFunction(() => Reflect.get(window, "__选项"));
     expect(await page.evaluate(() => Reflect.get(window, "__选项"))).toEqual({ 记到客户: "c7" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("撞上已标无效的客户、恢复后：市场成员接上「领取并记沟通」；不是市场成员提示去公海领取 / 分配（Z6 r3）", async () => {
+  for (const [查, 该有, 领] of [
+    [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000", 市场可领: true }, "在公海", true],
+    [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000" }, "已恢复，可去公海领取 / 分配", false],
+  ] as const) {
+    const { page, errors } = await open(1280);
+    try {
+      await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+      await 选(page, "分配方式", "自动分配");
+      await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+      if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+      await 格(page, "下一步计划").locator("input").fill("发报价单");
+      await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+      await page.locator(".prop-ok").click();
+      await page.getByTestId("restore-stub").click();
+      await page.locator(".prop-err").getByText(该有, { exact: false }).waitFor();
+      expect(await page.getByTestId("claim-stub").count()).toBe(领 ? 1 : 0);
+      expect((await page.locator(".prop-err").innerText()).match(/公海领取/g)?.length ?? 0).toBeLessThanOrEqual(1);
+      expect(await page.getByTestId("restore-stub").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("别人先恢复了、本卡后点恢复：卡上显示服务端那句「已被别人恢复，现在是公海待捞」，不自己拼「已恢复」（Z6 r6）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000" };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "已被别人恢复，现在是公海待捞", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    await page.locator(".prop-err").getByText("已被别人恢复，现在是公海待捞", { exact: true }).waitFor();
+    expect(await page.locator(".prop-err").innerText()).not.toContain("已恢复，可去公海领取");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("两次恢复之间客户被删：重查是「首次录入」，卡上不挂红框（Z6 r6 可改2）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "首次录入", 提示: "首次录入，未发现重复", 值: "13812000000" };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "首次录入，未发现重复", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    await expect.poll(() => page.getByTestId("restore-stub").count()).toBe(0);
+    expect(await page.locator(".prop-err").filter({ hasText: "首次录入" }).count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

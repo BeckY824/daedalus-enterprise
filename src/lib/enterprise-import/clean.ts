@@ -38,6 +38,7 @@ import { 联系人号查重键 } from "../enterprise/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
+import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
@@ -421,6 +422,9 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     出问题(r, "提醒", "负责人对不上", `${叫}「${写法}」对不上我们这边的成员，${m.默认负责人Id ? "先落到默认负责人名下" : `也没指定默认负责人：${没人落}`}`);
     return m.默认负责人Id;
   };
+
+  /** 原表创建人 → 在职账号：同负责人的名字 / 邮箱对法（m.负责人），重名 / 对不上 / 没写都返回 undefined（记导入账号） */
+  const 创建人 = (写法: string | undefined): string | undefined => (写法 && m.负责人[写法]) || undefined;
 
   /**
    * 电话格：是号码就规整；写的是邮箱 / 「微信：xx」/「WhatsApp：xx」的放进对应的格子；
@@ -1104,7 +1108,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         if (!全称 && !目标) {
           出问题(r, "提醒", "没有全称", `没有客户全称，照常导入（不补名）；这家的联系人、${m.项目 ? "项目" : "商机"}、跟进只能按「所属客户 ID」挂，按客户名称挂不上`);
         }
-        const w = 收(r, 值, { 目标 });
+        const w = 收(r, 值, { 目标, 创建人: 创建人(s.值.creator) });
         if (键) 同号.set(键, w);
         批客户.set(r.外部ID, w);
         记号键(r.外部ID);
@@ -1116,13 +1120,17 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const 号 = 认电话(r, s.值.phone, 附加);
         附加.push(...号.另.map((x) => `另一个电话：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
+        // E-698：线索带的联系人名同样去渠道词，原名进线索备注
+        const 清线索联系人 = 去联系人名渠道词(s.值.contact);
+        const 线索联系人 = 清线索联系人.名;
+        if (清线索联系人.原文) 附加.push(原名备注(清线索联系人.原文));
         if (号.wechat) 附加.push(`微信：${号.wechat}`);
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);
         收(
           r,
           {
             name: s.值.name,
-            contact: s.值.contact ?? null,
+            contact: 线索联系人 ?? null,
             phone: 号.phone || null,
             email,
             industry: s.值.industry ?? null,
@@ -1147,9 +1155,12 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const wechat = 补格(s.值.wechat, 号.wechat, "微信", 附加);
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);
         const 新 = 联系人新格(r, s.值, 附加);
+        // E-698：名字里夹带的渠道词（「/ 微信」这类）去掉，原名并进备注；已有数据不动
+        const 清名 = 去联系人名渠道词(s.值.name);
+        if (清名.原文) 附加.push(原名备注(清名.原文));
         const 值: 待写["值"] = {
           ...新,
-          name: s.值.name,
+          name: 清名.名 ?? null,
           position: s.值.position ?? null,
           phone: 号.phone || null,
           email,
@@ -1158,7 +1169,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           remark: 拼备注(s.值.remark, ...附加),
         };
         查联系人号(r, 值, 目标?.本地ID);
-        收(r, 值, { 父客户, 目标 });
+        收(r, 值, { 父客户, 目标, 创建人: 创建人(s.值.creator) });
         continue;
       }
 

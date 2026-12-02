@@ -9,6 +9,7 @@
  *   - 无效：老板、主管能标；标了领不了、分不了；只有老板能恢复；都留审计
  *   - 筛排：属性 → 关键词 → 快捷 → 排序；按钮上的数不受快捷本身影响
  */
+import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -120,7 +121,7 @@ describe("入池原因与快捷", () => {
     expect(项目入池类(null)).toBe("主动退回");
   });
   it("入池原因列：主动退回写退回原因，没选「—」；超时回收、离职交接写自己", () => {
-    expect(入池原因文字("主动退回", "回收原因：客户主动终止")).toBe("客户主动终止");
+    expect(入池原因文字("主动退回", "回收原因：线索质量不达标")).toBe("线索质量不达标");
     expect(入池原因文字("主动退回", "名下唯一的项目进了项目公海，客户一起放进公海；回收原因：其他：预算砍了")).toBe("其他：预算砍了");
     expect(入池原因文字("主动退回", "手动")).toBe("—");
     expect(入池原因文字("主动退回", null)).toBe("—");
@@ -265,6 +266,7 @@ async function 客户(ownerId: string) {
 async function 项目(ownerId: string, customerId: string, 补: Record<string, unknown> = {}) {
   return (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } })).id;
 }
+const 名字们 = async (ids: string[]) => (await Promise.all(ids.map(async (id) => 客户显名(await prisma.customer.findUniqueOrThrow({ where: { id } }))))).join("、");
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
 const 退回数 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolReturns;
 const 负责人 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
@@ -290,7 +292,7 @@ describe("退回次数", () => {
   it("放进公海 +1，撤销放进 −1，不到 0", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true, updated: 1 });
     expect(await 退回数(c)).toBe(1);
     expect(await 撤销公海("放进", [{ id: c, 值: "" }])).toMatchObject({ ok: true, updated: 1 });
     expect(await 退回数(c)).toBe(0);
@@ -363,7 +365,7 @@ describe("无效客户", () => {
   it("标无效带原因（P-界面-42）：字典「无效原因」里的才收、「其他」要写；原因记进审计，不覆盖入池原因", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    await 放进公海([c], "客户主动终止");
+    await 放进公海([c], "线索质量不达标");
     当(经理);
     expect(await 标无效客户([c], "不在字典里的原因")).toMatchObject({ ok: false });
     expect(await 标无效客户([c], "其他")).toMatchObject({ ok: false });
@@ -372,13 +374,13 @@ describe("无效客户", () => {
     const 审 = await prisma.auditLog.findFirstOrThrow({ where: { action: "pool-invalid", entityId: c } });
     expect(审.summary).toContain("原因：联系方式无效");
     expect(JSON.parse(审.detail!)).toEqual({ ids: [c], 原因: "联系方式无效" });
-    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toContain("客户主动终止");
+    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).reason).toContain("线索质量不达标");
   });
 
   it("业务员标不了、主管能标；标了谁都领不了、分不了；只有老板能恢复；都留审计", async () => {
     const c = await 客户(乙.id);
     当(乙);
-    await 放进公海([c], "客户主动终止");
+    await 放进公海([c], "线索质量不达标");
 
     当(丙);
     expect(await 标无效客户([c])).toEqual({ ok: false, error: "只有总管理和销售管理能标无效客户" });
@@ -394,7 +396,7 @@ describe("无效客户", () => {
     expect(await 分配公海([c], 丙.id)).toMatchObject({ ok: false });
     const 页 = await 读公海页(老板, { 快捷: "无效客户" }, 1, 20);
     // 无效是入池方式（红标），入池原因列照旧写退回原因
-    expect(页.行.map((r) => [r.customerId, r.类, r.入池原因])).toEqual([[c, "无效", "客户主动终止"]]);
+    expect(页.行.map((r) => [r.customerId, r.类, r.入池原因])).toEqual([[c, "无效", "线索质量不达标"]]);
 
     当(经理);
     expect(await 恢复有效客户([c])).toEqual({ ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" });
@@ -408,11 +410,58 @@ describe("无效客户", () => {
     expect(审计.map((a) => a.action)).toEqual(["pool-invalid", "pool-restore"]);
   });
 
+  it("一页里有效 3 个、无效 2 个：分配只分有效的，回执带「2 个标了无效，没分」；领取同样带「没领」；整页都有效不带", async () => {
+    当(乙);
+    const 有效 = [await 客户(乙.id), await 客户(乙.id), await 客户(乙.id)];
+    const 无效们 = [await 客户(乙.id), await 客户(乙.id)];
+    await 放进公海([...有效, ...无效们], "线索质量不达标");
+    当(经理);
+    expect(await 标无效客户(无效们)).toEqual({ ok: true, updated: 2, unchanged: 0 });
+
+    当(老板);
+    const 分 = await 分配公海([...有效, ...无效们], 丙.id);
+    expect(分).toMatchObject({ ok: true, updated: 3, 无效: 2, 无效说明: `这几个是无效客户，没分：${await 名字们(无效们)}` });
+    for (const c of 有效) expect(await 负责人(c)).toBe(丙.id);
+    for (const c of 无效们) expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
+
+    // 领取：同一套（有效的领走、无效的跳过），回执写「没领」
+    当(乙);
+    const 新 = await 客户(乙.id);
+    await 放进公海([新], "线索质量不达标");
+    当(丙);
+    const 领 = await 领取([新, ...无效们]);
+    expect(领).toMatchObject({ ok: true, updated: 1, 无效: 2, 无效说明: `这几个是无效客户，没领：${await 名字们(无效们)}` });
+    // 没有无效的：不带这两个字段
+    当(乙);
+    const 再 = await 客户(乙.id);
+    await 放进公海([再], "线索质量不达标");
+    当(老板);
+    expect(await 分配公海([再], 丙.id)).not.toHaveProperty("无效");
+  });
+
+  it("无效超过 10 个：回执只列前 10 个名字、后面写「等 n 个」；整批都是无效的报错里也逐个列名", async () => {
+    当(乙);
+    const 无效们: string[] = [];
+    for (let i = 0; i < 12; i++) 无效们.push(await 客户(乙.id));
+    const 有效 = await 客户(乙.id);
+    await 放进公海([有效, ...无效们], "线索质量不达标");
+    当(经理);
+    await 标无效客户(无效们);
+    当(老板);
+    const 分 = await 分配公海([有效, ...无效们], 丙.id);
+    expect(分).toMatchObject({ ok: true, updated: 1, 无效: 12, 无效说明: `这 12 个是无效客户，没分：${await 名字们(无效们.slice(0, 10))}等 12 个` });
+    const 全无效 = await 分配公海(无效们.slice(0, 3), 丙.id);
+    expect(全无效).toEqual({ ok: false, error: `这几个是无效客户，没分：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });
+    当(丙);
+    const 全领 = await 领取(无效们.slice(0, 3));
+    expect(全领).toEqual({ ok: false, error: `这几个是无效客户，没领：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });
+  });
+
   it("客户标了无效：从线索公海领它的项目也被拦", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    await 放进公海([c], "客户主动终止");
+    await 放进公海([c], "线索质量不达标");
     当(老板);
     await 标无效客户([c]);
     const r = await 领取公海项目(丙, p);
@@ -488,7 +537,7 @@ describe("关键词搜简称（11-17 客户抬头 PR-0）", () => {
     await 简称(a, "恒信");
     await 简称(b, "恒信达贸易");
     当(乙);
-    expect(await 放进公海([a, b, 不中], "客户主动终止")).toMatchObject({ ok: true, updated: 3 });
+    expect(await 放进公海([a, b, 不中], "线索质量不达标")).toMatchObject({ ok: true, updated: 3 });
     当(丙);
     // 读公海页按这个请求是谁认范围（回避）：搜之前切成这个人
     const 搜 = async (u: 人, keyword: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, { keyword }, 1, 20)).行.map((r) => r.customerId).sort()); };

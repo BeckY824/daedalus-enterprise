@@ -28,9 +28,12 @@ import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify";
 import { 忘掉企业版范围 } from "./visibility";
 import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge";
+import { 单已合并, 单已撤回 } from "./merge-kinds";
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
+import { 已开票拦合并, 已开票不能合并 } from "@/lib/project/invoiced-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
+import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
 
@@ -49,7 +52,7 @@ export const 项目合并撤回过期话 = `合并已超过 ${项目合并撤回
 
 const 项目列 = {
   id: true, name: true, customerId: true, ownerId: true, creatorId: true, phase: true, node: true, result: true, closedAt: true,
-  pooledAt: true, awaitAssignAt: true, deletedAt: true, channelId: true, bizLine: true, contractStatus: true, channel: { select: { channelOwnerId: true } },
+  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, channel: { select: { channelOwnerId: true } },
 } satisfies Prisma.ProjectSelect;
 type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
@@ -67,15 +70,16 @@ const 有值 = (v: unknown) => v !== null && v !== undefined && v !== "";
  */
 export const 能并的阶段: Record<"留下" | "并掉", readonly string[]> = { 留下: ["线索"], 并掉: ["线索"] };
 const 钱也能有: Record<"留下" | "并掉", boolean> = { 留下: false, 并掉: false };
-/** 已签合同（合同状态 = 已生效，proj-fields 生效的合同状态）：两边都拦（客户 E-331 必改 1）。开票库里没有字段，不判 */
+/** 已签合同（合同状态 = 已生效，proj-fields 生效的合同状态）：两边都拦（客户 E-331 必改 1）。已开票另见 invoiced-words 已开票拦合并（阶段和钱拦里并列调） */
 export const 已签合同的项目不能合并 = "已签合同的项目不能合并";
 export const 签了合同 = (p: { contractStatus?: string | null }) => p.contractStatus === 生效的合同状态;
 /** 候选里灰着列的那句：留下的那个到了商机 / 订单（能并的阶段.留下 之外），客户 E-331 必改 5「别让人以为功能坏了」 */
 export const 到商机订单不能合并 = "到商机 / 订单的项目暂不能合并";
-export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number }): string[] {
+export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number }): string[] {
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);
+  因.push(...已开票拦合并({ name: 名(p), invoiced: p.invoiced }));
   if (!钱也能有[角色] && 钱.回款) 因.push(`「${名(p)}」有回款，不能合并`);
   if (!钱也能有[角色] && 钱.提成) 因.push(`「${名(p)}」有提成记录，不能合并`);
   return 因;
@@ -260,9 +264,10 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   const 线同或空: Prisma.ProjectWhereInput[] = 有值(B.bizLine) ? [{ OR: [{ bizLine: null }, { bizLine: "" }, { bizLine: B.bizLine }] }] : [];
   const 验证中: Prisma.ProjectWhereInput = { entLeadVerify: { is: { pending: { not: null } } } };
   const 没签合同: Prisma.ProjectWhereInput = { OR: [{ contractStatus: null }, { contractStatus: { not: 生效的合同状态 } }] };
-  const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, { NOT: 验证中 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
-  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
-  const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } } } satisfies Prisma.ProjectSelect;
+  const 没开票: Prisma.ProjectWhereInput = { invoiced: false };
+  const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, { NOT: 验证中 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
+  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, { invoiced: true }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
+  const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, bizLine: true, entLeadVerify: { select: { pending: true } } } satisfies Prisma.ProjectSelect;
   const 交给 = await 现在交给(await 权限组织());
   const [能, 灰, 灰共] = await 看全部(() => Promise.all([
     db.project.findMany({ where: 能选的条件, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], select: 选 }),
@@ -271,7 +276,7 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   ]));
   const 列 = [
     ...能.map(({ id, name, node }): 并进候选 => ({ id, name, node })),
-    ...灰.map(({ id, name, node, contractStatus, phase, bizLine, entLeadVerify }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
+    ...灰.map(({ id, name, node, contractStatus, invoiced, phase, bizLine, entLeadVerify }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : invoiced ? 已开票不能合并(name) : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
   ];
   return { 列, 灰共 };
 }
@@ -285,6 +290,7 @@ const 挪表 = [
   ["entFollowUpMark", "followUpId", "projectId", {}],
   ["entFollowUpMeta", "followUpId", "projectId", {}],
   ["attachment", "id", "projectId", {}],
+  ["entInvalidProof", "id", "projectId", {}],
   ["entCoachRecording", "id", "projectId", {}],
   ["entCoachTopic", "id", "projectId", {}],
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
@@ -329,6 +335,8 @@ export type 项目合并明细 = {
   自查?: { 两个项目都未开票: true; 谁: string; 时间: string };
   /** 被并掉的项目合并前的结局和线索验证（null = 原来没有验证这一行），和合并写下的无效原因 */
   被并: { result: string | null; closedAt: string | null; 验证: Record<string, unknown> | null; 无效原因: string };
+  /** 被并掉的项目带「提成已线下结清」标记、留下的没带：合并把标记带到留下的项目上（E-564），撤回时标记还是这一条才清；旧单没有这一项 */
+  带标记?: { 时刻: string; 谁: string | null; 种?: "待判定" };
 };
 
 type 通用表 = {
@@ -417,18 +425,34 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     明.改指[键(t, "projectId")] = 余;
   }
 
+  // 提成已线下结清标记跟着走：B 带了、A 没带，标记带到 A（A 本来带了就不动）；撤回时只清合并写下的那一条。
+  // 「待判定」（E-566）同理：B 待判定、A 什么都没带，带过去；A 已是待判定的不动——B 是线下结清也不升（保守：客户口径是结清时由销售管理确认，不因并入就替他定了）
+  // 留下的项目提成已固定（entCommission.fixedAt 有值，已把表并完）：不带，和手动标记「已固定不能标」同一口径
+  const A提成已固定 = !!(await tx.entCommission.findUnique({ where: { projectId: A.id }, select: { fixedAt: true } }))?.fixedAt;
+  if (A提成已固定) {
+    // 不带标记
+  } else if (B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflineSettledAt: B.commissionOfflineSettledAt, commissionOfflineSettledById: B.commissionOfflineSettledById } });
+    明.带标记 = { 时刻: B.commissionOfflineSettledAt.toISOString(), 谁: B.commissionOfflineSettledById };
+  } else if (B.commissionOfflinePendingAt && !B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflinePendingAt: B.commissionOfflinePendingAt } });
+    明.带标记 = { 时刻: B.commissionOfflinePendingAt.toISOString(), 谁: null, 种: "待判定" };
+  }
+
   // B 结束为重复线索：系统直接记终判无效，不走复核、不记待补（不调 记补位）
-  await tx.project.update({ where: { id: B.id }, data: { result: "线索流失", closedAt: 现在 } });
   const 写 = { verdict: "无效线索", finalResult: "无效线索", invalidReason: 无效原因, pending: null, finalNote: `系统：并入「${A.name}」`.slice(0, 200), finalById: null, finalAt: 现在 };
   await tx.entLeadVerify.upsert({ where: { projectId: B.id }, create: { projectId: B.id, ...写 }, update: 写 });
   await tx.entLeadVerifyLog.create({ data: { projectId: B.id, step: 项目合并验证步, verdict: "无效", reason: 无效原因, note: `系统：并入 → 「${A.name}」`.slice(0, 200), userId: me.id, at: 现在 } });
-  await tx.projectNodeLog.create({
-    data: { projectId: B.id, userId: me.id, at: 现在, fromPhase: B.phase, fromNode: B.node, fromResult: null, toPhase: B.phase, toNode: B.node, toResult: "线索流失", reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
+  // 写结局 + 提成 + 留痕走收口（2C 批 2）。B 的培育计划上面已经改指 A / 撤掉（这里再撤查出来是空的，不记审计）；补位不记（B 从空结局进线索流失，本来就不在作废补位那条）；客户状态由调用方在事务尾重算 A 的客户
+  await 改项目节点(tx, {
+    projectId: B.id, 从: { phase: B.phase, node: B.node, result: null }, 到: { phase: B.phase, node: B.node, result: "线索流失" },
+    操作人: me, 另写: { closedAt: 现在 },
+    留痕: { userId: me.id, at: 现在, reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
   });
 
   const 单 = await tx.entCustomerMerge.create({
     data: {
-      kind: 项目单, fromId: B.id, intoId: A.id, status: "已合并", byUserId: me.id, fromName: B.name, fromOwnerId: B.ownerId || null, fromCreatorId: B.creatorId || null,
+      kind: 项目单, fromId: B.id, intoId: A.id, status: 单已合并, byUserId: me.id, fromName: B.name, fromOwnerId: B.ownerId || null, fromCreatorId: B.creatorId || null,
       fromChannelId: B.channelId, counts: JSON.stringify(条数), detail: JSON.stringify(明), at: 现在,
     },
   });
@@ -493,7 +517,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
         db.$transaction(async (tx) => {
           const m = await tx.entCustomerMerge.findUnique({ where: { id: mergeId } });
           if (!m || m.kind !== 项目单) throw new 拦下("找不到这张合并单");
-          if (m.status !== "已合并") throw new 拦下("这张合并单已经撤回过了");
+          if (m.status !== 单已合并) throw new 拦下("这张合并单已经撤回过了");
           if (!org || 只读角色(me, org) || 只看的人(org, me.id) || (m.byUserId !== me.id && !是系统管理员(me, org))) throw new 拦下("只有合并的人或系统管理员能撤回合并");
           if (现在.getTime() - m.at.getTime() > 项目合并撤回天数 * 86_400_000) throw new 拦下(项目合并撤回过期话);
           const A = await 读项目(tx, m.intoId, true);
@@ -573,6 +597,14 @@ export async function 在事务里撤回项目合并(
     }
   }
 
+  // 提成已线下结清标记：合并带到 A 的那一条，A 上还是它才清（A 之后被人撤销又重标过的不动）；带的是待判定就清待判定
+  if (明.带标记) {
+    const 时 = new Date(明.带标记.时刻);
+    const 回 = 明.带标记.种 === "待判定"
+      ? await tx.project.updateMany({ where: { id: A.id, commissionOfflinePendingAt: 时 }, data: { commissionOfflinePendingAt: null } })
+      : await tx.project.updateMany({ where: { id: A.id, commissionOfflineSettledAt: 时 }, data: { commissionOfflineSettledAt: null, commissionOfflineSettledById: null } });
+    if (!回.count) 记("project", A.id, "合并带过去的「提成已线下结清 / 待判定」标记之后被改过，没清回");
+  }
   // 组员：合并没动过（B 的组员行一直在，A 没加人），撤回不用还原
   // 被并掉的项目：结局、终判、原因还是合并写下的，清回原值；对不上的不动
   const 现验证 = await tx.entLeadVerify.findUnique({ where: { projectId: B.id } });
@@ -592,7 +624,7 @@ export async function 在事务里撤回项目合并(
 
   await 重算最近跟进(tx, A.customerId);
   await 跟着项目重算(tx, 开, [A.customerId]);
-  await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: "已撤回", undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
+  await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
   const 留话 = 留.length ? `；${留.length} 条之后被改过，留在原处` : "";
   await tx.auditLog.createMany({
     data: [
@@ -646,15 +678,15 @@ export async function 项目的合并单(db: 库, projectId: string, me: 合并�
   return 们.map((m) => {
     const A = 项目们.get(m.intoId);
     const B = 项目们.get(m.fromId);
-    const 撤 = m.status === "已撤回" ? 读没还原(m.undoLeft) : null;
+    const 撤 = m.status === 单已撤回 ? 读没还原(m.undoLeft) : null;
     let 留下名 = A?.name ?? "";
     try { 留下名 = (JSON.parse(m.detail) as 项目合并明细).留下名 || 留下名; } catch { /* 老格式 */ }
-    const 能撤 = m.status === "已合并" && m.at.getTime() >= 线 && 能写 && !!A && !!B && !A.deletedAt && !B.deletedAt
+    const 能撤 = m.status === 单已合并 && m.at.getTime() >= 线 && 能写 && !!A && !!B && !A.deletedAt && !B.deletedAt
       && (管 || (m.byUserId === me.id && A.ownerId === me.id && !A.pooledAt));
     return {
       id: m.id, 方向: m.intoId === projectId ? "并进来" as const : "并出去" as const, 从: m.fromName, 到: A?.name ?? 留下名, 从id: m.fromId, 到id: m.intoId,
       at: m.at.toISOString(), status: m.status, 谁: 人名.get(m.byUserId) ?? "", 能撤,
-      ...(m.status === "已合并" && !能撤 ? { 不能撤因: 不能撤因of(m, A, B, me, 管, 能写, 线), ...(m.at.getTime() < 线 ? { 过期: true } : {}) } : {}),
+      ...(m.status === 单已合并 && !能撤 ? { 不能撤因: 不能撤因of(m, A, B, me, 管, 能写, 线), ...(m.at.getTime() < 线 ? { 过期: true } : {}) } : {}),
       ...(撤 ? { 没还原: 撤.没还原.map((x) => ({ 类: x.类, 原因: x.原因 })) } : {}),
     };
   });

@@ -223,7 +223,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
   return (
     <Modal open title="传录音文件" onCancel={关框} destroyOnHidden width={520} maskClosable={false} className="crec-modal" footer={底}>
       <div className="crec-form" data-testid="crec-upload">
-        <div className="crec-notice">录音里可能有客户、同事的声音：原声只有你和项目负责人能听；转写和要点给能看这条点评的人看。</div>
+        <div className="crec-notice" data-testid="crec-upload-notice">录音会上传做转写。录音里可能有客户、同事的声音：原声只有你和项目负责人能听；转写和要点给能看这条点评的人看。</div>
         <div className="crec-row"><span className="crec-k">关联项目</span><span className="crec-v crec-ellipsis" title={项目名}>{项目名}</span></div>
         {阶.k !== "完" && (
           <>

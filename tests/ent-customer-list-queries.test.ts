@@ -7,6 +7,8 @@
  * 量法同 tests/ent-cust-detail-queries.test.ts：生成的 PrismaClient 换成带 query 事件的子类，react 的 cache() 换成一次请求内记住
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {
@@ -106,9 +108,11 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
  * 列表这一页先只取 id，再和看板每列的卡片一起一句 include（最近留痕另一句 groupBy，替掉原来 include 里的那一句）：比改前 23 条多 1 条 = 24；
  * 每有一列超过 20 个，多 1 句只取这一列前 20 的 id。按负责人排 25 → 26（同上多 1 条；这一页落在几位名下都最多 3 句，不随人数涨）。
  * 11-19 看板上的「我的卡点」拿掉（只留复盘页），不再取它：24 → 21、26 → 23
+ * 12-01 订单阶段金额改取合同金额：看板列头合计的 groupBy 拆成两句（订单且有合同金额那批 / 其余，见 order-amount.ts 按展示金额分组），多 1 句：21 → 22、23 → 24
+ * 12-02 历史成交・无合同（E-672 第四节）：按展示金额分组再多 1 句数标记单的个数（只数 source 为该值、订单、合同金额空的），22 → 23、24 → 25
  */
-const 项目页查询数 = 21;
-const 项目页按负责人查询数 = 23;
+const 项目页查询数 = 23;
+const 项目页按负责人查询数 = 25;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {

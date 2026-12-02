@@ -119,6 +119,9 @@ export type 工具事件 = {
 
 export type 像的老客户 = { id: string; name: string; 档: "high" | "mid" | "low"; 像在哪: string };
 
+/** 中转站的模型不支持联网搜索、这次跳过搜索时，进度和报告开头说的那句 */
+export const 没联网话 = "这次没联网搜索，只读了官网等页面";
+
 export type 研究事件 =
   | { type: "stage"; stage: 阶段号; status: "running" | "done" | "error"; /** 做完的一句结论，折叠后那一行显示它 */ summary?: string }
   | { type: "thought"; stage: 阶段号; text: string }
@@ -148,6 +151,8 @@ export type 研究事件 =
   | { type: "match"; items: 产品匹配[] }
   | { type: "certs"; 提醒: string[] }
   | { type: "usage"; searches: number; pages: number }
+  /** 企业通道：模型不支持联网搜索、这次跳过了搜索，只读了官网等页面（报告开头写一句） */
+  | { type: "no-web" }
   /** 只有人名 + 电话（person.ts）：开头先来一条，号码是本机判的（哪国、手机还是固话） */
   | { type: "person"; 名?: string; 号: import("./person").号码信息 }
   /** 找完了：认出的候选公司（程序核过来源）、号码 / 名字在哪些公开页面上出现过、没候选时简版的建议 */

@@ -28,8 +28,19 @@ export function 钱编辑器(名: string) {
   };
 }
 
+/** 居间费、其他费用（E-628）：只有金额框，币种固定跟合同金额（旁边不放币种下拉） */
+export function 费编辑器(名: string, 币: string) {
+  return function 编辑费({ 草稿, set草稿, 忙 }: 编辑器参数<钱格值>) {
+    return (
+      <div className="proj-inline-money">
+        <AmountInput aria-label={名} autoFocus min={0} max={1e12} precision={2} disabled={忙} currency={币} on原文={(s) => 钱格原文.set(名, s)} value={草稿.数} onChange={(v) => set草稿({ ...草稿, 数: v })} />
+      </div>
+    );
+  };
+}
+
 /** 钱格就地改的 存：框里敲了认不出的字（AmountInput 交 NaN）不交，框不收、就地说为什么（币种记号对不上就说对不上）；认得出的交给 存项目项（编辑项目） */
 export function 钱格存法(存项目项: (patch: ReturnType<typeof 钱格改动>) => Promise<string | null>) {
-  return async (格: "金额" | "定金金额" | "合同金额", v: 钱格值): Promise<string | null> =>
+  return async (格: "金额" | "定金金额" | "合同金额" | "居间费" | "其他费用", v: 钱格值): Promise<string | null> =>
     金额认不出(v.数) ? 金额框挡住话(钱格原文.get(格), v.币) : 存项目项(钱格改动(格, v));
 }

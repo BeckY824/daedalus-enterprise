@@ -59,7 +59,7 @@ export default function AiWait({
       <div className="aiw-row">
         <span className={`aiw-dot ${出错 ? "aiw-dot-err" : 结果 ? "aiw-dot-done" : "aiw-dot-run"}`} aria-hidden />
         {/* key 跟着状态换：从「在做」换成「结果」时整句淡进来，不是原地改字 */}
-        <span key={出错 ? "err" : 结果 ? "done" : "run"} className={`aiw-text${跑着 ? " aiw-shine" : ""}${出错 ? " aiw-text-err" : ""}`}>
+        <span key={出错 ? "err" : 结果 ? "done" : "run"} title={出错 ?? 结果 ?? 在做} className={`aiw-text${跑着 ? " aiw-shine" : ""}${出错 ? " aiw-text-err" : ""}`}>
           {出错 ?? 结果 ?? 在做}
         </span>
         {跑着 && (

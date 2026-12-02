@@ -12,6 +12,7 @@
  * 11-20 之前是「本月配额 +1」（lead-assign.ts 加一条配额，没设配额的不加、不设配额模式下不起作用），已停用。
  * 每一步记一行 EntLeadVerifyLog（谁、何时、判了什么、说明），详情页小时间线读它。不是企业版一律拦，一行不写。
  */
+import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
@@ -23,8 +24,10 @@ import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
+import { 核无效原因附件, 挂无效凭证, 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
 import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
+import { 改项目节点 } from "./node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
 import { 是总管理 } from "@/lib/enterprise/permissions";
@@ -152,16 +155,17 @@ async function 不在验证(tx: 事务, projectId: string, 读: 读到) {
  * 写验证状态 + 痕，一个事务：先抢这一步，抢不到回「已被别人判过」、一行不写。
  * 核项目：这一步前面没推进程的（初判交复核、复核判有效、提交异议、终判判有效），事务里再看一眼项目还在线索验证
  */
-async function 写状态(projectId: string, 读: 读到, data: Record<string, unknown>, 痕: { step: 痕步; verdict: string; reason?: string | null; note?: string | null; userId: string }, 核项目 = false): Promise<结果> {
-  return 看全部(() => 查完再写(async (tx) => {
+async function 写状态(projectId: string, 读: 读到, data: Record<string, unknown>, 痕: { step: 痕步; verdict: string; reason?: string | null; note?: string | null; userId: string }, 核项目 = false, 挂?: 待挂凭证): Promise<结果> {
+  return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
     if (核项目) {
       const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
       if (!p || !在验证(p)) return 不在验证(tx, projectId, 读);
     }
     if (!(await 抢这一步(tx, projectId, 读, data))) return 判过了;
+    await 抢到后挂凭证(tx, 挂);
     await tx.entLeadVerifyLog.create({ data: { projectId, ...痕, reason: 痕.reason ?? null, note: 痕.note || null } });
     return { ok: true as const };
-  }));
+  })));
 }
 
 /**
@@ -171,23 +175,21 @@ async function 写状态(projectId: string, 读: 读到, data: Record<string, un
  * 销售初判直接判死（创建人是销售）：带上这次的无效原因，不加配额——不是分来的线索，不补名额
  * 到期 = 验证时限到期自动落定：原因写「等X超过时限，按上一步判定无效」，不写成像是 X 这个人判的
  */
-async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初判" | "市场复核" | "总管理终判", 说明: string, 段: Record<string, unknown>, 到期 = false): Promise<结果> {
+async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初判" | "市场复核" | "总管理终判", 说明: string, 段: Record<string, unknown>, 到期 = false, 挂?: 待挂凭证): Promise<结果> {
   const 状态开 = await 客户状态自动();
-  return 看全部(() => 查完再写(async (tx) => {
+  return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
     if (!p || !在验证(p)) return 不在验证(tx, projectId, 读);
     const v = await tx.entLeadVerify.findUnique({ where: { projectId }, select: { invalidReason: true } });
     if (!(await 抢这一步(tx, projectId, 读, { ...段, verdict: "无效线索", finalResult: "无效线索", pending: null }))) return 判过了;
+    await 抢到后挂凭证(tx, 挂);
     const 现在 = new Date();
-    await tx.project.update({ where: { id: p.id }, data: { result: "线索流失", closedAt: 现在 } });
     const 无效原因 = 步 === "销售初判" ? (段.invalidReason as string) : v?.invalidReason;
     const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人初判无效（创建人是销售，初判即终判）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
-    await tx.projectNodeLog.create({
-      data: {
-        projectId: p.id, userId: me.id,
-        fromPhase: p.phase, fromNode: p.node, fromResult: null,
-        toPhase: p.phase, toNode: p.node, toResult: "线索流失", reason: 原因,
-      },
+    // 写结局 + 提成 + 留痕走收口（2C 批 2）；补位（下面）、客户状态（事务尾）留在这里，顺序同迁移前
+    await 改项目节点(tx, {
+      projectId: p.id, 从: { phase: p.phase, node: p.node, result: null }, 到: { phase: p.phase, node: p.node, result: "线索流失" },
+      操作人: me, 另写: { closedAt: 现在 }, 留痕: { userId: me.id, reason: 原因 },
     });
     await tx.entLeadVerifyLog.create({ data: { projectId, step: 步, verdict: "无效", reason: 步 === "销售初判" ? 无效原因 : null, note: 说明 || null, userId: me.id } });
     // 补（M-线索-02，用户 11-20 改）：最终判无效、现负责人在这条线索上占过名额（或这条本身是补发来的）→ 记 1 个判无效待补，
@@ -195,22 +197,46 @@ async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初�
     if (步 !== "销售初判" && (await 占过名额(tx, p.id, p.ownerId))) await 记补位(tx, p.ownerId, p.id, 现在);
     await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const };
-  }));
+  })));
+}
+
+/** 初判无效时要挂的凭证：核无效原因 只读核对过，真正占用放到 抢这一步 成功之后、同一个事务里 */
+type 待挂凭证 = { 凭证id: string; 客户: string; 用户: string; 项目: string; 原因: string } | undefined;
+class 凭证抢失败 extends Error {}
+async function 抢到后挂凭证(tx: 事务, 挂: 待挂凭证) {
+  if (!挂) return;
+  // 抢不到（别处同时用了）：抛出让整个事务回滚，抢这一步写的验证状态也撤掉
+  if (!(await 挂无效凭证(tx, 挂.凭证id, 挂.客户, 挂.用户, 挂.项目, 挂.原因))) throw new 凭证抢失败();
+}
+async function 凭证抢失败转话(fn: () => Promise<结果>): Promise<结果> {
+  try { return await fn(); } catch (e) { if (e instanceof 凭证抢失败) return { ok: false, error: 凭证无效话 }; throw e; }
+}
+
+function 凭证id字段(原因: string, 凭证: unknown): { 凭证id?: string } {
+  return 原因 === 需附件的无效原因 && typeof 凭证 === "string" && 凭证 ? { 凭证id: 凭证 } : {};
+}
+
+function 选项(客户: string, 凭证: unknown, 用户: string, 项目: string) {
+  return { 凭证: typeof 凭证 === "string" && 凭证 ? { [客户]: 凭证 } : null, 用户, 项目, 只核: true };
 }
 
 /** 无效原因：字典里有启用的无效原因就得从里面选（「其他」要写一句）；字典空着（没配）写一句也行（字数上限看组织规则，默认不设） */
-async function 核无效原因(v: unknown): Promise<{ ok: true; 值: string } | { ok: false; error: string }> {
+async function 核无效原因(v: unknown, customerId: string, 凭证: unknown, 用户: string, 项目: string): Promise<{ ok: true; 值: string; 凭证id?: string } | { ok: false; error: string }> {
   const 写的 = 字(v, Infinity);
   if (!写的) return { ok: false, error: "判无效要选或写一个无效原因" };
   if (!(await 可选项("invalid")).length) {
     // 自由写的字数上限按组织规则（M-节点-03）：数据交接期默认不设，管理员设了才拦（原来写死 200、超了悄悄截掉）
     const 上限 = (await 生效组织规则()).阶段.无效原因上限;
     if (上限 !== null && 写的.length > 上限) return { ok: false, error: `无效原因最多 ${上限} 个字` };
-    return { ok: true, 值: 写的 };
+    const 空典附件错 = await 核无效原因附件(写的, [customerId], undefined, 选项(customerId, 凭证, 用户, 项目));
+    if (空典附件错) return { ok: false, error: 空典附件错 };
+    return { ok: true, 值: 写的, ...凭证id字段(写的, 凭证) };
   }
   const 选 = await 选的原因("invalid", 写的);
   if (!选.ok) return 选;
-  return { ok: true, 值: 选.值 ?? 写的 };
+  const 附件错 = await 核无效原因附件(选.值, [customerId], undefined, 选项(customerId, 凭证, 用户, 项目));
+  if (附件错) return { ok: false, error: 附件错 };
+  return { ok: true, 值: 选.值 ?? 写的, ...凭证id字段(选.值 ?? 写的, 凭证) };
 }
 
 export type 初判 = "有效" | "无效" | "还需培育";
@@ -218,7 +244,7 @@ export type 初判 = "有效" | "无效" | "还需培育";
 /** 1. 销售初判 */
 export async function 销售初判(
   me: 谁, projectId: string, 判: 初判,
-  附: { invalidReason?: unknown; verifyNote?: unknown; 下一步时间?: string | null; 计划内容?: string | null } = {},
+  附: { invalidReason?: unknown; 凭证?: unknown; verifyNote?: unknown; 下一步时间?: string | null; 计划内容?: string | null } = {},
   now: Date = new Date(),
 ): Promise<结果> {
   if (!企业版()) return 开不了;
@@ -246,11 +272,12 @@ export async function 销售初判(
     if (!r.ok) return r;
     return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
   }
-  const 原因 = await 核无效原因(附.invalidReason);
+  const 原因 = await 核无效原因(附.invalidReason, p.customerId, 附.凭证, me.id, p.id);
   if (!原因.ok) return 原因;
-  if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return 判死(me, p.id, 读, "销售初判", 说明, { ...清空, ...验证人, invalidReason: 原因.值 });
+  const 挂: 待挂凭证 = 原因.凭证id ? { 凭证id: 原因.凭证id, 客户: p.customerId, 用户: me.id, 项目: p.id, 原因: 原因.值 } : undefined;
+  if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return 判死(me, p.id, 读, "销售初判", 说明, { ...清空, ...验证人, invalidReason: 原因.值 }, false, 挂);
   const 交给 = await 无效交给(org);
-  return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: 原因.值, verdict: "初验无效", pending: 交给 }, { step: "销售初判", verdict: "无效", reason: 原因.值, note: 说明, userId: me.id }, true);
+  return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: 原因.值, verdict: "初验无效", pending: 交给 }, { step: "销售初判", verdict: "无效", reason: 原因.值, note: 说明, userId: me.id }, true, 挂);
 }
 
 /** 复核两步（市场复核、总管理终判）共用：先核是不是轮到这一步、这人能不能拍板 */
@@ -329,6 +356,8 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean):
   const 时 = new Date();
   const r = await 放回公海(me, 核.p.id, undefined, { 验证放行: true });
   if (!r.ok) return r;
+  // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
+  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交 };
   await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 核.p.id, step: "销售认领", verdict: "退回公海", userId: me.id, at: 时 } }));
   return { ok: true };
 }
