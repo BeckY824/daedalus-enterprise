@@ -43,7 +43,7 @@ const 条 = (键: string, 名: string, 值: string) => ({ 键, 名, 多选: fals
 const 卡 = { id: "d2", kind: "project_profile", customerId: "c1", customerName: "客", reason: "按你刚记的这条沟通补画像", targetId: "p1", targetName: "项目", projectId: "p1", followUpId: "f1", 条们: [条("budgetLevel", "预算能力", "预算充足"), 条("priceSense", "价格感知", "价格认可")] };
 const 回执项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }, { 键: "priceSense", 名: "价格感知", 旧文: "—", 新文: "价格认可" }];
 
-async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:false}", 宽 = 1280) {
+async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:false}", 宽 = 1280, 前置 = "") {
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.route("**/api/profile-suggest", r => { const fid = JSON.parse(r.request().postData() ?? "{}").followUpId ?? "f1"; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 卡: { ...卡, id: fid === "f1" ? "d2" : "d3", followUpId: fid } }) }); });
@@ -53,7 +53,7 @@ async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:fals
     Reflect.set(window, "__撤回", new Function("项们", 撤 as string));
   }, [回执项, 撤回] as const);
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 300)).then(() => window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f1" } }))));
+  await page.evaluate((前) => new Promise<void>((ok) => setTimeout(ok, 300)).then(() => { if (前) new Function(前)(); }).then(() => window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f1" } }))), 前置);
   await page.locator(".prop-ok").waitFor();
   await page.clock.install();
   return page;
@@ -113,6 +113,43 @@ it("回执和待确认卡共存：点回执的单张 × 只收回执，待确认
     expect(await page.locator(".prop-ok").count()).toBe(1);
     expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
   } finally { await page.close(); }
+});
+
+const 加输入框 = "const t=document.createElement('textarea');t.id='ta';document.body.appendChild(t);t.focus();t.value='写到一半的跟进';";
+const 加弹窗 = "const w=document.createElement('div');w.className='ant-modal-wrap';const d=document.createElement('div');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.style.cssText='width:100px;height:50px';d.textContent='弹窗';w.appendChild(d);document.body.appendChild(w);";
+
+it("焦点在输入框里卡弹出：焦点不动、字不丢；卡收起后焦点仍在输入框", async () => {
+  const page = await 开(undefined, 1280, 加输入框);
+  try {
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("ta");
+    expect(await page.locator("#ta").inputValue()).toBe("写到一半的跟进");
+    await page.locator(".profile-suggest-close").click();
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+    expect(await page.locator("#ta").inputValue()).toBe("写到一半的跟进");
+  } finally { await page.close(); }
+});
+
+it("弹窗开着时卡弹出：焦点不移进卡", async () => {
+  const page = await 开(undefined, 1280, 加弹窗);
+  try {
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-testid=profile-suggest-host]") != null)).toBe(false);
+  } finally { await page.close(); }
+});
+
+it("焦点在普通按钮上卡弹出：焦点移进卡；卡收起（×）后还回原按钮；原按钮已不在页面上就不还", async () => {
+  const 加按钮 = "const b=document.createElement('button');b.id='ob';b.textContent='原';document.body.appendChild(b);b.focus();";
+  const page = await 开(undefined, 1280, 加按钮);
+  try {
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-testid=profile-suggest-host]") != null)).toBe(true);
+    await page.locator(".profile-suggest-close").click();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("ob");
+  } finally { await page.close(); }
+  const p2 = await 开(undefined, 1280, 加按钮);
+  try {
+    await p2.evaluate(() => document.getElementById("ob")?.remove());
+    await p2.locator(".profile-suggest-close").click();
+    expect(await p2.evaluate(() => document.activeElement === document.body)).toBe(true);
+  } finally { await p2.close(); }
 });
 
 it("焦点在浮层内按 Esc 收起整个浮层", async () => {
@@ -358,5 +395,23 @@ it("390 宽：转走回执里超长英文项目名一行省略，不撑出横滚
     expect(r.省略).toBe("ellipsis");
     expect(r.宽).toBeLessThanOrEqual(358);
     expect(r.页宽).toBeLessThanOrEqual(390);
+  } finally { await page.close(); }
+});
+
+it("卡弹出时焦点移进卡里（不用先点一下，直接按 Esc 就能收）", async () => {
+  const page = await 开();
+  try {
+    const 在卡里 = await page.evaluate(() => !!document.activeElement?.closest("[data-testid=profile-suggest-host]"));
+    expect(在卡里).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("1280×900 下卡高不超过 100dvh-160（内部滚动，不整屏盖住）", async () => {
+  const page = await 开();
+  try {
+    const b = await page.locator("[data-testid=profile-suggest-host]").boundingBox();
+    expect(b!.height).toBeLessThanOrEqual(900 - 160);
   } finally { await page.close(); }
 });
