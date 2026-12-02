@@ -7,7 +7,26 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
+  sql记录: null as string[] | null,
 }));
+vi.mock("@/lib/enterprise/unified-pool-sql", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/enterprise/unified-pool-sql")>();
+  const wrap = <A extends unknown[]>(fn: (...a: A) => { sql: string; 值: unknown[] }) =>
+    (...a: A) => {
+      const r = fn(...a);
+      mocks.sql记录?.push(r.sql);
+      return r;
+    };
+  return {
+    ...real,
+    分组数SQL: wrap(real.分组数SQL),
+    按快捷分组数SQL: wrap(real.按快捷分组数SQL),
+    按快捷分组数含隐SQL: wrap(real.按快捷分组数含隐SQL),
+    非线索分组数SQL: wrap(real.非线索分组数SQL),
+    排掉分组数SQL: wrap(real.排掉分组数SQL),
+    取一段SQL: wrap(real.取一段SQL),
+  };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -18,8 +37,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 测试里开公海分组缓存, 记一次写库 } from "@/lib/enterprise/pool-count-cache";
+import { 清历史隐藏标记, 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
 import { 被隐藏SQL, 被隐藏逐位SQL } from "@/lib/enterprise/unified-pool-sql";
 import { 读公海页筛 } from "@/app/(app)/pool/filters";
 
@@ -162,5 +181,44 @@ describe("地址栏 hist 读成筛选（filters.ts），翻页重拼不丢", () 
     expect(读公海页筛({ hist: "1" }).hist).toBe("1");
     expect(读公海页筛({ hist: "0" }).hist).toBe("");
     expect(读公海页筛({}).hist).toBe("");
+  });
+});
+
+describe("库里没标记时不拼隐藏 SQL；写入标记且缓存失效后拼入隐藏条件并过滤", () => {
+  it("无 historyHideAt 标记时不拼 historyHideAt 条件；写入标记并清缓存后正常过滤", async () => {
+    测试里开公海分组缓存(true);
+    const 平 = await 公海客户(); await 项目(平, { historyHideAt: null });
+
+    const sql记录: string[] = [];
+    mocks.sql记录 = sql记录;
+    try {
+      const 无标页 = await 读();
+      expect(客户们(无标页)).toEqual([平]);
+      expect(无标页.隐藏历史数).toBe(0);
+      expect(sql记录.length).toBeGreaterThan(0);
+      expect(sql记录.filter((s) => s.includes("historyHideAt"))).toEqual([]);
+      expect(await 隐藏历史客户条件()).toBeNull();
+
+      // 底层写入标记（模拟外部写入脚本不走 prisma 写库钩子）：缓存命中期间暂不拼隐藏 SQL，缓存失效后拼入并过滤
+      // 先创建好客户再记录时间/写标记，避免 公海客户() 里的 prisma 写触发 记一次写库()
+      const 隐 = await 公海客户();
+      sql记录.length = 0;
+      await 读(); // 刷新缓存为有 2 位正常客户、仍无 historyHideAt
+      await 项目(隐); // 底层 raw 写入 historyHideAt，不经过 prisma 写库钩子
+      sql记录.length = 0;
+      await 读();
+      expect(sql记录.some((s) => s.includes("historyHideAt"))).toBe(false);
+
+      sql记录.length = 0;
+      记一次写库(); // 缓存失效（或 3 秒过期）
+
+      const 有标页 = await 读();
+      expect(客户们(有标页)).toEqual([平]);
+      expect(有标页.隐藏历史数).toBe(1);
+      expect(sql记录.some((s) => s.includes("historyHideAt"))).toBe(true);
+      expect(await 隐藏历史客户条件()).not.toBeNull();
+    } finally {
+      mocks.sql记录 = null;
+    }
   });
 });

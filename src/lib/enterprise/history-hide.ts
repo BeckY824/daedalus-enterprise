@@ -13,6 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
+import { 缓存分组数 } from "./pool-count-cache";
 
 type 能改项目 = Pick<Prisma.TransactionClient, "project">;
 
@@ -31,12 +32,24 @@ export async function 清历史隐藏标记(tx: 能改项目, customerIds: reado
 }
 
 /**
+ * 库里有没有任何带历史隐藏标记（未进回收站）的项目；走 3 秒短缓存（写库作废），
+ * 没标记时公海默认查询不拼 NOT 被隐藏SQL、也不多跑 groupBy（E-696）。
+ */
+export function 库里有历史隐藏标记(): Promise<boolean> {
+  return 缓存分组数("history-hide:has-any", [], async () => {
+    const 有一条 = await 看全部(() => prisma.project.findFirst({ where: { historyHideAt: { not: null }, deletedAt: null }, select: { id: true } }));
+    return 有一条 !== null;
+  });
+}
+
+/**
  * 首页 AI 查公海时的「被隐藏的历史导入客户」条件（E-679 阶段 4）：口径同公海页（unified-pool-sql.ts 被隐藏SQL）——
  * 名下没删的项目至少一个带标记、没有一个不满足「在公海且 pooledAt <= 标记」，且客户 lastFollowAt 空或 <= 标记。
  * Prisma 比不了「客户列 <= 项目列」，所以按库里现有的标记时刻（服务方每批一个，通常只有一个）逐个写成常量；
  * 一位客户的项目分属不同批次时按「不隐藏」算（多列出来，不少列）。库里一条标记都没有 = null（不加条件、零开销）
  */
 export async function 隐藏历史客户条件(): Promise<Prisma.CustomerWhereInput | null> {
+  if (!(await 库里有历史隐藏标记())) return null;
   const 批们 = await 看全部(() => prisma.project.groupBy({ by: ["historyHideAt"], where: { historyHideAt: { not: null }, deletedAt: null } }));
   const 时们 = 批们.map((b) => b.historyHideAt).filter((t): t is Date => t instanceof Date).slice(0, 5);
   if (!时们.length) return null;
