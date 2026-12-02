@@ -19,6 +19,7 @@ import type { PrismaClient } from "@/generated/prisma";
 import { 是附件编号, type 附件, type 归属 } from "./attachment-rules";
 import { 看已删 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
+import { 分段查 } from "./sql-chunk";
 
 /**
  * 附件放哪：桌面端 = 数据目录（每个账号一个，和 crm.db 放一起，自动备份跟着走）；
@@ -215,14 +216,12 @@ export async function 客户附件个数(db: PrismaClient, customerIds: string[]
  */
 export async function 沟通附件们(db: PrismaClient, followUpIds: string[], 目录 = 附件目录()): Promise<Map<string, 附件[]>> {
   const 结果 = new Map<string, 附件[]>();
-  for (let i = 0; i < followUpIds.length; i += 500) {
-    const 行们 = await db.attachment.findMany({ where: { followUpId: { in: followUpIds.slice(i, i + 500) } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true } });
-    for (const r of 行们) {
-      if (!r.followUpId) continue;
-      const 们 = 结果.get(r.followUpId) ?? [];
-      们.push(给界面(r, 目录));
-      结果.set(r.followUpId, 们);
-    }
+  const 行们 = await 分段查(followUpIds, (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, orderBy: { createdAt: "asc" }, select: { ...选列, followUpId: true, userId: true } }));
+  for (const r of 行们) {
+    if (!r.followUpId) continue;
+    const 们 = 结果.get(r.followUpId) ?? [];
+    们.push({ ...给界面(r, 目录), 传的人: r.userId });
+    结果.set(r.followUpId, 们);
   }
   return 结果;
 }
@@ -251,6 +250,9 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
   g.__附件清理 = 现在;
   try {
     // 只挂商机的附件不再查商机表（11-11）：企业版商机表由启动清理清空，挂商机的一律算孤儿
+    // 客户终止凭证（迁移 200，E-637）：上传了一天还没挂到无效记录上的作废，行删了文件就按下面的孤儿一并清
+    await db.entInvalidProof.deleteMany({ where: { usedAt: null, createdAt: { lt: new Date(现在 - 一天) } } });
+    const 凭证附件 = new Set((await db.entInvalidProof.findMany({ select: { attachmentId: true } })).map((x) => x.attachmentId));
     const 行们 = await db.attachment.findMany({ select: { id: true, leadId: true, contactId: true, projectId: true, followUpId: true } });
     // 企业版联系人附件：线索、联系人。两列都有（线索转过客户）的，任一条在就留
     const 线索在 = new Set((await db.lead.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.leadId ? [r.leadId] : [])))] } }, select: { id: true } })).map((x) => x.id));
@@ -267,7 +269,7 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     for (const r of 行们) {
       const 在 = (!!r.leadId && 线索在.has(r.leadId)) || (!!r.contactId && 联系人在.has(r.contactId))
         || (!!r.projectId && 项目在.has(r.projectId)) || (!!r.followUpId && 沟通在.has(r.followUpId));
-      if (在) continue;
+      if (在 || 凭证附件.has(r.id)) continue;
       const 首次 = typeof 记[r.id] === "number" ? 记[r.id] : 现在;
       if (现在 - 首次 >= 一天) {
         await 删附件(db, r.id, 目录);

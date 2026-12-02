@@ -12,14 +12,16 @@ import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
+import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
 import { 认回打码号, 号键 } from "@/lib/phone";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能新建和领取 } from "@/lib/enterprise/permissions";
+import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能新建和领取 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -49,6 +51,7 @@ import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -166,13 +169,13 @@ async function 跟着改待办(customerId: string, 旧: 带时间的跟进, 新:
 async function 挂项目(me: { id: string; role: string }, followUpId: string, customerId: string, projectId: string, db: Prisma.TransactionClient, org: 组织 | null, 售后回访 = false): Promise<string | null> {
   // 售后回访（11-25）：挂交付结清的项目，再核一遍客户不在公海、我能记（期间项目刚撤回交付结清 / 客户进了公海 / 我被移出组）
   const 条件 = 售后回访 ? { result: { in: 同名们("交付结清") } } : 在推项目条件;
-  const p = await 看全部(() => db.project.findFirst({ where: { id: projectId, customerId, ...条件 }, select: { id: true, name: true, node: true, phase: true, ownerId: true, pooledAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } } }));
+  const p = await 看全部(() => db.project.findFirst({ where: { id: projectId, customerId, ...条件 }, select: { id: true, name: true, node: true, phase: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } } }));
   if (!p) return 沟通项目不在话;
   if (售后回访) {
     const c = await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
     if (c?.pool) return 售后客户在公海话;
     if (!能记售后回访(me, { ...p, 客户负责人: c?.salesOwnerId, 客户在公海: false }, org, p.members[0]?.inviteStatus)) return 售后不能记话;
-  } else if (!能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)) return 沟通不是组员话;
+  } else if (!能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)) return 企业版() && 占着待分配(me, p) ? 待分配不能动 : 沟通不是组员话;
   // 库里存着旧节点名的按企业版的新名记（10-31 改名，写入一律新名）
   await db.followUpProject.create({ data: { followUpId, projectId: p.id, node: 本套名(p.node, 企业版字典) } });
   await 记沟通编号(db, followUpId, p.id, null);
@@ -430,6 +433,8 @@ export async function saveFollowUp(input: FollowUpInput) {
         const 写了 = await tx.followUp.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data: { ...data, ...推进版本(input.版本) } });
         if (写了.count === 0) return { ok: false as const, error: 版本冲突 };
         // 存的时候无效、这次改成有效：记下首次有效时刻（客户三态额度判「实时」用；不论三态开关，内容没变不查库）
+        // 二期（P-沟通-16 ③）：改了内容重判「和自己上一条一字不差」（内容没变不查库）；放在记首次有效之前，首次有效才认得到新的重复标记
+        if ((改前.content ?? "").trim() !== (data.content ?? "").trim()) await 记重复标记(tx, input.id);
         await 记首次有效(tx, input.id, 改前.content, data.content, now);
         await 跟着改待办(input.customerId, 改前, data, tx);
         改了 = 沟通改了哪些(改前, data);
@@ -438,6 +443,8 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
+        // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
+        await 记重复标记(tx, id);
         if (会带待办(data) && data.status !== "已完成") 待办id = (await tx.task.create({ data: { title: 待办标题(data), dueAt: data.dueAt!, dueOn: data.dueOn, dueHasTime: data.dueHasTime, customerId: input.customerId, ownerId: user.id } })).id;
       }
       // 企业版改沟通（11-19）：留痕写「改了沟通」和改了哪几格；一格没变（点了保存没改）不留，免得列表上标「已修改」
@@ -929,7 +936,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 原 = input.id
       ? await prisma.contact.findUnique({
           where: { id: input.id },
-          select: { phone: true, email: true, wechat: true, customerId: true, isPrimary: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } },
+          select: { name: true, position: true, phone: true, email: true, wechat: true, customerId: true, isPrimary: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } },
         })
       : null;
     if (input.id && !原) return { ok: false as const, error: "这位联系人已经不在这儿了，刷新看看" };
@@ -1014,7 +1021,8 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
         if (写了.count === 0) return null;
       }
       // 企业版记下谁建的（迁移 135）：受限客户详情里只负责项目的人只能改自己建的
-      const savedId = input.id ?? (await tx.contact.create({ data })).id;
+      // 贡献人（P-挂靠-03）：首次录入的账号，只在新建时写，编辑不碰
+      const savedId = input.id ?? (await tx.contact.create({ data: { ...data, createdById: me.id } })).id;
       // 企业版：新建的联系人在主客户上记一行挂靠（客户页的联系人卡片、联系人页都按挂靠表 + 主客户列出来）
       if (!input.id && 企业版()) await tx.contactCustomer.create({ data: { contactId: savedId, customerId: 主客户 } });
       /*
@@ -1034,10 +1042,21 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       const 表 = await 号码种类表();
       return 号.行们.map((x) => `${种类叫法(表, x.kind)} ${x.value}`).join("；") || "（空）";
     })() : undefined;
+    // E-628 四-3：编辑记改前 / 改后（号码、类型、职位都在里面），号码变了的另在客户上记一行资料修改，历史变更页看得到。
+    // 改后从库里重读（号码几行写进去之后的样子），不按表单拼：表单没带号码几行时按老三格拼会把子表里的号记成假改动
+    const 改前后 = input.id && 原 ? await (async () => {
+      const 现 = await prisma.contact.findUnique({ where: { id: 落库id }, select: { name: true, position: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true } } } });
+      if (!现) return null;
+      const 前文 = await 联系方式文(原);
+      const 后文 = await 联系方式文(现);
+      await 记联系号码改动({ user: me, customerId: 主客户, 姓名: 现.name ?? "", 前: 前文, 后: 后文 });
+      return 前后明细({ 姓名: 原.name, 职位: 原.position, 联系方式: 前文 }, { 姓名: 现.name, 职位: 现.position, 联系方式: 后文 });
+    })() : null;
     await recordAudit({
       user: me, action: input.id ? "update" : "create", entity: "Contact", entityId: 落库id,
       summary: `${input.id ? "修改" : "新建"}${await 客户名(主客户)}的联系人「${data.name}」${主要 ? "（主要联系人）" : ""}`,
       detail: {
+        ...(改前后 ?? {}),
         姓名: data.name, 职位: data.position, 电话: data.phone, 微信: data.wechat, 主要联系人: data.isPrimary,
         ...(企?.ok ? { 性别: 企.data.gender, 生日: 企.data.birthday, 爱好: 企.data.hobby, 地址: 企.data.address } : {}),
         ...(号码说 !== undefined ? { 联系方式: 号码说 } : {}),
@@ -1063,7 +1082,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
  */
 async function 挂上(
   tx: Prisma.TransactionClient,
-  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date } & ReturnType<typeof 规整>,
+  u: { id: string; fromCustomerId: string | null; followUpIds: string | null; createdAt: Date; createdById?: string | null } & ReturnType<typeof 规整>,
   customerId: string,
   isPrimary: boolean,
 ) {
@@ -1071,6 +1090,8 @@ async function 挂上(
     data: {
       id: u.id, name: u.name, position: u.position, phone: u.phone, email: u.email, wechat: u.wechat, remark: u.remark,
       isPrimary, customerId, createdAt: u.createdAt,
+      // 贡献人（P-挂靠-03）：移出时记下的原贡献人带回来，永久保留
+      ...(u.createdById ? { createdById: u.createdById } : {}),
     },
   });
   if (isPrimary) await 只留这一个关键(tx, customerId, u.id);
@@ -1106,6 +1127,7 @@ export async function detachContact(id: string) {
           // 存进库的文字：全称或显名（11-19 口径）
           fromCustomerId: c.customerId, fromCustomerName: 全称或显名(c.customer),
           wasPrimary: c.isPrimary,
+          createdById: c.createdById,
           ownerId: me.id,
           followUpIds: 跟进.length ? JSON.stringify(跟进.map((f) => f.id)) : null,
           createdAt: c.createdAt,
@@ -1119,7 +1141,7 @@ export async function detachContact(id: string) {
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: id,
       summary: `把联系人「${c.name}」从${全称或显名(c.customer)}移出（联系人页里还留着）`,
-      detail: { 姓名: c.name },
+      detail: { 姓名: c.name, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
     return { ok: true as const, 原来是关键: c.isPrimary };
@@ -1190,7 +1212,10 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: u.id,
       summary: `修改未归属的联系人「${data.name}」`,
-      detail: { 姓名: data.name, 职位: data.position, 电话: data.phone, 微信: data.wechat },
+      detail: {
+        ...(前后明细({ 姓名: u.name, 职位: u.position, 联系方式: await 联系方式文(u) }, { 姓名: data.name, 职位: data.position, 联系方式: await 联系方式文(data) }) ?? {}),
+        姓名: data.name, 职位: data.position, 电话: data.phone, 微信: data.wechat,
+      },
     });
     刷新联系人();
     return { ok: true as const, 挂到: null };
@@ -1236,7 +1261,7 @@ export async function deleteContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除${await 客户名(c.customerId)}的联系人「${c.name}」`,
-      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone },
+      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
     const 快照: 删掉的联系人 = {

@@ -1,0 +1,48 @@
+/** 操作日志、必填拦截记录按范围取最近 200 条（范围见 log-scope.ts；只读，没有导出） */
+import { prisma } from "@/lib/prisma";
+import type { 日志范围 } from "./log-scope";
+
+export const 日志取数上限 = 200;
+
+export async function 读操作日志(范围: 日志范围) {
+  if (!范围) return [];
+  return prisma.auditLog.findMany({
+    where: 范围.全部 ? {} : { userId: { in: 范围.人们 } },
+    orderBy: { at: "desc" },
+    take: 日志取数上限,
+  });
+}
+
+export type 拦截记录行 = { id: string; at: string; 操作人: string; 项目: string; 节点: string; 拦法: string; 缺: string; 入口: string };
+
+const 读缺 = (s: string): string => {
+  try {
+    const v = JSON.parse(s);
+    return Array.isArray(v) ? v.map(String).join("、") : "";
+  } catch { return ""; }
+};
+
+/** 必填拦截记录（EntRequiredBlock）：范围内的人被拦的最近 200 条，不看 全部 以外的人 */
+export async function 读必填拦截记录(范围: 日志范围): Promise<拦截记录行[]> {
+  if (!范围) return [];
+  const 行们 = await prisma.entRequiredBlock.findMany({
+    where: 范围.全部 ? {} : { userId: { in: 范围.人们 } },
+    orderBy: [{ at: "desc" }, { id: "desc" }],
+    take: 日志取数上限,
+  });
+  if (!行们.length) return [];
+  const [人们, 项目们] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.userId))] } }, select: { id: true, name: true } }),
+    prisma.project.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.projectId))] } }, select: { id: true, name: true, deletedAt: true } }),
+  ]);
+  const 人 = new Map(人们.map((u) => [u.id, u.name]));
+  const 项目 = new Map(项目们.map((p) => [p.id, p]));
+  return 行们.map((r) => {
+    const p = 项目.get(r.projectId);
+    return {
+      id: r.id, at: r.at.toISOString(), 操作人: 人.get(r.userId) ?? "（账号已不在）",
+      项目: p ? `${p.name}${p.deletedAt ? "（已删）" : ""}` : "（已删）",
+      节点: `${r.phase}·${r.node}`, 拦法: r.kind, 缺: 读缺(r.missing), 入口: r.entry,
+    };
+  });
+}

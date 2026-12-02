@@ -113,6 +113,8 @@ export function ProjectEditModal({
         ...钱,
         depositAmount: 金额认不出(钱.depositAmount) ? p.成交钱.depositAmount : 钱.depositAmount,
         contractAmount: 金额认不出(钱.contractAmount) ? p.成交钱.contractAmount : 钱.contractAmount,
+        brokerFee: 金额认不出(钱.brokerFee) ? p.成交钱.brokerFee : 钱.brokerFee,
+        otherFee: 金额认不出(钱.otherFee) ? p.成交钱.otherFee : 钱.otherFee,
       } : 钱,
       痛点, 合同, 备货, 物流, 单号,
     },
@@ -130,7 +132,7 @@ export function ProjectEditModal({
       if ("线" in v) set线(线2 ?? null);
       // 定金、合同金额：有限数或 null（清掉）才带回，别的留现值
       const 可带 = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
-      if (钱2 && typeof 钱2 === "object") set钱((o) => ({ ...钱2, depositAmount: 可带(钱2.depositAmount) ? 钱2.depositAmount : (o?.depositAmount ?? null), contractAmount: 可带(钱2.contractAmount) ? 钱2.contractAmount : (o?.contractAmount ?? null) }));
+      if (钱2 && typeof 钱2 === "object") set钱((o) => ({ ...钱2, depositAmount: 可带(钱2.depositAmount) ? 钱2.depositAmount : (o?.depositAmount ?? null), contractAmount: 可带(钱2.contractAmount) ? 钱2.contractAmount : (o?.contractAmount ?? null), brokerFee: 可带(钱2.brokerFee) ? 钱2.brokerFee : (o?.brokerFee ?? null), otherFee: 可带(钱2.otherFee) ? 钱2.otherFee : (o?.otherFee ?? null) }));
       if (typeof 痛 === "string") set痛点(痛);
       if ("合同" in v) set合同(合 ?? null);
       if (Object.keys(其余).length) 改(其余 as Partial<typeof d>);
@@ -156,7 +158,7 @@ export function ProjectEditModal({
     ...(货 && (单号.trim() || null) !== (货.物流单号 ?? null) ? { trackingNo: 单号.trim() || null } : {}),
   };
   // 金额框敲了认不出的字（AmountInput 交 NaN）：框上标红说为什么，保存挡住
-  const 钱认不出 = 金额认不出(d.amount) || 金额认不出(钱?.depositAmount) || 金额认不出(钱?.contractAmount);
+  const 钱认不出 = 金额认不出(d.amount) || 金额认不出(钱?.depositAmount) || 金额认不出(钱?.contractAmount) || 金额认不出(钱?.brokerFee) || 金额认不出(钱?.otherFee);
   const 行 = (label: string, el: React.ReactNode) => (
     <div style={{ marginBottom: 12 }}>
       <div style={{ marginBottom: 4, color: "var(--text-muted)" }}>{label}</div>
@@ -242,6 +244,8 @@ export function ProjectEditModal({
           <AmountInput style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
         </Space.Compact>
       ))}
+      {钱 && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
+      {钱 && 行("其他费用（与合同金额同币种）", <AmountInput className="cr-full" aria-label="其他费用" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.otherFee} onChange={(v) => 改钱({ otherFee: v })} />)}
       {新?.contractStatus !== undefined && 行("合同状态", <Select style={{ width: "100%" }} aria-label="合同状态" allowClear placeholder={未选占位} value={合同 ?? undefined} options={[不填项, ...合同状态们.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set合同(去不填(v) as 合同状态 | null)} />)}
       {货 && 行("备货状态", <Select style={满宽} aria-label="备货状态" allowClear placeholder={未选占位} value={备货 ?? undefined} options={[不填项, ...备货状态们.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set备货(去不填(v))} />)}
       {货 && 行("物流状态", <Select style={满宽} aria-label="物流状态" allowClear placeholder={未选占位} value={物流 ?? undefined} options={[不填项, ...货.物流状态.选项.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set物流(去不填(v))} />)}

@@ -26,7 +26,8 @@ import type { Turn } from "@/lib/home-thread";
 import { 报告文本 } from "@/lib/research/report";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
 
-export type 背调答案 = { text: string; research: 背调状态; customers: { id: string; name: string; followStatus: string }[] };
+/** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */
+export type 背调答案 = { text: string; research: 背调状态; customers: { id: string; name: string; followStatus: string }[]; 存了?: { id: string; customerId: string } };
 
 type 价目 = Awaited<ReturnType<typeof 背调价目>>;
 
@@ -42,7 +43,10 @@ export default function ResearchRun({
   邮件,
   接着,
   对象,
+  on重新背调,
 }: {
+  /** 出错后的「重新背调」交给调用方（企业版客户页：先弹窗确认公司名和次数，EntResearchCard）；不给就就地清掉重跑 */
+  on重新背调?: () => void;
   jobKey: string;
   company: string;
   /** 开跑那一下写的「在查谁」（客户页：背调 ISHA.A SAS（法国）· 联系人 ZEESHAN AFZAL，lib/research/subject.ts）。不给就写公司名 */
@@ -108,10 +112,10 @@ export default function ResearchRun({
             </button>
           </div>
         ) : s.done ? (
-          <Done s={s} customer={customer} on记跟进={on记跟进} />
+          <Done s={s} customer={customer} on记跟进={on记跟进} 已存={!!customer && job?.value?.answer?.存了?.customerId === customer.id} />
         ) : (
           <div className="rs-actions">
-            <button type="button" className="rs-btn" onClick={() => clearJob(jobKey)}>
+            <button type="button" className="rs-btn" onClick={() => (on重新背调 ? on重新背调() : clearJob(jobKey))}>
               重新背调
             </button>
           </div>
@@ -212,6 +216,11 @@ function Confirm({ company, onStart, onCancel }: { company: string; onStart: () 
         上网背调 <b>{company}</b>：认准公司 → 基本面 → 相关性 → 近期信号 → 风险 → 切入建议，大约要几分钟。
         {价.模拟 ? (
           "（开发环境，用模拟数据，不扣次数）"
+        ) : "每日上限" in 价 && 价.每日上限 ? (
+          /* 企业版：走公司在「设置 → AI 接入」配的中转站，每人每天有次数（客户页和首页合计） */
+          <>
+            用的是公司配置的 AI 服务，<b>占今天 1 次背调</b>（每人每天 {价.每日上限} 次，今天还剩 {价.还剩 ?? 0} 次）。{不够 && "今天的次数用完了，明天再来。"}
+          </>
         ) : (
           <>
             {/* 背调次数和问答次数分开（10-16 用户）；自己填了模型 Key 的也照扣（总控定）——要说清楚为什么 */}
@@ -230,8 +239,8 @@ function Confirm({ company, onStart, onCancel }: { company: string; onStart: () 
 }
 
 /** 跑完以后的按钮。所有写库都是人点的（AI 不自己改数据） */
-function Done({ s, customer, on记跟进 }: { s: 背调状态; customer?: { id: string; name: string }; on记跟进?: () => void }) {
-  const [存到, set存到] = useState<{ id: string; name: string } | null>(null);
+function Done({ s, customer, on记跟进, 已存 = false }: { s: 背调状态; customer?: { id: string; name: string }; on记跟进?: () => void; 已存?: boolean }) {
+  const [存到, set存到] = useState<{ id: string; name: string } | null>(已存 && customer ? customer : null);
   const [开存, set开存] = useState(false);
   const [忙, set忙] = useState(false);
   /** 没存上的原因：就地写在按钮下面（原型 g.save：不弹顶部提示，存成了按钮自己变「✓ 已存进」） */
@@ -355,7 +364,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
       )}
       <span className="rs-save-hint">
         {/* 认人的规矩和新建客户表单同一条（customers/actions.ts saveCustomer）：外贸三样填一样，别的模版电话必填 */}
-        {外贸 ? "电话、WhatsApp、邮箱至少填一个（CRM 靠它认人）。" : "电话必填（CRM 靠它认人）。"}报告会存成这位客户的一条跟进记录，来源链接都在。
+        {外贸 ? "电话、WhatsApp、邮箱至少填一个（CRM 靠它认人）。" : "电话必填（CRM 靠它认人）。"}报告会存进这位客户，来源链接都在。
       </span>
     </div>
   );

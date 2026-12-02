@@ -47,6 +47,7 @@ const 不算列表页 = [
   "src/app/(app)/settings/MembersTab.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
+  "src/app/(app)/settings/RequiredBlockTab.tsx",
   // 企业版设置「合并台账」（12-02，E-336）：系统管理员只读看项目合并 / 撤回记录，同操作记录；没有批量、列设置，筛选只有日期和搜索
   "src/app/(app)/settings/MergeLedgerTab.tsx",
   // 导入记录：列的是导入批次，不是业务记录；只有一颗撤销，没有筛选分页批量
@@ -67,6 +68,9 @@ const 不算列表页 = [
   // 合并申请页（合并客户第二批 2b-3，11-26）：照挂靠审批页，列的是合并申请单（等我同意、我发起的），只有同意 / 拒绝、撤回申请几颗、一页放得下（服务端最多 50 张）；
   // 没有筛选、分页、批量、列设置
   "src/app/(app)/customers/merge-requests/MergeRequestsView.tsx",
+  // 单日放回上限审批页（cap20，12-01）：照合并申请页，列的是放回申请单（待我审批、我的申请），只有批准 / 驳回几颗、一页放得下；
+  // 没有筛选、分页、批量、列设置
+  "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx",
   // 企业版「我分出去的」弹窗（2026-10-25）：列的是分配账本（每条线索最近一次分配），同导入记录；
   // 只读、没有筛选、批量、列设置，线索本身的列表页还是 LeadsView
   "src/app/(app)/leads/AssignLead.tsx",

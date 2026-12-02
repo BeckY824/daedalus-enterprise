@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 客户筛选条件, 客户行字段, 成客户行, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
-import { 号码片段 } from "@/lib/search-keyword";
+import { 号码片段, 拆搜索词, 客户关键词条件 } from "@/lib/search-keyword";
 import { maskPhone } from "@/lib/utils";
 
 let 老板: string, 销售: string, 销售乙: string, 藏号的: string;
@@ -40,10 +40,10 @@ beforeEach(async () => {
   老板 = await 建人("boss", "ADMIN", "director");
   销售 = await 建人("s1", "SALES", "sales");
   销售乙 = await 建人("s2", "SALES", "sales");
-  藏号的 = await 建人("cs", "SALES", "sales_ops");
+  藏号的 = await 建人("cs", "SALES", "coach");
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.字段权限.key, true);
-  await setSetting(字段权限key, { 电话: { sales_ops: "藏" } });
+  await setSetting(字段权限key, { 电话: { coach: "藏" } });
   invalidateSettingsCache();
   忘掉企业版范围();
 
@@ -61,9 +61,12 @@ beforeEach(async () => {
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "whatsapp", value: "+86 135 6666 7777", numberKey: "8613566667777" } });
   // 座机不算手机号
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "landline", value: "02188889999", numberKey: "02188889999" } });
+  // 微信号只在子表（12-01 F-058 顺带发现）：联系人 wechat 列空
+  await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联.id, kind: "wechat", value: "WxSub_Cai9", numberKey: "wxsub_cai9" } });
   const d = await 客("D删了的联系人", "15000000103", 销售, "2026-06-30T16:00:00.000Z");
   const 删 = await prisma.contact.create({ data: { name: "离职的", phone: "13377778888", customerId: d.id, deletedAt: new Date() } });
   await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "phone", value: "13377778888", numberKey: "13377778888" } });
+  await prisma.contactMethod.create({ data: { customerId: d.id, contactId: 删.id, kind: "wechat", value: "wx_gone_d", numberKey: "wx_gone_d" } });
   await prisma.customer.create({ data: { name: "E外贸", phone: "", salesOwnerId: 销售, extra: { create: { whatsapp: "+86 131-1111-2222" } }, createdAt: new Date("2026-04-01T00:00:00Z") } });
   // 别人的客户：同一个号段，销售甲按号码筛不出来
   await 客("F同事的", "13912349999", 销售乙, "2026-04-01T00:00:00Z");
@@ -106,6 +109,8 @@ describe("手机号筛选", () => {
   it("电话藏着的人（Y27）不按号码比：phone 当没筛，搜索框按号码也搜不到", async () => {
     await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
     const 全部 = await 名们(藏号的, {});
+    // 对照：角色设对了（coach 看全部）才有意义；原来写成不存在的 sales_ops，什么都看不到，下面的 [] 全是空过
+    expect(全部.length).toBeGreaterThan(0);
     expect(await 名们(藏号的, { phone: "13912345678" })).toEqual(全部);
     expect(await 名们(藏号的, { keyword: "13912345678" })).toEqual([]);
   });
@@ -125,12 +130,66 @@ describe("搜索框按号码", () => {
     expect(await 名们(老板, { keyword: "13377778888" })).toEqual([]);
   });
 
+  it("座机（12-01）：联系人号码子表里只有座机的客户，按完整号、带区号横杠、不带区号的后段都搜得到；手机号照旧；「手机号」筛选仍不认座机", async () => {
+    for (const k of ["02188889999", "021-88889999", "021 8888 9999", "88889999"]) expect(await 名们(老板, { keyword: k }), k).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "13644445555" })).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "13722223333" })).toEqual(["B联系人"]);
+    expect(await 名们(老板, { keyword: "02177778888" })).toEqual([]);
+    expect(await 名们(老板, { phone: "88889999" })).toEqual([]);
+    // 选客户弹窗、全局搜索那条路（onlyPicker）
+    const 弹窗 = async (谁: string, k: string) => 以谁的身份(谁, async () => (await prisma.customer.findMany({ where: await 客户关键词条件(k, true, 谁), select: { name: true } })).map((r) => r.name));
+    expect(await 弹窗(老板, "021-88889999")).toEqual(["C子表"]);
+    expect(await 弹窗(老板, "13644445555")).toEqual(["C子表"]);
+    // 联系人删进回收站的座机不算
+    await prisma.contact.updateMany({ where: { customerId: (await prisma.customer.findFirstOrThrow({ where: { name: "C子表" } })).id, name: "采购" }, data: { deletedAt: new Date() } });
+    expect(await 名们(老板, { keyword: "88889999" })).toEqual([]);
+  });
+
+  it("微信号只在联系人号码子表里的客户，搜索框按微信号搜得到（整串、片段、大小写不拘）；删进回收站的联系人的不算；「手机号」筛选不认微信", async () => {
+    for (const k of ["WxSub_Cai9", "wxsub_cai9", "Sub_Cai"]) expect(await 名们(老板, { keyword: k }), k).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "wx_gone_d" })).toEqual([]);
+    expect(await 名们(老板, { phone: "Cai9" })).toEqual([]);
+  });
+
+  it("座机：电话「藏」着的人（销售教练）搜座机号也搜不到（关键词列表、弹窗两条路）", async () => {
+    await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
+    // 对照：同一个角色按名字搜得到、老板按座机搜得到，下面的 [] 才是「藏着搜不到」而不是「什么都看不到」
+    expect(await 名们(藏号的, { keyword: "C子表" })).toEqual(["C子表"]);
+    expect(await 名们(老板, { keyword: "88889999" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
+    expect(await 名们(藏号的, { keyword: "021-88889999" })).toEqual([]);
+    const 弹窗 = await 以谁的身份(藏号的, async () => (await prisma.customer.findMany({ where: await 客户关键词条件("88889999", true, 藏号的), select: { name: true } })).map((r) => r.name));
+    expect(弹窗).toEqual([]);
+  });
+
+  it("微信（子表里的）：电话「藏」着的人照样搜得到——微信不是电话；先证明这个角色真搜得到客户（对照），再断言微信", async () => {
+    await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
+    // 对照：这个角色按名字搜得到，说明角色、范围、数据都设对了，下面的空 / 非空才有意义
+    expect(await 名们(藏号的, { keyword: "C子表" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "WxSub_Cai9" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "wxsub_cai9" })).toEqual(["C子表"]);
+    expect(await 名们(藏号的, { keyword: "wx_gone_d" })).toEqual([]);
+    // 同一个角色按座机、手机号仍搜不到（藏着）
+    expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
+  });
+
   it("号码片段：明写的 +86 / 0086 去掉，只裸写 86 的短片段不猜", () => {
     expect(号码片段("+86 138")).toBe("138");
     expect(号码片段("0086-1380000")).toBe("1380000");
     expect(号码片段("(+86) 138 0000")).toBe("1380000");
     expect(号码片段("86138")).toBe("86138");
     expect(号码片段("8613800001111")).toBe("13800001111");
+  });
+
+  it("号码片段含「.」门槛高（12-03 审）：日期、版本号、小数不当号码、照旧按空格拆；带点的国外座机仍算", () => {
+    for (const v of ["12.03", "2024.12.03", "1.5.0", "3.5 4.0", "03.12.2024"]) expect(号码片段(v), v).toBeNull();
+    expect(拆搜索词("3.5 4.0")).toEqual(["3.5", "4.0"]);
+    expect(号码片段("+33 123.45.67.89")).toBe("33123456789");
+    expect(号码片段("33123.45.67.89")).toBe("33123456789");
+    expect(号码片段("+33 1.2")).toBe("3312");
+    expect(号码片段("138.0000")).toBe("1380000");
+    // 不含点的门槛不变：3 位起
+    expect(号码片段("123")).toBe("123");
   });
 });
 

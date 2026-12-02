@@ -99,6 +99,8 @@ describe("算渠道统计", () => {
     expect(是有效线索({ ...项("a", "线索"), 判定: "初验无效" })).toBe(false);
     expect(算成交(项("a", "订单", 1))).toBe(true);
     expect(算成交(项("a", "订单", 1, "CNY", "异常状态"))).toBe(false);
+    // 按结局判、不按异常类别判：作废（E-672）和纠纷取消、项目停滞一样不进成交
+    expect(算成交({ ...项("a", "订单", 1, "CNY", "异常状态"), exceptionCategory: "作废" } as Parameters<typeof 算成交>[0])).toBe(false);
     expect(算成交(项("a", "商机", 1))).toBe(false);
   });
 });

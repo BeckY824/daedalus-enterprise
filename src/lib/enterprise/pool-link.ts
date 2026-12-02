@@ -16,7 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 公海分配痕 } from "@/lib/project/carry-tasks";
-import { 记转让, 能进公海的阶段, 超上限n, 算持有的项目, 算一个持有, type 持有判定项目 } from "@/lib/project/db";
+import { 记转让, 能进公海的阶段, 超上限n, 算持有的项目, 算一个持有含待认领, type 持有判定项目 } from "@/lib/project/db";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
 import { 进公海后负责人, 进公海关待办, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
@@ -116,7 +116,6 @@ export async function 客户名下在推项目进公海(
         await 进公海清组员(tx, [p.id], 操作人);
         await 进公海清验证(tx, [p.id], 操作人);
         await 进公海关主题(tx, [p.id], 操作人, 现在);
-        await 项目们撤培育计划(tx, { id: 操作人 }, [p.id]);
         await 记转让(tx, p, 操作人, p.ownerId, null, "pool-release", 理由, 现在);
         // 客户这时已经在公海里：原负责人在这位客户上没做完的待办全关（pool-owner.ts 进公海关待办）
         await 进公海关待办(tx, p, p.ownerId, 现在);
@@ -124,6 +123,8 @@ export async function 客户名下在推项目进公海(
         进了.add(p.customerId);
       }
     }
+    // 这批项目的自动培育计划一次撤完（E-401，不按项目一轮一轮撤）
+    await 项目们撤培育计划(tx, { id: 操作人 }, 放了);
     // 在推的进了公海，客户状态按剩下的重算（在推项目优先不再护着它，流失 / 丢单可能压上来；cust-status-auto-db.ts 进出公海重算）
     await 进出公海重算(tx, 进了);
     return 放了;
@@ -147,7 +148,7 @@ export async function 领项目连带超上限(
 ): Promise<string | null> {
   if (!企业版()) return null;
   // 手上这个算持有才进 1 个；仅记录用的（X-147）不占持有数，也不 +1
-  const 一 = 算一个持有(p) ? 1 : 0;
+  const 一 = (await 算一个持有含待认领(tx, p)) ? 1 : 0;
   const 带 = (整包 || 公海规则.领项目带走单项目客户) && 公海规则.领客户带走公海里的项目
     ? await 看全部(async () => (await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))
       ? tx.project.count({ where: { customerId: p.customerId, pooledAt: { not: null }, id: { not: p.id }, ...算持有的项目 } })

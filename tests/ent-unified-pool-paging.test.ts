@@ -47,7 +47,7 @@ async function 造公海客户(n: number) {
   const 入池 = [
     { userId: null, reason: 自动理由(30) },
     { userId: () => 组.销售.id, reason: "手动" },
-    { userId: () => 组.同事.id, reason: "回收原因：客户主动终止" },
+    { userId: () => 组.同事.id, reason: "回收原因：线索质量不达标" },
     { userId: () => 组.总管理.id, reason: "成员停用，放进公海" },
     { userId: null, reason: "项目超时" },
     { userId: () => 组.销售.id, reason: "名下唯一的项目进了项目公海，客户一起放进公海；回收原因：其他：预算砍了" },

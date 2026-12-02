@@ -27,7 +27,7 @@ const 临时 = vi.hoisted(() => {
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
-import { 读通道, 读通道开着, 关读通道, 守门, 只读SQL, 取SQL, 读连接串, 读连接数of, 只读通道错误, 读通道不限定 } from "@/lib/read-pool";
+import { 读通道, 读通道开着, 关读通道, 守门, 只读SQL, 取SQL, 读连接串, 读连接数of, 只读通道错误, 读通道不限定, 换读通道 } from "@/lib/read-pool";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 
@@ -277,6 +277,29 @@ describe("分流", () => {
     占.放行();
     await 占.完;
     expect(await 查).toBe(1);
+  });
+
+  it("换读通道（E-577c）：之后拿到的是新实例、新通道能查；旧客户端到延时后才断开，延时内还能用", async () => {
+    开();
+    const g = globalThis as unknown as { __读通道?: { 原: { $disconnect: () => Promise<void> } } };
+    await 关读通道();
+    const 旧门 = 读通道();
+    const 旧原 = g.__读通道!.原;
+    const 断 = vi.spyOn(旧原, "$disconnect");
+    换读通道(150);
+    const 新门 = 读通道();
+    expect(新门 === 旧门).toBe(false);
+    expect(g.__读通道!.原 === 旧原).toBe(false);
+    expect(await 新门!.customer.count()).toBeGreaterThan(0);
+    // 延时没到：旧客户端没断、进行中的查询还能用
+    expect(断).not.toHaveBeenCalled();
+    expect(await 旧门!.customer.count()).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(断).toHaveBeenCalledTimes(1);
+    // 没开 / 没建过：什么都不做
+    await 关读通道();
+    expect(() => 换读通道(10)).not.toThrow();
+    expect(g.__读通道).toBeUndefined();
   });
 
   it("不是企业版：一个连接都不多开", async () => {

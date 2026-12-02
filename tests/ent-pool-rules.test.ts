@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 无效跳过话, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 系统, 超时理由 } from "@/lib/project/timeout";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
@@ -238,7 +238,7 @@ describe("领客户即领项目", () => {
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true, updated: 1, 公海项目: [p] });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true, updated: 1, 公海项目: [p] });
     expect(await 项目在公海(p)).toBe(true);
     当(丙);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
@@ -384,7 +384,7 @@ describe("原负责人不能领回（10-26 定稿）", () => {
     const p = await 项目(乙.id, c2);
     await prisma.project.create({ data: { name: "另一个", customerId: c2, ownerId: 乙.id, creatorId: 乙.id } });
     当(乙);
-    await 放进公海([c], "客户主动终止");
+    await 放进公海([c], "线索质量不达标");
     expect(await 领取([c])).toEqual({ ok: false, error: 原负责人不能领回提示 });
     expect(await 在客户公海(c)).toBe(true);
     expect(await 负责人(c)).toBe(await 占位Id());
@@ -409,9 +409,9 @@ describe("原负责人不能领回（10-26 定稿）", () => {
     const 自己的 = await 客户(乙.id);
     const 丙的 = await 客户(丙.id);
     当(乙);
-    await 放进公海([自己的], "客户主动终止");
+    await 放进公海([自己的], "线索质量不达标");
     当(丙);
-    await 放进公海([丙的], "客户主动终止");
+    await 放进公海([丙的], "线索质量不达标");
     当(乙);
     expect(await 领取([自己的, 丙的])).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(丙的)).toBe(乙.id);
@@ -422,7 +422,7 @@ describe("原负责人不能领回（10-26 定稿）", () => {
     公海规则.原负责人能领回 = true;
     const c = await 客户(乙.id);
     当(乙);
-    await 放进公海([c], "客户主动终止");
+    await 放进公海([c], "线索质量不达标");
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
   });
 });
@@ -433,7 +433,7 @@ describe("项目公海从属客户公海（10-26 定稿）", () => {
     const p1 = await 项目(乙.id, c);
     const p2 = await 项目(乙.id, c, { phase: "商机", node: "明确需求" });
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true, updated: 1 });
     当(丙);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
     for (const p of [p1, p2]) expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId).toBe(丙.id);
@@ -614,7 +614,7 @@ describe("直接指定给某人：联系人、项目、沟通记录跟着客户�
     const 跟进 = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "聊了报价", customerId: c, ownerId: 乙.id, occurredAt: 今 } });
     const p = await 项目(乙.id, c);
     当(老板);
-    expect(await assignSalesOwner([c], 丙.id)).toMatchObject({ ok: true, updated: 1 });
+    expect(await assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
     const 看 = (u: 人) => 以谁的身份(u.id, async () => [
       await prisma.customer.count({ where: { id: c } }),
       await prisma.contact.count({ where: { customerId: c } }),
@@ -745,7 +745,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true, 公海项目: [p] });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true, 公海项目: [p] });
     expect(await 领取公海项目(丙, p)).toEqual({ ok: false, error: 客户在公海项目不单领提示 });
     当(丙);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
@@ -758,7 +758,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const p = await 项目(乙.id, c);
     const p2 = await 项目(乙.id, c);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
     当(老板);
     expect(await 分配公海项目([p], 丙.id)).toMatchObject({ ok: true, 分到: [p], 没分到: [] });
     expect(await 在客户公海(c)).toBe(false);
@@ -779,8 +779,8 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const 丙的 = await 客户(丙.id);
     const 丙项目 = await 项目(丙.id, 丙的);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
-    expect(await 放进公海([c2], "客户主动终止")).toMatchObject({ ok: true });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
+    expect(await 放进公海([c2], "线索质量不达标")).toMatchObject({ ok: true });
     const 前 = {
       负责人: await 负责人(c),
       项目: await prisma.project.findMany({ where: { id: { in: [p, p2] } }, select: { id: true, ownerId: true, pooledAt: true }, orderBy: { id: "asc" } }),
@@ -820,7 +820,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const p = await 项目(乙.id, c);
     const 丙的 = await 客户(丙.id);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
     当(老板);
     const r = await 分配公海项目([p], 丙.id);
     if (!r.ok || !r.整包) throw new Error("没整包");
@@ -840,7 +840,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
     当(老板);
     const r = await 分配公海项目([p], 丙.id);
     if (!r.ok || !r.整包) throw new Error("没整包");
@@ -859,7 +859,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     当(乙);
-    expect(await 放进公海([c], "客户主动终止")).toMatchObject({ ok: true });
+    expect(await 放进公海([c], "线索质量不达标")).toMatchObject({ ok: true });
     当(老板);
     const r = await 分配公海项目([p], 丙.id);
     if (!r.ok || !r.整包) throw new Error("没整包");
@@ -916,9 +916,9 @@ describe("客户级放公海、占位负责人的原负责人（11-03 完成度 
     const 结了 = await 客户(乙.id);
     await 项目(乙.id, 结了, { phase: "订单", result: "赢单" });
     当(乙);
-    expect(await 放进公海([有单], "客户主动终止")).toEqual({ ok: false, error: expect.stringContaining("订单阶段") });
+    expect(await 放进公海([有单], "线索质量不达标")).toEqual({ ok: false, error: expect.stringContaining("订单阶段") });
     expect(await 在客户公海(有单)).toBe(false);
-    expect(await 放进公海([有单, 结了], "客户主动终止")).toMatchObject({ ok: true, updated: 1, 有订单: 1, 没权限: 0 });
+    expect(await 放进公海([有单, 结了], "线索质量不达标")).toMatchObject({ ok: true, updated: 1, 有订单: 1, 没权限: 0 });
     expect(await 在客户公海(结了)).toBe(true);
     expect(await 在客户公海(有单)).toBe(false);
   });
@@ -938,5 +938,20 @@ describe("客户级放公海、占位负责人的原负责人（11-03 完成度 
     当(丙);
     expect(await 以谁的身份(丙.id, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(c)).toBe(丙.id);
+  });
+});
+
+describe("无效跳过话：回执列名字，超过 10 个只列前 10 个", () => {
+  it("1 个：这个是无效客户", () => {
+    expect(无效跳过话(["甲"], "分")).toBe("这个是无效客户，没分：甲");
+  });
+  it("3 个：这几个，全列", () => {
+    expect(无效跳过话(["甲", "乙", "丙"], "领")).toBe("这几个是无效客户，没领：甲、乙、丙");
+  });
+  it("12 个：这 12 个，只列前 10 个，后面写等 12 个", () => {
+    const 名 = Array.from({ length: 12 }, (_, i) => `客${i + 1}`);
+    const 话 = 无效跳过话(名, "分");
+    expect(话).toBe(`这 12 个是无效客户，没分：${名.slice(0, 10).join("、")}等 12 个`);
+    expect(话).not.toContain("客11");
   });
 });

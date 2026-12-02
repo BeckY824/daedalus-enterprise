@@ -130,6 +130,8 @@ export type 复盘待办行 = {
   projectLevel: string | null;
   ownerId: string;
   ownerName: string;
+  /** 搬过来的（转让、分配、超时转、交接）：原负责人姓名（E-597 四.3）；自己建的没有 */
+  接手自?: string;
   组: 组;
   /** 点这一行去哪：客户有进行中的项目就去项目页，没有去客户页；客户详情进不去的去自己看得到的项目，都没有 = null（行不能点，只能勾） */
   去: string | null;

@@ -105,3 +105,4 @@ research-bench-out/
 
 # 跨进程锁文件（lib/proc-lock.ts，默认在库文件旁边）
 .crm-locks/
+prisma/telemetry/

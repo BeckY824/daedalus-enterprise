@@ -6,6 +6,7 @@
  *     只有我自己项目上的联系人给联系方式；不给负责人、级别、状态、备注、客户手机号。我自己建的、挂在我项目上的联系人多给编号（能改）
  *   - 右边 = 只有我自己的项目（读项目区，不数同事项目的锁）；沟通只取我这几个项目上的（含前任记在这几个项目上的），
  *     不调 客户沟通汇总（那里有客户级老跟进、别的项目）；待办只取我名下的
+ * 受限页不出「项目已转走」回执（会带出同客户别的项目名和现负责人名，和「只给我自己的项目」不符），读项目区传 不取回执。
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
 import { 后售项目们 } from "@/lib/project/after-sale";
@@ -36,8 +37,8 @@ export type 受限客户详情 = {
   项目区: 项目区数据;
   沟通: 受限沟通[];
   待办: {
-    任务: { id: string; title: string; dueAt: string | null; dueHasTime: boolean | null }[];
-    计划: { id: string; subject: string; plannedAt: string | null; plannedHasTime: boolean | null }[];
+    任务: { id: string; title: string; dueAt: string | null; dueHasTime: boolean | null; 接手自?: string }[];
+    计划: { id: string; subject: string; plannedAt: string | null; plannedHasTime: boolean | null; 接手自?: string }[];
   };
   号码种类: { 名: string; kind: string; active: boolean }[];
   职务选项: string[];
@@ -64,7 +65,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true },
     })),
     看全部(() => prisma.contact.findMany({
-      where: { customerId, deletedAt: null, createdById: me.id, id: { in: [...底.自己项目的人] } },
+      where: { customerId, deletedAt: null, isPrimary: false, createdById: me.id, id: { in: [...底.自己项目的人] } },
       orderBy: { createdAt: "asc" },
       select: {
         id: true, name: true, position: true, phone: true, email: true, wechat: true, remark: true, updatedAt: true,
@@ -81,7 +82,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
 
   const [卡, 项目区, 沟通行, 任务, 计划, 号码种类, 职务选项] = await Promise.all([
     拼卡(me, customerId, 底, new Set(我建的.map((c) => c.id))),
-    读项目区(me, customerId, 项目们, 要的, { 不数锁: true }),
+    读项目区(me, customerId, 项目们, 要的, { 不数锁: true, 不取回执: true }),
     看全部(() => prisma.followUpProject.findMany({
       where: { projectId: { in: ids }, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
@@ -89,8 +90,8 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       select: { projectId: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true, ownerId: true } } },
     })),
     // 待办：只我名下的（带限定，Task / FollowPlan 本来就按 ownerId 放给我）
-    prisma.task.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true } }),
-    prisma.followPlan.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true } }),
+    prisma.task.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, carriedFrom: true } }),
+    prisma.followPlan.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, carriedFrom: true } }),
     页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))),
     页面可选项("contactTitle"),
   ]);
@@ -115,8 +116,8 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       type: r.followUp.type, method: r.followUp.method, content: r.followUp.content, who: 记的人.get(r.followUp.ownerId) ?? "已不在的成员",
     })),
     待办: {
-      任务: 任务.map((t) => ({ id: t.id, title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime })),
-      计划: 计划.map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime })),
+      任务: 任务.map((t) => ({ id: t.id, title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime, ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
+      计划: 计划.map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
     },
     号码种类,
     职务选项,

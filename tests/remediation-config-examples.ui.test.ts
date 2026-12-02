@@ -5,7 +5,7 @@ import {chromium,type Browser} from "playwright";
 let browser:Browser,bundle:string;
 const plugin:Plugin={name:"business-config-boundaries",setup(b){
  const stub=(filter:RegExp,contents:string)=>b.onResolve({filter},a=>({path:a.path,namespace:"stub",pluginData:contents}));
- stub(/^next\/navigation$/,"export const useRouter=()=>({refresh(){}});");stub(/^\.\/actions$/,"export const saveBusinessSettings=async()=>({ok:true});");stub(/components\/EmptyState$/,"export const DemoDataSection=()=>null;");
+ stub(/^next\/navigation$/,"export const useRouter=()=>({refresh(){}});");stub(/^\.\/actions$/,"export const saveBusinessSettings=async()=>({ok:true});");stub(/components\/EmptyState$/,"export const DemoDataSection=()=>null;");stub(/\/HolidayCard$/,"export default ()=>null;");
  b.onLoad({filter:/.*/,namespace:"stub"},a=>({contents:a.pluginData,loader:"jsx",resolveDir:process.cwd()}));
 }};
 beforeAll(async()=>{bundle=(await build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{App}from'antd';import Business from'@/app/(app)/settings/BusinessSettingsTab';import{BUSINESS_PRESETS}from'@/lib/business-config';const root=createRoot(document.getElementById('root'));window.__render=(preset)=>root.render(<App><Business key={preset} value={{...BUSINESS_PRESETS[preset],grades:[],sources:[],industries:[]}}/></App>);`,loader:"tsx",resolveDir:process.cwd()},bundle:true,write:false,format:"iife",jsx:"automatic",alias:{"@":path.resolve("src")},define:{"process.env.NODE_ENV":'"production"'},plugins:[plugin],logLevel:"silent"})).outputFiles[0].text;browser=await chromium.launch()});

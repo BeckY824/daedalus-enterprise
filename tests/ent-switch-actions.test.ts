@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 存通讯录凭据 } from "@/lib/enterprise/org-sync";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
@@ -48,6 +49,9 @@ describe("只有系统管理员拿得到", () => {
     for (const id of [...别人们, 不管设置]) {
       当(id);
       expect(await 开关现状()).toMatchObject({ ok: false, status: 403 });
+      // 起算时刻跟着 开关现状 带出：别的身份连这个字段都没有
+      expect(await 开关现状()).not.toHaveProperty("起算时刻");
+      expect(await 开关现状()).not.toHaveProperty("环境自检");
       expect(await 读开关改动()).toMatchObject({ ok: false, status: 403 });
     }
   });
@@ -62,15 +66,113 @@ describe("只有系统管理员拿得到", () => {
 describe("系统管理员", () => {
   beforeEach(() => 当(系统, "ADMIN"));
 
-  it("开关现状：21 项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
+  it("开关现状：23 项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
     await setSetting("enterprise.lead_assign.no_quota", true);
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(Object.keys(r.值).sort()).toHaveLength(21);
-    expect(r.值).toMatchObject({ org_scope: false, lead_assign: false, no_quota: true, reply_overdue: true, market_review: true, lead_giveup: false, block_meaningless: true, push_perm: "负责人可推", hold_cap: false, tri_state: false, record_only: false, record_only_recall: false });
+    expect(Object.keys(r.值).sort()).toHaveLength(23);
+    expect(r.值).toMatchObject({ org_scope: false, lead_assign: false, no_quota: true, reply_overdue: true, verify_autosettle: false, repeat_sleep_assign: false, market_review: true, lead_giveup: false, block_meaningless: true, push_perm: "负责人可推", hold_cap: false, tri_state: false, record_only: false, record_only_recall: false });
     expect(r.字段权限表改过).toBe(false);
     expect(r.全员).toBe(7);
     expect(r.持有上限).toEqual({ 默认上限: 30, 单设人数: 0, 到上限: 0 });
+  });
+
+  it("连接凭据自检：库里有 / 只在 env / 都没有 / 录音解不开；返回不含任何值", async () => {
+    const 清 = () => { for (const k of ["ENT_FEISHU_APP_ID", "ENT_FEISHU_APP_SECRET", "ENT_DINGTALK_APP_KEY", "ENT_DINGTALK_APP_SECRET", "ENT_TENCENT_ASR_SECRET_ID", "ENT_TENCENT_ASR_SECRET_KEY", "ENT_TENCENT_ASR_SECRET_ID_ENC", "ENT_TENCENT_ASR_SECRET_KEY_ENC", "ENT_ASR_FAKE"]) vi.stubEnv(k, ""); };
+    const 读 = async () => { invalidateSettingsCache(); const r = await 开关现状(); if (!r.ok) throw new Error(r.error); return r; };
+    清();
+    // 都没有
+    expect((await 读()).环境自检).toEqual({ 飞书推送: false, 通讯录同步: false, 录音: false });
+    // 只设一半不算
+    vi.stubEnv("ENT_FEISHU_APP_ID", "SENTINEL-FS-ID-77");
+    expect((await 读()).环境自检).toMatchObject({ 飞书推送: false, 通讯录同步: false });
+    // 只在 env：已设
+    vi.stubEnv("ENT_FEISHU_APP_SECRET", "SENTINEL-FS-SEC-88");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID", "SENTINEL-ID-1");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY", "SENTINEL-KEY-2");
+    const r1 = await 读();
+    expect(r1.环境自检).toEqual({ 飞书推送: true, 通讯录同步: true, 录音: true });
+    expect(JSON.stringify(r1)).not.toMatch(/SENTINEL/);
+    // 库里有（设置页填的）、env 为空：已设
+    清();
+    await 存通讯录凭据("feishu", { appId: "SENTINEL-DB-ID", appSecret: "SENTINEL-DB-SEC" }, { id: 系统, name: "系统" });
+    const r2 = await 读();
+    expect(r2.环境自检).toMatchObject({ 飞书推送: true, 通讯录同步: true, 录音: false });
+    expect(JSON.stringify(r2)).not.toMatch(/SENTINEL/);
+    // 钉钉只在 env：通讯录同步已设、飞书推送没设
+    清();
+    await prisma.setting.deleteMany({ where: { key: { contains: "feishu" } } }); invalidateSettingsCache();
+    vi.stubEnv("ENT_DINGTALK_APP_KEY", "k"); vi.stubEnv("ENT_DINGTALK_APP_SECRET", "s");
+    expect((await 读()).环境自检).toMatchObject({ 飞书推送: false, 通讯录同步: true });
+    // 录音：假通道已设；=0 没设；密文解不开 = 第三态
+    清(); vi.stubEnv("ENT_ASR_FAKE", "1");
+    expect((await 读()).环境自检.录音).toBe(true);
+    vi.stubEnv("ENT_ASR_FAKE", "0");
+    expect((await 读()).环境自检.录音).toBe(false);
+    清();
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID_ENC", "SENTINEL-坏密文"); vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY_ENC", "SENTINEL-坏密文");
+    const r3 = await 读();
+    expect(r3.环境自检.录音).toBe("解不开");
+    expect(JSON.stringify(r3)).not.toMatch(/SENTINEL/);
+  });
+
+  it("起算时刻：有值排成北京时间（含跨零点）、没设 / 存坏了 = null（页面写未启用）", async () => {
+    // 16:30Z = 北京次日 00:30（跨零点）；15:59Z = 北京 23:59
+    await setSetting("enterprise.reply_overdue.since", "2026-11-28T16:30:00.000Z");
+    await setSetting("enterprise.reply_overdue.historyFrom", "2026-11-01T15:59:00.000Z");
+    const r = await 开关现状();
+    if (!r.ok) throw new Error(r.error);
+    expect(r.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: "2026-11-01 23:59（北京）", 验证时限: null, 存坏: [] });
+    await setSetting("enterprise.reply_overdue.historyFrom", "坏的");
+    await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
+    invalidateSettingsCache();
+    const r2 = await 开关现状();
+    if (!r2.ok) throw new Error(r2.error);
+    expect(r2.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: ["历史起算"] });
+    // 只读：读一遍不会替人写起算时刻
+    expect(await prisma.setting.count({ where: { key: { in: ["enterprise.reply_overdue.since", "enterprise.reply_overdue.historyFrom", "enterprise.lead_verify_timeout.since"] } } })).toBe(3);
+  });
+
+  it("起算时刻：验证时限显示 max(自记, 超时转)——超时转晚于验证时限取超时转；超时转读不出显示 null 并标存坏；历史起算在将来带（未到）", async () => {
+    await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
+    await setSetting("enterprise.reply_overdue.since", "2026-12-02T02:10:00Z");
+    await setSetting("enterprise.reply_overdue.historyFrom", "2099-01-01T00:00:00Z");
+    invalidateSettingsCache();
+    const r = await 开关现状();
+    if (!r.ok) throw new Error(r.error);
+    expect(r.起算时刻).toEqual({ 超时转: "2026-12-02 10:10（北京）", 历史起算: "2099-01-01 08:00（北京）（未到）", 验证时限: "2026-12-02 10:10（北京）", 存坏: [] });
+    // 验证时限自己更晚 → 取自己
+    await setSetting("enterprise.lead_verify_timeout.since", "2026-12-05T01:05:00Z");
+    invalidateSettingsCache();
+    const r2 = await 开关现状();
+    if (!r2.ok) throw new Error(r2.error);
+    expect(r2.起算时刻.验证时限).toBe("2026-12-05 09:05（北京）");
+    // 超时转存坏：模块按现在算 = 一条不计 → 验证时限显示 null，两行都标存坏
+    await setSetting("enterprise.reply_overdue.since", "坏的");
+    invalidateSettingsCache();
+    const r3 = await 开关现状();
+    if (!r3.ok) throw new Error(r3.error);
+    expect(r3.起算时刻).toMatchObject({ 超时转: null, 验证时限: null, 存坏: ["超时转", "验证时限"] });
+    // 超时转存坏且验证时限自记没设：验证时限行也标存坏
+    await prisma.setting.deleteMany({ where: { key: "enterprise.lead_verify_timeout.since" } });
+    invalidateSettingsCache();
+    const r3b = await 开关现状();
+    if (!r3b.ok) throw new Error(r3b.error);
+    expect(r3b.起算时刻).toMatchObject({ 超时转: null, 验证时限: null, 存坏: ["超时转", "验证时限"] });
+    // 超时转没设：同样 null，但不算存坏
+    await prisma.setting.deleteMany({ where: { key: "enterprise.reply_overdue.since" } });
+    invalidateSettingsCache();
+    const r4 = await 开关现状();
+    if (!r4.ok) throw new Error(r4.error);
+    expect(r4.起算时刻).toMatchObject({ 超时转: null, 验证时限: null, 存坏: [] });
+  });
+
+  it("起算时刻：库里什么都没有时全是 null，读一遍不写库", async () => {
+    const r = await 开关现状();
+    if (!r.ok) throw new Error(r.error);
+    expect(r.起算时刻).toEqual({ 超时转: null, 历史起算: null, 验证时限: null, 存坏: [] });
+    expect(await prisma.setting.count({ where: { key: { startsWith: "enterprise.re" } } })).toBe(0);
+    expect(await prisma.setting.count({ where: { key: "enterprise.lead_verify_timeout.since" } })).toBe(0);
   });
 
   it("持有上限到上限人数：同 持有数（db.ts 算持有）——仅记录用的、待分配的不算，普通的、推进出去的算（X-147）", async () => {

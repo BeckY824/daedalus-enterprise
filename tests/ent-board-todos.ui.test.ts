@@ -38,6 +38,7 @@ beforeAll(async () => {
       key:(i%2?'plan:':'task:')+i, kind:i%2?'plan':'task', id:String(i), 时间:i===n-1?null:'2026-10-'+String(20+(i%9)).padStart(2,'0')+'T09:00:00.000Z', 明确钟点:true,
       内容:'第'+i+'条：'+长+'的方案回访和报价确认', customerId:'c'+i, customerName:长+i, projectName:i%3?'华东二期产线改造项目'+长:null,
       ownerId:'u1', ownerName:'很长很长的负责人名字', 组:组们[i%5], 去:'/projects/p'+i,
+      ...(i===1?{接手自:长+'的原负责人'}:i===2?{接手自:'乙'}:{}),
     }));
     const 列行=(前,n)=>行(n).map((x,i)=>({...x,key:前+':'+i,时间:前==='later'&&i===n-1?null:x.时间,projectLevel:i%2?'S':null}));
     window.__画=(o)=>{
@@ -271,3 +272,22 @@ it.each([1024, 1280])("看板 + 回收提醒 + 我的/团队 %ipx：不横向溢
   expect(new Set(行).size).toBe(1);
   await page.close();
 });
+
+for (const 宽 of [1280, 375]) {
+  it(`搬来的待办 / 计划带「从 某某 接手带来」小标（列表、看板各一份）；宽 ${宽}：长客户名 + 长原负责人名一行省略、不撑出横向滚动（E-597 四.3）`, async () => {
+    for (const 布局 of ["list", "board"]) {
+      const 参 = 布局 === "board" ? { 布局, 看板: { overdue: 4, today: 3, later: 3 } } : { 布局 };
+      const { page, errors } = await 打开(参, 宽);
+      await page.locator(".btodo-carry").first().waitFor();
+      const 标们 = await page.locator(".btodo-carry").evaluateAll((es) => es.map((e) => ({ 字: (e as HTMLElement).innerText, title: e.getAttribute("title"), 高: e.getBoundingClientRect().height, 省略: e.scrollWidth > e.clientWidth })));
+      expect(标们.some((x) => x.字 === "从 乙 接手带来")).toBe(true);
+      const 长 = 标们.find((x) => x.字.includes("的原负责人"));
+      expect(长?.title).toContain("接手带来");
+      expect(长?.高).toBeLessThan(30);
+      expect(长?.省略).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await page.close();
+    }
+  });
+}

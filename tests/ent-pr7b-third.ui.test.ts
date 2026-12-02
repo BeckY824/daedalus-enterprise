@@ -20,10 +20,12 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
   stub(/attachment-upload$/, `export const 归属查询=()=>'projectId=p1';
     export const 传附件=async(挂,f)=>{await new Promise(r=>setTimeout(r,window.__传慢??400));const r=(window.__传回??{})[f.name];if(r)return r;return {ok:true,附件:{id:'n-'+f.name,name:f.name,mime:'application/pdf',size:10,有文件:true}}};`);
   stub(/useTransferConfirm$/, "export const useTransferConfirm=()=>({先问转走的项目:async()=>true});");
-  stub(/commission-actions$/, "export const 存项目底价=async()=>({ok:true}),更正实际提成=存项目底价,存提成分配=async(id,分)=>{window.__分=分;return window.__分回??{ok:true}};");
+  stub(/commission-actions$/, "export const 存项目底价=async(id,v)=>{(window.__底价??=[]).push([id,v]);return {ok:true}},更正实际提成=存项目底价,存提成分配=async(id,分)=>{window.__分=分;return window.__分回??{ok:true}};");
   stub(/(^|\/)\.\.\/actions$/, `
     export const patchCustomer=async(id,f,v)=>{(window.__改??=[]).push([f,v]);await new Promise(r=>setTimeout(r,300));return window.__改回??{ok:true}};
     export const 编辑项目=async()=>({ok:true});
+    export const 标项目提成已线下结清=async()=>({ok:true});
+    export const 判项目提成待判定=async()=>({ok:true});
     export const 加项目组员=async(p,u,r)=>{(window.__加??=[]).push([u,r]);return window.__加回??{ok:true}};
     export const 换项目组员角色=async()=>({ok:true});
     export const 移出项目组员=async(id)=>{(window.__移??=[]).push(id);return window.__移回??{ok:true}};`);
@@ -35,7 +37,7 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AttachmentsPanel from '@/components/AttachmentsPanel';
     import {ProjectTeamCard} from '@/app/(app)/projects/[id]/ProjectTeam';
-    import {SplitModal} from '@/app/(app)/projects/[id]/ProjectCommission';
+    import {SplitModal,ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
     import InlineField from '@/app/(app)/customers/[id]/InlineField';
     const root=createRoot(document.getElementById('root'));
     const 壳=(x)=><ConfigProvider locale={zhCN}><App><div style={{padding:16,maxWidth:560}}>{x}</div></App></ConfigProvider>;
@@ -45,6 +47,7 @@ beforeAll(async () => {
     window.__画=(what)=>root.render(壳(
       what==='att'?<AttachmentsPanel 归属={{projectId:'p1'}}/>:
       what==='team'?<ProjectTeamCard projectId='p1' 组员们={[{id:'m1',userId:'u2',name:'王小二',roleId:null,inviteStatus:'ACCEPTED'}]} 角色们={[]} 在职={在职} 能改 忙={false} 企业版 组长='组长甲'/>:
+      what==='card'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'USD',成交金额:500,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填',每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
       what==='split'?<SplitModal projectId='p1' t={{币种:'CNY',成交金额:0,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[{userId:'u2',name:'王小二'},{userId:'u3',name:'李四'+长}],分配:{u2:10}}} onClose={()=>{window.__关=1}}/>:
       <格/>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
@@ -52,7 +55,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(what: "att" | "team" | "split" | "field", width = 1280, 删回 = 200) {
+async function 开(what: "att" | "team" | "split" | "card" | "field", width = 1280, 删回 = 200) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7c.test/**", async r => {
@@ -233,6 +236,19 @@ it("dt.field：Enter 存，存的时候就摆新值、刷新回来前不闪回�
     expect(await 格.innerText()).toContain("新公司");
     expect(await 格.innerText()).not.toContain("再改");
     expect(await 顶部提示(page)).toBe("");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("提成卡：币种对不上有提示时，底价原值不动也能点「按 USD 确认」存底价；实际提成行写「重填底价后固定」", async () => {
+  const { page, errors } = await 开("card", 1024);
+  try {
+    const 键 = page.getByRole("button", { name: /按 USD 确认/ });
+    await 键.waitFor();
+    expect(await 键.isDisabled()).toBe(false);
+    expect(await page.locator(".pd-cm-row").filter({ hasText: "实际提成" }).innerText()).toContain("重填底价后固定");
+    await 键.click();
+    await expect.poll(() => 窗(page, "__底价")).toEqual([["p1", 1000]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

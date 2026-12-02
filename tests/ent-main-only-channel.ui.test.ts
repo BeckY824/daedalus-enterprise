@@ -139,7 +139,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(await 页不横滚(page)).toBe(true);
 
       // 筛负责人 = 运营甲：抖音（子渠道都是小王的）不出，只有主渠道的百度、停了的空主渠道按自己的负责人出
-      await page.getByLabel("负责人", { exact: true }).click();
+      await page.getByLabel("渠道负责人", { exact: true }).click();
       await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运营甲" }).first().click();
       await expect.poll(() => 行名们(page)).toEqual(["百度", "停了的空主渠道"]);
       expect(await 页不横滚(page)).toBe(true);

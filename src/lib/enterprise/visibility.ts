@@ -26,13 +26,14 @@ import { 全进程上下文 } from "@/lib/process-als";
 import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
-import { 看得到, type 限定, type 公海回避, type 条线建的读 } from "@/lib/team-scope";
+import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 虚线下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
 import { 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
@@ -51,6 +52,10 @@ export const 虚线或市场只读话 = "这是虚线下属或市场成员相关
 export const 条线只读话 = "这是本线同事负责的客户，或本线同事建的项目挂着的客户：只能看，不能改、不能转";
 export const 虚线或条线只读话 = "这是虚线下属、本线同事负责的客户，或本线同事建的项目挂着的客户：只能看，不能改、不能转";
 export const 条线或市场只读话 = "这是本线或市场成员相关的客户：只能看，不能改、不能转";
+/** 创建人只读（E-602 / F-058）：自己创建、现由别人负责、不在公海的客户，创建人看得到、只能看（任何身份，不单是市场成员） */
+export const 创建人只读话 = "你是这位客户的创建人，只能查看，不能改、不能转";
+/** 创建人只读和别的只读（虚线下属、本线、市场、组员）并存时的那一句：不说死是哪一样 */
+export const 创建人或同事只读话 = "这是你创建的、或同事负责的客户：只能看，不能改、不能转";
 /** 没认出人：只看公海（谁的 id 都不会是这个） */
 const 只看公海: 限定 = { 我: ["__无"], 互看: false, 别人的: new Set() };
 
@@ -229,8 +234,9 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 话 };
     // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线。
     // 组员的客户只认本人进的组（11-24 ②，同 按线 项目那一支只认 按线.本人；原来按整条线的人认，线上同事进组的客户也露）
+    const 线并入 = await 并入留下客户(db, 线.人们);
     return {
-      我: [id], 本人: id, 读: 线.人们, 市场: 线.人们, 组员客户: await 组员客户of(db, [id]), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
+      我: [id], 本人: id, 读: 线.人们, 市场: 线.人们, ...(线并入.length ? { 市场并入: 线并入 } : {}), 组员客户: await 组员客户of(db, [id]), 按线: { 本人: id, 项目: 按线项目(线), 客户: 按线客户(线) },
       互看: false, 别人的: new Set(), 全拦: true, 话, 只读: 话,
     };
   }
@@ -241,11 +247,11 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 目标 = 只看的人(org, id);
   if (目标) {
     const 人们 = [id, 目标];
-    const [回避, 组员客户] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id])]);
-    const 那些 = await db.customer.findMany({ where: 市场相关客户(人们), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
+    const [回避, 组员客户, 并入, 并入项目] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id]), 并入留下客户(db, 人们), 并入留下项目(db, 人们)]);
+    const 那些 = await db.customer.findMany({ where: 市场相关客户(人们, 并入), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
     const 别人的 = new Set(那些.filter((c) => !看得到(c, [id])).map((c) => c.id));
     for (const c of 组员客户 ?? []) 别人的.add(c);
-    return { 我: [id], 本人: id, 读: 人们, 市场: 人们, 组员客户, 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
+    return { 我: [id], 本人: id, 读: 人们, 市场: 人们, ...(并入.length ? { 市场并入: 并入 } : {}), ...(并入项目.length ? { 市场并入项目: 并入项目 } : {}), 组员客户, 互看: false, 别人的, 全拦: true, 话: 只看某人话, ...(回避 ? { 公海回避: 回避 } : {}) };
   }
   // 规则关着：原来一律不限定；11-01 起没设业务角色的照样没权限（只看公海）；
   // 原负责人回避（11-03）规则开不开都算，能看全部的（总管理等）不回避
@@ -303,10 +309,21 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     for (const c of 那些) if (!看得到(c, 写) && !c.projects.some((p) => 写.includes(p.ownerId))) 线建只读.add(c.id);
     带条线 = { 条线建的: { 项目: 本线建的项目条件(条线), 客户: 那些.length > 组员名单上限 ? null : 那些.map((c) => c.id), 客户条件: 本线建的客户条件(条线) } };
   }
-  if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
+  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责（不在自己和下属名下）、不在公海的客户。市场成员那条（市场相关客户）已含创建人，不重复；
+  // 没设业务角色的在上面已经没权限。名单算好带下来（同组员客户）；过上限是 null，退回按关联写的条件，裸 SQL 快路走回 Prisma
+  const 创建只读 = new Set<string>();
+  let 带创建: { 创建人客户?: 创建人客户读 } = {};
+  if (!市场.includes(id)) {
+    const 名单 = await 创建人客户编号(db, id, 范围.读 ?? 写);
+    const 自己负责 = 名单.length ? await 名下有负责项目的(db, 名单, 写) : new Set<string>();
+    for (const c of 名单) if (!自己负责.has(c)) 创建只读.add(c);
+    // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
+    if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !自己负责.has(c) && !组员只读.has(c) && !线建只读.has(c))) } };
+  }
+  if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
-  const 别人的 = new Set<string>([...组员只读, ...线建只读]);
+  const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
   const 读 = 范围.读;
   if (读) {
     const 那些 = await db.customer.findMany({
@@ -316,11 +333,12 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     });
     for (const c of 那些) if (!看得到(c, 范围.写)) 别人的.add(c.id);
   }
+  const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {
     // 市场成员相关的客户（11-04 改：负责的 + 建的且不在公海）：看得到、只能看。原来就能动的不降——自己（含实线下属）负责的、公海的，
     // 以及自己负责的项目挂着的客户（在项目下记沟通）都不算只读；只是进了组的照上面组员那条，只读（V3.5.1）
     const 那些 = await db.customer.findMany({
-      where: 市场相关客户(市场),
+      where: 市场相关客户(市场, 并入),
       select: {
         id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } },
         projects: { where: { deletedAt: null }, select: { ownerId: true } },
@@ -334,16 +352,22 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   }
   // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）
   const 线话 = 条线 ? (市场.length ? 条线或市场只读话 : 虚线下属(org, id).size ? 虚线或条线只读话 : 条线只读话) : null;
-  const 话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
+  const 原话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
+  // 只因创建人看得到的：只说创建人那句；和别的只读并存才换通用的（别的客户也在 别人的 里，话 对整批说）
+  const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
+  const 话 = 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),
+    ...(并入.length ? { 市场并入: 并入 } : {}),
+    ...(并入项目.length ? { 市场并入项目: 并入项目 } : {}),
     ...带市场全看,
     ...带回避,
     ...带组员,
     ...带待分配放开,
     ...带条线,
+    ...带创建,
   };
 }
 
@@ -356,8 +380,81 @@ export function 本线建的名单条件(条线: Pick<按线范围, "人们">, �
   return { AND: [本线建的客户条件(条线), { pool: null }, { salesOwnerId: { notIn: 读 } }] };
 }
 
+/** 创建人只读名单的上限：同 组员名单上限，再多退回按关联写的条件 */
+const 创建人名单上限 = 300;
+
+/**
+ * 创建人只读的客户编号（E-602 / F-058）：CustomerCreator 是我、不在公海、没进回收站、负责人不在 读（自己 + 下属 + 虚线）里——
+ * 在里面的本来就看得到，公海的按公海规则。db 是底层 defaultClient，所以回收站自己滤。按编号排序，名单稳定
+ */
+export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[]): Promise<string[]> {
+  const 行 = await db.customerCreator.findMany({
+    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] } } },
+    select: { customerId: true },
+    orderBy: { customerId: "asc" },
+  });
+  return 行.map((r) => r.customerId);
+}
+
+/**
+ * 名单里「名下有 写 负责的未删项目」的那几位（同组员那支：自己或实线下属负责着项目的客户，在项目下记沟通，不算只读）。
+ * 只从 创建只读 / 仅 里减，名单本身不动（名单过上限退回 { creator, pool: null } 时也一致）。db 是底层 defaultClient
+ */
+async function 名下有负责项目的(db: PrismaClient, 名单: readonly string[], 写: readonly string[]): Promise<Set<string>> {
+  const 有 = new Set<string>();
+  for (let i = 0; i < 名单.length; i += 500) {
+    const 行 = await db.project.findMany({ where: { customerId: { in: 名单.slice(i, i + 500) }, deletedAt: null, ownerId: { in: [...写] } }, select: { customerId: true } });
+    for (const r of 行) if (r.customerId) 有.add(r.customerId);
+  }
+  return 有;
+}
+
 /** 组员客户名单的上限：再多 IN 又长、也怕碰 SQLite 参数上限，退回按关联写的子查询 */
 const 组员名单上限 = 300;
+
+/** 并入名单的警戒线（同 组员名单上限）：过了就记一条告警，名单仍带上（合并单上没有关联可写子查询，只能 IN 名单，上限见 并入名单硬上限） */
+const 并入名单警戒 = 组员名单上限;
+/** 并入名单硬上限：再多就 IN 太长、也怕碰 SQLite 参数上限，只留前面这些并告警（现库一位运营几张） */
+const 并入名单硬上限 = 2000;
+
+/**
+ * 创建的客户 / 项目被销售合并走后，留下的那一条（E-575，P-看-05：「自己创建且不在公海」的口径跟着合并走）：
+ * 合并单（kind、没撤回）的 fromCreatorId 是这几位 → intoId，再顺着「留下的又被并走」追到链尾（A 并入 B、B 再并入 C 时落在 C）。
+ * 不改 CustomerCreator / Project.creatorId；撤回后合并单状态变了，下次算范围名单里就没有。
+ * 不在这里滤公海、回收站：名单走缓存，进公海 / 进回收站 / 恢复都靠读时判（市场相关客户 的 pool is null、市场项目条件 / 看得到的项目 的 pooledAt: null、
+ * 软删扩展滤回收站），没有缓存延迟。db 是底层 defaultClient
+ */
+async function 并入留下(db: PrismaClient, 人们: readonly string[], kind: string): Promise<string[]> {
+  if (!人们.length) return [];
+  const 起 = await db.entCustomerMerge.findMany({ where: { kind, status: 单已合并, fromCreatorId: { in: [...人们] } }, select: { intoId: true } });
+  if (!起.length) return [];
+  const 见 = new Set<string>(起.map((m) => m.intoId));
+  let 头 = [...见];
+  for (let 层 = 0; 层 < 20 && 头.length; 层++) {
+    const 下: string[] = [];
+    for (let i = 0; i < 头.length; i += 500) {
+      const 行 = await db.entCustomerMerge.findMany({ where: { kind, status: 单已合并, fromId: { in: 头.slice(i, i + 500) } }, select: { intoId: true } });
+      for (const m of 行) if (!见.has(m.intoId)) { 见.add(m.intoId); 下.push(m.intoId); }
+    }
+    头 = 下;
+  }
+  // 被并走的那一端本身也在链里：只留链尾（没再被并走的），中间那些已经并掉、不再单列
+  const 并掉 = new Set<string>();
+  const 全 = [...见];
+  for (let i = 0; i < 全.length; i += 500) {
+    const 行 = await db.entCustomerMerge.findMany({ where: { kind, status: 单已合并, fromId: { in: 全.slice(i, i + 500) } }, select: { fromId: true } });
+    for (const m of 行) 并掉.add(m.fromId);
+  }
+  // 先按编号排序再截断：每次算出的名单一样（不依赖查询返回顺序）
+  const 尾 = 全.filter((x) => !并掉.has(x)).sort();
+  if (尾.length > 并入名单警戒) console.warn(`[范围] 合并后创建人可见的${kind}名单 ${尾.length} 个（警戒 ${并入名单警戒}），${尾.length > 并入名单硬上限 ? `超过 ${并入名单硬上限}、只带前面这些` : "名单照带"}`);
+  return 尾.slice(0, 并入名单硬上限);
+}
+
+/** 市场成员创建的客户被销售合并走后留下的那家客户编号（限定.市场并入，并进 市场相关客户） */
+export const 并入留下客户 = (db: PrismaClient, 人们: readonly string[]) => 并入留下(db, 人们, 客户单);
+/** 市场成员创建的项目被合并走后留下的那个项目编号（限定.市场并入项目，并进 看得到的项目 / 市场项目条件） */
+export const 并入留下项目 = (db: PrismaClient, 人们: readonly string[]) => 并入留下(db, 人们, 项目单);
 
 /** 这几位以组员身份（点了同意）加入的项目挂着的客户编号（见 限定.组员客户）；一个都没有回 undefined，查询不多任何条件 */
 async function 组员客户of(db: PrismaClient, 人们: string[]): Promise<string[] | null | undefined> {

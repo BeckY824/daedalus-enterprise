@@ -19,6 +19,8 @@ import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } 
 import BizRoleSelect from "./BizRoleSelect";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
+import FilterSelect from "@/components/FilterSelect";
+import { useListKeep } from "@/lib/list-keep";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
 
@@ -40,13 +42,17 @@ export type Row = {
   oppCount: number;
   /** 企业版：在跟（没结局）的项目按阶段数（线索 / 商机 / 订单）；有它就不摆「商机数」 */
   项目阶段?: Record<string, number>;
+  /** 待认领（pending-claim.ts）：不算在 项目阶段 里，单列一格 */
+  待认领?: number;
   /** 企业版：组织架构里的业务角色（可多个，按固定顺序）；有它角色列就摆它，账号角色退到编辑框里叫「账号权限」 */
   业务角色?: 业务角色[];
   /** 企业版：总管理勾了「不管设置」——还是看全部、能转让，但进不了设置页、改不了后台设置（11-01 C1） */
   不管设置?: boolean;
   /** 企业版、在职的总管理才有（P-判定-06）：on = 是系统管理员；有线 = 设了业务线（没设线的总管理就是系统管理员，开关关不掉） */
   系统管理员?: { on: boolean; 有线: boolean };
+  /** 有效沟通条数（P-沟通-16：默认只算有效）；无效的单列在 无效跟进数（没传 = 非企业版，不分列） */
   followCount: number;
+  无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
 };
@@ -89,6 +95,11 @@ export default function MembersTab({
   const [恢复中, set恢复中] = useState<string | null>(null);
   const [form] = Form.useForm();
   const 按业务角色 = users.some((u) => u.业务角色);
+  /** 飞书列和筛选：服务端只在接了飞书的部署（配了飞书应用或已有人绑过）才下发 飞书已绑（布尔），没下发 = 没接，不出列也不出筛选 */
+  const 飞书开 = 企业版 && users.some((u) => typeof u.飞书已绑 === "boolean");
+  // 记在这个标签页里（29R 推广）：进编辑弹窗、刷新后筛的还在
+  const [飞书筛, set飞书筛] = useListKeep<"" | "已绑" | "未绑">("list-keep:members:feishu", "");
+  const 列表们 = 飞书开 && 飞书筛 ? users.filter((u) => (飞书筛 === "已绑") === !!u.飞书已绑) : users;
   /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
   const 新建带角色 = 企业版 && 按业务角色 && !editing;
   /**
@@ -215,8 +226,10 @@ export default function MembersTab({
   // 企业版批量离职：勾几个人，同一个接手人、同一种方式一次办完
   const [勾了, set勾了] = useState<string[]>([]);
   const 能批量 = 企业版 && (isAdmin || 下属可停用.length > 0);
+  // 只算表上看得见的勾选：换筛选后被筛掉的人不在表里，批量停用不能带上他们
+  const 可见勾 = 勾了.filter((id) => 列表们.some((u) => u.id === id));
   async function onBatchDeactivate() {
-    const 们 = 勾了.filter((id) => users.some((u) => u.id === id && 能停(u)));
+    const 们 = 可见勾.filter((id) => users.some((u) => u.id === id && 能停(u)));
     if (!们.length) return;
     if (清点中) return;
     // 企业版办离职名下原地不动（11-03 C4-4）：清点的是停用后还留在他们名下、要到离职交接里交的
@@ -337,8 +350,14 @@ export default function MembersTab({
   // 桌面两档格子左右内边距 4、标签内边距 4（globals.css .member-table 同一断点）
   const 手机 = 屏.md === false;
   const 窄 = 屏.md === true && !屏.xl;
+  /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色各让出 4 个像素（操作列保持 132、状态 64，不压到格内下限以下），合计仍 ≤ 652 */
+  const 有待认领列 = users.some((u) => u.项目阶段);
+  const 紧 = (飞书开 || 有待认领列) && !手机 && !窄 && 屏.xl === true;
+  // 待认领多占一列：从姓名、角色列匀；飞书列也开着时再放不下，跟进数先收起（1200 宽整页正文只剩 652），宽屏（xxl）照出
+  const 更紧 = 紧 && 飞书开 && 有待认领列;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
+  const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -346,14 +365,14 @@ export default function MembersTab({
       title: "姓名",
       dataIndex: "name",
       // 手机照旧：行尾动作带字（D09），操作列宽 44、姓名列让出 44；桌面两档见上面「列宽三档」
-      width: 手机 ? 146 : 窄 ? 96 : 124,
+      width: 手机 ? 146 : 窄 ? 96 : 紧 ? (更紧 ? 98 : 飞书开 ? 102 : 92) : 124,
       render: (v) => <UserCell name={v} size={30} />,
     },
     按业务角色
       ? {
           title: "角色",
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 124,
+          width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -432,15 +451,35 @@ export default function MembersTab({
           width: 手机 ? 72 : 52,
           render: (_: unknown, r: Row) => {
             const 总 = 三阶段.reduce((a, ph) => a + (r.项目阶段?.[ph] ?? 0), 0);
-            return 总 ? (
-              <Popover trigger="click" content={按阶段说(r.项目阶段 ?? {})}>
+            const 待 = r.待认领 ?? 0;
+            // 弹层里多一行「待认领 N」（不在这个总数里）：768–1199 宽看不到「待认领」那一列时也能看到
+            return 总 || 待 ? (
+              <Popover trigger="click" content={<span data-testid={`member-stages-${r.id}`}>{按阶段说(r.项目阶段 ?? {}) || "线索 0 · 商机 0 · 订单 0"}{待 ? <><br />待认领 {待}（不在总数里）</> : null}</span>}>
                 <Button type="link" size="small" style={{ padding: 0 }} aria-label={`${r.name} 的项目分阶段`}>{总}</Button>
               </Popover>
             ) : 0;
           },
         }
       : { title: "商机数", dataIndex: "oppCount", width: 手机 ? 80 : 52 },
-    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: ["xl"] },
+    ...(有待认领列 && (手机 || 屏.xl)
+      ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
+      : []),
+    {
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 80（手机 90；58 时表头「有效/无效」折行、格内 clamp-1 把「12/3」截掉；加宽 22 后各档合计仍 ≤ 646，在 1200 宽正文−8 = 652 以内，不用从别的列匀），没有时 52，1200 以下仍先收起
+      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? (有无效列 ? 90 : 80) : 有无效列 ? 80 : 52, responsive: [更紧 ? "xxl" : "xl"],
+      render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
+        ? n
+        : <span className="num member-follow-split" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
+    },
+    ...(飞书开 && (手机 || 屏.xl)
+      ? [{
+          // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
+          title: "飞书",
+          key: "飞书",
+          width: 手机 ? 64 : 40,
+          render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>),
+        }]
+      : []),
     {
       title: "状态",
       dataIndex: "active",
@@ -542,27 +581,45 @@ export default function MembersTab({
           新增成员
         </Button>
       )}
-      {能批量 && 勾了.length > 0 && (
+      {能批量 && 可见勾.length > 0 && (
         <Button danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
-          批量停用（{勾了.length}）
+          批量停用（{可见勾.length}）
         </Button>
+      )}
+      {飞书开 && (
+        <div className="member-filter">
+          <FilterSelect
+            aria-label="飞书绑定筛选"
+            className="member-filter-sel"
+            placeholder="飞书：全部"
+            allowClear
+            value={飞书筛 || undefined}
+            onChange={(v) => {
+              const 新 = (v ?? "") as "" | "已绑" | "未绑";
+              set飞书筛(新);
+              // 换筛选：不在新结果里的勾选一并清掉（不留看不见的勾）
+              set勾了((旧) => 旧.filter((id) => users.some((u) => u.id === id && (!新 || (新 === "已绑") === !!u.飞书已绑))));
+            }}
+            options={[{ value: "已绑", label: "飞书：已绑" }, { value: "未绑", label: "飞书：未绑" }]}
+          />
+        </div>
       )}
       <Table<Row>
         rowKey="id"
         className="member-table"
         rowSelection={能批量 ? {
-          selectedRowKeys: 勾了,
+          selectedRowKeys: 可见勾,
           onChange: (keys) => set勾了(keys as string[]),
           getCheckboxProps: (r) => ({ disabled: !能停(r) }),
         } : undefined}
         size="middle"
-        dataSource={users}
+        dataSource={列表们}
         columns={columns}
         pagination={false}
         // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
         // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
         tableLayout="fixed"
-        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏.xl ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
+        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
       />
 
       <Modal

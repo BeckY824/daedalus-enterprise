@@ -15,6 +15,8 @@ export type 公海页地址 = { keyword?: string; attr?: string; quick?: string;
   open?: string;
   /** 号码不全（三态 T10）：=1 只看三态自动收回时打了「号码不全」的客户 */
   phoneIncomplete?: string;
+  /** 导入后未沟通即放回小标（E-604 三）：=1 只看带小标的；只对销售管理、总管理、系统管理员生效，别人带了服务端忽略 */
+  poolTag?: string;
   /** 导入批次（11-19，lib/project/import-batch.ts）：数据页「公海里还有 N 个」点进来带的；带了按项目一条一行，同项目列表 batch */
   batch?: string };
 
@@ -38,6 +40,7 @@ export function 读公海页筛(sp: 公海页地址) {
     createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "",
     createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
     phoneIncomplete: sp.phoneIncomplete === "1" ? "1" : "",
+    poolTag: sp.poolTag === "1" ? "1" : "",
     // 认不出的当没筛
     batch: 批次参数(读批次(sp.batch)),
     onlyNew: sp.onlyNew === "1" ? "1" : "",

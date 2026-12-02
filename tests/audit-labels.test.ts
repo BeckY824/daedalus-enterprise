@@ -49,6 +49,10 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
     expect([...对象们].filter((e) => !有.has(e))).toEqual([]);
   });
 
+  it("直接写 auditLog.create 的动作也有中文叫法（clear-commission 清提成）", () => {
+    expect(页).toMatch(/"clear-commission":\s*"清提成"/);
+  });
+
   it("每个动作都在 ACTION_LABEL 里", () => {
     const 有 = 表里有("ACTION_LABEL");
     expect([...动作们].filter((a) => !有.has(a))).toEqual([]);
@@ -83,5 +87,19 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
     const 表 = 页.match(/const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = \{([\s\S]*?)\n\};/)![1];
     expect(表).toMatch(/Project: \{ merge: "合并项目", "merge-undo": "撤回合并项目" \}/);
     expect(页).toMatch(/\{动作叫法\(v, r\.entity\)\}/);
+  });
+
+  it("E-541：动作列只放动作标签（不另起一行放对象类型）；展开区首行是完整摘要，其下才是明细", () => {
+    const 动作列 = 页.match(/title: "动作"[\s\S]*?\n\s*\},\n/)![0];
+    expect(动作列).toContain("{动作叫法(v, r.entity)}");
+    expect(动作列).not.toMatch(/className="muted"/);
+    expect(动作列).toMatch(/width: 144/);
+    const 展开 = 页.match(/expandedRowRender[\s\S]*?\),\n\s*\}\}/)![0];
+    expect(展开.indexOf("{r.summary}")).toBeGreaterThan(0);
+    expect(展开.indexOf("{r.summary}")).toBeLessThan(展开.indexOf("明细文字(r.detail)"));
+    expect(页).toMatch(/rowExpandable: \(r\) => !!\(r\.summary \|\| r\.detail\)/);
+  });
+  it("E-541：清提成的 detail 带完整项目名（键「项目」）", () => {
+    expect(读("src/lib/project/commission-db.ts")).toMatch(/项目: p\?\.name \|\| "—", 清掉条数/);
   });
 });

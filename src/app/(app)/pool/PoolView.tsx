@@ -37,10 +37,11 @@ import { useUrlFilters } from "@/lib/url-filters";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 转走项目列表 } from "../customers/useCarryConfirm";
-import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
-import { 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
+import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -62,6 +63,8 @@ type Props = {
   filters: { keyword: string; attr: string; quick: string; sort: string; channelId: string; projChannel: string; phase: string; createdFrom: string; createdTo: string;
     /** 号码不全（三态 T10）：=1 只看三态自动收回时打了「号码不全」的客户；三态关着服务端不认、页面不摆 */
     phoneIncomplete?: string;
+    /** 导入后未沟通即放回小标（E-604 三）：=1 只看带小标的；没有看小标的权限服务端不认、页面不摆 */
+    poolTag?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
@@ -93,6 +96,8 @@ type Props = {
   三态开?: boolean;
   /** 「号码不全」上的数 = 在现在这些筛选上再点它会列出几行（三态开着才给，lib/enterprise/unified-pool-db.ts 读公海页） */
   号码不全数?: number | null;
+  /** 能看「导入后未沟通即放回」小标和筛选（销售管理、总管理、系统管理员，E-604 三）；销售没有，行上不带这一格、筛选不摆 */
+  能看小标?: boolean;
   /**
    * 领客户前数「会一起转走的项目」（customers/actions 转走项目预览of，页面当参数递进来）：行内点「领取」时原地确认里列出来，
    * 和客户详情页领取前那个框同一份数（P-转-07 / M-公海-05）。不给 = 不列（老调用方、界面测试）
@@ -136,7 +141,7 @@ type 没到 = { 名: string; 原因: string };
 /** 领取 / 分配做完的结果：调用方决定写在哪（行下、批量条里、表格上方），不弹顶部提示 */
 type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
-  | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string };
+  | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
 
 /** 表格上方一条就地提示：这一批有几个没领到 / 没分出去，能展开看每一条为什么，可以关掉 */
 function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没到[]; 关: () => void }) {
@@ -153,7 +158,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -167,7 +172,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 窄 = 屏.xl === false;
   const 数 = (n: number) => n.toLocaleString("zh-CN");
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
-  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete));
+  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag));
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
@@ -274,7 +279,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (r.原负责人是我) return 原负责人不能领回提示;
     // 项目只能随客户一起领（10-31 晚定，pool-rules.ts）；主管照样能分配
     if (r.种 === "项目" && !公海规则.项目能单独领) return 项目不能单独领提示;
-    if (r.种 === "项目" && 到上限) return `你已持有 ${持有!.有} / ${持有!.上限}`;
+    if (r.种 === "项目" && 到上限) return `你已持有 ${持有!.有} / ${持有!.上限}，到上限了，再领会超出 ${持有!.有 + 1 - 持有!.上限} 个；要放宽请找系统管理员`;
     return null;
   }
 
@@ -350,13 +355,17 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (!到数) {
       if (们.length === 1) return { ok: false, error: 没领到[0]?.原因 ?? "没领到，刷新看看", 没领到 };
       if (整批错) return { ok: false, error: 整批错, 没领到: [] };
-      return { ok: false, error: 动作 === "领取" ? "一个都没领到" : "一个都没分出去", 没领到 };
+      return { ok: false, error: 并入无效说明(动作 === "领取" ? "一个都没领到" : "一个都没分出去", 客户res?.ok ? 客户res.无效说明 : undefined), 没领到 };
     }
     const 带走 = 客户res?.ok ? 带走说法(客户res.带走) : "";
+    // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：服务端算好钟点，批量领的合成一句
+    const 限时 = 动作 === "领取" && 客户res?.ok && 客户res.沟通限时 ? 客户res.沟通限时 : "";
     const 单 = 们.length === 1 && !先拦.length;
-    const 文案 = 动作 === "领取"
-      ? (单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`)
+    const 主文案 = 动作 === "领取"
+      ? `${限时 ? `${限时}；` : ""}${单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`}`
       : (单 ? `已把${叫(们[0])}分给 ${给谁?.name ?? "同事"}${带走}` : `已分给 ${给谁?.name ?? "同事"} ${到数} 个${没领到.length ? `，${没领到.length} 个没分出去` : ""}`);
+    // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
+    const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
     // 撤销（底部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
     const 撤销 = async (): Promise<做的结果> => {
       let 撤了 = 0;
@@ -424,7 +433,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     const 到项目 = new Set(项目到);
     const 到行 = 选的.filter((r) => (r.子 ? r.子.some((c) => !!c.projectId && 到项目.has(c.projectId)) : r.种 === "客户" ? 到客户.has(r.customerId) : !!r.projectId && 到项目.has(r.projectId))).map((r) => r.id);
     const 字 = 动作 === "领取" ? "已领取 ✓" : `已分给 ${给谁?.name ?? "同事"} ✓`;
-    return { ok: true, 文案, 没领到, 撤销, 到行, 字 };
+    return { ok: true, 文案, 没领到, 撤销, 到行, 字, ...(限时 ? { 限时: true } : {}) };
   }
 
   /** 做成了：底部 6 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
@@ -436,7 +445,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     else router.refresh();
     showUndo({
       话: r.文案,
-      毫秒: 6000,
+      毫秒: r.限时 ? 8000 : 6000,
+      ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
       撤销: async () => {
         const x = await r.撤销();
@@ -481,7 +491,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   }
 
   /** 分配的后果（选人框底下那句、批量后果框）：待办怎么走、号码不全 */
-  const 待办说法 = (名: string) => (公海规则.换负责人带待办 ? (带待办 ? `原负责人没做完的待办一起转给 ${名}` : "原负责人没做完的待办不转") : "");
+  const 待办说法 = (名: string) => (公海规则.换负责人带待办 ? (带待办 ? `原负责人没做完的待办、跟进计划一起转给 ${名}` : "原负责人没做完的待办、跟进计划不转") : "");
   const 不全数 = (们: 公海行[]) => (三态开 ? 们.filter((r) => r.号码不全).length : 0);
 
   /** 批量分配：选人框选好人 → 后果框（P-界面-40 批量分配走后果框）→ 分；成了清掉勾选、给撤销条 */
@@ -526,8 +536,10 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       是: "标成无效",
       // P-界面-42：字典常用项做小块，「其他」原地写（后果框自带）；字典一项都没启用就不问
       原因: 无效原因选项.length ? { 选项: 无效原因选项, 叫: "无效原因" } : undefined,
-      做: async (原因) => {
-        const res = await 标无效客户([r.customerId], 原因);
+      // 「销售自述客户终止、无沟通佐证」：最近一条沟通没附件时上传客户终止凭证（E-637）；公海现在只一位一位标，没有批量标无效
+      凭证: { 当原因是: 需附件的无效原因, 查询: `customerId=${encodeURIComponent(r.customerId)}` },
+      做: async (原因, 凭证id) => {
+        const res = 凭证id ? await 标无效客户([r.customerId], 原因, { [r.customerId]: 凭证id }) : await 标无效客户([r.customerId], 原因);
         router.refresh();
         if (!res.ok) return res;
         if (!res.updated) return { ok: false, error: "已经是无效客户，或者已被领走" };
@@ -705,8 +717,9 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 入池原因那一格：退回原因（M-公海-09）；标了无效的前面多一个红标，原因照旧写（无效是入池方式，不是原因） */
   const 原因格 = (r: 公海行): ReactNode => (
-    <span className="clamp" title={r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}>
+    <span className="clamp" title={`${能看小标 && r.导入未沟通 ? `${导入未沟通小标}。` : ""}${r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}`}>
       {r.类 === "无效" && <Tag color="red" style={{ marginInlineEnd: 4 }}>无效</Tag>}
+      {能看小标 && r.导入未沟通 && <Tag className="pool-imp-tag">{导入未沟通小标}</Tag>}
       <span className={r.入池原因 === 没原因 ? "muted" : undefined}>{r.入池原因}</span>
     </span>
   );
@@ -846,6 +859,17 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         <FilterSelect style={style} aria-label="客户来源" placeholder="全部客户来源" allowClear showSearch popupMatchSelectWidth={false} value={f.channelId || undefined} onChange={(v?: string) => apply({ channelId: v ?? "" })} options={渠道筛选项} />
       ),
     },
+    // 导入后未沟通即放回（E-604 三）：只看带这个小标的公海行，再点一次取消；只有销售管理、总管理、系统管理员有，收在「更多筛选」里（同号码不全，不折第三行）
+    ...(能看小标 ? [{
+      键: "poolTag", 名: 导入未沟通小标, 宽: 160, 默认外露: false, 有值: f.poolTag === "1",
+      渲染: (style: CSSProperties) => (
+        <Button style={style} className="nowrap" aria-pressed={f.poolTag === "1"} type={f.poolTag === "1" ? "primary" : "default"} ghost={f.poolTag === "1"}
+          title="只看导入的线索、放回公海时原负责人没沟通过的客户"
+          onClick={() => apply({ poolTag: f.poolTag === "1" ? "" : "1" })}>
+          {导入未沟通小标}
+        </Button>
+      ),
+    }] : []),
     // 号码不全（C14，三态开着才有）：只看三态自动收回时打了「号码不全」的客户，再点一次取消。
     // 收在「更多筛选」里（可钉到外面）：公海筛选行 1024 宽有筛选时已满两行，摆外面会折出第三行（11-12 量过）；三态关着这一项不在
     ...(三态开 ? [{
@@ -912,7 +936,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   );
 
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
-  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete);
+  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag);
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
     : `${filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目"}，换个条件或点「重置」看全部`;
   /** 行下确认条 / 没领到的原因（K4）：表格展开行；客户池并成一行的照旧展开子列表 */
@@ -981,8 +1005,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
               {已选}
               {/* 原型 pool.carry：带待办跟着这一批走，默认勾上，可当场改 */}
               {公海规则.换负责人带待办 && (
-                <Checkbox className="nowrap" checked={带待办} onChange={(e) => set带待办(e.target.checked)} title="原负责人没做完的待办一起转给新负责人">
-                  原负责人的待办一起转
+                <Checkbox className="nowrap" checked={带待办} onChange={(e) => set带待办(e.target.checked)} title="原负责人没做完的待办、跟进计划一起转给新负责人">
+                  原负责人的待办、跟进计划一起转
                 </Checkbox>
               )}
               {/* 「领取」是这一条唯一的主色钮 */}

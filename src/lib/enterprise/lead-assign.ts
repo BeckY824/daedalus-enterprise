@@ -28,7 +28,18 @@ export const 线索种类 = ["营销", "营销企划"] as const;
 export type 线索种类 = (typeof 线索种类)[number];
 export type 线 = "内贸" | "外贸";
 
-/** 营销企划线索算不算进当月分配数：Setting 里存 JSON true / false，没存 = 算（10-24 计数细节未定，先和营销线索一样） */
+/**
+ * 营销企划线索算不算进当月分配数：Setting 里存 JSON true / false，没存 = 算（10-24 计数细节未定，先和营销线索一样）。
+ *
+ * 【现状 11-30，改动要同步改这段，tests/ent-plan-counted-guard.test.ts 会核对】
+ * - 是什么：Setting 表一行（key 就是下面这个字符串），只管 kind = 营销企划 的分配记不记进接手人当月的数（计不计数()）。
+ * - 写入：代码里没有任何写入点（src、scripts 都没有 setSetting / upsert 它）；只有 tests/enterprise-lead-assign.test.ts 造数据时写。
+ *   生产里没存这一行，等于「算」；真要改只能直接写 Setting 行。
+ * - 读取（只读，getSetting 再喂给 计不计数）：leads/assign-actions.ts（手动分、自动分两处）、customers/repeat-inquiry-actions.ts、
+ *   assign-eta.ts、direct-assign.ts、repeat-unbuilt.ts（后三个在 lib/enterprise/）。
+ * - 为什么没有界面入口：10-24 会上营销企划线索走哪边、算不算数没定，先和营销线索一样算，只留这个口子；
+ *   定了口径再决定是加后台开关（要同时补操作留痕）还是直接改 计不计数()。在那之前不加入口，免得没定的口径被当成已有功能。
+ */
 export const 企划线索计数key = "enterprise.lead_assign.plan_counted";
 
 /**
@@ -235,8 +246,18 @@ export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<stri
 }
 
 /** 本月月初（北京零点）那一刻：起算补 只认本月的起算点 */
-export function 月初of(d = new Date()): Date {
+export function 月初of(d: Date | string = new Date()): Date {
+  // 传「YYYY-MM」= 那一格的月初：和同一流程里已取定的 月份() 用同一格，月末零点前后不会一头 12 月一头 1 月
+  if (typeof d === "string") {
+    if (!/^\d{4}-\d{2}$/.test(d)) throw new Error(`月初of 只认 YYYY-MM：${d}`);
+    return businessDayjs(`${d}-01`).toDate();
+  }
   return businessDayjs(d).startOf("month").toDate();
+}
+
+/** 某个「YYYY-MM」的月初（业务时区）：超时转出 / 补跑按它跑的那个月算，跨月零点不能拿真实时间的月初 */
+export function 月初of月(月: string): Date {
+  return businessDayjs(`${月}-01`).startOf("month").toDate();
 }
 
 /** 不限额时比本月已分谁少 */

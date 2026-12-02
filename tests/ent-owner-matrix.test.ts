@@ -226,14 +226,19 @@ describe("A① 项目层动作只改项目负责人，客户负责人不动", ()
 });
 
 describe("A② 转客户：名下全部项目（含同事在推的）、公海项目和联系人一起走（Even 11-08 决策一②，用户 11-10 按 Even）", () => {
-  it("A② 矩阵·转客户：同事在推的项目一起给接手人", async () => {
+  it("A② 矩阵·转客户：同事在推的项目默认保留，转让框逐项勾随转的才给接手人", async () => {
     const c = await 客户(甲.id);
     const 自己的 = await 项目(c, 甲.id);
     const 同事的 = await 项目(c, 乙.id);
-    expect(await 以(总管, () => assignSalesOwner([c], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(丙.id);
     expect((await 项目of(自己的)).ownerId).toBe(丙.id);
-    expect((await 项目of(同事的)).ownerId).toBe(丙.id);
+    expect((await 项目of(同事的)).ownerId).toBe(乙.id);
+    // 勾了随转的才带走
+    const c2 = await 客户(甲.id);
+    const 同事的2 = await 项目(c2, 乙.id);
+    expect(await 以(总管, () => assignSalesOwner([c2], 丙.id, null, undefined, { 说明: "测试原因", 随转: [同事的2] }))).toMatchObject({ ok: true, updated: 1 });
+    expect((await 项目of(同事的2)).ownerId).toBe(丙.id);
   });
 
   it("A② 矩阵·转客户：还挂在线索公海的项目也一起走", async () => {
@@ -245,29 +250,29 @@ describe("A② 转客户：名下全部项目（含同事在推的）、公海�
     await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 甲.id } });
     await prisma.project.update({ where: { id: 在推 }, data: { ownerId: 甲.id, pooledAt: null } });
     忘掉企业版范围();
-    expect(await 以(总管, () => assignSalesOwner([c], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, updated: 1 });
     expect(await 项目of(公海里)).toMatchObject({ ownerId: 丙.id, pooledAt: null });
   });
 
   it("A② 矩阵·转客户：联系人仍挂在这家客户下，随客户走", async () => {
     const c = await 客户(甲.id);
     const 联 = await 联系人(c, "王联系");
-    await 以(总管, () => assignSalesOwner([c], 丙.id));
+    await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
     expect(await 客户负责人(c)).toBe(丙.id);
     expect(await 联系人们(c)).toEqual([联]);
   });
 
-  it("A② 矩阵·上级裁决移交：销售管理移交客户，同事在推的项目一起给接手人", async () => {
+  it("A② 矩阵·上级裁决移交：销售管理移交客户，同事在推的项目勾了随转才给接手人", async () => {
     const c = await 客户(甲.id);
     const 同事的 = await 项目(c, 乙.id);
-    expect(await 以(销售管理, () => assignSalesOwner([c], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(销售管理, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因", 随转: [同事的] }))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(丙.id);
     expect((await 项目of(同事的)).ownerId).toBe(丙.id);
   });
 
   it("第五节 3 / X-20（客户 11-09 回执 X4 改）：负责人本人转客户 = 申请移交，接手人确认前不生效", async () => {
     const c = await 客户(甲.id);
-    expect(await 以(甲, () => assignSalesOwner([c], 丙.id))).toMatchObject({ ok: true, updated: 0, 交接中: 1, 申请移交: true });
+    expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, updated: 0, 交接中: 1, 申请移交: true });
     expect(await 客户负责人(c)).toBe(甲.id);
   });
 });
@@ -363,7 +368,7 @@ describe("B 两个公海分开", () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
     const 联 = await 联系人(c, "王联系");
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     expect((await 项目of(p)).pooledAt).not.toBeNull();
     expect(await 以(丙, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(丙.id);
@@ -400,21 +405,21 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("C 矩阵·客户放公海：客户负责人清空，名下项目随包清负责人", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
-    expect(await 以(甲, () => 放进公海([c], "客户主动终止"))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(甲, () => 放进公海([c], "线索质量不达标"))).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人已清空(c)).toBe(true);
     expect(await 项目of(p)).toMatchObject({ ownerId: "" });
   });
 
   it("C 矩阵·客户放公海：原负责人记进客户历史负责人", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     const 记 = await prisma.customerOwnerLog.findMany({ where: { customerId: c } });
     expect(记.map((x) => x.fromOwnerId)).toContain(甲.id);
   });
 
   it("C 原负责人不能领回（走真入口）；别人能领", async () => {
     const c = await 客户(甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     忘掉企业版范围();
     const r = await 以(甲, () => 领取([c]));
     expect(await 客户在公海(c)).toBe(true);
@@ -426,7 +431,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("C 负责人已清空时，原负责人仍不能领回：按客户历史负责人判断", async () => {
     const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: 无负责人占位名, title: "", role: "SALES", password: "x" } });
     const c = await 客户(占位.id);
-    await prisma.customerPool.create({ data: { customerId: c, reason: "客户主动终止", userId: 甲.id } });
+    await prisma.customerPool.create({ data: { customerId: c, reason: "线索质量不达标", userId: 甲.id } });
     await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "assign" } });
     忘掉企业版范围();
     const r = await 以(甲, () => 领取([c]));
@@ -438,7 +443,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     const 放好 = async () => {
       const c = await 客户(甲.id);
       const p = await 项目(c, 甲.id);
-      await 以(甲, () => 放进公海([c], "客户主动终止"));
+      await 以(甲, () => 放进公海([c], "线索质量不达标"));
       忘掉企业版范围();
       return { c, p };
     };
@@ -451,14 +456,14 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
 
     it("销售管理转公海客户：拒，说先领取或分配；客户、项目都没动", async () => {
       const { c, p } = await 放好();
-      const r = await 以(销售管理, () => assignSalesOwner([c], 丙.id));
+      const r = await 以(销售管理, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
       expect(r).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
       await 全没动(c, p);
     });
 
     it("被拒之后原负责人还是领不回", async () => {
       const { c } = await 放好();
-      await 以(销售管理, () => assignSalesOwner([c], 丙.id));
+      await 以(销售管理, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
       忘掉企业版范围();
       const r = await 以(甲, () => 领取([c]));
       expect(r.ok === false || (r as { updated?: number }).updated === 0).toBe(true);
@@ -468,7 +473,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     it("一批里混着公海客户：整批拒，同批不在公海的也不换（同 虚线只读挡、转让挡）", async () => {
       const { c, p } = await 放好();
       const 普通 = await 客户(甲.id);
-      const r = await 以(销售管理, () => assignSalesOwner([普通, c], 丙.id));
+      const r = await 以(销售管理, () => assignSalesOwner([普通, c], 丙.id, null, undefined, { 说明: "测试原因" }));
       expect(r).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
       await 全没动(c, p);
       expect(await 客户负责人(普通)).toBe(甲.id);
@@ -477,7 +482,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     it("也拒，不生成交接", async () => {
       invalidateSettingsCache();
       const { c, p } = await 放好();
-      const r = await 以(销售管理, () => assignSalesOwner([c], 丙.id));
+      const r = await 以(销售管理, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
       expect(r).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
       expect(await prisma.entHandover.count()).toBe(0);
       await 全没动(c, p);
@@ -485,19 +490,19 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
 
     it("不归他管的人先说没权限：负责人转不了公海客户，话不变", async () => {
       const { c, p } = await 放好();
-      const r = await 以(丙, () => assignSalesOwner([c], 乙.id));
+      const r = await 以(丙, () => assignSalesOwner([c], 乙.id, null, undefined, { 说明: "测试原因" }));
       expect(r).toMatchObject({ ok: false, error: expect.stringContaining("只能转出") });
       await 全没动(c, p);
     });
 
     it("不在公海的照旧能转；不是企业版不受影响", async () => {
       const 普通 = await 客户(甲.id);
-      expect(await 以(销售管理, () => assignSalesOwner([普通], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+      expect(await 以(销售管理, () => assignSalesOwner([普通], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, updated: 1 });
       expect(await 客户负责人(普通)).toBe(丙.id);
       vi.stubEnv("CRM_ENTERPRISE", "");
       const 老 = await 客户(甲.id);
       await prisma.customerPool.create({ data: { customerId: 老, reason: "老规矩" } });
-      expect(await 以(总管, () => assignSalesOwner([老], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+      expect(await 以(总管, () => assignSalesOwner([老], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, updated: 1 });
       expect(await 客户负责人(老)).toBe(丙.id);
     });
   });
@@ -507,7 +512,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("第五节 4（保留）：名下有同事在推的项目，不能放公海", async () => {
     const c = await 客户(甲.id);
     await 项目(c, 乙.id);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     expect(r).toMatchObject({ ok: false });
     expect(await 客户在公海(c)).toBe(false);
     expect(await 客户负责人(c)).toBe(甲.id);
@@ -516,7 +521,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
   it("第五节 4（保留）：名下有未结束的订单阶段项目，不能放公海", async () => {
     const c = await 客户(甲.id);
     await 项目(c, 甲.id, { phase: "订单" });
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     expect(r).toMatchObject({ ok: false });
     expect(await 客户在公海(c)).toBe(false);
   });
@@ -525,7 +530,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     const c = await 客户(甲.id);
     await 项目(c, 甲.id, { phase: "订单", name: "自己的大单" });
     await 项目(c, 乙.id, { phase: "订单", name: "同事的单子" });
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     if (r.ok) throw new Error("应被拦");
     expect(r.error).toContain("「自己的大单」");
     expect(r.error).toContain("另外有 1 个同事在推的项目");
@@ -533,7 +538,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     expect(r.error).not.toContain(乙.name);
     // 一位能放、一位被订单拦：提示条也带上名字
     const 能放的 = await 客户(甲.id);
-    const 部分 = await 以(甲, () => 放进公海([c, 能放的], "客户主动终止"));
+    const 部分 = await 以(甲, () => 放进公海([c, 能放的], "线索质量不达标"));
     expect(部分).toMatchObject({ ok: true, updated: 1, 有订单: 1 });
     if (部分.ok) expect(部分.订单项目).toBe("「自己的大单」；另外有 1 个同事在推的项目");
   });
@@ -546,7 +551,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
   const 放公海的客户 = async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "线索质量不达标"));
     忘掉企业版范围();
     return { c, p, 动作前负责人: await 客户负责人(c), 动作前历史: await 历史条数(c) };
   };
@@ -581,7 +586,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
   it("D 矩阵·撤销转客户：负责人和项目回到转之前", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
-    const r = await 以(总管, () => assignSalesOwner([c], 丙.id));
+    const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
     const 回 = r as unknown as { 原值: { id: string; 值: string }[]; 带过来: never };
     expect(await 以(总管, () => 撤销改负责人(回.原值, 丙.id, 回.带过来))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(甲.id);
@@ -592,7 +597,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
     const c = await 客户(甲.id);
     await 项目(c, 甲.id);
     const 前 = await 历史条数(c);
-    const r = await 以(总管, () => assignSalesOwner([c], 丙.id));
+    const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
     const 回 = r as unknown as { 原值: { id: string; 值: string }[]; 带过来: never };
     await 以(总管, () => 撤销改负责人(回.原值, 丙.id, 回.带过来));
     expect(await 历史条数(c)).toBe(前);
@@ -602,7 +607,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
     const 前 = await 项目转手痕(p);
-    const r = await 以(总管, () => assignSalesOwner([c], 丙.id));
+    const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
     const 回 = r as unknown as { 原值: { id: string; 值: string }[]; 带过来: never };
     await 以(总管, () => 撤销改负责人(回.原值, 丙.id, 回.带过来));
     expect(await 项目转手痕(p)).toBe(前);
@@ -612,7 +617,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
     const c = await 客户(甲.id);
     const p = await 项目(c, 甲.id);
     const 前 = await 历史条数(c);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     忘掉企业版范围();
     expect(await 以(甲, () => 撤销公海("放进", [{ id: c, 值: 甲.id }], undefined, undefined, 公海回执(r).公海项目))).toMatchObject({ ok: true, updated: 1 });
     expect(await 客户负责人(c)).toBe(甲.id);
@@ -636,7 +641,7 @@ describe("D 撤销：恢复到动作前的归属，不产生新的归属历史�
   it("D 操作日志留着：撤销之后 AuditLog 里动作和撤销都在", async () => {
     const c = await 客户(甲.id);
     const 前 = await prisma.auditLog.count();
-    const r = await 以(总管, () => assignSalesOwner([c], 丙.id));
+    const r = await 以(总管, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
     const 动作后 = await prisma.auditLog.count();
     expect(动作后).toBeGreaterThan(前);
     const 回 = r as unknown as { 原值: { id: string; 值: string }[]; 带过来: never };

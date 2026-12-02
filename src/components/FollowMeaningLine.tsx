@@ -1,17 +1,30 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { 沟通意义提示, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
+import { Alert } from "antd";
+import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
 
 /**
  * 记沟通的内容框下面那一行（F-052）：边写边判，判为无意义（一期：不足 4 个字）时说「这样写会被判为无意义，不能保存：不足 4 个字，还差 N 个字」；
  * 组织开关「无意义沟通不能保存」关着时说「……，不算有效沟通」；只有占位词、只贴链接的不拦，只说不算有效沟通。
  * 判据只在 tri-state-quota.ts 判沟通无意义（**第二期换成按意义判**），服务端 沟通无意义挡 再判一遍、以它为准。
- * 空内容、算有效、跟进任务 / 提醒、同号留痕不出。一行，放不下「…」，悬停全站 TruncTip 浮出全文。
+ * 空内容、算有效、跟进任务 / 提醒、同号留痕不出；改已有的内容没动也不说，**但任务 / 提醒改成沟通类型的除外**（服务端当新记一条沟通、内容没动也判，见 内容没动不说）。一行，放不下「…」，悬停全站 TruncTip 浮出全文。
  *
  * 不 import 服务端动作：首页 AI 卡（ProposalCard）从 沟通可选项目 带回判定后 记下判定；别的框用 useFollowJudge 取。
  */
-export type 判定须知 = { 拦: boolean; 占位词: readonly string[] };
+/** 敷衍词 = 后台敷衍短句词表（②，服务端一起传来）；③ 24 小时内重复上一条客户端不判（只有服务端查得到上一条），保存后服务端回「短沟通」再醒目提示 */
+export type 判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[] };
+
+/**
+ * 改已有的一条：内容没动（去首尾空白比）时那一行不说——服务端只在内容改了时拦。例外：原来是任务 / 提醒、现在改成沟通类型，
+ * 服务端当新记一条沟通，内容没动也判（actions.ts 内容动了），所以这时照样要说，免得点保存才被拦
+ */
+export function 内容没动不说(p: { 新内容: string | null | undefined; 旧内容: string | null | undefined; 旧类型: string | null | undefined; 新类型: string | null | undefined }): boolean {
+  if ((p.新内容 ?? "").trim() !== (p.旧内容 ?? "").trim()) return false;
+  const 旧不算 = !!p.旧类型 && 不算沟通的类型.includes(p.旧类型);
+  const 新不算 = !!p.新类型 && 不算沟通的类型.includes(p.新类型);
+  return !(旧不算 && !新不算);
+}
 
 /** 还没取到时的样子：开关默认开、默认占位词（服务端照样会判） */
 export const 默认判定: 判定须知 = { 拦: true, 占位词: 默认占位词 };
@@ -22,9 +35,10 @@ const 听的 = new Set<() => void>();
 /** 规整服务端回来的（UI 测试桩回 {ok:true} 这类也接得住）：不像样的当没取到 */
 export function 规整判定(v: unknown): 判定须知 | null {
   if (!v || typeof v !== "object") return null;
-  const o = v as { 拦?: unknown; 占位词?: unknown };
+  const o = v as { 拦?: unknown; 占位词?: unknown; 敷衍词?: unknown };
   if (typeof o.拦 !== "boolean") return null;
-  return { 拦: o.拦, 占位词: Array.isArray(o.占位词) ? o.占位词.filter((x): x is string => typeof x === "string") : 默认占位词 };
+  const 串们 = (a: unknown): string[] | undefined => (Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : undefined);
+  return { 拦: o.拦, 占位词: 串们(o.占位词) ?? 默认占位词, ...(串们(o.敷衍词) ? { 敷衍词: 串们(o.敷衍词) } : {}) };
 }
 
 /** 一页共用一份：哪张框先取到就记下，别的框跟着用 */
@@ -51,18 +65,28 @@ type 行参数 = {
 
 /** 那一行的字（空内容、算有效、不是沟通 = null）：要放进 antd Form.Item extra 的先算字，null 就不给 extra（不留空行） */
 export function 意义话of(p: 行参数, 判定: 判定须知): string | null {
-  return 沟通意义提示(p.内容, p.类型, { 标题: p.标题, 占位词: 判定.占位词, 拦: 判定.拦 });
+  return 沟通意义提示(p.内容, p.类型, { 标题: p.标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 拦: 判定.拦 });
 }
 
+/**
+ * 那一行的样子：拦的（不能保存）还是灰字一行；不拦、能存但不算有效沟通的换成 antd Alert warning（P-沟通-16：不能只是角落一行灰字），
+ * 带用户原话「这条不算有效沟通，也不会重置超时计时」。testid 不变（follow-meaning），保存后的 message.warning 另有（NotCountedTag 提醒未计入）
+ */
 export function MeaningNote({ 话 }: { 话: string }) {
+  if (!话.includes("不能保存")) {
+    return <Alert type="warning" showIcon role="note" data-testid="follow-meaning" title={`${话.replace(/，不算有效沟通$/, "")}。${醒目无效话}`} />;
+  }
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
 
-export default function FollowMeaningLine({ 判定, ...p }: 行参数 & {
+export default function FollowMeaningLine({ 判定, 只提示, ...p }: 行参数 & {
   /** 不传用一页共用的那份 */
   判定?: 判定须知;
+  /** 这个入口服务端不拦（建档向导、线索转项目、查重领取、重复咨询）：开关开着也只说「不算有效沟通」，不说「不能保存」 */
+  只提示?: boolean;
 }) {
   const 共用 = useKnownJudge();
-  const 话 = 意义话of(p, 判定 ?? 共用);
+  const 用 = 判定 ?? 共用;
+  const 话 = 意义话of(p, 只提示 ? { ...用, 拦: false } : 用);
   return 话 ? <MeaningNote 话={话} /> : null;
 }

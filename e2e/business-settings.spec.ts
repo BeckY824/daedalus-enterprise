@@ -40,7 +40,7 @@ async function 打开业务配置(page: Page) {
 }
 
 async function 保存并等提示(page: Page, 面板: ReturnType<Page["getByRole"]>) {
-  await 面板.getByRole("button", { name: /^保\s*存$/ }).click();
+  await 面板.locator("form").getByRole("button", { name: /^保\s*存$/ }).click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -230,7 +230,7 @@ test.describe.serial("业务配置", () => {
     await 面板.locator("#baseUrl").fill("ftp://not-http");
     await 面板.locator("#apiKey").fill("sk-e2e-not-a-real-key");
     await 面板.locator("#model").fill("x");
-    await 面板.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 面板.locator("form").getByRole("button", { name: /^保\s*存$/ }).click();
     await expect(面板.getByText("要以 http:// 或 https:// 开头")).toBeVisible();
   });
 });

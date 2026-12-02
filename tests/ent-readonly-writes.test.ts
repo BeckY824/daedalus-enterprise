@@ -112,7 +112,7 @@ describe("只看某人进组的项目：能看，写一律拒（P-看-19）", ()
 
   it("记沟通：项目详情、客户页兜底、客户页选了项目都拒，库里不多一条", async () => {
     const org = await 读组织();
-    expect(能往项目记沟通(我(盯的人), { ownerId: 负责人, pooledAt: null }, org, "JOINED")).toBe(false);
+    expect(能往项目记沟通(我(盯的人), { ownerId: 负责人, pooledAt: null, awaitAssignAt: null }, org, "JOINED")).toBe(false);
     await 作为(盯的人, async () => {
       expect(await 记项目沟通(我(盯的人), 项目P, 向导())).toEqual({ ok: false, error: 只看某人话 });
       expect((await 可记沟通项目们(我(盯的人), 客户A)).可记).toEqual([]);
@@ -195,7 +195,7 @@ describe("条线总管理在 P-看-18 只读客户下：写一律拒（审查建
       expect(await 记(客户B, { projectId: 项目Q })).toMatchObject({ ok: false });
       expect(await 给客户建项目({ customerId: 客户B, 项目: { name: "线总建的", ownerId: 线总 }, 跟进: 向导() } as never)).toMatchObject({ ok: false });
       expect(await 项目附件(项目Q)).toHaveProperty("错");
-      expect(await assignSalesOwner([客户B], 线内)).toMatchObject({ ok: false });
+      expect(await assignSalesOwner([客户B], 线内, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false });
       const 放 = await 放进公海([客户B]);
       expect(放.ok === false || 放.updated === 0).toBe(true);
     });

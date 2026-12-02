@@ -27,9 +27,17 @@ export type 通知 = {
   key?: string;
   /** 只记站内、不推飞书（三态「让同事结束项目」：飞书只推三级提醒链上的人，M-公海-33） */
   不推飞书?: boolean;
+  /** 传一个空数组进来：这次新记的那几行 id 追加进去（重复的不算）。调用方自己要合成飞书消息（E-489 超时提醒）时用 */
+  新记ids?: string[];
 };
 
 const 在推 = new Set<Promise<void>>();
+
+/** 自己合成飞书消息的调用方（超时提醒汇总，E-489）把那次推送也挂在后台：不挡调用方往下走，测试的 等通知推完 一并等它。p 从不 reject */
+export function 挂后台推(p: Promise<void>): void {
+  const q: Promise<void> = p.catch(() => {}).finally(() => 在推.delete(q));
+  在推.add(q);
+}
 
 /** 测试用：等后台的飞书推送都跑完 */
 export async function 等通知推完(): Promise<void> {
@@ -65,7 +73,10 @@ export async function notify(userIds: readonly (string | null | undefined)[], n:
         update: {},
         select: { id: true },
       });
-      if (r.id === id) 新的.push(r.id);
+      if (r.id === id) {
+        新的.push(r.id);
+        n.新记ids?.push(r.id);
+      }
     } catch (e) {
       if (!是重复(e)) console.warn("[通知] 没记上：", e instanceof Error ? e.message : e);
     }
@@ -83,6 +94,8 @@ export type 通知行 = {
   id: string; kind: string; title: string; body: string; link: string | null; read: boolean; createdAt: string;
   /** 这条带「放弃（豁免）」、且此刻我还能放弃那条线索（notice-actions.ts 读我的通知 现判，11-21）：那条项目 id；铃铛原地弹放弃框 */
   放弃项目?: string;
+  /** 这条是「申请恢复」、我是接收人、客户此刻还是无效且申请还在等（notice-actions.ts 现判，E-599 二）：那位客户 id；铃铛里多一颗「驳回」 */
+  驳回客户?: string;
 };
 
 export async function 我的通知(userId: string, 条数 = 30): Promise<通知行[]> {
