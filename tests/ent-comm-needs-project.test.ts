@@ -28,6 +28,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 存背调到客户 } from "@/lib/research/actions";
 import { 初始状态 } from "@/lib/research/state";
+import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 背调权限话 } from "@/lib/research/ent-store";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import {
@@ -46,6 +47,7 @@ const 挂在 = async (followUpId: string) => (await prisma.followUpProject.findU
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
+  await 设客户背调(true); // 12-02 Z12：背调总开关默认关，打开后才测存背调
   我 = (await prisma.user.create({ data: { email: "s1", name: "小王", title: "", role: "SALES", password: "x" } })).id;
   同事 = (await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
