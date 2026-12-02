@@ -25,6 +25,7 @@ import { 三种业务线, 分配说明, 建议业务线, 认分给 } from "@/lib
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
 import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执 } from "@/lib/ai-jobs";
@@ -1010,7 +1011,7 @@ export default function ProposalCard({
                   // 市场成员恢复后接上原来的「领取并记沟通」；别的人提示去公海领取 / 分配
                   const 能领 = 查.ok && 查.状态 === "公海待捞" && !!查.市场可领;
                   if (能领) set公海号({ 类型: 号.类型, 值: 查.值 });
-                  else if (查.ok && 查.状态 === "公海待捞" && !查.原负责人是我 && 查.撞?.name) set公海去(`/pool?keyword=${encodeURIComponent(查.撞.name)}`);
+                  else if (查.ok && 查.状态 === "公海待捞" && !查.原负责人是我) { const 去 = 公海查重链接(查.撞); if (去) set公海去(去); }
                   setErr(已不在 && 服务端提示 && !(查.ok && 查.状态 === "首次录入") ? 服务端提示 : 查.ok && 查.状态 !== "首次录入" ? (查.状态 === "公海待捞" && !能领 ? 查重提示.恢复后不能领 : 查.提示) : "");
                   router.refresh();
                 }}

@@ -207,6 +207,7 @@ export type CustomerSnapshot = Pick<
 export type DuplicateHit = {
   id: string | null;
   name: string | null;
+  customerNo?: number | null;
   school: string | null;
   salesOwnerName: string;
   createdAt: string | null;
@@ -260,6 +261,7 @@ export async function checkDuplicate(phone: string, excludeId?: string): Promise
   return {
     id: 看得见 ? hit.id : null,
     name: 全称或显名(hit),
+    ...(看得见 && hit.customerNo != null ? { customerNo: hit.customerNo } : {}),
     school: 看得见 ? hit.school : null,
     salesOwnerName: 负责人显示名(hit.salesOwner?.name ?? "同事"),
     createdAt: 看得见 ? hit.createdAt.toISOString() : null,

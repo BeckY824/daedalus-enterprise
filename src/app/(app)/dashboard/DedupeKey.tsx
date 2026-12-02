@@ -18,6 +18,7 @@ import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
@@ -105,12 +106,17 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
                       ? <span className="muted">是你退回公海的，{原负责人不能领回提示}</span>
-                      : <>
-                          <Link href={结果.撞?.name ? `/pool?keyword=${encodeURIComponent(结果.撞.name)}` : "/pool"} onClick={() => set开(false)}>
-                            <Button size="small">去领取</Button>
-                          </Link>
-                          {!结果.撞?.name && <span className="muted">（在公海页可勾选「显示历史导入」或按客户编号查找）</span>}
-                        </>}
+                      : (() => {
+                          const 去 = 公海查重链接(结果.撞);
+                          return (
+                            <>
+                              <Link href={去 ?? "/pool"} onClick={() => set开(false)}>
+                                <Button size="small">去领取</Button>
+                              </Link>
+                              {!去 && <span className="muted">（在公海页可勾选「显示历史导入」或按客户编号查找）</span>}
+                            </>
+                          );
+                        })()}
                   </div>
                 )}
                 {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下的客户，在负责人名下新建线索 */}

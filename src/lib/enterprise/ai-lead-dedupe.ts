@@ -29,6 +29,7 @@ import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "
 export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
 import type { 认出的号 } from "./remark-numbers";
 import { 全称或显名 } from "./customer-title";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { 原负责人不能领回提示 } from "./pool-rules";
 import { 企业版 } from "./switch";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
@@ -65,7 +66,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     if (结论.状态 === "公海待捞" && 结论.已标无效) return { 话: 查重提示.已标无效找人, ...带上 };
     if (结论.状态 === "公海待捞") {
       if (结论.原负责人是我) return { 话: `${结论.提示}（是你退回公海的，${原负责人不能领回提示}）`, ...带上 };
-      const 去 = 结论.撞?.name ? `/pool?keyword=${encodeURIComponent(结论.撞.name)}` : undefined;
+      const 去 = 公海查重链接(结论.撞);
       return { 话: 结论.提示, ...(去 ? { 公海去: 去 } : {}), ...带上 };
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
