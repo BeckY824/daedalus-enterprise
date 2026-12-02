@@ -42,6 +42,9 @@ const 项目页 = (路径: string | null, 查询项目: string | null): string |
  */
 export default function ProfileSuggestHost() {
   const [卡们, set卡们] = useState<画像卡[]>([]);
+  /** 新取到的建议卡出现时把焦点移进卡（直接按 Esc 能收）；刷新后恢复的回执不抢焦点 */
+  const 要聚焦 = useRef(false);
+  const 浮层 = useRef<HTMLDivElement>(null);
   const 况们 = useRef(new Map<string, 卡况["状态"]>());
   const 计时们 = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [完们, set完们] = useState<ReadonlySet<string>>(new Set());
@@ -143,9 +146,6 @@ export default function ProfileSuggestHost() {
   }, [收掉]);
 
   const 有卡 = 卡们.length > 0;
-  /** 新取到的建议卡出现时把焦点移进卡（直接按 Esc 能收）；刷新后恢复的回执不抢焦点 */
-  const 要聚焦 = useRef(false);
-  const 浮层 = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!要聚焦.current || !有卡) return;
     要聚焦.current = false;
