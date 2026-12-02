@@ -16,6 +16,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 分片 } from "@/lib/sql-chunk";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 去掉导入写的 } from "./pool-prev-owner-backfill";
 
@@ -29,12 +30,6 @@ export type 对拍结果 = {
   数于: Date;
 };
 
-const 分段 = <T,>(a: T[], n: number): T[][] => {
-  const 出: T[][] = [];
-  for (let i = 0; i < a.length; i += n) 出.push(a.slice(i, i + n));
-  return 出;
-};
-
 /**
  * E-417 之前运行时回避的取法（从留痕推、只认最近一条），在这里独立重写一遍、不调运行时函数（那些已经改读列，调了就是自己比自己），
  * 区别只有一处：先去掉导入写的留痕（E-462，导入不是员工放回），和回填 / 按列算的口径一致，对拍才不会多出导入那三万多行
@@ -42,7 +37,7 @@ const 分段 = <T,>(a: T[], n: number): T[][] => {
 async function 放回的项目们(db: PrismaClient, id: string): Promise<string[]> {
   const 候选 = await db.projectNodeLog.findMany({ where: { kind: "pool-release", fromOwnerId: id, project: { pooledAt: { not: null }, deletedAt: null } }, select: { projectId: true } });
   const 出: string[] = [];
-  for (const 段 of 分段([...new Set(候选.map((l) => l.projectId))], 400)) {
+  for (const 段 of 分片([...new Set(候选.map((l) => l.projectId))], 400)) {
     const 行 = await 去掉导入写的(db, "opportunity", await db.projectNodeLog.findMany({
       where: { projectId: { in: 段 }, kind: "pool-release" },
       orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -66,7 +61,7 @@ async function 放走的客户们(db: PrismaClient, id: string): Promise<string[
     select: { id: true },
   });
   const 出: string[] = [];
-  for (const 段 of 分段(候选.map((c) => c.id), 400)) {
+  for (const 段 of 分片(候选.map((c) => c.id), 400)) {
     const 记录 = await 去掉导入写的(db, "customer", await 去掉合并挪来的(db, await db.customerOwnerLog.findMany({
       where: { customerId: { in: 段 }, toOwnerId: 占位 },
       orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -89,7 +84,7 @@ export async function 旧回避集合(db: PrismaClient, id: string): Promise<{ �
   const 他的 = (await db.customer.findMany({ where: { salesOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true } })).map((c) => c.id);
   const 客户 = new Set<string>([...他的, ...放走的]);
   const 项目 = new Set<string>(放回的);
-  for (const 段 of 分段([...new Set([...他的, ...放走的])], 400)) {
+  for (const 段 of 分片([...new Set([...他的, ...放走的])], 400)) {
     const 行 = await db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true } });
     for (const r of 行) 项目.add(r.id);
   }

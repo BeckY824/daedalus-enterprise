@@ -13,6 +13,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 分片 } from "@/lib/sql-chunk";
 
 const 批 = 400;
 
@@ -34,7 +35,7 @@ export async function 去掉导入写的<T extends { at: Date }>(
   if (!行们.length) return 行们;
   const 窗口 = new Map<string, { 起: number; 止: number }[]>();
   const ids = [...new Set(行们.map(实体id))];
-  for (const 段 of 分段(ids, 批)) {
+  for (const 段 of 分片(ids, 批)) {
     const 导入行 = await db.entImportRow.findMany({
       where: { entity: 实体, kind: "create", targetId: { in: 段 } },
       select: { targetId: true, batch: { select: { createdAt: true, finishedAt: true } } },
@@ -74,12 +75,6 @@ export type 回填行 = {
 export type 回填计划 = { 项目: 回填行[]; 客户: 回填行[]; 占位: string | null; 数于: Date; 占位非放回: { 位数: number; 按种类: Record<string, number> } };
 export type 回填结果 = { 写了: number; 已相同跳过: number; 无可写: number; 并发跳过: number };
 
-const 分段 = <T,>(a: T[], n: number): T[][] => {
-  const 出: T[][] = [];
-  for (let i = 0; i < a.length; i += n) 出.push(a.slice(i, i + n));
-  return 出;
-};
-
 /** 算计划，不写库 */
 export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
   const 数于 = new Date();
@@ -87,12 +82,15 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
 
   const 项目们 = await db.project.findMany({ where: { pooledAt: { not: null } }, select: { id: true, pooledAt: true, poolPrevOwnerId: true, updatedAt: true }, orderBy: { id: "asc" } });
   const 项目行: 回填行[] = [];
-  for (const 段 of 分段(项目们, 批)) {
-    const 留痕 = await db.projectNodeLog.findMany({
-      where: { projectId: { in: 段.map((p) => p.id) }, kind: "pool-release" },
-      orderBy: [{ at: "desc" }, { id: "desc" }],
-      select: { projectId: true, fromOwnerId: true, at: true },
-    });
+  for (const 段 of 分片(项目们, 批)) {
+    const 留痕: { projectId: string; fromOwnerId: string | null; at: Date }[] = [];
+    for (const 块 of 分片(段.map((p) => p.id), 批)) {
+      留痕.push(...(await db.projectNodeLog.findMany({
+        where: { projectId: { in: 块 }, kind: "pool-release" },
+        orderBy: [{ at: "desc" }, { id: "desc" }],
+        select: { projectId: true, fromOwnerId: true, at: true },
+      })));
+    }
     const 最近 = new Map<string, string | null>();
     for (const l of await 去掉导入写的(db, "opportunity", 留痕, (x) => x.projectId)) if (!最近.has(l.projectId)) 最近.set(l.projectId, l.fromOwnerId || null);
     for (const p of 段) {
@@ -103,23 +101,31 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
   const 客户们 = await db.customer.findMany({ where: { pool: { isNot: null } }, select: { id: true, salesOwnerId: true, deletedAt: true, poolPrevOwnerId: true, updatedAt: true, pool: { select: { at: true } } }, orderBy: { id: "asc" } });
   const 客户行: 回填行[] = [];
   const 占位非放回 = { 位数: 0, 按种类: {} as Record<string, number> };
-  for (const 段 of 分段(客户们, 批)) {
+  for (const 段 of 分片(客户们, 批)) {
     const 挂占位 = 段.filter((c) => 占位 && c.salesOwnerId === 占位);
     const 最近 = new Map<string, string | null>();
     if (挂占位.length && 占位) {
-      const 记录 = await 去掉合并挪来的(db, await db.customerOwnerLog.findMany({
-        where: { customerId: { in: 挂占位.map((c) => c.id) }, toOwnerId: 占位, kind: "pool-release" },
-        orderBy: [{ at: "desc" }, { id: "desc" }],
-        select: { id: true, customerId: true, fromOwnerId: true, at: true },
-      }));
+      const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date }[] = [];
+      for (const 块 of 分片(挂占位.map((c) => c.id), 批)) {
+        原始.push(...(await db.customerOwnerLog.findMany({
+          where: { customerId: { in: 块 }, toOwnerId: 占位, kind: "pool-release" },
+          orderBy: [{ at: "desc" }, { id: "desc" }],
+          select: { id: true, customerId: true, fromOwnerId: true, at: true },
+        })));
+      }
+      const 记录 = await 去掉合并挪来的(db, 原始);
       for (const r of await 去掉导入写的(db, "customer", 记录, (x) => x.customerId)) if (!最近.has(r.customerId)) 最近.set(r.customerId, r.fromOwnerId || null);
       // 口径核对：旧算法不限 kind，取最近一条 toOwnerId = 占位
       // 回收站里的客户不算（对拍和旧算法的候选都带 deletedAt: null）
-      const 全种类 = await 去掉合并挪来的(db, await db.customerOwnerLog.findMany({
-        where: { customerId: { in: 挂占位.filter((c) => !c.deletedAt).map((c) => c.id) }, toOwnerId: 占位 },
-        orderBy: [{ at: "desc" }, { id: "desc" }],
-        select: { id: true, customerId: true, kind: true },
-      }));
+      const 原始全: { id: string; customerId: string; kind: string }[] = [];
+      for (const 块 of 分片(挂占位.filter((c) => !c.deletedAt).map((c) => c.id), 批)) {
+        原始全.push(...(await db.customerOwnerLog.findMany({
+          where: { customerId: { in: 块 }, toOwnerId: 占位 },
+          orderBy: [{ at: "desc" }, { id: "desc" }],
+          select: { id: true, customerId: true, kind: true },
+        })));
+      }
+      const 全种类 = await 去掉合并挪来的(db, 原始全);
       const 看过 = new Set<string>();
       for (const r of 全种类) {
         if (看过.has(r.customerId)) continue;

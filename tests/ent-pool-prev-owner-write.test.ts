@@ -116,7 +116,7 @@ describe("项目进公海写 poolPrevOwnerId", () => {
     const c = await 客户(甲.id);
     const 他的 = await 项目(c, 甲.id);
     const 别人的 = await 项目(await 客户(乙.id), 乙.id);
-    const r = await 以(甲, () => 放进公海([c], "客户主动终止"));
+    const r = await 以(甲, () => 放进公海([c], "超时未跟进"));
     if (!r.ok) throw new Error(r.error);
     expect(await 客户列(c)).toBe(甲.id);
     expect(await 项目列(他的)).toBe(甲.id);
@@ -171,7 +171,7 @@ describe("客户进公海写 poolPrevOwnerId", () => {
   it("手动放进公海 = 原负责人；领走再放，被新的覆盖；领走本身不清", async () => {
     const c = await 客户(甲.id);
     expect(await 客户列(c)).toBeNull();
-    await 以(甲, () => 放进公海([c], "客户主动终止"));
+    await 以(甲, () => 放进公海([c], "超时未跟进"));
     expect(await 客户列(c)).toBe(甲.id);
     const 占位 = (await prisma.user.findUniqueOrThrow({ where: { email: 无负责人占位邮箱 } })).id;
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(占位);
@@ -180,7 +180,7 @@ describe("客户进公海写 poolPrevOwnerId", () => {
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(乙.id);
     expect(await 客户列(c)).toBe(甲.id);
-    await 以(乙, () => 放进公海([c], "客户主动终止"));
+    await 以(乙, () => 放进公海([c], "超时未跟进"));
     expect(await 客户列(c)).toBe(乙.id);
   });
   it("放回人的回避客户过了名单上限（超过名单上限，退回按关联写）：经 记换负责人 进公海照样写上列", async () => {
@@ -223,7 +223,7 @@ describe("不写放回留痕的两条进公海的路：照样写列（E-417 包 
     公海规则.进公海清负责人 = false;
     try {
       const c = await 客户(甲.id);
-      expect((await 以(甲, () => 放进公海([c], "客户主动终止"))).ok).toBe(true);
+      expect((await 以(甲, () => 放进公海([c], "超时未跟进"))).ok).toBe(true);
       expect(await 客户列(c)).toBe(甲.id);
       expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(甲.id); // 负责人没清
       expect(await prisma.customerOwnerLog.count({ where: { customerId: c, kind: "pool-release" } })).toBe(0); // 没有放回留痕

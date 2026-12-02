@@ -96,8 +96,7 @@ export async function 记客户放回人(tx: Pick<Prisma.TransactionClient, "cus
   for (const [人, 集] of 组) {
     const ids = [...集];
     // 看全部：同 记放回人，别让限定层的公海回避条件把刚进公海的客户自己挡掉
-    for (let i = 0; i < ids.length; i += 500) {
-      const 段 = ids.slice(i, i + 500);
+    for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
       if (改.count !== 段.length) throw new Error(`记客户放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
     }
@@ -233,12 +232,20 @@ export async function 公海客户原负责人是(db: Pick<Prisma.TransactionCli
 export async function 公海客户放回人们(db: Pick<Prisma.TransactionClient, "customer">, 人们: string[], 限定客户?: string[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!人们.length || (限定客户 && !限定客户.length)) return 出;
-  for (let i = 0; i < (限定客户?.length ?? 1); i += 400) {
-    const 行 = await 看全部(() => db.customer.findMany({
-      where: { pool: { isNot: null }, deletedAt: null, poolPrevOwnerId: { in: 人们 }, ...(限定客户 ? { id: { in: 限定客户.slice(i, i + 400) } } : {}) },
-      select: { id: true, poolPrevOwnerId: true },
-    }));
-    for (const r of 行) if (r.poolPrevOwnerId) 出.set(r.id, r.poolPrevOwnerId);
+  for (const 人段 of 分片(人们, 400)) {
+    if (限定客户) {
+      for (const 客户段 of 分片(限定客户, 400)) {
+        for (const r of await 看全部(() => db.customer.findMany({
+          where: { pool: { isNot: null }, deletedAt: null, poolPrevOwnerId: { in: 人段 }, id: { in: 客户段 } },
+          select: { id: true, poolPrevOwnerId: true },
+        }))) if (r.poolPrevOwnerId) 出.set(r.id, r.poolPrevOwnerId);
+      }
+    } else {
+      for (const r of await 看全部(() => db.customer.findMany({
+        where: { pool: { isNot: null }, deletedAt: null, poolPrevOwnerId: { in: 人段 } },
+        select: { id: true, poolPrevOwnerId: true },
+      }))) if (r.poolPrevOwnerId) 出.set(r.id, r.poolPrevOwnerId);
+    }
   }
   return 出;
 }

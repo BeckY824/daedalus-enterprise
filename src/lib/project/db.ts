@@ -10,6 +10,7 @@ import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedul
 import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
+import { 分片 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
@@ -640,8 +641,7 @@ export async function 记放回人(tx: Pick<Prisma.TransactionClient, "project">
   for (const [人, 集] of 组) {
     const ids = [...集];
     // 看全部：限定层会给 updateMany 加「公海回避」条件，放回人的回避项目过上限时退回按留痕算，刚写的这行 pool-release 会把项目自己挡掉（0 行不报错）
-    for (let i = 0; i < ids.length; i += 500) {
-      const 段 = ids.slice(i, i + 500);
+    for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.project.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
       if (改.count !== 段.length) throw new Error(`记放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
     }
