@@ -160,14 +160,19 @@ async function 公海客户属性名单(): Promise<{ 商机: string[]; 订单: s
     for (const r of 归阶段的结局(企业版字典, 阶段)) { 分支们.push(`WHEN ? THEN ${位}`); 值.push(r); }
   });
   const 结局位 = 分支们.length ? `CASE p."result" ${分支们.join(" ")} ELSE ${阶段位(`p."phase"`)} END` : 阶段位(`p."phase"`);
-  const 行们 = await defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(
-    `SELECT p."customerId" AS id, COALESCE(MIN(CASE WHEN p."result" IS NULL THEN ${阶段位(`p."phase"`)} END), MIN(CASE WHEN p."result" IS NOT NULL THEN ${结局位} END)) AS 位
-     FROM "Project" p JOIN "CustomerPool" cp ON cp."customerId" = p."customerId"
+  // 名单人人一样（不看谁在问）：进短时缓存（写过库就作废），30 人一起翻公海时 3 秒里只现算一次（改前每请求一次，~90 ms）
+  const 句体 = (用索引: boolean) => `SELECT p."customerId" AS id, COALESCE(MIN(CASE WHEN p."result" IS NULL THEN ${阶段位(`p."phase"`)} END), MIN(CASE WHEN p."result" IS NOT NULL THEN ${结局位} END)) AS 位
+     FROM "Project" p${用索引 ? ' INDEXED BY "Project_cust_stage_idx"' : ""} JOIN "CustomerPool" cp ON cp."customerId" = p."customerId"
      WHERE p."deletedAt" IS NULL
      GROUP BY p."customerId"
-     HAVING 位 >= 1`,
-    ...值,
-  );
+     HAVING 位 >= 1`;
+  // 走覆盖索引 Project_cust_stage_idx（客户 + 阶段 + 结局，只扫索引不回表，~25 ms；没统计信息的 SQLite 不会自己选它，改前整表扫项目 ~95 ms）；
+  // 库里还没有这条索引（没跑迁移的老库、测试库）退回原写法
+  const 取 = async () => {
+    try { return await defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(true), ...值); }
+    catch (e) { if (!/no such index/i.test(String(e))) throw e; return defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(false), ...值); }
+  };
+  const 行们 = await 缓存分组数(句体(false), 值, 取);
   const 商机: string[] = [], 订单: string[] = [];
   for (const x of 行们) (Number(x.位) === 1 ? 商机 : 订单).push(x.id);
   return { 商机, 订单 };
@@ -211,6 +216,30 @@ function 拼客户行(me: { id: string }, c: 客户片, pool: 池片, 看得到�
   };
 }
 
+/** 项目公海里的项目（在公海、没删、客户不在客户公海）的 id；只是候选，真正的范围、回避仍由带限定的 findMany 说了算。圈不出来（出错）返回 null，调用方整句照旧 */
+async function 项目公海候选(): Promise<string[] | null> {
+  const 句 = `SELECT p.id AS id FROM "Project" p INDEXED BY "Project_hide_cover_idx" WHERE p."pooledAt" IS NOT NULL AND p."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = p."customerId")`;
+  try {
+    return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句))).map((r) => r.id);
+  } catch {
+    return null;
+  }
+}
+
+type 放回留痕 = { projectId: string; userId: string; reason: string | null; fromOwnerId: string | null };
+async function 放回留痕们(ids: readonly string[]): Promise<放回留痕[]> {
+  const 出: 放回留痕[] = [];
+  for (let i = 0; i < ids.length; i += 一批id数) {
+    出.push(...(await prisma.projectNodeLog.findMany({
+      where: { kind: "pool-release", projectId: { in: ids.slice(i, i + 一批id数) } },
+      orderBy: [{ at: "desc" }, { id: "desc" }],
+      select: { projectId: true, userId: true, reason: true, fromOwnerId: true },
+    })));
+  }
+  // 分批后各批内部有序；同一项目只在一批里，最近放回按项目取第一条，顺序不受影响
+  return 出;
+}
+
 /**
  * 取全量公海行（还没筛）。先跑一遍两种自动回收（同客户页 / 项目页：先收再列），收不动不挡列表。
  * 全取 里没要的那几格先空着（客户行的 项目名 / 进程 / 进程明细 / projectId、项目行的 客户名 / 来源id、客户行的 原负责人是我 只算了「负责人还是我」那一半），
@@ -232,14 +261,16 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
     // 同一个带限定的客户端、同样按入池时间新的在前取，就是上面那些客户的；对不上的（两句之间刚进公海的）下面按 id 补
     全取.不取客户 ? [] : prisma.customerPool.findMany({ ...(全取.只要 ? { where: { customer: { projects: { some: 全取.只要 } } } } : {}), orderBy: { at: "desc" }, select: 池要的 }),
     // 项目公海里、客户不在客户公海的：客户在客户公海的那些已经算在客户行里（领客户即领项目）
-    prisma.project.findMany({
-      where: { pooledAt: { not: null }, customer: { pool: null }, ...(全取.只要 ? { AND: [全取.只要] } : {}) },
+    // 候选先在覆盖索引上圈出来（项目公海里的项目只有几个到几百个，圈候选 ~30 ms，缓存 3 秒、写过库作废）；
+    // 圈出的不多（≤ 一批id数）就点名取（带限定的 where 一句不少，只是不再让 SQLite 顺 deletedAt 索引扫 8.4 万个项目连三次客户 / 公海，~125 ms）；多了照旧整句
+    项目公海候选().then((候选) => prisma.project.findMany({
+      where: { pooledAt: { not: null }, customer: { pool: null }, ...(候选 && 候选.length <= 一批id数 ? { id: { in: 候选 } } : {}), ...(全取.只要 ? { AND: [全取.只要] } : {}) },
       orderBy: { pooledAt: "desc" },
       select: {
         id: true, name: true, phase: true, node: true, result: true, pooledAt: true, poolTagAt: true, ownerId: true, customerId: true, createdAt: true, channelId: true,
         customer: { select: { name: true, shortName: true, customerNo: true, lastFollowAt: true, poolReturns: true, channelId: true } },
       },
-    }),
+    })),
     生效组织规则(),
   ]);
   const 池of = new Map(池们.map((p) => [p.customerId, p]));
@@ -256,13 +287,9 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   const [客户的项目们, 定属性的项目们, 留痕们, 可见, 后售们] = await Promise.all([
     客户的项目P,
     客户们.length ? 定属性的项目(框客户) : [],
-    项目们.length
-      ? prisma.projectNodeLog.findMany({
-        where: { kind: "pool-release", project: { pooledAt: { not: null }, customer: { pool: null } } },
-        orderBy: [{ at: "desc" }, { id: "desc" }],
-        select: { projectId: true, userId: true, reason: true, fromOwnerId: true },
-      })
-      : [],
+    // 只取上面这些项目的放回留痕（用处就是 最近放回.get(项目 id)）：按 projectId 点名走 ProjectNodeLog_projectId_at_idx；
+    // 改前按 kind 扫全部放回留痕（6.7 万行）再连项目 / 客户 / 公海，~135 ms。分批同 一批id数
+    项目们.length ? 放回留痕们(项目们.map((p) => p.id)) : [],
     全取.客户可见 ? 看得到的客户(项目们.map((p) => p.customerId)) : null,
     // 后售培育：骨架里要写进程的项目（客户行名下的、项目行）一次判完；接在 客户的项目 那句后面，和别的几句并着跑
     Promise.resolve(客户的项目P).then((cs) => 后售项目们([...(cs ?? []), ...项目们])),
@@ -392,18 +419,38 @@ async function 回避掉的公海客户(): Promise<string[]> {
   const 避 = await 现在的公海回避(defaultClient);
   if (!避) return [];
   const 留痕 = { kind: "pool-release", fromOwnerId: 避.本人 };
-  const 圈 = await 看全部(() => prisma.customer.findMany({
-    where: {
-      pool: { isNot: null },
-      OR: [
-        { salesOwnerId: 避.本人 },
-        ...(避.客户?.length ? [{ id: { in: 避.客户 } }] : []),
-        ...(避.客户 === null ? [{ ownerLogs: { some: 留痕 } }, { projects: { some: { pooledAt: { not: null }, logs: { some: 留痕 } } } }] : []),
-      ],
-    },
-    select: { id: true },
-  }));
-  const ids = 圈.map((c) => c.id);
+  // 圈候选：原来一句 Customer WHERE 在公海 AND (负责人是他 OR 有他的客户留痕 OR 有项目带他的放回留痕)，OR 三路让 SQLite 顺 deletedAt 索引扫全部 8.7 万位客户逐位判（~190 ms）。
+  // 拆成三路各走自己的索引再并起来（并集同原来的 OR）：负责人走 Customer_salesOwnerId_idx；留痕从留痕表出发（kind + fromOwnerId 索引），再按主键点名客户 / 项目
+  const 圈 = new Set<string>();
+  const 点名取在公海的 = async (ids: readonly string[]) => {
+    for (let i = 0; i < ids.length; i += 一批id数) {
+      // 不过范围层（回避掉的恰恰是范围层看不到的），同上面几路用 看全部
+      for (const c of await 看全部(() => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) }, pool: { isNot: null } }, select: { id: true, deletedAt: true } })))) 圈.add(c.id);
+    }
+  };
+  const 路们: Promise<unknown>[] = [
+    看全部(() => prisma.customer.findMany({ where: { pool: { isNot: null }, salesOwnerId: 避.本人 }, select: { id: true } })).then((rs) => rs.forEach((r) => 圈.add(r.id))),
+  ];
+  if (避.客户?.length) {
+    路们.push(看全部(() => prisma.customer.findMany({ where: { pool: { isNot: null }, id: { in: 避.客户! } }, select: { id: true } })).then((rs) => rs.forEach((r) => 圈.add(r.id))));
+  }
+  if (避.客户 === null) {
+    路们.push((async () => {
+      const 日志 = await 看全部(() => prisma.customerOwnerLog.findMany({ where: 留痕, select: { customerId: true } }));
+      await 点名取在公海的([...new Set(日志.map((l) => l.customerId))]);
+    })());
+    路们.push((async () => {
+      const 项目日志 = await 看全部(() => prisma.projectNodeLog.findMany({ where: 留痕, select: { projectId: true } }));
+      const pids = [...new Set(项目日志.map((l) => l.projectId))];
+      const cids = new Set<string>();
+      for (let i = 0; i < pids.length; i += 一批id数) {
+        for (const p of await 看全部(() => prisma.project.findMany({ where: { id: { in: pids.slice(i, i + 一批id数) }, pooledAt: { not: null } }, select: { customerId: true } }))) cids.add(p.customerId);
+      }
+      await 点名取在公海的([...cids]);
+    })());
+  }
+  await Promise.all(路们);
+  const ids = [...圈];
   const 看得到 = new Set<string>();
   for (let i = 0; i < ids.length; i += 一批id数) {
     // 按主键问（第四轮 11-14，同 读公海页_库里分页 取这一页的资料）
