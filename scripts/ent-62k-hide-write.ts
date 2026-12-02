@@ -21,13 +21,14 @@
  *   AuditLog 只写批次汇总 1 行（撤回另写 1 行），不逐项目写；逐项目的改前 / 改后写 jsonl（--log）。
  * 用法（本机，代码副本根目录；服务器没有 tsx，先 esbuild 打成 cjs 再 scp，同 ent-e218-two-status-write.ts 头注）：
  *   空跑：npx tsx scripts/ent-62k-hide-write.ts <crm.db> --dry --不动名单 <449.csv> [--expect 61629] [--列表 <out.csv>]
- *   写入：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --基准 <空跑毫秒> --备份 <备份.db> --log <批次.jsonl> [--待写名单 <dry列表.csv>] [--分段 5000] [--限 200] [--允许跳过 0]
+ *   正式上线执行命令：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --待写名单 <csv> --基准 <空跑时刻> --允许跳过 0 --分段 5000 --备份 <备份.db> --log <批次.jsonl>
+ *   写入：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --基准 <空跑时刻> --备份 <备份.db> --log <批次.jsonl> [--待写名单 <csv>] [--分段 5000] [--限 200] [--允许跳过 0]
  *   撤回：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --撤回 <批次号> --读日志 <原批次.jsonl> --备份 <备份.db> --log <撤回.jsonl> [--分段 N]
  *        （--dry 同样可用：只列要撤的和要跳过的，不写）
- *   --基准 Ms    空跑时打印的基准时刻（整数毫秒）；真写每行再核 Customer.lastFollowAt <= 基准时刻，晚于它则跳过并写入跳过清单
- *   --待写名单   可选传入空跑 --列表 导出的 csv；真写逐行再核公海 / 无负责人 / lastFollowAt <= 基准时刻，任一不满足写入跳过清单
+ *   --基准 Ms    空跑时打印的基准时刻（整数毫秒）；真写必传，每行核 Customer.lastFollowAt <= 基准时刻，晚于它则跳过并写入跳过清单
+ *   --待写名单   可选传入空跑 --列表 导出的 csv；真写逐行再核公海 / 无负责人 / lastFollowAt <= 基准时刻，任一不满足写入跳过清单（以上客户三条件为预期跳过，不计入 --允许跳过）
  *   --expect N   实写前核待写行数（有 --限 时核限后的数），不等整批不写、连备份都不做，退出码 1
- *   --分段 N     每 N 个项目一个事务（默认单事务）。段间若有行被人动过（领走、补跟进等）：超过 --允许跳过（默认 0）就停，已提交的段留着，用 --撤回 回退
+ *   --分段 N     每 N 个项目一个事务（默认单事务）。段间若有项目状态被动过（已结束/改阶段/来源批次不符等）：超过 --允许跳过（默认 0）就停并退回当段，已提交的段留着，用 --撤回 回退
  *   --限 N       只写前 N 个项目（按客户编号、项目 id 排序），小批试写用；取满 N 个后，当前这位客户剩下的项目一并带上（同一位客户只落一个批次），
  *                所以实数可能多于 N；--expect 核的、dry 打印的都是截断后的实数。写完「再算一遍待写」显示不受 --限 截断的剩余总数。撤回照样按批次号
  *   --撤回       只动「当前值仍等于本批写入值」的行：result / closedAt / historyHideAt 仍是写入值、仍无负责人、pooledAt 没变、客户没有新跟进、节点记录还在；
@@ -318,20 +319,21 @@ function 写入或空跑() {
   const 写节点 = db.prepare("INSERT INTO ProjectNodeLog (id, projectId, userId, at, fromPhase, fromNode, fromResult, toPhase, toNode, toResult, reason, categoryId, kind) VALUES (?, ?, 'system', ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'node')");
   let 写了 = 0, 结束了 = 0;
   const 跳过们: string[] = [];
-  const 跳过清单: { 项目id: string; 客户编号: number; 原因: string }[] = [];
-  const 写前核行 = (r: 待写): string | null => {
+  const 异常跳过们: string[] = [];
+  const 跳过清单: { 项目id: string; 客户编号: number; 原因: string; 预期: boolean }[] = [];
+  const 写前核行 = (r: 待写): { 原因: string; 预期: boolean } | null => {
     const 现 = 读行.get(r.项目id) as 行 | undefined;
-    if (!现) return "项目或客户不在了";
-    if (现.deletedAt != null || 现.cdel != null) return "项目或客户进了回收站";
-    if (现.source !== "history-analysis" || 现.importBatch !== 来源批次) return "项目来源或批次不符";
-    if (Number(现.在池) !== 1) return "客户已不在公海（CustomerPool 无行）";
-    if (!((现.ownerId ?? "") === "")) return "项目已有负责人（已被领取或分配）";
+    if (!现) return { 原因: "项目或客户不在了", 预期: false };
+    if (现.deletedAt != null || 现.cdel != null) return { 原因: "项目或客户进了回收站", 预期: false };
+    if (现.source !== "history-analysis" || 现.importBatch !== 来源批次) return { 原因: "项目来源或批次不符", 预期: false };
+    if (Number(现.在池) !== 1) return { 原因: "客户已不在公海（CustomerPool 无行）", 预期: true };
+    if (!((现.ownerId ?? "") === "")) return { 原因: "项目已有负责人（已被领取或分配）", 预期: true };
     const 现跟进 = 毫秒或空(现.lf);
-    if (现跟进 !== null && 现跟进 > 基准时刻) return "空跑后客户补过跟进（lastFollowAt 晚于基准时刻）";
-    if (现跟进 !== r.客户最后跟进) return "写入前客户最后跟进时间变化";
-    if (现.historyHideAt != null) return "项目已有历史隐藏标记";
+    if (现跟进 !== null && 现跟进 > 基准时刻) return { 原因: "空跑后客户补过跟进（lastFollowAt 晚于基准时刻）", 预期: true };
+    if (现跟进 !== r.客户最后跟进) return { 原因: "写入前客户最后跟进时间变化", 预期: false };
+    if (现.historyHideAt != null) return { 原因: "项目已有历史隐藏标记", 预期: false };
     if (毫秒或空(现.pooledAt) !== r.pooledAt || (现.result ?? null) !== r.result || 毫秒或空(现.closedAt) !== r.closedAt
-      || String(现.phase) !== r.阶段 || String(现.node) !== r.节点) return "项目状态在计划后被动过";
+      || String(现.phase) !== r.阶段 || String(现.node) !== r.节点) return { 原因: "项目状态在计划后被动过", 预期: false };
     return null;
   };
   切.forEach(([a, b], 序) => {
@@ -350,16 +352,18 @@ function 写入或空跑() {
             JSON.stringify({ 批次, 执行: 执行人, 依据, 脚本, 类: "写入", H, 基准时刻, 北京: 北京(H), 说明: 无权限句, 来源批次, 计划: s.待写.length, 分类: 类数, 逐行日志: 日志文件, 备份: 备份文件 }));
       }
       for (const r of s.待写.slice(a, b)) {
-        const 跳过原因 = 写前核行(r);
-        if (跳过原因) {
+        const 核结果 = 写前核行(r);
+        if (核结果) {
+          const { 原因: 跳过原因, 预期: 是预期 } = 核结果;
           const 记句 = `项目 ${r.项目id}（客户 NO.${r.客户编号}）${跳过原因}，跳过`;
           跳过们.push(记句);
-          跳过清单.push({ 项目id: r.项目id, 客户编号: r.客户编号, 原因: 跳过原因 });
-          记(`  跳过\t项目 ${r.项目id}\t客户 NO.${r.客户编号}\t${跳过原因}`);
-          行们.push(JSON.stringify({ 类: "跳过", 批次, H, 项目id: r.项目id, 客户编号: r.客户编号, 原因: 跳过原因 }));
-          if (跳过们.length > 允许跳过) {
+          if (!是预期) 异常跳过们.push(记句);
+          跳过清单.push({ 项目id: r.项目id, 客户编号: r.客户编号, 原因: 跳过原因, 预期: 是预期 });
+          记(`  跳过\t项目 ${r.项目id}\t客户 NO.${r.客户编号}\t${跳过原因}${是预期 ? "（预期跳过）" : ""}`);
+          行们.push(JSON.stringify({ 类: "跳过", 批次, H, 项目id: r.项目id, 客户编号: r.客户编号, 原因: 跳过原因, 预期: 是预期 }));
+          if (异常跳过们.length > 允许跳过) {
             if (日志文件) appendFileSync(日志文件, 行们.filter((l) => l.includes('"类":"跳过"')).join("\n") + "\n");
-            throw new Error(`${跳过们.length} 个项目在计划后不满足条件，超过 --允许跳过 ${允许跳过}：${跳过们.slice(0, 5).join("；")}`);
+            throw new Error(`${异常跳过们.length} 个项目状态被动过，超过 --允许跳过 ${允许跳过}：${异常跳过们.slice(0, 5).join("；")}`);
           }
           continue;
         }

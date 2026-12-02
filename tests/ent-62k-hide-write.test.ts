@@ -307,6 +307,43 @@ describe("ent-62k-hide-write", () => {
     expect(完成.跳过清单).toHaveLength(3);
   });
 
+  it("跳过与停下分开：--允许跳过 0 时客户三条件正常跳过写完其余行；项目状态被动过则停批并退回当段", () => {
+    // ① --允许跳过 0 + 客户三条件（补跟进/离池/有负责人）→ 正常写完其余行并记跳过清单
+    const 表 = path.join(目录, `split-${序}.csv`);
+    const dry = 跑(库, "--dry", "--不动名单", 名单, "--列表", 表);
+    expect(dry.status).toBe(0);
+    const 基准 = /基准时刻=(\d+)/.exec(dry.stdout)![1];
+    const d1 = new DatabaseSync(库);
+    d1.prepare("UPDATE Customer SET lastFollowAt = ? WHERE id = 'c1'").run(Number(基准) + 5000);
+    d1.exec("DELETE FROM CustomerPool WHERE customerId = 'c2'");
+    d1.exec("UPDATE Project SET ownerId = 'u-9' WHERE id = 'p3'");
+    d1.close();
+
+    const r1 = 跑(库, "--expect", "6", "--不动名单", 名单, "--待写名单", 表, "--基准", 基准, "--允许跳过", "0", "--备份", 备份, "--log", 日志);
+    expect(r1.status).toBe(0);
+    expect(r1.stdout).toContain("跳过 3 个");
+    expect(查<{ id: string }>("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id").map((x) => x.id)).toEqual(["p4", "p5", "p6"]);
+    const 完成1 = readFileSync(日志, "utf8").trim().split("\n").map((l) => JSON.parse(l)).find((o) => o.类 === "完成");
+    expect(完成1.写了).toBe(3);
+    expect(完成1.跳过清单).toHaveLength(3);
+    expect(完成1.跳过清单.every((x: { 预期: boolean }) => x.预期 === true)).toBe(true);
+
+    // ② 项目状态被动过 + --允许跳过 0 + --分段 2：第 1 段（p1,p2）提交，第 2 段（p3 已写后 p4 被触发器改了 phase）整段回滚
+    const 库2 = path.join(目录, `seg-rb-${序}.db`);
+    copyFileSync(基库, 库2);
+    const d2 = new DatabaseSync(库2);
+    d2.exec("CREATE TRIGGER 改p4 AFTER UPDATE OF historyHideAt ON Project WHEN NEW.id = 'p3' BEGIN UPDATE Project SET phase = '线索', result = NULL WHERE id = 'p4'; END");
+    d2.close();
+    const r2 = 跑(库2, "--expect", "6", "--不动名单", 名单, "--基准", String(Date.now()), "--分段", "2", "--允许跳过", "0", "--备份", path.join(目录, `bsr-${序}.db`), "--log", path.join(目录, `lsr-${序}.jsonl`));
+    expect(r2.status).toBe(1);
+    expect(r2.stdout).toContain("本段已回滚");
+    expect(r2.stdout).toContain("超过 --允许跳过 0");
+    // 第 1 段（p1, p2）已提交，第 2 段（p3, p4）全部退回
+    expect(查<{ id: string }>("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id", 库2).map((x) => x.id)).toEqual(["p1", "p2"]);
+    expect(查<{ result: string | null }>("SELECT result FROM Project WHERE id = 'p3'", 库2)[0].result).toBe("线索流失");
+    expect(查("SELECT projectId FROM ProjectNodeLog WHERE userId = 'system' ORDER BY projectId", 库2).map((x) => x.projectId)).toEqual(["p1", "p2"]);
+  });
+
   it("--待写名单 混进不动名单客户 / 别批次 / 非 history-analysis 项目：整批停下不写", () => {
     // 1. 混进不动名单客户（p10 -> 客户 NO.10 在不动名单里）
     const csv不动 = path.join(目录, `bad-nodone-${序}.csv`);
