@@ -274,6 +274,39 @@ describe("ent-62k-hide-write", () => {
     expect(existsSync(备份)).toBe(false);
   });
 
+  it("空跑后有人补跟进 / 客户被领走 / 项目被分配：真写逐行复核跳过并记入跳过清单", () => {
+    const 表 = path.join(目录, `plan${序}.csv`);
+    const dry = 跑(库, "--dry", "--不动名单", 名单, "--列表", 表);
+    expect(dry.status).toBe(0);
+    const 基准 = /基准时刻=(\d+)/.exec(dry.stdout)![1];
+    const d = new DatabaseSync(库);
+    // 1. p1 的客户 c1 在空跑之后补了跟进（lastFollowAt 晚于空跑基准时刻）
+    d.prepare("UPDATE Customer SET lastFollowAt = ? WHERE id = 'c1'").run(Number(基准) + 5000);
+    // 2. p2 的客户 c2 被领走（移出 CustomerPool）
+    d.exec("DELETE FROM CustomerPool WHERE customerId = 'c2'");
+    // 3. p3 被分配了负责人（Project.ownerId 非空）
+    d.exec("UPDATE Project SET ownerId = 'u-9' WHERE id = 'p3'");
+    d.close();
+
+    const r = 跑(库, "--expect", "6", "--不动名单", 名单, "--待写名单", 表, "--基准", 基准, "--允许跳过", "3", "--备份", 备份, "--log", 日志);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("跳过 3 个");
+    expect(r.stdout).toContain("lastFollowAt 晚于基准时刻");
+    expect(r.stdout).toContain("CustomerPool 无行");
+    expect(r.stdout).toContain("项目已有负责人");
+    // 只有 p4, p5, p6 被写入，p1/p2/p3 未动
+    expect(查<{ id: string }>("SELECT id FROM Project WHERE historyHideAt IS NOT NULL ORDER BY id").map((x) => x.id)).toEqual(["p4", "p5", "p6"]);
+    expect(查("SELECT 1 FROM Project WHERE id IN ('p1','p2','p3') AND (historyHideAt IS NOT NULL OR result IS NOT NULL)").length).toBe(1); // 仅 p3 原已结
+    expect(查<{ result: string | null }>("SELECT result FROM Project WHERE id = 'p1'")[0].result).toBeNull();
+    // 逐行日志里含 3 条跳过记录与汇总跳过清单
+    const 行们 = readFileSync(日志, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const 跳过行 = 行们.filter((o) => o.类 === "跳过");
+    expect(跳过行.map((o) => o.项目id)).toEqual(["p1", "p2", "p3"]);
+    const 完成 = 行们.find((o) => o.类 === "完成");
+    expect(完成.写了).toBe(3);
+    expect(完成.跳过清单).toHaveLength(3);
+  });
+
   it("--log 文件已存在：退出码 2，什么都不写", () => {
     writeFileSync(日志, "旧\n");
     const r = 写();
