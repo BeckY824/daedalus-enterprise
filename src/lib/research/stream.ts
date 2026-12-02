@@ -153,12 +153,12 @@ export async function 背调一次(
   send: (obj: unknown) => void,
   signal: AbortSignal,
 ): Promise<{ ok: true; answer: 背调回答 | 找人回答 } | { ok: false; error: string; code?: string }> {
-  // 开关最先查：「找人」（只有号码、没公司）也会联网搜索、花中转站的钱，不能绕开
-  if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
+  const user = await requireUser();
+  // 开关在登录之后、「找人」分支之前查：「找人」（只有号码、没公司）也会联网搜索、花中转站的钱，不能绕开
+  if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话, code: AI流错误码.背调未开 };
   if (body.person && !body.company) return 找人一次({ person: body.person, need: body.need }, send, signal);
   const 公司 = 收公司名(body.company);
   if (!公司) return { ok: false, error: "要背调的公司名写得不对（2–120 个字）" };
-  const user = await requireUser();
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 

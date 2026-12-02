@@ -7,7 +7,8 @@ import { getSetting, setSetting } from "../settings";
 
 const KEY = "entResearchOn";
 
-export const 背调未开话 = "背调未开启";
+import { 背调未开话 } from "./stream-texts";
+export { 背调未开话 };
 
 export async function 客户背调开着(): Promise<boolean> {
   const s = await getSetting<{ 开?: boolean }>(KEY);

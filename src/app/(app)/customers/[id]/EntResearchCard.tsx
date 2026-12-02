@@ -21,7 +21,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
-import { 收尾挡话 } from "@/lib/research/stream-texts";
+import { 收尾挡话, 背调未开话 } from "@/lib/research/stream-texts";
 import { App, Button, Card, Drawer, Form, Grid, Input, Modal } from "antd";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
@@ -113,6 +113,12 @@ export default function EntResearchCard({
   const 开框 = async (重新: boolean, 预填 = 客户公司, 回: HTMLElement | null = document.activeElement as HTMLElement | null) => {
     回位.current = 回;
     const 价 = await 背调价目().catch(() => null);
+    // 背调已被系统管理员关掉：不开弹窗（否则确定时会先把公司名写进客户再被服务端挡），提示后刷新让入口消失
+    if (价 && !价.可用 && 价.原因 === 背调未开话) {
+      message.warning("背调已关闭");
+      router.refresh();
+      return;
+    }
     form.setFieldsValue({ 公司: 预填 });
     set框({ 预填, 还剩: 价 && 价.可用 ? 价.还剩 : null, 重新, 回 });
   };
@@ -175,6 +181,15 @@ export default function EntResearchCard({
       router.refresh();
     }
   }, [收尾被挡, job, router]);
+  // 流里收到「背调已关」：同样刷新，入口跟着现状走
+  const 背调关了 = job?.status === "error" && job.code === AI流错误码.背调未开;
+  const 关了刷新 = useRef<number>(0);
+  useEffect(() => {
+    if (背调关了 && job && 关了刷新.current !== job.startedAt) {
+      关了刷新.current = job.startedAt;
+      router.refresh();
+    }
+  }, [背调关了, job, router]);
   const 能点 = 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 

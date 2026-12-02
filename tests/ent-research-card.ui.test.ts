@@ -61,7 +61,7 @@ const plugin: Plugin = {
     stub(
       /research\/actions$/,
       `export const 企业客户背调=async()=>{const d=window.__数据;if(window.__下次数据){window.__数据=window.__下次数据;window.__下次数据=null}return d};
-       export const 背调价目=async()=>({可用:true,扣次:1,还剩:window.__还剩??7,模拟:false,每日上限:10});
+       export const 背调价目=async()=>window.__关着?({可用:false,原因:'背调未开启'}):({可用:true,扣次:1,还剩:window.__还剩??7,模拟:false,每日上限:10});
        export const 最近背调=async()=>null,认号码动作=async()=>null,存背调到客户=async(id)=>({ok:true,id,存成:'背调'}),认联系方式=async()=>({email:'',phone:''}),新建客户并存背调=async()=>({ok:true,id:'n'}),找同名客户=async()=>[];`,
     );
     // 客户资料写回（patchCustomer，同记录页行内改）：记下写了什么；__写失败 时回服务端那句
@@ -100,7 +100,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒" | "收尾挡"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string };
+type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒" | "收尾挡"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string; 关着?: boolean };
 async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.width ?? 1366, height: 900 } });
   page.setDefaultTimeout(8000);
@@ -126,7 +126,7 @@ async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; er
   await page.goto("http://card.test/");
   await page.addStyleTag({ content: css });
   await page.addScriptTag({
-    content: `window.process={env:{}}; window.__数据=${JSON.stringify(o.数据 ?? { 上次: null, 在跑: null, 能发起: true })}; window.__下次数据=${JSON.stringify(o.下次数据 ?? null)}; window.__还剩=${JSON.stringify(o.还剩 ?? null)} ?? undefined; window.__写=[]; window.__写失败=${JSON.stringify(o.写失败 ?? null)};`,
+    content: `window.process={env:{}}; window.__数据=${JSON.stringify(o.数据 ?? { 上次: null, 在跑: null, 能发起: true })}; window.__下次数据=${JSON.stringify(o.下次数据 ?? null)}; window.__还剩=${JSON.stringify(o.还剩 ?? null)} ?? undefined; window.__写=[]; window.__写失败=${JSON.stringify(o.写失败 ?? null)}; window.__关着=${!!o.关着};`,
   });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([x, c]) => (window as unknown as { __render: (v: boolean, c: string | null) => void }).__render(x as boolean, c as string | null), [o.能发起 ?? true, o.公司 === undefined ? "Lumora Trading GmbH" : o.公司] as const);
@@ -143,6 +143,20 @@ it("当前步：第一个没做完的那一步；全做完停在第 6 步", () =
 
 /** 开始 / 重新背调的弹窗 */
 const 弹窗 = (page: Page) => page.locator(".ant-modal").filter({ has: page.getByLabel("公司名称") });
+
+it("背调开关已被关掉（价目返回不可用）：点开始背调不开弹窗、不写客户资料、不发请求，提示后刷新", async () => {
+  const { page, 请求 } = await open({ 公司: null, 关着: true });
+  try {
+    await page.locator(".ent-rs-card").getByRole("button", { name: "开始背调" }).click();
+    await page.getByText("背调已关闭").waitFor();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新 ?? 0)).toBeGreaterThan(0);
+    expect(await 弹窗(page).count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __写: unknown[] }).__写)).toEqual([]);
+    expect(请求).toHaveLength(0);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
 
 it("有公司也弹窗：预填客户公司名、写今天还剩几次；确定才发，按填的查，不写客户资料；跑完卡上出结果", async () => {
   const { page, 请求, errors } = await open({ 下次数据: { 上次, 在跑: null, 能发起: true } });
