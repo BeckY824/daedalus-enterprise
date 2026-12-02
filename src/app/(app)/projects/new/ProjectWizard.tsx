@@ -1361,7 +1361,12 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
                 领了={领成了}
               />
             )}
-            {在公海 && !我退的 && !市场领 && <Link href={撞?.name ? `/pool?keyword=${encodeURIComponent(撞.name)}` : "/pool"}><Button size="small">去领取</Button></Link>}
+            {在公海 && !我退的 && !市场领 && (
+              <>
+                <Link href={撞?.name ? `/pool?keyword=${encodeURIComponent(撞.name)}` : "/pool"}><Button size="small">去领取</Button></Link>
+                {!撞?.name && <span className="muted">在公海页可勾选「显示历史导入」或按客户编号查找</span>}
+              </>
+            )}
             {查.状态 === "重复" && 离职找 && <span style={{ color: "var(--text-muted)" }}>负责人已离职，请联系 {离职找}</span>}
             {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下、负责人能接指定分配的客户，在负责人名下新建线索；建成了面板只剩那一句（同查重领取） */}
             {查.状态 === "重复" && 查.出口C && (

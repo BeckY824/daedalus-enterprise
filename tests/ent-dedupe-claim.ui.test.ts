@@ -636,3 +636,23 @@ it("733 重复咨询新建线索：3 个字出灰字，写够不出", async () =
     await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+it("首页查重框撞上普通公海待捞：写「在公海」并摆带关键词的「去领取」直达链接；原负责人是我时不摆并提示", async () => {
+  const page = await 开(1280, { __查重框: true });
+  try {
+    const 框 = page.locator(".home-dedupe .ant-alert");
+    const 字 = await 框.innerText();
+    expect(字).toContain("在公海");
+    expect(字).not.toContain("在 无负责人 名下");
+    const 链 = 框.locator('a[href="/pool?keyword=%E6%98%9F%E6%B2%B3%E7%94%B5%E5%AD%90"]');
+    expect(await 链.count()).toBe(1);
+    expect(await 链.innerText()).toContain("去领取");
+  } finally { await page.close(); }
+
+  const 退 = await 开(1280, { __查重框: true, __我退的: true });
+  try {
+    const 框 = 退.locator(".home-dedupe .ant-alert");
+    expect(await 框.innerText()).toContain("原负责人不能领回");
+    expect(await 框.locator('a[href^="/pool"]').count()).toBe(0);
+  } finally { await 退.close(); }
+});
