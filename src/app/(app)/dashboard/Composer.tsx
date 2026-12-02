@@ -409,6 +409,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 价目 = 调.背调价;
   useEffect(() => {
     if (!待背调) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 「有待发」标志要驱动发送钮的读屏文字，退出背调模式 / 价目回来时在这里清掉，条件收敛不会连环渲染
     if (!背调模式) { set待背调(false); return; }
     if (价目 == null) return;
     set待背调(false);
