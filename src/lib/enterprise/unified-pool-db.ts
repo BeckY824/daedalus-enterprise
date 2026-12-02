@@ -166,11 +166,11 @@ async function 公海客户属性名单(): Promise<{ 商机: string[]; 订单: s
      WHERE p."deletedAt" IS NULL
      GROUP BY p."customerId"
      HAVING 位 >= 1`;
-  // 走覆盖索引 Project_cust_stage_idx（客户 + 阶段 + 结局，只扫索引不回表，~25 ms；没统计信息的 SQLite 不会自己选它，改前整表扫项目 ~95 ms）；
-  // 库里还没有这条索引（没跑迁移的老库、测试库）退回原写法
+  // 顺 Project_cust_stage_idx（客户 + 阶段 + 结局）扫（EXPLAIN 是 SCAN USING INDEX，不是覆盖索引，仍要回表取 deletedAt 等，~25 ms；没统计信息的 SQLite 不会自己选它，改前整表扫项目 ~95 ms）；
+  // 库里还没有这条索引（没跑迁移的老库、测试库）退回原写法（每进程打一次 warn，免得悄悄变慢）
   const 取 = async () => {
     try { return await defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(true), ...值); }
-    catch (e) { if (!/no such index/i.test(String(e))) throw e; return defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(false), ...值); }
+    catch (e) { if (!/no such index/i.test(String(e))) throw e; 只警告一次("属性名单", e); return defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(false), ...值); }
   };
   const 行们 = await 缓存分组数(句体(false), 值, 取);
   const 商机: string[] = [], 订单: string[] = [];
@@ -216,12 +216,21 @@ function 拼客户行(me: { id: string }, c: 客户片, pool: 池片, 看得到�
   };
 }
 
+/** 退回慢路径时每进程只打一次 warn（只带错误消息，不带数据），免得悄悄变慢又没人知道 */
+const 已警告 = new Set<string>();
+function 只警告一次(哪处: string, e: unknown) {
+  if (已警告.has(哪处)) return;
+  已警告.add(哪处);
+  console.warn(`[公海提速] ${哪处} 退回慢路径：${e instanceof Error ? e.message : String(e)}`);
+}
+
 /** 项目公海里的项目（在公海、没删、客户不在客户公海）的 id；只是候选，真正的范围、回避仍由带限定的 findMany 说了算。圈不出来（出错）返回 null，调用方整句照旧 */
 async function 项目公海候选(): Promise<string[] | null> {
   const 句 = `SELECT p.id AS id FROM "Project" p INDEXED BY "Project_hide_cover_idx" WHERE p."pooledAt" IS NOT NULL AND p."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = p."customerId")`;
   try {
     return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句))).map((r) => r.id);
-  } catch {
+  } catch (e) {
+    只警告一次("项目公海候选", e);
     return null;
   }
 }
@@ -261,7 +270,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
     // 同一个带限定的客户端、同样按入池时间新的在前取，就是上面那些客户的；对不上的（两句之间刚进公海的）下面按 id 补
     全取.不取客户 ? [] : prisma.customerPool.findMany({ ...(全取.只要 ? { where: { customer: { projects: { some: 全取.只要 } } } } : {}), orderBy: { at: "desc" }, select: 池要的 }),
     // 项目公海里、客户不在客户公海的：客户在客户公海的那些已经算在客户行里（领客户即领项目）
-    // 候选先在覆盖索引上圈出来（项目公海里的项目只有几个到几百个，圈候选 ~30 ms，缓存 3 秒、写过库作废）；
+    // 候选先在 Project_hide_cover_idx 上圈出来（项目公海里的项目只有几个到几百个，圈候选 ~30 ms，缓存 3 秒、写过库作废）；
     // 圈出的不多（≤ 一批id数）就点名取（带限定的 where 一句不少，只是不再让 SQLite 顺 deletedAt 索引扫 8.4 万个项目连三次客户 / 公海，~125 ms）；多了照旧整句
     项目公海候选().then((候选) => prisma.project.findMany({
       where: { pooledAt: { not: null }, customer: { pool: null }, ...(候选 && 候选.length <= 一批id数 ? { id: { in: 候选 } } : {}), ...(全取.只要 ? { AND: [全取.只要] } : {}) },
@@ -420,7 +429,8 @@ async function 回避掉的公海客户(): Promise<string[]> {
   if (!避) return [];
   const 留痕 = { kind: "pool-release", fromOwnerId: 避.本人 };
   // 圈候选：原来一句 Customer WHERE 在公海 AND (负责人是他 OR 有他的客户留痕 OR 有项目带他的放回留痕)，OR 三路让 SQLite 顺 deletedAt 索引扫全部 8.7 万位客户逐位判（~190 ms）。
-  // 拆成三路各走自己的索引再并起来（并集同原来的 OR）：负责人走 Customer_salesOwnerId_idx；留痕从留痕表出发（kind + fromOwnerId 索引），再按主键点名客户 / 项目
+  // 拆成三路再并起来（并集同原来的 OR）：负责人走 Customer_salesOwnerId_idx；项目留痕从留痕表出发（kind + fromOwnerId 索引），再按主键点名客户 / 项目；
+  // 客户留痕（CustomerOwnerLog）那路是全表过滤（约 4 万行、约 5 ms），不是走索引；点名按 一批id数（400）分批，句数随本人留痕数 / 400 涨，不随公海大小涨
   const 圈 = new Set<string>();
   const 点名取在公海的 = async (ids: readonly string[]) => {
     for (let i = 0; i < ids.length; i += 一批id数) {
