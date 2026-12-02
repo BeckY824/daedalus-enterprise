@@ -13,7 +13,10 @@ import { 号码脱敏器, 公海脱敏, 在公海的客户们 } from "@/lib/ente
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
 async function 历史号出口(userId: string, customerId: string) {
   const [号, 在公海] = await Promise.all([号码脱敏器(userId), 在公海的客户们([customerId])]);
-  return 公海脱敏(号, 在公海.has(customerId));
+  const 公 = 在公海.has(customerId);
+  const 出 = 公海脱敏(号, 公);
+  // 带上「在公海」交给历史页：微信、邮箱、联系号码里的非号码也要按公海打（号码器本身只会打号码）
+  return Object.assign(<T extends string | null>(p: T): T => 出(p), { 在公海: 公 });
 }
 import { 看得到的客户, 客户历史页, 客户页可看项目, 历史项目们, 项目历史页 } from "./history-data";
 import { 是历史筛选, type 历史游标 } from "./history-types";
