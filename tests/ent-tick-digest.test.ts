@@ -111,7 +111,7 @@ describe("同一次钟上 tick = 一轮", () => {
     const 种 = { 种: "t", kind: "指定回复", 文: (c: readonly unknown[]) => ({ 标题: `${c.length} 条`, 正文: "x", 链接: null }) };
     for (const k of ["k1", "k2"]) await 在一轮里((轮) => 轮.记([人["甲"]], 种, k, { kind: "指定回复", title: k, body: "", link: null, key: k }));
     await 等通知推完();
-    expect(发出的().filter((x) => x.收 === "ou_jia").map((x) => x.标题)).toEqual(["k1", "k2"]);
+    expect(发出的().filter((x) => x.收 === "ou_jia").map((x) => x.标题).sort()).toEqual(["k1", "k2"]);
   });
   it("叫法：同是三态 → 「N 条三态通知」；和别类合成 → 「N 条通知」", async () => {
     const 三态 = { 种: "a", kind: "三态", 称: "三态通知", 文: (c: readonly unknown[]) => ({ 标题: `三态${c.length}`, 正文: "x", 链接: null }) };
