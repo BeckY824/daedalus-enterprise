@@ -62,6 +62,6 @@ it("版本接口回 500：回到这页距上次不足 60 秒不刷新，满 60 �
     await 拨(70);
     await 去(page, "/customers");
     await 去(page, "/projects/p1");
-    await expect.poll(() => 刷了(page), "满 60 秒回来刷一次").toBe(1);
+    await expect.poll(() => 刷了(page), { message: "满 60 秒回来刷一次" }).toBe(1);
   } finally { await page.close(); }
 });
