@@ -202,7 +202,7 @@ export default function PoolAssignPicker({
                   }}
                 >
                   <span className="pool-pick-av" aria-hidden>{p.label.slice(0, 1)}</span>
-                  <span className="pool-pick-n">{p.label}</span>
+                  <span className="pool-pick-n" title={p.label}>{p.label}</span>
                   {p.上限 != null && p.持有 != null && (
                     <span className="pool-pick-cap" title={p.超?.提示}>{p.超 ? `超 ${p.超.个} · ` : 满 ? "满了 · " : ""}{p.持有} / {p.上限}</span>
                   )}

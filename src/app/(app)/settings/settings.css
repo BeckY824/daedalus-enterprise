@@ -234,5 +234,5 @@
 /* 「节点 · 还差 xxx · 项目名」：前两段不省略（先说卡在哪、差什么），放不下只让项目名「…」，整句悬停看全 */
 .set-trial-list > li { min-width: 0; white-space: nowrap; } /* li 保持 list-item，序号才在；横排放进里面一层 */
 .set-trial-row { display: flex; min-width: 0; overflow: hidden; }
-.set-trial-node { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-trial-node { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-trial-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
