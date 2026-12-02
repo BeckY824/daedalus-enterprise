@@ -16,6 +16,8 @@ import DictSelect from "@/components/DictSelect";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 少动 } from "@/lib/reduced-motion";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import InvalidProofList from "@/components/InvalidProofList";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
@@ -75,10 +77,12 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法 } from "./money-cell";
+import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
+import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
@@ -125,6 +129,8 @@ export type 项目详情 = {
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
   /** 企业版线索阶段：线索有效性验证（P12）的判定、待哪步、时间线 */
   线索验证?: 线索验证;
+  /** 企业版：这个项目上挂着的客户终止凭证（无效原因「销售自述客户终止、无沟通佐证」，E-637）；没有 = 不给 */
+  无效凭证?: { attachmentId: string; name: string }[];
   ownerId: string; ownerName: string; creatorName: string; createdAt: string;
   /** 历史负责人（只企业版有，别的版本是空的）：把这个项目放回过公海的人，最近放回的在前，同一个人只列一次 */
   historyOwners: string[];
@@ -226,6 +232,8 @@ export type 项目详情 = {
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
   成交钱?: 项目成交钱;
+  /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
+  可开票手改?: number | null;
   /**
    * 企业版痛点标注、合同状态（迁移 101）：不是企业版不传；某一项字段权限是「藏」就没有那个键（不摆那一行、编辑框不交）。
    * 合同状态空着是 null（写「—」，下拉能选回「—」）
@@ -653,6 +661,7 @@ export default function ProjectDetail({
   const [终止中, set终止中] = useState(false);
   const [无效原因, set无效原因] = useState<string | null>(null);
   const [放回框, set放回框] = useState(false);
+  const [预告话, set预告话] = useState<string | null>(null);
   const [回收原因, set回收原因] = useState<string | null>(null);
   const [原因, set原因] = useState("");
   const [类别, set类别] = useState<string | null>(null);
@@ -889,9 +898,10 @@ export default function ProjectDetail({
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
       原因: { 选项: p.原因选项.无效, 叫: "无效原因（必选）" },
+      凭证: { 当原因是: 需附件的无效原因, 查询: `projectId=${encodeURIComponent(p.id)}` },
       是: "判无效",
-      做: async (因) => {
-        const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null }));
+      做: async (因, 凭证id) => {
+        const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
         router.refresh();
       },
@@ -1069,7 +1079,7 @@ export default function ProjectDetail({
       后果: 勾
         ? [
           { 标: "不能并", 话: "勾上后这个项目不能做项目合并", 级: "警" },
-          { 标: "取消标记", 话: `${已开票撤回天数} 天内只有系统管理员能取消已开票标记，过了 ${已开票撤回天数} 天谁都不能改`, 级: "危" },
+          { 标: "取消标记", 话: `${已开票撤回天数} 天内财务和系统管理员都能取消已开票标记，过了 ${已开票撤回天数} 天只有系统管理员能取消`, 级: "危" },
           { 标: "留痕", 话: "谁勾的、何时、项目负责人是谁记进历史变更和操作日志，负责人打开项目看得到" },
         ]
         : [
@@ -1409,6 +1419,7 @@ export default function ProjectDetail({
             {p.线索验证.我能 && <span style={{ color: "var(--brand)" }}>去处理</span>}
             <RightOutlined aria-hidden style={{ fontSize: 10, color: "var(--text-muted)" }} />
           </Button>
+          <InvalidProofList 凭证们={p.无效凭证 ?? []} />
         </div>
       )}
       <div {...资料行()}><span {...键}>{b.customer}</span>{p.客户入口 === "只读卡" && p.客户卡名 ? <CustomerReadonlyCard projectId={p.id} name={p.客户卡名.name} company={p.客户卡名.school} /> : p.customer ? <CustomerLink id={p.客户入口 === "文字" ? null : p.customer.id} name={p.customer.name} company={p.customer.school} /> : <span style={{ color: "var(--text-muted)" }}>{p.pooled ? "领取后可见" : "无权查看"}</span>}</div>
@@ -1526,6 +1537,28 @@ export default function ProjectDetail({
               编辑器={钱编辑器("合同金额")}
             />
           </div>
+          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
+            <div key={列} {...资料行()}>
+              <span {...键}>{名}</span>
+              <ProjectInlineField<钱格值>
+                名={名}
+                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
+                能改={字段能改("商机金额")}
+                回车存
+                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
+                存={(v) => 存钱格(名, v)}
+                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
+              />
+            </div>
+          ))}
+          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
+          <div {...资料行()}>
+            <span {...键}>可开票金额</span>
+            {(() => {
+              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
+              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+            })()}
+          </div>
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1575,7 +1608,7 @@ export default function ProjectDetail({
         </>
       )}
       {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
-          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
+          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
       {p.已开票 && (
         <div {...资料行()} data-testid="proj-invoiced">
           <span {...键}>已开票</span>
@@ -2144,7 +2177,14 @@ export default function ProjectDetail({
   );
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
-    if (p.企业版) { set回收原因(null); set放回框(true); return; }
+    if (p.企业版) {
+      set回收原因(null);
+      set预告话(null);
+      set放回框(true);
+      // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
+      void 项目放回额度预告().then((预) => set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null)).catch(() => {});
+      return;
+    }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
     void 问后果({
       题: "把项目退回公海？",
@@ -2278,7 +2318,7 @@ export default function ProjectDetail({
       {!p.放弃 && <GiveUpBanner projectId={p.id} />}
       {p.线索验证 && (
         <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => set验证开着(false)} destroyOnHidden>
-          <LeadVerifyPanel projectId={p.id} 项目名={p.name} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []}
+          <LeadVerifyPanel projectId={p.id} 项目名={p.name} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
             重复线索名={p.重复咨询?.重复线索名}
             有效还差={没有效沟通 ? p.有效沟通差 : []}
             沟通半句={沟通半句}
@@ -2377,6 +2417,7 @@ export default function ProjectDetail({
       >
         <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办和跟进计划会自动关闭，之后有人领回时可以勾选带回。客户和客户负责人不动。</div>
         <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
+        {放回框 && 预告话 && <div className="ls-release-warn">{预告话}</div>}
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 

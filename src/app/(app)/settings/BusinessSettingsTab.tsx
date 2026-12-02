@@ -1,5 +1,6 @@
 "use client";
 
+import HolidayCard from "./HolidayCard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Col, Form, Input, InputNumber, Radio, Row, Select, Switch, Typography } from "antd";
@@ -270,6 +271,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         整栏出不出现由 DemoDataSection 自己判断——桌面端不给灌，那边连标题都不该有。
       */}
       {!企业版 && <DemoDataSection />}
+      {企业版 && <HolidayCard />}
     </div>
   );
 }

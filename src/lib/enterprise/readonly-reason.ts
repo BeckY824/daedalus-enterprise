@@ -7,13 +7,15 @@
  */
 import { 实线下属, 虚线下属, type 组织 } from "./org-core";
 import { 条线的线, 按线范围of } from "./line-viewer";
-import { 组织范围of, 虚线只读话, 组员只读话 } from "./visibility";
+import { 组织范围of, 虚线只读话, 组员只读话, 创建人只读话, 创建人或同事只读话 } from "./visibility";
 import { 只看某人话 } from "./permissions";
 
-export type 只读原因 = "虚线" | "下属" | "本线" | "组员" | null;
+export type 只读原因 = "虚线" | "下属" | "本线" | "组员" | "创建人" | null;
 
 /** 按组织判得出的原因；组员要查库，调用方另给（组员 = 我加入的项目挂着这位客户） */
-export function 只读原因of(org: 组织, 我: string, ownerId: string | null, 组员: boolean): 只读原因 {
+export function 只读原因of(org: 组织, 我: string, ownerId: string | null, 组员: boolean, 仅创建人 = false): 只读原因 {
+  // 只因创建人身份看得到（E-602）：不是虚线、下属、本线、组员，另说
+  if (仅创建人) return "创建人";
   if (ownerId) {
     const 范围 = 组织范围of(org, null, 我);
     // 读 减 写 里后来还加了条线总管理的本线成员、停用前上级链（审核 11-18 权限 P1-1、P1-12）：那两种不是虚线，只认虚线链（按线管理员照旧）
@@ -40,6 +42,8 @@ const 中性话 = "只能看，不能改、不能转";
 export function 只读横幅(原因: 只读原因, 负责人: string, 客户: string, 话: string): { 标题: string; 说明: string } {
   const 说 = (s: string) => `${s}。要改请找${原因 === "虚线" ? "他的直属上级" : "负责人"}或总管理`;
   switch (原因) {
+    case "创建人":
+      return { 标题: `你创建的${客户}（${负责人} 负责） · 只能看`, 说明: 说(创建人只读话) };
     case "虚线":
       return { 标题: `虚线下属 ${负责人} 的${客户} · 只能看`, 说明: 说(虚线只读话) };
     case "下属":
@@ -51,6 +55,6 @@ export function 只读横幅(原因: 只读原因, 负责人: string, 客户: st
       return { 标题: `因参与项目可见：${负责人} 负责的${客户} · 只能看`, 说明: 说(话 === 只看某人话 ? 只看某人话 : 组员只读话) };
     default:
       // 市场成员相关、只看某人的那句照用；说虚线、说组员的那几句和这位对不上，换中性的
-      return { 标题: `${负责人} 负责的${客户} · 只能看`, 说明: 说(话.includes("虚线下属") || 话 === 组员只读话 ? 中性话 : 话) };
+      return { 标题: `${负责人} 负责的${客户} · 只能看`, 说明: 说(话.includes("虚线下属") || 话 === 组员只读话 || 话 === 创建人或同事只读话 || 话 === 创建人只读话 ? 中性话 : 话) };
   }
 }

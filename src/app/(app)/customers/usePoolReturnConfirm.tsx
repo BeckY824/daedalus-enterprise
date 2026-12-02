@@ -3,7 +3,9 @@
 import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
+import * as 池动作 from "./pool-actions";
 import { 退回原因选项 } from "./pool-actions";
+import { 预告话 } from "@/lib/enterprise/release-cap-words";
 
 // 原负责人领不回、也看不到（企业版口径，pool-rules.ts）；这个框只有企业版弹（11-03 B1-2）
 export const 一起退说明 = "名下联系人、项目一起退回公海，同事领了客户就一起归他；原负责人不能再领回来，也看不到它了；6 秒内可以撤销。";
@@ -14,6 +16,17 @@ export const 退回后果: 后果条[] = [
   { 标: "一起退", 级: "警", 话: "名下联系人、项目一起退回；同事领了客户就一起归他" },
   { 标: "可撤", 话: "6 秒内可以撤销" },
 ];
+
+/** E-612：今天放回超 20 条的，确认框里多摆一条「待审批」；预告取不到 = 不摆，不挡放回 */
+export async function 额度后果条(条数: number): Promise<后果条[]> {
+  try {
+    // 命名空间取用：取不到（桩、老页面）就当没有预告，不挡放回
+    const 预 = await 池动作.放回额度预告(条数);
+    return 预.会挂起 > 0 ? [{ 标: "待审批", 级: "警", 话: 预告话(预.已用, 预.会挂起, 预.审批人) }] : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * 客户放回公海前问一句（企业版 U-客户-04 + M-公海-09，流程同转让）：后果框（ConsequenceDialog）分条写清，
@@ -30,6 +43,7 @@ export function usePoolReturnConfirm() {
     企业版: boolean,
     确认字 = "放回公海",
     做?: (原因: string | null) => 做的结果 | Promise<做的结果>,
+    条数 = 1,
   ): Promise<{ 原因: string | null } | false> {
     let 选项: string[] = [];
     try {
@@ -38,11 +52,12 @@ export function usePoolReturnConfirm() {
       选项 = [];
     }
     if (!企业版 && !选项.length) return { 原因: null };
+    const 额 = 企业版 ? await 额度后果条(条数) : [];
     let 选: string | null = null;
     const 成了 = await 问后果({
       // 标题写「动作 + 那条东西」，不写问号（后果框的口径）
       题: 标题.replace(/[？?]\s*$/, ""),
-      后果: 退回后果,
+      后果: [...额, ...退回后果],
       是: 确认字,
       原因: 选项.length ? { 选项, 叫: "退回原因" } : undefined,
       做: (因) => {

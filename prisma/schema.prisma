@@ -1019,6 +1019,12 @@ model Project {
   contractCurrency     String?
   depositAmount        Float?
   depositCurrency      String?
+  /// 居间费、其他费用（E-628，迁移 203）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
+  /// 历史不补录。可开票金额 = 合同金额 − 居间费 − 其他费用（lib/project/invoice-amount.ts），不存库
+  brokerFee            Float?
+  otherFee             Float?
+  /// 财务手改的可开票金额（E-628）：有值时开票列表以它为准并标「已手改」；改前改后、原因、操作人、时刻记在操作日志（AuditLog action invoice-amount）。空 = 按公式算
+  invoiceAmountOverride Float?
   /// 痛点标注（企业版，迁移 101）：多行自由文本，项目详情「成交需求」下面一行，编辑项目里可改；可空
   painPoints           String?
   /// 合同状态（企业版，迁移 101）：起草中 / 待对方确认 / 待我方确认 / 对方修改中 / 我方修改中 / 已生效 / 已终止（lib/project/proj-fields.ts 合同状态们）。
@@ -1385,6 +1391,8 @@ model CustomerCreator {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   userId     String
   at         DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// 客户换负责人的记录（企业版 D-36，2026-10-24）：谁转的、从谁到谁、什么时候，只增不改。
@@ -2415,4 +2423,58 @@ model EntMergeApprover {
 
   @@index([requestId])
   @@index([userId, status])
+}
+
+/// 企业版放回公海每日限额台账（迁移 199，E-612）：单人单日放回公海超过 20 条，第 21 条起挂「待直属上级审批」，批了才进公海。
+/// 一条放回 = 一行：直接放的记「已放回」，超出的记「待审批」；批了「已批准」、驳回「已驳回」、撤销 / 失效「已作废」。
+/// 当日用量 = 该人该北京日的 已放回 + 待审批 + 已批准。超时自动收回、离职停用放进公海不走这里、不记
+model EntReleaseCap {
+  id           String    @id @default(cuid())
+  /// 放回的人（申请人）
+  userId       String
+  /// 北京自然日 YYYY-MM-DD（按发起那一刻算）
+  day          String
+  /// customer（放回的是客户）/ project（放回的是项目）：一个客户连带的项目不另算
+  kind         String
+  targetId     String
+  /// 已放回 / 待审批 / 已批准 / 已驳回 / 已作废
+  status       String
+  /// 选的退回原因（字典「回收原因」的值）
+  reason       String?
+  /// 批了之后照这个放：JSON，如 { 验证放行: true }
+  opts         String?
+  /// 审批人（直属上级）；没有 / 停用 = 空，交给总管理
+  approverId   String?
+  decidedById  String?
+  decidedAt    DateTime?
+  /// 驳回理由 / 作废原因
+  note         String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, day, status])
+  @@index([status, approverId])
+  @@index([kind, targetId, status])
+}
+
+/// 客户终止凭证（2026-12-01，迁移 200，E-637 新口径）：无效原因「销售自述客户终止、无沟通佐证」下，最近一条沟通没附件时的另一条路——
+/// 标无效时上传一份凭证（图片 / PDF：聊天截图、公告、通话记录截图、客户书面回复）。文件走附件存储（Attachment 行不挂任何父记录，权限、读取都按这张表认），
+/// 不进沟通表、不算任何人的沟通。上传先于提交：usedAt 空 = 还没挂到任何一条无效记录（一天后清掉）；提交时同事务里写 usedAt / projectId / reason（条件更新，一份只能挂一次）。
+/// 不建外键。lib/enterprise/invalid-attach-gate.ts
+model EntInvalidProof {
+  id           String    @id @default(cuid())
+  customerId   String
+  /// 项目入口（改节点、终止进程、线索初判）上传时的项目；公海标无效为空。挂上时也会补写
+  projectId    String?
+  attachmentId String    @unique
+  /// 挂上时的无效原因
+  reason       String?
+  /// 上传人
+  createdById  String
+  createdAt    DateTime  @default(now())
+  /// 挂到无效记录的时刻；空 = 还没用
+  usedAt       DateTime?
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([usedAt, createdAt])
 }

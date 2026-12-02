@@ -29,6 +29,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { PermTab, RulesTab } from "./IdentityTabs";
+import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
@@ -70,24 +71,24 @@ const 搜词表: Record<string, string[]> = {
   password: ["密码", "退出", "机器"],
   keymap: ["快捷键", "键位"],
   appearance: ["明暗", "深色", "浅色", "主题"],
-  members: ["系统管理员", "停用", "离职", "飞书", "解绑", "成员"],
-  org: ["部门", "直属上级", "虚线上级", "字段权限", "线索分配", "配额", "市场部门", "只看某人", "业务角色", "后台设置谁能改"],
+  members: ["系统管理员", "停用", "离职", "飞书", "解绑", "成员", "销售教练", "教练"],
+  org: ["部门", "直属上级", "虚线上级", "字段权限", "销售教练", "教练", "教练字段", "线索分配", "配额", "市场部门", "只看某人", "业务角色", "后台设置谁能改"],
   business: ["叫法", "客户", "学员"],
   project: ["持有上限", "公海", "超时回收", "进程时限", "节点推进", "必填", "字典", "分配方式", "回收原因", "卡点", "阻碍原因", "提成"],
   recycle: ["公海", "沉睡", "即将回收", "天数", "占位词"],
-  ai: ["Key", "模型", "MCP", "令牌"],
+  ai: ["Key", "模型", "MCP", "令牌", "录音点评", "教练点评"],
   imports: ["导入", "撤销"],
   exports: ["导出"],
   merges: ["合并", "撤回", "开票", "对账"],
   enterprise: ["飞书", "钉钉", "Excel", "同步"],
-  audit: ["日志", "谁改了"],
+  audit: ["日志", "谁改了", "教练主题", "点评录音", "教练"],
   trash: ["恢复", "删除"],
   quota: ["配额", "分配", "参与"],
   assign: ["暂停", "恢复", "参与", "自动分配", "配额"],
   perm: ["权限", "能做什么"],
   rules: ["公海", "回收天数", "持有上限", "进程时限", "字段权限", "市场部门", "组织架构", "开通"],
   // 开关总览（设置开关 N3）：老叫法、别名也搜得到
-  switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限"],
+  switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限", "销售教练", "教练", "点评"],
 };
 
 /**
@@ -254,7 +255,7 @@ export default function SettingsView({
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
-    ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <RulesTab /> }] : []),
+    ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
     ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 只拨暂停 /> }] : []),
     ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),

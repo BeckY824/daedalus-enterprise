@@ -126,6 +126,8 @@ const 可写: Record<string, string[]> = {
     "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
+    // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
+    "brokerFee", "otherFee",
     // 企业版痛点标注、合同状态（迁移 101）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）；合同状态新建项目时写「起草中」
     "painPoints", "contractStatus",
     // 企业版备货状态、物流状态、物流单号（迁移 154，客户 11-19）：交付卡就地改、编辑项目框、完成节点框（编辑项目 → lib/project/db.ts 改项目）
@@ -490,6 +492,7 @@ const 派生: Record<string, Record<string, string>> = {
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
     invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
+    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
@@ -596,6 +599,11 @@ const 派生: Record<string, Record<string, string>> = {
     day: "触发的那天，后续阶段凌晨扫系统写（第 1 阶段只建表）", userId: "被查的人，系统写", queries: "当天查询次数，系统数", hits: "当天撞上次数，系统数",
     notifiedTo: "通知发给谁，发通知时系统写", noticeAt: "发出的时刻，系统写",
   },
+  // 企业版客户终止凭证（2026-12-01，迁移 200，E-637）：上传接口和无效门槛系统写，没有哪一列是用户在表单里直接填的
+  EntInvalidProof: {
+    customerId: "凭证属于哪位客户，上传时系统取", projectId: "项目入口上传时的项目，系统取", attachmentId: "凭证文件的附件编号，上传时系统建",
+    reason: "挂上时的无效原因，提交时系统写", createdById: "上传人，当前登录账号", usedAt: "挂到无效记录的时刻，提交时系统写",
+  },
   // 企业版客户三态（2026-11-11，迁移 121–123）：三张表都由夜扫和三态按钮系统写，没有哪一列是用户直接填进表的
   // （继续持有的理由是点按钮时填的一句话，由动作连同次数、推后日一起写）
   EntCustomerClock: {
@@ -657,6 +665,13 @@ const 派生: Record<string, Record<string, string>> = {
     choices: "申请时勾的已核对、「是同一个人」，发起时系统照存", snapshot: "合并前两家和名下项目的快照，发起时系统写（再判、留痕用）",
     at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算", endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时空），当前登录账号",
     mergeId: "执行后的合并单，系统写", approvers: "关系字段",
+  },
+  // 放回公海每日限额台账（E-612，迁移 199）：lib/enterprise/release-cap.ts 系统写，界面只点批准 / 驳回
+  EntReleaseCap: {
+    userId: "放回的人，当前登录账号", day: "放回那一刻的北京日，系统算", kind: "放回的是客户还是项目，系统写", targetId: "放回的客户 / 项目，操作的对象",
+    status: "已放回 / 待审批 / 已批准 / 已驳回 / 已作废：放回、批准、驳回、撤销、失效时系统写", reason: "选的退回原因，放回时照存", opts: "批准后照这个放（如验证放行），系统写",
+    approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
+    note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",

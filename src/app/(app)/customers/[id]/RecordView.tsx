@@ -1,5 +1,6 @@
 "use client";
 
+import { 待审批话 } from "@/lib/enterprise/release-cap-words";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
@@ -78,7 +79,7 @@ import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
-import { usePoolReturnConfirm } from "../usePoolReturnConfirm";
+import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { useWidth } from "@/lib/roster";
 import PaneToggle from "@/components/PaneToggle";
@@ -109,6 +110,7 @@ import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import InvalidProofList from "@/components/InvalidProofList";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -252,7 +254,7 @@ export default function RecordView({
   const 只读 = !!只读档 || 管理员只读;
   const 全只读 = 只读档 === "全" || 管理员只读;
   // 市场成员相关的客户（10-31）也是「全」只读，但不是虚线下属：黄条、提示照服务端那句说（11-03 D3-5）
-  const 虚线的 = !全只读话.includes("市场成员");
+  const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
   const AI已用完 = useAiOutOfCredits();
@@ -795,18 +797,24 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "6 秒内可以撤销" },
+        ...(await 额度后果条(1)),
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       是: "退回公海",
       做: async (原因) => {
         const r = await 放进公海([customer.id], 原因 ?? null);
         if (!r.ok) return r;
-        if (!r.updated) return { ok: false, error: "已经在公海里了，刷新看看" };
+        if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
         结果 = r;
       },
     });
     const r = 结果 as Awaited<ReturnType<typeof 放进公海>> | null;
     if (!成了 || !r || !r.ok) return;
+    // E-612：今天已超 20 条，挂了待直属上级审批：客户还在自己名下，留在详情页，不放撤销条
+    if (!r.updated && r.待审批) {
+      router.refresh();
+      return void 说就地(待审批话(r.待审批), false);
+    }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
       毫秒: 6000,
@@ -1252,8 +1260,8 @@ export default function RecordView({
     <div className="rec-tl" ref={时间线框}>
       {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`${被遮沟通.创建人 ? "别人记的沟通" : "已分出去的项目上别人记的沟通"} ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。${被遮沟通.创建人 ? "你只能看自己记的沟通" : "要看内容请点进项目的沟通"}`}>
+          <span className="rec-hidden-follows-t">{被遮沟通.创建人 ? `别人记的沟通 ${被遮沟通.条数} 条，你只能看自己记的` : `已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，要看请点进项目`}</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
@@ -1487,6 +1495,7 @@ export default function RecordView({
             <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
+            {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}
             {customer.pool.无效
               ? (恢复无效
                 ? <>
@@ -1500,6 +1509,8 @@ export default function RecordView({
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
+        {/* 凭证不只在公海无效的客户上：项目里判无效挂的凭证（客户不在公海）也在这里摆 */}
+        {!customer.pool?.无效 && <InvalidProofList 凭证们={customer.无效凭证 ?? []} />}
         {customer.pool?.无效 && !恢复无效 && !管理员只读 && 能领 && <span id="rec-pool-why" className="rec-tags-n" title={无效客户不能领短话}>{无效客户不能领短话}</span>}
         {/* 一个数都没有就不出现：「预计签约 —」占着一行却什么也没说 */}
         {/* 企业版不摆（10-28 去遗留 A4）：成交看项目，不看签约 */}

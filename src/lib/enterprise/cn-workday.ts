@@ -9,6 +9,10 @@
  * 每年要录：国务院办公厅每年 11 月前后发布下一年《关于 XXXX 年部分节假日安排的通知》，发布后把那一年照原文加进 节假日表，
  * 附 gov.cn 原文链接。不要按往年规律猜。
  *
+ * 公司自定放假日 / 补班日（P-转-49，E-490 第 7 条）：设置页只有系统管理员能录，存在 Setting（key 见 公司自定日key），这里叠在国务院节假日表上面：
+ *   公司放假 = 不上班；公司补班 = 上班（周末也算）；公司自定优先于国务院表。所有按工作日算的地方（超时转、合并申请 5 个工作日、
+ *   离职交接 15 个工作日、线索验证超时）都经 是工作日，所以都认它。进程里存一份，异步入口先 await 刷新公司自定日()（10 秒内不重读），本进程保存时立刻换上。
+ *
  * 合并申请 5 个工作日到期（merge-request.ts 到期时刻）也用这张表。
  * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，12-02 起新挂起的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
@@ -67,6 +71,49 @@ for (const [年, 表] of Object.entries(节假日表)) {
   展开.set(Number(年), { 放假, 上班: new Set(表.上班) });
 }
 
+/** 公司自定的一天：放假 / 补班（周末补班也算上班） */
+export type 公司自定日 = { 日: string; 类型: "放假" | "补班"; 说明: string };
+export const 公司自定日key = "enterprise.company_days";
+/** 操作日志里这一项的对象类型 */
+export const 公司自定日实体 = "EntCompanyDays";
+export const 公司自定日上限 = 400;
+
+const 合法日 = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && 日串(日数(d)) === d;
+
+/** 存的值 → 干净的列表：日期不合法、类型不是放假 / 补班的丢掉，同一天只留最后一条，按日期排，最多 公司自定日上限 条，说明截 40 字 */
+export function 规整公司自定日(v: unknown): 公司自定日[] {
+  if (!Array.isArray(v)) return [];
+  const m = new Map<string, 公司自定日>();
+  for (const x of v) {
+    if (!x || typeof x !== "object") continue;
+    const { 日, 类型, 说明 } = x as Record<string, unknown>;
+    if (!合法日(日) || (类型 !== "放假" && 类型 !== "补班")) continue;
+    m.set(日, { 日, 类型, 说明: typeof 说明 === "string" ? 说明.trim().slice(0, 40) : "" });
+  }
+  return [...m.values()].sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : 0)).slice(0, 公司自定日上限);
+}
+
+let 公司放假 = new Set<string>();
+let 公司补班 = new Set<string>();
+let 上次读 = 0;
+/** 换上这一份（保存后本进程立刻生效；测试直接设） */
+export function 设公司自定日(列表: readonly 公司自定日[]): void {
+  公司放假 = new Set(列表.filter((x) => x.类型 === "放假").map((x) => x.日));
+  公司补班 = new Set(列表.filter((x) => x.类型 === "补班").map((x) => x.日));
+  上次读 = Date.now();
+}
+/** 先读库里这份（动态引入，纯函数那边的测试不用连库）；10 秒内读过不重读；读不出来不抛、留着旧的 */
+export async function 刷新公司自定日(强制 = false): Promise<void> {
+  if (!强制 && Date.now() - 上次读 < 10_000) return;
+  try {
+    const { getSetting } = await import("@/lib/settings");
+    设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
+  } catch (e) {
+    console.error("[工作日] 读公司自定放假 / 补班日失败，先按已有的算", e);
+    上次读 = Date.now();
+  }
+}
+
 /** 这一年录没录节假日安排 */
 export const 有节假日表 = (年: number): boolean => 展开.has(年);
 
@@ -79,6 +126,8 @@ const 提醒过缺表 = new Set<number>();
 /** 北京这一天（YYYY-MM-DD）上不上班：放假 → 否；调休上班 → 是；其余周一到周五是；表里没这一年按周一到周五兜底 */
 export function 是工作日(日: string): boolean {
   const 年 = +日.slice(0, 4);
+  if (公司放假.has(日)) return false;
+  if (公司补班.has(日)) return true;
   const 表 = 展开.get(年);
   if (表) {
     if (表.放假.has(日)) return false;

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { 时段smart, 到期字 } from "@/app/(app)/dashboard/todo-time";
+import { 时段smart, 到期字, 剩余话 } from "@/app/(app)/dashboard/todo-time";
 import ReplyDueTodo from "@/app/(app)/dashboard/ReplyDueTodo";
 import AwaitAssignTodo from "@/app/(app)/leads/AwaitAssignTodo";
 import { 短时刻, 指定回复文字 } from "@/lib/project/time-fields";
@@ -97,5 +97,49 @@ describe("到期字（复盘任务页签的到期）", () => {
     expect(到期字(京("2026-11-25 00:00"), null)).toBe("11 月 25 日");
     expect(到期字(京("2025-10-26 09:30"), true)).toBe("2025-10-26 09:30");
     expect(到期字(京("2025-10-26 00:00"), false)).toBe("2025-10-26");
+  });
+});
+
+describe("剩余话（E-597 四.1：写剩余时间，不只写钟点）", () => {
+  const 现 = 京("2026-12-01 10:00");
+  const 后 = (分: number, 秒 = 0) => new Date(new Date(现).getTime() + 分 * 60_000 + 秒 * 1000);
+  it("不足 1 小时只写分；整小时不写 0 分；小时加分；满 24 小时写天（跨夜 / 周末顺延）", () => {
+    expect(剩余话(后(25), 现)).toBe("还剩 25 分");
+    expect(剩余话(后(60), 现)).toBe("还剩 1 小时");
+    expect(剩余话(后(200), 现)).toBe("还剩 3 小时 20 分");
+    expect(剩余话(后(1440 + 180), 现)).toBe("还剩 1 天 3 小时");
+    expect(剩余话(后(2 * 1440), 现)).toBe("还剩 2 天");
+  });
+  it("分钟向下取整；不足 1 分钟、刚好到点、已过都写「已超时」", () => {
+    expect(剩余话(后(1, 59), 现)).toBe("还剩 1 分");
+    expect(剩余话(后(0, 59), 现)).toBe("已超时");
+    expect(剩余话(后(0), 现)).toBe("已超时");
+    expect(剩余话(后(-30), 现)).toBe("已超时");
+  });
+  it("跨天（北京周五 20:00 起的 4 个计时小时 = 周一 10:00）：照截止减现在，不重算计时规则", () => {
+    expect(剩余话(京("2026-12-07 10:00"), 京("2026-12-04 20:00"))).toBe("还剩 2 天 14 小时");
+  });
+  it("不传现在 = 真实时钟（钉 Date 后跟着走）", () => {
+    现在是("2026-12-01 10:00");
+    expect(剩余话(京("2026-12-01 13:20"))).toBe("还剩 3 小时 20 分");
+  });
+});
+
+describe("ReplyDueTodo 有截止：写剩余时间，钟点在悬停", () => {
+  it("带 截止于：显示「还剩 N」，悬停有钟点；不带：照旧写时间段和截止话", () => {
+    现在是("2026-12-01 10:00");
+    const 带 = renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 最早: { projectId: "p1", name: "甲公司线索", 时: "—", 始: null, 终: null, 分配话: "待首步跟进", 截止话: "请在 今天 13:20 前记录一条有效沟通", 截止于: 京("2026-12-01 13:20") } } }));
+    expect(带).toContain("待首步跟进，还剩 3 小时 20 分");
+    expect(带).not.toContain("未跟进");
+    expect(带).toContain("今天 13:20 前记录");
+    expect(带).not.toContain("— 起算");
+    const 无 = renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 最早: { projectId: "p1", name: "乙", 时: "12-01 12:00 – 13:00", 始: 京("2026-12-01 12:00"), 终: 京("2026-12-01 13:00") } } }));
+    expect(无).toContain("指定回复 今天 12:00 – 13:00");
+    expect(无).not.toContain("还剩");
+  });
+  it("已过截止（页面停留到点）写「已超时」", () => {
+    现在是("2026-12-01 14:00");
+    const h = renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 超时: 1, 最早: { projectId: "p1", name: "甲", 时: "x", 超时: true, 截止话: "请在 今天 13:20 前记录一条有效沟通", 截止于: 京("2026-12-01 13:20") } } }));
+    expect(h).toContain("已超时");
   });
 });

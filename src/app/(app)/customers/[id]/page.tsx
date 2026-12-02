@@ -8,6 +8,7 @@ import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
 import { 页面能改沟通, 页面能删沟通, 改客户挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -33,8 +34,9 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
-import { 只读客户, 只读话, 组员的客户 } from "@/lib/team-scope";
+import { 只读客户, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
+import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
@@ -132,6 +134,8 @@ export default async function CustomerDetailPage({
   customer.plans = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
 
   const 企 = 企业版();
+  // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
+  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => cs.map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*
@@ -163,7 +167,7 @@ export default async function CustomerDetailPage({
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
-    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
+    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复, 凭证们,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -243,6 +247,7 @@ export default async function CustomerDetailPage({
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
+    凭证们P,
   ]);
   const 冷项目 = 三态?.冷 ?? {};
   if (项目区) 项目区.页签们 = 项目区.页签们.map((t) => (冷项目[t.id] != null ? { ...t, 冷天数: 冷项目[t.id] } : t));
@@ -285,6 +290,9 @@ export default async function CustomerDetailPage({
   const 指定定向 = 定向项目
     ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
+  // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
+  const 组织 = await 权限组织();
+  const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   return (
     <CustomerDetail
       key={customer.id}
@@ -298,7 +306,7 @@ export default async function CustomerDetailPage({
       // 合并客户第一批（11-25）：三只框（合并客户、和另一位合成、项目换客户）画好递进去；谁能做服务端再判一遍
       合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || ""} /> : null}
       能合并={企 && !只读 ? await (async () => {
-        const org = await 权限组织();
+        const org = 组织;
         if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return null;
         const 管 = 是系统管理员(me, org);
         const 本人 = !customer.pool && 能删除(me, org, customer.salesOwnerId);
@@ -317,14 +325,14 @@ export default async function CustomerDetailPage({
       沟通选项={企 ? { 方式: 沟通方式们 ?? null, 主体: 发起主体们 ?? null } : undefined}
       已收藏={已收藏}
       // P-公海-05：和服务端 放进公海 同一个判定（能放回 = 能转让，P-公海-02）
-      能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, await 权限组织())}
-      能转让客户={!企 || 能管公海(me, await 权限组织()) || (customer.salesOwnerId === me.id && 能转出自己的(me, await 权限组织()))}
+      能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织)}
+      能转让客户={!企 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
-      转让待分配话={企 && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
+      转让待分配话={企 && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
       转让要申请={
-        企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, await 权限组织())
-        && !客户在市场手里((await 权限组织())!, { salesOwnerId: customer.salesOwnerId, pool: null })
+        企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, 组织)
+        && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null })
       }
       自动分配={能自动分 ? 客户自动分配 : undefined}
       指定定向={指定定向}
@@ -338,32 +346,39 @@ export default async function CustomerDetailPage({
       项目们={项目们}
       参与项目们={参与项目们}
       只读={只读}
-      只读话={只读 === "全" ? await 只读话(defaultClient) : undefined}
+      // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性
+      只读话={只读 === "全" ? await (async () => {
+        const 话 = await 只读话(defaultClient);
+        if (仅创建) return 创建人只读话;
+        if (话 !== 创建人或同事只读话) return 话;
+        const org = 组织;
+        return org && 只读原因of(org, me.id, customer.salesOwnerId, false) === "虚线" ? 虚线只读话 : "只能看，不能改、不能转";
+      })() : undefined}
       // 企业版「全」只读：横幅按这位为什么看得到来说（虚线下属 / 下属 / 本线 / 因参与项目 / 判不出说中性的），见 lib/enterprise/readonly-reason.ts
       只读横幅={企 && 只读 === "全" ? await (async () => {
-        const org = await 权限组织();
+        const org = 组织;
         if (!org) return undefined;
         const 组员 = (await prisma.customer.count({ where: { id: customer.id, ...组员的客户(me.id) } })) > 0;
-        return 只读横幅(只读原因of(org, me.id, customer.salesOwnerId, 组员), 负责人显示名(customer.salesOwner.name), (await getBusiness()).customer, await 只读话(defaultClient));
+        return 只读横幅(只读原因of(org, me.id, customer.salesOwnerId, 组员, 仅创建), 负责人显示名(customer.salesOwner.name), (await getBusiness()).customer, await 只读话(defaultClient));
       })() : undefined}
       只能看的格={await 只能看的格P}
-      管理员只读={企 && 只读角色(me, await 权限组织())}
+      管理员只读={企 && 只读角色(me, 组织)}
       // 资料格给不给点、摆不摆笔：和 patchCustomer / patchCustomerRegion 的 改客户挡 同一口径（PR #401 实操：总管理看别人的、公海客户原来有笔存不了）
       // 公海里改的入口不摆，删按删除挡另判（#403 审查）：删联系人 = deleteContact 的 删除挡（负责人本人或系统管理员）；删联系人附件 = access.ts 公海里只按系统管理员
       资料改挡={企 && !只读 ? await (async () => {
-        const org = await 权限组织();
+        const org = 组织;
         const 话 = 改客户挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, org);
         if (!话) return null;
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
-      能领={!企 || 能领公海(me, await 权限组织())}
+      能领={!企 || 能领公海(me, 组织)}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
-      恢复无效={企 && !!customer.pool && !!customer.poolInvalidAt && 能恢复(me, await 权限组织())
-        && !(await 公海别线的(prisma, me, await 权限组织(), { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
+      恢复无效={企 && !!customer.pool && !!customer.poolInvalidAt && 能恢复(me, 组织)
+        && !(await 公海别线的(prisma, me, 组织, { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
       // 无效客户上有还在等的恢复申请、我是收到申请的系统管理员：摆「驳回申请」（E-599 二）
       驳回申请={企 && !!customer.pool && !!customer.poolInvalidAt && 系统管理员们(await 读组织()).includes(me.id) && await 有待驳回申请(customer.id) ? 驳回恢复申请 : undefined}
-      能新建项目={!企 || 能新建和领取(me, await 权限组织())}
+      能新建项目={!企 || 能新建和领取(me, 组织)}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
       客户状态选项={客户状态选项}
@@ -422,7 +437,8 @@ export default async function CustomerDetailPage({
         signedAmount: customer.contracts.reduce((a, c) => a + 签约金额(c), 0),
         signedTotals: 签约合计(customer.contracts),
         // 标了无效（公海回收站，P-公海-09）：详情页和公海列表一样摆「无效」标、领取灰着（M-权限-03 无效客户不能领）
-        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true } : {}) } : null,
+        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}) } : null,
+        ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
         extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
         updatedAt: customer.updatedAt.toISOString(),

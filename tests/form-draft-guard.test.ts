@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
   "src/components/AskBox.tsx": "只是首页问答的输入框外壳，唯一调用方 dashboard/Composer.tsx 已按对话接了草稿",
   "src/components/ProjectProposalFields.tsx": "AI 项目卡上的几格，draft 由外层 ProposalCard 持有、草稿也由它统一存",
   "src/components/research/MailPaste.tsx": "框里写明「原文不上传、不保存，关掉就没了」：询盘邮件原文不进浏览器存储；粘贴来的，丢了再粘一次",
@@ -22,6 +23,7 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/projects/[id]/CoachRecConfirm.tsx": "录音点评确认框：草稿存在服务器的录音行上（「稍后再发」、点 × 都存，下次打开带回）；转写、要点可能带号码，不留在浏览器里",
   "src/app/(app)/customers/TransferItemized.tsx": "转让框里的必填原因（200 字以内的一句客户原话摘要），框关了丢了重写一句；转让不成不关框，不值得为它留草稿",
   "src/app/(app)/projects/[id]/GiveUpDialog.tsx": "放弃（豁免）框里选「其他」时补一句原因（100 字以内、一月一次），丢了重写一句；不值得为它留草稿",
+  "src/app/(app)/invoicing/InvoicingView.tsx": "手改可开票金额框里必填的一句原因（200 字以内），丢了重写一句；不值得为它留草稿",
   "src/app/(app)/customers/merge-requests/MergeRequestsView.tsx": "拒绝合并申请时选填一句原因（100 字以内），丢了重写一句；不值得为它留草稿",
 };
 

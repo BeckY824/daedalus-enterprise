@@ -22,6 +22,14 @@ let owner = "";
 const 名字 = ["华东测试科技有限公司", "华东 测试 贸易", "示例教育咨询中心", "Acme Trading Ltd", "ACME 华东分部", "引号\"测试\"公司", "通配[符]*?号公司", "某某", "测试", "ＡＢＣ全角公司"];
 const 号码 = ["13800001111", "138 0000 2222", "139-0000-3333", "（137）0000４444", "+86 13600005555", "", "02112345678", "8613500006666"];
 
+// 测试库是各文件共用的 test.db：前面别的文件跑过 ANALYZE，留下的小库统计会让「查询计划」几条改走整表扫，
+// 全套里按执行顺序时红时绿（12-01 批次 D 推送连挡两次）。看计划前清掉统计并让连接重读，计划只看索引本身
+async function 清统计() {
+  await prisma.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat1");
+  await prisma.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat4");
+  await prisma.$executeRawUnsafe("ANALYZE sqlite_schema");
+}
+
 beforeAll(async () => {
   delete process.env.CRM_ENTERPRISE;
   await resetDb();
@@ -138,6 +146,7 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
   });
 
   it("查询计划：简称那段按迁移 145 的部分索引扫（不整表扫客户）", async () => {
+    await 清统计();
     设三字索引(true);
     const w = (await 客户关键词SQL("恒信达"))!;
     设三字索引(undefined);
@@ -164,12 +173,19 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
   });
 
   it("查询计划：纯数字走三字索引时，编号那段按唯一索引精确取（迁移 146）；带 NO. 的有大小写、照旧走 GLOB", async () => {
+    await 清统计();
     设三字索引(true);
     expect((await 客户关键词SQL("NO.00112"))!.走索引).toBeFalsy();
     const w = (await 客户关键词SQL("00112"))!;
     设三字索引(undefined);
     expect(w.走索引).toBe(true);
-    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+    // 连接池里别的连接可能还缓存着旧统计（全套并跑时 12-01 又挡一次）：清统计后重看，最多 5 遍，取第一遍走对索引的
+    let 计划 = "";
+    for (let i = 0; i < 5; i++) {
+      if (i) await 清统计();
+      计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+      if (计划.includes("Customer_customerNo_key") && !/SCAN c\b/.test(计划)) break;
+    }
     expect(计划).toContain("Customer_customerNo_key");
     expect(计划).not.toMatch(/SCAN c\b/);
   });
@@ -185,6 +201,7 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
   });
 
   it("查询计划：走索引时客户本表、扩展资料两句读 FTS，联系人电话读号键表达式索引（迁移 142）", async () => {
+    await 清统计();
     设三字索引(true);
     const w = (await 客户关键词SQL("138 0000"))!;
     设三字索引(undefined);

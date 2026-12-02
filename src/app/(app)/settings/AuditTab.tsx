@@ -21,7 +21,7 @@ export type AuditRow = {
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
   convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议",
-  pool: "放回公海", claim: "领取", import: "导入", merge: "合并",
+  pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
   reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",
@@ -32,7 +32,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
-  invoice: "标已开票", "invoice-undo": "取消已开票标记",
+  invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额",
   // 项目「金额待核」切换（E-658 二，lib/project/amount-pending.ts）
   "amount-pending": "标金额待核", "amount-pending-off": "取消金额待核",
   // 合并客户第二批 2b（11-26）：跨负责人合并申请，两家客户上各一条（lib/enterprise/merge-request.ts）
@@ -54,7 +54,7 @@ const ENTITY_LABEL: Record<string, string> = {
   TradeOrder: "订单", Supplier: "供应商",
   // 企业版（2026-10-26 验收 #17：对象一栏露出英文 Project）
   Project: "项目", ProjectMember: "项目组成员", ProjectRole: "项目角色", ProjectExceptionCategory: "异常分类", Attachment: "附件", followup: "沟通记录",
-  EntImportBatch: "企业版导入", EntDept: "部门", EntSnapshot: "数据快照", EntMember: "成员", EntLeadQuota: "分配上限", EntLeadAssign: "线索分配", EntBlocker: "卡点",
+  EntImportBatch: "企业版导入", EntDept: "部门", EntCompanyDays: "公司放假补班日", EntSnapshot: "数据快照", EntMember: "成员", EntLeadQuota: "分配上限", EntLeadAssign: "线索分配", EntBlocker: "卡点",
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
@@ -77,7 +77,7 @@ const ACTION_COLOR: Record<string, string> = {
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_undo: "default",
   pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
-  invoice: "gold", "invoice-undo": "default",
+  invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
   "amount-pending": "gold", "amount-pending-off": "default",
   "merge-request": "geekblue", "merge-approve": "green", "merge-reject": "warning", "merge-request-withdraw": "default", "merge-request-void": "default", "merge-request-done": "geekblue",
 };

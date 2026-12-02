@@ -17,6 +17,7 @@ import { Input, Radio, Switch } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { useCountConfirm } from "./use-count-confirm";
+import SinceLines, { 超时转起算行, 验证时限起算行 } from "./SinceLines";
 import { 开关现状, 读开关改动, type 开关现状 as 现状型, type 一次改动 } from "./switch-actions";
 import { 设规则, 设通讯录同步 } from "./org-actions";
 import { 设不设配额, 设扫库检测, 设重复咨询自动落定 } from "../leads/assign-actions";
@@ -326,6 +327,8 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
           <div><dt>谁能改</dt><dd>{改的人}{s.k === "lead_assign" ? "（每人配额：直属 / 虚线上级）" : ""}</dd></div>
           <div><dt>什么时候生效</dt><dd>{s.when}</dd></div>
         </dl>
+        {s.k === "reply_overdue" && <SinceLines 行们={超时转起算行(现状.起算时刻)} />}
+        {s.k === "verify_autosettle" && <SinceLines 行们={验证时限起算行(现状.起算时刻)} />}
         {依.length > 0 && (
           <div className="sw-deps" aria-label="要先有的">
             {依.map((d) => (

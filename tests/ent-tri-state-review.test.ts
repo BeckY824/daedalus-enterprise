@@ -20,6 +20,16 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
   return { ...m, notify: (ids: readonly (string | null | undefined)[], n: Parameters<typeof m.notify>[1]) => m.notify(ids.filter((u) => !u || !坏人.has(u)), n) };
 });
 
+// 三态改走 digest-round（E-496 PR-4）后，记站内走 一轮.记（模块有循环引用，上面对 notify 的替换进不去那里）：同样把坏人滤掉
+vi.mock("@/lib/enterprise/digest-round", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/digest-round")>();
+  const 原记 = m.一轮.prototype.记;
+  m.一轮.prototype.记 = function (this: InstanceType<typeof m.一轮>, 人们, ...rest) {
+    return 原记.call(this, 人们.filter((u) => !u || !坏人.has(u)), ...rest);
+  };
+  return m;
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 收三态客户, 写一批, 公海状态 } from "@/lib/enterprise/tri-state-db";
@@ -180,9 +190,9 @@ describe("负责人停用", () => {
     await prisma.user.update({ where: { id: 人.乙.id }, data: { active: false } });
     await 过(90);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    await 过(120);
+    await 过(97);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家沉睡待定满 30 天"]);
+    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家还在沉睡待定"]);
   });
 });
 

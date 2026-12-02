@@ -35,6 +35,7 @@ async function 清空() {
   await prisma.entDupeHit.deleteMany();
   await prisma.entScanQuery.deleteMany();
   await prisma.entScanTrigger.deleteMany();
+  await prisma.entInvalidProof.deleteMany();
   await prisma.task.deleteMany();
   await prisma.followPlan.deleteMany();
   await prisma.followUpSource.deleteMany();
@@ -83,6 +84,7 @@ async function 清空() {
   await prisma.entLeadGiveUp.deleteMany();
   await prisma.entRequiredBlock.deleteMany();
   await prisma.entMergeApprover.deleteMany();
+  await prisma.entReleaseCap.deleteMany();
   await prisma.entMergeRequest.deleteMany();
   await prisma.entCustomerMerge.deleteMany();
   // 疑似重复清单「不是同一个人」（12-15 第三批 C）：不挂外键，各自清
@@ -94,4 +96,8 @@ async function 清空() {
   await prisma.entDictItem.deleteMany();
   await prisma.entDept.deleteMany();
   await prisma.user.deleteMany();
+  // 查询统计（ANALYZE 的产物）是库级的，不随清库走：留着的话，后面别的文件看「查询计划」会被前面文件的大库统计带偏
+  // （12-01 推送连挡：perf-85k-market-follow-hide 跑完留下 85k 级统计，后面计划用例改走整表扫）。清库顺手清掉
+  await prisma.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat1");
+  await prisma.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat4");
 }

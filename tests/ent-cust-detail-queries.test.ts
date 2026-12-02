@@ -8,6 +8,8 @@
  * 这里换成「一次请求内记住」，和 Next 渲染时一样（不然缓存了的查询会被多数）。只数页面函数本身（异步子组件 SameNumberBanner 另算）
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+// 这份用例数「一次渲染 / 一轮」的句数，或换了库连接串（指纹对不上）：关掉组织的跨请求缓存（11-28 F2，lib/request-memo.ts），照旧量渲染内的条数
+process.env.CRM_CROSS_REQ_CACHE = "0";
 
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>(), 缓存: new Map<unknown, Map<string, unknown>>() }));
 vi.mock("@/generated/prisma", async (原) => {
@@ -85,7 +87,8 @@ import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from 
  * 往上调之前先 CUST_DETAIL_QUERY_DUMP=<文件> 跑一遍看明细，是不是又把同一条查了两遍（字典逐类读、看得到的客户、沟通负责人……）
  */
 // 12-15 已开票勾选：项目详情变更记录读最近几条勾 / 撤回（AuditLog 按 entity+entityId，没有项目外键，没法并进项目那句 include），一句不随项目数涨；谁的名字只在有记录时才多查一句，99 → 100
-const 客户详情查询上限 = 100;
+// 12-01 客户终止凭证（E-637）：企业版客户页读一句已挂凭证（空时不再查附件）、项目详情读一句项目上的，各 +1，100 → 102（上限 = 实测 +2 → 104）；客户页那句已并进大 Promise.all，不加串行轮次
+const 客户详情查询上限 = 104;
 /** 三态开着、钟上沉睡 / 待回收的客户：比关着多查的上限（收三态客户 一套，客户行连钟、换负责人记录、占位词复用页面的）。
  * 11-12 第一轮实测多 26 条；第二轮同一请求去重后多 11 条（关 92 / 活跃 95 / 沉睡 103）；最近沟通日改一句 SQL（沟通生效日）后多 8 条（沉睡 100），上限 = 实测 +2 */
 const 三态沉睡多查上限 = 10;
@@ -100,7 +103,8 @@ const 三态沉睡多查上限 = 10;
  * 项目没结束，所以「已并入」那一句（项目的合并单）不查。
  * 12-15 疑似重复提示的指纹一句同上（客户详情查询上限 +1），112 → 113 */
 // 12-15 已开票勾选：同上多一句 AuditLog（项目详情变更记录），113 → 114
-const 节点推进线索上限 = 114;
+// 12-01 同上客户终止凭证两句，114 → 116（上限 = 实测 +2 → 118）
+const 节点推进线索上限 = 118;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string): Promise<人> => {

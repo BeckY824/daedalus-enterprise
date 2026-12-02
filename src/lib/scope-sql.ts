@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 客户读条件 } from "@/lib/team-scope";
+import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 现在的创建人客户, 客户读条件 } from "@/lib/team-scope";
 import { 缓存分组数 } from "@/lib/enterprise/pool-count-cache";
 import { 在看已删, 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -39,7 +39,10 @@ async function 看得到的(): Promise<{ where: string; 参数: string[]; 名下
     : 组员名单?.length ? { sql: ` OR c.id IN (${组员名单.map(() => "?").join(",")})`, 参数: 组员名单 } : { sql: "", 参数: [] as string[] };
   // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 team-scope 限定.条线建的）：算好的编号名单；过上限时 有市场只读 已让这里回 null
   const 线建名单 = 企业版() ? await 现在的条线建的客户(defaultClient) : undefined;
-  const 组员 = 线建名单?.length ? { sql: `${组员段.sql} OR c.id IN (${线建名单.map(() => "?").join(",")})`, 参数: [...组员段.参数, ...线建名单] } : 组员段;
+  const 组员线建 = 线建名单?.length ? { sql: `${组员段.sql} OR c.id IN (${线建名单.map(() => "?").join(",")})`, 参数: [...组员段.参数, ...线建名单] } : 组员段;
+  // 创建人只读（E-602，同 team-scope 限定.创建人客户）：算好的编号名单，一并 OR 进去；过上限时 有市场只读 已让这里回 null
+  const 创建名单 = 企业版() ? await 现在的创建人客户(defaultClient) : undefined;
+  const 组员 = 创建名单?.length ? { sql: `${组员线建.sql} OR c.id IN (${创建名单.map(() => "?").join(",")})`, 参数: [...组员线建.参数, ...创建名单] } : 组员线建;
   // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
   const 渠道 = 企业版() ? { sql: "", 参数: [] as string[] } : { sql: ` OR c."channelOwnerId" IN (${占})`, 参数: 们 };
   // 回避的名单（不含「负责人是他的公海客户」那一半）：名下这一路不在公海，只剩名单这一段
