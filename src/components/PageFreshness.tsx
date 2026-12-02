@@ -15,7 +15,7 @@
  *      版本不同、数据失效事件照刷，不看这条。
  *   4. 弹层开着、输入框有焦点、有未提交录入、有请求没回完（swap-guard 现在忙）：不刷，每 5 秒再看一次，最多等 2 分钟，
  *      等不到就放弃这次（人下次切页时还会再判）。
- * 问版本失败（断网、登出、没基线）一律当没变，不报错。在飞按页面键记（A 页的请求没回时切到 B 页，B 照样查）。
+ * 问版本失败（非 2xx、不是 JSON、抛错）走 60 秒兜底，不当成没变，也不报错。在飞按页面键记（A 页的请求没回时切到 B 页，B 照样查）。
  */
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -98,19 +98,26 @@ export default function PageFreshness() {
     记到过();
     const 键 = 页面键(页);
     let 还在 = true;
+    const 问失败 = () => {
+      if (!还在) return;
+      兜底(到过们.current.get(`${路径}?${查询}`));
+    };
     const 问 = async () => {
       if (在飞.current.has(键) || document.visibilityState !== "visible") return;
       在飞.current.add(键);
       try {
         const r = await fetch(版本地址(页), { cache: "no-store", headers: { accept: "application/json" } });
-        if (!r.ok || !(r.headers.get("content-type") ?? "").includes("application/json")) return;
+        if (!r.ok || !(r.headers.get("content-type") ?? "").includes("application/json")) {
+          问失败();
+          return;
+        }
         const 现版 = ((await r.json()) as { v?: string | null }).v ?? null;
         if (!还在 || !现版) return;
         const 渲染版 = 取渲染版(键);
         if (该后台刷新(渲染版, 现版)) 空了刷.current(Date.now());
         else if (该走兜底(渲染版, 现版)) 兜底(到过们.current.get(`${路径}?${查询}`));
       } catch {
-        // 断网、登出：当没变
+        问失败();
       } finally {
         在飞.current.delete(键);
       }

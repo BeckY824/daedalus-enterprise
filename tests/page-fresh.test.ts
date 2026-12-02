@@ -201,6 +201,12 @@ describe("PR-D 先出缓存、后台更新：纯函数", () => {
       g.fetch = 旧.f;
     }
   });
+  it("问版本失败（非 2xx、不是 JSON、抛错）走 60 秒兜底，不当成没变", () => {
+    const f = fs.readFileSync("src/components/PageFreshness.tsx", "utf8");
+    expect(f).toContain("问失败");
+    expect(f).not.toContain("当没变");
+    expect(f.split("问失败()").length - 1).toBe(2);
+  });
   it("接线：只有兜底刷新带页记键并在每次（含判忙重试）前看导航是否已取新；失效事件不带", () => {
     const f = fs.readFileSync("src/components/PageFreshness.tsx", "utf8");
     expect(f).toContain("建空了刷(");
