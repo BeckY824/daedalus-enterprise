@@ -840,6 +840,15 @@ export async function 放弃过的人(projectId: string): Promise<string[]> {
 }
 
 /**
+ * 这条线索上手动转出过的人（E-710 客户 12-02「1 排除」）：转让留痕（kind transfer）里转出方 = 操作人本人
+ * （自己改负责人 / 转让 / 指定分配出去）。超时自动转、主动放弃转出的操作人是系统，不算。超时转挑人不给回他们（开新一轮也不给）
+ */
+export async function 手动转出过的人(projectId: string): Promise<string[]> {
+  const 行 = await prisma.projectNodeLog.findMany({ where: { projectId, kind: "transfer", fromOwnerId: { not: null } }, select: { userId: true, fromOwnerId: true } });
+  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId).map((r) => r.fromOwnerId as string))];
+}
+
+/**
  * 这条线索现在的负责人会不会按超时转计时（主动放弃转出后，接手人通知里要不要写「1 小时内记有效沟通」用）：
  * 开关开着、分配基准（同 链上的：超时转、放弃转那几行跳过）算得出、且不早于生效时刻。只读、看全部
  */
@@ -1445,7 +1454,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   const 原名 = (await prisma.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "原负责人";
   const 附 = `${超时转理由}（原负责人 ${原名} 超时没记有效沟通）`;
   // 这条线索上主动放弃过的人一律不给回（32H，没起链就放弃的不在 试过 里），开新一轮也不给
-  const 放弃过 = await 放弃过的人(p.id);
+  const 放弃过 = [...new Set([...(await 放弃过的人(p.id)), ...(await 手动转出过的人(p.id))])]; // 含手动转出过的人（E-710）
   let 排除 = [...new Set([...本轮排除(试过, 原), ...放弃过])];
   const 新轮排除 = [...new Set([原, ...放弃过])];
   let 新一轮 = false;

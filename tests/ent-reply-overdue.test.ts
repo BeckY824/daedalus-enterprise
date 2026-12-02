@@ -1092,6 +1092,21 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     expect((await 项目(a.id)).ownerId).toBe(乙.id);
   });
 
+  it("[E-710 排除手动转出] 甲自己手动把线索转给乙：乙超时自动转不再挑回甲（甲本月分得最少也不给），给丙；别人（管理）转走甲手上的不算甲「自己转出」", async () => {
+    const a = await 分来线索(甲, 京("2026-11-20 10:00"));
+    await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
+    await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
+    await 超时转扫一遍(京("2026-11-20 11:10"));
+    await 超时转扫一遍(京("2026-11-20 11:40"));
+    expect((await 项目(a.id)).ownerId).toBe(丙.id);
+    const b = await 分来线索(甲, 京("2026-11-20 10:00"));
+    await prisma.project.update({ where: { id: b.id }, data: { ownerId: 乙.id } });
+    await 记换人(b.id, 老板.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
+    await 超时转扫一遍(京("2026-11-20 11:10"));
+    await 超时转扫一遍(京("2026-11-20 11:40"));
+    expect((await 项目(b.id)).ownerId).not.toBe(乙.id); // 管理转走的不排除甲，照常转（本月分得最少的可以是甲）
+  });
+
   it("按分配的链还在走时手动转让：基准不变、接手人从转让那刻起算、超时过的人照记；链停了以后再转让 = 新的一次分配，整条重来", async () => {
     const a = await 分来线索(甲, 京("2026-11-20 10:00"));
     await 超时转扫一遍(京("2026-11-20 11:00"));
