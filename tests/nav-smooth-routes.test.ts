@@ -46,9 +46,10 @@ describe("换 id 不出骨架", () => {
       expect(读(`@pane/${段}/(detail)/[id]/page.tsx`)).toMatch(/<RenderedVersion /);
       expect(读(`@pane/${段}/(detail)/[id]/page.tsx`)).not.toMatch(/<(学员|项目)名单/);
     }
-    // /customers 列表页没有中栏，不能被名单 layout 套住
+    // /customers 列表页没有中栏，不能被名单 layout 套住；也不下发列表版本（走 60 秒兜底）
     expect(有("@pane/customers/layout.tsx")).toBe(false);
-    expect(读("@pane/customers/page.tsx")).toMatch(/<RenderedVersion /);
+    expect(读("@pane/customers/page.tsx")).toMatch(/无中栏/);
+    expect(读("@pane/customers/page.tsx")).not.toMatch(/<RenderedVersion /);
     expect(读("@pane/customers/page.tsx")).not.toMatch(/<(学员|项目)名单/);
   });
 

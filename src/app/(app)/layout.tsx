@@ -196,7 +196,7 @@ export default async function AppLayout({
       {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}
       <UpdateBanner 载入时={本次构建号()} />
-      {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情、客户列表时问「变了没」，变了才后台刷新 */}
+      {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}

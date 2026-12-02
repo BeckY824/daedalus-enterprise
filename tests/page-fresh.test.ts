@@ -3,24 +3,23 @@ import { 该我问, 详情地址, 该走兜底, 缓存秒, 认页面, 页面键,
 import fs from "node:fs";
 
 describe("PR-D 先出缓存、后台更新：纯函数", () => {
-  it("认页面：三页认得，别的不认", () => {
+  it("认页面：客户详情、项目详情认得；客户列表不认，走 60 秒兜底", () => {
     expect(认页面("/customers/abc123", "")).toEqual({ 种类: "customer", id: "abc123", 查询: "" });
     expect(认页面("/projects/p_9/", "x=1")).toEqual({ 种类: "project", id: "p_9", 查询: "" });
-    expect(认页面("/customers", "tab=1&scope=mine")?.种类).toBe("customer-list");
+    expect(认页面("/customers", "")).toBeNull();
+    expect(认页面("/customers", "tab=1&scope=mine")).toBeNull();
+    expect(认页面("/customers", "keyword=a")).toBeNull();
+    expect(认页面("/customers", "phone=1")).toBeNull();
+    expect(认页面("/customers", "batch=b")).toBeNull();
     expect(认页面("/customers/new", "")).toBeNull();
     expect(认页面("/pool", "")).toBeNull();
     expect(认页面("/customers/a/b", "")).toBeNull();
     expect(认页面("/customers/../x", "")).toBeNull();
   });
-  it("列表带关键词 / 号码 / 批次不问（重查询）", () => {
-    expect(认页面("/customers", "keyword=a")).toBeNull();
-    expect(认页面("/customers", "phone=1")).toBeNull();
-    expect(认页面("/customers", "batch=b")).toBeNull();
-  });
   it("页面键、版本地址", () => {
-    const p = 认页面("/customers", "scope=mine")!;
-    expect(页面键(p)).toBe("customer-list::scope=mine");
-    expect(版本地址(p)).toBe("/api/page-version?kind=customer-list&qs=scope%3Dmine");
+    const p = 认页面("/customers/c1", "")!;
+    expect(页面键(p)).toBe("customer:c1:");
+    expect(版本地址(p)).toBe("/api/page-version?kind=customer&id=c1");
     expect(版本地址(认页面("/projects/x1", "")!)).toBe("/api/page-version?kind=project&id=x1");
   });
   it("该后台刷新：按渲染版本比——没登记 / 拿不到 / 一样不刷，不一样刷（预取 4 分钟后首次进页也刷）", () => {
@@ -63,11 +62,14 @@ describe("PR-D 先出缓存、后台更新：纯函数", () => {
     expect(s).toContain("在飞.current.delete(键)");
     expect(s).not.toMatch(/在飞\.current = (true|false)/);
   });
-  it("接线：三页（中栏槽位页，每次导航都重算）都下发渲染版本", () => {
-    for (const f of ["@pane/customers/page.tsx", "@pane/customers/(detail)/[id]/page.tsx", "@pane/projects/(detail)/[id]/page.tsx"]) {
+  it("接线：客户详情、项目详情的中栏槽位页下发渲染版本；客户列表是无中栏", () => {
+    for (const f of ["@pane/customers/(detail)/[id]/page.tsx", "@pane/projects/(detail)/[id]/page.tsx"]) {
       const s = fs.readFileSync(`src/app/(app)/${f}`, "utf8");
       expect(s).toContain("<RenderedVersion 版={");
     }
+    const 列表 = fs.readFileSync("src/app/(app)/@pane/customers/page.tsx", "utf8");
+    expect(列表).toContain("无中栏");
+    expect(列表).not.toContain("RenderedVersion");
   });
   it("接线：layout 挂了 PageFreshness；铃铛来新通知发数据失效事件；刷新前判忙", () => {
     expect(fs.readFileSync("src/app/(app)/layout.tsx", "utf8")).toContain("<PageFreshness />");
@@ -126,9 +128,10 @@ describe("PR-D 先出缓存、后台更新：纯函数", () => {
     const b = fs.readFileSync("src/components/NoticeBell.tsx", "utf8");
     expect(b).toMatch(/问\(true\);\s*const t = window\.setInterval\(\(\) => 问\(\), 60_000\)/);
     expect(b).toContain("该我问(我, 挂着的铃铛们)");
-    for (const x of ["@pane/customers/page.tsx", "@pane/customers/(detail)/[id]/page.tsx", "@pane/projects/(detail)/[id]/page.tsx"]) {
+    for (const x of ["@pane/customers/(detail)/[id]/page.tsx", "@pane/projects/(detail)/[id]/page.tsx"]) {
       expect(fs.readFileSync(`src/app/(app)/${x}`, "utf8")).toContain("<Suspense fallback={null}><RenderedVersion");
     }
+    expect(fs.readFileSync("src/app/(app)/@pane/customers/page.tsx", "utf8")).not.toContain("RenderedVersion");
   });
   it("同一「路径+查询」60–300 秒内回来会刷；第一次去的筛选不刷", () => {
     const m = new Map<string, number>();

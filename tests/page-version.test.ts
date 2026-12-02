@@ -1,6 +1,6 @@
 /**
  * 「这页数据变了没」（PR-D，lib/page-version.ts）：客户页版本随主体、沟通、负责人变；
- * 被转走（看不到）→ gone；项目页随节点 / 负责人变；列表随总数变。销售、销管两个身份。
+ * 被转走（看不到）→ gone；项目页随节点 / 负责人变。客户列表不进版本。销售、销管两个身份。
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -54,12 +54,6 @@ describe("页面版本", () => {
     await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 销管.id } });
     const 后 = await 以(销售, () => 页面版本("customer", c.id, new URLSearchParams()));
     expect(后).not.toBe(前);
-  });
-  it("客户列表：多一位客户值就变", async () => {
-    await prisma.customer.create({ data: { name: "丙", phone: "13900000003", salesOwnerId: 销售.id } });
-    const v0 = await 以(销售, () => 页面版本("customer-list", "", new URLSearchParams()));
-    await prisma.customer.create({ data: { name: "丁", phone: "13900000004", salesOwnerId: 销售.id } });
-    expect(await 以(销售, () => 页面版本("customer-list", "", new URLSearchParams()))).not.toBe(v0);
   });
   it("客户：改联系人号码（删了重建）/ 加计划 / 加待办 / 加合同 / 换渠道负责人 / 加关联客户，版本都变", async () => {
     const c = await prisma.customer.create({ data: { name: "戊", phone: "13900000005", salesOwnerId: 销售.id } });

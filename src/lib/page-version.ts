@@ -32,7 +32,7 @@ async function 联系人附件聚合(联系人ids: readonly string[]): Promise<�
   return { _count: { _all: 数 }, _max: { createdAt: 最近 ? new Date(最近) : null } };
 }
 
-export async function 页面版本(种类: 页面种类, id: string, 查询: URLSearchParams): Promise<string | null> {
+export async function 页面版本(种类: 页面种类, id: string, _查询: URLSearchParams): Promise<string | null> {
   if (种类 === "customer") {
     // 页面上露出的东西逐样纳入。ContactMethod 改号是「删了重建」（存联系人号码，customer-v2-db.ts）→ createdAt 换新；
     // CustomerExtra（外贸档案）无 updatedAt：写它会顺手推客户 updatedAt（写外贸档案，碰版本默认开；新建 / 导入的客户本来就是新的）→ 已由 c.updatedAt 覆盖。
@@ -73,15 +73,6 @@ export async function 页面版本(种类: 页面种类, id: string, 查询: URL
     const 客 = p.customer ? `${时(p.customer.updatedAt)}/${p.customer.salesOwnerId}/${时(p.customer.deletedAt)}/${时(p.customer.pool?.at)}/${p.customer.pool?.userId ?? ""}|${时(p.customer.claim?.at)}/${p.customer.claim?.userId ?? ""}` : "";
     return 短(`p|${时(p.updatedAt)}|${p.ownerId}|${p.node}|${时(p.pooledAt)}|${客}|${队}|${[沟通, 日志, 计划, 附件, 联系人].map(串).join("|")}`);
   }
-  if (种类 === "customer-list") {
-    // 列表：条件和页面同一个函数（客户筛选条件）；没带范围时比页面看到的集合大，只会多刷、不会漏刷
-    const { 客户筛选条件 } = await import("@/app/(app)/customers/query");
-    const sp: Record<string, string> = {};
-    for (const [k, v] of 查询) sp[k] = v;
-    const where = await 客户筛选条件(sp as never);
-    const a = await prisma.customer.aggregate({ where, _count: { _all: true }, _max: { updatedAt: true } });
-    return 短(`l|${串(a)}`);
-  }
   return null;
 }
 
@@ -95,7 +86,7 @@ export async function 渲染版本(种类: 页面种类, id: string, 查询: Rec
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(查询)) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) q.append(k, x);
     const { 认页面 } = await import("@/lib/page-fresh");
-    const 路径 = 种类 === "customer" ? `/customers/${id}` : 种类 === "project" ? `/projects/${id}` : "/customers";
+    const 路径 = 种类 === "customer" ? `/customers/${id}` : `/projects/${id}`;
     const 页 = 认页面(路径, q.toString());
     if (!页) return null;
     return await 页面版本(页.种类, 页.id, new URLSearchParams(页.查询));

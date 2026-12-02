@@ -3,7 +3,7 @@
  * 这里是纯函数部分——认「这是哪一页」、判「要不要后台刷新」。碰 window 的在 components/PageFreshness.tsx。
  * 不带 "use client"：单测直接引。
  *
- * 阶段 1 只管三页：客户详情、项目详情、客户列表（其余页下一阶段）。
+ * 阶段 1 只管两页：客户详情、项目详情。客户列表不进版本（号码、项目数、节点、最近跟进不写客户行），走 60 秒兜底。
  */
 
 /** 客户端路由缓存多久算新（next.config.ts staleTimes.dynamic，要同步；static 仍是 60）。超过它 Next 自己重取，不用我们再问 */
@@ -12,12 +12,10 @@ export const 缓存秒 = 300;
 /** 权限 / 归属变更、发版之类「缓存里的都不可信了」的通知：PageFreshness 听到就后台换新（弹层 / 打字 / 忙时等空） */
 export const 数据失效事件 = "crm:data-stale";
 
-export type 页面种类 = "customer" | "project" | "customer-list";
+export type 页面种类 = "customer" | "project";
 export type 页面 = { 种类: 页面种类; id: string; 查询: string };
 
 const 编号 = /^[A-Za-z0-9_-]{1,64}$/;
-/** 列表上带这些筛选的不问版本（关键词、号码搜索要跑重查询；导入批次另有口径）：认页面回 null，落到 60 秒兜底（回来超 60 秒才刷），不拖慢 */
-const 重筛选 = ["keyword", "phone", "batch"];
 
 /**
  * /customers/<x>、/projects/<x> 下固定子目录（不是客户 / 项目编号）：不算详情页。
@@ -37,18 +35,15 @@ export function 详情地址(路径: string): { 区: "customers" | "projects"; �
   return { 区, 段: m[2] };
 }
 
-/** 地址 → 是哪一页；不是这三页返回 null */
-export function 认页面(路径: string, 查询串: string): 页面 | null {
+/** 地址 → 是哪一页；客户列表和其余页返回 null（走 60 秒兜底）。查询串仍由调用方传入，列表不再拿它问版本 */
+export function 认页面(路径: string, _查询串: string): 页面 | null {
   const 干净 = 路径.replace(/\/+$/, "");
   const 详情 = 详情地址(干净);
   if (详情 && 编号.test(详情.段)) {
     return { 种类: 详情.区 === "customers" ? "customer" : "project", id: 详情.段, 查询: "" };
   }
-  if (干净 === "/customers") {
-    const q = new URLSearchParams(查询串);
-    if (重筛选.some((k) => q.has(k))) return null;
-    return { 种类: "customer-list", id: "", 查询: q.toString() };
-  }
+  // 客户列表的版本只看客户行，联系电话、项目数、当前节点、最近跟进都不在里面，比 60 秒兜底更旧。一律不认。
+  if (干净 === "/customers") return null;
   return null;
 }
 
