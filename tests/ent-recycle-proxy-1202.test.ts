@@ -11,12 +11,14 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 继续持有 } from "@/lib/enterprise/tri-state-hold";
+import { 继续持有, 读一位三态, 能代选了 } from "@/lib/enterprise/tri-state-hold";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 三态提醒时刻, 三态提醒最晚时刻 } from "@/lib/enterprise/tri-state-notice";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
 const 起 = "2026-11-01";
 const 规则: 组织规则 = { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } };
@@ -107,5 +109,104 @@ describe("② 上级代选只在第 42 天、必须同时填有效沟通", () =>
     expect(await 继续持有(人.乙, 客户, null, 钟点(21, "10:00"))).toMatchObject({ ok: true });
     expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(0);
     expect(await prisma.entCustomerStateLog.findFirst({ where: { customerId: 客户, via: "本人" } })).toMatchObject({ holdDays: 30, reason: "我还在跟" });
+  });
+});
+
+const 钟 = () => prisma.entCustomerClock.findUniqueOrThrow({ where: { customerId: 客户 } });
+const 置规则 = async (继续持有: { 每次天数: number; 累计次数: number; 累计天数: number }) =>
+  setSetting("orgRules", { ...规则, 三态: { ...规则.三态, 继续持有 } });
+
+describe("③ 审查补强（E-726 第 2 单）", () => {
+  const 沟通 = "电话确认客户下月要追加采购";
+
+  it("必改 2：代选记的沟通同事务更新客户最近跟进（lastFollowAt = 那条沟通的时间）", async () => {
+    await 三态夜扫(钟点(42, "00:05"));
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).lastFollowAt).toBeNull();
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), 沟通)).toMatchObject({ ok: true });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).lastFollowAt?.getTime()).toBe(钟点(42, "10:00").getTime());
+  });
+
+  it("建议 6：代选后钟上 holdCount / holdDays / holdUntil 不变（不扣额度、不顺延），留痕 holdDays 空", async () => {
+    await 三态夜扫(钟点(42, "00:05"));
+    const 前 = await 钟();
+    expect(前).toMatchObject({ holdCount: 0, holdDays: 0, holdUntil: null });
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), 沟通)).toMatchObject({ ok: true });
+    const 后 = await 钟();
+    expect({ c: 后.holdCount, d: 后.holdDays, u: 后.holdUntil }).toEqual({ c: 前.holdCount, d: 前.holdDays, u: 前.holdUntil });
+    expect(await prisma.entCustomerStateLog.findFirst({ where: { customerId: 客户, via: { not: "自动" } } })).toMatchObject({ holdDays: null });
+  });
+
+  it("必改 3：负责人额度用满，第 42 天上级仍能代选（不查额度，只看代选窗口）", async () => {
+    await 置规则({ 每次天数: 30, 累计次数: 1, 累计天数: 30 });
+    await 三态夜扫(钟点(21, "00:05"));
+    expect(await 继续持有(人.乙, 客户, null, 钟点(21, "10:00"))).toMatchObject({ ok: true }); // 负责人用掉唯一一次，三个节点往后挪 30 天：待回收第一天 = 第 72 天
+    await 三态夜扫(钟点(72, "00:05"));
+    const r = await 读一位三态(客户, 钟点(72, "10:00"));
+    expect(r).toMatchObject({ 状态: "待回收" });
+    expect(r!.继续持有.能推).toBe(false);
+    expect(await 继续持有(人.乙, 客户, "还在谈", 钟点(72, "10:00"))).toMatchObject({ ok: false }); // 负责人本人被额度挡
+    expect(await 继续持有(人.甲, 客户, null, 钟点(72, "10:00"), 沟通)).toMatchObject({ ok: true }); // 上级不被挡
+    expect(await prisma.followUp.count({ where: { customerId: 客户, ownerId: 人.甲.id } })).toBe(1);
+  });
+
+  it("建议 4：代选沟通和自己 24 小时内上一条一字不差（重复上一条）→ 拒，写审计，不留沟通和痕；换一句话就行", async () => {
+    await 三态夜扫(钟点(42, "00:05"));
+    // 甲补录了一条发生在第 0 天的沟通，写入在第 41 天 20:00（补录旧沟通只把钟推到它发生那天，不会拨到第 41 天）；
+    // 它是 24 小时内、和自己一字不差的「上一条」，代选再填同一段话要拒
+    await prisma.followUp.create({ data: { type: "OTHER", title: "电话", content: 沟通, status: "已完成", occurredAt: 钟点(0, "09:00"), createdAt: 钟点(41, "20:00"), customerId: 客户, ownerId: 人.甲.id } });
+    const r = await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), `  ${沟通} `);
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { error: string }).error).toContain("重复上一条");
+    expect(await prisma.followUp.count({ where: { customerId: 客户, ownerId: 人.甲.id } })).toBe(1);
+    expect(await 痕()).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: "update", entity: "Customer", entityId: 客户, summary: { contains: "代选" } } })).toBe(1);
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), "客户确认了下月的追加采购数量")).toMatchObject({ ok: true });
+    expect(await prisma.auditLog.count({ where: { action: "create", entity: "FollowUp" } })).toBe(1); // 代选成功也留审计
+  });
+
+  it("建议 5：停机跨日——第 42 天没跑，第 44 天夜扫后补发第一次提醒，当天开放代选；提醒前、第二天都不开放", async () => {
+    await 三态夜扫(钟点(0, "00:05"));
+    await 三态夜扫(钟点(44, "00:05"));
+    expect(await 继续持有(人.甲, 客户, null, 钟点(44, "07:00"), 沟通)).toMatchObject({ ok: false }); // 提醒还没发
+    expect(await 钟上三态提醒(钟点(44, "08:00"))).toMatchObject({ 客户: 1 });
+    expect(await 继续持有(人.甲, 客户, null, 钟点(44, "10:00"), 沟通)).toMatchObject({ ok: true });
+  });
+
+  it("建议 5：补发那天没代选，第二天关窗（只开第一次提醒发出的那一天）", async () => {
+    await 三态夜扫(钟点(0, "00:05"));
+    await 三态夜扫(钟点(44, "00:05"));
+    await 钟上三态提醒(钟点(44, "08:00"));
+    await 三态夜扫(钟点(45, "00:05"));
+    expect(await 继续持有(人.甲, 客户, null, 钟点(45, "10:00"), 沟通)).toMatchObject({ ok: false });
+    expect(await 痕()).toBe(0);
+  });
+
+  it("纯函数：能代选了 = 第 42 天 或 第一次提醒就在今天（次数 1 且最近提醒日 = 今天）", async () => {
+    await 三态夜扫(钟点(42, "00:05"));
+    const r = (await 读一位三态(客户, 钟点(42, "10:00")))!;
+    const 事实 = (次数: number, 日: string | null) => ({ 事实: { 本轮待回收提醒次数: 次数, 本轮最近待回收提醒日: 日 } }) as never;
+    expect(能代选了(r, 事实(0, null), 加天(起, 42))).toBe(true); // 第 42 天
+    expect(能代选了({ ...r, 第几天: 44 }, 事实(1, 加天(起, 44)), 加天(起, 44))).toBe(true);
+    expect(能代选了({ ...r, 第几天: 44 }, 事实(1, 加天(起, 44)), 加天(起, 45))).toBe(false);
+    expect(能代选了({ ...r, 第几天: 44 }, 事实(2, 加天(起, 44)), 加天(起, 44))).toBe(false);
+  });
+
+  it("建议 6：只读角色（销售教练）/ 设了「只看某人」的上级调代选被拒，不留沟通、不留痕", async () => {
+    await 三态夜扫(钟点(42, "00:05"));
+    await prisma.entMember.update({ where: { userId: 人.甲.id }, data: { bizRole: "coach" } });
+    忘掉企业版范围();
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), 沟通)).toMatchObject({ ok: false });
+    await prisma.entMember.update({ where: { userId: 人.甲.id }, data: { bizRole: "sales_mgr" } });
+    忘掉企业版范围();
+    await prisma.setting.upsert({ where: { key: 只看某人键 }, update: { value: JSON.stringify({ [人.甲.id]: 人.丙.id }) }, create: { key: 只看某人键, value: JSON.stringify({ [人.甲.id]: 人.丙.id }) } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), 沟通)).toMatchObject({ ok: false });
+    expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(0);
+    expect(await 痕()).toBe(0);
+    await prisma.setting.delete({ where: { key: 只看某人键 } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect(await 继续持有(人.甲, 客户, null, 钟点(42, "10:00"), 沟通)).toMatchObject({ ok: true }); // 对照：去掉限制就能代选，说明上面是被权限挡的
   });
 });

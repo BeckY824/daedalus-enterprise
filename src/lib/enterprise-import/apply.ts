@@ -495,6 +495,8 @@ export type 改的批 = {
    * 那时的导入本来就没带活）。不给 = 正常导入 / 同步 / 恢复，照转让带活
    */
   撤回?: { 带走: 换人带走 | null };
+  /** 这一笔是整批撤回导入在改回去（revert.ts 一律给）：改项目把项目从订单改回去时不带「导入」来源，提成按手动重新固定（E-726 审查必改 1） */
+  是撤回?: boolean;
 };
 
 /**
@@ -626,7 +628,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.是撤回);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);

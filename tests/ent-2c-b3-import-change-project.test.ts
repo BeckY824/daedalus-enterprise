@@ -192,6 +192,29 @@ describe("第三处行为变化（审查必改 1）：导入把项目改出订�
   });
 });
 
+describe("撤回导入把项目改出订单（E-726 审查必改 1）：撤回改回订单时提成按手动重新固定", () => {
+  const 撤着改 = (id: string, 改动: 值表) =>
+    prisma.$transaction(async (tx) => 改项目(tx, id, 改动, (await 读项目(tx, id))!, "2026-11-29T03:00:00.000Z", 导入人, true));
+  it("已固定 → 导入改出订单（清固定）→ 撤回改回订单：fixedAt 不为空；同一步按导入写回（不是撤回）仍不固定", async () => {
+    const id = await 项目({ phase: "订单", node: "生产备货", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000, fixedAt: new Date("2026-11-20T00:00:00Z"), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 5000 } });
+    await 改(id, { stage: "首款到账", status: "OPEN" }); // 导入改出订单：清掉固定
+    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false);
+    await 改(id, { stage: "生产备货", status: "OPEN" }); // 非撤回（导入）改回订单：不固定
+    expect((await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } })).fixedAt).toBeNull();
+    await 改(id, { stage: "首款到账", status: "OPEN" });
+    await 撤着改(id, { stage: "生产备货", status: "OPEN" }); // 撤回：按手动重新固定
+    const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
+    expect(c.fixedAt).not.toBeNull();
+    expect(c).toMatchObject({ fixedDeal: 100000, fixedBase: 80000 });
+  });
+  it("revert.ts 对每一笔撤回都给 是撤回，apply.ts 把它交给 改项目", async () => {
+    const fs = await import("node:fs");
+    expect(fs.readFileSync("src/lib/enterprise-import/revert.ts", "utf8")).toMatch(/这批\.是撤回 = true/);
+    expect(fs.readFileSync("src/lib/enterprise-import/apply.ts", "utf8")).toMatch(/改项目\(tx, id, 改动, 现值, 现在, 批\?\.操作人, !!批\?\.是撤回\)/);
+  });
+});
+
 describe("库里存旧名的项目（10-31 改名前，签约审批 = 合同审批）", () => {
   it("导入改到新节点：库里写新名，节点痕的 fromNode 记本套名（合同审批）、不记旧名", async () => {
     const id = await 项目({ phase: "商机", node: "签约审批" });
