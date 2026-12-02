@@ -49,7 +49,6 @@ export function AiMeterProvider({ 初值, children }: { 初值: AI计次; childr
 
   const 问 = useCallback(() => {
     const 轮 = ++请求轮.current;
-    上次问.current = Date.now();
     fetch("/api/ai/meter", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<AI计次>) : null))
       .then((d) => {
@@ -63,7 +62,7 @@ export function AiMeterProvider({ 初值, children }: { 初值: AI计次; childr
 
   // 切回应用、补赠或改用自己的Key后可以恢复；零额度状态不永久锁按钮。
   useEffect(() => {
-    const refresh = () => { if (焦点该问吗(值.计次, 上次问.current, Date.now())) 问(); };
+    const refresh = () => { const 现在 = Date.now(); if (焦点该问吗(值.计次, 上次问.current, 现在)) { 上次问.current = 现在; 问(); } };
     const 定时 = () => 问();
     window.addEventListener("focus", refresh);
     const timer = 值.计次 && 值.还剩 === 0 ? window.setInterval(定时, 30_000) : undefined;
