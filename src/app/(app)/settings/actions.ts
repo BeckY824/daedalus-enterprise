@@ -950,15 +950,21 @@ export async function 找总管理开通(项: string): Promise<{ ok: true; 发�
 }
 
 /* ---------- 企业版「客户背调」总开关（默认关；系统管理员在设置 → AI 接入里拨） ---------- */
+/** 12-02：只有系统管理员能拨（条线总管理、别的管理员都不行）：开着就是花中转站的钱 */
+async function 是系统管理员(me: { id: string; role: string }): Promise<boolean> {
+  const org = await 权限组织();
+  return !!org && 是系统管理员of(org, me.id) && (await 本机说了算(me));
+}
+
 export async function 查客户背调开关(): Promise<{ 可用: boolean; 已开: boolean }> {
   const me = await requireUser();
-  if (!企业版() || !(await 本机说了算(me))) return { 可用: false, 已开: false };
+  if (!企业版() || !(await 是系统管理员(me))) return { 可用: false, 已开: false };
   return { 可用: true, 已开: await 客户背调开着() };
 }
 
 export async function 设客户背调开关(开: boolean): Promise<void> {
   const me = await requireUser();
-  if (!企业版() || !(await 本机说了算(me))) throw new Error("只有系统管理员能改");
+  if (!企业版() || !(await 是系统管理员(me))) throw new Error("只有系统管理员能改");
   if (typeof 开 !== "boolean") throw new Error("开关只能开或关");
   await 设客户背调(开);
   revalidatePath("/", "layout");

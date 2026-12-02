@@ -41,6 +41,7 @@ import { defaultClient } from "../prisma";
 
 export async function 背调价目(): Promise<{ 可用: true; 扣次: number; 还剩: number | null; 模拟: boolean; 每日上限?: number } | { 可用: false; 原因: string }> {
   const me = await requireUser();
+  if (企业版() && !(await 客户背调开着())) return { 可用: false, 原因: 背调未开话 };
   const r = await 选通道();
   if (!r.ok) return { 可用: false, 原因: r.error };
   // 企业版：一次扣 1 次，还剩 = 今天还能背调几次（每人每天，客户页和首页合计）
@@ -101,6 +102,8 @@ export async function 新建客户并存背调(
   状态原始: unknown,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const me = await requireUser();
+  // 开关关着先拦：不然客户建出来了、报告存不上（存背调到客户 里也判，这里是不留半截）
+  if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
   const s = 认背调状态(状态原始);
   if (!s || !s.done) return { ok: false, error: "这份背调还没跑完，等它跑完再存" };
   const 官网 = s.fields.site?.value;
@@ -157,6 +160,6 @@ export async function 企业客户背调(customerId: string): Promise<{ 上次: 
   const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   const 上次 = c ? await 最近企业背调(customerId) : null;
   const 锁 = c ? 客户在跑(customerId) : null;
-  const 能 = !!c && !(await 正在切换视图()) && !(await 只读客户(defaultClient, c)) && 能发起客户背调(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, await 权限组织());
+  const 能 = !!c && (await 客户背调开着()) && !(await 正在切换视图()) && !(await 只读客户(defaultClient, c)) && 能发起客户背调(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, await 权限组织());
   return { 上次, 在跑: 锁 ? { 谁: 锁.userName, 我: 锁.userId === me.id, at: new Date(锁.at).toISOString() } : null, 能发起: 能 };
 }

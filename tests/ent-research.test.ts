@@ -122,16 +122,19 @@ afterEach(() => {
 });
 
 describe("选通道 / 入口", () => {
-  it("企业版正式环境、接了 AI：企业通道，报告默认 gpt-5.5（不是 Claude），RESEARCH_REPORT_MODEL 可换", async () => {
+  it("企业版正式环境、接了 AI：企业通道，搜索 / 摘要 / 报告都是中转站那一个模型（不是 gpt、不是 Claude），RESEARCH_*_MODEL 不起作用", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const r = await 选通道(process.env, async () => cfg);
     if (!r.ok) throw new Error(r.error);
     expect(r.通道.名).toBe("企业");
-    expect(r.通道.模型).toBe("gpt-5.5");
+    expect(r.通道.模型).toBe("deepseek-v4-flash");
+    expect(r.通道.摘要模型).toBe("deepseek-v4-flash");
     expect(r.通道.模型调用).toBeUndefined(); // 分析走本机 llm.ts，同一个中转站
     vi.stubEnv("RESEARCH_REPORT_MODEL", "gpt-x");
+    vi.stubEnv("RESEARCH_SUMMARY_MODEL", "gpt-y");
     const r2 = await 选通道(process.env, async () => cfg);
-    expect(r2.ok && r2.通道.模型).toBe("gpt-x");
+    expect(r2.ok && r2.通道.模型).toBe("deepseek-v4-flash");
+    expect(r2.ok && r2.通道.摘要模型).toBe("deepseek-v4-flash");
   });
 
   it("企业版没接 AI：说清去设置 → AI 接入，不退到模拟", async () => {
@@ -161,15 +164,12 @@ describe("选通道 / 入口", () => {
   });
 });
 
-describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
+describe("企业通道：搜索走中转站同一个模型，搜不了不静默、不换模型", () => {
   const 坏搜索 = (e: unknown): 搜索服务 => ({ 名: "gpt", search: async () => Promise.reject(e) });
 
   it.each([
     [new 搜索出错("401", 401), 企业搜索话.鉴权],
     [new 搜索出错("403", 403), 企业搜索话.鉴权],
-    [new 搜索出错("model not found", 404), 企业搜索话.没模型("gpt-5.5")],
-    [new 搜索出错("GPT 回应里没有联网搜索（模型 gpt-5.5）", 422), 企业搜索话.没模型("gpt-5.5")],
-    [new 搜索出错("上游返回 400：tools not supported", 400), 企业搜索话.没模型("gpt-5.5")],
     // 不是明确信号的一律按「连不上」停，不当成没模型、不静默跳过搜索
     [new 搜索出错("bad gateway", 502), 企业搜索话.连不上],
     [new 搜索出错("rate limit", 429), 企业搜索话.连不上],
@@ -186,6 +186,16 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     expect(err.message).toContain("这次没出报告");
   });
 
+  it.each([
+    new 搜索出错("model not found", 404),
+    new 搜索出错("GPT 回应里没有联网搜索（模型 deepseek-v4-flash）", 422),
+    new 搜索出错("上游返回 400：tools not supported", 400),
+  ])("明确信号（%s）→ 降级只读页：回空、标没联网，不换模型、不停；RESEARCH_SEARCH_MODEL 也不改它", async (e) => {
+    const 通道 = 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-5.5" }, { 搜索服务: 坏搜索(e) });
+    expect(await 通道.搜索("r", "Lumora")).toEqual([]);
+    expect(通道.没联网?.()).toBe(true);
+  });
+
   it("搜成过以后再失败：原样抛（编排当这一次没搜到，换个说法再搜），不整次停", async () => {
     let n = 0;
     const 搜: 搜索服务 = { 名: "gpt", search: async () => (++n === 1 ? { results: [{ title: "t", url: "https://a.example", snippet: "s" }] } : Promise.reject(new 搜索出错("x", 500))) };
@@ -195,7 +205,7 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     expect(err).not.toBeInstanceOf(背调停);
   });
 
-  it("真打中转站：/responses + web_search，默认跟随设置里配的模型，RESEARCH_SEARCH_MODEL 可换；Key 用设置里的", async () => {
+  it("真打中转站：/responses + web_search，只用设置里配的模型（RESEARCH_SEARCH_MODEL 不起作用）；Key 用设置里的", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ output: [{ type: "web_search_call", status: "completed" }, { type: "message", content: [{ type: "output_text", text: "x", annotations: [{ type: "url_citation", url: "https://lumora-trading.example/about", title: "About" }] }] }] }), { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     await 企业通道(cfg, {}).搜索("r", "Lumora");
@@ -206,15 +216,15 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     expect(体.model).toBe("deepseek-v4-flash");
     expect(JSON.stringify(体.tools)).toContain("web_search");
     await 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-search-x" }).搜索("r", "Lumora");
-    expect(JSON.parse(String((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body)).model).toBe("gpt-search-x");
+    expect(JSON.parse(String((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body)).model).toBe("deepseek-v4-flash");
   });
 
-  it("要搜过：中转站 200 但没有 web_search_call、也没结果 = 没真搜，当没模型", async () => {
+  it("要搜过：中转站 200 但没有 web_search_call、也没结果 = 没真搜，当没模型 → 降级只读页", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ output: [{ type: "message", content: [{ type: "output_text", text: "凭记忆答一段" }] }] }), { status: 200 })));
     await expect(gpt搜索({ baseUrl: "https://relay.example/v1", apiKey: "k", models: [] }, "gpt-5.5", undefined, { 要搜过: true }).search("x", {})).rejects.toMatchObject({ status: 422 });
-    const err = await 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-5.5" }).搜索("r", "x").catch((x) => x);
-    expect(err).toBeInstanceOf(背调停);
-    expect(err.message).toBe(企业搜索话.没模型("gpt-5.5"));
+    const 通道 = 企业通道(cfg, {});
+    expect(await 通道.搜索("r", "x")).toEqual([]);
+    expect(通道.没联网?.()).toBe(true);
     // 桌面端那一支（不带 要搜过）照旧：没结果就是没结果
     expect((await gpt搜索({ baseUrl: "https://relay.example/v1", apiKey: "k", models: [] }).search("x", {})).results).toEqual([]);
   });
@@ -242,16 +252,16 @@ describe("企业通道：搜索走中转站 GPT，搜不了不静默", () => {
     expect(读).toHaveBeenCalledWith("https://a.example", { signal: undefined });
   });
 
-  it("编排：第一次搜就背调停 → 整次停、交回那句话，不出报告", async () => {
+  it("编排：第一次搜就背调停（连不上）→ 整次停、交回那句话，不出报告", async () => {
     const { 跑背调: 真跑 } = await vi.importActual<typeof import("@/lib/research/run")>("@/lib/research/run");
-    const 通道 = 企业通道(cfg, { RESEARCH_SEARCH_MODEL: "gpt-5.5" }, { 搜索服务: 坏搜索(new 搜索出错("no model", 404)) });
+    const 通道 = 企业通道(cfg, {}, { 搜索服务: 坏搜索(new 搜索出错("bad gateway", 502)) });
     const 模型 = {
       tools: vi.fn(async () => ({ toolCalls: [{ id: "c1", type: "function" as const, function: { name: "search_web", arguments: JSON.stringify({ query: "Lumora" }) } }], text: "先搜" })),
       json: vi.fn(async () => ({})),
     };
     const 事件: { type: string }[] = [];
     const r = await 真跑({ 公司: "Lumora Trading GmbH", b: { brief: "", fields: { school: "公司", grade: "职位", major: "行业" } } as never, 通道, 模型, 老客户: [], 发: (e) => 事件.push(e), runId: "r" });
-    expect(r).toMatchObject({ ok: false, error: 企业搜索话.没模型("gpt-5.5") });
+    expect(r).toMatchObject({ ok: false, error: 企业搜索话.连不上 });
     expect(事件.some((e) => e.type === "done")).toBe(false);
   });
 });
@@ -663,6 +673,15 @@ describe("背调一次（stream.ts）的闸门", () => {
     expect(桩.找公司).not.toHaveBeenCalled();
     expect(桩.跑背调).not.toHaveBeenCalled();
     expect(桩.记用量).not.toHaveBeenCalled();
+  });
+
+  it("总开关关着：背调价目回「不可用」、存背调到客户被拒、不写库；开了照常", async () => {
+    桩.背调开.v = false;
+    expect(await 背调价目()).toEqual({ 可用: false, 原因: "背调未开启" });
+    expect(await 存背调到客户("c1", 跑完)).toEqual({ ok: false, error: "背调未开启" });
+    expect(桩.库.entCustomerResearch.create).not.toHaveBeenCalled();
+    桩.背调开.v = true;
+    expect((await 背调价目()).可用).toBe(true);
   });
 
   it("只读管理员 / 切换视图：不跑、不占次数", async () => {
