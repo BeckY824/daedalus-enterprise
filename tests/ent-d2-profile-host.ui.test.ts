@@ -309,11 +309,35 @@ it("390 宽：卡的底边在 AI 浮标（40 高 + 16 边）之上，确认 / �
   try {
     const r = await page.evaluate(() => {
       const f = document.querySelector(".profile-suggest-float") as HTMLElement;
-      const 区 = (el: Element) => { const b = getComputedStyle(el, "::after"); return b.content === "none" ? el.getBoundingClientRect().height : parseFloat(b.height); };
-      return { 底距: innerHeight - f.getBoundingClientRect().bottom, 钮: [...f.querySelectorAll(".prop-ok, .prop-no")].map(区) };
+      const 区 = (el: Element) => el.getBoundingClientRect().height;
+      return { 底距: innerHeight - f.getBoundingClientRect().bottom, 钮: [...f.querySelectorAll(".prop-ok, .prop-no, .prop-f-pick")].map(区) };
     });
     expect(r.底距).toBeGreaterThanOrEqual(72);
     expect(r.钮.length).toBeGreaterThan(1);
     for (const h of r.钮) expect(h).toBeGreaterThanOrEqual(44);
+  } finally { await page.close(); }
+});
+
+it("1280 宽：卡宽 300、高不超视口留白，不盖 x≤950 的中栏", async () => {
+  const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 1280);
+  try {
+    const r = await page.evaluate(() => { const b = (document.querySelector(".profile-suggest-float") as HTMLElement).getBoundingClientRect(); return { 左: b.left, 宽: b.width, 高: b.height }; });
+    expect(r.宽).toBeLessThanOrEqual(300);
+    expect(r.左).toBeGreaterThanOrEqual(960);
+    expect(r.高).toBeLessThanOrEqual(900 - 160);
+  } finally { await page.close(); }
+});
+
+it("390 宽：转走回执里超长英文项目名一行省略，不撑出横滚", async () => {
+  const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 390);
+  try {
+    const r = await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", `<div class="cd-zb" style="width:358px"><div class="cd-alert"><div><b>${"VeryLongEnglishProjectName".repeat(8)}</b>：已转走。下一步</div></div></div>`);
+      const b = document.querySelector(".cd-alert b") as HTMLElement;
+      return { 宽: b.getBoundingClientRect().width, 页宽: document.documentElement.scrollWidth, 省略: getComputedStyle(b).textOverflow };
+    });
+    expect(r.省略).toBe("ellipsis");
+    expect(r.宽).toBeLessThanOrEqual(358);
+    expect(r.页宽).toBeLessThanOrEqual(390);
   } finally { await page.close(); }
 });
