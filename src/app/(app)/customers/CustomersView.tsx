@@ -42,7 +42,7 @@ import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
-import { usePoolReturnConfirm } from "./usePoolReturnConfirm";
+import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import { 转走项目预览of } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
@@ -1657,13 +1657,15 @@ export default function CustomersView({
                     const ids = [...selected];
                     // 确认框和工具条按钮统一叫「退回公海」（11-12 用户定 D3）
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
-                    const 问 = await 问放回公海(`把 ${ids.length} 位退回公海`, true, "退回公海", (原因) => 退回做(ids, 原因), ids.length);
+                    // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
+                    const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
                     if (问) 清空();
                     return;
                   }
                   const ids = [...selected];
                   if (await 问后果({
-                    题: `把 ${ids.length} 位放回公海`,
+                    题: 批量退回题(ids.length, `把 ${ids.length} 位放回公海`),
                     后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "6 秒内可以撤销" }],
                     是: "放回公海",
                     做: () => 退回做(ids),
