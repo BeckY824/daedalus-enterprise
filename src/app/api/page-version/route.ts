@@ -23,6 +23,7 @@ export async function GET(req: Request) {
     const v = await 页面版本(页.种类, 页.id, new URLSearchParams(页.查询));
     return Response.json({ v }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return Response.json({ v: null }, { headers: { "Cache-Control": "no-store" } });
+    // 算版本出错回 500：客户端按「问失败」走 60 秒兜底（回 200 null 会被当成没变）
+    return Response.json({ error: "算版本失败" }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }

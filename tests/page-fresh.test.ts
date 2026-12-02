@@ -206,6 +206,10 @@ describe("PR-D 先出缓存、后台更新：纯函数", () => {
     expect(f).toContain("问失败");
     expect(f).not.toContain("当没变");
     expect(f.split("问失败()").length - 1).toBe(2);
+    // 服务端算版本出错回 500（走客户端非 2xx 那条），不能回 200 {v:null}（会被当成没变）
+    const r = fs.readFileSync("src/app/api/page-version/route.ts", "utf8");
+    expect(r.slice(r.indexOf("} catch"))).toContain("status: 500");
+    expect(r.slice(r.indexOf("} catch"))).not.toContain("v: null");
   });
   it("接线：只有兜底刷新带页记键并在每次（含判忙重试）前看导航是否已取新；失效事件不带", () => {
     const f = fs.readFileSync("src/components/PageFreshness.tsx", "utf8");
