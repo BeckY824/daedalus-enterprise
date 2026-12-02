@@ -197,8 +197,8 @@ export function QueueChip({ 排队, on取消 }: { 排队: Turn[]; on取消: (id:
   );
 }
 
-/** 等价目：背调价目还没取回来，按了先排队（钮转圈），回来再发 */
-export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void; 等价目?: boolean }) {
+/** 等价目：背调价目还没取回来，按了先排队（钮转圈），回来再发；已排队：真按过发送、排上队了（读屏才说「取回后自动发」） */
+export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已排队 = false }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void; 等价目?: boolean; 已排队?: boolean }) {
   if (在跑)
     return (
       <Tooltip title="打断（Esc）">
@@ -219,7 +219,7 @@ export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false }: {
         onClick: ({ key }) => on发(key === "queue"),
       }}
     >
-      <button type="button" className={等价目 ? "cli-send cli-send-wait" : "cli-send"} onClick={() => on发(false)} disabled={!canSend} aria-label={等价目 ? "发送（背调价目取回中，取回后自动发）" : "发送"} {...(等价目 ? { "aria-busy": true } : {})}>
+      <button type="button" className={等价目 ? "cli-send cli-send-wait" : "cli-send"} onClick={() => on发(false)} disabled={!canSend} aria-label={等价目 ? (已排队 ? "发送（背调价目取回中，取回后自动发）" : "发送（背调价目取回中）") : "发送"} {...(等价目 ? { "aria-busy": true } : {})}>
         {等价目 ? <LoadingOutlined spin /> : <ArrowUpOutlined />}
       </button>
     </Dropdown>
