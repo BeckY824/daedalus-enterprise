@@ -14,6 +14,7 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
+import { 客户有未裁定异议 } from "./objection-guard";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
@@ -130,6 +131,9 @@ async function 拦的原因(db: Tx | 库, A: 客户行 | null, B: 客户行 | nu
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return ["你只能看，不能合并客户"];
   const 管 = 是系统管理员(me, org);
   const 因: string[] = [];
+  // 12-22 异议：这两位客户（或名下项目）有没裁定的转让异议，裁定前不能合并（判定页 #20）
+  const 异议拦 = await 客户有未裁定异议(db, [A.id, B.id], "合并");
+  if (异议拦) 因.push(异议拦);
   const 在公海 = (c: 客户行) => !!c.pool;
   if (在公海(A) !== 在公海(B)) 因.push(`「${名(在公海(A) ? A : B)}」在公海里，先领出来再并`);
   else if (在公海(A) && !管) 因.push("两家都在公海里，只有系统管理员能合并");
@@ -855,6 +859,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   let 拆开项目 = 0;
   let 两家: [string, string] | null = null;
   let B名 = "被并的客户";
+  const 项目撤回通知: import("./project-merge").撤回通知要[] = [];
   try {
     await 看已删(() =>
       看全部(() =>
@@ -892,7 +897,9 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
               });
               for (const 子 of 们) {
                 if ((await tx.entCustomerMerge.findUnique({ where: { id: 子.id }, select: { status: true } }))?.status !== 单已合并) continue;
-                结.push(...(await 在事务里撤回项目合并(tx, 子, me, 现在, 开)).没还原);
+                const 撤 = await 在事务里撤回项目合并(tx, 子, me, 现在, 开);
+                结.push(...撤.没还原);
+                if (撤.通知) 项目撤回通知.push(撤.通知);
                 拆开项目++;
               }
             }
@@ -950,6 +957,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   }
   忘掉企业版范围();
   const 这两家 = 两家 as [string, string] | null;
+  if (项目撤回通知.length) { const { 发撤回通知 } = await import("./project-merge"); for (const n of 项目撤回通知) await 发撤回通知(n); }
   if (这两家) {
     await 存沟通后重算三态(这两家, 现在).catch((e) => console.warn("[撤回合并] 三态没重算上：", e instanceof Error ? e.message : e));
     await 回来后停用负责人(这两家[1], me);
