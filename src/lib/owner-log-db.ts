@@ -95,7 +95,7 @@ export async function 记客户放回人(tx: Pick<Prisma.TransactionClient, "cus
   }
   for (const [人, 集] of 组) {
     const ids = [...集];
-    // 看全部：同 记放回人，别让限定层的公海回避条件把刚进公海的客户自己挡掉
+    // 看全部：限定层回避条件会挡住刚进公海的客户（回避认列，不再过上限退回按留痕），0 行不报错
     for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
       if (改.count !== 段.length) throw new Error(`记客户放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
