@@ -91,8 +91,8 @@ describe("索引：1 万客户的库不全表扫", () => {
     但 SQLite 3.46 以前的解析栈只吃 29 层：系统自带的 sqlite3（Mac 是 3.45）、常见的库查看工具、降级回去的老版本
     打开整个库都报「malformed database schema … parser stack overflow」。
   */
-  it("索引式子最多 20 层 replace()：老 SQLite（3.46 以前只吃 29 层）也打得开这个库", () => {
-    expect(号键SQL('"phone"').split("replace(").length - 1).toBeLessThanOrEqual(20);
+  it("索引式子最多 22 层 replace()（点加进来后 21 层，离 29 层的上限还有余量）：老 SQLite（3.46 以前只吃 29 层）也打得开这个库", () => {
+    expect(号键SQL('"phone"').split("replace(").length - 1).toBeLessThanOrEqual(22);
   });
   it("机器上有 3.46 以前的 sqlite3 命令时：真用它建这个索引、再开库查一次", () => {
     const 版本 = spawnSync("sqlite3", ["--version"], { encoding: "utf8" });
@@ -108,6 +108,21 @@ describe("索引：1 万客户的库不全表扫", () => {
   it("查重那句的查询计划走这个索引", async () => {
     const 计划 = await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${按号键找SQL(2)}`, "13800001111", "13900002222");
     expect(计划.map((x) => x.detail).join(" | ")).toContain(号键索引名);
+  });
+});
+
+describe("点分隔的国外座机（产品待办 12-03：「+33 123.45.67.89」存成「33123.45.67.89」，连写数字搜不到、查不出重）", () => {
+  it("号键把点也去掉：「12.34」与「1234」同号（查重口径变化，进 PR 说明）", () => {
+    expect(号键("33123.45.67.89")).toBe("33123456789");
+    expect(号键("+33 123.45.67.89")).toBe("33123456789");
+    expect(号键("12.34")).toBe(号键("1234"));
+  });
+  it("库里存着点分隔的老号：连写的新号查重认得出、新录挡下", async () => {
+    await 老客户("法国老客", "33123.45.67.89");
+    expect((await checkDuplicate("33123456789"))?.name).toBe("法国老客");
+    const r = await 新客户("33123456789");
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("已存在（法国老客）") });
+    expect(await prisma.customer.count()).toBe(1);
   });
 });
 

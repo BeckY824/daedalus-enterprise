@@ -8,6 +8,7 @@ import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
+import EntResearchCard from "./EntResearchCard";
 
 
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -214,6 +215,7 @@ export default function RecordView({
   只读横幅,
   只能看的格 = 无格,
   管理员只读 = false,
+  企业背调,
   资料改挡 = null,
   能领 = true,
   能改沟通 = true,
@@ -1761,9 +1763,13 @@ export default function RecordView({
             </ProjectFold>
           ) : <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读} />)}
           {/* 企业版项目模式：客户背调挪到左栏，只摆状态标签，点开弹详情（U-客户-03；AI 改进后再挪显眼处） */}
-          {去项目跟进 && 摆法.背调卡 && aiEnabled && (
+          {去项目跟进 && 摆法.背调卡 && aiEnabled && !(企业背调 && !企业背调.开) && (
             <ProjectFold 名="客户背调">
-              <CustomerResearchTag customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
+              {企业背调 ? (
+                <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} />
+              ) : (
+                <CustomerResearchTag customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
+              )}
             </ProjectFold>
           )}
           {!企业 && (
@@ -1901,7 +1907,7 @@ export default function RecordView({
 
             {/* 企业版：客户背调单独一张卡（P14 第 5 条），不挂在 AI 面板、「跟进」菜单里；AI 收进抽屉时它照样在右栏。
                 背调是 AI 的活，同 AI 面板一样只在开了 AI 时摆 */}
-            {摆法.背调卡 && aiEnabled && !去项目跟进 && <CustomerResearchCard customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />}
+            {摆法.背调卡 && aiEnabled && !去项目跟进 && !(企业背调 && !企业背调.开) && (企业背调 ? <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} /> : <CustomerResearchCard customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />)}
 
             {!去项目跟进 && 待办卡}
 

@@ -15,6 +15,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
+import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
   CalendarOutlined,
@@ -41,7 +42,7 @@ import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
-import { usePoolReturnConfirm } from "./usePoolReturnConfirm";
+import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import { 转走项目预览of } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
@@ -374,6 +375,12 @@ export default function CustomersView({
   const 放不了 = new Set(放不了ids);
   const 公海别线 = new Set(公海别线ids);
   const 领不回 = new Set(原负责人领不回ids);
+  const 领取闸ref = useRef<领取闸 | null>(null);
+  /** 惰性造：只在第一次要用时造一个，之后每次渲染不再白造 */
+  const 取领取闸 = () => (领取闸ref.current ??= 造领取闸());
+  /** 正在领取的那一行（按钮转圈）；挡下提示同一秒只弹一次 */
+  const [领取中id, set领取中id] = useState<string | null>(null);
+  const 上次挡提示 = useRef(-Infinity);
   const 分给们 = 公海分给 ?? users;
   // 服务端已取有效页的数据；只修正地址，避免二次请求与开发模式流式重定向错误。
   useEffect(() => {
@@ -1245,12 +1252,21 @@ export default function CustomersView({
           <div>
             <Space size={2}>
               {公海里 && 能新建和领取 && (
-                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} size="small"
-                  onClick={async () => 公海提示(await 领取([r.id]), "领取", [r.id])}>领取</Button>
+                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
+                  onClick={async () => {
+                    // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
+                    if (!取领取闸().可以领()) {
+                      const 现在 = Date.now();
+                      if (现在 - 上次挡提示.current >= 1000) { 上次挡提示.current = 现在; 说("操作太快了，请稍后再点"); }
+                      return;
+                    }
+                    set领取中id(r.id);
+                    try { 公海提示(await 领取([r.id]), "领取", [r.id]); } finally { 取领取闸().领完了(); set领取中id(null); }
+                  }}>领取</Button>
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
-              <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
+              <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>
             </Space>
@@ -1641,13 +1657,15 @@ export default function CustomersView({
                     const ids = [...selected];
                     // 确认框和工具条按钮统一叫「退回公海」（11-12 用户定 D3）
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
-                    const 问 = await 问放回公海(`把 ${ids.length} 位退回公海`, true, "退回公海", (原因) => 退回做(ids, 原因), ids.length);
+                    // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
+                    const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
                     if (问) 清空();
                     return;
                   }
                   const ids = [...selected];
                   if (await 问后果({
-                    题: `把 ${ids.length} 位放回公海`,
+                    题: 批量退回题(ids.length, `把 ${ids.length} 位放回公海`),
                     后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "6 秒内可以撤销" }],
                     是: "放回公海",
                     做: () => 退回做(ids),

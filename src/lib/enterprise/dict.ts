@@ -168,6 +168,8 @@ const 记号数 = (v: string | null | undefined): number | undefined => {
 };
 async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient) {
   const value = String(补到(kind));
+  // 默认为空的类（channelStrategy）每次读都走到这里：值没变就不写，别白白顶掉 Setting.updatedAt、让设置缓存失效
+  if ((await db.setting.findUnique({ where: { key: 补新记号(kind) }, select: { value: true } }))?.value === value) return;
   await db.setting.upsert({ where: { key: 补新记号(kind) }, update: { value }, create: { key: 补新记号(kind), value } });
 }
 async function 补新默认(kind: 字典种类, 停用: readonly string[], db: Prisma.TransactionClient) {

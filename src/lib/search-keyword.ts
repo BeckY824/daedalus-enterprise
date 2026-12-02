@@ -171,13 +171,13 @@ export function 客户id集合(ids: readonly string[]): Prisma.CustomerWhereInpu
 
 /**
  * 客户电话按号键比（像号码的关键词、手机号筛选）。不写成 号键SQL(c.phone) GLOB ?：外层按 deletedAt 一行行扫时，每行都要现算 20 层 replace
- * （8.5 万客户号码搜索 337 ms 里占 ~100 ms，11-14）；写成按 rowid 的子查询，子查询只读号键表达式索引（迁移 021 Customer_phoneKey_idx）里存好的值，
+ * （8.5 万客户号码搜索 337 ms 里占 ~100 ms，11-14）；写成按 rowid 的子查询，子查询只读号键表达式索引（迁移 021 Customer_phoneKey2_idx）里存好的值，
  * 对上的才回表。同一张表同一行，rowid 对 rowid，结果一样；索引没建上（没跑迁移的库）退回现算，也照样对
  */
 const 客户号键SQL = () => `c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
 
 /**
- * 联系人电话按号键比：同 客户号键SQL，按 rowid 的子查询只读号键表达式索引（迁移 142 Contact_phoneKey_idx）里存好的值，
+ * 联系人电话按号键比：同 客户号键SQL，按 rowid 的子查询只读号键表达式索引（迁移 142 Contact_phoneKey2_idx）里存好的值，
  * 不在联系人表上一行行现算 20 层 replace（5.5 千联系人约 5 ms → 0.3 ms，11-14）。用在 t = Contact 的子查询里；索引没建上照样对
  */
 const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
@@ -190,7 +190,7 @@ export const 子表可搜号类 = ["phone", "whatsapp"] as const;
 /** 搜索框 / 全局搜索 / 选客户弹窗再多认座机（12-01）；「手机号」筛选仍只比 子表可搜号类（座机不算手机号） */
 export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 // 用时再拼（号键SQL 在别的用例里会被 mock 掉，模块加载时就调会让整个导入失败）。
-// 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey_idx，带 customerId、contactId），
+// 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey2_idx，带 customerId、contactId），
 // 7.4 万行不再每行现算 20 层 replace（137 ms → 5 ms，11-14）。不换成 numberKey：那是查重的键，规则和号键不一样（WhatsApp 的键小写了等），换过去搜出来的会变
 // CROSS JOIN 只是钉连接顺序：有 sqlite_stat1 的真库上规划器会把 Contact 放外层、走 ContactMethod_contactId_idx（号码搜索 200–270ms）；钉成子表在外层才走上面的表达式索引（20–74ms）。不用 INDEXED BY，索引缺了照样能跑
 const 联系人子表号SQL = (含座机 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?)`;

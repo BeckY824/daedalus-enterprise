@@ -318,7 +318,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
-  ["entInvalidProof", "customerId"],
+  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"],
 ] as const;
 type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;

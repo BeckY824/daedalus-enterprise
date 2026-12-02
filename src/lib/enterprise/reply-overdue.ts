@@ -138,6 +138,7 @@ import { 视图中跳过 } from "./view-as";
 import { 已回复的, 是有效沟通, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
 import { 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
+import { recordAudit } from "@/lib/audit";
 import { 超时转令牌 } from "./scheduled-assign-token";
 import { 规则开着 } from "./rules";
 import { 待办痕头, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project/carry-tasks";
@@ -882,6 +883,16 @@ export async function 放弃过的人(projectId: string): Promise<string[]> {
 }
 
 /**
+ * 这条线索上手动转出过的人（E-710 客户 12-02「1 排除」）：转让留痕（kind transfer）里转出方 = 操作人本人
+ * （自己改负责人 / 转让 / 指定分配出去）。超时自动转、主动放弃转出的操作人是系统，不算。超时转挑人不给回他们（开新一轮也不给）
+ */
+export async function 手动转出过的人(projectId: string): Promise<string[]> {
+  const 行 = await prisma.projectNodeLog.findMany({ where: { projectId, kind: "transfer", fromOwnerId: { not: null } }, select: { userId: true, fromOwnerId: true, reason: true } });
+  // 回收站恢复跟客户现负责人写的转让痕（soft-delete.ts）是系统跟着换人，不是本人手动转出
+  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId && !r.reason?.startsWith("从回收站恢复")).map((r) => r.fromOwnerId as string))];
+}
+
+/**
  * 这条线索现在的负责人会不会按超时转计时（主动放弃转出后，接手人通知里要不要写「1 小时内记有效沟通」用）：
  * 开关开着、分配基准（同 链上的：超时转、放弃转那几行跳过）算得出、且不早于生效时刻。只读、看全部
  */
@@ -987,6 +998,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       if (!们.length) return;
       const 回了 = await 记过有效沟通的(们);
       const 转满们 = new Map<string, 转满项[]>();
+      const 转次数 = await 自动转次数们(们.map((x) => x.id)); // 整遍一次取回，走一步里不再逐条 count
       let 失败 = 0;
       let 首错: unknown;
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
@@ -1011,7 +1023,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         for (let i = 0; i < 排好.length; i++) {
           const p = 排好[i];
           try {
-            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), 收转出);
+            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, 转次数, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), 收转出);
           } catch (e) {
             明细.没转成++;
             失败++;
@@ -1062,6 +1074,7 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
     const 回了 = await 记过有效沟通的(们);
     const 白天 = 顺延到可执行(现在);
     const 行们: 盘点行[] = [];
+    const 转次数 = await 自动转次数们(们.map((x) => x.id));
     for (const p of 们) {
       // 同 走一步：基准对不上 = 整行重来；负责人和链上的对不上 = 别人手动换了人，从他接手那刻算
       const 行 = p.replyOverdue && p.replyOverdue.anchorAt.getTime() === p.基.getTime() && !p.replyOverdue.stoppedAt ? p.replyOverdue : null;
@@ -1078,7 +1091,7 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
       const 自助 = 按自助计(p.自助基, p.基, since, 行?.holderId === p.ownerId ? 行.transfers : 0);
       const 步 = 回了.has(p.id) ? null : 该做({ since, overdueAt }, 白天, 自助);
       // 不是分来的（自留）只提醒不转：转、为转出重新计时的再提醒都不会走
-      const 满 = 分来 && (步 === "转" || 步 === "再提醒") && (await 已自动转次数(p.id)) >= 自动转上限;
+      const 满 = 分来 && (步 === "转" || 步 === "再提醒") && (转次数.get(p.id) ?? 0) >= 自动转上限;
       行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 自助, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || 步 === "再提醒") && (!分来 || 满) ? null : 步 });
     }
     return 行们;
@@ -1112,6 +1125,13 @@ export const 自动转上限 = 3;
 export async function 已自动转次数(projectId: string): Promise<number> {
   return prisma.projectNodeLog.count({ where: { projectId, kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } } });
 }
+/** 一批项目的自动转次数一次取回（分段 groupBy，≤400 一段，不在循环里逐条 count）；没转过的不在 Map 里（取时 ?? 0） */
+export async function 自动转次数们(ids: readonly string[]): Promise<Map<string, number>> {
+  const 出 = new Map<string, number>();
+  const 组 = await 分段查(ids, (段) => prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: 段 }, kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } }, _count: true }));
+  for (const g of 组) 出.set(g.projectId, g._count);
+  return 出;
+}
 /**
  * 转满 3 次的提醒发给谁（E-532）：建线索的人是销售 = 他的直属上级（不要求是什么角色）；是市场同事（或离职的）= 直属上级且是市场管理（离职的按离职前手填的那位）。
  * 既是销售又是市场的人按销售处理（提醒直属上级，不论上级什么角色）；离职的销售也算销售：他不在 org.成员 里，按建组织时记下的停用前业务角色（org.离职角色）认。
@@ -1126,7 +1146,7 @@ export function 转满提醒人(org: 组织, 创建人: string): string[] {
 }
 export const 转满话 = `这条线索超时自动转满 ${自动转上限} 次了，不会再自动转走，请尽快联系客户并记一条有效沟通`;
 
-async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织, 转满们: Map<string, 转满项[]>, 收飞书?: (x: 提醒条) => void, 收转出?: 转出收集): Promise<void> {
+async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: 超时转明细, org: 组织, 转满们: Map<string, 转满项[]>, 转次数: ReadonlyMap<string, number>, 收飞书?: (x: 提醒条) => void, 收转出?: 转出收集): Promise<void> {
   const 基 = p.基;
   let 行 = p.replyOverdue;
   // 基准变了（改过指定回复时间、从空填上 / 清空换了起算方式、停了的按分配链又分了一次，含停了的链）：整行重来（按新基准算，还没到的这一遍不动）
@@ -1160,7 +1180,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   // 市场成员自留的只提醒本人、不转（第 1 题 B；销售自建、自领的用户 11-20 改成照转）：链留着（首页待办照标超时），换了负责人再按新的人算
   const 能转 = await 可转of(org, p);
   // 转满 3 次（P-转-48）：留在最后一位手里不再转，提醒和自留一样只到本人，到「转」那一步再提醒一次建线索人的直属上级
-  const 已转 = 能转 ? await 已自动转次数(p.id) : 0; // 自留的不转，不查
+  const 已转 = 能转 ? (转次数.get(p.id) ?? 0) : 0; // 自留的不转；次数由整遍扫描前一次 groupBy 取回
   const 满 = 能转 && 已转 >= 自动转上限;
   const 分来 = 能转 && !满;
   if (满 && (步 === "转" || 步 === "再提醒")) await 记转满(转满们, p, org);
@@ -1441,6 +1461,18 @@ async function 发转出汇总(种: "收回" | "分到", 人: string, 条们: re
 const 记过没人提醒 = new Set<string>();
 /** 已经给直属上级 / 市场管理发过（或查到早发过）转满提醒的项目：本进程不再每分钟重查通知表，通知记录被清理后也不会再发第二次 */
 const 已提醒转满 = new Set<string>();
+/** 转满提醒发过的持久痕迹：操作日志（AuditLog，不随通知清理）里 动作=本常量、对象=Project、对象 id=项目 id、明细.to=收件人；服务重启、站内通知被清掉后靠它认「发过」 */
+/** 测试用：清掉进程内「已提醒」缓存，等于服务重启 */
+export function 忘掉已提醒转满(): void { 已提醒转满.clear(); 记过没人提醒.clear(); }
+export const 转满提醒留痕动作 = "overdue-cap-notified";
+async function 留痕发过转满的(收件人: string, ids: readonly string[]): Promise<Set<string>> {
+  const 行们 = await 分段查(ids, (段) => prisma.auditLog.findMany({ where: { action: 转满提醒留痕动作, entity: "Project", entityId: { in: 段 } }, select: { entityId: true, detail: true } }));
+  const 出 = new Set<string>();
+  for (const r of 行们) {
+    try { if (r.entityId && (JSON.parse(r.detail ?? "{}") as { to?: string }).to === 收件人) 出.add(r.entityId); } catch { /* 明细坏了当没有 */ }
+  }
+  return 出;
+}
 type 转满项 = { id: string; 名: string; 现负责人: string };
 /**
  * 转满 3 次后到「转」的点：记下来，这一遍扫完按收件人合成一条发（E-496「同一人同一轮一条汇总」：飞书、站内都是一条，带最早几条项目名）。
@@ -1464,19 +1496,25 @@ async function 发转满汇总(收集: ReadonlyMap<string, readonly 转满项[]>
   for (const [u, 项们] of 收集) {
     const 发过 = new Set((await prisma.entNotice.findMany({ where: { userId: u, dedupeKey: { startsWith: 转满汇总前缀 } }, select: { dedupeKey: true } }))
       .flatMap((n) => (n.dedupeKey ?? "").slice(转满汇总前缀.length).split(",")));
-    const 新 = 项们.filter((x, i) => !发过.has(x.id) && 项们.findIndex((y) => y.id === x.id) === i);
+    const 留痕 = await 留痕发过转满的(u, 项们.map((x) => x.id));
+    const 新 = 项们.filter((x, i) => !发过.has(x.id) && !留痕.has(x.id) && 项们.findIndex((y) => y.id === x.id) === i);
     if (!新.length) {
       for (const x of 项们) 已提醒转满.add(x.id);
       continue;
     }
+    const key = `${转满汇总前缀}${新.map((x) => x.id).join(",")}`;
     const 名们 = 新.slice(0, 3).map((x) => `「${x.名}」（现在 ${x.现负责人} 手里）`).join("、");
-    await notify([u], {
+    const 发 = await notify([u], {
       kind: 超时通知种类,
       title: 新.length === 1 ? `超时自动转已满 ${自动转上限} 次：${新[0].名}` : `超时自动转已满 ${自动转上限} 次：${新.length} 条线索`,
       body: `${新.length === 1 ? "这条" : `这 ${新.length} 条`}线索超时没跟进已自动转满 ${自动转上限} 次，留在最后一位手里、不会再自动转走，请跟进处理：${名们}${新.length > 3 ? ` 等 ${新.length} 条` : ""}`,
       link: 新.length === 1 ? `/projects/${encodeURIComponent(新[0].id)}` : "/projects",
-      key: `${转满汇总前缀}${新.map((x) => x.id).join(",")}`,
+      key,
     });
+    // notify 对单个收件人吞错返回 0（如 SQLite busy）：0 且这条通知不存在 = 没发出去，既不留痕也不进「已提醒」，下一遍再试
+    if (发 === 0 && !(await prisma.entNotice.findFirst({ where: { userId: u, dedupeKey: key }, select: { id: true } }))) continue;
+    // 发完记一笔持久痕迹（通知表会被清理，内存 Set 重启即丢）；recordAudit 自己吞错
+    for (const x of 新) await recordAudit({ user: 系统操作人, action: 转满提醒留痕动作, entity: "Project", entityId: x.id, summary: `超时自动转已满 ${自动转上限} 次，已提醒直属上级`, detail: { to: u } });
     for (const x of 项们) 已提醒转满.add(x.id);
   }
 }
@@ -1487,7 +1525,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   const 原名 = (await prisma.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "原负责人";
   const 附 = `${超时转理由}（原负责人 ${原名} 超时没记有效沟通）`;
   // 这条线索上主动放弃过的人一律不给回（32H，没起链就放弃的不在 试过 里），开新一轮也不给
-  const 放弃过 = await 放弃过的人(p.id);
+  const 放弃过 = [...new Set([...(await 放弃过的人(p.id)), ...(await 手动转出过的人(p.id))])]; // 含手动转出过的人（E-710）
   let 排除 = [...new Set([...本轮排除(试过, 原), ...放弃过])];
   const 新轮排除 = [...new Set([原, ...放弃过])];
   let 新一轮 = false;
@@ -1532,10 +1570,10 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
 
 /**
  * 规则 3：客户跟着线索给接手人；原负责人手上还有这位客户别的进行中项目（没结局、不在公海、不在待分配）就留给原负责人。
- * 跟着走时原负责人在这位客户上没做完的计划、待办一起给接手人，记一行换负责人（overdue-assign，算分配、不算转客户、三态钟不归零）。
+ * 跟着走时原负责人在这位客户上没做完的计划、待办一起给接手人，记一行换负责人（overdue-assign；重复咨询遇沉睡自动分配传 repeat-sleep-assign，算分配、不算转客户；重复咨询那种三态钟归零，超时转的不归零）。
  * 回去向和客户现在在谁名下
  */
-export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
+export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string, 换人种类: "overdue-assign" | "repeat-sleep-assign" = "overdue-assign"): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
   return 看全部(() => 查完再写(async (tx) => {
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (!c) return { 去向: "不动" as const, 在谁名下: null };
@@ -1546,7 +1584,7 @@ export async function 客户随线索(projectId: string, customerId: string, 原
     if (去向 !== "跟着走") return { 去向, 在谁名下: c.pool ? null : c.salesOwnerId };
     const 改 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 原 }, data: { salesOwnerId: 新 } });
     if (改.count !== 1) return { 去向: "不动" as const, 在谁名下: null };
-    await 带走一位(tx, customerId, 原, 新, 系统.id, "overdue-assign", false);
+    await 带走一位(tx, customerId, 原, 新, 系统.id, 换人种类, false);
     return { 去向, 在谁名下: 新 };
   }));
 }

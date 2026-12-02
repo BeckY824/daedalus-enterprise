@@ -70,7 +70,17 @@ async function 待处理申请们(客户id: string): Promise<{ id: string; userI
   // 驳回通知已发也算驳回过（发完通知、写日志前中断时，别让这条一直挂着）
   const 键们 = 申请们.flatMap((a) => [`restore-request-done:${a.id}`, `restore-reject:${a.id}`]);
   const 回过 = new Set((await prisma.entNotice.findMany({ where: { dedupeKey: { in: 键们 } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey));
-  return 申请们.filter((a) => !驳.has(a.id) && !回过.has(`restore-request-done:${a.id}`) && !回过.has(`restore-reject:${a.id}`));
+  // 同一人两次申请只回一条（回执、驳回通知都记在他最后一次申请上）：他更晚的申请上有回执 / 驳回通知，这次也算处理过
+  const 序 = new Map<string, number>();
+  申请们.forEach((a, i) => { if (回过.has(`restore-request-done:${a.id}`) || 回过.has(`restore-reject:${a.id}`)) 序.set(a.userId, Math.max(序.get(a.userId) ?? -1, i)); });
+  return 申请们.filter((a, i) => !驳.has(a.id) && (序.get(a.userId) ?? -1) < i);
+}
+
+/** 同一人在同一客户上的多次申请只留最后一次（按申请先后）：回执、驳回通知每人一条，键记在这一次上 */
+function 每人留最后一次<T extends { userId: string; entityId?: string | null }>(申请们: readonly T[]): T[] {
+  const 末 = new Map<string, T>();
+  for (const a of 申请们) 末.set(`${a.userId}:${a.entityId ?? ""}`, a);
+  return [...末.values()];
 }
 
 /** 这位无效客户上此刻有没有还在等的恢复申请（详情页、铃铛决定摆不摆「驳回」） */
@@ -101,7 +111,7 @@ export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文
   if (!待.length) return { ok: true, 已处理: true, 提示: "这批申请已经处理过了" };
   const 号显 = 客户编号显示(客户);
   const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(待.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
-  const 要通知 = 待.filter((a) => a.userId !== me.id && 在职.has(a.userId));
+  const 要通知 = 每人留最后一次(待).filter((a) => a.userId !== me.id && 在职.has(a.userId));
   let 新发 = 0;
   for (const a of 要通知) {
     新发 += await notify([a.userId], {
@@ -172,7 +182,7 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
   try {
     const 申请们 = await prisma.auditLog.findMany({
       where: { action: 申请动作, entityId: { in: [...客户ids] }, at: { gte: new Date(Date.now() - 回执窗毫秒) } },
-      select: { id: true, userId: true, entityId: true },
+      select: { id: true, userId: true, entityId: true }, orderBy: { at: "asc" },
     });
     if (!申请们.length) return;
     // 驳回过的申请不再收「已恢复」：驳回和恢复互斥
@@ -181,7 +191,7 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
     const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
     const 客户们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } });
     const 号 = new Map(客户们.map((c) => [c.id, 客户编号显示(c)]));
-    for (const a of 申请们) {
+    for (const a of 每人留最后一次(申请们.filter((x) => x.entityId))) {
       if (a.userId === me.id || !在职.has(a.userId) || !a.entityId || 驳.has(a.id)) continue;
       await notify([a.userId], {
         kind: 恢复回执种类,

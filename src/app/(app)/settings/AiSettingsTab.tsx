@@ -12,7 +12,7 @@ import { Alert, Button, Form, Input, Radio, Select, Space, Switch, Typography } 
 import { useCopy } from "@/lib/clipboard";
 import { 赠送说明 } from "@/lib/credits-copy";
 import type { 云端余额 } from "@/lib/llm";
-import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关 } from "./actions";
+import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关, 查客户背调开关, 设客户背调开关 } from "./actions";
 import type { AiUsage } from "@/lib/ai-usage";
 import type { ModelOption } from "@/lib/llm";
 import { PROVIDERS, 认服务商 } from "@/lib/providers";
@@ -331,6 +331,8 @@ export default function AiSettingsTab({ llm, usage, 企业版 = false }: { llm: 
 
       <AssistBlock 企业版={企业版} />
 
+      {企业版 && <ResearchSwitchBlock />}
+
       {/* 录音点评的语音转文字（11-22 PR4）：只有企业版有 */}
       {企业版 && <AsrCard />}
 
@@ -530,6 +532,46 @@ function McpBlock() {
       ) : (
         <Button onClick={() => void 开()} loading={忙}>生成接入令牌</Button>
       )}
+    </div>
+  );
+}
+
+/** 企业版「客户背调」总开关：默认关。关着时客户详情的背调卡、首页的背调入口都不显示，服务端也不让发起 */
+function ResearchSwitchBlock() {
+  const [就地, 提示条] = useSettingsNote();
+  const [状态, set状态] = useState<{ 可用: boolean; 已开: boolean } | null>(null);
+  const [忙, set忙] = useState(false);
+
+  useEffect(() => {
+    查客户背调开关().then(set状态).catch(() => {});
+  }, []);
+
+  if (!状态?.可用) return null;
+
+  async function 切(开: boolean) {
+    set忙(true);
+    try {
+      await 设客户背调开关(开);
+      set状态((v) => (v ? { ...v, 已开: 开 } : v));
+      就地.success(开 ? "已打开，刷新页面后客户详情和首页就有背调入口" : "已关掉，背调入口刷新页面后消失；已经在跑的会跑完，以前存下的背调结果不受影响");
+    } catch {
+      就地.error("改不了，刷新页面再试");
+    } finally {
+      set忙(false);
+    }
+  }
+
+  return (
+    <div className="mcp-block">
+      {提示条}
+      <h4>
+        客户背调
+        <Switch checked={状态.已开} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
+      </h4>
+      <p>
+        打开后，能编辑客户的人可以在客户详情发起背调，首页也能「帮我背调 X」。背调会联网搜索、读公开网页，每人每天有次数上限，跑一次约几分钟。
+      </p>
+      <p className="mcp-hint">默认关。关着时客户详情的背调卡和首页的背调入口都不显示，服务端也不接发起；已经在跑的会跑完，以前存下的背调结果保留，重新打开后可见。只有系统管理员能改这个开关。</p>
     </div>
   );
 }

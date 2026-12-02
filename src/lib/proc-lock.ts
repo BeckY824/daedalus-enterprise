@@ -159,6 +159,8 @@ function 抢(p: string, 判过的号: string | null, 过期毫秒: number, 现�
 }
 
 let 降级说过 = false;
+/** 本进程是否退回过「只防本进程」：给 /api/health 报「锁降级」，跨进程那两道闸没了好有人知道 */
+export const 锁降级过 = () => 降级说过;
 
 function 降级锁(信息: 锁信息, e: unknown): 锁 {
   if (!降级说过) {

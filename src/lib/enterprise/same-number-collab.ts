@@ -35,6 +35,7 @@ import { 读组织 } from "./org";
 import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
+import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 
 export { 同号标题, 同号节点 };
 const 重点标题 = `${同号标题}（来源不同）`;
@@ -56,7 +57,7 @@ export type 邀请结果 = "发了" | "已在组里" | "等回复" | "不用";
 
 export type 协同结果 =
   | { 走: false; 原因: string }
-  | { 走: true; 客户id: string; 项目id: string | null; 负责人名: string; 反馈: string; 已记过: boolean; 邀请: 邀请结果; followUpId: string };
+  | { 走: true; 客户id: string; 项目id: string | null; 负责人名: string; 反馈: string; 已记过: boolean; 邀请: 邀请结果; followUpId: string; 自动分配?: { 原: string; 新: string } };
 
 type 人 = { id: string; name: string };
 type 库 = Prisma.TransactionClient | typeof prisma;
@@ -87,6 +88,17 @@ async function 挑项目(db: 库, customerId: string) {
     if (u) return { ...p, 负责人名: u.name || u.email };
   }
   return null;
+}
+
+/** 同人、同客户、同号 10 分钟内已记过（幂等窗，和 同号再次录入 里事务内那一查同一个条件；按记录写入时间 createdAt 算，和出口 C 沉睡换人的防重一致，不受填的发生时间影响） */
+async function 十分钟内记过(customerId: string, 我id: string, 号值: string): Promise<boolean> {
+  const 已有 = await 看全部(() =>
+    prisma.followUp.findFirst({
+      where: { customerId, ownerId: 我id, title: { startsWith: 同号标题 }, content: { contains: 号值 }, createdAt: { gte: new Date(Date.now() - 幂等窗) }, deletedAt: null },
+      select: { id: true },
+    }),
+  );
+  return !!已有;
 }
 
 /** 这个号码能不能走协同：撞到首条、不在公海、负责人是在职真人。选该客户最近活跃的未结束项目 */
@@ -169,8 +181,10 @@ function 通知正文(谁: string, 入口: string, 来源: string, 不同的现�
   return 行们.join("\n");
 }
 
-function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boolean, 邀请: 邀请结果, 客户名: string | null, 待分配 = false): string {
+function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boolean, 邀请: 邀请结果, 客户名: string | null, 待分配 = false, 自动分配?: { 原: string; 新: string }): string {
   const 位置 = 客户名 ? `「${客户名}」` : "";
+  // E-706：客户已进沉睡待定，线索按规则自动分给了别人（记录写在换人后的项目上）
+  if (自动分配) return `这个号码已在 ${自动分配.原} 名下的客户${位置}里，客户已进入沉睡待定，按规则把线索自动分给了 ${自动分配.新}，已把你的记录写进去${邀请 === "发了" ? "并发了组员邀请" : ""}`;
   if (待分配) return `这个号码已在待分配的客户${位置}里（还没有负责人），已把你的记录写进客户沟通记录并通知了能分配的人`;
   if (自己负责) return `这个号码已在你自己的${有项目 ? "项目" : "客户"}${位置}里，已把记录写进去`;
   if (!有项目) return `这个号码已在 ${负责人名} 名下的客户${位置}里，已把你的记录写进客户沟通记录并通知了 ${负责人名}`;
@@ -190,7 +204,28 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (没设业务角色(组织, 我.id) || 只看的人(组织, 我.id)) return { 走: false, 原因: "没设业务角色或只看某人" };
   const 目标 = await 找目标(号);
   if (!目标.走) return { 走: false, 原因: 目标.原因 };
-  const { 首条, 负责人名, 项目, 待分配 } = 目标;
+  let { 首条, 负责人名, 项目 } = 目标;
+  const { 待分配 } = 目标;
+  // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。
+  // 10 分钟内同人同号再点（已记过）不再换，免得同一次录入换两回；换了以后留痕写在换人后的项目上、按新负责人通知
+  let 自动分配: { 原: string; 新: string } | undefined;
+  if (项目 && !待分配 && !(await 十分钟内记过(首条.id, 我.id, 号.值))) {
+    const 换 = await 重复咨询遇沉睡自动分配({ 我, 客户: 首条, 待分配: !!待分配, 入口: 录入.入口 });
+    if (换.换了) {
+      项目 = { id: 换.项目.id, ownerId: 换.项目.ownerId, channel: 换.项目.channel, 负责人名: 换.新.名 };
+      负责人名 = 换.新.名;
+      首条 = { ...首条, salesOwnerId: 换.客户负责人Id };
+      自动分配 = { 原: 换.原.名, 新: 换.新.名 };
+    } else if (换.已触发) {
+      // 已触发但没换成（被别人先换了 / 验证中）：现负责人可能刚被别人换掉，重读一次，通知、组员邀请发给现负责人
+      const 再 = await 找目标(号);
+      if (再.走 && 再.项目 && !再.待分配) {
+        项目 = 再.项目;
+        负责人名 = 再.负责人名;
+        首条 = 再.首条;
+      }
+    }
+  }
   const 来源 = await 看全部(() => 这次来源(prisma, 录入));
   const 现有 = await 看全部(() => 现有来源们(prisma, 首条.id, 项目?.channel?.name));
   const 拼 = 拼内容(号, 我.name, 录入.入口, 来源, 现有, 录入.内容);
@@ -202,7 +237,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
     记 = await 看全部(() =>
       查完再写(async (tx) => {
         const 已有 = await tx.followUp.findFirst({
-          where: { customerId: 首条.id, ownerId: 我.id, title: { startsWith: 同号标题 }, content: { contains: 号.值 }, occurredAt: { gte: new Date(now.getTime() - 幂等窗) }, deletedAt: null },
+          where: { customerId: 首条.id, ownerId: 我.id, title: { startsWith: 同号标题 }, content: { contains: 号.值 }, createdAt: { gte: new Date(now.getTime() - 幂等窗) }, deletedAt: null },
           select: { id: true },
         });
         const 成员 = 项目 ? await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: 项目.id, userId: 我.id } }, select: { id: true, inviteStatus: true } }) : null;
@@ -236,12 +271,13 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   // 列表口径（限定层，含 11-04 市场成员「自己创建、不在公海」）看得到也算：直接按当前身份查一次
   const 列表看得到 = async () => !!(await prisma.customer.findFirst({ where: { id: 首条.id }, select: { id: true } }));
   const 看得见 = 看得到(首条, await 读的我(defaultClient)) || 记.成员状态 === "JOINED" || 自己负责 || (await 列表看得到());
-  const 反馈 = 拼反馈(负责人名, 自己负责, !!项目, 记.邀请, 看得见 ? 全称或显名(首条) : null, !!待分配);
+  const 反馈 = 拼反馈(负责人名, 自己负责, !!项目, 记.邀请, 看得见 ? 全称或显名(首条) : null, !!待分配, 自动分配);
 
   if (!记.已记过) {
     // 待分配（X-87）：链到那条待分配线索，能分配的人从那里分；建的人只是占位，不发
     const 链接 = 待分配 ? `/projects/${待分配.id}` : 项目 ? `/projects/${项目.id}` : `/customers/${首条.id}`;
-    const 收 = 待分配 ? 能分配的人们(await 读组织()) : [项目?.ownerId, 首条.salesOwnerId];
+    // 自动分配过的：原项目负责人、客户负责人已由 重复咨询遇沉睡自动分配 另发过，这里只告诉新项目负责人这次录了什么
+    const 收 = 待分配 ? 能分配的人们(await 读组织()) : 自动分配 ? [项目?.ownerId] : [项目?.ownerId, 首条.salesOwnerId];
     // 推到飞书的不带号码、不带录入的沟通原文（P-转-12 提醒里不带手机号，审核 11-18 P1-2）：只说谁、从哪录的，原文去沟通记录看。
     // 客户名就是号码的、全称简称都空着的换成客户编号（首条撞的 带着 显名列）
     await notify(收.filter((u) => u !== 我.id), {
@@ -270,7 +306,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
     });
   }
 
-  return { 走: true, 客户id: 首条.id, 项目id: 项目?.id ?? null, 负责人名, 反馈, 已记过: 记.已记过, 邀请: 记.邀请, followUpId: 记.followUpId };
+  return { 走: true, 客户id: 首条.id, 项目id: 项目?.id ?? null, 负责人名, 反馈, 已记过: 记.已记过, 邀请: 记.邀请, followUpId: 记.followUpId, ...(自动分配 ? { 自动分配 } : {}) };
 }
 
 /**
