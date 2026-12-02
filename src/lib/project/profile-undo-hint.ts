@@ -4,7 +4,8 @@
  * 回执、项目画像卡「AI 补画像记录」、操作日志展开、服务端撤销接口的失败文案都用这里的句子，口径一份。
  * 纯函数、不引 prisma：浏览器里也跑（ProposalCard / ProfileUndoList）。口径见机制总表 P-界面-69、P-判定-02 / 03、P-公海-01 / 04、P-转-01。
  */
-export const 画像入口名 = "项目画像";
+import { 画像入口名 } from "./profile-entry-name";
+export { 画像入口名 };
 /** 节点退回的入口：企业版没有节点卡「更多」里的改回进程，退节点走项目看板往前一列拖（或 Alt+←） */
 export const 看板入口名 = "项目看板";
 

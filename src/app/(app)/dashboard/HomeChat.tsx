@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePinCenter } from "./use-pin-center";
 import { motion } from "motion/react";
@@ -19,7 +20,8 @@ import { useHomeTurns } from "./useHomeTurns";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
 import ReplyDueTodo from "./ReplyDueTodo";
-import CapOverMark from "./CapOverMark";
+// 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
+const CapOverMark = dynamic(() => import("./CapOverMark"));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import AssignEtaLine from "./AssignEtaLine";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
@@ -185,7 +187,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       <ReplyDueTodo 数据={待回复客户} />
       {待复核}
       <AssignEtaLine 轮到={轮到} />
-      <CapOverMark 们={超上限们} />
+      {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
     </>
   );
 

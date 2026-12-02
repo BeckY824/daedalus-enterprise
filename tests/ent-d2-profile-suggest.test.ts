@@ -887,7 +887,7 @@ describe("入口接线（源码扫描）", () => {
   it("项目详情、客户页选了项目的沟通保存成功后发信号；售后回访不发；布局里只挂一份 Host", () => {
     expect(读("src/app/(app)/projects/[id]/ProjectDetail.tsx")).toMatch(/if \(!售后\) 请画像建议\(p\.id, r\.followUpId\)/);
     expect(读("src/app/(app)/customers/[id]/FollowUpForm.tsx")).toMatch(/请画像建议\(v\.projectId, r\.followUpId\)/);
-    expect(读("src/app/(app)/layout.tsx").match(/<ProfileSuggestHost \/>/g)).toHaveLength(1);
+    expect(读("src/app/(app)/layout.tsx").match(/<ProfileSuggestLazy \/>/g)).toHaveLength(1);
   });
   it("取建议走 route handler + fetch，不走 Server Action（Server Action 在浏览器里排队，会挡住别的保存）", () => {
     const host = 读("src/components/ProfileSuggestHost.tsx");
