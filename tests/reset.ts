@@ -99,6 +99,11 @@ async function 清空() {
   await prisma.entFollowUpMark.deleteMany();
   await prisma.entHandover.deleteMany();
   await prisma.entTransferObjection.deleteMany();
+  await prisma.entCreditRefund.deleteMany();
+  await prisma.entCreditSettle.deleteMany();
+  await prisma.entCreditHold.deleteMany();
+  await prisma.entCreditGrant.deleteMany();
+  await prisma.entCreditAccount.deleteMany();
   await prisma.entDictItem.deleteMany();
   await prisma.entDept.deleteMany();
   await prisma.user.deleteMany();
