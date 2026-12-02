@@ -913,7 +913,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
     const 带 = first.带;
     await 带走后通知(带);
-    if (改前 && 改前.salesOwnerId !== data.salesOwnerId && !first.带?.数?.没转成) await 改回异议人记已退回(prisma, me, data.salesOwnerId, { customerId: input.id }).catch((e) => console.warn("[异议] 改回记已退回没写上：", e));
+    if (改前 && 改前.salesOwnerId !== data.salesOwnerId && !first.带?.数?.没转成) {
+      const 退了 = await 改回异议人记已退回(prisma, me, data.salesOwnerId, { customerId: input.id }).catch((e) => { console.warn("[异议] 改回记已退回没写上：", e); return [] as EntTransferObjection[]; });
+      if (退了.length) await 自动记已退回后补(me, 退了);
+    }
     const 带走 = 带?.数;
     if (改前 && 改前.salesOwnerId !== data.salesOwnerId && !带走?.没转成) {
       await 分给你通知(me, data.salesOwnerId, [input.id], undefined, 带?.留下);
@@ -1006,7 +1009,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
       await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
       const 带 = merged.带;
       await 带走后通知(带);
-      if (mine.includes("salesOwnerId") && current.salesOwnerId !== data.salesOwnerId && !merged.带?.数?.没转成) await 改回异议人记已退回(prisma, me, data.salesOwnerId, { customerId: input.id }).catch((e) => console.warn("[异议] 改回记已退回没写上：", e));
+      if (mine.includes("salesOwnerId") && current.salesOwnerId !== data.salesOwnerId && !merged.带?.数?.没转成) {
+        const 退了 = await 改回异议人记已退回(prisma, me, data.salesOwnerId, { customerId: input.id }).catch((e) => { console.warn("[异议] 改回记已退回没写上：", e); return [] as EntTransferObjection[]; });
+        if (退了.length) await 自动记已退回后补(me, 退了);
+      }
       const 带走 = 带?.数;
       if (mine.includes("salesOwnerId") && current.salesOwnerId !== data.salesOwnerId && !带走?.没转成) {
         await 分给你通知(me, data.salesOwnerId, [input.id], undefined, 带?.留下);
