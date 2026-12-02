@@ -1366,7 +1366,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
               const 公海去 = 公海查重链接(撞);
               return (
                 <>
-                  <Link href={公海去 ?? "/pool"}><Button size="small">去领取</Button></Link>
+                  <Link href={公海去 ?? "/pool"}><Button size="small">去领取</Button><LinkPending /></Link>
                   {!公海去 && <span className="muted">在公海页可勾选「显示历史导入」或按客户编号查找</span>}
                 </>
               );
