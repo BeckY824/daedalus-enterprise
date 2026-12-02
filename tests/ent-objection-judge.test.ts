@@ -1,8 +1,20 @@
 import { 将回收提醒头 } from "@/lib/project/timeout";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 坏客户: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+// 逐位容错用例：设了 坏客户 时，整批调用和含这位客户的调用都抛错，别的照常
+vi.mock("@/lib/enterprise/objection-guard", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/objection-guard")>();
+  return {
+    ...m,
+    改回异议人记已退回: (async (...a: Parameters<typeof m.改回异议人记已退回>) => {
+      const 对象 = a[3];
+      if (mocks.坏客户 && (对象.customerId === mocks.坏客户 || (对象.customerIds ?? []).length > 1 || (对象.customerIds ?? []).includes(mocks.坏客户))) throw new Error("模拟甲的行有问题");
+      return m.改回异议人记已退回(...a);
+    }) as typeof m.改回异议人记已退回,
+  };
+});
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
@@ -13,6 +25,7 @@ import { 提异议 as 提异议动作 } from "@/app/(app)/objections/actions";
 import { 提异议 as 提异议核, 我的异议 } from "@/lib/enterprise/objection";
 import { 裁定, 待我裁定, 全部待裁定, 待手工退回们, 评估退回, 标记已手工退回, 钟上特殊裁定月通知, 本人裁定标注, 特殊裁定台账 as 台账们 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterprise/objection-guard";
+
 import { 裁定异议 } from "@/app/(app)/objections/actions";
 import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
 
@@ -352,6 +365,36 @@ describe("待手工退回不死锁（审查 M1）", () => {
     // 审查 必改 3：手工退回走转让，被换掉的同事二不生成新的异议入口
     expect((await 行们()).filter((x) => x.objectorUserId === 同事二.id)).toHaveLength(0);
     expect((await 通知们(同事二.id)).some((n) => n.link === "/objections" && n.title.includes("提异议"))).toBe(false);
+  });
+});
+
+describe("改回异议人批量记已退回的逐位容错", () => {
+  it("整批查失败时逐位再试：某位客户的行有问题，不连累同批别的客户记成已退回，转让本身照成", async () => {
+    // 两位客户都走到待手工退回
+    const 单 = async () => {
+      const x = await 客户(销售.id, { bizLine: "内贸" });
+      当(组长);
+      expect(await assignSalesOwner([x.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回" })).toMatchObject({ ok: true, updated: 1 });
+      const 行 = (await 行们()).find((r) => r.kind === "客户" && r.customerId === x.id)!;
+      // 可提期间客户被再转给同事二，撤回后才是待手工退回
+      expect(await assignSalesOwner([x.id], 同事二.id, null, undefined, { 说明: "再转一次" })).toMatchObject({ ok: true, updated: 1 });
+      await 提(行, 销售);
+      expect(await 裁定(线总管, 行.id, "撤回", "撤回")).toMatchObject({ ok: true, 结果: "待手工退回" });
+      return { x, 行 };
+    };
+    const 甲 = await 单();
+    const 乙 = await 单();
+    // 系统管理员把两位一起改回异议人；只有甲这位的逐位查询出错（整批查也出错，触发降级）
+    当(老板);
+    mocks.坏客户 = 甲.x.id;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await assignSalesOwner([甲.x.id, 乙.x.id], 销售.id, null, undefined, { 说明: "手工退回" })).toMatchObject({ ok: true, updated: 2 });
+    } finally { mocks.坏客户 = ""; warn.mockRestore(); }
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 甲.x.id } })).salesOwnerId).toBe(销售.id);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 乙.x.id } })).salesOwnerId).toBe(销售.id);
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 乙.行.id } })).status).toBe("已退回");
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 甲.行.id } })).status).toBe("待手工退回");
   });
 });
 

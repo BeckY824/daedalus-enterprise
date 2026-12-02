@@ -1490,9 +1490,19 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   const 转成了 = 换成了.filter((c) => !没转成.includes(c.id));
   // 12-22 审查 M1：系统管理员把客户改回给异议人（待手工退回里的），顺带记成「已退回」
   // 整批查一次（转上百位时不逐位各查一次）；org 读一遍传进去
-  const 自动退回们: EntTransferObjection[] = 转成了.length
-    ? await 改回异议人记已退回(prisma, me, salesOwnerId, { customerIds: 转成了.map((c) => c.id) }, await 权限组织()).catch((e) => { console.warn("[异议] 改回记已退回没写上：", e); return [] as EntTransferObjection[]; })
-    : [];
+  // 整批查失败（库抖了、个别客户的行有问题）不能连累整批：退回逐位客户各试一次，每位自己 catch，同改回前逐位的容错
+  const 自动退回们: EntTransferObjection[] = [];
+  if (转成了.length) {
+    const org = await 权限组织();
+    try {
+      自动退回们.push(...(await 改回异议人记已退回(prisma, me, salesOwnerId, { customerIds: 转成了.map((c) => c.id) }, org)));
+    } catch (e) {
+      console.warn("[异议] 改回记已退回整批没写上，改逐位再试：", e);
+      for (const c of 转成了) {
+        try { 自动退回们.push(...(await 改回异议人记已退回(prisma, me, salesOwnerId, { customerId: c.id }, org))); } catch (e2) { console.warn("[异议] 改回记已退回没写上：", c.id, e2); }
+      }
+    }
+  }
   // 手工退回走转让：这位客户被换掉的人（原是接手人）不再记新的异议入口，等于对裁定结果再开一轮
   const 手工退回了 = new Set<string>(自动退回们.map((r) => r.customerId));
   if (自动退回们.length) await 自动记已退回后补(me, 自动退回们);
