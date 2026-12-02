@@ -17,8 +17,9 @@ import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
  * 放在换负责人的同一个事务里写：负责人改了、记录没写上的情况不会有
  */
 /** market-assign = 客户第一次从市场成员分给销售（P-转-03、P-公海-11）：算分配、不算转客户，只是记录分得出。
- *  overdue-assign = 超时未跟进自动转时客户随线索给了接手人（lib/enterprise/reply-overdue.ts，11-17）：同样算分配、不算转客户 */
-export type 换负责人种类 = "assign" | "market-assign" | "claim" | "pool-assign" | "deactivate" | "undo" | "pool-release" | "overdue-assign";
+ *  overdue-assign = 超时未跟进自动转时客户随线索给了接手人（lib/enterprise/reply-overdue.ts，11-17）：同样算分配、不算转客户
+ *  repeat-sleep-assign = 重复咨询遇沉睡客户自动分配时客户随线索给了接手人（lib/enterprise/repeat-sleep.ts，E-706）：同上，三态钟不归零 */
+export type 换负责人种类 = "assign" | "market-assign" | "claim" | "pool-assign" | "deactivate" | "undo" | "pool-release" | "overdue-assign" | "repeat-sleep-assign";
 
 /**
  * 挂靠审批人跟着客户负责人走（P-挂靠-02，企业版 11-10）：客户换了负责人，还待处理、还没转过上级的挂靠申请，审批人换成新负责人。

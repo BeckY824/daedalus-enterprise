@@ -31,6 +31,7 @@ import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 分配通知 } from "./notice-sources";
 import { 通知里的客户名 } from "./notice-mask";
+import { 系统 } from "@/lib/project/timeout";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
@@ -91,7 +92,9 @@ export async function 挑要换的项目(customerId: string): Promise<要换的�
 export type 客户参 = { id: string; name: string | null; shortName?: string | null; customerNo?: number | null; salesOwnerId: string };
 
 export type 自动分配结果 =
-  | { 换了: false; 原因: string }
+  /** 已触发 = 客户已进沉睡待定、也挑到了项目，但这次没换成（冷却中 / 被别人先换了或验证中等）：出口 C 据此不再新建线索（口径第 6 条），把沟通记在这条项目上；
+   *  没带 已触发 = 没触发（开关关着、客户活跃、没项目、挑不到人、出错……）：照旧走原流程 */
+  | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 } }
   | {
       换了: true;
       项目: 要换的项目;
@@ -102,7 +105,7 @@ export type 自动分配结果 =
       客户去向: "跟着走" | "留给原负责人" | "不动";
     };
 
-const 退回 = (原因: string): 自动分配结果 => ({ 换了: false, 原因 });
+const 退回 = (原因: string, 已触发项目?: 要换的项目): 自动分配结果 => ({ 换了: false, 原因, ...(已触发项目 ? { 已触发: { 项目: 已触发项目 } } : {}) });
 
 /**
  * 主函数：判触发、挑项目、换人、客户随线索、发通知、记操作日志。回 换了 = 项目负责人已经换了（调用方把留痕写在这条项目上、按新负责人通知 / 反馈）；
@@ -122,13 +125,13 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
 export async function 冷却中(projectId: string, 现在: Date = new Date()): Promise<boolean> {
   const 起 = new Date(现在.getTime() - 重复咨询换人冷却天数 * 86_400_000);
   const 痕 = await prisma.projectNodeLog.findFirst({
-    where: { projectId, kind: "transfer", reason: { contains: 重复咨询沉睡口径.理由 }, at: { gte: 起 } },
+    where: { projectId, kind: "transfer", userId: 系统.id, reason: { contains: 重复咨询沉睡口径.理由 }, at: { gte: 起 } },
     select: { id: true },
   });
   return !!痕;
 }
 
-type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string };
+type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目 };
 
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
 export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date }): Promise<判结果> {
@@ -141,8 +144,8 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   const 项目 = await 挑要换的项目(客户.id);
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
-  if (await 冷却中(项目.id, 现在)) return { ok: false, 原因: "这个项目刚被换过，冷却中" };
   if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
+  if (await 冷却中(项目.id, 现在)) return { ok: false, 原因: "这个项目刚被换过，冷却中", 已触发项目: 项目 };
   return { ok: true, 项目 };
 }
 
@@ -158,7 +161,7 @@ export async function 会自动分配(我id: string, 客户: 客户参): Promise
 
 async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
   const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在 });
-  if (!判.ok) return 退回(判.原因);
+  if (!判.ok) return 退回(判.原因, 判.已触发项目);
   const 项目 = 判.项目;
 
   const 附 = `${重复咨询沉睡口径.理由}（${项目.负责人名} 名下的客户已进入沉睡待定，${我.name} 再次录入了同一号码）`;
@@ -166,12 +169,13 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
   if (!r.ok) {
     if (r.挑不到) await 通知挑不到(客户, 项目, 我.name);
     else console.warn(`[重复咨询遇沉睡自动分配] 没换成，照旧并到现负责人：${r.error}`);
-    return 退回(r.挑不到 ? "挑不到人" : r.error);
+    // 挑不到人 = 照旧走原流程（口径第 4 条）；别的没成（被别人先换了 / 验证中……）= 已触发但没换
+    return r.挑不到 ? 退回("挑不到人") : 退回(r.error, 项目);
   }
   const 原 = { id: 项目.ownerId, 名: 项目.负责人名 };
   const 新 = { id: r.接手人Id, 名: r.接手人 };
   // 客户跟不跟：同超时转（原负责人没有这位客户别的进行中项目就连客户一起换，不算转客户、不拨三态钟）
-  const 随 = await 客户随线索(项目.id, 客户.id, 原.id, 新.id).catch((e) => {
+  const 随 = await 客户随线索(项目.id, 客户.id, 原.id, 新.id, "repeat-sleep-assign").catch((e) => {
     console.error(`[重复咨询遇沉睡自动分配] ${项目.id} 客户没跟过去`, e);
     return { 去向: "不动" as const, 在谁名下: null };
   });

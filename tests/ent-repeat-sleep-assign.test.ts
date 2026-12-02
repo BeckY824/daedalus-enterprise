@@ -27,12 +27,14 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
-import { 重复咨询沉睡口径, 重复咨询换人冷却天数, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
+import { 重复咨询沉睡口径, 重复咨询换人冷却天数, 是已触发, 录入人不触发, 首次沉睡已触发, 冷却中 } from "@/lib/enterprise/repeat-sleep";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
 import { 系统 } from "@/lib/project/timeout";
+import { 换负责人怎么来的 } from "@/lib/owner-log";
+import { 换人方式 } from "@/lib/enterprise/tri-state-transfer";
 import { 继续持有 } from "@/lib/enterprise/tri-state-hold";
 
 const 号码 = "13800138000";
@@ -440,7 +442,7 @@ describe("出口 C 遇沉睡客户", () => {
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
   });
 
-  it("防反复换：冷却内出口 C 不换、框无预告、走原流程新建线索", async () => {
+  it("防反复换：冷却内出口 C 不换、框无预告，但也不新建线索（已触发，口径第 6 条）：沟通记在现有线索上、写在现负责人名下", async () => {
     const x = await 出口场();
     const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
     await 开开关();
@@ -451,9 +453,95 @@ describe("出口 C 遇沉睡客户", () => {
     const 框 = await 出口C框数据("手机号", 号码);
     expect(框.ok && 框.沉睡预告).toBeUndefined();
     const c = await 交(市场2, x.渠道2);
-    expect(c.ok && "没建" in c).toBe(false);
+    expect(c).toMatchObject({ ok: true, 没建: true });
+    expect(c.ok && c.提示).toContain("小乙");
+    expect(c.ok && c.提示).toContain("没有新建线索");
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
-    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
     expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(1);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { ownerId: 市场2.id } });
+    expect(f.title.startsWith("同号再次录入")).toBe(true);
+    expect(await prisma.followUpProject.findFirst({ where: { followUpId: f.id } })).toMatchObject({ projectId: x.项目.id });
+    expect(await prisma.entFollowUpFirstValid.count({ where: { followUpId: f.id } })).toBe(0);
+    expect((await 通知们(x.候选.id)).some((n) => n.title.includes("重复咨询已记在你名下"))).toBe(true);
+    // 挑不到人那一支保持现状（原流程新建 + 通知）：已在「挑不到人」用例覆盖
+  });
+
+  it("换人分支带市场同事填的渠道和新对接人：联系人建到客户下、渠道进留痕和撞号台账", async () => {
+    const x = await 出口场();
+    await 开开关();
+    await 沉睡着();
+    当(x.市场);
+    忘掉企业版范围();
+    const r = await 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: x.渠道2, 对接人: { 名字: "编的新人", 职务: "采购" } });
+    忘掉企业版范围();
+    await 等通知推完();
+    expect(r).toMatchObject({ ok: true, 没建: true });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await prisma.contact.findFirst({ where: { customerId: x.客户.id, name: "编的新人" } })).toMatchObject({ position: "采购", isPrimary: false, createdById: x.市场.id });
+    expect(await prisma.contactCustomer.count({ where: { customerId: x.客户.id, contact: { name: "编的新人" } } })).toBe(1);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f.content).toContain("渠道：小红书|笔记");
+    expect(f.content).toContain("新对接人：编的新人（采购）");
+    const 撞 = await prisma.entDupeHit.findMany({ where: { userId: x.市场.id } });
+    expect(撞.some((h) => h.result.includes("小红书|笔记"))).toBe(true);
+  });
+
+  it("换人分支缺渠道：同原流程报错、什么都不换", async () => {
+    const x = await 出口场();
+    await 开开关();
+    await 沉睡着();
+    当(x.市场);
+    const r = await 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: "", 对接人: { 撞上的: true } });
+    expect(r).toMatchObject({ ok: false });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+
+  it("两人同时交：只换一次、名额只 1 条，后到的不建线索", async () => {
+    const x = await 出口场();
+    const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
+    await 开开关();
+    await 沉睡着();
+    当(x.市场);
+    const [a, b] = await Promise.all([
+      以谁的身份(x.市场.id, () => 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: x.渠道2, 对接人: { 撞上的: true } })),
+      以谁的身份(市场2.id, () => 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: x.渠道2, 对接人: { 撞上的: true } })),
+    ]);
+    await 等通知推完();
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true });
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
+    expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(1);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
+  });
+});
+
+describe("换人留痕与冷却判据", () => {
+  it("客户随线索跟着走：换负责人记 repeat-sleep-assign、叫法「重复咨询遇沉睡自动分配」，不是超时转", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await 录(x.市场);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
+    const 行 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: x.客户.id }, orderBy: { at: "desc" } });
+    expect(行.kind).toBe("repeat-sleep-assign");
+    expect(换负责人怎么来的(行.kind)).toBe("重复咨询遇沉睡自动分配");
+    expect(await prisma.customerOwnerLog.count({ where: { customerId: x.客户.id, kind: "overdue-assign" } })).toBe(0);
+    // 三态钟不拨：仍是已触发
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    expect(换人方式["repeat-sleep-assign"]).toBeUndefined();
+  });
+
+  it("冷却判据要系统操作人：人工转让理由里带那几个字不进冷却", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await prisma.projectNodeLog.create({ data: { projectId: x.项目.id, userId: x.总管.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", reason: `${重复咨询沉睡口径.理由}（人工写的）`, at: new Date() } });
+    expect(await 冷却中(x.项目.id)).toBe(false);
+    await prisma.projectNodeLog.create({ data: { projectId: x.项目.id, userId: 系统.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", reason: `${重复咨询沉睡口径.理由}（系统）`, at: new Date() } });
+    expect(await 冷却中(x.项目.id)).toBe(true);
   });
 });
