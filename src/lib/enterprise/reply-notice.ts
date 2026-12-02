@@ -29,7 +29,7 @@ import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通 } from "./tri-state-quota";
+import { 有内容的沟通, type 判定词表 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词, 分段查 } from "./tri-state-db";
@@ -101,9 +101,9 @@ export const 不是沟通的类型: readonly string[] = ["TASK", "REMIND"];
  * 节点 = 这条沟通挂在项目上的节点（没挂项目 = null）
  */
 export function 是有效沟通(
-  f: { type: string; title: string | null; content: string | null }, 节点: string | null | undefined, 占位词: readonly string[],
+  f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date }, 节点: string | null | undefined, 占位词: 判定词表,
 ): boolean {
-  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词 });
+  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt });
 }
 
 /**
@@ -118,17 +118,18 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   const 最早 = new Date(Math.min(...们.map((p) => 回复提醒时刻(p)!.getTime())));
   const [挂的, 词] = await Promise.all([
     分段查(们.map((p) => p.id), (段) => prisma.followUpProject.findMany({
-      where: { projectId: { in: 段 }, node: { not: 同号节点 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
-      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true } } },
+      where: { projectId: { in: 段 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
+      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     })),
     读占位词(),
   ]);
   const 提of = new Map(们.map((p) => [p.id, 回复提醒时刻(p)!.getTime()]));
   const 负责人of = new Map(们.map((p) => [p.id, p.ownerId]));
-  return new Set(挂的.filter((f) => f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
+  // node 的否定放内存滤：大 IN 带否定 Prisma 6 拆不开、报 P2029
+  return new Set(挂的.filter((f) => f.node !== 同号节点 && f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
       ? !f.withProjectCreate && !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
-      : !f.withProjectCreate && 有内容的沟通(f.followUp.content, { 占位词: 词 }))).map((f) => f.projectId));
+      : !f.withProjectCreate && 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt }))).map((f) => f.projectId));
 }
 
 /** E-496：同一人同一轮多个项目到指定回复时间 → 飞书 1 条（站内逐条照旧）；待分配的（发给能分配的人）另成一段 */

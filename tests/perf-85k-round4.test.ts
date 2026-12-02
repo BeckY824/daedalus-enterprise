@@ -51,6 +51,9 @@ const 公海客户: string[] = [];
 const 删了的: string[] = [];
 
 beforeAll(async () => {
+  // 计划用例只看索引本身：前面别的文件留下的库统计会让规划器改选，先清掉
+  await raw.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat1");
+  await raw.$executeRawUnsafe("DROP TABLE IF EXISTS sqlite_stat4");
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
   for (const t of ["ProjectMember", "ProjectNodeLog", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerOwnerLog", "CustomerCreator", "CustomerPool", "CustomerClaim", "CustomerExtra", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);

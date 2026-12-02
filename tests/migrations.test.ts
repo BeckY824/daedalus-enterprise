@@ -27,7 +27,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表, 许可清理号键的文件, 许可清理号键的语句, 许可删除的索引, 许可删除的触发器 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR = path.join(ROOT, "migrations");
@@ -74,7 +74,7 @@ describe("迁移文件", () => {
 
   it("只能加东西：不允许 DROP / DELETE / UPDATE / INSERT（只放过 066 那 7 张表的 DROP TABLE IF EXISTS）", () => {
     // 107 的重建（建新表 / 拷 / 删旧 / 改名）一句一句钉在 tests/migration-files-guard.test.ts，这里不重复放行
-    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件)) {
+    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件)) {
       const sql = 去许可删除(去注释(f));
       for (const [禁, re] of 禁止的语句) {
         expect(re.test(sql), `${f} 含有不允许的语句：${禁}`).toBe(false);
@@ -118,7 +118,13 @@ describe("迁移文件", () => {
     expect(拦(`DROP TABLE IF EXISTS "TradeOrder"; DROP TABLE IF EXISTS "Customer";`)).toEqual(["DROP"]);
     // 真有 DROP 的只有 066 和 107（重建 EntBlocker）这两个文件
     const 带删除 = 文件.filter((f) => /\bDROP\b/i.test(去注释(f)));
-    expect(带删除).toEqual([许可删除的文件, 许可重建的文件]);
+    expect(带删除.sort()).toEqual([许可清理号键的文件, 许可删除的文件, 许可重建的文件].sort());
+    // 号键清理那份：只许名单里的索引 / 触发器、IF EXISTS，名单全删到
+    const 句 = 去注释(许可清理号键的文件).split(";").map((x) => x.trim()).filter(Boolean);
+    for (const x of 句) expect(x, x).toMatch(许可清理号键的语句);
+    expect(句.length).toBe(许可删除的索引.length + 许可删除的触发器.length);
+    expect(许可清理号键的语句.test('DROP TABLE IF EXISTS "Customer_phoneKey_idx"')).toBe(false);
+    expect(许可清理号键的语句.test('DROP INDEX IF EXISTS "Customer_deletedAt_createdAt_id_idx"')).toBe(false);
   });
 
   it("ALTER TABLE 只许 ADD COLUMN——改列、改约束、改名都得走 REBUILD_DB=1（107 的重建改名除外，另钉）", () => {
@@ -209,6 +215,40 @@ describe("迁移文件", () => {
       for (const t of 许可删除的表) expect(表.map((x) => x.name), `${t} 跑完还在`).not.toContain(t);
       expect(db.prepare(`SELECT cid, "phoneKey" FROM "CustomerSearch"`).all()).toEqual([{ cid: "old-c", phoneKey: "13800001111" }]);
       expect(db.prepare('SELECT * FROM "FollowPlan" WHERE id = ?').get("old-plan")).toMatchObject({ id: "old-plan", done: 1, plannedAt: 123456, doneAt: null });
+      db.close();
+    } finally {
+      rmSync(临时库, { force: true });
+    }
+  });
+
+  it("跑过旧版线下结清迁移（只有线下结清两列）的库：再整目录跑，20261203100100 把「待判定」新列补上，各文件第二遍照样只抛可跳过的错", () => {
+    const 临时库 = path.join(ROOT, "prisma/_migration-200-check.db");
+    rmSync(临时库, { force: true });
+    try {
+      const db = new DatabaseSync(临时库);
+      db.exec('CREATE TABLE "Customer" ("id" TEXT NOT NULL PRIMARY KEY, "name" TEXT, "school" TEXT, "major" TEXT, "grade" TEXT, "remark" TEXT, "phone" TEXT NOT NULL, "attributionCustomerId" TEXT, "referrerCustomerId" TEXT, "salesOwnerId" TEXT, "createdAt" DATETIME, "lastFollowAt" DATETIME)');
+      db.exec('CREATE TABLE "FollowPlan" ("id" TEXT PRIMARY KEY, "done" BOOLEAN, "plannedAt" DATETIME)');
+      db.exec('CREATE TABLE "Opportunity" ("id" TEXT PRIMARY KEY)');
+      db.exec('CREATE TABLE "Task" ("id" TEXT PRIMARY KEY)');
+      db.exec('CREATE TABLE "FollowUp" ("id" TEXT PRIMARY KEY, "customerId" TEXT, "type" TEXT, "ownerId" TEXT, "occurredAt" DATETIME)');
+      db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
+      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
+      db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
+      // 老库：跑到旧版线下结清迁移（原 196，现 20261203100000）为止（旧版只有线下结清两列，没有待判定那列）
+      for (const f of 文件.filter((x) => x < "196")) db.exec(readFileSync(path.join(DIR, f), "utf8"));
+      db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledAt" DATETIME');
+      db.exec('ALTER TABLE "Project" ADD COLUMN "commissionOfflineSettledById" TEXT');
+      const 列名们 = () => (db.prepare('PRAGMA table_info("Project")').all() as { name: string }[]).map((c) => c.name);
+      expect(列名们()).not.toContain("commissionOfflinePendingAt");
+      for (const f of 文件) {
+        try {
+          db.exec(readFileSync(path.join(DIR, f), "utf8"));
+        } catch (e) {
+          expect(可跳过(e), `${f} 抛了 runner 不会放过的错：${(e as Error)?.message}`).toBe(true);
+        }
+      }
+      expect(列名们()).toContain("commissionOfflinePendingAt");
+      expect(列名们()).toContain("commissionOfflineSettledAt");
       db.close();
     } finally {
       rmSync(临时库, { force: true });

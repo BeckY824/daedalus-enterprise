@@ -143,7 +143,7 @@ export const 跨类SQL = {
   档案号键: (n: number) =>
     (["wechat", "whatsapp"] as const).map((列) => `SELECT "customerId" AS id FROM "CustomerExtra" WHERE ${号键SQL(`"${列}"`)} IN (${占位(n)})`).join(" UNION "),
   /**
-   * 联系人电话、微信格（像电话的号）：电话按号键走 142 的 Contact_phoneKey_idx；微信格先原样比、带分隔符的老写法再按号键比
+   * 联系人电话、微信格（像电话的号）：电话按号键走 142 的 Contact_phoneKey2_idx；微信格先原样比、带分隔符的老写法再按号键比
    * （联系人表几千行，整表比约 1ms，不另建索引）。也不带回收站条件（带上就改走 deletedAt 索引），查出来再滤
    */
   联系人号键: (号键n: number, 原样n: number) =>

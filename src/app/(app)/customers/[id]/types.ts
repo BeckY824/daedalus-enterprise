@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 可选成员 } from "@/lib/utils";
 import type { ContractRow } from "./ContractForm";
@@ -40,6 +41,8 @@ export type FollowUpRow = {
   项目?: { id: string; 名: string } | null;
   /** 企业版：提交后改过（操作日志里有「改了沟通」，11-19）——列表上标「已修改」 */
   已修改?: boolean;
+  /** 企业版有效沟通二期（P-沟通-16）：这条不算有效沟通（二期三条和一期几条都算，上线以后写入的），列表上标「未计入」、悬停说原因 */
+  未计入?: 无效沟通原因;
   /**
    * 企业版客户页「沟通记录」汇总时：这条沟通上的截图、录音（F-047）。只给挂在我看得到的项目上的沟通（同 api/attachments/access.ts 认沟通），
    * 没附件的不带这个字段；汇总里只看、看大图、下载，传和删回项目详情
@@ -118,6 +121,8 @@ export type RecordProps = {
   只能看的格?: string[];
   /** 企业版只读管理员（admin，11-03 B2-1）：写入按钮都不摆（同 全只读），公海客户的「领取」也不摆；不出虚线下属那条提示 */
   管理员只读?: boolean;
+  /** 企业版：客户详情左栏换成企业背调卡（EntResearchCard，存 EntCustomerResearch）。能发起 = 能编辑这位客户且不在切换视图 */
+  企业背调?: { 能发起: boolean; /** 组织级「客户背调」开关；关着整张卡不摆 */ 开: boolean };
   /** 企业版改客户资料挡（服务端 改客户挡 同一口径）：有就资料格不给点、不摆笔，见 read-only.ts 资料改挡上下文 */
   资料改挡?: { 话: string; 公海: boolean; /** 公海里删的入口（服务端删除挡另判，系统管理员照常能删） */ 公海删?: { 联系人: boolean; 附件: boolean } } | null;
   /** 公海客户摆不摆「领取」（11-03 D3-7 ④：没设业务角色的不摆；服务端 claim 另拦）。默认摆 */
@@ -251,7 +256,7 @@ export type RecordProps = {
   contracts: ContractRow[];
   tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
-  plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string } | null;
+  plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 标签?: string | null } | null;
   followUps: FollowUpRow[];
   followUpsHasMore?: boolean;
   /** 市场成员看已分给销售的客户（P-看-20，E-585 按记录人分）：已分出去的项目上别人记的沟通（自己记的照常给）不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */
@@ -264,7 +269,7 @@ export type RecordProps = {
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
   转让原因?: { 选项: string[]; 自己: string };
   /** 企业版只用项目（P14 第 2 条）：待办卡里摆的跟进计划，这位客户所有没完成的（只读，到计划页去办）。不给 = 别的版本 */
-  待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string }[];
+  待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string; 他人?: boolean; 可操作?: boolean; 标签?: string | null }[];
   users: 可选成员[];
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */

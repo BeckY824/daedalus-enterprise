@@ -249,6 +249,8 @@ model Customer {
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
   entStateLogs   EntCustomerStateLog[]
+  /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
+  entResearch    EntCustomerResearch[]
 
   @@index([phone])
   @@index([salesOwnerId])
@@ -720,6 +722,12 @@ model FollowUp {
   entMeta     EntFollowUpMeta?
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
+  /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
+  dup         EntFollowUpDup?
+  /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
+  invalid     EntFollowUpInvalid?
+  /// 企业版有效沟通二期：E-562 客户待定的 4 个入口带出的沟通，事后不打「未计入」标（迁移 199）。见 EntFollowUpP2Pending
+  p2Pending   EntFollowUpP2Pending?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1008,9 +1016,16 @@ model Project {
   invoiced             Boolean                   @default(false)
   invoicedById         String?
   invoicedAt           DateTime?
+  /// 提成已线下结清（企业版，迁移 196，客户 E-564 第 1 条）：标了就不再生成实际提成（底价照填照存）。空 = 没标。
+  /// 只有系统管理员能标 / 撤销（lib/project/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
+  commissionOfflineSettledAt   DateTime?
+  commissionOfflineSettledById String?
+  /// 提成「待判定」（E-566）：还在推进的老订单打的第三态，不阻断、不算默认提成、不固定实际提成；结清那刻提醒销售管理选线下 / 系统算。
+  /// 和 commissionOfflineSettledAt 互斥（选线下 → 清这列、写上面那列；选系统算 → 清这列）。空 = 没打
+  commissionOfflinePendingAt   DateTime?
   amount               Float                     @default(0)
   currency             String                    @default("CNY")
-  /// 金额待核（企业版 12-02，迁移 202，客户 E-658 二）：这单的金额还没核实，照旧计入看板 / 数据页 / 渠道统计合计，但列头注「含待核 N 单」、卡片带「待核」角标，不许当成已核数出现在对外材料里。
+  /// 金额待核（企业版 12-02，迁移 20261202000000-project-amount-pending，客户 E-658 二）：这单的金额还没核实，照旧计入看板 / 数据页 / 渠道统计合计，但列头注「含待核 N 单」、卡片带「待核」角标，不许当成已核数出现在对外材料里。
   /// 只有系统管理员（总管理）在项目详情金额旁切换（lib/project/amount-pending.ts），每次切换写一条操作日志（改前改后）；其他角色只看到角标。默认 false
   amountPending        Boolean                   @default(false)
   remark               String?
@@ -1022,7 +1037,7 @@ model Project {
   contractCurrency     String?
   depositAmount        Float?
   depositCurrency      String?
-  /// 居间费、其他费用（E-628，迁移 203）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
+  /// 居间费、其他费用（E-628，迁移 20261201100000-order-fees-invoice-amount）：订单里填，和合同金额同币种（不另存币种）；可空，空按 0 算。
   /// 历史不补录。可开票金额 = 合同金额 − 居间费 − 其他费用（lib/project/invoice-amount.ts），不存库
   brokerFee            Float?
   otherFee             Float?
@@ -1212,7 +1227,7 @@ model ProjectRole {
   members   ProjectMember[]
 }
 
-/// 异常类别字典，全队一份，只有总管理能改（同 ProjectRole）。删 = 停用，已用它的项目不丢。默认 2 个由代码第一次读时补上
+/// 异常类别字典，全队一份，只有总管理能改（同 ProjectRole）。删 = 停用，已用它的项目不丢。默认 3 个由代码第一次读时补上
 model ProjectExceptionCategory {
   id        String    @id @default(cuid())
   name      String    @unique
@@ -1818,7 +1833,7 @@ model EntCommission {
   project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// 项目底价（对方表里的「项目底价」）；null = 还没填，赢单时没填就先不固定，填上那一刻再固定
   basePrice        Float?
-  /// 填底价时提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；null = 旧数据（按金额币种填的）。和现在显示的币种不同 = 不固定、提示重填（迁移 201）
+  /// 填底价时提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；null = 旧数据（按金额币种填的）。和现在显示的币种不同 = 不固定、提示重填（迁移 20261201090100-ent-commission-base-currency）
   basePriceCurrency String?
   /// 最后改底价的人
   updatedById      String?
@@ -2181,6 +2196,42 @@ model EntFollowUpFirstValid {
   at         DateTime
 }
 
+/// 企业版有效沟通二期 · 「24 小时内和自己上一条沟通一字不差」的标记（2026-12-01，迁移 197，P-沟通-16 ③）。
+/// 保存沟通时（lib/enterprise/meaningless-dup.ts）判：同一作者、同一客户、上一条沟通（不含任务、提醒、同号留痕、已删）24 小时内内容一字不差 → 记一行。
+/// 有这一行 = 这条沟通不算有效沟通（判定同拨钟 / 重置额度一个函数：tri-state-quota.ts 无效沟通原因of 的「重复上一条」）；放行能存，不拦。
+/// 改沟通内容时重判（不再重复就删这一行）；①②两条只看内容、不存标记。沟通删了随沟通级联
+/// 企业版有效沟通二期 · 「这条沟通不算有效沟通」的标记（2026-12-01，迁移 198，P-沟通-16 统计分列）。
+/// 为什么落一列：沟通条数、看板、成员列表要在 SQL / Prisma 里数「有效 X、无效 Y」，而判定是按内容判的（词表、AI 起草、重复上一条），SQL 里写不出来。
+/// 保存 / 改内容时（lib/enterprise/meaningless-dup.ts 记无效标记）按 tri-state-quota.ts 无效沟通原因of 判一次，不算有效就记一行（reason = 原因）；
+/// 判定带着二期启用时刻：上线前的沟通照一期口径。没有这一行 = 有效（或没判过，如导入 / 同步写的），存量用回填脚本（scripts/ent-meaningless-invalid-backfill.ts）补；
+/// 后台改了占位词 / 敷衍词表后重算一遍。这一行只给统计数数用：拨钟、额度、提示、列表上的「未计入」都还是现判同一个函数，不读它。沟通删了随沟通级联
+model EntFollowUpInvalid {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
+  reason     String
+  at         DateTime @default(now())
+}
+
+/// 企业版有效沟通二期 · E-562 口径 2：客户还没定的 4 个入口（建档向导 ×2、线索转项目、查重领取和重复咨询）带出的沟通（迁移 199）。
+/// 有这一行 = 这条沟通永远不记「不算有效沟通」标记（EntFollowUpInvalid）：改内容、后台改词表重算、回填脚本都认它。
+/// 没有这一行 = 照常判；迁移里不许 INSERT。以后客户要标这 4 个入口：删这张表的行再重算一次。沟通删了随沟通级联
+model EntFollowUpP2Pending {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 哪个入口带出的（只给人看，不参与判定）
+  entry      String?
+  at         DateTime @default(now())
+}
+
+model EntFollowUpDup {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  /// 对上的那一条（上一条沟通）的编号；不建外键（上一条后来删了标记仍在，当时它是有效的上一条）
+  prevId     String
+  at         DateTime @default(now())
+}
+
 /// 企业版教练主题（2026-11-17，迁移 144，判定在 lib/enterprise/coach-topic.ts）：销售教练、上级、系统管理员在项目「沟通记录」卡里发起的点评或建议，
 /// 项目负责人在主题下回复。**不是沟通记录**：不拨三态钟、不清冷标、不重置额度、不顶替下一步计划、不算节点推进的有效沟通，跟进统计也不算。
 /// 回复人永远是当时的项目负责人（不另存「谁来回复」）：转让、交接、公海领取后待回复的跟到新负责人名下。
@@ -2459,7 +2510,7 @@ model EntReleaseCap {
   @@index([kind, targetId, status])
 }
 
-/// 客户终止凭证（2026-12-01，迁移 200，E-637 新口径）：无效原因「销售自述客户终止、无沟通佐证」下，最近一条沟通没附件时的另一条路——
+/// 客户终止凭证（2026-12-01，迁移 20261201090000-ent-invalid-proof，E-637 新口径）：无效原因「销售自述客户终止、无沟通佐证」下，最近一条沟通没附件时的另一条路——
 /// 标无效时上传一份凭证（图片 / PDF：聊天截图、公告、通话记录截图、客户书面回复）。文件走附件存储（Attachment 行不挂任何父记录，权限、读取都按这张表认），
 /// 不进沟通表、不算任何人的沟通。上传先于提交：usedAt 空 = 还没挂到任何一条无效记录（一天后清掉）；提交时同事务里写 usedAt / projectId / reason（条件更新，一份只能挂一次）。
 /// 不建外键。lib/enterprise/invalid-attach-gate.ts
@@ -2480,4 +2531,26 @@ model EntInvalidProof {
   @@index([customerId])
   @@index([projectId])
   @@index([usedAt, createdAt])
+}
+
+/// 企业版客户背调（迁移 183，2026-11-12）：背调跑完（含停在半路、已查到东西的「材料不全」）自动存一行，不再存成跟进、不进沟通记录、
+/// 不动客户任何资料字段。每位客户可以多行，客户详情左栏取最新一行当「上次背调」。只在企业版写；别的版本也建这张空表，不读。
+/// state 是整份背调状态（lib/research/state.ts 背调状态，JSON），界面按它重画报告；report 是同一份状态出的纯文本（复制、导出用）
+model EntCustomerResearch {
+  id            String   @id @default(cuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 背调状态 JSON（目标、6 步、档案五格、真实性、相关性评分、来源……）
+  state         String
+  /// 报告纯文本（report.ts 报告文本，按 state 生成，不收浏览器交上来的字）
+  report        String
+  /// 发起人：User.id，不建外键（同 Channel.createdById）；名字另存一份，人停用、改名后历史照样能看
+  createdById   String
+  createdByName String
+  /// 用量摘要 JSON：{ searches, pages, 通道, 不完整 }
+  usage         String   @default("{}")
+  createdAt     DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([createdById, createdAt])
 }

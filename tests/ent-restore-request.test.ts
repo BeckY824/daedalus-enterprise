@@ -18,6 +18,7 @@ import { 申请恢复无效号码的客户, 恢复无效并重查 } from "@/app/
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 驳回恢复申请, 读我的通知 } from "@/app/(app)/notice-actions";
+import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };
@@ -89,12 +90,52 @@ describe("申请恢复无效号码的客户", () => {
     expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
   });
 
+  it("跨分钟连点：通知键按 24 小时段，操作日志没挡住时也只发一次", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    await prisma.auditLog.deleteMany({ where: { action: "restore-request" } }); // 日志那道关不在，只剩通知键
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已申请过 });
+    expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(2);
+  });
+
+  it("通知全部发送失败：不误报「已申请过」，不记日志，修好后再点能发", async () => {
+    当(销, "小销", "SALES");
+    const spy = vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("db down"));
+    const r = await 申请恢复无效号码的客户("手机号", 号);
+    spy.mockRestore();
+    expect(r).toEqual({ ok: false, error: 申请话.没发出去 });
+    expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(0);
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
+  });
+
   it("同一刻连点两次（并发）：只发一次", async () => {
     当(销, "小销", "SALES");
     const [a, b] = await Promise.all([申请恢复无效号码的客户("手机号", 号), 申请恢复无效号码的客户("手机号", 号)]);
     expect([a, b].filter((x) => x.ok && !x.已申请过)).toHaveLength(1);
     expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(2);
     expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(1);
+  });
+
+  it("跨分钟连点（窗口之间日志还没写）：通知键按 24 小时段，不会因换了分钟再发一遍", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    const 键们 = (await prisma.entNotice.findMany({ where: { kind: "申请恢复" }, select: { dedupeKey: true } })).map((n) => n.dedupeKey);
+    expect(new Set(键们).size).toBe(1);
+    expect(键们[0]).toBe(`restore-request:${客户id}:${销}:${Math.floor(Date.now() / (24 * 3600_000))}`);
+  });
+
+  it("通知一条都没记上（不是重复）：说没发出去让再点，不说已申请过、不记日志", async () => {
+    当(销, "小销", "SALES");
+    const 坏 = vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("db busy"));
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = await 申请恢复无效号码的客户("手机号", 号);
+      expect(r).toMatchObject({ ok: false });
+      expect(r).not.toHaveProperty("已申请过");
+      expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(0);
+    } finally { 坏.mockRestore(); 警.mockRestore(); }
+    // 恢复后再点能发
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
   });
 
   it("号码没撞到无效客户：服务端不发（客户已恢复 / 号码没人用 / 格式错）", async () => {
@@ -142,6 +183,31 @@ describe("恢复后回给申请人", () => {
     当(管二, "老板二", "ADMIN");
     await 恢复无效并重查("手机号", 号);
     expect(await prisma.entNotice.count({ where: { kind: "恢复回执" } })).toBe(1);
+  });
+
+  it("同一人隔了 24 小时又申请两次：恢复只回一条", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: new Date(Date.now() - 25 * 3600_000) } });
+    await prisma.entNotice.deleteMany({ where: { kind: "申请恢复" } });
+    await 申请恢复无效号码的客户("手机号", 号);
+    expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(2);
+    当(管, "老板", "ADMIN");
+    await 恢复无效并重查("手机号", 号);
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "恢复回执", userId: 销 } })).toBe(1);
+  });
+
+  it("公海页「恢复」也回执：申请过的人收到一条，没申请的不收", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    当(管, "老板", "ADMIN");
+    expect(await 恢复有效客户([客户id])).toMatchObject({ ok: true, updated: 1 });
+    await 等通知推完();
+    const 回 = await prisma.entNotice.findMany({ where: { kind: "恢复回执" } });
+    expect(回).toHaveLength(1);
+    expect(回[0].userId).toBe(销);
+    expect(回[0].title).toMatch(/^你申请恢复的客户 \S+ 已恢复$/);
   });
 
   it("超过 30 天的申请不回", async () => {
@@ -238,6 +304,18 @@ describe("驳回恢复申请（E-599 二）", () => {
     await 驳回恢复申请(客户id, "不予恢复");
     await 恢复无效并重查("手机号", 号);
     expect(await prisma.entNotice.count({ where: { kind: "恢复回执" } })).toBe(0);
+  });
+
+  it("同一人两次申请：驳回只发他一条「未恢复」，两次申请都算处理过", async () => {
+    当(销, "小销", "SALES");
+    await 申请恢复无效号码的客户("手机号", 号);
+    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: new Date(Date.now() - 25 * 3600_000) } });
+    await prisma.entNotice.deleteMany({ where: { kind: "申请恢复" } });
+    await 申请恢复无效号码的客户("手机号", 号);
+    当(管, "老板", "ADMIN");
+    expect(await 驳回恢复申请(客户id, 默认驳回理由)).toMatchObject({ ok: true });
+    expect(await prisma.entNotice.count({ where: { kind: "驳回恢复", userId: 销 } })).toBe(1);
+    expect(await 有待驳回申请(客户id)).toBe(false);
   });
 
   it("驳回后同一人再点申请：说已被驳回，不再发给管理员", async () => {

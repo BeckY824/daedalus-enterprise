@@ -18,6 +18,7 @@ import { DownOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { saveFollowUp, completePlan, saveTask, savePlan } from "./actions";
+import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project/project-fields";
@@ -36,7 +37,8 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { MeaningNote, 意义话of } from "@/components/FollowMeaningLine";
+import { 提醒未计入 } from "@/components/NotCountedTag";
+import { MeaningNote, 意义话of, 内容没动不说 } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -654,6 +656,7 @@ export default function FollowUpForm({
     const 话们: { 话: string; 错?: boolean }[] = [];
     // 客户三态（C12）：新记的这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     if (短) 话们.push({ 话: 短 });
     // 客户上记的沟通顺带把名下项目按必填推了一格（saveFollowUp → 客户存了推项目）：说推了哪个、推到哪（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
@@ -724,6 +727,7 @@ export default function FollowUpForm({
     resetAi();
     守.存好了();
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     if (短) 话们.push({ 话: 短 });
     if ("下次计划id" in res && res.下次计划id && 下次) 话们.push({ 话: `下次回访排在 ${下次.format("M 月 D 日")}` });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
@@ -756,6 +760,8 @@ export default function FollowUpForm({
       },
     }, 须知.卡点默认 ? 卡点 : undefined);
     if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
+    // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
+    请画像建议(v.projectId, r.followUpId);
     const 没存上: string[] = [];
     if (附件们.length && r.followUpId) {
       const 错 = await 传沟通附件(r.followUpId, 附件们);
@@ -790,6 +796,7 @@ export default function FollowUpForm({
     if (推话) 话们.push({ 话: 推话 });
     // 客户三态（C12）：这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(r);
+    提醒未计入(r);
     if (短) 话们.push({ 话: 短 });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
     else {
@@ -804,7 +811,7 @@ export default function FollowUpForm({
     内容框下面那一行（F-052）：改已有的、内容没动的不说（服务端只在内容改了时拦）；
     AI 解析过的同样只量框里最后的内容，同服务端
   */
-  const 意义话 = record?.id && (内容 ?? "").trim() === (record.content ?? "").trim() ? null
+  const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
     : 意义话of({ 内容, 类型: type, 标题: record?.title }, 判定);
   const 内容提示 = 意义话 ? <MeaningNote 话={意义话} /> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";

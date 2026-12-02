@@ -177,16 +177,31 @@ describe("组员对齐：已进组组员给自己记的沟通传附件（照 能
     return { 我记的: await 记(组员.id), 甲记的: await 记(甲.id) };
   }
 
-  it("已进组：自己记的能传；甲记的不能传；自己记的也删不了（删照 M-权限-09）", async () => {
+  const 删附件 = (id: string) => 删(new Request(`http://x/api/attachments/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
+
+  it("已进组：自己记的能传；甲记的不能传；自己传的超 30 分钟删不了（删照 P-删-11）", async () => {
     const { 我记的, 甲记的 } = await 项目和沟通("JOINED");
     当(组员);
     const 成 = await 传一个(我记的);
     expect(成.status).toBe(200);
     const a = ((await 成.json()) as { 附件: { id: string } }).附件;
     expect((await 传一个(甲记的)).status).toBe(403);
-    const 删了 = await 删(new Request(`http://x/api/attachments/${a.id}`, { method: "DELETE" }), { params: Promise.resolve({ id: a.id }) });
-    expect(删了.status).toBe(403);
+    await prisma.attachment.update({ where: { id: a.id }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    expect((await 删附件(a.id)).status).toBe(403);
     expect(await prisma.attachment.count({ where: { id: a.id } })).toBe(1);
+  });
+
+  it("已进组：自己传的 30 分钟内能删（200）；甲传的组员删不了（403）", async () => {
+    const { 我记的, 甲记的 } = await 项目和沟通("JOINED");
+    当(组员);
+    const a = ((await (await 传一个(我记的)).json()) as { 附件: { id: string } }).附件;
+    expect((await 删附件(a.id)).status).toBe(200);
+    expect(await prisma.attachment.count({ where: { id: a.id } })).toBe(0);
+    当(甲);
+    const 甲传 = ((await (await 传一个(甲记的)).json()) as { 附件: { id: string } }).附件;
+    当(组员);
+    expect((await 删附件(甲传.id)).status).toBe(403);
+    expect(await prisma.attachment.count({ where: { id: 甲传.id } })).toBe(1);
   });
 
   it("没进组（邀请中）、项目结束了：自己记的也传不了", async () => {

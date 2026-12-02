@@ -6,3 +6,6 @@ export const 定时分配令牌: unique symbol = Symbol("定时分配");
 
 /** 超时未跟进自动转（11-17，lib/enterprise/reply-overdue.ts）要的 超时转出 同样带一把，道理同上 */
 export const 超时转令牌: unique symbol = Symbol("超时转");
+
+/** 重复咨询遇沉睡客户自动分配（E-706，lib/enterprise/repeat-sleep.ts）要的 重复咨询转出 同样带一把，道理同上 */
+export const 重复咨询转令牌: unique symbol = Symbol("重复咨询转");

@@ -146,6 +146,15 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
+  EntCustomerResearch: {
+    customerId: "背调的是哪位客户，发起时从客户页带来、服务端判过能编辑",
+    state: "整份背调状态 JSON，背调跑完系统存",
+    report: "按背调状态生成的报告正文，系统算",
+    createdById: "发起背调的人，当前登录账号",
+    createdByName: "发起人当时的名字，从当前登录账号抄",
+    usage: "这次搜了几次、读了几页等用量摘要，系统记",
+  },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
   EntLeadAssign: {
@@ -495,6 +504,9 @@ const 派生: Record<string, Record<string, string>> = {
     invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
+    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
+    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
+    commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
@@ -627,6 +639,15 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
+  },
+  EntFollowUpInvalid: {
+    followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
+  },
+  EntFollowUpP2Pending: {
+    followUpId: "哪条沟通，4 个待定入口带出时系统建（迁移 199）", entry: "哪个入口带出的，系统写", at: "记下的那一刻，系统写",
+  },
+  EntFollowUpDup: {
+    followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 197）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
   },
   EntLeadMakeup: {
     userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",

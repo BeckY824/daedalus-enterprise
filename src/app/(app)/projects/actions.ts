@@ -5,6 +5,8 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 额度话 } from "@/lib/enterprise/release-cap";
+import { 忽略动作 } from "@/lib/project/profile-suggest";
+import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -29,9 +31,11 @@ import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
+import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, type 交付项 } from "@/lib/project/db";
@@ -41,6 +45,8 @@ import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/proj
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 不能新建项目话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
+import { 是历史成交无合同 } from "@/lib/project/system-created";
+import { 补填留痕类 } from "@/lib/project/history-deal-fill";
 import { 挡改设置, 读改权限, 能改时限的节点, 挡时限改动, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -273,7 +279,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }
 
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记);
+    const 向导 = 向导接着建(me, 好, 建了, 记重复标记, 清历史隐藏标记);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
@@ -463,7 +469,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   }
 
   const 建了: Partial<建好的客户> = {};
-  const 建 = 只建客户接着建(me, 好, 建了, 补潜客培育, 清历史隐藏标记);
+  const 建 = 只建客户接着建(me, 好, 建了, 补潜客培育, 记重复标记, 清历史隐藏标记);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）
   const 接着 = 登记接着建((tx, customerId) => 看全部(async () => {
     for (const 号 of 要查) {
@@ -783,6 +789,34 @@ export async function 勾项目已开票(projectId: string, 勾: boolean) {
   } catch (e) { return 不在了(e); }
 }
 
+/**
+ * 标 / 撤销项目「提成已线下结清」（E-564，lib/project/commission-offline.ts）：只有系统管理员；
+ * 权限、已固定拦截、操作日志都在 标提成已线下结清 里，这里只管登录、开关、刷新
+ */
+export async function 标项目提成已线下结清(projectId: string, 标: boolean) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 标提成已线下结清(me, projectId, 标 === true);
+    if (r.ok && r.变了) 刷新项目(projectId, r.customerId);
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 「提成待判定」的项目结清后，销售管理 / 系统管理员在提成卡上选「线下已结清」或「系统算」（E-566，lib/project/commission-offline.ts 判待判定提成）：
+ * 权限、结局、操作日志、系统算时当场固定都在那里，这里只管登录、开关、刷新
+ */
+export async function 判项目提成待判定(projectId: string, 选: 判定选择) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 判待判定提成(me, projectId, 选 === "系统算" ? "系统算" : "线下");
+    if (r.ok && r.变了) 刷新项目(projectId, r.customerId);
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
 /** 标 / 取消项目「金额待核」（E-658 二，lib/project/amount-pending.ts）：只有系统管理员；权限、操作日志都在 切金额待核 里，这里只管登录、开关、刷新 */
 export async function 切项目金额待核(projectId: string, 待核: boolean) {
   try {
@@ -893,6 +927,10 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
     const 改前 = patch && typeof patch === "object" && "ownerId" in patch
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } }))
       : null;
+    // 历史成交・无合同（E-699 第四节 3）：这一单改之前还是「无合同」，这次补填了合同金额 → 额外留一条「谁填的、什么时候填的」，周报单列（lib/project/history-deal-fill.ts）
+    const 补填前 = patch && typeof patch === "object" && "contractAmount" in patch && patch.contractAmount != null
+      ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, phase: true, contractAmount: true } }))
+      : null;
     const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
@@ -900,6 +938,13 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `编辑项目「${p?.name ?? ""}」：改了${[...new Set(r.变了.map((k) => 项目字段名[k] ?? k))].join("、")}`,
       });
+      if (补填前 && 是历史成交无合同(补填前) && r.变了.includes("contractAmount")) {
+        await recordAudit({
+          user: me, action: "update", entity: "Project", entityId: projectId,
+          summary: `「${p?.name ?? ""}」是历史成交・无合同的老单，补填了合同金额，从此计入合计`,
+          detail: { 类: 补填留痕类, 金额: patch.contractAmount, 币种: patch.contractCurrency ?? null },
+        });
+      }
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       if (r.变了.includes("ownerId")) {
         await 转项目通知(me, projectId);
@@ -931,6 +976,56 @@ export async function 改项目画像Action(projectId: string, patch: 画像改�
     }
     return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}) } : r;
   } catch (e) { return 不在了(e); }
+}
+
+/** 人点了「忽略」：记在这条沟通上，同一条之后不再提醒（记操作日志，不加表） */
+export async function 忽略画像建议Action(projectId: string, followUpId: string): Promise<{ ok: boolean }> {
+  const me = await requireUser();
+  try {
+    // 只有出得了卡的人（项目负责人）才有「忽略」可记：别人给任意一条沟通记忽略，会让负责人那边不再出卡
+    const 项目 = await prisma.project.findFirst({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true } });
+    if (!项目 || 项目.ownerId !== me.id || !能管项目(me, 项目, await 权限组织())) return { ok: false };
+    const f = await prisma.followUp.findFirst({ where: { id: String(followUpId ?? ""), projectNode: { projectId: String(projectId ?? "") } }, select: { id: true } });
+    if (!f) return { ok: false };
+    await recordAudit({ user: me, action: 忽略动作, entity: "FollowUp", entityId: f.id, summary: "忽略了 AI 的补画像建议" });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** 项目页加载时取回「我、这个项目」确认写入（不限时间）且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
+export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return [];
+    const id = String(projectId ?? "");
+    const 项目 = await prisma.project.findFirst({ where: { id }, select: { ownerId: true, pooledAt: true } });
+    if (!项目 || !能管项目(me, 项目, await 权限组织())) return [];
+    return await 取恢复回执(me, id);
+  } catch {
+    return [];
+  }
+}
+
+/** 操作记录里一条 AI 补画像：只有确认写入的本人拿得到每一项的去向（拿到才给撤销 / 逐项退回入口），别人只看记录。撤销本身走 undoProposal，同一个函数 */
+export async function 取补画像撤销态Action(审计号: string): Promise<补画像撤销态 | null> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return null;
+    return await 取撤销态(me, String(审计号 ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 补画像撤销 / 逐项退回的入口（操作记录、项目画像那块用）：转给 dashboard/apply 的 undoProposal，
+ * 和回执是同一个撤回函数、同一套权限校验（只限确认写入的本人）。动态引入：apply 那边已经引了本文件，不能静态互引
+ */
+export async function 撤回补画像Action(projectId: string, 号: string, 项们?: string[]) {
+  const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+  return undoProposal({ kind: "project_profile", customerId: "", projectId: String(projectId ?? ""), 号: String(号 ?? "") }, 项们);
 }
 
 /** 企业版 MQL 人工判定：线索验证上判合格（推到线索推进）/ 不合格（退回潜客培育 + 培育跟进计划） */

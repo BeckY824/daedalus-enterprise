@@ -27,6 +27,7 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) {
   // 历史变更里的合并单（合并客户第一批 11-25）：点开才取，这里给空
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 并进来的合并单=async()=>[],搜合并候选=async()=>[];"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
+  stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, `
@@ -222,6 +223,27 @@ it("汇总时间线带沟通附件（F-047）：缩略图 + 点开大图 + 录�
       expect(await page.locator(".ant-image-preview img").first().getAttribute("src")).toBe("/api/attachments/a0");
     } finally { await page.close(); }
   }
+});
+it("E-490 B（P-删-11）：客户详情沟通附件按附件出删除钮——本人 30 分钟内出、超时不出、系统管理员（总）出；没带 可删 的不出", async () => {
+  const 底 = 带附件的沟通(1);
+  const 首 = 底.followUps[0]!;
+  const 将来 = new Date(Date.now() + 20 * 60_000).toISOString();
+  const 过去 = new Date(Date.now() - 60_000).toISOString();
+  const 附件 = [
+    { ...(首.附件![0]!), id: "a0", name: "本人内.png", 可删: "限时", 删截止: 将来 },
+    { ...(首.附件![0]!), id: "a1", name: "超时.png", 可删: "限时", 删截止: 过去 },
+    { ...(首.附件![0]!), id: "a2", name: "管理员.png", 可删: "总" },
+    { ...(首.附件![0]!), id: "a3", name: "别人的.png" },
+  ];
+  const page = await open(true, 1280, true, { followUps: [{ ...首, 本人售后: true, 附件 }] });
+  try {
+    const 块 = page.locator("#fu-f9 [data-testid='follow-attachments']");
+    await 块.waitFor();
+    expect(await 块.getByRole("button", { name: /^删掉 本人内/ }).count()).toBe(1);
+    expect(await 块.getByRole("button", { name: /^删掉 超时/ }).count()).toBe(0);
+    expect(await 块.getByRole("button", { name: /^删掉 管理员/ }).count()).toBe(1);
+    expect(await 块.getByRole("button", { name: /^删掉 别人的/ }).count()).toBe(0);
+  } finally { await page.close(); }
 });
 it("汇总时间线的沟通附件：暗黑下颜色都走 token（文件名是暗黑的字色，块里没有写死的白底）", async () => {
   const page = await open(true, 1280, true, { ...带附件的沟通(2), 只读: true });

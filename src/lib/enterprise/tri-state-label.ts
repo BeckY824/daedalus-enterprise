@@ -37,7 +37,7 @@ export const 进公海理由显示 = (s: string): string => {
 };
 
 /** 列表「全部回收状态」能筛的几个值（地址栏 triState=），同构想页 C2 的下拉 */
-export const 三态筛选值们 = ["沉睡", "待回收", "暂缓回收中", "不计时"] as const;
+export const 三态筛选值们 = ["沉睡", "待回收", "暂缓回收中", "不计时", "驻场暂缓"] as const;
 export type 三态筛选值 = (typeof 三态筛选值们)[number];
 export const 是三态筛选值 = (v: unknown): v is 三态筛选值 => typeof v === "string" && (三态筛选值们 as readonly string[]).includes(v);
 
@@ -62,8 +62,9 @@ export function 三态标说明(x: 三态标): string {
       : `${三态叫法.待回收}：已到进公海的天数，提醒发够后自动进客户公海`;
     case "暂缓回收中": return `${三态叫法.暂缓回收中}：到期该进公海，名下有同事在推的项目，等条线总管理裁决`;
     case "不计时": return "负责人是市场成员，不计回收时间";
+    case "驻场暂缓": return "驻场暂缓：负责人驻场期间不计回收时间，回岗后接着原来的天数走";
   }
 }
 
 /** 看板卡片上点不点色点：沉睡、待回收、暂缓回收中点；不计时不点 */
-export const 看板要点 = (x: 三态标 | undefined): x is 三态标 => !!x && x.态 !== "不计时";
+export const 看板要点 = (x: 三态标 | undefined): x is 三态标 => !!x && x.态 !== "不计时" && x.态 !== "驻场暂缓";

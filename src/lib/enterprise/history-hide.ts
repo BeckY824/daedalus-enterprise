@@ -12,6 +12,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { 分片 } from "@/lib/sql-chunk";
 
 type 能改项目 = Pick<Prisma.TransactionClient, "project">;
 
@@ -23,8 +24,8 @@ export async function 清历史隐藏标记(tx: 能改项目, customerIds: reado
   const 号们 = [...new Set((Array.isArray(customerIds) ? customerIds : [customerIds]).filter((x): x is string => typeof x === "string" && x !== ""))];
   let 清掉 = 0;
   // 分段：SQLite 变量上限，Prisma 过 999 个参数的 IN 会拆不了
-  for (let i = 0; i < 号们.length; i += 500) {
-    清掉 += (await 看全部(() => tx.project.updateMany({ where: { customerId: { in: 号们.slice(i, i + 500) }, historyHideAt: { not: null } }, data: { historyHideAt: null } }))).count;
+  for (const 段 of 分片(号们, 500)) {
+    清掉 += (await 看全部(() => tx.project.updateMany({ where: { customerId: { in: 段 }, historyHideAt: { not: null } }, data: { historyHideAt: null } }))).count;
   }
   return 清掉;
 }

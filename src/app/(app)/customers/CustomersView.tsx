@@ -15,6 +15,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
+import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
   CalendarOutlined,
@@ -38,10 +39,10 @@ import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 完整导出 } from "./export-client";
 import { 签约各币 } from "./export-table";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
-import { usePoolReturnConfirm } from "./usePoolReturnConfirm";
+import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import { 转走项目预览of } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
@@ -63,7 +64,7 @@ import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/en
 import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
 import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
@@ -273,6 +274,8 @@ type Props = {
    * 页面（服务端）画好 <VerifyInbox> 递进来：这里不引它，免得客户列表连带引 projects/actions
    */
   待复核?: ReactNode;
+  /** 页顶「移交申请中 / 等我确认」条（HandoverPending，没有交接时自己不画）：从页面当插槽传进来，这样有没有交接客户页根都是 CustomersView，提交转让后条原地出现、不重挂 */
+  交接条?: ReactNode;
   /** 「仅项目」超过上限（50 位）：块上写「前 50 位」，更多去看板 */
   仅项目超了?: boolean;
   /** 进程下拉里结局的叫法（组织规则里改过的出口叫法，同项目页） */
@@ -359,7 +362,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -372,6 +375,12 @@ export default function CustomersView({
   const 放不了 = new Set(放不了ids);
   const 公海别线 = new Set(公海别线ids);
   const 领不回 = new Set(原负责人领不回ids);
+  const 领取闸ref = useRef<领取闸 | null>(null);
+  /** 惰性造：只在第一次要用时造一个，之后每次渲染不再白造 */
+  const 取领取闸 = () => (领取闸ref.current ??= 造领取闸());
+  /** 正在领取的那一行（按钮转圈）；挡下提示同一秒只弹一次 */
+  const [领取中id, set领取中id] = useState<string | null>(null);
+  const 上次挡提示 = useRef(-Infinity);
   const 分给们 = 公海分给 ?? users;
   // 服务端已取有效页的数据；只修正地址，避免二次请求与开发模式流式重定向错误。
   useEffect(() => {
@@ -451,7 +460,8 @@ export default function CustomersView({
     // 底部撤销条（PR5a showUndo）：事情已经做了，撤销 = 反着做一遍；撤销被挡时条上写原因
     showUndo({
       话: 文案,
-      毫秒: 6000,
+      // 批量转让一次转几百上千位，6 秒偏短：转 ≥100 位停 10 秒，<100 位仍 6 秒（悬停暂停照旧）
+      毫秒: 整批退回 && 原值.length >= 100 ? 10000 : 6000,
       撤销: async () => {
         if (整批退回) {
           const r = await 整批退回();
@@ -482,11 +492,14 @@ export default function CustomersView({
     if (!res.ok) return void 说(res.error, true);
     const 名 = 动作 === "放进" ? "放回公海" : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
     if (!res.updated) {
-      return void 说(动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的");
+      const 空话 = 动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的";
+      return void 说(并入无效说明(空话, res.无效说明));
     }
     const 另 = [
       res.unchanged && (动作 === "放进" ? `${res.unchanged} 位本来就在公海` : `${res.unchanged} 位已被别人领走或不在公海`),
-      res.没权限 && `${res.没权限} 位你放不了，没放（只有负责人、直属上级或总管理能放）`,
+      res.无效说明,
+      // 分配 / 领取里标了无效的上面已单独说，不再算进「你放不了」
+      res.没权限 - (res.无效 ?? 0) > 0 && `${res.没权限 - (res.无效 ?? 0)} 位你放不了，没放（只有负责人、直属上级或总管理能放）`,
       res.有订单 && `${res.有订单} 位名下有没结束的订单阶段项目，没放${res.订单项目 ? `（${res.订单项目}）` : ""}`,
       res.交接中 && `${res.交接中} 位正在转让交接中，没放`,
       res.同事在推 && `${res.同事在推} 位名下有同事负责、还没结束的项目，没放${res.同事项目 ? `（${res.同事项目}）` : ""}`,
@@ -1239,12 +1252,21 @@ export default function CustomersView({
           <div>
             <Space size={2}>
               {公海里 && 能新建和领取 && (
-                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} size="small"
-                  onClick={async () => 公海提示(await 领取([r.id]), "领取", [r.id])}>领取</Button>
+                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
+                  onClick={async () => {
+                    // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
+                    if (!取领取闸().可以领()) {
+                      const 现在 = Date.now();
+                      if (现在 - 上次挡提示.current >= 1000) { 上次挡提示.current = 现在; 说("操作太快了，请稍后再点"); }
+                      return;
+                    }
+                    set领取中id(r.id);
+                    try { 公海提示(await 领取([r.id]), "领取", [r.id]); } finally { 取领取闸().领完了(); set领取中id(null); }
+                  }}>领取</Button>
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
-              <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
+              <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>
             </Space>
@@ -1390,6 +1412,7 @@ export default function CustomersView({
           可撤销提示(res, 批量结果说法(res, `已转给 ${名}`), assignSalesOwner, () => 撤销改负责人(res.原值 ?? [], 人id, res.带过来));
         }}
       />}
+      {交接条}
       <PageHead
         title={b.customer}
         subtitle="全部档案与跟进"
@@ -1576,13 +1599,17 @@ export default function CustomersView({
                 <Button icon={<SwapOutlined rotate={90} />} aria-label="排序" title="排序" className="cust-sort-btn"><span className="cust-sort-txt">排序</span></Button>
               </Dropdown>
             ) : undefined}
+        // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
+        跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={(selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
+          // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
+          const 含页外 = selected.length > 选中行.length;
           return (
           <>
             <PrefetchOnPick />
             {/* 公海页签的老板：「分配给…」= 从公海直接分出去（出公海、记领取时间）；批量分配只换负责人、人还在公海里，这里不摆 */}
-            {!不问归属 && 公海页 && 能分配公海 && <Dropdown
+            {!含页外 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
               menu={{
                 items: 成员选项(分给们).map((o) => ({
                   key: o.value,
@@ -1608,7 +1635,7 @@ export default function CustomersView({
                 </Button></span>;
               })()}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
-            {!不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
+            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
               <>
                 <Button size="small" icon={<UserAddOutlined />}
                   // 勾的全是自己当原负责人的公海客户：领不了，灰着，原因写在旁边
@@ -1630,13 +1657,15 @@ export default function CustomersView({
                     const ids = [...selected];
                     // 确认框和工具条按钮统一叫「退回公海」（11-12 用户定 D3）
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
-                    const 问 = await 问放回公海(`把 ${ids.length} 位退回公海`, true, "退回公海", (原因) => 退回做(ids, 原因), ids.length);
+                    // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
+                    const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
                     if (问) 清空();
                     return;
                   }
                   const ids = [...selected];
                   if (await 问后果({
-                    题: `把 ${ids.length} 位放回公海`,
+                    题: 批量退回题(ids.length, `把 ${ids.length} 位放回公海`),
                     后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "6 秒内可以撤销" }],
                     是: "放回公海",
                     做: () => 退回做(ids),
@@ -1647,7 +1676,7 @@ export default function CustomersView({
               </Button>
             ))}
             {/* 批量改跟进状态：企业版不用跟进状态，不摆（10-28 去遗留 A1） */}
-            {!企业 && <Dropdown
+            {!含页外 && !企业 && <Dropdown
               menu={{
                 items: FOLLOW_STATUSES.map((s) => ({
                   key: s,
@@ -1664,7 +1693,7 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {能删 && <Button
+            {!含页外 && 能删 && <Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位

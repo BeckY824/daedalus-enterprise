@@ -10,6 +10,10 @@ import { 补客户分配, 还补的客户分配 } from "./customer-assign-way";
 import { 客户分配序号, 分配方式叫法 } from "./dict";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project/system-created";
+import { 分段写 } from "@/lib/sql-chunk";
+import { 算持有的项目 } from "@/lib/project/db";
+import { 持有上限of, 规整组织规则 } from "@/lib/project/org-rules";
+import { 字典of } from "@/lib/project/stage-dict";
 
 /**
  * 市场首次分给销售 = 转客户（X-18）。分配线索、自动分配、客户页新建项目、新客户向导、首页 AI 录入（走向导）都走这一份：
@@ -32,9 +36,16 @@ async function 分出方式叫法们(db: Prisma.TransactionClient): Promise<stri
   return [...new Set([await 分配方式叫法(0, db), await 分配方式叫法(1, db), await 分配方式叫法(2, db), 客户层分配方式])];
 }
 /** 撤销：这次从暂不分配改成分出方式的项目还成暂不分配（字典当前叫法）；where 由调用方给（还归接手人、还在线索……） */
-export async function 还成暂不分配(tx: Prisma.TransactionClient, ids: string[], where: Prisma.ProjectWhereInput): Promise<void> {
+export async function 还成暂不分配(tx: Prisma.TransactionClient, ids: string[], where: Prisma.ProjectWhereInput & { customerId?: undefined }, 客户们?: ReadonlySet<string>): Promise<void> {
   if (!ids.length) return;
-  await tx.project.updateMany({ where: { ...where, id: { in: ids }, assignMode: { in: await 分出方式叫法们(tx) } }, data: { assignMode: await 分配方式叫法(3, tx) } });
+  const 叫法们 = await 分出方式叫法们(tx);
+  const 新 = await 分配方式叫法(3, tx);
+  await 分段写(ids, async (段) => tx.project.updateMany({ where: { ...where, id: { in: await 限客户(tx, 段, where, 客户们) }, assignMode: { in: 叫法们 } }, data: { assignMode: 新 } }));
+}
+/** 客户 id 数组和项目 id 数组同时过千会超参数：客户限定不进 SQL，按项目 id 分段查出归属客户、内存里对上（同 还带过来的活）。没给客户集 = 不限 */
+async function 限客户(tx: Prisma.TransactionClient, 段: string[], where: Prisma.ProjectWhereInput, 客户们?: ReadonlySet<string>): Promise<string[]> {
+  if (!客户们) return 段;
+  return (await tx.project.findMany({ where: { ...where, id: { in: 段 } }, select: { id: true, customerId: true } })).filter((x) => 客户们.has(x.customerId)).map((x) => x.id);
 }
 
 /**
@@ -103,6 +114,42 @@ export async function 公海项目市场转(
   return { 原: 客户.salesOwnerId, 另进: await 数进手的持有项目([p.customerId], 接手人, { 同事待分配: true, 除了: [p.id] }, db) };
 }
 
+
+/** 超上限标记的留痕类型（AuditLog.entity，entityId = 接手销售）：销售管理在公海分配选人框里看到「超 n」，悬停看因哪次转入 */
+export const 超上限标记 = "持有上限超出";
+
+/**
+ * 市场转客户随客户走的项目算进接手销售的持有数（M-公海-18，客户 11-29：项目到了销售手里就是他自己的，不占名额等于给上限开暗门），
+ * 但不拦这一步转让：转完数一遍，随客户走进手的算持有的项目让他超了上限，照样转成，只记一条「超上限」标记（谁、何时、超几个、因哪次转入）。
+ * 在事务里读规则（事务占着唯一连接，不能走 getSetting）；没开上限 / 不限 / 没超 / 这次没有算持有的项目进手 = 不记
+ */
+export async function 记随转超上限(
+  tx: Prisma.TransactionClient, 接手人: string, 客户: string, 操作人: string, 项目们: string[],
+): Promise<{ 超: number; 持有: number; 上限: number } | null> {
+  if (!企业版() || !项目们.length) return null;
+  const 存 = await 看全部(() => tx.setting.findUnique({ where: { key: "orgRules" } }));
+  let 原: unknown = null;
+  try { 原 = 存 ? JSON.parse(存.value) : null; } catch { 原 = null; }
+  const 上限 = 持有上限of(规整组织规则(原 as never, 字典of(true)), 接手人);
+  if (上限 === null) return null;
+  const 持有条件 = { pooledAt: null, awaitAssignAt: null, ...算持有的项目 };
+  const 持有 = await 看全部(() => tx.project.count({ where: { ownerId: 接手人, ...持有条件 } }));
+  const 随转 = await 看全部(() => tx.project.count({ where: { id: { in: 项目们 }, ownerId: 接手人, ...持有条件 } }));
+  if (!随转 || 持有 <= 上限) return null;
+  const 超 = Math.min(持有 - 上限, 随转);
+  const 谁 = await tx.user.findUnique({ where: { id: 接手人 }, select: { name: true } });
+  const 人 = await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } });
+  await tx.auditLog.create({
+    data: {
+      userId: 操作人, userName: 人?.name ?? "", action: "over-cap", entity: 超上限标记, entityId: 接手人,
+      // 不写客户名：悬停给全组织候选人看，跨部门销管不能借它看到别部门客户名（客户在 detail.customerId）
+      summary: `${谁?.name ?? "这位成员"}这次转入 ${随转} 个项目，多超 ${超} 个（转入后持有 ${持有} / 上限 ${上限}）`,
+      detail: JSON.stringify({ customerId: 客户, 超, 持有, 上限, 随转 }),
+    },
+  });
+  return { 超, 持有, 上限 };
+}
+
 /**
  * 客户连同原负责人自己的项目、公海项目、同事待分配的项目、联系人交给销售；同事的别的项目负责人不变（P-转-07）；待办、计划还归市场（P-转-10）。
  * 被带走的项目不写分配记录（不占额度），转让痕记 随客户痕，「我分出去的」靠它显示。
@@ -130,6 +177,8 @@ export async function 市场转一位(tx: Prisma.TransactionClient, customerId: 
   const 补分配 = (await 补客户分配(tx, customerId, 客户分配序号.非自持)) ? [customerId] : [];
   const 同事在推 = new Set(带走.同事待分配.filter((x) => x.在推).map((x) => x.id));
   const 推了 = 推节点 ? await 市场分配进线索验证(tx, 带走.项目.filter((id) => !同事在推.has(id)), 接手人, 操作人) : [];
+  // 随客户走的项目算进接手人的持有数；超了上限不拦，只记标记给销售管理看（客户 11-29）
+  await 记随转超上限(tx, 接手人, customerId, 操作人, [...带走.项目, ...带走.公海项目, ...带走.同事待分配.map((x) => x.id)]);
   return { ...带走, 清待分配: [...带走.清待分配, ...待分配.map((p) => ({ id: p.id, at: p.awaitAssignAt!.toISOString() }))], 补方式, 转方式, 补分配, 推节点: 推了 };
 }
 
@@ -151,16 +200,23 @@ export async function 转客户给销售(tx: Prisma.TransactionClient, customerI
  * 一批客户一起还：同一个时刻的一次改（一批转出去的多半是同一刻进的待分配）
  */
 export async function 还待分配状态(tx: Prisma.TransactionClient, 带过来: 带走的, customerId: string | string[], 接手人: string) {
-  const 还归他 = { customerId: { in: typeof customerId === "string" ? [customerId] : customerId }, ownerId: 接手人, phase: "线索" };
+  const 客户们 = new Set(typeof customerId === "string" ? [customerId] : customerId);
+  const 还归他 = { ownerId: 接手人, phase: "线索" }; // 客户限定走内存（限客户），免得 客户 IN + 项目 IN 同句过千
   const 按时刻 = new Map<number, string[]>();
   for (const { id, at } of 带过来.清待分配 ?? []) {
     const t = new Date(at).getTime();
     if (!Number.isNaN(t)) 按时刻.set(t, [...(按时刻.get(t) ?? []), id]);
   }
-  for (const [t, ids] of 按时刻) await tx.project.updateMany({ where: { id: { in: ids }, ...还归他, result: null, pooledAt: null, awaitAssignAt: null }, data: { awaitAssignAt: new Date(t) } });
-  if (带过来.补方式?.length) await tx.project.updateMany({ where: { id: { in: 带过来.补方式 }, ...还归他, assignMode: 客户层分配方式 }, data: { assignMode: null } });
-  await 还成暂不分配(tx, 带过来.转方式 ?? [], 还归他);
-  await 还补的客户分配(tx, 带过来.补分配, 还归他.customerId.in);
+  for (const [t, ids] of 按时刻) {
+    const 条件 = { ...还归他, result: null, pooledAt: null, awaitAssignAt: null };
+    await 分段写(ids, async (段) => tx.project.updateMany({ where: { ...条件, id: { in: await 限客户(tx, 段, 条件, 客户们) } }, data: { awaitAssignAt: new Date(t) } }));
+  }
+  if (带过来.补方式?.length) {
+    const 条件 = { ...还归他, assignMode: 客户层分配方式 };
+    await 分段写(带过来.补方式, async (段) => tx.project.updateMany({ where: { ...条件, id: { in: await 限客户(tx, 段, 条件, 客户们) } }, data: { assignMode: null } }));
+  }
+  await 还成暂不分配(tx, 带过来.转方式 ?? [], 还归他, 客户们);
+  await 还补的客户分配(tx, 带过来.补分配, [...客户们]);
   // 推节点：只认 市场分配进线索验证 那一行还是最后一次节点变更的（推回潜客培育 自己核），撤销之前被人推过、判过的不动
   if (带过来.推节点?.length) await 推回潜客培育(tx, 带过来.推节点, 接手人);
 }

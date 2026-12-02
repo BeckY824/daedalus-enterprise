@@ -179,7 +179,13 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     const w = (await 客户关键词SQL("00112"))!;
     设三字索引(undefined);
     expect(w.走索引).toBe(true);
-    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+    // 连接池里别的连接可能还缓存着旧统计（全套并跑时 12-01 又挡一次）：清统计后重看，最多 5 遍，取第一遍走对索引的
+    let 计划 = "";
+    for (let i = 0; i < 5; i++) {
+      if (i) await 清统计();
+      计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
+      if (计划.includes("Customer_customerNo_key") && !/SCAN c\b/.test(计划)) break;
+    }
     expect(计划).toContain("Customer_customerNo_key");
     expect(计划).not.toMatch(/SCAN c\b/);
   });
@@ -202,7 +208,7 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
     expect(计划).toContain("VIRTUAL TABLE");
     expect(计划).toContain("MULTI-INDEX OR");
-    expect(计划).toContain("Contact_phoneKey_idx");
+    expect(计划).toContain("Contact_phoneKey2_idx");
   });
 });
 
@@ -258,6 +264,21 @@ describe("迁移 141 / 142", () => {
     expect(Number(后.c)).toBe(Number(后.d));
     expect(await 对上()).toBe(Number(后.b));
     expect((await 两边("华东测试")).新).toEqual((await 两边("华东测试")).旧);
+  });
+});
+
+describe("点分隔的国外座机（产品待办 12-03）", () => {
+  it("存成「33123.45.67.89」的客户，连写的数字、带点的写法、后几位都搜得到；删掉后搜不到", async () => {
+    await db.customer.create({ data: { id: "fts-dot", name: "点号座机客", phone: "33123.45.67.89", salesOwnerId: owner } });
+    try {
+      for (const k of ["33123456789", "+33 123.45.67.89", "3456789", "33123.45.67"]) {
+        const r = await 两边(k);
+        expect({ k, 新: r.新 }).toEqual({ k, 新: ["fts-dot"] });
+        expect({ k, 旧: r.旧 }).toEqual({ k, 旧: ["fts-dot"] });
+      }
+    } finally {
+      await db.customer.delete({ where: { id: "fts-dot" } });
+    }
   });
 });
 

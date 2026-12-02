@@ -16,14 +16,14 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, bundle: string;
-type W = { __调: Record<string, unknown[][]>; __挡?: boolean; __预览?: unknown; __render: (o?: { 持有?: { 有: number; 上限: number } | null; 候选信息?: unknown; 无效原因选项?: string[]; 能恢复?: boolean; 多人?: number; 转走?: boolean; 项目行?: boolean }) => void; __撤客户?: unknown; __撤项目?: unknown };
+type W = { __调: Record<string, unknown[][]>; __挡?: boolean; __回?: (a: unknown[]) => unknown; __预览?: unknown; __render: (o?: { 持有?: { 有: number; 上限: number } | null; 候选信息?: unknown; 无效原因选项?: string[]; 能恢复?: boolean; 多人?: number; 转走?: boolean; 项目行?: boolean }) => void; __撤客户?: unknown; __撤项目?: unknown };
 
 beforeAll(async () => {
   const plugin: Plugin = { name: "pool-confirm-boundaries", setup(b) {
     const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
     // 每个 action 记下调了什么；window.__挡 = true 时回「没权限」
     const 记 = (名: string, 成: string, 挡: string) => `async(...a)=>{const w=window;(w.__调[${JSON.stringify(名)}]=w.__调[${JSON.stringify(名)}]||[]).push(a);await new Promise(r=>setTimeout(r,60));return w.__挡?${挡}:${成}}`;
-    const 公海成 = "{ok:true,updated:a[0].length,unchanged:0,原负责人:a[0].map(id=>({id,值:''})),项目:{领到:a[2]||[],没领到:[]},给谁:{id:'u1',name:'同事'}}";
+    const 公海成 = "(window.__回?window.__回(a):{ok:true,updated:a[0].length,unchanged:0,原负责人:a[0].map(id=>({id,值:''})),项目:{领到:a[2]||[],没领到:[]},给谁:{id:'u1',name:'同事'}})";
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     stub(/customers\/pool-actions$/, `export const 领取=${记("领取", 公海成, "{ok:false,error:'只有销售、销售管理、总管理能领'}")},分配公海=${记("分配公海", 公海成, "{ok:false,error:'只有总管理和销售管理能分配'}")},撤销公海=async()=>window.__撤客户??{ok:true,updated:1};`);
@@ -471,6 +471,49 @@ it.each([
     await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe(态);
     expect(await 撤销条(page).locator(".undo-t").innerText()).toBe(应);
     expect(await 撤销条(page).innerText()).not.toContain("撤销不了");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 11-30 公海分配 / 领取混着标了无效的客户：服务端回 无效说明（逐个列名），公海页和客户列表页同一句（G13）
+const 无效话 = (动: "分" | "领") => `这几个是无效客户，没${动}：Sahara Games、另一个无效客户`;
+async function 装回(page: Page, 话: string, 分: boolean) {
+  await page.evaluate(([t, f]) => { (window as unknown as W).__回 = (a) => ({ ok: true, updated: 1, unchanged: 0, 没权限: 1, 无效: 1, 无效说明: t, 原负责人: [{ id: (a[0] as string[])[0], 值: "" }], 项目: { 领到: [], 没领到: [] }, ...(f ? { 给谁: { id: "u1", name: "同事" } } : {}) }); }, [话, 分] as [string, boolean]);
+}
+it("批量领取混着标了无效的：回执里带「是无效客户，没领」和客户名", async () => {
+  const { page, errors } = await open();
+  try {
+    await 装回(page, 无效话("领"), false);
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "c3").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("group", { name: "确认批量领取" }).getByRole("button", { name: /确\s*认/ }).click();
+    await page.locator(".pool-note").waitFor();
+    const 话 = await page.locator(".pool-note").innerText();
+    expect(话).toContain("是无效客户，没领");
+    expect(话).toContain("Sahara Games");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("批量分配混着标了无效的：回执里带「是无效客户，没分」和客户名", async () => {
+  const { page, errors } = await open();
+  try {
+    await 装回(page, 无效话("分"), true);
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "c3").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: "分配给同事" }).click();
+    await page.getByRole("option", { name: /周宁/ }).click();
+    await page.getByRole("button", { name: /下一步：分给 周宁/ }).click();
+    const 框 = page.getByRole("dialog").filter({ hasText: "分配给 周宁" });
+    await 框.waitFor();
+    await 框.getByRole("button", { name: /^分\s*配$/ }).click();
+    await page.locator(".pool-note").waitFor();
+    const 话 = await page.locator(".pool-note").innerText();
+    expect(话).toContain("是无效客户，没分");
+    expect(话).toContain("Sahara Games");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

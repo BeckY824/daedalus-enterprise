@@ -59,21 +59,21 @@ afterEach(async () => {
 });
 
 describe("已回公海：飞书按收件人合成", () => {
-  it("同一负责人 3 位客户：站内逐条 3 条，飞书原负责人 1 条汇总；第 2 次起上级也只 1 条", async () => {
+  it("同一负责人 3 位客户：站内按收件人合成 1 条，飞书原负责人 1 条；第 2 次起上级也只 1 条", async () => {
     const org = await 读组织();
     await 已回公海通知([收("c1", "一"), 收("c2", "二"), 收("c3", "三")], org, 今天);
     await 等通知推完();
-    expect(await 站内(乙, "tri-pooled:")).toHaveLength(3);
-    expect(await 站内(甲, "tri-pooled:")).toHaveLength(3);
+    expect(await 站内(乙, "tri-pooled:")).toHaveLength(1);
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(1);
     const 飞 = 发出的();
     expect(飞).toHaveLength(2);
     const 乙飞 = 飞.find((x) => x.receive_id === "ou_yi")!;
     const 甲飞 = 飞.find((x) => x.receive_id === "ou_jia")!;
-    expect(乙飞.content).toContain("3 位客户阶段期满没人处理，已回客户公海");
+    expect(乙飞.content).toContain("今天 3 位客户即将回收阶段期满没人处理，已回客户公海");
     expect(乙飞.content).toContain("客户一");
-    expect(甲飞.content).toContain("下属 3 位客户被自动收回");
+    expect(甲飞.content).toContain("下属今天 3 位客户第 2 次起被自动收回");
     const 行 = await 站内(乙, "tri-pooled:");
-    expect(行.every((n) => n.feishuStatus === "已推" && n.feishuError?.includes("合并进 1 条汇总（共 3 条）"))).toBe(true);
+    expect(行.every((n) => n.feishuStatus === "已推")).toBe(true);
   });
 
   it("只 1 位：照旧发原单条文案，不是汇总", async () => {
@@ -94,10 +94,10 @@ describe("已回公海：飞书按收件人合成", () => {
     const 条 = (id: string, 外: string) => ({ ...收(id, 外), 原负责人: 停, 第几次: 1 });
     await 已回公海通知([条("c1", "一"), 条("c2", "二")], { ...org, 离职上级: new Map([[停, 甲]]) } as typeof org, 今天);
     await 等通知推完();
-    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(1);
     const 飞 = 发出的().filter((x) => x.receive_id === "ou_jia");
     expect(飞).toHaveLength(1);
-    expect(飞[0].content).toContain("停用账号名下 2 位客户");
+    expect(飞[0].content).toContain("停用账号名下今天 2 位客户");
   });
 });
 
@@ -110,8 +110,8 @@ describe("已回公海：重扫、失败、长列表、号码打码", () => {
     await 已回公海通知(批, await 读组织(), 今天);
     await 等通知推完();
     expect(发出的()).toHaveLength(2);
-    expect(await 站内(乙, "tri-pooled:")).toHaveLength(2);
-    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+    expect(await 站内(乙, "tri-pooled:")).toHaveLength(1);
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(1);
   });
 
   it("飞书返回出错码：合并的几行都记失败且有原因，站内行在", async () => {
@@ -119,7 +119,7 @@ describe("已回公海：重扫、失败、长列表、号码打码", () => {
     await 已回公海通知([收("c1", "一"), 收("c2", "二")], await 读组织(), 今天);
     await 等通知推完();
     const 行 = await 站内(乙, "tri-pooled:");
-    expect(行).toHaveLength(2);
+    expect(行).toHaveLength(1);
     for (const n of 行) {
       expect(n.feishuStatus).toBe("失败");
       expect(n.feishuError ?? "").not.toBe("");
@@ -132,18 +132,18 @@ describe("已回公海：重扫、失败、长列表、号码打码", () => {
     await 已回公海通知([{ ...收("c1", "一"), 原负责人: 戊 }, { ...收("c2", "二"), 原负责人: 戊 }], await 读组织(), 今天);
     await 等通知推完();
     const 行 = await 站内(戊, "tri-pooled:");
-    expect(行).toHaveLength(2);
+    expect(行).toHaveLength(1);
     expect(行.every((n) => n.feishuStatus === "没推" && n.feishuError === "没绑飞书")).toBe(true);
     expect(发出的().filter((x) => x.receive_id === "ou_yi")).toHaveLength(0);
   });
 
-  it("超过 5 项：只列前 5 项，其余写「等 N 项」", async () => {
+  it("7 位客户同一组：站内 1 条、飞书 1 条，正文逐家列全（30 家以内不截）", async () => {
     await 已回公海通知(Array.from({ length: 7 }, (_, i) => 收(`c${i}`, `号${i}`)), await 读组织(), 今天);
     await 等通知推完();
     const 文 = 发出的().find((x) => x.receive_id === "ou_yi")!.content;
-    expect(文).toContain("5. 客户号4");
-    expect(文).not.toContain("6. ");
-    expect(文).toContain("等 7 项");
+    expect(文).toContain("今天 7 位客户");
+    for (let i = 0; i < 7; i++) expect(文).toContain(`客户号${i}`);
+    expect(文).not.toContain("另有");
   });
 
   it("客户名本身是号码：汇总正文不出现明文号码", async () => {
@@ -156,6 +156,23 @@ describe("已回公海：重扫、失败、长列表、号码打码", () => {
 });
 
 describe("同一人几种合成 1 条", () => {
+  it("同一上级同一轮收到两组抄送：飞书标题的家数 = 两组客户数之和", async () => {
+    const 丙 = await 建人("bing", "sales", 甲, null);
+    const 抄 = (id: string, 外: string, 负责: string) => ({ ...收(id, 外), 原负责人: 负责 });
+    const org = await 读组织();
+    // 同一轮里调两次：乙名下 3 位、丙名下 2 位，第 2 次起都抄送上级 甲 → 甲在这一轮收到 2 组（3 + 2 位）
+    await 在一轮里(async () => {
+      await 已回公海通知([抄("c1", "一", 乙), 抄("c2", "二", 乙), 抄("c3", "三", 乙)], org, 今天);
+      await 已回公海通知([抄("c4", "四", 丙), 抄("c5", "五", 丙)], org, 今天);
+    });
+    await 等通知推完();
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+    const 甲飞 = 发出的().filter((x) => x.receive_id === "ou_jia");
+    expect(甲飞).toHaveLength(1);
+    expect(甲飞[0].content).toContain("下属 5 位客户被自动收回");
+    expect(甲飞[0].content).not.toContain("下属 2 位客户");
+  });
+
   it("同一人既是原负责人又是别人的上级：飞书只 1 条，正文分段", async () => {
     // 乙 自己 1 位客户（本人），又是丁的上级：丁的 1 位客户第 2 次收回抄送乙
     const 丁 = await 建人("ding", "sales", 乙, "ou_ding");

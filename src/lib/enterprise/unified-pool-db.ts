@@ -28,6 +28,7 @@ import { 字典of, 本套位置 } from "@/lib/project/nodes";
 import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project/stage-dict";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
+import { 分片 } from "@/lib/sql-chunk";
 import { 拦原负责人 } from "./pool-rules";
 import { 能看公海小标 } from "./permissions";
 import { 权限组织 } from "./org";
@@ -238,9 +239,9 @@ async function 项目公海候选(): Promise<string[] | null> {
 type 放回留痕 = { projectId: string; userId: string; reason: string | null; fromOwnerId: string | null };
 async function 放回留痕们(ids: readonly string[]): Promise<放回留痕[]> {
   const 出: 放回留痕[] = [];
-  for (let i = 0; i < ids.length; i += 一批id数) {
+  for (const 段 of 分片(ids, 一批id数)) {
     出.push(...(await prisma.projectNodeLog.findMany({
-      where: { kind: "pool-release", projectId: { in: ids.slice(i, i + 一批id数) } },
+      where: { kind: "pool-release", projectId: { in: 段 } },
       orderBy: [{ at: "desc" }, { id: "desc" }],
       select: { projectId: true, userId: true, reason: true, fromOwnerId: true },
     })));
@@ -433,17 +434,15 @@ async function 回避掉的公海客户(): Promise<string[]> {
   // 客户留痕（CustomerOwnerLog）那路是全表过滤（约 4 万行、约 5 ms），不是走索引；点名按 一批id数（400）分批，句数随本人留痕数 / 400 涨，不随公海大小涨
   const 圈 = new Set<string>();
   const 点名取在公海的 = async (ids: readonly string[]) => {
-    for (let i = 0; i < ids.length; i += 一批id数) {
+    for (const 段 of 分片(ids, 一批id数)) {
       // 不过范围层（回避掉的恰恰是范围层看不到的），同上面几路用 看全部
-      for (const c of await 看全部(() => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) }, pool: { isNot: null } }, select: { id: true, deletedAt: true } })))) 圈.add(c.id);
+      for (const c of await 看全部(() => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { isNot: null } }, select: { id: true, deletedAt: true } })))) 圈.add(c.id);
     }
   };
   const 路们: Promise<unknown>[] = [
     看全部(() => prisma.customer.findMany({ where: { pool: { isNot: null }, salesOwnerId: 避.本人 }, select: { id: true } })).then((rs) => rs.forEach((r) => 圈.add(r.id))),
   ];
-  if (避.客户?.length) {
-    路们.push(看全部(() => prisma.customer.findMany({ where: { pool: { isNot: null }, id: { in: 避.客户! } }, select: { id: true } })).then((rs) => rs.forEach((r) => 圈.add(r.id))));
-  }
+  if (避.客户?.length) 路们.push(点名取在公海的(避.客户));
   if (避.客户 === null) {
     路们.push((async () => {
       const 日志 = await 看全部(() => prisma.customerOwnerLog.findMany({ where: 留痕, select: { customerId: true } }));
@@ -453,8 +452,8 @@ async function 回避掉的公海客户(): Promise<string[]> {
       const 项目日志 = await 看全部(() => prisma.projectNodeLog.findMany({ where: 留痕, select: { projectId: true } }));
       const pids = [...new Set(项目日志.map((l) => l.projectId))];
       const cids = new Set<string>();
-      for (let i = 0; i < pids.length; i += 一批id数) {
-        for (const p of await 看全部(() => prisma.project.findMany({ where: { id: { in: pids.slice(i, i + 一批id数) }, pooledAt: { not: null } }, select: { customerId: true } }))) cids.add(p.customerId);
+      for (const 段 of 分片(pids, 一批id数)) {
+        for (const p of await 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: { not: null } }, select: { customerId: true } }))) cids.add(p.customerId);
       }
       await 点名取在公海的([...cids]);
     })());
@@ -462,9 +461,9 @@ async function 回避掉的公海客户(): Promise<string[]> {
   await Promise.all(路们);
   const ids = [...圈];
   const 看得到 = new Set<string>();
-  for (let i = 0; i < ids.length; i += 一批id数) {
+  for (const 段 of 分片(ids, 一批id数)) {
     // 按主键问（第四轮 11-14，同 读公海页_库里分页 取这一页的资料）
-    for (const c of await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, deletedAt: true } }))) 看得到.add(c.id);
+    for (const c of await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true } }))) 看得到.add(c.id);
   }
   return ids.filter((id) => !看得到.has(id));
 }

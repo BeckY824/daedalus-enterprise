@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
-import { 搜索词, 号码片段, 号码藏着 } from "@/lib/search-keyword";
+import { 搜索词, 号码片段, 号码藏着, 子表微信联系人ids } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
@@ -25,6 +25,8 @@ export default async function ContactsPage({
   // 企业版电话设成「藏」的人不按号码搜（Y27）；开关关着照旧
   const 号码条件 = 词 && !(await 号码藏着()) ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
 
+  // 联系人号码子表里的微信号也搜得到（微信不是电话，电话「藏」着也照搜）
+  const 子表微信 = 词 ? await 子表微信联系人ids(词) : [];
   const where: Prisma.ContactWhereInput = 词
     ? {
         OR: [
@@ -32,6 +34,7 @@ export default async function ContactsPage({
           ...号码条件,
           // 搜索框写着能搜微信（2026-10-02 排查 H6）
           { wechat: { contains: 词 } },
+          ...(子表微信.length ? [{ id: { in: 子表微信 } }] : []),
           { customer: { name: { contains: 词 } } },
           // 客户名称选填（11-19）：没全称的客户按简称也搜得到他的联系人（同 relate-actions）
           { customer: { shortName: { contains: 词 } } },

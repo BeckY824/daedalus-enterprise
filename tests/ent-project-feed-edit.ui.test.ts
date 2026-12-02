@@ -54,9 +54,9 @@ beforeAll(async () => {
     // 乐观值记在旧值上、新 props 晚到又把乐观值清掉，格子显示成刷新带回的旧字（E2 K7 之后约一半的跑次撞上，11-22 查明）
     window.__详情=(x,能改=true)=>flushSync(()=>root.render(包(<ProjectDetail p={{...基,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null}/>)));
     window.__视图详情=(x)=>root.render(包(<切换视图Provider value={true}><ProjectDetail p={{...基,...x}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null}/></切换视图Provider>));
-    const 附=(id,mime='application/pdf')=>({id,name:id+'.pdf',mime,size:10,有文件:true,createdAt:'2026-10-01'});
+    const 附=(id,mime='application/pdf')=>({id,name:id+'.pdf',mime,size:10,有文件:true,createdAt:'2026-10-01',可删:'总'});
     window.__附=附;
-    window.__沟通附件=(附件,能传=true)=>root.render(包(<FollowAttachments followUpId='f1' 附件={附件} 能传={能传} 能删 on变了={()=>{window.__变了=(window.__变了||0)+1;}}/>));
+    window.__沟通附件=(附件,能传=true)=>root.render(包(<FollowAttachments followUpId='f1' 附件={附件} 能传={能传} on变了={()=>{window.__变了=(window.__变了||0)+1;}}/>));
     window.__面板=()=>root.render(包(<AttachmentsPanel 归属={{projectId:'p1'}} 分类='合同' 紧凑 on变了={()=>{window.__变了=(window.__变了||0)+1;}}/>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

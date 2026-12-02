@@ -24,12 +24,12 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
   stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -292,6 +292,39 @@ it("撞上公海转领取并记沟通（F-054）：勾了存截图，对话截�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+// 待办 736：撞同事的号走完「重复咨询」出口建成后，卡片置已处理（回执一行），不再留着可点的确认 / 忽略
+it("撞同事的号：重复咨询那一步建成后，卡片收成回执，确认键没了（再点会被撞号拦下）", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞同事", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("repeat-stub").click();
+    await page.locator(".prop-done").waitFor();
+    expect(await page.locator(".prop-ok").count()).toBe(0);
+    expect(await page.locator(".prop-done").innerText()).toContain("已交给销售");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 出口 C 没建成（框里取消 / 没交成，回调不调 建了）：卡片不置已处理，确认 / 忽略键还在、没有已处理落印（small-1129c 带来的口径，补在 1129 的 repeat-stub 上）
+it("撞同事的号：重复咨询那一步没建成（回调不调 建了），确认 / 忽略键还在、没有回执", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => { Reflect.set(window, "__撞同事", true); Reflect.set(window, "__不建", true); });
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("repeat-stub").click();
+    await page.waitForTimeout(300);
+    expect(await page.locator(".prop-done").count()).toBe(0);
+    expect(await page.locator(".prop-ok").count()).toBe(1);
+    expect(await page.locator(".prop-no").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 // 11-18：市场成员选自动分配，业务线换成可改的「分配方向」：默认 区域 → 手机号 → 我的事业部，写明来源；只写城市也算区域；判不出显示未填提示，确认不卡业务线

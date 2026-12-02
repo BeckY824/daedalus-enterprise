@@ -22,7 +22,7 @@ import { 记或发 } from "./digest-round";
 import type { 汇总种 } from "./digest-round";
 import {
   月份, 本月加额们, 生效配额, 前面几条, 计不计数, 自动候选人们, 认参与状态, 企划线索计数key, 自动分配不参与key, 不设配额key,
-  起算时刻key, 认起算时刻, 起算补, 月初of, 按行数已分, 参与状态of, 接手问题, 挂补位,
+  起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位,
   type 候选人, type 线, type 分配行, type 线索种类,
 } from "./lead-assign";
 import { 待用补位行, 放弃待补种类, 线对得上, type 补位行 } from "./invalid-makeup";
@@ -106,7 +106,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   const 额 = new Map(配额.map((q) => [q.userId, 生效配额(q.quota, 加额.get(q.userId) ?? 0)]));
   const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt })), 行们);
   const 不参与集 = new Set(不参与);
-  const 月初 = 月初of();
+  const 月初 = 月初of月(月);
   /**
    * 排序用的候选（起算补过、挂了待补）：池 = 子集（不传 = 全部）；行 = 换一份分配行（事务里重读的）；
    * 补 = 换一份待用补位（事务里重读的）；线 = 换一条线挂待补（估算两条线各算各的；不传按读的时候给的线）

@@ -290,3 +290,21 @@ describe("负责人换成市场成员（P-转-03 不会发生，只兜底）", (
     expect(await 钟()).toEqual(前);
   });
 });
+
+describe("三态开启预览按上一版三态收事实（2-B 补审第 4 条）", () => {
+  it("上一版转让归零次数和现在不同：换负责人的归零认定按上一版的，进公海数同按上一版算的结果", async () => {
+    const { 三态开启预览 } = await import("@/lib/enterprise/tri-state-db");
+    const { 算三态 } = await import("@/lib/enterprise/tri-state");
+    await 转给(人.丙.id, 10);
+    await 转给(人.乙.id, 20);
+    const 上版 = { ...默认三态规则, 开: true, 转让归零: { 次数: 1, 窗口月数: 12 } };
+    const org = await 读组织();
+    const 按现在 = await 收三态客户(prisma, [客户], 开三态(), org, 白天(300));
+    const 按上版 = await 收三态客户(prisma, [客户], { ...开三态(), 三态: 上版 }, org, 白天(300));
+    // 前提：两套规则收出来的事实不一样（第 20 天那次转让归不归零）
+    expect(JSON.stringify(按现在.get(客户)!.事实)).not.toBe(JSON.stringify(按上版.get(客户)!.事实));
+    const 今天 = 日(300);
+    const 期望 = (() => { const r = 算三态(按上版.get(客户)!.事实, 上版, 今天); return r.计时 && r.状态 === "该进公海" && !r.被挡 ? 1 : 0; })();
+    expect(await 三态开启预览(上版, 白天(300))).toEqual({ 进公海: 期望 });
+  });
+});
