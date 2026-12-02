@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { 分片 } from "@/lib/sql-chunk";
 import type { 页面种类 } from "@/lib/page-fresh";
 
 /**
@@ -18,6 +19,19 @@ const 串 = (x: { _count: unknown; _max: unknown }) => {
   return `${a._count._all}/${时(a._max.updatedAt ?? a._max.createdAt ?? a._max.at)}`;
 };
 
+/** 这些联系人上的附件：人一多，in 列表会过 SQLite 999 个参数（P2029），按分片加总条数、取最近 createdAt。没有联系人时不发查询，条数 0 */
+async function 联系人附件聚合(联系人ids: readonly string[]): Promise<聚合> {
+  let 数 = 0;
+  let 最近 = 0;
+  for (const 段 of 分片(联系人ids)) {
+    const a = await prisma.attachment.aggregate({ where: { contactId: { in: 段 } }, _count: { _all: true }, _max: { createdAt: true } });
+    数 += a._count._all;
+    const t = a._max.createdAt?.getTime() ?? 0;
+    if (t > 最近) 最近 = t;
+  }
+  return { _count: { _all: 数 }, _max: { createdAt: 最近 ? new Date(最近) : null } };
+}
+
 export async function 页面版本(种类: 页面种类, id: string, 查询: URLSearchParams): Promise<string | null> {
   if (种类 === "customer") {
     // 页面上露出的东西逐样纳入。ContactMethod 改号是「删了重建」（存联系人号码，customer-v2-db.ts）→ createdAt 换新；
@@ -34,7 +48,7 @@ export async function 页面版本(种类: 页面种类, id: string, 查询: URL
       prisma.task.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.contract.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.contactMethod.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { createdAt: true } }),
-      prisma.attachment.aggregate({ where: { contactId: { in: 联系人们.map((x) => x.id) } }, _count: { _all: true }, _max: { createdAt: true } }),
+      联系人附件聚合(联系人们.map((x) => x.id)),
       prisma.entCustomerLink.aggregate({ where: { OR: [{ customerId: id }, { otherId: id }] }, _count: { _all: true }, _max: { createdAt: true } }),
       prisma.customer.aggregate({ where: { OR: [{ referrerCustomerId: id }, { attributionCustomerId: id }] }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.projectCustomer.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { createdAt: true } }),
