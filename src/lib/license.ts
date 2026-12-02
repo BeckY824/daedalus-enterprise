@@ -2,11 +2,14 @@
  * 企业版授权文件：读取 + Ed25519 验签。
  *
  * 文件是一个 JSON：{ "授权": "<授权内容的 JSON 字符串>", "签名": "<base64>" }。
- * 签的是「授权」那个字符串的原样字节，不做重新序列化，所以不存在键序 / 空白导致验不过的问题。
+ * 签的是「授权」这个字符串经 JSON 解析后的值按 UTF-8 编码的字节；验签用同一个解析出来的字符串，
+ * 内层 JSON 不会重新序列化，所以不存在键序 / 空白导致验不过的问题。
+ * 外层 JSON 若有重复键，JSON.parse 取最后一个，验签验的也是这个最后一个，二者一致；篡改后签名对不上。
  * 公钥内置在这里，私钥不进仓库（开发用私钥在 ~/CRM/.license-private-dev.pem，正式签发另行保管）。
  *
  * 只做读取和验签，不碰数据库、不接任何业务入口。
- * 缺失、签名不对、过期、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
+ * 缺失、读不了、签名不对、过期、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
+ * 除「有效」外一律按现状能力处理，绝不全开；只有签名有效且 试验田 === true 才全开。
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -29,13 +32,14 @@ export type 授权 = {
   启用功能: string[];
   /** 签发时刻（ISO 字符串） */
   签发时间: string;
-  /** 试验田授权（CGM）：全开、不限席位和到期 */
+  /** 试验田授权（CGM）：全开、不限席位和到期。必须严格是布尔值，字符串 "false" 之类按格式错误 */
   试验田?: boolean;
 };
 
 export type 授权状态 =
   | { 状态: "有效"; 授权: 授权 }
   | { 状态: "缺失"; 原因: string }
+  | { 状态: "读不了"; 原因: string }
   | { 状态: "签名不对"; 原因: string }
   | { 状态: "过期"; 原因: string; 授权: 授权 }
   | { 状态: "格式错误"; 原因: string };
@@ -45,11 +49,25 @@ export const 内置公钥 = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAUcMDN4nmmu/QuaUbHXPeFUqInuILVoCCZ4bmxSUfygQ=
 -----END PUBLIC KEY-----`;
 
-/** 授权文件位置：ENT_LICENSE_PATH 优先，否则 CRM_DATA_DIR/license.json，再否则当前目录 license.json */
-export function 授权文件路径(): string {
+/** 加载时断言内置公钥是 ed25519，否则直接抛错（不会静默验成别的算法） */
+function 断言公钥是ed25519(pem: string): void {
+  const 类型 = crypto.createPublicKey(pem).asymmetricKeyType;
+  if (类型 !== "ed25519") throw new Error(`内置授权公钥必须是 ed25519，实际是 ${类型 ?? "未知"}`);
+}
+断言公钥是ed25519(内置公钥);
+
+/**
+ * 授权文件位置：ENT_LICENSE_PATH → CRM_DATA_DIR/license.json → DATABASE_URL 所在目录/license.json。
+ * 都没有就返回 null（不再退到当前目录，避免读到工作目录里别的文件）。写法参照 附件目录()。
+ */
+export function 授权文件路径(): string | null {
   const 指定 = process.env.ENT_LICENSE_PATH;
   if (指定) return 指定;
-  return path.join(process.env.CRM_DATA_DIR || process.cwd(), "license.json");
+  const 数据 = process.env.CRM_DATA_DIR;
+  if (数据) return path.join(数据, "license.json");
+  const url = process.env.DATABASE_URL ?? "";
+  const 库 = url.startsWith("file:") ? url.slice(5).split("?")[0] : "";
+  return 库 ? path.join(path.dirname(path.resolve(库)), "license.json") : null;
 }
 
 /** 签发（只给脚本和测试用；私钥由调用方传入，运行时代码不会调它） */
@@ -71,6 +89,7 @@ function 是授权(x: unknown): x is 授权 {
     时刻或空(o.到期) &&
     数或空(o.点数月额) &&
     typeof o.点数只记账 === "boolean" &&
+    (o.试验田 === undefined || typeof o.试验田 === "boolean") &&
     Array.isArray(o.启用功能) &&
     o.启用功能.every((f) => typeof f === "string") &&
     typeof o.签发时间 === "string" &&
@@ -78,7 +97,7 @@ function 是授权(x: unknown): x is 授权 {
   );
 }
 
-/** 验一段文件文本。不读盘，测试和读授权共用。 */
+/** 验一段文件文本。不读盘，测试和读授权共用。公钥参数只供测试使用，运行时代码一律用内置公钥。 */
 export function 验授权文本(文本: string, 公钥pem: string = 内置公钥, 现在: number = Date.now()): 授权状态 {
   let 外: unknown;
   try {
@@ -92,7 +111,9 @@ export function 验授权文本(文本: string, 公钥pem: string = 内置公钥
   }
   let 签名对 = false;
   try {
-    签名对 = crypto.verify(null, Buffer.from(o.授权, "utf8"), 公钥pem, Buffer.from(o.签名, "base64"));
+    const 签名字节 = Buffer.from(o.签名, "base64");
+    // ed25519 签名固定 64 字节，长度不对直接判不对
+    签名对 = 签名字节.length === 64 && crypto.verify(null, Buffer.from(o.授权, "utf8"), 公钥pem, 签名字节);
   } catch {
     签名对 = false;
   }
@@ -105,22 +126,25 @@ export function 验授权文本(文本: string, 公钥pem: string = 内置公钥
   }
   if (!是授权(内)) return { 状态: "格式错误", 原因: "授权内容字段不全或类型不对" };
   // 试验田授权：不看到期
-  if (!内.试验田 && 内.到期 !== null && Date.parse(内.到期) <= 现在) {
+  if (内.试验田 !== true && 内.到期 !== null && Date.parse(内.到期) <= 现在) {
     return { 状态: "过期", 原因: `授权已于 ${内.到期} 到期`, 授权: 内 };
   }
   return { 状态: "有效", 授权: 内 };
 }
 
-/** 读授权文件并验签。文件不在 → 缺失；不抛错。 */
+/** 读授权文件并验签。文件不在 → 缺失；在但读不了（权限、是目录以外的 IO 错误等）→ 读不了；不抛错。公钥参数只供测试使用。 */
 export function 读授权(选项: { 路径?: string; 公钥?: string; 现在?: number } = {}): 授权状态 {
   const 路径 = 选项.路径 ?? 授权文件路径();
+  if (!路径) {
+    return { 状态: "缺失", 原因: "没有找到授权文件位置：未设置 ENT_LICENSE_PATH、CRM_DATA_DIR，DATABASE_URL 也不是 file: 路径" };
+  }
   let 文本: string;
   try {
     文本 = fs.readFileSync(路径, "utf8");
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return { 状态: "缺失", 原因: `没有授权文件：${路径}` };
-    return { 状态: "缺失", 原因: `授权文件读不了（${code ?? "未知错误"}）：${路径}` };
+    return { 状态: "读不了", 原因: `授权文件读不了（${code ?? "未知错误"}）：${路径}` };
   }
   return 验授权文本(文本, 选项.公钥 ?? 内置公钥, 选项.现在);
 }
