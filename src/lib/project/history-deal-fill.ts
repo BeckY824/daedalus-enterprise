@@ -23,14 +23,9 @@ export async function 读历史成交补填(db: 库, 起?: Date): Promise<补填
     orderBy: { id: "asc" },
   });
   if (!项目们.length) return [];
-  const 痕们 = (
-    await 分段查(项目们.map((p) => p.id), (段) =>
-      db.auditLog.findMany({
-        where: { entity: "Project", entityId: { in: 段 }, detail: { contains: `"类":"${补填留痕类}"` } },
-        select: { id: true, entityId: true, userName: true, at: true },
-      }),
-    )
-  ).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // 守门只认「分段查 ( ids, (段) => ... in: 段」同一行，所以这句写成一行
+  const 痕们 = (await 分段查(项目们.map((p) => p.id), (段) => db.auditLog.findMany({ where: { entity: "Project", entityId: { in: 段 }, detail: { contains: `"类":"${补填留痕类}"` } }, select: { id: true, entityId: true, userName: true, at: true } })))
+    .sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // 一单补填过又清掉再补填：取最后一条
   const 最后 = new Map(痕们.map((l) => [l.entityId!, l]));
   const 行们 = 项目们.map((p): 补填行 => {
