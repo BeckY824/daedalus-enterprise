@@ -14,7 +14,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 算回填计划, 写回填, 汇总表, 动作of } from "@/lib/enterprise/pool-prev-owner-backfill";
-import { 对拍, 互补成立 } from "@/lib/enterprise/pool-prev-owner-compare";
+import { 对拍, 互补成立, 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-compare";
 
 let 序号 = 0;
 const 人 = async (key: string) => (await raw.user.create({ data: { email: `${key}@x`, name: key, title: "", role: "SALES", password: "x" } })).id;
@@ -143,10 +143,14 @@ describe("回填：dry 不写，真写后值对，重复跑没有变化", () => 
 
 describe("对拍：旧算法 vs 按列", () => {
   it("回填之后每位在职员工两个集合完全相同（0 不一致）；回填之前列是空的，会报出不一致", async () => {
-    const 前 = await 对拍(raw);
+    const 前 = await 对拍(raw, prisma);
     expect(前.不一致人数).toBeGreaterThan(0);
     await 写回填(raw, await 算回填计划(raw), () => {});
-    const 后 = await 对拍(raw);
+    忘掉企业版范围(); // 每人范围有 10 秒缓存：前一次对拍缓存了「还没有回避」，不忘掉的话下面核到的是旧值（看 === 总 蒙混过去）
+    const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+    const 总p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null } });
+    expect(await 以谁的身份(甲, () => prisma.project.count({ where: { pooledAt: { not: null }, deletedAt: null } }))).toBeLessThan(总p); // 核到的是新值
+    const 后 = await 对拍(raw, prisma);
     expect(后.在职人数).toBeGreaterThanOrEqual(3);
     expect(后).toMatchObject({ 不一致人数: 0, 不一致: [], 互补不成立人数: 0 });
   });
@@ -162,20 +166,50 @@ describe("对拍：旧算法 vs 按列", () => {
     expect((await 对拍(raw)).不一致人数).toBe(2);
   });
 
-  it("可空列的坑：包 2 会用的「为空或不是我」写法在列为空时不误挡——互补核对成立", async () => {
-    const r = await 对拍(raw); // 没回填、列全空
+  it("可空列的坑：回填前列全空，限定层（team-scope 回避条件）不误挡——互补核对成立", async () => {
+    const r = await 对拍(raw, prisma); // 没回填、列全空：甲看到的在公海行 = 全部
     expect(r.互补不成立人数).toBe(0);
   });
 
-  it("可空列的坑：写成 NOT { 列: 我 } 会把列为空的行错挡掉，互补核对报得出（Prisma / SQLite 下 NOT (空 = 我) 是 NULL）", async () => {
-    // 回填前：在公海的项目 / 客户列全空。朴素写法数出来的「能看到」是 0，对不上总数
-    expect(await 互补成立(raw, 甲, (id) => ({ NOT: { poolPrevOwnerId: id } }))).toBe(false);
-    expect(await 互补成立(raw, 甲, (id) => ({ poolPrevOwnerId: { not: id } }))).toBe(false);
-    expect(await 互补成立(raw, 甲)).toBe(true);
-    // 回填后仍有列为空的在公海行（导入无主 / 没留痕占位）：朴素写法照样报，默认写法成立
+  it("可空列的坑：回填后仍有列为空的在公海行（导入无主 / 没留痕占位），限定层只挡列是我的、空列的照样看得到；互补核对成立且真的比了个数", async () => {
     await 写回填(raw, await 算回填计划(raw), () => {});
-    expect(await 互补成立(raw, 甲, (id) => ({ NOT: { poolPrevOwnerId: id } }))).toBe(false);
-    expect(await 互补成立(raw, 甲)).toBe(true);
+    忘掉企业版范围(); // 范围有 10 秒缓存，回填前别处可能已缓存了空回避
+    const 总p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null } });
+    const 空p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: null } });
+    const 甲p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: 甲 } });
+    expect(空p).toBeGreaterThan(0); // 空列的行确实存在（不然这条测不到坑）
+    expect(甲p).toBeGreaterThan(0);
+    const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+    const 甲看到的 = await 以谁的身份(甲, () => prisma.project.count({ where: { pooledAt: { not: null }, deletedAt: null } }));
+    // 甲回避自己放回的 + 他放走的客户名下的项目；空列的行（导入无主、没留痕）一个不少
+    expect(甲看到的).toBeLessThan(总p);
+    expect(甲看到的).toBeGreaterThanOrEqual(总p - 甲p - 1); // 减去客户连带的（客户「退过两次」那一位名下的没进线索公海项目不算公海行，不影响这个数）
+    expect((await 对拍(raw, prisma)).互补不成立人数).toBe(0);
+    expect(await 互补成立(raw, 甲, prisma)).toBe(true);
+  });
+
+  it("甲放走的公海客户下面挂着一个不在公海的已结束项目：回避集合里有它，但不在公海、不进个数，互补照样成立", async () => {
+    const 甲放走的 = await 客户(占位, t("12 10:00")); await 客户痕(甲放走的, 甲, 占位, t("12 10:00"));
+    const 已结束 = await 项目(甲放走的);
+    await raw.project.update({ where: { id: 已结束 }, data: { result: "输单" } });
+    await 写回填(raw, await 算回填计划(raw), () => {});
+    忘掉企业版范围();
+    const { 新回避集合 } = await import("@/lib/enterprise/pool-prev-owner-compare");
+    const 集合 = await 新回避集合(raw, 甲);
+    expect(集合.项目.has(已结束)).toBe(true); // 集合里有（旧算法口径按客户算回避），但它不在公海
+    expect(集合.客户.has(甲放走的)).toBe(true);
+    expect(await 互补成立(raw, 甲, prisma)).toBe(true);
+    expect((await 对拍(raw, prisma)).互补不成立人数).toBe(0);
+  });
+
+  it("可空列的坑（证据）：朴素写 NOT { 列: 我 } / { not: 我 } 会把空列的行一起挡掉；公共写法 为空或不是我 不会", async () => {
+    await 写回填(raw, await 算回填计划(raw), () => {});
+    const 在 = { pooledAt: { not: null }, deletedAt: null };
+    const 总 = await raw.project.count({ where: 在 });
+    const 是我 = await raw.project.count({ where: { ...在, poolPrevOwnerId: 甲 } });
+    expect(await raw.project.count({ where: { ...在, NOT: { poolPrevOwnerId: 甲 } } })).toBeLessThan(总 - 是我);
+    expect(await raw.project.count({ where: { ...在, poolPrevOwnerId: { not: 甲 } } })).toBeLessThan(总 - 是我);
+    expect(await raw.project.count({ where: { ...在, ...(为空或不是我(甲) as object) } })).toBe(总 - 是我);
   });
 });
 
@@ -246,6 +280,21 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     const 应写 = new Map((await 算回填计划(raw)).客户.map((r) => [r.id, r.应写]));
     expect(应写.get(c)).toBeNull();
     expect(应写.get(c2)).toBe(甲);
+  });
+
+  it("跨批：A 批创建、留痕落在不相干的 B 批窗口里 → 照补；只有 kind=update 导入行的 → 照补（只认 create）", async () => {
+    const A = await 批次(t("10 10:00"), t("10 10:30"));
+    const B = await 批次(起, 止);
+    const 跨 = await 客户(占位, t("20 10:00"));
+    await 导入行(A.id, "customer", 跨);
+    await 导入行(B.id, "customer", await 客户(占位, t("20 10:00"))); // B 批自己有别的客户，和 跨 无关
+    await 客户痕(跨, 甲, 占位, 秒(起, 5));
+    const 只更新 = await 客户(占位, t("20 10:00"));
+    await raw.entImportRow.create({ data: { batchId: B.id, entity: "customer", externalId: `ext-${只更新}`, targetId: 只更新, kind: "update", before: "{}", written: "{}" } });
+    await 客户痕(只更新, 甲, 占位, 秒(起, 5));
+    const 应写 = new Map((await 算回填计划(raw)).客户.map((r) => [r.id, r.应写]));
+    expect(应写.get(跨)).toBe(甲);
+    expect(应写.get(只更新)).toBe(甲);
   });
 
   it("项目：窗口内的不补、窗口外的照补；对拍（旧集合同样排导入）在回填后 0 不一致", async () => {
