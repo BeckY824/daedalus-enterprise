@@ -30,7 +30,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -40,6 +40,10 @@ import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
+import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能发起客户背调 } from "@/lib/research/ent-store";
+import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
@@ -124,6 +128,12 @@ export default async function CustomerDetailPage({
     // 只负责项目的人（用户 11-12 定）：客户看不到、名下有自己负责的项目 = 受限详情（只读卡 + 只有自己的项目）；别的照旧 404
     const 受限 = 只项目 ? await 读受限客户详情(me, id, sp.project ?? null) : null;
     if (!受限) notFound();
+    // 被并走的项目负责人一般不是客户负责人，会落在这条受限分支：同样给「已并入 → 留下的项目 · 合并异议」那一行。
+    // 数据同正常分支（读项目区 已带 已并入 / 跨并待确认，只含我自己负责的项目），不多放客户信息
+    if (受限.项目区.当前) {
+      const 并 = 受限.项目区.当前.p.已并入 ?? null;
+      受限.项目区.已并入口 = <MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />;
+    }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
   }
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
@@ -162,12 +172,15 @@ export default async function CustomerDetailPage({
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
   const aiP = llmEnabled();
+  // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
+  const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
-    号, users, channels, 挂来的, 另挂, 只项目几样,
+    号藏, users, channels, 挂来的, 另挂, 只项目几样,
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
-    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复, 凭证们,
+    三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
+    归属人们, 组织, 凭证们,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -186,7 +199,7 @@ export default async function CustomerDetailPage({
           // 售后回访（11-25）：客户负责人、在不在公海手上就有，判交付结清项目能不能记时不再查
           客户页沟通两样(me, customer.id, 页面看得到的客户, { 客户负责人: customer.salesOwnerId, 客户在公海: !!customer.pool }),
           页面可选项("transfer"),
-          prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }),
+          待办计划P!,
         ])
       : null,
     客户来源线索(customer.id),
@@ -247,27 +260,54 @@ export default async function CustomerDetailPage({
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
+    // E-560 第 6 项：计划块里别人名下的计划（市场转销售后留在市场手里的）淡显、只读、标出是谁的；自己的行为不变。
+    // 负责人名单跟上面各句并行取（直接用待办计划那 20 条的 ownerId，不等 只项目几样），不多一轮串行往返
+    企
+      ? (待办计划P ?? Promise.resolve([] as { ownerId: string }[]))
+          .then(async (待办们) => {
+            const 负责人们 = [...new Set([...待办们, ...customer.plans].map((p) => p.ownerId))];
+            if (!负责人们.some((x) => x !== me.id)) return {} as Record<string, { name: string; bizRole: string | null }>;
+            const [us, ms] = await Promise.all([
+              prisma.user.findMany({ where: { id: { in: 负责人们 } }, select: { id: true, name: true } }),
+              prisma.entMember.findMany({ where: { userId: { in: 负责人们 } }, select: { userId: true, bizRole: true } }),
+            ]);
+            return Object.fromEntries(us.map((u) => [u.id, { name: u.name, bizRole: ms.find((m) => m.userId === u.id)?.bizRole ?? null }]));
+          })
+      : Promise.resolve({} as Record<string, { name: string; bizRole: string | null }>),
+    企 ? 权限组织() : Promise.resolve(null),
     凭证们P,
   ]);
+  // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
+  const 在公海 = !!customer.pool;
+  const 号 = 公海脱敏(号藏, 在公海);
+  const 文字 = 公海脱敏文字(在公海);
+  // 挂来的联系人（主客户是别家）：主客户在公海里，号码按公海打码，不因挂在这位名下就露出来
+  const 挂来主在公海 = 企 && !在公海 && 挂来的.length ? await 在公海的客户们(挂来的.map((x) => x.主客户.id)) : new Set<string>();
   const 冷项目 = 三态?.冷 ?? {};
   if (项目区) 项目区.页签们 = 项目区.页签们.map((t) => (冷项目[t.id] != null ? { ...t, 冷天数: 冷项目[t.id] } : t));
   // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
-    项目区.已并入口 = <MergedIntoLine 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+    项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
   }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
-  // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺照旧（同联系人老三格的口径）
-  const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
-  const 联系人一行 = (c: (typeof customer.contacts)[number]) => ({
+  const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
+  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
+  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
+  // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
+  const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
+    const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海);
+    const 字 = 公海脱敏文字(在公海 || 主在公海);
+    const 电 = 公海脱敏(号藏, 在公海 || 主在公海);
+    return {
     id: c.id,
     name: c.name,
     position: c.position,
-    phone: 号(c.phone, { 负责人: customer.salesOwnerId, 客户: customer.id }),
-    email: c.email,
-    wechat: c.wechat,
+    phone: 电(c.phone, { 负责人: customer.salesOwnerId, 客户: customer.id }),
+    email: 字(c.email),
+    wechat: 字(c.wechat),
     isPrimary: c.isPrimary,
-    remark: c.remark,
+    remark: 公海文字打码(c.remark, 在公海 || 主在公海),
     updatedAt: c.updatedAt.toISOString(),
     ...(企
       ? {
@@ -276,10 +316,11 @@ export default async function CustomerDetailPage({
           hobby: c.hobby,
           address: c.address,
           // 带上 id 和 默认（主号，12-15 第三批 B）：「设为主号」按 id 认那一行（号码打了码认不出），主号那一行标「主号」
-          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 打码种类.has(x.kind) ? 号(x.value, { 负责人: customer.salesOwnerId, 客户: customer.id }) : x.value })),
+          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 出(x.kind, x.value, { 负责人: customer.salesOwnerId, 客户: customer.id }) })),
         }
       : {}),
-  });
+    };
+  };
 
   // 客户转让框里「指定分配 / 自动分配」的选择（客户 11-17）：市场成员 + 暂不分配的客户才摆，判定和服务端 客户自动分配 同一份
   const 能自动分 = 企 && !customer.pool && !!customer.salesOwnerId && (await 页面可自动分配(me, { id: customer.id, salesOwnerId: customer.salesOwnerId, bizLine: customer.bizLine, pool: null }));
@@ -291,7 +332,6 @@ export default async function CustomerDetailPage({
     ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
-  const 组织 = await 权限组织();
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   return (
     <CustomerDetail
@@ -363,6 +403,8 @@ export default async function CustomerDetailPage({
       })() : undefined}
       只能看的格={await 只能看的格P}
       管理员只读={企 && 只读角色(me, 组织)}
+      // 企业版客户背调卡（11-12）：能编辑这位客户的人才摆发起按钮；只读 / 只读管理员 / 切换视图只看历史。服务端发起时再判一遍（ent-store.ts 客户背调挡）
+      企业背调={企 ? { 开: await 客户背调开着(), 能发起: !只读 && !(await 正在切换视图()) && 能发起客户背调(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织) } : undefined}
       // 资料格给不给点、摆不摆笔：和 patchCustomer / patchCustomerRegion 的 改客户挡 同一口径（PR #401 实操：总管理看别人的、公海客户原来有笔存不了）
       // 公海里改的入口不摆，删按删除挡另判（#403 审查）：删联系人 = deleteContact 的 删除挡（负责人本人或系统管理员）；删联系人附件 = access.ts 公海里只按系统管理员
       资料改挡={企 && !只读 ? await (async () => {
@@ -424,7 +466,7 @@ export default async function CustomerDetailPage({
         touchpoint: customer.touchpoint,
         expectedSignAt: scheduleValue(customer.expectedSignAt, customer.expectedSignOn),
         lastFollowAt: customer.lastFollowAt?.toISOString() ?? null,
-        remark: customer.remark,
+        remark: 公海文字打码(customer.remark, 在公海),
         referrerCustomerId: customer.referrerCustomerId,
         channelId: customer.channelId,
     channelName: customer.channel?.name ?? null,
@@ -440,14 +482,14 @@ export default async function CustomerDetailPage({
         pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}) } : null,
         ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
-        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp, { 负责人: customer.salesOwnerId, 客户: customer.id }) }; })(),
+        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp, { 负责人: customer.salesOwnerId, 客户: customer.id }), wechat: 文字(x.wechat), email: 文字(x.email), alibabaId: 文字(x.alibabaId) }; })(),
         updatedAt: customer.updatedAt.toISOString(),
       }}
       contacts={[
         ...customer.contacts.map((c) => ({ ...联系人一行(c), ...(另挂[c.id] ? { 另挂: 另挂[c.id] } : {}) })),
         // 挂来的：主要联系人说的是主客户那边的，在这位客户上不算
         ...挂来的.map((x) => ({
-          ...联系人一行(x.contact),
+          ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
           isPrimary: false,
           挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: x.主客户.name, 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
         })),
@@ -457,11 +499,11 @@ export default async function CustomerDetailPage({
         amount: 签约金额(c),
         currency: 签约币种(c),
         signedAt: c.signedAt.toISOString(),
-        remark: c.remark,
+        remark: 公海文字打码(c.remark, 在公海),
       }))}
       tasks={customer.tasks.map((t) => ({
         id: t.id,
-        title: t.title,
+        title: 公海文字打码(t.title, 在公海),
         dueAt: scheduleValue(t.dueAt, t.dueOn),
         dueHasTime: t.dueHasTime,
         done: t.done,
@@ -471,24 +513,27 @@ export default async function CustomerDetailPage({
         customer.plans[0]
           ? {
               id: customer.plans[0].id,
-              subject: customer.plans[0].subject,
+              subject: 公海文字打码(customer.plans[0].subject, 在公海),
               plannedAt: scheduleValue(customer.plans[0].plannedAt, customer.plans[0].plannedOn)!,
               plannedHasTime: customer.plans[0].plannedHasTime,
               method: customer.plans[0].method,
               updatedAt: customer.plans[0].updatedAt.toISOString(),
+              他人: 标过的计划?.他人 ?? false,
+              可操作: 标过的计划?.可操作 ?? true,
+              标签: 标过的计划?.标签 ?? null,
             }
           : null
       }
-      followUps={汇总 ? 汇总.rows : customer.followUps.slice(0, 50).map(serializeFollowHistory)}
+      followUps={汇总 ? 汇总.rows : customer.followUps.slice(0, 50).map((f) => serializeFollowHistory(f, 在公海))}
       followUpsHasMore={汇总 ? 汇总.hasMore : customer.followUps.length > 50}
       被遮沟通={汇总?.被遮 ?? null}
       跟进去处={跟进去处}
       // 「跟进」菜单里的「转让」（P14 第 3 条）：同客户列表批量转让，选人后问原因（字典 transfer）
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id } : undefined}
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
-      待办计划={待办计划
-        ? 待办计划
-            .map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) }))
+      待办计划={标过的待办计划
+        ? 标过的待办计划
+            .map((p) => ({ id: p.id, subject: 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

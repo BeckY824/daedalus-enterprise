@@ -14,8 +14,8 @@ import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
-import { 认回打码号, 号键 } from "@/lib/phone";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
@@ -51,6 +51,7 @@ import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -432,6 +433,8 @@ export async function saveFollowUp(input: FollowUpInput) {
         const 写了 = await tx.followUp.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data: { ...data, ...推进版本(input.版本) } });
         if (写了.count === 0) return { ok: false as const, error: 版本冲突 };
         // 存的时候无效、这次改成有效：记下首次有效时刻（客户三态额度判「实时」用；不论三态开关，内容没变不查库）
+        // 二期（P-沟通-16 ③）：改了内容重判「和自己上一条一字不差」（内容没变不查库）；放在记首次有效之前，首次有效才认得到新的重复标记
+        if ((改前.content ?? "").trim() !== (data.content ?? "").trim()) await 记重复标记(tx, input.id);
         await 记首次有效(tx, input.id, 改前.content, data.content, now);
         await 跟着改待办(input.customerId, 改前, data, tx);
         改了 = 沟通改了哪些(改前, data);
@@ -440,6 +443,8 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
+        // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
+        await 记重复标记(tx, id);
         if (会带待办(data) && data.status !== "已完成") 待办id = (await tx.task.create({ data: { title: 待办标题(data), dueAt: data.dueAt!, dueOn: data.dueOn, dueHasTime: data.dueHasTime, customerId: input.customerId, ownerId: user.id } })).id;
       }
       // 企业版改沟通（11-19）：留痕写「改了沟通」和改了哪几格；一格没变（点了保存没改）不留，免得列表上标「已修改」
@@ -969,11 +974,17 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       子表里还没有行的老联系人，号码几行是拿老三格拼的，电话也从联系人表认回
     */
     const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
+    let 打码对不上 = false;
+    const 用过 = new Map<string, number>();
     const 交的号们 = 企业版() && input.企业 && Array.isArray(input.企业.号码们)
-      ? input.企业.号码们.map((r) => (r && typeof r.value === "string" && r.value.includes("*")
-          ? { ...r, value: 原号们.find((o) => o.kind === r.kind && 认回打码号(r.value, o.value) === o.value)?.value ?? r.value }
-          : r))
+      ? input.企业.号码们.map((r) => {
+          if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
+          const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
+          if ("不认" in 认) { 打码对不上 = true; return r; }
+          return { ...r, value: 认.号 };
+        })
       : null;
+    if (打码对不上) return { ok: false as const, error: 打码号对不上话 };
     // 只验新加的、改过的行（11-17）：原来就有、一字没动的老号（导入进来的、改规矩之前存的）照原样留着，不挡改别的格
     const 号 = 交的号们 ? await 验联系人号码们(交的号们, 原?.contactMethods.map((x) => x.kind) ?? [], 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])) : []) : null;
     if (号 && !号.ok) return 号;
@@ -1259,9 +1270,12 @@ export async function deleteContact(id: string) {
       detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
+    // 公海里的客户：撤销快照交回界面的联系方式也打公海码（删 + 撤销不能当成取号的口子）；企业版撤销按回收站原行拿回，不读快照里的号
+    const 在公海 = 企业版() && (await 在公海的客户们([c.customerId])).has(c.customerId);
+    const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, me.id), email: c.email, wechat: c.wechat, remark: c.remark,
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海, me.id), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
@@ -1288,7 +1302,7 @@ export async function deleteUnassignedContact(id: string) {
     刷新联系人();
     const 快照: 删掉的联系人 = {
       哪种: "未归属",
-      id: u.id, name: u.name, position: u.position, phone: await 快照号码(u.phone, me.id), email: u.email, wechat: u.wechat, remark: u.remark,
+      id: u.id, name: u.name, position: u.position, phone: await 快照号码(u.phone, false, me.id), email: u.email, wechat: u.wechat, remark: u.remark,
       fromCustomerId: u.fromCustomerId, fromCustomerName: u.fromCustomerName, followUpIds: u.followUpIds,
       ownerId: u.ownerId,
       wasPrimary: u.wasPrimary,
@@ -1305,8 +1319,8 @@ export async function deleteUnassignedContact(id: string) {
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
 /** 负责人 = 删除的人（能删的只有记录负责人本人 / 系统管理员，教练叠加的人在自己范围内 = 照别的角色显示） */
-async function 快照号码(p: string | null, 负责人?: string | null) {
-  return 企业版() ? (await 号码脱敏器())(p, { 负责人 }) : p;
+async function 快照号码(p: string | null, 在公海 = false, 负责人?: string | null) {
+  return 企业版() ? 公海脱敏(await 号码脱敏器(), 在公海)(p, { 负责人 }) : p;
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */

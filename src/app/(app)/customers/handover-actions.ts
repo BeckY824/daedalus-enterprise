@@ -35,8 +35,10 @@ import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 import { 不能当负责人 } from "@/lib/owners";
 import { notify } from "@/lib/enterprise/notify";
+import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
   kind: 交接种类;
@@ -81,13 +83,6 @@ function 读个数(s: string): Record<string, number> {
   }
 }
 
-/** 一次 in 查带多少个 id：SQLite 一句的参数个数有上限，客户多的交接分段查 */
-const 每段 = 500;
-async function 分段查<T>(ids: string[], 查: (段: string[]) => Promise<T[]>): Promise<T[]> {
-  const 出: T[] = [];
-  for (let i = 0; i < ids.length; i += 每段) 出.push(...(await 查(ids.slice(i, i + 每段))));
-  return 出;
-}
 
 /**
  * 每笔待确认的转让，确认那一刻会一起转来几个项目（「全部 N 个项目（同事在推的项目不随客户转）」那半句）。
@@ -107,8 +102,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
   if (!要数.length) return 句;
   // 进公海前负责人（同 公海前负责人）：最近一条「换到现负责人」的进公海记录的 from，没有就是现负责人
   const 进公海前 = new Map<string, string | null>();
-  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: "pool-release" },
+  const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { customerId: true, toOwnerId: true, fromOwnerId: true, at: true, id: true },
   }));
@@ -319,16 +313,26 @@ export async function 确认交接(id: string): Promise<结果> {
   // 只看他本人发起的（byUserId = fromUserId）：上级发起的老转让交接不受这条管
   if (h.byUserId === h.fromUserId && (await 待分配占位的客户(prisma, h.fromUserId, ids)).size) return { ok: false, error: 待分配转让不能生效 };
   // 发起之后名下线索进了验证（X-77）：先不确认，验证走完或撤回验证再来；交接留在待确认
-  const 验 = await 客户有验证中线索(prisma, (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids }, salesOwnerId: h.fromUserId }, select: { id: true } }))).map((c) => c.id));
+  const 验 = await 客户有验证中线索(prisma, (await 分段查(ids, (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: { id: true } })))).map((c) => c.id));
   if (验) return { ok: false, error: 验 };
   const org = await 权限组织();
   // 改客户负责人、名下的活和项目跟着走、核持有上限，一个事务做完（M-公海-18，11-11）：超了整笔回滚，交接还是待确认、什么都没转
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
+    // 12-22 审查 M5：交出人名下这几位客户（或名下随客户走的项目）上有转让异议还在「待裁定」的，不能再转；裁定后再确认，交接留在待确认。
+    // 查在事务里、了结之前（拦下就什么都不写）；只查此刻还归交出人的（已换了人的本来就不转）。离职交接（上面两条分支）照常放行：人走了总要有人接，撤回时转手工退回（口径 B3 默认）
+    const 名下 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: 显名列 }));
+    // 整批查一次（交接几十上百位时不逐位各查一次）；命中了才逐位找第一个，名字用在拦话里
+    if (名下.length && (await 客户有未裁定异议(tx, 名下.map((c) => c.id)))) {
+      for (const c of 名下) {
+        const 拦 = await 客户有未裁定异议(tx, [c.id]);
+        if (拦) return { 话: `「${客户显名(c)}」有${拦.includes("合并异议") ? "合并" : "转让"}异议待裁定；交接留在待确认，裁定后再确认` };
+      }
+    }
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
-    const 还归他 = (await tx.customer.findMany({ where: { id: { in: ids }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } })).map((c) => c.id);
-    if (还归他.length) await tx.customer.updateMany({ where: { id: { in: 还归他 } }, data: { salesOwnerId: me.id } });
+    const 还归他 = (await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
+    for (const 段 of 分片(还归他)) await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: me.id } });
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);
@@ -336,6 +340,7 @@ export async function 确认交接(id: string): Promise<结果> {
   }, { timeout: 30_000 })));
   if (!整批.ok) return { ok: false, error: 整批.超 };
   if (!整批.值) return { ok: false, error: 已处理 };
+  if ("话" in 整批.值 && 整批.值.话 !== undefined) return { ok: false, error: 整批.值.话 };
   const { 换, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 同事待分配随客户通知(h.byUserId, me.id, 同事待分配);

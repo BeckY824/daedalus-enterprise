@@ -146,6 +146,15 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
+  EntCustomerResearch: {
+    customerId: "背调的是哪位客户，发起时从客户页带来、服务端判过能编辑",
+    state: "整份背调状态 JSON，背调跑完系统存",
+    report: "按背调状态生成的报告正文，系统算",
+    createdById: "发起背调的人，当前登录账号",
+    createdByName: "发起人当时的名字，从当前登录账号抄",
+    usage: "这次搜了几次、读了几页等用量摘要，系统记",
+  },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
   EntLeadAssign: {
@@ -368,6 +377,31 @@ const 派生: Record<string, Record<string, string>> = {
     doneById: "谁了结的，系统打上",
     reason: "转让原因，发起时从字典「转让原因」里选（可不选），存当时的叫法，不改",
   },
+  /*
+    转让异议（2026-11-27，12-22 第 2 阶段，迁移 20261203210000-ent-transfer-objection）：一行 = 一位受影响的人对一次转让里一个对象的异议权，是「账」。
+    转让做成时系统记一行「可提」，本人在 /objections 提交一次（带「可提」条件，只成一次），之后只有裁定动作（B 段）推状态。没有直接改某一格的入口。
+  */
+  EntTransferObjection: {
+    ownerLogId: "哪次转让（换负责人记录），转让时定；项目合并类为空",
+    mergeId: "哪次项目合并（跨负责人并的合并记录），项目合并类异议才有，只建结构、流程另做",
+    customerId: "哪位客户，转让时定",
+    projectId: "哪个项目（项目异议才有），转让时定",
+    kind: "项目 / 客户 / 项目合并，转让或合并时定",
+    targetKey: "唯一键：项目 id 或 customer，转让时定",
+    targetName: "对象名（转让当时的叫法），转让时定",
+    objectorUserId: "谁有权提，转让时定",
+    operatorUserId: "让这次转让生效的人，转让时定；裁定人按他算",
+    toOwnerId: "转让当时的新负责人，转让时定",
+    status: "可提 → 待裁定 → 裁定结果，只有提异议、裁定两个动作能改",
+    expiresAt: "转让那一刻 + 30 天，转让时定",
+    reason: "异议理由，提交时写一次",
+    submittedAt: "提交那一刻，系统打上",
+    judgeIds: "裁定人们，提交时按「让变动生效那位的上一级」算好",
+    judgeRole: "裁定人是哪一级（条线总管理 / 系统管理员），提交时定",
+    judgeNote: "裁定说明（B 段），裁定时写",
+    judgedAt: "裁定那一刻（B 段），系统打上",
+    judgedById: "谁裁定的（B 段），系统打上",
+  },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
     kind: "首次 / 同步 / 定冲突，建批时定",
@@ -495,6 +529,9 @@ const 派生: Record<string, Record<string, string>> = {
     invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
+    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
+    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
+    commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
@@ -628,6 +665,15 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
   },
+  EntFollowUpInvalid: {
+    followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
+  },
+  EntFollowUpP2Pending: {
+    followUpId: "哪条沟通，4 个待定入口带出时系统建（迁移 199）", entry: "哪个入口带出的，系统写", at: "记下的那一刻，系统写",
+  },
+  EntFollowUpDup: {
+    followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 197）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
+  },
   EntLeadMakeup: {
     userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",
     projectId: "哪条线索判了无效，判死时系统记",
@@ -672,6 +718,14 @@ const 派生: Record<string, Record<string, string>> = {
     status: "已放回 / 待审批 / 已批准 / 已驳回 / 已作废：放回、批准、驳回、撤销、失效时系统写", reason: "选的退回原因，放回时照存", opts: "批准后照这个放（如验证放行），系统写",
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
+  },
+  EntProjectMergeRequest: {
+    fromProjectId: "被并走的项目，发起时系统写（lib/enterprise/project-merge-request.ts，迁移 20261203210100-ent-project-merge-request）", fromOwnerId: "被并走的原负责人，发起时系统取项目负责人",
+    intoProjectId: "留下的项目，发起时系统写", intoOwnerId: "留下项目的负责人，发起时系统取", customerId: "两个项目同属的客户，发起时系统取",
+    byUserId: "谁发起的，当前登录账号", confirmerIds: "确认人名单，发起时系统按原负责人的实线上级 / 同线条线总管理 / 系统管理员算", confirmerRole: "确认人是哪一级，系统写",
+    status: "待确认 / 执行中 / 已合并 / 已拒绝 / 已失效 / 已撤回，系统按确认、拒绝、到期、再判、撤回写", reason: "拒绝、失效、撤回的一句原因，系统写",
+    snapshot: "发起时两个项目的快照，系统写（确认时比四项）", at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算",
+    endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时为空）", mergeId: "确认后的合并单，系统写",
   },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",

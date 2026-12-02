@@ -3,7 +3,7 @@ vi.mock("next/cache", () => ({ revalidatePath() {} }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "big-boss", name: "总管理", role: "ADMIN" }, 打码: false }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
 // 打码走的还是 号码脱敏器 这一个出口：这里只换掉「藏不藏」的判断，看主联系人另查以后号码照样过它
-vi.mock("@/lib/enterprise/phone-mask", () => ({ 号码脱敏器: async () => (p: string | null) => (当前.打码 && p ? `***${p.slice(-4)}` : p) }));
+vi.mock("@/lib/enterprise/phone-mask", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/enterprise/phone-mask")>()), 号码脱敏器: async () => (p: string | null) => (当前.打码 && p ? `***${p.slice(-4)}` : p) }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出, 导出客户 } from "@/app/(app)/customers/export-action";

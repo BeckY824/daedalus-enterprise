@@ -6,10 +6,13 @@ import type { 起算时刻们, 起算键 } from "@/lib/enterprise/since-readonly
 
 export type 起算行 = { id: string; 标: string; 值: string | null; 坏?: boolean };
 
-/** 超时自动转卡下的两行 */
-export const 超时转起算行 = (s: 起算时刻们): 起算行[] => [
+/**
+ * 超时自动转卡下的只读行：开关总览的卡两行都放；
+ * 组织规则原卡下方「历史数据起算」已有可改的 HistoryFromRow（系统管理员能改、别人只读），只放第一行（含历史 = false）
+ */
+export const 超时转起算行 = (s: 起算时刻们, 含历史 = true): 起算行[] => [
   { id: "reply-since", 标: "从这个时刻起算超时", 值: s.超时转, 坏: s.存坏.includes("超时转" satisfies 起算键) },
-  { id: "reply-history", 标: "历史数据从这个时刻起算", 值: s.历史起算, 坏: s.存坏.includes("历史起算") },
+  ...(含历史 ? [{ id: "reply-history", 标: "历史数据从这个时刻起算", 值: s.历史起算, 坏: s.存坏.includes("历史起算") }] : []),
 ];
 /** 重复咨询验证时限卡下的一行 */
 export const 验证时限起算行 = (s: 起算时刻们): 起算行[] => [

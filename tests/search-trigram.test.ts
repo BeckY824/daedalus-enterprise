@@ -120,7 +120,9 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     // 改过的：旧名、旧号搜不到，新的搜得到；删了的不出
     expect((await 两边("改过名")).新).toEqual(["fts-01"]);
     expect((await 两边("示例词组")).新).toEqual(["fts-02"]);
-    expect((await 两边("900999")).新).toEqual(["fts-03"]);
+    // fts-03 在公海（i % 3 === 0）：公海客户只认整号，WhatsApp 片段搜不到、整号搜得到（2026-12-01）
+    expect((await 两边("900999")).新).toEqual([]);
+    expect((await 两边("+44 7700 900999")).新).toEqual(["fts-03"]);
     expect((await 两边("华东测试")).新).not.toContain("fts-05");
     // 两个字的中文照样搜得到
     expect((await 两边("测试")).新!.length).toBeGreaterThan(5);
@@ -208,7 +210,7 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN SELECT c.id FROM "Customer" c WHERE ${w.sql} AND +c."deletedAt" IS NULL`, ...w.values)).map((r) => r.detail).join(" | ");
     expect(计划).toContain("VIRTUAL TABLE");
     expect(计划).toContain("MULTI-INDEX OR");
-    expect(计划).toContain("Contact_phoneKey_idx");
+    expect(计划).toContain("Contact_phoneKey2_idx");
   });
 });
 
@@ -264,6 +266,21 @@ describe("迁移 141 / 142", () => {
     expect(Number(后.c)).toBe(Number(后.d));
     expect(await 对上()).toBe(Number(后.b));
     expect((await 两边("华东测试")).新).toEqual((await 两边("华东测试")).旧);
+  });
+});
+
+describe("点分隔的国外座机（产品待办 12-03）", () => {
+  it("存成「33123.45.67.89」的客户，连写的数字、带点的写法、后几位都搜得到；删掉后搜不到", async () => {
+    await db.customer.create({ data: { id: "fts-dot", name: "点号座机客", phone: "33123.45.67.89", salesOwnerId: owner } });
+    try {
+      for (const k of ["33123456789", "+33 123.45.67.89", "3456789", "33123.45.67"]) {
+        const r = await 两边(k);
+        expect({ k, 新: r.新 }).toEqual({ k, 新: ["fts-dot"] });
+        expect({ k, 旧: r.旧 }).toEqual({ k, 旧: ["fts-dot"] });
+      }
+    } finally {
+      await db.customer.delete({ where: { id: "fts-dot" } });
+    }
   });
 });
 

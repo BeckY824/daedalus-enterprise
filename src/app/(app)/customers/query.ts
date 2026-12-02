@@ -2,7 +2,8 @@ import { scheduleValue } from "@/lib/schedule-date";
 import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { dayjs, maskPhone } from "@/lib/utils";
+import { dayjs } from "@/lib/utils";
+import { 公海脱敏, 公海脱敏文字, 公海文字打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
@@ -561,8 +562,12 @@ export type 客户行 = ReturnType<typeof 成客户行>;
  * 导出不走这里（导出口径另说，见 export-action.ts）
  */
 export function 成列表行(r: 取到的行, 号: (p: string, 记录?: { 负责人?: string | null; 客户?: string | null }) => string): 客户行 {
-  const 行 = 成客户行(r, 号);
-  if (!r.pool) return 行;
-  const 打 = <T extends string | null | undefined>(p: T): T => (p ? (maskPhone(p) as T) : p);
-  return { ...行, phone: 打(行.phone), extra: { ...行.extra, whatsapp: 打(行.extra.whatsapp) } };
+  // 公海里的客户（E-628 三）：号码在服务端打公海码（手机前 3 后 4、座机只留区号），微信、邮箱只留前 2 位，领回才看全；
+  // 藏的角色照旧先藏（公海脱敏 藏优先）。成客户行 里电话、WhatsApp 都过传进去的 号，所以这里换一个公海的出口就行
+  if (!r.pool) return 成客户行(r, 号);
+  const 公 = 公海脱敏(号 as 号码出口, true) as (p: string, 记录?: { 负责人?: string | null; 客户?: string | null }) => string;
+  const 行 = 成客户行(r, 公);
+  const 字 = 公海脱敏文字(true);
+  // 备注里写的号码也打公海码（审查必改 1）；客户名、项目名不动
+  return { ...行, remark: 公海文字打码(行.remark, true), extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) } };
 }

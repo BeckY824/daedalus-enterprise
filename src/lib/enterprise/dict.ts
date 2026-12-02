@@ -7,6 +7,7 @@
  */
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
 import { 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "./view-as";
 import type { EntDictItem, Prisma } from "@/generated/prisma";
@@ -33,7 +34,10 @@ const 默认id = (kind: 字典种类, i: number) => 号id(kind, 默认号of(kind
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
-/** 几个人同时第一次读同一类时，别人刚建好的那项会撞唯一键 = 已经有了，跳过（10-30 CI 压测撞出来的） */
+/**
+ * 几个人同时第一次读同一类时，别人刚建好的那项会撞唯一键 = 已经有了，跳过（10-30 CI 压测撞出来的）。
+ * 注意：吞 P2002 依赖 SQLite 语句级回滚——撞键的那条语句自己回滚、外层事务照常可继续；换成别的库（整个事务作废）这里要改
+ */
 async function 建了就算(建: PromiseLike<unknown>) {
   try {
     await 建;
@@ -62,7 +66,8 @@ async function 企业字典本体(kind: 字典种类, db: Prisma.TransactionClie
     await 补换默认(kind, db);
     await 删多出的旧默认(kind, db);
   }
-  if (kind === "custType") await 并入客户属性(db);
+  // 补缺那段「查最大排序 → 逐个建」包进一笔事务，两个人同时第一次读客户类型时不交错（调用方已给事务就沿用）
+  if (kind === "custType") await (db === prisma ? 查完再写((tx) => 并入客户属性(tx)) : 并入客户属性(db));
   if ((await db.entDictItem.count({ where: { kind } })) === 0) {
     for (const [i, name] of 字典定义[kind].默认.entries()) {
       await 建了就算(db.entDictItem.upsert({ where: { kind_name: { kind, name } }, update: {}, create: { id: 默认id(kind, i), kind, name, sort: 默认位置(kind, i), active: !停用.includes(name) } }));
@@ -158,16 +163,26 @@ async function 删多出的旧默认(kind: 字典种类, db: Prisma.TransactionC
  * 不因为默认又往后加了几项就被一起补回来；没有记号（从没补过）的才按全部默认补
  */
 const 补新记号 = (kind: 字典种类) => `entDict.defaultAdded.${kind}`;
-const 补到 = (kind: 字典种类) => Math.max(...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+// 没有默认项的类（运营策略等）补到第 0 号；Math.max 不带 0 会对空数组得 -Infinity（11-30 c2 上写进了一行 -Infinity）
+const 补到 = (kind: 字典种类) => Math.max(0, ...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+/** 记号读成数：NaN（含非数字串）当没写过；±Infinity 照常比较（不改「删了不补回」的口径） */
+const 记号数 = (v: string | null | undefined): number | undefined => {
+  if (v == null) return undefined;
+  const n = Number(v);
+  return Number.isNaN(n) ? undefined : n;
+};
 async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient) {
   const value = String(补到(kind));
+  // 默认为空的类（channelStrategy）每次读都走到这里：值没变就不写，别白白顶掉 Setting.updatedAt、让设置缓存失效
+  if ((await db.setting.findUnique({ where: { key: 补新记号(kind) }, select: { value: true } }))?.value === value) return;
   await db.setting.upsert({ where: { key: 补新记号(kind) }, update: { value }, create: { key: 补新记号(kind), value } });
 }
 async function 补新默认(kind: 字典种类, 停用: readonly string[], db: Prisma.TransactionClient) {
   const { 默认 } = 字典定义[kind];
   const 记 = await db.setting.findUnique({ where: { key: 补新记号(kind) } });
-  if (记 && Number(记.value) >= 补到(kind)) return;
-  const 补过到 = 记 ? Number(记.value) || 0 : 0;
+  const 已补到 = 记号数(记?.value);
+  if (已补到 !== undefined && 已补到 >= 补到(kind)) return;
+  const 补过到 = 已补到 ?? 0;
   const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true } });
   const 缺 = 默认.flatMap((name, i) => (默认号of(kind, i) < 补过到 || 现有.some((x) => x.id === 默认id(kind, i)) || 现有.some((x) => x.name === name) ? [] : [{ name, i }]));
   if (缺.length) {
@@ -318,8 +333,8 @@ function 修补记号们(kind: 字典种类): string[] {
 /** 修补都做过了：企业字典本体 这时只会读不会写，返回的就是这一类按 sort、createdAt 排的全部行 */
 function 修补都做过(kind: 字典种类, 记: ReadonlyMap<string, string>, 有行: boolean): boolean {
   if (!有行) return false;
-  const 补新 = 记.get(补新记号(kind));
-  if (补新 === undefined || !(Number(补新) >= 补到(kind))) return false;
+  const 补新 = 记号数(记.get(补新记号(kind)));
+  if (补新 === undefined || !(补新 >= 补到(kind))) return false;
   return 修补记号们(kind).every((k) => 记.has(k));
 }
 async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字典种类, EntDictItem[]>> {
@@ -531,15 +546,25 @@ export async function 加字典项(me: { id: string; role: string }, kind: unkno
   const n = 规整名(name);
   if (typeof n !== "string") return { ok: false, ...n };
   await 企业字典(k);
-  const 有 = await prisma.entDictItem.findUnique({ where: { kind_name: { kind: k, name: n } } });
-  if (有) {
-    if (有.active) return { ok: false, error: `已经有「${n}」了` };
-    await prisma.entDictItem.update({ where: { id: 有.id }, data: { active: true } });
-    return { ok: true, id: 有.id };
+  // 查同名、查最大排序、写：一笔事务里做完；同时加同名的，后到的撞唯一键，回「已经有了」不抛
+  try {
+    return await 查完再写(async (tx) => {
+      const 有 = await tx.entDictItem.findUnique({ where: { kind_name: { kind: k, name: n } } });
+      if (有) {
+        if (有.active) return { ok: false as const, error: `已经有「${n}」了` };
+        await tx.entDictItem.update({ where: { id: 有.id }, data: { active: true } });
+        return { ok: true as const, id: 有.id };
+      }
+      const 末 = await tx.entDictItem.aggregate({ where: { kind: k }, _max: { sort: true } });
+      const r = await tx.entDictItem.create({ data: { kind: k, name: n, sort: (末._max.sort ?? -1) + 1 } });
+      return { ok: true as const, id: r.id };
+    });
+  } catch (e) {
+    const t = (e as { meta?: { target?: unknown } } | null)?.meta?.target;
+    const 撞名 = Array.isArray(t) ? t.some((x) => String(x).includes("name")) : typeof t === "string" ? t.includes("name") : true;
+    if ((e as { code?: string })?.code === "P2002" && 撞名) return { ok: false, error: `已经有「${n}」了` };
+    throw e;
   }
-  const 末 = await prisma.entDictItem.aggregate({ where: { kind: k }, _max: { sort: true } });
-  const r = await prisma.entDictItem.create({ data: { kind: k, name: n, sort: (末._max.sort ?? -1) + 1 } });
-  return { ok: true, id: r.id };
 }
 
 /** 改名 / 停用 / 启用。不删：停用的不能再选，已经用过的照样显示 */

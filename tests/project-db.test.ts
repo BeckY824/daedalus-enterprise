@@ -221,9 +221,10 @@ describe("组员角色字典", () => {
 });
 
 describe("异常类别字典", () => {
-  it("第一次读补上默认 2 个（固定 id），再读不重复", async () => {
-    expect((await 异常类别字典()).map((r) => [r.id, r.name])).toEqual([["dispute-cancel", 默认异常类别们[0]], ["stalled", 默认异常类别们[1]]]);
-    expect((await 异常类别字典()).length).toBe(2);
+  it("第一次读补上默认 3 个（固定 id），再读不重复", async () => {
+    expect((await 异常类别字典()).map((r) => [r.id, r.name])).toEqual([["dispute-cancel", 默认异常类别们[0]], ["stalled", 默认异常类别们[1]], ["void", "作废"]]);
+    expect(默认异常类别们).toEqual(["纠纷取消", "项目停滞", "作废"]);
+    expect((await 异常类别字典()).length).toBe(3);
   });
 
   it("只有老板能加、能改；名字空、太长、重名拦", async () => {
@@ -235,7 +236,7 @@ describe("异常类别字典", () => {
     expect(await 加异常类别(老板, "项目停滞")).toMatchObject({ ok: false, error: expect.stringContaining("已经有") });
     const r = await 加异常类别(老板, " 延期 ");
     expect(r).toMatchObject({ ok: true });
-    expect((await 异常类别字典()).at(-1)).toMatchObject({ name: "延期", sort: 2 });
+    expect((await 异常类别字典()).at(-1)).toMatchObject({ name: "延期", sort: 3 });
     expect(await 改异常类别(乙, r.id!, { name: "延误" })).toMatchObject({ ok: false });
     expect(await 改异常类别(老板, r.id!, { name: "纠纷取消" })).toMatchObject({ ok: false });
     expect(await 改异常类别(老板, r.id!, { name: "延误" })).toEqual({ ok: true });
@@ -249,7 +250,7 @@ describe("异常类别字典", () => {
     const 现在 = await prisma.project.findUniqueOrThrow({ where: { id: p.id }, include: { exceptionCategory: true } });
     expect(现在.exceptionCategory).toMatchObject({ name: "纠纷取消", active: false });
     expect(await 加异常类别(老板, "纠纷取消")).toEqual({ ok: true, id: "dispute-cancel" });
-    expect((await 异常类别字典()).filter((r) => r.active).length).toBe(2);
+    expect((await 异常类别字典()).filter((r) => r.active).length).toBe(3);
   });
 });
 

@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import type { 换负责人记录 } from "@/lib/owner-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 系统 } from "@/lib/project/timeout";
@@ -16,8 +17,9 @@ import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
  * 放在换负责人的同一个事务里写：负责人改了、记录没写上的情况不会有
  */
 /** market-assign = 客户第一次从市场成员分给销售（P-转-03、P-公海-11）：算分配、不算转客户，只是记录分得出。
- *  overdue-assign = 超时未跟进自动转时客户随线索给了接手人（lib/enterprise/reply-overdue.ts，11-17）：同样算分配、不算转客户 */
-export type 换负责人种类 = "assign" | "market-assign" | "claim" | "pool-assign" | "deactivate" | "undo" | "pool-release" | "overdue-assign";
+ *  overdue-assign = 超时未跟进自动转时客户随线索给了接手人（lib/enterprise/reply-overdue.ts，11-17）：同样算分配、不算转客户
+ *  repeat-sleep-assign = 重复咨询遇沉睡客户自动分配时客户随线索给了接手人（lib/enterprise/repeat-sleep.ts，E-706）：同上，但三态钟归零（换人方式「重复咨询分配」，不计转让次数） */
+export type 换负责人种类 = "assign" | "market-assign" | "claim" | "pool-assign" | "deactivate" | "undo" | "pool-release" | "overdue-assign" | "repeat-sleep-assign";
 
 /**
  * 挂靠审批人跟着客户负责人走（P-挂靠-02，企业版 11-10）：客户换了负责人，还待处理、还没转过上级的挂靠申请，审批人换成新负责人。
@@ -42,8 +44,9 @@ export async function 取转让留痕(ids: readonly string[], 原因: string): P
   const 出 = new Map<string, 转让留痕>();
   if (!ids.length) return 出;
   const [客户们, 重复们] = await 看全部(() => Promise.all([
-    prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: { id: true, lastFollowAt: true } }),
-    prisma.project.groupBy({ by: ["repeatOfCustomerId"], where: { repeatOfCustomerId: { in: [...ids] } }, _count: { _all: true } }),
+    // 一次转上千位客户：整串 in 过 SQLite 参数上限会 P2029，分段查（各段键不重叠，groupBy 结果直接拼）
+    分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, lastFollowAt: true } })),
+    分段查(ids, (段) => prisma.project.groupBy({ by: ["repeatOfCustomerId"], where: { repeatOfCustomerId: { in: 段 } }, _count: { _all: true } })),
   ]));
   const 次 = new Map(重复们.map((r) => [r.repeatOfCustomerId as string, r._count._all]));
   for (const c of 客户们) 出.set(c.id, { 原因, 最近跟进: c.lastFollowAt ?? null, 重复咨询: 次.get(c.id) ?? 0 });
@@ -114,11 +117,12 @@ export async function 是我刚换的(撤: { customerId: string; 原: string; �
   if (!撤.length) return new Set();
   // 只取时限内的记录：最近一条若早于时限，时限内就没有记录，等于撤不了；最近一条在时限内，它也就是时限内最近的那条
   const 起 = new Date(Date.now() - 撤销时限毫秒);
-  const 记录 = await 看全部(() => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: [...new Set(撤.map((x) => x.customerId))] }, at: { gte: 起 } },
+  // 一次撤上千位：大 IN 要分段，orderBy 的 at、id 也要 select，不然 Prisma 拆批合并时 panic（no entry found for key）
+  const 记录 = (await Promise.all(分片([...new Set(撤.map((x) => x.customerId))], 400).map((段) => 看全部(() => prisma.customerOwnerLog.findMany({
+    where: { customerId: { in: 段 }, at: { gte: 起 } },
     orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { customerId: true, userId: true, fromOwnerId: true, toOwnerId: true },
-  }));
+    select: { id: true, at: true, customerId: true, userId: true, fromOwnerId: true, toOwnerId: true },
+  }))))).flat();
   const 最近 = new Map<string, (typeof 记录)[number]>();
   for (const r of 记录) if (!最近.has(r.customerId)) 最近.set(r.customerId, r);
   return new Set(撤.filter((x) => {
@@ -140,6 +144,21 @@ export async function 公海前负责人(tx: Pick<Prisma.TransactionClient, "cus
     select: { id: true, customerId: true, fromOwnerId: true },
   }));
   return r?.fromOwnerId ?? 旧;
+}
+
+/**
+ * 公海前负责人 的批量版：一批客户各自的「进公海前负责人」，回 客户 id → 那位（结果逐位和逐位调 公海前负责人 一致）。
+ * 每位客户 旧 不同：按客户分段拉 pool-release 记录（orderBy 的 at、id 也要 select），再在内存里留 to === 该客户的 旧 的，
+ * 去掉合并挪来的，取最近一条；没有记录 = 旧 自己
+ */
+export async function 公海前负责人们(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entCustomerMerge">, 客户们: { id: string; 旧: string }[]): Promise<Map<string, string>> {
+  const 旧of = new Map(客户们.map((c) => [c.id, c.旧]));
+  const 记录 = await 分段查([...旧of.keys()], (段) => tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, customerId: true, toOwnerId: true, fromOwnerId: true } }), { 每段: 400 });
+  const 对得上 = 记录.filter((r) => r.toOwnerId === 旧of.get(r.customerId));
+  const 出 = new Map<string, string>();
+  for (const r of await 去掉合并挪来的(tx, 对得上)) if (!出.has(r.customerId)) 出.set(r.customerId, r.fromOwnerId ?? 旧of.get(r.customerId)!);
+  for (const [id, 旧] of 旧of) if (!出.has(id)) 出.set(id, 旧);
+  return 出;
 }
 
 /**
@@ -203,6 +222,11 @@ export async function 删被撤的换负责人记录(
   /** 谁撤的（三态 T7 撤销留痕记他）；不传记原转让人 */
   撤销人?: string,
 ): Promise<void> {
+  // 上千位一起撤：按客户分段（每位只看自己最近那条，段与段互不相干）
+  if (Array.isArray(customerId) && customerId.length > 400) {
+    for (const 段 of 分片(customerId, 400)) await 删被撤的换负责人记录(tx, 段, from, to, 撤销人);
+    return;
+  }
   // 一批客户（同一个 from → to）一次查、一次删：每位只删自己最近那条
   const 们 = await tx.customerOwnerLog.findMany({
     where: { customerId: { in: typeof customerId === "string" ? [customerId] : customerId }, fromOwnerId: from, toOwnerId: to, NOT: { kind: "pool-release" } },

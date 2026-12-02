@@ -459,7 +459,9 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
   it("待审批的线索不进超时扫描的链（链上的查询排除它）", () => {
     const 源 = readFileSync("src/lib/enterprise/reply-overdue.ts", "utf8");
     expect(源).toContain("待审批的项目ids(prisma)");
-    expect(源).toContain("id: { notIn: 待审批们 }");
+    // a5626188：大数组 notIn 改成内存滤（不进 SQL，免得过千超参数），语义同：待审批的不进链；行为断言见 ent-sql-chunk-1203.test.ts 的「待审批的不起链」
+    expect(源).toContain(".filter((p) => !待审批挂.has(p.id))");
+    expect(源).not.toContain("id: { notIn: 待审批们 }");
     expect(readFileSync("src/lib/project/db.ts", "utf8")).toContain("待审批放回的线索退出超时回收");
   });
 

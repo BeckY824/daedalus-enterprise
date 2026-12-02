@@ -20,6 +20,7 @@
  * 项目行一律客户池；同一位客户的几行在 筛排 里并成一行（并客户池），补这一页 按里面每个项目补完再并
  */
 import { prisma } from "@/lib/prisma";
+import { 客户有电话们 } from "@/lib/enterprise/unified-pool-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
 import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
@@ -294,7 +295,7 @@ export async function 内存读公海页(me: { id: string; name: string; role?: 
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: !!名单条件 });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));
   const 当前页 = Math.min(Math.max(1, page), 页数);
-  const 这页 = await 补这一页(me, 骨, 行.slice((当前页 - 1) * pageSize, 当前页 * pageSize));
+  const 这页 = await 加有电话(await 补这一页(me, 骨, 行.slice((当前页 - 1) * pageSize, 当前页 * pageSize)));
   // 不数时不带这一格（和改前的返回逐字段一样）
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 行.length : 筛排(全部行, { ...sp, 号码不全: "1" }, { 按项目: !!名单条件 }).行.length;
   // 审核 11-18 统计 P2-2：总数里几位客户、几个项目（新写法同口径，对拍一起核）
@@ -321,4 +322,10 @@ async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>,
     const x = 进程们([p], 骨.字典);
     return [{ ...客, id: `c:${p.customerId}:${p.id}`, projectId: p.id, 项目名: p.name, 进程: x.进程, 进程明细: null }];
   });
+}
+
+/** 「有无电话」一列（E-628 三）是后加的：对拍的老写法没有它，两边都在这里补成同一个口径（客户行才有） */
+export async function 加有电话<T extends { 种: string; customerId: string }>(页: T[]): Promise<(T & { 有电话?: boolean })[]> {
+  const 有 = await 客户有电话们(页.filter((r) => r.种 === "客户").map((r) => r.customerId));
+  return 页.map((r) => (r.种 === "客户" ? { ...r, 有电话: 有.has(r.customerId) } : r));
 }

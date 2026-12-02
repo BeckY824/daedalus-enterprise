@@ -25,6 +25,8 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 占锁 } from "@/lib/proc-lock";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
+import { 提醒关键部门名变动, type 关键名变动 } from "@/lib/enterprise/org-sync-dept-warn";
 import { 建组织, 上级设置问题, 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 是业务角色, 部门最多层数, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 连接键, 当前联网, 读连接配置 } from "@/lib/enterprise-import/adapter";
@@ -274,11 +276,13 @@ export async function 同步通讯录(源: 通讯录来源, opts: { 用户?: Act
     const s = await 读通讯录设置(源);
     const 用户 = opts.用户 ?? (await 记名的人(s.开的人Id));
     try {
-      const r = await 写进去(源, s, 本, 现在);
+      const 变动 = new Map<string, 关键名变动>();
+      const r = await 写进去(源, s, 本, 现在, 变动);
       if (用户 && r.结果 === "成功") {
         await recordAudit({ user: 用户, action: "sync", entity: "EntOrgSync", entityId: 源, summary: `同步${名}通讯录：${r.话}`, detail: { 报告: r.报告 } });
       }
       if (r.结果 === "成功") 忘掉企业版范围();
+      if (变动.size) await 提醒关键部门名变动(源, 通讯录来源名[源], [...变动.values()], 用户);
       return r;
     } catch (e) {
       console.error(`[企业版通讯录] ${源}`, e);
@@ -317,7 +321,8 @@ async function 记名的人(id: string | null): Promise<Actor | null> {
   return u ?? null;
 }
 
-async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date): Promise<通讯录一次结果> {
+
+async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date, 变动: Map<string, 关键名变动> = new Map()): Promise<通讯录一次结果> {
   const 名 = 通讯录来源名[源];
   const 报告: string[] = [];
   return prisma.$transaction(
@@ -355,6 +360,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
         }
         if (id) {
           const 原 = 部门有.get(id)!;
+          if (原.name !== name && 丢掉的兜底键(原.name, name).length) 变动.set(id, { deptId: id, 旧名: 原.name, 新名: name });
           if (原.name !== name || (原.parentId ?? null) !== parentId || 原.sort !== d.排序) {
             await tx.entDept.update({ where: { id }, data: { name, parentId, sort: d.排序 } });
             改了++;
@@ -564,6 +570,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
           continue;
         }
         await tx.entDept.delete({ where: { id } });
+        if (丢掉的兜底键(部门有.get(id)!.name, "").length) 变动.set(id, { deptId: id, 旧名: 部门有.get(id)!.name, 新名: null });
         改了++;
       }
 

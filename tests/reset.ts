@@ -10,10 +10,13 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看全部 } from "@/lib/team-scope";
 
 /** 企业版软删（P9）：deleteMany 默认只删没进回收站的，清库要连回收站里的一起清 */
 export function resetDb() {
-  return 看已删(清空);
+  // 清库按全量清：不加限定。上个用例留下的企业版范围 / 身份会让 customer、followUp 的 deleteMany 只删到「看得见」的行，
+  // 看不见的留着，最后 user.deleteMany 撞外键（12-03 ent-repeat-sleep-readonly 紧跟 assign 文件时偶发）
+  return 看已删(() => 看全部(清空));
 }
 
 async function 清空() {
@@ -86,6 +89,8 @@ async function 清空() {
   await prisma.entMergeApprover.deleteMany();
   await prisma.entReleaseCap.deleteMany();
   await prisma.entMergeRequest.deleteMany();
+  // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：不挂外键，单独清
+  await prisma.entProjectMergeRequest.deleteMany();
   await prisma.entCustomerMerge.deleteMany();
   // 疑似重复清单「不是同一个人」（12-15 第三批 C）：不挂外键，各自清
   await prisma.customerNotDupe.deleteMany();
@@ -93,6 +98,7 @@ async function 清空() {
   await prisma.entLeadVerify.deleteMany();
   await prisma.entFollowUpMark.deleteMany();
   await prisma.entHandover.deleteMany();
+  await prisma.entTransferObjection.deleteMany();
   await prisma.entDictItem.deleteMany();
   await prisma.entDept.deleteMany();
   await prisma.user.deleteMany();

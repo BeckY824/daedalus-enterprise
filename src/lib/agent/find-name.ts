@@ -16,11 +16,13 @@
  */
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 包含模式, 号码片段, 号码藏着, 客户关键词条件, 客户号码条件, 线索关键词条件 } from "@/lib/search-keyword";
+import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件 } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 
 /** 一张表里的命中 */
@@ -51,12 +53,16 @@ export function 像号码(q: string): string | null {
  */
 async function 号码命中的id(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
   const p = 包含模式(片段);
+  const 键们 = 整号键们(片段);
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
   const [联系人, 散的, 渠道] = await Promise.all([
     取(
-      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)) LIMIT 200`,
+      // 公海客户名下的联系人只认整号（防片段试探打码号，整号键们）；不在公海的照旧包含
+      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ((NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)))${键们.length ? ` OR (EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} IN (${键们.map(() => "?").join(", ")}) OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} IN (${键们.map(() => "?").join(", ")}))))` : ""}) LIMIT 200`,
       p,
       p,
+      ...键们,
+      ...键们,
     ),
     取(`SELECT id FROM "UnassignedContact" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 200`, p),
     取(`SELECT id FROM "Channel" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 200`, p),
@@ -100,7 +106,7 @@ export async function 名字在别处(名: string, 号: 脱敏函数, 法: 怎�
     prisma.contact.findMany({
       where: 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 },
       take: 每表最多,
-      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, salesOwnerId: true } } },
+      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } } },
     }),
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
     prisma.unassignedContact.findMany({
@@ -138,7 +144,7 @@ export async function 名字在别处(名: string, 号: 脱敏函数, 法: 怎�
       条数: 联系人.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人.map((c) => ({ 姓名: c.name, 电话: 号(c.phone, { 负责人: c.customer?.salesOwnerId, 客户: c.customerId }), 职位: c.position ?? null, 微信: c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
+        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone, { 负责人: c.customer?.salesOwnerId, 客户: c.customerId }), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -243,7 +249,7 @@ async function 一轮(词: string, 号: 脱敏函数, 叫: (v: string) => string
     out.push({
       表: "客户",
       条数: 客户.length,
-      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c), { 负责人: c.salesOwnerId, 客户: c.id }), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c), { 负责人: c.salesOwnerId, 客户: c.id }), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
         ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })),

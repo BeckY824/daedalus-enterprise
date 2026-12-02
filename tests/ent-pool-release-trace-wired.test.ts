@@ -22,12 +22,13 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 退回原因选项, 批准放回 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveContact, deleteContact, detachContact } from "@/app/(app)/customers/[id]/actions";
 import { 设为主号, 解除挂靠, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { 记放回留痕, 标记改联系人, 放回留痕字段 } from "@/lib/enterprise/pool-release-trace";
 import { 项目历史页 } from "@/app/(app)/customers/[id]/history-data";
+import { beijingDay } from "@/lib/business-clock";
 import { saveBusiness, getBusiness } from "@/lib/business";
 
 type 人 = { id: string; name: string; role: string };
@@ -137,6 +138,46 @@ describe("放回项目公海接上留痕", () => {
     const r = await 以(乙, () => 放回项目公海(p, "字典里没有的原因"));
     expect(r.ok).toBe(false);
     expect((await 日志们("Project", p)).filter((l) => l.detail?.includes(放回留痕字段))).toHaveLength(0);
+  });
+});
+
+describe("E-612 放回审批通过后也留痕", () => {
+  const 垫满 = () => raw.entReleaseCap.createMany({ data: Array.from({ length: 20 }, (_, i) => ({ userId: 乙.id, day: beijingDay(new Date()), kind: "customer", targetId: `垫-${i}`, status: "已放回" })) });
+
+  it("项目：乙改联系人后放回挂审批，上级批准执行放回 → 项目上写放回留痕（标记 + 原因）", async () => {
+    await 垫满();
+    const k = await 客户(乙.id, "审批项目");
+    const p = await 项目(乙.id, k.c, "审批项目的项目");
+    await 乙改(k, "经理");
+    const 选 = await 原因();
+    expect(await 以(乙, () => 放回项目公海(p, 选))).toMatchObject({ ok: false, 待审批: true });
+    const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: p, status: "待审批" } }))!;
+    expect(await 以(上级, () => 批准放回([行.id]))).toMatchObject({ ok: true, 批了: 1 });
+    const 留 = (await 日志们("Project", p)).filter((l) => l.detail?.includes(放回留痕字段));
+    expect(留).toHaveLength(1);
+    const 明细 = JSON.parse(留[0].detail!) as { 字段: string; 新值: string }[];
+    expect(明细.find((x) => x.字段 === "标记")?.新值).toBe(标记改联系人);
+    expect(明细.find((x) => x.字段 === "放回原因")?.新值).toBe(选);
+  });
+
+  it("项目：没改过联系人、原负责人自己放 → 批准后不留痕（和直接放回一致）", async () => {
+    await 垫满();
+    const k = await 客户(乙.id, "审批项目无改");
+    const p = await 项目(乙.id, k.c, "审批项目无改的项目");
+    await 以(乙, () => 放回项目公海(p));
+    const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: p, status: "待审批" } }))!;
+    await 以(上级, () => 批准放回([行.id]));
+    expect((await 日志们("Project", p)).filter((l) => l.detail?.includes(放回留痕字段))).toHaveLength(0);
+  });
+
+  it("客户：乙改联系人后放回挂审批，批准后客户上写放回留痕", async () => {
+    await 垫满();
+    const k = await 客户(乙.id, "审批客户");
+    await 乙改(k, "经理");
+    await 以(乙, async () => 放进公海([k.c], await 原因()));
+    const 行 = (await raw.entReleaseCap.findFirst({ where: { targetId: k.c, status: "待审批" } }))!;
+    expect(await 以(上级, () => 批准放回([行.id]))).toMatchObject({ ok: true, 批了: 1 });
+    expect((await 日志们("Customer", k.c)).filter((l) => l.detail?.includes(放回留痕字段))).toHaveLength(1);
   });
 });
 

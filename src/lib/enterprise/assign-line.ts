@@ -204,6 +204,24 @@ export function 本人事业部(org: Pick<组织, "成员" | "部门">, 设: 线
  */
 export const 不进自动分配部门名: readonly string[] = ["义乌档口"];
 
+/** 返回被改丢的兜底键（旧名带、新名不再带），没有回空数组 */
+export function 丢掉的兜底键(旧名: string, 新名: string): string[] {
+  // 键直接用兜底真在用的原值（义乌档口、营销企划部），和 在不进自动分配部门 的 includes 判法一致
+  const 键们 = [...Object.keys(部门兜底线), ...不进自动分配部门名];
+  return 键们.filter((k) => 旧名.includes(k) && !新名.includes(k));
+}
+
+/**
+ * 改部门名前的提醒（B-09）：旧名带「部门兜底线」「不进自动分配部门名」里的原值（营销企划部 / 义乌档口），改名后新名不再带同一个字时，
+ * 线索分配按名兜底就对不上了，回一句白话；不用提醒回 null。只管提醒，兜底逻辑不动
+ */
+export function 改名兜底提醒(旧名: string, 新名: string): string | null {
+  const 丢 = 丢掉的兜底键(旧名, 新名);
+  if (!丢.length) return null;
+  const 话 = 丢.map((k) => (不进自动分配部门名.includes(k) ? `「${k}」整组不进自动分配` : `${k}的人默认按内贸分`)).join("、");
+  return `「${旧名}」这个名字线索分配在用（${话}），是按部门名认的。改名后这条会失效，需要联系我们一起调整；也可以先继续保存。`;
+}
+
 /** 这个人所在部门（连上级）是不是整组不进自动分配的 */
 export function 在不进自动分配部门(org: Pick<组织, "成员" | "部门">, userId: string): boolean {
   const 走过 = new Set<string>();

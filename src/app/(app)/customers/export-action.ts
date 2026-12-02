@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 客户筛选条件, 客户行字段, 成客户行, type 客户条件, type 客户行 } from "./query";
+import { 号码脱敏器, 公海脱敏, 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 客户筛选条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
@@ -16,6 +16,7 @@ import { 视图外部拒, 视图外部拦 } from "@/lib/enterprise/view-as";
 import { recordAudit } from "@/lib/audit";
 import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;
@@ -37,10 +38,8 @@ const { contacts: _主联系人, ...客户行不带联系人 } = 客户行字段
 async function 主联系人们(ids: readonly string[]): Promise<Map<string, 主联系人行>> {
   const 出 = new Map<string, 主联系人行>();
   const 去重 = [...new Set(ids)];
-  for (let i = 0; i < 去重.length; i += 联系人每段) {
-    const 段 = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 去重.slice(i, i + 联系人每段) } }, select: { id: true, deletedAt: true, contacts: 主联系人号码选 } }));
-    for (const r of 段) 出.set(r.id, r.contacts);
-  }
+  const 行们 = await 分段查(去重, (段) => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, contacts: 主联系人号码选 } })), { 每段: 联系人每段 });
+  for (const r of 行们) 出.set(r.id, r.contacts);
   return 出;
 }
 /** 不带 contacts 取回来的客户行，补上主联系人（没取到的当没有联系人，同原来的空数组） */
@@ -104,19 +103,19 @@ export async function 导出客户(条件: 客户条件): Promise<
       // 客户名称选填（11-19）：导出文件里的客户名用全称或显名（有全称写全称，空着兜简称 → 客户编号，认得出是哪位；客户表的全称列照原样留空）
       customerName: 人.has(f.customerId) ? 全称或显名(人.get(f.customerId)!) : "",
       // 企业版客户没有电话（E-260）：取主联系人的第一个号（同客户表「联系电话」）
-      phone: 号(人.has(f.customerId) ? 客户电话(人.get(f.customerId)!) : ""),
+      phone: 公海脱敏(号, !!人.get(f.customerId)?.pool)(人.has(f.customerId) ? 客户电话(人.get(f.customerId)!) : ""),
       occurredAt: f.occurredAt.toISOString(),
       type: f.type,
       method: f.method,
-      title: f.title,
-      content: f.content,
+      title: 公海文字打码(f.title, !!人.get(f.customerId)?.pool),
+      content: 公海文字打码(f.content, !!人.get(f.customerId)?.pool),
       status: f.status,
       ownerName: f.owner.name,
       customerNo: 人.get(f.customerId)?.customerNo ?? null,
     }));
   const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
   await 记导出(条件, rows.length, 跟进.length);
-  return { ok: true, rows: rows.map((r) => ({ ...成客户行(r, 号), 附件数: 附件.get(r.id) ?? null })), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
+  return { ok: true, rows: rows.map((r) => ({ ...成列表行(r, 号), 附件数: 附件.get(r.id) ?? null })), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
 }
 
 
@@ -241,19 +240,19 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
     const rows = await 补主联系人(all.slice(0, 客户每批));
     const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
     await 让一让();
-    const values = await 分段映射(rows, (r) => ({ ...成客户行(r, 号), 附件数: 附件.get(r.id) ?? null }));
+    const values = await 分段映射(rows, (r) => ({ ...成列表行(r, 号), 附件数: 附件.get(r.id) ?? null }));
     return { 类别: "客户" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 客户每批 ? rows.at(-1)!.id : null };
   }
   const all = await prisma.followUp.findMany({
     where: { customer: where, ...截止前有(截止), ...(游标 ? { id: { gt: 游标 } } : {}) },
     orderBy: { id: "asc" }, take: 跟进每批 + 1,
-    select: { id: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, phone: true, customerNo: true } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
+    select: { id: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, phone: true, customerNo: true, pool: { select: { customerId: true } } } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
   });
   const 取到 = all.slice(0, 跟进每批);
   const 联系人 = await 主联系人们(取到.map((f) => f.customerId));
   const rows = 取到.map((f) => ({ ...f, customer: { ...f.customer, contacts: 联系人.get(f.customerId) ?? [] } }));
   await 让一让();
-  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 全称或显名(f.customer), phone: 号(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: f.title, content: f.content, status: f.status, ownerName: f.owner.name }));
+  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 全称或显名(f.customer), phone: 公海脱敏(号, !!f.customer.pool)(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 公海文字打码(f.title, !!f.customer.pool), content: 公海文字打码(f.content, !!f.customer.pool), status: f.status, ownerName: f.owner.name }));
   return { 类别: "跟进" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 跟进每批 ? rows.at(-1)!.id : null };
 }
 

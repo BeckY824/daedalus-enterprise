@@ -329,6 +329,38 @@ describe("历史变更：联系人号码改动逐个号码打码；放回留痕�
   });
 });
 
+describe("历史变更：公海客户的微信、邮箱、联系号码里的非号码也打码（E-628 三 r4）", () => {
+  let 己: string, 己项目: string;
+  beforeAll(async () => {
+    己 = (await raw.customer.create({ data: { name: "QA-己", phone: "13800006660", salesOwnerId: 销售A, createdAt: 天(1) } })).id;
+    己项目 = (await raw.project.create({ data: { name: "QA-己的项目", customerId: 己, ownerId: 销售A, creatorId: 销售A, createdAt: 天(2) } })).id;
+    await raw.auditLog.createMany({ data: [
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Customer", entityId: 己, at: 天(3), summary: "修改联系人「李」的联系号码", detail: JSON.stringify([{ 字段: "联系人「李」联系号码", 原值: "手机 13800006661；微信 wxid_old_secret；邮箱 old@secret.com", 新值: "手机 13800006662；微信 wxid_new_secret；邮箱 new@secret.com" }]) },
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Customer", entityId: 己, at: 天(4), summary: "修改客户「QA-己」：微信", detail: JSON.stringify([{ 字段: "微信", 原值: "wechat_old_zzz", 新值: "wechat_new_zzz" }]) },
+      { userId: 销售A, userName: 销售A, action: "update", entity: "Customer", entityId: 己, at: 天(5), summary: "修改客户「QA-己」：邮箱、等级", detail: JSON.stringify([{ 字段: "邮箱", 原值: "boss@secret.com", 新值: "ceo@secret.com" }, { 字段: "客户等级", 原值: "B", 新值: "A" }]) },
+    ] });
+    await raw.customerPool.create({ data: { customerId: 己, reason: "手动", at: 天(6) } });
+  });
+  const 包 = async () => JSON.stringify({ 客户: await 翻完(老板做, "全部", 己), 项目: await 老板做(() => 读项目历史们(己, 己项目)) });
+  const 明文们 = ["wxid_old_secret", "wxid_new_secret", "old@secret.com", "new@secret.com", "wechat_old_zzz", "wechat_new_zzz", "boss@secret.com", "ceo@secret.com", "13800006661", "13800006662"];
+  it("在公海：联系号码行里的微信、邮箱、资料修改里的微信、邮箱都只留前 2 位；号码按号码打；非敏感字段原样", async () => {
+    const r = await 包();
+    for (const n of 明文们) expect(r, n).not.toContain(n);
+    expect(r).toContain("微信 wx");
+    expect(r).toContain("邮箱 ol");
+    expect(r).toContain("等级：B → A".replace("等级", "客户等级"));
+  });
+  it("领回（不在公海了）：全文显示", async () => {
+    await raw.customerPool.delete({ where: { customerId: 己 } });
+    try {
+      const r = await 包();
+      for (const n of 明文们.filter((x) => !x.startsWith("138"))) expect(r, n).toContain(n);
+    } finally {
+      await raw.customerPool.create({ data: { customerId: 己, reason: "手动", at: 天(6) } });
+    }
+  });
+});
+
 describe("历史变更：状态没变不记在取数时筛，一页满 30 或到底（审查后补）", () => {
   it("只看「状态」：最新 40 条都是没变不记的，第一页照样给出最早那条真变了的，到底了不出「更早的」", async () => {
     const r = await A做(() => 读客户历史(丁, "状态", null));

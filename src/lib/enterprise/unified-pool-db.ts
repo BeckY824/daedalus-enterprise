@@ -317,11 +317,32 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
  * 把筛排之后切出来的这一页补全（骨架里没全取的那几格）：只为这一页的客户 / 项目查，不为公海全部查。
  * 查的条件和全取时是同一句、只是范围换成这一页的行：项目照样走带限定的客户端、按创建先后；原负责人照样包 看全部
  */
+/**
+ * 这些客户里哪几位有电话（E-628 三，公海列表「有无电话」一列）：联系人电话、联系方式子表里手机 / 座机 / WhatsApp / 传真、外贸档案 WhatsApp、
+ * 客户自己的老电话格，任一有值就算有。号码本身不出库，只回 id；按客户 id 点名分批（一页最多 100 位），回收站里的联系人不算
+ */
+export async function 客户有电话们(ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (let i = 0; i < ids.length; i += 一批id数) {
+    const 批 = JSON.stringify(ids.slice(i, i + 一批id数));
+    const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT customerId AS id FROM "Contact" WHERE customerId IN (SELECT value FROM json_each(?)) AND deletedAt IS NULL AND phone IS NOT NULL AND TRIM(phone) <> ''
+       UNION SELECT m.customerId FROM "ContactMethod" m LEFT JOIN "Contact" c ON c.id = m.contactId
+         WHERE m.customerId IN (SELECT value FROM json_each(?)) AND m.kind IN ('phone','landline','whatsapp','fax') AND TRIM(m.value) <> '' AND (m.contactId IS NULL OR c.deletedAt IS NULL)
+       UNION SELECT customerId FROM "CustomerExtra" WHERE customerId IN (SELECT value FROM json_each(?)) AND whatsapp IS NOT NULL AND TRIM(whatsapp) <> ''
+       UNION SELECT id FROM "Customer" WHERE id IN (SELECT value FROM json_each(?)) AND TRIM(phone) <> ''`,
+      批, 批, 批, 批,
+    );
+    for (const r of 行) 出.add(r.id);
+  }
+  return 出;
+}
+
 async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof 读公海骨架>>, 页: 公海行[]): Promise<公海行[]> {
   const 客户ids = 页.filter((r) => r.种 === "客户").map((r) => r.customerId);
   // 客户池并出来的那行：按里面每个项目补
   const 页里的项目 = 页.flatMap((r) => (r.种 === "项目" ? r.子 ?? [r] : [])).flatMap((r) => (r.projectId ? [骨.公海项目.get(r.projectId)!] : []));
-  const [名下们, 我放走的, 可见] = await Promise.all([
+  const [名下们, 我放走的, 可见, 有电话们] = await Promise.all([
     骨.有客户的项目 || !客户ids.length
       ? null
       // 一页的客户按 id 点名；一页大过 一批id数（只有测试、导出这类一次要全部的）照旧按公海全部框，不拼过长的名单
@@ -329,6 +350,8 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
     // 客户进公海清负责人后（M-公海-03）原负责人在历史记录里；管理员不回避、看得到这一行，按钮照样要灰
     骨.拦 && 客户ids.length ? 看全部(() => 公海客户原负责人是(prisma, [me.id], 客户ids)) : new Map<string, string>(),
     骨.有客户可见 || !页里的项目.length ? null : 看得到的客户(页里的项目.map((p) => p.customerId)),
+    // 公海列表「有无电话」（不出号码，只回 id），和上面三句同时取
+    客户有电话们(客户ids),
   ]);
   // 后售培育：这一页客户名下的项目一次判完
   const 后售们 = 名下们 ? await 后售项目们([...名下们.values()].flat()) : new Set<string>();
@@ -342,6 +365,7 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
         ...r,
         ...(名下们 ? 客户项目格(名下们.get(r.customerId) ?? [], 骨.字典, 骨.没项目客户.has(r.customerId), 后售们) : {}),
         原负责人是我: r.原负责人是我 || 我放走的.has(r.customerId),
+        有电话: 有电话们.has(r.customerId),
       };
     }
     return r.子 ? 并客户池(r.子.map(补项目)) : 补项目(r);

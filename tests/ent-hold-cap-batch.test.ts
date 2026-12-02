@@ -79,7 +79,7 @@ describe("一次领取超上限：整批不领", () => {
     const ps = [await 公海项目(), await 公海项目(), await 公海项目()];
     当(丙);
     const r = await 领取([], undefined, ps);
-    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 3 个，这次要领 3 个，最多还能领 2 个；超了上限，这一批一个都没领，先推进或放回一些，或者少选几个再领" });
+    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 3 个，这次要领 3 个，最多还能领 2 个；超了上限，这一批一个都没领，先推进或放回一些，或者少选几个再领（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     expect(await 在公海的项目()).toBe(3);
     expect(await 持有数(prisma, 丙.id)).toBe(1);
     expect(await prisma.projectNodeLog.count({ where: { kind: "pool-claim" } })).toBe(0);
@@ -148,7 +148,7 @@ describe("一次领取超上限：整批不领", () => {
     const ps = [await 公海项目(), await 公海项目()];
     当(总管);
     const r = await 分配公海项目(ps, 丙.id);
-    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要接 2 个，最多还能接 1 个；超了上限，这一批一个都没接，先推进或放回一些，或者少选几个再接" });
+    expect(r).toEqual({ ok: false, error: "销售丙某名下现在有 1 个线索 / 商机阶段的项目，持有上限 2 个，这次要接 2 个，最多还能接 1 个；超了上限，这一批一个都没接，先推进或放回一些，或者少选几个再接（这次会超出 1 个；要放宽持有上限，请找系统管理员）" });
     expect(await 在公海的项目()).toBe(2);
     expect(await 分配公海项目(ps.slice(0, 1), 丙.id)).toMatchObject({ ok: true, 分到: ps.slice(0, 1) });
   });

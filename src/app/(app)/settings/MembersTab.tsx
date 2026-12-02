@@ -50,7 +50,9 @@ export type Row = {
   不管设置?: boolean;
   /** 企业版、在职的总管理才有（P-判定-06）：on = 是系统管理员；有线 = 设了业务线（没设线的总管理就是系统管理员，开关关不掉） */
   系统管理员?: { on: boolean; 有线: boolean };
+  /** 有效沟通条数（P-沟通-16：默认只算有效）；无效的单列在 无效跟进数（没传 = 非企业版，不分列） */
   followCount: number;
+  无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
 };
@@ -355,6 +357,7 @@ export default function MembersTab({
   const 更紧 = 紧 && 飞书开 && 有待认领列;
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
+  const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -461,7 +464,13 @@ export default function MembersTab({
     ...(有待认领列 && (手机 || 屏.xl)
       ? [{ title: "待认领", key: "待认领", width: 手机 ? 72 : 52, render: (_: unknown, r: Row) => r.待认领 ?? 0 }]
       : []),
-    { title: "跟进数", dataIndex: "followCount", width: 手机 ? 70 : 52, responsive: [更紧 ? "xxl" : "xl"] },
+    {
+      // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 80（手机 90；58 时表头「有效/无效」折行、格内 clamp-1 把「12/3」截掉；加宽 22 后各档合计仍 ≤ 646，在 1200 宽正文−8 = 652 以内，不用从别的列匀），没有时 52，1200 以下仍先收起
+      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? (有无效列 ? 90 : 80) : 有无效列 ? 80 : 52, responsive: [更紧 ? "xxl" : "xl"],
+      render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
+        ? n
+        : <span className="num member-follow-split" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
+    },
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出

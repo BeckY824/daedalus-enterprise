@@ -121,7 +121,7 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
         expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
         // 占位词连写（够 4 个字也不算有效）：照存，只说不算有效沟通
         await 框.fill("已联系跟进");
-        await expect.poll(() => 行.innerText()).toBe("只有「跟进」「已联系」这类占位词，不算有效沟通");
+        await expect.poll(() => 行.innerText()).toBe("只有「跟进」「已联系」这类占位词。这条不算有效沟通，也不会重置超时计时");
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         await page.locator(".prop-ok").click();
         await page.waitForFunction(() => Reflect.get(window, "__交"));
@@ -136,7 +136,7 @@ it("内容不足 4 个字开关关着：只说不算有效沟通，照样能确�
   const { page, errors } = await open(1280, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: false } }, { content: "加微信" });
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字，不算有效沟通");
+    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     // 只有零宽字符：空的照样拦（还差沟通内容）
@@ -185,7 +185,7 @@ it("AI 项目沟通卡开关关着：太短只说不算有效沟通、照样能�
   const { page, errors } = await open(1280, { 判定: { 拦: false, 占位词: [] } }, 项目沟通卡());
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字，不算有效沟通");
+    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     await 框.fill("\u200b\ufeff\u200b");
