@@ -7,6 +7,7 @@
  * 没有留痕的（经导入同步等别的入口填的）照列、标「未留痕」，不会漏（带起时也照列，只有留痕的才按时刻过滤）。同样的 SQL 在 scripts/ent-history-deal-fill-report.cjs（服务器上没有 tsx，用 node:sqlite 直读）。
  */
 import type { PrismaClient } from "@/generated/prisma";
+import { 分段查 } from "@/lib/enterprise/tri-state-db";
 import { 历史成交无合同来源 } from "./system-created";
 
 export const 补填留痕类 = "历史成交补填合同金额";
@@ -22,11 +23,14 @@ export async function 读历史成交补填(db: 库, 起?: Date): Promise<补填
     orderBy: { id: "asc" },
   });
   if (!项目们.length) return [];
-  const 痕们 = await db.auditLog.findMany({
-    where: { entity: "Project", entityId: { in: 项目们.map((p) => p.id) }, detail: { contains: `"类":"${补填留痕类}"` } },
-    orderBy: [{ at: "asc" }, { id: "asc" }],
-    select: { entityId: true, userName: true, at: true },
-  });
+  const 痕们 = (
+    await 分段查(项目们.map((p) => p.id), (段) =>
+      db.auditLog.findMany({
+        where: { entity: "Project", entityId: { in: 段 }, detail: { contains: `"类":"${补填留痕类}"` } },
+        select: { id: true, entityId: true, userName: true, at: true },
+      }),
+    )
+  ).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // 一单补填过又清掉再补填：取最后一条
   const 最后 = new Map(痕们.map((l) => [l.entityId!, l]));
   const 行们 = 项目们.map((p): 补填行 => {
