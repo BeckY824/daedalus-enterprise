@@ -252,6 +252,30 @@ it("原负责人是我、服务端说可领（是客户创建人）：摆键，�
   } finally { await page.close(); }
 });
 
+it("首页查重小框：原负责人是我（自己退回公海的）给提示、不给打不开的客户链接；没标的别人照旧是链接（电脑 1280、手机 375 / 390）", async () => {
+  for (const w of [1280, 375, 390]) {
+    const 我退 = await 开(w, { __查重框: true, __我退的: true });
+    try {
+      const 框 = 我退.locator(".home-dedupe .ant-alert");
+      const 字 = await 框.innerText();
+      expect(字).toContain("星河电子");
+      expect(字).toContain("是你退回公海的，原负责人不能领回");
+      expect(字).not.toContain("可去公海领取");
+      expect(await 框.locator("a").count()).toBe(0);
+      expect(await 框.getByTestId("dedupe-claim").count()).toBe(0);
+      for (const 键 of ["去领取", "领取并记沟通"]) expect(await 框.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+      expect(await 我退.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally { await 我退.close(); }
+    const 别人 = await 开(w, { __查重框: true });
+    try {
+      const 框 = 别人.locator(".home-dedupe .ant-alert");
+      expect(await 框.innerText()).toContain("可去公海领取");
+      expect(await 框.innerText()).not.toContain("是你退回公海的");
+      expect(await 框.locator("a[href='/customers/c7']").count()).toBe(1);
+    } finally { await 别人.close(); }
+  }
+});
+
 it("Windows 1024 / 1280 / 1366（768 高）、手机 375：领取框不横向溢出，「领取并自动分配」点得中；电脑上整框一屏放得下", async () => {
   for (const [w, h] of [[1024, 768], [1280, 768], [1366, 768], [375, 812], [390, 844]]) {
     const page = await 开(w, { __可领: true, __高: h, __框: { ok: true, 新建线索项目: true, 客户名: 长名, 渠道们: [{ id: "ch1", name: "小红书|笔记", attr: null, platform: "小红书", active: true }], 联系人们: [{ id: "k1", name: "王经理", position: "采购" }], 默认对接人: null } });
@@ -636,27 +660,4 @@ it("733 重复咨询新建线索：3 个字出灰字，写够不出", async () =
     await 表.getByLabel("沟通内容").fill("开店了的事");
     await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }
-});
-
-it("首页查重框公海待捞：原负责人是我（X-03b）写向导那句、不给客户名链接 / 去领取；不是原负责人照旧给客户名链接；窄屏不溢出", async () => {
-  for (const w of [1280, 375]) {
-    const 我退 = await 开(w, { __查重框: true, __我退的: true });
-    try {
-      const 框 = 我退.locator(".home-dedupe .ant-alert");
-      const 字 = await 框.innerText();
-      expect(字).toContain("是你退回公海的，原负责人不能领回");
-      expect(字).not.toContain("可去公海领取");
-      expect(字).not.toContain("星河电子");
-      expect(await 框.locator("a").count()).toBe(0);
-      for (const 键 of ["去领取", "领取并记沟通"]) expect(await 框.getByRole("button", { name: 键 }).count(), 键).toBe(0);
-      expect(await 我退.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    } finally { await 我退.close(); }
-  }
-  const 非原 = await 开(1280, { __查重框: true });
-  try {
-    const 框 = 非原.locator(".home-dedupe .ant-alert");
-    expect(await 框.innerText()).toContain("可去公海领取");
-    expect(await 框.locator("a[href='/customers/c7']").count()).toBe(1);
-    expect(await 框.innerText()).not.toContain("原负责人不能领回");
-  } finally { await 非原.close(); }
 });
