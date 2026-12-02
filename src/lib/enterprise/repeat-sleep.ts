@@ -34,10 +34,12 @@ import { 通知里的客户名 } from "./notice-mask";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
-import { 分段查 } from "./tri-state-db";
+import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
 import { 出口C没人接收件人 } from "./repeat-inquiry";
 import { 规则开着 } from "./rules";
+import { 读线部门 } from "./assign-eta";
+import { 超时转的线 } from "./flow-line-core";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
 import type { 三态 } from "./tri-state";
 
@@ -124,7 +126,7 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
   }
 }
 
-type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目 };
+type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目; 判不出线?: true; 项目?: 要换的项目 };
 
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
 export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date }): Promise<判结果> {
@@ -138,6 +140,9 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
   if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
+  // 判不出线（项目没定线、负责人也没所在事业部）：换不了，出口 C 框不预告、真交时照原流程（主函数据此另通知销售管理和系统管理员）
+  const 存的 = (await prisma.project.findUnique({ where: { id: 项目.id }, select: { flowLine: true } }))?.flowLine;
+  if (!超时转的线(await 读组织(), await 读线部门(), 存的, 项目.ownerId)) return { ok: false, 原因: "判不出线", 判不出线: true, 项目 };
   return { ok: true, 项目 };
 }
 
@@ -153,7 +158,10 @@ export async function 会自动分配(我id: string, 客户: 客户参): Promise
 
 async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
   const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在 });
-  if (!判.ok) return 退回(判.原因, 判.已触发项目);
+  if (!判.ok) {
+    if (判.判不出线 && 判.项目) await 通知挑不到(客户, 判.项目, 我.name, "判不出线");
+    return 退回(判.原因, 判.已触发项目);
+  }
   const 项目 = 判.项目;
 
   const 附 = `${重复咨询沉睡口径.理由}（${项目.负责人名} 名下的客户已进入沉睡待定，${我.name} 再次录入了同一号码）`;
@@ -161,10 +169,14 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
   const 另排除 = [客户.salesOwnerId, ...(重复咨询换人排除录入人 ? [我.id] : [])];
   const r = await 重复咨询转出(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 附, 另排除);
   if (!r.ok) {
-    if (r.挑不到) await 通知挑不到(客户, 项目, 我.name);
+    if (r.挑不到) await 通知挑不到(客户, 项目, 我.name, "没有能接的人");
+    else if (r.判不出线) await 通知挑不到(客户, 项目, 我.name, "判不出线");
     else console.warn(`[重复咨询遇沉睡自动分配] 没换成，照旧并到现负责人：${r.error}`);
-    // 挑不到人 = 照旧走原流程（口径第 4 条）；别的没成（被别人先换了 / 验证中……）= 已触发但没换
-    return r.挑不到 ? 退回("挑不到人") : 退回(r.error, 项目);
+    // 挑不到人 / 判不出线 = 照旧走原流程（口径第 4 条）；只有项目确实被别人先换了（已被分配，或重读负责人已变）才算已触发没换
+    if (r.挑不到) return 退回("挑不到人");
+    if (r.判不出线) return 退回("判不出线");
+    const 现 = r.已被分配 ? null : await prisma.project.findUnique({ where: { id: 项目.id }, select: { ownerId: true } });
+    return r.已被分配 || (现 && 现.ownerId !== 项目.ownerId) ? 退回(r.error, 项目) : 退回(r.error);
   }
   const 原 = { id: 项目.ownerId, 名: 项目.负责人名 };
   const 新 = { id: r.接手人Id, 名: r.接手人 };
@@ -174,6 +186,8 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
     return { 去向: "不动" as const, 在谁名下: null };
   });
   const 客户负责人Id = 随.去向 === "跟着走" ? 新.id : 客户.salesOwnerId;
+  // 客户跟着换了人 = 三态钟归零，当场重算（详情 / 列表当天就显示正常跟进，不等夜扫；三态关着、出错都不挡）
+  if (随.去向 === "跟着走") await 存沟通后重算三态(客户.id);
   const 客户名下 = 随.在谁名下 && 随.在谁名下 !== 新.id ? (await prisma.user.findUnique({ where: { id: 随.在谁名下 }, select: { name: true } }))?.name ?? null : null;
 
   await 分配通知(系统操作人, [{ projectId: 项目.id, toUserId: 新.id, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, 客户名下 ? `${附}；${客户在谁名下话(客户名下)}` : 附);
@@ -206,15 +220,15 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
 }
 
 /** 挑不到人：照旧并到现负责人，另通知这条线的销售管理和系统管理员（同出口 C 没人接的收件人） */
-async function 通知挑不到(客户: 客户参, 项目: 要换的项目, 录入人名: string): Promise<void> {
+async function 通知挑不到(客户: 客户参, 项目: 要换的项目, 录入人名: string, 缘由: "没有能接的人" | "判不出线"): Promise<void> {
   const org = await 读组织();
   const { 人们 } = await 出口C没人接收件人(org, null);
   if (!人们.length) return;
   await notify(人们, {
     kind: "待分配",
-    title: `重复咨询触发自动分配但挑不到人：${通知里的客户名(客户)}`,
-    body: `${录入人名} 再次录入了同一号码，客户已进入沉睡待定，本该把线索「${项目.name}」自动分给别的销售，但没有能接的人；记录已照旧并到 ${项目.负责人名} 名下，线索没动。请看一下自动分配的配额和参与状态`,
+    title: `重复咨询触发自动分配但${缘由 === "判不出线" ? "判不出线" : "挑不到人"}：${通知里的客户名(客户)}`,
+    body: `${录入人名} 再次录入了同一号码，客户已进入沉睡待定，本该把线索「${项目.name}」自动分给别的销售，但${缘由 === "判不出线" ? `这条线索判不出该在内贸还是外贸流转（没有定线，${项目.负责人名} 也没有所在事业部）` : "没有能接的人"}；记录已照旧并到 ${项目.负责人名} 名下，线索没动。请看一下${缘由 === "判不出线" ? "这条线索的流转线和负责人的事业部" : "自动分配的配额和参与状态"}`,
     link: `/projects/${encodeURIComponent(项目.id)}`,
-    key: `repeat-sleep-none:${项目.id}:${Math.floor(Date.now() / 600_000)}`,
+    key: `repeat-sleep-none:${缘由}:${项目.id}:${Math.floor(Date.now() / 600_000)}`,
   });
 }

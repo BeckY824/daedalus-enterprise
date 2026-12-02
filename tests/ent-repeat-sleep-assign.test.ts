@@ -39,6 +39,8 @@ import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
+import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
+import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 系统 } from "@/lib/project/timeout";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
 import { 换人方式 } from "@/lib/enterprise/tri-state-transfer";
@@ -631,5 +633,98 @@ describe("E-706 审查建议（12-03）", () => {
     if (算起算(新痕, [])) expect(基准?.getTime()).toBe(新痕.at.getTime());
     else expect(基准).toBeNull();
     expect(基准?.getTime() ?? 新痕.at.getTime()).not.toBe(早.getTime());
+  });
+});
+
+describe("E-706 第 4 单（审查必改 1 + 建议 3 条）", () => {
+  const 当 = (u: 人) => { mocks.user = { ...u, role: "SALES" } as never; };
+  /** 判不出线：项目没存流转线、负责人也没有所在事业部 */
+  const 去掉线 = async (x: Awaited<ReturnType<typeof 现场>>) => {
+    await prisma.entMember.update({ where: { userId: x.负责人.id }, data: { line: null } });
+    await prisma.project.update({ where: { id: x.项目.id }, data: { flowLine: null } });
+    忘掉企业版范围();
+  };
+
+  it("必改 1：判不出线（项目无 flowLine、负责人无事业部）：出口 C 框不预告换人，真交时照原流程新建线索，通知销售管理和系统管理员写「判不出线」", async () => {
+    const x = await 现场();
+    const 渠道2 = await prisma.channel.create({ data: { name: "小红书|笔记", channelOwnerId: x.市场.id } });
+    await 开开关();
+    await 沉睡着();
+    await 去掉线(x);
+    当(x.市场);
+    const 框 = await 出口C框数据("手机号", 号码);
+    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    忘掉企业版范围();
+    const r = await 出口C建线索("手机号", 号码, { type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00" }, { 渠道: 渠道2.id, 对接人: { 撞上的: true } });
+    忘掉企业版范围();
+    await 等通知推完();
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { 没建?: boolean }).没建).toBeFalsy();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(0);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
+    const 管 = (await 通知们(x.销管.id)).filter((n) => n.title.includes("判不出线"));
+    const 系 = (await 通知们(x.总管.id)).filter((n) => n.title.includes("判不出线"));
+    expect(管).toHaveLength(1);
+    expect(系).toHaveLength(1);
+    expect(管[0].body).not.toContain(号码);
+  });
+
+  it("必改 1：判不出线时同号再次录入也照旧并到现负责人（不算已触发没换）", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await 去掉线(x);
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+  });
+
+  it("必改 1：重复咨询转出把「判不出线」「已被分配」单独透出；别的失败不带这两个标记", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    const 系统人 = { id: 系统.id, name: 系统.name, email: "", role: "ADMIN", title: "" } as never;
+    // 已被分配：界面上看到的负责人不是现负责人
+    const 被 = await 看全部(() => 重复咨询转出(重复咨询转令牌, 系统人, x.项目.id, x.候选.id, "x"));
+    expect(被).toMatchObject({ ok: false, 已被分配: true });
+    // 判不出线
+    await 去掉线(x);
+    const 线 = await 看全部(() => 重复咨询转出(重复咨询转令牌, 系统人, x.项目.id, x.负责人.id, "x"));
+    expect(线).toMatchObject({ ok: false, 判不出线: true });
+    expect((线 as { 挑不到?: true }).挑不到).toBeUndefined();
+    expect((线 as { 已被分配?: true }).已被分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+
+  it("建议 3：客户跟着换人后当场重算三态：钟立刻回「活跃」，不等夜扫", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await 三态夜扫();
+    expect((await prisma.entCustomerClock.findUniqueOrThrow({ where: { customerId: x.客户.id } })).state).toBe("沉睡");
+    await 录(x.市场);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
+    expect((await prisma.entCustomerClock.findUniqueOrThrow({ where: { customerId: x.客户.id } })).state).toBe("活跃");
+  });
+
+  it("建议 4：客户留给原负责人（名下还有别的项目）时不设冷却：客户仍沉睡，下一次重复咨询（别的录入人）会再换（Even 定不设冷却）", async () => {
+    const x = await 现场({ 另有项目: true });
+    const 候选2 = await 造人("cand2", "小丁", "sales");
+    const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
+    await 开开关();
+    await 沉睡着();
+    await 录(x.市场);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    const r = await 录(市场2);
+    // 再换给谁看本月分得最少的并列最早进池（销售管理也在池里），这里只钉：又换了、换的不是原项目负责人和客户负责人
+    expect(r.走 && r.自动分配?.原).toBe("小乙");
+    expect(r.走 && ["小丁", "小戊"].includes(r.自动分配?.新 ?? "")).toBe(true);
+    expect([候选2.id, x.销管.id]).toContain((await 项目of(x.项目.id)).ownerId);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(2);
   });
 });
