@@ -640,7 +640,7 @@ export async function 记放回人(tx: Pick<Prisma.TransactionClient, "project">
   }
   for (const [人, 集] of 组) {
     const ids = [...集];
-    // 看全部：限定层会给 updateMany 加「公海回避」条件，放回人的回避项目过上限时退回按留痕算，刚写的这行 pool-release 会把项目自己挡掉（0 行不报错）
+    // 看全部：限定层回避条件会挡住刚进公海的行（updateMany 加上公海回避，0 行不报错）。回避认列，包 2 不按留痕兜底
     for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.project.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
       if (改.count !== 段.length) throw new Error(`记放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
