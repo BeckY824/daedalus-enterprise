@@ -245,6 +245,25 @@ it("焦点在卡外按 Esc 收卡；有弹窗开着时 Esc 让给弹窗、不收
   } finally { await page.close(); }
 });
 
+it("页面里挂着 display:none / hidden 的 aria-modal 弹窗（如背调卡的「开始背调」）不算弹窗开着：Esc 照收卡；弹窗显示后才让给弹窗", async () => {
+  const page = await 开();
+  try {
+    await page.evaluate(() => {
+      const w = document.createElement("div"); w.id = "hid-wrap"; w.style.display = "none";
+      const d = document.createElement("div"); d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.textContent = "开始背调";
+      w.appendChild(d); document.body.appendChild(w);
+      const h = document.createElement("div"); h.hidden = true; h.setAttribute("role", "dialog"); h.setAttribute("aria-modal", "true"); document.body.appendChild(h);
+    });
+    await page.evaluate(() => { (document.getElementById("hid-wrap") as HTMLElement).style.display = "block"; });
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
+    await page.evaluate(() => { (document.getElementById("hid-wrap") as HTMLElement).style.display = "none"; });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("开「记沟通」发 ent-profile-suggest-hide 事件先收卡（不按按钮文字匹配）", async () => {
   const page = await 开();
   try {
