@@ -174,6 +174,16 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
   it("公共函数里的列写法没被改掉：记转让 / 记换负责人 都调了 记放回人 / 记客户放回人，写的是 poolPrevOwnerId", () => {
     expect(源("src/lib/project/db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
     expect(源("src/lib/owner-log-db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
+    expect(源("src/lib/project/db.ts")).toMatch(/限定层回避条件会挡住刚进公海的行/);
+    expect(源("src/lib/project/db.ts")).not.toMatch(/退回按留痕/);
+    expect(源("src/lib/owner-log-db.ts")).toMatch(/不再过上限退回按留痕/);
+    const 离职 = 源("src/lib/offboard-db.ts");
+    expect(离职).toMatch(/有意保留/);
+    expect(离职).toMatch(/不是回避读取/);
+    expect(离职).toMatch(/公海客户原负责人是\(db, \[id\]\)/);
+    const 放 = 源("src/app/(app)/customers/pool-actions.ts");
+    expect(放).not.toMatch(/记客户放回人/);
+    expect(放).toMatch(/: \(await prisma\.customerPool\.createMany\(\{ data: 能放\.map/);
   });
 
   // 不写放回留痕的两条进公海的路（E-417 包 2 起回避只认 poolPrevOwnerId，这两条不补列就等于原负责人不回避）：
@@ -195,9 +205,10 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
   });
 
   it("所有往 CustomerPool 里加行的地方都已盘点（新加一处就红，要么写列、要么写明为什么不用）", () => {
-    // 盘点：写列的 = 放进公海（pool-actions，经 客户进公海清负责人）、离职放公海（offboard-move，同）、三态自动进公海（tri-state-db，同）、恢复停用负责人（restore-inactive-owner，同）、
-    //   按天掉公海（pool-db）、导入无主客户入池（enterprise-import/apply.ts，经 记换负责人）；
-    //   不用写的 = 项目放回带出的客户（pool-link.ts 单项目客户跟进公海，调 客户进公海清负责人）、合并客户搬公海行（customer-merge）、导入撤销还原（revert）、撤销放进公海里重建、手动放进公海
+    // 盘点：写列的 = 放进公海（pool-actions 企业版分支，经 客户进公海清负责人）、离职放公海（offboard-move，同）、三态自动进公海（tri-state-db，同）、恢复停用负责人（restore-inactive-owner，同）、
+    //   按天掉公海（pool-db，企业版和非企业版都写：入池前的负责人留在列上）、导入无主客户入池（enterprise-import/apply.ts，经 记换负责人）；
+    //   不用写的 = 项目放回带出的客户（pool-link.ts 单项目客户跟进公海，调 客户进公海清负责人）、合并客户搬公海行（customer-merge）、导入撤销还原（revert）、撤销放进公海里重建、
+    //   非企业版手动放进公海（pool-actions.ts 放进公海 里企业版() 为假的那条 createMany）：拦原负责人() 只在企业版生效，这条路负责人留在客户上、回避不读列，所以不写。和按天扫不是同一入口
     const 预期: Record<string, number> = {
       "src/app/(app)/customers/pool-actions.ts": 3,
       "src/lib/pool-db.ts": 2, // createMany + 撞主键时逐条 upsert
