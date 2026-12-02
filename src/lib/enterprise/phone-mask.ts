@@ -1,3 +1,4 @@
+import { 分片 } from "@/lib/sql-chunk";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
  *
@@ -53,8 +54,8 @@ export function 联系方式脱敏(号: (p: string | null) => string | null, 在
 export async function 在公海的客户们(ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   const 去重 = [...new Set(ids.filter(Boolean))];
-  for (let i = 0; i < 去重.length; i += 500) {
-    const 行 = await prisma.customerPool.findMany({ where: { customerId: { in: 去重.slice(i, i + 500) } }, select: { customerId: true } });
+  for (const 段 of 分片(去重, 500)) {
+    const 行 = await prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } });
     for (const r of 行) 出.add(r.customerId);
   }
   return 出;

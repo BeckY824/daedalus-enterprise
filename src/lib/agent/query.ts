@@ -1,3 +1,4 @@
+import { 分片 } from "@/lib/sql-chunk";
 /**
  * 通用查询：受限规格 → Prisma 查询。
  *
@@ -941,9 +942,11 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
       // 公海客户名下的联系人：电话只认整号、微信 / 邮箱只认整串（防片段试探打码号，lib/search-terms 整号键们）；不在公海的照旧包含
       if (表 === "联系人" && (列 === "phone" || 列 === "wechat" || 列 === "email")) {
         const ids = 映射?.联系人整号?.get(联系人整号键(列, v)) ?? [];
+        const 段们: Record<string, unknown>[] = [];
+        for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
         return { OR: [
           { customer: { pool: null }, [列]: { contains: v } },
-          ...(ids.length ? [{ id: { in: ids } }] : []),
+          ...段们,
         ] };
       }
       return { [列]: { contains: v } };

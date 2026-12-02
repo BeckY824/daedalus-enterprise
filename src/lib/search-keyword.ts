@@ -1,3 +1,4 @@
+import { 分片 } from "@/lib/sql-chunk";
 /**
  * 列表页搜索框的关键词怎么用（2026-10-04 J-008）。
  *
@@ -450,9 +451,11 @@ export async function 联系人号码微信条件(w: string, 比号: boolean): P
   const [ids0, 子表] = await Promise.all([公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]), 子表微信联系人ids(w)]);
   // 联系人号码子表里的微信号（12-02，微信不是电话，电话藏着也照搜）：子表微信联系人ids 里公海客户名下已是整串相等
   const ids = [...new Set([...ids0, ...子表])];
+  const 段们: Prisma.ContactWhereInput[] = [];
+  for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
   return [
     { customer: { pool: null }, OR: [...(比号 ? [{ phone: { contains: phone ?? w } }] : []), { wechat: { contains: w } }] },
-    ...(ids.length ? [{ id: { in: ids } }] : []),
+    ...段们,
   ];
 }
 
