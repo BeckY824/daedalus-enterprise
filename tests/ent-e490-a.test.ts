@@ -134,6 +134,39 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(await prisma.auditLog.count({ where: { action: 转满提醒留痕动作, entityId: id } })).toBe(1);
   });
 
+  it("转满提醒 notify 没发出去（返回 0 且通知不存在）：不留痕、不进已提醒，下一遍再试能发", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const 真 = prisma.entNotice.upsert.bind(prisma.entNotice) as any;
+    const spy = vi.spyOn(prisma.entNotice, "upsert").mockImplementation(((a: { create: { dedupeKey?: string | null } }) => (a.create.dedupeKey?.startsWith(转满汇总前缀) ? Promise.reject(new Error("SQLITE_BUSY")) : 真(a))) as never);
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    spy.mockRestore();
+    expect(await 满通知(市管.id)).toHaveLength(0);
+    expect(await prisma.auditLog.count({ where: { action: 转满提醒留痕动作, entityId: id } })).toBe(0);
+    await 超时转扫一遍(京("2026-11-20 21:30"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    expect(await prisma.auditLog.count({ where: { action: 转满提醒留痕动作, entityId: id } })).toBe(1);
+  });
+
+  it("转满提醒 notify 返回 0 但通知其实已写进去：照常留痕", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const 真 = prisma.entNotice.upsert.bind(prisma.entNotice) as any;
+    const spy = vi.spyOn(prisma.entNotice, "upsert").mockImplementation((async (a: { create: { dedupeKey?: string | null } }) => {
+      const r = await 真(a);
+      if (a.create.dedupeKey?.startsWith(转满汇总前缀)) throw new Error("写成了但报错");
+      return r;
+    }) as never);
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    spy.mockRestore();
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    expect(await prisma.auditLog.count({ where: { action: 转满提醒留痕动作, entityId: id } })).toBe(1);
+  });
+
   it("历史起算类型的线索（没有分配记录、老线索进链）同样只自动转 3 次：转满后留最后一位、只提醒建线索人的直属市场管理", async () => {
     const cid = (await prisma.customer.create({ data: { name: "老客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "老联系人", phone: "13900009999" } } } })).id;
     const p = await prisma.project.create({ data: { name: "老线索", customerId: cid, ownerId: 甲.id, creatorId: 市场成员.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-10-01 00:00") } });

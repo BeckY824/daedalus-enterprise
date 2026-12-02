@@ -1118,11 +1118,7 @@ export async function 已自动转次数(projectId: string): Promise<number> {
 /** 一批项目的自动转次数一次取回（分段 groupBy，≤400 一段，不在循环里逐条 count）；没转过的不在 Map 里（取时 ?? 0） */
 export async function 自动转次数们(ids: readonly string[]): Promise<Map<string, number>> {
   const 出 = new Map<string, number>();
-  const 组 = await 分段查(ids, (段) => prisma.projectNodeLog.groupBy({
-    by: ["projectId"],
-    where: { projectId: { in: 段 }, kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } },
-    _count: true,
-  }));
+  const 组 = await 分段查(ids, (段) => prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: 段 }, kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } }, _count: true }));
   for (const g of 组) 出.set(g.projectId, g._count);
   return 出;
 }
@@ -1496,14 +1492,17 @@ async function 发转满汇总(收集: ReadonlyMap<string, readonly 转满项[]>
       for (const x of 项们) 已提醒转满.add(x.id);
       continue;
     }
+    const key = `${转满汇总前缀}${新.map((x) => x.id).join(",")}`;
     const 名们 = 新.slice(0, 3).map((x) => `「${x.名}」（现在 ${x.现负责人} 手里）`).join("、");
-    await notify([u], {
+    const 发 = await notify([u], {
       kind: 超时通知种类,
       title: 新.length === 1 ? `超时自动转已满 ${自动转上限} 次：${新[0].名}` : `超时自动转已满 ${自动转上限} 次：${新.length} 条线索`,
       body: `${新.length === 1 ? "这条" : `这 ${新.length} 条`}线索超时没跟进已自动转满 ${自动转上限} 次，留在最后一位手里、不会再自动转走，请跟进处理：${名们}${新.length > 3 ? ` 等 ${新.length} 条` : ""}`,
       link: 新.length === 1 ? `/projects/${encodeURIComponent(新[0].id)}` : "/projects",
-      key: `${转满汇总前缀}${新.map((x) => x.id).join(",")}`,
+      key,
     });
+    // notify 对单个收件人吞错返回 0（如 SQLite busy）：0 且这条通知不存在 = 没发出去，既不留痕也不进「已提醒」，下一遍再试
+    if (发 === 0 && !(await prisma.entNotice.findFirst({ where: { userId: u, dedupeKey: key }, select: { id: true } }))) continue;
     // 发完记一笔持久痕迹（通知表会被清理，内存 Set 重启即丢）；recordAudit 自己吞错
     for (const x of 新) await recordAudit({ user: 系统操作人, action: 转满提醒留痕动作, entity: "Project", entityId: x.id, summary: `超时自动转已满 ${自动转上限} 次，已提醒直属上级`, detail: { to: u } });
     for (const x of 项们) 已提醒转满.add(x.id);
