@@ -26,7 +26,7 @@ export default function ProfileTab({ me }: {
   const [预览, set预览] = useState(me.name);
   // 没改时不传 disabled（保存键仍可点，空名由校验拦住）；改过传 false，静默换版才登记未提交
   const 名 = Form.useWatch("name", form);
-  const 改了 = 名 !== undefined && 名 !== me.name;
+  const 改了 = 名 !== undefined && 名.trim() !== me.name;
 
   /** 保存（原型 st.profile）：按钮原地转圈 → ✓「已保存」，不弹顶部提示；没成的原因浮在按钮上 */
   async function 保存() {
