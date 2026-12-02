@@ -231,3 +231,51 @@ it("点回执 × 后卸载干净：页面里不残留「已写入」文字节点
     expect(await page.evaluate(() => document.body.textContent ?? "")).not.toContain("已写入");
   } finally { await page.close(); }
 });
+
+it("焦点在卡外按 Esc 收卡；有弹窗开着时 Esc 让给弹窗、不收卡", async () => {
+  const page = await 开();
+  try {
+    await page.evaluate(() => { const m = document.createElement("div"); m.className = "ant-modal-wrap"; m.id = "fake-modal"; document.body.appendChild(m); });
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(1);
+    await page.evaluate(() => document.getElementById("fake-modal")?.remove());
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Escape");
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("点页面上的「新建沟通」按钮先收卡", async () => {
+  const page = await 开();
+  try {
+    await page.evaluate(() => { const b = document.createElement("button"); b.textContent = "新建沟通"; b.id = "nc"; b.style.cssText = "position:fixed;left:10px;top:10px"; document.body.appendChild(b); });
+    await page.locator("#nc").click();
+    expect(await page.locator("[data-testid=profile-suggest-host]").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("站内跳到项目页：不把回执再拉回来（只在刷新 / 直接打开那一页恢复）", async () => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://d2.test");
+  await page.evaluate(() => { Reflect.set(window, "__路径", "/customers/c1"); Reflect.set(window, "__查询", ""); Reflect.set(window, "__恢复", []); });
+  await page.addScriptTag({ content: bundle });
+  try {
+    await page.evaluate(() => new Promise<void>((ok) => setTimeout(ok, 300)));
+    expect(await page.evaluate(() => Reflect.get(window, "__取们"))).toBeUndefined();
+  } finally { await page.close(); }
+});
+
+it("390 宽：卡的底边在 AI 浮标（40 高 + 16 边）之上，确认 / 忽略点击区 ≥44", async () => {
+  const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 390);
+  try {
+    const r = await page.evaluate(() => {
+      const f = document.querySelector(".profile-suggest-float") as HTMLElement;
+      const 区 = (el: Element) => { const b = getComputedStyle(el, "::after"); return b.content === "none" ? el.getBoundingClientRect().height : parseFloat(b.height); };
+      return { 底距: innerHeight - f.getBoundingClientRect().bottom, 钮: [...f.querySelectorAll(".prop-ok, .prop-no")].map(区) };
+    });
+    expect(r.底距).toBeGreaterThanOrEqual(72);
+    expect(r.钮.length).toBeGreaterThan(1);
+    for (const h of r.钮) expect(h).toBeGreaterThanOrEqual(44);
+  } finally { await page.close(); }
+});

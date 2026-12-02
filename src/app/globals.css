@@ -7217,6 +7217,14 @@ button.proj-miss-chip { cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
 @media (max-width: 767px) { html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 58px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 96px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); } }
+/* 窄屏：卡让出 AI 浮标（40 高 + 16 边 + 间距）；确认 / 忽略 / 来源句点击区补到 44 高，视觉不变（伪元素 / 负外边距扩区，12-02 3703 实操 390 宽 28 / 22） */
+@media (max-width: 767px) {
+  .profile-suggest-float { bottom: calc(80px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 70px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  .profile-suggest-float .prop-ok, .profile-suggest-float .prop-no { position: relative; }
+  .profile-suggest-float .prop-ok::after, .profile-suggest-float .prop-no::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .profile-suggest-float .prop-f-src { padding-block: 11px; margin-block: -11px; }
+}
 
 /* 首页一行「名下 N 人超持有上限」点开的名单（dashboard/CapOverMark.tsx，客户 11-29）：姓名一行省略号、持有 / 上限、超几个 */
 .cap-over-list { margin: 0; padding: 0; list-style: none; }

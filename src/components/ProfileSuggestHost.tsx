@@ -51,6 +51,8 @@ export default function ProfileSuggestHost() {
   const [恢复记号, set恢复记号] = useState<Readonly<Record<string, string>>>({});
   const 路径 = usePathname();
   const 当前项目 = 项目页(路径, useSearchParams()?.get("project") ?? null);
+  /** 第一次画出来时的页面（路径 + 项目）：回执恢复只在这一页做（刷新 / 直接打开）；站内跳到项目页不再把回执拉回来盖住画像行的「改」 */
+  const 初始页 = useRef(`${路径 ?? ""}|${当前项目 ?? ""}`);
 
   const 收掉 = useCallback((id: string) => {
     const 审计号 = 恢复们.current.get(id);
@@ -91,7 +93,7 @@ export default function ProfileSuggestHost() {
   // 跳到别的页面：已经确认 / 忽略过的回执不跟着走（还在等你确认的卡留着）
   useEffect(() => {
     set卡们((cur) => {
-      const 留 = cur.filter((c) => { const s = 况们.current.get(c.id); return s !== "done" && s !== "denied"; });
+      const 留 = cur.filter((c) => { const s = 况们.current.get(c.id); return s !== "done" && s !== "denied" && !恢复们.current.has(c.id); });
       for (const c of cur) if (!留.includes(c)) { clearTimeout(计时们.current.get(c.id)); 计时们.current.delete(c.id); 况们.current.delete(c.id); 恢复们.current.delete(c.id); }
       return 留.length === cur.length ? cur : 留;
     });
@@ -100,7 +102,7 @@ export default function ProfileSuggestHost() {
   // 进项目页：把我在这个项目上确认写入（不限时间）、还没撤完的回执恢复回来（服务端只给本人的）
   useEffect(() => {
     const 项目 = 当前项目;
-    if (!项目) return;
+    if (!项目 || `${路径 ?? ""}|${项目}` !== 初始页.current) return;
     let 作废 = false;
     void import("@/app/(app)/projects/actions")
       .then((m) => m.取恢复回执Action(项目))
@@ -123,7 +125,7 @@ export default function ProfileSuggestHost() {
       })
       .catch(() => {});
     return () => { 作废 = true; };
-  }, [当前项目]);
+  }, [路径, 当前项目]);
 
   const 报 = useCallback((id: string, 况: 卡况) => {
     // 恢复回来的回执整卡撤完回到「等你确认」：没有可写的东西了，直接收掉（不当成 × 记）
@@ -139,9 +141,30 @@ export default function ProfileSuggestHost() {
     }
   }, [收掉]);
 
-  if (!卡们.length) return null;
+  const 有卡 = 卡们.length > 0;
+  const 卡id们 = useRef<string[]>([]);
+  useEffect(() => { 卡id们.current = 卡们.map((c) => c.id); }, [卡们]);
+  // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；点「新建沟通」先收卡，不盖住弹窗和按钮
+  useEffect(() => {
+    if (!有卡) return;
+    const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id));
+    const 按键 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector(".ant-modal-wrap:not([style*='display: none']), [role='dialog'][aria-modal='true']")) return;
+      全收();
+    };
+    const 点击 = (e: MouseEvent) => {
+      const b = (e.target as Element | null)?.closest?.("button");
+      if (b && !b.closest(".profile-suggest-float") && (b.textContent ?? "").includes("新建沟通")) 全收();
+    };
+    document.addEventListener("keydown", 按键);
+    document.addEventListener("click", 点击, true);
+    return () => { document.removeEventListener("keydown", 按键); document.removeEventListener("click", 点击, true); };
+  }, [有卡, 收掉]);
+
+  if (!有卡) return null;
   return (
-    <div className="profile-suggest-float" data-testid="profile-suggest-host" onKeyDown={(e) => { if (e.key === "Escape") 卡们.forEach((c) => 收掉(c.id)); }}>
+    <div className="profile-suggest-float" data-testid="profile-suggest-host">
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
         {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}
