@@ -959,8 +959,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     </div>
   );
 
-  /** 显示历史导入（E-679）：服务方批量结束的历史导入客户默认不列（没人领走、没人补跟进之前），勾上才列；旁边写藏了几位。渠道名单那条路不隐藏，不摆 */
-  const 历史开关 = 隐藏历史数 === undefined ? undefined : (
+  /** 显示历史导入（E-679 / E-696）：隐藏数为 0 且未勾时不渲染（程序先上线时页面和现在一致）；已勾（如 URL 带 hist=1）仍显示以便取消勾选 */
+  const 历史开关 = 隐藏历史数 === undefined || (隐藏历史数 === 0 && f.hist !== "1") ? undefined : (
     <span className="pool-hist nowrap">
       <Checkbox checked={f.hist === "1"} onChange={(e) => apply({ hist: e.target.checked ? "1" : "" })}
         title="历史导入的、还没人领走也没人跟进过的公海客户默认不列；勾上就和以前一样全列">

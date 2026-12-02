@@ -355,6 +355,43 @@ it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和�
   } finally { await page.close(); }
 });
 
+// E-696 三.1：隐藏数为 0 且未勾选「显示历史导入」时不渲染开关；隐藏数 > 0 或已勾（hist=1）时渲染
+it("公海页：隐藏数为 0 且未勾时不显示「显示历史导入」开关；隐藏数 > 0 或已勾时显示", async () => {
+  const openOne = async (hist: string, n: number) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.evaluate(([h, c]) => (window as unknown as { __render4: (a: string, b: number, c: string) => void }).__render4(h, c, ""), [hist, n] as const);
+    await page.locator(".pool-fl").waitFor();
+    return { page, errors };
+  };
+  const a = await openOne("", 0);
+  try {
+    expect(await a.page.getByRole("checkbox", { name: "显示历史导入" }).count()).toBe(0);
+    expect(await a.page.getByTestId("pool-hist-n").count()).toBe(0);
+    expect(a.errors).toEqual([]);
+  } finally { await a.page.close(); }
+
+  const b = await openOne("", 3);
+  try {
+    const 框 = b.page.getByRole("checkbox", { name: "显示历史导入" });
+    expect(await 框.count()).toBe(1);
+    expect(await 框.isChecked()).toBe(false);
+    expect((await b.page.getByTestId("pool-hist-n").innerText()).trim()).toBe("已隐藏历史导入 3 位");
+    expect(b.errors).toEqual([]);
+  } finally { await b.page.close(); }
+
+  const c = await openOne("1", 0);
+  try {
+    const 框 = c.page.getByRole("checkbox", { name: "显示历史导入" });
+    expect(await 框.count()).toBe(1);
+    expect(await 框.isChecked()).toBe(true);
+    expect(await c.page.getByTestId("pool-hist-n").count()).toBe(0);
+    expect(c.errors).toEqual([]);
+  } finally { await c.page.close(); }
+});
+
 // globals.css 里 .pool-attr / .pool-imp-tag 两条规则的选择器要完整（审查 E-604：曾被新规则插进中间切断）
 it("globals.css：.pool-attr 和 .pool-imp-tag 选择器完整、各占一行", () => {
   const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
