@@ -235,7 +235,9 @@ export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<stri
 }
 
 /** 本月月初（北京零点）那一刻：起算补 只认本月的起算点 */
-export function 月初of(d = new Date()): Date {
+export function 月初of(d: Date | string = new Date()): Date {
+  // 传「YYYY-MM」= 那一格的月初：和同一流程里已取定的 月份() 用同一格，月末零点前后不会一头 12 月一头 1 月
+  if (typeof d === "string") return new Date(`${d}-01T00:00:00+08:00`);
   return businessDayjs(d).startOf("month").toDate();
 }
 

@@ -106,7 +106,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   const 额 = new Map(配额.map((q) => [q.userId, 生效配额(q.quota, 加额.get(q.userId) ?? 0)]));
   const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt })), 行们);
   const 不参与集 = new Set(不参与);
-  const 月初 = 月初of();
+  const 月初 = 月初of(月);
   /**
    * 排序用的候选（起算补过、挂了待补）：池 = 子集（不传 = 全部）；行 = 换一份分配行（事务里重读的）；
    * 补 = 换一份待用补位（事务里重读的）；线 = 换一条线挂待补（估算两条线各算各的；不传按读的时候给的线）
