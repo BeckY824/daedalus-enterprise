@@ -23,11 +23,13 @@ beforeAll(async () => {
     window.__sg={登记未提交,撤未提交};
     function 草稿框(){const [t,setT]=React.useState('');useFormDraft({键:'测稿',值:{t},带回:(v)=>setT(String(v.t??''))});return <textarea data-testid="ta" value={t} onChange={e=>setT(e.target.value)}/>;}
     function 设置卡(){const [改了,set改了]=React.useState(false);return <div><button type="button" data-testid="set-dirty" onClick={()=>set改了(true)}>改一项</button><SaveButton data-testid="set-save" disabled={!改了} 做={async()=>{set改了(false);return {ok:true};}}>保存</SaveButton></div>;}
+    function 可点没改卡(){return <SaveButton data-testid="idle-save" disabled={false} 未存={false} 做={async()=>({ok:true})}>保存</SaveButton>;}
     function 晚撑高(){const [h,setH]=React.useState(location.search.includes('late')?300:4000);React.useEffect(()=>{if(h<4000){const k=setTimeout(()=>setH(4000),1000);return()=>clearTimeout(k)}},[]);return <div style={{height:h}}/>;}
     window.addEventListener('crm:before-reload',()=>{sessionStorage.setItem('刷新前','1')});
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
       <UpdateBanner 载入时="build-A"/>
       <设置卡/>
+      {location.search.includes('idle')?<可点没改卡/>:null}
       <草稿框/><晚撑高/>
       <div style={{height:location.search.includes('late')?300:4000}}>
         <Popconfirm title="确定？" okText="好" cancelText="不" getPopupContainer={()=>document.body}><Button data-testid="pc">删除</Button></Popconfirm>
@@ -74,6 +76,17 @@ it("设置页卡片改了没保存时换版被挡住，保存后放行", async (
     await 过(page, 11 * 60_000);
     expect(文档.次, "改过没保存，不换").toBe(1);
     await page.getByTestId("set-save").click();
+    await 过(page, 11 * 60_000);
+    await 换了(page, 文档, 1);
+  } finally { await page.close(); }
+});
+
+it("保存键可点但没有未存内容（disabled=false 且 未存=false）不登记，静默换版照常", async () => {
+  const { page, 文档 } = await 开("/projects/p1?idle=1");
+  try {
+    await page.getByTestId("idle-save").waitFor();
+    await 点亮(page);
+    await page.getByTestId("update-bar").waitFor();
     await 过(page, 11 * 60_000);
     await 换了(page, 文档, 1);
   } finally { await page.close(); }
