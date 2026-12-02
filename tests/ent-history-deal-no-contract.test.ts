@@ -128,3 +128,15 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
     expect(await 怎么来(填合同id)).toBe("历史成交・无合同（已填合同金额，照常计入合计）");
   });
 });
+
+// E-699 第四节 2：「数据来源」（Project.source）只有一处按它筛（项目列表筛选），没有任何按 source 分组 / 统计的查询；
+// 钉住这一点：以后有人加 groupBy source / 按 source 统计，要先让「历史成交・无合同」单列或排除（客户 E-699 约束 2），这条红了就是提醒。
+describe("按数据来源分组的统计守门（E-699 约束 2）", () => {
+  it("src 里没有对 Project 按 source 分组的 groupBy", async () => {
+    const { execSync } = await import("node:child_process");
+    const 命中 = execSync(`grep -rnE "groupBy\\(\\{ *by: *\\[[^]]*\\"source\\"" src --include=*.ts --include=*.tsx | grep -v "src/generated" || true`, { cwd: process.cwd(), encoding: "utf8" });
+    // 唯一的一处是线索（Lead）按来源列选项，不是项目
+    const 项目的 = 命中.split("\n").filter((l) => l && !l.includes("lead.groupBy"));
+    expect(项目的).toEqual([]);
+  });
+});

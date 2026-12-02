@@ -40,6 +40,8 @@ import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/proj
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 不能新建项目话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
+import { 是历史成交无合同 } from "@/lib/project/system-created";
+import { 补填留痕类 } from "@/lib/project/history-deal-fill";
 import { 挡改设置, 读改权限, 能改时限的节点, 挡时限改动, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -892,6 +894,10 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
     const 改前 = patch && typeof patch === "object" && "ownerId" in patch
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } }))
       : null;
+    // 历史成交・无合同（E-699 第四节 3）：这一单改之前还是「无合同」，这次补填了合同金额 → 额外留一条「谁填的、什么时候填的」，周报单列（lib/project/history-deal-fill.ts）
+    const 补填前 = patch && typeof patch === "object" && "contractAmount" in patch && patch.contractAmount != null
+      ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, phase: true, contractAmount: true } }))
+      : null;
     const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
@@ -899,6 +905,13 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `编辑项目「${p?.name ?? ""}」：改了${[...new Set(r.变了.map((k) => 项目字段名[k] ?? k))].join("、")}`,
       });
+      if (补填前 && 是历史成交无合同(补填前) && r.变了.includes("contractAmount")) {
+        await recordAudit({
+          user: me, action: "update", entity: "Project", entityId: projectId,
+          summary: `「${p?.name ?? ""}」是历史成交・无合同的老单，补填了合同金额，从此计入合计`,
+          detail: { 类: 补填留痕类, 金额: patch.contractAmount, 币种: patch.contractCurrency ?? null },
+        });
+      }
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       if (r.变了.includes("ownerId")) {
         await 转项目通知(me, projectId);
