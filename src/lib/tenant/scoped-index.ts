@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { control } from "./control";
 import { 算范围, type 范围, type 范围索引 } from "../sync/scope-policy";
+import { 分片 } from "../sql-chunk";
 
 /** 一个范围：head = 这个范围里所有记录最新的批次号，客户端游标已经到这儿就不用拉；sig 变了 = 这个范围的记录有变化（增量目录用） */
 export type 范围组 = { id: string; scope: 范围; revision: number; head: number; records: 范围索引[]; sig: string };
@@ -88,8 +89,7 @@ async function 建(teamId: string, 旧: 团队索引 | undefined, 存 = true): P
       // 只重读改过的：不改原来那份（正在用它的请求不受影响），复制一份再改
       rows = new Map(旧.rows); heads = new Map(旧.heads);
       const keys = [...(脏 ?? [])];
-      for (let i = 0; i < keys.length; i += 400) {
-        const part = keys.slice(i, i + 400);
+      for (const part of 分片(keys, 400)) {
         for (const r of await control.syncScopedRecord.findMany({ where: { teamId, key: { in: part } } })) rows.set(r.key, JSON.parse(r.metadata) as 范围索引);
         for (const x of await control.syncScopedBatch.groupBy({ by: ["recordKey"], where: { teamId, recordKey: { in: part } }, _max: { id: true } })) heads.set(x.recordKey, x._max.id ?? 0);
       }

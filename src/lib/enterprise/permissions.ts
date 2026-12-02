@@ -190,7 +190,7 @@ export function 业务线放行(org: 组织, 我: string, p: { ownerId: string }
 }
 
 /** 只看：实线下属（业务线对得上）+ 虚线下属（虚线只能看，D-39；虚线是专门跨线配的，不按业务线滤） */
-function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
+export function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
   if (实线下属(org, 我).has(ownerId) && 业务线放行(org, 我, { ownerId })) return true;
   for (const d of 虚线下属(org, 我)) if (d === ownerId || 实线下属(org, d).has(ownerId)) return true;
   return false;
@@ -223,6 +223,11 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
   return 看得到下属的(org, me.id, p.ownerId);
 }
 
+/** 待分配期间占着负责人一格的人（按 ownerId 判，离职交接接来的也算；进了公海的不算）。同 await-assign.ts 的 待分配占位，这里放纯函数给权限判断用 */
+export function 占着待分配(me: { id: string }, p: { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null }): boolean {
+  return 企业版() && !!p.awaitAssignAt && !p.pooledAt && p.ownerId === me.id;
+}
+
 /**
  * 编辑项目内容（字段、节点推进、沟通、交付勾选、组员）：系统管理员；或负责人本人，且是销售 / 销管 / 渠运 / 项目组员 / 条线总管理（V3.5.1、X-07）。
  * 别人负责的：条线总管理、上级、市场、管理员只读都只能看。公海里的项目没有负责人：谁都改不了，先领
@@ -247,6 +252,8 @@ function 能按负责人编辑(org: 组织, id: string): boolean {
  */
 export function 能转让项目(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老()) return 老管(me) || (!p.pooledAt && me.id === p.ownerId);
+  // 待分配期间占着负责人一格的建的人只能看和改字段，不能转让 / 改负责人（P-转-21、29M）；分配是别的入口，能分配的人照常分
+  if (占着待分配(me, p)) return false;
   if (!org || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return false;
   if (是系统管理员(me, org)) return true;
   if (p.pooledAt) return 能管公海(me, org) && 业务线放行(org, me.id, p);
@@ -347,7 +354,8 @@ export function 能放回客户公海(me: 谁, c: { salesOwnerId: string | null;
 
 /** 放回公海：能转让的才能放回（负责人本人、直属一级上级、条线总管理、系统管理员） */
 export function 能放回公海(me: 谁, p: 权限项目, org: 组织 | null): boolean {
-  return !p.pooledAt && 能转让项目(me, p, org);
+  // 待分配占位人不能转让 / 改负责人（29M），但放回公海口径没挡、放回即清待分配标记（P-转-21、#218），保持 29M 前：按没占位判
+  return !p.pooledAt && 能转让项目(me, { ...p, awaitAssignAt: null }, org);
 }
 
 /** 分配线索（A7）：市场管理、销售管理、总管理；设了「只看某人」的不行（11-03） */
@@ -363,6 +371,16 @@ export function 能分配线索(me: 谁, org: 组织 | null): boolean {
 export function 能拨参与暂停(me: 谁, org: 组织 | null): boolean {
   if (是系统管理员(me, org)) return true;
   return !老() && !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["marketing_mgr"]);
+}
+
+/**
+ * 公海「导入后未沟通即放回」小标和筛选（E-604 三）：销售管理、总管理（含条线总管理）、系统管理员能看；销售、只读管理员、没设业务角色的不能。
+ * 页面和服务端（读公海页）用同一个判定，不借 能管公海
+ */
+export function 能看公海小标(me: 谁, org: 组织 | null): boolean {
+  if (老()) return false;
+  if (!org || 只读角色(me, org)) return false;
+  return 是系统管理员(me, org) || 有(org, me.id, ["director", "sales_mgr"]);
 }
 
 /**
@@ -405,6 +423,68 @@ export function 能真删(me: 谁, org: 组织 | null): boolean {
 export function 能恢复(me: 谁, org: 组织 | null): boolean {
   if (是系统管理员(me, org)) return true;
   return !老() && !!org?.成员.has(me.id) && !!org.回收站副手?.has(me.id);
+}
+
+/**
+ * 财务的人（客户 E-373「开这个权限的人只限系统管理员和财务，别摊到销售」；E-375 定认法）：按成员资料认，占一样就算——
+ * 账号的职位（User.title，去首尾空格）含「财务」（如「财务」「财务主管」），或所在部门 / 往上任一级部门名含「财务」。
+ * 职位空着的以部门为准；部门不在财务部但职位写「财务」的也算
+ */
+export function 财务的(org: 组织 | null, id: string): boolean {
+  if (!org) return false;
+  if (org.成员.get(id)?.职位?.includes("财务")) return true;
+  const 走过 = new Set<string>();
+  for (let d = org.成员.get(id)?.deptId ?? null; d && !走过.has(d); d = org.部门.get(d)?.parentId ?? null) {
+    走过.add(d);
+    if (org.部门.get(d)?.name.includes("财务")) return true;
+  }
+  return false;
+}
+
+/** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
+export const 开票列表财务 = new Set(["cd4eh1t1dxiqop5iqcxxrhn83", "cac5a486e2a309fe20889da44"]);
+
+/**
+ * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：
+ * 财务的人即使业务角色是只读管理员也算；销售教练（有 coach 角色的）、设了「只看某人」的不算。其他写操作的只读拦照旧
+ */
+export function 只读的财务(id: string, org: 组织 | null): boolean {
+  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 开票列表财务.has(id);
+}
+
+/**
+ * 能不能进开票列表 / 「可标已开票」名单（E-373 ②，E-618 改按人写死）：在职、系统管理员或 开票列表财务 里的人（含业务角色是只读管理员的）；销售教练、设了「只看某人」的人不能进；
+ * 非财务的只读管理员不能进。设置页下拉候选、服务端 设可标已开票 都按这个；勾的时候 能标已开票 按当下再判一遍（进了名单后不再是财务的勾不了）
+ */
+export function 能进开票名单(id: string, org: 组织 | null): boolean {
+  if (老() || !org || !org.成员.has(id)) return false;
+  if (只读角色({ id }, org)) return 只读的财务(id, org);
+  if (只看的人(org, id)) return false;
+  return 是系统管理员({ id }, org) || 开票列表财务.has(id);
+}
+
+/**
+ * 勾项目「已开票」（12-15 第三批，客户 E-337 / E-373）：系统管理员 + 设置「组织架构 → 可标已开票」名单里、当下还是财务的人（org.可标已开票，不新增角色）。
+ * 销售教练、设了「只看某人」的人、非财务的只读管理员一律不给（名单里有也不给）；财务的只读管理员可以（只读的财务，开票是只读管理员唯一放开的写）；
+ * 切换视图期间写库在 lib/team-scope.ts 统一拦。不是企业版没有这一项。
+ * 看得到的项目都能勾（E-373 ①，lib/project/invoiced.ts 先按读范围核、再越过写范围写）
+ */
+export function 能标已开票(me: 谁, org: 组织 | null): boolean {
+  if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return false;
+  return 是系统管理员(me, org) || (!!org.可标已开票?.has(me.id) && 能进开票名单(me.id, org));
+}
+
+/**
+ * 取消「已开票」（客户 E-363 四②，E-599 三改）：勾后 30 天内财务（能标已开票的人）和系统管理员都能取消；超过 30 天只有系统管理员能取消。
+ * 能取消 = null，不能 = 那一句。天数在 lib/project/invoiced.ts（已开票撤回天数）；这里只认身份和时刻，调用方传「勾的那一刻」和现在
+ */
+export function 取消已开票不给(me: 谁, org: 组织 | null, 勾的时刻: Date | null, 现在: Date, 天数: number): string | null {
+  if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return "你只能看，不能取消已开票";
+  if (是系统管理员(me, org)) return null;
+  if (!能标已开票(me, org)) return "只有系统管理员或财务能取消已开票";
+  // 没记勾的时刻（手改库的老数据）按过期算：财务不放开，找系统管理员
+  if (!勾的时刻 || 现在.getTime() - 勾的时刻.getTime() > 天数 * 86_400_000) return `超过 ${天数} 天，请找系统管理员`;
+  return null;
 }
 
 /** 领公海（V3.5.1）：销售、销管、条线总管理、系统管理员；管理员只读、市管、项目组员、没设角色的不能领 */

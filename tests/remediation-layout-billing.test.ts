@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { customer: { count: async () => {state
 // 左栏两个角标走 lib/scope-sql.ts（带范围时裸 SQL 数，10-28 企业版 P1）
 vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => false }));
 vi.mock("@/lib/favorites", () => ({ 读收藏: async () => {state.queries.push("favorites");return []}, 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
 vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
@@ -14,6 +15,11 @@ vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
 vi.mock("@/lib/phone-dedupe", () => ({ 记下分机留存起: async () => {} }));
+// 左栏「开票」入口按 能用开票列表 算（E-593），要读组织名单；这条测试只管计数，桩掉它
+vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => false }));
+// 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它
+vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null }));
+vi.mock("@/lib/research/ent-store", () => ({ 能首页背调: () => true }));
 vi.mock("@/lib/enterprise/notify", () => ({ 未读通知数: async () => 0 }));
 const AppShell = vi.hoisted(() => () => null);
 vi.mock("@/components/AppShell", () => ({ default: AppShell }));

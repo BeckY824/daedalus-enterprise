@@ -18,9 +18,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 是销售角色 } from "./permissions";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅记录用来源 } from "@/lib/project/system-created";
-import { 撤培育计划, type 撤用库 } from "@/lib/project/nurture-plan";
+import type { 撤用库 } from "@/lib/project/nurture-plan";
+import { 批量改项目节点 } from "@/lib/project/node-write";
 
 /** 从哪进哪：企业版、团队版字典里线索阶段前两个节点同名（stage-dict.ts） */
 export const 市场分配从 = "潜客培育";
@@ -73,16 +75,8 @@ export async function 市场分配进线索验证(
       });
       if (!ps.length) continue;
       const 这批 = ps.map((p) => p.id);
-      // 条件再带一遍：读和写之间被人动过的不碰
-      await tx.project.updateMany({ where: { id: { in: 这批 }, phase: "线索", node: 市场分配从, result: null }, data: { node: 市场分配到 } });
-      await tx.projectNodeLog.createMany({
-        data: 这批.map((projectId) => ({
-          projectId, userId: 操作人, kind: "node", reason: 市场分配进验证理由,
-          fromPhase: "线索", fromNode: 市场分配从, fromResult: null, toPhase: "线索", toNode: 市场分配到, toResult: null,
-        })),
-      });
-      // 潜客培育 → 线索验证 = 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396；这里不经 改节点，要自己撤）
-      for (const projectId of 这批) await 撤培育计划(tx, { id: 操作人 }, projectId);
+      // 写项目 + 留痕 + 离开潜客培育撤计划（E-396）都在收口里（2C 批 2）；条件在里面再带一遍
+      await 批量改项目节点(tx, { ids: 这批, 从: { phase: "线索", node: 市场分配从 }, 到节点: 市场分配到, 操作人, reason: 市场分配进验证理由 });
       推.push(...这批);
     }
     return 推;
@@ -111,19 +105,21 @@ export async function 推回潜客培育(
   ids: readonly string[] | undefined, 接手人: string, 选项: { 不早于?: Date; 操作人?: string } = {},
 ): Promise<string[]> {
   if (!企业版() || !ids?.length) return [];
-  const 们 = [...new Set(ids.filter((x) => typeof x === "string" && x))].slice(0, 500);
+  const 们 = [...new Set(ids.filter((x) => typeof x === "string" && x))];
   if (!们.length) return [];
-  const ps = await tx.project.findMany({
-    where: { id: { in: 们 }, ownerId: 接手人, phase: "线索", node: 市场分配到, result: null, pooledAt: null },
+  // 一次撤销一批客户（批量转移、推节点攒在一起）可超过 500：按 500 一段全量查，不再截断静默丢后面的
+  const ps = await 分段查(们, (段) => tx.project.findMany({
+    where: { id: { in: 段 }, ownerId: 接手人, phase: "线索", node: 市场分配到, result: null, pooledAt: null },
     select: { id: true },
-  });
+  }));
+  // 各项目最后一条节点日志：分段一次取（at、id 倒序），内存里每项目留第一条，不再每项目查一次（上千条一笔事务会超时）
+  const 末们 = new Map<string, { id: string; reason: string | null; fromNode: string | null; toNode: string | null; userId: string | null; at: Date }>();
+  const 项目ids = ps.map((p) => p.id);
+  const 日志们 = await 分段查(项目ids, (段) => tx.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, projectId: true, reason: true, fromNode: true, toNode: true, userId: true, at: true } }));
+  for (const l of 日志们) if (!末们.has(l.projectId)) 末们.set(l.projectId, l);
   const 还了: string[] = [];
   for (const p of ps) {
-    const 末 = await tx.projectNodeLog.findFirst({
-      where: { projectId: p.id, kind: "node" },
-      orderBy: [{ at: "desc" }, { id: "desc" }],
-      select: { id: true, reason: true, fromNode: true, toNode: true, userId: true, at: true },
-    });
+    const 末 = 末们.get(p.id);
     if (!末 || 末.reason !== 市场分配进验证理由 || 末.fromNode !== 市场分配从 || 末.toNode !== 市场分配到) continue;
     if (选项.操作人 && 末.userId !== 选项.操作人) continue;
     if (选项.不早于 && 末.at.getTime() < 选项.不早于.getTime()) continue;

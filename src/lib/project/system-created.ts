@@ -109,8 +109,27 @@ export function 是仅记录用补建(p: { importBatch?: string | null }): boole
   return !!p.importBatch && p.importBatch.startsWith(仅记录用补建批次前缀);
 }
 
+/**
+ * 四、历史成交・无合同（E-672 第四节，客户 E-679 / E-683 已认）：已成交但没有合同的老单（Project.source = 历史成交无合同来源），
+ * 客户要求「留在订单阶段、个数照旧，只是金额不进合计」。所以**不放进** 不进统计 / 不算补建（那两个连个数一起排）；
+ * 只在合同金额为空时算标记：销售后来填了合同金额就当有合同，自动回到合计里（判定只看来源 + 订单阶段 + 合同金额空）。
+ * 金额合计排它的地方（订单展示金额的合计版 合计金额，lib/project/order-amount.ts）：看板列头、数据页（现在 / 一段 / 按人 / 成功交付）、渠道统计累计成交；
+ * 单个项目自己的金额栏照显示它自己的金额，不动。
+ * 业绩报表、首页 AI 的「签约金额」指标（report-run.ts）都只认「商机 → 订单」的节点变更，这类单建好时就直接落订单（飞书导入 → 订单），没走过，不用排；
+ * 首页 AI 的 agent/query.ts 通用查询没有对项目金额求和的路径（只有逐行列出，求和的只有 report-run 这一条），agent/tools.ts 的项目一行输出补了「数据来源」
+ */
+export const 历史成交无合同来源 = "history-deal-no-contract";
+/** 这个项目现在算「历史成交・无合同」吗（来源 + 订单阶段 + 合同金额空） */
+export function 是历史成交无合同(p: { source?: string | null; phase?: string | null; contractAmount?: number | null }): boolean {
+  return p.source === 历史成交无合同来源 && p.phase === "订单" && p.contractAmount == null;
+}
+/** 「现在算历史成交・无合同的」条件，放进 NOT 里也安全（source 写成 not null + equals，空的算出 FALSE 而不是 NULL，同 历史分析的） */
+export const 历史成交无合同的 = {
+  phase: "订单", source: { not: null, equals: 历史成交无合同来源 }, contractAmount: null,
+} satisfies Prisma.ProjectWhereInput;
+
 /** 界面上的来源标签（项目详情「数据来源」一行）；以后有项目导出时来源列也用它 */
-export const 来源名: Record<string, string> = { [历史分析来源]: "历史分析", [重复咨询来源]: "老客户重复咨询", [仅记录用来源]: "仅记录用" };
+export const 来源名: Record<string, string> = { [历史分析来源]: "历史分析", [重复咨询来源]: "老客户重复咨询", [仅记录用来源]: "仅记录用", [历史成交无合同来源]: "历史成交・无合同" };
 /** 来源写成人话：空 = 系统里建的，显示「—」；不认识的值照原样 */
 export function 来源字(source: string | null | undefined): string {
   return source ? 来源名[source] ?? source : "—";

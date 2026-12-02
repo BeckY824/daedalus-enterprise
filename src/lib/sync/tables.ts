@@ -94,6 +94,8 @@ export const 不同步表 = [
   "EntDupeHit",
   // 企业版扫库检测的查询记录与触发名单（2026-11-27，迁移 178）：同上
   "EntScanQuery", "EntScanTrigger",
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：同上
+  "EntInvalidProof",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
@@ -102,6 +104,12 @@ export const 不同步表 = [
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // 企业版客户三态：沟通第一次有效的时刻（2026-11-12，migrations/132）：同上
   "EntFollowUpFirstValid",
+  // 企业版有效沟通二期：24 小时内重复上一条的标记（2026-12-01，migrations/197）：同上
+  "EntFollowUpDup",
+  // 同上：不算有效沟通的标记（2026-12-01，migrations/198）
+  "EntFollowUpInvalid",
+  // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/199）
+  "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
   "EntReplyOverdue",
   // 企业版判无效待补（2026-11-20，migrations/155）：同上
@@ -114,6 +122,10 @@ export const 不同步表 = [
   "EntCustomerMerge",
   // 企业版跨负责人合并申请和同意人（2026-11-26，迁移 174）：同上；申请执行时调的是这台库里的合并，也只在这台做
   "EntMergeRequest", "EntMergeApprover",
+  // 企业版单日放回上限的审批单（迁移 199）：同上；只在这台服务器上审批、放回
+  "EntReleaseCap",
+  // 企业版客户背调（2026-11-12，migrations/183）：同上
+  "EntCustomerResearch",
 ] as const;
 
 /**
@@ -146,6 +158,8 @@ export const 指向人的列: [string, string][] = [
   ["Channel", "createdById"],
   // 联系人谁建的（2026-11-12，migrations/135，只在受限客户详情新增时写）：不建外键
   ["Contact", "createdById"],
+  // 移出的联系人带着原贡献人（迁移 182）：不建外键
+  ["UnassignedContact", "createdById"],
   ["Customer", "salesOwnerId"],
   ["Customer", "channelOwnerId"],
   ["CustomerPool", "userId"],
@@ -169,6 +183,8 @@ export const 指向人的列: [string, string][] = [
   ["Project", "ownerId"],
   ["Project", "creatorId"],
   ["Project", "balanceSettledById"],
+  ["Project", "invoicedById"],
+  ["Project", "commissionOfflineSettledById"],
   ["Project", "acceptancePassedById"],
   ["ProjectMember", "userId"],
   ["ProjectMember", "invitedById"],
@@ -192,6 +208,8 @@ export const 指向人的列: [string, string][] = [
   ["EntScanQuery", "userId"],
   ["EntScanTrigger", "userId"],
   ["EntScanTrigger", "notifiedTo"],
+  // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
+  ["EntInvalidProof", "createdById"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],
@@ -262,6 +280,12 @@ export const 指向人的列: [string, string][] = [
   ["EntMergeRequest", "endedById"],
   ["EntMergeApprover", "userId"],
   ["EntMergeApprover", "fromUserId"],
+  // 企业版单日放回上限审批单（迁移 199）：谁申请、谁审批、谁决定；不建外键
+  ["EntReleaseCap", "userId"],
+  ["EntReleaseCap", "approverId"],
+  ["EntReleaseCap", "decidedById"],
+  // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
+  ["EntCustomerResearch", "createdById"],
 ];
 
 /**

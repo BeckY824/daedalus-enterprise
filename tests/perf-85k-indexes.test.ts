@@ -60,7 +60,7 @@ afterAll(async () => {
 describe("迁移 137 的索引", () => {
   it("七个都建上了；号码子表那个的式子和 号键SQL('\"value\"') 原样一致", async () => {
     const 有 = (await prisma.$queryRawUnsafe<{ name: string }[]>(`SELECT name FROM sqlite_master WHERE type = 'index'`)).map((r) => r.name);
-    for (const n of ["CustomerPool_at_customerId_idx", "Customer_deletedAt_createdAt_id_idx", "Customer_salesOwnerId_deletedAt_createdAt_id_idx", "FollowUp_deletedAt_occurredAt_idx", "FollowUp_type_deletedAt_occurredAt_ownerId_idx", "FollowUp_customerId_deletedAt_type_ownerId_idx", "ContactMethod_kind_valueKey_idx"]) expect(有).toContain(n);
+    for (const n of ["CustomerPool_at_customerId_idx", "Customer_deletedAt_createdAt_id_idx", "Customer_salesOwnerId_deletedAt_createdAt_id_idx", "FollowUp_deletedAt_occurredAt_idx", "FollowUp_type_deletedAt_occurredAt_ownerId_idx", "FollowUp_customerId_deletedAt_type_ownerId_idx", "ContactMethod_kind_valueKey2_idx"]) expect(有).toContain(n);
     expect(迁移).toContain(`ON "ContactMethod"("kind", ${号键SQL('"value"')}, "customerId", "contactId");`);
     // 迁移 138（第二轮）
     expect(有).toContain("Customer_referrerCustomerId_deletedAt_createdAt_idx");
@@ -85,7 +85,13 @@ describe("迁移 137 的索引", () => {
     const w = (await 客户号码SQL("138 0013"))!;
     const p = await 计划(`SELECT c.id FROM "Customer" c WHERE ${w.sql}`, ...w.values);
     expect(p).toContain(号键索引名);
-    expect(p).toContain("ContactMethod_kind_valueKey_idx");
+    expect(p).toContain("ContactMethod_kind_valueKey2_idx");
+  });
+
+  it("号码关键词的联系人子表钉成 CROSS JOIN（子表在外层）：正式库有 sqlite_stat1 时规划器否则会把 Contact 放外层、走 contactId 索引（200–270ms → 20–74ms）；本库没统计信息复现不了，只钉写法，索引照样读", async () => {
+    const w = (await 客户号码SQL("138 0013"))!;
+    expect(w.sql).toContain('FROM "ContactMethod" m CROSS JOIN "Contact" mt');
+    expect(w.sql).not.toContain("INDEXED BY");
   });
 });
 

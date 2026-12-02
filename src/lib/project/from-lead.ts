@@ -21,9 +21,10 @@ import { 第一个节点 } from "./nodes";
 import { 项目名上限, type 规整好的沟通 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export async function 线索建项目(
-  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer">,
+  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending">,
   a: {
     线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */
@@ -51,6 +52,8 @@ export async function 线索建项目(
       customerId: a.customerId, contactId: 联系人?.id ?? null, ownerId: a.creatorId,
     },
   });
+  // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
+  await 记重复标记(tx, 跟进.id);
   // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
   await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: 项目.id, node: 第一个节点.node, withProjectCreate: true } });
   // 并到已有客户时那位可能有更晚的跟进：只往后挪，不往回改

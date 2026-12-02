@@ -38,7 +38,7 @@ import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai
 import { saveChannel } from "../channels/actions";
 import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
-import { 做项目卡 } from "@/lib/agent/apply-project";
+import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project";
 import { 删回款 } from "../projects/payment-actions";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -57,7 +57,9 @@ export type 撤销凭据 =
    */
   | { kind: "set_status"; customerId: string; field: "followStatus" | "decisionStatus"; to: string; 改成: string }
   /** 全页面 AI 记的一笔项目回款（删掉它）；记这笔时项目被自动推走了就不给（推不回去） */
-  | { kind: "payment_add"; customerId: string; projectId: string; id: string };
+  | { kind: "payment_add"; customerId: string; projectId: string; id: string }
+  /** 补画像卡（D2）：各项旧值 / 新值在确认时记进 ai_apply 留痕，凭据只带那条的号；撤前核对现值仍是写进去的值。写了自动推进的不给 */
+  | { kind: "project_profile"; customerId: string; projectId: string; 号: string };
 
 /**
  * 新线索卡确认后，名片原图该挂到哪（企业版联系人附件）：只用项目时建的是客户 + 主要联系人 → 挂联系人；
@@ -89,9 +91,9 @@ export type 同事号 = { 类型: string; 值: string; 负责人名: string; 交
 export type 我名下客户 = { id: string; 名: string };
 /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」），卡上落印下面一行；推进那句另走 推进，这里不带 */
 /** 推进：写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
-export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string;
+export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string;
   /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
-  直达?: Record<string, string> } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
+  直达?: Record<string, string> } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。
@@ -312,7 +314,7 @@ async function 查看直达(me: { id: string; role: string }, p: Proposal, 建�
  * 建之前按全部联系方式查重（10-27 会议，ai-lead-dedupe.ts）：电话加备注里认得出的邮箱 / 微信 / 阿里国际站ID，撞了不建、提醒原负责人。
  * 不撞：创建人 = 录入人；负责人按分配方式（指定 → 那位销售，客户跟着走；自动 → 建在我名下再按业务线分；暂不分配 / 个人自持 → 自己）
  */
-async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 }> {
+async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 }> {
   const meId = me.id;
   const { 号们: 备注号们, 剩 } = 认出备注里的号码(p.remark || "");
   /*
@@ -333,7 +335,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   const 号们 = 行们.map(建档号).filter((h) => h !== null);
   // 记到已有客户：卡上的号不记进任何地方，不再查重（上一次确认已查过、没撞号，撞的是客户名）
   const 撞了 = 记到客户 ? null : await AI建档查重详(号们, me, { 入口: "AI建档", 来源: p.source, 内容: 剩 });
-  if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}), ...(撞了.公海 ? { 公海号: { 类型: 撞了.公海.类型, 值: 撞了.公海.值 } } : {}), ...(撞了.同事 ? { 同事号: { 类型: 撞了.同事.类型, 值: 撞了.同事.值, 负责人名: 撞了.同事.负责人名, ...(撞了.同事.交销售 ? { 交销售: true as const } : {}) } } : {}), ...(撞了.在推 != null ? { 在推个数: 撞了.在推 } : {}), ...(撞了.后售 ? { 后售: true as const } : {}) };
+  if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}), ...(撞了.无效 ? { 无效号: { 类型: 撞了.无效.类型, 值: 撞了.无效.值 } } : {}), ...(撞了.公海 ? { 公海号: { 类型: 撞了.公海.类型, 值: 撞了.公海.值 } } : {}), ...(撞了.同事 ? { 同事号: { 类型: 撞了.同事.类型, 值: 撞了.同事.值, 负责人名: 撞了.同事.负责人名, ...(撞了.同事.交销售 ? { 交销售: true as const } : {}) } } : {}), ...(撞了.在推 != null ? { 在推个数: 撞了.在推 } : {}), ...(撞了.后售 ? { 后售: true as const } : {}) };
   // 客户只有一格企业号码：有手机放手机；没手机按邮箱 → 微信 → 阿里国际站ID（类型值还叫旺旺ID）放第一个（新建客户企业号码不是手机号才免填电话）。
   // 全部几行都记进联系人的联系方式（建档向导 联系人.号码们）；一个都占不了企业号码的（只有座机、WhatsApp…）客户电话空着，联系人带着号
   const 企业号 = (["phone", "email", "wechat", "wangwang"] as const).map((k) => 行们.find((r) => r.kind === k)).map((r) => r && 建档号(r)).find(Boolean) ?? null;
@@ -551,7 +553,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if (只用项目 && p.kind === "add_contract") return { ok: false, error: "这里成交记在项目上：请到项目页把它推到成交" };
 
   /** 提示 进 message（推话 + 短话）；短话 单独给卡上落印那一行（推话卡上走 推进） */
-  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
+  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户 };
   let 撤销: 撤销凭据 | undefined;
   if (只用项目 && p.kind === "add_lead") {
     done = await 建成项目(p, me, 要传附件, 记到客户);
@@ -627,7 +629,11 @@ async function AI卡建的跟进(userId: string, f: { id: string; createdAt: Dat
   return !!有;
 }
 
-export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok: false; error: string }> {
+/** 补画像撤销的结果：退了哪几项、哪几项写入后又改过没退、是不是整张都回到旧值了（卡才回到「等你确认」） */
+export type 撤销结果 = { ok: true; 退了?: string[]; 没退?: { 键: string; 名: string; 说明?: string }[]; 全退?: boolean } | { ok: false; error: string; /** 补画像逐项退：结构化原因，卡按它标这一项的去向 */ 原因?: "改过" | "已退"; 说明?: Record<string, string> };
+
+/** 项们：只给补画像卡——只退这几项（键）；不传 = 整卡撤销 */
+export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<撤销结果> {
   const me = await requireUser();
   if (u?.kind === "payment_add") {
     // 只删这个项目下的那一笔：凭据里的 id 对不上项目就不动；删走 删回款（权限、留痕都在里面）
@@ -638,6 +644,13 @@ export async function undoProposal(u: 撤销凭据): Promise<{ ok: true } | { ok
     放掉凭据(me.id, u);
     await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款` });
     return { ok: true };
+  }
+  if (u?.kind === "project_profile") {
+    // 留痕（谁撤的、什么时候、哪几项从什么退回什么）已经在改回去的同一个事务里写了，这里不再另记
+    const 撤 = await 撤回画像卡(me, u, 项们);
+    if (!撤.ok) return 撤;
+    if (撤.全退) 放掉凭据(me.id, u);
+    return { ok: true, 退了: 撤.退了.map((x) => x.键), 没退: 撤.没退, 全退: 撤.全退 };
   }
   const 名行 = await prisma.customer.findUnique({ where: { id: String(u?.customerId ?? "") }, select: 显名列 });
   const 名 = 名行 ? { name: 全称或显名(名行) } : null;

@@ -53,6 +53,16 @@ describe("企业版选项字典", () => {
     expect(全部!.projTag.map((x) => x.name)).toEqual(["A 重点推进", "B 潜力跟进", "C 正常培育"]);
   });
 
+  it("回收原因默认：拿掉「客户主动终止」后 id 与老库一致（dict-recycle-3 不复用），补到 7", async () => {
+    const xs = await 企业字典("recycle");
+    expect(xs.map((x) => [x.id, x.name])).toEqual([
+      ["dict-recycle-0", "超时未跟进"], ["dict-recycle-1", "销售离职"], ["dict-recycle-2", "线索质量不达标"],
+      ["dict-recycle-4", "主管收回重分配"], ["dict-recycle-5", "项目丢单"], ["dict-recycle-6", "其他"],
+    ]);
+    expect(xs.some((x) => x.id === "dict-recycle-3")).toBe(false);
+    expect(字典定义.recycle.默认号).toEqual([0, 1, 2, 4, 5, 6]);
+  });
+
   it("几个人同时第一次读（空库 / 老库补新默认）：不撞唯一键、不多建", async () => {
     for (let 轮 = 0; 轮 < 3; 轮++) {
       await prisma.entDictItem.deleteMany({});
@@ -81,6 +91,46 @@ describe("企业版选项字典", () => {
     expect(名).toContain(字典定义.contactKind.默认[n - 1]);
     expect(名).toHaveLength(n - 1);
     expect((await 企业字典("contactKind")).map((x) => x.name)).toEqual(名);
+  });
+
+  it("没有默认项的类（运营策略）：补新记号写 0，不写 -Infinity；库里已有的坏值读到时当没写、自动改回 0", async () => {
+    expect(字典定义.channelStrategy.默认).toHaveLength(0);
+    await 企业字典("channelStrategy");
+    const 记 = () => prisma.setting.findUnique({ where: { key: "entDict.defaultAdded.channelStrategy" } });
+    expect((await 记())?.value).toBe("0");
+    // 先每一类都读一遍，再断言所有记号都是有限数
+    for (const k of 字典种类们) await 企业字典(k);
+    for (const k of 字典种类们) {
+      const v = (await prisma.setting.findUnique({ where: { key: `entDict.defaultAdded.${k}` } }))?.value;
+      if (v !== undefined) expect(Number.isFinite(Number(v)), k).toBe(true);
+    }
+    // c2 上 11-30 写进去的那一行（还没人加过项：走 count === 0 分支）
+    for (const 坏 of ["-Infinity", "NaN"]) {
+      await prisma.setting.update({ where: { key: "entDict.defaultAdded.channelStrategy" }, data: { value: 坏 } });
+      expect(await 企业字典("channelStrategy")).toEqual([]);
+      expect((await 记())?.value).toBe("0");
+    }
+  });
+
+  it("没有默认项的类已经有人加过项（走 补新默认）：坏记号读后回到 0，行数和 sort 不变，页面字典快路径同结果", async () => {
+    const { 页面字典 } = await import("@/lib/enterprise/dict");
+    expect((await 加字典项(老板, "channelStrategy", "甲")).ok).toBe(true);
+    expect((await 加字典项(老板, "channelStrategy", "乙")).ok).toBe(true);
+    const 键 = "entDict.defaultAdded.channelStrategy";
+    const 取 = async () => (await prisma.entDictItem.findMany({ where: { kind: "channelStrategy" }, orderBy: { sort: "asc" } })).map((x) => [x.id, x.name, x.sort]);
+    const 原 = await 取();
+    expect(原).toHaveLength(2);
+    for (const 坏 of ["-Infinity", "NaN"]) {
+      await prisma.setting.update({ where: { key: 键 }, data: { value: 坏 } });
+      expect((await 企业字典("channelStrategy")).map((x) => x.name)).toEqual(["甲", "乙"]);
+      expect((await prisma.setting.findUnique({ where: { key: 键 } }))?.value).toBe("0");
+      expect(await 取()).toEqual(原);
+      // 再坏一次，这回走 页面字典（有行，快路径才真被判定）
+      await prisma.setting.update({ where: { key: 键 }, data: { value: 坏 } });
+      expect((await 页面字典("channelStrategy")).map((x) => x.name)).toEqual(["甲", "乙"]);
+      expect((await prisma.setting.findUnique({ where: { key: 键 } }))?.value).toBe("0");
+      expect(await 取()).toEqual(原);
+    }
   });
 
   it("加：排最后、同名回错、停用过的同名重新启用、空 / 太长 / 没有的种类回错", async () => {

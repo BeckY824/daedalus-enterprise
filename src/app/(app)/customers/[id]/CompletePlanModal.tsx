@@ -2,6 +2,7 @@
 
 import DatePicker from "@/components/BusinessDatePicker";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -254,6 +255,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
       // 客户三态（C12）：这条不算有效沟通时给一句轻提示（照常保存，不拦）
       // 顺带把名下项目按必填推了一格：和短沟通那句一起说（不悄悄推，11-20）
       const 短 = [短沟通话of(r), 自动推进话of(r)].filter(Boolean).join("；") || undefined;
+      提醒未计入(r);
       if (短) set短话(短);
       守.存好了();
       set已存(true);

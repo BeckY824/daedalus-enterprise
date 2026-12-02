@@ -12,6 +12,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-pool";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
+import { 合计金额 } from "@/lib/project/order-amount";
 
 /**
  * 区间 = 地址栏「自定义」那一段（日期段界() 算好的两个瞬间）；不带就只算三个预设档。
@@ -20,12 +21,14 @@ import { 是补建 } from "@/lib/project/system-created";
 export async function 读看板底数(渠道ids: string[], 今: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<看板底数> {
   if (渠道ids.length === 0) return 算看板底数([], [], [], 今, 区间);
   // 底：渠道页和列表统计共用的那一份（channel-stats-db.ts 取渠道底，11-18 提速），给了就不再读库；渠道要是同一批
-  const { 行, 落点, 投入们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  const { 行: 全行, 落点, 投入们, 待认领们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  // 待认领（E-564）不进看板的数，同列表统计
+  const 行 = 全行.filter((p) => !待认领们.has(p.id));
   return 算看板底数(
     渠道ids,
     行.map((p) => ({
       channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
-      phase: p.phase, result: p.result, amount: p.amount, currency: p.currency, createdAt: p.createdAt,
+      phase: p.phase, result: p.result, amount: 合计金额(p).数, currency: 合计金额(p).币种, createdAt: p.createdAt,
       ...(是补建(p) ? { 补建: true } : {}),
       判定: p.entLeadVerify?.verdict ?? null,
       // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）

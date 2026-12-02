@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachment-rules";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
-import { 认附件父记录 } from "../access";
+import { 认附件父记录, 认凭证附件 } from "../access";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +27,9 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!是附件编号(id)) return { 错: "找不到这个附件", 状态: 404 } as const;
   const a = await prisma.attachment.findFirst({ where: { id } });
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
-  const 父 = await 认附件父记录(a, 要改);
+  const 父 = (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
-  return { a, 叫法: 父.叫法 };
+  return { a, 叫法: 父.叫法, 删依据: 父.删依据 };
 }
 
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
@@ -54,8 +54,8 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
     "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(a.name)}`,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox",
-    // 文件存进去以后不再改：同一个编号永远是同一份字节
-    "Cache-Control": "private, max-age=31536000, immutable",
+    // 文件字节不变，但谁能看会变（市场成员看已分出去的项目上的沟通，P-看-20）：每次先回源核权限再用缓存，没变就 304（带 ETag），不再长缓存 immutable
+    "Cache-Control": "private, no-cache",
     "Accept-Ranges": "bytes",
     ETag: `"${a.sha256}"`,
   });
@@ -90,7 +90,14 @@ export async function DELETE(_req: Request, ctx: 参数) {
   if (是附件编号(id) && !(await prisma.attachment.findFirst({ where: { id }, select: { id: true } }))) return NextResponse.json({ ok: true });
   const r = await 取(id, "删");
   if ("错" in r) return NextResponse.json({ error: r.错 }, { status: r.状态 });
+  // 凭证附件：先条件删凭证行（只删没挂上的），删到恰好一行才删文件；这一刻被别处挂上了（0 行）就不删文件
+  if (await prisma.entInvalidProof.findUnique({ where: { attachmentId: r.a.id }, select: { id: true } })) {
+    const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
+    if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
+  }
   await 删附件(prisma, r.a.id);
-  await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）`, detail: { 名字: r.a.name, 大小: r.a.size } });
+  // 沟通附件（P-删-11）：留痕写明谁传的、传了多久、凭什么能删（上传人本人 30 分钟内 / 系统管理员）
+  const 沟通 = r.删依据 ? { 上传人: r.a.userId, 上传于: r.a.createdAt.toISOString(), 传后分钟: Math.floor((Date.now() - r.a.createdAt.getTime()) / 60_000), 依据: r.删依据 } : {};
+  await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）${r.删依据 ? `，${r.删依据}删` : ""}`, detail: { 名字: r.a.name, 大小: r.a.size, ...沟通 } });
   return NextResponse.json({ ok: true });
 }

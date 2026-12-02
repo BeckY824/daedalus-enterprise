@@ -352,7 +352,9 @@ test("手机（飞书里打开）：登录回到要去的页，首页有拍名�
     await expect(page.locator('input[type="file"][capture="environment"]').first()).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.getByRole("button", { name: "更多入口" }).click();
-    for (const 项 of ["拍名片", "查重", "背调"]) await expect(page.getByText(项, { exact: true }).first()).toBeVisible();
+    // 背调总开关默认关（12-02 Z12）：关着菜单里不摆「背调」，只钉拍名片、查重
+    for (const 项 of ["拍名片", "查重"]) await expect(page.getByText(项, { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "背调" })).toHaveCount(0);
     expect((await page.request.get("/api/mobile/scan")).status()).toBe(200);
     expect(报错).toEqual([]);
   } finally {

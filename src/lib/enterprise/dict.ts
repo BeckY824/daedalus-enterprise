@@ -14,7 +14,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -163,16 +163,26 @@ async function 删多出的旧默认(kind: 字典种类, db: Prisma.TransactionC
  * 不因为默认又往后加了几项就被一起补回来；没有记号（从没补过）的才按全部默认补
  */
 const 补新记号 = (kind: 字典种类) => `entDict.defaultAdded.${kind}`;
-const 补到 = (kind: 字典种类) => Math.max(...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+// 没有默认项的类（运营策略等）补到第 0 号；Math.max 不带 0 会对空数组得 -Infinity（11-30 c2 上写进了一行 -Infinity）
+const 补到 = (kind: 字典种类) => Math.max(0, ...字典定义[kind].默认.map((_, i) => 默认号of(kind, i) + 1));
+/** 记号读成数：NaN（含非数字串）当没写过；±Infinity 照常比较（不改「删了不补回」的口径） */
+const 记号数 = (v: string | null | undefined): number | undefined => {
+  if (v == null) return undefined;
+  const n = Number(v);
+  return Number.isNaN(n) ? undefined : n;
+};
 async function 记下补新过(kind: 字典种类, db: Prisma.TransactionClient) {
   const value = String(补到(kind));
+  // 默认为空的类（channelStrategy）每次读都走到这里：值没变就不写，别白白顶掉 Setting.updatedAt、让设置缓存失效
+  if ((await db.setting.findUnique({ where: { key: 补新记号(kind) }, select: { value: true } }))?.value === value) return;
   await db.setting.upsert({ where: { key: 补新记号(kind) }, update: { value }, create: { key: 补新记号(kind), value } });
 }
 async function 补新默认(kind: 字典种类, 停用: readonly string[], db: Prisma.TransactionClient) {
   const { 默认 } = 字典定义[kind];
   const 记 = await db.setting.findUnique({ where: { key: 补新记号(kind) } });
-  if (记 && Number(记.value) >= 补到(kind)) return;
-  const 补过到 = 记 ? Number(记.value) || 0 : 0;
+  const 已补到 = 记号数(记?.value);
+  if (已补到 !== undefined && 已补到 >= 补到(kind)) return;
+  const 补过到 = 已补到 ?? 0;
   const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true } });
   const 缺 = 默认.flatMap((name, i) => (默认号of(kind, i) < 补过到 || 现有.some((x) => x.id === 默认id(kind, i)) || 现有.some((x) => x.name === name) ? [] : [{ name, i }]));
   if (缺.length) {
@@ -269,7 +279,7 @@ export async function 全部企业字典() {
 /** 下拉里能选的名字（停用的不出）；不是企业版 = 空 */
 export async function 可选项(kind: 字典种类): Promise<string[]> {
   if (!企业版()) return [];
-  return (await 企业字典(kind)).filter(能选).map((x) => x.name);
+  return (await 企业字典(kind)).filter(能选).map((x) => x.name).filter((n) => !(kind === "recycle" && 是已撤回收原因(n)));
 }
 
 /** 下拉里能选的：启用着、且不是以前当「没填」用的占位词（暂不确认 / 暂未确认 / 待定，11-11：没填就显示「—」，不给选） */
@@ -323,8 +333,8 @@ function 修补记号们(kind: 字典种类): string[] {
 /** 修补都做过了：企业字典本体 这时只会读不会写，返回的就是这一类按 sort、createdAt 排的全部行 */
 function 修补都做过(kind: 字典种类, 记: ReadonlyMap<string, string>, 有行: boolean): boolean {
   if (!有行) return false;
-  const 补新 = 记.get(补新记号(kind));
-  if (补新 === undefined || !(Number(补新) >= 补到(kind))) return false;
+  const 补新 = 记号数(记.get(补新记号(kind)));
+  if (补新 === undefined || !(补新 >= 补到(kind))) return false;
   return 修补记号们(kind).every((k) => 记.has(k));
 }
 async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字典种类, EntDictItem[]>> {
@@ -345,7 +355,8 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
 /** 同 可选项，走 页面字典 */
 export const 页面可选项 = cache(async (kind: 字典种类): Promise<string[]> => {
   if (!企业版()) return [];
-  return 可选名们(await 页面字典(kind));
+  const 名们 = 可选名们(await 页面字典(kind));
+  return kind === "recycle" ? 名们.filter((n) => !是已撤回收原因(n)) : 名们;
 });
 /** 一类字典行里下拉能选的名字（同 页面可选项 的筛法）：已经拿到行的（如物流状态还要认已签收）用它，不用再读一遍 */
 export function 可选名们(行们: readonly EntDictItem[]): string[] {
@@ -379,6 +390,7 @@ export async function 选的原因(kind: 字典种类, v: unknown): Promise<{ ok
   if (!企业版()) return { ok: true, 值: null };
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return { ok: true, 值: null };
+  if (kind === "recycle" && 是已撤回收原因(n)) return { ok: false, error: 已撤回收原因话 };
   // 选「其他」要写一句：存成「其他：xxx」，只要「其他」这一项还启用着
   const 其他错 = 其他没写好(n);
   if (其他错) return { ok: false, error: 其他错 };

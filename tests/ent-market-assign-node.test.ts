@@ -36,7 +36,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 销售初判, 能拍板, 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/enterprise/org";
-import { 市场分配进验证理由, 算市场分给销售 } from "@/lib/enterprise/market-assign-node";
+import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project/system-created";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -230,7 +230,7 @@ describe("N 市场分给销售：停在潜客培育的进线索验证", () => {
     const c = await 建客户(市管.id, 市管.id);
     const P = await 建项目(c, { ownerId: 市管.id, creatorId: 市管.id, node: "潜客培育" });
     当(市管);
-    const r = await assignSalesOwner([c], 销售.id);
+    const r = await assignSalesOwner([c], 销售.id, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(销售.id);
     expect(await 节点(P)).toBe("线索验证");
@@ -364,7 +364,7 @@ describe("P 等复核时客户整位放进公海", () => {
     expect(await 销售初判(销管 as never, P, "无效", { invalidReason: "需求不存在" })).toEqual({ ok: true });
     expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: P } })).pending).toBe("市场复核");
     当(销管);
-    const r = await 放进公海([c], "客户主动终止");
+    const r = await 放进公海([c], "线索质量不达标");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/在等市场复核，复核完再放公海/);
     expect((await prisma.entLeadVerify.findUnique({ where: { projectId: P } }))?.pending).toBe("市场复核");
@@ -378,7 +378,7 @@ describe("P 等复核时客户整位放进公海", () => {
     const P = await 建项目(在验的, { ownerId: 销管.id, creatorId: 渠道运营.id, node: "线索验证" });
     expect(await 销售初判(销管 as never, P, "无效", { invalidReason: "需求不存在" })).toEqual({ ok: true });
     当(销管);
-    const r = await 放进公海([能放的, 在验的], "客户主动终止");
+    const r = await 放进公海([能放的, 在验的], "线索质量不达标");
     expect(r).toMatchObject({ ok: true, updated: 1, 验证中: 1 });
     expect(await prisma.customerPool.count({ where: { customerId: 能放的 } })).toBe(1);
     expect(await prisma.customerPool.count({ where: { customerId: 在验的 } })).toBe(0);
@@ -449,4 +449,47 @@ describe("X-147 待定 4：仅记录用的市场分给销售也停在潜客培�
     expect(await 分配线索({ projectId: 普, toUserId: 销售.id, 原负责人: 市管.id })).toMatchObject({ ok: false, error: expect.stringContaining("持有上限") });
     expect(await 分配线索({ projectId: 记, toUserId: 销售.id, 原负责人: 市管.id })).toMatchObject({ ok: true });
   });
+});
+
+describe("推回潜客培育：各项目最后一条节点日志分段一次取，不逐项目查（12-01 班车审查建议 3）", () => {
+  it("3 个项目：一个最后一条被后来的推进盖过不动、两个照还；节点日志只走 findMany、不走逐项目 findFirst", async () => {
+    const c = await 建客户(销售.id, 市管.id);
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await 建项目(c, { ownerId: 销售.id, creatorId: 市管.id, node: "线索验证" }));
+    await prisma.projectNodeLog.createMany({
+      data: ids.map((projectId) => ({ projectId, userId: 市管.id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "线索验证", reason: 市场分配进验证理由, kind: "node", at: new Date("2026-11-01T00:00:00Z") })),
+    });
+    await prisma.projectNodeLog.create({ data: { projectId: ids[1], userId: 销售.id, fromPhase: "线索", fromNode: "线索验证", toPhase: "线索", toNode: "线索验证", reason: "后来又改了", kind: "node", at: new Date("2026-11-02T00:00:00Z") } });
+    const 数 = { findFirst: 0, findMany: 0 };
+    const 还了 = await prisma.$transaction((tx) => {
+      const 包 = {
+        project: tx.project,
+        projectNodeLog: {
+          findFirst: (...a: Parameters<typeof tx.projectNodeLog.findFirst>) => { 数.findFirst++; return tx.projectNodeLog.findFirst(...a); },
+          findMany: (...a: Parameters<typeof tx.projectNodeLog.findMany>) => { 数.findMany++; return tx.projectNodeLog.findMany(...a); },
+          delete: (...a: Parameters<typeof tx.projectNodeLog.delete>) => tx.projectNodeLog.delete(...a),
+        },
+      } as unknown as Parameters<typeof 推回潜客培育>[0];
+      return 推回潜客培育(包, ids, 销售.id);
+    });
+    expect(还了.sort()).toEqual([ids[0], ids[2]].sort());
+    expect(数.findFirst).toBe(0);
+    expect(数.findMany).toBe(1);
+  });
+});
+
+describe("推回潜客培育：超过 500 个全部处理（不截断）", () => {
+  it("R-1 一次推回 620 个，全部回潜客培育、节点变更行删净", async () => {
+    const c = await 建客户(销售.id, 市管.id);
+    const N = 620;
+    const ids: string[] = [];
+    for (let i = 0; i < N; i++) ids.push(await 建项目(c, { ownerId: 销售.id, creatorId: 市管.id, node: "线索验证" }));
+    await prisma.projectNodeLog.createMany({
+      data: ids.map((projectId) => ({ projectId, userId: 市管.id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "线索验证", reason: 市场分配进验证理由, kind: "node" })),
+    });
+    const 还了 = await prisma.$transaction((tx) => 推回潜客培育(tx, ids, 销售.id), { timeout: 120000 });
+    expect(还了.length).toBe(N);
+    expect(await prisma.project.count({ where: { id: { in: ids }, node: "潜客培育" } })).toBe(N);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: { in: ids } } })).toBe(0);
+  }, 180000);
 });

@@ -69,6 +69,7 @@ const 不用进容器: Record<string, string> = {
   CRM_TELEMETRY: "企业版运行记录（页面报错、慢请求落盘）的关闭开关：企业版默认开，设成 0 才关；根目录各 compose 不开企业版、读了也不起作用（lib/telemetry/store.ts）",
   CRM_TELEMETRY_DIR: "企业版运行记录的落盘目录，不设就放库文件旁边的 telemetry/（跟着数据卷走）；只在要另指位置时配（lib/telemetry/store.ts）",
   CRM_TELEMETRY_SLOW_MS: "企业版运行记录里「慢请求」的门槛，默认 500 毫秒；只在排查时调（lib/telemetry/server.ts）",
+  CRM_CROSS_REQ_CACHE: "组织 / 市场成员跨请求缓存的关闭开关（=0 关）：私有部署出怪事时按需写在服务器的 .env 里；根目录各 compose 不开企业版、读了也不起作用",
   CRM_HOME_CACHE: "企业版首页缓存的关闭开关，只在企业版生效：企业版私有部署按需写在服务器的 .env 里，根目录各 compose 不开企业版、读了也不起作用",
   CRM_SCOPED_SYNC: "范围同步灰度开关，默认关；须老板迁移流程验收、服务器备份及回退方案就绪后由运维显式加入 compose",
   CRM_SCOPED_SYNC_LEGACY_TEAMS: "范围同步开着时仍走旧协议的团队（回滚逃生口），默认空；需要时由运维和 CRM_SCOPED_SYNC 一起加入 compose",

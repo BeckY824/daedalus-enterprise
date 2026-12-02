@@ -149,3 +149,10 @@ export function 将回收提醒(项目名: string, 节点: string, 回收日: st
 export function 将回收提醒头(项目名: string, 节点: string): string {
   return `项目「${项目名}」在「${节点}」再不跟进，`;
 }
+
+/** 标题是不是将回收提醒（认法同 将回收提醒头 的句式：项目名、节点名不含「」） */
+export function 是将回收提醒(标题: string): boolean {
+  const 头 = 将回收提醒头("\u0000", "\u0001");
+  const [前, 中, 后] = 头.split(/[\u0000\u0001]/);
+  return 标题.startsWith(前) && 标题.indexOf(中, 前.length) > 前.length - 1 && 标题.includes(后);
+}

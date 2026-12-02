@@ -12,6 +12,7 @@ import { getBusiness } from "@/lib/business";
 import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI客户输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 
 /**
@@ -36,6 +37,8 @@ async function 起草邀请(input: {
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 
+  // 企业版：挂在我看不到 / 被遮的项目上的沟通不进起草的上文（同客户页沟通记录，P-看-12、P-看-20）；不是企业版只用项目 = 不滤
+  const 可见跟进 = await 客户跟进可见条件(user, input.customerId);
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
     select: {
@@ -47,6 +50,7 @@ async function 起草邀请(input: {
       channel: { select: { name: true } },
       contracts: { select: { amount: true }, orderBy: { signedAt: "desc" }, take: 1 },
       followUps: {
+        ...(可见跟进 ? { where: 可见跟进 } : {}),
         orderBy: { occurredAt: "desc" },
         take: 6,
         select: { type: true, content: true, occurredAt: true },

@@ -20,6 +20,16 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
   return { ...m, notify: (ids: readonly (string | null | undefined)[], n: Parameters<typeof m.notify>[1]) => m.notify(ids.filter((u) => !u || !坏人.has(u)), n) };
 });
 
+// 三态改走 digest-round（E-496 PR-4）后，记站内走 一轮.记（模块有循环引用，上面对 notify 的替换进不去那里）：同样把坏人滤掉
+vi.mock("@/lib/enterprise/digest-round", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/digest-round")>();
+  const 原记 = m.一轮.prototype.记;
+  m.一轮.prototype.记 = function (this: InstanceType<typeof m.一轮>, 人们, ...rest) {
+    return 原记.call(this, 人们.filter((u) => !u || !坏人.has(u)), ...rest);
+  };
+  return m;
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 收三态客户, 写一批, 公海状态 } from "@/lib/enterprise/tri-state-db";
@@ -180,9 +190,9 @@ describe("负责人停用", () => {
     await prisma.user.update({ where: { id: 人.乙.id }, data: { active: false } });
     await 过(90);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    await 过(120);
+    await 过(97);
     expect(await 三态通知(人.乙.id)).toHaveLength(0);
-    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家沉睡待定满 30 天"]);
+    expect((await 三态通知(人.甲.id)).map((x) => x.title)).toEqual(["客户三态提醒：1 家进入沉睡待定", "客户三态提醒：1 家还在沉睡待定"]);
   });
 });
 
@@ -278,5 +288,23 @@ describe("负责人换成市场成员（P-转-03 不会发生，只兜底）", (
     expect(await 三态夜扫(早(210))).toMatchObject({ 进公海: [], 算了: 0 });
     expect(await prisma.customerPool.findUnique({ where: { customerId: 客户 } })).toBeNull();
     expect(await 钟()).toEqual(前);
+  });
+});
+
+describe("三态开启预览按上一版三态收事实（2-B 补审第 4 条）", () => {
+  it("上一版转让归零次数和现在不同：换负责人的归零认定按上一版的，进公海数同按上一版算的结果", async () => {
+    const { 三态开启预览 } = await import("@/lib/enterprise/tri-state-db");
+    const { 算三态 } = await import("@/lib/enterprise/tri-state");
+    await 转给(人.丙.id, 10);
+    await 转给(人.乙.id, 20);
+    const 上版 = { ...默认三态规则, 开: true, 转让归零: { 次数: 1, 窗口月数: 12 } };
+    const org = await 读组织();
+    const 按现在 = await 收三态客户(prisma, [客户], 开三态(), org, 白天(300));
+    const 按上版 = await 收三态客户(prisma, [客户], { ...开三态(), 三态: 上版 }, org, 白天(300));
+    // 前提：两套规则收出来的事实不一样（第 20 天那次转让归不归零）
+    expect(JSON.stringify(按现在.get(客户)!.事实)).not.toBe(JSON.stringify(按上版.get(客户)!.事实));
+    const 今天 = 日(300);
+    const 期望 = (() => { const r = 算三态(按上版.get(客户)!.事实, 上版, 今天); return r.计时 && r.状态 === "该进公海" && !r.被挡 ? 1 : 0; })();
+    expect(await 三态开启预览(上版, 白天(300))).toEqual({ 进公海: 期望 });
   });
 });

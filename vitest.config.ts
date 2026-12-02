@@ -21,6 +21,12 @@ export default defineConfig({
        * e2e 那个 job 早就显式设了 TZ，单测这边一直漏着。
        */
       TZ: "Asia/Shanghai",
+      /**
+       * 组织 / 市场成员跨请求缓存（lib/request-memo 跨请求记住）测试里默认关：
+       * 好些用例用 vi.mock 把 Prisma 指到临时库，而指纹读的是 DATABASE_URL（指向共用的 test.db），对不上就会拿到旧组织。
+       * 只有 tests/org-cache-fingerprint.test.ts 自己把它打开。
+       */
+      CRM_CROSS_REQ_CACHE: "0",
     },
     // 用例之间共享一个数据库，必须串行，否则 beforeEach 的清库会互相打断
     fileParallelism: false,

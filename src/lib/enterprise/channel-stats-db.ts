@@ -18,7 +18,9 @@ import { 企业版 } from "./switch";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
-import { 是补建, 不进统计 } from "@/lib/project/system-created";
+import { 是补建, 不进统计, 补建批次 } from "@/lib/project/system-created";
+import { 待认领的ids } from "@/lib/project/pending-claim-db";
+import { 合计金额 } from "@/lib/project/order-amount";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -51,14 +53,14 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
  */
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export async function 取渠道底(渠道ids: string[], 看的人?: { id: string }) {
-  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [] };
+  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行, 落点, 投入们] = await Promise.all([
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids),
       select: {
-        id: true, createdAt: true, creatorId: true, importBatch: true,
-        channelId: true, phase: true, result: true, amount: true, currency: true,
+        id: true, createdAt: true, creatorId: true, importBatch: true, importTodo: true,
+        channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true,
         customer: { select: { channelId: true } },
         entLeadVerify: { select: { verdict: true } },
         // 不在这里 orderBy：Prisma 6.16 父行过千时嵌套关系带 orderBy 会让查询引擎崩（record.rs「no entry found for key」），取回来再排
@@ -70,13 +72,19 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true } }),
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
-  return { 行, 落点, 投入们 };
+  // 待认领（E-564）不进统计，单列个数：只有补建批次 / 标了待认领的行才再查一趟（待认领的ids，已含「还在走」限定），大多数渠道不多查；点进去才对得上列表上带小标的那几个
+  // IN 一段不超过 400 个（SQLite 变量上限 999）：补建批次的行可能上千
+  const 待认领们 = new Set<string>();
+  const 候 = 行.filter((p) => p.importBatch === 补建批次 || p.importTodo);
+  for (let i = 0; i < 候.length; i += 400) for (const id of await 待认领的ids(候.slice(i, i + 400))) 待认领们.add(id);
+  return { 行, 落点, 投入们, 待认领们 };
 }
 
-function 统计项目们({ 行, 落点 }: 渠道底): 统计用项目[] {
+function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项目[] {
   return 行.map((p) => ({
-    channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: p.amount, currency: p.currency, createdAt: p.createdAt,
+    channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: 合计金额(p).数, currency: 合计金额(p).币种, ...(p.amountPending ? { amountPending: true } : {}), createdAt: p.createdAt,
     ...(是补建(p) ? { 补建: true } : {}),
+    ...(待认领们.has(p.id) ? { 待认领: true } : {}),
     // 线索验证的判定：有效线索 只认「有效线索」（同看板，channel-stats.ts 是有效线索）
     判定: p.entLeadVerify?.verdict ?? null,
     // 没有建项目那条日志的（很老的数据）当从线索起

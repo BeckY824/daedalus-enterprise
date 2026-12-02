@@ -394,3 +394,24 @@ describe("各自动分配入口都走同一套挑人（读挑人底子 + 挑接�
     expect(调的).toBe(true);
   });
 });
+
+describe("超时转出按它跑的那个月算配额（2-B 补审第 1 条）", () => {
+  it("跨月零点超时转出：上月的加额、上月已分都按上月，不拿真实时间的月", async () => {
+    await setSetting(不设配额key, false);
+    invalidateSettingsCache();
+    const 上月 = "2026-10";
+    const N = await 线索(await 客户(市场.id), 甲.id, 市场.id, "线索推进");
+    await 分配行(N, 甲.id, { month: 上月 });
+    // 乙配额 1、上月已分 1 条、上月加额 1：上月生效配额 2，还能接；按真实月算就是 1/1 分满
+    await prisma.entLeadQuota.create({ data: { userId: 乙.id, quota: 1, setById: 总管.id } });
+    await prisma.entLeadQuotaBonus.create({ data: { userId: 乙.id, month: 上月, count: 1 } });
+    await 分配行(await 线索(await 客户(市场.id), 乙.id, 市场.id, "线索推进"), 乙.id, { month: 上月 });
+    const r = await 超时转出(超时转令牌, 系统操作人, N, 甲.id, [甲.id], "超时未跟进自动转", new Date("2026-10-15T10:00:00+08:00"));
+    expect(r).toMatchObject({ ok: true, 接手人Id: 乙.id });
+  });
+
+  it("月初按它跑的月：月初of月 给的是那个月 1 号 0 点（北京）", async () => {
+    const { 月初of月 } = await import("@/lib/enterprise/lead-assign");
+    expect(月初of月("2026-10").toISOString()).toBe("2026-09-30T16:00:00.000Z");
+  });
+});
