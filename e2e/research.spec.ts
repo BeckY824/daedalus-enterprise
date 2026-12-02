@@ -33,7 +33,19 @@ async function 登录(page: Page) {
   await page.waitForURL(/\/dashboard/);
 }
 
+/** 企业版「客户背调」总开关默认关（12-02 Z12，没存过 = 关）：这组用例要的是开着的样子，库指纹一变服务端缓存就失效，直接写库即可 */
+async function 设背调开关(开: boolean) {
+  const db = 连库();
+  try {
+    if (开) await db.setting.upsert({ where: { key: "entResearchOn" }, create: { key: "entResearchOn", value: JSON.stringify({ 开: true }) }, update: { value: JSON.stringify({ 开: true }) } });
+    else await db.setting.deleteMany({ where: { key: "entResearchOn" } });
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 test.beforeAll(async ({ browser }) => {
+  await 设背调开关(true);
   假模型 = await 起假模型(0);
   const page = await browser.newPage();
   try {
@@ -46,6 +58,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async ({ browser }) => {
   await 拆掉假模型(browser);
   await 假模型?.close();
+  await 设背调开关(false);
   const db = 连库();
   await db.customer.deleteMany({ where: { name: "Lumora Trading GmbH" } });
   await db.$disconnect();
