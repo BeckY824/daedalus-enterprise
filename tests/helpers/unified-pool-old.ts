@@ -6,6 +6,7 @@
  * 例外：11-11 四池改了规矩（不是取数的写法），这里跟着改了两处，标了「11-11」：项目行属性一律客户池；名下一个项目都没有的客户进程写 没项目进程
  */
 import { prisma } from "@/lib/prisma";
+import { 加有电话 } from "./unified-pool-mem";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
 import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
@@ -176,5 +177,5 @@ export async function 旧读公海页(me: { id: string; name: string; role?: str
   const 当前页 = Math.min(Math.max(1, page), 页数);
   // 审核 11-18 统计 P2-2：总数里几位客户、几个项目（新写法同口径，对拍一起核）
   const 分项 = { 客户: 行.filter((r) => r.种 === "客户").length, 项目: 行.filter((r) => r.种 !== "客户").length };
-  return { 行: 行.slice((当前页 - 1) * pageSize, 当前页 * pageSize), 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断, 库里有: 全部.length > 0 };
+  return { 行: await 加有电话(行.slice((当前页 - 1) * pageSize, 当前页 * pageSize)), 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断, 库里有: 全部.length > 0 };
 }

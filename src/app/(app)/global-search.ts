@@ -3,8 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 客户关键词条件, 搜索词, 拆搜索词, 号码片段, 号码藏着, 子表微信联系人ids } from "@/lib/search-keyword";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件 } from "@/lib/search-keyword";
+import { 号码脱敏器, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -38,9 +38,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
   const 项目条件 = 词们.map((w) => ({ OR: [{ name: { contains: w } }, { customer: { name: { contains: w } } }, { customer: { shortName: { contains: w } } }] }));
-  // 联系人号码子表里的微信号也比（微信不是电话，电话「藏」着也照搜）
-  const 子表微信们 = await Promise.all(词们.map((w) => 子表微信联系人ids(w)));
-  const 联系人条件 = 词们.map((w, i) => ({ OR: [{ name: { contains: w } }, ...(藏号 ? [] : [{ phone: { contains: 号码片段(w) ?? w } }]), { wechat: { contains: w } }, ...(子表微信们[i].length ? [{ id: { in: 子表微信们[i] } }] : [])] }));
+  const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
   const [客户们, 项目们, 联系人们] = await Promise.all([
     prisma.customer.findMany({
@@ -65,6 +63,8 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     }),
   ]);
 
+  // 联系人那一组带号：所属客户在公海里的按公海码打（E-628 三）。搜索比对仍在服务端用原值，只是结果里显示打码
+  const 公海客户 = 联系人们.length ? await 在公海的客户们(联系人们.map((c) => c.customerId)) : new Set<string>();
   // 合并客户（E-277）：搜中已并入别家的 B（名字、编号），给留下的 A，附注写「已并入」；A 本来就在结果里的不重复
   const 并入的 = 客户们.length < 每组上限 && Object.keys(客户条件).length ? await 搜到并入的(客户条件, new Set(客户们.map((c) => c.id))) : [];
 
@@ -79,7 +79,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     客户: [...客户们.map((c) => ({ id: c.id, name: 客户显名(c), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
     项目: 能开项目.map((p) => ({ id: p.id, name: p.name, 附注: 拼(p.customer ? 客户显名(p.customer) : null, p.phase, p.node), 去: 链.get(p.id) ?? `/projects/${p.id}` })),
     // 联系人没有自己的详情页，点了去所属客户
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
   };
 }
 

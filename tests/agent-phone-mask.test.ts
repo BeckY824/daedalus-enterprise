@@ -118,6 +118,8 @@ describe("别再长出第六个出口", () => {
       { 记: '"phone": "电话，可空"', 因: "propose_lead 的 args 样例，是给模型看的输入说明，不是输出" },
       { 记: '"ownerName": "新的渠道负责人姓名，可空"', 因: "propose_channel_update 的 args 样例，同上" },
       { 记: 'from "../enterprise/primary-contact-phone"', 因: "导入取主联系人号的函数（E-260 企业版客户电话取主联系人的），取出来的号照样过 号()" },
+      { 记: 'from "../pool-phone-mask"', 因: "导入公海打码函数（微信、邮箱只留前 2 位），不是往外吐 phone" },
+      { 记: 'from "../enterprise/phone-mask"', 因: "导入脱敏出口函数（公海脱敏），不是往外吐 phone" },
       // 建议卡的现值：2026-10-02 起电话也打码（tools.ts 里 phone: 号(表.phone)，排查 AI A3），不再是例外
     ];
     const 可疑: string[] = [];
@@ -136,7 +138,8 @@ describe("别再长出第六个出口", () => {
       // 取数（select / where）不往外吐，不算
       if (/select:|contains: q|phone: true|const 是电话|列 === "phone"/.test(行)) return;
       if (例外.some((e) => 行.includes(e.记))) return;
-      if (!/号\(/.test(行)) 可疑.push(`${i + 1}: ${行.trim().slice(0, 100)}`);
+      // 公海客户的号（E-628 三）：公海脱敏(号, 在公海)(…) / 号C(…) 里面照样先过 号（藏优先），再按公海码打
+      if (!/号\(|号C\(|公海脱敏\(号/.test(行)) 可疑.push(`${i + 1}: ${行.trim().slice(0, 100)}`);
     });
     expect(可疑, `这几行把 phone 往外吐却没走 号()：\n${可疑.join("\n")}`).toEqual([]);
   });

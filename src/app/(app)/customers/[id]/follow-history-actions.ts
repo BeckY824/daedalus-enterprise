@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 
 export type FollowHistoryCursor = { occurredAt: string; id: string };
@@ -29,7 +30,8 @@ export async function loadFollowHistory(customerId: string, before?: FollowHisto
     ] } : {}) },
     orderBy: followHistoryOrder, take: 51, include: followHistoryInclude,
   });
-  return { ok: true as const, rows: rows.slice(0, 50).map(serializeFollowHistory), hasMore: rows.length > 50 };
+  const 公海 = (await 在公海的客户们([customerId])).has(customerId);
+  return { ok: true as const, rows: rows.slice(0, 50).map((r) => serializeFollowHistory(r, 公海)), hasMore: rows.length > 50 };
 }
 
 /**
@@ -53,7 +55,8 @@ export async function readFollowHistoryRow(customerId: string, id: string) {
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
   const 可见 = await 客户跟进可见条件(me, customerId);
   const row = await prisma.followUp.findFirst({ where: { id, customerId, ...(可见 ? { AND: [可见] } : {}) }, include: followHistoryInclude });
-  return { ok: true as const, row: row ? serializeFollowHistory(row) : null };
+  const 公海 = row ? (await 在公海的客户们([customerId])).has(customerId) : false;
+  return { ok: true as const, row: row ? serializeFollowHistory(row, 公海) : null };
 }
 
 /**

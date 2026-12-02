@@ -14,8 +14,8 @@ import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
-import { 认回打码号, 号键 } from "@/lib/phone";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
@@ -974,11 +974,17 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       子表里还没有行的老联系人，号码几行是拿老三格拼的，电话也从联系人表认回
     */
     const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
+    let 打码对不上 = false;
+    const 用过 = new Map<string, number>();
     const 交的号们 = 企业版() && input.企业 && Array.isArray(input.企业.号码们)
-      ? input.企业.号码们.map((r) => (r && typeof r.value === "string" && r.value.includes("*")
-          ? { ...r, value: 原号们.find((o) => o.kind === r.kind && 认回打码号(r.value, o.value) === o.value)?.value ?? r.value }
-          : r))
+      ? input.企业.号码们.map((r) => {
+          if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
+          const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
+          if ("不认" in 认) { 打码对不上 = true; return r; }
+          return { ...r, value: 认.号 };
+        })
       : null;
+    if (打码对不上) return { ok: false as const, error: 打码号对不上话 };
     // 只验新加的、改过的行（11-17）：原来就有、一字没动的老号（导入进来的、改规矩之前存的）照原样留着，不挡改别的格
     const 号 = 交的号们 ? await 验联系人号码们(交的号们, 原?.contactMethods.map((x) => x.kind) ?? [], 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])) : []) : null;
     if (号 && !号.ok) return 号;
@@ -1264,9 +1270,12 @@ export async function deleteContact(id: string) {
       detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId },
     });
     刷新联系人(c.customerId);
+    // 公海里的客户：撤销快照交回界面的联系方式也打公海码（删 + 撤销不能当成取号的口子）；企业版撤销按回收站原行拿回，不读快照里的号
+    const 在公海 = 企业版() && (await 在公海的客户们([c.customerId])).has(c.customerId);
+    const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone), email: c.email, wechat: c.wechat, remark: c.remark,
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
@@ -1309,8 +1318,8 @@ export async function deleteUnassignedContact(id: string) {
  * 撤销快照会交回界面：企业版里号码和页面上一样过一遍打码（字段权限藏电话的角色直接调接口也拿不到原号），撤销时按删除记录认回。
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
-async function 快照号码(p: string | null) {
-  return 企业版() ? (await 号码脱敏器())(p) : p;
+async function 快照号码(p: string | null, 在公海 = false) {
+  return 企业版() ? 公海脱敏(await 号码脱敏器(), 在公海)(p) : p;
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */
