@@ -38,11 +38,24 @@ export type 项目区数据 = {
   只看进度去?: string;
   /** 按部门认的市场成员（没有市场角色）：客户页没有「我分出去的」切换，说明不点名它 */
   只看进度按部门?: boolean;
+  /** 创建人只读（E-602 / F-058）：我创建、现由别人负责的客户名下的项目，只列项目名、负责人、阶段 / 节点，点不进详情；没有 = 不给 */
+  创建人看的项目?: { id: string; 名: string; 负责人: string; 阶段: string; 节点: string }[];
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
   已并入口?: ReactNode;
+  /** 我写入的补画像、项目已转走 / 进公海：只读回执（项目名 + 现负责人 + 下一步），不出退回 / 撤销按钮 */
+  转走回执?: { 项目名: string; 状态: string; 下一步: string }[];
 };
+
+export function 转走回执条({ 们 }: { 们?: 项目区数据["转走回执"] }) {
+  if (!们?.length) return null;
+  return (
+    <div className="cd-alert" data-testid="project-zone-moved-receipt">
+      {们.map((r, i) => <div key={i}><b title={r.项目名}>{r.项目名}</b>：{r.状态}。{r.下一步}</div>)}
+    </div>
+  );
+}
 
 const 锁 = (
   <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden focusable="false">
@@ -317,6 +330,8 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
 function 空标题(数据: 项目区数据): string {
   const 只看 = 数据.只看进度数 ?? 0;
   if (只看 > 0) return 数据.锁数 > 0 ? `有 ${只看} 个项目已分给销售，另有 ${数据.锁数} 个你看不到` : `有 ${只看} 个项目已分给销售`;
+  // 创建人看得到项目的负责人和阶段，不说「没有你能看的项目」「还没有项目」（E-602）
+  if (数据.创建人看的项目?.length) return `这位客户有 ${数据.创建人看的项目.length} 个项目`;
   return 数据.锁数 > 0 ? "没有你能看的项目" : "这位客户还没有项目";
 }
 
@@ -357,10 +372,22 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
               {数据.只看进度去 ? <Link href={数据.只看进度去}>进度在这里看<LinkPending /></Link> : "进度在这里看"}
             </div>
           ) : null}
+          {数据.创建人看的项目?.length ? (
+            <ul className="cd-empty-d cd-creator-pj" data-testid="project-zone-creator-list">
+              {数据.创建人看的项目.map((p) => (
+                <li key={p.id}>
+                  <span className="cd-creator-pj-n" title={p.名}>{p.名}</span>
+                  <span className="cd-creator-pj-o" title={`负责人 ${p.负责人}`}>{p.负责人}</span>
+                  <span className="cd-creator-pj-s" title={`${p.阶段} · ${p.节点}`}>{p.阶段} · {p.节点}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
               : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」或右上角「更多操作」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
           </div>
+          <转走回执条 们={数据.转走回执} />
           {槽.开建项目 && (
             <button type="button" className="cd-add cd-add-big" onClick={槽.开建项目}>
               ＋ 新建项目
@@ -387,6 +414,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       已并入口={数据.已并入口}
       嵌入={{
         页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
+        转走回执: <转走回执条 们={数据.转走回执} />,
         提醒: 槽.提醒,
         挂动作,
         报忙,

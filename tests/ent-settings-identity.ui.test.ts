@@ -63,6 +63,28 @@ it("各身份看到的页签：系统管理员全有、按「我要做什么」�
   } finally { await b.page.close(); }
 });
 
+it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「必填拦截记录」两栏，只看不导出；别的成员没有这两栏", async () => {
+  const 日志 = [{ id: "l1", at: "2026-11-28T09:00:00.000Z", userName: "下属甲", action: "update", entity: "Project", summary: "改了项目甲", detail: null }];
+  const 拦 = [{ id: "b1", at: "2026-11-28T09:30:00.000Z", 操作人: "下属甲", 项目: "项目甲", 节点: "线索·潜客培育", 拦法: "节点必填", 缺: "预算、决策人", 入口: "完成节点" }];
+  const { page, errors } = await 开页(browser, 页包, props("成员", { 销管看日志: true, logs: 日志, 拦截记录: 拦 }), 1366, "?tab=audit");
+  try {
+    await page.getByText("改了项目甲").waitFor();
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "操作日志", "必填拦截记录", "全公司规则"]);
+    await page.getByText("只显示你和你的下属的操作", { exact: false }).waitFor();
+    await page.getByRole("tab", { name: /必填拦截记录/ }).click();
+    await page.getByText("预算、决策人").waitFor();
+    expect(await page.getByRole("button", { name: /导出/ }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const b = await 开页(browser, 页包, props("成员"));
+  try {
+    await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
+    const 有 = await 页签们(b.page);
+    expect(有).not.toContain("操作日志");
+    expect(有).not.toContain("必填拦截记录");
+  } finally { await b.page.close(); }
+});
+
 it("市场管理的「我能做什么」：查重撞上公海客户时领取是能、删客户是不能", async () => {
   const { page } = await 开页(browser, 页包, props("成员", { 我的角色: ["marketing_mgr"] }), 1366, "?tab=perm");
   try {
@@ -144,6 +166,22 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
     await 搜.press("Enter");
     await page.getByRole("tab", { name: /全公司规则/, selected: true }).waitFor();
     await page.getByRole("region", { name: "全公司规则" }).waitFor();
+  } finally { await page.close(); }
+});
+
+it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志、开关总览 4 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员"));
+  try {
+    const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
+    await 搜.fill("教练");
+    await page.getByRole("tab", { name: /团队成员/ }).filter({ hasText: "团队成员 › 销售教练" }).waitFor();
+    expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
+    const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
+    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题", "开关总览 开关总览 › 销售教练"]);
+    await 搜.fill("销售教练");
+    await page.getByRole("tab", { name: /团队成员/ }).waitFor();
+    await 搜.press("Enter");
+    await page.getByRole("tab", { selected: true }).filter({ hasText: "团队成员" }).waitFor();
   } finally { await page.close(); }
 });
 

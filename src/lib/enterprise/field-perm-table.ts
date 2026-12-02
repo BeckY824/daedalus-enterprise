@@ -71,6 +71,9 @@ export const 项目列字段: Record<string, 字段名> = {
   contractCurrency: "商机金额",
   depositAmount: "商机金额",
   depositCurrency: "商机金额",
+  // 居间费、其他费用（E-628）：同样跟「金额」走
+  brokerFee: "商机金额",
+  otherFee: "商机金额",
   ownerId: "商机负责人",
   expectedDealAt: "预计签约",
   painPoints: "痛点标注",

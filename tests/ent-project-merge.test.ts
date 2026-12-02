@@ -137,6 +137,22 @@ describe("前提：谁能并、哪些拦", () => {
     expect(阶段和钱拦({ name: "x", phase: "订单" }, "留下", { 回款: 0, 提成: 0 })).toEqual([expect.stringContaining("订单阶段")]);
   });
 
+  it("[E-564] 被并的带「线下结清」标记、留下的没带：标记带到留下的；留下的提成已固定（有 fixedAt）→ 合并被拦，标记不带", async () => {
+    const c = await 客户(乙.id);
+    const 时 = new Date("2026-11-30T08:00:00Z");
+    const a = await 项目(乙.id, c);
+    const b = await 项目(乙.id, c, { commissionOfflineSettledAt: 时, commissionOfflineSettledById: 老板.id });
+    await 并(a, b, 乙);
+    expect(await 项(a)).toMatchObject({ commissionOfflineSettledAt: 时, commissionOfflineSettledById: 老板.id });
+    // 留下的提成已固定：前提就拦（有提成行），标记不会带过去
+    const a2 = await 项目(乙.id, c);
+    const b2 = await 项目(乙.id, c, { commissionOfflineSettledAt: 时, commissionOfflineSettledById: 老板.id });
+    await raw.entCommission.create({ data: { projectId: a2, basePrice: 100, fixedAt: new Date(), fixedBase: 100, fixedRateBase: 0.1, fixedRatePremium: 0.2, fixedDeal: 1000, updatedById: 乙.id } as never });
+    const r = await 执行项目合并(prisma, a2, b2, 乙, { 已核未开票: true });
+    expect(r.ok).toBe(false);
+    expect((await 项(a2)).commissionOfflineSettledAt).toBeNull();
+  });
+
   it("[E-331] 合同已生效的拦（被并的、留下的都拦，执行也拦）；别的合同状态、空着不拦；候选里已签合同的灰着列出、不能选", async () => {
     const c = await 客户(乙.id);
     const a = await 项目(乙.id, c);
@@ -702,7 +718,7 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       if (c && 模型) 列们.push(`${模型}.${c[1]}`);
     }
     // 挪（project-merge.ts 挪表 / 去重表；FollowPlan.projectId 是 挪 里单独处理：A 在潜客培育才挪，不在就撤，E-396）
-    const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId"];
+    const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId"];
     // 人勾的
     const 勾 = ["ProjectMember.projectId"];
     // 不挪 / 不涉及（规划逐表清单）：项目自己的经历、前提拦住的回款提成、售后列、AI 对话自己的项目

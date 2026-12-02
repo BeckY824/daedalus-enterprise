@@ -13,7 +13,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的 } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 自动转次数们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的 } from "@/lib/enterprise/reply-overdue";
+import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 分段查, 分段上限, 离职交接中的 } from "@/lib/enterprise/tri-state-db";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import * as 视图模块 from "@/lib/enterprise/view-as";
@@ -100,6 +101,30 @@ describe("在链 > 1000 条时一遍照常扫成", () => {
     for (const i of [3, 700, 1099]) await 记(i);
     expect([...(await 负责人跟过的(们))].sort()).toEqual(["p-1099", "p-3", "p-700"]);
     expect([...(await 分配后沟通过的(们))].sort()).toEqual(["p-1099", "p-3", "p-700"]);
+  }, 120_000);
+});
+
+describe("转满次数一次分段取回", () => {
+  it("1200 条在链：扫一遍不抛 P2029、不逐条 count，次数只走分段 groupBy（1201 条按分段上限切段，每段一次）", async () => {
+    await 造在链(1200);
+    await 建到点的();
+    vi.stubEnv("CRM_READ_POOL", "0"); // 读通道是另一组连接，spy 看不到；关掉让查询都走主连接
+    const 数 = vi.spyOn(prisma.projectNodeLog, "count");
+    const 组 = vi.spyOn(prisma.projectNodeLog, "groupBy");
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    await 超时转扫一遍(京("2026-11-20 16:00"));
+    expect(数).not.toHaveBeenCalled();
+    expect(组).toHaveBeenCalledTimes(Math.ceil(1201 / 分段上限));
+    expect(日志.mock.calls.some((c) => String(c[0]).includes("没扫成") || String(c[0]).includes("[告警]"))).toBe(false);
+  }, 120_000);
+
+  it("自动转次数们：1200 个 id 一次传进去，次数对（3 条有转让留痕）", async () => {
+    await 造在链(1200);
+    for (const i of [0, 600, 600, 1199]) {
+      await prisma.projectNodeLog.create({ data: { projectId: `p-${i}`, userId: 系统.id, kind: "transfer", reason: 超时自动转理由, toPhase: "线索", toNode: "潜客培育" } });
+    }
+    const m = await 自动转次数们(Array.from({ length: 1200 }, (_, i) => `p-${i}`));
+    expect([...m.entries()].sort()).toEqual([["p-0", 1], ["p-1199", 1], ["p-600", 2]]);
   }, 120_000);
 });
 

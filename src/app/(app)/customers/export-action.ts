@@ -16,6 +16,7 @@ import { 视图外部拒, 视图外部拦 } from "@/lib/enterprise/view-as";
 import { recordAudit } from "@/lib/audit";
 import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;
@@ -37,10 +38,8 @@ const { contacts: _主联系人, ...客户行不带联系人 } = 客户行字段
 async function 主联系人们(ids: readonly string[]): Promise<Map<string, 主联系人行>> {
   const 出 = new Map<string, 主联系人行>();
   const 去重 = [...new Set(ids)];
-  for (let i = 0; i < 去重.length; i += 联系人每段) {
-    const 段 = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 去重.slice(i, i + 联系人每段) } }, select: { id: true, deletedAt: true, contacts: 主联系人号码选 } }));
-    for (const r of 段) 出.set(r.id, r.contacts);
-  }
+  const 行们 = await 分段查(去重, (段) => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, contacts: 主联系人号码选 } })), { 每段: 联系人每段 });
+  for (const r of 行们) 出.set(r.id, r.contacts);
   return 出;
 }
 /** 不带 contacts 取回来的客户行，补上主联系人（没取到的当没有联系人，同原来的空数组） */

@@ -190,7 +190,7 @@ export function 业务线放行(org: 组织, 我: string, p: { ownerId: string }
 }
 
 /** 只看：实线下属（业务线对得上）+ 虚线下属（虚线只能看，D-39；虚线是专门跨线配的，不按业务线滤） */
-function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
+export function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
   if (实线下属(org, 我).has(ownerId) && 业务线放行(org, 我, { ownerId })) return true;
   for (const d of 虚线下属(org, 我)) if (d === ownerId || 实线下属(org, d).has(ownerId)) return true;
   return false;
@@ -441,34 +441,49 @@ export function 财务的(org: 组织 | null, id: string): boolean {
   return false;
 }
 
+/** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
+export const 开票列表财务 = new Set(["cd4eh1t1dxiqop5iqcxxrhn83", "cac5a486e2a309fe20889da44"]);
+
 /**
- * 能不能进「可标已开票」名单（E-373 ②）：在职、系统管理员或财务的人（财务的）；只读管理员、销售教练、设了「只看某人」的人不能进。
- * 设置页下拉候选、服务端 设可标已开票 都按这个；勾的时候 能标已开票 按当下再判一遍（进了名单后不再是财务的勾不了）
+ * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：
+ * 财务的人即使业务角色是只读管理员也算；销售教练（有 coach 角色的）、设了「只看某人」的不算。其他写操作的只读拦照旧
+ */
+export function 只读的财务(id: string, org: 组织 | null): boolean {
+  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 开票列表财务.has(id);
+}
+
+/**
+ * 能不能进开票列表 / 「可标已开票」名单（E-373 ②，E-618 改按人写死）：在职、系统管理员或 开票列表财务 里的人（含业务角色是只读管理员的）；销售教练、设了「只看某人」的人不能进；
+ * 非财务的只读管理员不能进。设置页下拉候选、服务端 设可标已开票 都按这个；勾的时候 能标已开票 按当下再判一遍（进了名单后不再是财务的勾不了）
  */
 export function 能进开票名单(id: string, org: 组织 | null): boolean {
-  if (老() || !org || !org.成员.has(id) || 只读角色({ id }, org) || 只看的人(org, id)) return false;
-  return 是系统管理员({ id }, org) || 财务的(org, id);
+  if (老() || !org || !org.成员.has(id)) return false;
+  if (只读角色({ id }, org)) return 只读的财务(id, org);
+  if (只看的人(org, id)) return false;
+  return 是系统管理员({ id }, org) || 开票列表财务.has(id);
 }
 
 /**
  * 勾项目「已开票」（12-15 第三批，客户 E-337 / E-373）：系统管理员 + 设置「组织架构 → 可标已开票」名单里、当下还是财务的人（org.可标已开票，不新增角色）。
- * 只读管理员、销售教练、设了「只看某人」的人一律不给（名单里有也不给）；切换视图期间写库在 lib/team-scope.ts 统一拦。不是企业版没有这一项。
+ * 销售教练、设了「只看某人」的人、非财务的只读管理员一律不给（名单里有也不给）；财务的只读管理员可以（只读的财务，开票是只读管理员唯一放开的写）；
+ * 切换视图期间写库在 lib/team-scope.ts 统一拦。不是企业版没有这一项。
  * 看得到的项目都能勾（E-373 ①，lib/project/invoiced.ts 先按读范围核、再越过写范围写）
  */
 export function 能标已开票(me: 谁, org: 组织 | null): boolean {
-  if (老() || !org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
+  if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return false;
   return 是系统管理员(me, org) || (!!org.可标已开票?.has(me.id) && 能进开票名单(me.id, org));
 }
 
 /**
- * 取消「已开票」（客户 E-363 四②）：勾后 30 天内只有系统管理员能撤回，过了 30 天谁都不能改。能取消 = null，不能 = 那一句。
- * 天数在 lib/project/invoiced.ts（已开票撤回天数）；这里只认身份和时刻，调用方传「勾的那一刻」和现在
+ * 取消「已开票」（客户 E-363 四②，E-599 三改）：勾后 30 天内财务（能标已开票的人）和系统管理员都能取消；超过 30 天只有系统管理员能取消。
+ * 能取消 = null，不能 = 那一句。天数在 lib/project/invoiced.ts（已开票撤回天数）；这里只认身份和时刻，调用方传「勾的那一刻」和现在
  */
 export function 取消已开票不给(me: 谁, org: 组织 | null, 勾的时刻: Date | null, 现在: Date, 天数: number): string | null {
-  if (老() || !org || 只读角色(me, org) || 只看的人(org, me.id)) return "你只能看，不能取消已开票";
-  // 没记勾的时刻（手改库的老数据）按过期算：宁可不让改，不放开
-  if (!勾的时刻 || 现在.getTime() - 勾的时刻.getTime() > 天数 * 86_400_000) return `勾上已超过 ${天数} 天，谁都不能取消`;
-  if (!是系统管理员(me, org)) return `勾上 ${天数} 天内只有系统管理员能撤回`;
+  if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return "你只能看，不能取消已开票";
+  if (是系统管理员(me, org)) return null;
+  if (!能标已开票(me, org)) return "只有系统管理员或财务能取消已开票";
+  // 没记勾的时刻（手改库的老数据）按过期算：财务不放开，找系统管理员
+  if (!勾的时刻 || 现在.getTime() - 勾的时刻.getTime() > 天数 * 86_400_000) return `超过 ${天数} 天，请找系统管理员`;
   return null;
 }
 

@@ -8,6 +8,7 @@
  * 和号键查重一样用裸 SQL（不过团队版限定）：查重本来就要看全部，调用方拿 id 再查、包在 看全部 里。
  */
 import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "./sql-chunk";
 
 /** 比邮箱用的键：去首尾空格、小写。空的返回空串 */
 export const 邮箱键 = (e: string | null | undefined): string => String(e ?? "").trim().toLowerCase();
@@ -49,12 +50,7 @@ export function 按档案格找SQL(列: 档案格, n: number): string {
 
 async function 按档案格找(db: 能裸查, 列: 档案格, 值们: string[]): Promise<{ id: string; 键: string }[]> {
   const 键们 = [...new Set(值们.map(邮箱键).filter(Boolean))];
-  const 出: { id: string; 键: string }[] = [];
-  for (let i = 0; i < 键们.length; i += 500) {
-    const 段 = 键们.slice(i, i + 500);
-    出.push(...(await db.$queryRawUnsafe<{ id: string; 键: string }[]>(按档案格找SQL(列, 段.length), ...段)));
-  }
-  return 出;
+  return 分段查(键们, (段) => db.$queryRawUnsafe<{ id: string; 键: string }[]>(按档案格找SQL(列, 段.length), ...段));
 }
 
 /** 表单保存、导入落库前那一下：邮箱一样的客户，按 id 的 Prisma 条件（db 传事务就在事务里查） */

@@ -1,5 +1,6 @@
 "use client";
 
+import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Row, Col, Table, Typography } from "antd";
 import Link from "next/link";
@@ -181,8 +182,8 @@ export function ProjectNowView({ 数, 本位币, 单人, 概况, 客户, 出口�
         列={4}
         格们={[
           { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的", 小: "线索阶段、进行中的", 去: 链("/leads") },
-          { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span></>, 去: 链("/projects") },
-          { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span></>, 去: 链("/projects") },
+          { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 链("/projects") },
+          { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 链("/projects") },
           数.公海
             ? { k: "异常状态", 值: String(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${数.公海} 个进行中的项目`, 小: <Link href={带批次("/pool?open=1", 批次)} className="link-strong">公海里还有 {数.公海} 个 ›</Link> }
             : { k: "异常状态", 值: String(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },
@@ -284,7 +285,7 @@ export function ProjectPeriodView({ 数, 本位币, 口径, 单人, 出口叫法
         格们={[
           { k: "新建项目", 值: String(t.新建), 数: t.新建, 注: `${段前}新建的，含已结束`, 小: `${段前}新建的，含已结束` },
           { k: "转商机阶段", 值: String(t.转商机), 数: t.转商机, 注: "来回改只数一次", 小: `来回改只数一次 · 转订单 ${t.转订单}` },
-          { k: "交付结清", 值: String(t.成功交付), 数: t.成功交付, 注: `${段前}结束的`, 小: <>{段前}结束的 · <span className="nowrap">{金额缩写(t.交付金额, 本位币)}</span></>, 全: `交付金额 ${money(t.交付金额)}` },
+          { k: "交付结清", 值: String(t.成功交付), 数: t.成功交付, 注: `${段前}结束的`, 小: <>{段前}结束的 · <span className="nowrap">{金额缩写(t.交付金额, 本位币)}</span>{!!t.交付金额待核 && ` · ${待核旁注(t.交付金额待核)}`}</>, 全: `交付金额 ${money(t.交付金额)}${t.交付金额待核 ? `，${待核旁注(t.交付金额待核)}` : ""}` },
           { k: "没成", 值: String(t.线索流失 + t.丢单), 数: t.线索流失 + t.丢单, 注: "异常还在处理，不算没成", 小: `${流失名} ${t.线索流失} · ${丢单名} ${t.丢单}${t.异常状态 ? `；另有异常 ${t.异常状态}，不算在没成里` : ""}` },
         ]}
       />

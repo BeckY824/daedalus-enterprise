@@ -1,0 +1,40 @@
+import type { Prisma } from "@/generated/prisma";
+import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
+
+/**
+ * 恢复出来的客户，分配也算分配（E-666 七，客户 12-01：「恢复也是分配，批量恢复的客户不能全砸给同一个人」）。
+ * 公海分配本来不计本月已分（11-18 第 2 题）；但这位客户是「无效 → 恢复有效」之后出的公海，分配就要计入接手人本月已分，
+ * 下一位才按已分少的先给。认法：客户这会儿在客户公海里，且最近一次进公海之后有一条 pool-restore 审计。
+ * 认的是公海页恢复的两种审计格式：单条记在 entityId，批量记在 detail.ids；按项目计（同一客户名下的项目整包出公海只记一行）。
+ * 客户不在客户公海（线索公海里的项目）= false：恢复后被领出公海、项目留在线索公海的，不再多计。
+ */
+export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "customerPool" | "auditLog">, customerId: string): Promise<boolean> {
+  const 池 = await db.customerPool.findUnique({ where: { customerId }, select: { at: true } });
+  if (!池) return false;
+  const n = await db.auditLog.count({
+    where: {
+      action: "pool-restore", entity: "Customer", at: { gte: 池.at },
+      OR: [{ entityId: customerId }, { detail: { contains: customerId } }],
+    },
+  });
+  return n > 0;
+}
+
+/**
+ * 公海页分配（分配公海 / 分配公海项目）分恢复过的客户：像整包指定分配一样查满额、写一行 counted=true 的分配记录（月份、方式同 分项目给）。
+ * 满了回一句原因（调用方当没分到 / 整批拦），没满或不限额返回 null。必须在客户公海那一行删掉之前调
+ */
+export async function 记恢复分配(
+  tx: Prisma.TransactionClient, a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean },
+): Promise<string | null> {
+  const 月 = 月份();
+  if (a.查额) {
+    const 已分 = await 本月已分(a.给, 月, tx);
+    const 配额 = await 配额of(a.给, tx);
+    if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
+  }
+  await tx.entLeadAssign.create({
+    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way },
+  });
+  return null;
+}

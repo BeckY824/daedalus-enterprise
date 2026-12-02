@@ -26,7 +26,7 @@ import { 改权限key } from "@/lib/enterprise/edit-perm-table";
 import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自动分配线索, 批量自动分配, 设自动分配参与, 读不设配额, 设不设配额, 项目分配线, 设线部门, 读线部门设置 } from "@/app/(app)/leads/assign-actions";
 import { 线部门key } from "@/lib/enterprise/assign-line";
 import { getSetting } from "@/lib/settings";
-import { 企划线索计数key, 月份, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
+import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
 import { 建组织 } from "@/lib/enterprise/org-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
@@ -91,6 +91,25 @@ describe("纯函数", () => {
       // 北京 2 月 1 日 00:30 = UTC 1 月 31 日 16:30；北京 1 月 31 日 23:59 = UTC 15:59
       expect(月份(new Date("2026-01-31T16:30:00Z"))).toBe("2026-02");
       expect(月份(new Date("2026-01-31T15:59:00Z"))).toBe("2026-01");
+    } finally {
+      if (原 === undefined) delete process.env.CRM_ENTERPRISE;
+      else process.env.CRM_ENTERPRISE = 原;
+    }
+  });
+
+  it("跨年：北京 12-31 23:59 → 01-01 00:01，月份年份进位、月初跟着换格；月初of 传「YYYY-MM」= 那一格的北京月初", () => {
+    const 原 = process.env.CRM_ENTERPRISE;
+    process.env.CRM_ENTERPRISE = "1";
+    try {
+      const 前 = new Date("2026-12-31T23:59:00+08:00");
+      const 后 = new Date("2027-01-01T00:01:00+08:00");
+      expect(月份(前)).toBe("2026-12");
+      expect(月份(后)).toBe("2027-01");
+      expect(月初of(前).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+      expect(月初of(后).toISOString()).toBe("2026-12-31T16:00:00.000Z");
+      // 传格子：和 月份(后) 同一格，不看 new Date()
+      expect(月初of(月份(后)).getTime()).toBe(月初of(后).getTime());
+      expect(月初of("2026-12").toISOString()).toBe("2026-11-30T16:00:00.000Z");
     } finally {
       if (原 === undefined) delete process.env.CRM_ENTERPRISE;
       else process.env.CRM_ENTERPRISE = 原;

@@ -2,12 +2,14 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
-import { 线索流失细分, 细分候选条件 } from "../enterprise/lost-split";
+import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
 import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
 import type { 阶段 } from "./nodes";
 import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, type 回收起点留痕 } from "./db";
 import { 即将回收 } from "./timeout";
+import { 合计金额, 按展示金额分组含待核 } from "./order-amount";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { SQL_每段 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "./project-fields";
@@ -33,7 +35,7 @@ import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
 import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
-import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源 } from "./system-created";
+import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 是历史成交无合同 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
@@ -268,7 +270,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 级别筛 = !企 ? "" : sp.level === 未分级 ? 未分级 : (企业级别(sp.level) ?? "");
   const 标签筛 = 企 && typeof sp.projTag === "string" ? sp.projTag.trim().slice(0, 40) : "";
   // 仅记录用（X-147）也能筛：标了这个来源的都列（含已推进出潜客培育、照常统计的），读 Project.source
-  const 来源筛 = 企 && (sp.source === 重复咨询来源 || sp.source === 仅记录用来源) ? sp.source : "";
+  const 来源筛 = 企 && (sp.source === 重复咨询来源 || sp.source === 仅记录用来源 || sp.source === 历史成交无合同来源) ? sp.source : "";
   // 搜原始客户编号（客户 E-218「检索、统计、复盘都读字段」）：关键词里像客户编号的（NO.29792、29792）换成那位客户，
   // 命中 repeatOfCustomerId 是他的重复咨询线索——负责人改了项目名照样搜得到。只多一支 OR，看不看得到这条线索照旧由列表范围管
   const 编号客户 = 企 ? await 编号对客户(拆搜索词(词)) : new Map<string, string>();
@@ -434,7 +436,7 @@ async function 后筛候选(c: 列表条件包, 排: 项目排序, 超时线们:
   const 候选 = await 补回收起点留痕(await prisma.project.findMany({
     where: c.where,
     orderBy: 排序of(按负责人 ? "" : 排),
-    select: { ...算超时要的, amount: true, currency: true, closedAt: true },
+    select: { ...算超时要的, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, closedAt: true, source: true },
   }), prisma, c.今);
   const 收回 = c.收回筛 ? await 数收回次数(候选.map((r) => r.id), prisma) : null;
   let 剩 = 候选.filter((p) => 合收回次数(收回?.get(p.id) ?? 0, c.收回筛) && (c.卡 !== "due-soon" || (!!c.规则 && 即将逾期(项目回收日(c.规则, p, 超时线们), c.今))));
@@ -457,41 +459,51 @@ const 看板字典of = (c: Pick<列表条件包, "企" | "规则">) => (c.企 ? 
 /**
  * 一列在库里的条件：落在这一列的那几组 阶段 / 进程 / 结局（取自 groupBy 的分组，和列头的数同一份）。
  * 不另写一套「哪个进程算哪列」：旧节点名、认不出的进程落本阶段第一列这些，都按 看板落列 认过的组来
+ *
+ * 线索流失拆列要「再限这一类的 id」：名单不超过一段（SQL_每段）就写进 where（`id in` / `id notIn`）；超过的不放进 SQL，
+ * 条 只留这几组的节点条件，另带 滤（名单 + 要在名单里还是要不在名单里），由 列里一段 / 列按人内存 取回 id 后在内存里滤。
+ * 原因：`id in` 超 999 个值又碰上限定层自带的 `OR pooledAt not null` 报 P2029，`id notIn` 到 1000 个不管什么身份都报，Prisma 都不替我们拆批
  */
-function 列条件(组们: readonly 落列组[], 列: string, 落: (r: 落列组) => string, 分?: 流失分 | null): Prisma.ProjectWhereInput | null {
+type 列滤 = { 集: ReadonlySet<string>; 含: boolean };
+type 列条 = { 条: Prisma.ProjectWhereInput; 滤?: 列滤 };
+function 列条件(组们: readonly 落列组[], 列: string, 落: (r: 落列组) => string, 分?: 流失分 | null): 列条 | null {
   const 三 = new Map<string, { phase: string; node: string; result: string | null }>();
   for (const g of 组们) if (落(g) === 列) 三.set(JSON.stringify([g.phase, g.node, g.result]), { phase: g.phase, node: g.node, result: g.result });
   if (!三.size) return null;
   const 基: Prisma.ProjectWhereInput = { OR: [...三.values()].map((g) => ({ phase: g.phase, node: g.node, result: g.result })) };
-  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的
+  // 线索流失拆列（P-界面-66）：拆出的两列 = 同几组再限这一类的 id；原来那列去掉拆出去的。
+  // id 名单一长（> 大名单线）就不进 SQL：notIn 超变量上限 P2029、in 带排序分页时引擎直接 panic（11-29，导入后拆走过千现实）。
+  // 这时条件只留「同几组」，名单挂在条件对象上（大名单），由 列里一段 取回这一列的 id 后在内存里按名单滤、再切页
   const 细 = 拆出的流失of(列);
-  if (分 && 细) return { AND: [基, { id: { in: 分[细] } }] };
+  if (分 && 细) return 分[细].length > 大名单线 ? { 条: 基, 滤: { 集: new Set(分[细]), 含: true } } : { 条: { AND: [基, { id: { in: 分[细] } }] } };
   const 拆走 = 分 && 列 === "线索流失" ? [...分.项目合并, ...分.重复线索] : [];
-  return 拆走.length ? { AND: [基, { id: { notIn: 拆走 } }] } : 基;
+  if (!拆走.length) return { 条: 基 };
+  return 拆走.length > 大名单线 ? { 条: 基, 滤: { 集: new Set(拆走), 含: false } } : { 条: { AND: [基, { id: { notIn: 拆走 } }] } };
 }
+
+/** 名单不长（≤ 这个数）照旧写进 SQL，长的挂 滤 在内存求差 / 求交；默认一段 500。测试里可调小（tests/ent-board-lost-999.test.ts 对照 300 和 0） */
+let 大名单线: number = SQL_每段;
+export function 测试用设大名单线(n: number) { 大名单线 = n; }
 
 type 落列组 = { phase: string; node: string; result: string | null; 细分?: 拆出的流失 };
 /** 线索流失里拆出去的两类各是哪些项目（列条件用）；这一屏看板没有拆出的列 = null */
 type 流失分 = Record<拆出的流失, string[]>;
 
 /**
- * 看板「线索流失」拆列（P-界面-66）：合计组里落在线索流失那列的几组，只把其中 细分候选条件 筛出的项目（同一个 where）取回，
+ * 看板「线索流失」拆列（P-界面-66）：合计组里落在线索流失那列的几组，只把其中 细分候选行 筛出的项目（同一个 where）取回，
  * 按 lib/enterprise/lost-split.ts 线索流失细分 判；判成项目合并 / 重复线索的从原组按 阶段 / 进程 / 结局 / 币种 同键减掉（数、金额），
  * 另成带 细分 的组（列头的数、金额跟着走），减到 0 的组去掉；再回两类各自的 id 给 列条件（首屏每列取卡片、「再看」都按它）。
- * 候选条件是三条判定路的宽松版（只放宽不收紧）：不在候选里的一定判成其他线索流失、留在原组，所以和全量判结果一样，
- * 只是不把看得到的全部线索流失读进内存。查询数固定：字典一句 + 候选条件一句 + 取一句 + 判定每 500 个三句，不按项目查。
+ * 候选是三条判定路的宽松版（只放宽不收紧）：不在候选里的一定判成其他线索流失、留在原组，所以和全量判结果一样，
+ * 只是不把看得到的全部线索流失读进内存。查询数固定：字典一句 + 候选取回（主条件一句 + 被并方每 500 个一句） + 判定每 500 个三句，不按项目查。
  * 组们 要带 currency 和 amount（按 阶段 / 进程 / 结局 / 币种 分的组）。这一屏没有拆出的列（团队版、筛了别的阶段、不是看板）原样回、不查
  */
 async function 拆流失组(where: Prisma.ProjectWhereInput, 组们: 看板合计组[], 落: (r: 落列组) => string, 列键们: readonly string[]): Promise<{ 组们: 看板合计组[]; 分: 流失分 | null }> {
   if (!列键们.includes(流失细分列键.项目合并)) return { 组们, 分: null };
   const 分: 流失分 = { 项目合并: [], 重复线索: [] };
-  const 条 = 列条件(组们, "线索流失", 落);
+  const 条 = 列条件(组们, "线索流失", 落)?.条; // 没传 分，不带滤
   if (!条) return { 组们, 分 };
   const 名们 = await 重复线索名们();
-  const 行们 = await prisma.project.findMany({
-    where: { AND: [where, 条, await 细分候选条件({ 名们 })] },
-    select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, closedAt: true },
-  });
+  const 行们 = await 细分候选行({ AND: [where, 条] }, { id: true, phase: true, node: true, result: true, currency: true, amount: true, amountPending: true, closedAt: true }, { 名们 });
   const 判 = await 线索流失细分(行们, { 名们 });
   const 键 = (g: { phase: string; node: string; result: string | null; currency: string }) => JSON.stringify([g.phase, g.node, g.result, g.currency]);
   // 原组照留（复制一份，不改调用方的）；落在线索流失那列的按同键减
@@ -503,11 +515,12 @@ async function 拆流失组(where: Prisma.ProjectWhereInput, 组们: 看板合�
     if (细 !== "项目合并" && 细 !== "重复线索") continue;
     分[细].push(r.id);
     const 减 = 原of.get(键(r));
-    if (减) { 减.数 -= 1; 减.amount -= r.amount; }
+    if (减) { 减.数 -= 1; 减.amount -= r.amount; if (r.amountPending) 减.待核 = (减.待核 ?? 0) - 1; }
     const k = JSON.stringify([r.phase, r.node, r.result, r.currency, 细]);
-    const g = 新.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, amount: 0, 数: 0, 细分: 细 };
+    const g = 新.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, amount: 0, 数: 0, 待核: 0, 细分: 细 };
     g.amount += r.amount;
     g.数 += 1;
+    if (r.amountPending) g.待核 = (g.待核 ?? 0) + 1;
     新.set(k, g);
   }
   return { 组们: [...原.filter((g) => g.数 > 0), ...新.values()], 分 };
@@ -570,11 +583,30 @@ async function 按负责人取ids(w: Prisma.ProjectWhereInput, 序: readonly str
   return [...头.map((r) => r.id), ...中排, ...尾.map((r) => r.id)];
 }
 
-/** 一列里按 排 的第 偏移+1 起 条数 个项目的 id（只取 id，卡片再一次 include）；按负责人排给这一列每位负责人几个 */
-async function 列里一段(where: Prisma.ProjectWhereInput, 条: Prisma.ProjectWhereInput, 排: 项目排序, 偏移: number, 条数: number, 人?: { 序: string[]; 数: Map<string, number> }): Promise<string[]> {
-  const w: Prisma.ProjectWhereInput = { AND: [where, 条] };
+/**
+ * 一列里按 排 的第 偏移+1 起 条数 个项目的 id（只取 id，卡片再一次 include）；按负责人排给这一列每位负责人几个。
+ * 列条 带 滤（名单超一段，不放进 SQL）时：按同一个 where、同一个序只取 id（不 skip / take），在内存里按名单滤、再切这一段，结果和顺序同放进 SQL 一样
+ * 带 滤 时每翻一页都要整列取 id，这一笔成本试过、不降（A-2）：要降只能把名单分段 `id in` 取、段间在内存归并，可 orderBy 是调用方给的任意排序键
+ * （updatedAt / 名字 / 金额 / 负责人拼音…），归并要把每种序在内存里再实现一遍，一旦和 SQL 的序（NULL 位置、中文排序、同值次序）差一点就翻页重复 / 漏项；
+ * 「其他线索流失」那列（含 = false）名单是要减掉的，本来就得读全列，分段帮不上。只取 id（一个字段）、每次翻页一句，不再多发判定的句，先不动
+ */
+async function 列里一段(where: Prisma.ProjectWhereInput, 列: 列条, 排: 项目排序, 偏移: number, 条数: number, 人?: { 序: string[]; 数: Map<string, number> }): Promise<string[]> {
+  const w: Prisma.ProjectWhereInput = { AND: [where, 列.条] };
+  const 滤 = 列.滤;
+  if (滤) {
+    if (排 === "owner-asc" || 排 === "owner-desc") return 按负责人取ids内存(w, 滤, 排, 偏移, 条数);
+    return (await prisma.project.findMany({ where: w, orderBy: 排序of(排), select: { id: true } })).map((r) => r.id).filter((id) => 滤.集.has(id) === 滤.含).slice(偏移, 偏移 + 条数);
+  }
   if (!人) return (await prisma.project.findMany({ where: w, orderBy: 排序of(排), skip: 偏移, take: 条数, select: { id: true } })).map((r) => r.id);
   return 按负责人取ids(w, 人.序, 人.数, 偏移, 条数);
+}
+
+/** 按负责人排的一列 + 名单在内存里滤（同 按负责人取ids 的序：负责人按名字拼音位次、同一位照默认序） */
+async function 按负责人取ids内存(w: Prisma.ProjectWhereInput, 滤: 列滤, 排: 项目排序, 偏移: number, 条数: number): Promise<string[]> {
+  const 行们 = (await prisma.project.findMany({ where: w, orderBy: 默认序, select: { id: true, ownerId: true } })).filter((r) => 滤.集.has(r.id) === 滤.含);
+  if (!行们.length) return [];
+  const 位 = new Map((await 负责人顺序([...new Set(行们.map((r) => r.ownerId))], 排 === "owner-desc")).map((id, i) => [id, i]));
+  return 行们.map((r, i) => ({ r, i })).sort((a, b) => 位.get(a.r.ownerId)! - 位.get(b.r.ownerId)! || a.i - b.i).slice(偏移, 偏移 + 条数).map((x) => x.r.id);
 }
 
 /** 按 id 一次取回卡片要的（include 同列表，最近留痕另一句），照 ids 的序；今 = 同一请求的 列表条件.今（最近留痕「不晚于今」和回收日、即将回收同一刻） */
@@ -611,19 +643,19 @@ export async function 读看板一列(me: Parameters<typeof 公海超时收回>[
     ids = 这列.slice(偏移, 偏移 + 条数).map((r) => r.id);
   } else {
     // 按币种也分：拆流失组 按 阶段 / 进程 / 结局 / 币种 同键减（金额这里用不上，数照对）
-    const 原组 = await prisma.project.groupBy({ by: ["phase", "node", "result", "currency"], where: c.where, _count: { _all: true }, _sum: { amount: true } });
-    const 合计组们 = 原组.map((g) => ({ phase: g.phase, node: g.node, result: g.result, currency: g.currency, amount: g._sum.amount ?? 0, 数: g._count._all }));
+    const 原组 = await 按展示金额分组含待核(prisma, c.where, ["phase", "node", "result", "currency"] as const);
+    const 合计组们 = 原组.map((g) => ({ phase: g.phase as string, node: g.node as string, result: g.result as string | null, currency: g.currency, amount: g._sum.amount, 数: g._count._all, 待核: g.待核, ...(g.无合同 ? { 无合同: g.无合同 } : {}) }));
     // 线索流失拆列（P-界面-66）：只在要的是线索流失那三列时拆（别的列和拆不拆无关，不多查）；拆时只取候选判（同首屏）
     const 流失家 = 列 === "线索流失" || !!拆出的流失of(列);
     const { 组们: 组, 分 } = 流失家 ? await 拆流失组(c.where, 合计组们, 落, 列键们) : { 组们: 合计组们, 分: null };
-    const 条 = 列条件(组, 列, 落, 分);
+    const 列条 = 列条件(组, 列, 落, 分);
     总 = 组.filter((g) => 落(g) === 列).reduce((n, g) => n + g.数, 0);
-    if (!条 || 偏移 >= 总) ids = [];
-    else if (按负责人) {
-      const 按人 = await prisma.project.groupBy({ by: ["ownerId"], where: { AND: [c.where, 条] }, _count: { _all: true } });
+    if (!列条 || 偏移 >= 总) ids = [];
+    else if (按负责人 && !列条.滤) {
+      const 按人 = await prisma.project.groupBy({ by: ["ownerId"], where: { AND: [c.where, 列条.条] }, _count: { _all: true } });
       const 数 = new Map(按人.map((g) => [g.ownerId, g._count._all]));
-      ids = await 列里一段(c.where, 条, 排, 偏移, 条数, { 序: await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数 });
-    } else ids = await 列里一段(c.where, 条, 排, 偏移, 条数);
+      ids = await 列里一段(c.where, 列条, 排, 偏移, 条数, { 序: await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数 });
+    } else ids = await 列里一段(c.where, 列条, 排, 偏移, 条数);
   }
   const rows = await 按序取行(ids, 行include(!!c.市场, me.id), c.今);
   return { 行: await 拼项目行(me, rows, { ...c, 超时线们 }), 总 };
@@ -717,6 +749,8 @@ async function 拼项目行(
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
     ...(企 && 是重复咨询(p) ? { 重复咨询: true as const } : {}),
+    // 历史成交・无合同（E-672 第四节）：金额不进看板列头合计（只合计排它，卡片自己的金额栏照显示）
+    ...(企 && 是历史成交无合同(p) ? { 历史成交无合同: true as const } : {}),
     // 指定分配时间（PR3）：还没到点的定时，负责人那格写「定时 11-20 15:00」，悬停看分给谁
     ...(企 && p.awaitAssignAt && !p.pooledAt && p.scheduledAssignAt ? { 定时分配: { 时: 短时刻(p.scheduledAssignAt, 今) ?? "", 给谁: p.scheduledAssignTo ? 名字.get(p.scheduledAssignTo) ?? "已不在的成员" : null } } : {}),
     ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
@@ -724,7 +758,7 @@ async function 拼项目行(
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
-    amount: p.amount, currency: p.currency, updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
+    amount: p.amount, currency: p.currency, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
 }
 
@@ -795,7 +829,7 @@ export async function 读项目列表(
   const 后筛 = !!收回筛 || 卡 === "due-soon";
   // 宽词看板先试一次取全（按默认序只取分列要的几列，最多 上限 + 1 行）：超过 一次取全行数上限 退回最后那条分列各取的路
   const 全 = !后筛 && 看板 && 绑定名单长度(sp.客户) > 客户名单一次取全线
-    ? await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true } })
+    ? await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true } })
     : null;
   if (后筛) {
     const 剩 = await 后筛候选(条件, 排, 超时线们);
@@ -808,11 +842,14 @@ export async function 读项目列表(
     const 组 = new Map<string, 看板合计组>();
     for (const 原 of 剩) {
       const r = 带细分(原, 分);
-      const k = JSON.stringify([r.phase, r.node, r.result, r.currency, r.细分 ?? ""]);
-      const g = 组.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, amount: 0, 数: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
-      g.amount += r.amount;
+      const 钱 = 合计金额(r);
+      const k2 = JSON.stringify([r.phase, r.node, r.result, 钱.币种, r.细分 ?? ""]);
+      const g = 组.get(k2) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
+      g.amount += 钱.数;
       g.数 += 1;
-      组.set(k, g);
+      if (r.amountPending) g.待核 = (g.待核 ?? 0) + 1;
+      if (是历史成交无合同(r)) g.无合同 = (g.无合同 ?? 0) + 1;
+      组.set(k2, g);
     }
     看板合计 = [...组.values()];
   } else if (全 && 全.length <= 一次取全行数上限) {
@@ -824,10 +861,13 @@ export async function 读项目列表(
     */
     const 组 = new Map<string, 看板合计组>();
     for (const r of 全) {
-      const k = JSON.stringify([r.phase, r.node, r.result, r.currency]);
-      const g = 组.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, amount: 0, 数: 0 };
-      g.amount += r.amount;
+      const 钱 = 合计金额(r);
+      const k = JSON.stringify([r.phase, r.node, r.result, 钱.币种]);
+      const g = 组.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0 };
+      g.amount += 钱.数;
       g.数 += 1;
+      if (r.amountPending) g.待核 = (g.待核 ?? 0) + 1;
+      if (是历史成交无合同(r)) g.无合同 = (g.无合同 ?? 0) + 1;
       组.set(k, g);
     }
     看板合计 = [...组.values()];
@@ -843,10 +883,10 @@ export async function 读项目列表(
   } else {
     // 一句 groupBy 出总数（各组相加）和看板列头；按负责人排时再按负责人数一遍，用来定这一页落在哪几位名下
     const [分组, 按人] = await Promise.all([
-      prisma.project.groupBy({ by: ["phase", "node", "result", "currency"], where, _count: { _all: true }, _sum: { amount: true } }),
+      按展示金额分组含待核(prisma, where, ["phase", "node", "result", "currency"] as const),
       按负责人 && 要列表页 ? prisma.project.groupBy({ by: ["ownerId"], where, _count: { _all: true } }) : Promise.resolve(null),
     ]);
-    看板合计 = 分组.map((g) => ({ phase: g.phase, node: g.node, result: g.result, currency: g.currency, amount: g._sum.amount ?? 0, 数: g._count._all }));
+    看板合计 = 分组.map((g) => ({ phase: g.phase as string, node: g.node as string, result: g.result as string | null, currency: g.currency, amount: g._sum.amount, 数: g._count._all, 待核: g.待核, ...(g.无合同 ? { 无合同: g.无合同 } : {}) }));
     总数 = 看板合计.reduce((n, g) => n + g.数, 0);
     页 = 要列表页 ? Math.min(要页, Math.max(1, Math.ceil(总数 / 每页))) : 1;
     if (!要列表页 || !总数) 列表ids = [];
@@ -873,10 +913,13 @@ export async function 读项目列表(
       const 列数 = new Map(列键们.map((k) => [k, 0]));
       for (const g of 看板合计) { const k = 落(g); if (列数.has(k)) 列数.set(k, 列数.get(k)! + g.数); }
       const 大列 = 列键们.filter((k) => 列数.get(k)! > 每列条数);
-      const 小条们 = 列键们.filter((k) => 列数.get(k)! > 0 && 列数.get(k)! <= 每列条数).flatMap((k) => { const 条 = 列条件(看板合计, k, 落, 分); return 条 ? [条] : []; });
+      const 小列条们 = 列键们.filter((k) => 列数.get(k)! > 0 && 列数.get(k)! <= 每列条数).flatMap((k) => { const 条 = 列条件(看板合计, k, 落, 分); return 条 ? [条] : []; });
+      // 名单超一段的列（带滤）条件放不进这一句：小列整列才 ≤ 每列条数 个，先按默认序取出 id、并进 按id
+      const 小条们 = 小列条们.filter((x) => !x.滤).map((x) => x.条);
+      const 小滤ids = await Promise.all(小列条们.filter((x) => x.滤).map((x) => 列里一段(where, x, "", 0, 每列条数)));
       const 大ids = await Promise.all(大列.map((k) => 列里一段(where, 列条件(看板合计, k, 落, 分)!, "", 0, 每列条数)));
       // 小列整列、大列那几个 id、列表页那几行：一句带 include 取回（外面再套一层列表条件），最近留痕再一句
-      const 按id = [...大ids.flat(), ...列表ids];
+      const 按id = [...大ids.flat(), ...小滤ids.flat(), ...列表ids];
       const 或: Prisma.ProjectWhereInput[] = [...小条们, ...(按id.length ? [{ id: { in: 按id } }] : [])];
       直接取 = 或.length ? await 补回收起点留痕(await prisma.project.findMany({ where: { AND: [where, { OR: 或 }] }, orderBy: 默认序, include }), prisma, 条件.今) : [];
       // 小列按默认序分；大列就是那一句 take 20 取的 id（列表页的行落在大列里、又不在前 20 的不算进列）

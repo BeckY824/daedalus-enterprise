@@ -1,7 +1,7 @@
 /**
  * 设置 →「开关总览」（设置开关 N1 / N3 / N7，11-23）：
  *   - 只系统管理员目录里有（「团队与权限」第一项）；别的身份带 ?tab=switches 落回个人资料，也不调 开关现状
- *   - 22 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
+ *   - 23 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
  *   - 父开关关着：子开关开着的能关（照样弹后果框）、关着的打不开
  *   - 拨开关先弹后果框，取消不调 action；超时回收先数个数；持有上限只读显示、不放输入框
  *   - 每卡「上次：谁 · 几点 · 动作」，组织规则比不出的只写「操作日志里比不出」；搜「卡点」给一条去项目模式；「在 X 里看」切到那一栏
@@ -28,7 +28,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
-      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -48,7 +48,7 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
   ok: true,
   值: { org_scope: true, field_perm: true, lead_assign: false, no_quota: false, reply_overdue: true, lead_giveup: true, market_review: true, block_meaningless: true,
     node_advance: true, first_two: false, fill_period: false, push_perm: "负责人可推", hold_cap: true, node_timeout: false, tri_state: false, record_only: false, record_only_recall: false,
-    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, verify_autosettle: false, ...改 },
+    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, verify_autosettle: false, repeat_sleep_assign: false, ...改 },
   全员: 43,
   组织规则: { 公海: { 持有上限开: true, 默认上限: 999, 每人上限: {}, 多项目客户: "客户可转让" } },
   持有上限: { 默认上限: 999, 单设人数: 0, 到上限: 0 },
@@ -57,15 +57,19 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
   字段权限表改过: false,
   飞书: { 推送凭据齐了: true, 通讯录凭据齐了: true, 通讯录间隔分钟: 60 },
   录音: { 能打开: true, 测过: false, 密钥: "已配置" },
+  起算时刻: 起算,
+  环境自检: { 飞书推送: true, 通讯录同步: true, 录音: false },
 });
 const 改动 = { ok: true, 上次: { reply_overdue: { 谁: "总管理", at: "2026-11-20T17:47:08Z", 动作: "打开" }, hold_cap: { 比不出: true } } };
 
-async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark") {
-  return 开页(browser, 页包, { ...props(身份), __现: 现状(), __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
+const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: [] as string[] };
+
+async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark", 录音态?: boolean | "解不开") {
+  return 开页(browser, 页包, { ...props(身份), __现: { ...现状(), ...(录音态 === undefined ? {} : { 环境自检: { 飞书推送: true, 通讯录同步: true, 录音: 录音态 } }) }, __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
-it("系统管理员：目录「团队与权限」第一项是开关总览；22 张卡左边对齐，子开关写「属于」", async () => {
+it("系统管理员：目录「团队与权限」第一项是开关总览；23 张卡左边对齐，子开关写「属于」", async () => {
   const { page, errors } = await 开("系统管理员");
   try {
     await page.getByTestId("switches-tab").waitFor();
@@ -73,7 +77,7 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；22 �
     expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") - 1);
     expect(await page.getByRole("tab", { name: /开关总览/ }).getAttribute("aria-selected")).toBe("true");
     const 左 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(左).toHaveLength(22);
+    expect(左).toHaveLength(23);
     expect(new Set(左).size).toBe(1);
     expect(await page.getByTestId("sw-parent-no_quota").innerText()).toBe("属于：线索分配和配额");
     expect(await page.getByTestId("sw-parent-lead_giveup").innerText()).toBe("属于：线索分配和配额");
@@ -109,7 +113,7 @@ it("重复咨询到期自动落定：默认关，卡上写清关着 / 开着各�
     expect(await 卡.getByRole("switch").getAttribute("aria-checked")).toBe("false");
     await 卡.getByRole("switch").click();
     const 框 = page.getByRole("dialog", { name: "打开「重复咨询到期自动落定」？" });
-    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里等到 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
+    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
     expect(await 调了(page, "设重复咨询自动落定")).toEqual([]);
     await 框.getByRole("button", { name: "确认打开" }).click();
     await expect.poll(() => 调了(page, "设重复咨询自动落定")).toEqual([[true]]);
@@ -220,4 +224,79 @@ it("原卡「主动放弃」：线索分配关着时关着的打不开、开着�
       expect(await page.getByTestId("org-rules").innerText()).toContain("先打开「线索分配和配额」才起作用");
     } finally { await page.close(); }
   }
+});
+
+it("起算时刻只读行（#5）：总览卡有值显示北京时间、空显示未启用，无输入框；390 / 1024 / 1280 不横滚、一行省略号", async () => {
+  for (const 宽 of [390, 1024, 1280]) {
+    const { page, errors } = await 开("系统管理员", 宽);
+    try {
+      await page.getByTestId("switches-tab").waitFor();
+      const 行 = page.getByTestId("sw-card-reply_overdue").locator(".since-line");
+      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
+      expect(await page.getByTestId("sw-card-verify_autosettle").locator(".since-line").allInnerTexts()).toEqual(["从这个时刻起算验证时限：2026-11-30 09:05（北京）"]);
+      expect(await page.getByTestId("sw-card-reply_overdue").locator(".since-line input, .since-line button").count()).toBe(0);
+      const 量 = await page.locator(".since-line").evaluateAll((els) => els.map((e) => {
+        const c = getComputedStyle(e);
+        return { 单行: c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis", 溢出内: e.scrollWidth <= e.parentElement!.clientWidth + 1 || c.overflow === "hidden", 标题: e.getAttribute("title") === e.textContent };
+      }));
+      expect(量.length).toBe(3);
+      for (const m of 量) expect(m).toEqual({ 单行: true, 溢出内: true, 标题: true });
+      // 同上面 390 用例的量法：量正文（目录 .set-nav 自带 -3px 外边距），再看每个起算行没伸出卡外
+      expect(await page.evaluate(() => { const b = document.querySelector(".set-body") as HTMLElement; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].filter((e) => e.getBoundingClientRect().right > e.closest(".sw-card")!.getBoundingClientRect().right + 1).length)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下方只有起算超时一行（历史起算由可改的 HistoryFromRow 负责）；没给起算时刻（别的身份）不出", async () => {
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
+    try {
+      const 行 = page.locator("[data-testid^=since-]");
+      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）"]);
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: undefined });
+  try { expect(await page.locator("[data-testid^=since-]").count()).toBe(0); } finally { await page.close(); }
+});
+
+it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
+  const 坏 = { 超时转: null, 历史起算: "2099-01-01 08:00（北京）（未到）", 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
+    try {
+      expect(await page.locator("[data-testid^=since-]").allInnerTexts()).toEqual([
+        "从这个时刻起算超时：存的值读不出，请联系我们", "关着不计时，再打开会重记超时起算时刻"]);
+      // 类名理顺：不再叠 org-rule-say，间距由 .org-rule > .since-line 统一，单行省略号生效
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => !e.classList.contains("org-rule-say") && getComputedStyle(e).whiteSpace === "nowrap" && getComputedStyle(e).marginTop === "0px"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: true });
+  try { expect(await page.getByTestId("since-off").count()).toBe(0); } finally { await page.close(); }
+  const { page: p2 } = await 开("系统管理员");
+  try {
+    await p2.getByTestId("switches-tab").waitFor();
+    expect(await p2.getByTestId("sw-card-reply_overdue").getByTestId("since-off").count()).toBe(0);
+  } finally { await p2.close(); }
+});
+
+it("连接凭据自检行：顶上一行三类只显示 已设 / 没设（录音解不开另写），不含任何值", async () => {
+  const { page, errors } = await 开("系统管理员", 1280);
+  try {
+    await page.getByTestId("switches-tab").waitFor();
+    expect(await page.getByTestId("sw-env-check").innerText()).toMatch(/飞书推送：已设[\s\S]*通讯录同步：已设[\s\S]*录音：没设/);
+    expect(await page.getByTestId("sw-env-check").innerText()).not.toMatch(/ENT_|secret|key/i);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("连接凭据自检行：录音密钥解不开时写「密钥解不开，要重写」，不写成没设", async () => {
+  const { page, errors } = await 开("系统管理员", 1280, 0, undefined, "解不开");
+  try {
+    await page.getByTestId("switches-tab").waitFor();
+    expect(await page.getByTestId("sw-env-录音").innerText()).toMatch(/录音：密钥解不开，要重写/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

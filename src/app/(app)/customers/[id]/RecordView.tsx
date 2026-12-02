@@ -1,10 +1,14 @@
 "use client";
 
+import { 请收起画像建议 } from "@/lib/profile-suggest-event";
+import { 待审批话 } from "@/lib/enterprise/release-cap-words";
+import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
+import EntResearchCard from "./EntResearchCard";
 
 
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -78,7 +82,7 @@ import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
-import { usePoolReturnConfirm } from "../usePoolReturnConfirm";
+import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { useWidth } from "@/lib/roster";
 import PaneToggle from "@/components/PaneToggle";
@@ -89,6 +93,7 @@ import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责�
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -96,6 +101,7 @@ import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 截止说法, 已过期 } from "@/lib/deadline";
 import { 金额, 金额或空, 合计文字 } from "@/lib/currency";
+import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
@@ -108,6 +114,7 @@ import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import InvalidProofList from "@/components/InvalidProofList";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -208,6 +215,7 @@ export default function RecordView({
   只读横幅,
   只能看的格 = 无格,
   管理员只读 = false,
+  企业背调,
   资料改挡 = null,
   能领 = true,
   能改沟通 = true,
@@ -251,7 +259,7 @@ export default function RecordView({
   const 只读 = !!只读档 || 管理员只读;
   const 全只读 = 只读档 === "全" || 管理员只读;
   // 市场成员相关的客户（10-31）也是「全」只读，但不是虚线下属：黄条、提示照服务端那句说（11-03 D3-5）
-  const 虚线的 = !全只读话.includes("市场成员");
+  const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
   const AI已用完 = useAiOutOfCredits();
@@ -471,7 +479,8 @@ export default function RecordView({
   /** 企业版待办卡多摆的两样（P14 第 2 条）：没完成的跟进计划、进行中项目的下一步（10-29 起有一句「做什么」+ 可空的时间；老数据只有时间） */
   const 计划行 = 去项目跟进 ? 待办计划 : [];
   const 下一步行 = 去项目跟进 ? (跟进去处 ?? []).filter((p) => !p.结束 && (p.下一步 || p.下一步文字)) : [];
-  const 待办数 = openTasks.length + 计划行.length + 下一步行.length;
+  // E-560：别人名下的计划（市场留下的）仍列出但不算我的工作量；系统管理员看全部照旧（可操作 = true）
+  const 待办数 = openTasks.length + 计入待办数的计划(计划行).length + 下一步行.length;
 
   /**
    * 待办勾完成：这一条原地留几秒（划线），提示里给「撤销」，然后再收起（交互审查 S7-③）。
@@ -777,6 +786,7 @@ export default function RecordView({
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
     // 沟通必须挂项目（11-17，取代 P-界面-35）：没有能记的在推项目也打开，弹框里说先建项目、给「新建项目」（不自动建项目）；写好的内容留在框里
+    请收起画像建议();
     openFollow(null);
   }
 
@@ -794,18 +804,24 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "6 秒内可以撤销" },
+        ...(await 额度后果条(1)),
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       是: "退回公海",
       做: async (原因) => {
         const r = await 放进公海([customer.id], 原因 ?? null);
         if (!r.ok) return r;
-        if (!r.updated) return { ok: false, error: "已经在公海里了，刷新看看" };
+        if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
         结果 = r;
       },
     });
     const r = 结果 as Awaited<ReturnType<typeof 放进公海>> | null;
     if (!成了 || !r || !r.ok) return;
+    // E-612：今天已超 20 条，挂了待直属上级审批：客户还在自己名下，留在详情页，不放撤销条
+    if (!r.updated && r.待审批) {
+      router.refresh();
+      return void 说就地(待审批话(r.待审批), false);
+    }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
       毫秒: 6000,
@@ -933,6 +949,7 @@ export default function RecordView({
     // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示
     const 领了 = "领取了" in res && res.领取了 ? "已领取并记下跟进，这位现在归你跟进" : "";
     const 短 = 短沟通话of(res);
+    提醒未计入(res);
     // 顺带把名下项目按必填推了一格：一起说（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
     set速记话(领了 || 短 || 推 ? { 话: [领了, 短, 推].filter(Boolean).join("；") } : null);
@@ -1121,9 +1138,13 @@ export default function RecordView({
     <>
       {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
       {计划行.map((p) => (
-        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className="rec-task">
+        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
-          <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>
+          {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
+          {p.他人 && !p.可操作
+            ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
+            : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
+          {p.他人 && p.标签 && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
@@ -1251,8 +1272,8 @@ export default function RecordView({
     <div className="rec-tl" ref={时间线框}>
       {/* 市场成员看已分给销售的客户（P-看-20）：已分出去的项目上别人记的沟通只摆一行条数和最近一次时间，不出正文、截图、附件（自己记的照常给，E-585） */}
       {被遮沟通 && filter === "全部" && (
-        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。要看内容请点进项目的沟通`}>
-          <span className="rec-hidden-follows-t">已分出去的项目上别人记的沟通 {被遮沟通.条数} 条，要看请点进项目</span>
+        <div className="rec-hidden-follows" data-testid="rec-hidden-follows" title={`${被遮沟通.创建人 ? "别人记的沟通" : "已分出去的项目上别人记的沟通"} ${被遮沟通.条数} 条，最近一次 ${dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}。${被遮沟通.创建人 ? "你只能看自己记的沟通" : "要看内容请点进项目的沟通"}`}>
+          <span className="rec-hidden-follows-t">{被遮沟通.创建人 ? `别人记的沟通 ${被遮沟通.条数} 条，你只能看自己记的` : `已分出去的项目上别人记的沟通 ${被遮沟通.条数} 条，要看请点进项目`}</span>
           <span className="rec-hidden-follows-m">最近一次 {dayjs(被遮沟通.最近).format("YYYY-MM-DD HH:mm")}</span>
         </div>
       )}
@@ -1486,6 +1507,7 @@ export default function RecordView({
             <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
+            {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}
             {customer.pool.无效
               ? (恢复无效
                 ? <>
@@ -1499,6 +1521,8 @@ export default function RecordView({
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
+        {/* 凭证不只在公海无效的客户上：项目里判无效挂的凭证（客户不在公海）也在这里摆 */}
+        {!customer.pool?.无效 && <InvalidProofList 凭证们={customer.无效凭证 ?? []} />}
         {customer.pool?.无效 && !恢复无效 && !管理员只读 && 能领 && <span id="rec-pool-why" className="rec-tags-n" title={无效客户不能领短话}>{无效客户不能领短话}</span>}
         {/* 一个数都没有就不出现：「预计签约 —」占着一行却什么也没说 */}
         {/* 企业版不摆（10-28 去遗留 A4）：成交看项目，不看签约 */}
@@ -1716,7 +1740,7 @@ export default function RecordView({
                   <span className="rec-mini-sub">
                     <Tag style={{ margin: 0 }}>{p.phase}</Tag>
                     <span className="rec-mini-m" title={p.result ?? p.node}>{p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node}</span>
-                    <span className="rec-mini-m rec-mini-money">{金额或空(p.amount, p.currency, true)}</span>
+                    <span className="rec-mini-m rec-mini-money">{金额或空(订单展示金额(p).数, 订单展示金额(p).币种, true)}</span>
                     {主项目身份.get(p.id)?.length ? <span className="rec-mini-m" title={`项目身份：${主项目身份.get(p.id)!.join("、")}`}>{主项目身份.get(p.id)!.join("、")}</span> : null}
                   </span>
                 </RowLink>
@@ -1739,9 +1763,13 @@ export default function RecordView({
             </ProjectFold>
           ) : <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读} />)}
           {/* 企业版项目模式：客户背调挪到左栏，只摆状态标签，点开弹详情（U-客户-03；AI 改进后再挪显眼处） */}
-          {去项目跟进 && 摆法.背调卡 && aiEnabled && (
+          {去项目跟进 && 摆法.背调卡 && aiEnabled && !(企业背调 && !企业背调.开) && (
             <ProjectFold 名="客户背调">
-              <CustomerResearchTag customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
+              {企业背调 ? (
+                <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} />
+              ) : (
+                <CustomerResearchTag customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
+              )}
             </ProjectFold>
           )}
           {!企业 && (
@@ -1812,7 +1840,7 @@ export default function RecordView({
 
           {现计划 && 摆法.下次跟进 && 计划话?.错 && <div role="alert" className="cd-task-err">{计划话.话}</div>}
           {现计划 && plan && 摆法.下次跟进 && (
-            <div className="rec-plan" data-focus={`plan:${plan.id}`}>
+            <div className={`rec-plan${plan.他人 ? " is-others" : ""}`} data-focus={`plan:${plan.id}`}>
               <span className="rec-plan-k">下次跟进</span>
               <span className="rec-plan-v">
                 {plan.subject} · {plan.method}
@@ -1821,7 +1849,8 @@ export default function RecordView({
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
               </span>
-              {!只读 && (
+              {plan.他人 && plan.标签 && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
+              {!只读 && plan.可操作 !== false && (
                 <>
                   <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>
                     改
@@ -1878,7 +1907,7 @@ export default function RecordView({
 
             {/* 企业版：客户背调单独一张卡（P14 第 5 条），不挂在 AI 面板、「跟进」菜单里；AI 收进抽屉时它照样在右栏。
                 背调是 AI 的活，同 AI 面板一样只在开了 AI 时摆 */}
-            {摆法.背调卡 && aiEnabled && !去项目跟进 && <CustomerResearchCard customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />}
+            {摆法.背调卡 && aiEnabled && !去项目跟进 && !(企业背调 && !企业背调.开) && (企业背调 ? <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} /> : <CustomerResearchCard customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />)}
 
             {!去项目跟进 && 待办卡}
 
@@ -1933,7 +1962,7 @@ export default function RecordView({
         record={followInit.record}
         initialAiText={followInit.aiText}
         /* 到期了（今天或更早）的那条计划：记完这一笔默认顺手完成它（审查 M9） */
-        待收口计划={plan && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
+        待收口计划={plan && plan.可操作 !== false && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
         完成了计划={(p, 已完成) => void 完成计划(p, `跟进已记录，计划「${p.subject}」一并完成`, 已完成)}
         contacts={contacts}
         opportunities={[]}
@@ -2268,13 +2297,14 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
         {原文}
         {/* 沟通上的截图、录音（F-047）：市场成员看分出去的客户只剩这条汇总时间线，截图也摆在这里；只看、看大图、下载，传和删去项目详情 */}
         {/* 本人记的售后回访、挂在我进不去的交付结清项目上（11-25）：这里就能传（服务端 认沟通 售后回访那一道），项目名不做链接 */}
-        {f.附件?.length || f.本人售后 ? <FollowAttachments followUpId={f.id} 附件={f.附件 ?? []} 能传={!!f.本人售后} 能删={false} /> : null}
+        {f.附件?.length || f.本人售后 ? <FollowAttachments followUpId={f.id} 附件={f.附件 ?? []} 能传={!!f.本人售后} /> : null}
         {f.项目 && <div>{f.本人售后
           ? <span className="rec-sum-proj" title={`项目：${f.项目.名}`}>项目：{f.项目.名}</span>
           : <RowLink href={项目地址(f.项目.id)} className="rec-sum-proj" title={`项目：${f.项目.名}`}>项目：{f.项目.名}</RowLink>}</div>}
         <div className="rec-tl-meta">
           {f.ownerName && <span>{f.ownerName}</span>}
           {f.已修改 && <span title="这条沟通提交后改过，改了什么见操作日志">已修改</span>}
+          {f.未计入 && <未计入标 原因={f.未计入} />}
           {本人能改 && !视图中 && f.本人可改到 && <Typography.Link onClick={onEdit} data-testid="follow-own-edit">修改（{dayjs(f.本人可改到).format("HH:mm")} 前可改）</Typography.Link>}
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
           {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}

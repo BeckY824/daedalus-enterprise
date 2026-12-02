@@ -27,6 +27,7 @@ import { 通知文字打码 } from "./notice-mask";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 推送先后 } from "./notice-kinds";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
+import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 export const 飞书推送开关键 = "entFeishuPush";
 const 默认基址 = "https://open.feishu.cn";
@@ -247,7 +248,7 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
  * 发成了 → 这几行都记「已推」（feishuError 写「合并进 1 条汇总」，可追溯）；发失败、排太久 → 这几行都记「失败」。站内通知不受影响。
  * uuid = 这几行 id 的摘要：同一批重复调只发一次（飞书一小时内同 uuid 去重）。从不抛
  */
-export async function 推汇总(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }): Promise<void> {
+export async function 推汇总(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }, 种类 = "超时未跟进"): Promise<void> {
   if (!ids.length) return;
   try {
     if (await 正在切换视图()) return;
@@ -265,7 +266,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
     const uuid = `dg${createHash("sha1").update(待.join(",")).digest("hex").slice(0, 40)}`;
     await 队列().入队([{
       收件人: 收,
-      先后: 推送先后("超时未跟进"),
+      先后: 推送先后(种类),
       跑: async () => {
         const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
         if (抢.count < 1) return;
@@ -296,14 +297,23 @@ let 上次收拾 = 0;
 /**
  * 收拾卡住的推送（审核 11-18 通知 P2-3）：部署时 4 个进程都重启，正在推的那行永远停在「推送中」；批次读库出错整批留在「待推」，
  * 之后没有谁再推。口径 M-公海-33「飞书发失败不影响待办、不重试、不补发」：不重推，只把状态如实记成「失败」。
- * 挂在夜扫钟上（只有跑钟的那个进程），每 10 分钟最多扫一次。返回改了几行
+ * 挂在夜扫钟上（只有跑钟的那个进程），每 10 分钟最多扫一次。本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）。返回改了几行
  */
 export async function 收拾卡住的推送(现在: Date = new Date(), 不限频 = false): Promise<number> {
-  if (!不限频 && 现在.getTime() - 上次收拾 < 推送卡住分钟 * 60_000) return 0;
+  if (!不限频 && 现在.getTime() - 上次收拾 < 推送卡住分钟 * 60_000) {
+    记夜扫没跑("飞书推送"); // 节流跳过不算成功：别把连败清零
+    return 0;
+  }
+  const 前 = 上次收拾;
   上次收拾 = 现在.getTime();
-  const r = await prisma.entNotice.updateMany({
-    where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
-    data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
-  });
-  return r.count;
+  try {
+    const r = await prisma.entNotice.updateMany({
+      where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
+      data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
+    });
+    return r.count;
+  } catch (e) {
+    上次收拾 = 前; // 没收拾成：节流时刻退回去，下一分钟重试
+    throw e;
+  }
 }

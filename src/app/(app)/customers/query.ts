@@ -6,7 +6,7 @@ import { dayjs } from "@/lib/utils";
 import { 公海脱敏, 公海脱敏文字, 公海文字打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
-import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
+import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -85,7 +85,7 @@ export type 客户条件 = {
 };
 
 /**
- * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）、负责人不是我；
+ * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）或我是创建人（只读，E-602）、负责人不是我；
  * visible / 没带 = 不收窄（可见范围照旧由限定层管）
  */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
@@ -93,7 +93,10 @@ export async function 客户范围条件(scope: string | undefined, userId?: str
   const me = userId ?? (await requireUser()).id;
   if (scope === "mine") return { salesOwnerId: me };
   // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
-  return { AND: [{ salesOwnerId: { not: me } }, 客户id集合(await 组员客户编号(defaultClient, [me]))] };
+  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责的客户也放进「我参与的」（只读行）；名单读限定层算好的那份，过上限（null）时按关联条件，范围层照旧再收一道
+  const 创建 = await 现在的创建人客户(defaultClient);
+  const 创建段: Prisma.CustomerWhereInput[] = 创建 === null ? [{ creator: { userId: me }, pool: { is: null } }] : 创建?.length ? [客户id集合(创建)] : [];
+  return { AND: [{ salesOwnerId: { not: me } }, 创建段.length ? { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), ...创建段] } : 客户id集合(await 组员客户编号(defaultClient, [me]))] };
 }
 
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
@@ -438,9 +441,11 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
         const 组员 = await 组员客户段();
         // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 scope-sql 看得到的）：算好的编号名单；过上限时上面 有市场只读 已走老路
         const 线建 = (await 现在的条线建的客户(defaultClient)) ?? [];
-        const 线建sql = 线建.length ? ` OR c.id IN (${线建.map(() => "?").join(", ")})` : "";
+        // 创建人只读（E-602，同 scope-sql 看得到的）：算好的编号名单；过上限时上面 有市场只读 已走老路
+        const 创建 = (await 现在的创建人客户(defaultClient)) ?? [];
+        const 线建sql = (线建.length ? ` OR c.id IN (${线建.map(() => "?").join(", ")})` : "") + (创建.length ? ` OR c.id IN (${创建.map(() => "?").join(", ")})` : "");
         段.push(`(c."salesOwnerId" IN (${q})${组员.sql}${线建sql})`);
-        值.push(...ids, ...组员.参数, ...线建);
+        值.push(...ids, ...组员.参数, ...线建, ...创建);
         // 带了 OR：deletedAt 前加 +，不然没统计信息的 SQLite 嫌 OR 贵、改顺 deletedAt 索引扫整表（同 scope-sql 名下那句）
         if (组员.sql || 线建sql) 段[1] = '+c."deletedAt" IS NULL';
       } else { 段.push(`(c."salesOwnerId" IN (${q}) OR c."channelOwnerId" IN (${q}))`); 值.push(...ids, ...ids); }

@@ -71,7 +71,7 @@ beforeAll(async () => {
       值:{budgetLevel:'预算充足',priceSense:null,decisionChain:null,demandStatus:null,productNeeds:[],purchaseCycle:'半年',productFit:null,valueFit:null,decisionReach:null,competitor:'无竞品·我方独家',deployFit:null,siteStatus:null}};
     const 主题条=(id,status)=>({id,node:'线索验证',title:'主题'+串,body:'内容'+串,status,createdAt:'2026-11-17T02:00:00.000Z',closedAt:null,作者:{id:'c1',name:'教练'+串,身份:'销售教练'},关的人:null,回复们:[],能回:true,能关:true,能删:false});
     window.__主题=()=>root.render(包(<ProjectDetail {...详情(true).props} 教练主题={{们:[主题条('t1','待回复')],能发:true,填写人:{id:'c1',name:'教练',身份:'销售教练'},负责人:{id:'u1',name:'负责人'},项目名:'项目',当前节点:'线索验证',待回复数:1,冻结:false}}/>));
-    window.__画像=(能改)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,关联,画像}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    window.__画像=(能改)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,关联,画像:{...画像,...(window.__补记录们?{补记录们:window.__补记录们}:{})}}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* F-017：线索阶段推过线索验证的补填提示（x 给阶段、进程、有效沟通差、线索验证缺沟通），带画像卡 */
     window.__线索=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,画像,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* 三栏：照 AppShell 桌面那套 .shell > nav.rail + 中栏 + main.main.app-content > 换页那层 div。名单故意按 订单 → 线索 → 空 → 商机 给，组头得照三大阶段排 */
@@ -335,6 +335,31 @@ it("没 AI 权限（模型没配）：记一条沟通弹窗里没有「手动录
   } finally { await page.close(); }
 });
 
+it("E-628：项目卡合同金额后面是居间费、其他费用、可开票金额；可开票金额 = 合同金额 − 居间费 − 其他费用（只读），手改过标「已手改」", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 摆 = (x: object) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), x);
+    await 摆({ 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50 }, 项目来源: null });
+    const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
+    await 卡.locator('[data-empty="定金金额"]').waitFor();
+    const 字 = await 卡.innerText();
+    expect(字.indexOf("合同金额")).toBeLessThan(字.indexOf("居间费"));
+    expect(字.indexOf("居间费")).toBeLessThan(字.indexOf("其他费用"));
+    expect(字.indexOf("其他费用")).toBeLessThan(字.indexOf("可开票金额"));
+    expect(字).toMatch(/居间费\s*¥\s*100\b/);
+    expect(字).toMatch(/其他费用\s*¥\s*50\b/);
+    expect(字).toMatch(/可开票金额\s*¥\s*850\b/);
+    expect(字).not.toContain("已手改");
+    // 只读：没有「改可开票金额」入口；居间费、其他费用有就地改
+    expect(await 卡.getByRole("button", { name: "改可开票金额" }).count()).toBe(0);
+    expect(await 卡.getByRole("button", { name: "改居间费" }).count()).toBe(1);
+    expect(await 卡.getByRole("button", { name: "改其他费用" }).count()).toBe(1);
+    await 摆({ 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50 }, 可开票手改: 700, 项目来源: null });
+    await expect.poll(async () => await 卡.innerText()).toMatch(/可开票金额\s*¥\s*700\S*\s*（已手改）/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律写「—」（浅灰、悬停写未填哪格）；0 算填了", async () => {
   const { page, errors } = await open(true);
   try {
@@ -346,7 +371,7 @@ it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律�
     expect(字.indexOf("定金金额")).toBeLessThan(字.indexOf("合同金额"));
     expect(字).toMatch(/定金金额\s*US\$\s*0\b/);
     expect(await 卡.locator('[data-empty="定金金额"]').count()).toBe(0);
-    for (const 名 of ["合同金额", "需求描述", "预计成交日期", "项目来源"]) {
+    for (const 名 of ["合同金额", "居间费", "其他费用", "可开票金额", "需求描述", "预计成交日期", "项目来源"]) {
       const 格 = 卡.locator(`[data-empty="${名}"]`);
       expect(await 格.innerText()).toBe("—");
       expect(await 格.getAttribute("title")).toBe(`未填：${名}`);
@@ -743,6 +768,33 @@ it("编辑项目框：金额 / 定金金额敲了认不出的字（NaN），草�
   } finally { await page.close(); }
 }, 60_000);
 
+it("E-628：编辑项目框里合同金额后面有居间费、其他费用两格（非负、可空），保存交 brokerFee / otherFee；认不出的字挡住保存", async () => {
+  const { page, errors } = await open(true);
+  try {
+    await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
+      成交钱: { contractAmount: 80000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 500, otherFee: null } }));
+    await 编辑钮(page).click();
+    const 框 = page.locator(".ant-modal-container");
+    const 居间 = 框.getByRole("spinbutton", { name: "居间费" });
+    const 其他 = 框.getByRole("spinbutton", { name: "其他费用" });
+    await 居间.waitFor();
+    expect(await 居间.inputValue()).toBe("500");
+    expect(await 其他.inputValue()).toBe("");
+    // 币种固定跟合同金额：这两格旁边没有币种下拉
+    expect(await 框.getByRole("combobox", { name: /居间费|其他费用/ }).count()).toBe(0);
+    await 其他.fill("约3千");
+    await expect.poll(() => 框.getByRole("button", { name: /保\s*存/ }).isDisabled()).toBe(true);
+    await 其他.fill("300");
+    await 居间.fill("");
+    await expect.poll(() => 框.getByRole("button", { name: /保\s*存/ }).isDisabled()).toBe(false);
+    await 框.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
+    const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)![1]);
+    expect(交).toMatchObject({ contractAmount: 80000, brokerFee: null, otherFee: 300 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("迁移 101：没给项目新字段（不是企业版 / 藏了）就不摆这两行、编辑框也没有", async () => {
   const { page, errors } = await open(true);
   try {
@@ -1026,12 +1078,12 @@ async function 覆盖(width: number, x: Record<string, unknown>) {
 
 // 9f（X-78）：线索验证中不参与超时回收，回收日那格写「验证中，不回收」，不写日期
 it("验证中的线索：回收日写「验证中，不回收」；不在验证中照写日期", async () => {
-  const { page, errors } = await 覆盖(1280, { 回收日: "2026-12-01", 验证不收: true });
+  const { page, errors } = await 覆盖(1280, { 回收日: "2099-12-01", 验证不收: true });
   try {
     expect(await page.getByTestId("proj-recycle-verifying").innerText()).toBe("验证中，不回收");
     expect(await page.locator(".proj-where-label").count()).toBe(1);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).not.toContain("回公海");
-    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: "2026-12-01" });
+    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: "2099-12-01" });
     await page.locator(".proj-where-label").waitFor();
     expect(await page.getByTestId("proj-recycle-verifying").count()).toBe(0);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).toContain("回公海");
@@ -1899,6 +1951,32 @@ it("画像只读：十二项都在、按序；空的（含需求类型、需求�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看其余；本人带自动推进的写「不能撤」，别人的只读写某某确认", async () => {
+  const { page, errors } = await open(true);
+  const 项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }];
+  const 记 = [
+    { 号: "n1", at: "2026-11-29T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: true, 画像项: 项, 项态: {} },
+    { 号: "n2", at: "2026-11-28T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {}, 客户: "c1", 指引: { 改过: {}, 推进: "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）" } },
+    { 号: "n3", at: "2026-11-27T10:00:00.000Z", 谁名: "同事甲", 本人: false, 可撤: true, 画像项: 项, 项态: { budgetLevel: "回原值" } },
+  ];
+  await page.evaluate((r) => { Reflect.set(window, "__补记录们", r); (window as unknown as { __画像: (x: boolean) => void }).__画像(true); }, 记);
+  try {
+    const 卡 = 画像卡(page);
+    await 卡.locator("[data-testid=profile-ai-rec]").first().waitFor();
+    expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(1);
+    expect(await 卡.locator("[data-testid=profile-ai-more]").innerText()).toContain("展开更多（2）");
+    await 卡.locator("[data-testid=profile-ai-more]").click();
+    expect(await 卡.locator("[data-testid=profile-ai-rec]").count()).toBe(3);
+    expect(await 卡.locator("[data-testid=prof-undo-push]").innerText()).toContain("这次写入已自动推进了节点，整次不能撤");
+    expect(await 卡.locator("[data-testid=prof-undo-hint-push]").innerText()).toContain("画像项可在项目画像里逐项直接改");
+    expect(await 卡.locator("[data-testid=prof-undo-hint-push] a", { hasText: "项目画像" }).getAttribute("href")).toBe("/customers/c1?project=p1");
+    const 三 = 卡.locator("[data-testid=profile-ai-rec]").nth(2);
+    expect(await 三.innerText()).toContain("同事甲确认");
+    expect(await 三.innerText()).toContain("已改回原值");
+    expect(await 三.locator("button").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 it("画像能改（看 → 点了改）：单选、多选下拉第一项「—」，选了就存空、回到没填；空着再选「—」不存", async () => {
   const { page, errors } = await 开画像(true);
   try {
@@ -2009,6 +2087,22 @@ it("U-项目-01/04：沟通默认摊开、卡点默认收起，点卡头最右�
     await page.getByText("沟通（2）").waitFor();
     // 清了词回到原来的开合：沟通刚才收起了
     expect(await 头(page, "project-follow").getAttribute("aria-expanded")).toBe("false");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("P-删-11（E-490 B）：沟通附件的删除钮按每个附件的 可删 出——系统管理员「总」、上传人本人未到截止「限时」出；到点、别人传的（没有 可删）、负责人都不出", async () => {
+  const 将来 = new Date(Date.now() + 20 * 60_000).toISOString();
+  const 过了 = new Date(Date.now() - 60_000).toISOString();
+  const 附 = (id: string, 补: object) => ({ id, name: `${id}.png`, mime: "image/png", size: 100, width: 10, height: 10, createdAt: "2026-10-05T00:00:00.000Z", 有文件: true, ...补 });
+  const 沟通 = [{ id: "f9", type: "PHONE", content: "沟通里的截图", occurredAt: "2026-10-05T00:00:00.000Z", who: "组员丙", node: "生产备货", code: "FUL0009", 提醒: null,
+    附件: [附("总", { 可删: "总" }), 附("本人", { 可删: "限时", 删截止: 将来 }), 附("到点", { 可删: "限时", 删截止: 过了 }), 附("别人", {})] }];
+  // 可删沟通（负责人 / 身为负责人的管理）开着也不该让别人传的附件出删除钮
+  const { page, errors } = await 覆盖(1280, { followUps: 沟通, 可删沟通: true });
+  try {
+    await page.getByTestId("follow-attachments").first().waitFor();
+    const 有删 = await page.getByRole("button", { name: /^删掉 / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    expect(有删.sort()).toEqual(["删掉 总.png", "删掉 本人.png"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -3213,7 +3307,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     const 框 = page.locator(".ant-modal-container");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("勾上后这个项目不能做项目合并");
-    expect(await 框.innerText()).toContain("30 天内只有系统管理员能取消已开票标记，过了 30 天谁都不能改");
+    expect(await 框.innerText()).toContain("30 天内财务和系统管理员都能取消已开票标记，过了 30 天只有系统管理员能取消");
     expect(await page.evaluate(() => (window as unknown as 开票窗).__开票 ?? [])).toEqual([]);
     await 框.getByRole("button", { name: "标为已开票" }).click();
     await 框.waitFor({ state: "hidden" });
@@ -3302,4 +3396,33 @@ it.each([390, 768])("已开票 %ipx：超长勾的人名一行「…」、悬停
     expect(框.x + 框.width).toBeLessThanOrEqual(w);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
+});
+
+/* E-560：订单没填底价，头部（项目名旁）常驻「没填底价」标记；看不到提成卡的人（销售教练等）也有，只看不能点；负责人点了去提成卡的底价格 */
+it("没填底价标记：看不到提成卡的人头部也有、不可点；负责人可点并聚焦底价格；没给就没有", async () => {
+  const { page, errors } = await open(true);
+  const 摆 = (x: unknown) => page.evaluate((v) => (window as unknown as { __over: (x: unknown) => void }).__over(v), x);
+  try {
+    expect(await page.getByTestId("proj-nobase").count()).toBe(0);
+    await 摆({ 提成: null, 底价提示: { 能填: false } });
+    const 标 = page.locator(".proj-head").getByTestId("proj-nobase");
+    await 标.waitFor();
+    expect(await 标.innerText()).toBe("没填底价");
+    expect(await 标.getAttribute("role")).toBeNull();
+    expect(await page.getByText("提成（").count()).toBe(0);
+    // 名字很长也和名字同一行、不掉出页头
+    const [头, 点] = await Promise.all([page.locator(".proj-head").boundingBox(), 标.boundingBox()]);
+    expect(点!.x + 点!.width).toBeLessThanOrEqual(头!.x + 头!.width + 1);
+    // 负责人：默认那份提成卡带着（能填底价）；点标记 → 提成卡的底价格拿到焦点
+    await 摆({ 底价提示: { 能填: true } });
+    const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+    await 钮.waitFor();
+    await 钮.click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "项目底价");
+    // 提成卡里不再重复一条提示
+    expect(await page.getByText("未填底价").count()).toBe(0);
+    await 摆({ 底价提示: null });
+    expect(await page.getByTestId("proj-nobase").count()).toBe(0);
+  } finally { await page.close(); }
+  expect(errors).toEqual([]);
 });

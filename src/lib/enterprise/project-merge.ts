@@ -33,6 +33,7 @@ import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并�
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
 import { 已开票拦合并, 已开票不能合并 } from "@/lib/project/invoiced-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
+import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
 
@@ -51,7 +52,7 @@ export const 项目合并撤回过期话 = `合并已超过 ${项目合并撤回
 
 const 项目列 = {
   id: true, name: true, customerId: true, ownerId: true, creatorId: true, phase: true, node: true, result: true, closedAt: true,
-  pooledAt: true, awaitAssignAt: true, deletedAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, channel: { select: { channelOwnerId: true } },
+  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, channel: { select: { channelOwnerId: true } },
 } satisfies Prisma.ProjectSelect;
 type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
@@ -289,6 +290,7 @@ const 挪表 = [
   ["entFollowUpMark", "followUpId", "projectId", {}],
   ["entFollowUpMeta", "followUpId", "projectId", {}],
   ["attachment", "id", "projectId", {}],
+  ["entInvalidProof", "id", "projectId", {}],
   ["entCoachRecording", "id", "projectId", {}],
   ["entCoachTopic", "id", "projectId", {}],
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
@@ -333,6 +335,8 @@ export type 项目合并明细 = {
   自查?: { 两个项目都未开票: true; 谁: string; 时间: string };
   /** 被并掉的项目合并前的结局和线索验证（null = 原来没有验证这一行），和合并写下的无效原因 */
   被并: { result: string | null; closedAt: string | null; 验证: Record<string, unknown> | null; 无效原因: string };
+  /** 被并掉的项目带「提成已线下结清」标记、留下的没带：合并把标记带到留下的项目上（E-564），撤回时标记还是这一条才清；旧单没有这一项 */
+  带标记?: { 时刻: string; 谁: string | null; 种?: "待判定" };
 };
 
 type 通用表 = {
@@ -421,13 +425,29 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     明.改指[键(t, "projectId")] = 余;
   }
 
+  // 提成已线下结清标记跟着走：B 带了、A 没带，标记带到 A（A 本来带了就不动）；撤回时只清合并写下的那一条。
+  // 「待判定」（E-566）同理：B 待判定、A 什么都没带，带过去；A 已是待判定的不动——B 是线下结清也不升（保守：客户口径是结清时由销售管理确认，不因并入就替他定了）
+  // 留下的项目提成已固定（entCommission.fixedAt 有值，已把表并完）：不带，和手动标记「已固定不能标」同一口径
+  const A提成已固定 = !!(await tx.entCommission.findUnique({ where: { projectId: A.id }, select: { fixedAt: true } }))?.fixedAt;
+  if (A提成已固定) {
+    // 不带标记
+  } else if (B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflineSettledAt: B.commissionOfflineSettledAt, commissionOfflineSettledById: B.commissionOfflineSettledById } });
+    明.带标记 = { 时刻: B.commissionOfflineSettledAt.toISOString(), 谁: B.commissionOfflineSettledById };
+  } else if (B.commissionOfflinePendingAt && !B.commissionOfflineSettledAt && !A.commissionOfflineSettledAt && !A.commissionOfflinePendingAt) {
+    await tx.project.update({ where: { id: A.id }, data: { commissionOfflinePendingAt: B.commissionOfflinePendingAt } });
+    明.带标记 = { 时刻: B.commissionOfflinePendingAt.toISOString(), 谁: null, 种: "待判定" };
+  }
+
   // B 结束为重复线索：系统直接记终判无效，不走复核、不记待补（不调 记补位）
-  await tx.project.update({ where: { id: B.id }, data: { result: "线索流失", closedAt: 现在 } });
   const 写 = { verdict: "无效线索", finalResult: "无效线索", invalidReason: 无效原因, pending: null, finalNote: `系统：并入「${A.name}」`.slice(0, 200), finalById: null, finalAt: 现在 };
   await tx.entLeadVerify.upsert({ where: { projectId: B.id }, create: { projectId: B.id, ...写 }, update: 写 });
   await tx.entLeadVerifyLog.create({ data: { projectId: B.id, step: 项目合并验证步, verdict: "无效", reason: 无效原因, note: `系统：并入 → 「${A.name}」`.slice(0, 200), userId: me.id, at: 现在 } });
-  await tx.projectNodeLog.create({
-    data: { projectId: B.id, userId: me.id, at: 现在, fromPhase: B.phase, fromNode: B.node, fromResult: null, toPhase: B.phase, toNode: B.node, toResult: "线索流失", reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
+  // 写结局 + 提成 + 留痕走收口（2C 批 2）。B 的培育计划上面已经改指 A / 撤掉（这里再撤查出来是空的，不记审计）；补位不记（B 从空结局进线索流失，本来就不在作废补位那条）；客户状态由调用方在事务尾重算 A 的客户
+  await 改项目节点(tx, {
+    projectId: B.id, 从: { phase: B.phase, node: B.node, result: null }, 到: { phase: B.phase, node: B.node, result: "线索流失" },
+    操作人: me, 另写: { closedAt: 现在 },
+    留痕: { userId: me.id, at: 现在, reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
   });
 
   const 单 = await tx.entCustomerMerge.create({
@@ -577,6 +597,14 @@ export async function 在事务里撤回项目合并(
     }
   }
 
+  // 提成已线下结清标记：合并带到 A 的那一条，A 上还是它才清（A 之后被人撤销又重标过的不动）；带的是待判定就清待判定
+  if (明.带标记) {
+    const 时 = new Date(明.带标记.时刻);
+    const 回 = 明.带标记.种 === "待判定"
+      ? await tx.project.updateMany({ where: { id: A.id, commissionOfflinePendingAt: 时 }, data: { commissionOfflinePendingAt: null } })
+      : await tx.project.updateMany({ where: { id: A.id, commissionOfflineSettledAt: 时 }, data: { commissionOfflineSettledAt: null, commissionOfflineSettledById: null } });
+    if (!回.count) 记("project", A.id, "合并带过去的「提成已线下结清 / 待判定」标记之后被改过，没清回");
+  }
   // 组员：合并没动过（B 的组员行一直在，A 没加人），撤回不用还原
   // 被并掉的项目：结局、终判、原因还是合并写下的，清回原值；对不上的不动
   const 现验证 = await tx.entLeadVerify.findUnique({ where: { projectId: B.id } });

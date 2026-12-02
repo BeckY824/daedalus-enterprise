@@ -53,6 +53,7 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
@@ -612,10 +613,12 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
           客户没有电话（E-260）：没填联系人、有电话的也建一位主联系人带上号，姓名按客户名称拆（拆不出留空）；号照原样存（同以前的客户电话格），验得过的同时记进联系方式子表
         */
         const 有名 = hasVisibleText(r.值.contactName);
+        // E-698：联系人名里夹带的渠道词（「张三/微信」）去掉，原文并进这位联系人的备注
+        const 清名 = 有名 ? 去联系人名渠道词(r.值.contactName!.trim()) : null;
         const 联系人 = 企业版() && (有名 || phone)
           ? await tx.contact.create({
               data: 有名
-                ? { name: r.值.contactName!.trim(), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 }
+                ? { name: (清名?.名 ?? r.值.contactName!.trim()) as string, ...(清名?.原文 ? { remark: 原名备注(清名.原文) } : {}), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 }
                 : { name: 客户名拆人名(r.值.name), phone, isPrimary: true, customerId: c.id, createdById: 现场.操作人 },
               select: { id: true, updatedAt: true },
             })

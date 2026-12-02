@@ -37,10 +37,11 @@ import { useUrlFilters } from "@/lib/url-filters";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 转走项目列表 } from "../customers/useCarryConfirm";
-import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -278,7 +279,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (r.原负责人是我) return 原负责人不能领回提示;
     // 项目只能随客户一起领（10-31 晚定，pool-rules.ts）；主管照样能分配
     if (r.种 === "项目" && !公海规则.项目能单独领) return 项目不能单独领提示;
-    if (r.种 === "项目" && 到上限) return `你已持有 ${持有!.有} / ${持有!.上限}`;
+    if (r.种 === "项目" && 到上限) return `你已持有 ${持有!.有} / ${持有!.上限}，到上限了，再领会超出 ${持有!.有 + 1 - 持有!.上限} 个；要放宽请找系统管理员`;
     return null;
   }
 
@@ -354,15 +355,17 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (!到数) {
       if (们.length === 1) return { ok: false, error: 没领到[0]?.原因 ?? "没领到，刷新看看", 没领到 };
       if (整批错) return { ok: false, error: 整批错, 没领到: [] };
-      return { ok: false, error: 动作 === "领取" ? "一个都没领到" : "一个都没分出去", 没领到 };
+      return { ok: false, error: 并入无效说明(动作 === "领取" ? "一个都没领到" : "一个都没分出去", 客户res?.ok ? 客户res.无效说明 : undefined), 没领到 };
     }
     const 带走 = 客户res?.ok ? 带走说法(客户res.带走) : "";
     // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：服务端算好钟点，批量领的合成一句
     const 限时 = 动作 === "领取" && 客户res?.ok && 客户res.沟通限时 ? 客户res.沟通限时 : "";
     const 单 = 们.length === 1 && !先拦.length;
-    const 文案 = 动作 === "领取"
+    const 主文案 = 动作 === "领取"
       ? `${限时 ? `${限时}；` : ""}${单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`}`
       : (单 ? `已把${叫(们[0])}分给 ${给谁?.name ?? "同事"}${带走}` : `已分给 ${给谁?.name ?? "同事"} ${到数} 个${没领到.length ? `，${没领到.length} 个没分出去` : ""}`);
+    // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
+    const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
     // 撤销（底部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
     const 撤销 = async (): Promise<做的结果> => {
       let 撤了 = 0;
@@ -533,8 +536,10 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       是: "标成无效",
       // P-界面-42：字典常用项做小块，「其他」原地写（后果框自带）；字典一项都没启用就不问
       原因: 无效原因选项.length ? { 选项: 无效原因选项, 叫: "无效原因" } : undefined,
-      做: async (原因) => {
-        const res = await 标无效客户([r.customerId], 原因);
+      // 「销售自述客户终止、无沟通佐证」：最近一条沟通没附件时上传客户终止凭证（E-637）；公海现在只一位一位标，没有批量标无效
+      凭证: { 当原因是: 需附件的无效原因, 查询: `customerId=${encodeURIComponent(r.customerId)}` },
+      做: async (原因, 凭证id) => {
+        const res = 凭证id ? await 标无效客户([r.customerId], 原因, { [r.customerId]: 凭证id }) : await 标无效客户([r.customerId], 原因);
         router.refresh();
         if (!res.ok) return res;
         if (!res.updated) return { ok: false, error: "已经是无效客户，或者已被领走" };

@@ -1,14 +1,17 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 取转走回执 } from "@/lib/project/profile-receipts";
 import { 读项目详情 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -30,7 +33,7 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   const 行 = await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   });
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
@@ -41,11 +44,9 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
   const org = await 权限组织();
   // 能看项目 要的列同一份（含待分配本线放开那几格，P-转-42）：少带了这里会把项目页刚放行跳过来的那条筛掉
   // 分段查（F-057）：一位客户挂上千个项目时整串 in 过 SQLite 参数上限（限定层还带回避否定条件，Prisma 拆不了批 → P2029）
+  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
   const 能看们 = new Set<string>();
-  for (let i = 0; i < ids.length; i += 400) {
-    const 行 = await prisma.project.findMany({ where: { id: { in: ids.slice(i, i + 400) } }, select: { id: true, ...权限项目选 } });
-    for (const r of 行) if (能看项目(me, 带已加入(r), org)) 能看们.add(r.id);
-  }
+  for (const r of 行们) if (能看项目(me, 带已加入(r), org)) 能看们.add(r.id);
   return 能看们;
 }
 
@@ -95,15 +96,42 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
 }
 
 /**
+ * 创建人只读（E-602 / F-058）：我创建、现由别人负责、不在公海的客户，名下的项目不当页签（进不了详情），在项目区只列一行行的只读摘要：
+ * 项目名、负责人、阶段 / 节点（和客户列表的项目行同口径）。只给这三样，不给金额、沟通、合同。我负责的客户、公海的客户不适用，回空。
+ * 可看ids = 页签上摆着的（进得了详情的），不重复列
+ */
+export async function 创建人看的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]) {
+  // 市场成员走市场那条原规则（P-看-20），不多给负责人 / 阶段 / 节点
+  const org = await 权限组织();
+  if (org && (await 读市场成员们(org)).has(me.id)) return [];
+  const 客 = await 看全部(() => prisma.customer.findFirst({
+    where: { id: customerId, deletedAt: null, creator: { userId: me.id }, pool: { is: null }, NOT: { salesOwnerId: me.id } },
+    select: { id: true },
+  }));
+  if (!客) return [];
+  const 可看 = new Set(可看ids);
+  const 行 = (await 看全部(() => prisma.project.findMany({
+    where: { customerId, deletedAt: null, pooledAt: null },
+    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true },
+    orderBy: { updatedAt: "desc" },
+  }))).filter((p) => !可看.has(p.id));
+  if (!行.length) return [];
+  const 人们 = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(行.map((p) => p.ownerId))] } }, select: { id: true, name: true } }));
+  const 名 = new Map(人们.map((u) => [u.id, u.name]));
+  return 行.map((p) => ({ id: p.id, 名: p.name, 负责人: 名.get(p.ownerId) ?? "—", 阶段: p.phase, 节点: 节点字(p) }));
+}
+
+/**
  * 客户详情的项目区（11-12 客户详情合并第 2 批）：
  *   - 页签 = 这位客户名下我能看的项目（列表已经过限定层、去掉了我回避的公海项目；这里再按 能看项目 挡一遍，同项目详情页）
  *   - 锁数 = 看不到的同事在推项目个数（只给个数，P-看-12）
  *   - 当前 = 选中那个项目的详情数据，和项目详情页同一个取数（projects/[id]/load.ts），权限 props 一个算法
  *   - 不数锁：受限客户详情（restricted.ts，只负责项目的人）连同事在推项目的个数也不给，锁数恒 0
  *   - 不取留痕：客户详情右栏不摆「项目进程变更」卡（挪进「历史变更」弹窗，11-24），当前项目不取那 200 条节点记录（load.ts 读项目详情）
+ *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -133,6 +161,12 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
   const 按部门 = 只看.length > 0 && !(await 读市场身份(me.id)); // 没有市场角色、按部门认的市场成员：客户页没有「我分出去的」切换（身份读过一次已缓存）
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
-  const 后售们 = await 后售项目们(页签们.map((p) => ({ ...p, customerId })));
-  return { customerId, 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}) };
+  // 我写入的补画像、项目已转走 / 进公海：写入人进不了项目页，在客户详情项目区给一条只读回执（企业版；出错当没有）
+  const [转走回执, 后售们] = await Promise.all([
+    企业版() && !选项?.不取回执 ? 取转走回执(me, customerId, new Set(可看.map((p) => p.id))).catch(() => []) : Promise.resolve([]),
+    后售项目们(页签们.map((p) => ({ ...p, customerId }))),
+  ]);
+  // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
+  const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
+  return { customerId, ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

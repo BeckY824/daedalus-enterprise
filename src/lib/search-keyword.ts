@@ -171,13 +171,13 @@ export function 客户id集合(ids: readonly string[]): Prisma.CustomerWhereInpu
 
 /**
  * 客户电话按号键比（像号码的关键词、手机号筛选）。不写成 号键SQL(c.phone) GLOB ?：外层按 deletedAt 一行行扫时，每行都要现算 20 层 replace
- * （8.5 万客户号码搜索 337 ms 里占 ~100 ms，11-14）；写成按 rowid 的子查询，子查询只读号键表达式索引（迁移 021 Customer_phoneKey_idx）里存好的值，
+ * （8.5 万客户号码搜索 337 ms 里占 ~100 ms，11-14）；写成按 rowid 的子查询，子查询只读号键表达式索引（迁移 021 Customer_phoneKey2_idx）里存好的值，
  * 对上的才回表。同一张表同一行，rowid 对 rowid，结果一样；索引没建上（没跑迁移的库）退回现算，也照样对
  */
 const 客户号键SQL = () => `c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
 
 /**
- * 联系人电话按号键比：同 客户号键SQL，按 rowid 的子查询只读号键表达式索引（迁移 142 Contact_phoneKey_idx）里存好的值，
+ * 联系人电话按号键比：同 客户号键SQL，按 rowid 的子查询只读号键表达式索引（迁移 142 Contact_phoneKey2_idx）里存好的值，
  * 不在联系人表上一行行现算 20 层 replace（5.5 千联系人约 5 ms → 0.3 ms，11-14）。用在 t = Contact 的子查询里；索引没建上照样对
  */
 const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
@@ -210,12 +210,27 @@ export const 子表可搜号类 = ["phone", "whatsapp"] as const;
 /** 搜索框 / 全局搜索 / 选客户弹窗再多认座机（12-01）；「手机号」筛选仍只比 子表可搜号类（座机不算手机号） */
 export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 // 用时再拼（号键SQL 在别的用例里会被 mock 掉，模块加载时就调会让整个导入失败）。
-// 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey_idx，带 customerId、contactId），
+// 式子是 号键SQL("m.value")：迁移 137 给 ContactMethod 建了同一个式子的表达式索引（ContactMethod_kind_valueKey2_idx，带 customerId、contactId），
 // 7.4 万行不再每行现算 20 层 replace（137 ms → 5 ms，11-14）。不换成 numberKey：那是查重的键，规则和号键不一样（WhatsApp 的键小写了等），换过去搜出来的会变
 // CROSS JOIN 只是钉连接顺序：有 sqlite_stat1 的真库上规划器会把 Contact 放外层、走 ContactMethod_contactId_idx（号码搜索 200–270ms）；钉成子表在外层才走上面的表达式索引（20–74ms）。不用 INDEXED BY，索引缺了照样能跑
 const 联系人子表号SQL = (含座机 = false, 池外 = false) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} GLOB ?${池外 ? ` AND ${池外SQL('m."customerId"')}` : ""})`;
 /** 公海客户那一句：号键整串相等（n 个键），且客户在公海 */
 const 联系人子表整号SQL = (含座机: boolean, n: number) => `c.id IN (SELECT m."customerId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${(含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ")}) AND ${号键SQL("m.value")} IN (${占位们(n)}) AND ${池内SQL('m."customerId"')})`;
+
+/**
+ * 联系人号码子表里的微信号（12-02）：老 Contact.wechat 只存一个，子表里多出来的微信号搜索框原来比不到。按文字比 value（不是号码，不过号键），
+ * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用，微信不是电话，电话「藏」着也照搜
+ */
+const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海: "池外" | "池内" | null = null) => `SELECT m."${取}" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?${公海 === "池外" ? ` AND ${池外SQL('m."customerId"')}` : 公海 === "池内" ? ` AND ${池内SQL('m."customerId"')}` : ""}`;
+
+/** 全局搜索「联系人」组、联系人页用（同一句子表微信 SQL，取联系人 id）：子表里有这个微信的联系人，联系人没删的才算。公海客户名下只认整串相等（防片段试探，E-628 三），不在公海包含 */
+export async function 子表微信联系人ids(词: string): Promise<string[]> {
+  const [外, 内] = await Promise.all([
+    prisma.$queryRawUnsafe<{ contactId: string }[]>(联系人子表微信子查询("contactId", "池外"), 包含模式(词)),
+    prisma.$queryRawUnsafe<{ contactId: string }[]>(联系人子表微信子查询("contactId", "池内"), 整串模式(词, true)),
+  ]);
+  return [...外, ...内].map((r) => r.contactId);
+}
 
 /**
  * 「手机号」筛选（11-11 客户列表、项目列表的更多筛选）：只比号码，和搜索框里像号码的那一半同一套——
@@ -325,6 +340,11 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   if (片.length) 两路.push({ sql: `((${片.map((x) => x.sql).join(" OR ")}) AND ${池外SQL('t."customerId"')})`, values: 片.flatMap((x) => x.values) });
   if (整.length) 两路.push({ sql: `((${整.map((x) => x.sql).join(" OR ")}) AND ${池内SQL('t."customerId"')})`, values: 整.flatMap((x) => x.values) });
   if (两路.length) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND (${两路.map((x) => x.sql).join(" OR ")}))`, values: 两路.flatMap((x) => x.values) });
+  // 联系人号码子表里的微信号（12-02）：微信不是电话，电话「藏」着也照搜；公海客户名下整串相等，其余包含
+  if (全) {
+    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池外")})`, values: [pattern] });
+    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池内")})`, values: [整串模式(k, true)] });
+  }
   if (比号 && phone) {
     出.push({ sql: 联系人子表号SQL(true, true), values: [phonePattern] });
     if (键们.length) 出.push({ sql: 联系人子表整号SQL(true, 键们.length), values: 键们 });
@@ -427,7 +447,9 @@ export async function 客户关键词条件(raw: unknown, onlyPicker = false, us
 export async function 联系人号码微信条件(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
   const phone = 号码片段(w);
   // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
-  const ids = await 公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]);
+  const [ids0, 子表] = await Promise.all([公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]), 子表微信联系人ids(w)]);
+  // 联系人号码子表里的微信号（12-02，微信不是电话，电话藏着也照搜）：子表微信联系人ids 里公海客户名下已是整串相等
+  const ids = [...new Set([...ids0, ...子表])];
   return [
     { customer: { pool: null }, OR: [...(比号 ? [{ phone: { contains: phone ?? w } }] : []), { wechat: { contains: w } }] },
     ...(ids.length ? [{ id: { in: ids } }] : []),

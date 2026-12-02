@@ -46,3 +46,21 @@ export const 到期字 = (t: string, 明确钟点: boolean | null) => {
   if (s.includes("年")) return dayjs(t).format(钟点 ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD");
   return 钟点 ? 带钟点smart(t) : s.replace(/ \d{2}:\d{2}$/, "");
 };
+
+/**
+ * 「待回复客户」那一行的剩余时间（E-597 四.1，客户：「不要只写钟点，要写剩余时间」）：到截止还剩多久。
+ * 截止本身（转走时刻）服务端已按工作时段顺延算好（lib/enterprise/reply-overdue.ts 超时转出到期），这里只做减法、不重算计时规则：
+ * 不足 1 小时「还剩 25 分」；整小时「还剩 3 小时」；「还剩 3 小时 20 分」；满 24 小时「还剩 1 天 3 小时」（跨夜 / 周末顺延时才会出现）；
+ * 不足 1 分钟或已过「已超时」。分钟向下取整，所以到点前最后一分钟写「已超时」前先是「还剩 1 分」
+ */
+export function 剩余话(截止: string | number | Date, 现在: string | number | Date = Date.now()): string {
+  const 分 = Math.floor((new Date(截止).getTime() - new Date(现在).getTime()) / 60_000);
+  if (!Number.isFinite(分) || 分 < 1) return "已超时";
+  if (分 >= 1440) {
+    const 天 = Math.floor(分 / 1440), 时 = Math.floor((分 % 1440) / 60);
+    return `还剩 ${天} 天${时 ? ` ${时} 小时` : ""}`;
+  }
+  const h = Math.floor(分 / 60), m = 分 % 60;
+  if (!h) return `还剩 ${m} 分`;
+  return m ? `还剩 ${h} 小时 ${m} 分` : `还剩 ${h} 小时`;
+}

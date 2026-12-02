@@ -280,6 +280,17 @@ describe("新线索卡：手动改的分配方向存在项目上，之后每次�
     expect(await 现负责人(p.id)).toBe(外贸两位().find((x) => x !== p.ownerId));
   });
 
+  it("超时转出带「现在」：分配记录按那个时刻的月份写（补跑入口不记错月）", async () => {
+    当(市场);
+    expect(await 义乌({ 分配方向: "外贸" })).toMatchObject({ ok: true });
+    const p = await prisma.project.findFirstOrThrow();
+    const 现在 = new Date("2027-03-15T04:00:00Z");
+    const r = await 超时转出(超时转令牌, 系统操作人, p.id, p.ownerId, [p.ownerId], "超时未跟进自动转", 现在);
+    expect(r).toMatchObject({ ok: true });
+    const 转出行 = await prisma.entLeadAssign.findFirstOrThrow({ where: { fromUserId: p.ownerId }, orderBy: { createdAt: "desc" } });
+    expect(转出行.month).toBe("2027-03");
+  });
+
   it("列表里再点自动分配、批量自动分配：仍在外贸里挑，理由写「按选的分配方向」", async () => {
     当(市场);
     expect(await 义乌({ 分配方向: "外贸" })).toMatchObject({ ok: true });
