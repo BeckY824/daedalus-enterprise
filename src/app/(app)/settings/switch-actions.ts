@@ -31,6 +31,7 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 算环境自检, type 环境自检 } from "@/lib/enterprise/env-selfcheck";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
@@ -66,6 +67,8 @@ export type 开关现状 = {
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
   /** 3 个库内起算时刻（只读，服务端排成北京时间；null = 未启用） */
   起算时刻: 起算时刻们;
+  /** 服务器环境里飞书推送 / 通讯录同步 / 录音要的密钥设没设（只有布尔，服务端算好，前端不读 env） */
+  环境自检: 环境自检;
 };
 
 export async function 开关现状(): Promise<开关现状 | 拒> {
@@ -128,6 +131,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
       密钥: 录音概况?.密钥 ?? "未配置",
     },
     起算时刻: 起算,
+    环境自检: 算环境自检(),
   };
 }
 

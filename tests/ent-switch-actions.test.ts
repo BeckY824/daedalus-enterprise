@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 算环境自检 } from "@/lib/enterprise/env-selfcheck";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
@@ -50,6 +51,7 @@ describe("只有系统管理员拿得到", () => {
       expect(await 开关现状()).toMatchObject({ ok: false, status: 403 });
       // 起算时刻跟着 开关现状 带出：别的身份连这个字段都没有
       expect(await 开关现状()).not.toHaveProperty("起算时刻");
+      expect(await 开关现状()).not.toHaveProperty("环境自检");
       expect(await 读开关改动()).toMatchObject({ ok: false, status: 403 });
     }
   });
@@ -73,6 +75,31 @@ describe("系统管理员", () => {
     expect(r.字段权限表改过).toBe(false);
     expect(r.全员).toBe(7);
     expect(r.持有上限).toEqual({ 默认上限: 30, 单设人数: 0, 到上限: 0 });
+  });
+
+  it("环境自检：三类各设 / 不设的布尔；返回里不含任何 env 值", async () => {
+    for (const k of ["ENT_FEISHU_APP_ID", "ENT_FEISHU_APP_SECRET", "ENT_DINGTALK_APP_KEY", "ENT_DINGTALK_APP_SECRET", "ENT_TENCENT_ASR_SECRET_ID", "ENT_TENCENT_ASR_SECRET_KEY", "ENT_TENCENT_ASR_SECRET_ID_ENC", "ENT_TENCENT_ASR_SECRET_KEY_ENC", "ENT_ASR_FAKE"]) vi.stubEnv(k, "");
+    const r0 = await 开关现状();
+    if (!r0.ok) throw new Error(r0.error);
+    expect(r0.环境自检).toEqual({ 飞书推送: false, 通讯录同步: false, 录音: false });
+    vi.stubEnv("ENT_FEISHU_APP_ID", "SENTINEL-FS-ID-77");
+    expect(算环境自检()).toEqual({ 飞书推送: false, 通讯录同步: false, 录音: false }); // 只设一半不算
+    vi.stubEnv("ENT_FEISHU_APP_SECRET", "SENTINEL-FS-SEC-88");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID_ENC", "SENTINEL-ENC-1");
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY", "SENTINEL-KEY-2");
+    const r1 = await 开关现状();
+    if (!r1.ok) throw new Error(r1.error);
+    expect(r1.环境自检).toEqual({ 飞书推送: true, 通讯录同步: true, 录音: true });
+    expect(JSON.stringify(r1)).not.toMatch(/SENTINEL/);
+    vi.stubEnv("ENT_FEISHU_APP_ID", ""); vi.stubEnv("ENT_FEISHU_APP_SECRET", "");
+    vi.stubEnv("ENT_DINGTALK_APP_KEY", "k"); vi.stubEnv("ENT_DINGTALK_APP_SECRET", "s");
+    expect(算环境自检()).toMatchObject({ 飞书推送: false, 通讯录同步: true });
+    vi.stubEnv("ENT_TENCENT_ASR_SECRET_ID_ENC", ""); vi.stubEnv("ENT_TENCENT_ASR_SECRET_KEY", "");
+    expect(算环境自检().录音).toBe(false);
+    vi.stubEnv("ENT_ASR_FAKE", "1");
+    expect(算环境自检().录音).toBe(true);
+    vi.stubEnv("ENT_ASR_FAKE", "0");
+    expect(算环境自检().录音).toBe(false);
   });
 
   it("起算时刻：有值排成北京时间（含跨零点）、没设 / 存坏了 = null（页面写未启用）", async () => {

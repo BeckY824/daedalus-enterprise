@@ -369,6 +369,12 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         <h2>开关总览</h2>
         <div className="sw-sum"><b>{开数}</b> 个开着 · <b>{二值.length - 开数}</b> 个关着 · 推进权限：{String(值!.push_perm)}</div>
       </div>
+      <div className="sw-deps" data-testid="sw-env-check" role="note" aria-label="服务器密钥自检">
+        <span className="sw-muted">服务器密钥自检：</span>
+        {([["飞书推送", 现状.环境自检.飞书推送], ["通讯录同步", 现状.环境自检.通讯录同步], ["录音", 现状.环境自检.录音]] as const).map(([名, 设了]) => (
+          <span key={名} className={`sw-dep ${设了 ? "sw-ok" : "sw-no"}`} data-testid={`sw-env-${名}`}><i aria-hidden>{设了 ? "✓" : "!"}</i>{名}：{设了 ? "已设" : "没设"}</span>
+        ))}
+      </div>
       <div className="sw-tools">
         <Input
           className="sw-search" type="search" allowClear value={搜} aria-label="搜开关" placeholder="搜开关，比如：节点推进、公海、录音"
