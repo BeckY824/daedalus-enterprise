@@ -35,3 +35,4 @@ tests/sql-chunk-guard.test.ts
 tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
+tests/capability-guard.test.ts
