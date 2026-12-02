@@ -844,8 +844,9 @@ export async function 放弃过的人(projectId: string): Promise<string[]> {
  * （自己改负责人 / 转让 / 指定分配出去）。超时自动转、主动放弃转出的操作人是系统，不算。超时转挑人不给回他们（开新一轮也不给）
  */
 export async function 手动转出过的人(projectId: string): Promise<string[]> {
-  const 行 = await prisma.projectNodeLog.findMany({ where: { projectId, kind: "transfer", fromOwnerId: { not: null } }, select: { userId: true, fromOwnerId: true } });
-  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId).map((r) => r.fromOwnerId as string))];
+  const 行 = await prisma.projectNodeLog.findMany({ where: { projectId, kind: "transfer", fromOwnerId: { not: null } }, select: { userId: true, fromOwnerId: true, reason: true } });
+  // 回收站恢复跟客户现负责人写的转让痕（soft-delete.ts）是系统跟着换人，不是本人手动转出
+  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId && !r.reason?.startsWith("从回收站恢复")).map((r) => r.fromOwnerId as string))];
 }
 
 /**

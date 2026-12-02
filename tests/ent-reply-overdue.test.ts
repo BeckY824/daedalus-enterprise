@@ -25,7 +25,7 @@ import {
   超时转扫一遍, 计时加, 超时时限们, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
   收回话, 超时转理由, 超时通知种类, 超时转重新起算, 我超时未跟进的, 自留超时话,
   分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链, type 换人痕,
-  超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话,
+  超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话, 手动转出过的人,
 } from "@/lib/enterprise/reply-overdue";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
@@ -1093,6 +1093,11 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
   });
 
   it("[E-710 排除手动转出] 甲自己手动把线索转给乙：乙超时自动转不再挑回甲（甲本月分得最少也不给），给丙；别人（管理）转走甲手上的不算甲「自己转出」", async () => {
+    // 丙本月已分得 3 条（计数）：甲只有 1 条、才是真正分得最少的；不排除手动转出的人就会挑回甲
+    for (let i = 0; i < 3; i++) {
+      const x = await 建线索(丙);
+      await prisma.entLeadAssign.create({ data: { projectId: x.id, toUserId: 丙.id, fromUserId: 老板.id, byUserId: 老板.id, month: "2026-11", counted: true, createdAt: 京("2026-11-20 09:00") } });
+    }
     const a = await 分来线索(甲, 京("2026-11-20 10:00"));
     await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
     await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
@@ -1104,7 +1109,17 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await 记换人(b.id, 老板.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
     await 超时转扫一遍(京("2026-11-20 11:10"));
     await 超时转扫一遍(京("2026-11-20 11:40"));
-    expect((await 项目(b.id)).ownerId).not.toBe(乙.id); // 管理转走的不排除甲，照常转（本月分得最少的可以是甲）
+    expect((await 项目(b.id)).ownerId).toBe(甲.id); // 管理转走的不排除甲，照常转（本月分得最少的是甲）
+  });
+
+  it("[E-710 排除手动转出] 回收站恢复跟客户现负责人写的转让痕（转出方 = 操作人本人）不算手动转出；真的手动转出照算", async () => {
+    const a = await 分来线索(甲, 京("2026-11-20 10:00"));
+    await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
+    await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "从回收站恢复，跟客户现负责人");
+    expect(await 手动转出过的人(a.id)).not.toContain(甲.id);
+    await 记换人(a.id, 乙.id, 乙.id, 丙.id, 京("2026-11-20 10:20"), "transfer", "手动转让");
+    expect(await 手动转出过的人(a.id)).toContain(乙.id);
+    expect(await 手动转出过的人(a.id)).not.toContain(甲.id);
   });
 
   it("按分配的链还在走时手动转让：基准不变、接手人从转让那刻起算、超时过的人照记；链停了以后再转让 = 新的一次分配，整条重来", async () => {
