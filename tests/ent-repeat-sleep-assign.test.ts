@@ -1,0 +1,313 @@
+/**
+ * E-706 重复咨询遇沉睡客户自动分配（第 1 阶段，lib/enterprise/repeat-sleep.ts，入口 = 同号再次录入）。
+ * 默认口径（12-02）：现算三态状态不是活跃 = 已触发；换最近的线索阶段项目；复用超时转出的写法换人 + 客户随线索；
+ * 挑不到人退回并到现负责人 + 通知销售管理和系统管理员；录入人是负责人不触发；开关默认关、关着与原来一致。
+ */
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
+});
+const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { resetDb } from "./reset";
+import { prisma } from "@/lib/prisma";
+import { invalidateSettingsCache, setSetting, getSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 加天 } from "@/lib/enterprise/tri-state";
+import { beijingDay } from "@/lib/business-clock";
+import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
+import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
+import { 重复咨询沉睡口径, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
+import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
+import { 系统 } from "@/lib/project/timeout";
+import { 继续持有 } from "@/lib/enterprise/tri-state-hold";
+
+const 号码 = "13800138000";
+const 好号 = () => {
+  const r = 验号码("手机号", 号码);
+  if (!r.ok) throw new Error("号码样例没过格式");
+  return r;
+};
+const 今天 = beijingDay(new Date());
+const 前 = (n: number) => 加天(今天, -n);
+const 那天 = (n: number) => new Date(`${前(n)}T00:00:00+08:00`);
+/** 开三态；起算日在几天前（今天 = 第 n 天：默认 90 天沉睡） */
+const 开三态 = (起算前: number) => setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 前(起算前) }, 三态: { ...默认三态规则, 开: true } });
+
+type 人 = { id: string; name: string; email: string; role: string };
+async function 造人(id: string, name: string, bizRole: string, line: string | null = "内贸"): Promise<人> {
+  const u = await prisma.user.create({ data: { id, email: `${id}@x.test`, name, title: "", role: "SALES", password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(line ? { line } : {}) } });
+  return { id: u.id, name: u.name, email: u.email, role: "SALES" };
+}
+
+/** 一位客户（400 天前建）+ 一条线索项目，都在 负责人 名下；候选两位销售、一位市场（录入人）、一位销售管理、一位总管理 */
+async function 现场(opt: { 项目阶段?: string; 另有项目?: boolean } = {}) {
+  const 负责人 = await 造人("owner1", "小甲", "sales");
+  const 候选 = await 造人("cand1", "小乙", "sales");
+  const 市场 = await 造人("mkt1", "小丙", "channel_ops", null);
+  const 销管 = await 造人("smgr1", "小戊", "sales_mgr");
+  const 总管 = await 造人("dir1", "小己", "director", null);
+  const 渠道 = await prisma.channel.create({ data: { name: "展会", channelOwnerId: 市场.id } });
+  const 客户 = await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 负责人.id, channelId: 渠道.id, createdAt: 那天(400), contacts: { create: { name: "", phone: 号码, isPrimary: true, createdAt: 那天(400) } } } });
+  const 项目 = await prisma.project.create({
+    data: { name: "编的项目甲", customerId: 客户.id, ownerId: 负责人.id, creatorId: 负责人.id, channelId: 渠道.id, phase: opt.项目阶段 ?? "线索", node: "潜客培育", bizLine: "内贸", createdAt: 那天(400), updatedAt: 那天(400) },
+  });
+  if (opt.另有项目) {
+    await prisma.project.create({ data: { name: "编的项目乙", customerId: 客户.id, ownerId: 负责人.id, creatorId: 负责人.id, channelId: 渠道.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 那天(401), updatedAt: 那天(401) } });
+  }
+  return { 负责人, 候选, 市场, 销管, 总管, 渠道, 客户, 项目 };
+}
+
+const 录 = async (我: 人, 内容 = "客户又来问了价格和交期") => {
+  忘掉企业版范围();
+  const r = await 以谁的身份(我.id, () => 同号再次录入(我, 好号(), { 入口: "新建线索", 内容 }));
+  忘掉企业版范围();
+  await 等通知推完();
+  return r;
+};
+const 项目of = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
+const 客户of = (id: string) => prisma.customer.findUniqueOrThrow({ where: { id } });
+const 通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId } });
+const 开开关 = async () => {
+  await setSetting(重复咨询沉睡开关key, true);
+  invalidateSettingsCache();
+};
+/** 三态开着、起算日 95 天前 → 客户现在沉睡（90 天沉睡）；25 天前 → 活跃 */
+const 沉睡着 = async () => { await 开三态(95); invalidateSettingsCache(); };
+const 活跃着 = async () => { await 开三态(25); invalidateSettingsCache(); };
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  await setSetting("business", { projectMode: true } as never);
+  await setSetting(规则.按组织看客户.key, true);
+  await setSetting(规则.线索分配.key, true);
+  mocks.user = null;
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+describe("口径函数", () => {
+  it("已触发 = 沉睡 / 待回收 / 该进公海；活跃、没计时不算", () => {
+    expect(重复咨询沉睡口径.已触发状态).toEqual(["沉睡", "待回收", "该进公海"]);
+    for (const s of ["沉睡", "待回收", "该进公海"]) expect(是已触发(s)).toBe(true);
+    for (const s of ["活跃", "", null, undefined]) expect(是已触发(s)).toBe(false);
+  });
+  it("录入人是项目负责人 / 客户负责人不触发", () => {
+    expect(录入人不触发("a", "a", "b")).toBe(true);
+    expect(录入人不触发("b", "a", "b")).toBe(true);
+    expect(录入人不触发("c", "a", "b")).toBe(false);
+  });
+  it("首次沉睡已触发：现算三态；三态没开 = 未触发；沉睡 = 触发；活跃 = 未触发", async () => {
+    const x = await 现场();
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false); // 三态没开
+    await 活跃着();
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
+    await 沉睡着();
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+  });
+});
+
+describe("开关", () => {
+  it("默认关；只有系统管理员能拨，拨了写操作日志", async () => {
+    const x = await 现场();
+    expect(await getSetting<boolean>(重复咨询沉睡开关key)).toBeNull();
+    mocks.user = x.市场;
+    expect(await 设重复咨询沉睡自动分配(true)).toMatchObject({ ok: false });
+    mocks.user = x.负责人;
+    expect(await 设重复咨询沉睡自动分配(true)).toMatchObject({ ok: false });
+    mocks.user = x.总管;
+    expect(await 设重复咨询沉睡自动分配(true)).toEqual({ ok: true });
+    invalidateSettingsCache();
+    expect(await getSetting<boolean>(重复咨询沉睡开关key)).toBe(true);
+    expect(await prisma.auditLog.count({ where: { entityId: 重复咨询沉睡开关key, summary: { startsWith: "打开" } } })).toBe(1);
+    expect(await 设重复咨询沉睡自动分配(false)).toEqual({ ok: true });
+    expect(await prisma.auditLog.count({ where: { entityId: 重复咨询沉睡开关key, summary: { startsWith: "关掉" } } })).toBe(1);
+  });
+  it("重复咨询转出不带令牌谁调都回不对外", async () => {
+    const x = await 现场();
+    expect(await 重复咨询转出(Symbol("x"), { id: 系统.id, name: 系统.name, email: "", role: "ADMIN", title: "" }, x.项目.id, x.负责人.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("不对外") });
+  });
+});
+
+describe("同号再次录入撞到客户", () => {
+  it("开关关着 + 客户沉睡：照旧并到现负责人，什么都没换", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    expect((await 通知们(x.负责人.id)).filter((n) => n.kind === "撞号")).toHaveLength(1);
+  });
+
+  it("活跃：开关开着也照旧并入", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 活跃着();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+  });
+
+  it("沉睡：换负责人 + 留痕 + 通知 + 客户一起换 + 留痕写在换人后的项目上 + 不拨钟 + 名额照算", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    const r = await 录(x.市场);
+    expect(r.走).toBe(true);
+    if (!r.走) return;
+    expect(r.自动分配).toEqual({ 原: "小甲", 新: "小乙" });
+    expect(r.反馈).toContain("沉睡待定");
+    expect(r.反馈).toContain("小乙");
+    expect(r.负责人名).toBe("小乙");
+    // 项目和客户都换给候选
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
+    // 分项目给全套留痕：转让痕（系统操作、带理由）、分配记录（计数）
+    const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: x.项目.id, kind: "transfer" } });
+    expect(痕).toMatchObject({ userId: 系统.id, fromOwnerId: x.负责人.id, toOwnerId: x.候选.id });
+    expect(痕.reason).toContain(重复咨询沉睡口径.理由);
+    expect(痕.reason).toContain("分配方式：自动分配");
+    expect(痕.reason).not.toContain("超时未跟进自动转");
+    const 分配 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: x.项目.id } });
+    expect(分配).toMatchObject({ toUserId: x.候选.id, fromUserId: x.负责人.id, byUserId: 系统.id, counted: true });
+    // 录入内容仍是系统留痕，写在换人后的项目上；不算有效沟通
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f.title.startsWith("同号再次录入")).toBe(true);
+    expect(f.content).toContain("客户又来问了价格和交期");
+    expect(await prisma.followUpProject.findFirst({ where: { followUpId: f.id } })).toMatchObject({ projectId: x.项目.id, node: 同号节点 });
+    expect(await prisma.entFollowUpFirstValid.count({ where: { followUpId: f.id } })).toBe(0);
+    // 录入人（市场）仍收到组员邀请
+    expect(await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: x.项目.id, userId: x.市场.id } } })).toMatchObject({ inviteStatus: "INVITED" });
+    // 通知：新负责人（分配通知）、原负责人（写明原因）
+    const 新收 = await 通知们(x.候选.id);
+    expect(新收.some((n) => n.kind === "自动分配")).toBe(true);
+    const 原收 = (await 通知们(x.负责人.id)).filter((n) => n.kind === "撞号");
+    expect(原收).toHaveLength(1);
+    expect(原收[0].title).toContain("客户已进入沉睡待定，重复咨询按规则自动分给 小乙");
+    // 操作日志
+    expect(await prisma.auditLog.count({ where: { summary: { contains: 重复咨询沉睡口径.理由 } } })).toBe(1);
+    // 换人不拨三态钟：客户仍沉睡、客户最近跟进没动
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    expect((await 客户of(x.客户.id)).lastFollowAt).toBeNull();
+  });
+
+  it("待回收也算触发（起算 130 天前）", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 开三态(130);
+    invalidateSettingsCache();
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toEqual({ 原: "小甲", 新: "小乙" });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+  });
+
+  it("「我还在跟」推后回活跃：未触发，照旧并入；推后后又沉睡才再算触发", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    const 推 = await 继续持有({ id: x.负责人.id, name: x.负责人.name, email: x.负责人.email, role: "SALES" } as never, x.客户.id, "我还在跟");
+    expect(推.ok).toBe(true);
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    // 推后的 30 天过去、又进沉睡（现在往后 31 天）：又算触发
+    expect(await 首次沉睡已触发(x.客户.id, new Date(Date.now() + 31 * 86_400_000))).toBe(true);
+  });
+
+  it("原负责人手上还有这位客户别的进行中项目：只换最近那条，客户留原负责人", async () => {
+    const x = await 现场({ 另有项目: true });
+    await 开开关();
+    await 沉睡着();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toEqual({ 原: "小甲", 新: "小乙" });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    expect(await prisma.project.count({ where: { customerId: x.客户.id, ownerId: x.负责人.id } })).toBe(1);
+  });
+
+  it("挑不到人（候选都暂停）：退回并到现负责人，通知销售管理和系统管理员，不标待分配", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    // 候选和销售管理都不参与自动分配
+    const { 自动分配不参与key } = await import("@/lib/enterprise/lead-assign");
+    await setSetting(自动分配不参与key, { [x.候选.id]: "禁止", [x.销管.id]: "禁止", [x.总管.id]: "禁止" });
+    invalidateSettingsCache();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect((await 项目of(x.项目.id)).awaitAssignAt).toBeNull();
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    // 照旧并入：撞号通知给现负责人
+    expect((await 通知们(x.负责人.id)).filter((n) => n.kind === "撞号")).toHaveLength(1);
+    const 管 = (await 通知们(x.销管.id)).filter((n) => n.title.includes("挑不到人"));
+    const 系 = (await 通知们(x.总管.id)).filter((n) => n.title.includes("挑不到人"));
+    expect(管).toHaveLength(1);
+    expect(系).toHaveLength(1);
+    expect(管[0].body).not.toContain(号码);
+  });
+
+  it("录入人就是现项目负责人：不触发", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    const r = await 录(x.负责人);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+  });
+
+  it("项目不在线索阶段（商机）：退回原机制并到现负责人", async () => {
+    const x = await 现场({ 项目阶段: "商机" });
+    await 开开关();
+    await 沉睡着();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+  });
+
+  it("10 分钟内同人同号再点：只换一次、不再换第二回", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await 录(x.市场);
+    const 第二 = await 录(x.市场);
+    expect(第二.走 && 第二.已记过).toBe(true);
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+  });
+
+  it("规则「线索分配」关着：没换成，照旧并到现负责人", async () => {
+    const x = await 现场();
+    await 开开关();
+    await 沉睡着();
+    await setSetting(规则.线索分配.key, false);
+    invalidateSettingsCache();
+    const r = await 录(x.市场);
+    expect(r.走 && r.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+});

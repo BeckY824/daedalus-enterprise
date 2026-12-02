@@ -62,7 +62,8 @@ import {
   type 分出去的线索, type 线, type 候选人,
 } from "@/lib/enterprise/lead-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 定时分配令牌, 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
+import { 定时分配令牌, 超时转令牌, 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
+import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 刷新页面 } from "@/lib/revalidate-safe";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -847,6 +848,28 @@ export async function 超时转出(
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
 }
 
+/**
+ * 重复咨询遇沉睡客户自动分配（E-706，lib/enterprise/repeat-sleep.ts 调；同号再次录入撞到已进沉睡的客户）：不是给浏览器的 action，带服务端令牌。
+ * 写法同 超时转出：系统操作人、自动分给（候选、参与状态、本月分得最少、并列最早进池，名额照算、不看持有上限）、排除 = 现负责人、
+ * 线 = 这条线索上存的流转线（不改线，同超时转）、分项目给 全套留痕（转让痕、分配记录、操作日志、待办跟着走）。
+ * 不发通知（调用方把客户怎么办定好了再发）；不拨三态钟（项目层转让不认）。
+ * 挑不到 = 排除现负责人之后没人能接，调用方据此退回并到现负责人 + 通知；别的不成（验证中、规则关着、被人先分走）原样回原因，项目不动。
+ */
+export async function 重复咨询转出(
+  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 附: string,
+): Promise<{ ok: true; 接手人Id: string; 接手人: string; 留下?: 留下的活 } | { ok: false; error: string; 挑不到?: true }> {
+  if (令牌 !== 重复咨询转令牌) return { ok: false, error: "不对外：只给重复咨询自动分配用" };
+  if (!(await 规则开着("线索分配"))) return { ok: false, error: "规则「线索分配」关着" };
+  const org = await 读组织();
+  const 设 = await 读线部门();
+  const 存的 = (await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { flowLine: true } })))?.flowLine;
+  const 定的线 = 超时转的线(org, 设, 存的, 原);
+  // 不用补位：同超时转，接手那条照记一次算数的分配（名额照算）
+  const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, [原], undefined, true, 定的线);
+  if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
+  return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
+}
+
 export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true } | { ok: false; error: string };
 
 type 看的客户 = { id: string; name: string; salesOwnerId: string; bizLine: string | null; pool: { customerId: string } | null };
@@ -1256,6 +1279,29 @@ export async function 设重复咨询自动落定(on: boolean): Promise<结果> 
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 自动落定开关key,
       summary: on ? "打开重复咨询到期自动落定" : "关掉重复咨询到期自动落定",
+    });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/**
+ * 设置 →「开关总览」里的「重复咨询遇沉睡客户自动分配」开关（E-706）。同 设重复咨询自动落定 一道门：只有系统管理员（能改后台设置）。
+ * 默认关；写 Setting + 操作日志（摘要「打开 / 关掉」打头）
+ */
+export async function 设重复咨询沉睡自动分配(on: boolean): Promise<结果> {
+  const me = await requireUser();
+  try {
+    const org = await 读组织();
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改这个开关" };
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await 重复咨询沉睡开着()) === on) return { ok: true };
+    await setSetting(重复咨询沉睡开关key, on);
+    await recordAudit({
+      user: me, action: "update", entity: "Setting", entityId: 重复咨询沉睡开关key,
+      summary: on ? "打开重复咨询遇沉睡客户自动分配" : "关掉重复咨询遇沉睡客户自动分配",
     });
     revalidatePath("/settings");
     return { ok: true };

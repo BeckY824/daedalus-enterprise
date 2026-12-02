@@ -3,7 +3,7 @@
  * 总览（SwitchesTab）和原卡片上新补的后果框（ProjectSettingsTab 节点推进 / 阶段规则，N6）共用这一份。
  *
  * 纯数据（照 rules-table.ts 的写法）：别在这里 import 任何服务端模块，动态 import 也不行，会被打进浏览器包。
- * 只列正式服务器上用得到的 20 项（19 个开关 + 往前推权限二选一；11-25 F-052 加「无意义沟通不能保存」，走组织规则 设规则；X-147 加「仅记录用」两项）；不新增后端开关，每项都走现有的设置键和 action。
+ * 只列正式服务器上用得到的 20 项（12-02 E-706 又加一项「重复咨询遇沉睡客户自动分配」）（19 个开关 + 往前推权限二选一；11-25 F-052 加「无意义沟通不能保存」，走组织规则 设规则；X-147 加「仅记录用」两项）；不新增后端开关，每项都走现有的设置键和 action。
  * 称呼定一种（OrgTab「只有总管理能改」、IdentityTabs「总管理（系统管理员）」）：见 改的人 / 只有总管理能改
  */
 
@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless"
   | "node_advance" | "first_two" | "fill_period" | "push_perm" | "record_only"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "verify_autosettle";
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "verify_autosettle" | "repeat_sleep_assign";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -103,6 +103,11 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。",
     影响: "重复咨询线索在验证里等的人（市场复核、负责人、系统管理员）", when: "从关拨到开只管拨开之后才进入验证这一步的线索；关着期间积压的照旧等人判", 默认: false, 关不问: true,
     off: "关掉以后到期只提醒不落定，一直等人来判" },
+  { k: "repeat_sleep_assign", g: "lead", parent: "lead_assign", 名: "重复咨询遇沉睡客户自动分配", alias: "重复咨询 同号 再次录入 沉睡 沉睡待定 自动分配 换负责人 撞号",
+    what: "关着时：同号再次录入（销售录新线索、建档向导、客户表单、AI 新线索卡）撞到有人在跟的客户，一律把记录并到现负责人名下。开着时：撞到的客户已进入沉睡待定（或之后的待回收、该进公海）时，改为按自动分配把客户最近的那条线索重新分给别的销售，记录仍写在这条线索上；客户活跃（含点了「我还在跟」推后）的照旧并到现负责人。",
+    开后果: "打开后，同号再次录入撞到已进沉睡的客户，系统会把客户最近那条线索自动分给另一位销售（记为「系统」操作，计一次本月分配），原负责人、新负责人、录入人都会收到通知；挑不到人时照旧并到现负责人，并通知销售管理和系统管理员。",
+    影响: "录入重复号码的人、被撞客户的负责人、自动分配池里的销售", when: "立即，只管打开之后的录入；导入和飞书 / 钉钉同步不触发", 默认: false, 关不问: true,
+    off: "关掉以后同号再次录入一律并到现负责人名下，不再换人；已经换出去的不收回" },
   { k: "lead_giveup", g: "lead", parent: "lead_assign", 名: "销售主动放弃线索（豁免）", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "放弃 豁免 每月一次",
     what: "开着：销售对新分给他的线索每月能放弃 1 次，原因必填，立即转给本线内另一位（本月分得最少的先给），给他记 1 条待补。",
     影响: "参与自动分配的销售", when: "立即；按北京自然月算次数", 默认: false,
