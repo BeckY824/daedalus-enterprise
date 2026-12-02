@@ -34,7 +34,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
-import { 重复咨询沉睡口径, 重复咨询换人排除录入人, 挑要换的项目, 重复咨询换人冷却天数, 是已触发, 录入人不触发, 首次沉睡已触发, 冷却中 } from "@/lib/enterprise/repeat-sleep";
+import { 重复咨询沉睡口径, 重复咨询换人排除录入人, 挑要换的项目, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
@@ -216,8 +216,8 @@ describe("同号再次录入撞到客户", () => {
     expect(原收[0].title).toContain("客户已进入沉睡待定，重复咨询按规则自动分给 小乙");
     // 操作日志
     expect(await prisma.auditLog.count({ where: { summary: { contains: 重复咨询沉睡口径.理由 } } })).toBe(1);
-    // 换人不拨三态钟：客户仍沉睡、客户最近跟进没动
-    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    // A 口径：客户跟着走，三态钟归零：客户回正常跟进、客户最近跟进没动
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
     expect((await 客户of(x.客户.id)).lastFollowAt).toBeNull();
   });
 
@@ -324,7 +324,7 @@ describe("同号再次录入撞到客户", () => {
   });
 });
 
-/** E-706 第 2 阶段：出口 C（市场成员查号码撞上同事客户建「重复咨询」线索）遇沉睡客户 + 防反复换冷却 */
+/** E-706 第 2 阶段：出口 C（市场成员查号码撞上同事客户建「重复咨询」线索）遇沉睡客户 */
 describe("出口 C 遇沉睡客户", () => {
   const 沟通 = { type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00" } as const;
   const 当 = (u: 人) => { mocks.user = { ...u, role: "SALES" } as never; };
@@ -372,7 +372,7 @@ describe("出口 C 遇沉睡客户", () => {
     expect(await prisma.auditLog.count({ where: { action: "unbuilt_failed" } })).toBe(0);
     // 新负责人收到分配通知；不拨三态钟
     expect((await 通知们(x.候选.id)).some((n) => n.kind === "自动分配")).toBe(true);
-    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
     // 10 分钟内同人再交：认前一次，不落到新建线索、不再换
     const 再 = await 交(x.市场, x.渠道2);
     expect(再).toMatchObject({ ok: true, 没建: true });
@@ -422,57 +422,41 @@ describe("出口 C 遇沉睡客户", () => {
     expect((await 通知们(x.销管.id)).filter((n) => n.title.includes("挑不到人"))).toHaveLength(1);
   });
 
-  it("防反复换：换过后 7 天内再有人重复咨询（同号再次录入）不再换；过了冷却再换", async () => {
-    expect(重复咨询换人冷却天数).toBe(7);
+  it("A 口径：客户跟着换负责人的，沉睡计时归零、回到正常跟进；之后再有人重复咨询照旧并到现负责人（不再按旧计时换）", async () => {
     const x = await 出口场();
     const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
     await 开开关();
     await 沉睡着();
-    // 第一次：小甲 → 小乙
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    // 第一次：小甲 → 小乙，客户跟着走
     expect((await 录(x.市场)).走 && true).toBe(true);
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
     expect(await prisma.entLeadAssign.count()).toBe(1);
-    // 冷却内：同号再次录入照旧并到现负责人（小乙）
+    // 沉睡计时归零：回到正常跟进（未触发）
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
+    // 同号再次录入照旧并到现负责人（小乙），不再换
     const 二 = await 录(市场2);
     expect(二.走 && 二.自动分配).toBeUndefined();
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
     expect(await prisma.entLeadAssign.count()).toBe(1);
-    // 6 天前换的：仍在冷却；8 天前换的：过了，再换
-    const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: x.项目.id, kind: "transfer" } });
-    await prisma.projectNodeLog.update({ where: { id: 痕.id }, data: { at: new Date(Date.now() - 6 * 86_400_000) } });
-    const 三 = await 录(市场2, "6 天后又来问");
-    expect(三.走 && 三.自动分配).toBeUndefined();
-    await prisma.projectNodeLog.update({ where: { id: 痕.id }, data: { at: new Date(Date.now() - 8 * 86_400_000) } });
-    // 换回去要避开 10 分钟幂等窗：换个录入人
-    const 市场3 = await 造人("mkt3", "小辛", "channel_ops", null);
-    const 四 = await 录(市场3, "8 天后又来问");
-    expect(四.走 && 四.自动分配).toEqual({ 原: "小乙", 新: "小甲" });
-    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
   });
 
-  it("防反复换：冷却内出口 C 不换、框无预告，但也不新建线索（已触发，口径第 6 条）：沟通记在现有线索上、写在现负责人名下", async () => {
+  it("A 口径：换人后客户回正常跟进，出口 C 框无预告、也不当已触发（走原流程，不沿用旧沉睡计时）", async () => {
     const x = await 出口场();
     const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
     await 开开关();
     await 沉睡着();
     await 录(x.市场);
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
     当(市场2);
     const 框 = await 出口C框数据("手机号", 号码);
     expect(框.ok && 框.沉睡预告).toBeUndefined();
     const c = await 交(市场2, x.渠道2);
-    expect(c).toMatchObject({ ok: true, 没建: true });
-    expect(c.ok && c.提示).toContain("小乙");
-    expect(c.ok && c.提示).toContain("没有新建线索");
+    expect(c.ok && (c as { 没建?: boolean }).没建).toBeFalsy();
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
-    expect(await 项目数(x.客户.id)).toBe(1);
-    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
     expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(1);
-    const f = await prisma.followUp.findFirstOrThrow({ where: { ownerId: 市场2.id } });
-    expect(f.title.startsWith("同号再次录入")).toBe(true);
-    expect(await prisma.followUpProject.findFirst({ where: { followUpId: f.id } })).toMatchObject({ projectId: x.项目.id });
-    expect(await prisma.entFollowUpFirstValid.count({ where: { followUpId: f.id } })).toBe(0);
-    expect((await 通知们(x.候选.id)).some((n) => n.title.includes("重复咨询已记在你名下"))).toBe(true);
     // 挑不到人那一支保持现状（原流程新建 + 通知）：已在「挑不到人」用例覆盖
   });
 
@@ -527,7 +511,7 @@ describe("出口 C 遇沉睡客户", () => {
   });
 });
 
-describe("换人留痕与冷却判据", () => {
+describe("换人留痕", () => {
   it("客户随线索跟着走：换负责人记 repeat-sleep-assign、叫法「重复咨询遇沉睡自动分配」，不是超时转", async () => {
     const x = await 现场();
     await 开开关();
@@ -538,19 +522,9 @@ describe("换人留痕与冷却判据", () => {
     expect(行.kind).toBe("repeat-sleep-assign");
     expect(换负责人怎么来的(行.kind)).toBe("重复咨询遇沉睡自动分配");
     expect(await prisma.customerOwnerLog.count({ where: { customerId: x.客户.id, kind: "overdue-assign" } })).toBe(0);
-    // 三态钟不拨：仍是已触发
-    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
-    expect(换人方式["repeat-sleep-assign"]).toBeUndefined();
-  });
-
-  it("冷却判据要系统操作人：人工转让理由里带那几个字不进冷却", async () => {
-    const x = await 现场();
-    await 开开关();
-    await 沉睡着();
-    await prisma.projectNodeLog.create({ data: { projectId: x.项目.id, userId: x.总管.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", reason: `${重复咨询沉睡口径.理由}（人工写的）`, at: new Date() } });
-    expect(await 冷却中(x.项目.id)).toBe(false);
-    await prisma.projectNodeLog.create({ data: { projectId: x.项目.id, userId: 系统.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", reason: `${重复咨询沉睡口径.理由}（系统）`, at: new Date() } });
-    expect(await 冷却中(x.项目.id)).toBe(true);
+    // A 口径：客户跟着走，三态钟归零（不再是已触发），换人方式总归零
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(false);
+    expect(换人方式["repeat-sleep-assign"]).toBe("重复咨询分配");
   });
 });
 

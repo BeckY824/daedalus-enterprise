@@ -10,14 +10,13 @@
  * - 换哪个项目 = 该客户最近更新的、线索阶段、没结局、不在公海 / 待分配、不在验证中、负责人是在职真人的那一个；没有 = 退回原机制
  * - 挑人排除 = 原项目负责人、客户负责人、录入人（重复咨询换人排除录入人）
  * - 怎么换 = 重复咨询转出（assign-actions.ts，写法同超时转出：令牌、系统操作人、自动分给 排除现负责人、分项目给 全套留痕，名额照算、不看持有上限），
- *   再走 客户随线索（原负责人没有别的进行中项目就连客户一起换）。换人不拨三态钟
+ *   再走 客户随线索（原负责人没有别的进行中项目就连客户一起换）。客户跟着走时三态钟归零（见下）
  * - 挑不到人 = 退回并到现负责人，另通知销售管理和系统管理员；不标待分配
  * - 录入人就是现项目负责人（或客户负责人）= 不触发
  * - 通知：新项目负责人（分配通知）、原项目负责人、客户负责人（若不同）；录入人看到的反馈由同号再次录入拼
  * - 开关 重复咨询遇沉睡客户自动分配（repeat-sleep-switch.ts），默认关；关着时行为与没有这个功能完全一致
  *
- * - 防反复换（第 2 阶段）：同一个项目被本规则换过后 重复咨询换人冷却天数 天内，再有人重复咨询不再换（照旧并到现负责人）。
- *   判据 = 该项目上本规则写的转让痕（ProjectNodeLog kind=transfer、reason 带 重复咨询沉睡口径.理由，系统操作人写的），不新增表
+ * - 客户跟着换负责人的，该客户沉睡计时归零、回到正常跟进（E-714 A 口径；换人方式「重复咨询分配」，总归零、不计转让次数）；同一个项目换过之后不设间隔限制
  *
  * 入口：同号再次录入（same-number-collab.ts）找到目标之后、写留痕之前调一次；出口 C（市场撞号建「重复咨询-NO.xxx」）在建线索之前调一次；
  * 导入、飞书 / 钉钉同步走 同号只记备注，不触发。两处都只调 重复咨询遇沉睡自动分配 这一个函数：不用另写判定和换人。
@@ -32,7 +31,6 @@ import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 分配通知 } from "./notice-sources";
 import { 通知里的客户名 } from "./notice-mask";
-import { 系统 } from "@/lib/project/timeout";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
@@ -48,9 +46,6 @@ import type { 三态 } from "./tri-state";
  * 另外固定排除：原项目负责人、客户负责人（客户和项目不在同一人名下时）
  */
 export const 重复咨询换人排除录入人 = true;
-
-/** 同一个项目被本规则换过后，这么多天内再有人重复咨询不再换（防反复换；E-706 第 2 阶段） */
-export const 重复咨询换人冷却天数 = 7;
 
 /** 默认口径集中在这里 */
 export const 重复咨询沉睡口径 = {
@@ -100,7 +95,7 @@ export async function 挑要换的项目(customerId: string): Promise<要换的�
 export type 客户参 = { id: string; name: string | null; shortName?: string | null; customerNo?: number | null; salesOwnerId: string };
 
 export type 自动分配结果 =
-  /** 已触发 = 客户已进沉睡待定、也挑到了项目，但这次没换成（冷却中 / 被别人先换了或验证中等）：出口 C 据此不再新建线索（口径第 6 条），把沟通记在这条项目上；
+  /** 已触发 = 客户已进沉睡待定、也挑到了项目，但这次没换成（被别人先换了或验证中等）：出口 C 据此不再新建线索（口径第 6 条），把沟通记在这条项目上；
    *  没带 已触发 = 没触发（开关关着、客户活跃、没项目、挑不到人、出错……）：照旧走原流程 */
   | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 } }
   | {
@@ -129,16 +124,6 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
   }
 }
 
-/** 这个项目最近 冷却天数 天内被本规则换过人没有（读转让痕：系统操作人写的、理由带本规则的名） */
-export async function 冷却中(projectId: string, 现在: Date = new Date()): Promise<boolean> {
-  const 起 = new Date(现在.getTime() - 重复咨询换人冷却天数 * 86_400_000);
-  const 痕 = await prisma.projectNodeLog.findFirst({
-    where: { projectId, kind: "transfer", userId: 系统.id, reason: { contains: 重复咨询沉睡口径.理由 }, at: { gte: 起 } },
-    select: { id: true },
-  });
-  return !!痕;
-}
-
 type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目 };
 
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
@@ -153,7 +138,6 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
   if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
-  if (await 冷却中(项目.id, 现在)) return { ok: false, 原因: "这个项目刚被换过，冷却中", 已触发项目: 项目 };
   return { ok: true, 项目 };
 }
 
@@ -184,7 +168,7 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
   }
   const 原 = { id: 项目.ownerId, 名: 项目.负责人名 };
   const 新 = { id: r.接手人Id, 名: r.接手人 };
-  // 客户跟不跟：同超时转（原负责人没有这位客户别的进行中项目就连客户一起换，不算转客户、不拨三态钟）
+  // 客户跟不跟：同超时转（原负责人没有这位客户别的进行中项目就连客户一起换，不算转客户；客户跟着走时三态钟归零）
   const 随 = await 客户随线索(项目.id, 客户.id, 原.id, 新.id, "repeat-sleep-assign").catch((e) => {
     console.error(`[重复咨询遇沉睡自动分配] ${项目.id} 客户没跟过去`, e);
     return { 去向: "不动" as const, 在谁名下: null };

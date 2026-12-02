@@ -1532,7 +1532,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
 
 /**
  * 规则 3：客户跟着线索给接手人；原负责人手上还有这位客户别的进行中项目（没结局、不在公海、不在待分配）就留给原负责人。
- * 跟着走时原负责人在这位客户上没做完的计划、待办一起给接手人，记一行换负责人（overdue-assign；重复咨询遇沉睡自动分配传 repeat-sleep-assign，算分配、不算转客户、三态钟不归零）。
+ * 跟着走时原负责人在这位客户上没做完的计划、待办一起给接手人，记一行换负责人（overdue-assign；重复咨询遇沉睡自动分配传 repeat-sleep-assign，算分配、不算转客户；重复咨询那种三态钟归零，超时转的不归零）。
  * 回去向和客户现在在谁名下
  */
 export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string, 换人种类: "overdue-assign" | "repeat-sleep-assign" = "overdue-assign"): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
