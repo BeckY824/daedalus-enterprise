@@ -499,12 +499,12 @@ export async function 按序取客户行(ids: string[]): Promise<取到的行[]>
   return 行.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!);
 }
 
-export function 成客户行(r: 取到的行, 号: (p: string) => string) {
+export function 成客户行(r: 取到的行, 号: (p: string, 记录?: { 负责人?: string | null }) => string) {
   return {
     id: r.id,
     name: r.name,
     // 企业版客户没有电话（E-260）：取主联系人的第一个号，脱敏器照旧套上
-    phone: 号(客户电话(r)),
+    phone: 号(客户电话(r), { 负责人: r.salesOwnerId }),
     school: r.school,
     grade: r.grade,
     major: r.major,
@@ -543,7 +543,7 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     pool: r.pool ? { reason: r.pool.reason } : null,
     /** 外贸档案：国家、WhatsApp、微信、邮箱、来源（2026-10-05） */
     // WhatsApp 也是号码：共享试用区和电话一样打码
-    extra: (() => { const x = 取档案(r.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
+    extra: (() => { const x = 取档案(r.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp, { 负责人: r.salesOwnerId }) }; })(),
     // 并发闸门：编辑框拿它作为「我看到的是哪一版」
     updatedAt: r.updatedAt.toISOString(),
     /** 创建（入库）时间（11-11 列表可选列「创建时间」） */
@@ -560,7 +560,7 @@ export type 客户行 = ReturnType<typeof 成客户行>;
  *   - 公海里的客户照旧打码（用户 11-20 定「不显示」）：电话和 WhatsApp 都是号码，都打；领到手、不在公海了才显示完整号码。
  * 导出不走这里（导出口径另说，见 export-action.ts）
  */
-export function 成列表行(r: 取到的行, 号: (p: string) => string): 客户行 {
+export function 成列表行(r: 取到的行, 号: (p: string, 记录?: { 负责人?: string | null }) => string): 客户行 {
   const 行 = 成客户行(r, 号);
   if (!r.pool) return 行;
   const 打 = <T extends string | null | undefined>(p: T): T => (p ? (maskPhone(p) as T) : p);

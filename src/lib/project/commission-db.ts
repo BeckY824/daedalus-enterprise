@@ -14,7 +14,7 @@ import { 查完再写 } from "../check-then-write";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, type 组织 } from "@/lib/enterprise/org";
-import { 只读按线, 是总管理, 是教练, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 只读按线, 是总管理, 是教练, 是教练叠加, 能看全部, 能看全部不靠教练叠加, 能编辑项目 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列 } from "./order-amount";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
@@ -55,8 +55,10 @@ export const 销售教练能看提成 = false;
 /** 看提成卡：能改的人、已进组的组员、负责人的直属 / 虚线上级、总管理和管理员（看全部，管理员只读）。
  *  11-01 起只认业务角色，账号是主管不再能看全部。销售教练按 销售教练能看提成（默认看不到） */
 export function 能看提成(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 在组: ReadonlySet<string>, org: 组织 | null): boolean {
-  if (!销售教练能看提成 && 是教练(me, org)) return false;
-  if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || 能看全部(me, org) || 只读按线(me, org)) return true;
+  // 叠在别的角色上的教练（12-03）：这条提成凭他别的角色本来就看得到的照看（能改、负责人、进组、上级），只因教练才看得到的不给
+  const 叠 = 是教练叠加(me, org);
+  if (!销售教练能看提成 && 是教练(me, org) && !叠) return false;
+  if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || (叠 ? 能看全部不靠教练叠加(me, org) : 能看全部(me, org)) || 只读按线(me, org)) return true;
   return !!org && (直属上级of(org, p.ownerId) === me.id || 虚线上级of(org, p.ownerId) === me.id);
 }
 

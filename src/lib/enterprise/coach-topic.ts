@@ -72,7 +72,11 @@ export function 发起身份of(me: 谁, p: 主题项目, org: 组织 | null): �
   if (!org || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return null;
   if (p.ownerId === me.id) return null;
   // 销售教练：看得到的项目都能发（第一版不按线，看全部）
-  if (是教练(me, org)) return 能看项目(me, p, org) ? "销售教练" : null;
+  // 叠在别的角色上的教练（12-03）：看得到的项目照样能发，看不到的那些再按别的角色身份判（下面）
+  if (是教练(me, org)) {
+    if (能看项目(me, p, org)) return "销售教练";
+    if (只读角色(me, org)) return null;
+  }
   // 别的只读角色（管理员）：只能看（Q6 看得到主题，但不发）
   if (只读角色(me, org)) return null;
   if (是系统管理员(me, org)) return 系统管理员能发 ? "系统管理员" : null;
@@ -121,7 +125,7 @@ export function 能回主题(me: 谁, t: 主题行, p: 主题项目, org: 组织
   if (!org || t.deletedAt || t.status === "已关闭" || 冻结了(p)) return false;
   if (p.ownerId === me.id) return true;
   if (t.authorId === me.id) return 发起身份of(me, p, org) !== null;
-  if (是教练(me, org)) return false;
+  if (是教练(me, org) && 发起身份of(me, p, org) === "销售教练") return false;
   return 发起身份of(me, p, org) !== null;
 }
 

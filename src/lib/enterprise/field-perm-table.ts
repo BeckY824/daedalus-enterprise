@@ -4,7 +4,7 @@
  * 别在这里 import 任何服务端模块，动态 import 也不行：Turbopack 会顺着打进浏览器包，next build 报错。
  * 读库的 字段权限of / 挡字段 在 field-perm.ts，规则说明也在那边。
  */
-import { 是业务角色, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 是业务角色, 是教练叠加们, type 业务角色 } from "@/lib/sync/dept-policy";
 
 export const 字段 = {
   电话: { 名: "电话 / WhatsApp", 用在: "客户、联系人、线索", 能藏: true },
@@ -103,8 +103,8 @@ export function 规整字段配置(x: unknown): 字段配置 {
  */
 export const 教练固定字段: Partial<Record<字段名, "藏">> = { 电话: "藏" };
 export const 教练字段级别 = (名: 字段名): 字段级别 => 教练固定字段[名] ?? "看";
-/** 按这组业务角色走 教练字段级别 吗：有销售教练、不兼总管理（兼了总管理按总管理） */
-export const 按教练字段 = (角色们: readonly string[]): boolean => 角色们.includes("coach") && !角色们.includes("director");
+/** 按这组业务角色走 教练字段级别 吗：有销售教练、不兼总管理（兼了总管理按总管理）。叠在别的可写角色上的（12-03）不走：按别的角色的级别，只因教练才看得到的记录电话另按记录打码（phone-mask.ts） */
+export const 按教练字段 = (角色们: readonly string[]): boolean => 角色们.includes("coach") && !角色们.includes("director") && !是教练叠加们(角色们);
 
 export function 字段级别of(配置: 字段配置, 名: 字段名, 角色: 业务角色): 字段级别 {
   return 配置[名]?.[角色] ?? "改";

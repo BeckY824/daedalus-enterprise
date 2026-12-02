@@ -47,10 +47,12 @@ export async function 字段权限of(userId?: string | null): Promise<(名: 字�
   if (角色们 && 按教练字段(角色们)) return 教练字段级别;
   if (!开) return 全能改;
   if (!角色们?.length) return () => "藏";
+  // 教练叠加（12-03）：配置表里没有教练这一列，按别的角色取最宽；只因教练才看得到的记录电话另按记录打码（phone-mask.ts）
   const { getSetting } = await import("@/lib/settings");
   const 配置 = 规整字段配置(await getSetting<unknown>(字段权限key));
   // 兼几个角色的（10-27），取最宽的那个：有一个角色能改就能改，再看能不能看
-  return (名) => 最宽(角色们.map((r) => 字段级别of(配置, 名, r)));
+  const 有表的 = 角色们.filter((r) => r !== "coach");
+  return (名) => 最宽((有表的.length ? 有表的 : 角色们).map((r) => 字段级别of(配置, 名, r)));
 }
 
 /** 写之前查：这次要动的字段里有改不了的就给那句话，都能改 = null */

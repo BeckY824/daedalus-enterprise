@@ -29,7 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 是只读角色们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 是只读角色们, 是教练叠加们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -109,10 +109,25 @@ export function 是系统管理员(me: 谁, org: 组织 | null): boolean {
 /** 老名字：等于 是系统管理员（V3.5.1 起条线总管理不在内） */
 export const 是总管理 = 是系统管理员;
 
-/** 能看全部：系统管理员、没设业务线的管理员（admin 只读）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER */
+/**
+ * 能看全部：系统管理员、没设业务线的管理员（admin 只读）、销售教练（含叠在别的角色上的，12-03）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER。
+ * 叠加的教练「看全部」只放读：写照旧按他别的角色（visibility.ts 限定.全看，team-scope.ts）
+ */
 export function 能看全部(me: 谁, org: 组织 | null): boolean {
+  return 能看全部不靠教练叠加(me, org) || 是教练叠加(me, org);
+}
+/** 能看全部，但不算「教练叠加」那一条（叠加的人他自己别的角色那一半范围按这个算；visibility.ts 用） */
+export function 能看全部不靠教练叠加(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
   return !!org && (是系统管理员(me, org) || (只读角色(me, org) && !按线的线(org, me.id)));
+}
+/** 有销售教练这个业务角色、不兼总管理（含叠在别的角色上的） */
+export function 有教练(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 有(org, me.id, ["coach"]) && !有(org, me.id, ["director"]);
+}
+/** 销售教练叠在别的可写业务角色上（12-03）：看全部、写按别的角色、电话 / 提成按记录判（教练专属藏只管只因教练才看得到的记录） */
+export function 是教练叠加(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 是教练叠加们(角色们(org, me.id));
 }
 
 /** 管理员设了业务线（11-02）：只看这条线，回这条线；别的情况 null。写一律拒，同 只读角色 */
@@ -132,13 +147,13 @@ export function 只读角色(me: 谁, org: 组织 | null): boolean {
 export const 只读角色话 = "管理员只能看，不能改任何数据";
 /** 销售教练写的时候那一句 */
 export const 教练只读话 = "销售教练只能看，不能改任何数据";
-/** 是不是销售教练（只读那一类，不兼总管理）：只读那句话、不能当负责人那句话按这个说 */
+/** 是不是销售教练（有教练、不兼总管理 / 管理员；12-03 起含叠在别的角色上的）：教练主题、教练专属藏、只读那句话按这个说。只读与否另看 只读角色 */
 export function 是教练(me: 谁, org: 组织 | null): boolean {
-  return 只读角色(me, org) && 有(org!, me.id, ["coach"]) && !有(org!, me.id, ["admin"]);
+  return 有教练(me, org) && !有(org!, me.id, ["admin"]);
 }
 /** 只读角色写的时候那一句，按人说：销售教练说教练那句，别的（管理员、兼了管理员的）照旧 */
 export function 只读话of(me: 谁, org: 组织 | null): string {
-  return 是教练(me, org) ? 教练只读话 : 只读角色话;
+  return 是教练(me, org) && 只读角色(me, org) ? 教练只读话 : 只读角色话;
 }
 /**
  * 能当负责人（11-03 完成度 D3-9 / C3-1）：企业版 = 有业务角色、不是只读管理员（含按线的）；不看账号角色——

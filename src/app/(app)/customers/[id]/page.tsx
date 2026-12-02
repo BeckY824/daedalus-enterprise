@@ -263,7 +263,7 @@ export default async function CustomerDetailPage({
     id: c.id,
     name: c.name,
     position: c.position,
-    phone: 号(c.phone),
+    phone: 号(c.phone, { 负责人: customer.salesOwnerId }),
     email: c.email,
     wechat: c.wechat,
     isPrimary: c.isPrimary,
@@ -276,7 +276,7 @@ export default async function CustomerDetailPage({
           hobby: c.hobby,
           address: c.address,
           // 带上 id 和 默认（主号，12-15 第三批 B）：「设为主号」按 id 认那一行（号码打了码认不出），主号那一行标「主号」
-          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
+          号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ ...x, value: 打码种类.has(x.kind) ? 号(x.value, { 负责人: customer.salesOwnerId }) : x.value })),
         }
       : {}),
   });
@@ -401,7 +401,7 @@ export default async function CustomerDetailPage({
       customer={{
         id: customer.id,
         name: customer.name,
-        phone: 号(customer.phone),
+        phone: 号(customer.phone, { 负责人: customer.salesOwnerId }),
         school: customer.school,
         grade: customer.grade,
         major: customer.major,
@@ -440,7 +440,7 @@ export default async function CustomerDetailPage({
         pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}) } : null,
         ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
-        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
+        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp, { 负责人: customer.salesOwnerId }) }; })(),
         updatedAt: customer.updatedAt.toISOString(),
       }}
       contacts={[

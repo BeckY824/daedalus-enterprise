@@ -32,7 +32,7 @@ import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建�
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 能看全部不靠教练叠加, 是教练叠加, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -68,7 +68,7 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   const 按线 = 按线范围of(org, 我);
   if (按线) return { 写: [我], 读: 按线.人们 };
   // 11-01 只认业务角色（lib/enterprise/permissions.ts）：账号 ADMIN 不再看全部，总管理看业务角色；没设业务角色 = 只看公海
-  if (能看全部({ id: 我 }, org)) return null;
+  if (能看全部不靠教练叠加({ id: 我 }, org)) return null;
   if (没设业务角色(org, 我)) return { 写: ["__无"] };
   // 管理类成员按自己的业务线过滤下属（外贸只看外贸、内贸只看内贸；自己没设业务线不限，同 业务线放行）
   const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
@@ -211,6 +211,13 @@ async function 开着(db: PrismaClient, key: string): Promise<boolean> {
 }
 
 async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> {
+  const 叠 = { 是: false };
+  const x = await 算内(db, id, 叠);
+  // 销售教练叠在别的可写角色上（12-03）：写的范围就是别的角色算出来的（我 / 别人的 不动），读放开到全部（team-scope.ts 全看）
+  return 叠.是 && x ? { ...x, 全看: true } : x;
+}
+
+async function 算内(db: PrismaClient, id: string | null, 叠: { 是: boolean }): Promise<限定 | null> {
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
@@ -227,6 +234,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  叠.是 = 是教练叠加({ id }, org);
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
@@ -256,7 +264,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   // 规则关着：原来一律不限定；11-01 起没设业务角色的照样没权限（只看公海）；
   // 原负责人回避（11-03）规则开不开都算，能看全部的（总管理等）不回避
   if (!规则开着) {
-    if (能看全部({ id }, org)) return null;
+    if (能看全部不靠教练叠加({ id }, org)) return null;
     const 回避 = await 公海回避of(db, id);
     if (没设业务角色(org, id)) return 回避 ? { ...只看公海, 公海回避: 回避 } : 只看公海;
     return 回避 ? { 我: null, 互看: false, 别人的: new Set(), 公海回避: 回避 } : null;

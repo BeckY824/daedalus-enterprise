@@ -55,20 +55,19 @@ it("系统管理员新增：能选销售教练；选了教练销售类灰掉并�
     await 项(page, "销售教练").click();
     // 选了教练：销售成员、销售管理、渠运、市场管理、项目运营灰掉，那行写为什么；总管理、管理员（只读管理员）照样能选
     for (const r of ["销售成员", "销售管理", "市场管理"]) {
-      expect(await 灰(page, r)).toBe(true);
-      expect(await 项(page, r).innerText()).toMatch(/销售教练不能兼.*分两个账号/);
+      expect(await 灰(page, r)).toBe(false);
+      expect(await 项(page, r).innerText()).toMatch(/取并集|没有额外|能分到线索|分配线索/);
     }
     expect(await 灰(page, "总管理")).toBe(false);
     expect(await 灰(page, "管理员")).toBe(false);
-    // 点灰掉的不生效
-    await 项(page, "销售成员").click({ force: true });
+    // 12-03：教练可叠加销售成员，点了就选上
+    await 项(page, "销售成员").click();
     await page.keyboard.press("Escape");
-    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).toEqual(expect.arrayContaining(["销售教练"]));
-    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).not.toContain("销售成员");
+    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).toEqual(expect.arrayContaining(["销售教练", "销售成员"]));
     await 框.getByRole("button", { name: /保\s*存/ }).click();
     await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "saveUser").length).toBe(1);
     const 交 = (await 调用们(page)).find(([n]) => n === "saveUser")![1] as { name: string; email: string; 业务角色?: string[] }[];
-    expect(交[0]).toMatchObject({ name: "新教练", email: "newcoach", 业务角色: ["coach"] });
+    expect(交[0]).toMatchObject({ name: "新教练", email: "newcoach", 业务角色: expect.arrayContaining(["coach", "sales"]) });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 慢);
@@ -89,14 +88,14 @@ it("设计语言 E1（D03）：空着点「保存」——各格下面报红、�
   } finally { await page.close(); }
 }, 慢);
 
-it("先选了销售成员：销售教练灰掉", async () => {
+it("先选了销售成员：销售教练不灰（可叠加）", async () => {
   const { page, errors } = await open(true);
   try {
     await page.getByRole("button", { name: /新增成员/ }).click();
     await 展开(page);
     await 项(page, "销售成员").click();
-    expect(await 灰(page, "销售教练")).toBe(true);
-    expect(await 项(page, "销售教练").innerText()).toMatch(/销售教练不能兼销售成员/);
+    expect(await 灰(page, "销售教练")).toBe(false);
+    expect(await 项(page, "销售教练").innerText()).toMatch(/取并集/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 慢);
