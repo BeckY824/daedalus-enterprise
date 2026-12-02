@@ -3,7 +3,7 @@
  * 一、same-result（迁移前的代码上先跑绿、迁完不改一个字照样绿）：换负责人 + 改节点、清负责人进公海 + 改节点、出公海 + 改节点——
  *     留痕先后、留痕 userId、进公海另一行 pool-release 留痕、出公海另一行 transfer 留痕、撤培育计划。
  * 二、行为变化只有两处（E-527，Even 11-29：「两处都一致，导入同手动」）：
- *     1. 导入把项目改进订单：和手动一样当场固定实际提成（只有已有提成行、填过底价的才固定，没有就不建）；
+ *     1. 导入把项目改进订单：不固定实际提成（E-692 ③①A，客户 12-02 定，取代 E-527 当时的「同手动」）；手动进订单照旧固定；
  *     2. 导入把线索从线索流失改回进行中：作废还没用掉的待补，已用掉的不回收（只作废判无效记的那种）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -18,6 +18,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-import/project-target";
+import { 改项目节点 } from "@/lib/project/node-write";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 培育计划来源, 撤培育计划话 } from "@/lib/project/nurture-plan";
 import { 将回收提醒头 } from "@/lib/project/timeout";
@@ -98,13 +99,24 @@ describe("same-result：改项目的负责人 / 公海列 + 节点", () => {
   });
 });
 
-describe("新行为 1：导入改进订单，当场固定实际提成（同手动）", () => {
+describe("新行为 1：导入改进订单不固定实际提成（E-692 ③①A）；手动进订单照旧固定", () => {
   const 进订单 = (id: string) => 改(id, { stage: "生产备货", status: "OPEN" });
-  it("会触发：有提成行、填过底价 → 固定（fixedAt、成交金额、底价、合计都写上）", async () => {
+  it("导入：有提成行、填过底价 → 进订单了但不固定（无实际提成）", async () => {
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
     await 进订单(id);
     expect(await 项(id)).toMatchObject({ phase: "订单", node: "生产备货" });
+    const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
+    expect(c.fixedAt).toBeNull();
+    expect(c.fixedTotal).toBeNull();
+  });
+  it("手动进订单（改项目节点不带来源）：照旧固定（fixedAt、成交金额、底价、合计都写上）", async () => {
+    const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
+    await prisma.$transaction((tx) => 改项目节点(tx, {
+      projectId: id, 从: { phase: "商机", node: "首款到账", result: null }, 到: { phase: "订单", node: "生产备货", result: null },
+      操作人: { id: 乙 }, 另写: {}, 留痕: { userId: 乙 },
+    }));
     const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
     expect(c.fixedAt).toBeInstanceOf(Date);
     expect(c).toMatchObject({ fixedDeal: 100000, fixedBase: 80000 });
@@ -173,7 +185,7 @@ describe("第三处行为变化（审查必改 1）：导入把项目改出订�
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
     await 改(id, { stage: "生产备货", status: "OPEN" });
-    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(true);
+    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false); // 导入进订单不固定（E-692 ③①A）
     await 改(id, { stage: "首款到账", status: "OPEN" }); // 撤回 = 把改前的值写回
     expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false);
     expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
@@ -195,7 +207,7 @@ describe("库里存旧名的项目（10-31 改名前，签约审批 = 合同审�
   });
 });
 
-describe("进订单的同时改金额 / 换负责人：按新值固定", () => {
+describe("进订单的同时改金额 / 换负责人：导入不固定", () => {
   it("同一行里改了金额、换了负责人 → 固定的成交金额取新金额，比例取新负责人单设的那一套", async () => {
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
@@ -203,7 +215,7 @@ describe("进订单的同时改金额 / 换负责人：按新值固定", () => {
     invalidateSettingsCache();
     await 改(id, { stage: "生产备货", status: "OPEN", amount: 200000, ownerId: 丙 });
     expect(await 项(id)).toMatchObject({ phase: "订单", ownerId: 丙, amount: 200000 });
-    expect(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } })).toMatchObject({ fixedDeal: 200000, fixedBase: 80000, fixedRateBase: 11, fixedRatePremium: 44 });
+    expect(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } })).toMatchObject({ fixedAt: null, fixedDeal: null, fixedTotal: null }); // 导入进订单不固定（E-692 ③①A）；换负责人 / 改金额照落
   });
 });
 

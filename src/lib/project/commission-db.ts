@@ -351,10 +351,12 @@ export async function 节点变了的提成(
   tx: Prisma.TransactionClient, projectId: string,
   从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string },
   at?: Date,
+  来源?: "导入",
 ): Promise<void> {
   if (!企业版() || 从.phase === 到.phase) return;
   if (到.phase === "订单") {
-    await 固定实际提成(tx, projectId);
+    // 经导入改进订单不固定实际提成（E-692 ③①A）；补底价提醒照发。手动进订单不变
+    if (来源 !== "导入") await 固定实际提成(tx, projectId);
     await 提醒补底价(tx, projectId);
   } else if (从.phase === "订单") {
     const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });

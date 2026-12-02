@@ -653,6 +653,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "lib/enterprise-import/apply.ts#改": "导入，整批，夜扫补",
     "lib/enterprise-import/revert.ts#删": "导入撤销，整批，夜扫补",
     "lib/enterprise-import/revert.ts#建回": "导入撤销，整批，夜扫补",
+    "lib/enterprise/tri-state-hold.ts#继续持有": "上级代选（E-726）记的那条有效沟通：同一笔事务里按新事实重算三态并写钟（收三态客户 → 算三态 → 写钟）",
   };
   /** 写沟通的那段跑在调用方事务里（或是通用表映射）：调用方这些函数里要调。线索建项目另有导入、启动时一次性转项目两个调用方，都是整批、夜扫补 */
   const 调用方接: Record<string, string[]> = {

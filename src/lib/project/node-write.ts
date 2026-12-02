@@ -32,6 +32,8 @@ export type 改项目节点入参 = {
   留痕: { userId: string; categoryId?: string | null; reason?: string | null; at?: Date };
   /** 给了就在留痕之后重算这几位客户的状态（开 = 客户状态自动开关）；不给 = 调用方自己补 */
   状态重算?: { 开: boolean; 客户ids: Iterable<string | null | undefined> };
+  /** 调用来源：给「导入」= 经导入把项目改进订单不固定实际提成（E-692 ③①A，客户定）；手动、合并、验证等不给，照旧固定 */
+  来源?: "导入";
 };
 
 /** 返回撤了几条自动培育计划 */
@@ -41,7 +43,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
   await tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } });
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
-  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at);
+  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, 入.来源);
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
   // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
   let 撤了 = 0;

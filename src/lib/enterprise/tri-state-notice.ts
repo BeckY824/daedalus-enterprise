@@ -36,6 +36,11 @@ import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
+/**
+ * 即将回收提醒最晚北京几点前要发出（E-726，客户 12-02：写死第 42 天 08:30 前）：定时任务每分钟看一眼钟，08:00 起第一个 tick 就发，
+ * 比这个时刻早 30 分钟；改 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
+ */
+export const 三态提醒最晚时刻 = { 时: 8, 分: 30 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
 export const 三态提醒水位键 = "entTriNoticeDay";
 

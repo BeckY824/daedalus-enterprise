@@ -25,6 +25,7 @@ const 清单: { 文件: string; 函数: string; 类: 类; 为什么: string }[] 
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号只记备注", 类: "豁免", 为什么: "同号留痕，不是沟通" },
   { 文件: "app/(app)/customers/repeat-inquiry-actions.ts", 函数: "沉睡换人", 类: "豁免", 为什么: "E-706 出口 C 遇沉睡客户：沟通记成同号再次录入系统留痕，不是沟通" },
   { 文件: "lib/shared-ws/dataset.ts", 函数: "灌演示数据", 类: "豁免", 为什么: "演示数据" },
+  { 文件: "lib/enterprise/tri-state-hold.ts", 函数: "继续持有", 类: "豁免", 为什么: "E-726 上级代选「我还在跟」时同填的沟通：写之前已按有效沟通判过（无意义拦、占位词 / 敷衍词不放行），只在即将回收第一天出现一条" },
 ];
 const 在清单 = (w: 写处) => 清单.find((x) => x.文件 === w.文件 && x.函数 === w.函数);
 

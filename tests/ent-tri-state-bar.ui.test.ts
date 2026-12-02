@@ -97,7 +97,7 @@ it("写理由继续持有：确认框写着额度说明，不填理由不交，�
   expect(await page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调 ?? [])).toEqual([]);
   await 框.getByLabel("理由").fill("客户下月招标，还在跟");
   await 框.getByRole("button", { name: "写理由继续持有" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调)).toEqual([["继续持有", "c1", "客户下月招标，还在跟"]]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调)).toEqual([["继续持有", "c1", "客户下月招标，还在跟", null]]);
   // 办成了不再 router.refresh（跳转优化 PR-B 11-25）：动作里 revalidatePath 了，新页跟着动作回包回来
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新 ?? 0), "办成了还在 router.refresh").toBe(0);

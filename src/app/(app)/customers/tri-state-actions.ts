@@ -33,9 +33,10 @@ async function 接住(做: () => Promise<三态动作结果>): Promise<三态动
 }
 
 /** 沉睡时「我还在跟」（理由可空）；待回收时「写理由继续持有」（理由必填）；直属上级点 = 代选 */
-export async function 三态继续持有(customerId: string, 理由?: string | null): Promise<三态动作结果> {
+export async function 三态继续持有(customerId: string, 理由?: string | null, 沟通?: string | null): Promise<三态动作结果> {
   const me = await requireUser();
-  const r = await 接住(() => 继续持有(me, customerId, 理由));
+  // 沟通 = 直属上级代选时同时填的有效沟通记录（E-726，只在即将回收第一天；服务端 继续持有 里核，别的身份不看它）
+  const r = await 接住(() => 继续持有(me, customerId, 理由, new Date(), 沟通));
   if (r.ok) 刷新(customerId);
   return r;
 }

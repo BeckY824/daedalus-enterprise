@@ -69,7 +69,7 @@ describe("三态通知里叫没全称的客户（复审 11-19 第 1 条）", () 
   });
 
   it("直属上级代选继续持有：通知原负责人的标题叫客户编号；有简称叫简称", async () => {
-    expect(await 继续持有(人.甲, 客户, null, 第(120))).toMatchObject({ ok: true });
+    expect(await 继续持有(人.甲, 客户, null, 第(180), "电话里确认了客户下月的采购计划")).toMatchObject({ ok: true });
     const 记 = await 标题们(人.乙.id);
     expect(记).toContain("「客户 NO.00012」由 甲 代选了继续持有");
     expect(记).not.toContain("「」");
@@ -77,7 +77,7 @@ describe("三态通知里叫没全称的客户（复审 11-19 第 1 条）", () 
 
   it("有简称的叫简称", async () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { shortName: "编的简称" } });
-    expect(await 继续持有(人.甲, 客户, null, 第(120))).toMatchObject({ ok: true });
+    expect(await 继续持有(人.甲, 客户, null, 第(180), "电话里确认了客户下月的采购计划")).toMatchObject({ ok: true });
     expect(await 标题们(人.乙.id)).toContain("「编的简称」由 甲 代选了继续持有");
   });
 

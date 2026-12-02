@@ -41,9 +41,10 @@ export default function TriStateBar({ 条, customerId, 开客户转让 }: { 条:
     if (!框) return { ok: false, error: "没办成，请刷新后重试" };
     const 话 = 理由.trim();
     if (框.要理由 && !话) return { ok: false, error: "请写理由" };
+    if (框.要沟通 && !话) return { ok: false, error: "请填一条有效沟通记录，不填不能代选" };
     set忙(true);
     try {
-      const r = 框.动作 === "继续持有" ? await 三态继续持有(customerId, 话 || null)
+      const r = 框.动作 === "继续持有" ? await 三态继续持有(customerId, 框.要沟通 ? null : 话 || null, 框.要沟通 ? 话 : null)
         : 框.动作 === "暂缓回收" ? await 三态暂缓回收(customerId, 话 || null)
         : await 三态让同事结束项目(customerId);
       if (!r.ok) return { ok: false, error: r.error };
@@ -97,8 +98,8 @@ export default function TriStateBar({ 条, customerId, 开客户转让 }: { 条:
               onChange={(e) => set理由(e.target.value)}
               maxLength={500}
               autoSize={{ minRows: 2, maxRows: 5 }}
-              placeholder={框.要理由 ? "必填：为什么还要留着这位客户" : "可以写一句（选填）"}
-              aria-label="理由"
+              placeholder={框.要沟通 ? "必填：写清这次和客户的沟通内容（会记成一条沟通记录）" : 框.要理由 ? "必填：为什么还要留着这位客户" : "可以写一句（选填）"}
+              aria-label={框.要沟通 ? "沟通记录" : "理由"}
             />
           )}
         </Modal>
