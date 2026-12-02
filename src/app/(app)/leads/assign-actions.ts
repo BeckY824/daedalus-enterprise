@@ -852,11 +852,12 @@ export async function 超时转出(
  * 重复咨询遇沉睡客户自动分配（E-706，lib/enterprise/repeat-sleep.ts 调；同号再次录入撞到已进沉睡的客户）：不是给浏览器的 action，带服务端令牌。
  * 写法同 超时转出：系统操作人、自动分给（候选、参与状态、本月分得最少、并列最早进池，名额照算、不看持有上限）、排除 = 现负责人、
  * 线 = 这条线索上存的流转线（不改线，同超时转）、分项目给 全套留痕（转让痕、分配记录、操作日志、待办跟着走）。
+ * 另排除 = 除现项目负责人外也不挑的人（客户负责人、录入人，E-706 审查建议 2）。
  * 不发通知（调用方把客户怎么办定好了再发）；不拨三态钟（项目层转让不认）。
  * 挑不到 = 排除现负责人之后没人能接，调用方据此退回并到现负责人 + 通知；别的不成（验证中、规则关着、被人先分走）原样回原因，项目不动。
  */
 export async function 重复咨询转出(
-  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 附: string,
+  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 附: string, 另排除: readonly string[] = [],
 ): Promise<{ ok: true; 接手人Id: string; 接手人: string; 留下?: 留下的活 } | { ok: false; error: string; 挑不到?: true }> {
   if (令牌 !== 重复咨询转令牌) return { ok: false, error: "不对外：只给重复咨询自动分配用" };
   if (!(await 规则开着("线索分配"))) return { ok: false, error: "规则「线索分配」关着" };
@@ -865,7 +866,7 @@ export async function 重复咨询转出(
   const 存的 = (await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { flowLine: true } })))?.flowLine;
   const 定的线 = 超时转的线(org, 设, 存的, 原);
   // 不用补位：同超时转，接手那条照记一次算数的分配（名额照算）
-  const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, [原], undefined, true, 定的线);
+  const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, [...new Set([原, ...另排除])], undefined, true, 定的线);
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
 }

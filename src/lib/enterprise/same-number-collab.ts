@@ -90,11 +90,11 @@ async function 挑项目(db: 库, customerId: string) {
   return null;
 }
 
-/** 同人、同客户、同号 10 分钟内已记过（幂等窗，和 同号再次录入 里事务内那一查同一个条件） */
+/** 同人、同客户、同号 10 分钟内已记过（幂等窗，和 同号再次录入 里事务内那一查同一个条件；按记录写入时间 createdAt 算，和出口 C 沉睡换人的防重一致，不受填的发生时间影响） */
 async function 十分钟内记过(customerId: string, 我id: string, 号值: string): Promise<boolean> {
   const 已有 = await 看全部(() =>
     prisma.followUp.findFirst({
-      where: { customerId, ownerId: 我id, title: { startsWith: 同号标题 }, content: { contains: 号值 }, occurredAt: { gte: new Date(Date.now() - 幂等窗) }, deletedAt: null },
+      where: { customerId, ownerId: 我id, title: { startsWith: 同号标题 }, content: { contains: 号值 }, createdAt: { gte: new Date(Date.now() - 幂等窗) }, deletedAt: null },
       select: { id: true },
     }),
   );
@@ -216,6 +216,14 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       负责人名 = 换.新.名;
       首条 = { ...首条, salesOwnerId: 换.客户负责人Id };
       自动分配 = { 原: 换.原.名, 新: 换.新.名 };
+    } else if (换.已触发) {
+      // 已触发但没换成（冷却中 / 被别人先换了 / 验证中）：现负责人可能刚被别人换掉，重读一次，通知、组员邀请发给现负责人
+      const 再 = await 找目标(号);
+      if (再.走 && 再.项目 && !再.待分配) {
+        项目 = 再.项目;
+        负责人名 = 再.负责人名;
+        首条 = 再.首条;
+      }
     }
   }
   const 来源 = await 看全部(() => 这次来源(prisma, 录入));
@@ -229,7 +237,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
     记 = await 看全部(() =>
       查完再写(async (tx) => {
         const 已有 = await tx.followUp.findFirst({
-          where: { customerId: 首条.id, ownerId: 我.id, title: { startsWith: 同号标题 }, content: { contains: 号.值 }, occurredAt: { gte: new Date(now.getTime() - 幂等窗) }, deletedAt: null },
+          where: { customerId: 首条.id, ownerId: 我.id, title: { startsWith: 同号标题 }, content: { contains: 号.值 }, createdAt: { gte: new Date(now.getTime() - 幂等窗) }, deletedAt: null },
           select: { id: true },
         });
         const 成员 = 项目 ? await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: 项目.id, userId: 我.id } }, select: { id: true, inviteStatus: true } }) : null;

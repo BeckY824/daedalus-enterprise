@@ -56,7 +56,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 待补建栏链接 } from "@/lib/enterprise/repeat-unbuilt";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
-import { 重复咨询遇沉睡自动分配, 会自动分配 } from "@/lib/enterprise/repeat-sleep";
+import { 重复咨询遇沉睡自动分配, 会自动分配, type 客户参 } from "@/lib/enterprise/repeat-sleep";
 import { 同号标题, 同号节点 } from "@/lib/enterprise/same-number-mark";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
@@ -99,9 +99,15 @@ export async function 出口C框数据(类型: string, 值: string): Promise<出
   const org = await 权限组织();
   const r = await 出口C可用(org, me.id, 号);
   if (!r.ok) return r;
+  // E-706：开关开着且客户已进沉睡待定 = 交上去不新建线索、直接把现有线索重新分配：先说清。
+  // 以实际会走的分支为准：会换人时不新建线索，下面「没人接」那套（新线索挑不到人 / 到上限）用不上，只留这一条预告
+  const 预告 = await 会自动分配(me.id, r.目标.客户);
+  const 沉睡预告 = 预告 ? 出口C沉睡预告话 : undefined;
   // 交销售：框打开就说挑不到人（免得写完沟通才知道不建）；框照开，交了不建、把渠道和沟通发给能分配的人（交的时候照样再挑）
   let 没人接: string | undefined;
-  if (r.目标.交销售) {
+  if (预告) {
+    // 不新建线索：不判没人接
+  } else if (r.目标.交销售) {
     const 候 = await 交销售候选(org!, me.id, r.目标.客户.id, r.目标.负责人);
     if (!候.ok) 没人接 = 出口C没人接预告话(候.没人接.为什么, (await 出口C没人接收件人(org!, 候.没人接.线, me.id)).通知);
   } else {
@@ -113,8 +119,6 @@ export async function 出口C框数据(类型: string, 值: string): Promise<出
     }
   }
   const 撞上 = await 撞上的联系人(prisma, r.目标.客户.id, 号);
-  // E-706：开关开着且客户已进沉睡待定 = 交上去不建线索、直接把现有线索重新分配：先说清
-  const 沉睡预告 = (await 会自动分配(me.id, r.目标.客户)) ? 出口C沉睡预告话 : undefined;
   return { ok: true, 负责人名: r.目标.负责人名, 交销售: r.目标.交销售, 渠道们: await 可选渠道们(), 有撞上的联系人: !!撞上, ...(没人接 ? { 没人接 } : {}), ...(沉睡预告 ? { 沉睡预告 } : {}) };
 }
 
@@ -320,7 +324,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
  * 10 分钟内同人重复交（两个标签页 / 连点）认前一次，不再换也不落到新建线索
  */
 async function 沉睡换人(
-  me: { id: string; name: string }, 客户: Parameters<typeof 会自动分配>[1] & { id: string }, 号: 验好的号, 好: 规整好的沟通,
+  me: { id: string; name: string }, 客户: 客户参, 号: 验好的号, 好: 规整好的沟通,
   渠道: { id: string; 名: string }, 对接人: 认好的对接人,
 ): Promise<出口C结果 | null> {
   const 刚记过 = await 看全部(() =>

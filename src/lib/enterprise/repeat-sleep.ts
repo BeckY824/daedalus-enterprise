@@ -7,7 +7,8 @@
  * 默认口径（12-02 用户定）：
  * - 已触发 = 重复咨询那一刻用 收三态客户 + 算三态 现算（读一位三态），状态不是活跃（沉睡 / 待回收 / 该进公海）；
  *   退回活跃（含「我还在跟」推后）= 未触发，照旧并到现负责人。不读钟上缓存、不看提醒发没发（00:05 翻状态到 08:00 发提醒之间也算触发）
- * - 换哪个项目 = 该客户最近更新的、线索阶段、没结局、不在公海 / 待分配、负责人是在职真人的那一个；没有 = 退回原机制
+ * - 换哪个项目 = 该客户最近更新的、线索阶段、没结局、不在公海 / 待分配、不在验证中、负责人是在职真人的那一个；没有 = 退回原机制
+ * - 挑人排除 = 原项目负责人、客户负责人、录入人（重复咨询换人排除录入人）
  * - 怎么换 = 重复咨询转出（assign-actions.ts，写法同超时转出：令牌、系统操作人、自动分给 排除现负责人、分项目给 全套留痕，名额照算、不看持有上限），
  *   再走 客户随线索（原负责人没有别的进行中项目就连客户一起换）。换人不拨三态钟
  * - 挑不到人 = 退回并到现负责人，另通知销售管理和系统管理员；不标待分配
@@ -42,6 +43,12 @@ import { 规则开着 } from "./rules";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
 import type { 三态 } from "./tri-state";
 
+/**
+ * 挑人时不把项目分给录入人本人（客户 E-714 第 3 条，我方建议排除，客户还没回；回了不同意就改成 false）。
+ * 另外固定排除：原项目负责人、客户负责人（客户和项目不在同一人名下时）
+ */
+export const 重复咨询换人排除录入人 = true;
+
 /** 同一个项目被本规则换过后，这么多天内再有人重复咨询不再换（防反复换；E-706 第 2 阶段） */
 export const 重复咨询换人冷却天数 = 7;
 
@@ -70,11 +77,12 @@ export async function 首次沉睡已触发(customerId: string, 现在: Date = n
 
 export type 要换的项目 = { id: string; name: string; ownerId: string; 负责人名: string; channel: { name: string } | null };
 
-/** 换哪个项目：最近更新的、线索阶段、没结局、不在公海 / 待分配、负责人是在职真人 */
+/** 换哪个项目：最近更新的、线索阶段、没结局、不在公海 / 待分配、不在验证中、负责人是在职真人 */
 export async function 挑要换的项目(customerId: string): Promise<要换的项目 | null> {
   const 们 = await 看全部(() =>
     prisma.project.findMany({
-      where: { customerId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null },
+      // 验证中的项目不能改派（X-77，同 lead-verify-guard）：不挑它，免得框预告了换人、实际换不成
+      where: { customerId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, NOT: { entLeadVerify: { is: { pending: { not: null } } } } },
       orderBy: { updatedAt: "desc" },
       take: 20,
       select: { id: true, name: true, ownerId: true, channel: { select: { name: true } } },
@@ -149,7 +157,7 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   return { ok: true, 项目 };
 }
 
-/** 出口 C 框打开时预告用：这位客户现在交上去会不会被直接换人。出任何错都当不会（不挡框） */
+/** 出口 C 框打开时预告用：这位客户现在交上去会不会被直接换人（只读，和真交时的 判能换 同一套判断）。出任何错都当不会（不挡框） */
 export async function 会自动分配(我id: string, 客户: 客户参): Promise<boolean> {
   try {
     return (await 看全部(() => 判能换({ 我id, 客户 }))).ok;
@@ -165,7 +173,9 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
   const 项目 = 判.项目;
 
   const 附 = `${重复咨询沉睡口径.理由}（${项目.负责人名} 名下的客户已进入沉睡待定，${我.name} 再次录入了同一号码）`;
-  const r = await 重复咨询转出(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 附);
+  // 挑人排除：原项目负责人（转出里固定排）、客户负责人（和项目不在同一人名下时）、录入人本人（口径常量）
+  const 另排除 = [客户.salesOwnerId, ...(重复咨询换人排除录入人 ? [我.id] : [])];
+  const r = await 重复咨询转出(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 附, 另排除);
   if (!r.ok) {
     if (r.挑不到) await 通知挑不到(客户, 项目, 我.name);
     else console.warn(`[重复咨询遇沉睡自动分配] 没换成，照旧并到现负责人：${r.error}`);
