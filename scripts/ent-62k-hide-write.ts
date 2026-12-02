@@ -189,7 +189,7 @@ function 选(不截断 = false, 过滤基准?: number): 选批 {
           FROM _plan_ids ids
           LEFT JOIN Project p ON p.id = ids.id
           LEFT JOIN Customer c ON c.id = p.customerId
-          WHERE p.id IS NULL OR c.id IS NULL OR p.source <> 'history-analysis' OR p.importBatch <> ?
+          WHERE p.id IS NULL OR c.id IS NULL OR p.source IS NOT 'history-analysis' OR p.importBatch IS NOT ?
             OR p.deletedAt IS NOT NULL OR c.deletedAt IS NOT NULL OR p.historyHideAt IS NOT NULL`, 来源批次);
         if (非批.length) {
           for (const x of 非批.slice(0, 20)) 记(`  名单不合规：项目 ${x.pid}（found=${x.found ?? "无"}, source=${x.source ?? "无"}, importBatch=${x.importBatch ?? "无"}, deletedAt=${x.deletedAt ?? "空"}, historyHideAt=${x.historyHideAt ?? "空"}）`);

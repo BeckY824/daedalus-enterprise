@@ -374,6 +374,20 @@ describe("ent-62k-hide-write", () => {
     expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
   });
 
+  it("--待写名单 里项目的来源或批次为 NULL：整批停下不写（NULL 安全比较）", () => {
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET importBatch = NULL WHERE id = 'p1'; UPDATE Project SET source = NULL WHERE id = 'p2'");
+    d.close();
+    for (const 项 of ["p1", "p2"]) {
+      const csv = path.join(目录, `null-${项}-${序}.csv`);
+      writeFileSync(csv, `客户编号,项目编号,类\n${项.slice(1)},${项},线索进行中\n`);
+      const r = 跑(库, "--expect", "1", "--不动名单", 名单, "--待写名单", csv, "--基准", String(Date.now()), "--备份", path.join(目录, `bn-${项}-${序}.db`), "--log", path.join(目录, `ln-${项}-${序}.jsonl`));
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain("不符合批次/来源/状态要求");
+    }
+    expect(查("SELECT 1 FROM Project WHERE historyHideAt IS NOT NULL").length).toBe(0);
+  });
+
   it("--log 文件已存在：退出码 2，什么都不写", () => {
     writeFileSync(日志, "旧\n");
     const r = 写();
