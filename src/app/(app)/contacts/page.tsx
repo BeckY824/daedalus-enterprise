@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
-import { 搜索词, 号码片段, 号码藏着, 子表微信联系人ids } from "@/lib/search-keyword";
+import { 搜索词, 号码片段, 号码藏着, 联系人号码微信条件 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -23,18 +23,16 @@ export default async function ContactsPage({
   // 关键词去掉前后空格再搜（2026-10-04 J-008）：复制来的「张三 」原来一个都搜不到
   const 词 = 搜索词(sp.keyword);
   // 企业版电话设成「藏」的人不按号码搜（Y27）；开关关着照旧
-  const 号码条件 = 词 && !(await 号码藏着()) ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
+  const 藏号 = !!词 && (await 号码藏着());
+  const 号码条件 = 词 && !藏号 ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
 
-  // 联系人号码子表里的微信号也搜得到（微信不是电话，电话「藏」着也照搜）
-  const 子表微信 = 词 ? await 子表微信联系人ids(词) : [];
+  const 号码微信 = 词 ? await 联系人号码微信条件(词, !藏号) : [];
   const where: Prisma.ContactWhereInput = 词
     ? {
         OR: [
           { name: { contains: 词 } },
-          ...号码条件,
-          // 搜索框写着能搜微信（2026-10-02 排查 H6）
-          { wechat: { contains: 词 } },
-          ...(子表微信.length ? [{ id: { in: 子表微信 } }] : []),
+          // 号码、微信（搜索框写着能搜微信，2026-10-02 排查 H6）：公海客户名下的联系人只认整号 / 整串相等（防片段试探打码号）
+          ...号码微信,
           { customer: { name: { contains: 词 } } },
           // 客户名称选填（11-19）：没全称的客户按简称也搜得到他的联系人（同 relate-actions）
           { customer: { shortName: { contains: 词 } } },
@@ -68,6 +66,8 @@ export default async function ContactsPage({
     负责人候选(),
   ]);
   const 号 = await 号码脱敏器();
+  // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
+  const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
   const 另挂 = await 联系人另挂(rows.map((c) => c.id));
   /*
@@ -93,13 +93,13 @@ export default async function ContactsPage({
         id: c.id,
         name: c.name,
         position: c.position,
-        phone: 号(c.phone),
-        email: c.email,
-        wechat: c.wechat,
+        phone: 公海脱敏(号, 公海们.has(c.customer.id))(c.phone),
+        email: 公海脱敏文字(公海们.has(c.customer.id))(c.email),
+        wechat: 公海脱敏文字(公海们.has(c.customer.id))(c.wechat),
         isPrimary: c.isPrimary,
         fromCustomerId: null as string | null,
         wasPrimary: null as boolean | null,
-        remark: c.remark,
+        remark: 公海文字打码(c.remark, 公海们.has(c.customer.id)),
         updatedAt: c.updatedAt.toISOString(),
         未归属: false,
         原来: null as string | null,

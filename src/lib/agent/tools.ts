@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -46,11 +46,13 @@ import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
+import { 公海脱敏, 公海文字打码, 在公海的客户们 } from "../enterprise/phone-mask";
+import { 公海打码文字 } from "../pool-phone-mask";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -308,7 +310,7 @@ export const TOOLS: Tool[] = [
         范围: 范围说法[范围],
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 号(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
+        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
       };
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
@@ -416,7 +418,7 @@ export const TOOLS: Tool[] = [
         if (候选.length > 1)
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
           };
         id = 候选[0].id;
       }
@@ -446,11 +448,16 @@ export const TOOLS: Tool[] = [
         },
       });
       if (!c) return { summary: "当前可访问范围内未找到这位", data: { 找到: 0, error: "当前可访问范围内未找到该客户；无法据此判断记录不存在还是无权访问" } };
+      // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
+      const 号C = 公海脱敏(号, !!c.pool);
+      const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
+      // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打（审查必改 1）；客户名、项目名不动
+      const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
       c.plans = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const offset = ctx.recordOffset;
-      const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: (f.source?.text ?? f.content).slice(0, 160) }));
+      const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: 文C(f.source?.text ?? f.content).slice(0, 160) }));
       // 编号接着上次的走
-      const timeline = formatTimeline(c.followUps, { numbered: true }).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
+      const timeline = 文C(formatTimeline(c.followUps, { numbered: true })).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
       const sources = c.followUps.filter((f) => f.source?.text).length;
       const b = ctx.b;
       /*
@@ -479,7 +486,7 @@ export const TOOLS: Tool[] = [
         阶段: p.phase,
         节点: 显示节点名(p.node, 后售们.has(p.id), 字典of(企业版())),
         结局: p.result ?? "进行中",
-        下一步: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
+        下一步: p.nextStepText ? 文C(p.nextStepText) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
         负责人: p.pooledAt ? "在公海" : (项目负责人.get(p.ownerId) ?? "已不在的成员"),
         // 历史分析回填的照列、标来源，不计入个数（system-created.ts，25E）
         ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
@@ -497,15 +504,15 @@ export const TOOLS: Tool[] = [
         // 电话一定要给：不给的话模型会如实说「系统里没存电话」，
         // 然后建议人去补一条**本来就存在**的数据——比缺功能更伤，
         // 它是在向用户断言 CRM 丢了东西
-        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号(主联系人电话(c.contacts)) || "未填"}` : `电话 ${号(c.phone) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号(c.extra.whatsapp) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
+        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号C(主联系人电话(c.contacts)) || "未填"}` : `电话 ${号C(c.phone) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号C(c.extra.whatsapp), wechat: 字C(c.extra.wechat), email: 字C(c.extra.email) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
           外贸精简(b)
             ? // 外贸模版（2026-10-05）：不说推荐来源、预计签约（界面上没有）；签约就叫订单（订单号那张表 2026-10-29 删了）
               `订单 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
             : `推荐来源 ${c.referrerCustomer?.name ?? c.channel?.name ?? "无"}；预计签约 ${c.expectedSignOn ?? (c.expectedSignAt ? dayjs(c.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约 ${c.contracts.length ? 合计文字(签约合计(c.contracts)) : "无"}`
-        }；备注：${c.remark || "无"}`,
-        contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号(p.phone)}`, p.wechat && `微信 ${p.wechat}`, p.email && `邮箱 ${p.email}`].filter(Boolean).join("、") || "没留联系方式"}`),
-        openTasks: c.tasks.map((t) => `${t.title}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
-        nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${c.plans[0].subject}` : null,
+        }；备注：${文C(c.remark || "") || "无"}`,
+        contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${字C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
+        openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
+        nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
         timeline: timeline || "（从未跟进过）",
         ...(只用项目 ? { 项目, ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
@@ -1147,6 +1154,14 @@ export const TOOLS: Tool[] = [
       const 映射: 名映射 = { 人: new Map(), 部门: new Map() };
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (企业版() && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
+      if (企业版()) {
+        // 联系人电话 / 微信 / 邮箱「包含」：公海客户名下的只认整号 / 整串，先 raw SQL 取好 id（query.ts 名映射.联系人整号）
+        const 整号 = 用到的联系人整号(规格, ctx.b);
+        if (整号.length) {
+          映射.联系人整号 = new Map();
+          for (const x of 整号) 映射.联系人整号.set(联系人整号键(x.列, x.值), await 公海联系人整号命中(x.值, [x.列]));
+        }
+      }
       for (const n of 名字.人) {
         let 们 = await prisma.user.findMany({ where: { name: n }, select: { id: true } });
         if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n } }, select: { id: true } });
@@ -1255,9 +1270,12 @@ export const TOOLS: Tool[] = [
       const 内部日历列 = Object.values(日历列);
       // 挂在项目下的表顺带给项目名，项目表顺带给客户名（看不到的客户不给名字，同项目详情页 露客户）
       const 挂项目 = 关联们[`${规格.表}.项目` as keyof typeof 关联们]?.列 === "project";
+      const 客户子表们 = new Set(["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约"]);
       const 带 = {
         ...(挂项目 ? { project: { select: { name: true } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
+        // 联系人要认所属客户在不在公海（下面电话、微信、邮箱按公海打码）；输出时 customerId 这一列本来就滤掉
+        ...(客户子表们.has(规格.表) ? { customerId: true } : {}),
       };
       const 主键 = 表定义.主键 ?? "id";
       const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
@@ -1283,13 +1301,23 @@ export const TOOLS: Tool[] = [
             return (r: Record<string, unknown>) => 露客户({ id: ctx.userId }, { customerId: String(r.customerId), ownerId: String(r.ownerId), pooledAt: r.pooledAt as Date | null }, 看得到);
           })()
         : () => true;
+      // 公海里的客户（E-628 三）：客户表、联系人表里的电话、微信、邮箱在服务端打公海码，领回才看全；用全号筛仍搜得到，只是显示打码
+      const 在公海们 = 规格.表 === "客户" || 客户子表们.has(规格.表)
+        ? await 在公海的客户们(rows.map((r) => String(规格.表 === "客户" ? r[主键] : r.customerId)))
+        : new Set<string>();
+      const 行在公海 = (r: Record<string, unknown>) => 在公海们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
+      // 公海客户名下的文本列（备注、沟通标题与内容、任务标题、计划主题…）里写的号码也打公海码（审查必改 1）；名字、职务这类不动
+      const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
+      const 名字列 = new Set(["name", "shortName", "position"]);
+      const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
+        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && 行在公海(r) ? 公海文字打码(x, true) : x;
       const 结果 = rows.map((r) =>
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId").map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
             k === "project" ? (v as { name: string } | null)?.name ?? null
               : k === "customer" ? (露(r) ? (v ? 客户显名(v as Parameters<typeof 客户显名>[0]) : null) : "（客户对你不可见）")
-              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 号(v) : 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v)),
+              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(号, 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
         ),
       );

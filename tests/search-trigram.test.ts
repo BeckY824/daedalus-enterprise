@@ -120,7 +120,9 @@ describe("三字索引和整表 GLOB 命中同一批客户", () => {
     // 改过的：旧名、旧号搜不到，新的搜得到；删了的不出
     expect((await 两边("改过名")).新).toEqual(["fts-01"]);
     expect((await 两边("示例词组")).新).toEqual(["fts-02"]);
-    expect((await 两边("900999")).新).toEqual(["fts-03"]);
+    // fts-03 在公海（i % 3 === 0）：公海客户只认整号，WhatsApp 片段搜不到、整号搜得到（2026-12-01）
+    expect((await 两边("900999")).新).toEqual([]);
+    expect((await 两边("+44 7700 900999")).新).toEqual(["fts-03"]);
     expect((await 两边("华东测试")).新).not.toContain("fts-05");
     // 两个字的中文照样搜得到
     expect((await 两边("测试")).新!.length).toBeGreaterThan(5);

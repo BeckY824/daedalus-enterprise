@@ -35,7 +35,7 @@ import { 同事项目几个话 } from "@/lib/carry-over";
 import { 忘掉企业版范围, 以谁的身份 } from "./visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
-import { 号码脱敏器 } from "./phone-mask";
+import { 号码脱敏器, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
 
@@ -231,15 +231,18 @@ export type 合并预览结果 = {
 };
 export type 预览联系人 = { id: string; name: string; position: string | null; 关键: boolean; 号: string[] };
 
-async function 预览联系人们(db: 库, customerId: string, me: 合并人): Promise<预览联系人[]> {
-  const [们, 号] = await Promise.all([
+export async function 预览联系人们(db: 库, customerId: string, me: 合并人): Promise<预览联系人[]> {
+  const [们, 号, 公海们] = await Promise.all([
     看全部(() => db.contact.findMany({
       where: { customerId, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, name: true, position: true, isPrimary: true, contactMethods: { select: { kind: true, value: true }, orderBy: { createdAt: "asc" } } },
     })),
     号码脱敏器(me.id),
+    在公海的客户们([customerId]),
   ]);
-  return 们.map((c) => ({ id: c.id, name: c.name, position: c.position, 关键: c.isPrimary, 号: c.contactMethods.map((m) => (m.kind === "phone" ? 号(m.value) : m.value)) }));
+  // 在公海的那家：号码按公海码、微信邮箱前 2 位（联系方式脱敏，审查必改 2），领回才看全
+  const 出 = 联系方式脱敏(号, 公海们.has(customerId));
+  return 们.map((c) => ({ id: c.id, name: c.name, position: c.position, 关键: c.isPrimary, 号: c.contactMethods.map((m) => 出(m.kind, m.value)) }));
 }
 
 async function 人名们(db: Pick<Tx, "user">, ids: (string | null | undefined)[]): Promise<Map<string, string>> {
