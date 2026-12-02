@@ -1,5 +1,5 @@
 /**
- * 回避名单根因（E-417 包 1，迁移 194）：给「现在在公海里」的项目和客户回填 poolPrevOwnerId（最近一次放进公海时的原负责人），
+ * 回避名单根因（E-417 包 1，迁移 20261203210000）：给「现在在公海里」的项目和客户回填 poolPrevOwnerId（最近一次放进公海时的原负责人），
  * 以及上 c2 回填后用的对拍（旧算法的回避集合 vs 按列算的集合，必须完全相同）。脚本在 scripts/pool-prev-owner-backfill.ts、
  * scripts/pool-prev-owner-compare.ts，这里是可测的逻辑。
  *

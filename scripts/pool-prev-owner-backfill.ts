@@ -1,5 +1,5 @@
 /**
- * 回避名单根因（E-417 包 1，迁移 194）：给现在在公海里的项目和客户回填 Project / Customer.poolPrevOwnerId。
+ * 回避名单根因（E-417 包 1，迁移 20261203210000）：给现在在公海里的项目和客户回填 Project / Customer.poolPrevOwnerId。
  *
  *   CRM_ENTERPRISE=1 npx tsx --env-file=.env scripts/pool-prev-owner-backfill.ts --dry
  *   CRM_ENTERPRISE=1 npx tsx --env-file=.env scripts/pool-prev-owner-backfill.ts --apply [--log <文件>]

@@ -1,5 +1,5 @@
 /**
- * 守卫（E-417 包 1，迁移 194）：仓里每一处写 pool-release 留痕的地方，都要同时写 poolPrevOwnerId（最近一次放进公海时的原负责人）。
+ * 守卫（E-417 包 1，迁移 20261203210000）：仓里每一处写 pool-release 留痕的地方，都要同时写 poolPrevOwnerId（最近一次放进公海时的原负责人）。
  * 源码扫描，不连库：src 和 scripts 里凡是出现 "pool-release" 字样的文件都必须在下面归类——
  *   写  = 自己写这一列（含必须出现的记号）；
  *   走公共写法 = 只通过 记转让 / 记换负责人 写留痕，列由公共函数写；
@@ -121,7 +121,7 @@ const 读 = new Set([
 const 源 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const 提到 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].filter((f) => 源(f).includes("pool-release")).sort();
 
-describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 194）", () => {
+describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 20261203210000）", () => {
   it("提到 pool-release 的文件都已归类（新文件没归类 = 红）", () => {
     const 已归 = new Set([...Object.keys(写), ...Object.keys(走公共写法), ...Object.keys(豁免), ...读]);
     expect(提到.filter((f) => !已归.has(f))).toEqual([]);

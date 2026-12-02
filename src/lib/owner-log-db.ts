@@ -81,7 +81,7 @@ export async function 记换负责人(
 }
 
 /**
- * 客户放进公海时把原负责人存在 Customer.poolPrevOwnerId（迁移 194）：和 pool-release 留痕同一笔事务，每次进公海覆盖；
+ * 客户放进公海时把原负责人存在 Customer.poolPrevOwnerId（迁移 20261203210000）：和 pool-release 留痕同一笔事务，每次进公海覆盖；
  * 值 = 那条 pool-release 的 from（toOwnerId 是占位账号）。只在在公海里时有意义，出公海不清。
  * 没走 记换负责人 直接写 pool-release 的地方（pool-owner-backfill.ts）自己调它
  */

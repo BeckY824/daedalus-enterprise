@@ -625,7 +625,7 @@ export async function 记转让(
 }
 
 /**
- * 项目放进公海时把原负责人存在 Project.poolPrevOwnerId（迁移 194）：和 pool-release 留痕同一笔事务里写，每次进公海覆盖。
+ * 项目放进公海时把原负责人存在 Project.poolPrevOwnerId（迁移 20261203210000）：和 pool-release 留痕同一笔事务里写，每次进公海覆盖。
  * 只在在公海里时有意义，出公海不清；空串（没负责人）和 null 一样存 null。每处写 pool-release 留痕的地方都要调它或走 记转让
  * （守卫 tests/pool-prev-owner-write-guard.test.ts）；一次放很多个（停用成员）按原负责人分组 updateMany
  */
