@@ -343,6 +343,9 @@ it("有结果：灯、分、五项（长的一行省略号 + 悬停全文）、�
     await page.locator(".ant-drawer .rs-card").waitFor();
     expect(Math.round((await 抽屉.boundingBox())!.width)).toBe(680);
     expect(await page.locator(".ant-drawer-title").textContent()).toBe("客户背调 · Lumora Trading GmbH");
+    // 标题一行省略 + title（长公司名不折两行）
+    expect(await page.locator(".ant-drawer-title .ent-rs-dtitle").getAttribute("title")).toBe("客户背调 · Lumora Trading GmbH");
+    expect(await page.locator(".ant-drawer-title .ent-rs-dtitle").evaluate((el) => { const c = getComputedStyle(el); return c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis" && el.getBoundingClientRect().height < 32; })).toBe(true);
     expect(await page.locator(".ant-drawer .rs-card").textContent()).toContain("德国·汉堡");
     expect(errors).toEqual([]);
   } finally {

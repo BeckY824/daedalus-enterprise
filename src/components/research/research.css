@@ -348,4 +348,6 @@
 .ent-rs-err span { flex: 1; min-width: 0; }
 .ent-rs-err .ant-btn-link { padding: 0; height: auto; }
 .ent-rs-as { margin: 0; font-size: var(--fs-note); color: var(--warning-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ant-drawer .ent-rs-as { white-space: normal; margin-bottom: 8px; }
+.ant-drawer .ent-rs-as { margin-bottom: 8px; } /* 抽屉里也一行省略，整句放 title */
+.ent-rs-drawer .ant-drawer-header-title, .ent-rs-drawer .ant-drawer-title { min-width: 0; } /* 链上 flex 祖先放开，标题才省略得动 */
+.ent-rs-dtitle { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

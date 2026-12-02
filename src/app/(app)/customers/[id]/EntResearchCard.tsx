@@ -317,14 +317,15 @@ export default function EntResearchCard({
       <Drawer
         open={抽屉 !== null}
         onClose={() => set抽屉(null)}
-        title={`客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`}
+        rootClassName="ent-rs-drawer"
+        title={(() => { const t = `客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`; return <span className="ent-rs-dtitle" title={t}>{t}</span>; })()}
         /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给；窄屏占满 */
         styles={{ wrapper: { width: 屏.md ? 680 : "100%" } }}
         destroyOnHidden
       >
         {抽屉 === "报告" && 上次 ? (
           <>
-            {另按 && <p className="ent-rs-as">按「{另按}」背调（{b.customer}资料上是「{客户公司 || "空"}」）</p>}
+            {另按 && (() => { const t = `按「${另按}」背调（${b.customer}资料上是「${客户公司 || "空"}」）`; return <p className="ent-rs-as" title={t}>{t}</p>; })()}
             <ResearchCard
               s={上次.状态}
               running={false}
