@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { 能力, 能力表, 能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
+import { 能力, 能力表, 能力来源, 底线能力, 能力层级, 轻量预设, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
 
 const 还原: Array<() => void> = [];
 let 旧环境: string | undefined;
@@ -96,5 +96,45 @@ describe("能力注册表：五种授权状态", () => {
   it("能力表：key 值唯一，每个 key 都标了 现有 / 新增", () => {
     expect(new Set(全).size).toBe(全.length);
     for (const k of 全) expect(["现有", "新增"]).toContain(能力来源[k]);
+  });
+});
+
+describe("底线三层", () => {
+  const 底线 = 底线能力;
+  it("底线 = 查重留痕、回收站、审计", () => {
+    expect([...底线].sort()).toEqual(["audit-log", "dedup-trace", "soft-delete"]);
+  });
+  it("非试验田授权（有效 / 五种状态里别的）：底线恒开，授权没列、开关关都关不掉", () => {
+    还原.push(注入开关读取(() => false));
+    const 状态: 授权状态[] = [有效({ 启用功能: [] }), ...无效状态.map(([, s]) => s)];
+    for (const s of 状态) {
+      const r = 注入授权读取(() => s);
+      for (const k of 底线) expect(能力(k)).toBe(true);
+      expect(能力(能力表.项目)).toBe(false); // 增强层照关
+      r();
+    }
+  });
+  it("试验田授权：底线保留开关取值", () => {
+    还原.push(注入授权读取(() => 有效({ 试验田: true })));
+    还原.push(注入开关读取((k) => (k === "audit-log" ? false : undefined)));
+    expect(能力("audit-log")).toBe(false);
+    expect(能力("soft-delete")).toBe(true);
+  });
+  it("非企业版：底线也 false", () => {
+    delete process.env.CRM_ENTERPRISE;
+    还原.push(注入授权读取(() => ({ 状态: "缺失", 原因: "x" })));
+    for (const k of 底线) expect(能力(k)).toBe(false);
+  });
+  it("增强层全可关：开关关了就关（试验田、按授权、现状都一样）", () => {
+    还原.push(注入开关读取(() => false));
+    for (const s of [有效({ 试验田: true }), 有效({ 启用功能: ["*"] }), 无效状态[0][1]]) {
+      const r = 注入授权读取(() => s);
+      for (const k of 全.filter((x) => 能力层级(x) === "增强")) expect(能力(k)).toBe(false);
+      r();
+    }
+  });
+  it("轻量预设：覆盖全部 key，底线为 true", () => {
+    expect(Object.keys(轻量预设).sort()).toEqual([...全].sort());
+    for (const k of 底线) expect(轻量预设[k]).toBe(true);
   });
 });

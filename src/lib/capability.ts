@@ -13,6 +13,7 @@
  *      - 缺失 / 签名不对 / 过期 / 格式错误 → 一律按「现状能力」：现有功能照开关取值，二阶段新增的一律关；绝不全开。
  *   3. 开关：每个能力自己的运行时开关（存 Setting，调用方注入读取函数），显式 false 才关；
  *      读不到 / 没设 = 不干预。
+ *   4. 底线层（查重留痕、回收站、审计）：只要不是试验田授权，恒开、不可关（不看授权和开关）；试验田授权保留开关取值。
  *
  * 读取函数都是可注入的（测试用 `注入授权读取` / `注入开关读取`），同步返回：
  * 授权文件由 L1 在进程内缓存后给同步读法，开关值由调用方预先读好（Setting 是异步的，不在这里 await）。
@@ -29,6 +30,8 @@ export const 能力表 = {
   客户导入: "customer-import", // customers/import-actions.ts、lib/enterprise-import
   客户合并: "customer-merge", // enterprise/merge-request.ts、customers/merge-actions.ts
   软删除: "soft-delete", // enterprise/soft-delete.ts
+  查重留痕: "dedup-trace", // 底线：重复客户判定与处理留痕
+  审计: "audit-log", // 底线：操作审计
   线索: "leads", // app/(app)/leads、project/lead-verify.ts
   自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
   渠道: "channels", // app/(app)/channels、enterprise/channel-*.ts
@@ -81,6 +84,23 @@ export type 开关读取 = (key: 能力key) => boolean | undefined;
 /** 每个 key 属于「现有」（二阶段之前就有的功能）还是「新增」（二阶段新做的）。授权无效时：现有照开关取值，新增一律关。 */
 export const 能力来源: Record<能力key, "现有" | "新增"> = Object.fromEntries(全部key.map((k) => [k, "现有"])) as Record<能力key, "现有" | "新增">;
 
+/** 三层：底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
+export type 能力层 = "底线" | "增强";
+export const 底线能力: readonly 能力key[] = ["dedup-trace", "soft-delete", "audit-log"];
+export function 能力层级(key: 能力key): 能力层 {
+  return 底线能力.includes(key) ? "底线" : "增强";
+}
+
+/**
+ * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用）。底线恒 true；其余先全开，AI / 教练类默认关，客户要再开。
+ * 这是一份建议值，待总控 / Even 确认。
+ */
+export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
+  Object.fromEntries(
+    全部key.map((k) => [k, 能力层级(k) === "底线" || !["ai-assistant", "ai-research", "coach-rec", "coach-topic", "objection-judge"].includes(k)]),
+  ) as Record<能力key, boolean>,
+);
+
 let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
 let 开关源: 开关读取 = () => undefined;
 
@@ -114,6 +134,9 @@ export function 授权模式判定(): 授权模式 {
 export function 能力(key: 能力key): boolean {
   if (!企业版()) return false;
   const 模式 = 授权模式判定();
+  const 层 = 能力层级(key);
+  // 底线：只要不是试验田授权就恒开，不看授权和开关
+  if (层 === "底线" && 模式 !== "试验田") return true;
   if (模式 === "现状") {
     if (能力来源[key] === "新增") return false;
   } else if (模式 === "按授权") {
