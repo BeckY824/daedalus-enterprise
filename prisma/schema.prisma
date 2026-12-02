@@ -2413,7 +2413,7 @@ model EntCustomerMerge {
   @@index([status, at])
 }
 
-/// 12-22 第 2 阶段 · 转让异议（迁移 193，判定页 #7 #8 #18）：上级 / 条线总管理 / 系统管理员直接转客户后，被换掉的客户负责人、被随客户转走在推项目的同事
+/// 12-22 第 2 阶段 · 转让异议（迁移 20261203210000-ent-transfer-objection，判定页 #7 #8 #18）：上级 / 条线总管理 / 系统管理员直接转客户后，被换掉的客户负责人、被随客户转走在推项目的同事
 /// 各有 30 天可以提异议（E-380:12、E-414）。一行 = 一位受影响的人对一次转让里的一个对象（客户本身 或 一个项目）的异议权：
 /// 转让做成、发通知的那一刻记一行 status「可提」（铃铛通知链到 /objections；「能提异议的通知」列表就是这些行），
 /// 提交后写 reason / judgeIds、status 变「待裁定」，裁定（第 2 阶段 B 段）再写 judgeNote / judgedAt / judgedById、status 变维持 / 撤回等。
@@ -2458,6 +2458,8 @@ model EntTransferObjection {
   @@unique([mergeId, objectorUserId, targetKey])
   @@index([objectorUserId, status])
   @@index([status, submittedAt])
+  @@index([customerId, status])
+  @@index([projectId])
 }
 
 /// 企业版跨负责人合并客户的合并申请（迁移 174，2026-11-26，客户 E-280 / E-331 第二批 2b）：一张申请一行，B（fromId）并进 A（intoId）。
@@ -2498,7 +2500,7 @@ model EntMergeRequest {
   @@index([status, expiresAt])
 }
 
-/// 跨负责人项目直接合并申请（迁移 195，E-380；方案 wt/plan-cross-owner-merge.md、终审 review/plan-xmerge-final.md）：
+/// 跨负责人项目直接合并申请（迁移 20261203210100-ent-project-merge-request，E-380；方案 wt/plan-cross-owner-merge.md、终审 review/plan-xmerge-final.md）：
 /// 同一位客户下、负责人不同、都在线索阶段的两个项目，留下那个项目的负责人发起，被并走那位负责人的实线上级 / 同线条线总管理 / 系统管理员确认后同事务并。
 /// 确认人自己发起 = 直接并，不建申请。到期 5 个工作日失效；待确认期间被并那条新线索的验证时限、超时自动转暂停，结束后从头计时。
 /// 不建外键：指向项目、人、客户的列都不建（项目软删、人停用，申请照留）。说明见 lib/enterprise/project-merge-request.ts

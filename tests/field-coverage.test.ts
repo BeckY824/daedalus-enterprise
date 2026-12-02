@@ -378,7 +378,7 @@ const 派生: Record<string, Record<string, string>> = {
     reason: "转让原因，发起时从字典「转让原因」里选（可不选），存当时的叫法，不改",
   },
   /*
-    转让异议（2026-11-27，12-22 第 2 阶段，迁移 193）：一行 = 一位受影响的人对一次转让里一个对象的异议权，是「账」。
+    转让异议（2026-11-27，12-22 第 2 阶段，迁移 20261203210000-ent-transfer-objection）：一行 = 一位受影响的人对一次转让里一个对象的异议权，是「账」。
     转让做成时系统记一行「可提」，本人在 /objections 提交一次（带「可提」条件，只成一次），之后只有裁定动作（B 段）推状态。没有直接改某一格的入口。
   */
   EntTransferObjection: {
@@ -720,7 +720,7 @@ const 派生: Record<string, Record<string, string>> = {
     note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
   EntProjectMergeRequest: {
-    fromProjectId: "被并走的项目，发起时系统写（lib/enterprise/project-merge-request.ts，迁移 195）", fromOwnerId: "被并走的原负责人，发起时系统取项目负责人",
+    fromProjectId: "被并走的项目，发起时系统写（lib/enterprise/project-merge-request.ts，迁移 20261203210100-ent-project-merge-request）", fromOwnerId: "被并走的原负责人，发起时系统取项目负责人",
     intoProjectId: "留下的项目，发起时系统写", intoOwnerId: "留下项目的负责人，发起时系统取", customerId: "两个项目同属的客户，发起时系统取",
     byUserId: "谁发起的，当前登录账号", confirmerIds: "确认人名单，发起时系统按原负责人的实线上级 / 同线条线总管理 / 系统管理员算", confirmerRole: "确认人是哪一级，系统写",
     status: "待确认 / 执行中 / 已合并 / 已拒绝 / 已失效 / 已撤回，系统按确认、拒绝、到期、再判、撤回写", reason: "拒绝、失效、撤回的一句原因，系统写",

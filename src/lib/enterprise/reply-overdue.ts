@@ -1203,7 +1203,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
     明细.停++;
     return;
   }
-    const 步 = 该做({ since, overdueAt }, 现在, 自助);
+  const 步 = 该做({ since, overdueAt }, 现在, 自助);
   if (!步) return;
   // 市场成员自留的只提醒本人、不转（第 1 题 B；销售自建、自领的用户 11-20 改成照转）：链留着（首页待办照标超时），换了负责人再按新的人算
   const 能转 = await 可转of(org, p);

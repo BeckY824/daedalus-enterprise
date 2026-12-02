@@ -65,7 +65,7 @@ export const 不同步表 = [
   "EntCommission", "EntCommissionSplit",
   // 企业版「交接中」（2026-10-26）：同上
   "EntHandover",
-  // 12-22 第 2 阶段转让异议（迁移 193）：同上
+  // 12-22 第 2 阶段转让异议（迁移 20261203210000-ent-transfer-objection）：同上
   "EntTransferObjection",
   // 企业版联系方式子表（2026-10-26，migrations/054）：同上
   "ContactMethod",
@@ -128,7 +128,7 @@ export const 不同步表 = [
   "EntReleaseCap",
   // 企业版客户背调（2026-11-12，migrations/183）：同上
   "EntCustomerResearch",
-  // 跨负责人项目直接合并申请（2026-11-28，迁移 195）：同上
+  // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
   "EntProjectMergeRequest",
 ] as const;
 
@@ -259,7 +259,7 @@ export const 指向人的列: [string, string][] = [
   ["EntHandover", "toUserId"],
   ["EntHandover", "byUserId"],
   ["EntHandover", "doneById"],
-  // 12-22 转让异议（迁移 193）：不建外键
+  // 12-22 转让异议（迁移 20261203210000-ent-transfer-objection）：不建外键
   ["EntTransferObjection", "objectorUserId"],
   ["EntTransferObjection", "operatorUserId"],
   ["EntTransferObjection", "toOwnerId"],
@@ -295,7 +295,7 @@ export const 指向人的列: [string, string][] = [
   ["EntReleaseCap", "decidedById"],
   // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
-  // 跨负责人项目合并申请（2026-11-28，迁移 195）：不建外键。confirmerIds 是 JSON 快照（确认人 id 在里面），不随改指走，确认时以现算 ∪ 存的为准
+  // 跨负责人项目合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：不建外键。confirmerIds 是 JSON 快照（确认人 id 在里面），不随改指走，确认时以现算 ∪ 存的为准
   ["EntProjectMergeRequest", "byUserId"],
   ["EntProjectMergeRequest", "fromOwnerId"],
   ["EntProjectMergeRequest", "intoOwnerId"],

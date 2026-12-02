@@ -29,3 +29,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS "EntTransferObjection_ownerLogId_objectorUserI
 CREATE UNIQUE INDEX IF NOT EXISTS "EntTransferObjection_mergeId_objectorUserId_targetKey_key" ON "EntTransferObjection"("mergeId", "objectorUserId", "targetKey");
 CREATE INDEX IF NOT EXISTS "EntTransferObjection_objectorUserId_status_idx" ON "EntTransferObjection"("objectorUserId", "status");
 CREATE INDEX IF NOT EXISTS "EntTransferObjection_status_submittedAt_idx" ON "EntTransferObjection"("status", "submittedAt");
+CREATE INDEX IF NOT EXISTS "EntTransferObjection_customerId_status_idx" ON "EntTransferObjection"("customerId", "status");
+CREATE INDEX IF NOT EXISTS "EntTransferObjection_projectId_idx" ON "EntTransferObjection"("projectId");
