@@ -10,10 +10,13 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看全部 } from "@/lib/team-scope";
 
 /** 企业版软删（P9）：deleteMany 默认只删没进回收站的，清库要连回收站里的一起清 */
 export function resetDb() {
-  return 看已删(清空);
+  // 清库按全量清：不加限定。上个用例留下的企业版范围 / 身份会让 customer、followUp 的 deleteMany 只删到「看得见」的行，
+  // 看不见的留着，最后 user.deleteMany 撞外键（12-03 ent-repeat-sleep-readonly 紧跟 assign 文件时偶发）
+  return 看已删(() => 看全部(清空));
 }
 
 async function 清空() {
