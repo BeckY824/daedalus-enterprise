@@ -1406,7 +1406,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     不设配额开着(),
     估算轮到(org),
     待补数们(ids),
-    本月另补们(ids, 月初of()),
+    本月另补们(ids, 月初of(月)),
   ]);
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
