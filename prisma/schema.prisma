@@ -1222,7 +1222,7 @@ model ProjectRole {
   members   ProjectMember[]
 }
 
-/// 异常类别字典，全队一份，只有总管理能改（同 ProjectRole）。删 = 停用，已用它的项目不丢。默认 2 个由代码第一次读时补上
+/// 异常类别字典，全队一份，只有总管理能改（同 ProjectRole）。删 = 停用，已用它的项目不丢。默认 3 个由代码第一次读时补上
 model ProjectExceptionCategory {
   id        String    @id @default(cuid())
   name      String    @unique

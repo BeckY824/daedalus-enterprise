@@ -257,11 +257,11 @@ export async function 改角色(me: 谁, id: string, patch: { name?: unknown; ac
   });
 }
 
-/** 异常类别字典的默认 2 个，固定 id 同角色字典（团队版同步按 id 对得上）。字典空着时第一次读顺手建上 */
-export const 默认异常类别们 = ["纠纷取消", "项目停滞"] as const;
-export const 默认异常类别id: Record<(typeof 默认异常类别们)[number], string> = { 纠纷取消: "dispute-cancel", 项目停滞: "stalled" };
+/** 异常类别字典的默认 3 个（12-03 加「作废」，E-672），固定 id 同角色字典（团队版同步按 id 对得上）。字典空着时第一次读顺手建上 */
+export const 默认异常类别们 = ["纠纷取消", "项目停滞", "作废"] as const;
+export const 默认异常类别id: Record<(typeof 默认异常类别们)[number], string> = { 纠纷取消: "dispute-cancel", 项目停滞: "stalled", 作废: "void" };
 
-/** 异常类别字典：按排序列出（停用的也列，界面自己挑），空着就先建默认 2 个 */
+/** 异常类别字典：按排序列出（停用的也列，界面自己挑），空着就先建默认 3 个 */
 export async function 异常类别字典(db: Prisma.TransactionClient = prisma) {
   // 同 角色字典：有行直接用，空着才建默认再取
   const 有 = await db.projectExceptionCategory.findMany({ orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
