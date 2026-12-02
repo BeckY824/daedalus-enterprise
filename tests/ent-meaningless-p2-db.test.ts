@@ -77,8 +77,8 @@ beforeEach(async () => {
   mocks.user = { ...mocks.user, id: 乙 };
   // 企业版客户没有电话（E-260）：号记在主要联系人上
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true, createdAt: 那天(400) } } } })).id;
-  // 11-17 沟通必须挂项目：客户页记的沟通要有一个在推项目（一个就自动挂它），和客户一样是 400 天前建的
-  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求", createdAt: 那天(400), updatedAt: 那天(400) } });
+  // 11-17 沟通必须挂项目：客户页记的沟通要有一个在推项目（一个就自动挂它），和客户一样是 400 天前建的；用线索阶段（E-667 起商机 / 订单在推的客户不进沉睡，这份测钟照沟通走）
+  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } });
   // 这一份测三态「照存 + 轻提示」：无意义沟通不能保存（F-052，默认开）关着，「OK」这类短沟通照存
   await setSetting(规则.无意义沟通拦.key, false);
   // 二期启用时刻：读路径不写库，没有这个键 = 二期未启用；这里照上线步骤预写成「一小时前」，下面的沟通都是启用后写入的
@@ -147,7 +147,7 @@ describe("二期三条：放行能存、不拨钟", () => {
     await 开三态(95);
     const 一 = (await 记跟进("电话聊了预算和交付时间")) as { id: string };
     const 别客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙, contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true } } } })).id;
-    await prisma.project.create({ data: { name: "项目乙", customerId: 别客户, ownerId: 乙, creatorId: 乙, phase: "商机", node: "明确需求" } });
+    await prisma.project.create({ data: { name: "项目乙", customerId: 别客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证" } });
     expect(await saveFollowUp({ customerId: 别客户, type: "PHONE", status: "已完成", content: "电话聊了预算和交付时间", occurredAt: `${前(0)} 00:00` })).toMatchObject({ ok: true });
     expect(await 记跟进("电话聊了预算和交付时间。")).toMatchObject({ ok: true });
     await prisma.followUp.update({ where: { id: 一.id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
