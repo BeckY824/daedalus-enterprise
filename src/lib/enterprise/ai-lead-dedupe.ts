@@ -22,12 +22,8 @@ import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, type 录入信息 } from "./same-number-collab";
-<<<<<<< HEAD
 import { 查重可领, 查重可恢复 } from "./dedupe-claim";
-=======
-import { 查重可领 } from "./dedupe-claim";
 import { 自己退回公海AI话 } from "./pool-rules";
->>>>>>> ent/pr-529
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
