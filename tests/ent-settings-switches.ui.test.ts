@@ -112,7 +112,7 @@ it("重复咨询到期自动落定：默认关，卡上写清关着 / 开着各�
     expect(await 卡.getByRole("switch").getAttribute("aria-checked")).toBe("false");
     await 卡.getByRole("switch").click();
     const 框 = page.getByRole("dialog", { name: "打开「重复咨询到期自动落定」？" });
-    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里等到 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
+    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
     expect(await 调了(page, "设重复咨询自动落定")).toEqual([]);
     await 框.getByRole("button", { name: "确认打开" }).click();
     await expect.poll(() => 调了(page, "设重复咨询自动落定")).toEqual([[true]]);
@@ -248,12 +248,12 @@ it("起算时刻只读行（#5）：总览卡有值显示北京时间、空显�
   }
 });
 
-it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下方同样两行；没给起算时刻（别的身份）不出", async () => {
+it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下方只有起算超时一行（历史起算由可改的 HistoryFromRow 负责）；没给起算时刻（别的身份）不出", async () => {
   for (const 宽 of [390, 1280]) {
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
     try {
       const 行 = page.locator("[data-testid^=since-]");
-      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
+      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）"]);
       expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
     } finally { await page.close(); }
   }
@@ -267,7 +267,7 @@ it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起�
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
     try {
       expect(await page.locator("[data-testid^=since-]").allInnerTexts()).toEqual([
-        "从这个时刻起算超时：存的值读不出，请联系我们", "历史数据从这个时刻起算：2099-01-01 08:00（北京）（未到）", "关着不计时，再打开会重记超时起算时刻"]);
+        "从这个时刻起算超时：存的值读不出，请联系我们", "关着不计时，再打开会重记超时起算时刻"]);
       // 类名理顺：不再叠 org-rule-say，间距由 .org-rule > .since-line 统一，单行省略号生效
       expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => !e.classList.contains("org-rule-say") && getComputedStyle(e).whiteSpace === "nowrap" && getComputedStyle(e).marginTop === "0px"))).toBe(true);
     } finally { await page.close(); }

@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
-import { Select, Input, Tag } from "antd";
+import { Select, Input, Tag, Checkbox } from "antd";
 import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
@@ -218,6 +219,29 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
           );
         })}
 
+      {/* 补画像（D2）：每项一行 = 勾选 + 现值 → 建议值（下拉只列字典启用项）+ 来源句；补空默认勾上，覆盖默认不勾并标出来 */}
+      {draft.kind === "project_profile" &&
+        draft.条们.map((c, i) => {
+          const 改条 = (patch: Partial<typeof c>) => 设({ 条们: draft.条们.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+          return (
+            <F key={c.键} label={c.名} 现值={c.现值.join("、")} block wrapSrc>
+              <Checkbox aria-label={`补${c.名}`} checked={c.勾} onChange={(e) => 改条({ 勾: e.target.checked })} />
+              <Select
+                size="small"
+                className="prop-pick"
+                aria-label={`${c.名}的建议值`}
+                mode={c.多选 ? "multiple" : undefined}
+                value={c.多选 ? c.值 : c.值[0]}
+                options={c.选项.map((v) => ({ value: v, label: v, title: v }))}
+                onChange={(v: string | string[]) => 改条({ 值: Array.isArray(v) ? v : v ? [v] : [] })}
+              />
+              {c.覆盖 && !c.追加 && <span className="prop-f-warn">沟通里说的和现在不一样，默认不勾</span>}
+              {c.追加 && <span className="prop-f-v">在原有的基础上增加</span>}
+              <Src来源句 text={`沟通里：${c.来源}`} title={c.来源} />
+            </F>
+          );
+        })}
+
       {/* 删客户：名字一行「…」悬停看全；删回款：日期、金额、项目名整句折行（删了不能恢复，375 下不能截掉日期金额，11-20 审查） */}
       {(draft.kind === "customer_delete" || draft.kind === "payment_delete") && (
         <F label="删除">
@@ -228,10 +252,38 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
   );
 }
 
-/** 和 ProposalCard 的 Field 同一套样式（prop-f），这里不要逐项勾 */
-function F({ label, children, block, 现值 }: { label: string; children: React.ReactNode; block?: boolean; 现值?: string }) {
+/** 补画像来源句：一行 + 省略号（.fulltext），桌面悬停由全站 TruncTip 出全文；触屏没有悬停，点一下展开、再点或点外面收起 */
+function Src来源句({ text, title }: { text: string; title: string }) {
+  const [开, set开] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!开) return;
+    const 外 = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) set开(false);
+    };
+    document.addEventListener("pointerdown", 外);
+    return () => document.removeEventListener("pointerdown", 外);
+  }, [开]);
   return (
-    <div className={`prop-f${block ? " prop-f-block" : ""}`}>
+    <span
+      ref={ref}
+      className={`prop-f-v prop-f-src fulltext${开 ? " is-open" : ""}`}
+      title={title}
+      role="button"
+      tabIndex={0}
+      aria-expanded={开}
+      onClick={() => set开(!开)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && (e.preventDefault(), set开(!开))}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** 和 ProposalCard 的 Field 同一套样式（prop-f），这里不要逐项勾 */
+function F({ label, children, block, 现值, wrapSrc }: { label: string; children: React.ReactNode; block?: boolean; 现值?: string; wrapSrc?: boolean }) {
+  return (
+    <div className={`prop-f${block ? " prop-f-block" : ""}${wrapSrc ? " prop-f-wrapsrc" : ""}`}>
       <span className="prop-f-l">{label}</span>
       {现值 !== undefined && (
         <span className="prop-f-was">

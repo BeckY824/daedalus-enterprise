@@ -12,7 +12,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-pool";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
-import { 订单展示金额 } from "@/lib/project/order-amount";
+import { 合计金额 } from "@/lib/project/order-amount";
 
 /**
  * 区间 = 地址栏「自定义」那一段（日期段界() 算好的两个瞬间）；不带就只算三个预设档。
@@ -28,7 +28,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
     渠道ids,
     行.map((p) => ({
       channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
-      phase: p.phase, result: p.result, amount: 订单展示金额(p).数, currency: 订单展示金额(p).币种, createdAt: p.createdAt,
+      phase: p.phase, result: p.result, amount: 合计金额(p).数, currency: 合计金额(p).币种, createdAt: p.createdAt,
       ...(是补建(p) ? { 补建: true } : {}),
       判定: p.entLeadVerify?.verdict ?? null,
       // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）

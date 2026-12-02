@@ -9,6 +9,7 @@ import { 后售项目们 } from "./after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 页签、列表「当前节点」上写的节点：有结局写结局，异常写「异常 · 节点」（同客户详情项目区页签） */
 export const 节点字 = (p: { node: string; result: string | null }) => (p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node);
@@ -174,10 +175,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     if (!能看.length) return null;
     // 再经限定层核一遍（同 我能看的项目们）：只核内存里筛剩下的那几个。
     // 500 个一批（32C）：受限身份的范围层带否定条件，Prisma 拆不了过 999 个参数的 IN，宽词（如搜「1」）一句带全会报 P2029、整页打不开（同 carry-over-db 带走公海项目）
-    const 核过: { customerId: string }[] = [];
-    for (let i = 0; i < 能看.length; i += 500) {
-      核过.push(...(await prisma.project.findMany({ where: { id: { in: 能看.slice(i, i + 500).map((p) => p.id) }, pooledAt: null }, select: { customerId: true } })));
-    }
+    const 核过 = await 分段查(能看.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: null }, select: { customerId: true } }));
     return 核过.length ? 名单(核过.map((p) => p.customerId)) : null;
   };
 }

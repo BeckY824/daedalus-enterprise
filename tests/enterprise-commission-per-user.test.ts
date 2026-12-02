@@ -4,6 +4,7 @@
  * 读写都规整（坏的、负的、超 100、三位小数那项不算）；离职（停用）的人的单设不算；只有总管理能改（11-01 起只认业务角色），改了进操作记录；
  * 只交改了的人、别人原样；算提成、项目提成卡、赢单固定三处一个顺序；开关关着照旧。
  */
+import { 金额 } from "@/lib/currency";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -192,7 +193,7 @@ describe("离职（停用）的人", () => {
     const t = (await 卡())!;
     expect([t.比例, t.单设, t.预估?.合计]).toEqual([默认提成比例, null, 8000]);
     // 停用的人没有业务角色，自己推不了节点（11-01）；这里直接走赢单那一步的提成挂钩
-    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, "商机", "订单"));
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "商机", node: "首款支付" }, { phase: "订单", node: "生产备货" }, { id: 乙 }));
     expect(await 固定()).toMatchObject({ fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 8000 });
   });
 
@@ -270,5 +271,57 @@ describe("开关关着照旧", () => {
     expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: expect.stringContaining("没开") });
     expect(await 存的()).toBeNull();
     expect(await 记录()).toEqual([]);
+  });
+});
+
+describe("退出订单清掉已固定的实际提成（E-531）：写操作记录", () => {
+  const 清记录 = () => prisma.auditLog.findMany({ where: { action: "clear-commission", entityId: 项目id } });
+  it("清 1 条有金额：1 条记录，操作人、从哪到哪、条数、金额合计都在", async () => {
+    await 赢单();
+    const 合计 = (await 固定()).fixedTotal!;
+    expect(合计).toBeGreaterThan(0);
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(记[0]).toMatchObject({ userId: 乙, userName: "乙", entity: "Project" });
+    expect(JSON.parse(记[0].detail!)).toEqual({ 操作人id: 乙, 从阶段: "订单", 从节点: "生产备货", 到阶段: "商机", 到节点: "首款支付", 项目: (await prisma.project.findUnique({ where: { id: 项目id } }))!.name, 清掉条数: 1, 清掉金额合计: 合计, 币种: expect.any(String) });
+    // 摘要里的金额带 ¥ 和千分位（E-540），detail 里仍是数值
+    expect(记[0].summary).toContain(`合计 ${金额(合计)}`);
+    expect(记[0].summary.startsWith("清掉 1 条已固定提成，合计 ")).toBe(true);
+  });
+  it("没固定过（0 条）：清不到东西，不写记录", async () => {
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect(await 清记录()).toHaveLength(0);
+  });
+  it("固定过但合计为空的一条：条数照算，金额只加非空的（这条按 0）", async () => {
+    await 赢单();
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { fixedTotal: null } });
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: 乙 }));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(JSON.parse(记[0].detail!)).toMatchObject({ 清掉条数: 1, 清掉金额合计: 0 });
+  });
+  it("操作人 id 为空串：照样清、写记录（名字回落「系统」）、事务不回滚；给了 at 就用它", async () => {
+    await 赢单();
+    const at = new Date("2026-01-02T03:04:05Z");
+    await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "首款支付" }, { id: "" }, at));
+    expect((await 固定()).fixedAt).toBeNull();
+    const 记 = await 清记录();
+    expect(记).toHaveLength(1);
+    expect(记[0]).toMatchObject({ userName: "系统" });
+    expect(记[0].at).toEqual(at);
+  });
+});
+
+describe("未填底价提示按能不能填分两句（11-29；E-560 挪到项目头部）", () => {
+  it("头部标记：能填的点一下去底价格，不能填的（如组员）只看；提成卡里不再重复一条", async () => {
+    const { readFileSync } = await import("node:fs");
+    const 头 = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
+    expect(头).toContain("p.底价提示.能填 ? \"这个订单还没填底价，填上就固定提成，点一下去填\"");
+    expect(头).toContain("由项目负责人填");
+    const 卡 = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
+    expect(卡).not.toContain("未填底价，请补上");
   });
 });

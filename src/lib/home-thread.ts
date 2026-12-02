@@ -86,6 +86,8 @@ type 屏 = {
   turns: Turn[];
   /** 这一屏是哪条对话。null = 还没落过库的新对话（问第一句时才会建出来） */
   对话id: string | null;
+  /** 这一屏的第一问刚落库认领上的那条对话 id；列表里还没有它的真行时，中栏继续占着那一行（见 useJustClaimed）。载入 / 新起 / 删掉时清 */
+  刚认领?: string | null;
   /**
    * 已经落过库的那几轮。**必须和 turns 放在一起（模块级），不能放组件的 ref 里**——
    * 见 认落() 的说明。
@@ -122,6 +124,7 @@ export function 载入对话(scope: string, id: string | null, 历史: Turn[]): 
   const s = 取(scope);
   if (id !== null && id === s.对话id) return false;
   s.对话id = id;
+  s.刚认领 = null;
   s.turns = 历史;
   // 从库里读回来的本来就在库里，认掉，别再落一遍
   s.已落 = new Set(历史.map((t) => t.id));
@@ -154,6 +157,20 @@ export function 认领对话(scope: string, id: string) {
   const s = 取(scope);
   if (s.对话id === id) return;
   s.对话id = id;
+  s.刚认领 = id;
+  notify();
+}
+
+/** 这一屏刚认领上的对话 id（只有第一问落库那一下会有）；没有 = null */
+export function useJustClaimed(scope: string): string | null {
+  return useSyncExternalStore(subscribe, () => 屏们.get(scope)?.刚认领 ?? null, () => null);
+}
+
+/** 真行到了：认领只管「真行到之前」那一段，用完清掉，之后再没有这条也不能把占位变回来 */
+export function 清刚认领(scope: string) {
+  const s = 屏们.get(scope);
+  if (!s || !s.刚认领) return;
+  s.刚认领 = null;
   notify();
 }
 
@@ -206,6 +223,7 @@ export function 新起一屏(scope: string) {
   const s = 取(scope);
   s.turns = [];
   s.对话id = null;
+  s.刚认领 = null;
   s.已落.clear();
   notify();
 }
@@ -231,6 +249,7 @@ export function 删掉对话的屏(id: string): string[] {
     清掉.push(...s.turns.map((t) => t.id));
     s.turns = [];
     s.对话id = null;
+    s.刚认领 = null;
     s.已落.clear();
   }
   // 一屏都没动就别通知：白走一圈渲染

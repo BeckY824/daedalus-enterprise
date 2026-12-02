@@ -14,6 +14,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 同名们 } from "./stage-dict";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 撤培育计划要的几张表（事务里的完整 tx 也行；市场分配那头的 tx 是 Pick 出来的，放宽到这几张） */
 export type 撤用库 = Pick<Prisma.TransactionClient, "followPlan" | "auditLog" | "user" | "entNotice">;
@@ -46,13 +47,10 @@ export async function 撤培育计划们(tx: 撤用库, me: { id: string }, proj
   if (!ids.length) return 0;
   // 看全部：计划挂在项目负责人名下，操作人（市场成员、同事、系统）的限定读写碰不到别人的行——按组织看客户开着时会一行没撤到（同 market-assign-node.ts）
   return 看全部(async () => {
-    const 们 = [];
-    for (let i = 0; i < ids.length; i += 500) {
-      们.push(...(await tx.followPlan.findMany({
-        where: { projectId: { in: ids.slice(i, i + 500) }, autoBy: 培育计划来源, done: false },
-        select: { id: true, subject: true, plannedAt: true, customerId: true, ownerId: true, projectId: true },
-      })));
-    }
+    const 们 = await 分段查(ids, (段) => tx.followPlan.findMany({
+      where: { projectId: { in: 段 }, autoBy: 培育计划来源, done: false },
+      select: { id: true, subject: true, plannedAt: true, customerId: true, ownerId: true, projectId: true },
+    }));
     if (!们.length) return 0;
     const 删了 = new Set<string>();
     for (let i = 0; i < 们.length; i += 500) {

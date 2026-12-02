@@ -7,6 +7,7 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
 import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
@@ -328,7 +329,7 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
     if (!按人.size) return;
     const 人们 = await prisma.user.findMany({ where: { id: { in: [...按人.keys(), 操作人, 新] } }, select: { id: true, name: true, active: true } });
     const 人 = new Map(人们.map((u) => [u.id, u]));
-    const 客户们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(在推.map((p) => p.customerId))] } }, select: 显名列 }));
+    const 客户们 = await 看全部(() => 分段查([...new Set(在推.map((p) => p.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })));
     const 客户名 = new Map(客户们.map((x) => [x.id, 客户显名(x)]));
     for (const [同事, 们] of 按人) {
       if (!人.get(同事)?.active) continue;
@@ -351,7 +352,8 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
 async function 看得到这些项目(userId: string, projectIds: readonly string[]): Promise<Set<string>> {
   try {
     const { 以谁的身份 } = await import("./visibility");
-    const rows = await 照限定(() => 以谁的身份(userId, () => prisma.project.findMany({ where: { id: { in: [...projectIds] } }, select: { id: true } })));
+    // 受限身份查 Project 时限定层自动加 OR [... pooledAt not null]：in 超 999 个会报 P2029，走分段查（被下面的 catch 吞掉就等于链接悄悄丢了）
+    const rows = await 照限定(() => 以谁的身份(userId, () => 分段查([...projectIds], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true } }))));
     return new Set(rows.map((r) => r.id));
   } catch (e) {
     console.warn("[通知] 项目可见没判成，不带链接：", e instanceof Error ? e.message : e);

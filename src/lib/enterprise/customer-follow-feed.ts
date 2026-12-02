@@ -11,7 +11,9 @@
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
 import { 改过的沟通们 } from "./follow-edited";
+import { 未计入原因们 } from "./meaningless-dup";
 import { 沟通附件们 } from "@/lib/attachments";
+import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
@@ -424,22 +426,25 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   // 本人售后那几条里 30 分钟内的（本人限时改，follow-perm.ts）：沟通类型、不是导入 / 系统留痕；没有就不查
   const 现在 = new Date();
   const 限时候选 = 本人售后 ? 页.filter((f) => 是本人售后(f) && 要挂项目的类型(f.type) && 本人限时可改of(本人售后.me, f, 现在)) : [];
-  const [改过的, 附件表, 系统的] = await Promise.all([
+  const 删权组织 = 挂项目的.length ? await 权限组织() : null;
+  const [改过的, 附件表, 系统的, 未计入] = await Promise.all([
     改过的沟通们(页.map((f) => f.id)),
     挂项目的.length ? 沟通附件们(prisma, 挂项目的) : Promise.resolve(new Map<string, 附件[]>()),
     限时候选.length ? 系统记的沟通们(限时候选) : Promise.resolve(new Set<string>()),
+    未计入原因们(页.map((f) => f.id)),
   ]);
   const 可改到 = new Map(限时候选.filter((f) => !系统的.has(f.id)).map((f) => [f.id, 本人可改到(f.createdAt).toISOString()]));
   return {
     rows: 页.map((f) => {
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f);
-      const 附 = 带附件(f) ? 附件表.get(f.id) : undefined;
+      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
+      const 附 = 带附件(f) ? 附件表.get(f.id)?.map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {
         ...行, opportunity: f.customerId === customerId ? 行.opportunity : null, 项目: pid ? { id: pid, 名: 项目们.get(pid) ?? 本人们.get(pid) ?? "" } : null,
-        ...(改过的.has(f.id) ? { 已修改: true } : {}), ...(附?.length ? { 附件: 附 } : {}),
+        ...(改过的.has(f.id) ? { 已修改: true } : {}), ...(未计入.has(f.id) ? { 未计入: 未计入.get(f.id) } : {}), ...(附?.length ? { 附件: 附 } : {}),
         ...(本人 ? { 本人售后: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
       };
     }),
