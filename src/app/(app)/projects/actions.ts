@@ -279,7 +279,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }
 
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 记重复标记, 清历史隐藏标记);
+    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
@@ -469,7 +469,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   }
 
   const 建了: Partial<建好的客户> = {};
-  const 建 = 只建客户接着建(me, 好, 建了, 补潜客培育, 记重复标记, 清历史隐藏标记);
+  const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）
   const 接着 = 登记接着建((tx, customerId) => 看全部(async () => {
     for (const 号 of 要查) {
