@@ -27,7 +27,9 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
-import { 重复咨询沉睡口径, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
+import { 重复咨询沉睡口径, 重复咨询换人冷却天数, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
+import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
 import { 系统 } from "@/lib/project/timeout";
@@ -309,5 +311,149 @@ describe("同号再次录入撞到客户", () => {
     const r = await 录(x.市场);
     expect(r.走 && r.自动分配).toBeUndefined();
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+});
+
+/** E-706 第 2 阶段：出口 C（市场成员查号码撞上同事客户建「重复咨询」线索）遇沉睡客户 + 防反复换冷却 */
+describe("出口 C 遇沉睡客户", () => {
+  const 沟通 = { type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00" } as const;
+  const 当 = (u: 人) => { mocks.user = { ...u, role: "SALES" } as never; };
+  const 交 = async (我: 人, 渠道: string) => {
+    当(我);
+    忘掉企业版范围();
+    const r = await 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道, 对接人: { 撞上的: true } });
+    忘掉企业版范围();
+    await 等通知推完();
+    return r;
+  };
+  async function 出口场(opt: { 另有项目?: boolean } = {}) {
+    const x = await 现场(opt);
+    const 渠道2 = await prisma.channel.create({ data: { name: "小红书|笔记", channelOwnerId: x.市场.id } });
+    return { ...x, 渠道2: 渠道2.id };
+  }
+  const 项目数 = (customerId: string) => prisma.project.count({ where: { customerId } });
+
+  it("开关开 + 沉睡：不建线索、项目换人、沟通记到项目（系统留痕、不算有效沟通）、名额只记一次", async () => {
+    const x = await 出口场();
+    await 开开关();
+    await 沉睡着();
+    当(x.市场);
+    const 框 = await 出口C框数据("手机号", 号码);
+    expect(框.ok && 框.沉睡预告).toBe(出口C沉睡预告话);
+    const r = await 交(x.市场, x.渠道2);
+    expect(r).toMatchObject({ ok: true, 没建: true });
+    expect(r.ok && r.提示).toContain("小乙");
+    expect(r.ok && r.提示).toContain("没有新建线索");
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
+    // 沟通记到项目上，记录人仍是市场成员
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f).toMatchObject({ ownerId: x.市场.id });
+    expect(f.title.startsWith("同号再次录入")).toBe(true);
+    expect(f.content).toContain("老客户来电问新一期报价");
+    expect(await prisma.followUpProject.findFirst({ where: { followUpId: f.id } })).toMatchObject({ projectId: x.项目.id, node: 同号节点 });
+    expect(await prisma.entFollowUpFirstValid.count({ where: { followUpId: f.id } })).toBe(0);
+    // 名额只记一次（分项目给记的那条）
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+    expect(await prisma.entLeadAssign.findFirstOrThrow({})).toMatchObject({ projectId: x.项目.id, toUserId: x.候选.id, counted: true });
+    // 没有待补建记录
+    expect(await prisma.auditLog.count({ where: { action: "unbuilt_failed" } })).toBe(0);
+    // 新负责人收到分配通知；不拨三态钟
+    expect((await 通知们(x.候选.id)).some((n) => n.kind === "自动分配")).toBe(true);
+    expect(await 首次沉睡已触发(x.客户.id)).toBe(true);
+    // 10 分钟内同人再交：认前一次，不落到新建线索、不再换
+    const 再 = await 交(x.市场, x.渠道2);
+    expect(再).toMatchObject({ ok: true, 没建: true });
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+  });
+
+  it("沉睡但开关关着：出口 C 原样新建「重复咨询」线索", async () => {
+    const x = await 出口场();
+    await 沉睡着();
+    当(x.市场);
+    const 框 = await 出口C框数据("手机号", 号码);
+    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    const r = await 交(x.市场, x.渠道2);
+    expect(r).toMatchObject({ ok: true, 负责人: "小甲" });
+    expect(r.ok && "没建" in r).toBe(false);
+    expect(await 项目数(x.客户.id)).toBe(2);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+
+  it("开关开着但客户活跃（未触发）：原出口 C 流程，无预告", async () => {
+    const x = await 出口场();
+    await 开开关();
+    await 活跃着();
+    当(x.市场);
+    const 框 = await 出口C框数据("手机号", 号码);
+    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    const r = await 交(x.市场, x.渠道2);
+    expect(r).toMatchObject({ ok: true, 负责人: "小甲" });
+    expect(await 项目数(x.客户.id)).toBe(2);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry", ownerId: x.负责人.id } })).toBe(1);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+
+  it("挑不到人：退回原出口 C 流程（新建线索），另通知销售管理和系统管理员", async () => {
+    const x = await 出口场();
+    await 开开关();
+    await 沉睡着();
+    const { 自动分配不参与key } = await import("@/lib/enterprise/lead-assign");
+    await setSetting(自动分配不参与key, { [x.候选.id]: "禁止", [x.销管.id]: "禁止", [x.总管.id]: "禁止" });
+    invalidateSettingsCache();
+    const r = await 交(x.市场, x.渠道2);
+    expect(r).toMatchObject({ ok: true, 负责人: "小甲" });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
+    expect((await 通知们(x.销管.id)).filter((n) => n.title.includes("挑不到人"))).toHaveLength(1);
+  });
+
+  it("防反复换：换过后 7 天内再有人重复咨询（同号再次录入）不再换；过了冷却再换", async () => {
+    expect(重复咨询换人冷却天数).toBe(7);
+    const x = await 出口场();
+    const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
+    await 开开关();
+    await 沉睡着();
+    // 第一次：小甲 → 小乙
+    expect((await 录(x.市场)).走 && true).toBe(true);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+    // 冷却内：同号再次录入照旧并到现负责人（小乙）
+    const 二 = await 录(市场2);
+    expect(二.走 && 二.自动分配).toBeUndefined();
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+    // 6 天前换的：仍在冷却；8 天前换的：过了，再换
+    const 痕 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: x.项目.id, kind: "transfer" } });
+    await prisma.projectNodeLog.update({ where: { id: 痕.id }, data: { at: new Date(Date.now() - 6 * 86_400_000) } });
+    const 三 = await 录(市场2, "6 天后又来问");
+    expect(三.走 && 三.自动分配).toBeUndefined();
+    await prisma.projectNodeLog.update({ where: { id: 痕.id }, data: { at: new Date(Date.now() - 8 * 86_400_000) } });
+    // 换回去要避开 10 分钟幂等窗：换个录入人
+    const 市场3 = await 造人("mkt3", "小辛", "channel_ops", null);
+    const 四 = await 录(市场3, "8 天后又来问");
+    expect(四.走 && 四.自动分配).toEqual({ 原: "小乙", 新: "小甲" });
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+
+  it("防反复换：冷却内出口 C 不换、框无预告、走原流程新建线索", async () => {
+    const x = await 出口场();
+    const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
+    await 开开关();
+    await 沉睡着();
+    await 录(x.市场);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    当(市场2);
+    const 框 = await 出口C框数据("手机号", 号码);
+    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    const c = await 交(市场2, x.渠道2);
+    expect(c.ok && "没建" in c).toBe(false);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
+    expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(1);
   });
 });

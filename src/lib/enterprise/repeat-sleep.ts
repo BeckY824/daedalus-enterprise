@@ -1,5 +1,5 @@
 /**
- * 重复咨询遇沉睡客户自动分配（E-706，第 1 阶段：同号再次录入这一处，覆盖所有人工录入入口；出口 C 是第 2 阶段、这里不碰）。
+ * 重复咨询遇沉睡客户自动分配（E-706：第 1 阶段同号再次录入，覆盖所有人工录入入口；第 2 阶段出口 C，见 customers/repeat-inquiry-actions.ts）。
  *
  * 客户原话：重复咨询撞到「首次沉睡提醒已触发」的客户，不再并到现负责人名下，改按自动分配换一位销售。
  * 客户还没回口径，下面的默认口径都集中在 重复咨询沉睡口径 / 是已触发 / 录入人不触发 里，改口径只改这几处。
@@ -15,8 +15,11 @@
  * - 通知：新项目负责人（分配通知）、原项目负责人、客户负责人（若不同）；录入人看到的反馈由同号再次录入拼
  * - 开关 重复咨询遇沉睡客户自动分配（repeat-sleep-switch.ts），默认关；关着时行为与没有这个功能完全一致
  *
- * 入口：同号再次录入（same-number-collab.ts）找到目标之后、写留痕之前调一次；导入、飞书 / 钉钉同步走 同号只记备注，不触发。
- * 第 2 阶段（出口 C）要接的就是 重复咨询遇沉睡自动分配 这一个函数：不用另写判定和换人。
+ * - 防反复换（第 2 阶段）：同一个项目被本规则换过后 重复咨询换人冷却天数 天内，再有人重复咨询不再换（照旧并到现负责人）。
+ *   判据 = 该项目上本规则写的转让痕（ProjectNodeLog kind=transfer、reason 带 重复咨询沉睡口径.理由，系统操作人写的），不新增表
+ *
+ * 入口：同号再次录入（same-number-collab.ts）找到目标之后、写留痕之前调一次；出口 C（市场撞号建「重复咨询-NO.xxx」）在建线索之前调一次；
+ * 导入、飞书 / 钉钉同步走 同号只记备注，不触发。两处都只调 重复咨询遇沉睡自动分配 这一个函数：不用另写判定和换人。
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -34,8 +37,12 @@ import { 读一位三态 } from "./tri-state-hold";
 import { 分段查 } from "./tri-state-db";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
 import { 出口C没人接收件人 } from "./repeat-inquiry";
+import { 规则开着 } from "./rules";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
 import type { 三态 } from "./tri-state";
+
+/** 同一个项目被本规则换过后，这么多天内再有人重复咨询不再换（防反复换；E-706 第 2 阶段） */
+export const 重复咨询换人冷却天数 = 7;
 
 /** 默认口径集中在这里 */
 export const 重复咨询沉睡口径 = {
@@ -81,7 +88,7 @@ export async function 挑要换的项目(customerId: string): Promise<要换的�
   return null;
 }
 
-type 客户参 = { id: string; name: string | null; shortName?: string | null; customerNo?: number | null; salesOwnerId: string };
+export type 客户参 = { id: string; name: string | null; shortName?: string | null; customerNo?: number | null; salesOwnerId: string };
 
 export type 自动分配结果 =
   | { 换了: false; 原因: string }
@@ -111,15 +118,48 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
   }
 }
 
-async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
-  if (!企业版()) return 退回("没开企业版");
-  if (!(await 重复咨询沉睡开着())) return 退回("开关关着");
-  if (待分配) return 退回("待分配的线索");
-  if (录入人不触发(我.id, "", 客户.salesOwnerId)) return 退回("录入人是客户负责人");
-  if (!(await 首次沉睡已触发(客户.id, 现在))) return 退回("客户不在沉睡");
+/** 这个项目最近 冷却天数 天内被本规则换过人没有（读转让痕：系统操作人写的、理由带本规则的名） */
+export async function 冷却中(projectId: string, 现在: Date = new Date()): Promise<boolean> {
+  const 起 = new Date(现在.getTime() - 重复咨询换人冷却天数 * 86_400_000);
+  const 痕 = await prisma.projectNodeLog.findFirst({
+    where: { projectId, kind: "transfer", reason: { contains: 重复咨询沉睡口径.理由 }, at: { gte: 起 } },
+    select: { id: true },
+  });
+  return !!痕;
+}
+
+type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string };
+
+/** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
+export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date }): Promise<判结果> {
+  const { 我id, 客户, 待分配, 现在 } = 参;
+  if (!企业版()) return { ok: false, 原因: "没开企业版" };
+  if (!(await 重复咨询沉睡开着())) return { ok: false, 原因: "开关关着" };
+  if (待分配) return { ok: false, 原因: "待分配的线索" };
+  if (录入人不触发(我id, "", 客户.salesOwnerId)) return { ok: false, 原因: "录入人是客户负责人" };
+  if (!(await 首次沉睡已触发(客户.id, 现在))) return { ok: false, 原因: "客户不在沉睡" };
   const 项目 = await 挑要换的项目(客户.id);
-  if (!项目) return 退回("没有能换的线索阶段项目");
-  if (录入人不触发(我.id, 项目.ownerId, 客户.salesOwnerId)) return 退回("录入人是现项目负责人");
+  if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
+  if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
+  if (await 冷却中(项目.id, 现在)) return { ok: false, 原因: "这个项目刚被换过，冷却中" };
+  if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
+  return { ok: true, 项目 };
+}
+
+/** 出口 C 框打开时预告用：这位客户现在交上去会不会被直接换人。出任何错都当不会（不挡框） */
+export async function 会自动分配(我id: string, 客户: 客户参): Promise<boolean> {
+  try {
+    return (await 看全部(() => 判能换({ 我id, 客户 }))).ok;
+  } catch (e) {
+    console.warn("[重复咨询遇沉睡自动分配] 预告判定出错，当不换", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
+  const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在 });
+  if (!判.ok) return 退回(判.原因);
+  const 项目 = 判.项目;
 
   const 附 = `${重复咨询沉睡口径.理由}（${项目.负责人名} 名下的客户已进入沉睡待定，${我.name} 再次录入了同一号码）`;
   const r = await 重复咨询转出(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 附);
