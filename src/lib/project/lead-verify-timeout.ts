@@ -153,7 +153,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         if (!原起 || 原起.getTime() < 生效.getTime()) continue;
         const 重起 = 并重起.get(v.projectId);
         const 起 = 重起 && 重起.getTime() > 原起.getTime() ? 重起 : 原起;
-        const 可落定 = 落定开 && !!落定生效 && 起.getTime() >= 落定生效.getTime();
+        const 可落定 = 落定开 && !!落定生效 && 原起.getTime() >= 落定生效.getTime(); // 判原起：只落「拨开之后才起钟」的；跨并结束重起的钟只管顺延提醒，不把拨开前的老行变成可落定
         const 头 = 键头(v.projectId, 起);
         const 末提醒 = await prisma.entNotice.findFirst({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
         const 做 = 该做({ since: 起, overdueAt: 末提醒?.createdAt ?? null }, 现在);
