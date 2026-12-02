@@ -52,4 +52,16 @@ describe("写 lastFollowAt 的地方要同时清历史隐藏标记", () => {
   it("现有 10 个入口都被扫到（正则没失效）", () => {
     for (const f of 必调) expect(写的, f).toContain(f);
   });
+
+  it("向导接着建 / 只建客户接着建 在 src 下的调用都传了 清历史隐藏标记", () => {
+    const 漏传: string[] = [];
+    for (const f of 文件们) {
+      if (!f.startsWith("src/") || f === "src/lib/project/wizard.ts") continue;
+      const s = 读(f);
+      for (const m of s.matchAll(/\b(?:向导接着建|只建客户接着建)\(([^;)\n]+)/g)) {
+        if (!m[1].includes("清历史隐藏标记")) 漏传.push(`${f}: ${m[0]}`);
+      }
+    }
+    expect(漏传).toEqual([]);
+  });
 });
