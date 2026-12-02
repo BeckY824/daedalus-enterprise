@@ -17,7 +17,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import {
-  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 超时时限们, 超时短沟通提示,
+  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示,
 } from "@/lib/enterprise/reply-overdue";
 import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体 } from "@/lib/enterprise/cn-workday";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
@@ -114,6 +114,24 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     // 盘点：下一步不是转；首页「离超时」不再有转走倒计时
     const 行 = (await 盘点超时链(京("2026-11-20 21:31"))).find((r) => r.id === id);
     expect(行?.下一步 ?? null).toBeNull();
+  });
+
+  it("重启（清内存）且站内转满通知被清理后再扫：不重发，靠操作日志留痕认「发过」", async () => {
+    const id = await 建线索(甲, 市场成员, 京("2026-11-20 15:00"));
+    await 走三次();
+    await 超时转扫一遍(京("2026-11-20 20:30"));
+    await 超时转扫一遍(京("2026-11-20 21:00"));
+    expect(await 满通知(市管.id)).toHaveLength(1);
+    const 痕 = await prisma.auditLog.findMany({ where: { action: 转满提醒留痕动作, entity: "Project", entityId: id } });
+    expect(痕).toHaveLength(1);
+    expect(JSON.parse(痕[0].detail!)).toEqual({ to: 市管.id });
+    // 模拟重启 + 通知表被清理
+    忘掉已提醒转满();
+    await prisma.entNotice.deleteMany({ where: { userId: 市管.id, dedupeKey: { startsWith: 转满汇总前缀 } } });
+    await 超时转扫一遍(京("2026-11-20 21:01"));
+    await 超时转扫一遍(京("2026-11-20 21:30"));
+    expect(await 满通知(市管.id)).toHaveLength(0);
+    expect(await prisma.auditLog.count({ where: { action: 转满提醒留痕动作, entityId: id } })).toBe(1);
   });
 
   it("历史起算类型的线索（没有分配记录、老线索进链）同样只自动转 3 次：转满后留最后一位、只提醒建线索人的直属市场管理", async () => {
