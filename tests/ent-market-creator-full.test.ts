@@ -387,4 +387,67 @@ describe("Even E-745：市场成员对自己（市场管理含直属下级）创
       invalidateSettingsCache();
     }
   });
+
+  it("9. 33,000 条导入跟进不爆 SQL 变量上限：能看到 2 条非导入的，导入的照基线", async () => {
+    const cBulk = (await raw.customer.create({
+      data: { name: "海量导入客户", phone: "", salesOwnerId: 销售A, creator: { create: { userId: 渠运 } } },
+    })).id;
+    const pBulk = (await raw.project.create({
+      data: { name: "P-海量销售", customerId: cBulk, ownerId: 销售A, creatorId: 销售A },
+    })).id;
+    const bBulk = await raw.entImportBatch.create({ data: { source: "xlsx", userId: 渠运, status: "完成" } });
+
+    const 总数 = 33000;
+    const 批大小 = 1000;
+    const 基准时间 = Date.UTC(2026, 10, 20, 0, 0, 0);
+    for (let start = 0; start < 总数; start += 批大小) {
+      const len = Math.min(批大小, 总数 - start);
+      const ids = Array.from({ length: len }, (_, k) => `e745_bulk_${start + k}`);
+      await raw.followUp.createMany({
+        data: ids.map((id, k) => ({
+          id,
+          type: "PHONE",
+          title: `导入-${start + k}`,
+          content: `导入正文-${start + k}`,
+          customerId: cBulk,
+          ownerId: 销售A,
+          occurredAt: new Date(基准时间 + (start + k) * 1000),
+        })),
+      });
+      await raw.entImportRow.createMany({
+        data: ids.map((id, k) => ({
+          batchId: bBulk.id,
+          entity: "followup",
+          externalId: `bulk-${start + k}`,
+          targetId: id,
+          kind: "create",
+          written: "{}",
+        })),
+      });
+      const 挂项目 = ids.filter((_, k) => start + k > 0);
+      if (挂项目.length) {
+        await raw.followUpProject.createMany({
+          data: 挂项目.map((id) => ({ followUpId: id, projectId: pBulk, node: "潜客培育" })),
+        });
+      }
+    }
+
+    const fSalesNonImp = await 造跟进({ customerId: cBulk, ownerId: 销售A, title: "海量销售非导入", 分: 58, projectId: pBulk, 带图: true });
+    const fQyNonImp = await 造跟进({ customerId: cBulk, ownerId: 渠运, title: "海量渠运非导入", 分: 59, projectId: pBulk });
+
+    const 期望 = ["e745_bulk_0", fSalesNonImp, fQyNonImp].sort();
+
+    const 跨条 = await 作为(渠运, () => 跨客户跟进可见条件({ id: 渠运, role: "SALES" }));
+    const 跨查 = await 作为(渠运, () => prisma.followUp.findMany({ where: { AND: [{ customerId: cBulk }, ...(跨条 ? [跨条] : [])] }, select: { id: true } }));
+    expect(跨查.map((x) => x.id).sort()).toEqual(期望);
+
+    const 页 = await 作为(渠运, () => 客户沟通汇总({ id: 渠运, role: "SALES" }, cBulk));
+    expect(页.被遮).toBeUndefined();
+    expect(页.rows.map((x) => x.id).sort()).toEqual(期望);
+    expect(页.rows.find((x) => x.id === fSalesNonImp)?.附件?.length).toBe(1);
+
+    const 单条 = await 作为(渠运, () => 客户跟进可见条件({ id: 渠运, role: "SALES" }, cBulk));
+    const 单查 = await 作为(渠运, () => prisma.followUp.findMany({ where: { AND: [{ customerId: cBulk }, ...(单条 ? [单条] : [])] }, select: { id: true } }));
+    expect(单查.map((x) => x.id).sort()).toEqual(期望);
+  }, 30000);
 });

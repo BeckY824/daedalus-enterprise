@@ -233,22 +233,21 @@ export async function 是导入旧跟进们(followUpIds: readonly string[]): Pro
   return out;
 }
 
-/** 某位客户名下导入建的旧跟进 id（按 customerId 索引 + 两张导入表索引） */
-export async function 客户导入旧跟进ids(customerId: string): Promise<string[]> {
+/** 某位客户名下非导入的跟进 id（没删的；按 customerId + deletedAt 索引 + 两张导入表索引） */
+export async function 客户非导入跟进ids(customerId: string): Promise<string[]> {
   const rows = await 看全部(() => defaultClient.$queryRawUnsafe<{ id: string }[]>(
     `SELECT f."id" AS id FROM "FollowUp" f
      WHERE f."customerId" = ?
-       AND (
-         EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
-         OR EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")
-       )`,
+       AND f."deletedAt" IS NULL
+       AND NOT EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
+       AND NOT EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")`,
     customerId,
   ));
   return rows.map((r) => r.id);
 }
 
-/** 这几位创建人名下客户的所有导入建的旧跟进 id（跨客户 AI 条件用） */
-export async function 创建人们客户导入旧跟进ids(creatorIds: readonly string[]): Promise<string[]> {
+/** 这几位创建人名下客户的所有非导入跟进 id（没删的；跨客户 AI 条件用） */
+export async function 创建人们客户非导入跟进ids(creatorIds: readonly string[]): Promise<string[]> {
   const out: string[] = [];
   for (const 段 of 分片(creatorIds, 400)) {
     const 占位 = 段.map(() => "?").join(", ");
@@ -256,10 +255,9 @@ export async function 创建人们客户导入旧跟进ids(creatorIds: readonly 
       `SELECT f."id" AS id FROM "FollowUp" f
        JOIN "CustomerCreator" cc ON cc."customerId" = f."customerId"
        WHERE cc."userId" IN (${占位})
-         AND (
-           EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
-           OR EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")
-         )`,
+         AND f."deletedAt" IS NULL
+         AND NOT EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
+         AND NOT EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")`,
       ...段,
     ));
     for (const r of rows) out.push(r.id);
