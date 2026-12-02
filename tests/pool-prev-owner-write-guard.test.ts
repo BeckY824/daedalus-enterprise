@@ -34,7 +34,7 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
   "src/lib/project/db.ts": { 总: 6 },
   "src/lib/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
-  "src/lib/owner-log-db.ts": { 总: 5 },
+  "src/lib/owner-log-db.ts": { 总: 6 },
   "src/lib/enterprise/pool-owner-backfill.ts": { 总: 1 },
   "src/lib/enterprise/pool-link.ts": { 总: 2 },
   "src/lib/enterprise-import/apply.ts": { 总: 2 },
@@ -62,12 +62,12 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
     ],
     放回人: /await 记放回人\(/g, 放回人次数: 2,
   },
-  // 记换负责人 里 kind 是变量，pool-release 时调 记客户放回人（一处）；kind: "pool-release" 的 3 处都是读（where）
+  // 记换负责人 里 kind 是变量，pool-release 时调 记客户放回人（一处）；kind: "pool-release" 的 4 处都是读（where）
   "src/lib/owner-log-db.ts": {
     形态: [
       { re: /customerOwnerLog\.create(Many)?\(/g, n: 1 },
       { re: /kind === "pool-release"\) \{\s*await 记客户放回人\(/g, n: 1, 对应: true },
-      { re: /kind: "pool-release"/g, n: 3 },
+      { re: /kind: "pool-release"/g, n: 4 },
     ],
     放回人: /await 记客户放回人\(/g, 放回人次数: 1,
   },
@@ -91,6 +91,7 @@ const 读 = new Set([
   "src/app/(app)/customers/handover-actions.ts",
   "src/app/(app)/customers/pool-actions.ts",
   "src/app/(app)/pool/actions.ts",
+  "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/project/db.ts 放回公海
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
   "src/lib/agent/query.ts",
@@ -113,6 +114,7 @@ const 读 = new Set([
   "src/lib/offboard-db.ts",
   "src/lib/owner-log.ts",
   "src/lib/project/carry-tasks.ts",
+  "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
   "src/lib/project/node-log-text.ts",
   "src/lib/project/pool-owner.ts",
   "src/lib/project/recycle-count.ts",
@@ -210,6 +212,52 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
     const 实际: Record<string, number> = {};
     for (const f of 扫(path.join(ROOT, "src"))) {
       const n = 源(f).match(/customerPool\.(create|createMany|upsert)\(/g)?.length ?? 0;
+      if (n) 实际[f] = n;
+    }
+    expect(实际).toEqual(预期);
+  });
+
+  it("所有调用 记放回留痕 的入口都已盘点，且都走会写 poolPrevOwnerId 的放回路径（含 0b5593a67 审批后放回）", () => {
+    const 预期: Record<string, number> = {
+      "src/app/(app)/customers/pool-actions.ts": 2, // 放进公海核心 + 照申请人放回（0b5593a67 审批通过后执行）
+      "src/app/(app)/projects/actions.ts": 1, // 放回项目公海
+    };
+    const 实际: Record<string, number> = {};
+    for (const f of 扫(path.join(ROOT, "src"))) {
+      if (f === "src/lib/enterprise/pool-release-trace.ts") continue;
+      const n = 源(f).match(/记放回留痕\(/g)?.length ?? 0;
+      if (n) 实际[f] = n;
+    }
+    expect(实际).toEqual(预期);
+    expect(源("src/app/(app)/customers/pool-actions.ts")).toMatch(/放进公海连项目\(/);
+    expect(源("src/app/(app)/customers/pool-actions.ts")).toMatch(/await 以谁的身份\(u\.id, \(\) => 放回公海\(/);
+    expect(源("src/app/(app)/projects/actions.ts")).toMatch(/await 放回公海\(/);
+  });
+
+  it("所有把 Project.pooledAt 写成非空进公海的地方都已盘点（新加一处就红）", () => {
+    // db.ts (放回公海 / 超时回收 → 记转让)、pool-link.ts (客户名下在推项目进公海 → 记转让)、offboard-move.ts (离职放进公海 → 记放回人)、
+    // project-target.ts (无主项目进公海 / 改项目 → 记放回人)、pool-undo.ts (撤销项目领取回到原公海，poolPrevOwnerId 未被清过)
+    const 预期: Record<string, number> = {
+      "src/lib/project/db.ts": 2,
+      "src/lib/enterprise/pool-link.ts": 1,
+      "src/lib/offboard-move.ts": 1,
+      "src/lib/enterprise-import/project-target.ts": 2,
+      "src/lib/enterprise/pool-undo.ts": 1,
+    };
+    const 实际: Record<string, number> = {};
+    for (const f of 扫(path.join(ROOT, "src"))) {
+      const t = 源(f);
+      let n = 0;
+      for (const m of t.matchAll(/\.project\.(update|updateMany|create)\(/g)) {
+        const 结尾 = t.indexOf(";", m.index!);
+        const 块 = t.slice(m.index!, 结尾 > m.index! ? 结尾 : m.index! + 2500);
+        const dataIdx = 块.indexOf("data:");
+        if (dataIdx < 0) continue;
+        const 写段 = 块.slice(dataIdx);
+        for (const p of 写段.matchAll(/\bpooledAt:\s*([^,\n}]+)/g)) {
+          if (!/^(null|true|Date\b|\{|p\.pooledAt)\b/.test(p[1].trim())) n++;
+        }
+      }
       if (n) 实际[f] = n;
     }
     expect(实际).toEqual(预期);
