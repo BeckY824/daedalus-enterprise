@@ -6,7 +6,7 @@
  *
  * 旧：
  *   项目 = 我最近放回的公海项目 ∪ 他负责的公海客户 / 他最近一次放走的公海客户 名下没删的项目
- *   客户 = 他负责的公海客户 ∪ 他最近一次放走的公海客户（11-27 起不含「他放回的项目挂着的客户」，客户只认客户列）
+ *   客户 = 他负责的公海客户（不挂占位；导入建的、之后没有员工放回的不算，同回填 不挂占位应写）∪ 他最近一次放走的公海客户（11-27 起不含「他放回的项目挂着的客户」，客户只认客户列）
  * 新（读改按列的包 2 要用的写法）：
  *   项目 = 没删、（项目在公海且 项目.poolPrevOwnerId = 我）或（所在客户在公海且 客户.poolPrevOwnerId = 我）
  *   客户 = 没删、在公海、客户.poolPrevOwnerId = 我
@@ -18,7 +18,7 @@ import type { PrismaClient } from "@/generated/prisma";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 分片 } from "@/lib/sql-chunk";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
-import { 去掉导入写的 } from "./pool-prev-owner-backfill";
+import { 不挂占位应写, 去掉导入写的 } from "./pool-prev-owner-backfill";
 
 export type 对拍不一致 = { userId: string; 实体: "项目" | "客户"; 旧多出: string[]; 新多出: string[] };
 export type 对拍结果 = {
@@ -77,11 +77,33 @@ async function 放走的客户们(db: PrismaClient, id: string): Promise<string[
   return 出;
 }
 
+/**
+ * 不挂占位、又算在这个人名下的公海客户。和回填同一口径：导入建的、之后没有员工放回的不算；
+ * 有员工放回的归放回的那位（哪怕负责人字段还没改挂占位）。挂占位的走 放走的客户们，这里不重复算
+ */
+async function 不挂占位算他的(db: PrismaClient, id: string): Promise<string[]> {
+  const 占位 = (await db.user.findUnique({ where: { email: 无负责人占位邮箱 }, select: { id: true } }))?.id;
+  const 候选 = await db.customer.findMany({
+    where: {
+      pool: { isNot: null },
+      deletedAt: null,
+      AND: [
+        { OR: [{ salesOwnerId: id }, { ownerLogs: { some: { kind: "pool-release", fromOwnerId: id } } }] },
+        ...(占位 ? [{ salesOwnerId: { not: 占位 } }] : []),
+      ],
+    },
+    select: { id: true, salesOwnerId: true, createdAt: true },
+  });
+  if (!候选.length) return [];
+  const 判 = await 不挂占位应写(db, 候选);
+  return 候选.filter((c) => 判.get(c.id)?.应写 === id).map((c) => c.id);
+}
+
 /** 旧算法：这个人的回避项目、回避客户（完整集合，不设名单上限） */
 export async function 旧回避集合(db: PrismaClient, id: string): Promise<{ 项目: Set<string>; 客户: Set<string> }> {
   const 放回的 = await 放回的项目们(db, id);
   const 放走的 = await 放走的客户们(db, id);
-  const 他的 = (await db.customer.findMany({ where: { salesOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true } })).map((c) => c.id);
+  const 他的 = await 不挂占位算他的(db, id);
   const 客户 = new Set<string>([...他的, ...放走的]);
   const 项目 = new Set<string>(放回的);
   for (const 段 of 分片([...new Set([...他的, ...放走的])], 400)) {

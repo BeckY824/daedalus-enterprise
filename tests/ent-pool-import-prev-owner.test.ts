@@ -32,6 +32,7 @@ import { 系统 } from "@/lib/project/timeout";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
+import { 算回填计划 } from "@/lib/enterprise/pool-prev-owner-backfill";
 import { 历史负责人们 } from "@/lib/owner-log";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -158,6 +159,37 @@ describe("导入的公海客户：补记原负责人前后", () => {
     await 补记(c, 甲.id);
     expect((await 以(乙, () => 领取([c]))).ok).toBe(true);
     expect(历史负责人们(await 历史负责人of(c), "销售乙某")).toEqual(["销售甲某"]);
+  });
+});
+
+describe("不挂占位的导入客户（P-公海-19）", () => {
+  it("导入账号领得回导入客户；真人放回的老数据本人领不回", async () => {
+    const 导入号 = await 造人("imp", "导入号");
+    const 起 = new Date("2026-11-14T02:00:00Z");
+    const 止 = new Date("2026-11-14T03:00:00Z");
+    const 批 = await prisma.entImportBatch.create({ data: { source: "excel", status: "done", createdAt: 起, finishedAt: 止 } });
+    const 建于 = new Date(起.getTime() + 5_000);
+    const 导入客 = (await prisma.customer.create({
+      data: { name: "导入未挂占位", phone: "", salesOwnerId: 导入号.id, createdAt: 建于, bizLine: "内贸", contacts: { create: { name: "导入联系人", phone: "13700000099", isPrimary: true } } },
+    })).id;
+    await prisma.customerPool.create({ data: { customerId: 导入客, userId: 导入号.id, reason: "手动", at: 建于 } });
+    await prisma.entImportRow.create({ data: { batchId: 批.id, entity: "customer", externalId: "imp-1", targetId: 导入客, kind: "create", written: "{}" } });
+    const 真人 = (await prisma.customer.create({
+      data: { name: "真人放回老数据", phone: "", salesOwnerId: 乙.id, bizLine: "内贸", contacts: { create: { name: "真人联系人", phone: "13700000098", isPrimary: true } } },
+    })).id;
+    await prisma.customerPool.create({ data: { customerId: 真人, userId: 乙.id, reason: "手动", at: new Date("2026-11-01T02:00:00Z") } });
+
+    const 应写 = new Map((await 算回填计划(prisma)).客户.map((r) => [r.id, r.应写]));
+    expect(应写.get(导入客)).toBeNull();
+    expect(应写.get(真人)).toBe(乙.id);
+    await 回填放回人列(prisma);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 导入客 } })).poolPrevOwnerId).toBeNull();
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 真人 } })).poolPrevOwnerId).toBe(乙.id);
+
+    expect((await 以(导入号, () => 领取([导入客]))).ok).toBe(true);
+    expect(await 负责人of(导入客)).toBe(导入号.id);
+    expect(await 以(乙, () => 领取([真人]))).toEqual({ ok: false, error: 原负责人不能领回提示 });
+    expect(await 负责人of(真人)).toBe(乙.id);
   });
 });
 

@@ -6,7 +6,8 @@
  * 认法（同现在的读法，一律只认最近一次）：
  *   - 项目：最近一条 pool-release 的 fromOwnerId（空 = 导入时就没负责人，列留空）；在公海里（pooledAt 非空）的都算，含回收站里的（恢复后列是对的）
  *   - 客户：在公海里（有 CustomerPool 行）。负责人挂占位账号的：最近一条 pool-release（toOwnerId = 占位）的 fromOwnerId，
- *     合并客户挪来的不认；负责人还是真人的（M-公海-03 之前进公海、存量脚本没跑到的老数据）：写当前负责人
+ *     合并客户挪来的不认，导入写的不算（去掉导入写的）。负责人还是真人的（不挂占位）走同一个去掉导入写的：
+ *     导入建的、之后没有员工放回留痕的不写（导入账号领得回）；有员工放回的写那位；都没有留痕、也不是导入建的，才写当前负责人
  * 只写 poolPrevOwnerId 这一列（updatedAt 原样写回，不刷）。逐行「读到的旧值和 updatedAt 没变才写」（compare-and-set）：跑的时候别人刚放进公海写了新值，就不覆盖。
  * 可以重复跑：值已经相同的跳过。
  */
@@ -55,6 +56,41 @@ export async function 去掉导入写的<T extends { at: Date }>(
   });
 }
 
+/** 不挂占位的公海客户该写谁。和挂占位分支用同一个去掉导入写的，不另起一套认法 */
+export async function 不挂占位应写(
+  db: Pick<PrismaClient, "customerOwnerLog" | "entCustomerMerge" | "entImportRow">,
+  客户们: { id: string; salesOwnerId: string; createdAt: Date }[],
+): Promise<Map<string, { 应写: string | null; 来源: string }>> {
+  const 出 = new Map<string, { 应写: string | null; 来源: string }>();
+  if (!客户们.length) return 出;
+  const 最近 = new Map<string, string | null>();
+  const 合并后还有 = new Set<string>();
+  for (const 段 of 分片(客户们, 批)) {
+    const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date }[] = [];
+    for (const 块 of 分片(段.map((c) => c.id), 批)) {
+      原始.push(...(await db.customerOwnerLog.findMany({
+        where: { customerId: { in: 块 }, kind: "pool-release" },
+        orderBy: [{ at: "desc" }, { id: "desc" }],
+        select: { id: true, customerId: true, fromOwnerId: true, at: true },
+      })));
+    }
+    const 合并后 = await 去掉合并挪来的(db, 原始);
+    for (const r of 合并后) 合并后还有.add(r.customerId);
+    for (const r of await 去掉导入写的(db, "customer", 合并后, (x) => x.customerId)) {
+      if (!最近.has(r.customerId)) 最近.set(r.customerId, r.fromOwnerId || null);
+    }
+  }
+  // 一条自己的留痕都没有：用建档时刻过同一套窗口，落在导入批次里的就是导入建的
+  const 要合成 = 客户们.filter((c) => !最近.has(c.id) && !合并后还有.has(c.id));
+  const 不是导入 = new Set((await 去掉导入写的(db, "customer", 要合成.map((c) => ({ customerId: c.id, at: c.createdAt })), (x) => x.customerId)).map((x) => x.customerId));
+  for (const c of 客户们) {
+    if (最近.has(c.id)) 出.set(c.id, { 应写: 最近.get(c.id) ?? null, 来源: "不挂占位，去掉导入写的之后的最近放回" });
+    else if (合并后还有.has(c.id) || !不是导入.has(c.id)) 出.set(c.id, { 应写: null, 来源: "导入批次建的，没有员工放回留痕" });
+    else 出.set(c.id, { 应写: c.salesOwnerId || null, 来源: "老数据，负责人还没改挂占位账号，取当前负责人" });
+  }
+  return 出;
+}
+
 export type 回填行 = {
   id: string;
   /** 库里现在的值 */
@@ -98,7 +134,7 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
     }
   }
 
-  const 客户们 = await db.customer.findMany({ where: { pool: { isNot: null } }, select: { id: true, salesOwnerId: true, deletedAt: true, poolPrevOwnerId: true, updatedAt: true, pool: { select: { at: true } } }, orderBy: { id: "asc" } });
+  const 客户们 = await db.customer.findMany({ where: { pool: { isNot: null } }, select: { id: true, salesOwnerId: true, createdAt: true, deletedAt: true, poolPrevOwnerId: true, updatedAt: true, pool: { select: { at: true } } }, orderBy: { id: "asc" } });
   const 客户行: 回填行[] = [];
   const 占位非放回 = { 位数: 0, 按种类: {} as Record<string, number> };
   for (const 段 of 分片(客户们, 批)) {
@@ -133,10 +169,15 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
         if (r.kind !== "pool-release") { 占位非放回.位数++; 占位非放回.按种类[r.kind] = (占位非放回.按种类[r.kind] ?? 0) + 1; }
       }
     }
+    const 不挂 = 段.filter((c) => !(占位 && c.salesOwnerId === 占位));
+    const 判 = await 不挂占位应写(db, 不挂);
     for (const c of 段) {
       const 挂的占位 = !!占位 && c.salesOwnerId === 占位;
-      const 应写 = 挂的占位 ? 最近.get(c.id) ?? null : c.salesOwnerId || null;
-      const 来源 = 挂的占位 ? (最近.has(c.id) ? "最近一条 pool-release（去掉合并挪来的）的 from" : "没有 pool-release 留痕") : "老数据，负责人还没改挂占位账号，取当前负责人";
+      const 另 = 挂的占位 ? null : 判.get(c.id);
+      const 应写 = 挂的占位 ? 最近.get(c.id) ?? null : (另?.应写 ?? null);
+      const 来源 = 挂的占位
+        ? (最近.has(c.id) ? "挂占位，最近一条 pool-release（去掉导入写的）的 from" : "挂占位，没有员工放回留痕")
+        : (另?.来源 ?? "老数据，负责人还没改挂占位账号，取当前负责人");
       客户行.push({ id: c.id, 更新于: c.updatedAt, 现值: c.poolPrevOwnerId, 应写, 进公海于: c.pool?.at ?? null, 来源 });
     }
   }
@@ -197,6 +238,18 @@ export function 汇总表(计划: 回填计划): string {
     for (const r of 行们) { const k = r.进公海于 ? 北京日(r.进公海于) : "（没有时刻）"; 按日.set(k, (按日.get(k) ?? 0) + 1); }
     行.push("", `## ${名}：表 3 按放进公海的北京日期`);
     for (const [日, n] of [...按日].sort((a, b) => a[0].localeCompare(b[0]))) 行.push(`${日}\t${n}`);
+
+    const 按来源 = new Map<string, { 写: number; 同: number; 无: number }>();
+    for (const r of 行们) {
+      const x = 按来源.get(r.来源) ?? { 写: 0, 同: 0, 无: 0 };
+      const 动 = 动作of(r);
+      if (动 === "写") x.写++;
+      else if (动 === "已相同") x.同++;
+      else x.无++;
+      按来源.set(r.来源, x);
+    }
+    行.push("", `## ${名}：表 4 按来源（待写 / 已相同 / 无可写）`);
+    for (const [k, n] of [...按来源.entries()].sort((a, b) => a[0].localeCompare(b[0], "zh"))) 行.push(`${k}\t${n.写}\t${n.同}\t${n.无}`);
   }
   const { 位数, 按种类 } = 计划.占位非放回;
   行.push("", "## 口径核对：在公海、挂占位的客户里，最近一条 to = 占位但 kind 不是 pool-release 的（0 = 回填口径和旧算法一致）", `${位数} 位${位数 ? "；按 kind：" + Object.entries(按种类).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join("、") : ""}`);

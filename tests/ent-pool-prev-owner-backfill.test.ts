@@ -85,6 +85,8 @@ describe("回填：dry 不写，真写后值对，重复跑没有变化", () => 
     expect(表).toContain("## 项目：表 1 总行数");
     expect(表).toContain("## 项目：表 2 按人（原负责人 id，前 20 + 其余合计）");
     expect(表).toContain("## 客户：表 3 按放进公海的北京日期");
+    expect(表).toContain("## 客户：表 4 按来源（待写 / 已相同 / 无可写）");
+    expect(表).toContain("老数据，负责人还没改挂占位账号，取当前负责人\t1\t0\t0");
     expect(表).toContain("在公海里 4 行"); // 项目：单 / 多次 / 导入无主 / 没留痕
     expect(表).toContain("在公海里 4 行；将写 3");
     expect(表).toContain("2026-11-03\t1");
@@ -295,6 +297,48 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     const 应写 = new Map((await 算回填计划(raw)).客户.map((r) => [r.id, r.应写]));
     expect(应写.get(跨)).toBe(甲);
     expect(应写.get(只更新)).toBe(甲);
+  });
+
+  it("不挂占位：导入建的没有员工放回就不写，之后有员工放回写那位；建档时刻落在窗口外、又没有导入留痕的仍写当前负责人；回填后对拍 0", async () => {
+    const b = await 批次(起, 止);
+    const 导入号 = await 人("imp");
+    const 建 = async (owner: string, 建于: Date) => {
+      序号 += 1;
+      const c = await raw.customer.create({ data: { name: `不挂${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: owner, createdAt: 建于 } });
+      await raw.customerPool.create({ data: { customerId: c.id, userId: owner, reason: "手动", at: 建于 } });
+      return c.id;
+    };
+    const 纯导入 = await 建(导入号, 秒(起, 5));
+    await 导入行(b.id, "customer", 纯导入);
+    const 导入后员工放回 = await 建(导入号, 秒(起, 5));
+    await 导入行(b.id, "customer", 导入后员工放回);
+    await raw.customerOwnerLog.create({ data: { customerId: 导入后员工放回, userId: 乙, fromOwnerId: 乙, toOwnerId: 导入号, kind: "pool-release", at: t("18 09:00") } });
+    const 窗内留痕被盖住 = await 建(导入号, 秒(起, 5));
+    await 导入行(b.id, "customer", 窗内留痕被盖住);
+    await raw.customerOwnerLog.create({ data: { customerId: 窗内留痕被盖住, userId: 导入号, fromOwnerId: 导入号, toOwnerId: 占位, kind: "pool-release", at: 秒(起, 10) } });
+    const 起边界 = await 建(导入号, 秒(起, -60));
+    await 导入行(b.id, "customer", 起边界);
+    const 起外 = await 建(导入号, 秒(起, -61));
+    await 导入行(b.id, "customer", 起外);
+    const 不是导入 = await 建(乙, 秒(起, 5));
+
+    const 计划 = await 算回填计划(raw);
+    const 应写 = new Map(计划.客户.map((r) => [r.id, r.应写]));
+    const 来源 = new Map(计划.客户.map((r) => [r.id, r.来源]));
+    expect(应写.get(纯导入)).toBeNull();
+    expect(来源.get(纯导入)).toBe("导入批次建的，没有员工放回留痕");
+    expect(应写.get(导入后员工放回)).toBe(乙);
+    expect(来源.get(导入后员工放回)).toBe("不挂占位，去掉导入写的之后的最近放回");
+    expect(应写.get(窗内留痕被盖住)).toBeNull();
+    expect(应写.get(起边界)).toBeNull();
+    expect(应写.get(起外)).toBe(导入号);
+    expect(应写.get(不是导入)).toBe(乙);
+    expect(应写.get(公海客户们.老数据)).toBe(乙);
+
+    await 写回填(raw, 计划, () => {});
+    expect((await raw.customer.findUniqueOrThrow({ where: { id: 纯导入 } })).poolPrevOwnerId).toBeNull();
+    expect((await raw.customer.findUniqueOrThrow({ where: { id: 导入后员工放回 } })).poolPrevOwnerId).toBe(乙);
+    expect(await 对拍(raw)).toMatchObject({ 不一致人数: 0, 不一致: [], 互补不成立人数: 0 });
   });
 
   it("项目：窗口内的不补、窗口外的照补；对拍（旧集合同样排导入）在回填后 0 不一致", async () => {
