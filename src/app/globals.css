@@ -2352,6 +2352,9 @@ button.ais-hd-b { cursor: pointer; }
 .aiw-dot-err { background: var(--danger); }
 .aiw-text { color: var(--ink-soft); animation: aiw-in var(--t) var(--ease) 1 both; min-width: 0; }
 .aiw-text-err { color: var(--danger); }
+/* 背调卡里的「背调 公司名」：公司名可达 40 字，一行省略（AiWait 已带 title 看全文） */
+.ent-rs-wait .aiw-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent-rs-wait .aiw-sec { flex: none; white-space: nowrap; }
 .aiw-shine {
   background: linear-gradient(100deg, var(--ink-soft) 0%, var(--ink-soft) 42%, var(--brand) 50%, var(--ink-soft) 58%, var(--ink-soft) 100%);
   background-size: 260% 100%; background-position: 130% 0;
@@ -5049,13 +5052,13 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .pool-pick-p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border-radius: 8px; cursor: pointer; transition: background var(--t-fast) var(--ease); }
 .pool-pick-p[aria-selected="true"] { background: var(--hover); }
 .pool-pick-av { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line); font-size: var(--fs-min); }
-.pool-pick-n { min-width: 0; overflow-wrap: anywhere; }
+.pool-pick-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pool-pick-none { padding: 8px; font-size: var(--fs-min); }
 .pool-pick-foot { display: flex; align-items: center; gap: 8px; }
 .pool-pick-eff { flex: 1; min-width: 0; text-align: start; font-size: var(--fs-min); color: var(--text-muted); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .pool-why, .pool-batch-ask, .pool-note { animation: none; } }
 .pool-pick-g { padding: 6px 8px 2px; font-size: var(--fs-min); color: var(--text-muted); overflow-wrap: anywhere; }
-.pool-pick-cap { flex: none; margin-left: auto; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pool-pick-cap { flex: none; white-space: nowrap; margin-left: auto; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pool-pick-p[aria-disabled="true"] { cursor: default; color: var(--text-faint); }
 .pool-pick-p[aria-disabled="true"] .pool-pick-cap { color: var(--warning-text); }
 
@@ -5324,7 +5327,8 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 说明一行省略（title 悬停看全），按钮不被挤出视口（390 宽「线下结清」行 / 「待判定」行） */
 .pd-cm-row > .pd-cm-desc { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-cm-row > .ant-btn, .pd-cm-row > .pd-cm-pending-act { flex: none; }
-.pd-cm-pending > .pd-cm-desc { flex: 1 1 160px; }
+/* 待判定这句是「谁来判」的关键说明，不能只剩悬停：允许折行（线下结清那行仍是一行省略） */
+.pd-cm-pending > .pd-cm-desc { flex: 1 1 160px; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .pd-cm-row > .ant-space-compact > .ant-input-number { flex: 1 1 auto; min-width: 0; }
 .pd-team-row.is-new { animation: cd-pj-flash-in var(--t) var(--ease); }
 .pd-split { display: flex; width: 100%; height: 10px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: var(--line-soft); }
