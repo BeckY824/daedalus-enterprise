@@ -22,6 +22,7 @@
  * 用法（本机，代码副本根目录；服务器没有 tsx，先 esbuild 打成 cjs 再 scp，同 ent-e218-two-status-write.ts 头注）：
  *   空跑：npx tsx scripts/ent-62k-hide-write.ts <crm.db> --dry --不动名单 <449.csv> [--expect 61629] [--列表 <out.csv>]
  *   正式上线执行命令：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --待写名单 <csv> --基准 <空跑时刻> --允许跳过 0 --分段 5000 --备份 <备份.db> --log <批次.jsonl>
+ *   （注：正式上线一律用上面「正式上线执行命令」那一行；下面的「写入」只是参数全集，不用来上线。）
  *   写入：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --expect 61629 --不动名单 <449.csv> --基准 <空跑时刻> --备份 <备份.db> --log <批次.jsonl> [--待写名单 <csv>] [--分段 5000] [--限 200] [--允许跳过 0]
  *   撤回：CONFIRM=yes npx tsx scripts/ent-62k-hide-write.ts <crm.db> --撤回 <批次号> --读日志 <原批次.jsonl> --备份 <备份.db> --log <撤回.jsonl> [--分段 N]
  *        （--dry 同样可用：只列要撤的和要跳过的，不写）
