@@ -15,6 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 同名们 } from "./stage-dict";
 import { 查完再写 } from "../check-then-write";
+import { 分段查 } from "../sql-chunk";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
@@ -351,10 +352,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
  */
 export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectIds: readonly string[]): Promise<number> {
   if (!企业版() || !projectIds.length) return 0;
-  const 订单们: string[] = [];
-  for (let i = 0; i < projectIds.length; i += 500) {
-    订单们.push(...(await tx.project.findMany({ where: { id: { in: projectIds.slice(i, i + 500) }, phase: "订单" }, select: { id: true } })).map((x) => x.id));
-  }
+  const 订单们 = (await 分段查(projectIds, (段) => tx.project.findMany({ where: { id: { in: 段 }, phase: "订单" }, select: { id: true } }))).map((x) => x.id);
   let 新 = 0;
   for (const id of 订单们) 新 += await 提醒补底价(tx, id, { 补发: true });
   return 新;
