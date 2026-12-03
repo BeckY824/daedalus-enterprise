@@ -146,6 +146,9 @@ describe("待我裁定 + 裁定的规矩", () => {
     expect((await 待我裁定(外总管.id)).map((x) => x.id)).toEqual([外项目行.id]);
     // 内贸线总管理裁不了外贸那条
     expect(await 裁定(线总管, 外项目行.id, "维持", "越线")).toMatchObject({ ok: false });
+    // 反方向：外贸线总管理也裁不了内贸那条，被拒后两条仍是待裁定
+    expect(await 裁定(外总管, 内.项目行.id, "维持", "越线")).toMatchObject({ ok: false });
+    expect((await prisma.entTransferObjection.findMany({ where: { id: { in: [内.项目行.id, 外项目行.id] } }, select: { status: true } })).map((x) => x.status)).toEqual(["待裁定", "待裁定"]);
     // 系统管理员：「待我裁定」不含（不是裁定人），「全部待裁定」两条都在
     expect(await 待我裁定(老板.id)).toEqual([]);
     expect((await 全部待裁定(老板.id, [])).map((x) => x.id).sort()).toEqual([内.项目行.id, 外项目行.id].sort());

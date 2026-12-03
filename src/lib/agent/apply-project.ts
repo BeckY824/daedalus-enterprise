@@ -277,7 +277,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
   const 现况 = await 取撤销现况(me, projectId);
   if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 能管: !!现况?.能管, 能看: 现况?.能看, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海, 能领: !!现况?.能领, 自己放的: !!现况?.自己放的, 自己负责: !!现况?.自己负责 })}` };
-  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责 })) };
+  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责, ...(现况.异议id ? { 异议: { id: 现况.异议id } } : {}) })) };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
   const 现 = 读现值(行 as unknown as Record<string, unknown>);

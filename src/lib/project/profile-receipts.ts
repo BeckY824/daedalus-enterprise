@@ -15,6 +15,7 @@ import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人 } from "./pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
 import { 原负责人挡着 } from "./pool-owner";
+import { 项目异议入口of } from "@/lib/enterprise/objection";
 import { dayjs } from "@/lib/utils";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 
@@ -22,7 +23,7 @@ type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 
 export const 最多恢复条数 = 3;
 /** 客户详情上的只读回执：我写入的补画像，项目已转走 / 进公海 / 我此刻管不了。只给项目名、现负责人名、下一步，不出退回 / 撤销按钮 */
-export type 转走回执 = { 项目名: string; 状态: string; 下一步: string };
+export type 转走回执 = { 项目名: string; 状态: string; 下一步: string; 异议id?: string };
 
 /**
  * 写入人在项目转走后进不了项目页、刷新恢复的回执（取恢复回执Action 对管不了的人返回空）到不了他眼前：
@@ -83,7 +84,7 @@ export type 恢复回执 = {
   /** 「又改过」各项的下一步（键 → 一句） */
   项说明: Record<string, string>;
   /** 项目已转走 / 进了公海 / 本人此刻管不了：刷新后回执上也要写原因 + 下一步（找谁、从哪改），不出退回按钮；可看 = false 时「项目画像」不做链接 */
-  项目指引?: { 状态: string; 下一步: string; 可看?: boolean };
+  项目指引?: { 状态: string; 下一步: string; 可看?: boolean; 异议id?: string };
 };
 
 const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
@@ -177,7 +178,10 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     }
     const 指引: 撤销指引 = { 改过: {}, ...(能看 ? {} : { 可看: false }) };
     const 还能退 = 画.可撤 !== false && 写入.some((w) => !项态[w.键]);
-    if (还能退 && 看 && 行.userId === 看.id && !能管) 指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, ...(await 取领情况()) });
+    if (还能退 && 看 && 行.userId === 看.id && !能管) {
+      const 异议id = 负责人名 ? await 项目异议入口of(看.id, projectId) : null;
+      指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, ...(await 取领情况()), ...(异议id ? { 异议: { id: 异议id } } : {}) });
+    }
     if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
     for (const w of 写入) {
       if (项态[w.键] !== "改过") continue;
@@ -238,7 +242,9 @@ export async function 取撤销态(me: Parameters<typeof 能管项目>[0], 审�
   if (!本人 && 只读 && 项 && r.可撤 && !指引.项目 && r.画像项.some((x) => !r.项态[x.键])) {
     const 在公海 = !!项.pooledAt;
     const 负责人名 = 项.ownerId && !在公海 && 项.ownerId !== 行.userId ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
-    指引 = { ...指引, 项目: 写入人管不了话({ 负责人名, 在公海, 写入人停用 }) };
+    // 异议行按写入人判（异议是写入人的）；管理员自己的 /objections 看不到那一行，不给链接
+    const 有异议 = !!负责人名 && !!行.userId && !!(await 项目异议入口of(行.userId, 项目));
+    指引 = { ...指引, 项目: 写入人管不了话({ 负责人名, 在公海, 写入人停用, ...(有异议 ? { 异议: {} } : {}) }) };
   }
   return { ...r, 指引, 本人, 只读 };
 }
@@ -261,7 +267,8 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
-  return { 能管, 能看, 在公海, 负责人名, 自己负责, 自己放的, 能领 };
+  const 异议id = 负责人名 ? await 项目异议入口of(me.id, projectId) : null;
+  return { 能管, 能看, 在公海, 负责人名, 自己负责, 自己放的, 能领, 异议id };
 }
 
 /** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */
