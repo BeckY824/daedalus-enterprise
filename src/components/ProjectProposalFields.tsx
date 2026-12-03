@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -21,6 +23,9 @@ import { 每步能判, 联系人可改, 跨阶段提醒, 并进描述, type 项�
  * 挑之前「确认」是灰的（项目卡缺 → 「选哪一个」）。
  * 删除类的只摆名字，不给改；落库时 apply-project.ts 照库里重新认一遍，卡上的值只当人确认过的意图。
  */
+/** 日期 + 钟点两段并排，比纯日期宽（F-062） */
+const 带钟点宽 = { width: 170 };
+
 export default function ProjectProposalFields({ draft, setDraft }: { draft: 项目卡; setDraft: (p: 项目卡) => void }) {
   const 候 = draft.候选 ?? [];
   const 日 = (v: string) => (v ? dayjs(v) : null);
@@ -103,7 +108,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
                 <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
               </F>
               <F label={draft.要时间 ? "下一步时间" : "下一步时间（可不填）"}>
-                <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />
+                <DatePicker size="small" aria-label="下一步时间" {...下一步选择器属性()} style={带钟点宽} value={日(选择器取值(draft.下一步时间) ?? "")} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD HH:mm") : "" })} />
               </F>
             </>
           )}

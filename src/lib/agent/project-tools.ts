@@ -224,7 +224,7 @@ export const 项目写工具: Tool[] = [
     name: "propose_project_followup",
     description: `建议在一个项目上记一条沟通，同时定下一步（做什么、哪天）。只出建议卡，人确认后才记。\
 开了超时回收的线索、商机项目，下一步时间必填。交付结清的项目只能记售后回访（卡上自动带标记，不要下一步）。要顺手新建卡点用 propose_blocker_add。`,
-    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "type": "沟通方式，默认电话", "content": "沟通内容", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD，可空", "reason": "一句话理由"}`,
+    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "type": "沟通方式，默认电话", "content": "沟通内容", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD 或 YYYY-MM-DD HH:mm，可空；没说钟点就只给日期", "reason": "一句话理由"}`,
     async run(a, ctx) {
       return 沟通卡(a, ctx, false);
     },

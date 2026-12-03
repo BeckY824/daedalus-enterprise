@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
@@ -873,11 +875,12 @@ export default function ProposalCard({
               <Field label={企卡 || 要下一步 ? "下一步时间" : "下一步"}>
                 <DatePicker
                   size="small"
-                  style={{ width: 130 }}
-                  format="YYYY-MM-DD"
+                  aria-label="下一步时间"
+                  {...下一步选择器属性()}
+                  style={{ width: 170 }}
                   disabledDate={(d) => d.isBefore(dayjs(), "day")}
-                  value={draft.nextAt ? dayjs(draft.nextAt) : null}
-                  onChange={(d) => setDraft({ ...draft, nextAt: d ? d.format("YYYY-MM-DD") : "" })}
+                  value={draft.nextAt ? dayjs(选择器取值(draft.nextAt)) : null}
+                  onChange={(d) => setDraft({ ...draft, nextAt: d ? d.format("YYYY-MM-DD HH:mm") : "" })}
                 />
               </Field>
             )}

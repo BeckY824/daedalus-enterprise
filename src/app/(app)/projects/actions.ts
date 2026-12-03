@@ -77,7 +77,8 @@ import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
 import { 只读客户, 只读话 } from "@/lib/team-scope";
-import { scheduleValue } from "@/lib/schedule-date";
+import { scheduleValue, calendarDay } from "@/lib/schedule-date";
+import { 下一步有效时刻 } from "@/lib/project/next-step-time";
 import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 认业务线, 业务线必填 } from "@/lib/enterprise/assign-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/enterprise/customer-region";
@@ -496,7 +497,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
     summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? 好.跟进.nextStepAt.toISOString().slice(0, 10) : null },
+    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部
@@ -1500,7 +1501,8 @@ type 下一步痕 = { 项目: string; 改了: string[]; 原下一步: string | n
  * 没变不写、不留痕。下一步时间只提醒、不改回收日（11-18），这里不碰回收
  */
 async function 改沟通的下一步(tx: Prisma.TransactionClient, projectId: string, followUpId: string, 新: { 文字: string | null; 时间: Date | null }): Promise<下一步痕 | null> {
-  const 时 = (d: Date | null | undefined) => d?.getTime() ?? null;
+  // F-062：按有效时刻比（老北京 00:00 = 08:30），老记录只改正文不误记「改了下一步时间」
+  const 时 = (d: Date | null | undefined) => 下一步有效时刻(d)?.getTime() ?? null;
   const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { name: true, nextStepText: true, nextStepAt: true } }));
   const 元 = await 看全部(() => tx.entFollowUpMeta.findUnique({ where: { followUpId }, select: { nextAt: true } }));
   if (!p) return null;

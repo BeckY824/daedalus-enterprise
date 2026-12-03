@@ -11,6 +11,8 @@
  *   卡点到期日不提醒：界面上看不到这个日期，也和「不设解决时限」的定稿冲突
  *   已删的经 加上限定 自动滤掉；停用的人不收。企业版项目模式是锁死开着的（企业版锁定），这里不用再看
  *
+ * F-062（E-792）：项目下一步这一档从 08:30 起扫，到「下一步有效时刻」才发（老数据北京 00:00 = 08:30，设了 15:00 就 15:00，lib/project/next-step-time.ts）；
+ *   跟进计划和逾期两档仍 09:00 起，08:30–09:00 的扫不挪水位。去重键不变。
  * 什么时候：每天北京 09:00 起，钟每 5 分钟扫一遍。起得晚当天照样补；白天才改成今天到期的，下一遍提醒。
  * 平时只认「到期日 == 今天」和「到期日 == 昨天」：更早的历史逾期不补发，头一次上线不会轰炸。
  *
@@ -31,6 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
@@ -44,6 +47,8 @@ import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 记夜扫结果, 记夜扫没跑, 夜扫刚出错 } from "@/lib/telemetry/job-error";
 
 export const 提醒时刻 = { 时: 9, 分: 0 } as const;
+/** F-062（E-792）：项目下一步默认北京 08:30，这一档从 08:30 起扫；真正发的时刻 = 下一步有效时刻（人设了 15:00 就 15:00 发）。别的几档仍 09:00 */
+export const 项目下一步起扫时刻 = { 时: 8, 分: 30 } as const;
 const 钟上间隔毫秒 = 5 * 60_000;
 /** Setting 里的水位：上一次扫成的那天（YYYY-MM-DD） */
 export const 到期提醒水位键 = "entDueNoticeScannedDay";
@@ -53,6 +58,11 @@ export const 最多补几天 = 7;
 /** 今天过了提醒时刻没（北京时间） */
 export function 过了提醒时刻(现在: Date): boolean {
   return !dayjs(现在).isBefore(dayjs(现在).startOf("day").hour(提醒时刻.时).minute(提醒时刻.分));
+}
+
+/** 今天过了项目下一步这档的起扫时刻没（北京时间 08:30） */
+export function 过了项目起扫时刻(现在: Date): boolean {
+  return !dayjs(现在).isBefore(dayjs(现在).startOf("day").hour(项目下一步起扫时刻.时).minute(项目下一步起扫时刻.分));
 }
 
 /** 一条要发的提醒。日 = 它自己的到期日（补停机那几天的逾期时用来分「昨天的」和「补的」） */
@@ -136,16 +146,17 @@ async function 项目下一步行({ 零点, 次日 }: 日范围) {
     where: { result: null, pooledAt: null, customer: { pool: null }, nextStepAt: { gte: 零点, lt: 次日 } },
     select: { id: true, name: true, ownerId: true, nextStepText: true, nextStepAt: true },
   });
-  return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!) }));
+  return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!), 时: 下一步墙钟(p.nextStepAt)! }));
 }
 
-async function 项目下一步们(范围: 日范围): Promise<条[]> {
-  return (await 项目下一步行(范围)).map((p) => ({
+async function 项目下一步们(范围: 日范围, 现在: Date): Promise<条[]> {
+  // F-062：到了有效时刻才发（老 00:00 = 08:30）；去重键不变，同日改时间不重发
+  return (await 项目下一步行(范围)).filter((p) => 现在.getTime() >= 下一步有效时刻(p.nextStepAt)!.getTime()).map((p) => ({
     人们: [p.ownerId],
     名: p.name,
     kind: "跟进到期",
     title: `项目下一步今天到期：${p.name}`,
-    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
+    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.时}`,
     link: `/projects/${encodeURIComponent(p.id)}`,
     key: `due:next:${p.id}:${p.日}`,
     日: p.日,
@@ -159,7 +170,7 @@ async function 逾期项目下一步们(范围: 日范围): Promise<逾期条[]>
     名: p.name,
     kind: "跟进逾期",
     title: `项目下一步已逾期：${p.name}`,
-    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
+    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.时}`,
     link: `/projects/${encodeURIComponent(p.id)}`,
     key: `overdue:next:${p.id}:${p.日}`,
     日: p.日,
@@ -270,6 +281,8 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
   const 首 = 逾期首日(今, 水位);
   const 逾期段 = 几天(首, 今.subtract(1, "day"));
   const 昨日 = 逾期段.末日;
+  // 08:30–09:00 只扫项目下一步这一档；别的档和水位等 09:00（水位不能在没扫逾期时挪走，否则停机补逾期漏）
+  const 过九点 = 过了提醒时刻(现在);
   const 明细 = { ...空明细(), 补自: 逾期段.首日 < 昨日 ? 逾期段.首日 : null };
   /** 一处来源出错不拦别的来源；但这一遍不算扫成，水位不挪 */
   let 有没扫成的 = false;
@@ -285,12 +298,12 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
   };
   // 钟上没有请求，看全部 只是写明白：这一遍不按任何人的范围收窄
   const 条们 = await 看全部(async () => [
-    ...(await 稳("跟进计划", () => 跟进计划们(今天))),
-    ...(await 稳("项目下一步", () => 项目下一步们(今天))),
-    ...(await 补上级([
+    ...(过九点 ? await 稳("跟进计划", () => 跟进计划们(今天)) : []),
+    ...(await 稳("项目下一步", () => 项目下一步们(今天, 现在))),
+    ...(过九点 ? await 补上级([
       ...(await 稳("逾期跟进计划", () => 逾期跟进计划们(逾期段))),
       ...(await 稳("逾期项目下一步", () => 逾期项目下一步们(逾期段))),
-    ], () => { 有没扫成的 = true; })),
+    ], () => { 有没扫成的 = true; }) : []),
   ]);
 
   if (条们.length) {
@@ -318,13 +331,13 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     });
   }
   // 扫成了才挪水位：一天只写一次
-  if (!有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);
+  if (过九点 && !有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);
   return 明细;
 }
 
 /** 扫一遍今天到期和逾期的（平时只有昨天的，停过机从水位补起），返回各发了几条。从不抛 */
 export async function 到期提醒扫一遍明细(现在: Date = new Date()): Promise<到期提醒明细> {
-  if (!企业版() || !过了提醒时刻(现在)) return 空明细();
+  if (!企业版() || !过了项目起扫时刻(现在)) return 空明细();
   try {
     if (await 视图中跳过()) return 空明细();
     const 明细 = await 扫(现在);
@@ -348,9 +361,11 @@ const g = globalThis as unknown as { __entDueScanAt?: number };
 
 /** 钟每分钟来一次，这里隔 5 分钟才真扫：计划表没有按日期的索引，别每分钟全表看一遍 */
 export async function 钟上到期提醒明细(现在: Date = new Date()): Promise<到期提醒明细> {
-  if (!过了提醒时刻(现在)) return 空明细();
+  if (!过了项目起扫时刻(现在)) return 空明细();
   const 隔了 = g.__entDueScanAt === undefined ? null : 现在.getTime() - g.__entDueScanAt;
-  if (隔了 !== null && 隔了 >= 0 && 隔了 < 钟上间隔毫秒) {
+  // F-062：09:00 前只扫项目下一步；上一遍是 09:00 前扫的、这一遍已过 09:00，不躲节流，别的几档照旧 09:00 准点发
+  const 刚过九点 = 隔了 !== null && 过了提醒时刻(现在) && !过了提醒时刻(new Date(g.__entDueScanAt!));
+  if (隔了 !== null && 隔了 >= 0 && 隔了 < 钟上间隔毫秒 && !刚过九点) {
     记夜扫没跑("到期提醒"); // 节流跳过不算成功：别把连败清零
     return 空明细();
   }

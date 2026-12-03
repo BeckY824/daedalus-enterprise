@@ -98,7 +98,7 @@ type 事项 = {
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组，只能点进项目去改 */
-export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
+export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
 
 /** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/plans-page.ts） */
 type 轻事项 = { key: string; 时间: string | null; ownerId: string };
@@ -622,7 +622,7 @@ function 组块({
             </span>
           </span>
           {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
-          <span className="plan-row-d">{截止说法(x.时间)}</span>
+          <span className="plan-row-d" title={x.有效时刻 ? fmtDateTime(x.有效时刻) : undefined}>{截止说法(x.有效时刻 ?? x.时间)}</span>
         </div>
       ))}
       {还有 > 0 && (
