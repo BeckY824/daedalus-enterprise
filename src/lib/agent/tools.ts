@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 子表号码联系人ids } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -1159,7 +1159,11 @@ export const TOOLS: Tool[] = [
         const 整号 = 用到的联系人整号(规格, ctx.b);
         if (整号.length) {
           映射.联系人整号 = new Map();
-          for (const x of 整号) 映射.联系人整号.set(联系人整号键(x.列, x.值), await 公海联系人整号命中(x.值, [x.列]));
+          for (const x of 整号) {
+            const ids = await 公海联系人整号命中(x.值, [x.列]);
+            // 电话「包含」再比联系人号码子表（手机 / WhatsApp / 座机，P2-L1f）：名下片段、公海整号，同 L5 全局搜索；电话藏着的人上面已拦下，到不了这里
+            映射.联系人整号.set(联系人整号键(x.列, x.值), x.列 === "phone" ? [...new Set([...ids, ...(await 子表号码联系人ids(x.值))])] : ids);
+          }
         }
       }
       for (const n of 名字.人) {
