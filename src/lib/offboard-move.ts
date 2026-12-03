@@ -1,14 +1,15 @@
 import type { Prisma } from "@/generated/prisma";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/owner-log-db";
+import { 是将回收提醒 } from "@/lib/project/timeout";
 import { 转让痕 } from "@/lib/project/db";
 import { 进公海清负责人, 公海无负责人, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 进公海清验证 } from "@/lib/project/lead-verify-guard";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 月份 } from "@/lib/enterprise/lead-assign";
-import { 停用进公海理由, 停用项目进公海理由, type 停用分拣结果 } from "@/lib/offboard-db";
+import { 停用进公海理由, 停用项目进公海理由, 停用的同事, type 停用分拣结果 } from "@/lib/offboard-db";
 import { 换负责人 } from "@/lib/project/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -73,6 +74,51 @@ export async function 离职转给接手人(
     收同事待分配.push(...同事待分配们.filter((p) => 真转了.has(p.id)).map((p): 同事待分配条 => ({ id: p.id, 原: p.ownerId, customerId: p.customerId })));
   }
   return [...转了, ...转了同事];
+}
+
+/**
+ * 一批客户一次交给接手人（E-805：筛选 / 平均移交发起的「客户」类交接，一笔几百上千位）：和逐位调 带走一位（kind = deactivate、带项目）做的事一样，
+ * 只是按 400 位一段批量查、批量写，每段固定十来句 SQL，不随客户数涨（逐位要 15–20 句，500 位会超 30 秒的事务）。
+ * 做的事：客户改负责人（只改此刻还归他、不在公海的）、他在这些客户上没做完的待办计划跟着走并标「接手带来」、项目（他自己的、同事待分配的、已停用同事进行中的）
+ * 随客户走并记转让痕、记历史负责人（kind = deactivate）。线索、渠道不带（只有「全部交给」带）。返回真转了的客户 id（按传入顺序）和随客户走的同事待分配项目
+ */
+export async function 离职带走一批客户(
+  tx: Prisma.TransactionClient, 客户们: readonly string[], 从: string, 到: string, 操作人: string, 带项目: boolean,
+): Promise<{ 转了: string[]; 同事待分配: 同事待分配条[] }> {
+  const 转了: string[] = [];
+  const 同事待分配: 同事待分配条[] = [];
+  const 停用 = 带项目 ? await 停用的同事(tx, [从, 到]) : [];
+  // 一段的客户 id + 停用同事 id 要在 999 个参数以内
+  const 每段 = Math.max(20, Math.min(400, 900 - 停用.length));
+  for (const 段 of 分片(客户们, 每段)) {
+    const 真在 = new Set((await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 从, pool: { is: null } }, select: { id: true } })).map((c) => c.id));
+    const ids = 段.filter((id) => 真在.has(id));
+    if (!ids.length) continue;
+    await tx.customer.updateMany({ where: { id: { in: ids } }, data: { salesOwnerId: 到 } });
+    转了.push(...ids);
+    const [计划们, 待办们] = await Promise.all([
+      tx.followPlan.findMany({ where: { customerId: { in: ids }, ownerId: 从, done: false }, select: { id: true } }),
+      tx.task.findMany({ where: { customerId: { in: ids }, ownerId: 从, done: false, AND: 不跟着转的提醒("deactivate") }, select: { id: true, title: true } }),
+    ]);
+    for (const 片 of 分片(计划们.map((x) => x.id))) await tx.followPlan.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
+    for (const 片 of 分片(待办们.map((x) => x.id))) await tx.task.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
+    // 系统提醒（将回收提醒）不标「接手带来」：不是原负责人答应的活
+    for (const 片 of 分片(计划们.map((x) => x.id))) await 标接手带来(tx, { 计划: 片 }, 从);
+    for (const 片 of 分片(待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id))) await 标接手带来(tx, { 待办: 片 }, 从);
+    if (带项目) {
+      // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
+      const 待分配 = await tx.project.findMany({ where: { customerId: { in: ids }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } });
+      await 转项目(tx, { customerId: { in: ids }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);
+      if (待分配.length) {
+        await 转项目(tx, { id: { in: 待分配.map((p) => p.id) } }, 到, 操作人, true, 离职交接痕);
+        await tx.project.updateMany({ where: { id: { in: 待分配.map((p) => p.id) } }, data: { awaitAssignAt: null } });
+        同事待分配.push(...待分配.filter((p) => p.ownerId !== 到).map((p): 同事待分配条 => ({ id: p.id, 原: p.ownerId, customerId: p.customerId })));
+      }
+      if (停用.length) await 转项目(tx, { customerId: { in: ids }, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停用 } }, 到, 操作人, true, 离职交接痕);
+    }
+    await 记换负责人(tx, ids.map((customerId) => ({ customerId, from: 从, to: 到 })), 操作人, "deactivate");
+  }
+  return { 转了, 同事待分配 };
 }
 
 /**

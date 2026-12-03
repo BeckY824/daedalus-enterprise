@@ -28,7 +28,7 @@ const 打包 = async (候选: string) => (await build({
     const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{})}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:2,渠道:0,主渠道:0,待办:0}}];
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <HandoverView 人们={人们} 候选={${候选}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+      <HandoverView 人们={人们} 候选={${候选}} 平均候选={{a:${候选}.filter((u)=>u.id!=='a')}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
   alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
@@ -83,6 +83,25 @@ for (const width of [1024, 1366]) {
     } finally { await page.close(); }
   }, 60_000);
 }
+
+it("接手人带勾选框、默认全勾；去掉一位后只在剩下的里面分、交接平均只带勾着的", async () => {
+  const { page, errors } = await 开(1280, 有候选);
+  try {
+    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    await page.getByRole("button", { name: "平均移交" }).click();
+    const 框 = page.locator(".ls-ho-avg-pop");
+    await 框.waitFor();
+    const 勾 = 框.locator(".ant-checkbox-input");
+    expect(await 勾.count()).toBe(3);
+    for (let i = 0; i < 3; i++) expect(await 勾.nth(i).isChecked()).toBe(true);
+    // 7 位客户 3 人 = 3/2/2；去掉「接手乙」→ 7 位分给 2 人 = 4/3
+    await 勾.nth(1).uncheck();
+    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手甲：4 位客户", "接手乙：0 位客户", "接手丙：3 位客户"]);
+    await 框.getByRole("button", { name: "平均移交" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x", "z"], []]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
 
 it("候选 0 位：平均移交点不了并说明；390 宽级别列折掉、不横滚", async () => {
   const 无 = await 开(1280, 无候选);
