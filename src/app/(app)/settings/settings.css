@@ -245,6 +245,7 @@
 .abw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .abw-input { width: 120px; }
 .abw-sum { margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abw-extra { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .abw-bad { color: var(--danger-text); }
 .abw-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

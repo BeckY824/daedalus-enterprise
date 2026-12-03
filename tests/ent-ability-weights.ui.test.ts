@@ -22,7 +22,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 概况 = (能改: boolean, 版本 = 0, 权重 = [20, 20, 20, 20, 20]) => ({ 能改, 维度: ["维度一", "维度二", "维度三", "维度四", "维度五"], 当前: { 版本, 权重 } });
+const 概况 = (能改: boolean, 版本 = 0, 权重 = [20, 20, 20, 20, 20], 只读原因?: string) => ({ 能改, 只读原因, 维度: ["维度一", "维度二", "维度三", "维度四", "维度五"], 当前: { 版本, 权重 } });
 async function open(g: unknown): Promise<Page> {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.route("http://abw.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -62,6 +62,15 @@ it("非系统管理员：只读，输入灰、没有保存键、提示只有系�
   expect(await page.getByLabel("维度一权重").isDisabled()).toBe(true);
   expect(await page.getByTestId("ability-weights-save").count()).toBe(0);
   expect(await page.getByTestId("ability-weights").innerText()).toContain("只有系统管理员能改");
+  await page.close();
+});
+it("切换视图中：只读，提示按原因写「切换视图中不能改」，提示一行省略带 title", async () => {
+  const page = await open(概况(false, 0, [20, 20, 20, 20, 20], "视图"));
+  await page.getByTestId("ability-weights").waitFor();
+  expect(await page.getByTestId("ability-weights").innerText()).toContain("切换视图中不能改");
+  expect(await page.locator(".abw-extra").getAttribute("title")).toBe("切换视图中不能改");
+  expect(await page.getByTestId("ability-weights-sum").getAttribute("title")).toContain("合计 100%");
+  expect(await page.getByTestId("ability-weights-ver").getAttribute("title")).toContain("默认各 20%");
   await page.close();
 });
 it("读不到（非企业版回 null）：不画", async () => {

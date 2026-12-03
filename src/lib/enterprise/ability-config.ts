@@ -10,7 +10,8 @@
  * - 不是 research/score.ts 的客户相关性权重，也不是 capability*.ts 的授权开关
  */
 import { recordAudit, type Actor } from "@/lib/audit";
-import { getSetting, setSetting } from "@/lib/settings";
+import { prisma } from "@/lib/prisma";
+import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
@@ -35,7 +36,10 @@ const 默认值 = (): 能力权重 => ({ 版本: 0, 权重: [...默认权重] })
 
 /** 读：没存过 = 默认；存了但不合法 = 默认 + 记错误 */
 export async function 读能力权重(): Promise<能力权重> {
-  const 存 = await getSetting<unknown>(能力权重键);
+  return 解读(await getSetting<unknown>(能力权重键));
+}
+
+function 解读(存: unknown): 能力权重 {
   if (存 == null) return 默认值();
   const o = 存 as { 版本?: unknown; 权重?: unknown };
   const 权重 = typeof 存 === "object" ? 规整权重(o.权重) : null;
@@ -47,7 +51,8 @@ export async function 读能力权重(): Promise<能力权重> {
 }
 
 type 人 = Actor & { role: string };
-export type 能力权重概况 = { 能改: boolean; 维度: string[]; 当前: 能力权重 };
+/** 只读原因：视图 = 正在切换视图（本来有权改）；权限 = 不是系统管理员 */
+export type 能力权重概况 = { 能改: boolean; 维度: string[]; 当前: 能力权重; 只读原因?: "视图" | "权限" };
 type 结果 = { ok: true; 概况: 能力权重概况 } | { ok: false; error: string };
 
 async function 能改(me: 人): Promise<boolean> {
@@ -55,7 +60,9 @@ async function 能改(me: 人): Promise<boolean> {
 }
 
 async function 概况of(me: 人): Promise<能力权重概况> {
-  return { 能改: await 能改(me), 维度: [...维度名们], 当前: await 读能力权重() };
+  const 有权 = 能改后台设置(me, await 权限组织());
+  const 视图中 = 有权 && (await 正在切换视图());
+  return { 能改: 有权 && !视图中, 维度: [...维度名们], 当前: await 读能力权重(), ...(有权 && !视图中 ? {} : { 只读原因: 视图中 ? ("视图" as const) : ("权限" as const) }) };
 }
 
 /** 看：企业版任何登录成员都能看（别人只读）；不是企业版回 null */
@@ -67,13 +74,28 @@ export async function 读能力权重概况(me: 人): Promise<能力权重概况
 /** 改：只有系统管理员；不合法拒；没变化不加版本、不留痕；变了版本 +1 并写一条审计（前后权重、版本） */
 export async function 设能力权重(me: 人, 交来: unknown): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
-  if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
+  if (!(await 能改(me))) {
+    const 有权 = 能改后台设置(me, await 权限组织());
+    return { ok: false, error: 有权 ? "切换视图中不能改" : "只有系统管理员能改" };
+  }
   const 新 = 规整权重(交来);
   if (!新) return { ok: false, error: `五项要都是 0 以上的整数，加起来等于 ${权重总和}` };
-  const 旧 = await 读能力权重();
+  // 直接读库里的原文（不走缓存），写时带着原文比对：别人刚改过就写不进去，不会出两个「第 N 版」
+  const 原文 = (await prisma.setting.findUnique({ where: { key: 能力权重键 } }))?.value ?? null;
+  let 旧: 能力权重;
+  try {
+    旧 = 解读(原文 == null ? null : JSON.parse(原文));
+  } catch {
+    旧 = 解读("坏");
+  }
   if (旧.权重.every((n, i) => n === 新[i])) return { ok: true, 概况: await 概况of(me) };
   const 版本 = 旧.版本 + 1;
-  await setSetting(能力权重键, { 版本, 权重: 新 });
+  const 新文 = JSON.stringify({ 版本, 权重: 新 });
+  const 写成 = 原文 == null
+    ? await prisma.setting.create({ data: { key: 能力权重键, value: 新文 } }).then(() => true, () => false)
+    : (await prisma.setting.updateMany({ where: { key: 能力权重键, value: 原文 }, data: { value: 新文 } })).count === 1;
+  invalidateSettingsCache();
+  if (!写成) return { ok: false, error: "别人刚改过，请刷新页面再改" };
   await recordAudit({
     user: me, action: "update", entity: "Setting", entityId: 能力权重键,
     summary: `能力评估权重改了（第 ${版本} 版）：${旧.权重.join("/")} → ${新.join("/")}`,
