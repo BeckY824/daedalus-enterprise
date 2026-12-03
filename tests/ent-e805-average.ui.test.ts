@@ -1,0 +1,101 @@
+/**
+ * E-805 离职交接页：「平均移交」按钮 + 预览框、客户级别列在项目列左边。
+ *   - 候选 0 位：按钮点不了；多位：点开先弹预览（每位几位客户、已单独指定的不动），确认才调 交接平均（带全部接手人、排除的客户）
+ *   - 级别列在「项目」左边，没填显示「—」；≤767 折掉（同成员表 responsive）；1024 / 1366 / 390 不横滚
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+
+let browser: Browser, 有候选: string, 无候选: string;
+const plugin: Plugin = { name: "e805-avg", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  const 记 = `const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};`;
+  stub(/^\.\/actions$/, `${记}export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均');`);
+  stub(/handover-actions$/, `${记}export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+const 打包 = async (候选: string) => (await build({
+  stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import HandoverView from '@/app/(app)/projects/handover/HandoverView';
+    const 级别=['S','A',undefined,'B','C','A','S'];
+    const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{})}));
+    const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:2,渠道:0,主渠道:0,待办:0}}];
+    window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
+      <HandoverView 人们={人们} 候选={${候选}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+  ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
+  alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
+})).outputFiles[0].text;
+
+beforeAll(async () => {
+  有候选 = await 打包("[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'},{id:'y',name:'接手乙'},{id:'z',name:'接手丙'}]");
+  无候选 = await 打包("[{id:'a',name:'离职甲'}]");
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function 开(width: number, bundle: string): Promise<{ page: Page; errors: string[] }> {
+  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css" ) }); await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
+  return { page, errors };
+}
+const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? []);
+
+for (const width of [1024, 1366]) {
+  it(`${width} 宽：级别列在项目列左边、没填显示「—」；平均移交先预览、确认才调`, async () => {
+    const { page, errors } = await 开(width, 有候选);
+    try {
+      await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+      const 表头 = await page.locator(".ant-table-thead th").allInnerTexts();
+      expect(表头.map((t) => t.trim()).slice(0, 4)).toEqual(["客户", "级别", "项目", "接手人"]);
+      const 级别格 = await page.locator(".ant-table-tbody tr.ant-table-row td:nth-child(2)").allInnerTexts();
+      expect(级别格.map((t) => t.trim())).toEqual(["S", "A", "—", "B", "C", "A", "S"]);
+      expect(await 不横滚(page)).toBe(true);
+      // 先选一位单独指定的客户（c1），它不参与平均
+      const 首行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
+      await 首行.locator(".ant-select").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手丙$/ }).click();
+      const 钮 = page.getByRole("button", { name: "平均移交" });
+      expect(await 钮.isDisabled()).toBe(false);
+      await 钮.click();
+      const 框 = page.locator(".ls-ho-avg-pop");
+      await 框.waitFor();
+      const 字 = await 框.innerText();
+      expect(字).toContain("已单独指定接手人的 1 条不动");
+      expect(字).toContain("2 条线索");
+      // 6 位客户 3 人 → 每人 2 位
+      expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手甲：2 位客户", "接手乙：2 位客户", "接手丙：2 位客户"]);
+      expect(await 调(page)).toEqual([]);
+      expect(await 不横滚(page)).toBe(true);
+      await 框.getByRole("button", { name: "平均移交" }).click();
+      await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x", "y", "z"], ["c1"]]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+}
+
+it("候选 0 位：平均移交点不了并说明；390 宽级别列折掉、不横滚", async () => {
+  const 无 = await 开(1280, 无候选);
+  try {
+    await 无.page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    const 钮 = 无.page.getByRole("button", { name: "平均移交" });
+    expect(await 钮.isDisabled()).toBe(true);
+  } finally { await 无.page.close(); }
+  const 窄 = await 开(390, 有候选);
+  try {
+    await 窄.page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    expect(await 窄.page.locator(".ant-table-thead th").allInnerTexts()).not.toContain("级别");
+    expect(await 不横滚(窄.page)).toBe(true);
+    expect(窄.errors).toEqual([]);
+  } finally { await 窄.page.close(); }
+}, 60_000);

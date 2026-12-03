@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Button, Card, Empty, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Collapse, Empty, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -14,7 +14,8 @@ import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
-import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部 } from "./actions";
+import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
+import { 平均分配 } from "@/lib/enterprise/handover-average";
 
 type 人 = { id: string; name: string };
 
@@ -92,6 +93,7 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
   const [选了, set选了] = useState<Record<string, string>>({});
   const [全部给, set全部给] = useState("");
   const [忙, set忙] = useState<string | null>(null);
+  const [平均开, set平均开] = useState(false);
   const [改, set改] = useState<等确认 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
@@ -164,6 +166,8 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
 
   const 客户列: ColumnsType<交接客户> = [
     { title: b.customer, dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
+    // E-805：客户级别（客户页那个，没填「—」）放在项目列左边；≤767 照成员表的做法折掉这一列
+    { title: "级别", dataIndex: "级别", key: "level", width: 64, responsive: ["md"], render: (v?: string) => v || 空值符 },
     ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
     接手列<交接客户>("c"),
   ];
@@ -179,6 +183,17 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
     p.其余.主渠道 && `${p.其余.主渠道} 个主渠道`,
     p.其余.待办 && `${p.其余.待办} 条挂在别人${b.customer}上的待办`,
   ].filter(Boolean).join("、");
+
+  /** E-805 平均移交：接手人 = 全部交给 / 逐条选人用的同一份候选（去掉离职者自己）；已单独选了接手人、已在等确认的客户不参与 */
+  const 接手们 = 候选.filter((u) => u.id !== p.id);
+  const 单独指定 = p.客户.filter((c) => 选了[`c:${c.id}`]).length;
+  const 参与 = p.客户.filter((c) => !c.交接中 && !选了[`c:${c.id}`]);
+  const 分到 = 平均分配(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id));
+  const 无法平均 = 接手们.length === 0 ? "没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? "没有可以平均移交的（都已单独指定或在等确认）" : "";
+  const 平均交 = async () => {
+    const r = await 做("avg", () => 交接平均(p.id, 接手们.map((u) => u.id), p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id)));
+    if (r.ok) set平均开(false);
+  };
 
   /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
   const 一键 = () => {
@@ -232,6 +247,7 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
           <Button type="primary" disabled={p.单条等确认 > 0 || !全部给} loading={忙 === "all"} onClick={一键}>全部交给</Button>
+          <Button className="ls-ho-avg" disabled={!!无法平均} title={无法平均 || undefined} onClick={() => set平均开(true)}>平均移交</Button>
           {p.单条等确认 > 0
             ? <Typography.Text type="secondary" className="ofb-hint" title={`还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}>还有 {p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给</Typography.Text>
             : 其余 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>另有 {其余}，「全部交给」时一起走</Typography.Text>}
@@ -264,6 +280,21 @@ function PersonCard({ p, 候选, 项目模式 }: { p: 离职待交接; 候选: �
         okButtonProps={{ disabled: !新, loading: !!改 && 忙 === `w:${改.id}` }} destroyOnHidden>
         <p>这笔交接改给另一位，等新接手人确认；原接手人「{改?.接手人 ?? ""}」不用再确认。</p>
         <PickTaker 候选={候选.filter((u) => u.id !== 改?.接手人id)} 不要={p.id} value={新} onChange={set新} placeholder="选新接手人" className="ofb-full" />
+      </Modal>
+      <Modal open={平均开} title={`把「${p.name}」名下的${b.customer}平均移交`} okText={接手们.length === 1 ? "全部交给 TA" : "平均移交"} cancelText="取消" onCancel={() => set平均开(false)} onOk={平均交}
+        okButtonProps={{ loading: 忙 === "avg" }} destroyOnHidden width={560} className="ls-ho-avg-pop">
+        <Typography.Paragraph className="ls-ho-avg-p">
+          {接手们.length === 1
+            ? `只有 1 位具备承接资格的成员，等同「全部交给」${接手们[0]?.name}。`
+            : `${参与.length} 位${b.customer}按级别从高到低轮流发给 ${接手们.length} 位成员，每人最多相差 1 位；${项目模式 ? "TA 负责的项目跟着客户走；" : ""}每位接手人各收到一笔，确认后才转过去。`}
+          {单独指定 > 0 && ` 已单独指定接手人的 ${单独指定} 条不动。`}
+          {其余 && ` 另有 ${其余}不在平均移交里，仍留在 TA 名下，之后可用「全部交给」或逐条交。`}
+        </Typography.Paragraph>
+        <Collapse size="small" items={接手们.map((u) => ({
+          key: u.id,
+          label: <span className="ls-ho-avg-row">{u.name}：{分到.get(u.id)?.length ?? 0} 位{b.customer}</span>,
+          children: <div className="ls-ho-avg-list">{(分到.get(u.id) ?? []).map((id) => { const c = p.客户.find((x) => x.id === id); return <div key={id} title={c?.name} style={省略}>{c?.级别 ? `${c.级别} · ` : ""}{c?.name}</div>; })}</div>,
+        }))} />
       </Modal>
       {后果框}
     </Card>

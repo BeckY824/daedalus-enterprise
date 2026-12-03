@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 交接挡, 发起交一位客户, 发起交一个项目, 发起全部交给 } from "@/lib/enterprise/offboard-handover";
+import { 交接挡, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -74,4 +74,37 @@ export async function 交接全部(fromId: string, toId: string): Promise<结果
   await 交接通知(me, r.交接, "发起");
   刷新();
   return { ok: true, message: `已把 ${r.段} 交给 ${给}，等 TA 确认后才转过去`, 交接: r.交接 };
+}
+
+/**
+ * 平均移交（E-805）：他名下的客户平均分给 toIds 每一位（每人最多差 1 位，先按级别从高到低排再轮流发），一人一笔待确认交接，接手人各自点确认才生效。
+ * 每个接手人都过 交接挡（= 全部交给和逐条选人下拉用的同一份候选，不能只靠前端）；整批一个事务，一笔不成整批不发。
+ * 只有 1 位接手人 = 全部交给。排除 = 页面上已经单独选了接手人的客户 id，不参与平均
+ */
+export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = []): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
+  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
+  const 们 = [...new Set(toIds)];
+  if (们.length === 1) return 交接全部(fromId, 们[0]);
+  const 去 = Array.isArray(排除) ? 排除.filter((x): x is string => typeof x === "string") : [];
+  const 名: Map<string, string> = new Map();
+  let me: Awaited<ReturnType<typeof requireUser>> | null = null;
+  let 从 = "";
+  for (const to of 们) {
+    const 挡 = await 先挡(fromId, to);
+    if (挡.话) return { ok: false, error: 挡.话 };
+    me = 挡.me; 从 = 挡.从; 名.set(to, 挡.给);
+  }
+  const r = await 发起平均交给(me!, fromId, 们, 去);
+  if (!r.ok) return r;
+  for (const x of r.发起) {
+    await recordAudit({
+      user: me!, action: "handover", entity: "User", entityId: fromId,
+      summary: `离职交接（平均移交）：「${从}」名下 ${x.客户.length} 位客户交给「${名.get(x.接手人) ?? ""}」，等对方确认`,
+      detail: { to: x.接手人, 交接: x.交接, 待确认: true, 客户: x.客户.length, 平均: 们.length },
+    });
+    await 交接通知(me!, x.交接, "发起");
+  }
+  刷新();
+  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去`, 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
 }

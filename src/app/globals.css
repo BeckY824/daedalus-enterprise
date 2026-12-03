@@ -4884,6 +4884,8 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .ofb-wait { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .ofb-wait-t.ant-typography { flex: 1; min-width: 0; font-size: var(--fs-note); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ofb-wait-btn.ant-btn { padding-inline: 4px; flex: none; }
+.ls-ho-avg-p.ant-typography { font-size: var(--fs-note); }
+.ls-ho-avg-list { max-height: 200px; overflow-y: auto; font-size: var(--fs-note); }
 .ofb-all-wait { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
 .ofb-all-wait-l.ant-typography { font-size: var(--fs-note); flex: none; }
 .ofb-all-wait-c { flex: 1; min-width: 0; max-width: 420px; }
