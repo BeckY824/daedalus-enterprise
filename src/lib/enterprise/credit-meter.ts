@@ -195,7 +195,8 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   try {
     // 单人单日硬上限（计量模式、授权写了才查）：当天已冻结 + 已结算 ≥ 上限就不放行；查在冻结前，不动账
     const 日上限 = 授权.单人单日点数上限;
-    if (typeof 日上限 === "number") {
+    // 只记账 = 不拦（CGM 试验田月额不限、只要记账）：不执行日上限
+    if (typeof 日上限 === "number" && 授权.点数只记账 !== true) {
       const 已用 = await 今日已用点数(用户);
       if (已用 >= 日上限) throw new 今日点数用完错(已用, 日上限);
     }

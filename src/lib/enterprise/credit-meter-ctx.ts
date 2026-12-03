@@ -86,8 +86,20 @@ type 可截消息 = { role: string; content?: unknown; tool_calls?: unknown };
  * 丢 assistant 的 tool_calls 时连带它后面的 tool 结果一起丢，不留孤儿 tool 消息。system 和最后一条 user 永不丢。
  * 没超或丢不动返回原数组（同一个引用）；丢过东西返回新数组并把上下文标 已截断。
  */
+/** 一条消息的字符数：文本 + assistant 的 tool_calls（函数名 + 参数，参数常是大段 JSON，一样算输入） */
+function 消息字符数(m: 可截消息): number {
+  let n = 内容字符数(m.content);
+  if (Array.isArray(m.tool_calls)) {
+    for (const t of m.tool_calls as { function?: { name?: unknown; arguments?: unknown } }[]) {
+      const a = t?.function?.arguments;
+      n += (typeof t?.function?.name === "string" ? t.function.name.length : 0) + (typeof a === "string" ? a.length : a == null ? 0 : JSON.stringify(a).length);
+    }
+  }
+  return n;
+}
+
 export function 截断超长输入<M extends 可截消息>(messages: M[], toolsChars = 0, 上限 = 输入字符上限): M[] {
-  const 总 = (ms: M[]) => ms.reduce((n, m) => n + 内容字符数(m.content), 0) + toolsChars;
+  const 总 = (ms: M[]) => ms.reduce((n, m) => n + 消息字符数(m), 0) + toolsChars;
   if (总(messages) <= 上限) return messages;
   let 末用户 = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -102,11 +114,11 @@ export function 截断超长输入<M extends 可截消息>(messages: M[], toolsC
   for (let i = 0; i < 末用户 && 余 > 上限; i++) {
     if (messages[i].role === "system" || 丢.has(i)) continue;
     丢.add(i);
-    余 -= 内容字符数(messages[i].content);
+    余 -= 消息字符数(messages[i]);
     if (messages[i].role === "assistant" && messages[i].tool_calls) {
       for (let j = i + 1; j < 末用户 && messages[j].role === "tool"; j++) {
         丢.add(j);
-        余 -= 内容字符数(messages[j].content);
+        余 -= 消息字符数(messages[j]);
       }
     }
   }
