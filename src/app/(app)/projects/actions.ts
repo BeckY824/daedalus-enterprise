@@ -17,6 +17,9 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 空值符 } from "@/lib/empty-value";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
@@ -1507,6 +1510,83 @@ async function 改沟通的下一步(tx: Prisma.TransactionClient, projectId: st
   if (元) await tx.entFollowUpMeta.update({ where: { followUpId }, data: { nextAt: 新.时间 } });
   await tx.project.update({ where: { id: projectId }, data: { nextStepText: 新.文字, nextStepAt: 新.时间 } });
   return { 项目: p.name, 改了, 原下一步: p.nextStepText, 原下一步时间: p.nextStepAt?.toISOString() ?? null };
+}
+
+/**
+ * 改下一步时间的编辑资格。和 改项目沟通 把资格交给 下一步跟着改of 时同一套：能管项目，且不在公海、没有结局。
+ * 公海、已结束的话由 改项目下一步时间 另说。Even 换口径只改这一处。
+ */
+function 能改项目下一步时间(
+  me: { id: string; role: string },
+  p: { ownerId: string; pooledAt?: Date | null; result?: string | null },
+  org: Awaited<ReturnType<typeof 权限组织>>,
+): boolean {
+  return 能管项目(me, p, org) && !p.pooledAt && !p.result;
+}
+
+/** 设出项目上当前下一步时间的那条沟通：下一步时间对得上、没删、最近写下的一条。对不上就只改项目 */
+async function 设出下一步的沟通(tx: Prisma.TransactionClient, projectId: string, 现: Date | null): Promise<string | null> {
+  if (!现) return null;
+  const 行 = await 看全部(() => tx.entFollowUpMeta.findFirst({
+    where: { projectId, nextAt: 现, followUp: { deletedAt: null } },
+    orderBy: { followUp: { createdAt: "desc" } },
+    select: { followUpId: true },
+  }));
+  return 行?.followUpId ?? null;
+}
+
+/** 改项目下一步时间 的返回。新时间是北京墙钟「YYYY-MM-DD HH:mm」（中间也认 T），不是带时区的时刻串 */
+export type 改项目下一步时间结果 = { ok: true } | { ok: false; error: string };
+
+type 下一步时间写出 =
+  | { ok: false; error: string }
+  | { ok: true; 变了: false }
+  | { ok: true; 变了: true; name: string; customerId: string; 原: Date | null; 沟通: string | null };
+
+/**
+ * 待办上的时间直接改（F-062 s3a）：写项目 nextStepAt，并同步「设出这条下一步的那条沟通」的 EntFollowUpMeta.nextAt。
+ * 新时间按北京墙钟解析（time-fields.ts 北京墙钟转时刻），不看宿主时区。没变不写、不留痕。下一步文字不动，回收日不动。
+ */
+export async function 改项目下一步时间(projectId: string, 新时间ISO: string): Promise<改项目下一步时间结果> {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    if (!企业版()) return { ok: false, error: "改项目下一步时间是企业版的功能" };
+    if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+    const 新 = 北京墙钟转时刻(新时间ISO);
+    if (!新) return { ok: false, error: "下一步时间格式不对，请选日期和时刻" };
+    // 组织表在事务外读（事务里再用全局连接读，单连接会等到事务超时），同 改项目沟通
+    const org = await 权限组织();
+    const 写出: 下一步时间写出 = await 查完再写(async (tx) => {
+      const p = await 看全部(() => tx.project.findUnique({
+        where: { id: projectId },
+        select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, customerId: true },
+      }));
+      if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+      if (p.pooledAt) return { ok: false, error: "这个项目在公海里，先领取再改" };
+      if (p.result) return { ok: false, error: `这个项目已经结束（${p.result}），不能改下一步时间` };
+      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: "只有项目负责人能改" };
+      // 没变不写。早于今天的拦截放在这之后：待办原样存回去（逾期的点开没改钟点）不算改
+      if ((p.nextStepAt?.getTime() ?? null) === 新.getTime()) return { ok: true, 变了: false };
+      const 新日 = 时刻转北京墙钟(新)?.slice(0, 10);
+      const 今日 = 时刻转北京墙钟(new Date())?.slice(0, 10);
+      if (!新日 || !今日 || 新日 < 今日) return { ok: false, error: "下一步时间不能早于今天" };
+      const 沟通 = await 设出下一步的沟通(tx, projectId, p.nextStepAt);
+      if (沟通) await tx.entFollowUpMeta.update({ where: { followUpId: 沟通 }, data: { nextAt: 新 } });
+      await tx.project.update({ where: { id: projectId }, data: { nextStepAt: 新 } });
+      return { ok: true, 变了: true, name: p.name, customerId: p.customerId, 原: p.nextStepAt, 沟通 };
+    });
+    if (!写出.ok || !写出.变了) return 写出.ok ? { ok: true } : 写出;
+    const 原字 = 写出.原 ? (时刻转北京墙钟(写出.原) ?? 写出.原.toISOString()) : 空值符;
+    const 新字 = 时刻转北京墙钟(新) ?? 新.toISOString();
+    await recordAudit({
+      user: me, action: "update", entity: "Project", entityId: projectId,
+      summary: `编辑项目「${写出.name}」：下一步时间 ${原字} → ${新字}`,
+      detail: { 下一步时间: { 原: 写出.原?.toISOString() ?? null, 新: 新.toISOString() }, 沟通: 写出.沟通 },
+    });
+    刷新项目(projectId, 写出.customerId);
+    return { ok: true };
+  } catch (e) { return 不在了(e); }
 }
 
 /** 删项目上的一条沟通：企业版软删进回收站（11-09 起不给本人撤回，找回走回收站） */
