@@ -20,7 +20,9 @@ import { useBusiness } from "@/lib/business-client";
 import { useLocalPref } from "@/lib/local-pref";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 列表不问归属ID } from "@/lib/solo";
-import { dayjs, fmtDate, 成员选项, type 可选成员 } from "@/lib/utils";
+import { dayjs, fmtDate, fmtDateTime, 成员选项, type 可选成员 } from "@/lib/utils";
+import { 截止说法 } from "@/lib/deadline";
+import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
@@ -113,7 +115,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
 }: {
   行: 项目行[];
   列: 看板一列[];
@@ -140,6 +142,8 @@ export default function ProjectsView({
   出口叫法?: 出口叫法改动;
   /** 企业版开了超时回收：「给老客户开项目」的首条沟通要填下一步时间 */
   要下一步?: boolean;
+  /** F-062：能改时把「下一步时间」这一格存回去。不传 = 纯文字 */
+  存下一步?: 存下一步时间;
   /** 企业版：等我回的项目组邀请（别的版本是空的） */
   邀请们?: 邀请行[];
   /** 企业版线索验证：等我复核 / 终验 / 认领的线索（别的版本是空的） */
@@ -476,7 +480,12 @@ export default function ProjectsView({
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => (r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无) }] : []),
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => {
+      if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
+      // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
+      if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
+      return r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无;
+    } }] : []),
     { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => { const 钱 = 订单展示金额(r); return r.amountPending ? <>{待核角标}{金额(钱.数, 钱.币种)}</> : 金额(钱.数, 钱.币种); } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）

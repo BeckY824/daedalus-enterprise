@@ -10,7 +10,7 @@
  * 最后那一查用 看全部：关联项目的跟进挂在那个项目的主客户名下，限定层按客户滤会把我看得到的项目的记录也滤掉；
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
-import { 下一步有效时刻 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 未计入原因们 } from "./meaningless-dup";
 import { 沟通附件们 } from "@/lib/attachments";
@@ -19,12 +19,13 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户名下交付结清 } from "@/lib/project/after-sale";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们 } from "./market-view-db";
 
@@ -96,6 +97,10 @@ export type 跟进去处 = {
   说明: "已结束" | "在公海" | null;
   /** 项目下一步时间（ISO）；待办里摆一行只读的（第 2 条） */
   下一步: string | null;
+  /** 北京墙钟 YYYY-MM-DD HH:mm，选择器初值用；没填 null。老数据北京 00:00 按当天 08:30 */
+  下一步墙钟: string | null;
+  /** 这位能直接改这个项目的下一步时间（F-062）：能管、不在公海、没结局，且不在切换视图。不能 = 纯文字 */
+  能改下一步: boolean;
   /** 项目下一步做什么（10-29 起记沟通时自己写的一句话）；老数据只有时间、这里是空 */
   下一步文字: string | null;
   /** 我能往这个项目记沟通（和项目详情记沟通同一条：负责人或已进组的组员，11-17；只看的上级是 false）。客户页「关联项目」下拉只列这些 */
@@ -109,9 +114,9 @@ export type 跟进去处 = {
 /** 客户页渲染时手上已有的两格（客户负责人、在不在公海），给了就不再查一句 */
 export type 售后客户格 = { 客户负责人: string | null; 客户在公海: boolean };
 export async function 跟进去处们(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<跟进去处[]> {
-  const org = await 权限组织();
+  const [org, 跳过] = await Promise.all([权限组织(), 视图中跳过()]);
   const 们 = await 看得到的项目们(me, customerId, false, 可见);
-  return 排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客));
+  return 排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过);
 }
 
 /**
@@ -128,7 +133,7 @@ async function 售后去处(me: { id: string; role?: string }, customerId: strin
   const 谁 = { id: me.id, role: me.role ?? "" };
   const 能记 = new Set(交付.filter((x) => 能记售后回访(谁, { ...x.行, ...客 }, org, x.行.members[0]?.inviteStatus)).map((x) => x.行.id));
   const 补 = (await 补进来的售后项目(me, customerId, new Set(们.map((x) => x.行.id)), org, 客)).map((p): 跟进去处 => ({
-    id: p.id, 名: p.name, 主: true, 结束: true, 说明: "已结束", 下一步: null, 下一步文字: null, 能记: false, 能记售后: true,
+    id: p.id, 名: p.name, 主: true, 结束: true, 说明: "已结束", 下一步: null, 下一步墙钟: null, 能改下一步: false, 下一步文字: null, 能记: false, 能记售后: true,
   }));
   return { 能记, 补 };
 }
@@ -160,7 +165,8 @@ async function 本人售后项目(me: { id: string; role?: string }, customerId:
 const 本人售后条件 = (meId: string, 们: Map<string, string>): Prisma.FollowUpWhereInput[] =>
   们.size ? [{ ownerId: meId, afterSale: true, projectNode: { projectId: { in: [...们.keys()] } } }] : [];
 
-function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }): 跟进去处[] {
+function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }, 跳过 = false): 跟进去处[] {
+  const 谁 = { id: me.id, role: me.role ?? "" };
   const 行们 = 项目们.map(({ 行, 主 }) => ({
     id: 行.id,
     名: 行.name,
@@ -169,8 +175,11 @@ function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目�
     说明: 行.result ? ("已结束" as const) : 行.pooledAt ? ("在公海" as const) : null,
     // F-062：老数据北京 00:00 = 只有日期，给有效时刻（当天 08:30），页面不再写「明天 00:00」、今天到期不提前整天标红
     下一步: 下一步有效时刻(行.nextStepAt)?.toISOString() ?? null,
+    下一步墙钟: 下一步墙钟(行.nextStepAt),
+    // 一页一次「跳过」（调用方 await），行内同步算，不再查库
+    能改下一步: !跳过 && 能改项目下一步时间(谁, 行, org),
     下一步文字: 行.nextStepText,
-    能记: 能往项目记沟通({ id: me.id, role: me.role ?? "" }, 行, org, 行.members[0]?.inviteStatus),
+    能记: 能往项目记沟通(谁, 行, org, 行.members[0]?.inviteStatus),
     ...(售后.能记.has(行.id) ? { 能记售后: true as const } : {}),
   }));
   return [...行们.filter((x) => !x.结束), ...行们.filter((x) => x.结束), ...售后.补];
@@ -214,13 +223,13 @@ export async function 客户沟通汇总一条(me: { id: string; role?: string }
  * 菜单滤掉只从「挂过」来的——和分开调 客户沟通汇总、跟进去处们 结果一样，少算一遍项目（主客户、关联、项目行、客户可见、回避各一句）
  */
 export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[]]> {
-  const [们, org] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织()]);
+  const [们, org, 跳过] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织(), 视图中跳过()]);
   const 菜单 = 们.filter((x) => !x.只挂过);
   const 名表 = 项目名表(们);
   // 售后去处补进来的那批（客户负责人看不到的交付结清项目）顺带给汇总收「本人售后」那一段：不另查
   const 售后 = await 售后去处(me, customerId, 菜单, org, 客);
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后)];
+  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后, 跳过)];
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */

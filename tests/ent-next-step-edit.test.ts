@@ -51,6 +51,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 签视图票, 视图票, 等拦下留痕 } from "@/lib/enterprise/view-as";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
+import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
+import { 读项目列表 } from "@/lib/project/list";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 下一步不能早于今天 } from "@/lib/project/wizard";
@@ -311,5 +317,87 @@ describe("改项目下一步时间", () => {
     expect(北京.项目刻).toBe(北京.期望);
     expect(北京.沟通刻).toBe(北京.期望);
     expect(世界).toEqual(北京);
+  });
+});
+
+describe("能改项目下一步时间（加载布尔）", () => {
+  /** 同一位客户上四种项目：进行中、公海、已结束、订单阶段且没结局 */
+  async function 一页() {
+    const 客户 = (await prisma.customer.create({
+      data: { name: "布尔客户", phone: "13900008801", salesOwnerId: 销售 },
+    })).id;
+    const 建 = async (名: string, extra: Record<string, unknown> = {}) => (await prisma.project.create({
+      data: {
+        customerId: 客户, ownerId: 销售, creatorId: 销售, name: 名,
+        phase: "线索", node: "潜客培育", nextStepAt: 刻(墙钟(2, "09:00")), nextStepText: "回访",
+        ...extra,
+      },
+    })).id;
+    return {
+      客户,
+      进行: await 建("进行中"),
+      公海: await 建("在公海", { pooledAt: new Date("2026-12-01T00:00:00.000Z") }),
+      结束: await 建("已结束", { result: "线索流失" }),
+      订单: await 建("订单中", { phase: "订单", node: "生产备货" }),
+    };
+  }
+  const 去处 = async (客户: string) => 以(() => 跟进去处们(mocks.user, 客户));
+  const 列表 = async (pool?: "1") => 以(() => 读项目列表(mocks.user, { pageSize: "100", ...(pool ? { pool } : {}) }));
+  const 格 = (们: { id: string; 能改下一步?: boolean }[], id: string) => 们.find((x) => x.id === id)?.能改下一步;
+
+  it("客户页和项目列表：负责人、订单阶段为真；只读管理员、销售教练、切换视图、公海、已结束为假", async () => {
+    const 页 = await 一页();
+    当(销售);
+    const 客户 = await 去处(页.客户);
+    expect(格(客户, 页.进行)).toBe(true);
+    expect(格(客户, 页.订单)).toBe(true);
+    expect(格(客户, 页.公海)).toBe(false);
+    expect(格(客户, 页.结束)).toBe(false);
+    const 普通 = await 列表();
+    expect(格(普通.行, 页.进行)).toBe(true);
+    expect(格(普通.行, 页.订单)).toBe(true);
+    expect(格(普通.行, 页.结束)).toBe(false);
+    expect(普通.行.some((r) => r.id === 页.公海)).toBe(false);
+    const 公海列表 = await 列表("1");
+    expect(格(公海列表.行, 页.公海)).toBe(false);
+
+    const 详 = await 以(() => 读项目详情(mocks.user as never, 页.进行));
+    expect(详.种).toBe("有");
+    if (详.种 === "有") expect(详.props.p.能改下一步时间).toBe(true);
+    const org = await 以(() => 权限组织());
+    const 行 = await raw.project.findUniqueOrThrow({ where: { id: 页.进行 } });
+    expect(能改项目下一步时间({ id: 销售, role: "SALES" }, 行, org)).toBe(true);
+    expect(await 以(() => 视图中跳过())).toBe(false);
+    // 计划页行内是同一句：查询已把公海、结局排除，再与切换视图相与
+    expect(!false && 能改项目下一步时间({ id: 销售, role: "SALES" }, { ownerId: 行.ownerId, pooledAt: null, result: null }, org)).toBe(true);
+
+    for (const [谁, 角] of [[只读, "只读"], [教练, "教练"]] as const) {
+      当(谁);
+      const 看 = await 去处(页.客户);
+      expect(格(看, 页.进行), 角).toBe(false);
+      expect(格((await 列表()).行, 页.进行), 角).toBe(false);
+    }
+    当(只读);
+    const 详读 = await 以(() => 读项目详情(mocks.user as never, 页.进行));
+    if (详读.种 === "有") expect(详读.props.p.能改下一步时间).toBe(false);
+
+    当(销售);
+    罐.票.set("crm_session", await 签会话(系统));
+    罐.票.set(视图票, await 签视图票(系统, 销售));
+    罐.开 = true;
+    忘掉企业版范围();
+    try {
+      expect(await 以(() => 视图中跳过())).toBe(true);
+      expect(格(await 去处(页.客户), 页.进行)).toBe(false);
+      expect(格((await 列表()).行, 页.进行)).toBe(false);
+      const 详跳 = await 以(() => 读项目详情(mocks.user as never, 页.进行));
+      if (详跳.种 === "有") expect(详跳.props.p.能改下一步时间).toBe(false);
+      // 同步函数不含票：切换视图下函数本身仍为真，加载布尔为假
+      expect(能改项目下一步时间({ id: 销售, role: "SALES" }, 行, await 以(() => 权限组织()))).toBe(true);
+    } finally {
+      罐.开 = false;
+      罐.票.clear();
+      await 等拦下留痕();
+    }
   });
 });

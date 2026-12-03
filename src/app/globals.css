@@ -7256,3 +7256,11 @@ button.proj-miss-chip { cursor: pointer; }
 .obj-err { color: var(--danger); }
 .obj-btns { display: flex; gap: 8px; flex: none; }
 .obj-full { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+
+/* 下一步时刻（F-062）：一行省略。选择器本身不占位，弹层挂到 body。按下走 .ant-btn.row-act，不另写位移 */
+.nst-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.nst-btn { max-width: 100%; min-width: 0; height: auto; padding: 0; color: inherit; line-height: inherit; }
+.nst-text { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nst-late { color: var(--danger); }
+.nst-picker { position: absolute; inset: 0; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
+.nst-err { max-width: 12em; margin-left: 6px; overflow: hidden; color: var(--danger); font-size: var(--fs-note); text-overflow: ellipsis; white-space: nowrap; }
