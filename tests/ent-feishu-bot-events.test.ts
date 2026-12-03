@@ -140,6 +140,16 @@ describe("POST /api/feishu/events", () => {
     expect(await prisma.feishuBotEvent.count()).toBe(0);
   });
 
+  it("加密包解得开但不是 JSON，和解不开一样回 401（不当填充预言）", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const 非json = await 事件(请求("/api/feishu/events", 加密包("not-json").body, 加密包("not-json").头));
+    const 坏密文 = await 事件(请求("/api/feishu/events", JSON.stringify({ encrypt: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" })));
+    expect(非json.status).toBe(401);
+    expect(坏密文.status).toBe(401);
+    expect(await 非json.json()).toEqual(await 坏密文.json());
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+  });
+
   it("校验令牌错回 401", async () => {
     const res = await 事件(请求("/api/feishu/events", JSON.stringify({ challenge: "x", token: "wrong", type: "url_verification" })));
     expect(res.status).toBe(401);

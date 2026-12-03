@@ -189,13 +189,14 @@ export async function 处理飞书回调(req: NextRequest, kind: "event" | "card
     } catch {
       return 回({ error: "校验没过" }, 401);
     }
+    // 加密分支里解不开、解开不是 JSON、不是对象都回同一个 401：不让外人分出「填充错」和「内容错」（防 CBC 填充预言）
     let 内: unknown;
     try {
       内 = JSON.parse(明文);
     } catch {
-      return 回({ error: "看不懂" }, 400);
+      return 回({ error: "校验没过" }, 401);
     }
-    if (!是对象(内)) return 回({ error: "看不懂" }, 400);
+    if (!是对象(内)) return 回({ error: "校验没过" }, 401);
     // 地址校验那一次飞书不带签名头：只比解密后的 token，回 challenge，不入库。
     if (是地址校验(内)) {
       const challenge = 内.challenge;
