@@ -23,7 +23,7 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { 名字在别处 } from "@/lib/agent/find-name";
+import { 名字在别处, 找人详 } from "@/lib/agent/find-name";
 import { 客户关键词SQL, 客户号码SQL, 设三字索引 } from "@/lib/search-keyword";
 
 let 总管理 = "";
@@ -136,6 +136,10 @@ describe("选客户弹窗、全局搜索、联系人页", () => {
     expect(await 全(词们.池微信整号)).toContain("联系cpool");
     expect(await 全(词们.名下手机片段)).toContain(名下.name);
     expect(await 全(词们.名下微信片段)).toContain("联系cown");
+    // 联系人组比子表号码（1.1）：名下座机片段中，公海座机只认整号
+    expect(await 全(词们.名下座机片段)).toContain("联系cown");
+    expect(await 全(词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 全(词们.池座机整号)).toContain("联系cpool");
   });
   it("联系人页 / 全局搜索联系人组：库里存 +86 / +1 写法整号搜得到、微信大小写不同整号搜得到", async () => {
     for (const f of [页, 全]) {
@@ -152,6 +156,9 @@ describe("选客户弹窗、全局搜索、联系人页", () => {
     expect(await 页(词们.池微信整号)).toContain("联系cpool");
     expect(await 页(词们.名下手机片段)).toContain("联系cown");
     expect(await 页(词们.名下微信片段)).toContain("联系cown");
+    expect(await 页(词们.名下座机片段)).toContain("联系cown");
+    expect(await 页(词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 页(词们.池座机整号)).toContain("联系cpool");
   });
 });
 
@@ -180,5 +187,13 @@ describe("AI：query_records 联系人表、找人按号码", () => {
     for (const p of [池.phone, 池.landline]) expect(await 找(p)).toContain("联系cpool");
     expect(await 找("77712")).toContain("联系cown");
     expect(await 找("66667")).toContain("联系cown");
+  });
+  it("找人详按座机：客户组中（座机只在子表）；公海片段客户组、联系人组都不中", async () => {
+    const 表们 = async (p: string) => (await 以谁的身份(总管理, () => 找人详(p, (x) => x, (v) => v, 总管理))).命中.map((h) => h.表);
+    expect(await 表们(词们.池座机整号)).toContain("客户");
+    expect(await 表们(词们.名下座机片段)).toContain("客户");
+    const 片 = JSON.stringify(await 以谁的身份(总管理, () => 找人详(词们.池座机片段, (x) => x, (v) => v, 总管理)));
+    expect(片).not.toContain(池.name);
+    expect(片).not.toContain("联系cpool");
   });
 });
