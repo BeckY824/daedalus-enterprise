@@ -83,8 +83,9 @@ export async function 离职转给接手人(
  * 随客户走并记转让痕、记历史负责人（kind = deactivate）。线索、渠道不带（只有「全部交给」带）。返回真转了的客户 id（按传入顺序）和随客户走的同事待分配项目
  */
 export async function 离职带走一批客户(
-  tx: Prisma.TransactionClient, 客户们: readonly string[], 从: string, 到: string, 操作人: string, 带项目: boolean,
+  tx: Prisma.TransactionClient, 客户们原: readonly string[], 从: string, 到: string, 操作人: string, 带项目: boolean,
 ): Promise<{ 转了: string[]; 同事待分配: 同事待分配条[] }> {
+  const 客户们 = [...new Set(客户们原)]; // 同一 id 出现两次只算一位（历史负责人只记一行）
   const 转了: string[] = [];
   const 同事待分配: 同事待分配条[] = [];
   const 停用 = 带项目 ? await 停用的同事(tx, [从, 到]) : [];
