@@ -45,6 +45,7 @@ export const 预估点数 = {
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
   "ai-ask": 15,
+  "ai-prebrief": 10,
 } as const;
 
 export class 点数不足错 extends Error {
