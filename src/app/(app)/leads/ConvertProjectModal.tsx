@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useState } from "react";
 import { Button, Input, Modal } from "antd";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -109,11 +111,13 @@ function Body({
       {行("下一步时间", (
         <>
           <DatePicker
+            aria-label="下一步时间"
+            {...下一步选择器属性()}
             style={{ width: "100%" }}
-            value={f.下一步时间 ? dayjs(f.下一步时间) : null}
+            value={f.下一步时间 ? dayjs(选择器取值(f.下一步时间)) : null}
             disabledDate={(x) => x.isBefore(dayjs(), "day")}
-            onChange={(v) => setF({ ...f, 下一步时间: v ? v.format("YYYY-MM-DD") : null })}
-            placeholder="选一天"
+            onChange={(v) => setF({ ...f, 下一步时间: v ? v.format("YYYY-MM-DD HH:mm") : null })}
+            placeholder="选日期和时间"
           />
           <div style={{ marginTop: 4, color: "var(--text-muted)", fontSize: 12 }}>{要下一步 ? "到那天还没人跟进，项目会自动回到线索公海" : "选填：打算哪天再跟进，项目上会显示"}</div>
         </>

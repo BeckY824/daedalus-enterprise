@@ -78,7 +78,7 @@ it("新建客户：一个表单、没有「下一步」；项目开关默认关�
     expect(await 框.getByLabel("项目名称").count()).toBe(0);
     // 企业版沟通必须挂项目（11-17）：没开项目时首条沟通记在新客户自带的潜客培育项目上（M-公海-14）
     expect(await 框.getByTestId("wizard-follow-where").innerText()).toBe("没开项目，记在自动建的「潜客培育」项目上");
-    expect(await 框.getByLabel("下一步时间").inputValue()).toBe(三天后());
+    expect(await 框.getByLabel("下一步时间").inputValue()).toBe(`${三天后()} 08:30`); // F-062：默认 3 天后 08:30
     // 打开开关：项目那几格就地展开；项目负责人默认我（P-界面-33）
     await 开关.click();
     await 框.getByLabel("项目名称").waitFor();
@@ -203,7 +203,7 @@ it("没开项目：号码、客户名离开输入框自动查重；建好走「�
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown>; 跟进: Record<string, unknown>; 项目?: unknown };
     expect(交.项目).toBeUndefined();
     expect(交.客户).toMatchObject({ name: "华东展具", touchpoint: "公司资源", salesOwnerId: "u1", 企业资料: { bizLine: "内贸" } });
-    expect(交.跟进).toMatchObject({ content: "客户要 3 套方案报价", 下一步时间: 三天后() });
+    expect(交.跟进).toMatchObject({ content: "客户要 3 套方案报价", 下一步时间: `${三天后()} 08:30` });
     expect(交.跟进.节点).toBeUndefined();
     expect((await 调(page)).some((x) => x[0] === "建档向导")).toBe(false);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c2"]);

@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
@@ -115,7 +117,7 @@ type 稿 = {
     /** 分配方向（企业版，11-18）：市场成员选自动分配时人手动选的内贸 / 外贸；没选 = 按默认（不交，服务端同顺序算）。老草稿里没有 */
     分配方向?: 线 | null;
   };
-  /** 下一步时间（YYYY-MM-DD）：开了超时回收时才有这格、必填；老草稿里没有这格 */
+  /** 下一步时间（YYYY-MM-DD HH:mm，老草稿可能只有日期）：开了超时回收时才有这格、必填；老草稿里没有这格 */
   /** 节点：企业版首条沟通必选（跟进节点 = 项目落在线索阶段哪一步，最多到线索验证）；下一步 = 下一步计划（文字，企业版；开了超时回收时必填，11-05）；团队版没有 */
   跟进: { type: string; method?: string | null; content: string; occurredAt: string; 下一步时间?: string | null; 节点?: string; 下一步?: string | null };
 };
@@ -160,7 +162,7 @@ export type 项目开关 = "关" | "开" | "锁开";
 
 /** 下一步时间快捷（P-界面-34：默认 3 天后，可改） */
 const 下一步快捷 = [{ 叫: "明天", 天: 1 }, { 叫: "3 天后", 天: 3 }, { 叫: "1 周后", 天: 7 }] as const;
-const 几天后 = (天: number) => dayjs().add(天, "day").format("YYYY-MM-DD");
+const 几天后 = 几天后默认钟点;
 
 /** 销售选自动分配的后果（A9）：就地黄条一句，原型 cr.revised 去掉「也收不回来」 */
 const 销售自动分后果 = "分出去后你将看不到这个项目";
@@ -1243,11 +1245,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               <DatePicker
                 className="cr-full"
                 aria-label="下一步时间"
+                {...下一步选择器属性()}
                 status={红("下一步时间")}
-                value={d.跟进.下一步时间 ? dayjs(d.跟进.下一步时间) : null}
+                value={d.跟进.下一步时间 ? dayjs(选择器取值(d.跟进.下一步时间)) : null}
                 disabledDate={(x) => x.isBefore(dayjs(), "day")}
-                onChange={(v) => 改("跟进", { 下一步时间: v ? v.format("YYYY-MM-DD") : null })}
-                placeholder="选一天"
+                onChange={(v) => 改("跟进", { 下一步时间: v ? v.format("YYYY-MM-DD HH:mm") : null })}
+                placeholder="选日期和时间"
               />
               <span className="cr-chips">
                 {下一步快捷.map((k) => (

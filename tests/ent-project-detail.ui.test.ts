@@ -1247,6 +1247,7 @@ it("本人限时改：到点「修改」自己收起；修改框带下一步两�
     await 窗.waitFor();
     expect(await 窗.getByLabel("下一步计划").inputValue()).toBe("周五前发报价单");
     expect(await 窗.innerText()).toContain("改了会同步到项目上的下一步");
+    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe("2099-01-02 08:30"); // F-062：回显带钟点，老日期 = 08:30
     await 窗.getByLabel("下一步计划").fill("改成周四打电话");
     await 窗.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => ((Reflect.get(window, "__改沟通") as unknown[] | undefined)?.length ?? 0) === 1);
@@ -1437,7 +1438,7 @@ it("下一步：有文字写文字、有时间跟在后面；老数据只有时�
     expect(await 窗.getByLabel("下一步计划").getAttribute("maxlength")).toBe("100");
     // dt.follow（P-界面-34）：下一步时间默认 3 天后，「3 天后」快捷亮着，可改
     const 三天后 = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
-    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(三天后);
+    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(`${三天后} 08:30`); // F-062：默认 3 天后 08:30
     expect(await 窗.getByRole("button", { name: "3 天后" }).getAttribute("aria-pressed")).toBe("true");
     const 明天 = 窗.getByRole("button", { name: /^明\s*天$/ });
     await 明天.click();

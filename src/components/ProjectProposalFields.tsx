@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -103,7 +105,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
                 <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
               </F>
               <F label={draft.要时间 ? "下一步时间" : "下一步时间（可不填）"}>
-                <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />
+                <DatePicker size="small" aria-label="下一步时间" {...下一步选择器属性()} style={{ width: 170 }} value={日(选择器取值(draft.下一步时间) ?? "")} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD HH:mm") : "" })} />
               </F>
             </>
           )}

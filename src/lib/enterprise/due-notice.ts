@@ -33,7 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
-import { 下一步有效时刻 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
@@ -146,7 +146,7 @@ async function 项目下一步行({ 零点, 次日 }: 日范围) {
     where: { result: null, pooledAt: null, customer: { pool: null }, nextStepAt: { gte: 零点, lt: 次日 } },
     select: { id: true, name: true, ownerId: true, nextStepText: true, nextStepAt: true },
   });
-  return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!) }));
+  return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!), 时: 下一步墙钟(p.nextStepAt)! }));
 }
 
 async function 项目下一步们(范围: 日范围, 现在: Date): Promise<条[]> {
@@ -156,7 +156,7 @@ async function 项目下一步们(范围: 日范围, 现在: Date): Promise<条[
     名: p.name,
     kind: "跟进到期",
     title: `项目下一步今天到期：${p.name}`,
-    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
+    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.时}`,
     link: `/projects/${encodeURIComponent(p.id)}`,
     key: `due:next:${p.id}:${p.日}`,
     日: p.日,
@@ -170,7 +170,7 @@ async function 逾期项目下一步们(范围: 日范围): Promise<逾期条[]>
     名: p.name,
     kind: "跟进逾期",
     title: `项目下一步已逾期：${p.name}`,
-    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.日}`,
+    body: `${p.nextStepText ? `${p.nextStepText} · ` : ""}到期日 ${p.时}`,
     link: `/projects/${encodeURIComponent(p.id)}`,
     key: `overdue:next:${p.id}:${p.日}`,
     日: p.日,
