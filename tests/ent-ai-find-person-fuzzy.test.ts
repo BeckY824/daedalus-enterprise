@@ -115,7 +115,7 @@ describe("按号码找（20a）", () => {
     忘掉企业版范围();
     const r = await 跑({ name: "13800138000" }, 乙);
     expect(串(r)).not.toContain("杭州甲乙机械");
-    expect(串(r)).toContain("电话是隐藏的");
+    expect(串(r)).toContain("电话字段对你隐藏");
     expect(找到(r)).toBeUndefined();
   });
 });

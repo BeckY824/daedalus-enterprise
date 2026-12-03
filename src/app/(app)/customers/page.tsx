@@ -18,7 +18,7 @@ import { llmEnabled } from "@/lib/llm";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
-import { 号码藏着 } from "@/lib/search-keyword";
+import { 号码藏着不含叠加 } from "@/lib/search-keyword";
 import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
 import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
@@ -230,7 +230,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 看板P = 看板视图 ? 看板体(me, sp) : null;
   看板P?.catch(() => {});
   // 这两样和总数互不相干，先起（原来总数、公海兜底之后才一个个 await）；出错照样在下面 await 时抛
-  const 号码藏着P = 号码藏着();
+  // 教练叠加的人手机号筛选照常显示：客户号码SQL 已按 叠加号码范围 精确到他写得到的客户
+  const 号码藏着P = 号码藏着不含叠加();
   号码藏着P.catch(() => {});
   const 删权限orgP = 企 ? 权限组织() : Promise.resolve(null);
   删权限orgP.catch(() => {});
