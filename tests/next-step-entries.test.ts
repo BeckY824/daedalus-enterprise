@@ -41,11 +41,11 @@ describe("AI：下一步时间", () => {
 
   it("新线索卡 nextAt：不再落 UTC ISO，也不落 00:00", () => {
     const b = { ...DEFAULT_BUSINESS, currency: "CNY" } as BusinessConfig & { currency: string };
-    const 日 = buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", nextAt: "2026-12-04" }, b);
+    const 日 = buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", reason: "r", nextAt: "2026-12-04" }, b);
     expect(日.ok && (日.proposal as { nextAt?: string }).nextAt).toBe("2026-12-04 08:30");
-    const 钟 = buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", nextAt: "2026-12-04 15:00" }, b);
+    const 钟 = buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", reason: "r", nextAt: "2026-12-04 15:00" }, b);
     expect(钟.ok && (钟.proposal as { nextAt?: string }).nextAt).toBe("2026-12-04 15:00");
-    expect(buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", nextAt: "随便" }, b)).toMatchObject({ ok: false });
+    expect(buildProposal("a", "add_lead", { id: "", name: "" }, { name: "甲", reason: "r", nextAt: "随便" }, b)).toMatchObject({ ok: false });
   });
 
   it("项目沟通卡 project_followup：纯日期 -> 08:30，带钟点原样，没给留空", () => {
