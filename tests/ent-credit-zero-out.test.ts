@@ -1,0 +1,174 @@
+/**
+ * E-771 第 3 条：「只记账」切回正常扣点之前，把负余额清零（透支不收费、从 0 开始）。
+ * 测库内函数 透支清零 和手工脚本 scripts/credit-zero-out.mjs 两条路；用户 id 都是编造的。
+ */
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { 入账, 冻结, 结算, 余额, 对账, 透支清零, 清零行id, 清零备注 } from "@/lib/enterprise/credit";
+import { 计量调用, 清授权缓存, 点数不足错 } from "@/lib/enterprise/credit-meter";
+import { 清零备注 as 脚本备注, 清零行id as 脚本行id } from "../scripts/credit-zero-out.mjs";
+import type { 授权, 授权状态 } from "@/lib/license";
+
+const 记账 = { 点数只记账: true };
+const 正常 = { 点数只记账: false };
+const dbFile = path.resolve(__dirname, "../prisma/test.db");
+const 基 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2026-12-01T00:00:00Z", ...改 } });
+
+/**
+ * 脚本一律开子进程跑（和线上一样是另一个进程）：同进程里 node:sqlite 开关同一个库文件，会丢掉 Prisma 持有的文件锁，
+ * Prisma 之后读到的是旧页（试出来的，余额写成 0 了 Prisma 还读到 -20）
+ */
+const 脚本路径 = path.resolve(__dirname, "../scripts/credit-zero-out.mjs");
+function 脚本清零(o: { db?: string; key?: string; operator?: string; dry?: boolean; 已换正常授权?: boolean }) {
+  const args = ["--db", o.db ?? dbFile, "--json"];
+  if (o.key) args.push("--key", o.key);
+  if (o.operator) args.push("--operator", o.operator);
+  if (o.dry) args.push("--dry");
+  if (o.已换正常授权) args.push("--yes-normal-mode");
+  return JSON.parse(execFileSync("node", [脚本路径, ...args], { stdio: "pipe" }).toString());
+}
+function 脚本失败码(args: string[]): number | undefined {
+  try {
+    execFileSync("node", [脚本路径, ...args], { stdio: "pipe" });
+  } catch (e) {
+    return (e as { status?: number }).status;
+  }
+  return 0;
+}
+
+/** 只记账期间用掉 n 点（冻结 + 结算），余额因此变负 */
+async function 透支(n: number) {
+  const r = await 冻结({ 入口: "ai-ask", 用户: "u1", 点数: n, 授权: 记账 });
+  if (r.状态 !== "已冻结") throw new Error("应当冻结成功");
+  await 结算(r.冻结id, n);
+}
+
+beforeEach(async () => {
+  await resetDb();
+  清授权缓存();
+});
+afterEach(async () => {
+  const r = await 对账();
+  expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
+});
+
+describe("透支清零（库内函数）", () => {
+  it("余额为负：补一笔「透支清零」入账，金额 = 负数绝对值，备注写明，余额回到 0", async () => {
+    await 入账({ 点数: 10, 来源: "月额" });
+    await 透支(35); // 10 - 35 = -25
+    expect(await 余额()).toBe(-25);
+    const r = await 透支清零({ 请求号: "k1", 授权: 正常, 操作人: "u-admin" });
+    expect(r).toEqual({ 状态: "已清零", 点数: 25, 余额: 0 });
+    expect(await 余额()).toBe(0);
+    const g = await prisma.entCreditGrant.findFirstOrThrow({ where: { source: "透支清零" } });
+    expect(g).toMatchObject({ id: 清零行id("k1"), points: 25, note: "只记账期间透支不收费（E-771）", operatorId: "u-admin" });
+    expect(清零备注).toBe("只记账期间透支不收费（E-771）");
+  });
+
+  it("重复跑（同一请求号）不重复清零；换请求号但余额已是 0 也不动", async () => {
+    await 透支(40);
+    expect((await 透支清零({ 请求号: "k1" })).状态).toBe("已清零");
+    expect(await 透支清零({ 请求号: "k1" })).toEqual({ 状态: "已清过", 请求号: "k1" });
+    expect(await 透支清零({ 请求号: "k2" })).toEqual({ 状态: "不用清零", 余额: 0 });
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
+    expect(await 余额()).toBe(0);
+  });
+
+  it("余额为正（或刚好 0）：不动", async () => {
+    await 入账({ 点数: 80, 来源: "月额" });
+    expect(await 透支清零({ 请求号: "k1" })).toEqual({ 状态: "不用清零", 余额: 80 });
+    expect(await 余额()).toBe(80);
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(0);
+    await resetDb();
+    expect(await 透支清零({ 请求号: "k0" })).toEqual({ 状态: "不用清零", 余额: 0 }); // 账户都不存在
+  });
+
+  it("预演：只报会补多少，不写", async () => {
+    await 透支(12);
+    expect(await 透支清零({ 请求号: "k1", 预演: true })).toEqual({ 状态: "预演", 点数: 12 });
+    expect(await 余额()).toBe(-12);
+    expect(await prisma.entCreditGrant.count()).toBe(0);
+  });
+
+  it("授权仍是只记账：拒绝清零", async () => {
+    await 透支(12);
+    expect(await 透支清零({ 请求号: "k1", 授权: 记账 })).toEqual({ 状态: "仍是只记账" });
+    expect(await 余额()).toBe(-12);
+  });
+
+  it("请求号不能为空 / 带空白", async () => {
+    await expect(透支清零({ 请求号: "" })).rejects.toThrow();
+    await expect(透支清零({ 请求号: "a b" })).rejects.toThrow();
+  });
+
+  it("清零之后切正常扣点：从 0 开始，没余额就拦；入账多少用多少", async () => {
+    await 入账({ 点数: 5, 来源: "月额" });
+    await 透支(30); // -25
+    await 透支清零({ 请求号: "k1", 授权: 正常 });
+    expect(await 余额()).toBe(0);
+    expect(await 冻结({ 入口: "ai-ask", 用户: "u1", 点数: 1, 授权: 正常 })).toMatchObject({ 状态: "余额不足", 余额: 0 });
+    await expect(计量调用({ 入口: "ai-ask", 用户: "u1", 预估点数: 10, 授权状态: 基() }, async () => "答")).rejects.toBeInstanceOf(点数不足错);
+    await 入账({ 点数: 100, 来源: "充值码" });
+    await 计量调用({ 入口: "ai-ask", 用户: "u1", 预估点数: 10, 授权状态: 基() }, async () => "答", () => 4);
+    expect(await 余额()).toBe(96); // 从 0 起：100 - 4，没有被旧透支吃掉
+  });
+
+  it("两个同时清：只成一次", async () => {
+    await 透支(50);
+    const rs = await Promise.all([透支清零({ 请求号: "k1" }), 透支清零({ 请求号: "k1" })]);
+    expect(rs.map((r) => r.状态).sort()).toEqual(["已清过", "已清零"]);
+    expect(await 余额()).toBe(0);
+  });
+
+  it("c2 零变化：没有授权文件不进计量，账本 0 行；计量调用根本没碰清零", async () => {
+    expect(await 计量调用({ 入口: "ai-ask", 用户: "u1", 预估点数: 10 }, async () => "答")).toBe("答");
+    expect(await prisma.entCreditAccount.count()).toBe(0);
+    expect(await prisma.entCreditGrant.count()).toBe(0);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+  });
+});
+
+describe("清零脚本 credit-zero-out.mjs", () => {
+  it("写法和库内函数一致（行 id、备注）", () => {
+    expect(脚本行id("x")).toBe(清零行id("x"));
+    expect(脚本备注).toBe(清零备注);
+  });
+
+  it("--dry 不写；真写要带确认；写一次、重跑不重复；清完余额 0、对账成立", async () => {
+    await 入账({ 点数: 10, 来源: "月额" });
+    await 透支(30); // -20
+    expect(脚本清零({ db: dbFile, key: "k1", dry: true })).toEqual({ 状态: "预演", 点数: 20 });
+    expect(await 余额()).toBe(-20);
+    expect(脚本失败码(["--db", dbFile, "--key", "k1"])).toBe(2);
+    expect(await 余额()).toBe(-20);
+    expect(脚本清零({ db: dbFile, key: "k1", operator: "u-admin", 已换正常授权: true })).toEqual({ 状态: "已清零", 点数: 20, 余额: 0 });
+    expect(await 余额()).toBe(0);
+    expect(await prisma.entCreditGrant.findUniqueOrThrow({ where: { id: 清零行id("k1") } })).toMatchObject({ source: "透支清零", points: 20, note: 清零备注, operatorId: "u-admin" });
+    expect(脚本清零({ db: dbFile, key: "k1", 已换正常授权: true })).toEqual({ 状态: "已清过", 请求号: "k1" });
+    expect(脚本清零({ db: dbFile, key: "k2", 已换正常授权: true })).toEqual({ 状态: "不用清零", 余额: 0 });
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
+  });
+
+  it("库内函数和脚本共用同一个请求号：先脚本后函数，不重复", async () => {
+    await 透支(9);
+    脚本清零({ db: dbFile, key: "k1", 已换正常授权: true });
+    expect(await 透支清零({ 请求号: "k1" })).toEqual({ 状态: "已清过", 请求号: "k1" });
+  });
+
+  it("余额为正：不动", async () => {
+    await 入账({ 点数: 7, 来源: "月额" });
+    expect(脚本清零({ db: dbFile, key: "k1", 已换正常授权: true })).toEqual({ 状态: "不用清零", 余额: 7 });
+    expect(await 余额()).toBe(7);
+  });
+
+  it("命令行：库文件不存在 / 真写没带确认 / 请求号带空白 退出码 2；--dry 退出码 0 且不写", async () => {
+    for (const args of [["--db", "/nonexistent/x.db", "--dry"], ["--db", dbFile, "--key", "k1"], ["--db", dbFile, "--key", "a b", "--dry"]]) expect(脚本失败码(args)).toBe(2);
+    await 透支(5);
+    const 出 = execFileSync("node", [脚本路径, "--db", dbFile, "--dry"], { stdio: "pipe" }).toString();
+    expect(出).toContain("预演");
+    expect(await 余额()).toBe(-5);
+  });
+});

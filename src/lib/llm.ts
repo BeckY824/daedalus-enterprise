@@ -14,7 +14,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  */
 import { getBusiness } from "./business";
 import { 记托管版一次 } from "./tenant/ai-cost";
-import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入 } from "./enterprise/credit-meter-ctx";
+import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import type { AI功能 } from "./ai-features";
@@ -392,7 +392,7 @@ export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts =
   try {
     content = await chatMessagesOnce(cfg, messages, opts, true);
   } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e.name === "AbortError" ? e : new Error("AI 响应超时，请稍后重试");
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e.name === "AbortError" ? e : 标超时(new Error("AI 响应超时，请稍后重试"));
     // 换个请求体也救不回来的（5xx 已在 chatRaw 重发过、限流、令牌 / 权限）：直接抛，别给出错的上游再加一轮（第三轮 B5）
     if (换协议也没用(e)) throw e;
     // 网关不认 response_format / thinking 时是 4xx：两个都去掉再试一次
@@ -488,6 +488,8 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length);
     return state.text.trim();
   } catch (e) {
+    // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
+    if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
     // 已经收到的字也是花了钱的：断开前按已写出的字符记一笔用量（计量时外层按累计结算，不退回）
     if (state.text) 记模型用量(res, undefined, state.text.length);
     if (e instanceof Error && e.name === "AbortError") throw e;
@@ -540,7 +542,7 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
     // 网关不支持 response_format 时表现为 4xx，降级为普通调用再试一次；
     // 网络/超时类错误也顺带走这条兜底（多花一次调用，换少一类需要人排查的失败）
     if (e instanceof Error && e.name === "TimeoutError") {
-      throw new Error("AI 响应超时，请稍后重试");
+      throw 标超时(new Error("AI 响应超时，请稍后重试"));
     }
     if (opts.不重发) throw e;
     // 5xx 在 chatRaw 里已经原样重发过一次了：再降级重试只是给正在出错的上游多加一倍请求

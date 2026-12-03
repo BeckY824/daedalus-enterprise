@@ -16,6 +16,7 @@
  * 已经在计量上下文里（嵌套入口，如简报里再调背调的某一步）直接放行，不二次冻结：外层统一结算。
  *
  * 调过模型之后才抛错（回包认不出、流式中途断开）：累计用量大于 0 就按实耗结算，不退回（模型已经花了钱）；累计是 0 才退回。
+ * 例外：抛的是「AI 调用超时」（TimeoutError，或 llm.ts 改写成人话后打了超时记号的）一律整笔退回，不管前面几步花了多少（E-771 第 2 条）。
  * 悬挂的冻结（结算 / 退回都没成、进程崩溃）由 启动超时退回钟 每 10 分钟收一次，只在计量模式下挂（instrumentation）。
  * 记账故障放行的次数记进 漏记统计()，并写一条审计，给管理员对账用（这次只记，不做界面）。
  *
@@ -23,7 +24,7 @@
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
 import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数 } from "./credit";
-import { 当前计量, 在计量里, type 计量上下文 } from "./credit-meter-ctx";
+import { 当前计量, 在计量里, 是超时错, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
 
@@ -219,7 +220,10 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   try {
     结果 = await 在计量里(ctx, fn);
   } catch (e) {
-    if (ctx.token > 0) {
+    if (是超时错(e)) {
+      // E-771 第 2 条：AI 调用超时那一次不扣点——哪怕前面几步已经调成功过，整笔冻结全数退回、不记实耗
+      await 退回(冻结id, "超时").catch((x) => 记漏记(参数.入口, "退回没成", 用户, x));
+    } else if (ctx.token > 0) {
       // 已经调过模型：照累计用量结算，不退回
       await 结算(冻结id, Math.min(单笔上限, token折点数(ctx.token))).catch((x) => 记漏记(参数.入口, "结算没成", 用户, x));
     } else {

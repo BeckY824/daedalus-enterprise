@@ -38,6 +38,17 @@ export function 估token(字符数: number): number {
   return Math.max(0, Math.ceil(字符数 / 每token字符));
 }
 
+/**
+ * AI 调用超时（E-771 第 2 条：「AI 超时那次不扣点」）。llm.ts 把超时改写成人话再抛时，名字会丢（变成普通 Error），
+ * 所以改写的地方用 标超时 打个记号；计量外壳用 是超时错 认：原样的 TimeoutError 和打了记号的都算。
+ */
+export function 标超时<E extends Error>(e: E): E {
+  return Object.assign(e, { 超时: true as const });
+}
+export function 是超时错(e: unknown): boolean {
+  return e instanceof Error && (e.name === "TimeoutError" || (e as { 超时?: unknown }).超时 === true);
+}
+
 /** chatRaw 在有计量上下文时记下「这次请求发了多少字符」，按 Response 对象挂着，调用方读完回包再认领（并发调用互不串） */
 const 输入字符表 = new WeakMap<object, number>();
 export function 记请求字符(res: object, 字符数: number): void {

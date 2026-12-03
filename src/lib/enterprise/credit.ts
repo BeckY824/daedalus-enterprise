@@ -16,6 +16,8 @@
  *   - 冻结可带「请求号」（幂等键）：同一个请求号再冻结，返回原来那笔，不冻第二笔。
  *   - 超时退回：创建早于某时刻、还「冻结中」的冻结一律退回（原因「超时」）。没挂定时任务，只有函数。
  *   - 同一笔冻结第二次结算 / 退回、对已结算的冻结退回，返回「已处理」，不动余额。
+ *   - 透支清零（E-771 第 3 条）：「只记账」切回正常扣点之前，把负余额补到 0（入账一笔来源「透支清零」，金额 = 负数绝对值），透支不收费、从 0 开始扣。
+ *     换授权文件触发，代码里没有「切换」动作，所以是手工动作（scripts/credit-zero-out.mjs 调同一套规则），请求号放进入账行的 id 防重复。
  */
 import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma";
@@ -197,6 +199,41 @@ export async function 超时退回(早于: Date): Promise<{ 笔数: number; 点�
     }
   }
   return { 笔数, 点数 };
+}
+
+export type 清零结果 =
+  | { 状态: "已清零"; 点数: number; 余额: 0 }
+  | { 状态: "预演"; 点数: number }
+  | { 状态: "不用清零"; 余额: number }
+  | { 状态: "已清过"; 请求号: string }
+  /** 授权仍是只记账：现在清零，后面的透支又会冒出来，拒绝 */
+  | { 状态: "仍是只记账" };
+
+/** 清零入账行的 id：请求号做主键，同一个请求号天然只能入一次（并发撞主键也只成一边）。scripts/credit-zero-out.mjs 是同一个写法 */
+export function 清零行id(请求号: string): string {
+  return `透支清零-${请求号}`;
+}
+export const 清零备注 = "只记账期间透支不收费（E-771）";
+
+/**
+ * 透支清零：余额为负就入账一笔「透支清零」补到 0；余额 ≥ 0 不动；同一请求号只清一次。
+ * 授权传了且仍是只记账 → 拒绝（切换前不许清）。预演（只看）不写任何东西，只报会补多少点。
+ * 对账：入账多了这一笔，余额同步回到 0，等式照样成立。
+ */
+export async function 透支清零(参数: { 请求号: string; 授权?: Pick<授权, "点数只记账"> | null; 操作人?: string; 预演?: boolean }): Promise<清零结果> {
+  if (!参数.请求号 || /\s/.test(参数.请求号)) throw new Error("请求号不能为空、不能带空白");
+  if (参数.授权?.点数只记账 === true) return { 状态: "仍是只记账" };
+  return 查完再写(async (tx) => {
+    if (await tx.entCreditGrant.findUnique({ where: { id: 清零行id(参数.请求号) } })) return { 状态: "已清过" as const, 请求号: 参数.请求号 };
+    const a = await tx.entCreditAccount.findUnique({ where: { id: 池 } });
+    const 余 = a?.balance ?? 0;
+    if (余 >= 0) return { 状态: "不用清零" as const, 余额: 余 };
+    const 补 = -余;
+    if (参数.预演) return { 状态: "预演" as const, 点数: 补 };
+    await tx.entCreditGrant.create({ data: { id: 清零行id(参数.请求号), accountId: 池, points: 补, source: "透支清零", note: 清零备注, operatorId: 参数.操作人 ?? null } });
+    await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 补 } } });
+    return { 状态: "已清零" as const, 点数: 补, 余额: 0 as const };
+  });
 }
 
 /** 北京日界的当天零点（瞬间）：北京固定 UTC+8，不看宿主 TZ */

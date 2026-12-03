@@ -2649,12 +2649,12 @@ model EntCreditAccount {
   updatedAt DateTime @updatedAt
 }
 
-/// 入账：月额下发 / 充值码 / 人工调整。points 恒为正；扣减调整不走这里
+/// 入账：月额下发 / 充值码 / 人工调整 / 透支清零（E-771：只记账切回正常扣点前把负余额补到 0，id = 透支清零-请求号）。points 恒为正；扣减调整不走这里
 model EntCreditGrant {
   id         String   @id @default(cuid())
   accountId  String   @default("pool")
   points     Int
-  /// 月额 / 充值码 / 调整
+  /// 月额 / 充值码 / 调整 / 透支清零
   source     String
   note       String?
   operatorId String?
