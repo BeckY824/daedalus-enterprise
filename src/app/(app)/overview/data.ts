@@ -71,6 +71,27 @@ export function 刻度们(from: Date, to: Date, 粒: 粒度): string[] {
   return out;
 }
 
+/** 按实体 id 汇总签约（key 是 id 不是姓名，空的合成一行 __none__，金额大的在前）。P2-L4d-r1 从 加载复盘 的 agg 原样抽出 */
+export function 按id汇总<C extends { amount: number }>(
+  笔们: readonly C[],
+  pick: (c: C) => { id: string; name: string } | null,
+  空值名: string,
+): Agg[] {
+  const m = new Map<string, Agg>();
+  for (const c of 笔们) {
+    const e = pick(c);
+    const id = e?.id ?? "__none__";
+    const cur = m.get(id) ?? { id, name: e?.name ?? 空值名, amount: 0, count: 0 };
+    m.set(id, { ...cur, amount: cur.amount + c.amount, count: cur.count + 1 });
+  }
+  return [...m.values()].sort((a, b) => b.amount - a.amount);
+}
+
+/** 复盘页签约合计：已按选定币种滤过、签约日不晚于现在的合同，金额相加、数笔数 */
+export function 签约总额(笔们: readonly { amount: number }[]): { amount: number; count: number } {
+  return { amount: 笔们.reduce((s, c) => s + c.amount, 0), count: 笔们.length };
+}
+
 /**
  * `想看` 是界面上选的币种；没选或这一段里没有那种币，就看本位币，本位币也没有就看签得最多的那种。
  */
@@ -148,16 +169,7 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
    * 而且看不出任何异常，没人会来报这个错。
    */
   type 维度项 = { id: string; name: string } | null;
-  const agg = (pick: (c: (typeof contracts)[number]) => 维度项, 空值名: string) => {
-    const m = new Map<string, Agg>();
-    for (const c of contracts) {
-      const e = pick(c);
-      const id = e?.id ?? "__none__";
-      const cur = m.get(id) ?? { id, name: e?.name ?? 空值名, amount: 0, count: 0 };
-      m.set(id, { ...cur, amount: cur.amount + c.amount, count: cur.count + 1 });
-    }
-    return [...m.values()].sort((a, b) => b.amount - a.amount);
-  };
+  const agg = (pick: (c: (typeof contracts)[number]) => 维度项, 空值名: string) => 按id汇总(contracts, pick, 空值名);
 
   /**
    * 成员维度：撞名的把登录名带出来，口径与各处负责人下拉一致。
@@ -184,7 +196,7 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
     byChannel: agg((c) => c.customer.channel, "无渠道"),
     byAttribution: agg((c) => c.customer.attributionChannel ?? c.customer.attributionCustomer, "无归属"),
     未来: { amount: 未到.reduce((s, c) => s + c.amount, 0), count: 未到.length },
-    total: { amount: contracts.reduce((s, c) => s + c.amount, 0), count: contracts.length },
+    total: 签约总额(contracts),
     币种,
     币种们,
   };

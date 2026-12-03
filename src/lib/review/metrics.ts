@@ -6,6 +6,10 @@
  * 渠道投入按 main：EntChannelInvest 每一笔都加，不看种类。L4c 会改成只加「消耗」，本文件不提前改。
  *
  * 取数（SQL、按人范围、历史分析留痕人）仍在各页的 *-db / page 里。这里不查库。
+ *
+ * 同步提醒：页面算法和这里目前是两份拷贝。改了页面口径（channel-stats / channel-dash / project-stats 加总一段 /
+ * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
+ * 阶段 2 再让页面直接 import 这一层。
  */
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
@@ -448,6 +452,7 @@ export function 新建项目数(项目们: readonly (Parameters<typeof 不算新
   return 项目们.filter((p) => !不算新建(p) && !(只看某人 && p.pooledAt)).length;
 }
 
+/** ownerId = 项目「现在」的负责人（页面用 project.ownerId），不是留痕当时的操作人（userId）；调用方别传成 userId */
 export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string };
 
 /**
