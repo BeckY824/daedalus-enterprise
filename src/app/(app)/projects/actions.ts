@@ -20,6 +20,7 @@ import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 空值符 } from "@/lib/empty-value";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
@@ -32,7 +33,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
+import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -1535,7 +1536,7 @@ async function 设出下一步的沟通(tx: Prisma.TransactionClient, projectId:
   return 行?.followUpId ?? null;
 }
 
-/** 改项目下一步时间 的返回。新时间是北京墙钟「YYYY-MM-DD HH:mm」（中间也认 T），不是带时区的时刻串 */
+/** 改项目下一步时间 的返回。新墙钟是北京墙钟「YYYY-MM-DD HH:mm」（中间也认 T），不是带时区的时刻串 */
 export type 改项目下一步时间结果 = { ok: true } | { ok: false; error: string };
 
 type 下一步时间写出 =
@@ -1545,15 +1546,15 @@ type 下一步时间写出 =
 
 /**
  * 待办上的时间直接改（F-062 s3a）：写项目 nextStepAt，并同步「设出这条下一步的那条沟通」的 EntFollowUpMeta.nextAt。
- * 新时间按北京墙钟解析（time-fields.ts 北京墙钟转时刻），不看宿主时区。没变不写、不留痕。下一步文字不动，回收日不动。
+ * 新墙钟按北京墙钟解析（time-fields.ts 北京墙钟转时刻），不看宿主时区。没变不写、不留痕。下一步文字不动，回收日不动。
  */
-export async function 改项目下一步时间(projectId: string, 新时间ISO: string): Promise<改项目下一步时间结果> {
+export async function 改项目下一步时间(projectId: string, 新墙钟: string): Promise<改项目下一步时间结果> {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false, error: "改项目下一步时间是企业版的功能" };
     if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已经不在了，刷新看看" };
-    const 新 = 北京墙钟转时刻(新时间ISO);
+    const 新 = 北京墙钟转时刻(新墙钟);
     if (!新) return { ok: false, error: "下一步时间格式不对，请选日期和时刻" };
     // 组织表在事务外读（事务里再用全局连接读，单连接会等到事务超时），同 改项目沟通
     const org = await 权限组织();
@@ -1569,8 +1570,8 @@ export async function 改项目下一步时间(projectId: string, 新时间ISO: 
       // 没变不写。早于今天的拦截放在这之后：待办原样存回去（逾期的点开没改钟点）不算改
       if ((p.nextStepAt?.getTime() ?? null) === 新.getTime()) return { ok: true, 变了: false };
       const 新日 = 时刻转北京墙钟(新)?.slice(0, 10);
-      const 今日 = 时刻转北京墙钟(new Date())?.slice(0, 10);
-      if (!新日 || !今日 || 新日 < 今日) return { ok: false, error: "下一步时间不能早于今天" };
+      const 今日 = beijingDay(new Date());
+      if (!新日 || 新日 < 今日) return { ok: false, error: 下一步不能早于今天 };
       const 沟通 = await 设出下一步的沟通(tx, projectId, p.nextStepAt);
       if (沟通) await tx.entFollowUpMeta.update({ where: { followUpId: 沟通 }, data: { nextAt: 新 } });
       await tx.project.update({ where: { id: projectId }, data: { nextStepAt: 新 } });

@@ -138,6 +138,8 @@ export type 规整好的沟通 = { type: string; method: string | null; initiato
 
 export const 要下一步时间 = "开了超时回收：线索、商机阶段的项目记沟通要填下一步时间";
 export const 要下一步文字 = "请写下一步计划";
+/** 建档向导和待办上直接改共用：只比日期，同一天钟点更早仍算今天 */
+export const 下一步不能早于今天 = "下一步时间不能早于今天";
 
 /** 首条跟进记的是一次沟通；待办、提醒要带时间，进了项目页再排 */
 const 首条能记的 = FOLLOW_TYPES.filter((t) => t.value !== "TASK" && t.value !== "REMIND").map((t) => t.value as string);
@@ -179,7 +181,7 @@ export function 规整沟通(
   if (文字(f.下一步时间)) {
     nextStepAt = parseDateInput(f.下一步时间);
     if (!nextStepAt) return { error: "下一步时间格式不正确" };
-    if (dayjs(nextStepAt).format("YYYY-MM-DD") < dayjs(now).format("YYYY-MM-DD")) return { error: "下一步时间不能早于今天" };
+    if (dayjs(nextStepAt).format("YYYY-MM-DD") < dayjs(now).format("YYYY-MM-DD")) return { error: 下一步不能早于今天 };
   } else if (opt.要下一步) return { error: 要下一步时间 };
   const nextStepText = 文字(f.下一步) || null;
   if (!nextStepText && opt.要下一步文字) return { error: 要下一步文字 };
