@@ -1,6 +1,6 @@
 "use client";
 
-import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useState } from "react";
 import { Button, Input, Modal } from "antd";
