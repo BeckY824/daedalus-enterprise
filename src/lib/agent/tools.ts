@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 订单展示金额 } from "@/lib/project/order-amount";
+import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
@@ -235,6 +235,17 @@ function 按渠道或触点(channel: string): Prisma.CustomerWhereInput {
 async function 读我(userId: string): Promise<{ id: string; role?: string }> {
   if (!企业版()) return { id: userId };
   return (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
+}
+
+/**
+ * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
+ * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象
+ */
+async function 订单金额合计(where: Record<string, unknown>): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
+  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const);
+  const 合计: Record<string, number> = {};
+  for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
+  return { 订单金额合计: 合计, 订单金额合计说明: "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加" };
 }
 
 export const TOOLS: Tool[] = [
@@ -864,6 +875,14 @@ export const TOOLS: Tool[] = [
       const 列 = rows.filter((p) => !词 || p.name.includes(词) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
+      // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
+      const 合计们 = 词
+        ? (() => {
+            const 合: Record<string, number> = {};
+            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
+            return { 订单金额合计: 合, 订单金额合计说明: "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它" };
+          })()
+        : await 订单金额合计(计数where);
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
@@ -872,6 +891,7 @@ export const TOOLS: Tool[] = [
         data: {
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
+          ...合计们,
           项目: 列.map((p) => ({
             id: p.id,
             名称: p.name,
@@ -880,8 +900,8 @@ export const TOOLS: Tool[] = [
             节点: 显示节点名(p.node, 后售们.has(p.id), 字典),
             结局: p.result ?? "进行中",
             ...(p.result === "异常状态" && p.exceptionCategory ? { 异常类别: p.exceptionCategory.name } : {}),
-            // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成；金额照列，AI 汇总订单金额时要扣掉
-            ...(p.result === "异常状态" ? { 金额说明: "异常状态：不计业绩、不计提成，汇总订单金额、成交时扣掉；改回进程后才算" } : {}),
+            // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成；金额照列，汇总订单金额用服务端的「订单金额合计」
+            ...(p.result === "异常状态" ? { 金额说明: "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算" } : {}),
             // 订单阶段以合同金额（合同币种）为准，合同金额空才用金额（lib/project/order-amount.ts）；商机、线索照旧
             "订单金额（合同优先）": 订单展示金额(p).数,
             币种: 订单展示金额(p).币种,
@@ -1324,11 +1344,11 @@ export const TOOLS: Tool[] = [
           ]),
         ),
       );
-      // 项目表里有结局「异常状态」的行（E-789）：不算业绩、不算提成，汇总订单 / 合同金额时要扣掉
-      const 含异常 = 规格.表 === "项目" && rows.some((r) => r.result === "异常状态");
+      // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）
+      const 项目合计 = 规格.表 === "项目" ? await 订单金额合计(数的where) : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(含异常 ? { 汇总须知: "结局是「异常状态」的项目不算业绩、不算提成：汇总订单金额、成交、提成时扣掉这些行（改回进程后才算）" } : {}) },
+        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(项目合计 ?? {}) },
       };
     },
   },

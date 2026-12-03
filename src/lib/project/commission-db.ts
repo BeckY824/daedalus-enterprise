@@ -179,7 +179,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   return r;
 }
 
-const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, ...订单金额列 } as const;
+const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, result: true, ...订单金额列 } as const;
 
 /**
  * 底价和现在的成交金额是不是同一个币种（12-01）：填底价时记下当时提成卡显示的成交币种（basePriceCurrency）。
@@ -237,6 +237,7 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段 });
     if (!p) return 项目不在;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
+    if (p.result === 异常结局) return { ok: false as const, error: "项目是异常状态，提成不计，不能更正；改回进程后再改" };
     if (!c?.fixedAt || c.fixedTotal == null) return { ok: false as const, error: "实际提成还没固定（赢单时才固定），不用更正" };
     const 前 = c.fixedTotal;
     if (前 === 后) return { ok: true as const, 变了: false };
@@ -351,7 +352,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
 
 /**
  * 节点变了（lib/project/node-write.ts 的 改项目节点 在同一笔事务里调；改节点、按必填推进、导入、合并项目、线索验证都经它）：
- * 从别的阶段进到订单 = 赢单，固定实际提成。订单里同阶段结局变化（E-789）：标「异常状态」清掉已固定的、改回进程补固定。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
+ * 从别的阶段进到订单 = 赢单，固定实际提成。订单里同阶段结局变化（E-789）：异常改回进程补固定（标异常不清已固定，读时排除）。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
  * 退出订单清掉已固定的实际提成时写一条操作记录（E-531）：谁（操作人）、从哪、改到哪、清了几条、清掉的金额合计；一条没清到不写
  */
 export async function 节点变了的提成(
@@ -361,11 +362,9 @@ export async function 节点变了的提成(
 ): Promise<void> {
   if (!企业版()) return;
   if (从.phase === 到.phase) {
-    // 同阶段只看订单里结局变化（E-789）：标异常 → 已固定的清掉（写操作记录）；异常改回进程 → 满足原条件才补固定
+    // 同阶段只看订单里「异常 → 非异常」（E-789）：只补固定 + 补底价提醒；已固定的是 no-op、快照原样保留。标异常不清已固定（只在读时排除），避免固定后改底价被绕过
     if (到.phase !== "订单") return;
-    const 原异常 = 从.result === 异常结局, 现异常 = 到.result === 异常结局;
-    if (!原异常 && 现异常) await 清已固定提成(tx, projectId, 从, 到, 操作人, at, "异常状态不计提成");
-    else if (原异常 && !现异常) {
+    if (从.result === 异常结局 && 到.result !== 异常结局) {
       await 固定实际提成(tx, projectId);
       await 提醒补底价(tx, projectId);
     }
@@ -379,11 +378,11 @@ export async function 节点变了的提成(
   }
 }
 
-/** 清掉已固定的实际提成并写操作记录（E-531；E-789 标异常也走这里，原因写进句尾）：条数、金额放句首；一条没清到不写 */
+/** 清掉已固定的实际提成并写操作记录（E-531；退出订单用）：条数、金额放句首；一条没清到不写 */
 async function 清已固定提成(
   tx: Prisma.TransactionClient, projectId: string,
   从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
-  at: Date | undefined, 原因?: string,
+  at: Date | undefined,
 ): Promise<void> {
   const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
   if (!清的.length) return;
@@ -394,14 +393,14 @@ async function 清已固定提成(
   const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
   const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
-  const 位 = (x: { phase: string; node: string; result?: string | null }) => `${x.phase}·${x.node}${x.result ? `（${x.result}）` : ""}`;
+  const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
   await tx.auditLog.create({
     data: {
       userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
       action: "clear-commission", entity: "Project", entityId: projectId,
       // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
-      summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」${原因 ? `，${原因}` : ""}`,
-      detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, ...(从.result != null || 到.result != null ? { 从结局: 从.result ?? null, 到结局: 到.result ?? null } : {}), ...(原因 ? { 原因 } : {}), 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 前值固定提成合计: 合计金额, 币种: p?.currency || "CNY" }),
+      summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」`,
+      detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: p?.currency || "CNY" }),
     },
   });
 }

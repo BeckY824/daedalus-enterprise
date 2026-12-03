@@ -1,6 +1,6 @@
 /**
  * E-789：订单阶段结局是「异常状态」（作废、纠纷取消、项目停滞，不看类别名）的单不算业绩、不算提成；改回进程恢复照算。
- * 钉：不固定（填底价 / 进订单两条路）、同阶段标异常清已固定（写操作记录、记前值）、改回进程补固定、提成卡不计、补底价不催、
+ * 钉：不固定（填底价 / 进订单两条路）、标异常不清已固定（只读时排除，底价仍锁、更正值保留、更正 / 线下结清服务端拒）、改回进程只补固定、提成卡不计、补底价不催、
  * AI 提成表不列、AI 项目表带汇总须知、复盘「成交」不含异常而「转订单」照旧。数据全是编的。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
@@ -15,7 +15,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补发补底价提醒, 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 补发补底价提醒, 补底价键, 读底价提示, 读项目提成, 存项目底价, 更正实际提成 } from "@/lib/project/commission-db";
+import { 标提成已线下结清 } from "@/lib/project/commission-offline";
 import { 读组织 } from "@/lib/enterprise/org";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -87,29 +88,67 @@ describe("不固定：异常单填底价、进订单都不固定", () => {
   });
 });
 
-describe("同阶段结局变化：标异常清已固定、改回进程补固定", () => {
-  it("已固定 → 标异常：清掉、底价保留、写操作记录带前值；改回进程：满足原条件补固定", async () => {
+describe("同阶段结局变化：标异常不清已固定（读时排除）、改回进程只补固定", () => {
+  const 赢单固定 = async (底价 = 6000) => {
     const id = await 项目();
-    await prisma.entCommission.create({ data: { projectId: id, basePrice: 6000 } });
+    await prisma.entCommission.create({ data: { projectId: id, basePrice: 底价 } });
     await 改(id, { phase: "商机", node: "方案报价", result: null }, 订单(null)); // 进订单 = 赢单固定
-    const 固定 = await 提成行(id);
-    expect(固定?.fixedAt).not.toBeNull();
-    const 前值 = 固定!.fixedTotal;
-    expect(前值).toBeGreaterThan(0);
+    return id;
+  };
+
+  it("已固定 → 标异常：行原样保留、卡显示不计；底价改不了；改回进程仍是原值、fixedAt 不变、没有清除记录", async () => {
+    const id = await 赢单固定();
+    const 固定 = (await 提成行(id))!;
+    expect(固定.fixedAt).not.toBeNull();
+    expect(固定.fixedTotal).toBeGreaterThan(0);
+
+    await prisma.project.update({ where: { id }, data: { result: "异常状态" } });
+    await 改(id, 订单(null), 订单("异常状态"));
+    expect(await 提成行(id)).toEqual(固定);
+    expect(await 以谁的身份(乙.id, () => 卡(乙, id))).toMatchObject({ 异常不计: true, 预估: null, 实际: null, 每人: [] });
+    // 异常期间底价照样改不了（已固定）
+    const r = await 以谁的身份(乙.id, () => 存项目底价({ id: 乙.id, role: "SALES" } as never, id, 100));
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { error: string }).error).toContain("已经赢单");
 
     await prisma.project.update({ where: { id }, data: { result: null } });
-    await 改(id, 订单(null), 订单("异常状态"));
-    expect(await 提成行(id)).toMatchObject({ basePrice: 6000, fixedAt: null, fixedTotal: null, fixedDeal: null });
-    const 记 = await prisma.auditLog.findMany({ where: { entityId: id, action: "clear-commission" } });
-    expect(记).toHaveLength(1);
-    expect(记[0].summary).toContain("清掉 1 条已固定提成");
-    expect(记[0].summary).toContain("异常状态");
-    expect(JSON.parse(记[0].detail!)).toMatchObject({ 前值固定提成合计: 前值, 清掉条数: 1, 到结局: "异常状态" });
-
     await 改(id, 订单("异常状态"), 订单(null));
-    const 补 = await 提成行(id);
-    expect(补?.fixedAt).not.toBeNull();
-    expect(补?.fixedTotal).toBe(前值);
+    expect(await 提成行(id)).toEqual(固定);
+    expect(await prisma.auditLog.count({ where: { entityId: id, action: "clear-commission" } })).toBe(0);
+  });
+
+  it("总管理更正成 Y → 标异常 → 改回：仍是 Y", async () => {
+    const id = await 赢单固定();
+    const r = await 以谁的身份(总管.id, () => 更正实际提成({ id: 总管.id, role: "ADMIN" } as never, id, 12345.67, "核对后更正"));
+    expect(r).toMatchObject({ ok: true, 变了: true });
+    await prisma.project.update({ where: { id }, data: { result: "异常状态" } });
+    await 改(id, 订单(null), 订单("异常状态"));
+    await prisma.project.update({ where: { id }, data: { result: null } });
+    await 改(id, 订单("异常状态"), 订单(null));
+    expect((await 提成行(id))?.fixedTotal).toBe(12345.67);
+  });
+
+  it("异常状态下服务端拒：更正实际提成、标线下结清；改回后更正又可以", async () => {
+    const id = await 赢单固定();
+    await prisma.project.update({ where: { id }, data: { result: "异常状态" } });
+    const 更 = await 以谁的身份(总管.id, () => 更正实际提成({ id: 总管.id, role: "ADMIN" } as never, id, 1, "试"));
+    expect(更).toMatchObject({ ok: false });
+    expect((更 as { error: string }).error).toContain("异常状态");
+    // 没固定的异常单标线下结清也拒（已固定的本来就拒，这里换一个没固定的）
+    const 没固定 = await 项目({ result: "异常状态" });
+    const 标 = await 以谁的身份(总管.id, () => 标提成已线下结清({ id: 总管.id, role: "ADMIN", name: "总管" } as never, 没固定, true));
+    expect(标).toMatchObject({ ok: false });
+    expect((标 as { error: string }).error).toContain("异常状态");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 没固定 } })).commissionOfflineSettledAt).toBeNull();
+    await prisma.project.update({ where: { id }, data: { result: null } });
+    expect(await 以谁的身份(总管.id, () => 更正实际提成({ id: 总管.id, role: "ADMIN" } as never, id, 1, "试"))).toMatchObject({ ok: true, 变了: true });
+  });
+
+  it("没标异常的同阶段改节点 / 结局（丢单等）：不动已固定的提成", async () => {
+    const id = await 赢单固定();
+    await 改(id, 订单(null), { phase: "订单", node: "验收交付", result: "交付结清" });
+    expect((await 提成行(id))?.fixedAt).not.toBeNull();
+    expect(await prisma.auditLog.count({ where: { entityId: id, action: "clear-commission" } })).toBe(0);
   });
 
   it("没底价标异常 → 改回进程：不凭空固定；之后填底价才固定", async () => {
@@ -126,15 +165,6 @@ describe("同阶段结局变化：标异常清已固定、改回进程补固定"
     await prisma.entCommission.create({ data: { projectId: id, basePrice: 6000 } });
     await 改(id, 订单("异常状态"), 订单(null));
     expect((await 提成行(id))?.fixedAt ?? null).toBeNull();
-  });
-
-  it("没标异常的同阶段改节点 / 结局（丢单等）：不动已固定的提成", async () => {
-    const id = await 项目();
-    await prisma.entCommission.create({ data: { projectId: id, basePrice: 6000 } });
-    await 改(id, { phase: "商机", node: "方案报价", result: null }, 订单(null));
-    await 改(id, 订单(null), { phase: "订单", node: "验收交付", result: "交付结清" });
-    expect((await 提成行(id))?.fixedAt).not.toBeNull();
-    expect(await prisma.auditLog.count({ where: { entityId: id, action: "clear-commission" } })).toBe(0);
   });
 });
 
@@ -173,6 +203,12 @@ describe("提成卡、补底价提醒", () => {
     await prisma.project.update({ where: { id: 异常 }, data: { result: null } });
     await 改(异常, 订单("异常状态"), 订单(null));
     expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(异常) } })).toBe(1);
+    // 再标异常、再改回（来回两次）：仍只有 1 条
+    await prisma.project.update({ where: { id: 异常 }, data: { result: "异常状态" } });
+    await 改(异常, 订单(null), 订单("异常状态"));
+    await prisma.project.update({ where: { id: 异常 }, data: { result: null } });
+    await 改(异常, 订单("异常状态"), 订单(null));
+    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(异常) } })).toBe(1);
   });
 });
 
@@ -200,16 +236,27 @@ describe("AI 问数", () => {
     expect(await 列("提成", 总管)).toContain(异常);
   });
 
-  it("项目表 / list_projects：异常单带「汇总须知 / 金额说明」，让 AI 汇总订单金额时扣掉；没异常单不带", async () => {
-    await 项目({ result: "异常状态" });
-    await 项目();
-    const q = (await 跑("query_records", { 表: "项目" }, 总管)).data as Record<string, unknown>;
-    expect(JSON.stringify(q.汇总须知)).toContain("异常状态");
-    const l = (await 跑("list_projects", { result: "全部" }, 总管)).data as { 项目: Record<string, unknown>[] };
-    expect(l.项目.filter((p) => p.金额说明)).toHaveLength(1);
-    expect(l.项目.find((p) => p.结局 === "异常状态")?.金额说明).toContain("不计业绩");
-    await prisma.project.updateMany({ data: { result: null } });
-    expect((await 跑("query_records", { 表: "项目" }, 总管)).data).not.toHaveProperty("汇总须知");
+  it("订单金额合计由服务端按全量算：31 单（1 异常、1 外币、1 无合同老单）不受 30 行上限影响，异常改回后加进去", async () => {
+    const 异常 = await 项目({ result: "异常状态", amount: 777 });
+    await 项目({ amount: 5000, currency: "USD" });
+    await 项目({ amount: 999, source: "history-deal-no-contract" });
+    for (let i = 0; i < 28; i++) await 项目({ amount: 100 });
+    const 取 = async () => {
+      const l = (await 跑("list_projects", { result: "全部" }, 总管)).data as { 订单金额合计: Record<string, number>; 项目: Record<string, unknown>[] };
+      const q = (await 跑("query_records", { 表: "项目" }, 总管)).data as { 订单金额合计: Record<string, number> };
+      return { l, q };
+    };
+    const { l, q } = await 取();
+    expect(l.项目.length).toBeLessThanOrEqual(30);
+    expect(l.订单金额合计).toEqual({ CNY: 2800, USD: 5000 });
+    expect(q.订单金额合计).toEqual({ CNY: 2800, USD: 5000 });
+    const 只异常 = (await 跑("list_projects", { result: "异常状态" }, 总管)).data as { 项目: Record<string, unknown>[]; 订单金额合计: Record<string, number> };
+    expect(只异常.项目[0]?.金额说明).toContain("不计业绩");
+    expect(只异常.订单金额合计).toEqual({});
+    await prisma.project.update({ where: { id: 异常 }, data: { result: null } });
+    const 后 = await 取();
+    expect(后.l.订单金额合计).toEqual({ CNY: 3577, USD: 5000 });
+    expect(后.q.订单金额合计).toEqual({ CNY: 3577, USD: 5000 });
   });
 });
 

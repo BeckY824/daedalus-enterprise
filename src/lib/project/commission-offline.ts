@@ -35,9 +35,10 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
+    if (标 && p.result === "异常状态") return { ok: false as const, error: "项目是异常状态，提成不计；改回进程后再标线下结清" };
     if (标) {
       const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
       if (c?.fixedAt) return { ok: false as const, error: "这个项目的实际提成已经固定了，不能标线下结清（要改金额请用「更正」）" };
