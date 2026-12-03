@@ -250,6 +250,8 @@ describe("key 表守卫", () => {
       "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
     ];
     for (const k of 二阶段前已有) expect(快照).toContain(k);
+    expect(二阶段前已有).not.toContain("scene-pack"); // P2-L3i 新增类：现状模式关
+    expect(能力来源["scene-pack"]).toBe("新增");
     for (const k of 全) expect(能力来源[k]).toBe(二阶段前已有.includes(k) ? "现有" : "新增");
   });
   it("key 命名：单数、小写短横线", () => {

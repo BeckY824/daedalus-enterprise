@@ -28,6 +28,7 @@
  * （按文件 mtime 或定时刷新），否则每次 `能力()` 都会读盘验签。
  */
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 读能力开关 } from "@/lib/capability-store";
 
 /**
  * 能力 key 常量表。取自现有 `企业版()` 判断里能归类的 23 处功能（按所在目录 / 文件归类，
@@ -57,6 +58,7 @@ export const 能力表 = {
   首页看板: "dashboard", // app/(app)/dashboard
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
+  场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;
@@ -145,7 +147,8 @@ export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
 );
 
 let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
-let 开关源: 开关读取 = () => undefined;
+/** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */
+let 开关源: 开关读取 = (key) => 读能力开关(key);
 
 /** 启动时 / 测试里换授权读取（L1 合入后在启动处注入 `读授权`）。返回还原函数。 */
 export function 注入授权读取(f: 授权读取): () => void {
