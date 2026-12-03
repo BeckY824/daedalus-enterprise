@@ -4885,6 +4885,8 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .ofb-wait { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .ofb-wait-t.ant-typography { flex: 1; min-width: 0; font-size: var(--fs-note); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ofb-wait-btn.ant-btn { padding-inline: 4px; flex: none; }
+.ls-ho-avg-p.ant-typography { font-size: var(--fs-note); }
+.ls-ho-avg-list { max-height: 200px; overflow-y: auto; font-size: var(--fs-note); }
 .ofb-all-wait { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
 .ofb-all-wait-l.ant-typography { font-size: var(--fs-note); flex: none; }
 .ofb-all-wait-c { flex: 1; min-width: 0; max-width: 420px; }
@@ -7257,3 +7259,11 @@ button.proj-miss-chip { cursor: pointer; }
 .obj-err { color: var(--danger); }
 .obj-btns { display: flex; gap: 8px; flex: none; }
 .obj-full { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+
+/* 离职交接页筛选行（E-805 第二阶段，projects/handover/HandoverView.tsx）：五个多选 + 清空；窄屏折行不横滚。级别小标签只在 ≤767 出（≥768 有级别列） */
+.ls-ho-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
+.ls-ho-filter-s.ant-select { flex: 1 1 140px; min-width: 0; max-width: 220px; }
+.ls-ho-name { display: flex; align-items: center; min-width: 0; }
+.ls-ho-name > a { flex: 1 1 auto; min-width: 0; }
+.ls-ho-lv-tag { display: none; flex: none; }
+@media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; padding: 0 6px; border: 1px solid var(--line, currentColor); border-radius: 4px; font-size: var(--fs-min); line-height: 18px; vertical-align: middle; } }
