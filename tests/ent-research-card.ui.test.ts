@@ -235,12 +235,13 @@ it("跑完收尾被客户背调挡挡下：卡上说清「结果没存、照常�
   }
 }, 30_000);
 
-it("流里收到「背调已关」(research-off)：刷新一次后把这条旧错误从全局任务里清掉，卡上不再留「背调未开启」（#833）", async () => {
+it("流里收到「背调已关」(research-off)：提示「背调已关闭」，刷新一次后把这条旧错误从全局任务里清掉，卡上不再留「背调未开启」（#833）", async () => {
   const { page, errors } = await open({ 流: "背调关" });
   try {
     const 卡 = page.locator(".ent-rs-card");
     await 卡.getByRole("button", { name: "开始背调" }).click();
     await 弹窗(page).getByRole("button", { name: "开始背调" }).click();
+    await page.getByText("背调已关闭").waitFor();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
     await expect.poll(() => 卡.getByRole("alert").count()).toBe(0);
     expect(await 卡.textContent()).not.toContain("背调未开启");
