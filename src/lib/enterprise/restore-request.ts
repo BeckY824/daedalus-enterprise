@@ -165,6 +165,13 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
     if (!已有) return { ok: false, error: 申请话.没发出去 };
     return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
   }
+  // 两次点击同一刻进来时，notify 逐人 upsert 会交错（A 记了第 1 位、B 记了第 2 位），两边 新记ids 都不空；
+  // 以第 1 位收件人那行是谁记的为准：不是我记的、而且那行已在 = 另一次点击先发了，我这次算「已申请过」，也不再写日志
+  if (!(await prisma.entNotice.count({ where: { id: { in: 新记ids }, userId: 收[0] } }))) {
+    if (await prisma.entNotice.count({ where: { kind: 申请通知种类, dedupeKey: 申请键, userId: 收[0] } })) {
+      return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+    }
+  }
   await recordAudit({
     user: me, action: 申请动作, entity: "Customer", entityId: 客户.id,
     summary: `申请恢复无效客户 ${号显}`,
