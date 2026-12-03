@@ -18,7 +18,7 @@
  *        注释口径：`软删开着()`（enterprise/soft-delete.ts）永不受开关影响，迁移时也不要改成读 `能力()` 的开关结果。
  *      - 底线（查重留痕、回收站入口、审计）：非试验田授权时恒开、不看授权和开关；试验田授权下保留开关取值。
  *      - 增强：其余，全部可关。
- *      查重留痕 `dedup-trace`、审计 `audit-log` 目前还没接入任何代码，`能力()` 对它们暂无实际效果；接入前不要对外说「审计恒开」。
+ *      查重留痕 `dedup-trace` 已接入台账写入（dupe-ledger.ts 记撞号）、回收站入口 `recycle-bin` 已接入（settings 回收站栏 + trash-actions.ts 三个动作）；审计 `audit-log` 现有 recordAudit 本来就恒写、没有入口，不接 `能力()`（恒写，无入口）。
  *
  * 读取函数都是可注入的（测试用 `注入授权读取` / `注入开关读取`），同步返回：
  * 授权文件由 L1 在进程内缓存后给同步读法，开关值由调用方预先读好（Setting 是异步的，不在这里 await）。
@@ -39,9 +39,9 @@ export const 能力表 = {
   客户导入: "customer-import", // customers/import-actions.ts、lib/enterprise-import
   客户合并: "customer-merge", // enterprise/merge-request.ts、customers/merge-actions.ts
   软删除: "soft-delete", // enterprise/soft-delete.ts（恒开，不进开关）
-  回收站: "recycle-bin", // 回收站入口（底线层，试验田下可关）
-  查重留痕: "dedup-trace", // 底线：重复客户判定与处理留痕（未接入）
-  审计: "audit-log", // 底线：操作审计（未接入）
+  回收站: "recycle-bin", // 回收站入口（底线层，试验田下可关；已接：SettingsBody + trash-actions）
+  查重留痕: "dedup-trace", // 底线：重复客户判定与处理留痕（已接：dupe-ledger.ts 记撞号）
+  审计: "audit-log", // 底线：操作审计（恒写，无入口：recordAudit 无开关，不接 能力()）
   线索: "lead", // app/(app)/leads、project/lead-verify.ts
   自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
   渠道: "channel", // app/(app)/channels、enterprise/channel-*.ts

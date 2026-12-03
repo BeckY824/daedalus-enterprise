@@ -10,6 +10,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { resetDb } from "./reset";
+import { 注入授权读取, 注入开关读取, type 授权状态 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -314,5 +315,28 @@ describe("申请挂靠：两笔交错（O5-S2 C8）", () => {
     await 等通知推完();
     expect(await 通知们(x.负责人.id, "挂靠")).toHaveLength(1);
     expect(await prisma.entDupeHit.findUnique({ where: { id: id! } })).toMatchObject({ action: "申请挂靠", status: "待处理" });
+  });
+});
+
+describe("能力注册表 dedup-trace（底线层，P2-L3g）：无授权文件时和改前一模一样", () => {
+  const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2026-12-03T00:00:00Z", 试验田: true } };
+  it("无授权（现状）：撞上照记台账、给撞号id；就算开关读出 false 也不关（底线恒开）", async () => {
+    const x = await 现场();
+    const 还原 = 注入开关读取(() => false);
+    try {
+      const r = await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
+      expect(r?.撞号id).toBeTruthy();
+      expect(await prisma.entDupeHit.count()).toBe(1);
+    } finally { 还原(); }
+  });
+  it("试验田授权 + 开关关：只是不留台账（撞号id 为空），查重露出照旧", async () => {
+    const x = await 现场();
+    const 还1 = 注入授权读取(() => 试验田);
+    const 还2 = 注入开关读取((k) => (k === "dedup-trace" ? false : undefined));
+    try {
+      const r = await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
+      expect(r).toMatchObject({ 撞号id: null, 负责人: { 姓名: "小甲" } });
+      expect(await prisma.entDupeHit.count()).toBe(0);
+    } finally { 还2(); 还1(); }
   });
 });

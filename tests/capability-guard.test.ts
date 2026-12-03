@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
-const 基线 = 1052;
+const 基线 = 1048;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

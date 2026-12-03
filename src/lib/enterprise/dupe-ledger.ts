@@ -13,6 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 看全部, 看得到, type 谁 } from "@/lib/team-scope";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 名键必含字 } from "@/lib/search-keyword";
@@ -169,6 +170,9 @@ export async function 没建记台账(我: string, 读的我: 谁 | null, 号: �
  * 从不抛：台账没记上不挡查重（回 null）；预警没发出去不算没记上
  */
 async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ id: string; action: string | null; 未建记上: boolean } | null> {
+  // 能力注册表 dedup-trace（底线层）：非试验田授权恒开，现状模式 = 企业版就写，和改前一样；只有试验田把它关了才不写（查重判定、拦截照旧，只是不留台账）。
+  // 「未建线索」的待补建记录是业务数据不是留痕，走 记未建线索 兜底，不受这个开关影响
+  if (!能力("dedup-trace")) return null;
   let 行: { id: string; action: string | null; 新: boolean };
   try {
     const 近 = new Date(Date.now() - 撞号预警.合并分钟 * 60_000);
