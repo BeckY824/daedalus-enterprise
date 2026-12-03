@@ -579,7 +579,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
           ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: (沟通附件.get(f.followUp.id) ?? []).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
-          ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 编?.nextAt ? dayjs(编.nextAt).format("YYYY-MM-DD") : null } } : {}),
+          ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
           ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),

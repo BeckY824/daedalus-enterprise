@@ -230,6 +230,21 @@ describe("下一步跟着改", () => {
     expect(await 改(早, { content: "早的改内容" })).toEqual({ ok: true });
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepText).toBe("改成周四打电话");
   });
+  it("F-062：老记录（库里北京 00:00）只改正文、下一步时间回显 08:30 原样交回 → 不记「改了下一步时间」、不回写库里的值；带钟点的新时间照常改", async () => {
+    const 日 = dayjs().add(3, "day").format("YYYY-MM-DD");
+    const id = await 记一条({ 下一步时间: 日 });
+    const 零点 = new Date(`${日}T00:00:00+08:00`);
+    await raw.project.update({ where: { id: 项目 }, data: { nextStepAt: 零点 } });
+    await raw.entFollowUpMeta.update({ where: { followUpId: id }, data: { nextAt: 零点 } });
+    expect(await 改(id, { content: "只改了正文", 下一步: "周五前发报价单", 下一步时间: `${日} 08:30` })).toEqual({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepAt?.getTime()).toBe(零点.getTime());
+    expect((await raw.entFollowUpMeta.findUniqueOrThrow({ where: { followUpId: id } })).nextAt?.getTime()).toBe(零点.getTime());
+    expect((await 改沟通痕(id)).map((x) => JSON.parse(x.detail!).改了 as string[]).flat()).not.toContain("下一步时间");
+    // 真改成 15:00：认、写成 15:00 的瞬间
+    expect(await 改(id, { 下一步: "周五前发报价单", 下一步时间: `${日} 15:00` })).toEqual({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepAt?.getTime()).toBe(new Date(`${日}T15:00:00+08:00`).getTime());
+  });
+
   it("下一步计划必填（同记的时候）", async () => {
     const id = await 记一条();
     expect(await 改(id, { 下一步: "  " })).toMatchObject({ ok: false });
@@ -249,7 +264,7 @@ describe("项目详情交给界面的", () => {
     const 记时 = (await raw.followUp.findUniqueOrThrow({ where: { id } })).createdAt;
     const r = await 行(id);
     expect(r?.本人可改到).toBe(本人可改到(记时).toISOString());
-    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: `${dayjs().add(3, "day").format("YYYY-MM-DD")} 08:30` }); // F-062：回显带钟点，纯日期 = 08:30
     expect(r?.已修改).toBeUndefined();
     expect(await 改(id)).toEqual({ ok: true });
     expect((await 行(id))?.已修改).toBe(true);

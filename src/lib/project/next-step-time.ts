@@ -32,3 +32,17 @@ export function 下一步有效时刻(d: Date | string | null | undefined): Date
 export function 下一步墙钟(d: Date | string | null | undefined): string | null {
   return 时刻转北京墙钟(下一步有效时刻(d));
 }
+
+/** 界面 / 草稿 / AI 给的下一步串 → 「YYYY-MM-DD HH:mm」：纯日期、00:00 补 08:30，有钟点原样；认不出的原样返回（让服务端报格式错） */
+export function 补默认钟点(s: string | null | undefined): string {
+  const v = (s ?? "").trim();
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[ T]00:00(?::00)?)?$/.exec(v);
+  if (m) return `${m[1]} ${默认钟点}`;
+  const n = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::\d{2})?$/.exec(v);
+  return n ? `${n[1]} ${n[2]}` : v;
+}
+
+/** 日期选择器 value 用：串（可能是纯日期的老草稿）→ 北京墙钟字串，给 dayjs() 解析；空 = null */
+export function 选择器取值(s: string | null | undefined): string | null {
+  return s ? 补默认钟点(s) : null;
+}

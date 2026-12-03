@@ -1,5 +1,6 @@
 "use client";
 
+import { 禁已过钟点 } from "@/lib/project/next-step-picker";
 import { 空显 } from "@/lib/empty-value";
 import DatePicker from "@/components/BusinessDatePicker";
 
@@ -1010,7 +1011,7 @@ export default function FollowUpForm({
                 ) : 须知.要下一步 ? "那天过完还没有新的沟通，项目会回公海" : "可不填"}
               >
                 <Form.Item name="下一步时间" preserve={false} noStyle rules={须知.要下一步 ? [{ required: true, message: "请填下一步时间" }] : []}>
-                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
+                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" disabledTime={禁已过钟点} showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
                 </Form.Item>
                 <Space size={4} wrap style={{ marginLeft: 8 }}>
                   {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
