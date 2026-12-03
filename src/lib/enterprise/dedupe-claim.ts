@@ -58,12 +58,27 @@ type 库 = Prisma.TransactionClient | typeof prisma;
  */
 export const 查重领取口径 = { 新建线索项目: true };
 
-/** 查重领取只给市场成员（他们平时不能领公海、不能给公海客户记沟通，P-公海-01）；别人撞上公海照旧「去领取」去公海页 */
-export function 能查重领取(org: 组织 | null, userId: string): boolean {
-  return !!org && 企业版() && 是市场成员of(org, userId);
+/**
+ * 查重撞公海按触发人的业务角色分两种卡（F-061 r2，Even 12-03，权限只认 bizRole）：
+ *   销售 = 有销售 / 销售管理：弹卡问「是否领取该线索」，领了归自己（公海页「领取」同一条逻辑）；
+ *   自动分配 = 市场成员（渠道运营 / 市场管理，不兼销售）、总管理（director，系统管理员也是）：提示「按系统规则自动分配」，点了才分配；
+ *   null = 没业务角色 / 只看某人 / 别的角色：不出卡，照「号码已在某人项目里」告知
+ */
+export type 查重撞公海卡 = "销售" | "自动分配";
+export function 查重领取角色(org: 组织 | null, userId: string): 查重撞公海卡 | null {
+  if (!org || !企业版() || org.只看某人?.has(userId)) return null;
+  const 们 = org.成员.get(userId)?.角色们 ?? [];
+  if (们.some((r) => r === "sales" || r === "sales_mgr")) return "销售";
+  if (是市场成员of(org, userId) || 们.includes("director")) return "自动分配";
+  return null;
 }
 
-export const 不是市场成员查重领取话 = "查重领取只给市场成员（渠道运营、市场管理）；你可以去公海页领取";
+/** 自动分配那种卡的人（市场成员、总管理）：服务端 查重领取 只给他们走；销售领自己的走 领取 */
+export function 能查重领取(org: 组织 | null, userId: string): boolean {
+  return 查重领取角色(org, userId) === "自动分配";
+}
+
+export const 不是市场成员查重领取话 = "该线索按系统规则自动分配只给市场成员（渠道运营、市场管理）和总管理；你可以去公海页领取";
 export const 没撞上公海话 = "这个号码现在没撞上公海里的客户（可能刚被别人领走），按最新的查重结果来";
 
 /** 事务里发现对不上（被人先领走、项目刚被动过）：抛出来整笔回滚，调用方接住说人话 */
@@ -116,17 +131,26 @@ export async function 发起人领不回(db: 库, 挑: { id: string; salesOwnerI
   return (await 客户创建人(db, 挑.id)) !== meId;
 }
 
+async function 查重撞公海客户(meId: string, 号: 验好的号, 要: 查重撞公海卡): Promise<string | null> {
+  if ((await getBusiness()).projectMode !== true) return null;
+  if (查重领取角色(await 权限组织(), meId) !== 要) return null;
+  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
+  if (!挑?.pool) return null;
+  if (挑.poolInvalidAt) return null; // 标了无效的谁都领不了（X-137）：不摆领取，摆「已标无效」和恢复入口
+  return (await 发起人领不回(prisma, 挑, meId)) ? null : 挑.id;
+}
+
 /**
- * 查重撞上「公海待捞」时这位能不能就地领（查号码的 市场可领、AI 建档卡片的 公海号）：同 查重领取 进门那几道——
- * 项目模式、市场成员、首条撞的还在客户公海、原负责人回避只豁免客户创建人。只给界面摆不摆键，领的时候 查重领取 再判一遍
+ * 查重撞上「公海待捞」时这位能不能就地走「自动分配」那张卡（市场成员、总管理；查号码的 市场可领、AI 建档卡片的 公海号）：同 查重领取 进门那几道——
+ * 项目模式、角色、首条撞的还在客户公海、原负责人回避只豁免客户创建人。只给界面摆不摆键，领的时候 查重领取 再判一遍
  */
 export async function 查重可领(meId: string, 号: 验好的号): Promise<boolean> {
-  if ((await getBusiness()).projectMode !== true) return false;
-  if (!能查重领取(await 权限组织(), meId)) return false;
-  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
-  if (!挑?.pool) return false;
-  if (挑.poolInvalidAt) return false; // 标了无效的谁都领不了（X-137）：不摆领取，摆「已标无效」和恢复入口
-  return !(await 发起人领不回(prisma, 挑, meId));
+  return !!(await 查重撞公海客户(meId, 号, "自动分配"));
+}
+
+/** 销售、销售管理撞公海：回公海客户 id（卡上「领取该线索」调公海 领取 用），不能领回 null；服务端 领取 动手时再判一遍 */
+export async function 查重可领销售(meId: string, 号: 验好的号): Promise<string | null> {
+  return 查重撞公海客户(meId, 号, "销售");
 }
 
 /**
@@ -345,4 +369,21 @@ export async function 查重领取建线索项目(
 export async function 重复咨询下一序号(tx: Prisma.TransactionClient, customerId: string): Promise<number> {
   const r = await 看全部(() => 看已删(() => tx.project.aggregate({ where: { repeatOfCustomerId: customerId }, _max: { repeatSeq: true } })));
   return (r._max.repeatSeq ?? 0) + 1;
+}
+
+/** 查重领取刚新建的线索项目算「刚领取」的窗口：领取后卡片又被确认一次（F-061）的几分钟内 */
+const 刚领取窗 = 30 * 60 * 1000;
+
+/**
+ * 这位客户上有没有「我刚查重领取新建」的线索项目（创建人 = 我、来源 = 重复咨询、repeatSeq 空 = 查重领取建的，出口 C 有序号不算、30 分钟内）。
+ * 有 = 这次撞号撞的是我自己刚领的，不是别人的重复：不发组员邀请、不记撞号留痕、不通知、不给原负责人加「疑似重复」待办（F-061）。
+ */
+export async function 我刚领取新建(我id: string, 客户id: string): Promise<boolean> {
+  const p = await 看全部(() =>
+    prisma.project.findFirst({
+      where: { customerId: 客户id, creatorId: 我id, source: 重复咨询来源, repeatSeq: null, createdAt: { gte: new Date(Date.now() - 刚领取窗) }, deletedAt: null },
+      select: { id: true },
+    }),
+  );
+  return !!p;
 }

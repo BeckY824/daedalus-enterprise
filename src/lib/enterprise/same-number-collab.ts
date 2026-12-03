@@ -36,7 +36,8 @@ import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 我刚领取新建 } from "./dedupe-claim";
+export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
 const 重点标题 = `${同号标题}（来源不同）`;
@@ -191,23 +192,6 @@ function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boole
   if (!有项目) return `这个号码已在 ${负责人名} 名下的客户${位置}里，已把你的记录写进客户沟通记录并通知了 ${负责人名}`;
   const 尾 = 邀请 === "发了" ? "并发了组员邀请" : 邀请 === "等回复" ? "，组员邀请已发过，同意后可进组" : "（你已在项目组）";
   return `这个号码已在 ${负责人名} 的项目${位置}里，已把你的记录写进去${尾}`;
-}
-
-/** 查重领取刚新建的线索项目算「刚领取」的窗口：领取后卡片又被确认一次（F-061）的几分钟内 */
-const 刚领取窗 = 30 * 60 * 1000;
-
-/**
- * 这位客户上有没有「我刚查重领取新建」的线索项目（创建人 = 我、来源 = 重复咨询、repeatSeq 空 = 查重领取建的，出口 C 有序号不算、30 分钟内）。
- * 有 = 这次撞号撞的是我自己刚领的，不是别人的重复：不发组员邀请、不记撞号留痕、不通知、不给原负责人加「疑似重复」待办（F-061）。
- */
-export async function 我刚领取新建(我id: string, 客户id: string): Promise<boolean> {
-  const p = await 看全部(() =>
-    prisma.project.findFirst({
-      where: { customerId: 客户id, creatorId: 我id, source: 重复咨询来源, repeatSeq: null, createdAt: { gte: new Date(Date.now() - 刚领取窗) }, deletedAt: null },
-      select: { id: true },
-    }),
-  );
-  return !!p;
 }
 
 /**

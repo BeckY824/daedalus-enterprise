@@ -45,6 +45,7 @@ import { 画像入口名 } from "@/lib/project/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
+import SalesClaimKey from "@/app/(app)/customers/SalesClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
 import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
@@ -210,6 +211,7 @@ export default function ProposalCard({
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 市场成员撞上公海里的客户（F-016）：错误旁边摆「领取并记沟通」 */
   const [公海号, set公海号] = useState<{ 类型: string; 值: string } | null>(null);
+  const [公海销售号, set公海销售号] = useState<{ 类型: string; 值: string; 客户id: string } | null>(null);
   /** 销售撞上公海里的客户：带搜索词的公海直达链接，防止历史导入默认隐藏后跳公海找不到 */
   const [公海去, set公海去] = useState<string | null>(null);
   // 撞上公海里已标无效的客户（X-137）：有恢复权限的给「恢复有效」
@@ -313,6 +315,7 @@ export default function ProposalCard({
     setErr("");
     set回收站号(null);
     set公海号(null);
+    set公海销售号(null);
     set公海去(null);
     set无效号(null);
     set同事号(null);
@@ -367,6 +370,7 @@ export default function ProposalCard({
     setErr(给人看的错(r.error, "没写进去，可以再点一次", "AI 卡"));
     set回收站号(r.回收站号 ?? null);
     set公海号(r.公海号 ?? null);
+    set公海销售号(r.公海销售号 ?? null);
     set公海去(r.公海去 ?? null);
     set无效号(r.无效号 ?? null);
     set同事号(r.同事号 ?? null);
@@ -991,10 +995,37 @@ export default function ProposalCard({
           )}
           {公海号 && (
             <div className="prop-err-act">
-              <DedupeClaimKey 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={() => router.refresh()} />
+              <DedupeClaimKey 卡上指定了人={draft.kind === "add_lead" && draft.分配方式 === 0 && !!draft.ownerId} 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={(话) => {
+                // 领成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认（再点会走同号再次录入，给自己发邀请、给原负责人加误报待办，F-061）
+                set公海号(null);
+                set公海销售号(null);
+                const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
+                set落印(回执);
+                if (记号) 记下回执(记号, 回执);
+                set刚("落印");
+                setErr("");
+                setState("done");
+                router.refresh();
+              }} />
             </div>
           )}
-          {公海去 && !公海号 && (
+          {公海销售号 && (
+            <div className="prop-err-act">
+              <SalesClaimKey 客户id={公海销售号.客户id} 领了={(话) => {
+                // 领成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认（再点会走同号再次录入，给自己发邀请、给原负责人加误报待办，F-061）
+                set公海号(null);
+                set公海销售号(null);
+                const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
+                set落印(回执);
+                if (记号) 记下回执(记号, 回执);
+                set刚("落印");
+                setErr("");
+                setState("done");
+                router.refresh();
+              }} />
+            </div>
+          )}
+          {公海去 && !公海号 && !公海销售号 && (
             <div className="prop-err-act">
               <Link href={公海去}><Button size="small">去公海页查看</Button><LinkPending /></Link>
             </div>

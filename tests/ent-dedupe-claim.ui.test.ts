@@ -1,6 +1,6 @@
 /**
  * 建档向导撞号面板：市场成员查重撞上公海客户（员工反馈 F-016；客户 11-19：「可以进行该公海项目/客户的领取，但……1.必须写沟通记录；2.只能自动分配」）。
- *   - 服务端说 市场可领：摆「领取并记沟通」，不摆「去领取」（公海页市场成员领不了）
+ *   - 服务端说 市场可领：摆「按规则分配」，不摆「去领取」（公海页市场成员领不了）
  *   - 点开是记沟通那几格（沟通方式、时间、内容），没有「指定」「留给自己」；内容空着不能交
  *   - 新建线索项目那条路（用户 11-19「项目来源以每次新建的为主……项目对接人以录入为主」）：这次的渠道必填、不默认带客户来源；
  *     向导 / AI 卡上已选的渠道带进来当默认（仍可改）；向导选的是渠道触点的提示先找销售管理分配
@@ -91,7 +91,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   return page;
 }
 
-it("市场可领：摆「领取并记沟通」不摆「去领取」；内容空着交不了；交上去只带号码 + 沟通 + 看到的客户 id，领成了键收起、就地一行话", async () => {
+it("市场可领：摆「按规则分配」不摆「去领取」；内容空着交不了；交上去只带号码 + 沟通 + 看到的客户 id，领成了键收起、就地一行话", async () => {
   const page = await 开(1280, { __可领: true });
   try {
     const 向导 = page.getByRole("dialog").first();
@@ -134,7 +134,7 @@ it("市场可领：摆「领取并记沟通」不摆「去领取」；内容空�
     expect(await page.evaluate(() => (window as unknown as { __查次: number }).__查次)).toBe(1);
     expect(await 向导.getByTestId("dedupe-claim-done").innerText()).toBe("已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上");
     expect(await 向导.getByText("星河电子", { exact: true }).count()).toBe(0);
-    for (const 键 of ["打开它", "去领取", "领取并记沟通", "申请挂靠"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+    for (const 键 of ["打开它", "去领取", "按规则分配", "申请挂靠"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
     // 改号码就清掉，按新号码再查
     await 向导.getByLabel("号码", { exact: true }).fill("13905712267");
     await 向导.getByLabel("号码", { exact: true }).press("Enter");
@@ -234,7 +234,7 @@ it("没领成（挑不到人）：框里就地红字说原因，框不关、键�
   } finally { await page.close(); }
 });
 
-it("没有 市场可领（销售等）：照旧「去领取」，不摆领取并记沟通", async () => {
+it("没有 市场可领（销售等）：照旧「去领取」，不摆按规则分配", async () => {
   const page = await 开(1280);
   try {
     const 向导 = page.getByRole("dialog").first();
@@ -506,7 +506,7 @@ it("已标无效（X-137）：向导、首页查重框都提示「已标无效�
   try {
     const 向导 = 有.getByRole("dialog").first();
     expect(await 向导.innerText()).toContain("已标无效");
-    for (const 键 of ["去领取", "领取并记沟通"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+    for (const 键 of ["去领取", "按规则分配"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
     await 向导.getByTestId("restore-invalid").click();
     await 有.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
     // 按新结论摆：回到普通公海待捞，有「去领取」，不再是已标无效（键跟着卸掉，同「从回收站捞回」）
@@ -609,7 +609,7 @@ it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () =
   } finally { await page.close(); }
 });
 
-it("733 领取并记沟通：3 个字出灰字，写够不出", async () => {
+it("733 按规则分配：3 个字出灰字，写够不出", async () => {
   const page = await 开(1280, { __可领: true });
   try {
     await page.getByRole("dialog").first().getByTestId("dedupe-claim").click();
