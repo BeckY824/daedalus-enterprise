@@ -78,7 +78,7 @@ export function 能查重领取(org: 组织 | null, userId: string): boolean {
   return 查重领取角色(org, userId) === "自动分配";
 }
 
-export const 不是市场成员查重领取话 = "该线索按系统规则自动分配只给市场成员（渠道运营、市场管理）和总管理；你可以去公海页领取";
+export const 不是市场成员查重领取话 = "查重撞公海按规则分配只给市场成员（渠道运营、市场管理）和总管理；你可以去公海页领取";
 export const 没撞上公海话 = "这个号码现在没撞上公海里的客户（可能刚被别人领走），按最新的查重结果来";
 
 /** 事务里发现对不上（被人先领走、项目刚被动过）：抛出来整笔回滚，调用方接住说人话 */
@@ -137,6 +137,9 @@ async function 查重撞公海客户(meId: string, 号: 验好的号, 要: 查�
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
   if (!挑?.pool) return null;
   if (挑.poolInvalidAt) return null; // 标了无效的谁都领不了（X-137）：不摆领取，摆「已标无效」和恢复入口
+  // 销售卡跟公海页「领取」同一口径：原负责人领不回，创建人也不放行（我回避的）。
+  // 自动分配仍按用户 11-19「仅对创建人豁免」走 发起人领不回。
+  if (要 === "销售") return (await 我回避的(prisma, 挑, meId)) ? null : 挑.id;
   return (await 发起人领不回(prisma, 挑, meId)) ? null : 挑.id;
 }
 

@@ -995,7 +995,8 @@ export default function ProposalCard({
           )}
           {公海号 && (
             <div className="prop-err-act">
-              <DedupeClaimKey 卡上指定了人={draft.kind === "add_lead" && draft.分配方式 === 0 && !!draft.ownerId} 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={(话) => {
+              {/* 没开分配方式选项时这一格是空、卡上仍有负责人：和 apply.ts 一样算指定了人 */}
+              <DedupeClaimKey 卡上指定了人={draft.kind === "add_lead" && (draft.分配方式 === 0 || draft.分配方式 === undefined) && !!draft.ownerId} 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={(话) => {
                 // 领成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认（再点会走同号再次录入，给自己发邀请、给原负责人加误报待办，F-061）
                 set公海号(null);
                 set公海销售号(null);

@@ -97,6 +97,10 @@ it("市场可领：摆「按规则分配」不摆「去领取」；内容空着�
     const 向导 = page.getByRole("dialog").first();
     expect(await 向导.getByRole("button", { name: "去领取" }).count()).toBe(0);
     await 向导.getByTestId("dedupe-claim").click();
+    const 领框 = page.getByRole("dialog", { name: "按系统规则自动分配", exact: true });
+    await 领框.waitFor();
+    expect(await 领框.locator(".ant-modal-title").innerText()).toBe("按系统规则自动分配");
+    expect(await page.getByRole("dialog", { name: "领取这位公海客户", exact: true }).count()).toBe(0);
     const 表 = page.getByTestId("dedupe-claim-form");
     await 表.waitFor();
     expect(await 表.innerText()).toContain("只能自动分配");

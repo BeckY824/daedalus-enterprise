@@ -169,6 +169,35 @@ describe("F-061 r2：撞公海按角色分卡", () => {
     expect(空?.公海销售).toBeUndefined();
   });
 
+  it("销售既是原负责人又是创建人、客户是自己退回公海的：不给销售可领，给原负责人是我和「是你退回公海的」", async () => {
+    const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: "无负责人", role: "SALES", password: "x", active: false } });
+    const c = await 公海客户(占位.id, 甲.id);
+    await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "pool-release" } });
+    当(甲);
+    const 查 = await 以谁的身份(甲.id, () => 查号码("手机号", c.号));
+    expect(查).toMatchObject({ ok: true, 状态: "公海待捞", 原负责人是我: true });
+    expect(查).not.toHaveProperty("销售可领");
+    const 详 = await 以谁的身份(甲.id, () => AI建档查重详([{ 类型: "手机号", 值: c.号, 键: c.号 } as never], { id: 甲.id, name: 甲.name }));
+    expect(详?.公海销售).toBeUndefined();
+    expect(详?.话).toContain("是你退回公海的");
+    expect(await 以谁的身份(甲.id, () => 领取([c.id]))).toEqual({ ok: false, error: 原负责人不能领回提示 });
+    await 没动(c.id, 占位.id);
+  });
+
+  it("销售直接调查重领取：拒绝，客户不动", async () => {
+    const c = await 公海客户(总管.id);
+    当(甲);
+    expect(await 查重领取("手机号", c.号, 沟通(), c.id, 新(c))).toEqual({ ok: false, error: 不是市场成员查重领取话 });
+    await 没动(c.id, 总管.id);
+  });
+
+  it("市场成员直接调领取：拒绝，客户不动", async () => {
+    const c = await 公海客户(总管.id);
+    当(市场);
+    expect(await 领取([c.id])).toEqual({ ok: false, error: 不能领公海话 });
+    await 没动(c.id, 总管.id);
+  });
+
   it("领完再确认：查重领取新建的线索项目 = 我刚领取新建，同号再次录入走不了、不给原负责人加误报待办", async () => {
     const c = await 公海客户(总管.id);
     当(市场);

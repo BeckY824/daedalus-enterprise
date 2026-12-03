@@ -104,7 +104,7 @@ export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领�
       {话?.级 !== "常" && <Button size="small" type="primary" data-testid="dedupe-claim" onClick={() => { set话(null); set开(true); }}>按规则分配</Button>}
       {话 && <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : "cu-said"}>{话.话}</span>}
       <Modal
-        open={开} title="领取这位公海客户" footer={null} destroyOnHidden width={560}
+        open={开} title="按系统规则自动分配" footer={null} destroyOnHidden width={560}
         closable={!锁} maskClosable={!锁} keyboard={!锁}
         onCancel={() => { if (锁) return; if (已领.current) 完(已领.current); else set开(false); }}
       >
