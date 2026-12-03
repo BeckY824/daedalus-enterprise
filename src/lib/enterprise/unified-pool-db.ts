@@ -455,25 +455,6 @@ export async function 公海页能搜到几位(me: { id: string; name: string; r
 }
 
 /**
- * 公海页「全部」里项目行的条数（#846，同一位客户的几个项目并成一行、数按客户）：项目公海里、客户不在客户公海的项目，原负责人回避的（最近一条放回是他自己）不算——和 读公海骨架 的 项目行 同一口径。
- * 客户页统一公海（项目模式）的「公海里有 N 位匹配」点过去就是公海页，数要带上这些行，不然比公海页少
- */
-export async function 项目公海数(me: { id: string; name: string; role?: string }): Promise<number> {
-  const 框 = { pooledAt: { not: null }, customer: { pool: null } } satisfies Prisma.ProjectWhereInput;
-  const 们 = await prisma.project.findMany({ where: 框, select: { id: true, customerId: true } });
-  // 公海页同一位客户的几个项目并成一行（并客户池），数按客户
-  if (!们.length || !(原负责人回避() && !(await 回避豁免(me)))) return new Set(们.map((p) => p.customerId)).size;
-  const 留痕们 = await prisma.projectNodeLog.findMany({
-    where: { kind: "pool-release", project: 框 },
-    orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { projectId: true, fromOwnerId: true },
-  });
-  const 最近 = new Map<string, string | null>();
-  for (const l of 留痕们) if (!最近.has(l.projectId)) 最近.set(l.projectId, l.fromOwnerId);
-  return new Set(们.filter((p) => 最近.get(p.id) !== me.id).map((p) => p.customerId)).size;
-}
-
-/**
  * 原负责人回避掉的公海客户（这个人看不到的那几位）。公海客户人人看得到（team-scope 可见客户 第三条），限定层只可能因为回避把公海客户挡掉：
  * 先不过范围层把「可能被回避的」圈出来（负责人是他、回避名单上的、名单过上限时按留痕认的），再用带限定的客户端问一遍哪几位看得到，剩下的就是回避掉的。
  * 不另写一遍回避的规矩，限定层怎么挡这里就怎么排

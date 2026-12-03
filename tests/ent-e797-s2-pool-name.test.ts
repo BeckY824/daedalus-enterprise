@@ -1,6 +1,6 @@
 /**
  * E-797 第 2 条：客户档案「客户分配」的「公海领取」改叫「出公海归您（含他人分配）」；换人记录分「自己领取」/「他人分配（分配人）」；
- * 导入旧备注里「公海状态：…」标「导入时原备注」；老库字典项和客户上的值由 migrations/20261203220000 一起改名（幂等）
+ * 导入旧备注里「公海状态：…」标「导入时原备注」；老库字典项还叫旧名时，第一次读字典和客户上的值在同一笔事务里改名，只做一次
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -51,11 +51,10 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 
-import { 可选项, 客户分配叫法, 是客户分配项 } from "@/lib/enterprise/dict";
+import { 企业字典, 可选项, 客户分配叫法, 是客户分配项 } from "@/lib/enterprise/dict";
 import { 历史负责人of } from "@/lib/owner-log-db";
 import { 换负责人一句, 出公海怎么来的 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
-import { readFileSync } from "node:fs";
 
 const 公海客户 = async (原: string | null) => {
   const c = await 客户(乙.id, 原);
@@ -123,32 +122,69 @@ describe("导入旧备注标「导入时原备注」", () => {
   });
 });
 
-describe("迁移 20261203220000：字典项和客户上的值一起改名，幂等", () => {
-  const 句们 = readFileSync("migrations/20261203220000-ent-assign-way-pool-name.sql", "utf8")
-    .split("\n").filter((l) => !l.startsWith("--")).join("\n").split(";").map((x) => x.trim()).filter(Boolean);
-  const 跑 = async () => { for (const s of 句们) await prisma.$executeRawUnsafe(s); };
+describe("旧默认：客户分配改名和客户上的值同一笔事务，只做一次", () => {
+  const 记号 = "entDict.defaultRenamed.custAssign";
   const 字典项 = () => prisma.entDictItem.findUnique({ where: { id: "dict-custAssign-2" } });
+  const 建旧项 = (name: string, active = true) => prisma.entDictItem.create({ data: { id: "dict-custAssign-2", kind: "custAssign", name, sort: 2, active } });
 
-  it("字典项还叫公海领取：字典项和客户值都改；再跑一遍什么也不变", async () => {
-    await prisma.entDictItem.upsert({ where: { id: "dict-custAssign-2" }, update: { name: "公海领取" }, create: { id: "dict-custAssign-2", kind: "custAssign", name: "公海领取", sort: 2, active: true } });
+  it("字典项还叫公海领取：改名和客户值同一笔事务；写客户值失败则字典名也不留", async () => {
+    await 建旧项("公海领取");
     const a = await 客户(甲.id, "公海领取"), b = await 客户(甲.id, "自持");
-    await 跑();
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS e797_cust_abort`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER e797_cust_abort BEFORE UPDATE ON "Customer" WHEN NEW."assignWay" = '${出公海归您叫法}' BEGIN SELECT RAISE(ABORT, 'e797-abort'); END`);
+    try {
+      await expect(企业字典("custAssign")).rejects.toThrow();
+      expect((await 字典项())?.name).toBe("公海领取");
+      expect(await 分配of(a)).toBe("公海领取");
+      expect(await 分配of(b)).toBe("自持");
+      expect(await prisma.setting.findUnique({ where: { key: 记号 } })).toBeNull();
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS e797_cust_abort`);
+    }
+    await 企业字典("custAssign");
     expect((await 字典项())?.name).toBe(出公海归您叫法);
     expect(await 分配of(a)).toBe(出公海归您叫法);
     expect(await 分配of(b)).toBe("自持");
-    await 跑();
-    expect((await 字典项())?.name).toBe(出公海归您叫法);
-    expect(await 分配of(a)).toBe(出公海归您叫法);
+    expect(await prisma.setting.findUnique({ where: { key: 记号 } })).not.toBeNull();
   });
 
-  it("这一项早被人改成别的名字：字典项、客户值都不动；字典里从没建过这一项：客户值照改", async () => {
-    await prisma.entDictItem.upsert({ where: { id: "dict-custAssign-2" }, update: { name: "渠道捞取" }, create: { id: "dict-custAssign-2", kind: "custAssign", name: "渠道捞取", sort: 2, active: true } });
+  it("重跑不再写：改完再读不碰客户和记号；事后写回旧值也不再改", async () => {
+    await 建旧项("公海领取");
     const a = await 客户(甲.id, "公海领取");
-    await 跑();
+    await 企业字典("custAssign");
+    const 改完 = await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { updatedAt: true, assignWay: true } });
+    const 记完 = await prisma.setting.findUniqueOrThrow({ where: { key: 记号 }, select: { updatedAt: true } });
+    await 企业字典("custAssign");
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { updatedAt: true, assignWay: true } })).toEqual(改完);
+    expect((await prisma.setting.findUniqueOrThrow({ where: { key: 记号 }, select: { updatedAt: true } })).updatedAt).toEqual(记完.updatedAt);
+    await prisma.customer.update({ where: { id: a }, data: { assignWay: "公海领取" } });
+    const 写回 = await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { updatedAt: true } });
+    await 企业字典("custAssign");
+    const 仍 = await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { updatedAt: true, assignWay: true } });
+    expect(仍.assignWay).toBe("公海领取");
+    expect(仍.updatedAt).toEqual(写回.updatedAt);
+    expect((await 字典项())?.name).toBe(出公海归您叫法);
+  });
+
+  it("这一项早被人改成别的名字：字典项和客户值都不动", async () => {
+    await 建旧项("渠道捞取");
+    const a = await 客户(甲.id, "公海领取");
+    await 企业字典("custAssign");
     expect((await 字典项())?.name).toBe("渠道捞取");
     expect(await 分配of(a)).toBe("公海领取");
-    await prisma.entDictItem.delete({ where: { id: "dict-custAssign-2" } });
-    await 跑();
-    expect(await 分配of(a)).toBe(出公海归您叫法);
+    expect(await prisma.setting.findUnique({ where: { key: 记号 } })).not.toBeNull();
+  });
+
+  it("停用的字典项照旧名不动，客户值也不改", async () => {
+    await 建旧项("公海领取", false);
+    const a = await 客户(甲.id, "公海领取");
+    await 企业字典("custAssign");
+    expect(await 字典项()).toMatchObject({ name: "公海领取", active: false });
+    expect(await 分配of(a)).toBe("公海领取");
+    const 记完 = await prisma.setting.findUniqueOrThrow({ where: { key: 记号 }, select: { updatedAt: true } });
+    await 企业字典("custAssign");
+    expect(await 字典项()).toMatchObject({ name: "公海领取", active: false });
+    expect(await 分配of(a)).toBe("公海领取");
+    expect((await prisma.setting.findUniqueOrThrow({ where: { key: 记号 }, select: { updatedAt: true } })).updatedAt).toEqual(记完.updatedAt);
   });
 });

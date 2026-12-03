@@ -275,13 +275,13 @@ describe("统一公海空态提示补项目行（#846 页面接线）", () => {
     }
   }
 
-  it("销售以我参与的打开、客户 0 条且没关键词：提示 = 页签公海数 + 1（两个项目并成一位），不查公海", async () => {
+  it("销售以我参与的打开、客户 0 条且没关键词：提示 = 页签公海数 + 1（两个项目并成一位），会查公海", async () => {
     await 放两个项目进公海();
     const p = await 打开({ scope: "joined" }, 人们.销售);
     expect(p.rows.length).toBe(0);
     expect(p.公海数).toBeGreaterThan(0);
     expect(p.公海里匹配).toBe((p.公海数 as number) + 1);
-    expect(mocks.查公海).toBe(0);
+    expect(mocks.查公海).toBeGreaterThan(0);
   });
 
   it("同数据带关键词：提示仍只数客户公海，不加项目行", async () => {
