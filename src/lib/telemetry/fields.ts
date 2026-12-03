@@ -31,8 +31,8 @@ export type 报错类 = keyof typeof 报错类们;
 /** 落盘的一行。键用短英文：一天几千行，省地方；摘要脚本认这些键 */
 export type 一行 = {
   t: string;
-  /** err = 报错，slow = 慢请求 */
-  k: "err" | "slow";
+  /** err = 报错，slow = 慢请求，info = 纯记录（夜扫完成耗时），告警和日报不当错误算 */
+  k: "err" | "slow" | "info";
   /** browser = 浏览器报上来的，server = 服务端自己记的 */
   src: "browser" | "server";
   route: string;

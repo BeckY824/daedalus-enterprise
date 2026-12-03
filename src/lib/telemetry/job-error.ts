@@ -87,7 +87,7 @@ export async function 盯夜扫任务<T>(任务: string, 做: () => Promise<T> |
   try {
     const r = await 做();
     记夜扫结果(任务, null, Date.now() - 起);
-    记一项(任务, Date.now() - 起, false);
+    记一项(任务, Date.now() - 起, 标记.get(任务) === "错"); // 任务内部吞掉、自己调了 记夜扫结果 的错也认
     return r;
   } catch (e) {
     记夜扫结果(任务, { e }, Date.now() - 起);
@@ -109,7 +109,7 @@ const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 
 export function 夜扫完成行(起: number, 止: number, 项们: 项耗时[], 启动: boolean): 一行 {
   return {
     t: new Date(止).toISOString(),
-    k: "err",
+    k: "info",
     src: "server",
     type: 夜扫完成类,
     msg: "夜扫一遍完成",

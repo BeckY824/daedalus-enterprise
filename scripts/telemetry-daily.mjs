@@ -70,7 +70,7 @@ const UTC = (ms) => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
  */
 export function 汇总(记录, 选项) {
   const { 起, 止, top = 40, 坏行 = 0 } = 选项;
-  const 报错们 = 记录.filter((x) => x.k === "err");
+  const 报错们 = 记录.filter((x) => x.k === "err" && x.type !== "夜扫完成");
   const 慢们 = 记录.filter((x) => x.k === "slow" && Number.isFinite(x.ms));
   const 出 = [];
   出.push(`企业版运行记录摘要  ${UTC(起)} → ${UTC(止)} UTC（北京 ${北京(起)} → ${北京(止)}）`);

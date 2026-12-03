@@ -44,7 +44,7 @@ vi.mock("@/lib/telemetry/store", () => ({
 }));
 
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
-import { 重置夜扫连败, 夜扫出错行 } from "@/lib/telemetry/job-error";
+import { 重置夜扫连败, 夜扫出错行, 盯夜扫任务, 记夜扫结果, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 
 const 十六项 = ["超时回收", "客户三态", "三态提醒", "交接兜底", "扫库检测", "扫库记录清理", "回收站清理", "到期提醒", "定时分配", "指定回复提醒", "超时自动转", "验证时限", "移交作废", "挂靠审批", "合并申请", "飞书推送"];
 /** 注入的编造客户名 / 号码：不许出现在任何记录里 */
@@ -169,6 +169,36 @@ describe("夜扫完成写耗时记录（短板 #10 前置）", () => {
     状态.抛.set("定时分配", new Error("x"));
     await 走一遍(); // 有项出错 → 写
     expect(完成行()).toHaveLength(1);
+  });
+
+  it("夜扫完成行 k 是 info，不是 err（告警 / 日报按 k=err 算报错）", async () => {
+    启动夜扫(60_000);
+    await 夜扫在跑();
+    expect(完成行()[0]).toMatchObject({ k: "info", type: "夜扫完成" });
+  });
+
+  it("任务内部吞掉的错（自己调了 记夜扫结果 后正常返回）：该项也记出错", async () => {
+    开夜扫一遍(Date.now());
+    await 盯夜扫任务("吞错项", async () => {
+      记夜扫结果("吞错项", { e: new Error("x") }, 0);
+      return null;
+    });
+    await 盯夜扫任务("好项", async () => null);
+    收夜扫一遍(true);
+    const x = 完成行()[0] as { items: { 项: string; 出错?: boolean }[] };
+    expect(x.items).toEqual([{ 项: "吞错项", ms: expect.any(Number), 出错: true }, { 项: "好项", ms: expect.any(Number) }]);
+  });
+
+  it("整遍 ≥ 1 秒、无错、非起钟遍：也写；不足 1 秒不写", async () => {
+    开夜扫一遍(Date.now());
+    await 盯夜扫任务("慢项", async () => null);
+    收夜扫一遍(false, Date.now() + 1000);
+    expect(完成行()).toHaveLength(1);
+    expect((完成行()[0] as { boot: boolean }).boot).toBe(false);
+    状态.全行 = [];
+    开夜扫一遍(Date.now());
+    收夜扫一遍(false, Date.now() + 999);
+    expect(完成行()).toHaveLength(0);
   });
 
   it("写记录失败：吞掉，夜扫照跑", async () => {
