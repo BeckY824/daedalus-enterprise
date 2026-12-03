@@ -105,7 +105,9 @@ async function 补停用(kind: 字典种类, 停用: readonly string[], db: Pris
  * （很老的库先过第一轮再过第二轮）。新名已经被别的项占了的那一个跳过；人改过名、自己加的不动。每轮改完记一笔，以后不再碰。
  * 旧的第 i 项按号对（号是 i 的那个新默认，见 默认号）；对不上的（需求状态 4 号订单交付）还叫旧名就先停用，删不删看下面 删多出的旧默认。
  * 第一轮的记号沿用原来的 key（已经改过的库不会重来），第二轮起 key 后面带轮次。
- * 客户分配（E-797）：这一项确实从旧名改成新名时，同一笔事务里把客户上还存着的旧值一起改掉；人改过名、新名被占、停用的都不改，记号照旧只记一次
+ * 客户分配（E-797）：记号还没写过时，这一项这次确实从旧名改成新名，或这个组织根本没有这一项，
+ * 同一笔事务里用裸 SQL 把客户上还存着的旧值改成新名（不走可见层、回收站里的也改、不刷新 updatedAt）。
+ * 人改过名、停用的不改。新名被占且这一项还在：字典项和客户值都不改。没有这一项时客户旧值仍改。记号只记一次
  */
 const 换默认记号 = (kind: 字典种类, 轮: number) => (轮 === 0 ? `entDict.defaultRenamed.${kind}` : `entDict.defaultRenamed.${kind}.${轮 + 1}`);
 async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): Promise<void> {
@@ -121,16 +123,26 @@ async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): P
     if (记过.has(记号们[轮])) continue;
     for (const [i, 旧名] of 这轮旧名.entries()) {
       const 新名 = 默认[默认序号of(kind, i)];
-      const 那项 = 现有.find((x) => x.id === 号id(kind, i) && x.name === 旧名);
+      const 按id = 现有.find((x) => x.id === 号id(kind, i));
+      const 那项 = 按id?.name === 旧名 ? 按id : undefined;
       if (那项 && !新名) await db.entDictItem.update({ where: { id: 那项.id }, data: { active: false } });
       // 停用的客户分配项照旧名留着，客户上的值也不动
       if (kind === "custAssign" && 那项 && !那项.active) continue;
-      if (!那项 || !新名 || 新名 === 旧名 || 占着.has(新名)) continue;
-      await db.entDictItem.update({ where: { id: 那项.id }, data: { name: 新名 } });
-      那项.name = 新名;
-      占着.delete(旧名);
-      占着.add(新名);
-      if (kind === "custAssign") await db.customer.updateMany({ where: { assignWay: 旧名 }, data: { assignWay: 新名 } });
+      // 还叫旧名、且启用着，新名也没被别的项占：这次确实改名
+      let 这次改了名 = false;
+      if (那项 && 新名 && 新名 !== 旧名 && !占着.has(新名)) {
+        await db.entDictItem.update({ where: { id: 那项.id }, data: { name: 新名 } });
+        那项.name = 新名;
+        占着.delete(旧名);
+        占着.add(新名);
+        这次改了名 = true;
+      }
+      // 记号还没写过才进到这里。客户值两处都改：这次确实改了名，或这个组织根本没有这一项。
+      // 被人改过名（id 在、名字已不是旧名）、停用、新名被占且这一项还在：不改。
+      // 裸 SQL 不走可见层、不滤软删，也不刷新 updatedAt（Prisma 的 @updatedAt 只在自己的写上动）。
+      if (kind === "custAssign" && 新名 && 新名 !== 旧名 && (这次改了名 || !按id)) {
+        await db.$executeRaw`UPDATE "Customer" SET "assignWay" = ${新名} WHERE "assignWay" = ${旧名}`;
+      }
     }
     await 记下(记号们[轮], db);
   }

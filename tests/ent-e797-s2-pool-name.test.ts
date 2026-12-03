@@ -50,8 +50,8 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
-
 import { 企业字典, 可选项, 客户分配叫法, 是客户分配项 } from "@/lib/enterprise/dict";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 历史负责人of } from "@/lib/owner-log-db";
 import { 换负责人一句, 出公海怎么来的 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
@@ -186,5 +186,52 @@ describe("旧默认：客户分配改名和客户上的值同一笔事务，只�
     expect(await 字典项()).toMatchObject({ name: "公海领取", active: false });
     expect(await 分配of(a)).toBe("公海领取");
     expect((await prisma.setting.findUniqueOrThrow({ where: { key: 记号 }, select: { updatedAt: true } })).updatedAt).toEqual(记完.updatedAt);
+  });
+
+  const 快照 = (id: string) => 看已删(() => prisma.customer.findUniqueOrThrow({ where: { id }, select: { assignWay: true, updatedAt: true } }));
+
+  it("销售甲第一次读：自己的、同事的、回收站里的都改成新叫法，最后更新时间不变", async () => {
+    await 建旧项("公海领取");
+    const 甲的 = await 客户(甲.id, "公海领取");
+    const 乙的 = await 客户(乙.id, "公海领取");
+    const 回收 = await 客户(甲.id, "公海领取");
+    await prisma.customer.update({ where: { id: 回收 }, data: { deletedAt: new Date("2026-06-01T00:00:00.000Z") } });
+    const 前 = new Map([[甲的, await 快照(甲的)], [乙的, await 快照(乙的)], [回收, await 快照(回收)]]);
+    await 以(甲, () => 企业字典("custAssign"));
+    for (const id of [甲的, 乙的, 回收]) {
+      const 后 = await 快照(id);
+      expect(后.assignWay).toBe(出公海归您叫法);
+      expect(后.updatedAt).toEqual(前.get(id)!.updatedAt);
+    }
+    expect(await prisma.setting.count({ where: { key: 记号 } })).toBe(1);
+  });
+
+  it("同时读两次：客户值只改一次，记号只有一条", async () => {
+    await 建旧项("公海领取");
+    const a = await 客户(甲.id, "公海领取");
+    const 前 = await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { updatedAt: true } });
+    await Promise.all([企业字典("custAssign"), 企业字典("custAssign")]);
+    const 后 = await prisma.customer.findUniqueOrThrow({ where: { id: a }, select: { assignWay: true, updatedAt: true } });
+    expect(后.assignWay).toBe(出公海归您叫法);
+    expect(后.updatedAt).toEqual(前.updatedAt);
+    expect((await 字典项())?.name).toBe(出公海归您叫法);
+    expect(await prisma.setting.count({ where: { key: 记号 } })).toBe(1);
+  });
+
+  it("新名已被另一项占着：字典项和客户值都不动", async () => {
+    await 建旧项("公海领取");
+    await prisma.entDictItem.create({ data: { id: "dict-custAssign-x", kind: "custAssign", name: 出公海归您叫法, sort: 9, active: true } });
+    const a = await 客户(甲.id, "公海领取");
+    await 企业字典("custAssign");
+    expect((await 字典项())?.name).toBe("公海领取");
+    expect(await 分配of(a)).toBe("公海领取");
+  });
+
+  it("字典里没有这一项：客户值照改，记号写一条", async () => {
+    const a = await 客户(甲.id, "公海领取");
+    expect(await prisma.entDictItem.findUnique({ where: { id: "dict-custAssign-2" } })).toBeNull();
+    await 企业字典("custAssign");
+    expect(await 分配of(a)).toBe(出公海归您叫法);
+    expect(await prisma.setting.count({ where: { key: 记号 } })).toBe(1);
   });
 });
