@@ -24,7 +24,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
