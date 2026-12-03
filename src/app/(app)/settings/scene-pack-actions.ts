@@ -23,7 +23,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 能力, 授权允许 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
-import { 写能力开关 } from "@/lib/capability-store";
+import { 写能力开关, 读库能力开关 } from "@/lib/capability-store";
 import { 包名们, 包能力值, 预览, type 包名, type 场景包预览, type 预览条, type 现状值 } from "@/lib/scene-packs";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
@@ -37,7 +37,7 @@ type 单项结果 = { ok: boolean; error?: string };
 
 export type 成功项 = { 键: string; 名: string; 从: boolean | string; 到: boolean | string };
 export type 失败项 = { 键: string; 名: string; 从: boolean | string; 到: boolean | string; 错: string };
-export type 应用结果 = { ok: boolean; error?: string; 成功: 成功项[]; 失败: 失败项[] };
+export type 应用结果 = { ok: boolean; error?: string; 提示?: string; 成功: 成功项[]; 失败: 失败项[] };
 export type 预览结果 = { ok: true; 包: 包名; 预览: 场景包预览 } | { ok: false; error: string };
 
 const 没开 = "场景包还没有开通";
@@ -86,9 +86,17 @@ async function 写开关项(k: 开关键, 到: boolean | string): Promise<单项
 async function 现状(): Promise<{ ok: true; 值: 现状值 } | { ok: false; error: string }> {
   const r = await 开关现状();
   if (!r.ok) return { ok: false, error: r.error };
-  const 键们 = Object.keys(包能力值.轻量) as 能力key[];
+  // 三个包 key 的并集（以后某包多一项也不漏）
+  const 键们 = [...new Set(包名们.flatMap((n) => Object.keys(包能力值[n])))] as 能力key[];
+  // 直接读库算有效值，不用 能力() 的进程缓存（最多滞后 3 秒，会盖掉别的进程刚改的值）；授权层仍同 能力()
+  let 库值: Map<string, boolean>;
+  try {
+    库值 = await 读库能力开关();
+  } catch {
+    return { ok: false, error: "读设置失败，请稍后重试" };
+  }
   const 能: Partial<Record<能力key, boolean>> = {};
-  for (const k of 键们) 能[k] = 能力(k);
+  for (const k of 键们) 能[k] = 授权允许(k) && 库值.get(k) !== false;
   return {
     ok: true,
     值: { 开关: r.值, 能力: 能, 授权未含: 键们.filter((k) => !授权允许(k)), 全员: r.全员 },
@@ -120,6 +128,8 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
   if (!现.ok) return 拒(现.error);
   const 预 = 预览(包, 现.值);
   if (预.指纹 !== 预览指纹) return 拒(改过了);
+  // 没有要改的：不写总留痕，照样回成功
+  if (预.关掉.length + 预.打开.length === 0) return { ok: true, 提示: "没有要改的，当前设置已和这个包一致", 成功: [], 失败: [] };
   // 3. 红项 / 关掉 ≥3 项：必须把包名再打一遍
   if (预.需二次确认 && 确认包名 !== 包) return 拒(`这个包会改动影响较大的项，请输入包名「${包}」再确认一次`);
 
@@ -148,13 +158,15 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
     else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到, 错: 结果.error ?? "没写成" });
   }
 
-  // 4. 总留痕：应用前快照（所有会变的项的原值）+ 这次改了哪些 + 哪些没成
+  // 4. 总留痕：应用前（只存会变的项的原值，不存全量快照和应用后的值）+ 这次改了哪些 + 哪些没成
   await recordAudit({
     user: me, action: "scene-pack", entity: "Setting", entityId: "scenePack",
     summary: `应用场景包「${包}」：改了 ${成功.length} 项${失败.length ? `，${失败.length} 项没成功` : ""}`,
     detail: {
       包,
       指纹: 预.指纹,
+      需二次确认: 预.需二次确认,
+      已打确认包名: 确认包名 === 包,
       应用前: Object.fromEntries(条们.map((x) => [x.键, x.从])),
       改了: 成功,
       ...(失败.length ? { 没成功: 失败 } : {}),

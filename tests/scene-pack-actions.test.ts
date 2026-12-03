@@ -168,3 +168,45 @@ describe("应用", () => {
     expect(能力表.场景包).toBe("scene-pack");
   });
 });
+
+describe("L3l 小修", () => {
+  it("指纹读库算：别的进程刚改的能力值，本进程缓存没换上也按库里的算，「从」不错", async () => {
+    还原.push(授权(true));
+    await 读能力开关("ai-assistant"); // 缓存先载一遍（此时库里没有）
+    await new Promise((r) => setTimeout(r, 30));
+    // 绕过本进程缓存，直接改库（模拟别的进程）
+    await prisma.setting.create({ data: { key: `${能力键前缀}ai-assistant`, value: "false" } });
+    expect(能力("ai-assistant" as never)).toBe(true); // 缓存还是旧的
+    const p = await 预("协同");
+    const 条 = p.打开.find((x) => x.键 === "cap:ai-assistant");
+    expect(条?.从).toBe(false);
+  });
+
+  it("键们取三个包 key 的并集：授权未含覆盖三个包里出现过的所有 key", async () => {
+    还原.push(授权(false, [能力表.场景包]));
+    const 并 = new Set(Object.values(包能力值).flatMap((v) => Object.keys(v)));
+    const p = await 预("强管控");
+    expect(new Set(p.不动.授权未含)).toEqual(new Set([...并].filter((k) => k !== "scene-pack")));
+  });
+
+  it("包内容和现状完全一致：回成功 + 提示，不写总留痕", async () => {
+    还原.push(授权(true));
+    const p = await 预("协同");
+    expect((await 应用场景包("协同", p.指纹, "协同")).ok).toBe(true);
+    expect(await prisma.auditLog.count({ where: { entityId: "scenePack" } })).toBe(1);
+    const 再 = await 预("协同");
+    const r = await 应用场景包("协同", 再.指纹, "协同");
+    expect(r).toMatchObject({ ok: true, 成功: [], 失败: [] });
+    expect(r.提示).toMatch(/没有要改的/);
+    expect(await prisma.auditLog.count({ where: { entityId: "scenePack" } })).toBe(1);
+  });
+
+  it("总留痕 detail 带需二次确认和已打确认包名", async () => {
+    还原.push(授权(true));
+    const p = await 预("协同");
+    await 应用场景包("协同", p.指纹, "协同");
+    const d = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { entityId: "scenePack" } })).detail!);
+    expect(d.需二次确认).toBe(true);
+    expect(d.已打确认包名).toBe(true);
+  });
+});

@@ -78,6 +78,18 @@ export function 载入能力开关(): Promise<void> {
   return p;
 }
 
+/** 直接读库（不走进程缓存）：key → 布尔，坏数据当没设。场景包预览 / 应用用它，不被最多 3 秒的缓存滞后误导 */
+export async function 读库能力开关(): Promise<Map<string, boolean>> {
+  const m = await 载入源();
+  const 结 = new Map<string, boolean>();
+  for (const [k, raw] of m) {
+    if (!k.startsWith(能力键前缀)) continue;
+    const v = 解析能力值(raw);
+    if (v !== undefined) 结.set(k.slice(能力键前缀.length), v);
+  }
+  return 结;
+}
+
 /** 同步读：显式 false = 关，true = 开，undefined = 不干预。读不到、读失败一律 undefined */
 export function 读能力开关(key: string): boolean | undefined {
   const s = 仓();
