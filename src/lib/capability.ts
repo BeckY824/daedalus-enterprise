@@ -29,9 +29,9 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
-export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设 };
+export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
 export type { 能力名, 能力key, 能力层 };
 
 /**

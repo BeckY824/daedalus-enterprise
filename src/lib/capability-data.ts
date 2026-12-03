@@ -51,12 +51,21 @@ export function 能力层级(key: 能力key): 能力层 {
 }
 
 /**
- * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用）。恒开和底线恒 true；其余先全开，AI / 教练类默认关，客户要再开。
- * 这是一份建议值，待总控 / Even 确认。
+ * 新客户开通默认关掉的五项（E-771 第 1 条，Even 12-03 定）：AI 助手、AI 调研、教练录音、教练话题、异议判断。
+ * 其余增强层全开；恒开 / 底线（soft-delete、dedup-trace、recycle-bin、audit-log）不受影响，恒 true。
+ */
+export const 新客户默认关: readonly 能力key[] = Object.freeze([
+  能力表.AI助手,
+  能力表.AI调研,
+  能力表.教练录音,
+  能力表.教练话题,
+  能力表.异议判断,
+] as 能力key[]);
+
+/**
+ * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
+ * 恒开和底线恒 true；增强层除 新客户默认关 五项外全开。
  */
 export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
-  Object.fromEntries(
-    全部key.map((k) => [k, 能力层级(k) !== "增强" || !["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"].includes(k)]),
-  ) as Record<能力key, boolean>,
+  Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || !新客户默认关.includes(k)])) as Record<能力key, boolean>,
 );
-

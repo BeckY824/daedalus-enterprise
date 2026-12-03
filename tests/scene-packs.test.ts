@@ -25,6 +25,10 @@ describe("包取值表守卫", () => {
       expect(能力层级(k as never)).toBe("增强");
       expect(k).not.toBe("scene-pack");
     }
+    // E-771：轻量 = 新客户默认值，五项关、其余增强全开；底线三项不在包里（不受预设影响）
+    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) expect(包能力值.轻量[k], k).toBe(false);
+    for (const [k, v] of Object.entries(包能力值.轻量)) if (!["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"].includes(k)) expect(v, k).toBe(true);
+    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
     expect(包能力值.轻量["ai-assistant"]).toBe(false);
     expect(包能力值.协同["ai-assistant"]).toBe(true);
     expect(包能力值.协同["objection-judge"]).toBe(true);

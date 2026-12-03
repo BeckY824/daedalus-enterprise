@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
+import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
 
 const 还原: Array<() => void> = [];
 let 旧环境: string | undefined;
@@ -151,6 +151,30 @@ describe("底线三层", () => {
   it("轻量预设：覆盖全部 key，底线为 true", () => {
     expect(Object.keys(轻量预设).sort()).toEqual([...全].sort());
     for (const k of 底线) expect(轻量预设[k]).toBe(true);
+  });
+  it("轻量预设（E-771）：五项关，其余增强层全开，恒开 / 底线恒开", () => {
+    const 关五项 = ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"];
+    expect([...新客户默认关].sort()).toEqual([...关五项].sort());
+    for (const k of 全) {
+      if (关五项.includes(k)) expect(轻量预设[k], k).toBe(false);
+      else expect(轻量预设[k], k).toBe(true);
+    }
+    for (const k of ["soft-delete", "dedup-trace", "recycle-bin", "audit-log"] as const) expect(轻量预设[k]).toBe(true);
+    expect(轻量预设["scene-pack"]).toBe(true);
+  });
+  it("c2 零变化：现状模式不读轻量预设——五项在没设开关时照旧开（现有功能），底线开；运行时代码只有预设数据文件 / 场景包引用它", () => {
+    还原.push(注入授权读取(() => 无效状态[0][1]));
+    还原.push(注入开关读取(() => undefined));
+    expect(授权模式判定()).toBe("现状");
+    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) {
+      expect(能力(k), k).toBe(二阶段前已有.includes(k));
+    }
+    for (const k of 底线) expect(能力(k)).toBe(true);
+    const 引用 = (fs.readdirSync("src/lib", { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f))
+      .filter((f) => fs.readFileSync("src/lib/" + f, "utf8").includes("轻量预设"))
+      .sort();
+    expect(引用).toEqual(["capability-data.ts", "capability.ts", "scene-packs.ts"]);
   });
 });
 
