@@ -41,6 +41,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
@@ -740,7 +741,7 @@ async function 拼项目行(
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
   return rows.map((p) => ({
-    id: p.id, name: p.name, customerId: p.customerId, customerName: 露(p) ? 客户显名({ id: p.customerId, ...p.customer }) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
+    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
     ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
@@ -1078,7 +1079,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     take: 项目上限,
     select: {
       id: true, name: true, node: true, customerId: true, nextStepAt: true, nextStepText: true, ...权限项目选,
-      customer: { select: { name: true, shortName: true, customerNo: true } },
+      customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } },
       followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { type: true, method: true, content: true, occurredAt: true } } } },
     },
   });
@@ -1107,9 +1108,9 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
       const 露 = 露客户(me, r, 可见);
       const f = 露 ? r.followUps[0]?.followUp : undefined;
       return {
-        id: r.id, name: r.name, ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
-        // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）
-        customerName: 露 ? 客户显名({ id: r.customerId, ...r.customer }) : null,
+        id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
+        // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
+        customerName: 露 ? 公海名打码(客户显名({ id: r.customerId, ...r.customer }), !!r.customer.pool) : null,
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,

@@ -73,8 +73,40 @@ export function 是公海码(交回: string, 原: string): boolean {
   return 公海打码号(原) === 交回 || 公海打码号(原, "landline") === 交回 || 公海打码文字(原) === 交回;
 }
 
-/** 和「是不是号码型名字」同一套分隔：空白、横杠、括号、加号（含全角）。不剥点号、下划线。 */
-const 名分隔 = /[\s\-+＋()（）－—–]/g;
+/**
+ * 和「是不是号码型名字」同一套分隔。空白不用 \\s：下面这张表和 SQL 的 replace 是同一份，
+ * 含 em space、thin space、BOM 这些 JS 的 \\s 会碰到、旧 SQL 只剥 12 种时会漏的。不剥点号、下划线，也不剥 U+0085。
+ */
+export const 名空白字符 = [
+  " ", "\t", "\n", "\r", "\f", "\v",
+  "\u00a0", "\u1680",
+  "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008", "\u2009", "\u200a",
+  "\u2028", "\u2029", "\u202f", "\u205f", "\u3000", "\ufeff",
+] as const;
+export const 名标点字符 = ["-", "－", "—", "–", "+", "＋", "(", ")", "（", "）"] as const;
+export const 名分隔字符 = [...名空白字符, ...名标点字符] as const;
+const 名空白集 = new Set<string>(名空白字符);
+const 名分隔集 = new Set<string>(名分隔字符);
+
+function 剥名分隔(s: string): string {
+  let 出 = "";
+  for (const ch of s) if (!名分隔集.has(ch)) 出 += ch;
+  return 出;
+}
+
+/** 只跳过空白，再看是不是加号。横杠、括号不算「开头有加号」。 */
+function 开头有加号(半: string): boolean {
+  for (const ch of 半) {
+    if (ch === "+" || ch === "＋") return true;
+    if (!名空白集.has(ch)) return false;
+  }
+  return false;
+}
+
+/** 13 位且 86 开头：去掉开头 86 再比。仍是整号，不放成片段。 */
+function 去开头86(数字: string): string {
+  return 数字.length === 13 && 数字.startsWith("86") ? 数字.slice(2) : 数字;
+}
 
 /**
  * 名字整串是号码才打码（E-772）：去掉分隔、全角数字转半角后，剩下全是数字且至少 7 位，交给联系方式那套 `公海打码号`。
@@ -84,17 +116,19 @@ const 名分隔 = /[\s\-+＋()（）－—–]/g;
 export function 号码型名打码<T extends string | null | undefined>(name: T): T {
   if (!name) return name;
   const 半 = 全角数字转半角(name);
-  const 数字 = 半.replace(名分隔, "");
+  const 数字 = 剥名分隔(半);
   if (!/^\d{7,}$/.test(数字)) return name;
-  const 有加号 = /^\s*[+＋]/.test(半);
-  return 公海打码号(有加号 ? `+${数字}` : 数字) as T;
+  return 公海打码号(开头有加号(半) ? `+${数字}` : 数字) as T;
 }
 
-/** 去分隔、全角转半角后整串是至少 7 位数字时返回这串数字，否则空串。搜索「只认整号」用它，不走电话号键的 +86 归一。 */
+/**
+ * 去分隔、全角转半角后整串是至少 7 位数字时返回这串数字，否则空串。
+ * 13 位且 86 开头的再去掉开头 86（名字存成「+86 138…」时，输不带 86 的整号也对得上）。搜索「只认整号」用它。
+ */
 export function 名字数字串(name: string | null | undefined): string {
   if (!name) return "";
-  const 数字 = 全角数字转半角(name).replace(名分隔, "");
-  return /^\d{7,}$/.test(数字) ? 数字 : "";
+  const 数字 = 剥名分隔(全角数字转半角(name));
+  return /^\d{7,}$/.test(数字) ? 去开头86(数字) : "";
 }
 
 /** 公海里的一个名字：号码型只认整号（数字串相等），正常名字照旧包含。 */
@@ -123,17 +157,21 @@ export function 受限页头名(name: string, 在公海: boolean): string {
 const sql字 = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /**
- * 和 `名字数字串` 同一套替换，写成 SQLite。罕见的 Unicode 空白 JS 的 \\s 会剥、这里不剥。
- * 列名只能是代码里写死的那几列。
+ * 和 `剥名分隔` 同一张 `名分隔字符`，写成 SQLite。列名只能是代码里写死的那几列。
+ * 这里不去做开头 86：那一步在 `名数字比SQL`，给整号相等用。
  */
 export function 名数字SQL(列: string): string {
   let s = 列;
   const 全角 = "０１２３４５６７８９";
   for (let i = 0; i < 10; i++) s = `replace(${s}, ${sql字(全角[i])}, '${i}')`;
-  for (const 分隔 of [" ", "\t", "\n", "\r", "\f", "\v", "\u00a0", "\u3000", "-", "－", "—", "–", "+", "＋", "(", ")", "（", "）"]) {
-    s = `replace(${s}, ${sql字(分隔)}, '')`;
-  }
+  for (const 分隔 of 名分隔字符) s = `replace(${s}, ${sql字(分隔)}, '')`;
   return s;
+}
+
+/** 和 `名字数字串` 的「13 位且 86 开头就去掉」同一句，给 SQL 里整号相等用。 */
+export function 名数字比SQL(列: string): string {
+  const d = 名数字SQL(列);
+  return `(CASE WHEN length(${d}) = 13 AND substr(${d}, 1, 2) = '86' THEN substr(${d}, 3) ELSE ${d} END)`;
 }
 
 /** 这一列去分隔后整串是至少 7 位数字 */

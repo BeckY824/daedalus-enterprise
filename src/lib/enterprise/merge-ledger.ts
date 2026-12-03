@@ -19,6 +19,8 @@ import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 公海名打码 } from "./phone-mask";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 客户单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
@@ -130,7 +132,7 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
   }
   const [人们, 客户们] = await Promise.all([
     人ids.size ? db.user.findMany({ where: { id: { in: [...人ids] } }, select: { id: true, name: true } }) : [],
-    客户ids.size ? 看全部(() => 看已删(() => db.customer.findMany({ where: { id: { in: [...客户ids] } }, select: { ...显名列, deletedAt: true } }))) : [],
+    客户ids.size ? 看全部(() => 看已删(() => db.customer.findMany({ where: { id: { in: [...客户ids] } }, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } }))) : [],
   ]);
   // 申请时间（走申请的跨负责人行）、撤回路径里「异议裁定撤回」要查的异议行
   const 申请ids = [...new Set(单们.map((m) => 字(明们.get(m.id)?.跨负责人?.申请id)).filter(Boolean))];
@@ -165,12 +167,12 @@ export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条�
       确认人层级: 跨 ? 字(跨.确认人层级) : "",
       三十天截止: 跨 ? new Date(m.at.getTime() + 异议期天数 * 86_400_000).toISOString() : null,
       撤回路径,
-      被并客户: 公海单 ? m.fromName : "",
+      被并客户: 公海单 ? 号码型名打码(m.fromName) : "",
       被并编号: 公海单 ? 客户编号文字(m.fromNo) ?? "" : "",
       at: m.at.toISOString(),
       发起人: 人名(m.byUserId),
       客户id,
-      客户: !客户id ? "" : 客 ? `${客户显名(客)}${客.deletedAt ? "（已删除）" : ""}` : "（已删除的客户）",
+      客户: !客户id ? "" : 客 ? `${公海名打码(客户显名(客), !!客.pool)}${客.deletedAt ? "（已删除）" : ""}` : "（已删除的客户）",
       客户状态,
       留下id: m.intoId,
       留下项目: 公海单 ? "" : 字(明.留下名) || "未命名项目",

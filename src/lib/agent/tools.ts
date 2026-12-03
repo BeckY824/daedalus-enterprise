@@ -609,19 +609,19 @@ export const TOOLS: Tool[] = [
           where: 我的跟进,
           orderBy: { occurredAt: "desc" },
           take: 50,
-          select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true } } },
+          select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } },
         }),
         prisma.contract.findMany({
           where: 我的签约,
           orderBy: { signedAt: "desc" },
           take: 30,
-          select: { amount: true, signedAt: true, customer: { select: 显名列 }, ...带币种.签约 },
+          select: { amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 },
         }),
         prisma.customer.findMany({
           where: 我新建的,
           orderBy: { createdAt: "desc" },
           take: 30,
-          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true },
+          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } },
         }),
         prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
@@ -633,7 +633,7 @@ export const TOOLS: Tool[] = [
         if (有) 有.次数++;
         else
           按人.set(k, {
-            姓名: 客户显名(f.customer),
+            姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool),
             次数: 1,
             最近: dayjs(f.occurredAt).format("MM-DD"),
             最近聊了: (f.title || f.content).slice(0, 60),
@@ -659,9 +659,9 @@ export const TOOLS: Tool[] = [
           ...(跟进笔数 > 跟进.length || 签约数 > 签约.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
-          签约: 签约.map((c) => ({ 客户: 客户显名(c.customer), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
+          签约: 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
           签约合计: 金额,
-          新建的客户: 新建.map((c) => ({ 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
+          新建的客户: 新建.map((c) => ({ 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
         },
       };
     },
@@ -692,8 +692,8 @@ export const TOOLS: Tool[] = [
     args: "{}",
     async run(_args, ctx) {
       const [pendingPlans, pendingTasks] = await Promise.all([
-        prisma.followPlan.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, carriedFrom: true, customer: { select: 显名列 } } }),
-        prisma.task.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], select: { id: true, title: true, dueAt: true, dueOn: true, carriedFrom: true, customer: { select: 显名列 } } }),
+        prisma.followPlan.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, carriedFrom: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
+        prisma.task.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], select: { id: true, title: true, dueAt: true, dueOn: true, carriedFrom: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
       ]);
       const plans = earliestScheduled(pendingPlans, p => scheduleOrder(p.plannedAt, p.plannedOn), 10);
       const tasks = earliestScheduled(pendingTasks, t => scheduleOrder(t.dueAt, t.dueOn), 10);
@@ -707,8 +707,8 @@ export const TOOLS: Tool[] = [
         数逾期跟进(prisma, { ownerId: ctx.userId }),
       ]);
       const data = {
-        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 客户显名(p.customer), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
-        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 客户显名(t.customer), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
+        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
+        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 公海名打码(客户显名(t.customer), !!t.customer.pool), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
         ...(计划数 > plans.length || 待办数 > tasks.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准" } : {}),
       };
       const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`].filter(Boolean).join("、");
@@ -958,7 +958,7 @@ export const TOOLS: Tool[] = [
           take: 30,
           select: {
             id: true, amount: true, signedAt: true, remark: true, ...带币种.签约,
-            customer: { select: { ...显名列, salesOwner: { select: { id: true, name: true, email: true } }, channelOwner: { select: { id: true, name: true, email: true } }, channel: { select: { name: true } }, touchpoint: true } },
+            customer: { select: { ...显名列, pool: { select: { customerId: true } }, salesOwner: { select: { id: true, name: true, email: true } }, channelOwner: { select: { id: true, name: true, email: true } }, channel: { select: { name: true } }, touchpoint: true } },
             owner: { select: { salesOwnerId: true, channelOwnerId: true } },
           },
         }),
@@ -976,7 +976,7 @@ export const TOOLS: Tool[] = [
           已列出: rows.length,
           签约: rows.map((c) => ({
             customerId: c.customer.id,
-            客户: 客户显名(c.customer),
+            客户: 公海名打码(客户显名(c.customer), !!c.customer.pool),
             金额: 签约金额(c),
             币种: 签约币种(c),
             签约日: dayjs(c.signedAt).format("YYYY-MM-DD"),
@@ -1418,11 +1418,11 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
       if (needsCustomer) {
         const id = str(a.id, 40);
         const found = id
-          ? await prisma.customer.findUnique({ where: { id }, select: 现值选取 })
+          ? await prisma.customer.findUnique({ where: { id }, select: { ...现值选取, pool: { select: { customerId: true } } } })
           : null;
         if (!found) return { summary: "没有这位", data: { error: "id 不对，先用 search_customers 拿到 id" } };
-        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）
-        c = { id: found.id, name: 客户显名(found) };
+        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示，现值里的名字仍是原值（确认时要比对、不能把星号写回）
+        c = { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) };
         if (kind === "update_customer" || kind === "set_status") {
           /*
             现值里的电话**也打码**（2026-10-02 排查 AI A3）。原来说「这是预填值、会原样写回」所以不打码——那句不成立：

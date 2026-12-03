@@ -46,6 +46,7 @@ import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
@@ -507,9 +508,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
     id: p.id, name: p.name, remark: p.remark, amount: p.amount, currency: p.currency,
+    // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
+    客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
-    customer: 露 ? { id: p.customer.id, name: 客户显名(p.customer), school: p.customer.school } : null, contact: 露 ? p.contact : null,
-    客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 客户显名(p.customer), school: p.customer.school } : null,
+    customer: 露 ? { id: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null, contact: 露 ? p.contact : null,
+    客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null,
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
@@ -618,14 +621,14 @@ async function 已并入of(me: SessionUser, projectId: string): Promise<项目�
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
 async function 并进菜单(
   me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>,
-  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean },
+  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean; customer?: { pool?: unknown } },
 ): Promise<{ 灰?: string } | null> {
   if (!org || 只读角色(me, org) || 只看的人(org, me.id) || p.pooledAt || p.awaitAssignAt) return null;
   if (!是系统管理员(me, org) && p.ownerId !== me.id) return null;
   if (p.result) return { 灰: `项目已经结束（${p.result}），不能再并` };
   if (!能并的阶段.并掉.includes(p.phase)) return { 灰: `在${p.phase}阶段，只有${能并的阶段.并掉.join("、")}阶段的项目能并进另一个项目` };
   if (签了合同(p)) return { 灰: 已签合同的项目不能合并 };
-  if (p.invoiced) return { 灰: 已开票不能合并(p.name) };
+  if (p.invoiced) return { 灰: 已开票不能合并(公海名打码(p.name, !!p.customer?.pool)) };
   return (await 有并进的候选(prisma, { id: p.id, customerId: p.customerId, ownerId: p.ownerId ?? "" })) ? {} : { 灰: "这位客户名下没有同一位负责人在推的别的项目" };
 }
 

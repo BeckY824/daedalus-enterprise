@@ -33,6 +33,7 @@ import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-title";
+import { 公海名打码 } from "./phone-mask";
 import { 不是同号留痕 } from "./same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
 
@@ -237,13 +238,13 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
       await prisma.$transaction(async (tx) => {
         const ids = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
         if (!ids.length) { 失败原因 = 没了.error; throw new 整批失败(); }
-        const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: 显名列, orderBy: { id: "asc" } }));
+        const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: { ...显名列, pool: { select: { customerId: true } } }, orderBy: { id: "asc" } }));
         const 恢复这位 = async (t: "Customer" | "Contact", id: string, 名: string) => {
           const r = await 只恢复(t, id, 操作人, tx);
           if (!r.ok) { 失败原因 = `第 ${要办.length + 1} 位（${名 || (t === "Customer" ? "客户" : "联系人")}）：${r.error}，整批没恢复`; throw new 整批失败(); }
           要办.push({ t, id, 名, 连带: r.连带 });
         };
-        for (const c of 删了的) await 恢复这位("Customer", c.id, 客户显名(c));
+        for (const c of 删了的) await 恢复这位("Customer", c.id, 公海名打码(客户显名(c), !!c.pool));
         // 客户回来了，带号的联系人可能是更早单独删的：再查一遍（同一事务里看得到刚恢复的），剩下的都是「客户在、联系人删了」
         const 还剩 = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
         const 联系人们 = await 回收站里带号的联系人(tx, 号, 还剩);
@@ -308,7 +309,7 @@ export async function 并入了哪(db: Pick<Tx, "entCustomerMerge" | "customer" 
   const 到 = [...new Set(单们.map((x) => x.intoId))];
   const 名们 = new Map<string, string>(
     t === "Customer"
-      ? (await 看全部(() => 看已删(() => db.customer.findMany({ where: { id: { in: 到 } }, select: 显名列 })))).map((c) => [c.id, 客户显名(c)])
+      ? (await 看全部(() => 看已删(() => db.customer.findMany({ where: { id: { in: 到 } }, select: { ...显名列, pool: { select: { customerId: true } } } })))).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)])
       : (await 看全部(() => 看已删(() => db.contact.findMany({ where: { id: { in: 到 } }, select: { id: true, name: true } })))).map((c) => [c.id, c.name]),
   );
   for (const x of 单们) if (!out.has(x.fromId)) out.set(x.fromId, { mergeId: x.id, 去: { id: x.intoId, 名: 名们.get(x.intoId) ?? "" } });
@@ -436,10 +437,10 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
   if (!(await 能管回收站(me))) return [];
   const 线 = 截止(现在);
   const 窗 = { deletedAt: { gte: 线 } };
-  const 客户选 = { select: { ...显名列, deletedAt: true } } as const;
+  const 客户选 = { select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } } as const;
   return 看已删(async () => {
     const [客户们, 项目们, 联系人们, 记录们] = await Promise.all([
-      prisma.customer.findMany({ where: 窗, select: { ...显名列, deletedAt: true }, orderBy: { deletedAt: "desc" }, take: 500 }),
+      prisma.customer.findMany({ where: 窗, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.project.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.contact.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.followUp.findMany({ where: 窗, select: { id: true, title: true, content: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
@@ -448,7 +449,7 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
     const 连带键 = (customerId: string, d: Date) => `${customerId}|${d.getTime()}`;
     const 连带数 = new Map<string, { 联系人: number; 项目: number; 沟通记录: number }>();
     const out: 回收站条目[] = [];
-    const 子 = (t: Exclude<软删表名, "Customer">, 键: "联系人" | "项目" | "沟通记录", 行: { id: string; deletedAt: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; deletedAt: Date | null } }, 名称: string) => {
+    const 子 = (t: Exclude<软删表名, "Customer">, 键: "联系人" | "项目" | "沟通记录", 行: { id: string; deletedAt: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; deletedAt: Date | null; pool: { customerId: string } | null } }, 名称: string) => {
       const d = 行.deletedAt!;
       const c = 行.customer;
       // 随客户一起删的：同一个时刻
@@ -459,13 +460,13 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
         连带数.set(k, 计);
         return;
       }
-      out.push({ 表: t, id: 行.id, 名称, 客户: { id: c.id, name: 客户显名(c), 也删了: !!c.deletedAt }, deletedAt: d.toISOString(), 剩几天: 剩(d) });
+      out.push({ 表: t, id: 行.id, 名称, 客户: { id: c.id, name: 公海名打码(客户显名(c), !!c.pool), 也删了: !!c.deletedAt }, deletedAt: d.toISOString(), 剩几天: 剩(d) });
     };
-    for (const p of 项目们) 子("Project", "项目", p, p.name);
+    for (const p of 项目们) 子("Project", "项目", p, 公海名打码(p.name, !!p.customer.pool));
     for (const c of 联系人们) 子("Contact", "联系人", c, c.name);
     for (const f of 记录们) 子("FollowUp", "沟通记录", f, (f.title || f.content).slice(0, 40));
     for (const c of 客户们) {
-      out.push({ 表: "Customer", id: c.id, 名称: 客户显名(c), 客户: null, deletedAt: c.deletedAt!.toISOString(), 剩几天: 剩(c.deletedAt!), 连带: 连带数.get(连带键(c.id, c.deletedAt!)) ?? { 联系人: 0, 项目: 0, 沟通记录: 0 } });
+      out.push({ 表: "Customer", id: c.id, 名称: 公海名打码(客户显名(c), !!c.pool), 客户: null, deletedAt: c.deletedAt!.toISOString(), 剩几天: 剩(c.deletedAt!), 连带: 连带数.get(连带键(c.id, c.deletedAt!)) ?? { 联系人: 0, 项目: 0, 沟通记录: 0 } });
     }
     const [并客户, 并联系人] = await Promise.all([
       并入了哪(prisma, "Customer", out.filter((x) => x.表 === "Customer").map((x) => x.id)),

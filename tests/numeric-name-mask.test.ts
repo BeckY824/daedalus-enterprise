@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名 } from "@/lib/pool-phone-mask";
+import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名, 名字数字串, 名数字SQL, 名数字比SQL, 公海名中词, 名分隔字符 } from "@/lib/pool-phone-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 客户抬头 } from "@/lib/enterprise/customer-title";
 
@@ -56,6 +56,26 @@ describe("号码型名打码", () => {
     expect(详情展示名(c, false)).toBe(c);
     expect(抬头里的号码型名(`浙江|${原}`)).toBe(`浙江|${码}`);
     expect(抬头里的号码型名("浙江|海客甲")).toBe("浙江|海客甲");
+  });
+  it("夹了罕见空白也认成整号，SQL 用同一张字符表", () => {
+    const 名 = "138\u20031234\u20095678";
+    expect(名字数字串(名)).toBe("13812345678");
+    expect(号码型名打码(名)).toBe("138****5678");
+    expect(名字数字串("138\ufeff12345678")).toBe("13812345678");
+    const sql = 名数字SQL("t.name");
+    for (const ch of 名分隔字符) expect(sql).toContain(ch);
+    expect(sql).not.toContain("\u0085");
+    expect(名字数字串("138\u008512345678")).toBe("");
+    expect(名数字比SQL("t.name")).toContain("substr");
+  });
+  it("开头 86 的 13 位两边去掉再比，片段仍不中", () => {
+    expect(名字数字串("+86 138 1234 5678")).toBe("13812345678");
+    expect(名字数字串("8613812345678")).toBe("13812345678");
+    expect(名字数字串("13812345678")).toBe("13812345678");
+    expect(公海名中词("+86 138 1234 5678", "13812345678")).toBe(true);
+    expect(公海名中词("+86 138 1234 5678", "8613812345678")).toBe(true);
+    expect(公海名中词("+86 138 1234 5678", "1381")).toBe(false);
+    expect(公海名中词("138\u20031234\u20035678", "13812345678")).toBe(true);
   });
   it("引号里整段是号码才打，外面的字不动", () => {
     expect(引号里的号码型名(`把「${原}」并入「海客甲」`, true)).toBe(`把「${码}」并入「海客甲」`);

@@ -31,6 +31,7 @@ import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-statu
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
+import { 公海名打码 } from "../enterprise/phone-mask";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 沟通挂潜客培育 } from "../project/nurture";
@@ -293,8 +294,8 @@ async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<s
   if (名) return 名;
   // 客户全称选填（11-19）：没全称的客户报简称 → 客户编号（同 客户显名），不报 cuid
   if (e === "customer") {
-    const c = await tx.customer.findUnique({ where: { id }, select: 显名列 });
-    if (c) return 客户显名(c);
+    const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
+    if (c) return 公海名打码(客户显名(c), !!c.pool);
   }
   return id;
 }

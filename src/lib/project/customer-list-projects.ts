@@ -8,7 +8,7 @@ import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
 import { 后售项目们 } from "./after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
-import { 名字数字串, 名数字SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
+import { 名字数字串, 名数字比SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 分段查 } from "@/lib/sql-chunk";
 
@@ -160,7 +160,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     const 是号 = 是号码名SQL("p.name");
     // 客户在公海且项目名是号码型：只认整号。其余（客户不在公海，或项目名不是号码）照旧包含。项目本身不在项目公海，和原来一样。
     const 名条件 = 数字
-      ? `((p.name GLOB ? AND (NOT ${在池} OR NOT ${是号})) OR (${在池} AND ${是号} AND ${名数字SQL("p.name")} = ?))`
+      ? `((p.name GLOB ? AND (NOT ${在池} OR NOT ${是号})) OR (${在池} AND ${是号} AND ${名数字比SQL("p.name")} = ?))`
       : `(p.name GLOB ? AND (NOT ${在池} OR NOT ${是号}))`;
     const 值 = 数字 ? [名, 数字] : [名];
     const 候选SQL = `SELECT p.id, p."customerId", ${列} FROM "Project" p WHERE ${名条件} AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL`;

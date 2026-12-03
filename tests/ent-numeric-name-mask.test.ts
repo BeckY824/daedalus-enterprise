@@ -31,6 +31,9 @@ import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 关键词分页 } from "@/app/(app)/customers/query";
+import { 项目写工具 } from "@/lib/agent/project-tools";
+import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
+import { 搜客户, 取客户选项, 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 
 const 池名 = "10000000001";
 const 自名 = "10000000002";
@@ -282,5 +285,81 @@ describe("公海号码型客户名", () => {
     const 自 = await 公海客户要先领取(prisma, "e772own");
     expect(池).toEqual({ 客户名: 码(池名) });
     expect(自).toBeNull();
+  });
+
+  it("片段搜不中公海号码名，整号才中，回话和候选都打码", async () => {
+    // 总管看得到公海（原负责人回避挡的是名下那位销售，不是这道打码）
+    当(总管);
+    const 片 = "1000";
+    const 尾片 = "0001";
+    const 写 = new Map(项目写工具.map((t) => [t.name, t]));
+    const 跑 = (名: string, a: Record<string, unknown>) => 以谁的身份(总管.id, () => 写.get(名)!.run(a, ctx(总管)));
+    const 联系行 = async (keyword: string) => {
+      const 页 = await 以谁的身份(总管.id, () => ContactsPage({ searchParams: Promise.resolve({ keyword }) }));
+      return (页 as unknown as { props: { rows: { customerId: string; customerName: string }[] } }).props.rows;
+    };
+
+    const 片行 = await 联系行(尾片);
+    expect(片行.some((r) => r.customerId === "e772pool")).toBe(false);
+    expect(片行.map((r) => r.customerName).join("\n")).not.toContain(池名);
+    const 整行 = await 联系行(池名);
+    expect(整行.find((r) => r.customerId === "e772pool")?.customerName).toBe(码(池名));
+    const 名下行 = await 联系行(片);
+    expect(名下行.some((r) => r.customerId === "e772own")).toBe(true);
+    expect(名下行.some((r) => r.customerId === "e772pool")).toBe(false);
+
+    const 项 = await raw.project.findFirst({ where: { customerId: "e772pool" }, select: { id: true } });
+    const 片人 = await 以谁的身份(总管.id, () => 搜项目联系人(项!.id, 片));
+    expect(片人.some((r) => r.名.includes("联系甲"))).toBe(false);
+    expect(JSON.stringify(片人)).not.toContain(池名);
+    const 整人 = await 以谁的身份(总管.id, () => 搜项目联系人(项!.id, 池名));
+    expect(整人.some((r) => r.名.startsWith(码(池名)))).toBe(true);
+    expect(JSON.stringify(整人)).not.toContain(池名);
+    const 空人 = await 以谁的身份(总管.id, () => 搜项目联系人(项!.id, ""));
+    expect(空人.some((r) => r.名.startsWith(码(池名)))).toBe(true);
+    expect(JSON.stringify(空人)).not.toContain(池名);
+
+    const 校 = await 以谁的身份(总管.id, () => 搜客户("甲校"));
+    expect(校.find((c) => c.id === "e772pool")?.name).toBe(码(池名));
+    expect(JSON.stringify(校)).not.toContain(池名);
+    expect((await 以谁的身份(总管.id, () => 取客户选项("e772pool")))?.name).toBe(码(池名));
+    expect((await 以谁的身份(总管.id, () => 取客户选项("e772own")))?.name).toBe(自名);
+    const 近 = await 以谁的身份(总管.id, () => 取客户近况("e772pool"));
+    expect(近?.name).toBe(码(池名));
+    expect(JSON.stringify(近)).not.toContain(池名);
+
+    const 跟片 = await 跑("propose_project_followup", { project: 片, content: "电话聊了排期", 下一步: "下周再报价", reason: "人说的" });
+    expect(全文(跟片 as { summary: string; data: unknown })).not.toContain(池名);
+    expect(全文(跟片 as { summary: string; data: unknown })).not.toContain(项名);
+    const 跟项 = await 跑("propose_project_followup", { project: 项名, content: "电话聊了排期", 下一步: "下周再报价", reason: "人说的" });
+    const 跟项文 = 全文(跟项 as { summary: string; data: unknown });
+    expect(跟项文).toContain(码(项名));
+    expect(跟项文).not.toContain(项名);
+    expect(跟项文).not.toContain(池名);
+    const 跟客 = await 跑("propose_project_followup", { project: 池名, content: "电话聊了排期", 下一步: "下周再报价", reason: "人说的" });
+    const 跟客文 = 全文(跟客 as { summary: string; data: unknown });
+    expect(跟客文).toContain(码(项名));
+    expect(跟客文).not.toContain(池名);
+    expect(跟客文).not.toContain(项名);
+
+    const 删片 = await 跑("propose_customer_delete", { customer: 片, reason: "人说的" });
+    const 删片文 = 全文(删片 as { summary: string; data: unknown });
+    expect(删片文).not.toContain(池名);
+    expect(删片文).not.toContain("e772pool");
+    const 删整 = await 跑("propose_customer_delete", { customer: 池名, reason: "人说的" });
+    const 删整文 = 全文(删整 as { summary: string; data: unknown });
+    expect(删整文).toContain(码(池名));
+    expect(删整文).not.toContain(池名);
+
+    const 改片 = await 跑("propose_contact_update", { contact: "联系甲", customer: 片, 改: [{ field: "职位", value: "顾问" }], reason: "人说的" });
+    expect(全文(改片 as { summary: string; data: unknown })).not.toContain(池名);
+    const 改自 = await 跑("propose_contact_update", { contact: "联系乙", customer: 片, 改: [{ field: "职位", value: "顾问" }], reason: "人说的" });
+    const 改自文 = 全文(改自 as { summary: string; data: unknown });
+    expect(改自文).toContain("联系乙");
+    expect(改自文).not.toContain(池名);
+    const 改整 = await 跑("propose_contact_update", { contact: "联系甲", customer: 池名, 改: [{ field: "职位", value: "顾问" }], reason: "人说的" });
+    const 改整文 = 全文(改整 as { summary: string; data: unknown });
+    expect(改整文).toContain("联系甲");
+    expect(改整文).not.toContain(池名);
   });
 });

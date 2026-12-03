@@ -16,6 +16,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 export const dynamic = "force-dynamic";
 
 export default async function PlansPage({
@@ -34,13 +35,13 @@ export default async function PlansPage({
     where: { done: true, ...(ownerId ? { ownerId } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
-    include: { customer: { select: 显名列 }, owner: { select: { id: true, name: true } } },
+    include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
   });
   const completedTasks = (ownerId?: string) => prisma.task.findMany({
     where: { done: true, ...(ownerId ? { ownerId } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
-    include: { customer: { select: 显名列 }, owner: { select: { id: true, name: true } } },
+    include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
   });
   /*
     团队那份没取满 200 条 = 看得到的已完成全在里面了；「我的」那份（ownerId = 我）的条件只比团队那份多一个 ownerId，
@@ -100,7 +101,7 @@ export default async function PlansPage({
           计划时间: scheduleValue(p.plannedAt, p.plannedOn)!,
           完成时间: p.doneAt?.toISOString() ?? null,
           customerId: p.customer.id,
-          customerName: 客户显名(p.customer),
+          customerName: 公海名打码(客户显名(p.customer), !!p.customer.pool),
           ownerId: p.owner.id,
           ownerName: p.owner.name,
         })),
@@ -112,7 +113,7 @@ export default async function PlansPage({
           计划时间: scheduleValue(t.dueAt, t.dueOn),
           完成时间: t.doneAt?.toISOString() ?? null,
           customerId: t.customer.id,
-          customerName: 客户显名(t.customer),
+          customerName: 公海名打码(客户显名(t.customer), !!t.customer.pool),
           ownerId: t.owner.id,
           ownerName: t.owner.name,
         })),

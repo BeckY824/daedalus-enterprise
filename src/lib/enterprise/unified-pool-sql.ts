@@ -14,7 +14,7 @@
  *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
  */
 import { 自动理由 } from "@/lib/pool";
-import { 名数字SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
+import { 名数字比SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
@@ -104,7 +104,7 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
     const 一列 = (列: string) => {
       const 含 = `(${列} GLOB ? AND NOT ${是号码名SQL(列)})`;
       if (!整) return { sql: 含, 值: [w.名] };
-      return { sql: `(${含} OR (${是号码名SQL(列)} AND ${名数字SQL(列)} = ?))`, 值: [w.名, 整] };
+      return { sql: `(${含} OR (${是号码名SQL(列)} AND ${名数字比SQL(列)} = ?))`, 值: [w.名, 整] };
     };
     const 全称 = 一列(`c."name"`);
     const 简称 = 一列(`c."shortName"`);
@@ -126,7 +126,7 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
     值.unshift(名单词.索引式!, 名单词.名, ...(整 ? [整, 整] : []), ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
     段.unshift(`p."customerId" = j.id`);
     const 整号句 = 整
-      ? ` UNION SELECT x.id FROM "Customer" x WHERE ${是号码名SQL('x."name"')} AND ${名数字SQL('x."name"')} = ? UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${是号码名SQL('x."shortName"')} AND ${名数字SQL('x."shortName"')} = ?`
+      ? ` UNION SELECT x.id FROM "Customer" x WHERE ${是号码名SQL('x."name"')} AND ${名数字比SQL('x."name"')} = ? UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${是号码名SQL('x."shortName"')} AND ${名数字比SQL('x."shortName"')} = ?`
       : "";
     const j = `(SELECT s.cid AS id FROM "CustomerSearch" s JOIN "Customer" x ON x.id = s.cid WHERE "CustomerSearch" MATCH ? AND NOT ${是号码名SQL('x."name"')} UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ? AND NOT ${是号码名SQL('x."shortName"')}${整号句}${号 !== null ? ` UNION SELECT x.id FROM "Customer" x WHERE x."customerNo" = ?` : ""} UNION SELECT value FROM json_each(?))`;
     return { sql: `FROM ${j} j CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };
