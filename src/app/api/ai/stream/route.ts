@@ -18,6 +18,7 @@ import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
+import { 计量调用, 计量回执, 预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
 const 问题上限 = 1000;
@@ -108,6 +109,17 @@ export async function POST(req: Request) {
               const history = 收上下文(body.history);
               // agent：模型自己决定读谁、查什么，每次工具调用推一条 step，最终回答逐 token 推
               const user = await requireUser();
+              /*
+                AI 点数计量（P2-L1h）：每问只冻一次，整轮多步工具调用 + 最终回答的用量累计到这一次里统一结算。
+                没有授权文件（c2 现状）时 计量调用 直接 return fn()，下面的行为和流格式与以前完全一样。
+                请求号：浏览器可带 questionId（同一问重发时同号）；没带就每问新生成。命中「已冻结（重复）」说明这一问还在处理，不再调模型。
+                点数不足 / 请求号错转成 { ok:false, error }，走下面正常的 result 事件，流正常结束，不抛 500。
+              */
+              const 问题号 = typeof body.questionId === "string" && /^[\w-]{8,64}$/.test(body.questionId) ? body.questionId : globalThis.crypto.randomUUID();
+              return 计量回执(
+                计量调用(
+                  { 入口: "ai-ask", 用户: user.id, 预估点数: 预估点数["ai-ask"], 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
+                  async () => {
               const wait = consumeUserAiQuota(user);
               if (wait !== null) throw new Error(`AI 调用太频繁，请 ${wait} 秒后再试`);
               const b = await getBusiness();
@@ -154,6 +166,9 @@ export async function POST(req: Request) {
                 ok: true as const,
                 answer: { text: r.text, records: r.records, customers: r.customers, proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
+                  },
+                ),
+              );
             },
             { 中断: req.signal },
           );

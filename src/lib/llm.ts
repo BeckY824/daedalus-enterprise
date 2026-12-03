@@ -120,6 +120,8 @@ function 上游键(cfg: LlmConfig, model: string): string {
  * 进程内缓存，重启后重新试探一次，代价是一个请求。
  */
 const 不认thinking = new Set<string>();
+/** 中转站不认 stream_options.include_usage 的上游键：400/422 报错后记下，后面不再带（只在计量模式才会带这个参数） */
+const 不认用量 = new Set<string>();
 
 /**
  * 见过思维链的模型。
@@ -138,6 +140,7 @@ const 思考预算 = 2500;
 /** 测试用：把试探出来的结论清掉，让下一次重新试 */
 export function 重置模型探测() {
   不认thinking.clear();
+  不认用量.clear();
   思考模型.clear();
 }
 
@@ -192,6 +195,8 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
   if (useJsonFormat && !tools?.length) body.response_format = { type: "json_object" };
   if (opts.thinking === false && !官方 && !不认thinking.has(键)) body.thinking = { type: "disabled" };
   if (stream) body.stream = true;
+  // 流式要 usage 才能按实耗结算：只有计量模式（有授权文件）才带，没授权时请求体和以前一字不差
+  if (stream && 当前计量() && !不认用量.has(键)) body.stream_options = { include_usage: true };
   /*
     两个只有我们自己的网关会看的头。对别家上游（DeepSeek 直连、第三方中转）是多余字段，
     HTTP 的规矩是不认识的头忽略掉，所以无条件带上比「判断是不是我们的网关」更稳——
@@ -264,6 +269,21 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     } catch (e) {
       if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
       throw new Error("连不上 AI 服务，检查一下网络再试");
+    }
+  }
+  // 中转站不认 stream_options：记下并去掉参数重发一次（回包没 usage 的情况由 记模型用量 按字符兜底）
+  if (!res.ok && body.stream_options && [400, 422].includes(res.status) && !opts.signal?.aborted) {
+    const 原文 = await res.clone().text().catch(() => "");
+    if (/stream_options|include_usage/i.test(原文)) {
+      不认用量.add(键);
+      delete body.stream_options;
+      await res.body?.cancel().catch(() => {});
+      try {
+        res = await 发(还剩());
+      } catch (e) {
+        if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
+        throw new Error("连不上 AI 服务，检查一下网络再试");
+      }
     }
   }
   const 错误正文 = !res.ok ? 抹掉密钥((await res.text()).slice(0, 300), cfg.apiKey) : "";
@@ -462,7 +482,7 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
       state.push(decoder.decode(value, { stream: true }));
     }
     if (!state.complete) throw new Error("Incomplete stream");
-    // 流式请求没带 stream_options.include_usage，上游一般不回 usage：这里多半走按字符估（见 credit-meter-ctx）
+    // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length);
     return state.text.trim();
   } catch (e) {

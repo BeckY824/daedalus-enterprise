@@ -44,6 +44,7 @@ export const 预估点数 = {
   "ai-research": 60,
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
+  "ai-ask": 15,
 } as const;
 
 export class 点数不足错 extends Error {
@@ -90,13 +91,15 @@ export async function 当前用户id(): Promise<string> {
   return (await requireUser()).id;
 }
 
-export type 计量参数 = {
+export type 计量参数<R = never> = {
   /** 入口名，写进冻结行 entry，如 "ai-paste" */
   入口: string;
   /** 用户 id；给函数就只在计量模式才去取（c2 没授权时不多一次 IO） */
   用户: string | (() => Promise<string>);
   预估点数: number;
   请求号?: string;
+  /** 请求号命中「已冻结（重复）」（同一请求还在处理）时的返回值：给了就直接返回它，不再跑 fn（不再调模型）；没给保持原样（fn 照跑） */
+  重复时?: () => R | Promise<R>;
   /** 自带 Key 的不扣点（目前企业版没有这个区分，留口子） */
   BYOK?: boolean;
   /** 测试用：直接给授权状态，跳过读盘和缓存 */
@@ -165,7 +168,7 @@ export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔
   return t;
 }
 
-export async function 计量调用<T>(参数: 计量参数, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T> {
+export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
   if (参数.BYOK) return fn();
   let 授权: 授权 | null;
   try {
@@ -179,16 +182,21 @@ export async function 计量调用<T>(参数: 计量参数, fn: () => Promise<T>
   // 取用户放在 try 外：requireUser 抛的跳转 / 未登录错误要原样出去，不能被当成记账故障吞掉
   const 用户 = typeof 参数.用户 === "function" ? await 参数.用户() : 参数.用户;
   let 冻结id: string | null = null;
+  let 已重复 = false;
   try {
     const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(参数.预估点数))), 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);
+    if ("重复" in r && r.重复 && 参数.重复时) 已重复 = true;
     冻结id = r.冻结id;
   } catch (e) {
     if (e instanceof 点数不足错 || e instanceof 请求号错) throw e;
     await 记漏记(参数.入口, "冻结没成", 用户, e);
     return fn();
   }
+
+  // 同一请求号还在处理：原笔归第一次调用结算，这里不跑 fn、不动这笔冻结
+  if (已重复 && 参数.重复时) return 参数.重复时();
 
   const ctx: 计量上下文 = { token: 0, 次数: 0, 估算次数: 0 };
   let 结果: T;
