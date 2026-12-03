@@ -880,6 +880,8 @@ export const TOOLS: Tool[] = [
             节点: 显示节点名(p.node, 后售们.has(p.id), 字典),
             结局: p.result ?? "进行中",
             ...(p.result === "异常状态" && p.exceptionCategory ? { 异常类别: p.exceptionCategory.name } : {}),
+            // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成；金额照列，AI 汇总订单金额时要扣掉
+            ...(p.result === "异常状态" ? { 金额说明: "异常状态：不计业绩、不计提成，汇总订单金额、成交时扣掉；改回进程后才算" } : {}),
             // 订单阶段以合同金额（合同币种）为准，合同金额空才用金额（lib/project/order-amount.ts）；商机、线索照旧
             "订单金额（合同优先）": 订单展示金额(p).数,
             币种: 订单展示金额(p).币种,
@@ -1203,9 +1205,10 @@ export const TOOLS: Tool[] = [
         const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }) : null;
         // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
         if (我 !== null || (提成表 && (企业版() || 本人?.role !== "ADMIN"))) {
-          const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+          const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
           // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；项目表上有「提成已线下结清时间」「提成待判定时间」可查
-          let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt))).map((p) => p.id);
+          // 结局是「异常状态」的（作废、纠纷取消、项目停滞，E-789）同样不算提成，两张表都不列（改回进程后再出现）
+          let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt || p.result === "异常状态"))).map((p) => p.id);
           if (提成表 && 本人) {
             const org = await 读组织();
             const 组员 = await prisma.projectMember.findMany({ where: { projectId: { in: ids }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } });
@@ -1321,9 +1324,11 @@ export const TOOLS: Tool[] = [
           ]),
         ),
       );
+      // 项目表里有结局「异常状态」的行（E-789）：不算业绩、不算提成，汇总订单 / 合同金额时要扣掉
+      const 含异常 = 规格.表 === "项目" && rows.some((r) => r.result === "异常状态");
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见 },
+        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(含异常 ? { 汇总须知: "结局是「异常状态」的项目不算业绩、不算提成：汇总订单金额、成交、提成时扣掉这些行（改回进程后才算）" } : {}) },
       };
     },
   },

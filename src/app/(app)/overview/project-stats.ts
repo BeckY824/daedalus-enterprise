@@ -345,7 +345,7 @@ export type 项目一段 = {
   /** 这一段成功交付的外币项目，金额没算进来 */
   外币: number;
   /**
-   * 成交：这一段里转了订单、或成功交付结束的项目，一个项目只数一次（两样都有也只算一个）。
+   * 成交：这一段里转了订单、或成功交付结束的项目，一个项目只数一次（两样都有也只算一个）。现在结局是异常状态的不算（E-789）。
    * 企业版首页「本月成交」用它（10-28 去遗留 A4），不按客户签约数
    */
   成交: number;
@@ -388,7 +388,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
         userId: 留痕不算历史分析.userId,
         project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批),
       },
-      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true } } },
+      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true } } },
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
@@ -449,8 +449,10 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
   }
 
+  // 现在结局是「异常状态」的不算成交（E-789：作废、纠纷取消、项目停滞不算业绩）；「转订单」数照旧（记录进过订单就数一次），改回进程后恢复算
+  const 现异常 = new Set(变.filter((l) => l.project.result === "异常状态").map((l) => l.projectId));
   const 成交了 = new Set<string>([
-    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)),
+    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)).filter((id) => !现异常.has(id)),
     ...结.filter((p) => 是交付(p.result)).map((p) => p.id),
   ]);
 
