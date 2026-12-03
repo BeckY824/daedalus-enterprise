@@ -210,3 +210,35 @@ describe("公海关键词查询按需（11-26 小修 h）：客户页签搜到�
     expect(mocks.查公海).toBeGreaterThan(0);
   });
 });
+
+describe("统一公海空态提示补项目行（#846 页面接线）", () => {
+  // 客户不进客户公海，名下 2 个项目进项目公海：公海页并成 1 位。负责人不是打开页面的销售，免得「我参与的」把他算进列表
+  async function 放两个项目进公海() {
+    const 主人 = 人们.销售管理;
+    const c = await prisma.customer.create({ data: { name: "仅项目海", phone: "13900008801", salesOwnerId: 主人.id } });
+    for (let j = 0; j < 2; j++) {
+      await prisma.project.create({
+        data: { name: `仅项目海-项目${j}`, customerId: c.id, ownerId: 主人.id, creatorId: 主人.id, phase: "商机", node: "方案敲定", pooledAt: new Date() },
+      });
+    }
+  }
+
+  it("销售以我参与的打开、客户 0 条且没关键词：提示 = 页签公海数 + 1（两个项目并成一位），不查公海", async () => {
+    await 放两个项目进公海();
+    const p = await 打开({ scope: "joined" }, 人们.销售);
+    expect(p.rows.length).toBe(0);
+    expect(p.公海数).toBeGreaterThan(0);
+    expect(p.公海里匹配).toBe((p.公海数 as number) + 1);
+    expect(mocks.查公海).toBe(0);
+  });
+
+  it("同数据带关键词：提示仍只数客户公海，不加项目行", async () => {
+    await 放两个项目进公海();
+    const p = await 打开({ scope: "joined", keyword: "海里" }, 人们.销售);
+    expect(p.rows.length).toBe(0);
+    expect(p.公海数).toBeGreaterThan(0);
+    // 「海里」只打在客户公海上；项目行那位不进这个词，提示保持页签公海数，不另加 1
+    expect(p.公海里匹配).toBe(p.公海数);
+    expect(mocks.查公海).toBeGreaterThan(0);
+  });
+});

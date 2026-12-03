@@ -36,6 +36,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-
 import { 公海名打码 } from "./phone-mask";
 import { 不是同号留痕 } from "./same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "./soft-delete-core";
 
@@ -121,6 +122,7 @@ export async function 软删一条(tx: Tx, t: Exclude<软删表名, "Customer">,
 async function 重算最近跟进(tx: Tx, customerId: string) {
   const latest = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
   await tx.customer.updateMany({ where: { id: customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+  await 清历史隐藏标记(tx, customerId);
 }
 
 /**
