@@ -93,8 +93,41 @@ function 按影子换(原: string, 影: string, 正则: RegExp, 要换: (影段:
  */
 export function 逐个号码(s: string, 换: (串: string, 原段: string) => string): string {
   const 影 = 匹配用(s);
-  const [原1, 影1] = 按影子换(s, 影, 候选, (m, 原) => (像号码(m) ? 换(m, 原) : null));
+  const [原1, 影1] = 按影子换(s, 影, 候选, (m, 原) => (像号码(m) ? 换(m, 原) : 切开换(m, 原, 换)));
   return 按影子换(原1, 影1, 点号候选, (m, 原) => (像点号号码(m) ? 换(m, 原) : null))[0];
+}
+
+// 影子里由斜杠 / 破折号换来的「-」，原文那一位是这些字（半角 - 不算：分段写的号码里的横线不拿来切）
+const 切点原字 = /[/／－—–―‐‑‒−]/;
+
+/**
+ * 候选整串不像号码（分段号码 + 斜杠 / 破折号 + 另一个号码，合起来超过 16 位）时，按「原文是斜杠 / 破折号」的位置切开，每段再判（可再切）。
+ * 从右往左试切点，左右两边都能认出号码才算；回各号码在串里的 [起, 止)（已去掉首尾的空格、括号）。切不出回 null
+ */
+function 切号码段(影: string, 原: string, 起: number, 止: number): [number, number][] | null {
+  while (起 < 止 && !/[\d+]/.test(影[起])) 起++;
+  while (止 > 起 && !/\d/.test(影[止 - 1])) 止--;
+  if (止 <= 起) return null;
+  if (像号码(影.slice(起, 止))) return [[起, 止]];
+  for (let i = 止 - 1; i > 起; i--) {
+    if (影[i] !== "-" || !切点原字.test(原[i])) continue;
+    const 左 = 切号码段(影, 原, 起, i);
+    const 右 = 左 && 切号码段(影, 原, i + 1, 止);
+    if (左 && 右) return [...左, ...右];
+  }
+  return null;
+}
+
+function 切开换(影: string, 原: string, 换: (串: string, 原段: string) => string): string | null {
+  const 段们 = 切号码段(影, 原, 0, 影.length);
+  if (!段们 || 段们.length < 2) return null;
+  let 出 = "";
+  let 到 = 0;
+  for (const [a, b] of 段们) {
+    出 += 原.slice(到, a) + 换(影.slice(a, b), 原.slice(a, b));
+    到 = b;
+  }
+  return 出 + 原.slice(到);
 }
 
 function 像号码(串: string): boolean {
@@ -105,6 +138,8 @@ function 像号码(串: string): boolean {
   if (段们.length === 1) return 连写号码.test(数字) || (带加号 && 数字.length >= 8) || 数字.length >= 9;
   // 分段的：日期（2026-11-18、2026-11-18 08）不是号码
   if (段们[0].length === 4 && 段们.slice(1).every((g) => g.length <= 2)) return false;
+  // 年份区间（2025-2026、2025/2026、2025—2026 年度）：每段 4 位且都是 19xx / 20xx，不算号码
+  if (段们.every((g) => /^(?:19|20)\d\d$/.test(g))) return false;
   // 每段都只有 1 位（「第 3 次 7 天」这种拼出来的）不算
   if (段们.every((g) => g.length === 1)) return false;
   return true;
