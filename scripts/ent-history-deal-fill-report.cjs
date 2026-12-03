@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /**
  * 周报「历史成交补填金额」一节（E-699 第四节 3）：只读，列「数据来源 = 历史成交・无合同」且合同金额已填的单，谁填的、什么时候填的。
- * 同 lib/project/history-deal-fill.ts 的 读历史成交补填。只读库（readOnly），不写任何东西；只输出项目尾号 / 金额 / 币种 / 填写人 / 北京时间，不写客户名、项目名。
+ * 同 lib/project/history-deal-fill.ts 的 读历史成交补填。只读库（readOnly），不写任何东西；输出项目名、客户编号、金额、币种、填写人、北京时间、项目尾号，不写客户名（项目名可能含客户名，周报只发 Even）、项目名。
  * 用法：node --no-warnings scripts/ent-history-deal-fill-report.cjs <crm.db> [--本周 | --起 YYYY-MM-DD [--止 YYYY-MM-DD]] [--不报金额]
  *   --本周：北京周一 00:00 起、下周一 00:00 止（不含）；--起 / --止 是北京日期，[起, 止) 半开（止不给 = 不限）。
  *   只列区间内补填的留痕单；留痕找不到的（经导入同步等别的入口填的）照列（带区间也照列）、填写人写「未留痕」，不会漏。
