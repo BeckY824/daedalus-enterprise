@@ -36,6 +36,7 @@ import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
+import { 重复咨询来源 } from "@/lib/project/system-created";
 
 export { 同号标题, 同号节点 };
 const 重点标题 = `${同号标题}（来源不同）`;
@@ -192,6 +193,23 @@ function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boole
   return `这个号码已在 ${负责人名} 的项目${位置}里，已把你的记录写进去${尾}`;
 }
 
+/** 查重领取刚新建的线索项目算「刚领取」的窗口：领取后卡片又被确认一次（F-061）的几分钟内 */
+const 刚领取窗 = 30 * 60 * 1000;
+
+/**
+ * 这位客户上有没有「我刚查重领取新建」的线索项目（创建人 = 我、来源 = 重复咨询、repeatSeq 空 = 查重领取建的，出口 C 有序号不算、30 分钟内）。
+ * 有 = 这次撞号撞的是我自己刚领的，不是别人的重复：不发组员邀请、不记撞号留痕、不通知、不给原负责人加「疑似重复」待办（F-061）。
+ */
+export async function 我刚领取新建(我id: string, 客户id: string): Promise<boolean> {
+  const p = await 看全部(() =>
+    prisma.project.findFirst({
+      where: { customerId: 客户id, creatorId: 我id, source: 重复咨询来源, repeatSeq: null, createdAt: { gte: new Date(Date.now() - 刚领取窗) }, deletedAt: null },
+      select: { id: true },
+    }),
+  );
+  return !!p;
+}
+
 /**
  * 主函数：人工录入撞号时调。走 = 记录、邀请、通知都办了（或 10 分钟内已办过），入口把 反馈 给添加人、不再新建；
  * 不走 = 什么都没写，入口照原来的查重提示走。
@@ -206,6 +224,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (!目标.走) return { 走: false, 原因: 目标.原因 };
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;
+  if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
   // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。
   // 10 分钟内同人同号再点（已记过）不再换，免得同一次录入换两回；换了以后留痕写在换人后的项目上、按新负责人通知
   let 自动分配: { 原: string; 新: string } | undefined;

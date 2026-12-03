@@ -21,7 +21,7 @@ import { recordAudit } from "@/lib/audit";
 import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
-import { 同号再次录入, type 录入信息 } from "./same-number-collab";
+import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 查重可领, 查重可恢复 } from "./dedupe-claim";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
@@ -71,7 +71,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
     const 原 = await 首条撞的(prisma, ids);
-    if (原?.salesOwnerId) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
+    if (原?.salesOwnerId && !(await 我刚领取新建(我.id, 原.id))) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
     const 出口C = await 出口C按钮给不给(我.id, 号);
     return { 话: 查重提示.AI建档重复(结论.撞.salesOwnerName), ...(出口C ? { 同事: { ...号, ...出口C } } : {}), ...带上 };
   }
