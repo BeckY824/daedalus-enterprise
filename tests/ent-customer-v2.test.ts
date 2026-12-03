@@ -32,6 +32,7 @@ import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 关联客户, 改关联说明, 取消关联 } from "@/app/(app)/customers/[id]/link-actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 企业档案改动 } from "@/app/(app)/customers/CustomerForm";
+import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 let 销售: string;
 let 序 = 0;
@@ -190,7 +191,7 @@ describe("级别 D 改 C", () => {
 
 describe("字典默认", () => {
   it("分配方式、号码类型", async () => {
-    expect(await 可选项("custAssign")).toEqual(["自持", "非自持", "公海领取"]);
+    expect(await 可选项("custAssign")).toEqual(["自持", "非自持", 出公海归您叫法]);
     expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"]);
     const 表 = await 号码种类表();
     expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "whatsapp", "wangwang", "fax", "telegram"]);

@@ -284,7 +284,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     : 可能兜底 && total === 0 && 公海总数
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
-      : (公海总数 ?? 0) + 项目行数)
+      : (公海总数 ?? 0))
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 

@@ -84,6 +84,7 @@ import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
 import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
+import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 import { useWidth } from "@/lib/roster";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
@@ -1685,6 +1686,7 @@ export default function RecordView({
               </div>
             )}
             {摆(customer.remark) && <InlineField 空时横线={企业} customerId={customer.id} field="remark" label="备注" value={customer.remark} kind="textarea" placeholder="点击写备注" />}
+            {企业 && 导入原备注提示of(customer.remark) && <div className="rec-field-hint" style={{ fontSize: 12, color: "var(--text-muted)", margin: "-4px 0 8px" }}>{导入原备注提示of(customer.remark)}</div>}
             {没填几项 > 0 && (
               <Button type="link" size="small" className="rec-sec-more" onClick={() => set资料全开(!资料全开)} aria-expanded={资料全开}>
                 {资料全开 ? "收起没填的" : `展开没填的 ${没填几项} 项`}
