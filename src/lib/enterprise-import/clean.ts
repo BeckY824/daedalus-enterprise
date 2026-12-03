@@ -42,6 +42,7 @@ import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
+import { 出公海归您叫法, 出公海归您旧叫法 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
@@ -805,6 +806,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const t = v?.trim();
     if (!t) return null;
     if (本地.分配方式?.includes(t)) return t;
+    // 老导入文件里写的是改名前的「公海领取」（E-797 第 2 条）：认成现在的叫法，启用着才落
+    if (t === 出公海归您旧叫法 && 本地.分配方式?.includes(出公海归您叫法)) return 出公海归您叫法;
     附加.push(`分配方式：${t}`);
     出问题(r, "提醒", "值对不上", `分配方式「${t}」不在我们的分配方式选项里，原样放进了备注`);
     return null;

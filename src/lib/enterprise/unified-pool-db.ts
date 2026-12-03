@@ -446,22 +446,12 @@ export async function 读公海页(me: { id: string; name: string; role?: string
 }
 
 /**
- * 公海页「全部」里项目行的条数（#846，同一位客户的几个项目并成一行、数按客户）：项目公海里、客户不在客户公海的项目，原负责人回避的（最近一条放回是他自己）不算——和 读公海骨架 的 项目行 同一口径。
- * 客户页统一公海（项目模式）的「公海里有 N 位匹配」点过去就是公海页，数要带上这些行，不然比公海页少
+ * 客户页搜不到时的「公海里有 N 位匹配 ›」（E-797 第 1 条 A）：N = 点过去的公海页（/pool?keyword=…）上的总数，同一个 读公海页，
+ * 可见范围、原负责人回避、历史导入隐藏、客户 + 项目行并法都是公海页那套，不另写一份；
+ * 公海页只认客户名、简称、编号、项目名，搜号码不中——号码在公海里本来就打码，搜号码时这里数 0、不出提示
  */
-export async function 项目公海数(me: { id: string; name: string; role?: string }): Promise<number> {
-  const 框 = { pooledAt: { not: null }, customer: { pool: null } } satisfies Prisma.ProjectWhereInput;
-  const 们 = await prisma.project.findMany({ where: 框, select: { id: true, customerId: true } });
-  // 公海页同一位客户的几个项目并成一行（并客户池），数按客户
-  if (!们.length || !(原负责人回避() && !(await 回避豁免(me)))) return new Set(们.map((p) => p.customerId)).size;
-  const 留痕们 = await prisma.projectNodeLog.findMany({
-    where: { kind: "pool-release", project: 框 },
-    orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { projectId: true, fromOwnerId: true },
-  });
-  const 最近 = new Map<string, string | null>();
-  for (const l of 留痕们) if (!最近.has(l.projectId)) 最近.set(l.projectId, l.fromOwnerId);
-  return new Set(们.filter((p) => 最近.get(p.id) !== me.id).map((p) => p.customerId)).size;
+export async function 公海页能搜到几位(me: { id: string; name: string; role?: string }, keyword: string | undefined): Promise<number> {
+  return (await 读公海页(me, { keyword: (keyword ?? "").trim() }, 1, 1)).总数;
 }
 
 /**
