@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件 } from "@/lib/search-keyword";
+import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
 import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -37,7 +37,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
-  const 项目条件 = 词们.map((w) => ({ OR: [{ name: { contains: w } }, { customer: { name: { contains: w } } }, { customer: { shortName: { contains: w } } }] }));
+  const 项目条件 = await Promise.all(词们.map((w) => 项目关键词条件(w)));
   const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
   const [客户们, 项目们, 联系人们] = await Promise.all([

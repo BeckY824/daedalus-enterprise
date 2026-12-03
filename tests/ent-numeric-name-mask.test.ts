@@ -27,12 +27,16 @@ import { 合并预览 } from "@/lib/enterprise/customer-merge";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 找人详 } from "@/lib/agent/find-name";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
+import ContactsPage from "@/app/(app)/contacts/page";
+import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 关键词分页 } from "@/app/(app)/customers/query";
 
 const 池名 = "10000000001";
 const 自名 = "10000000002";
 const 项名 = "10000000003";
 const 常名 = "海客甲";
-const 码 = (s: string) => `${s.slice(0, 3)}****${s.slice(-4)}`;
+const 码 = (s: string) => 号码型名打码(s) as string;
 
 type 人 = { id: string; name: string; role: string };
 async function 造人(key: string, 业务: { bizRole: string; managerId?: string; line?: string }): Promise<人> {
@@ -64,7 +68,9 @@ beforeAll(async () => {
   await raw.customer.create({ data: { id: "e772own", name: 自名, phone: "", salesOwnerId: 销售.id, followStatus: "待跟进", bizLine: "内贸", school: "乙校" } });
   await raw.customer.create({ data: { id: "e772plain", name: 常名, phone: "", salesOwnerId: 销售.id, followStatus: "待跟进", bizLine: "内贸" } });
   await raw.customerPool.create({ data: { customerId: "e772plain", reason: "手动", at: new Date(Date.UTC(2026, 9, 2)) } });
-  await raw.project.create({ data: { name: 项名, customerId: "e772pool", ownerId: 销售.id, creatorId: 销售.id, phase: "线索" } });
+  const 项 = await raw.project.create({ data: { name: 项名, customerId: "e772pool", ownerId: 销售.id, creatorId: 销售.id, phase: "线索" } });
+  const 沟通 = await raw.followUp.create({ data: { type: "OTHER", title: "池上沟通", content: "池上聊", customerId: "e772pool", ownerId: 销售.id } });
+  await raw.followUpProject.create({ data: { followUpId: 沟通.id, projectId: 项.id, node: "潜客培育" } });
   await raw.contact.create({ data: { name: "联系甲", phone: "10000000009", customerId: "e772pool", isPrimary: true } });
   await raw.contact.create({ data: { name: "联系乙", phone: "10000000008", customerId: "e772own", isPrimary: true } });
   const 截止 = new Date("2027-06-01T00:00:00Z");
@@ -175,15 +181,18 @@ describe("公海号码型客户名", () => {
     const 搜 = await 以谁的身份(总管.id, () => TOOL_MAP.get("search_customers")!.run({ query: "甲校", scope: "pool" }, ctx(总管)));
     const 档 = await 以谁的身份(总管.id, () => TOOL_MAP.get("get_customer")!.run({ id: "e772pool" }, ctx(总管)));
     const 自档 = await 以谁的身份(销售.id, () => TOOL_MAP.get("get_customer")!.run({ id: "e772own" }, ctx(销售)));
-    const 项目表 = await 以谁的身份(总管.id, () => TOOL_MAP.get("query_records")!.run({ 表: "项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "1000" }] }, ctx(总管)));
+    const 项目表 = await 以谁的身份(总管.id, () => TOOL_MAP.get("query_records")!.run({ 表: "项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: 项名 }] }, ctx(总管)));
+    const 项目片 = await 以谁的身份(总管.id, () => TOOL_MAP.get("query_records")!.run({ 表: "项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "1000" }] }, ctx(总管)));
     const 名下表 = await 以谁的身份(销售.id, () => TOOL_MAP.get("query_records")!.run({ 表: "客户", 条件: [{ 字段: "姓名", 运算: "包含", 值: "1000" }] }, ctx(销售)));
     const 列项 = await 以谁的身份(总管.id, () => TOOL_MAP.get("list_projects")!.run({ keyword: 项名 }, ctx(总管)));
     const 找池 = await 以谁的身份(总管.id, () => 找人详("10000000009", (p) => p, (v) => v, 总管.id));
     const 找自 = await 以谁的身份(销售.id, () => 找人详("10000000008", (p) => p, (v) => v, 销售.id));
-    const 搜文 = 全文(搜);
+    const 结果文 = (r: { data?: { 结果?: unknown } }) => JSON.stringify(r.data?.结果 ?? []);
+    const 搜文 = JSON.stringify((搜 as { data?: { customers?: unknown } }).data?.customers ?? []);
     const 档文 = 全文(档);
-    const 项目文 = 全文(项目表);
-    const 名下文 = 全文(名下表);
+    const 项目文 = 结果文(项目表 as { data?: { 结果?: unknown } });
+    const 片段文 = 结果文(项目片 as { data?: { 结果?: unknown } });
+    const 名下文 = 结果文(名下表 as { data?: { 结果?: unknown } });
     const 列文 = JSON.stringify((列项 as { data?: { 项目?: unknown } }).data?.项目 ?? 列项);
     expect(搜文).toContain(码(池名));
     expect(搜文).not.toContain(池名);
@@ -196,6 +205,8 @@ describe("公海号码型客户名", () => {
     expect(项目文).toContain(码(项名));
     expect(项目文).not.toContain(池名);
     expect(项目文).not.toContain(项名);
+    expect(片段文).not.toContain(项名);
+    expect(片段文).not.toContain(码(项名));
     expect(名下文).toContain(自名);
     expect(名下文).not.toContain(池名);
     expect(列文).toContain(码(池名));
@@ -205,6 +216,65 @@ describe("公海号码型客户名", () => {
     expect(JSON.stringify(找池)).toContain(码(池名));
     expect(JSON.stringify(找池)).not.toContain(池名);
     expect(JSON.stringify(找自)).toContain(自名);
+  });
+
+  it("公海号码型名字只认整号；分组和漏掉的入口也打码", async () => {
+    当(总管);
+    const 片 = "1000";
+    const 公海片 = await 以谁的身份(总管.id, () => 读公海页(总管, { keyword: 片 }, 1, 20));
+    expect(公海片.行.some((r) => r.customerId === "e772pool")).toBe(false);
+    const 公海整 = await 以谁的身份(总管.id, () => 读公海页(总管, { keyword: 池名 }, 1, 20));
+    expect(公海整.行.some((r) => r.customerId === "e772pool")).toBe(true);
+    const 正常 = await 以谁的身份(总管.id, () => 读公海页(总管, { keyword: "海客" }, 1, 20));
+    expect(正常.行.some((r) => r.customerId === "e772plain")).toBe(true);
+
+    const 列表片 = await 以谁的身份(总管.id, () => 关键词分页({ pool: "1", keyword: 片 }, 1, 20));
+    expect(列表片?.ids ?? []).not.toContain("e772pool");
+    const 列表整 = await 以谁的身份(总管.id, () => 关键词分页({ pool: "1", keyword: 池名 }, 1, 20));
+    expect(列表整?.ids ?? []).toContain("e772pool");
+    const 名下片 = await 以谁的身份(销售.id, () => 关键词分页({ keyword: 片 }, 1, 20));
+    expect(名下片?.ids ?? []).toContain("e772own");
+    expect(名下片?.ids ?? []).not.toContain("e772pool");
+
+    const 全局片 = await 以谁的身份(总管.id, () => 全局搜索(片));
+    expect(全局片.客户.some((c) => c.id === "e772pool")).toBe(false);
+    expect(JSON.stringify(全局片.项目)).not.toContain(项名);
+    expect(JSON.stringify(全局片.项目)).not.toContain(码(项名));
+    const 全局整 = await 以谁的身份(总管.id, () => 全局搜索(池名));
+    expect(全局整.客户.some((c) => c.id === "e772pool")).toBe(true);
+
+    const 客文 = (r: { data?: { customers?: unknown } }) => JSON.stringify(r.data?.customers ?? []);
+    const 搜片 = await 以谁的身份(总管.id, () => TOOL_MAP.get("search_customers")!.run({ query: 片, scope: "pool" }, ctx(总管)));
+    expect(客文(搜片 as { data?: { customers?: unknown } })).not.toContain("e772pool");
+    const 搜整 = await 以谁的身份(总管.id, () => TOOL_MAP.get("search_customers")!.run({ query: 池名, scope: "pool" }, ctx(总管)));
+    const 整文 = 客文(搜整 as { data?: { customers?: unknown } });
+    expect(整文).toContain(码(池名));
+    expect(整文).not.toContain(池名);
+
+    const 分组 = await 以谁的身份(总管.id, () => TOOL_MAP.get("query_records")!.run({ 表: "项目", 分组: "项目名称" }, ctx(总管)));
+    const 分组文 = JSON.stringify((分组 as { data?: { 分组?: unknown } }).data?.分组 ?? []);
+    expect(分组文).toContain(码(项名));
+    expect(分组文).not.toContain(项名);
+    const 组文 = (r: { data?: { 分组?: unknown } }) => JSON.stringify(r.data?.分组 ?? []);
+    const 组客 = await 以谁的身份(销售.id, () => TOOL_MAP.get("query_records")!.run({ 表: "客户", 分组: "姓名", 条件: [{ 字段: "姓名", 运算: "包含", 值: 片 }] }, ctx(销售)));
+    const 组客文 = 组文(组客 as { data?: { 分组?: unknown } });
+    expect(组客文).toContain(自名);
+    expect(组客文).not.toContain(码(自名));
+    const 组池 = await 以谁的身份(总管.id, () => TOOL_MAP.get("query_records")!.run({ 表: "客户", 分组: "姓名" }, { ...ctx(总管), 页面筛选: { pool: "1" } }));
+    const 组池文 = 组文(组池 as { data?: { 分组?: unknown } });
+    expect(组池文).toContain(码(池名));
+    expect(组池文).toContain(常名);
+    expect(组池文).not.toContain(池名);
+
+    const 页 = await 以谁的身份(总管.id, () => ContactsPage({ searchParams: Promise.resolve({}) }));
+    const 行 = (页 as unknown as { props: { rows: { customerId: string; customerName: string }[] } }).props.rows;
+    expect(行.find((r) => r.customerId === "e772pool")?.customerName).toBe(码(池名));
+    expect(行.find((r) => r.customerId === "e772own")?.customerName).toBe(自名);
+
+    const 复盘 = await 以谁的身份(总管.id, () => 复盘沟通of(undefined, { 段: "all" }));
+    const 池沟通 = 复盘.行.find((r) => r.客户 === 码(池名) || r.客户 === 池名);
+    expect(池沟通?.客户).toBe(码(池名));
+    expect(池沟通?.项目).toBe(码(项名));
   });
 
   it("先领取提示：只在公海才回名字，回的是打码", async () => {

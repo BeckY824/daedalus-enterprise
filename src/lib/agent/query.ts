@@ -860,7 +860,30 @@ export type 名映射 = {
    * （库里带 +86 / +1 的老号、大小写不同的微信要 raw SQL 才比得对，调用方按 用到的联系人整号 先取好）。不给 = 公海那一半不命中任何行
    */
   联系人整号?: Map<string, string[]>;
+  /**
+   * 客户姓名 / 简称、项目名称的「包含」里公海那一半：键 = `表\u0000列\u0000值`，值 = 命中的客户 id 或项目 id。
+   * 号码型名字只认整号，正常名字仍是包含。不给 = 公海那一半不命中（不在公海的照旧包含）。
+   */
+  公海名字?: Map<string, string[]>;
 };
+
+export const 公海名字键 = (表: string, 列: string, 值: string) => `${表}\u0000${列}\u0000${值}`;
+
+/** 规格里客户姓名 / 简称、项目名称的「包含」（含关联上的）。调用方据此先取公海那一半的 id */
+export function 用到的公海名字(s: 查询规格, b?: BusinessConfig): { 表: "客户" | "项目"; 列: "name" | "shortName"; 值: string }[] {
+  const 出: { 表: "客户" | "项目"; 列: "name" | "shortName"; 值: string }[] = [];
+  const 收 = (表: 表名, cs: 条件[]) => {
+    for (const c of cs) {
+      if (c.运算 !== "包含" || c.值 == null) continue;
+      const 列 = 认字段(表, c.字段, b).列;
+      if (表 === "客户" && (列 === "name" || 列 === "shortName")) 出.push({ 表, 列, 值: String(c.值) });
+      else if (表 === "项目" && 列 === "name") 出.push({ 表, 列: "name", 值: String(c.值) });
+    }
+  };
+  收(s.表, s.条件);
+  if (s.关联) 收(关联们[s.关联.路径].到, s.关联.条件);
+  return 出;
+}
 
 export const 联系人整号键 = (列: string, 值: string) => `${列}\u0000${值}`;
 
@@ -948,6 +971,14 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
           { customer: { pool: null }, [列]: { contains: v } },
           ...段们,
         ] };
+      }
+      // 公海客户的号码型名字只认整号（E-772）。不在公海照旧包含；公海那一半的 id 由调用方按 用到的公海名字 取好。
+      if (企业版() && ((表 === "客户" && (列 === "name" || 列 === "shortName")) || (表 === "项目" && 列 === "name"))) {
+        const ids = 映射?.公海名字?.get(公海名字键(表, 列, v)) ?? [];
+        const 段们: Record<string, unknown>[] = [];
+        for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
+        if (表 === "客户") return { OR: [{ pool: null, [列]: { contains: v } }, ...段们] };
+        return { OR: [{ customer: { pool: null }, [列]: { contains: v } }, ...段们] };
       }
       return { [列]: { contains: v } };
     }

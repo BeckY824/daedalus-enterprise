@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字命中, 项目关键词条件 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -47,12 +47,12 @@ import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } 
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
-import { 公海打码文字 } from "../pool-phone-mask";
+import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -828,11 +828,15 @@ export const TOOLS: Tool[] = [
         ...(后售筛 ? { AND: [后售筛] } : {}),
         ...(r === "全部" ? {} : r && 是结局(r) ? { result: { in: 同名们(r) } } : { result: null }),
         ...(ownerName ? { ownerId: { in: (await prisma.user.findMany({ where: { name: { contains: ownerName } }, select: { id: true } })).map((u) => u.id) } } : {}),
-        ...(词 ? { OR: [{ name: { contains: 词 } }, { customer: 客户按名条件(词) }] } : {}),
         ...(天 ? { updatedAt: { lt: dayjs().subtract(天, "day").toDate() } } : {}),
         // 公海里的项目只在问公海时列（P-看-03；企业版项目列表默认也不列公海项目，lib/project/list.ts 列表条件）。团队版照旧混着、行上写「在公海」
         ...(args.pooled === true ? { pooledAt: { not: null } } : 企业版() ? { pooledAt: null } : {}),
       };
+      const 词条件 = 词 ? await 项目关键词条件(词) : null;
+      if (词条件) {
+        const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+        where.AND = [...已有, 词条件];
+      }
       /*
         历史沟通分析回填的项目（system-created.ts「所有统计都不算」，25E）：总数、各阶段个数不算它；
         明细照旧列出（同项目列表 / 公海页），行上标「数据来源」、写明不计入，另报有几个
@@ -861,7 +865,10 @@ export const TOOLS: Tool[] = [
       const me = { id: ctx.userId };
       // 公海里同事客户的项目不露客户名（和项目页一个规矩，见 lib/project/db.ts 的 露客户）；按客户名搜到的也剔掉，免得拿名字试出来
       const 字典 = 字典of(企业版());
-      const 列 = rows.filter((p) => !词 || p.name.includes(词) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
+      // 项目名带分隔时 includes 对不上整号；数字串相等仍算对上。按客户名搜到、又看不到客户的，照旧剔掉。
+      const 词号 = 词 ? 名字数字串(词) : "";
+      const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
+      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
       const 数 = 词 ? 计入.length : total;
@@ -1161,6 +1168,11 @@ export const TOOLS: Tool[] = [
           映射.联系人整号 = new Map();
           for (const x of 整号) 映射.联系人整号.set(联系人整号键(x.列, x.值), await 公海联系人整号命中(x.值, [x.列]));
         }
+        const 公海名 = 用到的公海名字(规格, ctx.b);
+        if (公海名.length) {
+          映射.公海名字 = new Map();
+          for (const x of 公海名) 映射.公海名字.set(公海名字键(x.表, x.列, x.值), await 公海名字命中(x.表, x.列, x.值));
+        }
       }
       for (const n of 名字.人) {
         let 们 = await prisma.user.findMany({ where: { name: n }, select: { id: true } });
@@ -1252,8 +1264,14 @@ export const TOOLS: Tool[] = [
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
         const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
         const 叫 = await 名字表(g, [列]);
+        // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
+        const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
         const 行 = g
-          .map((r) => ({ [列.名]: 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)", 条数: (r._count as { _all: number })._all }))
+          .map((r) => {
+            const 原 = 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)";
+            const 值 = 分组打码 && typeof 原 === "string" ? 号码型名打码(原) : 原;
+            return { [列.名]: 值, 条数: (r._count as { _all: number })._all };
+          })
           .sort((a, b) => (b.条数 as number) - (a.条数 as number))
           .slice(0, 分组上限);
         return { summary: `${话} → ${行.length} 组，共 ${总数} 条${补一句}`, data: { 查询: 话, 总数, 分组: 行, ...额外可见 } };
@@ -1306,7 +1324,7 @@ export const TOOLS: Tool[] = [
         ? await 在公海的客户们(rows.map((r) => String(规格.表 === "客户" ? r[主键] : r.customerId)))
         : new Set<string>();
       const 行在公海 = (r: Record<string, unknown>) => 在公海们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
-      // 公海客户名下的文本列里写的号码也打公海码；名字整串是号码的走公海名打码，职务不动。按名字分组的那条路没有「在不在公海」，不在这里打
+      // 公海客户名下的文本列里写的号码也打公海码；名字整串是号码的走公海名打码，职务不动。按名字分组在上面单独打（范围含公海时）。
       const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
       const 名字列 = new Set(["name", "shortName", "position"]);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>

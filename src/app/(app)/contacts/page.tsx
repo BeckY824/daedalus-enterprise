@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码片段, 号码藏着, 联系人号码微信条件 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -105,7 +105,7 @@ export default async function ContactsPage({
         原来: null as string | null,
         customerId: c.customer.id,
         // 全称选填（11-19）：所属客户没全称的叫显名（简称 → 客户编号）
-        customerName: 客户显名(c.customer),
+        customerName: 公海名打码(客户显名(c.customer), 公海们.has(c.customer.id)),
         school: c.customer.school,
         ownerName: 负责人显示名(c.customer.salesOwner.name),
         ownerId: c.customer.salesOwner.id,

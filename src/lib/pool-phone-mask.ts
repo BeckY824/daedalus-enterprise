@@ -1,4 +1,5 @@
 import { 全角数字转半角 } from "@/lib/fullwidth";
+import { 含词 } from "@/lib/search-terms";
 
 /**
  * 公海客户的联系方式打码（E-628 三，纯函数，浏览器和服务端共用）。
@@ -72,17 +73,73 @@ export function 是公海码(交回: string, 原: string): boolean {
   return 公海打码号(原) === 交回 || 公海打码号(原, "landline") === 交回 || 公海打码文字(原) === 交回;
 }
 
+/** 和「是不是号码型名字」同一套分隔：空白、横杠、括号、加号（含全角）。不剥点号、下划线。 */
+const 名分隔 = /[\s\-+＋()（）－—–]/g;
+
 /**
- * 名字整串是号码才打码（E-772）：去掉空格、横杠、括号、加号（含全角）后，剩下全是数字且至少 7 位。
- * 留前 3 位、后 4 位，中间固定四颗星。混了字母或汉字的原样返回（连全角转半角都不做）。
- * 只管长什么样；谁该打码由调用方拿「在不在公海」决定，和联系方式那套是同一个判断。
+ * 名字整串是号码才打码（E-772）：去掉分隔、全角数字转半角后，剩下全是数字且至少 7 位，交给联系方式那套 `公海打码号`。
+ * 手机仍是前 3 后 4；座机只留区号；认不出的（短号、没区号的 8 位）只留后 2 位。开头有加号的把加号加回去再交，和同号的联系方式格同一副样子。
+ * 混了字母或汉字的原样返回。谁该打码由调用方拿「在不在公海」决定。
  */
 export function 号码型名打码<T extends string | null | undefined>(name: T): T {
   if (!name) return name;
   const 半 = 全角数字转半角(name);
-  const 数字 = 半.replace(/[\s\-+＋()（）－—–]/g, "");
+  const 数字 = 半.replace(名分隔, "");
   if (!/^\d{7,}$/.test(数字)) return name;
-  return `${数字.slice(0, 3)}****${数字.slice(-4)}` as T;
+  const 有加号 = /^\s*[+＋]/.test(半);
+  return 公海打码号(有加号 ? `+${数字}` : 数字) as T;
+}
+
+/** 去分隔、全角转半角后整串是至少 7 位数字时返回这串数字，否则空串。搜索「只认整号」用它，不走电话号键的 +86 归一。 */
+export function 名字数字串(name: string | null | undefined): string {
+  if (!name) return "";
+  const 数字 = 全角数字转半角(name).replace(名分隔, "");
+  return /^\d{7,}$/.test(数字) ? 数字 : "";
+}
+
+/** 公海里的一个名字：号码型只认整号（数字串相等），正常名字照旧包含。 */
+export function 公海名中词(文本: string | null | undefined, 词: string): boolean {
+  if (!文本) return false;
+  const 名号 = 名字数字串(文本);
+  if (!名号) return 含词(文本, 词);
+  const 词号 = 名字数字串(词);
+  return !!词号 && 词号 === 名号;
+}
+
+/** 多个名字用「、」连着：每一段各自认号码型。 */
+export function 公海分段名中(文本: string | null | undefined, 词: string): boolean {
+  if (!文本) return false;
+  return 文本.split("、").some((段) => 公海名中词(段, 词));
+}
+
+/**
+ * 受限详情页头（客户在公海时才打）。这一页现在对公海客户直接不给，走不到；函数留着，标题照样能打。
+ */
+export function 受限页头名(name: string, 在公海: boolean): string {
+  return 在公海 ? 号码型名打码(name) : name;
+}
+
+/** SQL 字面（只给下面这张固定分隔表，不拿用户输入） */
+const sql字 = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/**
+ * 和 `名字数字串` 同一套替换，写成 SQLite。罕见的 Unicode 空白 JS 的 \\s 会剥、这里不剥。
+ * 列名只能是代码里写死的那几列。
+ */
+export function 名数字SQL(列: string): string {
+  let s = 列;
+  const 全角 = "０１２３４５６７８９";
+  for (let i = 0; i < 10; i++) s = `replace(${s}, ${sql字(全角[i])}, '${i}')`;
+  for (const 分隔 of [" ", "\t", "\n", "\r", "\f", "\v", "\u00a0", "\u3000", "-", "－", "—", "–", "+", "＋", "(", ")", "（", "）"]) {
+    s = `replace(${s}, ${sql字(分隔)}, '')`;
+  }
+  return s;
+}
+
+/** 这一列去分隔后整串是至少 7 位数字 */
+export function 是号码名SQL(列: string): string {
+  const d = 名数字SQL(列);
+  return `(length(${d}) >= 7 AND ${d} GLOB '[0-9]*' AND ${d} NOT GLOB '*[^0-9]*')`;
 }
 
 /** 详情页要展示的那一份：在公海才打全称和简称，不在公海原样。不改传入的对象。 */

@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名 } from "@/lib/pool-phone-mask";
+import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名 } from "@/lib/pool-phone-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 客户抬头 } from "@/lib/enterprise/customer-title";
 
 const 原 = "10000000001";
-const 码 = "100****0001";
+const 码 = "****01";
+const 露出 = (s: string) => (s.match(/\d/g) ?? []).length;
 
 describe("号码型名打码", () => {
-  it("空格、横杠、括号、加号去掉后整串是数字才打，留前 3 后 4", () => {
+  it("空格、横杠、括号、加号去掉后整串是数字才打，交给联系方式那套", () => {
     expect(号码型名打码(原)).toBe(码);
+    expect(号码型名打码(原)).toBe(公海打码号(原));
     expect(号码型名打码("100 0000 0001")).toBe(码);
     expect(号码型名打码("(100) 0000-0001")).toBe(码);
-    expect(号码型名打码("+86 100 0000 0001")).toBe("861****0001");
+    expect(号码型名打码("+86 100 0000 0001")).toBe(公海打码号("+86 100 0000 0001"));
     expect(号码型名打码("１０００００００００１")).toBe(码);
   });
   it("不足 7 位、混了字母或汉字、空值，都原样", () => {
@@ -23,8 +25,23 @@ describe("号码型名打码", () => {
     expect(号码型名打码(null)).toBeNull();
     expect(号码型名打码(undefined)).toBeUndefined();
   });
-  it("7 位也打，两端会叠上中间的星", () => {
-    expect(号码型名打码("1000001")).toBe("100****0001");
+  it("7 位也打，和联系方式一样只留后 2 位", () => {
+    expect(号码型名打码("1000001")).toBe("****01");
+    expect(号码型名打码("1000001")).toBe(公海打码号("1000001"));
+  });
+  it("规定样例和同号联系方式露出的数字位数一样", () => {
+    for (const s of ["1234567", "88888888", "0571-88886666", "+8613812345678", "138 1234 5678"]) {
+      const 名 = 号码型名打码(s);
+      const 号 = 公海打码号(s);
+      expect(名).toBe(号);
+      expect(露出(名)).toBe(露出(号));
+    }
+    expect(号码型名打码("13812345678")).toBe("138****5678");
+  });
+  it("受限页头：在公海才打，不在公海原样", () => {
+    expect(受限页头名(原, true)).toBe(码);
+    expect(受限页头名(原, false)).toBe(原);
+    expect(受限页头名("海客甲", true)).toBe("海客甲");
   });
   it("不在公海原样，在公海才打", () => {
     expect(公海名打码(原, false)).toBe(原);
