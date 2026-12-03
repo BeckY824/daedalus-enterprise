@@ -9,3 +9,10 @@ export function 请画像建议(projectId: string, followUpId: string | undefine
   if (typeof window === "undefined" || !projectId || !followUpId) return;
   window.dispatchEvent(new CustomEvent(画像建议事件名, { detail: { projectId, followUpId } }));
 }
+
+/** 销售要开「记沟通」时发：补画像卡收起（只清状态，不写「× 关掉」记号），不再靠按钮文字匹配 */
+export const 画像建议收起事件名 = "ent-profile-suggest-hide";
+export function 请收起画像建议() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(画像建议收起事件名));
+}

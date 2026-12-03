@@ -61,6 +61,7 @@ import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export type 给客户建项目输入 = {
@@ -302,6 +303,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         where: { id: customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 跟进.occurredAt } }] },
         data: { lastFollowAt: 跟进.occurredAt },
       });
+      await 清历史隐藏标记(tx, customerId); // 补填旧日期的首条沟通不推进 lastFollowAt，也要清
       const 转 = 现客户 && 转这位
         ? await 看全部(() => 转客户给销售(tx, customerId, 现客户.salesOwnerId, 项目.ownerId, me.id, 指定分配名!))
         : undefined;

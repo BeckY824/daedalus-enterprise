@@ -30,11 +30,13 @@ import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 换负责人 } from "@/lib/project/owner-write";
+import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-title";
 import { 不是同号留痕 } from "./same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "./soft-delete-core";
 
@@ -120,6 +122,7 @@ export async function 软删一条(tx: Tx, t: Exclude<软删表名, "Customer">,
 async function 重算最近跟进(tx: Tx, customerId: string) {
   const latest = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
   await tx.customer.updateMany({ where: { id: customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+  await 清历史隐藏标记(tx, customerId);
 }
 
 /**
@@ -198,6 +201,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     if ((await 表(tx, t).updateMany({ where: { id, deletedAt: 时刻 }, data: { deletedAt: null } })).count === 0) return { ok: false as const, error: "这一条已经不在回收站里了，刷新看看" };
     if (改归 && 记转让) {
       await tx.project.update({ where: { id }, data: 换负责人(改归.到) });
+      await 分到人补底价提醒(tx, [id]); // E-797
       await 记转让(tx, 改归.p, 操作人 || 改归.到, 改归.从 || null, 改归.到, "transfer", "从回收站恢复，跟客户现负责人");
     }
     let 连带 = 0;

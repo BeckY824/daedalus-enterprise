@@ -1,5 +1,6 @@
 "use client";
 
+import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 待审批话 } from "@/lib/enterprise/release-cap-words";
 import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
@@ -83,6 +84,7 @@ import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
 import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
+import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 import { useWidth } from "@/lib/roster";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
@@ -785,6 +787,7 @@ export default function RecordView({
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
     // 沟通必须挂项目（11-17，取代 P-界面-35）：没有能记的在推项目也打开，弹框里说先建项目、给「新建项目」（不自动建项目）；写好的内容留在框里
+    请收起画像建议();
     openFollow(null);
   }
 
@@ -897,7 +900,7 @@ export default function RecordView({
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
   const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
   // 「换客户」「并进另一个项目」的框在 合并口 里：没递 合并口（只读等）就不摆
-  const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge") || !!合并口);
+  const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge" && x.key !== "xmerge") || !!合并口);
   const 点项目项 = (key: (typeof 项目菜单项们)[number]["key"]) => {
     // 「换客户」的框在 合并口 里（同合并客户），不经嵌入版 ProjectDetail
     if (key === "move") {
@@ -906,6 +909,10 @@ export default function RecordView({
     }
     if (key === "merge") {
       if (合并口 && 当前项目菜单?.id) 开合并({ 种: "并项目", projectId: 当前项目菜单.id, 名: 当前项目菜单.名 });
+      return;
+    }
+    if (key === "xmerge") {
+      if (合并口 && 当前项目菜单?.id) 开合并({ 种: "跨并项目", projectId: 当前项目菜单.id, 名: 当前项目菜单.名 });
       return;
     }
     项目动作口?.current?.(key);
@@ -1679,6 +1686,7 @@ export default function RecordView({
               </div>
             )}
             {摆(customer.remark) && <InlineField 空时横线={企业} customerId={customer.id} field="remark" label="备注" value={customer.remark} kind="textarea" placeholder="点击写备注" />}
+            {企业 && 导入原备注提示of(customer.remark) && <div className="rec-field-hint rec-remark-src">{导入原备注提示of(customer.remark)}</div>}
             {没填几项 > 0 && (
               <Button type="link" size="small" className="rec-sec-more" onClick={() => set资料全开(!资料全开)} aria-expanded={资料全开}>
                 {资料全开 ? "收起没填的" : `展开没填的 ${没填几项} 项`}

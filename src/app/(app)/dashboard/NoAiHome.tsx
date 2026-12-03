@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
 import { ApiOutlined } from "@ant-design/icons";
@@ -7,7 +8,8 @@ import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
 import ReplyDueTodo from "./ReplyDueTodo";
-import CapOverMark from "./CapOverMark";
+// 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
+const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import type { ReactNode } from "react";
 import AssignEtaLine from "./AssignEtaLine";
@@ -36,7 +38,7 @@ export default function NoAiHome({ 管理员, 找谁 = "管理员", 待分配 = 
       <ReplyDueTodo 数据={待回复客户} />
       {待复核}
       <AssignEtaLine 轮到={轮到} />
-      <CapOverMark 们={超上限们} />
+      {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
       <h1 className="start-h">首页</h1>
       <div className="start">
         <span className="start-badge">AI 未配置</span>

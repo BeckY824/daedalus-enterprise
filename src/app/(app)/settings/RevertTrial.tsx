@@ -87,7 +87,15 @@ export function RequiredTrialBar({ 必填, 改了, 试算 }: { 必填: Record<st
   );
 }
 
-export function RevertLastCard({ 回退, 忙, 跑 }: { 回退: 回退动作; 忙: boolean; 跑: (f: () => Promise<{ ok: boolean; error?: string }>, 成了?: string) => Promise<boolean> }) {
+export function RevertLastCard({
+  回退,
+  忙,
+  存,
+}: {
+  回退: 回退动作;
+  忙: boolean;
+  存: <T extends { ok: boolean; error?: string }>(f: () => Promise<T>, 成了?: string | ((r: T) => string | undefined)) => Promise<T | { ok: false; error: string }>;
+}) {
   const [问后果, 后果框] = useConsequence();
   const [看, set看] = useState(false);
   const [错, set错] = useState("");
@@ -112,7 +120,11 @@ export function RevertLastCard({ 回退, 忙, 跑 }: { 回退: 回退动作; 忙
         ],
         补充: r.试算 && r.试算.总数 > 0 ? <名单 r={r.试算} /> : undefined,
         是: "改回上一版", 危: false,
-        做: async () => ({ ok: await 跑(() => 回退.执行(r.行id), "已改回上一版") }),
+        做: () =>
+          存(
+            () => 回退.执行(r.行id),
+            (res) => (res.ok && res.收回 ? `已改回上一版，${res.收回} 个项目回到了线索公海` : r.回收.超时 != null ? "已改回上一版，下次扫库时收回" : "已改回上一版"),
+          ),
       });
     } catch {
       set错("没读出上一版，请稍后再试");

@@ -22,7 +22,7 @@ import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 批量批次, 批量说明, 折批量 } from "@/lib/enterprise/history-batch";
-import { 换负责人怎么来的, 转让留痕一句 } from "@/lib/owner-log";
+import { 换负责人怎么来的, 出公海怎么来的, 转让留痕一句 } from "@/lib/owner-log";
 import { 无负责人占位名 } from "@/lib/pool";
 import { 人名显示, 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 超时理由 } from "@/lib/project/timeout";
@@ -34,6 +34,8 @@ import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
 import { 节点字 } from "@/lib/project/customer-list-projects";
 import { 动作叫法 } from "@/lib/project/blocker-rules";
 import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
+import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
+import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
 import { 已开票动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
@@ -67,7 +69,16 @@ const 状态记SQL = `NOT (s."fromState" IS NOT NULL AND s."fromState" = s."toSt
 /* ============================ 号码打码 ============================ */
 
 /** 号码脱敏器 回的那个函数（电话没设「藏」= 原样返回） */
-export type 号码器 = <T extends string | null>(p: T) => T;
+export type 号码器 = (<T extends string | null>(p: T) => T) & { 在公海?: boolean };
+/** 公海客户的历史里，微信、邮箱、旺旺这类非号码字段（字段名认这个）原值新值过 公海打码文字（前 2 位） */
+const 公海文字字段 = /微信|邮箱|旺旺|wechat|email/i;
+const 联系号码字段 = /联系号码$/;
+/** 公海客户才要：号码种类里属于号码类的「叫法」（手机、座机…）；联系号码格按「；」切段后认每段的叫法，不是号码类的整段值走 公海打码文字 */
+async function 号码叫法们(号: 号码器): Promise<ReadonlySet<string>> {
+  if (!号.在公海) return new Set();
+  const 表 = await 号码种类表();
+  return new Set(表.filter((x) => 号码类种类.has(x.kind)).map((x) => 种类叫法(表, x.kind)));
+}
 /** 资料修改里哪些字段是号码：原值、新值整格过 号码脱敏器（同 utils.ts 文字里号码打码 的电话格名，加传真） */
 const 号码字段 = /电话|手机|号码|传真|phone|mobile|tel|whatsapp|fax/i;
 
@@ -86,10 +97,19 @@ function 文字打码(s: string, 号: 号码器): string {
 }
 
 const 事件打码 = (e: 历史事件, 号: 号码器): 历史事件 => ({ ...e, 文: 文字打码(e.文, 号), 谁: 文字打码(e.谁, 号), 因: e.因.map((x) => 文字打码(x, 号)) });
+/** 联系号码一格：「手机 138…；微信 wxid；邮箱 a@b」按「；」切段，号码类的段走原来的号码打码，其余整段值前 2 位 */
+function 联系号码打码(s: string, 号: 号码器, 号码叫法: ReadonlySet<string>): string {
+  return s.split("；").map((段) => {
+    const i = 段.indexOf(" ");
+    if (i <= 0) return 文字打码(段, 号);
+    const 叫法 = 段.slice(0, i);
+    return 号码叫法.has(叫法) ? 文字打码(段, 号) : `${叫法} ${公海打码文字(段.slice(i + 1))}`;
+  }).join("；");
+}
 const 建档打码 = (g: 建档格 | null, 号: 号码器): 建档格 | null => (g ? { ...g, 行们: g.行们.map((r) => ({ ...r, 值: 文字打码(r.值, 号) })) } : null);
 
 /** 资料修改：界面写的是 [{字段, 原值, 新值}]，拆成「字段：原值 → 新值」几行；别的明细不拆。号码类字段的原值、新值逐个号码过 号码脱敏器（一格里有几个号、带类型名，不整串打） */
-function 改动行们(detail: string | null, 号: 号码器): string[] {
+function 改动行们(detail: string | null, 号: 号码器, 在公海 = !!号.在公海, 号码叫法: ReadonlySet<string> = new Set()): string[] {
   if (!detail || detail[0] !== "[") return [];
   try {
     const v: unknown = JSON.parse(detail);
@@ -99,7 +119,13 @@ function 改动行们(detail: string | null, 号: 号码器): string[] {
       const o = x as Record<string, unknown>;
       if (typeof o.字段 !== "string") return [];
       // 明细里有的直接存了「（空）」字面量（资料修改留痕写入时就这么记），也算空、不打码
-      const 值 = (v: unknown) => (v == null || v === "" || v === "（空）" ? "（空）" : 号码字段.test(o.字段 as string) ? 文字打码(String(v), 号) : String(v));
+      const 字段 = o.字段 as string;
+      const 值 = (v: unknown) => {
+        if (v == null || v === "" || v === "（空）") return "（空）";
+        if (在公海 && 联系号码字段.test(字段)) return 联系号码打码(String(v), 号, 号码叫法);
+        if (在公海 && 公海文字字段.test(字段)) return 公海打码文字(String(v));
+        return 号码字段.test(字段) ? 文字打码(String(v), 号) : String(v);
+      };
       return [`${o.字段}：${值(o.原值)} → ${值(o.新值)}`];
     });
   } catch {
@@ -245,6 +271,7 @@ async function 记的状态留痕(customerId: string, 游: 游标条件 | null, 
  * 可看项目：同号再次录入挂在我看不到的项目上的不出（同客户页沟通记录，进了回收站的项目上的照出）。号 = 号码脱敏器（调用方按看的人取一次）
  */
 export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史筛选, 可看项目: readonly string[], 号: 号码器, before?: 历史游标 | null): Promise<历史页 & { 建档: 建档格 | null }> {
+  const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
   const 要 = (k: 历史筛选) => 筛 === "全部" || 筛 === k;
@@ -282,7 +309,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
       做: (叫) => {
         const 从 = 叫(r.fromOwnerId) ?? "（没有）", 到 = 叫(r.toOwnerId) ?? "（没有）";
         const 公海 = r.kind === "pool-release" || r.kind === "claim" || r.kind === "pool-assign";
-        const 文 = r.kind === "pool-release" ? `进客户公海（原负责人 ${从}）` : r.kind === "claim" ? `${到} 从公海领取` : r.kind === "pool-assign" ? `从公海分配给 ${到}` : `${从} → ${到}`;
+        const 文 = r.kind === "pool-release" ? `进客户公海（原负责人 ${从}）` : r.kind === "claim" || r.kind === "pool-assign" ? `出公海归 ${到}（${出公海怎么来的({ kind: r.kind, 操作人: 叫(r.userId), 自己领: r.userId === r.toOwnerId })}）` : `${从} → ${到}`;
         const 因 = 公海 ? (r.clockReset ? ["三态钟归零"] : []) : [`${换负责人怎么来的(r.kind)}${r.clockReset ? "，三态钟归零" : ""}`];
         // 12-22 逐项选：直接转时必填的原因、转的那一刻的最近一次跟进、重复咨询次数（库里有就摆一行，一行省略 + 悬停看全文）
         if (r.reason != null) 因.push(转让留痕一句({ 原因: r.reason, 最近跟进: r.lastFollowAt?.toISOString() ?? null, 重复咨询: r.repeatCount }));
@@ -301,7 +328,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
         做: (叫) => {
           if (r.action !== "update") return { id: r.id, at: r.at.toISOString(), 标: "公海", 文: 去客户引(r.summary), 谁: r.userName, 因: [] };
           if (批(叫)) return { id: r.id, at: r.at.toISOString(), 标: "资料修改", 文: 批量说明(r.summary), 谁: r.userName, 因: [] };
-          const 行 = 改动行们(r.detail, 号);
+          const 行 = 改动行们(r.detail, 号, !!号.在公海, 叫法);
           return { id: r.id, at: r.at.toISOString(), 标: "资料修改", 文: 行.length === 1 ? 行[0] : 去客户引(r.summary), 谁: r.userName, 因: 行.length > 1 ? 行 : [] };
         },
       };
@@ -403,6 +430,7 @@ async function 项目建档(projectId: string): Promise<建档格 | null> {
  * 调用方先确认这个项目在 客户页可看项目 里。号 = 号码脱敏器（理由、说明、卡点标题里像号码的串打码）
  */
 export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null): Promise<历史页 & { 建档: 建档格 | null }> {
+  const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
   const take = 历史每页 + 1;
@@ -454,7 +482,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
       at: a.at, id: a.id, 人: a.action === "update" ? [a.userId] : [a.userId, ...已开票明细人(a.detail)],
       做: (叫) => {
         // 放回留痕（pool-release-trace.ts，action=update、detail 里有「放回公海」那格）：摘要当正文，几格改动当灰字
-        if (a.action === "update") return { id: a.id, at: a.at.toISOString(), 标: "公海", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: 改动行们(a.detail, 号).filter((x) => !x.startsWith("放回公海：")) };
+        if (a.action === "update") return { id: a.id, at: a.at.toISOString(), 标: "公海", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: 改动行们(a.detail, 号, !!号.在公海, 叫法).filter((x) => !x.startsWith("放回公海：")) };
         const { 文, 因 } = 已开票历史文(a, 叫);
         return { id: a.id, at: a.at.toISOString(), 标: "开票", 文, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因 };
       },
