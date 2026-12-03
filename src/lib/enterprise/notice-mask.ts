@@ -58,7 +58,7 @@ const 月 = "(?:0?[1-9]|1[0-2])";
 const 日 = "(?:0?[1-9]|[12]\\d|3[01])";
 const 日期块 = new RegExp(
   "(?<!\\d)(?<!\\d[\\s\\-－—–―‐‑‒−/／])(?:" +
-    "\\d{4}[/／]\\d{1,2}[/／]\\d{1,2}|\\d{1,2}[/／]\\d{1,2}[/／]\\d{4}|\\d{4}[-－]\\d{1,2}[-－]\\d{1,2}" +
+    "(?:19|20)\\d\\d[/／]\\d{1,2}[/／]\\d{1,2}|\\d{1,2}[/／]\\d{1,2}[/／](?:19|20)\\d\\d|(?:19|20)\\d\\d[-－]\\d{1,2}[-－]\\d{1,2}" +
     `|${月}[-－]${日}\\s*[/／—–―-]\\s*${月}[-－]${日}` +
     `|\\d{4}[-－]${月}\\s*[/／—–―-]\\s*\\d{4}[-－]${月}` +
     ")(?!\\d)",
@@ -145,7 +145,7 @@ function 兜底(原: string, 影: string, 换: (串: string, 原段: string) => 
     if (!/[ \-()（）]/.test(段) || 已见.has(段)) continue;
     const 们 = 段.match(/\d+/g) ?? [];
     if (们.reduce((c, g) => c + g.length, 0) < 7) continue;
-    if (们.every((g) => 日期词.test(g)) || 们.every((g) => g.length === 1)) continue;
+    if (们.every((g) => g.length <= 2 || /^(?:19|20)\d\d$/.test(g)) || 们.every((g) => g.length === 1)) continue;
     if (货币前.test(影.slice(Math.max(0, i - 4), i)) || 货币后.test(影.slice(i + 段.length, i + 段.length + 6))) continue;
     const 原段 = 原.slice(i, i + 段.length);
     const 新 = 换(段, 原段);
@@ -209,12 +209,15 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
     if (!段.length) return 0;
     const 头串 = 影.slice(段[0][0], 段[0][1]);
     const 尾串 = 影.slice(段[段.length - 1][0], 段[段.length - 1][1]);
-    const 头 = /^(\d{1,4})[ -]+(?=[\d(（+])/.exec(头串);
-    const 尾 = /(?<=\d)[ -]+(\d{1,4})$/.exec(尾串);
-    if (!头 || !尾 || !日期词.test(头[1]) || !日期词.test(尾[1])) return 0;
-    const 起 = 段[0][0] + 头[0].length;
-    const 止 = 段[段.length - 1][1] - 尾[0].length;
-    return 止 > 起 && 像号码(影.slice(起, 止)) ? 1 : 0;
+    const 头们2: number[] = [];
+    for (let r = 头串, o = 0; 头们2.length < 3; ) { const m = /^(\d{1,4})[ -]+(?=[\d(（+])/.exec(r); if (!m || !日期词.test(m[1])) break; o += m[0].length; 头们2.push(o); r = r.slice(m[0].length); }
+    const 尾们2: number[] = [];
+    for (let r = 尾串, o = 0; 尾们2.length < 3; ) { const m = /(?<=\d)[ -]+(\d{1,4})$/.exec(r); if (!m || !日期词.test(m[1])) break; o += m[0].length; 尾们2.push(o); r = r.slice(0, r.length - m[0].length); }
+    for (const h of 头们2) for (const t of 尾们2) {
+      const 起 = 段[0][0] + h, 止 = 段[段.length - 1][1] - t;
+      if (止 > 起 && 像号码(影.slice(起, 止))) return 1;
+    }
+    return 0;
   };
   const 盖 = (段: [number, number][]): number => 段.reduce((c, [x, y]) => c + (y - x), 0); // 打平再平时少盖的赢（不把挨着的日期一起打掉）
   let 超 = false;
@@ -271,7 +274,7 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
       近.push(k);
       i = k;
     }
-    头们.push(...近.slice(-头尾上限));
+    头们.push(...(近.length > 2 * 头尾上限 ? [...近.slice(0, 头尾上限), ...近.slice(-头尾上限)] : 近));
   }
   const 尾们 = [n];
   {
@@ -286,7 +289,7 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
       近.push(k);
       i = k;
     }
-    尾们.push(...近.slice(-头尾上限).reverse());
+    尾们.push(...(近.length > 2 * 头尾上限 ? [...近.slice(0, 头尾上限), ...近.slice(-头尾上限)] : 近).reverse());
   }
   let 最: [number, number][] | null = null;
   for (const h of 头们) for (const t of 尾们) {
@@ -297,7 +300,8 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
     if (超) return null;
   }
   // 剥掉头尾以后还有 ≥2 个不像日期的数字段没认出来（400-123-4567 021-1234-5678 剥成「4567 021-…」，前一个号码露着）：这种切法不可信，不切，交给最后的兜底网整串打
-  return 最 && 扣分(最) >= 2 ? null : 最;
+  // 第六轮：剩 1 个没认出的数字段、又切成了 ≥2 段（021-1234-5678 （0571）8765－4321 2026 切成「1234-5678 （0571）8765」+「4321 2026」，露 8765）也不信
+  return 最 && (扣分(最) >= 2 || (扣分(最) >= 1 && 最.length >= 2)) ? null : 最;
 }
 
 function 切开换(影: string, 原: string, 换: (串: string, 原段: string) => string): string | null {
