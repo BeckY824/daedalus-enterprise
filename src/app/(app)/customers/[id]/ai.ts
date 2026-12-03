@@ -31,6 +31,7 @@ import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 计量调用, 当前用户id, 预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
  * AI 只起草、不落库：这两个 action 都不写业务表。
@@ -51,7 +52,7 @@ export async function parseFollowUpDraft(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("parse", () => 解析速记(input));
+  return 带额度("parse", () => 计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: 预估点数["ai-parse"] }, () => 解析速记(input)));
 }
 
 async function 解析速记(input: {
@@ -156,7 +157,7 @@ export async function generateBrief(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("brief", () => 生成简报(input, emit));
+  return 带额度("brief", () => 计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: 预估点数["ai-brief"] }, () => 生成简报(input, emit)));
 }
 
 async function 生成简报(input: {

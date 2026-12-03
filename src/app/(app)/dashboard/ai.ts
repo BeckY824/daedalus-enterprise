@@ -14,6 +14,7 @@ import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 计量调用, 当前用户id, 预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
  * 盯盘清单的「起草跟进」：给一条唤醒话术草稿。
@@ -25,7 +26,7 @@ export async function draftWakeup(input: { customerId: string; reason: string; �
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("wakeup", () => 起草唤醒话术(input));
+  return 带额度("wakeup", () => 计量调用({ 入口: "ai-wakeup", 用户: 当前用户id, 预估点数: 预估点数["ai-wakeup"] }, () => 起草唤醒话术(input)));
 }
 
 async function 起草唤醒话术(input: {

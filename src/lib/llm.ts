@@ -14,6 +14,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  */
 import { getBusiness } from "./business";
 import { 记托管版一次 } from "./tenant/ai-cost";
+import { 当前计量, 记请求字符, 记模型用量 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import type { AI功能 } from "./ai-features";
@@ -290,6 +291,9 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
     throw Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
   }
+  // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
+  // 这里只记「这次请求发了多少字符」，回包要读完才有 usage，由调用方读完后调 记模型用量
+  if (当前计量()) 记请求字符(res, messages.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) + (tools?.length ? JSON.stringify(tools).length : 0));
   return res;
 }
 
@@ -327,6 +331,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
 
   // 成本账。fire-and-forget，不 await、不判断成败——记不上不该影响这次回答
   await 记托管版一次(data, model, opts.feature);
+  记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length);
 
   const choice = data.choices?.[0];
   const content = (choice?.message?.content ?? "").trim();
@@ -413,6 +418,7 @@ export async function chatTools(
   }>(res);
   await 记托管版一次(data, opts.model ?? cfg.model, opts.feature);
   const m = data.choices?.[0]?.message;
+  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0));
   const toolCalls = m?.tool_calls ?? [];
   const text = (m?.content ?? "").trim();
   /*
@@ -440,9 +446,10 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   const res = await chatRaw(cfg, messages, opts, false, true);
   const ctype = res.headers.get("content-type") ?? "";
   if (!ctype.includes("text/event-stream") || !res.body) {
-    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[] } | null;
+    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     if (text) onToken(text);
+    记模型用量(res, data?.usage, text.length);
     return text;
   }
   const reader = res.body.getReader();
@@ -455,6 +462,8 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
       state.push(decoder.decode(value, { stream: true }));
     }
     if (!state.complete) throw new Error("Incomplete stream");
+    // 流式请求没带 stream_options.include_usage，上游一般不回 usage：这里多半走按字符估（见 credit-meter-ctx）
+    记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length);
     return state.text.trim();
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") throw e;

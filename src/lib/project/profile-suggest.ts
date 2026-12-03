@@ -18,6 +18,7 @@ import { 读产品需求 } from "./profile-rules";
 import { chatJSON, llmEnabled } from "@/lib/llm";
 import type { 画像条, 项目卡 } from "@/lib/agent/project-proposals";
 import type { 画像改动 } from "./profile";
+import { 计量调用, 预估点数 } from "@/lib/enterprise/credit-meter";
 
 export const 忽略动作 = "ai_profile_dismiss";
 const 沟通原文上限 = 3000;
@@ -147,7 +148,7 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
     if (!(await llmEnabled())) return 无;
     const 现值 = 读现值(项目 as unknown as Record<string, unknown>);
     const 选项 = await 读选项表();
-    const 回 = await chatJSON(提示词(沟通.content, 现值, 选项), { timeoutMs: 等模型毫秒, 不重发: true });
+    const 回 = await 计量调用({ 入口: "ai-profile-suggest", 用户: me.id, 预估点数: 预估点数["ai-profile-suggest"] }, () => chatJSON(提示词(沟通.content, 现值, 选项), { timeoutMs: 等模型毫秒, 不重发: true }));
     const 条们 = 整理建议(回, 现值, 选项);
     if (!条们.length) return 无;
     return {
