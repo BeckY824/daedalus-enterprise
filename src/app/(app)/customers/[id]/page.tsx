@@ -30,7 +30,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -344,7 +344,7 @@ export default async function CustomerDetailPage({
       换人箭头={<CustomerStep customerId={customer.id} />}
       醒目条={只项目 && 项目们?.length ? <SameNumberBanner projectId={项目们.map((p) => p.id)} /> : null}
       // 合并客户第一批（11-25）：三只框（合并客户、和另一位合成、项目换客户）画好递进去；谁能做服务端再判一遍
-      合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || ""} /> : null}
+      合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={公海名打码(customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || "", 在公海)} /> : null}
       能合并={企 && !只读 ? await (async () => {
         const org = 组织;
         if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return null;
@@ -356,7 +356,7 @@ export default async function CustomerDetailPage({
       并入话={企 && typeof sp.merged === "string" ? await 并入提示(prisma, customer.id, sp.merged) : null}
       疑似重复数={疑似重复.数}
       疑似重复只公海={疑似重复.只公海}
-      历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[customer.name.trim() || customer.shortName, 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
+      历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[公海名打码(customer.name.trim() || customer.shortName || "", 在公海), 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
       sourceLead={sourceLead}
       users={users}
       channels={channels}
@@ -491,7 +491,7 @@ export default async function CustomerDetailPage({
         ...挂来的.map((x) => ({
           ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
           isPrimary: false,
-          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: x.主客户.name, 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
+          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: 公海名打码(x.主客户.name, 挂来主在公海.has(x.主客户.id)), 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
         })),
       ]}
       contracts={customer.contracts.map((c) => ({

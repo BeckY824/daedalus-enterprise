@@ -1,3 +1,5 @@
+import { 全角数字转半角 } from "@/lib/fullwidth";
+
 /**
  * 公海客户的联系方式打码（E-628 三，纯函数，浏览器和服务端共用）。
  *
@@ -68,4 +70,41 @@ export function 公海打码行(kind: string, value: string): string {
 /** 表单把打码样子交回来时，认得出是不是这个原号打的公海码（lib/phone.ts 认回打码号用） */
 export function 是公海码(交回: string, 原: string): boolean {
   return 公海打码号(原) === 交回 || 公海打码号(原, "landline") === 交回 || 公海打码文字(原) === 交回;
+}
+
+/**
+ * 名字整串是号码才打码（E-772）：去掉空格、横杠、括号、加号（含全角）后，剩下全是数字且至少 7 位。
+ * 留前 3 位、后 4 位，中间固定四颗星。混了字母或汉字的原样返回（连全角转半角都不做）。
+ * 只管长什么样；谁该打码由调用方拿「在不在公海」决定，和联系方式那套是同一个判断。
+ */
+export function 号码型名打码<T extends string | null | undefined>(name: T): T {
+  if (!name) return name;
+  const 半 = 全角数字转半角(name);
+  const 数字 = 半.replace(/[\s\-+＋()（）－—–]/g, "");
+  if (!/^\d{7,}$/.test(数字)) return name;
+  return `${数字.slice(0, 3)}****${数字.slice(-4)}` as T;
+}
+
+/** 详情页要展示的那一份：在公海才打全称和简称，不在公海原样。不改传入的对象。 */
+export function 详情展示名<T extends { name: string; shortName?: string | null }>(c: T, 在公海: boolean): T {
+  if (!在公海) return c;
+  return {
+    ...c,
+    name: 号码型名打码(c.name),
+    shortName: c.shortName == null ? c.shortName : 号码型名打码(c.shortName),
+  };
+}
+
+/** 抬头可能是「区域|主体」，或整段就是名字。每一段各自认号码型，正常段原样。 */
+export function 抬头里的号码型名(s: string): string {
+  return s.split("|").map((段) => 号码型名打码(段)).join("|");
+}
+
+/** 「…」里整段是号码型才换成打码样子，引号外的字不动。不在公海原样。 */
+export function 引号里的号码型名<T extends string | null | undefined>(s: T, 在公海: boolean): T {
+  if (!在公海 || !s) return s;
+  return s.replace(/「([^」]*)」/g, (全, 内: string) => {
+    const 码 = 号码型名打码(内);
+    return 码 === 内 ? 全 : `「${码}」`;
+  }) as T;
 }

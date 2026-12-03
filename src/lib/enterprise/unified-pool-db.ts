@@ -40,6 +40,7 @@ import {
 } from "./unified-pool";
 
 import { 客户显名 } from "./customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 后售项目们 } from "@/lib/project/after-sale";
 /**
  * 改前（11-14 以前）客户公海、项目公海各最多取这么多（按入池时间新的在前），更早入池的搜不到、也不进各池的数。
@@ -104,6 +105,32 @@ function 客户项目格(名下: readonly 客户的项目[], 字典: 字典, 没
     projectId: 名下.length === 1 ? 名下[0].id : null,
     项目名: 名下.length ? 名下.map((p) => p.name).join("、") : null,
     进程: 没项目 ? 没项目进程 : 进.进程, 进程明细: 进.进程明细,
+  };
+}
+
+/** 用顿号连着的几段名字，各自认号码型。搜索在打码之前用原值比，这里只给送去页面的那一页。 */
+function 分段名(s: string): string {
+  return s.split("、").map((段) => 号码型名打码(段)).join("、");
+}
+
+/** 进程明细是「项目名：阶段」，多段用分号隔开。只打项目名那截。 */
+function 进程明细打码(s: string): string {
+  return s.split("；").map((段) => {
+    const i = 段.indexOf("：");
+    if (i < 0) return 号码型名打码(段);
+    return `${号码型名打码(段.slice(0, i))}：${段.slice(i + 1)}`;
+  }).join("；");
+}
+
+/** 这一页要画出来的名字。筛、搜已经用过原值，这里再打，同客户名两边一起打，对得上。 */
+function 公海展示行(r: 公海行): 公海行 {
+  return {
+    ...r,
+    客户名: r.客户名 ? 分段名(r.客户名) : r.客户名,
+    ...(r.客户简称 !== undefined ? { 客户简称: 号码型名打码(r.客户简称) } : {}),
+    项目名: r.项目名 ? 分段名(r.项目名) : r.项目名,
+    进程明细: r.进程明细 ? 进程明细打码(r.进程明细) : r.进程明细,
+    ...(r.子 ? { 子: r.子.map(公海展示行) } : {}),
   };
 }
 
@@ -403,7 +430,7 @@ export async function 读公海页(me: { id: string; name: string; role?: string
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 行.length : 筛排(全部行, { ...sp, 号码不全: "1" }, { 按项目: true }).行.length;
   // 总数里几位客户、几个项目（审核 11-18 统计 P2-2：页脚写清单位）
   const 分项 = { 客户: 行.filter((r) => r.种 === "客户").length, 项目: 行.filter((r) => r.种 !== "客户").length };
-  return { 行: 这页, 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断: 骨.截断, 库里有: 骨.行.length > 0, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
+  return { 行: 这页.map(公海展示行), 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断: 骨.截断, 库里有: 骨.行.length > 0, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
 }
 
 /**
@@ -567,7 +594,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
   // 库里有：不看筛选，公海里有没有这个人看得到的行
   const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" ? 组.length > 0 : await 有公海客户(排掉));
-  return { 行: 这页, 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
+  return { 行: 这页.map(公海展示行), 总数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length }, 当前页, 快捷数, 属性数, 截断: false, 库里有, ...(号码不全数 === undefined ? {} : { 号码不全数 }) };
 }
 
 /** 公海里有没有这个人看得到的客户（不看筛选） */
