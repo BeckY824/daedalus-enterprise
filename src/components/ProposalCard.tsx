@@ -25,6 +25,7 @@ import { 三种业务线, 分配说明, 建议业务线, 认分给 } from "@/lib
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
 import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执 } from "@/lib/ai-jobs";
@@ -209,6 +210,8 @@ export default function ProposalCard({
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 市场成员撞上公海里的客户（F-016）：错误旁边摆「领取并记沟通」 */
   const [公海号, set公海号] = useState<{ 类型: string; 值: string } | null>(null);
+  /** 销售撞上公海里的客户：带搜索词的公海直达链接，防止历史导入默认隐藏后跳公海找不到 */
+  const [公海去, set公海去] = useState<string | null>(null);
   // 撞上公海里已标无效的客户（X-137）：有恢复权限的给「恢复有效」
   const [无效号, set无效号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 撞上同事名下的客户、我是市场成员、负责人能接指定分配（重复咨询第一步 · 出口 C）：卡上给「在 X 名下新建线索」 */
@@ -310,6 +313,7 @@ export default function ProposalCard({
     setErr("");
     set回收站号(null);
     set公海号(null);
+    set公海去(null);
     set无效号(null);
     set同事号(null);
     set在推个数(null);
@@ -363,6 +367,7 @@ export default function ProposalCard({
     setErr(给人看的错(r.error, "没写进去，可以再点一次", "AI 卡"));
     set回收站号(r.回收站号 ?? null);
     set公海号(r.公海号 ?? null);
+    set公海去(r.公海去 ?? null);
     set无效号(r.无效号 ?? null);
     set同事号(r.同事号 ?? null);
     set在推个数(r.在推个数 ?? null);
@@ -989,6 +994,11 @@ export default function ProposalCard({
               <DedupeClaimKey 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={() => router.refresh()} />
             </div>
           )}
+          {公海去 && !公海号 && (
+            <div className="prop-err-act">
+              <Link href={公海去}><Button size="small">去公海页查看</Button><LinkPending /></Link>
+            </div>
+          )}
           {无效号 && (
             <div className="prop-err-act">
               <RestoreInvalidKey
@@ -1001,6 +1011,7 @@ export default function ProposalCard({
                   // 市场成员恢复后接上原来的「领取并记沟通」；别的人提示去公海领取 / 分配
                   const 能领 = 查.ok && 查.状态 === "公海待捞" && !!查.市场可领;
                   if (能领) set公海号({ 类型: 号.类型, 值: 查.值 });
+                  else if (查.ok && 查.状态 === "公海待捞" && !查.原负责人是我) { const 去 = 公海查重链接(查.撞); if (去) set公海去(去); }
                   setErr(已不在 && 服务端提示 && !(查.ok && 查.状态 === "首次录入") ? 服务端提示 : 查.ok && 查.状态 !== "首次录入" ? (查.状态 === "公海待捞" && !能领 ? 查重提示.恢复后不能领 : 查.提示) : "");
                   router.refresh();
                 }}

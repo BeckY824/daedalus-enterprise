@@ -14,6 +14,7 @@
  *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
  */
 import { 自动理由 } from "@/lib/pool";
+import type { 跟进范围 } from "./pool-follow-filter";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
@@ -49,7 +50,26 @@ END`;
 /** 客户名下有项目带小标：poolTagAt = pooledAt 才算现在带着（被领走再进公海 pooledAt 变了，自动失效），回收站里的项目不算 */
 export const 导入未沟通SQL = `c.id IN (SELECT q."customerId" FROM "Project" q WHERE q."poolTagAt" IS NOT NULL AND q."poolTagAt" = q."pooledAt" AND q."deletedAt" IS NULL)`;
 
+/**
+ * 历史导入项目默认隐藏（E-679，Project.historyHideAt，迁移 20261203000000）：客户被隐藏 = 名下没删的项目里至少有一个带标记，且没删的项目没有一个「不满足隐藏条件」。
+ * 项目满足隐藏条件 = 在公海（pooledAt 非空）且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）。
+ * 领走（pooledAt 清空）、再进公海（pooledAt 变大）、补跟进（lastFollowAt 变大，或清标记帮手 history-hide.ts 直接清）、领取补的新项目（没标记）都让客户不再被隐藏。
+ * 整集写法（被隐藏SQL，全公海数数用）：「有项目带标记且没有不满足条件的项目」一趟走覆盖索引（Project_hide_cover_idx，按客户分组、不回表、不建临时表）得出被隐藏的客户集，
+ * 再减掉「客户 lastFollowAt 晚于自己项目标记」的客户；后者先用 Customer.lastFollowAt 索引按「晚于库里最早标记」取出几位（正常 0–几位）再对项目，不再对每个带标记的项目回客户表（原来 175 ms 的大头）。
+ * 逐位写法（被隐藏逐位SQL，取一页 / 名单上几位用）：对每位客户在 Project_customerId_idx 上探它名下的项目，不物化整集；一页只走几百位，名单只有几十上千位。
+ * 两种写法口径完全一样（tests/ent-pool-history-hide-sql.test.ts 对拍）；客户 0 项目不在集里 = 不隐藏；
+ * 逐位里「客户 lastFollowAt 晚于项目标记」对每个没删的项目都判，没标记的项目本来就已经让客户不被隐藏，结果同整集
+ */
+export const 被隐藏SQL = `(c.id IN (SELECT q."customerId" FROM "Project" q INDEXED BY "Project_hide_cover_idx" WHERE q."deletedAt" IS NULL GROUP BY q."customerId"
+    HAVING MAX(q."historyHideAt" IS NOT NULL) = 1 AND MAX(q."historyHideAt" IS NULL OR q."pooledAt" IS NULL OR q."pooledAt" > q."historyHideAt") = 0)
+  AND c.id NOT IN (SELECT q."customerId" FROM "Customer" k CROSS JOIN "Project" q WHERE k."lastFollowAt" > (SELECT MIN(m."historyHideAt") FROM "Project" m WHERE m."historyHideAt" IS NOT NULL AND m."deletedAt" IS NULL)
+    AND q."customerId" = k.id AND q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL AND k."lastFollowAt" > q."historyHideAt"))`;
+export const 被隐藏逐位SQL = `(EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND (q."historyHideAt" IS NULL OR q."pooledAt" IS NULL OR q."pooledAt" > q."historyHideAt" OR c."lastFollowAt" > q."historyHideAt")))`;
+
 export type 客户行筛 = {
+  /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；有关键词（词 非空）时不隐藏（搜得到就显示） */
+  显示历史导入?: boolean;
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */
   商机: readonly string[];
   订单: readonly string[];
@@ -65,6 +85,8 @@ export type 客户行筛 = {
   词?: readonly 一个词[];
   来源?: string;
   号码不全?: boolean;
+  /** 最后一条跟进时间（E-679 阶段 3，pool-follow-filter.ts）：c."lastFollowAt" 区间（毫秒，含两头）或「从没跟进」（空）；和属性 / 快捷 / 回避 / 关键词 / 隐藏都是 AND */
+  跟进?: 跟进范围 | null;
   /** 只看名下有项目带「导入后未沟通即放回」小标的（E-604 三）：EXISTS(Project poolTagAt = pooledAt)，走 Project_customerId / poolTagAt 索引 */
   导入未沟通?: boolean;
 };
@@ -78,11 +100,14 @@ export type 一个词 = {
   编号?: number | null;
 };
 
+/** 这次查询要不要排掉被隐藏的历史导入客户：没开「显示历史导入」且没有关键词 */
+export const 要隐藏历史 = (筛: Pick<客户行筛, "显示历史导入" | "词">) => !筛.显示历史导入 && !(筛.词 && 筛.词.length > 0);
+
 /**
  * FROM + WHERE（别名 p = CustomerPool、c = Customer），属性 / 快捷两个表达式另给。
  * 从名单出发（第四轮 11-14，拆开数用）：只看名单上的几位，FROM 改成 名单 j → 公海表 → 客户表，逐位走主键，不扫公海表；名单的 ? 排在最前
  */
-function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: string; 值: unknown[] } {
+function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: boolean): { sql: string; 值: unknown[] } {
   const 段: string[] = [`c.id = p."customerId"`, `c."deletedAt" IS NULL`];
   const 值: unknown[] = [];
   if (从名单) 段.unshift(`p."customerId" = j.id`);
@@ -105,6 +130,12 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
   }
   if (筛.号码不全) 段.push(`p."phoneIncomplete" = 1`);
   if (筛.导入未沟通) 段.push(导入未沟通SQL);
+  if (筛.跟进) {
+    if (筛.跟进.从没) 段.push(`c."lastFollowAt" IS NULL`);
+    if (筛.跟进.起 !== undefined) { 段.push(`c."lastFollowAt" >= ?`); 值.push(筛.跟进.起); }
+    if (筛.跟进.止 !== undefined) { 段.push(`c."lastFollowAt" <= ?`); 值.push(筛.跟进.止); }
+  }
+  if (要隐藏历史(筛)) 段.push(`NOT ${从名单 || 逐位 ? 被隐藏逐位SQL : 被隐藏SQL}`);
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
   // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms
   if (名单词) {
@@ -145,6 +176,15 @@ export function 分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] }
 export function 按快捷分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
   const d = 底({ ...筛, 排掉: [] });
   return { sql: `SELECT ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", COUNT(*) AS n ${d.sql} GROUP BY 1, 2`, 值: d.值 };
+}
+
+/**
+ * 按快捷分组数 + 「被隐藏」一列（默认隐藏生效时用）：一趟扫公海同时出「隐=0 现在默认看得到的」和「隐=1 被隐藏的」两份，
+ * 默认各组数 = 隐=0 的行，开关打开各组数 = 两份相加，「已隐藏 N 位」= 隐=1 的合计；不再为被隐藏数另扫一遍整集。回避的人另减自己排掉的几位，同 拆开数分组
+ */
+export function 按快捷分组数含隐SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 排掉: [], 显示历史导入: true });
+  return { sql: `SELECT ${快捷SQL} AS "快捷", (p."phoneIncomplete" = 1) AS "不全", ${被隐藏SQL} AS "隐", COUNT(*) AS n ${d.sql} GROUP BY 1, 2, 3`, 值: d.值 };
 }
 
 /** 商机 / 订单名单上的几位（不排回避的）按 (属性, 快捷, 号码不全) 分组 */
@@ -197,7 +237,7 @@ const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFo
  * （行 id 都是「c:」开头，比行 id 就是比客户 id）。按入池时间排时走 CustomerPool_at_customerId_idx（迁移 137）
  */
 export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: 排序键; 跳过: number; 取几: number }): { sql: string; 值: unknown[] } {
-  const d = 底(筛);
+  const d = 底(筛, undefined, true);
   const 加: string[] = [];
   const 值 = [...d.值];
   if (选.属性) {

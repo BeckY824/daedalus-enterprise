@@ -24,6 +24,7 @@ import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-a
 import { 领取公海项目 } from "@/lib/project/db";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 企业字典 } from "@/lib/enterprise/dict";
+import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人;
@@ -76,7 +77,7 @@ describe("市场交给销售：客户分配空着补「非自持」，已有值�
   });
 
   it("已有值（自持 / 公海领取）不覆盖", async () => {
-    for (const 原 of ["自持", "公海领取"]) {
+    for (const 原 of ["自持", 出公海归您叫法]) {
       const c = await 客户(市场.id, 原);
       const p = await 项目(c, 市场.id);
       expect(await 以(市场, () => 分配线索({ projectId: p, toUserId: 甲.id, line: "内贸" }))).toEqual({ ok: true });
@@ -175,7 +176,7 @@ describe("出客户公海归销售：记「公海领取」，原值盖掉，撤�
     const c = await 公海客户("非自持");
     const r = await 以(丙, () => 领取([c]));
     expect(r).toMatchObject({ ok: true, updated: 1 });
-    expect(await 分配of(c)).toBe("公海领取");
+    expect(await 分配of(c)).toBe(出公海归您叫法);
     if (!r.ok) throw new Error("没领成");
     expect(r.原负责人).toEqual([{ id: c, 值: 乙.id, 分: "非自持" }]);
     // 浏览器带回来的（过一遍 JSON）
@@ -186,7 +187,7 @@ describe("出客户公海归销售：记「公海领取」，原值盖掉，撤�
   it("原来空着：领取记公海领取，撤销还成空", async () => {
     const c = await 公海客户(null);
     const r = await 以(丙, () => 领取([c]));
-    expect(await 分配of(c)).toBe("公海领取");
+    expect(await 分配of(c)).toBe(出公海归您叫法);
     if (!r.ok) throw new Error("没领成");
     await 以(丙, () => 撤销公海("领取", r.原负责人 ?? [], r.带过来, undefined, r.公海项目));
     expect(await 分配of(c)).toBeNull();
@@ -197,13 +198,13 @@ describe("出客户公海归销售：记「公海领取」，原值盖掉，撤�
     const r = await 以(丙, () => 领取([c]));
     if (!r.ok) throw new Error("没领成");
     await 以(丙, () => 撤销公海("领取", [{ id: c, 值: 乙.id, 分: "乱填的" }], r.带过来, undefined, r.公海项目));
-    expect(await 分配of(c)).toBe("公海领取");
+    expect(await 分配of(c)).toBe(出公海归您叫法);
   });
 
   it("总管理分配公海：同样记公海领取", async () => {
     const c = await 公海客户("自持");
     expect(await 以(总管, () => 分配公海([c], 丙.id))).toMatchObject({ ok: true, updated: 1 });
-    expect(await 分配of(c)).toBe("公海领取");
+    expect(await 分配of(c)).toBe(出公海归您叫法);
   });
 
   it("总管理分客户公海里客户的项目（P-公海-10 整包出公海）：记公海领取，整包撤销单带着原值", async () => {
@@ -211,7 +212,7 @@ describe("出客户公海归销售：记「公海领取」，原值盖掉，撤�
     const p = await 项目(c, 乙.id, { pooledAt: new Date(), phase: "线索", ownerId: "" });
     const r = await 以(总管, () => 分配公海项目([p], 丙.id));
     expect(r).toMatchObject({ ok: true, 分到: [p] });
-    expect(await 分配of(c)).toBe("公海领取");
+    expect(await 分配of(c)).toBe(出公海归您叫法);
     expect((r as { 整包?: { 原: unknown[] } }).整包?.原).toEqual([{ id: c, 值: 乙.id, 分: "非自持" }]);
   });
 });

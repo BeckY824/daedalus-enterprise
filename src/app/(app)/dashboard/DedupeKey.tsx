@@ -17,6 +17,8 @@ import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
+import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
@@ -92,13 +94,31 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
               : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
               // 市场成员撞上公海（F-016）：就地领取并记沟通，领了自动分给销售
               : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}<DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} /></>
-              : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null ? (
+              : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null || 结果.状态 === "公海待捞" ? (
               <span>
-                {结果.撞?.id && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}<LinkPending /></Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · 在 {结果.撞.salesOwnerName} 名下</>}
+                {结果.撞?.id && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}<LinkPending /></Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · {结果.状态 === "公海待捞" ? "在公海" : `在 ${结果.撞.salesOwnerName} 名下`}</>}
                 {/* 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数；看不到的同事客户也给这一句） */}
                 {结果.在推个数 != null && <>{结果.撞?.id ? " · " : ""}{查重提示.在推个数(结果.在推个数)}</>}
                 {(结果.撞?.id || 结果.在推个数 != null) && 结果.归属地 ? " · " : ""}
                 {结果.归属地 ? `归属地：${结果.归属地}` : ""}
+                {/* 公海待捞（非市场、非无效）：带上带搜索词的公海直达链接，防止历史导入默认隐藏后点进公海页找不到 */}
+                {结果.状态 === "公海待捞" && (
+                  <div className="home-dedupe-act">
+                    {结果.原负责人是我
+                      ? <span className="muted">是你退回公海的，{原负责人不能领回提示}</span>
+                      : (() => {
+                          const 去 = 公海查重链接(结果.撞);
+                          return (
+                            <>
+                              <Link href={去 ?? "/pool"} onClick={() => set开(false)}>
+                                <Button size="small">去领取</Button><LinkPending />
+                              </Link>
+                              {!去 && <span className="muted">（在公海页可勾选「显示历史导入」或按客户编号查找）</span>}
+                            </>
+                          );
+                        })()}
+                  </div>
+                )}
                 {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下的客户，在负责人名下新建线索 */}
                 {结果.出口C && <span className="home-dedupe-act"><RepeatInquiryKey 类型={类型} 值={结果.值} 负责人名={结果.出口C.负责人名} 交销售={!!结果.出口C.交销售} /></span>}
               </span>

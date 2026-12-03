@@ -23,6 +23,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 带走一位 } from "@/lib/carry-over-db";
 import { calendarDay } from "@/lib/schedule-date";
 import { 认出备注里的号码 } from "@/lib/enterprise/ai-lead-dedupe";
+import { 客户编号文字 } from "@/lib/customer-no";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
@@ -187,13 +188,17 @@ describe("撞了：不建、提醒原负责人", () => {
     expect(await prisma.task.findFirstOrThrow()).toMatchObject({ ownerId: 丙.id, done: false });
   });
 
-  it("公海待捞：照原提示拦，不加待办", async () => {
+  it("公海待捞：照原提示拦，不加待办，带公海直达搜索链接（优先客户编号，无编号兜底姓名）", async () => {
     const 老客户 = await 甲先建({ phone: "13700001234" });
     await prisma.customerPool.create({ data: { customerId: 老客户.id, userId: 甲.id } });
     当(乙);
     const r = await applyProposal(卡({ phone: "13700001234" }) as never);
     expect(r.ok).toBe(false);
     expect((r as { error: string }).error).not.toContain("已有该客户信息");
+    expect((r as { 公海去?: string }).公海去).toBe(`/pool?keyword=${encodeURIComponent(客户编号文字(老客户.customerNo)!)}`);
+    await prisma.customer.update({ where: { id: 老客户.id }, data: { customerNo: null } });
+    const r无号 = await applyProposal(卡({ phone: "13700001234" }) as never);
+    expect((r无号 as { 公海去?: string }).公海去).toBe(`/pool?keyword=${encodeURIComponent("老客户")}`);
     expect(await prisma.customer.count()).toBe(1);
     expect(await prisma.task.count()).toBe(0);
   });
