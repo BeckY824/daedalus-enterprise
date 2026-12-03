@@ -154,7 +154,9 @@ async function 造公海项目(n: number) {
 }
 
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
-const 新 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize)); };
+// 隐藏历史数（E-679）是新加的一格，改前的写法没有；它的口径另在 tests/ent-pool-history-hide.test.ts 钉，这里对拍时去掉
+const 去隐藏数 = <T extends object>(r: T): Omit<T, "隐藏历史数"> => { const { 隐藏历史数: _隐, ...余 } = r as T & { 隐藏历史数?: number }; return 余; };
+const 新 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize)).then(去隐藏数); };
 const 旧 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 旧读公海页(u, sp, page, pageSize)); };
 
 /** 这段取回了多少行（含带出来的关联行）、查了几次库 */
@@ -327,14 +329,18 @@ describe("统一公海：每翻一页少取多少", () => {
       expect(新量.值).toEqual(旧量.值);
       // 第四轮（11-14）分组数拆开数：按快捷 + 非线索两句、回避的人再多一句排掉的，多回来的是几组数（最多 3 属性 × 7 快捷 × 3 种号码不全，不随公海大小涨）；
       // 这里公海只有几十位，改前取回的全部行也才两三百，所以给分组行留一截；不随公海涨由下面 2000 位那组钉着
-      expect(新量.行).toBeLessThan(旧量.行 + 40);
+      // 12-02 公海页提速：回避圈拆三路（留痕表里他放的那几条按索引取回来再点名客户 / 项目）、项目公海候选 id、放回留痕按项目点名，各多读几行，所以从 +40 放到 +60；不随公海涨
+      expect(新量.行).toBeLessThan(旧量.行 + 60);
       // 进公海那一行改成单独一句取，多这一句（换掉的是关联加载那句大 IN，引擎里不算次数）；
       // 11-14 客户行改在库里筛、数、分页：多分组数、取这一段、取这一页客户三句，要回避的人再多圈回避客户两句（都是按页、按人的小句），
       // 换掉的是把公海全部客户行取回内存（取回的行数不随公海大小涨，见下面 2000 位那组）；
       // 第四轮（11-14）分组数拆成按快捷、非线索两句（全部那份人人共用一个缓存键），回避的人再多减排掉的一句：再多两句（测试里缓存关着，句句现数）；
       // 11-18 客户行的属性改在库里聚合（unified-pool-db.ts 公海客户属性名单，只回商机池 / 订单池的 id）：换掉把公海全部客户的名下项目取回内存那句，
       // 另为这一页的客户取名下项目（属性、有没有项目）一句，净多一句
-      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 8);
+      // E-679 历史导入默认隐藏：再多「已隐藏 N 位」现数一句（3 秒短缓存，测试里缓存关着）
+      // 12-02 62k 提速：「已隐藏 N 位」不再单独扫一遍被隐藏集，改为按「默认 / 开关打开」两个口径各数一遍商机 / 订单名单和回避那几位（小句，几毫秒），整公海只扫一趟带「隐」列的那句：再多一句
+      // 12-02 公海页提速：回避圈一句拆成几句各走索引的小句（负责人 / 客户留痕 / 项目留痕 + 点名），再加项目公海候选一句，所以 +10 放到 +16（句数换掉了三句各 ~100–190 ms 的整表扫）
+      expect(新量.次).toBeLessThanOrEqual(旧量.次 + 16);
       expect(新量后页.次).toBe(新量.次);
     }
   });
@@ -348,7 +354,7 @@ describe("统一公海：每翻一页少取多少", () => {
  */
 describe("统一公海：公海过 2000 位，更早入池的照样搜得到、数得全", () => {
   const 内存 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 内存读公海页(u, sp, page, pageSize, undefined, 选)); };
-  const 新带 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize, undefined, 选)); };
+  const 新带 = (u: 人, sp: 公海筛选, page: number, pageSize: number, 选?: { 数号码不全?: boolean }) => { 当(u); return 以谁的身份(u.id, () => 读公海页(u, sp, page, pageSize, undefined, 选)).then(去隐藏数); };
 
   beforeAll(async () => {
     // 再放 公海取上限 位进客户公海，入池时间全是同一刻（同刻的按客户 id 定序）、比前面那些都早；号码不全的隔三位一位
@@ -467,5 +473,37 @@ describe("统一公海：回避名单过上限（null）", () => {
       }
     }
     expect(比了).toBe(组合.length * 3);
+  }, 300_000);
+
+  it("句数随本人留痕数 / 一批id数（400）涨，不随公海大小涨：留痕跨过 400 多一批，公海翻倍不多句", async () => {
+    // 往公海里再放 n 位客户；带他的留痕的才进他的回避圈，别人的不进
+    const 放 = async (前缀: string, n: number, 他的: boolean) => {
+      const 批 = Array.from({ length: n }, (_, i) => ({ id: `${前缀}${String(i).padStart(4, "0")}`, name: `${前缀}客户${i}`, phone: `19${String(i).padStart(9, "0")}`, salesOwnerId: 占位.id, createdAt: 时刻(i % 30) }));
+      await raw.customer.createMany({ data: 批 });
+      await raw.customerPool.createMany({ data: 批.map((c) => ({ customerId: c.id, userId: null, reason: 自动理由(30), at: 时刻(30) })) });
+      if (他的) await raw.customerOwnerLog.createMany({ data: 批.map((c, i) => ({ customerId: c.id, fromOwnerId: 退得多.id, toOwnerId: 占位.id, userId: 退得多.id, kind: "pool-release", at: 时刻(400 + i) })) });
+      忘掉企业版范围();
+    };
+    const 数句 = async () => { 当(退得多); await 新(退得多, {}, 1, 20); return (await 量(() => 新(退得多, {}, 1, 20))).次; };
+    const 公海大小 = () => raw.customerPool.count();
+    const 留痕客户数 = async () => (await raw.customerOwnerLog.findMany({ where: { kind: "pool-release", fromOwnerId: 退得多.id }, select: { customerId: true }, distinct: ["customerId"] })).length;
+
+    const 基 = await 数句();
+    expect(await 留痕客户数()).toBeLessThan(400);
+    // 公海翻倍（别人的客户）：句数不变
+    const 大小0 = await 公海大小();
+    await 放("dbl1-", 大小0, false);
+    expect(await 公海大小()).toBeGreaterThanOrEqual(大小0 * 2);
+    expect(await 数句(), "公海翻倍、本人留痕不变").toBe(基);
+    // 本人留痕跨过 400（共 450 位）：多一批点名取、多一批按主键问，句数涨
+    await 放("mine-", 450 - (await 留痕客户数()), true);
+    expect(await 留痕客户数()).toBe(450);
+    const 跨过 = await 数句();
+    expect(跨过, "留痕跨过 400").toBeGreaterThan(基);
+    expect(跨过 - 基, "只多按批的几句").toBeLessThanOrEqual(4);
+    // 再翻一次公海：句数照旧
+    const 大小1 = await 公海大小();
+    await 放("dbl2-", 大小1, false);
+    expect(await 数句(), "留痕跨过 400 后公海再翻倍").toBe(跨过);
   }, 300_000);
 });

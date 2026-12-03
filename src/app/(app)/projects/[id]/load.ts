@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -22,7 +23,10 @@ import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 能转让项目, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
+import { 合并异议of } from "@/lib/enterprise/objection";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";
+import { 看全部 } from "@/lib/team-scope";
+import { 可能是确认人, 跨并状态, 算确认人, 是确认人of } from "@/lib/enterprise/project-merge-request";
 import { 有并进的候选, 能并的阶段, 签了合同, 已签合同的项目不能合并, 项目的合并单, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
 import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通, 能删沟通of, 本人限时可改of, 本人可改到, 下一步跟着改of, 系统记的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 沟通留痕们 } from "@/lib/enterprise/follow-edited";
@@ -398,6 +402,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       && (是系统管理员(me, org) || (!p.customer.pool && 能删除(me, org, p.customer.salesOwnerId) && (!!p.result || 公海 || !p.ownerId || p.ownerId === me.id))),
     // 合并客户第二批 2a「并进另一个项目」：只摆给负责人本人或系统管理员（同 能并进的项目）；结束了、不在线索阶段、没有可并进的项目时灰着写原因。能不能并整套在预览里再判
     ...(企业 && !占位 ? { 并进: await 并进菜单(me, org, p) } : {}),
+    // 跨负责人合并（E-380 阶段 2）：留下项目的负责人本人或系统管理员摆「把同事的项目并进来」；这个项目顶上的待确认申请一行（等谁确认、验证计时暂停）
+    ...(企业 && !占位 ? { 跨并: await 跨并菜单(me, org, p), 跨并待确认: await 跨并待确认of(me, org, p.id) } : {}),
     // 合并客户第二批 2a：被并掉的项目（结束为重复线索、合并单没撤回）顶上一行「已并入 → 留下的项目」；留下的项目不给。没结束的不查库
     ...(企业 && !占位 && p.result ? { 已并入: await 已并入of(me, p.id) } : {}),
     // 线索流失拆出的两类（P-界面-66，同看板列）：结局是线索流失才现算（lost-split.ts 一批三句 + 字典一句），其他线索流失不带
@@ -602,7 +608,10 @@ async function 流失细分of(p: { id: string; result: string | null; closedAt: 
  *  谁看都一样，系统管理员也不能代撤。没权的其他原因（不是合并的人、转给了别人……）照旧不写） */
 async function 已并入of(me: SessionUser, projectId: string): Promise<项目详情["已并入"]> {
   const m = (await 项目的合并单(prisma, projectId, me)).find((x) => x.方向 === "并出去" && x.status === "已合并");
-  return m ? { mergeId: m.id, 到id: m.到id, 到: m.到, at: m.at, 谁: m.谁, 能撤: m.能撤, ...(m.过期 ? { 过期话: 项目合并撤回过期话 } : {}) } : null;
+  if (!m) return null;
+  // 跨负责人合并：被并走项目的原负责人（本人）有异议入口 / 异议时，那一行再带一句（只读自己的，别人拿到 null）
+  const 异议 = await 合并异议of(me.id, m.id).catch(() => null);
+  return { mergeId: m.id, 到id: m.到id, 到: m.到, at: m.at, 谁: m.谁, 能撤: m.能撤, ...(m.过期 ? { 过期话: 项目合并撤回过期话 } : {}), ...(异议 ? { 异议 } : {}) };
 }
 
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
@@ -617,4 +626,47 @@ async function 并进菜单(
   if (签了合同(p)) return { 灰: 已签合同的项目不能合并 };
   if (p.invoiced) return { 灰: 已开票不能合并(p.name) };
   return (await 有并进的候选(prisma, { id: p.id, customerId: p.customerId, ownerId: p.ownerId ?? "" })) ? {} : { 灰: "这位客户名下没有同一位负责人在推的别的项目" };
+}
+
+/** 「把同事的项目并进来」那一项：null = 不摆；没有候选 / 结束了 / 不在线索阶段不摆。摆给留下项目的负责人本人、系统管理员、和任一候选的确认人（上级从下属的项目页也能发直接并，审查建议 S2，服务端发起前判本来就认）；候选 = 同客户别人负责、线索阶段在推的 */
+async function 跨并菜单(
+  me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>,
+  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null },
+): Promise<{ 灰?: string } | null> {
+  if (!org || 只读角色(me, org) || 只看的人(org, me.id) || p.pooledAt || p.awaitAssignAt || !p.ownerId) return null;
+  // 结束了、不在线索阶段、客户名下没有同事在推的线索项目：不摆（跟「并进另一个项目」不同，这一项多数人用不上，灰着摆只会添乱）
+  if (p.result || !能并的阶段.留下.includes(p.phase)) return null;
+  // 我既不是留下的负责人、也不可能是任何人的确认人（不是系统管理员 / 条线总管理 / 谁的上级）：不用查候选（省一句）
+  if (p.ownerId !== me.id && !可能是确认人(org, me.id)) return null;
+  const 主 = p.ownerId;
+  const 候选们 = await 看全部(() => prisma.project.findMany({
+    where: { customerId: p.customerId, id: { not: p.id }, ownerId: { not: 主, notIn: [""] }, deletedAt: null, result: null, pooledAt: null, awaitAssignAt: null, phase: "线索" },
+    select: { ownerId: true, bizLine: true }, take: 30,
+  }));
+  const 我能发 = 是系统管理员(me, org) || p.ownerId === me.id
+    ? 候选们.length > 0
+    : 候选们.some((b) => b.ownerId && 算确认人(org, { ownerId: b.ownerId, bizLine: b.bizLine }).some((x) => x.userId === me.id));
+  return 我能发 ? {} : null;
+}
+
+/** 这个项目有一张等确认的跨负责人合并申请（当留下的或被并走的）：顶上那一行写等谁、验证计时暂停。没有给 null。人名现查，没读到的不写 */
+async function 跨并待确认of(me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>, projectId: string): Promise<项目详情["跨并待确认"]> {
+  const r = await 看全部(() => prisma.entProjectMergeRequest.findFirst({
+    where: { status: 跨并状态.待确认, expiresAt: { gt: new Date() }, OR: [{ fromProjectId: projectId }, { intoProjectId: projectId }] },
+    select: { id: true, fromProjectId: true, intoProjectId: true, byUserId: true, confirmerIds: true, fromOwnerId: true, expiresAt: true },
+  }));
+  if (!r) return null;
+  const 们 = (() => { try { return JSON.parse(r.confirmerIds) as { userId: string; 层级: string }[]; } catch { return []; } })();
+  const 另一 = r.fromProjectId === projectId ? r.intoProjectId : r.fromProjectId;
+  const [人们, 另项, 被并项] = await 看全部(() => Promise.all([
+    分段查(们.map((x) => x.userId), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    prisma.project.findFirst({ where: { id: 另一 }, select: { name: true } }),
+    prisma.project.findFirst({ where: { id: r.fromProjectId }, select: { bizLine: true } }),
+  ]));
+  const 叫 = new Map(人们.map((u) => [u.id, u.name]));
+  return {
+    requestId: r.id, 角色: r.fromProjectId === projectId ? "并走" : "留下", 另一个: 另项?.name || "另一个项目",
+    等: 们.map((x) => `${叫.get(x.userId) ?? "同事"}（${x.层级}）`).join("、"), 到期: r.expiresAt.toISOString(),
+    我发起: r.byUserId === me.id, 我确认: 是确认人of(org, r, 被并项?.bizLine, me.id),
+  };
 }

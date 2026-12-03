@@ -45,6 +45,7 @@ import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能恢复, type 谁 } from "./permissions";
 import { 公海别线的 } from "./pool-line-guard";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -211,6 +212,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } });
     if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } });
+    await 清历史隐藏标记(tx, p.customerId);
     return 跟进.id;
   });
 }

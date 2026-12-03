@@ -377,6 +377,31 @@ const 派生: Record<string, Record<string, string>> = {
     doneById: "谁了结的，系统打上",
     reason: "转让原因，发起时从字典「转让原因」里选（可不选），存当时的叫法，不改",
   },
+  /*
+    转让异议（2026-11-27，12-22 第 2 阶段，迁移 20261203210000-ent-transfer-objection）：一行 = 一位受影响的人对一次转让里一个对象的异议权，是「账」。
+    转让做成时系统记一行「可提」，本人在 /objections 提交一次（带「可提」条件，只成一次），之后只有裁定动作（B 段）推状态。没有直接改某一格的入口。
+  */
+  EntTransferObjection: {
+    ownerLogId: "哪次转让（换负责人记录），转让时定；项目合并类为空",
+    mergeId: "哪次项目合并（跨负责人并的合并记录），项目合并类异议才有，只建结构、流程另做",
+    customerId: "哪位客户，转让时定",
+    projectId: "哪个项目（项目异议才有），转让时定",
+    kind: "项目 / 客户 / 项目合并，转让或合并时定",
+    targetKey: "唯一键：项目 id 或 customer，转让时定",
+    targetName: "对象名（转让当时的叫法），转让时定",
+    objectorUserId: "谁有权提，转让时定",
+    operatorUserId: "让这次转让生效的人，转让时定；裁定人按他算",
+    toOwnerId: "转让当时的新负责人，转让时定",
+    status: "可提 → 待裁定 → 裁定结果，只有提异议、裁定两个动作能改",
+    expiresAt: "转让那一刻 + 30 天，转让时定",
+    reason: "异议理由，提交时写一次",
+    submittedAt: "提交那一刻，系统打上",
+    judgeIds: "裁定人们，提交时按「让变动生效那位的上一级」算好",
+    judgeRole: "裁定人是哪一级（条线总管理 / 系统管理员），提交时定",
+    judgeNote: "裁定说明（B 段），裁定时写",
+    judgedAt: "裁定那一刻（B 段），系统打上",
+    judgedById: "谁裁定的（B 段），系统打上",
+  },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
     kind: "首次 / 同步 / 定冲突，建批时定",
@@ -694,6 +719,14 @@ const 派生: Record<string, Record<string, string>> = {
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
+  EntProjectMergeRequest: {
+    fromProjectId: "被并走的项目，发起时系统写（lib/enterprise/project-merge-request.ts，迁移 20261203210100-ent-project-merge-request）", fromOwnerId: "被并走的原负责人，发起时系统取项目负责人",
+    intoProjectId: "留下的项目，发起时系统写", intoOwnerId: "留下项目的负责人，发起时系统取", customerId: "两个项目同属的客户，发起时系统取",
+    byUserId: "谁发起的，当前登录账号", confirmerIds: "确认人名单，发起时系统按原负责人的实线上级 / 同线条线总管理 / 系统管理员算", confirmerRole: "确认人是哪一级，系统写",
+    status: "待确认 / 执行中 / 已合并 / 已拒绝 / 已失效 / 已撤回，系统按确认、拒绝、到期、再判、撤回写", reason: "拒绝、失效、撤回的一句原因，系统写",
+    snapshot: "发起时两个项目的快照，系统写（确认时比四项）", at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算",
+    endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时为空）", mergeId: "确认后的合并单，系统写",
+  },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",
     projects: "他涉及的项目，系统写", status: "待同意 / 同意 / 拒绝，本人点", note: "拒绝时本人写的一句话", decidedAt: "本人同意 / 拒绝的那一刻，系统写",
@@ -764,6 +797,11 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       写入方: ["src/lib/project/import-history-db.ts"],
       说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
       仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
+    },
+    historyHideAt: {
+      写入方: ["src/lib/enterprise/history-hide.ts"],
+      说明: "历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻，公海页默认据此隐藏「全项目都没人动过」的客户；代码里只有 清历史隐藏标记 一处会清（写沟通、删 / 撤销 / 合并 / 软删重算的入口都调它，tests/history-hide-guard.test.ts 守着），没有编辑入口",
+      仓库外: "标记由服务方的一次性写入脚本（e62k-write，客户目录里）写，仓库里的代码不写；不进团队同步（企业版不同步）",
     },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],

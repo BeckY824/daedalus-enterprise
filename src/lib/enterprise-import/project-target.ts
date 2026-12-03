@@ -20,7 +20,7 @@ import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
-import { 提醒补底价 } from "../project/commission-db";
+import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 
 type Tx = Prisma.TransactionClient;
 
@@ -244,6 +244,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     await 卡点随项目换人(tx, id, 原.ownerId, 新负责人, 新负责人, 转让接手理由);
     await 将回收提醒跟着换人(tx, 原, 原.ownerId, 新负责人);
   }
+  // E-797 第 3 条：订单项目导入时分到（或换到）在职的人，没发过底价提醒就补发一次（每项目最多一次，去重键按项目）
+  if (有("ownerId") && 新负责人 !== 公海无负责人 && 新负责人 !== 原.ownerId) await 分到人补底价提醒(tx, [id]);
 }
 
 /* ───────────────────────── 撤回用 ───────────────────────── */
