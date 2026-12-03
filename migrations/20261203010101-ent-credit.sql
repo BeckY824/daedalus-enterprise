@@ -23,9 +23,11 @@ CREATE TABLE IF NOT EXISTS "EntCreditHold" (
     "points" INTEGER NOT NULL,
     "status" TEXT NOT NULL DEFAULT '冻结中',
     "ledgerOnly" BOOLEAN NOT NULL DEFAULT false,
+    "requestKey" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "closedAt" DATETIME
 );
+CREATE UNIQUE INDEX IF NOT EXISTS "EntCreditHold_requestKey_key" ON "EntCreditHold"("requestKey");
 CREATE INDEX IF NOT EXISTS "EntCreditHold_status_createdAt_idx" ON "EntCreditHold"("status", "createdAt");
 CREATE INDEX IF NOT EXISTS "EntCreditHold_userId_createdAt_idx" ON "EntCreditHold"("userId", "createdAt");
 CREATE TABLE IF NOT EXISTS "EntCreditSettle" (

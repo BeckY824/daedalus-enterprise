@@ -2,15 +2,24 @@
  * P2-L1 阶段 2：企业版点数账本骨架（入账 / 冻结 / 结算 / 退回 / 余额）。
  * 用户 id、入口名都是编造的。
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { fork, spawn } from "node:child_process";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 冻结, 结算, 退回, 余额 } from "@/lib/enterprise/credit";
+import { 入账, 冻结, 结算, 退回, 余额, 超时退回, 对账, 单笔上限 } from "@/lib/enterprise/credit";
+import { 库忙错误 } from "@/lib/check-then-write";
 
 const 记账 = { 点数只记账: true };
 
 beforeEach(async () => {
   await resetDb();
+});
+
+// 每个用例结尾都对一次账：余额 = 入账 − 结算 − 冻结中
+afterEach(async () => {
+  const r = await 对账();
+  expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
 });
 
 describe("入账与余额", () => {
@@ -185,4 +194,209 @@ describe("点数只记账", () => {
     expect(await 冻结({ 入口: "x", 用户: "u", 点数: 1, 授权: { 点数只记账: false } })).toMatchObject({ 状态: "余额不足" });
     expect(await 冻结({ 入口: "x", 用户: "u", 点数: 1, 授权: null })).toMatchObject({ 状态: "余额不足" });
   });
+});
+
+describe("输入校验", () => {
+  it("点数用安全整数校验、单笔上限 100 万：超出就抛错", async () => {
+    await expect(入账({ 点数: 单笔上限 + 1, 来源: "调整" })).rejects.toThrow("不能超过");
+    await expect(入账({ 点数: Number.MAX_SAFE_INTEGER + 2, 来源: "调整" })).rejects.toThrow();
+    await expect(入账({ 点数: Number.POSITIVE_INFINITY, 来源: "调整" })).rejects.toThrow();
+    await expect(冻结({ 入口: "x", 用户: "u", 点数: 2 ** 31 })).rejects.toThrow();
+    await 入账({ 点数: 单笔上限, 来源: "调整" });
+    expect(await 余额()).toBe(单笔上限);
+    const f = await 冻结({ 入口: "x", 用户: "u", 点数: 单笔上限 });
+    if (f.状态 !== "已冻结") throw new Error("应已冻结");
+    await expect(结算(f.冻结id, 单笔上限 + 1)).rejects.toThrow("不能超过");
+  });
+
+  it("入账来源运行时只认 月额 / 充值码 / 调整", async () => {
+    await expect(入账({ 点数: 1, 来源: "乱写" as never })).rejects.toThrow("入账来源");
+    await expect(入账({ 点数: 1, 来源: "" as never })).rejects.toThrow("入账来源");
+    expect(await prisma.entCreditGrant.count()).toBe(0);
+    for (const 来源 of ["月额", "充值码", "调整"] as const) await 入账({ 点数: 1, 来源 });
+    expect(await 余额()).toBe(3);
+  });
+});
+
+describe("冻结幂等键（请求号）", () => {
+  it("同一个请求号重复冻结，返回原来那笔，不冻第二笔、不再扣", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const a = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-1" });
+    const b = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-1" });
+    if (a.状态 !== "已冻结" || b.状态 !== "已冻结") throw new Error("应已冻结");
+    expect(b.冻结id).toBe(a.冻结id);
+    expect(b.重复).toBe(true);
+    expect(a.重复).toBeUndefined();
+    expect(await prisma.entCreditHold.count()).toBe(1);
+    expect(await 余额()).toBe(70);
+  });
+
+  it("并发同一个请求号只冻一笔；不同请求号各冻各的；不带请求号不受影响", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const 结果 = await Promise.all([1, 2, 3].map(() => 冻结({ 入口: "x", 用户: "u", 点数: 10, 请求号: "same" })));
+    expect(new Set(结果.map((r) => (r.状态 === "已冻结" ? r.冻结id : ""))).size).toBe(1);
+    await 冻结({ 入口: "x", 用户: "u", 点数: 10, 请求号: "other" });
+    await 冻结({ 入口: "x", 用户: "u", 点数: 10 });
+    await 冻结({ 入口: "x", 用户: "u", 点数: 10 });
+    expect(await prisma.entCreditHold.count()).toBe(4);
+    expect(await 余额()).toBe(60);
+  });
+
+  it("原来那笔已结算后，同请求号再冻结仍返回原笔、不再扣", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const a = await 冻结({ 入口: "x", 用户: "u", 点数: 30, 请求号: "r" });
+    if (a.状态 !== "已冻结") throw new Error("应已冻结");
+    await 结算(a.冻结id, 10);
+    const b = await 冻结({ 入口: "x", 用户: "u", 点数: 30, 请求号: "r" });
+    expect(b).toMatchObject({ 状态: "已冻结", 冻结id: a.冻结id, 余额: 90 });
+    expect(await prisma.entCreditHold.count()).toBe(1);
+  });
+
+  it("请求号空串抛错", async () => {
+    await expect(冻结({ 入口: "x", 用户: "u", 点数: 1, 请求号: "" })).rejects.toThrow("请求号");
+  });
+});
+
+describe("超时退回", () => {
+  const 回拨 = (id: string, 分钟: number) => prisma.entCreditHold.update({ where: { id }, data: { createdAt: new Date(Date.now() - 分钟 * 60_000) } });
+
+  it("只退创建早于该时刻、还冻结中的；新的、已结算的、已退回的不动；原因写「超时」", async () => {
+    await 入账({ 点数: 200, 来源: "月额" });
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const f = await 冻结({ 入口: "x", 用户: `u${i}`, 点数: 10 * (i + 1) });
+      if (f.状态 !== "已冻结") throw new Error("应已冻结");
+      ids.push(f.冻结id);
+    }
+    // 0 旧挂着、1 旧但已结算、2 旧但已退回、3 新的
+    for (const id of ids.slice(0, 3)) await 回拨(id, 120);
+    await 结算(ids[1], 5);
+    await 退回(ids[2], "手动");
+    const r = await 超时退回(new Date(Date.now() - 60 * 60_000));
+    expect(r).toEqual({ 笔数: 1, 点数: 10 });
+    expect((await prisma.entCreditHold.findUniqueOrThrow({ where: { id: ids[0] } })).status).toBe("已退回");
+    expect((await prisma.entCreditHold.findUniqueOrThrow({ where: { id: ids[3] } })).status).toBe("冻结中");
+    expect(await prisma.entCreditRefund.findFirstOrThrow({ where: { holdId: ids[0] } })).toMatchObject({ reason: "超时", points: 10 });
+    expect(await prisma.entCreditRefund.findFirstOrThrow({ where: { holdId: ids[2] } })).toMatchObject({ reason: "手动" });
+    expect(await 余额()).toBe(155); // 200 − 结算 5 − 仍冻结的 40
+  });
+
+  it("重复跑不重复退；没有悬挂时返回 0 笔", async () => {
+    await 入账({ 点数: 50, 来源: "月额" });
+    const f = await 冻结({ 入口: "x", 用户: "u", 点数: 20 });
+    if (f.状态 !== "已冻结") throw new Error("应已冻结");
+    await 回拨(f.冻结id, 10);
+    const 线 = new Date(Date.now() - 60_000);
+    expect(await 超时退回(线)).toEqual({ 笔数: 1, 点数: 20 });
+    expect(await 超时退回(线)).toEqual({ 笔数: 0, 点数: 0 });
+    expect(await 余额()).toBe(50);
+    expect(await prisma.entCreditRefund.count()).toBe(1);
+  });
+
+  it("超时退回之后才到的结算返回「已处理」，不记账（口径待 Even 定）", async () => {
+    await 入账({ 点数: 50, 来源: "月额" });
+    const f = await 冻结({ 入口: "x", 用户: "u", 点数: 20 });
+    if (f.状态 !== "已冻结") throw new Error("应已冻结");
+    await 回拨(f.冻结id, 10);
+    await 超时退回(new Date());
+    expect(await 结算(f.冻结id, 20)).toEqual({ 状态: "已处理" });
+    expect(await prisma.entCreditSettle.count()).toBe(0);
+    expect(await 余额()).toBe(50);
+  });
+
+  it("超时退回和迟到的结算并发：只有一边收口，对账成立", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const f = await 冻结({ 入口: "x", 用户: "u", 点数: 10 });
+      if (f.状态 !== "已冻结") throw new Error("应已冻结");
+      await 回拨(f.冻结id, 10);
+      ids.push(f.冻结id);
+    }
+    await Promise.all([超时退回(new Date()), ...ids.map((id) => 结算(id, 4))]);
+    expect(await prisma.entCreditHold.count({ where: { status: "冻结中" } })).toBe(0);
+    expect((await prisma.entCreditSettle.count()) + (await prisma.entCreditRefund.count())).toBe(6);
+  });
+});
+
+describe("对账", () => {
+  it("四个数、公式成立；对不上时报不成立", async () => {
+    expect(await 对账()).toEqual({ 入账: 0, 结算: 0, 冻结中: 0, 余额: 0, 成立: true });
+    await 入账({ 点数: 100, 来源: "月额" });
+    const a = await 冻结({ 入口: "x", 用户: "u", 点数: 30 });
+    await 冻结({ 入口: "x", 用户: "u", 点数: 20 });
+    if (a.状态 !== "已冻结") throw new Error("应已冻结");
+    await 结算(a.冻结id, 45); // 超额 15，余额 100-45-20 = 35
+    expect(await 对账()).toEqual({ 入账: 100, 结算: 45, 冻结中: 20, 余额: 35, 成立: true });
+  });
+
+  it("有人绕过账本直改余额，对账能看出来", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    await prisma.entCreditAccount.update({ where: { id: "pool" }, data: { balance: { decrement: 7 } } });
+    expect(await 对账()).toMatchObject({ 入账: 100, 余额: 93, 成立: false });
+    await prisma.entCreditAccount.update({ where: { id: "pool" }, data: { balance: 100 } }); // 还原，别让 afterEach 报
+  });
+});
+
+describe("错误形态", () => {
+  it("写锁被别的进程占着超过重试窗口：抛 库忙错误（系统正忙），不是 Prisma 原始错；放锁后恢复", async () => {
+    await 入账({ 点数: 10, 来源: "月额" });
+    // 占锁必须在另一个进程里：同进程里 node:sqlite 关库会把 Prisma 的 WAL 收掉（tests/customer-no.test.ts 里写过）
+    const 库 = new URL(process.env.DATABASE_URL!.replace(/\?.*$/, "")).pathname;
+    const 代码 = `const { DatabaseSync } = require("node:sqlite");
+      const db = new DatabaseSync(process.env.DB);
+      db.exec("PRAGMA busy_timeout = 0; BEGIN IMMEDIATE");
+      process.stdout.write("HELD\\n");
+      process.stdin.once("data", () => { db.exec("ROLLBACK"); db.close(); process.exit(0); });`;
+    const 占 = spawn(process.execPath, ["--no-warnings", "-e", 代码], { env: { ...process.env, DB: 库 }, stdio: ["pipe", "pipe", "inherit"] });
+    const 退了 = new Promise<void>((ok) => 占.once("exit", () => ok()));
+    try {
+      await new Promise<void>((ok, no) => {
+        占.stdout!.on("data", (b) => String(b).includes("HELD") && ok());
+        占.once("exit", () => no(new Error("占锁进程提前退出")));
+      });
+      const e = await 冻结({ 入口: "x", 用户: "u", 点数: 1 }).then(() => null, (x: unknown) => x);
+      expect(e).toBeInstanceOf(库忙错误);
+      expect((e as Error).message).toBe("系统正忙，请稍后再试");
+    } finally {
+      占.stdin!.write("x\n");
+      await 退了;
+    }
+    expect(await 余额()).toBe(10);
+    expect(await 冻结({ 入口: "x", 用户: "u", 点数: 1 })).toMatchObject({ 状态: "已冻结", 余额: 9 });
+  }, 180_000);
+});
+
+describe("多进程真并发", () => {
+  it("4 个子进程各自连同一个库，同时冻结 / 结算 / 退回：不抛原始错、不超扣、对账成立", async () => {
+    await 入账({ 点数: 500, 来源: "月额" });
+    const 子 = path.resolve(__dirname, "ent-credit-child.ts");
+    const 跑 = (号: number) =>
+      new Promise<{ 已冻结: number; 余额不足: number; 已结算: number; 已退回: number; 错: string[] }>((ok, no) => {
+        const c = fork(子, [String(号), "30"], { execArgv: ["--import", "tsx"], stdio: ["ignore", "pipe", "pipe", "ipc"], env: { ...process.env } });
+        let 出 = "";
+        let 错 = "";
+        c.stdout!.on("data", (b) => (出 += b));
+        c.stderr!.on("data", (b) => (错 += b));
+        c.once("exit", (code) => {
+          const m = 出.match(/RESULT (.*)/);
+          if (!m) return no(new Error(`子进程 ${号} 退出 ${code}：${出}${错}`));
+          ok(JSON.parse(m[1]));
+        });
+      });
+    const 结果 = await Promise.all([1, 2, 3, 4].map(跑));
+    for (const r of 结果) {
+      // 允许撞锁：但只能是「系统正忙」，不许有 Prisma 原始错
+      for (const e of r.错) expect(e).toMatch(/^库忙错误:系统正忙/);
+    }
+    const 对 = await 对账();
+    expect(对.成立).toBe(true);
+    expect(对.冻结中).toBe(0);
+    expect(await prisma.entCreditHold.count({ where: { status: "冻结中" } })).toBe(0);
+    const 成功冻结 = 结果.reduce((n, r) => n + r.已冻结, 0);
+    const 收口 = (await prisma.entCreditSettle.count()) + (await prisma.entCreditRefund.count());
+    expect(收口).toBe(await prisma.entCreditHold.count());
+    expect(成功冻结).toBeGreaterThanOrEqual(收口);
+    expect(成功冻结).toBeGreaterThan(40);
+  }, 180_000);
 });

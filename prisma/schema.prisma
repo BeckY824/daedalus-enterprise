@@ -2675,6 +2675,8 @@ model EntCreditHold {
   status    String    @default("冻结中")
   /// 只记账模式下冻结（余额可能因此为负）
   ledgerOnly Boolean   @default(false)
+  /// 幂等键（可空）：同一个请求号重复冻结返回原来那笔
+  requestKey String?   @unique
   createdAt DateTime  @default(now())
   closedAt  DateTime?
 

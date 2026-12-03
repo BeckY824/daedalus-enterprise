@@ -5,33 +5,41 @@
  * 多进程安全靠条件 UPDATE：余额只在 EntCreditAccount("pool") 一行上改，
  *   - 冻结：UPDATE … SET balance = balance - n WHERE balance >= n，改到 0 行 = 余额不足；
  *   - 结算 / 退回：先 UPDATE 冻结行 WHERE status = '冻结中'，改到 1 行才继续，所以同一笔冻结只能收口一次。
- * 每个函数一个短事务，不在事务里做任何网络调用或等待。
+ * 每个函数一个短事务，不在事务里做任何网络调用或等待。事务一律走 lib/check-then-write 的 查完再写：
+ *   写锁超时 / 撞别的进程的写入会重来，几轮都不行抛 库忙错误（「系统正忙，请稍后再试」），不把 Prisma 原始错误甩给调用方。
  *
  * 规则：
- *   - 点数都是整数；冻结 / 结算的点数 < 0 或非整数（NaN 等）一律抛错，不静默取整；结算的实耗 0 允许（全额退回差额）。
+ *   - 点数都是安全整数、单笔不超过 100 万；冻结 / 结算的点数 < 0、非整数（NaN 等）、超上限一律抛错，不静默取整；结算的实耗 0 允许（全额退回差额）。
  *   - 结算 > 冻结：超出部分照扣，不拦、不退单（已经发生的消耗必须入账），余额可能因此变负；结算行同时记 points（实耗）和 frozen，超额 = points - frozen。
  *   - 结算 < 冻结：差额退回余额。
  *   - 点数只记账（授权 点数只记账 = true）：冻结永不因余额不足拒绝，余额可以为负，其余记账照常。
+ *   - 冻结可带「请求号」（幂等键）：同一个请求号再冻结，返回原来那笔，不冻第二笔。
+ *   - 超时退回：创建早于某时刻、还「冻结中」的冻结一律退回（原因「超时」）。没挂定时任务，只有函数。
  *   - 同一笔冻结第二次结算 / 退回、对已结算的冻结退回，返回「已处理」，不动余额。
  */
 import { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
 import type { 授权 } from "@/lib/license";
 
 const 池 = "pool";
 
+/** 单笔点数上限（入账 / 冻结 / 结算实耗都认） */
+export const 单笔上限 = 1_000_000;
+const 入账来源 = ["月额", "充值码", "调整"] as const;
+export type 入账来源类型 = (typeof 入账来源)[number];
+
 type 记账选项 = { 授权?: Pick<授权, "点数只记账"> | null };
+type Tx = Prisma.TransactionClient;
 
 function 要整数(n: number, 名: string, 允许零: boolean) {
-  if (!Number.isInteger(n) || n < 0 || (!允许零 && n === 0)) throw new Error(`${名}要${允许零 ? "非负" : "正"}整数`);
+  if (!Number.isSafeInteger(n) || n < 0 || (!允许零 && n === 0)) throw new Error(`${名}要${允许零 ? "非负" : "正"}整数`);
+  if (n > 单笔上限) throw new Error(`${名}单笔不能超过 ${单笔上限}`);
 }
 
-async function 确保账户(db: Pick<typeof prisma, "entCreditAccount">) {
-  try {
-    await db.entCreditAccount.create({ data: { id: 池, balance: 0 } });
-  } catch (e) {
-    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
-  }
+/** 账户行不存在就建（在调用方的事务里，写锁已拿到，不会两边同时建） */
+async function 确保账户(tx: Tx) {
+  await tx.entCreditAccount.upsert({ where: { id: 池 }, create: { id: 池, balance: 0 }, update: {} });
 }
 
 export async function 余额(): Promise<number> {
@@ -40,24 +48,36 @@ export async function 余额(): Promise<number> {
 }
 
 /** 入账：月额下发、充值码、人工调整。返回入账后的余额 */
-export async function 入账(参数: { 点数: number; 来源: "月额" | "充值码" | "调整"; 备注?: string; 操作人?: string }): Promise<{ 入账id: string; 余额: number }> {
+export async function 入账(参数: { 点数: number; 来源: 入账来源类型; 备注?: string; 操作人?: string }): Promise<{ 入账id: string; 余额: number }> {
   要整数(参数.点数, "入账点数", false);
-  await 确保账户(prisma);
-  return prisma.$transaction(async (tx) => {
+  if (!(入账来源 as readonly string[]).includes(参数.来源)) throw new Error(`入账来源只认 ${入账来源.join(" / ")}`);
+  return 查完再写(async (tx) => {
+    await 确保账户(tx);
     const g = await tx.entCreditGrant.create({ data: { accountId: 池, points: 参数.点数, source: 参数.来源, note: 参数.备注 ?? null, operatorId: 参数.操作人 ?? null } });
     const a = await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 参数.点数 } } });
     return { 入账id: g.id, 余额: a.balance };
   });
 }
 
-export type 冻结结果 = { 状态: "已冻结"; 冻结id: string; 余额: number } | { 状态: "余额不足"; 需要: number; 余额: number };
+export type 冻结结果 = { 状态: "已冻结"; 冻结id: string; 余额: number; 重复?: true } | { 状态: "余额不足"; 需要: number; 余额: number };
 
-/** 冻结（预扣）。余额不足返回「余额不足」、什么都不写；只记账模式不拦，余额可变负 */
-export async function 冻结(参数: { 入口: string; 用户: string; 点数: number } & 记账选项): Promise<冻结结果> {
+/**
+ * 冻结（预扣）。余额不足返回「余额不足」、什么都不写；只记账模式不拦，余额可变负。
+ * 请求号（可选，幂等键）：同一个请求号已冻结过，返回原来那笔（带 重复: true），不再冻第二笔、不动余额
+ */
+export async function 冻结(参数: { 入口: string; 用户: string; 点数: number; 请求号?: string } & 记账选项): Promise<冻结结果> {
   要整数(参数.点数, "冻结点数", false);
+  if (参数.请求号 !== undefined && !参数.请求号) throw new Error("请求号不能是空串");
   const 只记账 = 参数.授权?.点数只记账 === true;
-  await 确保账户(prisma);
-  return prisma.$transaction(async (tx) => {
+  return 查完再写(async (tx) => {
+    await 确保账户(tx);
+    if (参数.请求号) {
+      const 旧 = await tx.entCreditHold.findUnique({ where: { requestKey: 参数.请求号 } });
+      if (旧) {
+        const a = await tx.entCreditAccount.findUniqueOrThrow({ where: { id: 池 } });
+        return { 状态: "已冻结" as const, 冻结id: 旧.id, 余额: a.balance, 重复: true as const };
+      }
+    }
     if (只记账) {
       await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { decrement: 参数.点数 } } });
     } else {
@@ -67,7 +87,7 @@ export async function 冻结(参数: { 入口: string; 用户: string; 点数: n
         return { 状态: "余额不足" as const, 需要: 参数.点数, 余额: a?.balance ?? 0 };
       }
     }
-    const h = await tx.entCreditHold.create({ data: { accountId: 池, entry: 参数.入口, userId: 参数.用户, points: 参数.点数, ledgerOnly: 只记账 } });
+    const h = await tx.entCreditHold.create({ data: { accountId: 池, entry: 参数.入口, userId: 参数.用户, points: 参数.点数, ledgerOnly: 只记账, requestKey: 参数.请求号 ?? null } });
     const a = await tx.entCreditAccount.findUniqueOrThrow({ where: { id: 池 } });
     return { 状态: "已冻结" as const, 冻结id: h.id, 余额: a.balance };
   });
@@ -75,10 +95,15 @@ export async function 冻结(参数: { 入口: string; 用户: string; 点数: n
 
 export type 收口结果 = { 状态: "已结算"; 实耗: number; 冻结: number; 超额: number; 余额: number } | { 状态: "已退回"; 点数: number; 余额: number } | { 状态: "已处理" | "没有这笔冻结" };
 
-/** 结算：按实耗。实耗 > 冻结额时超出部分照扣（不拦），< 冻结额时差额退回余额 */
+/**
+ * 结算：按实耗。实耗 > 冻结额时超出部分照扣（不拦），< 冻结额时差额退回余额。
+ *
+ * 待 Even 定：冻结已被「超时退回」收口之后，AI 才真的返回、迟到的结算拿到「已处理」——这次消耗目前**不记账**。
+ * 另一种口径是超时退回后迟到结算仍补记一笔（超额部分照扣）；没定之前按「已处理」返回。
+ */
 export async function 结算(冻结id: string, 实耗: number): Promise<Extract<收口结果, { 状态: "已结算" | "已处理" | "没有这笔冻结" }>> {
   要整数(实耗, "实耗点数", true);
-  return prisma.$transaction(async (tx) => {
+  return 查完再写(async (tx) => {
     const h = await tx.entCreditHold.findUnique({ where: { id: 冻结id } });
     if (!h) return { 状态: "没有这笔冻结" as const };
     const r = await tx.entCreditHold.updateMany({ where: { id: 冻结id, status: "冻结中" }, data: { status: "已结算", closedAt: new Date() } });
@@ -92,7 +117,7 @@ export async function 结算(冻结id: string, 实耗: number): Promise<Extract<
 
 /** 退回：失败全退，冻结额原数回到余额 */
 export async function 退回(冻结id: string, 原因?: string): Promise<Extract<收口结果, { 状态: "已退回" | "已处理" | "没有这笔冻结" }>> {
-  return prisma.$transaction(async (tx) => {
+  return 查完再写(async (tx) => {
     const h = await tx.entCreditHold.findUnique({ where: { id: 冻结id } });
     if (!h) return { 状态: "没有这笔冻结" as const };
     const r = await tx.entCreditHold.updateMany({ where: { id: 冻结id, status: "冻结中" }, data: { status: "已退回", closedAt: new Date() } });
@@ -100,5 +125,41 @@ export async function 退回(冻结id: string, 原因?: string): Promise<Extract
     const a = await tx.entCreditAccount.update({ where: { id: h.accountId }, data: { balance: { increment: h.points } } });
     await tx.entCreditRefund.create({ data: { holdId: h.id, entry: h.entry, userId: h.userId, points: h.points, reason: 原因 ?? null } });
     return { 状态: "已退回" as const, 点数: h.points, 余额: a.balance };
+  });
+}
+
+/**
+ * 超时退回：创建早于「早于」、状态还是「冻结中」的冻结（进程崩溃 / 部署重启 / 调用方漏收口留下的悬挂冻结）一律退回，原因「超时」。
+ * 逐笔走 退回()（各自一个短事务，复用条件 UPDATE），和迟到的结算天然互斥：谁先改到状态谁赢，后到的拿「已处理」。
+ * 只是函数，没挂定时任务。返回这次退回了几笔、共多少点
+ */
+export async function 超时退回(早于: Date): Promise<{ 笔数: number; 点数: number }> {
+  const 悬挂 = await prisma.entCreditHold.findMany({ where: { status: "冻结中", createdAt: { lt: 早于 } }, select: { id: true }, orderBy: { createdAt: "asc" } });
+  let 笔数 = 0;
+  let 点数 = 0;
+  for (const { id } of 悬挂) {
+    const r = await 退回(id, "超时");
+    if (r.状态 === "已退回") {
+      笔数++;
+      点数 += r.点数;
+    }
+  }
+  return { 笔数, 点数 };
+}
+
+export type 对账结果 = { 入账: number; 结算: number; 冻结中: number; 余额: number; 成立: boolean };
+
+/** 对账：余额 == 入账总和 − 结算（实耗）总和 − 冻结中总和。在一个事务里取数，几个数是同一时刻的 */
+export async function 对账(): Promise<对账结果> {
+  return 查完再写(async (tx) => {
+    const g = await tx.entCreditGrant.aggregate({ _sum: { points: true } });
+    const s = await tx.entCreditSettle.aggregate({ _sum: { points: true } });
+    const h = await tx.entCreditHold.aggregate({ where: { status: "冻结中" }, _sum: { points: true } });
+    const a = await tx.entCreditAccount.findUnique({ where: { id: 池 } });
+    const 入 = g._sum.points ?? 0;
+    const 结 = s._sum.points ?? 0;
+    const 冻 = h._sum.points ?? 0;
+    const 余 = a?.balance ?? 0;
+    return { 入账: 入, 结算: 结, 冻结中: 冻, 余额: 余, 成立: 余 === 入 - 结 - 冻 };
   });
 }

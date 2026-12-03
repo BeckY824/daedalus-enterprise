@@ -422,6 +422,7 @@ const 派生: Record<string, Record<string, string>> = {
     points: "冻结点数，冻结时定",
     status: "冻结中 → 已结算 / 已退回，只有结算、退回两个动作能改（带「冻结中」条件，只成一次）",
     ledgerOnly: "冻结时是不是只记账模式，冻结时定",
+    requestKey: "幂等键（可空、唯一），冻结时由调用方带，之后不改",
     closedAt: "结算 / 退回那一刻，系统打上",
   },
   EntCreditSettle: {
