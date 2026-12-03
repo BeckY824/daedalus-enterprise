@@ -243,8 +243,11 @@ export async function 读的我(db: PrismaClient): Promise<谁 | null> {
  * 「全」= 企业版虚线下属的（跟进也不能加）、市场成员相关的（10-31）、只因进了项目组看得到的（V3.5.1；后两种按 别人的 认，要带 id）。老板、没进团队、自己的、公海的都是 false
  */
 export async function 只读客户(db: PrismaClient, c: { id?: string; salesOwnerId: string | null; channelOwnerId?: string | null; pool?: unknown }): Promise<false | "加跟进" | "全"> {
-  const { 我, 互看, 读, 市场, 别人的 } = await 现在的限定(db);
+  const x = await 现在的限定(db);
+  const { 我, 互看, 读, 市场, 别人的 } = x;
   if (!我 || 看得到(c, 我)) return false;
+  // 教练叠加（12-03）：读到全部、写只在别的角色那一份里；看得到、写不到的（同事的客户）= 只读
+  if (x.全看) return c.id && (await 全看里写不到的(db, x, [c.id])).length ? "全" : false;
   if (读) return "全";
   // 市场成员相关的、只因进了项目组看得到的（V3.5.1）：只认 别人的（自己负责的项目挂着的客户不算只读，在项目下记沟通）
   if (市场 || !互看) return c.id && 别人的.has(c.id) ? "全" : false;
@@ -268,6 +271,44 @@ async function 全看里写不到的(db: PrismaClient, x: 限定, ids: string[])
   if (!条件) return [];
   const 写得到 = new Set((await 分段查(ids, (段) => db.customer.findMany({ where: { AND: [{ id: { in: 段 } }, 条件] }, select: { id: true } }))).map((c) => c.id));
   return ids.filter((id) => !写得到.has(id));
+}
+
+/**
+ * 教练叠加的人「写得到的客户」编号（号码搜索只认这些，lib/search-keyword.ts 叠加号码范围）。不是叠加的人、或写范围不限（条件为空）回 null。
+ * 事务外用（db 传底层 defaultClient）
+ */
+export async function 叠加写范围(db: PrismaClient): Promise<string[] | null> {
+  const x = await 现在的限定(db);
+  if (!x.全看 || !x.我) return null;
+  const 条件 = 写范围条件("Customer", { ...x, 我: x.我 });
+  if (!条件) return null;
+  return (await db.customer.findMany({ where: 条件, select: { id: true } })).map((c) => c.id);
+}
+
+/** 交互式事务里不能另查（SQLite 只有一条连接）：叠加的人开事务前先把「写得到的客户」和「进了组的项目挂的客户」算好，事务里按它判 */
+type 事务写集 = { 写得到: Set<string> | null };
+const 事务写集合 = 全进程上下文<事务写集>("限定层事务写集");
+async function 算事务写集(db: PrismaClient, x: 限定): Promise<事务写集 | null> {
+  if (!x.全看 || !x.我) return null;
+  const 写 = await 叠加写范围(db);
+  return { 写得到: 写 ? new Set(写) : null };
+}
+
+/**
+ * 教练叠加的人在别人客户下新建：联系人、待办、跟进计划、线索、项目、商机、沟通……一律拦（数据层，AI / MCP / server action 都过这里，不靠页面的 客户事项挡）。
+ * 进了组的项目挂的客户：沟通照旧走项目的入口（记项目沟通，限定层之外按 能往项目记沟通 判），这里和别的组员一样不放
+ */
+async function 拦全看下新建(db: PrismaClient, x: 限定, model: string, args: 查询参数, operation: string) {
+  if (!x.我 || (!范围父表[model] && model !== "Project")) return;
+  const 数据 = operation === "upsert" ? [args.create, args.where] : Array.isArray(args.data) ? args.data : [args.data];
+  const ids = [...new Set(数据.map(挂的客户).filter((i): i is string => !!i))];
+  if (!ids.length) return;
+  let 写不到: string[];
+  const 集 = 事务写集合.getStore();
+  if (集) 写不到 = 集.写得到 ? ids.filter((i) => !集.写得到!.has(i)) : [];
+  else if (事务里.getStore()) 写不到 = ids; // 事务里没算好集：宁可拦
+  else 写不到 = await 全看里写不到的(db, x, ids);
+  if (写不到.length) throw new 只读错误(x.话);
 }
 
 /** 只读客户被挡时那一句：企业版虚线下属用 虚线只读话、市场成员相关用 市场只读话，团队版互看用 只读错误 的默认话 */
@@ -390,7 +431,7 @@ export async function 项目读条件(db: PrismaClient): Promise<Record<string, 
 
 async function 读条件of(db: PrismaClient, model: "Customer" | "Project"): Promise<Record<string, unknown> | null> {
   const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 全看 } = await 现在的限定(db);
-  if (!我 || 全看) return 公海回避 && !全看 ? 只回避条件(model, 公海回避) : null;
+  if (!我 || 全看) return 公海回避 ? 只回避条件(model, 公海回避) : null;
   return 限定条件(model, 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, model === "Project" ? 待分配放开 : undefined, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
 }
 
@@ -890,6 +931,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 有只读 = !!全看 || 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || !!创建人客户 || 别人的.size > 0;
           const 读谁 = 读 ?? 我;
           const 读互看 = !读 && 互看;
+          if (全看 && 新建操作.has(operation)) await 拦全看下新建(db, { 我, 本人, 话, 全看 } as 限定, model, (args ?? {}) as 查询参数, operation);
           if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话);
           // 只读的客户这一张：一眼认得出，不用等数据库回「找不到」
           if (有只读 && model === "Customer" && 单条改删.has(operation)) {
@@ -897,12 +939,15 @@ export function 加上限定(db: PrismaClient): PrismaClient {
             if (typeof id === "string" && 别人的.has(id)) throw new 只读错误(话);
           }
           // 带出来的关联都是读：市场那段跟着放开。写（改、删）照旧只按 我，市场相关的改不到
-          const a = 限定关联(model, (args ?? {}) as 查询参数, (m) => 全看 ? null : 限定条件(m, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户));
+          const a = 限定关联(model, (args ?? {}) as 查询参数, (m) => 全看 ? (公海回避 ? 只回避条件(m, 公海回避) : null) : 限定条件(m, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, false, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户));
           const 线索放 = 线索全看 && model === "Lead";
-          const 条件 = !限定的操作.has(operation) ? null : 线索放 || 写操作.has(operation) ? 写范围条件(model, { 我, 线索全看, 线索圈, 公海回避, 本人 }) : 全看 ? null : 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, model === "Customer" && 限在非公海(a.where), 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
+          const 条件 = !限定的操作.has(operation) ? null : 线索放 || 写操作.has(operation) ? 写范围条件(model, { 我, 线索全看, 线索圈, 公海回避, 本人 }) : 全看 ? (公海回避 ? 只回避条件(model, 公海回避, model === "Customer" && 限在非公海(a.where)) : null) : 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, model === "Customer" && 限在非公海(a.where), 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户);
           // 原来的 where 原样摊开、条件并进 AND：findUnique / update / delete 要求唯一键留在最外层
           const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
-          const q = 写操作.has(operation) ? q0.finally(记一次写库) : q0;
+          let q = 写操作.has(operation) ? q0.finally(记一次写库) : q0;
+          // 事务里新建的客户算他写得到的（同一次事务里接着在它下面建联系人、项目）
+          const 集 = 全看 && model === "Customer" && operation === "create" ? 事务写集合.getStore() : undefined;
+          if (集?.写得到) q = q.then((r) => { const id = (r as { id?: unknown } | null)?.id; if (typeof id === "string") 集.写得到!.add(id); return r; });
           if (!有只读 || !条件 || !单条改删.has(operation)) return q;
           try {
             return await q;
@@ -944,11 +989,14 @@ export function 加上限定(db: PrismaClient): PrismaClient {
         await 现在的限定(db).catch(() => {});
         // 看全部() 里开事务：上面那句直接回不限定、没算真身的范围，管理员只读拦要的那份也先算好
         await 只读的话(db).catch(() => {});
+        // 教练叠加的人：事务里不能另查，写得到的客户先算好（拦全看下新建 用）
+        const 写集 = await 现在的限定(db).then((x) => 算事务写集(db, x)).catch(() => null);
         // 交互式事务里的写一做完就加了写库版本，可事务还没提交：这期间别人读到的提交前旧数会带着新版本号进公海分组缓存。
         // 事务结束（提交或回滚）再记一次，那份就作废（enterprise/pool-count-cache.ts）。数组式的同样收尾，多记一次无妨
         try {
           // 标上「在事务里」：限定层里要另查一句的（待分配只读提示前的数一下）看到它就不查，免得等事务手里那条连接
-          return await 事务里.run(true, () => (v as (...x: unknown[]) => Promise<unknown>).apply(t, a));
+          const 跑 = () => 事务里.run(true, () => (v as (...x: unknown[]) => Promise<unknown>).apply(t, a));
+          return await (写集 ? 事务写集合.run(写集, 跑) : 跑());
         } finally {
           记一次写库();
         }

@@ -159,9 +159,30 @@ export async function 客户名索引式(词: string): Promise<string | null> {
  */
 export async function 号码藏着(userId?: string): Promise<boolean> {
   if (!企业版()) return false;
+  if (await 号码藏着不含叠加(userId)) return true;
+  // 教练叠加（12-03）：电话对他不藏，可他读到全部——按号码搜不能把同事的客户搜出来。AI、联系人页、项目列表这些走这里的一律不按号码比；
+  // 客户列表、全局搜索、手机号筛选走 叠加号码范围 精确到他写得到的客户（客户关键词SQL、客户号码SQL）
+  return (await 叠加号码范围(userId)).叠;
+}
+
+/** 字段权限把电话设成「藏」（不含教练叠加那一条，见 号码藏着） */
+export async function 号码藏着不含叠加(userId?: string): Promise<boolean> {
+  if (!企业版()) return false;
   const { 字段权限of } = await import("./enterprise/field-perm");
   return (await 字段权限of(userId))("电话") === "藏";
 }
+
+/** 教练叠加的人：按号码只能搜到他写得到的客户（同事的客户电话他只读、打码）。ids = 写得到的客户编号；不是叠加的人 叠 = false */
+export async function 叠加号码范围(userId?: string): Promise<{ 叠: false } | { 叠: true; ids: string[] }> {
+  if (!企业版()) return { 叠: false };
+  const { 叠加写范围 } = await import("./team-scope");
+  const { defaultClient } = await import("./prisma");
+  const 取 = () => 叠加写范围(defaultClient);
+  const r = userId ? await (await import("./enterprise/visibility")).以谁的身份(userId, 取) : await 取();
+  return r ? { 叠: true, ids: r } : { 叠: false };
+}
+/** 这些客户编号合成一句 c.id IN (…)，用 json_each 一个参数带整串（不爆 SQLite 变量上限） */
+const 限编号 = (ids: string[]) => ({ sql: `c.id IN (SELECT value FROM json_each(?))`, values: [JSON.stringify(ids)] });
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */
 export function 客户id集合(ids: readonly string[]): Prisma.CustomerWhereInput {
@@ -240,11 +261,19 @@ export async function 子表微信联系人ids(词: string): Promise<string[]> {
  * 电话「藏」着的人（字段权限，Y27，同 号码藏着）不按号码比：返回 null，调用方当没筛（页面上也不摆这一项）；
  * 不像号码的（带字母、不到 3 位数字）返回一个谁都不中的条件。只给客户 id，行照旧经限定层取，可见范围不放宽
  */
-export async function 客户号码SQL(raw: unknown, userId?: string): Promise<{ sql: string; values: string[] } | null> {
+export async function 客户号码SQL(raw: unknown, userId?: string, _不限范围 = false): Promise<{ sql: string; values: string[] } | null> {
   const k = 搜索词(raw);
-  if (!k || (await 号码藏着(userId))) return null;
+  if (!k || (await 号码藏着不含叠加(userId))) return null;
+  const 叠 = _不限范围 ? { 叠: false as const } : await 叠加号码范围(userId);
   const phone = 号码片段(k);
   if (!phone) return { sql: "(0)", values: [] };
+  if (叠.叠) {
+    // 教练叠加：只在他写得到的客户里按号码找
+    const 全 = await 客户号码SQL(raw, userId, true);
+    if (!全) return null;
+    const 限 = 限编号(叠.ids);
+    return { sql: `(${全.sql} AND ${限.sql})`, values: [...全.values, ...限.values] };
+  }
   const p = 包含模式(phone);
   // 企业版客户没有电话（E-260）：客户电话那一句不比，号码都在联系人上（下面联系人两句）
   const 比客户电话 = !企业版();
@@ -295,10 +324,17 @@ export async function 客户号码条件(raw: unknown, userId?: string): Promise
 export async function 客户关键词SQL(raw: unknown, onlyPicker = false, userId?: string, 另比?: 另比一词): Promise<关键词段 | null> {
   const 词们 = 拆搜索词(raw);
   if (!词们.length) return null;
-  const 藏号 = await 号码藏着(userId);
+  const 藏号 = await 号码藏着不含叠加(userId);
+  const 叠 = 藏号 ? { 叠: false as const } : await 叠加号码范围(userId);
   const 段们: 关键词段[] = [];
   for (const k of 词们) {
-    const w = await 一个词SQL(k, onlyPicker, 藏号);
+    let w = await 一个词SQL(k, onlyPicker, 藏号 || 叠.叠);
+    if (叠.叠) {
+      // 教练叠加：号码那几句只在他写得到的客户里比（不按号码的那些句子照常，同事的客户按名字仍搜得到）
+      const 含号 = await 一个词SQL(k, onlyPicker, false);
+      const 限 = 限编号(叠.ids);
+      w = { sql: `(${w.sql} OR (${含号.sql} AND ${限.sql}))`, values: [...w.values, ...含号.values, ...限.values], ...(w.走索引 && 含号.走索引 ? { 走索引: true as const } : {}) };
+    }
     const 另 = 另比 ? await 另比(k) : null;
     // 另比的那一段也是 c.id IN (…)，接在 OR 里不改走不走索引
     段们.push(另 ? { sql: `(${w.sql} OR ${另.sql})`, values: [...w.values, ...另.values], ...(w.走索引 ? { 走索引: true as const } : {}) } : w);
