@@ -287,6 +287,58 @@ describe("公海号码型客户名", () => {
     expect(自).toBeNull();
   });
 
+  it("get_customer 按名：公海号码名片段不中，整号命中且回话打码", async () => {
+    const 号 = "13812345678";
+    const id = "e772m";
+    await raw.customer.create({ data: { id, name: 号, phone: "", salesOwnerId: 销售.id, followStatus: "待跟进", bizLine: "内贸", school: "甲校" } });
+    await raw.customerPool.create({ data: { customerId: id, reason: "手动", at: new Date(Date.UTC(2026, 9, 3)) } });
+    try {
+      // 原负责人回避看不到自己放进公海的这位；换一位销售来查
+      当(接手);
+      const 片 = await 以谁的身份(接手.id, () => TOOL_MAP.get("get_customer")!.run({ name: "1381" }, ctx(接手)));
+      const 片文 = 全文(片);
+      expect(片文).not.toContain(号);
+      expect(片文).not.toContain(id);
+      const 整 = await 以谁的身份(接手.id, () => TOOL_MAP.get("get_customer")!.run({ name: 号 }, ctx(接手)));
+      const 整文 = 全文(整);
+      expect(整文).toContain(id);
+      expect(整文).toContain(码(号));
+      expect(整文).not.toContain(号);
+    } finally {
+      await raw.customerPool.deleteMany({ where: { customerId: id } });
+      await raw.customer.deleteMany({ where: { id } });
+    }
+  });
+
+  it("公海客户改档案或改状态不出卡，回话里没有原号", async () => {
+    const 号 = "13812345678";
+    const id = "e772m";
+    await raw.customer.create({ data: { id, name: 号, phone: "", salesOwnerId: 销售.id, followStatus: "待跟进", bizLine: "内贸", school: "甲校" } });
+    await raw.customerPool.create({ data: { customerId: id, reason: "手动", at: new Date(Date.UTC(2026, 9, 3)) } });
+    try {
+      当(接手);
+      const 改上下文 = ctx(接手);
+      const 改 = await 以谁的身份(接手.id, () => TOOL_MAP.get("propose_customer_update")!.run({ id, changes: { school: "乙校" }, reason: "人说的" }, 改上下文));
+      const 改文 = 全文(改);
+      expect(改上下文.proposals).toHaveLength(0);
+      expect(改文).toContain("先领取");
+      expect(改文).not.toContain(号);
+      const 态上下文 = ctx(接手);
+      const 态 = await 以谁的身份(接手.id, () => TOOL_MAP.get("propose_status_change")!.run({ id, to: "意向较高", reason: "人说的" }, 态上下文));
+      const 态文 = 全文(态);
+      expect(态上下文.proposals).toHaveLength(0);
+      expect(态文).toContain("先领取");
+      expect(态文).not.toContain(号);
+      const 自上下文 = ctx(销售);
+      const 自 = await 以谁的身份(销售.id, () => TOOL_MAP.get("propose_customer_update")!.run({ id: "e772own", changes: { school: "乙校" }, reason: "人说的" }, 自上下文));
+      expect(自上下文.proposals).toHaveLength(1);
+      expect(全文(自)).toContain(自名);
+    } finally {
+      await raw.customerPool.deleteMany({ where: { customerId: id } });
+      await raw.customer.deleteMany({ where: { id } });
+    }
+  });
+
   it("片段搜不中公海号码名，整号才中，回话和候选都打码", async () => {
     // 总管看得到公海（原负责人回避挡的是名下那位销售，不是这道打码）
     当(总管);

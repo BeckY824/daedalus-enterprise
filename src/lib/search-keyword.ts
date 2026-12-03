@@ -13,7 +13,7 @@ import { prisma } from "./prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看成客户编号 } from "./customer-no";
 import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
-import { 名字数字串, 名数字比SQL, 是号码名SQL } from "./pool-phone-mask";
+import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
 
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
 export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "./search-terms";
@@ -357,15 +357,15 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   return 出;
 }
 
-/** 客户名 / 简称：不在公海、或不是号码型，照旧包含；在公海且是号码型，只认去分隔后的数字串相等 */
+/** 客户名 / 简称：不在公海、或不是号码型，照旧包含；在公海且是号码型，只认去分隔后的数字串相等。GLOB 写在前，号码判断只对命中的行做。 */
 function 名字两路(列引: string, id列: string, pattern: string, 词: string): 条 {
-  const 是 = 是号码名SQL(列引);
   const 数字 = 名字数字串(词);
-  const parts = [`((${池外SQL(id列)} OR NOT ${是}) AND ${列引} GLOB ?)`];
+  const parts = [`(${列引} GLOB ? AND (${池外SQL(id列)} OR NOT ${是号码名SQL(列引)}))`];
   const values = [pattern];
   if (数字) {
-    parts.push(`(${池内SQL(id列)} AND ${是} AND ${名数字比SQL(列引)} = ?)`);
-    values.push(数字);
+    const 整 = 名整号SQL(列引, 数字);
+    parts.push(`(${池内SQL(id列)} AND ${整.sql})`);
+    values.push(...整.values);
   }
   return { sql: `(${parts.join(" OR ")})`, values };
 }
@@ -399,14 +399,16 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
     parts.push(`c.id IN (SELECT s.cid FROM "CustomerSearch" s JOIN "Customer" x ON x.id = s.cid WHERE "CustomerSearch" MATCH ? AND (${池外SQL("s.cid")} OR NOT ${是号码名SQL('x."name"')}))`);
     values.push(匹配式([[["name"], k]]));
     if (名数字) {
-      parts.push(`c.id IN (SELECT x.id FROM "Customer" x WHERE ${池内SQL("x.id")} AND ${是号码名SQL('x."name"')} AND ${名数字比SQL('x."name"')} = ?)`);
-      values.push(名数字);
+      const 整 = 名整号SQL('x."name"', 名数字);
+      parts.push(`c.id IN (SELECT x.id FROM "Customer" x WHERE ${池内SQL("x.id")} AND ${整.sql})`);
+      values.push(...整.values);
     }
     parts.push(简称包含SQL());
     values.push(pattern);
     if (名数字) {
-      parts.push(`c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${池内SQL("x.id")} AND ${是号码名SQL('x."shortName"')} AND ${名数字比SQL('x."shortName"')} = ?)`);
-      values.push(名数字);
+      const 整 = 名整号SQL('x."shortName"', 名数字);
+      parts.push(`c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${池内SQL("x.id")} AND ${整.sql})`);
+      values.push(...整.values);
     }
     if (比客户电话) {
       // 客户电话：不在公海片段包含；在公海只认整号（phoneKey 是号键列）
@@ -491,9 +493,11 @@ export async function 公海名字命中(表: "客户" | "项目", 列: "name" |
   const 数字 = 名字数字串(词);
   const 模式 = 包含模式(词, true);
   const 列引 = 表 === "客户" ? `c."${列}"` : `p."name"`;
-  const 片 = `(NOT ${是号码名SQL(列引)} AND ${列引} GLOB ?)`;
-  const 整 = 数字 ? ` OR (${是号码名SQL(列引)} AND ${名数字比SQL(列引)} = ?)` : "";
-  const 值 = 数字 ? [模式, 数字] : [模式];
+  // 片段先 GLOB，号码判断只对命中的行做；整号只展开一份数字串
+  const 片 = `(${列引} GLOB ? AND NOT ${是号码名SQL(列引)})`;
+  const 整段 = 数字 ? 名整号SQL(列引, 数字) : null;
+  const 整 = 整段 ? ` OR ${整段.sql}` : "";
+  const 值 = 整段 ? [模式, ...整段.values] : [模式];
   const sql = 表 === "客户"
     ? `SELECT c.id AS id FROM "Customer" c WHERE c."deletedAt" IS NULL AND ${池内SQL("c.id")} AND (${片}${整})`
     : `SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND (${片}${整})`;
@@ -531,9 +535,9 @@ export async function 项目关键词条件(词: string): Promise<Prisma.Project
   const 数字 = 名字数字串(词);
   const 模式 = 包含模式(词, true);
   const 一列 = (列: string) => {
-    const 片 = `(NOT ${是号码名SQL(列)} AND ${列} GLOB ?)`;
-    const 整 = 数字 ? ` OR (${是号码名SQL(列)} AND ${名数字比SQL(列)} = ?)` : "";
-    return { sql: `(${片}${整})`, 值: 数字 ? [模式, 数字] : [模式] };
+    const 片 = `(${列} GLOB ? AND NOT ${是号码名SQL(列)})`;
+    const 整段 = 数字 ? 名整号SQL(列, 数字) : null;
+    return { sql: `(${片}${整段 ? ` OR ${整段.sql}` : ""})`, 值: 整段 ? [模式, ...整段.values] : [模式] };
   };
   const 项目名 = 一列(`p."name"`);
   const 客户名 = 一列(`c."name"`);

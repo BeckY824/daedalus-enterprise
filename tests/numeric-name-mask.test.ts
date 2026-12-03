@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名, 名字数字串, 名数字SQL, 名数字比SQL, 公海名中词, 名分隔字符 } from "@/lib/pool-phone-mask";
+import { DatabaseSync } from "node:sqlite";
+import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名, 名字数字串, 名数字SQL, 名整号SQL, 是号码名SQL, 公海名中词, 名分隔字符 } from "@/lib/pool-phone-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 客户抬头 } from "@/lib/enterprise/customer-title";
 
@@ -66,7 +67,32 @@ describe("号码型名打码", () => {
     for (const ch of 名分隔字符) expect(sql).toContain(ch);
     expect(sql).not.toContain("\u0085");
     expect(名字数字串("138\u008512345678")).toBe("");
-    expect(名数字比SQL("t.name")).toContain("substr");
+    const 整 = 名整号SQL("t.name", "13812345678");
+    expect(整.sql).toContain("IN (?, ?)");
+    expect(整.sql).not.toContain("CASE");
+    expect(整.values).toEqual(["13812345678", "8613812345678"]);
+    expect((整.sql.match(/replace\(/g) ?? []).length).toBe((sql.match(/replace\(/g) ?? []).length);
+    expect(名整号SQL("t.name", "1234567").values[1]).toBe("1234567");
+    expect((是号码名SQL("t.name").match(/replace\(/g) ?? []).length).toBe((sql.match(/replace\(/g) ?? []).length);
+  });
+  it("整号 SQL 和公海名中词同一句，片段排除号码名", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(`CREATE TABLE t (name TEXT)`);
+    const 行 = ["13812345678", "+86 138 1234 5678", "8613812345678", "13812345678901", "海客甲", "海客甲1381", "1234567", "123456", "138\u20031234\u20095678"];
+    const 插 = db.prepare(`INSERT INTO t (name) VALUES (?)`);
+    for (const 名 of 行) 插.run(名);
+    const 问 = (词: string) => {
+      const 数字 = 名字数字串(词);
+      const 片 = `(t.name GLOB ? AND NOT ${是号码名SQL("t.name")})`;
+      const 整 = 数字 ? 名整号SQL("t.name", 数字) : null;
+      const sql = `SELECT name FROM t WHERE ${片}${整 ? ` OR ${整.sql}` : ""}`;
+      const 值 = 整 ? [`*${词}*`, ...整.values] : [`*${词}*`];
+      return new Set((db.prepare(sql).all(...值) as { name: string }[]).map((r) => r.name));
+    };
+    for (const 词 of ["1381", "13812345678", "8613812345678", "1234567", "海客", "13812345678901"]) {
+      const 中 = 问(词);
+      for (const 名 of 行) expect(中.has(名), `${词} → ${名}`).toBe(公海名中词(名, 词));
+    }
   });
   it("开头 86 的 13 位两边去掉再比，片段仍不中", () => {
     expect(名字数字串("+86 138 1234 5678")).toBe("13812345678");

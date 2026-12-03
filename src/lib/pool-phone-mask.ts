@@ -158,7 +158,8 @@ const sql字 = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /**
  * 和 `剥名分隔` 同一张 `名分隔字符`，写成 SQLite。列名只能是代码里写死的那几列。
- * 这里不去做开头 86：那一步在 `名数字比SQL`，给整号相等用。
+ * 这里不去做开头 86：那一步在 `名整号SQL`，给整号相等用。
+ * 嵌套只留一份。调用方不要把这一串再写进 CASE 或同一句里写三遍，否则 7 万行公海一次搜索要数秒。
  */
 export function 名数字SQL(列: string): string {
   let s = 列;
@@ -168,16 +169,21 @@ export function 名数字SQL(列: string): string {
   return s;
 }
 
-/** 和 `名字数字串` 的「13 位且 86 开头就去掉」同一句，给 SQL 里整号相等用。 */
-export function 名数字比SQL(列: string): string {
+/**
+ * 整号相等，和 `名字数字串` 同一句。数字串只展开一份。
+ * 词侧已经去掉「13 位且 86 开头」的前两位，名字侧用 IN (数字, 数字长 11 时的 86 接在前面)。
+ * 对上即整串是数字，不必再套 `是号码名SQL`。`length(列) >= 7` 先挡短名字。
+ */
+export function 名整号SQL(列: string, 数字: string): { sql: string; values: [string, string] } {
   const d = 名数字SQL(列);
-  return `(CASE WHEN length(${d}) = 13 AND substr(${d}, 1, 2) = '86' THEN substr(${d}, 3) ELSE ${d} END)`;
+  const 带86 = 数字.length === 11 ? `86${数字}` : 数字;
+  return { sql: `(length(${列}) >= 7 AND ${d} IN (?, ?))`, values: [数字, 带86] };
 }
 
-/** 这一列去分隔后整串是至少 7 位数字 */
+/** 这一列去分隔后整串是至少 7 位数字。数字串只算一遍，判断包在子查询里。 */
 export function 是号码名SQL(列: string): string {
   const d = 名数字SQL(列);
-  return `(length(${d}) >= 7 AND ${d} GLOB '[0-9]*' AND ${d} NOT GLOB '*[^0-9]*')`;
+  return `(SELECT length(v) >= 7 AND v GLOB '[0-9]*' AND v NOT GLOB '*[^0-9]*' FROM (SELECT ${d} AS v))`;
 }
 
 /** 详情页要展示的那一份：在公海才打全称和简称，不在公海原样。不改传入的对象。 */

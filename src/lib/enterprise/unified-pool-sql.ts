@@ -14,7 +14,7 @@
  *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
  */
 import { 自动理由 } from "@/lib/pool";
-import { 名数字比SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
+import { 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
@@ -104,7 +104,8 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
     const 一列 = (列: string) => {
       const 含 = `(${列} GLOB ? AND NOT ${是号码名SQL(列)})`;
       if (!整) return { sql: 含, 值: [w.名] };
-      return { sql: `(${含} OR (${是号码名SQL(列)} AND ${名数字比SQL(列)} = ?))`, 值: [w.名, 整] };
+      const 整段 = 名整号SQL(列, 整);
+      return { sql: `(${含} OR ${整段.sql})`, 值: [w.名, ...整段.values] };
     };
     const 全称 = 一列(`c."name"`);
     const 简称 = 一列(`c."shortName"`);
@@ -123,10 +124,12 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单"): { sql: s
     // 名字对上的（三字索引，排除号码型片段）∪ 简称对上的 ∪ 号码型整号 ∪ 编号对上的 ∪ 项目名对上的，UNION 去重；名单的 ? 排在最前
     const 号 = 名单词.编号 ?? null;
     const 整 = 名单词.整号 || null;
-    值.unshift(名单词.索引式!, 名单词.名, ...(整 ? [整, 整] : []), ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
+    const 名号 = 整 ? 名整号SQL('x."name"', 整) : null;
+    const 简号 = 整 ? 名整号SQL('x."shortName"', 整) : null;
+    值.unshift(名单词.索引式!, 名单词.名, ...(名号 && 简号 ? [...名号.values, ...简号.values] : []), ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
     段.unshift(`p."customerId" = j.id`);
-    const 整号句 = 整
-      ? ` UNION SELECT x.id FROM "Customer" x WHERE ${是号码名SQL('x."name"')} AND ${名数字比SQL('x."name"')} = ? UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${是号码名SQL('x."shortName"')} AND ${名数字比SQL('x."shortName"')} = ?`
+    const 整号句 = 名号 && 简号
+      ? ` UNION SELECT x.id FROM "Customer" x WHERE ${名号.sql} UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${简号.sql}`
       : "";
     const j = `(SELECT s.cid AS id FROM "CustomerSearch" s JOIN "Customer" x ON x.id = s.cid WHERE "CustomerSearch" MATCH ? AND NOT ${是号码名SQL('x."name"')} UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ? AND NOT ${是号码名SQL('x."shortName"')}${整号句}${号 !== null ? ` UNION SELECT x.id FROM "Customer" x WHERE x."customerNo" = ?` : ""} UNION SELECT value FROM json_each(?))`;
     return { sql: `FROM ${j} j CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };

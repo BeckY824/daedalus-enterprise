@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字命中, 项目关键词条件 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字命中, 项目关键词条件, 客户名或整号 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -36,7 +36,7 @@ import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
-import { 客户显名, 客户按名条件, 显名列 } from "../enterprise/customer-title";
+import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
@@ -48,6 +48,7 @@ import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
+import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -401,7 +402,8 @@ export const TOOLS: Tool[] = [
       if (!id && name) {
         const 候选 = await prisma.customer.findMany({
           // 全称、简称、客户编号都认（11-19 客户名称选填：没全称的按简称 / 编号也找得到）
-          where: 客户按名条件(name),
+          // 公海里整串是号码的只认整号，片段包含能逐位试探原号
+          where: await 客户名或整号(name),
           take: 6,
           orderBy: { lastFollowAt: "desc" },
           select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
@@ -1421,7 +1423,12 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
           ? await prisma.customer.findUnique({ where: { id }, select: { ...现值选取, pool: { select: { customerId: true } } } })
           : null;
         if (!found) return { summary: "没有这位", data: { error: "id 不对，先用 search_customers 拿到 id" } };
-        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示，现值里的名字仍是原值（确认时要比对、不能把星号写回）
+        // 公海客户改档案 / 改状态先不出卡：现值整份发到浏览器，名字原值会把号码型名字漏出去。确认时 只读客户 也会拦。
+        if (found.pool && (kind === "update_customer" || kind === "set_status")) {
+          const 话 = 公海客户先领取说(公海名打码(客户显名(found), true), "改");
+          return { summary: 话, data: { error: 话 } };
+        }
+        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示。
         c = { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) };
         if (kind === "update_customer" || kind === "set_status") {
           /*
