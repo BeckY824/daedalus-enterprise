@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 导出个人资产, 隐去敏感, 隐去标记 } from "@/lib/enterprise/personal-export";
+import { 导出个人资产, 隐去敏感, 隐去标记, 拆敏感词, 误隐去说明 } from "@/lib/enterprise/personal-export";
 import { 个人资产白名单, 明确排除的列, 禁用列名片段 } from "@/lib/enterprise/personal-export-whitelist";
 
 const 客户名 = "张衡测试客户";
@@ -101,5 +101,47 @@ describe("白名单守卫", () => {
   it("没有表的两类：模型为 null 且列为空", () => {
     expect(个人资产白名单.复盘笔记.模型).toBeNull();
     expect(个人资产白名单.能力卡.列).toEqual([]);
+  });
+});
+
+describe("返工：敏感词来源、号码格式、占位词、列范围", () => {
+  it("号码格式：+86 / 86 连写、空格、横杠、括号区号都隐去", () => {
+    for (const t of ["+8613812345678", "8613812345678", "+86 138 1234 5678", "138 1234 5678", "138-1234-5678", "(021)12345678", "021-1234-5678", "021 12345678"]) {
+      const out = 隐去敏感(`联系 ${t} 谢谢`, []);
+      expect(out, t).toBe(`联系 ${隐去标记} 谢谢`);
+    }
+  });
+  it("拆敏感词：竖线拆段、占位词和短数字剔除", () => {
+    expect(拆敏感词("甲公司|乙集团").sort()).toEqual(["乙集团", "甲公司", "甲公司|乙集团"].sort());
+    for (const v of ["暂无", "未知", "N/A", "--", "—", "无", " ", null, undefined, "123"]) expect(拆敏感词(v), String(v)).toEqual([]);
+  });
+  it("补充来源：shortName、Lead、UnassignedContact、Project 的名字都被隐去", async () => {
+    const c = await prisma.customer.findFirstOrThrow();
+    await prisma.customer.update({ where: { id: c.id }, data: { shortName: "衡测简称" } });
+    await prisma.lead.create({ data: { name: "线索甲某人", phone: "13700002222", email: "lead@x.com" } as never });
+    await prisma.unassignedContact.create({ data: { id: "uc1", name: "待分某人", phone: "13600003333", fromCustomerName: "来源客户公司" } as never });
+    await prisma.project.create({ data: { name: "星河专项项目", customerId: c.id, ownerId: 甲, creatorId: 甲 } as never });
+    await prisma.aiConversation.create({
+      data: { ownerId: 甲, title: "补充", messages: { create: [{ role: "user", text: "衡测简称 线索甲某人 lead@x.com 待分某人 来源客户公司 星河专项项目 13600003333" }] } },
+    });
+    const r = await 导出个人资产(甲);
+    const all = JSON.stringify(r);
+    for (const bad of ["衡测简称", "线索甲某人", "待分某人", "来源客户公司", "星河专项项目", "13600003333", "lead@x.com"]) expect(all, bad).not.toContain(bad);
+  });
+  it("占位词不会把普通词隐去", async () => {
+    await prisma.contact.create({ data: { name: "占位联系人", wechat: "暂无", customerId: (await prisma.customer.findFirstOrThrow()).id } });
+    await prisma.aiConversation.create({ data: { ownerId: 甲, title: "占位", messages: { create: [{ role: "user", text: "暂无进展，未知风险" }] } } });
+    const m = (await 导出个人资产(甲)).AI对话.flatMap((x) => x.消息).map((x) => x.text as string);
+    expect(m).toContain("暂无进展，未知风险");
+  });
+  it("只洗 title、text：id 类列不动", async () => {
+    const r = await 导出个人资产(甲);
+    const conv = await prisma.aiConversation.findFirstOrThrow({ where: { ownerId: 甲 }, include: { messages: true } });
+    const ids = r.AI对话.flatMap((x) => [x.id, ...x.消息.map((m) => m.id)]);
+    expect(ids).toContain(conv.id);
+    expect(ids.every((i) => !String(i).includes(隐去标记))).toBe(true);
+  });
+  it("导出带误隐去说明", async () => {
+    expect((await 导出个人资产(甲)).说明).toContain(误隐去说明);
   });
 });

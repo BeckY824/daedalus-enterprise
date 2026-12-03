@@ -62,3 +62,6 @@ export const 明确排除的列: ReadonlyArray<{ 表: string; 列: string; 原�
 
 /** 白名单里不许出现的列名片段（兜底，防以后有人把客户 / 联系方式列加进来） */
 export const 禁用列名片段 = ["customer", "phone", "mobile", "email", "wechat", "contact", "steps", "refs", "transcript", "source", "content"] as const;
+
+/** 敏感词里要剔除的占位词（库里 wechat / 联系方式值常填这些，不剔会把对话里所有普通词隐去）。比较时忽略大小写 */
+export const 占位词 = ["暂无", "未知", "无", "没有", "未填", "未填写", "待补", "待定", "不详", "n/a", "na", "null", "none", "-", "--", "—", "——"] as const;
