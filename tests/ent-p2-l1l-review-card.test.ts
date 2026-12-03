@@ -236,6 +236,43 @@ describe("脱敏", () => {
     expect(混排).toContain("预算 5000 元");
     expect(脱敏("编号 secret-id-99", ["secret-id-99"])).not.toContain("secret-id-99");
   });
+  it("电话字样兜底不跨分隔符、不误伤日期时刻，英文电话词认词边界", () => {
+    // 原号码里每一段连续数字的 4 位窗口都不能留在输出里
+    const 四位窗口 = (号: string) => {
+      const 窗口 = new Set<string>();
+      for (const 段 of 号.match(/\d{4,}/g) ?? []) {
+        for (let i = 0; i + 4 <= 段.length; i++) 窗口.add(段.slice(i, i + 4));
+      }
+      return [...窗口];
+    };
+    const 两号都抹: [string, string[]][] = [
+      ["电话 6123-4567/6123-4568", ["6123-4567", "6123-4568"]],
+      ["电话 8765 4321 8765 4322", ["8765 4321", "8765 4322"]],
+      ["电话 6123-4567、6123-4568", ["6123-4567", "6123-4568"]],
+    ];
+    for (const [原文, 号码们] of 两号都抹) {
+      const out = 脱敏(原文);
+      expect(out, 原文).toContain("【号码】");
+      for (const 号 of 号码们) {
+        for (const 片 of 四位窗口(号)) expect(out, `${原文} / ${片}`).not.toContain(片);
+      }
+    }
+    const 日期后号码 = 脱敏("电话 2026-12-03 8888-8888");
+    expect(日期后号码).toContain("2026-12-03");
+    expect(日期后号码).toContain("【号码】");
+    for (const 片 of 四位窗口("8888-8888")) expect(日期后号码).not.toContain(片);
+
+    for (const 原文 of ["电话 2026-12-03 14:30 沟通", "传真 2026-12-03 13:00"]) {
+      expect(脱敏(原文), 原文).toBe(原文);
+    }
+    const 号后日期 = 脱敏("电话 12345678 2026-12-03");
+    expect(号后日期).toBe("电话 【号码】 2026-12-03");
+    for (const 片 of 四位窗口("12345678")) expect(号后日期).not.toContain(片);
+
+    for (const 原文 of ["hotel 12345678", "Intel 88888888", "automobile 1500000"]) {
+      expect(脱敏(原文), 原文).toBe(原文);
+    }
+  });
   it("ProjectCustomer 关联客户与 ProjectContact 关联联系人的联系方式值（含同事名下客户）一并进已知值抹掉", async () => {
     await setSetting("enterprise.rule.org_scope", true);
     // 关联客户归乙（甲看不到客户详情），其名下存非标准形状的旺旺/微信号，仅靠已知值才能抹掉
