@@ -433,13 +433,14 @@ export async function 企业号码查重(db: 库, 号: { 类型: 号码类型; �
  * 记到哪位客户上，调用方必须说清（2026-10-28：函数自己挡越权，不靠入口）：
  * - 刚建的：同一笔事务里刚 create 出来的那位。不查范围——销售管理建档能指定别人当负责人，刚建好的可能不在自己能改的范围里
  * - 已有：库里本来就有的。先按「能改谁」（限定的我：自己 + 实线下属，虚线下属的不算）认一遍，不在范围里抛 只读错误、一行不写；
- *   在 看全部 里调 = 调用方明说不限，照记
+ *   在 看全部 里调 = 调用方明说不限，照记。范围用底层 defaultClient（带钩子的 prisma 在缓存冷时会等自己）；
+ *   客户这一行仍读 tx，同一笔事务里刚改过的看得到
  */
 export type 记到 = { 刚建的: string } | { 已有: string };
 
 async function 记到谁(tx: Prisma.TransactionClient, 到: 记到): Promise<string> {
   if ("刚建的" in 到) return 到.刚建的;
-  const 我 = await 限定的我(prisma);
+  const 我 = await 限定的我(defaultClient);
   if (!我) return 到.已有;
   const c = await tx.customer.findUnique({ where: { id: 到.已有 }, select: { salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c || !看得到(c, 我)) throw new 只读错误("记不了号码：这位客户不在你能改的范围里");
