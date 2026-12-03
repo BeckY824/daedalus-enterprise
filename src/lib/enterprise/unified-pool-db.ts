@@ -446,6 +446,15 @@ export async function 读公海页(me: { id: string; name: string; role?: string
 }
 
 /**
+ * 客户页搜不到时的「公海里有 N 位匹配 ›」（E-797 第 1 条 A）：N = 点过去的公海页（/pool?keyword=…）上的总数，同一个 读公海页，
+ * 可见范围、原负责人回避、历史导入隐藏、客户 + 项目行并法都是公海页那套，不另写一份；
+ * 公海页只认客户名、简称、编号、项目名，搜号码不中——号码在公海里本来就打码，搜号码时这里数 0、不出提示
+ */
+export async function 公海页能搜到几位(me: { id: string; name: string; role?: string }, keyword: string | undefined): Promise<number> {
+  return (await 读公海页(me, { keyword: (keyword ?? "").trim() }, 1, 1)).总数;
+}
+
+/**
  * 原负责人回避掉的公海客户（这个人看不到的那几位）。公海客户人人看得到（team-scope 可见客户 第三条），限定层只可能因为回避把公海客户挡掉：
  * 先不过范围层把「可能被回避的」圈出来（负责人是他、回避名单上的、名单过上限时按留痕认的），再用带限定的客户端问一遍哪几位看得到，剩下的就是回避掉的。
  * 不另写一遍回避的规矩，限定层怎么挡这里就怎么排

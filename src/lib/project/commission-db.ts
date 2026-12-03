@@ -343,6 +343,24 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
 }
 
 /**
+ * 订单项目新分到人 / 换了负责人之后补发底价提醒（E-797 第 3 条）：进订单时没有负责人（待分配、在公海）或负责人已停用的，当时不发；
+ * 之后分到在职的人，在这里补发一次，用「还没填底价，请补上」那句（同存量补发）。
+ * 每个项目最多一次：去重键按项目（补底价键），不看负责人、不看读没读——换负责人、退出又进订单、再分一遍都不重发；
+ * 阶段不是订单、有底价、还在公海 / 待分配、负责人停用的由 提醒补底价 自己判掉。每个写负责人的入口在写完负责人那一刻调（同一笔事务）。
+ * 返回新记的条数；不是企业版什么都不做
+ */
+export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectIds: readonly string[]): Promise<number> {
+  if (!企业版() || !projectIds.length) return 0;
+  const 订单们: string[] = [];
+  for (let i = 0; i < projectIds.length; i += 500) {
+    订单们.push(...(await tx.project.findMany({ where: { id: { in: projectIds.slice(i, i + 500) }, phase: "订单" }, select: { id: true } })).map((x) => x.id));
+  }
+  let 新 = 0;
+  for (const id of 订单们) 新 += await 提醒补底价(tx, id, { 补发: true });
+  return 新;
+}
+
+/**
  * 节点变了（lib/project/node-write.ts 的 改项目节点 在同一笔事务里调；改节点、按必填推进、导入、合并项目、线索验证都经它）：
  * 从别的阶段进到订单 = 赢单，固定实际提成。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
  * 退出订单清掉已固定的实际提成时写一条操作记录（E-531）：谁（操作人）、从哪、改到哪、清了几条、清掉的金额合计；一条没清到不写
