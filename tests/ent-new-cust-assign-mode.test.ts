@@ -175,7 +175,7 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
 
   it("渠道运营（新建客户平常只能记在自己名下）选指定分配：照样给选的销售", async () => {
     当(渠运);
-    const r = await 建档只建客户(只建(丙, { 分配方式: 0 }));
+    const r = await 建档只建客户(只建(丙, { 分配方式: 0 }, { 企业资料: { bizLine: "外贸" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
