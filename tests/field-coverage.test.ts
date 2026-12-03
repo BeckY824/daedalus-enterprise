@@ -854,6 +854,24 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "分配方式（字典「分配方式」当时的叫法），按谁点的系统记：手动分=指定分配，自动分=自动分配，不让人填",
     },
   },
+  FeishuBotEvent: {
+    eventId: {
+      写入方: ["src/lib/enterprise/feishu-bot-inbound.ts"],
+      说明: "飞书 header.event_id。事件回调只在 im.message.receive_v1 入库，卡片回调带编号的都入库；重复编号只留第一行，没有编辑入口",
+    },
+    eventType: {
+      写入方: ["src/lib/enterprise/feishu-bot-inbound.ts"],
+      说明: "飞书 header.event_type，收到那一刻记下，之后不改",
+    },
+    receivedAt: {
+      写入方: ["src/lib/enterprise/feishu-bot-inbound.ts"],
+      说明: "本服务收到的时刻，入库时写，不是飞书 create_time",
+    },
+    rawBody: {
+      写入方: ["src/lib/enterprise/feishu-bot-inbound.ts"],
+      说明: "先删顶层 token、header.token 和 challenge，再过通知文字打码。超过 64KB 按字节截断并标记。不留手机号明文，没有编辑入口",
+    },
+  },
 };
 
 /** 系统事实里「仓库里没有任何写入方」的字段，钉死在这里：多一个（新加的系统事实没人写）或少一个（补上了写入方）都要来改这里 */

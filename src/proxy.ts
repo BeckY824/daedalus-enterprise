@@ -82,6 +82,17 @@ function 登录后回来(request: NextRequest): string | null {
 /** 腾讯云取录音文件的签名地址前缀（app/api/coach-rec/fetch/[id]/route.ts，只认签名） */
 const 录音取文件前缀 = "/api/coach-rec/fetch/";
 
+/**
+ * 未登录也放行的精确路径。/m/ 和录音取文件是前缀，不在这张表里。
+ * 2026-12-03 飞书测试应用回调加了 /api/feishu/events、/api/feishu/card（5.1-s1）。
+ * /api 平时不经这里；写进来是兜底，以后 matcher 把 /api 送进来也不会把飞书的校验请求跳去登录页。
+ */
+export const 未登录精确路径 = ["/login", "/signup", "/forgot", "/terms", "/privacy", "/m", "/api/feishu/events", "/api/feishu/card"] as const;
+
+export function 未登录放行(pathname: string): boolean {
+  return (未登录精确路径 as readonly string[]).includes(pathname) || pathname.startsWith("/m/") || pathname.startsWith(录音取文件前缀);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // /api 只为切换视图进来：别的照旧不经过这里（登录跳转、页面跳转都不管 /api）
@@ -122,12 +133,9 @@ export async function proxy(request: NextRequest) {
   // /forgot 是找回密码，忘了密码的人当然是未登录状态；
   // /m 是手机版（2026-10-15）：页面本身没有数据，数据在手机本地、接口凭手机自己的令牌（Bearer），不用网页会话
   // /api/coach-rec/fetch/ 是给腾讯云取录音文件的签名地址（录音点评 PR2，11-22）：不认会话、只认签名，路由里验签、验过期、验状态。
-  //   /api 平时不经这里（matcher），写进名单是兜底：以后 matcher 变了也不会把腾讯云的请求跳去登录页
-  const 公开 =
-    pathname === "/login" || pathname === "/signup" || pathname === "/forgot" || pathname === "/terms" || pathname === "/privacy" ||
-    pathname === "/m" || pathname.startsWith("/m/") || pathname.startsWith(录音取文件前缀);
-
-  if (!valid && !公开) {
+  // /api/feishu/events、/api/feishu/card 是飞书测试应用的回调（5.1-s1）：不认会话，路由里验签。
+  //   /api 平时不经这里（matcher），写进名单是兜底：以后 matcher 变了也不会把这些请求跳去登录页
+  if (!valid && !未登录放行(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     const 回来 = 登录后回来(request);
