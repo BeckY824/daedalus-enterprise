@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue } from "@/lib/schedule-date";
 import type { FollowUpRow } from "./types";
+import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 
 export const followHistoryInclude = {
   owner: { select: { name: true } },
@@ -10,11 +11,12 @@ export const followHistoryInclude = {
 } satisfies Prisma.FollowUpInclude;
 export const followHistoryOrder = [{ occurredAt: "desc" }, { id: "desc" }] satisfies Prisma.FollowUpOrderByWithRelationInput[];
 
-export function serializeFollowHistory(f: Prisma.FollowUpGetPayload<{ include: typeof followHistoryInclude }>): FollowUpRow {
+/** 在公海 = 这条记在公海客户名下：标题、内容、转写里写的号码打公海码（E-628 三 审查必改 1），领回才看全 */
+export function serializeFollowHistory(f: Prisma.FollowUpGetPayload<{ include: typeof followHistoryInclude }>, 在公海 = false): FollowUpRow {
   return {
-    id: f.id, type: f.type, method: f.method, initiator: f.initiator, title: f.title, content: f.content, status: f.status, duration: f.duration,
+    id: f.id, type: f.type, method: f.method, initiator: f.initiator, title: 公海文字打码(f.title, 在公海), content: 公海文字打码(f.content, 在公海), status: f.status, duration: f.duration,
     occurredAt: f.occurredAt.toISOString(), dueAt: scheduleValue(f.dueAt, f.dueOn), dueHasTime: f.dueHasTime,
-    participants: f.participants, sourceText: f.source?.text ?? null, ownerId: f.ownerId, ownerName: f.owner.name,
+    participants: 公海文字打码(f.participants, 在公海), sourceText: 公海文字打码(f.source?.text ?? null, 在公海), ownerId: f.ownerId, ownerName: f.owner.name,
     contactName: f.contact?.name ?? null, contactPosition: f.contact?.position ?? null, contactId: f.contactId,
     opportunityId: f.opportunityId,
     opportunity: f.opportunity?.customerId === f.customerId ? { id: f.opportunity.id, name: f.opportunity.name } : null,

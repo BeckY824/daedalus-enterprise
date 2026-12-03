@@ -97,17 +97,19 @@ async function 一张(现在?: Date) {
 
 describe("七种通知：谁收、怎么说", () => {
   it("收到申请 → 有人同意 → 已合并：每位同意人收到申请（写明身份、到期），发起人收同意进度，合并后人人一条；都链合并申请页、不带号码", async () => {
-    const { id, 两家 } = await 一张(new Date("2026-11-26T02:00:00Z"));
+    // 发起和处理都用同一个固定时刻，不碰真实当天（7 天到期，真实时间过了 12-03 10:00 就会判失效）
+    const 发起时 = new Date("2026-11-26T02:00:00Z"), 同意时 = new Date("2026-11-26T03:00:00Z");
+    const { id, 两家 } = await 一张(发起时);
     const 丙收 = await 收到(丙);
     expect(丙收).toEqual([{ title: `乙发来合并申请：${两家}，要你同意`, body: "你是并进来那家的客户负责人。2026-12-03 10:00 前没全部同意，申请失效", link: 合并申请页 }]);
     expect((await 收到(丁))[0]).toMatchObject({ title: `乙发来合并申请：${两家}，要你同意`, body: expect.stringMatching(/^你是项目负责人，涉及你的 1 个项目。/) });
     expect(await 收到(乙)).toEqual([]);
 
-    expect(await 处理合并申请(prisma, id, 丙, "同意")).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
+    expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
     expect(await 收到(乙)).toEqual([{ title: `丙同意了你的合并申请：${两家}`, body: "还差 1 位同意", link: 合并申请页 }]);
     expect(await 标题们(丙)).toHaveLength(1);
 
-    expect(await 处理合并申请(prisma, id, 丁, "同意")).toMatchObject({ ok: true, 状态: 申请状态.已合并 });
+    expect(await 处理合并申请(prisma, id, 丁, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.已合并 });
     expect((await 标题们(乙)).at(-1)).toBe(`你发起的合并申请${两家}已合并`);
     expect((await 收到(乙)).at(-1)!.body).toMatch(/30 天内可在留下那家的「历史变更」里整单撤回/);
     // 最后点同意的丁也收一条（原型），没有多出「丁同意了」那条给乙

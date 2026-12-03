@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null },
   项目模式: true,
-  /** 确认事务里后一步抛错（带走一位 炸） */
+  /** 确认事务里后一步抛错（离职带走一批客户 炸） */
   炸: false,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -24,9 +24,9 @@ vi.mock("@/lib/auth", async (原) => {
   (globalThis as unknown as { __谁: typeof 谁 }).__谁 = 谁;
   return { ...(await 原<object>()), requireUser: async () => 谁.getStore() ?? mocks.user, requireAdmin: async () => 谁.getStore() ?? mocks.user };
 });
-vi.mock("@/lib/carry-over-db", async (原) => {
-  const m = await 原<typeof import("@/lib/carry-over-db")>();
-  return { ...m, 带走一位: async (...a: Parameters<typeof m.带走一位>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.带走一位(...a); } };
+vi.mock("@/lib/offboard-move", async (原) => {
+  const m = await 原<typeof import("@/lib/offboard-move")>();
+  return { ...m, 离职带走一批客户: async (...a: Parameters<typeof m.离职带走一批客户>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.离职带走一批客户(...a); } };
 });
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
