@@ -10,6 +10,7 @@ import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPending";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 项目公海数 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
@@ -270,10 +271,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：去掉它们数出来就是整个公海，和页签上的公海数一样，直接用，不查
   // 用 去公海筛 判断：它清掉的 scope / salesOwnerId / 项目模式 channelId 自然不算条件
   const 兜底有条件 = Object.entries(去公海筛).some(([k, v]) => !不算兜底条件.has(k) && typeof v === "string" && v.trim() !== "");
-  const 公海里匹配 = 可能兜底 && total === 0 && 公海总数
+  // 统一公海（项目模式）点过去是公海页，「全部」= 客户行 + 项目公海行；页签上的公海数只数客户，没条件时把项目行补上才对得上（#846）
+  const 项目行数 = 可能兜底 && total === 0 && !兜底有条件 && 公海总数 !== null && 企业版() && b.projectMode ? await 项目公海数(me) : 0;
+  const 公海里匹配 = 可能兜底 && total === 0 && (公海总数 || 项目行数)
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
-      : 公海总数)
+      : (公海总数 ?? 0) + 项目行数)
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 
