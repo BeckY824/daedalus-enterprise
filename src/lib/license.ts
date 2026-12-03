@@ -28,6 +28,8 @@ export type 授权 = {
   点数月额: number | null;
   /** true 只记账不拦截（CGM 试验田）；false 余额不足就拦 */
   点数只记账: boolean;
+  /** 单人单日点数上限（北京日界，已冻结 + 已结算）；不写或 null 不限。只在计量模式下生效 */
+  单人单日点数上限?: number | null;
   /** 启用的功能名；含 "*" 表示全开 */
   启用功能: string[];
   /** 签发时刻（ISO 字符串） */
@@ -89,6 +91,7 @@ function 是授权(x: unknown): x is 授权 {
     时刻或空(o.到期) &&
     数或空(o.点数月额) &&
     typeof o.点数只记账 === "boolean" &&
+    (o.单人单日点数上限 === undefined || o.单人单日点数上限 === null || (typeof o.单人单日点数上限 === "number" && Number.isSafeInteger(o.单人单日点数上限) && o.单人单日点数上限 > 0)) &&
     (o.试验田 === undefined || typeof o.试验田 === "boolean") &&
     Array.isArray(o.启用功能) &&
     o.启用功能.every((f) => typeof f === "string") &&

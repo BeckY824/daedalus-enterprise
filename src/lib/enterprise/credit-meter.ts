@@ -22,7 +22,7 @@
  * 点数换算（每功能几点、1 点多少 token）12-05 才定价，这里先占位：1 点 = 1000 token（每点token），向上取整、至少 1 点。
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
-import { 冻结, 结算, 退回, 超时退回, 单笔上限 } from "./credit";
+import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数 } from "./credit";
 import { 当前计量, 在计量里, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
@@ -59,6 +59,14 @@ export class 点数不足错 extends Error {
 export class 请求号错 extends Error {
   constructor(状态: string) {
     super(`这次 AI 请求已经处理过或请求号冲突（${状态}），请刷新后重试`);
+  }
+}
+
+/** 单人单日点数上限用完：不放行，也不是记账故障 */
+export class 今日点数用完错 extends Error {
+  readonly status = 402;
+  constructor(public 已用: number, public 上限: number) {
+    super("今日点数已用完，明天（北京时间零点后）再用，或联系系统管理员");
   }
 }
 
@@ -133,7 +141,7 @@ export async function 计量回执<T extends { ok: boolean }>(p: Promise<T>): Pr
   try {
     return await p;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错) return { ok: false, error: e.message };
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) return { ok: false, error: e.message };
     throw e;
   }
 }
@@ -184,13 +192,19 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   let 冻结id: string | null = null;
   let 已重复 = false;
   try {
+    // 单人单日硬上限（计量模式、授权写了才查）：当天已冻结 + 已结算 ≥ 上限就不放行；查在冻结前，不动账
+    const 日上限 = 授权.单人单日点数上限;
+    if (typeof 日上限 === "number") {
+      const 已用 = await 今日已用点数(用户);
+      if (已用 >= 日上限) throw new 今日点数用完错(已用, 日上限);
+    }
     const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(参数.预估点数))), 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);
     if ("重复" in r && r.重复 && 参数.重复时) 已重复 = true;
     冻结id = r.冻结id;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错) throw e;
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) throw e;
     await 记漏记(参数.入口, "冻结没成", 用户, e);
     return fn();
   }

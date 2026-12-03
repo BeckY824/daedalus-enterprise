@@ -199,6 +199,23 @@ export async function 超时退回(早于: Date): Promise<{ 笔数: number; 点�
   return { 笔数, 点数 };
 }
 
+/** 北京日界的当天零点（瞬间）：北京固定 UTC+8，不看宿主 TZ */
+export function 北京今日零点(现在: Date = new Date()): Date {
+  const 日 = 86_400_000;
+  const 八时 = 8 * 3_600_000;
+  return new Date(Math.floor((现在.getTime() + 八时) / 日) * 日 - 八时);
+}
+
+/** 某用户北京今天已用点数 = 今天创建的「冻结中」冻结额 + 今天结算的实耗（已退回的不算；走 userId+createdAt 索引） */
+export async function 今日已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
+  const 起 = 北京今日零点(现在);
+  const [冻, 结] = await Promise.all([
+    prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
+    prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
+  ]);
+  return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
+}
+
 export type 对账结果 = { 入账: number; 结算: number; 冻结中: number; 余额: number; 成立: boolean };
 
 /** 对账：余额 == 入账总和 − 结算（实耗）总和 − 冻结中总和。在一个事务里取数，几个数是同一时刻的 */
