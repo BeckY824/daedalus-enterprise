@@ -16,7 +16,7 @@
  *     或 3 段以上、合计 10 位以上、第一段不是 4 位年份（11-23 收紧：年份开头的单号 2026.1122.0001、3-3-3 的编号 123.456.789 不打）；
  *     版本号（10.0.19045.3803）、日期（2026.11.22）、金额小数、IP 地址（4 段、每段 ≤3 位）都不认（PR6 二审）
  */
-import { 全角数字转半角 } from "@/lib/fullwidth";
+import { 全角转半角 } from "@/lib/fullwidth";
 import { maskPhone } from "@/lib/utils";
 import { 客户编号文字, 短号 } from "@/lib/customer-no";
 
@@ -43,13 +43,51 @@ function 像点号号码(串: string): boolean {
 }
 
 /**
+ * 匹配用的影子文本（2026-12-03，三份审查「漏网写法」）：和原文一样长（一个字对一个字），只用来认号码，替换时按位置落回原文，
+ * 所以**不会整段 NFKC**——没命中的字（中文标点、全角字母）原样不动，导出的原文不变。影子里换的只有：
+ *   - 全角数字 ０-９ → 半角
+ *   - 全角横线 －、各种破折号 — – ― ‐ ‑ ‒ − → 「-」
+ *   - 全角点 ．、全角下划线 ＿ → 「.」「_」
+ *   - 斜杠 / ／ 夹在数字之间 → 「-」（138/1234/5678、021/12345678 当横线分段）；先把斜杠写法的日期（2026/12/03、12/03/2026）整段挡成「▢」，
+ *     不让它被当成号码，也不让它和挨着的号码连成一段
+ * 全角括号区号（（021）12345678）候选里本来就认，不用换。
+ */
+export function 匹配用(s: string): string {
+  return s
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/\d{4}[/／]\d{1,2}[/／]\d{1,2}|\d{1,2}[/／]\d{1,2}[/／]\d{4}/g, (m) => "▢".repeat(m.length))
+    .replace(/(?<=\d)[/／](?=\d)/g, "-")
+    .replace(/[－—–―‐‑‒−]/g, "-")
+    .replace(/[．]/g, ".")
+    .replace(/[＿]/g, "_");
+}
+
+/** 在影子上认、在原文上换：每个正则命中的那一段（影子里的位置）只替换原文里同一位置的那段，别处一个字不动。回 [新原文, 新影子]（下一道接着认） */
+function 按影子换(原: string, 影: string, 正则: RegExp, 要换: (影段: string, 原段: string) => string | null): [string, string] {
+  let 出原 = "";
+  let 出影 = "";
+  let 到 = 0;
+  for (const m of 影.matchAll(正则)) {
+    const i = m.index ?? 0;
+    const 新 = 要换(m[0], 原.slice(i, i + m[0].length));
+    if (新 === null) continue;
+    出原 += 原.slice(到, i) + 新;
+    出影 += 影.slice(到, i) + 匹配用(新);
+    到 = i + m[0].length;
+  }
+  return [出原 + 原.slice(到), 出影 + 影.slice(到)];
+}
+
+/**
  * 按两道认号码，认到的交给 换：先老规则（空格、横线、括号分段），再点号 / 下划线分段的。
+ * 认的时候看影子文本（全角数字、全角横线 / 破折号、斜杠分隔都认，见 匹配用），换的时候只换命中的那一段（交给 换 的是**影子里的半角串**）；
+ * 没命中的地方原样，不再把全角数字顺手改成半角。
  * 客户详情「历史变更」也用（customers/[id]/history-data.ts）：认到的串交给 号码脱敏器，电话设成「藏」的角色才打码
  */
 export function 逐个号码(s: string, 换: (串: string) => string): string {
-  return 全角数字转半角(s)
-    .replace(候选, (m) => (像号码(m) ? 换(m) : m))
-    .replace(点号候选, (m) => (像点号号码(m) ? 换(m) : m));
+  const 影 = 匹配用(s);
+  const [原1, 影1] = 按影子换(s, 影, 候选, (m) => (像号码(m) ? 换(m) : null));
+  return 按影子换(原1, 影1, 点号候选, (m) => (像点号号码(m) ? 换(m) : null))[0];
 }
 
 function 像号码(串: string): boolean {
@@ -132,7 +170,7 @@ export function 通知文字打码(s: string): string {
 
 /** 整个名字就是一个号码（去掉空格、横线、括号、+ 以后只剩 7 位以上数字） */
 export function 名字是号码(name: string | null | undefined): boolean {
-  const t = 全角数字转半角((name ?? "").trim());
+  const t = 匹配用((name ?? "").trim());
   return /^[\d\s\-+()（）]+$/.test(t) && 像号码(t);
 }
 
@@ -172,11 +210,13 @@ export function 撞的写法(keyType: string, keyValue: string): string {
  */
 export function 文件名打码(name: string): string {
   if (!name || !/\d|[０-９]/.test(name)) return name;
-  return 全角数字转半角(name).replace(/\+?\d[\d \-_.()（）]*\d/g, (段) => {
-    if (/^\d{4}[-_.]\d{1,2}[-_.]\d{1,2}$/.test(段)) return 段;
+  // 文件名里没有斜杠，但全角数字、全角横线 / 破折号照样认；没命中的字原样
+  const 影 = 匹配用(name);
+  return 按影子换(name, 影, /\+?\d[\d \-_.()（）]*\d/g, (段) => {
+    if (/^\d{4}[-_.]\d{1,2}[-_.]\d{1,2}$/.test(段)) return null;
     const 数字 = 段.replace(/\D/g, "");
-    return 数字.length >= 7 ? maskPhone(数字.replace(/^86(?=1[3-9]\d{9}$)/, "")) : 段;
-  });
+    return 数字.length >= 7 ? maskPhone(数字.replace(/^86(?=1[3-9]\d{9}$)/, "")) : null;
+  })[0];
 }
 
 /**
@@ -189,3 +229,22 @@ export function 还原超长话(提交: unknown, 还原后: unknown, 上限: num
   return 提交.trim().length <= 上限 && 长 > 上限 ? `${名}里的号码换回原号码后有 ${长} 字，超过 ${上限} 字，请删几个字再发` : null;
 }
 
+/**
+ * 「微信：xxx」「加v：xxx」「V信 xxx」「vx xxx」「wxid_xxx」这类带前缀的账号（QQ、WhatsApp、Line、Skype 同理）：前缀留着、账号交给 换。
+ * 账号 5 位以上，字母数字 - _ 组成；前缀和账号都不分大小写（Wechat / WX / ＶＸ），全角字母也认（在影子里转半角，原文其余字不动）。
+ * 不并进 通知文字打码：通知文案不放账号，那一层只管号码；自由文本里夹账号的功能（提示词、导出）自己调这个，和 逐个号码 一起用
+ */
+export function 逐个微信号(s: string, 换: (账号: string) => string): string {
+  if (!s) return s;
+  const 影 = 全角转半角(匹配用(s));
+  const 前缀 = "(?<![A-Za-z])(?:微信号?|威信|薇信|v\\s*信|vx|wx(?!id_)|we\\s*chat|weixin|wechat|加\\s*v|whatsapp|line|skype|qq)";
+  const 正则 = new RegExp(`(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
+  let 出 = "";
+  let 到 = 0;
+  for (const m of 影.matchAll(正则)) {
+    const i = (m.index ?? 0) + m[1].length;
+    出 += s.slice(到, i) + 换(s.slice(i, i + m[2].length));
+    到 = i + m[2].length;
+  }
+  return 出 + s.slice(到);
+}
