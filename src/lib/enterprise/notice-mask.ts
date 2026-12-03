@@ -111,52 +111,129 @@ function 按影子换(原: string, 影: string, 正则: RegExp, 要换: (影段:
  * 客户详情「历史变更」也用（customers/[id]/history-data.ts）：认到的串交给 号码脱敏器，电话设成「藏」的角色才打码
  */
 export function 逐个号码(s: string, 换: (串: string, 原段: string) => string): string {
-  const 影 = 匹配用(s);
-  const [原1, 影1] = 按影子换(s, 影, 候选, (m, 原) => (像号码(m) ? 换(m, 原) : 切开换(m, 原, 换)));
-  return 按影子换(原1, 影1, 点号候选, (m, 原) => (像点号号码(m) ? 换(m, 原) : null))[0];
+  const 旧预算 = 预算;
+  预算 = 预算上限;
+  try {
+    const 影 = 匹配用(s);
+    // 前两道已经交给 换 的串记下来：回调原样返回（历史变更不藏号码的角色、打码还原）时，兜底网不再把同一串交一遍
+    const 已见 = new Set<string>();
+    const 记换 = (m: string, 原: string): string => (已见.add(m), 换(m, 原));
+    const [原1, 影1] = 按影子换(s, 影, 候选, (m, 原) => (像号码(m) ? 记换(m, 原) : 切开换(m, 原, 记换)));
+    const [原2, 影2] = 按影子换(原1, 影1, 点号候选, (m, 原) => (像点号号码(m) ? 记换(m, 原) : null));
+    return 兜底(原2, 影2, 换, 已见);
+  } finally {
+    预算 = 旧预算;
+  }
+}
+
+/**
+ * 最后一道兜底网（12-03 第五轮审查）：前面按切法认号码，切法选错、或者号码太长认不出时可能整段露着。打码完成后再扫一遍结果：
+ * 去掉分隔符（空格、各种横线 / 斜杠、括号、+）后仍连续 ≥7 位的数字串，整段交给 换（通知文字是留前 3 后 4，不足 7 位全星）。
+ * 不动的：日期 / 日期区间 / 短数连写（每段都是年份或 ≤3 位）、每段都只有 1 位、金额（挨着货币符号 / 货币单位；带千分位、小数的本来就有逗号、小数点隔开）、
+ * 本来就没有分隔的连续数字（前面的规则已经判过）、紧挨着前面打出来的星号的（139****4321 后面留的 4321 不连着后面的日期再打一遍）。线性扫一遍。
+ */
+const 兜底候选 = /(?<![A-Za-z0-9.*]|[A-Za-z]-)\+?\d[\d \-()（）]*\d(?![A-Za-z0-9*]|\.\d)/g;
+const 货币前 = /[¥￥$€£]\s*$/;
+const 货币后 = /^\s*(?:元|万|亿|圆|块|美元|美金|人民币|港币|港元|欧元|日元|英镑|USD|RMB|CNY|EUR|HKD|JPY|GBP)/i;
+function 兜底(原: string, 影: string, 换: (串: string, 原段: string) => string, 已见: ReadonlySet<string>): string {
+  if (影.length < 7) return 原;
+  let 出 = "";
+  let 到 = 0;
+  for (const m of 影.matchAll(兜底候选)) {
+    const i = m.index ?? 0;
+    const 段 = m[0];
+    if (!/[ \-()（）]/.test(段) || 已见.has(段)) continue;
+    const 们 = 段.match(/\d+/g) ?? [];
+    if (们.reduce((c, g) => c + g.length, 0) < 7) continue;
+    if (们.every((g) => 日期词.test(g)) || 们.every((g) => g.length === 1)) continue;
+    if (货币前.test(影.slice(Math.max(0, i - 4), i)) || 货币后.test(影.slice(i + 段.length, i + 段.length + 6))) continue;
+    const 原段 = 原.slice(i, i + 段.length);
+    const 新 = 换(段, 原段);
+    if (新 === 段) continue;
+    出 += 原.slice(到, i) + 新;
+    到 = i + 段.length;
+  }
+  return 出 + 原.slice(到);
 }
 
 // 影子里由斜杠 / 破折号换来的「-」，原文那一位是这些字（半角 - 不算：分段写的号码里的横线不拿来切）
 const 切点原字 = /[/／－—–―‐‑‒−]/;
 
-// 整段只是日期 / 日期样的短数：年份（19xx / 20xx）、1–3 位的短数（月、日、100），用半角横线 / 空格连着；至少有一段（年份、年月日、年份区间）
-const 整段日期 = /^\s*(?:(?:(?:19|20)\d\d|\d{1,3})(?:[\s-]+(?:(?:19|20)\d\d|\d{1,3}))*)\s*$/;
-
 const 切点上限 = 16;
 const 数字上限 = 80;
+const 日期词 = /^(?:(?:19|20)\d\d|\d{1,3})$/;
+const 头尾上限 = 4;
+// 单次 逐个号码 调用里所有 切号码段 共用的评估预算（找一个区间、比一次切法各算 1，长段另按长度加）：超了这一串不切，交给最后的兜底网
+const 预算上限 = 20000;
+let 预算 = 预算上限;
+const 是数字 = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
+const 是分隔 = (c: string | undefined): boolean => c === " " || c === "-";
 
 /**
  * 候选整串不像号码（分段号码 + 斜杠 / 破折号 + 另一个号码 / 日期，合起来超过 16 位）时，按「原文是斜杠 / 破折号」的位置切开，每段再判（可再切）。
  * 试每个切点，取认出号码最多的切法（同样多取靠右的）；认不出的段原样留，不打；回各号码在串里的 [起, 止)（已去掉首尾的空格、括号）。一个号码都认不出回 null。
- * 按 (起, 止) 记忆，O(切点³)；切点超过 切点上限、数字超过 数字上限的整串不切（12/34/56/… 这类长串）
+ * 按 (起, 止) 记忆；切点超过 切点上限、数字超过 数字上限的整串不切（12/34/56/… 这类长串）。
+ * 第五轮（12-03 审查）：连着的空格 / 横线只算一个切点；头、尾剥日期各最多 4 个（离号码最近的）；扣分按数字段一次算好；整个调用有评估预算，超了回 null（最后一道兜底网接着打）
  */
 function 切号码段(影: string, 原: string): [number, number][] | null {
   if (影.replace(/\D/g, "").length > 数字上限) return null;
+  const n = 影.length;
   const 切点: number[] = [];
-  for (let i = 0; i < 影.length; i++) if (影[i] === "-" && 切点原字.test(原[i])) 切点.push(i);
-  if (切点.length > 切点上限) return null;
-  // 没认出的数字段里「不像日期 / 年份 / ≤2 位短数」的个数：打平时切法扣分（切进号码内部会留下 4321 这种段）
-  const 扣分 = (a: number, b: number, 段: [number, number][]): number => {
-    let n = 0;
-    for (const m of 影.slice(a, b).matchAll(/\d+/g)) {
-      const i = a + (m.index ?? 0);
-      if (m[0].length <= 2 || /^(?:19|20)\d\d$/.test(m[0])) continue;
-      if (!段.some(([x, y]) => i >= x && i < y)) n++;
+  for (let i = 0; i < n; ) {
+    if (!是分隔(影[i])) { i++; continue; }
+    let j = i;
+    let 点 = -1;
+    while (j < n && 是分隔(影[j])) {
+      if (点 < 0 && 影[j] === "-" && 切点原字.test(原[j])) 点 = j;
+      j++;
     }
-    return n;
+    if (点 >= 0) 切点.push(点);
+    i = j;
+  }
+  if (切点.length > 切点上限) return null;
+  if (!切点.length && n < 3) return null;
+  // 影里所有数字段（≤ 数字上限 个）；「不像日期 / 年份 / ≤2 位短数」的记 罚：打平时切法扣分（切进号码内部会留下 4321 这种段）
+  const 数们: { x: number; y: number; 罚: boolean }[] = [];
+  for (const m of 影.matchAll(/\d+/g)) {
+    const x = m.index ?? 0;
+    数们.push({ x, y: x + m[0].length, 罚: !(m[0].length <= 2 || /^(?:19|20)\d\d$/.test(m[0])) });
+  }
+  const 扣分 = (段: [number, number][]): number => {
+    let c = 0;
+    for (const d of 数们) if (d.罚 && !段.some(([x, y]) => d.x >= x && d.x < y)) c++;
+    return c;
   };
-  const 盖 = (段: [number, number][]): number => 段.reduce((n, [x, y]) => n + (y - x), 0); // 打平再平时少盖的赢（不把挨着的日期一起打掉）
-  // 切法比优：先看留下多少「不像日期的没认出数字段」（少的赢），再看认出几个（多的赢），再看少盖的，最后靠右（先到先得）
+  // 吞：日期夹号码（2026—（0571）8765－4321—2026、100－…－100）——第一段头上、最后一段尾上同时吞了年份 / ≤3 位短数、去掉后剩下的本身也像号码：
+  // 这种切法是从号码中间切开的，不如两头剥掉日期、整个号码打。只看两头同时吞的（单边带区号 139-8765-4321、1-415-555-2671 的是正常号码）
+  const 吞数 = (段: [number, number][]): number => {
+    if (!段.length) return 0;
+    const 头串 = 影.slice(段[0][0], 段[0][1]);
+    const 尾串 = 影.slice(段[段.length - 1][0], 段[段.length - 1][1]);
+    const 头 = /^(\d{1,4})[ -]+(?=[\d(（+])/.exec(头串);
+    const 尾 = /(?<=\d)[ -]+(\d{1,4})$/.exec(尾串);
+    if (!头 || !尾 || !日期词.test(头[1]) || !日期词.test(尾[1])) return 0;
+    const 起 = 段[0][0] + 头[0].length;
+    const 止 = 段[段.length - 1][1] - 尾[0].length;
+    return 止 > 起 && 像号码(影.slice(起, 止)) ? 1 : 0;
+  };
+  const 盖 = (段: [number, number][]): number => 段.reduce((c, [x, y]) => c + (y - x), 0); // 打平再平时少盖的赢（不把挨着的日期一起打掉）
+  let 超 = false;
+  // 切法比优：先看是不是日期夹号码被从中间切开（不是的赢），再看留下多少「不像日期的没认出数字段」（少的赢），再看认出几个（多的赢），再看少盖的，最后靠右（先到先得）
   const 优 = (合: [number, number][], 结: [number, number][]): boolean => {
-    const p = 扣分(0, 影.length, 合) - 扣分(0, 影.length, 结);
+    if (--预算 < 0) { 超 = true; return false; }
+    const q = 吞数(合) - 吞数(结);
+    if (q !== 0) return q < 0;
+    const p = 扣分(合) - 扣分(结);
     if (p !== 0) return p < 0;
     if (合.length !== 结.length) return 合.length > 结.length;
     return 盖(合) < 盖(结);
   };
   const 记: Map<number, [number, number][] | null> = new Map();
   const 找 = (起: number, 止: number): [number, number][] | null => {
-    const 键 = 起 * (影.length + 1) + 止;
+    const 键 = 起 * (n + 1) + 止;
     if (记.has(键)) return 记.get(键)!;
+    预算 -= 1 + ((止 - 起) >> 6);
+    if (预算 < 0) { 超 = true; return null; }
     let 结: [number, number][] | null = null;
     let a = 起;
     let b = 止;
@@ -172,27 +249,55 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
           const 右 = 找(i + 1, b);
           const 合 = [...(左 ?? []), ...(右 ?? [])];
           if (合.length && (!结 || 优(合, 结))) 结 = 合;
+          if (超) return null;
         }
       }
     }
     记.set(键, 结);
     return 结;
   };
-  // 半角横线 / 空格把号码和头上、尾上的日期（年份、年月、年月日、年份区间）连写（139-8765-4321 2026-12-03）：只在整串两头剥日期，不当中间切点
+  // 半角横线 / 空格把号码和头上、尾上的日期（年份、年月、年月日、年份区间）连写（139-8765-4321 2026-12-03）：只在整串两头剥日期，不当中间切点。
+  // 一串连着的空格 / 横线只算一处；两头各只留离号码最近的 4 处（线性扫，不对每个位置跑正则）
   const 头们 = [0];
-  const 尾们 = [影.length];
-  for (let i = 0; i < 影.length; i++) {
-    if (影[i] !== "-" && 影[i] !== " ") continue;
-    if (整段日期.test(影.slice(0, i))) 头们.push(i + 1);
-    if (整段日期.test(影.slice(i + 1))) 尾们.push(i);
+  {
+    const 近: number[] = [];
+    for (let i = 0; i < n; ) {
+      let j = i;
+      while (是数字(影[j])) j++;
+      if (j === i || !日期词.test(影.slice(i, j))) break;
+      let k = j;
+      while (是分隔(影[k])) k++;
+      if (k === j || k >= n) break;
+      近.push(k);
+      i = k;
+    }
+    头们.push(...近.slice(-头尾上限));
+  }
+  const 尾们 = [n];
+  {
+    const 近: number[] = [];
+    for (let i = n; i > 0; ) {
+      let j = i;
+      while (j > 0 && 是数字(影[j - 1])) j--;
+      if (j === i || !日期词.test(影.slice(j, i))) break;
+      let k = j;
+      while (k > 0 && 是分隔(影[k - 1])) k--;
+      if (k === j || k === 0) break;
+      近.push(k);
+      i = k;
+    }
+    尾们.push(...近.slice(-头尾上限).reverse());
   }
   let 最: [number, number][] | null = null;
   for (const h of 头们) for (const t of 尾们) {
     if (t <= h) continue;
     const r = 找(h, t);
+    if (超) return null;
     if (r && (!最 || 优(r, 最))) 最 = r;
+    if (超) return null;
   }
-  return 最;
+  // 剥掉头尾以后还有 ≥2 个不像日期的数字段没认出来（400-123-4567 021-1234-5678 剥成「4567 021-…」，前一个号码露着）：这种切法不可信，不切，交给最后的兜底网整串打
+  return 最 && 扣分(最) >= 2 ? null : 最;
 }
 
 function 切开换(影: string, 原: string, 换: (串: string, 原段: string) => string): string | null {
