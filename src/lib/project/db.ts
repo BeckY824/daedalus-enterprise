@@ -69,8 +69,10 @@ import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, �
 import { 项目有未裁定异议, 改回异议人记已退回 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
+import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -793,6 +795,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (换人) {
       const 原 = p.pooledAt ? (await 历史负责人(tx, p.id)) ?? (p.ownerId || null) : p.ownerId;
       await 将回收提醒跟着换人(tx, p, 原, 新.ownerId);
+      await 分到人补底价提醒(tx, [p.id]); // E-797：订单项目换到在职的人，没发过就补发一次底价提醒（每项目最多一次）
       // 原负责人的待办和跟进计划（C-06、E-544、E-566）：一律搬给新负责人、不给勾；碰了几条写进这行留痕
       // 原项目负责人是市场成员（渠运 / 市场管理，兼任销售的按销售算，不看客户归谁）：市场成员自己的待办、计划不搬不关（P-转-10）
       // 动态引：market-transfer → carry-over-db → 本文件
@@ -1284,6 +1287,7 @@ export async function 领一个公海项目(
     if (超) return { ok: false as const, error: 超 };
   }
   await tx.project.update({ where: { id: p.id }, data: { ...换负责人(me.id), pooledAt: null } });
+  await 分到人补底价提醒(tx, [p.id]); // E-797
   // 进公海时关掉的那批待办（C-06）：勾着重新打开给我；市场转客户的待办计划还归市场（P-转-10），勾不算数
   const 带 = 转 ? undefined : 带待办;
   const 几条 = await 换负责人待办(tx, p, 原, me.id, 带);
@@ -1774,6 +1778,7 @@ export async function 记项目沟通(
       // 企业版组员不一定看得到这位客户（客户是负责人的）：最近跟进时间只是跟着记一笔，不按范围拦
       const c = await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } }));
       if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await 看全部(() => tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } }));
+      await 清历史隐藏标记(tx, p.customerId); // 补填旧日期的沟通不推进 lastFollowAt，也要清
       // 下一步：写了文字就文字 + 时间一起换（时间可空，空就清掉上一次的时间）；老入口只给时间，照旧只改时间、文字不动
       if (好.nextStepText && !售后) await tx.project.update({ where: { id: p.id }, data: { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt } });
       else if (好.nextStepAt && !售后) await tx.project.update({ where: { id: p.id }, data: { nextStepAt: 好.nextStepAt } });

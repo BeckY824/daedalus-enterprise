@@ -43,6 +43,7 @@ import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
 import SameNumberEntry from "./SameNumberEntry";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
 import { 给客户建项目, 建项目带走的项目, 新项目分配数据 } from "../../customers/[id]/project-actions";
@@ -376,7 +377,22 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [带项目, set带项目] = useState(开关 !== "关");
   const 判定 = useFollowJudge();
   // 上次没填完的接着填
-  const [d, setD] = useState<稿>(() => (旧 ? { ...新稿(), ...旧 } : 新稿()));
+  const [原稿, setD] = useState<稿>(() => {
+    if (!旧) return 新稿();
+    const 合 = { ...新稿(), ...旧 };
+    // F-063：上线前老草稿里手选的分配方向（旧「分配方向」格）= 业务线手选，界面上显示的就是将来按它分的那条线
+    const 旧方向 = 旧.只建分配?.方向;
+    return 旧方向 && !旧.项目?.业务线手选 ? { ...合, 项目: { ...合.项目, 业务线: 旧方向, 业务线手选: true } } : 合;
+  });
+  // F-063（12-03）：只建客户页业务线和分配方向合成一格。按区域的市场成员没手选业务线时，业务线 = 按 客户地址 → 电话 → 本人事业部 算的预填（一路跟着填的号变）；
+  // 手选了就以选的为准。算出来的值不进草稿 state（不用 effect 回写），d 是带预填的稿
+  const 只建预填中 = !原稿.项目.业务线手选 && 摆只建分配(带项目, 企业) && !!企业?.按区域;
+  const 只建方向默认 = 默认分配方向({
+    客户: 向导客户地址值(原稿.客户.地址),
+    号们: [原稿.号码类型 === "手机号" || !原稿.号码类型 ? 原稿.phone : null, 原稿.联系人.phone, ...(原稿.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)],
+    本人线: 企业?.本人线 ?? null,
+  });
+  const d: 稿 = 只建预填中 ? { ...原稿, 项目: { ...原稿.项目, 业务线: 只建方向默认.线 } } : 原稿;
   // 首条沟通的方式按个人习惯默认（11-18，同记沟通框）：带回了草稿的以草稿为准，人改过的不盖；填默认不算打字，不存草稿
   const 人改了方式 = useHabitDefault(!旧, (x) => setD((o) => ({ ...o, 跟进: { ...o.跟进, type: x.type, method: x.method } })));
   const [已查, set已查] = useState<string | null>(null);
@@ -473,6 +489,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
   const 查号 = async (稿面: 稿 = d): Promise<稿 | null> => {
+    // 回写草稿用原稿合并（d 带预填的业务线，预填值不进草稿）
+    const 回写 = (n: 稿): 稿 => (稿面.项目 === d.项目 ? { ...n, 项目: 原稿.项目 } : n);
     const 号 = 稿面.phone.trim();
     if (!号 || (企业版 && !稿面.号码类型)) return null;
     set查中(true);
@@ -487,8 +505,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的
         const t = 带进联系人(稿面.联系人, 稿面.带过, 稿面.号码类型 ?? "", r.值);
         const n = { ...稿面, 联系人: { ...稿面.联系人, ...t.改 }, 带过: t.带过 };
-        setD(n);
-        存草稿(全名, { 稿: n });
+        setD(回写(n));
+        存草稿(全名, { 稿: 回写(n) });
         return n;
       }
       const hit = await checkDuplicate(号);
@@ -496,7 +514,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       set已查(号);
       if (hit) return null;
       const n = 稿面.联系人.phone ? 稿面 : { ...稿面, 联系人: { ...稿面.联系人, phone: 号 } };
-      if (n !== 稿面) { setD(n); 存草稿(全名, { 稿: n }); }
+      if (n !== 稿面) { setD(回写(n)); 存草稿(全名, { 稿: 回写(n) }); }
       return n;
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
@@ -663,10 +681,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 企业版不是「指定分配」的：先建在我名下（服务端也这么改），建好再按分配方式转走
     const 负责人 = 企业 && !要选负责人(稿面, 企业) ? 我?.id ?? "" : 稿面.项目.ownerId;
     const { 渠道: 项目渠道, 业务线手选: _手选, ...项目稿 } = 稿面.项目;
-    // 只建客户 + 市场成员：项目分配方式；分配方向人改过才交（只在按区域的自动分配），没改服务端按同一顺序算
+    // 只建客户 + 市场成员：项目分配方式；方向 = 客户业务线（服务端按它定，F-063），不再单独交分配方向
     const 只建方式 = 稿面.只建分配?.方式;
     const 只建交 = 企业 && 摆只建分配(带项目, 企业) && 只建方式 !== undefined
-      ? { 分配方式: 只建方式, ...(只建方式 === 1 && 企业.按区域 && 稿面.只建分配?.方向 ? { 分配方向: 稿面.只建分配.方向 } : {}) }
+      ? { 分配方式: 只建方式 }
       : null;
     void _手选;
     const 客户 = {
@@ -843,23 +861,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       onChange={(v: number) => 改("只建分配", { 方式: v })}
     />
   ), true, false, 只建说明);
-  // 分配方向（同建档向导）：没开项目没有项目所在地，客户也不填地址，默认按这一屏填的号 → 本人事业部；人改过就按改的
-  const 只建方向默认 = 默认分配方向({
-    号们: [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)],
-    本人线: 企业?.本人线 ?? null,
-  });
-  const 只建手选 = d.只建分配?.方向 ?? null;
-  const 只建方向格 = 只建摆 && 只建方式 === 1 && !!企业?.按区域 && 一格(null, "分配方向", (
-    <Select
-      className="cr-full"
-      aria-label="分配方向"
-      data-testid="cust-assign-direction"
-      value={只建手选 ?? 只建方向默认.线 ?? undefined}
-      placeholder="内贸 / 外贸"
-      options={两条线.map((x) => ({ value: x, label: x }))}
-      onChange={(v) => 改("只建分配", { 方向: v ?? null })}
-    />
-  ), false, false, <span data-testid="cust-assign-direction-why" className={只建手选 || 只建方向默认.线 ? undefined : "cr-warn"}>{只建手选 && 只建手选 !== 只建方向默认.线 ? `你改成了${只建手选}（默认${只建方向默认.线 ? 方向来源说明(只建方向默认) : "不限"}）` : 方向来源说明(只建方向默认)}；中国大陆 → 内贸销售，其余（含港澳台）→ 外贸销售，可以改</span>);
+  // 业务线预填说明（只建客户页，F-063）：预填值和来源见上面 只建方向默认
+  const 只建预填说明 = 只建预填中 ? (只建方向默认.线
+    ? (只建方向默认.来源 === "本人" ? `没填国家地区和电话，按你的事业部（${只建方向默认.线}）预填，可改` : `${方向来源说明(只建方向默认).split("：")[0]}预填为${只建方向默认.线}，可改`)
+    : "判不出内贸 / 外贸，请选业务线") : null;
   const 业务线格 = 企业 && (区域定线中(d, 带项目, 企业) ? 一格("业务线", "分配方向", (
     <Select
       className="cr-full"
@@ -883,7 +888,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     />
   ), true, false, 带项目
     ? <>{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}；</span>}自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线</>
-    : `${b.customer}的业务线；以后开项目时默认带上`));
+    : 只建预填说明 ? <span data-testid="cust-bizline-prefill-why" className={只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话" ? undefined : "cr-warn"}>{只建预填说明}{只建方式 === 1 ? "；自动分配按这里选的业务线分" : ""}</span> : `${b.customer}的业务线；以后开项目时默认带上`));
   const 未完 = 显错 && 差们.length > 0;
   /*
     企业版：第一行号码下面能再加几行（类型 + 号码，照联系人表单「加一个联系方式」，连第一行最多 每人最多号码 行）。
@@ -1119,9 +1124,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           {只建分配格}
           {/* 客户负责人默认自己、可改（P-界面-33）；企业版普通销售只能是自己，不摆。市场成员摆了项目分配方式的：只在指定分配时选（选的就是客户负责人） */}
           {(只建摆 ? 只建方式 === 0 : !带项目 && !企业?.客户只给自己 && !独自一人(users, d.客户负责人)) && 一格(null, `${b.customer}负责人`, (
-            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 企业?.可指定, 我?.id, d.客户负责人) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
+            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
           ), 只建摆, false, 只建摆 ? `${b.customer}和自动建的潜客培育项目一起给他` : undefined)}
-          {只建方向格}
           {!企业 && 一格(null, b.fields.school, <Input aria-label={b.fields.school} value={d.客户.school} onChange={(e) => 改("客户", { school: e.target.value })} />)}
           {!企业 && 一格(null, "备注", <Input.TextArea aria-label={`${b.customer}备注`} rows={2} value={d.客户.remark} onChange={(e) => 改("客户", { remark: e.target.value })} />, false, true)}
         </div>}
@@ -1361,7 +1365,15 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
                 领了={领成了}
               />
             )}
-            {在公海 && !我退的 && !市场领 && <Link href={撞?.name ? `/pool?keyword=${encodeURIComponent(撞.name)}` : "/pool"}><Button size="small">去领取</Button></Link>}
+            {在公海 && !我退的 && !市场领 && (() => {
+              const 公海去 = 公海查重链接(撞);
+              return (
+                <>
+                  <Link href={公海去 ?? "/pool"}><Button size="small">去领取</Button><LinkPending /></Link>
+                  {!公海去 && <span className="muted">在公海页可勾选「显示历史导入」或按客户编号查找</span>}
+                </>
+              );
+            })()}
             {查.状态 === "重复" && 离职找 && <span style={{ color: "var(--text-muted)" }}>负责人已离职，请联系 {离职找}</span>}
             {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下、负责人能接指定分配的客户，在负责人名下新建线索；建成了面板只剩那一句（同查重领取） */}
             {查.状态 === "重复" && 查.出口C && (
