@@ -25,6 +25,8 @@ import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterpri
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
 import { 联系人姓名问题, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 规整指定回复, type 指定回复 } from "./time-fields";
+// 清历史隐藏标记 只引类型：history-hide.ts 带 prisma / team-scope（Node API），ProjectDetail 等客户端组件会经本文件把它打进浏览器包；由调用方（projects/actions.ts）传进来，同 建潜客培育
+import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/enterprise/history-hide";
 
 export const 项目名上限 = 60;
 export const 备注上限 = 500;
@@ -264,7 +266,7 @@ export type 建好的 = { contactId: string; projectId: string; followUpId: stri
 /** 二期重复标记（lib/enterprise/meaningless-dup.ts 记重复标记）由服务端调用方传进来：本文件会被前端引，直接引会把 prisma 拖进前端包（同 建潜客培育） */
 export type 记重复 = (tx: Prisma.TransactionClient, followUpId: string) => Promise<unknown>;
 
-export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 记重复?: 记重复): 接着建 {
+export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
@@ -299,6 +301,7 @@ export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: P
     await 记沟通编号(tx, 跟进.id, 项目.id, 好.跟进.nextStepAt);
     if (好.企业) await 记沟通标记(tx, 跟进.id, 项目.id, 落.phase, false);
     await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+    await 清历史隐藏标记(tx, customerId);
     Object.assign(出参, { contactId: 联系人.id, projectId: 项目.id, followUpId: 跟进.id });
   });
 }
@@ -339,7 +342,7 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
  * 建潜客培育 由服务端调用方传进来（lib/project/nurture.ts 的 补潜客培育）：这个文件新建弹窗（浏览器）也引，
  * 直接引 nurture 会把 team-scope、同步那一串服务端代码拖进前端包
  */
-export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
+export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
@@ -363,6 +366,7 @@ export function 只建客户接着建(me: { id: string }, 好: 规整好的只�
       await 记沟通编号(tx, 跟进.id, projectId, 好.跟进.nextStepAt);
       await 记沟通标记(tx, 跟进.id, projectId, 第一个节点.phase, false);
       await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+      await 清历史隐藏标记(tx, customerId);
       return void Object.assign(出参, { contactId: 联系人.id, followUpId: 跟进.id, planId: null, projectId });
     }
     let planId: string | null = null;
@@ -375,6 +379,7 @@ export function 只建客户接着建(me: { id: string }, 好: 规整好的只�
       })).id;
     }
     await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });
+    await 清历史隐藏标记(tx, customerId);
     Object.assign(出参, { contactId: 联系人.id, followUpId: 跟进.id, planId, projectId: null });
   });
 }

@@ -11,6 +11,7 @@ import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
 import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
@@ -37,7 +38,7 @@ import { 渠道启用 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 客户按名条件, 显名列 } from "../enterprise/customer-title";
-import { prisma } from "../prisma";
+import { prisma, defaultClient } from "../prisma";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
@@ -140,6 +141,17 @@ const 日期区间 = (a: unknown, b: unknown) => {
 const 区间条件 = (r: { from?: Dayjs; to?: Dayjs }) =>
   r.from || r.to ? { ...(r.from ? { gte: r.from.startOf("day").toDate() } : {}), ...(r.to ? { lte: r.to.endOf("day").toDate() } : {}) } : null;
 
+/** 公海表带了「客户名 / 简称 / 编号 / 电话」的包含或等于条件 = 在找具体客户，同公海页「有关键词不隐藏」，不加历史导入隐藏条件（E-679） */
+function 按客户找人(规格: 查询规格, b: BusinessConfig): boolean {
+  const 到 = 规格.关联 && 关联们[规格.关联.路径]?.到;
+  if (!到 || 规格.关联!.条件.length === 0) return false;
+  const 定义 = 查询表(到, b).字段;
+  return 规格.关联!.条件.some((c) => {
+    const 列 = (Object.hasOwn(定义, c.字段) ? 定义[c.字段] : Object.values(定义).find((f) => f.名 === c.字段))?.列;
+    return (c.运算 === "包含" || c.运算 === "等于") && ["name", "shortName", "customerNo", "phone"].includes(列 ?? "");
+  });
+}
+
 /** 规格里有没有用到电话列（筛选、关联上的筛选、排序、分组） */
 function 用到电话(规格: 查询规格, b: BusinessConfig): boolean {
   const 是号 = (表: 表名, 名: string) => {
@@ -199,7 +211,7 @@ export function query_records说明(只用项目: boolean): string {
     "通用查询：按任意条件找记录、排序、计数、分组统计。**别的工具能直接答的别用它**；" +
     "它接的是：联系人（没有专门工具）、要排序（「哪个项目最久没动」）、要跨一张表、" +
     "以及项目、卡点、节点记录、回款、线索验证、提成、公海、组织架构、同事这些没有专门工具的表。" +
-    "「客户」表不含公海里的客户，问公海查「公海」表。" +
+    "「客户」表不含公海里的客户，问公海查「公海」表（默认不含历史导入默认隐藏的客户，结果里会写已隐藏几位，回答照写；用户问历史导入或要全部公海时加 hist: true）。" +
     "「节点记录」里记录类型不是改节点（node）的行——换负责人（transfer）、放回公海、公海领取——原节点 / 新节点只是照抄当时的节点，不是节点变化；" +
     "问项目节点怎么走的，加条件 记录类型 等于 node。" +
     (只用项目 ? "这一家只用项目：线索、商机、订单是项目的阶段，查「项目」表、按「阶段」筛，没有单独的线索 / 商机 / 签约表。" : "") +
@@ -217,7 +229,7 @@ export function query_records参数(只用项目: boolean): string {
     '"条件": [{"字段": "字段名", "运算": "包含/等于/不等于/属于/大于/小于/不早于/不晚于/最近天数/为空/非空", "值": "值；属于给数组；最近天数给天数；为空和非空不填"}], ' +
     '"关联": {"路径": "如 ' + (只用项目 ? "项目.客户" : "客户.来源渠道") + '", "条件": [同上]}（可空，只能跨一张表）, ' +
     '"排序": {"字段": "字段名", "降序": true}（可空）, "取": 20, ' +
-    '"只计数": false（问「有多少」时给 true），"分组": "字段名"（可空，按它分组数个数，不能按日期）}'
+    '"只计数": false（问「有多少」时给 true），"分组": "字段名"（可空，按它分组数个数，不能按日期）, "hist": true（只对「公海」表：连历史导入默认隐藏的客户一起数，可空）}'
   );
 }
 
@@ -245,7 +257,7 @@ export const TOOLS: Tool[] = [
       "「小红这个渠道里有谁」用 channelName（先用 list_channels 看渠道叫什么），「李四手上有哪些客户」用 ownerName，「这周新增了哪些」用 createdFrom/To，" +
       "「这个月预计能签哪几个」用 expectedSignFrom/To（按预计签约日从近到远）。找到某一位后用 get_customer 读记录。" +
       "默认只看我负责的；问团队 / 下属 / 同事名下的用 scope=team，问公海里的用 scope=pool。每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开说。",
-    args: '{"query": "姓名 / 学校 / 年级 / 专业 / 备注 / WhatsApp / 邮箱里的关键词，可为空", "channelName": "渠道名称（也可写渠道触点：公司资源 / 客户介绍），可选", "ownerName": "销售负责人姓名，可选", "followStatus": "跟进状态，可选", "decisionStatus": "决策状态，可选", "createdFrom": "建档起始 YYYY-MM-DD，可选", "createdTo": "建档截止，可选", "expectedSignFrom": "预计签约起始，可选", "expectedSignTo": "预计签约截止，可选", "mine": true|false 可选, "scope": "mine|team|pool，可空：不给时首页默认 mine（只看我负责的），公海页默认 pool，客户页跟页面"}',
+    args: '{"query": "姓名 / 学校 / 年级 / 专业 / 备注 / WhatsApp / 邮箱里的关键词，可为空", "channelName": "渠道名称（也可写渠道触点：公司资源 / 客户介绍），可选", "ownerName": "销售负责人姓名，可选", "followStatus": "跟进状态，可选", "decisionStatus": "决策状态，可选", "createdFrom": "建档起始 YYYY-MM-DD，可选", "createdTo": "建档截止，可选", "expectedSignFrom": "预计签约起始，可选", "expectedSignTo": "预计签约截止，可选", "mine": true|false 可选, "scope": "mine|team|pool，可空：不给时首页默认 mine（只看我负责的），公海页默认 pool，客户页跟页面", "hist": true|false 可选：scope=pool 时默认不含历史导入默认隐藏的客户（回答里写明已隐藏几位），问历史导入或要全部公海时填 true}',
     async run(args, ctx) {
       const q = str(args.query, 20);
       const channel = str(args.channelName, 20);
@@ -284,7 +296,11 @@ export const TOOLS: Tool[] = [
         ...(decisionKey ? { decisionStatus: decisionKey } : {}),
         ...(建档条件 ? { createdAt: 建档条件 } : {}),
       };
-      const where: Prisma.CustomerWhereInput = { AND: [条件, 客户范围条件(范围, me)] };
+      // 公海里默认不含「历史导入」默认隐藏的客户（E-679 阶段 4，同公海页）：只在 scope=pool 且没给关键词（搜得到就显示，同公海页）、没传 hist=true 时；N 单独报
+      const 隐 = 范围 === "pool" && !q && args.hist !== true && 企业版() ? await 隐藏历史客户条件() : null;
+      const 隐藏数 = 隐 ? await prisma.customer.count({ where: { AND: [条件, 客户范围条件(范围, me), 隐] } }) : 0;
+      const 隐话 = 隐藏数 ? `；另有 ${隐藏数} 位历史导入的公海客户默认已隐藏（没人领走、没人跟进过），回答里要写明「已隐藏历史导入 ${隐藏数} 位」；用户问历史导入或要全部公海时带 hist=true 再查` : "";
+      const where: Prisma.CustomerWhereInput = { AND: [条件, 客户范围条件(范围, me), ...(隐 ? [{ NOT: 隐 }] : [])] };
       // 我负责的排前面（库里排不出「等于我」，分两句取）
       const 我的条件 = { salesOwnerId: me, pool: { is: null } } satisfies Prisma.CustomerWhereInput;
       const 我的 = { AND: [where, 我的条件] };
@@ -308,6 +324,7 @@ export const TOOLS: Tool[] = [
         total,
         shown: rows.length,
         范围: 范围说法[范围],
+        ...(隐藏数 ? { 已隐藏历史导入: 隐藏数, 已隐藏说明: 隐话.slice(1) } : {}),
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
         customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
@@ -316,7 +333,7 @@ export const TOOLS: Tool[] = [
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约")].filter(Boolean).join("、") || "全部";
       if (total) {
-        return { summary: `${范围说法[范围]} · ${cond}：${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 客户显名(r)).join("、")}${rows.length > 6 ? "…" : ""}`, data };
+        return { summary: `${范围说法[范围]} · ${cond}：${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 客户显名(r)).join("、")}${rows.length > 6 ? "…" : ""}${隐话}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）`, data: { ...data, 没有匹配: cond } };
@@ -1196,9 +1213,10 @@ export const TOOLS: Tool[] = [
       /*
         回款、线索验证、提成这几张表不在团队限定层里（lib/team-scope.ts 只管客户、项目那一串），
         这里手动收到「看得到的项目」上，和项目详情页同一口径；提成再按 能看提成 过一遍（同提成卡）。
+        范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
       */
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
-        const 我 = await 限定的我(prisma);
+        const 我 = await 限定的我(defaultClient);
         const 提成表 = 规格.表 === "提成" || 规格.表 === "提成分配";
         const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }) : null;
         // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
@@ -1224,6 +1242,16 @@ export const TOOLS: Tool[] = [
         groupBy: (a: unknown) => Promise<Record<string, unknown>[]>;
       }>)[表定义.模型];
 
+      // 公海表默认不含历史导入默认隐藏的客户（E-679 阶段 4，同公海页）；传 hist=true 才全列。已隐藏几位另说
+      let 隐话 = "";
+      if (规格.表 === "公海" && 企业版() && args.hist !== true && !按客户找人(规格, ctx.b)) {
+        const 隐 = await 隐藏历史客户条件();
+        if (隐) {
+          const 隐藏数 = await 表.count({ where: { AND: [where, { customer: { is: 隐 } }] } });
+          where = { AND: [where, { customer: { is: { NOT: 隐 } } }] };
+          if (隐藏数) 隐话 = `；已隐藏历史导入 ${隐藏数} 位（默认不含，回答里要写明；用户问历史导入或要全部公海时带 hist=true 再查）`;
+        }
+      }
       // 沟通条数默认只算有效沟通（P-沟通-16）：问「跟进记录有多少 / 按谁分组数」时数有效的，不算有效沟通的另说一个数；列出来看的明细不筛
       const 数有效 = 规格.表 === "跟进记录" && (规格.只计数 || !!规格.分组);
       const 数的where = 数有效 ? { AND: [where, 只算有效] } : where;
@@ -1236,8 +1264,13 @@ export const TOOLS: Tool[] = [
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
+        + 隐话
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
-      const 额外可见 = { ...(未归属 ? { 未归属联系人: 未归属 } : {}), ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}) };
+      const 额外可见 = {
+        ...(未归属 ? { 未归属联系人: 未归属 } : {}),
+        ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
+        ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),
+      };
 
       /*
         跟进状态、决策状态按设置里改过的显示名说（排查 C7）：存的还是「已试听」，

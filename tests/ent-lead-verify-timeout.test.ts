@@ -296,6 +296,19 @@ describe("重复咨询线索的验证时限", () => {
     expect((await 现(老)).result).toBeNull();
   });
 
+  it("跨并申请结束后钟重起：原起钟在拨开之前的老行，重起的钟晚于拨开时刻也不落定（可落定看原起，只落拨开后才起钟的）", async () => {
+    await setSetting(自动落定生效key, 京("2026-12-02 12:00").toISOString());
+    const 老 = await 项目();
+    await 初判无效于(老, 京("2026-12-02 10:00"));
+    // 老行有一张跨并申请 12:30 失效，重起的钟 = 12:30（晚于拨开时刻 12:00）
+    await prisma.entProjectMergeRequest.create({ data: { fromProjectId: 老, fromOwnerId: 乙.id, intoProjectId: "p-into", intoOwnerId: 总管.id, customerId: 客户, byUserId: 总管.id, confirmerRole: "实线上级", snapshot: "{}", status: "已失效", at: 京("2026-12-02 10:30"), expiresAt: 京("2026-12-02 12:30"), endedAt: 京("2026-12-02 12:30") } });
+    // 重起后满 1 小时照常提醒（顺延钟管提醒），但满 1.5 小时不落定
+    expect((await 扫(京("2026-12-02 13:30"))).提醒).toBe(1);
+    expect((await 扫(京("2026-12-02 14:00"))).落定).toBe(0);
+    expect((await 现(老)).result).toBeNull();
+    expect((await 状态(老)).pending).not.toBeNull();
+  });
+
   it("生效时刻：上线前就在等的不提醒不落定，上线后（生效时刻之后）进入的照常", async () => {
     await setSetting(验证时限生效key, 京("2026-12-02 10:30").toISOString());
     const 老 = await 项目();
