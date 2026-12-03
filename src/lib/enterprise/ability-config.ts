@@ -92,7 +92,7 @@ export async function 设能力权重(me: 人, 交来: unknown): Promise<结果>
   const 版本 = 旧.版本 + 1;
   const 新文 = JSON.stringify({ 版本, 权重: 新 });
   const 写成 = 原文 == null
-    ? await prisma.setting.create({ data: { key: 能力权重键, value: 新文 } }).then(() => true, () => false)
+    ? await prisma.setting.create({ data: { key: 能力权重键, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; }) // 只认撞主键＝别人刚存；锁超时等库错误照常抛
     : (await prisma.setting.updateMany({ where: { key: 能力权重键, value: 原文 }, data: { value: 新文 } })).count === 1;
   invalidateSettingsCache();
   if (!写成) return { ok: false, error: "别人刚改过，请刷新页面再改" };
