@@ -100,6 +100,8 @@ const 字段名: Record<string, string> = {
 
 /** 当前毫秒。放在组件外：解析计时在事件里用、逾期判断按每次渲染的此刻算（原来就是这样），不当成纯值缓存 */
 const 此刻 = () => Date.now();
+/** F-062（E-792）：下一步时间默认北京 08:30（快捷钮、默认值共用）；日期选择器仍可改成别的钟点 */
+const 默认钟点的 = (d: ReturnType<typeof dayjs>) => d.hour(8).minute(30).second(0).millisecond(0);
 const 主区格 = new Set(["customerId", "projectId", "type", "initiator", "content", "下一步", "下一步时间"]);
 
 type Rec = {
@@ -529,7 +531,7 @@ export default function FollowUpForm({
         occurredAt: dayjs(),
         projectId: 默认项目,
         // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，可改可清
-        下一步时间: dayjs().add(3, "day").startOf("day"),
+        下一步时间: 默认钟点的(dayjs().add(3, "day")),
       });
     }
   // 只在开关面板、换记录时重置：runParse、initialAiText 这些每次渲染都变，放进来会把填到一半的表单清掉
@@ -753,7 +755,7 @@ export default function FollowUpForm({
     const r = await 记项目沟通Action(v.projectId, {
       type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content, occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
-      下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD") : null,
+      下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
         title: v.title ?? null, contactId: v.contactId ?? null, status: v.status ?? "已完成",
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
@@ -1008,11 +1010,11 @@ export default function FollowUpForm({
                 ) : 须知.要下一步 ? "那天过完还没有新的沟通，项目会回公海" : "可不填"}
               >
                 <Form.Item name="下一步时间" preserve={false} noStyle rules={须知.要下一步 ? [{ required: true, message: "请填下一步时间" }] : []}>
-                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
+                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
                 </Form.Item>
                 <Space size={4} wrap style={{ marginLeft: 8 }}>
                   {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-                    const 日 = dayjs().add(天, "day");
+                    const 日 = 默认钟点的(dayjs().add(天, "day"));
                     const 选着 = 下一步时刻?.isSame(日, "day") ?? false;
                     return (
                       <Button

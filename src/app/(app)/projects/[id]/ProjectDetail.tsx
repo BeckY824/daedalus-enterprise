@@ -190,7 +190,7 @@ export type 项目详情 = {
    * 要下一步 = 记沟通必须填下一步时间；能记沟通 = 企业版里的负责人或已进组的组员（11-17），在推（不在公海、没结局；不是企业版照原来去客户页记）
    * nextStepText = 下一步做什么（10-29 起记沟通时自己写一句话，时间可空）；老数据只有时间没有这句，就只摆时间
    */
-  nextStepAt: string | null; nextStepText?: string | null; 回收日: string | null;
+  nextStepAt: string | null; /** F-062：顶部显示用的「YYYY-MM-DD HH:mm」（北京墙钟），老 00:00 = 08:30 */ nextStepShow?: string | null; nextStepText?: string | null; 回收日: string | null;
   /** 线索在验证中（X-78）：不参与超时回收，回收日那格写「验证中，不回收」（page.tsx） */
   验证不收?: boolean;
   /** 企业版记沟通时预演回收日的底子（page.tsx，lib/enterprise/recycle-text.ts 预演回收日）；算不准（规则关着、配了必填会自动推）= null，弹窗里不写那一句 */
@@ -1852,7 +1852,7 @@ export default function ProjectDetail({
           <span className="proj-one">
             {p.nextStepText}
             {p.nextStepText && p.nextStepAt && <span style={{ color: "var(--text-muted)" }}> · </span>}
-            {p.nextStepAt && <span style={p.nextStepText ? { color: "var(--text-muted)", whiteSpace: "nowrap" } : undefined}>{p.nextStepAt}</span>}
+            {p.nextStepAt && <span style={p.nextStepText ? { color: "var(--text-muted)", whiteSpace: "nowrap" } : undefined}>{p.nextStepShow ?? p.nextStepAt}</span>}
           </span>
         </div>
       )}

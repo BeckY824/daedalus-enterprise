@@ -10,6 +10,7 @@
  * 最后那一查用 看全部：关联项目的跟进挂在那个项目的主客户名下，限定层按客户滤会把我看得到的项目的记录也滤掉；
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
+import { 下一步有效时刻 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 未计入原因们 } from "./meaningless-dup";
 import { 沟通附件们 } from "@/lib/attachments";
@@ -166,7 +167,8 @@ function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目�
     主,
     结束: !!行.result || !!行.pooledAt,
     说明: 行.result ? ("已结束" as const) : 行.pooledAt ? ("在公海" as const) : null,
-    下一步: 行.nextStepAt?.toISOString() ?? null,
+    // F-062：老数据北京 00:00 = 只有日期，给有效时刻（当天 08:30），页面不再写「明天 00:00」、今天到期不提前整天标红
+    下一步: 下一步有效时刻(行.nextStepAt)?.toISOString() ?? null,
     下一步文字: 行.nextStepText,
     能记: 能往项目记沟通({ id: me.id, role: me.role ?? "" }, 行, org, 行.members[0]?.inviteStatus),
     ...(售后.能记.has(行.id) ? { 能记售后: true as const } : {}),

@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";
 import { 规整手机号 } from "../phone";
 import { parseDateInput } from "../date-input";
+import { 解析下一步时间 } from "./next-step-time";
 import { FOLLOW_TYPES } from "../constants";
 import { 是币种, 默认币种 } from "../currency";
 import { dayjs } from "../utils";
@@ -177,7 +178,8 @@ export function 规整沟通(
   if (occurredAt.getTime() > now.getTime() + 60_000) return { error: `${叫}跟进的时间不能在未来` };
   let nextStepAt: Date | null = null;
   if (文字(f.下一步时间)) {
-    nextStepAt = parseDateInput(f.下一步时间);
+    // F-062：北京墙钟；纯日期补 08:30，YYYY-MM-DD HH:mm 原样；带 Z / 偏移的 ISO 照旧按瞬间
+    nextStepAt = 解析下一步时间(f.下一步时间) ?? parseDateInput(f.下一步时间);
     if (!nextStepAt) return { error: "下一步时间格式不正确" };
     if (dayjs(nextStepAt).format("YYYY-MM-DD") < dayjs(now).format("YYYY-MM-DD")) return { error: "下一步时间不能早于今天" };
   } else if (opt.要下一步) return { error: 要下一步时间 };
