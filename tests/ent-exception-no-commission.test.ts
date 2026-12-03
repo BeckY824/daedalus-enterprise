@@ -210,6 +210,19 @@ describe("提成卡、补底价提醒", () => {
     await 改(异常, 订单("异常状态"), 订单(null));
     expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(异常) } })).toBe(1);
   });
+
+  it("改回后再标异常再改回：补底价提醒仍然只有 1 条", async () => {
+    const id = await 项目({ result: "异常状态" });
+    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(id) } })).toBe(0);
+    await prisma.project.update({ where: { id }, data: { result: null } });
+    await 改(id, 订单("异常状态"), 订单(null));
+    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(id) } })).toBe(1);
+    await prisma.project.update({ where: { id }, data: { result: "异常状态" } });
+    await 改(id, 订单(null), 订单("异常状态"));
+    await prisma.project.update({ where: { id }, data: { result: null } });
+    await 改(id, 订单("异常状态"), 订单(null));
+    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(id) } })).toBe(1);
+  });
 });
 
 describe("AI 问数", () => {
@@ -257,6 +270,88 @@ describe("AI 问数", () => {
     const 后 = await 取();
     expect(后.l.订单金额合计).toEqual({ CNY: 3577, USD: 5000 });
     expect(后.q.订单金额合计).toEqual({ CNY: 3577, USD: 5000 });
+  });
+
+  it("销售看不到同事的订单：三处合计都不含那 900，总管合计 1000", async () => {
+    const 甲 = await 建人("jia-e789", "甲");
+    const 丙 = await 建人("bing-e789", "丙");
+    await prisma.entMember.createMany({
+      data: [
+        { userId: 甲.id, bizRole: "sales" },
+        { userId: 丙.id, bizRole: "sales" },
+      ],
+    });
+    await setSetting("enterprise.rule.org_scope", true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const 甲客 = (await prisma.customer.create({ data: { name: "甲侧客户", phone: "13900000011", salesOwnerId: 甲.id } })).id;
+    const 丙客 = (await prisma.customer.create({ data: { name: "丙侧独有词", phone: "13900000012", salesOwnerId: 丙.id } })).id;
+    const 建单 = (客: string, 谁: 人, 名: string, 金额: number) =>
+      prisma.project.create({ data: { name: 名, customerId: 客, ownerId: 谁.id, creatorId: 谁.id, phase: "订单", node: "生产备货", amount: 金额, currency: "CNY" } });
+    await 建单(甲客, 甲, "甲的订单", 100);
+    await 建单(丙客, 丙, "丙的订单", 900);
+    const 合计 = async (工具: string, args: Record<string, unknown>, 谁: 人) => {
+      const data = (await 跑(工具, args, 谁)).data as { 订单金额合计: Record<string, number>; 项目?: { 名称: string }[] };
+      return data;
+    };
+    const 甲列 = await 合计("list_projects", { result: "全部" }, 甲);
+    expect(甲列.订单金额合计).toEqual({ CNY: 100 });
+    expect(甲列.项目?.map((p) => p.名称)).toEqual(["甲的订单"]);
+    const 甲词 = await 合计("list_projects", { keyword: "丙侧独有" }, 甲);
+    expect(甲词.项目 ?? []).toEqual([]);
+    expect(甲词.订单金额合计).toEqual({});
+    const 甲查 = await 合计("query_records", { 表: "项目" }, 甲);
+    expect(甲查.订单金额合计).toEqual({ CNY: 100 });
+    const 管列 = await 合计("list_projects", { result: "全部" }, 总管);
+    const 管查 = await 合计("query_records", { 表: "项目" }, 总管);
+    expect(管列.订单金额合计).toEqual({ CNY: 1000 });
+    expect(管查.订单金额合计).toEqual({ CNY: 1000 });
+  });
+
+  it("有关键词时订单金额合计只按列出的计入行，不含没命中的、异常的、历史回填", async () => {
+    await 项目({ name: "词甲单", amount: 100 });
+    await 项目({ name: "词乙单", amount: 200 });
+    await 项目({ name: "词异常", amount: 777, result: "异常状态" });
+    await 项目({ name: "别的大单", amount: 9000 });
+    await 项目({ name: "词回填", amount: 5000, source: "history-analysis" });
+    const l = (await 跑("list_projects", { result: "全部", keyword: "词" }, 总管)).data as {
+      订单金额合计: Record<string, number>; 订单金额合计说明: string; 项目: { 名称: string }[];
+    };
+    expect(l.项目.map((p) => p.名称).sort()).toEqual(["词甲单", "词乙单", "词异常", "词回填"].sort());
+    expect(l.订单金额合计).toEqual({ CNY: 300 });
+    expect(l.订单金额合计说明).toContain("按上面列出的这批");
+  });
+
+  it("query_records 合计再并一次不进统计：历史分析回填的订单不进合计", async () => {
+    await 项目({ amount: 100 });
+    await 项目({ name: "回填单", amount: 8888, source: "history-analysis" });
+    const q = (await 跑("query_records", { 表: "项目" }, 总管)).data as { 订单金额合计: Record<string, number>; 结果: { 名称?: string }[] };
+    expect(q.订单金额合计).toEqual({ CNY: 100 });
+    expect(JSON.stringify(q.结果)).not.toContain("回填单");
+  });
+
+  it("条件只限异常状态且合计为空：说明换成不计业绩、不汇总金额，不让人答 0 元", async () => {
+    await 项目({ amount: 100 });
+    await 项目({ name: "词异常", amount: 777, result: "异常状态" });
+    const 说明 = "异常状态的项目不计业绩，不汇总金额";
+    const q = (await 跑("query_records", { 表: "项目", 条件: [{ 字段: "结局", 运算: "等于", 值: "异常状态" }] }, 总管)).data as { 订单金额合计: Record<string, number>; 订单金额合计说明: string };
+    expect(q.订单金额合计).toEqual({});
+    expect(q.订单金额合计说明).toBe(说明);
+    const 属 = (await 跑("query_records", { 表: "项目", 条件: [{ 字段: "结局", 运算: "属于", 值: ["异常状态"] }] }, 总管)).data as { 订单金额合计说明: string };
+    expect(属.订单金额合计说明).toBe(说明);
+    const 丢 = (await 跑("query_records", { 表: "项目", 条件: [{ 字段: "结局", 运算: "等于", 值: "丢单" }] }, 总管)).data as { 订单金额合计: Record<string, number>; 订单金额合计说明: string };
+    expect(丢.订单金额合计).toEqual({});
+    expect(丢.订单金额合计说明).toContain("服务端按全部符合条件");
+    expect(丢.订单金额合计说明).not.toContain("不汇总金额");
+    const 全 = (await 跑("query_records", { 表: "项目" }, 总管)).data as { 订单金额合计: Record<string, number>; 订单金额合计说明: string };
+    expect(全.订单金额合计).toEqual({ CNY: 100 });
+    expect(全.订单金额合计说明).toContain("服务端按全部符合条件");
+    const 列 = (await 跑("list_projects", { result: "异常状态" }, 总管)).data as { 订单金额合计: Record<string, number>; 订单金额合计说明: string };
+    expect(列.订单金额合计).toEqual({});
+    expect(列.订单金额合计说明).toBe(说明);
+    const 词 = (await 跑("list_projects", { result: "异常状态", keyword: "词" }, 总管)).data as { 订单金额合计: Record<string, number>; 订单金额合计说明: string };
+    expect(词.订单金额合计).toEqual({});
+    expect(词.订单金额合计说明).toBe(说明);
   });
 });
 

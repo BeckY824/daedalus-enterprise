@@ -237,15 +237,42 @@ async function 读我(userId: string): Promise<{ id: string; role?: string }> {
   return (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
 }
 
+const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
+const 合计说明按列出 = "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它";
+/** 条件把结局收成只有异常状态、合计又是空的：别让模型把空对象说成 0 元（E-789 r3） */
+const 异常不汇总说明 = "异常状态的项目不计业绩，不汇总金额";
+
+function 空则异常说明(合计: Record<string, number>, 只限异常: boolean, 否则: string): string {
+  return 只限异常 && Object.keys(合计).length === 0 ? 异常不汇总说明 : 否则;
+}
+
+/**
+ * 规格里结局条件是「等于 / 属于」，而且值全都是「异常状态」（含同名）。
+ * 别的结局、没写结局、运算不是等于或属于，都不算「只限异常」——合计刚好为空时仍用原来的说明。
+ */
+function 条件只限异常(规格: 查询规格, b: BusinessConfig): boolean {
+  if (规格.表 !== "项目") return false;
+  const 异常名 = new Set(同名们("异常状态"));
+  let 有结局 = false;
+  for (const c of 规格.条件) {
+    if (认字段("项目", c.字段, b).列 !== "result") continue;
+    有结局 = true;
+    if (c.运算 !== "等于" && c.运算 !== "属于") return false;
+    const 值们 = (Array.isArray(c.值) ? c.值 : c.值 == null ? [] : [String(c.值)]).map(String);
+    if (!值们.length || 值们.some((v) => !异常名.has(v))) return false;
+  }
+  return 有结局;
+}
+
 /**
  * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
- * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象
+ * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
  */
-async function 订单金额合计(where: Record<string, unknown>): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
+async function 订单金额合计(where: Record<string, unknown>, 只限异常 = false): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
   const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const);
   const 合计: Record<string, number> = {};
   for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
-  return { 订单金额合计: 合计, 订单金额合计说明: "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加" };
+  return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
 }
 
 export const TOOLS: Tool[] = [
@@ -880,9 +907,9 @@ export const TOOLS: Tool[] = [
         ? (() => {
             const 合: Record<string, number> = {};
             for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
-            return { 订单金额合计: 合, 订单金额合计说明: "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它" };
+            return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
-        : await 订单金额合计(计数where);
+        : await 订单金额合计(计数where, r === "异常状态");
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
@@ -1344,8 +1371,9 @@ export const TOOLS: Tool[] = [
           ]),
         ),
       );
-      // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）
-      const 项目合计 = 规格.表 === "项目" ? await 订单金额合计(数的where) : null;
+      // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
+      // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。
+      const 项目合计 = 规格.表 === "项目" ? await 订单金额合计(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 条件只限异常(规格, ctx.b)) : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
         data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(项目合计 ?? {}) },
