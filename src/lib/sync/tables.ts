@@ -130,6 +130,8 @@ export const 不同步表 = [
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
   "EntProjectMergeRequest",
+  // 5.3 沟通无感录入入站采集表（迁移 20261203020100-inbound-communication-ingest）：企业版服务端入站流水，不走团队同步
+  "InboundCommunicationIngest",
 ] as const;
 
 /**

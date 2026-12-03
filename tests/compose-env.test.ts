@@ -37,6 +37,8 @@ const 不用进容器: Record<string, string> = {
   ENT_IMPORT_AI: "企业版导入问 AI 的开关：mock 给测试 / 演示走模拟、off 关；不配 = 有 Key 就问。要关由企业版部署包显式写",
   ENT_FEISHU_APP_ID: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_FEISHU_APP_SECRET: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
+  ENT_FEISHU_ENCRYPT_KEY: "企业版飞书事件订阅 Encrypt Key 的本机兜底：上线时在后台「飞书连接」加密存库，部署包故意不映射，凭据不进 .env（lib/enterprise/feishu-events.ts）",
+  ENT_FEISHU_VERIFICATION_TOKEN: "企业版飞书事件订阅 Verification Token 的本机兜底：上线时在后台「飞书连接」加密存库，部署包故意不映射，凭据不进 .env（lib/enterprise/feishu-events.ts）",
   ENT_DINGTALK_APP_KEY: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_DINGTALK_APP_SECRET: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_DINGTALK_OPERATOR: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",

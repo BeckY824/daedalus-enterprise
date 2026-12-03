@@ -2639,3 +2639,35 @@ model EntCustomerResearch {
   @@index([customerId, createdAt])
   @@index([createdById, createdAt])
 }
+
+/// 沟通无感录入入站采集表（5.3，迁移 20261203020100-inbound-communication-ingest）：多通道消息先幂等落库，后续异步解析确认后再写沟通记录。
+/// 通道枚举见 lib/enterprise/inbound-ingest.ts（阶段二接入：feishu / web_voice / mobile_voice；阶段三占位：wechat / whatsapp / oem_card）。
+/// customerId / projectId 不建外键（客户软删、入站未认领时均照留原账）。
+model InboundCommunicationIngest {
+  id                String   @id @default(cuid())
+  /// 入站通道：feishu / web_voice / mobile_voice / wechat / whatsapp / oem_card
+  channel           String
+  /// 外部消息或事件唯一 ID（幂等用：飞书取 event_id，语音上传取上传单号）
+  externalMessageId String   @unique
+  /// 发送人外部 ID（如飞书 open_id / user_id）
+  senderExternalId  String
+  /// 原文或去敏原始载荷（纯文本或事件 JSON）
+  rawContent        String   @default("")
+  /// 附件引用（JSON 数组：如飞书 message_id + image_key / file_key，或站内 Attachment.id；无附件为空）
+  attachmentRef     String?
+  /// 收到时刻
+  receivedAt        DateTime @default(now())
+  /// 处理状态：pending / processing / draft / confirmed / discarded / failed
+  status            String   @default("pending")
+  /// 关联客户 ID（可空；未认出客户时为空）
+  customerId        String?
+  /// 关联项目 ID（可空；未关联项目时为空）
+  projectId         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([channel, status, receivedAt])
+  @@index([senderExternalId, receivedAt])
+  @@index([customerId])
+  @@index([projectId])
+}

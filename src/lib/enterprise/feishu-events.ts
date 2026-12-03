@@ -1,0 +1,316 @@
+/**
+ * 5.3 / 5.1 飞书事件订阅入站骨架（/api/feishu/events）。
+ *
+ * - 凭据复用 Setting `entConn.feishu`（读连接配置 自动解开 enc:v1: 密文），兜底读环境变量
+ *   ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN；两项都读不到时回 503
+ * - 验签：配了 encryptKey 时校验 X-Lark-Signature = sha256(timestamp + nonce + encryptKey + rawBody)，
+ *   支持 AES-256-CBC（key = sha256(encryptKey)，前 16 字节为 IV）解密 {"encrypt":"..."} 载荷；
+ *   配了 verificationToken 时常量时间比对 header.token / token
+ * - url_verification：原样返回 { challenge }，不写库
+ * - 普通事件：按 event_id（v1 兜底 uuid）写入 InboundCommunicationIngest，只落库不处理；
+ *   重复 event_id 由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
+ */
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { decryptSecret } from "@/lib/settings";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { multiTenant } from "@/lib/tenant/context";
+import { 读连接配置 } from "@/lib/enterprise-import/adapter";
+import { 落入站消息 } from "./inbound-ingest";
+
+export type 飞书事件凭据 = {
+  encryptKey: string | null;
+  verificationToken: string | null;
+};
+
+export class 飞书验签错 extends Error {}
+
+const 有值 = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+const 是对象 = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * 企业版能力占位：src/lib/capability.ts 合入前先用 企业版() 占位（全分支仅此 1 处调用）；
+ * 多租户托管版不开放私有飞书事件回调。
+ */
+export function 飞书入站能力开着(): boolean {
+  return 企业版() && !multiTenant();
+}
+
+function 解配置串(v: unknown): string | null {
+  if (!有值(v)) return null;
+  const s = v.trim();
+  if (!s.startsWith("enc:v1:")) return s;
+  const 明 = decryptSecret(s);
+  return 有值(明) ? 明.trim() : null;
+}
+
+/**
+ * 从现有飞书配置 Setting `entConn.feishu` 或环境变量读取事件订阅凭据。
+ * encryptKey 与 verificationToken 两项都未配置时返回 null（调用方回 503）。
+ */
+export async function 读飞书事件凭据(): Promise<飞书事件凭据 | null> {
+  const c = (await 读连接配置("feishu")) ?? {};
+  const encryptKey =
+    解配置串(c.encryptKey ?? c.encrypt_key) ?? 解配置串(process.env.ENT_FEISHU_ENCRYPT_KEY);
+  const verificationToken =
+    解配置串(c.verificationToken ?? c.verification_token) ??
+    解配置串(process.env.ENT_FEISHU_VERIFICATION_TOKEN);
+  if (!encryptKey && !verificationToken) return null;
+  return { encryptKey, verificationToken };
+}
+
+function 安全相等(a: string, b: string): boolean {
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
+/** 飞书事件订阅请求头签名：sha256(timestamp + nonce + encryptKey + rawBody) 十六进制小写 */
+export function 算飞书事件签名(timestamp: string, nonce: string, encryptKey: string, rawBody: string): string {
+  return createHash("sha256").update(`${timestamp}${nonce}${encryptKey}${rawBody}`, "utf8").digest("hex");
+}
+
+/** 飞书事件 AES-256-CBC 解密：key = sha256(encryptKey)，密文前 16 字节为 IV */
+export function 解密飞书事件(密文Base64: string, encryptKey: string): string {
+  if (!有值(密文Base64)) throw new 飞书验签错("密文为空");
+  const 净 = 密文Base64.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(净) || 净.length % 4 !== 0) {
+    throw new 飞书验签错("密文格式错误");
+  }
+  const buf = Buffer.from(净, "base64");
+  if (buf.length < 32 || buf.length % 16 !== 0) {
+    throw new 飞书验签错("密文长度错误");
+  }
+  const key = createHash("sha256").update(encryptKey, "utf8").digest();
+  const iv = buf.subarray(0, 16);
+  const data = buf.subarray(16);
+  try {
+    const decipher = createDecipheriv("aes-256-cbc", key, iv);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+  } catch {
+    throw new 飞书验签错("解密失败");
+  }
+}
+
+/** 本地单测构造假加密事件用：按飞书同样算法加密明文 JSON */
+export function 加密飞书事件(明文: string, encryptKey: string, iv: Buffer = randomBytes(16)): string {
+  if (iv.length !== 16) throw new Error("IV 必须为 16 字节");
+  const key = createHash("sha256").update(encryptKey, "utf8").digest();
+  const cipher = createCipheriv("aes-256-cbc", key, iv);
+  return Buffer.concat([iv, cipher.update(明文, "utf8"), cipher.final()]).toString("base64");
+}
+
+function 提取发送人(事件: Record<string, unknown>): string {
+  const ev = 是对象(事件.event) ? 事件.event : {};
+  const sender = 是对象(ev.sender) ? ev.sender : {};
+  const sid = 是对象(sender.sender_id) ? sender.sender_id : {};
+  const op = 是对象(ev.operator) ? ev.operator : {};
+  const oid = 是对象(op.operator_id) ? op.operator_id : {};
+  for (const 候选 of [sid.open_id, sid.user_id, sid.union_id, ev.open_id, ev.user_id, oid.open_id]) {
+    if (有值(候选)) return 候选.trim();
+  }
+  return "";
+}
+
+/** 落库前剥掉顶层与 header 里的 verification token，避免凭据进业务库 */
+function 去敏事件原文(事件: Record<string, unknown>): string {
+  const 拷: Record<string, unknown> = { ...事件 };
+  delete 拷.token;
+  if (是对象(拷.header)) {
+    const 头 = { ...拷.header };
+    delete 头.token;
+    拷.header = 头;
+  }
+  return JSON.stringify(拷);
+}
+
+type 飞书附件项 = {
+  messageId: string | null;
+  messageType: string;
+  imageKey?: string;
+  fileKey?: string;
+  audioKey?: string;
+  mediaKey?: string;
+  fileName?: string;
+  duration?: number;
+};
+
+function 扫富文本媒体(块: unknown, messageId: string | null, 出: 飞书附件项[]) {
+  if (Array.isArray(块)) {
+    for (const x of 块) 扫富文本媒体(x, messageId, 出);
+    return;
+  }
+  if (!是对象(块)) return;
+  const imageKey = 有值(块.image_key) ? 块.image_key.trim() : undefined;
+  const fileKey = 有值(块.file_key) ? 块.file_key.trim() : undefined;
+  const mediaKey = 有值(块.media_key) ? 块.media_key.trim() : undefined;
+  if (imageKey || fileKey || mediaKey) {
+    出.push({
+      messageId,
+      messageType: "post",
+      ...(imageKey ? { imageKey } : {}),
+      ...(fileKey ? { fileKey } : {}),
+      ...(mediaKey ? { mediaKey } : {}),
+      ...(有值(块.file_name) ? { fileName: 块.file_name.trim() } : {}),
+    });
+  }
+  for (const v of Object.values(块)) {
+    if (Array.isArray(v) || 是对象(v)) 扫富文本媒体(v, messageId, 出);
+  }
+}
+
+function 提取附件引用(事件: Record<string, unknown>): string | null {
+  const ev = 是对象(事件.event) ? 事件.event : null;
+  const msg = ev && 是对象(ev.message) ? ev.message : null;
+  if (!msg) return null;
+  const messageId = 有值(msg.message_id) ? msg.message_id.trim() : null;
+  const messageType = 有值(msg.message_type) ? msg.message_type.trim() : "unknown";
+  const 出: 飞书附件项[] = [];
+
+  if (messageType === "merge_forward") {
+    出.push({ messageId, messageType });
+    return JSON.stringify(出);
+  }
+
+  if (有值(msg.content)) {
+    try {
+      const 内容 = JSON.parse(msg.content) as unknown;
+      if (是对象(内容)) {
+        const imageKey = 有值(内容.image_key) ? 内容.image_key.trim() : undefined;
+        const fileKey = 有值(内容.file_key) ? 内容.file_key.trim() : undefined;
+        const audioKey = 有值(内容.audio_key) ? 内容.audio_key.trim() : undefined;
+        const mediaKey = 有值(内容.media_key) ? 内容.media_key.trim() : undefined;
+        if (imageKey || fileKey || audioKey || mediaKey) {
+          const 时长 = Number(内容.duration);
+          出.push({
+            messageId,
+            messageType,
+            ...(imageKey ? { imageKey } : {}),
+            ...(fileKey ? { fileKey } : {}),
+            ...(audioKey ? { audioKey } : {}),
+            ...(mediaKey ? { mediaKey } : {}),
+            ...(有值(内容.file_name) ? { fileName: 内容.file_name.trim() } : {}),
+            ...(Number.isFinite(时长) && 时长 > 0 ? { duration: 时长 } : {}),
+          });
+        } else if (messageType === "post") {
+          扫富文本媒体(内容, messageId, 出);
+        }
+      }
+    } catch {
+      // content 不是 JSON 时不阻断入站落库，原文已在 rawContent 完整保留
+    }
+  }
+
+  return 出.length ? JSON.stringify(出) : null;
+}
+
+export type 飞书事件响应 = {
+  status: number;
+  body: Record<string, unknown>;
+};
+
+export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
+  if (!飞书入站能力开着()) {
+    return { status: 404, body: { error: "此版本未开放" } };
+  }
+  const 凭据 = await 读飞书事件凭据();
+  if (!凭据) {
+    return {
+      status: 503,
+      body: {
+        error:
+          "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken 或 ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN）",
+      },
+    };
+  }
+
+  let 外层: unknown;
+  try {
+    外层 = JSON.parse(req.rawBody);
+  } catch {
+    return { status: 400, body: { error: "请求体不是合法 JSON 对象" } };
+  }
+  if (!是对象(外层)) {
+    return { status: 400, body: { error: "请求体不是合法 JSON 对象" } };
+  }
+
+  const 有加密体 = typeof 外层.encrypt === "string";
+  if (有加密体 && !凭据.encryptKey) {
+    return { status: 503, body: { error: "收到加密飞书事件，但未配置飞书 Encrypt Key" } };
+  }
+
+  const ts = req.headers.get("x-lark-request-timestamp")?.trim() ?? "";
+  const nonce = req.headers.get("x-lark-request-nonce")?.trim() ?? "";
+  const sig = req.headers.get("x-lark-signature")?.trim() ?? "";
+  const 带了签名头 = Boolean(ts || nonce || sig);
+
+  if (凭据.encryptKey) {
+    if (带了签名头) {
+      if (
+        !ts ||
+        !nonce ||
+        !/^[0-9a-fA-F]{64}$/.test(sig) ||
+        !安全相等(sig.toLowerCase(), 算飞书事件签名(ts, nonce, 凭据.encryptKey, req.rawBody))
+      ) {
+        return { status: 401, body: { error: "飞书事件签名校验失败" } };
+      }
+    } else if (!有加密体) {
+      return { status: 401, body: { error: "缺少飞书事件签名头" } };
+    }
+  }
+
+  let 事件: Record<string, unknown> = 外层;
+  if (有加密体) {
+    let 明文: string;
+    try {
+      明文 = 解密飞书事件(外层.encrypt as string, 凭据.encryptKey!);
+    } catch {
+      return { status: 401, body: { error: "飞书事件解密失败" } };
+    }
+    let 解出: unknown;
+    try {
+      解出 = JSON.parse(明文);
+    } catch {
+      return { status: 400, body: { error: "解密后内容不是合法 JSON 对象" } };
+    }
+    if (!是对象(解出)) {
+      return { status: 400, body: { error: "解密后内容不是合法 JSON 对象" } };
+    }
+    事件 = 解出;
+  }
+
+  if (凭据.verificationToken) {
+    const 头 = 是对象(事件.header) ? 事件.header : null;
+    const 传的Token = 头 && 有值(头.token) ? 头.token.trim() : 有值(事件.token) ? 事件.token.trim() : "";
+    if (!传的Token || !安全相等(传的Token, 凭据.verificationToken)) {
+      return { status: 401, body: { error: "飞书 Verification Token 校验失败" } };
+    }
+  }
+
+  if (事件.type === "url_verification") {
+    if (typeof 事件.challenge !== "string") {
+      return { status: 400, body: { error: "url_verification 缺少 challenge" } };
+    }
+    return { status: 200, body: { challenge: 事件.challenge } };
+  }
+
+  const 头 = 是对象(事件.header) ? 事件.header : null;
+  const eventId = 头 && 有值(头.event_id) ? 头.event_id.trim() : 有值(事件.uuid) ? 事件.uuid.trim() : "";
+  if (!eventId) {
+    return { status: 400, body: { error: "缺少 event_id" } };
+  }
+
+  try {
+    const 结果 = await 落入站消息({
+      channel: "feishu",
+      externalMessageId: eventId,
+      senderExternalId: 提取发送人(事件),
+      rawContent: 去敏事件原文(事件),
+      attachmentRef: 提取附件引用(事件),
+      status: "pending",
+    });
+    return { status: 200, body: { code: 0, msg: "ok", duplicate: !结果.新建 } };
+  } catch {
+    return { status: 500, body: { error: "入站落库失败" } };
+  }
+}
