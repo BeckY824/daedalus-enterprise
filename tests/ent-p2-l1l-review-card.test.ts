@@ -1,10 +1,12 @@
 /**
- * P2-L1l：项目一键 AI 复盘卡（lib/project/review-card.ts + projects/review-card-actions.ts）。
+ * P2-L1l / P2-L1l-r1：项目一键 AI 复盘卡（lib/project/review-card.ts + projects/review-card-actions.ts）。
  * 真库、模型打桩（chatJSON）、授权状态打桩（读授权）；用户 id 编造。每条结尾 对账（afterEach）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
@@ -32,40 +34,46 @@ const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card
 
 const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z", ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
+const 开通不计量 = (): 授权状态 => 有效({ 点数月额: null, 点数只记账: false });
 
 const 手机 = "13912345678";
 const 邮箱 = "zhang.san@example.com";
 const 微信 = "wxid_abc12345";
-let 甲: string; let 乙: string; let 项目id: string; let 沟通id: string; let 节点日志id: string;
+let 甲: string; let 乙: string; let 客户id: string; let 项目id: string; let 沟通id: string; let 节点日志id: string;
 
 let 还原能力授权: (() => void) | null = null;
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   还原能力授权 = 注入授权读取(() => mocks.授权 as 授权状态); // 能力("review-card") 跟着同一份授权桩走
   await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
   清授权缓存();
-  mocks.抛 = false; mocks.提示们 = []; mocks.授权 = { 状态: "缺失" };
+  mocks.抛 = false; mocks.提示们 = []; mocks.授权 = 开通不计量();
   const 人 = async (e: string) => (await prisma.user.create({ data: { email: e, name: e, title: "", role: "SALES", password: "x" } })).id;
   甲 = await 人("l1l-jia"); 乙 = await 人("l1l-yi");
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
   const 客户 = await prisma.customer.create({ data: { name: "QA客户", phone: "13800001111", salesOwnerId: 甲 } });
+  客户id = 客户.id;
   const 联系人 = await prisma.contact.create({ data: { name: "张三", phone: 手机, email: 邮箱, wechat: 微信, customerId: 客户.id } as never }).catch(() => null);
   await prisma.contactMethod.create({ data: { customerId: 客户.id, contactId: 联系人?.id ?? null, kind: "phone", value: 手机, numberKey: 手机 } });
   项目id = (await prisma.project.create({ data: { name: "QA项目", customerId: 客户.id, ownerId: 甲, creatorId: 甲 } })).id;
-  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `客户嫌价格高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
+  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `2026-12-03 客户嫌报价 1500000 元高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
   沟通id = f.id;
   await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
   节点日志id = (await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索" } })).id;
-  mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["12-01 进入明确需求"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
+  mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["2026-12-03 进入明确需求，报价 1500000 元"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
   还原能力授权?.();
   vi.unstubAllEnvs();
+  invalidateSettingsCache();
+  忘掉企业版范围();
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
 });
 
-describe("权限", () => {
+describe("权限（与项目详情页同口径）", () => {
   it("没有查看权的人（别的销售）被拒：不调模型、不写账", async () => {
     mocks.授权 = 有效(); await 入账({ 点数: 100, 来源: "月额" });
     const r = await 生成项目复盘卡(项目id, 乙);
@@ -78,34 +86,188 @@ describe("权限", () => {
     expect((await 生成项目复盘卡(项目id, "ghost")).ok).toBe(false);
     expect(mocks.提示们).toHaveLength(0);
   });
-  it("负责人能出卡；依据 id 换回真实记录 id、不在材料里的编号丢掉", async () => {
+  it("市场进不了详情的市场角色（已分给销售的线索项目，只看进度）被拒；自己负责的项目放行", async () => {
+    await setSetting("enterprise.rule.org_scope", true);
+    const 市 = (await prisma.user.create({ data: { email: "l1l-mkt", name: "l1l-mkt", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 市, bizRole: "marketing_mgr" } });
+    // 市建的、已分给甲负责的项目：能看项目为真，但项目页去向为「转向」（市场进不了详情）→ 拒
+    const 分走项 = (await prisma.project.create({ data: { name: "市场分走项目", customerId: 客户id, ownerId: 甲, creatorId: 市 } })).id;
+    const f1 = await prisma.followUp.create({ data: { customerId: 客户id, ownerId: 甲, type: "PHONE", title: "", content: "销售跟进正文" } });
+    await prisma.followUpProject.create({ data: { followUpId: f1.id, projectId: 分走项, node: "明确需求" } });
+    忘掉企业版范围();
+
+    const 拒 = await 生成项目复盘卡(分走项, 市);
+    expect(拒).toEqual({ ok: false, error: expect.stringContaining("没有查看权限") });
+    expect(mocks.提示们).toHaveLength(0);
+
+    // 对照：市场角色自己负责的项目进得了详情 → 放行
+    const 市客户 = await prisma.customer.create({ data: { name: "市场自持客户", phone: "13700002222", salesOwnerId: 市 } });
+    const 自持项 = (await prisma.project.create({ data: { name: "市场自持项目", customerId: 市客户.id, ownerId: 市, creatorId: 市 } })).id;
+    const f2 = await prisma.followUp.create({ data: { customerId: 市客户.id, ownerId: 市, type: "PHONE", title: "", content: "市场自持跟进" } });
+    await prisma.followUpProject.create({ data: { followUpId: f2.id, projectId: 自持项, node: "潜客培育" } });
+    忘掉企业版范围();
+    expect((await 生成项目复盘卡(自持项, 市)).ok).toBe(true);
+  });
+  it("公海项目的原负责人（原负责人回避开着、无豁免）被拒；有豁免的总管理放行", async () => {
+    await setSetting("enterprise.rule.org_scope", true);
+    // 客户也在公海（看得到的客户为真），项目在公海且上一任是甲 → 原负责人回避拦住甲
+    await prisma.customerPool.create({ data: { customerId: 客户id } });
+    const 公海项 = (await prisma.project.create({ data: { name: "退回公海项目", customerId: 客户id, ownerId: "", creatorId: 甲, pooledAt: new Date() } })).id;
+    await prisma.projectNodeLog.create({ data: { projectId: 公海项, userId: 甲, toPhase: "线索", toNode: "明确需求", kind: "pool-release", fromOwnerId: 甲 } });
+    const f = await prisma.followUp.create({ data: { customerId: 客户id, ownerId: 甲, type: "PHONE", title: "", content: "进公海前沟通" } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 公海项, node: "明确需求" } });
+
+    const 总管 = (await prisma.user.create({ data: { email: "l1l-dir", name: "l1l-dir", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 总管, bizRole: "director" } });
+    忘掉企业版范围();
+
+    const 拒 = await 生成项目复盘卡(公海项, 甲);
+    expect(拒).toEqual({ ok: false, error: expect.stringContaining("没有查看权限") });
+    expect(mocks.提示们).toHaveLength(0);
+
+    // 总管理具备回避豁免（即使曾是上一任也不挡）
+    const 总管退项 = (await prisma.project.create({ data: { name: "总管退公海项目", customerId: 客户id, ownerId: "", creatorId: 总管, pooledAt: new Date() } })).id;
+    await prisma.projectNodeLog.create({ data: { projectId: 总管退项, userId: 总管, toPhase: "线索", toNode: "明确需求", kind: "pool-release", fromOwnerId: 总管 } });
+    忘掉企业版范围();
+    expect((await 生成项目复盘卡(总管退项, 总管)).ok).toBe(true);
+  });
+  it("负责人能出卡；依据 id 换回真实记录 id、不在材料里的编号丢掉，关键节点日期与金额保留", async () => {
     const r = await 生成项目复盘卡(项目id, 甲);
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.卡.结论).toBe("价格是主要阻力");
+      expect(r.卡.关键节点[0]).toBe("2026-12-03 进入明确需求，报价 1500000 元");
       expect(r.卡.依据记录ids.sort()).toEqual([沟通id, 节点日志id].sort());
     }
   });
 });
 
 describe("脱敏", () => {
-  it("提示词里没有手机号、邮箱、微信号（沟通正文里写了的，也包括库里存的联系方式值）", async () => {
+  it("提示词里抹掉手机号、邮箱、微信号，同时保留日期与金额", async () => {
     const r = await 生成项目复盘卡(项目id, 甲);
     expect(r.ok).toBe(true);
     expect(mocks.提示们).toHaveLength(1);
     const p = mocks.提示们[0];
     for (const 值 of [手机, 邮箱, 微信, "13800001111"]) expect(p).not.toContain(值);
-    expect(p).toContain("客户嫌价格高");
+    expect(p).toContain("2026-12-03 客户嫌报价 1500000 元高");
   });
-  it("脱敏纯函数：已知值、形状兜底（带空格 / 横线的号码、+ 区号）都抹掉；短数字不误伤", () => {
-    const s = 脱敏("打 139 1234 5678 或 +86-139-1234-5678，mail a@b.co，vx: abcd1234，预算 5000 元，第 3 次", ["secret-id-99"]);
-    expect(s).not.toMatch(/1234 5678|139|a@b\.co|abcd1234/);
-    expect(s).toContain("预算 5000 元");
+  it("日期与纯金额（含千分位、小数点、7位及以上非手机号）不被误抹", () => {
+    const 样本 = [
+      "2026-12-03 客户签约",
+      "2026/12/03 回访",
+      "2026.12.03 立项",
+      "2026年12月3日 付款",
+      "2026-12-03 09:11 沟通",
+      "预算 1500000 元",
+      "预算 15000000 元",
+      "总额 25000000000 元",
+      "总额 4000000000 元",
+      "总额 10000000000 元",
+      "报价 1,500,000 元",
+      "报价 13,800,000.50 元",
+      "回款 138123456.78 元",
+      "回款 1500000.00 元",
+      "增购 +1500000 元",
+      "时段 0900-1200，预算 5000 元",
+    ];
+    for (const 原文 of 样本) {
+      expect(脱敏(原文), 原文).toBe(原文);
+    }
+  });
+  it("各种号码写法（NFKC 全角、+86/86 前缀、空格/横杠/全角横线/破折号/下划线/斜杠/点分隔、带括号区号座机、国际号）全部抹掉", () => {
+    const 号码样例: [string, string][] = [
+      ["13812345678", "138"],
+      ["１３８１２３４５６７８", "138"],
+      ["+8613812345678", "138"],
+      ["+86 138 1234 5678", "138"],
+      ["+86-138-1234-5678", "138"],
+      ["8613812345678", "138"],
+      ["86 138 1234 5678", "138"],
+      ["86-138-1234-5678", "138"],
+      ["138 1234 5678", "138"],
+      ["138-1234-5678", "138"],
+      ["138—1234—5678", "138"],
+      ["138－1234－5678", "138"],
+      ["138–1234–5678", "138"],
+      ["138_1234_5678", "138"],
+      ["138/1234/5678", "138"],
+      ["138.1234.5678", "138"],
+      ["(021) 6123 4567", "6123"],
+      ["（021）61234567", "6123"],
+      ["01012345678", "1234"],
+      ["021-61234567", "6123"],
+      ["０２１－１２３４５６７８", "1234"],
+      ["021_12345678", "1234"],
+      ["021/12345678", "1234"],
+      ["+1 (415) 555-0132", "415"],
+      ["400-800-1234", "800"],
+    ];
+    for (const [号串, 片段] of 号码样例) {
+      const out = 脱敏(`联系 ${号串} 确认`);
+      expect(out, 号串).toContain("【号码】");
+      expect(out, 号串).not.toContain(片段);
+    }
+    const 混排 = 脱敏("打 139 1234 5678 或 +86-139-1234-5678，mail a@b.co，vx: abcd1234，加v：wxid_9988，预算 5000 元", ["secret-id-99"]);
+    expect(混排).not.toMatch(/1234 5678|139|a@b\.co|abcd1234|wxid_9988/);
+    expect(混排).toContain("预算 5000 元");
     expect(脱敏("编号 secret-id-99", ["secret-id-99"])).not.toContain("secret-id-99");
+  });
+  it("ProjectCustomer 关联客户与 ProjectContact 关联联系人的联系方式值（含同事名下客户）一并进已知值抹掉", async () => {
+    await setSetting("enterprise.rule.org_scope", true);
+    // 关联客户归乙（甲看不到客户详情），其名下存非标准形状的旺旺/微信号，仅靠已知值才能抹掉
+    const 关联客 = await prisma.customer.create({ data: { name: "总包关联客户", phone: "assoc_main_7788", salesOwnerId: 乙 } });
+    await prisma.customerExtra.create({ data: { customerId: 关联客.id, wechat: "assoc_extra_wx11", alibabaId: "cn_ali_buyer22" } });
+    const 关联客联系人 = await prisma.contact.create({ data: { name: "李四", customerId: 关联客.id, wechat: "assoc_ct_wx33" } });
+    await prisma.contactMethod.create({ data: { customerId: 关联客.id, contactId: 关联客联系人.id, kind: "wangwang", value: "tb_shop_handle44", numberKey: "tb_shop_handle44" } });
+    await prisma.projectCustomer.create({ data: { projectId: 项目id, customerId: 关联客.id, roles: JSON.stringify(["总包方"]) } });
+
+    // 另一位未挂 ProjectCustomer、仅通过 ProjectContact 关联进来的外部联系人
+    const 第三方客 = await prisma.customer.create({ data: { name: "监理客户", phone: "third_cust_0000", salesOwnerId: 乙 } });
+    const 外部联系人 = await prisma.contact.create({ data: { name: "王五", customerId: 第三方客.id, wechat: "proj_contact_wx55" } });
+    await prisma.contactMethod.create({ data: { customerId: 第三方客.id, contactId: 外部联系人.id, kind: "wechat", value: "proj_cm_wx66", numberKey: "proj_cm_wx66" } });
+    await prisma.projectContact.create({ data: { projectId: 项目id, contactId: 外部联系人.id } });
+
+    const 秘密们 = ["assoc_main_7788", "assoc_extra_wx11", "cn_ali_buyer22", "assoc_ct_wx33", "tb_shop_handle44", "proj_contact_wx55", "proj_cm_wx66"];
+    const f = await prisma.followUp.create({ data: { customerId: 客户id, ownerId: 甲, type: "MEETING", title: "", content: `各方对接号：${秘密们.join(" / ")}` } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
+    mocks.回 = { 结论: `已对接 ${秘密们[0]} 与 ${秘密们[5]}`, 关键节点: [], 卡点: [], 下次可以怎么做: [], 依据记录ids: ["F2"] };
+    忘掉企业版范围();
+
+    const r = await 生成项目复盘卡(项目id, 甲);
+    expect(r.ok).toBe(true);
+    const p = mocks.提示们[0];
+    for (const s of 秘密们) {
+      expect(p, `提示词漏了 ${s}`).not.toContain(s);
+      if (r.ok) expect(r.卡.结论, `回包漏了 ${s}`).not.toContain(s);
+    }
   });
   it("模型回包里回显了号码也会被抹掉", () => {
     const 卡 = 整理复盘卡({ 结论: `联系 ${手机}`, 关键节点: [], 卡点: [], 下次可以怎么做: [], 依据记录ids: [] }, [], []);
     expect(卡?.结论).not.toContain(手机);
+  });
+});
+
+describe("沟通取数（FollowUpProject）", () => {
+  it("按组织看客户开启时，只负责项目的人及跨客户挂在 FollowUpProject 上的沟通都不漏", async () => {
+    await setSetting("enterprise.rule.org_scope", true);
+    // 客户归乙，项目归甲（甲仅负责项目，看不到乙的客户）；且另一条沟通记在乙的别家客户名下、通过 FollowUpProject 挂到本项目
+    const 乙客1 = await prisma.customer.create({ data: { name: "乙的主客户", phone: "13600001111", salesOwnerId: 乙 } });
+    const 乙客2 = await prisma.customer.create({ data: { name: "乙的关联客户", phone: "13600002222", salesOwnerId: 乙 } });
+    const 仅项id = (await prisma.project.create({ data: { name: "甲仅负责项目", customerId: 乙客1.id, ownerId: 甲, creatorId: 乙 } })).id;
+    const f主 = await prisma.followUp.create({ data: { customerId: 乙客1.id, ownerId: 甲, type: "PHONE", title: "", content: "主客户名下的项目沟通记录", occurredAt: new Date("2026-12-01T10:00:00Z") } });
+    const f跨 = await prisma.followUp.create({ data: { customerId: 乙客2.id, ownerId: 乙, type: "MEETING", title: "", content: "跨客户挂进项目的沟通记录", occurredAt: new Date("2026-12-02T10:00:00Z") } });
+    await prisma.followUpProject.createMany({ data: [
+      { followUpId: f主.id, projectId: 仅项id, node: "明确需求" },
+      { followUpId: f跨.id, projectId: 仅项id, node: "方案报价" },
+    ] });
+    mocks.回 = { 结论: "两条沟通都已纳入", 关键节点: [], 卡点: [], 下次可以怎么做: [], 依据记录ids: ["F1", "F2"] };
+    忘掉企业版范围();
+
+    const r = await 生成项目复盘卡(仅项id, 甲);
+    expect(r.ok).toBe(true);
+    expect(mocks.提示们[0]).toContain("主客户名下的项目沟通记录");
+    expect(mocks.提示们[0]).toContain("跨客户挂进项目的沟通记录");
+    if (r.ok) expect(r.卡.依据记录ids.sort()).toEqual([f主.id, f跨.id].sort());
   });
 });
 
@@ -146,7 +308,8 @@ describe("计量", () => {
     expect(mocks.提示们).toHaveLength(0);
     expect(await 余额()).toBe(2);
   });
-  it("非计量模式（没授权，c2 现状）：不碰账本，一行都不写", async () => {
+  it("非计量模式（授权有效但未开计量）：出卡且不碰账本，一行都不写", async () => {
+    mocks.授权 = 开通不计量();
     expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
     expect(await prisma.entCreditHold.count()).toBe(0);
     expect(await prisma.entCreditSettle.count()).toBe(0);
@@ -155,19 +318,38 @@ describe("计量", () => {
   });
 });
 
-describe("server action", () => {
-  it("c2 现状（没有授权文件）不可调用：回未开通、不调模型、不写账", async () => {
+describe("开通授权门（lib 函数与 server action 双重把关）", () => {
+  it("直接调 生成项目复盘卡：无授权 / 未启用 review-card / 非企业版一律拒绝，不调模型、不写账", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    mocks.授权 = { 状态: "缺失" };
+    expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+
+    mocks.授权 = 有效({ 启用功能: ["别的功能"] });
+    expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+
+    vi.stubEnv("CRM_ENTERPRISE", "0");
+    mocks.授权 = 有效();
+    expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+
+    expect(mocks.提示们).toHaveLength(0);
+    expect(await 余额()).toBe(100);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+  });
+  it("c2 现状（没有授权文件）调 Action 不可调用：回未开通、不调模型、不写账", async () => {
     mocks.当前人 = 甲;
+    mocks.授权 = { 状态: "缺失" };
     expect(await 项目复盘卡Action(项目id)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
     expect(mocks.提示们).toHaveLength(0);
     expect(await prisma.entCreditHold.count()).toBe(0);
   });
-  it("授权启用功能没有 * 也没有 review-card：不可调用；写了 review-card 可调用", async () => {
+  it("授权启用功能没有 * 也没有 review-card：不可调用；写了 review-card 或试验田可调用", async () => {
     mocks.当前人 = 甲;
     mocks.授权 = 有效({ 启用功能: ["别的功能"], 点数月额: null, 点数只记账: false });
     expect((await 项目复盘卡Action(项目id)).ok).toBe(false);
     mocks.授权 = 有效({ 启用功能: ["review-card"], 点数月额: null, 点数只记账: false });
     expect((await 项目复盘卡Action(项目id)).ok).toBe(true);
+    mocks.授权 = 有效({ 启用功能: [], 试验田: true, 点数月额: null, 点数只记账: false });
+    expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
   });
   it("非企业版不可调用", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "0");

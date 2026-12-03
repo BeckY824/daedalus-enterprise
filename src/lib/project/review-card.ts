@@ -1,20 +1,27 @@
 /**
- * 项目一键 AI 复盘卡（排期 4.5，P2-L1l）：只读后端接口，界面归 L4。
+ * 项目一键 AI 复盘卡（排期 4.5，P2-L1l / P2-L1l-r1）：只读后端接口，界面归 L4。
  *
- * 流程：查权限（复用 能看项目 + 露客户，不自己写）→ 读项目现状、节点变更、沟通、卡点 → 脱敏 → 模型 → 校验成结构化卡。
- * 不写任何业务表（只读）；计量走 计量回执(计量调用(...))，入口名 ai-review-card，非计量模式（c2 现状）原样放行、不碰账本。
+ * 流程：查开通授权门 → 查权限（复用 项目页去向 + 原负责人回避 + 露客户，与项目详情页同口径）→ 读项目现状、节点变更、FollowUpProject 沟通、卡点 → 脱敏 → 模型 → 校验成结构化卡。
+ * 不写任何业务表（只读）；计量走 计量回执(计量调用(...))，入口名 ai-review-card，非计量模式原样放行、不碰账本。
  *
- * 隐私：联系方式值（手机号、邮箱、微信号等）一律不进提示词——
- *   1. 客户名下 ContactMethod / Contact / Customer 里存着的值，按原值整串替换；
- *   2. 沟通正文里再按形状兜一道（手机号、邮箱、「微信：xxx」）。
+ * 隐私：联系方式值（手机号、座机、邮箱、微信号等）一律不进提示词——
+ *   1. 主客户及 ProjectCustomer / ProjectContact 关联客户与联系人名下的 ContactMethod / Contact / Customer / CustomerExtra 值，按原值整串替换；
+ *   2. 沟通正文里先做 NFKC 规整（保留中文散文标点），跳过日期与金额后按手机号、座机、国际号、邮箱、社交号形状兜底。
  *   提示词里不放客户联系人姓名，只放项目名、阶段、节点、沟通正文。
  */
+import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 读授权 } from "@/lib/license";
 import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限项目选 } from "@/lib/enterprise/permissions";
+import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
 export type 复盘结果 = { ok: true; 卡: 复盘卡 } | { ok: false; error: string };
@@ -25,6 +32,16 @@ export const 等模型毫秒 = 60_000;
 const 单项字数上限 = 200;
 const 每组条数上限 = 8;
 
+/**
+ * 能力占位：合并 L3 的 capability.ts 后统一换成 能力('review-card')。
+ * c2 现状下没有授权文件，必须返回 false（零变化）；有效授权需 试验田 === true，或 启用功能 含 "*" / "review-card"。
+ */
+export function 复盘卡已开通(): boolean {
+  if (!企业版()) return false;
+  const s = 读授权();
+  return s.状态 === "有效" && (s.授权.试验田 === true || s.授权.启用功能.includes("*") || s.授权.启用功能.includes("review-card"));
+}
+
 /* ---------------- 脱敏 ---------------- */
 
 /** 长度不到 4 的值（「无」「1」）整串替换会误伤正文，不拿来替换；靠形状兜底 */
@@ -32,19 +49,38 @@ function 转义(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** NFKC 规整全角数字、字母、连接符等，但保留中文散文标点，避免把复盘正文里的中文逗号/括号/省略号改成半角 */
+const 保留中文标点 = new Set(["，", "；", "：", "！", "？", "（", "）", "…", "～"]);
+function 规整文本(s: string): string {
+  return Array.from(s, (ch) => (保留中文标点.has(ch) ? ch : ch.normalize("NFKC"))).join("");
+}
+
+const 号码分隔 = "[\\s\\-—–_/·.]";
+// 日期：YYYY-MM-DD、YYYY/MM/DD、YYYY.MM.DD（可带时间 HH:mm[:ss]）以及 YYYY年M月D日
+const 日期源 = "(?<!\\d)(?:19|20)\\d{2}(?:[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\\d|3[01])(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?|年(?:0?[1-9]|1[0-2])月(?:0?[1-9]|[12]\\d|3[01])[日号]?)(?!\\d)";
+// 金额：带千分位逗号（如 1,500,000）或单小数点金额（如 1500000.00 / 138123456.78；多点分隔如 138.1234.5678 不算金额）
+const 金额源 = "(?<![\\d.,])(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+\\.\\d{1,4})(?![\\d.,])";
+// 手机号：可选 +86 / 86 / 0086 / (+86) 前缀 + 1[3-9] 开头 11 位（允许空格、横杠、全角横线/破折号、下划线、斜杠、点分隔）
+const 手机源 = `(?<!\\d)(?:(?:[(（]\\+?86[)）]|(?:\\+|00)?86)${号码分隔}?)?1[3-9]\\d(?:${号码分隔}?\\d){8}(?!\\d)`;
+// 座机与 400/800：带括号区号 (021) 6123 4567 /（021）61234567、0 开头区号+7~8位（可带分机）、400/800 带分隔号
+const 座机源 = `(?:(?<!\\d)[(（]0[1-9]\\d{1,2}[)）]${号码分隔}?\\d{3,4}${号码分隔}?\\d{4}(?:${号码分隔}\\d{1,5})?|(?<!\\d)0[1-9]\\d{1,2}${号码分隔}?\\d{3,4}${号码分隔}?\\d{4}(?:${号码分隔}\\d{1,5})?|(?<!\\d)[48]00${号码分隔}\\d{3}${号码分隔}\\d{4})(?!\\d)`;
+// 国际号码：+国际区号 开头，带括号区号或总位数 ≥10（避免误伤 +1500000 这类增减金额）
+const 国际源 = `(?<![\\w+])\\+\\d{1,3}(?:${号码分隔}?[(（]\\d{1,4}[)）](?:${号码分隔}?\\d){6,12}|(?:${号码分隔}?\\d){9,14})(?!\\d)`;
+const 号码或保留正则 = new RegExp(`(${日期源}|${金额源})|${手机源}|${座机源}|${国际源}`, "g");
+
 /**
- * 把正文里的联系方式值抹掉：已知值（库里存的）整串替换；再按形状兜底（邮箱、带 + / 空格 / 横线的号码、微信 / QQ / 旺旺后面跟的号）。
+ * 把正文里的联系方式值抹掉：先 NFKC 规整，已知值（库里存的）整串替换；
+ * 再按形状兜底（邮箱、微信 / QQ / 旺旺后面跟的号、手机号 / 座机 / 国际号；日期和纯金额原样保留）。
  * 只做出口前的一道闸，不改库里的值
  */
 export function 脱敏(文: string, 已知值: readonly string[] = []): string {
-  let s = String(文 ?? "");
-  for (const v of [...new Set(已知值.map((x) => (x ?? "").trim()).filter((x) => x.length >= 4))].sort((a, b) => b.length - a.length)) {
+  let s = 规整文本(String(文 ?? ""));
+  for (const v of [...new Set(已知值.map((x) => 规整文本(x ?? "").trim()).filter((x) => x.length >= 4))].sort((a, b) => b.length - a.length)) {
     s = s.replace(new RegExp(转义(v), "gi"), "【联系方式】");
   }
   s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "【邮箱】");
-  s = s.replace(/(微信号?|wechat|vx|v信|weixin|QQ|旺旺|whatsapp|skype|telegram)\s*[:：=]?\s*[A-Za-z0-9_\-.]{4,}/gi, "$1【联系方式】");
-  // 7 位以上连续数字（允许中间夹空格、横线、括号、点），含 +区号
-  s = s.replace(/\+?\d[\d\s\-().]{5,}\d/g, (m) => (m.replace(/\D/g, "").length >= 7 ? "【号码】" : m));
+  s = s.replace(/(微信号?|wechat|vx|v信|加\s*v|weixin|QQ|旺旺|whatsapp|skype|telegram)\s*[:：=]?\s*[A-Za-z0-9_\-.]{4,}/gi, "$1【联系方式】");
+  s = s.replace(号码或保留正则, (m, 保留: string | undefined) => (保留 ? m : "【号码】"));
   return s;
 }
 
@@ -60,13 +96,47 @@ export type 复盘材料 = {
 const 日 = (d: Date) => d.toISOString().slice(0, 10);
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
+/** 主客户 + ProjectCustomer 关联客户 + 主联系人 + ProjectContact 关联联系人的全部号码/邮箱/微信值（仅用于脱敏替换） */
+async function 取已知联系方式(projectId: string, customerId: string, contactId: string | null): Promise<string[]> {
+  return 看全部(async () => {
+    const [关联客户行, 关联联系人行] = await Promise.all([
+      prisma.projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
+      prisma.projectContact.findMany({ where: { projectId }, select: { contactId: true } }),
+    ]);
+    const 客户ids = [...new Set([customerId, ...关联客户行.map((r) => r.customerId)].filter(Boolean))];
+    const 联系人ids = [...new Set([...(contactId ? [contactId] : []), ...关联联系人行.map((r) => r.contactId)].filter(Boolean))];
+    const [客户方式, 客户们, 关联联系人们, 联系人方式] = await Promise.all([
+      分段查(客户ids, (段) => prisma.contactMethod.findMany({ where: { customerId: { in: 段 } }, select: { value: true, numberKey: true } })),
+      分段查(客户ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { phone: true, extra: { select: { whatsapp: true, wechat: true, email: true, alibabaId: true } }, contacts: { select: { phone: true, email: true, wechat: true } } } })),
+      联系人ids.length ? 分段查(联系人ids, (段) => prisma.contact.findMany({ where: { id: { in: 段 } }, select: { phone: true, email: true, wechat: true } })) : Promise.resolve([]),
+      联系人ids.length ? 分段查(联系人ids, (段) => prisma.contactMethod.findMany({ where: { contactId: { in: 段 } }, select: { value: true, numberKey: true } })) : Promise.resolve([]),
+    ]);
+    return [
+      ...客户方式.flatMap((c) => [c.value, c.numberKey]),
+      ...联系人方式.flatMap((c) => [c.value, c.numberKey]),
+      ...客户们.flatMap((c) => [
+        c.phone,
+        c.extra?.whatsapp ?? "", c.extra?.wechat ?? "", c.extra?.email ?? "", c.extra?.alibabaId ?? "",
+        ...c.contacts.flatMap((x) => [x.phone ?? "", x.email ?? "", x.wechat ?? ""]),
+      ]),
+      ...关联联系人们.flatMap((x) => [x.phone ?? "", x.email ?? "", x.wechat ?? ""]),
+    ].filter(Boolean);
+  });
+}
+
+/** 调用方须先通过项目详情权限与 露客户 校验；内部从 FollowUpProject 按项目索引取沟通（避免仅负责项目或跨客户沟通被客户级范围漏掉） */
 export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; nextStepText: string | null; createdAt: Date }): Promise<复盘材料> {
   const 洗 = (s: string) => 脱敏(s, 已知值);
-  const [logs, 沟通们, 卡点们] = await Promise.all([
+  const [logs, 沟通挂行, 卡点们] = await 看全部(() => Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "asc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
-    prisma.followUp.findMany({ where: { projectNode: { projectId }, deletedAt: null }, orderBy: { occurredAt: "desc" }, take: 沟通取条数, select: { id: true, occurredAt: true, type: true, method: true, content: true, projectNode: { select: { node: true } } } }),
+    prisma.followUpProject.findMany({
+      where: { projectId, followUp: { deletedAt: null } },
+      orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
+      take: 沟通取条数,
+      select: { node: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true } } },
+    }),
     prisma.entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "asc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
-  ]);
+  ]));
   const 记录们: 记录[] = [];
   const n = { N: 0, F: 0, B: 0 };
   for (const l of logs) {
@@ -74,9 +144,10 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
     const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "放回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
     记录们.push({ 号, id: l.id, 行: `${日(l.at)} 节点变更 ${动}${l.reason ? `；原因：${洗(截(l.reason, 单条正文上限))}` : ""}` });
   }
-  for (const f of [...沟通们].reverse()) {
+  for (const 挂 of [...沟通挂行].reverse()) {
+    const f = 挂.followUp;
     const 号 = `F${++n.F}`;
-    记录们.push({ 号, id: f.id, 行: `${日(f.occurredAt)} 沟通（${f.method ?? f.type}，当时在「${f.projectNode?.node ?? "—"}」）${洗(截(f.content.replace(/\s+/g, " "), 单条正文上限))}` });
+    记录们.push({ 号, id: f.id, 行: `${日(f.occurredAt)} 沟通（${f.method ?? f.type}，当时在「${挂.node || "—"}」）${洗(截(f.content.replace(/\s+/g, " "), 单条正文上限))}` });
   }
   for (const b of 卡点们) {
     const 号 = `B${++n.B}`;
@@ -127,40 +198,45 @@ export function 整理复盘卡(原始: unknown, 记录们: readonly 记录[], �
 /* ---------------- 入口 ---------------- */
 
 async function 生成(projectId: string, userId: string): Promise<复盘结果> {
-  const 我 = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, active: true } });
-  const 项目 = await prisma.project.findFirst({
-    where: { id: projectId, deletedAt: null },
-    select: { id: true, name: true, node: true, amount: true, nextStepText: true, createdAt: true, customerId: true, ...权限项目选 },
-  });
   const 无权 = { ok: false as const, error: "这个项目已经不在了，或者你没有查看权限" };
-  if (!我 || !我.active || !项目) return 无权;
-  if (!能看项目(我, 带已加入(项目), await 权限组织())) return 无权;
-  // 公海里别人的客户：项目看得到、客户内容不给（同项目详情），复盘卡读的是沟通正文，一并不给
-  if (!露客户(我, 项目, await 看得到的客户([项目.customerId]))) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
+  const 我 = await 看全部(() => prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, role: true, title: true, avatar: true, active: true } }));
+  if (!我 || !我.active) return 无权;
+  return 以谁的身份(我.id, async () => {
+    const 项目 = await prisma.project.findFirst({
+      where: { id: projectId, deletedAt: null },
+      select: { id: true, name: true, node: true, amount: true, nextStepText: true, createdAt: true, customerId: true, contactId: true, ...权限项目选 },
+    });
+    if (!项目) return 无权;
+    const 会话人: SessionUser = { id: 我.id, name: 我.name, email: 我.email, role: 我.role, title: 我.title, avatar: 我.avatar };
+    // 与项目详情页（项目页去向 + 读项目详情）同口径：市场进不了详情（含转向列表高亮）、能看项目不过、公海原负责人回避一律拒
+    const 去 = await 项目页去向(会话人, 项目.id);
+    if (去.种 !== "客户页" && 去.种 !== "留") return 无权;
+    if (项目.pooledAt && 原负责人回避()) {
+      const 放 = await 看全部(() => prisma.projectNodeLog.findFirst({ where: { projectId: 项目.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true } }));
+      const 上一任 = 放?.fromOwnerId ?? (项目.ownerId || null);
+      if (我.id === 上一任 && !(await 回避豁免(我))) return 无权;
+    }
+    // 公海里别人的客户：项目看得到、客户内容不给（同项目详情），复盘卡读的是沟通正文，一并不给
+    if (!露客户(我, 项目, await 看得到的客户([项目.customerId]))) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
 
-  const 联系方式 = await prisma.contactMethod.findMany({ where: { customerId: 项目.customerId }, select: { value: true, numberKey: true } });
-  const 客户 = await prisma.customer.findUnique({ where: { id: 项目.customerId }, select: { phone: true, contacts: { select: { phone: true, email: true, wechat: true } } } });
-  const 已知值 = [
-    ...联系方式.flatMap((c) => [c.value, c.numberKey]),
-    客户?.phone ?? "",
-    ...(客户?.contacts ?? []).flatMap((c) => [c.phone ?? "", c.email ?? "", c.wechat ?? ""]),
-  ].filter(Boolean);
-
-  const 材料 = await 读复盘材料(项目.id, 已知值, 项目);
-  if (!材料.记录们.length) return { ok: false, error: "这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容" };
-  let 回: unknown;
-  try {
-    回 = await chatJSON(提示词(材料), { timeoutMs: 等模型毫秒, 不重发: true, feature: "other" });
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "AI 复盘失败，请稍后重试" };
-  }
-  const 卡 = 整理复盘卡(回, 材料.记录们, 已知值);
-  if (!卡) return { ok: false, error: "AI 这次没有给出可用的复盘，请稍后重试" };
-  return { ok: true, 卡 };
+    const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
+    const 材料 = await 读复盘材料(项目.id, 已知值, 项目);
+    if (!材料.记录们.length) return { ok: false, error: "这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容" };
+    let 回: unknown;
+    try {
+      回 = await chatJSON(提示词(材料), { timeoutMs: 等模型毫秒, 不重发: true, feature: "other" });
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "AI 复盘失败，请稍后重试" };
+    }
+    const 卡 = 整理复盘卡(回, 材料.记录们, 已知值);
+    if (!卡) return { ok: false, error: "AI 这次没有给出可用的复盘，请稍后重试" };
+    return { ok: true, 卡 };
+  });
 }
 
-/** 一键复盘：只读；调用人对项目没有查看权就拒绝。计量模式扣点，非计量模式（c2 现状）不碰账本 */
+/** 一键复盘：只读；先过企业版与授权开通门，再校验项目详情权限；计量模式扣点，非计量模式不碰账本 */
 export async function 生成项目复盘卡(projectId: string, userId: string): Promise<复盘结果> {
+  if (!复盘卡已开通()) return { ok: false, error: "项目复盘卡暂未开通" };
   if (!projectId || !userId) return { ok: false, error: "缺少项目或用户" };
   return 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId))));
 }
