@@ -7,7 +7,6 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 兑换充值码, 码哈希, 余额, 对账 } from "@/lib/enterprise/credit";
-// @ts-expect-error 纯 JS 脚本
 import { 签发, 码哈希 as 脚本码哈希, 生成码 } from "../scripts/credit-code-issue.mjs";
 
 const 日 = 86400_000;
