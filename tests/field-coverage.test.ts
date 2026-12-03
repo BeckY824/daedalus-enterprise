@@ -864,7 +864,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
     rawBody: {
       写入方: ["src/lib/enterprise/feishu-bot-inbound.ts"],
-      说明: "打码后的原始 JSON。先过通知文字打码再落库，不留手机号明文，没有编辑入口",
+      说明: "先删顶层 token、header.token 和 challenge，再过通知文字打码。超过 64KB 按字节截断并标记。不留手机号明文，没有编辑入口",
     },
   },
 };

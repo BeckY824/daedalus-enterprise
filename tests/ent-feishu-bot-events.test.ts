@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as 事件 } from "@/app/api/feishu/events/route";
 import { POST as 卡片 } from "@/app/api/feishu/card/route";
+import { 飞书解密 } from "@/lib/enterprise/feishu-bot-inbound";
 import { prisma } from "@/lib/prisma";
 import { 未登录放行, 未登录精确路径 } from "@/proxy";
 
@@ -57,12 +58,43 @@ function 加密包(明文: string, 现在 = Math.floor(Date.now() / 1000)) {
   };
 }
 
-function 消息(eventId: string, 类型 = "im.message.receive_v1", 内容 = "你好") {
+function 消息(eventId: string, 类型 = "im.message.receive_v1", 内容 = "你好", 额外: Record<string, unknown> = {}) {
   return JSON.stringify({
     schema: "2.0",
     header: { event_id: eventId, event_type: 类型, token: 假令牌 },
     event: { message: { content: 内容 } },
+    ...额外,
   });
+}
+
+/** 不带 content-length 的分块体。超过上限之后若还被读，记一笔；cancel 也记一笔。 */
+function 分块超限(路径: string) {
+  const 总 = 上限 + 1;
+  const 步 = 64 * 1024;
+  let 已送 = 0;
+  const 记 = { 取消: false, 超限后还读: false };
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (已送 >= 总) {
+        记.超限后还读 = true;
+        controller.close();
+        return;
+      }
+      const n = Math.min(步, 总 - 已送);
+      controller.enqueue(new Uint8Array(n));
+      已送 += n;
+    },
+    cancel() {
+      记.取消 = true;
+    },
+  });
+  const req = new NextRequest(`http://crm.example.test${路径}`, {
+    method: "POST",
+    body: stream,
+    duplex: "half",
+    headers: { "content-type": "application/json" },
+  });
+  return { req, 记 };
 }
 
 beforeEach(async () => {
@@ -93,8 +125,7 @@ describe("POST /api/feishu/events", () => {
 
   it("url_verification 加密包回 challenge", async () => {
     设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
-    设环境("FEISHU_BOT_VERIFICATION_TOKEN", "");
-    const { body, 头 } = 加密包(JSON.stringify({ challenge: "ch-enc", token: "inside", type: "url_verification" }));
+    const { body, 头 } = 加密包(JSON.stringify({ challenge: "ch-enc", token: 假令牌, type: "url_verification" }));
     const res = await 事件(请求("/api/feishu/events", body, 头));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ challenge: "ch-enc" });
@@ -103,9 +134,10 @@ describe("POST /api/feishu/events", () => {
 
   it("签名错回 401", async () => {
     设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
-    const { body, 头 } = 加密包(JSON.stringify({ challenge: "x", type: "url_verification" }));
+    const { body, 头 } = 加密包(消息("evt-badsig"));
     const res = await 事件(请求("/api/feishu/events", body, { ...头, "x-lark-signature": "0".repeat(64) }));
     expect(res.status).toBe(401);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
   });
 
   it("校验令牌错回 401", async () => {
@@ -115,9 +147,10 @@ describe("POST /api/feishu/events", () => {
 
   it("时间戳偏差超过 5 分钟回 401", async () => {
     设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
-    const { body, 头 } = 加密包(JSON.stringify({ challenge: "x", type: "url_verification" }), Math.floor(Date.now() / 1000) - 301);
+    const { body, 头 } = 加密包(消息("evt-old"), Math.floor(Date.now() / 1000) - 301);
     const res = await 事件(请求("/api/feishu/events", body, 头));
     expect(res.status).toBe(401);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
   });
 
   it("同一个 event_id 只记一次", async () => {
@@ -149,6 +182,95 @@ describe("POST /api/feishu/events", () => {
     expect(res.status).toBe(413);
     expect(await prisma.feishuBotEvent.count()).toBe(0);
   });
+
+  it("加密地址校验不带签名头、令牌对，回 challenge", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const 明文 = JSON.stringify({ challenge: "ch-enc", token: 假令牌, type: "url_verification" });
+    const body = JSON.stringify({ encrypt: 加密(假钥匙, 明文) });
+    const res = await 事件(请求("/api/feishu/events", body));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ challenge: "ch-enc" });
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+  });
+
+  it("加密地址校验不带签名头、令牌错，回 401", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const 明文 = JSON.stringify({ challenge: "ch-enc", token: "wrong", type: "url_verification" });
+    const body = JSON.stringify({ encrypt: 加密(假钥匙, 明文) });
+    const res = await 事件(请求("/api/feishu/events", body));
+    expect(res.status).toBe(401);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+  });
+
+  it("加密普通事件不带签名头回 401 且不入库", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const body = JSON.stringify({ encrypt: 加密(假钥匙, 消息("evt-nosig")) });
+    const res = await 事件(请求("/api/feishu/events", body));
+    expect(res.status).toBe(401);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+  });
+
+  it("只配钥匙不配令牌时两个接口都 404", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    设环境("FEISHU_BOT_VERIFICATION_TOKEN", "");
+    const body = JSON.stringify({ challenge: "x", token: 假令牌, type: "url_verification" });
+    expect((await 事件(请求("/api/feishu/events", body))).status).toBe(404);
+    expect((await 卡片(请求("/api/feishu/card", body))).status).toBe(404);
+  });
+
+  it("明文消息落库不含令牌值和 token 键", async () => {
+    const body = 消息("evt-plain-tok", "im.message.receive_v1", "你好", { token: 假令牌, challenge: "ch-drop" });
+    const res = await 事件(请求("/api/feishu/events", body));
+    expect(res.status).toBe(200);
+    const 行 = await prisma.feishuBotEvent.findUnique({ where: { eventId: "evt-plain-tok" } });
+    expect(行?.rawBody).not.toContain(假令牌);
+    expect(行?.rawBody).not.toContain('"token"');
+    expect(行?.rawBody).not.toContain('"challenge"');
+    expect(行?.rawBody).not.toContain("ch-drop");
+  });
+
+  it("加密消息落库不含令牌值和 token 键", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const { body, 头 } = 加密包(消息("evt-enc-tok"));
+    const res = await 事件(请求("/api/feishu/events", body, 头));
+    expect(res.status).toBe(200);
+    const 行 = await prisma.feishuBotEvent.findUnique({ where: { eventId: "evt-enc-tok" } });
+    expect(行?.rawBody).not.toContain(假令牌);
+    expect(行?.rawBody).not.toContain('"token"');
+  });
+
+  it("不带 content-length 的分块超过 1MB 回 413，并取消后续读取", async () => {
+    const { req, 记 } = 分块超限("/api/feishu/events");
+    expect(req.headers.get("content-length")).toBeNull();
+    const res = await 事件(req);
+    expect(res.status).toBe(413);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+    expect(记.取消).toBe(true);
+    expect(记.超限后还读).toBe(false);
+  });
+
+  it("加密事件签名过了、解密后的令牌不对，回 401 且不入库", async () => {
+    设环境("FEISHU_BOT_ENCRYPT_KEY", 假钥匙);
+    const 明文 = JSON.stringify({
+      schema: "2.0",
+      header: { event_id: "evt-bad-tok", event_type: "im.message.receive_v1", token: "wrong-token" },
+      event: { message: { content: "你好" } },
+    });
+    const { body, 头 } = 加密包(明文);
+    const res = await 事件(请求("/api/feishu/events", body, 头));
+    expect(res.status).toBe(401);
+    expect(await prisma.feishuBotEvent.count()).toBe(0);
+  });
+
+  it("入库原文超过 64KB 时截断并标记", async () => {
+    const res = await 事件(请求("/api/feishu/events", 消息("evt-long", "im.message.receive_v1", "A".repeat(70 * 1024))));
+    expect(res.status).toBe(200);
+    const 行 = await prisma.feishuBotEvent.findUnique({ where: { eventId: "evt-long" } });
+    expect(行?.rawBody?.endsWith("…截断")).toBe(true);
+    expect(Buffer.byteLength(行?.rawBody ?? "")).toBeLessThanOrEqual(64 * 1024);
+    expect(行?.rawBody).not.toContain(假令牌);
+    expect(行?.rawBody).not.toContain('"token"');
+  });
 });
 
 describe("POST /api/feishu/card", () => {
@@ -164,6 +286,12 @@ describe("POST /api/feishu/card", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({});
     expect(await prisma.feishuBotEvent.findUnique({ where: { eventId: "card-1" } })).toMatchObject({ eventType: "card.action.trigger" });
+  });
+});
+
+describe("解密", () => {
+  it("飞书文档的已知密文解出 hello world", () => {
+    expect(飞书解密("test key", "P37w+VZImNgPEO1RBhJ6RtKl7n6zymIbEG1pReEzghk=")).toBe("hello world");
   });
 });
 

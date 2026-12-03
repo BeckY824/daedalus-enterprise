@@ -2641,7 +2641,7 @@ model EntCustomerResearch {
 }
 
 /// 飞书测试应用入站（2026-12-03，迁移 20261203020100）：只记事件编号、类型、收到时刻、打码后的原始体。
-/// 不写客户、沟通、项目。各版本都建这张空表；没配 FEISHU_BOT_ENCRYPT_KEY / FEISHU_BOT_VERIFICATION_TOKEN 的服务器不写。
+/// 不写客户、沟通、项目。各版本都建这张空表；没配 FEISHU_BOT_VERIFICATION_TOKEN 的服务器不写（只配 Encrypt Key 也算没配）。
 /// 重复的 header.event_id 只留第一行。和员工收通知那个飞书应用无关。
 model FeishuBotEvent {
   /// 飞书 header.event_id
@@ -2650,6 +2650,6 @@ model FeishuBotEvent {
   eventType  String
   /// 本服务收到的时刻，不是飞书 create_time
   receivedAt DateTime @default(now())
-  /// 打码后的原始 JSON 文本（通知文字打码），不留手机号明文
+  /// 删掉 token / challenge 再打码的 JSON 文本。超过 64KB 截断。不留手机号明文
   rawBody    String
 }

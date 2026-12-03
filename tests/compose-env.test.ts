@@ -53,8 +53,8 @@ const 不用进容器: Record<string, string> = {
   // 飞书测试应用入站（5.1 第一阶段）：和员工登录 / 收通知那个应用不是同一套。密钥在服务器 .secret-env，run.sh 起进程，不经 compose
   FEISHU_BOT_APP_ID: "飞书测试应用的 App ID：企业版写在服务器的 .secret-env 里，不经 compose；本阶段还不拿它调飞书，不配不影响回调是否存在",
   FEISHU_BOT_APP_SECRET: "飞书测试应用的 App Secret：同上，写在 .secret-env，不经 compose；本阶段不调用飞书开放接口",
-  FEISHU_BOT_ENCRYPT_KEY: "飞书测试应用事件订阅的 Encrypt Key：写在 .secret-env，不经 compose；填了就验签并解密。和 Verification Token 都空着时两个回调 404",
-  FEISHU_BOT_VERIFICATION_TOKEN: "飞书测试应用的 Verification Token：没填 Encrypt Key 时用它校验明文；写在 .secret-env，不经 compose。和 Encrypt Key 都空着时两个回调 404",
+  FEISHU_BOT_ENCRYPT_KEY: "飞书测试应用事件订阅的 Encrypt Key：写在 .secret-env，不经 compose；飞书后台开了加密才填，普通事件先验签再解密，地址校验不看签名头。没填 Verification Token 时两个回调 404，只填这把钥匙也一样",
+  FEISHU_BOT_VERIFICATION_TOKEN: "飞书测试应用的 Verification Token：写在 .secret-env，不经 compose；必填，空着时两个回调 404。明文包和加密包都用它比对",
   CRM_ENT_VIEW_AS: "切换视图（以某人的视角查看）的关闭开关：企业版默认有这个功能，只有设成 0 才关；平时不用设，企业版部署包故意不映射（lib/enterprise/view-as.ts）",
   NEXT_RUNTIME: "Next 自己设的（nodejs / edge），不是我们配的",
   CRM_JOBS: "多进程部署时哪个进程跑后台任务（1 跑 / 0 不跑，不设 = 跑）：企业版多进程由部署脚本的 run.sh 按进程号设，不经 compose；单容器不设就是原来的单进程行为（lib/jobs.ts）",
