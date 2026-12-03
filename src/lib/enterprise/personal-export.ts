@@ -6,6 +6,8 @@
  * （AI 对话是自由文本，问答里可能带客户名，白名单列只能管到列，管不到列里的字）。
  */
 import { prisma } from "@/lib/prisma";
+import { 全角转半角 } from "@/lib/fullwidth";
+import { 逐个号码 } from "@/lib/enterprise/notice-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 个人资产白名单, 占位词 } from "@/lib/enterprise/personal-export-whitelist";
 
@@ -18,17 +20,40 @@ export const 隐去标记 = "【已隐去】";
 export const 误隐去说明 = "为保护客户信息，可能误隐去个别普通词";
 const 占位集 = new Set(占位词.map((w) => w.toLowerCase()));
 
-// 手机号：可带 +86 / 86 前缀，段间可有空格或横杠（138 1234 5678、138-1234-5678、+8613812345678）
-const 手机号 = /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]?\d){8}(?!\d)/g;
-// 座机：区号可带括号（(021)12345678、021-1234-5678、021 12345678）
-const 座机 = /(?<!\d)\(?0\d{2,3}\)?[- ]?\d{3,4}[- ]?\d{3,4}(?!\d)/g;
 const 邮箱 = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
-/** 纯函数：先按敏感词（长的优先）隐去，再按号码、邮箱规则隐去 */
+/**
+ * 敏感词比对用的影子文本（和原文一样长，一个字对一个字）：全角字母 / 数字 / 标点换半角、英文转小写，只用来找位置，
+ * 命中后按位置只替换原文里的那一段，其余原文（含中文标点）一个字不动；不整段 NFKC。
+ */
+export function 比对影子(s: string): string {
+  let out = "";
+  for (const c of 全角转半角(s)) {
+    const l = c.toLowerCase();
+    out += l.length === c.length ? l : c;
+  }
+  return out;
+}
+
+/** 纯函数：先按敏感词隐去（含字母的词不分大小写、全角半角都认，长的优先），再按号码（公共 notice-mask：全角、横线、斜杠、括号区号都认）、邮箱隐去 */
 export function 隐去敏感(text: string, 敏感词: readonly string[]): string {
   let out = text;
-  for (const w of 敏感词) if (out.includes(w)) out = out.split(w).join(隐去标记);
-  return out.replace(邮箱, 隐去标记).replace(手机号, 隐去标记).replace(座机, 隐去标记);
+  let 影 = 比对影子(out);
+  for (const w of 敏感词) {
+    const k = 比对影子(w);
+    if (!k || !影.includes(k)) continue;
+    let 新 = "";
+    let 新影 = "";
+    let 到 = 0;
+    for (let i = 影.indexOf(k); i >= 0; i = 影.indexOf(k, 到)) {
+      新 += out.slice(到, i) + 隐去标记;
+      新影 += 影.slice(到, i) + 隐去标记;
+      到 = i + k.length;
+    }
+    out = 新 + out.slice(到);
+    影 = 新影 + 影.slice(到);
+  }
+  return 逐个号码(out.replace(邮箱, 隐去标记), () => 隐去标记);
 }
 
 /** 纯函数：一个原始值可产生的敏感词（去占位词、纯数字不足 5 位、短于 2 字；带 | / ， 等分隔的拆段后各加） */
