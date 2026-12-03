@@ -39,3 +39,5 @@ fd851cf21cf2ded88be2bcc6d3072bf1d37cb00b:src/lib/research/verify/sanctions.ts:ge
 # #229 squash 合进 main 后提交号变了，同样两行要按 main 上的提交再记一次。
 35dea531601cb3363c41f899e31b78a707ae9b87:src/lib/enterprise/phone-region-data.ts:generic-api-key:1408
 35dea531601cb3363c41f899e31b78a707ae9b87:src/lib/enterprise/phone-region-data.ts:generic-api-key:1772
+# #608 分支测试里飞书文档公开的解密测试向量（tests/ent-feishu-bot-events.test.ts），CI 扫全部远端分支时会扫到
+236f2ae175a977c239f3ceee3a4343bb5aad1698:tests/ent-feishu-bot-events.test.ts:generic-api-key:294
