@@ -245,7 +245,7 @@
 .abw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .abw-input { width: 120px; }
 .abw-sum { margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.abw-bad { color: var(--danger, #cf1322); }
+.abw-bad { color: var(--danger-text); }
 .abw-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .abw-row { min-height: 44px; } .abw-input { width: 140px; } .abw-input input, .abw-save .ant-btn { min-height: 44px; } }
