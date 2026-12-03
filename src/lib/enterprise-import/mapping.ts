@@ -42,8 +42,11 @@ export const 客户类型对照: Readonly<Record<string, string>> = {
   新客户: "",
 };
 
-/** 客户类型对照里「留空」的写法：对上它的不落值、不进备注、不提醒（11-11 起；原来落「暂不确认」） */
+/** 客户类型对照里「留空」的写法：对上它的不落值、不进备注、不逐行记问题（11-11 起；原来落「暂不确认」）。试跑在报告里按原词汇总一句 */
 export const 客户类型留空 = "";
+
+/** 对照成留空的原词。只有这四条，其余是对到别的类型名。试跑按这个汇总，不逐行记 */
+export const 客户类型留空词 = ["一般客户", "意向客户", "成交客户", "新客户"] as const;
 
 /** 以前导入落过的占位（10-30 ～ 11-11）：库里、上次对照里还可能有，合并 / 冲突判断时当空的看 */
 export const 客户类型旧占位 = "暂不确认";
@@ -61,6 +64,38 @@ const 客户类型键 = (原值: string | null | undefined) => String(原值 ?? 
 export function 对客户类型(原值: string | null | undefined): string | undefined {
   const k = 客户类型键(原值);
   return Object.hasOwn(客户类型对照, k) ? 客户类型对照[k] : undefined;
+}
+
+/** 这批客户里，对照成留空的四个原词各有几条。联系人和其他词不算。空着的不算 */
+export function 汇总客户类型留空(
+  记录: readonly { 实体: string; 字段: Record<string, string | undefined> }[],
+  列: Readonly<Record<string, string>> | undefined,
+): { 词: string; 条数: number }[] {
+  const 类型列 = Object.entries(列 ?? {}).filter(([, f]) => f === "customerType").map(([h]) => h);
+  if (!类型列.length) return [];
+  const 数 = new Map<string, number>();
+  for (const r of 记录) {
+    if (r.实体 !== "customer") continue;
+    for (const h of 类型列) {
+      const 原 = r.字段[h];
+      if (对客户类型(原) !== 客户类型留空) continue;
+      const 词 = 客户类型键(原);
+      if (!(客户类型留空词 as readonly string[]).includes(词)) continue;
+      数.set(词, (数.get(词) ?? 0) + 1);
+      break;
+    }
+  }
+  return 客户类型留空词.flatMap((词) => {
+    const 条数 = 数.get(词);
+    return 条数 ? [{ 词, 条数 }] : [];
+  });
+}
+
+/** 留空四词汇总成一句；没有就 null。不逐行记，免得问题分类数字被撑大 */
+export function 客户类型留空提醒(汇总: readonly { 词: string; 条数: number }[]): string | null {
+  if (!汇总.length) return null;
+  const 段 = 汇总.map((x) => `「${x.词}」${x.条数} 条`).join("、");
+  return `客户类型对照里留空的有${段}：按现有对照不落类型、不进备注。若这些词是真类型，先在字典里建好、改对照后再试跑`;
 }
 
 /** 查 客户类型带等级：没有 = undefined */
@@ -611,6 +646,11 @@ export async function 猜映射(p: 猜映射参数): Promise<猜映射结果> {
     if (["contact", "opportunity", "followup"].includes(t.实体) && !有.has("customerRef") && !有.has("customerName")) {
       提醒.push(`${实体名[t.实体]}表没认出「所属客户」列，挂不到客户下面，请在映射里指一列`);
     }
+  }
+  // 认人四列都没对上：只提醒。没有原系统 ID 时稳定 ID 按全称（再加电话）算，同名再导不会另建；不在写一批里拦，同步批也不拦
+  const 客户列 = new Set(Object.values(m.列.customer ?? {}));
+  if (p.表.some((t) => t.实体 === "customer") && !["phone", "whatsapp", "email", "id"].some((f) => 客户列.has(f))) {
+    提醒.push("客户表没有电话、WhatsApp、邮箱、原系统 ID 这几列：这批按「全称」认同一家，全称改了会当成新客户");
   }
   return { 映射: m, 提醒 };
 }

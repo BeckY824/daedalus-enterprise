@@ -25,7 +25,7 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
-import { 猜映射, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
+import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";
 
@@ -282,7 +282,15 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   const 导入的人 = await prisma.user.findUnique({ where: { id: p.用户Id }, select: { id: true, name: true } });
   const 补 = await AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined);
   提醒.push(...补.提醒);
-  const 结果 = 清洗(记录, m, await 读本地索引(p.来源));
+  const 索引 = await 读本地索引(p.来源);
+  const 结果 = 清洗(记录, m, 索引);
+  // 留空的四个原词按条数汇总一句，不逐行记进问题（问题分类数字不能被「意向客户」撑大）
+  const 留空话 = 客户类型留空提醒(汇总客户类型留空(记录, m.列.customer));
+  if (留空话) 提醒.push(留空话);
+  // 渠道索引空、又有来源没对上：一句总说明。只建主渠道时落成的渠道行撤回不删，那是允许留下的，这里不拦
+  if ((索引.渠道?.size ?? 0) === 0 && 结果.问题.some((p) => p.说明.includes("对不上我们的渠道"))) {
+    提醒.push("库里还没有渠道，来源都进了备注。要挂到渠道上，先在渠道页建好同名渠道（含子渠道）再重新试跑。导入不新建渠道。");
+  }
 
   // 4) 公海
   const b = await getBusiness();
