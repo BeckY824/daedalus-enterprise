@@ -130,6 +130,8 @@ export const 不同步表 = [
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
   "EntProjectMergeRequest",
+  // 飞书测试应用入站（2026-12-03，迁移 20261203020100）：只在这台服务器收回调，不走团队同步
+  "FeishuBotEvent",
 ] as const;
 
 /**
