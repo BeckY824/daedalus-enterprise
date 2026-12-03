@@ -136,6 +136,18 @@ export function 授权模式判定(): 授权模式 {
   return 判定().模式;
 }
 
+/** 授权这一层允不允许这个能力（不看运行时开关）。场景包预览用它标出「授权未含」。 */
+export function 授权允许(key: 能力key): boolean {
+  if (!企业版()) return false;
+  const 层 = 能力层级(key);
+  if (层 === "恒开") return true;
+  const { 模式, 启用 } = 判定();
+  if (层 === "底线" && 模式 !== "试验田") return true;
+  if (模式 === "现状") return 来源(key) !== "新增";
+  if (模式 === "按授权") return 启用.includes("*") || 启用.includes(key);
+  return true;
+}
+
 /** 这个能力现在能不能用。 */
 export function 能力(key: 能力key): boolean {
   if (!企业版()) return false;

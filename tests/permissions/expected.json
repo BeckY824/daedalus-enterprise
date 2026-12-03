@@ -481,6 +481,8 @@
     "动作 app/(app)/settings/revert-trial-actions.ts#回退上一版Action": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/revert-trial-actions.ts#试算必填Action": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/revert-trial-actions.ts#预览回退Action": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
+    "动作 app/(app)/settings/scene-pack-actions.ts#应用场景包": {"未登录":"404","销售":"404","市场":"404","经理":"404","老板":"404"},
+    "动作 app/(app)/settings/scene-pack-actions.ts#预览场景包": {"未登录":"404","销售":"404","市场":"404","经理":"404","老板":"404"},
     "动作 app/(app)/settings/switch-actions.ts#开关现状": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/switch-actions.ts#读开关改动": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/trash-actions.ts#回收站列表动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
