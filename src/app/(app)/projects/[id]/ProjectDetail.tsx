@@ -818,7 +818,7 @@ export default function ProjectDetail({
       }
       return r.ok;
     } catch (e) {
-      // 发版后老页面交的（lib/stale-deploy.ts）：换成「系统刚更新了，请刷新页面后再提交」
+      // 发版后老页面交的（lib/stale-deploy.ts）：换成「页面已更新，请点上方刷新」
       报(动作出错话(e, "没改成，请稍后再试"));
       return false;
     } finally {

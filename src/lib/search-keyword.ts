@@ -218,7 +218,9 @@ export const 子表搜索号类 = [...子表可搜号类, "landline"] as const;
 const 号类列表 = (含座机: boolean) => (含座机 ? 子表搜索号类 : 子表可搜号类).map((k) => `'${k}'`).join(", ");
 /** 子表按号键取一列。比 已写好「号键 GLOB ?」或「号键 IN (?,…)」。池 不传 = 不看在不在公海 */
 function 子表号取(取: "customerId" | "contactId", 含座机: boolean, 比: string, 池?: "池外" | "池内"): string {
-  const 池句 = 池 === "池外" ? ` AND ${池外SQL('m."customerId"')}` : 池 === "池内" ? ` AND ${池内SQL('m."customerId"')}` : "";
+  // 取联系人时按联系人所属客户判公海（号码行上的 customerId 靠应用层同步，一旦不一致会漏出公海联系人）；取客户时按号码行的客户，和返回的 id 一致
+  const 池列 = 取 === "contactId" ? 'mt."customerId"' : 'm."customerId"';
+  const 池句 = 池 === "池外" ? ` AND ${池外SQL(池列)}` : 池 === "池内" ? ` AND ${池内SQL(池列)}` : "";
   return `SELECT m."${取}" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind IN (${号类列表(含座机)}) AND ${比}${池句}`;
 }
 const 联系人子表号SQL = (含座机 = false, 池外 = false) => `c.id IN (${子表号取("customerId", 含座机, `${号键SQL("m.value")} GLOB ?`, 池外 ? "池外" : undefined)})`;
