@@ -118,7 +118,7 @@ export async function 新客户建好再分(
   let 方向: 分配方向 | undefined;
   if (a.按区域) {
     const 定 = 新客户方向线(a, x.客户线);
-    方向 = 定 ? { 线: 定, 来源: "手动" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, x.projectId);
+    方向 = 定 ? { 线: 定, 来源: a.手选方向 ? "手动" : "业务线" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, x.projectId);
     业务线 = 方向.线;
     if (方向.线 && !定) await prisma.project.updateMany({ where: { id: x.projectId, bizLine: null }, data: { bizLine: 方向.线 } });
   }

@@ -49,7 +49,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
-  await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); }, 设);
+  await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); const 草 = (s as { __草稿?: unknown }).__草稿; if (草) localStorage.setItem("daedalus:草稿:u1:项目建档向导", JSON.stringify({ at: Date.now(), v: { 稿: 草 } })); }, 设);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("dialog").getByText("首条沟通").first().waitFor();
   return page;
@@ -97,9 +97,10 @@ it("市场成员：摆「项目分配方式」，只给指定 / 自动 / 暂不�
       expect(await 框.getByLabel("客户负责人", { exact: true }).count()).toBe(0);
       expect(await 框.getByTestId("cust-assign-direction").count()).toBe(0);
       const 为什么 = 框.getByTestId("cust-bizline-prefill-why");
-      expect(await 为什么.innerText()).toContain("没填国家地区和电话，将按你的事业部（外贸）分");
+      expect(await 为什么.innerText()).toContain("没填国家地区和电话，按你的事业部（外贸）预填，可改");
+      expect(await 为什么.innerText()).toContain("自动分配按这里选的业务线分");
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
-      await expect.poll(() => 为什么.innerText()).toContain("按电话（大陆手机号）：内贸");
+      await expect.poll(() => 为什么.innerText()).toContain("按电话（大陆手机号）预填为内贸，可改");
       // 和客户分配（custAssign）不混：这张表上没有「客户分配」这一格
       expect(await 框.getByText("客户分配", { exact: true }).count()).toBe(0);
       await 框.getByLabel("客户名称").fill("某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购中心第二分部");
@@ -197,5 +198,31 @@ it("销售：不摆这一格，客户负责人照旧；交的不带 项目分配
     const 客户 = await 交的客户(page);
     expect(客户.salesOwnerId).toBe("u1");
     expect(客户.项目分配).toBeUndefined();
+  } finally { await page.close(); }
+});
+
+it("指定分配 / 暂不分配：业务线预填说明不带「自动分配按这里选的业务线分」", async () => {
+  const page = await 开(1280, { __市场: true, __本人线: "外贸" });
+  try {
+    const 框 = page.getByRole("dialog");
+    const 为什么 = 框.getByTestId("cust-bizline-prefill-why");
+    expect(await 为什么.innerText()).toContain("自动分配按这里选的业务线分");
+    await 选(page, "项目分配方式", "暂不分配");
+    expect(await 为什么.innerText()).toContain("按你的事业部（外贸）预填，可改");
+    expect(await 为什么.innerText()).not.toContain("自动分配按这里选的业务线分");
+  } finally { await page.close(); }
+});
+
+it("老草稿里手选的分配方向（旧「分配方向」格）= 业务线手选：显示外贸，提交分外贸（本人事业部内贸也不盖）", async () => {
+  const page = await 开(1280, { __市场: true, __本人线: "内贸", __草稿: { 号码类型: "手机号", phone: "13905712266", 只建分配: { 方式: 1, 方向: "外贸" } } });
+  try {
+    const 框 = page.getByRole("dialog");
+    await expect.poll(() => 框.getByTestId("wizard-bizline").innerText()).toContain("外贸");
+    await 框.getByLabel("客户名称").fill("华东展具");
+    await 框.getByLabel("联系人姓名").fill("王总");
+    await 选(page, "渠道触点", "公司资源");
+    await 框.getByLabel("沟通内容").fill("客户要报价");
+    const 客户 = await 交的客户(page);
+    expect(客户).toMatchObject({ 项目分配: { 分配方式: 1 }, 企业资料: { bizLine: "外贸" } });
   } finally { await page.close(); }
 });

@@ -51,7 +51,7 @@ import { useCarryConfirm } from "../../customers/useCarryConfirm";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { 三种业务线, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
-import { 区域分配说明, 区域未填提示, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
+import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-rules";
@@ -377,7 +377,13 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [带项目, set带项目] = useState(开关 !== "关");
   const 判定 = useFollowJudge();
   // 上次没填完的接着填
-  const [原稿, setD] = useState<稿>(() => (旧 ? { ...新稿(), ...旧 } : 新稿()));
+  const [原稿, setD] = useState<稿>(() => {
+    if (!旧) return 新稿();
+    const 合 = { ...新稿(), ...旧 };
+    // F-063：上线前老草稿里手选的分配方向（旧「分配方向」格）= 业务线手选，界面上显示的就是将来按它分的那条线
+    const 旧方向 = 旧.只建分配?.方向;
+    return 旧方向 && !旧.项目?.业务线手选 ? { ...合, 项目: { ...合.项目, 业务线: 旧方向, 业务线手选: true } } : 合;
+  });
   // F-063（12-03）：只建客户页业务线和分配方向合成一格。按区域的市场成员没手选业务线时，业务线 = 按 客户地址 → 电话 → 本人事业部 算的预填（一路跟着填的号变）；
   // 手选了就以选的为准。算出来的值不进草稿 state（不用 effect 回写），d 是带预填的稿
   const 只建预填中 = !原稿.项目.业务线手选 && 摆只建分配(带项目, 企业) && !!企业?.按区域;
@@ -483,6 +489,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
   const 查号 = async (稿面: 稿 = d): Promise<稿 | null> => {
+    // 回写草稿用原稿合并（d 带预填的业务线，预填值不进草稿）
+    const 回写 = (n: 稿): 稿 => (稿面.项目 === d.项目 ? { ...n, 项目: 原稿.项目 } : n);
     const 号 = 稿面.phone.trim();
     if (!号 || (企业版 && !稿面.号码类型)) return null;
     set查中(true);
@@ -497,8 +505,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的
         const t = 带进联系人(稿面.联系人, 稿面.带过, 稿面.号码类型 ?? "", r.值);
         const n = { ...稿面, 联系人: { ...稿面.联系人, ...t.改 }, 带过: t.带过 };
-        setD(n);
-        存草稿(全名, { 稿: n });
+        setD(回写(n));
+        存草稿(全名, { 稿: 回写(n) });
         return n;
       }
       const hit = await checkDuplicate(号);
@@ -506,7 +514,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       set已查(号);
       if (hit) return null;
       const n = 稿面.联系人.phone ? 稿面 : { ...稿面, 联系人: { ...稿面.联系人, phone: 号 } };
-      if (n !== 稿面) { setD(n); 存草稿(全名, { 稿: n }); }
+      if (n !== 稿面) { setD(回写(n)); 存草稿(全名, { 稿: 回写(n) }); }
       return n;
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
@@ -855,8 +863,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   ), true, false, 只建说明);
   // 业务线预填说明（只建客户页，F-063）：预填值和来源见上面 只建方向默认
   const 只建预填说明 = 只建预填中 ? (只建方向默认.线
-    ? (只建方向默认.来源 === "本人" ? `没填国家地区和电话，将按你的事业部（${只建方向默认.线}）分，可改` : `${方向来源说明(只建方向默认)}预填，可改`)
-    : 区域未填提示) : null;
+    ? (只建方向默认.来源 === "本人" ? `没填国家地区和电话，按你的事业部（${只建方向默认.线}）预填，可改` : `${方向来源说明(只建方向默认).split("：")[0]}预填为${只建方向默认.线}，可改`)
+    : "判不出内贸 / 外贸，请选业务线") : null;
   const 业务线格 = 企业 && (区域定线中(d, 带项目, 企业) ? 一格("业务线", "分配方向", (
     <Select
       className="cr-full"
@@ -880,7 +888,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     />
   ), true, false, 带项目
     ? <>{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}；</span>}自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线</>
-    : 只建预填说明 ? <span data-testid="cust-bizline-prefill-why" className={只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话" ? undefined : "cr-warn"}>{只建预填说明}；自动分配按这里选的业务线分</span> : `${b.customer}的业务线；以后开项目时默认带上`));
+    : 只建预填说明 ? <span data-testid="cust-bizline-prefill-why" className={只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话" ? undefined : "cr-warn"}>{只建预填说明}{只建方式 === 1 ? "；自动分配按这里选的业务线分" : ""}</span> : `${b.customer}的业务线；以后开项目时默认带上`));
   const 未完 = 显错 && 差们.length > 0;
   /*
     企业版：第一行号码下面能再加几行（类型 + 号码，照联系人表单「加一个联系方式」，连第一行最多 每人最多号码 行）。
