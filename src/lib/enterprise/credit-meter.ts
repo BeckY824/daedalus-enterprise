@@ -15,10 +15,14 @@
  *
  * 已经在计量上下文里（嵌套入口，如简报里再调背调的某一步）直接放行，不二次冻结：外层统一结算。
  *
+ * 调过模型之后才抛错（回包认不出、流式中途断开）：累计用量大于 0 就按实耗结算，不退回（模型已经花了钱）；累计是 0 才退回。
+ * 悬挂的冻结（结算 / 退回都没成、进程崩溃）由 启动超时退回钟 每 10 分钟收一次，只在计量模式下挂（instrumentation）。
+ * 记账故障放行的次数记进 漏记统计()，并写一条审计，给管理员对账用（这次只记，不做界面）。
+ *
  * 点数换算（每功能几点、1 点多少 token）12-05 才定价，这里先占位：1 点 = 1000 token（每点token），向上取整、至少 1 点。
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
-import { 冻结, 结算, 退回, 单笔上限 } from "./credit";
+import { 冻结, 结算, 退回, 超时退回, 单笔上限 } from "./credit";
 import { 当前计量, 在计量里, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
@@ -99,22 +103,90 @@ export type 计量参数 = {
   授权状态?: 授权状态;
 };
 
+/** 记账故障放行 / 结算没成的次数：进程内计数 + 审计一条，给管理员对账看「漏记 N 次」 */
+const 漏记 = { 次数: 0, 最近: null as { 入口: string; 类型: string; 原因: string; 时刻: string } | null };
+export function 漏记统计() {
+  return { 次数: 漏记.次数, 最近: 漏记.最近 };
+}
+export function 清漏记统计() {
+  漏记.次数 = 0;
+  漏记.最近 = null;
+}
+async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成", 用户: string | null, e: unknown): Promise<void> {
+  const 原因 = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+  漏记.次数 += 1;
+  漏记.最近 = { 入口, 类型, 原因, 时刻: new Date().toISOString() };
+  console.warn(`[计量] ${入口} ${类型}，漏记第 ${漏记.次数} 次：${原因}`);
+  try {
+    const { recordAudit } = await import("@/lib/audit");
+    await recordAudit({ user: { id: 用户 ?? "system", name: "AI 计量" }, action: "credit_leak", entity: "Ai", entityId: 入口, summary: `AI 计量${类型}，这次没记账（${入口}）`, detail: { 入口, 类型, 原因 } });
+  } catch {
+    /* 审计自己写不进也不能挡业务 */
+  }
+}
+
+/** 点数不足 / 请求号错 转成 server action 的 { ok:false, error }（Next 生产环境会把抛出的错抹成通用报错，用户看不到点数不够）；其他错原样抛。放在 带额度 的回调里，没给出结果的那次额度照退 */
+export async function 计量回执<T extends { ok: boolean }>(p: Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof 点数不足错 || e instanceof 请求号错) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+/** 超时退回的一轮：创建超过「超时毫秒」还冻结中的退回。出错只记 warn */
+export async function 超时退回一轮(超时毫秒 = 30 * 60_000, 现在 = Date.now()): Promise<{ 笔数: number; 点数: number } | null> {
+  try {
+    const r = await 超时退回(new Date(现在 - 超时毫秒));
+    if (r.笔数) console.warn(`[计量] 超时退回 ${r.笔数} 笔共 ${r.点数} 点`);
+    return r;
+  } catch (e) {
+    console.warn("[计量] 超时退回这一轮没成：", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/**
+ * 挂超时退回定时（instrumentation 起后台任务时调一次）：没有计量授权（c2 现状）什么都不挂，返回 null；
+ * 计量模式下启动时先收一遍，之后每 10 分钟一遍（只收超过 30 分钟的）。授权文件是后放的，要重启一次进程才挂上。
+ */
+export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔毫秒?: number; 超时毫秒?: number } = {}): ReturnType<typeof setInterval> | null {
+  let 授权: 授权 | null = null;
+  try {
+    授权 = 计量授权(opt.授权状态 ?? 授权现状());
+  } catch {
+    return null;
+  }
+  if (!授权) return null;
+  void 超时退回一轮(opt.超时毫秒);
+  const t = setInterval(() => void 超时退回一轮(opt.超时毫秒), opt.间隔毫秒 ?? 10 * 60_000);
+  t.unref?.();
+  return t;
+}
+
 export async function 计量调用<T>(参数: 计量参数, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T> {
   if (参数.BYOK) return fn();
-  const 授权 = 计量授权(参数.授权状态 ?? 授权现状());
+  let 授权: 授权 | null;
+  try {
+    授权 = 计量授权(参数.授权状态 ?? 授权现状());
+  } catch {
+    授权 = null; // 读授权出任何错都按不计量
+  }
   if (!授权) return fn();
   if (当前计量()) return fn(); // 嵌套：外层已经在计量
 
+  // 取用户放在 try 外：requireUser 抛的跳转 / 未登录错误要原样出去，不能被当成记账故障吞掉
+  const 用户 = typeof 参数.用户 === "function" ? await 参数.用户() : 参数.用户;
   let 冻结id: string | null = null;
   try {
-    const 用户 = typeof 参数.用户 === "function" ? await 参数.用户() : 参数.用户;
     const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(参数.预估点数))), 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);
     冻结id = r.冻结id;
   } catch (e) {
     if (e instanceof 点数不足错 || e instanceof 请求号错) throw e;
-    console.warn(`[计量] ${参数.入口} 冻结没成，这一次不计量：`, e instanceof Error ? e.message : e);
+    await 记漏记(参数.入口, "冻结没成", 用户, e);
     return fn();
   }
 
@@ -123,14 +195,25 @@ export async function 计量调用<T>(参数: 计量参数, fn: () => Promise<T>
   try {
     结果 = await 在计量里(ctx, fn);
   } catch (e) {
-    await 退回(冻结id, "失败").catch((x) => console.warn(`[计量] ${参数.入口} 退回没成：`, x instanceof Error ? x.message : x));
+    if (ctx.token > 0) {
+      // 已经调过模型：照累计用量结算，不退回
+      await 结算(冻结id, Math.min(单笔上限, token折点数(ctx.token))).catch((x) => 记漏记(参数.入口, "结算没成", 用户, x));
+    } else {
+      await 退回(冻结id, "失败").catch((x) => 记漏记(参数.入口, "退回没成", 用户, x));
+    }
     throw e;
   }
   try {
-    const 实耗 = (取实耗 ? 取实耗(结果) : null) ?? token折点数(ctx.token);
+    let 实耗 = token折点数(ctx.token);
+    try {
+      const v = 取实耗 ? 取实耗(结果) : null;
+      if (v !== null && v !== undefined && Number.isFinite(v)) 实耗 = v; // NaN / 无穷 / 取实耗自己抛错：改用上下文累计
+    } catch {
+      /* 同上 */
+    }
     await 结算(冻结id, Math.min(单笔上限, Math.max(0, Math.round(实耗))));
   } catch (e) {
-    console.warn(`[计量] ${参数.入口} 结算没成（这次冻结留给超时退回）：`, e instanceof Error ? e.message : e);
+    await 记漏记(参数.入口, "结算没成", 用户, e); // 这笔冻结留给超时退回
   }
   return 结果;
 }

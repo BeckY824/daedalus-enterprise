@@ -5,10 +5,11 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
-import { 计量调用, 点数不足错, 请求号错, 清授权缓存, 每点token } from "@/lib/enterprise/credit-meter";
-import { 记模型用量, 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
+import { 计量调用, 计量回执, 点数不足错, 请求号错, 清授权缓存, 每点token, 漏记统计, 清漏记统计, 超时退回一轮, 启动超时退回钟 } from "@/lib/enterprise/credit-meter";
+import { 整理请求号 } from "@/lib/enterprise/coach-rec-jobs";
+import { 记模型用量, 当前计量, 内容字符数 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
-import { chatJSON } from "@/lib/llm";
+import { chatJSON, chatTextStream } from "@/lib/llm";
 
 const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2026-12-01T00:00:00Z", ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
@@ -24,6 +25,7 @@ const 参数 = (授权状态: 授权状态, 点 = 10) => ({ 入口: "ai-test", �
 beforeEach(async () => {
   await resetDb();
   清授权缓存();
+  清漏记统计();
 });
 afterEach(async () => {
   const r = await 对账();
@@ -171,5 +173,122 @@ describe("llm.ts 钩子：回包 usage 记进计量上下文", () => {
     回({ total_tokens: 99999 });
     expect(await chatJSON("你好")).toEqual({ a: 1 });
     expect(await prisma.entCreditHold.count()).toBe(0);
+  });
+});
+
+describe("L1g 审查返工", () => {
+  it("没有授权文件：不挂超时退回钟（c2 行为不变）", () => {
+    expect(启动超时退回钟()).toBeNull();
+    for (const [, 状态] of 不通过) expect(启动超时退回钟({ 授权状态: 状态 })).toBeNull();
+    expect(启动超时退回钟({ 授权状态: 有效({ 点数月额: null, 点数只记账: false }) })).toBeNull();
+  });
+
+  it("计量模式：挂钟，启动先收一遍，超过 30 分钟的冻结退回、没到的不动", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    // 造两笔悬挂：一笔 40 分钟前、一笔刚冻
+    const { 冻结 } = await import("@/lib/enterprise/credit");
+    const a = await 冻结({ 入口: "t", 用户: "u1", 点数: 5, 授权: 基() });
+    const b = await 冻结({ 入口: "t", 用户: "u1", 点数: 7, 授权: 基() });
+    if (a.状态 !== "已冻结" || b.状态 !== "已冻结") throw new Error("冻结没成");
+    await prisma.entCreditHold.update({ where: { id: a.冻结id }, data: { createdAt: new Date(Date.now() - 40 * 60_000) } });
+    const r = await 超时退回一轮();
+    expect(r).toMatchObject({ 笔数: 1, 点数: 5 });
+    expect((await prisma.entCreditHold.findUniqueOrThrow({ where: { id: a.冻结id } })).status).toBe("已退回");
+    expect((await prisma.entCreditHold.findUniqueOrThrow({ where: { id: b.冻结id } })).status).toBe("冻结中");
+    const t = 启动超时退回钟({ 授权状态: 有效(), 间隔毫秒: 3_600_000 });
+    expect(t).not.toBeNull();
+    clearInterval(t!);
+    await prisma.entCreditHold.update({ where: { id: b.冻结id }, data: { createdAt: new Date(Date.now() - 40 * 60_000) } });
+    await 超时退回一轮();
+  });
+
+  it("取实耗给了 NaN / 抛错：改用上下文累计", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 2500 }, 0); }, () => NaN);
+    expect(await 余额()).toBe(97);
+    await 计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 1000 }, 0); }, () => { throw new Error("坏了"); });
+    expect(await 余额()).toBe(96);
+  });
+
+  it("调过模型才抛错：按累计结算不退回；没调过才退回", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 3000 }, 0); throw new Error("回的不对"); })).rejects.toThrow("回的不对");
+    expect(await 余额()).toBe(97);
+    expect(await prisma.entCreditHold.findFirstOrThrow()).toMatchObject({ status: "已结算" });
+  });
+
+  it("点数不足 / 请求号错 经 计量回执 变成 {ok:false,error}，其他错原样抛", async () => {
+    const r = await 计量回执(计量调用(参数(有效({ 点数月额: 1000 }), 10), async () => ({ ok: true as const })));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("AI 点数不够了") });
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 计量调用({ ...参数(有效(), 10), 请求号: "q9" }, async () => 1, () => 1);
+    const r2 = await 计量回执(计量调用({ ...参数(有效(), 10), 请求号: "q9" }, async () => ({ ok: true as const })));
+    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("请求号") });
+    await expect(计量回执(Promise.reject(new Error("别的错")))).rejects.toThrow("别的错");
+  });
+
+  it("用户取值抛错（跳转 / 未登录）原样抛出，不当记账故障、不放行", async () => {
+    let 跑了 = false;
+    await expect(计量调用({ ...参数(有效(), 10), 用户: async () => { throw new Error("NEXT_REDIRECT"); } }, async () => { 跑了 = true; })).rejects.toThrow("NEXT_REDIRECT");
+    expect(跑了).toBe(false);
+    expect(漏记统计().次数).toBe(0);
+  });
+
+  it("记账故障放行：计一次漏记、fn 照跑", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    expect(await 计量调用(参数(有效(), NaN), async () => "ok")).toBe("ok");
+    expect(漏记统计()).toMatchObject({ 次数: 1, 最近: { 入口: "ai-test", 类型: "冻结没成" } });
+    expect(await prisma.auditLog.count({ where: { action: "credit_leak" } })).toBe(1);
+  });
+
+  it("读授权出错：按不计量放行", async () => {
+    const 坏 = { get 状态(): never { throw new Error("读盘炸了"); } } as unknown as 授权状态;
+    expect(await 计量调用(参数(坏), async () => "ok")).toBe("ok");
+    expect(await prisma.entCreditHold.count()).toBe(0);
+  });
+
+  it("内容字符数：字符串、数组（只数文本段）、null", () => {
+    expect(内容字符数("你好")).toBe(2);
+    expect(内容字符数([{ type: "text", text: "你好吗" }, { type: "image_url", image_url: { url: "x".repeat(999) } }, "ab"])).toBe(5);
+    expect(内容字符数(null)).toBe(0);
+  });
+
+  it("录音整理请求号：不带现在，同一次尝试稳定、重试（endedAt 变）才换", () => {
+    const r = { id: "r1", asrTaskId: "[{\"t\":\"9\"}]", asrSubmittedAt: new Date(1000), endedAt: null };
+    expect(整理请求号(r)).toBe(整理请求号({ ...r }));
+    expect(整理请求号(r)).not.toBe(整理请求号({ ...r, endedAt: new Date(5000) }));
+  });
+
+  describe("流式中途断开", () => {
+    const 原 = globalThis.fetch;
+    beforeEach(() => {
+      process.env.LLM_API_KEY = "k";
+      process.env.LLM_BASE_URL = "https://relay.invalid/v1";
+      process.env.LLM_MODEL = "m";
+    });
+    afterEach(() => {
+      globalThis.fetch = 原;
+      delete process.env.LLM_API_KEY;
+      delete process.env.LLM_BASE_URL;
+      delete process.env.LLM_MODEL;
+    });
+    it("已写出的字按字符估结算，不退回", async () => {
+      const 编 = new TextEncoder();
+      let 已发 = false;
+      globalThis.fetch = (async () => {
+        const body = new ReadableStream({
+          pull(c) {
+            if (已发) return c.error(new Error("断了"));
+            已发 = true;
+            c.enqueue(编.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "你".repeat(3000) } }] })}\n\n`));
+          },
+        });
+        return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+      }) as typeof fetch;
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), () => chatTextStream([{ role: "user", content: "hi" }], {}, () => {}))).rejects.toThrow(/断了/);
+      expect(await 余额()).toBeLessThan(100);
+      expect(await prisma.entCreditHold.findFirstOrThrow()).toMatchObject({ status: "已结算" });
+    });
   });
 });

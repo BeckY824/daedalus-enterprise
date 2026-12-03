@@ -14,7 +14,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  */
 import { getBusiness } from "./business";
 import { 记托管版一次 } from "./tenant/ai-cost";
-import { 当前计量, 记请求字符, 记模型用量 } from "./enterprise/credit-meter-ctx";
+import { 当前计量, 内容字符数, 记请求字符, 记模型用量 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import type { AI功能 } from "./ai-features";
@@ -293,7 +293,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
   }
   // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
   // 这里只记「这次请求发了多少字符」，回包要读完才有 usage，由调用方读完后调 记模型用量
-  if (当前计量()) 记请求字符(res, messages.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) + (tools?.length ? JSON.stringify(tools).length : 0));
+  if (当前计量()) 记请求字符(res, messages.reduce((n, m) => n + 内容字符数(m.content), 0) + (tools?.length ? JSON.stringify(tools).length : 0));
   return res;
 }
 
@@ -418,7 +418,7 @@ export async function chatTools(
   }>(res);
   await 记托管版一次(data, opts.model ?? cfg.model, opts.feature);
   const m = data.choices?.[0]?.message;
-  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0));
+  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0));
   const toolCalls = m?.tool_calls ?? [];
   const text = (m?.content ?? "").trim();
   /*
@@ -466,6 +466,8 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length);
     return state.text.trim();
   } catch (e) {
+    // 已经收到的字也是花了钱的：断开前按已写出的字符记一笔用量（计量时外层按累计结算，不退回）
+    if (state.text) 记模型用量(res, undefined, state.text.length);
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试");
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }

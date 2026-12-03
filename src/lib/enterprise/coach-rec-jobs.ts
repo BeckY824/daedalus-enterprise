@@ -281,6 +281,14 @@ async function 查一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   // 整理中 → AI 整理（整理一轮，钟上另一条线，不挡这边轮询）
 }
 
+/**
+ * 整理的计量请求号：任务 id + 尝试序号。录音没有「第几次整理」的列，用「这一轮转写交上的时刻 + 上一次整理失败 / 出结果的时刻（endedAt）」当序号：
+ * 同一次尝试里服务重启后接着整理 → 同一个号（不另冻第二笔）；点「重试整理」→ endedAt 变了 → 新号。不带「现在」，每轮都不同的号起不到幂等作用
+ */
+export function 整理请求号(r: { id: string; asrTaskId: string | null; asrSubmittedAt: Date | null; endedAt: Date | null }): string {
+  return `coach-rec-${r.id}-${r.asrTaskId ? r.asrTaskId.length + ":" + r.asrTaskId.slice(0, 40) : "-"}-${r.asrSubmittedAt?.getTime() ?? 0}-${r.endedAt?.getTime() ?? 0}`;
+}
+
 /** 调了模型记一笔 ai_use（coachSum「录音点评整理」）；记不上不挡 */
 async function 记整理用量(r: { id: string; authorId: string }): Promise<void> {
   const 作者 = await defaultClient.user.findUnique({ where: { id: r.authorId }, select: { id: true, name: true } }).catch(() => null);
@@ -300,7 +308,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   const r = await defaultClient.entCoachRecording.findFirst({
     where: { status: "整理中", deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
     orderBy: { updatedAt: "asc" },
-    select: { id: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true },
+    select: { id: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true },
   });
   if (!r) return 0;
   if (!r.transcript) {
@@ -309,7 +317,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   }
   let 果: Awaited<ReturnType<typeof AI整理>>;
   try {
-    果 = await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: 预估点数["ai-coach-rec"], 请求号: `coach-rec-${r.id}-${现在}` }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
+    果 = await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: 预估点数["ai-coach-rec"], 请求号: 整理请求号(r) }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
   } catch (e) {
     // 模型回了但内容认不出（回的不对错）：调过模型，照记用量（PR5 审查）
     if (e instanceof 回的不对错) await 记整理用量(r);

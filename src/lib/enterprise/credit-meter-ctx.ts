@@ -60,3 +60,15 @@ export function 记模型用量(res: object | undefined, usage: unknown, 输出�
     ctx.token += 估token((res ? 输入字符表.get(res) ?? 0 : 0) + 输出字符);
   }
 }
+
+/** 一条消息的 content 折成字符数：字符串直接数；数组形式（多段文本 / 图片）只数文本段；null 当 0 */
+export function 内容字符数(content: unknown): number {
+  if (typeof content === "string") return content.length;
+  if (!Array.isArray(content)) return 0;
+  let n = 0;
+  for (const p of content) {
+    if (typeof p === "string") n += p.length;
+    else if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") n += (p as { text: string }).text.length;
+  }
+  return n;
+}
