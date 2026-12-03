@@ -106,7 +106,7 @@ const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字�
 type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
 /** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
 type 画像项态 = Record<string, 项去向>;
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean; 异议id?: string }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean; 异议id?: string; 待裁定?: boolean }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
  * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
@@ -556,7 +556,7 @@ export default function ProposalCard({
         {落印?.项目指引 && 落印.项目 && 落印.画像项?.some((x) => !落印.项态?.[x.键]) && (
           <>
             <span className="muted" data-testid="prop-done-pool">{落印.项目指引.状态}</span>
-            <ProfileUndoHint 话={落印.项目指引.下一步} 异议id={落印.项目指引.异议id} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
+            <ProfileUndoHint 话={落印.项目指引.下一步} 异议id={落印.项目指引.异议id} 待裁定={落印.项目指引.待裁定} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
           </>
         )}
         {撤错 && (

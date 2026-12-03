@@ -112,6 +112,30 @@ it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像�
   } finally { await page.close(); }
 });
 
+it("待裁定：半句换成等裁定，页名链到异议页、不带 ?o=", async () => {
+  const 下一步 = "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；你已提异议，等裁定：到「转让与合并异议」页看进度";
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步, 待裁定: true } });
+  try {
+    const 行 = page.locator("[data-testid=prof-undo-hint-project]");
+    await 行.waitFor();
+    expect(await 行.innerText()).toBe(下一步);
+    const 链 = 行.locator("[data-testid=prof-undo-objection-link]");
+    expect(await 链.innerText()).toBe("转让与合并异议");
+    expect(await 链.getAttribute("href")).toBe("/objections");
+    expect(await 链.getAttribute("href")).not.toContain("?o=");
+  } finally { await page.close(); }
+});
+
+it("可提：页名链到 /objections?o= 那一行", async () => {
+  const 下一步 = "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」";
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步, 异议id: "ob1" } });
+  try {
+    const 链 = page.locator("[data-testid=prof-undo-objection-link]");
+    await 链.waitFor();
+    expect(await 链.getAttribute("href")).toBe("/objections?o=ob1");
+  } finally { await page.close(); }
+});
+
 it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各从哪改", async () => {
   const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
