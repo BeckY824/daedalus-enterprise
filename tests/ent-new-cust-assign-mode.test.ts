@@ -118,7 +118,10 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
 
   it("F-063 渠道运营 + 业务线外贸 + 无地址无电话、没交分配方向：方向 = 业务线外贸，分给丙，assignDir 存外贸", async () => {
     当(渠运);
-    const r = await 建档只建客户(只建(渠运, { 分配方式: 1 }, { phone: "", 企业资料: { bizLine: "外贸" } }));
+    // 没有电话的外贸客户：联系人留一个邮箱才建得成（电话必填的老规矩）
+    const 入 = 只建(渠运, { 分配方式: 1 }, { phone: "", 企业资料: { bizLine: "外贸" } }) as unknown as { 联系人: Record<string, unknown> };
+    入.联系人 = { ...入.联系人, 号码们: [{ kind: "email", value: "buyer063@example.com" }] };
+    const r = await 建档只建客户(入 as never);
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
