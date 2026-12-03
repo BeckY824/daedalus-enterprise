@@ -119,6 +119,9 @@ export function 逐个号码(s: string, 换: (串: string, 原段: string) => st
 // 影子里由斜杠 / 破折号换来的「-」，原文那一位是这些字（半角 - 不算：分段写的号码里的横线不拿来切）
 const 切点原字 = /[/／－—–―‐‑‒−]/;
 
+// 整段只是日期 / 日期样的短数：年份（19xx / 20xx）、1–3 位的短数（月、日、100），用半角横线 / 空格连着；至少有一段（年份、年月日、年份区间）
+const 整段日期 = /^\s*(?:(?:(?:19|20)\d\d|\d{1,3})(?:[\s-]+(?:(?:19|20)\d\d|\d{1,3}))*)\s*$/;
+
 const 切点上限 = 16;
 const 数字上限 = 80;
 
@@ -131,7 +134,25 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
   if (影.replace(/\D/g, "").length > 数字上限) return null;
   const 切点: number[] = [];
   for (let i = 0; i < 影.length; i++) if (影[i] === "-" && 切点原字.test(原[i])) 切点.push(i);
-  if (!切点.length || 切点.length > 切点上限) return null;
+  if (切点.length > 切点上限) return null;
+  // 没认出的数字段里「不像日期 / 年份 / ≤2 位短数」的个数：打平时切法扣分（切进号码内部会留下 4321 这种段）
+  const 扣分 = (a: number, b: number, 段: [number, number][]): number => {
+    let n = 0;
+    for (const m of 影.slice(a, b).matchAll(/\d+/g)) {
+      const i = a + (m.index ?? 0);
+      if (m[0].length <= 2 || /^(?:19|20)\d\d$/.test(m[0])) continue;
+      if (!段.some(([x, y]) => i >= x && i < y)) n++;
+    }
+    return n;
+  };
+  const 盖 = (段: [number, number][]): number => 段.reduce((n, [x, y]) => n + (y - x), 0); // 打平再平时少盖的赢（不把挨着的日期一起打掉）
+  // 切法比优：先看留下多少「不像日期的没认出数字段」（少的赢），再看认出几个（多的赢），再看少盖的，最后靠右（先到先得）
+  const 优 = (合: [number, number][], 结: [number, number][]): boolean => {
+    const p = 扣分(0, 影.length, 合) - 扣分(0, 影.length, 结);
+    if (p !== 0) return p < 0;
+    if (合.length !== 结.length) return 合.length > 结.length;
+    return 盖(合) < 盖(结);
+  };
   const 记: Map<number, [number, number][] | null> = new Map();
   const 找 = (起: number, 止: number): [number, number][] | null => {
     const 键 = 起 * (影.length + 1) + 止;
@@ -150,14 +171,28 @@ function 切号码段(影: string, 原: string): [number, number][] | null {
           const 左 = 找(a, i);
           const 右 = 找(i + 1, b);
           const 合 = [...(左 ?? []), ...(右 ?? [])];
-          if (合.length > (结?.length ?? 0)) 结 = 合;
+          if (合.length && (!结 || 优(合, 结))) 结 = 合;
         }
       }
     }
     记.set(键, 结);
     return 结;
   };
-  return 找(0, 影.length);
+  // 半角横线 / 空格把号码和头上、尾上的日期（年份、年月、年月日、年份区间）连写（139-8765-4321 2026-12-03）：只在整串两头剥日期，不当中间切点
+  const 头们 = [0];
+  const 尾们 = [影.length];
+  for (let i = 0; i < 影.length; i++) {
+    if (影[i] !== "-" && 影[i] !== " ") continue;
+    if (整段日期.test(影.slice(0, i))) 头们.push(i + 1);
+    if (整段日期.test(影.slice(i + 1))) 尾们.push(i);
+  }
+  let 最: [number, number][] | null = null;
+  for (const h of 头们) for (const t of 尾们) {
+    if (t <= h) continue;
+    const r = 找(h, t);
+    if (r && (!最 || 优(r, 最))) 最 = r;
+  }
+  return 最;
 }
 
 function 切开换(影: string, 原: string, 换: (串: string, 原段: string) => string): string | null {
