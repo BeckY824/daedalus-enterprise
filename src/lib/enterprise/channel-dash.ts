@@ -8,7 +8,7 @@
  * - 订单：头一回进「订单」那条的时间。
  * - 成交额：算不算成交照列表（channel-stats.ts 的 算成交：订单阶段、不是异常状态），时间取进订单的时间。
  * - 后来退回去的项目，到过就算到过（同列表转化率 算转化 的「到过」）；没有节点日志的老数据按创建时间和眼下的阶段算。
- * - 投入：投入那笔的日期。
+ * - 投入：投入那笔的日期，只加「消耗」（充值不算；没标种类的老行当消耗）。
  *
  * MQL 有效率 = 有效线索 ÷ 已判定的线索（EntLeadVerify 的判定）。已判定只数「有效线索」「无效线索」两种落定的：
  * 「初验无效」还在等复核、可能翻回有效，「暂未判定」没判。一条都没判过 → null（界面「—」）。
@@ -24,7 +24,7 @@
  */
 import type { 币种合计 } from "../currency";
 import { beijingDay } from "../business-clock";
-import { 合计, 判定落定, 成交待核数, 算产出比, 算成交, 算渠道统计, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
+import { 合计, 判定落定, 成交待核数, 算产出比, 算成交, 算渠道统计, 消耗投入, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
 import { 字典of, type 阶段字典 } from "../project/stage-dict";
 import { 渠道启用 } from "./channel-main-core";
 
@@ -82,7 +82,8 @@ export type 看板项目 = {
    */
   名单?: "列表" | "公海" | null;
 };
-export type 看板投入 = { channelId: string; amount: number; currency: string; date: Date };
+/** kind 不给、或不是「充值」，都当消耗（channel-stats.ts 是消耗） */
+export type 看板投入 = { channelId: string; amount: number; currency: string; date: Date; kind?: string | null };
 
 /** 一个渠道一段时间的底数；起线索 / 起有效 / 起转商机 只数从线索起步的，给线索→商机用 */
 export type 渠道期数 = {
@@ -136,7 +137,7 @@ export function 看板各档(今: Date, 区间?: 看板区间 | null): [档, num
  * - 关联项目：创建时间落在这一档的 = 看板「总线索」；关联线索、有效线索、两个转化率也按这批（这一档新建的）算。
  * - 关联商机 / 关联订单 / 累计成交：和看板同一个算法——头一回到商机（或直接到订单）/ 头一回进订单的时间落在这一档（商机时间 / 订单时间），
  *   成交 = 其中 算成交 的金额。不看是不是这一档新建的、也不看眼下停在哪。
- * - 投入：投入日期落在这一档的；产出比 = 这一档的成交 ÷ 这一档的投入（同看板 ROI）。
+ * - 投入：投入日期落在这一档的消耗（算渠道统计 里过 消耗投入）；产出比 = 这一档的成交 ÷ 这一档的消耗（同看板 ROI）。
  * - 累计运营天数不分档（渠道自己的创建到结束）。
  * - 「全部」不动：就是原来的列表（关联商机 / 订单 = 眼下在这个阶段的），和看板「全部」的商机 / 订单（到过的）本来就是两个口径。
  * - 没给创建时间 / 投入日期的（单测、老调用）只进「全部」。
@@ -222,7 +223,7 @@ export function 算看板底数(渠道ids: string[], 项目们: 看板项目[], 
     }
     for (const [id, 行] of 成交行) 表[id].成交 = 合计(行);
     const 投入按渠道 = new Map<string, 看板投入[]>();
-    for (const x of 投入们) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
+    for (const x of 消耗投入(投入们)) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
     for (const [id, 行] of 投入按渠道) 表[id].投入 = 合计(行);
     out[期] = 表;
   }
