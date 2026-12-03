@@ -90,15 +90,18 @@ export async function 离职带走一批客户(
   const 停用 = 带项目 ? await 停用的同事(tx, [从, 到]) : [];
   // 一段的客户 id + 停用同事 id 要在 999 个参数以内
   const 每段 = Math.max(20, Math.min(400, 900 - 停用.length));
+  // 先分段确认这些客户此刻还归他、不在公海；之后每段（段 = 真在的客户 id）固定十来句
+  const 真在们: string[] = [];
   for (const 段 of 分片(客户们, 每段)) {
     const 真在 = new Set((await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 从, pool: { is: null } }, select: { id: true } })).map((c) => c.id));
-    const ids = 段.filter((id) => 真在.has(id));
-    if (!ids.length) continue;
-    await tx.customer.updateMany({ where: { id: { in: ids } }, data: { salesOwnerId: 到 } });
-    转了.push(...ids);
+    真在们.push(...段.filter((id) => 真在.has(id)));
+  }
+  for (const 段 of 分片(真在们, 每段)) {
+    await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: 到 } });
+    转了.push(...段);
     const [计划们, 待办们] = await Promise.all([
-      tx.followPlan.findMany({ where: { customerId: { in: ids }, ownerId: 从, done: false }, select: { id: true } }),
-      tx.task.findMany({ where: { customerId: { in: ids }, ownerId: 从, done: false, AND: 不跟着转的提醒("deactivate") }, select: { id: true, title: true } }),
+      tx.followPlan.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false }, select: { id: true } }),
+      tx.task.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false, AND: 不跟着转的提醒("deactivate") }, select: { id: true, title: true } }),
     ]);
     for (const 片 of 分片(计划们.map((x) => x.id))) await tx.followPlan.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
     for (const 片 of 分片(待办们.map((x) => x.id))) await tx.task.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
@@ -107,16 +110,18 @@ export async function 离职带走一批客户(
     for (const 片 of 分片(待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id))) await 标接手带来(tx, { 待办: 片 }, 从);
     if (带项目) {
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
-      const 待分配 = await tx.project.findMany({ where: { customerId: { in: ids }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } });
-      await 转项目(tx, { customerId: { in: ids }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);
+      const 待分配 = await tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } });
+      await 转项目(tx, { customerId: { in: 段 }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);
       if (待分配.length) {
-        await 转项目(tx, { id: { in: 待分配.map((p) => p.id) } }, 到, 操作人, true, 离职交接痕);
-        await tx.project.updateMany({ where: { id: { in: 待分配.map((p) => p.id) } }, data: { awaitAssignAt: null } });
+        for (const 片 of 分片(待分配.map((p) => p.id))) {
+          await 转项目(tx, { id: { in: 片 } }, 到, 操作人, true, 离职交接痕);
+          await tx.project.updateMany({ where: { id: { in: 片 } }, data: { awaitAssignAt: null } });
+        }
         同事待分配.push(...待分配.filter((p) => p.ownerId !== 到).map((p): 同事待分配条 => ({ id: p.id, 原: p.ownerId, customerId: p.customerId })));
       }
-      if (停用.length) await 转项目(tx, { customerId: { in: ids }, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停用 } }, 到, 操作人, true, 离职交接痕);
+      for (const 停段 of 分片(停用)) await 转项目(tx, { customerId: { in: 段 }, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停段 } }, 到, 操作人, true, 离职交接痕);
     }
-    await 记换负责人(tx, ids.map((customerId) => ({ customerId, from: 从, to: 到 })), 操作人, "deactivate");
+    await 记换负责人(tx, 段.map((customerId) => ({ customerId, from: 从, to: 到 })), 操作人, "deactivate");
   }
   return { 转了, 同事待分配 };
 }

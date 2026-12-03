@@ -278,8 +278,8 @@ function PersonCard({ p, 候选, 平均候选, 项目模式 }: { p: 离职待交
           {p.单条等确认 > 0
             ? <Typography.Text type="secondary" className="ofb-hint" title={`还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}>还有 {p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给</Typography.Text>
             : 筛着
-              ? (不动话 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{不动话}</Typography.Text>)
-              : 其余 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>另有 {其余}，「全部交给」时一起走</Typography.Text>}
+              ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
+              : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
       )}
       {p.客户.length > 0 && (

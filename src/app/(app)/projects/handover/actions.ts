@@ -86,6 +86,7 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
  */
 export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
   if (!企业版()) throw new Error("FORBIDDEN");
+  await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : ""); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
   if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
   const 们 = [...new Set(toIds)];
   const 筛 = 整理筛选(筛选);
