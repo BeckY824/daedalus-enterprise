@@ -17,6 +17,7 @@
  *   - 超时退回：创建早于某时刻、还「冻结中」的冻结一律退回（原因「超时」）。没挂定时任务，只有函数。
  *   - 同一笔冻结第二次结算 / 退回、对已结算的冻结退回，返回「已处理」，不动余额。
  */
+import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -47,15 +48,57 @@ export async function 余额(): Promise<number> {
   return a?.balance ?? 0;
 }
 
-/** 入账：月额下发、充值码、人工调整。返回入账后的余额 */
-export async function 入账(参数: { 点数: number; 来源: 入账来源类型; 备注?: string; 操作人?: string }): Promise<{ 入账id: string; 余额: number }> {
+type 入账参数 = { 点数: number; 来源: 入账来源类型; 备注?: string; 操作人?: string };
+
+function 校验入账(参数: 入账参数) {
   要整数(参数.点数, "入账点数", false);
   if (!(入账来源 as readonly string[]).includes(参数.来源)) throw new Error(`入账来源只认 ${入账来源.join(" / ")}`);
+}
+
+/** 入账的事务内部：调用方已经在一个 查完再写 事务里（兑换充值码要和改码状态同事务） */
+async function 入账于(tx: Tx, 参数: 入账参数): Promise<{ 入账id: string; 余额: number }> {
+  校验入账(参数);
+  await 确保账户(tx);
+  const g = await tx.entCreditGrant.create({ data: { accountId: 池, points: 参数.点数, source: 参数.来源, note: 参数.备注 ?? null, operatorId: 参数.操作人 ?? null } });
+  const a = await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 参数.点数 } } });
+  return { 入账id: g.id, 余额: a.balance };
+}
+
+/** 入账：月额下发、充值码、人工调整。返回入账后的余额 */
+export async function 入账(参数: 入账参数): Promise<{ 入账id: string; 余额: number }> {
+  return 查完再写((tx) => 入账于(tx, 参数));
+}
+
+/**
+ * 充值码的哈希：码去掉空格、横线、转大写后取 sha256 十六进制。库里只存这个，不存明文。
+ * scripts/credit-code-issue.mjs 里是同一个写法（tests/ent-credit-code.test.ts 钉着两边一致）
+ */
+export function 码哈希(码: string): string {
+  return createHash("sha256").update(码.replace(/[\s-]/g, "").toUpperCase()).digest("hex");
+}
+
+export type 兑换结果 = { 状态: "已兑换"; 点数: number; 余额: number } | { 状态: "码不存在" | "已用" | "已过期" | "已作废" };
+
+/**
+ * 兑换充值码：条件 UPDATE（WHERE status = '未用'）保证同一个码只成功一次；
+ * 改码状态和入账（来源「充值码」）在同一个事务里，要么都成、要么都不成。
+ * 失败不写任何东西。先看状态再看有效期：已用 / 已作废的码，过期了也报原来的状态。
+ */
+export async function 兑换充值码(码: string, 用户: string): Promise<兑换结果> {
+  if (typeof 码 !== "string" || !码.trim()) return { 状态: "码不存在" };
+  if (!用户) throw new Error("兑换要有用户");
+  const 哈希 = 码哈希(码);
   return 查完再写(async (tx) => {
-    await 确保账户(tx);
-    const g = await tx.entCreditGrant.create({ data: { accountId: 池, points: 参数.点数, source: 参数.来源, note: 参数.备注 ?? null, operatorId: 参数.操作人 ?? null } });
-    const a = await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 参数.点数 } } });
-    return { 入账id: g.id, 余额: a.balance };
+    const c = await tx.entCreditCode.findUnique({ where: { codeHash: 哈希 } });
+    if (!c) return { 状态: "码不存在" as const };
+    if (c.status === "作废") return { 状态: "已作废" as const };
+    if (c.status !== "未用") return { 状态: "已用" as const };
+    const 现在 = new Date();
+    if (c.expiresAt.getTime() < 现在.getTime()) return { 状态: "已过期" as const };
+    const r = await tx.entCreditCode.updateMany({ where: { id: c.id, status: "未用" }, data: { status: "已用", usedBy: 用户, usedAt: 现在 } });
+    if (r.count === 0) return { 状态: "已用" as const };
+    const g = await 入账于(tx, { 点数: c.points, 来源: "充值码", 备注: `充值码 ${c.id}`, 操作人: 用户 });
+    return { 状态: "已兑换" as const, 点数: c.points, 余额: g.余额 };
   });
 }
 

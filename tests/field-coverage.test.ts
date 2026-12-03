@@ -439,6 +439,14 @@ const 派生: Record<string, Record<string, string>> = {
     points: "退回点数（= 冻结额），随冻结抄来",
     reason: "失败原因，退回时写",
   },
+  EntCreditCode: {
+    codeHash: "充值码的 sha256（不存明文），签发时由我方脚本写，之后不改",
+    points: "兑换后入账的点数，签发时定",
+    expiresAt: "有效期，签发时定",
+    status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
+    usedBy: "谁兑换的，兑换时打上",
+    usedAt: "兑换那一刻，系统打上",
+  },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
     kind: "首次 / 同步 / 定冲突，建批时定",

@@ -2709,3 +2709,19 @@ model EntCreditRefund {
 
   @@index([userId, createdAt])
 }
+
+/// 充值码（P2-L1 阶段 3，迁移 20261203010102）：只存码的 sha256，不存明文；我方用 scripts/credit-code-issue.mjs 签发。
+/// 未用 → 已用 / 作废；兑换走 lib/enterprise/credit.ts 兑换充值码（条件 UPDATE，只成一次，和入账同事务）。usedBy 不建外键
+model EntCreditCode {
+  id        String    @id @default(cuid())
+  codeHash  String    @unique
+  points    Int
+  expiresAt DateTime
+  /// 未用 / 已用 / 作废
+  status    String    @default("未用")
+  usedBy    String?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, expiresAt])
+}
