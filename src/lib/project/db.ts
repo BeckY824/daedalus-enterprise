@@ -11,6 +11,7 @@ import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/ent
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 不能当负责人 } from "../owners";
+import { 分段查 } from "../sql-chunk";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
@@ -2013,7 +2014,7 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
   }));
   const 活的 = rows.filter((r) => !申请已过期(r.createdAt));
   if (!活的.length) return [];
-  const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(活的.map((r) => r.userId))] } }, select: { id: true, name: true, email: true } }))).map((u) => [u.id, u.name || u.email]));
+  const 名 = new Map((await 看全部(() => 分段查([...new Set(活的.map((r) => r.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })))).map((u) => [u.id, u.name || u.email]));
   return 活的.map((r) => ({ id: r.id, projectId: r.projectId, 项目: r.project.name, 申请人: 名.get(r.userId) ?? "—", userId: r.userId, createdAt: r.createdAt }));
 }
 

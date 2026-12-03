@@ -32,6 +32,7 @@
  * 我 是一组人（自己 + 实线下属），读 比 我 多出虚线下属那几位；他们的客户只能看，下面什么都不能建（全拦）。
  * 10-31 加「市场成员」：市场 = 按哪几位市场成员放开读（lib/enterprise/market.ts）；他们建的、负责的客户和项目也只能看，同样全拦。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import fs from "node:fs";
 import path from "node:path";
 import { 全进程上下文 } from "@/lib/process-als";
@@ -265,7 +266,7 @@ async function 全看里写不到的(db: PrismaClient, x: 限定, ids: string[])
   if (!x.我 || !ids.length) return [];
   const 条件 = 写范围条件("Customer", { ...x, 我: x.我 });
   if (!条件) return [];
-  const 写得到 = new Set((await db.customer.findMany({ where: { AND: [{ id: { in: ids } }, 条件] }, select: { id: true } })).map((c) => c.id));
+  const 写得到 = new Set((await 分段查(ids, (段) => db.customer.findMany({ where: { AND: [{ id: { in: 段 } }, 条件] }, select: { id: true } }))).map((c) => c.id));
   return ids.filter((id) => !写得到.has(id));
 }
 
