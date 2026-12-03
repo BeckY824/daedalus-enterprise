@@ -60,7 +60,7 @@ import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterprise/colleague-projects";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -94,7 +94,7 @@ import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 带客户编号 } from "@/lib/customer-no";
-import { 市场指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
+import { 市场指定方向挡, 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 认分配方向 } from "@/lib/enterprise/customer-region";
 import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -704,6 +704,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   */
   const 新分配 = 交了项目分配 ? await 认新客户分配(me, input.项目分配, input.salesOwnerId) : null;
   if (新分配 && "error" in 新分配) return { ok: false, error: 新分配.error };
+  // 指定分配也先定方向（F-063 补，12-03）：市场成员选了业务线内贸 / 外贸，负责人要在这个方向能挑的人里（同建档向导、客户页新增项目）
+  if (新分配 && !("error" in 新分配) && 新分配.分配.i === 0) {
+    const 方向不符 = await 新建指定方向挡(me, await 读组织(), 新分配.负责人, 企资料.bizLine);
+    if (方向不符) return { ok: false, error: 方向不符 };
+  }
   // 企业版普通销售新建的客户只能记在自己名下（10-27 会议，lib/enterprise/import-perm.ts），不看表单传来的
   const salesOwnerId = 新分配 ? (新分配.转客户 ? me.id : 新分配.负责人)
     : !input.id && (await 新建只给自己(me)) ? me.id : input.salesOwnerId || (await 唯一负责人());
