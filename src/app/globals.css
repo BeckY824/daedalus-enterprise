@@ -1364,6 +1364,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-field-empty { color: var(--empty-fg); }
 .rec-field-saving { opacity: 0.5; }
 .rec-field-hint { margin-top: var(--s1); font-size: var(--fs-min); color: var(--text-muted); }
+.rec-field-hint.rec-remark-src { margin: calc(var(--s1) * -1) 0 var(--s2); }
 .rec-mini { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-card); font-size: var(--fs-body); }
 .rec-mini:hover { background: var(--row-hover); }
 .rec-mini-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
