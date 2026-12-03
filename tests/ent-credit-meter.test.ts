@@ -2,6 +2,8 @@
  * P2-L1e：AI 计量包装。用户 id、入口名都是编造的；授权状态直接注入（不读盘验签）。
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
@@ -277,7 +279,7 @@ describe("L1g 审查返工", () => {
       expect(await 余额()).toBe(余额应为);
       expect(await prisma.entCreditHold.findFirstOrThrow()).toMatchObject({ status: "已退回" });
       expect(await prisma.entCreditSettle.count()).toBe(0); // 实耗记 0：连结算行都没有
-      expect(await prisma.entCreditRefund.findFirstOrThrow()).toMatchObject({ reason: "超时", points: 10 });
+      expect(await prisma.entCreditRefund.findFirstOrThrow()).toMatchObject({ reason: "AI超时", points: 10 });
       expect(点数).toBeGreaterThan(0);
     }
 
@@ -329,6 +331,34 @@ describe("L1g 审查返工", () => {
       await 入账({ 点数: 100, 来源: "月额" });
       await expect(计量调用(参数(有效({ 点数只记账: true }), 10), async () => { 记模型用量(undefined, { total_tokens: 5000 }, 0); throw 超时(); })).rejects.toThrow();
       await 核全退(100);
+    });
+
+    it("任何 TimeoutError 都整笔退（不限模型那一句，比如名单下载）；原因仍是「AI超时」", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      const e = new Error("制裁名单下载超时");
+      e.name = "TimeoutError";
+      await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 8000 }, 0); throw e; })).rejects.toThrow(/制裁名单/);
+      await 核全退(100);
+    });
+
+    it("AI 超时原因是「AI超时」，悬挂收回仍是「超时」，两条对得开", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      const { 冻结 } = await import("@/lib/enterprise/credit");
+      const h = await 冻结({ 入口: "t", 用户: "u9", 点数: 4, 授权: 基() });
+      if (h.状态 !== "已冻结") throw new Error("冻结没成");
+      await prisma.entCreditHold.update({ where: { id: h.冻结id }, data: { createdAt: new Date(Date.now() - 40 * 60_000) } });
+      await expect(计量调用(参数(有效(), 10), async () => { throw 超时(); })).rejects.toThrow();
+      expect(await 超时退回一轮(30 * 60_000)).toMatchObject({ 笔数: 1, 点数: 4 });
+      const 退 = await prisma.entCreditRefund.findMany();
+      expect(退.map((r) => r.reason).sort()).toEqual(["AI超时", "超时"]);
+      expect(退.find((r) => r.points === 10)?.reason).toBe("AI超时");
+      expect(退.find((r) => r.points === 4)?.reason).toBe("超时");
+      expect(await 余额()).toBe(100);
+    });
+
+    it("是超时错处注明：任何 TimeoutError 都整笔退，新加计量入口要注意", () => {
+      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/enterprise/credit-meter.ts"), "utf8");
+      expect(src).toContain("任何 TimeoutError 都整笔退，新加计量入口要注意。");
     });
 
     it("非超时的抛错行为不变：调过模型按累计结算", async () => {

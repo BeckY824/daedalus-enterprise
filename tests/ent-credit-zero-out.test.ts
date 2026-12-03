@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -22,21 +24,43 @@ const 基 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", �
  * Prisma 之后读到的是旧页（试出来的，余额写成 0 了 Prisma 还读到 -20）
  */
 const 脚本路径 = path.resolve(__dirname, "../scripts/credit-zero-out.mjs");
-function 脚本清零(o: { db?: string; key?: string; operator?: string; dry?: boolean; 已换正常授权?: boolean }) {
+/** 子进程不继承本机授权路径，避免开发机上的授权文件把「没传授权」的用例拦下。要测路径时用 extra 显式放回去 */
+function 脚本环境(extra: Record<string, string | undefined> = {}) {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.ENT_LICENSE_PATH;
+  delete env.CRM_DATA_DIR;
+  for (const [k, v] of Object.entries(extra)) {
+    if (v === undefined) delete env[k];
+    else env[k] = v;
+  }
+  return env;
+}
+function 跑脚本(args: string[], extra?: Record<string, string | undefined>): { code: number; stdout: string; stderr: string } {
+  try {
+    const stdout = execFileSync("node", [脚本路径, ...args], { encoding: "utf8", env: 脚本环境(extra) });
+    return { code: 0, stdout, stderr: "" };
+  } catch (e) {
+    const err = e as { status?: number; stdout?: string; stderr?: string };
+    return { code: err.status ?? -1, stdout: err.stdout ?? "", stderr: err.stderr ?? "" };
+  }
+}
+function 脚本清零(o: { db?: string; key?: string; operator?: string; dry?: boolean; 已换正常授权?: boolean; license?: string }) {
   const args = ["--db", o.db ?? dbFile, "--json"];
   if (o.key) args.push("--key", o.key);
   if (o.operator) args.push("--operator", o.operator);
   if (o.dry) args.push("--dry");
   if (o.已换正常授权) args.push("--yes-normal-mode");
-  return JSON.parse(execFileSync("node", [脚本路径, ...args], { stdio: "pipe" }).toString());
+  if (o.license) args.push("--license", o.license);
+  const r = 跑脚本(args);
+  if (r.code !== 0) throw new Error(r.stderr || r.stdout);
+  return JSON.parse(r.stdout);
 }
 function 脚本失败码(args: string[]): number | undefined {
-  try {
-    execFileSync("node", [脚本路径, ...args], { stdio: "pipe" });
-  } catch (e) {
-    return (e as { status?: number }).status;
-  }
-  return 0;
+  return 跑脚本(args).code;
+}
+/** 不验签的授权文件：外层带一段假签名，内层只放 点数只记账 */
+function 写授权(档: string, 只记账: boolean, 签名 = "不是签名") {
+  fs.writeFileSync(档, JSON.stringify({ 授权: JSON.stringify({ 版本: 1, 客户: "测试", 点数只记账: 只记账 }), 签名 }));
 }
 
 /** 只记账期间用掉 n 点（冻结 + 结算），余额因此变负 */
@@ -140,7 +164,7 @@ describe("清零脚本 credit-zero-out.mjs", () => {
   it("--dry 不写；真写要带确认；写一次、重跑不重复；清完余额 0、对账成立", async () => {
     await 入账({ 点数: 10, 来源: "月额" });
     await 透支(30); // -20
-    expect(脚本清零({ db: dbFile, key: "k1", dry: true })).toEqual({ 状态: "预演", 点数: 20 });
+    expect(脚本清零({ db: dbFile, key: "k1", dry: true })).toEqual({ 状态: "预演", 点数: 20, 冻结中笔数: 0, 冻结中点数: 0 });
     expect(await 余额()).toBe(-20);
     expect(脚本失败码(["--db", dbFile, "--key", "k1"])).toBe(2);
     expect(await 余额()).toBe(-20);
@@ -167,8 +191,69 @@ describe("清零脚本 credit-zero-out.mjs", () => {
   it("命令行：库文件不存在 / 真写没带确认 / 请求号带空白 退出码 2；--dry 退出码 0 且不写", async () => {
     for (const args of [["--db", "/nonexistent/x.db", "--dry"], ["--db", dbFile, "--key", "k1"], ["--db", dbFile, "--key", "a b", "--dry"]]) expect(脚本失败码(args)).toBe(2);
     await 透支(5);
-    const 出 = execFileSync("node", [脚本路径, "--db", dbFile, "--dry"], { stdio: "pipe" }).toString();
-    expect(出).toContain("预演");
+    const 出 = 跑脚本(["--db", dbFile, "--dry"]);
+    expect(出.code).toBe(0);
+    expect(出.stdout).toContain("预演");
+    expect(出.stdout).toContain("冻结中 0 笔 / 0 点");
     expect(await 余额()).toBe(-5);
+  });
+
+  it("--dry 报冻结中笔数和点数；真跑有冻结中就拒绝并提示等跑完，不写", async () => {
+    await 入账({ 点数: 10, 来源: "月额" });
+    await 透支(30); // 结算掉，余额 -20
+    const 挂 = await 冻结({ 入口: "ai-ask", 用户: "u1", 点数: 5, 授权: 记账 });
+    if (挂.状态 !== "已冻结") throw new Error("应当冻结成功");
+    expect(await 余额()).toBe(-25);
+    expect(脚本清零({ db: dbFile, key: "k1", dry: true })).toEqual({ 状态: "预演", 点数: 25, 冻结中笔数: 1, 冻结中点数: 5 });
+    const 人话 = 跑脚本(["--db", dbFile, "--key", "k1", "--dry"]);
+    expect(人话.code).toBe(0);
+    expect(人话.stdout).toContain("冻结中 1 笔 / 5 点");
+    expect(人话.stdout).toContain("等跑完再真跑");
+    const 拒 = 跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode"]);
+    expect(拒.code).toBe(2);
+    expect(拒.stderr).toContain("冻结中 1 笔 / 5 点");
+    expect(拒.stderr).toContain("等跑完再清");
+    expect(await 余额()).toBe(-25);
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(0);
+    expect((await prisma.entCreditHold.findUniqueOrThrow({ where: { id: 挂.冻结id } })).status).toBe("冻结中");
+  });
+
+  it("授权文件点数只记账仍为 true 就拒绝（不验签：假签名且为 false 仍让清）。--license 和 ENT_LICENSE_PATH 都认", async () => {
+    await 透支(15);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e771-lic-"));
+    const 档 = path.join(dir, "license.json");
+    try {
+      写授权(档, true);
+      for (const 次 of [
+        跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode", "--license", 档]),
+        跑脚本(["--db", dbFile, "--dry", "--license", 档]),
+        跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode"], { ENT_LICENSE_PATH: 档 }),
+      ]) {
+        expect(次.code).toBe(2);
+        expect(次.stderr).toContain("仍是只记账");
+      }
+      expect(await 余额()).toBe(-15);
+      expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(0);
+      fs.writeFileSync(档, "{");
+      const 坏 = 跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode", "--license", 档]);
+      expect(坏.code).toBe(2);
+      expect(坏.stderr).toContain("不是合法 JSON");
+      expect(await 余额()).toBe(-15);
+      写授权(档, false);
+      expect(脚本清零({ db: dbFile, key: "k1", 已换正常授权: true, license: 档 })).toEqual({ 状态: "已清零", 点数: 15, 余额: 0 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("已清过的提示里写明同一天要再清一次请换 --key", async () => {
+    await 透支(8);
+    脚本清零({ db: dbFile, key: "k1", 已换正常授权: true });
+    const 出 = 跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode"]);
+    expect(出.code).toBe(0);
+    expect(出.stdout).toContain("已清过");
+    expect(出.stdout).toContain("同一天要再清一次请换 --key");
+    expect(出.stdout).not.toContain("已清零");
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
   });
 });
