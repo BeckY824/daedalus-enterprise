@@ -20,7 +20,7 @@ import bcrypt from "bcryptjs";
 import type { Page } from "@playwright/test";
 import { PrismaClient } from "../src/generated/prisma";
 import { BUSINESS_KEY } from "../src/lib/business-config";
-import { 客户们, 长句商机, 长段商机, 长网址商机, 长中文商机, 混排商机, 长名同事 } from "./种子";
+import { 客户们, 长句商机, 长段商机, 长网址商机, 长中文商机, 混排商机, 长名同事, 六十字客户名, 超长项目名, 超长备注 } from "./种子";
 
 const ROOT = path.resolve(__dirname, "..");
 export const 企业版目录 = path.resolve(ROOT, "prisma/e2e-layout-ent");
@@ -30,7 +30,7 @@ const 种子文件 = path.join(企业版目录, "seed.json");
 export const 企业版端口 = (Number(process.env.E2E_PORT) || 3300) + 2;
 export const 企业版地址 = `http://localhost:${企业版端口}`;
 
-type 种子 = { 密码: string; 项目: string; 公海项目: string };
+type 种子 = { 密码: string; 项目: string; 公海项目: string; 六十项目: string };
 const 读种子 = (): 种子 => JSON.parse(readFileSync(种子文件, "utf8")) as 种子;
 
 /** 用 seed 建的 admin（老板）登录：企业版用户名存在 email 字段里 */
@@ -159,7 +159,33 @@ async function 灌数据(db: PrismaClient, 密码: string): Promise<Omit<种子,
   await db.channel.create({
     data: { name: "视频号|星际空间 InterstellarSpaceOfficialChannel 超长渠道名测试测试测试", platform: "视频号", attr: "个人自拓", active: false, channelOwnerId: 我 },
   });
-  return { 项目: 第一个项目, 公海项目: 公海.id };
+  // 阶段 1 长数据：60 字客户名、超长项目名、20 个联系方式、超长备注。id 固定，整页横滚用例直接打开
+  await db.customer.create({
+    data: {
+      id: "gate-c60", name: 六十字客户名, phone: "+44 20 7946 4600", salesOwnerId: 我, followStatus: "跟进中", decisionStatus: "意向强",
+      lastFollowAt: new Date(现在), remark: 超长备注,
+      extra: { create: { country: "英国", email: "procurement.gate-c60@layout-seed.example", source: "展会获取", level: "A 级", website: "https://layout-seed.example/rfq/frozen-chicken-breast-bfq-exw-ten-kg-box" } },
+      contacts: { create: [{ name: "Gate Seed Buyer", position: "Buyer", phone: "+44 20 7946 4601", email: "buyer.gate-c60@layout-seed.example", isPrimary: true }] },
+    },
+  });
+  await db.contactMethod.createMany({
+    data: Array.from({ length: 20 }, (_, i) => {
+      const n = String(i + 1).padStart(2, "0");
+      const kind = (["phone", "email", "wechat", "wangwang"] as const)[i % 4];
+      const value = kind === "phone" ? `+44 20 7946 46${n}`
+        : kind === "email" ? `gate.c60.m${n}@layout-seed.example`
+        : kind === "wechat" ? `layout_seed_wx_${n}`
+        : `layoutseed:sub${n}`;
+      return { customerId: "gate-c60", kind, value, numberKey: value.toLowerCase(), formatStatus: "ok" };
+    }),
+  });
+  const 六十条 = await db.project.create({
+    data: {
+      name: 超长项目名, customerId: "gate-c60", ownerId: 我, creatorId: 我, phase: "商机", node: "成交推进",
+      amount: 1234567.89, currency: "USD", remark: 超长备注,
+    },
+  });
+  return { 项目: 第一个项目, 公海项目: 公海.id, 六十项目: 六十条.id };
 }
 
 if (require.main === module) {

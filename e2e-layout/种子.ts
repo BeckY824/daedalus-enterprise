@@ -29,3 +29,12 @@ export const 长网址商机 = "https://www.scandipak-europe.example.co.uk/procu
 export const 长中文商机 = "冷冻去骨去皮鸡胸肉单冻每块一百五十到二百五十克十公斤一箱清真认证每月四个四十尺冷柜发往土耳其梅尔辛港十二月开始要求报到岸价和离岸价并注明付款方式和交期";
 export const 混排商机 = "【年度框架】Frozen chicken feet grade A 35g+ · 冷冻凤爪 A 级 · CIF 香港 HK$ · T/T 30/70 · 每月 2×40'RF · 客户编号 ALRASHID-JAFZA-2026-Q4-000987";
 export const 长名同事 = { id: "gate-long-owner", 名: "Konstantin-Alexandrovich Vasilyev-Rimsky-Korsakov" };
+
+/**
+ * 阶段 1 长数据（P2 1.3，只给 e2e 闸门库）。名字是编的，不是任何真客户。
+ * 六十字客户名正好 60 个字；超长项目名挂在这位客户的项目上；超长备注写进客户和项目的 remark。
+ */
+export const 六十字客户名 = "排版闸门种子用超长客户名并不对应任何真实公司甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳";
+export const 超长项目名 = `超长项目名种子${长段商机}`;
+export const 超长备注 = `备注种子无空格长串${"甲".repeat(40)}。InquiryFromWebsiteFormFrozenChickenBreastBFQSkinlessBonelessPackedTenKgCartonHalalCertifiedMonthlyFourFortyFootReeferToMersin。付款方式电汇三成预付余款见提单副本后付清并要求每月四个冷柜。`;
+if ([...六十字客户名].length !== 60) throw new Error(`六十字客户名应是 60 个字，实际 ${[...六十字客户名].length}`);
