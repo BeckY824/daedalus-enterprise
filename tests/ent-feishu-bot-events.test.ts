@@ -301,7 +301,7 @@ describe("POST /api/feishu/card", () => {
 
 describe("解密", () => {
   it("飞书文档的已知密文解出 hello world", () => {
-    expect(飞书解密("test key", "P37w+VZImNgPEO1RBhJ6RtKl7n6zymIbEG1pReEzghk=")).toBe("hello world");
+    expect(飞书解密("test key", "P37w+VZImNgPEO1RBhJ6RtKl7n6zymIbEG1pReEzghk=")).toBe("hello world"); // gitleaks:allow（飞书文档公开的解密测试向量）
   });
 });
 
