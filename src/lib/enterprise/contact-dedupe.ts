@@ -342,6 +342,7 @@ export async function 回收站撞没撞(db: 库, 号: 验好的号): Promise<�
 /** 给人看的撞到的那位：和 checkDuplicate 的 DuplicateHit 一个样子 */
 export type 撞到的人 = {
   id: string | null; name: string | null; school: string | null; salesOwnerName: string; createdAt: string | null;
+  customerNo?: number | null;
   /** 负责人已离职（11-03 C4-5）：该找谁（他在职的直属上级，没有就「系统管理员」）。在职的没有这格 */
   负责人已离职找?: string;
 };
@@ -368,6 +369,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
     id: 看得见 ? 挑.id : null,
     // 全称选填（11-19）：查重提示里叫 全称或显名（有全称照旧写全称，没全称兜简称 → 客户编号），不出空白
     name: 看得见 ? 全称或显名(挑) : null,
+    ...(看得见 && 挑.customerNo != null ? { customerNo: 挑.customerNo } : {}),
     school: 看得见 ? 挑.school : null,
     salesOwnerName: 同事,
     createdAt: 看得见 ? 挑.createdAt.toISOString() : null,
