@@ -560,3 +560,39 @@ it("两次恢复之间客户被删：重查是「首次录入」，卡上不挂�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("销售撞上公海客户并带回 公海去：卡上摆带搜索词的「去公海页查看」链接", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    await page.evaluate(() => { Object.assign(window, { __回: { ok: false, error: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 公海去: "/pool?keyword=%E6%98%9F%E6%B2%B3" } }); });
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    const 链 = page.locator('.prop-err a[href="/pool?keyword=%E6%98%9F%E6%B2%B3"]');
+    await 链.waitFor();
+    expect(await 链.innerText()).toContain("去公海页查看");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("恢复无效后撞上公海客户：优先带客户编号跳公海页（无编号兜底姓名）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 查 = { ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000", 撞: { id: "c7", customerNo: 12, name: "星河", school: null, salesOwnerName: "无负责人", createdAt: null } };
+    await page.evaluate(([q]) => { Object.assign(window, { __恢复回: q, __恢复提示: "已恢复成有效客户", __已不在: true, __回: { ok: false, error: "这个号码的客户已标无效", 无效号: { 类型: "手机号", 值: "13812000000" } } }); }, [查] as const);
+    await 选(page, "分配方式", "自动分配");
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("restore-stub").click();
+    const 链 = page.locator('.prop-err a[href="/pool?keyword=NO.00012"]');
+    await 链.waitFor();
+    expect(await 链.innerText()).toContain("去公海页查看");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

@@ -358,16 +358,17 @@ describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 199）
   /** 四个入口各建一条沟通，回 [入口名, 沟通 id] */
   async function 四条() {
     const { 向导接着建, 只建客户接着建 } = await import("@/lib/project/wizard");
+    const { 清历史隐藏标记 } = await import("@/lib/enterprise/history-hide");
     const { 线索建项目 } = await import("@/lib/project/from-lead");
     const { 查重领取记沟通 } = await import("@/lib/enterprise/dedupe-claim");
     const 出: [string, string][] = [];
     const 一 = await 新客户("向导客户");
     const 向导出: { followUpId?: string } = {};
-    await prisma.$transaction((tx) => 向导接着建({ id: 乙 }, { 联系人, 项目: { name: "向导项目", ownerId: 乙, amount: 0, currency: "CNY", remark: null }, 跟进: 好沟通() } as never, 向导出, 记重复标记)(tx, 一));
+    await prisma.$transaction((tx) => 向导接着建({ id: 乙 }, { 联系人, 项目: { name: "向导项目", ownerId: 乙, amount: 0, currency: "CNY", remark: null }, 跟进: 好沟通() } as never, 向导出, 清历史隐藏标记, 记重复标记)(tx, 一));
     出.push(["建档向导", 向导出.followUpId!]);
     const 二 = await 新客户("只建客户");
     const 只建出: { followUpId?: string } = {};
-    await prisma.$transaction((tx) => 只建客户接着建({ id: 乙 }, { 联系人, 跟进: 好沟通() } as never, 只建出, undefined, 记重复标记)(tx, 二));
+    await prisma.$transaction((tx) => 只建客户接着建({ id: 乙 }, { 联系人, 跟进: 好沟通() } as never, 只建出, 清历史隐藏标记, undefined, 记重复标记)(tx, 二));
     出.push(["只建客户", 只建出.followUpId!]);
     const 三 = await 新客户("线索客户");
     await prisma.$transaction(async (tx) => { await 线索建项目(tx, { 线索名: "线索项目", leadId: "lead-x", customerId: 三, ownerId: 乙, creatorId: 乙, 跟进: 好沟通(), 分配方式: null }); });
