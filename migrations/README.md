@@ -5,7 +5,7 @@
 
 ## 规则
 
-1. 文件按 `NNN-简短说明.sql` 命名，按文件名顺序执行
+1. 文件按 `NNN-简短说明.sql` 命名，按文件名顺序执行；2026-12 起新迁移用 14 位时间戳 `YYYYMMDDHHMMSS-简短说明.sql`（如 `20261203000000-project-history-hide-at.sql`），数字上比所有三位序号大，排在它们之后，同样按文件名顺序
 2. **每条语句都必须幂等**：`CREATE TABLE IF NOT EXISTS`、
    `CREATE INDEX IF NOT EXISTS`。容器每次启动都会把整个目录重跑一遍，
    不记录「执行到哪了」——少一套状态就少一处会对不上的地方
