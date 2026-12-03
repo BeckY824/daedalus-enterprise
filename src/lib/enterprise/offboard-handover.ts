@@ -27,6 +27,7 @@ import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-s
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import { 平均分配 } from "@/lib/enterprise/handover-average";
+import { 筛中, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），
@@ -54,6 +55,8 @@ export type 交接客户 = {
   id: string; name: string; 项目数: number; 待交接日?: string; 挂起天数?: number;
   /** 客户级别（客户页显示的那个，S / A / B / C；没填 = 没有这个字段），E-805 加在交接页项目列左边 */
   级别?: string;
+  /** 客户地址的国家 / 省 / 市 / 区（没填没有这个字段），E-805 第二阶段交接页筛选用 */
+  国家?: string; 省?: string; 市?: string; 区?: string;
   /** 挂了几个工作日（tri-state.ts 工作日数：12-02 起新挂起的扣法定节假日，更早的只数周一到周五）；超期 = 超过 15 个工作日或 30 个自然日（先到者，交接挂起超了，M-公海-49 / 50） */
   挂起工作日?: number; 超期?: boolean;
   /**
@@ -185,7 +188,7 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
       else 放走的of.set(人, new Set([客户id]));
     }
     const 没放走 = (x: { ownerId: string; customerId: string }) => !放走的of.get(x.ownerId)?.has(x.customerId);
-    const 客户们of = new Map<string, { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string; extra: { level: string | null } | null }[]>();
+    const 客户们of = new Map<string, { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string; addrCountry: string | null; addrProvince: string | null; addrCity: string | null; addrDistrict: string | null; extra: { level: string | null } | null }[]>();
     const 客户上的项目of = new Map<string, { ownerId: string; awaitAssignAt: Date | null; result: string | null }[]>();
     const 项目们of = new Map<string, { id: string; name: string; ownerId: string; customerId: string; customer: { id: string; name: string; shortName: string | null; customerNo: number | null } }[]>();
     const 数 = { 线索: new Map<string, number>(), 渠道: new Map<string, number>(), 主渠道: new Map<string, number>(), 待办: new Map<string, number>() };
@@ -194,7 +197,7 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
       // 同 停用分拣：在公海里的不算他的（谁领谁接）
       const 他的客户 = { salesOwnerId: 人, pool: { is: null } };
       const [客户们, 项目们, 线索, 渠道, 主渠道, 待办们] = await Promise.all([
-        prisma.customer.findMany({ where: 他的客户, select: { ...显名列, salesOwnerId: true, extra: { select: { level: true } } }, orderBy: { name: "asc" } }),
+        prisma.customer.findMany({ where: 他的客户, select: { ...显名列, salesOwnerId: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: { name: "asc" } }),
         带项目
           ? prisma.project.findMany({
               where: { ownerId: 人, pooledAt: null, result: null, OR: 挂在别人客户上(批) },
@@ -265,7 +268,7 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
         单条等确认: 这几笔.filter((x) => !x.整包).length,
         客户: 客户们.map((c) => {
           const 标 = 标日.get(`${u.id}|${c.id}`);
-          return { id: c.id, name: 客户显名(c), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
+          return { id: c.id, name: 客户显名(c), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
         }),
         项目: 项目们.map((p) => ({ id: p.id, name: p.name, 客户: 客户显名(p.customer), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}) })),
         其余: { 线索, 渠道, 主渠道, 待办 },
@@ -406,7 +409,14 @@ export async function 发起交一个项目(me: 谁, fromId: string, projectId: 
  * 一键全部交给（发起）：按此刻分拣清点一遍（同原来的「全部转交」），记下客户和个数给接手人看；确认时再按那时候重新分拣。
  * 一样都没有 = 不建交接（段为空，交接 = ""）
  */
-export async function 发起全部交给(me: 谁, fromId: string, toId: string): Promise<发起结果> {
+export async function 发起全部交给(me: 谁, fromId: string, toId: string, 筛?: 交接筛选 | null): Promise<发起结果> {
+  // E-805 第二阶段：筛了 = 只交筛出的客户（连同这些客户上他负责的项目、待办），走「客户」那一种交接；线索、渠道、挂在别人客户上的项目和待办不动。名单服务端按条件重算
+  if (筛选了(筛)) {
+    const r = await 发起平均交给(me, fromId, [toId], [], 筛);
+    if (!r.ok) return r;
+    const 客户 = r.发起.flatMap((x) => x.客户);
+    return { ok: true as const, 交接: r.发起[0]?.交接 ?? "", 客户, 项目: [], 段: `筛出的 ${客户.length} 位客户` };
+  }
   const 带项目 = await 项目模式();
   return 看全部(() => 查完再写(async (tx) => {
     const 话 = await 撞了(tx, fromId, { 范围: "全部" });
@@ -427,18 +437,20 @@ export type 平均结果 = { ok: true; 发起: { 交接: string; 接手人: stri
  * 平均移交（发起，E-805）：把他名下的客户按 平均分配 分给每位接手人，一人一笔「客户」交接（和单条交客户同一种，接手人各自点确认才生效）。
  * 整批在一个事务里：撞了就整批一笔都不发。客户清单在事务里自己查，不信前端传的：
  *   已经被别的待确认交接盖住的客户、前端说「已单独指定」的客户（排除）都不参与；已有「全部交给」在等 = 整批不发。
- *   不动线索、渠道、挂在别人客户上的项目和待办（只有「全部交给」才带）。接手人是否能接由调用方先用 交接挡 逐个核
+ *   不动线索、渠道、挂在别人客户上的项目和待办（只有没筛的「全部交给」才带）。筛 = 国家 / 省 / 市 / 区 / 级别条件，只在筛出的里面分。接手人是否能接由调用方先用 交接挡 逐个核
  */
-export async function 发起平均交给(me: 谁, fromId: string, 接手们: readonly string[], 排除: readonly string[] = []): Promise<平均结果> {
+export async function 发起平均交给(me: 谁, fromId: string, 接手们: readonly string[], 排除: readonly string[] = [], 筛?: 交接筛选 | null): Promise<平均结果> {
   const 不带 = new Set(排除);
   return 看全部(() => 查完再写(async (tx) => {
     const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
     const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
     if (整包) return { ok: false as const, error: "TA 名下的已经全部交给别人、在等确认：先撤回这笔，或等对方确认" };
     const 盖 = 行们.map((h) => 离职盖住的客户(h)).filter((x): x is Set<string> => !!x);
-    const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, extra: { select: { level: true } } }, orderBy: { name: "asc" } });
-    const 要 = 他的.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
-    if (!要.length) return { ok: false as const, error: "没有可以平均移交的客户（都已单独指定或在等确认）" };
+    const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: { name: "asc" } });
+    // E-805 第二阶段：筛了只在筛出的里面分（名单在这里按条件重算，前端传来的客户 id 一概不认）
+    const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛));
+    const 要 = 在内.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
+    if (!要.length) return { ok: false as const, error: 筛选了(筛) ? "筛出的客户里没有可以交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的客户（都已单独指定或在等确认）" };
     const 分 = 平均分配(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们);
     const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
     for (const [to, ids] of 分) {
