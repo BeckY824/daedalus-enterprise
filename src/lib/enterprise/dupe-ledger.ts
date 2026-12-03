@@ -171,7 +171,8 @@ export async function 没建记台账(我: string, 读的我: 谁 | null, 号: �
  */
 async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ id: string; action: string | null; 未建记上: boolean } | null> {
   // 能力注册表 dedup-trace（底线层）：非试验田授权恒开，现状模式 = 企业版就写，和改前一样；只有试验田把它关了才不写（查重判定、拦截照旧，只是不留台账）。
-  // 「未建线索」的待补建记录是业务数据不是留痕，走 记未建线索 兜底，不受这个开关影响
+  // 「未建线索」的待补建记录是业务数据不是留痕，走 记未建线索 兜底，不受这个开关影响：关掉 dedup-trace 后 记未建线索 照样写台账
+  // 另：关掉 dedup-trace（只有试验田授权才关得掉）= 不留台账 = 不支持挂靠申请（申请挂靠靠台账行定审批人），这是有意的，不做兜底
   if (!能力("dedup-trace")) return null;
   let 行: { id: string; action: string | null; 新: boolean };
   try {

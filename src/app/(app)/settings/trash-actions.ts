@@ -16,7 +16,7 @@ import {
   type 回收站条目, type 软删表名,
 } from "@/lib/enterprise/soft-delete";
 
-const 没开 = { ok: false as const, error: "回收站没开（只在企业版里有）" };
+const 没开 = { ok: false as const, error: "回收站已关闭" };
 const 是表 = (t: unknown): t is 软删表名 => (软删表 as readonly unknown[]).includes(t);
 
 function 刷新() {

@@ -505,7 +505,7 @@ describe("能力注册表 recycle-bin（底线层，P2-L3g）：无授权文件�
     const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2026-12-03T00:00:00Z", 试验田: true } }));
     const 还2 = 注入开关读取((k) => (k === "recycle-bin" ? false : undefined));
     try {
-      expect(await 回收站列表动作()).toMatchObject({ ok: false, error: "回收站没开（只在企业版里有）" });
+      expect(await 回收站列表动作()).toMatchObject({ ok: false, error: "回收站已关闭" });
       expect(await deleteCustomers([张三])).toMatchObject({ ok: true });
       expect(await raw.customer.count()).toBe(2);
     } finally { 还2(); 还1(); }

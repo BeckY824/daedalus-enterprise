@@ -85,3 +85,14 @@ describe("能力开关读取接 Setting 表", () => {
     r();
   });
 });
+
+describe("载入失败的退避（P2-L3j）", () => {
+  it("载入器一直抛错：连续调用 100 次，只查 1 次库；到期后才再查", async () => {
+    let n = 0;
+    还原.push(注入能力载入器(async () => { n++; throw new Error("库挂了"); }));
+    for (let i = 0; i < 100; i++) expect(读能力开关("channel")).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 20)); // 让 catch 落地
+    for (let i = 0; i < 100; i++) expect(读能力开关("channel")).toBeUndefined();
+    expect(n).toBe(1);
+  });
+});

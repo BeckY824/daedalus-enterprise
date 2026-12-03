@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { 预览, 高危等级, 包开关值, 包能力值, 包名们, 不入包开关, 指纹of, type 现状值 } from "@/lib/scene-packs";
 import { 开关表, 开关of } from "@/lib/enterprise/switch-table";
-import { 能力层级, 能力表 } from "@/lib/capability";
+import { 能力层级, 能力表 } from "@/lib/capability-data";
 
-const 默认现状: 现状值 = { 开关: {} };
-const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k, typeof s.默认 === "string" ? s.默认 : false])) };
+const 默认现状: 现状值 = { 开关: {}, 能力: {} };
+const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k, typeof s.默认 === "string" ? s.默认 : false])), 能力: {} };
 
 describe("包取值表守卫", () => {
   it("每个开关都在表里；不入包的就是那 4 项", () => {
@@ -39,6 +39,18 @@ describe("高危等级", () => {
     for (const k of ["tri_state", "node_timeout", "org_scope"]) expect(高危等级(k)).toBe("红");
     for (const k of ["field_perm", "hold_cap", "push_perm", "node_advance", "reply_overdue", "repeat_sleep_assign"]) expect(高危等级(k)).toBe("黄");
     for (const k of ["no_quota", "market_review", "feishu_push", "不存在"]) expect(高危等级(k)).toBe("无");
+  });
+});
+
+describe("预览（P2-L3j 补）", () => {
+  it("关掉 field_perm 至少标黄；多选值 push_perm 的文案是「改成…」", () => {
+    const 开 = { ...全关, 开关: { ...全关.开关, field_perm: true, push_perm: "仅上级推" } };
+    const p = 预览("轻量", 开);
+    expect(p.关掉.find((x) => x.键 === "field_perm")?.级).toBe("黄");
+    const 推 = p.关掉.find((x) => x.键 === "push_perm");
+    expect(推?.话).toBe("改成「负责人可推」");
+    const q = 预览("强管控", 全关);
+    expect(q.打开.find((x) => x.键 === "push_perm")?.话).toBe("改成「仅上级推」");
   });
 });
 
@@ -90,7 +102,7 @@ describe("预览", () => {
   });
 
   it("授权未含的能力：不进打开 / 关掉，列在不动里并提示", () => {
-    const p = 预览("协同", { 开关: {}, 授权未含: ["ai-assistant"] });
+    const p = 预览("协同", { 开关: {}, 能力: {}, 授权未含: ["ai-assistant"] });
     expect(p.不动.授权未含).toEqual(["ai-assistant"]);
     expect(p.打开.find((x) => x.键 === "cap:ai-assistant")).toBeUndefined();
     expect(p.要注意.some((s) => s.includes("授权未包含"))).toBe(true);
@@ -105,8 +117,8 @@ describe("预览", () => {
 
   it("指纹：同输入同值；现状变一项就变；包名不同就不同；全员 / 提示文字不影响", () => {
     const a = 预览("协同", 默认现状).指纹;
-    expect(预览("协同", { 开关: {}, 全员: 99 }).指纹).toBe(a);
-    expect(预览("协同", { 开关: { hold_cap: true } }).指纹).not.toBe(a);
+    expect(预览("协同", { 开关: {}, 能力: {}, 全员: 99 }).指纹).toBe(a);
+    expect(预览("协同", { 开关: { hold_cap: true }, 能力: {} }).指纹).not.toBe(a);
     expect(预览("轻量", 默认现状).指纹).not.toBe(a);
     expect(预览("协同", { 开关: {}, 能力: { channel: false } }).指纹).not.toBe(a);
     expect(指纹of("a")).not.toBe(指纹of("b"));

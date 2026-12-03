@@ -81,7 +81,7 @@ export function 载入能力开关(): Promise<void> {
 /** 同步读：显式 false = 关，true = 开，undefined = 不干预。读不到、读失败一律 undefined */
 export function 读能力开关(key: string): boolean | undefined {
   const s = 仓();
-  if (!s.载过 || s.到 <= Date.now()) {
+  if (s.到 <= Date.now()) { // 仓() 初始 到 = 0，第一次照样触发；失败也靠 到 退避（不能再加「没载过」，否则一直失败就每次调用都查库）
     // 没载过也先给 undefined（不干预）；失败只当没读到，下次再试
     void 载入能力开关().catch(() => {
       s.到 = Date.now() + 兜底毫秒; // 失败也退避一个周期，别每次调用都查库

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
 
 const 还原: Array<() => void> = [];
@@ -260,5 +262,35 @@ describe("key 表守卫", () => {
     expect(全).not.toContain("channels");
     expect(全).not.toContain("attachments");
     expect(全).not.toContain("coach-rec");
+  });
+});
+
+describe("纯数据守卫（P2-L3j）", () => {
+  it("scene-packs.ts 的依赖链里没有 prisma / capability-store / 动态 import", () => {
+    const 解析 = (from: string, spec: string): string | null => {
+      let base: string;
+      if (spec.startsWith("@/")) base = path.join(process.cwd(), "src", spec.slice(2));
+      else if (spec.startsWith(".")) base = path.resolve(path.dirname(from), spec);
+      else return null; // 外部包
+      for (const c of [base + ".ts", base + ".tsx", path.join(base, "index.ts")]) if (fs.existsSync(c)) return c;
+      return null;
+    };
+    const 看 = new Set<string>();
+    const 坏: string[] = [];
+    const 走 = (f: string) => {
+      if (看.has(f)) return;
+      看.add(f);
+      const 码 = fs.readFileSync(f, "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+      if (/\bimport\s*\(/.test(码)) 坏.push(`${path.relative(process.cwd(), f)}：动态 import`);
+      for (const m of 码.matchAll(/(?:from|import)\s+["']([^"']+)["']/g)) {
+        const spec = m[1];
+        if (/prisma|capability-store|\/settings$|\/lib\/capability$/.test(spec) || spec === "@prisma/client") 坏.push(`${path.relative(process.cwd(), f)} → ${spec}`);
+        const t = 解析(f, spec);
+        if (t) 走(t);
+      }
+    };
+    走(path.join(process.cwd(), "src/lib/scene-packs.ts"));
+    expect(坏).toEqual([]);
+    expect([...看].some((f) => f.endsWith("capability-data.ts"))).toBe(true);
   });
 });

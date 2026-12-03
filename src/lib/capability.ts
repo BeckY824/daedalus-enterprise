@@ -29,42 +29,10 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
+import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
-/**
- * 能力 key 常量表。取自现有 `企业版()` 判断里能归类的 23 处功能（按所在目录 / 文件归类，
- * 只建表、不改调用）。key 的值就是授权文件 `启用功能` 里写的字符串，一旦发出去不要改名。
- */
-export const 能力表 = {
-  项目: "project", // src/lib/project/*、app/(app)/projects
-  客户公海: "customer-pool", // customers/pool-actions.ts、enterprise/pool-link.ts
-  客户导入: "customer-import", // customers/import-actions.ts、lib/enterprise-import
-  客户合并: "customer-merge", // enterprise/merge-request.ts、customers/merge-actions.ts
-  软删除: "soft-delete", // enterprise/soft-delete.ts（恒开，不进开关）
-  回收站: "recycle-bin", // 回收站入口（底线层，试验田下可关；已接：SettingsBody + trash-actions）
-  查重留痕: "dedup-trace", // 底线：重复客户判定与处理留痕（已接：dupe-ledger.ts 记撞号）
-  审计: "audit-log", // 底线：操作审计（恒写，无入口：recordAudit 无开关，不接 能力()）
-  线索: "lead", // app/(app)/leads、project/lead-verify.ts
-  自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
-  渠道: "channel", // app/(app)/channels、enterprise/channel-*.ts
-  提成: "commission", // project/commission-db.ts
-  项目阻塞: "project-blocker", // project/blocker.ts
-  逾期回复: "reply-overdue", // enterprise/reply-overdue.ts
-  异议判断: "objection-judge", // enterprise/objection-judge.ts
-  AI助手: "ai-assistant", // agent/tools.ts、enterprise/ai-fab.ts
-  AI调研: "ai-research", // lib/research/*
-  教练录音: "coach-recording", // enterprise/coach-rec*.ts、asr
-  教练话题: "coach-topic", // enterprise/coach-topic*.ts
-  附件权限: "attachment-perm", // app/api/attachments/access.ts
-  首页看板: "dashboard", // app/(app)/dashboard
-  跟进权限: "follow-perm", // enterprise/follow-perm.ts
-  释放上限: "release-cap", // enterprise/release-cap.ts
-  场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
-} as const;
-
-export type 能力名 = keyof typeof 能力表;
-export type 能力key = (typeof 能力表)[能力名];
-
-const 全部key: readonly 能力key[] = Object.values(能力表);
+export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设 };
+export type { 能力名, 能力key, 能力层 };
 
 /**
  * 授权内容。**镜像** L1 `src/lib/license.ts`（~/CRM/wt/p2-license-credit，head 8b91963921ffa0e3162317a0dc3a2acc18e06be2）的 `授权` / `授权状态`，
@@ -126,25 +94,6 @@ export function 注入能力来源(覆盖: Partial<Record<能力key, "现有" | 
 function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
-
-/** 三层：恒开（任何模式都开、不进开关）/ 底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
-export type 能力层 = "恒开" | "底线" | "增强";
-export const 恒开能力: readonly 能力key[] = Object.freeze(["soft-delete"] as 能力key[]);
-export const 底线能力: readonly 能力key[] = Object.freeze(["dedup-trace", "recycle-bin", "audit-log"] as 能力key[]);
-export function 能力层级(key: 能力key): 能力层 {
-  if (恒开能力.includes(key)) return "恒开";
-  return 底线能力.includes(key) ? "底线" : "增强";
-}
-
-/**
- * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用）。恒开和底线恒 true；其余先全开，AI / 教练类默认关，客户要再开。
- * 这是一份建议值，待总控 / Even 确认。
- */
-export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
-  Object.fromEntries(
-    全部key.map((k) => [k, 能力层级(k) !== "增强" || !["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"].includes(k)]),
-  ) as Record<能力key, boolean>,
-);
 
 let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
 /** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */

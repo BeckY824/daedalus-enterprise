@@ -17,7 +17,11 @@ export async function register() {
   if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
   if (process.env.CRM_ENTERPRISE !== "1") return;
   // 能力开关（Setting enterprise.cap.*）每个进程启动先载一遍进缓存；失败不挡启动（读不到 = 不干预，3 秒后再试）
-  await (await import("./lib/capability-store")).载入能力开关().catch(() => null);
+  try {
+    await (await import("./lib/capability-store")).载入能力开关();
+  } catch {
+    // import 或载入失败都不挡启动
+  }
   // 多进程（11-16）：钟和老数据活只许一个进程跑。CRM_JOBS=0 的不跑；开着的先占「jobs」跨进程锁，占不到也不跑（lib/jobs.ts）
   const { 起后台任务 } = await import("./lib/jobs");
   await 起后台任务(跑后台任务);

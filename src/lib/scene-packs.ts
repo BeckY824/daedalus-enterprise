@@ -1,14 +1,14 @@
 /**
  * 场景包（P2-L3i 阶段 1，方案 P2-L3h.done.md 第二、三节）：三个包 = 一组「开关取值」+ 一组「能力开关取值」，一键切换前先出预览。
  *
- * 全是纯函数 / 纯数据：只 import 纯数据文件（switch-table）和注册表（capability），不碰库、不碰 action。
+ * 全是纯函数 / 纯数据：只 import 纯数据文件（switch-table、capability-data），不 import capability.ts（它带 capability-store），不碰库、不碰 action。
  * 「应用场景包」的 action、界面都在后面的阶段做。
  *
  * 取值表是方案里的建议值，**待 Even 确认**（标 ★ 的最不确定：强管控的 field_perm、repeat_sleep_assign、record_only_recall）。
  * 包只改开 / 关，不改数值和表（天数、上限个数、必填清单、字段权限表）；undefined = 这个开关不入包、保持现值。
  */
 import { 开关表, 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, 轻量预设, type 能力key } from "@/lib/capability";
+import { 能力表, 能力层级, 轻量预设, type 能力key } from "@/lib/capability-data";
 
 export type 包名 = "轻量" | "协同" | "强管控";
 export const 包名们: readonly 包名[] = Object.freeze(["轻量", "协同", "强管控"] as 包名[]);
@@ -74,8 +74,8 @@ export function 高危等级(开关: string): 高危 {
 export type 现状值 = {
   /** 各开关现在的取值；缺的按代码默认 */
   开关: Readonly<Partial<Record<开关键, 开关值>>>;
-  /** 各能力现在的有效取值（`能力()` 的结果）；缺的当开 */
-  能力?: Readonly<Partial<Record<能力key, boolean>>>;
+  /** 各能力现在的有效取值（`能力()` 的真实结果，必传；缺的 key 才当开） */
+  能力: Readonly<Partial<Record<能力key, boolean>>>;
   /** 授权文件没包含的能力：包里写开也不生效，预览标灰 */
   授权未含?: readonly 能力key[];
   /** 在职人数，写进「要注意」 */
@@ -139,14 +139,16 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
       continue;
     }
     const 变严 = typeof 到 === "boolean" ? 到 === true : 严格值.has(到);
-    const 级 = s.k === "org_scope" ? "红" : 变严 ? 高危等级(s.k) : "无";
+    // 关掉 field_perm = 被限制的字段马上人人看得到，和关 org_scope 一样是扩大可见范围，至少标黄
+    const 级 = s.k === "org_scope" ? "红" : 变严 ? 高危等级(s.k) : s.k === "field_perm" ? "黄" : "无";
     if (变严) {
-      打开.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: s.开后果 ?? 句1(s.what.replace(/^开着：|^关着时：/, "")) });
+      打开.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: typeof 到 === "string" ? `改成「${到}」` : s.开后果 ?? 句1(s.what.replace(/^开着：|^关着时：/, "")) });
       if (s.危) 要注意.push(`「${s.名}」打开当下就会动数据：${s.危}${现状.当场数?.[s.k] !== undefined ? `（现在有 ${现状.当场数[s.k]} 项会被动到）` : ""}`);
       const 空 = 现状.空转?.[s.k];
       if (空) 要注意.push(`「${s.名}」打开了也不会起作用：${空}`);
     } else {
-      关掉.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: s.off ? 句1(s.off) : "关掉后不再起作用" });
+      // 多选值（push_perm）不是开关，不套「关掉」文案
+      关掉.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: typeof 到 === "string" ? `改成「${到}」` : s.off ? 句1(s.off) : "关掉后不再起作用" });
     }
     if (s.k === "org_scope") {
       要注意.push(到 === true ? "「按组织架构看客户」打开：销售马上只看得到自己的客户和公海，上级看整条下属链。" : "「按组织架构看客户」关掉：所有人马上能看到全部客户。");
