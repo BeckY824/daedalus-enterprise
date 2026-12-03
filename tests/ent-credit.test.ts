@@ -219,6 +219,29 @@ describe("输入校验", () => {
 });
 
 describe("冻结幂等键（请求号）", () => {
+  it("原冻结已结算 / 已退回后再用同一请求号：返回请求号已收口，不动余额", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const a = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-s" });
+    if (a.状态 !== "已冻结") throw new Error("应已冻结");
+    await 结算(a.冻结id, 10);
+    expect(await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-s" })).toEqual({ 状态: "请求号已收口", 冻结id: a.冻结id });
+    const b = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 20, 请求号: "req-r" });
+    if (b.状态 !== "已冻结") throw new Error("应已冻结");
+    await 退回(b.冻结id);
+    expect((await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 20, 请求号: "req-r" })).状态).toBe("请求号已收口");
+    expect(await 余额()).toBe(90);
+  });
+
+  it("同一请求号但用户 / 入口 / 点数不一致：请求号冲突，不动余额", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    const a = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-c" });
+    if (a.状态 !== "已冻结") throw new Error("应已冻结");
+    for (const 变 of [{ 用户: "u2" }, { 入口: "ai-x" }, { 点数: 31 }]) {
+      expect(await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-c", ...变 })).toEqual({ 状态: "请求号冲突", 冻结id: a.冻结id });
+    }
+    expect(await 余额()).toBe(70);
+  });
+
   it("同一个请求号重复冻结，返回原来那笔，不冻第二笔、不再扣", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
     const a = await 冻结({ 入口: "ai-chat", 用户: "u1", 点数: 30, 请求号: "req-1" });
@@ -242,13 +265,14 @@ describe("冻结幂等键（请求号）", () => {
     expect(await 余额()).toBe(60);
   });
 
-  it("原来那笔已结算后，同请求号再冻结仍返回原笔、不再扣", async () => {
+  it("原来那笔已结算后，同请求号再冻结返回请求号已收口、不再扣", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
     const a = await 冻结({ 入口: "x", 用户: "u", 点数: 30, 请求号: "r" });
     if (a.状态 !== "已冻结") throw new Error("应已冻结");
     await 结算(a.冻结id, 10);
     const b = await 冻结({ 入口: "x", 用户: "u", 点数: 30, 请求号: "r" });
-    expect(b).toMatchObject({ 状态: "已冻结", 冻结id: a.冻结id, 余额: 90 });
+    expect(b).toEqual({ 状态: "请求号已收口", 冻结id: a.冻结id });
+    expect(await 余额()).toBe(90);
     expect(await prisma.entCreditHold.count()).toBe(1);
   });
 

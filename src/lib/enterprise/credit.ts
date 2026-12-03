@@ -102,11 +102,18 @@ export async function 兑换充值码(码: string, 用户: string): Promise<兑�
   });
 }
 
-export type 冻结结果 = { 状态: "已冻结"; 冻结id: string; 余额: number; 重复?: true } | { 状态: "余额不足"; 需要: number; 余额: number };
+export type 冻结结果 =
+  | { 状态: "已冻结"; 冻结id: string; 余额: number; 重复?: true }
+  | { 状态: "余额不足"; 需要: number; 余额: number }
+  /** 同一请求号的原冻结已结算 / 已退回：调用方不能再放行（再放行 = 免费用一次） */
+  | { 状态: "请求号已收口"; 冻结id: string }
+  /** 同一请求号但用户、入口或点数和原冻结不一致 */
+  | { 状态: "请求号冲突"; 冻结id: string };
 
 /**
  * 冻结（预扣）。余额不足返回「余额不足」、什么都不写；只记账模式不拦，余额可变负。
- * 请求号（可选，幂等键）：同一个请求号已冻结过，返回原来那笔（带 重复: true），不再冻第二笔、不动余额
+ * 请求号（可选，幂等键）：同一个请求号已冻结过且原笔还在「冻结中」，返回原来那笔（带 重复: true），不再冻第二笔、不动余额；
+ * 原笔已结算 / 已退回返回「请求号已收口」，用户 / 入口 / 点数对不上返回「请求号冲突」，两者都不动余额、调用方不得放行
  */
 export async function 冻结(参数: { 入口: string; 用户: string; 点数: number; 请求号?: string } & 记账选项): Promise<冻结结果> {
   要整数(参数.点数, "冻结点数", false);
@@ -117,6 +124,8 @@ export async function 冻结(参数: { 入口: string; 用户: string; 点数: n
     if (参数.请求号) {
       const 旧 = await tx.entCreditHold.findUnique({ where: { requestKey: 参数.请求号 } });
       if (旧) {
+        if (旧.userId !== 参数.用户 || 旧.entry !== 参数.入口 || 旧.points !== 参数.点数) return { 状态: "请求号冲突" as const, 冻结id: 旧.id };
+        if (旧.status !== "冻结中") return { 状态: "请求号已收口" as const, 冻结id: 旧.id };
         const a = await tx.entCreditAccount.findUniqueOrThrow({ where: { id: 池 } });
         return { 状态: "已冻结" as const, 冻结id: 旧.id, 余额: a.balance, 重复: true as const };
       }

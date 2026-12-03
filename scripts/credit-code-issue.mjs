@@ -12,6 +12,7 @@ import { createHash, randomInt } from "node:crypto";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
 const 字符 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -38,6 +39,7 @@ export function 签发({ db, points, days, count = 1 }) {
   if (!db || !fs.existsSync(db)) throw new Error("库文件不存在");
   const 到期 = Date.now() + days * 86400_000; // 整数毫秒，和 Prisma 自己写 DateTime 的格式一样
   const d = new DatabaseSync(db);
+  d.exec("PRAGMA busy_timeout = 5000"); // 别的进程正写库时等最多 5 秒，不直接报 database is locked
   const 码们 = [];
   try {
     d.exec("BEGIN IMMEDIATE");
@@ -57,7 +59,7 @@ export function 签发({ db, points, days, count = 1 }) {
   return { 码们, 到期 };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   try {
     const a = 参数(process.argv.slice(2));
     const r = 签发({ db: a.db, points: Number(a.points), days: Number(a.days), count: a.count === undefined ? 1 : Number(a.count) });
