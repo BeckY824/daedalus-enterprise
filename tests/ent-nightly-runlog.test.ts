@@ -7,9 +7,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const 状态 = vi.hoisted(() => ({
   跑过: [] as string[],
   抛: new Map<string, unknown>(),
-  行们: [] as Record<string, unknown>[],
+  全行: [] as Record<string, unknown>[],
   写坏: false,
 }));
+const 出错行们 = () => 状态.全行.filter((x) => x.type === "夜扫任务出错");
 const 活 = vi.hoisted(() => (名: string, 返 = null as unknown) => async () => {
   状态.跑过.push(名);
   if (状态.抛.has(名)) throw 状态.抛.get(名);
@@ -37,7 +38,7 @@ vi.mock("@/lib/telemetry/store", () => ({
   遥测开着: () => true,
   写一条: (x: Record<string, unknown>) => {
     if (状态.写坏) throw new Error("disk full");
-    状态.行们.push(x);
+    状态.全行.push(x);
     return true;
   },
 }));
@@ -57,7 +58,7 @@ const 走一遍 = async () => {
 beforeEach(() => {
   状态.跑过 = [];
   状态.抛.clear();
-  状态.行们 = [];
+  状态.全行 = [];
   状态.写坏 = false;
   重置夜扫连败();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
@@ -78,14 +79,14 @@ describe("夜扫任务出错写运行记录", () => {
     await 夜扫在跑();
     expect(状态.跑过).toHaveLength(16);
     expect(new Set(状态.跑过)).toEqual(new Set(十六项));
-    expect(状态.行们).toHaveLength(16);
-    for (const x of 状态.行们) {
+    expect(出错行们()).toHaveLength(16);
+    for (const x of 出错行们()) {
       expect(x).toMatchObject({ k: "err", src: "server", type: "夜扫任务出错", name: "TypeError", kind: "nightly", role: "系统", n: 1 });
       expect(String(x.route)).toMatch(/^夜扫\//);
       expect(typeof x.ms).toBe("number");
     }
-    expect(new Set(状态.行们.map((x) => String(x.route).slice(3)))).toEqual(new Set(十六项));
-    const 全 = JSON.stringify(状态.行们);
+    expect(new Set(出错行们().map((x) => String(x.route).slice(3)))).toEqual(new Set(十六项));
+    const 全 = JSON.stringify(出错行们());
     for (const 毒词 of ["张三丰", "13800138000", "zhang@example.com", "校验失败"]) expect(全).not.toContain(毒词);
   });
 
@@ -94,9 +95,9 @@ describe("夜扫任务出错写运行记录", () => {
     启动夜扫(60_000);
     await 夜扫在跑();
     expect(状态.跑过).toHaveLength(16);
-    expect(状态.行们).toHaveLength(1);
-    expect(状态.行们[0]).toMatchObject({ route: "夜扫/到期提醒", name: "RangeError", n: 1 });
-    expect(JSON.stringify(状态.行们)).not.toContain("张三丰");
+    expect(出错行们()).toHaveLength(1);
+    expect(出错行们()[0]).toMatchObject({ route: "夜扫/到期提醒", name: "RangeError", n: 1 });
+    expect(JSON.stringify(出错行们())).not.toContain("张三丰");
     // 原来的 console.error 照旧
     expect(console.error).toHaveBeenCalled();
   });
@@ -107,12 +108,12 @@ describe("夜扫任务出错写运行记录", () => {
     await 夜扫在跑(); // 启动那遍 n=1
     await 走一遍();
     await 走一遍();
-    expect(状态.行们.map((x) => x.n)).toEqual([1, 2, 3]);
+    expect(出错行们().map((x) => x.n)).toEqual([1, 2, 3]);
     状态.抛.delete("定时分配");
     await 走一遍();
     状态.抛.set("定时分配", new Error("x"));
     await 走一遍();
-    expect(状态.行们.map((x) => x.n)).toEqual([1, 2, 3, 1]);
+    expect(出错行们().map((x) => x.n)).toEqual([1, 2, 3, 1]);
   });
 
   it("写记录本身失败：不影响下一项任务，也不抛", async () => {
@@ -122,7 +123,7 @@ describe("夜扫任务出错写运行记录", () => {
     启动夜扫(60_000);
     await 夜扫在跑();
     expect(状态.跑过).toHaveLength(16);
-    expect(状态.行们).toHaveLength(0);
+    expect(出错行们()).toHaveLength(0);
   });
 
   it("错误码：只收 P+4 位数字（e.code 或消息里的独立 P 码）；别的码不记", () => {
@@ -132,5 +133,48 @@ describe("夜扫任务出错写运行记录", () => {
     const 行 = 夜扫出错行("合并申请", new Error(`${毒} P2002`), 7.6, 2, Date.parse("2026-11-30T00:00:00Z"));
     expect(行).toMatchObject({ ms: 8, n: 2, code: "P2002", msg: "夜扫任务「合并申请」出错" });
     expect(JSON.stringify(行)).not.toContain("张三丰");
+  });
+});
+
+describe("夜扫完成写耗时记录（短板 #10 前置）", () => {
+  const 完成行 = () => 状态.全行.filter((x) => x.type === "夜扫完成");
+
+  it("起钟那遍写 1 行夜扫完成：开始 / 结束 / 总 ms / 每项耗时，项数对，没有出错项", async () => {
+    启动夜扫(60_000);
+    await 夜扫在跑();
+    const 行 = 完成行();
+    expect(行).toHaveLength(1);
+    const x = 行[0] as { start: string; end: string; ms: number; boot: boolean; items: { 项: string; ms: number; 出错?: boolean }[] };
+    expect(x.boot).toBe(true);
+    expect(Date.parse(x.start)).toBeLessThanOrEqual(Date.parse(x.end));
+    expect(typeof x.ms).toBe("number");
+    const 名们 = x.items.map((i) => i.项);
+    for (const 名 of 十六项) expect(名们).toContain(名);
+    expect(x.items.length).toBeGreaterThanOrEqual(16);
+    expect(x.items.every((i) => typeof i.ms === "number" && !i.出错)).toBe(true);
+  });
+
+  it("某项抛错：该项出错=true，其余项仍记；平时空转的后续遍数不写", async () => {
+    状态.抛.set("到期提醒", new RangeError(毒));
+    启动夜扫(60_000);
+    await 夜扫在跑();
+    const x = 完成行()[0] as { items: { 项: string; 出错?: boolean }[] };
+    expect(x.items.filter((i) => i.出错).map((i) => i.项)).toEqual(["到期提醒"]);
+    expect(x.items.length).toBeGreaterThanOrEqual(16);
+    expect(JSON.stringify(完成行())).not.toContain("张三丰");
+    状态.抛.clear();
+    状态.全行 = [];
+    await 走一遍(); // 空转遍：快、没出错 → 不写
+    expect(完成行()).toHaveLength(0);
+    状态.抛.set("定时分配", new Error("x"));
+    await 走一遍(); // 有项出错 → 写
+    expect(完成行()).toHaveLength(1);
+  });
+
+  it("写记录失败：吞掉，夜扫照跑", async () => {
+    状态.写坏 = true;
+    启动夜扫(60_000);
+    await 夜扫在跑();
+    expect(状态.跑过).toHaveLength(16);
   });
 });
