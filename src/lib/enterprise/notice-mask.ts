@@ -55,8 +55,14 @@ function 像点号号码(串: string): boolean {
 export function 匹配用(s: string): string {
   return s
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/\d{4}[/／]\d{1,2}[/／]\d{1,2}|\d{1,2}[/／]\d{1,2}[/／]\d{4}/g, (m) => "▢".repeat(m.length))
-    .replace(/(?<=\d)[/／](?=\d)/g, "-")
+    .replace(/(?<!\d)(?:\d{4}[/／]\d{1,2}[/／]\d{1,2}|\d{1,2}[/／]\d{1,2}[/／]\d{4})(?!\d)/g, (m) => "▢".repeat(m.length))
+    // 斜杠 / 横线 / 破折号夹在数字之间：左边那段数字 ≤4 位才当分段符（区号、3-4-4）；左边已经 ≥5 位的是「号码1/号码2」这种连写，当边界（▢），不让两个号码并成一段。
+    // 斜杠两边不许有空格；横线、破折号两边可以有空格
+    .replace(/(?<!\d)(\d+)(\s*)([/／－—–―‐‑‒−])(\s*)(?=\d)/g, (_m, 左: string, 前: string, 线: string, 后: string) => {
+      const 斜杠 = 线 === "/" || 线 === "／";
+      if (左.length <= 4 && !(斜杠 && (前 || 后))) return `${左}${前}-${后}`;
+      return `${左}${前}▢${后}`;
+    })
     .replace(/[－—–―‐‑‒−]/g, "-")
     .replace(/[．]/g, ".")
     .replace(/[＿]/g, "_");
@@ -64,13 +70,14 @@ export function 匹配用(s: string): string {
 
 /** 在影子上认、在原文上换：每个正则命中的那一段（影子里的位置）只替换原文里同一位置的那段，别处一个字不动。回 [新原文, 新影子]（下一道接着认） */
 function 按影子换(原: string, 影: string, 正则: RegExp, 要换: (影段: string, 原段: string) => string | null): [string, string] {
+  // 返回 null、或返回值就是影子段本身（没改）的，原样放回原段：没打的号码不许被改写（138/1234/5678 不打时不变成 138-1234-5678，全角不变半角）
   let 出原 = "";
   let 出影 = "";
   let 到 = 0;
   for (const m of 影.matchAll(正则)) {
     const i = m.index ?? 0;
     const 新 = 要换(m[0], 原.slice(i, i + m[0].length));
-    if (新 === null) continue;
+    if (新 === null || 新 === m[0]) continue;
     出原 += 原.slice(到, i) + 新;
     出影 += 影.slice(到, i) + 匹配用(新);
     到 = i + m[0].length;
@@ -84,10 +91,10 @@ function 按影子换(原: string, 影: string, 正则: RegExp, 要换: (影段:
  * 没命中的地方原样，不再把全角数字顺手改成半角。
  * 客户详情「历史变更」也用（customers/[id]/history-data.ts）：认到的串交给 号码脱敏器，电话设成「藏」的角色才打码
  */
-export function 逐个号码(s: string, 换: (串: string) => string): string {
+export function 逐个号码(s: string, 换: (串: string, 原段: string) => string): string {
   const 影 = 匹配用(s);
-  const [原1, 影1] = 按影子换(s, 影, 候选, (m) => (像号码(m) ? 换(m) : null));
-  return 按影子换(原1, 影1, 点号候选, (m) => (像点号号码(m) ? 换(m) : null))[0];
+  const [原1, 影1] = 按影子换(s, 影, 候选, (m, 原) => (像号码(m) ? 换(m, 原) : null));
+  return 按影子换(原1, 影1, 点号候选, (m, 原) => (像点号号码(m) ? 换(m, 原) : null))[0];
 }
 
 function 像号码(串: string): boolean {
@@ -120,10 +127,11 @@ export function 打码还原(提交: string, 原文们: readonly (string | null 
   const 表 = new Map<string, string[]>();
   for (const s of 原文们) {
     if (!s || !/\d|[０-９]/.test(s)) continue;
-    逐个号码(s, (m) => {
+    逐个号码(s, (m, 原) => {
       const k = 打掉(m);
       const 们 = 表.get(k) ?? [];
-      if (!们.includes(m)) 们.push(m);
+      // 存原段（不是影子串）：138/1234/5678、全角数字照原样写回库
+      if (!们.includes(原)) 们.push(原);
       表.set(k, 们);
       return m;
     });
