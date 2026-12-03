@@ -52,10 +52,29 @@ function 像点号号码(串: string): boolean {
  *     不让它被当成号码，也不让它和挨着的号码连成一段
  * 全角括号区号（（021）12345678）候选里本来就认，不用换。
  */
+// 日期（斜杠、半角横线写的年月日，月日 / 年月区间）整段挡成「▢」：前面不能紧挨「数字 + 横线 / 空格 / 斜杠」
+// （138-1234-5678/12/03 的 5678/12/03 不是日期，号码末段不许被吃掉）；连着写的日期区间要多过几遍（前一个挡掉后，后一个才不挨数字）
+const 月 = "(?:0?[1-9]|1[0-2])";
+const 日 = "(?:0?[1-9]|[12]\\d|3[01])";
+const 日期块 = new RegExp(
+  "(?<!\\d)(?<!\\d[\\s\\-－—–―‐‑‒−/／])(?:" +
+    "\\d{4}[/／]\\d{1,2}[/／]\\d{1,2}|\\d{1,2}[/／]\\d{1,2}[/／]\\d{4}|\\d{4}[-－]\\d{1,2}[-－]\\d{1,2}" +
+    `|${月}[-－]${日}\\s*[/／—–―-]\\s*${月}[-－]${日}` +
+    `|\\d{4}[-－]${月}\\s*[/／—–―-]\\s*\\d{4}[-－]${月}` +
+    ")(?!\\d)",
+  "g",
+);
+function 挡日期(s: string): string {
+  for (let n = 0; n < 30; n++) {
+    const 新 = s.replace(日期块, (m) => "▢".repeat(m.length));
+    if (新 === s) break;
+    s = 新;
+  }
+  return s;
+}
+
 export function 匹配用(s: string): string {
-  return s
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/(?<!\d)(?:\d{4}[/／]\d{1,2}[/／]\d{1,2}|\d{1,2}[/／]\d{1,2}[/／]\d{4})(?!\d)/g, (m) => "▢".repeat(m.length))
+  return 挡日期(s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)))
     // 斜杠 / 横线 / 破折号夹在数字之间：左边那段数字 ≤4 位才当分段符（区号、3-4-4）；左边已经 ≥5 位的是「号码1/号码2」这种连写，当边界（▢），不让两个号码并成一段。
     // 斜杠两边不许有空格；横线、破折号两边可以有空格
     .replace(/(?<!\d)(\d+)(\s*)([/／－—–―‐‑‒−])(\s*)(?=\d)/g, (_m, 左: string, 前: string, 线: string, 后: string) => {
@@ -100,31 +119,57 @@ export function 逐个号码(s: string, 换: (串: string, 原段: string) => st
 // 影子里由斜杠 / 破折号换来的「-」，原文那一位是这些字（半角 - 不算：分段写的号码里的横线不拿来切）
 const 切点原字 = /[/／－—–―‐‑‒−]/;
 
+const 切点上限 = 16;
+const 数字上限 = 80;
+
 /**
- * 候选整串不像号码（分段号码 + 斜杠 / 破折号 + 另一个号码，合起来超过 16 位）时，按「原文是斜杠 / 破折号」的位置切开，每段再判（可再切）。
- * 从右往左试切点，左右两边都能认出号码才算；回各号码在串里的 [起, 止)（已去掉首尾的空格、括号）。切不出回 null
+ * 候选整串不像号码（分段号码 + 斜杠 / 破折号 + 另一个号码 / 日期，合起来超过 16 位）时，按「原文是斜杠 / 破折号」的位置切开，每段再判（可再切）。
+ * 试每个切点，取认出号码最多的切法（同样多取靠右的）；认不出的段原样留，不打；回各号码在串里的 [起, 止)（已去掉首尾的空格、括号）。一个号码都认不出回 null。
+ * 按 (起, 止) 记忆，O(切点³)；切点超过 切点上限、数字超过 数字上限的整串不切（12/34/56/… 这类长串）
  */
-function 切号码段(影: string, 原: string, 起: number, 止: number): [number, number][] | null {
-  while (起 < 止 && !/[\d+]/.test(影[起])) 起++;
-  while (止 > 起 && !/\d/.test(影[止 - 1])) 止--;
-  if (止 <= 起) return null;
-  if (像号码(影.slice(起, 止))) return [[起, 止]];
-  for (let i = 止 - 1; i > 起; i--) {
-    if (影[i] !== "-" || !切点原字.test(原[i])) continue;
-    const 左 = 切号码段(影, 原, 起, i);
-    const 右 = 左 && 切号码段(影, 原, i + 1, 止);
-    if (左 && 右) return [...左, ...右];
-  }
-  return null;
+function 切号码段(影: string, 原: string): [number, number][] | null {
+  if (影.replace(/\D/g, "").length > 数字上限) return null;
+  const 切点: number[] = [];
+  for (let i = 0; i < 影.length; i++) if (影[i] === "-" && 切点原字.test(原[i])) 切点.push(i);
+  if (!切点.length || 切点.length > 切点上限) return null;
+  const 记: Map<number, [number, number][] | null> = new Map();
+  const 找 = (起: number, 止: number): [number, number][] | null => {
+    const 键 = 起 * (影.length + 1) + 止;
+    if (记.has(键)) return 记.get(键)!;
+    let 结: [number, number][] | null = null;
+    let a = 起;
+    let b = 止;
+    while (a < b && !/[\d+]/.test(影[a])) a++;
+    while (b > a && !/\d/.test(影[b - 1])) b--;
+    if (b > a) {
+      if (像号码(影.slice(a, b))) 结 = [[a, b]];
+      else {
+        for (let k = 切点.length - 1; k >= 0; k--) {
+          const i = 切点[k];
+          if (i <= a || i >= b) continue;
+          const 左 = 找(a, i);
+          const 右 = 找(i + 1, b);
+          const 合 = [...(左 ?? []), ...(右 ?? [])];
+          if (合.length > (结?.length ?? 0)) 结 = 合;
+        }
+      }
+    }
+    记.set(键, 结);
+    return 结;
+  };
+  return 找(0, 影.length);
 }
 
 function 切开换(影: string, 原: string, 换: (串: string, 原段: string) => string): string | null {
-  const 段们 = 切号码段(影, 原, 0, 影.length);
-  if (!段们 || 段们.length < 2) return null;
+  const 段们 = 切号码段(影, 原);
+  if (!段们) return null;
   let 出 = "";
   let 到 = 0;
   for (const [a, b] of 段们) {
-    出 += 原.slice(到, a) + 换(影.slice(a, b), 原.slice(a, b));
+    const 影段 = 影.slice(a, b);
+    const 原段 = 原.slice(a, b);
+    const 新 = 换(影段, 原段);
+    出 += 原.slice(到, a) + (新 === 影段 ? 原段 : 新);
     到 = b;
   }
   return 出 + 原.slice(到);
@@ -138,8 +183,8 @@ function 像号码(串: string): boolean {
   if (段们.length === 1) return 连写号码.test(数字) || (带加号 && 数字.length >= 8) || 数字.length >= 9;
   // 分段的：日期（2026-11-18、2026-11-18 08）不是号码
   if (段们[0].length === 4 && 段们.slice(1).every((g) => g.length <= 2)) return false;
-  // 年份区间（2025-2026、2025/2026、2025—2026 年度）：每段 4 位且都是 19xx / 20xx，不算号码
-  if (段们.every((g) => /^(?:19|20)\d\d$/.test(g))) return false;
+  // 年份区间（2025-2026、2025/2026、2025—2026 年度）：2–3 段、每段 4 位且都是 19xx / 20xx、后段不小于前段，不算号码
+  if (段们.length <= 3 && 段们.every((g) => /^(?:19|20)\d\d$/.test(g)) && 段们.every((g, i) => i === 0 || g >= 段们[i - 1])) return false;
   // 每段都只有 1 位（「第 3 次 7 天」这种拼出来的）不算
   if (段们.every((g) => g.length === 1)) return false;
   return true;
