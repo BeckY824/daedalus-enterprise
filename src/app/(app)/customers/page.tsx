@@ -10,7 +10,7 @@ import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPending";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 项目公海数 } from "@/lib/enterprise/unified-pool-db";
+import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
@@ -271,12 +271,20 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：客户行直接用页签上的公海数，不查；项目模式另数项目公海行（#846）
   // 用 去公海筛 判断：它清掉的 scope / salesOwnerId / 项目模式 channelId 自然不算条件
   const 兜底有条件 = Object.entries(去公海筛).some(([k, v]) => !不算兜底条件.has(k) && typeof v === "string" && v.trim() !== "");
-  // 统一公海（项目模式）点过去是公海页，「全部」= 客户行 + 项目公海行；页签上的公海数只数客户，没条件时把项目行补上才对得上（#846）
-  const 项目行数 = 可能兜底 && total === 0 && !兜底有条件 && 公海总数 !== null && 企业版() && b.projectMode ? await 项目公海数(me) : 0;
-  const 公海里匹配 = 可能兜底 && total === 0 && (公海总数 || 项目行数)
+  /*
+    E-797 第 1 条 A：企业版项目模式点过去是 /pool、只带关键词，N 就取公海页同一个查询（公海页能搜到的范围：客户名、简称、编号、项目名，
+    可见 / 回避 / 项目行都按公海页），数字和点过去看到的一致；搜号码时公海页搜不到，这里也是 0、不出提示。
+    团队版 / 没开项目模式：点过去是本页的公海页签（同一套 客户筛选条件），照原来数
+  */
+  const 统一公海兜底 = !!(企业版() && b.projectMode);
+  // 公海页只认关键词：没关键词、又带着别的筛选（等级、国家……）的，点过去也筛不了，不提示；没关键词也没筛选（「我参与的」0 条）点过去就是整个公海，照提示
+  const 公海页接得住 = !!sp.keyword?.trim() || !兜底有条件;
+  const 公海里匹配 = 可能兜底 && total === 0 && 统一公海兜底
+    ? (公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : 0)
+    : 可能兜底 && total === 0 && 公海总数
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
-      : (公海总数 ?? 0) + 项目行数)
+      : (公海总数 ?? 0))
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 

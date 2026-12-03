@@ -16,6 +16,7 @@ import { 算市场转客户, 市场转一位, 客户层分配方式 } from "@/li
 import { 同事待分配随客户通知, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
+import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -209,6 +210,7 @@ export async function 转项目(tx: Prisma.TransactionClient, where: Prisma.Proj
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);
   await tx.project.updateMany({ where: { id: { in: ids } }, data: { ...换负责人(新), ...(企业版() ? {} : { nextStepAt: null, nextStepText: null }) } });
+  await 分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）
   for (const p of 们) await 将回收提醒跟着换人(tx, p, p.ownerId || null, 新);
   await tx.projectNodeLog.createMany({ data: 们.map((p) => 转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明)) });
   if (卡点跟着) for (const p of 们) if (p.ownerId) await 卡点随项目换人(tx, p.id, p.ownerId, 新, 操作人, 转让接手理由);
@@ -515,6 +517,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);
   await tx.project.updateMany({ where: { id: { in: ids } }, data: { ...换负责人(新), pooledAt: null, nextStepAt: null, nextStepText: null } });
+  await 分到人补底价提醒(tx, ids); // E-797
   // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
   const 原 = await 历史负责人们(tx, ids);
   const 痕: Map<string, string | null> = new Map();

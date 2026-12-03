@@ -392,9 +392,9 @@ describe("B 两个公海分开", () => {
     for (const f of 文件们) {
       const 去注释 = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
       去注释.split("\n").forEach((行, i) => {
-        // 函数名（放回项目公海、撤销…）不是文案，不算
+        // 函数名（放回项目公海、项目公海数、撤销…）不是文案，不算
         if (/^\s*import\b/.test(行)) return;
-        if (/项目公海/.test(行.replace(/放回项目公海\(/g, "").replace(/放回项目公海(?=[,\s}])(?![^"'`]*["'`])/g, ""))) 命中.push(`${f}:${i + 1}`);
+        if (/项目公海/.test(行.replace(/放回项目公海\(/g, "").replace(/项目公海数\(/g, "").replace(/放回项目公海(?=[,\s}])(?![^"'`]*["'`])/g, ""))) 命中.push(`${f}:${i + 1}`);
       });
     }
     expect(命中).toEqual([]);

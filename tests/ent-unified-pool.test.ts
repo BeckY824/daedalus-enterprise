@@ -30,7 +30,7 @@ import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 放回公海, 领取公海项目 } from "@/lib/project/db";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
-import { 读公海页, 项目公海数 } from "@/lib/enterprise/unified-pool-db";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import {
   客户公海属性, 规整公海属性, 公海属性们, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 多次退回起, 规整排序,
   客户定状态, 进程格, 拆退回原因, 归池, 进程显示项目, 项目行属性, 没项目进程, 并客户池, 要选退回原因提示, 快捷们, type 公海行,
@@ -492,31 +492,6 @@ describe("项目行", () => {
     expect(项目行).toMatchObject({ projectId: p, 属性: "客户池", 入池原因: "—", 进程: "商机-需求确认", 进程明细: null });
     expect(项目行!.子).toBeUndefined();
     expect(页.属性数).toMatchObject({ 客户池: 1, 商机池: 0 });
-  });
-
-  it("项目公海数（#846 客户页「公海里有 N 位匹配」）：= 公海页项目行的条数，同客户多个项目并一行、原负责人回避的不算；客户行不算在内", async () => {
-    // 客户公海里一位（页签数只数这个）+ 项目公海两位客户（一位两个项目）
-    const 在公海 = await 客户(乙.id);
-    expect(await 放进公海([在公海], "线索质量不达标")).toMatchObject({ ok: true, updated: 1 });
-    const c1 = await 客户(乙.id);
-    const c2 = await 客户(乙.id);
-    for (const [c, n] of [[c1, 2], [c2, 1]] as const) {
-      for (let i = 0; i < n; i++) {
-        const p = await 项目(乙.id, c, { phase: "线索", node: "潜客培育" });
-        expect(await 放回公海(乙, p)).toEqual({ ok: true });
-      }
-    }
-    当(老板);
-    const 页 = await 读公海页(老板, {}, 1, 50);
-    const 项目行们 = 页.行.filter((r) => r.种 === "项目" || r.子);
-    expect(项目行们).toHaveLength(2);
-    expect(await 项目公海数(老板)).toBe(2);
-    // 页面「全部」= 客户行 1 + 项目行 2
-    expect(页.属性数.全部).toBe(3);
-    // 放进来的乙本人看：回避照 读公海页 同一套（数和页对得上，不硬写数字）
-    当(乙);
-    const 乙页 = await 读公海页(乙, {}, 1, 50);
-    expect(await 项目公海数(乙)).toBe(乙页.行.filter((r) => r.种 === "项目" || r.子).length);
   });
 
   it("客户池一位客户一行：同客户多个项目并成一行，进程写最近进公海的那个、标共 N 个；数按客户；分页按并完的行", async () => {
