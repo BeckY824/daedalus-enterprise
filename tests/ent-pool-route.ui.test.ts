@@ -336,7 +336,7 @@ it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和�
     const 框 = page.getByRole("checkbox", { name: "显示历史导入" });
     expect(await 框.count()).toBe(1);
     expect(await 框.isChecked()).toBe(false);
-    expect((await page.getByTestId("pool-hist-n").innerText()).trim()).toBe("已隐藏历史导入 6 位");
+    expect((await page.getByTestId("pool-hist-n").innerText()).trim()).toBe("不含已隐藏的 6 位");
     await 框.click();
     expect((await 去()).at(-1)).toContain("hist=1");
     // 勾上后重画：开关是勾的、N 不摆
@@ -378,7 +378,7 @@ it("公海页：隐藏数为 0 且未勾时不显示「显示历史导入」开�
     const 框 = b.page.getByRole("checkbox", { name: "显示历史导入" });
     expect(await 框.count()).toBe(1);
     expect(await 框.isChecked()).toBe(false);
-    expect((await b.page.getByTestId("pool-hist-n").innerText()).trim()).toBe("已隐藏历史导入 3 位");
+    expect((await b.page.getByTestId("pool-hist-n").innerText()).trim()).toBe("不含已隐藏的 3 位");
     expect(b.errors).toEqual([]);
   } finally { await b.page.close(); }
 

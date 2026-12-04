@@ -31,6 +31,7 @@ import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import FollowRangeFilter from "@/components/FollowRangeFilter";
+import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import { 跟进档们, 跟进档叫法, 是跟进档 } from "@/lib/enterprise/pool-follow-filter";
 import { useCustomFilters } from "@/components/CustomFilters";
 import { PageHead, RowLink } from "@/components/ui";
@@ -58,7 +59,7 @@ type Props = {
   属性数: Record<公海属性 | "全部", number>;
   截断: boolean;
   库里有: boolean;
-  /** 默认隐藏了几位历史导入的客户（E-679）：只有公海页平常的样子（客户行在库里分页那条路）才给，没给 = 渠道名单，不摆开关；开了「显示历史导入」或有关键词时是 0 */
+  /** 默认隐藏了几位历史导入的客户（E-679）：只有公海页平常的样子（客户行在库里分页那条路）才给，没给 = 渠道名单，不摆开关；开了「显示历史导入」时是 0（带关键词也照藏，E-829） */
   隐藏历史数?: number;
   /**
    * projChannel / phase：渠道名单（渠道页「另 M 条在公海」点进来）；不进筛选栏，页头挂一枚能关掉的标签。
@@ -968,10 +969,10 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 历史开关 = 隐藏历史数 === undefined || (隐藏历史数 === 0 && f.hist !== "1") ? undefined : (
     <span className="pool-hist nowrap">
       <Checkbox checked={f.hist === "1"} onChange={(e) => apply({ hist: e.target.checked ? "1" : "" })}
-        title="历史导入的、还没人领走也没人跟进过的公海客户默认不列；勾上就和以前一样全列">
+        title="历史导入的、还没人领走也没人跟进过的公海客户默认不列（搜索时也一样）；勾上就和以前一样全列">
         显示历史导入
       </Checkbox>
-      {f.hist !== "1" && 隐藏历史数 > 0 && <span className="pool-n" data-testid="pool-hist-n">已隐藏历史导入 {数(隐藏历史数)} 位</span>}
+      {f.hist !== "1" && 隐藏历史数 > 0 && <span className="pool-n" data-testid="pool-hist-n">{不含已隐藏句(隐藏历史数, 数)}</span>}
     </span>
   );
 

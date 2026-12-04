@@ -477,8 +477,9 @@ export async function 读公海页(me: { id: string; name: string; role?: string
  * 可见范围、原负责人回避、历史导入隐藏、客户 + 项目行并法都是公海页那套，不另写一份；
  * 公海页只认客户名、简称、编号、项目名，搜号码不中——号码在公海里本来就打码，搜号码时这里数 0、不出提示
  */
-export async function 公海页能搜到几位(me: { id: string; name: string; role?: string }, keyword: string | undefined): Promise<number> {
-  return (await 读公海页(me, { keyword: (keyword ?? "").trim() }, 1, 1)).总数;
+export async function 公海页能搜到几位(me: { id: string; name: string; role?: string }, keyword: string | undefined): Promise<{ 总数: number; 隐藏数: number }> {
+  const 页 = await 读公海页(me, { keyword: (keyword ?? "").trim() }, 1, 1);
+  return { 总数: 页.总数, 隐藏数: "隐藏历史数" in 页 ? 页.隐藏历史数 : 0 };
 }
 
 /**
@@ -592,6 +593,16 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
 }
 
 /**
+ * 带关键词、默认隐藏生效时（E-829）：关键词整句现数，默认（排掉被隐藏的）和开关打开各数一遍，被隐藏数 = 两者合计之差（同 拆开数分组带隐 的口径）。
+ * 两句各自带回避的人（排掉）、关键词、来源等全部筛选，和公海页同一套
+ */
+export async function 现数分组带隐(筛: 客户行筛): Promise<{ 默认: 分组行[]; 隐藏数: number }> {
+  const [默认, 全] = await Promise.all([现数分组(筛), 现数分组({ ...筛, 显示历史导入: true })]);
+  const 合 = (xs: readonly 分组行[]) => xs.reduce((a, g) => a + Number(g.n), 0);
+  return { 默认, 隐藏数: Math.max(0, 合(全) - 合(默认)) };
+}
+
+/**
  * 公海页（没渠道名单）：客户行在库里、项目行在内存里，口径和 筛排 一样（tests/ent-unified-pool-paging.test.ts 拿改前的内存写法对拍）。
  *   - 客户行：按 (属性, 快捷, 号码不全) 分组数一次，页签数 / 快捷数 / 总数 / 号码不全数都从这张表加；这一页按排序取一段，再按 id 取这一页的资料
  *   - 项目行：照旧取全（量小），筛排 筛、并、排、数
@@ -612,7 +623,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
     回避掉的公海客户(),
-    sp.显示历史导入 === "1" || 词 ? Promise.resolve(false) : 库里有历史隐藏标记(),
+    sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
     词 ? 查客户的项目(框客户).then((们) => {
       const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
@@ -622,8 +633,8 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);
   const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
-  // 默认隐藏生效（没开开关、没关键词）：各组数和「已隐藏 N 位」一趟出；否则照旧
-  const 带隐 = !词 && 要隐藏历史(筛) ? await 拆开数分组带隐(筛) : null;
+  // 默认隐藏生效（没开开关，带不带关键词都一样，E-829）：各组数和「不含已隐藏的 N 位」一趟出；有关键词的整句现数两份（默认、开关打开）
+  const 带隐 = 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
   const 组 = (带隐 ? 带隐.默认 : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
@@ -697,7 +708,7 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const 这页 = await 补这一页(me, 骨这页, 页行);
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 总数
     : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
-  // 已隐藏历史导入 N 位：只在隐藏生效时（没开开关、没关键词）有，同一套筛选下比开关打开少的那几位，和各组数一趟出（拆开数分组带隐）
+  // 不含已隐藏的 N 位：只在隐藏生效时（没开开关）有，同一套筛选下比开关打开少的那几位，和各组数一趟出（拆开数分组带隐）
   const 隐藏历史数 = 带隐 ? 带隐.隐藏数 : 0;
   // 库里有：不看筛选，公海里有没有这个人看得到的行（默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
   const 库里有 = 骨.行.length > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进 ? 组.length > 0 || (隐藏历史数 > 0) : await 有公海客户(排掉));
