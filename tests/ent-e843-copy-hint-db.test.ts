@@ -42,6 +42,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 二期起键, 首条起键, 首条状态of } from "@/lib/enterprise/tri-state-quota";
+import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveFollowUp, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
@@ -350,6 +351,26 @@ describe("读法的取数范围 = 保存后打标的范围：读法「复制」�
     const 同 = await 以谁的身份(丙, () => 记项目沟通Action(项目, { type: "PHONE", content: 句, occurredAt: 时刻(), 售后回访: true } as never));
     expect(同).toMatchObject({ ok: true });
     expect(await 有标记((同 as { followUpId: string }).followUpId)).toBe(false);
+  });
+  it.each([
+    ["录音", { name: "通话.mp3", mime: "audio/mpeg", sha256: "a1" }],
+    ["聊天记录", { name: "聊天.txt", mime: "text/plain", tag: "聊天记录", sha256: "a2" }],
+  ])("交付结清项目负责人（销售丙）+ 客户在同事乙名下：刚存的无意义短句后传%s附件，无效标记被清掉、固化结论变有效（本条按 id 取要看全部）", async (_名, 附件) => {
+    await 记一条(句);
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    await prisma.project.update({ where: { id: 项目 }, data: { ownerId: 丙, result: "交付结清" } });
+    忘掉企业版范围();
+    mocks.user = { ...mocks.user, id: 丙 };
+    const 存 = await 以谁的身份(丙, () => 记项目沟通Action(项目, { type: "PHONE", content: "好的收到谢谢", occurredAt: 时刻(), 售后回访: true } as never));
+    expect(存).toMatchObject({ ok: true });
+    const id = (存 as { followUpId: string }).followUpId;
+    expect((await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } }))?.reason).toBeTruthy();
+    expect((await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: id } })).ok).toBe(false);
+    await prisma.attachment.create({ data: { followUpId: id, size: 1, userId: 丙, ...附件 } });
+    // 后传附件后重判：和上传路径一样在丙的限定层里调（本条与附件按 id 取都得看全部）
+    expect(await 以谁的身份(丙, () => 记无效标记(prisma, id))).toBeNull();
+    expect(await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } })).toBeNull();
+    expect((await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: id } })).ok).toBe(true);
   });
 });
 
