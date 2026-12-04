@@ -130,6 +130,26 @@ export async function 合并异议of(userId: string, mergeId: string, 现在: Da
   return r ? { id: r.id, 状态: r.status, 过期: r.expiresAt < 现在, 剩几天: 剩几天(r.expiresAt, 现在) } : null;
 }
 
+/** 撤销提示用：有行就给出 id，并标明是不是已经提过、在等裁定 */
+export type 项目异议口 = { id: string; 待裁定: boolean };
+
+/**
+ * 撤销提示「有争议走异议」要不要出：这位用户对这个项目有没有此刻还有用的异议行（待裁定，或可提且没过期）。
+ * 转让类行 projectId = 被随客户转走的项目。合并类只认被并走的项目（targetKey）：留下项目那头的提示讲的是拿回留下的项目，不能链到「被并入」那一行。
+ * 没有 = null
+ */
+export async function 项目异议入口of(userId: string, projectId: string, 现在: Date = new Date()): Promise<项目异议口 | null> {
+  const r = await prisma.entTransferObjection.findFirst({
+    where: {
+      objectorUserId: userId,
+      OR: [{ kind: "项目", projectId }, { kind: 合并异议类, targetKey: projectId }],
+      AND: [{ OR: [{ status: 异议待裁定 }, { status: 异议可提, expiresAt: { gte: 现在 } }] }],
+    },
+    orderBy: { createdAt: "desc" }, select: { id: true, status: true },
+  });
+  return r ? { id: r.id, 待裁定: r.status === 异议待裁定 } : null;
+}
+
 export type 异议行 = {
   id: string; 类别: "客户" | "项目" | "项目合并"; 对象: string; 状态: string; 操作人: string; 新负责人: string;
   转让于: string; 截止: string; 剩几天: number; 过期: boolean;

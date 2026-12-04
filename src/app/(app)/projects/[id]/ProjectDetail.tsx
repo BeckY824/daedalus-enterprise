@@ -84,10 +84,13 @@ import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
 import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
+import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目 } from "../actions";
+import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间 } from "../actions";
+import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
@@ -193,7 +196,7 @@ export type 项目详情 = {
    * 要下一步 = 记沟通必须填下一步时间；能记沟通 = 企业版里的负责人或已进组的组员（11-17），在推（不在公海、没结局；不是企业版照原来去客户页记）
    * nextStepText = 下一步做什么（10-29 起记沟通时自己写一句话，时间可空）；老数据只有时间没有这句，就只摆时间
    */
-  nextStepAt: string | null; nextStepText?: string | null; 回收日: string | null;
+  nextStepAt: string | null; /** F-062：顶部显示用的「YYYY-MM-DD HH:mm」（北京墙钟），老 00:00 = 08:30 */ nextStepShow?: string | null; /** 能直接改这一格的时刻（服务端算好）；不给 = 纯文字 */ 能改下一步时间?: boolean; nextStepText?: string | null; 回收日: string | null;
   /** 线索在验证中（X-78）：不参与超时回收，回收日那格写「验证中，不回收」（page.tsx） */
   验证不收?: boolean;
   /** 企业版记沟通时预演回收日的底子（page.tsx，lib/enterprise/recycle-text.ts 预演回收日）；算不准（规则关着、配了必填会自动推）= null，弹窗里不写那一句 */
@@ -1848,13 +1851,15 @@ export default function ProjectDetail({
       {p.historyOwners.length > 0 && (
         <div {...资料行()}><span {...键}>历史</span><span className="proj-one" title={`历史负责人（把这个项目放回过公海的人）：${p.historyOwners.join("、")}`}>{p.historyOwners.join("、")}</span></div>
       )}
-      {(p.nextStepText || p.nextStepAt) && !p.pooled && (
+      {(p.nextStepText || p.nextStepAt || p.能改下一步时间) && !p.pooled && (
         <div {...资料行()}>
           <span {...键}>下一步</span>
           <span className="proj-one">
             {p.nextStepText}
-            {p.nextStepText && p.nextStepAt && <span style={{ color: "var(--text-muted)" }}> · </span>}
-            {p.nextStepAt && <span style={p.nextStepText ? { color: "var(--text-muted)", whiteSpace: "nowrap" } : undefined}>{p.nextStepAt}</span>}
+            {p.nextStepText && (p.nextStepAt || p.能改下一步时间) && <span style={{ color: "var(--text-muted)" }}> · </span>}
+            {p.能改下一步时间
+              ? <下一步时刻 projectId={p.id} 墙钟={p.nextStepShow ?? null} 能改 存={改项目下一步时间} />
+              : p.nextStepAt && <span style={p.nextStepText ? { color: "var(--text-muted)", whiteSpace: "nowrap" } : undefined}>{p.nextStepShow ?? p.nextStepAt}</span>}
           </span>
         </div>
       )}
@@ -2816,7 +2821,7 @@ function EditFollowModal({ projectId, f, 外贸, 要下一步 = false, 限时到
           </div>
           <div data-fk="下一步时间">
             <格标签 名="下一步时间" 必填={要下一步} />
-            <DatePicker aria-label="下一步时间" className="proj-fu-full" status={格错("下一步时间") ? "error" : undefined} value={下一步时间 ? dayjs(下一步时间) : null} disabledDate={(x) => x.isBefore(dayjs(), "day")} onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD") : null)} />
+            <DatePicker aria-label="下一步时间" className="proj-fu-full" {...下一步选择器属性()} status={格错("下一步时间") ? "error" : undefined} value={下一步时间 ? dayjs(选择器取值(下一步时间)) : null} disabledDate={(x) => x.isBefore(dayjs(), "day")} onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD HH:mm") : null)} />
             {错行("下一步时间")}
             <div className="fm-help">{要下一步 ? "" : "可不填；"}改了会同步到项目上的下一步</div>
           </div>
@@ -2917,7 +2922,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   const [content, setContent] = useState("");
   const [下一步文字, set下一步文字] = useState("");
   // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，可改可清；和客户页记沟通、建档向导同一个默认
-  const [下一步时间, set下一步时间] = useState<string | null>(() => dayjs().add(3, "day").format("YYYY-MM-DD"));
+  const [下一步时间, set下一步时间] = useState<string | null>(() => 几天后默认钟点(3));
   /** 下次回访（E-283）：售后态、能排的人才摆；默认空 = 不排 */
   const [下次回访, set下次回访] = useState<string | null>(null);
   const 摆下次回访 = 售后 && !!p.能排下次回访;
@@ -2980,7 +2985,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
     if (填.content) setContent(填.content);
     if (填.occurredAt) setOccurredAt(填.occurredAt);
     if (填.下一步) set下一步文字(填.下一步);
-    if (填.下一步时间) set下一步时间(填.下一步时间);
+    if (填.下一步时间) set下一步时间(补默认钟点(填.下一步时间));
     const 摘要 = [填.type && "方式", 填.occurredAt && "时间", 填.content && "内容", 填.下一步 && "下一步", 填.下一步时间 && "下一步时间"].filter(Boolean);
     set解析({ 起, 结果: 摘要.length ? `已预填：${摘要.join(" · ")}，核对无误再保存` : "没认出能填的，手动填吧" });
   };
@@ -3236,15 +3241,16 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           <格标签 名="下一步时间" 必填={p.要下一步} />
           <DatePicker
             aria-label="下一步时间"
+            {...下一步选择器属性()}
             status={格错("下一步时间") ? "error" : undefined}
             style={{ width: "100%" }}
-            value={下一步时间 ? dayjs(下一步时间) : null}
+            value={下一步时间 ? dayjs(选择器取值(下一步时间)) : null}
             disabledDate={(x) => x.isBefore(dayjs(), "day")}
-            onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD") : null)}
+            onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD HH:mm") : null)}
           />
           <Space size={4} wrap style={{ marginTop: 6 }}>
             {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-              const 日 = dayjs().add(天, "day").format("YYYY-MM-DD");
+              const 日 = 几天后默认钟点(天);
               return <Button key={名} size="small" type={下一步时间 === 日 ? "primary" : "default"} ghost={下一步时间 === 日} aria-pressed={下一步时间 === 日} onClick={() => set下一步时间(日)}>{名}</Button>;
             })}
           </Space>

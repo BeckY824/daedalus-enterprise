@@ -209,3 +209,8 @@ export function 引号里的号码型名<T extends string | null | undefined>(s:
     return 码 === 内 ? 全 : `「${码}」`;
   }) as T;
 }
+
+/** 公海里的客户名：整串是号码才打码，正常名字原样；不在公海原样返回。纯函数放这里（客户端打包用得到），phone-mask 再导出 */
+export function 公海名打码<T extends string | null | undefined>(name: T, 在公海: boolean): T {
+  return 在公海 && name ? 号码型名打码(name) : name;
+}

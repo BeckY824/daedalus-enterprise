@@ -55,9 +55,7 @@ export function 联系方式脱敏(号: (p: string | null) => string | null, 在
  * 公海里的客户名：整串是号码才打码（号码型名打码），正常名字原样。不在公海原样返回。
  * 和号码用同一个「在不在公海」判断，不另起口径。管理角色没有例外。
  */
-export function 公海名打码<T extends string | null | undefined>(name: T, 在公海: boolean): T {
-  return 在公海 && name ? 号码型名打码(name) : name;
-}
+export { 公海名打码 } from "@/lib/pool-phone-mask";
 
 /**
  * 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表。

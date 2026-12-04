@@ -101,6 +101,7 @@ import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 截止说法, 已过期 } from "@/lib/deadline";
+import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import { 金额, 金额或空, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
@@ -256,6 +257,7 @@ export default function RecordView({
   并入话 = null,
   疑似重复数 = 0,
   疑似重复只公海 = false,
+  存下一步,
 }: RecordProps) {
   // 「加跟进」= 团队版互看同事的客户；「全」= 企业版虚线下属的客户，跟进也不能记
   const 只读 = !!只读档 || 管理员只读;
@@ -1168,10 +1170,12 @@ export default function RecordView({
             {p.下一步文字 ? `${p.名} · ${p.下一步文字}` : p.名}
             <LinkPending />
           </Link>
-          {p.下一步 && (
-            <span className="rec-task-due" title={fmtDateTime(p.下一步)} style={{ color: 已过期(p.下一步) ? "var(--danger)" : undefined }}>
-              {截止说法(p.下一步)}
-            </span>
+          {(p.下一步 || (p.能改下一步 && 存下一步)) && (
+            p.能改下一步 && 存下一步
+              ? <下一步时刻 projectId={p.id} 墙钟={p.下一步墙钟 ?? null} 能改 存={存下一步} className="rec-task-due" />
+              : <span className="rec-task-due" title={fmtDateTime(p.下一步)} style={{ color: 已过期(p.下一步) ? "var(--danger)" : undefined }}>
+                  {截止说法(p.下一步)}
+                </span>
           )}
         </div>
       ))}

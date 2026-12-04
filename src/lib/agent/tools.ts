@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 订单展示金额 } from "@/lib/project/order-amount";
+import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
@@ -248,6 +248,44 @@ function 按渠道或触点(channel: string): Prisma.CustomerWhereInput {
 async function 读我(userId: string): Promise<{ id: string; role?: string }> {
   if (!企业版()) return { id: userId };
   return (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
+}
+
+const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
+const 合计说明按列出 = "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它";
+/** 条件把结局收成只有异常状态、合计又是空的：别让模型把空对象说成 0 元（E-789 r3） */
+const 异常不汇总说明 = "异常状态的项目不计业绩，不汇总金额";
+
+function 空则异常说明(合计: Record<string, number>, 只限异常: boolean, 否则: string): string {
+  return 只限异常 && Object.keys(合计).length === 0 ? 异常不汇总说明 : 否则;
+}
+
+/**
+ * 规格里结局条件是「等于 / 属于」，而且值全都是「异常状态」（含同名）。
+ * 别的结局、没写结局、运算不是等于或属于，都不算「只限异常」——合计刚好为空时仍用原来的说明。
+ */
+function 条件只限异常(规格: 查询规格, b: BusinessConfig): boolean {
+  if (规格.表 !== "项目") return false;
+  const 异常名 = new Set(同名们("异常状态"));
+  let 有结局 = false;
+  for (const c of 规格.条件) {
+    if (认字段("项目", c.字段, b).列 !== "result") continue;
+    有结局 = true;
+    if (c.运算 !== "等于" && c.运算 !== "属于") return false;
+    const 值们 = (Array.isArray(c.值) ? c.值 : c.值 == null ? [] : [String(c.值)]).map(String);
+    if (!值们.length || 值们.some((v) => !异常名.has(v))) return false;
+  }
+  return 有结局;
+}
+
+/**
+ * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
+ * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
+ */
+async function 订单金额合计(where: Record<string, unknown>, 只限异常 = false): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
+  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const);
+  const 合计: Record<string, number> = {};
+  for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
+  return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
 }
 
 export const TOOLS: Tool[] = [
@@ -890,6 +928,14 @@ export const TOOLS: Tool[] = [
       const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
+      // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
+      const 合计们 = 词
+        ? (() => {
+            const 合: Record<string, number> = {};
+            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
+            return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
+          })()
+        : await 订单金额合计(计数where, r === "异常状态");
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
@@ -898,6 +944,7 @@ export const TOOLS: Tool[] = [
         data: {
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
+          ...合计们,
           项目: 列.map((p) => ({
             id: p.id,
             名称: 公海名打码(p.name, !!p.customer.pool),
@@ -906,6 +953,8 @@ export const TOOLS: Tool[] = [
             节点: 显示节点名(p.node, 后售们.has(p.id), 字典),
             结局: p.result ?? "进行中",
             ...(p.result === "异常状态" && p.exceptionCategory ? { 异常类别: p.exceptionCategory.name } : {}),
+            // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成；金额照列，汇总订单金额用服务端的「订单金额合计」
+            ...(p.result === "异常状态" ? { 金额说明: "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算" } : {}),
             // 订单阶段以合同金额（合同币种）为准，合同金额空才用金额（lib/project/order-amount.ts）；商机、线索照旧
             "订单金额（合同优先）": 订单展示金额(p).数,
             币种: 订单展示金额(p).币种,
@@ -1101,7 +1150,7 @@ export const TOOLS: Tool[] = [
   proposeTool(
     "propose_lead",
     "建议新建一条线索。只知道名字也要提，留空的字段人会在卡片上补。卡上有「分配方式」一格（指定分配 / 自动分配 / 暂不分配等，市场成员默认自动分配），还有负责人、分配方向、指定分配时间、指定回复时间：人说要自动分配、分给谁、定时分，告诉他在卡上选好再确认，不要说卡上没有对应的填写位置。",
-    '{"name": "线索名称/姓名，不知道就空着；不要填号码", "contact": "联系人，可空；不要填号码", "numbers": [{"type": "手机/座机/微信/邮箱/WhatsApp/阿里国际站ID/传真/Telegram", "value": "号码"}], "source": "来源 / 渠道，人说了就原样给，可空", "status": "状态，可空", "remark": "备注，可空；需求、预算写这里；国家城市地址、职位、下一步、分给谁别写进来", "assignTo": "分给谁：人说了交给哪位同事就原样给姓名，可空", "country": "国家/地区，可空；给了城市就给上（国内给「中国」）", "province": "省/州，可空", "city": "城市，可空", "district": "区/县，可空", "address": "详细地址，可空", "position": "联系人职位，可空", "指定回复开始": "客户要求联系的开始时间 YYYY-MM-DD HH:mm，可空", "指定回复结束": "截止时间 YYYY-MM-DD HH:mm，可空", "nextAt": "下一步时间 YYYY-MM-DD，可空", "nextStep": "下一步计划，可空", "bizLine": "内贸/外贸/暂不分配，有把握才给", "regionTo": ["客户/联系人/项目：国家城市是谁的，说不清就不给（卡上默认勾客户所在区域，人可改）"], "reason": "一句话：为什么"}',
+    '{"name": "线索名称/姓名，不知道就空着；不要填号码", "contact": "联系人，可空；不要填号码", "numbers": [{"type": "手机/座机/微信/邮箱/WhatsApp/阿里国际站ID/传真/Telegram", "value": "号码"}], "source": "来源 / 渠道，人说了就原样给，可空", "status": "状态，可空", "remark": "备注，可空；需求、预算写这里；国家城市地址、职位、下一步、分给谁别写进来", "assignTo": "分给谁：人说了交给哪位同事就原样给姓名，可空", "country": "国家/地区，可空；给了城市就给上（国内给「中国」）", "province": "省/州，可空", "city": "城市，可空", "district": "区/县，可空", "address": "详细地址，可空", "position": "联系人职位，可空", "指定回复开始": "客户要求联系的开始时间 YYYY-MM-DD HH:mm，可空", "指定回复结束": "截止时间 YYYY-MM-DD HH:mm，可空", "nextAt": "下一步时间 YYYY-MM-DD 或 YYYY-MM-DD HH:mm，可空；人没说钟点就只给日期，不要编钟点", "nextStep": "下一步计划，可空", "bizLine": "内贸/外贸/暂不分配，有把握才给", "regionTo": ["客户/联系人/项目：国家城市是谁的，说不清就不给（卡上默认勾客户所在区域，人可改）"], "reason": "一句话：为什么"}',
     "add_lead",
     { needsCustomer: false },
   ),
@@ -1235,9 +1284,10 @@ export const TOOLS: Tool[] = [
         const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }) : null;
         // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
         if (我 !== null || (提成表 && (企业版() || 本人?.role !== "ADMIN"))) {
-          const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+          const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
           // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；项目表上有「提成已线下结清时间」「提成待判定时间」可查
-          let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt))).map((p) => p.id);
+          // 结局是「异常状态」的（作废、纠纷取消、项目停滞，E-789）同样不算提成，两张表都不列（改回进程后再出现）
+          let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt || p.result === "异常状态"))).map((p) => p.id);
           if (提成表 && 本人) {
             const org = await 读组织();
             const 组员 = await prisma.projectMember.findMany({ where: { projectId: { in: ids }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } });
@@ -1375,9 +1425,12 @@ export const TOOLS: Tool[] = [
           ]),
         ),
       );
+      // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
+      // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。
+      const 项目合计 = 规格.表 === "项目" ? await 订单金额合计(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 条件只限异常(规格, ctx.b)) : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见 },
+        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(项目合计 ?? {}) },
       };
     },
   },

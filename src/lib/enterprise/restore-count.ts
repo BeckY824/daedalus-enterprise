@@ -21,11 +21,28 @@ export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "cus
 }
 
 /**
+ * 这位客户还在项目公海里的项目：入池最晚的一条（pooledAt），同一刻取 id 较小的。
+ * 和公海列表并客户行（unified-pool.ts 并客户池）同一条序。没有回 null，调用方再等本事务补的培育。
+ * 要在删公海行、带走项目公海之前调（之后 pooledAt 就空了）。调用方已在 看全部 里。
+ */
+export async function 仍在项目公海的最晚一条(tx: Pick<Prisma.TransactionClient, "project">, customerId: string): Promise<string | null> {
+  const p = await tx.project.findFirst({
+    where: { customerId, pooledAt: { not: null } },
+    orderBy: [{ pooledAt: "desc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  return p?.id ?? null;
+}
+
+/**
  * 公海页分配（分配公海 / 分配公海项目）分恢复过的客户：像整包指定分配一样查满额、写一行 counted=true 的分配记录（月份、方式同 分项目给）。
- * 满了回一句原因（调用方当没分到 / 整批拦），没满或不限额返回 null。必须在客户公海那一行删掉之前调
+ * 满了回一句原因（调用方当没分到 / 整批拦），没满或不限额返回 null。必须在客户公海那一行删掉之前调。
+ * 出参：要事后按这行 id 补项目号时传一个空对象，写下后 行id 有值。不传就不写。返回值仍是原因句或 null，id 不会被当成失败。
  */
 export async function 记恢复分配(
-  tx: Prisma.TransactionClient, a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean },
+  tx: Prisma.TransactionClient,
+  a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean },
+  出参?: { 行id?: string },
 ): Promise<string | null> {
   const 月 = 月份();
   if (a.查额) {
@@ -33,8 +50,9 @@ export async function 记恢复分配(
     const 配额 = await 配额of(a.给, tx);
     if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
   }
-  await tx.entLeadAssign.create({
+  const 行 = await tx.entLeadAssign.create({
     data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way },
   });
+  if (出参) 出参.行id = 行.id;
   return null;
 }

@@ -4,7 +4,7 @@ import { dayjs } from "@/lib/utils";
 import { 分组, 分组日键, 组名, 每批, type 组 } from "@/lib/plans-groups";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
 /**
  * 跟进计划页一页取多少（2026-10-24 企业版压测）。
  *
