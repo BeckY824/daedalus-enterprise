@@ -449,7 +449,7 @@ async function 记到已有客户(
   if (客.salesOwnerId !== me.id || 卡名键.length < 2 || 名键(客.name) !== 卡名键) {
     const 撞 = await 客户名查重(me.id, await 读的我(defaultClient), p.name ?? "");
     if (!撞) return { ok: false, error: "卡上的客户名对不上你名下的这位客户，没记上：请在卡上重新确认" };
-    return { ok: false, error: 名撞说法(撞), ...("我名下" in 撞 ? { 我名下客户: { id: 撞.我名下.客户id, 名: 撞.我名下.客户名 } } : {}) };
+    return { ok: false, error: 名撞说法(撞, undefined, false), ...("我名下" in 撞 ? { 我名下客户: { id: 撞.我名下.客户id, 名: 撞.我名下.客户名 } } : {}) };
   }
   const 落 = await 落到渠道(卡.渠道id, me);
   if (!落.ok) return { ok: false, error: 落.error };

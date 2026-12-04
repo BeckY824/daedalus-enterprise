@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 创建人只读看, 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
+import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 原负责人回避, 回避豁免, 一批id数, 项目放回人们 } from "./pool-owner";
+import { 创建人只读看带豁免, 原负责人回避, 回避豁免, 一批id数, 项目放回人们 } from "./pool-owner";
 import { 看得到的客户 } from "./db";
 import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "./customer-detail-href";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
@@ -39,7 +39,7 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
     : new Set<string>();
   for (const r of 行) {
     if (市场挡.has(r.id) || (!看得到.has(r.customerId) && !仅项目.has(r.id))) continue;
-    if (!能看项目(me, 带已加入(r), org) || 创建人只读看(me, 带已加入(r), org)) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页
+    if (!能看项目(me, 带已加入(r), org) || (await 创建人只读看带豁免(prisma, me, 带已加入(r), org))) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页
     if (r.pooledAt && 上一任 && (上一任.get(r.id) ?? (r.ownerId || null)) === me.id) continue;
     原.set(r.id, 客户页项目地址(r.customerId, r.id));
   }

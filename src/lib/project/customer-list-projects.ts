@@ -35,7 +35,7 @@ async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
       members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
-  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点
+  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt: null，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
   return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
@@ -181,6 +181,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
       `SELECT m."projectId" FROM "ProjectMember" m WHERE m."userId" = ? AND m."inviteStatus" = 'JOINED'`, me.id,
     )).map((m) => m.projectId));
     const 能看 = 候选.filter((p) => {
+      // 候选 SQL 已限 pooledAt IS NULL、q 也固定 pooledAt: null：没有公海项目，回避下靠创建人豁免恒假，不用传第 4 参数（E-850 同单核过）
       const q = {
         ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
         已加入: 加入了.has(p.id) ? [me.id] : [],

@@ -51,12 +51,26 @@ export function 去格式(值: string): string {
  * 「不是同一客户」放行（E-850）：这个人 24 小时内对这几位客户点过确认卡「否」（填理由新建）= 撞的客户全在其中才放行，
  * 建档向导后面的号码查重、事务里再查都认这条，不再按号码重复拦。ids 空 = 没撞 = 不用放行（false）；只要有一位没点过否就不放行
  */
-export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string): Promise<boolean> {
+/**
+ * 这个人对这个号码有没有「已批准」的二次新建申请（E-850 r3：批准即放行）：限本人、同号规整键（加空格、+86 一样）、
+ * 批准时刻在 30 天内（同 判二次新建 的有效期）；驳回 / 待审批不算，别人的批准不算
+ */
+export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<boolean> {
+  if (!企业版() || !号值) return false;
+  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
+  const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
+  return !!g;
+}
+export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
+  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
+  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
   const 行们 = await 分段查([...ids], (段) => db.entDupeHit.findMany({ where: { userId: 我id, customerId: { in: 段 }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } }, select: { customerId: true, keyValue: true } }));
   // 绑号码：给了号码就只认点「否」时撞的是同一个号码（规整后比），换号不放行
-  const 好 = 号值 ? 去格式(号值) : null;
-  const 有 = new Set(行们.filter((r) => !好 || 去格式(r.keyValue) === 好).map((r) => r.customerId));
+  // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
+  const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
+  const 比 = typeof 号值 === "function" ? 号值 : null;
+  const 有 = new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
   return ids.every((id) => 有.has(id));
 }
 export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_counted";

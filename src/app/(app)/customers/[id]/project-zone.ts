@@ -4,8 +4,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
-import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
-import { 创建人只读看, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 创建人只读看带豁免, 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的 } from "@/lib/enterprise/market-view-db";
@@ -47,7 +47,7 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
   const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
   const 能看们 = new Set<string>();
   // 只靠「自己是创建人」才看得到的（E-846 只读视图）不进客户页项目区页签：客户页会摆客户名下的项目，只读视图只给项目详情
-  for (const r of 行们) if (能看项目(me, 带已加入(r), org) && !创建人只读看(me, 带已加入(r), org)) 能看们.add(r.id);
+  for (const r of 行们) if (能看项目(me, 带已加入(r), org) && !(await 创建人只读看带豁免(prisma, me, 带已加入(r), org))) 能看们.add(r.id);
   return 能看们;
 }
 

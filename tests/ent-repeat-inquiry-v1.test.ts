@@ -79,6 +79,24 @@ describe("确认卡结果记台账", () => {
     expect(await 撞的都点过否(prisma, x.乙.id, [x.客户.id])).toBe(true);
     expect(await 撞的都点过否(prisma, x.乙.id, [])).toBe(false);
   });
+  it("已批准的二次新建申请放行（E-850 r3）：本人 + 同号规整键 + 30 天内；驳回 / 待审批 / 他人批准 / 过期都不放行", async () => {
+    const x = await 现场();
+    const 建 = (userId: string, status: string, 号 = "13800138000", decidedAt: Date | null = new Date()) => prisma.entRepeatCreateGate.create({ data: { numberValue: 号, userId, payload: "{}", prevAt: new Date(), approverId: x.负责人.id, status, decidedAt } });
+    const 过 = (号 = "13800138000") => 撞的都点过否(prisma, x.乙.id, [x.客户.id], 号);
+    expect(await 过()).toBe(false);
+    await 建(x.乙.id, "待审批", "13800138000", null);
+    expect(await 过()).toBe(false);
+    await 建(x.乙.id, "已拒绝");
+    expect(await 过()).toBe(false);
+    await 建(x.负责人.id, "已批准"); // 他人的批准不算
+    expect(await 过()).toBe(false);
+    await 建(x.乙.id, "已批准", "13900139000", new Date(Date.now() - 31 * 24 * 3600_000)); // 过期
+    expect(await 过("13900139000")).toBe(false);
+    await 建(x.乙.id, "已批准");
+    expect(await 过()).toBe(true);
+    expect(await 过("+86 138 0013 8000")).toBe(true);
+    expect(await 过("13700137000")).toBe(false);
+  });
 });
 
 describe("活跃支", () => {

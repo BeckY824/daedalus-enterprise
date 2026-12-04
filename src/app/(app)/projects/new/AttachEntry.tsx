@@ -35,7 +35,7 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
  * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
  */
 export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是 }: { 露出: 撞号露出; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
-  const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? null);
+  const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? (露出.二次新建已批准 ? "填理由新建" : null));
   const [选否, set选否] = useState(false);
   const [理由, set理由] = useState("");
   const [忙, set忙] = useState(false);
@@ -86,6 +86,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
           <Button size="small" data-testid="repeat-no-submit" loading={忙} onClick={() => void 交(false)}>确认不是，继续新建</Button>
         </Space>
       )}
+      {露出.二次新建已批准 && !话 && <div role="status" data-testid="repeat-approved" className="cd-transfer-sent">你的二次新建申请已批准，可以直接保存新建</div>}
       {话 && (话.错 ? <div role="alert" className="cd-task-err">{话.字}</div> : <div role="status" className="cd-transfer-sent">{话.字}</div>)}
     </div>
   );

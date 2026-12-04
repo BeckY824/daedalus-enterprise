@@ -170,6 +170,58 @@ describe("saveCustomer 新建按名字挡", () => {
   });
 });
 
+describe("saveCustomer 名撞点「不是」后服务端放行（E-850）", () => {
+  /** 乙先查名字撞上（台账一行），再按确认卡点「不是」+ 理由 */
+  async function 撞后点不是(x: Awaited<ReturnType<typeof 现场>>, 谁: 人 = x.乙) {
+    const r = await 作为(谁, () => saveCustomer(新客户("编的客户甲", 谁.id) as never));
+    if (r.ok || !r.撞号 || !("撞" in r.撞号)) throw new Error("没撞上");
+    return r.撞号.撞.撞号id as string;
+  }
+  const 点不是 = (hitId: string) => prisma.entDupeHit.update({ where: { id: hitId }, data: { repeatChoice: "填理由新建", repeatReason: "不是同一客户，编的理由" } });
+
+  it("名撞 -> 本人点不是 + 理由 -> saveCustomer 放行建出来", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x));
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.customer.count()).toBe(2);
+  });
+
+  it("没点不是 -> 照拦", async () => {
+    const x = await 现场();
+    await 撞后点不是(x);
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("他人点的不算：丙点了不是，乙仍被拦", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x, x.丙));
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("超 24 小时不算", async () => {
+    const x = await 现场();
+    const id = await 撞后点不是(x);
+    await 点不是(id);
+    await prisma.entDupeHit.update({ where: { id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("换了名字不放行（点不是时撞的是别的名字）", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x));
+    await prisma.customer.create({ data: { name: "编的客户丙", phone: "", salesOwnerId: x.负责人.id } });
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户丙", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+  });
+});
+
 describe("号码那一半同一套", () => {
   it("查号码撞了有人在跟的：带上挂靠（负责人级别状态 + 台账），10 分钟内再查并成一行", async () => {
     const x = await 现场();

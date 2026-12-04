@@ -125,3 +125,47 @@ describe("E-857 本人放回公海的项目：项目列表也列出（金额 0�
     expect((await 列(同事)).map((r) => r.id)).not.toContain(自);
   });
 });
+
+describe("E-850 同单：创建人只读看带豁免（客户页项目区 / 直跳）+ 上一任放回人统一取法", () => {
+  it("客户页项目区：市场成员本人放回的公海项目不进页签、不露金额；别人放回的照旧进页签", async () => {
+    const { 读项目区, 客户页项目列表 } = await import("@/app/(app)/customers/[id]/project-zone").then((m) => ({ 读项目区: m.读项目区, 客户页项目列表: m.客户页项目列表 }));
+    const 自 = await 公海项目("区自放", 渠运, 渠运);
+    const 别 = await 公海项目("区别放", 渠运, 同事);
+    当(渠运);
+    const 区 = async (id: string) => {
+      const 客 = (await prisma.project.findUniqueOrThrow({ where: { id }, select: { customerId: true } })).customerId;
+      const 列表 = await 以谁的身份(渠运, () => 客户页项目列表(mocks.user as never, 客));
+      return 以谁的身份(渠运, () => 读项目区(mocks.user as never, 客, 列表 as never, null));
+    };
+    const 自区 = await 区(自);
+    expect(自区.页签们.map((t) => t.id)).not.toContain(自);
+    expect(JSON.stringify(自区)).not.toMatch(/888/);
+    expect((await 区(别)).页签们.map((t) => t.id)).toContain(别);
+  });
+
+  it("创建人只读看带豁免：行里没带 poolPrevOwnerId 也按库补查；非本人放回 = false", async () => {
+    const { 创建人只读看带豁免 } = await import("@/lib/project/pool-owner");
+    const 自 = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("补查自放", 渠运, 渠运) } });
+    const 别 = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("补查别放", 渠运, 同事) } });
+    const org = await 以谁的身份(渠运, async () => (await import("@/lib/enterprise/org")).权限组织());
+    const 谁 = { id: 渠运, role: "SALES" } as never;
+    const 行 = (p: typeof 自) => ({ ...p, 已加入: [] as string[], poolPrevOwnerId: undefined }) as never;
+    expect(await 以谁的身份(渠运, () => 创建人只读看带豁免(prisma, 谁, 行(自), org))).toBe(true);
+    expect(await 以谁的身份(渠运, () => 创建人只读看带豁免(prisma, 谁, 行(别), org))).toBe(false);
+  });
+
+  it("上一任放回人：poolPrevOwnerId 优先，空列退回 ownerId，都空 = null", async () => {
+    const { 上一任放回人 } = await import("@/lib/project/pool-owner");
+    expect(上一任放回人({ poolPrevOwnerId: "a", ownerId: "b" })).toBe("a");
+    expect(上一任放回人({ poolPrevOwnerId: null, ownerId: "b" })).toBe("b");
+    expect(上一任放回人({ poolPrevOwnerId: null, ownerId: "" })).toBeNull();
+    expect(上一任放回人({})).toBeNull();
+  });
+
+  it("无卡场景说法：名撞说法 有确认卡=false 不指向确认卡", async () => {
+    const { 名撞说法 } = await import("@/lib/enterprise/dupe-ledger");
+    const 撞 = { 撞: { 撞号id: null, 键类型: "客户名", 客户id: null, 客户名: "编的甲", 负责人: { 名: "小甲", 级别: "销售成员", 状态: "在职", 离职找: null } } } as never;
+    expect(名撞说法(撞)).toContain("确认卡");
+    expect(名撞说法(撞, "客户", false)).not.toContain("确认卡");
+  });
+});

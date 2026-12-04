@@ -29,7 +29,7 @@ import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 原负责人回避 } from "./pool-owner";
+import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
@@ -711,7 +711,7 @@ export async function 仅创建人ids(me: { id: string }, _where?: Prisma.Projec
   if (!候选.length) return new Set();
   const org = await 权限组织();
   const 出 = new Set<string>();
-  for (const r of 候选) if (创建人只读看(me as never, 带已加入(r), org, await 回避下靠创建人豁免(me as never, r, r.poolPrevOwnerId ?? null))) 出.add(r.id);
+  for (const r of 候选) if (创建人只读看(me as never, 带已加入(r), org, await 回避下靠创建人豁免(me as never, r, 上一任放回人(r)))) 出.add(r.id);
   return 出;
 }
 
@@ -774,7 +774,7 @@ async function 拼项目行(
   if (企 && 下一步组织) {
     for (const r of rows) {
       if (r.creatorId !== me.id || r.ownerId === me.id) continue;
-      if (创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织, r.pooledAt ? await 回避下靠创建人豁免(me as never, r, (r as { poolPrevOwnerId?: string | null }).poolPrevOwnerId ?? null) : false)) 仅创行.add(r.id);
+      if (创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织, r.pooledAt ? await 回避下靠创建人豁免(me as never, r, 上一任放回人(r as { poolPrevOwnerId?: string | null; ownerId?: string | null })) : false)) 仅创行.add(r.id);
     }
   }
   // 市场视角：等我拍板的市场复核那几条照旧能进详情（复核要看来龙去脉）；验证结果的「待」按规则实际交给谁算（同详情页）

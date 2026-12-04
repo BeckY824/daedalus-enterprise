@@ -41,7 +41,8 @@ export async function 撞号说法详(
   const 撞 = 企业版() && 键 ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id, "拦截", 入口) : null;
   const 带 = 撞 ? { 撞 } : {};
   if (找谁) return { 话: `${依据} 已是同事名下的${客户}（${谁说}），请勿重复录入；${离职负责人说法(找谁)}`, ...带 };
-  return { 话: 同事撞号说法(依据, 谁说, 客户, 企业版()), ...带 };
+  // 带回了撞（界面摆确认卡）才指向确认卡；没带（无卡场景，E-850 同单）说请找负责人
+  return { 话: 同事撞号说法(依据, 谁说, 客户, 企业版() && !!撞), ...带 };
 }
 
 export async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string): Promise<string> {

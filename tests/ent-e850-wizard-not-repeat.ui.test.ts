@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "ent-e850-wizard-not-repeat", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
-  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async(...a)=>{(window.__调||=[]).push(['确认',a]);return {ok:true,提示:'已记下「不是同一客户」的理由，可以继续新建',可新建:true}};export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>({ok:true,状态:'重复',提示:'销售甲某已有该客户信息',值:v,归属地:null,撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null},挂靠:{撞号id:'h1',键类型:'手机号',客户id:null,客户名:null,负责人:{姓名:'销售甲某',级别:'销售成员',状态:'在职'},客户状态:'活跃'}});export const 查客户名=async()=>(window.__名撞?{ok:true,撞:{撞:{撞号id:'h2',键类型:'客户名',客户id:null,客户名:null,负责人:{姓名:'销售甲某',级别:'销售成员',状态:'在职'},客户状态:'活跃'}},提示:'客户名重复'}:{ok:true,撞:null});export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async(...a)=>{(window.__调||=[]).push(['确认',a]);return {ok:true,提示:'已记下「不是同一客户」的理由，可以继续新建',可新建:true}};export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>({ok:true,状态:'重复',提示:'销售甲某已有该客户信息',值:v,归属地:null,撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null},挂靠:{撞号id:'h1',键类型:'手机号',客户id:null,客户名:null,负责人:{姓名:'销售甲某',级别:'销售成员',状态:'在职'},客户状态:'活跃',...(window.__已批准?{二次新建已批准:true}:{})}});export const 查客户名=async()=>(window.__名撞?{ok:true,撞:{撞:{撞号id:'h2',键类型:'客户名',客户id:null,客户名:null,负责人:{姓名:'销售甲某',级别:'销售成员',状态:'在职'},客户状态:'活跃'}},提示:'客户名重复'}:{ok:true,撞:null});export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
@@ -96,5 +96,18 @@ it("对照：确认卡摆着、没点「不是」：保存不交（照旧拦）"
     await 框.getByRole("button", { name: /^保\s*存/ }).click();
     await page.waitForTimeout(600);
     expect((await 调(page)).find((x) => x[0] === "建档向导")).toBeUndefined();
+  } finally { await page.close(); }
+});
+
+it("二次新建已批准（r3）：重开向导输同号，确认卡显示已批准、不点「是 / 不是」直接保存放行；对照：未批准照拦（上一条）", async () => {
+  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __已批准: true });
+  try {
+    const 框 = page.getByRole("dialog");
+    await 选(page, "分配方式", "自动分配");
+    await 填齐(page);
+    await 框.getByTestId("repeat-approved").waitFor();
+    await 框.getByRole("button", { name: /^保\s*存/ }).click();
+    await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
+    expect((await 调(page)).find((x) => x[0] === "确认")).toBeUndefined();
   } finally { await page.close(); }
 });

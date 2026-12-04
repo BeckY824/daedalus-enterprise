@@ -44,7 +44,7 @@ import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
-import { 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目放回人 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 项目放回人 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
@@ -174,7 +174,7 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   if (!能看项目(me, { ...p, 已加入 }, 组织)) return { 种: "无" };
   // 只靠创建人才进得来的（E-846）：留在项目页读只读视图，不跳客户页（客户页会摆客户名下别的项目、负责人）
   // 公海里本人放回的（E-857）：回避下靠创建人豁免才看得到的也算，同样留在项目页读只读视图
-  const 放回人 = p.pooledAt ? (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null) : null;
+  const 放回人 = p.pooledAt ? 上一任放回人({ poolPrevOwnerId: await 项目放回人(prisma, p.id), ownerId: p.ownerId }) : null;
   if (创建人只读看(me, { ...p, 已加入 }, 组织, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人))) return { 种: "留" };
   // 只负责项目的人（仅项目，lib/enterprise/project-only-customers.ts）：客户看不到也跳客户页，那边是受限客户详情
   if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
@@ -265,7 +265,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   if (企业版() && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
   // 项目创建人只读视图（E-846）：只靠「自己建的」才进得来；不能改、不能转，看不到底价 / 金额 / 提成 / 客户名下别的项目 / 客户负责人和级别
   // 公海里本人放回的（E-857）：按公海可见范围他本来被回避挡着、靠创建人豁免才看得到的，同样走只读视图（金额、合同金额、可开票金额、必填差都不露）
-  const 放回人0 = 企业版() && p.pooledAt ? (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null) : null;
+  const 放回人0 = 企业版() && p.pooledAt ? 上一任放回人({ poolPrevOwnerId: await 项目放回人(prisma, p.id), ownerId: p.ownerId }) : null;
   const 创建只读 = 企业版() && 创建人只读看(me, { ...p, 已加入 }, org, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人0));
   const 能改 = !创建只读 && 能管项目(me, p, org);
   const 能转 = !创建只读 && 能转让项目(me, p, org);

@@ -46,6 +46,7 @@ const 按人算 = cache(async (meId: string, role: string): Promise<Map<string, 
   const 表 = new Map<string, string[]>();
   for (const p of 候选) {
     if (看得到.has(p.customerId) || 市场挡.has(p.id)) continue;
+    // 候选已限 pooledAt: null（上面 where）：公海里的才有「回避下靠创建人豁免」，这里恒假，不用传第 4 参数（E-850 同单核过）
     if (!能看项目(me, 带已加入(p), org) || 创建人只读看(me, 带已加入(p), org)) continue; // 只靠创建人的（E-846）不算「仅项目」：客户不露
     表.set(p.customerId, [...(表.get(p.customerId) ?? []), p.id]);
   }
