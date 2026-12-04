@@ -13,7 +13,7 @@ import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 默认占�
  * 不 import 服务端动作：首页 AI 卡（ProposalCard）从 沟通可选项目 带回判定后 记下判定；别的框用 useFollowJudge 取。
  */
 /** 敷衍词 = 后台敷衍短句词表（②，服务端一起传来）；③ 24 小时内重复上一条客户端不判（只有服务端查得到上一条），保存后服务端回「短沟通」再醒目提示 */
-export type 判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[] };
+export type 判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number; 附件全算?: boolean } };
 
 /**
  * 改已有的一条：内容没动（去首尾空白比）时那一行不说——服务端只在内容改了时拦。例外：原来是任务 / 提醒、现在改成沟通类型，
@@ -35,10 +35,11 @@ const 听的 = new Set<() => void>();
 /** 规整服务端回来的（UI 测试桩回 {ok:true} 这类也接得住）：不像样的当没取到 */
 export function 规整判定(v: unknown): 判定须知 | null {
   if (!v || typeof v !== "object") return null;
-  const o = v as { 拦?: unknown; 占位词?: unknown; 敷衍词?: unknown };
+  const o = v as { 拦?: unknown; 占位词?: unknown; 敷衍词?: unknown; 门槛?: unknown };
+  const 门 = o.门槛 as { 字?: unknown; 词?: unknown; 附件全算?: unknown } | null | undefined;
   if (typeof o.拦 !== "boolean") return null;
   const 串们 = (a: unknown): string[] | undefined => (Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : undefined);
-  return { 拦: o.拦, 占位词: 串们(o.占位词) ?? 默认占位词, ...(串们(o.敷衍词) ? { 敷衍词: 串们(o.敷衍词) } : {}) };
+  return { 拦: o.拦, 占位词: 串们(o.占位词) ?? 默认占位词, ...(串们(o.敷衍词) ? { 敷衍词: 串们(o.敷衍词) } : {}), ...(门 && typeof 门.字 === "number" && typeof 门.词 === "number" ? { 门槛: { 字: 门.字, 词: 门.词, 附件全算: 门.附件全算 === true } } : {}) };
 }
 
 /** 一页共用一份：哪张框先取到就记下，别的框跟着用 */
@@ -65,7 +66,7 @@ type 行参数 = {
 
 /** 那一行的字（空内容、算有效、不是沟通 = null）：要放进 antd Form.Item extra 的先算字，null 就不给 extra（不留空行） */
 export function 意义话of(p: 行参数, 判定: 判定须知): string | null {
-  return 沟通意义提示(p.内容, p.类型, { 标题: p.标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 拦: 判定.拦 });
+  return 沟通意义提示(p.内容, p.类型, { 标题: p.标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 拦: 判定.拦 });
 }
 
 /**

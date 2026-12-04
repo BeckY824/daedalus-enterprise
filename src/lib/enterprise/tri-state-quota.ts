@@ -94,7 +94,18 @@ export function 占位式沟通(内容: string, 词们: readonly string[] = 默�
  * 判定词表：占位词表本身，数组上可挂一份敷衍短句词表（P-沟通-16 ②，读占位词 读出来时一起挂上，
  * 这样所有已经把占位词表递进来的地方（拨钟、额度、超时提醒、提示）不用改签名就一起认后台改的敷衍词）
  */
-export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null };
+export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null; 首条?: 首条门槛 | null };
+/**
+ * E-843 首条有效统一尺子：新门槛（中文最少字数、英文最少词数、附件认法）只对 createdAt ≥ 起 的沟通生效，历史沟通照老门槛（4 字 / 2 词）判，不重判。
+ * 「起」存在 Setting 首条起键（上线步骤预写，读路径不写库）；没存 = 不启用（全部照老门槛）。字数、词数、附件认法各一个设置项
+ */
+export type 首条门槛 = { 起: Date; 字: number; 词: number; 附件全算: boolean };
+export const 首条起键 = "entFirstValidStartAt";
+export const 首条字数键 = "entFirstValidMinChars";
+export const 首条词数键 = "entFirstValidMinWords";
+export const 首条附件全算键 = "entFirstValidAllAttach";
+export const 首条默认字数 = 10;
+export const 首条默认词数 = 5;
 /**
  * 二期启用时刻（P-沟通-16，总控 11-30 定）：新三条（凑字 / 敷衍短句 / 重复上一条）只对 createdAt ≥ 这个时刻的沟通生效，
  * 历史沟通照一期口径判（否则按内容判的 ①② 会回溯，让老客户的钟前移）。存在 Setting 这个键（值 = ISO 时刻字符串），
@@ -113,7 +124,30 @@ export const 敷衍词键 = "entTriFillerPhrases";
 export const 醒目无效话 = "这条不算有效沟通，也不会重置超时计时";
 
 /** 一条沟通的判定选项。重复上一条（③）要看同作者同客户的上一条，纯内容判不了，由调用方查好传进来（或读已存的标记） */
-export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null };
+export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null; 附件?: 沟通附件 };
+/** 这条沟通带的附件（调用方查好传进来）：录音 / 通话记录、图片（单张截图）、别的 */
+export type 沟通附件 = { 录音通话?: boolean; 图片?: boolean; 其它?: boolean };
+/** 这条沟通适用的字数 / 词数门槛：新门槛已启用且这条是启用后写的 = 新值，否则老 4 字 / 2 词（写入没传 = 正在填的新内容 = 新值） */
+export function 门槛of(选: 沟通判定选项): { 字: number; 词: number } {
+  const 首 = 选.占位词?.首条;
+  if (!首) return { 字: 有效沟通最少字数, 词: 有效沟通最少单词 };
+  if (选.写入 !== null && 选.写入 !== undefined) {
+    const t = new Date(选.写入).getTime();
+    if (!Number.isNaN(t) && t < 首.起.getTime()) return { 字: 有效沟通最少字数, 词: 有效沟通最少单词 };
+  }
+  return { 字: 首.字, 词: 首.词 };
+}
+/** 附件能不能让这条算有效（只对启用后的沟通）：录音 / 通话记录直接算；设置项「所有附件都算」开着时任何附件都算；单张截图要靠文字门槛 */
+function 附件算有效(选: 沟通判定选项): boolean {
+  const 首 = 选.占位词?.首条;
+  const 附 = 选.附件;
+  if (!首 || !附) return false;
+  if (选.写入 !== null && 选.写入 !== undefined) {
+    const t = new Date(选.写入).getTime();
+    if (!Number.isNaN(t) && t < 首.起.getTime()) return false;
+  }
+  return !!附.录音通话 || (首.附件全算 && !!(附.图片 || 附.其它));
+}
 /** 二期三条对这条沟通生效吗：已存的沟通传它的写入时间（createdAt），早于二期启用时刻的照一期判 */
 export function 二期生效(选: 沟通判定选项): boolean {
   const 起 = 选.占位词?.二期起;
@@ -145,10 +179,13 @@ export function 是重复上一条(内容: string | null | undefined, 上一条:
 /** 老的判定（一期）：空、太短、只有占位词、只有链接。二期的三条在它后面 */
 function 老无效原因of(内容: string | null | undefined, 选: 沟通判定选项): 无效沟通原因 | null {
   const 原 = (内容 ?? "").trim();
+  if (!原 && 附件算有效(选)) return null;
   if (!原) return "空";
   const s = 去杂(原);
+  const 门 = 门槛of(选);
   if (选.AI生成) return s.length > 0 ? null : !s && /(?:https?:\/\/|www\.)\S+/iu.test(原) ? "只有链接" : "太短";
-  if (中文字数(原) < 有效沟通最少字数 && 英文单词数(原) < 有效沟通最少单词) {
+  if (中文字数(原) < 门.字 && 英文单词数(原) < 门.词) {
+    if (附件算有效(选)) return null;
     if (!s && /(?:https?:\/\/|www\.)\S+/iu.test(原)) return "只有链接";
     return 只有占位词(s, 选.占位词 ?? 默认占位词) ? "占位词" : "太短";
   }
@@ -239,6 +276,8 @@ export type 沟通意义判定 = {
   种: 无效沟通原因 | null;
   /** 太短时还差几个中文字（英文写满 2 个单词也行） */
   还差: number;
+  /** 这条适用的门槛（字数、词数）：提示里写「不足 N 个字」用，老沟通 / 没启用 = 4 / 2 */
+  门?: { 字: number; 词: number };
 };
 /**
  * 记沟通的「有没有意义」判定（F-052）：所有记沟通的入口（客户速记 / 记跟进、项目页、完成计划、回收预警、首页 AI 卡、手机网页）
@@ -249,7 +288,7 @@ export type 沟通意义判定 = {
  *   - 跟进任务 / 提醒、同号再次录入的系统留痕不判（返回不是无意义）；导入、飞书 / 钉钉同步不走记沟通的入口，不拦
  *   - AI 解析出来的同样只量内容本身（不认 AI生成；拨钟那边 有内容的沟通 的 AI生成 有字即有效不动）
  */
-export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[] };
+export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number; 附件全算?: boolean } | null; 附件?: 沟通附件 };
 export function 判沟通无意义(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 = {}): 沟通意义判定 {
   const 不判: 沟通意义判定 = { 无意义: false, 种: null, 还差: 0 };
   if (类型 && 不算沟通的类型.includes(类型)) return 不判;
@@ -259,14 +298,17 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   // ③ 重复上一条只有服务端查得到上一条，客户端不判（选.重复上一条 只有服务端传）
   // 客户端拿到敷衍词 = 服务端读到了二期启用时刻（读沟通判定须知 没启用时不带敷衍词）：这里补一个「早就启用」的时刻，让新三条（凑字、敷衍短句）在填写时就提示；
   // 没带敷衍词 = 二期未启用，新三条不判
-  const 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
-  const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条 });
+  let 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
+  // E-843：客户端拿到新门槛 = 服务端读到了首条启用时刻，这里补一个「早就启用」的时刻（同二期那条处理），填写时就按新门槛提示
+  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词, 附件全算: !!选.门槛.附件全算 }, enumerable: false }) as 判定词表;
+  const 门 = 门槛of({ 占位词: 词表 });
+  const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条, 附件: 选.附件 });
   if (!种) return 不判;
-  return { 无意义: 一期拦的.includes(种), 种, 还差: 种 === "太短" ? Math.max(1, 有效沟通最少字数 - 中文字数((内容 ?? "").trim())) : 0 };
+  return { 无意义: 一期拦的.includes(种), 种, 还差: 种 === "太短" ? Math.max(1, 门.字 - 中文字数((内容 ?? "").trim())) : 0, 门 };
 }
 /** 太短那半句：「不足 4 个字，还差 2 个字」（带一个英文单词的补「或写满 2 个英文单词」） */
 const 太短半句 = (内容: string | null | undefined, 判: 沟通意义判定): string =>
-  `不足 ${有效沟通最少字数} 个字，还差 ${判.还差} 个字${英文单词数(内容 ?? "") > 0 ? `（或写满 ${有效沟通最少单词} 个英文单词）` : ""}`;
+  `不足 ${判.门?.字 ?? 有效沟通最少字数} 个字，还差 ${判.还差} 个字${英文单词数(内容 ?? "") > 0 ? `（或写满 ${判.门?.词 ?? 有效沟通最少单词} 个英文单词）` : ""}`;
 /**
  * 填写时内容框下面那一行（F-052）：空内容、算有效、不是沟通的回 null。
  * 拦 = 组织开关「无意义沟通不能保存」开着：无意义的说「不能保存」；关着照旧只说不算有效沟通

@@ -29,7 +29,7 @@ import { 沟通项目在公海话 } from "@/lib/project/follow-needs-project-tex
 
 describe("判沟通无意义（一期判据：不足 4 个字）", () => {
   it("太短、空 = 无意义，带还差几个字；有效的、占位词、只有链接不算无意义", () => {
-    expect(判沟通无意义("开店", "PHONE")).toEqual({ 无意义: true, 种: "太短", 还差: 2 });
+    expect(判沟通无意义("开店", "PHONE")).toMatchObject({ 无意义: true, 种: "太短", 还差: 2 });
     expect(判沟通无意义("开店。！", "PHONE")).toMatchObject({ 无意义: true, 还差: 2 });
     expect(判沟通无意义("  ", "PHONE")).toMatchObject({ 无意义: true, 种: "空" });
     expect(判沟通无意义("开店的事", "PHONE")).toEqual({ 无意义: false, 种: null, 还差: 0 });

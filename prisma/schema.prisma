@@ -2173,6 +2173,8 @@ model EntReplyOverdue {
   since     DateTime
   /// 超时提醒实际发出的那一刻；空 = 还没到 / 还没发。自动转出按它 + 30 分钟算
   overdueAt DateTime?
+  /// E-843 首条有效统一超时：第二次提醒（60 分钟那次）实际发出的那一刻；空 = 还没发。自动转出按它 + 30 分钟算（提醒 30 / 再提醒 60 / 收回 90）
+  overdue2At DateTime?
   /// 这一轮已经超时过的人（JSON 数组）；人人都轮过一遍了就开新一轮
   tried     String    @default("[]")
   /// 自动转了几次（只记数，不限次数）
