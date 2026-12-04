@@ -337,8 +337,8 @@ export async function 重复咨询收回公海(令牌: unknown, customerId: stri
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return { ok: false, error: "客户不在了" };
   if (c.pool) return { ok: false, error: "客户已经在公海", 拦: true };
-  const 订单们 = await 看全部(() => prisma.project.findFirst({ where: { customerId, pooledAt: null, result: null, deletedAt: null, phase: { notIn: [...能进公海的阶段] } }, select: { id: true } }));
-  if (订单们) return { ok: false, error: "名下有订单阶段的项目，不能收回公海", 拦: true };
+  const 在推们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, result: null, deletedAt: null }, select: { phase: true }, take: 200 }));
+  if (在推们.some((x) => !(能进公海的阶段 as readonly string[]).includes(x.phase))) return { ok: false, error: "名下有订单阶段的项目，不能收回公海", 拦: true };
   if ((await 看全部(() => 交接中的客户([customerId]))).size) return { ok: false, error: "客户正在移交，不能收回公海", 拦: true };
   if ((await 看全部(() => 客户验证中不能放公海(prisma, [customerId]))).size) return { ok: false, error: "名下有线索在验证中，不能收回公海", 拦: true };
   await 钉住老签约();

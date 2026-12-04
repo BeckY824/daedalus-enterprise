@@ -68,14 +68,14 @@ export default function AttachEntry({ 露出, 不给打开 = false }: { 露出: 
       <div style={{ overflowWrap: "anywhere" }}>
         该客户已存在，负责人：{负责人说法(露出.负责人)}，当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？
       </div>
-      <Space size={8} style={{ marginTop: 8 }} wrap>
+      <Space size={8} wrap>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
         <Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button>
         <Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button>
       </Space>
       {选否 && !已选 && (
-        <Space size={8} style={{ marginTop: 8 }} wrap>
-          <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} style={{ width: 280 }} />
+        <Space size={8} wrap>
+          <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} />
           <Button size="small" data-testid="repeat-no-submit" loading={忙} onClick={() => void 交(false)}>确认不是，继续新建</Button>
         </Space>
       )}
