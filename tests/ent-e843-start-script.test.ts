@@ -1,0 +1,70 @@
+/**
+ * E-843 上线切换脚本 scripts/ent-first-valid-start.ts：空跑只打印不写；写入 = 启用时刻 + 把在跑的自建 / 自领链起点重置到启用时刻；
+ * 已停的链、约了回复时间的链、分配 / 转来的链、别的阶段的不动；已有启用时刻整个不动（幂等）；--force 才重来
+ */
+import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+
+const 毫 = (s: string) => new Date(`${s}+08:00`).getTime();
+
+describe("ent-first-valid-start.ts", () => {
+  it("空跑不写；写入重置自建 / 自领的在跑链；幂等；--force 重来", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fvstart-"));
+    const 库 = path.join(dir, "t.db");
+    const d = new DatabaseSync(库);
+    d.exec(`
+      CREATE TABLE "Setting" ("key" TEXT NOT NULL PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" DATETIME NOT NULL);
+      CREATE TABLE "Project" ("id" TEXT PRIMARY KEY, "ownerId" TEXT, "creatorId" TEXT, "phase" TEXT, "result" TEXT, "deletedAt" DATETIME, "replyStartAt" DATETIME, "replyEndAt" DATETIME, "createdAt" DATETIME);
+      CREATE TABLE "ProjectNodeLog" ("id" TEXT PRIMARY KEY, "projectId" TEXT, "userId" TEXT, "kind" TEXT, "toOwnerId" TEXT, "at" DATETIME);
+      CREATE TABLE "EntReplyOverdue" ("projectId" TEXT PRIMARY KEY, "anchorAt" DATETIME, "holderId" TEXT, "since" DATETIME, "overdueAt" DATETIME, "overdue2At" DATETIME, "stoppedAt" DATETIME, "updatedAt" DATETIME);
+    `);
+    const 建 = (id: string, o: { owner?: string; creator?: string; phase?: string; reply?: boolean; created: number; anchor: number; stopped?: boolean; overdue?: number }) => {
+      d.prepare('INSERT INTO "Project" (id, ownerId, creatorId, phase, replyEndAt, createdAt) VALUES (?,?,?,?,?,?)').run(id, o.owner ?? "u1", o.creator ?? "u1", o.phase ?? "线索", o.reply ? 毫("2026-12-04 15:00") : null, o.created);
+      d.prepare('INSERT INTO "EntReplyOverdue" (projectId, anchorAt, holderId, since, overdueAt, stoppedAt, updatedAt) VALUES (?,?,?,?,?,?,?)').run(id, o.anchor, o.owner ?? "u1", o.anchor, o.overdue ?? null, o.stopped ? 1 : null, 1);
+    };
+    const t = 毫("2026-12-04 09:00");
+    建("自建", { created: t, anchor: t, overdue: t + 4 * 3600_000 });
+    建("自领", { creator: "m1", created: t - 1e7, anchor: t });
+    d.prepare('INSERT INTO "ProjectNodeLog" (id, projectId, userId, kind, toOwnerId, at) VALUES (?,?,?,?,?,?)').run("l1", "自领", "u1", "pool-claim", "u1", t);
+    建("分来的", { creator: "boss", created: t - 1e7, anchor: t });
+    建("约了回复", { created: t, anchor: t, reply: true });
+    建("已停", { created: t, anchor: t, stopped: true });
+    建("别阶段", { created: t, anchor: t, phase: "商机" });
+    d.close();
+
+    const 跑 = (...参: string[]) => JSON.parse(execFileSync("npx", ["tsx", "scripts/ent-first-valid-start.ts", 库, ...参], { encoding: "utf8", cwd: path.join(__dirname, "..") }).trim().split("\n").pop()!);
+    const 读 = () => {
+      const x = new DatabaseSync(库);
+      const 启 = x.prepare('SELECT value FROM "Setting" WHERE key = ?').get(首条起键) as { value: string } | undefined;
+      const 链 = Object.fromEntries((x.prepare('SELECT projectId, since, overdueAt FROM "EntReplyOverdue"').all() as { projectId: string; since: number; overdueAt: number | null }[]).map((r) => [r.projectId, r]));
+      x.close();
+      return { 启: 启 ? (JSON.parse(启.value) as string) : null, 链 };
+    };
+
+    const 空 = 跑("--dry-run");
+    expect(空.会重置的链).toBe(2);
+    expect(空.项目ids.sort()).toEqual(["自建", "自领"]);
+    expect(读().启).toBeNull();
+    expect(读().链["自建"].overdueAt).toBe(t + 4 * 3600_000); // 空跑没动
+
+    const 前 = Date.now();
+    expect(跑().结果).toBe("已写入并重置链");
+    const { 启, 链 } = 读();
+    expect(new Date(启!).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    const 起 = new Date(启!).getTime();
+    expect(链["自建"]).toMatchObject({ since: 起, overdueAt: null });
+    expect(链["自领"].since).toBe(起);
+    for (const k of ["分来的", "约了回复", "已停", "别阶段"]) expect(链[k].since, k).toBe(t);
+
+    expect(跑().结果).toBe("已存在，未覆盖、链未重置");
+    expect(读().启).toBe(启);
+    expect(跑("--force").结果).toBe("已覆盖并重置链");
+    expect(new Date(读().启!).getTime()).toBeGreaterThanOrEqual(起);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
+});
