@@ -402,9 +402,11 @@ const 计划键 = "followPlan.projectId";
 const 主键of: Record<string, string> = Object.fromEntries([...挪表.map(([t, 键]) => [t, 键]), ...去重表.map(([t]) => [t, "id"]), ["followPlan", "id"], ["entRepeatTodo", "id"]]);
 const 类叫: Record<string, string> = {
   followUpProject: "沟通", entFollowUpMark: "沟通标记", entFollowUpMeta: "沟通编号", attachment: "附件", entCoachRecording: "录音", entCoachTopic: "点评",
-  entBlocker: "卡点", followPlan: "培育计划", entExternalRef: "老系统对照", projectContact: "项目联系人", projectCustomer: "项目关联客户", project: "被并掉的项目",
+  entBlocker: "卡点", entRepeatTodo: "重复咨询待办", followPlan: "培育计划", entExternalRef: "老系统对照", projectContact: "项目联系人", projectCustomer: "项目关联客户", project: "被并掉的项目",
 };
 const 键 = (t: string, 列: string) => `${t}.${列}`;
+/** 撤回合并把「合并结束」的重复咨询待办还原成待选时，给负责人留的选择窗口（分钟）：到期 / 下次提醒顺延到 现在 + 这么久 */
+const 还原待办窗口分钟 = 30;
 
 /** 合并单明细（detail）：撤回只认这里记下的 */
 export type 项目合并明细 = {
@@ -526,7 +528,8 @@ async function 跨并后补记(tx: Tx, A: 项目行, B: 项目行, mergeId: stri
  *   - 同负责人且 A 上没有待选：改指 A，负责人在 A 的待办里接着选（记进 改指，撤回改回 B）
  *   - 跨负责人：不挪。挪了 ownerId 仍是 B 的负责人，他能在 A 上「邀请协同」加组员、超时扫描还会把他的直属上级加进 A；置「合并结束」（记进 待办结束，撤回还原成待选）
  *   - A 上已有待选（同负责人）：留 A 的，B 的置「合并结束」同样记明细
- * 撤回注意：合并后在 A 上已选过的（邀请协同 / 超时默认协同），选的当时加进 A 的组员留在 A、撤回不动（组员行本来就不随合并撤回动）；待办本身是历史，也留在 A
+ * 撤回注意：改指过的待办只有还「待选」的才改回 B；合并后在 A 上已选过的（自己继续跟 / 邀请协同 / 超时默认协同）留在 A、撤回不动（选的当时加进 A 的组员也留在 A）。
+ *   「合并结束」的还原成待选，到期 / 下次提醒顺延到 现在 + 30 分钟；待办已删、状态已不是「合并结束」的进「没还原」清单（类叫 重复咨询待办）
  */
 async function 挪重复咨询待办(tx: Tx, A: 项目行, B: 项目行, 明: 项目合并明细, 现在: Date): Promise<void> {
   const 待 = await tx.entRepeatTodo.findMany({ where: { projectId: B.id, status: "待选" }, select: { id: true, nextRemindAt: true, remindCount: true } });
@@ -767,9 +770,11 @@ export async function 在事务里撤回项目合并(
     const 主键 = 主键of[t];
     const 对 = 去重表.find(([x]) => x === t)?.[1];
     for (const 段 of 分段(ids)) {
-      const 现 = await 表(tx, t).findMany({ where: { [主键]: { in: 段 } }, select: { [主键]: true, [列]: true, ...(对 ? { [对]: true } : {}) } });
+      const 现 = await 表(tx, t).findMany({ where: { [主键]: { in: 段 } }, select: { [主键]: true, [列]: true, ...(对 ? { [对]: true } : {}), ...(t === "entRepeatTodo" ? { status: true } : {}) } });
       const 在 = new Map(现.map((r) => [r[主键] as string, r]));
       let 回 = 现.filter((r) => r[列] === A.id);
+      // 重复咨询待办只改回还「待选」的；合并后在 A 上已选过的（自己继续跟 / 邀请协同 / 超时默认协同）是历史，留在 A（与组员留 A 一致）
+      if (t === "entRepeatTodo") 回 = 回.filter((r) => r.status === "待选");
       if (对 && 回.length) {
         const B有 = new Set((await 表(tx, t).findMany({ where: { projectId: B.id, [对]: { in: 回.map((r) => r[对] as string) } }, select: { [对]: true } })).map((x) => x[对] as string));
         for (const r of 回.filter((r) => B有.has(r[对] as string))) 记(t, r[主键] as string, "被并掉的项目合并之后又加了同一位，留在留下的项目");
@@ -786,7 +791,10 @@ export async function 在事务里撤回项目合并(
 
   // E-850 因合并置「合并结束」的重复咨询待办：还是「合并结束」的才还原回待选（合并后又被人动过的不碰）
   for (const t of 明.待办结束 ?? []) {
-    await tx.entRepeatTodo.updateMany({ where: { id: t.id, projectId: B.id, status: 待办合并结束 }, data: { status: "待选", decidedAt: null, nextRemindAt: t.nextRemindAt ? new Date(t.nextRemindAt) : null, remindCount: t.remindCount } });
+    // 还原成待选时到期、下次提醒顺延到「现在 + 30 分钟」：给负责人留选择窗口，不一还原就超时加上级（总管理定）
+    const 顺延 = new Date(现在.getTime() + 还原待办窗口分钟 * 60_000);
+    const n = await tx.entRepeatTodo.updateMany({ where: { id: t.id, projectId: B.id, status: 待办合并结束 }, data: { status: "待选", decidedAt: null, dueAt: 顺延, nextRemindAt: 顺延, remindCount: t.remindCount } });
+    if (!n.count) 记("entRepeatTodo", t.id, "合并后这条待办已被删除或状态变了，没还原成待选");
   }
 
   // 去重删掉的整行建回（B 那头已有同一位、人或客户已不在的不建）

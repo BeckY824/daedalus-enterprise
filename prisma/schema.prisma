@@ -1994,6 +1994,8 @@ model EntDupeHit {
   repeatChoice String?
   /// 选「否」时必填的「不是同一客户」理由
   repeatReason String?
+  /// 这条撞号是从哪个入口查出来的：服务端写（建档向导 / 空 = 首页「+」查重框、客户表单、AI 卡等）。确认重复咨询 认它判「建档向导来源」要不要核材料必填，不信前端传的参数（E-850 审查追加 7）
+  entry      String?
   createdAt  DateTime  @default(now())
 
   @@index([userId, customerId, createdAt])

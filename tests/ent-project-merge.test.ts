@@ -790,6 +790,74 @@ describe("重复咨询二选一待办（E-850）", () => {
   });
 });
 
+describe("重复咨询待办撤回（E-850 审查追加 4–6、8）", () => {
+  const 跨并 = async (a: string, b: string) => {
+    const r = await 执行项目合并(prisma, a, b, 老板, { 已核未开票: true, 跨负责人: { 申请id: null, 发起人id: 老板.id, 确认人id: 老板.id, 发起方式: "本人发起", 确认人层级: "系统管理员" } });
+    if (!r.ok) throw new Error(r.error);
+    return r.mergeId;
+  };
+  const 建待办 = (c: string, projectId: string, ownerId: string, triggerUserId: string) =>
+    raw.entRepeatTodo.create({ data: { customerId: c, projectId, ownerId, triggerUserId, dueAt: new Date(Date.now() - 天), nextRemindAt: new Date(Date.now() + 天), remindCount: 2 } }).then((x) => x.id);
+
+  it("[4] 同负责人并后待办改指 A，在 A 上选过了：撤回不改回 B，留在 A（与组员留 A 一致）", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(乙.id, c);
+    const 待 = await 建待办(c, b, 乙.id, 丙.id);
+    const mergeId = await 并(a, b, 乙);
+    expect((await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待 } })).projectId).toBe(a);
+    await raw.entRepeatTodo.update({ where: { id: 待 }, data: { status: "自己继续跟", decidedAt: new Date(), nextRemindAt: null } });
+    const r = await 撤回项目合并(prisma, mergeId, 乙);
+    if (!r.ok) throw new Error(r.error);
+    expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待 } })).toMatchObject({ projectId: a, status: "自己继续跟" });
+  });
+
+  it("[5] 跨负责人并后待办被删 / 状态已不是「合并结束」：撤回进「没还原」清单，类叫「重复咨询待办」", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(丙.id, c);
+    const 删 = await 建待办(c, b, 丙.id, 乙.id);
+    const 改 = await 建待办(c, b, 丙.id, 乙.id);
+    const mergeId = await 跨并(a, b);
+    await raw.entRepeatTodo.delete({ where: { id: 删 } });
+    await raw.entRepeatTodo.update({ where: { id: 改 }, data: { status: "自己继续跟" } });
+    const r = await 撤回项目合并(prisma, mergeId, 老板);
+    if (!r.ok) throw new Error(r.error);
+    const 待办留 = r.没还原.filter((x) => x.类 === "重复咨询待办");
+    expect(待办留.map((x) => x.id).sort()).toEqual([删, 改].sort());
+  });
+
+  it("[6] 撤回还原成待选：到期时刻和下次提醒顺延到「现在 + 30 分钟」，不一还原就超时", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(丙.id, c);
+    const 待 = await 建待办(c, b, 丙.id, 乙.id);
+    const mergeId = await 跨并(a, b);
+    const 前 = Date.now();
+    const r = await 撤回项目合并(prisma, mergeId, 老板);
+    if (!r.ok) throw new Error(r.error);
+    const 现 = await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待 } });
+    expect(现.status).toBe("待选");
+    for (const 时 of [现.dueAt, 现.nextRemindAt]) {
+      expect(时!.getTime()).toBeGreaterThanOrEqual(前 + 30 * 60_000 - 1000);
+      expect(时!.getTime()).toBeLessThan(Date.now() + 30 * 60_000 + 1000);
+    }
+  });
+
+  it("[8] 老合并明细里没有「待办结束」（升级前并的）：撤回不报错", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(乙.id, c);
+    const mergeId = await 并(a, b, 乙);
+    const m = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } });
+    const d = JSON.parse(m.detail) as Record<string, unknown>;
+    delete d.待办结束;
+    await raw.entCustomerMerge.update({ where: { id: mergeId }, data: { detail: JSON.stringify(d) } });
+    const r = await 撤回项目合并(prisma, mergeId, 乙);
+    expect(r.ok).toBe(true);
+  });
+});
+
 describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () => {
   it("schema 里每个指项目的列都在下面清单里（新加表要先想清楚项目合并挪不挪、撤回怎么回）", async () => {
     const { readFileSync } = await import("node:fs");

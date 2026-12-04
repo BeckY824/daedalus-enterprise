@@ -92,7 +92,10 @@ async function 同组(customerId: string, 我: string): Promise<同组情况 | n
 type 台账行 = {
   userId: string; keyType: 撞号键类型; keyValue: string; customerId: string; ownerId: string;
   sameGroup: boolean; result: 撞号结果;
+  /** 来源入口，服务端写（建档向导 / 不写 = 别的入口）；确认重复咨询 认它，不信前端 */
+  entry?: string;
 };
+export const 入口建档向导 = "建档向导";
 
 /**
  * 台账「结果」：查重按钮、保存被拦 = 拦截；同号协同写进了现有项目（出口 A）= 写进现有项目；市场成员在负责人名下新建了线索（出口 C，重复咨询第一步）= 新建线索；
@@ -176,13 +179,15 @@ async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ i
       const 有 = await tx.entDupeHit.findFirst({
         where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 } },
         orderBy: { createdAt: "desc" },
-        select: { id: true, action: true, result: true, unbuilt: true },
+        select: { id: true, action: true, result: true, unbuilt: true, entry: true },
       });
       if (有) {
         // 查重按钮记的「拦截」，保存时写进了现有项目 / 新建了线索：改成后者
         const data = {
           ...(d.result !== "拦截" && 有.result !== d.result ? { result: d.result } : {}),
           ...(未建 ? { unbuilt: 追加未建(有.unbuilt, 未建) } : {}),
+          // 同一人 10 分钟内从建档向导又查到同一客户：来源并成建档向导（首页框先查、向导后查的，确认卡在向导里点）
+          ...(d.entry && 有.entry !== d.entry ? { entry: d.entry } : {}),
         };
         if (Object.keys(data).length) await tx.entDupeHit.update({ where: { id: 有.id }, data });
         return { id: 有.id, action: 有.action, 新: false };
@@ -255,14 +260,14 @@ async function 看预警(行id: string, d: 台账行): Promise<void> {
  * 结果 = 这次怎么处理的：查重按钮、保存被拦都是「拦截」，同号协同写进了现有项目是「写进现有项目」，出口 C 建了线索是「新建线索」、交销售没人接是「没人接：原因」
  */
 export async function 撞上客户(
-  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示"> = "拦截",
+  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string,
 ): Promise<撞号露出 | null> {
-  return (await 撞上客户记(我, 读的我, 键类型, 键值, customerId, 结果)).露;
+  return (await 撞上客户记(我, 读的我, 键类型, 键值, customerId, 结果, undefined, 入口)).露;
 }
 
 /** 撞上客户 的本体；带 未建 = 台账这一行同一次写入存待补建记录（没建记台账 用），行 = 台账写下的那一行（没撞上 / 没记上 = null） */
 async function 撞上客户记(
-  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示">, 未建?: 未建线索记录,
+  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示">, 未建?: 未建线索记录, 入口?: string,
 ): Promise<{ 露: 撞号露出 | null; 行: { id: string; 未建记上: boolean } | null }> {
   const 无 = { 露: null, 行: null };
   if (!企业版()) return 无;
@@ -276,7 +281,7 @@ async function 撞上客户记(
   const 组 = await 同组(c.id, 我);
   const 行 = await 记撞号({
     userId: 我, keyType: 键类型, keyValue: 键值.slice(0, 200), customerId: c.id, ownerId: c.salesOwnerId,
-    sameGroup: !!组, result: 组 ? "同组提示" : 结果,
+    sameGroup: !!组, result: 组 ? "同组提示" : 结果, ...(入口 ? { entry: 入口 } : {}),
   }, 未建);
   const 看得见 = 看得到(c, 读的我);
   const 露: 撞号露出 = {
@@ -294,10 +299,10 @@ async function 撞上客户记(
 }
 
 /** 号码撞了（查号结论「重复」）：认首条（同 撞号结论），露出 + 记台账 */
-export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截"): Promise<撞号露出 | null> {
+export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string): Promise<撞号露出 | null> {
   if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
-  return 挑 ? 撞上客户(我, 读的我, 号.类型 as 撞号键类型, 号.值, 挑.id, 结果) : null;
+  return 挑 ? 撞上客户(我, 读的我, 号.类型 as 撞号键类型, 号.值, 挑.id, 结果, 入口) : null;
 }
 
 /** 我名下.按：按全称撞上还是按公司撞上（11-19 复审：说法按它选「同名 / 同公司」，客户名照用全称或显名） */

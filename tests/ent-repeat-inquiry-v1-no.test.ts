@@ -56,7 +56,7 @@ const 输入 = (name: string): 建档向导输入 => ({
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 录入人, 业务线: "内贸", channelId: 渠道 },
   跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false },
 } as 建档向导输入);
-const 造撞号 = () => prisma.entDupeHit.create({ data: { userId: 录入人, keyType: "手机号", keyValue: 号码, customerId: 客户id, ownerId: 负责人 } });
+const 造撞号 = (entry?: string) => prisma.entDupeHit.create({ data: { userId: 录入人, keyType: "手机号", keyValue: 号码, customerId: 客户id, ownerId: 负责人, ...(entry ? { entry } : {}) } });
 
 describe("确认卡「否」放行", () => {
   it("没点否：照旧拦（撞号不新建）", async () => {
@@ -97,17 +97,36 @@ describe("确认卡「否」放行", () => {
   });
 });
 
-describe("确认重复咨询：建档向导来源材料兜底（服务端）", () => {
-  it("向导来源缺渠道 / 联系人 / 聊了什么任一样 → 拒（台账不改）；齐了过；不带来源（首页 AI 卡、客户表单）选填不拦", async () => {
-    const hit = await 造撞号();
-    const 缺 = await 确认重复咨询(hit.id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "  " }, "建档向导");
+describe("确认重复咨询：建档向导来源材料兜底（服务端认来源，E-850 审查追加 7）", () => {
+  it("台账 entry=建档向导：缺渠道 / 联系人 / 聊了什么任一样 → 拒（台账不改）；齐了过；前端传「建档向导」参数但台账不是向导来源 → 不作数（不拦）", async () => {
+    const hit = await 造撞号("建档向导");
+    const 缺 = await 确认重复咨询(hit.id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "  " });
     expect(缺).toMatchObject({ ok: false, error: expect.stringContaining("联系人、聊了什么") });
     expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: hit.id } })).repeatChoice).toBeNull();
-    // 不带来源：原本选填，不拦
-    const 无源 = await 确认重复咨询(hit.id, true, undefined, {});
-    expect(无源.ok).toBe(true);
-    const hit2 = await 造撞号();
-    const 齐 = await 确认重复咨询(hit2.id, true, undefined, { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" }, "建档向导");
-    expect(齐.ok).toBe(true);
+    const hit2 = await 造撞号("建档向导");
+    expect((await 确认重复咨询(hit2.id, true, undefined, { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" })).ok).toBe(true);
+    // 台账不是向导来源（首页 AI 卡、客户表单、首页查重框）：材料选填，前端硬传来源参数也拦不到
+    const hit3 = await 造撞号();
+    expect((await 确认重复咨询(hit3.id, true, undefined, {}, "建档向导")).ok).toBe(true);
+  });
+
+  it("向导查号码（服务端入口）把台账 entry 记成建档向导；普通查号码不记；同一人 10 分钟内先首页后向导 → 并成向导来源", async () => {
+    const { 向导查号码, 查号码 } = await import("@/app/(app)/customers/number-actions");
+    await 查号码("手机号", 号码);
+    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人 } })).entry).toBeNull();
+    await 向导查号码("手机号", 号码);
+    const 行们 = await prisma.entDupeHit.findMany({ where: { userId: 录入人 } });
+    expect(行们).toHaveLength(1);
+    expect(行们[0].entry).toBe("建档向导");
+  });
+
+  it("同一人两个请求并发确认重复咨询：只写一条（EntRepeatEntry 1 行、重复咨询沟通 1 条），另一个被拒", async () => {
+    await prisma.entDupeHit.deleteMany();
+    const hit = await 造撞号();
+    const 材料 = { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" };
+    const [甲, 乙] = await Promise.all([确认重复咨询(hit.id, true, undefined, 材料), 确认重复咨询(hit.id, true, undefined, 材料)]);
+    expect([甲.ok, 乙.ok].filter(Boolean)).toHaveLength(1);
+    expect(await prisma.entRepeatEntry.count()).toBe(1);
+    expect(await prisma.followUp.count({ where: { customerId: 客户id, content: { contains: "来源：重复咨询" } } })).toBe(1);
   });
 });
