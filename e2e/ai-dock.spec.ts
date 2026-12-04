@@ -14,6 +14,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { 装个假模型, 拆掉假模型, 假回答 } from "./fake-llm";
 import { 连库 } from "./mock-data";
 import { 企业版 } from "./owner-pick";
+import { 等流式出页落定 } from "./stream-settle";
 
 const 账号 = { 用户名: "zhangsan", 密码: "admin123" };
 
@@ -121,9 +122,9 @@ test.describe("全局 AI 面板", () => {
 
   test("首页的对话列表也能拖", async ({ page }) => {
     await 登录(page);
-    // 流式首屏里藏着一份副本，只取可见那份，免得严格模式解析到 2 个元素
-    const 列 = page.locator(".pane-chat:visible");
-    await expect(列).toBeVisible();
+    // 首屏占位（同 class、aria-busy）和流式出页藏着的副本走了再取尺寸，见 stream-settle.ts
+    const 列 = page.locator(".pane-chat");
+    await 等流式出页落定(列);
     const 原 = (await 列.boundingBox())!.width;
     const 缝 = page.getByRole("separator", { name: /调整对话列表宽度/ });
     const 框 = (await 缝.boundingBox())!;
