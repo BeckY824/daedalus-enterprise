@@ -24,10 +24,11 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞挂靠)return{ok:false,error:'小甲 · 销售成员 · 在职已有该客户信息，请及时核对',挂靠:{撞号id:'h1',负责人:{姓名:'小甲'}}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
@@ -593,6 +594,34 @@ it("恢复无效后撞上公海客户：优先带客户编号跳公海页（无�
     const 链 = page.locator('.prop-err a[href="/pool?keyword=NO.00012"]');
     await 链.waitFor();
     expect(await 链.innerText()).toContain("去公海页查看");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// F-060（P-挂靠-01）：AI 建线索卡撞上同事名下的客户：错误话里写「姓名 · 级别 · 状态」，下面给「申请挂靠」入口（和撞号面板同一个 AttachEntry）；公海那一支不给
+it("撞同事的号（带挂靠）：错误话写负责人「姓名 · 级别 · 状态」，卡上给申请挂靠入口", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞挂靠", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("attach-stub").waitFor();
+    expect(await page.locator(".prop-err").innerText()).toContain("小甲 · 销售成员 · 在职已有该客户信息");
+    expect(await page.getByTestId("attach-stub").innerText()).toBe("小甲");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("撞公海的号：不露负责人、不给申请挂靠入口", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞公海", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("claim-stub").waitFor({ state: "attached" });
+    expect(await page.getByTestId("attach-stub").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

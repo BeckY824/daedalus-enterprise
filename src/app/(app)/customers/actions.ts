@@ -73,7 +73,7 @@ import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
-import { 号码撞上, 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import { 号码撞上, 客户名查重, 名撞说法, 露出负责人, 负责人一行, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
 import { 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -230,8 +230,11 @@ async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客
   // 查重提示里的客户名用 全称或显名（11-19 口径：有全称照旧写全称）
   const 名 = 全称或显名(dup);
   if (看得到(dup, 我)) return `${依据} 已存在（${名}），请勿重复录入${找谁 ? `；${离职负责人说法(找谁)}` : ""}`;
-  if (找谁) return `${依据} 已是${客户}「${名}」，请勿重复录入；${离职负责人说法(找谁)}`;
-  return 同事撞号说法(依据, 负责人显示名(dup.salesOwner?.name ?? "同事"), 名, 客户);
+  // 看不到的客户不写客户名（和撞号面板一致）；负责人写成同一套「姓名 · 级别 · 状态」（F-060，P-挂靠-01）
+  const 露 = dup.salesOwnerId ? await 露出负责人(dup.salesOwnerId) : null;
+  const 谁 = 露 ? 负责人一行(露) : 负责人显示名(dup.salesOwner?.name ?? "同事");
+  if (找谁) return `${依据} 已是同事名下的${客户}（${谁}），请勿重复录入；${离职负责人说法(找谁)}`;
+  return 同事撞号说法(依据, 谁, 客户);
 }
 
 /** 按手机号查重。手机号唯一性最可靠，姓名可能重名。和保存那一步一样先规整：「138 0000 1111」就是 13800001111 */
@@ -544,7 +547,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     : null;
   if (问的) {
     const 撞 = await 问同事(问的[0], 问的[1], input.id);
-    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, 撞.客户名, b.customer) };
+    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, b.customer) };
   }
 
   /*
@@ -2345,7 +2348,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
       }));
       if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer) };
       const 撞 = await 问同事("phone", 电话.phone, id);
-      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, 撞.客户名, b.customer) };
+      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, b.customer) };
     }
     data.phone = 电话.phone;
   } else if (key === "addrDetail") {
