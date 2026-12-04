@@ -9,6 +9,7 @@
  *                 没认出公司、只出简版的不扣次数（10-19 用户）；认出了候选、人点「都不是」的照扣（候选本身就是认出了公司）
  * 只列和做生意有关的公开页面（公司官网、名录、B2B 平台、LinkedIn、Facebook 公司页），私人社交不列。
  */
+import { 首字符 } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useCopy } from "@/lib/clipboard";
 import { ToolCard, Ref } from "./ResearchCard";
@@ -137,7 +138,7 @@ export function PersonCard({ s, running, error, onPick, onStop, onRetry }: { s: 
     <section className="rs-card" aria-label={`找 ${人.名 ?? 人.号.号} 的公司`}>
       <div className="rs-head">
         <span className="rs-logo" aria-hidden>
-          {(人.名 ?? "#").trim().charAt(0).toUpperCase()}
+          {首字符((人.名 ?? "#").trim()).toUpperCase()}
         </span>
         <div className="rs-head-main">
           <div className="rs-name">{人.名 ?? 人.号.号}</div>

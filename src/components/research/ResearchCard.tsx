@@ -16,6 +16,7 @@
  * 动效只表达真实进度：每个变化都对应一条事件（lib/research/types.ts 研究事件）。
  * 时长、曲线一律取 useMotionTheme()；开了「减弱动态」时 MotionConfig 撤位移，样式表撤扫光（research.css 末尾）。
  */
+import { 首字符 } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -312,7 +313,7 @@ export default function ResearchCard({ s, running, error, 起, ms, actions }: Re
     <section className="rs-card" aria-label={`背调 ${s.目标.name}`}>
       <div className="rs-head">
         <span className="rs-logo" aria-hidden>
-          {s.目标.name.trim().charAt(0).toUpperCase()}
+          {首字符(s.目标.name.trim()).toUpperCase()}
         </span>
         <div className="rs-head-main">
           <div className="rs-name" title={s.目标.name}>{s.目标.name}</div>
