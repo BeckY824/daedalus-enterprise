@@ -12,6 +12,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, 附件认法, type 沟通附件, type 判定词表, type 无效沟通原因 } from "./tri-state-quota";
 import { prisma } from "@/lib/prisma";
 import { 读占位词 } from "./tri-state-db";
+import { 看全部 } from "@/lib/team-scope";
 import { 不是同号留痕 } from "./same-number-mark";
 
 type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment" | "setting">;
@@ -49,7 +50,9 @@ export async function 内容是复制上一条(db: 库, p: { customerId: string;
 
 /** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */
 export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
-  const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
+  // 本条按 id 取、看全部：交付结清项目负责人记在同事名下的客户上时，限定层看不到刚存的这条，取不到就直接返回会让 记无效标记 一次不跑（E-843 收尾）。
+  // 找上一条仍按保存时同一范围（限定层照旧），和客户页状态条预览读的范围一致
+  const 本 = await 看全部(() => db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } }));
   if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
   // E-843：首条新门槛启用后写的沟通，「复制」按同客户上一条判——不限作者、不限 24 小时（entFirstValidStartAt 起生效，不依赖二期开关）
   const 首 = (await 读占位词(db)).首条;
@@ -69,12 +72,13 @@ export async function 记重复标记(db: 库, followUpId: string): Promise<bool
  * 保存沟通 / 改了沟通内容时调（记重复标记 结尾自带）；词表是后台读来的，批量时由调用方预读传入
  */
 export async function 记无效标记(db: 库, followUpId: string, 预读词们?: 判定词表): Promise<无效沟通原因 | null> {
-  const f = await db.followUp.findUnique({
+  // 按 id 取本条、看全部（同 记重复标记：限定层可能看不到刚存的这条）
+  const f = await 看全部(() => db.followUp.findUnique({
     where: { id: followUpId },
     select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, p2Pending: { select: { followUpId: true } } },
-  });
+  }));
   if (!f) return null;
-  const 附件们 = await db.attachment.findMany({ where: { followUpId }, select: { mime: true, tag: true } });
+  const 附件们 = await 看全部(() => db.attachment.findMany({ where: { followUpId }, select: { mime: true, tag: true } }));
   const 附件: 沟通附件 = {};
   for (const a of 附件们) 附件[附件认法(a)] = true;
   return 落无效标记(db, f, 预读词们 ?? await 读占位词(db), 附件);

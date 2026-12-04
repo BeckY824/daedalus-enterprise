@@ -307,7 +307,49 @@ describe("读法的取数范围 = 保存后打标的范围：读法「复制」�
     expect(读).toEqual({ ok: true, 复制: true });
     const 存 = await 以谁的身份(乙, () => 记一条(句));
     expect(存).toMatchObject({ ok: true });
-    expect(await 有标记((await 最新一条(乙)).id)).toBe(true);
+    // 取保存返回的 id：同毫秒写入时按时间取「最新」可能取到前一条
+    expect(await 有标记((存 as { id: string }).id)).toBe(true);
+  });
+  it("组员（乙记的上一条没挂项目）：客户页、项目页两个读法都放行并说复制，不是「没有权限」也不是不复制；保存后有标记，换一句则读法与标记都没有", async () => {
+    // 乙记的上一条不挂项目（造数直接写库）：读法和保存都要找得到它
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: 客户, ownerId: 乙, status: "已完成" } });
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    const 丁 = (await prisma.user.create({ data: { email: "丁", name: "丁", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 丁, bizRole: "sales", line: "内贸" } });
+    await prisma.project.update({ where: { id: 项目 }, data: { ownerId: 丁 } });
+    await prisma.projectMember.create({ data: { projectId: 项目, userId: 丙, inviteStatus: "JOINED" } });
+    忘掉企业版范围();
+    mocks.user = { ...mocks.user, id: 丙 };
+    expect(await 以谁的身份(丙, () => 读同客户上一条(客户, 句))).toEqual({ ok: true, 复制: true });
+    expect(await 以谁的身份(丙, () => 读客户上一条(客户, 句))).toEqual({ ok: true, 复制: true });
+    expect(await 以谁的身份(丙, () => 读项目客户上一条(项目, 句))).toEqual({ ok: true, 复制: true });
+    const 另 = 句 + "另一句";
+    expect(await 以谁的身份(丙, () => 读同客户上一条(客户, 另))).toEqual({ ok: true, 复制: false });
+    const 同 = await 以谁的身份(丙, () => saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content: 句, occurredAt: 时刻(), projectId: 项目 }));
+    expect(同).toMatchObject({ ok: true });
+    expect(await 有标记((同 as { id: string }).id)).toBe(true);
+    const 不同 = await 以谁的身份(丙, () => saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content: 另, occurredAt: 时刻(), projectId: 项目 }));
+    expect(不同).toMatchObject({ ok: true });
+    expect(await 有标记((不同 as { id: string }).id)).toBe(false);
+  });
+  it("交付结清项目负责人（销售丙）+ 客户在同事乙名下：存一条无意义短句，无效标记照记（限定层看不到刚存的这条也不漏），固化的状态条结论同在；复制判断仍与读法一致", async () => {
+    await 记一条(句);
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    await prisma.project.update({ where: { id: 项目 }, data: { ownerId: 丙, result: "交付结清" } });
+    忘掉企业版范围();
+    mocks.user = { ...mocks.user, id: 丙 };
+    const 敷衍 = "好的收到谢谢";
+    const 存 = await 以谁的身份(丙, () => 记项目沟通Action(项目, { type: "PHONE", content: 敷衍, occurredAt: 时刻(), 售后回访: true } as never));
+    expect(存).toMatchObject({ ok: true });
+    const id = (存 as { followUpId: string }).followUpId;
+    expect((await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } }))?.reason).toBeTruthy();
+    expect(await prisma.entFollowJudgeNote.count({ where: { followUpId: id } })).toBe(1);
+    expect(await 有标记(id)).toBe(false);
+    // 复制判断：读法说不复制（限定层看不到乙的上一条），保存后也没有重复标记
+    expect(await 以谁的身份(丙, () => 读项目客户上一条(项目, 句))).toEqual({ ok: true, 复制: false });
+    const 同 = await 以谁的身份(丙, () => 记项目沟通Action(项目, { type: "PHONE", content: 句, occurredAt: 时刻(), 售后回访: true } as never));
+    expect(同).toMatchObject({ ok: true });
+    expect(await 有标记((同 as { followUpId: string }).followUpId)).toBe(false);
   });
 });
 
