@@ -23,8 +23,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
-import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
-import { 通知里的客户名 } from "./notice-mask";
+import { 算三态, 加天, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
+import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
 import { 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
@@ -247,11 +247,33 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
 }
 
 
+
+/**
+ * 「已回公海」当晚留底（E-838）：key（含夜扫那一晚）→ 这一晚已经并进那条站内通知的客户们。
+ * 站内通知正文只存文字，重跑要并进新客户得知道原来写了哪几位，所以留一份；按客户 id 去重，同一位重复进来不算两家。
+ * 「那一晚」= 夜扫自己的 今天（夜扫开始时刻的北京日，补发 = 客户进公海那一行留痕的北京日，两者同一天）：
+ * 一遍夜扫跨过 00:00 也只按开始那天算，不会拆成前后两天各一条；00:00 以后的次晚夜扫 今天 变了，key 变了，新一条。
+ * 先写留底再写通知：崩在中间，重跑照样并出同一份内容（不会因为留底漏了就把已写的几位从通知里改没）；只留最近 3 天
+ */
+const 回海当晚留底键 = "tri-pooled-night";
+async function 并进当晚留底(key: string, 今天: string, 新条们: readonly 回海条[]): Promise<回海条[]> {
+  const 底 = (await getSetting<Record<string, 回海条[]>>(回海当晚留底键)) ?? {};
+  const 合 = new Map<string, 回海条>();
+  for (const c of [...(底[key] ?? []), ...新条们]) 合.set(c.x.id, c);
+  const 全 = [...合.values()];
+  const 起 = 加天(今天, -2);
+  const 新底: Record<string, 回海条[]> = {};
+  for (const [k, v] of Object.entries(底)) if (k.split(":")[1] >= 起) 新底[k] = v;
+  新底[key] = 全;
+  await setSetting(回海当晚留底键, 新底);
+  return 全;
+}
+
 /**
  * 「已回公海」按人合成（M-公海-26，E-672）：同一位收件人、同一批里收到的客户合成一条站内（飞书照旧按人合成一条），不再每位客户一条；
  * 给原负责人（停用了改发他停用前的直属上级，T12 同一套找人）；第 2 次被三态自动收回起另抄原负责人的直属上级（停用了按他停用前填的上级，再没有不抄，M-公海-28）
  * 夜扫一批里同一位负责人的客户不拆（tri-state-db.ts 按负责人分批），所以一位负责人当晚一条。
- * key = tri-pooled:<日>:<这一组里最小的客户 id>（抄送另加 :cc）：同一人同一组重发不重复；补发（崩后重跑）取的是还没发过的那些，最小 id 不会和已发的撞
+ * key = tri-pooled:<夜扫那一晚>:<本人|代收|抄送>:<收件人>（E-838）：同一晚同一人同一种只一条；重跑 / 断了重跑把新收的并进已有那条（并进当晚留底）
  */
 export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
   await 在一轮里((轮) => 攒已回公海(轮, 们, org, 今天, 日标));
@@ -278,12 +300,23 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
   const 名 = await 人名([...new Set(们.map((x) => x.原负责人))]);
   // 站内按人合成一条（E-672），飞书那一轮里同一人再合成（E-496）：每组一条进这一轮，涉及家数 = 组里客户数
   const 发 = async (种类: "本人" | "代收" | "抄送", m: Map<string, 回海条[]>) => {
-    for (const [u, 条们] of m) {
-      const 最小 = 条们.map((c) => c.x.id).sort()[0];
+    for (const [u, 新条们] of m) {
+      // E-838：key = 种类 + 收件人 + 夜扫那一晚，和这一遍收到哪几位无关；同一晚重跑 / 断了重跑，已有的那条就地并进新收的，不再新发一条
+      const key = `tri-pooled:${今天}:${种类}:${u}`;
+      const 条们 = await 并进当晚留底(key, 今天, 新条们);
+      // 并进来的前一遍那几位，原负责人名字这一遍的 名 里没有，补查
+      const 缺 = [...new Set(条们.map((c) => c.负责人))].filter((id) => !名.has(id));
+      if (缺.length) for (const [id, n] of await 人名(缺)) 名.set(id, n);
       const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）", 日标);
       const 种 = 回公海种[种类 === "抄送" ? "上级" : 种类];
       const 条名 = 条们.length === 1 ? 通知里的客户名(条们[0].x) : `${通知里的客户名(条们[0].x)} 等 ${条们.length} 位客户`;
-      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key: `tri-pooled:${今天}:${最小}${种类 === "抄送" ? ":cc" : ""}` }, 条们.length);
+      // 这一晚这位已经有那条站内：就地改标题 / 正文（飞书不再推、不再合成），回未读让他看到变了；没有就新记（飞书照旧按轮合成）
+      const 有 = await prisma.entNotice.findUnique({ where: { userId_dedupeKey: { userId: u, dedupeKey: key } }, select: { id: true } });
+      if (有) {
+        await prisma.entNotice.update({ where: { id: 有.id }, data: { title: 通知文字打码(title).slice(0, 200), body: 通知文字打码(body).slice(0, 2000), readAt: null } });
+        continue;
+      }
+      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key }, 条们.length);
     }
   };
   await 发("本人", 本);

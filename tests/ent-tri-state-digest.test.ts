@@ -166,11 +166,12 @@ describe("同一人几种合成 1 条", () => {
       await 已回公海通知([抄("c4", "四", 丙), 抄("c5", "五", 丙)], org, 今天);
     });
     await 等通知推完();
-    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+    // E-838：同一晚同一收件人同一种只一条站内，两组抄送并成一条（5 位）
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(1);
     const 甲飞 = 发出的().filter((x) => x.receive_id === "ou_jia");
     expect(甲飞).toHaveLength(1);
-    expect(甲飞[0].content).toContain("下属 5 位客户被自动收回");
-    expect(甲飞[0].content).not.toContain("下属 2 位客户");
+    expect(甲飞[0].content).toContain("下属今天 5 位客户");
+    expect(甲飞[0].content).not.toContain("下属今天 2 位客户");
   });
 
   it("同一人既是原负责人又是别人的上级：飞书只 1 条，正文分段", async () => {
