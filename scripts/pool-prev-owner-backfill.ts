@@ -1,5 +1,5 @@
 /**
- * 回避名单根因（E-417 包 1，迁移 20261203210000）：给现在在公海里的项目和客户回填 Project / Customer.poolPrevOwnerId。
+ * 回避名单根因（E-417 包 1，迁移 20261203220000 / 20261203220100）：给现在在公海里的项目和客户回填 Project / Customer.poolPrevOwnerId。
  *
  *   CRM_ENTERPRISE=1 npx tsx --env-file=.env scripts/pool-prev-owner-backfill.ts --dry
  *   CRM_ENTERPRISE=1 npx tsx --env-file=.env scripts/pool-prev-owner-backfill.ts --apply [--log <文件>]
@@ -9,7 +9,14 @@
  *   逐行日志写到 --log（默认当前目录 pool-prev-owner-backfill-<北京时间>.log），一行一条：实体 / id / 动作 / 旧 -> 新 / 来源，不写名字。
  * - 两个都不给报错；可以重复跑：值已经相同的跳过；跑的时候被别人改了的行不覆盖（并发跳过）。
  * - 只写 poolPrevOwnerId 这一列，别的什么都不动。写完用 scripts/pool-prev-owner-compare.ts 对拍。
- * 部署顺序（包 1）：先上代码和迁移（新进公海的开始写列），再备份、再跑这个。规矩和读法在 src/lib/enterprise/pool-prev-owner-backfill.ts。
+ * 部署顺序（包 1）：停服务 → 上代码和迁移 → --dry 出数 → --apply（自动备份）→ scripts/pool-prev-owner-compare.ts 退出码 0 → 起服务。
+ *   读法只认列：回填前老公海数据不回避，所以回填和起服务之间不能放用户进来。规矩和读法在 src/lib/enterprise/pool-prev-owner-backfill.ts。
+ * c2 部署目录（/opt/crm-enterprise/app）是 standalone 构建、没有 tsx / esbuild，`npx tsx` 跑不了。照 scripts/ent-e218-two-status-write.ts 的做法：
+ *   本机打成 cjs（generated 的 prisma 客户端留外面，用 c2 上自带 linux 引擎那份），scp 到 /opt/crm-enterprise/app/ 下，用服务器自带 node 跑：
+ *   npx esbuild scripts/pool-prev-owner-backfill.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src \
+ *     --external:./src/generated/prisma --external:@/generated/prisma --outfile=pool-prev-owner-backfill.cjs
+ *   cd /opt/crm-enterprise/app && DATABASE_URL=file:/opt/crm-enterprise/data/crm.db CRM_ENTERPRISE=1 /opt/crm-enterprise/node/bin/node pool-prev-owner-backfill.cjs --dry
+ *   （compare 脚本同样打包同样跑）
  */
 import fs from "node:fs";
 import { defaultClient as db } from "@/lib/prisma";

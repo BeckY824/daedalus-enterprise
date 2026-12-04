@@ -1,5 +1,5 @@
 /**
- * 放进公海时把原负责人存到 poolPrevOwnerId（E-417 包 1，迁移 20261203210000）：
+ * 放进公海时把原负责人存到 poolPrevOwnerId（E-417 包 1，迁移 20261203220000）：
  * 手动放回、超时回收、客户连带、离职、导入各一条：进公海后列 = 原负责人；再进一次被覆盖；出公海不清。
  * 写列这一包钉死；E-417 包 2 起回避按这两列读（读的用例在 ent-pool-original-owner-hidden 等），本文件末尾补两条不写放回留痕的入池路（清负责人开关关着、按天掉公海）
  * 和「名单过上限 + 列为空」的读。
@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围, 回避名单上限 } from "@/lib/enterprise/visibility";
-import { 放进公海, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海, 公海超时收回, 领取公海项目 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 离职放进公海 } from "@/lib/offboard-move";
@@ -182,6 +182,23 @@ describe("客户进公海写 poolPrevOwnerId", () => {
     expect(await 客户列(c)).toBe(甲.id);
     await 以(乙, () => 放进公海([c], "超时未跟进"));
     expect(await 客户列(c)).toBe(乙.id);
+  });
+  it("领取 → 撤销领取：客户回公海，列仍是原放回人（不被领取人覆盖），原负责人照旧看不到、乙看得到", async () => {
+    const c = await 客户(甲.id);
+    const p = await 项目(c, 甲.id);
+    await 以(甲, () => 放进公海([c], "超时未跟进"));
+    expect(await 客户列(c)).toBe(甲.id);
+    const r = await 以(乙, () => 领取([c]));
+    if (!r.ok) throw new Error(r.error);
+    expect(await 客户列(c)).toBe(甲.id);
+    const 撤 = await 以(乙, () => 撤销公海("领取", r.原负责人!, r.带过来));
+    expect(撤).toMatchObject({ ok: true, updated: 1 });
+    expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(1);
+    expect(await 客户列(c)).toBe(甲.id);
+    const 看 = async (u: 人) => 以(u, async () => (await prisma.customer.findMany({ where: { id: c }, select: { id: true } })).length);
+    expect(await 看(甲)).toBe(0);
+    expect(await 看(乙)).toBe(1);
+    void p;
   });
   it("放回人的回避客户过了名单上限（超过名单上限，退回按关联写）：经 记换负责人 进公海照样写上列", async () => {
     const 占位 = await 无负责人占位Id(prisma);

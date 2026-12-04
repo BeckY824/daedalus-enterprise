@@ -17,7 +17,7 @@ import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 自己退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
@@ -88,7 +88,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
           <Alert
             type="error"
             showIcon
-            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? "在公海" : 结果.提示}
+            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
             description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
               // 公海里已标无效的（X-137）：有恢复权限的给「恢复有效」，没权限的说找谁；不给领取
               : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
@@ -107,7 +107,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                 {结果.状态 === "公海待捞" && (
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
-                      ? <span className="muted">是你退回公海的，{原负责人不能领回提示}</span>
+                      ? <span className="muted">{自己退回公海提示}</span>
                       : (() => {
                           const 去 = 公海查重链接(结果.撞);
                           return (

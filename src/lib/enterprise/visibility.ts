@@ -495,11 +495,12 @@ export const 回避名单上限 = 100;
 async function 公海回避of(db: PrismaClient, id: string): Promise<公海回避 | undefined> {
   const { 原负责人回避, 一批id数 } = await import("@/lib/project/pool-owner");
   if (!原负责人回避()) return undefined;
-  const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true } })).map((c) => c.id);
+  const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 })).map((c) => c.id);
   // 他放回的公海项目（只进项目回避，不连带回避所在客户）
   const 他的项目 = await db.project.findMany({
     where: { poolPrevOwnerId: id, pooledAt: { not: null }, deletedAt: null },
     select: { id: true },
+    take: 回避名单上限 + 1,
   });
   const 客户们 = new Set<string>(他的客户);
   const 项目们 = new Set<string>(他的项目.map((p) => p.id));
