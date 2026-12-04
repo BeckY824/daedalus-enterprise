@@ -4,9 +4,10 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
-import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
+import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
 import { 读归属, 认父记录 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
+import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
@@ -37,6 +38,7 @@ function 读分类(q: URLSearchParams, 挂在: object): { 值: string | null } |
   if (!t || !企业版()) return { 值: null };
   if ("contactId" in 挂在) return 是附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
   if ("projectId" in 挂在) return 是项目附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
+  if ("followUpId" in 挂在) return t === "普通" ? { 值: null } : 是沟通附件类型(t) ? { 值: t } : { 错: "附件类型不对" };
   return { 值: null };
 }
 
@@ -79,7 +81,7 @@ export async function POST(req: Request) {
   const 报的 = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   // 录音：有的浏览器传 m4a / amr 时类型是空或 octet-stream，按扩展名补上（只有沟通记录收录音）
   const mime = ("followUpId" in 挂在 && (!报的 || 报的 === "application/octet-stream") ? 猜音频类型(名) : null) ?? (报的 || "application/octet-stream");
-  const 不收 = 不收说明(名, mime, 挂在);
+  const 不收 = 不收说明(名, mime, 挂在, 分类.值);
   const 叫个 = 收所有文件(挂在) || "followUpId" in 挂在 ? "个附件" : "张图片";
   const 量词 = 叫个[0];
   if (不收) return NextResponse.json({ error: 不收 }, { status: 415 });
@@ -99,7 +101,7 @@ export async function POST(req: Request) {
   const a = await 存附件(prisma, { 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
   await recordAudit({ user: 我, action: "create", entity: "Attachment", entityId: a.id, summary: `给${父.叫法}加了${分类.值 ? `${分类.值}「${名}」` : `${收所有文件(挂在) || "followUpId" in 挂在 ? "附件" : "图片"}「${名}」`}（${读大小(a.size)}）`, detail: { ...挂在, 名字: 名, 大小: a.size, ...(分类.值 ? { 分类: 分类.值 } : {}) } });
   // E-843：录音 / 通话记录是保存沟通以后才传的，传上了重算一次计时链的停表（没配、没链都不影响这次上传）
-  if ("followUpId" in 挂在) await 附件落库后重算停表(String(挂在.followUpId));
+  if ("followUpId" in 挂在) { await 附件落库后重算停表(String(挂在.followUpId)); await 记无效标记(prisma, String(挂在.followUpId)).catch(() => null); }
   // 合同附件、项目方案、验收报告是节点必填之一：传上了就按必填推一次（推不动 / 没配都不影响这次上传）
   const 推进 = 分类.值 && 算必填的项目附件分类.includes(分类.值) && "projectId" in 挂在 ? await 合同附件后推进(我, String(挂在.projectId)).catch(() => []) : [];
   if (推进.length && "projectId" in 挂在) await 记这个项目的自动推进(我, String(挂在.projectId), 推进);

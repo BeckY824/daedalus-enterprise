@@ -4355,6 +4355,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .follow-att-pic { position: relative; width: 64px; }
 .follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }
 .follow-att-pic > .ant-btn { position: absolute; top: 0; right: 0; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+.follow-att-type { width: 96px; }
 .follow-att-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .follow-att-name { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
 .follow-att-file audio { height: 32px; max-width: 100%; flex: 1 1 200px; min-width: 0; }

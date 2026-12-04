@@ -99,11 +99,10 @@ export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二
  * E-843 首条有效统一尺子：新门槛（中文最少字数、英文最少词数、附件认法）只对 createdAt ≥ 起 的沟通生效，历史沟通照老门槛（4 字 / 2 词）判，不重判。
  * 「起」存在 Setting 首条起键（上线步骤预写，读路径不写库）；没存 = 不启用（全部照老门槛）。字数、词数、附件认法各一个设置项
  */
-export type 首条门槛 = { 起: Date; 字: number; 词: number; 附件全算: boolean };
+export type 首条门槛 = { 起: Date; 字: number; 词: number };
 export const 首条起键 = "entFirstValidStartAt";
 export const 首条字数键 = "entFirstValidMinChars";
 export const 首条词数键 = "entFirstValidMinWords";
-export const 首条附件全算键 = "entFirstValidAllAttach";
 export const 首条默认字数 = 10;
 export const 首条默认词数 = 5;
 /**
@@ -126,7 +125,21 @@ export const 醒目无效话 = "这条不算有效沟通，也不会重置超时
 /** 一条沟通的判定选项。重复上一条（③）要看同作者同客户的上一条，纯内容判不了，由调用方查好传进来（或读已存的标记） */
 export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null; 附件?: 沟通附件 };
 /** 这条沟通带的附件（调用方查好传进来）：录音 / 通话记录、图片（单张截图）、别的 */
-export type 沟通附件 = { 录音通话?: boolean; 图片?: boolean; 其它?: boolean };
+export type 沟通附件 = { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
+/**
+ * E-843 / E-848 附件类型（上传时选，默认「普通」）：普通 / 聊天记录 / 通话记录。
+ * 认法（只此一处）：录音（audio 文件）、通话记录（类型选「通话记录」）直接算有效；转发的聊天记录 = 类型选「聊天记录」且不是图片才算；
+ * 图片（含选了「聊天记录」的图片）只当截图，要配够字数；别的普通文件不算
+ */
+export const 附件类型们 = ["普通", "聊天记录", "通话记录"] as const;
+export type 附件类型 = (typeof 附件类型们)[number];
+export function 附件认法(a: { mime: string; tag?: string | null }): keyof 沟通附件 {
+  const m = (a.mime ?? "").toLowerCase();
+  if (m.startsWith("audio/") || a.tag === "通话记录") return "录音通话";
+  if (m.startsWith("image/")) return "图片";
+  if (a.tag === "聊天记录") return "聊天记录文件";
+  return "其它";
+}
 /** 这条沟通适用的字数 / 词数门槛：新门槛已启用且这条是启用后写的 = 新值，否则老 4 字 / 2 词（写入没传 = 正在填的新内容 = 新值） */
 export function 门槛of(选: 沟通判定选项): { 字: number; 词: number } {
   const 首 = 选.占位词?.首条;
@@ -137,7 +150,7 @@ export function 门槛of(选: 沟通判定选项): { 字: number; 词: number } 
   }
   return { 字: 首.字, 词: 首.词 };
 }
-/** 附件能不能让这条算有效（只对启用后的沟通）：录音 / 通话记录直接算；设置项「所有附件都算」开着时任何附件都算；单张截图要靠文字门槛 */
+/** 附件能不能让这条算有效（只对启用后的沟通）：录音 / 通话记录直接算；转发的聊天记录文件算；单张截图要靠文字门槛 */
 function 附件算有效(选: 沟通判定选项): boolean {
   const 首 = 选.占位词?.首条;
   const 附 = 选.附件;
@@ -146,7 +159,7 @@ function 附件算有效(选: 沟通判定选项): boolean {
     const t = new Date(选.写入).getTime();
     if (!Number.isNaN(t) && t < 首.起.getTime()) return false;
   }
-  return !!附.录音通话 || (首.附件全算 && !!(附.图片 || 附.其它));
+  return !!附.录音通话 || !!附.聊天记录文件;
 }
 /** E-843 首条新门槛对这条沟通生效吗（启用时刻起写的）：同客户一字不差的复制不算（不限作者、不限 24 小时）跟着它走 */
 export function 首条生效(选: 沟通判定选项): boolean {
@@ -297,7 +310,7 @@ export type 沟通意义判定 = {
  *   - 跟进任务 / 提醒、同号再次录入的系统留痕不判（返回不是无意义）；导入、飞书 / 钉钉同步不走记沟通的入口，不拦
  *   - AI 解析出来的同样只量内容本身（不认 AI生成；拨钟那边 有内容的沟通 的 AI生成 有字即有效不动）
  */
-export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number; 附件全算?: boolean } | null; 附件?: 沟通附件 };
+export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } | null; 附件?: 沟通附件 };
 export function 判沟通无意义(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 = {}): 沟通意义判定 {
   const 不判: 沟通意义判定 = { 无意义: false, 种: null, 还差: 0 };
   if (类型 && 不算沟通的类型.includes(类型)) return 不判;
@@ -309,7 +322,7 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   // 没带敷衍词 = 二期未启用，新三条不判
   let 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
   // E-843：客户端拿到新门槛 = 服务端读到了首条启用时刻，这里补一个「早就启用」的时刻（同二期那条处理），填写时就按新门槛提示
-  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词, 附件全算: !!选.门槛.附件全算 }, enumerable: false }) as 判定词表;
+  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 }, enumerable: false }) as 判定词表;
   const 门 = 门槛of({ 占位词: 词表 });
   const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条, 附件: 选.附件 });
   if (!种) return 不判;
@@ -426,3 +439,34 @@ export const 暂缓回收次数 = (行们: readonly 留痕行[], 起: string | n
 
 /** T12：负责人停用、客户还挂在他名下，标「待交接」那一行的理由（进离职交接看板 /projects/handover，超 15 个工作日或 30 天推系统管理员） */
 export const 待交接理由 = "负责人账号已停用，客户标待交接、进离职交接队列";
+
+
+/**
+ * E-843 / E-848 实时状态条：沟通框下面那一行「当前这条算不算首条有效沟通」。前端边写边判、服务端保存后固化，**同一个函数**。
+ * 只服务「算不算有效」，不打质量分。不算时给一句原因。版本 = 门槛版本（写进固化记录，事后看得出按什么判的）
+ */
+export type 首条状态 = { 算: boolean; 话: string; 原因: string | null; 种: 无效沟通原因 | null; 版本: string };
+export const 首条状态版本 = (门: { 字: number; 词: number } | null | undefined): string => `E843-v1 ${门?.字 ?? 有效沟通最少字数}字/${门?.词 ?? 有效沟通最少单词}词`;
+export function 首条状态of(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 & { AI生成?: boolean; 写入?: Date | number | string | null } = {}): 首条状态 {
+  // 门槛 / 敷衍词 → 词表的拼法同 判沟通无意义（客户端拿到的是拆开的数组）
+  let 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
+  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 }, enumerable: false }) as 判定词表;
+  const 门 = 门槛of({ 占位词: 词表, 写入: 选.写入 });
+  const 版本 = 首条状态版本(门);
+  if (类型 && 不算沟通的类型.includes(类型)) return { 算: false, 话: "这是任务 / 提醒，不是沟通，不算", 原因: "不是沟通", 种: null, 版本 };
+  const 基 = { 占位词: 词表, AI生成: 选.AI生成, 重复上一条: 选.重复上一条, 写入: 选.写入 };
+  const 种 = 无效沟通原因of(内容, { ...基, 附件: 选.附件 });
+  if (!种) {
+    if (无效沟通原因of(内容, 基)) return { 算: true, 话: 选.附件?.聊天记录文件 && !选.附件.录音通话 ? "已带转发聊天记录 ✓" : "已带录音 / 通话记录 ✓", 原因: null, 种: null, 版本 };
+    return { 算: true, 话: "当前这条：算有效 ✓", 原因: null, 种: null, 版本 };
+  }
+  const 差 = Math.max(1, 门.字 - 中文字数((内容 ?? "").trim()));
+  const 话 = 种 === "太短" ? `还差 ${差} 个字，暂不算${英文单词数(内容 ?? "") > 0 ? `（或写满 ${门.词} 个英文单词）` : ""}`
+    : 种 === "占位词" ? "这是占位词，不算"
+    : 种 === "空" ? "还没写内容，暂不算（可带录音、通话记录或转发的聊天记录文件）"
+    : 种 === "只有链接" ? "只有链接、没有文字，不算"
+    : 种 === "凑字" ? "同一个字反复凑数，不算"
+    : 种 === "敷衍短句" ? "只有「好的」「收到」这类敷衍短句，不算"
+    : "和同客户上一条一字不差（复制），不算";
+  return { 算: false, 话, 原因: 话.replace(/，暂不算.*$|，不算$/, ""), 种, 版本 };
+}

@@ -10,10 +10,12 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
-import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 记重复标记, 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { readFileSync } from "node:fs";
 import { 截止钟点话 } from "@/lib/project/time-fields";
-import { 无效沟通原因of, 默认占位词, 门槛of, 判沟通无意义, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of, 默认占位词, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -47,8 +49,8 @@ describe("首条有效 30 / 60 / 90", () => {
 });
 
 describe("统一有效沟通尺子", () => {
-  const 启用 = (起: Date, 字 = 10, 词 = 5, 附件全算 = false): 词表类型 =>
-    Object.defineProperty([...默认占位词], "首条", { value: { 起, 字, 词, 附件全算 }, enumerable: false });
+  const 启用 = (起: Date, 字 = 10, 词 = 5): 词表类型 =>
+    Object.defineProperty([...默认占位词], "首条", { value: { 起, 字, 词 }, enumerable: false });
   const 起 = 北京(12, 5, 0, 0);
   it("没启用 = 老门槛 4 字；启用后新写的 10 字，历史（早于启用）仍 4 字不重判", () => {
     expect(无效沟通原因of("客户在忙回头联系", {})).toBeNull(); // 8 字，老门槛
@@ -62,12 +64,12 @@ describe("统一有效沟通尺子", () => {
     expect(无效沟通原因of("call back later", { 占位词: 启用(起), 写入: 北京(12, 6, 9) })).toBe("太短");
     expect(无效沟通原因of("call the client back later today", { 占位词: 启用(起), 写入: 北京(12, 6, 9) })).toBeNull();
   });
-  it("附件：录音 / 通话记录直接算有效，单张截图不够字数不算，设置项「所有附件都算」开了才算", () => {
-    const 选 = (附件全算: boolean, 附件: { 录音通话?: boolean; 图片?: boolean }) => ({ 占位词: 启用(起, 10, 5, 附件全算), 写入: 北京(12, 6, 9), 附件 });
-    expect(无效沟通原因of("", 选(false, { 录音通话: true }))).toBeNull();
-    expect(无效沟通原因of("太短了", 选(false, { 录音通话: true }))).toBeNull();
-    expect(无效沟通原因of("太短了", 选(false, { 图片: true }))).toBe("太短");
-    expect(无效沟通原因of("太短了", 选(true, { 图片: true }))).toBeNull();
+  it("附件：录音 / 通话记录 / 转发的聊天记录文件直接算有效，单张截图不够字数不算", () => {
+    const 选 = (附件: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean }) => ({ 占位词: 启用(起, 10, 5), 写入: 北京(12, 6, 9), 附件 });
+    expect(无效沟通原因of("", 选({ 录音通话: true }))).toBeNull();
+    expect(无效沟通原因of("太短了", 选({ 录音通话: true }))).toBeNull();
+    expect(无效沟通原因of("太短了", 选({ 聊天记录文件: true }))).toBeNull();
+    expect(无效沟通原因of("太短了", 选({ 图片: true }))).toBe("太短");
   });
   it("客户端填写时提示用同一门槛（服务端传来的 门槛）", () => {
     const 判 = 判沟通无意义("客户在忙回头联系", "PHONE", { 门槛: { 字: 10, 词: 5 } });
@@ -133,6 +135,33 @@ describe("E-843 落库行为", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(甲);
   });
 
+  it("提交固化：保存沟通就把状态条结论 + 原因 + 门槛版本存进 EntFollowJudgeNote；后传聊天记录文件重判成「已带转发聊天记录 ✓」", async () => {
+    const { id } = await 分来(甲, 京("2026-12-08 10:00"));
+    const f = await 记(id, 甲, "太短了", 京("2026-12-08 10:10"));
+    await 记重复标记(prisma, f);
+    expect(await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: f } })).toMatchObject({ ok: false, text: "还差 7 个字，暂不算", reason: "还差 7 个字", version: "E843-v1 10字/5词" });
+    await prisma.attachment.create({ data: { followUpId: f, name: "聊天.txt", mime: "text/plain", tag: "聊天记录", size: 1, sha256: "c", userId: 甲 } });
+    await 记无效标记(prisma, f);
+    expect(await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: f } })).toMatchObject({ ok: true, text: "已带转发聊天记录 ✓", reason: null });
+    expect(await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: f } })).toBeNull();
+    // 启用前写的沟通不固化
+    const 老 = await 记(id, 甲, "太短了", 京("2026-11-20 10:10"));
+    await 记重复标记(prisma, 老);
+    expect(await prisma.entFollowJudgeNote.findUnique({ where: { followUpId: 老 } })).toBeNull();
+  });
+
+  it("状态条前后端一致：前端只拿到 门槛 / 占位词（服务端读库的词表拆开送去），同输入同结论", async () => {
+    const 词 = await 读占位词(prisma);
+    const 门槛 = { 字: 词.首条!.字, 词: 词.首条!.词 };
+    const 写入 = 京("2026-12-08 10:10");
+    const 例子: [string, 沟通附件们][] = [["", {}], ["太短了", {}], ["跟进", {}], ["已联系", {}], ["客户在忙回头联系", {}], ["客户在忙回头联系下周再约时间", {}], ["太短了", { 图片: true }], ["太短了", { 录音通话: true }], ["", { 聊天记录文件: true }], ["call back later", {}], ["好的", {}]];
+    for (const [内容, 附件] of 例子) {
+      const 后端 = 首条状态of(内容, "PHONE", { 占位词: 词, 写入, 附件 });
+      const 前端 = 首条状态of(内容, "PHONE", { 占位词: [...词], 门槛, 附件 });
+      expect(前端, `${内容}|${JSON.stringify(附件)}`).toEqual(后端);
+    }
+  });
+
   it("同客户一字不差的复制不算：不限作者、不限 24 小时，启用时刻之后才生效；启用之前照老口径（只看同作者 24 小时内）", async () => {
     const { id, customerId } = await 分来(甲, 京("2026-12-08 10:00"));
     const 内容 = "电话里客户说下周来公司看样品，要带报价单";
@@ -171,5 +200,40 @@ describe("E-843 落库行为", () => {
     const 晚待办 = await 待回复客户of(乙, 晚现在);
     expect(晚待办?.最早).toMatchObject({ projectId: 晚.id, 超时: true, 截止话: `请在 ${截止钟点话(晚收回, 晚现在)} 前记录一条有效沟通` });
     expect(晚待办?.最早?.截止话).toContain("明天（12-09）08:30");
+  });
+});
+
+type 沟通附件们 = { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
+
+describe("E-848 附件类型 / 截图配字 / 状态条文案", () => {
+  const 门 = { 字: 10, 词: 5 };
+  const 状 = (内容: string, 附件: 沟通附件们 = {}) => 首条状态of(内容, "PHONE", { 门槛: 门, 附件 });
+  it("附件类型三种：普通 / 聊天记录 / 通话记录；认法只此一处", () => {
+    expect(附件类型们).toEqual(["普通", "聊天记录", "通话记录"]);
+    expect(附件认法({ mime: "audio/mpeg" })).toBe("录音通话");
+    expect(附件认法({ mime: "application/pdf", tag: "通话记录" })).toBe("录音通话");
+    expect(附件认法({ mime: "text/plain", tag: "聊天记录" })).toBe("聊天记录文件");
+    expect(附件认法({ mime: "image/png", tag: "聊天记录" })).toBe("图片"); // 聊天记录选了图片 = 当截图，不算文件
+    expect(附件认法({ mime: "text/plain" })).toBe("其它"); // 普通文件不算
+    expect(状("", { 其它: true }).算).toBe(false);
+    expect(状("", { 录音通话: true })).toMatchObject({ 算: true });
+    expect(状("", { 聊天记录文件: true })).toMatchObject({ 算: true, 话: "已带转发聊天记录 ✓" });
+    expect(状("", { 图片: true }).算).toBe(false);
+  });
+  it("截图配字：单张截图配够 10 个字才算，配不够照说还差几个字", () => {
+    expect(状("太短了", { 图片: true })).toMatchObject({ 算: false, 话: "还差 7 个字，暂不算" });
+    expect(状("客户在忙回头联系下周再约时间", { 图片: true })).toMatchObject({ 算: true, 话: "当前这条：算有效 ✓" });
+  });
+  it("状态条文案：算有效 / 还差 N 个字 / 占位词 / 带转发聊天记录；不算的都带原因", () => {
+    expect(状("客户在忙回头联系下周再约时间").话).toBe("当前这条：算有效 ✓");
+    expect(状("太短了")).toMatchObject({ 话: "还差 7 个字，暂不算", 原因: "还差 7 个字", 版本: "E843-v1 10字/5词" });
+    expect(状("跟进")).toMatchObject({ 话: "这是占位词，不算", 原因: "这是占位词" });
+    expect(状("好的").算).toBe(false);
+  });
+  it("下一步时间 + 下一步动作不顶替有效沟通：判定入口没有这类输入，源码里判有效的几处也不读下一步", () => {
+    for (const f of ["src/lib/enterprise/tri-state-quota.ts", "src/lib/enterprise/reply-notice.ts", "src/lib/enterprise/meaningless-dup.ts"]) {
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/nextStep|nextAction|下一步时间|下一步动作/);
+    }
+    expect(状("", {}).算).toBe(false);
   });
 });

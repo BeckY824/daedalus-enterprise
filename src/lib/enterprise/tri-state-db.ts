@@ -38,7 +38,7 @@ import { 算三态, 加天, 解除后几天收, 计时起算日, 三态扫过键
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条附件全算键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
@@ -308,7 +308,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
  */
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
-  const 行们 = await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条附件全算键] } }, select: { key: true, value: true } });
+  const 行们 = await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键] } }, select: { key: true, value: true } });
   const 读 = (键: string, 默认: readonly string[]): readonly string[] => {
     const 行 = 行们.find((x) => x.key === 键);
     if (!行) return 默认;
@@ -339,10 +339,7 @@ export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting">
   let 首起: Date | null = null;
   const 首起行 = 行们.find((x) => x.key === 首条起键);
   if (首起行) { try { const d = new Date(JSON.parse(首起行.value)); if (!Number.isNaN(d.getTime())) 首起 = d; } catch { /* 存坏了：当未启用 */ } }
-  let 附件全算 = false;
-  const 附行 = 行们.find((x) => x.key === 首条附件全算键);
-  if (附行) { try { 附件全算 = JSON.parse(附行.value) === true; } catch { /* 默认 */ } }
-  return Object.defineProperty(表, "首条", { value: 首起 ? { 起: 首起, 字: 数(首条字数键, 首条默认字数), 词: 数(首条词数键, 首条默认词数), 附件全算 } : null, enumerable: false });
+  return Object.defineProperty(表, "首条", { value: 首起 ? { 起: 首起, 字: 数(首条字数键, 首条默认字数), 词: 数(首条词数键, 首条默认词数) } : null, enumerable: false });
 }
 
 /** 后台改敷衍短句词表（P-沟通-16 ②，界面以后做）：规整后存；传空数组 = 不认任何敷衍词 */

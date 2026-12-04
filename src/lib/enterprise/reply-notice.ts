@@ -29,7 +29,7 @@ import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-state-quota";
+import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词, 分段查 } from "./tri-state-db";
@@ -113,13 +113,11 @@ export function 是有效沟通(
 export async function 读沟通附件们(ids: readonly string[], 词: 判定词表): Promise<Map<string, 沟通附件>> {
   const 出 = new Map<string, 沟通附件>();
   if (!词.首条 || !ids.length) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true } }));
+  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
   for (const a of 行们) {
     if (!a.followUpId) continue;
     const x = 出.get(a.followUpId) ?? {};
-    if (a.mime.startsWith("audio/")) x.录音通话 = true;
-    else if (a.mime.startsWith("image/")) x.图片 = true;
-    else x.其它 = true;
+    x[附件认法(a)] = true;
     出.set(a.followUpId, x);
   }
   return 出;

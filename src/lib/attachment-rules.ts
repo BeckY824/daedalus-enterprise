@@ -49,18 +49,26 @@ export function 是音频(mime: string): boolean {
 }
 /** 沟通记录上传框的 accept：浏览器对 m4a / amr 给的类型不一，扩展名一起写上 */
 export const 收的沟通类型 = [...图片类型, ...音频类型, ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".mp3", ".m4a", ".wav", ".aac", ".amr", ".ogg"].join(",");
+/** 沟通记录上传框的 accept（E-848）：截图、录音，再加导出的聊天记录 / 通话记录常见文件（选了对应类型才收） */
+export const 收的沟通类型含文件 = `${收的沟通类型},.txt,.html,.htm,.pdf,.zip,.rar,.csv,.json,.md,.eml,.doc,.docx,.xls,.xlsx`;
 /** 按扩展名猜录音类型：有的浏览器传 m4a / amr 时 type 是空或 application/octet-stream */
 export function 猜音频类型(名字: string): string | null {
   const 扩 = 名字.toLowerCase().split(".").pop() ?? "";
   return ({ mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", aac: "audio/aac", amr: "audio/amr", ogg: "audio/ogg" } as Record<string, string>)[扩] ?? null;
 }
 
-export function 不收说明(名字: string, mime: string, 挂在?: 归属): string | null {
+/** 沟通附件的类型（E-843 / E-848，存在 Attachment.tag；普通 = 不存）：聊天记录 = 转发的聊天记录文件，通话记录 = 通话记录文件 */
+export const 沟通附件类型们 = ["聊天记录", "通话记录"] as const;
+export const 是沟通附件类型 = (v: unknown): v is (typeof 沟通附件类型们)[number] => (沟通附件类型们 as readonly unknown[]).includes(v);
+
+export function 不收说明(名字: string, mime: string, 挂在?: 归属, 类型?: string | null): string | null {
   if (挂在 && "followUpId" in 挂在) {
+    // 选了「聊天记录」「通话记录」的什么文件都收（导出的聊天记录多是 txt / html / pdf / zip）
+    if (是沟通附件类型(类型)) return null;
     if (是图片(mime) || 是音频(mime)) return null;
     // 浏览器认不出类型的录音（m4a / amr 常见）按扩展名放行，服务端同样按扩展名定类型
     if ((!mime || mime === "application/octet-stream") && 猜音频类型(名字)) return null;
-    return `「${名字}」不是图片或录音，沟通记录只收截图和录音（JPG、PNG、GIF、WebP、BMP，MP3、M4A、WAV、AAC、AMR、OGG）`;
+    return `「${名字}」不是图片或录音，沟通记录只收截图和录音（导出的聊天记录、通话记录文件请在上传时选对应类型；JPG、PNG、GIF、WebP、BMP，MP3、M4A、WAV、AAC、AMR、OGG）`;
   }
   if (!只收图片 || 是图片(mime) || (挂在 && 收所有文件(挂在))) return null;
   return `「${名字}」不是图片，这里只收 JPG、PNG、GIF、WebP、BMP 图片`;
