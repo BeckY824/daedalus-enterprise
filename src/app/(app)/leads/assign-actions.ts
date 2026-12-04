@@ -190,7 +190,7 @@ const 换人: { ok: false; error: string; 换人: true } = { ok: false, error: "
 const 已被分配: { ok: false; error: string; 已被分配: true } = { ok: false, error: 已被分配的话, 已被分配: true };
 
 async function 分给(
-  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
+  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
 ): Promise<分给结果> {
   // 查线：核对接手人内贸 / 外贸标记用的线；这条线勾了部门时传 null（按部门挑，不看标记）。没传 = 就用 line
   const 问题 = 接手问题(org, input.toUserId, input.查线 === undefined ? input.line : input.查线);
@@ -286,12 +286,13 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
+  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true } });
   if (!p0) return { ok: false, error: 项目不在 };
   // 线索公海里的：按公海页的判定（能管公海、本线、自己放的回避），指定分配、自动分配、定时 / 超时转都走这里
-  const 公海挡 = await 线索公海挡(me, org, p0.id);
+  // 重复咨询沉睡支（E-850）：系统收回公海后自动分，不是人在管公海，不过这道人的判定（原负责人回避由挑人时排除）
+  const 公海挡 = input.沉睡收回 ? null : await 线索公海挡(me, org, p0.id);
   if (公海挡) return { ok: false, error: 公海挡 };
   // 客户负责人是市场、接手的是销售：这一下算转客户（见事务里那段），换负责人之前钉住老签约（事务外，它用全局连接）
   const 客户0 = await 看全部(() => prisma.customer.findUnique({ where: { id: p0.customerId }, select: { salesOwnerId: true } }));
@@ -311,6 +312,7 @@ async function 分项目给(
     const 在公海 = await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } });
     // 销售管理 / 总管理指定分配：客户连名下公海项目整包出公海给这位销售（P-公海-10）；别的入口照拦
     const 整包 = 企业版() && !!在公海 && input.公海客户 === "整包";
+    const 沉睡算数 = !!input.沉睡收回?.算名额;
     if (!整包 && 拦客户公海里的项目(!!在公海)) return { ok: false, error: 公海客户拦的话(input.公海客户) };
     // 进公海清了负责人的（C-01）ownerId 是空串，和界面交来的「没人」(null) 当一回事
     if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配;
@@ -325,7 +327,7 @@ async function 分项目给(
     // 线索公海里分出来的照记一行分配记录（我分出去的、撤销自动分配要用），counted=false、不查满额
     // 判无效补发（invalid-makeup.ts，用户 11-20）：自动分配给了有方向对得上的待补的人 = 补发，同样 counted=false、不查满额，不影响轮转
     // 例外（E-666 七）：无效客户恢复后分的，恢复也是分配，照新线索计本月已分、查满额（restore-count.ts）
-    const 恢复算数 = 整包 && (await 恢复过要计数(tx, p.customerId));
+    const 恢复算数 = (整包 && (await 恢复过要计数(tx, p.customerId))) || (整包 && 沉睡算数);
     const 补位id = input.用补位 && counted && !p.pooledAt ? await 找待用补位(tx, input.toUserId, input.用补位.线) : null;
     const 这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位id;
     if (查额 && (!p.pooledAt || 恢复算数) && !补位id) {
@@ -666,13 +668,15 @@ async function 自动分给(
   流转线?: 线 | null,
   /** 记哪个月的分配、按哪个月算本月已分：超时转 / 补跑入口传它跑的那个「现在」；没传 = 真现在 */
   现在?: Date,
+  /** 重复咨询沉睡支（E-850）：客户刚被系统收回公海，整包自动分出去；算名额 = 设置 sleep_assign_counted */
+  沉睡收回?: { 算名额: boolean },
 ): Promise<内部自动结果> {
-  const 看 = await 分前看(哪条, org);
+  const 看 = await 分前看(哪条, org, 沉睡收回 ? "整包" : undefined);
   if (!看.ok) return 看;
   const 比谁 = 原负责人 === undefined ? 看.实际负责人 : 原负责人;
   if (比谁 !== 看.实际负责人) return 已被分配;
   // 线索公海里的：先按公海页的判定拦（在挑不到人标待分配之前，不然没权限的人也能把它改成待分配）
-  if (看.公海 && 哪条.projectId !== undefined) {
+  if (看.公海 && 哪条.projectId !== undefined && !沉睡收回) {
     const 公海挡 = await 线索公海挡(me, org, 哪条.projectId);
     if (公海挡) return { ok: false, error: 公海挡 };
   }
@@ -775,7 +779,7 @@ async function 自动分给(
       挑接手人(底.排位(undefined, await 本月分配行(人们, 月, tx), 底.用补位 ? await 待用补位行(人们, tx) : undefined), 跳过, 查满, 不限额) === 谁;
     // 流转线（32G）：超时转不改线；别的自动分配按这次定的方向（市场按区域那一支 = 向，别的 = 项目业务线那条），判不出按接收人事业部
     const 定线: 定线法 = 流转线 !== undefined ? "不改" : { 方向: 按区域 ? (向?.线 ?? null) : line };
-    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 定线, 月, ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}) });
+    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 定线, 月, ...(沉睡收回 ? { 沉睡收回, 公海客户: "整包" as const } : {}), ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}) });
     if (r.ok) {
       return { ok: true, toUserId: 谁, 接手人: 建号.find((u) => u.id === 谁)?.name ?? 谁, 已分: await 本月已分(谁, 月), 配额: 不限额 ? null : (额.get(谁) ?? null), 为什么, ...通知字段(r), ...(r.还原 ? { 还原: r.还原 } : {}), ...(区域未填 ? { 区域未填: true as const } : {}) };
     }
@@ -872,6 +876,27 @@ export async function 重复咨询转出(
   const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, [...new Set([原, ...另排除])], undefined, true, 定的线);
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}), ...(r.已被分配 ? { 已被分配: true as const } : {}) };
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
+}
+
+/**
+ * 重复咨询沉睡支（E-850 v1）：客户已被系统收回公海（pool-actions.ts 重复咨询收回公海），把线索阶段那条项目按公海规则自动分出去，客户连名下公海项目整包过去。
+ * 不是给浏览器的 action，带服务端令牌。系统操作人；排除 = 原负责人 + 触发人（触发人没有优先权、不给指定分配）+ 另排除；
+ * 原负责人回避 = 公海里自动分配本来就不挑放回的人（历史负责人）。名额：算名额 = 设置 sleep_assign_counted（默认 false = 公海里分配的现行口径不计）。
+ * 不发通知（调用方发）。挑不到人 = 客户留在公海（已收回），原样回原因
+ */
+export async function 重复咨询收回后分配(
+  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 触发人: string, 附: string, 算名额: boolean, 另排除: readonly string[] = [],
+): Promise<{ ok: true; 接手人Id: string; 接手人: string } | { ok: false; error: string; 挑不到?: true; 判不出线?: true }> {
+  if (令牌 !== 重复咨询转令牌) return { ok: false, error: "不对外：只给重复咨询自动分配用" };
+  if (!(await 规则开着("线索分配"))) return { ok: false, error: "规则「线索分配」关着" };
+  const org = await 读组织();
+  const 设 = await 读线部门();
+  const 存的 = (await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { flowLine: true } })))?.flowLine;
+  const 定的线 = 超时转的线(org, 设, 存的, 原);
+  if (!定的线) return { ok: false, error: 判不出线不转话, 判不出线: true };
+  const r = await 自动分给(谁, org, { projectId }, null, "营销", undefined, 附, undefined, [...new Set([原, 触发人, ...另排除])], undefined, true, 定的线, undefined, { 算名额 });
+  if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
+  return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人 };
 }
 
 export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true } | { ok: false; error: string };
