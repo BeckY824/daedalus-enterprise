@@ -17,10 +17,10 @@ import { Input, Radio, Switch } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { useCountConfirm } from "./use-count-confirm";
-import SinceLines, { 超时转起算行, 验证时限起算行 } from "./SinceLines";
+import SinceLines, { 超时转起算行 } from "./SinceLines";
 import { 开关现状, 读开关改动, type 开关现状 as 现状型, type 一次改动 } from "./switch-actions";
 import { 设规则, 设通讯录同步 } from "./org-actions";
-import { 设不设配额, 设扫库检测, 设重复咨询自动落定, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
+import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设飞书推送 } from "../notice-actions";
 import { 设录音点评开关 } from "./asr-actions";
@@ -178,7 +178,6 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
     switch (k) {
       case "no_quota": return () => 设不设配额(v === true);
       case "scan_detect": return () => 设扫库检测(v === true);
-      case "verify_autosettle": return () => 设重复咨询自动落定(v === true);
       case "repeat_sleep_assign": return () => 设重复咨询沉睡自动分配(v === true);
       case "node_advance": return () => 改组织规则({ 节点推进: { 开: v === true } });
       case "first_two": return () => 改组织规则({ 阶段: { 前两节点要沟通: v === true } });
@@ -329,7 +328,6 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
           <div><dt>什么时候生效</dt><dd>{s.when}</dd></div>
         </dl>
         {s.k === "reply_overdue" && <SinceLines 行们={超时转起算行(现状.起算时刻)} />}
-        {s.k === "verify_autosettle" && <SinceLines 行们={验证时限起算行(现状.起算时刻)} />}
         {依.length > 0 && (
           <div className="sw-deps" aria-label="要先有的">
             {依.map((d) => (
