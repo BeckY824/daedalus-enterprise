@@ -8,6 +8,7 @@ declare global { interface Window { __refFail?: number; __kind: string; __calls:
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "form-actions", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}}),usePathname=()=>\"/\",useSearchParams=()=>new URLSearchParams();");
   // 联系人表单撞回收站摆「从回收站捞回」（审核 11-18 新建入口 P2-6）：RescueKey 引的服务端动作
   stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
