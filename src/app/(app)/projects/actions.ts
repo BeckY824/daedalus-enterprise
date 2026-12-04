@@ -17,6 +17,10 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 空值符 } from "@/lib/empty-value";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
@@ -29,7 +33,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
+import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -38,7 +42,7 @@ import { 勾已开票 } from "@/lib/project/invoiced";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
-import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, type 交付项 } from "@/lib/project/db";
+import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
@@ -73,7 +77,8 @@ import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
 import { 只读客户, 只读话 } from "@/lib/team-scope";
-import { scheduleValue } from "@/lib/schedule-date";
+import { scheduleValue, calendarDay } from "@/lib/schedule-date";
+import { 下一步有效时刻 } from "@/lib/project/next-step-time";
 import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 认业务线, 业务线必填 } from "@/lib/enterprise/assign-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/enterprise/customer-region";
@@ -492,7 +497,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
     summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? 好.跟进.nextStepAt.toISOString().slice(0, 10) : null },
+    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部
@@ -1496,7 +1501,8 @@ type 下一步痕 = { 项目: string; 改了: string[]; 原下一步: string | n
  * 没变不写、不留痕。下一步时间只提醒、不改回收日（11-18），这里不碰回收
  */
 async function 改沟通的下一步(tx: Prisma.TransactionClient, projectId: string, followUpId: string, 新: { 文字: string | null; 时间: Date | null }): Promise<下一步痕 | null> {
-  const 时 = (d: Date | null | undefined) => d?.getTime() ?? null;
+  // F-062：按有效时刻比（老北京 00:00 = 08:30），老记录只改正文不误记「改了下一步时间」
+  const 时 = (d: Date | null | undefined) => 下一步有效时刻(d)?.getTime() ?? null;
   const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { name: true, nextStepText: true, nextStepAt: true } }));
   const 元 = await 看全部(() => tx.entFollowUpMeta.findUnique({ where: { followUpId }, select: { nextAt: true } }));
   if (!p) return null;
@@ -1507,6 +1513,71 @@ async function 改沟通的下一步(tx: Prisma.TransactionClient, projectId: st
   if (元) await tx.entFollowUpMeta.update({ where: { followUpId }, data: { nextAt: 新.时间 } });
   await tx.project.update({ where: { id: projectId }, data: { nextStepText: 新.文字, nextStepAt: 新.时间 } });
   return { 项目: p.name, 改了, 原下一步: p.nextStepText, 原下一步时间: p.nextStepAt?.toISOString() ?? null };
+}
+
+/** 设出项目上当前下一步时间的那条沟通：下一步时间对得上、没删、最近写下的一条。对不上就只改项目 */
+async function 设出下一步的沟通(tx: Prisma.TransactionClient, projectId: string, 现: Date | null): Promise<string | null> {
+  if (!现) return null;
+  const 行 = await 看全部(() => tx.entFollowUpMeta.findFirst({
+    where: { projectId, nextAt: 现, followUp: { deletedAt: null } },
+    orderBy: { followUp: { createdAt: "desc" } },
+    select: { followUpId: true },
+  }));
+  return 行?.followUpId ?? null;
+}
+
+/** 改项目下一步时间 的返回。新墙钟是北京墙钟「YYYY-MM-DD HH:mm」（中间也认 T），不是带时区的时刻串 */
+export type 改项目下一步时间结果 = { ok: true } | { ok: false; error: string };
+
+type 下一步时间写出 =
+  | { ok: false; error: string }
+  | { ok: true; 变了: false }
+  | { ok: true; 变了: true; name: string; customerId: string; 原: Date | null; 沟通: string | null };
+
+/**
+ * 待办上的时间直接改（F-062 s3a）：写项目 nextStepAt，并同步「设出这条下一步的那条沟通」的 EntFollowUpMeta.nextAt。
+ * 新墙钟按北京墙钟解析（time-fields.ts 北京墙钟转时刻），不看宿主时区。没变不写、不留痕。下一步文字不动，回收日不动。
+ */
+export async function 改项目下一步时间(projectId: string, 新墙钟: string): Promise<改项目下一步时间结果> {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    if (!企业版()) return { ok: false, error: "改项目下一步时间是企业版的功能" };
+    if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+    const 新 = 北京墙钟转时刻(新墙钟);
+    if (!新) return { ok: false, error: "下一步时间格式不对，请选日期和时刻" };
+    // 组织表在事务外读（事务里再用全局连接读，单连接会等到事务超时），同 改项目沟通
+    const org = await 权限组织();
+    const 写出: 下一步时间写出 = await 查完再写(async (tx) => {
+      const p = await 看全部(() => tx.project.findUnique({
+        where: { id: projectId },
+        select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, customerId: true },
+      }));
+      if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+      if (p.pooledAt) return { ok: false, error: "这个项目在公海里，先领取再改" };
+      if (p.result) return { ok: false, error: `这个项目已经结束（${p.result}），不能改下一步时间` };
+      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: "只有项目负责人能改" };
+      // 没变不写。早于今天的拦截放在这之后：待办原样存回去（逾期的点开没改钟点）不算改
+      if ((p.nextStepAt?.getTime() ?? null) === 新.getTime()) return { ok: true, 变了: false };
+      const 新日 = 时刻转北京墙钟(新)?.slice(0, 10);
+      const 今日 = beijingDay(new Date());
+      if (!新日 || 新日 < 今日) return { ok: false, error: 下一步不能早于今天 };
+      const 沟通 = await 设出下一步的沟通(tx, projectId, p.nextStepAt);
+      if (沟通) await tx.entFollowUpMeta.update({ where: { followUpId: 沟通 }, data: { nextAt: 新 } });
+      await tx.project.update({ where: { id: projectId }, data: { nextStepAt: 新 } });
+      return { ok: true, 变了: true, name: p.name, customerId: p.customerId, 原: p.nextStepAt, 沟通 };
+    });
+    if (!写出.ok || !写出.变了) return 写出.ok ? { ok: true } : 写出;
+    const 原字 = 写出.原 ? (时刻转北京墙钟(写出.原) ?? 写出.原.toISOString()) : 空值符;
+    const 新字 = 时刻转北京墙钟(新) ?? 新.toISOString();
+    await recordAudit({
+      user: me, action: "update", entity: "Project", entityId: projectId,
+      summary: `编辑项目「${写出.name}」：下一步时间 ${原字} → ${新字}`,
+      detail: { 下一步时间: { 原: 写出.原?.toISOString() ?? null, 新: 新.toISOString() }, 沟通: 写出.沟通 },
+    });
+    刷新项目(projectId, 写出.customerId);
+    return { ok: true };
+  } catch (e) { return 不在了(e); }
 }
 
 /** 删项目上的一条沟通：企业版软删进回收站（11-09 起不给本人撤回，找回走回收站） */

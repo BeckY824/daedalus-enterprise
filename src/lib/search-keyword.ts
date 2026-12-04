@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
  * 列表页搜索框的关键词怎么用（2026-10-04 J-008）。
  *
@@ -13,6 +14,7 @@ import { prisma } from "./prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看成客户编号 } from "./customer-no";
 import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
+import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
 
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
 export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "./search-terms";
@@ -73,8 +75,11 @@ export function 包含模式(k: string, 认全角字母 = false): string {
   客户编号（NO. + 5 位，迁移 146 的 customerNo）：关键词像编号时按唯一索引精确比（客户编号SQL），不进三字索引。
 */
 
-/** 只比简称、按迁移 145 的部分索引扫（rowid 子查询只读索引；索引没建上的老库照样对，只是退回整表扫） */
-const 简称SQL = () => `c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ?)`;
+/**
+ * 简称按迁移 145 的部分索引扫。号码型名字在公海里只认整号，所以包含那一半先排除号码型；
+ * 整号那一半由调用方另接（带分隔的整号对不上这句 GLOB）。
+ */
+const 简称包含SQL = () => `c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ? AND (${池外SQL("x.id")} OR NOT ${是号码名SQL('x."shortName"')}))`;
 
 /** 客户编号精确比的那一段（客户表别名 c，走 Customer_customerNo_key 唯一索引）；关键词不像编号返回 null（不比） */
 export function 客户编号SQL(k: string): { sql: string; values: string[] } | null {
@@ -353,6 +358,19 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   return 出;
 }
 
+/** 客户名 / 简称：不在公海、或不是号码型，照旧包含；在公海且是号码型，只认去分隔后的数字串相等。GLOB 写在前，号码判断只对命中的行做。 */
+function 名字两路(列引: string, id列: string, pattern: string, 词: string): 条 {
+  const 数字 = 名字数字串(词);
+  const parts = [`(${列引} GLOB ? AND (${池外SQL(id列)} OR NOT ${是号码名SQL(列引)}))`];
+  const values = [pattern];
+  if (数字) {
+    const 整 = 名整号SQL(列引, 数字);
+    parts.push(`(${池内SQL(id列)} AND ${整.sql})`);
+    values.push(...整.values);
+  }
+  return { sql: `(${parts.join(" OR ")})`, values };
+}
+
 /** 一个已规整、不再拆的词 */
 async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Promise<关键词段> {
   const phone = 号码片段(k);
@@ -366,12 +384,33 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
   const 比联系人电话 = !藏号 && 企业版();
   const 键们 = 整号键们(phone);
   // 三字索引里的列；简称不在索引里，两条路各自另比（简称SQL / 本行那一格），选客户弹窗、全局搜索（onlyPicker）也比
-  const fields = onlyPicker ? ["name", "school"] : ["name", "school", "major", "grade", "remark"];
+  // 名字、简称从「一律包含」里拆出来：公海里号码型名字只认整号（E-772）。学校等列照旧包含。
+  const fields = onlyPicker ? ["school"] : ["school", "major", "grade", "remark"];
   const 编号 = 客户编号SQL(k);
+  const 名数字 = 名字数字串(k);
   // 三字索引（迁移 141）：用到的每一串都比得了才换，客户本表、扩展资料两句换成索引，联系人两句照旧；逐列和下面的 GLOB 一一对应
   if (三字可比(k) && 三字可比(phone ?? k) && (onlyPicker || 三字可比(站)) && (await 三字索引可用())) {
-    const parts = [`c.id IN (SELECT s.cid FROM "CustomerSearch" s WHERE "CustomerSearch" MATCH ?)`, 简称SQL()];
-    const values = [匹配式([[fields, k]]), pattern];
+    const parts: string[] = [];
+    const values: string[] = [];
+    if (fields.length) {
+      parts.push(`c.id IN (SELECT s.cid FROM "CustomerSearch" s WHERE "CustomerSearch" MATCH ?)`);
+      values.push(匹配式([[fields, k]]));
+    }
+    // 名字的包含走三字索引，再用源表判断是不是号码型（不单信索引列）。整号另比数字串：库里带空格、横杠时三字索引对不上整段。
+    parts.push(`c.id IN (SELECT s.cid FROM "CustomerSearch" s JOIN "Customer" x ON x.id = s.cid WHERE "CustomerSearch" MATCH ? AND (${池外SQL("s.cid")} OR NOT ${是号码名SQL('x."name"')}))`);
+    values.push(匹配式([[["name"], k]]));
+    if (名数字) {
+      const 整 = 名整号SQL('x."name"', 名数字);
+      parts.push(`c.id IN (SELECT x.id FROM "Customer" x WHERE ${池内SQL("x.id")} AND ${整.sql})`);
+      values.push(...整.values);
+    }
+    parts.push(简称包含SQL());
+    values.push(pattern);
+    if (名数字) {
+      const 整 = 名整号SQL('x."shortName"', 名数字);
+      parts.push(`c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${池内SQL("x.id")} AND ${整.sql})`);
+      values.push(...整.values);
+    }
     if (比客户电话) {
       // 客户电话：不在公海片段包含；在公海只认整号（phoneKey 是号键列）
       const 本表: [readonly string[], string][] = [[["phone"], phone ?? k]];
@@ -402,8 +441,13 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
     return { sql: `(${parts.join(" OR ")})`, values, 走索引: true };
   }
   // 简称在 GLOB 这条路上直接比本行那一格：反正整表在扫，多比一格几乎不花时间（简称多半是空的）
-  const parts = [...fields, "shortName"].map(c => `c."${c}" GLOB ?`);
+  const parts = fields.map(c => `c."${c}" GLOB ?`);
   const values = parts.map(() => pattern);
+  for (const 列 of ["name", "shortName"] as const) {
+    const 名 = 名字两路(`c."${列}"`, "c.id", pattern, k);
+    parts.push(名.sql);
+    values.push(...名.values);
+  }
   if (编号) { parts.push(编号.sql); values.push(...编号.values); }
   if (比客户电话) {
     parts.push(`(c."phone" GLOB ? AND ${池外SQL("c.id")})`); values.push(phonePattern);
@@ -439,6 +483,68 @@ export async function 客户关键词条件(raw: unknown, onlyPicker = false, us
   const rows = await prisma.$queryRawUnsafe<{id:string}[]>(`SELECT c.id FROM "Customer" c WHERE ${w.sql}`, ...w.values);
   // 避免Prisma把一个超长in拆成多条各自skip的查询，导致后页静默变空。
   return 客户id集合(rows.map(r=>r.id));
+}
+
+/**
+ * 公海里、这一列是号码型名字的例外 id（E-772）。号码型只认数字串相等；正常名字不取（交给 contains），
+ * 所以搜常见词、单字时返回的 id 只和「号码型名字」的个数有关，不随公海里普通名客户的个数增长。
+ * 客户按客户 id，项目按项目 id（认的是客户在不在客户公海，不是项目自己在不在项目公海）。
+ */
+export async function 公海名字例外(表: "客户" | "项目", 列: "name" | "shortName", 词: string): Promise<公海名例外> {
+  if (表 === "项目" && 列 !== "name") return { 排除: [], 并入: [] };
+  const 数字 = 名字数字串(词);
+  const 模式 = 包含模式(词, true);
+  const 列引 = 表 === "客户" ? `c."${列}"` : `p."name"`;
+  const 整段 = 数字 ? 名整号SQL(列引, 数字) : null;
+  // 排除：先 GLOB 命中片段，号码判断只对命中的行做；并入：整号相等
+  const 排除句 = `(${列引} GLOB ? AND ${是号码名SQL(列引)})`;
+  const 头 = 表 === "客户"
+    ? `SELECT c.id AS id FROM "Customer" c WHERE c."deletedAt" IS NULL AND ${池内SQL("c.id")} AND `
+    : `SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND `;
+  const [排除, 并入] = await Promise.all([
+    prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${排除句}`, 模式),
+    整段 ? prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${整段.sql}`, ...整段.values) : Promise.resolve([] as { id: string }[]),
+  ]);
+  return { 排除: 排除.map((r) => r.id), 并入: 并入.map((r) => r.id) };
+}
+
+/**
+ * 按客户名找：正常名字（不在公海的、在公海但不是号码型的）全称、简称照旧 contains，客户编号照旧对上。
+ * 在公海、号码型名字的：片段命中的排除，整号相等的并进来（`公海名字例外`）。
+ */
+export async function 客户名或整号(词: string): Promise<Prisma.CustomerWhereInput> {
+  const t = 词.trim();
+  if (!t) return { id: { in: [] } };
+  const 号 = /^(?:no\.?\s*)?0*(\d{1,9})$/i.exec(t);
+  const [全, 简] = await Promise.all([公海名字例外("客户", "name", t), 公海名字例外("客户", "shortName", t)]);
+  const 编号: Prisma.CustomerWhereInput[] = 号 ? [{ customerNo: Number(号[1]) }] : [];
+  return {
+    OR: [
+      { name: { contains: t }, ...排除id们(全.排除) },
+      { shortName: { contains: t }, ...排除id们(简.排除) },
+      ...编号,
+      ...并入id们([...new Set([...全.并入, ...简.并入])]),
+    ],
+  };
+}
+
+/**
+ * 项目关键词：项目名、客户名、简称照旧 contains；客户在公海、对应那一列是号码型名字的，片段命中排除，整号相等并进来。
+ * 全局搜索的项目组和 list_projects 共用。
+ */
+export async function 项目关键词条件(词: string): Promise<Prisma.ProjectWhereInput> {
+  // 客户名、简称的例外按客户 id 取（只扫客户表和公海表，不 JOIN 项目表）；项目名的例外按项目 id 取
+  const [项目名, 客户名, 简称] = await Promise.all([公海名字例外("项目", "name", 词), 公海名字例外("客户", "name", 词), 公海名字例外("客户", "shortName", 词)]);
+  const 客户并入 = [...new Set([...客户名.并入, ...简称.并入])];
+  return {
+    OR: [
+      { name: { contains: 词 }, ...排除id们(项目名.排除) },
+      { customer: { name: { contains: 词 } }, ...排除id们(客户名.排除, "customerId") },
+      { customer: { shortName: { contains: 词 } }, ...排除id们(简称.排除, "customerId") },
+      ...并入id们(项目名.并入),
+      ...并入id们(客户并入, "customerId"),
+    ],
+  };
 }
 
 /**

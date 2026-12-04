@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
  *
@@ -50,12 +51,22 @@ export function 联系方式脱敏(号: (p: string | null) => string | null, 在
   return (kind, value) => (号码类种类.has(kind) ? 公海脱敏(号, 在公海, kind)(value) : 在公海 ? 公海打码文字(value) : value);
 }
 
-/** 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表 */
+/**
+ * 公海里的客户名：整串是号码才打码（号码型名打码），正常名字原样。不在公海原样返回。
+ * 和号码用同一个「在不在公海」判断，不另起口径。管理角色没有例外。
+ */
+export { 公海名打码 } from "@/lib/pool-phone-mask";
+
+/**
+ * 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表。
+ * 在不在公海只看库里有没有这一行，不看打开的人看不看得到这位客户：原负责人回避会把公海行藏起来，
+ * 异议页仍拿得到当时的名字，打码必须认得出这一行。调用方已经有这些 id，这里不另拉别人的客户。
+ */
 export async function 在公海的客户们(ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   const 去重 = [...new Set(ids.filter(Boolean))];
   for (const 段 of 分片(去重, 500)) {
-    const 行 = await prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } });
+    const 行 = await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
     for (const r of 行) 出.add(r.customerId);
   }
   return 出;
@@ -63,7 +74,7 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
 
 /**
  * 公海客户的自由文本（备注、沟通内容、历史变更理由、导出备注列、AI 读到的备注）里写的号码也打公海码（E-628 三 审查必改 1）。
- * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里。
+ * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里（整串是号码的走 公海名打码）。
  */
 export function 公海文字打码<T extends string | null | undefined>(s: T, 在公海: boolean): T {
   if (!在公海 || !s || !/\d|[０-９]/.test(s)) return s;

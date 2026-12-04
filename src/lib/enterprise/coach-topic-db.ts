@@ -13,6 +13,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 公海名打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import {
@@ -28,11 +29,13 @@ import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, ty
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** 判主题要的项目字段（不过限定、不滤回收站：冻结要看 deletedAt） */
-const 项目选 = { id: true, name: true, node: true, ...权限项目选 } as const;
+const 项目选 = { id: true, name: true, node: true, ...权限项目选, customer: { select: { pool: { select: { customerId: true } } } } } as const;
 type 项目行 = {
   id: string; name: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; bizLine: string | null; deletedAt: Date | null; result: string | null; node: string; members: { userId: string }[];
   phase: string; awaitAssignAt: Date | null; scheduledAssignAt: Date | null;
+  customer?: { pool: { customerId: string } | null } | null;
 };
+const 项目名出口 = (p: 项目行) => 公海名打码(p.name, !!p.pooledAt || !!p.customer?.pool);
 const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
 async function 读项目(projectId: string): Promise<项目行 | null> {
@@ -150,7 +153,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
   const 身份 = 发起身份of(me, 判, org);
   if (!看得到.length && !能发主题(me, 判, org)) {
     // 什么都没有、也发不了：不给这一块（组员、市场成员、没身份的人）
-    return { 们: [], 能发: false, 填写人: null, 负责人: null, 项目名: p.name, 当前节点: p.node, 待回复数: 0, 冻结: 冻结了(判) };
+    return { 们: [], 能发: false, 填写人: null, 负责人: null, 项目名: 项目名出口(p), 当前节点: p.node, 待回复数: 0, 冻结: 冻结了(判) };
   }
   const { 们, 叫 } = await 给界面(me, 看得到, p, 判, org);
   // 没关的排前面（待回复最前），同一档新的在前
@@ -161,7 +164,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
     能发: 能发主题(me, 判, org),
     填写人: 身份 ? { id: me.id, name: 叫(me.id), 身份 } : null,
     负责人: p.ownerId && !p.pooledAt ? { id: p.ownerId, name: 叫(p.ownerId) } : null,
-    项目名: p.name,
+    项目名: 项目名出口(p),
     当前节点: p.node,
     待回复数: 们.filter((t) => t.status === "待回复").length,
     冻结: 冻结了(判),
@@ -330,7 +333,7 @@ export async function 删主题(me: 人, topicId: string): Promise<结果> {
   await 主题写(() => prisma.entCoachTopic.updateMany({ where: { id: x.t.id, deletedAt: null }, data: { deletedAt: new Date() } }));
   // 录音点评（PR6）：系统管理员删主题，这个主题的录音文件连带删（转写、要点留在行上，主题删了谁也看不到）
   const 删了 = await 删主题的录音文件(x.t.id).catch((e) => { console.warn(`[录音清理] 删主题的录音文件出错：${e instanceof Error ? e.message.slice(0, 200) : e}`); return 0; });
-  await recordAudit({ user: me, action: "delete", entity: "EntCoachTopic", entityId: x.t.id, summary: `删除主题「${通知文字打码(x.t.title)}」（项目「${x.p.name}」）${删了 ? "，连带删了录音文件" : ""}` });
+  await recordAudit({ user: me, action: "delete", entity: "EntCoachTopic", entityId: x.t.id, summary: `删除主题「${通知文字打码(x.t.title)}」（项目「${项目名出口(x.p)}」）${删了 ? "，连带删了录音文件" : ""}` });
   return { ok: true };
 }
 
@@ -394,7 +397,7 @@ export async function 复盘主题of(
     总数,
     页,
     行: 这页.map((t) => ({
-      id: t.id, 时间: t.createdAt.toISOString(), projectId: t.project.id, 项目: t.project.name, 节点: t.node || "—",
+      id: t.id, 时间: t.createdAt.toISOString(), projectId: t.project.id, 项目: 项目名出口(t.project as 项目行), 节点: t.node || "—",
       状态: t.status as 主题状态筛, 标题: 录音的.has(t.id) ? 给人看的文字(t.title, me, org) ?? "" : t.title, 发起人: 名.get(t.authorId) ?? "已不在的成员", 身份: 署名身份(t, 账号.get(t.authorId), 判项目(t.project as 项目行), org), 回复数: t._count.replies,
     })),
   };

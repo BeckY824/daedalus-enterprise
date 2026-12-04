@@ -60,7 +60,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig)
   const done = await 分派(p, me);
   if (!done.ok) return done;
   const summary = `确认 AI 建议：${描述项目卡(p)}`;
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(done.留痕 ?? {}) } });
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
   return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(done.撤销 ? { 撤销: done.撤销 } : {}), ...(done.画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
 }
 
@@ -277,7 +277,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
   const 现况 = await 取撤销现况(me, projectId);
   if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 能管: !!现况?.能管, 能看: 现况?.能看, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海, 能领: !!现况?.能领, 自己放的: !!现况?.自己放的, 自己负责: !!现况?.自己负责 })}` };
-  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责 })) };
+  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责, ...(现况.待裁定 ? { 异议: { 待裁定: true } } : 现况.异议id ? { 异议: { id: 现况.异议id } } : {}) })) };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
   const 现 = 读现值(行 as unknown as Record<string, unknown>);

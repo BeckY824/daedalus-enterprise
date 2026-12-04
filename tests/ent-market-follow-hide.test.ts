@@ -82,9 +82,12 @@ beforeAll(async () => {
   const 市场部 = (await raw.entDept.create({ data: { name: "市场部" } })).id;
   await raw.entMember.createMany({ data: [{ userId: 渠运, bizRole: "channel_ops", managerId: 市管, deptId: 市场部 }, { userId: 市管, bizRole: "marketing_mgr", deptId: 市场部 }, { userId: 销售, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
 
-  甲 = (await raw.customer.create({ data: { name: "QA-渠运建的客户", phone: "13800004701", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+  // 甲：别人（同事）建客户，渠运 / 市管因进组可见；渠运在甲名下建过项目并分给销售，走 P-看-20 / E-585
+  甲 = (await raw.customer.create({ data: { name: "QA-别人建的客户", phone: "13800004701", salesOwnerId: 销售, creator: { create: { userId: 同事 } } } })).id;
   乙 = (await raw.customer.create({ data: { name: "QA-市管建的客户", phone: "13800004702", salesOwnerId: 销售, creator: { create: { userId: 市管 } } } })).id;
   const 建 = async (名: string, customerId: string, ownerId: string, creatorId: string) => (项目[名] = (await raw.project.create({ data: { name: 名, customerId, ownerId, creatorId } })).id);
+  const 甲进组 = await 建("进组项目", 甲, 销售, 同事);
+  await raw.projectMember.createMany({ data: [{ projectId: 甲进组, userId: 渠运, inviteStatus: "JOINED" }, { projectId: 甲进组, userId: 市管, inviteStatus: "JOINED" }] });
   await 建("渠运建的项目", 甲, 销售, 渠运);
   await 建("销售自己建的项目", 甲, 销售, 销售);
   await 建("同事的项目", 甲, 同事, 同事);
@@ -225,7 +228,9 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
   });
 
   it("已删项目上的沟通：客户页遮并计数，客户列表「最近一句」、左侧名单同口径（不因项目进回收站而露出）", async () => {
-    const 丙 = (await raw.customer.create({ data: { name: "QA-丙", phone: "13800004721", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+    const 丙 = (await raw.customer.create({ data: { name: "QA-丙", phone: "13800004721", salesOwnerId: 销售, creator: { create: { userId: 同事 } } } })).id;
+    const 丙组 = (await raw.project.create({ data: { name: "丙进组", customerId: 丙, ownerId: 销售, creatorId: 同事 } })).id;
+    await raw.projectMember.create({ data: { projectId: 丙组, userId: 渠运, inviteStatus: "JOINED" } });
     const 活 = (await raw.project.create({ data: { name: "丙的项目", customerId: 丙, ownerId: 销售, creatorId: 渠运 } })).id;
     const 删 = (await raw.project.create({ data: { name: "丙删掉的项目", customerId: 丙, ownerId: 销售, creatorId: 渠运 } })).id;
     await 记(丙, 销售, "活项目上的沟通", 500, 活);
@@ -297,7 +302,9 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     const 总 = "fatt_zg";
     await raw.user.create({ data: { id: 总, email: `${总}@x.com`, name: 总, password: "x", role: "SALES" } });
     await raw.entMember.create({ data: { userId: 总, bizRole: "director" } });
-    const 戊 = (await raw.customer.create({ data: { name: "QA-戊", phone: "13800004761", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+    const 戊 = (await raw.customer.create({ data: { name: "QA-戊", phone: "13800004761", salesOwnerId: 销售, creator: { create: { userId: 同事 } } } })).id;
+    const 戊组 = (await raw.project.create({ data: { name: "戊进组", customerId: 戊, ownerId: 销售, creatorId: 同事 } })).id;
+    await raw.projectMember.createMany({ data: [{ projectId: 戊组, userId: 渠运, inviteStatus: "JOINED" }, { projectId: 戊组, userId: 市管, inviteStatus: "JOINED" }] });
     const P = (await raw.project.create({ data: { name: "戊的项目", customerId: 戊, ownerId: 销售, creatorId: 渠运 } })).id;
     await 记(戊, 渠运, "A自己记的", 800, P, 1);
     await 记(戊, 销售, "B记的", 801, P, 1);

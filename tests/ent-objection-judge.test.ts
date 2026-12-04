@@ -116,6 +116,44 @@ describe("待我裁定 + 裁定的规矩", () => {
     expect(await 裁定(线总管, 项目行.id, "撤回", "再来一次")).toMatchObject({ ok: false, error: expect.stringContaining("已经裁定") });
   });
 
+  it("按线分流（守卫）：同一提交人两位不同条线客户各提异议，内贸线总管理只见内贸那条，系统管理员「全部待裁定」见两条", async () => {
+    // 外贸线另有一套人：线总管理、销售管理、销售
+    const 外总管 = await 建("linedir-w", "MANAGER");
+    const 外组长 = await 建("lead-w", "MANAGER");
+    const 外销售 = await 建("sales-w");
+    await prisma.entMember.createMany({
+      data: [
+        { userId: 外总管.id, bizRole: "director", line: "外贸" },
+        { userId: 外组长.id, bizRole: "sales_mgr", line: "外贸" },
+        { userId: 外销售.id, managerId: 外组长.id, bizRole: "sales", line: "外贸" },
+      ],
+    });
+    // 内贸那单
+    const 内 = await 转一单();
+    // 外贸那单：同一位提交人（同事）在外贸客户里也有项目，外贸销售管理转给接手人
+    const 外客 = await 客户(外销售.id, { bizLine: "外贸" });
+    await 项目(外客.id, 外销售.id);
+    const 外转 = await 项目(外客.id, 同事.id);
+    当(外组长);
+    const r = await assignSalesOwner([外客.id], 接手.id, null, undefined, { 说明: "外贸线转让", 随转: [外转.id] });
+    expect(r).toMatchObject({ ok: true, updated: 1 });
+    const 外项目行 = (await prisma.entTransferObjection.findMany({ where: { customerId: 外客.id } })).find((x) => x.kind === "项目")!;
+    expect(外项目行).toBeTruthy();
+    await 提(内.项目行, 同事);
+    await 提(外项目行, 同事);
+    // 各线总管理只看到自己线的那条
+    expect((await 待我裁定(线总管.id)).map((x) => x.id)).toEqual([内.项目行.id]);
+    expect((await 待我裁定(外总管.id)).map((x) => x.id)).toEqual([外项目行.id]);
+    // 内贸线总管理裁不了外贸那条
+    expect(await 裁定(线总管, 外项目行.id, "维持", "越线")).toMatchObject({ ok: false });
+    // 反方向：外贸线总管理也裁不了内贸那条，被拒后两条仍是待裁定
+    expect(await 裁定(外总管, 内.项目行.id, "维持", "越线")).toMatchObject({ ok: false });
+    expect((await prisma.entTransferObjection.findMany({ where: { id: { in: [内.项目行.id, 外项目行.id] } }, select: { status: true } })).map((x) => x.status)).toEqual(["待裁定", "待裁定"]);
+    // 系统管理员：「待我裁定」不含（不是裁定人），「全部待裁定」两条都在
+    expect(await 待我裁定(老板.id)).toEqual([]);
+    expect((await 全部待裁定(老板.id, [])).map((x) => x.id).sort()).toEqual([内.项目行.id, 外项目行.id].sort());
+  });
+
   it("维持：什么都不动，写 judgeNote / judgedAt / judgedById 和客户变更历史，通知异议人、发起人", async () => {
     const { a, 转的, 项目行 } = await 转一单();
     await 提(项目行, 同事);

@@ -14,6 +14,7 @@
  *   - 可见范围：公海客户人人看得到（team-scope 可见客户 第三条），只差原负责人回避（P-公海-04）；回避掉的那几位由带限定的客户端认出来，按 id 排掉
  */
 import { 自动理由 } from "@/lib/pool";
+import { 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import type { 跟进范围 } from "./pool-follow-filter";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
@@ -98,6 +99,8 @@ export type 一个词 = {
   索引式?: string | null;
   /** 这个词像客户编号时的号（search-keyword 客户编号）：按唯一索引精确比，两条路都带 */
   编号?: number | null;
+  /** 词本身去分隔后是至少 7 位数字时的数字串。公海里号码型名字只跟它整段相等（E-772）；没有就是片段，号码型名字不中 */
+  整号?: string | null;
 };
 
 /** 这次查询要不要排掉被隐藏的历史导入客户：没开「显示历史导入」且没有关键词 */
@@ -121,8 +124,18 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: 
   for (const w of 词们) {
     if (w === 名单词) continue;
     const 号 = w.编号 ?? null;
-    段.push(`(c."name" GLOB ? OR c."shortName" GLOB ?${号 !== null ? ` OR c."customerNo" = ?` : ""} OR c.id IN (SELECT value FROM json_each(?)))`);
-    值.push(w.名, w.名, ...(号 !== null ? [号] : []), JSON.stringify(w.项目对上));
+    const 整 = w.整号 || null;
+    // 这一页全是客户公海：号码型名字只认整号，正常名字照旧包含
+    const 一列 = (列: string) => {
+      const 含 = `(${列} GLOB ? AND NOT ${是号码名SQL(列)})`;
+      if (!整) return { sql: 含, 值: [w.名] };
+      const 整段 = 名整号SQL(列, 整);
+      return { sql: `(${含} OR ${整段.sql})`, 值: [w.名, ...整段.values] };
+    };
+    const 全称 = 一列(`c."name"`);
+    const 简称 = 一列(`c."shortName"`);
+    段.push(`(${全称.sql} OR ${简称.sql}${号 !== null ? ` OR c."customerNo" = ?` : ""} OR c.id IN (SELECT value FROM json_each(?)))`);
+    值.push(...全称.值, ...简称.值, ...(号 !== null ? [号] : []), JSON.stringify(w.项目对上));
   }
   if (筛.来源) {
     段.push(`c."channelId" = ?`);
@@ -139,11 +152,17 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: 
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
   // 按入池时间取一页也得整表排（32 ms）；从公海表的 (at DESC, customerId) 索引顺着取，一页 0.1 ms
   if (名单词) {
-    // 名字对上的（三字索引）∪ 简称对上的（部分索引）∪ 编号对上的（唯一索引）∪ 项目名对上的，UNION 去重；名单的 ? 排在最前
+    // 名字对上的（三字索引，排除号码型片段）∪ 简称对上的 ∪ 号码型整号 ∪ 编号对上的 ∪ 项目名对上的，UNION 去重；名单的 ? 排在最前
     const 号 = 名单词.编号 ?? null;
-    值.unshift(名单词.索引式!, 名单词.名, ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
+    const 整 = 名单词.整号 || null;
+    const 名号 = 整 ? 名整号SQL('x."name"', 整) : null;
+    const 简号 = 整 ? 名整号SQL('x."shortName"', 整) : null;
+    值.unshift(名单词.索引式!, 名单词.名, ...(名号 && 简号 ? [...名号.values, ...简号.values] : []), ...(号 !== null ? [号] : []), JSON.stringify(名单词.项目对上));
     段.unshift(`p."customerId" = j.id`);
-    const j = `(SELECT s.cid AS id FROM "CustomerSearch" s WHERE "CustomerSearch" MATCH ? UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ?${号 !== null ? ` UNION SELECT x.id FROM "Customer" x WHERE x."customerNo" = ?` : ""} UNION SELECT value FROM json_each(?))`;
+    const 整号句 = 名号 && 简号
+      ? ` UNION SELECT x.id FROM "Customer" x WHERE ${名号.sql} UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${简号.sql}`
+      : "";
+    const j = `(SELECT s.cid AS id FROM "CustomerSearch" s JOIN "Customer" x ON x.id = s.cid WHERE "CustomerSearch" MATCH ? AND NOT ${是号码名SQL('x."name"')} UNION SELECT x.id FROM "Customer" x WHERE x."shortName" IS NOT NULL AND x."shortName" GLOB ? AND NOT ${是号码名SQL('x."shortName"')}${整号句}${号 !== null ? ` UNION SELECT x.id FROM "Customer" x WHERE x."customerNo" = ?` : ""} UNION SELECT value FROM json_each(?))`;
     return { sql: `FROM ${j} j CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE ${段.join(" AND ")}`, 值 };
   }
   if (从名单) {

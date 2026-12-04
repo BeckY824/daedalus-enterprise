@@ -50,6 +50,7 @@ import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enter
 import { 读导入查重索引, 读回收站号键, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -904,6 +905,7 @@ async function 撤这一批(
     // 客户名称选填（11-19）：没名的撤销说明里按简称 / 客户编号叫
     shortName: true,
     customerNo: true,
+    pool: { select: { customerId: true } },
     updatedAt: true,
     _count: { select: { followUps: true, contracts: true, contacts: true, tasks: true, plans: true } },
     // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
@@ -912,8 +914,8 @@ async function 撤这一批(
       被别人当推荐人、或是别人的业绩归属对象：删掉他，下游那几位的推荐人和归属会被外键悄悄置空。
       手工删客户（deleteCustomers）早就拦了这种，撤销导入原来漏了（2026-10-01 排查 A7）
     */
-    referrals: { select: { id: true, name: true, shortName: true, customerNo: true }, take: 3 },
-    attributedCustomers: { select: { id: true, name: true, shortName: true, customerNo: true }, take: 3 },
+    referrals: { select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } }, take: 3 },
+    attributedCustomers: { select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } }, take: 3 },
   } as const;
   for (let 起 = 0; 起 < batch.rows.length; 起 += 500) {
     const 这批 = batch.rows.slice(起, 起 + 500);
@@ -935,7 +937,8 @@ async function 撤这一批(
       const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
       const 只有导入那位 = !!带的联系人 && c._count.contacts === 1 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
       const 有挂件 = Object.entries(c._count).some(([k, n]) => n > (k === "contacts" && 只有导入那位 ? 1 : 0));
-      const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 客户显名(x)))];
+      const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 公海名打码(客户显名(x), !!x.pool);
+      const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
       /*
         有 writtenAt 就精确比：写完那一刻的 updatedAt 和现在的不一样，就是之后有人改过。
         老批次没有，照旧按批次时刻 + 2 秒（毫秒级的相等不能当「改过」：建完马上写 ImportRow，只差几毫秒）
@@ -946,15 +949,15 @@ async function 撤这一批(
 
       if (row.kind === "create") {
         if (下游.length) {
-          没动.push({ name: 客户显名(c), 原因: `他是${下游.join("、")}的推荐人或业绩归属，删了他们的归属会断` });
+          没动.push({ name: 叫这位(c), 原因: `他是${下游.join("、")}的推荐人或业绩归属，删了他们的归属会断` });
           continue;
         }
         if (有挂件) {
-          没动.push({ name: 客户显名(c), 原因: "名下已经有跟进记录或商机了" });
+          没动.push({ name: 叫这位(c), 原因: "名下已经有跟进记录或商机了" });
           continue;
         }
         if (被改过) {
-          没动.push({ name: 客户显名(c), 原因: "导入之后又改过他的档案" });
+          没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
           continue;
         }
         // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）
@@ -964,14 +967,14 @@ async function 撤这一批(
 
       // update：把当时补进去的那几格还原成原来的样子（按定义全是空）
       if (被改过) {
-        没动.push({ name: 客户显名(c), 原因: "导入之后又改过他的档案" });
+        没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
         continue;
       }
       let before: Record<string, unknown> = {};
       try {
         before = JSON.parse(row.before ?? "{}") as Record<string, unknown>;
       } catch {
-        没动.push({ name: 客户显名(c), 原因: "这条的原值读不出来了" });
+        没动.push({ name: 叫这位(c), 原因: "这条的原值读不出来了" });
         continue;
       }
       const data: Record<string, unknown> = {};
