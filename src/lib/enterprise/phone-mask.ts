@@ -15,7 +15,7 @@ import { 字段权限of } from "./field-perm";
 import { maskPhone } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
-import { 逐个号码 } from "./notice-mask";
+import { 逐个号码, 逐个微信号 } from "./notice-mask";
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
   const 藏 = (await 字段权限of(userId))("电话") === "藏";
@@ -79,9 +79,16 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
  * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里（整串是号码的走 公海名打码）。
  */
 export function 公海文字打码<T extends string | null | undefined>(s: T, 在公海: boolean): T {
-  if (!在公海 || !s || !/\d|[０-９]/.test(s)) return s;
+  if (!在公海 || !s) return s;
+  let 出: string = s;
   let 换了 = false;
-  const 出 = 逐个号码(s, (m) => { const 码 = 公海打码号(m); if (码 !== m) 换了 = true; return 码; });
-  // 一个号码都没换（文字里没有像号码的）原样返回，不做全角转半角之类的顺手改动
+  if (/\d|[０-９]/.test(s)) {
+    // 全角括号区号：交给 公海打码号 前括号换成半角，（０２１）５５５５１２３４ 和 (021)55551234 一个样子（不然认不出座机，整段只留后 2 位）
+    出 = 逐个号码(s, (m) => { const 码 = 公海打码号(m.replace(/（/g, "(").replace(/）/g, ")")); if (码 !== m) 换了 = true; return 码; });
+  }
+  // 「微信号：wxid_xxx」这类前缀后跟字母数字混写的账号（E-815）：前缀留着，账号按公海打码文字；纯数字账号上面按号码打过，这里不碰（也不碰 2024-2025 这类日期、年份区间）
+  const 带账号 = 逐个微信号(出, (账号) => (/[A-Za-z]/.test(账号) ? 公海打码文字(账号) : 账号));
+  if (带账号 !== 出) { 出 = 带账号; 换了 = true; }
+  // 一个号码、账号都没换（文字里没有像的）原样返回，不做全角转半角之类的顺手改动
   return (换了 ? 出 : s) as T;
 }
