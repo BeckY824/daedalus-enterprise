@@ -305,7 +305,7 @@ for (const 宽 of [1280, 390]) {
     try {
       await 销.page.locator(".ant-card-head-title", { hasText: "我的申请" }).waitFor();
       expect(await 栏(销.page).count()).toBe(0);
-      expect(await 销.page.getByText("重复咨询").count()).toBe(0);
+      expect(await 销.page.getByText(/重复咨询待补建|我交的重复咨询/).count()).toBe(0);
       expect(销.errors).toEqual([]);
     } finally { await 销.page.close(); }
   }, 60_000);

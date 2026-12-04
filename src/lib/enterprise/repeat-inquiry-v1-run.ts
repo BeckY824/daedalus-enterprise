@@ -6,6 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
 import { notify } from "./notify";
@@ -54,7 +55,7 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const 收前负责人 = new Map((await 看全部(() => prisma.project.findMany({ where: { customerId: c.id, deletedAt: null }, select: { id: true, ownerId: true } }))).map((p) => [p.id, p.ownerId]));
   const 收 = await 重复咨询收回公海(重复咨询转令牌, c.id, 沉睡收回原因);
   if (!收.ok) return 活跃();
-  const 真进的 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 收.项目 }, deletedAt: null, phase: "线索", result: null, awaitAssignAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true } }));
+  const 真进的 = (await 分段查(收.项目, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, phase: "线索", result: null, awaitAssignAt: null }, select: { id: true, name: true, updatedAt: true } })))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   const 要分 = 真进的[0];
   if (!要分) return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，没有可自动分配的线索项目，留在公海等分配", 已推: true };
   const 附 = `${沉睡收回原因}（${我.name} 再次录入了同一号码，入口：${入口}）`;
