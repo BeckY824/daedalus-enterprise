@@ -1606,7 +1606,9 @@ export async function 读项目客户上一条(projectId: string, 内容: string
   const me = await requireUser();
   try {
     if (typeof projectId !== "string" || !projectId) return { ok: false, error: "要记哪个项目？" };
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, result: true } });
+    // 客户负责人看不到自己客户名下别人负责的交付结清项目（限定层）：没给的再按 id 取全、只认交付结清的，同 记项目沟通（售后回访）
+    const p = (await 取()) ?? (企业版() ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
     if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
     return await 读客户复制上一条(me, p.customerId, 内容, projectId);
   } catch (e) { return 不在了(e); }

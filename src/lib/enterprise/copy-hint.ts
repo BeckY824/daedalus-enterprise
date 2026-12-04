@@ -4,6 +4,8 @@
  *
  * 放行条件 = 和保存同一道写权限（saveFollowUp / 记项目沟通 的挂项目那几道）：只读创建人、没设业务角色、只看某人、市场视角沟通被遮的人，
  * 记不了这位客户的沟通，就不能借这个读法判「上一条是不是这句」（一句句试探 = 探出被遮沟通的内容）。
+ * 公海客户同保存：能领公海、且「挂哪个项目」能过（或只差选项目）才放行；标了无效的领不了，只有能直接挂上项目的才放行。
+ * 说明：上一条按同客户不限作者，市场成员有自己能记的项目时，能得知被遮的那条是否一字不差——和保存后标「复制」漏的是同一位，靠限频兜，不另堵（总控定：提示与保存结果保持一致）。
  * 不放行回 {ok:false}：前端 useSameCustomerCopy 只在 ok===true 时才记结果，和「不是复制」一样不出那句，状态条不冲突
  */
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -45,7 +47,7 @@ export async function 读客户复制上一条(我: 用户 & { id: string }, cus
   const 限 = 复制读法限频(我.id);
   if (限) return { ok: false, error: 限 };
   if (!企业版()) return { ok: true, 复制: false };
-  const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
+  const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, poolInvalidAt: true } });
   if (!c) return { ok: false, error: "这位客户已经不在了，刷新看看" };
   const 挡 = await 记不了沟通(我, c, 项目id);
   if (挡) return { ok: false, error: 挡 };
@@ -55,7 +57,7 @@ export async function 读客户复制上一条(我: 用户 & { id: string }, cus
 const 没权限话 = "你没有权限给这个客户记沟通，请找负责人";
 
 /** 这位客户（或这个项目）我能不能新记一条沟通：和保存同一套判断。不能 = 回那一句，能 = null */
-async function 记不了沟通(我: 用户 & { id: string }, c: { id: string; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown }, 项目id?: string): Promise<string | null> {
+async function 记不了沟通(我: 用户 & { id: string }, c: { id: string; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown; poolInvalidAt?: Date | null }, 项目id?: string): Promise<string | null> {
   const org = await 权限组织();
   if (没设业务角色(org, 我.id) || 只读角色(我, org) || 只看的人(org, 我.id)) return 没权限话;
   if (项目id) {
@@ -64,10 +66,17 @@ async function 记不了沟通(我: 用户 & { id: string }, c: { id: string; sa
     if (正常 === null || (await 核沟通项目(我, c.id, 项目id, true)) === null) return null;
     return 没权限话;
   }
-  if (c.pool) return 能领公海(我, org) ? null : 没权限话;
-  const 只读档 = await 只读客户(defaultClient, c);
+  // 客户页（没给项目）的公海客户：记沟通 = 先领再记，不能领的（市管、渠运、项目组员、只看某人的）保存就拦（同 saveFollowUp）；
+  // 给了项目的（项目页 / 首页卡，走 记项目沟通）不看公海，上面已按项目核过
+  if (c.pool && !能领公海(我, org)) return 没权限话;
   const 定 = await 定沟通挂哪个项目(我, c.id, null);
+  if (c.pool) {
+    // 同保存：公海客户没给项目，「挂哪个项目」能过就放行、只差选项目也放行（保存时先领再选）；标了无效的领不了，只有挂上同事名下留在原处的项目才存得下
+    if (定.ok) return null;
+    return !c.poolInvalidAt && 定.error === 沟通要选项目话 ? null : 没权限话;
+  }
   if (定.ok || 定.error === 沟通要选项目话 || 定.售后?.length) return null;
+  const 只读档 = await 只读客户(defaultClient, c);
   // 客户对我只读（项目组员那一档）：没有我能记的项目就记不了；自己的 / 同事的客户没项目可以先建项目再记
   if (只读档 === "全") return 没权限话;
   return 定.没项目 ? null : 没权限话;
