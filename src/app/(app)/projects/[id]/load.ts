@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
@@ -8,7 +9,7 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 回收认的最近跟进, 能管项目, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 补全期不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 补全期不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
 import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, type 必填数据 } from "@/lib/project/required";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -21,6 +22,7 @@ import { 来源字, 人名显示, 是重复咨询, 是仅记录用, 仅记录用
 import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 能看项目, 能转让项目, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
@@ -46,6 +48,7 @@ import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
@@ -507,9 +510,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
     id: p.id, name: p.name, remark: p.remark, amount: p.amount, currency: p.currency,
+    // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
+    客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
-    customer: 露 ? { id: p.customer.id, name: 客户显名(p.customer), school: p.customer.school } : null, contact: 露 ? p.contact : null,
-    客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 客户显名(p.customer), school: p.customer.school } : null,
+    customer: 露 ? { id: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null, contact: 露 ? p.contact : null,
+    客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null,
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
@@ -518,7 +523,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
-    nextStepAt: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, nextStepText: p.nextStepText ?? null, 回收日, 验证不收, 回收预演,
+    nextStepAt: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
+    // F-062：顶部「下一步」显示用，北京墙钟 YYYY-MM-DD HH:mm；老数据北京 00:00 = 只有日期，显示当天 08:30
+    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: p.nextStepText ?? null,
+    // 一页一次问切换视图，资格和改项目下一步时间是同一个函数。售后阶段不另加限制
+    能改下一步时间: 企业 && !(await 视图中跳过()) && 能改项目下一步时间(me, p, org),
+    回收日, 验证不收, 回收预演,
     ...(企业 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null } : {}), ...企业项目字段,
     // 指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null（lib/project/time-fields.ts）
     ...(企业 ? { 指定回复: { 开始: 时刻转北京墙钟(p.replyStartAt), 结束: 时刻转北京墙钟(p.replyEndAt) } } : {}),
@@ -576,7 +586,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
           ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: (沟通附件.get(f.followUp.id) ?? []).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
-          ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 编?.nextAt ? dayjs(编.nextAt).format("YYYY-MM-DD") : null } } : {}),
+          ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
           ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
@@ -618,14 +628,14 @@ async function 已并入of(me: SessionUser, projectId: string): Promise<项目�
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
 async function 并进菜单(
   me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>,
-  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean },
+  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean; customer?: { pool?: unknown } },
 ): Promise<{ 灰?: string } | null> {
   if (!org || 只读角色(me, org) || 只看的人(org, me.id) || p.pooledAt || p.awaitAssignAt) return null;
   if (!是系统管理员(me, org) && p.ownerId !== me.id) return null;
   if (p.result) return { 灰: `项目已经结束（${p.result}），不能再并` };
   if (!能并的阶段.并掉.includes(p.phase)) return { 灰: `在${p.phase}阶段，只有${能并的阶段.并掉.join("、")}阶段的项目能并进另一个项目` };
   if (签了合同(p)) return { 灰: 已签合同的项目不能合并 };
-  if (p.invoiced) return { 灰: 已开票不能合并(p.name) };
+  if (p.invoiced) return { 灰: 已开票不能合并(公海名打码(p.name, !!p.customer?.pool)) };
   return (await 有并进的候选(prisma, { id: p.id, customerId: p.customerId, ownerId: p.ownerId ?? "" })) ? {} : { 灰: "这位客户名下没有同一位负责人在推的别的项目" };
 }
 

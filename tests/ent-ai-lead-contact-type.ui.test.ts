@@ -28,6 +28,7 @@ const plugin: Plugin = { name: "ai-lead-numbers-boundaries", setup(b) {
   stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

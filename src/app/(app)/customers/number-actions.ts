@@ -24,7 +24,7 @@ import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
-import { 查重可领, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";
+import { 查重可领, 查重可领销售, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "@/lib/enterprise/repeat-inquiry";
 import { 号码归属地 } from "@/lib/enterprise/phone-region";
 import { 同号协同情况, type 协同情况 } from "@/lib/enterprise/same-number-collab";
@@ -49,7 +49,7 @@ export type 查号码结果 =
    * 在推个数 = 我是市场成员、撞上本机的客户（重复 / 公海待捞 / 我的通讯录已有）：这位客户名下在推的项目个数，含 0（repeat-inquiry.ts 撞号在推个数）。
    *   只有个数，不带项目名；不是市场成员、回收站里的、团队版服务端撞的没有这格
    */
-  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 出口C?: 出口C按钮; 在推个数?: number };
+  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 销售可领?: string; 出口C?: 出口C按钮; 在推个数?: number };
 
 export async function 查号码(类型: string, 值: string): Promise<查号码结果> {
   return 查号码内核(类型, 值, true);
@@ -70,11 +70,12 @@ async function 查号码内核(类型: string, 值: string, 记: boolean): Promi
   // 撞了有人在跟的：露出负责人 + 记撞号台账（问同事撞的本机没这位客户，号码撞上 回 null）
   const 挂靠 = 结论.状态 === "重复" ? await 号码撞上(me.id, 我, 号) : null;
   const 市场可领 = 结论.状态 === "公海待捞" && await 查重可领(me.id, 号);
+  const 销售可领 = 结论.状态 === "公海待捞" ? await 查重可领销售(me.id, 号) : null;
   const 可恢复 = 结论.状态 === "公海待捞" && 结论.已标无效 && !!(await 查重可恢复(me, 号));
   const 出口C = 结论.状态 === "重复" ? await 出口C按钮给不给(me.id, 号) : null;
   if (记) void 记查询(me.id, "号码", `${号.类型}|${号.键}`, 号码撞别组(挂靠));
   const 在推个数 = 结论.状态 === "重复" || 结论.状态 === "公海待捞" || 结论.状态 === "我的通讯录已有" ? await 撞号在推个数(me.id, 号) : null;
-  return { ok: true, 状态: 结论.状态, 提示: 结论.提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
+  return { ok: true, 状态: 结论.状态, 提示: 结论.提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 
 export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名撞结论; 提示: string } | { ok: false; error: string };

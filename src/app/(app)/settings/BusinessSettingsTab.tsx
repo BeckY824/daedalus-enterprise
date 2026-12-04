@@ -42,6 +42,8 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
    * 界面上看不出「这些改动还没生效」。现在就在预设那一行说，保存 / 放弃也在那一行
    */
   const [套了, set套了] = useState<string | null>(null);
+  // 人改过格子才传 disabled=false（保存键没改时仍可点）。套用预设走 setFieldsValue，不进 onValuesChange，靠下面那颗单独的保存键
+  const [动过, set动过] = useState(false);
   // 业务简介（一段话、500 字）打了没存的留草稿（复盘第 1 类：刷新、发版后带回）；别的格子是短名字，不留
   const brief = Form.useWatch("brief", form) ?? value.brief ?? "";
   const 稿 = useFormDraft({ 键: "业务设置:简介", 值: { brief }, 带回: (v) => { if (v.brief !== undefined) form.setFieldsValue({ brief: v.brief }); } });
@@ -75,6 +77,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
       if (!res.ok) return res;
       稿.存好了();
       set套了(null);
+      set动过(false);
       if (res.补了来源) 就地.success(`${res.补了来源} 位${v.customer ?? "客户"}的来源从渠道 / 线索补了过来`);
       router.refresh();
       return { ok: true };
@@ -104,6 +107,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   function 放弃() {
     form.resetFields();
     set套了(null);
+    set动过(false);
   }
 
   return (
@@ -120,14 +124,14 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         {套了 ? (
           <span className="biz-preset-todo" role="status">
             已填入「{套了}」，还没保存
-            <SaveButton size="small" 做={onSave}>保存</SaveButton>
+            <SaveButton size="small" disabled={false} 做={onSave}>保存</SaveButton>
             <Button size="small" type="text" onClick={放弃}>放弃</Button>
           </span>
         ) : (
           <i>把下面整组填好，还能再改</i>
         )}
       </div>}
-      <Form form={form} layout="vertical" initialValues={value}>
+      <Form form={form} layout="vertical" initialValues={value} onValuesChange={() => set动过(true)}>
         <Row gutter={16}>
           {!企业版 && <Col xs={24} sm={12}>
             <Form.Item
@@ -256,7 +260,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         </Row>
         </>}
 
-        <SaveButton 做={onSave}>保存</SaveButton>
+        <SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton>
         {!企业版 && <Button type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
         {提示条}
         <Typography.Paragraph type="secondary" style={{ marginTop: 12, fontSize: 13 }}>

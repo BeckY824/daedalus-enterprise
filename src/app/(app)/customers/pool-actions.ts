@@ -57,7 +57,7 @@ import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 恢复过要计数, 记恢复分配 } from "@/lib/enterprise/restore-count";
+import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
@@ -76,6 +76,7 @@ import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterp
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 export type 公海结果 =
   | {
@@ -163,7 +164,7 @@ async function 无效回执(无效: Set<string>, ids: string[], 动作: "分" | 
   const 名 = new Map<string, string>();
   const 要 = [...无效];
   for (let i = 0; i < 要.length; i += 500) {
-    for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 要.slice(i, i + 500) } }, select: 显名列 }))) 名.set(c.id, 客户显名(c)); // 和公海列表同一个叫法（简称 → 全称 → 编号），全称选填不会出空名
+    for (const c of await 看全部(() => prisma.customer.findMany({ where: { id: { in: 要.slice(i, i + 500) } }, select: 显名列 }))) 名.set(c.id, 号码型名打码(客户显名(c))); // 这批都是公海里标了无效的；和公海列表同一个叫法，整串是号码的打码
   }
   const 序 = [...new Set(ids)].filter((x) => 无效.has(x)).map((x) => 名.get(x) ?? "（已删除）");
   return { 无效: 无效.size, 无效说明: 无效跳过话(序, 动作) };
@@ -493,6 +494,8 @@ async function 公海客户出手(
     const 动手时 = new Date();
     const 原状态 = await 读客户状态(tx, [...ids, ...(await 项目的客户们(tx, [...(项目?.ids ?? []), ...(分项目?.ids ?? [])]))]);
     const 起 = await 持有上限起点(tx, 规则, 给);
+    // 插入时项目号还空着的分配行。下面只给本事务确实补了培育的那几位按 id 补号，其余保持空
+    const 待补号: { 客户: string; 出参: { 行id?: string } }[] = [];
     /*
       看全部（团队版业务员，lib/team-scope.ts）：业务员能领，是因为这位在公海里；删掉公海那一行之后、负责人改成我之前，
       他在业务员眼里「不见了」——限定着读会读不到。能不能领只看事务里还在公海，不用再限定
@@ -504,10 +507,18 @@ async function 公海客户出手(
         const c = await tx.customer.findUnique({ where: { id }, select: { salesOwnerId: true, poolInvalidAt: true } });
         // 客户没了、查完到这一刻之间被标了无效（企业版统一公海）：不领
         if (!c || (企业版() && c.poolInvalidAt)) continue;
-        // 恢复也是分配（E-666 七）：恢复过的客户，公海页分给他算本月已分、满额整批拦（和整包指定分配同一把尺）；要在删公海那一行之前判
+        // 恢复也是分配（E-666 七）：恢复过的客户，公海页分给他算本月已分、满额整批拦（和整包指定分配同一把尺）；要在删公海那一行之前判。
+        // 项目号：还在项目公海的，插入时就写最晚入池那条；没有则先空着，等下面补培育后再按这行 id 补（F593）
         if (恢复计数 && 企业版() && (await 恢复过要计数(tx, id))) {
-          const 满 = await 记恢复分配(tx, { 给, 操作人, 原: c.salesOwnerId || null, projectId: null, way: 恢复计数.way, 查额: 恢复计数.查额 });
+          const 项目号 = await 仍在项目公海的最晚一条(tx, id);
+          const 出参: { 行id?: string } = {};
+          const 满 = await 记恢复分配(
+            tx,
+            { 给, 操作人, 原: c.salesOwnerId || null, projectId: 项目号, way: 恢复计数.way, 查额: 恢复计数.查额 },
+            项目号 ? undefined : 出参,
+          );
           if (满) throw new 整批超上限(满);
+          if (!项目号) 待补号.push({ 客户: id, 出参 });
         }
         // 团队范围同步（2026-10-14）：先改负责人、最后删公海那一行
         if (c.salesOwnerId !== 给) await tx.customer.update({ where: { id }, data: { salesOwnerId: 给 } });
@@ -532,6 +543,19 @@ async function 公海客户出手(
       // 补的项目分配方式：领取记「公海捞取」，分配公海记「指定分配」（11-18 复盘第 5 类：原来不写）
       const 补了 = await 零项目客户补潜客培育(tx, 客户部分.到.map((x) => x.id), 操作人, 附?.补的方式 ?? (kind === "claim" ? 系统分配方式.公海捞取 : 系统分配方式.指定分配));
       if (补了.size) 客户部分.记下.培育 = [...补了.values()];
+      // 只给确实补上培育的那几位补项目号。没补的保持空，分配照成功（找不到行不能把整笔分配回滚掉）。
+      // 按分配行 id 更新；0 行时 update 抛错，整笔回滚。外层这次不在 看全部 里，补上，免得限定层把刚写的行滤掉
+      if (补了.size && 待补号.length) {
+        await 看全部(async () => {
+          for (const 待 of 待补号) {
+            const 培育 = 补了.get(待.客户);
+            if (!培育) continue;
+            const 行id = 待.出参.行id;
+            if (!行id) throw new Error("补了培育却没有分配行号");
+            await tx.entLeadAssign.update({ where: { id: 行id }, data: { projectId: 培育 } });
+          }
+        });
+      }
     }
     // 查重领取的那几样（新建线索项目、记分配、写沟通）放在核上限前面：新建的那条也算进接手人的持有数（同补培育）
     if (附?.然后) await 看全部(() => 附.然后!(tx, 客户部分));
@@ -962,9 +986,9 @@ export async function 查重领取框数据(类型: string, 值: string): Promis
   const 移交中 = await 移交中不能领([挑.id], "领");
   if (移交中) return { ok: false, error: 移交中 };
   if ((await 无效的([挑.id])).size) return { ok: false, error: 无效不能领提示 };
-  if (!查重领取口径.新建线索项目) return { ok: true, 新建线索项目: false, 客户名: 客户显名(挑), 渠道们: [], 联系人们: [], 默认对接人: null };
+  if (!查重领取口径.新建线索项目) return { ok: true, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
   const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
-  return { ok: true, 新建线索项目: true, 客户名: 客户显名(挑), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: await 撞上的联系人(prisma, 挑.id, 号) };
+  return { ok: true, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: await 撞上的联系人(prisma, 挑.id, 号) };
 }
 
 /**

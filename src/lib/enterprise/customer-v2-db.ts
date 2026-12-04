@@ -20,6 +20,7 @@ import { 字典定义 } from "./dict-kinds";
 import { 默认号排前, 是默认号 } from "./default-number";
 
 import { 客户显名, 显名列 } from "./customer-title";
+import { 公海名打码 } from "./phone-mask";
 // ---------- 级别 D → C ----------
 
 export const 级别改过记号键 = "entCust.levelD2C";
@@ -189,10 +190,10 @@ export async function 关联客户们(customerId: string): Promise<关联一行[
   if (!行们.length) return [];
   const 另们 = 行们.map((x) => 另一头(x, customerId));
   const [名们, 能看] = await Promise.all([
-    看全部(() => prisma.customer.findMany({ where: { id: { in: 另们 } }, select: 显名列 })),
+    看全部(() => prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { ...显名列, pool: { select: { customerId: true } } } })),
     prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { id: true } }),
   ]);
-  const 名 = new Map(名们.map((c) => [c.id, 客户显名(c)]));
+  const 名 = new Map(名们.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
   const 看 = new Set(能看.map((c) => c.id));
   return 行们.flatMap((x) => {
     const o = 另一头(x, customerId);
@@ -226,7 +227,7 @@ export async function 客户的联系人们(customerId: string): Promise<挂来�
       contact: {
         include: {
           contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, kind: true, value: true } },
-          customer: { select: 显名列 },
+          customer: { select: { ...显名列, pool: { select: { customerId: true } } } },
         },
       },
     },
@@ -240,7 +241,7 @@ export async function 客户的联系人们(customerId: string): Promise<挂来�
     contact,
     linkId: x.id,
     note: x.note,
-    主客户: { id: customer.id, name: 客户显名(customer), 看得到: 看.has(customer.id), 能改: 看.has(customer.id) && !只读.has(customer.id) },
+    主客户: { id: customer.id, name: 公海名打码(客户显名(customer), !!customer.pool), 看得到: 看.has(customer.id), 能改: 看.has(customer.id) && !只读.has(customer.id) },
   }));
 }
 
@@ -253,12 +254,12 @@ export async function 联系人另挂(contactIds: string[]): Promise<Record<stri
   const 行们 = await 看全部(() => prisma.contactCustomer.findMany({
     where: { contactId: { in: contactIds } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { contactId: true, contact: { select: { customerId: true } }, customer: { select: 显名列 } },
+    select: { contactId: true, contact: { select: { customerId: true } }, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
   }));
   const 另 = 行们.filter((x) => x.customer.id !== x.contact.customerId);
   if (!另.length) return {};
   const 看 = new Set((await prisma.customer.findMany({ where: { id: { in: [...new Set(另.map((x) => x.customer.id))] } }, select: { id: true } })).map((c) => c.id));
   const 出: Record<string, { id: string; name: string; 看得到: boolean }[]> = {};
-  for (const x of 另) (出[x.contactId] ??= []).push({ id: x.customer.id, name: 客户显名(x.customer), 看得到: 看.has(x.customer.id) });
+  for (const x of 另) (出[x.contactId] ??= []).push({ id: x.customer.id, name: 公海名打码(客户显名(x.customer), !!x.customer.pool), 看得到: 看.has(x.customer.id) });
   return 出;
 }
