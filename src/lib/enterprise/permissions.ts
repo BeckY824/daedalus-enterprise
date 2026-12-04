@@ -214,6 +214,11 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
   if (老()) return 老管(me) || me.id === p.ownerId || !!p.pooledAt;
   // 项目创建人（不分角色）永远能打开自己建的项目，只读（E-846，用户 12-04 定）：进了公海也能看；能不能编、看什么字段由详情那边再收
   if (p.creatorId && p.creatorId === me.id) return true;
+  return 能看项目原路径(me, p, org);
+}
+
+/** 能看项目里除「只因是创建人」这一条以外的全部路径（市场角色自己建的那条也不算，创建人一律走只读视图）。创建人只读看 靠它认 */
+function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   // 没设角色：只看公海（V3.5.1）
   if (!org || 没设业务角色(org, me.id)) return !老() && !!org && !!p.pooledAt;
   // 只看某人：那个人（和自己）是负责人或创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
@@ -246,7 +251,7 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
  */
 export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老() || !p.creatorId || p.creatorId !== me.id) return false;
-  return !能看项目(me, { ...p, creatorId: null }, org);
+  return !能看项目原路径(me, { ...p, creatorId: null }, org);
 }
 
 /** 待分配期间占着负责人一格的人（按 ownerId 判，离职交接接来的也算；进了公海的不算）。同 await-assign.ts 的 待分配占位，这里放纯函数给权限判断用 */

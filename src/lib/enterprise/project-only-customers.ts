@@ -17,7 +17,7 @@ import { 看得到的客户 } from "@/lib/project/db";
 import type { 客户条件 } from "@/app/(app)/customers/query";
 import { 企业版只用项目 } from "./project-only";
 import { 权限组织 } from "./org";
-import { 能看项目, 权限项目选, 带已加入, type 谁 } from "./permissions";
+import { 创建人只读看, 能看项目, 权限项目选, 带已加入, type 谁 } from "./permissions";
 import { 市场进不了详情的, 读市场身份 } from "./market-view-db";
 
 /** 一次请求一份（React cache；测试里直通，每次现算） */
@@ -46,7 +46,7 @@ const 按人算 = cache(async (meId: string, role: string): Promise<Map<string, 
   const 表 = new Map<string, string[]>();
   for (const p of 候选) {
     if (看得到.has(p.customerId) || 市场挡.has(p.id)) continue;
-    if (!能看项目(me, 带已加入(p), org)) continue;
+    if (!能看项目(me, 带已加入(p), org) || 创建人只读看(me, 带已加入(p), org)) continue; // 只靠创建人的（E-846）不算「仅项目」：客户不露
     表.set(p.customerId, [...(表.get(p.customerId) ?? []), p.id]);
   }
   return 表;

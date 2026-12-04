@@ -713,8 +713,8 @@ describe("交销售：客户负责人接不了指定分配，新线索按区域�
     忘掉企业版范围();
     const 详 = await 以谁的身份(市场.id, () => 读项目详情(me as never, p.id));
     if (详.种 === "有") expect(详.露).toBe(false);
-    // E-846：创建人能开详情（只读），本项目联系人可见；客户名不露
-    expect(JSON.stringify(详)).not.toContain("老客户");
+    // E-846：创建人能开详情（只读），本项目联系人可见；客户名不露（「老客户重复咨询」是来源标签、沟通正文是本人记的，不是客户名）
+    expect(JSON.stringify(详)).not.toContain((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).name);
     // 改不了负责人：分配线索、编辑项目都不认
     忘掉企业版范围();
     expect(await 以谁的身份(市场.id, () => 分配线索({ projectId: p.id, toUserId: 外贸甲.id }))).toMatchObject({ ok: false });

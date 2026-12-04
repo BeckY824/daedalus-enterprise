@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
-import { 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 本套位置, 节点序号 } from "./nodes";
 import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
@@ -35,7 +35,8 @@ async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
       members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
-  return 行.filter((r) => 能看项目(me, { ...r, 已加入: r.members.map((m) => m.userId) }, org));
+  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点
+  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
 /**
@@ -179,10 +180,13 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     const 加入了 = new Set((await prisma.$queryRawUnsafe<{ projectId: string }[]>(
       `SELECT m."projectId" FROM "ProjectMember" m WHERE m."userId" = ? AND m."inviteStatus" = 'JOINED'`, me.id,
     )).map((m) => m.projectId));
-    const 能看 = 候选.filter((p) => 能看项目(me, {
-      ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
-      已加入: 加入了.has(p.id) ? [me.id] : [],
-    }, org));
+    const 能看 = 候选.filter((p) => {
+      const q = {
+        ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
+        已加入: 加入了.has(p.id) ? [me.id] : [],
+      };
+      return 能看项目(me, q, org) && !创建人只读看(me, q, org); // 只靠创建人的（E-846 只读视图）不进客户搜索
+    });
     if (!能看.length) return null;
     // 再经限定层核一遍（同 我能看的项目们）：只核内存里筛剩下的那几个。
     // 500 个一批（32C）：受限身份的范围层带否定条件，Prisma 拆不了过 999 个参数的 IN，宽词（如搜「1」）一句带全会报 P2029、整页打不开（同 carry-over-db 带走公海项目）

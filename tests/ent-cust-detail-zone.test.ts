@@ -138,13 +138,16 @@ describe("客户详情的项目区", () => {
 
   it("/projects/<id>：进得了客户详情的跳到 /customers/<客户>?project=<id>；看不到的照旧 404", async () => {
     expect(await 打开项目(甲, 我的)).toBe(`REDIRECT:/customers/${客户}?project=${我的}`);
-    expect(await 打开项目(甲, 同事的)).toBe("NOT_FOUND");
+    // 同事的 是甲建的（E-846 创建人只读）：能打开，留在项目页读只读视图，不跳客户页
+    expect(await 打开项目(甲, 同事的)).toBe("OK");
+    const 别人建的 = (await prisma.project.create({ data: { name: "乙自己建的", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认" } })).id;
+    expect(await 打开项目(甲, 别人建的)).toBe("NOT_FOUND");
   });
 
   it("/projects/<id> 的轻判断（审查 #3）：跳不跳和读整份详情一个口径；站内列表能确定的直接给客户页地址，看不了的照旧 /projects/<id>", async () => {
     expect(await 以(甲, () => 项目页去向(甲 as never, 我的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我的}` });
     expect(await 以(甲, () => 项目页去向(甲 as never, 我结束的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我结束的}` });
-    expect(await 以(甲, () => 项目页去向(甲 as never, 同事的))).toEqual({ 种: "无" });
+    expect(await 以(甲, () => 项目页去向(甲 as never, 同事的))).toEqual({ 种: "留" }); // 甲建的（E-846）：留在项目页只读
     expect(await 以(甲, () => 项目页去向(甲 as never, "没有这个"))).toEqual({ 种: "无" });
     const 公海的 = (await prisma.project.create({ data: { name: "公海里的项目", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认", pooledAt: new Date() } })).id;
     const 链 = await 以(甲, () => 项目链接们(甲 as never, [我的, 同事的, 公海的]));
