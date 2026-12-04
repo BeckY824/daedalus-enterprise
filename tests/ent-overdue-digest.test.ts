@@ -268,16 +268,14 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(站内.every((r) => r.feishuStatus === "没推")).toBe(true);
   });
 
-  it("两步走变三步（E-843）：30 / 60 分钟提醒、90 分钟收回、收回通知逐条、站内去重键不变", async () => {
+  it("两步走不变：30 分钟后照转、收回通知逐条、站内去重键不变", async () => {
     const a = await 建(甲, "2026-11-20 15:00");
     await 建(甲, "2026-11-20 14:50");
     await 扫("2026-11-20 16:00");
     const 站内 = await 超时行(甲.id);
     expect(站内[0].dedupeKey).toMatch(new RegExp(`^reply-overdue:(${a}|[^:]+):${甲.id}:`));
     expect(await 扫("2026-11-20 16:29")).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 扫("2026-11-20 16:30")).toMatchObject({ 提醒: 2, 转出: 0 }); // 60 分钟再提醒
-    expect(await 扫("2026-11-20 16:59")).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 扫("2026-11-20 17:00")).toMatchObject({ 转出: 2 }); // 90 分钟收回
+    expect(await 扫("2026-11-20 16:30")).toMatchObject({ 转出: 2 });
     const 收回 = await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类, dedupeKey: { startsWith: "reply-overdue-out:" } } });
     expect(收回).toHaveLength(2);
   });
@@ -323,15 +321,14 @@ describe("超时汇总文（纯函数）", () => {
     await prisma.user.update({ where: { id: 丙.id }, data: { feishuOpenId: "ou_bing" } });
     for (const n of ["A", "B", "C", "D"]) await 建(甲, "2026-11-20 15:00", `项目${n}`);
     await 扫("2026-11-20 16:00");
-    await 扫("2026-11-20 16:30"); // 再提醒
-    await 扫("2026-11-20 17:00"); // 转给乙 / 丙
+    await 扫("2026-11-20 16:30"); // 转给乙 / 丙
     const 们 = await prisma.project.findMany({ where: { name: { startsWith: "项目" } }, select: { ownerId: true } });
     const 数 = new Map<string, number>();
     for (const x of 们) 数.set(x.ownerId!, (数.get(x.ownerId!) ?? 0) + 1);
     const [新主, 条数] = [...数.entries()].sort((a, b) => b[1] - a[1])[0];
     expect(条数).toBeGreaterThanOrEqual(2);
     const 开 = fetchMock.mock.calls.length;
-    await 扫("2026-11-20 17:30"); // 新负责人 17:00 接手满 30 分钟 → 第 2 次提醒
+    await 扫("2026-11-20 17:30"); // 新负责人接手满 1 小时 → 第 2 次提醒
     const 站内 = (await 超时行(新主)).filter((r) => r.body.includes("第 2 次超时提醒"));
     expect(站内).toHaveLength(条数);
     const 发 = 发出的().slice(0).filter((x) => x.标题 === `超时未跟进：${条数} 条`);
@@ -360,9 +357,8 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
   const 不含快轮到 = <T extends { 标题: string }>(l: T[]) => l.filter((x) => !x.标题.includes("快轮到"));
   const 转 = async () => {
     await 扫("2026-11-20 16:00"); // 提醒（E-489 汇总）
-    await 扫("2026-11-20 16:30"); // 再提醒
     fetchMock.mockClear();
-    return 扫("2026-11-20 17:00"); // 收回
+    return 扫("2026-11-20 16:30");
   };
   const 收回行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 超时通知种类, dedupeKey: { startsWith: "reply-overdue-out:" } } });
   const 分配行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "自动分配" } });
@@ -432,10 +428,9 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
     await 建(甲, "2026-11-20 14:00", "项目C");
     // 超时转出 第一次调用时抛（只抛一次）：这一项算没转成，其余照走
     await 扫("2026-11-20 16:00"); // 提醒
-    await 扫("2026-11-20 16:30"); // 再提醒
     fetchMock.mockClear();
     抛一次.要抛 = true;
-    const 明细 = await 扫("2026-11-20 17:00");
+    const 明细 = await 扫("2026-11-20 16:30");
     expect(明细).toMatchObject({ 转出: 2, 没转成: 1 });
     const 发 = 不含快轮到(发出的());
     expect(发.filter((x) => x.收 === "ou_jia")).toHaveLength(1);
