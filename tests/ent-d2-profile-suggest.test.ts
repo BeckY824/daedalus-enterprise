@@ -839,6 +839,7 @@ describe("取建议、确认落库（真库）", () => {
           await 放公海(false);
           expect(await 句()).toBe("现在是「预算不足」。项目在公海，领取（或分配）后可在项目画像里直接改这一项");
           await 放公海(true);
+          await prisma.project.update({ where: { id: 项目id }, data: { poolPrevOwnerId: 乙.id } }); // 回避只认列（E-417 包 2），直塞留痕要补列
           // 默认原负责人回避：看不到这个公海项目，不发现值
           const 回避 = (await 取撤销态(我(), 审))!;
           expect(回避.指引.改过.budgetLevel).toBe("写入后又被改过；项目已在公海，请找销售管理、条线总管理或系统管理员领取（分配）后在项目画像里改");
