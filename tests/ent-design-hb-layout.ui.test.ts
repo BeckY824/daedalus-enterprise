@@ -18,6 +18,7 @@ const 打包选项 = { bundle: true, write: false as const, format: "iife" as co
 
 const 壳插件: Plugin = { name: "ent-design-hb-shell", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push:p=>{window.__route=p},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "import React from 'react';export default function Link({href,onClick,prefetch,unstable_dynamicOnHover,children,...p}){return React.createElement('a',{...p,href,onClick:e=>{onClick?.(e);if(!e.defaultPrevented){e.preventDefault();window.__route=href}}},children)}");
   stub(/notice-actions$/, "export const 读我的通知=async()=>({行们:[],未读:window.__未读});export const 读通知动静=async()=>({未读:window.__未读,最新:0});export const 标已读=async()=>0;export const 全部标已读=async()=>0;export const 驳回恢复申请=async()=>({ok:true,提示:''});");
