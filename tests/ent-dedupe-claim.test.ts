@@ -36,6 +36,7 @@ import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedu
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
+import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
@@ -212,6 +213,25 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     expect(await 查重领取复制上一条("手机号", c.号, "")).toEqual({ ok: true, 复制: false });
     当(总管);
     expect((await 查重领取复制上一条("手机号", c.号, 句)).ok).toBe(false);
+  });
+
+  it("读法 = 领取后标记（E-843 收尾）：状态条说复制的那句真领取后 entFollowUpDup 有行，说不复制的句子领取后没有行", async () => {
+    const 句 = "客户上次说下周再看看预算情况";
+    // 新口径（首条有效门槛启用后）：上一条不限作者，同事（总管）记的也算，限定层里市场成员看不到公海客户上同事记的沟通
+    await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
+    for (const [内容, 要复制] of [[句, true], ["这是和上一条完全不同的另一句话", false]] as const) {
+      const c = await 公海客户(总管.id);
+      await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 总管.id } });
+      当(市场);
+      忘掉企业版范围();
+      expect(await 以谁的身份(市场.id, () => 查重领取复制上一条("手机号", c.号, 内容))).toEqual({ ok: true, 复制: 要复制 });
+      const r = await 以谁的身份(市场.id, () => 查重领取("手机号", c.号, 沟通({ content: 内容 }), c.id, 新(c)));
+      if (!r.ok) throw new Error(r.error);
+      // 领取后新建、挂了项目的那条（造数那条没挂项目）
+      const 挂项目的 = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id, projectNode: { isNot: null } }, select: { id: true } });
+      expect((await prisma.entFollowUpDup.count({ where: { followUpId: 挂项目的.id } })) > 0).toBe(要复制);
+    }
   });
 
   it("状态条问复制：原负责人领不回 = ok:false（和框数据同一句）；客户已不在公海 = ok:false；不借它探上一条", async () => {
