@@ -53,7 +53,7 @@ import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/custo
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 记重复标记, 读可比上一条内容 } from "@/lib/enterprise/meaningless-dup";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -549,6 +549,22 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
       ok: true, 项目们: 们.可记, 能建项目: 能新建和领取(me, await 权限组织()), 判定, 售后: 们.售后,
       ...(计划还能记 ? { 计划售后项目: 计划项目! } : 计划项目 ? { 售后计划失效: true as const } : {}),
     };
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 客户页记沟通的框打开时问一次（E-843 状态条与固化逐字一致）：同客户「上一条」沟通的内容，口径和保存时服务端 记重复标记 完全一致
+ * （同一个找法：按写入时间、新口径不限作者、跳过任务 / 提醒 / 同号留痕 / 已删）。框里本地比一字不差，说出和固化同一句「和同客户上一条一字不差（复制），不算」。
+ * 权限：客户我看得到才给（查客户走限定层，看不到 = 说不在了）；没有可比的一条（没有上一条、老口径下超 24 小时）= null
+ */
+export async function 读同客户上一条(customerId: string): Promise<{ ok: true; 上一条: string | null } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要记哪位客户？" };
+    if (!企业版()) return { ok: true, 上一条: null };
+    const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
+    if (!c) return { ok: false, error: "这位客户已经不在了，刷新看看" };
+    return { ok: true, 上一条: await 读可比上一条内容(prisma, { customerId, ownerId: me.id }) };
   } catch (e) { return 不在了(e); }
 }
 

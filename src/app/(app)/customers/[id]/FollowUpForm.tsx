@@ -42,6 +42,7 @@ import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
 import { 附件of } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
@@ -819,8 +820,10 @@ export default function FollowUpForm({
   const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
     : 意义话of({ 内容, 类型: type, 标题: record?.title, 附件: 附件of(附件们) }, 判定);
   // E-843：新记的沟通下面再挂实时状态条（拦的那句 + 状态条并存）；改已有的不挂
-  const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title);
-  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} /> : null;
+  // E-843：状态条与固化逐字一致——新记一条沟通时问一次同客户上一条（打开 / 换客户），之后本地比
+  const 复制 = useSameCustomerCopy(customerId, 内容, open && !record?.id);
+  const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
+  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
   const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";

@@ -91,22 +91,32 @@ export function 首条状态条要出(内容: string | null | undefined, 类型:
   return hasVisibleText(内容) || !!(附件?.录音通话 || 附件?.聊天记录文件 || 附件?.图片);
 }
 /** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（末尾带「，不能保存」），不出两条相近的话 */
-export function 拦与状态同因(内容: string | null | undefined, 类型: string | null | undefined, 判定: 判定须知, 附件?: 沟通附件, 标题?: string | null): boolean {
+export function 拦与状态同因(内容: string | null | undefined, 类型: string | null | undefined, 判定: 判定须知, 附件?: 沟通附件, 标题?: string | null, 复制?: boolean): boolean {
   if (!判定.拦 || !首条状态条要出(内容, 类型, 附件)) return false;
   const 拦 = 判沟通无意义(内容, 类型, { 附件, 标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 });
   if (!拦.无意义 || !拦.种 || !hasVisibleText(内容)) return false;
-  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
+  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件, 重复上一条: 复制 });
   return !状.算 && 状.种 === 拦.种;
 }
-export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean }) {
+/**
+ * 复制 = 这条和同客户上一条一字不差（客户页打开框时问服务端要来上一条、本地比，见 复制上一条of）：状态条说出和保存后固化（记重复标记 → 首条状态of）同一句。
+ * 没取到上一条 / 没比上 = 不传，和以前一样
+ */
+export function 复制上一条of(内容: string | null | undefined, 上一条: string | null | undefined): boolean {
+  const 本 = (内容 ?? "").trim();
+  return !!本 && (上一条 ?? "").trim() === 本;
+}
+export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦, 复制 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean; 复制?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
-  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
+  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件, 重复上一条: 复制 });
   if (同因拦 && !状.算) return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid="follow-meaning" title={`${状.话}，不能保存`} />;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
   return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
 }
 
-export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, ...p }: 行参数 & {
+export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, 复制, ...p }: 行参数 & {
+  /** 和同客户上一条一字不差（复制上一条of）：状态条说「复制，不算」，同保存后固化 */
+  复制?: boolean;
   /** 这条带的附件（E-848，挑好的文件按 附件of 折出来）：录音 / 通话记录 / 转发的聊天记录文件直接算有效 */
   附件?: 沟通附件;
   /** 不传用一页共用的那份 */
@@ -122,9 +132,9 @@ export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件
   if (说结果) {
     const 拦了 = !只提示 && 用.拦 && 判沟通无意义(p.内容, p.类型, { 附件, 标题: p.标题, 占位词: 用.占位词, 敷衍词: 用.敷衍词, 门槛: 用.门槛 }).无意义;
     const 拦话 = 拦了 && 话 ? 话 : null;
-    if (拦话 && 拦与状态同因(p.内容, p.类型, 用, 附件, p.标题)) return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 同因拦 />;
-    if (拦话) return <><MeaningNote 话={拦话} /><首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 并存 /></>;
-    return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} />;
+    if (拦话 && 拦与状态同因(p.内容, p.类型, 用, 附件, p.标题, 复制)) return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 同因拦 复制={复制} />;
+    if (拦话) return <><MeaningNote 话={拦话} /><首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 并存 复制={复制} /></>;
+    return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 复制={复制} />;
   }
   return 话 ? <MeaningNote 话={话} /> : null;
 }

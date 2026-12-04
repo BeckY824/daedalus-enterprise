@@ -5,6 +5,7 @@ import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Input, Segmented, Button, Space, Typography, Select } from "antd";
@@ -133,6 +134,8 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const [字, set字] = useState("");
   /** 无意义沟通（F-052）：「这次聊了什么」下面边写边说一行，判为无意义的服务端（saveFollowUp）不存 */
   const 判定 = useFollowJudge();
+  // E-843：状态条与固化逐字一致——打开问一次同客户上一条，之后本地比
+  const 复制 = useSameCustomerCopy(plan.customerId, 字);
   const [下次, set下次] = useState<下次>("7");
   const [日子, set日子] = useState<Dayjs | null>(() => dayjs().add(7, "day"));
   const [忙, set忙] = useState(false);
@@ -345,7 +348,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
               status={格错("一句话") ? "error" : undefined}
             />
             {错行("一句话")}
-            {!格错("一句话") && <FollowMeaningLine 内容={字} 类型={类型} 判定={判定} 说结果 />}
+            {!格错("一句话") && <FollowMeaningLine 内容={字} 类型={类型} 判定={判定} 说结果 复制={复制} />}
             </div>
           </div>
           <div className="done-plan-row" data-fk="下次">

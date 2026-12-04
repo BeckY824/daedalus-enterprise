@@ -16,6 +16,36 @@ import { 不是同号留痕 } from "./same-number-mark";
 
 type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment" | "setting">;
 
+/**
+ * 「上一条」怎么找（记重复标记 与 客户页状态条预览 读同客户上一条 共用，E-843 状态条与固化同口径）：
+ * 新口径 = 同客户、不限作者、写入更早的最近一条沟通；老口径加「同一作者」。都不含任务 / 提醒、同号留痕、已软删的。
+ * 排除id = 本条自己（预览时没有本条，不传）；createdAt 同刻时按编号定先后
+ */
+async function 找上一条(db: Pick<Prisma.TransactionClient, "followUp">, p: { customerId: string; ownerId: string; createdAt: Date; 排除id?: string; 新口径: boolean }) {
+  return db.followUp.findFirst({
+    where: {
+      customerId: p.customerId, ...(p.新口径 ? {} : { ownerId: p.ownerId }), deletedAt: null, ...(p.排除id ? { id: { not: p.排除id } } : {}), type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
+      ...(p.排除id ? { OR: [{ createdAt: { lt: p.createdAt } }, { createdAt: p.createdAt, id: { lt: p.排除id } }] } : { createdAt: { lte: p.createdAt } }),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, content: true, createdAt: true },
+  });
+}
+
+/**
+ * 客户页记沟通的状态条要比的那一条（E-843）：现在写一条的话，服务端 记重复标记 会拿来比的「上一条」内容；没有、或老口径下已超 24 小时 = null。
+ * 新口径是否生效读首条启用时刻（和 记重复标记 同源）；本地比的是去首尾空白后一字不差，非空
+ */
+export async function 读可比上一条内容(db: 库, p: { customerId: string; ownerId: string; 此刻?: Date }): Promise<string | null> {
+  const 此刻 = p.此刻 ?? new Date();
+  const 首 = (await 读占位词(db)).首条;
+  const 新口径 = !!首 && 此刻.getTime() >= 首.起.getTime();
+  const 上 = await 找上一条(db, { customerId: p.customerId, ownerId: p.ownerId, createdAt: 此刻, 新口径 });
+  if (!上) return null;
+  if (!新口径 && !是重复上一条(上.content, { 内容: 上.content, 时刻: 上.createdAt }, 此刻)) return null;
+  return 上.content;
+}
+
 /** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */
 export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
   const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
@@ -23,14 +53,7 @@ export async function 记重复标记(db: 库, followUpId: string): Promise<bool
   // E-843：首条新门槛启用后写的沟通，「复制」按同客户上一条判——不限作者、不限 24 小时（entFirstValidStartAt 起生效，不依赖二期开关）
   const 首 = (await 读占位词(db)).首条;
   const 新口径 = !!首 && 本.createdAt.getTime() >= 首.起.getTime();
-  const 上 = await db.followUp.findFirst({
-    where: {
-      customerId: 本.customerId, ...(新口径 ? {} : { ownerId: 本.ownerId }), deletedAt: null, id: { not: 本.id }, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
-      OR: [{ createdAt: { lt: 本.createdAt } }, { createdAt: 本.createdAt, id: { lt: 本.id } }],
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, content: true, createdAt: true },
-  });
+  const 上 = await 找上一条(db, { customerId: 本.customerId, ownerId: 本.ownerId, createdAt: 本.createdAt, 排除id: 本.id, 新口径 });
   const 重复 = !!上 && (新口径 ? !!本.content.trim() && 上!.content.trim() === 本.content.trim() : 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt));
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
