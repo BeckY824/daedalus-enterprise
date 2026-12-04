@@ -2,7 +2,7 @@
  * E-822：历史导入隐藏批（Project.historyHideAt 非空）不进任何过程指标（客户 E-817 定）。
  *
  * - 不进统计 显式带 historyHideAt: null：造 source 为空、只带隐藏标记的结束项目，数据页一段 / 现在不计（证明不是只靠 source）；
- * - 「已排除历史导入 N 个项目」的 N = 写入时的节点记录数（固定一批），0 不显示，文字一处定义；
+ * - 「已排除历史导入 N 个项目」的 N = 写入时打标记的项目总数（读批次汇总行，没有才数标记；固定一批），0 不显示，文字一处定义；
  * - 首页 AI 按结局分组 / 筛结局时带这句，没标记时不带；
  * - 业绩口径（转订单留痕、成功交付金额）不动。
  */
@@ -88,27 +88,44 @@ async function 记节点(projectId: string, o: Record<string, unknown> = {}) {
 }
 
 describe("已排除历史导入 N", () => {
-  it("N = 写入时的节点记录数（固定一批）：按项目去重、不含回收站；补跟进清了标记也不变；0 时没有文字", async () => {
+  const 汇总 = (o: Record<string, unknown>, at = new Date("2026-12-04T00:30:00Z")) =>
+    prisma.auditLog.create({ data: { at, userId: "system", userName: "Becky", action: "update", entity: "Project", summary: "x", detail: JSON.stringify(o) } });
+  it("没有汇总行：回退数带标记、没进回收站的项目；0 时没有文字", async () => {
     expect(await 数已排除历史导入()).toBe(0);
     expect(已排除历史导入字(0)).toBeNull();
-    const a = await 建({ name: "a", historyHideAt: H });
-    const b = await 建({ name: "b", historyHideAt: H, result: "线索流失", closedAt: new Date() });
-    const c = await 建({ name: "c" });
-    const d = await 建({ name: "d", historyHideAt: H, deletedAt: new Date() });
-    for (const p of [a, b, d]) await 记节点(p.id);
-    await 记节点(a.id, { at: new Date(H.getTime() + 1) }); // 同项目第二条：去重
-    await 记节点(c.id, { reason: "无效原因：别的" }); // 原因不同：不算
-    expect(await 数已排除历史导入()).toBe(2);
-    await prisma.project.update({ where: { id: a.id }, data: { historyHideAt: null } });
+    await 建({ name: "a", historyHideAt: H });
+    await 建({ name: "b", historyHideAt: H, result: "线索流失", closedAt: new Date() });
+    await 建({ name: "c" });
+    await 建({ name: "d", historyHideAt: H, deletedAt: new Date() });
     expect(await 数已排除历史导入()).toBe(2);
     expect(已排除历史导入字(2)).toBe("已排除历史导入 2 个项目");
     expect(已排除历史导入字(61628)).toBe("已排除历史导入 61,628 个项目");
   });
-  it("留痕人不是 system 的不算", async () => {
+  it("有汇总行：N = 汇总行的计划总数（新结束 + 只打标记），部分标记被清也不变；标记全清了也照旧", async () => {
     const a = await 建({ name: "a", historyHideAt: H });
-    await 记节点(a.id, { userId: 王.id });
+    await 建({ name: "b", historyHideAt: H });
+    await 汇总({ 批次: "e62k-20261204082802-abc123", 类: "写入", 计划: 61628, 分类: { 线索进行中: 41399 } });
+    expect(await 数已排除历史导入()).toBe(61628);
+    await prisma.project.update({ where: { id: a.id }, data: { historyHideAt: null } });
+    expect(await 数已排除历史导入()).toBe(61628);
+    await prisma.project.updateMany({ data: { historyHideAt: null } });
+    expect(await 数已排除历史导入()).toBe(61628);
+  });
+  it("取最新一条写入汇总行；非 e62k- 批次、撤回行、没完成的撤回都不影响取数", async () => {
+    await 汇总({ 批次: "e62k-20261203000000-aaaaaa", 类: "写入", 计划: 100 }, new Date("2026-12-03T00:00:00Z"));
+    await 汇总({ 批次: "e62k-20261204082802-abc123", 类: "写入", 计划: 61628 });
+    await 汇总({ 批次: "other-20261205000000-zzzzzz", 类: "写入", 计划: 7 }, new Date("2026-12-05T00:00:00Z"));
+    await 汇总({ 批次: "e62k-20261204082802-abc123-undo-ab12", 类: "撤回", 撤的批次: "e62k-20261204082802-abc123", 完成: false, 撤: 5 }, new Date("2026-12-06T00:00:00Z"));
+    expect(await 数已排除历史导入()).toBe(61628);
+  });
+  it("该批次有完成的撤回记录：N = 0（标记已撤）；撤的是更早的批次不影响", async () => {
+    await 汇总({ 批次: "e62k-20261204082802-abc123", 类: "写入", 计划: 61628 });
+    await 汇总({ 批次: "e62k-20261203000000-aaaaaa-undo-ab12", 类: "撤回", 撤的批次: "e62k-20261203000000-aaaaaa", 完成: true });
+    expect(await 数已排除历史导入()).toBe(61628);
+    await 汇总({ 批次: "e62k-20261204082802-abc123-undo-cd34", 类: "撤回", 撤的批次: "e62k-20261204082802-abc123", 完成: true });
     expect(await 数已排除历史导入()).toBe(0);
   });
+
 });
 
 describe("数据页批次：这句只在范围含六万批时显示", () => {
