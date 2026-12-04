@@ -1262,7 +1262,7 @@ export async function 最近无效沟通of(
   const [挂的, 词] = await Promise.all([
     prisma.followUpProject.findMany({
       where: {
-        projectId: p.id, node: { not: 同号节点 },
+        projectId: p.id, node: { not: 同号节点 }, withProjectCreate: false,
         followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: 起 }, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } } },
       },
       orderBy: { followUp: { createdAt: "desc" } },
@@ -1283,9 +1283,11 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
   try {
     const f = await 最近无效沟通of(p, since);
     if (f) return 无效沟通话(f, 现在);
-    // 负责人在这一位计时以后只有建档时带的首条（withProjectCreate）：它不算已跟进，说清，不然人以为记过了
+    // 负责人在这位名下只有建档时带的首条（withProjectCreate）：它不算已跟进，说清，不然人以为记过了。
+    // 不按计时起点卡时间下限：它是建档那一刻写的，常比项目 createdAt（= 计时起点）早几十毫秒（F-064）；
+    // 优先顺序：建档后自己记的无效沟通 → 无效原因句（上面，最近无效沟通of 不含建档首条）；只有建档首条 → 这句
     const 建档首条 = await prisma.followUpProject.findFirst({
-      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: 无效沟通起(p, since) } } },
+      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null } },
       select: { followUpId: true },
     });
     return 建档首条 ? "建档时带的首条沟通不算跟进，需再记一条有效沟通。" : "";

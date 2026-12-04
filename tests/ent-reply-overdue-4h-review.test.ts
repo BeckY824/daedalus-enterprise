@@ -216,3 +216,48 @@ describe("无效沟通起 / 建档首条那句同一个起点", () => {
     expect((await 通知们(甲.id)).at(-1)!.body).toContain("建档时带的首条沟通不算跟进，需再记一条有效沟通");
   });
 });
+
+describe("F-064 建档首条比计时起点早几十毫秒写库：那句照样带", () => {
+  const 句 = "建档时带的首条沟通不算跟进，需再记一条有效沟通";
+  const 早 = (t: Date) => new Date(t.getTime() - 35);
+  it("超时提醒带那句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, 早(t), true);
+    expect(await 超时转扫一遍(京("2026-11-30 14:00"))).toMatchObject({ 提醒: 1 });
+    expect((await 通知们(甲.id)).at(-1)!.body).toContain(句);
+  });
+  it("收回通知带那句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, 早(t), true);
+    await 超时转扫一遍(京("2026-11-30 14:00"));
+    expect(await 超时转扫一遍(京("2026-11-30 14:30"))).toMatchObject({ 转出: 1 });
+    expect((await 项(r.id)).ownerId).not.toBe(甲.id);
+    const 全 = await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } });
+    expect(全.length).toBeGreaterThanOrEqual(2);
+    expect(全.at(-1)!.body).toContain(句);
+  });
+  it("建档首条 + 后来自己记了无效沟通：只出无效原因句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, 早(t), true);
+    await 记(r.id, 甲.id, 京("2026-11-30 11:00"), false, "加微信");
+    await 超时转扫一遍(京("2026-11-30 14:00"));
+    const body = (await 通知们(甲.id)).at(-1)!.body;
+    expect(body).toContain("不算有效沟通");
+    expect(body).not.toContain(句);
+  });
+  it("项目已转给别人：新负责人没有建档首条，不带那句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, 早(t), true);
+    await prisma.project.update({ where: { id: r.id }, data: { ownerId: 乙.id } });
+    await prisma.projectNodeLog.create({ data: { projectId: r.id, userId: 老板.id, kind: "transfer", fromOwnerId: 甲.id, toOwnerId: 乙.id, reason: "原负责人没做完的待办没带", at: 京("2026-11-30 10:30"), fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
+    await 超时转扫一遍(京("2026-11-30 11:29"));
+    expect(await 超时转扫一遍(京("2026-11-30 11:30"))).toMatchObject({ 提醒: 1 });
+    const 乙的 = await 通知们(乙.id);
+    expect(乙的.length).toBeGreaterThan(0);
+    expect(乙的.at(-1)!.body).not.toContain(句);
+  });
+});
