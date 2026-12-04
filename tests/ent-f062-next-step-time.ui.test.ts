@@ -54,8 +54,8 @@ beforeAll(async () => {
 
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽 = 1280): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 宽, height: 800 } });
+async function 打开(宽 = 1280, 高 = 800): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 高 } });
   page.setDefaultTimeout(8000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -167,6 +167,25 @@ it("宽 390、锚点靠右（资料卡那样）：弹层左缘 >= 0、右缘 <= 
   const 盒 = await 量弹层(390, true);
   expect(盒.left).toBeGreaterThanOrEqual(0);
   expect(盒.right).toBeLessThanOrEqual(390);
+});
+
+it("宽 390 x 高 667：弹层整块在视口内，确认钮够得着（nst-pop 钉左上 + 内滚）", async () => {
+  const page = await 打开(390, 667);
+  await 摆(page, { 能改: true, 墙钟: null, 靠右: true });
+  await page.getByRole("button", { name: "改下一步时间" }).click();
+  await page.locator(`.ant-picker-cell[title="${明天}"]`).waitFor();
+  await page.waitForTimeout(400);
+  const 盒 = await page.evaluate(() => {
+    const 弹 = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)")!.getBoundingClientRect();
+    const 钮 = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-ok")!.getBoundingClientRect();
+    return { l: 弹.left, r: 弹.right, t: 弹.top, b: 弹.bottom, okR: 钮.right };
+  });
+  await page.close();
+  expect(盒.l).toBeGreaterThanOrEqual(0);
+  expect(盒.r).toBeLessThanOrEqual(390);
+  expect(盒.t).toBeGreaterThanOrEqual(0);
+  expect(盒.b).toBeLessThanOrEqual(667);
+  expect(盒.okR).toBeLessThanOrEqual(390);
 });
 
 it("宽 1280、锚点靠右：弹层仍在视口内，且不被手机规则拉成全宽", async () => {

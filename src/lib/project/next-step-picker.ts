@@ -25,6 +25,7 @@ export const 禁已过钟点 = (d?: { isSame: (o: ReturnType<typeof dayjs>, u: "
 /** 展开到 DatePicker 上：<DatePicker {...下一步选择器属性()} />；选日期后时刻默认 08:30 */
 export const 下一步选择器属性 = () => ({
   format: 钟点格式,
+  classNames: { popup: { root: "nst-pop" } },
   disabledTime: 禁已过钟点,
   showTime: { format: "HH:mm", minuteStep: 5 as const, showSecond: false, defaultValue: dayjs().hour(8).minute(30).second(0).millisecond(0) },
 });
