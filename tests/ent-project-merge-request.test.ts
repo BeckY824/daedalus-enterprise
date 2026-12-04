@@ -35,6 +35,9 @@ let 老板: 人, 销管: 人, 线总: 人, 乙: 人, 丙: 人, 丁: 人, 渠运:
 let 序 = 0;
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 周五下午 = 京("2026-11-27 15:00");
+// 只假 Date：未显式传「现在」的调用也落在建单当时，不随真实日期超 5 个工作日而失效
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(周五下午); });
+afterEach(() => { vi.useRealTimers(); });
 
 async function 造人(email: string, name: string, role: string): Promise<人> {
   const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
