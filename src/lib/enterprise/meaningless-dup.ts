@@ -20,15 +20,18 @@ type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFo
 export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
   const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
   if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
+  // E-843：首条新门槛启用后写的沟通，「复制」按同客户上一条判——不限作者、不限 24 小时（entFirstValidStartAt 起生效，不依赖二期开关）
+  const 首 = (await 读占位词(db)).首条;
+  const 新口径 = !!首 && 本.createdAt.getTime() >= 首.起.getTime();
   const 上 = await db.followUp.findFirst({
     where: {
-      customerId: 本.customerId, ownerId: 本.ownerId, deletedAt: null, id: { not: 本.id }, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
+      customerId: 本.customerId, ...(新口径 ? {} : { ownerId: 本.ownerId }), deletedAt: null, id: { not: 本.id }, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
       OR: [{ createdAt: { lt: 本.createdAt } }, { createdAt: 本.createdAt, id: { lt: 本.id } }],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, content: true, createdAt: true },
   });
-  const 重复 = !!上 && 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt);
+  const 重复 = !!上 && (新口径 ? !!本.content.trim() && 上!.content.trim() === 本.content.trim() : 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt));
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
   // E-564 定 5 个入口都标，待定表（EntFollowUpP2Pending，迁移 199）留作以后单独豁免用：不再写入，判一条仍读它，表里没行 = 没有豁免
@@ -57,7 +60,8 @@ function 判一条(f: 待判, 词们: 判定词表): 无效沟通原因 | null {
   if (f.p2Pending) return null;
   // 标记（统计的「无效」、列表的「未计入」）只覆盖二期启用时刻以后写入的沟通（E-562）；没有启用时刻 = 二期未启用，不记
   const 起 = 词们.二期起;
-  if (!起 || f.createdAt.getTime() < 起.getTime()) return null;
+  const 首 = 词们.首条;
+  if ((!起 || f.createdAt.getTime() < 起.getTime()) && !(首 && f.createdAt.getTime() >= 首.起.getTime())) return null;
   return 无效沟通原因of(f.content, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt });
 }
 async function 落无效标记(db: 库, f: 待判, 词们: 判定词表): Promise<无效沟通原因 | null> {

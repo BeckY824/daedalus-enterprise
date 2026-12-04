@@ -138,7 +138,7 @@ import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
-import { 已回复的, 是有效沟通, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
+import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
 import { 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
 import { recordAudit } from "@/lib/audit";
@@ -965,8 +965,9 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
         读组织于(prisma), 换人记录of(行们, new Date(0)), 导入建的of(行们.filter((p) => p.ownerId === p.creatorId).map((p) => p.id)), 超时转生效时刻(现在),
       ]);
       const 候选 = 行们.filter((p) => {
-        const { 基, 按分配, 历史的, 自助基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
-        return !!基 && 基.getTime() >= 生效.getTime() && 按分配 && !历史的 && 自助基;
+        const { 基, 按分配, 历史的 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
+        // E-843：自建、自领、分配、转来的都一样走 30/60/90，起链前那句截止提示不再只给自建自领；窗口外的老线索不会起链，不提示
+        return !!基 && 基.getTime() >= 生效.getTime() && 按分配 && !历史的 && 在起链窗口(基, 按分配, 现在);
       });
       if (!候选.length) return;
       const 跟过 = await 负责人跟过的(候选);
@@ -1290,12 +1291,13 @@ export async function 最近无效沟通of(
       },
       orderBy: { followUp: { createdAt: "desc" } },
       take: 20,
-      select: { followUp: { select: { content: true, createdAt: true, dup: { select: { followUpId: true } } } } },
+      select: { followUp: { select: { id: true, content: true, createdAt: true, dup: { select: { followUpId: true } } } } },
     }),
     读占位词(),
   ]);
+  const 附件们 = await 读沟通附件们(挂的.map((x) => x.followUp.id), 词);
   for (const { followUp: f } of 挂的) {
-    const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt });
+    const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: 附件们.get(f.id) });
     if (原因) return { 记于: f.createdAt, 内容: f.content ?? "", 原因 };
   }
   return null;
@@ -1340,7 +1342,8 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
       if (!f || f.deletedAt || !挂 || 不是沟通的类型.includes(f.type) || (f.title ?? "").startsWith(同号标题) || 挂.node === 同号节点) return null;
       const p = 挂.project;
       if (p.ownerId !== f.ownerId || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return null;
-      const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), 重复上一条: !!f.dup, 写入: f.createdAt });
+      const 词 = await 读占位词();
+      const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: (await 读沟通附件们([followUpId], 词)).get(followUpId) });
       if (!原因) return null;
       if (!(await 超时时限们([{ id: p.id, 接手于: 现在 }], 现在)).has(p.id)) return null;
       // 负责人在这位客户上已经记过有效沟通（之前的跟进也算）：链下一遍就停，不说「计时不会停」
@@ -1679,12 +1682,13 @@ export async function 负责人跟过的(们: readonly { id: string; ownerId: st
         customerId: { in: [...new Set(段.map((p) => p.customerId))] }, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] },
         deletedAt: null,
       },
-      select: { customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true, withProjectCreate: true } } },
+      select: { id: true, customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true, withProjectCreate: true } } },
     })),
     读占位词(),
   ]);
+  const 附件们 = await 读沟通附件们(沟通们.map((f) => f.id), 词);
   // 建档向导 / 只建客户 / 客户页新建项目带出的首条沟通一律不算「已跟进」（E-570）：销售建完得在时限内再记一条
-  const 跟过 = new Set(沟通们.filter((f) => !不是沟通的类型.includes(f.type) && !f.title.startsWith(同号标题) && 是有效沟通(f, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
+  const 跟过 = new Set(沟通们.filter((f) => !不是沟通的类型.includes(f.type) && !f.title.startsWith(同号标题) && 是有效沟通({ ...f, 附件: 附件们.get(f.id) }, f.projectNode?.node, 词)).map((f) => `${f.customerId}|${f.ownerId}`));
   return new Set(们.filter((p) => 跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => p.id));
 }
 
@@ -1701,16 +1705,17 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
         projectId: { in: 段.map((p) => p.id) },
         followUp: { createdAt: { gt: 最早 }, deletedAt: null, ownerId: { in: [...new Set(段.map((p) => p.ownerId))] } },
       },
-      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
+      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { id: true, type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     })),
     读占位词(),
   ]);
+  const 附件们 = await 读沟通附件们(挂的.map((f) => f.followUp.id), 词);
   const 项目of = new Map(们.map((p) => [p.id, p]));
   // node 的否定放内存滤（是有效沟通 里已判 节点 !== 同号节点）：大 IN 带否定 Prisma 6 拆不开、报 P2029
   return new Set(挂的.filter(({ projectId, node, withProjectCreate, followUp: f }) => {
     const p = 项目of.get(projectId);
     // E-843：建档首条按有效判（不再一律不算）；它常比计时起点早几十毫秒，下限放宽 建档随手记秒
-    return !!p && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() - (withProjectCreate ? 建档随手记秒 * 1000 : 0) && 是有效沟通(f, node, 词);
+    return !!p && f.ownerId === p.ownerId && f.createdAt.getTime() > p.基.getTime() - (withProjectCreate ? 建档随手记秒 * 1000 : 0) && 是有效沟通({ ...f, 附件: 附件们.get(f.id) }, node, 词);
   }).map((f) => f.projectId));
 }
 
@@ -1771,4 +1776,31 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
       自助, 转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) : null,
     };
   });
+}
+
+/**
+ * E-843：附件是沟通保存后才传的——录音 / 通话记录落库后，这条沟通（现负责人本人记的、挂在计时链上的项目）可能刚变成有效：
+ * 重算一次，算有效的当场停表（链行写 stoppedAt，和扫一遍里「回了」同一处理），不等下一分钟的扫描。出任何错都吞掉（附件已存，不能把上传说成失败）
+ */
+export async function 附件落库后重算停表(followUpId: string, 现在: Date = new Date()): Promise<boolean> {
+  try {
+    if (!企业版() || !(await 超时自动转开着())) return false;
+    const 词 = await 读占位词();
+    if (!词.首条) return false;
+    return await 看全部(async () => {
+      const f = await prisma.followUp.findUnique({
+        where: { id: followUpId },
+        select: { ownerId: true, type: true, title: true, content: true, createdAt: true, deletedAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true, projectId: true } } },
+      });
+      if (!f || f.deletedAt || !f.projectNode) return false;
+      const 附 = (await 读沟通附件们([followUpId], 词)).get(followUpId);
+      if (!附 || !是有效沟通({ ...f, 附件: 附 }, f.projectNode.node, 词)) return false;
+      const 行 = await prisma.entReplyOverdue.findUnique({ where: { projectId: f.projectNode.projectId }, select: { holderId: true, stoppedAt: true, since: true } });
+      if (!行 || 行.stoppedAt || 行.holderId !== f.ownerId || f.createdAt.getTime() < 行.since.getTime() - 建档随手记秒 * 1000) return false;
+      return (await prisma.entReplyOverdue.updateMany({ where: { projectId: f.projectNode.projectId, holderId: f.ownerId, stoppedAt: null }, data: { stoppedAt: 现在 } })).count === 1;
+    });
+  } catch (e) {
+    console.error(`[首条有效] ${followUpId} 附件落库后重算停表失败，等下一遍扫描`, e);
+    return false;
+  }
 }

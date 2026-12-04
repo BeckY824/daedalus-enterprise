@@ -148,6 +148,14 @@ function 附件算有效(选: 沟通判定选项): boolean {
   }
   return !!附.录音通话 || (首.附件全算 && !!(附.图片 || 附.其它));
 }
+/** E-843 首条新门槛对这条沟通生效吗（启用时刻起写的）：同客户一字不差的复制不算（不限作者、不限 24 小时）跟着它走 */
+export function 首条生效(选: 沟通判定选项): boolean {
+  const 首 = 选.占位词?.首条;
+  if (!首) return false;
+  if (选.写入 === null || 选.写入 === undefined) return true;
+  const t = new Date(选.写入).getTime();
+  return Number.isNaN(t) || t >= 首.起.getTime();
+}
 /** 二期三条对这条沟通生效吗：已存的沟通传它的写入时间（createdAt），早于二期启用时刻的照一期判 */
 export function 二期生效(选: 沟通判定选项): boolean {
   const 起 = 选.占位词?.二期起;
@@ -202,7 +210,8 @@ export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷
 export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 老 = 老无效原因of(内容, 选);
   if (老) return 老;
-  if (!二期生效(选)) return null;
+  const 首生效 = 首条生效(选);
+  if (!二期生效(选)) return 首生效 && 选.重复上一条 ? "重复上一条" : null; // E-843：复制不算跟着首条启用时刻走，不依赖二期开关
   const 原 = (内容 ?? "").trim();
   if (!选.AI生成) {
     if (反复凑字(原)) return "凑字";

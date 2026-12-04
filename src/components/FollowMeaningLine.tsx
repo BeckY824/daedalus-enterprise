@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Alert } from "antd";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
 
 /**
@@ -80,14 +81,20 @@ export function MeaningNote({ 话 }: { 话: string }) {
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
 
-export default function FollowMeaningLine({ 判定, 只提示, ...p }: 行参数 & {
+export default function FollowMeaningLine({ 判定, 只提示, 说结果, ...p }: 行参数 & {
   /** 不传用一页共用的那份 */
   判定?: 判定须知;
   /** 这个入口服务端不拦（建档向导、线索转项目、查重领取、重复咨询）：开关开着也只说「不算有效沟通」，不说「不能保存」 */
   只提示?: boolean;
+  /** 建档向导首条（E-843）：这条算不算有效当场说清——算有效：灰字一行；不算：原因 + 后果（按无效走 30 / 60 / 90 计时） */
+  说结果?: boolean;
 }) {
   const 共用 = useKnownJudge();
   const 用 = 判定 ?? 共用;
   const 话 = 意义话of(p, 只提示 ? { ...用, 拦: false } : 用);
+  if (说结果) {
+    if (话) return <MeaningNote 话={话.replace(/，不算有效沟通$/, "，不算有效沟通。这条按没记算：拿到线索 30 分钟提醒、60 分钟再提醒、90 分钟自动收回，请再补一条有效沟通")} />;
+    if (hasVisibleText(p.内容) && !(p.类型 && 不算沟通的类型.includes(p.类型))) return <div className="follow-meaning" role="note" data-testid="follow-meaning-valid">这条算有效沟通，不再计超时</div>;
+  }
   return 话 ? <MeaningNote 话={话} /> : null;
 }
