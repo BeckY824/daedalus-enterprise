@@ -14,7 +14,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 字段权限of } from "./field-perm";
 import { maskPhone } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
-import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
+import { 公海打码号, 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 逐个号码 } from "./notice-mask";
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
@@ -55,9 +55,7 @@ export function 联系方式脱敏(号: (p: string | null) => string | null, 在
  * 公海里的客户名：整串是号码才打码（号码型名打码），正常名字原样。不在公海原样返回。
  * 和号码用同一个「在不在公海」判断，不另起口径。管理角色没有例外。
  */
-export function 公海名打码<T extends string | null | undefined>(name: T, 在公海: boolean): T {
-  return 在公海 && name ? 号码型名打码(name) : name;
-}
+export { 公海名打码 } from "@/lib/pool-phone-mask";
 
 /**
  * 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表。
