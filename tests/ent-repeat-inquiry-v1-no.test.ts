@@ -1,0 +1,96 @@
+/**
+ * E-850 重复咨询 v1 · 「否」路径打通：确认卡选「不是同一客户」后，建档向导后面的号码查重、事务内再查都认放行；
+ * 没点否照旧拦；同人同号 30 天内第二次新建仍走二次新建挡。数据全是编造的。
+ */
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
+});
+const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { resetDb } from "./reset";
+import { prisma } from "@/lib/prisma";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+
+const 号码 = "13800138000";
+let 负责人 = "";
+let 录入人 = "";
+let 客户id = "";
+let 渠道 = "";
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  await setSetting("business", { projectMode: true } as never);
+  await setSetting(规则.按组织看客户.key, true);
+  负责人 = (await prisma.user.create({ data: { id: "own1", email: "own1@x.test", name: "小甲", title: "", role: "SALES", password: "x" } })).id;
+  录入人 = (await prisma.user.create({ data: { id: "rec1", email: "rec1@x.test", name: "小乙", title: "", role: "SALES", password: "x" } })).id;
+  await prisma.entMember.createMany({ data: [{ userId: 负责人, bizRole: "sales", line: "内贸" }, { userId: 录入人, bizRole: "sales", line: "内贸" }] });
+  渠道 = (await prisma.channel.create({ data: { name: "展会", channelOwnerId: 负责人 } })).id;
+  const 客户 = await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 负责人, createdAt: new Date(Date.now() - 400 * 864e5), contacts: { create: { name: "", phone: 号码, isPrimary: true } } } });
+  客户id = 客户.id;
+  await prisma.project.create({ data: { name: "编的项目甲", customerId: 客户id, ownerId: 负责人, creatorId: 负责人, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: new Date(Date.now() - 400 * 864e5), updatedAt: new Date(Date.now() - 400 * 864e5) } });
+  mocks.user = { id: 录入人, name: "小乙", role: "SALES", email: "rec1@x.test" };
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+const 输入 = (name: string): 建档向导输入 => ({
+  客户: { name, phone: 号码, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: 录入人, channelId: 渠道, referrerCustomerId: null },
+  联系人: { name: "王经理", position: "采购", phone: 号码 },
+  项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 录入人, 业务线: "内贸", channelId: 渠道 },
+  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false },
+} as 建档向导输入);
+const 造撞号 = () => prisma.entDupeHit.create({ data: { userId: 录入人, keyType: "手机号", keyValue: 号码, customerId: 客户id, ownerId: 负责人 } });
+
+describe("确认卡「否」放行", () => {
+  it("没点否：照旧拦（撞号不新建）", async () => {
+    await 造撞号();
+    const r = await 建档向导(输入("编的客户乙"));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count({ where: { name: "编的客户乙" } })).toBe(0);
+  });
+
+  it("点否（填理由）→ 同号码能新建成功；台账记填理由新建", async () => {
+    const hit = await 造撞号();
+    expect(await 确认重复咨询(hit.id, false, "不是同一家，只是同一个号")).toMatchObject({ ok: true, 可新建: true });
+    const r = await 建档向导(输入("编的客户乙"));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的客户乙" } })).toBe(1);
+    expect(await prisma.entDupeHit.findUniqueOrThrow({ where: { id: hit.id } })).toMatchObject({ repeatChoice: "填理由新建" });
+    await 等通知推完();
+  });
+
+  it("点否但超过 24 小时：不再放行，照旧拦", async () => {
+    const hit = await 造撞号();
+    await 确认重复咨询(hit.id, false, "不是同一家");
+    await prisma.entDupeHit.update({ where: { id: hit.id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    const r = await 建档向导(输入("编的客户乙"));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count({ where: { name: "编的客户乙" } })).toBe(0);
+  });
+
+  it("点否新建后同人同号 30 天内第二次新建：仍走二次新建挡（转上级审批）", async () => {
+    const hit = await 造撞号();
+    await 确认重复咨询(hit.id, false, "不是同一家");
+    expect(await 建档向导(输入("编的客户乙"))).toMatchObject({ ok: true });
+    const r2 = await 建档向导(输入("编的客户丙"));
+    expect(r2.ok).toBe(false);
+    expect((r2 as { error: string }).error).toContain("30 天内");
+    expect(await prisma.customer.count({ where: { name: "编的客户丙" } })).toBe(0);
+    expect(await prisma.entRepeatCreateGate.count({ where: { userId: 录入人, numberValue: 号码, status: "待审批" } })).toBe(1);
+  });
+});

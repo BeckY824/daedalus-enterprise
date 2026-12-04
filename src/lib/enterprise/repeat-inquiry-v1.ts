@@ -34,6 +34,20 @@ export const 入口走v1key = "enterprise.repeat_inquiry.entry_v1";
 export async function 入口走v1(): Promise<boolean> {
   return (await getSetting<boolean>(入口走v1key)) !== false;
 }
+export const 否放行小时 = 24;
+/**
+ * 「不是同一客户」放行（E-850）：这个人 24 小时内对这几位客户点过确认卡「否」（填理由新建）= 撞的客户全在其中才放行，
+ * 建档向导后面的号码查重、事务里再查都认这条，不再按号码重复拦。ids 空 = 没撞 = 不用放行（false）；只要有一位没点过否就不放行
+ */
+export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[]): Promise<boolean> {
+  if (!企业版() || !ids.length) return false;
+  const 行们 = await db.entDupeHit.findMany({
+    where: { userId: 我id, customerId: { in: [...ids] }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } },
+    select: { customerId: true },
+  });
+  const 有 = new Set(行们.map((r) => r.customerId));
+  return ids.every((id) => 有.has(id));
+}
 export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_counted";
 
 /**
