@@ -70,11 +70,11 @@ describe("名单 = 点得进详情的", () => {
     expect(await 进得去(下属, 链外的)).toBe(true);
   });
 
-  it("市场部门里的销售：自己建的、已分给同事的 E-846 起也列、点得进（只读视图）；自己负责的照列", async () => {
+  it("市场部门里的销售（E-857 / E-858：销售不是市场成员）：自己建的、已分给同事的不列、点不进；自己负责的照列", async () => {
     const 分出去的 = await 项目("分出去的", 同事, 市场部销售);
     await 项目("自己的", 市场部销售);
-    expect(await 进得去(市场部销售, 分出去的)).toBe(true);
-    expect((await 名单(市场部销售)).sort()).toEqual(["分出去的", "自己的"]);
+    expect(await 进得去(市场部销售, 分出去的)).toBe(false);
+    expect((await 名单(市场部销售)).sort()).toEqual(["自己的"]);
     // 同事是负责人，照列
     expect(await 名单(同事)).toEqual(["分出去的"]);
   });

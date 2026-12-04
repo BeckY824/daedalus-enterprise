@@ -47,7 +47,7 @@ import CustomersPage from "@/app/(app)/customers/page";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
-let 市场部销售: string, 渠运兼销售: string, 普通销售: string, 同事: string, 市场部销管: string, 市场部销管组员: string, 下属: string, 组员下属: string;
+let 纯渠运: string, 市场部销售: string, 渠运兼销售: string, 普通销售: string, 同事: string, 市场部销管: string, 市场部销管组员: string, 下属: string, 组员下属: string;
 let 序 = 0;
 async function 人(name: string, bizRole: string, deptId: string | null = null, managerId: string | null = null) {
   const id = (await prisma.user.create({ data: { email: `${name}@t`, name, title: "", role: "SALES", password: "x" } })).id;
@@ -87,6 +87,7 @@ beforeEach(async () => {
   序 = 0;
   const 市场部 = (await prisma.entDept.create({ data: { name: "市场部" } })).id;
   市场部销售 = await 人("mkts", "sales", 市场部);
+  纯渠运 = await 人("chanonly", "channel_ops", 市场部);
   渠运兼销售 = await 人("chansales", "channel_ops,sales", 市场部);
   普通销售 = await 人("plain", "sales");
   同事 = await 人("peer", "sales");
@@ -102,36 +103,37 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
 describe("部门认的市场成员只挂销售：点进已分给同事的项目（P-看-17）", () => {
-  it("自己建的、分给同事的：E-846 直接进项目详情只读视图，不跳市场视角页、不是 404", async () => {
+  it("自己建的、分给同事的：E-857 / E-858 起放在市场部的销售不是市场成员，创建人读不给，打开 404；纯渠道运营（市场成员）照进只读视图", async () => {
     const 名 = "华东 A&B 采购/二期";
     const id = await 项目(名, 同事, 市场部销售);
-    expect(await 打开(市场部销售, id)).toBe("OK");
+    expect(await 打开(市场部销售, id)).toBe("NOT_FOUND");
+    expect(await 打开(纯渠运, await 项目("渠运建的", 同事, 纯渠运))).toBe("OK");
   });
 
-  it("客户页带 hl 转来：画同一套项目页，那一行在、高亮；不带 hl 照销售的客户列表", async () => {
+  it("客户页带 hl：市场部销售建的、已分给同事的不再列（不是市场成员）；不带 hl 照销售的客户列表", async () => {
     const 名 = "市场部销售建的";
     const id = await 项目(名, 同事, 市场部销售);
     await 项目("别的", 同事, 同事);
     const 落 = await 客户页(市场部销售, { q: 名, hl: id });
-    expect(落.高亮).toBe(id);
-    expect((落.行 ?? []).map((r) => r.name)).toEqual([名]);
+    expect((落.行 ?? []).map((r) => r.name)).not.toContain(名);
     const 平常 = await 客户页(市场部销售, {});
     expect(平常.高亮).toBeUndefined();
     expect(typeof 平常.total).toBe("number");
   });
 
-  it("自己建的、分给同事的那行不再标「只看进度」（E-846 点得进只读视图）；同页别的行、普通销售、渠运兼销售的行不受影响", async () => {
+  it("自己建的、分给同事的那行不列（E-857）；进组的、自己负责的照列照进；普通销售、渠运兼销售的行不受影响", async () => {
     const 转 = await 项目("华东一期", 同事, 市场部销售);
     const 进组 = await 项目("华东二期", 同事, 市场部销售);
     await prisma.projectMember.create({ data: { projectId: 进组, userId: 市场部销售, inviteStatus: "JOINED" } });
     const 自己 = await 项目("华东三期", 市场部销售, 市场部销售);
-    const 落 = await 客户页(市场部销售, { q: "华东", hl: 转 });
+    const 落 = await 客户页(市场部销售, { q: "华东", hl: 自己 });
     const 标 = Object.fromEntries((落.行 ?? []).map((r) => [r.id, !!r.只看进度]));
-    // 列表条数和内容不变：三行都在，自己建的转出去那行也点得进（E-846 只读视图）
-    expect(标).toEqual({ [转]: false, [进组]: false, [自己]: false });
+    // 自己建的转出去那行不列（销售不是市场成员），进组的、自己负责的在
+    expect(Object.keys(标)).not.toContain(转);
+    expect(Object.values(标).every((v) => v === false)).toBe(true);
     // 点得进的照旧进详情，标点不进的那行点进去确实跳回这一页
     expect(await 打开(市场部销售, 进组)).toMatch(/^REDIRECT:\/customers\/[^?]+\?project=/);
-    expect(await 打开(市场部销售, 转)).toBe("OK");
+    expect(await 打开(市场部销售, 转)).toBe("NOT_FOUND");
     const 渠 = await 项目("渠运兼销售建的", 同事, 渠运兼销售);
     const 普 = await 项目("普通销售建的", 同事, 普通销售);
     for (const [谁, id] of [[渠运兼销售, 渠], [普通销售, 普]] as const) {
@@ -149,11 +151,11 @@ describe("部门认的市场成员只挂销售：点进已分给同事的项目�
     expect(await 打开(市场部销售, 自己的)).toBe(`REDIRECT:/customers/${c}?project=${自己的}`);
   });
 
-  it("别的角色：渠运兼销售（有市场角色）自己建的、分给同事的 E-846 起进只读视图（原跳客户页）；不在市场部的销售自己建的、分给同事的 E-846 起只读可开（原 404）；客户页带 hl 照销售那套", async () => {
+  it("别的角色：渠运兼销售（兼销售按销售算）、不在市场部的销售，自己建的、分给同事的 E-857 起都 404；客户页带 hl 照销售那套", async () => {
     const 渠 = await 项目("渠运兼销售建的", 同事, 渠运兼销售);
-    expect(await 打开(渠运兼销售, 渠)).toBe("OK"); // E-846：自己建的、分给同事的，项目网址进只读视图（客户页仍按 P-看-05 从客户列表进）
+    expect(await 打开(渠运兼销售, 渠)).toBe("NOT_FOUND");
     const 普 = await 项目("普通销售建的", 同事, 普通销售);
-    expect(await 打开(普通销售, 普)).toBe("OK"); // E-846：自己建的不分角色都能只读打开
+    expect(await 打开(普通销售, 普)).toBe("NOT_FOUND");
     expect((await 客户页(普通销售, { q: "普通销售建的", hl: 普 })).高亮).toBeUndefined();
   });
 });
@@ -170,11 +172,9 @@ describe("X-165：部门认的市场成员兼销管、兼项目组员（没有�
       const 谁 = 谁of();
       const 名 = `${叫法}建的 A&B/二期`;
       const 转 = await 项目(名, 同事, 谁);
-      expect(await 打开(谁, 转)).toBe("OK"); // E-846：创建人只读视图，不再跳
-      expect(await 只看进度of(谁, 转)).toBe(false);
+      expect(await 打开(谁, 转)).toBe("NOT_FOUND"); // E-857：兼销售 / 销管按销售算，不是市场成员，创建人读不给
       const 落 = await 客户页(谁, { q: 名, hl: 转 });
-      expect(落.高亮).toBe(转);
-      expect((落.行 ?? []).map((r) => [r.id, !!r.只看进度])).toEqual([[转, false]]);
+      expect((落.行 ?? []).map((r) => r.id)).not.toContain(转);
 
       const 下 = await 项目(`${叫法}分给下属的`, 下属of(), 谁);
       const c = (await prisma.project.findUniqueOrThrow({ where: { id: 下 } })).customerId;
@@ -187,19 +187,18 @@ describe("X-165：部门认的市场成员兼销管、兼项目组员（没有�
 
   it("有市场角色的兼任、普通销售行为不变（扩了以后回归）", async () => {
     const 渠 = await 项目("渠运兼销售建的", 同事, 渠运兼销售);
-    expect(await 打开(渠运兼销售, 渠)).toBe("OK"); // E-846 只读视图
-    expect(await 只看进度of(渠运兼销售, 渠)).toBe(false);
+    expect(await 打开(渠运兼销售, 渠)).toBe("NOT_FOUND"); // E-857 兼销售按销售算
     const 普 = await 项目("普通销售建的", 同事, 普通销售);
-    expect(await 打开(普通销售, 普)).toBe("OK"); // E-846
+    expect(await 打开(普通销售, 普)).toBe("NOT_FOUND");
   });
 });
 
 describe("E-846 创建人只读视图：钱不给（不是显示 0）", () => {
   it("创建人打开：钱不给 = true、金额 / 成交钱 / 提成 / 回款都没有；转让不逐人列 id，只给「都能看」；负责人本人照旧有钱", async () => {
-    const id = await 项目("带钱的", 同事, 普通销售);
+    const id = await 项目("带钱的", 同事, 纯渠运);
     await prisma.project.update({ where: { id }, data: { amount: 888, contractAmount: 777, contractStatus: "已生效" } });
-    当(普通销售);
-    const r = await 以谁的身份(普通销售, () => 读项目详情(mocks.user, id));
+    当(纯渠运);
+    const r = await 以谁的身份(纯渠运, () => 读项目详情(mocks.user, id));
     if (r.种 !== "有") throw new Error(`读不到：${r.种}`);
     const p = r.props.p;
     expect(p.钱不给).toBe(true);

@@ -733,9 +733,9 @@ describe("E① 只负责项目的人：只读卡，不进客户层", () => {
     }
   });
 
-  it("E① 第 10.2 / E-846：项目创建人不是负责人，也能开只读卡（客户部分照只读卡范围）", async () => {
+  it("E① 第 10.2 / E-857：销售创建人（不是市场成员）转出后不能开只读卡；创建人只读只给市场成员（见 ent-e857-creator-market）", async () => {
     const { p } = await 搭();
-    expect(await 读卡(丙, p)).not.toBeNull();
+    expect(await 读卡(丙, p)).toBeNull();
   });
 
   it("E① 第五节 5（先做实线）：实线直属上级能看，虚线上级不能", async () => {

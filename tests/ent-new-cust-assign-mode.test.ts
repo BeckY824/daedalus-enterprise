@@ -152,9 +152,9 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
     expect((await 培育of(r.customerId)).ownerId).toBe(乙);
   });
 
-  it("按部门认的市场成员选自动分配：按客户业务线分（外贸 → 丙）", async () => {
-    当(部门市场);
-    const r = await 建档只建客户(只建(部门市场, { 分配方式: 1 }, { 企业资料: { bizLine: "外贸" } }));
+  it("渠运（业务角色认的市场成员）选自动分配：按客户业务线分（外贸 → 丙）；E-858 起逐人设的不再算", async () => {
+    当(渠运);
+    const r = await 建档只建客户(只建(渠运, { 分配方式: 1 }, { 企业资料: { bizLine: "外贸" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
@@ -265,8 +265,8 @@ describe("服务端拒：什么都不建", () => {
 });
 
 describe("默认值：建档向导、首页 AI 新线索卡（新建分配方式数据），新建客户的项目分配方式", () => {
-  it("市场管理 / 渠运 / 按部门认的市场成员：默认自动分配，是市场", async () => {
-    for (const id of [市场, 渠运, 部门市场]) {
+  it("市场管理 / 渠运：默认自动分配，是市场（逐人设的 project_ops 不再算，E-858）", async () => {
+    for (const id of [市场, 渠运]) {
       const 数 = await 新建分配方式数据({ ...mocks.user, id });
       expect([数.默认分配方式, 数.是市场, 数.是销售]).toEqual([1, true, false]);
       expect(新客户默认分配方式(新客户分配方式们(数.分配方式们).map((x) => x.i))).toBe(1);

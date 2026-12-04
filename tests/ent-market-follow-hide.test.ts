@@ -248,7 +248,7 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     expect(Object.keys(await 以谁的身份(销售, () => 被遮的沟通们({ id: 销售 }, [最新])))).toEqual([]);
   });
 
-  it("按部门认的市场成员、没有市场角色、兼着销售（P-看-17）：进不去详情的项目上的沟通同样遮，自己负责的不遮", async () => {
+  it("放在市场部的销售不再算市场成员（E-858 改按业务角色认）：自己建、已分给同事的项目上的沟通不遮", async () => {
     const 兼 = "fatt_jx";
     await raw.user.create({ data: { id: 兼, email: `${兼}@x.com`, name: 兼, password: "x", role: "SALES" } });
     const 市场部 = (await raw.entDept.findFirst({ where: { name: "市场部" } }))!.id;
@@ -260,12 +260,12 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     await 记(己, 同事, "同事项目上的沟通", 601, 他项目);
     忘掉企业版范围();
     const ids = await 以谁的身份(兼, () => 被遮项目们({ id: 兼 }, [己项目, 他项目]));
-    expect([...ids]).toEqual([他项目]);
+    expect([...ids]).toEqual([]);
     // 销售、销管不在市场部的：不遮
     expect([...(await 以谁的身份(同事, () => 被遮项目们({ id: 同事 }, [己项目, 他项目])))]).toEqual([]);
   });
 
-  it("宽条件：部门市场兼销售管理，下属负责的项目上的沟通不遮；自己建、已分给别人的才遮（P-看-17）", async () => {
+  it("宽条件：放在市场部的销售管理不再算市场成员（E-858），沟通一条都不遮", async () => {
     const 兼管 = "fatt_jg", 下属 = "fatt_xj";
     for (const id of [兼管, 下属]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
     const 市场部 = (await raw.entDept.findFirst({ where: { name: "市场部" } }))!.id;
@@ -278,9 +278,8 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     await 记(c, 兼管, "我建分出去、我自己记的", 702, 我建分出);
     忘掉企业版范围();
     const 条 = await 以谁的身份(兼管, () => 被遮沟通条件宽(兼管));
-    expect(条).not.toBeNull();
-    const 能 = await raw.followUp.findMany({ where: { customerId: c, NOT: 条! }, select: { title: true } });
-    expect(能.map((x) => x.title).sort()).toEqual(["下属项目上的沟通", "我建分出去、我自己记的"]);
+    expect(条).toBeNull();
+    void 我建分出;
   });
 
   it("不遮的四种（市场管理视角）：组员、公海、实线下属负责的、等我复核的", async () => {
