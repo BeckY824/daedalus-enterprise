@@ -75,6 +75,28 @@ describe("号码型名打码", () => {
     expect(名整号SQL("t.name", "1234567").values[1]).toBe("1234567");
     expect((是号码名SQL("t.name").match(/replace\(/g) ?? []).length).toBe((sql.match(/replace\(/g) ?? []).length);
   });
+  it("点号、斜杠、下划线也算分隔：号码型名打码、整号搜索、SQL 同一张表", () => {
+    for (const 名 of ["138.1234.5678", "138/1234/5678", "138_1234_5678", "0571.8888.6666"]) {
+      expect(名字数字串(名), 名).toMatch(/^\d{11,12}$/);
+      expect(号码型名打码(名), 名).not.toBe(名);
+    }
+    expect(号码型名打码("138.1234.5678")).toBe("138****5678");
+    expect(号码型名打码("138/1234/5678")).toBe("138****5678");
+    expect(号码型名打码("138_1234_5678")).toBe("138****5678");
+    expect(公海名中词("138.1234.5678", "13812345678")).toBe(true);
+    expect(公海名中词("138.1234.5678", "1381")).toBe(false);
+    // 带字母的不算号码：v1.2.3、A/B 原样
+    expect(号码型名打码("v1.2.3")).toBe("v1.2.3");
+    expect(号码型名打码("A/B_1234567")).toBe("A/B_1234567");
+    const db = new DatabaseSync(":memory:");
+    db.exec(`CREATE TABLE t (name TEXT)`);
+    const 插 = db.prepare(`INSERT INTO t (name) VALUES (?)`);
+    for (const 名 of ["138.1234.5678", "138/1234/5678", "138_1234_5678", "v1.2.3"]) 插.run(名);
+    const 号名 = (db.prepare(`SELECT name FROM t WHERE ${是号码名SQL("t.name")}`).all() as { name: string }[]).map((r) => r.name);
+    expect(号名).toEqual(["138.1234.5678", "138/1234/5678", "138_1234_5678"]);
+    const 整 = 名整号SQL("t.name", "13812345678");
+    expect((db.prepare(`SELECT name FROM t WHERE ${整.sql}`).all(...整.values) as unknown[]).length).toBe(3);
+  });
   it("整号 SQL 和公海名中词同一句，片段排除号码名", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(`CREATE TABLE t (name TEXT)`);

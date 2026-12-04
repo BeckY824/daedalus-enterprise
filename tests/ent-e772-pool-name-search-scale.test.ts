@@ -83,7 +83,7 @@ describe("E-772 公海名字搜索不随普通名个数增长", () => {
   });
   it("排除 / 并入按段切：例外多过 500 也不拼成一个超长 in", () => {
     const ids = Array.from({ length: 1201 }, (_, i) => `x${i}`);
-    const 排 = 排除id们(ids) as { NOT: { id: { in: string[] } }[] };
+    const 排 = 排除id们(ids) as unknown as { NOT: { id: { in: string[] } }[] };
     expect(排.NOT.length).toBe(3);
     expect(排.NOT.every((s) => s.id.in.length <= 500)).toBe(true);
     expect(排除id们([])).toEqual({});

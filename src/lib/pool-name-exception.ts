@@ -8,12 +8,17 @@ export type 公海名例外 = {
   并入: string[];
 };
 
-/** `NOT id in [...]`，每 500 个一段，段间是「都不在」 */
-export function 排除id们(ids: readonly string[]): { NOT: { id: { in: string[] } }[] } | Record<string, never> {
-  return ids.length ? { NOT: 分片(ids).map((p) => ({ id: { in: p } })) } : {};
+/** `NOT id in [...]`，每 500 个一段，段间是「都不在」；键默认 id（项目按客户排除时传 customerId） */
+export function 排除id们(ids: readonly string[], 键: "id" | "customerId" = "id"): { NOT: Record<string, unknown>[] } | Record<string, never> {
+  if (!ids.length) return {};
+  const 段们: Record<string, unknown>[] = [];
+  for (const 段 of 分片(ids)) 段们.push({ [键]: { in: 段 } });
+  return { NOT: 段们 };
 }
 
-/** `OR id in [...]` 的各段 */
-export function 并入id们(ids: readonly string[]): { id: { in: string[] } }[] {
-  return 分片(ids).map((p) => ({ id: { in: p } }));
+/** `OR id in [...]` 的各段；键默认 id */
+export function 并入id们(ids: readonly string[], 键: "id" | "customerId" = "id"): Record<string, unknown>[] {
+  const 段们: Record<string, unknown>[] = [];
+  for (const 段 of 分片(ids)) 段们.push({ [键]: { in: 段 } });
+  return 段们;
 }

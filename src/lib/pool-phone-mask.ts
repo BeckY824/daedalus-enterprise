@@ -75,7 +75,7 @@ export function 是公海码(交回: string, 原: string): boolean {
 
 /**
  * 和「是不是号码型名字」同一套分隔。空白不用 \\s：下面这张表和 SQL 的 replace 是同一份，
- * 含 em space、thin space、BOM 这些 JS 的 \\s 会碰到、旧 SQL 只剥 12 种时会漏的。不剥点号、下划线，也不剥 U+0085。
+ * 含 em space、thin space、BOM 这些 JS 的 \\s 会碰到、旧 SQL 只剥 12 种时会漏的。点号、斜杠、下划线也算分隔（「138.1234.5678」「138/1234/5678」「138_1234_5678」照样是号码），不剥 U+0085。
  */
 export const 名空白字符 = [
   " ", "\t", "\n", "\r", "\f", "\v",
@@ -83,7 +83,7 @@ export const 名空白字符 = [
   "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008", "\u2009", "\u200a",
   "\u2028", "\u2029", "\u202f", "\u205f", "\u3000", "\ufeff",
 ] as const;
-export const 名标点字符 = ["-", "－", "—", "–", "+", "＋", "(", ")", "（", "）"] as const;
+export const 名标点字符 = ["-", "－", "—", "–", "+", "＋", "(", ")", "（", "）", ".", "/", "_"] as const;
 export const 名分隔字符 = [...名空白字符, ...名标点字符] as const;
 const 名空白集 = new Set<string>(名空白字符);
 const 名分隔集 = new Set<string>(名分隔字符);

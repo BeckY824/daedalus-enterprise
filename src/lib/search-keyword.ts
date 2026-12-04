@@ -536,14 +536,13 @@ export async function 项目关键词条件(词: string): Promise<Prisma.Project
   // 客户名、简称的例外按客户 id 取（只扫客户表和公海表，不 JOIN 项目表）；项目名的例外按项目 id 取
   const [项目名, 客户名, 简称] = await Promise.all([公海名字例外("项目", "name", 词), 公海名字例外("客户", "name", 词), 公海名字例外("客户", "shortName", 词)]);
   const 客户并入 = [...new Set([...客户名.并入, ...简称.并入])];
-  const 排客 = (ids: readonly string[]) => (ids.length ? { NOT: 分片(ids).map((p) => ({ customerId: { in: p } })) } : {});
   return {
     OR: [
       { name: { contains: 词 }, ...排除id们(项目名.排除) },
-      { customer: { name: { contains: 词 } }, ...排客(客户名.排除) },
-      { customer: { shortName: { contains: 词 } }, ...排客(简称.排除) },
+      { customer: { name: { contains: 词 } }, ...排除id们(客户名.排除, "customerId") },
+      { customer: { shortName: { contains: 词 } }, ...排除id们(简称.排除, "customerId") },
       ...并入id们(项目名.并入),
-      ...分片(客户并入).map((p) => ({ customerId: { in: p } })),
+      ...并入id们(客户并入, "customerId"),
     ],
   };
 }
