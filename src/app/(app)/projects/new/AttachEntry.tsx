@@ -34,7 +34,7 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
  * 是 → 按客户当前状态走分支（服务端判）；否 → 必须写「不是同一客户」的理由，记台账后放行新建。
  * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
  */
-export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false }: { 露出: 撞号露出; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
+export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是 }: { 露出: 撞号露出; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
   const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? null);
   const [选否, set选否] = useState(false);
   const [理由, set理由] = useState("");
@@ -62,6 +62,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       const r = await 确认重复咨询(露出.撞号id!, 是, 理由, 材料, 材料必填 ? "建档向导" : undefined);
       if (!r.ok) return void set话({ 错: true, 字: r.error });
       set已选(是 ? "确认重复咨询" : "填理由新建");
+      if (!是) 选了不是?.(露出.撞号id!);
       set话({ 错: false, 字: r.提示 });
     } catch (出错) {
       set话({ 错: true, 字: 动作出错话(出错, "没提交成，请稍后再试") });

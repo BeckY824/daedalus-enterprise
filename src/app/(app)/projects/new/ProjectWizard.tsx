@@ -403,6 +403,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [撞, set撞] = useState<DuplicateHit>(null);
   // 企业版「查重」回来的那句（格式不对 / 首次录入 / 撞了哪种）
   const [企查, set企查] = useState<查号码结果 | null>(null);
+  const [放行们, set放行们] = useState<string[]>([]);
+  const 记放行 = (id: string) => set放行们((x) => (x.includes(id) ? x : [...x, id]));
   // 恢复键点下去时别人已先恢复了：服务端那句挂在对应的查重结果上，换了结果就不再显示
   const [恢复话, set恢复话] = useState<{ 查: 查号码结果; 话: string } | null>(null);
   // 查重领取成了（F-016）那一句：有它时撞号面板只剩它（不重查、不摆挂靠 / 协同），下次查号、改号码清掉
@@ -563,9 +565,13 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   const 号查过 = 已查 === 查过键(d, 企业版) && !!d.phone.trim();
-  const 号拦 = 号查过 && (企业版 ? !!企查 && !(企查.ok && 企查.状态 === "首次录入") : !!撞);
+  // 撞号确认卡点了「不是」+ 理由、服务端记下（填理由新建）的台账行：这几行不再拦保存，往下走 30 天二次新建（进审批 / 没审批人自动通过，服务端判）
+  const 已放行 = (id: string | null | undefined, 已选?: string) => 已选 === "填理由新建" || (!!id && 放行们.includes(id));
+  const 号放行 = !!企查 && 企查.ok && 企查.状态 === "重复" && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选);
+  const 号拦 = 号查过 && !号放行 && (企业版 ? !!企查 && !(企查.ok && 企查.状态 === "首次录入") : !!撞);
   const 名对上 = !!名查 && 名查.名 === d.客户.name.trim();
-  const 名拦 = 企业版 && 名对上 && !!名查?.撞;
+  const 名放行 = !!名查?.撞 && "撞" in 名查.撞 && 已放行(名查.撞.撞.撞号id, 名查.撞.撞.重复咨询已选);
+  const 名拦 = 企业版 && 名对上 && !!名查?.撞 && !名放行;
   const 差们 = 还差们(d, 带项目, 下一步必填, 企业, !!老客户, !号查过);
   // 客户名一边打一边搜老客户（停 300ms 再问，晚回来的旧结果丢掉）
   const 搜词 = 能挑老客户 && !老客户 ? d.客户.name.trim() : "";
@@ -640,7 +646,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     if (!号查过) 稿面 = await 查号(d);
     else if (号拦) 稿面 = null;
     if (!稿面) return 滚到("号码");
-    if (企业版 && !(名对上 ? !名查?.撞 : await 查名())) return 滚到("客户名");
+    if (企业版 && !(名对上 ? !名拦 : await 查名())) return 滚到("客户名");
     void 提交(稿面);
   };
 
@@ -1038,7 +1044,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 // 查重领取成了（F-016）：面板收成只剩「已领取」那句。不重查——客户已在销售名下，重查是「重复」，会记撞号台账、摆挂靠 / 同号协同，
                 // 把市场成员引去挂靠自己刚交出去的客户。下次查号清掉。出口 C 建成了（重复咨询第一步）同样只剩那一句
                 : 领成话 ? <Alert type="success" showIcon title={<span role="status" data-testid="dedupe-claim-done">{领成话}</span>} />
-                : <撞号面板 取录入材料={取录入材料} 查={企查} users={users} 类型={d.号码类型 ?? ""} 捞回了={set企查} 恢复话={恢复话?.查 === 企查 ? 恢复话.话 : undefined} 恢复了={(查, 提示, 已不在) => { set企查(查 as typeof 企查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 领成了={set领成话} 附件们={附件们} 协同={企查.可协同 ? <SameNumberEntry 类型={d.号码类型} 值={企查.值} 渠道们={企业?.渠道们 ?? []} 默认渠道={d.客户.渠道 || null} 情况={企查.协同} /> : null} />}
+                : <撞号面板 取录入材料={取录入材料} 不是了={记放行} 查={企查} users={users} 类型={d.号码类型 ?? ""} 捞回了={set企查} 恢复话={恢复话?.查 === 企查 ? 恢复话.话 : undefined} 恢复了={(查, 提示, 已不在) => { set企查(查 as typeof 企查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 领成了={set领成话} 附件们={附件们} 协同={企查.可协同 ? <SameNumberEntry 类型={d.号码类型} 值={企查.值} 渠道们={企业?.渠道们 ?? []} 默认渠道={d.客户.渠道 || null} 情况={企查.协同} /> : null} />}
             </div>
           )}
           {!企业版 && 号查过 && (
@@ -1102,7 +1108,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               showIcon
               className="cr-wide cr-wrap"
               title={名查.提示}
-              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 />}
+              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
             />
           )}
           {一格("联系人", "联系人姓名", <Input aria-label="联系人姓名" status={红("联系人")} value={d.联系人.name} onChange={(e) => 改("联系人", { name: e.target.value })} />, !企业)}
@@ -1306,7 +1312,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       </section>
 
       {交错 && <div role="alert" className="csq-err">{交错}</div>}
-      {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 />}
+      {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
         <span className="cr-saved" aria-live="polite">{已存 && !建好了 ? "✓ 已存草稿" : ""}</span>
@@ -1335,7 +1341,8 @@ function 去符号(s: string): string {
  * 企业版查重撞了（P0-7）：把撞到的那条摆出来，并给出口，而不是只说「已存在」。
  * 看不到的客户不给名字（撞号结论 按 看得到 收），写「领取后可见」；在公海的给「去领取」，在同事名下的给「联系负责人」
  */
-export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同, 取录入材料 }: {
+export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同, 取录入材料, 不是了 }: {
+  不是了?: (撞号id: string) => void;
   取录入材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null };
   查: Extract<查号码结果, { ok: true }>; users: 可选成员[]; 类型: string; 捞回了: (查: 查号码结果) => void; 恢复话?: string; 恢复了?: (查: 查号码结果, 提示?: string, 已不在?: boolean) => void;
   渠道?: string | null; 触点?: string | null; 领成了?: (话: string) => void; 附件们?: File[]; 协同?: React.ReactNode;
@@ -1409,7 +1416,7 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
               ? <CopyValue 种类="邮箱" 叫法="负责人邮箱" value={邮箱} 文字={`联系负责人：${负责人}`} style={{ color: "var(--text-muted)" }} />
               : <span style={{ color: "var(--text-muted)" }}>联系负责人：{负责人}</span>)}
           </Space>
-          {查.状态 === "重复" && 查.挂靠 && <AttachEntry key={查.挂靠.撞号id ?? 查.值} 露出={查.挂靠} 不给打开 取材料={取录入材料} 材料必填 />}
+          {查.状态 === "重复" && 查.挂靠 && <AttachEntry key={查.挂靠.撞号id ?? 查.值} 露出={查.挂靠} 不给打开 取材料={取录入材料} 材料必填 选了不是={不是了} />}
           {协同}
         </div>
       }

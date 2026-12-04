@@ -251,8 +251,11 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
  * 只靠「自己是创建人」才进得来的项目详情（E-846，只对市场成员，E-857）：去掉创建人这一条路径后别的路径都不放行 = 创建人只读视图。
  * 详情里不给底价、金额、提成、客户名下别的项目、客户负责人和级别（load.ts 按这个收）
  */
-export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null): boolean {
+export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null, 回避下靠豁免 = false): boolean {
   if (老() || !p.creatorId || p.creatorId !== me.id || !创建人算市场成员(org, me.id)) return false;
+  // 公海里的项目谁都看得到，本来不算「只靠创建人」；唯一例外（E-857「市场成员创建的、本人放回公海的，只读可见」）：
+  // 他是这个项目的最近一位放回人、原负责人回避开着（按公海可见范围他本来看不到），只靠创建人豁免才看得到 = 走只读视图（调用方算好传 回避下靠豁免）
+  if (p.pooledAt) return 回避下靠豁免;
   return !能看项目原路径(me, { ...p, creatorId: null }, org);
 }
 

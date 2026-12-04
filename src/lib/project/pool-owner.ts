@@ -288,6 +288,18 @@ export async function 项目放回人(db: 读项目, projectId: string): Promise
   return p?.poolPrevOwnerId ?? null;
 }
 
+/**
+ * 这个公海项目，我是不是「只靠创建人豁免」才看得到（E-857：市场成员创建的、本人放回公海的，只读可见、领回照旧不给）。
+ * 判法：项目在公海 ∧ 原负责人回避开着 ∧ 我是创建人 ∧ 我算市场成员 ∧ 我是最近一位放回人（上一任）∧ 我不是总管理 / 管理员（回避豁免）。
+ * 全满足 = 按现有公海可见范围他本来看不到（回避），是创建人豁免放他进来的 → 详情走创建人只读视图（不露金额、合同金额、可开票金额、必填差）；
+ * 别的情形（别人放回的公海项目、总管理 / 管理员）本来就按公海可见范围看得到，照现有公海详情不动。上一任 由调用方传（已取过就不再查）
+ */
+export async function 回避下靠创建人豁免(me: 谁, p: { pooledAt: Date | null; creatorId: string | null }, 上一任: string | null): Promise<boolean> {
+  if (!p.pooledAt || !原负责人回避() || !p.creatorId || p.creatorId !== me.id || 上一任 !== me.id) return false;
+  const org = await 权限组织();
+  return 创建人算市场成员(org, me.id) && !(await 回避豁免(me));
+}
+
 /** 几个项目的原负责人（Project.poolPrevOwnerId）：项目 id → 那位；空列的不在表里。调用方只传公海里的项目。包 看全部 */
 export async function 项目放回人们(db: 读项目, projectIds: string[]): Promise<Map<string, string>> {
   const 们 = new Map<string, string>();

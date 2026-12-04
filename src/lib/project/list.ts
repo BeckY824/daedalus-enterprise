@@ -27,9 +27,10 @@ import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 历史负责人们, 不回避条件, 回避豁免 } from "./pool-owner";
+import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 原负责人回避 } from "./pool-owner";
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
@@ -264,6 +265,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 企业版市场视角（11-04 P-界面-05）：市场成员 = 自己负责的 ∪ 自己建的已分出去的；市场管理 = 本人 + 实线下属，可按创建人筛；公海的都不列
   const 市场 = 企 ? await 读市场身份(me.id) : null;
   const 并入项目 = 市场 ? await 读市场并入项目(me.id) : [];
+  // E-857：市场成员创建人自己放回公海的项目，只读可见（创建人豁免），项目列表也要列（和统一公海页同一批）；原负责人回避没开 = 公海谁都看得到，仍只在公海页
+  const 放回读 = 企 && 原负责人回避() && 创建人算市场成员(await 权限组织(), me.id);
   const 创建人 = 市场?.视角 === "市场管理" && typeof sp.creator === "string" && 市场.圈.includes(sp.creator) ? sp.creator : "";
   // 自定义筛选（11-06）：渠道和列表上「渠道」一列同一条规则——项目自己选的优先，没选跟客户来源（channel-stats.ts 项目算哪个渠道）
   // 只认渠道 id：客户列表那格的「未填」「触点:xx」（F-049，customer-source-filter.ts）是客户的口径，项目不带触点；
@@ -322,7 +325,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...阶进.where,
     // 按客户的字段筛：客户不露的不列（和按客户名搜同一条，不然拿筛选试得出同事公海客户挂着哪些项目）
     ...(客户 ? [按客户(客户)] : []),
-    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目)] : []),
+    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读)] : []),
     // 公海里同事客户的项目：不露客户名；按客户名搜也不该搜出它（否则等于拿名字试出来）。搜索词的 OR 放进 AND 里，不和别的 OR 打架
     // 关键词拆词（23D，同客户列表 2F：拆搜索词）：全角空格、多个空格归一，按空格、括号、逗号、顿号拆开，每个词都要中，
     // 各词可以一个中项目名、一个中客户名；像号码、客户编号、网址的整串不拆。全半角写法：库里存全角字母、人也敲全角的照旧中
@@ -339,7 +342,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(typeof sp.ownerId === "string" && sp.ownerId ? { ownerId: sp.ownerId } : {}),
     // 企业版公海只有一处（/pool）：默认列表不列公海项目，不然同一个项目两边都有；团队版公海项目照旧混在列表里，页上有「在公海」标。
     // 点首页卡进来的不加：哪些算由卡的条件定（「本月新增」不管在不在推，含公海），和卡上的数对得上
-    ...(sp.pool === "1" ? { pooledAt: { not: null } } : 企 && !卡 ? { pooledAt: null } : {}),
+    ...(sp.pool === "1" ? { pooledAt: { not: null } } : 企 && !卡 ? (放回读 ? { OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] } : { pooledAt: null }) : {}),
     ...(并且.length || 回避条件 ? { AND: [...并且, ...(回避条件 ? [回避条件] : [])] } : {}),
   };
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
@@ -702,18 +705,20 @@ async function 部门市场无市场角色转向行(me: Parameters<typeof 能看
 export async function 仅创建人ids(me: { id: string }, _where?: Prisma.ProjectWhereInput): Promise<Set<string>> {
   if (!企业版()) return new Set();
   const 候选 = await prisma.project.findMany({
-    where: { creatorId: me.id, ownerId: { not: me.id }, pooledAt: null }, // 不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
-    select: { id: true, ...权限项目选, members: { select: { userId: true, inviteStatus: true } } },
+    where: { creatorId: me.id, ownerId: { not: me.id }, OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] }, // 公海里本人放回的（E-857）也在内；不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
+    select: { id: true, poolPrevOwnerId: true, ...权限项目选, members: { select: { userId: true, inviteStatus: true } } },
   });
   if (!候选.length) return new Set();
   const org = await 权限组织();
-  return new Set(候选.filter((r) => 创建人只读看(me as never, 带已加入(r), org)).map((r) => r.id));
+  const 出 = new Set<string>();
+  for (const r of 候选) if (创建人只读看(me as never, 带已加入(r), org, await 回避下靠创建人豁免(me as never, r, r.poolPrevOwnerId ?? null))) 出.add(r.id);
+  return 出;
 }
 
 /** 按展示金额分组含待核，只因创建人看得到的那几条数照算、金额记 0（合并回同一个键） */
 /** 「只因创建人看得到」那几条的库条件：不多（≤ 900）按 id 精确，太多（SQLite 参数上限）退成「我建的、别人负责、不在公海」 */
 export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>): Prisma.ProjectWhereInput {
-  return 仅.size <= 900 ? { id: { in: [...仅] } } : { creatorId: me.id, ownerId: { not: me.id }, pooledAt: null };
+  return 仅.size <= 900 ? { id: { in: [...仅] } } : { creatorId: me.id, ownerId: { not: me.id }, OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] };
 }
 
 async function 分组不含创建人钱<K extends string>(me: { id: string }, where: Prisma.ProjectWhereInput, by: readonly K[], 仅: ReadonlySet<string>) {
@@ -765,7 +770,13 @@ async function 拼项目行(
     企 ? 权限组织() : Promise.resolve(null),
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
-  const 仅创行 = 企 && 下一步组织 ? new Set(rows.filter((r) => r.creatorId === me.id && r.ownerId !== me.id && !r.pooledAt && 创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织)).map((r) => r.id)) : new Set<string>();
+  const 仅创行 = new Set<string>();
+  if (企 && 下一步组织) {
+    for (const r of rows) {
+      if (r.creatorId !== me.id || r.ownerId === me.id) continue;
+      if (创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织, r.pooledAt ? await 回避下靠创建人豁免(me as never, r, (r as { poolPrevOwnerId?: string | null }).poolPrevOwnerId ?? null) : false)) 仅创行.add(r.id);
+    }
+  }
   // 市场视角：等我拍板的市场复核那几条照旧能进详情（复核要看来龙去脉）；验证结果的「待」按规则实际交给谁算（同详情页）
   const 我复核 = new Set(待复核.filter((r) => r.步 === "市场复核").map((r) => r.projectId));
   const 交给 = 市场 ? await 无效交给(市场.org) : "总管理终判";

@@ -77,7 +77,7 @@ describe("客户名查重", () => {
     expect(撞.客户名).toBe("编的客户 甲");
     // 业务员看不到同事的客户：不给 id
     expect(撞.客户id).toBeNull();
-    expect(r.提示).toContain("申请挂靠");
+    expect(r.提示).toContain("确认卡");
     const 行 = await prisma.entDupeHit.findMany();
     expect(行).toMatchObject([{ userId: x.乙.id, keyType: "客户名", keyValue: "编的客户甲", customerId: x.客户.id, ownerId: x.负责人.id, sameGroup: false, result: "拦截", status: "无需处置", warnTier: 0 }]);
     expect(撞.撞号id).toBe(行[0].id);
