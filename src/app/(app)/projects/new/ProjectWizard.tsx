@@ -35,6 +35,7 @@ import type { 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
+import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
@@ -1334,7 +1335,8 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）
   const 市场领 = 在公海 && !!查.市场可领;
   // 自己退回公海的：企业版原负责人看不到也领不回，「打开它」「去领取」都走不通，不摆（11-03 B7-3）
-  const 我退的 = 在公海 && !!查.原负责人是我 && !市场领;
+  const 销售领 = 在公海 ? 查.销售可领 : undefined;
+  const 我退的 = 在公海 && !!查.原负责人是我 && !市场领 && !销售领;
   const 负责人 = 撞?.salesOwnerName ?? "";
   // 负责人已离职（11-03 C4-5）：不叫人找他，指他的直属上级（没有就系统管理员）
   const 离职找 = 撞?.负责人已离职找 ?? "";
@@ -1361,6 +1363,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
           <Space size={8} style={{ marginTop: 8 }} wrap>
             {撞?.id && !我退的 && <Link href={`/customers/${撞.id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
             {我退的 && <span style={{ color: "var(--text-muted)" }}>是你退回公海的，{原负责人不能领回提示}</span>}
+            {销售领 && <SalesClaimKey 客户id={销售领} 领了={领成了} />}
             {市场领 && (
               <DedupeClaimKey
                 类型={类型} 值={查.值} 客户id={撞?.id} 渠道={{ id: 渠道 }} 触点={触点}
@@ -1368,7 +1371,7 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
                 领了={领成了}
               />
             )}
-            {在公海 && !我退的 && !市场领 && (() => {
+            {在公海 && !我退的 && !市场领 && !销售领 && (() => {
               const 公海去 = 公海查重链接(撞);
               return (
                 <>

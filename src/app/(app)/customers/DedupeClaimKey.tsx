@@ -67,7 +67,7 @@ export function 号哈希(s: string): string {
   return (h >>> 0).toString(36);
 }
 
-type 外面给的 = { 类型: string; 值: string; 客户id?: string | null; 渠道?: 带进来的渠道 | null; 触点?: string | null; 带来的附件?: File[] | null };
+type 外面给的 = { 卡上指定了人?: boolean; 类型: string; 值: string; 客户id?: string | null; 渠道?: 带进来的渠道 | null; 触点?: string | null; 带来的附件?: File[] | null };
 
 /**
  * 领成了凭票传附件：全传上回 null；没票 / 有没传上的回一句（领取照旧成了）。
@@ -85,6 +85,10 @@ async function 领后传附件(文件们: File[], 票: { followUpId: string; 票
     : `领好了，${文件们.length} 个截图 / 录音传上 ${文件们.length - 错.length} 个，${错.length} 个没传上（${错[0]}），${找谁}`;
 }
 
+/** 市场成员、总管理撞公海的提示（F-061 r2，Even 12-03）：不能选人；卡上指定了人的写明不生效 */
+export const 按规则分配提示 = "该线索按系统规则自动分配";
+export const 指定不生效提示 = "，卡上指定的人不生效";
+
 export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领了?: (提示: string) => void }) {
   const [开, set开] = useState(false);
   const [话, set话] = useState<{ 话: string; 级: "常" | "错" } | null>(null);
@@ -96,10 +100,11 @@ export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领�
   return (
     <>
       {/* 领成了只留那一行话：客户已经出公海归了销售，再点只会撞上「没撞上公海」 */}
-      {话?.级 !== "常" && <Button size="small" type="primary" data-testid="dedupe-claim" onClick={() => { set话(null); set开(true); }}>领取并记沟通</Button>}
+      {话?.级 !== "常" && <span data-testid="dedupe-claim-tip">{按规则分配提示}{外.卡上指定了人 ? 指定不生效提示 : ""}</span>}
+      {话?.级 !== "常" && <Button size="small" type="primary" data-testid="dedupe-claim" onClick={() => { set话(null); set开(true); }}>按规则分配</Button>}
       {话 && <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : "cu-said"}>{话.话}</span>}
       <Modal
-        open={开} title="领取这位公海客户" footer={null} destroyOnHidden width={560}
+        open={开} title="按系统规则自动分配" footer={null} destroyOnHidden width={560}
         closable={!锁} maskClosable={!锁} keyboard={!锁}
         onCancel={() => { if (锁) return; if (已领.current) 完(已领.current); else set开(false); }}
       >
