@@ -29,7 +29,8 @@ import { 跟进范围算, 跟进中 } from "./pool-follow-filter";
 import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project/stage-dict";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 看成客户编号 } from "@/lib/customer-no";
-import { 拆搜索词, 含词 } from "@/lib/search-terms";
+import { 拆搜索词 } from "@/lib/search-terms";
+import { 公海名中词, 公海分段名中 } from "@/lib/pool-phone-mask";
 
 export const 公海属性们 = ["线索池", "商机池", "订单池", "客户池"] as const;
 export type 公海属性 = (typeof 公海属性们)[number];
@@ -339,9 +340,9 @@ export const 公海词们 = (keyword: unknown): { 词: string; 号: number | nul
   // 编号精确比（同库里那条路 客户编号SQL）：「NO.00012」「12」都认成 12 号
   拆搜索词(keyword).map((词) => ({ 词, 号: 看成客户编号(词) }));
 
-/** 这一行中不中这一个词：客户名、简称、项目名（多个用「、」连着）里包含（字母全角半角、大小写都认），或编号对上 */
+/** 这一行中不中这一个词：客户名、简称、项目名（多个用「、」连着）。号码型只认整号，正常名字照旧包含，或编号对上 */
 const 行中词 = (r: 公海行, w: { 词: string; 号: number | null }) =>
-  含词(r.客户名, w.词) || 含词(r.客户简称, w.词) || (w.号 !== null && r.客户编号 === w.号) || 含词(r.项目名, w.词);
+  公海名中词(r.客户名, w.词) || 公海名中词(r.客户简称, w.词) || (w.号 !== null && r.客户编号 === w.号) || 公海分段名中(r.项目名, w.词);
 
 /**
  * 筛、数、排：关键词、客户来源 → 属性 → （数快捷）→ 快捷 → 并客户池 → 排序。同一刻的按 id 定序，翻页不跳。

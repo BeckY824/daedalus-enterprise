@@ -5,7 +5,9 @@ import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出
 import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
 import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
 import type { 阶段 } from "./nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, type 回收起点留痕 } from "./db";
+import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
+import { 下一步墙钟 } from "./next-step-time";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 即将回收 } from "./timeout";
 import { 合计金额, 按展示金额分组含待核 } from "./order-amount";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -41,6 +43,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
@@ -693,7 +696,7 @@ async function 部门市场无市场角色转向行(me: Parameters<typeof 能看
 async function 拼项目行(
   me: Parameters<typeof 待我回的邀请>[0] & { id: string },
   rows: 行带include[],
-  c: Pick<列表条件包, "企" | "规则" | "今" | "市场"> & { 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null; 待复核?: Awaited<ReturnType<typeof 待我复核的>> },
+  c: Pick<列表条件包, "企" | "规则" | "今" | "市场"> & { 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null; 待复核?: Awaited<ReturnType<typeof 待我复核的>>; 跳过?: boolean },
 ): Promise<项目行[]> {
   const { 企, 规则, 今, 市场, 超时线们 } = c;
   const 将收 = (p: 行带include) => {
@@ -704,7 +707,7 @@ async function 拼项目行(
   // 公海里的项目负责人一栏写原负责人（企业版库里已清空，从留痕取）
   const 原负责人 = await 历史负责人们(prisma, rows.filter((r) => r.pooledAt).map((r) => r.id));
   const 负责人of = (p: 行带include) => (p.pooledAt ? 原负责人.get(p.id) ?? p.ownerId : p.ownerId);
-  const [人, 可见, 收回, 待复核, 后售们, 待认领们, 历史待补们] = await Promise.all([
+  const [人, 可见, 收回, 待复核, 后售们, 待认领们, 历史待补们, 跳过, 下一步组织] = await Promise.all([
     // 定时分配的接手人（PR3）一并取名字
     prisma.user.findMany({ where: { id: { in: [...new Set([...rows.map(负责人of), ...rows.flatMap((r) => (r.scheduledAssignTo ? [r.scheduledAssignTo] : []))])] } }, select: { id: true, name: true } }),
     看得到的客户(rows.map((r) => r.customerId)),
@@ -716,6 +719,10 @@ async function 拼项目行(
     企 ? 待认领的ids(rows) : Promise.resolve(new Set<string>()),
     // 历史沟通待补小标（import-history.ts）：只有导入标了「历史待补」的行才查库
     企 ? 历史待补的ids(rows) : Promise.resolve(new Set<string>()),
+    // F-062：切换视图一页问一次。读项目列表已和超时回收并行问过就用那次的结果，不再在行拼完后多等一回
+    c.跳过 !== undefined ? Promise.resolve(c.跳过) : (企 ? 视图中跳过() : Promise.resolve(false)),
+    // 组织这一页取一次（列表条件里回避豁免已经读过，这里是同一份缓存），行内同步算。不按行查库
+    企 ? 权限组织() : Promise.resolve(null),
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
   // 市场视角：等我拍板的市场复核那几条照旧能进详情（复核要看来龙去脉）；验证结果的「待」按规则实际交给谁算（同详情页）
@@ -740,7 +747,7 @@ async function 拼项目行(
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
   return rows.map((p) => ({
-    id: p.id, name: p.name, customerId: p.customerId, customerName: 露(p) ? 客户显名({ id: p.customerId, ...p.customer }) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
+    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
     ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
@@ -753,7 +760,7 @@ async function 拼项目行(
     ...(企 && 是历史成交无合同(p) ? { 历史成交无合同: true as const } : {}),
     // 指定分配时间（PR3）：还没到点的定时，负责人那格写「定时 11-20 15:00」，悬停看分给谁
     ...(企 && p.awaitAssignAt && !p.pooledAt && p.scheduledAssignAt ? { 定时分配: { 时: 短时刻(p.scheduledAssignAt, 今) ?? "", 给谁: p.scheduledAssignTo ? 名字.get(p.scheduledAssignTo) ?? "已不在的成员" : null } } : {}),
-    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
+    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
@@ -769,11 +776,11 @@ async function 拼项目行(
  */
 /**
  * 看板卡片版（11-15 列表页瘦身）：卡片（ProjectsView 看板、客户页看板视图）只画客户名、项目名、进程 / 结局 / 异常、金额、负责人、
- * 公海 / 即将回收、只看进度；列表才有的几列（回公海日、下一步时间、收回次数、预计成交、已立项天数、渠道、级别、验证结果、创建时间）不给。
+ * 公海 / 即将回收、只看进度；列表才有的几列（回公海日、下一步时间、下一步墙钟、能不能改、收回次数、预计成交、已立项天数、渠道、级别、验证结果、创建时间）不给。
  * 首屏一屏看板约 200 张卡片，这几样占卡片 JSON 的三四成。updatedAt 留着（不带 每列 时 看板分列 按它排）
  */
 export function 看板卡片版(r: 项目行): 看板卡片 {
-  const { 回收日: _a, 下一步时间: _b, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, ...卡 } = r;
+  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, ...卡 } = r;
   return 卡;
 }
 
@@ -789,8 +796,11 @@ export async function 读项目列表(
    */
   看板?: { 每列: true; 要列表页: boolean },
 ) {
-  // 企业版超时回收：先收再列，列表里看到的就是收完的样子
-  await 公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e));
+  // 企业版超时回收：先收再列，列表里看到的就是收完的样子。切换视图和这一遍一起问（公海超时收回自己也会问一次），结果传给拼行，行拼完不再多等
+  const [, 列表跳过] = await Promise.all([
+    公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e)),
+    企业版() ? 视图中跳过() : Promise.resolve(false),
+  ]);
   await 回填一次();
   const 条件 = await 列表条件(me, sp, 只看阶段);
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
@@ -937,7 +947,7 @@ export async function 读项目列表(
     待我回的邀请(me),
     企 ? 待我复核的(me) : Promise.resolve([]),
   ]);
-  const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核 });
+  const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核, 跳过: 列表跳过 });
   const 按id = new Map(全部行.map((r) => [r.id, r]));
   // 先定 id、再带 include 取行是两句：两句之间项目离开了 where（并发的超时回收收进公海、被转让、被删）就取不回，跳过，不塞 undefined
   const 取得到 = (ids: string[]) => ids.flatMap((id) => { const r = 按id.get(id); return r ? [r] : []; });
@@ -1078,7 +1088,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     take: 项目上限,
     select: {
       id: true, name: true, node: true, customerId: true, nextStepAt: true, nextStepText: true, ...权限项目选,
-      customer: { select: { name: true, shortName: true, customerNo: true } },
+      customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } },
       followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { type: true, method: true, content: true, occurredAt: true } } } },
     },
   });
@@ -1107,9 +1117,9 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
       const 露 = 露客户(me, r, 可见);
       const f = 露 ? r.followUps[0]?.followUp : undefined;
       return {
-        id: r.id, name: r.name, ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
-        // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）
-        customerName: 露 ? 客户显名({ id: r.customerId, ...r.customer }) : null,
+        id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
+        // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
+        customerName: 露 ? 公海名打码(客户显名({ id: r.customerId, ...r.customer }), !!r.customer.pool) : null,
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
