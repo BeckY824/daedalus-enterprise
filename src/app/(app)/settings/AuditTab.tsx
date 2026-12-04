@@ -57,7 +57,7 @@ const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
 };
 const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
-  EntRequiredBlock: "必填拦截记录",
+  EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",
   Opportunity: "商机", Contact: "联系人", FollowUp: "沟通记录", Task: "待办", FollowPlan: "跟进计划",
   // 订单 / 供应商表 2026-10-29 删了，老日志里还有这两类对象，叫法留着

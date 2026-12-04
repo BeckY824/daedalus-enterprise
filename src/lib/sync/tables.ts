@@ -130,6 +130,8 @@ export const 不同步表 = [
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
   "EntProjectMergeRequest",
+  // E-850 重复咨询 v1（迁移 20261204130000）：同上
+  "EntRepeatTodo", "EntRepeatCreateGate",
 ] as const;
 
 /**
@@ -300,6 +302,13 @@ export const 指向人的列: [string, string][] = [
   ["EntProjectMergeRequest", "fromOwnerId"],
   ["EntProjectMergeRequest", "intoOwnerId"],
   ["EntProjectMergeRequest", "endedById"],
+  // E-850 重复咨询 v1：不建外键
+  ["EntRepeatTodo", "ownerId"],
+  ["EntRepeatTodo", "triggerUserId"],
+  ["EntRepeatTodo", "memberUserId"],
+  ["EntRepeatCreateGate", "userId"],
+  ["EntRepeatCreateGate", "approverId"],
+  ["EntRepeatCreateGate", "decidedById"],
 ];
 
 /**

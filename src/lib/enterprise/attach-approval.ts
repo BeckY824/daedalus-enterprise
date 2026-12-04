@@ -41,7 +41,7 @@ const 挂靠转审批种 = 简种("挂靠转审批", "挂靠申请转给你审�
 const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
 
 /** 负责人的实线上级（转审批用）：在职负责人 = 直属上级；离职负责人 = 他手填的直属上级（在职的）；都没有 = null */
-function 实线上级(org: 组织, ownerId: string | null): string | null {
+export function 实线上级(org: 组织, ownerId: string | null): string | null {
   if (!ownerId) return null;
   if (org.成员.has(ownerId)) return 直属上级of(org, ownerId);
   const 上 = org.离职上级?.get(ownerId);
@@ -222,7 +222,7 @@ export async function 补挂靠审批人(): Promise<number> {
 }
 
 /** 在职的总管理（业务角色 director；只读管理员 admin 不算）。几位时先同业务线的、再没设业务线的，同档按 id 排，每次挑到同一位 */
-function 总管理of(org: 组织, line: string | null, 排除: string | null): string | null {
+export function 总管理of(org: 组织, line: string | null, 排除: string | null): string | null {
   const 档 = (m: { line: string | null }) => (line && m.line === line ? 0 : m.line === null ? 1 : 2);
   const 们 = [...org.成员.values()].filter((m) => m.角色们.includes("director") && m.userId !== 排除);
   们.sort((a, b) => 档(a) - 档(b) || (a.userId < b.userId ? -1 : 1));

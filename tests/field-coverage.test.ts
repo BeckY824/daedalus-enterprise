@@ -625,6 +625,7 @@ const 派生: Record<string, Record<string, string>> = {
     status: "申请挂靠后系统改成待处理，审批人批准 / 拒绝后系统改成已批准 / 已拒绝，待处理时客户进了公海系统改成客户已进公海", warnTier: "触发了第几档预警，系统写",
     approverId: "挂靠审批人，申请时系统定（客户现在的负责人），客户换负责人时跟着换（还没转过上级的），客户进公海时申请直接关，24 小时没处理系统转实线上级、没有上级转总管理，之后每 24 小时再往上一级到总管理为止（迁移 117，回填现有待处理行）",
     escalatedAt: "最近一次往上转审批人的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号；客户进公海自动关的留空", decidedAt: "点批准 / 拒绝的时刻，或客户进公海自动关的时刻，系统写",
+    repeatChoice: "撞号确认卡选「是 / 否」时系统写：确认重复咨询 / 填理由新建（E-850）", repeatReason: "选「否」时新建人写的「不是同一客户」理由（E-850，必填）",
     unbuilt: "出口 C 挑不到人 / 负责人到持有上限整笔没建时系统写的待补建记录（迁移 165，P-公海-15）：客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间，不写客户名；同一人 10 分钟内再交追加成数组（读走 读未建线索，两种都认）；补建按钮之后做",
   },
   // 企业版扫库检测（2026-11-27，迁移 178，E-383）：lib/enterprise/scan-query.ts 系统写，没有哪一列是用户直接填的
@@ -726,6 +727,18 @@ const 派生: Record<string, Record<string, string>> = {
     status: "待确认 / 执行中 / 已合并 / 已拒绝 / 已失效 / 已撤回，系统按确认、拒绝、到期、再判、撤回写", reason: "拒绝、失效、撤回的一句原因，系统写",
     snapshot: "发起时两个项目的快照，系统写（确认时比四项）", at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算",
     endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时为空）", mergeId: "确认后的合并单，系统写",
+  },
+  // E-850 重复咨询 v1（lib/enterprise/repeat-inquiry-v1.ts 系统写，没有哪一列是用户直接填的；选的结果由本人点按钮写进 status / memberUserId）
+  EntRepeatTodo: {
+    customerId: "撞到的客户，撞号时系统写", projectId: "撞号时那位客户在推的项目，系统写", ownerId: "待办给谁（撞号那一刻的现负责人），系统写",
+    triggerUserId: "录入的人，系统写", followUpId: "推到负责人名下的那条沟通，系统写", status: "待选 / 自己继续跟 / 邀请协同 / 超时默认协同：负责人点选或 90 分钟到点系统写",
+    memberUserId: "邀请协同选的人，或超时默认协同加进来的直属上级", remindCount: "已提醒几次，钟上系统加", nextRemindAt: "下次提醒的时刻，系统算（每 30 分钟）",
+    dueAt: "90 分钟到点的时刻，系统算", decidedAt: "选定或超时默认的时刻，系统写", createdAt: "系统写",
+  },
+  EntRepeatCreateGate: {
+    numberValue: "撞的号码，系统写", userId: "新建人，当前登录账号", payload: "要新建的内容，系统写", prevAt: "这个号码上一次新建的时刻，系统算",
+    approverId: "审批人（新建人的直属上级，24 小时没处理转总管理），系统算", status: "待审批 / 已批准 / 已拒绝：审批人点，系统写",
+    escalatedAt: "转总管理的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号", decidedAt: "点的时刻，系统写", createdAt: "系统写",
   },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",

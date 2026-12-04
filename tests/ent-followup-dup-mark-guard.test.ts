@@ -21,6 +21,7 @@ const 清单: { 文件: string; 函数: string; 类: 类; 为什么: string }[] 
   { 文件: "lib/enterprise/dedupe-claim.ts", 函数: "查重领取记沟通", 类: "两样都记", 为什么: "E-564 定 5 个入口都标" },
   { 文件: "lib/enterprise-import/apply.ts", 函数: "建", 类: "豁免", 为什么: "导入：历史数据，不按二期判" },
   { 文件: "lib/enterprise-import/revert.ts", 函数: "建回", 类: "豁免", 为什么: "导入撤回后恢复：历史数据" },
+  { 文件: "lib/enterprise/repeat-inquiry-v1.ts", 函数: "活跃支重复咨询", 类: "豁免", 为什么: "重复咨询系统留痕（标题带同号再次录入前缀），不是沟通" },
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号再次录入", 类: "豁免", 为什么: "同号再次录入的系统留痕，不是沟通" },
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号只记备注", 类: "豁免", 为什么: "同号留痕，不是沟通" },
   { 文件: "app/(app)/customers/repeat-inquiry-actions.ts", 函数: "沉睡换人", 类: "豁免", 为什么: "E-706 出口 C 遇沉睡客户：沟通记成同号再次录入系统留痕，不是沟通" },
