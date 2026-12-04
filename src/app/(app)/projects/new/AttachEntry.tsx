@@ -9,8 +9,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Button, Space } from "antd";
-import { 申请挂靠 } from "@/app/(app)/customers/number-actions";
+import { Button, Input, Space } from "antd";
+import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
@@ -28,11 +28,17 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
   );
 }
 
-/** 不给打开 = 外面已经摆了「打开它」（号码撞号面板） */
+/**
+ * 撞号确认卡（E-850 重复咨询 v1，取代「申请挂靠」）：「该客户已存在，负责人：…，当前状态：…」+「这次是不是重复咨询？」
+ * 是 → 按客户当前状态走分支（服务端判）；否 → 必须写「不是同一客户」的理由，记台账后放行新建。
+ * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
+ */
 export default function AttachEntry({ 露出, 不给打开 = false }: { 露出: 撞号露出; 不给打开?: boolean }) {
-  const [已申请, set已申请] = useState(!!露出.已申请);
+  const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? null);
+  const [选否, set选否] = useState(false);
+  const [理由, set理由] = useState("");
   const [忙, set忙] = useState(false);
-  // 申请的结果写在按钮旁边（原型 g.save：按钮变「已申请挂靠」+ 一句回执；没成的原因 role=alert），不弹顶部提示
+  // 结果写在按钮旁边，不弹顶部提示；没成的原因 role=alert
   const [话, set话] = useState<{ 错: boolean; 字: string } | null>(null);
   if (露出.同组) {
     return (
@@ -42,28 +48,38 @@ export default function AttachEntry({ 露出, 不给打开 = false }: { 露出: 
     );
   }
   if (!露出.撞号id) return null;
-  const 点 = async () => {
+  const 交 = async (是: boolean) => {
+    if (!是 && !理由.trim()) return void set话({ 错: true, 字: "选「不是」要写清「不是同一客户」的理由" });
     set忙(true);
     set话(null);
     try {
-      const r = await 申请挂靠(露出.撞号id!);
+      const r = await 确认重复咨询(露出.撞号id!, 是, 理由);
       if (!r.ok) return void set话({ 错: true, 字: r.error });
-      set已申请(true);
+      set已选(是 ? "确认重复咨询" : "填理由新建");
       set话({ 错: false, 字: r.提示 });
     } catch (出错) {
-      set话({ 错: true, 字: 动作出错话(出错, "没申请成，请稍后再试") });
+      set话({ 错: true, 字: 动作出错话(出错, "没提交成，请稍后再试") });
     } finally {
       set忙(false);
     }
   };
   return (
-    <Space size={8} style={{ marginTop: 8 }} wrap>
-      {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-      <Button size="small" type="primary" data-testid="attach-request" disabled={已申请} loading={忙} onClick={() => void 点()}>
-        {已申请 ? "已申请挂靠" : "申请挂靠"}
-      </Button>
-      <span style={{ color: "var(--text-muted)" }}>会通知负责人，负责人不变</span>
-      {话 && (话.错 ? <span role="alert" className="cd-task-err">{话.字}</span> : <span role="status" className="cd-transfer-sent">{话.字}</span>)}
-    </Space>
+    <div data-testid="repeat-confirm-card" style={{ marginTop: 8 }}>
+      <div style={{ overflowWrap: "anywhere" }}>
+        该客户已存在，负责人：{负责人说法(露出.负责人)}，当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？
+      </div>
+      <Space size={8} style={{ marginTop: 8 }} wrap>
+        {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
+        <Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button>
+        <Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button>
+      </Space>
+      {选否 && !已选 && (
+        <Space size={8} style={{ marginTop: 8 }} wrap>
+          <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} style={{ width: 280 }} />
+          <Button size="small" data-testid="repeat-no-submit" loading={忙} onClick={() => void 交(false)}>确认不是，继续新建</Button>
+        </Space>
+      )}
+      {话 && (话.错 ? <div role="alert" className="cd-task-err">{话.字}</div> : <div role="status" className="cd-transfer-sent">{话.字}</div>)}
+    </div>
   );
 }
