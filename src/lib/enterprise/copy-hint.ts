@@ -4,14 +4,14 @@
  *
  * 放行条件 = 和保存同一道写权限（saveFollowUp / 记项目沟通 的挂项目那几道）：只读创建人、没设业务角色、只看某人、市场视角沟通被遮的人，
  * 记不了这位客户的沟通，就不能借这个读法判「上一条是不是这句」（一句句试探 = 探出被遮沟通的内容）。
- * 公海客户同保存：能领公海、且「挂哪个项目」能过（或只差选项目）才放行；标了无效的领不了，只有能直接挂上项目的才放行。
+ * 公海客户同保存：能领公海、且「挂哪个项目」能过（或只差选项目）才放行；标了无效的领不了，但选了项目也存得下，所以同样只差选项目就放行。
  * 说明：上一条按同客户不限作者，市场成员有自己能记的项目时，能得知被遮的那条是否一字不差——和保存后标「复制」漏的是同一位，靠限频兜，不另堵（总控定：提示与保存结果保持一致）。
  * 不放行回 {ok:false}：前端 useSameCustomerCopy 只在 ok===true 时才记结果，和「不是复制」一样不出那句，状态条不冲突
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
-import { 只读客户 } from "@/lib/team-scope";
+import { 只读客户, 改得了客户, 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只看的人, 能领公海 } from "@/lib/enterprise/permissions";
 import { 定沟通挂哪个项目, 核沟通项目 } from "@/lib/project/follow-needs-project";
@@ -47,7 +47,9 @@ export async function 读客户复制上一条(我: 用户 & { id: string }, cus
   const 限 = 复制读法限频(我.id);
   if (限) return { ok: false, error: 限 };
   if (!企业版()) return { ok: true, 复制: false };
-  const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, poolInvalidAt: true } });
+  const 取客户 = () => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, poolInvalidAt: true } });
+  // 给了项目的（项目页 / 首页卡）权限由下面 核沟通项目 按项目核：项目成员可能看不到客户（限定层），客户按全部取，免得读法说「客户不在了」而保存（记项目沟通）能存
+  const c = await (项目id ? 看全部(取客户) : 取客户());
   if (!c) return { ok: false, error: "这位客户已经不在了，刷新看看" };
   const 挡 = await 记不了沟通(我, c, 项目id);
   if (挡) return { ok: false, error: 挡 };
@@ -71,12 +73,15 @@ async function 记不了沟通(我: 用户 & { id: string }, c: { id: string; sa
   if (c.pool && !能领公海(我, org)) return 没权限话;
   const 定 = await 定沟通挂哪个项目(我, c.id, null);
   if (c.pool) {
-    // 同保存：公海客户没给项目，「挂哪个项目」能过就放行、只差选项目也放行（保存时先领再选）；标了无效的领不了，只有挂上同事名下留在原处的项目才存得下
+    // 同保存：公海客户没给项目，「挂哪个项目」能过就放行、只差选项目也放行（保存时先领再选）；标了无效的领不了，但选了项目能存（saveFollowUp：只差选项目时回「请选一个关联项目」），同样放行
     if (定.ok) return null;
-    return !c.poolInvalidAt && 定.error === 沟通要选项目话 ? null : 没权限话;
+    return 定.error === 沟通要选项目话 ? null : 没权限话;
   }
-  if (定.ok || 定.error === 沟通要选项目话 || 定.售后?.length) return null;
   const 只读档 = await 只读客户(defaultClient, c);
+  // 客户页保存最后要改这位客户的最近跟进，客户不在我的写范围就被限定层拒（市场成员有自己的项目、客户却是别人负责的）：读法同样不放行。
+  // 只读档「全」（项目组员）保存按全部写、「加跟进」（团队互看）走裸 SQL，都不经这一道
+  if (只读档 === false && !(await 改得了客户(defaultClient, c.id))) return 没权限话;
+  if (定.ok || 定.error === 沟通要选项目话 || 定.售后?.length) return null;
   // 客户对我只读（项目组员那一档）：没有我能记的项目就记不了；自己的 / 同事的客户没项目可以先建项目再记
   if (只读档 === "全") return 没权限话;
   return 定.没项目 ? null : 没权限话;

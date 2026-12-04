@@ -144,11 +144,12 @@ describe("读同客户上一条（只回布尔，不回上一条原文）", () =
     const r = await 读同客户上一条(客户, 句);
     expect(r).toEqual({ ok: true, 复制: true });
     expect(JSON.stringify(r)).not.toContain("客户在忙");
-    // 标了无效的（领不了）：只有能直接挂上项目的才存得下，读法同样；丙再有第二个项目 = 要选项目，保存说「请选一个关联项目」，读法不放行
+    // 标了无效的（领不了）：能直接挂上项目的存得下，读法放行；丙再有第二个项目 = 要选项目，保存不带项目说「请选一个关联项目」、选了项目能存，读法同样放行
     await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date() } });
     expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: true });
     await prisma.project.create({ data: { name: "丙的项目二", customerId: 客户, ownerId: 丙, creatorId: 丙, phase: "线索", node: "线索验证" } });
-    expect(await 读同客户上一条(客户, 句)).toEqual({ ok: false, error: 没权限话 });
+    expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: true });
+    expect(await 记一条(句)).toMatchObject({ ok: false, error: "这位客户有几个在推项目，请选一个关联项目" });
     // 没标无效的、只差选项目：放行（保存时先领再选）
     await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: null } });
     expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: true });
@@ -157,6 +158,12 @@ describe("读同客户上一条（只回布尔，不回上一条原文）", () =
     await prisma.entMember.create({ data: { userId: 渠, bizRole: "channel_ops" } });
     mocks.user = { ...mocks.user, id: 渠 };
     expect(await 读同客户上一条(客户, 句)).toEqual({ ok: false, error: 没权限话 });
+    // 对照：标了无效 + 两个项目，选了项目保存能存（和读法放行一致）
+    mocks.user = { ...mocks.user, id: 丙 };
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date() } });
+    const 项目一 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户, ownerId: 丙 }, orderBy: { createdAt: "asc" } })).id;
+    expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: true });
+    expect(await saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content: 句, occurredAt: `${beijingDay(new Date())} 00:00`, projectId: 项目一 })).toMatchObject({ ok: true });
   });
 });
 
@@ -270,6 +277,16 @@ describe("读法的放行条件 = 保存同一道写权限；限频", () => {
     expect(await 读项目客户上一条("不存在的项目", 句)).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
     expect((await 以谁的身份(外, () => 读客户上一条(客户, 句))).ok).toBe(false);
   });
+  it("项目负责人（销售丙）看不到别人负责的客户：读项目客户上一条按项目核权限，不回「客户不在了」，和记项目沟通同一结论", async () => {
+    await 开首条();
+    await 记一条(句);
+    const 丙项目 = (await prisma.project.create({ data: { name: "丙的项目", customerId: 客户, ownerId: 丙, creatorId: 丙, phase: "线索", node: "线索验证" } })).id;
+    忘掉企业版范围();
+    mocks.user = { ...mocks.user, id: 丙 };
+    expect(await 以谁的身份(丙, () => prisma.customer.count({ where: { id: 客户 } }))).toBe(0);
+    expect(await 以谁的身份(丙, () => 读项目客户上一条(丙项目, 句))).toMatchObject({ ok: true }); // 上一条在他看不到的客户下，比对照限定层走（和保存标复制同一视野），不泄原文
+    expect(await 以谁的身份(丙, () => 记项目沟通Action(丙项目, { type: "PHONE", content: 句 + "组员另一句", occurredAt: `${beijingDay(new Date())} 00:00`, 阶段: "线索", 明确回复: true, 下一步: "周五前发报价单" } as never))).toMatchObject({ ok: true });
+  });
   it("只读创建人：客户是我建的、现在转给别人负责，我看得到但只能看，不能借读法判复制；负责人本人照常", async () => {
     await 开首条();
     await 记一条(句);
@@ -335,9 +352,38 @@ describe("读法的放行条件 = 保存同一道写权限；限频", () => {
     await prisma.project.create({ data: { name: "市场自己的项目", customerId: 客户, ownerId: 市, creatorId: 市, phase: "线索", node: "线索验证" } });
     忘掉企业版范围();
     const 自己项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户, ownerId: 市 } })).id;
-    expect(await 读项目客户上一条(自己项目, 句)).toMatchObject({ ok: true });
+    expect(await 读项目客户上一条(自己项目, 句)).toEqual({ ok: true, 复制: true });
     const 存2 = await 以谁的身份(市, () => 记项目沟通Action(自己项目, { type: "PHONE", content: 句 + "再不同", occurredAt: `${beijingDay(new Date())} 00:00`, 阶段: "线索", 明确回复: true, 下一步: "周五前发报价单" } as never));
     expect(存2).toMatchObject({ ok: true });
+    // 客户页保存（saveFollowUp）仍被限定层拒（客户对他只读）：客户页两个读法同样不放行，回没权限话；项目页读法放行
+    const 存3 = await 以谁的身份(市, () => 记一条(句 + "客户页再不同"));
+    expect(存3).toMatchObject({ ok: false });
+    expect(await 以谁的身份(市, () => 读同客户上一条(客户, 句))).toEqual({ ok: false, error: 没权限话 });
+    expect(await 以谁的身份(市, () => 读客户上一条(客户, 句))).toEqual({ ok: false, error: 没权限话 });
+    expect(await 读项目客户上一条(自己项目, 句)).toMatchObject({ ok: true });
+  });
+  it("客户页保存被限定层拒的场景，客户页两个读法一律不放行（同事无项目、市场成员有自己的项目）；能保存的负责人两个读法放行", async () => {
+    await 开首条();
+    await 记一条(句);
+    const 市 = (await prisma.user.create({ data: { email: "市", name: "市", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 市, bizRole: "channel_ops" } });
+    await setSetting(市场成员key, [市]);
+    await prisma.customerCreator.create({ data: { customerId: 客户, userId: 市 } });
+    await prisma.project.create({ data: { name: "市场自己的项目", customerId: 客户, ownerId: 市, creatorId: 市, phase: "线索", node: "线索验证" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    for (const 谁 of [丙, 市]) {
+      mocks.user = { ...mocks.user, id: 谁 };
+      清复制读法限频();
+      const 存 = await 以谁的身份(谁, () => 记一条(句 + "不同" + 谁));
+      expect(存).toMatchObject({ ok: false });
+      expect(await 以谁的身份(谁, () => 读同客户上一条(客户, 句))).toMatchObject({ ok: false });
+      expect(await 以谁的身份(谁, () => 读客户上一条(客户, 句))).toMatchObject({ ok: false });
+    }
+    mocks.user = { ...mocks.user, id: 乙 };
+    expect(await 以谁的身份(乙, () => 记一条(句 + "负责人另一句"))).toMatchObject({ ok: true });
+    expect(await 以谁的身份(乙, () => 读同客户上一条(客户, 句))).toMatchObject({ ok: true });
+    expect(await 以谁的身份(乙, () => 读客户上一条(客户, 句))).toMatchObject({ ok: true });
   });
   it("限频：每人每分钟 " + 复制读法每分钟上限 + " 次（三个读法共用），超了回 ok:false；换人不受影响", async () => {
     const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
