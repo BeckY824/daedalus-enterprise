@@ -482,6 +482,7 @@ describe("统一公海：回避名单过上限（null）", () => {
       await raw.customer.createMany({ data: 批 });
       await raw.customerPool.createMany({ data: 批.map((c) => ({ customerId: c.id, userId: null, reason: 自动理由(30), at: 时刻(30) })) });
       if (他的) await raw.customerOwnerLog.createMany({ data: 批.map((c, i) => ({ customerId: c.id, fromOwnerId: 退得多.id, toOwnerId: 占位.id, userId: 退得多.id, kind: "pool-release", at: 时刻(400 + i) })) });
+      if (他的) await 回填放回人列(raw); // 回避只认 poolPrevOwnerId（E-417 包 2），直接塞的留痕要补列才进他的回避圈
       忘掉企业版范围();
     };
     const 数句 = async () => { 当(退得多); await 新(退得多, {}, 1, 20); return (await 量(() => 新(退得多, {}, 1, 20))).次; };
