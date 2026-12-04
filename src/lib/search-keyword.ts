@@ -533,25 +533,17 @@ export async function 客户名或整号(词: string): Promise<Prisma.CustomerWh
  * 全局搜索的项目组和 list_projects 共用。
  */
 export async function 项目关键词条件(词: string): Promise<Prisma.ProjectWhereInput> {
-  const 数字 = 名字数字串(词);
-  const 模式 = 包含模式(词, true);
-  const 头 = `SELECT p.id AS id FROM "Project" p JOIN "Customer" c ON c.id = p."customerId" WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND `;
-  const 取 = async (列: string, 限非空: boolean) => {
-    const 整段 = 数字 ? 名整号SQL(列, 数字) : null;
-    const 非空 = 限非空 ? `${列} IS NOT NULL AND ` : "";
-    const [排除, 并入] = await Promise.all([
-      prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${非空}(${列} GLOB ? AND ${是号码名SQL(列)})`, 模式),
-      整段 ? prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${非空}${整段.sql}`, ...整段.values) : Promise.resolve([] as { id: string }[]),
-    ]);
-    return { 排除: 排除.map((r) => r.id), 并入: 并入.map((r) => r.id) };
-  };
-  const [项目名, 客户名, 简称] = await Promise.all([取(`p."name"`, false), 取(`c."name"`, false), 取(`c."shortName"`, true)]);
+  // 客户名、简称的例外按客户 id 取（只扫客户表和公海表，不 JOIN 项目表）；项目名的例外按项目 id 取
+  const [项目名, 客户名, 简称] = await Promise.all([公海名字例外("项目", "name", 词), 公海名字例外("客户", "name", 词), 公海名字例外("客户", "shortName", 词)]);
+  const 客户并入 = [...new Set([...客户名.并入, ...简称.并入])];
+  const 排客 = (ids: readonly string[]) => (ids.length ? { NOT: 分片(ids).map((p) => ({ customerId: { in: p } })) } : {});
   return {
     OR: [
       { name: { contains: 词 }, ...排除id们(项目名.排除) },
-      { customer: { name: { contains: 词 } }, ...排除id们(客户名.排除) },
-      { customer: { shortName: { contains: 词 } }, ...排除id们(简称.排除) },
-      ...并入id们([...new Set([...项目名.并入, ...客户名.并入, ...简称.并入])]),
+      { customer: { name: { contains: 词 } }, ...排客(客户名.排除) },
+      { customer: { shortName: { contains: 词 } }, ...排客(简称.排除) },
+      ...并入id们(项目名.并入),
+      ...分片(客户并入).map((p) => ({ customerId: { in: p } })),
     ],
   };
 }
