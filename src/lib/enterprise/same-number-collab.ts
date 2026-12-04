@@ -37,7 +37,7 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
-import { 入口走v1 } from "./repeat-inquiry-v1";
+import { 入口走v1, 有已批准二次新建 } from "./repeat-inquiry-v1";
 export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
@@ -215,6 +215,8 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
     const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
     if (否) return { 走: false, 原因: "已填理由新建" };
+    // 已批准的二次新建（批准晚于 24 小时点「不是」的窗口也算）：放过，向导第一步不走重复咨询（E-850 审查必改）
+    if (await 有已批准二次新建(prisma, 我.id, 号.值)) return { 走: false, 原因: "二次新建已批准" };
     if (!(await 十分钟内记过(首条.id, 我.id, 号.值))) {
       const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
       const 来源 = await 这次来源(prisma, 录入);

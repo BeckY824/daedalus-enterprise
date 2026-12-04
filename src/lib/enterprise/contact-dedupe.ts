@@ -359,7 +359,13 @@ export type 查号结论 =
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
  * 我 = 当前登录的人（「我的通讯录」只算本人名下，下属的也算同事的）；读的我 = 看得到的范围（团队版 / 企业版的限定）
  */
-export async function 撞号结论(db: 库, ids: string[], 我: string, 读的我: 谁 | null): Promise<查号结论> {
+export async function 撞号结论(db: 库, ids: string[], 我: string, 读的我: 谁 | null, 号值?: string): Promise<查号结论> {
+  // 给了号码：本人 24 小时内对这号码点过「不是」的客户跳过，往下认下一位出卡（E-850 审查必改）
+  if (号值 && ids.length) {
+    const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
+    const 点过 = await 点过不是的客户(db as never, 我, ids, 号值);
+    if (点过.size) ids = ids.filter((id) => !点过.has(id));
+  }
   if (!ids.length) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
   const 挑 = await 首条撞的(db, ids);
   if (!挑) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
@@ -422,7 +428,7 @@ export async function 问同事撞没撞(类型: 号码类型, 值: string): Pro
  */
 export async function 企业号码查重(db: 库, 号: { 类型: 号码类型; 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<查号结论> {
   const ids = await 全公司查号(db, 号.类型, 号.值, 号.键);
-  if (ids.length) return 撞号结论(db, ids, 我, 读的我);
+  if (ids.length) return 撞号结论(db, ids, 我, 读的我, 号.值);
   return (await 回收站撞没撞(db, 号)) ?? (await 问同事撞没撞(号.类型, 号.值)) ?? { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
 }
 

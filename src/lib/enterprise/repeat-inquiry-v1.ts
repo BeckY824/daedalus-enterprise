@@ -61,17 +61,26 @@ export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepea
   const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
   return !!g;
 }
-export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
-  if (!企业版() || !ids.length) return false;
-  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
-  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
+/** 本人 24 小时内点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
+export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<Set<string>> {
+  if (!企业版() || !ids.length) return new Set();
   const 行们 = await 分段查([...ids], (段) => db.entDupeHit.findMany({ where: { userId: 我id, customerId: { in: 段 }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } }, select: { customerId: true, keyValue: true } }));
   // 绑号码：给了号码就只认点「否」时撞的是同一个号码（规整后比），换号不放行
   // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
   const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
   const 比 = typeof 号值 === "function" ? 号值 : null;
-  const 有 = new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
-  return ids.every((id) => 有.has(id));
+  return new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
+}
+export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
+  if (!企业版() || !ids.length) return false;
+  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
+  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
+  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人 / 公海 / 自己名下 / 同组的从不出卡，点不了，不拦人；与 撞上客户 同一个判断）
+  const { 需点不是的 } = await import("./dupe-ledger");
+  const 要点 = await 需点不是的(db, 我id, ids);
+  if (!要点.length) return false;
+  const 有 = await 点过不是的客户(db, 我id, 要点, 号值);
+  return 要点.every((id) => 有.has(id));
 }
 export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_counted";
 

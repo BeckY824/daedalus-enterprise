@@ -39,7 +39,7 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
     : new Set<string>();
   for (const r of 行) {
     if (市场挡.has(r.id) || (!看得到.has(r.customerId) && !仅项目.has(r.id))) continue;
-    if (!能看项目(me, 带已加入(r), org) || (await 创建人只读看带豁免(prisma, me, 带已加入(r), org))) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页
+    if (!能看项目(me, 带已加入(r), org) || (await 创建人只读看带豁免(prisma, me, { ...带已加入(r), ...(上一任 && r.pooledAt ? { poolPrevOwnerId: 上一任.get(r.id) ?? null } : {}) }, org))) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页；上一任表已取过的直接传下去，不再逐行补查（E-850 同单）
     if (r.pooledAt && 上一任 && (上一任.get(r.id) ?? (r.ownerId || null)) === me.id) continue;
     原.set(r.id, 客户页项目地址(r.customerId, r.id));
   }
