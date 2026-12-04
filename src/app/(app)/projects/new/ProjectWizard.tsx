@@ -29,7 +29,7 @@ import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 查号码, 查客户名, type 查号码结果 } from "../../customers/number-actions";
-import type { 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
@@ -430,6 +430,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 查重的写在客户那节头下面，建档的写在底栏上面。下一次点的时候清掉
   const [查错, set查错] = useState("");
   const [交错, set交错] = useState("");
+  // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
+  const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
    * 建完的那句结果（自动分给谁 / 没分出去为什么 / 同号已写进现有项目），不弹顶部提示：写在底栏上面（role=status）。
    * 分出去了（转走）停一会儿再关框；没分出去、同号协同要人读完：「建好」换成「知道了」，点了才关框、跳页
@@ -629,7 +631,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   /** 老客户新增项目：走客户页「新增项目」同一个服务端动作（限定层、同事只读、公海先领取、业务角色都在那里判） */
   const 给老客户建 = async (客: 可挑客户) => {
     set交中(true);
-    set交错("");
+    set交错(""); set交错挂靠(null);
     const 负责人 = 企业 && !要选负责人(d, 企业) ? 我?.id ?? "" : d.项目.ownerId;
     try {
       const 这次 = { 分配方式: d.项目.分配方式 ?? null, 业务线: 区域定线中(d, 带项目, 企业) ? null : d.项目.业务线 ?? null };
@@ -677,7 +679,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   const 提交 = async (稿面: 稿) => {
     set交中(true);
-    set交错("");
+    set交错(""); set交错挂靠(null);
     // 企业版不是「指定分配」的：先建在我名下（服务端也这么改），建好再按分配方式转走
     const 负责人 = 企业 && !要选负责人(稿面, 企业) ? 我?.id ?? "" : 稿面.项目.ownerId;
     const { 渠道: 项目渠道, 业务线手选: _手选, ...项目稿 } = 稿面.项目;
@@ -751,6 +753,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       }
       if (!r.ok) {
         set交错(r.error);
+        set交错挂靠(名撞 && "撞" in 名撞 ? 名撞.撞 : null);
         return;
       }
       清草稿(全名);
@@ -1285,6 +1288,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       </section>
 
       {交错 && <div role="alert" className="csq-err">{交错}</div>}
+      {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
         <span className="cr-saved" aria-live="polite">{已存 && !建好了 ? "✓ 已存草稿" : ""}</span>
