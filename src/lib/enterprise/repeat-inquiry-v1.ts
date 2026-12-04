@@ -65,10 +65,11 @@ export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_cou
  * 沉睡支收回公海后系统自动分配，记不记分配名额。
  * 现行代码（assign-actions.ts 分项目给：这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位）：已在公海里的项目被分出去 counted=false，
  * 总表 P-转-29 ③「销售管理、总管理做公海分配不算」同；而 E-706 的 重复咨询转出（不在公海里就转）P-公海-17 照算。两条路径口径对不上，所以做成设置：
- * Setting 存 JSON true / false，没存 = false（照收回后落在公海里再分的现行代码行为：不计）。这里只读设置；真正传给分配的接线在沉睡支入口。
+ * Setting 存 JSON true / false，没存 = true（E-855 12-04 Even 定算名额；以前默认 false）。这里只读设置；真正传给分配的接线在沉睡支入口。
  */
 export async function 沉睡支算名额(): Promise<boolean> {
-  return (await getSetting<boolean>(沉睡支算名额key)) === true;
+  // E-855 定：沉睡重复咨询收回公海后自动分发计进接手人「本月已分」；读不到设置按 true（显式存 false 才不计）
+  return (await getSetting<boolean>(沉睡支算名额key)) !== false;
 }
 
 /** 客户当前状态（撞号确认卡写在「当前状态」里的那四个）；不计三态的（成交、没开三态）按活跃 */

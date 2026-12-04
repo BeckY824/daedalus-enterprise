@@ -29,6 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
+import { 创建人算市场成员 } from "./creator-market";
 import { 是只读角色们, 是兼教练们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
@@ -212,8 +213,9 @@ export function 看得到下属的(org: 组织, 我: string, ownerId: string): b
 /** 看：项目详情、列表里露不露 */
 export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老()) return 老管(me) || me.id === p.ownerId || !!p.pooledAt;
-  // 项目创建人（不分角色）永远能打开自己建的项目，只读（E-846，用户 12-04 定）：进了公海也能看；能不能编、看什么字段由详情那边再收
-  if (p.creatorId && p.creatorId === me.id) return true;
+  // 创建人读自己建的项目，只读（E-846 12-04；E-857 起只给市场成员，创建人算市场成员 集中判）：转出后、进了公海（含本人放回）都能看；
+  // 非市场成员创建人（销售自建等）转出后一律看不到。能不能编、看什么字段由详情那边再收
+  if (p.creatorId && p.creatorId === me.id && 创建人算市场成员(org, me.id)) return true;
   return 能看项目原路径(me, p, org);
 }
 
@@ -246,11 +248,11 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
 }
 
 /**
- * 只靠「自己是创建人」才进得来的项目详情（E-846）：去掉创建人这一条路径后别的路径都不放行 = 创建人只读视图。
+ * 只靠「自己是创建人」才进得来的项目详情（E-846，只对市场成员，E-857）：去掉创建人这一条路径后别的路径都不放行 = 创建人只读视图。
  * 详情里不给底价、金额、提成、客户名下别的项目、客户负责人和级别（load.ts 按这个收）
  */
 export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null): boolean {
-  if (老() || !p.creatorId || p.creatorId !== me.id) return false;
+  if (老() || !p.creatorId || p.creatorId !== me.id || !创建人算市场成员(org, me.id)) return false;
   return !能看项目原路径(me, { ...p, creatorId: null }, org);
 }
 

@@ -265,7 +265,10 @@ describe("座机号二次新建（复核建议 3）", () => {
 });
 
 describe("沉睡支算名额设置", () => {
-  it("默认不计（照收回后落在公海里再分的现行代码行为）；设成 true 才计", async () => {
+  it("默认计（E-855 Even 12-04 定）；显式存 false 才不计", async () => {
+    expect(await 沉睡支算名额()).toBe(true);
+    await setSetting(沉睡支算名额key, false);
+    invalidateSettingsCache();
     expect(await 沉睡支算名额()).toBe(false);
     await setSetting(沉睡支算名额key, true);
     invalidateSettingsCache();

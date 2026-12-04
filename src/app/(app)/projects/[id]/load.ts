@@ -43,6 +43,7 @@ import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 原负责人回避, 回避豁免, 项目放回人 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
@@ -177,7 +178,8 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
   if (p.pooledAt && 原负责人回避()) {
     const 上一任 = (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null); // Project.poolPrevOwnerId（E-417 包 2）；列没记的老数据照旧按 ownerId 认
-    if (me.id === 上一任 && !(await 回避豁免(me))) return { 种: "无" };
+    // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857），仍留在项目页读只读视图
+    if (me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(组织, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
   }
   return { 种: "客户页", 到: 客户页项目地址(p.customerId, p.id) };
 }
@@ -296,7 +298,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
-  if (公海 && 原负责人回避() && me.id === 上一任 && !(await 回避豁免(me))) return { 种: "无" };
+  // 例外：市场成员创建人自己放回的，回避只拦领、不拦看（E-855 / E-857；创建人算市场成员 一处判）
+  if (公海 && 原负责人回避() && me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
 
   const 历史负责人 = [...new Set(放回过.map((l) => l.fromOwnerId).filter((x): x is string => !!x))];
   // 最近一次放回（页头「Y 放回的」、提示条「是你放回去的」）：认上面不限条数的放回留痕；p.logs 只取最近 200 条，进出公海多了会掉出去。
@@ -551,9 +554,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
     // 自己是创建人（E-846）：转给谁都还能只读看，不逐人列（逐个列 = 把全员 id 摆进受限详情页数据，哨兵不放行），只给一个「都能看」
-    ...(企业版() && 能转 && p.creatorId === me.id ? { 转后都能看: true } : {}),
+    ...(企业版() && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
     ...(创建只读 ? { 钱不给: true as const } : {}),
-    ...(企业版() && 能转 && p.creatorId !== me.id ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
+    ...(企业版() && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
     // 企业版删项目：项目负责人本人或系统管理员（V3.5.1，进回收站）；别的版本照旧按 能改
     能删: 企业 ? !占位 && 能删除(me, org, 公海 ? null : p.ownerId) : 能改,

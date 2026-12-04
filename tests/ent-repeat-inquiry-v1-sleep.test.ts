@@ -94,7 +94,7 @@ const 走 = async (我: 人, 客户Id: string) => {
 const 造撞号 = (我: 人, 客户Id: string, ownerId: string) => prisma.entDupeHit.create({ data: { userId: 我.id, keyType: "手机号", keyValue: 号码, customerId: 客户Id, ownerId } });
 
 describe("沉睡支", () => {
-  it("沉睡：当场收回公海（原因固定）+ 自动分给别人；原负责人回避、触发人排除；通知原负责人和触发人；默认不计名额", async () => {
+  it("沉睡：当场收回公海（原因固定）+ 自动分给别人；原负责人回避、触发人排除；通知原负责人和触发人；默认计名额（E-855）", async () => {
     const x = await 现场();
     await 沉睡着();
     const r = await 走(x.市场, x.客户.id);
@@ -104,7 +104,7 @@ describe("沉睡支", () => {
     // 收回公海留了一行（原因固定），分出去后客户不在公海
     expect(await prisma.auditLog.count({ where: { summary: { contains: 沉睡收回原因 } } })).toBeGreaterThan(0);
     const 分配 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: x.项目.id } });
-    expect(分配).toMatchObject({ toUserId: x.候选.id, counted: false });
+    expect(分配).toMatchObject({ toUserId: x.候选.id, counted: true });
     expect(分配.toUserId).not.toBe(x.负责人.id);
     expect(分配.toUserId).not.toBe(x.市场.id);
     expect((await 通知们(x.负责人.id)).some((n) => n.title.includes("收回公海"))).toBe(true);

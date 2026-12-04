@@ -1,4 +1,5 @@
 /** 市场视角的读库部分：认人、圈、等我拍板的市场复核。规矩在 market-view.ts */
+import { 创建人算市场成员 } from "./creator-market";
 import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
@@ -61,7 +62,7 @@ export async function 市场进不了详情(我: string, projectId: string, p?: 
   const 身份 = await 读市场身份(我);
   if (!身份) return false;
   // 自己建的项目一定能进详情（只读，E-846）：传了创建人就直接认，没传的下面查
-  if (p?.creatorId === 我) return false;
+  if (p?.creatorId === 我 && 创建人算市场成员(身份.org, 我)) return false;
   const 项 = p ?? await 看全部(async () => {
     const r = await prisma.project.findUnique({
       where: { id: projectId },
@@ -70,7 +71,7 @@ export async function 市场进不了详情(我: string, projectId: string, p?: 
     return r ? { ownerId: r.ownerId, pooledAt: r.pooledAt, creatorId: r.creatorId, 已加入: r.members.map((m) => m.userId) } : null;
   });
   if (!项) return false;
-  if (项.creatorId === 我) return false;
+  if (项.creatorId === 我 && 创建人算市场成员(身份.org, 我)) return false;
   const 复核 = (await 等我复核的(我, 身份.org, [projectId])).has(projectId);
   return 市场挡详情(身份.org, 我, 身份.成员集, 项, 复核);
 }

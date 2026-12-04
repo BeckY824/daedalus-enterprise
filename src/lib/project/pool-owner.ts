@@ -5,6 +5,7 @@
  *   - 历史负责人领不回（pool-rules 原负责人能领回）、看不到（原负责人看得到公海项目），没做完的待办进公海时关掉。
  * 开关都在 lib/enterprise/pool-rules.ts；不是企业版 ownerId 照旧留着放回去的人，历史负责人照样按留痕认（两边一样）
  */
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
@@ -178,6 +179,11 @@ export async function 公海里历史负责人是(db: 读项目, 人们: readonl
  */
 export async function 我回避的公海项目(db: 读项目, meId: string): Promise<string[]> {
   if (!原负责人回避()) return [];
+  // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，创建人算市场成员 一处判），不进这份「看不到」的名单
+  if (创建人算市场成员(await 权限组织(), meId)) {
+    const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));
+    return 行.map((r) => r.id);
+  }
   return 公海里历史负责人是(db, [meId]);
 }
 
@@ -188,9 +194,10 @@ export async function 我回避的公海项目(db: 读项目, meId: string): Pro
  */
 export async function 不回避条件(db: 读项目, meId: string): Promise<Prisma.ProjectWhereInput | null> {
   if (!原负责人回避()) return null;
-  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId }, select: { id: true } }));
+  const 豁免创建 = 创建人算市场成员(await 权限组织(), meId); // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857）
+  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, ...(豁免创建 ? { creatorId: { not: meId } } : {}) }, select: { id: true } }));
   if (!有) return null;
-  return { OR: [{ pooledAt: null }, 为空或不是我(meId) as Prisma.ProjectWhereInput] };
+  return { OR: [{ pooledAt: null }, ...(豁免创建 ? [{ creatorId: meId }] : []), 为空或不是我(meId) as Prisma.ProjectWhereInput] };
 }
 
 /**

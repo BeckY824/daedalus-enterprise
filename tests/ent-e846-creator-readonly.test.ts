@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 能看项目, 能编辑项目, 能转让项目, 创建人只读看, type 权限项目 } from "@/lib/enterprise/permissions";
 
 type 行 = { id: string; role?: string; bizRole?: string; managerId?: string | null };
@@ -17,21 +18,26 @@ const 组织of = (们: 行[]): 组织 => 建组织(
 const org = 组织of([
   { id: "own", bizRole: "sales" },
   { id: "mkt", bizRole: "marketing_mgr" },
+  { id: "chan", bizRole: "channel_ops" },
+  { id: "mktsale", bizRole: "marketing_mgr,sales" },
+  { id: "mktmgr2", bizRole: "marketing_mgr,sales_mgr" },
+  { id: "dir", bizRole: "director" },
   { id: "mem", bizRole: "market" },
   { id: "sale2", bizRole: "sales" },
   { id: "sup", bizRole: "sales_mgr" },
   { id: "norole", bizRole: "" },
 ]);
 const 当 = (id: string) => ({ id, role: "SALES" });
+const 组织带只看: 组织 = { ...org, 只看某人: new Map([["mkt", "own"]]) };
 
 beforeEach(() => vi.stubEnv("CRM_ENTERPRISE", "1"));
 afterEach(() => vi.unstubAllEnvs());
 
-describe("E-846 项目创建人只读", () => {
+describe("E-846 / E-857 项目创建人只读（只给市场成员）", () => {
   const 项目 = (创: string): 权限项目 => ({ ownerId: "own", creatorId: 创, pooledAt: null });
   const 公海 = (创: string): 权限项目 => ({ ownerId: "", creatorId: 创, pooledAt: new Date() });
 
-  it.each(["mkt", "mem", "sale2", "sup", "norole"])("%s 建的、别人负责的：能看，是只读视图，不能编 / 转", (创) => {
+  it.each(["mkt", "chan"])("%s（市场管理 / 渠道运营）建的、别人负责的：能看，是只读视图，不能编 / 转", (创) => {
     const p = 项目(创);
     expect(能看项目(当(创), p, org)).toBe(true);
     expect(创建人只读看(当(创), p, org)).toBe(true);
@@ -39,10 +45,29 @@ describe("E-846 项目创建人只读", () => {
     expect(能转让项目(当(创), p, org)).toBe(false);
   });
 
-  it("进了公海也能看（只读）", () => {
-    expect(能看项目(当("sale2"), 公海("sale2"), org)).toBe(true);
-    expect(创建人只读看(当("sale2"), 公海("sale2"), org)).toBe(false); // 公海谁都看得到，不算「只靠创建人」
-    expect(能编辑项目(当("sale2"), 公海("sale2"), org)).toBe(false);
+  it.each(["sale2", "sup", "norole", "mem"])("%s 建的、转给别人：不是市场成员，看不到（E-857）", (创) => {
+    const p = 项目(创);
+    expect(能看项目(当(创), p, org)).toBe(false);
+    expect(创建人只读看(当(创), p, org)).toBe(false);
+  });
+
+  it("市场成员创建人：进了公海也能看（含本人放回）；销售创建人进公海没有创建人例外", () => {
+    expect(能看项目(当("mkt"), 公海("mkt"), org)).toBe(true);
+    expect(创建人只读看(当("mkt"), 公海("mkt"), org)).toBe(false); // 公海谁都看得到，不算「只靠创建人」
+    expect(能编辑项目(当("mkt"), 公海("mkt"), org)).toBe(false);
+    // 销售创建人：创建人这条不放；公海项目本来谁都看得到（现有可见范围），回避另拦（pool-owner）
+    expect(创建人只读看(当("sale2"), 公海("sale2"), org)).toBe(false);
+  });
+
+  it("兼销售的市场成员按销售算：创建人例外不给", () => {
+    // 兼销售的市场管理：创建人例外不给（按销售算）。注：详情里 能看项目原路径 里「有市场角色且自己建的」那条老路径（E-857 单子里明说不动）仍放行，不属这一条
+    expect(创建人算市场成员(org, "mktsale")).toBe(false);
+    expect(创建人算市场成员(org, "mktmgr2")).toBe(false);
+    expect(创建人只读看(当("mktsale"), 项目("mktsale"), org)).toBe(false);
+    expect(创建人算市场成员(org, "mkt")).toBe(true);
+    expect(创建人算市场成员(org, "chan")).toBe(true);
+    // 只看某人的不算
+    expect(创建人算市场成员(组织带只看, "mkt")).toBe(false);
   });
 
   it("不是创建人、也没别的路径 = 看不了", () => {
@@ -57,8 +82,8 @@ describe("E-846 项目创建人只读", () => {
   });
 
   it("已加入的组员建的项目：别的路径也能看，不是只读视图", () => {
-    const p: 权限项目 = { ownerId: "own", creatorId: "sale2", pooledAt: null, 已加入: ["sale2"] };
-    expect(创建人只读看(当("sale2"), p, org)).toBe(false);
+    const p: 权限项目 = { ownerId: "own", creatorId: "chan", pooledAt: null, 已加入: ["chan"] };
+    expect(创建人只读看(当("chan"), p, org)).toBe(false);
   });
 });
 

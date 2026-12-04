@@ -27,6 +27,7 @@ import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
+import { 创建人算市场成员 } from "./creator-market";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 虚线下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
 import { 规则, 开关值开着 } from "./rules";
@@ -220,6 +221,13 @@ async function 开着(db: PrismaClient, key: string): Promise<boolean> {
 }
 
 async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> {
+  const 旗: { 创建人读?: boolean } = {};
+  const 出 = await 算原(db, id, 旗);
+  // E-846 / E-857：创建人读自己建的项目只对市场成员（权限判定集中在 permissions.ts 创建人算市场成员，这里同一个函数）
+  return 出 && 旗.创建人读 ? { ...出, 创建人读: true } : 出;
+}
+
+async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?: boolean }): Promise<限定 | null> {
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
@@ -236,6 +244,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  旗.创建人读 = 创建人算市场成员(org, id);
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
@@ -266,7 +275,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   // 原负责人回避（11-03）规则开不开都算，能看全部的（总管理等）不回避
   if (!规则开着) {
     if (能看全部({ id }, org)) return null;
-    const 回避 = await 公海回避of(db, id);
+    const 回避 = await 公海回避of(db, id, 旗.创建人读);
     if (没设业务角色(org, id)) return 回避 ? { ...只看公海, 公海回避: 回避 } : 只看公海;
     return 回避 ? { 我: null, 互看: false, 别人的: new Set(), 公海回避: 回避 } : null;
   }
@@ -277,7 +286,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
     const 全 = new Set([...(范围.读 ?? 范围.写), ...users.map((u) => u.id)]);
     if (全.size > 范围.写.length) 范围.读 = [...全];
   }
-  const 回避 = await 公海回避of(db, id);
+  const 回避 = await 公海回避of(db, id, 旗.创建人读);
   const 带回避 = 回避 ? { 公海回避: 回避 } : {};
   const 类别 = 管理员类别们of(org, id);
   // 市场管理分线索（同 lead-assign 能分配；老板、总管理员上面已经不限定）：线索开着分配时，没分的 + 市场圈（本人 + 实线下属）
@@ -506,7 +515,7 @@ export const 回避名单上限 = 100;
  * 名单（客户 / 项目 id）不超上限就带下来，裸 SQL 快路 NOT IN；过上限是 null，team-scope 退回按列写的条件（回避客户条件 / 回避项目条件，
  * 和这里同一口径，不再有「多挡」和例外）。db 是底层 defaultClient（不过软删扩展），自己带 deletedAt
  */
-async function 公海回避of(db: PrismaClient, id: string): Promise<公海回避 | undefined> {
+async function 公海回避of(db: PrismaClient, id: string, 创建人豁免 = false): Promise<公海回避 | undefined> {
   const { 原负责人回避, 一批id数 } = await import("@/lib/project/pool-owner");
   if (!原负责人回避()) return undefined;
   const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 })).map((c) => c.id);
@@ -530,6 +539,8 @@ async function 公海回避of(db: PrismaClient, id: string): Promise<公海回�
     本人: id,
     客户: 客户超 ? null : [...客户们],
     项目: 客户超 || 项目们.size > 回避名单上限 ? null : [...项目们],
+    // 市场成员创建人自己建的项目：回避只拦领、不拦看（E-855 / E-857），项目那一段（回避项目条件）放过他建的
+    ...(创建人豁免 ? { 创建人豁免: true } : {}),
   };
 }
 
@@ -547,8 +558,7 @@ export function 市场的人(org: 组织, id: string, 是市场管理: boolean, 
     }
   };
   const 成员 = 市场成员们(org, 读(存的), 读(存的人));
-  // 渠运（V3.5.1）：自己创建的客户一直看得到，同市场成员看自己的
-  if (org.成员.get(id)?.角色们.includes("channel_ops")) 成员.add(id);
+  // 渠运（V3.5.1）：纯渠道运营已在 市场成员们（是市场成员of）里；兼销售的按销售算（E-858），不再单独加
   if (是市场管理) {
     const 下 = 实线下属(org, id, 1);
     return [...成员].filter((x) => x === id || 下.has(x));
