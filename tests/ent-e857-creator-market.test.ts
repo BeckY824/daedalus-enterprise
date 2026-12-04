@@ -14,6 +14,8 @@ import { 以谁的身份, 忘掉企业版范围, 市场的人 } from "@/lib/ente
 import { 建组织 } from "@/lib/enterprise/org-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
+import { 改项目, 记项目沟通 } from "@/lib/project/db";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 
 type 人 = { id: string; name: string };
 const 人们: Record<string, 人> = {};
@@ -76,6 +78,30 @@ describe("E-857 创建人只读：只给市场成员", () => {
     expect(await 原负责人挡着(prisma, { id: 人们["销售丙"].id, role: "SALES" } as never, { id: 销.id, pooledAt: 销.pooledAt })).toBe(true);
     // 别人（公海谁都看得到）
     expect(await 看得到("乙", 市.id)).toBe(true);
+  });
+});
+
+describe("E-857 统一公海页：回避只拦领、不拦看（市场成员创建人本人放回的列得出来），销售放回的仍被回避过滤", () => {
+  it("公海页列表", async () => {
+    const 市 = await 建("市场放回三", "市场", "乙", true);
+    const 销 = await 建("销售放回三", "销售丙", "乙", true);
+    const 页 = (谁: string) => 以谁的身份(人们[谁].id, () => 读公海页({ id: 人们[谁].id, name: 谁, role: "SALES" }, {}, 1, 100));
+    const 市页 = JSON.stringify((await 页("市场")).行);
+    expect(市页).toContain(市.id);
+    const 销页 = JSON.stringify((await 页("销售丙")).行);
+    expect(销页).not.toContain(销.id);
+    expect(JSON.stringify((await 页("乙")).行)).toContain(销.id);
+  });
+});
+
+describe("E-857 市场成员对自己放回公海的项目：只能看，改字段 / 记沟通被拒（数据层写范围带回避豁免，靠 action 层兜底）", () => {
+  it("改项目、记沟通都拒；项目内容不变、没有沟通", async () => {
+    const 市 = await 建("市场放回二", "市场", "乙", true);
+    const me = { id: 人们["市场"].id, role: "SALES", name: "市场" } as never;
+    expect(await 以谁的身份(人们["市场"].id, () => 改项目(me, 市.id, { remark: "偷改" } as never))).toMatchObject({ ok: false });
+    expect(await 以谁的身份(人们["市场"].id, () => 记项目沟通(me, 市.id, { type: "PHONE", content: "偷记一条沟通", occurredAt: new Date().toISOString().slice(0, 16).replace("T", " "), 阶段: "线索", 明确回复: true } as never))).toMatchObject({ ok: false });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 市.id } })).remark ?? null).not.toBe("偷改");
+    expect(await prisma.followUp.count({ where: { content: "偷记一条沟通" } })).toBe(0);
   });
 });
 

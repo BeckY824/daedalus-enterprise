@@ -13,7 +13,7 @@ import { 角色名, 业务角色, 部门最多层数, 角色组合问题 } from 
 import BizRoleSelect, { 总管级 } from "./BizRoleSelect";
 import { 部门树, type 组织部门 } from "@/lib/enterprise/org-tree";
 import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
-import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
+import { 拆角色, 合角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
@@ -252,8 +252,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
   };
   // 市场成员改按业务角色认（E-858，12-04）：市场管理 / 渠道运营、不兼销售 / 销售管理、没设只看某人。以前的「市场部门」「逐人设的」两项不再起作用，这里只读展示
   const 市场成员 = value.成员.filter((m) => {
-    const 们 = 拆角色(m.bizRole);
-    return !(value.只看某人 ?? {})[m.id] && 们.some((r) => r === "marketing_mgr" || r === "channel_ops") && !们.some((r) => r === "sales" || r === "sales_mgr");
+    return !(value.只看某人 ?? {})[m.id] && 角色们算市场成员(拆角色(m.bizRole));
   }).map((m) => m.name);
   const 人选项 = value.成员.map((m) => ({ value: m.id, label: m.name }));
   const 只看表 = value.只看某人 ?? {};

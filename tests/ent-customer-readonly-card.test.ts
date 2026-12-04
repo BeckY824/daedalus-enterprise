@@ -102,7 +102,8 @@ beforeEach(async () => {
   市场 = await 造人("mkt", "市场同事", "SALES", "marketing_mgr");
   甲 = await 造人("jia", "销售甲某", "SALES", "sales", { 实线: 销售管理.id });
   乙 = await 造人("yi", "销售乙某", "SALES", "sales", { 实线: 销售管理.id, 虚线: 虚线管理.id });
-  丙 = await 造人("bing", "销售丙某", "SALES", "sales", { 实线: 销售管理.id });
+  // E-857：创建人只读视图只给市场成员，丙（创建人）造成渠道运营；销售创建人看不到见 ent-e857-creator-market
+  丙 = await 造人("bing", "渠运丙某", "SALES", "channel_ops", { 实线: 销售管理.id });
   await setSetting(规则.按组织看客户.key, true);
   invalidateSettingsCache();
   忘掉企业版范围();

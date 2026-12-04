@@ -223,9 +223,10 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
 function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   // 没设角色：只看公海（V3.5.1）
   if (!org || 没设业务角色(org, me.id)) return !老() && !!org && !!p.pooledAt;
-  // 只看某人：那个人（和自己）是负责人或创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
+  // 只看某人：那个人（和自己）是负责人、那个人是创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
   const 目标 = 只看的人(org, me.id);
-  if (目标) return !!p.pooledAt || [目标, me.id].some((x) => x === p.ownerId || x === p.creatorId) || !!p.已加入?.includes(me.id);
+  // E-861（Even 12-04 定）：「本人是创建人」这一半撤掉，自建转出后本人也看不到（同非市场成员创建人）；本人负责的、那个人负责 / 建的、进组的、公海的照旧
+  if (目标) return !!p.pooledAt || p.ownerId === me.id || p.ownerId === 目标 || (!!p.creatorId && p.creatorId === 目标) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
   // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
   if (教练看全部(me, org)) return true;
@@ -238,7 +239,6 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
   if (条线 && 本线的项目(条线, p)) return true;
   const 按线 = 按线范围of(org, me.id);
   if (按线) return 按线.人们.includes(p.ownerId) || (!!p.creatorId && 按线.人们.includes(p.creatorId)) || 项目业务线(p, org.成员) === 按线.线;
-  if (p.creatorId === me.id && 有(org, me.id, 市场角色)) return true;
   // 市场管理：直属下级建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 实线下属(org, me.id, 1).has(p.creatorId)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。

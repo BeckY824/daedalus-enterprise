@@ -32,6 +32,7 @@ import { 自动掉公海 } from "@/lib/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 拦原负责人 } from "./pool-rules";
 import { 能看公海小标 } from "./permissions";
+import { 创建人算市场成员 } from "./creator-market";
 import { 权限组织 } from "./org";
 import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
@@ -305,7 +306,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
       where: { pooledAt: { not: null }, customer: { pool: null }, ...(候选 && 候选.length <= 一批id数 ? { id: { in: 候选 } } : {}), ...(全取.只要 ? { AND: [全取.只要] } : {}) },
       orderBy: { pooledAt: "desc" },
       select: {
-        id: true, name: true, phase: true, node: true, result: true, pooledAt: true, poolTagAt: true, ownerId: true, poolPrevOwnerId: true, customerId: true, createdAt: true, channelId: true,
+        id: true, name: true, phase: true, node: true, result: true, pooledAt: true, poolTagAt: true, ownerId: true, poolPrevOwnerId: true, creatorId: true, customerId: true, createdAt: true, channelId: true,
         customer: { select: { name: true, shortName: true, customerNo: true, lastFollowAt: true, poolReturns: true, channelId: true } },
       },
     })),
@@ -346,7 +347,9 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
 
   const 带标客户 = 全取.小标 && 客户们.length ? await 带小标的客户(客户们.map((c) => c.id)) : new Set<string>();
   const 客户行: 公海行[] = 客户们.map((c) => ({ ...拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们), ...(带标客户.has(c.id) ? { 导入未沟通: true } : {}) }));
-  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id));
+  // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，同 pool-owner.ts 不回避条件）
+  const 创建豁免 = 回避 && 创建人算市场成员(await 权限组织(), me.id);
+  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id && !(创建豁免 && p.creatorId === me.id)));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
     const 类 = 项目入池类(留痕);

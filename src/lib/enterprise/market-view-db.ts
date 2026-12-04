@@ -98,7 +98,7 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
   }
   const out = new Set<string>();
   for (const r of 行) {
-    if (r.creatorId === 我) continue;
+    if (r.creatorId === 我 && 创建人算市场成员(身份.org, 我)) continue;
     if (市场挡详情(身份.org, 我, 身份.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: r.members.map((m) => m.userId) }, 复核.has(r.id))) out.add(r.id);
   }
   return out;

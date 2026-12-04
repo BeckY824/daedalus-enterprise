@@ -690,7 +690,9 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     // 同一位客户下同事负责的项目看不到
     // 自己建的（不分角色，E-846，同详情 能看项目；只认本人，不跟下属链走，和组员同一个 组员人）：只读，进公海后也在
     const 或: Record<string, unknown>[] = [{ ownerId: 我 }, ...(读创建人 ? [{ creatorId: 组员人 }] : []), { pooledAt: { not: null } }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
-    if (市场?.length) 或.push({ ownerId: { in: [...市场] } }, { creatorId: { in: [...市场] }, pooledAt: null, ownerId: { not: "" } });
+    // 本人是创建人只给市场成员（E-857 / E-861）：不是市场成员（读创建人 假）时「建的」这一支把本人剔掉（只看某人带的 市场 = 本人 + 那个人，本人自建不算）
+    const 市场建 = 市场?.filter((x) => 读创建人 || typeof 组员人 !== "string" || x !== 组员人);
+    if (市场?.length) 或.push({ ownerId: { in: [...市场] } }, { creatorId: { in: [...(市场建 ?? [])] }, pooledAt: null, ownerId: { not: "" } });
     // 市场成员建的项目被合并走后留下的那个（E-575 同类，P-看-05 跟着合并走）：视同自己建的、已有负责人，不在公海；只读，撤回合并即消失
     if (市场?.length && 并入项目?.length) 或.push({ id: { in: [...并入项目] }, pooledAt: null });
     // 市场管理（11-05 客户定）：本人 + 直属下级建的，不管在公海、已转给销售还是判了无效

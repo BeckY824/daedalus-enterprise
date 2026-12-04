@@ -107,7 +107,6 @@ export type ToolContext = {
   号?: <T extends string | null>(p: T) => T;
 };
 
-
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
 /** 结局值（含旧名）与 线索流失 / 丢单 有交集；包含 按子串认 */
 function 值碰丢单流失(c: { 运算: string; 值?: string | number | boolean | string[] }): boolean {
