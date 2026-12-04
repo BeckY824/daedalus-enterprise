@@ -44,7 +44,7 @@ async function open(opt: { 判定?: unknown; 回?: unknown; 宽?: number } = {})
   await page.goto("http://f052.test"); await page.addScriptTag({ content: bundle });
   await page.evaluate(({ 判定, 回 }) => { Reflect.set(window, "__判定", 判定); Reflect.set(window, "__回", 回); }, { 判定: opt.判定 ?? null, 回: opt.回 ?? null });
   // 全站样式里那一行的规矩（globals.css .follow-meaning）抄一份进来：量省略号、横向滚动
-  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" });
+  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.follow-meaning-alert{margin-top:4px}.follow-meaning-alert .ant-alert-section{min-width:0}.follow-meaning-alert .ant-alert-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
@@ -60,7 +60,7 @@ it("空内容不出；写「开店」说不能保存、还差 2 个字；写够�
   try {
     expect(await 行(page).count()).toBe(0);
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字");
+    await expect.poll(() => 行(page).innerText()).toBe("还差 2 个字，暂不算，不能保存"); // E-843：拦与状态条同因，只出状态条那一句
     await page.locator("#content").fill("开店的事，客户下月开业");
     await expect.poll(() => 行(page).count()).toBe(0);
     await page.locator("#content").fill("跟进跟进");
@@ -118,7 +118,8 @@ it("手机 390 宽：那一行一条，放不下省略号，不出横向滚动",
   try {
     await page.locator("#content").fill("Call");
     await expect.poll(() => 行(page).count()).toBe(1);
-    const 量 = await 行(page).evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
+    // E-843：这一行是状态条的 Alert，文字在 .ant-alert-title 里；量文字那一格（Alert 外壳含图标和内边距）
+    const 量 = await 行(page).locator(".ant-alert-title").evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
     expect(量.高).toBeLessThan(30);
     expect(量.截).toBe(true);
     expect(量.省).toBe("ellipsis");
@@ -138,7 +139,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
-  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时"], [{ 拦: true, 占位词: [] }, "这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字"]] as const) {
+  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "还差 2 个字，暂不算"], [{ 拦: true, 占位词: [] }, "还差 2 个字，暂不算，不能保存"]] as const) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {

@@ -22,7 +22,7 @@ describe("ent-first-valid-start.ts", () => {
       CREATE TABLE "Project" ("id" TEXT PRIMARY KEY, "ownerId" TEXT, "creatorId" TEXT, "phase" TEXT, "result" TEXT, "deletedAt" DATETIME, "replyStartAt" DATETIME, "replyEndAt" DATETIME, "createdAt" DATETIME, "importedAt" DATETIME);
       CREATE TABLE "EntMember" ("userId" TEXT PRIMARY KEY, "bizRole" TEXT);
       CREATE TABLE "ProjectNodeLog" ("id" TEXT PRIMARY KEY, "projectId" TEXT, "userId" TEXT, "kind" TEXT, "toOwnerId" TEXT, "at" DATETIME);
-      CREATE TABLE "EntReplyOverdue" ("projectId" TEXT PRIMARY KEY, "anchorAt" DATETIME, "holderId" TEXT, "since" DATETIME, "overdueAt" DATETIME, "overdue2At" DATETIME, "stoppedAt" DATETIME, "updatedAt" DATETIME);
+      CREATE TABLE "EntReplyOverdue" ("projectId" TEXT PRIMARY KEY, "anchorAt" DATETIME, "holderId" TEXT, "transfers" INTEGER NOT NULL DEFAULT 0, "since" DATETIME, "overdueAt" DATETIME, "overdue2At" DATETIME, "stoppedAt" DATETIME, "updatedAt" DATETIME);
     `);
     const 建 = (id: string, o: { owner?: string; creator?: string; phase?: string; reply?: boolean; created: number; anchor: number; stopped?: boolean; overdue?: number }) => {
       d.prepare('INSERT INTO "Project" (id, ownerId, creatorId, phase, replyEndAt, createdAt) VALUES (?,?,?,?,?,?)').run(id, o.owner ?? "u1", o.creator ?? "u1", o.phase ?? "线索", o.reply ? 毫("2026-12-04 15:00") : null, o.created);
@@ -41,7 +41,9 @@ describe("ent-first-valid-start.ts", () => {
     建("非销售", { owner: "mk", creator: "mk", created: t, anchor: t });
     建("多角色销售", { owner: "u2", creator: "u2", created: t, anchor: t });
     建("接手人", { created: t, anchor: t });
-    d.prepare('UPDATE "EntReplyOverdue" SET since = ? WHERE projectId = ?').run(t + 3600_000, "接手人");
+    d.prepare('UPDATE "EntReplyOverdue" SET since = ?, transfers = 1 WHERE projectId = ?').run(t + 3600_000, "接手人"); // 被自动转过：不动
+    建("停表挪过起点", { created: t, anchor: t });
+    d.prepare('UPDATE "EntReplyOverdue" SET since = ? WHERE projectId = ?').run(t + 7200_000, "停表挪过起点"); // since ≠ anchorAt、transfers = 0：仍是链首，要重置
     建("别阶段", { created: t, anchor: t, phase: "商机" });
     d.close();
 
@@ -58,8 +60,8 @@ describe("ent-first-valid-start.ts", () => {
     const 空 = 跑("--dry-run", "--log", 日志);
     expect(fs.readFileSync(日志, "utf8")).toContain('"projectId":"自建"');
     expect(fs.readFileSync(日志, "utf8")).toContain('"overdueAt"');
-    expect(空.会重置的链).toBe(3);
-    expect(空.项目ids.sort()).toEqual(["多角色销售", "自建", "自领"]);
+    expect(空.会重置的链).toBe(4);
+    expect(空.项目ids.sort()).toEqual(["停表挪过起点", "多角色销售", "自建", "自领"]);
     expect(读().启).toBeNull();
     expect(读().链["自建"].overdueAt).toBe(t + 4 * 3600_000); // 空跑没动
 
@@ -70,6 +72,8 @@ describe("ent-first-valid-start.ts", () => {
     const 起 = new Date(启!).getTime();
     expect(链["自建"]).toMatchObject({ since: 起, overdueAt: null });
     expect(链["自领"].since).toBe(起);
+    expect(链["停表挪过起点"].since).toBe(起); // 停表挪过 since 的自建链仍被重置
+    expect(链["接手人"].since).toBe(t + 3600_000); // transfers > 0 的不动
     for (const k of ["分来的", "约了回复", "已停", "别阶段", "导入件", "非销售"]) expect(链[k].since, k).toBe(t);
 
     expect(跑().结果).toBe("已存在，未覆盖、链未重置");

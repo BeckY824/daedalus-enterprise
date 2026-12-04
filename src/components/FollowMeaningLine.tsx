@@ -101,9 +101,9 @@ export function 拦与状态同因(内容: string | null | undefined, 类型: st
 export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
-  if (同因拦 && !状.算) return <Alert type="warning" showIcon role="note" data-testid="follow-meaning" title={`${状.话}，不能保存`} />;
+  if (同因拦 && !状.算) return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid="follow-meaning" title={`${状.话}，不能保存`} />;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
-  return <Alert type="warning" showIcon role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
+  return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
 }
 
 export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, ...p }: 行参数 & {
