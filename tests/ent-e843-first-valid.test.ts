@@ -135,6 +135,37 @@ describe("E-843 落库行为", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(甲);
   });
 
+  it("删录音后首条不再有效：停了的链恢复计时（起点重置到删的那刻、从头 30 / 60 / 90，不提前收回）；还有别的有效沟通、链是别的原因停的不恢复", async () => {
+    const { id } = await 分来(甲, 京("2026-12-08 10:00"));
+    expect(await 超时转扫一遍(京("2026-12-08 10:30"))).toMatchObject({ 提醒: 1 });
+    const 短 = await 记(id, 甲, "太短了", 京("2026-12-08 10:40"));
+    const 录 = await prisma.attachment.create({ data: { followUpId: 短, name: "通话.mp3", mime: "audio/mpeg", size: 1, sha256: "d", userId: 甲 } });
+    expect(await 附件落库后重算停表(短, 京("2026-12-08 10:43"))).toBe(true);
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: id } })).toMatchObject({ stoppedAt: 京("2026-12-08 10:43") });
+    // 不是删附件的路径（恢复 = false）：不动
+    await prisma.attachment.delete({ where: { id: 录.id } });
+    expect(await 附件落库后重算停表(短, 京("2026-12-08 10:50"))).toBe(false);
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: id } })).toMatchObject({ stoppedAt: 京("2026-12-08 10:43") });
+    // 删附件路径：首条不再有效 → 恢复计时，起点 = 删的那刻
+    expect(await 附件落库后重算停表(短, 京("2026-12-08 11:00"), true)).toBe(true);
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: id } })).toMatchObject({ stoppedAt: null, since: 京("2026-12-08 11:00"), overdueAt: null, overdue2At: null });
+    expect(await 超时转扫一遍(京("2026-12-08 11:29"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-12-08 11:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-12-08 12:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-12-08 12:30"))).toMatchObject({ 转出: 1 });
+    // 负责人在这位客户上还有别的有效沟通：删这条的附件也不恢复
+    const 二 = await 分来(甲, 京("2026-12-09 10:00"));
+    await 超时转扫一遍(京("2026-12-09 10:30"));
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: 二.id } })).toMatchObject({ overdueAt: 京("2026-12-09 10:30") });
+    const 短二 = await 记(二.id, 甲, "太短了", 京("2026-12-09 10:40"));
+    await prisma.attachment.create({ data: { followUpId: 短二, name: "通话.mp3", mime: "audio/mpeg", size: 1, sha256: "e", userId: 甲 } });
+    expect(await 附件落库后重算停表(短二, 京("2026-12-09 10:41"))).toBe(true);
+    await 记(二.id, 甲, "电话联系上了，客户说下周二来看样品，约好了上午十点", 京("2026-12-09 10:50"));
+    await prisma.attachment.deleteMany({ where: { followUpId: 短二 } });
+    expect(await 附件落库后重算停表(短二, 京("2026-12-09 11:00"), true)).toBe(false);
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: 二.id } })).toMatchObject({ stoppedAt: 京("2026-12-09 10:41") });
+  });
+
   it("提交固化：保存沟通就把状态条结论 + 原因 + 门槛版本存进 EntFollowJudgeNote；后传聊天记录文件重判成「已带转发聊天记录 ✓」", async () => {
     const { id } = await 分来(甲, 京("2026-12-08 10:00"));
     const f = await 记(id, 甲, "太短了", 京("2026-12-08 10:10"));

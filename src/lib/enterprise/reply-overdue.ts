@@ -352,10 +352,10 @@ export function 往回看起点(现在: Date, 天数: number): Date {
   return new Date(现在.getTime() - (天数 + 补) * 天);
 }
 
-/** 起链窗口：基准在往回看的天数里（按时 3 天、按分配 7 天；刚过完周末 / 长假的补上那几天，见 往回看起点）、且过了 30 分钟（E-843） */
+/** 起链窗口：基准在往回看的天数里（按时 3 天、按分配 7 天；刚过完周末 / 长假的补上那几天，见 往回看起点）、且过了第一步的时间（按分配 30 分钟（E-843）、约了回复时间的照旧 60 分钟，E-848 第三条） */
 export function 在起链窗口(基: Date, 按分配: boolean, 现在: Date): boolean {
   const 天数 = 按分配 ? 分配起链往回看天 : 起链往回看天;
-  return 基.getTime() >= 往回看起点(现在, 天数).getTime() && 基.getTime() <= 现在.getTime() - 首条步分钟 * 分;
+  return 基.getTime() >= 往回看起点(现在, 天数).getTime() && 基.getTime() <= 现在.getTime() - (按分配 ? 首条步分钟 : 超时提醒分钟) * 分;
 }
 
 /** 建的人建档那一刻随手记的那条（分配后沟通过的 不算它；带 withProjectCreate 的建档首条三处都不算，无标记的老数据靠这条时间兜底）：建的人记的、和项目建档相差不到 建档随手记秒 秒 */
@@ -417,7 +417,9 @@ export function 该做(s: { since: Date; overdueAt: Date | null }, 现在: Date)
  * 第一条有效沟通不再计超时；没记 / 无效 = 起算 30 分钟提醒、60 分钟再提醒、90 分钟收回。每一步 = 上一步实际发出的时刻 + 30 分钟，
  * 落在夜里 / 周末 / 节假日（不执行）的推到下一个工作日 08:00，之后每步接着往后算：21:50 拿到 → 08:00 提醒、08:30 再提醒、09:00 收回。
  * 起点本身在不执行时段 = 从下一个工作日 08:00 起算。库里 overdueAt = 第一次提醒发出时刻，overdue2At = 第二次提醒发出时刻。
- * 上面的 超时提醒到期 / 超时转出安排 / 该做 只剩线索核实超时（lead-verify-timeout.ts）在用，不动
+ * 上面的 超时提醒到期 / 超时转出安排 / 该做：线索核实超时（lead-verify-timeout.ts）在用；
+ * 客户约了回复时间的线索（链项目.按分配 === false，E-848 第三条原话「客户约了回复时间的，照旧从约定时间起算 1 小时，不改」）也走它们：
+ * 约定时间 +1 小时提醒、再 +30 分钟收回，没有第二次提醒，起链窗口 60 分钟。30/60/90 只给按分配和自建 / 自领（含历史起算、驳回重计）
  */
 export const 首条步分钟 = 30;
 export const 首条步后 = (前: Date): Date => {
@@ -728,10 +730,12 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     const 新 = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
     const 重来 = !!行 && !行.stoppedAt && 新.重计的 && !!新.基 && 行.anchorAt.getTime() !== 新.基.getTime();
     if (行 && !行.stoppedAt && !重来) {
-      if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 首条提醒到期(接手) }); continue; }
+      // 约了回复时间的（按分配 = false）照旧 1 小时 + 30 分钟，别的 30/60/90（E-848）
+      const 提到 = (起: Date) => (新.按分配 ? 首条提醒到期(起) : 超时提醒到期(起));
+      if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 提到(接手) }); continue; }
       // 转满 3 次的不会再转走：不显示「转走」倒计时（P-转-48）
-      if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) { 结果.set(p.id, { 种: "超时", 截止: 首条提醒到期(行.since) }); continue; }
-      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) } : { 种: "超时", 截止: 首条提醒到期(行.since) });
+      if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) { 结果.set(p.id, { 种: "超时", 截止: 提到(行.since) }); continue; }
+      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 新.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) : 超时转出到期(行.overdueAt) } : { 种: "超时", 截止: 提到(行.since) });
       continue;
     }
     const { 基, 历史的 } = 新;
@@ -739,7 +743,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     if (!基 || 基.getTime() < 生效.getTime()) continue;
     if (行 && 行.stoppedAt && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
     const 起 = new Date(Math.max(基.getTime(), 接手.getTime()));
-    结果.set(p.id, { 种: "超时", 截止: 首条提醒到期(起) });
+    结果.set(p.id, { 种: "超时", 截止: 新.按分配 ? 首条提醒到期(起) : 超时提醒到期(起) });
   }
   return 结果;
 }
@@ -1064,10 +1068,12 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
         since = 行.since; overdueAt = 行.overdueAt;
       }
       const 分来 = await 可转of(org, p);
-      const 步 = 回了.has(p.id) ? null : 首条该做({ since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }, 白天);
+      const 步 = 回了.has(p.id) ? null : p.按分配
+        ? 首条该做({ since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }, 白天)
+        : 该做({ since, overdueAt }, 白天); // 约了回复时间的照旧 1 小时 + 30 分钟
       // 不是分来的（自留）只提醒不转：转、为转出重新计时的再提醒都不会走
-      const 满 = 分来 && 步 === "转" && (转次数.get(p.id) ?? 0) >= 自动转上限;
-      行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: 步 === "转" && (!分来 || 满) ? null : 步 });
+      const 满 = 分来 && (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (转次数.get(p.id) ?? 0) >= 自动转上限;
+      行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (!分来 || 满) ? null : 步 });
     }
     return 行们;
   });
@@ -1171,7 +1177,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
     明细.停++;
     return;
   }
-  const 步 = 首条该做({ since, overdueAt, overdue2At }, 现在);
+  const 步 = p.按分配 ? 首条该做({ since, overdueAt, overdue2At }, 现在) : 该做({ since, overdueAt }, 现在);
   if (!步) return;
   // 市场成员自留的只提醒本人、不转（第 1 题 B；销售自建、自领的用户 11-20 改成照转）：链留着（首页待办照标超时），换了负责人再按新的人算
   const 能转 = await 可转of(org, p);
@@ -1179,8 +1185,15 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   const 已转 = 能转 ? (转次数.get(p.id) ?? 0) : 0; // 自留的不转；次数由整遍扫描前一次 groupBy 取回
   const 满 = 能转 && 已转 >= 自动转上限;
   const 分来 = 能转 && !满;
-  if (满 && 步 === "转") await 记转满(转满们, p, org);
-  if (步 === "提醒" || 步 === "再提醒") {
+  if (满 && (步 === "转" || (!p.按分配 && 步 === "再提醒"))) await 记转满(转满们, p, org);
+  // 约了回复时间的（照旧）：再提醒 = 转出落在不执行时段、下一个工作日 08:00 重新计时后的那次提醒；自留的本来就不转，不用为转出重新计时
+  if (!p.按分配 && 步 === "再提醒" && !分来) return;
+  if (!p.按分配 && (步 === "提醒" || 步 === "再提醒")) {
+    const 重计于 = 步 === "再提醒" && overdueAt ? 重新起算于(new Date(overdueAt.getTime() + 超时转出分钟 * 分)) : null;
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 超时转出到期(现在), false, 收飞书, 满, 已转, true, 重计于);
+    await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
+    明细.提醒++;
+  } else if (步 === "提醒" || 步 === "再提醒") {
     // E-843：第一次提醒（30 分钟）和再提醒（60 分钟）都发；自留的（市场自留、转满的）也提醒、不收回。转时 = 这一次发出后收回的预计时刻
     const 转时 = 首条转出到期(步 === "提醒" ? { overdueAt: 现在 } : { overdueAt: overdueAt!, overdue2At: 现在 });
     await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 转时, 步 === "再提醒", 收飞书, 满, 已转);
@@ -1307,13 +1320,16 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
  * 正文注明，去重键带上它（同一位、同一计时起点的第一次提醒已经用过不带它的键）。
  * 这次提醒 + 30 分钟又落在不执行时段的（停机补跑到 21:45 才发等），正文写明下一个工作日再提醒一次、几点前没记才转
  */
-async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: (x: 提醒条) => void, 满 = false, 已转 = 0) {
+async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: (x: 提醒条) => void, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null) {
   const 次话 = 超时次数话(已转);
+  // 约了回复时间的照旧（E-848 第三条）：转出落在不执行时段的，写顺延重新计时、下一个工作日再提醒一次
+  const 安排 = 老规则 ? 超时转出安排(现在) : null;
   // 截止钟点（E-570）：转走的时刻，写成「今天 13:00」「明天（12-02）09:30」；已按工作时段顺延，不落在夜里
   const 转时 = 截止钟点话(转出时刻, 现在);
-  const 重计话 = "";
-  const 再提醒话 = 再 ? "这是第二次提醒，" : "";
-  const 头 = 接手的 ? `接手已满 ${首条步分钟} 分钟还没记有效沟通`
+  const 重计话 = 重计于 ? `上次超时提醒后转出时间落在非工作时段，已顺延到 ${短时刻(重计于, 现在)} 重新计时。` : "";
+  const 再提醒话 = 安排 ? (安排.种 === "再提醒" ? `转出时间落在非工作时段，顺延到 ${短时刻(安排.重计于, 现在)} 重新计时、${短时刻(安排.时, 现在)} 再提醒一次，` : "") : 再 ? "这是第二次提醒，" : "";
+  const 头 = 接手的 && 老规则 ? `接手已满 ${超时提醒分钟 / 60} 小时还没记有效沟通`
+    : 接手的 ? `接手已满 ${首条步分钟} 分钟还没记有效沟通`
     : p.历史 ? `这条线索从 ${短时刻(p.基, 现在)} 起按规则计时（你在这位客户上还没有跟进记录），已满 ${首条步分钟} 分钟还没记有效沟通`
     : p.按分配 ? `拿到这条线索已 ${再 ? 首条步分钟 * 2 : 首条步分钟} 分钟（${短时刻(p.基, 现在)} 起算），还没记有效沟通`
     : `指定回复时间 ${指定回复文字(p.replyStartAt, p.replyEndAt, 现在)} 已过，还没记有效沟通`;
@@ -1329,10 +1345,10 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
     body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}请在 ${转时} 前记录一条有效沟通，没记这条线索会自动收回、分给其他成员${次话}` : `${头}。${无效话}${本人记}。${满 ? 转满话 : 自留超时话}`,
     // 发这一刻他还能放弃（11-21）：带 ?giveup=1，飞书、铃铛多一个「放弃（豁免）」
     link: await 带放弃链接(p.ownerId, p.id, `/projects/${encodeURIComponent(p.id)}`, 现在),
-    key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${再 ? ":再" : ""}`,
+    key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${老规则 ? (重计于 ? `:重计:${重计于.toISOString()}` : "") : 再 ? ":再" : ""}`,
   });
   // 去重键挡掉的（这条早提醒过）没有新行，不进汇总
-  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 再 ? "再提醒" : "转", 次: 已转 + 1, 截止: 转出时刻 });
+  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 老规则 ? (安排!.种 === "再提醒" ? "再提醒" : "转") : 再 ? "再提醒" : "转", 次: 已转 + 1, 截止: 转出时刻 });
 }
 
 /** 提醒正文末尾的次数话（E-639）：已自动转 k 次 → 第 k+1 次提醒；转满后写不再转，不写第 N 次 */
@@ -1713,16 +1729,18 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     return {
       id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
       // 转满 3 次的不会再转走：不带「转走」截止（P-转-48）
-      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) : null,
+      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) ? (p.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) : 超时转出到期(行.overdueAt)) : null,
     };
   });
 }
 
 /**
- * E-843：附件是沟通保存后才传的——录音 / 通话记录落库后，这条沟通（现负责人本人记的、挂在计时链上的项目）可能刚变成有效：
+ * E-843：附件是沟通保存后才传的——录音 / 通话记录 / 聊天记录文件落库后，这条沟通（现负责人本人记的、挂在计时链上的项目）可能刚变成有效：
  * 重算一次，算有效的当场停表（链行写 stoppedAt，和扫一遍里「回了」同一处理），不等下一分钟的扫描。出任何错都吞掉（附件已存，不能把上传说成失败）
+ * 恢复 = true（删附件那条路径传）：这条沟通删完附件以后不再有效，而链是在这条沟通写下之后才停的、负责人在这位客户上也没有别的有效沟通、项目还在线索阶段手上：
+ * 把链恢复计时（清停表，起点重置到现在，从头 30 分钟提醒、60 分钟再提醒、90 分钟收回；不拿删之前已走过的时长去提前收回）
  */
-export async function 附件落库后重算停表(followUpId: string, 现在: Date = new Date()): Promise<boolean> {
+export async function 附件落库后重算停表(followUpId: string, 现在: Date = new Date(), 恢复 = false): Promise<boolean> {
   try {
     if (!企业版() || !(await 超时自动转开着())) return false;
     const 词 = await 读占位词();
@@ -1734,13 +1752,36 @@ export async function 附件落库后重算停表(followUpId: string, 现在: Da
       });
       if (!f || f.deletedAt || !f.projectNode) return false;
       const 附 = (await 读沟通附件们([followUpId], 词)).get(followUpId);
-      if (!附 || !是有效沟通({ ...f, 附件: 附 }, f.projectNode.node, 词)) return false;
-      const 行 = await prisma.entReplyOverdue.findUnique({ where: { projectId: f.projectNode.projectId }, select: { holderId: true, stoppedAt: true, since: true } });
+      const 有效 = 是有效沟通({ ...f, 附件: 附 }, f.projectNode.node, 词);
+      const projectId = f.projectNode.projectId;
+      if (!有效) return 恢复 ? await 恢复计时链(f, projectId, 现在) : false;
+      if (!附) return false;
+      const 行 = await prisma.entReplyOverdue.findUnique({ where: { projectId }, select: { holderId: true, stoppedAt: true, since: true } });
       if (!行 || 行.stoppedAt || 行.holderId !== f.ownerId || f.createdAt.getTime() < 行.since.getTime() - 建档随手记秒 * 1000) return false;
-      return (await prisma.entReplyOverdue.updateMany({ where: { projectId: f.projectNode.projectId, holderId: f.ownerId, stoppedAt: null }, data: { stoppedAt: 现在 } })).count === 1;
+      return (await prisma.entReplyOverdue.updateMany({ where: { projectId, holderId: f.ownerId, stoppedAt: null }, data: { stoppedAt: 现在 } })).count === 1;
     });
   } catch (e) {
     console.error(`[首条有效] ${followUpId} 附件落库后重算停表失败，等下一遍扫描`, e);
     return false;
   }
+}
+
+async function 恢复计时链(f: { ownerId: string; createdAt: Date }, projectId: string, 现在: Date): Promise<boolean> {
+  const 行 = await prisma.entReplyOverdue.findUnique({ where: { projectId }, select: { anchorAt: true, holderId: true, stoppedAt: true } });
+  // 链没停 / 持有人已不是记这条的人 / 链是在这条沟通写下之前就停了（别的原因停的）：不碰
+  if (!行?.stoppedAt || 行.holderId !== f.ownerId || 行.stoppedAt.getTime() < f.createdAt.getTime()) return false;
+  const p = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, ownerId: true, customerId: true, creatorId: true, createdAt: true, replyStartAt: true, replyEndAt: true, phase: true, result: true, pooledAt: true, awaitAssignAt: true, deletedAt: true, customer: { select: { pool: { select: { customerId: true } } } } },
+  });
+  if (!p || p.ownerId !== f.ownerId || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return false;
+  if ((await 待审批的项目ids(prisma)).includes(projectId)) return false;
+  const 定 = 超时基准(p);
+  const 按分配 = !定 || 定.getTime() !== 行.anchorAt.getTime();
+  // 负责人在这位客户上还有别的有效沟通（含这条之外的、之前的）：链照旧停着
+  if ((await 记过有效沟通的([{ ...p, 基: 按分配 ? 行.anchorAt : 定!, 按分配 }])).has(projectId)) return false;
+  return (await prisma.entReplyOverdue.updateMany({
+    where: { projectId, holderId: f.ownerId, stoppedAt: { not: null } },
+    data: { stoppedAt: null, since: 现在, overdueAt: null, overdue2At: null },
+  })).count === 1;
 }
