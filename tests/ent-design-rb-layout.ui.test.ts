@@ -182,12 +182,12 @@ it("数据 1024：小字整句在悬停提示里（本月「没成」的另有�
   const m = await 打开("month", 1024);
   await m.page.locator('section[aria-label="这一段"] .rkpi-i', { hasText: "没成" }).hover();
   await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("另有异常 2，不算在没成里");
-  // 本月没有单独的「成交」格：这句话补在「转商机阶段」悬停；小字仍是原来那句，不把长句放进窄格
+  // 这一排没有「成交」格：转订单 / 成交的差别写在「转商机阶段」悬停；小字仍是原来那句，不把长句放进窄格
   const 转商机 = m.page.locator('section[aria-label="这一段"] .rkpi-i', { hasText: "转商机阶段" });
   expect(await 转商机.locator(".rkpi-s").innerText()).toMatch(/来回改只数一次 · 转订单/);
   await 转商机.hover();
-  await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("项目后来标异常，历史月份成交会相应减少");
-  expect(await m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText()).toContain("转订单可能大于成交");
+  await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("转订单含之后标异常的");
+  expect(await m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText()).toContain("成交不含");
   await m.page.close();
   const d = await 打开("data", 1024);
   await d.page.locator('section[aria-label="各阶段"] .rkpi-i', { hasText: "异常状态" }).locator(".rkpi-k").hover();

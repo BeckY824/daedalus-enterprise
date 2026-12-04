@@ -128,17 +128,20 @@ describe("同阶段结局变化：标异常不清已固定（读时排除）、�
     expect((await 提成行(id))?.fixedTotal).toBe(12345.67);
   });
 
-  it("异常状态下服务端拒：更正实际提成、标线下结清；改回后更正又可以", async () => {
+  it("异常状态下服务端拒更正实际提成、已固定的标线下结清；没固定的可标可撤；改回后更正又可以", async () => {
     const id = await 赢单固定();
     await prisma.project.update({ where: { id }, data: { result: "异常状态" } });
     const 更 = await 以谁的身份(总管.id, () => 更正实际提成({ id: 总管.id, role: "ADMIN" } as never, id, 1, "试"));
     expect(更).toMatchObject({ ok: false });
     expect((更 as { error: string }).error).toContain("异常状态");
-    // 没固定的异常单标线下结清也拒（已固定的本来就拒，这里换一个没固定的）
+    // 异常单标线下结清放行（M-提成-04：两种都是「不计」）；已固定的照旧拒
+    const 已固定标 = await 以谁的身份(总管.id, () => 标提成已线下结清({ id: 总管.id, role: "ADMIN", name: "总管" } as never, id, true));
+    expect(已固定标).toMatchObject({ ok: false });
     const 没固定 = await 项目({ result: "异常状态" });
     const 标 = await 以谁的身份(总管.id, () => 标提成已线下结清({ id: 总管.id, role: "ADMIN", name: "总管" } as never, 没固定, true));
-    expect(标).toMatchObject({ ok: false });
-    expect((标 as { error: string }).error).toContain("异常状态");
+    expect(标).toMatchObject({ ok: true, 变了: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 没固定 } })).commissionOfflineSettledAt).not.toBeNull();
+    expect(await 以谁的身份(总管.id, () => 标提成已线下结清({ id: 总管.id, role: "ADMIN", name: "总管" } as never, 没固定, false))).toMatchObject({ ok: true, 变了: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 没固定 } })).commissionOfflineSettledAt).toBeNull();
     await prisma.project.update({ where: { id }, data: { result: null } });
     expect(await 以谁的身份(总管.id, () => 更正实际提成({ id: 总管.id, role: "ADMIN" } as never, id, 1, "试"))).toMatchObject({ ok: true, 变了: true });

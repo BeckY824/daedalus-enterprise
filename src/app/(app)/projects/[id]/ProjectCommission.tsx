@@ -124,7 +124,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
         </>
       )}
-      {!t.线下结清 && !t.待判定 && !t.异常不计 && t.能标线下结清 && (
+      {!t.线下结清 && !t.待判定 && t.能标线下结清 && (
         <div className="pd-cm-row">
           <Popconfirm title="标记后，这个项目不再在系统里计提成（底价照样能填），以后可以撤销。确定标记？" okText="标记" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, true), "已标记")}>
             <Button type="link" size="small" disabled={忙}>标记为提成已线下结清</Button>

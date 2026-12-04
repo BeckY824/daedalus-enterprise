@@ -38,7 +38,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
     const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
-    if (标 && p.result === "异常状态") return { ok: false as const, error: "项目是异常状态，提成不计；改回进程后再标线下结清" };
+    // 异常状态也放行标线下结清（M-提成-04：两种都是「不计」，不冲突；改回进程后仍按线下结清不计）
     if (标) {
       const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
       if (c?.fixedAt) return { ok: false as const, error: "这个项目的实际提成已经固定了，不能标线下结清（要改金额请用「更正」）" };
