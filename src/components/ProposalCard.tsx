@@ -1,5 +1,7 @@
 "use client";
 
+import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -222,6 +224,8 @@ export default function ProposalCard({
   const [同事号, set同事号] = useState<{ 类型: string; 值: string; 负责人名: string; 交销售?: true } | null>(null);
   /** 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数），错误下面一行；服务端不是市场成员不带 */
   const [在推个数, set在推个数] = useState<number | null>(null);
+  // 撞上同事名下客户：露出负责人 + 申请挂靠入口（F-060，P-挂靠-01；和撞号面板同一个 AttachEntry）
+  const [挂靠, set挂靠] = useState<撞号露出 | null>(null);
   // 新线索卡的客户名撞上自己名下的客户（12-15 第三批 E 件）：错误下面给「记到这位客户上」，点了带着这位再确认一次（apply.ts 记到已有客户）
   const [我名下客户, set我名下客户] = useState<{ id: string; 名: string } | null>(null);
   // 撞上那次交上去的客户名：卡上客户名一变，按钮就不再算数（否则会拿新名字挂到旧客户上）
@@ -322,6 +326,7 @@ export default function ProposalCard({
     set无效号(null);
     set同事号(null);
     set在推个数(null);
+    set挂靠(null);
     set我名下客户(null);
     set撞上客户名(null);
     // 确认完这张卡就没有输入框了：焦点原来在卡里的，送回对话框，让人接着说下一句
@@ -377,6 +382,7 @@ export default function ProposalCard({
     set无效号(r.无效号 ?? null);
     set同事号(r.同事号 ?? null);
     set在推个数(r.在推个数 ?? null);
+    set挂靠(r.挂靠 ?? null);
     set我名下客户(r.我名下客户 ?? null);
     set撞上客户名(r.我名下客户 ? 交时客户名 : null);
     set撞上后售签(r.后售 ? 交时号码签 : null);
@@ -988,6 +994,7 @@ export default function ProposalCard({
         <div className="prop-err">
           {err}
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}
+          {挂靠 && <div className="prop-err-act"><AttachEntry key={挂靠.撞号id ?? "attach"} 露出={挂靠} 不给打开 /></div>}
           {撞上我名下 && 要提交的.kind === "add_lead" && (
             <div className="prop-err-act">
               <Space size={8} wrap>
@@ -1058,6 +1065,7 @@ export default function ProposalCard({
               <RepeatInquiryKey 类型={同事号.类型} 值={同事号.值} 负责人名={同事号.负责人名} 交销售={!!同事号.交销售} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 建了={(话) => {
                 // 重复咨询出口建成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认 / 忽略（再点会被撞号拦下）
                 set同事号(null);
+                set挂靠(null);
                 const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
                 set落印(回执);
                 if (记号) 记下回执(记号, 回执);

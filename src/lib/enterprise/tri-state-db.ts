@@ -818,21 +818,10 @@ async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今
 }
 
 /**
- * 补发「已回公海」：从状态留痕反查最近 3 天「自动进公海、还没记过已通知」的客户（上一遍收到一半崩了 / 进程被部署重启），
- * 原负责人取进公海时那一行 pool-release 的 from，第几次数留痕里这条是第几条自动收回；通知 key 沿用，补发不会和已发的重复
+ * 从状态留痕重建「自动进公海」的客户（补发、以及同晚重跑并通知都用这一套）：
+ * 原负责人取进公海时那一行 pool-release 的 from，第几次数留痕里这条是第几条自动收回；按留痕的北京日分组
  */
-async function 补发回海提醒(org: 组织, 今天: string): Promise<number> {
-  const 起 = new Date(`${加天(今天, -2)}T00:00:00+08:00`);
-  const 行们 = await prisma.entCustomerStateLog.findMany({
-    where: { toState: 公海状态, via: 留痕方式.自动, at: { gte: 起 }, reason: { contains: 自动进公海说法 } },
-    select: { customerId: true, at: true }, orderBy: { at: "asc" },
-  });
-  if (!行们.length) return 0;
-  const 已 = new Set(Object.values((await getSetting<回海已通知>(回海已通知键)) ?? {}).flat());
-  // 老写法（本次改动前）每位客户一条 tri-pooled:<客户>:<日> 的站内通知，有它就算发过
-  const 老键 = new Set((await 分段查(行们.map((x) => `tri-pooled:${x.customerId}:${beijingDay(x.at)}`), (段) => prisma.entNotice.findMany({ where: { dedupeKey: { in: 段 } }, select: { dedupeKey: true } }))).map((x) => x.dedupeKey));
-  const 要 = 行们.filter((x) => !已.has(x.customerId) && !老键.has(`tri-pooled:${x.customerId}:${beijingDay(x.at)}`));
-  if (!要.length) return 0;
+async function 按留痕重建自动收了(要: readonly { customerId: string; at: Date }[]): Promise<Map<string, 自动收了[]>> {
   const 按日 = new Map<string, 自动收了[]>();
   for (const 段 of 分批([...new Set(要.map((x) => x.customerId))])) {
     const [客户们, 全痕, 放] = await Promise.all([
@@ -852,6 +841,38 @@ async function 补发回海提醒(org: 组织, 今天: string): Promise<number> 
       按日.set(日, [...(按日.get(日) ?? []), { id: c.id, name: c.name, shortName: c.shortName, customerNo: c.customerNo, 原负责人: 从, 第几次: 全痕.filter((x) => x.customerId === c.id && x.at <= 这条.at).length, bizLine: c.bizLine }]);
     }
   }
+  return 按日;
+}
+
+/** 这一晚（北京日）全部自动进公海的客户，从留痕重建；同晚重跑要并进已有那条通知时用（E-838，不留底） */
+export async function 重建当晚自动收了(今天: string): Promise<自动收了[]> {
+  const 起 = new Date(`${今天}T00:00:00+08:00`);
+  const 止 = new Date(起.getTime() + 24 * 3600 * 1000);
+  const 行们 = await prisma.entCustomerStateLog.findMany({
+    where: { toState: 公海状态, via: 留痕方式.自动, at: { gte: 起, lt: 止 }, reason: { contains: 自动进公海说法 } },
+    select: { customerId: true, at: true }, orderBy: { at: "asc" },
+  });
+  if (!行们.length) return [];
+  return (await 按留痕重建自动收了(行们)).get(今天) ?? [];
+}
+
+/**
+ * 补发「已回公海」：从状态留痕反查最近 3 天「自动进公海、还没记过已通知」的客户（上一遍收到一半崩了 / 进程被部署重启），
+ * 原负责人取进公海时那一行 pool-release 的 from，第几次数留痕里这条是第几条自动收回；通知 key 沿用，补发不会和已发的重复
+ */
+async function 补发回海提醒(org: 组织, 今天: string): Promise<number> {
+  const 起 = new Date(`${加天(今天, -2)}T00:00:00+08:00`);
+  const 行们 = await prisma.entCustomerStateLog.findMany({
+    where: { toState: 公海状态, via: 留痕方式.自动, at: { gte: 起 }, reason: { contains: 自动进公海说法 } },
+    select: { customerId: true, at: true }, orderBy: { at: "asc" },
+  });
+  if (!行们.length) return 0;
+  const 已 = new Set(Object.values((await getSetting<回海已通知>(回海已通知键)) ?? {}).flat());
+  // 老写法（本次改动前）每位客户一条 tri-pooled:<客户>:<日> 的站内通知，有它就算发过
+  const 老键 = new Set((await 分段查(行们.map((x) => `tri-pooled:${x.customerId}:${beijingDay(x.at)}`), (段) => prisma.entNotice.findMany({ where: { dedupeKey: { in: 段 } }, select: { dedupeKey: true } }))).map((x) => x.dedupeKey));
+  const 要 = 行们.filter((x) => !已.has(x.customerId) && !老键.has(`tri-pooled:${x.customerId}:${beijingDay(x.at)}`));
+  if (!要.length) return 0;
+  const 按日 = await 按留痕重建自动收了(要);
   let n = 0;
   for (const [日, 收了] of 按日) {
     await 收完一批后(收了, org, 日, null);

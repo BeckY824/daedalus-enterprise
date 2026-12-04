@@ -88,7 +88,7 @@ describe("E-484 1：撤回跨负责人合并一律通知被并走的原负责人
     const { a, b } = await 一对();
     if (方式 === "申请") {
       const id = await 请(a, b);
-      expect(await 处理跨并申请(prisma, id, 销管, "确认")).toMatchObject({ ok: true });
+      expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 周五下午 })).toMatchObject({ ok: true });
       return { a, b, mergeId: (await raw.entProjectMergeRequest.findUniqueOrThrow({ where: { id } })).mergeId! };
     }
     const r = await 发(a, b, 销管);
@@ -160,7 +160,7 @@ describe("E-484 2：撤回后合并单标已撤回，同一对项目不能再直
     expect(await 发起跨负责人并(prisma, b, a, 老板, { 现在: 周五下午 })).toMatchObject({ ok: false, error: expect.stringContaining("撤回过，要并请重新发起申请") });
     // 走申请：发起人发申请、确认人确认
     const id = await 请(a, b);
-    expect(await 处理跨并申请(prisma, id, 销管, "确认")).toMatchObject({ ok: true });
+    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 周五下午 })).toMatchObject({ ok: true });
   });
   it("别的一对不受影响；同负责人普通直接并不受影响", async () => {
     const { a, b, c } = await 一对();

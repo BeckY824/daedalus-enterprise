@@ -17,6 +17,7 @@ let bundle: string;
 const plugin: Plugin = { name: "feedback-1019-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/customers';");
+  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/^\.\/actions$/, `
     const 记=(名,参)=>{(window.__calls??=[]).push({名,参});return {ok:true,id:'c1'}};
     export const saveCustomer=async(x)=>记('saveCustomer',x),checkDuplicate=async()=>null,推荐人候选=async()=>[],转走项目预览of=async()=>({项目数:0,项目:[]});`);

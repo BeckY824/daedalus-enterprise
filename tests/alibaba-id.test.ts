@@ -109,7 +109,8 @@ describe("表单（saveCustomer）", () => {
     mocks.问同事.mockResolvedValueOnce({ 同事: "赵业务", 客户名: "Globex", k: "c_other" });
     const r = await 新建("Globex 2", { alibabaId: "de555" });
     expect(mocks.问同事).toHaveBeenCalledWith("alibaba", "de555", undefined);
-    expect(!r.ok && r.error).toBe("阿里 ID de555 已是同事 赵业务 名下的客户（Globex），请勿重复录入；要接手请找 赵业务 或老板");
+    expect(!r.ok && r.error).toBe("阿里 ID de555 已是同事名下的客户（赵业务负责），请勿重复录入；请找负责人");
+    expect(!r.ok && r.error).not.toContain("Globex");
     expect(await prisma.customer.count()).toBe(0);
   });
 
