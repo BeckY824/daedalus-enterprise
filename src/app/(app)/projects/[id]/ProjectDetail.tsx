@@ -30,6 +30,7 @@ import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { dayjs, fmtDateTime, smartTime, 成员选项 } from "@/lib/utils";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 回公海文案, 回公海颜色, 预演回收日, type 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
@@ -121,6 +122,8 @@ export type 项目详情 = {
   只能看字段?: string[];
   /** null = 公海里同事客户的项目，领取后再给（page.tsx 露客户）；联系人、沟通这时也是空的 */
   customer: { id: string; name: string; school: string | null } | null;
+  /** 主客户在公海里（有结局的项目 pooledAt 空，不跟客户进公海）：页头、确认框里的项目名按号码型打码。name 仍是原值，编辑和转给写回用它 */
+  客户在公海?: boolean;
   /** 客户那一格点了去哪（E①）：没给 = 详情；只读卡 = 只负责项目的人和实线上级；文字 = 只露名字、进不去（客户在公海、要回避） */
   客户入口?: "详情" | "只读卡" | "文字";
   /** 开只读卡时摆的客户名：实线上级的 customer 可能是 null（露客户），名字单给 */
@@ -269,8 +272,6 @@ export type 项目详情 = {
   不给推谁能推?: string | null;
   /** 能改节点：能改的人 + 企业版负责人的直属上级（账号可能是 SALES）；只管节点这一块 */
   能改节点: boolean;
-  /** 企业版：这位客户整体在公海（有结局的项目 pooledAt 空，不跟客户进公海）。有结局时「改回进程」灰着、悬停写原因，同「记售后回访」按客户判（服务端 改节点 同样拦） */
-  客户在公海?: boolean;
   /** 能转让（换负责人）：企业版 = 总管理、负责人的实线上级（业务线对得上，lib/enterprise/permissions.ts 能转让项目）、负责人本人转出自己的 */
   能转让?: boolean;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
@@ -652,6 +653,7 @@ export default function ProjectDetail({
   /** 顶上「已并入 → 留下的项目」那一行（第二批 2a，MergedIntoLine；两个 page.tsx 递进来，没并入时它自己画空）：摆在告示最上面 */
   已并入口?: ReactNode;
 }) {
+  const 显项目名 = p.客户在公海 ? 号码型名打码(p.name) : p.name;
   // 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」，点了经 merge-bridge 叫 合并口 开框（客户页走 RecordView 那份，不经这里）
   const [并进请, set并进请] = useState<(合并请求 & { 次: number }) | null>(null);
   const 并进桥 = useMemo(() => ({ 请求: 并进请, 收: () => set并进请(null) }), [并进请]);
@@ -912,7 +914,7 @@ export default function ProjectDetail({
   const 判无效 = async (到: 位置, 终止: boolean) => {
     const 叫 = 结局叫法("线索流失", 字典);
     await 问后果({
-      题: `判「${p.name}」无效`,
+      题: `判「${显项目名}」无效`,
       后果: [
         { 标: "会发生", 话: `项目停在「${叫}」，到此结束`, 级: "警" },
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
@@ -1095,7 +1097,7 @@ export default function ProjectDetail({
   /** 勾 / 撤回「已开票」：后果框写清勾了不能并、撤回期限；没成原因写在框里（服务端 勾已开票 判权限和 30 天） */
   const 问已开票 = (格: 已开票格, 勾: boolean) => {
     void 问后果({
-      题: 勾 ? `把「${p.name}」标为已开票？` : `取消「${p.name}」的已开票标记？`,
+      题: 勾 ? `把「${显项目名}」标为已开票？` : `取消「${显项目名}」的已开票标记？`,
       后果: 勾
         ? [
           { 标: "不能并", 话: "勾上后这个项目不能做项目合并", 级: "警" },
@@ -1211,11 +1213,11 @@ export default function ProjectDetail({
     <div
       className="pd-fill-pop-body"
       role="dialog"
-      aria-label={`完成节点 · ${p.name}`}
+      aria-label={`完成节点 · ${显项目名}`}
       ref={(el) => { if (el && !el.contains(document.activeElement)) window.requestAnimationFrame(() => el.querySelector<HTMLElement>("[data-required] input:not([disabled]), [data-required] textarea:not([disabled]), button:not([disabled])")?.focus({ preventScroll: true })); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 关头部框(); } }}
     >
-      <div className="pd-fill-pop-t">完成节点 · {p.name}</div>
+      <div className="pd-fill-pop-t">完成节点 · {显项目名}</div>
       <ProjectFillRequired
         p={p}
         联系人们={联系人们}
@@ -2283,7 +2285,7 @@ export default function ProjectDetail({
         ...(摆跨并 ? [{ key: "xmerge", disabled: !!p.跨并?.灰, label: p.跨并?.灰 ? 两行("把同事的项目并进来", p.跨并.灰) : <span title={跨并说明}>把同事的项目并进来</span> }] : []),
         ...(p.能删 ? [{ key: "delete", danger: true, label: "删除项目" }] : []),
       ],
-      onClick: ({ key }) => (key === "merge" ? set并进请({ 种: "并项目", projectId: p.id, 名: p.name, 次: Date.now() }) : key === "xmerge" ? set并进请({ 种: "跨并项目", projectId: p.id, 名: p.name, 次: Date.now() }) : 删问()),
+      onClick: ({ key }) => (key === "merge" ? set并进请({ 种: "并项目", projectId: p.id, 名: 显项目名, 次: Date.now() }) : key === "xmerge" ? set并进请({ 种: "跨并项目", projectId: p.id, 名: 显项目名, 次: Date.now() }) : 删问()),
     }}>
       <Button size={钮号} icon={<MoreOutlined />} aria-label="项目的更多操作">{嵌入 ? null : "更多"}</Button>
     </Dropdown>
@@ -2299,7 +2301,7 @@ export default function ProjectDetail({
 
   const 页头 = (
     <PageHead
-      title={p.name}
+      title={显项目名}
       titleAside={<><ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />{底价标}</>}
       subtitle={`${项目人说法(p)} · 创建于 ${fmtDateTime(p.createdAt)}`}
       extra={p.企业版 ? 企业版页头钮 || undefined : (
@@ -2361,7 +2363,7 @@ export default function ProjectDetail({
       {!p.放弃 && <GiveUpBanner projectId={p.id} />}
       {p.线索验证 && (
         <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => set验证开着(false)} destroyOnHidden>
-          <LeadVerifyPanel projectId={p.id} 项目名={p.name} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
+          <LeadVerifyPanel projectId={p.id} 项目名={显项目名} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
             重复线索名={p.重复咨询?.重复线索名}
             有效还差={没有效沟通 ? p.有效沟通差 : []}
             沟通半句={沟通半句}
@@ -2388,7 +2390,7 @@ export default function ProjectDetail({
       {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={跑} />}
 
       {头部框 && 头部框 !== "完成" && (
-        <Modal open title={`${头部框叫法[头部框]} · ${p.name}`} footer={null} width={520} onCancel={关头部框}>
+        <Modal open title={`${头部框叫法[头部框]} · ${显项目名}`} footer={null} width={520} onCancel={关头部框}>
           {头部框内容}
         </Modal>
       )}
@@ -2533,7 +2535,7 @@ export default function ProjectDetail({
       /* 客户详情的项目区（定稿 UI .zone）：中栏干活，右栏看资料。1280 也是两栏，窄到放不下右栏落到中栏下面（globals.css .rec-zone）。
          11-12：提醒条 / 告示 / 两栏都是 .cd-zb 这张网格的直接子项——提醒条只占中栏一格，告示横跨两栏（项目切换在进程卡卡头里），
          进程卡和右栏「项目资料」同在下一行，顶边自然对齐；排布要调只改 globals.css 的 .cd-zb 那几条 */
-      <section className="rec-zone" aria-label={`项目：${p.name}`} data-project={p.id}>
+      <section className="rec-zone" aria-label={`项目：${显项目名}`} data-project={p.id}>
         <div className="cd-zb">
           {嵌入.提醒 && <div className="cd-alert">{嵌入.提醒}</div>}
           {嵌入.转走回执}

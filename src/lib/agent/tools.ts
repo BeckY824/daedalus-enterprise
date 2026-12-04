@@ -16,7 +16,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -37,7 +37,7 @@ import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
-import { 客户显名, 客户按名条件, 显名列 } from "../enterprise/customer-title";
+import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { prisma, defaultClient } from "../prisma";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
@@ -47,13 +47,14 @@ import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
-import { 公海脱敏, 公海文字打码, 在公海的客户们 } from "../enterprise/phone-mask";
-import { 公海打码文字 } from "../pool-phone-mask";
+import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
+import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
+import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -327,13 +328,13 @@ export const TOOLS: Tool[] = [
         ...(隐藏数 ? { 已隐藏历史导入: 隐藏数, 已隐藏说明: 隐话.slice(1) } : {}),
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => ({ id: r.id, name: 客户显名(r), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
+        customers: rows.map((r) => ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
       };
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约")].filter(Boolean).join("、") || "全部";
       if (total) {
-        return { summary: `${范围说法[范围]} · ${cond}：${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 客户显名(r)).join("、")}${rows.length > 6 ? "…" : ""}${隐话}`, data };
+        return { summary: `${范围说法[范围]} · ${cond}：${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}${隐话}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）`, data: { ...data, 没有匹配: cond } };
@@ -418,7 +419,8 @@ export const TOOLS: Tool[] = [
       if (!id && name) {
         const 候选 = await prisma.customer.findMany({
           // 全称、简称、客户编号都认（11-19 客户名称选填：没全称的按简称 / 编号也找得到）
-          where: 客户按名条件(name),
+          // 公海里整串是号码的只认整号，片段包含能逐位试探原号
+          where: await 客户名或整号(name),
           take: 6,
           orderBy: { lastFollowAt: "desc" },
           select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
@@ -435,7 +437,7 @@ export const TOOLS: Tool[] = [
         if (候选.length > 1)
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 客户显名(c), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
           };
         id = 候选[0].id;
       }
@@ -468,7 +470,7 @@ export const TOOLS: Tool[] = [
       // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
       const 号C = 公海脱敏(号, !!c.pool);
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
-      // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打（审查必改 1）；客户名、项目名不动
+      // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打；名字整串是号码的另走公海名打码
       const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
       c.plans = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const offset = ctx.recordOffset;
@@ -499,7 +501,7 @@ export const TOOLS: Tool[] = [
       // 改名后（10-31）库里旧节点名按新名报（本套位置，旧名换新名）
       const 项目 = 项目行.slice(0, 项目最多).map((p) => 本套位置(p, 字典of(企业版()))).map((p) => ({
         id: p.id,
-        名称: p.name,
+        名称: 公海名打码(p.name, !!c.pool),
         阶段: p.phase,
         节点: 显示节点名(p.node, 后售们.has(p.id), 字典of(企业版())),
         结局: p.result ?? "进行中",
@@ -514,8 +516,8 @@ export const TOOLS: Tool[] = [
       const data = {
         id: c.id,
         // 全称选填（11-19）：没全称给显名（简称 → 客户编号），全称另给一格，模型别把显名当全称写回
-        name: 客户显名(c),
-        全称: c.name || "（没填）",
+        name: 公海名打码(客户显名(c), !!c.pool),
+        全称: c.name ? 公海名打码(c.name, !!c.pool) : "（没填）",
         归属: 客户归属(ctx.userId, c),
         sourceLead: await 客户来源线索(c.id),
         // 电话一定要给：不给的话模型会如实说「系统里没存电话」，
@@ -534,7 +536,7 @@ export const TOOLS: Tool[] = [
         ...(只用项目 ? { 项目, ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
       return {
-        summary: `${客户显名(c)}：${c.followUps.length} 条跟进${sources ? `、${sources} 段原文` : ""}${项目.length ? `、${项目行.length > 项目最多 ? `${项目最多}+` : 项目.length - 回填个} 个项目${项目行.length <= 项目最多 && 回填个 ? `（另有 ${回填个} 个历史分析回填的，不计入）` : ""}` : ""}${c.plans[0] ? "、1 条计划" : ""}`,
+        summary: `${公海名打码(客户显名(c), !!c.pool)}：${c.followUps.length} 条跟进${sources ? `、${sources} 段原文` : ""}${项目.length ? `、${项目行.length > 项目最多 ? `${项目最多}+` : 项目.length - 回填个} 个项目${项目行.length <= 项目最多 && 回填个 ? `（另有 ${回填个} 个历史分析回填的，不计入）` : ""}` : ""}${c.plans[0] ? "、1 条计划" : ""}`,
         data,
         records,
         ...(c.followUps[0] ? { 上次跟进: dayjs(c.followUps[0].occurredAt).format("YYYY-MM-DD") } : {}),
@@ -626,19 +628,19 @@ export const TOOLS: Tool[] = [
           where: 我的跟进,
           orderBy: { occurredAt: "desc" },
           take: 50,
-          select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true } } },
+          select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } },
         }),
         prisma.contract.findMany({
           where: 我的签约,
           orderBy: { signedAt: "desc" },
           take: 30,
-          select: { amount: true, signedAt: true, customer: { select: 显名列 }, ...带币种.签约 },
+          select: { amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 },
         }),
         prisma.customer.findMany({
           where: 我新建的,
           orderBy: { createdAt: "desc" },
           take: 30,
-          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true },
+          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } },
         }),
         prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
@@ -650,7 +652,7 @@ export const TOOLS: Tool[] = [
         if (有) 有.次数++;
         else
           按人.set(k, {
-            姓名: 客户显名(f.customer),
+            姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool),
             次数: 1,
             最近: dayjs(f.occurredAt).format("MM-DD"),
             最近聊了: (f.title || f.content).slice(0, 60),
@@ -676,9 +678,9 @@ export const TOOLS: Tool[] = [
           ...(跟进笔数 > 跟进.length || 签约数 > 签约.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
-          签约: 签约.map((c) => ({ 客户: 客户显名(c.customer), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
+          签约: 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
           签约合计: 金额,
-          新建的客户: 新建.map((c) => ({ 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
+          新建的客户: 新建.map((c) => ({ 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
         },
       };
     },
@@ -709,8 +711,8 @@ export const TOOLS: Tool[] = [
     args: "{}",
     async run(_args, ctx) {
       const [pendingPlans, pendingTasks] = await Promise.all([
-        prisma.followPlan.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, carriedFrom: true, customer: { select: 显名列 } } }),
-        prisma.task.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], select: { id: true, title: true, dueAt: true, dueOn: true, carriedFrom: true, customer: { select: 显名列 } } }),
+        prisma.followPlan.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, carriedFrom: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
+        prisma.task.findMany({ where: { done: false, ownerId: ctx.userId }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], select: { id: true, title: true, dueAt: true, dueOn: true, carriedFrom: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
       ]);
       const plans = earliestScheduled(pendingPlans, p => scheduleOrder(p.plannedAt, p.plannedOn), 10);
       const tasks = earliestScheduled(pendingTasks, t => scheduleOrder(t.dueAt, t.dueOn), 10);
@@ -724,8 +726,8 @@ export const TOOLS: Tool[] = [
         数逾期跟进(prisma, { ownerId: ctx.userId }),
       ]);
       const data = {
-        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 客户显名(p.customer), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
-        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 客户显名(t.customer), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
+        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
+        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 公海名打码(客户显名(t.customer), !!t.customer.pool), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
         ...(计划数 > plans.length || 待办数 > tasks.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准" } : {}),
       };
       const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`].filter(Boolean).join("、");
@@ -845,11 +847,15 @@ export const TOOLS: Tool[] = [
         ...(后售筛 ? { AND: [后售筛] } : {}),
         ...(r === "全部" ? {} : r && 是结局(r) ? { result: { in: 同名们(r) } } : { result: null }),
         ...(ownerName ? { ownerId: { in: (await prisma.user.findMany({ where: { name: { contains: ownerName } }, select: { id: true } })).map((u) => u.id) } } : {}),
-        ...(词 ? { OR: [{ name: { contains: 词 } }, { customer: 客户按名条件(词) }] } : {}),
         ...(天 ? { updatedAt: { lt: dayjs().subtract(天, "day").toDate() } } : {}),
         // 公海里的项目只在问公海时列（P-看-03；企业版项目列表默认也不列公海项目，lib/project/list.ts 列表条件）。团队版照旧混着、行上写「在公海」
         ...(args.pooled === true ? { pooledAt: { not: null } } : 企业版() ? { pooledAt: null } : {}),
       };
+      const 词条件 = 词 ? await 项目关键词条件(词) : null;
+      if (词条件) {
+        const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+        where.AND = [...已有, 词条件];
+      }
       /*
         历史沟通分析回填的项目（system-created.ts「所有统计都不算」，25E）：总数、各阶段个数不算它；
         明细照旧列出（同项目列表 / 公海页），行上标「数据来源」、写明不计入，另报有几个
@@ -864,7 +870,7 @@ export const TOOLS: Tool[] = [
           where, orderBy: { updatedAt: "desc" }, take: 30,
           select: {
             id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true,
-            nextStepAt: true, nextStepText: true, updatedAt: true, pooledAt: true, customer: { select: 显名列 }, exceptionCategory: { select: { name: true } },
+            nextStepAt: true, nextStepText: true, updatedAt: true, pooledAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, exceptionCategory: { select: { name: true } },
           },
         }),
       ]);
@@ -878,7 +884,10 @@ export const TOOLS: Tool[] = [
       const me = { id: ctx.userId };
       // 公海里同事客户的项目不露客户名（和项目页一个规矩，见 lib/project/db.ts 的 露客户）；按客户名搜到的也剔掉，免得拿名字试出来
       const 字典 = 字典of(企业版());
-      const 列 = rows.filter((p) => !词 || p.name.includes(词) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
+      // 项目名带分隔时 includes 对不上整号；数字串相等仍算对上。按客户名搜到、又看不到客户的，照旧剔掉。
+      const 词号 = 词 ? 名字数字串(词) : "";
+      const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
+      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
       const 数 = 词 ? 计入.length : total;
@@ -891,8 +900,8 @@ export const TOOLS: Tool[] = [
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
           项目: 列.map((p) => ({
             id: p.id,
-            名称: p.name,
-            ...(露客户(me, p, 可见) ? { customerId: p.customerId, 客户: 客户显名(p.customer) } : { 客户: "（公海里同事的客户，看不到名字）" }),
+            名称: 公海名打码(p.name, !!p.customer.pool),
+            ...(露客户(me, p, 可见) ? { customerId: p.customerId, 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool) } : { 客户: "（公海里同事的客户，看不到名字）" }),
             阶段: p.phase,
             节点: 显示节点名(p.node, 后售们.has(p.id), 字典),
             结局: p.result ?? "进行中",
@@ -968,7 +977,7 @@ export const TOOLS: Tool[] = [
           take: 30,
           select: {
             id: true, amount: true, signedAt: true, remark: true, ...带币种.签约,
-            customer: { select: { ...显名列, salesOwner: { select: { id: true, name: true, email: true } }, channelOwner: { select: { id: true, name: true, email: true } }, channel: { select: { name: true } }, touchpoint: true } },
+            customer: { select: { ...显名列, pool: { select: { customerId: true } }, salesOwner: { select: { id: true, name: true, email: true } }, channelOwner: { select: { id: true, name: true, email: true } }, channel: { select: { name: true } }, touchpoint: true } },
             owner: { select: { salesOwnerId: true, channelOwnerId: true } },
           },
         }),
@@ -986,7 +995,7 @@ export const TOOLS: Tool[] = [
           已列出: rows.length,
           签约: rows.map((c) => ({
             customerId: c.customer.id,
-            客户: 客户显名(c.customer),
+            客户: 公海名打码(客户显名(c.customer), !!c.customer.pool),
             金额: 签约金额(c),
             币种: 签约币种(c),
             签约日: dayjs(c.signedAt).format("YYYY-MM-DD"),
@@ -1178,6 +1187,11 @@ export const TOOLS: Tool[] = [
           映射.联系人整号 = new Map();
           for (const x of 整号) 映射.联系人整号.set(联系人整号键(x.列, x.值), await 公海联系人整号命中(x.值, [x.列]));
         }
+        const 公海名 = 用到的公海名字(规格, ctx.b);
+        if (公海名.length) {
+          映射.公海名字 = new Map();
+          for (const x of 公海名) 映射.公海名字.set(公海名字键(x.表, x.列, x.值), await 公海名字例外(x.表, x.列, x.值));
+        }
       }
       for (const n of 名字.人) {
         let 们 = await prisma.user.findMany({ where: { name: n }, select: { id: true } });
@@ -1285,8 +1299,14 @@ export const TOOLS: Tool[] = [
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
         const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
         const 叫 = await 名字表(g, [列]);
+        // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
+        const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
         const 行 = g
-          .map((r) => ({ [列.名]: 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)", 条数: (r._count as { _all: number })._all }))
+          .map((r) => {
+            const 原 = 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)";
+            const 值 = 分组打码 && typeof 原 === "string" ? 号码型名打码(原) : 原;
+            return { [列.名]: 值, 条数: (r._count as { _all: number })._all };
+          })
           .sort((a, b) => (b.条数 as number) - (a.条数 as number))
           .slice(0, 分组上限);
         return { summary: `${话} → ${行.length} 组，共 ${总数} 条${补一句}`, data: { 查询: 话, 总数, 分组: 行, ...额外可见 } };
@@ -1335,11 +1355,11 @@ export const TOOLS: Tool[] = [
           })()
         : () => true;
       // 公海里的客户（E-628 三）：客户表、联系人表里的电话、微信、邮箱在服务端打公海码，领回才看全；用全号筛仍搜得到，只是显示打码
-      const 在公海们 = 规格.表 === "客户" || 客户子表们.has(规格.表)
+      const 在公海们 = 规格.表 === "客户" || 规格.表 === "项目" || 客户子表们.has(规格.表)
         ? await 在公海的客户们(rows.map((r) => String(规格.表 === "客户" ? r[主键] : r.customerId)))
         : new Set<string>();
       const 行在公海 = (r: Record<string, unknown>) => 在公海们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
-      // 公海客户名下的文本列（备注、沟通标题与内容、任务标题、计划主题…）里写的号码也打公海码（审查必改 1）；名字、职务这类不动
+      // 公海客户名下的文本列里写的号码也打公海码；名字整串是号码的走公海名打码，职务不动。按名字分组在上面单独打（范围含公海时）。
       const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
       const 名字列 = new Set(["name", "shortName", "position"]);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
@@ -1348,8 +1368,9 @@ export const TOOLS: Tool[] = [
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId").map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
-            k === "project" ? (v as { name: string } | null)?.name ?? null
-              : k === "customer" ? (露(r) ? (v ? 客户显名(v as Parameters<typeof 客户显名>[0]) : null) : "（客户对你不可见）")
+            k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
+              : k === "customer" ? (露(r) ? (v ? 公海名打码(客户显名(v as Parameters<typeof 客户显名>[0]), 行在公海(r)) : null) : "（客户对你不可见）")
+              : (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, 行在公海(r))
               : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(号, 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
         ),
@@ -1432,11 +1453,16 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
       if (needsCustomer) {
         const id = str(a.id, 40);
         const found = id
-          ? await prisma.customer.findUnique({ where: { id }, select: 现值选取 })
+          ? await prisma.customer.findUnique({ where: { id }, select: { ...现值选取, pool: { select: { customerId: true } } } })
           : null;
         if (!found) return { summary: "没有这位", data: { error: "id 不对，先用 search_customers 拿到 id" } };
-        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）
-        c = { id: found.id, name: 客户显名(found) };
+        // 公海客户改档案 / 改状态先不出卡：现值整份发到浏览器，名字原值会把号码型名字漏出去。确认时 只读客户 也会拦。
+        if (found.pool && (kind === "update_customer" || kind === "set_status")) {
+          const 话 = 公海客户先领取说(公海名打码(客户显名(found), true), "改");
+          return { summary: 话, data: { error: 话 } };
+        }
+        // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示。
+        c = { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) };
         if (kind === "update_customer" || kind === "set_status") {
           /*
             现值里的电话**也打码**（2026-10-02 排查 AI A3）。原来说「这是预填值、会原样写回」所以不打码——那句不成立：

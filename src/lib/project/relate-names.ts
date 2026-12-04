@@ -49,16 +49,18 @@ export type 概览项目 = {
  * 项目区域、产品需求用 P11 的 项目区域 / 读产品需求，产品需求多选用「、」连。
  * 进程以外三段全空 → 当前进程|项目ID（项目ID 用 短号）
  */
-export function 概览名称(p: 概览项目, 字典: 阶段字典 = 团队版字典): string {
+export function 概览名称(p: 概览项目, 字典: 阶段字典 = 团队版字典, 在公海 = false): string {
   const { 进程, 结局 } = 阶段与进程(p, 字典, !!p.后售);
   const 当前进程 = (结局 ?? 进程 ?? "").trim();
-  const 其余 = [项目区域(p), 项目显名(p), 读产品需求(p.productNeeds).join("、")].filter(Boolean);
+  const 显 = 项目显名(p);
+  const 其余 = [项目区域(p), 在公海 ? 号码型名打码(显) : 显, 读产品需求(p.productNeeds).join("、")].filter(Boolean);
   const 段 = 其余.length ? [当前进程, ...其余] : [当前进程, 短号(p.id)];
   return 段.filter(Boolean).join(名称分隔);
 }
 
 /** 客户显名：简称 → 全称 → 客户编号（没给编号 / 回填前是短号）。11-17 客户抬头 PR-5 并进 lib/enterprise/customer-title.ts（抬头的主体段同一个口径），这里照旧导出 */
 import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 export { 客户显名 };
 
 /** 一个字的称谓：只跟在单字姓后面才算（「张总」「王工」）；两个字以上的跟在一两个字后面都算（「李经理」「欧阳先生」） */
@@ -107,9 +109,12 @@ export function 显示姓名(c: { name?: string | null; gender?: string | null }
 
 /**
  * 引用联系人：隶属客户|显示姓名。隶属客户 = 联系人的主客户（Contact.customerId）按 客户显名 叫；没给客户就只写显示姓名。
+ * 在公海：隶属客户是号码型名字时按联系方式打码。不传则原样（别的调用点不用改）。
  * 写法待对方确认，要换只改这一个函数
  */
-export function 引用联系人(c: { name?: string | null; gender?: string | null; customer?: { id: string; name?: string | null; shortName?: string | null } | null }): string {
+export function 引用联系人(c: { name?: string | null; gender?: string | null; customer?: { id: string; name?: string | null; shortName?: string | null } | null }, 在公海 = false): string {
   const 人 = 显示姓名(c);
-  return c.customer ? `${客户显名(c.customer)}${名称分隔}${人}` : 人;
+  if (!c.customer) return 人;
+  const 客 = 客户显名(c.customer);
+  return `${在公海 ? 号码型名打码(客) : 客}${名称分隔}${人}`;
 }

@@ -113,6 +113,7 @@ import { useDeleteCustomers } from "../useDeleteCustomers";
 import { 释义下拉宽 } from "@/components/DictNote";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
+import { 详情展示名, 抬头里的号码型名 } from "@/lib/pool-phone-mask";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
@@ -286,9 +287,13 @@ export default function RecordView({
     推荐关系、签约不摆（纪要：「客户页仅保留 基础信息、联系人、关联项目 三类核心内容」；数据都还在，个人版、团队版不变）
   */
   const 企业 = 项目们 !== null;
-  const 页头名 = 企业 ? 客户抬头(customer, 抬头节点) : customer.name;
+  // 公海里整串是号码的名字只改展示（E-772）。新建项目默认名仍读 customer 上的原值，不把打码写进库
+  const 在公海看 = !!customer.pool;
+  const 看的 = 详情展示名(customer, 在公海看);
+  const 页头原 = 企业 ? 客户抬头(看的, 抬头节点) : 看的.name;
+  const 页头名 = 在公海看 ? 抬头里的号码型名(页头原) : 页头原;
   /** 提示、弹框标题、头像、AI 面板和背调标签上叫这位（11-19 企业版全称选填：空着兜简称 / 客户编号，不出空引号）；背调认对象照旧只看全称 */
-  const 叫这位 = 企业 ? 客户显名(customer) : customer.name;
+  const 叫这位 = 企业 ? 客户显名(看的) : 看的.name;
   /** 客户页留哪几块（定稿 P5 待定 14）：企业版项目模式下记录输入、待办移到项目，转让、背调、下次跟进不放，旧字段不摆 */
   const 摆法 = 客户页摆法(企业);
   const [建项目开着, set建项目开着] = useState(false);
@@ -1389,7 +1394,7 @@ export default function RecordView({
             {/* 企业版项目模式：年级 / 专业那两格不摆了（定稿 P5 第 22 条），换成简称。
                 企业版最前面是客户编号（11-17 客户抬头 PR-1：抬头可以重名，靠编号认人；回填前没有编号的写短号） */}
             {(企业 ? [客户编号显示(customer)] : ([] as (string | null | undefined)[]))
-              .concat(摆法.旧字段 ? [customer.grade, customer.major] : [customer.shortName])
+              .concat(摆法.旧字段 ? [customer.grade, customer.major] : [看的.shortName])
               .concat(!独自一人(users, customer.salesOwnerId) ? [customer.salesOwnerName] : [])
               .filter(Boolean)
               .join(" · ")}
@@ -1584,8 +1589,8 @@ export default function RecordView({
             {/* 企业版项目模式（11-17 客户抬头 PR-1b）：第一行全称、第二行简称，没填简称写「—」；原来的「公司」格不摆（库里照留）。
                 全称也点着就地改（员工反馈：负责人改不了全称——企业版页头没有「编辑客户资料」，完整表单进不去）：
                 不按名字查重（同完整表单编辑，见 patchCustomer）；11-19 起企业版全称选填、能清空（空着写「—」，页头照抬头兜底）。一行放不下省略号、悬停看全（TruncTip） */}
-            {摆法.新字段 && <InlineField 空时横线={企业} customerId={customer.id} field="name" label="全称" value={customer.name} 可清空={企业} />}
-            {摆法.新字段 && <InlineField 空时横线={企业} customerId={customer.id} field="shortName" label="简称" value={customer.shortName ?? null} placeholder={`最多 ${简称上限} 个字`} 可清空 />}
+            {摆法.新字段 && <InlineField 空时横线={企业} customerId={customer.id} field="name" label="全称" value={看的.name} 可清空={企业} />}
+            {摆法.新字段 && <InlineField 空时横线={企业} customerId={customer.id} field="shortName" label="简称" value={看的.shortName ?? null} placeholder={`最多 ${简称上限} 个字`} 可清空 />}
             {/* 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：电话格、客户本身号码几行都不摆，号码一律在下面的联系人上 */}
             {!企业 && 摆(customer.phone) && (
               <InlineField customerId={customer.id} field="phone" label="电话" value={customer.phone} />
@@ -1776,9 +1781,9 @@ export default function RecordView({
           {去项目跟进 && 摆法.背调卡 && aiEnabled && !(企业背调 && !企业背调.开) && (
             <ProjectFold 名="客户背调">
               {企业背调 ? (
-                <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} />
+                <EntResearchCard customerId={customer.id} customerName={看的.name} 档案={背调档案} 能发起={企业背调.能发起} />
               ) : (
-                <CustomerResearchTag customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
+                <CustomerResearchTag customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 卡 上次初值={上次背调} />
               )}
             </ProjectFold>
           )}
@@ -1911,13 +1916,13 @@ export default function RecordView({
           <Space orientation="vertical" size={14} style={{ width: "100%" }}>
             {aiEnabled && !AI在抽屉里 && (
               <div className={量到 ? "rec-card" : "rec-card rec-ai-guess-col"}>
-                <AiPanel customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
+                <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
               </div>
             )}
 
             {/* 企业版：客户背调单独一张卡（P14 第 5 条），不挂在 AI 面板、「跟进」菜单里；AI 收进抽屉时它照样在右栏。
                 背调是 AI 的活，同 AI 面板一样只在开了 AI 时摆 */}
-            {摆法.背调卡 && aiEnabled && !去项目跟进 && !(企业背调 && !企业背调.开) && (企业背调 ? <EntResearchCard customerId={customer.id} customerName={customer.name} 档案={背调档案} 能发起={企业背调.能发起} /> : <CustomerResearchCard customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />)}
+            {摆法.背调卡 && aiEnabled && !去项目跟进 && !(企业背调 && !企业背调.开) && (企业背调 ? <EntResearchCard customerId={customer.id} customerName={看的.name} 档案={背调档案} 能发起={企业背调.能发起} /> : <CustomerResearchCard customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} on记跟进={点跟进} 上次初值={上次背调} />)}
 
             {!去项目跟进 && 待办卡}
 
@@ -1952,7 +1957,7 @@ export default function RecordView({
           进程内任务表上（lib/ai-jobs），不在组件 state 里，关掉再开还在那儿 */}
       {aiEnabled && (!!项目区 || !量到 || AI在抽屉里) && (
         <Drawer placement="right" styles={{ wrapper: { width: 380 } }} open={AI抽屉开着} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
-          <AiPanel customerId={customer.id} customerName={customer.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
+          <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
         </Drawer>
       )}
 
@@ -2109,6 +2114,7 @@ export default function RecordView({
           onError={(话) => 说就地(话, true)}
           on取中={set取建档中}
           customer={{ id: customer.id, name: customer.name, shortName: customer.shortName, customerNo: customer.customerNo, salesOwnerId: customer.salesOwnerId }}
+          在公海={!!customer.pool}
           联系人们={contacts.filter((c) => !c.挂靠).map((c) => ({ id: c.id, name: c.name, isPrimary: c.isPrimary }))}
           仅记录用={建项目为记沟通 && 新建项目.仅记录用 === true}
           仅记录用也回收={新建项目.仅记录用也回收 === true}

@@ -50,6 +50,7 @@ import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -1209,7 +1210,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
     if (!电话.ok) return 电话;
     const data = { ...规整(input), phone: 电话.phone };
     if (input.customerId) {
-      const 客户 = await prisma.customer.findUnique({ where: { id: input.customerId }, select: 显名列 });
+      const 客户 = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { ...显名列, pool: { select: { customerId: true } } } });
       if (!客户) return { ok: false as const, error: "那位客户已经不在了，换一位" };
       await prisma.$transaction((tx) => 挂上(tx, { ...u, ...data }, input.customerId!, input.isPrimary ?? (input.customerId === u.fromCustomerId && u.wasPrimary === true)));
       await recordAudit({
@@ -1220,7 +1221,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
       刷新联系人(input.customerId);
       await 客户存了推项目(me, input.customerId);
       // 界面提示「已挂到 X」叫显名（11-19 客户名称选填）
-      return { ok: true as const, 挂到: 客户显名(客户) };
+      return { ok: true as const, 挂到: 公海名打码(客户显名(客户), !!客户.pool) };
     }
     await prisma.unassignedContact.update({ where: { id: u.id }, data });
     await recordAudit({

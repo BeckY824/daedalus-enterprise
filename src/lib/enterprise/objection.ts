@@ -15,6 +15,7 @@ import { 企业版 } from "./switch";
 import { notify } from "./notify";
 import { 读组织 } from "./org";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 公海名打码, 在公海的客户们 } from "./phone-mask";
 import type { 同事待分配条 } from "./notice-sources";
 import { 合并异议类, 事of, 对象叫, 异议可提, 异议已撤销, 异议待裁定, 异议理由上限, 异议截止, 异议期天数, 算裁定人, type 裁定人结果 } from "./objection-core";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
@@ -164,9 +165,13 @@ export async function 我的异议(userId: string, 现在: Date = new Date()): P
   const 现裁 = await 重算裁定人们(行们.filter((r) => r.status === 异议待裁定));
   const 裁们of = (r: (typeof 行们)[number]): string[] => 现裁.get(r.id)?.ids ?? (r.judgeIds ? (JSON.parse(r.judgeIds) as string[]) : []);
   const ids = [...new Set(行们.flatMap((r) => [r.operatorUserId, r.toOwnerId, ...裁们of(r)]))];
-  const 名 = new Map((await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const [人们, 公海] = await Promise.all([
+    分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    在公海的客户们(行们.map((r) => r.customerId)),
+  ]);
+  const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 转 = (r: (typeof 行们)[number]): 异议行 => ({
-    id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: r.targetName, 状态: r.status, 操作人: 名.get(r.operatorUserId) ?? "", 新负责人: 名.get(r.toOwnerId) ?? "",
+    id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 公海名打码(r.targetName, 公海.has(r.customerId)), 状态: r.status, 操作人: 名.get(r.operatorUserId) ?? "", 新负责人: 名.get(r.toOwnerId) ?? "",
     转让于: r.createdAt.toISOString(), 截止: r.expiresAt.toISOString(), 剩几天: 剩几天(r.expiresAt, 现在), 过期: r.expiresAt < 现在,
     ...(r.reason ? { 理由: r.reason } : {}),
     ...(r.judgeIds ? { 裁定人: 裁们of(r).map((x) => 名.get(x) ?? "").filter(Boolean).join("、") } : {}),

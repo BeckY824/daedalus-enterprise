@@ -18,6 +18,7 @@ import { 读组织, 权限组织 } from "./org";
 import { 能恢复 } from "./permissions";
 import { notify } from "./notify";
 import { 客户显名 } from "./customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
@@ -152,7 +153,7 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   const 申请键 = `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 去重毫秒)}`;
   await notify(收, {
     kind: 申请通知种类,
-    title: `${me.name} 申请恢复无效客户：${客户显名(客户)}`,
+    title: `${me.name} 申请恢复无效客户：${号码型名打码(客户显名(客户))}`,
     body: `客户号 ${号显}，申请人 ${me.name}，申请时刻 ${businessDayjs(现在).format("M 月 D 日 HH:mm")}。恢复后客户回到公海，申请人可照常领取或分配。`,
     link: `/customers/${客户.id}`,
     // 同一人同一客户同一个 24 小时段只记一次：挡住双击、两个窗口同时点、跨分钟连点（日志写在通知之后，缝里查不到）；
