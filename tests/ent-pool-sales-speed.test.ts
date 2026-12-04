@@ -27,7 +27,7 @@ let 占位 = "";
 let 序 = 0;
 
 async function 公海客户(负责人: string | null = null) {
-  const id = (await prisma.customer.create({ data: { name: `客户${++序}`, phone: "", salesOwnerId: 负责人 ?? 占位 } })).id;
+  const id = (await prisma.customer.create({ data: { name: `客户${++序}`, phone: "", salesOwnerId: 负责人 ?? 占位, poolPrevOwnerId: 负责人 ?? null } }) /* 回避只认列（E-417 包 2） */).id;
   await raw.customerPool.create({ data: { customerId: id, userId: null, reason: "手动", at: 前 } });
   return id;
 }
@@ -62,14 +62,17 @@ describe("销售的公海页：回避三路 + 项目公海", () => {
     const 负责 = await 公海客户(小销.id);
     const 客户留痕 = await 公海客户();
     await raw.customerOwnerLog.create({ data: { customerId: 客户留痕, userId: 小销.id, fromOwnerId: 小销.id, toOwnerId: 占位, kind: "pool-release" } });
+    await raw.customer.update({ where: { id: 客户留痕 }, data: { poolPrevOwnerId: 小销.id } }); // 回避只认列
     const 项目留痕 = await 公海客户();
     const p1 = await 项目(项目留痕);
     await raw.projectNodeLog.create({ data: { projectId: p1, userId: 小销.id, fromOwnerId: 小销.id, kind: "pool-release", toPhase: "线索", toNode: "潜客培育" } });
+    await raw.customer.update({ where: { id: 项目留痕 }, data: { poolPrevOwnerId: 小销.id } }); // 回避只认列
+    await raw.project.update({ where: { id: p1 }, data: { poolPrevOwnerId: 小销.id } });
     const 平 = await 公海客户();
     await 项目(平);
     // 项目公海：客户不在公海、项目在公海；一个是他放回的、一个不是
     const 客在外 = (await prisma.customer.create({ data: { name: "在外", phone: "", salesOwnerId: 占位 } })).id;
-    const 他放 = await 项目(客在外, { name: "他放的" });
+    const 他放 = await 项目(客在外, { name: "他放的", poolPrevOwnerId: 小销.id }); // 回避只认列
     await raw.projectNodeLog.create({ data: { projectId: 他放, userId: 小销.id, fromOwnerId: 小销.id, kind: "pool-release", toPhase: "线索", toNode: "潜客培育" } });
     const 客在外二 = (await prisma.customer.create({ data: { name: "在外二", phone: "", salesOwnerId: 占位 } })).id;
     await 项目(客在外二, { name: "别人放的" });
