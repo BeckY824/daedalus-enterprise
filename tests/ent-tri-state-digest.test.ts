@@ -160,6 +160,13 @@ describe("同一人几种合成 1 条", () => {
     const 丙 = await 建人("bing", "sales", 甲, null);
     const 抄 = (id: string, 外: string, 负责: string) => ({ ...收(id, 外), 原负责人: 负责 });
     const org = await 读组织();
+    // E-838 不留底：同晚第二次并进已有那条时从当晚留痕重建，所以这 5 位要有真实留痕（自动进公海 2 次 + pool-release）
+    const 夜 = new Date(`${今天}T01:00:00+08:00`);
+    for (const [id, 外, 负责] of [["c1", "一", 乙], ["c2", "二", 乙], ["c3", "三", 乙], ["c4", "四", 丙], ["c5", "五", 丙]]) {
+      await prisma.customer.create({ data: { id, name: `客户${外}`, phone: `1390000000${id.slice(1)}`, salesOwnerId: 负责 } });
+      for (const 前 of [10, 0]) await prisma.entCustomerStateLog.create({ data: { customerId: id, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海", at: new Date(夜.getTime() - 前 * 86400_000) } });
+      await prisma.customerOwnerLog.create({ data: { customerId: id, userId: 负责, kind: "pool-release", fromOwnerId: 负责, toOwnerId: null, at: new Date(夜.getTime() + 1000) } });
+    }
     // 同一轮里调两次：乙名下 3 位、丙名下 2 位，第 2 次起都抄送上级 甲 → 甲在这一轮收到 2 组（3 + 2 位）
     await 在一轮里(async () => {
       await 已回公海通知([抄("c1", "一", 乙), 抄("c2", "二", 乙), 抄("c3", "三", 乙)], org, 今天);
