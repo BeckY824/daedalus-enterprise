@@ -24,7 +24,7 @@ async function 挂的项目(customerId: string, ownerId: string): Promise<string
   return p?.id ?? null;
 }
 
-export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date()): Promise<走分支结果> {
+export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } = {}): Promise<走分支结果> {
   const 状态 = await 客户当前状态(customerId, 现在);
   if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人" };
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
@@ -32,7 +32,7 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const 活跃 = async (): Promise<走分支结果> => {
     const pid = await 挂的项目(c.id, c.salesOwnerId);
     if (!pid) return { 状态, 走了: "活跃支", 提示: "负责人名下没有在推的项目，这次咨询没能推给他；请直接联系负责人" };
-    await 活跃支重复咨询({ 我, customerId: c.id, projectId: pid, ownerId: c.salesOwnerId, 现在 });
+    await 活跃支重复咨询({ 我, customerId: c.id, projectId: pid, ownerId: c.salesOwnerId, 现在, ...材料 });
     return { 状态, 走了: "活跃支", 提示: "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" };
   };
   if (状态 === "活跃") return 活跃();

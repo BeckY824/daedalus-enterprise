@@ -30,6 +30,8 @@ import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "@/app/(app)/projects/attach/repeat-actions";
 import { 活跃支重复咨询, 提二次新建审批 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
+import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 今天 = beijingDay(new Date());
@@ -252,5 +254,59 @@ describe("待办与审批界面的数据和键", () => {
     mocks.user = { id: 审人.id, name: 审人.name, email: 审人.email, role: "SALES" };
     expect((await 以谁的身份(审, () => 审二次新建申请(g.id, false))).ok).toBe(true);
     expect((await prisma.entRepeatCreateGate.findUniqueOrThrow({ where: { id: g.id } })).status).toBe("已拒绝");
+  });
+});
+
+describe("入口层（首页 AI / 新建线索 / 建档 server action 共用的 同号再次录入）走 v1 三支", () => {
+  const 好号 = () => { const r = 验号码("手机号", 号码); if (!r.ok) throw new Error("号码样例没过格式"); return r; };
+  const 录 = async (我: 人, 内容 = "客户又来问了价格") => {
+    忘掉企业版范围();
+    const r = await 以谁的身份(我.id, () => 同号再次录入(我, 好号(), { 入口: "AI建档", 来源: "展会", 内容 }));
+    忘掉企业版范围();
+    await 等通知推完();
+    return r;
+  };
+  it("活跃：不新建、不动归属、不发组员邀请；沟通推到负责人名下带来源、原文；负责人一条待办；台账记确认", async () => {
+    const x = await 现场();
+    await 活跃着();
+    await 造撞号(x.市场, x.客户.id, x.负责人.id);
+    const r = await 录(x.市场);
+    expect(r.走).toBe(true);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    expect(await prisma.entRepeatTodo.count({ where: { projectId: x.项目.id, status: "待选" } })).toBe(1);
+    expect(await prisma.projectMember.count({ where: { projectId: x.项目.id, userId: x.市场.id } })).toBe(0);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f.content).toContain("渠道：展会");
+    expect(f.content).toContain("原文：客户又来问了价格");
+    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: x.市场.id } })).repeatChoice).toBe("确认重复咨询");
+  });
+  it("沉睡：收回公海并自动分给别人，原负责人回避；录入人不收到组员邀请", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    const r = await 录(x.市场);
+    expect(r.走).toBe(true);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
+    expect(await prisma.projectMember.count({ where: { projectId: x.项目.id, userId: x.市场.id } })).toBe(0);
+  });
+  it("之前点过「不是同一客户」填了理由：放行（不走三支）；录入人就是负责人：走旧路径", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    const h = await 造撞号(x.市场, x.客户.id, x.负责人.id);
+    await prisma.entDupeHit.update({ where: { id: h.id }, data: { repeatChoice: "填理由新建", repeatReason: "不是同一家" } });
+    const r = await 录(x.市场);
+    expect(r.走).toBe(false);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+    const r2 = await 录(x.负责人);
+    expect(r2.走 && r2.邀请).toBe("不用");
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+  });
+  it("入口开关关掉（entry_v1 = false）：回旧路径", async () => {
+    const x = await 现场();
+    await 活跃着();
+    await setSetting("enterprise.repeat_inquiry.entry_v1", false);
+    invalidateSettingsCache();
+    await 录(x.市场);
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+    expect(await prisma.projectMember.count({ where: { projectId: x.项目.id, userId: x.市场.id } })).toBe(1);
   });
 });

@@ -392,6 +392,9 @@ export async function 建档只建客户(输入: 只建客户输入) {
     const me = await requireUser();
     const 挡 = await 建档前挡(me, 输入);
     if (挡) return 挡;
+    // E-850：只建客户也算「新建」，同号码 30 天内第二次新建同样拦下转审批
+    const 二次 = await 二次新建挡(me, 输入 as 建档向导输入);
+    if (二次) return 二次;
     return await 只建客户写(me, 输入);
   } catch (e) { return 不在了(e); }
 }

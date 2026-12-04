@@ -84,6 +84,7 @@ const 开三态 = (起算前: number) => setSetting("orgRules", { ...默认组�
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
+  await setSetting("enterprise.repeat_inquiry.entry_v1", false); // 这个文件测旧「同号再次录入 + 组员邀请」路径；v1 入口见 ent-repeat-inquiry-v1-entry.test.ts
   invalidateSettingsCache();
   乙 = (await prisma.user.create({ data: { email: "乙", name: "乙", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.create({ data: { userId: 乙, bizRole: "sales", line: "内贸" } });

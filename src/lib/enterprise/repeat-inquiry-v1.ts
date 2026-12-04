@@ -29,6 +29,11 @@ export const 二次新建天数 = 30;
 export const 二次新建超时小时 = 24;
 const 分钟 = 60_000;
 export const 沉睡收回原因 = "项目沉睡期重复咨询触发自动收回";
+/** 入口层（首页 AI、新建线索、建档 server action 等没有确认卡的路径）撞号后走重复咨询 v1 三支的开关；没存 = 开。关了回旧「同号再次录入 + 组员邀请」 */
+export const 入口走v1key = "enterprise.repeat_inquiry.entry_v1";
+export async function 入口走v1(): Promise<boolean> {
+  return (await getSetting<boolean>(入口走v1key)) !== false;
+}
 export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_counted";
 
 /**
