@@ -34,7 +34,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
   const 设 = (patch: Record<string, unknown>) => setDraft({ ...draft, ...patch } as 项目卡);
   // 无意义沟通（F-052）：记沟通的卡自己取一次开关（关着时那一行改说「不算有效沟通」）；别的卡不取
   const 判定 = useFollowJudge(draft.kind === "project_followup");
-  // E-843：状态条与固化逐字一致——这张卡只有项目 id，按项目问一次同客户上一条（服务端同口径），之后本地比；量的是交上去的那段
+  // E-843：状态条与固化逐字一致——这张卡只有项目 id，停顿后按项目问服务端布尔「和同客户上一条一字不差吗」（同口径）；量的是交上去的那段
   const 复制 = useSameCustomerCopy(读项目客户上一条, draft.targetId, draft.kind === "project_followup" ? 并进描述(draft.content, draft.卡点描述) : null, draft.kind === "project_followup");
 
   return (

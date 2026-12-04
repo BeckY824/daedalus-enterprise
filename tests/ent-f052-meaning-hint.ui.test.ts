@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "f052-meaning-hint", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});"));
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});export const 读项目客户上一条=async(id,内容)=>{(window.__问||(window.__问=[])).push([id,内容]);return {ok:true,复制:!!window.__上一条项目&&内容.trim()===window.__上一条项目}};"));
   stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;return window.__回??{ok:true,id:'f1'}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
@@ -151,4 +151,30 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+/** E-843：首页 AI 项目沟通卡只有项目 id，停顿后问服务端布尔，状态条真说「复制」那句；换一句不说 */
+it("首页 AI 项目沟通卡：服务端说和同客户上一条一字不差，状态条说「和同客户上一条一字不差（复制），不算」；内容改了不说", async () => {
+  const 句 = "电话确认了方案时间下周再约";
+  const 卡包 = (await build({ stdin: { contents: `
+    import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
+    import ProjectProposalFields from '@/components/ProjectProposalFields';
+    function 卡(){const [d,setD]=useState({kind:'project_followup',targetId:'p1',targetName:'一号项目',type:'PHONE',content:'${句}',下一步:'',下一步时间:'',要时间:false});
+      window.__改=(c)=>setD(x=>({...x,content:c}));
+      return <ProjectProposalFields draft={d} setDraft={setD}/>;}
+    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://f052.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://f052.test"); await page.addScriptTag({ content: 卡包 });
+    await page.evaluate((x) => { Object.assign(window, x); }, { __判定: { 拦: true, 占位词: ["跟进"], 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } }, __上一条项目: 句 });
+    await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
+    await expect.poll(() => 行(page).innerText()).toContain("和同客户上一条一字不差（复制），不算");
+    expect(await page.evaluate(() => (window as unknown as { __问: unknown[][] }).__问)).toEqual([["p1", 句]]);
+    await page.evaluate((c) => (window as unknown as { __改: (c: string) => void }).__改(c), 句 + "，对方说周三");
+    await expect.poll(() => 行(page).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

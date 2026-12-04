@@ -286,7 +286,7 @@ export default function ProposalCard({
    * 判据同一个 判沟通无意义，服务端 saveFollowUp（沟通无意义挡）再判一遍、以它为准
    */
   const 判定 = useKnownJudge();
-  // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）打开问一次同客户上一条，之后本地比
+  // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）停顿后问服务端「和同客户上一条一字不差吗」（只回布尔）
   const 复制 = useSameCustomerCopy(读同客户上一条, 跟进客户, draft.kind === "add_followup" ? draft.content : null);
   // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
   const 跟进无意义 = 判定.拦 && (draft.kind === "add_followup" ? 判沟通无意义(draft.content, draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 }).无意义

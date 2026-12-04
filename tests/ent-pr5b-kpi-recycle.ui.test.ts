@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "pr5b-kpi-recycle", setup(b) {
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可用:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true}),沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 记项目沟通Action=async(id,v)=>{(window.__调||(window.__调=[])).push({id,...v});return window.__挡?{ok:false,error:window.__挡}:(window.__回??{ok:true})},读项目客户上一条=async(id,内容)=>{(window.__问||(window.__问=[])).push({id,内容});return {ok:true,复制:!!window.__上一条&&内容.trim()===window.__上一条}};"));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>{if(window.__习惯慢)await new Promise(r=>setTimeout(r,window.__习惯慢));return window.__习惯??null};", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;export const 我常用的沟通方式=async()=>{if(window.__习惯慢)await new Promise(r=>setTimeout(r,window.__习惯慢));return window.__习惯??null};", "async()=>null"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心二期产线改造项目";
@@ -114,18 +114,21 @@ it("ov.recycle：展开后输入停下问一次服务端（只传项目 id 和�
   await page.getByRole("button", { name: /潜客培育 · 7 天没跟进收回/ }).click();
   const 单 = page.getByRole("list", { name: "潜客培育 快到期的项目" });
   await 单.waitFor();
-  await page.evaluate(() => { (window as unknown as { __上一条: string }).__上一条 = "电话确认了方案时间下周再约"; });
+  await page.evaluate(() => { Object.assign(window, { __上一条: "电话确认了方案时间下周再约", __判定: { 拦: true, 占位词: ["跟进"], 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } } }); });
   await 单.getByRole("button", { name: "记一条沟通" }).first().click();
   await page.getByRole("textbox", { name: /沟通了什么/ }).pressSequentially("电话确认了方案时间下周再约", { delay: 20 });
   await page.waitForFunction(() => ((window as unknown as { __问?: unknown[] }).__问 ?? []).length >= 1, null, { timeout: 5000 });
   await page.waitForTimeout(900);
   const 问 = await page.evaluate(() => (window as unknown as { __问: { id: string; 内容: string }[] }).__问);
   expect(问).toEqual([{ id: "p1", 内容: "电话确认了方案时间下周再约" }]);
+  // 状态条真说「复制」那句（和保存后固化同一句），换内容后不说
+  await expect.poll(() => page.getByTestId("follow-meaning").innerText()).toContain("和同客户上一条一字不差（复制），不算");
   await page.getByRole("textbox", { name: /沟通了什么/ }).fill("电话确认了方案时间下周再约，对方说周三");
   await page.waitForFunction(() => ((window as unknown as { __问?: unknown[] }).__问 ?? []).length >= 2, null, { timeout: 5000 });
   const 再 = await page.evaluate(() => (window as unknown as { __问: { id: string; 内容: string }[] }).__问);
   expect(再.length).toBe(2);
   expect(再[1]).toEqual({ id: "p1", 内容: "电话确认了方案时间下周再约，对方说周三" });
+  await expect.poll(() => page.getByTestId("follow-meaning").count()).toBe(0);
   await page.close();
 });
 

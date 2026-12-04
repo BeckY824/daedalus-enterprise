@@ -445,7 +445,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   const [内容, set内容] = useState("");
   /** 无意义沟通（F-052）：内容框下面边写边说一行，判为无意义的服务端（记项目沟通Action）不存；展开才取 */
   const 判定 = useFollowJudge(记);
-  // E-843：状态条与固化逐字一致——展开时按项目问一次同客户上一条，之后本地比
+  // E-843：状态条与固化逐字一致——展开后停顿，按项目问服务端「和同客户上一条一字不差吗」（只回布尔）
   const 复制 = useSameCustomerCopy(读项目客户上一条, p.id, 内容, 记);
   const [下一步, set下一步] = useState("");
   const [下一步时间, set下一步时间] = useState(() => dayjs(几天后默认钟点(3)));

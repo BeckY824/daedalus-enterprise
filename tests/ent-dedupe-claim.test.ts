@@ -35,6 +35,7 @@ import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
@@ -99,6 +100,7 @@ async function 没动(customerId: string, 原: string) {
 }
 
 beforeEach(async () => {
+  清复制读法限频();
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -210,6 +212,30 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     expect(await 查重领取复制上一条("手机号", c.号, "")).toEqual({ ok: true, 复制: false });
     当(总管);
     expect((await 查重领取复制上一条("手机号", c.号, 句)).ok).toBe(false);
+  });
+
+  it("状态条问复制：原负责人领不回 = ok:false（和框数据同一句）；客户已不在公海 = ok:false；不借它探上一条", async () => {
+    const 句 = "客户上次说下周再看看预算情况";
+    const c = await 公海客户(市场.id, 总管.id);
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 总管.id } });
+    当(市场);
+    expect(await 查重领取复制上一条("手机号", c.号, 句)).toEqual({ ok: false, error: 原负责人不能领回提示 });
+    const d = await 公海客户(总管.id);
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: d.id, ownerId: 市场.id } });
+    expect(await 查重领取复制上一条("手机号", d.号, 句)).toEqual({ ok: true, 复制: true });
+    await prisma.customerPool.delete({ where: { customerId: d.id } });
+    expect(await 查重领取复制上一条("手机号", d.号, 句)).toEqual({ ok: false, error: 没撞上公海话 });
+  });
+
+  it("状态条问复制：每人每分钟 " + 复制读法每分钟上限 + " 次，超了回 ok:false、别的人不受影响", async () => {
+    const c = await 公海客户(总管.id);
+    当(市场);
+    for (let i = 0; i < 复制读法每分钟上限; i++) expect((await 查重领取复制上一条("手机号", c.号, "一句话" + i)).ok).toBe(true);
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).toEqual({ ok: false, error: 限频话 });
+    当(总管);
+    // 换人（总管理不是市场成员）：回的是权限那句，不是限频那句
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).toMatchObject({ ok: false });
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).not.toEqual({ ok: false, error: 限频话 });
   });
 
   it("号码撞上的那位没填名字：框里默认就是他，直接挂他、不要名字", async () => {

@@ -561,7 +561,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
 export async function 读同客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    return await 读客户复制上一条(me.id, customerId, 内容);
+    return await 读客户复制上一条(me, customerId, 内容);
   } catch (e) { return 不在了(e); }
 }
 

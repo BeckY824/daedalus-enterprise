@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import FollowMeaningLine, { 复制上一条of, 拦与状态同因 } from "@/components/FollowMeaningLine";
+import FollowMeaningLine, { 拦与状态同因 } from "@/components/FollowMeaningLine";
 import { 默认占位词, 首条状态of } from "@/lib/enterprise/tri-state-quota";
 
 const 判定 = { 拦: true, 占位词: 默认占位词, 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } };
@@ -30,12 +30,6 @@ describe("复制上一条 状态条与固化一致", () => {
   });
   it("太短的句子不受复制影响：先按老原因说还差几个字", () => {
     expect(画({ 内容: "开店的事", 复制: true })).toContain("还差 6 个字");
-  });
-  it("复制上一条of：去首尾空白后一字不差且非空才算", () => {
-    expect(复制上一条of(句, ` ${句}\n`)).toBe(true);
-    expect(复制上一条of(句, 句 + "。")).toBe(false);
-    expect(复制上一条of("", "")).toBe(false);
-    expect(复制上一条of(句, null)).toBe(false);
   });
   it("拦与状态同因 带 复制 不改变一期拦的判断（复制放行能存、不拦）", () => {
     expect(拦与状态同因(句, "PHONE", 判定, undefined, undefined, true)).toBe(false);

@@ -99,13 +99,9 @@ export function 拦与状态同因(内容: string | null | undefined, 类型: st
   return !状.算 && 状.种 === 拦.种;
 }
 /**
- * 复制 = 这条和同客户上一条一字不差（客户页打开框时问服务端要来上一条、本地比，见 复制上一条of）：状态条说出和保存后固化（记重复标记 → 首条状态of）同一句。
- * 没取到上一条 / 没比上 = 不传，和以前一样
+ * 复制 = 这条和同客户上一条一字不差：停顿后问服务端布尔（useSameCustomerCopy，同保存时 记重复标记 的口径，不发上一条原文）；状态条说出和保存后固化（记重复标记 → 首条状态of）同一句。
+ * 没问到 / 不是复制 = 不传，和以前一样
  */
-export function 复制上一条of(内容: string | null | undefined, 上一条: string | null | undefined): boolean {
-  const 本 = (内容 ?? "").trim();
-  return !!本 && (上一条 ?? "").trim() === 本;
-}
 export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦, 复制 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean; 复制?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件, 重复上一条: 复制 });
@@ -115,7 +111,7 @@ export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因
 }
 
 export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, 复制, ...p }: 行参数 & {
-  /** 和同客户上一条一字不差（复制上一条of）：状态条说「复制，不算」，同保存后固化 */
+  /** 和同客户上一条一字不差（服务端布尔，见 useSameCustomerCopy）：状态条说「复制，不算」，同保存后固化 */
   复制?: boolean;
   /** 这条带的附件（E-848，挑好的文件按 附件of 折出来）：录音 / 通话记录 / 转发的聊天记录文件直接算有效 */
   附件?: 沟通附件;

@@ -1608,7 +1608,7 @@ export async function 读项目客户上一条(projectId: string, 内容: string
     if (typeof projectId !== "string" || !projectId) return { ok: false, error: "要记哪个项目？" };
     const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
     if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
-    return await 读客户复制上一条(me.id, p.customerId, 内容);
+    return await 读客户复制上一条(me, p.customerId, 内容, projectId);
   } catch (e) { return 不在了(e); }
 }
 
@@ -1616,6 +1616,6 @@ export async function 读项目客户上一条(projectId: string, 内容: string
 export async function 读客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    return await 读客户复制上一条(me.id, customerId, 内容);
+    return await 读客户复制上一条(me, customerId, 内容);
   } catch (e) { return 不在了(e); }
 }
