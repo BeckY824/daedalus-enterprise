@@ -12,7 +12,7 @@ import { 全称或显名, 显名列 } from "./customer-title";
 import { 露出负责人, 负责人一行, 撞上客户, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 import { 撞号结论 } from "./contact-dedupe";
 import { 企业版 } from "./switch";
-import { 原负责人不能领回提示 } from "./pool-rules";
+import { 自己退回公海提示 } from "./pool-rules";
 
 export type 撞到的 = { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown; salesOwner: { name: string } | null };
 // 撞到的客户要叫得出来（11-19 全称选填：空着兜简称 / 客户编号），所以带上显名列
@@ -27,7 +27,7 @@ export async function 撞号说法详(
   // 公海里的（没人在跟）：同 撞号结论 那句，不露负责人、不提挂靠；我退回的另补一句（和 AI 建档、查重面板口径一致）
   if (dup.pool) {
     const 结论 = await 撞号结论(prisma, [dup.id], 我id, 我);
-    return { 话: 结论.状态 === "公海待捞" && 结论.原负责人是我 ? `${结论.提示}（是你退回公海的，${原负责人不能领回提示}）` : 结论.提示 };
+    return { 话: 结论.状态 === "公海待捞" && 结论.原负责人是我 ? `${结论.提示}（${自己退回公海提示}）` : 结论.提示 };
   }
   // 负责人已离职（11-03 C4-5）：不叫人去找他，指他的直属上级
   const 找谁 = await 离职负责人找谁(dup.salesOwnerId);

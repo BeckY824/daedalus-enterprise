@@ -46,7 +46,7 @@ import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
 import SameNumberEntry from "./SameNumberEntry";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 自己退回公海提示 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
@@ -1372,13 +1372,13 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
       className="prop-claim-card"
       type={在公海 ? "warning" : "error"}
       showIcon
-      title={<span title={去符号(恢复话 ?? 查.提示)}>{去符号(恢复话 ?? 查.提示)}</span>}
+      title={<span title={我退的 ? "在公海" : 去符号(恢复话 ?? 查.提示)}>{我退的 ? "在公海" : 去符号(恢复话 ?? 查.提示)}</span>}
       description={
         <div>
           <div className="prop-claim-line" title={客户行全文}>{客户行全文}</div>
           <Space size={8} style={{ marginTop: 8 }} wrap>
             {撞?.id && !我退的 && <Link href={`/customers/${撞.id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-            {我退的 && <span style={{ color: "var(--text-muted)" }}>是你退回公海的，{原负责人不能领回提示}</span>}
+            {我退的 && <span style={{ color: "var(--text-muted)" }}>{自己退回公海提示}</span>}
             {销售领 && <SalesClaimKey 客户id={销售领} 领了={领成了} />}
             {市场领 && (
               <DedupeClaimKey
