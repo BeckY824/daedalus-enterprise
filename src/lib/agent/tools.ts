@@ -11,7 +11,7 @@ import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
 import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
+import { 隐藏历史客户条件, 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
@@ -27,7 +27,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
-import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
+import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
@@ -1263,10 +1263,15 @@ export const TOOLS: Tool[] = [
         带了条件就不说：未归属那张表没按同样的条件筛过，硬加进去反而是错的。
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
+      // 丢单 / 流失（E-822）：项目表按结局分组、筛结局或结束时间时，答案末尾带「已排除历史导入 N 个项目」（同数据页那一句，N 现算）
+      const 排除话 = 企业版() && 规格.表 === "项目" && (规格.分组 === "结局" || 规格.条件.some((c) => c.字段 === "结局" || c.字段 === "结束时间"))
+        ? 已排除历史导入字(await 数已排除历史导入()) : null;
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
+        + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
       const 额外可见 = {
+        ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),

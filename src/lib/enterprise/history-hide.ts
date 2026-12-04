@@ -43,6 +43,15 @@ export function 库里有历史隐藏标记(): Promise<boolean> {
 }
 
 /**
+ * 「已排除历史导入 N 个项目」的 N（E-822）：带历史隐藏标记、没进回收站的项目个数，现算；没标记 = 0（先走 库里有历史隐藏标记 的短缓存，零开销）。
+ * 文字见 system-created.ts 已排除历史导入字
+ */
+export async function 数已排除历史导入(): Promise<number> {
+  if (!(await 库里有历史隐藏标记())) return 0;
+  return 看全部(() => prisma.project.count({ where: { historyHideAt: { not: null }, deletedAt: null } }));
+}
+
+/**
  * 首页 AI 查公海时的「被隐藏的历史导入客户」条件（E-679 阶段 4）：口径同公海页（unified-pool-sql.ts 被隐藏SQL）——
  * 名下没删的项目至少一个带标记、没有一个不满足「在公海且 pooledAt <= 标记」，且客户 lastFollowAt 空或 <= 标记。
  * Prisma 比不了「客户列 <= 项目列」，所以按库里现有的标记时刻（服务方每批一个，通常只有一个）逐个写成常量；
