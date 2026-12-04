@@ -44,6 +44,12 @@ describe("ent-first-valid-start.ts", () => {
     d.prepare('UPDATE "EntReplyOverdue" SET since = ?, transfers = 1 WHERE projectId = ?').run(t + 3600_000, "接手人"); // 被自动转过：不动
     建("停表挪过起点", { created: t, anchor: t });
     d.prepare('UPDATE "EntReplyOverdue" SET since = ? WHERE projectId = ?').run(t + 7200_000, "停表挪过起点"); // since ≠ anchorAt、transfers = 0：仍是链首，要重置
+    建("换走又换回", { created: t, anchor: t });
+    d.prepare('INSERT INTO "ProjectNodeLog" (id, projectId, userId, kind, toOwnerId, at) VALUES (?,?,?,?,?,?)').run("l2", "换走又换回", "boss", "transfer", "u2", t + 1000);
+    d.prepare('INSERT INTO "ProjectNodeLog" (id, projectId, userId, kind, toOwnerId, at) VALUES (?,?,?,?,?,?)').run("l3", "换走又换回", "boss", "transfer", "u1", t + 2000); // 手动换走又换回：transfers 仍 0，但不是链首
+    建("自领换回", { creator: "m1", created: t - 1e7, anchor: t });
+    d.prepare('INSERT INTO "ProjectNodeLog" (id, projectId, userId, kind, toOwnerId, at) VALUES (?,?,?,?,?,?)').run("l4", "自领换回", "u1", "pool-claim", "u1", t);
+    d.prepare('INSERT INTO "ProjectNodeLog" (id, projectId, userId, kind, toOwnerId, at) VALUES (?,?,?,?,?,?)').run("l5", "自领换回", "boss", "transfer", "u1", t + 2000);
     建("别阶段", { created: t, anchor: t, phase: "商机" });
     d.close();
 
@@ -63,10 +69,11 @@ describe("ent-first-valid-start.ts", () => {
     expect(空.会重置的链).toBe(4);
     expect(空.项目ids.sort()).toEqual(["停表挪过起点", "多角色销售", "自建", "自领"]);
     expect(读().启).toBeNull();
+    expect(空.项目ids).not.toContain("换走又换回");
     expect(读().链["自建"].overdueAt).toBe(t + 4 * 3600_000); // 空跑没动
 
     const 前 = Date.now();
-    expect(跑().结果).toBe("已写入并重置链");
+    expect(跑("--log", 日志).结果).toBe("已写入并重置链");
     const { 启, 链 } = 读();
     expect(new Date(启!).getTime()).toBeGreaterThanOrEqual(前 - 1000);
     const 起 = new Date(启!).getTime();
@@ -74,8 +81,12 @@ describe("ent-first-valid-start.ts", () => {
     expect(链["自领"].since).toBe(起);
     expect(链["停表挪过起点"].since).toBe(起); // 停表挪过 since 的自建链仍被重置
     expect(链["接手人"].since).toBe(t + 3600_000); // transfers > 0 的不动
-    for (const k of ["分来的", "约了回复", "已停", "别阶段", "导入件", "非销售"]) expect(链[k].since, k).toBe(t);
+    for (const k of ["分来的", "约了回复", "已停", "别阶段", "导入件", "非销售", "换走又换回", "自领换回"]) expect(链[k].since, k).toBe(t);
 
+    const 全 = fs.readFileSync(日志, "utf8");
+    expect(全).toMatch(/已改 自建 旧since=\d+ 旧overdueAt=\d+ 旧overdue2At=null/);
+    expect(全).not.toMatch(/已改 (换走又换回|自领换回|接手人)/);
+    expect((全.match(/^已改 /gm) ?? []).length).toBe(4);
     expect(跑().结果).toBe("已存在，未覆盖、链未重置");
     expect(读().启).toBe(启);
     expect(跑("--force").结果).toBe("已覆盖并重置链");
