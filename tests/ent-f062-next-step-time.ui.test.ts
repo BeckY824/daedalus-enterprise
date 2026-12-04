@@ -29,8 +29,8 @@ beforeAll(async () => {
           const 存 = async (id, 墙) => { window.__调 = [id, 墙]; return window.__回 || { ok: true }; };
           root.render(
             <ConfigProvider key={o.k} locale={zhCN} button={{ autoInsertSpace: false }}>
-              <div className="rec-task" style={{ display: 'flex', width: '100%', maxWidth: '100%' }}>
-                <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.长 || '短标题'}</span>
+              <div className="rec-task" style={{ display: 'flex', width: '100%', maxWidth: '100%', ...(o.靠右 ? { boxSizing: 'border-box', padding: '0 122px 0 16px', justifyContent: 'flex-end' } : {}) }}>
+                {!o.靠右 && <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.长 || '短标题'}</span>}
                 <下一步时刻 projectId="p1" 墙钟={o.墙钟} 能改={!!o.能改} 存={o.能改 ? 存 : undefined} className="rec-task-due" />
               </div>
             </ConfigProvider>
@@ -70,7 +70,7 @@ async function 打开(宽 = 1280): Promise<Page> {
   return page;
 }
 
-async function 摆(page: Page, o: { 能改: boolean; 墙钟: string | null; 长?: string }) {
+async function 摆(page: Page, o: { 能改: boolean; 墙钟: string | null; 长?: string; 靠右?: boolean }) {
   await page.evaluate((x) => {
     (window as unknown as { __回: { ok: boolean; error?: string }; __调: unknown; __render: (v: unknown) => void }).__render({ ...x, k: Math.random() });
   }, o);
@@ -146,4 +146,32 @@ it("宽 390：日期 + 钟点弹层不超出视口（左缘 >= 0、右缘 <= 视
   expect(盒.left).toBeGreaterThanOrEqual(0);
   expect(盒.right).toBeLessThanOrEqual(盒.vw);
   await page.close();
+});
+
+async function 量弹层(宽: number, 靠右: boolean) {
+  const page = await 打开(宽);
+  await 摆(page, { 能改: true, 墙钟: null, 靠右 });
+  await page.getByRole("button", { name: "改下一步时间" }).click();
+  await page.locator(`.ant-picker-cell[title="${明天}"]`).waitFor();
+  await page.waitForTimeout(400);
+  const 盒 = await page.evaluate(() => {
+    const 弹 = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)")!.getBoundingClientRect();
+    const 板 = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-panel-container")!.getBoundingClientRect();
+    return { left: Math.min(弹.left, 板.left), right: Math.max(弹.right, 板.right), vw: document.documentElement.clientWidth };
+  });
+  await page.close();
+  return 盒;
+}
+
+it("宽 390、锚点靠右（资料卡那样）：弹层左缘 >= 0、右缘 <= 390", async () => {
+  const 盒 = await 量弹层(390, true);
+  expect(盒.left).toBeGreaterThanOrEqual(0);
+  expect(盒.right).toBeLessThanOrEqual(390);
+});
+
+it("宽 1280、锚点靠右：弹层仍在视口内，且不被手机规则拉成全宽", async () => {
+  const 盒 = await 量弹层(1280, true);
+  expect(盒.left).toBeGreaterThanOrEqual(0);
+  expect(盒.right).toBeLessThanOrEqual(1280);
+  expect(盒.right - 盒.left).toBeLessThan(700);
 });
