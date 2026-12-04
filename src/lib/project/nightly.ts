@@ -36,7 +36,7 @@ import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
-import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
+import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 扫重复咨询待办, 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-state-db";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
@@ -181,7 +181,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("移交作废", () => 挂起移交作废(现在)))
       .then(() => undefined, (e) => console.error("[移交作废] 出错，下一遍再试", e))
       // 挂靠申请 24 小时没人处理往上转一级，到总管理为止（P-挂靠-02）：自己不抛，这里再兜一道
-      .then(() => 盯夜扫任务("挂靠审批", () => 挂靠超时转上级(现在)))
+      .then(() => 盯夜扫任务("挂靠审批", () => 关闭未审完挂靠()))
       .then(() => undefined, (e) => console.error("[挂靠审批] 出错，下一遍再试", e))
       // 重复咨询 v1（E-850）：活跃支待办 30 分钟提醒 / 90 分钟加直属上级；30 天二次新建审批 24 小时升级总管理；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("重复咨询待办", () => 扫重复咨询待办(现在)))
