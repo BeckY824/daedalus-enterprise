@@ -1101,7 +1101,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               showIcon
               className="cr-wide cr-wrap"
               title={名查.提示}
-              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} />}
+              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 />}
             />
           )}
           {一格("联系人", "联系人姓名", <Input aria-label="联系人姓名" status={红("联系人")} value={d.联系人.name} onChange={(e) => 改("联系人", { name: e.target.value })} />, !企业)}

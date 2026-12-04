@@ -37,6 +37,7 @@ async function 清空() {
   await prisma.entNotice.deleteMany();
   await prisma.entDupeHit.deleteMany();
   await prisma.entRepeatTodo.deleteMany();
+  await prisma.entRepeatEntry.deleteMany();
   await prisma.entRepeatCreateGate.deleteMany();
   await prisma.entScanQuery.deleteMany();
   await prisma.entScanTrigger.deleteMany();

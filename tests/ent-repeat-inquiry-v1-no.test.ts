@@ -96,3 +96,18 @@ describe("确认卡「否」放行", () => {
     expect(await prisma.entRepeatCreateGate.count({ where: { userId: 录入人, numberValue: 号码, status: "待审批" } })).toBe(1);
   });
 });
+
+describe("确认重复咨询：建档向导来源材料兜底（服务端）", () => {
+  it("向导来源缺渠道 / 联系人 / 聊了什么任一样 → 拒（台账不改）；齐了过；不带来源（首页 AI 卡、客户表单）选填不拦", async () => {
+    const hit = await 造撞号();
+    const 缺 = await 确认重复咨询(hit.id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "  " }, "建档向导");
+    expect(缺).toMatchObject({ ok: false, error: expect.stringContaining("联系人、聊了什么") });
+    expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: hit.id } })).repeatChoice).toBeNull();
+    // 不带来源：原本选填，不拦
+    const 无源 = await 确认重复咨询(hit.id, true, undefined, {});
+    expect(无源.ok).toBe(true);
+    const hit2 = await 造撞号();
+    const 齐 = await 确认重复咨询(hit2.id, true, undefined, { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" }, "建档向导");
+    expect(齐.ok).toBe(true);
+  });
+});

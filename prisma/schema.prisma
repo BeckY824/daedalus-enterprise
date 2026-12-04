@@ -2680,6 +2680,19 @@ model EntRepeatTodo {
   @@index([projectId])
 }
 
+/// E-850 重复咨询活跃支写的沟通是谁录入的（结构化存，判重复提交用）：沟通正文里不再写录入人 id（时间线、导出、AI 读沟通都会露出）。一条沟通一行，不建外键
+model EntRepeatEntry {
+  followUpId String   @id
+  /// 录入人（触发重复咨询的人）
+  userId     String
+  customerId String
+  /// 沟通记到谁名下（撞号那一刻的现负责人）
+  ownerId    String
+  createdAt  DateTime @default(now())
+
+  @@index([userId, customerId, createdAt])
+}
+
 /// E-850 同一号码 30 天内第二次新建：拦下转新建人的直属上级审批，24 小时没处理给总管理。不建外键
 model EntRepeatCreateGate {
   id          String    @id @default(cuid())

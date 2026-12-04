@@ -59,7 +59,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
     set忙(true);
     set话(null);
     try {
-      const r = await 确认重复咨询(露出.撞号id!, 是, 理由, 材料);
+      const r = await 确认重复咨询(露出.撞号id!, 是, 理由, 材料, 材料必填 ? "建档向导" : undefined);
       if (!r.ok) return void set话({ 错: true, 字: r.error });
       set已选(是 ? "确认重复咨询" : "填理由新建");
       set话({ 错: false, 字: r.提示 });

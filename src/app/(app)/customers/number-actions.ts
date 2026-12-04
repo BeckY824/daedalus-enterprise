@@ -22,6 +22,7 @@ import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources"
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
@@ -117,13 +118,18 @@ export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示
  * 撞号确认卡「这次是不是重复咨询」（E-850 v1，取代「申请挂靠」）：是 → 记台账并按客户当前状态走分支（活跃 / 沉睡 · 即将回收 / 公海）；
  * 材料 = 这次录入的渠道、联系人、原文（备注），服务端规整后随沟通推给负责人。否 → 理由必填，记台账后放行新建。和新建同一道挡：没业务角色、只读管理员不行。不在公海的客户才有这张卡（公海照领取 / 分配走）
  */
-export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string, 材料?: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null }): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string, 材料?: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null }, 来源?: "建档向导"): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: false, error: "企业版才有重复咨询确认" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
+    // 建档向导来源：渠道 / 联系人 / 聊了什么缺一样就拒（前端同一道挡，这里兜底直接调接口的）；首页 AI 卡、客户表单原本选填，不带来源就不拦
+    if (是 && 来源 === "建档向导") {
+      const 缺 = 录入材料缺的(规整材料(材料));
+      if (缺.length) return { ok: false, error: 材料没填话(缺) };
+    }
     const 记 = await 记撞号确认(String(撞号id ?? ""), me.id, !!是, 理由);
     if (!记.ok) return 记;
     if (!是) return { ok: true, 提示: "已记下「不是同一客户」的理由，可以继续新建", 可新建: true };

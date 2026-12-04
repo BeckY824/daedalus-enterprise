@@ -15,9 +15,9 @@ describe("录入材料缺的", () => {
   it("提示话写明缺的项", () => {
     expect(材料没填话(["渠道", "聊了什么"])).toContain("渠道、聊了什么");
   });
-  it("向导两处撞号确认卡都带材料必填，卡里「是」先查再交", () => {
+  it("向导三处撞号确认卡（号码撞号两处 + 名称撞号一处）都带材料必填，卡里「是」先查再交", () => {
     const w = readFileSync("src/app/(app)/projects/new/ProjectWizard.tsx", "utf8");
-    expect((w.match(/取材料=\{取录入材料\} 材料必填/g) ?? []).length).toBe(2);
+    expect((w.match(/取材料=\{取录入材料\} 材料必填/g) ?? []).length).toBe(3);
     const a = readFileSync("src/app/(app)/projects/new/AttachEntry.tsx", "utf8");
     expect(a.indexOf("录入材料缺的(材料)")).toBeGreaterThan(0);
     expect(a.indexOf("录入材料缺的(材料)")).toBeLessThan(a.indexOf("确认重复咨询(露出.撞号id!"));

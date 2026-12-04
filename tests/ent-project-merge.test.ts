@@ -30,6 +30,7 @@ import { 改节点, 删项目, 只有负责人改进程 } from "@/lib/project/db
 import { 复核判死拦 } from "@/lib/project/lead-verify-guard";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
+import { 选重复咨询待办, 扫重复咨询待办 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 type 人 = { id: string; name: string; role: string };
@@ -749,6 +750,43 @@ describe("重复咨询二选一待办（E-850）", () => {
     const r = await 撤回项目合并(prisma, mergeId, 乙);
     if (!r.ok) throw new Error(r.error);
     expect((await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待选 } })).projectId).toBe(b);
+  });
+
+  it("跨负责人并：B 的待选待办不挪、置「合并结束」（B 负责人选不了、超时扫不到），选过的不动；撤回还原成待选且还在 B", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(丙.id, c);
+    const 待办 = (status: string) => raw.entRepeatTodo.create({ data: { customerId: c, projectId: b, ownerId: 丙.id, triggerUserId: 乙.id, status, dueAt: new Date(Date.now() - 天), nextRemindAt: new Date(Date.now() + 天), remindCount: 2 } }).then((x) => x.id);
+    const 待选 = await 待办("待选");
+    const 选过 = await 待办("自己继续跟");
+    const r = await 执行项目合并(prisma, a, b, 老板, { 已核未开票: true, 跨负责人: { 申请id: null, 发起人id: 老板.id, 确认人id: 老板.id, 发起方式: "本人发起", 确认人层级: "系统管理员" } });
+    if (!r.ok) throw new Error(r.error);
+    const 现 = await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待选 } });
+    expect(现).toMatchObject({ projectId: b, status: "合并结束", nextRemindAt: null });
+    expect((await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 选过 } })).status).toBe("自己继续跟");
+    // B 负责人选不了；超时扫描不会把任何人加进 A
+    expect(await 选重复咨询待办(丙, 待选, { 邀请: 老板.id })).toMatchObject({ ok: false });
+    await 扫重复咨询待办();
+    expect(await raw.projectMember.count({ where: { projectId: a } })).toBe(0);
+    const u = await 撤回项目合并(prisma, r.mergeId, 老板);
+    if (!u.ok) throw new Error(u.error);
+    expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待选 } })).toMatchObject({ projectId: b, status: "待选", remindCount: 2 });
+  });
+
+  it("同负责人、A 上已有待选：留 A 的，B 的置「合并结束」；撤回还原 B 的待选", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(乙.id, c);
+    const 建 = (projectId: string) => raw.entRepeatTodo.create({ data: { customerId: c, projectId, ownerId: 乙.id, triggerUserId: 丙.id, dueAt: new Date(Date.now() + 天) } }).then((x) => x.id);
+    const 甲待 = await 建(a);
+    const 乙待 = await 建(b);
+    const mergeId = await 并(a, b, 乙);
+    expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 甲待 } })).toMatchObject({ projectId: a, status: "待选" });
+    expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 乙待 } })).toMatchObject({ projectId: b, status: "合并结束" });
+    const r = await 撤回项目合并(prisma, mergeId, 乙);
+    if (!r.ok) throw new Error(r.error);
+    expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 乙待 } })).toMatchObject({ projectId: b, status: "待选" });
+    expect((await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 甲待 } })).projectId).toBe(a);
   });
 });
 

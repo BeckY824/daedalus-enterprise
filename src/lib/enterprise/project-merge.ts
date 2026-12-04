@@ -369,6 +369,8 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
 /* ───────────────────────── 执行 ───────────────────────── */
 
 const 已解决 = "已解决";
+/** 重复咨询待办因项目合并结束的状态（不再提醒、不被超时扫描加人；撤回合并还原成待选） */
+export const 待办合并结束 = "合并结束";
 /** 挪的表：Prisma 模型名 → 主键、指项目的列、额外条件 */
 const 挪表 = [
   ["followUpProject", "followUpId", "projectId", {}],
@@ -379,8 +381,7 @@ const 挪表 = [
   ["entCoachRecording", "id", "projectId", {}],
   ["entCoachTopic", "id", "projectId", {}],
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
-  // E-850 重复咨询二选一待办：没选的（待选）跟着项目走，负责人在 A 的待办里接着选；选过的是历史，留在 B
-  ["entRepeatTodo", "id", "projectId", { status: "待选" }],
+  // E-850 重复咨询二选一待办（entRepeatTodo）不在这张表里，单独处理（挪重复咨询待办）：同负责人没选的跟着走，跨负责人 / A 已有待选的置「合并结束」
   ["entExternalRef", "id", "targetId", { entity: "opportunity" }],
 ] as const;
 const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "customerId"]] as const;
@@ -398,7 +399,7 @@ const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "custome
  *   A 也在潜客培育：B 的这些未完成计划改指 A（记进 改指，撤回改回 B）；A 不在：撤掉（硬删 + 操作日志），撤回合并不重建。人手加的计划（autoBy 空）一概不动
  */
 const 计划键 = "followPlan.projectId";
-const 主键of: Record<string, string> = Object.fromEntries([...挪表.map(([t, 键]) => [t, 键]), ...去重表.map(([t]) => [t, "id"]), ["followPlan", "id"]]);
+const 主键of: Record<string, string> = Object.fromEntries([...挪表.map(([t, 键]) => [t, 键]), ...去重表.map(([t]) => [t, "id"]), ["followPlan", "id"], ["entRepeatTodo", "id"]]);
 const 类叫: Record<string, string> = {
   followUpProject: "沟通", entFollowUpMark: "沟通标记", entFollowUpMeta: "沟通编号", attachment: "附件", entCoachRecording: "录音", entCoachTopic: "点评",
   entBlocker: "卡点", followPlan: "培育计划", entExternalRef: "老系统对照", projectContact: "项目联系人", projectCustomer: "项目关联客户", project: "被并掉的项目",
@@ -416,6 +417,8 @@ export type 项目合并明细 = {
   改指: Record<string, string[]>;
   /** 去重删掉的整行，撤回时建回 */
   删掉: { projectContact: Record<string, unknown>[]; projectCustomer: Record<string, unknown>[] };
+  /** E-850 置成「合并结束」的重复咨询待办（跨负责人并：B 负责人不能借待办在 A 上加组员；A 已有待选：留 A 的）。撤回时还原回待选；旧单没有这一项 */
+  待办结束?: { id: string; nextRemindAt: string | null; remindCount: number }[];
   /** 被并掉的项目合并时的组员名单（只留痕：组员行合并、撤回都不动，不并进留下的项目，E-331 必改 3） */
   被并组员: { userId: string; name: string; roleId: string | null; inviteStatus: string }[];
   /** E-335 一.4：合并人勾过「两个项目都还没开票」的自查留痕（旧单没有这一项） */
@@ -518,6 +521,28 @@ async function 跨并后补记(tx: Tx, A: 项目行, B: 项目行, mergeId: stri
   });
 }
 
+/**
+ * E-850 重复咨询待办（EntRepeatTodo，ownerId = 撞号那一刻 B 的负责人）：只动 B 上「待选」的，选过的是历史留在 B。
+ *   - 同负责人且 A 上没有待选：改指 A，负责人在 A 的待办里接着选（记进 改指，撤回改回 B）
+ *   - 跨负责人：不挪。挪了 ownerId 仍是 B 的负责人，他能在 A 上「邀请协同」加组员、超时扫描还会把他的直属上级加进 A；置「合并结束」（记进 待办结束，撤回还原成待选）
+ *   - A 上已有待选（同负责人）：留 A 的，B 的置「合并结束」同样记明细
+ * 撤回注意：合并后在 A 上已选过的（邀请协同 / 超时默认协同），选的当时加进 A 的组员留在 A、撤回不动（组员行本来就不随合并撤回动）；待办本身是历史，也留在 A
+ */
+async function 挪重复咨询待办(tx: Tx, A: 项目行, B: 项目行, 明: 项目合并明细, 现在: Date): Promise<void> {
+  const 待 = await tx.entRepeatTodo.findMany({ where: { projectId: B.id, status: "待选" }, select: { id: true, nextRemindAt: true, remindCount: true } });
+  明.改指[键("entRepeatTodo", "projectId")] = [];
+  if (!待.length) return;
+  const 跨 = A.ownerId !== B.ownerId;
+  const A有待选 = !跨 && (await tx.entRepeatTodo.count({ where: { projectId: A.id, status: "待选" } })) > 0;
+  if (!跨 && !A有待选) {
+    明.改指[键("entRepeatTodo", "projectId")] = await 改指(tx, "entRepeatTodo", "id", "projectId", B.id, A.id, { status: "待选" });
+    return;
+  }
+  // 一个项目上待选的待办本来只有一条（建待办时已有就不再建），逐条改
+  for (const t of 待) await tx.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选" }, data: { status: 待办合并结束, decidedAt: 现在, nextRemindAt: null } });
+  明.待办结束 = 待.map((t) => ({ id: t.id, nextRemindAt: t.nextRemindAt?.toISOString() ?? null, remindCount: t.remindCount }));
+}
+
 async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Date): Promise<项目合并完> {
   const 条数 = await 数条数(tx, B.id);
   const 名们 = await 重复线索名们(tx);
@@ -530,6 +555,7 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
   };
 
   for (const [t, 主键, 列, 加] of 挪表) 明.改指[键(t, 列)] = await 改指(tx, t, 主键, 列, B.id, A.id, 加);
+  await 挪重复咨询待办(tx, A, B, 明, 现在);
   // B 判 MQL 不合格建的培育计划（E-396）：A 也在潜客培育就改指 A，不然撤掉（B 结束为重复线索，计划没处挂）；撤了的撤回合并不重建
   if (在潜客培育(A.node)) 明.改指[计划键] = await 改指(tx, "followPlan", "id", "projectId", B.id, A.id, { autoBy: 培育计划来源, done: false });
   else await 撤培育计划(tx, me, B.id);
@@ -756,6 +782,11 @@ export async function 在事务里撤回项目合并(
         else if (r[列] !== A.id) 记(t, id, 改过话);
       }
     }
+  }
+
+  // E-850 因合并置「合并结束」的重复咨询待办：还是「合并结束」的才还原回待选（合并后又被人动过的不碰）
+  for (const t of 明.待办结束 ?? []) {
+    await tx.entRepeatTodo.updateMany({ where: { id: t.id, projectId: B.id, status: 待办合并结束 }, data: { status: "待选", decidedAt: null, nextRemindAt: t.nextRemindAt ? new Date(t.nextRemindAt) : null, remindCount: t.remindCount } });
   }
 
   // 去重删掉的整行建回（B 那头已有同一位、人或客户已不在的不建）

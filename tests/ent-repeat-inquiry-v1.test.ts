@@ -130,6 +130,9 @@ describe("活跃支", () => {
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
     const fs = await prisma.followUp.findMany({ where: { customerId: x.客户.id }, select: { content: true } });
     expect(fs.every((f) => f.content?.includes("录入人：乙\n"))).toBe(true);
+    // 守门：沟通正文不带内部 id（时间线、导出、AI 读沟通都会露出正文）；录入人存在结构化表里
+    expect(fs.some((f) => /录入人ID|sales[0-9]/.test(f.content ?? ""))).toBe(false);
+    expect(await prisma.entRepeatEntry.count({ where: { customerId: x.客户.id } })).toBe(2);
     await 触发(x, new Date(T.getTime() + 5 * 分));
     await 以谁的身份("sales4", () => 活跃支重复咨询({ 我: 同名, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 现在: new Date(T.getTime() + 6 * 分) }));
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);

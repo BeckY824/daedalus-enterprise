@@ -735,6 +735,9 @@ const 派生: Record<string, Record<string, string>> = {
     memberUserId: "邀请协同选的人，或超时默认协同加进来的直属上级", remindCount: "已提醒几次，钟上系统加", nextRemindAt: "下次提醒的时刻，系统算（每 30 分钟）",
     dueAt: "90 分钟到点的时刻，系统算", decidedAt: "选定或超时默认的时刻，系统写", createdAt: "系统写",
   },
+  EntRepeatEntry: {
+    followUpId: "那条重复咨询沟通的 id，系统写（一条沟通一行）", userId: "录入的人（重复咨询触发人），系统写", customerId: "撞到的客户，系统写", ownerId: "沟通记到谁名下（撞号那一刻的现负责人），系统写", createdAt: "系统写",
+  },
   EntRepeatCreateGate: {
     numberValue: "撞的号码，系统写", userId: "新建人，当前登录账号", payload: "要新建的内容，系统写", prevAt: "这个号码上一次新建的时刻，系统算",
     approverId: "审批人（新建人的直属上级，24 小时没处理转总管理），系统算", status: "待审批 / 已批准 / 已拒绝：审批人点，系统写",
