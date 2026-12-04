@@ -1002,7 +1002,8 @@ export async function 查重领取复制上一条(类型: string, 值: string, �
   if (typeof 内容 !== "string") return { ok: false, error: "没有要比的内容" };
   const 验 = await 查重领取校验挑客户(类型, 值, me);
   if (!验.ok) return 验;
-  return { ok: true, 复制: await 内容是复制上一条(prisma, { customerId: 验.挑.id, ownerId: me.id, 内容: 内容.slice(0, 20000) }) };
+  // 保存（dedupe-claim.ts 查重领取记沟通）整段包在 看全部 里写标记，读法同范围，不然公海客户的上一条在限定层看不到、提示和固化会分叉
+  return { ok: true, 复制: await 看全部(() => 内容是复制上一条(prisma, { customerId: 验.挑.id, ownerId: me.id, 内容: 内容.slice(0, 20000) })) };
 }
 
 /**
