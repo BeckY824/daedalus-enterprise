@@ -101,6 +101,8 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 
 /** 同一触发人对同一客户的重复咨询幂等窗口（分钟） */
 const 重复提交窗口分钟 = 10;
+/** 判重用录入人 id（同名两人不误判）：内容里单独一行，姓名行只管显示 */
+const 录入人标记前缀 = "录入人ID：";
 
 export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date };
 
@@ -111,11 +113,11 @@ export type 活跃支入参 = { 我: { id: string; name: string }; customerId: s
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, `${录入人标记前缀}${参.我.id}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
     const 重 = await tx.followUp.findFirst({
-      where: { customerId: 参.customerId, ownerId: 参.ownerId, title: `${同号标题}（重复咨询）`, occurredAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) }, content: { contains: `\n录入人：${参.我.name}\n` } },
+      where: { customerId: 参.customerId, ownerId: 参.ownerId, title: `${同号标题}（重复咨询）`, occurredAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) }, content: { contains: `\n${录入人标记前缀}${参.我.id}\n` } },
       orderBy: { occurredAt: "desc" },
       select: { id: true },
     });

@@ -121,6 +121,19 @@ describe("活跃支", () => {
     await 以谁的身份("sales3", () => 活跃支重复咨询({ 我: 丙, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 现在: new Date(T.getTime() + 4 * 分) }));
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
   });
+  it("同名不同人不误判重复（判重用录入人 id）；同一人 10 分钟内再点仍判重", async () => {
+    const x = await 现场();
+    const 同名 = await 人("sales4", "乙", "sales", x.销管.id); // 姓名和 sales2 一样
+    const T = new Date("2026-12-05T02:00:00Z");
+    await 触发(x, T);
+    await 以谁的身份("sales4", () => 活跃支重复咨询({ 我: 同名, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 现在: new Date(T.getTime() + 2 * 分) }));
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
+    const fs = await prisma.followUp.findMany({ where: { customerId: x.客户.id }, select: { content: true } });
+    expect(fs.every((f) => f.content?.includes("录入人：乙\n"))).toBe(true);
+    await 触发(x, new Date(T.getTime() + 5 * 分));
+    await 以谁的身份("sales4", () => 活跃支重复咨询({ 我: 同名, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 现在: new Date(T.getTime() + 6 * 分) }));
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
+  });
   it("无项目分支重复提交：一条沟通、一条通知（通知键按触发人 + 客户 + 日期）", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");

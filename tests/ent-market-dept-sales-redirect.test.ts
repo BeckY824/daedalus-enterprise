@@ -197,13 +197,15 @@ describe("X-165：部门认的市场成员兼销管、兼项目组员（没有�
 describe("E-846 创建人只读视图：钱不给（不是显示 0）", () => {
   it("创建人打开：钱不给 = true、金额 / 成交钱 / 提成 / 回款都没有；转让不逐人列 id，只给「都能看」；负责人本人照旧有钱", async () => {
     const id = await 项目("带钱的", 同事, 普通销售);
-    await prisma.project.update({ where: { id }, data: { amount: 888, contractAmount: 777 } });
+    await prisma.project.update({ where: { id }, data: { amount: 888, contractAmount: 777, contractStatus: "已生效" } });
     当(普通销售);
     const r = await 以谁的身份(普通销售, () => 读项目详情(mocks.user, id));
     if (r.种 !== "有") throw new Error(`读不到：${r.种}`);
     const p = r.props.p;
     expect(p.钱不给).toBe(true);
     expect(JSON.stringify(p)).not.toMatch(/888|777/);
+    // 合同状态一行不摆（给了界面写「—」会被读成没合同）：键都没有
+    expect(p.项目新字段 && "contractStatus" in p.项目新字段).toBeFalsy();
     expect(p.提成 ?? null).toBeNull();
     expect(p.回款们 ?? null).toBeNull();
     expect(p.转后还能看).toBeUndefined();
@@ -212,5 +214,6 @@ describe("E-846 创建人只读视图：钱不给（不是显示 0）", () => {
     if (o.种 !== "有") throw new Error("负责人读不到");
     expect(o.props.p.钱不给).toBeUndefined();
     expect(o.props.p.amount).toBe(888);
+    expect(o.props.p.项目新字段 && "contractStatus" in o.props.p.项目新字段).toBe(true);
   });
 });
