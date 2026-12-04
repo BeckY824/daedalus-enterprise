@@ -55,12 +55,20 @@ describe("离职带走待分配通知：链接按收件人现在看不看得到�
     expect(们[0].link).toBeNull();
   });
 
-  it("收件人是项目创建人（E-846 永远能只读打开自己建的）：即使不在这条线上也带链接", async () => {
+  it("收件人是市场成员创建人（E-846 / E-857 渠道运营等能只读打开自己建的）：即使不在这条线上也带链接", async () => {
     const { c, p } = await 摆(同事);
     await 离职带走待分配通知(离职, 接手, [{ id: p.id, 原: 同事, customerId: c.id }]);
     const 们 = await 收到(同事);
     expect(们).toHaveLength(1);
     expect(们[0].link).toBe(`/projects/${p.id}`);
+  });
+
+  it("收件人是销售创建人（E-857：非市场成员转出后一律看不到）：通知照发，不带链接", async () => {
+    const { c, p } = await 摆(建者);
+    await 离职带走待分配通知(离职, 接手, [{ id: p.id, 原: 建者, customerId: c.id }]);
+    const 们 = await 收到(建者);
+    expect(们).toHaveLength(1);
+    expect(们[0].link).toBeNull();
   });
 
   it("看得到（收件人是接手人的直属上级）：照旧链到项目", async () => {

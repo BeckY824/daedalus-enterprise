@@ -275,22 +275,26 @@ describe("看板接上（list.ts 拆流失组）", () => {
     const 谁 = { id: 市.id, name: 市.name, role: "SALES" };
     const p = await prisma.project.create({ data: { name: "创建人只读重复", customerId: 客户id, ownerId: 管.id, creatorId: 市.id, phase: "线索", node: "线索验证", amount: 999, result: "线索流失", closedAt: T } });
     await 手动关(p.id, T, "无效原因：重复线索");
+    // 渠道运营自己负责的重复线索（金额 100）：算金额，和创建人只读那条（记 0）混在同一个合计里
+    const 自己的 = await prisma.project.create({ data: { name: "渠运自己负责重复", customerId: 客户id, ownerId: 市.id, creatorId: 市.id, phase: "线索", node: "线索验证", amount: 100, result: "线索流失", closedAt: T } });
+    await 手动关(自己的.id, T, "无效原因：重复线索");
     try {
       mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role };
       忘掉企业版范围();
       const d = await 以谁的身份(谁.id, () => 读项目列表(谁, {}, undefined, { 每列: true, 要列表页: false }));
       const 重 = d.看板合计.filter((g) => g.细分 === "重复线索");
-      // E-857 起创建人只读只给市场成员（渠道运营），范围只有自己建的那条：别人负责的 5 条重复线索看不到；我建的那条（999）数算、金额记 0
-      expect(重.reduce((n, g) => n + g.数, 0)).toBe(1);
-      expect(重.reduce((n, g) => n + g.amount, 0)).toBe(0);
+      // E-857 起创建人只读只给市场成员（渠道运营）：别人负责的 5 条重复线索看不到；我建的转出去那条（999）数算、金额记 0；自己负责的那条（100）金额照算 → 混合合计 2 条 / 100 元
+      expect(重.reduce((n, g) => n + g.数, 0)).toBe(2);
+      expect(重.reduce((n, g) => n + g.amount, 0)).toBe(100);
       const 列 = await 以谁的身份(谁.id, () => 读看板一列(谁, {}, 流失细分列键.重复线索, 0, 20));
-      expect(列?.总).toBe(1);
+      expect(列?.总).toBe(2);
       expect(列?.行.find((r) => r.id === p.id)?.amount).toBe(0);
+      expect(列?.行.find((r) => r.id === 自己的.id)?.amount).toBe(100);
     } finally {
       mocks.user = { ...mocks.user, id: 管.id, name: 管.name, role: 管.role };
       忘掉企业版范围();
-      await prisma.projectNodeLog.deleteMany({ where: { projectId: p.id } });
-      await prisma.project.delete({ where: { id: p.id } });
+      await prisma.projectNodeLog.deleteMany({ where: { projectId: { in: [p.id, 自己的.id] } } });
+      await prisma.project.deleteMany({ where: { id: { in: [p.id, 自己的.id] } } });
       await prisma.entMember.deleteMany({ where: { userId: 市.id } });
       await prisma.user.delete({ where: { id: 市.id } });
     }

@@ -176,13 +176,17 @@ async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ i
   try {
     const 近 = new Date(Date.now() - 撞号预警.合并分钟 * 60_000);
     const 写 = async (tx: Pick<typeof prisma, "entDupeHit">) => {
-      const 有 = await tx.entDupeHit.findFirst({
-        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 },
-          // 没带入口的（首页「+」查重等）不并进建档向导那一行：并了，首页点「是」会被当成向导来源要材料；向导后查才并进首页那行（下面升成建档向导）
-          ...(d.entry ? {} : { entry: null }) },
+      const 找 = (入口: { entry: string | null } | Record<string, never>) => tx.entDupeHit.findFirst({
+        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 }, ...入口 },
         orderBy: { createdAt: "desc" },
         select: { id: true, action: true, result: true, unbuilt: true, entry: true },
       });
+      // 只有「拦截」（查重那一下）按入口分行：没带入口的（首页「+」查重等）不并进建档向导那一行——并了，首页点「是」会被当成向导来源要材料。
+      // 带入口的写入先找同入口的那一行，找不到再退到没带入口的行（向导后查才并进首页那行、升成建档向导；不碰别的入口的行，防「向导→首页→向导」把首页行升级）。
+      // 「结果更新」（出口 C 新建线索、写进现有项目、没建）不带入口：并进最近那一行，不另起一行（否则向导行停在「拦截」、台账裂两行、预警多算）
+      const 有 = d.entry
+        ? (await 找({ entry: d.entry })) ?? (await 找({ entry: null }))
+        : await 找(d.result !== "拦截" ? {} : { entry: null });
       if (有) {
         // 查重按钮记的「拦截」，保存时写进了现有项目 / 新建了线索：改成后者
         const data = {
