@@ -59,15 +59,24 @@ const 自领们 = db.prepare('SELECT at FROM "ProjectNodeLog" WHERE projectId = 
 // 手动换负责人不加 transfers、anchorAt 也不变（reply-overdue.ts 手动换人那支）：自建 u1 → 手动换给 u2 → 换回 u1，transfers 仍 0、holder = creator，
 // 看着像链首其实不是。所以起点之后有「转给现持有人」的 transfer 留痕就不动
 const 转入们 = db.prepare('SELECT at FROM "ProjectNodeLog" WHERE projectId = ? AND kind = \'transfer\' AND toOwnerId = ?');
+// 时刻解析不出而被排除的条数（起点 anchorAt 或转入留痕 at 读不出来）：宁可不动，但要单独说，免得悄悄少重置
+let 解析不出 = 0;
 const 要重置 = (候选: 链行[]): 链行[] => 候选.filter((r) => {
   const 起 = 毫秒(r.anchorAt);
-  if (起 === null || Number(r.transfers) !== 0) return false; // 只认链上第一位（没被转过）
-  if ((转入们.all(r.projectId, r.holderId) as { at: unknown }[]).some((x) => { const t = 毫秒(x.at); return t === null || t > 起; })) return false; // 起点之后被转回来的，不是链首
+  if (起 === null) { if (Number(r.transfers) === 0) 解析不出++; return false; }
+  if (Number(r.transfers) !== 0) return false; // 只认链上第一位（没被转过）
+  if ((转入们.all(r.projectId, r.holderId) as { at: unknown }[]).some((x) => { const t = 毫秒(x.at); if (t === null) 解析不出++; return t === null || t > 起; })) return false; // 起点之后被转回来的，不是链首
   if (r.holderId === r.creatorId && 毫秒(r.createdAt) === 起) return true; // 自建
   return (自领们.all(r.projectId, r.holderId, r.holderId) as { at: unknown }[]).some((x) => 毫秒(x.at) === 起); // 自领
 });
 const 读现 = () => db.prepare('SELECT value FROM "Setting" WHERE key = ?').get(首条起键) as { value: string } | undefined;
-const 读候选 = (): 链行[] => 要重置(候选查.all() as 链行[]);
+const 读候选 = (): 链行[] => { 解析不出 = 0; return 要重置(候选查.all() as 链行[]); };
+const 报解析不出 = () => {
+  if (!解析不出) return;
+  const 话 = `at 解析不出而排除 ${解析不出} 条（起点或转入留痕时间读不出，未重置，请人工核对）`;
+  console.log(话);
+  追加(`# ${话}\n`);
+};
 
 const 追加 = (t: string) => { if (日志路径) fs.appendFileSync(日志路径, t); };
 // 追加不覆盖：写完再跑一遍（幂等再跑 / 空跑）清单是空的，覆盖会丢回滚依据；首行带启用时刻旧值（--force 时要用）
@@ -80,26 +89,42 @@ const 摘要of = (现: { value: string } | undefined, 链: 链行[]) => ({ 库: 
 
 if (空跑) {
   const 现 = 读现(), 已有 = !!(现 && 有效(现.value)), 链 = 读候选();
+  if (已有 && !强) {
+    const 话 = "以下清单不会执行：库里已有启用时刻，不加 --force 不写也不重置";
+    console.log(话);
+    追加(`# ${话}\n`);
+  }
   头(new Date(), 现, 链);
+  报解析不出();
   console.log(JSON.stringify({ ...摘要of(现, 链), 结果: !已有 || 强 ? "空跑：会写启用时刻并重置上面这些链" : "空跑：已有启用时刻，不会写也不会重置（加 --force 才重来）" }));
   process.exit(0);
+}
+// 先试写一次日志（追加表头行）：写不进就退出码 2、不进事务，免得改了库却落不了回滚依据
+try {
+  追加(`# ${new Date().toISOString()} ${库路径} 开始（日志可写）\n`);
+} catch (e) {
+  console.error(`--log 文件写不进：${(e as Error).message}`);
+  process.exit(2);
 }
 // since / updatedAt 跟 EntReplyOverdue 自己列里已有行同一种存法（Prisma 在 SQLite 里存毫秒整数；老库个别是文本）；Setting.updatedAt 同它
 const 样 = db.prepare('SELECT typeof(since) AS t FROM "EntReplyOverdue" WHERE since IS NOT NULL LIMIT 1').get() as { t: string } | undefined;
 const 存 = (d: Date): number | string => (样?.t === "text" ? d.toISOString() : d.getTime());
 // 先拿写锁再读候选、取时刻：读到的清单和启用时刻都在锁内，老服务写不进来；下面的守卫只做兜底
 db.exec("BEGIN IMMEDIATE");
+let 事务中 = true;
 try {
   const 现 = 读现(), 已有 = !!(现 && 有效(现.value));
   if (已有 && !强) {
+    追加(`# ${new Date().toISOString()} ${库路径} 已有启用时刻，未改 启用时刻旧值=${现!.value}\n`); // 先写日志再 COMMIT
     db.exec("COMMIT");
-    追加(`# ${new Date().toISOString()} ${库路径} 已有启用时刻，未改 启用时刻旧值=${现!.value}\n`);
+    事务中 = false;
     console.log(JSON.stringify({ ...摘要of(现, []), 结果: "已存在，未覆盖、链未重置" }));
     process.exit(0);
   }
   const 链 = 读候选();
   const 时刻 = new Date();
   头(时刻, 现, 链);
+  报解析不出();
   db.prepare('INSERT INTO "Setting" (key, value, "updatedAt") VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, "updatedAt" = excluded."updatedAt"')
     .run(首条起键, JSON.stringify(时刻.toISOString()), 存(时刻));
   const 改 = db.prepare('UPDATE "EntReplyOverdue" SET since = ?, overdueAt = NULL, overdue2At = NULL, "updatedAt" = ? WHERE projectId = ? AND stoppedAt IS NULL AND holderId = ? AND since IS ? AND transfers = 0');
@@ -119,9 +144,13 @@ try {
   }
   console.log(`实际重置 ${改了} 条（读到 ${链.length} 条）`);
   db.exec("COMMIT");
+  事务中 = false;
   console.log(JSON.stringify({ ...摘要of(现, 链), 结果: 已有 ? "已覆盖并重置链" : "已写入并重置链", [首条起键]: 时刻.toISOString() }));
 } catch (e) {
-  db.exec("ROLLBACK");
-  追加("# 异常已回滚，上面的「已改」行作废\n");
+  // 只在事务还开着时回滚；回滚 / 落日志再出错不盖掉原因
+  if (事务中) {
+    try { db.exec("ROLLBACK"); } catch (e2) { console.error(`回滚也失败：${(e2 as Error).message}`); }
+    try { 追加("# 异常已回滚，上面的「已改」行作废\n"); } catch { /* 日志写不进也不盖原因 */ }
+  }
   throw e;
 }

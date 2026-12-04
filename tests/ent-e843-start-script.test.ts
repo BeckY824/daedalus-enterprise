@@ -3,7 +3,7 @@
  * 已停的链、约了回复时间的链、分配 / 转来的链、别的阶段的不动；已有启用时刻整个不动（幂等）；--force 才重来
  */
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import os from "node:os";
@@ -88,9 +88,54 @@ describe("ent-first-valid-start.ts", () => {
     expect(全).not.toMatch(/已改 (换走又换回|自领换回|接手人)/);
     expect((全.match(/^已改 /gm) ?? []).length).toBe(4);
     expect(跑().结果).toBe("已存在，未覆盖、链未重置");
+    // ③ 已有启用时刻、不加 --force 的空跑：清单前注明不会执行；日志里也有
+    const 空二 = execFileSync("npx", ["tsx", "scripts/ent-first-valid-start.ts", 库, "--dry-run", "--log", 日志], { encoding: "utf8", cwd: path.join(__dirname, "..") });
+    expect(空二.indexOf("不会执行")).toBeGreaterThanOrEqual(0);
+    expect(空二.indexOf("不会执行")).toBeLessThan(空二.indexOf('"会重置的链"'));
     expect(读().启).toBe(启);
     expect(跑("--force").结果).toBe("已覆盖并重置链");
     expect(new Date(读().启!).getTime()).toBeGreaterThanOrEqual(起);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
+
+  const 起库 = (时刻: unknown) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fvstart2-"));
+    const 库 = path.join(dir, "t.db");
+    const d = new DatabaseSync(库);
+    d.exec(`
+      CREATE TABLE "Setting" ("key" TEXT NOT NULL PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" DATETIME NOT NULL);
+      CREATE TABLE "Project" ("id" TEXT PRIMARY KEY, "ownerId" TEXT, "creatorId" TEXT, "phase" TEXT, "result" TEXT, "deletedAt" DATETIME, "replyStartAt" DATETIME, "replyEndAt" DATETIME, "createdAt" DATETIME, "importedAt" DATETIME);
+      CREATE TABLE "EntMember" ("userId" TEXT PRIMARY KEY, "bizRole" TEXT);
+      CREATE TABLE "ProjectNodeLog" ("id" TEXT PRIMARY KEY, "projectId" TEXT, "userId" TEXT, "kind" TEXT, "toOwnerId" TEXT, "at" DATETIME);
+      CREATE TABLE "EntReplyOverdue" ("projectId" TEXT PRIMARY KEY, "anchorAt" DATETIME, "holderId" TEXT, "transfers" INTEGER NOT NULL DEFAULT 0, "since" DATETIME, "overdueAt" DATETIME, "overdue2At" DATETIME, "stoppedAt" DATETIME, "updatedAt" DATETIME);
+    `);
+    d.prepare('INSERT INTO "EntMember" VALUES (?,?)').run("u1", "sales");
+    d.prepare('INSERT INTO "Project" (id, ownerId, creatorId, phase, createdAt) VALUES (?,?,?,?,?)').run("坏时间", "u1", "u1", "线索", 1);
+    d.prepare('INSERT INTO "EntReplyOverdue" (projectId, anchorAt, holderId, since, updatedAt) VALUES (?,?,?,?,?)').run("坏时间", 时刻, "u1", 1, 1);
+    d.close();
+    return { dir, 库 };
+  };
+  const 跑err = (库: string, ...参: string[]) => spawnSync("npx", ["tsx", "scripts/ent-first-valid-start.ts", 库, ...参], { encoding: "utf8", cwd: path.join(__dirname, "..") });
+
+  it("--log 写不进：退出码 2、不进事务、库没动", () => {
+    const { dir, 库 } = 起库(1);
+    const r = 跑err(库, "--log", path.join(dir, "不存在的目录", "x.log"));
+    expect(r.status).toBe(2);
+    const x = new DatabaseSync(库);
+    expect(x.prepare('SELECT COUNT(*) AS n FROM "Setting"').get()).toMatchObject({ n: 0 });
+    x.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
+
+  it("起点时刻解析不出而被排除：单独打印并写进日志（空跑和写入都说）", () => {
+    const { dir, 库 } = 起库("不是时间");
+    const 日志 = path.join(dir, "x.log");
+    const 空 = 跑err(库, "--dry-run", "--log", 日志);
+    expect(空.stdout).toContain("at 解析不出而排除 1 条");
+    expect(fs.readFileSync(日志, "utf8")).toContain("at 解析不出而排除 1 条");
+    const 写 = 跑err(库, "--log", 日志);
+    expect(写.status).toBe(0);
+    expect(写.stdout).toContain("at 解析不出而排除 1 条");
     fs.rmSync(dir, { recursive: true, force: true });
   }, 120_000);
 });
