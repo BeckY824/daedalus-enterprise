@@ -55,8 +55,7 @@ it("系统管理员新增：能选销售教练；选了教练销售类灰掉并�
     await 项(page, "销售教练").click();
     // 选了教练：销售成员、销售管理、渠运、市场管理、项目运营灰掉，那行写为什么；总管理、管理员（只读管理员）照样能选
     for (const r of ["销售成员", "销售管理", "市场管理"]) {
-      expect(await 灰(page, r)).toBe(true);
-      expect(await 项(page, r).innerText()).toMatch(/销售教练不能兼.*分两个账号/);
+      expect(await 灰(page, r)).toBe(false);
     }
     expect(await 灰(page, "总管理")).toBe(false);
     expect(await 灰(page, "管理员")).toBe(false);
@@ -95,8 +94,7 @@ it("先选了销售成员：销售教练灰掉", async () => {
     await page.getByRole("button", { name: /新增成员/ }).click();
     await 展开(page);
     await 项(page, "销售成员").click();
-    expect(await 灰(page, "销售教练")).toBe(true);
-    expect(await 项(page, "销售教练").innerText()).toMatch(/销售教练不能兼销售成员/);
+    expect(await 灰(page, "销售教练")).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 慢);

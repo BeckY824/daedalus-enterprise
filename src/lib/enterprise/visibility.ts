@@ -32,7 +32,7 @@ import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建�
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 教练看全部, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -83,6 +83,11 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   // 停用的人留在他停用前上级的链里（审核 11-18 权限 P1-12 · 统计 P2-6，M-公海-50）：停用前直属上级是我或我管的人，他名下的我看得到、数得到；
   // 只看——接手走离职交接（P-转-14）。分配候选、接手人、下拉照旧只认在职的（org.成员）
   for (const [离职, 上] of org.离职上级 ?? []) if (写.has(上)) 读.add(离职);
+  // 兼教练（E-821）：教练给的看全部——所有人名下的都读得到（只读，写仍只有上面那一圈）；停用的人名下的在 算 里按全部账号补
+  if (教练看全部({ id: 我 }, org)) {
+    for (const x of org.成员.keys()) 读.add(x);
+    for (const x of org.离职上级?.keys() ?? []) 读.add(x);
+  }
   return 读.size > 写.size ? { 写: [...写], 读: [...读] } : { 写: [...写] };
 }
 
@@ -263,6 +268,11 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   }
   const 范围 = 组织范围of(org, 我.role, id);
   if (!范围) return null;
+  // 兼教练：停用账号名下的客户也读得到（教练看全部）
+  if (教练看全部({ id }, org)) {
+    const 全 = new Set([...(范围.读 ?? 范围.写), ...users.map((u) => u.id)]);
+    if (全.size > 范围.写.length) 范围.读 = [...全];
+  }
   const 回避 = await 公海回避of(db, id);
   const 带回避 = 回避 ? { 公海回避: 回避 } : {};
   const 类别 = 管理员类别们of(org, id);

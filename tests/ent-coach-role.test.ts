@@ -284,19 +284,22 @@ describe("电话对教练藏（Q9）", () => {
   });
 });
 
-describe("不兼销售类角色（Q10）", () => {
-  it("纯判定：兼销售、销管、渠运、市管、组员都不行；兼总管理、管理员可以", () => {
-    for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"]) expect(角色组合问题(["coach", r])).toMatch(/销售教练不能兼/);
+describe("教练可兼别的角色（E-821 废 P-教练-09，权限取并集）", () => {
+  it("纯判定：兼销售、销管、渠运、市管、组员都能存；管理员一票否决照旧", () => {
+    for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"]) expect(角色组合问题(["coach", r])).toBeNull();
+    expect(角色组合问题(["admin", "sales"])).toBe("只读管理员不兼其他业务角色");
     expect(角色组合问题(["coach", "director"])).toBeNull();
     expect(角色组合问题(["coach", "admin"])).toBeNull();
     expect(角色组合问题(["sales", "marketing_mgr"])).toBeNull();
   });
 
-  it("服务端 设成员 挡住，库里不变；单设教练能存", async () => {
+  it("服务端 设成员 能存教练兼销售；单设教练也能存", async () => {
     登录.user = { ...登录.user, id: 老板, name: 老板, role: "SALES" };
     const r = await 设成员(外销, { bizRole: ["coach", "sales"] });
-    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/销售教练不能兼销售成员/) });
-    expect((await raw.entMember.findUniqueOrThrow({ where: { userId: 外销 } })).bizRole).toBe("sales");
+    expect(r.ok).toBe(true);
+    expect((await raw.entMember.findUniqueOrThrow({ where: { userId: 外销 } })).bizRole).toMatch(/coach/);
+    await raw.entMember.update({ where: { userId: 外销 }, data: { bizRole: "sales" } });
+    忘掉企业版范围();
     const r2 = await 设成员(内销, { bizRole: ["coach"] });
     expect(r2.ok).toBe(true);
     expect((await raw.entMember.findUniqueOrThrow({ where: { userId: 内销 } })).bizRole).toBe("coach");

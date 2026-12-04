@@ -160,7 +160,12 @@ export async function 客户名索引式(词: string): Promise<string | null> {
 export async function 号码藏着(userId?: string): Promise<boolean> {
   if (!企业版()) return false;
   const { 字段权限of } = await import("./enterprise/field-perm");
-  return (await 字段权限of(userId))("电话") === "藏";
+  if ((await 字段权限of(userId))("电话") === "藏") return true;
+  // 兼教练（E-821）：号码只对别的角色给得到的客户放开，按号码搜会试出别的客户的号码，所以不按号码搜
+  const { 兼教练可见号码 } = await import("./enterprise/coach-union-phone");
+  let id = userId;
+  if (id === undefined) { try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch { return false; } }
+  return (await 兼教练可见号码(id)) !== null;
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */

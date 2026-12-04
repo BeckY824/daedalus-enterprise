@@ -81,12 +81,8 @@ describe("系统管理员新增", () => {
     expect((await prisma.auditLog.findFirst({ where: { entity: "User", action: "create", entityId: plain2.id } }))?.summary).toContain("新建成员「plain2」");
   });
 
-  it("教练兼销售类、只读管理员兼销售、乱填的角色：拒，一行不写", async () => {
+  it("只读管理员兼销售、乱填的角色：拒，一行不写（教练兼销售类 E-821 起能存）", async () => {
     当(系统);
-    for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"]) {
-      const res = await saveUser(新(`bad-${r.replace("_", "-")}`, ["coach", r]));
-      expect(res).toMatchObject({ ok: false, error: expect.stringMatching(/销售教练不能兼.*分两个账号/) });
-    }
     expect(await saveUser(新("bad-adm", ["admin", "sales"]))).toMatchObject({ ok: false, error: "只读管理员不兼其他业务角色" });
     expect(await saveUser(新("bad-x", ["boss"]))).toMatchObject({ ok: false, error: "没有这个角色" });
     expect(await prisma.user.count({ where: { email: { startsWith: "bad-" } } })).toBe(0);
@@ -132,14 +128,14 @@ describe("不是系统管理员", () => {
 });
 
 describe("下拉灰掉的规则和服务端同一份", () => {
-  it("选了教练：销售类灰掉、说明换成原因；总管理、管理员不灰。选了销售：教练灰掉", () => {
+  it("选了教练：销售类不再灰掉（E-821）；总管理、管理员不灰。选了销售：教练也不灰", () => {
     const 教 = new Map(业务角色选项(["coach"], true).map((o) => [o.value, o]));
     for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"] as const) {
-      expect(教.get(r)).toMatchObject({ disabled: true, 说明: expect.stringMatching(/销售教练不能兼/) });
+      expect(教.get(r)?.disabled).toBe(false);
     }
     expect(教.get("director")?.disabled).toBe(false);
     expect(教.get("admin")?.disabled).toBe(false);
-    expect(new Map(业务角色选项(["sales"], true).map((o) => [o.value, o])).get("coach")?.disabled).toBe(true);
+    expect(new Map(业务角色选项(["sales"], true).map((o) => [o.value, o])).get("coach")?.disabled).toBe(false);
     expect(new Map(业务角色选项(["admin"], true).map((o) => [o.value, o])).get("coach")?.disabled).toBe(false);
   });
 });

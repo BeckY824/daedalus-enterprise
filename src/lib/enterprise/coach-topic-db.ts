@@ -19,7 +19,7 @@ import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, type 主题项目, type 发起身份, type 主题状态,
 } from "./coach-topic";
-import { 能看项目, 权限项目选, 是教练, type 谁 } from "./permissions";
+import { 能看项目, 权限项目选, 有教练身份, type 谁 } from "./permissions";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, 删主题的录音文件, type 录音给界面 } from "./coach-rec-db";
 import { 能听原声, 给人看的文字 } from "./coach-rec";
@@ -261,7 +261,7 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
   const 原 = await defaultClient.entCoachRecording.findUnique({ where: { id: r.id }, select: { draftTitle: true, draftBody: true, transcript: true, updatedAt: true } });
   const 原文们 = [原?.draftTitle, 原?.draftBody, 原?.transcript];
   const 还原 = (x: unknown) => (typeof x === "string" ? 打码还原(x, 原文们) : x);
-  const 教练 = 是教练(me, await 读组织());
+  const 教练 = 有教练身份(me, await 读组织());
   const 改后 = 教练 ? { title: 还原(输入.title), body: 还原(输入.body) } : { title: 输入.title, body: 输入.body };
   // 确认框开着时这条在别处重新整理过、原号码没了：打码段换不回去，拒发（3703 实操跟进）
   if (教练 && (!原 || 版本变了(输入.版本, 原.updatedAt)) && (有对不上的码(改后.title, 原文们) || 有对不上的码(改后.body, 原文们))) return { ok: false, error: 内容变了话, 状态: 412 };
