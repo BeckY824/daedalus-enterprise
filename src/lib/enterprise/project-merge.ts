@@ -379,6 +379,8 @@ const 挪表 = [
   ["entCoachRecording", "id", "projectId", {}],
   ["entCoachTopic", "id", "projectId", {}],
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
+  // E-850 重复咨询二选一待办：没选的（待选）跟着项目走，负责人在 A 的待办里接着选；选过的是历史，留在 B
+  ["entRepeatTodo", "id", "projectId", { status: "待选" }],
   ["entExternalRef", "id", "targetId", { entity: "opportunity" }],
 ] as const;
 const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "customerId"]] as const;

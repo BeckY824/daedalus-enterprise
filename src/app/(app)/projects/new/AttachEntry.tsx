@@ -13,6 +13,7 @@ import { Button, Input, Space } from "antd";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 
 /** 姓名 · 级别 · 状态（和服务端 负责人一行 同一个写法；那个文件连着数据库，客户端不引） */
 export const 负责人说法 = (r: 负责人露出) => [r.姓名, r.级别, r.状态].filter(Boolean).join(" · ") + (r.离职找 ? `（请联系 ${r.离职找}）` : "");
@@ -33,7 +34,7 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
  * 是 → 按客户当前状态走分支（服务端判）；否 → 必须写「不是同一客户」的理由，记台账后放行新建。
  * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
  */
-export default function AttachEntry({ 露出, 不给打开 = false, 取材料 }: { 露出: 撞号露出; 不给打开?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
+export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false }: { 露出: 撞号露出; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
   const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? null);
   const [选否, set选否] = useState(false);
   const [理由, set理由] = useState("");
@@ -50,10 +51,15 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料 }:
   if (!露出.撞号id) return null;
   const 交 = async (是: boolean) => {
     if (!是 && !理由.trim()) return void set话({ 错: true, 字: "选「不是」要写清「不是同一客户」的理由" });
+    const 材料 = 是 ? 取材料?.() : undefined;
+    if (是 && 材料必填) {
+      const 缺 = 录入材料缺的(材料);
+      if (缺.length) return void set话({ 错: true, 字: 材料没填话(缺) });
+    }
     set忙(true);
     set话(null);
     try {
-      const r = await 确认重复咨询(露出.撞号id!, 是, 理由, 是 ? 取材料?.() : undefined);
+      const r = await 确认重复咨询(露出.撞号id!, 是, 理由, 材料);
       if (!r.ok) return void set话({ 错: true, 字: r.error });
       set已选(是 ? "确认重复咨询" : "填理由新建");
       set话({ 错: false, 字: r.提示 });

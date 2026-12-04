@@ -121,12 +121,20 @@ describe("计划页：项目下一步", () => {
 
   it("市场成员看得到、进不了详情的项目标出来，自己负责的不标；销售不受影响", async () => {
     const c = await 客户(成员.id);
+    // 看的人是市场管理（上级）：下属成员建的、分给别人的项目看得到（创建人在圈里）、进不了详情；创建人本人永远能只读打开（E-846），另见下一条
     const 分出去的 = await 项目("分出去的", c, 甲.id, 成员.id);
     const 自己的 = await 项目("自己的", c, 成员.id, 成员.id);
-    const r = await 下一步们(成员);
+    const r = await 下一步们(上级);
     expect(r.find((x) => x.id === 分出去的)?.进不了).toBe(true);
     expect(r.find((x) => x.id === 自己的)?.进不了).toBe(false);
     expect((await 下一步们(甲)).find((x) => x.id === 分出去的)?.进不了).toBe(false);
+  });
+
+  it("成员自己建的、分给别人的项目：创建人永远能只读打开（E-846）→ 不标", async () => {
+    const c = await 客户(成员.id);
+    const 我建的 = await 项目("我建的", c, 甲.id, 成员.id);
+    const r = await 下一步们(成员);
+    expect(r.find((x) => x.id === 我建的)?.进不了).toBe(false);
   });
 });
 
