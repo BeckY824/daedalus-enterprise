@@ -1922,6 +1922,10 @@ describe("迁移 150 和 schema.prisma 建出来的表一样", () => {
       const sql = fs.readFileSync(path.resolve("migrations/150-ent-reply-overdue.sql"), "utf8");
       db.exec(sql);
       db.exec(sql);
+      // E-843：加列迁移（只放 ADD COLUMN，第二遍必抛 duplicate column name，runner 当预期跳过）
+      const 加列 = fs.readFileSync(path.resolve("migrations/20261204100000-ent-reply-overdue-2at.sql"), "utf8");
+      db.exec(加列);
+      expect(() => db.exec(加列)).toThrow(/duplicate column name/);
       expect(归一(db.prepare('PRAGMA table_info("EntReplyOverdue")').all() as 列[])).toEqual(新装);
       expect((db.prepare('PRAGMA index_list("EntReplyOverdue")').all() as { name: string }[]).map((x) => x.name).filter((n) => !n.startsWith("sqlite_")).sort()).toEqual(新装索引);
       db.prepare('INSERT INTO "EntReplyOverdue" ("projectId", "anchorAt", "holderId", "since", "updatedAt") VALUES (?, ?, ?, ?, ?)').run("p1", 1, "u1", 1, 1);

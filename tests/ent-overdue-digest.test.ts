@@ -20,7 +20,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时转出到期, 超时次数话 } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时次数话, 首条转出到期 } from "@/lib/enterprise/reply-overdue";
 import { 截止钟点话 } from "@/lib/project/time-fields";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
@@ -151,8 +151,8 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(发[0].正文.split("\n").sort()).toEqual(["超时未跟进 2 条", "别类提醒 1 条"].sort());
   });
 
-  it("钟上攒进一轮：4 小时链和 1 小时链混着，汇总正文的转走时刻按每条自己的截止算（不是统一用 1 小时链那个）", async () => {
-    // 1 小时链：老板分给甲、没填指定回复时间，20:30 分的；4 小时链：甲 16:00 自己建的；北京 21:45 扫（夜里，两条链的转走截止不同）
+  it("钟上攒进一轮：别人分的和自建的两条链都是 30/60/90（E-843），汇总正文写同一个收回时刻", async () => {
+    // 老板分给甲、没填指定回复时间，20:30 分的；甲 16:00 自己建的；北京 21:45 扫（夜里，收回时刻顺延到次日）
     const c1 = await prisma.customer.create({ data: { name: "一时客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "联一", phone: "13900001111", isPrimary: true } } } });
     const p1 = await prisma.project.create({ data: { name: "一时线索", customerId: c1.id, ownerId: 甲.id, creatorId: 老板.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-12-01 20:30") } });
     await prisma.entLeadAssign.create({ data: { projectId: p1.id, toUserId: 甲.id, fromUserId: 老板.id, byUserId: 老板.id, month: "2026-11", counted: false, createdAt: 京("2026-12-01 20:30") } });
@@ -163,12 +163,10 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     await 等通知推完();
     const 发 = 发出的();
     expect(发).toHaveLength(1);
-    const 一 = 超时转出到期(现), 四 = 超时转出到期(现, true);
-    expect(一.getTime()).not.toBe(四.getTime());
-    // 夜里 21:45：4 小时链那条会转（次日 08:15），1 小时链那条顺延再提醒；汇总写会转那条自己的截止，不是 1 小时链统一的 09:30
-    // （两条都会转且截止不同时前缀「最早」，由 汇总转时 纯函数用例覆盖）
-    expect(发[0].正文).toContain(`${截止钟点话(四, 现)} 前还没记`);
-    expect(发[0].正文).not.toContain(截止钟点话(一, 现));
+    // 夜里 21:45 提醒：再提醒顺延到次日 08:00、收回 08:30，两条一样
+    const 止 = 首条转出到期({ overdueAt: 现 });
+    expect(止).toEqual(京("2026-12-02 08:30"));
+    expect(发[0].正文).toContain(`${截止钟点话(止, 现)} 前还没记`);
   }, 60_000);
 
   it("两位负责人各 1 条：各发各的单条（照旧原文，带自己项目名）", async () => {
@@ -270,14 +268,16 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(站内.every((r) => r.feishuStatus === "没推")).toBe(true);
   });
 
-  it("两步走不变：30 分钟后照转、收回通知逐条、站内去重键不变", async () => {
+  it("两步走变三步（E-843）：30 / 60 分钟提醒、90 分钟收回、收回通知逐条、站内去重键不变", async () => {
     const a = await 建(甲, "2026-11-20 15:00");
     await 建(甲, "2026-11-20 14:50");
     await 扫("2026-11-20 16:00");
     const 站内 = await 超时行(甲.id);
     expect(站内[0].dedupeKey).toMatch(new RegExp(`^reply-overdue:(${a}|[^:]+):${甲.id}:`));
     expect(await 扫("2026-11-20 16:29")).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 扫("2026-11-20 16:30")).toMatchObject({ 转出: 2 });
+    expect(await 扫("2026-11-20 16:30")).toMatchObject({ 提醒: 2, 转出: 0 }); // 60 分钟再提醒
+    expect(await 扫("2026-11-20 16:59")).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 扫("2026-11-20 17:00")).toMatchObject({ 转出: 2 }); // 90 分钟收回
     const 收回 = await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类, dedupeKey: { startsWith: "reply-overdue-out:" } } });
     expect(收回).toHaveLength(2);
   });
@@ -323,14 +323,15 @@ describe("超时汇总文（纯函数）", () => {
     await prisma.user.update({ where: { id: 丙.id }, data: { feishuOpenId: "ou_bing" } });
     for (const n of ["A", "B", "C", "D"]) await 建(甲, "2026-11-20 15:00", `项目${n}`);
     await 扫("2026-11-20 16:00");
-    await 扫("2026-11-20 16:30"); // 转给乙 / 丙
+    await 扫("2026-11-20 16:30"); // 再提醒
+    await 扫("2026-11-20 17:00"); // 转给乙 / 丙
     const 们 = await prisma.project.findMany({ where: { name: { startsWith: "项目" } }, select: { ownerId: true } });
     const 数 = new Map<string, number>();
     for (const x of 们) 数.set(x.ownerId!, (数.get(x.ownerId!) ?? 0) + 1);
     const [新主, 条数] = [...数.entries()].sort((a, b) => b[1] - a[1])[0];
     expect(条数).toBeGreaterThanOrEqual(2);
     const 开 = fetchMock.mock.calls.length;
-    await 扫("2026-11-20 17:30"); // 新负责人接手满 1 小时 → 第 2 次提醒
+    await 扫("2026-11-20 17:30"); // 新负责人 17:00 接手满 30 分钟 → 第 2 次提醒
     const 站内 = (await 超时行(新主)).filter((r) => r.body.includes("第 2 次超时提醒"));
     expect(站内).toHaveLength(条数);
     const 发 = 发出的().slice(0).filter((x) => x.标题 === `超时未跟进：${条数} 条`);
@@ -359,8 +360,9 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
   const 不含快轮到 = <T extends { 标题: string }>(l: T[]) => l.filter((x) => !x.标题.includes("快轮到"));
   const 转 = async () => {
     await 扫("2026-11-20 16:00"); // 提醒（E-489 汇总）
+    await 扫("2026-11-20 16:30"); // 再提醒
     fetchMock.mockClear();
-    return 扫("2026-11-20 16:30");
+    return 扫("2026-11-20 17:00"); // 收回
   };
   const 收回行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 超时通知种类, dedupeKey: { startsWith: "reply-overdue-out:" } } });
   const 分配行 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "自动分配" } });
@@ -430,9 +432,10 @@ describe("转出那一步飞书按人每轮合成 1 条（E-493）", () => {
     await 建(甲, "2026-11-20 14:00", "项目C");
     // 超时转出 第一次调用时抛（只抛一次）：这一项算没转成，其余照走
     await 扫("2026-11-20 16:00"); // 提醒
+    await 扫("2026-11-20 16:30"); // 再提醒
     fetchMock.mockClear();
     抛一次.要抛 = true;
-    const 明细 = await 扫("2026-11-20 16:30");
+    const 明细 = await 扫("2026-11-20 17:00");
     expect(明细).toMatchObject({ 转出: 2, 没转成: 1 });
     const 发 = 不含快轮到(发出的());
     expect(发.filter((x) => x.收 === "ou_jia")).toHaveLength(1);
@@ -506,21 +509,21 @@ describe("转出汇总文（纯函数）", () => {
   });
 });
 
-describe("汇总里的转走时刻：自建 4 小时链和 1 小时链混在一轮（4h 合 main 审查必改）", () => {
-  it("北京 21:45 发提醒：取会转走的最早截止，写法同单条；自助链次日 08:15", () => {
+describe("汇总里的转走时刻：第一次提醒和再提醒的混在一轮（E-843 30/60/90）", () => {
+  it("北京 21:45 发提醒：取会收回的最早截止，写法同单条；再提醒那条次日 08:00、第一次提醒那条次日 08:30", () => {
     const 现在 = new Date("2026-12-01T13:45:00Z"); // 北京 12-01（周二）21:45
-    const 自助截止 = 超时转出到期(现在, true);
-    const 一时截止 = 超时转出到期(现在);
+    const 再提醒截止 = 首条转出到期({ overdueAt: new Date(现在.getTime() - 30 * 60_000), overdue2At: 现在 });
+    const 第一次截止 = 首条转出到期({ overdueAt: 现在 });
+    expect(再提醒截止).toEqual(京("2026-12-02 08:00"));
+    expect(第一次截止).toEqual(京("2026-12-02 08:30"));
     const 条们 = [
-      { 转: "转" as const, 截止: 一时截止 },
-      { 转: "转" as const, 截止: 自助截止 },
+      { 转: "转" as const, 截止: 第一次截止 },
+      { 转: "转" as const, 截止: 再提醒截止 },
       { 转: "自留" as const, 截止: new Date(0) },
     ];
-    const 早 = new Date(Math.min(自助截止.getTime(), 一时截止.getTime()));
     const 话 = 汇总转时(条们, 现在);
-    expect(话).toBe(`${自助截止.getTime() !== 一时截止.getTime() ? "最早 " : ""}${截止钟点话(早, 现在)}`);
-    expect(截止钟点话(自助截止, 现在)).toContain("08:15");
-    expect(话).toContain("08:15");
+    expect(话).toBe(`最早 ${截止钟点话(再提醒截止, 现在)}`);
+    expect(话).toContain("08:00");
   });
   it("只有自留 / 再提醒：不写转走时刻", () => {
     const 现在 = new Date("2026-12-01T05:00:00Z");

@@ -372,10 +372,10 @@ export function 往回看起点(现在: Date, 天数: number): Date {
   return new Date(现在.getTime() - (天数 + 补) * 天);
 }
 
-/** 起链窗口：基准在往回看的天数里（按时 3 天、按分配 7 天；刚过完周末 / 长假的补上那几天，见 往回看起点）、且过了 1 小时 */
+/** 起链窗口：基准在往回看的天数里（按时 3 天、按分配 7 天；刚过完周末 / 长假的补上那几天，见 往回看起点）、且过了 30 分钟（E-843） */
 export function 在起链窗口(基: Date, 按分配: boolean, 现在: Date): boolean {
   const 天数 = 按分配 ? 分配起链往回看天 : 起链往回看天;
-  return 基.getTime() >= 往回看起点(现在, 天数).getTime() && 基.getTime() <= 现在.getTime() - 超时提醒分钟 * 分;
+  return 基.getTime() >= 往回看起点(现在, 天数).getTime() && 基.getTime() <= 现在.getTime() - 首条步分钟 * 分;
 }
 
 /** 建的人建档那一刻随手记的那条（分配后沟通过的 不算它；带 withProjectCreate 的建档首条三处都不算，无标记的老数据靠这条时间兜底）：建的人记的、和项目建档相差不到 建档随手记秒 秒 */
@@ -628,7 +628,7 @@ async function 历史起算不计的(行们: readonly { id: string; importTodo?:
 
 async function 链上的(现在: Date, 生效: Date, 历史: Date | null, org: 组织): Promise<{ 们: 链项目[]; 没基准的: string[] }> {
   const 早 = 往回看起点(现在, 起链往回看天);
-  const 晚 = new Date(现在.getTime() - 超时提醒分钟 * 分);
+  const 晚 = new Date(现在.getTime() - 首条步分钟 * 分);
   const 分配早 = 往回看起点(现在, 分配起链往回看天);
   // E-615：待审批放回的线索退出超时计时（不提醒、不转走 / 收回），驳回后从驳回时刻起重新计
   const 待审批们 = await 待审批的项目ids(prisma);
@@ -966,8 +966,8 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
       ]);
       const 候选 = 行们.filter((p) => {
         const { 基, 按分配, 历史的 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
-        // E-843：自建、自领、分配、转来的都一样走 30/60/90，起链前那句截止提示不再只给自建自领；窗口外的老线索不会起链，不提示
-        return !!基 && 基.getTime() >= 生效.getTime() && 按分配 && !历史的 && 在起链窗口(基, 按分配, 现在);
+        // E-843：自建、自领、分配、转来的都一样走 30/60/90，起链前那句截止提示不再只给自建自领；太老的（过了往回看天数）不会起链，不提示。刚建 / 刚领的还没到 30 分钟，不能套 在起链窗口（它要求已过 30 分钟）
+        return !!基 && 基.getTime() >= 生效.getTime() && 按分配 && !历史的 && 基.getTime() >= 往回看起点(现在, 分配起链往回看天).getTime();
       });
       if (!候选.length) return;
       const 跟过 = await 负责人跟过的(候选);
