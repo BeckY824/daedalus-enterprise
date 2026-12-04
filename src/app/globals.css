@@ -7264,3 +7264,11 @@ button.proj-miss-chip { cursor: pointer; }
 .nst-late { color: var(--danger); }
 .nst-picker { position: absolute; inset: 0; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
 .nst-err { max-width: 12em; margin-left: 6px; overflow: hidden; color: var(--danger); font-size: var(--fs-note); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 手机宽：日期 + 钟点选择器弹层上下排，宽度不超视口（F-062：390 宽左缘曾到 -82） */
+@media (max-width: 767px) {
+  .ant-picker-dropdown { max-width: calc(100vw - 16px); }
+  .ant-picker-dropdown .ant-picker-datetime-panel { flex-direction: column; }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel { width: 100%; border-inline-start: 0; border-top: 1px solid var(--line, rgba(5, 5, 5, .06)); }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel-column { flex: 1 1 0; }
+}

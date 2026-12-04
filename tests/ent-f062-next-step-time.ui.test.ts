@@ -132,3 +132,18 @@ it("宽 390：同一行点得开，页面不横滚", async () => {
   expect(滚.sw).toBeLessThanOrEqual(滚.cw);
   await page.close();
 });
+
+it("宽 390：日期 + 钟点弹层不超出视口（左缘 >= 0、右缘 <= 视口宽）", async () => {
+  const page = await 打开(390);
+  await 摆(page, { 能改: true, 墙钟: 初值 });
+  await page.getByRole("button", { name: "改下一步时间" }).click();
+  await page.locator(`.ant-picker-cell[title="${明天}"]`).waitFor();
+  await page.waitForTimeout(400);
+  const 盒 = await page.evaluate(() => {
+    const r = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-panel-container")!.getBoundingClientRect();
+    return { left: r.left, right: r.right, vw: document.documentElement.clientWidth };
+  });
+  expect(盒.left).toBeGreaterThanOrEqual(0);
+  expect(盒.right).toBeLessThanOrEqual(盒.vw);
+  await page.close();
+});
