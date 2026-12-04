@@ -32,7 +32,6 @@ describe("重复咨询线索的验证时限", () => {
     (await prisma.project.create({ data: { name: "重复咨询项", customerId: 客户, ownerId: 乙.id, creatorId: 市场.id, node: "线索验证", source: "repeat-inquiry", ...补 } })).id;
   const 现 = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
   const 状态 = (id: string) => prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: id } });
-  const 痕 = (id: string) => prisma.entLeadVerifyLog.findMany({ where: { projectId: id }, orderBy: { at: "asc" } });
   const 提醒数 = (userId: string) => prisma.entNotice.count({ where: { userId, kind: 验证时限通知种类, title: { startsWith: "线索验证待处理" } } });
   const 初判无效于 = (id: string, 时: Date) => 销售初判(乙, id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" }, 时);
 
