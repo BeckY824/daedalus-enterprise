@@ -43,12 +43,18 @@ export function 库里有历史隐藏标记(): Promise<boolean> {
 }
 
 /**
- * 「已排除历史导入 N 个项目」的 N（E-822）：带历史隐藏标记、没进回收站的项目个数，现算；没标记 = 0（先走 库里有历史隐藏标记 的短缓存，零开销）。
- * 文字见 system-created.ts 已排除历史导入字
+ * 「已排除历史导入 N 个项目」的 N（E-822）：固定数这一批，按写入脚本（scripts/ent-62k-hide-write.ts）写的节点记录数——
+ * reason = 「无效原因：历史导入・非在跟」、留痕人 system、项目没进回收站，按项目去重。不随补跟进清标记而变小；
+ * 没标记 = 0（先走 库里有历史隐藏标记 的短缓存，零开销）；N 再走 3 秒短缓存。文字见 system-created.ts 已排除历史导入字
  */
+export const 历史导入节点原因 = "无效原因：历史导入・非在跟";
 export async function 数已排除历史导入(): Promise<number> {
   if (!(await 库里有历史隐藏标记())) return 0;
-  return 看全部(() => prisma.project.count({ where: { historyHideAt: { not: null }, deletedAt: null } }));
+  return 缓存分组数("history-hide:count", [], async () => {
+    // 原生 SQL：6 万行去重数一个数，不把 id 拉回来
+    const 行 = await prisma.$queryRaw<{ n: bigint | number }[]>`SELECT count(DISTINCT l.projectId) AS n FROM ProjectNodeLog l JOIN Project p ON p.id = l.projectId WHERE l.kind = 'node' AND l.userId = 'system' AND l.reason = ${历史导入节点原因} AND p.deletedAt IS NULL`;
+    return Number(行[0]?.n ?? 0);
+  });
 }
 
 /**

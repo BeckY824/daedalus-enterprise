@@ -2,7 +2,7 @@
  * E-822：历史导入隐藏批（Project.historyHideAt 非空）不进任何过程指标（客户 E-817 定）。
  *
  * - 不进统计 显式带 historyHideAt: null：造 source 为空、只带隐藏标记的结束项目，数据页一段 / 现在不计（证明不是只靠 source）；
- * - 「已排除历史导入 N 个项目」的 N 现算（没进回收站的带标记项目），0 不显示，文字一处定义；
+ * - 「已排除历史导入 N 个项目」的 N = 写入时的节点记录数（固定一批），0 不显示，文字一处定义；
  * - 首页 AI 按结局分组 / 筛结局时带这句，没标记时不带；
  * - 业绩口径（转订单留痕、成功交付金额）不动。
  */
@@ -14,6 +14,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 import { 不进统计, 已排除历史导入字, 历史分析来源, 留痕不算历史分析 } from "@/lib/project/system-created";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { 范围含六万批, 六万批 } from "@/lib/project/import-batch";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -79,17 +82,53 @@ describe("数据页：隐藏批的结束项目不计", () => {
   });
 });
 
+const 节点原因 = "无效原因：历史导入・非在跟";
+async function 记节点(projectId: string, o: Record<string, unknown> = {}) {
+  return prisma.projectNodeLog.create({ data: { projectId, userId: "system", at: H, kind: "node", toPhase: "线索", toNode: "潜客培育", toResult: "线索流失", reason: 节点原因, ...o } as never });
+}
+
 describe("已排除历史导入 N", () => {
-  it("N 现算：带标记的、没进回收站的；0 时没有文字", async () => {
+  it("N = 写入时的节点记录数（固定一批）：按项目去重、不含回收站；补跟进清了标记也不变；0 时没有文字", async () => {
     expect(await 数已排除历史导入()).toBe(0);
     expect(已排除历史导入字(0)).toBeNull();
-    await 建({ name: "a", historyHideAt: H });
-    await 建({ name: "b", historyHideAt: H, result: "线索流失", closedAt: new Date() });
-    await 建({ name: "c" });
-    await 建({ name: "d", historyHideAt: H, deletedAt: new Date() });
+    const a = await 建({ name: "a", historyHideAt: H });
+    const b = await 建({ name: "b", historyHideAt: H, result: "线索流失", closedAt: new Date() });
+    const c = await 建({ name: "c" });
+    const d = await 建({ name: "d", historyHideAt: H, deletedAt: new Date() });
+    for (const p of [a, b, d]) await 记节点(p.id);
+    await 记节点(a.id, { at: new Date(H.getTime() + 1) }); // 同项目第二条：去重
+    await 记节点(c.id, { reason: "无效原因：别的" }); // 原因不同：不算
+    expect(await 数已排除历史导入()).toBe(2);
+    await prisma.project.update({ where: { id: a.id }, data: { historyHideAt: null } });
     expect(await 数已排除历史导入()).toBe(2);
     expect(已排除历史导入字(2)).toBe("已排除历史导入 2 个项目");
     expect(已排除历史导入字(61628)).toBe("已排除历史导入 61,628 个项目");
+  });
+  it("留痕人不是 system 的不算", async () => {
+    const a = await 建({ name: "a", historyHideAt: H });
+    await 记节点(a.id, { userId: 王.id });
+    expect(await 数已排除历史导入()).toBe(0);
+  });
+});
+
+describe("数据页批次：这句只在范围含六万批时显示", () => {
+  it("没选 / 只看六万批 / 排掉别的批：含；只看别的批 / 排掉六万批：不含", () => {
+    expect(范围含六万批(null)).toBe(true);
+    expect(范围含六万批({ 批: 六万批, 排: false })).toBe(true);
+    expect(范围含六万批({ 批: "xbm-incr-20261119", 排: true })).toBe(true);
+    expect(范围含六万批({ 批: "xbm-incr-20261119", 排: false })).toBe(false);
+    expect(范围含六万批({ 批: 六万批, 排: true })).toBe(false);
+  });
+});
+
+describe("写入脚本守卫：带隐藏标记的项目不会有订单 / 成功交付", () => {
+  it("脚本只认 线索 / 商机（进行中或已结）四类，别的形态整批不写", () => {
+    const src = readFileSync(join(__dirname, "../scripts/ent-62k-hide-write.ts"), "utf8");
+    expect(src).toContain('if (phase === "线索" && result == null) 类 = "线索进行中";');
+    expect(src).toContain('else if (phase === "商机" && result == null) 类 = "商机进行中";');
+    expect(src).toContain('else if (phase === "线索" && result === "线索流失") 类 = "线索已结";');
+    expect(src).toContain('else if (phase === "商机" && result === "丢单") 类 = "商机已结";');
+    expect(src).not.toMatch(/phase === "订单"/);
   });
 });
 
@@ -99,7 +138,7 @@ describe("首页 AI：丢单 / 流失带这句", () => {
 
   it("按结局分组：有标记时答案带一句，且计数不含它们", async () => {
     await 建({ name: "正常流失", result: "线索流失", closedAt: new Date() });
-    await 建({ name: "隐藏流失", result: "线索流失", closedAt: new Date(), historyHideAt: H });
+    await 记节点((await 建({ name: "隐藏流失", result: "线索流失", closedAt: new Date(), historyHideAt: H })).id);
     const r = await 问({ 表: "项目", 条件: [], 分组: "结局" });
     expect(r.summary).toContain("已排除历史导入 1 个项目");
     expect(JSON.stringify(r.data)).toContain("已排除历史导入 1 个项目");
@@ -108,7 +147,26 @@ describe("首页 AI：丢单 / 流失带这句", () => {
   it("没有标记 / 问的不是结局：不带", async () => {
     await 建({ name: "正常流失", result: "线索流失", closedAt: new Date() });
     expect((await 问({ 表: "项目", 条件: [], 分组: "结局" })).summary).not.toContain("已排除历史导入");
-    await 建({ name: "隐藏", historyHideAt: H });
+    await 记节点((await 建({ name: "隐藏", historyHideAt: H })).id);
     expect((await 问({ 表: "项目", 条件: [], 只计数: true })).summary).not.toContain("已排除历史导入");
+  });
+  it("筛结局：只有与 线索流失 / 丢单 有交集才带；只筛结束时间 / 筛别的结局不带；节点记录按新结局同理", async () => {
+    await 记节点((await 建({ name: "隐藏", result: "线索流失", closedAt: new Date(), historyHideAt: H })).id);
+    const 带 = async (规格: Record<string, unknown>) => (await 问(规格)).summary.includes("已排除历史导入");
+    expect(await 带({ 表: "项目", 条件: [{ 字段: "结局", 运算: "等于", 值: "丢单" }], 只计数: true })).toBe(true);
+    expect(await 带({ 表: "项目", 条件: [{ 字段: "结局", 运算: "属于", 值: ["线索流失", "成功交付"] }], 只计数: true })).toBe(true);
+    expect(await 带({ 表: "项目", 条件: [{ 字段: "结局", 运算: "等于", 值: "成功交付" }], 只计数: true })).toBe(false);
+    expect(await 带({ 表: "项目", 条件: [{ 字段: "结束时间", 运算: "最近天数", 值: 30 }], 只计数: true })).toBe(false);
+    expect(await 带({ 表: "节点记录", 条件: [{ 字段: "新结局", 运算: "等于", 值: "线索流失" }], 只计数: true })).toBe(true);
+    expect(await 带({ 表: "节点记录", 条件: [], 分组: "新结局" })).toBe(true);
+    expect(await 带({ 表: "节点记录", 条件: [{ 字段: "新结局", 运算: "等于", 值: "成功交付" }], 只计数: true })).toBe(false);
+  });
+  it("列项目工具：只看 丢单 / 线索流失 带，全部 / 进行中不带", async () => {
+    await 记节点((await 建({ name: "隐藏", result: "线索流失", closedAt: new Date(), historyHideAt: H })).id);
+    const 列 = (a: Record<string, unknown>) => TOOLS.find((t) => t.name === "list_projects")!.run(a, { userId: 王.id, userName: "甲", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never);
+    expect((await 列({ result: "线索流失" })).summary).toContain("已排除历史导入 1 个项目");
+    expect((await 列({ result: "丢单" })).summary).toContain("已排除历史导入 1 个项目");
+    expect((await 列({})).summary).not.toContain("已排除历史导入");
+    expect((await 列({ result: "全部" })).summary).not.toContain("已排除历史导入");
   });
 });
