@@ -165,7 +165,18 @@ export async function 客户名索引式(词: string): Promise<string | null> {
 export async function 号码藏着(userId?: string): Promise<boolean> {
   if (!企业版()) return false;
   const { 字段权限of } = await import("./enterprise/field-perm");
-  return (await 字段权限of(userId))("电话") === "藏";
+  if ((await 字段权限of(userId))("电话") === "藏") return true;
+  // 兼教练（E-821）：号码只对别的角色给得到的客户放开，按号码搜会试出别的客户的号码，所以不按号码搜。
+  // 只看角色组合，不跑全量号码集合；认人失败照 phone-mask.ts 把 Next 的动态信号抛回去
+  let id = userId;
+  if (id === undefined) {
+    try { id = (await (await import("./auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return false; }
+  }
+  if (!id) return false;
+  // 「按组织看客户」关着时兼教练不受限（号码不会按组织收窄，没有试出别人号码的口子）
+  if (!(await (await import("./enterprise/rules")).规则开着("按组织看客户"))) return false;
+  const 们 = (await (await import("./enterprise/org")).读组织()).成员.get(id)?.角色们;
+  return !!们 && (await import("./sync/dept-policy")).是兼教练们(们);
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */

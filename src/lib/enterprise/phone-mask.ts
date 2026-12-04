@@ -12,13 +12,26 @@ import { 看全部 } from "@/lib/team-scope";
  * （原在 lib/shared-ws/current.ts，连同网页共享试用区那一半打码；企业版没有共享区，那一半随之去掉。）
  */
 import { 字段权限of } from "./field-perm";
+import { 企业版 } from "./switch";
 import { maskPhone } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 逐个号码, 逐个微信号 } from "./notice-mask";
 
+async function 兼教练放行号码(userId?: string): Promise<{ has(p: string): boolean } | null> {
+  if (!企业版()) return null;
+  let id = userId;
+  if (id === undefined) {
+    try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return null; }
+  }
+  return (await import("./coach-union-phone")).兼教练可见号码(id);
+}
+
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
   const 藏 = (await 字段权限of(userId))("电话") === "藏";
+  // 兼教练（E-821）：别的角色给得到的客户的号码按别的角色的字段权限走，其余照教练打码
+  const 放行 = await 兼教练放行号码(userId);
+  if (放行) return <T extends string | null>(p: T): T => (p && (藏 || !放行.has(p)) ? (maskPhone(p) as T) : p);
   return <T extends string | null>(p: T): T => (藏 && p ? (maskPhone(p) as T) : p);
 }
 
