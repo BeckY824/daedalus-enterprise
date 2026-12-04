@@ -48,7 +48,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
               <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>我自己继续跟</Button>
             </InlineConfirm>
             <Select
-              size="small" showSearch optionFilterProp="label" placeholder="邀请项目组员协同" style={{ width: 150 }} value={邀请选[r.id]}
+              size="small" showSearch optionFilterProp="label" placeholder="邀请项目组员协同" className="rc-invite-sel" value={邀请选[r.id]}
               options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
             />
             <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id} onClick={() => void 跑(r.id, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
@@ -59,7 +59,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     },
   ];
   const 待审列: ColumnsType<二次新建审批行> = [
-    { title: "申请人", dataIndex: "申请人", width: 110, ...省略, render: (v: string, r) => <>{v}{r.转来的 && <Tag style={{ marginInlineStart: 6 }}>超时转来</Tag>}</> },
+    { title: "申请人", dataIndex: "申请人", width: 110, ...省略, render: (v: string, r) => <>{v}{r.转来的 && <Tag className="rc-tag-gap">超时转来</Tag>}</> },
     { title: "号码", dataIndex: "号码", width: 150, ...省略 },
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },

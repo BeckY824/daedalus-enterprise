@@ -45,7 +45,7 @@
   "lib/enterprise-import/resolve.ts": 2,
   "lib/enterprise-import/revert.ts": 1,
   "lib/enterprise/assign-eta.ts": 5,
-  "lib/enterprise/attach-approval.ts": 4,
+  "lib/enterprise/attach-approval.ts": 3,
   "lib/enterprise/auto-assign-undo.ts": 7,
   "lib/enterprise/await-assign-open.ts": 2,
   "lib/enterprise/channel-dash-db.ts": 1,

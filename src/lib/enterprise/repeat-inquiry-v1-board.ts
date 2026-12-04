@@ -6,6 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
@@ -25,9 +26,9 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
   if (!待们.length && !审们.length) return 空栏;
   const 人ids = [...new Set([...待们.map((t) => t.triggerUserId), ...审们.map((g) => g.userId)])];
   const [人们, 客户们, 项目们] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }),
-    看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(待们.map((t) => t.customerId))] } }, select: { id: true, name: true, shortName: true, customerNo: true } })),
-    看全部(() => prisma.project.findMany({ where: { id: { in: 待们.map((t) => t.projectId) } }, select: { id: true, name: true } })),
+    分段查(人ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+    看全部(() => 分段查([...new Set(待们.map((t) => t.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true } }))),
+    看全部(() => 分段查(待们.map((t) => t.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))),
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 客 = new Map(客户们.map((c) => [c.id, 通知里的客户名(c)]));
@@ -37,7 +38,7 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
     const org = await 读组织();
     const 触发们 = new Set(待们.map((t) => t.triggerUserId));
     const ids = [...org.成员.values()].filter((m) => m.bizRole && m.userId !== me.id).map((m) => m.userId);
-    const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 });
+    const us = (await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }))).sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
     候选 = us.map((u) => ({ id: u.id, name: u.name })).sort((a, b) => Number(触发们.has(b.id)) - Number(触发们.has(a.id)));
   }
   return {
