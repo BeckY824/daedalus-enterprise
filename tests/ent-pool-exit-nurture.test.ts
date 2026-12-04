@@ -39,6 +39,7 @@ import { 领取公海项目 } from "@/lib/project/db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 算分期统计, 算看板底数, type 看板项目 } from "@/lib/enterprise/channel-dash";
 import type { 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;
@@ -260,8 +261,8 @@ describe("出公海同时写「客户分配」和补潜客培育（合 #337 后�
     当(丙);
     const r = await 领取([a, b]);
     if (!r.ok) throw new Error(r.error);
-    expect(await 分配of(a)).toBe("公海领取");
-    expect(await 分配of(b)).toBe("公海领取");
+    expect(await 分配of(a)).toBe(出公海归您叫法);
+    expect(await 分配of(b)).toBe(出公海归您叫法);
     expect(r.原负责人).toEqual([{ id: a, 值: 甲.id, 分: "非自持" }, { id: b, 值: 甲.id, 分: "自持" }]);
     expect(r.带过来?.培育).toHaveLength(2);
     const b的 = (await 名下项目(b))[0].id;
@@ -272,7 +273,7 @@ describe("出公海同时写「客户分配」和补潜客培育（合 #337 后�
     expect(await prisma.customer.findUniqueOrThrow({ where: { id: a } })).toMatchObject({ salesOwnerId: 甲.id, assignWay: "非自持" });
     expect(await prisma.customerPool.count({ where: { customerId: a } })).toBe(1);
     expect(await prisma.project.count({ where: { customerId: a } })).toBe(0);
-    expect(await prisma.customer.findUniqueOrThrow({ where: { id: b } })).toMatchObject({ salesOwnerId: 丙.id, assignWay: "公海领取" });
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: b } })).toMatchObject({ salesOwnerId: 丙.id, assignWay: 出公海归您叫法 });
     expect(await prisma.customerPool.count({ where: { customerId: b } })).toBe(0);
     expect(await prisma.project.count({ where: { customerId: b } })).toBe(1);
   });

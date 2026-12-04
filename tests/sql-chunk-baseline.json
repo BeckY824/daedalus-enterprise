@@ -93,7 +93,7 @@
   "lib/enterprise/merge-ledger.ts": 2,
   "lib/enterprise/merge-request.ts": 4,
   "lib/enterprise/notice-sources.ts": 28,
-  "lib/enterprise/offboard-handover.ts": 11,
+  "lib/enterprise/offboard-handover.ts": 10,
   "lib/enterprise/pool-line-guard.ts": 4,
   "lib/enterprise/pool-link.ts": 2,
   "lib/enterprise/pool-release-trace.ts": 4,
