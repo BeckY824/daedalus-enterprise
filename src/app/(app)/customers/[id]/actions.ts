@@ -45,7 +45,7 @@ import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人�
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
-import { 沟通无意义挡, 读沟通判定须知, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
+import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
@@ -83,6 +83,8 @@ function 类型名(v: string): string {
 
 export type FollowUpInput = {
   id?: string;
+  /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
+  附件摘要?: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
   customerId: string;
   type: string;
   /** 企业版沟通方式（企业字典 followMethod 的选项名，10-31）：有它时 type 按它对出来；没有就按 type 补。别的版本不认 */
@@ -339,7 +341,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       无意义沟通不能保存（F-052，开关默认开）：新记的判为无意义整条不存（下面挂项目、只读、公海那几道之后、领取公海之前：那几句更准，拦下的不顺手领走）；
       改已有的只在内容改了时判（事务里和改前比），原样带回来的老记录照存。AI 解析出来的同样只量最后存进去的内容（判为无意义都不能提交）
     */
-    const 无意义 = (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题 });
+    const 无意义 = (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题, 附件: 规整附件摘要(input.附件摘要) });
     const data = {
       type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: input.title?.trim() ?? "", content: input.content.trim(), status: input.status,
       duration: input.durationMinutes ? Math.round(input.durationMinutes * 60) : null,

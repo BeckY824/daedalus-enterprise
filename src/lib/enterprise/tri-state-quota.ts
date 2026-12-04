@@ -149,8 +149,10 @@ export const 附件类型们 = ["普通", "聊天记录", "通话记录"] as con
 export type 附件类型 = (typeof 附件类型们)[number];
 export function 附件认法(a: { mime: string; tag?: string | null }): keyof 沟通附件 {
   const m = (a.mime ?? "").toLowerCase();
-  if (m.startsWith("audio/") || a.tag === "通话记录") return "录音通话";
+  if (m.startsWith("audio/")) return "录音通话";
+  // 图片一律只当截图（要配够字数）：选了「聊天记录」「通话记录」的图片也一样，两种类型对称（审查建议 5）
   if (m.startsWith("image/")) return "图片";
+  if (a.tag === "通话记录") return "录音通话";
   if (a.tag === "聊天记录") return "聊天记录文件";
   return "其它";
 }
@@ -479,6 +481,7 @@ export function 首条状态of(内容: string | null | undefined, 类型: string
   const 差 = Math.max(1, 门.字 - 中文字数((内容 ?? "").trim()));
   const 话 = 种 === "太短" ? `还差 ${差} 个字，暂不算${英文单词数(内容 ?? "") > 0 ? `（或写满 ${门.词} 个英文单词）` : ""}`
     : 种 === "占位词" ? "这是占位词，不算"
+    : 种 === "空" && 选.附件?.图片 ? `只有截图、还没写字：还差 ${差} 个字，暂不算（截图要配够字数，或带录音、通话记录、转发的聊天记录文件）`
     : 种 === "空" ? "还没写内容，暂不算（可带录音、通话记录或转发的聊天记录文件）"
     : 种 === "只有链接" ? "只有链接、没有文字，不算"
     : 种 === "凑字" ? "同一个字反复凑数，不算"

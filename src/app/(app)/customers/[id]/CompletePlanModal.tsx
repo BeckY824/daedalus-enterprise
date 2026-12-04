@@ -345,7 +345,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
               status={格错("一句话") ? "error" : undefined}
             />
             {错行("一句话")}
-            {!格错("一句话") && <FollowMeaningLine 内容={字} 类型={类型} 判定={判定} />}
+            {!格错("一句话") && <FollowMeaningLine 内容={字} 类型={类型} 判定={判定} 说结果 />}
             </div>
           </div>
           <div className="done-plan-row" data-fk="下次">

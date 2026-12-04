@@ -39,7 +39,8 @@ import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import { MeaningNote, 意义话of, 内容没动不说 } from "@/components/FollowMeaningLine";
+import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出 } from "@/components/FollowMeaningLine";
+import { 附件of } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -711,7 +712,7 @@ export default function FollowUpForm({
     const res = await saveFollowUp({
       customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content, status: v.status ?? "已完成",
       durationMinutes: v.durationMinutes ?? null, occurredAt: v.occurredAt.toISOString(), contactId: v.contactId ?? null, participants: v.participants ?? null,
-      projectId: v.projectId, 售后回访: true,
+      projectId: v.projectId, 售后回访: true, ...(附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       sourceText: extras ? aiText : null,
       附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
@@ -761,7 +762,7 @@ export default function FollowUpForm({
         title: v.title ?? null, contactId: v.contactId ?? null, status: v.status ?? "已完成",
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
       },
-    }, 须知.卡点默认 ? 卡点 : undefined);
+    }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined);
     if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
     请画像建议(v.projectId, r.followUpId);
@@ -815,8 +816,10 @@ export default function FollowUpForm({
     AI 解析过的同样只量框里最后的内容，同服务端
   */
   const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
-    : 意义话of({ 内容, 类型: type, 标题: record?.title }, 判定);
-  const 内容提示 = 意义话 ? <MeaningNote 话={意义话} /> : undefined;
+    : 意义话of({ 内容, 类型: type, 标题: record?.title, 附件: 附件of(附件们) }, 判定);
+  // E-843：新记的沟通下面再挂实时状态条（拦的那句 + 状态条并存）；改已有的不挂
+  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话} /> : null;
+  const 内容提示 = 意义话 || 状态条 ? <>{意义话 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
   const showAi = aiEnabled && !record?.id;

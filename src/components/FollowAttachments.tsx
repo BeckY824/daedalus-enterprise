@@ -78,6 +78,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
       if (--这批.current.在传 === 0) {
         const 有传成 = 这批.current.传成 > 0;
         这批.current.传成 = 0;
+        set类型("普通"); // 每批传完类型回到普通，下一批别沿用上一批选的（审查建议 6）
         if (有传成) on变了?.();
       }
     }
@@ -123,7 +124,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
         <Image.PreviewGroup>
           <div className="follow-att-pics">
             {图们.map((a) => (
-              <div key={a.id} className="follow-att-pic" title={`${a.name} · ${读大小(a.size)}`}>
+              <div key={a.id} className="follow-att-pic" title={`${a.name} · ${读大小(a.size)}${a.类型 ? ` · ${a.类型}` : ""}`}>
                 <Image src={`/api/attachments/${a.id}`} alt={a.name} width={64} height={64} style={{ objectFit: "cover" }} />
                 {删钮(a)}
               </div>
@@ -135,6 +136,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
         <div key={a.id} className="follow-att-file">
           {是音频(a.mime) ? <AudioOutlined /> : <PaperClipOutlined />}
           <span className="follow-att-name" title={a.name}>{a.name}</span>
+          {a.类型 && <span className="muted follow-att-kind" data-testid="follow-att-kind">{a.类型}</span>}
           {是音频(a.mime) && <audio controls preload="none" src={`/api/attachments/${a.id}`} aria-label={`播放 ${a.name}`} />}
           {!视图中 && <a href={`/api/attachments/${a.id}?download`} download={a.name} aria-label={`下载 ${a.name}`}><DownloadOutlined /></a>}
           {删钮(a)}

@@ -489,7 +489,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
             onChange={(v) => { 人改了方式(); set类型(v.type); set方式(v.method); }}
           />
           <Input.TextArea aria-label={`和「${p.名}」沟通了什么`} placeholder="沟通了什么" autoSize={{ minRows: 2, maxRows: 5 }} maxLength={2000} value={内容} onChange={(e) => set内容(e.target.value)} />
-          <FollowMeaningLine 内容={内容} 类型={类型} 判定={判定} />
+          <FollowMeaningLine 内容={内容} 类型={类型} 判定={判定} 说结果 />
           <div className="ov-rc-next">
             <Input aria-label="下一步计划" placeholder="下一步计划（一句话）" maxLength={200} value={下一步} onChange={(e) => set下一步(e.target.value)} />
             <BusinessDatePicker aria-label="下一步时间" {...下一步选择器属性()} disabledDate={(x) => x.isBefore(dayjs(), "day")} value={下一步时间} onChange={(v) => v && set下一步时间(v)} allowClear={false} />

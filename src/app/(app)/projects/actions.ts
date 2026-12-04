@@ -90,7 +90,8 @@ import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
-import { 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow";
+import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
+import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -1283,7 +1284,8 @@ async function 项目能记沟通(me: Awaited<ReturnType<typeof requireUser>>, p
   return 能往项目记沟通(me, p, await 权限组织(), 组员?.inviteStatus);
 }
 
-export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入) {
+/** 附件摘要（E-843）：这条沟通保存后要传的附件按 附件of 折出的类型（录音 / 通话记录 / 聊天记录文件算有效），服务端拦「无意义」时和前端同一个结论 */
+export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -1294,7 +1296,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
     */
     const 无意义 = input && typeof input === "object" && typeof input.content === "string"
-      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null }) : null;
+      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 规整附件摘要(附件摘要) }) : null;
     if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
     const 要发 = 卡点 == null ? null : 沟通卡点(卡点, await 读卡点默认());
     if (要发 && "error" in 要发) return { ok: false as const, error: `卡点：${要发.error}` };

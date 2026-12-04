@@ -96,7 +96,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
             <div className="prop-f-stack">
               <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 8 }} value={draft.content} onChange={(e) => 设({ content: e.target.value })} />
               {/* 量的和卡上拦截、服务端同一段：旧卡的卡点描述并进内容后再判（11-26 审查建议） */}
-              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} />
+              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} 说结果 />
             </div>
           </F>
           {/* 售后回访（11-25）：交付结清的项目，锁着的标记，不摆下一步 */}

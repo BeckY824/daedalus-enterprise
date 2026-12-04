@@ -737,7 +737,7 @@ export default function ProposalCard({
                   onChange={(e) => setDraft({ ...draft, content: e.target.value })}
                 />
                 {/* 无意义沟通（F-052）：边改边说一行，判为无意义的服务端（saveFollowUp）不存 */}
-                <FollowMeaningLine 内容={draft.content} 类型={draft.type} />
+                <FollowMeaningLine 内容={draft.content} 类型={draft.type} 说结果 />
               </div>
             </Field>
             {要挂项目 && 跟进项目们!.length > 1 && (

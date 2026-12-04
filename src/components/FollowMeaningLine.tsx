@@ -81,6 +81,22 @@ export function MeaningNote({ 话 }: { 话: string }) {
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
 
+/**
+ * 实时状态条（E-843 / E-848，「说结果」）：和服务端保存后固化用同一个 首条状态of；只服务「算不算首条有效沟通」，不打质量分。
+ * 只带了截图、没写字也要说（图片只当截图，要配够字数，说还差 N 个字）。不是沟通类型、什么都没写也没带附件 = 不出。
+ * 记沟通的入口服务端会拦的（项目页、客户页）：拦的那句（MeaningNote）照出，状态条挂在它下面并存，testid 不同
+ */
+export function 首条状态条要出(内容: string | null | undefined, 类型: string | null | undefined, 附件?: 沟通附件): boolean {
+  if (类型 && 不算沟通的类型.includes(类型)) return false;
+  return hasVisibleText(内容) || !!(附件?.录音通话 || 附件?.聊天记录文件 || 附件?.图片);
+}
+export function 首条状态条({ 内容, 类型, 判定, 附件, 并存 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean }) {
+  if (!首条状态条要出(内容, 类型, 附件)) return null;
+  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
+  if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
+  return <Alert type="warning" showIcon role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
+}
+
 export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, ...p }: 行参数 & {
   /** 这条带的附件（E-848，挑好的文件按 附件of 折出来）：录音 / 通话记录 / 转发的聊天记录文件直接算有效 */
   附件?: 沟通附件;
@@ -88,20 +104,16 @@ export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件
   判定?: 判定须知;
   /** 这个入口服务端不拦（建档向导、线索转项目、查重领取、重复咨询）：开关开着也只说「不算有效沟通」，不说「不能保存」 */
   只提示?: boolean;
-  /** 建档向导首条（E-843）：这条算不算有效当场说清——算有效：灰字一行；不算：原因 + 后果（按无效走 30 / 60 / 90 计时） */
+  /** 建档向导首条（E-843）：这条算不算有效当场说清——算有效：灰字一行；不算：原因 + 后果（按无效走 30 / 60 / 90 计时）。服务端会拦的入口：拦的那句 + 状态条并存 */
   说结果?: boolean;
 }) {
   const 共用 = useKnownJudge();
   const 用 = 判定 ?? 共用;
   const 话 = 意义话of({ ...p, 附件 }, 只提示 ? { ...用, 拦: false } : 用);
   if (说结果) {
-    // E-843 / E-848 实时状态条：和服务端保存后固化用同一个 首条状态of；只服务「算不算首条有效沟通」，不打质量分
-    if (p.类型 && 不算沟通的类型.includes(p.类型)) return null;
-    const 带附件 = !!(附件?.录音通话 || 附件?.聊天记录文件);
-    if (!hasVisibleText(p.内容) && !带附件) return null;
-    const 状 = 首条状态of(p.内容, p.类型, { 占位词: 用.占位词, 敷衍词: 用.敷衍词, 门槛: 用.门槛, 附件 });
-    if (状.算) return <div className="follow-meaning" role="note" data-testid="follow-meaning-valid">{状.话}</div>;
-    return <Alert type="warning" showIcon role="note" data-testid="follow-meaning" title={状.话} />;
+    const 拦话 = !只提示 && 话 && 话.includes("不能保存") ? 话 : null;
+    if (拦话) return <><MeaningNote 话={拦话} /><首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 并存 /></>;
+    return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} />;
   }
   return 话 ? <MeaningNote 话={话} /> : null;
 }
