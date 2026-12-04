@@ -276,19 +276,30 @@ function 不出卡(c: { pool: unknown; salesOwnerId: string | null }, 我: strin
 export async function 需点不是的(
   db: Pick<typeof prisma, "customer" | "user" | "project">, 我: string, ids: readonly string[],
 ): Promise<string[]> {
-  if (!ids.length) return [];
+  return (await 分类撞客户(db, 我, ids)).需点;
+}
+
+/**
+ * 撞上的客户分类（E-850 审查必改 6）：需点 = 会出卡、要本人点「不是」的；绕不过 = 公海 / 本人名下 / 同组（点过别人的「不是」不能放行它们：
+ * 同号同事 B 点过 + 本人 / 公海 / 同组客户 A 也撞上，仍要拦）；其余（无负责人 / 占位负责人、不在公海）= 免点
+ */
+export async function 分类撞客户(
+  db: Pick<typeof prisma, "customer" | "user" | "project">, 我: string, ids: readonly string[],
+): Promise<{ 需点: string[]; 绕不过: string[] }> {
+  if (!ids.length) return { 需点: [], 绕不过: [] };
   const cs = await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));
+  const 公海或本人 = cs.filter((c) => !!c.pool || (!!c.salesOwnerId && c.salesOwnerId === 我)).map((c) => c.id);
   const 有主 = cs.filter((c) => !不出卡(c, 我));
-  if (!有主.length) return [];
+  if (!有主.length) return { 需点: [], 绕不过: 公海或本人 };
   const 主们 = [...new Set(有主.map((c) => c.salesOwnerId!))];
   const 人 = await 分段查(主们, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, email: true } }));
   const 好人 = new Set(人.filter((u) => u.email !== 无负责人占位邮箱).map((u) => u.id));
   const 候选 = 有主.filter((c) => 好人.has(c.salesOwnerId!));
-  if (!候选.length) return [];
+  if (!候选.length) return { 需点: [], 绕不过: 公海或本人 };
   const 条件 = { OR: [{ ownerId: 我 }, { members: { some: { userId: 我, inviteStatus: "JOINED" as const } } }] };
   const 组 = await 分段查(候选.map((c) => c.id), (段) => 看全部(async () => db.project.findMany({ where: { customerId: { in: 段 }, ...条件 }, select: { customerId: true } })));
   const 同组们 = new Set(组.map((p) => p.customerId));
-  return 候选.filter((c) => !同组们.has(c.id)).map((c) => c.id);
+  return { 需点: 候选.filter((c) => !同组们.has(c.id)).map((c) => c.id), 绕不过: [...公海或本人, ...候选.filter((c) => 同组们.has(c.id)).map((c) => c.id)] };
 }
 
 /**
@@ -414,7 +425,7 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
 /**
  * 客户名撞了之后「点过不是」放行（E-850）：同 撞的都点过否（本人、24 小时内、撞到的每位都点过「不是」+ 理由），
  * 点「不是」时记的名字（名键，全角半角、空白、大小写不计）要和这次交的客户名 / 公司名对得上。
- * 撞到我自己名下的、没撞上任何人的 = false（照旧走 客户名查重）；会出卡的里面有一位没点过 = false（不出卡的：无负责人 / 占位负责人 / 公海 / 同组不要求）
+ * 撞到我自己名下的、没撞上任何人的 = false（照旧走 客户名查重）；会出卡的里面有一位没点过 = false；撞到同组 / 公海 / 本人名下的 = false（点过别人的不是绕不过，E-850 必改 6）；只有无负责人 / 占位负责人的免点
  */
 export async function 名撞放行(我: string, 名: string, 公司?: string | null): Promise<boolean> {
   if (!企业版()) return false;

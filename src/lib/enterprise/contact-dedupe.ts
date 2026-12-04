@@ -363,7 +363,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   // 给了号码：本人 24 小时内对这号码点过「不是」的客户跳过，往下认下一位出卡（E-850 审查必改）
   if (号值 && ids.length) {
     const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
-    const 点过 = await 点过不是的客户(db as never, 我, ids, 号值);
+    const 点过 = await 点过不是的客户(db, 我, ids, 号值);
     if (点过.size) ids = ids.filter((id) => !点过.has(id));
   }
   if (!ids.length) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
@@ -490,7 +490,7 @@ export function 验联系人号码(联系人: { phone?: string | null; email?: s
 
 /** 事务里联系人的号撞了：抛出来整笔回滚，建档向导接住说人话 */
 export class 联系人号码撞了 extends Error {
-  constructor(readonly ids: string[], readonly 格: string) { super(`${格}撞号`); }
+  constructor(readonly ids: string[], readonly 格: string, readonly 号值?: string) { super(`${格}撞号`); }
 }
 
 // ---------- 联系人号码查重（2026-10-29 P13 第 2 条） ----------
