@@ -1,6 +1,6 @@
 /**
  * E-679 阶段 4：首页 AI 查公海（search_customers scope=pool、query_records 公海表）默认同公海页隐藏历史导入客户，
- * 回答带「已隐藏历史导入 N 位」，hist=true 全列，关键词搜得到不隐藏。
+ * 回答带「不含已隐藏的 N 位」，hist=true 全列；带关键词也一样默认不含（E-829）。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
@@ -71,36 +71,44 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("首页 AI 查公海默认不含历史导入隐藏的客户（E-679 阶段 4）", () => {
-  it("search_customers scope=pool：默认少一位并写已隐藏 1 位；hist=true 全列；带关键词不隐藏", async () => {
+  it("search_customers scope=pool：默认少一位并写已隐藏 1 位；hist=true 全列；带关键词也不含、另报 N", async () => {
     const 默认 = await 跑("search_customers", { scope: "pool", mine: false }, 总管);
     const d = 默认.data as { total: number; 已隐藏历史导入?: number; 已隐藏说明?: string };
     expect(名字们(默认)).not.toContain("公海隐藏");
     expect(名字们(默认)).toEqual(expect.arrayContaining(["公海平常", "公海补跟进"]));
     expect(d.已隐藏历史导入).toBe(1);
-    expect(d.已隐藏说明).toContain("已隐藏历史导入 1 位");
-    expect(默认.summary).toContain("已隐藏历史导入 1 位");
+    expect(d.已隐藏说明).toContain("不含已隐藏的 1 位");
+    expect(默认.summary).toContain("不含已隐藏的 1 位");
     const 全 = await 跑("search_customers", { scope: "pool", hist: true }, 总管);
     expect(名字们(全)).toContain("公海隐藏");
     expect((全.data as { total: number }).total).toBe(d.total + 1);
     expect((全.data as { 已隐藏历史导入?: number }).已隐藏历史导入).toBeUndefined();
-    expect(名字们(await 跑("search_customers", { query: "公海隐藏", scope: "pool" }, 总管))).toEqual(["公海隐藏"]);
+    // E-829：带关键词也不含隐藏批，另报 N；hist=true 才搜得到
+    const 词 = await 跑("search_customers", { query: "公海隐藏", scope: "pool" }, 总管);
+    expect(名字们(词)).toEqual([]);
+    expect((词.data as { 已隐藏历史导入?: number }).已隐藏历史导入).toBe(1);
+    expect(词.summary).toContain("不含已隐藏的 1 位");
+    expect(名字们(await 跑("search_customers", { query: "公海隐藏", scope: "pool", hist: true }, 总管))).toEqual(["公海隐藏"]);
   });
 
   it("query_records 公海表：计数默认不含、写已隐藏 N 位；hist=true 全数；和 search_customers 同数", async () => {
     const 数 = async (补: Record<string, unknown>) => (await 跑("query_records", { 表: "公海", 条件: [], 只计数: true, ...补 }, 总管)) as { summary: string; data: { 总数: number; 已隐藏说明?: string } };
     const 默认 = await 数({}), 全 = await 数({ hist: true });
     expect(全.data.总数).toBe(默认.data.总数 + 1);
-    expect(默认.data.已隐藏说明).toContain("已隐藏历史导入 1 位");
-    expect(默认.summary).toContain("已隐藏历史导入 1 位");
+    expect(默认.data.已隐藏说明).toContain("不含已隐藏的 1 位");
+    expect(默认.summary).toContain("不含已隐藏的 1 位");
     expect(全.data.已隐藏说明).toBeUndefined();
     expect(默认.data.总数).toBe((await 跑("search_customers", { scope: "pool" }, 总管)).data!["total" as never]);
   });
 
-  it("query_records 公海表带客户名包含条件 = 找具体客户，不隐藏（同公海页有关键词不隐藏）", async () => {
+  it("query_records 公海表带客户名包含条件：同公海页带关键词，默认也不含隐藏批并报 N；hist=true 才含（E-829）", async () => {
     const 查 = async (关联: unknown) => (await 跑("query_records", { 表: "公海", 条件: [], 关联, 只计数: true }, 总管)) as { data: { 总数: number; 已隐藏说明?: string } };
     const 名 = await 查({ 路径: "公海.客户", 条件: [{ 字段: "姓名", 运算: "包含", 值: "公海隐藏" }] });
-    expect(名.data.总数).toBe(1);
-    expect(名.data.已隐藏说明).toBeUndefined();
+    expect(名.data.总数).toBe(0);
+    expect(名.data.已隐藏说明).toContain("不含已隐藏的 1 位");
+    const 全 = (await 跑("query_records", { 表: "公海", 条件: [], 关联: { 路径: "公海.客户", 条件: [{ 字段: "姓名", 运算: "包含", 值: "公海隐藏" }] }, 只计数: true, hist: true }, 总管)) as { data: { 总数: number; 已隐藏说明?: string } };
+    expect(全.data.总数).toBe(1);
+    expect(全.data.已隐藏说明).toBeUndefined();
   });
 
   it("库里没有任何标记：不加条件、不写已隐藏", async () => {
