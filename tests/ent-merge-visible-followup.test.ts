@@ -280,6 +280,22 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     expect(await 看项目(渠运, A)).toBe(true);
   });
 
+  it("只看某人：并入留下的项目只按「那个人」建的算、不含本人自建的（否则列表有、详情 404）；那个人建的照旧看得到（E-850 审查必改 4）", async () => {
+    const c = await 客户(销售.id, 销售.id);
+    const A = await 项目(销售.id, c, 销售.id);
+    const 本人建 = await 项目(销售.id, c, 看客.id);
+    await 并项(A, 本人建);
+    await setSetting(只看某人键, { [看客.id]: 渠运.id });
+    invalidateSettingsCache();
+    expect(await 看项目(看客, A)).toBe(false);
+    expect(await 列表里(看客, A)).toBeUndefined();
+    // 对照：那个人（渠运）建的被并走，留下的 A 看得到
+    const A2 = await 项目(销售.id, c, 销售.id);
+    const 渠运建 = await 项目(销售.id, c, 渠运.id);
+    await 并项(A2, 渠运建);
+    expect(await 看项目(看客, A2)).toBe(true);
+  });
+
   it("公海：留下的项目进了公海不再靠合并这条露出（项目页没有）；放回来又出现；回收站恢复后再可见", async () => {
     const { A, B } = await 造();
     await 并项(A, B);
@@ -333,7 +349,7 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     expect(await 看项目(渠运, C)).toBe(false);
   });
 
-  it("按部门认的市场成员（没市场角色）：点自己建的、被并走后留下的 A 转回列表那行不 404；市场角色直接开 A 也转向", async () => {
+  it("按部门设的销售（E-858 起不算市场成员）不转向；市场角色（渠运）点自己建的、被并走后留下的 A 转回列表那行不 404；市场角色直接开 A 也转向", async () => {
     const 部门 = (await raw.entDept.create({ data: { name: "品牌部" } })).id;
     const 部门人 = await 造人("bm", "部门人", "SALES");
     await raw.entMember.create({ data: { userId: 部门人.id, bizRole: "sales", deptId: 部门 } });
@@ -344,10 +360,10 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     const A = await 项目(销售.id, c, 销售.id);
     const B = await 项目(销售.id, c, 部门人.id);
     await 并项(A, B);
-    expect(await 并入留下项目(raw, [部门人.id])).toEqual([A]);
+    expect(await 并入留下项目(raw, [部门人.id])).toEqual([A]); // 数据口径不变，只是不再给转向
     const 去 = await 作为(部门人, () => 项目页去向(登录.user!, A));
-    expect(去.种).toBe("转向");
-    expect((去 as { 到: string }).到).toContain(`hl=${encodeURIComponent(A)}`);
+    // E-858：放在品牌部（市场部门设置）的销售不再算市场成员，不转向（按业务角色认）
+    expect(去.种).not.toBe("转向");
     // 别的销售没建过，仍无
     expect((await 作为(销售二, () => 项目页去向(登录.user!, A))).种).not.toBe("转向");
     // 市场角色（渠运）直接开 A 也转向，不再 404

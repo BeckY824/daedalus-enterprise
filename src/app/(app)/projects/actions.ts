@@ -4,6 +4,7 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -26,7 +27,9 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
+import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
+import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
@@ -110,8 +113,16 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
+/**
+ * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
+ * 只看手机号 / 电话一类带数字的号（邮箱微信不算）；导入、飞书同步、批量不走这里
+ */
+async function 二次新建挡(me: { id: string; name: string }, 输入: 建档向导输入) {
+  const 话 = await 二次新建挡号码(me, 向导号们(输入), 输入);
+  return 话 ? { ok: false as const, error: 话 } : null;
+}
 /** 分配方向按电话判时看的号（11-18）：第一行电话格、企业号码（手机号）、联系人电话、联系人号码里的手机，按这个顺序（E-260 起都记在主要联系人身上） */
 function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 定线号[] {
   const 企号 = input.客户.企业号码?.类型 === "手机号" ? input.客户.企业号码.值 : null;
@@ -141,6 +152,8 @@ export async function 建档向导(输入: 建档向导输入) {
     const me = await requireUser();
     const 挡 = await 建档前挡(me, 输入);
     if (挡) return 挡;
+    const 二次 = await 二次新建挡(me, 输入);
+    if (二次) return 二次;
     // 企业版分配方式（A7，10-27）：只能用分配方式字典里这个人能用、还启用着的那几种（assign-use.ts）。
     // 指定分配 = 负责人是选的那位；另外四种都先建在我名下，自动分配建好后按自动分配转出去、公海捞取建好后放进项目公海
     const 分配 = 企业版() ? await 定分配方式(me, 输入.项目) : null;
@@ -278,7 +291,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 要查 = 联号.filter((号) => !号.同第一步);
     for (const 号 of 要查) {
       const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
-      if (结论.状态 !== "首次录入") {
+      if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
         const 协同 = await 同号再次录入(me, 号, 同号录入);
         if (协同.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
         return { ok: false as const, error: `${号.格}：${结论.提示}` };
@@ -297,7 +310,7 @@ export async function 建档向导(输入: 建档向导输入) {
       if (好.项目.ownerId !== me.id) await 写前核上限(tx, await 持有上限起点(tx, 规则, 好.项目.ownerId), 1, "分配", 建档超上限尾);
       for (const 号 of 要查) {
         const ids = await 全公司查号(tx, 号.类型, 号.值, 号.键, customerId);
-        if (ids.length) throw new 联系人号码撞了(ids, 号.格);
+        if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 号.值))) throw new 联系人号码撞了(ids, 号.格, 号.值);
       }
       await 向导(tx, customerId);
       // 客户先落在我名下（下面 saveCustomer 那一格）；市场指定给销售才转过去
@@ -321,11 +334,11 @@ export async function 建档向导(输入: 建档向导输入) {
       // 企业版指定给别人：项目归接手人，客户不跟着改（P-转-03，三处同一条）。总管理不走 新建只给自己，这里统一落到建的人
       const 客户负责人 = 企 && 好.项目.ownerId !== me.id ? { salesOwnerId: me.id } : {};
       // 项目分配（新建客户给市场成员的那一格，11-18）只给只建客户用：带项目的分配方式在 项目.分配方式，这里不认客户上交的
-      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着);
+      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
     } catch (e) {
       if (e instanceof 整批超上限) return { ok: false as const, error: e.话 };
       if (!(e instanceof 联系人号码撞了)) throw e;
-      return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient))).提示}` };
+      return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示}` };
     }
     if (!r.ok) return r;
     await recordAudit({
@@ -373,6 +386,9 @@ export async function 建档只建客户(输入: 只建客户输入) {
     const me = await requireUser();
     const 挡 = await 建档前挡(me, 输入);
     if (挡) return 挡;
+    // E-850：只建客户也算「新建」，同号码 30 天内第二次新建同样拦下转审批
+    const 二次 = await 二次新建挡(me, 输入 as 建档向导输入);
+    if (二次) return 二次;
     return await 只建客户写(me, 输入);
   } catch (e) { return 不在了(e); }
 }
@@ -419,7 +435,7 @@ async function 别的号撞了(行们: readonly 验好的行[], 我: string): Pr
   const 表 = await 号码种类表();
   for (const 行 of 行们) {
     const ids = await 一行号全公司查(prisma, 行);
-    const 论 = ids.length ? await 撞号结论(prisma, ids, 我, await 读的我(defaultClient)) : null;
+    const 论 = ids.length && !(await 撞的都点过否(prisma, 我, ids, 行.value)) ? await 撞号结论(prisma, ids, 我, await 读的我(defaultClient), 行.value) : null;
     if (论 && 论.状态 !== "首次录入") return `联系人${种类叫法(表, 行.kind)}：${论.提示}`;
   }
   return null;
@@ -468,7 +484,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 要查 = 联号.filter((号) => !号.同第一步);
   for (const 号 of 要查) {
     const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
-    if (结论.状态 !== "首次录入") {
+    if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
       const 协同 = await 同号再次录入(me, 号, 同号录入);
       if (协同.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
       return { ok: false as const, error: `${号.格}：${结论.提示}` };
@@ -481,7 +497,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 接着 = 登记接着建((tx, customerId) => 看全部(async () => {
     for (const 号 of 要查) {
       const ids = await 全公司查号(tx, 号.类型, 号.值, 号.键, customerId);
-      if (ids.length) throw new 联系人号码撞了(ids, 号.格);
+      if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 号.值))) throw new 联系人号码撞了(ids, 号.格, 号.值);
     }
     await 建(tx, customerId);
     for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
@@ -490,10 +506,10 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   if (号码行?.有) 记联系人带号(接着);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
-    r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着);
+    r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
     if (!(e instanceof 联系人号码撞了)) throw e;
-    return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient))).提示}` };
+    return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示}` };
   }
   if (!r.ok) return r;
   await recordAudit({

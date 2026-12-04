@@ -12,7 +12,10 @@
  *   - 只读卡：客户资料 + 联系人姓名、职务；只有申请人自己项目上的联系人给联系方式；不给负责人、级别、状态；
  *     不进客户列表、搜索、导出（限定层不动），只从「挂靠申请」页点开时取。客户进了公海、删了就不开。
  *
- * 超时转上级挂在夜扫那个钟上（lib/project/nightly.ts），每分钟看一眼；切换视图里跳过；任何错只记日志，从不往外抛。
+ * E-849 / E-850：挂靠取消（撞号改走「是不是重复咨询」确认卡）。不再能发起新申请；存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)（读取时判，到期不再开卡）；
+ * 没审完的申请由钟上每分钟的 关闭未审完挂靠 自动关掉（状态「挂靠已取消」）并通知申请人一句；超时转上级、批准 / 升级通知停发。
+ *
+ * （以下是取消前的口径，留作存量说明）超时转上级挂在夜扫那个钟上（lib/project/nightly.ts），每分钟看一眼；切换视图里跳过；任何错只记日志，从不往外抛。
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -22,26 +25,39 @@ import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
+import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
 import type { 谁 } from "./permissions";
 import { 挂靠进公海状态 } from "@/lib/owner-log-db";
-import { recordAudit } from "@/lib/audit";
-import { 系统 } from "@/lib/project/timeout";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 export const 挂靠超时小时 = 24;
+/** 已批准的只读卡有效天数：从批准时刻（decidedAt）算，到期不再开卡（读取时判） */
+export const 只读卡有效天数 = 90;
+export const 挂靠已取消状态 = "挂靠已取消";
 const 小时毫秒 = 3_600_000;
+/** 取消挂靠上线日（设置键没写时按这个常量）。总控定（E-850）：不加开关接线、不进设置页，设置键 entAttachCancelAt 只作兜底覆盖（测试用），线上一律按常量 2026-12-05。存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)，上线前批准的也至少给到上线日 + 90 天 */
+export const 挂靠取消上线日常量 = new Date("2026-12-05T00:00:00+08:00");
+export const 挂靠取消上线日key = "entAttachCancelAt";
+export async function 挂靠取消上线日(): Promise<Date> {
+  const v = await getSetting<string>(挂靠取消上线日key);
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : 挂靠取消上线日常量;
+}
+/** 失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)；没有批准时刻按上线日 + 90 天；过了失效日 = 过期 */
+export function 只读卡过期of(decidedAt: Date | null, 上线日: Date, 现在: Date = new Date()): boolean {
+  const 起 = decidedAt ? Math.max(上线日.getTime(), decidedAt.getTime()) : 上线日.getTime();
+  return 现在.getTime() > 起 + 只读卡有效天数 * 24 * 小时毫秒;
+}
 const 申请 = { action: "申请挂靠" } as const;
 export const 挂靠页 = "/projects/attach";
-/** E-496：钟上超时转上级审批的通知并进 tick 那一轮（同一人这一分钟别的钟上提醒一起 1 条）；没有外层一轮 = 逐条 */
-const 挂靠转审批种 = 简种("挂靠转审批", "挂靠申请转给你审批", "挂靠", 挂靠页);
 const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
 
 /** 负责人的实线上级（转审批用）：在职负责人 = 直属上级；离职负责人 = 他手填的直属上级（在职的）；都没有 = null */
-function 实线上级(org: 组织, ownerId: string | null): string | null {
+export function 实线上级(org: 组织, ownerId: string | null): string | null {
   if (!ownerId) return null;
   if (org.成员.has(ownerId)) return 直属上级of(org, ownerId);
   const 上 = org.离职上级?.get(ownerId);
@@ -106,7 +122,7 @@ export type 我的挂靠 = {
   /** 批准了才给；没批准前只有按客户名撞上的给（撞的时候就露出过名字），按号码撞上的不给 */
   客户名: string | null;
   撞的: string;
-  状态: "待审批" | "已批准" | "没批准" | "客户已进公海";
+  状态: "待审批" | "已批准" | "没批准" | "客户已进公海" | "已失效" | "已关闭";
   申请时间: Date;
   处理时间: Date | null;
 };
@@ -115,13 +131,14 @@ export type 我的挂靠 = {
 export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
   if (!企业版()) return [];
   const 行们 = await prisma.entDupeHit.findMany({
-    where: { ...申请, userId: me.id, status: { in: ["待处理", "已批准", "已拒绝", 挂靠进公海状态] } },
+    where: { ...申请, userId: me.id, status: { in: ["待处理", "已批准", "已拒绝", 挂靠进公海状态, 挂靠已取消状态] } },
     orderBy: { actionAt: "desc" },
     take: 200,
   });
   const 客户 = await 客户们(行们.map((r) => r.customerId));
+  const 上线日 = await 挂靠取消上线日();
   return 行们.map((r) => {
-    const 状态 = r.status === "已批准" ? "已批准" : r.status === "已拒绝" ? "没批准" : r.status === 挂靠进公海状态 ? 挂靠进公海状态 : "待审批";
+    const 状态 = r.status === "已批准" ? (只读卡过期of(r.decidedAt, 上线日) ? "已失效" : "已批准") : r.status === "已拒绝" ? "没批准" : r.status === 挂靠进公海状态 ? 挂靠进公海状态 : r.status === 挂靠已取消状态 ? "已关闭" : "待审批";
     return {
       id: r.id,
       客户名: 状态 === "已批准" || r.keyType === "客户名" ? 客户.get(r.customerId)?.名 ?? null : null,
@@ -200,29 +217,8 @@ export async function 进公海挂靠通知(customerIds: readonly string[]): Pro
   }
 }
 
-/**
- * 存量回填（迁移 117 之前就待处理的申请没有审批人）：补成客户现在的负责人。迁移目录不许 UPDATE（tests/migrations.test.ts），
- * 所以放在每分钟那一遍的开头；只认审批人为空、还没转过上级的，补过一次就不再命中，可重复跑。回补了几条
- */
-export async function 补挂靠审批人(): Promise<number> {
-  const 行们 = await prisma.entDupeHit.findMany({
-    where: { ...申请, status: "待处理", approverId: null, escalatedAt: null },
-    select: { id: true, customerId: true },
-    take: 500,
-  });
-  if (!行们.length) return 0;
-  const 客户 = await 客户们(行们.map((r) => r.customerId));
-  let n = 0;
-  for (const r of 行们) {
-    const 负责人 = 客户.get(r.customerId)?.负责人;
-    if (!负责人) continue;
-    n += (await prisma.entDupeHit.updateMany({ where: { id: r.id, approverId: null, status: "待处理", escalatedAt: null }, data: { approverId: 负责人 } })).count;
-  }
-  return n;
-}
-
 /** 在职的总管理（业务角色 director；只读管理员 admin 不算）。几位时先同业务线的、再没设业务线的，同档按 id 排，每次挑到同一位 */
-function 总管理of(org: 组织, line: string | null, 排除: string | null): string | null {
+export function 总管理of(org: 组织, line: string | null, 排除: string | null): string | null {
   const 档 = (m: { line: string | null }) => (line && m.line === line ? 0 : m.line === null ? 1 : 2);
   const 们 = [...org.成员.values()].filter((m) => m.角色们.includes("director") && m.userId !== 排除);
   们.sort((a, b) => 档(a) - 档(b) || (a.userId < b.userId ? -1 : 1));
@@ -242,68 +238,35 @@ export function 挂靠下一位审批人(org: 组织, 现审批人: string | nul
 }
 
 /**
- * 夜扫的钟上每分钟一次：先补存量审批人；再把超时的申请往上转一级（P-挂靠-02，11-10 新口径）：
- *   - 等了 24 小时还待处理 → 转给现审批人的实线直属上级；没有上级、上级已停用 → 总管理；
- *   - 转过之后再满 24 小时（从上次转的时刻算）还没人处理 → 接着往上，直到总管理；到了总管理就停在他那，不作废；
- *   - 现审批人已停用 → 不等 24 小时，这一遍就往上找；
- *   - 按「状态、审批人、上次转的时刻都没变」条件写（命中 0 行 = 刚被人批了 / 换了审批人，跳过，不通知不留痕）；
- *   - 每转一级通知新审批人一次（key 带新审批人）、记一条操作日志（记在「系统」名下）。
- * 回新转了几条
+ * 夜扫的钟上每分钟一次（E-850 取消挂靠）：把还没审完的挂靠申请自动关闭（状态「挂靠已取消」），通知申请人一句。
+ * 条件写（只认还待处理的），重跑不重复；超时转上级停了。回新关了几条
  */
-export async function 挂靠超时转上级(现在: Date = new Date()): Promise<number> {
+export async function 关闭未审完挂靠(): Promise<number> {
   if (!企业版()) return 0;
   try {
     if (await 视图中跳过()) return 0;
-    await 补挂靠审批人();
-    const org = await 读组织();
-    const 截止 = new Date(现在.getTime() - 挂靠超时小时 * 小时毫秒);
-    const 在职 = [...org.成员.keys()];
-    const 行们 = await prisma.entDupeHit.findMany({
-      where: {
-        ...申请,
-        status: "待处理",
-        OR: [{ escalatedAt: null, actionAt: { lte: 截止 } }, { escalatedAt: { lte: 截止 } }, { approverId: { notIn: 在职 } }],
-      },
-      orderBy: { actionAt: "asc" },
-      take: 500,
-    });
+    const 行们 = await prisma.entDupeHit.findMany({ where: { ...申请, status: "待处理" }, orderBy: { actionAt: "asc" }, take: 500 });
     if (!行们.length) return 0;
-    const 客户 = await 客户们(行们.map((r) => r.customerId));
-    const 人 = await 名字们(行们.flatMap((r) => [r.userId, r.approverId, 客户.get(r.customerId)?.负责人 ?? null]));
+    const [org, 客户] = await Promise.all([读组织(), 客户们(行们.map((r) => r.customerId))]);
     let n = 0;
     for (const 行 of 行们) {
-      // 客户删了查不到：没有可审批的对象，不转
-      if (!客户.has(行.customerId)) continue;
-      const 上 = 挂靠下一位审批人(org, 行.approverId);
-      if (!上) continue;
-      const r = await prisma.entDupeHit.updateMany({
-        where: { id: 行.id, status: "待处理", approverId: 行.approverId, escalatedAt: 行.escalatedAt },
-        data: { escalatedAt: 现在, approverId: 上 },
-      });
+      const r = await prisma.entDupeHit.updateMany({ where: { id: 行.id, status: "待处理" }, data: { status: 挂靠已取消状态, decidedById: null, decidedAt: new Date() } });
       if (!r.count) continue;
       n++;
-      const 客户名 = 客户.get(行.customerId)?.称呼 ?? "";
-      const 负责人 = 客户.get(行.customerId)?.负责人 ?? null;
-      const 原 = 行.approverId ? (人.get(行.approverId) ?? "") : "";
-      const 原停用 = !!行.approverId && !org.成员.has(行.approverId);
-      const 上名 = (await 名字们([上])).get(上) ?? "";
-      await recordAudit({
-        user: 系统, action: "assign", entity: "EntDupeHit", entityId: 行.id,
-        summary: `挂靠申请（客户「${客户名}」）${原停用 ? `审批人「${原}」已停用` : `${挂靠超时小时} 小时没人处理`}，审批人从「${原 || "（没有）"}」转给「${上名}」`,
-        detail: { 挂靠申请: 行.id, customerId: 行.customerId, 申请人: 行.userId, 原审批人: 行.approverId, 新审批人: 上, 原因: 原停用 ? "审批人已停用" : "超时" },
-      });
-      await 记或发([上], 挂靠转审批种, 客户名, {
+      if (!org.成员.has(行.userId)) continue;
+      const 哪家 = 行.keyType === "客户名" && 客户.get(行.customerId) ? `客户「${客户.get(行.customerId)!.称呼}」` : `撞到的客户（按${撞的写法(行.keyType, 行.keyValue)}）`;
+      await notify([行.userId], {
         kind: "挂靠",
-        title: `挂靠申请${原停用 ? "的审批人已停用" : ` ${挂靠超时小时} 小时没人处理`}，转给你审批：客户「${客户名}」`,
-        body: `${人.get(行.userId) ?? ""} 申请挂靠 ${(负责人 && 人.get(负责人)) || "已离职同事"} 负责的这位客户，${原停用 ? "原审批人已停用" : `${原 || "原审批人"} ${挂靠超时小时} 小时没处理`}。到「挂靠申请」里批准或拒绝`,
+        title: `挂靠申请已关闭：${哪家}`,
+        body: "挂靠功能已取消，这条没审完的申请已自动关闭；同号码再次录入请在撞号提示里选「是不是重复咨询」",
         link: 挂靠页,
-        key: `挂靠升级:${行.id}:${上}`,
+        key: `挂靠取消:${行.id}`,
       });
     }
     return n;
   } catch (e) {
-    console.error("[挂靠审批] 超时转上级出错，下一遍再试", e);
-    记夜扫结果("挂靠审批", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
+    console.error("[挂靠审批] 关闭未审完出错，下一遍再试", e);
+    记夜扫结果("挂靠审批", { e }, 0);
     return 0;
   }
 }
@@ -313,6 +276,8 @@ export async function 读挂靠只读卡(me: 谁, 撞号id: string): Promise<客
   if (!企业版()) return null;
   const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
   if (!行 || 行.userId !== me.id || 行.action !== 申请.action || 行.status !== "已批准") return null;
+  // E-850：从批准时刻起 90 天失效，到期不再开卡
+  if (只读卡过期of(行.decidedAt, await 挂靠取消上线日())) return null;
   // 联系方式只给申请人自己项目上的联系人
   const 底 = await 读卡底子(行.customerId, me.id);
   if (!底 || 底.在公海) return null;

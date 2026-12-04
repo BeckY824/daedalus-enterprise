@@ -37,6 +37,7 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
+import { 入口走v1, 有已批准二次新建 } from "./repeat-inquiry-v1";
 export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
@@ -209,6 +210,25 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;
   if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
+  // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
+  // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
+  if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
+    const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
+    if (否) return { 走: false, 原因: "已填理由新建" };
+    // 已批准的二次新建（批准晚于 24 小时点「不是」的窗口也算）：放过，向导第一步不走重复咨询（E-850 审查必改）
+    if (await 有已批准二次新建(prisma, 我.id, 号.值)) return { 走: false, 原因: "二次新建已批准" };
+    if (!(await 十分钟内记过(首条.id, 我.id, 号.值))) {
+      const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
+      const 来源 = await 这次来源(prisma, 录入);
+      const 行 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      const r = await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: 来源 || null, 原文: 录入.内容 ?? null });
+      // 没推出去（没有可推的人）：不回「走: true」，免得这条录入整条消失，往下走原来的同号记录路径
+      if (r.已推) {
+        if (行) await prisma.entDupeHit.updateMany({ where: { id: 行.id, repeatChoice: null }, data: { repeatChoice: "确认重复咨询" } });
+        return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: r.提示, 已记过: false, 邀请: "不用", followUpId: "" };
+      }
+    }
+  }
   // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。
   // 10 分钟内同人同号再点（已记过）不再换，免得同一次录入换两回；换了以后留痕写在换人后的项目上、按新负责人通知
   let 自动分配: { 原: string; 新: string } | undefined;

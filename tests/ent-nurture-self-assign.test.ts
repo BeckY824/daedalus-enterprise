@@ -95,8 +95,9 @@ describe("新建客户页：补的潜客培育项目记哪种分配方式", () =
 });
 
 describe("系统建项目分配方式（线索转化、老线索转项目同一个）", () => {
-  it("按部门 / 逐人认定的市场成员建给自己 → 暂不分配；叫法跟字典改名走", async () => {
-    expect(await 系统建项目分配方式(prisma, 部门市场.id, 部门市场.id)).toBe("暂不分配");
+  it("业务角色认的市场成员建给自己 → 暂不分配（E-858 起逐人设的不再算，退回个人自持）；叫法跟字典改名走", async () => {
+    expect(await 系统建项目分配方式(prisma, 市场.id, 市场.id)).toBe("暂不分配");
+    expect(await 系统建项目分配方式(prisma, 部门市场.id, 部门市场.id)).toBe("个人自持");
     await prisma.entDictItem.updateMany({ where: { kind: "assign", name: "暂不分配" }, data: { name: "先不分" } });
     expect(await 建给自己的分配方式(prisma, 市场.id)).toBe("先不分");
   });

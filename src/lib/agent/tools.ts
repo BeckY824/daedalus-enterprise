@@ -28,6 +28,8 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
+import { 仅创建人ids, 仅创建人条件 } from "../project/list";
+
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
@@ -65,6 +67,11 @@ import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_
 import { 项目写工具 } from "./project-tools";
 import { 常用沟通方式of } from "../follow-habit-db";
 
+/** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态 */
+const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus"]);
+/** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
+const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
+
 export type ToolContext = {
   userId: string;
   userName: string;
@@ -99,7 +106,6 @@ export type ToolContext = {
    */
   号?: <T extends string | null>(p: T) => T;
 };
-
 
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
 /** 结局值（含旧名）与 线索流失 / 丢单 有交集；包含 按子串认 */
@@ -597,7 +603,8 @@ export const TOOLS: Tool[] = [
       }
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
       if (页面条件 && (spec.metric === "leads_count" || spec.metric === "lead_conversion")) return { summary: "当前范围是客户", data: { error: "客户页筛选不能用于线索统计。请移除页面上下文后查询线索。" } };
-      const rows = await runQuery(spec, ctx.b, 页面条件);
+      // E-846：签约金额不把「只因创建人看得到」的项目算进去
+      const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined);
       const months = spec.groupBy === "month" ? [...new Set(rows.map(r => r.label.slice(0, 7)))].slice(-12) : [];
       const shown = spec.groupBy === "month" ? rows.filter(r => months.includes(r.label.slice(0, 7))) : rows.slice(0, 12);
       const truncation = rows.length > shown.length ? spec.groupBy === "month" ? "仅列最近12个月；更早月份请指定起止日期查询" : "仅列数值最高的12行；完整范围共" + rows.length + "行" : null;
@@ -928,7 +935,9 @@ export const TOOLS: Tool[] = [
       // 项目名带分隔时 includes 对不上整号；数字串相等仍算对上。按客户名搜到、又看不到客户的，照旧剔掉。
       const 词号 = 词 ? 名字数字串(词) : "";
       const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
-      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
+      // E-846：只因「自己建的」才看得到的项目，金额、合同金额不给，订单金额合计也不算
+      const 仅创 = await 仅创建人ids(me, where);
+      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null } : p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
       // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
@@ -938,7 +947,7 @@ export const TOOLS: Tool[] = [
             for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
-        : await 订单金额合计(计数where, r === "异常状态");
+        : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态");
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
@@ -1280,6 +1289,21 @@ export const TOOLS: Tool[] = [
       }
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
+        E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
+        项目表这几列置空、不许拿它们筛 / 排 / 分组（用到就把这批项目排除在外）、订单金额合计不算、回款 / 提成表不出这批项目的行。
+        口径同 search_projects、项目列表（lib/project/list.ts）。
+      */
+      const 仅创 = 企业版() && (规格.表 === "项目" || 创建人钱表.has(规格.表) || (规格.关联 && 关联们[规格.关联.路径].到 === "项目"))
+        ? await 仅创建人ids({ id: ctx.userId })
+        : new Set<string>();
+      if (仅创.size && 规格.表 === "项目") {
+        const 用到钱列 = [...规格.条件.map((c) => c.字段), ...(规格.排序 ? [规格.排序.字段] : []), ...(规格.分组 ? [规格.分组] : [])]
+          .some((f) => 创建人钱列.has(认字段("项目", f, ctx.b).列));
+        if (用到钱列) where = { AND: [where, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] };
+      }
+      if (仅创.size && 规格.关联 && 关联们[规格.关联.路径].到 === "项目" && 规格.关联.条件.some((c) => 创建人钱列.has(认字段("项目", c.字段, ctx.b).列)))
+        return { summary: "字段对你不可见", data: { error: "只因你是创建人才看得到的项目，钱和合同状态不给，不能按它们筛选。换别的字段查。" } };
+      /*
         回款、线索验证、提成这几张表不在团队限定层里（lib/team-scope.ts 只管客户、项目那一串），
         这里手动收到「看得到的项目」上，和项目详情页同一口径；提成再按 能看提成 过一遍（同提成卡）。
         范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
@@ -1305,6 +1329,8 @@ export const TOOLS: Tool[] = [
           where = { AND: [where, { projectId: { in: ids } }] };
         }
       }
+      // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）
+      if (仅创.size && 创建人钱表.has(规格.表)) where = { AND: [where, { project: { is: { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } } }] };
       // 白名单已经把表名收死了，这里的动态取用是安全的
       const 表 = (prisma as unknown as Record<string, {
         count: (a: unknown) => Promise<number>;
@@ -1397,6 +1423,8 @@ export const TOOLS: Tool[] = [
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
+      // E-846：只因创建人看得到的项目，钱和合同状态置空
+      if (仅创.size && 规格.表 === "项目") for (const r of rows) if (仅创.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null;
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
       const 中文 = Object.fromEntries(
         Object.values(表定义.字段 as Record<string, { 列: string; 名: string }>).map((f) => [f.列, f.名]),
@@ -1438,7 +1466,9 @@ export const TOOLS: Tool[] = [
       );
       // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
       // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。
-      const 项目合计 = 规格.表 === "项目" ? await 订单金额合计(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 条件只限异常(规格, ctx.b)) : null;
+      const 项目合计 = 规格.表 === "项目"
+        ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b))
+        : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
         data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(项目合计 ?? {}) },

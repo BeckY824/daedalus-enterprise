@@ -49,7 +49,7 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-let 总管: 人, 大区: 人, 销售管理: 人, 虚线管理: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人;
+let 总管: 人, 大区: 人, 销售管理: 人, 虚线管理: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人, 丁: 人;
 
 const 造人 = async (key: string, name: string, role: string, bizRole: string, 上级?: { 实线?: string; 虚线?: string }): Promise<人> => {
   const email = `${key}@x`;
@@ -103,6 +103,8 @@ beforeEach(async () => {
   甲 = await 造人("jia", "销售甲某", "SALES", "sales", { 实线: 销售管理.id });
   乙 = await 造人("yi", "销售乙某", "SALES", "sales", { 实线: 销售管理.id, 虚线: 虚线管理.id });
   丙 = await 造人("bing", "销售丙某", "SALES", "sales", { 实线: 销售管理.id });
+  // E-857：创建人只读视图只给市场成员，创建人那几条用丁（渠道运营）；销售创建人看不到见 ent-e857-creator-market。丙保持销售
+  丁 = await 造人("ding", "渠运丁某", "SALES", "channel_ops", { 实线: 销售管理.id });
   await setSetting(规则.按组织看客户.key, true);
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -194,12 +196,80 @@ describe("谁能开", () => {
     expect(await 读卡(销售管理, p)).toEqual(下属看);
   });
 
-  it("虚线上级、隔级上级、总管理、同事、创建人、组员、市场都开不了", async () => {
+  it("虚线上级、隔级上级、总管理、同事、组员、市场都开不了（创建人 E-846 起能开，见下一条）", async () => {
     const c = await 客户(甲.id);
-    const p = await 项目(c, 乙.id, { creatorId: 丙.id });
+    const p = await 项目(c, 乙.id, { creatorId: 丁.id });
     await prisma.projectMember.create({ data: { projectId: p, userId: 甲.id, inviteStatus: "JOINED" } });
     忘掉企业版范围();
-    for (const 谁 of [虚线管理, 大区, 总管, 丙, 甲, 市场]) expect(await 读卡(谁, p), 谁.name).toBeNull();
+    for (const 谁 of [虚线管理, 大区, 总管, 甲, 市场]) expect(await 读卡(谁, p), 谁.name).toBeNull();
+    expect(await 读卡(丁, p), "创建人 E-846").not.toBeNull();
+  });
+
+  it("创建人只读视图（E-846）：页面数据里客户那格走只读卡，有客户资料、联系人姓名职务；没有负责人 / 级别 / 状态 / 客户名下别的项目", async () => {
+    const c = await 客户(甲.id, { school: "卡片公司", custStatus: "特征状态" });
+    await prisma.customerExtra.create({ data: { customerId: c, level: "特征级别" } });
+    const p = await 项目(c, 乙.id, { creatorId: 丁.id });
+    const 别项目 = await 项目(c, 甲.id, { name: "别人的另一个项目" });
+    const 王 = await 联系人(c, "王联系", "总经理");
+    await 挂项目(p, 王);
+    忘掉企业版范围();
+    const 载 = await 以(丁, () => 读项目详情(丁 as never, p));
+    if (载.种 !== "有") throw new Error("创建人应能打开");
+    const r = 载.props.p as unknown as { customer: unknown; 客户入口?: string; 客户卡名?: { name: string } | null };
+    expect(r.客户入口).toBe("只读卡");
+    expect(r.客户卡名?.name).toBeTruthy();
+    expect(r.customer).toBeNull();
+    const 卡 = await 读卡(丁, p);
+    expect(卡?.客户).toMatchObject({ school: "卡片公司" });
+    expect(那位(卡, "王联系").position).toBe("总经理");
+    const 文 = JSON.stringify({ r, 卡 });
+    for (const 不该有 of [甲.id, 甲.name, "特征状态", "特征级别", 别项目, "别人的另一个项目", "salesOwnerId", "custStatus"]) expect(文).not.toContain(不该有);
+  });
+
+  it("创建人只读视图（E-846 审查 #2/#5）：列表行、看板合计不带钱，合计不含；数据层改 / 删被挡；负责人自己照常有钱", async () => {
+    const c = await 客户(甲.id);
+    const p = await 项目(c, 乙.id, { creatorId: 丁.id, amount: 5000 });
+    const 乙另 = await 项目(c, 乙.id, { creatorId: 乙.id, amount: 700 });
+    忘掉企业版范围();
+    const 丁列 = await 以(丁, () => 读项目列表(丁 as never, {} as never));
+    const 行 = 丁列.行.find((r: { id: string }) => r.id === p) as { amount: number; contractAmount: unknown } | undefined;
+    expect(行).toBeTruthy();
+    expect(行!.amount).toBe(0);
+    expect(行!.contractAmount).toBeNull();
+    expect(丁列.行.some((r: { id: string }) => r.id === 乙另)).toBe(false);
+    const 合 = (丁列.看板合计 as { amount: number; 数: number }[]);
+    expect(合.reduce((n, g) => n + g.数, 0)).toBe(1);
+    expect(合.reduce((n, g) => n + g.amount, 0)).toBe(0);
+    忘掉企业版范围();
+    const 乙列 = await 以(乙, () => 读项目列表(乙 as never, {} as never));
+    expect((乙列.行.find((r: { id: string }) => r.id === p) as { amount: number }).amount).toBe(5000);
+    expect((乙列.看板合计 as { amount: number }[]).reduce((n, g) => n + g.amount, 0)).toBe(5700);
+    // 数据层：创建人读得到、写不了
+    忘掉企业版范围();
+    expect(await 以(丁, () => prisma.project.findFirst({ where: { id: p }, select: { id: true } }))).not.toBeNull();
+    忘掉企业版范围();
+    await expect(以(丁, () => prisma.project.update({ where: { id: p }, data: { name: "被改" } }))).rejects.toThrow();
+    忘掉企业版范围();
+    await expect(以(丁, () => prisma.project.delete({ where: { id: p } }))).rejects.toThrow();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).name).toBe("卡片项目");
+  });
+
+  it("创建人只读视图的卡（E-846 审查 #4）：联系人只认本项目带的，负责人在这家客户名下别的项目的联系人只给姓名职务、不给联系方式", async () => {
+    const c = await 客户(甲.id);
+    const p = await 项目(c, 乙.id, { creatorId: 丁.id });
+    const 另 = await 项目(c, 乙.id, { name: "乙的另一个项目" });
+    const 本 = await 联系人(c, "本项目联系", "总监");
+    const 别 = await 联系人(c, "别项目联系", "财务");
+    await 挂项目(p, 本);
+    await 挂项目(另, 别);
+    忘掉企业版范围();
+    const 丁卡 = await 读卡(丁, p);
+    expect(那位(丁卡, "本项目联系").给联系方式).toBe(true);
+    expect(那位(丁卡, "别项目联系").给联系方式).toBe(false);
+    expect(那位(丁卡, "别项目联系").phone).toBeNull();
+    // 负责人自己的卡不变：两位都给
+    const 乙卡 = await 读卡(乙, p);
+    expect(那位(乙卡, "别项目联系").给联系方式).toBe(true);
   });
 
   it("公海项目、公海客户都不开，负责人和上级也一样", async () => {
@@ -230,7 +300,7 @@ describe("谁能开", () => {
     const { p, 客户名 } = await 搭();
     const 能 = await 以(乙, () => 打开客户只读卡Action(p));
     expect(能.ok && 能.卡.客户.name).toBe(客户名);
-    const 不能 = await 以(丙, () => 打开客户只读卡Action(p));
+    const 不能 = await 以(丁, () => 打开客户只读卡Action(p));
     expect(不能.ok).toBe(false);
     expect(JSON.stringify(不能)).not.toContain(客户名);
   });

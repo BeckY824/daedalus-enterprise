@@ -21,6 +21,9 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
+import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
+import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
@@ -28,7 +31,7 @@ import { 查重可领, 查重可领销售, 查重可恢复 } from "@/lib/enterpr
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "@/lib/enterprise/repeat-inquiry";
 import { 号码归属地 } from "@/lib/enterprise/phone-region";
 import { 同号协同情况, type 协同情况 } from "@/lib/enterprise/same-number-collab";
-import { 号码撞上, 客户名查重, 名撞说法, 申请挂靠 as 记申请挂靠, type 撞号露出, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import { 入口建档向导, 号码撞上, 客户名查重, 名撞说法, 申请挂靠 as 记申请挂靠, type 撞号露出, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 
 export type 查号码结果 =
   /** 没过格式：未选类型 / 无法识别 / 格式错误 / 待上传 */
@@ -55,11 +58,16 @@ export async function 查号码(类型: string, 值: string): Promise<查号码�
   return 查号码内核(类型, 值, true);
 }
 
+/** 建档向导（ProjectWizard）专用的查号码：入口由服务端定，台账记「建档向导」，确认重复咨询 据此核材料必填（不信前端传的来源参数） */
+export async function 向导查号码(类型: string, 值: string): Promise<查号码结果> {
+  return 查号码内核(类型, 值, true, 入口建档向导);
+}
+
 /**
  * 查号码 的本体。记 = 记一笔扫库检测的查询（lib/enterprise/scan-query.ts）：「+」查重、向导查号码（含离开框自动查）记；
  * 从回收站捞回里的再查不记（服务端内部传 false）。点「建好」兜底核也照记：不给客户端任何「不记」的参数，同人同日同键只一行，不会多出新行
  */
-async function 查号码内核(类型: string, 值: string, 记: boolean): Promise<查号码结果> {
+async function 查号码内核(类型: string, 值: string, 记: boolean, 入口?: string): Promise<查号码结果> {
   const me = await requireUser();
   if (!企业版()) return { ok: false, 状态: "没开", 提示: "企业版才有号码类型" };
   const 号 = 验号码(类型, 值);
@@ -68,7 +76,7 @@ async function 查号码内核(类型: string, 值: string, 记: boolean): Promi
   const 结论 = await 企业号码查重(prisma, 号, me.id, 我);
   const 协同 = 结论.状态 !== "首次录入" ? await 同号协同情况(号, me.id) : null;
   // 撞了有人在跟的：露出负责人 + 记撞号台账（问同事撞的本机没这位客户，号码撞上 回 null）
-  const 挂靠 = 结论.状态 === "重复" ? await 号码撞上(me.id, 我, 号) : null;
+  const 挂靠 = 结论.状态 === "重复" ? await 号码撞上(me.id, 我, 号, "拦截", 入口) : null;
   const 市场可领 = 结论.状态 === "公海待捞" && await 查重可领(me.id, 号);
   const 销售可领 = 结论.状态 === "公海待捞" ? await 查重可领销售(me.id, 号) : null;
   const 可恢复 = 结论.状态 === "公海待捞" && 结论.已标无效 && !!(await 查重可恢复(me, 号));
@@ -85,10 +93,19 @@ export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名�
  * 撞的是我名下的只说「你名下已有」。公海、没负责人的不提示。保存时 saveCustomer 再按同一套挡一次
  */
 export async function 查客户名(名: string, 公司?: string | null): Promise<查客户名结果> {
+  return 查客户名内核(名, 公司);
+}
+
+/** 建档向导的客户名查重：同 查客户名，台账那一行记 entry = 建档向导（和 向导查号码 同一条：确认重复咨询 按台账来源核材料）。形参和 查号码 / 查客户名 一样不留兜底开关 */
+export async function 向导查客户名(名: string, 公司?: string | null): Promise<查客户名结果> {
+  return 查客户名内核(名, 公司, 入口建档向导);
+}
+
+async function 查客户名内核(名: string, 公司: string | null | undefined, 入口?: string): Promise<查客户名结果> {
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: true, 撞: null };
-    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司);
+    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口);
     // 扫库检测：向导查客户名记一笔（连公司名一起查只算一次，键只用名字的 名键，公司不进指纹；名键不够 2 个字不记）；不 await
     const 键 = 名键(名);
     if (键.length >= 2) void 记查询(me.id, "名字", 键, 名字撞别组(r));
@@ -108,6 +125,35 @@ export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
     return await 记申请挂靠(me, 撞号id);
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 撞号确认卡「这次是不是重复咨询」（E-850 v1，取代「申请挂靠」）：是 → 记台账并按客户当前状态走分支（活跃 / 沉睡 · 即将回收 / 公海）；
+ * 材料 = 这次录入的渠道、联系人、原文（备注），服务端规整后随沟通推给负责人。否 → 理由必填，记台账后放行新建。和新建同一道挡：没业务角色、只读管理员不行。不在公海的客户才有这张卡（公海照领取 / 分配走）
+ */
+export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string, 材料?: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null }, _来源?: "建档向导"): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+  try {
+    const me = await requireUser();
+    if (!企业版()) return { ok: false, error: "企业版才有重复咨询确认" };
+    const org = await 权限组织();
+    if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
+    if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
+    // 建档向导来源：渠道 / 联系人 / 聊了什么缺一样就拒（前端同一道挡，这里兜底直接调接口的）；首页 AI 卡、客户表单原本选填，不带来源就不拦
+    // 来源由服务端认：台账那一行的 entry（向导查号码 写），第 5 个参数留着只为兼容旧调用、不作数
+    const 台账 = 是 ? await prisma.entDupeHit.findFirst({ where: { id: String(撞号id ?? ""), userId: me.id }, select: { entry: true } }) : null;
+    if (是 && 台账?.entry === 入口建档向导) {
+      const 缺 = 录入材料缺的(规整材料(材料));
+      if (缺.length) return { ok: false, error: 材料没填话(缺) };
+    }
+    const 记 = await 记撞号确认(String(撞号id ?? ""), me.id, !!是, 理由);
+    if (!记.ok) return 记;
+    if (!是) return { ok: true, 提示: "已记下「不是同一客户」的理由，可以继续新建", 可新建: true };
+    const 行 = await prisma.entDupeHit.findFirst({ where: { id: 撞号id, userId: me.id }, select: { customerId: true, keyType: true } });
+    if (!行) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
+    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`, new Date(), 规整材料(材料));
+    for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
+    return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }
 }
 

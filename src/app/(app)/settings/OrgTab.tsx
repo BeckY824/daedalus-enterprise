@@ -13,13 +13,12 @@ import { 角色名, 业务角色, 部门最多层数, 角色组合问题 } from 
 import BizRoleSelect, { 总管级 } from "./BizRoleSelect";
 import { 部门树, type 组织部门 } from "@/lib/enterprise/org-tree";
 import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
-import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
+import { 拆角色, 合角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
 import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/enterprise/edit-perm-table";
-import { 市场部门们 } from "@/lib/enterprise/market";
-import { 建部门, 改部门, 删部门, 设成员, 设规则, 设字段权限, 设改权限, 设市场部门, 设只看某人, 设回收站副手, 设可标已开票, 设无主线索复核人, type 成员改动 } from "./org-actions";
+import { 建部门, 改部门, 删部门, 设成员, 设规则, 设字段权限, 设改权限, 设只看某人, 设回收站副手, 设可标已开票, 设无主线索复核人, type 成员改动 } from "./org-actions";
 import { 设不设配额, type 分配情况 } from "../leads/assign-actions";
 import LeadAssignCard from "./LeadAssignCard";
 import LineDeptCard from "./LineDeptCard";
@@ -251,18 +250,10 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
     const 新 = 可选.filter((p) => (p === 人 ? v : 现在.includes(p)));
     set权限草稿({ 基于: 页面改权限, 表: { ...改权限, [项]: 新 } });
   };
-  // 市场部门的草稿（10-31）：同上，页面上的值变了就作废
-  // 部门和逐人设的（11-01）一起存
-  const 单设 = value.市场单设 ?? [];
-  const 页面市场 = JSON.stringify([value.市场部门 ?? null, 单设]);
-  const [市场草稿, set市场草稿] = useState<{ 基于: string; 选: string[]; 人: string[] } | null>(null);
-  const 草稿有效 = 市场草稿 != null && 市场草稿.基于 === 页面市场;
-  const 市场选 = 草稿有效 ? 市场草稿.选 : (value.市场部门 ?? []);
-  const 市场人 = 草稿有效 ? 市场草稿.人 : 单设;
-  const 市场改了 = 草稿有效 && (JSON.stringify(市场选) !== JSON.stringify(value.市场部门 ?? []) || JSON.stringify(市场人) !== JSON.stringify(单设));
-  // 按页面上存着的算（不按草稿）：保存后才算数
-  const 市场部门现在 = 市场部门们(new Map(value.部门.map((d) => [d.id, d])), value.市场部门 ?? null);
-  const 市场成员 = value.成员.filter((m) => (m.deptId && 市场部门现在.has(m.deptId)) || 单设.includes(m.id)).map((m) => m.name);
+  // 市场成员改按业务角色认（E-858，12-04）：市场管理 / 渠道运营、不兼销售 / 销售管理、没设只看某人。以前的「市场部门」「逐人设的」两项不再起作用，这里只读展示
+  const 市场成员 = value.成员.filter((m) => {
+    return !(value.只看某人 ?? {})[m.id] && 角色们算市场成员(拆角色(m.bizRole));
+  }).map((m) => m.name);
   const 人选项 = value.成员.map((m) => ({ value: m.id, label: m.name }));
   const 只看表 = value.只看某人 ?? {};
   const 页面副手 = JSON.stringify(value.回收站副手 ?? []);
@@ -468,30 +459,15 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         </div>
       </Card>
 
-      <Card title="市场部门和市场成员" extra={只看} data-testid="org-market-depts">
+      <Card title="市场成员" extra={只看} data-testid="org-market-depts">
         <p className="muted">
-          打开「{规则.按组织看客户.名}」才生效。这几个部门（连下级部门）的人算市场成员：自己建的、建过项目的、负责过的客户，转给销售以后还看得到这位客户和市场成员自己建的项目，只能看，不能改、不能记沟通、不能转。
-          市场管理看得到所有市场成员看得到的。没设 = 名字带「市场」的部门和下级。市场成员建的项目，线索验证判无效照旧交市场复核。
+          打开「{规则.按组织看客户.名}」才生效。市场成员 = 业务角色是市场管理或渠道运营、且不兼销售成员 / 销售管理、没设「只看某人」的人（兼了销售的按销售算）；
+          他们建的、负责过的客户，转给销售以后还看得到这位客户和自己建的项目，只能看，不能改、不能记沟通、不能转。市场管理看得到所有市场成员看得到的。
+          市场成员建的项目，线索验证判无效照旧交市场复核。想改谁算市场成员，请在下面「每个人的部门、角色和上级」里改他的业务角色；原来的「市场部门」「单独设的市场成员」两项已不再起作用（12-04 起按业务角色认，已隐藏）。
         </p>
-        <Select mode="multiple" allowClear style={{ width: "100%", maxWidth: 480 }} aria-label="市场部门" disabled={!能改 || 忙("市场")}
-          placeholder="没设：名字带「市场」的部门和下级" optionFilterProp="label"
-          value={市场选} onChange={(v: string[]) => set市场草稿({ 基于: 页面市场, 选: v, 人: 市场人 })}
-          options={部门选项} />
-        <p className="muted" style={{ margin: "12px 0 4px" }}>另外单独算市场成员的人（部门不用动，比如岗位调整试行期的人）：</p>
-        <Select mode="multiple" allowClear style={{ width: "100%", maxWidth: 480 }} aria-label="单独设的市场成员" disabled={!能改 || 忙("市场")}
-          placeholder="没有" optionFilterProp="label" data-testid="org-market-users"
-          value={市场人} onChange={(v: string[]) => set市场草稿({ 基于: 页面市场, 选: 市场选, 人: v })}
-          options={人选项} />
         <p className="muted" style={{ margin: "8px 0 0" }} data-testid="org-market-members">
           现在算市场成员的：{市场成员.length ? 市场成员.join("、") : "没有"}
         </p>
-        {能改 && (
-          <Space wrap style={{ marginTop: 12 }}>
-            <SaveButton disabled={!市场改了 || 忙("市场")} data-testid="org-market-depts-save" 做={() => 存("市场", () => 设市场部门(市场选, 市场人))}>保存</SaveButton>
-            <Button disabled={!市场改了 || 忙("市场")} onClick={() => set市场草稿(null)}>放弃修改</Button>
-            <Button disabled={value.市场部门 == null || 忙("市场")} onClick={() => void 跑("市场", () => 设市场部门([]), "已恢复默认：名字带「市场」的部门")}>恢复默认</Button>
-          </Space>
-        )}
       </Card>
 
       <Card title="回收站副手" extra={只看} data-testid="org-trash-helpers">

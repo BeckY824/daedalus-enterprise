@@ -624,6 +624,7 @@ describe("直接指定给某人：联系人、项目、沟通记录跟着客户�
     ]);
     // 联系人两位：造客户带的主要联系人（E-260 号记在他身上）+ 张经理
     expect(await 看(丙)).toEqual([1, 2, 1, 1]);
+    // E-857：乙是销售（不是市场成员），转出去的自建项目不再给创建人只读看，四样都看不到
     expect(await 看(乙)).toEqual([0, 0, 0, 0]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId).toBe(丙.id);
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: 跟进.id } })).ownerId).toBe(乙.id);

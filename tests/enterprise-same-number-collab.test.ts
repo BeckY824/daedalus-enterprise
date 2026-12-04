@@ -71,6 +71,7 @@ const 通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userI
 
 beforeEach(async () => {
   await resetDb();
+  await setSetting("enterprise.repeat_inquiry.entry_v1", false); // 这个文件测旧「同号再次录入 + 组员邀请」路径；v1 入口见 ent-repeat-inquiry-v1-entry.test.ts
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");

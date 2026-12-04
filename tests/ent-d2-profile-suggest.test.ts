@@ -856,6 +856,8 @@ describe("取建议、确认落库（真库）", () => {
         });
 
         it("4 越权：写入人看不到项目时不发谁和现值，只留「请找现在的负责人 某某」（负责人名可见、改它的人和现值不可见）；项目页能看的人照旧", async () => {
+          // E-846：项目创建人永远能只读看自己建的项目；这里测「看不到」，先把创建人换成别人
+          await prisma.project.update({ where: { id: 项目id }, data: { creatorId: (await 人("d2-ding")).id } });
           await 凭据();
           await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
           await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
@@ -925,6 +927,8 @@ describe("取建议、确认落库（真库）", () => {
         });
 
         it("9 ① 刷新后恢复的回执也带「项目已转给 谁 + 下一步」", async () => {
+          // E-846：项目创建人永远能只读看自己建的项目；这里测「看不到」，先把创建人换成别人
+          await prisma.project.update({ where: { id: 项目id }, data: { creatorId: (await 人("d2-ding")).id } });
           await 凭据();
           await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
           const 们 = await 取恢复回执(乙, 项目id);

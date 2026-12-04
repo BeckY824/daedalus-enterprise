@@ -5446,6 +5446,9 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 @media (max-width: 767px), (pointer: coarse) { :root:root .prop-err-act .ant-btn, :root:root .ant-btn[data-testid="attach-to-mine"] { min-height: var(--hit-touch); } }
 /* 撞号的在推个数是提示，不是错误：不跟 .prop-err 的红字 */
 .prop-err-note { color: var(--text-muted); }
+/* 重复咨询待办「邀请项目组员协同」选择框宽度、「超时转来」标签左距（E-850，替行内样式） */
+.ant-select.rc-invite-sel { width: 150px; }
+.ant-tag.rc-tag-gap { margin-inline-start: 6px; }
 .cu-said-warn { color: var(--warning-text); }
 .cu-said-err { color: var(--danger-text); }
 span.cu-said { display: inline; margin: 0 0 0 var(--s2); }

@@ -713,7 +713,15 @@ describe("交销售：客户负责人接不了指定分配，新线索按区域�
     忘掉企业版范围();
     const 详 = await 以谁的身份(市场.id, () => 读项目详情(me as never, p.id));
     if (详.种 === "有") expect(详.露).toBe(false);
-    expect(JSON.stringify(详)).not.toMatch(/老客户|王经理/);
+    // E-846 审查 #1：创建人只读视图不带「该客户还有 N 个在推项目」「重复咨询来自」
+    if (详.种 === "有") {
+      const 页 = 详.props.p as unknown as Record<string, unknown>;
+      expect(页.重复咨询).toBeUndefined();
+      expect(页.重复咨询来自).toBeUndefined();
+    }
+    // E-846：创建人能开详情（只读），本项目联系人可见；客户名不露（「老客户重复咨询」是来源标签、沟通正文是本人记的，不是客户名）
+    // 客户那格走只读卡（E-846 起，客户资料可见）：但不露客户本身（customer 为空）、不露负责人 / 级别 / 状态
+    if (详.种 === "有") expect((详.props.p as unknown as { customer: unknown }).customer).toBeNull();
     // 改不了负责人：分配线索、编辑项目都不认
     忘掉企业版范围();
     expect(await 以谁的身份(市场.id, () => 分配线索({ projectId: p.id, toUserId: 外贸甲.id }))).toMatchObject({ ok: false });

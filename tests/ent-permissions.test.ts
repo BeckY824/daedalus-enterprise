@@ -389,10 +389,10 @@ describe("只看某人（V3.5.1 特例）", () => {
     expect([...填(null, JSON.stringify(JSON.stringify({ w: "t" }))).只看某人!]).toEqual([["w", "t"]]);
     expect([填(null, null).回收站副手?.size, 填(null, null).只看某人?.size]).toEqual([0, 0]);
   });
-  it("看得到 那个人 负责 / 创建的；编辑、转让、删除、领公海一律不行", () => {
+  it("看得到 那个人 负责 / 创建的（本人自建转出看不到，E-861）；编辑、转让、删除、领公海一律不行", () => {
     const p: 权限项目 = { ownerId: "t", creatorId: "s" };
     const 自建: 权限项目 = { ownerId: "s", creatorId: "w" };
-    expect([能看项目({ id: "w" }, p, o), 能看项目({ id: "w" }, 自建, o), 能看项目({ id: "w" }, { ownerId: "s", creatorId: "s" }, o), 能看项目({ id: "w" }, 公海项目, o)]).toEqual([true, true, false, true]);
+    expect([能看项目({ id: "w" }, p, o), 能看项目({ id: "w" }, 自建, o), 能看项目({ id: "w" }, { ownerId: "s", creatorId: "s" }, o), 能看项目({ id: "w" }, 公海项目, o)]).toEqual([true, false, false, true]); // E-861：只看某人账号本人是创建人（自建转出）也看不到
     // 自己进组的看得到（P-看-19，照 P-看-08）；被盯的人进组、自己没进的不算
     expect([能看项目({ id: "w" }, { ownerId: "s", creatorId: "s", 已加入: ["w"] }, o), 能看项目({ id: "w" }, { ownerId: "s", creatorId: "s", 已加入: ["t"] }, o)]).toEqual([true, false]);
     expect([能编辑项目({ id: "w" }, { ownerId: "w" }, o), 能转让项目({ id: "w" }, { ownerId: "w" }, o), 能删除({ id: "w" }, o, "w"), 能删一些({ id: "w" }, o), 能领公海({ id: "w" }, o)]).toEqual([false, false, false, false, false]);

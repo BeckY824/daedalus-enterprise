@@ -449,7 +449,7 @@ function CustomerFormInner({
       width={760}
       destroyOnHidden
     >
-      {撞挂靠 && <div className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} /></div>}
+      {撞挂靠 && <div className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} 取材料={() => ({ 原文: form.getFieldValue("remark") ?? null })} /></div>}
       {成话 && <div className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
       {守.提示}
       <Form

@@ -278,6 +278,10 @@ export type 项目详情 = {
   能转让?: boolean;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
+  /** 自己是项目创建人：转给谁都还能只读看（E-846），不逐人列 */
+  转后都能看?: boolean;
+  /** 项目创建人只读视图（E-846）：金额、成交钱卡（定金 / 合同 / 居间费 / 其他费用 / 可开票 / 回款）整块不摆，不是显示 0 */
+  钱不给?: true;
   /** 企业版：原负责人在市场手里（转让不搬待办、计划，P-转-10），转让确认句不写待办、计划 */
   原是市场成员?: true;
   balanceSettled: boolean; balanceSettledBy: string | null; balanceSettledAt: string | null;
@@ -1167,7 +1171,7 @@ export default function ProjectDetail({
     if (!ok) return;
     set转给框(false);
     // 转完自己还看得到（总管理、上级）就留在这页，看不到才回列表
-    if (!p.转后还能看?.includes(新)) 走开();
+    if (!p.转后都能看 && !p.转后还能看?.includes(新)) 走开();
   };
   const 转给名 = 转给谁 ? (候选.find((m) => m.id === 转给谁)?.name ?? "TA") : null;
 
@@ -1528,7 +1532,7 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      <div {...资料行()}>
+      {!p.钱不给 && <div {...资料行()}>
         <span {...键}>金额</span>
         <ProjectInlineField<钱格值>
           名="金额"
@@ -1540,8 +1544,8 @@ export default function ProjectDetail({
           存={(v) => 存钱格("金额", v)}
           编辑器={钱编辑器("金额")}
         />
-      </div>
-      {p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+      </div>}
+      {!p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
         <div {...资料行()} data-testid="proj-amount-pending">
           <span {...键}>金额核实</span>
           {p.金额待核.待核
@@ -1556,6 +1560,7 @@ export default function ProjectDetail({
       )}
       {p.企业版 && p.成交钱 && (
         <>
+          {!p.钱不给 && (<>
           <div {...资料行()}>
             <span {...键}>定金金额</span>
             <ProjectInlineField<钱格值>
@@ -1602,6 +1607,7 @@ export default function ProjectDetail({
               return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
             })()}
           </div>
+          </>)}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1617,7 +1623,7 @@ export default function ProjectDetail({
               />
             </div>
           )}
-          {p.回款们 && <div {...资料行()}><span {...键}>当前回款</span>{p.回款们.length ? 钱字(合计文字(按币种合计(p.回款们, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}</div>}
+          {!p.钱不给 && p.回款们 && <div {...资料行()}><span {...键}>当前回款</span>{p.回款们.length ? 钱字(合计文字(按币种合计(p.回款们, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}</div>}
           <div {...资料行(多行行样)}>
             <span {...键}>需求描述</span>
             <ProjectInlineField<string>
@@ -2487,7 +2493,7 @@ export default function ProjectDetail({
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
         <div style={{ color: "var(--text-muted)" }}>
-          {转给名 ? `确认转给 ${转给名}？${转给谁 && p.转后还能看?.includes(转给谁) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
+          {转给名 ? `确认转给 ${转给名}？${p.转后都能看 || (转给谁 && p.转后还能看?.includes(转给谁)) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
         </div>
         {转给框 && <框里原因 话={框错} />}
       </Modal>

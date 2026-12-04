@@ -5,6 +5,7 @@
  *   - 历史负责人领不回（pool-rules 原负责人能领回）、看不到（原负责人看得到公海项目），没做完的待办进公海时关掉。
  * 开关都在 lib/enterprise/pool-rules.ts；不是企业版 ownerId 照旧留着放回去的人，历史负责人照样按留痕认（两边一样）
  */
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
@@ -12,7 +13,7 @@ import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看全部, 只读按线, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
 import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
 
@@ -178,6 +179,11 @@ export async function 公海里历史负责人是(db: 读项目, 人们: readonl
  */
 export async function 我回避的公海项目(db: 读项目, meId: string): Promise<string[]> {
   if (!原负责人回避()) return [];
+  // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，创建人算市场成员 一处判），不进这份「看不到」的名单
+  if (创建人算市场成员(await 权限组织(), meId)) {
+    const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));
+    return 行.map((r) => r.id);
+  }
   return 公海里历史负责人是(db, [meId]);
 }
 
@@ -188,9 +194,10 @@ export async function 我回避的公海项目(db: 读项目, meId: string): Pro
  */
 export async function 不回避条件(db: 读项目, meId: string): Promise<Prisma.ProjectWhereInput | null> {
   if (!原负责人回避()) return null;
-  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId }, select: { id: true } }));
+  const 豁免创建 = 创建人算市场成员(await 权限组织(), meId); // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857）
+  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, ...(豁免创建 ? { creatorId: { not: meId } } : {}) }, select: { id: true } }));
   if (!有) return null;
-  return { OR: [{ pooledAt: null }, 为空或不是我(meId) as Prisma.ProjectWhereInput] };
+  return { OR: [{ pooledAt: null }, ...(豁免创建 ? [{ creatorId: meId }] : []), 为空或不是我(meId) as Prisma.ProjectWhereInput] };
 }
 
 /**
@@ -279,6 +286,39 @@ export async function 原负责人挡着(db: 读项目, me: 谁, p: { id: string
 export async function 项目放回人(db: 读项目, projectId: string): Promise<string | null> {
   const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { poolPrevOwnerId: true } }));
   return p?.poolPrevOwnerId ?? null;
+}
+
+/**
+ * 这个公海项目，我是不是「只靠创建人豁免」才看得到（E-857：市场成员创建的、本人放回公海的，只读可见、领回照旧不给）。
+ * 判法：项目在公海 ∧ 原负责人回避开着 ∧ 我是创建人 ∧ 我算市场成员 ∧ 我是最近一位放回人（上一任）∧ 我不是总管理 / 管理员（回避豁免）。
+ * 全满足 = 按现有公海可见范围他本来看不到（回避），是创建人豁免放他进来的 → 详情走创建人只读视图（不露金额、合同金额、可开票金额、必填差）；
+ * 别的情形（别人放回的公海项目、总管理 / 管理员）本来就按公海可见范围看得到，照现有公海详情不动。上一任 由调用方传（已取过就不再查）
+ */
+export async function 回避下靠创建人豁免(me: 谁, p: { pooledAt: Date | null; creatorId: string | null }, 上一任: string | null): Promise<boolean> {
+  if (!p.pooledAt || !原负责人回避() || !p.creatorId || p.creatorId !== me.id || 上一任 !== me.id) return false;
+  const org = await 权限组织();
+  return 创建人算市场成员(org, me.id) && !(await 回避豁免(me));
+}
+
+/**
+ * 上一任放回人的统一取法（E-850 同单）：Project.poolPrevOwnerId，空列（老数据）退回项目上的 ownerId，都空 = null。
+ * 项目详情（load.ts）、项目列表（list.ts）、客户页项目区、直跳客户页等判「回避下靠创建人豁免」都从这一个函数取，别各写一份
+ */
+export function 上一任放回人(p: { poolPrevOwnerId?: string | null; ownerId?: string | null }): string | null {
+  return p.poolPrevOwnerId ?? (p.ownerId || null);
+}
+
+/**
+ * 创建人只读看 带「回避下靠创建人豁免」（同 load.ts 的写法）：本人放回公海的市场成员项目也算创建人只读（不露金额）。
+ * 行里带了 poolPrevOwnerId 就直接用；没带的、又是公海里自己建的，按 id 补查一次（别的情形不进库）
+ */
+export async function 创建人只读看带豁免(db: 读项目, me: 谁, p: 权限项目 & { id: string; poolPrevOwnerId?: string | null }, org: Parameters<typeof 创建人只读看>[2]): Promise<boolean> {
+  let 豁免 = false;
+  if (p.pooledAt && p.creatorId && p.creatorId === me.id) {
+    const 放回 = p.poolPrevOwnerId !== undefined ? 上一任放回人(p) : 上一任放回人({ poolPrevOwnerId: await 项目放回人(db, p.id), ownerId: p.ownerId });
+    豁免 = await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt ?? null, creatorId: p.creatorId ?? null }, 放回);
+  }
+  return 创建人只读看(me, p, org, 豁免);
 }
 
 /** 几个项目的原负责人（Project.poolPrevOwnerId）：项目 id → 那位；空列的不在表里。调用方只传公海里的项目。包 看全部 */

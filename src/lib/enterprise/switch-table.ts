@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless"
   | "node_advance" | "first_two" | "fill_period" | "push_perm" | "record_only"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "verify_autosettle" | "repeat_sleep_assign";
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -98,11 +98,6 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：线索分到 1 小时负责人没记有效沟通先提醒，再过 30 分钟转给本线内本月分得最少的销售（销售自建、自己从公海领的，改成 4 个工作小时提醒、再过 30 分钟转）；提醒里写明截止钟点；夜里、周末、节假日不计时。",
     影响: "接线索的销售", when: "只管打开以后新分配的线索；从关拨到开会重新起算", 默认: true,
     off: "关掉以后不再发超时提醒、不再自动转（重复咨询线索验证的到期提醒也一并停）；已经转出去的不收回，还在计时的停在原处。再打开只对之后新分配的计时" },
-  { k: "verify_autosettle", g: "lead", parent: "reply_overdue", 名: "重复咨询到期自动落定", alias: "重复咨询 验证 到期 自动落定 线索验证 时限 超时 复核 终判",
-    what: "关着时：重复咨询线索在验证里等人判，到 1 小时照常提醒被等的人，不自动落定，一直等人来判。开着时：再过 30 分钟按上一步的判定自动落定。「超时未跟进自动转」关着时，这条也不提醒。",
-    开后果: "打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。",
-    影响: "重复咨询线索在验证里等的人（市场复核、负责人、系统管理员）", when: "从关拨到开只管拨开之后才进入验证这一步的线索；关着期间积压的照旧等人判", 默认: false, 关不问: true,
-    off: "关掉以后到期只提醒不落定，一直等人来判" },
   { k: "repeat_sleep_assign", g: "lead", parent: "lead_assign", 名: "重复咨询遇沉睡客户自动分配", alias: "重复咨询 同号 再次录入 沉睡 沉睡待定 自动分配 换负责人 撞号",
     what: "关着时：同号再次录入（销售录新线索、建档向导、客户表单、AI 新线索卡，以及市场查号码「新建线索」）撞到有人在跟的客户，一律把记录并到现负责人名下。开着时：撞到的客户已进入沉睡待定（或之后的待回收、该进公海）时，改为按自动分配把客户最近的那条线索重新分给别的销售，记录仍写在这条线索上；客户活跃（含点了「我还在跟」推后）的照旧并到现负责人。",
     开后果: "打开后，同号再次录入撞到已进沉睡的客户，系统会把客户最近那条线索自动分给另一位销售（记为「系统」操作，计一次本月分配），录入人在界面上看到换给了谁；通知发给新负责人、原负责人，客户负责人是另一位时也通知他；挑不到人（或判不出内贸 / 外贸线）时照旧并到现负责人，并通知销售管理和系统管理员。",

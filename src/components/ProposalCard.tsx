@@ -997,7 +997,7 @@ export default function ProposalCard({
         <div className="prop-err">
           {err}
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}
-          {挂靠 && <div className="prop-err-act"><AttachEntry key={挂靠.撞号id ?? "attach"} 露出={挂靠} 不给打开 /></div>}
+          {挂靠 && <div className="prop-err-act"><AttachEntry key={挂靠.撞号id ?? "attach"} 露出={挂靠} 不给打开 取材料={() => (draft.kind === "add_lead" ? { 渠道: draft.source, 联系人: draft.contact, 原文: draft.remark } : {})} /></div>}
           {撞上我名下 && 要提交的.kind === "add_lead" && (
             <div className="prop-err-act">
               <Space size={8} wrap>

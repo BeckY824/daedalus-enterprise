@@ -67,7 +67,7 @@ describe("撞号说法详", () => {
     const dup = await 查(老客户);
     忘掉企业版范围();
     const r = await 以谁的身份(乙.id, async () => 撞号说法详("邮箱 a@b.com", dup, await 读的我(defaultClient), "客户", 乙.id, { 类型: "邮箱", 值: "a@b.com" }));
-    expect(r.话).toBe("邮箱 a@b.com 已是同事名下的客户（小甲 · 销售成员 · 在职负责），请勿重复录入；需要一起跟可以申请挂靠");
+    expect(r.话).toBe("邮箱 a@b.com 已是同事名下的客户（小甲 · 销售成员 · 在职负责），请勿重复录入；请在确认卡里选这次是不是重复咨询");
     expect(r.撞).toMatchObject({ 键类型: "邮箱", 客户id: null, 负责人: { 姓名: "小甲" } });
     expect(r.撞?.撞号id).toBeTruthy();
     expect(JSON.stringify(r)).not.toContain("老客户");
