@@ -115,6 +115,20 @@ export const 二期起键 = "entMeaninglessP2StartAt";
 /** 把后台敷衍词挂到占位词数组上（客户端拿到的是两个分开的数组，判定用同一个函数） */
 export const 带敷衍词 = (占位词: readonly string[] | undefined, 敷衍词: readonly string[] | undefined): 判定词表 =>
   Object.defineProperty([...(占位词 ?? [])], "敷衍", { value: 敷衍词 ?? 默认敷衍词, enumerable: false });
+/**
+ * 词表挂属性（不可枚举）：展开新建数组会丢掉挂在原数组上的 敷衍 / 二期起 / 首条，所以拼词表一律走这两个，
+ * 前端（客户端拿到的是拆开的数组）和服务端才会得到同一个判定结果（E-843 审查必改 1：前端曾因此不判凑字、敷衍）
+ */
+export const 挂词表属性 = <K extends "敷衍" | "二期起" | "首条">(表: 判定词表, 键: K, 值: NonNullable<判定词表[K]>): 判定词表 =>
+  Object.defineProperty(表, 键, { value: 值, enumerable: false, configurable: true, writable: true });
+export const 抄词表 = (原: 判定词表 | undefined, 补首条?: 首条门槛): 判定词表 => {
+  let 表: 判定词表 = [...(原 ?? 默认占位词)];
+  if (原?.敷衍) 表 = 挂词表属性(表, "敷衍", 原.敷衍);
+  if (原?.二期起) 表 = 挂词表属性(表, "二期起", 原.二期起);
+  const 首 = 补首条 ?? 原?.首条;
+  if (首) 表 = 挂词表属性(表, "首条", 首);
+  return 表;
+};
 /** 默认敷衍短句词表（我方定，后台可改；整条只由这些拼成才算，夹在正常内容里不算） */
 export const 默认敷衍词: readonly string[] = ["好的", "好", "好吧", "好滴", "行", "可以", "嗯", "嗯嗯", "哦", "噢", "收到", "知道了", "了解", "了解了", "明白", "明白了", "谢谢", "多谢", "没问题", "ok", "okay", "thanks", "thankyou", "got it", "noted"];
 /** Setting 里敷衍短句词表的键：值是字符串数组 */
@@ -221,6 +235,8 @@ export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短"
 /** 二期新加的三条：放行能存、不拦 */
 export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条"];
 export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
+  // E-843：带录音 / 通话记录 / 转发的聊天记录文件直接算有效（复制文字 + 新录音也算），不再判凑字、敷衍、重复（审查必改 2）
+  if (附件算有效(选)) return null;
   const 老 = 老无效原因of(内容, 选);
   if (老) return 老;
   const 首生效 = 首条生效(选);
@@ -320,9 +336,9 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   // ③ 重复上一条只有服务端查得到上一条，客户端不判（选.重复上一条 只有服务端传）
   // 客户端拿到敷衍词 = 服务端读到了二期启用时刻（读沟通判定须知 没启用时不带敷衍词）：这里补一个「早就启用」的时刻，让新三条（凑字、敷衍短句）在填写时就提示；
   // 没带敷衍词 = 二期未启用，新三条不判
-  let 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
+  let 词表 = 选.敷衍词 ? 挂词表属性(带敷衍词(选.占位词, 选.敷衍词), "二期起", new Date(0)) : 选.占位词;
   // E-843：客户端拿到新门槛 = 服务端读到了首条启用时刻，这里补一个「早就启用」的时刻（同二期那条处理），填写时就按新门槛提示
-  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 }, enumerable: false }) as 判定词表;
+  if (选.门槛) 词表 = 抄词表(词表, { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 });
   const 门 = 门槛of({ 占位词: 词表 });
   const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条, 附件: 选.附件 });
   if (!种) return 不判;
@@ -449,8 +465,8 @@ export type 首条状态 = { 算: boolean; 话: string; 原因: string | null; �
 export const 首条状态版本 = (门: { 字: number; 词: number } | null | undefined): string => `E843-v1 ${门?.字 ?? 有效沟通最少字数}字/${门?.词 ?? 有效沟通最少单词}词`;
 export function 首条状态of(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 & { AI生成?: boolean; 写入?: Date | number | string | null } = {}): 首条状态 {
   // 门槛 / 敷衍词 → 词表的拼法同 判沟通无意义（客户端拿到的是拆开的数组）
-  let 词表 = 选.敷衍词 ? Object.defineProperty(带敷衍词(选.占位词, 选.敷衍词), "二期起", { value: new Date(0), enumerable: false }) : 选.占位词;
-  if (选.门槛) 词表 = Object.defineProperty([...(词表 ?? 默认占位词)], "首条", { value: { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 }, enumerable: false }) as 判定词表;
+  let 词表 = 选.敷衍词 ? 挂词表属性(带敷衍词(选.占位词, 选.敷衍词), "二期起", new Date(0)) : 选.占位词;
+  if (选.门槛) 词表 = 抄词表(词表, { 起: new Date(0), 字: 选.门槛.字, 词: 选.门槛.词 });
   const 门 = 门槛of({ 占位词: 词表, 写入: 选.写入 });
   const 版本 = 首条状态版本(门);
   if (类型 && 不算沟通的类型.includes(类型)) return { 算: false, 话: "这是任务 / 提醒，不是沟通，不算", 原因: "不是沟通", 种: null, 版本 };

@@ -15,7 +15,7 @@ import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { readFileSync } from "node:fs";
 import { 截止钟点话 } from "@/lib/project/time-fields";
-import { 无效沟通原因of, 默认占位词, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of, 默认占位词, 默认敷衍词, 带敷衍词, 挂词表属性, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -70,6 +70,30 @@ describe("统一有效沟通尺子", () => {
     expect(无效沟通原因of("太短了", 选({ 录音通话: true }))).toBeNull();
     expect(无效沟通原因of("太短了", 选({ 聊天记录文件: true }))).toBeNull();
     expect(无效沟通原因of("太短了", 选({ 图片: true }))).toBe("太短");
+  });
+  it("二期起 + 首条起都启用：前端（拆开的数组）和服务端（挂属性的词表）对凑字 / 敷衍结论一致（审查必改 1）", () => {
+    // 服务端：词表数组上挂 敷衍 / 二期起 / 首条；前端：只拿到占位词数组 + 敷衍词数组 + 门槛
+    const 服务端词表 = 挂词表属性(挂词表属性(带敷衍词(默认占位词, 默认敷衍词), "二期起", new Date(0)), "首条", { 起: new Date(0), 字: 10, 词: 5 });
+    const 前端选 = { 占位词: [...默认占位词] as 词表类型, 敷衍词: 默认敷衍词, 门槛: { 字: 10, 词: 5 } };
+    for (const 内容 of ["收到收到收到收到收到", "哈哈哈哈哈哈哈哈哈哈", "好的好的好的好的好的", "客户在忙回头联系下周再约时间"]) {
+      const 后端 = 首条状态of(内容, "PHONE", { 占位词: 服务端词表 });
+      const 前端 = 首条状态of(内容, "PHONE", 前端选);
+      expect(前端, 内容).toEqual(后端);
+      expect(判沟通无意义(内容, "PHONE", 前端选).种, 内容).toBe(判沟通无意义(内容, "PHONE", { 占位词: 服务端词表 }).种);
+    }
+    expect(首条状态of("收到收到收到收到收到", "PHONE", 前端选)).toMatchObject({ 算: false, 种: "敷衍短句" });
+    expect(首条状态of("哈哈哈哈哈哈哈哈哈哈", "PHONE", 前端选)).toMatchObject({ 算: false, 种: "凑字" });
+  });
+  it("带录音 / 通话记录 / 聊天记录文件直接算有效：「好的」+ 通话录音有效，复制文字 + 新录音也有效（审查必改 2）", () => {
+    const 词 = 挂词表属性(挂词表属性(带敷衍词(默认占位词, 默认敷衍词), "二期起", new Date(0)), "首条", { 起, 字: 10, 词: 5 });
+    const 选 = (附件: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean }, 重复上一条 = false) => ({ 占位词: 词, 写入: 北京(12, 6, 9), 附件, 重复上一条 });
+    expect(无效沟通原因of("好的", 选({ 录音通话: true }))).toBeNull();
+    expect(无效沟通原因of("哈哈哈哈哈哈哈哈哈哈", 选({ 录音通话: true }))).toBeNull();
+    expect(无效沟通原因of("收到收到收到收到收到", 选({ 聊天记录文件: true }))).toBeNull();
+    expect(无效沟通原因of("客户在忙回头联系下周再约时间", 选({ 录音通话: true }, true))).toBeNull(); // 复制文字 + 新录音
+    expect(无效沟通原因of("好的", 选({ 图片: true }))).not.toBeNull(); // 截图不算
+    expect(无效沟通原因of("好的", 选({}))).toBe("太短");
+    expect(首条状态of("好的", "PHONE", { 占位词: 词, 写入: 北京(12, 6, 9), 附件: { 录音通话: true } })).toMatchObject({ 算: true });
   });
   it("客户端填写时提示用同一门槛（服务端传来的 门槛）", () => {
     const 判 = 判沟通无意义("客户在忙回头联系", "PHONE", { 门槛: { 字: 10, 词: 5 } });
