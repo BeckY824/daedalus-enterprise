@@ -119,6 +119,9 @@ async function 二次新建挡(me: { id: string; name: string }, 输入: 建档�
   if (!企业版()) return null;
   const 号 = 向导号们(输入).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x)).map((x) => x.trim());
   for (const v of [...new Set(号)]) {
+    // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
+    const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: me.id, keyValue: v, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 30 * 24 * 3600_000) } }, select: { id: true } });
+    if (!点过否) continue;
     const 判 = await 判二次新建(v, me.id);
     if (!判.拦) continue;
     await 提二次新建审批(me, v, 判.上次, 输入);
