@@ -70,6 +70,11 @@ beforeAll(async () => {
       <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
         <Pool 行={行} 总数={1} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:1,线索池:0,商机池:0,订单池:1,客户池:0}} 截断={false} 库里有 隐藏历史数={隐藏数} filters={{keyword:'',attr:'',quick:'',sort:'',channelId:'',projChannel:'',phase:'',createdFrom:'',createdTo:'',hist,follow,followFrom:'',followTo:''}} 能标无效 能恢复 能分配 users={[]} 持有={null}/>
       </main></div></BusinessProvider></App>);
+    // E-829 审后：带词 0 行 + 隐藏数 > 0 的空态
+    window.__render5=(hist,隐藏数,keyword)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+      <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
+        <Pool 行={[]} 总数={0} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:0,线索池:0,商机池:0,订单池:0,客户池:0}} 截断={false} 库里有 隐藏历史数={隐藏数} filters={{keyword,attr:'',quick:'',sort:'',channelId:'',projChannel:'',phase:'',createdFrom:'',createdTo:'',hist,follow:'',followFrom:'',followTo:''}} 能标无效 能恢复 能分配 users={[]} 持有={null}/>
+      </main></div></BusinessProvider></App>);
     // 1024 宽：左边 220 的导航 + 内容区 24 内边距，同 app 外框
     window.__render=(quick='',三态)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
@@ -390,6 +395,29 @@ it("公海页：隐藏数为 0 且未勾时不显示「显示历史导入」开�
     expect(await c.page.getByTestId("pool-hist-n").count()).toBe(0);
     expect(c.errors).toEqual([]);
   } finally { await c.page.close(); }
+});
+
+// E-829 审后：带词 0 行且隐藏数 > 0：空态写「不含已隐藏的 N 位」+ 按钮一键 hist=1；隐藏数 0 时照旧
+it("公海页：带关键词 0 行且有隐藏的历史导入时，空态给「显示历史导入」按钮（点了写 hist=1）", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  try {
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    const 画 = (h: string, n: number, k: string) => page.evaluate(([a, b, c]) => (window as unknown as { __render5: (a: string, b: number, c: string) => void }).__render5(a as string, b as number, c as string), [h, n, k] as const);
+    await 画("", 4, "NO.00012");
+    const 空 = page.getByTestId("pool-hist-empty");
+    await 空.waitFor();
+    expect(await 空.innerText()).toContain("不含已隐藏的 4 位");
+    expect(await 空.innerText()).toContain("勾「显示历史导入」可看");
+    await 空.getByRole("button", { name: "显示历史导入" }).click();
+    expect((await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map(u => new URL(u, location.href).search))).at(-1)).toContain("hist=1");
+    // 隐藏数为 0：不摆
+    await 画("", 0, "NO.00012");
+    await page.locator(".list-none").first().waitFor();
+    expect(await page.getByTestId("pool-hist-empty").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 // globals.css 里 .pool-attr / .pool-imp-tag 两条规则的选择器要完整（审查 E-604：曾被新规则插进中间切断）

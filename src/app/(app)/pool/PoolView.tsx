@@ -1004,7 +1004,12 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         空库={!库里有 && !在筛}
         // G7 / D21 空态句
         空态={{ title: "公海里还没有客户和项目", hint: "超时没跟进、被退回的客户和项目会出现在这里", demo: false }}
-        没对上={<div className="list-none">{没对上话}</div>}
+        没对上={filters.keyword && f.hist !== "1" && (隐藏历史数 ?? 0) > 0
+          ? <div className="list-none" data-testid="pool-hist-empty">
+              {没对上话.split("，")[0]}；{不含已隐藏句(隐藏历史数, 数)}，勾「显示历史导入」可看{" "}
+              <Button type="link" size="small" onClick={() => apply({ hist: "1" })}>显示历史导入</Button>
+            </div>
+          : <div className="list-none">{没对上话}</div>}
         筛选={筛选}
         汇总={结果 || 截断 ? (
           <>

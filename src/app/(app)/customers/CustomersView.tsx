@@ -1516,9 +1516,11 @@ export default function CustomersView({
             <div className="list-none">
               {f.keyword ? `没有对得上「${f.keyword}」的${b.customer}；` : `没有对得上这些筛选的${b.customer}；`}
               <Button type="link" size="small" style={{ padding: 0 }} onClick={() => (统一公海
-                ? router.push(f.keyword ? `/pool?${new URLSearchParams({ keyword: f.keyword, ...(公海里匹配 === 0 ? { hist: "1" } : {}) })}` : "/pool")
+                ? router.push(f.keyword ? `/pool?${new URLSearchParams({ keyword: f.keyword, ...(公海里匹配 === 0 ? { hist: "1" } : {}) })}` : 公海里匹配 === 0 ? "/pool?hist=1" : "/pool")
                 : apply({ pool: "1", salesOwnerId: "" }))}>
-                公海里有 {公海里匹配} 位匹配{公海里隐藏 > 0 ? `（${不含已隐藏句(公海里隐藏)}）` : ""} ›
+                {公海里匹配 === 0 && 公海里隐藏 > 0 && 统一公海
+                  ? `公海里有 ${公海里隐藏} 位已隐藏的历史导入匹配 ›`
+                  : <>公海里有 {公海里匹配} 位匹配{公海里隐藏 > 0 ? `（${不含已隐藏句(公海里隐藏)}）` : ""} ›</>}
               </Button>
             </div>
           ) : 公海页 && !Object.entries(filters).some(([k, v]) => k !== "pool" && v) ? (

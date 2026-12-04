@@ -71,7 +71,7 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("首页 AI 查公海默认不含历史导入隐藏的客户（E-679 阶段 4）", () => {
-  it("search_customers scope=pool：默认少一位并写已隐藏 1 位；hist=true 全列；带关键词不隐藏", async () => {
+  it("search_customers scope=pool：默认少一位并写已隐藏 1 位；hist=true 全列；带关键词也不含、另报 N", async () => {
     const 默认 = await 跑("search_customers", { scope: "pool", mine: false }, 总管);
     const d = 默认.data as { total: number; 已隐藏历史导入?: number; 已隐藏说明?: string };
     expect(名字们(默认)).not.toContain("公海隐藏");

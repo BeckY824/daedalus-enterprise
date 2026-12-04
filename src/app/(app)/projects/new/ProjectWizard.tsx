@@ -1388,7 +1388,7 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
               return (
                 <>
                   <Link href={公海去 ?? "/pool"}><Button size="small">去领取</Button><LinkPending /></Link>
-                  {!公海去 && <span className="muted">在公海页可勾选「显示历史导入」或按客户编号查找</span>}
+                  {!公海去 && <span className="muted">在公海页勾选「显示历史导入」查找</span>}
                 </>
               );
             })()}

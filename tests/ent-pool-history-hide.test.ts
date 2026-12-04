@@ -35,8 +35,9 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读公海页, 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
+import { 公海查重链接 } from "@/lib/customer-no";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import { 测试里开公海分组缓存, 记一次写库 } from "@/lib/enterprise/pool-count-cache";
 import { 清历史隐藏标记, 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
@@ -140,6 +141,37 @@ describe("隐藏判定", () => {
     // 短词（走逐位 GLOB 那条路，不走三字索引）同样
     const f = await 读({ keyword: "甲" });
     expect([客户们(f), f.隐藏历史数]).toEqual([[], 1]);
+  });
+
+  it("查重链接直达（E-829 审后）：隐藏批客户用 /pool?keyword=NO.xxx&hist=1 打开能在行里看到，不带 hist 看不到；链接本身带 hist=1", async () => {
+    const 隐 = await 公海客户({ name: "某某公司甲" }); await 项目(隐);
+    await raw.customer.update({ where: { id: 隐 }, data: { customerNo: 12 } });
+    const 平 = await 公海客户({ name: "某某公司丙" }); await 项目(平, { historyHideAt: null });
+    expect(公海查重链接({ customerNo: 12, name: "某某公司甲" })).toBe("/pool?keyword=NO.00012&hist=1");
+    expect(公海查重链接({ name: "某某公司甲" })).toBe(`/pool?keyword=${encodeURIComponent("某某公司甲")}&hist=1`);
+    expect(公海查重链接({})).toBeUndefined();
+    const 链 = new URL(公海查重链接({ customerNo: 12 })!, "http://x");
+    const 筛 = 读公海页筛(Object.fromEntries(链.searchParams));
+    expect(筛.hist).toBe("1");
+    const 带 = await 读({ keyword: 筛.keyword!, 显示历史导入: 筛.hist });
+    expect(客户们(带)).toEqual([隐]);
+    const 不带 = await 读({ keyword: 筛.keyword! });
+    expect([客户们(不带), 不带.隐藏历史数]).toEqual([[], 1]);
+  });
+
+  it("原负责人回避的客户同在隐藏批：带词时「不含已隐藏的 N 位」不算这位（E-829 审后）", async () => {
+    const 乙 = await prisma.user.create({ data: { email: "yi", name: "销售乙", title: "", role: "MEMBER", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales" } });
+    const 避 = await 公海客户({ name: "某某公司甲" }); await 项目(避);
+    await raw.projectNodeLog.create({ data: { projectId: (await raw.project.findFirstOrThrow({ where: { customerId: 避 } })).id, userId: 乙.id, kind: "pool-release", fromOwnerId: 乙.id, toPhase: "线索", toNode: "线索" } });
+    await raw.customer.update({ where: { id: 避 }, data: { salesOwnerId: 乙.id } });
+    const 他 = await 公海客户({ name: "某某公司乙" }); await 项目(他);
+    忘掉企业版范围();
+    const 我 = { id: 乙.id, name: 乙.name, role: "MEMBER" };
+    mocks.user = { ...mocks.user, id: 乙.id, name: 乙.name, role: "MEMBER" };
+    const 页 = (await 以谁的身份(乙.id, async () => 读公海页(我, { keyword: "某某" }, 1, 50, undefined, {}))) as Awaited<ReturnType<typeof 读>>;
+    expect(页.总数).toBe(0);
+    expect(页.隐藏历史数).toBe(1);
   });
 
   it("客户页「公海里有 N 位匹配」取同一个查询：不含隐藏批，另给被藏掉的 N（E-829）", async () => {
