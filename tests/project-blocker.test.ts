@@ -747,6 +747,24 @@ describe("企业版卡点", () => {
     expect(await prisma.entBlocker.count()).toBe(0);
     expect(await prisma.entBlockerReason.count()).toBe(0);
   });
+
+  it("E-772 号码型项目名：客户在公海时看板卡片和项目筛选下拉都打码，正常名原样", async () => {
+    await 发();
+    await prisma.project.update({ where: { id: 项目 }, data: { name: "13812345678" } });
+    await prisma.customerPool.create({ data: { customerId: 客户 } });
+    const 公海板 = await 卡点看板(总管, {});
+    const 卡们 = [...公海板.栏.待接受, ...公海板.栏.处理中, ...公海板.栏.已解决];
+    expect(卡们.length).toBe(1);
+    expect(卡们[0].项目).toBe("138****5678");
+    expect(公海板.项目们.map((x) => x.name)).toEqual(["138****5678"]);
+    expect(JSON.stringify(公海板)).not.toContain("13812345678");
+    expect((await 项目的卡点(总管, 项目)).every((x) => x.项目 !== "13812345678")).toBe(true);
+    await prisma.customerPool.delete({ where: { customerId: 客户 } });
+    await prisma.project.update({ where: { id: 项目 }, data: { name: "一期" } });
+    const 正常 = await 卡点看板(总管, {});
+    expect(正常.栏.待接受[0].项目).toBe("一期");
+    expect(正常.项目们.map((x) => x.name)).toEqual(["一期"]);
+  });
 });
 
 describe("卡点规矩", () => {
