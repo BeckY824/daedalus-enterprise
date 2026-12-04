@@ -26,7 +26,6 @@ import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-e
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key } from "@/lib/project/lead-verify-timeout";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
-import { 自动落定开关key, 自动落定生效key } from "@/lib/enterprise/lead-verify-autosettle";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
@@ -251,8 +250,6 @@ describe("④ 线索验证时限", () => {
   beforeEach(async () => {
     await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
     await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
-    await setSetting(自动落定开关key, true);
-    await setSetting(自动落定生效key, "2026-01-01T00:00:00.000Z");
   });
   it("被等的市场同一轮 2 条线索提醒：站内 2 条、飞书 1 条；同一分钟重扫不重发", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");
@@ -273,38 +270,15 @@ describe("④ 线索验证时限", () => {
     await 等通知推完();
     expect(发出的().filter((x) => x.收 === "ou_mkt").map((x) => x.标题)).toEqual(["线索验证待处理：线索甲"]);
   });
-  it("落定：2 条线索同轮自动落定，市场、发起人各 1 条飞书合成", async () => {
+  it("不再自动落定（E-850）：到期后只留提醒，不发落定、不发卡住", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");
     await 验扫(京("2026-12-02 11:00"));
     await 等通知推完();
     const 前 = 发出的().length;
-    expect((await 验扫(京("2026-12-02 11:30"))).落定).toBe(2);
-    await 等通知推完();
-    const 新 = 发出的().slice(前).filter((x) => x.收 === "ou_mkt");
-    expect(新).toHaveLength(1);
-    expect(新[0].标题).toBe("2 条线索验证已自动落定");
-  });
-  it("卡住也进这一轮：同一负责人 2 条线索到期都落不下来 → 站内 2 条、飞书 1 条", async () => {
-    const ids: string[] = [];
-    for (const 名 of ["线索甲", "线索乙"]) {
-      const id = await 建验证(名);
-      await 市场复核({ id: 人["市场"], role: "SALES" } as never, id, true);
-      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { reviewedAt: 京("2026-12-02 10:00") } });
-      ids.push(id);
-    }
-    await 验扫(京("2026-12-02 11:00"));
-    await 等通知推完();
-    const 前 = 发出的().length;
-    const mod = await import("@/lib/project/lead-verify");
-    const spy = vi.spyOn(mod, "到期落定").mockImplementation(async () => ({ ok: false, error: "缺必填", 卡住: true }));
     const r = await 验扫(京("2026-12-02 11:30"));
-    spy.mockRestore();
     await 等通知推完();
-    expect(r.没落成).toBe(2);
-    expect((await 行们(人["甲"], 验证时限通知种类)).filter((n) => n.title.startsWith("线索验证到期没能自动落定"))).toHaveLength(2);
-    const 新 = 发出的().slice(前).filter((x) => x.收 === "ou_jia");
-    expect(新).toHaveLength(1);
-    expect(新[0].标题).toBe("2 条线索验证到期没能自动落定");
+    expect(r).toMatchObject({ 落定: 0, 没落成: 0 });
+    expect(发出的().slice(前).filter((x) => x.标题.includes("自动落定"))).toHaveLength(0);
   });
 });
 
