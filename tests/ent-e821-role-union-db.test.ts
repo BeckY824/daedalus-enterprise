@@ -153,6 +153,12 @@ describe("兼教练放行集合补齐 + 号码藏着（审后改 3、4、5）", 
     expect(await 号码藏着(兼销)).toBe(true);
     expect(await 号码藏着(销)).toBe(false);
   });
+  it("号码藏着：规则「按组织看客户」关着时兼教练不拦号码搜索；开着回到 true", async () => {
+    await 存设置(规则.按组织看客户.key, false);
+    expect(await 号码藏着(兼)).toBe(false);
+    await 存设置(规则.按组织看客户.key, true);
+    expect(await 号码藏着(兼)).toBe(true);
+  });
   it("按人缓存 3 秒：连问两次是同一个结果对象", async () => {
     const { 兼教练可见号码 } = await import("@/lib/enterprise/coach-union-phone");
     const a = await 兼教练可见号码(兼);

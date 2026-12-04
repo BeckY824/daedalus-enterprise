@@ -22,7 +22,7 @@ import {
 import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, 删主题的录音文件, type 录音给界面 } from "./coach-rec-db";
-import { 能听原声, 给人看的文字, 要打码 } from "./coach-rec";
+import { 能听原声, 给人看的文字 } from "./coach-rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -261,12 +261,12 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
   const 原 = await defaultClient.entCoachRecording.findUnique({ where: { id: r.id }, select: { draftTitle: true, draftBody: true, transcript: true, updatedAt: true } });
   const 原文们 = [原?.draftTitle, 原?.draftBody, 原?.transcript];
   const 还原 = (x: unknown) => (typeof x === "string" ? 打码还原(x, 原文们) : x);
-  const 教练 = 要打码(me, await 读组织(), await 读项目(r.projectId).then((p) => (p ? 判项目(p) : null)));
-  const 改后 = 教练 ? { title: 还原(输入.title), body: 还原(输入.body) } : { title: 输入.title, body: 输入.body };
+  // 还原和拒发不看身份：确认框打开到发出之间身份可能变，打码字不能原样落库（E-821）
+  const 改后 = { title: 还原(输入.title), body: 还原(输入.body) };
   // 确认框开着时这条在别处重新整理过、原号码没了：打码段换不回去，拒发（3703 实操跟进）
-  if (教练 && (!原 || 版本变了(输入.版本, 原.updatedAt)) && (有对不上的码(改后.title, 原文们) || 有对不上的码(改后.body, 原文们))) return { ok: false, error: 内容变了话, 状态: 412 };
+  if ((!原 || 版本变了(输入.版本, 原.updatedAt)) && (有对不上的码(改后.title, 原文们) || 有对不上的码(改后.body, 原文们))) return { ok: false, error: 内容变了话, 状态: 412 };
   // 还原后变长超了上限（带分隔的号码）：给清楚的话，不回笼统的「最多 N 字」（PR5 审查）
-  const 超 = 教练 ? 还原超长话(输入.title, 改后.title, 主题标题上限, "主题") ?? 还原超长话(输入.body, 改后.body, 主题内容上限, "要点") : null;
+  const 超 = 还原超长话(输入.title, 改后.title, 主题标题上限, "主题") ?? 还原超长话(输入.body, 改后.body, 主题内容上限, "要点");
   if (超) return { ok: false, error: 超, 状态: 400 };
   // 带了版本的：按还原时读到的那一版写（读完到写之间别处又整理了 → 回 412，和上面同一句，#428 审查）
   const 带版本 = typeof 输入.版本 === "string" && !!原;
