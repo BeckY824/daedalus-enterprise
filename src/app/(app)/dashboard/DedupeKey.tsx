@@ -116,7 +116,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                               <Link href={去 ?? "/pool"} onClick={() => set开(false)}>
                                 <Button size="small">去领取</Button><LinkPending />
                               </Link>
-                              {!去 && <span className="muted">（在公海页可勾选「显示历史导入」或按客户编号查找）</span>}
+                              {!去 && <span className="muted">（在公海页勾选「显示历史导入」查找）</span>}
                             </>
                           );
                         })()}

@@ -69,7 +69,7 @@ export const 被隐藏逐位SQL = `(EXISTS (SELECT 1 FROM "Project" q WHERE q."c
   AND NOT EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND (q."historyHideAt" IS NULL OR q."pooledAt" IS NULL OR q."pooledAt" > q."historyHideAt" OR c."lastFollowAt" > q."historyHideAt")))`;
 
 export type 客户行筛 = {
-  /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；有关键词（词 非空）时不隐藏（搜得到就显示） */
+  /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；带不带关键词都一样（E-829），开了才含 */
   显示历史导入?: boolean;
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */
   商机: readonly string[];
@@ -103,8 +103,8 @@ export type 一个词 = {
   整号?: string | null;
 };
 
-/** 这次查询要不要排掉被隐藏的历史导入客户：没开「显示历史导入」且没有关键词 */
-export const 要隐藏历史 = (筛: Pick<客户行筛, "显示历史导入" | "词">) => !筛.显示历史导入 && !(筛.词 && 筛.词.length > 0);
+/** 这次查询要不要排掉被隐藏的历史导入客户：没开「显示历史导入」就排（E-829：带不带关键词都一样） */
+export const 要隐藏历史 = (筛: Pick<客户行筛, "显示历史导入">) => !筛.显示历史导入;
 
 /**
  * FROM + WHERE（别名 p = CustomerPool、c = Customer），属性 / 快捷两个表达式另给。
