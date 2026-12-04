@@ -45,21 +45,30 @@ export function 库里有历史隐藏标记(): Promise<boolean> {
 /**
  * 「已排除历史导入 N 个项目」的 N（E-822）：固定数这一批「写入时打标记的项目总数」（含新结束的、也含已有结局只打标记的），
  * 不随补跟进清标记而变小。优先读写入脚本（scripts/ent-62k-hide-write.ts）留的 AuditLog 批次汇总行：
- * detail.批次 以 e62k- 开头、detail.类 = 「写入」、取最新一条的 detail.计划（汇总行存的总条数字段；--dry 不写汇总行）；
- * 该批次已有完成的撤回记录（detail.类 = 「撤回」、撤的批次 = 该批次、完成 = true）= 标记已全撤，N = 0。
+ * detail.批次 以 e62k- 开头、detail.类 = 「写入」的汇总行，按批次去重（同批次取最新）、各批次 detail.计划（总条数字段；--dry 不写汇总行）相加；
+ * 已有完成撤回记录（detail.类 = 「撤回」、撤的批次 = 该批次、完成 = true）的批次不计入（全撤完 N = 0）。
  * 没有汇总行（别的库 / 没跑过脚本）才回退数现在带标记、没进回收站的项目。0 不显示；3 秒短缓存。文字见 system-created.ts 已排除历史导入字
  */
 const 批次汇总前缀 = "e62k-";
 export async function 数已排除历史导入(): Promise<number> {
   return 缓存分组数("history-hide:count", [], async () => {
-    const 汇总 = await prisma.$queryRaw<{ detail: string }[]>`SELECT detail FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '写入' AND substr(json_extract(detail, '$.批次'), 1, 5) = ${批次汇总前缀} ORDER BY at DESC LIMIT 1`;
-    if (汇总.length) {
-      const d = JSON.parse(String(汇总[0].detail)) as { 批次?: string; 计划?: unknown };
+    const 汇总 = await prisma.$queryRaw<{ detail: string }[]>`SELECT detail FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '写入' AND substr(json_extract(detail, '$.批次'), 1, 5) = ${批次汇总前缀} ORDER BY at DESC`;
+    // 按批次去重（同一批次多条取最新，已按 at 倒序，第一条即最新），各批次的计划相加
+    const 各批 = new Map<string, number>();
+    for (const 行 of 汇总) {
+      let d: { 批次?: string; 计划?: unknown };
+      try { d = JSON.parse(String(行.detail)); } catch { continue; }
       const 总 = Number(d.计划);
-      if (Number.isFinite(总) && 总 >= 0) {
-        const 撤 = await prisma.$queryRaw<{ n: bigint | number }[]>`SELECT count(*) AS n FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '撤回' AND json_extract(detail, '$.撤的批次') = ${d.批次 ?? ""} AND json_extract(detail, '$.完成') = 1`;
-        return Number(撤[0]?.n ?? 0) > 0 ? 0 : 总;
-      }
+      if (typeof d.批次 !== "string" || 各批.has(d.批次) || !Number.isFinite(总) || 总 < 0) continue;
+      各批.set(d.批次, 总);
+    }
+    if (各批.size) {
+      // 已有完成撤回记录的批次，标记已全撤，不再计入
+      const 撤 = await prisma.$queryRaw<{ b: string }[]>`SELECT DISTINCT json_extract(detail, '$.撤的批次') AS b FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '撤回' AND json_extract(detail, '$.完成') = 1`;
+      for (const { b } of 撤) 各批.delete(String(b));
+      let 合 = 0;
+      for (const n of 各批.values()) 合 += n;
+      return 合;
     }
     if (!(await 库里有历史隐藏标记())) return 0;
     return await 看全部(() => prisma.project.count({ where: { historyHideAt: { not: null }, deletedAt: null } }));
