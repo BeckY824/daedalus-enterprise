@@ -19,10 +19,10 @@ import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, type 主题项目, type 发起身份, type 主题状态,
 } from "./coach-topic";
-import { 能看项目, 权限项目选, 有教练身份, type 谁 } from "./permissions";
+import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, 删主题的录音文件, type 录音给界面 } from "./coach-rec-db";
-import { 能听原声, 给人看的文字 } from "./coach-rec";
+import { 能听原声, 给人看的文字, 要打码 } from "./coach-rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -118,13 +118,13 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
     const 录 = 录音们.get(t.id);
     return {
     // 录音点评发出的主题：标题、正文都按看的人打码（销售教练看到号码打码，PR5 审查：标题也要）
-    id: t.id, node: t.node, title: 录 ? 给人看的文字(t.title, me, org) ?? "" : t.title, body: 录 ? 给人看的文字(t.body, me, org) ?? "" : t.body, status: t.status as 主题状态,
+    id: t.id, node: t.node, title: 录 ? 给人看的文字(t.title, me, org, 判) ?? "" : t.title, body: 录 ? 给人看的文字(t.body, me, org, 判) ?? "" : t.body, status: t.status as 主题状态,
     createdAt: t.createdAt.toISOString(), closedAt: t.closedAt?.toISOString() ?? null,
     作者: { id: t.authorId, name: 叫(t.authorId), 身份: 署名身份(t, 账号.get(t.authorId), 判, org) },
     关的人: t.closedById ? 叫(t.closedById) : null,
     回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: r.body, createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId })),
     能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org), 能删,
-    ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 给人看的文字(录.transcript, me, org), 音频没了: !!录.audioPurgedAt } } : {}),
+    ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 给人看的文字(录.transcript, me, org, 判), 音频没了: !!录.audioPurgedAt } } : {}),
     };
   });
   return { 们, 叫 };
@@ -261,7 +261,7 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
   const 原 = await defaultClient.entCoachRecording.findUnique({ where: { id: r.id }, select: { draftTitle: true, draftBody: true, transcript: true, updatedAt: true } });
   const 原文们 = [原?.draftTitle, 原?.draftBody, 原?.transcript];
   const 还原 = (x: unknown) => (typeof x === "string" ? 打码还原(x, 原文们) : x);
-  const 教练 = 有教练身份(me, await 读组织());
+  const 教练 = 要打码(me, await 读组织(), await 读项目(r.projectId).then((p) => (p ? 判项目(p) : null)));
   const 改后 = 教练 ? { title: 还原(输入.title), body: 还原(输入.body) } : { title: 输入.title, body: 输入.body };
   // 确认框开着时这条在别处重新整理过、原号码没了：打码段换不回去，拒发（3703 实操跟进）
   if (教练 && (!原 || 版本变了(输入.版本, 原.updatedAt)) && (有对不上的码(改后.title, 原文们) || 有对不上的码(改后.body, 原文们))) return { ok: false, error: 内容变了话, 状态: 412 };
@@ -395,7 +395,7 @@ export async function 复盘主题of(
     页,
     行: 这页.map((t) => ({
       id: t.id, 时间: t.createdAt.toISOString(), projectId: t.project.id, 项目: t.project.name, 节点: t.node || "—",
-      状态: t.status as 主题状态筛, 标题: 录音的.has(t.id) ? 给人看的文字(t.title, me, org) ?? "" : t.title, 发起人: 名.get(t.authorId) ?? "已不在的成员", 身份: 署名身份(t, 账号.get(t.authorId), 判项目(t.project as 项目行), org), 回复数: t._count.replies,
+      状态: t.status as 主题状态筛, 标题: 录音的.has(t.id) ? 给人看的文字(t.title, me, org, 判项目(t.project as 项目行)) ?? "" : t.title, 发起人: 名.get(t.authorId) ?? "已不在的成员", 身份: 署名身份(t, 账号.get(t.authorId), 判项目(t.project as 项目行), org), 回复数: t._count.replies,
     })),
   };
 }

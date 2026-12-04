@@ -21,12 +21,12 @@ import { getSetting } from "@/lib/settings";
 import { 企业版 } from "./switch";
 import { 系统 } from "@/lib/project/timeout";
 import { 读组织 } from "./org";
-import { 权限项目选, 是教练, type 谁 } from "./permissions";
+import { 权限项目选, type 谁 } from "./permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "./notice-mask";
 import { 正在切换视图 } from "./view-as";
 import type { 主题项目 } from "./coach-topic";
 import {
-  不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
+  不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 要打码, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 格式类型, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, type 打断,
   type 录音状态, type 录音来源,
@@ -116,13 +116,13 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
   const 片们 = r.status === "上传中" ? await 已收片(录音目录(r)) : [];
   const 已收字节 = r.status === "上传中" ? 片们.reduce((a, x) => a + x.字节, 0) : r.bytes ?? 0;
   return {
-    id: r.id, status: r.status as 录音状态, sourceKind: r.sourceKind as 录音来源, 文件名: 给人看的文件名(r.fileName, me, org), 总字节: r.bytes, 已收字节,
+    id: r.id, status: r.status as 录音状态, sourceKind: r.sourceKind as 录音来源, 文件名: 给人看的文件名(r.fileName, me, org, 判), 总字节: r.bytes, 已收字节,
     已收片: 片们, 格式: r.format, 开始于: r.startedAt.toISOString(), 更新于: r.updatedAt.toISOString(),
     能听: !!判 && !!r.audioPath && 能听原声(me, r, 判, org),
     时长毫秒: r.durationMs, 错: r.status === "整理失败" || r.status === "待确认" ? r.error : null,
     段数: r.segCount, 打断们: 读打断们(r.interrupts), 能补: r.authorId === me.id && 能补段(r),
     ...(r.status === "待确认" || r.status === "整理失败"
-      ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org) ?? "", 要点: 给人看的文字(r.draftBody, me, org) ?? "", 转写: 给人看的文字(r.transcript, me, org) } }
+      ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org, 判) ?? "", 要点: 给人看的文字(r.draftBody, me, org, 判) ?? "", 转写: 给人看的文字(r.transcript, me, org, 判) } }
       : {}),
     ...(!r.deletedAt && (r.status === "待提交" || r.status === "待确认" || r.status === "整理失败") ? { 到期于: 草稿到期(r).toISOString() } : {}),
   };
@@ -507,7 +507,7 @@ export async function 存录音草稿(me: 人, id: unknown, 输入: { title?: un
   const 问题 = 草稿输入问题(输入);
   if (问题) return 不行(问题, 400);
   const 原文们 = [r.draftTitle, r.draftBody, r.transcript];
-  const 教练 = 是教练(me, await 读组织());
+  const 教练 = 要打码(me, await 读组织(), await 读项目(r.projectId));
   const title = 教练 ? 打码还原(String(输入.title ?? "").trim(), 原文们) : String(输入.title ?? "").trim();
   const body = 教练 ? 打码还原(String(输入.body ?? "").trim(), 原文们) : String(输入.body ?? "").trim();
   // 确认框开着时这条在别处重新整理过、原号码没了：打码段换不回去，别把「139****5678」存进库，整条拒存（3703 实操跟进）。

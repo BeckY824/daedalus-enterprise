@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 逐个号码 } from "./notice-mask";
 
-async function 兼教练放行号码(userId?: string): Promise<Set<string> | null> {
+async function 兼教练放行号码(userId?: string): Promise<{ has(p: string): boolean } | null> {
   if (!企业版()) return null;
   let id = userId;
   if (id === undefined) {

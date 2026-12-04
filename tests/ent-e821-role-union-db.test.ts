@@ -30,12 +30,16 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 字段权限key } from "@/lib/enterprise/field-perm-table";
+import { 号码藏着 } from "@/lib/search-keyword";
 import { 看板的人, 复盘负责人of } from "@/lib/project/board-member";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 兼 = "e8_cp"; // coach + project_ops
 const 纯 = "e8_c"; // coach
 const 销 = "e8_s"; // sales
+const 兼销 = "e8_cs"; // coach + sales
 const 走 = "e8_off"; // sales，已停用，库里没有离职上级链
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 const 存设置 = async (key: string, v: unknown) => {
@@ -56,8 +60,8 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
   await raw.$executeRawUnsafe('DELETE FROM "Channel"');
   await raw.$executeRawUnsafe('DELETE FROM "User"');
-  for (const id of [兼, 纯, 销, 走]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 走 } });
-  await raw.entMember.createMany({ data: [{ userId: 兼, bizRole: "coach,project_ops" }, { userId: 纯, bizRole: "coach" }, { userId: 销, bizRole: "sales" }, { userId: 走, bizRole: "sales" }] });
+  for (const id of [兼, 纯, 销, 兼销, 走]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 走 } });
+  await raw.entMember.createMany({ data: [{ userId: 兼, bizRole: "coach,project_ops" }, { userId: 纯, bizRole: "coach" }, { userId: 销, bizRole: "sales" }, { userId: 兼销, bizRole: "coach,sales" }, { userId: 走, bizRole: "sales" }] });
   const 建 = async (name: string, phone: string, owner: string) => {
     const c = await raw.customer.create({ data: { name, phone, salesOwnerId: owner } });
     const p = await raw.project.create({ data: { name: `项-${name}`, customerId: c.id, ownerId: owner, creatorId: owner, phase: "商机", node: "明确需求" } });
@@ -112,5 +116,48 @@ describe("统计范围：兼教练和纯教练一样看全公司（含停用账�
     expect(兼人.谁).toBeUndefined();
     expect(兼人.全看).toBe(纯人.全看);
     expect(兼人.选项?.map((o) => o.value).sort()).toEqual(纯人.选项?.map((o) => o.value).sort());
+  });
+});
+
+describe("兼教练的字段权限：教练那一格不按默认「改」（审后改 1）", () => {
+  afterAll(async () => { await 存设置(规则.字段权限.key, false); await 存设置(字段权限key, {}); });
+  it("销售配「藏」的字段、兼教练 = 看（不是改）；销售配「看」+ 教练 = 看；没配的销售格仍是改", async () => {
+    await 存设置(规则.字段权限.key, true);
+    await 存设置(字段权限key, { 痛点标注: { sales: "藏" }, 跟进状态: { sales: "看" } });
+    const 级 = await 字段权限of(兼销);
+    expect(级("痛点标注")).toBe("看");
+    expect(级("跟进状态")).toBe("看");
+    expect(级("决策状态")).toBe("改");
+    expect((await 字段权限of(销))("痛点标注")).toBe("藏");
+  });
+  it("电话：销售「藏」+ 教练「藏」= 藏，放行集合里的号码也不露", async () => {
+    await 存设置(规则.字段权限.key, true);
+    await 存设置(字段权限key, { 电话: { sales: "藏" } });
+    expect((await 字段权限of(兼销))("电话")).toBe("藏");
+    const 脱 = await 号码脱敏器(兼销);
+    expect(脱(别人号)).toContain("*");
+    expect(脱(参与号)).toContain("*");
+  });
+});
+
+describe("兼教练放行集合补齐 + 号码藏着（审后改 3、4、5）", () => {
+  it("规则「按组织看客户」关着：别的角色不限定，号码全放行；开着回到按范围", async () => {
+    await 存设置(规则.字段权限.key, false);
+    await 存设置(规则.按组织看客户.key, false);
+    expect((await 号码脱敏器(兼))(别人号)).toBe(别人号);
+    await 存设置(规则.按组织看客户.key, true);
+    expect((await 号码脱敏器(兼))(别人号)).toContain("*");
+  });
+  it("号码藏着：兼教练 true、纯销售 false；不跑全量集合", async () => {
+    expect(await 号码藏着(兼)).toBe(true);
+    expect(await 号码藏着(兼销)).toBe(true);
+    expect(await 号码藏着(销)).toBe(false);
+  });
+  it("按人缓存 3 秒：连问两次是同一个结果对象", async () => {
+    const { 兼教练可见号码 } = await import("@/lib/enterprise/coach-union-phone");
+    const a = await 兼教练可见号码(兼);
+    expect(await 兼教练可见号码(兼)).toBe(a);
+    忘掉企业版范围();
+    expect(await 兼教练可见号码(兼)).not.toBe(a);
   });
 });

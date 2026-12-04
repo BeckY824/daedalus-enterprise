@@ -53,6 +53,8 @@ export const 条线只读话 = "这是本线同事负责的客户，或本线同
 export const 虚线或条线只读话 = "这是虚线下属、本线同事负责的客户，或本线同事建的项目挂着的客户：只能看，不能改、不能转";
 export const 条线或市场只读话 = "这是本线或市场成员相关的客户：只能看，不能改、不能转";
 /** 创建人只读（E-602 / F-058）：自己创建、现由别人负责、不在公海的客户，创建人看得到、只能看（任何身份，不单是市场成员） */
+/** 兼教练（E-821）改同事的客户被拦：教练给的「看全部」让所有人的客户都读得到，说教练只看，不说虚线 / 市场 / 组员 */
+export const 教练同事只读话 = "这是同事负责的客户：销售教练只能看，不能改、不能转";
 export const 创建人只读话 = "你是这位客户的创建人，只能查看，不能改、不能转";
 /** 创建人只读和别的只读（虚线下属、本线、市场、组员）并存时的那一句：不说死是哪一样 */
 export const 创建人或同事只读话 = "这是你创建的、或同事负责的客户：只能看，不能改、不能转";
@@ -112,6 +114,8 @@ const 刷新中 = () => (g.__企业范围刷新 ??= new Map());
 function 清本进程() {
   g.__企业范围 = undefined;
   g.__企业范围刷新 = undefined;
+  // 兼教练可见号码的 3 秒缓存（coach-union-phone.ts）跟范围一起清：组织、规则、人员改了别等它过期
+  (globalThis as unknown as { __兼教练号码缓存?: Map<string, unknown> }).__兼教练号码缓存?.clear();
 }
 
 /**
@@ -365,7 +369,7 @@ async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> 
   const 原话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
   // 只因创建人看得到的：只说创建人那句；和别的只读并存才换通用的（别的客户也在 别人的 里，话 对整批说）
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
-  const 话 = 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
+  const 话 = 教练看全部({ id }, org) ? 教练同事只读话 : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(读 ? { 读 } : {}),
@@ -589,7 +593,7 @@ async function 宽挡多出的项目(db: PrismaClient, id: string, 放回的: Re
  * 市场成员、渠运 = 自己；别人 = 空（不放开）。
  * 存的部门设置读不出当没设（按名字带「市场」）；逐人设的（11-01）读不出当没有
  */
-function 市场的人(org: 组织, id: string, 是市场管理: boolean, 存的: string | undefined, 存的人?: string): string[] {
+export function 市场的人(org: 组织, id: string, 是市场管理: boolean, 存的: string | undefined, 存的人?: string): string[] {
   const 读 = (v: string | undefined) => {
     try {
       return v === undefined ? null : 规整市场部门(JSON.parse(v));

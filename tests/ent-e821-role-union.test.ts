@@ -13,6 +13,7 @@ import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 能看提成 } from "@/lib/project/commission-db";
 import { 发起身份of } from "@/lib/enterprise/coach-topic";
 import { 去教练 } from "@/lib/enterprise/coach-union-phone";
+import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/coach-rec";
 
 process.env.CRM_ENTERPRISE = "1";
 const 成 = (userId: string, bizRole: string, managerId: string | null = null) => ({ userId, deptId: null, bizRole, line: null, managerId, dottedManagerId: null });
@@ -106,5 +107,27 @@ describe("教练主题、去教练", () => {
     const o = 去教练(组织, "u_cp");
     expect(o.成员.get("u_cp")?.角色们).toEqual(["project_ops"]);
     expect(组织.成员.get("u_cp")?.角色们).toContain("coach");
+  });
+});
+
+describe("录音点评打码：兼教练按项目判（审后改 2）", () => {
+  it("要打码：纯教练一律；兼教练 参与（组员）不打、负责人不打、不参与 / 没带项目打；销售不打", () => {
+    expect(要打码(c, 组织, 项目参与)).toBe(true);
+    expect(要打码(cp, 组织, 项目参与)).toBe(false);
+    expect(要打码(cp, 组织, 项目别的)).toBe(true);
+    expect(要打码(cp, 组织, { ownerId: "u_cp" })).toBe(false);
+    expect(要打码(cp, 组织, null)).toBe(true);
+    expect(要打码(p, 组织, 项目别的)).toBe(false);
+    expect(要打码(cp, null, 项目别的)).toBe(false);
+  });
+  it("给人看的文件名 / 文字：兼教练参与项目原样、不参与打码；纯教练都打", () => {
+    const 名 = "通话录音 13812345678.m4a";
+    expect(给人看的文件名(名, cp, 组织, 项目参与)).toBe(名);
+    expect(给人看的文件名(名, cp, 组织, 项目别的)).toContain("****");
+    expect(给人看的文件名(名, c, 组织, 项目参与)).toContain("****");
+    const 字 = "客户电话 13812345678 约明天";
+    expect(给人看的文字(字, cp, 组织, 项目参与)).toBe(字);
+    expect(给人看的文字(字, cp, 组织, 项目别的)).not.toContain("13812345678");
+    expect(给人看的文字(字, c, 组织, 项目参与)).not.toContain("13812345678");
   });
 });

@@ -161,11 +161,15 @@ export async function 号码藏着(userId?: string): Promise<boolean> {
   if (!企业版()) return false;
   const { 字段权限of } = await import("./enterprise/field-perm");
   if ((await 字段权限of(userId))("电话") === "藏") return true;
-  // 兼教练（E-821）：号码只对别的角色给得到的客户放开，按号码搜会试出别的客户的号码，所以不按号码搜
-  const { 兼教练可见号码 } = await import("./enterprise/coach-union-phone");
+  // 兼教练（E-821）：号码只对别的角色给得到的客户放开，按号码搜会试出别的客户的号码，所以不按号码搜。
+  // 只看角色组合，不跑全量号码集合；认人失败照 phone-mask.ts 把 Next 的动态信号抛回去
   let id = userId;
-  if (id === undefined) { try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch { return false; } }
-  return (await 兼教练可见号码(id)) !== null;
+  if (id === undefined) {
+    try { id = (await (await import("./auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return false; }
+  }
+  if (!id) return false;
+  const 们 = (await (await import("./enterprise/org")).读组织()).成员.get(id)?.角色们;
+  return !!们 && (await import("./sync/dept-policy")).是兼教练们(们);
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */
