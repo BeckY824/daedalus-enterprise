@@ -1835,7 +1835,7 @@ export default function RecordView({
               maxLength={5000}
               placeholder={customer.pool ? `公海${b.customer}：记一笔跟进就领取过来、归你跟进…` : 企业 ? "粘贴聊天记录或会议要点" : aiEnabled ? `记一笔，或直接粘贴和${b.customer}的微信聊天记录…` : "记一笔…"}
             />
-            <FollowMeaningLine 内容={memo} 类型="OTHER" 判定={判定} />
+            <FollowMeaningLine 内容={memo} 类型="OTHER" 判定={判定} 说结果 />
             <div className="rec-composer-bar">
               <span className="rec-composer-hint">
                 {aiEnabled ? "「AI 解析」会把它整理成沟通记录并留存原文；「直接记」原样存为一条记录" : "Enter 换行，写完点「直接记」"}

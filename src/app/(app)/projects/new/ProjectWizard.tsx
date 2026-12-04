@@ -68,6 +68,7 @@ import ReplyWindowInput from "@/components/ReplyWindowInput";
 import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
+import { 附件of } from "@/lib/follow-attach-kind";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
@@ -1251,7 +1252,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               onChange={(v) => v && 改("跟进", { occurredAt: v.format(时间格式) })}
             />
           ), true)}
-          {一格("内容", "沟通内容", <><Input.TextArea aria-label="沟通内容" status={红("内容")} rows={3} placeholder="这次聊了什么" value={d.跟进.content} onChange={(e) => 改("跟进", { content: e.target.value })} />{!红("内容") && <FollowMeaningLine 内容={d.跟进.content} 类型={d.跟进.type} 判定={判定} 只提示 />}</>, true, true)}
+          {一格("内容", "沟通内容", <><Input.TextArea aria-label="沟通内容" status={红("内容")} rows={3} placeholder="这次聊了什么" value={d.跟进.content} onChange={(e) => 改("跟进", { content: e.target.value })} />{!红("内容") && <FollowMeaningLine 内容={d.跟进.content} 类型={d.跟进.type} 判定={判定} 附件={附件of(附件们)} 只提示 说结果 />}</>, true, true)}
           {企业 && 带项目 && 一格("节点", "当前进程", (
             <Select className="cr-full" aria-label="当前进程" status={红("节点")} disabled={记录用中} value={记录用中 ? 仅记录用节点 : d.跟进.节点} options={企业.节点们.slice(0, 企业.节点们.indexOf(有效线索节点) + 1 || undefined).map((n) => ({ value: n, label: 显示节点名(n, 后售中, 企业版字典) }))} onChange={(v) => 改("跟进", { 节点: v })} />
           ), true, false, 记录用中 ? `仅记录用的项目停在「${显示节点名(仅记录用节点, 后售中, 企业版字典)}」` : `项目建在这一步，最多到「${有效线索节点}」`)}

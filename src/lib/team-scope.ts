@@ -298,6 +298,19 @@ export async function 改得了线索(db: PrismaClient, id: string): Promise<boo
   return (await db.lead.count({ where: 条件 ? { AND: [{ id }, 条件] } : { id } })) > 0;
 }
 
+/**
+ * 这位客户我改不改得了：和客户页保存（saveFollowUp 最后 tx.customer.update 刷最近跟进）同一道——限定层写 Customer 的那一支（写范围条件）。
+ * 市场成员在这位客户下有自己负责的项目时 只读客户 认「不是只读」，可客户本身不在他的写范围，保存会被拒「改不了：这一条在只读的客户下面」。
+ * 给不经客户表写、却要和保存对齐的地方用（记沟通框的复制读法，E-843）。db 传底层 defaultClient；不限定的人（老板、没进团队）一律改得了。
+ * 只给非公海客户用：公海客户保存是先领再记（领了就是自己的），不走这道写范围核，别拿它判公海客户
+ */
+export async function 改得了客户(db: PrismaClient, id: string): Promise<boolean> {
+  const x = await 现在的限定(db);
+  if (!x.我) return true;
+  const 条件 = 写范围条件("Customer", { ...x, 我: x.我 });
+  return (await db.customer.count({ where: 条件 ? { AND: [{ id }, 条件] } : { id } })) > 0;
+}
+
 /** 选中的里有虚线下属的、市场成员相关的客户：挡下时给人看的那句；没有回 null */
 export async function 虚线只读挡(db: PrismaClient, ids: string[]): Promise<string | null> {
   const 中 = await 虚线只读的(db, ids);

@@ -21,6 +21,7 @@ const plugin: Plugin = { name: "ai-followup-noproject", setup(b) {
   // 项目卡那几格（ProjectProposalFields）是 dynamic 进来的：照样渲染（同 ent-ai-card-oneline），AI 项目沟通卡的用例要它（11-26）
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:[],能建项目:true});"));
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});");
@@ -104,7 +105,7 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
     const { page, errors } = await open(w, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: true } }, { content: "加微信" });
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 1 个字");
+      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
       const 量 = await page.evaluate(() => {
         const 卡 = document.querySelector(".prop")!.getBoundingClientRect();
         const r = document.querySelector("[data-testid=follow-meaning]")!.getBoundingClientRect();
@@ -119,11 +120,11 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         // 只有表情 / 标点：同样判为无意义，确认不了
         await 框.fill("👍");
-        await expect.poll(() => 行.innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 4 个字");
+        await expect.poll(() => 行.innerText()).toBe("还差 4 个字，暂不算，不能保存");
         expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
         // 占位词连写（够 4 个字也不算有效）：照存，只说不算有效沟通
         await 框.fill("已联系跟进");
-        await expect.poll(() => 行.innerText()).toBe("只有「跟进」「已联系」这类占位词。这条不算有效沟通，也不会重置超时计时");
+        await expect.poll(() => 行.innerText()).toBe("这是占位词，不算");
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         await page.locator(".prop-ok").click();
         await page.waitForFunction(() => Reflect.get(window, "__交"));
@@ -138,7 +139,7 @@ it("内容不足 4 个字开关关着：只说不算有效沟通，照样能确�
   const { page, errors } = await open(1280, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: false } }, { content: "加微信" });
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时");
+    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     // 只有零宽字符：空的照样拦（还差沟通内容）
@@ -161,7 +162,7 @@ it("AI 项目沟通卡开关开着：太短卡上就拦，确认键旁写「还�
     const { page, errors } = await open(w, { 判定: { 拦: true, 占位词: [] } }, 项目沟通卡());
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 1 个字");
+      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
       expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
       expect(await page.locator(".prop-foot .prop-note").innerText()).toBe("还差有效的沟通内容");
       // 只有表情：同样无意义
@@ -187,7 +188,7 @@ it("AI 项目沟通卡开关关着：太短只说不算有效沟通、照样能�
   const { page, errors } = await open(1280, { 判定: { 拦: false, 占位词: [] } }, 项目沟通卡());
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时");
+    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     await 框.fill("\u200b\ufeff\u200b");

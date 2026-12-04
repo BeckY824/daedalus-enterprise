@@ -28,9 +28,11 @@ import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import { 附件of } from "@/lib/follow-attach-kind";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
-import { 查重领取, 查重领取框数据, type 查重领取沟通, type 查重领取框 } from "./pool-actions";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取沟通, type 查重领取框 } from "./pool-actions";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /**
@@ -132,6 +134,8 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   const [框, set框] = useState<查重领取框 | null>(null);
   const [渠道, set渠道] = useState<string | null>(null);
   const [带, set带] = useState<string>(新的人);
+  // E-843：状态条与固化逐字一致——框数据取到后（号码撞上公海客户、我能领）输入停下问一次服务端，只回布尔
+  const 复制 = useSameCustomerCopy((_k, 内容) => 查重领取复制上一条(类型, 值, 内容), `${类型}:${值}`, f.content, !!框?.ok);
   const [名字, set名字] = useState("");
   const [职务, set职务] = useState("");
   const 带渠道id = 带渠道?.id ?? null;
@@ -254,7 +258,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       <div className="cr-field">
         <span><span className="dc-claim-req">* </span>沟通内容</span>
         <Input.TextArea aria-label="沟通内容" rows={3} value={f.content} placeholder="这次咨询聊了什么" onChange={(e) => setF({ ...f, content: e.target.value })} />
-        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 />
+        <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 附件={附件of(附件们)} 只提示 说结果 复制={复制} />
       </div>
       {/* 不用 <label>：点文件名会把文件选择框也点开（同建档向导） */}
       <div className="cr-field" data-testid="dedupe-claim-attachments">

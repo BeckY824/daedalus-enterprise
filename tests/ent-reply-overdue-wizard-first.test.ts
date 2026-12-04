@@ -1,7 +1,7 @@
 /**
- * 超时未跟进（E-570，11-30）阶段 1：建档向导（带项目 / 只建客户）、客户页新建项目带出的首条沟通（FollowUpProject.withProjectCreate）
- * 一律不算「已跟进」——销售建完必须在时限内再记一条有效沟通，否则照样提醒、转走；之后再记一条够格的沟通 = 链停下。
- * 三处判定（按分配 分配后沟通过的 / 按时 已回复的 / 之前的跟进 负责人跟过的）都排除它。
+ * 超时未跟进：建档向导（带项目 / 只建客户）、客户页新建项目带出的首条沟通（FollowUpProject.withProjectCreate）。
+ * E-843 起改成「按有效判」（替掉 E-570 的一律不算）：建档首条够格 = 有效，链停；无效（太短 / 占位词）= 照样 30 分钟提醒、60 分钟再提醒、90 分钟收回。
+ * 三处判定（按分配 分配后沟通过的 / 按时 已回复的 / 之前的跟进 负责人跟过的）对建档首条同一把尺子。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
@@ -67,65 +67,82 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
-describe("建档首条一律不算已跟进（E-570）", () => {
-  it("销售自建、建档带够格首条：链不停，按时提醒、转走；转给下一位后他也要自己记", async () => {
+describe("建档首条按有效判（E-843，替掉 E-570 一律不算）", () => {
+  const 无效 = "好的";
+  const 够格 = "回访客户确认了数量和付款方式，约了下周三当面谈";
+  it("建档带够格首条：算有效，链停、不提醒不转", async () => {
     const t = 京("2026-11-30 10:00");
     const r = await 自建线索(甲, t);
     await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true);
-    expect((await 负责人跟过的([{ id: r.id, ownerId: 甲.id, customerId: r.customerId }])).size).toBe(0);
-    expect(await 超时转扫一遍(京("2026-11-30 14:00"))).toMatchObject({ 提醒: 1, 停: 0 });
-    expect(await 链(r.id)).toMatchObject({ stoppedAt: null, overdueAt: 京("2026-11-30 14:00") });
-    expect(await 超时转扫一遍(京("2026-11-30 14:30"))).toMatchObject({ 转出: 1 });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: r.id } })).ownerId).not.toBe(甲.id);
-  });
-
-  it("建档带够格首条 + 之后再记一条够格沟通（不带建档标记）：链停，不提醒、不转", async () => {
-    const t = 京("2026-11-30 10:00");
-    const r = await 自建线索(甲, t);
-    await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true);
-    await 记(r.id, 甲.id, 京("2026-11-30 10:40"), false, "回访客户确认了数量和付款方式，约了下周三当面谈");
-    expect(await 超时转扫一遍(京("2026-11-30 11:00"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 1 });
-    expect(await 链(r.id)).toMatchObject({ stoppedAt: 京("2026-11-30 11:00") });
+    expect((await 负责人跟过的([{ id: r.id, ownerId: 甲.id, customerId: r.customerId }])).size).toBe(1);
+    expect(await 超时转扫一遍(京("2026-11-30 10:30"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 1 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: r.id } })).ownerId).toBe(甲.id);
   });
 
-  it("提醒发出后才再记一条够格沟通：转走前链停下", async () => {
+  it("建档带无效首条：链不停，30 分钟提醒、60 分钟再提醒、90 分钟收回；转给下一位后他也要自己记", async () => {
     const t = 京("2026-11-30 10:00");
     const r = await 自建线索(甲, t);
-    await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true);
-    expect(await 超时转扫一遍(京("2026-11-30 14:00"))).toMatchObject({ 提醒: 1 });
-    await 记(r.id, 甲.id, 京("2026-11-30 14:10"), false, "回访客户确认了数量和付款方式，约了下周三当面谈");
-    expect(await 超时转扫一遍(京("2026-11-30 14:30"))).toMatchObject({ 转出: 0, 停: 1 });
+    await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true, 无效);
+    expect((await 负责人跟过的([{ id: r.id, ownerId: 甲.id, customerId: r.customerId }])).size).toBe(0);
+    expect(await 超时转扫一遍(京("2026-11-30 10:29"))).toMatchObject({ 提醒: 0, 停: 0 });
+    expect(await 超时转扫一遍(京("2026-11-30 10:30"))).toMatchObject({ 提醒: 1, 停: 0 });
+    expect(await 链(r.id)).toMatchObject({ stoppedAt: null, overdueAt: 京("2026-11-30 10:30") });
+    expect(await 超时转扫一遍(京("2026-11-30 11:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 链(r.id)).toMatchObject({ overdue2At: 京("2026-11-30 11:00") });
+    expect(await 超时转扫一遍(京("2026-11-30 11:30"))).toMatchObject({ 转出: 1 });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: r.id } })).ownerId).not.toBe(甲.id);
   });
 
-  it("对照：建档那条没带建档标记（老数据）、同一刻随手记的：按旧口径（负责人跟过的）链照停", async () => {
+  it("建档带无效首条 + 之后再记一条够格沟通（不带建档标记）：链停，不提醒、不转", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true, 无效);
+    await 记(r.id, 甲.id, 京("2026-11-30 10:20"), false, 够格);
+    expect(await 超时转扫一遍(京("2026-11-30 10:30"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 1 });
+    expect(await 链(r.id)).toMatchObject({ stoppedAt: 京("2026-11-30 10:30") });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: r.id } })).ownerId).toBe(甲.id);
+  });
+
+  it("提醒发出后才补一条够格沟通：收回前链停下", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), true, 无效);
+    expect(await 超时转扫一遍(京("2026-11-30 10:30"))).toMatchObject({ 提醒: 1 });
+    await 记(r.id, 甲.id, 京("2026-11-30 10:40"), false, 够格);
+    expect(await 超时转扫一遍(京("2026-11-30 11:00"))).toMatchObject({ 转出: 0, 停: 1 });
+  });
+
+  it("对照：建档那条没带建档标记（老数据）、够格：链照停", async () => {
     const t = 京("2026-11-30 10:00");
     const r = await 自建线索(甲, t);
     await 记(r.id, 甲.id, new Date(t.getTime() + 5_000), false);
-    expect(await 超时转扫一遍(京("2026-11-30 11:00"))).toMatchObject({ 提醒: 0, 停: 1 });
+    expect(await 超时转扫一遍(京("2026-11-30 10:30"))).toMatchObject({ 提醒: 0, 停: 1 });
   });
 
-  it("三处判定函数都排除建档首条：负责人跟过的 / 分配后沟通过的 / 已回复的（只认负责人）；别人的、非建档的不受影响", async () => {
+  it("三处判定函数对建档首条同一把尺子：无效的都不算，够格的都算（只认负责人）", async () => {
     const t = 京("2026-11-30 10:00");
     const r = await 自建线索(甲, t);
-    await 记(r.id, 甲.id, 京("2026-11-30 10:20"), true);
+    await 记(r.id, 甲.id, 京("2026-11-30 10:20"), true, 无效);
     const 项 = { id: r.id, ownerId: 甲.id, customerId: r.customerId, creatorId: 甲.id, createdAt: t, 基: t, replyStartAt: null, replyEndAt: 京("2026-11-30 10:30") };
     expect((await 负责人跟过的([项])).size).toBe(0);
     expect((await 分配后沟通过的([项])).size).toBe(0);
     expect((await 已回复的([项], true)).size).toBe(0);
-    // 不只认负责人的口径（本文件自己的提醒 / 首页待办）照旧谁记的都算，但建档首条也不算（客户口径：无论字数一律不算已跟进）
     expect((await 已回复的([项])).size).toBe(0);
-    await 记(r.id, 甲.id, 京("2026-11-30 10:50"), false, "回访客户确认了数量和付款方式，约了下周三当面谈");
+    await 记(r.id, 甲.id, 京("2026-11-30 10:50"), true, 够格);
     expect((await 负责人跟过的([项])).size).toBe(1);
     expect((await 分配后沟通过的([项])).size).toBe(1);
     expect((await 已回复的([项], true)).size).toBe(1);
   });
 
-  it("按时（指定回复时间）链：建档首条也不算回复，过了 1 小时照提醒", async () => {
+  it("按时（指定回复时间）链：建档首条无效不算回复，照提醒；够格算回复", async () => {
     const t = 京("2026-11-30 09:00");
     const r = await 自建线索(甲, t);
     await prisma.project.update({ where: { id: r.id }, data: { replyEndAt: 京("2026-11-30 10:00") } });
-    await 记(r.id, 甲.id, 京("2026-11-30 09:30"), true);
+    await 记(r.id, 甲.id, 京("2026-11-30 09:30"), true, 无效);
     expect(await 超时转扫一遍(京("2026-11-30 11:00"))).toMatchObject({ 提醒: 1, 停: 0 });
+    const r2 = await 自建线索(乙, t);
+    await prisma.project.update({ where: { id: r2.id }, data: { replyEndAt: 京("2026-11-30 10:00") } });
+    await 记(r2.id, 乙.id, 京("2026-11-30 09:30"), true);
+    expect(await 超时转扫一遍(京("2026-11-30 11:30"))).toMatchObject({ 停: 1 });
   });
 });

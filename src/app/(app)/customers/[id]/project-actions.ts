@@ -344,7 +344,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 还看得到 = !去向.转走 || !!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }));
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人
     const 附件票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
-    // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时；指定给别人 / 自动分配走了的不写
+    // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
     const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
     const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
     return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };

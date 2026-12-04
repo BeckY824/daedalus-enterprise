@@ -172,12 +172,13 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     const p = await prisma.project.create({ data: { name: "老线索", customerId: cid, ownerId: 甲.id, creatorId: 市场成员.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-10-01 00:00") } });
     await setSetting(历史起算key, 京("2026-12-01 00:00").toISOString());
     invalidateSettingsCache();
-    // 北京 12-01：08:00 起算，09:00 提醒、09:30 转；接手人 10:30 提醒、11:00 转；12:00 提醒、12:30 转（共 3 次）
-    for (const t of ["08:00", "09:00", "09:30", "10:30", "11:00", "12:00", "12:30"]) await 超时转扫一遍(京(`2026-12-01 ${t}`));
+    // 北京 12-01：08:00 起算，08:30 提醒、09:00 再提醒、09:30 转；接手人 10:00 / 10:30 / 11:00 转；11:30 / 12:00 / 12:30 转（共 3 次）
+    for (const t of ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30"]) await 超时转扫一遍(京(`2026-12-01 ${t}`));
     expect(await 已自动转次数(p.id)).toBe(自动转上限);
     const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId;
     expect(最后).not.toBe(甲.id);
-    // 第 4 次：13:30 提醒（写明不再转）、14:00 该转的点不转，只提醒直属市场管理一条
+    // 第 4 次：13:00 提醒（写明不再转）、13:30 再提醒、14:00 该收回的点不转，只提醒直属市场管理一条
+    expect(await 超时转扫一遍(京("2026-12-01 13:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-12-01 13:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-12-01 14:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId).toBe(最后);
@@ -189,18 +190,19 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(await 满通知(市管.id)).toHaveLength(1);
   });
 
-  it("4 个工作小时那类（销售自建的第一位）转走也计入 3 次：第 1 次 4 小时 + 接手人 1 小时 ×2 转满，第 4 次不转、只提醒建线索人的直属上级一条，首页没有转走倒计时", async () => {
+  it("销售自建的第一位转走也计入 3 次：自建和接手人都是 30/60/90，转 3 次满，第 4 次不转、只提醒建线索人的直属上级一条，首页没有转走倒计时", async () => {
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 老板.id } });
     忘掉企业版范围();
     const cid = (await prisma.customer.create({ data: { name: "自建客户", phone: "", salesOwnerId: 甲.id, contacts: { create: { name: "自建联系人", phone: "13900008888" } } } })).id;
     const p = await prisma.project.create({ data: { name: "自建线索", customerId: cid, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京("2026-11-20 10:00") } });
-    // 自建第一位：10:00 起算，14:00 提醒、14:30 转（第 1 次）；接手人 1 小时：15:30 提醒、16:00 转；17:00 提醒、17:30 转（第 3 次）
-    for (const t of ["13:59", "14:00", "14:30", "15:30", "16:00", "17:00", "17:30"]) await 超时转扫一遍(京(`2026-11-20 ${t}`));
+    // 自建第一位：10:00 起算，10:30 提醒、11:00 再提醒、11:30 转（第 1 次）；接手人 12:00 / 12:30 / 13:00 转；13:30 / 14:00 / 14:30 转（第 3 次）
+    for (const t of ["10:29", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30"]) await 超时转扫一遍(京(`2026-11-20 ${t}`));
     expect(await 已自动转次数(p.id)).toBe(自动转上限);
     const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId;
-    // 第 4 次：18:30 提醒（写明不再转）、19:00 该转的点不转
-    expect(await 超时转扫一遍(京("2026-11-20 18:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 19:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
+    // 第 4 次：15:00 提醒（写明不再转）、15:30 再提醒、16:00 该收回的点不转
+    expect(await 超时转扫一遍(京("2026-11-20 15:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 转出: 0, 没转成: 0 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId).toBe(最后);
     expect(await 已自动转次数(p.id)).toBe(3);
     expect(await 满通知(老板.id)).toHaveLength(1);
