@@ -17,7 +17,7 @@ export function 归属查询(挂在: 归属): string {
  */
 export async function 传附件(挂在: 归属, f: File, 分类?: string | null, 票?: string | null): Promise<{ ok: true; 附件?: 附件; 自动推到?: string[] } | { ok: false; error: string }> {
   const 名 = 规整文件名(f.name);
-  const 不收 = 不收说明(名, f.type, 挂在);
+  const 不收 = 不收说明(名, f.type, 挂在, 分类);
   if (不收) return { ok: false, error: 不收 };
   try {
     const 好 = await 准备(f, 名);

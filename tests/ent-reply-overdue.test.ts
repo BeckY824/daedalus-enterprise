@@ -22,7 +22,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 待回复客户of, 已回复的 } from "@/lib/enterprise/reply-notice";
 import {
-  超时转扫一遍, 计时加, 超时时限们, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
+  超时转扫一遍, 首条提醒到期, 首条转出到期, 超时时限们, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
   收回话, 超时转理由, 超时通知种类, 超时转重新起算, 我超时未跟进的, 自留超时话,
   分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链, type 换人痕,
   超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话, 历史进计时预估, 手动转出过的人,
@@ -31,7 +31,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
-import { 客户在谁名下话, 分配后未跟进话, 短时刻, 截止钟点话, 自建后未跟进话 } from "@/lib/project/time-fields";
+import { 客户在谁名下话, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
 import { 项目回收日, 算超时要的, 改项目, 补回收起点留痕 } from "@/lib/project/db";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -715,21 +715,22 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
   };
   const 链 = (projectId: string) => prisma.entReplyOverdue.findUnique({ where: { projectId } });
 
-  it("自动分配：建的人建档时记的那条不算；分配 + 1 小时超时提醒（不写「指定回复时间」）→ +1.5 小时转；首页待办写「分配后 1 小时未跟进」", async () => {
+  it("自动分配：建的人建档时记的那条不算；分配 + 1 小时超时提醒（不写「指定回复时间」）→ +1.5 小时转；首页待办写「拿到这条线索已 30 分钟」", async () => {
     const 分于 = 京("2026-11-20 15:00");
     const { id } = await 分来线索(甲, 分于);
-    expect(await 超时转扫一遍(京("2026-11-20 15:59"))).toMatchObject({ 提醒: 0, 停: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:29"))).toMatchObject({ 提醒: 0, 停: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1, 停: 0 });
     const 提 = await 超时通知(甲.id);
-    expect(提).toHaveLength(1);
+    expect(提).toHaveLength(2);
     expect(提[0].title).toBe(`超时未跟进：${(await 项目(id)).name}`);
-    expect(提[0].body).toContain(分配后未跟进话(60));
-    expect(提[0].body).toContain("15:00 分给你");
+    expect(提[0].body).toContain("拿到这条线索已 30 分钟");
+    expect(提[0].body).toContain("15:00 起算");
     expect(提[0].body).toContain("请在 今天 16:30 前记录一条有效沟通");
     expect(提[0].body).not.toContain("指定回复");
     expect(await 链(id)).toMatchObject({ anchorAt: 分于, since: 分于, holderId: 甲.id });
     const 待办 = await 待回复客户of(甲.id, 京("2026-11-20 16:01"));
-    expect(待办).toMatchObject({ 条数: 1, 超时: 1, 最早: { projectId: id, 超时: true, 分配话: "分配后 1 小时未跟进", 时: 短时刻(分于, 京("2026-11-20 16:01")) } });
+    expect(待办).toMatchObject({ 条数: 1, 超时: 1, 最早: { projectId: id, 超时: true, 分配话: "拿到线索后 30 分钟未跟进", 时: 短时刻(分于, 京("2026-11-20 16:01")) } });
 
     expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
@@ -739,8 +740,9 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     expect(收回.body).not.toContain("指定回复");
     // 轮转不挪基准：链上第一位的分配时刻；接手人从轮转那刻算
     expect(await 链(id)).toMatchObject({ anchorAt: 分于, holderId: 乙.id, since: 京("2026-11-20 16:30"), transfers: 1, tried: JSON.stringify([甲.id]) });
+    expect(await 超时转扫一遍(京("2026-11-20 17:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 17:30"))).toMatchObject({ 提醒: 1 });
-    expect((await 超时通知(乙.id)).at(-1)!.body).toContain("接手已满 1 小时");
+    expect((await 超时通知(乙.id)).at(-1)!.body).toContain("接手已满 30 分钟");
     expect(await 超时转扫一遍(京("2026-11-20 18:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(丙.id);
   });
@@ -749,6 +751,7 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     const 分于 = 京("2026-11-20 10:00");
     const { id } = await 分来线索(甲, 分于, { 方式: "新建" });
     expect(await prisma.projectNodeLog.count({ where: { projectId: id, kind: "transfer" } })).toBe(0);
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
@@ -769,9 +772,10 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await 谁记沟通(e.id, 丙.id, "之前在别的渠道聊过一次", 京("2026-11-20 09:00"));
     const g = await 分来线索(甲, 京("2026-11-20 10:00"), { 建档记一条: false });
     await 谁记沟通(g.id, 甲.id, "之前在别的渠道聊过一次", 京("2026-11-20 09:00"));
-    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 4, 停: 2 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 4, 停: 2 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 4 });
     for (const x of [a, g]) expect((await 链(x.id))?.stoppedAt).not.toBeNull();
-    for (const x of [b, c, d, e]) expect(await 链(x.id)).toMatchObject({ overdueAt: 京("2026-11-20 11:00"), stoppedAt: null });
+    for (const x of [b, c, d, e]) expect(await 链(x.id)).toMatchObject({ overdueAt: 京("2026-11-20 10:30"), overdue2At: 京("2026-11-20 11:00"), stoppedAt: null });
   });
 
   it("[11-20 只认负责人本人] 按分配：同事、管理、市场（建的人）、前负责人在分配后记的沟通都不停链，照常提醒、转；负责人本人记了才停；首页待办跟着", async () => {
@@ -779,6 +783,7 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     const r = await 分来线索(甲, 分于);
     await 谁记沟通(r.id, 丙.id, "帮甲接了电话，客户要报价单", 京("2026-11-20 10:20"));
     await 谁记沟通(r.id, 老板.id, "回访了一次，客户确认要样品", 京("2026-11-20 10:30"));
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1, 停: 0 });
     expect(await 我超时未跟进的(甲.id)).toMatchObject([{ id: r.id, 按分配: true }]);
     expect(await 待回复客户of(甲.id, 京("2026-11-20 11:01"))).toMatchObject({ 超时: 1, 最早: { projectId: r.id, 超时: true } });
@@ -788,6 +793,7 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     // 轮到乙：前负责人甲、同事丙接着记的都不算，乙到点照样提醒
     await 谁记沟通(r.id, 甲.id, "我之前联系过，客户要报价", 京("2026-11-20 11:40"));
     await 谁记沟通(r.id, 丙.id, "又帮忙接了一次电话", 京("2026-11-20 11:50"));
+    expect(await 超时转扫一遍(京("2026-11-20 12:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 12:30"))).toMatchObject({ 提醒: 1, 停: 0 });
     // 乙本人记了：链停下，乙首页待办不再标超时，不再转
     await 谁记沟通(r.id, 乙.id, "电话联系上了，约了明天看样品", 京("2026-11-20 12:40"));
@@ -813,9 +819,9 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     expect(await 链(外.id)).toBeNull();
     expect(await 链(回4.id)).toBeNull();
     expect(await 链(回2.id)).toMatchObject({ anchorAt: 京("2026-11-18 10:00"), overdueAt: 现在 });
-    // 文案：按分配的写「分配后 1 小时未跟进」；按时、分配晚于指定回复时间的照旧（从接手那刻算，「接手已满 1 小时」）
+    // 文案：按分配的写「拿到这条线索已 30 分钟」；按时、分配晚于指定回复时间的照旧（E-848 第三条：从接手那刻算，「接手已满 1 小时」）
     const 文 = (await 超时通知(甲.id)).map((n) => n.body);
-    expect(文.filter((x) => x.includes(分配后未跟进话(60)))).toHaveLength(1);
+    expect(文.filter((x) => x.includes("拿到这条线索已 30 分钟"))).toHaveLength(1);
     expect(文.filter((x) => x.includes("接手已满 1 小时"))).toHaveLength(2);
   });
 
@@ -824,10 +830,11 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await 记换人(id, 老板.id, null, 甲.id, 京("2026-11-20 10:00"), "pool-claim", "原负责人没做完的待办带过来 0 条");
     // 分之前记的（老沟通、上一位负责人记的）不算
     await 谁记沟通(id, 乙.id, "上次联系过，客户说再考虑", 京("2026-11-05 10:00"));
-    expect(await 超时转扫一遍(京("2026-11-20 10:59"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
     expect(await 链(id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), since: 京("2026-11-20 10:00") });
-    expect((await 超时通知(甲.id))[0].body).toContain(分配后未跟进话(60));
+    expect((await 超时通知(甲.id))[0].body).toContain("拿到这条线索已 30 分钟");
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).not.toBe(甲.id);
 
@@ -837,6 +844,8 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await 记换人(回.id, 老板.id, null, 甲.id, 京("2026-11-20 12:00"), "pool-claim", null);
     const 回时 = await 建线索(甲, { createdAt: 京("2026-11-01 10:00"), creatorId: 甲.id, replyEndAt: 京("2026-11-20 12:00") });
     await 记换人(回时.id, 老板.id, null, 甲.id, 京("2026-11-20 11:00"), "pool-claim", null);
+    // 回：30/60/90（12:30 提醒、13:00 再提醒、13:30 转）；回时：约了回复时间照旧 1 小时 + 30 分钟（12:00 起 → 13:00 提醒、13:30 转）
+    expect(await 超时转扫一遍(京("2026-11-20 12:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 13:00"))).toMatchObject({ 提醒: 2 });
     expect(await 超时转扫一遍(京("2026-11-20 13:30"))).toMatchObject({ 转出: 2 });
     expect((await 项目(回.id)).ownerId).not.toBe(甲.id);
@@ -865,12 +874,13 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr", line: "内贸" } });
     忘掉企业版范围();
     const 市场自留 = await 建线索(市, { createdAt: t, creatorId: 市.id, assignMode: "潜客培育" });
-    // 自建、自领 = 4 个工作小时（E-570）：10:00 起算，14:00 提醒、14:30 转
-    expect(await 超时转扫一遍(京("2026-11-20 13:59"))).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 3, 转出: 0 });
-    for (const x of [领, 再领, 自建]) expect(await 链(x.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 14:00") });
+    // 自建、自领与分配同一把尺子（E-843）：10:00 起算，10:30 提醒、11:00 再提醒、11:30 收回
+    expect(await 超时转扫一遍(京("2026-11-20 10:29"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 3, 转出: 0 });
+    for (const x of [领, 再领, 自建]) expect(await 链(x.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 10:30") });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 3, 转出: 0 });
     for (const x of [导入, 改人, 导入建, 市场自留]) expect(await 链(x.id)).toBeNull();
-    expect(await 超时转扫一遍(京("2026-11-20 14:30"))).toMatchObject({ 转出: 3 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 3 });
     for (const x of [领, 再领, 自建]) expect((await 项目(x.id)).ownerId).not.toBe(甲.id);
     expect(await 超时通知(市.id)).toHaveLength(0);
   });
@@ -939,70 +949,71 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     expect(分配基准({ ownerId: "b", creatorId: "b" }, [痕("2026-11-20 10:00", "b")], [{ toUserId: "b", byUserId: "boss", createdAt: 京("2026-11-20 10:00") }])).toEqual(京("2026-11-20 10:00"));
   });
 
-  it("[11-22 重新计时] 夜里不执行：21:30 分配 → 22:30 该提醒 → 次日 08:00 重新起算 → 09:00 提醒、09:30 转", async () => {
+  it("[11-22 重新计时] 夜里不执行：21:30 分配 → 22:00 该提醒落在夜里 → 次日 08:00 提醒、08:30 再提醒、09:00 转（E-843 首条步后）", async () => {
     const { id } = await 分来线索(甲, 京("2026-11-19 21:30"));
-    for (const t of ["2026-11-19 22:30", "2026-11-20 03:00", "2026-11-20 07:59", "2026-11-20 08:00", "2026-11-20 08:59"]) expect(await 超时转扫一遍(京(t))).toEqual({ 提醒: 0, 转出: 0, 没转成: 0, 停: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 09:00"))).toMatchObject({ 提醒: 1 });
-    expect(await 超时转扫一遍(京("2026-11-20 09:29"))).toMatchObject({ 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 09:30"))).toMatchObject({ 转出: 1 });
+    expect(首条提醒到期(京("2026-11-19 21:30"))).toEqual(京("2026-11-20 08:00"));
+    for (const t of ["2026-11-19 22:30", "2026-11-20 03:00", "2026-11-20 07:59"]) expect(await 超时转扫一遍(京(t))).toEqual({ 提醒: 0, 转出: 0, 没转成: 0, 停: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 08:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 链(id)).toMatchObject({ overdueAt: 京("2026-11-20 08:00") });
+    expect(await 超时转扫一遍(京("2026-11-20 08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 08:59"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 09:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
   });
 
   const 空扫 = { 提醒: 0, 转出: 0, 没转成: 0, 停: 0 };
 
-  it("[11-22 重新计时] 周六上午分来：周六、周日整天不执行，下周一 08:00 起算，09:00 超时提醒、09:30 仍没记才转（客户示例）", async () => {
+  it("[11-22 重新计时] 周六上午分来：周六、周日整天不执行，下周一 08:00 起算，08:30 提醒、09:00 再提醒、09:30 仍没记才转（E-843 首条步后）", async () => {
     const { id } = await 分来线索(甲, 京("2026-11-21 10:00"));
-    for (const t of ["2026-11-21 11:00", "2026-11-21 11:30", "2026-11-21 21:59", "2026-11-22 10:00", "2026-11-22 23:59", "2026-11-23 07:59", "2026-11-23 08:00", "2026-11-23 08:30", "2026-11-23 08:59"]) {
+    expect(首条提醒到期(京("2026-11-21 10:00"))).toEqual(京("2026-11-23 08:30"));
+    for (const t of ["2026-11-21 11:00", "2026-11-21 11:30", "2026-11-21 21:59", "2026-11-22 10:00", "2026-11-22 23:59", "2026-11-23 07:59", "2026-11-23 08:00", "2026-11-23 08:29"]) {
       expect(await 超时转扫一遍(京(t))).toEqual(空扫);
     }
+    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 链(id)).toMatchObject({ overdueAt: 京("2026-11-23 08:30") });
+    expect((await 超时通知(甲.id)).at(-1)!.body).toContain(`请在 ${截止钟点话(京("2026-11-23 09:30"), 京("2026-11-23 08:30"))} 前记录一条有效沟通`);
     expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect((await 超时通知(甲.id)).at(-1)!.body).toContain(`请在 ${截止钟点话(京("2026-11-23 09:30"), 京("2026-11-23 09:00"))} 前记录一条有效沟通`);
     expect(await 超时转扫一遍(京("2026-11-23 09:29"))).toMatchObject({ 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
   });
 
-  it("[11-22 重新计时] 周五 21:30 分来 → 22:30 该提醒 → 下周一 08:00 起算，09:00 提醒、09:30 转；周五 20:30 分来的 21:30 照常提醒，转出落在夜里 → 周一 09:00 再提醒（注明重新计时）、09:30 转", async () => {
+  it("[11-22 重新计时] 周五 21:30 分来 → 22:00 该提醒落在夜里 → 周一 08:00 提醒；周五 20:30 分来的 21:00 提醒、21:30 再提醒，转出 22:00 落在夜里 → 周一 08:00 转（首条步后）", async () => {
     const 晚 = await 分来线索(甲, 京("2026-11-20 21:30"));
     const 早 = await 分来线索(丙, 京("2026-11-20 20:30"));
+    expect(await 超时转扫一遍(京("2026-11-20 21:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 21:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    // 早的那条提醒里写清：转出落在非工作时段，周一 08:00 重新计时、09:00 再提醒，09:30 前还没记才转
-    const 第一次 = (await 超时通知(丙.id)).at(-1)!.body;
-    expect(第一次).toContain(`${短时刻(京("2026-11-23 08:00"), 京("2026-11-20 21:30"))} 重新计时`);
-    expect(第一次).toContain(`${短时刻(京("2026-11-23 09:00"), 京("2026-11-20 21:30"))} 再提醒一次`);
-    expect(第一次).toContain(`请在 ${截止钟点话(京("2026-11-23 09:30"), 京("2026-11-20 21:30"))} 前记录一条有效沟通`);
-    for (const t of ["2026-11-20 22:00", "2026-11-20 22:30", "2026-11-21 08:00", "2026-11-22 08:30", "2026-11-23 07:59", "2026-11-23 08:00", "2026-11-23 08:30", "2026-11-23 08:59"]) {
+    // 早的那条第一次提醒里写清收回时刻：21:30 再提醒 + 30 = 22:00 落在夜里 → 周一 08:00
+    const 第一次 = (await 超时通知(丙.id))[0].body;
+    expect(第一次).toContain(`请在 ${截止钟点话(京("2026-11-23 08:00"), 京("2026-11-20 21:00"))} 前记录一条有效沟通`);
+    expect(首条转出到期({ overdueAt: 京("2026-11-20 21:00"), overdue2At: 京("2026-11-20 21:30") })).toEqual(京("2026-11-23 08:00"));
+    for (const t of ["2026-11-20 22:00", "2026-11-20 22:30", "2026-11-21 08:00", "2026-11-22 08:30", "2026-11-23 07:59"]) {
       expect(await 超时转扫一遍(京(t))).toEqual(空扫);
     }
-    // 周一 09:00：晚的发第一次超时提醒，早的发重新计时后的那次提醒（各算一条提醒），谁都没转
-    expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 2, 转出: 0 });
-    expect((await 项目(早.id)).ownerId).toBe(丙.id);
-    expect((await 项目(晚.id)).ownerId).toBe(甲.id);
-    const 丙的 = await 超时通知(丙.id);
-    expect(丙的).toHaveLength(2);
-    expect(丙的[1].body).toContain(`已顺延到 ${短时刻(京("2026-11-23 08:00"), 京("2026-11-23 09:00"))} 重新计时`);
-    expect(丙的[1].body).toContain(`请在 ${截止钟点话(京("2026-11-23 09:30"), 京("2026-11-23 09:00"))} 前记录一条有效沟通`);
-    expect(丙的[1].body).not.toContain("再提醒一次");
-    expect(await 链(早.id)).toMatchObject({ overdueAt: 京("2026-11-23 09:00"), stoppedAt: null });
-    // 同一分钟再扫：不重发
-    expect(await 超时转扫一遍(京("2026-11-23 09:01"))).toEqual(空扫);
-    expect(await 超时通知(丙.id)).toHaveLength(2);
-    expect(await 超时转扫一遍(京("2026-11-23 09:29"))).toEqual(空扫);
-    // 09:30：两条都转走
-    expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 2 });
+    // 周一 08:00：早的转走（接手人从 08:00 起算）、晚的发第一次提醒
+    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toMatchObject({ 提醒: 1, 转出: 1 });
     expect((await 项目(早.id)).ownerId).not.toBe(丙.id);
+    expect((await 项目(晚.id)).ownerId).toBe(甲.id);
+    expect(await 链(晚.id)).toMatchObject({ overdueAt: 京("2026-11-23 08:00"), stoppedAt: null });
+    // 同一分钟再扫：不重发
+    expect(await 超时转扫一遍(京("2026-11-23 08:01"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-11-23 08:29"))).toEqual(空扫);
+    // 09:00：晚的转走
+    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toMatchObject({ 提醒: 2 });
+    expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(晚.id)).ownerId).not.toBe(甲.id);
   });
 
   it("[11-22 重新计时] 周五 21:45 已发提醒、转出落在夜里：周一 09:00 前记了有效沟通 = 停链，不再提醒、不转", async () => {
     const r = await 分来线索(丙, 京("2026-11-20 20:45"));
+    expect(await 超时转扫一遍(京("2026-11-20 21:15"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 21:45"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 22:15"))).toEqual(空扫);
     await 谁记沟通(r.id, 丙.id, "周一一早回了电话，客户要报价", 京("2026-11-23 08:40"));
     expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 0, 停: 1 });
     expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toEqual(空扫);
     expect((await 项目(r.id)).ownerId).toBe(丙.id);
-    expect(await 超时通知(丙.id)).toHaveLength(1);
+    expect(await 超时通知(丙.id)).toHaveLength(2);
   });
 
   it("[11-22 重新计时] 部署前已在路上的链（库里只存计时起点和提醒时刻）：按新口径现算，不用迁移——周末算成「周一 08:00 提醒」的没提醒链、周五夜里已提醒的链", async () => {
@@ -1012,14 +1023,17 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await prisma.entReplyOverdue.create({ data: { projectId: 已提醒.id, anchorAt: 京("2026-11-20 20:45"), holderId: 丙.id, since: 京("2026-11-20 20:45"), overdueAt: 京("2026-11-20 21:45") } });
     expect(await 链(没提醒.id)).toBeNull();
     // 盘点（只读）：周一 08:00 那一刻两条都还不该走
-    const 盘 = await 盘点超时链(京("2026-11-23 08:00"));
+    const 盘 = await 盘点超时链(京("2026-11-23 07:59"));
     expect(盘.find((x) => x.id === 没提醒.id)).toMatchObject({ 起链: true, 下一步: null });
-    expect(盘.find((x) => x.id === 已提醒.id)).toMatchObject({ 起链: false, 下一步: null });
-    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toEqual(空扫);
-    expect((await 盘点超时链(京("2026-11-23 09:00"))).find((x) => x.id === 已提醒.id)).toMatchObject({ 下一步: "再提醒" });
+    expect(盘.find((x) => x.id === 已提醒.id)).toMatchObject({ 下一步: "再提醒" }); // 盘点不看夜里，按下一个能执行的 08:00 算
+    expect(await 超时转扫一遍(京("2026-11-23 07:59"))).toEqual(空扫);
+    // 已提醒那条库里只有 overdueAt（21:45）：再提醒 = 首条步后(21:45) = 周一 08:00；没提醒那条周一 08:30 才第一次提醒
+    expect((await 盘点超时链(京("2026-11-23 08:00"))).find((x) => x.id === 已提醒.id)).toMatchObject({ 下一步: "再提醒" });
+    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 08:29"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toMatchObject({ 提醒: 1, 转出: 1 });
     expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 2, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 2 });
+    expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 1 });
     // 再扫一遍不会重复（幂等）
     expect(await 超时转扫一遍(京("2026-11-23 09:31"))).toEqual(空扫);
   });
@@ -1031,29 +1045,34 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     const 假前 = await 分来线索(丙, 京("2026-09-30 21:30"));
     // 按时：指定回复时间 10-02 10:00，到 10-08 已过 6 天（按时往回看 3 天）
     const 按时 = await 建线索(乙, { replyEndAt: 京("2026-10-02 10:00") }, undefined, { 分于: 京("2026-09-30 15:00") });
-    for (const t of ["2026-09-30 22:30", "2026-10-01 10:00", "2026-10-03 11:00", "2026-10-07 23:00", "2026-10-08 07:59", "2026-10-08 08:00", "2026-10-08 08:59"]) {
+    for (const t of ["2026-09-30 22:30", "2026-10-01 10:00", "2026-10-03 11:00", "2026-10-07 23:00", "2026-10-08 07:59"]) {
       expect(await 超时转扫一遍(京(t))).toEqual(空扫);
     }
-    expect(await 超时转扫一遍(京("2026-10-08 09:00"))).toMatchObject({ 提醒: 3, 转出: 0 });
+    // 假前夜里的 08:00 提醒；假中、按时两条 08:30 第一次提醒（假前那条再提醒）；09:00 假前转、另两条再提醒；09:30 另两条转
+    expect(await 超时转扫一遍(京("2026-10-08 08:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-10-08 08:30"))).toMatchObject({ 提醒: 2, 转出: 0 }); // 按时的（约了回复时间）照旧 1 小时，09:00 才提醒
+    expect(await 超时转扫一遍(京("2026-10-08 08:59"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-10-08 09:00"))).toMatchObject({ 提醒: 2, 转出: 1 });
     expect(await 超时转扫一遍(京("2026-10-08 09:29"))).toMatchObject({ 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-10-08 09:30"))).toMatchObject({ 转出: 3 });
+    expect(await 超时转扫一遍(京("2026-10-08 09:30"))).toMatchObject({ 转出: 2 });
     expect((await 项目(假中.id)).ownerId).not.toBe(甲.id);
     expect((await 项目(假前.id)).ownerId).not.toBe(丙.id);
     expect((await 项目(按时.id)).ownerId).not.toBe(乙.id);
   });
 
-  it("[方案 B 11-21] 调休上班的周六（国庆调休 10-10）：照常计时，1 小时提醒、30 分钟后转；当天夜里照旧不执行", async () => {
+  it("[方案 B 11-21] 调休上班的周六（国庆调休 10-10）：照常计时，30 分钟提醒、60 分钟再提醒、90 分钟转；当天夜里照旧不执行", async () => {
     const { id } = await 分来线索(甲, 京("2026-10-10 10:00"));
+    expect(await 超时转扫一遍(京("2026-10-10 10:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-10-10 11:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-10-10 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).not.toBe(甲.id);
     await prisma.project.update({ where: { id }, data: { result: "线索流失" } }); // 不掺和下面的计数
     const 夜 = await 分来线索(甲, 京("2026-10-10 21:30"));
     expect(await 超时转扫一遍(京("2026-10-10 22:30"))).toEqual(空扫);
-    // 10-11 周日不上班 → 10-12 周一 08:00 起算 → 09:00 提醒
+    // 21:30 + 30 = 22:00 落在夜里；10-11 周日不上班 → 10-12 周一 08:00 提醒
     expect(await 超时转扫一遍(京("2026-10-11 10:00"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-10-12 08:00"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-10-12 09:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-10-12 07:59"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-10-12 08:00"))).toMatchObject({ 提醒: 1 });
     expect((await 项目(夜.id)).ownerId).toBe(甲.id);
   });
 
@@ -1061,34 +1080,39 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     const { id } = await 分来线索(甲, 京("2026-11-18 14:00"));
     expect(await 盘点超时链(京("2026-11-20 14:00"))).toEqual([expect.objectContaining({ id, ownerId: 甲.id, 按分配: true, 回了: false, 起链: true, 下一步: "提醒" })]);
     expect(await 链(id)).toBeNull(); // 盘点只读
+    expect(await 超时转扫一遍(京("2026-11-20 13:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 14:01"))).toMatchObject({ 提醒: 0, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 14:29"))).toMatchObject({ 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 14:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
     expect(await 超时转扫一遍(京("2026-11-20 14:31"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
   });
 
   it("改指定回复时间：从空填上 = 整行重来按新时间（没到不动）；清空 = 改按分配（分配在 7 天内、分配后没记的照进链，先提醒再转）", async () => {
     const a = await 分来线索(甲, 京("2026-11-20 10:00"));
-    await 超时转扫一遍(京("2026-11-20 11:00"));
-    expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), overdueAt: 京("2026-11-20 11:00") });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), overdueAt: 京("2026-11-20 10:30"), overdue2At: 京("2026-11-20 11:00") });
     // 11:10 销售和客户约了 15:00 回电：填上指定回复时间
     await prisma.project.update({ where: { id: a.id }, data: { replyStartAt: 京("2026-11-20 15:00") } });
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
     expect((await 项目(a.id)).ownerId).toBe(甲.id);
     expect(await 链(a.id)).toBeNull();
     expect(await 我超时未跟进的(甲.id)).toEqual([]);
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 0 }); // 约了回复时间的照旧：约定时间 + 1 小时才提醒
     expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1 });
     expect((await 超时通知(甲.id)).at(-1)!.body).toContain("指定回复时间");
     expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 15:00") });
     // 又清空：改按分配（10:00 分配、之后没记）→ 整行重来，这一遍先提醒，30 分钟后才转
     await prisma.project.update({ where: { id: a.id }, data: { replyStartAt: null } });
     expect(await 超时转扫一遍(京("2026-11-20 16:10"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), overdueAt: 京("2026-11-20 16:10") });
+    expect(await 超时转扫一遍(京("2026-11-20 16:40"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), overdueAt: 京("2026-11-20 16:10"), overdue2At: 京("2026-11-20 16:40") });
     expect((await 我超时未跟进的(甲.id)).map((x) => [x.id, x.按分配, x.分配于])).toEqual([[a.id, true, 京("2026-11-20 10:00")]]);
-    expect(await 超时转扫一遍(京("2026-11-20 16:40"))).toMatchObject({ 转出: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 17:10"))).toMatchObject({ 转出: 1 });
     expect((await 项目(a.id)).ownerId).toBe(乙.id);
   });
 
@@ -1101,13 +1125,15 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     const a = await 分来线索(甲, 京("2026-11-20 10:00"));
     await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
     await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
-    await 超时转扫一遍(京("2026-11-20 11:10"));
+    expect(await 超时转扫一遍(京("2026-11-20 10:40"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:10"))).toMatchObject({ 提醒: 1 });
     await 超时转扫一遍(京("2026-11-20 11:40"));
     expect((await 项目(a.id)).ownerId).toBe(丙.id);
     const b = await 分来线索(甲, 京("2026-11-20 10:00"));
     await prisma.project.update({ where: { id: b.id }, data: { ownerId: 乙.id } });
     await 记换人(b.id, 老板.id, 甲.id, 乙.id, 京("2026-11-20 10:10"), "transfer", "手动转让");
-    await 超时转扫一遍(京("2026-11-20 11:10"));
+    expect(await 超时转扫一遍(京("2026-11-20 10:40"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:10"))).toMatchObject({ 提醒: 1 });
     await 超时转扫一遍(京("2026-11-20 11:40"));
     expect((await 项目(b.id)).ownerId).toBe(甲.id); // 管理转走的不排除甲，照常转（本月分得最少的是甲）
   });
@@ -1124,27 +1150,30 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
 
   it("按分配的链还在走时手动转让：基准不变、接手人从转让那刻起算、超时过的人照记；链停了以后再转让 = 新的一次分配，整条重来", async () => {
     const a = await 分来线索(甲, 京("2026-11-20 10:00"));
-    await 超时转扫一遍(京("2026-11-20 11:00"));
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
     await prisma.project.update({ where: { id: a.id }, data: { ownerId: 丙.id } });
     await 记换人(a.id, 老板.id, 甲.id, 丙.id, 京("2026-11-20 11:10"), "transfer", "原负责人没做完的待办没带"); // 改项目 手动转让那行的原因（待办痕）
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
     expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 10:00"), holderId: 丙.id, since: 京("2026-11-20 11:10"), overdueAt: null });
+    expect(await 超时转扫一遍(京("2026-11-20 11:40"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 12:10"))).toMatchObject({ 提醒: 1 });
-    expect((await 超时通知(丙.id)).at(-1)!.body).toContain("接手已满 1 小时");
+    expect((await 超时通知(丙.id)).at(-1)!.body).toContain("接手已满 30 分钟");
     // 丙记了 → 链停
     await 记沟通(a.id, "联系上了，客户约了下周看厂", 京("2026-11-20 12:20"));
     expect(await 超时转扫一遍(京("2026-11-20 12:21"))).toMatchObject({ 停: 1 });
     // 13:00 又转给乙：新的一次分配，乙得在 1.5 小时里记；丙之前那条在 13:00 之前，不算
     await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
     await 记换人(a.id, 老板.id, 丙.id, 乙.id, 京("2026-11-20 13:00"), "transfer", "原负责人没做完的待办没带"); // 改项目 手动转让那行的原因（待办痕）
-    expect(await 超时转扫一遍(京("2026-11-20 13:59"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 13:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 13:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 1 });
     expect(await 链(a.id)).toMatchObject({ anchorAt: 京("2026-11-20 13:00"), holderId: 乙.id, tried: "[]", transfers: 0, stoppedAt: null });
   });
 
   it("清空了指定回复时间、分配基准在往回 7 天外：链不再走，不出错（同上「清了指定回复时间」）", async () => {
     const { id } = await 建线索(甲, { replyEndAt: 京("2026-11-20 15:00") }, undefined, { 分于: 京("2026-11-10 09:00") });
-    await 超时转扫一遍(京("2026-11-20 16:00"));
+    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1 });
     await prisma.project.update({ where: { id }, data: { replyEndAt: null } });
     expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 转出: 0, 没转成: 0 });
     expect(await prisma.entReplyOverdue.count({ where: { projectId: id, stoppedAt: null } })).toBe(0);
@@ -1248,12 +1277,12 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     }
     expect(await 超时通知(甲.id)).toHaveLength(0);
     expect(await 盘点超时链(京("2026-11-20 21:06"))).toEqual([]);
-    // 生效以后新分的照常：20:40 分给甲，21:40 提醒；22:10 该转 = 周五夜里 → 下周一 08:00 重新计时，09:00 再提醒、09:30 转
+    // 生效以后新分的照常：20:40 分给甲，21:10 提醒、21:40 再提醒；22:10 该转 = 周五夜里 → 下周一 08:00 转
     const D = await 分来(甲, 京("2026-11-20 20:40"));
+    expect(await 超时转扫一遍(京("2026-11-20 21:10"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 21:40"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 1 });
+    expect(await 超时转扫一遍(京("2026-11-23 07:59"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(D.id)).ownerId).toBe(乙.id);
   });
 
@@ -1275,9 +1304,10 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     await 记(占位.customerId, 甲.id, "已联系", 京("2026-11-19 10:00"), 占位.id);
     const 别人 = await 分来(甲, 分于);
     await 记(别人.customerId, 丙.id, "前任跟过：客户要了报价单", 京("2026-11-03 15:32"), 别人.id);
-    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 4, 停: 3 });
-    for (const x of [挂本条, 只挂客户, 别的项目]) expect((await 链(x.id))?.stoppedAt).toEqual(京("2026-11-20 11:00"));
-    for (const x of [任务, 同号, 占位, 别人]) expect(await 链(x.id)).toMatchObject({ overdueAt: 京("2026-11-20 11:00"), stoppedAt: null });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 4, 停: 3 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 4 });
+    for (const x of [挂本条, 只挂客户, 别的项目]) expect((await 链(x.id))?.stoppedAt).toEqual(京("2026-11-20 10:30"));
+    for (const x of [任务, 同号, 占位, 别人]) expect(await 链(x.id)).toMatchObject({ overdueAt: 京("2026-11-20 10:30"), overdue2At: 京("2026-11-20 11:00"), stoppedAt: null });
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 4 });
     for (const x of [挂本条, 只挂客户, 别的项目]) expect((await 项目(x.id)).ownerId).toBe(甲.id);
   });
@@ -1285,7 +1315,8 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
   it("轮转到的接手人以前跟过这位客户：链停下，不再转", async () => {
     const r = await 分来(甲, 京("2026-11-20 10:00"));
     await 记(r.customerId, 乙.id, "去年见过面，聊过一次合作", 京("2026-11-01 10:00"));
-    await 超时转扫一遍(京("2026-11-20 11:00"));
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).toBe(乙.id);
     expect(await 超时转扫一遍(京("2026-11-20 11:31"))).toMatchObject({ 停: 1 });
@@ -1335,6 +1366,7 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     warn.mockRestore();
     // 改好了照常
     await 设生效(京("2026-11-20 13:00"));
+    expect(await 超时转扫一遍(京("2026-11-20 13:41"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:11"))).toMatchObject({ 提醒: 1 });
     expect(await 链(新.id)).toMatchObject({ anchorAt: 京("2026-11-20 13:10") });
   });
@@ -1352,10 +1384,11 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     // 生效时刻没被扫一遍改掉
     expect(await 超时转生效时刻(京("2026-11-21 11:00"))).toEqual(京("2026-11-21 09:30"));
     const 新 = await 分来(甲, 京("2026-11-21 09:40"));
-    // 11-21 是周六（客户 11-21 方案 B）：周末整天不执行，周一 08:00 起算，09:00 才提醒、09:30 转（11-22 重新计时）；生效前分的周一照样不计时
-    for (const t of ["2026-11-21 10:40", "2026-11-21 11:10", "2026-11-22 10:40", "2026-11-23 07:59", "2026-11-23 08:00", "2026-11-23 08:59"]) {
+    // 11-21 是周六（客户 11-21 方案 B）：周末整天不执行，周一 08:00 起算，08:30 提醒、09:00 再提醒、09:30 转（11-22 重新计时）；生效前分的周一照样不计时
+    for (const t of ["2026-11-21 10:40", "2026-11-21 11:10", "2026-11-22 10:40", "2026-11-23 07:59", "2026-11-23 08:00", "2026-11-23 08:29"]) {
       expect(await 超时转扫一遍(京(t))).toEqual({ 提醒: 0, 转出: 0, 没转成: 0, 停: 0 });
     }
+    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-23 09:29"))).toMatchObject({ 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-23 09:30"))).toMatchObject({ 转出: 1 });
@@ -1374,7 +1407,7 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     expect(await 超时转生效时刻(京("2026-11-20 22:11"))).toEqual(京("2026-11-20 22:10"));
   });
 
-  it("[32G 两步走第二步] 历史数据起算（北京 12-01 00:00）：负责人在这位客户上没有任何跟进记录的老线索（生效前分的、导入的、销售自建的、指定回复时间早过了的）到点进链，夜里不执行、08:00 起算，09:00 提醒、09:30 转（11-22 重新计时）", async () => {
+  it("[32G 两步走第二步] 历史数据起算（北京 12-01 00:00）：负责人在这位客户上没有任何跟进记录的老线索（生效前分的、导入的、销售自建的、指定回复时间早过了的）到点进链，夜里不执行、08:00 起算，08:30 提醒、09:00 再提醒、09:30 转（11-22 重新计时）", async () => {
     await 设生效(京("2026-11-21 09:30"));
     const 设历史 = async (t: Date) => { await setSetting(历史起算key, t.toISOString()); invalidateSettingsCache(); };
     // 生效前分的、甲一条沟通都没记（老板建档随手记的那条不算）
@@ -1399,12 +1432,13 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     await 设历史(京("2026-12-01 00:00"));
     expect(await 超时转扫一遍(京("2026-11-30 20:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
     for (const x of [老分, 导入, 早过, 跟过, 自持, 市场自留]) expect(await 链(x.id)).toBeNull();
-    // 00:00 起计时；夜里不执行，08:00 第一遍：跟过的停；08:00 起算，09:00 四条提醒；09:30 转
+    // 00:00 起计时；夜里不执行，08:00 第一遍：跟过的停；08:00 起算，08:30 四条提醒、09:00 再提醒；09:30 转
     expect(await 超时转扫一遍(京("2026-12-01 01:00"))).toEqual({ 提醒: 0, 转出: 0, 没转成: 0, 停: 0 });
     expect(await 超时转扫一遍(京("2026-12-01 08:00"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 1 });
-    expect(await 超时转扫一遍(京("2026-12-01 08:59"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-12-01 08:29"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-12-01 08:30"))).toMatchObject({ 提醒: 4, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-12-01 09:00"))).toMatchObject({ 提醒: 4, 转出: 0 });
-    for (const x of [老分, 导入, 早过, 自持]) expect(await 链(x.id)).toMatchObject({ anchorAt: 京("2026-12-01 00:00"), overdueAt: 京("2026-12-01 09:00"), stoppedAt: null });
+    for (const x of [老分, 导入, 早过, 自持]) expect(await 链(x.id)).toMatchObject({ anchorAt: 京("2026-12-01 00:00"), overdueAt: 京("2026-12-01 08:30"), overdue2At: 京("2026-12-01 09:00"), stoppedAt: null });
     expect((await 超时通知(乙.id))[0].body).toContain("起按规则计时");
     expect(await 我超时未跟进的(丙.id)).toMatchObject([{ id: 早过.id, 按分配: true }]);
     expect(await 超时转扫一遍(京("2026-12-01 09:30"))).toMatchObject({ 转出: 4 });
@@ -1415,8 +1449,9 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     expect((await 项目(跟过.id)).ownerId).toBe(甲.id);
     expect((await 项目(市场自留.id)).ownerId).toBe(市.id);
     expect(await 链(市场自留.id)).toBeNull();
-    // 接手的照常计时：09:30 接手，10:30 提醒
-    expect(await 超时转扫一遍(京("2026-12-01 10:29"))).toMatchObject({ 提醒: 0 });
+    // 接手的照常计时：09:30 接手，10:00 提醒、10:30 再提醒
+    expect(await 超时转扫一遍(京("2026-12-01 09:59"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-12-01 10:00"))).toMatchObject({ 提醒: 4 });
     expect(await 超时转扫一遍(京("2026-12-01 10:30"))).toMatchObject({ 提醒: 4 });
   });
 
@@ -1431,8 +1466,9 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     await 记(本人记.customerId, 甲.id, "电话联系上了，客户要报价", 京("2026-12-01 07:20"), 本人记.id);
     expect(await 超时转扫一遍(京("2026-12-01 08:00"))).toMatchObject({ 提醒: 0, 停: 1 });
     expect((await 链(本人记.id))?.stoppedAt).toEqual(京("2026-12-01 08:00"));
+    expect(await 超时转扫一遍(京("2026-12-01 08:30"))).toMatchObject({ 提醒: 1, 停: 0 });
     expect(await 超时转扫一遍(京("2026-12-01 09:00"))).toMatchObject({ 提醒: 1, 停: 0 });
-    expect(await 链(别人记.id)).toMatchObject({ overdueAt: 京("2026-12-01 09:00"), stoppedAt: null });
+    expect(await 链(别人记.id)).toMatchObject({ overdueAt: 京("2026-12-01 08:30"), overdue2At: 京("2026-12-01 09:00"), stoppedAt: null });
     expect(await 我超时未跟进的(甲.id)).toMatchObject([{ id: 别人记.id, 按分配: true }]);
     expect(await 超时转扫一遍(京("2026-12-01 09:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(别人记.id)).ownerId).not.toBe(甲.id);
@@ -1453,6 +1489,7 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     invalidateSettingsCache();
     const 一 = await 建线索(甲, { createdAt: 京("2026-10-01 00:00") });
     const 二 = await 建线索(乙, { createdAt: 京("2026-10-01 00:00") });
+    expect(await 超时转扫一遍(京("2026-12-01 08:30"))).toMatchObject({ 提醒: 2 });
     expect(await 超时转扫一遍(京("2026-12-01 09:00"))).toMatchObject({ 提醒: 2, 转出: 0 });
     expect(await 链(一.id)).toMatchObject({ stoppedAt: null });
     await setSetting(历史起算key, null);
@@ -1480,7 +1517,7 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     await setSetting(历史起算key, 京("2026-12-01 00:00").toISOString());
     invalidateSettingsCache();
     await 超时转扫一遍(京("2026-12-01 08:00"));
-    await 超时转扫一遍(京("2026-12-01 09:00"));
+    expect(await 超时转扫一遍(京("2026-12-01 09:00"))).toMatchObject({ 提醒: 3 });
     const 在走 = await prisma.entReplyOverdue.count({ where: { stoppedAt: null } });
     expect(在走).toBe(估);
   });
@@ -1674,6 +1711,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     await prisma.project.updateMany({ where: { id: { in: 导入的.map((p) => p.id) } }, data: { createdAt: t } });
     const 自建 = await 建线索(甲, { createdAt: t, creatorId: 甲.id });
     expect((await 盘点超时链(京("2026-11-20 11:00"))).map((x) => x.id)).toEqual([自建.id]);
+    expect(await 超时转扫一遍(京("2026-11-20 13:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 1 });
     for (const p of 导入的) expect(await 链(p.id)).toBeNull();
   });
@@ -1681,6 +1719,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
   it("[S3] 销售自建的链转出后：下一分钟链行还在、轮转次数和超时过的人保留，基准不挪；接手人再超时转给下一位，不转回原建档人", async () => {
     const t = 京("2026-11-20 10:00");
     const r = await 建线索(甲, { createdAt: t, creatorId: 甲.id });
+    expect(await 超时转扫一遍(京("2026-11-20 13:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 14:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).toBe(乙.id);
@@ -1689,7 +1728,8 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect(await 超时转扫一遍(京("2026-11-20 14:31"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 0 });
     expect(await 链(r.id)).toMatchObject({ anchorAt: t, holderId: 乙.id, since: 京("2026-11-20 14:30"), transfers: 1, tried: JSON.stringify([甲.id]), stoppedAt: null });
     // 接手人按被分配算，仍 1 小时 / 30 分钟（E-570：4 个工作小时只给链上第一位）
-    expect(await 超时转扫一遍(京("2026-11-20 15:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 14:59"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).toBe(丙.id);
@@ -1727,13 +1767,12 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     await prisma.projectNodeLog.create({ data: { projectId: 领.id, userId: 管理员.id, kind: "pool-claim", fromOwnerId: 乙.id, toOwnerId: 管理员.id, reason: "原负责人没做完的待办带过来 0 条", at: t, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
     const 兼的 = await 建线索(兼, { createdAt: t, creatorId: 兼.id });
     const 分给销管 = await 建线索(销管, { createdAt: t }, undefined, { 分于: t });
-    // 分给销管的按被分配 1 小时；兼着销售自建的 4 个工作小时（E-570）
-    expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 提醒: 1 });
-    expect(await 链(分给销管.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 11:30") });
-    expect(await 链(兼的.id)).toBeNull();
-    expect(await 超时转扫一遍(京("2026-11-20 14:00"))).toMatchObject({ 提醒: 1 });
+    // 分给销管的、兼着销售自建的同一把尺子（E-843）：10:00 起算，10:30 提醒
+    expect(await 超时转扫一遍(京("2026-11-20 10:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 2 });
+    expect(await 链(分给销管.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 10:30") });
+    expect(await 链(兼的.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 10:30") });
     for (const x of [...自留们, 领]) expect(await 链(x.id)).toBeNull();
-    expect(await 链(兼的.id)).toMatchObject({ anchorAt: t, overdueAt: 京("2026-11-20 14:00") });
     for (const u of [老板, 管理员]) expect(await 超时通知(u.id)).toHaveLength(0);
   });
 
@@ -1787,7 +1826,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect(计划.map((r) => r.detail).join("\n")).toContain("EntImportRow_entity_targetId_idx");
   });
 
-  it("[漏计 11-20 复审] 生效后新分配、带着生效前的旧指定回复时间：改按分配算（分配后 1 小时提醒、1.5 小时转）；老分配 + 老回复时间照旧不计时", async () => {
+  it("[漏计 11-20 复审] 生效后新分配、带着生效前的旧指定回复时间：改按分配算（分配后 30 分钟提醒、60 分钟再提醒、90 分钟转）；老分配 + 老回复时间照旧不计时", async () => {
     await 设生效(京("2026-11-23 09:30"));
     const 老 = { replyEndAt: 京("2026-11-20 15:00"), createdAt: 京("2026-11-10 10:00") };
     const 新分 = await 建线索(甲, 老, undefined, { 分于: 京("2026-11-10 10:00") });
@@ -1798,12 +1837,13 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     await prisma.projectNodeLog.create({ data: { projectId: 新分.id, userId: 老板.id, kind: "transfer", fromOwnerId: 甲.id, toOwnerId: 乙.id, reason: "分配方式：自动分配", at: 分于, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
     await prisma.entLeadAssign.create({ data: { projectId: 新分.id, toUserId: 乙.id, fromUserId: 甲.id, byUserId: 老板.id, month: "2026-11", counted: false, createdAt: 分于 } });
 
-    expect(await 超时转扫一遍(京("2026-11-23 10:59"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 10:29"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 10:30"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-23 11:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 链(新分.id)).toMatchObject({ anchorAt: 分于, overdueAt: 京("2026-11-23 11:00") });
+    expect(await 链(新分.id)).toMatchObject({ anchorAt: 分于, overdueAt: 京("2026-11-23 10:30"), overdue2At: 京("2026-11-23 11:00") });
     const 提 = await 超时通知(乙.id);
-    expect(提).toHaveLength(1);
-    expect(提[0].body).toContain(分配后未跟进话(60));
+    expect(提).toHaveLength(2);
+    expect(提[0].body).toContain("拿到这条线索已 30 分钟");
     expect(await 超时转扫一遍(京("2026-11-23 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(新分.id)).ownerId).not.toBe(乙.id);
     // 老分配 + 老回复时间：上线安全照旧，从头到尾不起链
@@ -1812,35 +1852,11 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
   });
 
   const 空扫 = { 提醒: 0, 转出: 0, 没转成: 0, 停: 0 };
-  // ===== E-570 阶段 2：销售自建 / 自领第一位 4 个工作小时，文案写截止钟点 =====
-  it("[E-570] 计时加（纯函数）：只数工作日 08:00–22:00，跨夜、周末顺延着数；数满在 22:00 记到下一个工作日 08:00", () => {
-    // 周五 20:00：周五 20–22 两小时 + 周一 08–10 两小时 = 周一 10:00（11-20 周五、11-23 周一）
-    expect(计时加(京("2026-11-20 20:00"), 240)).toEqual(京("2026-11-23 10:00"));
-    expect(超时提醒到期(京("2026-11-20 20:00"), true)).toEqual(京("2026-11-23 10:00"));
-    expect(超时提醒到期(京("2026-11-20 10:00"), true)).toEqual(京("2026-11-20 14:00"));
-    // 起点在夜里 / 周末：从下一个工作日 08:00 数
-    expect(超时提醒到期(京("2026-11-20 23:00"), true)).toEqual(京("2026-11-23 12:00"));
-    expect(超时提醒到期(京("2026-11-21 10:00"), true)).toEqual(京("2026-11-23 12:00"));
-    expect(超时提醒到期(京("2026-11-20 03:00"), true)).toEqual(京("2026-11-20 12:00"));
-    // 正好数满在 22:00：不落在夜里，记到下一个工作日 08:00（周五 → 周一）
-    expect(计时加(京("2026-11-20 18:00"), 240)).toEqual(京("2026-11-23 08:00"));
-    // 不传 自助 = 老规则（1 小时、顺延后 08:00 重新计时），不动
+  // ===== E-570 4 个工作小时自助链已作废（E-842 / E-848）：自建 / 自领同一把 30 / 60 / 90 尺子，旧纯函数只剩线索核实超时在用 =====
+  it("超时提醒到期 / 超时转出安排（线索核实超时在用）：1 小时、顺延后 08:00 重新计时；转出落夜里 = 再提醒", () => {
     expect(超时提醒到期(京("2026-11-20 20:00"))).toEqual(京("2026-11-20 21:00"));
     expect(超时提醒到期(京("2026-11-20 21:30"))).toEqual(京("2026-11-23 09:00"));
-  });
-
-  it("[E-570] 自助的转走 = 提醒后再数 30 个计时分钟，没有「再提醒」；落在夜里的接着往后数", () => {
-    expect(超时转出安排(京("2026-11-23 10:00"), true)).toEqual({ 种: "转", 时: 京("2026-11-23 10:30") });
-    expect(超时转出安排(京("2026-11-20 21:45"), true)).toEqual({ 种: "转", 时: 京("2026-11-23 08:15") });
-    expect(超时转出到期(京("2026-11-20 21:45"), true)).toEqual(京("2026-11-23 08:15"));
-    // 老规则同一刻 = 再提醒（周一 09:00 / 09:30），不动
     expect(超时转出安排(京("2026-11-20 21:45")).种).toBe("再提醒");
-    const s = { since: 京("2026-11-20 20:00"), overdueAt: null };
-    expect(该做(s, 京("2026-11-20 21:00"), true)).toBeNull();
-    expect(该做(s, 京("2026-11-23 09:59"), true)).toBeNull();
-    expect(该做(s, 京("2026-11-23 10:00"), true)).toBe("提醒");
-    expect(该做({ ...s, overdueAt: 京("2026-11-23 10:00") }, 京("2026-11-23 10:29"), true)).toBeNull();
-    expect(该做({ ...s, overdueAt: 京("2026-11-23 10:00") }, 京("2026-11-23 10:30"), true)).toBe("转");
   });
 
   it("[E-570] 截止钟点话：今天 / 明天（MM-DD）/ 更远带周几", () => {
@@ -1849,53 +1865,93 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect(截止钟点话(京("2026-11-23 10:30"), 京("2026-11-20 20:00"))).toBe("11-23（周一）10:30");
   });
 
-  it("[E-570] 周五 20:00 销售自建 → 周一 10:00 提醒（文案写「今天 10:30」）→ 10:30 转；不在周五夜里、周末动", async () => {
-    const r = await 建线索(甲, { createdAt: 京("2026-11-20 20:00"), creatorId: 甲.id });
-    for (const t of ["2026-11-20 21:00", "2026-11-20 21:59", "2026-11-21 10:00", "2026-11-22 12:00", "2026-11-23 08:00", "2026-11-23 09:59"]) {
+  // [E-570] 自助 4 个工作小时那几条（周五 20:00 自建 → 周一 10:00 提醒；提醒落在 21:45 转走接着数到 08:15；自建第一位首页按 4 小时倒数）
+  // 口径作废（E-843：自建 / 自领与分配同一把尺子 30/60/90），已删，名单见 PR 说明「作废用例」；下面三条按新口径重写同类场景
+  it("[E-843] 周五 21:45 销售自建 → 22:15 落在夜里 → 周一 08:00 提醒、08:30 再提醒、09:00 转；不在周五夜里、周末动", async () => {
+    const r = await 建线索(甲, { createdAt: 京("2026-11-20 21:45"), creatorId: 甲.id });
+    for (const t of ["2026-11-20 22:00", "2026-11-20 23:59", "2026-11-21 10:00", "2026-11-22 12:00", "2026-11-23 07:59"]) {
       expect(await 超时转扫一遍(京(t))).toEqual(空扫);
     }
-    expect(await 超时转扫一遍(京("2026-11-23 10:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 08:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     const 体 = (await 超时通知(甲.id)).at(-1)!.body;
-    expect(体).toContain(自建后未跟进话(240));
-    expect(体).toContain("11-20 20:00 起算");
-    expect(体).toContain("请在 今天 10:30 前记录一条有效沟通");
+    expect(体).toContain("11-20 21:45 起算");
+    expect(体).toContain("请在 今天 09:00 前记录一条有效沟通");
     expect(体).not.toContain("指定回复");
-    // 首页待办：自建的写「自建 / 自领后 4 个工作小时未跟进」，带截止钟点
-    const 待办 = await 待回复客户of(甲.id, 京("2026-11-23 10:01"));
-    expect(待办?.最早).toMatchObject({ 超时: true, 分配话: 自建后未跟进话(240), 起算字: "起算", 截止话: "请在 今天 10:30 前记录一条有效沟通" });
-    expect(await 超时转扫一遍(京("2026-11-23 10:29"))).toMatchObject({ 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-23 10:30"))).toMatchObject({ 转出: 1 });
+    const 待办 = await 待回复客户of(甲.id, 京("2026-11-23 08:01"));
+    expect(待办?.最早).toMatchObject({ 超时: true, 截止话: "请在 今天 09:00 前记录一条有效沟通" });
+    expect(await 超时转扫一遍(京("2026-11-23 08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 08:59"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-23 09:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).not.toBe(甲.id);
   });
 
-  it("[E-570] 提醒落在晚 21:45：转走接着数到明天 08:15，文案写「明天（11-20）08:15」，不写落在夜里的时间", async () => {
-    const r = await 建线索(甲, { createdAt: 京("2026-11-19 17:45"), creatorId: 甲.id });
-    expect(await 超时转扫一遍(京("2026-11-19 21:44"))).toEqual(空扫);
+  it("[E-843] 再提醒落在 21:45：收回接着数到明天 08:15（首条步后），文案写「明天（11-20）08:15」，不写落在夜里的时间", async () => {
+    // 20:45 起算：21:15 提醒、21:45 再提醒、22:15 该收回落在夜里 → 明天 08:00（首条步后 = 推到 08:00）
+    const r = await 建线索(甲, { createdAt: 京("2026-11-19 20:45"), creatorId: 甲.id });
+    expect(await 超时转扫一遍(京("2026-11-19 21:14"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-11-19 21:15"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-19 21:45"))).toMatchObject({ 提醒: 1 });
-    expect((await 超时通知(甲.id)).at(-1)!.body).toContain("请在 明天（11-20）08:15 前记录一条有效沟通");
+    expect((await 超时通知(甲.id)).at(-1)!.body).toContain("请在 明天（11-20）08:00 前记录一条有效沟通");
     expect(await 超时转扫一遍(京("2026-11-19 22:30"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-11-20 08:14"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-11-20 08:15"))).toMatchObject({ 转出: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 07:59"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-11-20 08:00"))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).not.toBe(甲.id);
   });
 
-  it("[E-570] 被分配的仍 1 小时 / 30 分钟，文案也写钟点；销售自建的接手人（超时转来的）按被分配 1 小时", async () => {
+  it("[E-570] 被分配的 30 / 60 / 90 分钟（E-843 改），文案也写钟点；销售自建的接手人（超时转来的）同一把尺子", async () => {
     const 分 = await 建线索(甲, { createdAt: 京("2026-11-20 10:00") }, undefined, { 分于: 京("2026-11-20 10:00") });
-    expect(await 超时转扫一遍(京("2026-11-20 10:59"))).toEqual(空扫);
-    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 10:29"))).toEqual(空扫);
+    expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 1 });
     const 体 = (await 超时通知(甲.id)).at(-1)!.body;
-    expect(体).toContain(分配后未跟进话(60));
+    expect(体).toContain("拿到这条线索已 30 分钟");
     expect(体).toContain("请在 今天 11:30 前记录一条有效沟通");
+    expect(await 超时转扫一遍(京("2026-11-20 11:00"))).toMatchObject({ 提醒: 1 });
+    const 再 = (await 超时通知(甲.id)).at(-1)!.body;
+    expect(再).toContain("拿到这条线索已 60 分钟");
+    expect(再).toContain("这是第二次提醒");
+    expect(再).toContain("请在 今天 11:30 前记录一条有效沟通");
     expect(await 超时转扫一遍(京("2026-11-20 11:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(分.id)).ownerId).not.toBe(甲.id);
   });
 
-  it("[E-570] 自建的第一位还没满 4 小时：首页「离超时还剩多久」按 4 小时算；指定回复时间的自建仍按 1 小时", async () => {
+  it("[E-843] 自建的第一位首页「离超时还剩多久」：自建与分配同一把尺子，起算 + 30 分钟；指定回复时间的自建按指定时间", async () => {
     const 自 = await 建线索(甲, { createdAt: 京("2026-11-20 10:00"), creatorId: 甲.id });
     const 约 = await 建线索(甲, { createdAt: 京("2026-11-20 10:00"), creatorId: 甲.id, replyEndAt: 京("2026-11-20 10:30") });
     const 限 = await 超时时限们([{ id: 自.id, 接手于: 京("2026-11-20 10:00") }, { id: 约.id, 接手于: 京("2026-11-20 10:00") }], 京("2026-11-20 10:10"));
-    expect(限.get(自.id)).toEqual({ 种: "超时", 截止: 京("2026-11-20 14:00") });
-    expect(限.get(约.id)).toEqual({ 种: "超时", 截止: 京("2026-11-20 11:30") });
+    expect(限.get(自.id)).toEqual({ 种: "超时", 截止: 京("2026-11-20 10:30") });
+    expect(限.get(约.id)).toEqual({ 种: "超时", 截止: 京("2026-11-20 11:30") }); // 约定 10:30 + 1 小时（E-848 第三条照旧）
+  });
+});
+
+describe("[E-848 第三条] 客户约了回复时间的线索保留老规则（约定时间 +1 小时提醒、再 +30 分钟收回），30/60/90 只给按分配和自建 / 自领", () => {
+  it("起链窗口：约定的过 60 分钟才进，按分配的过 30 分钟就进", () => {
+    const 基 = 京("2026-11-20 10:00");
+    expect(在起链窗口(基, true, 京("2026-11-20 10:29"))).toBe(false);
+    expect(在起链窗口(基, true, 京("2026-11-20 10:30"))).toBe(true);
+    expect(在起链窗口(基, false, 京("2026-11-20 10:59"))).toBe(false);
+    expect(在起链窗口(基, false, 京("2026-11-20 11:00"))).toBe(true);
+  });
+
+  it("同一刻两条线索：约了 15:00 回复的 16:00 才提醒、16:30 才收回，没约的（自建同刻）15:30 提醒、16:00 再提醒、16:30 收回；盘点、首页倒计时、提醒正文各按各的", async () => {
+    const 约 = await 建线索(甲, { replyEndAt: 京("2026-11-20 15:00") });
+    const 自 = await 建线索(甲, { createdAt: 京("2026-11-20 15:00"), creatorId: 甲.id });
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
+    expect((await 盘点超时链(京("2026-11-20 16:00"))).map((x) => [x.id, x.下一步])).toEqual(expect.arrayContaining([[约.id, "提醒"], [自.id, "再提醒"]]));
+    const 限 = await 超时时限们([{ id: 约.id, 接手于: 京("2026-11-20 15:00") }, { id: 自.id, 接手于: 京("2026-11-20 15:00") }], 京("2026-11-20 15:31"));
+    expect(限.get(约.id)).toEqual({ 种: "超时", 截止: 京("2026-11-20 16:00") });
+    expect(限.get(自.id)).toEqual({ 种: "转走", 截止: 京("2026-11-20 16:30") });
+    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 2, 转出: 0 });
+    const 约提 = (await 超时通知(甲.id)).find((n) => n.link === `/projects/${约.id}`)!;
+    expect(约提.body).toContain("指定回复时间");
+    expect(约提.body).toContain("请在 今天 16:30 前记录一条有效沟通");
+    expect(约提.body).not.toContain("第二次提醒");
+    expect(await prisma.entReplyOverdue.findUnique({ where: { projectId: 约.id } })).toMatchObject({ overdueAt: 京("2026-11-20 16:00"), overdue2At: null });
+    const 约后限 = await 超时时限们([{ id: 约.id, 接手于: 京("2026-11-20 15:00") }], 京("2026-11-20 16:01"));
+    expect(约后限.get(约.id)).toEqual({ 种: "转走", 截止: 京("2026-11-20 16:30") });
+    expect((await 我超时未跟进的(甲.id)).find((x) => x.id === 约.id)).toMatchObject({ 按分配: false });
+    expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 转出: 2 });
+    expect((await 项目(约.id)).ownerId).not.toBe(甲.id);
+    expect((await 项目(自.id)).ownerId).not.toBe(甲.id);
   });
 });
 
@@ -1922,6 +1978,10 @@ describe("迁移 150 和 schema.prisma 建出来的表一样", () => {
       const sql = fs.readFileSync(path.resolve("migrations/150-ent-reply-overdue.sql"), "utf8");
       db.exec(sql);
       db.exec(sql);
+      // E-843：加列迁移（只放 ADD COLUMN，第二遍必抛 duplicate column name，runner 当预期跳过）
+      const 加列 = fs.readFileSync(path.resolve("migrations/20261204100000-ent-reply-overdue-2at.sql"), "utf8");
+      db.exec(加列);
+      expect(() => db.exec(加列)).toThrow(/duplicate column name/);
       expect(归一(db.prepare('PRAGMA table_info("EntReplyOverdue")').all() as 列[])).toEqual(新装);
       expect((db.prepare('PRAGMA index_list("EntReplyOverdue")').all() as { name: string }[]).map((x) => x.name).filter((n) => !n.startsWith("sqlite_")).sort()).toEqual(新装索引);
       db.prepare('INSERT INTO "EntReplyOverdue" ("projectId", "anchorAt", "holderId", "since", "updatedAt") VALUES (?, ?, ?, ?, ?)').run("p1", 1, "u1", 1, 1);

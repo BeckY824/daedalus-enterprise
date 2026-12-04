@@ -69,6 +69,9 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  // 申请 5 个工作日失效按真实时钟算：钉住「现在」在周五下午，别随日历漂（12-04 红的原因）
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(周五下午);
   老板 = await 造人("boss", "老板", "ADMIN");
   销管 = await 造人("xg", "销管甲", "SALES");
   线总 = await 造人("xz", "线总甲", "SALES");
@@ -90,6 +93,7 @@ beforeEach(async () => {
   await setSetting("business", { projectMode: true });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await 等通知推完();
   vi.unstubAllEnvs();
   忘掉企业版范围();

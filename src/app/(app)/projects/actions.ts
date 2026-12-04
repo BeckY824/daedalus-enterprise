@@ -39,6 +39,7 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
@@ -93,7 +94,8 @@ import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
-import { 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow";
+import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
+import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -367,7 +369,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
     // 去：整页建档建好了去哪——项目页会跳去客户页的直接给那个地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）；不跳的不带
     const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
-    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
+    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条有效 30 / 60 / 90，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
     const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
     return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
   } catch (e) { return 不在了(e); }
@@ -525,7 +527,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   // 首条沟通的截图 / 附件：挂在潜客培育项目上的这条首条沟通，同建档签票给录入人（凭票认首条沟通 要它挂着项目）
   const 附件票 = 企 && 输入.要传附件 === true && 建了.followUpId && 建了.projectId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
   // 市场成员选了项目分配方式（11-18）：自动分配分给谁 / 已指派给谁 / 暂不分配那句；转走 = 客户已不在我名下，弹窗不跳客户页
-  // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起 4 小时链；转走（客户已不在我名下）不写
+  // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起首条 30 / 60 / 90 链；转走（客户已不在我名下）不写
   const 起话 = 企 && !r.转走 && 建了.projectId ? await 起链话([建了.projectId]) : null;
   const 提示 = [r.提示, 起话].filter(Boolean).join("；");
   const 去向 = { ...(提示 ? { 提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
@@ -767,7 +769,7 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `从线索公海领取项目「${p?.name ?? ""}」` });
       刷新项目(projectId, p?.customerId);
-      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的链第一位按 4 个工作小时
+      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的也按首条 30 / 60 / 90
       const 话 = 企业版() ? await 起链话([projectId]) : null;
       if (话) return { ...r, 提示: 话 };
     }
@@ -1299,7 +1301,8 @@ async function 项目能记沟通(me: Awaited<ReturnType<typeof requireUser>>, p
   return 能往项目记沟通(me, p, await 权限组织(), 组员?.inviteStatus);
 }
 
-export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入) {
+/** 附件摘要（E-843）：这条沟通保存后要传的附件按 附件of 折出的类型（录音 / 通话记录 / 聊天记录文件算有效），服务端拦「无意义」时和前端同一个结论 */
+export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -1310,7 +1313,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
     */
     const 无意义 = input && typeof input === "object" && typeof input.content === "string"
-      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null }) : null;
+      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 规整附件摘要(附件摘要) }) : null;
     if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
     const 要发 = 卡点 == null ? null : 沟通卡点(卡点, await 读卡点默认());
     if (要发 && "error" in 要发) return { ok: false as const, error: `卡点：${要发.error}` };
@@ -1608,5 +1611,29 @@ export async function 删项目沟通(projectId: string, followUpId: string) {
     if (!r.ok) return r;
     刷新项目(projectId, 查.f.customerId);
     return { ok: true as const };
+  } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 首页待办回收预警 / AI 项目沟通卡只有项目 id（E-843 状态条说「复制」）：项目我看得到才给（查项目走限定层，看不到 = 说不在了），
+ * 再按项目的客户走同一份读法（读客户复制上一条），口径和 读客户上一条 / 保存时 记重复标记 完全一致
+ */
+export async function 读项目客户上一条(projectId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    if (typeof projectId !== "string" || !projectId) return { ok: false, error: "要记哪个项目？" };
+    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, result: true } });
+    // 客户负责人看不到自己客户名下别人负责的交付结清项目（限定层）：没给的再按 id 取全、只认交付结清的，同 记项目沟通（售后回访）
+    const p = (await 取()) ?? (企业版() ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
+    if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+    return await 读客户复制上一条(me, p.customerId, 内容, projectId);
+  } catch (e) { return 不在了(e); }
+}
+
+/** 项目页记沟通框问一次同客户上一条（E-843 状态条说「复制」，和客户页 读同客户上一条 同一份读法，见 lib/enterprise/copy-hint.ts） */
+export async function 读客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    return await 读客户复制上一条(me, customerId, 内容);
   } catch (e) { return 不在了(e); }
 }

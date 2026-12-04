@@ -725,6 +725,8 @@ model FollowUp {
   entMeta     EntFollowUpMeta?
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
+  /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
+  judgeNote   EntFollowJudgeNote?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -2186,6 +2188,8 @@ model EntReplyOverdue {
   since     DateTime
   /// 超时提醒实际发出的那一刻；空 = 还没到 / 还没发。自动转出按它 + 30 分钟算
   overdueAt DateTime?
+  /// E-843 首条有效统一超时：第二次提醒（60 分钟那次）实际发出的那一刻；空 = 还没发。自动转出按它 + 30 分钟算（提醒 30 / 再提醒 60 / 收回 90）
+  overdue2At DateTime?
   /// 这一轮已经超时过的人（JSON 数组）；人人都轮过一遍了就开新一轮
   tried     String    @default("[]")
   /// 自动转了几次（只记数，不限次数）
@@ -2223,6 +2227,19 @@ model EntFollowUpInvalid {
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
   reason     String
+  at         DateTime @default(now())
+}
+
+/// E-843 / E-848 首条有效沟通 · 沟通框下面那行实时状态的固化记录（2026-12-04）：保存沟通时按和前端同一个函数（tri-state-quota.ts 首条状态of）
+/// 判一次，把结论（ok）、那一行字（text）、不算时的原因（reason）、门槛版本（version）存下来，事后看得出当时按什么判的；改内容、后传附件时重判覆盖。
+/// 只服务「算不算首条有效沟通」，不是质量打分；只记新门槛启用时刻以后写的沟通。沟通删了随沟通级联
+model EntFollowJudgeNote {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  ok         Boolean
+  text       String
+  reason     String?
+  version    String
   at         DateTime @default(now())
 }
 

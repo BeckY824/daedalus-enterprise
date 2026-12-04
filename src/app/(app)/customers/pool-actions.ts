@@ -4,6 +4,8 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
+import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
@@ -131,7 +133,7 @@ export type 公海结果 =
       公海项目?: string[];
       /** 领取时一起勾的项目行（领取 带 项目ids）：领到哪几个、没领到的各为什么；和客户同一个事务、同一次核持有上限 */
       项目?: { 领到: string[]; 没领到: { id: string; 原因: string }[]; 整包?: 整包撤销 };
-      /** 领取成功后那句「请在 X 前记录一条有效沟通」（E-577）：这次领到的线索项目里会起 4 个工作小时自助链的，服务端算好钟点（跨 22:00 / 周末 / 节假日写顺延后的）；没有就不带 */
+      /** 领取成功后那句「请在 X 前记录一条有效沟通」（E-577）：这次领到的线索项目里会起首条有效 30 / 60 / 90 链的，服务端算好钟点（跨 22:00 / 周末 / 节假日写顺延后的）；没有就不带 */
       沟通限时?: string;
     }
   | { ok: false; error: string };
@@ -986,25 +988,51 @@ export type 查重领取框 =
 
 export type 框里的联系人 = { id: string; name: string; position: string | null };
 
-export async function 查重领取框数据(类型: string, 值: string): Promise<查重领取框> {
-  const me = await requireUser();
-  if (!企业版() || (await getBusiness()).projectMode !== true) return { ok: false, error: "查重领取只在企业版项目模式里有" };
-  if (!能查重领取(await 权限组织(), me.id)) return { ok: false, error: 不是市场成员查重领取话 };
+/**
+ * 查重领取框数据 / 查重领取复制上一条 共用的「校验 + 挑客户」（E-843：状态条停顿后问一次，不整套重跑框数据）：
+ * 企业版项目模式、市场成员、号码验过、首条撞的在公海、原负责人领得回、自动分配用得了、没在移交中、没标无效；挑出来的那位客户随结果给
+ */
+async function 查重领取校验挑客户(类型: string, 值: string, me: Awaited<ReturnType<typeof requireUser>>) {
+  if (!企业版() || (await getBusiness()).projectMode !== true) return { ok: false as const, error: "查重领取只在企业版项目模式里有" };
+  if (!能查重领取(await 权限组织(), me.id)) return { ok: false as const, error: 不是市场成员查重领取话 };
   const 号 = 验号码(类型, 值);
-  if (!号.ok) return { ok: false, error: 号.提示 };
+  if (!号.ok) return { ok: false as const, error: 号.提示 };
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
-  if (!挑?.pool) return { ok: false, error: 没撞上公海话 };
-  if (await 发起人领不回(prisma, 挑, me.id)) return { ok: false, error: 原负责人不能领回提示 };
+  if (!挑?.pool) return { ok: false as const, error: 没撞上公海话 };
+  if (await 发起人领不回(prisma, 挑, me.id)) return { ok: false as const, error: 原负责人不能领回提示 };
   // 打开框就说清领不了的（交的时候 查重领取 照样再判）：自动分配用不了、移交中、标了无效
   if (!(await 我能用的分配方式(me)).some((x) => x.i === 1)) {
-    return { ok: false, error: (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
+    return { ok: false as const, error: (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
   }
   const 移交中 = await 移交中不能领([挑.id], "领");
-  if (移交中) return { ok: false, error: 移交中 };
-  if ((await 无效的([挑.id])).size) return { ok: false, error: 无效不能领提示 };
+  if (移交中) return { ok: false as const, error: 移交中 };
+  if ((await 无效的([挑.id])).size) return { ok: false as const, error: 无效不能领提示 };
+  return { ok: true as const, 挑, 号 };
+}
+
+export async function 查重领取框数据(类型: string, 值: string): Promise<查重领取框> {
+  const me = await requireUser();
+  const 验 = await 查重领取校验挑客户(类型, 值, me);
+  if (!验.ok) return 验;
+  const { 挑, 号 } = 验;
   if (!查重领取口径.新建线索项目) return { ok: true, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
   const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
   return { ok: true, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: await 撞上的联系人(prisma, 挑.id, 号) };
+}
+
+/**
+ * 查重领取框的状态条问「这句和那位客户的上一条一字不差吗」（E-843，状态条与固化同一句）：权限同 查重领取框数据（市场成员、号码撞上公海客户、领得了），
+ * 只回布尔、不回上一条原文（原文不给还没领到的人）；口径同保存时 记重复标记（meaningless-dup.ts 内容是复制上一条）
+ */
+export async function 查重领取复制上一条(类型: string, 值: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
+  const me = await requireUser();
+  const 限 = 复制读法限频(me.id);
+  if (限) return { ok: false, error: 限 };
+  if (typeof 内容 !== "string") return { ok: false, error: "没有要比的内容" };
+  const 验 = await 查重领取校验挑客户(类型, 值, me);
+  if (!验.ok) return 验;
+  // 保存（dedupe-claim.ts 查重领取记沟通）整段包在 看全部 里写标记，读法同范围，不然公海客户的上一条在限定层看不到、提示和固化会分叉
+  return { ok: true, 复制: await 看全部(() => 内容是复制上一条(prisma, { customerId: 验.挑.id, ownerId: me.id, 内容: 内容.slice(0, 20000) })) };
 }
 
 /**

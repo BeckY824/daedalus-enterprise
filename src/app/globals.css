@@ -4356,6 +4356,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .follow-att-pic { position: relative; width: 64px; }
 .follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }
 .follow-att-pic > .ant-btn { position: absolute; top: 0; right: 0; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+.follow-att-type { width: 96px; }
 .follow-att-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .follow-att-name { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
 .follow-att-file audio { height: 32px; max-width: 100%; flex: 1 1 200px; min-width: 0; }
@@ -5257,6 +5258,10 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .rec-plan-said { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; animation: cd-pj-flash-in var(--t) var(--ease); }
 /* 记沟通内容框下面那一行（F-052 FollowMeaningLine）：灰字一行，放不下「…」、悬停 TruncTip 看全文；手机 390 宽不撑出横向滚动 */
 .follow-meaning { display: block; max-width: 100%; min-width: 0; margin-top: 4px; font-size: var(--fs-note); line-height: 1.5; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 首条状态条（E-843）的 Alert 版：也是一行，放不下「…」（手机 390 宽不折行） */
+.follow-meaning-alert { margin-top: 4px; }
+.follow-meaning-alert .ant-alert-section { min-width: 0; }
+.follow-meaning-alert .ant-alert-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec-said { margin: 4px 0 6px; }
 .rec-tag-err { margin-left: 6px; white-space: normal; }
 /* 卡点（dt.blocker，项目详情 / 复盘页卡点页签）：挂在哪条沟通、类型影响一行、认领就地变色 */
