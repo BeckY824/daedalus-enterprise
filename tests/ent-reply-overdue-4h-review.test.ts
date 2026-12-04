@@ -260,4 +260,20 @@ describe("F-064 建档首条比计时起点早几十毫秒写库：那句照样�
     expect(乙的.length).toBeGreaterThan(0);
     expect(乙的.at(-1)!.body).not.toContain(句);
   });
+  it("甲建档带首条 → 转给乙 → 隔天再转回甲 → 甲超时：几天前那条建档首条不算这一位的，提醒和收回通知都不带那句", async () => {
+    const t = 京("2026-11-30 10:00");
+    const r = await 自建线索(甲, t);
+    await 记(r.id, 甲.id, 早(t), true);
+    const 日志 = (from: string, to: string, at: Date) => prisma.projectNodeLog.create({ data: { projectId: r.id, userId: 老板.id, kind: "transfer", fromOwnerId: from, toOwnerId: to, reason: "原负责人没做完的待办没带", at, fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
+    await prisma.project.update({ where: { id: r.id }, data: { ownerId: 乙.id } });
+    await 日志(甲.id, 乙.id, 京("2026-11-30 10:30"));
+    await prisma.project.update({ where: { id: r.id }, data: { ownerId: 甲.id } });
+    await 日志(乙.id, 甲.id, 京("2026-12-01 10:00"));
+    await 超时转扫一遍(京("2026-12-01 10:59"));
+    expect(await 超时转扫一遍(京("2026-12-01 11:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-12-01 11:30"))).toMatchObject({ 转出: 1 });
+    const 全 = await 通知们(甲.id);
+    expect(全.length).toBeGreaterThanOrEqual(2);
+    for (const n of 全) expect(n.body).not.toContain(句);
+  });
 });

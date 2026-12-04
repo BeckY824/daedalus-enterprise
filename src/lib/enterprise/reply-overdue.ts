@@ -1284,10 +1284,14 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
     const f = await 最近无效沟通of(p, since);
     if (f) return 无效沟通话(f, 现在);
     // 负责人在这位名下只有建档时带的首条（withProjectCreate）：它不算已跟进，说清，不然人以为记过了。
-    // 不按计时起点卡时间下限：它是建档那一刻写的，常比项目 createdAt（= 计时起点）早几十毫秒（F-064）；
+    // 时间下限往前放宽 建档随手记秒：它是建档那一刻写的，常比项目 createdAt（= 计时起点）早几十毫秒（F-064）；
+    // 不能整条去掉下限——项目转走后又回到原建档人时，几天前那条首条不能算这一位的（opus 审）；
     // 优先顺序：建档后自己记的无效沟通 → 无效原因句（上面，最近无效沟通of 不含建档首条）；只有建档首条 → 这句
     const 建档首条 = await prisma.followUpProject.findFirst({
-      where: { projectId: p.id, withProjectCreate: true, followUp: { ownerId: p.ownerId, deletedAt: null } },
+      where: {
+        projectId: p.id, withProjectCreate: true,
+        followUp: { ownerId: p.ownerId, deletedAt: null, createdAt: { gte: new Date(无效沟通起(p, since).getTime() - 建档随手记秒 * 1000) } },
+      },
       select: { followUpId: true },
     });
     return 建档首条 ? "建档时带的首条沟通不算跟进，需再记一条有效沟通。" : "";
