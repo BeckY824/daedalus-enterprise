@@ -173,6 +173,7 @@ describe("F-061 r2：撞公海按角色分卡", () => {
     const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: "无负责人", role: "SALES", password: "x", active: false } });
     const c = await 公海客户(占位.id, 甲.id);
     await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "pool-release" } });
+    await prisma.customer.update({ where: { id: c.id }, data: { poolPrevOwnerId: 甲.id } }); // 回避只认列（E-417 包 2），直塞留痕要补列
     当(甲);
     const 查 = await 以谁的身份(甲.id, () => 查号码("手机号", c.号));
     expect(查).toMatchObject({ ok: true, 状态: "公海待捞", 原负责人是我: true });

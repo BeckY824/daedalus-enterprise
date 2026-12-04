@@ -23,6 +23,7 @@ import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
+import { 自己退回公海AI话 } from "./pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
@@ -30,7 +31,6 @@ export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
 import type { 认出的号 } from "./remark-numbers";
 import { 全称或显名 } from "./customer-title";
 import { 公海查重链接 } from "@/lib/customer-no";
-import { 原负责人不能领回提示 } from "./pool-rules";
 import { 企业版 } from "./switch";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
 import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
@@ -70,8 +70,9 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     if (结论.状态 === "公海待捞" && 结论.已标无效 && (await 查重可恢复(我, 号))) return { 话: 结论.提示, 无效: 号, ...带上 };
     // 没恢复权限的：话末补「请找系统管理员恢复」，和建档向导、首页「+」查重框对齐
     if (结论.状态 === "公海待捞" && 结论.已标无效) return { 话: 查重提示.已标无效找人, ...带上 };
+    // 公海待捞且原负责人是我（撞号结论 已按 我回避的 判过，系统管理员 / 只读管理员也照样标）：回「在公海 + 是你退回的、不能领回 + 没建」整句，不说「可去公海领取」；卡片不加客户链接、不带公海直达链接。市场可领的上一行已先走
     if (结论.状态 === "公海待捞") {
-      if (结论.原负责人是我) return { 话: `${结论.提示}（是你退回公海的，${原负责人不能领回提示}）`, ...带上 };
+      if (结论.原负责人是我) return { 话: 自己退回公海AI话, ...带上 };
       const 去 = 公海查重链接(结论.撞);
       return { 话: 结论.提示, ...(去 ? { 公海去: 去 } : {}), ...带上 };
     }

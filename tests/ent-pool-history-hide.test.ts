@@ -164,7 +164,8 @@ describe("隐藏判定", () => {
     await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales" } });
     const 避 = await 公海客户({ name: "某某公司甲" }); await 项目(避);
     await raw.projectNodeLog.create({ data: { projectId: (await raw.project.findFirstOrThrow({ where: { customerId: 避 } })).id, userId: 乙.id, kind: "pool-release", fromOwnerId: 乙.id, toPhase: "线索", toNode: "线索" } });
-    await raw.customer.update({ where: { id: 避 }, data: { salesOwnerId: 乙.id } });
+    await raw.customer.update({ where: { id: 避 }, data: { salesOwnerId: 乙.id, poolPrevOwnerId: 乙.id } }); // 回避只认列（E-417 包 2）
+    await raw.project.updateMany({ where: { customerId: 避 }, data: { poolPrevOwnerId: 乙.id } });
     const 他 = await 公海客户({ name: "某某公司乙" }); await 项目(他);
     忘掉企业版范围();
     const 我 = { id: 乙.id, name: 乙.name, role: "MEMBER" };
