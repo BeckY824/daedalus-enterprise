@@ -180,7 +180,7 @@ export async function 审二次新建(me: { id: string }, gateId: string, 批: b
   const n = await prisma.entRepeatCreateGate.updateMany({ where: { id: gateId, approverId: me.id, status: "待审批" }, data: { status: 批 ? "已批准" : "已拒绝", decidedById: me.id, decidedAt: new Date() } });
   if (!n.count) return { ok: false, error: "这条审批不是给你的，或已经处理过了" };
   const g = await prisma.entRepeatCreateGate.findUnique({ where: { id: gateId }, select: { userId: true } });
-  if (g) await notify([g.userId], { kind: "重复咨询", title: `30 天内再次新建同一号码的申请${批 ? "已批准，可以重新提交新建" : "被拒绝"}`, body: "", link: "/projects/new", key: `repeat-create-gate-done:${gateId}` });
+  if (g) await notify([g.userId], { kind: "重复咨询", title: `30 天内再次新建同一号码的申请${批 ? "已批准，可以重新提交新建" : "被拒绝"}`, body: "", link: "/projects", key: `repeat-create-gate-done:${gateId}` });
   return { ok: true };
 }
 
