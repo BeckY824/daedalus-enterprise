@@ -202,6 +202,27 @@ describe("谁能开", () => {
     expect(await 读卡(丙, p), "创建人 E-846").not.toBeNull();
   });
 
+  it("创建人只读视图（E-846）：页面数据里客户那格走只读卡，有客户资料、联系人姓名职务；没有负责人 / 级别 / 状态 / 客户名下别的项目", async () => {
+    const c = await 客户(甲.id, { school: "卡片公司", custStatus: "特征状态" });
+    await prisma.customerExtra.create({ data: { customerId: c, level: "特征级别" } });
+    const p = await 项目(c, 乙.id, { creatorId: 丙.id });
+    const 别项目 = await 项目(c, 甲.id, { name: "别人的另一个项目" });
+    const 王 = await 联系人(c, "王联系", "总经理");
+    await 挂项目(p, 王);
+    忘掉企业版范围();
+    const 载 = await 以(丙, () => 读项目详情(丙 as never, p));
+    if (载.种 !== "有") throw new Error("创建人应能打开");
+    const r = 载.props.p as unknown as { customer: unknown; 客户入口?: string; 客户卡名?: { name: string } | null };
+    expect(r.客户入口).toBe("只读卡");
+    expect(r.客户卡名?.name).toBeTruthy();
+    expect(r.customer).toBeNull();
+    const 卡 = await 读卡(丙, p);
+    expect(卡?.客户).toMatchObject({ school: "卡片公司" });
+    expect(那位(卡, "王联系").position).toBe("总经理");
+    const 文 = JSON.stringify({ r, 卡 });
+    for (const 不该有 of [甲.id, 甲.name, "特征状态", "特征级别", 别项目, "别人的另一个项目", "salesOwnerId", "custStatus"]) expect(文).not.toContain(不该有);
+  });
+
   it("公海项目、公海客户都不开，负责人和上级也一样", async () => {
     const { c, p } = await 搭();
     await prisma.customerPool.create({ data: { customerId: c } });
