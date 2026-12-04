@@ -29,7 +29,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 关闭未审完挂靠, 挂靠已取消状态, 只读卡有效天数, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
+import { 关闭未审完挂靠, 挂靠已取消状态, 挂靠取消上线日key, 只读卡有效天数, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
 import { 申请挂靠 } from "@/app/(app)/customers/number-actions";
 import { 打开挂靠只读卡 } from "@/app/(app)/projects/attach/actions";
 
@@ -115,9 +115,19 @@ describe("没审完的申请钟上自动关闭", () => {
   });
 });
 
-describe("已批准的只读卡 90 天失效（从批准时刻算）", () => {
+describe("已批准的只读卡 90 天失效（max(上线日, 批准时刻) + 90 天）", () => {
+  it("上线日在未来（按常量 12-05）：上线前 100 天批准的卡仍能开；没有批准时刻的按上线日 + 90 天", async () => {
+    const x = await 现场();
+    const 老 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - 100 * 天), decidedById: x.负责人.id });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(老.id))).toMatchObject({ ok: true });
+    await setSetting(挂靠取消上线日key, new Date(Date.now() - 91 * 天).toISOString());
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(老.id))).toMatchObject({ ok: false });
+    const 无 = await 造(x, { status: "已批准", decidedAt: null, decidedById: x.负责人.id });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(无.id))).toMatchObject({ ok: false });
+  });
   it("89 天内能开卡；超过 90 天开不了、「我的挂靠」显示已失效；刚批准的显示已批准", async () => {
     const x = await 现场();
+    await setSetting(挂靠取消上线日key, new Date(Date.now() - 200 * 天).toISOString());
     const 新 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - (只读卡有效天数 - 1) * 天), decidedById: x.负责人.id });
     const 旧 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - (只读卡有效天数 + 1) * 天), decidedById: x.负责人.id });
     expect(await 作为(x.乙, () => 打开挂靠只读卡(新.id))).toMatchObject({ ok: true });

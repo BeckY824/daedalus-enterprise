@@ -12,7 +12,7 @@
  *   - 只读卡：客户资料 + 联系人姓名、职务；只有申请人自己项目上的联系人给联系方式；不给负责人、级别、状态；
  *     不进客户列表、搜索、导出（限定层不动），只从「挂靠申请」页点开时取。客户进了公海、删了就不开。
  *
- * E-849 / E-850：挂靠取消（撞号改走「是不是重复咨询」确认卡）。不再能发起新申请；存量已批准的只读卡从批准时刻起 90 天失效（读取时判，到期不再开卡）；
+ * E-849 / E-850：挂靠取消（撞号改走「是不是重复咨询」确认卡）。不再能发起新申请；存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)（读取时判，到期不再开卡）；
  * 没审完的申请由钟上每分钟的 关闭未审完挂靠 自动关掉（状态「挂靠已取消」）并通知申请人一句；超时转上级、批准 / 升级通知停发。
  *
  * （以下是取消前的口径，留作存量说明）超时转上级挂在夜扫那个钟上（lib/project/nightly.ts），每分钟看一眼；切换视图里跳过；任何错只记日志，从不往外抛。
@@ -25,6 +25,7 @@ import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
+import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
 import type { 谁 } from "./permissions";
@@ -37,8 +38,20 @@ export const 挂靠超时小时 = 24;
 /** 已批准的只读卡有效天数：从批准时刻（decidedAt）算，到期不再开卡（读取时判） */
 export const 只读卡有效天数 = 90;
 export const 挂靠已取消状态 = "挂靠已取消";
-const 只读卡过期 = (decidedAt: Date | null, 现在: Date = new Date()) => !decidedAt || 现在.getTime() - decidedAt.getTime() > 只读卡有效天数 * 24 * 小时毫秒;
 const 小时毫秒 = 3_600_000;
+/** 取消挂靠上线日（设置键没写时按这个常量）：存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)，上线前批准的也至少给到上线日 + 90 天 */
+export const 挂靠取消上线日常量 = new Date("2026-12-05T00:00:00+08:00");
+export const 挂靠取消上线日key = "entAttachCancelAt";
+export async function 挂靠取消上线日(): Promise<Date> {
+  const v = await getSetting<string>(挂靠取消上线日key);
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : 挂靠取消上线日常量;
+}
+/** 失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)；没有批准时刻按上线日 + 90 天；过了失效日 = 过期 */
+export function 只读卡过期of(decidedAt: Date | null, 上线日: Date, 现在: Date = new Date()): boolean {
+  const 起 = decidedAt ? Math.max(上线日.getTime(), decidedAt.getTime()) : 上线日.getTime();
+  return 现在.getTime() > 起 + 只读卡有效天数 * 24 * 小时毫秒;
+}
 const 申请 = { action: "申请挂靠" } as const;
 export const 挂靠页 = "/projects/attach";
 const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
@@ -123,8 +136,9 @@ export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
     take: 200,
   });
   const 客户 = await 客户们(行们.map((r) => r.customerId));
+  const 上线日 = await 挂靠取消上线日();
   return 行们.map((r) => {
-    const 状态 = r.status === "已批准" ? (只读卡过期(r.decidedAt) ? "已失效" : "已批准") : r.status === "已拒绝" ? "没批准" : r.status === 挂靠进公海状态 ? 挂靠进公海状态 : r.status === 挂靠已取消状态 ? "已关闭" : "待审批";
+    const 状态 = r.status === "已批准" ? (只读卡过期of(r.decidedAt, 上线日) ? "已失效" : "已批准") : r.status === "已拒绝" ? "没批准" : r.status === 挂靠进公海状态 ? 挂靠进公海状态 : r.status === 挂靠已取消状态 ? "已关闭" : "待审批";
     return {
       id: r.id,
       客户名: 状态 === "已批准" || r.keyType === "客户名" ? 客户.get(r.customerId)?.名 ?? null : null,
@@ -263,7 +277,7 @@ export async function 读挂靠只读卡(me: 谁, 撞号id: string): Promise<客
   const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
   if (!行 || 行.userId !== me.id || 行.action !== 申请.action || 行.status !== "已批准") return null;
   // E-850：从批准时刻起 90 天失效，到期不再开卡
-  if (只读卡过期(行.decidedAt)) return null;
+  if (只读卡过期of(行.decidedAt, await 挂靠取消上线日())) return null;
   // 联系方式只给申请人自己项目上的联系人
   const 底 = await 读卡底子(行.customerId, me.id);
   if (!底 || 底.在公海) return null;
