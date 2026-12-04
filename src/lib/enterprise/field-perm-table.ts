@@ -103,8 +103,8 @@ export function 规整字段配置(x: unknown): 字段配置 {
  */
 export const 教练固定字段: Partial<Record<字段名, "藏">> = { 电话: "藏" };
 export const 教练字段级别 = (名: 字段名): 字段级别 => 教练固定字段[名] ?? "看";
-/** 按这组业务角色走 教练字段级别 吗：有销售教练、不兼总管理（兼了总管理按总管理） */
-export const 按教练字段 = (角色们: readonly string[]): boolean => 角色们.includes("coach") && !角色们.includes("director");
+/** 按这组业务角色走 教练字段级别 吗：纯教练（不兼总管理、销售等；E-821 起兼了别的角色的按别的角色，电话按客户另判，见 coach-union-phone.ts） */
+export const 按教练字段 = (角色们: readonly string[]): boolean => 角色们.includes("coach") && !角色们.includes("director") && 角色们.every((r) => r === "coach" || r === "admin");
 
 export function 字段级别of(配置: 字段配置, 名: 字段名, 角色: 业务角色): 字段级别 {
   return 配置[名]?.[角色] ?? "改";

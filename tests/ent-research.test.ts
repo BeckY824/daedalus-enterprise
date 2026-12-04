@@ -48,6 +48,7 @@ vi.mock("@/lib/team-scope", () => ({ 同事的客户: async () => 桩.同事的.
 vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => 桩.组织.v }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 桩.我.v, getCurrentUser: async () => 桩.我.v }));
 vi.mock("@/lib/enterprise/field-perm", () => ({ 字段权限of: async () => (名: string) => (名 === "电话" && 桩.电话藏.v ? "藏" : "改") }));
+vi.mock("@/lib/enterprise/coach-union-phone", () => ({ 兼教练可见号码: async () => null }));
 vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => 桩.背调开.v, 设客户背调: async () => {}, 背调未开话: "背调未开启" }));
 vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: 桩.记用量 }));

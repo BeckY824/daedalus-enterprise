@@ -159,7 +159,7 @@ export async function saveUser(input: {
       if (input.id) return { ok: false, error: "改业务角色请到「组织架构」里改" };
       if (!传.every(是业务角色)) return { ok: false, error: "没有这个角色" };
       新角色们 = 拆角色(传.join(","));
-      // Q10：销售教练不兼销售类角色；只读管理员不兼别的（教练除外）——同 设成员
+      // 只读管理员不兼别的（教练除外，E-821 起教练可兼别的角色）——同 设成员
       const 组合 = 角色组合问题(新角色们);
       if (组合) return { ok: false, error: 组合 };
     }

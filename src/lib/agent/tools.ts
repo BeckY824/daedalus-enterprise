@@ -11,7 +11,7 @@ import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
 import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
+import { 隐藏历史客户条件, 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -28,7 +28,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
-import { 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
+import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
@@ -100,6 +100,19 @@ export type ToolContext = {
   号?: <T extends string | null>(p: T) => T;
 };
 
+
+const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
+/** 结局值（含旧名）与 线索流失 / 丢单 有交集；包含 按子串认 */
+function 值碰丢单流失(c: { 运算: string; 值?: string | number | boolean | string[] }): boolean {
+  const 们 = (Array.isArray(c.值) ? c.值 : [c.值]).filter((x): x is string => typeof x === "string" && x !== "");
+  return 们.some((v) => (c.运算 === "包含" ? [...丢单流失名们].some((n) => n.includes(v)) : 同名们(v).some((n) => 丢单流失名们.has(n))));
+}
+/** E-822：这次查询要不要带「已排除历史导入 N 个项目」。项目表看「结局」、节点记录表看「新结局」 */
+export function 提丢单流失(规格: { 表: string; 条件: { 字段: string; 运算: string; 值?: string | number | boolean | string[] }[]; 分组?: string }): boolean {
+  const 字段 = 规格.表 === "项目" ? "结局" : 规格.表 === "节点记录" ? "新结局" : null;
+  if (!字段) return false;
+  return 规格.分组 === 字段 || 规格.条件.some((c) => c.字段 === 字段 && 值碰丢单流失(c));
+}
 
 /** ctx 没带脱敏器时原样返回。自部署实例本来就该看见真号 */
 export const 脱敏 = (ctx: ToolContext) => ctx.号 ?? (<T extends string | null>(p: T): T => p);
@@ -929,9 +942,12 @@ export const TOOLS: Tool[] = [
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
+      // 丢单 / 流失（E-822）：按这两个结局看时带「已排除历史导入 N 个项目」（总数已排掉；只看这两个结局才带，别的结局 / 全部不带）
+      const 排除话 = 企业版() && r && r !== "全部" && 是结局(r) && 值碰丢单流失({ 运算: "等于", 值: r }) ? 已排除历史导入字(await 数已排除历史导入()) : null;
       return {
-        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}`,
+        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}`,
         data: {
+          ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
           ...合计们,
@@ -1317,10 +1333,15 @@ export const TOOLS: Tool[] = [
         带了条件就不说：未归属那张表没按同样的条件筛过，硬加进去反而是错的。
       */
       const 未归属 = 规格.表 === "联系人" && 规格.条件.length === 0 && !规格.关联 ? await prisma.unassignedContact.count() : 0;
+      // 丢单 / 流失（E-822）：项目表按「结局」、节点记录表按「新结局」分组照旧带；筛结局时只有筛值与 线索流失 / 丢单（含旧名）有交集才带；
+      // 只筛结束时间、不带结局条件的不带。答案末尾带「已排除历史导入 N 个项目」（同数据页那一句，N 是写入时固定的一批）
+      const 排除话 = 企业版() && 提丢单流失(规格) ? 已排除历史导入字(await 数已排除历史导入()) : null;
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
+        + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
       const 额外可见 = {
+        ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),

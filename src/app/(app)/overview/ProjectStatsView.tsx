@@ -19,6 +19,7 @@ import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘�
 import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import { 带批次 } from "@/lib/project/import-batch";
+import { 已排除历史导入字 } from "@/lib/project/system-created";
 
 /**
  * 企业版只用项目时「数据」页的正文（10-26 用户：「「数据」页改成按项目统计」）。
@@ -39,6 +40,12 @@ const 轴字 = { color: palette.textMuted, fontSize: 12 };
 /** 外币提醒：金额只算本位币 */
 function 外币提示({ n, 本位币, 说 }: { n: number; 本位币: string; 说: string }) {
   return n > 0 ? <p className="muted">另有 {n} 个{说}不是 {本位币}，金额没算进来（不换汇）。</p> : null;
+}
+
+/** 「已排除历史导入 N 个项目」（E-822）：丢单 / 流失所在的两个视图共用 system-created.ts 的那一句；N = 0 不显示 */
+function 已排除提示({ n }: { n?: number }) {
+  const 字 = 已排除历史导入字(n);
+  return 字 ? <p className="muted" data-testid="excluded-history-note">{字}</p> : null;
 }
 
 /** 名字列：点了去项目列表按这个人筛（线索阶段的去新线索）。
@@ -108,7 +115,7 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
  * 概况：复盘页（企业版按项目）才传——最上面一排 KPI + 下面卡点分布、超时预警（11-01 参考复盘稿融合）；不传就是原样。
  * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
  */
-export function ProjectNowView({ 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次 }: { 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string }) {
+export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次 }: { 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string }) {
   const 链 = (href: string) => 带批次(href, 批次);
   // 设计语言 R-B（R4）：阶段卡收成和概况同款的一排 KPI（4 格、同号 26、不带彩色图标，R-新11）、
   // 「已经结束的」并进漏斗卡底、按负责人默认 10 行
@@ -176,6 +183,7 @@ export function ProjectNowView({ 数, 本位币, 单人, 概况, 客户, 出口�
   return (
     <>
       <外币提示 n={数.外币} 本位币={本位币} 说="进行中的项目" />
+      <已排除提示 n={已排除历史导入} />
       {概况 && <复盘概况排 数={概况.概况} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
       <KPI排
         名="各阶段"
@@ -238,7 +246,7 @@ export function ProjectNowView({ 数, 本位币, 单人, 概况, 客户, 出口�
   );
 }
 
-export function ProjectPeriodView({ 数, 本位币, 口径, 单人, 出口叫法, 批次 }: { 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string }) {
+export function ProjectPeriodView({ 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次 }: { 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string }) {
   // 自定义时间段的口径以日期结尾（「… 2026-11-22」），后面直接接「新建的」会粘在一起：补一个空格（3703 实操）
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
@@ -279,6 +287,7 @@ export function ProjectPeriodView({ 数, 本位币, 口径, 单人, 出口叫法
   return (
     <>
       <外币提示 n={数.外币} 本位币={本位币} 说="这一段交付的项目" />
+      <已排除提示 n={已排除历史导入} />
       <KPI排
         名="这一段"
         列={4}
