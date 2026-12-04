@@ -29,7 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 是只读角色们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 是只读角色们, 是兼教练们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -136,6 +136,19 @@ export const 教练只读话 = "销售教练只能看，不能改任何数据";
 export function 是教练(me: 谁, org: 组织 | null): boolean {
   return 只读角色(me, org) && 有(org!, me.id, ["coach"]) && !有(org!, me.id, ["admin"]);
 }
+/**
+ * 兼教练（E-821，P-教练-09 废）：有销售教练、又兼了别的角色（不含总管理、管理员）。权限取并集：
+ * 写、当负责人、领公海、提成、AI 写入……按别的角色算（只读角色() 对他是 false）；教练另给的「看全部」落在 教练看全部。
+ */
+export function 是兼教练(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 是兼教练们(角色们(org, me.id));
+}
+/** 教练给的「看全部客户和项目」：纯教练、兼教练都有（总管理、管理员各按各的）。只管看，写和提成不看这个 */
+export function 教练看全部(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 有(org, me.id, ["coach"]) && !有(org, me.id, ["director", "admin"]);
+}
+/** 有销售教练这个身份（含兼教练），不兼总管理 / 管理员：教练主题的发起身份认这个 */
+export const 有教练身份 = 教练看全部;
 /** 只读角色写的时候那一句，按人说：销售教练说教练那句，别的（管理员、兼了管理员的）照旧 */
 export function 只读话of(me: 谁, org: 组织 | null): string {
   return 是教练(me, org) ? 教练只读话 : 只读角色话;
@@ -205,6 +218,8 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
   const 目标 = 只看的人(org, me.id);
   if (目标) return !!p.pooledAt || [目标, me.id].some((x) => x === p.ownerId || x === p.creatorId) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
+  // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
+  if (教练看全部(me, org)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;

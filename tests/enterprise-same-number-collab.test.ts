@@ -339,7 +339,7 @@ describe("入口", () => {
     const x = await 现场();
     const r = await 作为(x.销售, () => AI建档查重([{ 类型: "手机号", 值: 好号().值, 键: 好号().键 }], x.销售, { 入口: "AI建档", 来源: "朋友介绍", 内容: "卡上写的情况" }));
     await 等通知推完();
-    expect(r).toBe(查重提示.AI建档重复("小甲"));
+    expect(r).toBe(查重提示.AI建档重复("小甲 · 销售成员 · 在职"));
     expect((await prisma.followUp.findFirst({ where: { customerId: x.客户.id } }))?.content).toContain("卡上写的情况");
     expect((await 通知们(x.负责人.id)).filter((n) => n.kind === "撞号")).toHaveLength(1);
     expect(await prisma.task.count({ where: { customerId: x.客户.id, ownerId: x.负责人.id } })).toBe(1);

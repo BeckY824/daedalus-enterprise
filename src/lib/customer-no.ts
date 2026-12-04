@@ -95,8 +95,8 @@ export function 客户编号显示(c: { id: string; customerNo?: number | null }
   return 客户编号文字(c.customerNo) ?? (短号(c.id) || "—");
 }
 
-/** 查重撞上公海客户跳公海页的链接：有客户编号优先带 ?keyword=NO.xxxxx（精准对上单人、不受重名或名称含数字干扰），没编号兜底姓名 */
+/** 查重撞上公海客户跳公海页的链接：有客户编号优先带 ?keyword=NO.xxxxx（精准对上单人、不受重名或名称含数字干扰），没编号兜底姓名；一律带 hist=1（E-829：历史导入批默认隐藏，直达一位客户必须带上才看得到） */
 export function 公海查重链接(撞?: { customerNo?: number | null; name?: string | null } | null): string | undefined {
   const 词 = 客户编号文字(撞?.customerNo) ?? (撞?.name?.trim() || null);
-  return 词 ? `/pool?keyword=${encodeURIComponent(词)}` : undefined;
+  return 词 ? `/pool?keyword=${encodeURIComponent(词)}&hist=1` : undefined;
 }

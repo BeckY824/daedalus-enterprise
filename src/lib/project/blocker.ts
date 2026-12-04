@@ -27,6 +27,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织, 直属上级of, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
+import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 原负责人回避, 项目放回人, 不回避条件 } from "./pool-owner";
 import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
@@ -631,12 +632,13 @@ async function 名字们(ids: (string | null)[]): Promise<Map<string, string>> {
 
 async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权限): Promise<卡点视图[]> {
   const 名 = await 名字们(们.flatMap((b) => [b.creatorId, ...b.claims.map((c) => c.userId), ...b.logs.flatMap((l) => [l.userId, l.fromUserId, l.toUserId])]));
+  const 公海客户 = await 在公海的客户们(们.map((b) => b.project.customerId));
   return 们.map((b) => {
     const 我的 = b.claims.find((c) => c.userId === me.id);
     const 进度 = 会签进度(b.claims);
     const 开着 = 权.能写 && b.status !== "已解决";
     return {
-      id: b.id, code: b.code, title: 卡点显示名({ title: b.title, type: b.type, 原因们: b.reasons.map((l) => l.reason.name), description: b.description }), 有标题: !!b.title.trim(), projectId: b.projectId, 项目: b.project.name, followUpId: b.followUpId, phase: b.phase,
+      id: b.id, code: b.code, title: 卡点显示名({ title: b.title, type: b.type, 原因们: b.reasons.map((l) => l.reason.name), description: b.description }), 有标题: !!b.title.trim(), projectId: b.projectId, 项目: 公海名打码(b.project.name, b.project.pooledAt !== null || 公海客户.has(b.project.customerId)), followUpId: b.followUpId, phase: b.phase,
       type: b.type, impact: b.impact, 原因们: b.reasons.map((l) => l.reason), description: b.description,
       原阻碍主体: b.reasons.length === 0 ? (b.obstacle || null) : null,
       status: b.status, creatorId: b.creatorId, 发布人: 名.get(b.creatorId) ?? "—",
@@ -742,9 +744,10 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
       prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
       prisma.entBlocker.count({ where: { AND: [where, { reasons: { none: {} } }] } }),
       // 项目筛选的下拉：我看得到的卡点挂在哪些项目上（不带项目筛选本身）
-      prisma.entBlocker.findMany({ where: 范围, distinct: ["projectId"], select: { project: { select: { id: true, name: true } } } }),
+      prisma.entBlocker.findMany({ where: 范围, distinct: ["projectId"], select: { project: { select: { id: true, name: true, pooledAt: true, customerId: true } } } }),
     ]);
     const 视图 = await 成视图(me, [...开着, ...解决了], 权);
+    const 项目公海 = await 在公海的客户们(项目们.map((x) => x.project.customerId));
     const 栏: Record<卡点状态, 卡点视图[]> = { 待接受: [], 处理中: [], 已解决: [] };
     for (const v of 视图) (栏[v.status as 卡点状态] ?? 栏.待接受).push(v);
     // 原因筛选的下拉：没并走的都列（停用的老卡点上还挂着，照样能筛）
@@ -761,7 +764,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
           .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名))
           .concat(未分类数 ? [{ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 未分类数 }] : []),
       },
-      项目们: 项目们.map((x) => x.project).sort((a, b) => a.name.localeCompare(b.name)),
+      项目们: 项目们.map((x) => ({ id: x.project.id, name: 公海名打码(x.project.name, x.project.pooledAt !== null || 项目公海.has(x.project.customerId)) })).sort((a, b) => a.name.localeCompare(b.name)),
       // 下拉最后多一项「未分类（老数据）」，筛没挂原因的老卡点
       原因们: [...原因们, { id: 未分类原因id, name: 未分类原因名, status: "未分类" }],
     };

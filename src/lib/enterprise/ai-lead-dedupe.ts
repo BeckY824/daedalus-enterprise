@@ -1,7 +1,7 @@
 /**
  * 企业版 AI 建档（首页对话的新线索卡）按全部联系方式查重（10-27 会议 agent 提示词）。
  *   联系方式先规整再全量查：卡上的电话，加上备注里认得出的邮箱 / 微信 / 阿里国际站ID（名片卡把它们拼成「邮箱：x」这样的行；10-29 前叫旺旺，旧说法也认）
- *   重复：不录入，回录入的人「〈原负责人〉已有该客户信息，请及时核对」，
+ *   重复：不录入，回录入的人「〈原负责人 姓名 · 级别 · 状态〉已有该客户信息，请及时核对」，卡上给「申请挂靠」（同号协同已写进现有项目的不给，台账照记；F-060，P-挂靠-01；公海、回避、回收站不露负责人、不给挂靠），
  *         给原负责人建一条待办挂在原客户上「〈触发人〉疑似与您负责的〈客户名〉重复，请及时核对」（看不看得到原客户都建，待办只给原负责人）
  *   公海待捞、我名下已有：照查重原提示拦；市场成员撞上公海另带 公海（卡片给「领取并记沟通」，F-016）
  *   重复、我是市场成员、客户不在公海 / 交接中：另带 同事（卡片给「在 X 名下新建线索」，负责人接不了的带 交销售、键写「新建线索交销售」；重复咨询第一步 · 出口 C，repeat-inquiry.ts）；
@@ -21,8 +21,8 @@ import { recordAudit } from "@/lib/audit";
 import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
-import { 同号再次录入, type 录入信息 } from "./same-number-collab";
-import { 查重可领, 查重可恢复 } from "./dedupe-claim";
+import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
+import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
 import { 自己退回公海AI话 } from "./pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
@@ -33,6 +33,7 @@ import { 全称或显名 } from "./customer-title";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 企业版 } from "./switch";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
+import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 
 /** 挨个查，撞了回给录入的人看的话（不建档）；都没撞回 null */
 export async function AI建档查重(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<string | null> {
@@ -40,7 +41,7 @@ export async function AI建档查重(号们: 认出的号[], 我: { id: string; 
 }
 
 /** 同 AI建档查重，另带上只在回收站里撞上的那个号（卡片上给「从回收站捞回」，客户 11-05） */
-export async function AI建档查重详(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<{ 话: string; 回收站?: 认出的号; 公海?: 认出的号; 公海去?: string; 同事?: 认出的号 & 出口C按钮; 无效?: 认出的号; 在推?: number; 后售?: true } | null> {
+export async function AI建档查重详(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<{ 话: string; 回收站?: 认出的号; 公海?: 认出的号; 公海销售?: 认出的号 & { 客户id: string }; 公海去?: string; 同事?: 认出的号 & 出口C按钮; 无效?: 认出的号; 在推?: number; 后售?: true; 挂靠?: 撞号露出 } | null> {
   const 读 = await 读的我(defaultClient);
   for (const 号 of 号们) {
     const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
@@ -60,6 +61,11 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     const 带上 = 在推 == null ? {} : { 在推, ...((await 撞的后售(ids)) ? { 后售: true as const } : {}) };
     // 市场成员撞上公海（F-016）：卡片上给「领取并记沟通」（customers/pool-actions.ts 查重领取），话照旧
     if (结论.状态 === "公海待捞" && (await 查重可领(我.id, 号))) return { 话: 结论.提示, 公海: 号, ...带上 };
+    // 销售、销售管理撞上公海（F-061 r2）：卡片给「领取该线索」，领了归自己（公海页 领取 同一条逻辑）
+    if (结论.状态 === "公海待捞") {
+      const 销售领 = await 查重可领销售(我.id, 号);
+      if (销售领) return { 话: 结论.提示, 公海销售: { ...号, 客户id: 销售领 }, ...带上 };
+    }
     // 公海里已标无效的（X-137）：话照「已标无效」；有恢复权限的另带 无效，卡上给「恢复有效」，没权限的只说找谁
     if (结论.状态 === "公海待捞" && 结论.已标无效 && (await 查重可恢复(我, 号))) return { 话: 结论.提示, 无效: 号, ...带上 };
     // 没恢复权限的：话末补「请找系统管理员恢复」，和建档向导、首页「+」查重框对齐
@@ -72,9 +78,11 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
     const 原 = await 首条撞的(prisma, ids);
-    if (原?.salesOwnerId) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
+    if (原?.salesOwnerId && !(await 我刚领取新建(我.id, 原.id))) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
     const 出口C = await 出口C按钮给不给(我.id, 号);
-    return { 话: 查重提示.AI建档重复(结论.撞.salesOwnerName), ...(出口C ? { 同事: { ...号, ...出口C } } : {}), ...带上 };
+    // 负责人写成和撞号面板同一套「姓名 · 级别 · 状态」，卡上给「申请挂靠」（同号协同已写进现有项目的不给，台账照记；F-060，P-挂靠-01）：露出 + 记撞号台账走号码查重面板同一个函数（10 分钟内并成一行）
+    const 露 = 原 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型) ? await 撞上客户(我.id, 读, 号.类型 as 撞号键类型, 号.值, 原.id, 协同?.走 ? "写进现有项目" : "拦截") : null;
+    return { 话: 查重提示.AI建档重复(露 ? 负责人一行(露.负责人) : 结论.撞.salesOwnerName), ...(露 && !协同?.走 ? { 挂靠: 露 } : {}), ...(出口C ? { 同事: { ...号, ...出口C } } : {}), ...带上 };
   }
   return null;
 }

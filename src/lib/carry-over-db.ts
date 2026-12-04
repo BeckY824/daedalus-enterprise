@@ -19,6 +19,7 @@ import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 /**
@@ -64,18 +65,18 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
   return 看全部(async () => {
     if (!企业版()) {
       let 项目数 = 0;
-      const 名们: { name: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] }[] = [];
+      const 名们: { name: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] & { pool?: { customerId: string } | null } }[] = [];
       for (const 段 of 分片(换人的, 200)) {
         const where: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => 跟着客户转的项目(c.id)) }, { ownerId: { not: 新 } }] };
         const [数, 们] = await Promise.all([
           prisma.project.count({ where }),
-          prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, take: 预览列几个, select: { name: true, createdAt: true, customer: { select: 显名列 } } }),
+          prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, take: 预览列几个, select: { name: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
         ]);
         项目数 += 数;
         名们.push(...们);
       }
       名们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-      return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: p.name, 客户: 客户显名(p.customer) })) };
+      return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool) })) };
     }
     const 主 = new Map<string, string>();
     const 占 = new Map<string, string>(); // 客户此刻挂的负责人（公海里是占位）：它名下的项目也随转，预览不标「待分配」
@@ -86,7 +87,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 没选中 = 除了.length && !内存滤 ? [{ id: { notIn: 除了 } }] : [];
     let 列名的数 = 0;
     let 同事数 = 0;
-    const 们: { name: string; ownerId: string; pooledAt: Date | null; customerId: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] }[] = [];
+    const 们: { name: string; ownerId: string; pooledAt: Date | null; customerId: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] & { pool?: { customerId: string } | null } }[] = [];
     // 每位客户拼好几条 OR 条件，一段最多 60 位（参数数 ≈ 60 × 条数）
     for (const 段 of 分片(换人的, 60)) {
       const 条件: Prisma.ProjectWhereInput[] = [];
@@ -102,7 +103,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
       const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
-      const select = { name: true, ownerId: true, pooledAt: true, customerId: true, createdAt: true, customer: { select: 显名列 } } as const;
+      const select = { name: true, ownerId: true, pooledAt: true, customerId: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
       if (内存滤) {
         const 全 = (await prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, ...select } })).filter((p) => !内存滤.has(p.id));
         const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, select: { id: true } })).filter((p) => !内存滤.has(p.id));
@@ -126,7 +127,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       项目: 们.slice(0, 预览列几个).map((p) => {
         // 客户负责人自己的不用写；公海里的写「线索公海」，同事占着、待分配的写「待分配」（P-转-07：转之前列清楚）
         const 负责人 = p.pooledAt ? "线索公海" : p.ownerId && p.ownerId !== 主.get(p.customerId) && p.ownerId !== 占.get(p.customerId) ? "待分配" : "";
-        return { name: p.name, 客户: 客户显名(p.customer), ...(负责人 ? { 负责人 } : {}) };
+        return { name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(负责人 ? { 负责人 } : {}) };
       }),
     };
     // 同事在推的只给个数，不回名字和负责人（Even C4，见 同事项目几个话）

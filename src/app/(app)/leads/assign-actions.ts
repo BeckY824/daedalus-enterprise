@@ -67,6 +67,7 @@ import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/ent
 import { 刷新页面 } from "@/lib/revalidate-safe";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 type 结果 = { ok: true } | { ok: false; error: string };
 /** 分哪一条：老的线索表，或者企业版「新线索」= 线索阶段的项目 */
 type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined };
@@ -985,7 +986,7 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
       if (!c) { 不可.push({ customerId: id, name: "（看不到这位）", error: 客户看不到话 }); continue; }
       const 能 = await 能自动分配客户(me, org, c);
       if (能.ok) 可.push(id);
-      else 不可.push({ customerId: id, name: 客户显名(c), error: 能.error });
+      else 不可.push({ customerId: id, name: 公海名打码(客户显名(c), !!c.pool), error: 能.error });
       const 定向项目 = await 要按方向指定(me, org, c);
       if (定向项目) 默认线们.add((await 客户默认分配方向(org, c.id, me.id, 定向项目)).线);
     }
@@ -1021,7 +1022,7 @@ async function 批量客户自动分配内(customerIds: string[], 原因?: strin
     const 选 = await 选的原因("transfer", 原因);
     if (!选.ok) return 选;
     // 结果表里叫这位（11-19 客户名称选填：没全称按简称 → 客户编号叫）
-    const 名 = new Map((await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: 显名列 })).map((c) => [c.id, 客户显名(c)]));
+    const 名 = new Map((await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: { ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
     const 结果: 批量客户自动分配行[] = [];
     const 通知条: 分配条[] = [];
     for (const id of 勾.ids) {

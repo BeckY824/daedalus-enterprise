@@ -98,6 +98,18 @@ export function 能管项目(me: 谁, p: { ownerId: string; pooledAt?: Date | nu
   return 能编辑项目(me, p, org);
 }
 /**
+ * 待办上直接改下一步时间（F-062）：能管项目，且不在公海、没有结局。
+ * 公海、已结束的原话由 改项目下一步时间 另说。切换视图不在这里判（票不进这个同步函数），各加载页再与 视图中跳过 相与。
+ * 售后阶段不另加限制：能管、不在公海、没结局就能改。
+ */
+export function 能改项目下一步时间(
+  me: 谁,
+  p: { ownerId: string; pooledAt?: Date | null; result?: string | null },
+  org: 组织 | null,
+): boolean {
+  return 能管项目(me, p, org) && !p.pooledAt && !p.result;
+}
+/**
  * 能改组员（换角色、移出、拉人）：能管项目的人；企业版公海里的项目再加上系统管理员（X-72、P-组员-01，公海项目没负责人、能管项目都是 false）
  */
 export function 能改组员(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean {

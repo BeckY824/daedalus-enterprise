@@ -7268,3 +7268,26 @@ button.proj-miss-chip { cursor: pointer; }
 .ls-ho-name > a { flex: 1 1 auto; min-width: 0; }
 .ls-ho-lv-tag { display: none; flex: none; }
 @media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; padding: 0 6px; border: 1px solid var(--line, currentColor); border-radius: 4px; font-size: var(--fs-min); line-height: 18px; vertical-align: middle; } }
+
+/* 下一步时刻（F-062）：一行省略。选择器本身不占位，弹层挂到 body。按下走 .ant-btn.row-act，不另写位移 */
+.nst-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.nst-btn { max-width: 100%; min-width: 0; height: auto; padding: 0; color: inherit; line-height: inherit; }
+.nst-text { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nst-late { color: var(--danger); }
+.nst-picker { position: absolute; inset: 0; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
+.nst-err { max-width: 12em; margin-left: 6px; overflow: hidden; color: var(--danger); font-size: var(--fs-note); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 手机宽：日期 + 钟点选择器弹层上下排，宽度不超视口（F-062：390 宽左缘曾到 -82） */
+@media (max-width: 767px) {
+  /* 弹层的 left/top 是 rc-trigger 按锚点写的行内值，样式表只有 !important 压得住；锚点那边再改也没用（真页面量过：锚点改 fixed 弹层反而掉出屏）。
+     下一步选择器属性给弹层挂 nst-pop：手机宽钉在视口左上 8px，高度超屏就在弹层内滚，确认钮始终够得着 */
+  .ant-picker-dropdown.nst-pop { position: fixed; inset: 8px auto auto 8px !important; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; }
+  .ant-picker-dropdown .ant-picker-datetime-panel { flex-direction: column; }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel { width: 100%; border-inline-start: 0; border-top: 1px solid var(--line, rgba(5, 5, 5, .06)); }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel-column { flex: 1 1 0; }
+}
+
+/* 新增项目撞号卡：标题、客户行各一行，放不下「…」，悬停看全文（title），全站一行规矩 */
+.prop-claim-card .ant-alert-section { min-width: 0; }
+.prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }

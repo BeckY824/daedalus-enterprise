@@ -5,7 +5,7 @@
  *   有国家 / 城市：出「国家 / 城市填到」，没勾不能确认；勾了交上去带 区域去处
  *   Windows 1024 / 1280 / 1366：超长公司名、超长渠道名不横向撑出，「确认」点得中
  *   渠道下拉：375（手机）和 1024 宽都显示全名，不省略、不出屏
- *   撞上公海转「领取并记沟通」（F-054）：勾了存截图把对话截图带进领取框，没勾不带
+ *   撞上公海转「按规则分配」（F-054）：勾了存截图把对话截图带进领取框，没勾不带
  *   撞号（重复咨询方案「撞号面板只露在推项目个数」）：服务端带 在推个数（市场成员，含 0）时错误下面写「在推项目 N 个」，不带就没有
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -24,13 +24,15 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞挂靠)return{ok:false,error:'小甲 · 销售成员 · 在职已有该客户信息，请及时核对',挂靠:{撞号id:'h1',负责人:{姓名:'小甲'}}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'/>}");
+  stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'>{p.卡上指定了人?'，卡上指定的人不生效':''}</span>}");
+  stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -278,7 +280,37 @@ it("取消勾选：确认不交 首条附件、不传；没带图：卡上不摆
   } finally { await 无.page.close(); }
 });
 
-it("撞上公海转领取并记沟通（F-054）：勾了存截图，对话截图带进领取框；取消勾选不带", async () => {
+it("没开分配方式选项、卡上有负责人：撞公海仍写「卡上指定的人不生效」；自动分配不写", async () => {
+  const 填 = async (page: Page) => {
+    await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
+    if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
+    await 格(page, "下一步计划").locator("input").fill("发报价单");
+  };
+  const 指定 = await open(1024, 900, { ownerId: "u1" }, { 分配方式们: [], 默认分配方式: null });
+  try {
+    expect(await 格(指定.page, "分配方式").count()).toBe(0);
+    expect(await 格(指定.page, "项目负责人").innerText()).toContain("乙");
+    await 填(指定.page);
+    await 指定.page.evaluate(() => Reflect.set(window, "__撞公海", true));
+    await expect.poll(() => 指定.page.locator(".prop-ok").isDisabled()).toBe(false);
+    await 指定.page.locator(".prop-ok").click();
+    await 指定.page.getByTestId("claim-stub").waitFor({ state: "attached" });
+    expect(await 指定.page.getByTestId("claim-stub").innerText()).toContain("卡上指定的人不生效");
+    expect(指定.errors).toEqual([]);
+  } finally { await 指定.page.close(); }
+  const 自动 = await open(1024, 900, { 分配方式: 1, ownerId: "u1" });
+  try {
+    await 填(自动.page);
+    await 自动.page.evaluate(() => Reflect.set(window, "__撞公海", true));
+    await expect.poll(() => 自动.page.locator(".prop-ok").isDisabled()).toBe(false);
+    await 自动.page.locator(".prop-ok").click();
+    await 自动.page.getByTestId("claim-stub").waitFor({ state: "attached" });
+    expect(await 自动.page.getByTestId("claim-stub").innerText()).toBe("");
+    expect(自动.errors).toEqual([]);
+  } finally { await 自动.page.close(); }
+});
+
+it("撞上公海转按规则分配（F-054）：勾了存截图，对话截图带进领取框；取消勾选不带", async () => {
   const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
   for (const 勾着 of [true, false]) {
     const { page, errors } = await open(1024, 900, 填齐, {}, 2);
@@ -501,7 +533,7 @@ it("撞上自己名下的同名客户：卡上出现「记到这位客户上」�
   } finally { await page.close(); }
 });
 
-it("撞上已标无效的客户、恢复后：市场成员接上「领取并记沟通」；不是市场成员提示去公海领取 / 分配（Z6 r3）", async () => {
+it("撞上已标无效的客户、恢复后：市场成员接上「按规则分配」；不是市场成员提示去公海领取 / 分配（Z6 r3）", async () => {
   for (const [查, 该有, 领] of [
     [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000", 市场可领: true }, "在公海", true],
     [{ ok: true, 状态: "公海待捞", 提示: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 值: "13812000000" }, "已恢复，可去公海领取 / 分配", false],
@@ -564,14 +596,14 @@ it("两次恢复之间客户被删：重查是「首次录入」，卡上不挂�
 it("销售撞上公海客户并带回 公海去：卡上摆带搜索词的「去公海页查看」链接", async () => {
   const { page, errors } = await open(1280);
   try {
-    await page.evaluate(() => { Object.assign(window, { __回: { ok: false, error: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 公海去: "/pool?keyword=%E6%98%9F%E6%B2%B3" } }); });
+    await page.evaluate(() => { Object.assign(window, { __回: { ok: false, error: "这个号码的客户在公海，本次录入已拦截，可去公海领取", 公海去: "/pool?keyword=%E6%98%9F%E6%B2%B3&hist=1" } }); });
     await 选(page, "分配方式", "自动分配");
     await 格(page, "国家 / 城市填到").getByText("客户", { exact: false }).first().click();
     if (await 格(page, "业务线").locator(".ant-select-selection-placeholder").count()) await 选(page, "业务线", "外贸");
     await 格(page, "下一步计划").locator("input").fill("发报价单");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     await page.locator(".prop-ok").click();
-    const 链 = page.locator('.prop-err a[href="/pool?keyword=%E6%98%9F%E6%B2%B3"]');
+    const 链 = page.locator('.prop-err a[href="/pool?keyword=%E6%98%9F%E6%B2%B3&hist=1"]');
     await 链.waitFor();
     expect(await 链.innerText()).toContain("去公海页查看");
     expect(errors).toEqual([]);
@@ -590,9 +622,37 @@ it("恢复无效后撞上公海客户：优先带客户编号跳公海页（无�
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     await page.locator(".prop-ok").click();
     await page.getByTestId("restore-stub").click();
-    const 链 = page.locator('.prop-err a[href="/pool?keyword=NO.00012"]');
+    const 链 = page.locator('.prop-err a[href="/pool?keyword=NO.00012&hist=1"]');
     await 链.waitFor();
     expect(await 链.innerText()).toContain("去公海页查看");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// F-060（P-挂靠-01）：AI 建线索卡撞上同事名下的客户：错误话里写「姓名 · 级别 · 状态」，下面给「申请挂靠」入口（和撞号面板同一个 AttachEntry）；公海那一支不给
+it("撞同事的号（带挂靠）：错误话写负责人「姓名 · 级别 · 状态」，卡上给申请挂靠入口", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞挂靠", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("attach-stub").waitFor();
+    expect(await page.locator(".prop-err").innerText()).toContain("小甲 · 销售成员 · 在职已有该客户信息");
+    expect(await page.getByTestId("attach-stub").innerText()).toBe("小甲");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("撞公海的号：不露负责人、不给申请挂靠入口", async () => {
+  const 填齐 = { 分配方式: 0, ownerId: "u1", 业务线: "外贸", 下一步: "发报价单", 区域去处: ["客户"] };
+  const { page, errors } = await open(1024, 900, 填齐);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__撞公海", true));
+    await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
+    await page.locator(".prop-ok").click();
+    await page.getByTestId("claim-stub").waitFor({ state: "attached" });
+    expect(await page.getByTestId("attach-stub").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

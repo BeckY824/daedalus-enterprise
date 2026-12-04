@@ -14,9 +14,9 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的, type 谁 } from "@/lib/team-scope";
+import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
 import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
-import { 离职负责人找谁, 离职负责人说法 } from "@/lib/enterprise/departed-owner";
+import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
 import { 问同事 } from "@/lib/sync/dedupe-client";
 import { requireUser } from "@/lib/auth";
 import { 可选客户 } from "@/lib/options";
@@ -55,6 +55,7 @@ import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公�
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
@@ -73,6 +74,7 @@ import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
+import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 号码撞上, 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
@@ -218,21 +220,6 @@ export type DuplicateHit = {
   /** 企业版：负责人已离职（11-03 C4-5），该找谁（他在职的直属上级，没有就「系统管理员」） */
   负责人已离职找?: string;
 } | null;
-
-type 撞到的 = { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown; salesOwner: { name: string } | null };
-// 撞到的客户要叫得出来（11-19 全称选填：空着兜简称 / 客户编号），所以带上显名列
-const 撞到的字段 = { ...显名列, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } } as const;
-
-/** 保存时撞号那句话：看得到的说是谁；业务员撞同事的只说负责人（同 DuplicateHit）。依据 =「手机号 138…」或「邮箱 a@b.com」 */
-async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客户: string): Promise<string> {
-  // 负责人已离职（11-03 C4-5）：不叫人去找他，指他的直属上级
-  const 找谁 = await 离职负责人找谁(dup.salesOwnerId);
-  // 查重提示里的客户名用 全称或显名（11-19 口径：有全称照旧写全称）
-  const 名 = 全称或显名(dup);
-  if (看得到(dup, 我)) return `${依据} 已存在（${名}），请勿重复录入${找谁 ? `；${离职负责人说法(找谁)}` : ""}`;
-  if (找谁) return `${依据} 已是${客户}「${名}」，请勿重复录入；${离职负责人说法(找谁)}`;
-  return 同事撞号说法(依据, 负责人显示名(dup.salesOwner?.name ?? "同事"), 名, 客户);
-}
 
 /** 按手机号查重。手机号唯一性最可靠，姓名可能重名。和保存那一步一样先规整：「138 0000 1111」就是 13800001111 */
 export async function checkDuplicate(phone: string, excludeId?: string): Promise<DuplicateHit> {
@@ -499,16 +486,16 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     （「138 0000 1111」和「13800001111」）会互相挡着，谁都改不了备注。号码没动就没有新添重复
   */
   // 看全部：业务员把自己客户的号改成同事客户的号，原来这里只看得到自己的、查不出来，悄悄存成两份同号档案
-  const 撞别人 = async (条件: () => Promise<Prisma.CustomerWhereInput>, 说法: string) => {
+  const 撞别人 = async (条件: () => Promise<Prisma.CustomerWhereInput>, 说法: string, 键: { 类型: "手机号" | "邮箱" | "微信" | "旺旺ID"; 值: string }) => {
     const dup = await 看全部(async () => prisma.customer.findFirst({
       where: { AND: [await 条件(), ...(input.id ? [{ id: { not: input.id } }] : [])] },
       select: 撞到的字段,
     }));
-    return dup ? 撞号说法(说法, dup, await 读的我(defaultClient), b.customer) : null;
+    return dup ? 撞号说法详(说法, dup, await 读的我(defaultClient), b.customer, me.id, 键) : null;
   };
   if (phone && !(改前 && phone === 改前.phone)) {
-    const 撞 = await 撞别人(async () => 同号条件(prisma, phone, await 分机留存起()), `手机号 ${phone}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(async () => 同号条件(prisma, phone, await 分机留存起()), `手机号 ${phone}`, { 类型: "手机号", 值: phone });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
     // 企业版：再全公司比一遍联系人、号码子表、回收站（同建档向导；排除这位自己）
     const 企验 = 企电话?.ok ? 企电话 : null;
     const 企撞 = 企验 ? await 客户电话撞号(prisma, input.id, 企验, me.id, await 读的我(defaultClient)) : null;
@@ -517,20 +504,20 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   // 按邮箱认的：邮箱没动的不查（同上面号码没动不查）。有电话的不拿邮箱挡——同一公司几位联系人共用 info@ 常见
   const 查邮箱 = 按邮箱认 && !phone && !(改前 && 邮箱键(交的邮箱) === 邮箱键(改前邮箱));
   if (查邮箱) {
-    const 撞 = await 撞别人(() => 同邮箱条件(prisma, 交的邮箱), `邮箱 ${交的邮箱}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同邮箱条件(prisma, 交的邮箱), `邮箱 ${交的邮箱}`, { 类型: "邮箱", 值: 交的邮箱 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
   // 按微信认的：同上，微信号没动的不查；有电话或邮箱的不拿微信挡
   const 查微信 = 按微信认 && !phone && !(改前 && 邮箱键(交的微信) === 邮箱键(改前微信));
   if (查微信) {
-    const 撞 = await 撞别人(() => 同微信条件(prisma, 交的微信), `微信 ${交的微信}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同微信条件(prisma, 交的微信), `微信 ${交的微信}`, { 类型: "微信", 值: 交的微信 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
   // 按阿里 ID 认的：同上，没动的不查；有电话、邮箱或微信的不拿阿里 ID 挡
   const 查阿里 = 按阿里认 && !phone && !(改前 && 邮箱键(交的阿里) === 邮箱键(改前阿里));
   if (查阿里) {
-    const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`, { 类型: "旺旺ID", 值: 交的阿里 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
 
   /*
@@ -544,7 +531,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     : null;
   if (问的) {
     const 撞 = await 问同事(问的[0], 问的[1], input.id);
-    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, 撞.客户名, b.customer) };
+    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, b.customer, false) };
   }
 
   /*
@@ -837,7 +824,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     });
     if ("超" in 建了) return { ok: false, error: 建了.超 };
     if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: (await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient))).提示 };
-    if ("撞号" in 建了 && 建了.撞号) return { ok: false, error: await 撞号说法(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer) };
+    if ("撞号" in 建了 && 建了.撞号) {
+      const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 });
+      return { ok: false, error: 说.话, ...(说.撞 ? { 撞号: { 撞: 说.撞 } } : {}) };
+    }
     const { created, 潜客培育 } = 建了;
     await recordAudit({
       user: me, action: "create", entity: "Customer", entityId: created.id,
@@ -1068,7 +1058,7 @@ function revalidateCustomer(id?: string) {
 /** 管 = 企业版系统管理员（P-判定-03）：同事负责的项目也一起删，不挡 */
 async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], 客户叫法: string, 管 = false): Promise<string | null> {
   // 提示里叫显名（全称选填，11-19）：name 换成显名，下面只拿来拼话
-  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 客户显名(c) }));
+  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
   if (!visible.length) return null;
   // 企业版 P-删-10：转让交接等接手人确认的客户不能删（不然接手人确认时客户已在回收站）；系统管理员也一样，先撤回交接
   if (软删开着()) {
@@ -1225,13 +1215,13 @@ async function 搬走并删(ids: string[], ownerId: string, 客户叫法: string
     if (dependencyError) throw new 客户删除阻塞(dependencyError);
     const 联系人 = await tx.contact.findMany({
       where: { customerId: { in: ids } },
-      include: { customer: { select: 显名列 } },
+      include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     });
     for (const c of 联系人) {
       await tx.unassignedContact.create({
         data: {
           id: c.id, name: c.name, position: c.position, phone: c.phone, email: c.email, wechat: c.wechat, remark: c.remark,
-          fromCustomerId: c.customerId, fromCustomerName: 客户显名(c.customer), createdAt: c.createdAt,
+          fromCustomerId: c.customerId, fromCustomerName: 公海名打码(客户显名(c.customer), !!c.customer.pool), createdAt: c.createdAt,
           wasPrimary: c.isPrimary,
           createdById: c.createdById,
           ownerId,
@@ -2343,9 +2333,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
         where: { AND: [await 同号条件(prisma, 电话.phone, await 分机留存起()), { id: { not: id } }] },
         select: 撞到的字段,
       }));
-      if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer) };
+      if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer, me.id) };
       const 撞 = await 问同事("phone", 电话.phone, id);
-      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, 撞.客户名, b.customer) };
+      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, b.customer, false) };
     }
     data.phone = 电话.phone;
   } else if (key === "addrDetail") {

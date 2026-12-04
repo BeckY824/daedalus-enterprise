@@ -23,9 +23,11 @@ const plugin: Plugin = { name: "d2-receipt", setup(b) {
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -131,10 +133,10 @@ it("撤不掉③在回执里：第一行「写入后又改过，不能退」，�
 });
 
 it("撤不掉①在回执里：项目转走后点退回，错误句带「请找现在的负责人 谁；要拿回项目走转让」", async () => {
-  const { page } = await 渲染并确认(390, "return {ok:false,error:'项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回'}");
+  const { page } = await 渲染并确认(390, "return {ok:false,error:'项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」'}");
   try {
     await page.locator("[data-testid=prop-done-item-budgetLevel] button").click();
-    await page.locator("[role=alert]", { hasText: "项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" }).waitFor();
+    await page.locator("[role=alert]", { hasText: "项目已转给 李四，这里不能再退回。请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」" }).waitFor();
   } finally { await page.close(); }
 });
 
