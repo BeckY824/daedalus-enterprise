@@ -16,6 +16,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, type ButtonProps } from "antd";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
 
 type 态 = "闲" | "存着" | "成了" | "没成";
 
@@ -34,6 +35,7 @@ export default function SaveButton({
   收错,
   原因在别处,
   type = "primary",
+  未存,
   disabled,
   className,
   ...rest
@@ -59,6 +61,8 @@ export default function SaveButton({
    */
   原因在别处?: (原因: string) => boolean;
   type?: ButtonProps["type"];
+  /** 明确说有没有未存内容（按钮不靠「改过才可点」控制、可点不等于有改动时传；不传按 disabled === false 算） */
+  未存?: boolean;
 }) {
   const [态, set态] = useState<态>("闲");
   const [因, set因] = useState("");
@@ -67,6 +71,13 @@ export default function SaveButton({
   /** 没成时浮在按钮正上方的那句原因 */
   const 签 = useRef<HTMLDivElement>(null);
   const 签id = useId();
+  /** 调用方明确传 disabled===false（按「改过才能点」控制）才算有未保存内容；变回 disabled 或卸载时撤 */
+  const 未提交号 = useId();
+  useEffect(() => {
+    if (!(未存 ?? disabled === false)) return;
+    登记未提交(未提交号);
+    return () => 撤未提交(未提交号);
+  }, [disabled, 未存, 未提交号]);
   const 原宽 = useRef(0);
   const 计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 活着 = useRef(true);
