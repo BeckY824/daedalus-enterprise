@@ -55,6 +55,7 @@ import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公�
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
@@ -1057,7 +1058,7 @@ function revalidateCustomer(id?: string) {
 /** 管 = 企业版系统管理员（P-判定-03）：同事负责的项目也一起删，不挡 */
 async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], 客户叫法: string, 管 = false): Promise<string | null> {
   // 提示里叫显名（全称选填，11-19）：name 换成显名，下面只拿来拼话
-  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 客户显名(c) }));
+  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
   if (!visible.length) return null;
   // 企业版 P-删-10：转让交接等接手人确认的客户不能删（不然接手人确认时客户已在回收站）；系统管理员也一样，先撤回交接
   if (软删开着()) {
@@ -1214,13 +1215,13 @@ async function 搬走并删(ids: string[], ownerId: string, 客户叫法: string
     if (dependencyError) throw new 客户删除阻塞(dependencyError);
     const 联系人 = await tx.contact.findMany({
       where: { customerId: { in: ids } },
-      include: { customer: { select: 显名列 } },
+      include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     });
     for (const c of 联系人) {
       await tx.unassignedContact.create({
         data: {
           id: c.id, name: c.name, position: c.position, phone: c.phone, email: c.email, wechat: c.wechat, remark: c.remark,
-          fromCustomerId: c.customerId, fromCustomerName: 客户显名(c.customer), createdAt: c.createdAt,
+          fromCustomerId: c.customerId, fromCustomerName: 公海名打码(客户显名(c.customer), !!c.customer.pool), createdAt: c.createdAt,
           wasPrimary: c.isPrimary,
           createdById: c.createdById,
           ownerId,

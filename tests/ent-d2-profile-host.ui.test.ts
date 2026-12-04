@@ -27,6 +27,7 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -213,7 +214,7 @@ it("刷新后恢复：项目页加载就摆回执，逐项「旧 → 新」、�
 });
 
 it("入口① 刷新后恢复的回执：项目已转走 → 写「项目已转给 谁」+ 下一步（找现在的负责人 / 走转让「项目转让」），不出退回和撤销按钮", async () => {
-  const 指 = { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" };
+  const 指 = { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」" };
   const page = await 开恢复([{ ...恢复一条, 项目指引: 指 }]);
   try {
     await page.locator("[data-testid=prop-done-items]").waitFor();
@@ -222,6 +223,19 @@ it("入口① 刷新后恢复的回执：项目已转走 → 写「项目已转�
     expect(await page.locator("[data-testid=prof-undo-hint-project] a").first().getAttribute("href")).toBe("/customers/c1?project=p1");
     expect(await page.locator("[data-testid=prop-done-item-budgetLevel] button").count()).toBe(0);
     expect(await page.locator(".prop-done-acts button", { hasText: "撤销" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("刷新后恢复的回执（AI 卡）：待裁定半句链到异议页、不带 ?o=", async () => {
+  const 下一步 = "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；你已提异议，等裁定：到「转让与合并异议」页看进度";
+  const page = await 开恢复([{ ...恢复一条, 项态: {}, 项目指引: { 状态: "项目已转给 李四，这里不能再退回", 下一步, 待裁定: true } }]);
+  try {
+    const 行 = page.locator("[data-testid=prof-undo-hint-project]");
+    await 行.waitFor();
+    expect(await 行.innerText()).toBe(下一步);
+    const 链 = 行.locator("[data-testid=prof-undo-objection-link]");
+    expect(await 链.getAttribute("href")).toBe("/objections");
+    expect(await 链.getAttribute("href")).not.toContain("?o=");
   } finally { await page.close(); }
 });
 

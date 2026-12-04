@@ -17,6 +17,7 @@ import ProjectZone from "./ProjectZone";
 import ContactForm from "./ContactForm";
 import { 新增仅项目联系人Action, 改仅项目联系人Action } from "./project-only-contact-actions";
 import type { 受限客户详情 } from "./restricted";
+import { 受限页头名 } from "@/lib/pool-phone-mask";
 import type { ContactRow } from "./types";
 import BackToList from "@/components/BackToList";
 
@@ -28,6 +29,7 @@ import BackToList from "@/components/BackToList";
  */
 export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客户详情 }) {
   const { 客户, 卡, 项目区, 沟通, 待办, 可改联系人 } = 数据;
+  const 头名 = 受限页头名(客户.name, 客户.在公海 === true);
   const router = useRouter();
   // 联系人编辑框：null = 关着；"新" = 新增（挂到当前页签的项目上）；一行 = 改自己新增的那位
   const [框, set框] = useState<"新" | ContactRow | null>(null);
@@ -95,7 +97,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
       <div className="rec-head">
         <div className="rec-head-id">
           <div className="rec-head-line">
-            <h1 className="rec-head-name rcd-name" title={客户.name}>{客户.name}</h1>
+            <h1 className="rec-head-name rcd-name" title={头名}>{头名}</h1>
             <Tag className="rcd-tag" title="这位客户不归你，你只负责下面的项目：客户资料只能看，项目照常推进">仅项目</Tag>
           </div>
         </div>

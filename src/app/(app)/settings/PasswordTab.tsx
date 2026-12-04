@@ -18,6 +18,8 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
   const [就地, 提示条] = useSettingsNote();
   const [问后果, 后果框] = useConsequence();
   const [pwdForm] = Form.useForm();
+  // 三格都空时不传 disabled（保存键仍可点）；写过任一格传 false，焦点离开后静默换版不丢掉密码
+  const 改了 = [Form.useWatch("oldPwd", pwdForm), Form.useWatch("newPwd", pwdForm), Form.useWatch("confirm", pwdForm)].some((x) => typeof x === "string" && x.length > 0);
 
   /**
    * 退出一台机器。
@@ -100,6 +102,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
         {/* 原型 st.pwd：写明保存后其他设备会退出（企业版改密码也会让别处下线，actions.ts changeMyPassword）；按钮内转圈防连点、成没成写在按钮上 */}
         {!机器 && <p className="set-pwd-note">保存后，你在其他浏览器和设备上的登录会退出，要用新密码重新登录。</p>}
         <SaveButton
+          disabled={改了 ? false : undefined}
           已保存="密码已更新"
           做={async () => {
             try {

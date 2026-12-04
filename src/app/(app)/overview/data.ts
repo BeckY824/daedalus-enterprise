@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { 签约归属人 } from "@/lib/contract-owner";
 import { 空显 } from "@/lib/empty-value";
 import { 成员选项, dayjs } from "@/lib/utils";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import type { 币种合计 } from "@/lib/currency";
 
@@ -88,11 +89,12 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
         select: {
           id: true,
           name: true,
+          pool: { select: { customerId: true } },
           salesOwner: { select: { id: true, name: true, email: true } },
           channelOwner: { select: { id: true, name: true, email: true } },
           channel: { select: { id: true, name: true } },
           attributionChannel: { select: { id: true, name: true } },
-          attributionCustomer: { select: { id: true, name: true } },
+          attributionCustomer: { select: { id: true, name: true, pool: { select: { customerId: true } } } },
         },
       },
     },
@@ -129,7 +131,7 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
     const 行 = 明细.get(k) ?? [];
     行.push({
       id: c.id,
-      学员: c.customer.name,
+      学员: 公海名打码(c.customer.name, !!c.customer.pool),
       学员id: c.customer.id,
       金额: c.amount,
       日期: c.signedAt.toISOString(),
@@ -182,7 +184,10 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
     bySales: 成员agg(签约销售, "—"),
     byChannelOwner: 成员agg(签约渠道负责人, "无渠道负责人"),
     byChannel: agg((c) => c.customer.channel, "无渠道"),
-    byAttribution: agg((c) => c.customer.attributionChannel ?? c.customer.attributionCustomer, "无归属"),
+    byAttribution: agg((c) => {
+      const a = c.customer.attributionCustomer;
+      return c.customer.attributionChannel ?? (a ? { id: a.id, name: 公海名打码(a.name, !!a.pool) } : null);
+    }, "无归属"),
     未来: { amount: 未到.reduce((s, c) => s + c.amount, 0), count: 未到.length },
     total: { amount: contracts.reduce((s, c) => s + c.amount, 0), count: contracts.length },
     币种,

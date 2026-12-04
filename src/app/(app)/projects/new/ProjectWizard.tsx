@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
@@ -12,6 +14,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { PageHead } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
 import { useMe, 默认负责人 } from "@/lib/me-client";
+import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
 import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容, 带回话 } from "@/lib/form-draft";
 import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
@@ -33,6 +36,7 @@ import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
+import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
@@ -115,7 +119,7 @@ type 稿 = {
     /** 分配方向（企业版，11-18）：市场成员选自动分配时人手动选的内贸 / 外贸；没选 = 按默认（不交，服务端同顺序算）。老草稿里没有 */
     分配方向?: 线 | null;
   };
-  /** 下一步时间（YYYY-MM-DD）：开了超时回收时才有这格、必填；老草稿里没有这格 */
+  /** 下一步时间（YYYY-MM-DD HH:mm，老草稿可能只有日期）：开了超时回收时才有这格、必填；老草稿里没有这格 */
   /** 节点：企业版首条沟通必选（跟进节点 = 项目落在线索阶段哪一步，最多到线索验证）；下一步 = 下一步计划（文字，企业版；开了超时回收时必填，11-05）；团队版没有 */
   跟进: { type: string; method?: string | null; content: string; occurredAt: string; 下一步时间?: string | null; 节点?: string; 下一步?: string | null };
 };
@@ -160,7 +164,7 @@ export type 项目开关 = "关" | "开" | "锁开";
 
 /** 下一步时间快捷（P-界面-34：默认 3 天后，可改） */
 const 下一步快捷 = [{ 叫: "明天", 天: 1 }, { 叫: "3 天后", 天: 3 }, { 叫: "1 周后", 天: 7 }] as const;
-const 几天后 = (天: number) => dayjs().add(天, "day").format("YYYY-MM-DD");
+const 几天后 = 几天后默认钟点;
 
 /** 销售选自动分配的后果（A9）：就地黄条一句，原型 cr.revised 去掉「也收不回来」 */
 const 销售自动分后果 = "分出去后你将看不到这个项目";
@@ -480,10 +484,20 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [已存, set已存] = useState(!!旧);
   const [接着填, set接着填] = useState(!!旧);
 
+  // 发版静默换版：没提交的向导登记着（改 里登记），建好 / 丢掉 / 离开时撤（lib/swap-guard.ts）
+  useEffect(() => () => 撤未提交(全名), [全名]);
+
+  /** 清掉草稿并撤掉「未提交」登记（两句一起做，别分开漏一句） */
+  const 丢稿 = () => {
+    清草稿(全名);
+    撤未提交(全名);
+  };
+
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
       const n = { ...o, [k]: typeof v === "object" && v !== null ? { ...(o[k] as object), ...v } : v } as 稿;
       存草稿(全名, { 稿: n });
+      登记未提交(全名);
       return n;
     });
     set已存(true);
@@ -655,7 +669,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         ...(附件们.length ? { 要传附件: true } : {}),
       });
       if (!r.ok) return void set交错(r.error);
-      清草稿(全名);
+      丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
       const 附件话 = await 传首条附件(r);
@@ -735,7 +749,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true } : {}) });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
-        清草稿(全名);
+        丢稿();
         set建后话({ 话: r.error, 警: false });
         set知道了(() => () => {
           弹窗?.关();
@@ -756,7 +770,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set交错挂靠(名撞 && "撞" in 名撞 ? 名撞.撞 : null);
         return;
       }
-      清草稿(全名);
+      丢稿();
       set建好了(true);
       const 转走 = "转走" in r && !!r.转走;
       // 首条沟通的截图 / 附件：带项目的挂在新项目的首条沟通上；只建客户的首条沟通挂在潜客培育项目上，同样凭票传（企业版才摆挑选）
@@ -786,7 +800,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   const 重来 = () => {
-    清草稿(全名);
+    丢稿();
     setD(新稿());
     set已查(null);
     set撞(null);
@@ -1249,11 +1263,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               <DatePicker
                 className="cr-full"
                 aria-label="下一步时间"
+                {...下一步选择器属性()}
                 status={红("下一步时间")}
-                value={d.跟进.下一步时间 ? dayjs(d.跟进.下一步时间) : null}
+                value={d.跟进.下一步时间 ? dayjs(选择器取值(d.跟进.下一步时间)) : null}
                 disabledDate={(x) => x.isBefore(dayjs(), "day")}
-                onChange={(v) => 改("跟进", { 下一步时间: v ? v.format("YYYY-MM-DD") : null })}
-                placeholder="选一天"
+                onChange={(v) => 改("跟进", { 下一步时间: v ? v.format("YYYY-MM-DD HH:mm") : null })}
+                placeholder="选日期和时间"
               />
               <span className="cr-chips">
                 {下一步快捷.map((k) => (
@@ -1317,7 +1332,7 @@ function 去符号(s: string): string {
  * 企业版查重撞了（P0-7）：把撞到的那条摆出来，并给出口，而不是只说「已存在」。
  * 看不到的客户不给名字（撞号结论 按 看得到 收），写「领取后可见」；在公海的给「去领取」，在同事名下的给「联系负责人」
  */
-function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同 }: {
+export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同 }: {
   查: Extract<查号码结果, { ok: true }>; users: 可选成员[]; 类型: string; 捞回了: (查: 查号码结果) => void; 恢复话?: string; 恢复了?: (查: 查号码结果, 提示?: string, 已不在?: boolean) => void;
   渠道?: string | null; 触点?: string | null; 领成了?: (话: string) => void; 附件们?: File[]; 协同?: React.ReactNode;
 }) {
@@ -1335,7 +1350,8 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
   // 是自己退回公海的也给（服务端只在他是客户创建人时说 市场可领，用户 11-19「仅对创建人豁免」）
   const 市场领 = 在公海 && !!查.市场可领;
   // 自己退回公海的：企业版原负责人看不到也领不回，「打开它」「去领取」都走不通，不摆（11-03 B7-3）
-  const 我退的 = 在公海 && !!查.原负责人是我 && !市场领;
+  const 销售领 = 在公海 ? 查.销售可领 : undefined;
+  const 我退的 = 在公海 && !!查.原负责人是我 && !市场领 && !销售领;
   const 负责人 = 撞?.salesOwnerName ?? "";
   // 负责人已离职（11-03 C4-5）：不叫人找他，指他的直属上级（没有就系统管理员）
   const 离职找 = 撞?.负责人已离职找 ?? "";
@@ -1343,25 +1359,27 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
   // 企业版登录名放在 email 列里、多半不是邮箱（11-03 A2-6）：像邮箱的才给复制键，不然只写名字
   const 同名 = users.filter((u) => u.name === 负责人);
   const 邮箱 = 同名.length === 1 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(同名[0].email ?? "") ? 同名[0].email : "";
+  // 全站一行：客户行放不下「…」，悬停看全文（title）
+  const 客户行全文 = [
+    `${撞?.name ?? "领取后可见"}${撞?.school ? ` · ${撞.school}` : ""}`,
+    在公海 ? "在公海" : 查.状态 === "我的通讯录已有" ? "在你名下" : 查.挂靠 ? `负责人：${负责人说法({ ...查.挂靠.负责人, 离职找: undefined })}` : `负责人：${负责人}${离职找 ? "（已离职）" : ""}`,
+    // 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数），服务端不是市场成员不带
+    ...(查.在推个数 != null ? [查重提示.在推个数(查.在推个数)] : []),
+    ...(查.归属地 ? [`归属地：${查.归属地}`] : []),
+  ].join(" · ");
   return (
     <Alert
+      className="prop-claim-card"
       type={在公海 ? "warning" : "error"}
       showIcon
-      title={去符号(恢复话 ?? 查.提示)}
+      title={<span title={去符号(恢复话 ?? 查.提示)}>{去符号(恢复话 ?? 查.提示)}</span>}
       description={
         <div>
-          <div>
-            {撞?.name ?? "领取后可见"}
-            {撞?.school ? ` · ${撞.school}` : ""}
-            {" · "}
-            {在公海 ? "在公海" : 查.状态 === "我的通讯录已有" ? "在你名下" : 查.挂靠 ? `负责人：${负责人说法({ ...查.挂靠.负责人, 离职找: undefined })}` : `负责人：${负责人}${离职找 ? "（已离职）" : ""}`}
-            {/* 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数），服务端不是市场成员不带 */}
-            {查.在推个数 != null ? ` · ${查重提示.在推个数(查.在推个数)}` : ""}
-            {查.归属地 ? ` · 归属地：${查.归属地}` : ""}
-          </div>
+          <div className="prop-claim-line" title={客户行全文}>{客户行全文}</div>
           <Space size={8} style={{ marginTop: 8 }} wrap>
             {撞?.id && !我退的 && <Link href={`/customers/${撞.id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
             {我退的 && <span style={{ color: "var(--text-muted)" }}>是你退回公海的，{原负责人不能领回提示}</span>}
+            {销售领 && <SalesClaimKey 客户id={销售领} 领了={领成了} />}
             {市场领 && (
               <DedupeClaimKey
                 类型={类型} 值={查.值} 客户id={撞?.id} 渠道={{ id: 渠道 }} 触点={触点}
@@ -1369,12 +1387,12 @@ function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠
                 领了={领成了}
               />
             )}
-            {在公海 && !我退的 && !市场领 && (() => {
+            {在公海 && !我退的 && !市场领 && !销售领 && (() => {
               const 公海去 = 公海查重链接(撞);
               return (
                 <>
                   <Link href={公海去 ?? "/pool"}><Button size="small">去领取</Button><LinkPending /></Link>
-                  {!公海去 && <span className="muted">在公海页可勾选「显示历史导入」或按客户编号查找</span>}
+                  {!公海去 && <span className="muted">在公海页勾选「显示历史导入」查找</span>}
                 </>
               );
             })()}

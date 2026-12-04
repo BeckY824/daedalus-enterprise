@@ -15,7 +15,7 @@ import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 两位, 低于底价, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "../commission-actions";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "../actions";
-import { 线下结清文案, 待判定文案 } from "@/lib/project/commission-offline-words";
+import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project/commission-offline-words";
 import SaveButton from "@/components/SaveButton";
 import CountUp from "@/components/CountUp";
 import { 跑给按钮, 框里原因, type 跑法 } from "./detail-note";
@@ -40,7 +40,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
-    <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+    <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">项目底价</span>
@@ -48,12 +48,18 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <Space.Compact>
             <AmountInput aria-label="项目底价" min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => set底价(v ?? null)} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
-            <SaveButton type="default" disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, () => 存项目底价(projectId, 底价))}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
+            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, () => 存项目底价(projectId, 底价))}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : "项目底价由项目负责人填"}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
       </div>
+      {t.异常不计 && (
+        <div className="pd-cm-row" data-testid="commission-exception">
+          <span className="pd-cm-k">提成</span>
+          <span className="pd-cm-desc" title={异常不计文案}>{异常不计文案}</span>
+        </div>
+      )}
       {t.线下结清 && (
         <div className="pd-cm-row" data-testid="commission-offline">
           <span className="pd-cm-k">提成</span>
@@ -81,7 +87,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           )}
         </div>
       )}
-      {!t.线下结清 && !t.待判定 && (
+      {!t.线下结清 && !t.待判定 && !t.异常不计 && (
         <>
       {/* 没填底价的提示挪到项目头部常驻（E-560，ProjectDetail 底价标）：卡里不再重复一条 */}
       <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>

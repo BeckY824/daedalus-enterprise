@@ -122,6 +122,13 @@ describe("客户详情的项目区", () => {
     expect(h).toContain("项目甲");
     expect(h).toContain("项目已转给 某人，这里不能再退回。请找现在的负责人 某人");
     expect(h).not.toContain("<button");
+    const 待下一步 = "请找现在的负责人 某人，请他在项目画像里直接改；你已提异议，等裁定：到「转让与合并异议」页看进度";
+    const 待 = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: 待下一步, 待裁定: true }] })!);
+    expect(待).toContain("你已提异议，等裁定");
+    expect(待).toContain('href="/objections"');
+    expect(待).not.toContain("?o=");
+    const 可 = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: "有争议走异议：到「转让与合并异议」页点「提异议」", 异议id: "ob1" }] })!);
+    expect(可).toContain('href="/objections?o=ob1"');
   });
 
   it("没有项目：页签空、当前 null（空状态）", async () => {

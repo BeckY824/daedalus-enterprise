@@ -160,7 +160,7 @@ describe("今天到期才提醒", () => {
 
   it("项目下一步：给项目负责人，指向项目", async () => {
     const p = await 项目({ ownerId: 乙, nextStepAt: 京("2026-11-02 16:00"), nextStepText: "发方案" });
-    await 到期提醒扫一遍(今早);
+    await 到期提醒扫一遍(京("2026-11-02 16:00")); // F-062：到了下一步的时刻才发
     expect(await 通知们()).toMatchObject([{ userId: 乙, kind: "跟进到期", link: `/projects/${p.id}`, dedupeKey: `due:next:${p.id}:2026-11-02` }]);
     expect((await 通知们())[0].body).toContain("发方案");
   });
@@ -535,7 +535,7 @@ describe("提醒时点与北京跨日", () => {
     await 项目({ nextStepAt: new Date("2026-11-02T16:00:00Z") });
     const 零点那个 = await 项目({ nextStepAt: new Date("2026-11-01T16:00:00Z") }); // 北京 11-02 00:00
     const 昨天的 = await 项目({ nextStepAt: new Date("2026-11-01T15:59:59Z") }); // 北京 11-01 23:59:59，算昨天
-    await 到期提醒扫一遍(京("2026-11-02 09:00"));
+    await 到期提醒扫一遍(new Date("2026-11-02T15:59:59Z")); // 北京 23:59:59：F-062 起项目下一步到时刻才发，当天最晚那个也到了
     expect((await 钥匙们()).sort()).toEqual([`due:next:${零点那个.id}:2026-11-02`, `due:next:${当天.id}:2026-11-02`, `overdue:next:${昨天的.id}:2026-11-01`].sort());
   });
 
@@ -802,5 +802,33 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
     expect(正文).toContain("等 7 条");
     expect(正文).not.toContain("13812345678");
     expect(正文.match(/^\d+\. /gm)).toHaveLength(5);
+  });
+});
+
+describe("F-062：项目下一步按有效时刻发（默认北京 08:30，可设时刻）", () => {
+  it("老数据北京 00:00 = 08:30：08:29 不发、08:30 发", async () => {
+    const p = await 项目({ nextStepAt: 京("2026-11-02 00:00") });
+    expect(await 到期提醒扫一遍(京("2026-11-02 08:29"))).toBe(0);
+    expect(await 到期提醒扫一遍(京("2026-11-02 08:30"))).toBe(1);
+    expect(await 钥匙们()).toEqual([`due:next:${p.id}:2026-11-02`]);
+  });
+
+  it("设了 15:00：14:59 不发、15:00 发；同日改成别的钟点不重发", async () => {
+    const p = await 项目({ nextStepAt: 京("2026-11-02 15:00") });
+    expect(await 到期提醒扫一遍(京("2026-11-02 14:59"))).toBe(0);
+    expect(await 到期提醒扫一遍(京("2026-11-02 15:00"))).toBe(1);
+    await prisma.project.update({ where: { id: p.id }, data: { nextStepAt: 京("2026-11-02 17:00") } });
+    expect(await 到期提醒扫一遍(京("2026-11-02 17:05"))).toBe(0);
+    expect(await 钥匙们()).toEqual([`due:next:${p.id}:2026-11-02`]);
+  });
+
+  it("08:30–09:00 只发项目下一步；计划和昨天逾期那档等 09:00", async () => {
+    await 计划();
+    const 昨 = await 项目({ nextStepAt: 京("2026-11-01 10:00") });
+    const 今 = await 项目({ nextStepAt: 京("2026-11-02 08:30") });
+    expect(await 到期提醒扫一遍(京("2026-11-02 08:45"))).toBe(1);
+    expect(await 钥匙们()).toEqual([`due:next:${今.id}:2026-11-02`]);
+    expect(await 到期提醒扫一遍(京("2026-11-02 09:00"))).toBe(2); // 计划到期 + 昨天逾期
+    expect((await 钥匙们()).some((k) => k === `overdue:next:${昨.id}:2026-11-01`)).toBe(true);
   });
 });

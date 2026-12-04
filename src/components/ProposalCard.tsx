@@ -2,6 +2,8 @@
 
 import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
@@ -47,6 +49,7 @@ import { 画像入口名 } from "@/lib/project/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
+import SalesClaimKey from "@/app/(app)/customers/SalesClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
 import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
@@ -109,7 +112,7 @@ const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字�
 type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文: string };
 /** 补画像回执里每一项的去向：已退回 / 写入后又被人改过（不能退）；没有 = 还在，可以单独退回 */
 type 画像项态 = Record<string, 项去向>;
-type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
+type 落印回执 = { at: string; 撤销?: 撤销凭据; 画像项?: 画像回执项[]; 项态?: 画像项态; /** 「又改过」各项的下一步（键 → 一句，服务端算的） */ 项说明?: Record<string, string>; /** 项目管不了了（转走 / 进公海）：写原因 + 下一步，不出退回按钮 */ 项目指引?: { 状态: string; 下一步: string; 可看?: boolean; 异议id?: string; 待裁定?: boolean }; 项目?: string; 推进?: string; 提示?: string; 直达?: Record<string, string> };
 
 /**
  * 卡片报给外面的状态（2026-11-15）：首页那一轮靠它知道还有没有「等你确认」的，
@@ -212,6 +215,7 @@ export default function ProposalCard({
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 市场成员撞上公海里的客户（F-016）：错误旁边摆「领取并记沟通」 */
   const [公海号, set公海号] = useState<{ 类型: string; 值: string } | null>(null);
+  const [公海销售号, set公海销售号] = useState<{ 类型: string; 值: string; 客户id: string } | null>(null);
   /** 销售撞上公海里的客户：带搜索词的公海直达链接，防止历史导入默认隐藏后跳公海找不到 */
   const [公海去, set公海去] = useState<string | null>(null);
   // 撞上公海里已标无效的客户（X-137）：有恢复权限的给「恢复有效」
@@ -317,6 +321,7 @@ export default function ProposalCard({
     setErr("");
     set回收站号(null);
     set公海号(null);
+    set公海销售号(null);
     set公海去(null);
     set无效号(null);
     set同事号(null);
@@ -372,6 +377,7 @@ export default function ProposalCard({
     setErr(给人看的错(r.error, "没写进去，可以再点一次", "AI 卡"));
     set回收站号(r.回收站号 ?? null);
     set公海号(r.公海号 ?? null);
+    set公海销售号(r.公海销售号 ?? null);
     set公海去(r.公海去 ?? null);
     set无效号(r.无效号 ?? null);
     set同事号(r.同事号 ?? null);
@@ -567,7 +573,7 @@ export default function ProposalCard({
         {落印?.项目指引 && 落印.项目 && 落印.画像项?.some((x) => !落印.项态?.[x.键]) && (
           <>
             <span className="muted" data-testid="prop-done-pool">{落印.项目指引.状态}</span>
-            <ProfileUndoHint 话={落印.项目指引.下一步} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
+            <ProfileUndoHint 话={落印.项目指引.下一步} 异议id={落印.项目指引.异议id} 待裁定={落印.项目指引.待裁定} projectId={落印.项目} 客户={draft.customerId || undefined} 不链画像={落印.项目指引.可看 === false} testid="prof-undo-hint-project" />
           </>
         )}
         {撤错 && (
@@ -879,11 +885,12 @@ export default function ProposalCard({
               <Field label={企卡 || 要下一步 ? "下一步时间" : "下一步"}>
                 <DatePicker
                   size="small"
-                  style={{ width: 130 }}
-                  format="YYYY-MM-DD"
+                  aria-label="下一步时间"
+                  {...下一步选择器属性()}
+                  style={{ width: 170 }}
                   disabledDate={(d) => d.isBefore(dayjs(), "day")}
-                  value={draft.nextAt ? dayjs(draft.nextAt) : null}
-                  onChange={(d) => setDraft({ ...draft, nextAt: d ? d.format("YYYY-MM-DD") : "" })}
+                  value={draft.nextAt ? dayjs(选择器取值(draft.nextAt)) : null}
+                  onChange={(d) => setDraft({ ...draft, nextAt: d ? d.format("YYYY-MM-DD HH:mm") : "" })}
                 />
               </Field>
             )}
@@ -998,10 +1005,38 @@ export default function ProposalCard({
           )}
           {公海号 && (
             <div className="prop-err-act">
-              <DedupeClaimKey 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={() => router.refresh()} />
+              {/* 没开分配方式选项时这一格是空、卡上仍有负责人：和 apply.ts 一样算指定了人 */}
+              <DedupeClaimKey 卡上指定了人={draft.kind === "add_lead" && (draft.分配方式 === 0 || draft.分配方式 === undefined) && !!draft.ownerId} 类型={公海号.类型} 值={公海号.值} 渠道={{ 名: 要提交的.kind === "add_lead" ? 要提交的.source : null }} 带来的附件={要存截图 && 截图们 ? 截图们 : null} 领了={(话) => {
+                // 领成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认（再点会走同号再次录入，给自己发邀请、给原负责人加误报待办，F-061）
+                set公海号(null);
+                set公海销售号(null);
+                const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
+                set落印(回执);
+                if (记号) 记下回执(记号, 回执);
+                set刚("落印");
+                setErr("");
+                setState("done");
+                router.refresh();
+              }} />
             </div>
           )}
-          {公海去 && !公海号 && (
+          {公海销售号 && (
+            <div className="prop-err-act">
+              <SalesClaimKey 客户id={公海销售号.客户id} 领了={(话) => {
+                // 领成了：这条已经落地，卡片置已处理（收成回执），不留可点的确认（再点会走同号再次录入，给自己发邀请、给原负责人加误报待办，F-061）
+                set公海号(null);
+                set公海销售号(null);
+                const 回执: 落印回执 = { at: dayjs().format("HH:mm"), ...(话 ? { 提示: 话 } : {}) };
+                set落印(回执);
+                if (记号) 记下回执(记号, 回执);
+                set刚("落印");
+                setErr("");
+                setState("done");
+                router.refresh();
+              }} />
+            </div>
+          )}
+          {公海去 && !公海号 && !公海销售号 && (
             <div className="prop-err-act">
               <Link href={公海去}><Button size="small">去公海页查看</Button><LinkPending /></Link>
             </div>

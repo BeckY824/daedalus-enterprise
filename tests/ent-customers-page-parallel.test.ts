@@ -258,6 +258,23 @@ describe("E-797 第 1 条：公海里有 N 位匹配 = 公海页同一个查询�
       expect(p.公海里匹配, 角色).toBe(0);
     }
   });
+  it("E-829：搜到的公海客户里有历史导入隐藏批：N 不含隐藏批，另给被藏掉的数（各角色和公海页一致）", async () => {
+    const 隐 = await prisma.customer.create({ data: { name: "海里藏起甲", phone: "", salesOwnerId: 人们.总管理.id, lastFollowAt: new Date("2026-11-14T00:00:00Z") } });
+    await prisma.customerPool.create({ data: { customerId: 隐.id, userId: null, reason: "手动", at: new Date("2026-11-14T00:00:00Z") } });
+    await prisma.project.create({ data: { name: "藏起项目", customerId: 隐.id, ownerId: 人们.总管理.id, creatorId: 人们.总管理.id, pooledAt: new Date("2026-11-14T00:00:00Z"), historyHideAt: new Date("2026-12-10T00:00:00Z") } });
+    let 验了 = 0;
+    for (const 角色 of ["销售", "销售管理", "总管理", "系统管理员"]) {
+      const 全 = await 打开({ keyword: "海里" }, 人们[角色]);
+      if (全.rows.length > 0) continue;
+      验了++;
+      expect(全.公海里隐藏, `${角色}/海里`).toBe(1);
+      expect(全.公海里匹配, `${角色}/海里`).toBe(await 公海页总数(人们[角色], "海里"));
+      const 只藏 = await 打开({ keyword: "藏起甲" }, 人们[角色]);
+      expect([只藏.公海里匹配, 只藏.公海里隐藏], `${角色}/藏起甲`).toEqual([0, 1]);
+    }
+    expect(验了).toBeGreaterThan(0);
+    expect((await 打开({ keyword: "无此人" }, 人们.总管理)).公海里隐藏).toBe(0);
+  });
   it("没关键词、只带别的筛选（等级）0 条：公海页筛不了这个条件，不提示", async () => {
     expect((await 打开({ level: "A" }, 人们.总管理)).公海里匹配).toBe(0);
   });

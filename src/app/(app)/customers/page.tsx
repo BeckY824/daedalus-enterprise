@@ -279,8 +279,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 统一公海兜底 = !!(企业版() && b.projectMode);
   // 公海页只认关键词：没关键词、又带着别的筛选（等级、国家……）的，点过去也筛不了，不提示；没关键词也没筛选（「我参与的」0 条）点过去就是整个公海，照提示
   const 公海页接得住 = !!sp.keyword?.trim() || !兜底有条件;
+  const 统一公海搜到 = 可能兜底 && total === 0 && 统一公海兜底 && 公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : null;
+  // 公海页默认不含已隐藏的历史导入（E-829）：这里同一个数，旁边标「不含已隐藏的 N 位」
+  const 公海里隐藏 = 统一公海搜到?.隐藏数 ?? 0;
   const 公海里匹配 = 可能兜底 && total === 0 && 统一公海兜底
-    ? (公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : 0)
+    ? (统一公海搜到?.总数 ?? 0)
     : 可能兜底 && total === 0 && 公海总数
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
@@ -525,6 +528,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       */
       客户页签={客户页签归属({ 业务员: !!业务员, 在团队: !!读团队() })}
       公海里匹配={公海里匹配}
+      公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
       旧职位={[...new Set(旧职位)]}
       国家们={用着的国家.filter(Boolean)}

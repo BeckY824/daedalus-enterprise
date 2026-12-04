@@ -36,6 +36,8 @@ import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
+import { 我刚领取新建 } from "./dedupe-claim";
+export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
 const 重点标题 = `${同号标题}（来源不同）`;
@@ -206,6 +208,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (!目标.走) return { 走: false, 原因: 目标.原因 };
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;
+  if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
   // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。
   // 10 分钟内同人同号再点（已记过）不再换，免得同一次录入换两回；换了以后留痕写在换人后的项目上、按新负责人通知
   let 自动分配: { 原: string; 新: string } | undefined;
