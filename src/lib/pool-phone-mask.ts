@@ -18,9 +18,9 @@ import { 含词 } from "@/lib/search-terms";
 const 手机 = /^1[3-9]\d{9}$/;
 const 星 = "****";
 
-/** 去掉空格、横线、括号，留下 + 和数字 */
+/** 去掉空格、横线、括号（含全角），留下 + 和数字 */
 function 紧凑(s: string): string {
-  return s.replace(/[\s\-().]/g, "");
+  return s.replace(/[\s\-().（）]/g, "");
 }
 
 /** 号码类（电话、手机、座机、WhatsApp、传真）按形状打码；种类给 landline / fax 时一律按座机认 */
