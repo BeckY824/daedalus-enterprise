@@ -31,7 +31,7 @@ import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/s
 import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
-import { 向导查号码, 查客户名, type 查号码结果 } from "../../customers/number-actions";
+import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
@@ -550,7 +550,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set名查中(true);
     set查错("");
     try {
-      const r = await 查客户名(名, undefined, "建档向导");
+      const r = await 向导查客户名(名, undefined);
       if (!r.ok) { set查错(r.error); return false; }
       set名查({ 名, 撞: r.撞 ?? null, 提示: r.撞 ? r.提示 : "" });
       return !r.撞;

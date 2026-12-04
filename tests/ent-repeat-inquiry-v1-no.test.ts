@@ -134,13 +134,13 @@ describe("确认重复咨询：建档向导来源材料兜底（服务端认来�
 describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账行也记来源（E-850 审查必改 4）", () => {
   const 材料齐 = { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" };
 
-  it("向导客户名查重（来源 建档向导）撞上同名客户：台账行 entry=建档向导；点「是」不带材料 → 拒、带齐 → 过；不带来源的查客户名不记", async () => {
-    const { 查客户名 } = await import("@/app/(app)/customers/number-actions");
+  it("向导查客户名撞上同名客户：台账行 entry=建档向导；点「是」不带材料 → 拒、带齐 → 过；不带来源的查客户名不记", async () => {
+    const { 查客户名, 向导查客户名 } = await import("@/app/(app)/customers/number-actions");
     const 普 = await 查客户名("编的客户甲", undefined);
     expect(普).toMatchObject({ ok: true, 撞: { 撞: { 键类型: "客户名" } } });
     expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人 } })).entry).toBeNull();
     await prisma.entDupeHit.deleteMany();
-    const r = await 查客户名("编的客户甲", undefined, "建档向导");
+    const r = await 向导查客户名("编的客户甲", undefined);
     const 撞号id = (r as { ok: true; 撞: { 撞: { 撞号id: string | null } } }).撞.撞.撞号id!;
     expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: 撞号id } })).entry).toBe("建档向导");
     expect(await 确认重复咨询(撞号id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "" })).toMatchObject({ ok: false });
