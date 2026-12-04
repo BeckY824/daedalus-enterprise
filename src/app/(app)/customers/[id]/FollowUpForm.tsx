@@ -39,7 +39,7 @@ import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出 } from "@/components/FollowMeaningLine";
+import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
 import { 附件of } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
@@ -642,6 +642,7 @@ export default function FollowUpForm({
       participants: v.participants ?? null,
       // 经 AI 解析过才带原文：手工写的跟进没有"原文"这个概念
       sourceText: !record?.id && extras ? aiText : null,
+      ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
         plan: !只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null,
@@ -818,8 +819,9 @@ export default function FollowUpForm({
   const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
     : 意义话of({ 内容, 类型: type, 标题: record?.title, 附件: 附件of(附件们) }, 判定);
   // E-843：新记的沟通下面再挂实时状态条（拦的那句 + 状态条并存）；改已有的不挂
-  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话} /> : null;
-  const 内容提示 = 意义话 || 状态条 ? <>{意义话 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
+  const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title);
+  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} /> : null;
+  const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
   const showAi = aiEnabled && !record?.id;

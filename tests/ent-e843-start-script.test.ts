@@ -19,7 +19,8 @@ describe("ent-first-valid-start.ts", () => {
     const d = new DatabaseSync(库);
     d.exec(`
       CREATE TABLE "Setting" ("key" TEXT NOT NULL PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" DATETIME NOT NULL);
-      CREATE TABLE "Project" ("id" TEXT PRIMARY KEY, "ownerId" TEXT, "creatorId" TEXT, "phase" TEXT, "result" TEXT, "deletedAt" DATETIME, "replyStartAt" DATETIME, "replyEndAt" DATETIME, "createdAt" DATETIME);
+      CREATE TABLE "Project" ("id" TEXT PRIMARY KEY, "ownerId" TEXT, "creatorId" TEXT, "phase" TEXT, "result" TEXT, "deletedAt" DATETIME, "replyStartAt" DATETIME, "replyEndAt" DATETIME, "createdAt" DATETIME, "importedAt" DATETIME);
+      CREATE TABLE "EntMember" ("userId" TEXT PRIMARY KEY, "bizRole" TEXT);
       CREATE TABLE "ProjectNodeLog" ("id" TEXT PRIMARY KEY, "projectId" TEXT, "userId" TEXT, "kind" TEXT, "toOwnerId" TEXT, "at" DATETIME);
       CREATE TABLE "EntReplyOverdue" ("projectId" TEXT PRIMARY KEY, "anchorAt" DATETIME, "holderId" TEXT, "since" DATETIME, "overdueAt" DATETIME, "overdue2At" DATETIME, "stoppedAt" DATETIME, "updatedAt" DATETIME);
     `);
@@ -27,6 +28,7 @@ describe("ent-first-valid-start.ts", () => {
       d.prepare('INSERT INTO "Project" (id, ownerId, creatorId, phase, replyEndAt, createdAt) VALUES (?,?,?,?,?,?)').run(id, o.owner ?? "u1", o.creator ?? "u1", o.phase ?? "线索", o.reply ? 毫("2026-12-04 15:00") : null, o.created);
       d.prepare('INSERT INTO "EntReplyOverdue" (projectId, anchorAt, holderId, since, overdueAt, stoppedAt, updatedAt) VALUES (?,?,?,?,?,?,?)').run(id, o.anchor, o.owner ?? "u1", o.anchor, o.overdue ?? null, o.stopped ? 1 : null, 1);
     };
+    for (const [u, r] of [["u1", "sales"], ["m1", "sales"], ["boss", "sales"], ["mk", "marketing_mgr"], ["u2", "sales_mgr, sales"]]) d.prepare('INSERT INTO "EntMember" VALUES (?,?)').run(u, r);
     const t = 毫("2026-12-04 09:00");
     建("自建", { created: t, anchor: t, overdue: t + 4 * 3600_000 });
     建("自领", { creator: "m1", created: t - 1e7, anchor: t });
@@ -34,6 +36,12 @@ describe("ent-first-valid-start.ts", () => {
     建("分来的", { creator: "boss", created: t - 1e7, anchor: t });
     建("约了回复", { created: t, anchor: t, reply: true });
     建("已停", { created: t, anchor: t, stopped: true });
+    建("导入件", { created: t, anchor: t });
+    d.prepare('UPDATE "Project" SET importedAt = ? WHERE id = ?').run(t, "导入件");
+    建("非销售", { owner: "mk", creator: "mk", created: t, anchor: t });
+    建("多角色销售", { owner: "u2", creator: "u2", created: t, anchor: t });
+    建("接手人", { created: t, anchor: t });
+    d.prepare('UPDATE "EntReplyOverdue" SET since = ? WHERE projectId = ?').run(t + 3600_000, "接手人");
     建("别阶段", { created: t, anchor: t, phase: "商机" });
     d.close();
 
@@ -46,9 +54,12 @@ describe("ent-first-valid-start.ts", () => {
       return { 启: 启 ? (JSON.parse(启.value) as string) : null, 链 };
     };
 
-    const 空 = 跑("--dry-run");
-    expect(空.会重置的链).toBe(2);
-    expect(空.项目ids.sort()).toEqual(["自建", "自领"]);
+    const 日志 = path.join(dir, "改前.log");
+    const 空 = 跑("--dry-run", "--log", 日志);
+    expect(fs.readFileSync(日志, "utf8")).toContain('"projectId":"自建"');
+    expect(fs.readFileSync(日志, "utf8")).toContain('"overdueAt"');
+    expect(空.会重置的链).toBe(3);
+    expect(空.项目ids.sort()).toEqual(["多角色销售", "自建", "自领"]);
     expect(读().启).toBeNull();
     expect(读().链["自建"].overdueAt).toBe(t + 4 * 3600_000); // 空跑没动
 
@@ -59,7 +70,7 @@ describe("ent-first-valid-start.ts", () => {
     const 起 = new Date(启!).getTime();
     expect(链["自建"]).toMatchObject({ since: 起, overdueAt: null });
     expect(链["自领"].since).toBe(起);
-    for (const k of ["分来的", "约了回复", "已停", "别阶段"]) expect(链[k].since, k).toBe(t);
+    for (const k of ["分来的", "约了回复", "已停", "别阶段", "导入件", "非销售"]) expect(链[k].since, k).toBe(t);
 
     expect(跑().结果).toBe("已存在，未覆盖、链未重置");
     expect(读().启).toBe(启);

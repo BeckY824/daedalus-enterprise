@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { Alert } from "antd";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 默认占位词, 首条状态of, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
+import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 判沟通无意义, 默认占位词, 首条状态of, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 
 /**
  * 记沟通的内容框下面那一行（F-052）：边写边判，判为无意义（一期：不足 4 个字）时说「这样写会被判为无意义，不能保存：不足 4 个字，还差 N 个字」；
@@ -90,9 +90,18 @@ export function 首条状态条要出(内容: string | null | undefined, 类型:
   if (类型 && 不算沟通的类型.includes(类型)) return false;
   return hasVisibleText(内容) || !!(附件?.录音通话 || 附件?.聊天记录文件 || 附件?.图片);
 }
-export function 首条状态条({ 内容, 类型, 判定, 附件, 并存 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean }) {
+/** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（末尾带「，不能保存」），不出两条相近的话 */
+export function 拦与状态同因(内容: string | null | undefined, 类型: string | null | undefined, 判定: 判定须知, 附件?: 沟通附件, 标题?: string | null): boolean {
+  if (!判定.拦 || !首条状态条要出(内容, 类型, 附件)) return false;
+  const 拦 = 判沟通无意义(内容, 类型, { 附件, 标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 });
+  if (!拦.无意义 || !拦.种 || !hasVisibleText(内容)) return false;
+  const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
+  return !状.算 && 状.种 === 拦.种;
+}
+export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件 });
+  if (同因拦 && !状.算) return <Alert type="warning" showIcon role="note" data-testid="follow-meaning" title={`${状.话}，不能保存`} />;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
   return <Alert type="warning" showIcon role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
 }
@@ -111,7 +120,9 @@ export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件
   const 用 = 判定 ?? 共用;
   const 话 = 意义话of({ ...p, 附件 }, 只提示 ? { ...用, 拦: false } : 用);
   if (说结果) {
-    const 拦话 = !只提示 && 话 && 话.includes("不能保存") ? 话 : null;
+    const 拦了 = !只提示 && 用.拦 && 判沟通无意义(p.内容, p.类型, { 附件, 标题: p.标题, 占位词: 用.占位词, 敷衍词: 用.敷衍词, 门槛: 用.门槛 }).无意义;
+    const 拦话 = 拦了 && 话 ? 话 : null;
+    if (拦话 && 拦与状态同因(p.内容, p.类型, 用, 附件, p.标题)) return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 同因拦 />;
     if (拦话) return <><MeaningNote 话={拦话} /><首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} 并存 /></>;
     return <首条状态条 内容={p.内容} 类型={p.类型} 判定={用} 附件={附件} />;
   }

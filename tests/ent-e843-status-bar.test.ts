@@ -12,11 +12,17 @@ const 判定 = { 拦: true, 占位词: 默认占位词, 敷衍词: ["好的", "�
 const 画 = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(FollowMeaningLine, { 判定, 类型: "PHONE", ...p } as never));
 
 describe("状态条挂入口", () => {
-  it("服务端会拦的入口（说结果、不是只提示）：拦的那句和状态条并存，testid 不同", () => {
+  it("服务端会拦的入口（说结果、不是只提示）：拦的原因和状态条同一个原因，只出一句（状态条那句末尾带「，不能保存」）", () => {
     const h = 画({ 内容: "开店的事", 说结果: true });
     expect(h).toContain('data-testid="follow-meaning"');
-    expect(h).toContain("不能保存");
-    expect(h).toContain('data-testid="follow-first-status"');
+    expect(h).toContain("还差 6 个字，暂不算，不能保存");
+    expect(h).not.toContain("follow-first-status");
+    expect(h).not.toContain("这样写会被判为无意义");
+    expect(h.match(/还差 6 个字/g)?.length).toBe(1);
+  });
+  it("拦的开关关着：只有状态条，没有「不能保存」", () => {
+    const h = 画({ 内容: "开店的事", 说结果: true, 判定: { ...判定, 拦: false } });
+    expect(h).not.toContain("不能保存");
     expect(h).toContain("还差 6 个字");
   });
   it("只提示的入口：只有状态条，testid 照旧 follow-meaning", () => {
