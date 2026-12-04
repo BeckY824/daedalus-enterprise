@@ -341,11 +341,13 @@ export async function 重复咨询收回公海(令牌: unknown, customerId: stri
   if (在推们.some((x) => !(能进公海的阶段 as readonly string[]).includes(x.phase))) return { ok: false, error: "名下有订单阶段的项目，不能收回公海", 拦: true };
   if ((await 看全部(() => 交接中的客户([customerId]))).size) return { ok: false, error: "客户正在移交，不能收回公海", 拦: true };
   if ((await 看全部(() => 客户验证中不能放公海(prisma, [customerId]))).size) return { ok: false, error: "名下有线索在验证中，不能收回公海", 拦: true };
+  // 同事（负责人不是客户负责人）名下有在推项目：同手动放回，不能连同事的项目一起收进公海，拦下 = 退回活跃支
+  if ((await 看全部(() => 有同事在推的客户(prisma, [{ id: c.id, salesOwnerId: c.salesOwnerId }]))).size) return { ok: false, error: "名下有同事在推的项目，不能收回公海", 拦: true };
   await 钉住老签约();
   const 项目 = await 查完再写((tx) => 放进公海连项目(tx, [{ id: c.id, salesOwnerId: c.salesOwnerId }], 系统操作人.id, 原因));
   忘掉企业版范围();
   await 进公海挂靠通知([c.id]);
-  await 记退回([c.id], 1);
+  // 系统收回不记客户退回次数（poolReturns 只数人主动放回，公海里「第几次」「累计」的分类靠它）
   await recordAudit({ user: 系统操作人, action: "pool", entity: "Customer", entityId: c.id, summary: `重复咨询触发自动收回公海：${原因}`, detail: { 原因, 原负责人: c.salesOwnerId, 项目 } });
   return { ok: true, 项目, 原负责人: c.salesOwnerId };
 }

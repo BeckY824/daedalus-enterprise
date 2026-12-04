@@ -22,7 +22,7 @@ import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources"
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
+import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
@@ -115,9 +115,9 @@ export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示
 
 /**
  * 撞号确认卡「这次是不是重复咨询」（E-850 v1，取代「申请挂靠」）：是 → 记台账并按客户当前状态走分支（活跃 / 沉睡 · 即将回收 / 公海）；
- * 否 → 理由必填，记台账后放行新建。和新建同一道挡：没业务角色、只读管理员不行。不在公海的客户才有这张卡（公海照领取 / 分配走）
+ * 材料 = 这次录入的渠道、联系人、原文（备注），服务端规整后随沟通推给负责人。否 → 理由必填，记台账后放行新建。和新建同一道挡：没业务角色、只读管理员不行。不在公海的客户才有这张卡（公海照领取 / 分配走）
  */
-export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string, 材料?: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null }): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: false, error: "企业版才有重复咨询确认" };
@@ -129,7 +129,7 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     if (!是) return { ok: true, 提示: "已记下「不是同一客户」的理由，可以继续新建", 可新建: true };
     const 行 = await prisma.entDupeHit.findFirst({ where: { id: 撞号id, userId: me.id }, select: { customerId: true, keyType: true } });
     if (!行) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
-    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`);
+    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`, new Date(), 规整材料(材料));
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
     return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }

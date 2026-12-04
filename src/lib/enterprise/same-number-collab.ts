@@ -220,8 +220,11 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       const 来源 = await 这次来源(prisma, 录入);
       const 行 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
       const r = await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: 来源 || null, 原文: 录入.内容 ?? null });
-      if (行) await prisma.entDupeHit.updateMany({ where: { id: 行.id, repeatChoice: null }, data: { repeatChoice: "确认重复咨询" } });
-      return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: r.提示, 已记过: false, 邀请: "不用", followUpId: "" };
+      // 没推出去（没有可推的人）：不回「走: true」，免得这条录入整条消失，往下走原来的同号记录路径
+      if (r.已推) {
+        if (行) await prisma.entDupeHit.updateMany({ where: { id: 行.id, repeatChoice: null }, data: { repeatChoice: "确认重复咨询" } });
+        return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: r.提示, 已记过: false, 邀请: "不用", followUpId: "" };
+      }
     }
   }
   // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。

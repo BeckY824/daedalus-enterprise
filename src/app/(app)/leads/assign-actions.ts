@@ -879,12 +879,12 @@ export async function 重复咨询转出(
 
 /**
  * 重复咨询沉睡支（E-850 v1）：客户已被系统收回公海（pool-actions.ts 重复咨询收回公海），把线索阶段那条项目按公海规则自动分出去，客户连名下公海项目整包过去。
- * 不是给浏览器的 action，带服务端令牌。系统操作人；排除 = 原负责人 + 触发人（触发人没有优先权、不给指定分配）+ 另排除；
+ * 不是给浏览器的 action，带服务端令牌。系统操作人；排除 = 原负责人 + 另排除（触发人没有优先权、不给指定分配，但也不单独排除：按公海规则平等参与，E-853）；
  * 原负责人回避 = 公海里自动分配本来就不挑放回的人（历史负责人）。名额：算名额 = 设置 sleep_assign_counted（默认 false = 公海里分配的现行口径不计）。
  * 不发通知（调用方发）。挑不到人 = 客户留在公海（已收回），原样回原因
  */
 export async function 重复咨询收回后分配(
-  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 触发人: string, 附: string, 算名额: boolean, 另排除: readonly string[] = [],
+  令牌: unknown, 谁: SessionUser, projectId: string, 原: string, 附: string, 算名额: boolean, 另排除: readonly string[] = [],
 ): Promise<{ ok: true; 接手人Id: string; 接手人: string } | { ok: false; error: string; 挑不到?: true; 判不出线?: true }> {
   if (令牌 !== 重复咨询转令牌) return { ok: false, error: "不对外：只给重复咨询自动分配用" };
   if (!(await 规则开着("线索分配"))) return { ok: false, error: "规则「线索分配」关着" };
@@ -893,7 +893,7 @@ export async function 重复咨询收回后分配(
   const 存的 = (await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { flowLine: true } })))?.flowLine;
   const 定的线 = 超时转的线(org, 设, 存的, 原);
   if (!定的线) return { ok: false, error: 判不出线不转话, 判不出线: true };
-  const r = await 自动分给(谁, org, { projectId }, null, "营销", undefined, 附, undefined, [...new Set([原, 触发人, ...另排除])], undefined, true, 定的线, undefined, { 算名额 });
+  const r = await 自动分给(谁, org, { projectId }, null, "营销", undefined, 附, undefined, [...new Set([原, ...另排除])], undefined, true, 定的线, undefined, { 算名额 });
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人 };
 }

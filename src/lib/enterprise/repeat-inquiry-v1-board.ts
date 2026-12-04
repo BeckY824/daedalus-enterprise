@@ -2,7 +2,7 @@
  * 重复咨询 v1 待办 / 审批栏的读取（E-850）：「项目 → 挂靠申请」页上两张卡的数据。
  * - 二选一待办：给我的、没选的活跃支待办（自己继续跟 / 邀请项目组员协同）
  * - 二次新建审批：当前审批人是我、待审批的（批准 / 拒绝）
- * 邀请协同的候选 = 有业务角色的在职同事（不含我、不含触发人），只给 id 和名字。
+ * 邀请协同的候选 = 有业务角色的在职同事（不含我；触发人也在、排第一：E-849「把录入的市场成员拉进这条项目」），只给 id 和名字。
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -36,9 +36,9 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
   if (待们.length) {
     const org = await 读组织();
     const 触发们 = new Set(待们.map((t) => t.triggerUserId));
-    const ids = [...org.成员.values()].filter((m) => m.bizRole && m.userId !== me.id && !触发们.has(m.userId)).map((m) => m.userId);
+    const ids = [...org.成员.values()].filter((m) => m.bizRole && m.userId !== me.id).map((m) => m.userId);
     const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 });
-    候选 = us.map((u) => ({ id: u.id, name: u.name }));
+    候选 = us.map((u) => ({ id: u.id, name: u.name })).sort((a, b) => Number(触发们.has(b.id)) - Number(触发们.has(a.id)));
   }
   return {
     待办: 待们.map((t) => ({ id: t.id, 项目id: t.projectId, 客户名: 客.get(t.customerId) ?? "", 项目名: 项.get(t.projectId) ?? "", 收到时间: t.createdAt, 到期时间: t.dueAt, 触发人: 名.get(t.triggerUserId) ?? "" })),

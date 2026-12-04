@@ -72,7 +72,7 @@ import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/di
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
-import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 撞的都点过否, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
@@ -398,7 +398,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   if (企号 && !企号.ok) return { ok: false, error: 企号.提示 };
   if (企号) {
     const 结论 = await 企业号码查重(prisma, 企号, me.id, await 读的我(defaultClient));
-    if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键)))) {
+    if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键), 企号.值))) {
       const 协同 = await 同号再次录入(me, 企号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       // 撞了有人在跟的：记撞号台账（P-挂靠-01），向导查重时记过的 10 分钟内并成一行
       const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截") : null;
@@ -480,6 +480,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     }
   }
 
+  // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
+  if (企业版() && !改前) {
+    const 话 = await 二次新建挡号码(me, [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone], input);
+    if (话) return { ok: false, error: 话 };
+  }
+
   // 服务端再查一次重：表单上的提示只是给人看的，不能作为约束。
   // 空电话不查：两个都没留电话的人不是同一个人（原来这里会拿 "" 去比，没电话的人一个都存不了）
   /*
@@ -497,7 +503,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   if (phone && !(改前 && phone === 改前.phone)) {
     // E-850：确认卡点过「不是同一客户」（24 小时内）的，撞的客户全在其中就放行，不再按号码重复拦
     const 企验 = 企电话?.ok ? 企电话 : null;
-    const 否放行 = !改前 && 企验 ? await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, "手机号", 企验.值, 企验.键)) : false;
+    const 否放行 = !改前 && 企验 ? await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, "手机号", 企验.值, 企验.键), 企验.值) : false;
     const 撞 = 否放行 ? null : await 撞别人(async () => 同号条件(prisma, phone, await 分机留存起()), `手机号 ${phone}`, { 类型: "手机号", 值: phone });
     if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
     // 企业版：再全公司比一遍联系人、号码子表、回收站（同建档向导；排除这位自己）
@@ -795,7 +801,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
       const 事务里查的号 = 企号 ?? (企电话?.ok && 企电话.值 ? { 类型: "手机号" as const, 值: 企电话.值, 键: 企电话.键 } : null);
       if (事务里查的号) {
         const ids = await 全公司查号(tx, 事务里查的号.类型, 事务里查的号.值, 事务里查的号.键);
-        if (ids.length && !(await 撞的都点过否(tx, me.id, ids))) return { 企撞: ids } as const;
+        if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 事务里查的号.值))) return { 企撞: ids } as const;
       }
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });

@@ -1,7 +1,7 @@
 /**
  * 重复咨询 v1 · 确认卡点「是」之后按客户当前状态走分支（E-850；E-853 为准）。
  * 活跃 → 活跃支重复咨询（repeat-inquiry-v1.ts）；沉睡 / 即将回收 → 沉睡支：当场收回公海（系统身份，原因固定）+ 按公海规则自动分配，
- * 原负责人回避、触发人不占优先权、不能点名；收回不成（订单阶段 / 交接中 / 验证中 / 没有线索阶段项目）→ 退回走活跃支，不丢这条咨询。
+ * 原负责人回避、触发人不占优先权也不被排除（平等参与）、不能点名；收回不成（订单阶段 / 交接中 / 验证中 / 没有线索阶段项目）→ 退回走活跃支，不丢这条咨询。
  * 公海 → 不在这里：照公海现有「查重领取 / 分配」走，本次录入人就是新项目创建人（原项目创建人只留历史、客户创建人不变）。
  */
 import { prisma } from "@/lib/prisma";
@@ -16,43 +16,58 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 挑要换的项目 } from "./repeat-sleep";
 import { 活跃支重复咨询, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
 
-export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支"; 提示: string };
+export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支"; 提示: string; 已推: boolean };
 
-/** 活跃支要挂的项目：客户名下现负责人手上最近动过的、没进公海没结局的项目 */
-async function 挂的项目(customerId: string, ownerId: string): Promise<string | null> {
-  const p = await 看全部(() => prisma.project.findFirst({ where: { customerId, ownerId, pooledAt: null, result: null, deletedAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true } }));
-  return p?.id ?? null;
+/** 活跃支要挂的项目：客户名下任一在推项目（没进公海、没结局、没删；不只客户负责人本人的），最近动过的优先；录入人自己负责的排后（推给别人才有意义） */
+async function 挂的项目(customerId: string, 我id: string): Promise<{ id: string; ownerId: string } | null> {
+  const 们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, result: null, deletedAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true, ownerId: true }, take: 20 }));
+  return 们.find((p) => p.ownerId && p.ownerId !== 我id) ?? null;
 }
 
-export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } = {}): Promise<走分支结果> {
+export type 咨询材料 = { 渠道?: string | null; 联系人?: string | null; 原文?: string | null };
+/** 服务端规整录入材料：只认字符串，去首尾空白，限长；空 = 不带 */
+export function 规整材料(m: unknown): 咨询材料 {
+  const o = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  const 取 = (k: string, n: number) => (typeof o[k] === "string" && (o[k] as string).trim() ? (o[k] as string).trim().slice(0, n) : null);
+  return { 渠道: 取("渠道", 100), 联系人: 取("联系人", 100), 原文: 取("原文", 2000) };
+}
+
+export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: 咨询材料 = {}): Promise<走分支结果> {
   const 状态 = await 客户当前状态(customerId, 现在);
-  if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人" };
+  if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人", 已推: false };
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
-  if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看" };
+  if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看", 已推: false };
   const 活跃 = async (): Promise<走分支结果> => {
-    const pid = await 挂的项目(c.id, c.salesOwnerId);
-    if (!pid) return { 状态, 走了: "活跃支", 提示: "负责人名下没有在推的项目，这次咨询没能推给他；请直接联系负责人" };
-    await 活跃支重复咨询({ 我, customerId: c.id, projectId: pid, ownerId: c.salesOwnerId, 现在, ...材料 });
-    return { 状态, 走了: "活跃支", 提示: "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" };
+    // 挂客户名下任一在推项目、推给那个项目的负责人；找不到项目就把沟通记在客户上（推给客户负责人）。录入人自己就是要推的那位 = 没人可推（不丢：回 已推 false，入口走原路径）
+    const p = await 挂的项目(c.id, 我.id);
+    const 收 = p?.ownerId ?? c.salesOwnerId;
+    const r = await 活跃支重复咨询({ 我, customerId: c.id, projectId: p?.id ?? null, ownerId: 收, 现在, ...材料 });
+    if (!r.触发) return { 状态, 走了: "活跃支", 提示: "负责人就是你自己，这次咨询没有要推给的人", 已推: false };
+    return { 状态, 走了: "活跃支", 提示: p ? "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" : "客户名下没有在推的项目，已把这次咨询记在客户沟通里并通知负责人", 已推: true };
   };
   if (状态 === "活跃") return 活跃();
 
-  // 沉睡 / 即将回收
+  // 沉睡 / 即将回收：先看有没有能分出去的线索阶段项目（没有就不收回，走活跃支）；真正分的项目从收回后进了公海的里挑
   const 项目 = await 挑要换的项目(c.id);
   if (!项目 || 项目.ownerId === 我.id) return 活跃();
   const 原 = c.salesOwnerId;
+  const 收前负责人 = new Map((await 看全部(() => prisma.project.findMany({ where: { customerId: c.id, deletedAt: null }, select: { id: true, ownerId: true } }))).map((p) => [p.id, p.ownerId]));
   const 收 = await 重复咨询收回公海(重复咨询转令牌, c.id, 沉睡收回原因);
   if (!收.ok) return 活跃();
+  const 真进的 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 收.项目 }, deletedAt: null, phase: "线索", result: null, awaitAssignAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true } }));
+  const 要分 = 真进的[0];
+  if (!要分) return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，没有可自动分配的线索项目，留在公海等分配", 已推: true };
   const 附 = `${沉睡收回原因}（${我.name} 再次录入了同一号码，入口：${入口}）`;
-  const 分 = await 重复咨询收回后分配(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 我.id, 附, await 沉睡支算名额(), [原]);
+  // 触发人没有优先权、不能点名分配：不单独排除，按公海规则平等参与；只回避原负责人（客户和项目的原负责人）
+  const 分 = await 重复咨询收回后分配(重复咨询转令牌, 系统操作人, 要分.id, 收前负责人.get(要分.id) || 项目.ownerId, 附, await 沉睡支算名额(), [原]);
   const 客户名 = 通知里的客户名(c);
-  const 链接 = `/projects/${encodeURIComponent(项目.id)}`;
+  const 链接 = `/projects/${encodeURIComponent(要分.id)}`;
   if (!分.ok) {
     await notify([原, 我.id], { kind: "撞号", title: `客户已收回公海，暂没分出去：${客户名}`, body: `${沉睡收回原因}；自动分配没有挑到人（${分.error}），客户留在公海等分配`, link: 链接, key: `repeat-v1-pool:${c.id}:${现在.getTime()}` });
-    return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，暂时没有能接的人，留在公海等分配" };
+    return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，暂时没有能接的人，留在公海等分配", 已推: true };
   }
-  await 分配通知(系统操作人, [{ projectId: 项目.id, toUserId: 分.接手人Id }], true, 附);
+  await 分配通知(系统操作人, [{ projectId: 要分.id, toUserId: 分.接手人Id }], true, 附);
   await notify([原], { kind: "撞号", title: `客户已收回公海并自动分配：${客户名}`, body: `${沉睡收回原因}；已按公海规则自动分给 ${分.接手人}`, link: 链接, key: `repeat-v1-old:${c.id}:${分.接手人Id}` });
-  await notify([我.id], { kind: "撞号", title: `这位客户已收回公海并自动分配：${客户名}`, body: `${沉睡收回原因}；已自动分给 ${分.接手人}（你没有优先权，也不能指定）`, link: 链接, key: `repeat-v1-trigger:${c.id}:${分.接手人Id}` });
-  return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海并自动分给 ${分.接手人}` };
+  await notify([我.id], { kind: "撞号", title: `这位客户已收回公海并自动分配：${客户名}`, body: `${沉睡收回原因}；已自动分给 ${分.接手人}（你没有优先权，也不能指定，和公海里其他人一样平等参与）`, link: 链接, key: `repeat-v1-trigger:${c.id}:${分.接手人Id}` });
+  return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海并自动分给 ${分.接手人}`, 已推: true };
 }

@@ -22,7 +22,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
-import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
+import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 沉睡支算名额key, 沉睡收回原因 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
@@ -154,9 +154,82 @@ describe("沉睡支", () => {
     const x = await 现场();
     const a = await 重复咨询收回公海("不是令牌", x.客户.id, "手动");
     expect(a.ok).toBe(false);
-    const b = await 重复咨询收回后分配("不是令牌", 系统操作人, x.项目.id, x.负责人.id, x.市场.id, "附", false, []);
+    const b = await 重复咨询收回后分配("不是令牌", 系统操作人, x.项目.id, x.负责人.id, "附", false, []);
     expect(b.ok).toBe(false);
     expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+  });
+});
+
+describe("E-850 审查必改", () => {
+  it("3b 客户负责人是市场、项目负责人是销售：活跃支把咨询推给项目负责人（销售），不丢", async () => {
+    const x = await 现场();
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { salesOwnerId: x.市场.id } });
+    const 乙 = await 造人("trig1", "小庚", "sales");
+    await 活跃着();
+    const r = await 走(乙, x.客户.id);
+    expect(r).toMatchObject({ 走了: "活跃支", 已推: true });
+    expect(await prisma.entRepeatTodo.findFirstOrThrow({ where: { projectId: x.项目.id } })).toMatchObject({ ownerId: x.负责人.id, status: "待选" });
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id, ownerId: x.负责人.id, content: { contains: "来源：重复咨询" } } })).toBe(1);
+  });
+  it("3b 没有任何在推项目：沟通记到客户上（客户负责人名下），不建待办，已推 = true；录入人就是负责人 = 已推 false（入口不能让录入消失）", async () => {
+    const x = await 现场();
+    await prisma.project.update({ where: { id: x.项目.id }, data: { result: "失败" } });
+    await 活跃着();
+    const r = await 走(x.市场, x.客户.id);
+    expect(r).toMatchObject({ 走了: "活跃支", 已推: true });
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id, ownerId: x.负责人.id, content: { contains: "来源：重复咨询" } } })).toBe(1);
+    expect(await prisma.followUpProject.count()).toBe(0);
+    const 自己 = await 走(x.负责人, x.客户.id);
+    expect(自己.已推).toBe(false);
+  });
+  it("2 材料：确认卡把渠道、联系人、原文交上来，推给负责人的沟通带全；服务端规整（超长截断、非字符串丢弃）", async () => {
+    const x = await 现场();
+    await 活跃着();
+    mocks.user = x.市场;
+    const h = await 造撞号(x.市场, x.客户.id, x.负责人.id);
+    const r = await 以谁的身份(x.市场.id, () => 确认重复咨询(h.id, true, undefined, { 渠道: " 展会 ", 联系人: "编的联系人", 原文: "想再问下报价".padEnd(3000, "字"), ...({ 多余: 1 } as object) }));
+    expect(r.ok).toBe(true);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id, content: { contains: "来源：重复咨询" } } });
+    expect(f.content).toContain("渠道：展会");
+    expect(f.content).toContain("联系人：编的联系人");
+    expect(f.content).toContain("原文：想再问下报价");
+    expect(f.content.length).toBeLessThan(2300);
+    expect(规整材料({ 渠道: 5, 联系人: "  ", 原文: null })).toEqual({ 渠道: null, 联系人: null, 原文: null });
+  });
+  it("5a 沉睡但同事（销售）在推客户下的项目：收回被拦，走活跃支，归属不动", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { salesOwnerId: x.市场.id } });
+    const r = await 走(await 造人("trig2", "小辛", "sales"), x.客户.id);
+    expect(r.走了).toBe("活跃支");
+    expect(await prisma.customerPool.count()).toBe(0);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+  });
+  it("11 触发人没有优先权也不被排除：候选里只剩触发人（销售）时分给他；原负责人仍被排除", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    await prisma.entMember.deleteMany({ where: { userId: { in: [x.候选.id, x.销管.id] } } });
+    const 乙 = await 造人("trig3", "小壬", "sales");
+    const r = await 走(乙, x.客户.id);
+    expect(r.走了).toBe("沉睡支");
+    expect((await 项目of(x.项目.id)).ownerId).toBe(乙.id);
+  });
+  it("13 系统收回公海不计客户退回次数", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    await 走(x.市场, x.客户.id);
+    expect((await 客户of(x.客户.id)).poolReturns).toBe(0);
+  });
+  it("10 活跃支 90 分钟超时：负责人没有直属上级 → 总管理加为项目成员并通知", async () => {
+    const x = await 现场();
+    await 活跃着();
+    await 走(x.市场, x.客户.id);
+    const T = new Date(Date.now() + 91 * 60_000);
+    const { 扫重复咨询待办 } = await import("@/lib/enterprise/repeat-inquiry-v1");
+    expect((await 扫重复咨询待办(T)).超时).toBe(1);
+    expect(await prisma.projectMember.findFirst({ where: { projectId: x.项目.id, userId: x.总管.id } })).toMatchObject({ inviteStatus: "JOINED" });
+    expect((await prisma.entRepeatTodo.findFirstOrThrow()).memberUserId).toBe(x.总管.id);
   });
 });
 
@@ -210,14 +283,14 @@ describe("确认卡「是 / 否」与确认重复咨询 的权限", () => {
 });
 
 describe("待办与审批界面的数据和键", () => {
-  it("待办只出给负责人；候选不含自己和触发人；选「自己继续跟」/ 邀请后栏里没了；别人选不动、没业务角色选不动", async () => {
+  it("待办只出给负责人；候选不含自己、含触发人且排第一（E-849 拉录入的成员进项目）；选「自己继续跟」/ 邀请后栏里没了；别人选不动、没业务角色选不动", async () => {
     const x = await 现场();
     await 以谁的身份(x.市场.id, () => 活跃支重复咨询({ 我: { id: x.市场.id, name: x.市场.name }, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id }));
     忘掉企业版范围();
     const 栏 = await 读重复咨询栏(x.负责人);
     expect(栏.待办).toHaveLength(1);
     expect(栏.候选.map((u) => u.id)).not.toContain(x.负责人.id);
-    expect(栏.候选.map((u) => u.id)).not.toContain(x.市场.id);
+    expect(栏.候选[0].id).toBe(x.市场.id);
     expect(栏.候选.map((u) => u.id)).toContain(x.候选.id);
     expect((await 读重复咨询栏(x.候选)).待办).toHaveLength(0);
     const id = 栏.待办[0].id;
@@ -235,7 +308,7 @@ describe("待办与审批界面的数据和键", () => {
     const x = await 现场();
     const r = await 以谁的身份(x.市场.id, () => 活跃支重复咨询({ 我: { id: x.市场.id, name: x.市场.name }, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id }));
     mocks.user = x.负责人;
-    expect((await 以谁的身份(x.负责人.id, () => 选待办(r.触发 ? r.todoId : ""))).ok).toBe(true);
+    expect((await 以谁的身份(x.负责人.id, () => 选待办(r.触发 ? r.todoId ?? "" : ""))).ok).toBe(true);
     expect((await prisma.entRepeatTodo.findFirstOrThrow({})).status).toBe("自己继续跟");
   });
   it("二次新建审批：只出给审批人；批准 / 拒绝只有审批人能点，教练只读被挡", async () => {

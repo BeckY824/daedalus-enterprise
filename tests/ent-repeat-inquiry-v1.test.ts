@@ -14,7 +14,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
-  沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
+  撞的都点过否, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
 } from "@/lib/enterprise/repeat-inquiry-v1";
 
 const 分 = 60_000;
@@ -52,15 +52,39 @@ describe("确认卡结果记台账", () => {
     expect((await 记撞号确认(hit.id, "别人", true)).ok).toBe(false);
     expect((await 记撞号确认(hit.id, x.乙.id, false, "不是同一家，只是号码巧合")).ok).toBe(true);
     expect(await prisma.entDupeHit.findUnique({ where: { id: hit.id }, select: { repeatChoice: true, repeatReason: true } })).toEqual({ repeatChoice: "填理由新建", repeatReason: "不是同一家，只是号码巧合" });
-    expect((await 记撞号确认(hit.id, x.乙.id, true)).ok).toBe(true);
-    expect(await prisma.entDupeHit.findUnique({ where: { id: hit.id }, select: { repeatChoice: true, repeatReason: true } })).toEqual({ repeatChoice: "确认重复咨询", repeatReason: null });
+    // 选过的不能再改（先否后是 / 先是后否 都被拒）：已确认过
+    expect(await 记撞号确认(hit.id, x.乙.id, true)).toMatchObject({ ok: false, error: expect.stringContaining("已确认过") });
+    expect(await prisma.entDupeHit.findUnique({ where: { id: hit.id }, select: { repeatChoice: true } })).toEqual({ repeatChoice: "填理由新建" });
+    const hit2 = await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id } });
+    expect((await 记撞号确认(hit2.id, x.乙.id, true)).ok).toBe(true);
+    expect(await prisma.entDupeHit.findUnique({ where: { id: hit2.id }, select: { repeatChoice: true, repeatReason: true } })).toEqual({ repeatChoice: "确认重复咨询", repeatReason: null });
+    expect(await 记撞号确认(hit2.id, x.乙.id, false, "改口")).toMatchObject({ ok: false, error: expect.stringContaining("已确认过") });
+    expect((await prisma.entDupeHit.findUnique({ where: { id: hit2.id } }))?.repeatChoice).toBe("确认重复咨询");
+  });
+  it("撞号记录超过 24 小时不能再确认；客户已在公海的不用确认", async () => {
+    const x = await 现场();
+    const 旧 = await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    expect(await 记撞号确认(旧.id, x.乙.id, true)).toMatchObject({ ok: false, error: expect.stringContaining("过期") });
+    expect((await prisma.entDupeHit.findUnique({ where: { id: 旧.id } }))?.repeatChoice).toBeNull();
+    const 新 = await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id } });
+    await prisma.customerPool.create({ data: { customerId: x.客户.id, reason: "手动", userId: x.负责人.id } });
+    expect(await 记撞号确认(新.id, x.乙.id, false, "不是同一家")).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
+  });
+  it("「否」放行绑号码：同一客户、同一号码（加空格、+86 也算）才放行，换号不放行", async () => {
+    const x = await 现场();
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, repeatChoice: "填理由新建", repeatReason: "编的" } });
+    expect(await 撞的都点过否(prisma, x.乙.id, [x.客户.id], "13800138000")).toBe(true);
+    expect(await 撞的都点过否(prisma, x.乙.id, [x.客户.id], "+86 138 0013 8000")).toBe(true);
+    expect(await 撞的都点过否(prisma, x.乙.id, [x.客户.id], "13900139000")).toBe(false);
+    expect(await 撞的都点过否(prisma, x.乙.id, [x.客户.id])).toBe(true);
+    expect(await 撞的都点过否(prisma, x.乙.id, [])).toBe(false);
   });
 });
 
 describe("活跃支", () => {
   const 触发 = (x: Awaited<ReturnType<typeof 现场>>, 现在: Date) => 跑(() => 活跃支重复咨询({ 我: x.乙, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 渠道: "编的渠道", 联系人: "编的人", 原文: "想再了解一下", 现在 }));
 
-  it("推一条沟通到现负责人名下 + 一条待办；不动归属；录入人就是负责人不触发；同项目已有没选的不重复", async () => {
+  it("推一条沟通到现负责人名下 + 一条待办；不动归属；录入人就是负责人不触发；同项目已有没选的不重复建待办（沟通照写）", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");
     const r = await 触发(x, T);
@@ -76,7 +100,8 @@ describe("活跃支", () => {
     expect((await prisma.project.findUnique({ where: { id: x.项目.id } }))?.ownerId).toBe(x.负责人.id);
     await 触发(x, T);
     expect(await prisma.entRepeatTodo.count()).toBe(1);
-    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+    // 已有没选的待办：这次的沟通照写，只是不再建待办
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
     expect((await 活跃支重复咨询({ 我: x.负责人, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id })).触发).toBe(false);
   });
 
@@ -123,6 +148,30 @@ describe("客户当前状态", () => {
 });
 
 describe("同号码 30 天内第二次新建", () => {
+  it("号码先规整再比：加空格 / +86 一样拦；审批人 = 直属上级，没上级给总管理（系统管理员本身就是总管理，没有总管理也就没有别的系统管理员可给）", async () => {
+    const x = await 现场();
+    const 判 = await 判二次新建("+86 138 0013 8000", x.乙.id);
+    expect(判.拦).toBe(true);
+    const g = await 提二次新建审批(x.乙, "138 0013 8000", (判 as { 上次: Date }).上次, {});
+    expect(await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } })).toMatchObject({ numberValue: "13800138000", approverId: x.销管.id });
+    expect((await 提二次新建审批(x.乙, "13800138000", new Date(), {})).id).toBe(g.id);
+    const 孤 = await 人("lone1", "孤", "sales");
+    expect((await 提二次新建审批(孤, "13800138000", new Date(), {})).approverId).toBe(x.总.id);
+  });
+  it("24 小时超时：第一次直接给总管理（不逐级，跳过中间的销售管理）；只转一次", async () => {
+    const 总 = await 人("dirA", "总A", "director");
+    const 管甲 = await 人("mgrB", "管乙", "sales_mgr", 总.id);
+    const 管乙 = await 人("mgrC", "管丙", "sales_mgr", 管甲.id);
+    const 员 = await 人("sale9", "员", "sales", 管乙.id);
+    const 客户 = await prisma.customer.create({ data: { name: "编的客户", phone: "13700137000", salesOwnerId: 员.id } });
+    await prisma.project.create({ data: { name: "编的项目", customerId: 客户.id, ownerId: 员.id, creatorId: 员.id, phase: "线索", node: "线索验证" } });
+    const T = new Date();
+    const g = await 提二次新建审批(员, "13700137000", T, {});
+    expect(g.approverId).toBe(管乙.id);
+    expect(await 扫二次新建超时(new Date(T.getTime() + 25 * 60 * 分))).toBe(1);
+    expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(总.id);
+    expect(await 扫二次新建超时(new Date(T.getTime() + 60 * 60 * 分))).toBe(0);
+  });
   it("30 天内有新建 → 拦；转新建人直属上级；24 小时没处理转总管理；批准后放行；超过 30 天不拦", async () => {
     const x = await 现场();
     const T = new Date();
