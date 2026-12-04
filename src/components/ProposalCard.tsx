@@ -53,7 +53,7 @@ import SalesClaimKey from "@/app/(app)/customers/SalesClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
 import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
-import { 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
@@ -287,7 +287,7 @@ export default function ProposalCard({
    */
   const 判定 = useKnownJudge();
   // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）打开问一次同客户上一条，之后本地比
-  const 复制 = useSameCustomerCopy(跟进客户, draft.kind === "add_followup" ? draft.content : null);
+  const 复制 = useSameCustomerCopy(读同客户上一条, 跟进客户, draft.kind === "add_followup" ? draft.content : null);
   // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
   const 跟进无意义 = 判定.拦 && (draft.kind === "add_followup" ? 判沟通无意义(draft.content, draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 }).无意义
     : draft.kind === "project_followup" && 判沟通无意义(并进描述(draft.content, draft.卡点描述), draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 }).无意义);

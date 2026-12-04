@@ -36,6 +36,7 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 读客户上一条内容 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
@@ -1594,5 +1595,13 @@ export async function 删项目沟通(projectId: string, followUpId: string) {
     if (!r.ok) return r;
     刷新项目(projectId, 查.f.customerId);
     return { ok: true as const };
+  } catch (e) { return 不在了(e); }
+}
+
+/** 项目页记沟通框问一次同客户上一条（E-843 状态条说「复制」，和客户页 读同客户上一条 同一份读法，见 lib/enterprise/copy-hint.ts） */
+export async function 读客户上一条(customerId: string): Promise<{ ok: true; 上一条: string | null } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    return await 读客户上一条内容(me.id, customerId);
   } catch (e) { return 不在了(e); }
 }

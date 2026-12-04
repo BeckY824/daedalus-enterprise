@@ -19,7 +19,7 @@ import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import { hasVisibleText } from "@/lib/form-validation";
-import { saveFollowUp, 撤销记一笔, 沟通可选项目 } from "./actions";
+import { saveFollowUp, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -135,7 +135,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   /** 无意义沟通（F-052）：「这次聊了什么」下面边写边说一行，判为无意义的服务端（saveFollowUp）不存 */
   const 判定 = useFollowJudge();
   // E-843：状态条与固化逐字一致——打开问一次同客户上一条，之后本地比
-  const 复制 = useSameCustomerCopy(plan.customerId, 字);
+  const 复制 = useSameCustomerCopy(读同客户上一条, plan.customerId, 字);
   const [下次, set下次] = useState<下次>("7");
   const [日子, set日子] = useState<Dayjs | null>(() => dayjs().add(7, "day"));
   const [忙, set忙] = useState(false);

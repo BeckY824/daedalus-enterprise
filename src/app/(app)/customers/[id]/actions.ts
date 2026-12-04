@@ -53,7 +53,8 @@ import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/custo
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 记重复标记, 读可比上一条内容 } from "@/lib/enterprise/meaningless-dup";
+import { 读客户上一条内容 } from "@/lib/enterprise/copy-hint";
+import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -560,11 +561,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
 export async function 读同客户上一条(customerId: string): Promise<{ ok: true; 上一条: string | null } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要记哪位客户？" };
-    if (!企业版()) return { ok: true, 上一条: null };
-    const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
-    if (!c) return { ok: false, error: "这位客户已经不在了，刷新看看" };
-    return { ok: true, 上一条: await 读可比上一条内容(prisma, { customerId, ownerId: me.id }) };
+    return await 读客户上一条内容(me.id, customerId);
   } catch (e) { return 不在了(e); }
 }
 
