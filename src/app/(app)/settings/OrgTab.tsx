@@ -553,7 +553,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                   options={[{ value: "__无", label: "未分部门" }, ...部门选项]} />
                 {/* 业务角色可多选（10-27）：一个人兼销售管理和市场管理之类；至少留一个，清空不交 */}
                 <BizRoleSelect size="small" style={{ minWidth: 150, maxWidth: 320 }} aria-label={`${m.name} 的角色`} disabled={!改他 || 忙(`成员-${m.id}`)}
-                  // Q10：销售教练不兼销售类角色，撞了的那几项灰掉（BizRoleSelect 按 角色组合问题；服务端 设成员 同样挡）
+                  // 撞了管理员一票否决的那几项灰掉（BizRoleSelect 按 角色组合问题；服务端 设成员 同样挡；E-821 起教练不再互斥）
                   value={他的角色} onChange={(v) => { if (v.length && !角色组合问题(v)) 设(m.id, { bizRole: 合角色(v) }); }}
                   能给总管级={是老板} />
                 <Select size="small" style={{ minWidth: 110 }} aria-label={`${m.name} 的业务线`} disabled={!改他 || 忙(`成员-${m.id}`)}

@@ -2,7 +2,7 @@
  * 设置 → 团队成员 →「新增成员」（企业版，11-19）：当场选业务角色，能选「销售教练」。服务端见 ent-coach-new-member.test.ts。
  *
  *   系统管理员新增：业务角色下拉里有销售教练；选了教练，销售成员等销售类角色灰掉、那行写为什么；交上去带 业务角色
- *   先选了销售成员，销售教练灰掉
+ *   先选了销售成员，销售教练不灰（E-821）
  *   选了总管理：业务角色那栏下面提醒「没设业务线的总管理就是系统管理员，能管设置」；没选总管理不提醒
  *   编辑已有成员：没有业务角色这一栏，保存交上去不带 业务角色（改角色只走组织架构，服务端带了会拒）
  *   不是系统管理员（isAdmin=false）：没有「新增成员」按钮
@@ -42,7 +42,7 @@ const 项 = (page: Page, 名: string) => 选项(page).filter({ hasText: new RegE
 const 灰 = async (page: Page, 名: string) => (await 项(page, 名).getAttribute("class"))?.includes("ant-select-item-option-disabled") ?? false;
 const 慢 = 60_000;
 
-it("系统管理员新增：能选销售教练；选了教练销售类灰掉并写原因；交上去带 业务角色", async () => {
+it("系统管理员新增：能选销售教练；选了教练销售类不再灰（E-821 兼角色）；交上去带 业务角色", async () => {
   const { page, errors } = await open(true);
   try {
     await page.getByRole("button", { name: /新增成员/ }).click();
@@ -59,15 +59,14 @@ it("系统管理员新增：能选销售教练；选了教练销售类灰掉并�
     }
     expect(await 灰(page, "总管理")).toBe(false);
     expect(await 灰(page, "管理员")).toBe(false);
-    // 点灰掉的不生效
-    await 项(page, "销售成员").click({ force: true });
+    // E-821：教练可兼销售成员，点了就选上（权限取并集）
+    await 项(page, "销售成员").click();
     await page.keyboard.press("Escape");
-    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).toEqual(expect.arrayContaining(["销售教练"]));
-    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).not.toContain("销售成员");
+    expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).toEqual(expect.arrayContaining(["销售教练", "销售成员"]));
     await 框.getByRole("button", { name: /保\s*存/ }).click();
     await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "saveUser").length).toBe(1);
     const 交 = (await 调用们(page)).find(([n]) => n === "saveUser")![1] as { name: string; email: string; 业务角色?: string[] }[];
-    expect(交[0]).toMatchObject({ name: "新教练", email: "newcoach", 业务角色: ["coach"] });
+    expect(交[0]).toMatchObject({ name: "新教练", email: "newcoach", 业务角色: expect.arrayContaining(["coach", "sales"]) });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 慢);
@@ -88,7 +87,7 @@ it("设计语言 E1（D03）：空着点「保存」——各格下面报红、�
   } finally { await page.close(); }
 }, 慢);
 
-it("先选了销售成员：销售教练灰掉", async () => {
+it("先选了销售成员：销售教练不灰（E-821 可兼）", async () => {
   const { page, errors } = await open(true);
   try {
     await page.getByRole("button", { name: /新增成员/ }).click();
