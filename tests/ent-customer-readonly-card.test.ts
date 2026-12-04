@@ -193,12 +193,13 @@ describe("谁能开", () => {
     expect(await 读卡(销售管理, p)).toEqual(下属看);
   });
 
-  it("虚线上级、隔级上级、总管理、同事、创建人、组员、市场都开不了", async () => {
+  it("虚线上级、隔级上级、总管理、同事、组员、市场都开不了（创建人 E-846 起能开，见下一条）", async () => {
     const c = await 客户(甲.id);
     const p = await 项目(c, 乙.id, { creatorId: 丙.id });
     await prisma.projectMember.create({ data: { projectId: p, userId: 甲.id, inviteStatus: "JOINED" } });
     忘掉企业版范围();
-    for (const 谁 of [虚线管理, 大区, 总管, 丙, 甲, 市场]) expect(await 读卡(谁, p), 谁.name).toBeNull();
+    for (const 谁 of [虚线管理, 大区, 总管, 甲, 市场]) expect(await 读卡(谁, p), 谁.name).toBeNull();
+    expect(await 读卡(丙, p), "创建人 E-846").not.toBeNull();
   });
 
   it("公海项目、公海客户都不开，负责人和上级也一样", async () => {

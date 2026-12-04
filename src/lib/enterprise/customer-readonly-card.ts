@@ -62,9 +62,10 @@ export async function 只读卡放行(
   org: 组织 | null,
 ): Promise<boolean> {
   if (!企业版() || !org || p.pooledAt || p.客户在公海) return false;
-  if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id) return false;
+  // 创建人（E-846）看自己建的项目：客户部分照只读卡的范围（客户资料、联系人姓名和职务，不给负责人、级别、状态）
+  if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id && !(p.creatorId && p.creatorId === me.id)) return false;
   if (!能看项目(me, p, org)) return false;
-  return !(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt ?? null, 已加入: p.已加入 }));
+  return !(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt ?? null, creatorId: p.creatorId, 已加入: p.已加入 }));
 }
 
 /** 读卡：不让看 = null。只在项目详情里点开时调 */

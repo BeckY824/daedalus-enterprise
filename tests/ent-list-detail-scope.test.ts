@@ -191,14 +191,15 @@ describe("反向不变式：详情点得进的项目，列表（数据层）一�
     expect(详情[盯的人.名]).toContain("盯的人进组的");
     // 部门市场无市场角色：列表比详情多的只许是落到跳转的那一行，去掉再比
     const 多的 = 列表[市场部销售.名].filter((n) => !详情[市场部销售.名].includes(n));
-    expect(多的).toEqual(["市场部销售建的"]);
-    expect((await 去向(市场部销售, 跳的.id)).种).toBe("转向");
+    // E-846：自己建的永远能进详情（只读），不再落到跳转，列表和详情是同一个集合
+    expect(多的).toEqual([]);
+    expect((await 去向(市场部销售, 跳的.id)).种).toBe("留");
     列表[市场部销售.名] = 列表[市场部销售.名].filter((n) => !多的.includes(n));
     for (const 谁 of [市场部销管, 市场部销管组员]) {
       expect(详情[谁.名]).toContain(`${谁 === 市场部销管 ? "市场部销管" : "市场部销管组员"}给下属的`);
       const 多 = 列表[谁.名].filter((n) => !详情[谁.名].includes(n));
-      expect(多).toEqual([`${谁 === 市场部销管 ? "市场部销管" : "市场部销管组员"}建的`]);
-      expect((await 去向(谁, 跳的们[谁.名].id)).种).toBe("转向");
+      expect(多).toEqual([]); // E-846：自己建的详情也进得去
+      expect((await 去向(谁, 跳的们[谁.名].id)).种).toBe("留");
       列表[谁.名] = 列表[谁.名].filter((n) => !多.includes(n));
     }
     expect(列表).toEqual(详情);
@@ -451,10 +452,9 @@ describe("① 按部门认的市场成员、没有市场角色（P-看-17，用�
   it("不变式放宽：列表里每一行，详情过或者落到市场视角跳转（P-界面-11），不落 404", async () => {
     const p = await 项目("市场部销售建的 A&B/二期", 同事, 市场部销售);
     忘掉企业版范围();
-    // 进不去详情的只有自己建的、分给同事的那一行（P-看-06 分配后只看进度）
-    expect(await 点不进的(市场部销售)).toEqual(["市场部销售建的 A&B/二期"]);
-    const 名 = "市场部销售建的 A&B/二期";
-    expect(await 去向(市场部销售, p.id)).toEqual({ 种: "转向", 到: `/customers?q=${encodeURIComponent(名)}&hl=${encodeURIComponent(p.id)}` });
+    // E-846：自己建的、分给同事的那一行也进得去详情（只读，不再落到跳转）
+    expect(await 点不进的(市场部销售)).toEqual([]);
+    expect(await 去向(市场部销售, p.id)).toEqual({ 种: "留" });
   });
 
   it("不借跳转露项目名：同事建的、分给同事的照旧 404；不在市场部的销售自己建的、分给同事的也照旧 404", async () => {
@@ -462,8 +462,9 @@ describe("① 按部门认的市场成员、没有市场角色（P-看-17，用�
     const 普通销售建的 = await 项目("普通销售建的", 同事, 链外);
     忘掉企业版范围();
     expect(await 去向(市场部销售, 别人的.id)).toEqual({ 种: "无" });
-    expect(await 项目名(链外)).not.toContain("普通销售建的");
-    expect(await 去向(链外, 普通销售建的.id)).toEqual({ 种: "无" });
+    // E-846：自己建的永远进得去（只读）；别人建的照旧 404
+    expect(await 项目名(链外)).toContain("普通销售建的");
+    expect(await 去向(链外, 普通销售建的.id)).toEqual({ 种: "留" });
   });
 
   it("市场部销售自己负责的照出（P-看-01 回归）", async () => {
@@ -487,8 +488,9 @@ describe("① 按部门认的市场成员、没有市场角色（P-看-17，用�
       const 进 = await 项目(`${谁.名}给下属的`, 下, 谁);
       忘掉企业版范围();
       expect(await 项目名(谁)).toEqual(expect.arrayContaining([`${谁.名}建的`, `${谁.名}给下属的`]));
-      expect(await 点不进的(谁)).toEqual([`${谁.名}建的`]);
-      expect(await 去向(谁, 跳.id)).toEqual({ 种: "转向", 到: `/customers?q=${encodeURIComponent(`${谁.名}建的`)}&hl=${encodeURIComponent(跳.id)}` });
+      // E-846：自己建的、分给同事的也进得去详情（只读）
+      expect(await 点不进的(谁)).toEqual([]);
+      expect(await 去向(谁, 跳.id)).toEqual({ 种: "留" });
       expect((await 去向(谁, 进.id)).种).toBe("客户页");
     }
   });

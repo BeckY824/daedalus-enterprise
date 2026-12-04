@@ -67,7 +67,7 @@ beforeEach(async () => {
   客户 = (await prisma.customer.create({ data: { name: "合并客户", phone: "13900000011", salesOwnerId: 甲.id } })).id;
   const 建 = (name: string, ownerId: string, x: object = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId, creatorId: ownerId, phase: "商机", node: "需求确认", ...x } }).then((p) => p.id);
   我结束的 = await 建("早结束的项目", 甲.id, { result: "丢单" });
-  同事的 = await 建("同事在推的项目", 乙.id);
+  同事的 = await 建("同事在推的项目", 乙.id, { creatorId: 甲.id });
   我的 = await 建("我在推的项目", 甲.id);
   忘掉企业版范围();
 });

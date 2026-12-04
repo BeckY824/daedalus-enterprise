@@ -678,7 +678,8 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     // 负责人是自己（或实线 / 虚线下属，范围已按业务线筛过）、在公海、自己点了同意进的组（只认本人，11-24 ②：下属进组的同 详情不露）；市场成员看自己负责的、
     // 自己建的且负责人不为空（不在公海）的项目（只读，11-04 用户定：市场成员 = 自身为创建人且负责人不为空的数据）。
     // 同一位客户下同事负责的项目看不到
-    const 或: Record<string, unknown>[] = [{ ownerId: 我 }, { pooledAt: { not: null } }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
+    // 自己建的（不分角色，E-846，同详情 能看项目；只认本人，不跟下属链走，和组员同一个 组员人）：只读，进公海后也在
+    const 或: Record<string, unknown>[] = [{ ownerId: 我 }, { creatorId: 组员人 }, { pooledAt: { not: null } }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
     if (市场?.length) 或.push({ ownerId: { in: [...市场] } }, { creatorId: { in: [...市场] }, pooledAt: null, ownerId: { not: "" } });
     // 市场成员建的项目被合并走后留下的那个（E-575 同类，P-看-05 跟着合并走）：视同自己建的、已有负责人，不在公海；只读，撤回合并即消失
     if (市场?.length && 并入项目?.length) 或.push({ id: { in: [...并入项目] }, pooledAt: null });
