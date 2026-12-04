@@ -46,7 +46,7 @@ describe("名片成新线索卡", () => {
 
   it("下一步时间先放明天（开了超时回收必填），人在卡上改", () => {
     const r = 名片成新线索卡(表({ name: "Anna" }), DEFAULT_BUSINESS, ["展会"], "card", new Date("2026-10-27T10:00:00Z"));
-    expect(r.ok && r.proposal.nextAt).toBe("2026-10-28");
+    expect(r.ok && r.proposal.nextAt).toBe("2026-10-28 08:30");
   });
 
   it("姓名公司都没认出：不出卡，说清楚", () => {

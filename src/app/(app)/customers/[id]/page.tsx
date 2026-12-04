@@ -14,6 +14,7 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
 import CustomerDetail from "./CustomerDetail";
+import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表 } from "./project-zone";
@@ -336,6 +337,7 @@ export default async function CustomerDetailPage({
   return (
     <CustomerDetail
       key={customer.id}
+      存下一步={改项目下一步时间}
       项目数据={项目区}
       抬头节点={抬头节点}
       三态条={三态?.条 ?? null}
