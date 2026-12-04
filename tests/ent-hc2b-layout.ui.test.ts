@@ -16,6 +16,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-hc2b", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u}});");
   stub(/^next\/link$/, "export default function Link({href,prefetch,...p}){return <a href={href} {...p} onClick={(e)=>{e.preventDefault();window.__去=href;p.onClick?.(e)}}/>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
