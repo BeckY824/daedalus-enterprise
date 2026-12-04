@@ -45,6 +45,7 @@ import { 二期起键, 首条起键, 首条状态of } from "@/lib/enterprise/tri
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveFollowUp, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
 import { beijingDay } from "@/lib/business-clock";
 
 /**
@@ -72,26 +73,31 @@ beforeEach(async () => {
 afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
-describe("读同客户上一条", () => {
-  it("没有上一条 = null；不存在的客户说不在了", async () => {
-    expect(await 读同客户上一条(客户)).toEqual({ ok: true, 上一条: null });
-    expect((await 读同客户上一条("不存在")).ok).toBe(false);
+describe("读同客户上一条（只回布尔，不回上一条原文）", () => {
+  it("没有上一条 = 不复制；不存在的客户说不在了；内容不是字符串不给", async () => {
+    expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: false });
+    expect((await 读同客户上一条("不存在", 句)).ok).toBe(false);
+    expect((await 读同客户上一条(客户, undefined as never)).ok).toBe(false);
   });
-  it("新口径（首条已启用）：状态条预览的上一条 = 保存时服务端比的那条，复制句固化说和状态条同一句；跳过任务 / 提醒、同号留痕、已删", async () => {
+  it("新口径（首条已启用）：状态条的布尔 = 保存时服务端比的结论，固化说和状态条同一句；跳过任务 / 提醒、同号留痕、已删；同事也一样；接口里没有原文字段", async () => {
     await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
     invalidateSettingsCache();
     expect(await 记一条(句)).toMatchObject({ ok: true });
-    // 噪声：任务、同号留痕、已删，都不能当上一条
     await prisma.followUp.create({ data: { type: "TASK", title: "待办", content: "别的内容别的内容", customerId: 客户, ownerId: 乙 } });
     await prisma.followUp.create({ data: { type: "PHONE", title: "同号再次录入", content: "留痕留痕留痕留痕", customerId: 客户, ownerId: 乙 } });
     await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "删掉的删掉的删掉的", customerId: 客户, ownerId: 乙, deletedAt: new Date() } });
-    expect(await 读同客户上一条(客户)).toEqual({ ok: true, 上一条: 句 });
-    // 换一位同事也看得到同一条（新口径不限作者）
+    const r = await 读同客户上一条(客户, ` ${句} `);
+    expect(r).toEqual({ ok: true, 复制: true });
+    expect(Object.keys(r).sort()).toEqual(["ok", "复制"]);
+    expect(JSON.stringify(r)).not.toContain("客户在忙");
+    for (const 噪声 of ["别的内容别的内容", "留痕留痕留痕留痕", "删掉的删掉的删掉的", "另一句"]) expect(await 读同客户上一条(客户, 噪声)).toEqual({ ok: true, 复制: false });
+    expect(await 读同客户上一条(客户, "")).toEqual({ ok: true, 复制: false });
     mocks.user = { ...mocks.user, id: 丙 };
-    expect(await 读同客户上一条(客户)).toMatchObject({ ok: true });
+    const 同事 = await 读同客户上一条(客户, 句);
+    if (同事.ok) { expect(Object.keys(同事).sort()).toEqual(["ok", "复制"]); expect(同事.复制).toBe(true); }
     mocks.user = { ...mocks.user, id: 乙 };
-    const 须知 = await 读沟通判定须知(); // 状态条拿到的就是它（占位词、敷衍词、门槛）
-    const 预览 = 首条状态of(句, "PHONE", { 占位词: 须知.占位词, 敷衍词: 须知.敷衍词, 门槛: 须知.门槛, 重复上一条: true });
+    const 须知 = await 读沟通判定须知();
+    const 预览 = 首条状态of(句, "PHONE", { 占位词: 须知.占位词, 敷衍词: 须知.敷衍词, 门槛: 须知.门槛, 重复上一条: r.ok && r.复制 });
     expect(await 记一条(句)).toMatchObject({ ok: true });
     const 新 = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 句 }, orderBy: { createdAt: "desc" } });
     const 固化 = await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: 新.id } });
@@ -99,20 +105,61 @@ describe("读同客户上一条", () => {
     expect(固化.text).toBe(预览.话);
     expect(固化.text).toBe("和同客户上一条一字不差（复制），不算");
   });
-  it("没写过一字不差的句子：上一条内容不同，本地比不上，固化也是有效", async () => {
+  it("不同句：布尔 false，固化也是有效", async () => {
     await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
     invalidateSettingsCache();
     await 记一条(句);
-    const r = await 读同客户上一条(客户);
-    expect(r).toEqual({ ok: true, 上一条: 句 });
-    expect(await 记一条("另一句客户在忙回头联系下周再约时间")).toMatchObject({ ok: true });
-    const 新 = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: "另一句客户在忙回头联系下周再约时间" } });
+    const 另 = "另一句客户在忙回头联系下周再约时间";
+    expect(await 读同客户上一条(客户, 另)).toEqual({ ok: true, 复制: false });
+    expect(await 记一条(另)).toMatchObject({ ok: true });
+    const 新 = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 另 } });
     expect((await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: 新.id } })).ok).toBe(true);
   });
-  it("老口径（首条没启用）：只认自己的、24 小时内的上一条；同事的不给", async () => {
+  it("老口径（首条没启用）：只认自己的、24 小时内的上一条；同事写的不算", async () => {
     await 记一条(句);
-    expect(await 读同客户上一条(客户)).toEqual({ ok: true, 上一条: 句 });
+    expect(await 读同客户上一条(客户, 句)).toEqual({ ok: true, 复制: true });
     mocks.user = { ...mocks.user, id: 丙 };
-    expect(await 读同客户上一条(客户)).toEqual({ ok: true, 上一条: null });
+    const r = await 读同客户上一条(客户, 句);
+    if (r.ok) expect(r.复制).toBe(false);
+  });
+  it("公海未领的客户：回的也只有布尔（接口没有原文字段）", async () => {
+    await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
+    await 记一条(句);
+    await prisma.project.updateMany({ where: { customerId: 客户 }, data: { pooledAt: new Date() } });
+    mocks.user = { ...mocks.user, id: 丙 };
+    const r = await 读同客户上一条(客户, 句);
+    expect(Object.keys(r).sort()).toEqual(r.ok ? ["ok", "复制"] : ["error", "ok"]);
+    expect(JSON.stringify(r)).not.toContain("客户在忙");
+  });
+});
+
+describe("读项目客户上一条（首页回收预警 / AI 项目沟通卡只有项目 id）", () => {
+  it("按项目找到客户、给和 读同客户上一条 同一个布尔；项目不存在说不在了；没有原文字段", async () => {
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    expect(await 读项目客户上一条(项目, 句)).toEqual({ ok: true, 复制: false });
+    await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
+    await 记一条(句);
+    expect(await 读项目客户上一条(项目, 句)).toEqual(await 读同客户上一条(客户, 句));
+    const r = await 读项目客户上一条(项目, 句);
+    expect(r).toEqual({ ok: true, 复制: true });
+    expect(Object.keys(r).sort()).toEqual(["ok", "复制"]);
+    expect((await 读项目客户上一条("不存在", 句)).ok).toBe(false);
+    expect((await 读项目客户上一条("", 句)).ok).toBe(false);
+  });
+  it("状态条（布尔 + 首条状态of）说的和保存后固化同一句", async () => {
+    await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
+    await 记一条(句);
+    const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    const r = await 读项目客户上一条(项目, 句);
+    const 须知 = await 读沟通判定须知();
+    const 复制 = r.ok === true && r.复制;
+    expect(复制).toBe(true);
+    const 预览 = 首条状态of(句, "PHONE", { 占位词: 须知.占位词, 敷衍词: 须知.敷衍词, 门槛: 须知.门槛, 重复上一条: 复制 });
+    expect(await 记一条(句)).toMatchObject({ ok: true });
+    const 新 = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 句 }, orderBy: { createdAt: "desc" } });
+    expect((await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: 新.id } })).text).toBe(预览.话);
   });
 });

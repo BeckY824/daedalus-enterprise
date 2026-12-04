@@ -10,6 +10,8 @@ import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
@@ -32,6 +34,8 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
   const 设 = (patch: Record<string, unknown>) => setDraft({ ...draft, ...patch } as 项目卡);
   // 无意义沟通（F-052）：记沟通的卡自己取一次开关（关着时那一行改说「不算有效沟通」）；别的卡不取
   const 判定 = useFollowJudge(draft.kind === "project_followup");
+  // E-843：状态条与固化逐字一致——这张卡只有项目 id，按项目问一次同客户上一条（服务端同口径），之后本地比；量的是交上去的那段
+  const 复制 = useSameCustomerCopy(读项目客户上一条, draft.targetId, draft.kind === "project_followup" ? 并进描述(draft.content, draft.卡点描述) : null, draft.kind === "project_followup");
 
   return (
     <>
@@ -96,7 +100,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
             <div className="prop-f-stack">
               <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 8 }} value={draft.content} onChange={(e) => 设({ content: e.target.value })} />
               {/* 量的和卡上拦截、服务端同一段：旧卡的卡点描述并进内容后再判（11-26 审查建议） */}
-              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} 说结果 />
+              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} 说结果 复制={复制} />
             </div>
           </F>
           {/* 售后回访（11-25）：交付结清的项目，锁着的标记，不摆下一步 */}

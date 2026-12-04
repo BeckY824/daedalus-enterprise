@@ -33,17 +33,18 @@ async function 找上一条(db: Pick<Prisma.TransactionClient, "followUp">, p: {
 }
 
 /**
- * 客户页记沟通的状态条要比的那一条（E-843）：现在写一条的话，服务端 记重复标记 会拿来比的「上一条」内容；没有、或老口径下已超 24 小时 = null。
- * 新口径是否生效读首条启用时刻（和 记重复标记 同源）；本地比的是去首尾空白后一字不差，非空
+ * 状态条问「现在写这句，会不会被判成复制上一条」（E-843）：和保存时 记重复标记 同一个找法、同一个比法，只回布尔、不回上一条原文
+ * （上一条的全文受沟通可见的几层收窄约束，不能整段发给前端）。新口径 = 去首尾空白后与同客户上一条一字不差；老口径再加同作者 24 小时内
  */
-export async function 读可比上一条内容(db: 库, p: { customerId: string; ownerId: string; 此刻?: Date }): Promise<string | null> {
+export async function 内容是复制上一条(db: 库, p: { customerId: string; ownerId: string; 内容: string; 此刻?: Date }): Promise<boolean> {
   const 此刻 = p.此刻 ?? new Date();
+  const 本 = p.内容.trim();
+  if (!本) return false;
   const 首 = (await 读占位词(db)).首条;
   const 新口径 = !!首 && 此刻.getTime() >= 首.起.getTime();
   const 上 = await 找上一条(db, { customerId: p.customerId, ownerId: p.ownerId, createdAt: 此刻, 新口径 });
-  if (!上) return null;
-  if (!新口径 && !是重复上一条(上.content, { 内容: 上.content, 时刻: 上.createdAt }, 此刻)) return null;
-  return 上.content;
+  if (!上) return false;
+  return 新口径 ? 上.content.trim() === 本 : 是重复上一条(本, { 内容: 上.content, 时刻: 上.createdAt }, 此刻);
 }
 
 /** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */

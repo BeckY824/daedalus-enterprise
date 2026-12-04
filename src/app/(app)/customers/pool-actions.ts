@@ -4,6 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
@@ -976,6 +977,22 @@ export async function 查重领取框数据(类型: string, 值: string): Promis
   if (!查重领取口径.新建线索项目) return { ok: true, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
   const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
   return { ok: true, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: await 撞上的联系人(prisma, 挑.id, 号) };
+}
+
+/**
+ * 查重领取框的状态条问「这句和那位客户的上一条一字不差吗」（E-843，状态条与固化同一句）：权限同 查重领取框数据（市场成员、号码撞上公海客户、领得了），
+ * 只回布尔、不回上一条原文（原文不给还没领到的人）；口径同保存时 记重复标记（meaningless-dup.ts 内容是复制上一条）
+ */
+export async function 查重领取复制上一条(类型: string, 值: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
+  const 框 = await 查重领取框数据(类型, 值);
+  if (!框.ok) return 框;
+  if (typeof 内容 !== "string") return { ok: false, error: "没有要比的内容" };
+  const me = await requireUser();
+  const 号 = 验号码(类型, 值);
+  if (!号.ok) return { ok: false, error: 号.提示 };
+  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
+  if (!挑?.pool) return { ok: false, error: 没撞上公海话 };
+  return { ok: true, 复制: await 内容是复制上一条(prisma, { customerId: 挑.id, ownerId: me.id, 内容: 内容.slice(0, 20000) }) };
 }
 
 /**

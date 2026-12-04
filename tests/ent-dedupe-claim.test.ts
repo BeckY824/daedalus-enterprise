@@ -30,7 +30,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key, 本月已分 } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 查重领取, 查重领取框数据, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
@@ -195,6 +195,21 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: c.id } })).contactId).toBe(c.王);
     expect(await 联系人快照(c.id)).toEqual(前);
+  });
+
+  it("状态条问复制：只回布尔、不回上一条原文；不是市场成员不给；同一句比对上、别的句比不上", async () => {
+    const c = await 公海客户(总管.id);
+    const 句 = "客户上次说下周再看看预算情况";
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 市场.id } });
+    当(市场);
+    const r = await 查重领取复制上一条("手机号", c.号, ` ${句} `);
+    expect(Object.keys(r).sort()).toEqual(["ok", "复制"]);
+    expect(JSON.stringify(r)).not.toContain("下周再看看");
+    expect(r.ok && r.复制).toBe(true);
+    expect(await 查重领取复制上一条("手机号", c.号, "另一句完全不同的话")).toEqual({ ok: true, 复制: false });
+    expect(await 查重领取复制上一条("手机号", c.号, "")).toEqual({ ok: true, 复制: false });
+    当(总管);
+    expect((await 查重领取复制上一条("手机号", c.号, 句)).ok).toBe(false);
   });
 
   it("号码撞上的那位没填名字：框里默认就是他，直接挂他、不要名字", async () => {

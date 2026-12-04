@@ -62,12 +62,20 @@ const 转入们 = db.prepare('SELECT at FROM "ProjectNodeLog" WHERE projectId = 
 // 时刻解析不出而被排除的条数（起点 anchorAt 或转入留痕 at 读不出来）：宁可不动，但要单独说，免得悄悄少重置
 let 解析不出 = 0;
 const 要重置 = (候选: 链行[]): 链行[] => 候选.filter((r) => {
-  const 起 = 毫秒(r.anchorAt);
-  if (起 === null) { if (Number(r.transfers) === 0) 解析不出++; return false; }
   if (Number(r.transfers) !== 0) return false; // 只认链上第一位（没被转过）
-  if ((转入们.all(r.projectId, r.holderId) as { at: unknown }[]).some((x) => { const t = 毫秒(x.at); if (t === null) 解析不出++; return t === null || t > 起; })) return false; // 起点之后被转回来的，不是链首
-  if (r.holderId === r.creatorId && 毫秒(r.createdAt) === 起) return true; // 自建
-  return (自领们.all(r.projectId, r.holderId, r.holderId) as { at: unknown }[]).some((x) => 毫秒(x.at) === 起); // 自领
+  const 起 = 毫秒(r.anchorAt);
+  const 自领行 = 自领们.all(r.projectId, r.holderId, r.holderId) as { at: unknown }[];
+  if (起 === null) {
+    // 起点读不出：只有看着像自建 / 自领的（持有人 = 创建人，或有自领留痕）才算「解析不出」；别的本来就不会重置，不计
+    if (r.holderId === r.creatorId || 自领行.length > 0) 解析不出++;
+    return false;
+  }
+  const 自建 = r.holderId === r.creatorId && 毫秒(r.createdAt) === 起;
+  const 自领 = 自领行.some((x) => 毫秒(x.at) === 起);
+  if (!自建 && !自领) return false; // 判完不是自建 / 自领：不重置，也不计解析不出
+  // 起点之后被转回来的，不是链首；转入留痕时间读不出的宁可不动（只在已判是自建 / 自领之后才计数）
+  if ((转入们.all(r.projectId, r.holderId) as { at: unknown }[]).some((x) => { const t = 毫秒(x.at); if (t === null) 解析不出++; return t === null || t > 起; })) return false;
+  return true;
 });
 const 读现 = () => db.prepare('SELECT value FROM "Setting" WHERE key = ?').get(首条起键) as { value: string } | undefined;
 const 读候选 = (): 链行[] => { 解析不出 = 0; return 要重置(候选查.all() as 链行[]); };
