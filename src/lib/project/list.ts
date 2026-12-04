@@ -500,7 +500,7 @@ type 流失分 = Record<拆出的流失, string[]>;
  * 只是不把看得到的全部线索流失读进内存。查询数固定：字典一句 + 候选取回（主条件一句 + 被并方每 500 个一句） + 判定每 500 个三句，不按项目查。
  * 组们 要带 currency 和 amount（按 阶段 / 进程 / 结局 / 币种 分的组）。这一屏没有拆出的列（团队版、筛了别的阶段、不是看板）原样回、不查
  */
-async function 拆流失组(where: Prisma.ProjectWhereInput, 组们: 看板合计组[], 落: (r: 落列组) => string, 列键们: readonly string[]): Promise<{ 组们: 看板合计组[]; 分: 流失分 | null }> {
+async function 拆流失组(where: Prisma.ProjectWhereInput, 组们: 看板合计组[], 落: (r: 落列组) => string, 列键们: readonly string[], 仅创?: ReadonlySet<string>): Promise<{ 组们: 看板合计组[]; 分: 流失分 | null }> {
   if (!列键们.includes(流失细分列键.项目合并)) return { 组们, 分: null };
   const 分: 流失分 = { 项目合并: [], 重复线索: [] };
   const 条 = 列条件(组们, "线索流失", 落)?.条; // 没传 分，不带滤
@@ -517,11 +517,12 @@ async function 拆流失组(where: Prisma.ProjectWhereInput, 组们: 看板合�
     const 细 = 判.get(r.id);
     if (细 !== "项目合并" && 细 !== "重复线索") continue;
     分[细].push(r.id);
+    const 额 = 仅创?.has(r.id) ? 0 : r.amount; // E-846：只因创建人看得到的项目金额记 0（原组里它们也是 0，减的和加的都按 0）
     const 减 = 原of.get(键(r));
-    if (减) { 减.数 -= 1; 减.amount -= r.amount; if (r.amountPending) 减.待核 = (减.待核 ?? 0) - 1; }
+    if (减) { 减.数 -= 1; 减.amount -= 额; if (r.amountPending) 减.待核 = (减.待核 ?? 0) - 1; }
     const k = JSON.stringify([r.phase, r.node, r.result, r.currency, 细]);
     const g = 新.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: r.currency, amount: 0, 数: 0, 待核: 0, 细分: 细 };
-    g.amount += r.amount;
+    g.amount += 额;
     g.数 += 1;
     if (r.amountPending) g.待核 = (g.待核 ?? 0) + 1;
     新.set(k, g);
@@ -646,11 +647,12 @@ export async function 读看板一列(me: Parameters<typeof 公海超时收回>[
     ids = 这列.slice(偏移, 偏移 + 条数).map((r) => r.id);
   } else {
     // 按币种也分：拆流失组 按 阶段 / 进程 / 结局 / 币种 同键减（金额这里用不上，数照对）
-    const 原组 = await 分组不含创建人钱(me, c.where, ["phase", "node", "result", "currency"] as const, await 仅创建人ids(me, c.where));
+    const 仅创列 = await 仅创建人ids(me, c.where);
+    const 原组 = await 分组不含创建人钱(me, c.where, ["phase", "node", "result", "currency"] as const, 仅创列);
     const 合计组们 = 原组.map((g) => ({ phase: g.phase as string, node: g.node as string, result: g.result as string | null, currency: g.currency, amount: g._sum.amount, 数: g._count._all, 待核: g.待核, ...(g.无合同 ? { 无合同: g.无合同 } : {}) }));
     // 线索流失拆列（P-界面-66）：只在要的是线索流失那三列时拆（别的列和拆不拆无关，不多查）；拆时只取候选判（同首屏）
     const 流失家 = 列 === "线索流失" || !!拆出的流失of(列);
-    const { 组们: 组, 分 } = 流失家 ? await 拆流失组(c.where, 合计组们, 落, 列键们) : { 组们: 合计组们, 分: null };
+    const { 组们: 组, 分 } = 流失家 ? await 拆流失组(c.where, 合计组们, 落, 列键们, 仅创列) : { 组们: 合计组们, 分: null };
     const 列条 = 列条件(组, 列, 落, 分);
     总 = 组.filter((g) => 落(g) === 列).reduce((n, g) => n + g.数, 0);
     if (!列条 || 偏移 >= 总) ids = [];
@@ -959,7 +961,7 @@ export async function 读项目列表(
         首屏 = 每个大列一句 + include 一句（+ 最近留痕一句）；全是小列、不要列表页时和原来取一页一样多；要列表页时列表页那句只取 id，多 1 句
       */
       // 线索流失拆列（P-界面-66）：列头的数、金额和每列取卡片的条件都按拆过的组
-      ({ 组们: 看板合计, 分 } = await 拆流失组(where, 看板合计, 落, 列键们));
+      ({ 组们: 看板合计, 分 } = await 拆流失组(where, 看板合计, 落, 列键们, 仅创));
       const 列数 = new Map(列键们.map((k) => [k, 0]));
       for (const g of 看板合计) { const k = 落(g); if (列数.has(k)) 列数.set(k, 列数.get(k)! + g.数); }
       const 大列 = 列键们.filter((k) => 列数.get(k)! > 每列条数);
