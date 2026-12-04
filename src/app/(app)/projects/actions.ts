@@ -4,6 +4,7 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 判二次新建, 提二次新建审批 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -110,6 +111,21 @@ function 刷新项目(projectId?: string, customerId?: string) {
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
 export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean };
 
+/**
+ * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
+ * 只看手机号 / 电话一类带数字的号（邮箱微信不算）；导入、飞书同步、批量不走这里
+ */
+async function 二次新建挡(me: { id: string; name: string }, 输入: 建档向导输入) {
+  if (!企业版()) return null;
+  const 号 = 向导号们(输入).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x)).map((x) => x.trim());
+  for (const v of [...new Set(号)]) {
+    const 判 = await 判二次新建(v, me.id);
+    if (!判.拦) continue;
+    await 提二次新建审批(me, v, 判.上次, 输入);
+    return { ok: false as const, error: "同一号码 30 天内已经新建过一次，这是第二次新建：已转你的直属上级审批（24 小时没处理会转给总管理），批准后会通知你重新提交" };
+  }
+  return null;
+}
 /** 分配方向按电话判时看的号（11-18）：第一行电话格、企业号码（手机号）、联系人电话、联系人号码里的手机，按这个顺序（E-260 起都记在主要联系人身上） */
 function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 定线号[] {
   const 企号 = input.客户.企业号码?.类型 === "手机号" ? input.客户.企业号码.值 : null;
@@ -139,6 +155,8 @@ export async function 建档向导(输入: 建档向导输入) {
     const me = await requireUser();
     const 挡 = await 建档前挡(me, 输入);
     if (挡) return 挡;
+    const 二次 = await 二次新建挡(me, 输入);
+    if (二次) return 二次;
     // 企业版分配方式（A7，10-27）：只能用分配方式字典里这个人能用、还启用着的那几种（assign-use.ts）。
     // 指定分配 = 负责人是选的那位；另外四种都先建在我名下，自动分配建好后按自动分配转出去、公海捞取建好后放进项目公海
     const 分配 = 企业版() ? await 定分配方式(me, 输入.项目) : null;
