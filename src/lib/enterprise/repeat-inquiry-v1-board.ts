@@ -1,0 +1,48 @@
+/**
+ * 重复咨询 v1 待办 / 审批栏的读取（E-850）：「项目 → 挂靠申请」页上两张卡的数据。
+ * - 二选一待办：给我的、没选的活跃支待办（自己继续跟 / 邀请项目组员协同）
+ * - 二次新建审批：当前审批人是我、待审批的（批准 / 拒绝）
+ * 邀请协同的候选 = 有业务角色的在职同事（不含我、不含触发人），只给 id 和名字。
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 企业版 } from "./switch";
+import { 读组织 } from "./org";
+import { 通知里的客户名 } from "./notice-mask";
+
+export type 重复咨询待办行 = { id: string; 项目id: string; 客户名: string; 项目名: string; 收到时间: Date; 到期时间: Date; 触发人: string };
+export type 二次新建审批行 = { id: string; 申请人: string; 号码: string; 上次新建: Date; 提交时间: Date; 转来的: boolean };
+export type 重复咨询栏 = { 待办: 重复咨询待办行[]; 候选: { id: string; name: string }[]; 待审: 二次新建审批行[] };
+
+export const 空栏: 重复咨询栏 = { 待办: [], 候选: [], 待审: [] };
+
+export async function 读重复咨询栏(me: { id: string }): Promise<重复咨询栏> {
+  if (!企业版()) return 空栏;
+  const [待们, 审们] = await Promise.all([
+    prisma.entRepeatTodo.findMany({ where: { ownerId: me.id, status: "待选" }, orderBy: { createdAt: "asc" }, take: 100 }),
+    prisma.entRepeatCreateGate.findMany({ where: { approverId: me.id, status: "待审批" }, orderBy: { createdAt: "asc" }, take: 100 }),
+  ]);
+  if (!待们.length && !审们.length) return 空栏;
+  const 人ids = [...new Set([...待们.map((t) => t.triggerUserId), ...审们.map((g) => g.userId)])];
+  const [人们, 客户们, 项目们] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }),
+    看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(待们.map((t) => t.customerId))] } }, select: { id: true, name: true, shortName: true, customerNo: true } })),
+    看全部(() => prisma.project.findMany({ where: { id: { in: 待们.map((t) => t.projectId) } }, select: { id: true, name: true } })),
+  ]);
+  const 名 = new Map(人们.map((u) => [u.id, u.name]));
+  const 客 = new Map(客户们.map((c) => [c.id, 通知里的客户名(c)]));
+  const 项 = new Map(项目们.map((p) => [p.id, p.name]));
+  let 候选: 重复咨询栏["候选"] = [];
+  if (待们.length) {
+    const org = await 读组织();
+    const 触发们 = new Set(待们.map((t) => t.triggerUserId));
+    const ids = [...org.成员.values()].filter((m) => m.bizRole && m.userId !== me.id && !触发们.has(m.userId)).map((m) => m.userId);
+    const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 });
+    候选 = us.map((u) => ({ id: u.id, name: u.name }));
+  }
+  return {
+    待办: 待们.map((t) => ({ id: t.id, 项目id: t.projectId, 客户名: 客.get(t.customerId) ?? "", 项目名: 项.get(t.projectId) ?? "", 收到时间: t.createdAt, 到期时间: t.dueAt, 触发人: 名.get(t.triggerUserId) ?? "" })),
+    候选,
+    待审: 审们.map((g) => ({ id: g.id, 申请人: 名.get(g.userId) ?? "", 号码: g.numberValue, 上次新建: g.prevAt, 提交时间: g.createdAt, 转来的: !!g.escalatedAt })),
+  };
+}

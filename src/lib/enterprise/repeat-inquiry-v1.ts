@@ -81,7 +81,7 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     return { 新: true as const, todoId: t.id, followUpId: f.id };
   }));
   if (记.新) {
-    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: "90 分钟内没选，系统会把你的直属上级加为项目组员。", link: `/projects/${参.projectId}`, key: `repeat-todo:${记.todoId}` });
+    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: "90 分钟内没选，系统会把你的直属上级加为项目组员。", link: "/projects/attach", key: `repeat-todo:${记.todoId}` });
     await recordAudit({ user: 参.我, action: "create", entity: "EntRepeatTodo", entityId: 记.todoId, summary: "重复咨询（活跃）：沟通推到现负责人名下，待办二选一", detail: { 项目: 参.projectId } });
   }
   return { 触发: true, todoId: 记.todoId, followUpId: 记.followUpId };
@@ -126,7 +126,7 @@ export async function 扫重复咨询待办(现在: Date = new Date()): Promise<
       const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", remindCount: t.remindCount }, data: { remindCount: t.remindCount + 1, nextRemindAt: new Date(t.nextRemindAt.getTime() + 提醒间隔分钟 * 分钟) } });
       if (!n.count) continue;
       提醒++;
-      await notify([t.ownerId], { kind: "重复咨询", title: "提醒：重复咨询待你选「自己继续跟」或「邀请协同」", body: "", link: `/projects/${t.projectId}`, key: `repeat-todo-remind:${t.id}:${t.remindCount + 1}` });
+      await notify([t.ownerId], { kind: "重复咨询", title: "提醒：重复咨询待你选「自己继续跟」或「邀请协同」", body: "", link: "/projects/attach", key: `repeat-todo-remind:${t.id}:${t.remindCount + 1}` });
     }
   }
   return { 提醒, 超时 };

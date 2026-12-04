@@ -27,6 +27,9 @@ import { 沉睡支算名额key, 沉睡收回原因 } from "@/lib/enterprise/repe
 import { 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
+import { 选待办, 审二次新建申请 } from "@/app/(app)/projects/attach/repeat-actions";
+import { 活跃支重复咨询, 提二次新建审批 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 今天 = beijingDay(new Date());
@@ -201,5 +204,53 @@ describe("确认卡「是 / 否」与确认重复咨询 的权限", () => {
     }
     expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: h.id } })).repeatChoice).toBeNull();
     expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.负责人.id);
+  });
+});
+
+describe("待办与审批界面的数据和键", () => {
+  it("待办只出给负责人；候选不含自己和触发人；选「自己继续跟」/ 邀请后栏里没了；别人选不动、没业务角色选不动", async () => {
+    const x = await 现场();
+    await 以谁的身份(x.市场.id, () => 活跃支重复咨询({ 我: { id: x.市场.id, name: x.市场.name }, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id }));
+    忘掉企业版范围();
+    const 栏 = await 读重复咨询栏(x.负责人);
+    expect(栏.待办).toHaveLength(1);
+    expect(栏.候选.map((u) => u.id)).not.toContain(x.负责人.id);
+    expect(栏.候选.map((u) => u.id)).not.toContain(x.市场.id);
+    expect(栏.候选.map((u) => u.id)).toContain(x.候选.id);
+    expect((await 读重复咨询栏(x.候选)).待办).toHaveLength(0);
+    const id = 栏.待办[0].id;
+    mocks.user = x.候选;
+    expect((await 以谁的身份(x.候选.id, () => 选待办(id))).ok).toBe(false);
+    mocks.user = x.负责人;
+    expect((await 以谁的身份(x.负责人.id, () => 选待办(id, "不存在的人"))).ok).toBe(false);
+    expect((await 以谁的身份(x.负责人.id, () => 选待办(id, x.候选.id))).ok).toBe(true);
+    expect(await prisma.entRepeatTodo.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "邀请协同", memberUserId: x.候选.id });
+    expect(await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: x.项目.id, userId: x.候选.id } } })).toMatchObject({ inviteStatus: "JOINED" });
+    忘掉企业版范围();
+    expect((await 读重复咨询栏(x.负责人)).待办).toHaveLength(0);
+  });
+  it("自己继续跟", async () => {
+    const x = await 现场();
+    const r = await 以谁的身份(x.市场.id, () => 活跃支重复咨询({ 我: { id: x.市场.id, name: x.市场.name }, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id }));
+    mocks.user = x.负责人;
+    expect((await 以谁的身份(x.负责人.id, () => 选待办(r.触发 ? r.todoId : ""))).ok).toBe(true);
+    expect((await prisma.entRepeatTodo.findFirstOrThrow({})).status).toBe("自己继续跟");
+  });
+  it("二次新建审批：只出给审批人；批准 / 拒绝只有审批人能点，教练只读被挡", async () => {
+    const x = await 现场();
+    const g = await 提二次新建审批({ id: x.市场.id, name: x.市场.name }, 号码, new Date(), {});
+    const 审 = g.approverId!;
+    const 栏 = await 读重复咨询栏({ id: 审 });
+    expect(栏.待审).toHaveLength(1);
+    expect((await 读重复咨询栏(x.候选)).待审).toHaveLength(0);
+    mocks.user = x.候选;
+    expect((await 以谁的身份(x.候选.id, () => 审二次新建申请(g.id, true))).ok).toBe(false);
+    const 教练 = await 造人("coach9", "教练", "coach", null);
+    mocks.user = 教练;
+    expect((await 以谁的身份(教练.id, () => 审二次新建申请(g.id, true))).ok).toBe(false);
+    const 审人 = await prisma.user.findUniqueOrThrow({ where: { id: 审 } });
+    mocks.user = { id: 审人.id, name: 审人.name, email: 审人.email, role: "SALES" };
+    expect((await 以谁的身份(审, () => 审二次新建申请(g.id, false))).ok).toBe(true);
+    expect((await prisma.entRepeatCreateGate.findUniqueOrThrow({ where: { id: g.id } })).status).toBe("已拒绝");
   });
 });
