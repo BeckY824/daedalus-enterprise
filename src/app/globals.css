@@ -7279,6 +7279,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 手机宽：日期 + 钟点选择器弹层上下排，宽度不超视口（F-062：390 宽左缘曾到 -82） */
 @media (max-width: 767px) {
   .ant-picker-dropdown { max-width: calc(100vw - 16px); }
+  /* 锚点靠右时弹层按锚点对齐会往左长出屏：隐藏选择器改成贴视口左 8px 的整宽条，弹层左对齐它，必在屏内 */
+  .nst-picker { position: fixed; inset: auto; left: 8px; width: calc(100vw - 16px); }
   .ant-picker-dropdown .ant-picker-datetime-panel { flex-direction: column; }
   .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel { width: 100%; border-inline-start: 0; border-top: 1px solid var(--line, rgba(5, 5, 5, .06)); }
   .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel-column { flex: 1 1 0; }
