@@ -20,6 +20,7 @@ import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 直属上级of } from "./org-core";
 import { 验号码 } from "./contact-format";
+import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
 import { 系统管理员们 } from "./tri-state-people";
@@ -98,6 +99,9 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
   return n.count ? { ok: true } : { ok: false, error: "这条撞号已确认过了，不能再改" };
 }
 
+/** 同一触发人对同一客户的重复咨询幂等窗口（分钟） */
+const 重复提交窗口分钟 = 10;
+
 export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date };
 
 /**
@@ -107,25 +111,35 @@ export type 活跃支入参 = { 我: { id: string; name: string }; customerId: s
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
+    // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
+    const 重 = await tx.followUp.findFirst({
+      where: { customerId: 参.customerId, ownerId: 参.ownerId, title: `${同号标题}（重复咨询）`, occurredAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) }, content: { contains: `\n录入人：${参.我.name}\n` } },
+      orderBy: { occurredAt: "desc" },
+      select: { id: true },
+    });
+    if (重) {
+      const 待 = 参.projectId ? await tx.entRepeatTodo.findFirst({ where: { projectId: 参.projectId, followUpId: 重.id }, select: { id: true } }) : null;
+      return { 新: false as const, 无项目: false as const, 重复: true as const, todoId: 待?.id ?? null, followUpId: 重.id };
+    }
     const f = await tx.followUp.create({ data: { type: "OTHER", title: `${同号标题}（重复咨询）`, content: 内容, status: "已完成", occurredAt: 现在, customerId: 参.customerId, ownerId: 参.ownerId }, select: { id: true } });
-    if (!参.projectId) return { 新: false as const, 无项目: true as const, todoId: null, followUpId: f.id };
+    if (!参.projectId) return { 新: false as const, 无项目: true as const, 重复: false as const, todoId: null, followUpId: f.id };
     await tx.followUpProject.create({ data: { followUpId: f.id, projectId: 参.projectId, node: 同号节点 } });
     // 同一项目已有没选的待办：沟通照写，不重复建待办
     const 已有 = await tx.entRepeatTodo.findFirst({ where: { projectId: 参.projectId, status: "待选" }, select: { id: true } });
-    if (已有) return { 新: false as const, 无项目: false as const, todoId: 已有.id, followUpId: f.id };
+    if (已有) return { 新: false as const, 无项目: false as const, 重复: false as const, todoId: 已有.id, followUpId: f.id };
     const t = await tx.entRepeatTodo.create({
       data: { customerId: 参.customerId, projectId: 参.projectId, ownerId: 参.ownerId, triggerUserId: 参.我.id, followUpId: f.id, dueAt: new Date(现在.getTime() + 超时分钟 * 分钟), nextRemindAt: new Date(现在.getTime() + 提醒间隔分钟 * 分钟) },
       select: { id: true },
     });
-    return { 新: true as const, 无项目: false as const, todoId: t.id, followUpId: f.id };
+    return { 新: true as const, 无项目: false as const, 重复: false as const, todoId: t.id, followUpId: f.id };
   }));
   if (记.新 && 记.todoId) {
     await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: "90 分钟内没选，系统会把你的直属上级加为项目组员。", link: "/projects/attach", key: `repeat-todo:${记.todoId}` });
     await recordAudit({ user: 参.我, action: "create", entity: "EntRepeatTodo", entityId: 记.todoId, summary: "重复咨询（活跃）：沟通推到现负责人名下，待办二选一", detail: { 项目: 参.projectId } });
   } else if (记.无项目) {
-    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：已记在客户沟通里（客户名下没有在推的项目）", body: "", link: `/customers/${参.customerId}`, key: `repeat-note:${记.followUpId}` });
+    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：已记在客户沟通里（客户名下没有在推的项目）", body: "", link: `/customers/${参.customerId}`, key: `repeat-note:${参.customerId}:${参.我.id}:${现在.toISOString().slice(0, 10)}` });
     await recordAudit({ user: 参.我, action: "create", entity: "FollowUp", entityId: 记.followUpId, summary: "重复咨询（活跃）：客户名下没有在推项目，沟通记到客户上", detail: { 客户: 参.customerId } });
   }
   return { 触发: true, todoId: 记.todoId, followUpId: 记.followUpId };
@@ -184,7 +198,10 @@ export type 二次新建判定 = { 拦: false } | { 拦: true; 上次: Date; 已
 export function 规整号码值(原: string): string {
   const t = String(原 ?? "").trim();
   const v = 验号码("手机号", t);
-  return v.ok && v.值 ? v.值 : t;
+  if (v.ok && v.值) return v.值;
+  // 座机 / 带分机 / 验手机号不过的（台账里按「电话」类型存的是 规整手机号 的写法）：同一套规整，去空格横线括号点
+  const 规 = 规整手机号(t);
+  return /\d{5,}/.test(规) ? 规 : t;
 }
 
 /**
@@ -196,7 +213,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
   const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
     // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
-    const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, keyValue: v, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
+    const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, OR: 同号写法(v).map((keyValue) => ({ keyValue })), repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
     if (!点过否) continue;
     const 判 = await 判二次新建(v, 我.id);
     if (!判.拦) continue;
@@ -212,7 +229,7 @@ export async function 判二次新建(号码值原: string, 新建人: string, �
   const 号码值 = 规整号码值(号码值原);
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   // 上一次新建 = 同号码的联系人所在客户下最近建的项目（不含已删）；每个号码一条记录靠联系人的 phone
-  const 上 = await 看全部(() => prisma.project.findFirst({ where: { deletedAt: null, createdAt: { gte: 起 }, customer: { OR: [{ phone: 号码值 }, { contacts: { some: { phone: 号码值 } } }] } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }));
+  const 上 = await 看全部(() => prisma.project.findFirst({ where: { deletedAt: null, createdAt: { gte: 起 }, customer: { OR: 同号写法(号码值).flatMap((phone) => [{ phone }, { contacts: { some: { phone } } }]) } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }));
   if (!上) return { 拦: false };
   const 批 = await prisma.entRepeatCreateGate.findFirst({ where: { numberValue: 号码值, userId: 新建人, status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
   return 批 ? { 拦: false } : { 拦: true, 上次: 上.createdAt };

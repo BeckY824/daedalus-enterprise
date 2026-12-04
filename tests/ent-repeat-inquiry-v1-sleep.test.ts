@@ -383,3 +383,62 @@ describe("入口层（首页 AI / 新建线索 / 建档 server action 共用的 
     expect(await prisma.projectMember.count({ where: { projectId: x.项目.id, userId: x.市场.id } })).toBe(1);
   });
 });
+
+describe("E-850 复核必改：重复提交幂等、推给无效的人、沉睡支留材料", () => {
+  it("A 确认卡点「是」后再点建档 / 首页 AI 同提案执行两次：负责人只有一条沟通、一条通知、一条待办", async () => {
+    const x = await 现场();
+    await 活跃着();
+    mocks.user = x.市场;
+    const h = await 造撞号(x.市场, x.客户.id, x.负责人.id);
+    await 以谁的身份(x.市场.id, () => 确认重复咨询(h.id, true, undefined, { 渠道: "展会", 原文: "又来问" }));
+    await 走(x.市场, x.客户.id);
+    await 走(x.市场, x.客户.id);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id, ownerId: x.负责人.id, content: { contains: "来源：重复咨询" } } })).toBe(1);
+    expect(await prisma.entRepeatTodo.count({ where: { projectId: x.项目.id } })).toBe(1);
+    expect((await 通知们(x.负责人.id)).filter((n) => n.kind === "重复咨询")).toHaveLength(1);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f.content).toContain(`录入人：${x.市场.name}`);
+  });
+  it("B 项目负责人离职：不推给他，回落客户负责人（在职）", async () => {
+    const x = await 现场();
+    const 乙 = await 造人("trig1", "小庚", "sales");
+    await prisma.user.update({ where: { id: x.负责人.id }, data: { active: false } });
+    const 另 = await 造人("owner2", "小辛", "sales");
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { salesOwnerId: 另.id } });
+    await 活跃着();
+    const r = await 走(乙, x.客户.id);
+    expect(r).toMatchObject({ 走了: "活跃支", 已推: true });
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id, ownerId: 另.id } })).toBe(1);
+    expect(await prisma.followUp.count({ where: { ownerId: x.负责人.id } })).toBe(0);
+  });
+  it("B 项目负责人是占位账号 / 项目待分配 / 客户负责人也离职：找不到合格的人 → 已推 false，什么都没写", async () => {
+    const x = await 现场();
+    const 乙 = await 造人("trig1", "小庚", "sales");
+    const { 无负责人占位邮箱 } = await import("@/lib/pool");
+    await prisma.user.update({ where: { id: x.负责人.id }, data: { email: 无负责人占位邮箱 } });
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { salesOwnerId: x.负责人.id } });
+    await 活跃着();
+    expect(await 走(乙, x.客户.id)).toMatchObject({ 已推: false });
+    // 待分配项目：换回真人，但项目在待分配
+    await prisma.user.update({ where: { id: x.负责人.id }, data: { email: "owner1@x.test" } });
+    await prisma.project.update({ where: { id: x.项目.id }, data: { awaitAssignAt: new Date() } });
+    await prisma.user.update({ where: { id: x.负责人.id }, data: { active: false } });
+    expect(await 走(乙, x.客户.id)).toMatchObject({ 已推: false });
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+  });
+  it("建议 1 沉睡支：材料记成一条沟通写到分出去的项目上（归接手人），带录入人", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    mocks.user = x.市场;
+    const h = await 造撞号(x.市场, x.客户.id, x.负责人.id);
+    const r = await 以谁的身份(x.市场.id, () => 确认重复咨询(h.id, true, undefined, { 渠道: "展会", 联系人: "编的联系人", 原文: "又来问价格" }));
+    expect(r.ok).toBe(true);
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id, content: { contains: "来源：重复咨询" } } });
+    expect(f.content).toContain("原文：又来问价格");
+    expect(f.content).toContain(`录入人：${x.市场.name}`);
+    expect(f.ownerId).not.toBe(x.负责人.id);
+    expect(await prisma.followUpProject.count({ where: { followUpId: f.id, projectId: x.项目.id } })).toBe(1);
+  });
+});

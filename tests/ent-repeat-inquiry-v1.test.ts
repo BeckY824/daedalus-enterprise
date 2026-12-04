@@ -98,13 +98,37 @@ describe("活跃支", () => {
     expect([t?.status, t?.ownerId, t!.dueAt.getTime() - T.getTime()]).toEqual(["待选", x.负责人.id, 超时分钟 * 分]);
     expect((await prisma.customer.findUnique({ where: { id: x.客户.id } }))?.salesOwnerId).toBe(x.负责人.id);
     expect((await prisma.project.findUnique({ where: { id: x.项目.id } }))?.ownerId).toBe(x.负责人.id);
-    await 触发(x, T);
+    // 10 分钟窗以外再来一次（同一人 10 分钟内重复提交算同一次，见 E-850 复核 A）
+    await 触发(x, new Date(T.getTime() + 11 * 分));
     expect(await prisma.entRepeatTodo.count()).toBe(1);
     // 已有没选的待办：这次的沟通照写，只是不再建待办
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
     expect((await 活跃支重复咨询({ 我: x.负责人, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id })).触发).toBe(false);
   });
 
+  it("重复提交幂等：同一触发人 + 客户 10 分钟内再来 = 不再写沟通、不再发通知、不再建待办，仍回触发 true；不同人照写", async () => {
+    const x = await 现场();
+    const 丙 = await 人("sales3", "丙", "sales", x.销管.id);
+    const T = new Date("2026-12-05T02:00:00Z");
+    const a = await 触发(x, T);
+    const b = await 触发(x, new Date(T.getTime() + 3 * 分));
+    await 等通知推完();
+    expect(a.触发 && b.触发).toBe(true);
+    expect(b.触发 && b.followUpId).toBe(a.触发 && a.followUpId);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+    expect(await prisma.entRepeatTodo.count()).toBe(1);
+    expect(await prisma.entNotice.count({ where: { userId: x.负责人.id } })).toBe(1);
+    await 以谁的身份("sales3", () => 活跃支重复咨询({ 我: 丙, customerId: x.客户.id, projectId: x.项目.id, ownerId: x.负责人.id, 现在: new Date(T.getTime() + 4 * 分) }));
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
+  });
+  it("无项目分支重复提交：一条沟通、一条通知（通知键按触发人 + 客户 + 日期）", async () => {
+    const x = await 现场();
+    const T = new Date("2026-12-05T02:00:00Z");
+    for (const d of [0, 2]) await 跑(() => 活跃支重复咨询({ 我: x.乙, customerId: x.客户.id, projectId: null, ownerId: x.负责人.id, 现在: new Date(T.getTime() + d * 分) }));
+    await 等通知推完();
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+    expect(await prisma.entNotice.count({ where: { userId: x.负责人.id } })).toBe(1);
+  });
   it("30 分钟提醒一次、60 分钟再一次；90 分钟没选把直属上级加为项目组员，标超时默认协同，之后不再动（没有转触发人）", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");
@@ -210,6 +234,17 @@ describe("同号码 30 天内第二次新建", () => {
     expect(g.approverId).toBe(x.总.id);
     expect((await 判二次新建("13900000000", x.乙.id)).拦).toBe(false);
     await 等通知推完();
+  });
+});
+
+describe("座机号二次新建（复核建议 3）", () => {
+  it("座机 / 带分机：点过「否」的台账按规整写法存，加空格横线括号一样认同一个号、拦下", async () => {
+    const x = await 现场();
+    await prisma.customer.update({ where: { id: x.客户.id }, data: { phone: "01012345678" } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "01012345678", customerId: x.客户.id, repeatChoice: "填理由新建", repeatReason: "编的" } });
+    const 话 = await 跑(() => 二次新建挡号码(x.乙, ["010-1234 5678"], {}));
+    expect(话).toContain("第二次新建");
+    expect(await prisma.entRepeatCreateGate.count({ where: { userId: x.乙.id, numberValue: "01012345678" } })).toBe(1);
   });
 });
 

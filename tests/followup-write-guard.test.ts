@@ -28,6 +28,7 @@ const 清单: { 文件: string; 函数: string; 类: 类; 须含: RegExp[]; 为�
   { 文件: "lib/enterprise-import/revert.ts", 函数: "建回", 类: "找不到项目改挂潜客培育", 须含: [/沟通挂潜客培育\(/, /不动\(沟通没对上项目话\)/], 为什么: "撤回后恢复：原来挂的项目不在了改挂潜客培育，挂不上不建回" },
   { 文件: "lib/enterprise/dedupe-claim.ts", 函数: "查重领取记沟通", 类: "同事务建项目", 须含: [/p\.pooledAt \|\| p\.result/, /followUpProject\.create\(/], 为什么: "市场成员查重领公海客户（F-016）：同一事务里出公海领到 / 补潜客培育的那条项目，核过在推再挂" },
   { 文件: "lib/enterprise/repeat-inquiry-v1.ts", 函数: "活跃支重复咨询", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "重复咨询（活跃支）系统留痕推到现负责人名下，挂在撞号那一刻的在推项目上" },
+  { 文件: "lib/enterprise/repeat-inquiry-v1-run.ts", 函数: "记沉睡材料", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "重复咨询（沉睡支）系统留痕：分出去的挂在分到的项目上，没分出去记在客户上（项目 id 空不挂）" },
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号再次录入", 类: "系统豁免", 须含: [], 为什么: "同号再次录入系统自动留的记录（规则里写明不受限），有项目就挂" },
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号只记备注", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "导入撞同号：只在已有项目上记一笔醒目备注，挑不到项目就不记" },
   { 文件: "app/(app)/customers/repeat-inquiry-actions.ts", 函数: "沉睡换人", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "E-706 出口 C 遇沉睡客户：不新建线索，沟通记成同号再次录入系统留痕，挂在换人后的那条线索上" },
