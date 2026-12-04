@@ -162,7 +162,7 @@ describe("站内按人合成（阶段 3）", () => {
     const 抄 = await 记(甲);
     expect(抄).toHaveLength(1);
     expect(抄[0].title).toBe("下属今天 2 位客户第 2 次起被自动收回，已回客户公海");
-    expect(抄[0].dedupeKey.endsWith(":cc")).toBe(true);
+    expect(抄[0].dedupeKey).toBe(`tri-pooled:2026-11-01:抄送:${甲}`);
     expect(await 记(人[0])).toHaveLength(1); // 乙自己：2 位（含第 1 次那位）合成一条
     expect((await 记(人[0]))[0].title).toContain("今天 2 位");
   });
