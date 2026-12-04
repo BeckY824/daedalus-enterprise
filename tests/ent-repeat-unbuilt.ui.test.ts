@@ -24,6 +24,7 @@ const plugin: Plugin = { name: "unbuilt", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){(window.__刷=(window.__刷||0)+1)},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts", 桩));
+  stub(/^\.\/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts", "export const 选待办=async()=>({ok:true});export const 审二次新建申请=async()=>({ok:true});"));
   stub(/^\.\/actions$/, "export const 批准挂靠=async()=>({ok:true}),拒绝挂靠=async()=>({ok:true}),打开挂靠只读卡=async()=>({ok:false,error:'x'});");
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'x'});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
