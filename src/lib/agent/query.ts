@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
  * 通用查询：受限规格 → Prisma 查询。
  *
@@ -861,10 +862,10 @@ export type 名映射 = {
    */
   联系人整号?: Map<string, string[]>;
   /**
-   * 客户姓名 / 简称、项目名称的「包含」里公海那一半：键 = `表\u0000列\u0000值`，值 = 命中的客户 id 或项目 id。
-   * 号码型名字只认整号，正常名字仍是包含。不给 = 公海那一半不命中（不在公海的照旧包含）。
+   * 客户姓名 / 简称、项目名称的「包含」里公海那一半：键 = `表\u0000列\u0000值`，
+   * 值 = 公海里号码型名字的例外 id（排除：片段命中的；并入：整号相等的），正常名字仍是 contains。不给 = 没有例外。
    */
-  公海名字?: Map<string, string[]>;
+  公海名字?: Map<string, 公海名例外>;
 };
 
 export const 公海名字键 = (表: string, 列: string, 值: string) => `${表}\u0000${列}\u0000${值}`;
@@ -974,11 +975,8 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
       }
       // 公海客户的号码型名字只认整号（E-772）。不在公海照旧包含；公海那一半的 id 由调用方按 用到的公海名字 取好。
       if (企业版() && ((表 === "客户" && (列 === "name" || 列 === "shortName")) || (表 === "项目" && 列 === "name"))) {
-        const ids = 映射?.公海名字?.get(公海名字键(表, 列, v)) ?? [];
-        const 段们: Record<string, unknown>[] = [];
-        for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
-        if (表 === "客户") return { OR: [{ pool: null, [列]: { contains: v } }, ...段们] };
-        return { OR: [{ customer: { pool: null }, [列]: { contains: v } }, ...段们] };
+        const 例外 = 映射?.公海名字?.get(公海名字键(表, 列, v)) ?? { 排除: [], 并入: [] };
+        return { OR: [{ [列]: { contains: v }, ...排除id们(例外.排除) }, ...并入id们(例外.并入)] };
       }
       return { [列]: { contains: v } };
     }

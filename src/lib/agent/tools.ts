@@ -16,7 +16,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字命中, 项目关键词条件, 客户名或整号 } from "../search-keyword";
+import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号 } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -1190,7 +1190,7 @@ export const TOOLS: Tool[] = [
         const 公海名 = 用到的公海名字(规格, ctx.b);
         if (公海名.length) {
           映射.公海名字 = new Map();
-          for (const x of 公海名) 映射.公海名字.set(公海名字键(x.表, x.列, x.值), await 公海名字命中(x.表, x.列, x.值));
+          for (const x of 公海名) 映射.公海名字.set(公海名字键(x.表, x.列, x.值), await 公海名字例外(x.表, x.列, x.值));
         }
       }
       for (const n of 名字.人) {

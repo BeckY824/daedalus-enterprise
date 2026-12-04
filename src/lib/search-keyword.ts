@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
  * 列表页搜索框的关键词怎么用（2026-10-04 J-008）。
  *
@@ -485,73 +486,72 @@ export async function 客户关键词条件(raw: unknown, onlyPicker = false, us
 }
 
 /**
- * 公海里、这一列是名字的命中 id（E-772）。号码型只认数字串相等；不是号码型的照旧包含。
+ * 公海里、这一列是号码型名字的例外 id（E-772）。号码型只认数字串相等；正常名字不取（交给 contains），
+ * 所以搜常见词、单字时返回的 id 只和「号码型名字」的个数有关，不随公海里普通名客户的个数增长。
  * 客户按客户 id，项目按项目 id（认的是客户在不在客户公海，不是项目自己在不在项目公海）。
  */
-export async function 公海名字命中(表: "客户" | "项目", 列: "name" | "shortName", 词: string): Promise<string[]> {
-  if (表 === "项目" && 列 !== "name") return [];
+export async function 公海名字例外(表: "客户" | "项目", 列: "name" | "shortName", 词: string): Promise<公海名例外> {
+  if (表 === "项目" && 列 !== "name") return { 排除: [], 并入: [] };
   const 数字 = 名字数字串(词);
   const 模式 = 包含模式(词, true);
   const 列引 = 表 === "客户" ? `c."${列}"` : `p."name"`;
-  // 片段先 GLOB，号码判断只对命中的行做；整号只展开一份数字串
-  const 片 = `(${列引} GLOB ? AND NOT ${是号码名SQL(列引)})`;
   const 整段 = 数字 ? 名整号SQL(列引, 数字) : null;
-  const 整 = 整段 ? ` OR ${整段.sql}` : "";
-  const 值 = 整段 ? [模式, ...整段.values] : [模式];
-  const sql = 表 === "客户"
-    ? `SELECT c.id AS id FROM "Customer" c WHERE c."deletedAt" IS NULL AND ${池内SQL("c.id")} AND (${片}${整})`
-    : `SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND (${片}${整})`;
-  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...值);
-  return rows.map((r) => r.id);
+  // 排除：先 GLOB 命中片段，号码判断只对命中的行做；并入：整号相等
+  const 排除句 = `(${列引} GLOB ? AND ${是号码名SQL(列引)})`;
+  const 头 = 表 === "客户"
+    ? `SELECT c.id AS id FROM "Customer" c WHERE c."deletedAt" IS NULL AND ${池内SQL("c.id")} AND `
+    : `SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND `;
+  const [排除, 并入] = await Promise.all([
+    prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${排除句}`, 模式),
+    整段 ? prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${整段.sql}`, ...整段.values) : Promise.resolve([] as { id: string }[]),
+  ]);
+  return { 排除: 排除.map((r) => r.id), 并入: 并入.map((r) => r.id) };
 }
 
 /**
- * 按客户名找：不在公海的全称、简称照旧包含，客户编号照旧对上。
- * 在公海的走 `公海名字命中`：号码型只认整号，正常名字包含。
+ * 按客户名找：正常名字（不在公海的、在公海但不是号码型的）全称、简称照旧 contains，客户编号照旧对上。
+ * 在公海、号码型名字的：片段命中的排除，整号相等的并进来（`公海名字例外`）。
  */
 export async function 客户名或整号(词: string): Promise<Prisma.CustomerWhereInput> {
   const t = 词.trim();
   if (!t) return { id: { in: [] } };
   const 号 = /^(?:no\.?\s*)?0*(\d{1,9})$/i.exec(t);
-  const [全, 简] = await Promise.all([公海名字命中("客户", "name", t), 公海名字命中("客户", "shortName", t)]);
-  const ids = [...new Set([...全, ...简])];
-  const 段: Prisma.CustomerWhereInput[] = [];
-  for (const 片 of 分片(ids)) 段.push({ id: { in: 片 } });
+  const [全, 简] = await Promise.all([公海名字例外("客户", "name", t), 公海名字例外("客户", "shortName", t)]);
   const 编号: Prisma.CustomerWhereInput[] = 号 ? [{ customerNo: Number(号[1]) }] : [];
   return {
     OR: [
-      { pool: null, OR: [{ name: { contains: t } }, { shortName: { contains: t } }, ...编号] },
+      { name: { contains: t }, ...排除id们(全.排除) },
+      { shortName: { contains: t }, ...排除id们(简.排除) },
       ...编号,
-      ...段,
+      ...并入id们([...new Set([...全.并入, ...简.并入])]),
     ],
   };
 }
 
 /**
- * 项目关键词：客户不在公海的，项目名、客户名、简称照旧包含。
- * 客户在公海的走裸 SQL：号码型名字只认整号，正常名字包含。全局搜索的项目组和 list_projects 共用。
+ * 项目关键词：项目名、客户名、简称照旧 contains；客户在公海、对应那一列是号码型名字的，片段命中排除，整号相等并进来。
+ * 全局搜索的项目组和 list_projects 共用。
  */
 export async function 项目关键词条件(词: string): Promise<Prisma.ProjectWhereInput> {
   const 数字 = 名字数字串(词);
   const 模式 = 包含模式(词, true);
-  const 一列 = (列: string) => {
-    const 片 = `(${列} GLOB ? AND NOT ${是号码名SQL(列)})`;
+  const 头 = `SELECT p.id AS id FROM "Project" p JOIN "Customer" c ON c.id = p."customerId" WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND `;
+  const 取 = async (列: string, 限非空: boolean) => {
     const 整段 = 数字 ? 名整号SQL(列, 数字) : null;
-    return { sql: `(${片}${整段 ? ` OR ${整段.sql}` : ""})`, 值: 整段 ? [模式, ...整段.values] : [模式] };
+    const 非空 = 限非空 ? `${列} IS NOT NULL AND ` : "";
+    const [排除, 并入] = await Promise.all([
+      prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${非空}(${列} GLOB ? AND ${是号码名SQL(列)})`, 模式),
+      整段 ? prisma.$queryRawUnsafe<{ id: string }[]>(`${头}${非空}${整段.sql}`, ...整段.values) : Promise.resolve([] as { id: string }[]),
+    ]);
+    return { 排除: 排除.map((r) => r.id), 并入: 并入.map((r) => r.id) };
   };
-  const 项目名 = 一列(`p."name"`);
-  const 客户名 = 一列(`c."name"`);
-  const 简称 = 一列(`c."shortName"`);
-  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
-    `SELECT p.id AS id FROM "Project" p JOIN "Customer" c ON c.id = p."customerId" WHERE p."deletedAt" IS NULL AND ${池内SQL('p."customerId"')} AND (${项目名.sql} OR ${客户名.sql} OR (c."shortName" IS NOT NULL AND ${简称.sql}))`,
-    ...项目名.值, ...客户名.值, ...简称.值,
-  );
-  const 段们: Prisma.ProjectWhereInput[] = [];
-  for (const 段 of 分片(rows.map((r) => r.id))) 段们.push({ id: { in: 段 } });
+  const [项目名, 客户名, 简称] = await Promise.all([取(`p."name"`, false), 取(`c."name"`, false), 取(`c."shortName"`, true)]);
   return {
     OR: [
-      { customer: { pool: null }, OR: [{ name: { contains: 词 } }, { customer: { name: { contains: 词 } } }, { customer: { shortName: { contains: 词 } } }] },
-      ...段们,
+      { name: { contains: 词 }, ...排除id们(项目名.排除) },
+      { customer: { name: { contains: 词 } }, ...排除id们(客户名.排除) },
+      { customer: { shortName: { contains: 词 } }, ...排除id们(简称.排除) },
+      ...并入id们([...new Set([...项目名.并入, ...客户名.并入, ...简称.并入])]),
     ],
   };
 }
