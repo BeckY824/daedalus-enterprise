@@ -342,7 +342,7 @@ async function 规整企业资料(
 
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
-export async function saveCustomer(input: CustomerInput, 接着?: unknown): Promise<SaveCustomerResult> {
+export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口?: string): Promise<SaveCustomerResult> {
   const me = await requireUser();
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）。
   // 企业版客户全称选填（11-19 用户「新增客户里面：客户名称设为不必填」，P-抬头-16）：新建弹窗、建档向导、AI 建档卡都走这里，
@@ -401,7 +401,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键), 企号.值))) {
       const 协同 = await 同号再次录入(me, 企号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       // 撞了有人在跟的：记撞号台账（P-挂靠-01），向导查重时记过的 10 分钟内并成一行
-      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截") : null;
+      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截", 入口) : null;
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
       return { ok: false, error: 结论.提示, ...(撞 ? { 撞号: { 撞 } } : {}) };
     }
@@ -498,7 +498,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
       where: { AND: [await 条件(), ...(input.id ? [{ id: { not: input.id } }] : [])] },
       select: 撞到的字段,
     }));
-    return dup ? 撞号说法详(说法, dup, await 读的我(defaultClient), b.customer, me.id, 键) : null;
+    return dup ? 撞号说法详(说法, dup, await 读的我(defaultClient), b.customer, me.id, 键, 入口) : null;
   };
   if (phone && !(改前 && phone === 改前.phone)) {
     // E-850：确认卡点过「不是同一客户」（24 小时内）的，撞的客户全在其中就放行，不再按号码重复拦
@@ -548,7 +548,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
   */
   if (企业版() && !改前) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school);
+    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
     if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
   }
 
@@ -834,7 +834,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     if ("超" in 建了) return { ok: false, error: 建了.超 };
     if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: (await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient))).提示 };
     if ("撞号" in 建了 && 建了.撞号) {
-      const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 });
+      const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 }, 入口);
       return { ok: false, error: 说.话, ...(说.撞 ? { 撞号: { 撞: 说.撞 } } : {}) };
     }
     const { created, 潜客培育 } = 建了;

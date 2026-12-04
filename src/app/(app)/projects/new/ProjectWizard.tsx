@@ -550,7 +550,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set名查中(true);
     set查错("");
     try {
-      const r = await 查客户名(名, undefined);
+      const r = await 查客户名(名, undefined, "建档向导");
       if (!r.ok) { set查错(r.error); return false; }
       set名查({ 名, 撞: r.撞 ?? null, 提示: r.撞 ? r.提示 : "" });
       return !r.撞;
@@ -746,6 +746,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             ...(企业 ? { channelId: 项目渠道 || 稿面.客户.渠道 || null } : {}),
           },
           跟进,
+          向导页: true,
           ...(附件们.length ? { 要传附件: true } : {}),
         })
         : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true } : {}) });

@@ -130,3 +130,55 @@ describe("确认重复咨询：建档向导来源材料兜底（服务端认来�
     expect(await prisma.followUp.count({ where: { customerId: 客户id, content: { contains: "来源：重复咨询" } } })).toBe(1);
   });
 });
+
+describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账行也记来源（E-850 审查必改 4）", () => {
+  const 材料齐 = { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" };
+
+  it("向导客户名查重（来源 建档向导）撞上同名客户：台账行 entry=建档向导；点「是」不带材料 → 拒、带齐 → 过；不带来源的查客户名不记", async () => {
+    const { 查客户名 } = await import("@/app/(app)/customers/number-actions");
+    const 普 = await 查客户名("编的客户甲", undefined);
+    expect(普).toMatchObject({ ok: true, 撞: { 撞: { 键类型: "客户名" } } });
+    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人 } })).entry).toBeNull();
+    await prisma.entDupeHit.deleteMany();
+    const r = await 查客户名("编的客户甲", undefined, "建档向导");
+    const 撞号id = (r as { ok: true; 撞: { 撞: { 撞号id: string | null } } }).撞.撞.撞号id!;
+    expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: 撞号id } })).entry).toBe("建档向导");
+    expect(await 确认重复咨询(撞号id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "" })).toMatchObject({ ok: false });
+    expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: 撞号id } })).repeatChoice).toBeNull();
+    expect((await 确认重复咨询(撞号id, true, undefined, 材料齐)).ok).toBe(true);
+  });
+
+  it("向导保存被拦（交错挂靠卡）：台账行 entry=建档向导，点「是」缺材料 → 拒、带齐 → 过；首页 AI 卡那条路（不带向导页）不记来源", async () => {
+    const 带企业号 = (name: string, 向导页: boolean) => {
+      const i = 输入(name);
+      return { ...i, 客户: { ...i.客户, 企业号码: { 类型: "手机号", 值: 号码 } }, ...(向导页 ? { 向导页: true as const } : {}) } as 建档向导输入;
+    };
+    // 负责人停用：「同号再次录入」不走（原因 负责人已停用），保存时按撞号拦在 saveCustomer、露出负责人记台账
+    await prisma.user.update({ where: { id: 负责人 }, data: { active: false } });
+    const 拦 = await 建档向导(带企业号("编的客户乙", true));
+    expect(拦.ok).toBe(false);
+    const 行 = await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人, customerId: 客户id } });
+    expect(行.entry).toBe("建档向导");
+    expect(await 确认重复咨询(行.id, true, undefined, { 渠道: "展会", 联系人: "王经理", 原文: "" })).toMatchObject({ ok: false });
+    expect((await 确认重复咨询(行.id, true, undefined, 材料齐)).ok).toBe(true);
+    // 首页 AI 卡 / 别的入口：不带向导页 → 台账行不记来源，材料选填
+    await prisma.entDupeHit.deleteMany();
+    const 拦2 = await 建档向导(带企业号("编的客户丙", false));
+    expect(拦2.ok).toBe(false);
+    const 行2 = await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人, customerId: 客户id } });
+    expect(行2.entry).toBeNull();
+    expect((await 确认重复咨询(行2.id, true, undefined, {})).ok).toBe(true);
+  });
+
+  it("反向：向导先查出一行（entry=建档向导）后，首页「+」再查同一号码 → 另起一行（entry 空），首页那行点「是」不被要求材料；向导那行照要材料", async () => {
+    const { 向导查号码, 查号码 } = await import("@/app/(app)/customers/number-actions");
+    await 向导查号码("手机号", 号码);
+    await 查号码("手机号", 号码);
+    const 行们 = await prisma.entDupeHit.findMany({ where: { userId: 录入人 }, orderBy: { createdAt: "asc" } });
+    expect(行们).toHaveLength(2);
+    const 向导行 = 行们.find((r) => r.entry === "建档向导")!;
+    const 首页行 = 行们.find((r) => r.entry === null)!;
+    expect(await 确认重复咨询(向导行.id, true, undefined, {})).toMatchObject({ ok: false });
+    expect((await 确认重复咨询(首页行.id, true, undefined, {})).ok).toBe(true);
+  });
+});

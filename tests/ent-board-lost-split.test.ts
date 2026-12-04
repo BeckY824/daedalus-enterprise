@@ -271,7 +271,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
   });
   it("E-846：创建人只读（别人负责、自己建的）的重复线索流失，拆列后列头金额记 0（首屏、读看板一列）", async () => {
     const 市 = await prisma.user.create({ data: { email: "gl-mkt@t", name: "市场建的人", title: "", role: "SALES", password: "x" } });
-    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "sales" } });
+    await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops" } });
     const 谁 = { id: 市.id, name: 市.name, role: "SALES" };
     const p = await prisma.project.create({ data: { name: "创建人只读重复", customerId: 客户id, ownerId: 管.id, creatorId: 市.id, phase: "线索", node: "线索验证", amount: 999, result: "线索流失", closedAt: T } });
     await 手动关(p.id, T, "无效原因：重复线索");
@@ -280,11 +280,11 @@ describe("看板接上（list.ts 拆流失组）", () => {
       忘掉企业版范围();
       const d = await 以谁的身份(谁.id, () => 读项目列表(谁, {}, undefined, { 每列: true, 要列表页: false }));
       const 重 = d.看板合计.filter((g) => g.细分 === "重复线索");
-      // 别的重复线索 5 条各 100 看得到；我建的那条（999）数算、金额记 0
-      expect(重.reduce((n, g) => n + g.数, 0)).toBe(6);
-      expect(重.reduce((n, g) => n + g.amount, 0)).toBe(500);
+      // E-857 起创建人只读只给市场成员（渠道运营），范围只有自己建的那条：别人负责的 5 条重复线索看不到；我建的那条（999）数算、金额记 0
+      expect(重.reduce((n, g) => n + g.数, 0)).toBe(1);
+      expect(重.reduce((n, g) => n + g.amount, 0)).toBe(0);
       const 列 = await 以谁的身份(谁.id, () => 读看板一列(谁, {}, 流失细分列键.重复线索, 0, 20));
-      expect(列?.总).toBe(6);
+      expect(列?.总).toBe(1);
       expect(列?.行.find((r) => r.id === p.id)?.amount).toBe(0);
     } finally {
       mocks.user = { ...mocks.user, id: 管.id, name: 管.name, role: 管.role };

@@ -29,6 +29,7 @@ import { 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
 import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
+import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
@@ -110,7 +111,7 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
 /**
  * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
@@ -331,7 +332,7 @@ export async function 建档向导(输入: 建档向导输入) {
       // 企业版指定给别人：项目归接手人，客户不跟着改（P-转-03，三处同一条）。总管理不走 新建只给自己，这里统一落到建的人
       const 客户负责人 = 企 && 好.项目.ownerId !== me.id ? { salesOwnerId: me.id } : {};
       // 项目分配（新建客户给市场成员的那一格，11-18）只给只建客户用：带项目的分配方式在 项目.分配方式，这里不认客户上交的
-      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着);
+      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
     } catch (e) {
       if (e instanceof 整批超上限) return { ok: false as const, error: e.话 };
       if (!(e instanceof 联系人号码撞了)) throw e;
@@ -503,7 +504,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   if (号码行?.有) 记联系人带号(接着);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
-    r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着);
+    r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
     if (!(e instanceof 联系人号码撞了)) throw e;
     return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient))).提示}` };

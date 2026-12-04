@@ -22,7 +22,7 @@ export type 撞号说法结果 = { 话: string; 撞?: 撞号露出 };
 
 /** 依据 =「手机号 138…」或「邮箱 a@b.com」；键 = 台账用的键类型和值（企业版看不到的撞上才记台账、带回 撞） */
 export async function 撞号说法详(
-  依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string, 键?: { 类型: 撞号键类型; 值: string },
+  依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string, 键?: { 类型: 撞号键类型; 值: string }, 入口?: string,
 ): Promise<撞号说法结果> {
   // 公海里的（没人在跟）：同 撞号结论 那句，不露负责人、不提挂靠；我退回的另补一句（和 AI 建档、查重面板口径一致）
   if (dup.pool) {
@@ -38,7 +38,7 @@ export async function 撞号说法详(
   const 露 = dup.salesOwnerId ? await 露出负责人(dup.salesOwnerId) : null;
   const 谁说 = 露 ? 负责人一行(露) : 负责人显示名(dup.salesOwner?.name ?? "同事");
   // 企业版：记撞号台账、带回 撞，弹窗摆「申请挂靠」（和号码撞上同一个函数）
-  const 撞 = 企业版() && 键 ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id) : null;
+  const 撞 = 企业版() && 键 ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id, "拦截", 入口) : null;
   const 带 = 撞 ? { 撞 } : {};
   if (找谁) return { 话: `${依据} 已是同事名下的${客户}（${谁说}），请勿重复录入；${离职负责人说法(找谁)}`, ...带 };
   return { 话: 同事撞号说法(依据, 谁说, 客户, 企业版()), ...带 };

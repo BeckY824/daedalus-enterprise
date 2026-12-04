@@ -812,6 +812,20 @@ describe("重复咨询待办撤回（E-850 审查追加 4–6、8）", () => {
     expect(await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待 } })).toMatchObject({ projectId: a, status: "自己继续跟" });
   });
 
+  it("[4b] 在 A 上选过了、留在 A 的待办：撤回时进「没还原」清单（类叫重复咨询待办，说明留在留下的项目）", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(乙.id, c);
+    const 选过 = await 建待办(c, b, 乙.id, 丙.id);
+    const 还待 = await 建待办(c, b, 乙.id, 丙.id);
+    const mergeId = await 并(a, b, 乙);
+    await raw.entRepeatTodo.update({ where: { id: 选过 }, data: { status: "自己继续跟", decidedAt: new Date(), nextRemindAt: null } });
+    const r = await 撤回项目合并(prisma, mergeId, 乙);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.没还原.filter((x) => x.类 === "重复咨询待办")).toEqual([{ 类: "重复咨询待办", id: 选过, 原因: "合并后在留下的项目上已选过，留在留下的项目" }]);
+    expect((await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 还待 } })).projectId).toBe(b);
+  });
+
   it("[5] 跨负责人并后待办被删 / 状态已不是「合并结束」：撤回进「没还原」清单，类叫「重复咨询待办」", async () => {
     const c = await 客户(乙.id);
     const a = await 项目(乙.id, c);

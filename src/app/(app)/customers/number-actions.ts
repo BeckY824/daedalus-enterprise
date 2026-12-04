@@ -92,11 +92,12 @@ export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名�
  * 建档向导填完客户名那一步的查重（P-挂靠-01，和号码同一套）：名字（和公司）撞上有人在跟的客户，露出负责人 + 申请挂靠，记台账；
  * 撞的是我名下的只说「你名下已有」。公海、没负责人的不提示。保存时 saveCustomer 再按同一套挡一次
  */
-export async function 查客户名(名: string, 公司?: string | null): Promise<查客户名结果> {
+export async function 查客户名(名: string, 公司?: string | null, 来源?: "建档向导"): Promise<查客户名结果> {
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: true, 撞: null };
-    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司);
+    // 来源 = 建档向导：台账那一行记 entry，确认重复咨询 认它核材料（和 向导查号码 同一条；只会更严，所以不另验）
+    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 来源 === 入口建档向导 ? 入口建档向导 : undefined);
     // 扫库检测：向导查客户名记一笔（连公司名一起查只算一次，键只用名字的 名键，公司不进指纹；名键不够 2 个字不记）；不 await
     const 键 = 名键(名);
     if (键.length >= 2) void 记查询(me.id, "名字", 键, 名字撞别组(r));

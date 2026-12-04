@@ -280,6 +280,22 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     expect(await 看项目(渠运, A)).toBe(true);
   });
 
+  it("只看某人：并入留下的项目只按「那个人」建的算、不含本人自建的（否则列表有、详情 404）；那个人建的照旧看得到（E-850 审查必改 4）", async () => {
+    const c = await 客户(销售.id, 销售.id);
+    const A = await 项目(销售.id, c, 销售.id);
+    const 本人建 = await 项目(销售.id, c, 看客.id);
+    await 并项(A, 本人建);
+    await setSetting(只看某人键, { [看客.id]: 渠运.id });
+    invalidateSettingsCache();
+    expect(await 看项目(看客, A)).toBe(false);
+    expect(await 列表里(看客, A)).toBeUndefined();
+    // 对照：那个人（渠运）建的被并走，留下的 A 看得到
+    const A2 = await 项目(销售.id, c, 销售.id);
+    const 渠运建 = await 项目(销售.id, c, 渠运.id);
+    await 并项(A2, 渠运建);
+    expect(await 看项目(看客, A2)).toBe(true);
+  });
+
   it("公海：留下的项目进了公海不再靠合并这条露出（项目页没有）；放回来又出现；回收站恢复后再可见", async () => {
     const { A, B } = await 造();
     await 并项(A, B);

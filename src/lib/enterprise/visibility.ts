@@ -265,7 +265,9 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 目标 = 只看的人(org, id);
   if (目标) {
     const 人们 = [id, 目标];
-    const [回避, 组员客户, 并入, 并入项目] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id]), 并入留下客户(db, 人们), 并入留下项目(db, 人们)]);
+    const [回避, 组员客户, 并入, 并入项目] = await Promise.all([公海回避of(db, id), 组员客户of(db, [id]), 并入留下客户(db, 人们),
+      // 项目这支只按那个人算、不含本人：本人自建的不算（同 看得到的项目 的 市场建 剔本人、同详情 能看项目），否则列表有、点进去 404
+      并入留下项目(db, [目标])]);
     const 那些 = await db.customer.findMany({ where: 市场相关客户(人们, 并入), select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
     const 别人的 = new Set(那些.filter((c) => !看得到(c, [id])).map((c) => c.id));
     for (const c of 组员客户 ?? []) 别人的.add(c);

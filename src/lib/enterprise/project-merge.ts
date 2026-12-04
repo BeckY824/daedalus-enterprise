@@ -774,7 +774,10 @@ export async function 在事务里撤回项目合并(
       const 在 = new Map(现.map((r) => [r[主键] as string, r]));
       let 回 = 现.filter((r) => r[列] === A.id);
       // 重复咨询待办只改回还「待选」的；合并后在 A 上已选过的（自己继续跟 / 邀请协同 / 超时默认协同）是历史，留在 A（与组员留 A 一致）
-      if (t === "entRepeatTodo") 回 = 回.filter((r) => r.status === "待选");
+      if (t === "entRepeatTodo") {
+        for (const r of 回.filter((r) => r.status !== "待选")) 记(t, r[主键] as string, "合并后在留下的项目上已选过，留在留下的项目");
+        回 = 回.filter((r) => r.status === "待选");
+      }
       if (对 && 回.length) {
         const B有 = new Set((await 表(tx, t).findMany({ where: { projectId: B.id, [对]: { in: 回.map((r) => r[对] as string) } }, select: { [对]: true } })).map((x) => x[对] as string));
         for (const r of 回.filter((r) => B有.has(r[对] as string))) 记(t, r[主键] as string, "被并掉的项目合并之后又加了同一位，留在留下的项目");

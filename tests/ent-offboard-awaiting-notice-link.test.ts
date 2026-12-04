@@ -40,7 +40,7 @@ beforeEach(async () => {
   上级 = await 建人("mgr", "sales_mgr");
   离职 = await 建人("leaver", "sales", 上级);
   接手 = await 建人("taker", "sales", 上级);
-  同事 = await 建人("peer", "sales"); // 不在这条线上，接手后看不到
+  同事 = await 建人("peer", "channel_ops"); // 不在这条线上，接手后看不到；渠道运营：E-857 起只有市场成员能以创建人只读打开自己建的
   建者 = await 建人("maker", "sales"); // 项目的创建人（另一个人），不是通知收件人
 });
 afterEach(() => { vi.unstubAllEnvs(); });

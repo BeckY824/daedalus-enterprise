@@ -177,7 +177,9 @@ async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ i
     const 近 = new Date(Date.now() - 撞号预警.合并分钟 * 60_000);
     const 写 = async (tx: Pick<typeof prisma, "entDupeHit">) => {
       const 有 = await tx.entDupeHit.findFirst({
-        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 } },
+        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 },
+          // 没带入口的（首页「+」查重等）不并进建档向导那一行：并了，首页点「是」会被当成向导来源要材料；向导后查才并进首页那行（下面升成建档向导）
+          ...(d.entry ? {} : { entry: null }) },
         orderBy: { createdAt: "desc" },
         select: { id: true, action: true, result: true, unbuilt: true, entry: true },
       });
@@ -345,7 +347,7 @@ async function 名查重候选(名k: string, 公k: string): Promise<名查重行
  * 新建客户按客户名（和填了的公司）查重：全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉）。
  * 公海、没负责人的不算；撞了好几位认建档最早的，先认我名下的
  */
-export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null): Promise<名撞结论 | null> {
+export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string): Promise<名撞结论 | null> {
   if (!企业版()) return null;
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
@@ -359,7 +361,7 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 撞名(我的) ? "客户名" : "公司名" } };
   for (const c of 命中) {
     const 按名 = 撞名(c);
-    const 露 = await 撞上客户(我, 读的我, 按名 ? "客户名" : "公司名", 按名 ? 名.trim() : (公司 ?? "").trim(), c.id);
+    const 露 = await 撞上客户(我, 读的我, 按名 ? "客户名" : "公司名", 按名 ? 名.trim() : (公司 ?? "").trim(), c.id, "拦截", 入口);
     if (露) return { 撞: 露 };
   }
   return null;
