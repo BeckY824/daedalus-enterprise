@@ -22,7 +22,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围, 回避名单上限 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 没业务角色不能领话, 只读角色话 } from "@/lib/enterprise/permissions";
@@ -341,6 +341,27 @@ describe("原负责人退到公海后看不到", () => {
     expect(await 以谁的身份(乙.id, async () => (await import("@/lib/team-scope")).现在的公海回避(raw))).toMatchObject({ 客户: null, 项目: null });
     await 页签对得上(乙);
     expect(await 看(丙, 们[0].c, 们[0].p)).toMatchObject({ 客户详情: true, 项目详情: true });
+  });
+
+  it("客户超上限：项目挂在第 102 位以后的无项目公海客户之后，项目名单不能只扫前 101 位客户，原负责人照样看不到该项目", async () => {
+    const 空客户: string[] = [];
+    for (let i = 0; i < 回避名单上限 + 30; i++) {
+      const c = await 客户(占位, `空${i}`);
+      await raw.customerPool.create({ data: { customerId: c, userId: null, reason: "手动" } });
+      空客户.push(c);
+    }
+    await raw.customer.updateMany({ where: { id: { in: 空客户 } }, data: { poolPrevOwnerId: 乙.id } });
+    // 项目挂在最后创建的几位客户下（前 101 位里没有项目）
+    const 后面 = 空客户.slice(-3);
+    const 项目们: { id: string }[] = [];
+    for (const c of 后面) 项目们.push(await raw.project.create({ data: { name: "后面的项目", customerId: c, ownerId: "", creatorId: 乙.id } }));
+    忘掉企业版范围();
+    当(乙);
+    const 回避 = await 以谁的身份(乙.id, async () => (await import("@/lib/team-scope")).现在的公海回避(raw));
+    expect(回避).toMatchObject({ 客户: null, 项目: null });
+    await 以谁的身份(乙.id, async () => {
+      expect(await prisma.project.count({ where: { id: { in: 项目们.map((p) => p.id) } } })).toBe(0);
+    });
   });
 
   it("退得多（名单过上限）也只认最近一次：乙早先退过、后来丙领走又退的，乙看得到，丙回避（X-76，P-公海-04）", async () => {

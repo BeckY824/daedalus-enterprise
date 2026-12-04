@@ -505,15 +505,17 @@ async function 公海回避of(db: PrismaClient, id: string): Promise<公海回�
   const 客户们 = new Set<string>(他的客户);
   const 项目们 = new Set<string>(他的项目.map((p) => p.id));
   // 客户在公海，下面的项目都算回避。名单超上限就退回按列写的条件，不用数全
-  for (let i = 0; i < 他的客户.length && 项目们.size <= 回避名单上限; i += 一批id数) {
+  // 客户本身超上限（take 只取了前 101 位）时项目名单不完整，不扫、直接 null，走按列写的条件
+  const 客户超 = 他的客户.length > 回避名单上限;
+  for (let i = 0; !客户超 && i < 他的客户.length && 项目们.size <= 回避名单上限; i += 一批id数) {
     const 行 = await db.project.findMany({ where: { customerId: { in: 他的客户.slice(i, i + 一批id数) }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 });
     for (const r of 行) 项目们.add(r.id);
   }
   if (!客户们.size && !项目们.size) return undefined;
   return {
     本人: id,
-    客户: 客户们.size > 回避名单上限 ? null : [...客户们],
-    项目: 项目们.size > 回避名单上限 ? null : [...项目们],
+    客户: 客户超 ? null : [...客户们],
+    项目: 客户超 || 项目们.size > 回避名单上限 ? null : [...项目们],
   };
 }
 

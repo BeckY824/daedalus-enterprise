@@ -198,7 +198,9 @@ describe("客户进公海写 poolPrevOwnerId", () => {
     const 看 = async (u: 人) => 以(u, async () => (await prisma.customer.findMany({ where: { id: c }, select: { id: true } })).length);
     expect(await 看(甲)).toBe(0);
     expect(await 看(乙)).toBe(1);
-    void p;
+    const 看项 = async (u: 人) => 以(u, async () => (await prisma.project.findMany({ where: { id: p }, select: { id: true } })).length);
+    expect(await 看项(甲)).toBe(0);
+    expect(await 看项(乙)).toBe(1);
   });
   it("放回人的回避客户过了名单上限（超过名单上限，退回按关联写）：经 记换负责人 进公海照样写上列", async () => {
     const 占位 = await 无负责人占位Id(prisma);

@@ -11,8 +11,8 @@
  * - 只写 poolPrevOwnerId 这一列，别的什么都不动。写完用 scripts/pool-prev-owner-compare.ts 对拍。
  * 部署顺序（包 1）：停服务 → 上代码和迁移 → --dry 出数 → --apply（自动备份）→ scripts/pool-prev-owner-compare.ts 退出码 0 → 起服务。
  *   读法只认列：回填前老公海数据不回避，所以回填和起服务之间不能放用户进来。规矩和读法在 src/lib/enterprise/pool-prev-owner-backfill.ts。
- * c2 部署目录（/opt/crm-enterprise/app）是 standalone 构建、没有 tsx / esbuild，`npx tsx` 跑不了。照 scripts/ent-e218-two-status-write.ts 的做法：
- *   本机打成 cjs（generated 的 prisma 客户端留外面，用 c2 上自带 linux 引擎那份），scp 到 /opt/crm-enterprise/app/ 下，用服务器自带 node 跑：
+ * c2 部署目录（/opt/crm-enterprise/app）是 standalone 构建、没有 tsx / esbuild，`npx tsx` 跑不了。本机打成 cjs（本脚本的打包命令如下；generated 的 prisma 客户端留外面不打进去，
+ *   运行时 require ./src/generated/prisma，即 c2 上自带 linux 引擎那份），cjs 放 /opt/crm-enterprise/app 下（这样 ./src/generated/prisma 才找得到），用服务器自带 node 跑：
  *   npx esbuild scripts/pool-prev-owner-backfill.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src \
  *     --external:./src/generated/prisma --external:@/generated/prisma --outfile=pool-prev-owner-backfill.cjs
  *   cd /opt/crm-enterprise/app && DATABASE_URL=file:/opt/crm-enterprise/data/crm.db CRM_ENTERPRISE=1 /opt/crm-enterprise/node/bin/node pool-prev-owner-backfill.cjs --dry
