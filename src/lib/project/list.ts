@@ -46,7 +46,7 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 
@@ -646,7 +646,7 @@ export async function 读看板一列(me: Parameters<typeof 公海超时收回>[
     ids = 这列.slice(偏移, 偏移 + 条数).map((r) => r.id);
   } else {
     // 按币种也分：拆流失组 按 阶段 / 进程 / 结局 / 币种 同键减（金额这里用不上，数照对）
-    const 原组 = await 按展示金额分组含待核(prisma, c.where, ["phase", "node", "result", "currency"] as const);
+    const 原组 = await 分组不含创建人钱(me, c.where, ["phase", "node", "result", "currency"] as const, await 仅创建人ids(me, c.where));
     const 合计组们 = 原组.map((g) => ({ phase: g.phase as string, node: g.node as string, result: g.result as string | null, currency: g.currency, amount: g._sum.amount, 数: g._count._all, 待核: g.待核, ...(g.无合同 ? { 无合同: g.无合同 } : {}) }));
     // 线索流失拆列（P-界面-66）：只在要的是线索流失那三列时拆（别的列和拆不拆无关，不多查）；拆时只取候选判（同首屏）
     const 流失家 = 列 === "线索流失" || !!拆出的流失of(列);
@@ -693,6 +693,44 @@ async function 部门市场无市场角色转向行(me: Parameters<typeof 能看
  * 一批取回的项目拼成 项目行（列表、看板、「再看」共用）：负责人名字、客户露不露、收回次数、市场视角的验证结果都按这一批一次取，不按行查。
  * 待复核：调用方已经取过（项目页要拿它给页上的待复核清单）就传进来，不再取一遍
  */
+/**
+ * 只因「自己建的」才看得到的项目（E-846 创建人只读视图）：钱（金额、合同金额）不给，合计不算。
+ * 先按库筛出「我建的、别人负责的、不在公海」候选，再逐条过 创建人只读看（有别的路径能看的不算）；非企业版 / 没候选 = 空
+ */
+export async function 仅创建人ids(me: { id: string }, _where?: Prisma.ProjectWhereInput): Promise<Set<string>> {
+  if (!企业版()) return new Set();
+  const 候选 = await prisma.project.findMany({
+    where: { creatorId: me.id, ownerId: { not: me.id }, pooledAt: null }, // 不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
+    select: { id: true, ...权限项目选, members: { select: { userId: true, inviteStatus: true } } },
+  });
+  if (!候选.length) return new Set();
+  const org = await 权限组织();
+  return new Set(候选.filter((r) => 创建人只读看(me as never, 带已加入(r), org)).map((r) => r.id));
+}
+
+/** 按展示金额分组含待核，只因创建人看得到的那几条数照算、金额记 0（合并回同一个键） */
+/** 「只因创建人看得到」那几条的库条件：不多（≤ 900）按 id 精确，太多（SQLite 参数上限）退成「我建的、别人负责、不在公海」 */
+export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>): Prisma.ProjectWhereInput {
+  return 仅.size <= 900 ? { id: { in: [...仅] } } : { creatorId: me.id, ownerId: { not: me.id }, pooledAt: null };
+}
+
+async function 分组不含创建人钱<K extends string>(me: { id: string }, where: Prisma.ProjectWhereInput, by: readonly K[], 仅: ReadonlySet<string>) {
+  if (!仅.size) return 按展示金额分组含待核(prisma, where, by);
+  const 条 = 仅创建人条件(me, 仅);
+  const [甲, 乙] = await Promise.all([
+    按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by),
+    按展示金额分组含待核(prisma, { AND: [where, 条] }, by),
+  ]);
+  const 键 = (g: (typeof 甲)[number]) => JSON.stringify(by.map((k) => (g as Record<string, unknown>)[k]));
+  const 出 = new Map(甲.map((g) => [键(g), g] as const));
+  for (const g of 乙) {
+    const 有 = 出.get(键(g));
+    if (有) { 有._count._all += g._count._all; 有.待核 += g.待核; if (g.无合同) 有.无合同 = (有.无合同 ?? 0) + g.无合同; }
+    else 出.set(键(g), { ...g, _sum: { amount: 0 } } as typeof g);
+  }
+  return [...出.values()];
+}
+
 async function 拼项目行(
   me: Parameters<typeof 待我回的邀请>[0] & { id: string },
   rows: 行带include[],
@@ -725,6 +763,7 @@ async function 拼项目行(
     企 ? 权限组织() : Promise.resolve(null),
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
+  const 仅创行 = 企 && 下一步组织 ? new Set(rows.filter((r) => r.creatorId === me.id && r.ownerId !== me.id && !r.pooledAt && 创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织)).map((r) => r.id)) : new Set<string>();
   // 市场视角：等我拍板的市场复核那几条照旧能进详情（复核要看来龙去脉）；验证结果的「待」按规则实际交给谁算（同详情页）
   const 我复核 = new Set(待复核.filter((r) => r.步 === "市场复核").map((r) => r.projectId));
   const 交给 = 市场 ? await 无效交给(市场.org) : "总管理终判";
@@ -765,7 +804,7 @@ async function 拼项目行(
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
-    amount: p.amount, currency: p.currency, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
+    amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
 }
 
@@ -804,6 +843,7 @@ export async function 读项目列表(
   await 回填一次();
   const 条件 = await 列表条件(me, sp, 只看阶段);
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
+  const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
   const 排 = 认项目排序(sp.sort);
   const 每页 = 认每页(sp.pageSize);
   const 要页 = 认页码(sp.page);
@@ -852,7 +892,7 @@ export async function 读项目列表(
     const 组 = new Map<string, 看板合计组>();
     for (const 原 of 剩) {
       const r = 带细分(原, 分);
-      const 钱 = 合计金额(r);
+      const 钱 = 仅创.has(r.id) ? { 数: 0, 币种: 合计金额(r).币种 } : 合计金额(r);
       const k2 = JSON.stringify([r.phase, r.node, r.result, 钱.币种, r.细分 ?? ""]);
       const g = 组.get(k2) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
       g.amount += 钱.数;
@@ -871,7 +911,7 @@ export async function 读项目列表(
     */
     const 组 = new Map<string, 看板合计组>();
     for (const r of 全) {
-      const 钱 = 合计金额(r);
+      const 钱 = 仅创.has(r.id) ? { 数: 0, 币种: 合计金额(r).币种 } : 合计金额(r);
       const k = JSON.stringify([r.phase, r.node, r.result, 钱.币种]);
       const g = 组.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0 };
       g.amount += 钱.数;
@@ -893,7 +933,7 @@ export async function 读项目列表(
   } else {
     // 一句 groupBy 出总数（各组相加）和看板列头；按负责人排时再按负责人数一遍，用来定这一页落在哪几位名下
     const [分组, 按人] = await Promise.all([
-      按展示金额分组含待核(prisma, where, ["phase", "node", "result", "currency"] as const),
+      分组不含创建人钱(me, where, ["phase", "node", "result", "currency"] as const, 仅创),
       按负责人 && 要列表页 ? prisma.project.groupBy({ by: ["ownerId"], where, _count: { _all: true } }) : Promise.resolve(null),
     ]);
     看板合计 = 分组.map((g) => ({ phase: g.phase as string, node: g.node as string, result: g.result as string | null, currency: g.currency, amount: g._sum.amount, 数: g._count._all, 待核: g.待核, ...(g.无合同 ? { 无合同: g.无合同 } : {}) }));

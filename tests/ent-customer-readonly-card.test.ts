@@ -223,6 +223,52 @@ describe("谁能开", () => {
     for (const 不该有 of [甲.id, 甲.name, "特征状态", "特征级别", 别项目, "别人的另一个项目", "salesOwnerId", "custStatus"]) expect(文).not.toContain(不该有);
   });
 
+  it("创建人只读视图（E-846 审查 #2/#5）：列表行、看板合计不带钱，合计不含；数据层改 / 删被挡；负责人自己照常有钱", async () => {
+    const c = await 客户(甲.id);
+    const p = await 项目(c, 乙.id, { creatorId: 丙.id, amount: 5000 });
+    const 乙另 = await 项目(c, 乙.id, { creatorId: 乙.id, amount: 700 });
+    忘掉企业版范围();
+    const 丙列 = await 以(丙, () => 读项目列表(丙 as never, {} as never));
+    const 行 = 丙列.行.find((r: { id: string }) => r.id === p) as { amount: number; contractAmount: unknown } | undefined;
+    expect(行).toBeTruthy();
+    expect(行!.amount).toBe(0);
+    expect(行!.contractAmount).toBeNull();
+    expect(丙列.行.some((r: { id: string }) => r.id === 乙另)).toBe(false);
+    const 合 = (丙列.看板合计 as { amount: number; 数: number }[]);
+    expect(合.reduce((n, g) => n + g.数, 0)).toBe(1);
+    expect(合.reduce((n, g) => n + g.amount, 0)).toBe(0);
+    忘掉企业版范围();
+    const 乙列 = await 以(乙, () => 读项目列表(乙 as never, {} as never));
+    expect((乙列.行.find((r: { id: string }) => r.id === p) as { amount: number }).amount).toBe(5000);
+    expect((乙列.看板合计 as { amount: number }[]).reduce((n, g) => n + g.amount, 0)).toBe(5700);
+    // 数据层：创建人读得到、写不了
+    忘掉企业版范围();
+    expect(await 以(丙, () => prisma.project.findFirst({ where: { id: p }, select: { id: true } }))).not.toBeNull();
+    忘掉企业版范围();
+    await expect(以(丙, () => prisma.project.update({ where: { id: p }, data: { name: "被改" } }))).rejects.toThrow();
+    忘掉企业版范围();
+    await expect(以(丙, () => prisma.project.delete({ where: { id: p } }))).rejects.toThrow();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).name).toBe("卡片项目");
+  });
+
+  it("创建人只读视图的卡（E-846 审查 #4）：联系人只认本项目带的，负责人在这家客户名下别的项目的联系人只给姓名职务、不给联系方式", async () => {
+    const c = await 客户(甲.id);
+    const p = await 项目(c, 乙.id, { creatorId: 丙.id });
+    const 另 = await 项目(c, 乙.id, { name: "乙的另一个项目" });
+    const 本 = await 联系人(c, "本项目联系", "总监");
+    const 别 = await 联系人(c, "别项目联系", "财务");
+    await 挂项目(p, 本);
+    await 挂项目(另, 别);
+    忘掉企业版范围();
+    const 丙卡 = await 读卡(丙, p);
+    expect(那位(丙卡, "本项目联系").给联系方式).toBe(true);
+    expect(那位(丙卡, "别项目联系").给联系方式).toBe(false);
+    expect(那位(丙卡, "别项目联系").phone).toBeNull();
+    // 负责人自己的卡不变：两位都给
+    const 乙卡 = await 读卡(乙, p);
+    expect(那位(乙卡, "别项目联系").给联系方式).toBe(true);
+  });
+
   it("公海项目、公海客户都不开，负责人和上级也一样", async () => {
     const { c, p } = await 搭();
     await prisma.customerPool.create({ data: { customerId: c } });

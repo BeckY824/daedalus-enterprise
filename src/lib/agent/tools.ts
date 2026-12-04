@@ -28,6 +28,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
+import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
@@ -928,7 +929,9 @@ export const TOOLS: Tool[] = [
       // 项目名带分隔时 includes 对不上整号；数字串相等仍算对上。按客户名搜到、又看不到客户的，照旧剔掉。
       const 词号 = 词 ? 名字数字串(词) : "";
       const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
-      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(p, 字典));
+      // E-846：只因「自己建的」才看得到的项目，金额、合同金额不给，订单金额合计也不算
+      const 仅创 = await 仅创建人ids(me, where);
+      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null } : p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
       // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
@@ -938,7 +941,7 @@ export const TOOLS: Tool[] = [
             for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
-        : await 订单金额合计(计数where, r === "异常状态");
+        : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态");
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;

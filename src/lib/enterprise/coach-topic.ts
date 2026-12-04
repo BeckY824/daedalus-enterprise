@@ -15,7 +15,7 @@
  *   Q8 改删                  → 主题能改删、能删主题、主题进回收站
  *   Q11 通知谁               → 发起通知谁、回复通知谁、关闭通知谁（coach-topic-db.ts 照这几个发）
  */
-import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, type 谁, type 权限项目 } from "./permissions";
+import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 实线下属, 虚线下属, type 组织 } from "./org-core";
 
@@ -73,7 +73,7 @@ export function 发起身份of(me: 谁, p: 主题项目, org: 组织 | null): �
   if (p.ownerId === me.id) return null;
   // 销售教练：看得到的项目都能发（第一版不按线，看全部）
   // E-821：兼了别的角色的教练也是教练身份（教练主题的规则不动）
-  if (有教练身份(me, org)) return 能看项目(me, p, org) ? "销售教练" : null;
+  if (有教练身份(me, org)) return 能看项目(me, p, org) && !创建人只读看(me, p, org) ? "销售教练" : null; // E-846：只因创建人才看得到的不发
   // 别的只读角色（管理员）：只能看（Q6 看得到主题，但不发）
   if (只读角色(me, org)) return null;
   if (是系统管理员(me, org)) return 系统管理员能发 ? "系统管理员" : null;

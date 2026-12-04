@@ -53,12 +53,12 @@ const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, 
 const 号 = () => `139${Math.floor(Math.random() * 1e8).toString().padStart(8, "0")}`;
 // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
 const 客户 = async (ownerId: string, name = "测试客户") => (await raw.customer.create({ data: { name, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `${name}联系人`, phone: 号(), isPrimary: true } } } })).id;
-const 项目 = async (ownerId: string, customerId: string, name = "一号项目") => (await raw.project.create({ data: { name, customerId, ownerId, creatorId: ownerId } })).id;
+const 项目 = async (ownerId: string, customerId: string, name = "一号项目") => (await raw.project.create({ data: { name, customerId, ownerId, creatorId: 老板.id } })).id; // 创建人记总管理：本文件测回避，不让「自己建的（E-846）」盖过它
 /** 导入来的：客户负责人是占位账号、项目 ownerId 空、原负责人只在 pool-release 留痕里 */
 async function 导入的(原负责人: string, name = "导入客户") {
   const c = await 客户(占位, name);
   await raw.customerPool.create({ data: { customerId: c, userId: null, reason: "导入" } });
-  const p = (await raw.project.create({ data: { name: `${name}项目`, customerId: c, ownerId: "", creatorId: 原负责人, pooledAt: new Date() } })).id;
+  const p = (await raw.project.create({ data: { name: `${name}项目`, customerId: c, ownerId: "", creatorId: 老板.id, pooledAt: new Date() } })).id;
   await raw.projectNodeLog.create({ data: { projectId: p, userId: 原负责人, kind: "pool-release", fromOwnerId: 原负责人, toPhase: "线索", toNode: "线索" } });
   忘掉企业版范围();
   return { c, p };
