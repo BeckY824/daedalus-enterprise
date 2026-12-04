@@ -11,6 +11,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
@@ -51,10 +52,7 @@ export function 去格式(值: string): string {
  */
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
-  const 行们 = await db.entDupeHit.findMany({
-    where: { userId: 我id, customerId: { in: [...ids] }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } },
-    select: { customerId: true, keyValue: true },
-  });
+  const 行们 = await 分段查([...ids], (段) => db.entDupeHit.findMany({ where: { userId: 我id, customerId: { in: 段 }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } }, select: { customerId: true, keyValue: true } }));
   // 绑号码：给了号码就只认点「否」时撞的是同一个号码（规整后比），换号不放行
   const 好 = 号值 ? 去格式(号值) : null;
   const 有 = new Set(行们.filter((r) => !好 || 去格式(r.keyValue) === 好).map((r) => r.customerId));
@@ -195,14 +193,15 @@ export function 规整号码值(原: string): string {
  */
 export async function 二次新建挡号码(我: { id: string; name: string }, 号们: readonly unknown[], 内容: unknown): Promise<string | null> {
   if (!企业版()) return null;
-  const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x)).map(规整号码值);
+  const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
     // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
     const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, keyValue: v, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
     if (!点过否) continue;
     const 判 = await 判二次新建(v, 我.id);
     if (!判.拦) continue;
-    await 提二次新建审批(我, v, 判.上次, 内容);
+    const 提 = await 提二次新建审批(我, v, 判.上次, 内容);
+    if (!提.approverId) continue; // 无审批人（没上级、没总管理、没别的系统管理员）：不拦，已记「无审批人，自动放行」，继续走新建
     return "同一号码 30 天内已经新建过一次，这是第二次新建：已转你的直属上级审批（24 小时没处理会转给总管理），批准后会通知你重新提交";
   }
   return null;
@@ -227,7 +226,9 @@ export async function 提二次新建审批(新建人: { id: string; name: strin
   const org = await 读组织();
   // 直属上级；没有 → 总管理；总管理也没有 → 系统管理员（不让申请挂死）
   const 上级 = 直属上级of(org, 新建人.id) ?? 总管理of(org, org.成员.get(新建人.id)?.line ?? null, 新建人.id) ?? 系统管理员们(org).find((id) => id !== 新建人.id) ?? null;
-  const g = await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码值, userId: 新建人.id, payload: JSON.stringify(payload ?? {}).slice(0, 20000), prevAt: 上次, approverId: 上级 }, select: { id: true } });
+  // 取不到任何审批人：不拦、不挂死。台账记一条已批准（decidedById 空 = 系统放行）+ 审计日志一句「无审批人，自动放行」
+  const g = await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码值, userId: 新建人.id, payload: JSON.stringify(payload ?? {}).slice(0, 20000), prevAt: 上次, approverId: 上级, ...(上级 ? {} : { status: "已批准", decidedAt: new Date() }) }, select: { id: true } });
+  if (!上级) await recordAudit({ user: 新建人, action: "update", entity: "EntRepeatCreateGate", entityId: g.id, summary: "二次新建：无审批人，自动放行", detail: { 号码: 号码值 } });
   if (上级) await notify([上级], { kind: "重复咨询", title: `${新建人.name} 30 天内再次新建同一号码，等你审批`, body: "", link: "/projects/attach", key: `repeat-create-gate:${g.id}` });
   return { id: g.id, approverId: 上级 };
 }

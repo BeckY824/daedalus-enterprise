@@ -14,7 +14,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
-  撞的都点过否, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
+  撞的都点过否, 二次新建挡号码, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
 } from "@/lib/enterprise/repeat-inquiry-v1";
 
 const 分 = 60_000;
@@ -190,6 +190,19 @@ describe("同号码 30 天内第二次新建", () => {
     await 等通知推完();
   });
 
+  it("取不到任何审批人（没上级、没总管理、没别的系统管理员）：不拦，放行新建，台账记已批准 + 日志留「无审批人，自动放行」", async () => {
+    const 孤 = await 人("solo2", "孤", "sales");
+    const 客户 = await prisma.customer.create({ data: { name: "编的客户", phone: "13800138000", salesOwnerId: 孤.id } });
+    await prisma.project.create({ data: { name: "编的项目", customerId: 客户.id, ownerId: 孤.id, creatorId: 孤.id, phase: "线索", node: "线索验证" } });
+    await prisma.entDupeHit.create({ data: { userId: 孤.id, keyType: "手机号", keyValue: "13800138000", customerId: 客户.id, repeatChoice: "填理由新建", repeatReason: "不是同一家" } });
+    expect((await 判二次新建("13800138000", 孤.id)).拦).toBe(true);
+    const 话 = await 二次新建挡号码(孤, ["138 0013 8000"], {});
+    expect(话).toBeNull();
+    const g = await prisma.entRepeatCreateGate.findFirst({ where: { userId: 孤.id } });
+    expect(g).toMatchObject({ approverId: null, status: "已批准" });
+    expect(await prisma.auditLog.count({ where: { entity: "EntRepeatCreateGate", entityId: g!.id, summary: { contains: "无审批人，自动放行" } } })).toBe(1);
+    await 等通知推完();
+  });
   it("没有直属上级的新建人直接给总管理；没有这个号码的新建记录不拦", async () => {
     const x = await 现场();
     const 孤 = await 人("solo1", "孤", "sales");
