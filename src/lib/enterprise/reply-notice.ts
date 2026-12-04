@@ -222,12 +222,12 @@ export const 钟上指定回复提醒 = 指定回复提醒扫一遍;
  */
 /** 最早.项目去：项目页会跳去的最终地址（首页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
 export type 待回复客户数 = { 条数: number; 超时?: number; 最早: { projectId: string; name: string; 时: string; 始?: string | null; 终?: string | null; 超时?: true; 分配话?: string; 起算字?: string; 截止话?: string; 截止于?: string; 项目去?: string } | null };
-/** 起链前的自建 / 自领线索（还没到 4 小时提醒、链没起）往回看几天：自领的以领取那刻改的 updatedAt 为准 */
+/** 起链前的自建 / 自领线索（还没到 30 分钟提醒、链没起）往回看几天：自领的以领取那刻改的 updatedAt 为准 */
 const 起链前往回看天 = 8;
 /** 一次最多看几条起链前的线索（最近动过的） */
 const 起链前最多条 = 50;
 
-/** 我手上「还在 4 小时内、链没起」的自建 / 自领线索：id → 截止（转走时刻，和建档提示、超时提醒同一个函数）。E-597：从建档起就上首页，不等到超时 */
+/** 我手上「还在首条 30 分钟内、链没起」的自建 / 自领线索：id → 截止（转走时刻，和建档提示、超时提醒同一个函数）。E-597：从建档起就上首页，不等到超时 */
 /** 第一步：只取候选行（和 我超时未跟进的 并发发；「超时自动转」关着连这次查询也不发）；超时的排除放事后 起链前算 */
 async function 起链前候选(userId: string, 现在: Date): Promise<{ id: string; name: string }[]> {
   if (!(await 超时自动转开着())) return [];
@@ -270,7 +270,7 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     // 截止话（文字）+ 截止于（ISO，首页按它每分钟算「还有 N 小时 M 分」）：只给会转走且还没到点的
     const 截止of = (x: { 转走于: Date | null }) => (x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通`, 截止于: x.转走于.toISOString() } : {});
     const 起前早 = [...起前].sort((a, b) => a.止.getTime() - b.止.getTime())[0];
-    // 起链前那条（刚建档 / 刚领取，4 小时还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
+    // 起链前那条（刚建档 / 刚领取，30 分钟还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
     const 起前最早 = 起前早 && { projectId: 起前早.id, name: 起前早.name, 时: 空值符, 始: null, 终: null, 分配话: "待首步跟进", 截止话: `请在 ${截止钟点话(起前早.止, 现在)} 前记录一条有效沟通`, 截止于: 起前早.止.toISOString() };
     const 最早 = 超
       ? 超.按分配

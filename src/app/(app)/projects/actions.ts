@@ -354,7 +354,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
     // 去：整页建档建好了去哪——项目页会跳去客户页的直接给那个地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）；不跳的不带
     const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
-    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
+    // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条有效 30 / 60 / 90，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
     const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
     return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
   } catch (e) { return 不在了(e); }
@@ -509,7 +509,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   // 首条沟通的截图 / 附件：挂在潜客培育项目上的这条首条沟通，同建档签票给录入人（凭票认首条沟通 要它挂着项目）
   const 附件票 = 企 && 输入.要传附件 === true && 建了.followUpId && 建了.projectId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
   // 市场成员选了项目分配方式（11-18）：自动分配分给谁 / 已指派给谁 / 暂不分配那句；转走 = 客户已不在我名下，弹窗不跳客户页
-  // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起 4 小时链；转走（客户已不在我名下）不写
+  // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起首条 30 / 60 / 90 链；转走（客户已不在我名下）不写
   const 起话 = 企 && !r.转走 && 建了.projectId ? await 起链话([建了.projectId]) : null;
   const 提示 = [r.提示, 起话].filter(Boolean).join("；");
   const 去向 = { ...(提示 ? { 提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
@@ -751,7 +751,7 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `从线索公海领取项目「${p?.name ?? ""}」` });
       刷新项目(projectId, p?.customerId);
-      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的链第一位按 4 个工作小时
+      // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的也按首条 30 / 60 / 90
       const 话 = 企业版() ? await 起链话([projectId]) : null;
       if (话) return { ...r, 提示: 话 };
     }
