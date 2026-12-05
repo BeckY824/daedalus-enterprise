@@ -121,7 +121,7 @@ describe("只读卡有效天数读配置（E-849，默认 90）", () => {
     await resetDb();
     invalidateSettingsCache();
     expect(await 读只读卡天数()).toBe(90);
-    for (const [v, 期望] of [[30, 30], ["45", 45], [0, 90], [-5, 90], [1.5, 90], ["abc", 90], ["", 90], [null, 90]] as const) {
+    for (const [v, 期望] of [[30, 30], ["45", 45], [0, 90], [-5, 90], [1.5, 90], ["abc", 90], ["", 90], [null, 90], ["0", 90], [" 30 ", 30], ["9007199254740993", 90], ["99999999999999999999", 90]] as const) {
       await setSetting(只读卡天数key, v);
       invalidateSettingsCache();
       expect(await 读只读卡天数()).toBe(期望);
