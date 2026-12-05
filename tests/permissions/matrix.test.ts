@@ -97,18 +97,20 @@ type 实际 = "放行" | "400" | "401" | "403" | "404" | "超时";
 type 条目 = Partial<Record<身份, 格>> & { 公开?: string; 注?: string; bug?: string };
 
 /** 五种身份是谁。业务角色照企业版组织里的写法：销售 sales、市场 marketing_mgr、经理 sales_mgr；老板是 ADMIN 账号 + 业务角色总管理（11-01 起权限只认业务角色） */
-const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizRole: string | null; managerId: string | null }> = {
-  销售: { id: "p_sales", role: "SALES", bizRole: "sales", managerId: "p_mgr" },
+const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string }> = {
+  销售: { id: "p_sales", role: "SALES", bizRole: "sales", managerId: "p_mgr", line: "内贸" },
   市场: { id: "p_mkt", role: "SALES", bizRole: "marketing_mgr", managerId: "p_boss" },
   经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss" },
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
-/** 生成器（PERM_GEN）才多测的两种身份：只在 matrix.generated.json 里加两列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
-const 扩展身份们 = ["只读管理员", "渠道运营"] as const;
-const 扩展人: Record<(typeof 扩展身份们)[number], { id: string; role: string; bizRole: string | null; managerId: string | null }> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
+/** 生成器（PERM_GEN）才多测的三种身份：只在 matrix.generated.json 里加三列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops；条线总管理 = SALES 账号 + director + 业务线同销售 */
+const 扩展身份们 = ["只读管理员", "渠道运营", "条线总管理"] as const;
+const 扩展人: Record<(typeof 扩展身份们)[number], { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string }> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
   ? {
       只读管理员: { id: "p_ro", role: "ADMIN", bizRole: "admin", managerId: null },
       渠道运营: { id: "p_chops", role: "SALES", bizRole: "channel_ops", managerId: "p_boss" },
+      // 条线总管理 = 真实成员（进组织表）、业务角色总管理、业务线和销售（p_sales）同一条；不是 ADMIN、不是只读管理员、不兼销售管理
+      条线总管理: { id: "p_line_dir", role: "SALES", bizRole: "director", managerId: "p_boss", line: "内贸" },
     }
   : ({} as never);
 const 票们 = new Map<身份 | (typeof 扩展身份们)[number], string | undefined>();
@@ -270,7 +272,7 @@ async function 恢复基线() {
       await raw.entMember.deleteMany({ where: { userId: u.id } });
       continue;
     }
-    const data = { bizRole: u.bizRole, managerId: u.managerId, dottedManagerId: null, deptId: null };
+    const data = { bizRole: u.bizRole, managerId: u.managerId, dottedManagerId: null, deptId: null, line: u.line ?? null };
     await raw.entMember.upsert({ where: { userId: u.id }, update: data, create: { userId: u.id, ...data } });
   }
   await raw.$executeRawUnsafe(`DELETE FROM "Setting"`);
