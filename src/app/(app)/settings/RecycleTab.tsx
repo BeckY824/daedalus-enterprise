@@ -166,7 +166,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           </Space>
         }
       >
-        <div className="tri-note">
+        <div className="tri-set-note">
           沉睡待定 → 即将回收 → 自动进客户公海。{打开后果}负责人是市场成员的客户不计时。默认关。
         </div>
         {套们.map((t) => (
@@ -187,11 +187,11 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
             ))}
           </div>
         ))}
-        <div className="tri-note">建议填 7 的倍数（一周）。</div>
-        <div className="tri-note">
+        <div className="tri-set-note">建议填 7 的倍数（一周）。</div>
+        <div className="tri-set-note">
           「进入即将回收后再满 N 天自动进客户公海」可填 {进公海最小}–365 天。21 天及以上：分三次提醒，间隔约为 N 的三分之一（默认 30 天就是第 0、10、20 天）；3–20 天：三次提醒按天数平均分（如 9 天就在第 0、3、6 天）；1–2 天：每天提醒一次。提醒都发过、满 N 天还没处理，在第 N 天凌晨自动进客户公海。
         </div>
-        <div className="tri-note">
+        <div className="tri-set-note">
           客户名下内贸、外贸项目都有时取较长的一套；没有项目或项目都是「暂不分配」的按内贸。名下有商机或订单阶段、没结束项目的客户不回收（一直算活跃）。改了天数当晚按新的重算。
         </div>
         {!挡 && (
@@ -269,7 +269,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
   };
   return (
     <Card title={名} extra={<span className="tri-muted">{表.length} 个</span>}>
-      <div className="tri-note">{说明}</div>
+      <div className="tri-set-note">{说明}</div>
       <div className="tri-words">
         {表.length ? 表.map((w) => (
           <Tag key={w} closable={!忙} onClose={(e) => { e.preventDefault(); void 删(w); }} className="tri-word">
@@ -282,7 +282,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         <Button onClick={加} disabled={忙 || !新.trim()}>添加</Button>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
-      <div className="tri-note-top">
+      <div className="tri-set-note-top">
         其他不算有效沟通的情况（已定，不用设置）：中文去掉空白和标点后不足 4 个字；英文不足 2 个单词；只有素材没有文字。
       </div>
     </Card>
@@ -317,7 +317,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   };
   return (
     <Card title="驻场暂缓" extra={<span className="tri-muted">{概.态 === "暂缓中" ? "暂缓中" : 概.态 === "待开始" ? "已排好，未开始" : "未启用"}</span>}>
-      <div className="tri-note">
+      <div className="tri-set-note">
         给一位负责人冻结回收计时（同一时间只能一位，一次最多 14 天，开始日手填；不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
         回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。开始那天已经到期的客户不受影响。
         到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。

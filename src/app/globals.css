@@ -4832,7 +4832,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
   font-size: var(--fs-note); }
 .tri-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
 /* E-864：历史沟通新尺子不算的原因句，主句下面单独一行；放不下省略号（全文在悬停 title），不挤主句和按钮 */
-.tri-why { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tri-why, .tri-aside { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tri-bar.pend { border-left-color: var(--warning); }
 /* D-1（11-22）：卡片去了阴影，状态条改用上、右、下三边 1px --card-line 认边（左边那道 4px 状态色不动） */
 :root:root .tri-bar { border-top: 1px solid var(--card-line); border-right: 1px solid var(--card-line); border-bottom: 1px solid var(--card-line); }
@@ -4841,9 +4841,9 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .tri-st.sleep { background: var(--hover); color: var(--text-muted); }
 .tri-st.pend { background: var(--warning-bg); color: var(--warning-text); }
 .tri-st.hold { background: color-mix(in srgb, var(--cat-violet) 12%, var(--panel)); color: color-mix(in srgb, var(--cat-violet) 70%, var(--ink)); }
-.tri-tx { flex: 0 1 auto; min-width: 0; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* K-04：主句优先占宽，旁注不再挤在主行里（挪到下面 .tri-aside 单独一行）；真放不下才省略号，但留 6em 不被压成两三个字 */
+.tri-tx { flex: 0 1 auto; min-width: 6em; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tri-sp { flex: 1 1 0; min-width: 0; }
-.tri-note { flex: 0 1 auto; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tri-acts { flex: none; display: inline-flex; align-items: center; gap: 8px; }
 .tri-more { display: none; }
 @container tribar (max-width: 720px) {
