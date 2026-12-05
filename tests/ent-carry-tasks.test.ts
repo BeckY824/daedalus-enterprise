@@ -8,6 +8,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+/** 固定的计划时刻：入库和断言用同一个对象，探测整体挪日期时两边一起挪 */
+const 计划时 = new Date("2026-12-01T02:00:00Z");
+
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
 }));
@@ -109,7 +112,7 @@ describe("转让（改项目 换负责人）", () => {
 
   it("一律搬（11-30 客户 E-566，不给勾、接口不收）：乙在这个项目上没做完的待办、计划全到丙，没有被关的", async () => {
     const { c, p, 没做完, 做完了 } = await 底子();
-    const 计划 = await prisma.followPlan.create({ data: { subject: "回访演示", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    const 计划 = await prisma.followPlan.create({ data: { subject: "回访演示", customerId: c, ownerId: 乙.id, plannedAt: 计划时 } });
     expect(await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 })).toMatchObject({ ok: true });
     expect(await 看(没做完.id)).toMatchObject({ ownerId: 丙.id, done: false, title: "回个电话" });
     expect(await 看(做完了.id)).toMatchObject({ ownerId: 乙.id, done: true });
@@ -238,7 +241,7 @@ describe("分配（分配公海项目）", () => {
 
 describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待办和计划同一件事）", () => {
   const 计划 = (customerId: string, ownerId: string, subject: string, 做完 = false) =>
-    prisma.followPlan.create({ data: { subject, customerId, ownerId, plannedAt: new Date("2026-12-01T02:00:00Z"), done: 做完, ...(做完 ? { doneAt: new Date("2026-10-01T08:00:00Z") } : {}) } });
+    prisma.followPlan.create({ data: { subject, customerId, ownerId, plannedAt: 计划时, done: 做完, ...(做完 ? { doneAt: new Date("2026-10-01T08:00:00Z") } : {}) } });
   const 看计划 = (id: string) => prisma.followPlan.findUniqueOrThrow({ where: { id } });
 
   it("手动退回：乙没做完的计划跟待办一起关、subject 接尾；做完的、丙名下的不动", async () => {
@@ -260,7 +263,7 @@ describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待�
     await 放回公海(乙, p);
     expect(await 领取公海项目(丙, p, true)).toEqual({ ok: true });
     expect(await 看计划(计.id)).toMatchObject({ ownerId: 丙.id, done: false, doneAt: null, subject: "回访演示" });
-    expect((await 看计划(计.id)).plannedAt.toISOString()).toBe("2026-12-01T02:00:00.000Z");
+    expect((await 看计划(计.id)).plannedAt.toISOString()).toBe(计划时.toISOString());
 
     const 底2 = await 底子();
     const 计2 = await 计划(底2.c, 乙.id, "回访演示二");
@@ -352,7 +355,7 @@ describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待�
 
 describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公海待办和计划同一件事）", () => {
   const 计划 = (customerId: string, ownerId: string, subject: string, extra: Record<string, unknown> = {}) =>
-    prisma.followPlan.create({ data: { subject, customerId, ownerId, plannedAt: new Date("2026-12-01T02:00:00Z"), ...extra } });
+    prisma.followPlan.create({ data: { subject, customerId, ownerId, plannedAt: 计划时, ...extra } });
   const 看计划 = (id: string) => prisma.followPlan.findUniqueOrThrow({ where: { id } });
 
   it("乙没做完的计划改给丙，计划时间不动；做完的不动；留痕待办计划合计 2 条", async () => {
@@ -360,7 +363,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     const 他的 = await 计划(c, 乙.id, "回访演示");
     const 做完的 = await 计划(c, 乙.id, "旧回访", { done: true, doneAt: new Date("2026-10-01T08:00:00Z") });
     expect(await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 })).toMatchObject({ ok: true });
-    expect(await 看计划(他的.id)).toMatchObject({ ownerId: 丙.id, done: false, subject: "回访演示", plannedAt: new Date("2026-12-01T02:00:00Z") });
+    expect(await 看计划(他的.id)).toMatchObject({ ownerId: 丙.id, done: false, subject: "回访演示", plannedAt: 计划时 });
     expect(await 看计划(做完的.id)).toMatchObject({ ownerId: 乙.id, done: true });
     expect(await 痕(p, "transfer")).toContain("原负责人没做完的待办、跟进计划带过来 2 条");
   });
@@ -487,7 +490,7 @@ describe("搬过去的标「从谁接手带来」（11-30 客户 E-597 四.3：�
 
   it("转让：搬到丙的待办、计划标乙的名字；丙自己建的不标；乙没搬走的（做完的）不标", async () => {
     const { c, p, 没做完, 做完了 } = await 底子();
-    const 计划 = await prisma.followPlan.create({ data: { subject: "回访演示", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    const 计划 = await prisma.followPlan.create({ data: { subject: "回访演示", customerId: c, ownerId: 乙.id, plannedAt: 计划时 } });
     const 丙的 = await 待办(c, 丙.id, "丙自己的");
     await 改项目(老板, p, { name: "一号项目", ownerId: 丙.id, amount: 0 });
     expect(await 看(没做完.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
@@ -515,7 +518,7 @@ describe("搬过去的标「从谁接手带来」（11-30 客户 E-597 四.3：�
   it("客户转让（带走一位）：客户上没做完的待办、计划标原负责人", async () => {
     const c = await 客户(乙.id);
     const t = await 待办(c, 乙.id, "回个电话");
-    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: 计划时 } });
     await prisma.$transaction((tx) => 带走一位(tx, c, 乙.id, 丙.id, 老板.id, "assign"));
     expect(await 看(t.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
     expect(await 计划看(x.id)).toMatchObject({ ownerId: 丙.id, carriedFrom: "乙" });
@@ -524,7 +527,7 @@ describe("搬过去的标「从谁接手带来」（11-30 客户 E-597 四.3：�
   it("离职交接：交给接手人的待办、计划标离职的人", async () => {
     const c = await 客户(乙.id);
     const t = await 待办(c, 乙.id, "回个电话");
-    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: new Date("2026-12-01T02:00:00Z") } });
+    const x = await prisma.followPlan.create({ data: { subject: "回访", customerId: c, ownerId: 乙.id, plannedAt: 计划时 } });
     await prisma.$transaction(async (tx) => {
       const 分 = await 停用分拣(tx, 乙.id, "转交", true);
       await 离职转给接手人(tx, 分, 乙.id, 丙.id, 老板.id, false);

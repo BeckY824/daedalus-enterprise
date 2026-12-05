@@ -9,6 +9,7 @@
  * 或者答案挂不到那一轮上（屏上表现是「问题在、回答空着」）。
  */
 import { describe, it, expect, beforeEach } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 import { 历史成屏, 载入历史, type 历史消息 } from "@/lib/thread-history";
 import { 读屏, 当前对话, 清空所有屏, addTurn } from "@/lib/home-thread";
 import { getJob, clearJob } from "@/lib/ai-jobs";
@@ -36,7 +37,7 @@ describe("历史成屏", () => {
     expect(turns[0].id).toBe("u1");
     expect(turns[0].question).toBe("这个月谁签得最多");
     expect(turns[0].kind).toBe("ask");
-    expect(turns[0].at).toBe(Date.parse("2026-09-19T10:00:00.000Z"));
+    expect(turns[0].at).toBe(businessValueOf("2026-09-19T10:00:00.000Z"));
   });
 
   it("答案挂在 home:<user id> 上，用时和模型都带过来", () => {

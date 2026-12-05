@@ -171,7 +171,7 @@ export async function 数进手的持有项目(
     // 「除了」达到一段就不放进 SQL（id notIn 会 P2029，A-4）：取回 id 在内存里求差，数一样
     const 内存滤 = 算.除了 && 算.除了.length > SQL_每段 ? new Set(算.除了) : null;
     const 除了 = 算.除了?.length && !内存滤 ? [{ id: { notIn: 算.除了 } }] : [];
-    const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, 算持有的项目, ...除了] };
+    const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, 算持有的项目(), ...除了] };
     if (!内存滤) return db.project.count({ where });
     return (await db.project.findMany({ where, select: { id: true } })).filter((p) => !内存滤.has(p.id)).length;
   });
