@@ -20,6 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { 判断特征, 是动作文件 } from "./perm-matrix-shared.mjs";
 
 const 仓库 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const 源根 = path.join(仓库, "src");
@@ -33,23 +34,23 @@ const 走 = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.
 const 相对 = (f) => path.relative(仓库, f).split(path.sep).join("/");
 const sha = (f) => crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0, 16);
 const 全部 = () => 走(源根).filter((f) => !f.includes(`${path.sep}generated${path.sep}`) && /\.tsx?$/.test(f));
-const 是动作文件 = (s) => /^(\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/.test(s);
 const 是路由文件 = (f) => path.basename(f) === "route.ts" && f.startsWith(path.join(源根, "app"));
 
-/** 认人 / 判角色的调用与字眼：文件里出现任一，算「有权限判断」 */
-const 判断特征 = /\b(requireUser|requireAdmin|getCurrentUser|getSessionUser|bizRole|isAdmin|是总管理|是销售管理|业务角色)\b|role\s*(===|!==)\s*["'](ADMIN|MANAGER|SALES)["']/;
-
-/** 共享的权限判定文件：入口文件本身没变、判定库变了，生成文件也该重生成 */
+/** 共享的权限判定文件：入口文件本身没变、判定库变了，生成文件也该重生成。= src/lib 下命中 判断特征 的全部文件（B2-8 修复）+ 原来按文件名认的那几份（auth / team-scope / scope-sql 和 lib/enterprise 下 perm / role / visib / scope / guard / rules / permissions 类，判断特征没命中的也留着） */
 function 共享判定文件() {
+  const 集 = new Set(全部().map(相对).filter((r) => r.startsWith("src/lib/") && 判断特征.test(fs.readFileSync(path.join(仓库, r), "utf8"))));
   const 目录 = path.join(源根, "lib/enterprise");
   const 名 = /(perm|role|visib|scope|guard|rules|permissions)/i;
-  const 列 = fs.readdirSync(目录).filter((n) => n.endsWith(".ts") && 名.test(n)).map((n) => path.join(目录, n));
-  for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 列.push(f);
-  return 列.map(相对).sort();
+  for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
+  for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
+  return [...集].sort();
 }
 
 /** 静态取一个文件导出的名字（近似，只用来判「入口键集合变没变」；生成和检查用同一个函数，所以自洽） */
-function 导出名(src) {
+function 导出名(src, 文件 = "") {
+  // 静态认不出的导出写法直接报错（宁可红也不漏）：改成具名导出
+  const 不认 = [[/export\s+default\b/, "export default"], [/export\s+\*\s+(?:as\s+\w+\s+)?from/, "export * from"], [/export\s+(?:const|let|var)\s*[{\[]/, "解构导出"]];
+  for (const [re, 叫] of 不认) if (re.test(src)) throw new Error(`${文件 || "某入口文件"}：用了 ${叫}，权限矩阵静态认不出导出名；请改成具名导出（export function / export const 名字 / export { 名字 }）`);
   const 名 = new Set();
   for (const m of src.matchAll(/export\s+(?:async\s+)?function\s*\*?\s*(\w+)/g)) 名.add(m[1]);
   for (const m of src.matchAll(/export\s+(?:const|let|var)\s+(\w+)/g)) 名.add(m[1]);
@@ -58,13 +59,13 @@ function 导出名(src) {
 }
 const 方法们 = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
-/** 指纹 = 入口键集合（路由文件的 HTTP 方法、动作文件的导出名；不含文件内容）+ 共享权限判定文件的内容哈希。入口文件内部改了权限判断由契约测试动态抓（总控 12-05 定） */
+/** 指纹 = 入口键集合（路由文件的 HTTP 方法、动作文件的导出名；不含文件内容）+ 共享权限判定文件的内容哈希。入口文件内部改了权限判断不进指纹：PR 阶段靠 scripts/ci/related-tests.mjs 的固定选中规则（改到 route.ts / "use server" 文件 / src/lib 下带权限判断的文件，两份矩阵测试必跑；推送前钩子同一份判断）+ 契约测试 tests/permissions/matrix-generated.test.ts 动态抓 */
 function 指纹() {
   const 入口键 = {};
   for (const f of 全部()) {
     const s = fs.readFileSync(f, "utf8");
-    if (是路由文件(f)) 入口键[相对(f)] = 导出名(s).filter((n) => 方法们.includes(n));
-    else if (是动作文件(s)) 入口键[相对(f)] = 导出名(s);
+    if (是路由文件(f)) 入口键[相对(f)] = 导出名(s, 相对(f)).filter((n) => 方法们.includes(n));
+    else if (是动作文件(s)) 入口键[相对(f)] = 导出名(s, 相对(f));
   }
   const 共享 = Object.fromEntries(共享判定文件().map((p) => [p, sha(path.join(仓库, p))]));
   return { 入口键: Object.fromEntries(Object.keys(入口键).sort().map((k) => [k, 入口键[k]])), 共享判定: 共享 };
@@ -112,11 +113,16 @@ function 检查() {
 
 function 生成() {
   const 临时 = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "perm-gen-")), "raw.json");
-  spawnSync("npx", ["vitest", "run", "tests/permissions/matrix.test.ts", "--reporter=dot"], {
+  const 跑 = spawnSync("npx", ["vitest", "run", "tests/permissions/matrix.test.ts", "--reporter=dot"], {
     cwd: 仓库,
     env: { ...process.env, PERM_GEN: 临时 },
     stdio: ["ignore", "inherit", "inherit"],
   });
+  // 生成时的 vitest 本身必须全绿：红了说明现行判定和 expected.json 对不上或测试坏了，不能拿半截结果写生成文件
+  if (跑.status !== 0) {
+    console.error(`vitest 退出码 ${跑.status}${跑.signal ? `（信号 ${跑.signal}）` : ""}：不写生成文件，先看上面的输出`);
+    process.exit(2);
+  }
   if (!fs.existsSync(临时)) {
     console.error("没录到结果：vitest 没跑到 afterAll（见上面的输出）");
     process.exit(2);
@@ -127,14 +133,23 @@ function 生成() {
   for (const k of Object.keys(原).sort((a, b) => a.localeCompare(b))) {
     const 行 = { 测试ID: `perm:${k}`, 文件: 原[k].文件 };
     for (const s of [...身份们, ...扩展身份们]) 行[s] = 原[k].实际[s];
+    const 因 = Object.fromEntries([...身份们, ...扩展身份们].filter((x) => 原[k].实际[x] === "400" && 原[k].原因?.[x]).map((x) => [x, 原[k].原因[x]]));
+    if (Object.keys(因).length) 行["400原因"] = 因;
     动作[k] = 行;
+  }
+  // 行数必须等于 expected.json 的条目数：少了说明 matrix.test.ts 有入口没录到
+  const 期数 = Object.keys(读(期望文件).接口).length;
+  if (Object.keys(动作).length !== 期数) {
+    console.error(`生成了 ${Object.keys(动作).length} 行，expected.json 有 ${期数} 条：不写生成文件`);
+    process.exit(2);
   }
   const 出 = {
     说明: [
       "权限矩阵（生成物，勿手改）：每个入口 × 五种身份 在现行代码上的实际判定，由 node scripts/perm-matrix-gen.mjs 起 tests/permissions/matrix.test.ts 的同一套调用录出",
       "格值：放行 = 过了权限门（真放行）；400 = 过门后参数错或被不连网挡住；401 / 403 / 404 = 被拒；超时 = 5 秒没回（不应出现）",
+      "400原因（只记录、不参与判定）：参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
       "测试ID：行 perm:<键>，逐格 perm:<键>@<身份>；契约测试 tests/permissions/matrix-generated.test.ts 逐格断言",
-      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希；入口文件内部权限改动由契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
+      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
     ],
     指纹: 指纹(),
     动作,

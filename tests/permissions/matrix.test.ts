@@ -225,6 +225,14 @@ async function 归类返回(v: unknown, 是路由: boolean): Promise<记录> {
   }
   return { 实际: "放行", 细节: `回 ${(JSON.stringify(v) ?? String(v)).slice(0, 120)}` };
 }
+/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / Prisma 参数错 / 参数错 / 其他 */
+function 原因分类(r: { 实际: string; 细节: string }): string | undefined {
+  if (r.实际 !== "400") return undefined;
+  if (r.细节.startsWith("【挡住】")) return "挡住";
+  if (r.细节.startsWith("抛 Prisma 参数错")) return "Prisma 参数错";
+  if (/^(400|422) /.test(r.细节) || /^(抛|回) (?!\{)/.test(r.细节)) return "参数错";
+  return "其他";
+}
 async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[number]): Promise<记录> {
   await 恢复基线();
   临时.票 = 票们.get(谁);
@@ -313,12 +321,13 @@ beforeAll(async () => {
 afterAll(async () => {
   // 矩阵生成器（scripts/perm-matrix-gen.mjs）用：按现行代码的实际判定，把每个动作 × 身份的结果原样写到 PERM_GEN 指的文件，不动 expected.json
   if (process.env.PERM_GEN && 录到.size > 0) {
-    const 出: Record<string, { 文件: string; 实际: Record<string, string>; 细节: Record<string, string> }> = {};
+    const 出: Record<string, { 文件: string; 实际: Record<string, string>; 细节: Record<string, string>; 原因: Record<string, string> }> = {};
     for (const [键, 各] of [...录到].sort(([a], [b]) => a.localeCompare(b))) {
       出[键] = {
         文件: 被测们.find((t) => t.键 === 键)?.文件 ?? "",
         实际: { ...Object.fromEntries(身份们.map((s) => [s, 各[s].实际])), ...Object.fromEntries(Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, r.实际])) },
         细节: Object.fromEntries(身份们.map((s) => [s, 各[s].细节.slice(0, 80)])),
+        原因: Object.fromEntries([...身份们.map((s) => [s, 原因分类(各[s])]), ...Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, 原因分类(r)])].filter(([, v]) => v)),
       };
     }
     fs.writeFileSync(process.env.PERM_GEN, JSON.stringify(出));
@@ -361,6 +370,12 @@ describe("权限表和代码对得上", () => {
     const 多 = Object.keys(期望表.接口).filter((k) => !扫到.has(k));
     expect(缺, `新加接口要补表（tests/permissions/expected.json，可以 PERM_TABLE=write 先录再审）：\n${缺.join("\n")}`).toEqual([]);
     expect(多, `表里有、代码里已经没有了，从 expected.json 删掉：\n${多.join("\n")}`).toEqual([]);
+  });
+
+  it.skipIf(用生成表 || !!process.env.PERM_GEN)("默认模式（没设 PERM_EXPECT）：期望表必须是 expected.json，不是生成文件", () => {
+    expect(process.env.PERM_EXPECT).toBeUndefined();
+    expect(期望表).toEqual(读表());
+    expect(path.basename(表文件)).toBe("expected.json");
   });
 
   it.skipIf(写表 || 用生成表)("表本身守规矩：未登录都拒、写成 400 的都有注、公开的都有理由", () => {
