@@ -19,6 +19,15 @@ describe("K-04 状态条主句优先", () => {
     expect(css).toMatch(/\.tri-aside \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
   });
 
+  it("窄容器下次按钮真藏、「更多」真出：选择器带 :root:root 压过 antd 按钮自带 display", () => {
+    expect(css).toMatch(/:root:root \.tri-more \{ display: none; \}/);
+    const q = css.slice(css.indexOf("@container tribar (max-width: 720px)"));
+    const blk = q.slice(0, q.indexOf("\n}") + 2);
+    expect(blk).toMatch(/:root:root \.tri-sec \{ display: none; \}/);
+    expect(blk).toMatch(/:root:root \.tri-more \{ display: inline-flex; \}/);
+    expect(blk).not.toMatch(/(^|\n)\s*\.tri-(sec|more) \{/);
+  });
+
   it(".tri-note 不再作用于状态条：状态条不用、设置页换名", () => {
     expect(tsx).not.toContain("tri-note");
     expect(css).not.toMatch(/\.tri-note\b/);
