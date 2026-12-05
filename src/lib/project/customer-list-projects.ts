@@ -1,13 +1,14 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
-import { 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 本套位置, 节点序号 } from "./nodes";
 import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
 import { 后售项目们 } from "./after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
+import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 分段查 } from "@/lib/sql-chunk";
 
@@ -34,7 +35,8 @@ async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
       members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
-  return 行.filter((r) => 能看项目(me, { ...r, 已加入: r.members.map((m) => m.userId) }, org));
+  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt: null，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
+  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
 /**
@@ -145,7 +147,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
   // 能看项目 要的列照 权限项目列 拼（含待分配本线放开那几格，P-转-42），不另写一份。
   // 这里把字段名直接当列名用：权限项目列 只能放 schema 里没有 @map 的字段（有 @map 的库里列名和字段名不同，裸 SQL 会报找不到列）；
   // 将来给其中哪个字段加 @map，这句要改成按库里列名写（tests/ent-await-assign-open-detail.test.ts 核着 schema）
-  const 候选SQL = `SELECT p.id, p."customerId", ${Object.keys(权限项目列).map((k) => `p."${k}"`).join(", ")} FROM "Project" p WHERE p.name GLOB ? AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL`;
+  const 列 = Object.keys(权限项目列).map((k) => `p."${k}"`).join(", ");
   type 候选行 = {
     id: string; customerId: string; ownerId: string; creatorId: string | null; bizLine: string | null; phase: string | null; result: string | null;
     pooledAt: 裸时刻; awaitAssignAt: 裸时刻; scheduledAssignAt: 裸时刻; deletedAt: 裸时刻;
@@ -154,7 +156,17 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
   const 名单 = (ids: readonly string[]) => ({ sql: `c.id IN (SELECT value FROM json_each(?))`, values: [JSON.stringify([...new Set(ids)])] });
   return async (词) => {
     const 名 = 包含模式(词, true);
-    let 候选 = await prisma.$queryRawUnsafe<候选行[]>(`${候选SQL} LIMIT ${候选先取 + 1}`, 名);
+    const 数字 = 名字数字串(词);
+    const 在池 = `EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = p."customerId")`;
+    const 是号 = 是号码名SQL("p.name");
+    const 整 = 数字 ? 名整号SQL("p.name", 数字) : null;
+    // 客户在公海且项目名是号码型：只认整号。其余（客户不在公海，或项目名不是号码）照旧包含。项目本身不在项目公海，和原来一样。GLOB 写在前。
+    const 名条件 = 整
+      ? `((p.name GLOB ? AND (NOT ${在池} OR NOT ${是号})) OR (${在池} AND ${整.sql}))`
+      : `(p.name GLOB ? AND (NOT ${在池} OR NOT ${是号}))`;
+    const 值 = 整 ? [名, ...整.values] : [名];
+    const 候选SQL = `SELECT p.id, p."customerId", ${列} FROM "Project" p WHERE ${名条件} AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL`;
+    let 候选 = await prisma.$queryRawUnsafe<候选行[]>(`${候选SQL} LIMIT ${候选先取 + 1}`, ...值);
     if (!候选.length) return null;
     const me = await (我 ??= 取我());
     if (!me) return null;
@@ -162,16 +174,20 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     if (org && !只看的人(org, me.id) && !没设业务角色(org, me.id) && 能看全部(me, org)) {
       // 看全部的（同 阶段客户）：不用逐个判可见
       if (候选.length <= 候选先取) return 名单(候选.map((p) => p.customerId));
-      return { sql: `c.id IN (SELECT p."customerId" FROM "Project" p WHERE p.name GLOB ? AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL)`, values: [名] };
+      return { sql: `c.id IN (SELECT p."customerId" FROM "Project" p WHERE ${名条件} AND p."deletedAt" IS NULL AND p."pooledAt" IS NULL)`, values: 值 };
     }
-    if (候选.length > 候选先取) 候选 = await prisma.$queryRawUnsafe<候选行[]>(候选SQL, 名);
+    if (候选.length > 候选先取) 候选 = await prisma.$queryRawUnsafe<候选行[]>(候选SQL, ...值);
     const 加入了 = new Set((await prisma.$queryRawUnsafe<{ projectId: string }[]>(
       `SELECT m."projectId" FROM "ProjectMember" m WHERE m."userId" = ? AND m."inviteStatus" = 'JOINED'`, me.id,
     )).map((m) => m.projectId));
-    const 能看 = 候选.filter((p) => 能看项目(me, {
-      ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
-      已加入: 加入了.has(p.id) ? [me.id] : [],
-    }, org));
+    const 能看 = 候选.filter((p) => {
+      // 候选 SQL 已限 pooledAt IS NULL、q 也固定 pooledAt: null：没有公海项目，回避下靠创建人豁免恒假，不用传第 4 参数（E-850 同单核过）
+      const q = {
+        ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
+        已加入: 加入了.has(p.id) ? [me.id] : [],
+      };
+      return 能看项目(me, q, org) && !创建人只读看(me, q, org); // 只靠创建人的（E-846 只读视图）不进客户搜索
+    });
     if (!能看.length) return null;
     // 再经限定层核一遍（同 我能看的项目们）：只核内存里筛剩下的那几个。
     // 500 个一批（32C）：受限身份的范围层带否定条件，Prisma 拆不了过 999 个参数的 IN，宽词（如搜「1」）一句带全会报 P2029、整页打不开（同 carry-over-db 带走公海项目）

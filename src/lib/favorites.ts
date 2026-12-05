@@ -7,6 +7,7 @@ import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 /** 收藏的客户、项目怎么存、怎么读（左栏那两栏，改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
@@ -22,9 +23,9 @@ export async function 读收藏(userId: string): Promise<收藏项[]> {
   if (!Array.isArray(ids) || ids.length === 0) return [];
   // 名字现查：改名跟着变、删了的自然消失。按收藏顺序排，新收的在上
   // 按主键取（第四轮 11-14）：带着 deletedAt IS NULL 时 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位，见 按主键取没删的
-  const rows = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, deletedAt: true } }));
-  // 全称选填（11-19）：左栏收藏没全称的叫显名（简称 → 客户编号）
-  const 按id = new Map(rows.map((r): [string, 收藏项] => [r.id, { id: r.id, name: 客户显名(r) }]));
+  const rows = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } }));
+  // 全称选填（11-19）：左栏收藏没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
+  const 按id = new Map(rows.map((r): [string, 收藏项] => [r.id, { id: r.id, name: 公海名打码(客户显名(r), !!r.pool) }]));
   return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x));
 }
 
@@ -41,14 +42,14 @@ export async function 点得开的项目(me: 谁, ids: string[]): Promise<收藏
   if (ids.length === 0) return [];
   const rows = await prisma.project.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true, ...权限项目选 },
+    select: { id: true, name: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 },
   });
   const org = await 权限组织();
   const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
   // 市场角色：已分给圈外的人的那条点开也是 404（详情页 市场进不了详情），左栏同样不留（11-04 P-看-06）
   const 市场挡 = 企业版() ? await 市场进不了详情的(me.id, rows.map((p) => p.id)) : new Set<string>();
   const 能开 = rows.filter((p) => !回避.has(p.id) && !市场挡.has(p.id) && (!企业版() || 能看项目(me, 带已加入(p), org)));
-  const 按id = new Map(能开.map((p): [string, 收藏项] => [p.id, { id: p.id, name: p.name }]));
+  const 按id = new Map(能开.map((p): [string, 收藏项] => [p.id, { id: p.id, name: 公海名打码(p.name, !!p.customer.pool) }]));
   return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x));
 }
 

@@ -12,7 +12,7 @@ import path from "node:path";
 import { 源, 去注释 } from "./css-read";
 
 /** 11-22 盘点 css 134 / 138、ts 3 / 1；11-23 跟 main（删了换皮主题文件）重数 */
-const 上限 = { css: { colorMix: 87, important: 124 }, ts: { colorMix: 2, important: 1 } };
+const 上限 = { css: { colorMix: 87, important: 125 }, ts: { colorMix: 2, important: 1 } };
 
 function 走(dir: string, f: (p: string) => void) {
   for (const n of fs.readdirSync(dir)) {

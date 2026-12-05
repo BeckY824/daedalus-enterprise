@@ -45,12 +45,15 @@ import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人�
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
-import { 沟通无意义挡, 读沟通判定须知, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
+import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
@@ -81,6 +84,8 @@ function 类型名(v: string): string {
 
 export type FollowUpInput = {
   id?: string;
+  /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
+  附件摘要?: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
   customerId: string;
   type: string;
   /** 企业版沟通方式（企业字典 followMethod 的选项名，10-31）：有它时 type 按它对出来；没有就按 type 补。别的版本不认 */
@@ -226,7 +231,8 @@ export async function saveFollowUp(input: FollowUpInput) {
   const user = await requireUser();
   try {
     if (!input || typeof input !== "object" || typeof input.content !== "string" || typeof input.customerId !== "string") return { ok: false as const, error: "跟进信息格式不正确" };
-    if (!hasVisibleText(input.content)) return { ok: false as const, error: "请填写沟通内容" };
+    // K-03：新建时带了待传附件（录音 / 聊天记录文件 / 截图…）文字可空；编辑、待办 / 提醒不放开；空文字算不算有效、拦不拦由后面的判定层定
+    if (!hasVisibleText(input.content) && !(!input.id && 规整附件摘要(input.附件摘要) !== undefined && !不算沟通的类型.includes(input.type))) return { ok: false as const, error: "请填写沟通内容" };
     // 企业版 M-权限-09（11-02 再定）：记完的沟通只有负责人能改（客户负责人或挂的项目的负责人，lib/enterprise/follow-perm.ts）；按库里那条的客户认，不信传来的
     // 例外（客户 11-19 第 32 题 A 定稿）：记这条的本人，写入 30 分钟内能改（本人限时改挡）；原本就能改的照旧不限时
     /** 走「本人限时改」放进来的（原本改不了）：只许改内容、方式、时间（③） */
@@ -337,7 +343,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       无意义沟通不能保存（F-052，开关默认开）：新记的判为无意义整条不存（下面挂项目、只读、公海那几道之后、领取公海之前：那几句更准，拦下的不顺手领走）；
       改已有的只在内容改了时判（事务里和改前比），原样带回来的老记录照存。AI 解析出来的同样只量最后存进去的内容（判为无意义都不能提交）
     */
-    const 无意义 = (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题 });
+    const 无意义 = (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题, 附件: 规整附件摘要(input.附件摘要) });
     const data = {
       type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: input.title?.trim() ?? "", content: input.content.trim(), status: input.status,
       duration: input.durationMinutes ? Math.round(input.durationMinutes * 60) : null,
@@ -479,8 +485,13 @@ export async function saveFollowUp(input: FollowUpInput) {
       const latest = await tx.followUp.findFirst({ where: { customerId: input.customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
       // 同事的客户：最近跟进时间是派生列、本来就不同步（各台回放时重算），裸 SQL 只改本机，不动 updatedAt、不推一条改客户
       // 照回放时的重算（lib/sync/local.ts 重算派生）写，多滤软删和同号留痕；日期在库里怎么存不用这里管
-      if (同事的) await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, input.customerId, input.customerId);
-      else await tx.customer.update({ where: { id: input.customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+      if (同事的) {
+        await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, input.customerId, input.customerId);
+        await 清历史隐藏标记(tx, input.customerId);
+      } else {
+        await tx.customer.update({ where: { id: input.customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+        await 清历史隐藏标记(tx, input.customerId); // 补填旧日期的跟进 lastFollowAt 不变大，标记不会自己失效
+      }
       return { ok: true as const, id, 待办id, 下次计划id, audits };
     })).catch((e: unknown) => {
       if (e instanceof 挂不上项目) return { ok: false as const, error: e.message };
@@ -543,6 +554,18 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
   } catch (e) { return 不在了(e); }
 }
 
+/**
+ * 客户页记沟通的框打开时问一次（E-843 状态条与固化逐字一致）：同客户「上一条」沟通的内容，口径和保存时服务端 记重复标记 完全一致
+ * （同一个找法：按写入时间、新口径不限作者、跳过任务 / 提醒 / 同号留痕 / 已删）。框里本地比一字不差，说出和固化同一句「和同客户上一条一字不差（复制），不算」。
+ * 权限：客户我看得到才给（查客户走限定层，看不到 = 说不在了）；没有可比的一条（没有上一条、老口径下超 24 小时）= null
+ */
+export async function 读同客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    return await 读客户复制上一条(me, customerId, 内容);
+  } catch (e) { return 不在了(e); }
+}
+
 export async function deleteFollowUp(id: string, customerId: string) {
   try {
     const me = await requireUser();
@@ -574,6 +597,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
         where: { id: customerId },
         data: { lastFollowAt: latest?.occurredAt ?? null },
       });
+      await 清历史隐藏标记(tx, customerId);
     });
     await 存沟通后重算三态(customerId);
   
@@ -851,6 +875,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       audits.push({ user, action: "update", entity: "FollowPlan", entityId: 计划.id, summary: `撤销完成跟进计划「${计划.subject}」（${全称或显名(customer)}）` });
       const latest = await tx.followUp.findFirst({ where: { customerId: input.customerId, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
       await tx.customer.update({ where: { id: input.customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+      await 清历史隐藏标记(tx, input.customerId);
       return { ok: true as const, audits };
     });
     if (!result.ok) return result;
@@ -1201,7 +1226,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
     if (!电话.ok) return 电话;
     const data = { ...规整(input), phone: 电话.phone };
     if (input.customerId) {
-      const 客户 = await prisma.customer.findUnique({ where: { id: input.customerId }, select: 显名列 });
+      const 客户 = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { ...显名列, pool: { select: { customerId: true } } } });
       if (!客户) return { ok: false as const, error: "那位客户已经不在了，换一位" };
       await prisma.$transaction((tx) => 挂上(tx, { ...u, ...data }, input.customerId!, input.isPrimary ?? (input.customerId === u.fromCustomerId && u.wasPrimary === true)));
       await recordAudit({
@@ -1212,7 +1237,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
       刷新联系人(input.customerId);
       await 客户存了推项目(me, input.customerId);
       // 界面提示「已挂到 X」叫显名（11-19 客户名称选填）
-      return { ok: true as const, 挂到: 客户显名(客户) };
+      return { ok: true as const, 挂到: 公海名打码(客户显名(客户), !!客户.pool) };
     }
     await prisma.unassignedContact.update({ where: { id: u.id }, data });
     await recordAudit({

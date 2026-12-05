@@ -16,7 +16,7 @@ export const 还在走 = { result: null, pooledAt: null, deletedAt: null } satis
 export async function 待认领的ids(rows: readonly { id: string; importBatch?: string | null; importTodo?: string | null }[], db: 库 = prisma): Promise<Set<string>> {
   const ids = rows.filter((r) => r.importBatch === 补建批次 || r.importTodo === 导入待办类们.待认领 || r.importTodo === 导入待办类们.卡着待认领).map((r) => r.id);
   if (!ids.length) return new Set();
-  const 中 = await 看全部(() => db.project.findMany({ where: { id: { in: ids }, ...还在走, ...待认领条件 }, select: { id: true } }));
+  const 中 = await 看全部(() => db.project.findMany({ where: { id: { in: ids }, ...还在走, ...待认领条件() }, select: { id: true } }));
   return new Set(中.map((x) => x.id));
 }
 
@@ -24,7 +24,7 @@ export async function 待认领的ids(rows: readonly { id: string; importBatch?:
 export async function 各人待认领数(ownerIds?: readonly string[], db: Pick<Prisma.TransactionClient, "project"> = prisma): Promise<Record<string, number>> {
   const 组 = await 看全部(() => db.project.groupBy({
     by: ["ownerId"],
-    where: { ...(ownerIds ? { ownerId: { in: [...ownerIds] } } : {}), ...算持有底, ...待认领条件 },
+    where: { ...(ownerIds ? { ownerId: { in: [...ownerIds] } } : {}), ...算持有底, ...待认领条件() },
     _count: { _all: true },
   }));
   const 数: Record<string, number> = {};

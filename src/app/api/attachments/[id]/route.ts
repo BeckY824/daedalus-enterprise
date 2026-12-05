@@ -9,6 +9,9 @@ import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachme
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
+import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
+import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -96,6 +99,14 @@ export async function DELETE(_req: Request, ctx: 参数) {
     if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
   }
   await 删附件(prisma, r.a.id);
+  // E-843 / E-848：删沟通附件（聊天记录文件、录音等）以后，这条沟通算不算有效要重判，并覆盖 EntFollowJudgeNote 固化记录（和后传附件同一个函数）
+  // 删完以后首条不再有效的，把停了的计时链恢复（从头 30 / 60 / 90）；出错都吞，附件已经删了
+  if (r.a.followUpId) {
+    await 记无效标记(prisma, r.a.followUpId).catch(() => null);
+    await 附件落库后重算停表(r.a.followUpId, new Date(), true);
+    // E-864：删的是沟通附件，这条沟通可能不再有效，按 followUpId 查客户重算三态钟（出错吞掉，附件已经删了）
+    await prisma.followUp.findUnique({ where: { id: r.a.followUpId }, select: { customerId: true } }).then((f) => 存沟通后重算三态(f?.customerId)).catch((e) => console.error("删附件后重算三态失败", e));
+  }
   // 沟通附件（P-删-11）：留痕写明谁传的、传了多久、凭什么能删（上传人本人 30 分钟内 / 系统管理员）
   const 沟通 = r.删依据 ? { 上传人: r.a.userId, 上传于: r.a.createdAt.toISOString(), 传后分钟: Math.floor((Date.now() - r.a.createdAt.getTime()) / 60_000), 依据: r.删依据 } : {};
   await recordAudit({ user: 我, action: "delete", entity: "Attachment", entityId: r.a.id, summary: `删了${r.叫法}的附件「${r.a.name}」（${读大小(r.a.size)}）${r.删依据 ? `，${r.删依据}删` : ""}`, detail: { 名字: r.a.name, 大小: r.a.size, ...沟通 } });

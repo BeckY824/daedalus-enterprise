@@ -52,7 +52,7 @@ beforeEach(async () => {
   });
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙, createdAt: new Date("2026-10-01T10:00:00+08:00") } })).id;
   await setSetting("business", { projectMode: true });
-  await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
 });
 afterEach(async () => {
   await 等通知推完();
@@ -67,9 +67,9 @@ describe("什么时候发", () => {
   });
 
   it("三态关着不发；同一天跑两遍只发一条", async () => {
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 钟上三态提醒(八点(90))).toBeNull();
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
     await 过(90);
     expect(await 钟上三态提醒(new Date(`${日(90)}T15:00:00+08:00`))).toBeNull();
     expect(await 三态通知(人.乙)).toHaveLength(1);

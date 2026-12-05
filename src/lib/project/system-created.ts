@@ -148,8 +148,19 @@ export const 不算历史分析 = {
  * 数据页点进项目列表那几种筛法）。同 不算历史分析 收在一个 AND 里，展开进别的 where 不撞键
  */
 export const 不进统计 = {
-  AND: [...不算历史分析.AND, { NOT: 仅记录用的 }],
+  // historyHideAt: null（E-822，客户 E-817 定）：带历史导入隐藏标记的项目（六万批，写入时把进行中的统一结了案）全时段不进任何过程指标，
+  // 显式写出来，不只靠 source；业绩 / 提成不走这个条件（留痕不算历史分析 / 提成自己的查询）。这批没有订单和交付，所以不影响业绩；
+  // 以后若给带交付的项目打这个标记，数据页交付数和交付金额会被一起排掉
+  AND: [...不算历史分析.AND, { NOT: 仅记录用的 }, { historyHideAt: null }],
 } satisfies Prisma.ProjectWhereInput;
+
+/**
+ * 「已排除历史导入 N 个项目」（E-822 第 3 条）：数据页丢单 / 流失所在区域、首页 AI 回答丢单 / 流失时共用这一句。
+ * N 现算（带历史隐藏标记、没进回收站的项目个数，history-hide.ts 数已排除历史导入）；N 为 0 或不是正数 = null，不显示
+ */
+export function 已排除历史导入字(n: number | null | undefined): string | null {
+  return typeof n === "number" && n > 0 ? `已排除历史导入 ${n.toLocaleString("en-US")} 个项目` : null;
+}
 
 /**
  * 「是历史分析的」条件，放进 NOT 里也安全：带上 source IS NOT NULL，source 空的那几行算出 FALSE 而不是 NULL

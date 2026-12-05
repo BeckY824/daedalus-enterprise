@@ -800,6 +800,9 @@ describe("动作层（customers/merge-actions.ts）", () => {
 
 describe("重发限制（E-428 阶段 3）：被拒 24 小时、30 天 3 次、第 3 次交系统管理员判", () => {
   const 小时 = (h: number) => new Date(周五下午.getTime() + h * 3600_000);
+  // 动作层（处理客户合并申请）按真实时钟判「5 个工作日失效」：钉住 Date，免得日历往后走就红（时间炸弹，12-04 起）
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(小时(61)); });
+  afterEach(() => { vi.useRealTimers(); });
   const 发 = async (a: string, b: string, 谁: 人, 现在: Date) => 发起合并申请(prisma, a, b, 谁, { 现在 });
   const 发成 = async (a: string, b: string, 谁: 人, 现在: Date) => {
     const r = await 发(a, b, 谁, 现在);

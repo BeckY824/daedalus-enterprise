@@ -5,7 +5,7 @@ import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, Input, InputNumber, Radio, Segmented, Select, Space, Switch, Tag } from "antd";
 import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别, 改组织规则 } from "@/app/(app)/projects/actions";
-import { 上限最大, 时长最大, 字数上限最大, 默认起算日, 是不限, 到上限的人数, 推进权限们, type 推进权限, type 组织规则, type 规则改动, type 节点推进范围 } from "@/lib/project/org-rules";
+import { 上限最大, 时长最大, 字数上限最大, 是不限, 到上限的人数, 推进权限们, type 推进权限, type 组织规则, type 规则改动, type 节点推进范围 } from "@/lib/project/org-rules";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useCountConfirm } from "./use-count-confirm";
@@ -504,7 +504,7 @@ function TimeoutCard({
             if (起算日 !== 规则.起算日) void 确认后存({ 超时回收: { 起算日 } }, "已改起算日");
           }}
         />
-        <span style={{ color: "var(--text-muted)" }}>所有项目从这天起才开始计超时，之前的日子不算；默认 {默认起算日}。清空 = 不设，照原来的起点算。</span>
+        <span style={{ color: "var(--text-muted)" }}>所有项目从这天起才开始计超时，之前的日子不算。清空 = 不设，照原来的起点算。</span>
       </div>
       {/* 「仅记录用」项目也超时回收（X-147，默认关）：超时回收开着才拨得开（开关总览里它是 node_timeout 的子开关）；打开同样先数会收几个 */}
       <div className="org-rule org-rule-gap">

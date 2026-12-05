@@ -1,7 +1,7 @@
 /**
  * 设置 →「开关总览」（设置开关 N1 / N3 / N7，11-23）：
  *   - 只系统管理员目录里有（「团队与权限」第一项）；别的身份带 ?tab=switches 落回个人资料，也不调 开关现状
- *   - 23 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
+ *   - 22 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
  *   - 父开关关着：子开关开着的能关（照样弹后果框）、关着的打不开
  *   - 拨开关先弹后果框，取消不调 action；超时回收先数个数；持有上限只读显示、不放输入框
  *   - 每卡「上次：谁 · 几点 · 动作」，组织规则比不出的只写「操作日志里比不出」；搜「卡点」给一条去项目模式；「在 X 里看」切到那一栏
@@ -69,7 +69,7 @@ async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, 
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
-it("系统管理员：目录「团队与权限」第一项是开关总览；23 张卡左边对齐，子开关写「属于」", async () => {
+it("系统管理员：目录「团队与权限」第一项是开关总览；22 张卡左边对齐，子开关写「属于」", async () => {
   const { page, errors } = await 开("系统管理员");
   try {
     await page.getByTestId("switches-tab").waitFor();
@@ -77,12 +77,12 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；23 �
     expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") - 1);
     expect(await page.getByRole("tab", { name: /开关总览/ }).getAttribute("aria-selected")).toBe("true");
     const 左 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(左).toHaveLength(23);
+    expect(左).toHaveLength(22);
     expect(new Set(左).size).toBe(1);
     expect(await page.getByTestId("sw-parent-no_quota").innerText()).toBe("属于：线索分配和配额");
     expect(await page.getByTestId("sw-parent-lead_giveup").innerText()).toBe("属于：线索分配和配额");
     // 客户 11-23 定的说法
-    expect(await page.getByTestId("sw-card-reply_overdue").innerText()).toContain("再过 30 分钟转给本线内本月分得最少的销售");
+    expect(await page.getByTestId("sw-card-reply_overdue").innerText()).toContain("满 90 分钟转给本线内本月分得最少的销售");
     expect(await page.getByTestId("sw-card-lead_giveup").innerText()).toContain("立即转给本线内另一位（本月分得最少的先给）");
     expect(await page.getByTestId("switches-tab").innerText()).not.toContain("本线下一位");
     // 称呼统一
@@ -94,29 +94,6 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；23 �
     const 持有 = await page.getByTestId("sw-card-hold_cap").innerText();
     expect(持有).toContain("操作日志里比不出");
     expect(持有).not.toMatch(/上次：|· ·|undefined|Invalid Date/);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
-it("重复咨询到期自动落定：默认关，卡上写清关着 / 开着各怎样、依赖超时自动转；拨开先弹后果框、关掉不问（E-424）", async () => {
-  const { page, errors } = await 开("系统管理员");
-  try {
-    await page.getByTestId("switches-tab").waitFor();
-    const 卡 = page.getByTestId("sw-card-verify_autosettle");
-    const 字 = await 卡.innerText();
-    expect(字).toContain("重复咨询到期自动落定");
-    expect(字).toContain("关着时：重复咨询线索在验证里等人判，到 1 小时照常提醒被等的人，不自动落定，一直等人来判。开着时：再过 30 分钟按上一步的判定自动落定。「超时未跟进自动转」关着时，这条也不提醒。");
-    expect(await page.getByTestId("sw-parent-verify_autosettle").innerText()).toBe("属于：超时未跟进自动转");
-    // 卡片排在超时未跟进自动转后面
-    const 序 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-    expect(序.indexOf("sw-card-verify_autosettle")).toBe(序.indexOf("sw-card-reply_overdue") + 1);
-    expect(await 卡.getByRole("switch").getAttribute("aria-checked")).toBe("false");
-    await 卡.getByRole("switch").click();
-    const 框 = page.getByRole("dialog", { name: "打开「重复咨询到期自动落定」？" });
-    expect(await 框.innerText()).toContain("打开后，重复咨询线索在验证里工作时段内等满 1.5 小时没人判，系统会按上一步的判定自动落定，记为「系统」操作。只对打开之后才开始等待的线索生效。");
-    expect(await 调了(page, "设重复咨询自动落定")).toEqual([]);
-    await 框.getByRole("button", { name: "确认打开" }).click();
-    await expect.poll(() => 调了(page, "设重复咨询自动落定")).toEqual([[true]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -233,13 +210,13 @@ it("起算时刻只读行（#5）：总览卡有值显示北京时间、空显�
       await page.getByTestId("switches-tab").waitFor();
       const 行 = page.getByTestId("sw-card-reply_overdue").locator(".since-line");
       expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
-      expect(await page.getByTestId("sw-card-verify_autosettle").locator(".since-line").allInnerTexts()).toEqual(["从这个时刻起算验证时限：2026-11-30 09:05（北京）"]);
+      // E-850：「重复咨询到期自动落定」开关作废，卡已拿掉，不再有验证时限起算行
       expect(await page.getByTestId("sw-card-reply_overdue").locator(".since-line input, .since-line button").count()).toBe(0);
       const 量 = await page.locator(".since-line").evaluateAll((els) => els.map((e) => {
         const c = getComputedStyle(e);
         return { 单行: c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis", 溢出内: e.scrollWidth <= e.parentElement!.clientWidth + 1 || c.overflow === "hidden", 标题: e.getAttribute("title") === e.textContent };
       }));
-      expect(量.length).toBe(3);
+      expect(量.length).toBe(2);
       for (const m of 量) expect(m).toEqual({ 单行: true, 溢出内: true, 标题: true });
       // 同上面 390 用例的量法：量正文（目录 .set-nav 自带 -3px 外边距），再看每个起算行没伸出卡外
       expect(await page.evaluate(() => { const b = document.querySelector(".set-body") as HTMLElement; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);

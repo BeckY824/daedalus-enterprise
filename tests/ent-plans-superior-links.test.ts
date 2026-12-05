@@ -25,6 +25,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
+import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -119,14 +120,31 @@ describe("计划页：项目下一步", () => {
   const 项目 = async (name: string, customerId: string, ownerId: string, creatorId: string) =>
     (await prisma.project.create({ data: { name, customerId, ownerId, creatorId, phase: "线索", node: "有效线索", nextStepAt: 老日子, nextStepText: "下一步" } })).id;
 
-  it("市场成员看得到、进不了详情的项目标出来，自己负责的不标；销售不受影响", async () => {
+  it("市场管理看得到、进不了详情的项目标出来，自己负责的不标；销售不受影响", async () => {
     const c = await 客户(成员.id);
+    // 看的人是市场管理（上级）：下属成员建的、分给别人的项目看得到（创建人在圈里）、进不了详情；创建人本人永远能只读打开（E-846），另见下一条
     const 分出去的 = await 项目("分出去的", c, 甲.id, 成员.id);
     const 自己的 = await 项目("自己的", c, 成员.id, 成员.id);
-    const r = await 下一步们(成员);
+    const r = await 下一步们(上级);
     expect(r.find((x) => x.id === 分出去的)?.进不了).toBe(true);
     expect(r.find((x) => x.id === 自己的)?.进不了).toBe(false);
     expect((await 下一步们(甲)).find((x) => x.id === 分出去的)?.进不了).toBe(false);
+  });
+
+  it("市场成员靠客户归属看得到、但不是创建人的项目 → 进不了 = true（企业版项目不跟客户走，页面行由「并入」等路径露出；这里直接问判定，创建人才放行）", async () => {
+    const c = await 客户(成员.id);
+    const 别人建的 = await 项目("别人建的", c, 甲.id, 甲.id);
+    const 我建的 = await 项目("我建的", c, 甲.id, 成员.id);
+    const 进不了 = await 以谁的身份(成员.id, () => 市场进不了详情的(成员.id, [别人建的, 我建的]));
+    expect(进不了.has(别人建的)).toBe(true);
+    expect(进不了.has(我建的)).toBe(false);
+  });
+
+  it("成员自己建的、分给别人的项目：创建人永远能只读打开（E-846）→ 不标", async () => {
+    const c = await 客户(成员.id);
+    const 我建的 = await 项目("我建的", c, 甲.id, 成员.id);
+    const r = await 下一步们(成员);
+    expect(r.find((x) => x.id === 我建的)?.进不了).toBe(false);
   });
 });
 

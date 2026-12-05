@@ -63,21 +63,24 @@ export default function TriStateBar({ 条, customerId, 开客户转让 }: { 条:
 
   return (
     <div className={`tri-bar ${标签色[条.状态]}`} data-testid="tri-state-bar" role="status">
-      <span className={`tri-st ${标签色[条.状态]}`}>{三态显示名(条.状态)}</span>
-      <span className="tri-tx" title={条.悬停}>{条.文字}</span>
-      <span className="tri-sp" />
-      {条.旁注 && <span className="tri-note" title={条.旁注}>{条.旁注}</span>}
-      {钮们.length > 0 && (
-        <span className="tri-acts">
-          {次.map((b) => 钮(b, "tri-sec"))}
-          {次.length > 0 && (
-            <Dropdown trigger={["click"]} menu={{ items: 次.map((b) => ({ key: b.动作, label: <span title={b.说明}>{b.字}</span>, onClick: () => 点(b) })) }}>
-              <Button size="small" className="tri-more" icon={<MoreOutlined />} aria-label="更多">更多</Button>
-            </Dropdown>
-          )}
-          {主 && 钮(主)}
-        </span>
-      )}
+      <div className="tri-row">
+        <span className={`tri-st ${标签色[条.状态]}`}>{三态显示名(条.状态)}</span>
+        <span className="tri-tx" title={条.悬停}>{条.文字}</span>
+        <span className="tri-sp" />
+        {钮们.length > 0 && (
+          <span className="tri-acts">
+            {次.map((b) => 钮(b, "tri-sec"))}
+            {次.length > 0 && (
+              <Dropdown trigger={["click"]} menu={{ items: 次.map((b) => ({ key: b.动作, label: <span title={b.说明}>{b.字}</span>, onClick: () => 点(b) })) }}>
+                <Button size="small" className="tri-more" icon={<MoreOutlined />} aria-label="更多">更多</Button>
+              </Dropdown>
+            )}
+            {主 && 钮(主)}
+          </span>
+        )}
+      </div>
+      {条.旁注 && <div className="tri-aside" data-testid="tri-state-aside" title={条.旁注}>{条.旁注}</div>}
+      {条.原因句 && <div className="tri-why" data-testid="tri-state-why" title={条.原因句}>{条.原因句}</div>}
       {框 && (
         <Modal
           open

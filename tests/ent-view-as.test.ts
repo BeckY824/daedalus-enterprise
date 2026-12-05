@@ -235,7 +235,7 @@ describe("企业版切换视图", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-12T10:00:00+08:00") });
     try {
       await setSetting("business", { projectMode: true });
-      await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 10, 待回收: 20, 进公海: 30 }, 外贸: { 沉睡: 10, 待回收: 20, 进公海: 30 } } });
+      await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 10, 待回收: 20, 进公海: 30 }, 外贸: { 沉睡: 10, 待回收: 20, 进公海: 30 } } });
       await 登录成(人.总管);
       expect(await 开始视图(人.甲)).toEqual({ ok: true });
       忘掉企业版范围();

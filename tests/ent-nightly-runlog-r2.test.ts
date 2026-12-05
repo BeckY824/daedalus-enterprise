@@ -30,7 +30,7 @@ import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上超时自动转 } from "@/lib/enterprise/reply-overdue";
 import { 钟上验证时限 } from "@/lib/project/lead-verify-timeout";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
-import { 挂靠超时转上级 } from "@/lib/enterprise/attach-approval";
+import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 
 const 路由们 = () => 行们.值.map((x) => String(x.route).slice(3));
@@ -57,7 +57,7 @@ describe("内部吞错的任务：外层包装也记得到", () => {
     ["超时自动转", 钟上超时自动转],
     ["验证时限", 钟上验证时限],
     ["移交作废", 挂起移交作废],
-    ["挂靠审批", 挂靠超时转上级],
+    ["挂靠审批", 关闭未审完挂靠],
     ["到期提醒", 钟上到期提醒明细],
   ];
   for (const [名, 跑] of 们) {

@@ -11,6 +11,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
+import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { prisma } from "@/lib/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { resetDb } from "./reset";
@@ -41,8 +42,8 @@ async function 一套(c: string) {
 }
 
 const 年 = () => {
-  const y = new Date().getFullYear();
-  return { from: new Date(y, 0, 1), to: new Date(y, 11, 31, 23, 59, 59, 999) };
+  const y = businessDayjs().year();
+  return { from: new Date(businessValueOf(`${y}-01-01`)), to: new Date(businessValueOf(`${y + 1}-01-01`) - 1) };
 };
 const 行 = (rs: readonly 线索节点格[], node: string) => rs.find((r) => r.node === node)!;
 const 四样 = (r: 线索节点格) => [r.count, r.流失, r.判无效, r.退回公海];
