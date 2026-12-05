@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Dropdown, Empty, Tag } from "antd";
 import { DownOutlined } from "@ant-design/icons";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
+import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 卡内容 } from "../../projects/[id]/CustomerReadonlyCard";
@@ -59,7 +60,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
               <LinkPending />
             </Link>
           </div>
-          <div className="rcd-follow-body">{f.content}</div>
+          <div className="rcd-follow-body">{空显(f.content)}</div>
         </div>
       ))}
     </div>
