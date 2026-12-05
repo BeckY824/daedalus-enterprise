@@ -29,7 +29,7 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * 企业版能力占位：src/lib/capability.ts 合入前先用 企业版() 占位（全分支仅此 1 处调用）；
+ * 暂无飞书入站能力 key，加 key 时迁到 能力()（全分支仅此 1 处调用）；
  * 多租户托管版不开放私有飞书事件回调。
  */
 export function 飞书入站能力开着(): boolean {
