@@ -10,6 +10,8 @@ import { 入账, 余额, 冻结, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 重置模型探测 } from "@/lib/llm";
 import type { 授权, 授权状态 } from "@/lib/license";
+import { setSetting } from "@/lib/settings";
+import { 点数配置键 } from "@/lib/enterprise/credit-meter";
 
 let 授权态: 授权状态 = { 状态: "缺失", 原因: "x" };
 const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z", ...改 });
@@ -17,7 +19,11 @@ const 有效 = (): 授权状态 => ({ 状态: "有效", 授权: 基() });
 
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<typeof import("@/lib/license")>()), 读授权: () => 授权态 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1", name: "张三" }) }));
-vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: false }) }));
+const 业务 = vi.hoisted(() => ({ 项目模式: false }));
+vi.mock("@/lib/business", async () => {
+  const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+  return { getBusiness: async () => ({ ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
+});
 vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
@@ -73,6 +79,7 @@ beforeEach(async () => {
   清授权缓存();
   重置模型探测();
   runAgent调用 = 0;
+  业务.项目模式 = false;
   请求体们.length = 0;
   授权态 = { 状态: "缺失", 原因: "x" };
   process.env.LLM_API_KEY = "test-key";
@@ -181,6 +188,7 @@ describe("点数不足 / 重复请求", () => {
     授权态 = 有效();
     装假模型();
     await 入账({ 点数: 5, 来源: "月额" });
+    await setSetting(点数配置键, { "ai-ask": 15 }); // 默认只冻 1 点，这里用配置把预估调到 15，余额 5 才不够
     const r = await 问();
     expect(r.status).toBe(200);
     expect(r.事件).toHaveLength(1);
@@ -212,5 +220,67 @@ describe("点数不足 / 重复请求", () => {
     const r2 = await 问({ questionId: "q-dupe-0001" });
     expect(r2.事件[0]).toMatchObject({ type: "result", ok: false });
     expect(runAgent调用).toBe(0);
+  });
+});
+
+describe("点数基准走配置（只记账不拦）", () => {
+  it("没配置：ai-ask 按默认预估冻结（X-187：普通对话 1 点）", async () => {
+    授权态 = 有效();
+    装假模型();
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 问({ questionId: "q-cfg-0001" });
+    const h = await prisma.entCreditHold.findFirstOrThrow();
+    expect(h.points).toBe(1);
+  });
+
+  it("配置覆盖默认：冻结点数跟配置走", async () => {
+    授权态 = 有效();
+    装假模型();
+    await 入账({ 点数: 100, 来源: "月额" });
+    await setSetting(点数配置键, { "ai-ask": 7 });
+    await 问({ questionId: "q-cfg-0002" });
+    const h = await prisma.entCreditHold.findFirstOrThrow();
+    expect(h.points).toBe(7);
+  });
+
+  it("配置不合法（负数、非数字）：用默认", async () => {
+    授权态 = 有效();
+    装假模型();
+    await 入账({ 点数: 100, 来源: "月额" });
+    await setSetting(点数配置键, { "ai-ask": -3 });
+    await 问({ questionId: "q-cfg-0003" });
+    expect((await prisma.entCreditHold.findFirstOrThrow()).points).toBe(1);
+  });
+});
+
+describe("E-771 路由级：名片识别免费", () => {
+  const 卡 = { id: "card-mabc123", kind: "add_lead", reason: "x", name: "远航贸易", contact: "王五", phone: "", source: "展会|张三", status: "待跟进", remark: "" };
+  beforeEach(() => {
+    process.env.CRM_ENTERPRISE = "1";
+  });
+  afterEach(() => {
+    delete process.env.CRM_ENTERPRISE;
+  });
+
+  it("企业版 + 只用项目 + 带有效名片：计量模式下不冻结、不结算、不建账户，答案照出", async () => {
+    授权态 = 有效();
+    业务.项目模式 = true;
+    装假模型();
+    await 入账({ 点数: 100, 来源: "月额" });
+    const r = await 问({ questionId: "q-card-0001", cards: [卡] });
+    expect(r.事件[r.事件.length - 1]).toMatchObject({ type: "result", ok: true });
+    expect(runAgent调用).toBe(1);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+    expect(await prisma.entCreditSettle.count()).toBe(0);
+    expect(await 余额()).toBe(100);
+  });
+
+  it("对照：同样带名片但没开只用项目，照普通问题计量", async () => {
+    授权态 = 有效();
+    业务.项目模式 = false;
+    装假模型();
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 问({ questionId: "q-card-0002", cards: [卡] });
+    expect(await prisma.entCreditHold.count()).toBe(1);
   });
 });

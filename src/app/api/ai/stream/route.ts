@@ -18,7 +18,7 @@ import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
-import { 计量调用, 计量回执, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
 const 问题上限 = 1000;
@@ -121,7 +121,7 @@ export async function POST(req: Request) {
               const 名片免费 = 企业版() && 名片业务.projectMode === true && (Array.isArray(body.cards) ? 收名片卡们(body.cards, 名片业务) : 收名片卡们([body.card], 名片业务)).length > 0;
               return 计量回执(
                 计量调用(
-                  { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: 预估点数["ai-ask"], 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
+                  { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: () => 取预估点数("ai-ask"), 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
                   async () => {
               const wait = consumeUserAiQuota(user);
               if (wait !== null) throw new Error(`AI 调用太频繁，请 ${wait} 秒后再试`);

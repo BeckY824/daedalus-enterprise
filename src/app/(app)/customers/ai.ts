@@ -24,7 +24,7 @@ import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒, 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 计量回执, 计量调用, 当前用户id, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 export type 粘贴回执 = ({ ok: true } & 粘贴结果) | { ok: false; error: string; 续作?: 粘贴续作 };
 
@@ -35,7 +35,7 @@ export async function 粘成表格(原文: string, 续作?: 粘贴续作): Promi
   try { 分批粘贴(原文.trim()); } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "请先按人分行" }; }
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("paste", () => 计量回执(计量调用({ 入口: "ai-paste", 用户: 当前用户id, 预估点数: 预估点数["ai-paste"] }, () => 切成表(原文, 续作))));
+  return 带额度("paste", () => 计量回执(计量调用({ 入口: "ai-paste", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-paste") }, () => 切成表(原文, 续作))));
 }
 
 async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴回执> {

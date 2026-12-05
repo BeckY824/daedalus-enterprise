@@ -30,7 +30,7 @@ import { 收尾挡话 } from "./stream-texts";
 import { 占一次, 锁客户 } from "./ent-limits";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 首页背调挡 } from "./ent-store";
-import { 计量调用, 点数不足错, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 点数不足错, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
 export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态; 存了?: { id: string; customerId: string } };
@@ -132,7 +132,7 @@ async function 找人跑(
   const b = await getBusiness();
   send({ type: "research-start", 扣次: 通道.通道.扣次, 通道: 通道.通道.名 });
   let 状态 = 初始状态({ name: 名 ?? 号.号 });
-  const r = await 计量调用({ 入口: "ai-research", 用户: user.id, 预估点数: 预估点数["ai-research"] }, () => 找公司({
+  const r = await 计量调用({ 入口: "ai-research", 用户: user.id, 预估点数: () => 取预估点数("ai-research") }, () => 找公司({
     名,
     电话,
     b,
@@ -288,7 +288,7 @@ async function 背调跑(
   // 编排里任何一处（发事件、收尾）抛了，不能把「停下也记 1 次」那步冲掉：用户已经停了 / 断线的当 花过 处理
   // 点数计量（P2-L1e）：企业通道的分析走本机 llm.ts（chatTools / chatMessagesJSON），所以在这里开一个计量上下文就够；
   // 联网搜索（/responses + web_search）和读网页不走 llm.ts，不在计量里。没授权 / 没写点数时 计量调用 直接放行
-  const r = await 计量调用({ 入口: "ai-research", 用户: user.id, 预估点数: 预估点数["ai-research"] }, () => 跑背调({
+  const r = await 计量调用({ 入口: "ai-research", 用户: user.id, 预估点数: () => 取预估点数("ai-research") }, () => 跑背调({
     公司,
     客户,
     联系人,

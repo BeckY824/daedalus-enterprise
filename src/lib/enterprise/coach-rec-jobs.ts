@@ -36,7 +36,7 @@ import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
-import { 计量调用, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -317,7 +317,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   }
   let 果: Awaited<ReturnType<typeof AI整理>>;
   try {
-    果 = await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: 预估点数["ai-coach-rec"], 请求号: 整理请求号(r) }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
+    果 = await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: () => 取预估点数("ai-coach-rec"), 请求号: 整理请求号(r) }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
   } catch (e) {
     // 模型回了但内容认不出（回的不对错）：调过模型，照记用量（PR5 审查）
     if (e instanceof 回的不对错) await 记整理用量(r);

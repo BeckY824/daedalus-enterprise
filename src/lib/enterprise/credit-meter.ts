@@ -34,18 +34,39 @@ export function token折点数(token: number): number {
   return Math.min(单笔上限, Math.max(1, Math.ceil(token / 每点token)));
 }
 
-/** 各入口的冻结预估点数（占位，按各入口最长输出估：粘贴整理 8000 token 一批 + 提示词；背调 6 步多轮） */
-export const 预估点数 = {
+/**
+ * 各入口的冻结预估点数默认值（读不到配置时用）。
+ * X-187：普通对话（ai-ask）1、背调（ai-research）10；转写每 10 分钟 5（本分支没有转写计量，不在表里）。
+ * 其余入口 X-187 没定，沿用原占位值（按各入口最长输出估），等 Even 定。
+ */
+export const 默认预估点数 = {
   "ai-paste": 20,
   "ai-parse": 10,
   "ai-brief": 10,
   "ai-wakeup": 5,
   "ai-invite": 5,
-  "ai-research": 60,
+  "ai-research": 10,
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
-  "ai-ask": 15,
+  "ai-ask": 1,
 } as const;
+export type 计量入口名 = keyof typeof 默认预估点数;
+
+/** 组织设置里存点数基准的 key：值形如 { "ai-ask": 2, "ai-research": 12 }；没存 / 读不到 / 不是正数的项用默认 */
+export const 点数配置键 = "entCreditCost";
+
+/** 取某入口的预估点数：读设置，读不到（没存、库忙、值不合法）用默认值。只记账不拦，所以这里出任何错都不能挡 AI */
+export async function 取预估点数(入口: 计量入口名): Promise<number> {
+  const 默认 = 默认预估点数[入口];
+  try {
+    const { getSetting } = await import("@/lib/settings");
+    const 配 = await getSetting<Record<string, unknown>>(点数配置键);
+    const v = 配 && typeof 配 === "object" ? 配[入口] : undefined;
+    return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(单笔上限, Math.ceil(v)) : 默认;
+  } catch {
+    return 默认;
+  }
+}
 
 export class 点数不足错 extends Error {
   readonly 点数不足 = true;
@@ -96,7 +117,8 @@ export type 计量参数<R = never> = {
   入口: string;
   /** 用户 id；给函数就只在计量模式才去取（c2 没授权时不多一次 IO） */
   用户: string | (() => Promise<string>);
-  预估点数: number;
+  /** 数，或到计量模式才去取的函数（c2 没授权时不多一次读设置） */
+  预估点数: number | (() => Promise<number>);
   请求号?: string;
   /** 请求号命中「已冻结（重复）」（同一请求还在处理）时的返回值：给了就直接返回它，不再跑 fn（不再调模型）；没给保持原样（fn 照跑） */
   重复时?: () => R | Promise<R>;
@@ -186,7 +208,8 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   let 冻结id: string | null = null;
   let 已重复 = false;
   try {
-    const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(参数.预估点数))), 请求号: 参数.请求号, 授权 });
+    const 预估 = typeof 参数.预估点数 === "function" ? await 参数.预估点数() : 参数.预估点数;
+    const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(预估))), 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);
     if ("重复" in r && r.重复 && 参数.重复时) 已重复 = true;
