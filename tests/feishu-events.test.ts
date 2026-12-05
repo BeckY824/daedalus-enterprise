@@ -191,6 +191,10 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     expect(行们[0].rawContent).not.toContain(测试校验码);
     // 只落库不处理：不产生任何 FollowUp
     expect(await prisma.followUp.count()).toBe(0);
+    // 只收只记：客户 / 项目 / 附件等业务表一行不动（B1-5 验收 1）
+    expect(await prisma.customer.count()).toBe(0);
+    expect(await prisma.project.count()).toBe(0);
+    expect(await prisma.attachment.count()).toBe(0);
     expect(外部请求拦截).not.toHaveBeenCalled();
   });
 
