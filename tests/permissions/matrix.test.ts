@@ -397,6 +397,12 @@ describe("权限表和代码对得上", () => {
     expect(被测们.filter((t) => !t.是路由).length).toBeGreaterThan(200);
   });
 
+  it("入参表里每个键都在被测入口里（键写错会静默回退成空参数）", () => {
+    const 有 = new Set(被测们.map((t) => t.键));
+    const 错键 = Object.keys(入参表).filter((k) => !有.has(k));
+    expect(错键, `入参表里这些键不在被测入口列表里：\n${错键.join("\n")}`).toEqual([]);
+  });
+
   it.skipIf(写表)("每个扫出来的接口表里都有，表里每条代码里都还在", () => {
     const 扫到 = new Set(被测们.map((t) => t.键));
     const 缺 = [...扫到].filter((k) => !期望表.接口[k]);
