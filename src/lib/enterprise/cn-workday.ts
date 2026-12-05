@@ -117,6 +117,16 @@ export async function 刷新公司自定日(强制 = false): Promise<void> {
 /** 这一年录没录节假日安排 */
 export const 有节假日表 = (年: number): boolean => 展开.has(年);
 
+/**
+ * 当前年和下一年里还没录节假日安排的年份（now 由调用方传，测试注入固定时钟）。
+ * 缺表时 是工作日 只能按周一到周五算（不扣法定节假日、不认调休），所以提前一年告警：
+ * 设置页给系统管理员提示，不静默回落。国务院通常 11 月前后发下一年通知，录入见本文件顶部说明；不许按往年规律编造。
+ */
+export function 缺节假日表的年(now: Date): number[] {
+  const 年 = +北京日(now).slice(0, 4);
+  return [年, 年 + 1].filter((y) => !展开.has(y));
+}
+
 /** 一个瞬间在北京是哪天（YYYY-MM-DD） */
 export const 北京日 = (t: Date): string => 日串(t.getTime() + 京偏);
 /** 一个瞬间的北京时间（YYYY-MM-DD HH:mm），设置页显示用 */
