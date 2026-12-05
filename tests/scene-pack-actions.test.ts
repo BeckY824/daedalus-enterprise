@@ -30,7 +30,7 @@ const 还原: (() => void)[] = [];
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id === 系统 ? "系统管理员甲" : "别人" }; };
 const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权读取(() => ({
   状态: "有效",
-  授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 试验田, 签发时间: "2026-12-03T00:00:00Z" },
+  授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 试验田, 签发时间: "2099-01-01T00:00:00Z" },
 }));
 
 beforeEach(async () => {

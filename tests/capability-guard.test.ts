@@ -3,7 +3,7 @@
  * 数法：src 下所有 .ts/.tsx，去掉注释行（// * /*  开头）和 src/lib/enterprise/switch.ts（定义）、src/lib/capability.ts（注册表自己），
  * 数 `企业版()` 出现的次数（一行多次算多次）。
  * 基线 = 12-02 在 ent/main aa04739ad 上的实测数（总表写的 1,040 是估数，实测见下）。
- * 迁移老调用到 `能力()` 后调用数会降：降了可以把基线一并改小（只降不升，不强制）。
+ * 迁移老调用到 `能力()` 后调用数会降：降了可以把基线一并改小（只降不升，CI 强制：超过基线用例直接红）。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
