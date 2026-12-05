@@ -252,7 +252,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
     const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
     const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
     await setSetting("business", { projectMode: true });
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
     await prisma.customer.create({ data: { name: "老客户", phone: "13800000001", salesOwnerId: 系, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
     for (const n of [180, 181, 190, 200, 209]) {
       await 三态夜扫(早(n));

@@ -57,7 +57,7 @@ beforeEach(async () => {
     客户们.push((await prisma.customer.create({ data: { name: `客户${i + 1}`, phone: `1380000000${i + 1}`, salesOwnerId: 人[i % 2], createdAt: new Date("2026-10-01T10:00:00+08:00") } })).id);
   }
   await setSetting("business", { projectMode: true });
-  await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
   await 三态夜扫(第(180));
   await prisma.entCustomerClock.updateMany({ data: { noticeCount: 3, lastNoticeDay: 加天(起, 200) } });
 });
