@@ -205,7 +205,7 @@ describe("提醒、详情、留痕带原因", () => {
     expect((await prisma.entNotice.findMany({ where: { userId: 乙 }, select: { body: true } })).map((n) => n.body).join("\n")).not.toContain("按新规则不算");
   });
 
-  it("客户详情状态段：沉睡 / 待回收的悬停和旁注带同一句；没标记不带", async () => {
+  it("客户详情状态段：沉睡 / 待回收的悬停带同一句、原因句单独给；没标记不带", async () => {
     await 记("今天电话了", 时(5));
     await 启用于(20);
     const 沉睡日 = 5 + 开三态.三态.内贸.沉睡;
@@ -217,11 +217,13 @@ describe("提醒、详情、留痕带原因", () => {
     const 条 = 拼三态条(我, c, r, org, 开三态, 日(沉睡日 + 1));
     expect(条?.状态).toBe("沉睡");
     expect(条?.悬停).toContain(历史不算话({ 原因: "太短", 字: 10 }));
-    expect(条?.旁注).toContain(历史不算话({ 原因: "太短", 字: 10 }));
+    expect(条?.原因句).toBe(历史不算话({ 原因: "太短", 字: 10 }));
+    expect(条?.旁注 ?? "").not.toContain("按新规则不算");
     const 上级条 = 拼三态条({ id: 甲, name: "甲", role: "SALES" } as never, c, r, org, 开三态, 日(沉睡日 + 1));
     expect(上级条?.悬停).toContain("负责人上次记的沟通");
     const 无 = 拼三态条(我, { ...c, 历史不算: undefined }, r, org, 开三态, 日(沉睡日 + 1));
     expect(无?.悬停 ?? "").not.toContain("按新规则不算");
+    expect(无?.原因句 ?? null).toBeNull();
   });
 });
 
@@ -335,5 +337,17 @@ describe("删沟通附件后重算三态钟（顺带改 a）", () => {
   it("删附件接口：删完调重算三态（静态守卫）", () => {
     const 源 = readFileSync("src/app/api/attachments/[id]/route.ts", "utf8");
     expect(源).toMatch(/select: \{ customerId: true \}[\s\S]*存沟通后重算三态\(f\?\.customerId\)/);
+  });
+});
+
+describe("状态条窄屏排版（E-864）：原因句独立一行，不和主句抢位", () => {
+  const 读 = (p: string) => readFileSync(p, "utf8");
+  it("原因句节点在 .tri-row 外、单独一行省略号；.tri-row 保持不换行", () => {
+    const tsx = 读("src/app/(app)/customers/[id]/TriStateBar.tsx");
+    expect(tsx).toMatch(/<\/div>\s*\n\s*\{条\.原因句 && <div className="tri-why"[^>]*title=\{条\.原因句\}/);
+    const css = 读("src/app/globals.css");
+    expect(css).toMatch(/\.tri-row \{[^}]*flex-wrap: nowrap/);
+    expect(css).toMatch(/\.tri-why \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\.tri-bar \{[^}]*flex-direction: column/);
   });
 });

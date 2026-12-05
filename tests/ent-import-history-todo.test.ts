@@ -544,6 +544,10 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
     const 导 = await 导入线索("导入的", { 负责人: 管.id });
     await 记沟通(导.customerId, 管.id); // 导入的但已有沟通 → 第一支里是「有沟通不进动态」，这里卡着判不到它（不是 10-31 后建 + 首条）
     await 导入标记回填();
+    // 卡着建于起点设置读不到：回填二先不跑（抛错，不写）；换回后照常
+    注入待认领起点({ 卡着建于: null });
+    await expect(导入标记回填二({ dryRun: true })).rejects.toThrow("enterprise.import_stuck_since");
+    注入待认领起点();
     expect(await 导入标记回填二({ dryRun: true })).toMatchObject({ 卡着的: 2, 导入的: 1 });
     expect(await 导入标记回填二()).toMatchObject({ 卡着的: 2 });
     expect(await 读(卡1.id)).toMatchObject({ importTodo: "卡着待认领", importedAt: null });
