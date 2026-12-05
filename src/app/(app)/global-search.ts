@@ -8,6 +8,7 @@ import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 }
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -84,6 +85,10 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     ...客户们.map((c) => c.id),
     ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : [])),
   ]);
+  // 别线的公海客户（P-公海-21）：联系人只给名字，号码整段不出（不是打码）；本线、说不清线、自己名下的照旧
+  const 别线客户 = new Set(
+    (await 公海别线的(prisma, me, await 权限组织(), { 客户: 联系人们.map((c) => c.customerId).filter((id) => 公海客户.has(id)) })).客户.map((c) => c.id),
+  );
   const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
@@ -95,7 +100,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       去: 链.get(p.id) ?? `/projects/${p.id}`,
     })),
     // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 别线客户.has(c.customerId) ? null : 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
     设置,
   };
 }

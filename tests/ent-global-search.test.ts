@@ -189,3 +189,32 @@ describe("⌘K 空态最近访问的客户（K2-6）：浏览器只给 id，名�
     expect(await 近(老板, [甲], "ADMIN")).toEqual([]);
   });
 });
+
+describe("别线公海整号命中不出号码（P-公海-21）", () => {
+  it("别线公海联系人整号命中：名字照给、附注里没有任何号码（含打码）；本线公海、自己名下照旧", async () => {
+    const 内销 = "gs_line_in";
+    await raw.user.create({ data: { id: 内销, email: `${内销}@x.com`, name: 内销, password: "x", role: "SALES" } });
+    await raw.entMember.create({ data: { userId: 内销, line: "内贸" } });
+    let 序 = 0;
+    const 建 = async (名: string, 线: string, 号: string, 公海: boolean, 负责人: string | null) => {
+      const c = await raw.customer.create({ data: { name: 名, phone: `1390000${String(++序).padStart(4, "0")}`, bizLine: 线, salesOwnerId: 负责人 ?? 老板 } });
+      const 人 = await raw.contact.create({ data: { customerId: c.id, name: `${名}-人`, phone: 号 } });
+      await raw.contactCustomer.create({ data: { contactId: 人.id, customerId: c.id } });
+      if (公海) await raw.customerPool.create({ data: { customerId: c.id } });
+      return c.id;
+    };
+    await 建("线测-别线公海", "外贸", "021-67890123", true, null);
+    await 建("线测-本线公海", "内贸", "021-67890124", true, null);
+    await 建("线测-名下", "内贸", "021-67890125", false, 内销);
+    忘掉企业版范围();
+    const 附注 = async (q: string) => (await 搜(内销, q)).联系人.map((x) => ({ 名: x.name, 注: x.附注 ?? "" }));
+    const 别 = await 附注("021-67890123");
+    expect(别.map((x) => x.名)).toEqual(["线测-别线公海-人"]);
+    expect(别[0].注).toContain("线测-别线公海");
+    expect(别[0].注).not.toMatch(/\d{3}|\*/);
+    const 本 = await 附注("021-67890124");
+    expect(本[0].注).toMatch(/021/);
+    const 己 = await 附注("67890125");
+    expect(己[0].注).toContain("021-67890125");
+  });
+});
