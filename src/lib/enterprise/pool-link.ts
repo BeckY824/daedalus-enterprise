@@ -156,7 +156,7 @@ export async function 领项目连带超上限(
   const 一 = (await 算一个持有含待认领(tx, p)) ? 1 : 0;
   const 带 = (整包 || 公海规则.领项目带走单项目客户) && 公海规则.领客户带走公海里的项目
     ? await 看全部(async () => (await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))
-      ? tx.project.count({ where: { customerId: p.customerId, pooledAt: { not: null }, id: { not: p.id }, ...算持有的项目 } })
+      ? tx.project.count({ where: { customerId: p.customerId, pooledAt: { not: null }, id: { not: p.id }, ...算持有的项目() } })
       : 0)
     : 0;
   return 超上限n(tx, 规则, 新, 一 + 带 + 另进);

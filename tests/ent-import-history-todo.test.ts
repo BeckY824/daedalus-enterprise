@@ -10,6 +10,7 @@ import { 带销售角色们, 历史待补列表条件, 各人历史待补数, �
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 注入待认领起点, 测试卡着起点 } from "./helpers/pending-claim-start";
 import { 补建批次 } from "@/lib/project/system-created";
 
 let 手机序 = 0; // 固定递增，不用随机号
@@ -38,6 +39,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.stubEnv("CRM_IMPORT_BACKFILL", "1"); // 启动回填默认关，这份用例测的是开着的行为
   await resetDb();
+  注入待认领起点();
   王 = await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } });
   李 = await prisma.user.create({ data: { email: "l@t", password: "x", name: "李", role: "SALES" } });
   张 = await prisma.user.create({ data: { email: "z@t", password: "x", name: "张", role: "SALES" } });
@@ -272,7 +274,7 @@ describe("两类现算", () => {
     expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
     expect(await 持有数(prisma, 王.id)).toBe(1); // 只有历史待补那条自建的算持有
     expect((await 各人持有数(prisma, [王.id]))[王.id]).toBe(1);
-    expect(await prisma.project.count({ where: { ownerId: 王.id, ...成员表项目数条件 } })).toBe(1);
+    expect(await prisma.project.count({ where: { ownerId: 王.id, ...成员表项目数条件() } })).toBe(1);
     await 记沟通(他.customerId, 李.id); // 待认领那支谁补都撤
     expect((await 各人待认领数([王.id]))[王.id] ?? 0).toBe(0);
     expect(await 持有数(prisma, 王.id)).toBe(2);
@@ -439,7 +441,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     const 行 = await prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } });
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
-    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: "2026-11-30T09:30:00.000Z", 名单: { 导入的: [p.id], 卡着的: [] } });
+    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: 测试卡着起点.toISOString(), 名单: { 导入的: [p.id], 卡着的: [] } });
     expect(JSON.parse(行[0].detail!).判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(JSON.parse(行[0].detail!).改后).not.toHaveProperty("待认领合计");
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();

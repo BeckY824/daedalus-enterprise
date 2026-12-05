@@ -90,7 +90,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     通讯录概况(),
     读转写设置(人.me),
     // 同 持有数（db.ts 算持有：排待分配、仅记录用的）
-    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
+    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
     读起算时刻(),
     通道密钥状态(),
   ]);
