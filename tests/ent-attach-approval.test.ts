@@ -116,8 +116,9 @@ describe("没审完的申请钟上自动关闭", () => {
 });
 
 describe("已批准的只读卡 90 天失效（max(上线日, 批准时刻) + 90 天）", () => {
-  it("上线日在未来（按常量 12-05）：上线前 100 天批准的卡仍能开；没有批准时刻的按上线日 + 90 天", async () => {
+  it("上线日在未来（设置键，按当前时间推）：上线前 100 天批准的卡仍能开；没有批准时刻的按上线日 + 90 天", async () => {
     const x = await 现场();
+    await setSetting(挂靠取消上线日key, new Date(Date.now() + 天).toISOString());
     const 老 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - 100 * 天), decidedById: x.负责人.id });
     expect(await 作为(x.乙, () => 打开挂靠只读卡(老.id))).toMatchObject({ ok: true });
     await setSetting(挂靠取消上线日key, new Date(Date.now() - 91 * 天).toISOString());
@@ -135,6 +136,16 @@ describe("已批准的只读卡 90 天失效（max(上线日, 批准时刻) + 90
     const 我的 = await 作为(x.乙, () => 我的挂靠申请(x.乙));
     expect(我的.find((r) => r.id === 新.id)?.状态).toBe("已批准");
     expect(我的.find((r) => r.id === 旧.id)?.状态).toBe("已失效");
+  });
+  it("上线日设置键读不到：只读卡一律不过期（不误关已批准的），并记一次日志", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const x = await 现场();
+    await prisma.setting.deleteMany({ where: { key: 挂靠取消上线日key } });
+    invalidateSettingsCache();
+    const 旧 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - (只读卡有效天数 + 30) * 天), decidedById: x.负责人.id });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(旧.id))).toMatchObject({ ok: true });
+    expect((await 作为(x.乙, () => 我的挂靠申请(x.乙))).find((r) => r.id === 旧.id)?.状态).toBe("已批准");
+    warn.mockRestore();
   });
   it("批准后客户进了公海：只读卡不再开；只认申请人本人", async () => {
     const x = await 现场();

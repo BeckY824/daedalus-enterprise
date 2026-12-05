@@ -26,6 +26,7 @@
    **第四个例外**是 `20261203200000-phone-key-dot.sql`（2026-12-03）：见 `tests/migration-allowed-drops.ts` 里对应的许可，只许它钉死的那一句写法。
    **第五个例外**是 `20261205120000-ent-handover-holiday-since.sql`（2026-12-05）：12-05 起代码里不写死日期，原先写死的起日以现值补进 Setting。只许 `INSERT OR IGNORE INTO "Setting"`（只补不覆盖），键名单钉在 `tests/migration-allowed-drops.ts` 的 许可写设置的键
    **第六个例外**是 `20261205130000-ent-pending-claim-since.sql`（2026-12-05）：同第五个，待认领起点补进 Setting，同样只许 `INSERT OR IGNORE INTO "Setting"`，键名单同上
+   **第七个例外**是 `20261205140000-ent-src-date-bombs-3.sql`（2026-12-05）：同第五个，挂靠取消上线日、导入回填两个起点补进 Setting，同样只许 `INSERT OR IGNORE INTO "Setting"`，键名单同上
 4. `ALTER TABLE ... ADD COLUMN` 是第 2 条的唯一例外，因为 SQLite 没有
    `ADD COLUMN IF NOT EXISTS`：第二次执行必然抛 `duplicate column name`。
    所有 runner 都把这一句（和 `already exists`）当预期跳过：

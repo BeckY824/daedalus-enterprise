@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { 持有数, 各人持有数, 算持有, 算一个持有含待认领 } from "@/lib/project/db";
 import { 待认领条件, 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 注入待认领起点, 测试补建起点 as 待认领沟通起点 } from "./helpers/pending-claim-start";
-import { 取补建起点, 取卡着起点, 设待认领起点, 补建起点key, 卡着起点key } from "@/lib/project/pending-claim-start";
+import { 取补建起点, 取卡着起点, 取卡着建于起点, 取小标上线时刻, 设待认领起点, 补建起点key, 卡着起点key, 卡着建于key, 小标上线key } from "@/lib/project/pending-claim-start";
 import { invalidateSettingsCache, setSetting, 设置原值们 } from "@/lib/settings";
 import { 复盘概况of } from "@/lib/project/review-extras-db";
 import { 待认领的ids, 各人待认领数 } from "@/lib/project/pending-claim-db";
@@ -221,5 +221,22 @@ describe("起点存 Setting（12-05 起不写死在代码里）", () => {
     invalidateSettingsCache();
     await 设置原值们([补建起点key]);
     expect(取补建起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+  });
+
+  it("导入回填两个起点（第三批）：读设置换上；读不到 = null 并各 warn 一次", async () => {
+    (globalThis as unknown as { __pendingClaimStarts?: { 提醒过: Set<string> } }).__pendingClaimStarts?.提醒过.clear();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    设待认领起点({ 卡着建于: null, 小标上线: null });
+    expect(取卡着建于起点()).toBeNull();
+    expect(取卡着建于起点()).toBeNull();
+    expect(取小标上线时刻()).toBeNull();
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[导入回填]"))).toHaveLength(2);
+    await setSetting(卡着建于key, "2099-01-02T03:04:05.000Z");
+    await setSetting(小标上线key, "2099-02-03T04:05:06.000Z");
+    invalidateSettingsCache();
+    await 设置原值们([卡着建于key, 小标上线key]);
+    expect(取卡着建于起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+    expect(取小标上线时刻()?.toISOString()).toBe("2099-02-03T04:05:06.000Z");
+    warn.mockRestore();
   });
 });

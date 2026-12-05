@@ -37,3 +37,4 @@ tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
 tests/pool-prev-owner-write-guard.test.ts
+tests/src-no-date-literal-guard.test.ts
