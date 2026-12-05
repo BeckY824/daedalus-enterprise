@@ -49,6 +49,12 @@ describe("选单测", () => {
     expect(用例).toContain("tests/permissions/matrix-generated.test.ts");
   });
 
+  it("权限矩阵：src/app 或 src/lib 下任何 .ts/.tsx 被删都算相关（宁多选不漏选）", () => {
+    const 矩阵 = ["tests/permissions/matrix.test.ts", "tests/permissions/matrix-generated.test.ts"];
+    expect(矩阵牵连用例(root, ["src/lib/已删的gone.ts"])).toEqual(矩阵);
+    expect(矩阵牵连用例(root, ["src/app/(app)/已删的/page.tsx"])).toEqual(矩阵);
+  });
+
   it("权限矩阵：改不带权限判断的叶子文件，不额外选矩阵测试", () => {
     expect(矩阵牵连用例(root, ["src/lib/appearance.ts"])).toEqual([]);
   });
