@@ -132,7 +132,7 @@ export async function 记随转超上限(
   try { 原 = 存 ? JSON.parse(存.value) : null; } catch { 原 = null; }
   const 上限 = 持有上限of(规整组织规则(原 as never, 字典of(true)), 接手人);
   if (上限 === null) return null;
-  const 持有条件 = { pooledAt: null, awaitAssignAt: null, ...算持有的项目 };
+  const 持有条件 = { pooledAt: null, awaitAssignAt: null, ...算持有的项目() };
   const 持有 = await 看全部(() => tx.project.count({ where: { ownerId: 接手人, ...持有条件 } }));
   const 随转 = await 看全部(() => tx.project.count({ where: { id: { in: 项目们 }, ownerId: 接手人, ...持有条件 } }));
   if (!随转 || 持有 <= 上限) return null;
