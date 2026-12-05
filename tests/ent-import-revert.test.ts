@@ -4,7 +4,6 @@
  * 之后的同步挡住前一批、同步批撤回改回旧值和旧对照、冲突已撤回、本地已删、分段续撤、两边同时撤、恢复时跳过又导进来的、撤完重导。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { businessValueOf } from "@/lib/business-clock";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -104,7 +103,7 @@ describe("撤回", () => {
     expect(c1).toMatchObject({ salesOwnerId: 张伟, remark: "老客户", lastFollowAt: 之前.c1.lastFollowAt });
     expect(c1.extra?.level).toBe("A");
     const o2 = await prisma.opportunity.findFirstOrThrow({ where: { name: "外贸样品" }, include: { closed: true } });
-    expect(o2.closed?.closedAt).toEqual(new Date(businessValueOf("2025-03-05")));
+    expect(o2.closed?.closedAt).toEqual(new Date(Date.parse("2025-03-05T00:00:00+08:00")));
     expect((await prisma.followUp.findFirstOrThrow({ where: { content: "聊了报价" } })).opportunityId).not.toBeNull();
     expect((await 对照("customer", "C1"))?.targetId).toBe(c1.id);
     expect(await prisma.entImportRow.count({ where: { batchId: id, undo: null } })).toBe(9);
@@ -151,14 +150,14 @@ describe("撤回", () => {
     const id = await 导([客户表(), 跟进表()]);
     const c1 = (await 客户("杭州云帆科技有限公司"))!;
     const c2 = (await 客户("宁波海川贸易"))!;
-    await prisma.followUp.create({ data: { customerId: c1.id, ownerId: 张伟, type: "OTHER", title: "微信沟通", content: "我们手记的", occurredAt: new Date(businessValueOf("2025-01-01") + 8 * 3_600_000) } });
+    await prisma.followUp.create({ data: { customerId: c1.id, ownerId: 张伟, type: "OTHER", title: "微信沟通", content: "我们手记的", occurredAt: new Date(Date.parse("2025-01-01T00:00:00+08:00") + 8 * 3_600_000) } });
     await prisma.task.create({ data: { customerId: c2.id, title: "回电话", ownerId: 张伟, dueAt: new Date() } });
 
     const r = await 撤回一批(id, 我);
     expect(r).toMatchObject({ 删掉: 3, 留下数: 2 });
     expect(r.留下.map((x) => x.原因)).toEqual([expect.stringContaining("名下已经有"), expect.stringContaining("名下已经有")]);
     expect(await prisma.followUp.count()).toBe(1);
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c1.id } })).lastFollowAt).toEqual(new Date(businessValueOf("2025-01-01") + 8 * 3_600_000));
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c1.id } })).lastFollowAt).toEqual(new Date(Date.parse("2025-01-01T00:00:00+08:00") + 8 * 3_600_000));
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c2.id } })).lastFollowAt).toBeNull();
   });
 

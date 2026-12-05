@@ -14,7 +14,7 @@
  *   - 项目详情给界面的：本人可改到（30 分钟内、我记的）、下一步（最近一条）、已修改
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
-import { businessValueOf } from "@/lib/business-clock";
+import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "QA", email: "qa-30", role: "SALES", title: "", avatar: null } as { id: string; name: string; email: string; role: string; title: string; avatar: null },
@@ -233,7 +233,7 @@ describe("下一步跟着改", () => {
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepText).toBe("改成周四打电话");
   });
   it("F-062：老记录（库里北京 00:00）只改正文、下一步时间回显 08:30 原样交回 → 不记「改了下一步时间」、不回写库里的值；带钟点的新时间照常改", async () => {
-    const 日 = dayjs().add(3, "day").format("YYYY-MM-DD");
+    const 日 = businessDayjs().add(3, "day").format("YYYY-MM-DD");
     const id = await 记一条({ 下一步时间: 日 });
     const 零点 = new Date(businessValueOf(日));
     await raw.project.update({ where: { id: 项目 }, data: { nextStepAt: 零点 } });
