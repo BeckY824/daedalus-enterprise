@@ -15,7 +15,8 @@ vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -195,5 +196,28 @@ describe("AI：query_records 联系人表、找人按号码", () => {
     const 片 = JSON.stringify(await 以谁的身份(总管理, () => 找人详(词们.池座机片段, (x) => x, (v) => v, 总管理)));
     expect(片).not.toContain(池.name);
     expect(片).not.toContain("联系cpool");
+  });
+});
+
+describe("AI：query_records 联系人表按电话也比号码子表（P2-L1f）", () => {
+  const ctx = (id: string): ToolContext => ({ userId: id, userName: "x", b: { customer: "客户", brief: "", statusLabels: {}, 术语: {} } as never, recordOffset: 0, proposals: [] });
+  const 查 = async (id: string, 值: string) => JSON.stringify((await 以谁的身份(id, () => TOOL_MAP.get("query_records")!.run({ 表: "联系人", 条件: [{ 字段: "电话", 运算: "包含", 值 }] }, ctx(id)))).data);
+  it("名下客户：子表座机片段命中", async () => {
+    expect(await 查(总管理, 词们.名下座机片段)).toContain("联系cown");
+  });
+  it("公海客户：子表座机片段不命中、整号命中", async () => {
+    expect(await 查(总管理, 词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 查(总管理, 词们.池座机整号)).toContain("联系cpool");
+  });
+  it("电话藏着的角色：不比号码，返回隐藏说明、不带行", async () => {
+    const u = await raw.user.create({ data: { email: "hide@test", name: "hide", title: "", role: "SALES", password: "x", active: true } });
+    await raw.entMember.create({ data: { userId: u.id, bizRole: "sales" } });
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 电话: { sales: "藏" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const r = await 查(u.id, 词们.名下座机片段);
+    expect(r).toContain("电话是隐藏的");
+    expect(r).not.toContain("联系cown");
   });
 });
