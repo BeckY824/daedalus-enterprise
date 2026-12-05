@@ -57,11 +57,11 @@ jobs:
     outputs:
       mode: ${{ steps.pick.outputs.mode }}
       shards: ${{ steps.pick.outputs.shards }}
-      # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；取不到写 none（只允许推送首次 / 强推时）
+      # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；新分支首推（before 为空 / 全 0）= 和 origin/main 的 merge-base（拿不到就用 origin/main 提交本身）；都拿不到才写 none
       date_base: ${{ steps.pick.outputs.date_base }}
     steps:
+      # 推送也要检出完整历史：新分支首推（before 全 0）要靠 origin/main 求 merge-base
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -77,7 +77,14 @@ jobs:
         # 标记用 ${scope} 拼出来，日志里回显的脚本原文就不会被认成标记；测试代码树 = 这一轮实际测的代码（PR 是和 base 的合并结果）
         run: |
           if [ "${{ github.event_name }}" != pull_request ]; then
-            case "$PUSH_BEFORE" in ""|0000000000000000000000000000000000000000) echo "date_base=none" >> "$GITHUB_OUTPUT" ;; *) echo "date_base=$PUSH_BEFORE" >> "$GITHUB_OUTPUT" ;; esac
+            case "$PUSH_BEFORE" in
+              ""|0000000000000000000000000000000000000000)
+                # 新分支首推：用 origin/main 求基线；拿不到 merge-base 就用 origin/main 提交本身；还拿不到才 none
+                git fetch -q --no-tags origin main 2>/dev/null || true
+                mb=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify -q origin/main 2>/dev/null || echo none)
+                echo "date_base=${mb:-none}" >> "$GITHUB_OUTPUT" ;;
+              *) echo "date_base=$PUSH_BEFORE" >> "$GITHUB_OUTPUT" ;;
+            esac
             echo "mode=full" >> "$GITHUB_OUTPUT"; echo "推送：全套"; scope=全套; echo "CI范围=${scope}"; exit 0
           fi
           tree=$(git rev-parse 'HEAD^{tree}')
