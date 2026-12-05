@@ -196,7 +196,7 @@ describe("E-615 三态开着：待审批客户不进公海、不发待回收提�
   const 建 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 甲, createdAt: new Date("2026-10-01T10:00:00+08:00") } }).then((c) => c.id);
 
   it("待审批客户：夜扫不进公海、待回收提醒不发（对照客户照常）；驳回后钟从驳回那天重起（活跃、不进公海）", async () => {
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
     invalidateSettingsCache();
     const A = await 建("待审批客户"), B = await 建("对照客户");
     await 三态夜扫(第(180)); // 两位都进待回收

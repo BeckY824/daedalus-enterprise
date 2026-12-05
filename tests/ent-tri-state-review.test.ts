@@ -47,7 +47,7 @@ const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
 const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
-const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true, ...改 } });
+const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, ...改 } });
 async function 过(n: number) {
   await 三态夜扫(早(n));
   await 钟上三态提醒(八点(n));
@@ -255,7 +255,7 @@ describe("转让当下就存归零（owner-log-db.ts 记换负责人）", () => 
 
   it("捞取、分配不算；三态关着留空，开了以后第一次算到时补存", async () => {
     await 记换负责人(prisma, [{ customerId: 客户, from: 人.乙.id, to: 人.丙.id }], 人.系.id, "claim");
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     await 记换负责人(prisma, [{ customerId: 客户, from: 人.丙.id, to: 人.乙.id }], 人.系.id, "assign");
     expect(await 存的()).toEqual([null, null]);
     await setSetting("orgRules", 开三态());

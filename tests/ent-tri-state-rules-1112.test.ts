@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 收三态客户, 写一批, 公海状态, 被挡理由, 暂缓解除理由, 待交接理由 } from "@/lib/enterprise/tri-state-db";
 import { 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
+import { 设交接节假日起 } from "@/lib/enterprise/cn-workday";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 继续持有, 暂缓回收动作 } from "@/lib/enterprise/tri-state-hold";
@@ -37,7 +38,7 @@ const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
 const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
-const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true, ...改 } });
+const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, ...改 } });
 async function 过(n: number) {
   await 三态夜扫(早(n));
   await 钟上三态提醒(八点(n));
@@ -67,6 +68,7 @@ beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
   坏人.clear();
+  设交接节假日起("2026-12-02"); // 口径起日由 Setting 给，这里显式注入（代码里不写死，12-05）
   vi.stubEnv("CRM_ENTERPRISE", "1");
   for (const k of ["乙", "丙", "甲", "总内", "总外", "系"] as const) {
     const u = await prisma.user.create({ data: { email: k, name: k, title: "", role: "SALES", password: "x" } });
@@ -88,6 +90,7 @@ beforeEach(async () => {
   await setSetting("orgRules", 开三态());
 });
 afterEach(async () => {
+  设交接节假日起(null);
   await 等通知推完();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -106,7 +109,7 @@ describe("A · 转让事务里算归零", () => {
   });
 
   it("三态关着 / 不是企业版：转让照写、归零留空", async () => {
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     await 查完再写((tx) => 记换负责人(tx, [{ customerId: 客户, from: 人.乙.id, to: 人.丙.id }], 人.系.id, "assign"));
     vi.stubEnv("CRM_ENTERPRISE", "");
     await setSetting("orgRules", 开三态());
@@ -442,7 +445,7 @@ describe("T7 · 撤销转让即未发生；同一对负责人 7 天内转—撤�
   });
 
   it("三态关着：撤销照删、不留三态痕", async () => {
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     await 转给(人.丙.id, 10);
     await 撤(10, 人.乙.id, 人.丙.id);
     expect(await prisma.customerOwnerLog.count()).toBe(0);
@@ -764,7 +767,7 @@ describe("第二轮答复 S1–S8", () => {
   });
 
   it("S8：三态关着不跑", async () => {
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     await 三态夜扫(早(5));
     expect(await prisma.setting.findUnique({ where: { key: "entTriMarketSnapshot" } })).toBeNull();
   });
