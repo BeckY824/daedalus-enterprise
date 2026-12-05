@@ -26,7 +26,7 @@ import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 历史不算话, type 历史不算 } from "./tri-state-quota";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
-import { 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
+import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -71,12 +71,12 @@ const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", 
 type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算 };
 
 /** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
-export function 汇总文字(条们: readonly 条[], org名: (id: string) => string): { title: string; body: string } {
+export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string): { title: string; body: string } {
   const 数 = new Map<今天提醒["事由"], number>();
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
   const title = `客户三态提醒：${类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`).join("、")}`;
   const 排 = [...条们].sort((a, b) => 类顺序.indexOf(a.事由) - 类顺序.indexOf(b.事由));
-  const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算)}` : ""}`);
+  const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   return { title, body: 行.join("\n") };
 }
@@ -166,7 +166,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
         continue;
       }
       // 客户名称选填（11-19）：通知里叫客户同其他通知（通知里的客户名：全称空着兜简称 → 客户编号，号码打码）
-      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}), ...(c.历史不算 && 历史提醒事由.includes(r.提醒.事由) ? { 历史不算: c.历史不算 } : {}) };
+      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}), ...(历史提醒事由.includes(r.提醒.事由) && 有效历史标记(c, r) ? { 历史不算: 有效历史标记(c, r) } : {}) };
       for (const u of 人们) 给.set(u, [...(给.get(u) ?? []), 条]);
       要记.set(c.id, { 收件人: new Set(人们), data });
     }
@@ -175,7 +175,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人))]) : new Map<string, string>();
   let 记了 = 0;
   for (const [u, 条们] of 给) {
-    const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）");
+    const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）", u);
     await 记或发([u], 每日种(title, body), "", { kind: "三态", title, body, link: "/customers", key });
     if (!(await prisma.entNotice.findFirst({ where: { userId: u, dedupeKey: key }, select: { id: true } }))) continue; // 没记上：这些客户今天不算提醒过
     for (const x of 条们) {

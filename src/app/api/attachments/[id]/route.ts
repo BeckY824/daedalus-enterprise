@@ -11,6 +11,7 @@ import { 认附件父记录, 认凭证附件 } from "../access";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
+import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -103,6 +104,8 @@ export async function DELETE(_req: Request, ctx: 参数) {
   if (r.a.followUpId) {
     await 记无效标记(prisma, r.a.followUpId).catch(() => null);
     await 附件落库后重算停表(r.a.followUpId, new Date(), true);
+    // E-864：删的是沟通附件，这条沟通可能不再有效，按 followUpId 查客户重算三态钟（出错吞掉，附件已经删了）
+    await prisma.followUp.findUnique({ where: { id: r.a.followUpId }, select: { customerId: true } }).then((f) => 存沟通后重算三态(f?.customerId)).catch((e) => console.error("删附件后重算三态失败", e));
   }
   // 沟通附件（P-删-11）：留痕写明谁传的、传了多久、凭什么能删（上传人本人 30 分钟内 / 系统管理员）
   const 沟通 = r.删依据 ? { 上传人: r.a.userId, 上传于: r.a.createdAt.toISOString(), 传后分钟: Math.floor((Date.now() - r.a.createdAt.getTime()) / 60_000), 依据: r.删依据 } : {};

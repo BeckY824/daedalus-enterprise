@@ -23,7 +23,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
@@ -79,8 +79,9 @@ function 已提醒次数(c: 三态客户, r: 在计时): number {
 /** 按算好的三态和我是谁，拼状态条（纯函数，测试直接调）。E-864：沉睡 / 待回收时拨钟的沟通按新尺子不算，悬停和旁注带同一句原因（和提醒同一句） */
 export function 拼三态条(me: 谁, c: 三态客户, r: 在计时, org: 组织, 规则: 组织规则, 今天: string): 三态条 | null {
   const 条 = 拼三态条主(me, c, r, org, 规则, 今天);
-  if (!条 || !c.历史不算 || (条.状态 !== "沉睡" && 条.状态 !== "待回收")) return 条;
-  const 话 = 历史不算话(c.历史不算);
+  const 标 = 有效历史标记(c, r);
+  if (!条 || !标 || (条.状态 !== "沉睡" && 条.状态 !== "待回收")) return 条;
+  const 话 = 历史不算话(标, me.id === c.salesOwnerId);
   return { ...条, 悬停: `${条.悬停}。${话}`, 旁注: 条.旁注 ? `${话} · ${条.旁注}` : 话 };
 }
 function 拼三态条主(me: 谁, c: 三态客户, r: 在计时, org: 组织, 规则: 组织规则, 今天: string): 三态条 | null {

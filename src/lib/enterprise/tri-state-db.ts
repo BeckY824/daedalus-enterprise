@@ -34,11 +34,11 @@ import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
-import { 算三态, 加天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
+import { 算三态, 沟通是计时起点, 加天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
@@ -47,7 +47,6 @@ import { 找直属上级, 本人在职 } from "./tri-state-people";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读沟通附件们 } from "./reply-notice";
 import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
@@ -151,6 +150,23 @@ export const 分段上限 = 400;
 export async function 分段查<T, R>(xs: readonly T[], 查: (段: T[]) => Promise<R[]>, n = 分段上限): Promise<R[]> {
   const 出: R[] = [];
   for (const 段 of 分批(xs, n)) 出.push(...(await 查(段)));
+  return 出;
+}
+
+/**
+ * E-843：这些沟通带什么附件（录音 / 通话记录 = audio 类、图片）。附件是保存后才传的，所以计时链每次判有效都现查。
+ * 新门槛没启用 = 附件不影响判定，不查库（回空表）。db 默认全局 prisma；在事务里调用要传事务的 db（E-864）
+ */
+export async function 读沟通附件们(ids: readonly string[], 词: 判定词表, db: 库 = prisma): Promise<Map<string, 沟通附件>> {
+  const 出 = new Map<string, 沟通附件>();
+  if (!词.首条 || !ids.length) return 出;
+  const 行们 = await 分段查([...new Set(ids)], (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
+  for (const a of 行们) {
+    if (!a.followUpId) continue;
+    const x = 出.get(a.followUpId) ?? {};
+    x[附件认法(a)] = true;
+    出.set(a.followUpId, x);
+  }
   return 出;
 }
 const 较晚日 = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a > b ? a : b);
@@ -405,7 +421,7 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
   const 生效 = (x: 行) => { const 写 = 转时刻(x.cat); return 写 ? 沟通生效时刻(转时刻(x.at), 写) : null; };
   // E-864：附件是保存后才传的，判有效时现查（新门槛没启用 = 空表，不查库）；只带录音 / 通话记录 / 聊天记录文件的沟通也能拨钟，和状态条同一套（E-848）
   const 附们 = new Map<string, 沟通附件>();
-  const 载附 = async (们: readonly 行[]) => { for (const [k, v] of await 读沟通附件们(们.map((x) => x.fid), 词们)) 附们.set(k, v); };
+  const 载附 = async (们: readonly 行[]) => { for (const [k, v] of await 读沟通附件们(们.map((x) => x.fid), 词们, db)) 附们.set(k, v); };
   const 是AI = (x: 行) => Number(x.src) === 1 || x.src === true;
   const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: 是AI(x), 重复上一条: Number(x.dup) === 1, 写入: 转时刻(x.cat), 附件: 附们.get(x.fid) });
   const 新表 = 新尺子词表(词们);
@@ -439,7 +455,7 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
    */
   const 历史标记 = (们: readonly 行[], 日: string): { 历史不算?: 历史不算型 } => {
     const 首 = 词们.首条;
-    if (!首 || !新表) return {};
+    if (!首 || !新表 || 首.起.getTime() > 现在.getTime()) return {}; // 启用时刻在将来 = 新门槛还没生效，不标
     const 当天 = 们.map((x) => ({ x, t: 生效(x) })).filter((y): y is { x: 行; t: Date } => !!y.t && beijingDay(y.t) === 日 && y.t.getTime() <= 现在.getTime() + 生效时刻余量 && 有效(y.x))
       .sort((a, b) => b.t.getTime() - a.t.getTime());
     let 原因: 无效沟通原因 | null = null;
@@ -526,7 +542,7 @@ export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕" | "�
   const 被挡日 = c.事实.最近被挡日;
   const 本轮被挡过 = !!被挡日 && 被挡日 >= r.节点.待回收 && (最后推后日 === null || 被挡日 > 最后推后日) && 被挡日 <= 今天;
   const 回到同一轮被挡 = 换了 && 钟.state === "活跃" && 进活跃前 === 状态 && 被挡 && 本轮被挡过;
-  if (换了) 留痕.push({ fromState: 钟.state, toState: 状态, reason: 换状态说明 ?? 换状态理由带历史(钟.state, 状态, r, c.历史不算) });
+  if (换了) 留痕.push({ fromState: 钟.state, toState: 状态, reason: 换状态说明 ?? 换状态理由带历史(钟.state, 状态, r, 有效历史标记(c, r)) });
   if (被挡 && (!钟.blocked || 换了) && !回到同一轮被挡) 留痕.push({ fromState: 状态, toState: 状态, reason: 被挡理由 });
   // T5：今天刚解除（钟上还记着被挡、留痕里还没有解除那行）
   if (钟.blocked && !被挡 && r.暂缓解除日 === 今天 && !c.事实.暂缓解除日) 留痕.push({ fromState: 状态, toState: 状态, reason: 暂缓解除理由 });
@@ -554,6 +570,10 @@ export function 换状态理由(从: string, 到: 钟状态, r: Extract<三态�
 
 /** E-864：换进沉睡 / 即将回收时，拨钟的沟通是启用前写的、按新尺子不算，留痕理由后面带上原因（首轮报数一条只读 SQL 按它去重计数）；别的换法不变 */
 export const 历史留痕标记 = "历史·新尺子不算";
+/** E-864：标记只在「这条沟通确实是这一轮计时起点」时才带（提醒、客户详情、留痕三处共用）；起点是起算日 / 换负责人 / 推进 / 订单结束的，沟通写的再短也不标 */
+export function 有效历史标记(c: Pick<三态客户, "事实" | "历史不算">, r: Extract<三态结果, { 计时: true }>): 历史不算型 | undefined {
+  return c.历史不算 && 沟通是计时起点(c.事实, r.归零日) ? c.历史不算 : undefined;
+}
 function 换状态理由带历史(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>, 历史不算?: 历史不算型): string {
   const 基 = 换状态理由(从, 到, r);
   return 历史不算 && (到 === "沉睡" || 到 === "待回收") && 从 !== 公海状态 && 从 !== "待回收" ? `${基}；${历史留痕标记}（${历史不算原因话(历史不算)}）` : 基;

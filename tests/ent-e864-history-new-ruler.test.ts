@@ -5,21 +5,27 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs";
 
+const mocks = vi.hoisted(() => ({ uid: "" }));
+vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: mocks.uid, name: "u", email: "u", role: "SALES", title: "", avatar: null }), requireUser: async () => ({ id: mocks.uid, name: "u", email: "u", role: "SALES", title: "", avatar: null }) }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 三态夜扫, 收三态客户, 存沟通后重算三态, 历史留痕标记 } from "@/lib/enterprise/tri-state-db";
+import { 三态夜扫, 收三态客户, 存沟通后重算三态, 历史留痕标记, 有效历史标记 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 汇总文字 } from "@/lib/enterprise/tri-state-notice";
 import { 拼三态条 } from "@/lib/enterprise/tri-state-detail";
-import { 首条起键, 历史不算话 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 二期起键, 历史不算话 } from "@/lib/enterprise/tri-state-quota";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天, 算三态 } from "@/lib/enterprise/tri-state";
+import { beijingDay } from "@/lib/business-clock";
 
 const 基 = "2090-01-01";
 const 日 = (n: number) => 加天(基, n);
@@ -29,7 +35,8 @@ const 开三态: 组织规则 = { ...默认组织规则, 超时回收: { ...默�
 let 乙: string, 甲: string, 客户: string;
 const 记 = (内容: string, 写: Date) => prisma.followUp.create({ data: { type: "PHONE", content: 内容, occurredAt: 写, createdAt: 写, title: "", status: "已完成", customerId: 客户, ownerId: 乙 } });
 const 启用于 = (n: number, hm = "00:00") => setSetting(首条起键, 时(n, hm).toISOString());
-const 读 = async (现在: Date) => (await 收三态客户(prisma, [客户], 开三态, await 读组织(), 现在)).get(客户)!;
+const 读 = async (现在: Date, 规则: 组织规则 = 开三态) => (await 收三态客户(prisma, [客户], 规则, await 读组织(), 现在)).get(客户)!;
+const 有标记 = async (现在: Date, 规则: 组织规则 = 开三态) => { const c = await 读(现在, 规则); const r = 算三态(c.事实, 规则.三态, beijingDay(现在)); if (!r.计时) throw new Error("应在计时"); return 有效历史标记(c, r); };
 
 beforeEach(async () => {
   await resetDb();
@@ -91,6 +98,50 @@ describe("标记判定", () => {
   });
 });
 
+describe("标记只在这条沟通是计时起点时才带（审查必改 1）", () => {
+  const 起算于 = (n: number): 组织规则 => ({ ...开三态, 超时回收: { ...开三态.超时回收, 起算日: 日(n) } });
+  it("启用前短句沟通、起算日更晚：不标", async () => {
+    await 记("今天电话了", 时(5));
+    await 启用于(20);
+    expect(await 有标记(时(100), 起算于(30))).toBeUndefined();
+  });
+  it("起算日和沟通同一天：不标；起算日更早：标", async () => {
+    await 记("今天电话了", 时(5));
+    await 启用于(20);
+    expect(await 有标记(时(100), 起算于(5))).toBeUndefined();
+    expect(await 有标记(时(100), 起算于(2))).toEqual({ 原因: "太短", 字: 10 });
+  });
+  it("最近推进日 / 换负责人日更晚或同一天：不标", async () => {
+    await 记("今天电话了", 时(5));
+    await 启用于(20);
+    const c = await 读(时(100));
+    const 算 = (事实: typeof c.事实) => { const r = 算三态(事实, 开三态.三态, 日(100)); if (!r.计时) throw new Error("应在计时"); return 有效历史标记({ 事实, 历史不算: c.历史不算 }, r); };
+    expect(算(c.事实)).toEqual({ 原因: "太短", 字: 10 });
+    expect(算({ ...c.事实, 最近推进日: 日(8) })).toBeUndefined();
+    expect(算({ ...c.事实, 最近推进日: 日(5) })).toBeUndefined();
+    expect(算({ ...c.事实, 换负责人们: [{ 日: 日(9), 方式: "分走" as never, 归零: true } as never] })).toBeUndefined();
+  });
+});
+
+describe("判历史只按首条新门槛，不带二期规则（顺带改 b）", () => {
+  it("启用前写的「好的好的…」够 10 字：二期敷衍短句规则不回溯，不标", async () => {
+    await 记("好的好的好的好的好的好的", 时(5));
+    await 启用于(20);
+    await setSetting(二期起键, 时(50).toISOString());
+    const c = await 读(时(100));
+    expect(c.事实.最近沟通日).toBe(日(5));
+    expect(c.历史不算).toBeUndefined();
+  });
+});
+
+describe("启用时刻在将来：不标（顺带改 c）", () => {
+  it("现在早于启用时刻：不标", async () => {
+    await 记("今天电话了", 时(5));
+    await 启用于(300);
+    expect((await 读(时(100))).历史不算).toBeUndefined();
+  });
+});
+
 describe("不倒推起点（回归：节点日不变）", () => {
   it("有无标记（启用与否）归零日、沉睡 / 待回收节点日完全一样", async () => {
     await 记("今天电话了", 时(5));
@@ -117,6 +168,14 @@ describe("提醒、详情、留痕带原因", () => {
     expect(行们[0]).toContain("你上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条");
     expect(行们[0]).toContain(历史不算话({ 原因: "太短", 字: 10 }));
     expect(行们[1]).not.toContain("按新规则不算");
+  });
+
+  it("提醒措辞按收件人：负责人本人「你上次…」，上级「负责人上次…」", () => {
+    const 条 = [{ 客户: "a", 名: "甲客户", 负责人: "u1", 事由: "进入沉睡" as const, 历史不算: { 原因: "太短" as const, 字: 10 } }];
+    expect(汇总文字(条, () => "张三", "u1").body).toContain("你上次记的沟通");
+    const 上级 = 汇总文字(条, () => "张三", "boss").body;
+    expect(上级).toContain("负责人上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条");
+    expect(上级).not.toContain("你上次");
   });
 
   it("夜扫 + 08:00 提醒：进沉睡那天，留痕理由带标记，飞书 / 站内正文带同一句", async () => {
@@ -159,6 +218,8 @@ describe("提醒、详情、留痕带原因", () => {
     expect(条?.状态).toBe("沉睡");
     expect(条?.悬停).toContain(历史不算话({ 原因: "太短", 字: 10 }));
     expect(条?.旁注).toContain(历史不算话({ 原因: "太短", 字: 10 }));
+    const 上级条 = 拼三态条({ id: 甲, name: "甲", role: "SALES" } as never, c, r, org, 开三态, 日(沉睡日 + 1));
+    expect(上级条?.悬停).toContain("负责人上次记的沟通");
     const 无 = 拼三态条(我, { ...c, 历史不算: undefined }, r, org, 开三态, 日(沉睡日 + 1));
     expect(无?.悬停 ?? "").not.toContain("按新规则不算");
   });
@@ -199,5 +260,47 @@ describe("附件认有效（E-848 前后端同一套）", () => {
     const 源 = readFileSync("src/app/api/attachments/route.ts", "utf8");
     expect(源).toMatch(/await 附件后重算三态钟\(String\(挂在\.followUpId\)\)/);
     expect(源).toMatch(/存沟通后重算三态\(f\?\.customerId\)/);
+  });
+});
+
+describe("读沟通附件们走传入的 db（审查必改 2）", () => {
+  it("在 prisma.$transaction 里收三态客户：附件认有效，不另占连接", async () => {
+    await 启用于(1);
+    const f = await 记("", 时(8));
+    await prisma.attachment.create({ data: { followUpId: f.id, name: "通话.mp3", mime: "audio/mpeg", size: 1, sha256: "tx", userId: 乙 } });
+    const 出 = await prisma.$transaction(async (tx) => (await 收三态客户(tx, [客户], 开三态, await 读组织(), 时(100))).get(客户)!);
+    expect(出.事实.最近沟通日).toBe(日(8));
+  });
+});
+
+describe("删沟通附件后重算三态钟（顺带改 a）", () => {
+  it("删掉唯一的录音：钟从活跃回到沉睡", async () => {
+    const 夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-e864-"));
+    vi.stubEnv("CRM_DATA_DIR", 夹);
+    mocks.uid = 乙;
+    const { DELETE: 删 } = await import("@/app/api/attachments/[id]/route");
+    await 启用于(1);
+    const f = await 记("", 时(95));
+    const 项目 = await prisma.project.create({ data: { customerId: 客户, ownerId: 乙, creatorId: 乙, name: "测试项目", phase: "线索", node: "潜客培育" } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目.id, node: "潜客培育" } });
+    await 三态夜扫(时(1, "00:10"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(时(100, "09:00"));
+      const a = await prisma.attachment.create({ data: { followUpId: f.id, name: "通话.mp3", mime: "audio/mpeg", size: 1, sha256: "d", userId: 乙, createdAt: 时(100, "09:00") } });
+      await 存沟通后重算三态(客户);
+      expect((await prisma.entCustomerClock.findUnique({ where: { customerId: 客户 } }))?.state).toBe("活跃");
+      const r = await 删(new Request(`http://x/api/attachments/${a.id}`, { method: "DELETE" }), { params: Promise.resolve({ id: a.id }) });
+      expect(await r.clone().text()).toContain("ok");
+      expect((await prisma.entCustomerClock.findUnique({ where: { customerId: 客户 } }))?.state).toBe("沉睡");
+    } finally {
+      vi.useRealTimers();
+      fs.rmSync(夹, { recursive: true, force: true });
+    }
+  });
+
+  it("删附件接口：删完调重算三态（静态守卫）", () => {
+    const 源 = readFileSync("src/app/api/attachments/[id]/route.ts", "utf8");
+    expect(源).toMatch(/select: \{ customerId: true \}[\s\S]*存沟通后重算三态\(f\?\.customerId\)/);
   });
 });

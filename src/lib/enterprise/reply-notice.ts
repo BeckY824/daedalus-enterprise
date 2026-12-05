@@ -29,10 +29,11 @@ import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
+import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
-import { 读占位词, 分段查 } from "./tri-state-db";
+import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
+export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
@@ -104,23 +105,6 @@ export function 是有效沟通(
   f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date; 附件?: 沟通附件 }, 节点: string | null | undefined, 占位词: 判定词表,
 ): boolean {
   return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: f.附件 });
-}
-
-/**
- * E-843：这些沟通带什么附件（录音 / 通话记录 = audio 类、图片）。附件是保存后才传的，所以计时链每次判有效都现查。
- * 新门槛没启用 = 附件不影响判定，不查库（回空表）
- */
-export async function 读沟通附件们(ids: readonly string[], 词: 判定词表): Promise<Map<string, 沟通附件>> {
-  const 出 = new Map<string, 沟通附件>();
-  if (!词.首条 || !ids.length) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
-  for (const a of 行们) {
-    if (!a.followUpId) continue;
-    const x = 出.get(a.followUpId) ?? {};
-    x[附件认法(a)] = true;
-    出.set(a.followUpId, x);
-  }
-  return 出;
 }
 
 /**
