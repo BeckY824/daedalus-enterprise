@@ -1,7 +1,7 @@
 /**
  * 发版后老页面（lib/stale-deploy.ts、lib/build-id.ts、/api/version）：
  *   1. 认得出 Next 16 客户端真抛的那个错（拿 Next 自己的 UnrecognizedActionError 类、照它的原话造），别的错不认
- *   2. 换话：老版本动作 → 「系统刚更新了，请刷新页面后再提交」，顺手发一声点亮横幅；别的照原话
+ *   2. 换话：老版本动作 → 「页面已更新，请点上方刷新」，顺手发一声点亮横幅；别的照原话
  *   3. 版本比对：两边都是认得出的编号、不一样才算换了版本；空的、坏的、502 页都不算
  *   4. /api/version 只回 id、不缓存；开发模式固定 "dev"；生产按 deploymentId（构建清单）> BUILD_ID，读不到回 null；源码里不碰 process.env.NEXT_DEPLOYMENT_ID（构建时被换成常量 false）
  */
