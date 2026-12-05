@@ -22,12 +22,12 @@ import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
-/** 用设置里的起算日（默认组织规则），不写死日子 */
-const 起 = 默认组织规则.超时回收.起算日!;
+/** 起算日显式注入到组织规则（代码里没有默认起算日，12-05）；下面所有日子都按它推，当前时刻一律显式传入 */
+const 起 = "2026-11-01";
 const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
-const 开三态 = (): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+const 开三态 = (): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "总内" | "总外" | "系", { id: string; name: string }>;
 let 客户: string;
@@ -81,7 +81,7 @@ describe("C10 状态条", () => {
   it("三态关着、活跃：都不出条；关着时连客户钟都不查", async () => {
     await 三态夜扫(早(5));
     expect(await 条("乙", 5)).toBeNull();
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     await 三态夜扫(早(95));
     const 查 = vi.spyOn(prisma.entCustomerClock, "findUnique");
     expect(await 条("乙", 95)).toBeNull();
@@ -172,7 +172,7 @@ describe("C10 逐身份：按钮和服务端判定一致", () => {
   */
   it("待回收 · 上级 + 总管理（上级还没到代选日）：按总管理给按钮、能调成，留痕记总管理代选；沉睡轮照旧不给", async () => {
     const 短 = { 沉睡: 90, 待回收: 100, 进公海: 30 };
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: 短, 外贸: 短 } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, 内贸: 短, 外贸: 短 } });
     await prisma.entMember.update({ where: { userId: 人.乙.id }, data: { managerId: 人.总内.id } });
     await 三态夜扫(早(95));
     expect((await 条("总内", 95))!.状态).toBe("沉睡");
@@ -211,7 +211,7 @@ describe("C11 冷项目", () => {
     expect(await 读冷项目(ids, 白天(89))).toEqual({});
     expect(await 读冷项目(ids, 白天(90))).toEqual({ [线索]: 90 });
     expect(await 读冷项目(ids, 白天(130))).toEqual({ [线索]: 130, [换过]: 100, [沟通过]: 90 });
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     const 查 = vi.spyOn(prisma, "$queryRawUnsafe");
     expect(await 读冷项目(ids, 白天(130))).toEqual({});
     expect(查).not.toHaveBeenCalled();
@@ -281,7 +281,7 @@ describe("C13 状态留痕 / C12 短沟通", () => {
       expect.objectContaining({ 谁: "系统", 事: "沉睡待定 → 正常跟进（继续持有顺延 30 天，三个节点一起往后挪）" }),
     ]));
     expect(行们.at(-1)!.谁).toBe("系统");
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 页面三态("乙", 95)).toBeNull();
   });
 
@@ -338,7 +338,7 @@ describe("C13 状态留痕 / C12 短沟通", () => {
     await expect(短沟通提示({ bad: 1 } as unknown as string)).resolves.toBeNull();
     const 又短 = await 记("OK");
     expect(await 短沟通提示(又短)).toBe("太短");
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 短沟通提示(短)).toBeNull();
   });
 });

@@ -68,7 +68,7 @@ export async function 彻底删除回收站(t: 软删表名, id: string) {
 async function 名字(t: 软删表名, id: string): Promise<string> {
   if (t === "FollowUp") {
     const f = await prisma.followUp.findUnique({ where: { id }, select: { title: true, content: true } });
-    return (f?.title || f?.content || "").slice(0, 40);
+    return (f?.title || f?.content || "（没写内容）").slice(0, 40);
   }
   // 客户全称选填（11-19）：留痕里客户叫 全称或显名（有全称照旧写全称，空着兜简称 → 客户编号），不出「」
   if (t === "Customer") {

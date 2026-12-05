@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
-  stub(/^\.\/actions$/, "export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -227,7 +227,10 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     const 时 = page.locator(".ant-form-item").filter({ has: page.locator('label:text-is("下一步时间")') });
     // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，「3 天后」那颗亮着；改成明天照样能改
     expect(await 时.getByRole("button", { name: "3 天后" }).getAttribute("class")).toContain("ant-btn-primary");
+    // F-062（E-792）：默认值是 3 天后北京 08:30，输入框里带钟点；点快捷钮也是 08:30
+    expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
     await 时.getByRole("button", { name: /明\s*天/ }).click();
+    expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
     const 明 = new Date(Date.parse(今天() + "T00:00:00Z") + 86400_000).toISOString().slice(0, 10);
     // 下一步时间只提醒、不改回收日（11-18）：回收日 = 起点（今天）+ 7 天，不是明天过完
     const 后 = new Date(Date.parse(今天() + "T00:00:00Z") + 7 * 86400_000).toISOString().slice(5, 10);
@@ -235,7 +238,7 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     await page.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__项目存"));
     const 交 = await page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
-    expect(交).toMatchObject({ id: "p1", 阶段: "线索", 下一步: "周五前发报价单", 下一步时间: 明, content: "聊了报价" });
+    expect(交).toMatchObject({ id: "p1", 阶段: "线索", 下一步: "周五前发报价单", 下一步时间: `${明} 08:30`, content: "聊了报价" });
     expect(交).not.toHaveProperty("明确回复");
     // 标题、状态等随这一次交（额外），不再补一刀 saveFollowUp（M-权限-09 成员改不了沟通）
     expect(交).toMatchObject({ 额外: { status: "已完成", durationMinutes: null } });

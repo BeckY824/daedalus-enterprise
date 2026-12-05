@@ -31,6 +31,7 @@ import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-statu
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
+import { 公海名打码 } from "../enterprise/phone-mask";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 沟通挂潜客培育 } from "../project/nurture";
@@ -42,6 +43,7 @@ import { 补底价键 } from "../project/commission-db";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type Tx = Prisma.TransactionClient;
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
@@ -293,8 +295,8 @@ async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<s
   if (名) return 名;
   // 客户全称选填（11-19）：没全称的客户报简称 → 客户编号（同 客户显名），不报 cuid
   if (e === "customer") {
-    const c = await tx.customer.findUnique({ where: { id }, select: 显名列 });
-    if (c) return 客户显名(c);
+    const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
+    if (c) return 公海名打码(客户显名(c), !!c.pool);
   }
   return id;
 }
@@ -304,6 +306,7 @@ export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promis
   for (const id of 客户们) {
     await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, id, id);
   }
+  await 清历史隐藏标记(tx, [...客户们]);
 }
 
 const 对照数据 = (r: 引用行) => ({ targetId: r.targetId, fingerprint: r.fingerprint, written: r.written, raw: r.raw, batchId: r.batchId });

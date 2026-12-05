@@ -21,7 +21,7 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 
@@ -141,7 +141,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
+        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -246,7 +246,7 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
     out.push({
       表: "客户",
       条数: 客户.length,
-      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      记录: 客户.map((c) => ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
         ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })),
@@ -286,7 +286,7 @@ export async function 找人详(名: string, 号: (p: string | null) => string |
  */
 export function 没找到话(找的: string, 按号码: boolean): string {
   const 查过 = 按号码
-    ? "按号码比了客户电话、联系人电话和联系人的其他号码、线索、渠道（已去掉空格、横杠、+86，只给一段也比）"
+    ? "按号码比了客户电话、联系人电话和联系人的其他号码、线索、渠道（已去掉空格、横杠、+，只给一段也比）"
     : "按名字比了客户（名称、公司、简称）、联系人、渠道、线索、同事，也试了去掉称呼和公司后缀的写法";
   return (
     `当前可访问范围内未找到${找的}（${查过}）。记录可能不存在，也可能不在你的可见范围内，无法据此区分。` +

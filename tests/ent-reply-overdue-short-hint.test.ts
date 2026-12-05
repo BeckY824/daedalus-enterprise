@@ -211,22 +211,23 @@ describe("E-259 保存后提示（不看三态开关）", () => {
 });
 
 describe("E-259 超时提醒 / 收回通知正文带原因", () => {
-  it("10:07 分来、10:36 本人记「加微信」→ 11:07 超时提醒补一句为什么不算；11:37 自动收回给原负责人那条同样补；接手人那条不带", async () => {
+  it("10:07 分来、10:36 本人记「加微信」→ 10:37 超时提醒补一句为什么不算；11:37（90 分钟）自动收回给原负责人那条同样补；接手人那条不带", async () => {
     const { id } = await 分来(甲, 京("2026-11-24 10:07"));
     await 记(id, 丙.id, "帮忙", 京("2026-11-24 10:20")); // 别人记的不引
     await 记(id, 甲.id, "加微信", 京("2026-11-24 10:36"));
-    expect(await 超时转扫一遍(京("2026-11-24 11:07"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-24 10:37"))).toMatchObject({ 提醒: 1 });
     const 句 = "你 11-24 10:36 记的「加微信」不足 4 个字，不算有效沟通。";
     const 提 = await 超时通知(甲.id);
     expect(提).toHaveLength(1);
     expect(提[0].body).toContain(`还没记有效沟通。${句}需负责人本人记录有效沟通（写清沟通内容，中文至少 4 个字；「跟进」「已联系」这类不算）`);
+    expect(await 超时转扫一遍(京("2026-11-24 11:07"))).toMatchObject({ 提醒: 1 }); // 再提醒
     expect(await 超时转扫一遍(京("2026-11-24 11:37"))).toMatchObject({ 转出: 1 });
     const 收 = (await 超时通知(甲.id)).at(-1)!;
     expect(收.title).toContain(收回话);
     expect(收.body).toContain(`。${句.replace(/。$/u, "")}`);
     // 接手人从 11:37 起算：甲记的那条不是他的，他的提醒不引
     const 新 = (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
-    expect(await 超时转扫一遍(京("2026-11-24 12:37"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-24 12:07"))).toMatchObject({ 提醒: 1 });
     expect((await 超时通知(新)).at(-1)!.body).not.toContain("不算有效沟通");
   });
 

@@ -11,7 +11,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 
-let 上级: string, 离职: string, 接手: string, 同事: string;
+let 上级: string, 离职: string, 接手: string, 同事: string, 建者: string;
 let 号 = 0;
 const 建人 = async (email: string, bizRole: string, managerId: string | null = null) => {
   const id = (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
@@ -40,17 +40,34 @@ beforeEach(async () => {
   上级 = await 建人("mgr", "sales_mgr");
   离职 = await 建人("leaver", "sales", 上级);
   接手 = await 建人("taker", "sales", 上级);
-  同事 = await 建人("peer", "sales"); // 不在这条线上，接手后看不到
+  同事 = await 建人("peer", "channel_ops"); // 不在这条线上，接手后看不到；渠道运营：E-857 起只有市场成员能以创建人只读打开自己建的
+  建者 = await 建人("maker", "sales"); // 项目的创建人（另一个人），不是通知收件人
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("离职带走待分配通知：链接按收件人现在看不看得到项目", () => {
   it("看不到（项目已在接手人名下、他不在这条线上）：通知照发，不带链接", async () => {
-    const { c, p } = await 摆(同事);
+    const { c, p } = await 摆(建者);
     await 离职带走待分配通知(离职, 接手, [{ id: p.id, 原: 同事, customerId: c.id }]);
     const 们 = await 收到(同事);
     expect(们).toHaveLength(1);
     expect(们[0].title).toContain("由 taker 接手");
+    expect(们[0].link).toBeNull();
+  });
+
+  it("收件人是市场成员创建人（E-846 / E-857 渠道运营等能只读打开自己建的）：即使不在这条线上也带链接", async () => {
+    const { c, p } = await 摆(同事);
+    await 离职带走待分配通知(离职, 接手, [{ id: p.id, 原: 同事, customerId: c.id }]);
+    const 们 = await 收到(同事);
+    expect(们).toHaveLength(1);
+    expect(们[0].link).toBe(`/projects/${p.id}`);
+  });
+
+  it("收件人是销售创建人（E-857：非市场成员转出后一律看不到）：通知照发，不带链接", async () => {
+    const { c, p } = await 摆(建者);
+    await 离职带走待分配通知(离职, 接手, [{ id: p.id, 原: 建者, customerId: c.id }]);
+    const 们 = await 收到(建者);
+    expect(们).toHaveLength(1);
     expect(们[0].link).toBeNull();
   });
 
@@ -63,8 +80,8 @@ describe("离职带走待分配通知：链接按收件人现在看不看得到�
   });
 
   it("带走多个、一个都看不到：不带链接", async () => {
-    const a = await 摆(同事);
-    const b = await 摆(同事);
+    const a = await 摆(建者);
+    const b = await 摆(建者);
     await 离职带走待分配通知(离职, 接手, [{ id: a.p.id, 原: 同事, customerId: a.c.id }, { id: b.p.id, 原: 同事, customerId: b.c.id }]);
     const 们 = await 收到(同事);
     expect(们).toHaveLength(1);

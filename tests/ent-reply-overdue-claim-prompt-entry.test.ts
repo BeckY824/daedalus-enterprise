@@ -1,6 +1,6 @@
 /**
  * E-577 补的两个入口（opus 审查）：
- *   - 公海领取零项目客户时补建的潜客培育项目（带过来.培育）也起 4 小时链：领取回的 沟通限时 要有
+ *   - 公海领取零项目客户时补建的潜客培育项目（带过来.培育）也起首条 30 / 60 / 90 链：领取回的 沟通限时 要有
  *   - 只建客户（新建弹窗没开项目）建出的潜客培育项目也起链：返回的 提示 带「请在 X 前记录一条有效沟通」；转走的不写
  * 以及：自建后在截止前 1 分钟不转、截止那一刻转（提示钟点 = 真转走钟点）、整批版和逐条结果一致。名字、号码全是编造的
  */
@@ -24,6 +24,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 超时转扫一遍, 超时转生效key, 起链话, 起链截止, 起链截止们 } from "@/lib/enterprise/reply-overdue";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";
@@ -58,7 +59,7 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSetting
 const 限时句 = /^请在 .+ 前记录一条有效沟通$/;
 
 describe("公海领取零项目客户（补的潜客培育项目）", () => {
-  it("乙领零项目客户：补的培育项目起 4 小时链，回 沟通限时；撤销用的 带过来.培育 就是它", async () => {
+  it("乙领零项目客户：补的培育项目起首条 30 / 60 / 90 链，回 沟通限时；撤销用的 带过来.培育 就是它", async () => {
     const c = (await prisma.customer.create({ data: { name: "零项目客户", phone: "13900010001", salesOwnerId: 甲 } })).id;
     await prisma.customerPool.create({ data: { customerId: c, userId: 甲, reason: "手动" } });
     当(乙);
@@ -83,7 +84,9 @@ describe("只建客户（新建弹窗没开项目）", () => {
     } as never);
   };
 
-  it("销售给自己建：提示带限时句", async () => {
+  it("销售给自己建：建档带的首条太短算无效 → 提示带限时句（E-843：首条有效就不提示，所以先启用新门槛）", async () => {
+    await setSetting(首条起键, 京("2026-01-01 00:00").toISOString());
+    invalidateSettingsCache();
     当(甲);
     const r = await 只建(甲);
     if (!r.ok) throw new Error((r as { error: string }).error);
@@ -109,8 +112,9 @@ describe("提示钟点 = 真转走钟点；整批版和逐条一致", () => {
     const t = 京("2026-11-30 09:00");
     const id = await 自建(甲, t);
     const 止 = await 起链截止(id, new Date(t.getTime() + 3_000));
-    expect(止?.getTime()).toBe(京("2026-11-30 13:30").getTime());
-    await 超时转扫一遍(京("2026-11-30 13:00")); // 提醒
+    expect(止?.getTime()).toBe(京("2026-11-30 10:30").getTime());
+    await 超时转扫一遍(京("2026-11-30 09:30")); // 提醒
+    await 超时转扫一遍(京("2026-11-30 10:00")); // 再提醒
     expect(await 超时转扫一遍(new Date(止!.getTime() - 60_000))).toMatchObject({ 转出: 0 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId).toBe(甲);
     expect(await 超时转扫一遍(止!)).toMatchObject({ 转出: 1 });
@@ -125,7 +129,7 @@ describe("提示钟点 = 真转走钟点；整批版和逐条一致", () => {
     for (const id of [a, b, 老, "不存在"]) expect(批.get(id)?.getTime() ?? null).toBe((await 起链截止(id, 现在))?.getTime() ?? null);
     expect(批.size).toBe(2);
     // 钟点不同的两组，每组只 1 个：写「1 个线索项目请在 X 前…」（去「各」）
-    expect(await 起链话([a, b], 现在)).toBe("1 个线索项目请在 今天 13:30 前记录一条有效沟通；1 个线索项目请在 今天 13:32 前记录一条有效沟通");
-    expect(await 起链话([a], 现在)).toBe("请在 今天 13:30 前记录一条有效沟通");
+    expect(await 起链话([a, b], 现在)).toBe("1 个线索项目请在 今天 10:30 前记录一条有效沟通；1 个线索项目请在 今天 10:32 前记录一条有效沟通");
+    expect(await 起链话([a], 现在)).toBe("请在 今天 10:30 前记录一条有效沟通");
   });
 });

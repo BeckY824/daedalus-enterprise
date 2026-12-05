@@ -353,13 +353,13 @@ describe("容量闸、通知、到期于", () => {
 
   it("「整理好了」通知写 7 天后自动删除；草稿给界面带到期于（待提交、待确认、整理失败）", async () => {
     await 开关(true);
-    const 起 = new Date("2026-11-22T10:00:00Z");
+    const 起 = new Date("2026-11-22T10:00:00Z"); // 到期于 = 起 + 7 天，按输入推算
     const a = await 一条({ status: "待确认", endedAt: 起 });
     await 一条({ status: "转写中" });
     await 录音整理好了通知(人.教练, { id: a.id, projectId: 项目 });
     expect((await 通知们(人.教练))[0].body).toContain("没发出的草稿 7 天后自动删除");
     const 们 = await 我的录音草稿({ id: 人.教练 }, 项目);
-    expect(们.find((x) => x.id === a.id)?.到期于).toBe("2026-11-29T10:00:00.000Z");
+    expect(们.find((x) => x.id === a.id)?.到期于).toBe(new Date(起.getTime() + 7 * 天).toISOString());
     expect(们.find((x) => x.status === "转写中")?.到期于).toBeUndefined();
   });
 });

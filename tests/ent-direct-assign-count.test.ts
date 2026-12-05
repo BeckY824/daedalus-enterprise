@@ -293,6 +293,23 @@ describe("[P-转-26] 新线索向导「指定分配」也先定方向（11-20 37
     expect(await prisma.project.count({ where: { ownerId: 市场, scheduledAssignAt: { not: null } } })).toBe(1);
   });
 
+  it("[F-063 补 12-03] 只建客户（saveCustomer 新建）+ 指定分配：业务线外贸指定内贸销售被挡，外贸销售通过；不选业务线（暂不分配）不核", async () => {
+    const 建 = (负责人: string, 线: string | undefined, 号尾: string) => saveCustomer({
+      name: `只建客户${号尾}`, phone: `1370000${号尾}`, school: null, grade: null, major: null,
+      followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+      salesOwnerId: 负责人, channelId: null, referrerCustomerId: null, touchpoint: "公司资源",
+      企业资料: 线 ? { bizLine: 线 } : {}, 项目分配: { 分配方式: 0 },
+    } as unknown as Parameters<typeof saveCustomer>[0]);
+    const 拒 = await 建(销售, "外贸", "0001");
+    expect(拒.ok ? "" : (拒 as { error: string }).error).toBe("负责人不在所选方向（外贸），请改方向或换人");
+    expect(await prisma.customer.count()).toBe(0);
+    const 好 = await 建(外贸销售, "外贸", "0002");
+    expect(好.ok, 好.ok ? "" : (好 as { error: string }).error).toBe(true);
+    // 业务线暂不分配：不核方向（行为不变），内贸销售照常
+    const 暂不 = await 建(销售, "暂不分配", "0003");
+    expect(暂不.ok, 暂不.ok ? "" : (暂不 as { error: string }).error).toBe(true);
+  });
+
   it("不是市场成员发起的（销售管理、条线总管理指定）不按方向限人（P-转-26 末句）", async () => {
     当(销管);
     const r = await 建档向导(向导输入(外贸销售, { 分配方式: 0, 业务线: "内贸" }));

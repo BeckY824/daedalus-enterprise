@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS, BUSINESS_PRESETS } from "@/lib/business-config";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 let 我: { id: string };
 
@@ -281,7 +282,7 @@ describe("list_contracts", () => {
     const c = await prisma.customer.create({
       data: { name: 客户, phone: `138${Math.random().toString().slice(2, 10)}`, followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 我.id, ...额外 },
     });
-    await prisma.contract.create({ data: { customerId: c.id, amount: 金额, signedAt: new Date(`${日子}T10:00:00`) } });
+    await prisma.contract.create({ data: { customerId: c.id, amount: 金额, signedAt: 北京时刻(`${日子} 10:00`) } });
     return c;
   };
 
@@ -427,8 +428,8 @@ describe("get_my_plans：计划和待办是两张表，得一起给", () => {
     const c = await prisma.customer.create({
       data: { name: "张三", phone: "13800000021", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 我.id },
     });
-    await prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date("2026-09-20T10:00:00"), customerId: c.id, ownerId: 我.id } });
-    await prisma.task.create({ data: { title: "寄资料", dueAt: new Date("2026-09-19T10:00:00"), customerId: c.id, ownerId: 我.id } });
+    await prisma.followPlan.create({ data: { subject: "回访", plannedAt: 北京时刻("2026-09-20 10:00"), customerId: c.id, ownerId: 我.id } });
+    await prisma.task.create({ data: { title: "寄资料", dueAt: 北京时刻("2026-09-19 10:00"), customerId: c.id, ownerId: 我.id } });
 
     const r = await 用("get_my_plans").run({}, ctx());
     const d = r.data as { 跟进计划: { subject: string }[]; 待办: { title: string }[] };
@@ -442,7 +443,7 @@ describe("get_my_plans：计划和待办是两张表，得一起给", () => {
     const c = await prisma.customer.create({
       data: { name: "李四", phone: "13800000022", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 我.id },
     });
-    await prisma.task.create({ data: { title: "早该做的", dueAt: new Date("2020-01-01T10:00:00"), customerId: c.id, ownerId: 我.id } });
+    await prisma.task.create({ data: { title: "早该做的", dueAt: 北京时刻("2020-01-01 10:00"), customerId: c.id, ownerId: 我.id } });
     const r = await 用("get_my_plans").run({}, ctx());
     expect((r.data as { 待办: { overdue: boolean }[] }).待办[0].overdue).toBe(true);
     expect(r.summary).toContain("逾期");

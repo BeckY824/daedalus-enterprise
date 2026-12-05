@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Card, Empty, Select, Space, Table, Tag } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import InlineConfirm from "@/components/InlineConfirm";
+import { dayjs } from "@/lib/utils";
+import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
+import { 选待办, 审二次新建申请 } from "./repeat-actions";
+
+const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 省略 = { ellipsis: true } as const;
+const 断网 = { ok: false as const, error: "没办成，网络可能断了，再点一次" };
+
+/**
+ * 重复咨询两张卡（E-850）：上面「待我选」（客户有一条重复咨询：自己继续跟 / 邀请项目组员协同，90 分钟没选默认把直属上级加进项目组），
+ * 下面「二次新建待审」（同一号码 30 天内第二次新建：批准 / 拒绝）。没有内容整栏不出现。表格固定列宽、单元格省略号。
+ */
+export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
+  const router = useRouter();
+  const [忙, set忙] = useState<string | null>(null);
+  const [行错, set行错] = useState<{ id: string; 话: string } | null>(null);
+  const [邀请选, set邀请选] = useState<Record<string, string | undefined>>({});
+  if (!栏.待办.length && !栏.待审.length) return null;
+
+  const 跑 = async (id: string, 做: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    set忙(id);
+    set行错(null);
+    const r = await 做().catch(() => 断网);
+    set忙(null);
+    if (r.ok) { router.refresh(); return { ok: true }; }
+    set行错({ id, 话: r.error });
+    return r;
+  };
+
+  const 待办列: ColumnsType<重复咨询待办行> = [
+    { title: "客户", dataIndex: "客户名", width: 160, ...省略 },
+    { title: "项目", dataIndex: "项目名", width: 160, ...省略 },
+    { title: "录入的人", dataIndex: "触发人", width: 100, ...省略 },
+    { title: "收到时间", dataIndex: "收到时间", width: 140, render: 时刻 },
+    { title: "默认协同时间", dataIndex: "到期时间", width: 140, render: 时刻 },
+    {
+      title: "", key: "op", width: 420, render: (_, r) => (
+        <div className="ls-at-op">
+          <Space size={4} wrap={false}>
+            <InlineConfirm 问="这条咨询由你继续跟，不再提醒" 是="自己继续跟" 中性 做={() => 跑(r.id, () => 选待办(r.id))}>
+              <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>我自己继续跟</Button>
+            </InlineConfirm>
+            <Select
+              size="small" showSearch optionFilterProp="label" placeholder="邀请项目组员协同" className="rc-invite-sel" value={邀请选[r.id]}
+              options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
+            />
+            <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id} onClick={() => void 跑(r.id, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
+          </Space>
+          {行错?.id === r.id && <div className="ls-row-err" role="alert" title={行错.话}>{行错.话}</div>}
+        </div>
+      ),
+    },
+  ];
+  const 待审列: ColumnsType<二次新建审批行> = [
+    { title: "申请人", dataIndex: "申请人", width: 110, ...省略, render: (v: string, r) => <>{v}{r.转来的 && <Tag className="rc-tag-gap">超时转来</Tag>}</> },
+    { title: "号码", dataIndex: "号码", width: 150, ...省略 },
+    { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
+    { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
+    {
+      title: "", key: "op", width: 300, render: (_, r) => (
+        <div className="ls-at-op">
+          <Space size={4}>
+            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, true))}>
+              <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
+            </InlineConfirm>
+            <InlineConfirm 问="对方这次不能新建" 是="拒绝" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, false))}>
+              <Button size="small" disabled={!!忙 && 忙 !== r.id}>拒绝</Button>
+            </InlineConfirm>
+          </Space>
+          {行错?.id === r.id && <div className="ls-row-err" role="alert" title={行错.话}>{行错.话}</div>}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      {!!栏.待办.length && (
+        <Card title="重复咨询：待我选" size="small">
+          <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 1120 }} locale={{ emptyText: <Empty /> }} />
+        </Card>
+      )}
+      {!!栏.待审.length && (
+        <Card title="同一号码 30 天内再次新建：等我审批" size="small">
+          <Table rowKey="id" size="small" columns={待审列} dataSource={栏.待审} pagination={false} tableLayout="fixed" scroll={{ x: 860 }} />
+        </Card>
+      )}
+    </>
+  );
+}
