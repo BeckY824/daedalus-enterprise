@@ -168,7 +168,7 @@ describe("补建三种落点", () => {
     // 沟通：记录人 = 市场同事、时间照当时填的、标建项目带出
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id } });
     expect(f).toMatchObject({ ownerId: 市场.id, content: "老客户来电问新一期报价", type: "PHONE" });
-    expect(f.occurredAt.getTime()).toBe(businessValueOf("2026-11-20") + 10 * 3_600_000); // 输入是表单串「2026-11-20 10:00」，期望按同一业务钟推算
+    expect(f.occurredAt.getTime()).toBe(new Date("2026-11-20T10:00:00+08:00").getTime()); // 输入是表单串「2026-11-20 10:00」（北京时间），期望独立写成带 +08:00 的瞬间
     expect(await prisma.followUpProject.findFirstOrThrow({ where: { followUpId: f.id } })).toMatchObject({ projectId: p.id, withProjectCreate: true });
     // 分配记录：指定分配、计数；from = 市场同事、by = 点的人
     const 分 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } });

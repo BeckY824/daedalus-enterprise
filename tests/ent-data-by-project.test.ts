@@ -102,7 +102,7 @@ describe("一段", () => {
     expect(数.合计).toEqual({ 新建: 2, 转商机: 1, 转订单: 1, 成功交付: 2, 交付金额: 200000, 线索流失: 1, 丢单: 0, 异常状态: 0 });
     expect(数.外币).toBe(1);
     // 按天铺满整个月
-    expect(数.trend).toHaveLength(m.to.getDate());
+    expect(数.trend).toHaveLength(businessDayjs(m.to).date());
     const 天 = (n: number) => 数.trend.find((t) => t.label.endsWith(`-${String(n).padStart(2, "0")}`))!;
     expect(天(3).转商机).toBe(1);
     expect(天(5).转商机).toBe(0);
@@ -120,7 +120,7 @@ describe("一段", () => {
     const 数 = await 项目一段(m.from, m.to, "day", "CNY");
     expect(数.合计.新建 + 数.合计.成功交付).toBe(0);
     expect(数.按人).toEqual([]);
-    expect(数.trend.length).toBe(m.to.getDate());
+    expect(数.trend.length).toBe(businessDayjs(m.to).date());
     expect(数.trend.every((t) => t.label.startsWith(`${m.前缀.slice(5)}-`) && t.新建 + t.转商机 + t.转订单 + t.成功交付 === 0)).toBe(true);
   });
 });

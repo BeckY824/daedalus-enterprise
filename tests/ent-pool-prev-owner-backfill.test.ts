@@ -10,6 +10,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
@@ -89,7 +90,7 @@ describe("回填：dry 不写，真写后值对，重复跑没有变化", () => 
     expect(表).toContain("老数据，负责人还没改挂占位账号，取当前负责人\t1\t0\t0");
     expect(表).toContain("在公海里 4 行"); // 项目：单 / 多次 / 导入无主 / 没留痕
     expect(表).toContain("在公海里 4 行；将写 3");
-    expect(表).toContain("2026-11-03\t1");
+    expect(表).toContain(`${北京日(t("03 10:00"))}\t1`);
     expect(await 列们()).toEqual({
       项目: { 单: null, 多次: null, 导入无主: null, 没留痕: null, 不在公海: null },
       客户: { 新式: null, 退过两次: null, 老数据: null, 没留痕占位: null, 不在公海客户: null },
