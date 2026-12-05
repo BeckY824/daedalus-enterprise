@@ -9,6 +9,7 @@ import { 读归属, 认父记录 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
+import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -101,9 +102,19 @@ export async function POST(req: Request) {
   const a = await 存附件(prisma, { 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
   await recordAudit({ user: 我, action: "create", entity: "Attachment", entityId: a.id, summary: `给${父.叫法}加了${分类.值 ? `${分类.值}「${名}」` : `${收所有文件(挂在) || "followUpId" in 挂在 ? "附件" : "图片"}「${名}」`}（${读大小(a.size)}）`, detail: { ...挂在, 名字: 名, 大小: a.size, ...(分类.值 ? { 分类: 分类.值 } : {}) } });
   // E-843：录音 / 通话记录是保存沟通以后才传的，传上了重算一次计时链的停表（没配、没链都不影响这次上传）
-  if ("followUpId" in 挂在) { await 附件落库后重算停表(String(挂在.followUpId)); await 记无效标记(prisma, String(挂在.followUpId)).catch(() => null); }
+  if ("followUpId" in 挂在) { await 附件落库后重算停表(String(挂在.followUpId)); await 记无效标记(prisma, String(挂在.followUpId)).catch(() => null); await 附件后重算三态钟(String(挂在.followUpId)); }
   // 合同附件、项目方案、验收报告是节点必填之一：传上了就按必填推一次（推不动 / 没配都不影响这次上传）
   const 推进 = 分类.值 && 算必填的项目附件分类.includes(分类.值) && "projectId" in 挂在 ? await 合同附件后推进(我, String(挂在.projectId)).catch(() => []) : [];
   if (推进.length && "projectId" in 挂在) await 记这个项目的自动推进(我, String(挂在.projectId), 推进);
   return NextResponse.json({ 附件: a, ...(推进.length ? { 自动推到: 推进 } : {}) }, { headers: 不存 });
+}
+
+/** E-864：附件是保存沟通以后才传的，只带录音 / 通话记录 / 聊天记录文件的沟通要等附件落库才算有效，传上了重算这位客户的三态钟（列表状态不等夜扫）；出错吞掉，不能让上传说成失败 */
+async function 附件后重算三态钟(followUpId: string): Promise<void> {
+  try {
+    const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } });
+    await 存沟通后重算三态(f?.customerId);
+  } catch (e) {
+    console.error("附件上传后重算三态失败", e);
+  }
 }

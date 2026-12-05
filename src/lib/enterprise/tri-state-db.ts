@@ -38,7 +38,7 @@ import { 算三态, 加天, 解除后几天收, 计时起算日, 三态扫过键
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
@@ -47,6 +47,7 @@ import { 找直属上级, 本人在职 } from "./tri-state-people";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
+import { 读沟通附件们 } from "./reply-notice";
 import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
@@ -108,6 +109,8 @@ export type 三态客户 = {
   待交接日: string | null;
   /** 状态留痕原行（时间正序）：客户详情「客户状态」那一段直接用，不再另查 */
   痕行们: 痕原行[];
+  /** E-864：拨钟的那天只有启用新门槛之前写的沟通、且按新尺子一条都不够格 = 不算的原因；提醒、详情、留痕读它，不改计时起点 */
+  历史不算?: 历史不算型;
 };
 
 /** 收三态客户 读出来的一行状态留痕 */
@@ -296,6 +299,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
       出.set(c.id, {
         id: c.id, name: c.name, shortName: c.shortName ?? null, customerNo: c.customerNo ?? null, salesOwnerId: c.salesOwnerId, bizLine: c.bizLine, 在公海: !!c.pool, 事实, 钟, 留痕, 同事们, 待存归零: 换人们.待存,
         负责人停用: 有负责人 && 停用的.has(c.salesOwnerId), 待交接日: 标 ? beijingDay(标.at) : null, 痕行们: 痕们,
+        ...(沟通?.历史不算 ? { 历史不算: 沟通.历史不算 } : {}),
       });
     }
   }
@@ -392,22 +396,28 @@ const 转时刻 = (v: unknown): Date | null => {
  * 生效日晚于现在的不算；同一天几条只算一次（只取日子）；软删的不算；同号再次录入的系统留痕不算（same-number-mark.ts）
  */
 /** 一位客户的有效沟通：最近那条的生效日（拨钟用），和看到的有效沟通（按生效日倒排，额度重置判定用，tri-state-quota.ts 额度沟通日of） */
-type 客户沟通 = { 日: string; 候选们: 额度候选沟通[] };
-async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: readonly string[]): Promise<Map<string, 客户沟通>> {
+type 客户沟通 = { 日: string; 候选们: 额度候选沟通[]; 历史不算?: 历史不算型 };
+async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: 判定词表): Promise<Map<string, 客户沟通>> {
   const 出 = new Map<string, 客户沟通>();
   if (!ids.length) return 出;
-  const 词们 = 预读词们 ?? await 读占位词(db);
-  type 行 = { cid: string; content: string; src: unknown; at: unknown; cat: unknown; vat: unknown; bp: string | null; dup: unknown };
+  const 词们: 判定词表 = 预读词们 ?? await 读占位词(db);
+  type 行 = { cid: string; fid: string; content: string; src: unknown; at: unknown; cat: unknown; vat: unknown; bp: string | null; dup: unknown };
   const 生效 = (x: 行) => { const 写 = 转时刻(x.cat); return 写 ? 沟通生效时刻(转时刻(x.at), 写) : null; };
-  const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入: 转时刻(x.cat) });
-  const 列 = `f."customerId" AS cid, f.content AS content, EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src, EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup, f."occurredAt" AS at, f."createdAt" AS cat, (SELECT v."at" FROM "EntFollowUpFirstValid" v WHERE v."followUpId" = f.id) AS vat, (SELECT fp."projectId" FROM "FollowUpProject" fp WHERE fp."followUpId" = f.id AND fp."withProjectCreate" = 1) AS bp`;
-  const 条件 = `f."deletedAt" IS NULL AND f.content <> '' AND ${不是同号留痕SQL("f")}`;
+  // E-864：附件是保存后才传的，判有效时现查（新门槛没启用 = 空表，不查库）；只带录音 / 通话记录 / 聊天记录文件的沟通也能拨钟，和状态条同一套（E-848）
+  const 附们 = new Map<string, 沟通附件>();
+  const 载附 = async (们: readonly 行[]) => { for (const [k, v] of await 读沟通附件们(们.map((x) => x.fid), 词们)) 附们.set(k, v); };
+  const 是AI = (x: 行) => Number(x.src) === 1 || x.src === true;
+  const 有效 = (x: 行) => 有内容的沟通(x.content, { 占位词: 词们, AI生成: 是AI(x), 重复上一条: Number(x.dup) === 1, 写入: 转时刻(x.cat), 附件: 附们.get(x.fid) });
+  const 新表 = 新尺子词表(词们);
+  const 列 = `f.id AS fid, f."customerId" AS cid, f.content AS content, EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src, EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup, f."occurredAt" AS at, f."createdAt" AS cat, (SELECT v."at" FROM "EntFollowUpFirstValid" v WHERE v."followUpId" = f.id) AS vat, (SELECT fp."projectId" FROM "FollowUpProject" fp WHERE fp."followUpId" = f.id AND fp."withProjectCreate" = 1) AS bp`;
+  const 条件 = `f."deletedAt" IS NULL AND ${词们.首条 ? `(f.content <> '' OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a."followUpId" = f.id))` : `f.content <> ''`} AND ${不是同号留痕SQL("f")}`;
   const 先看 = await db.$queryRawUnsafe<(行 & { rn: unknown })[]>(
     `SELECT * FROM (SELECT ${列}, ROW_NUMBER() OVER (PARTITION BY f."customerId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
   FROM "FollowUp" f WHERE f."customerId" IN (${ids.map(() => "?").join(", ")}) AND ${条件}) WHERE rn <= ${最近沟通先看条数}`,
     ...ids,
   );
   const 按客户 = new Map<string, 行[]>();
+  await 载附(先看);
   for (const x of 先看) 按客户.set(x.cid, [...(按客户.get(x.cid) ?? []), x]);
   /** 有效的那几条，按生效日倒排（SQL 已排过，这里按同一把尺再排一次，不依赖数据库的日期存法） */
   /*
@@ -423,18 +433,41 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
     .filter((y): y is { x: 行; t: Date; 写: Date } => !!y.t && !!y.写 && y.t.getTime() <= 现在.getTime() + 生效时刻余量 && 有效(y.x))
     .sort((a, b) => b.t.getTime() - a.t.getTime())
     .map((y) => ({ 日: beijingDay(y.t), 写: y.写, 随建项目: y.x.vat == null && y.x.bp ? y.x.bp : null }));
+  /**
+   * E-864：拨钟那天的沟通若全写在新门槛启用之前、且按新尺子一条都不够格，回「历史不算」的原因（取那天最晚的一条）；
+   * 只打标记，不动拨钟日、不倒推起点。同一天只要有一条启用后写的、或按新尺子也有效的，不标
+   */
+  const 历史标记 = (们: readonly 行[], 日: string): { 历史不算?: 历史不算型 } => {
+    const 首 = 词们.首条;
+    if (!首 || !新表) return {};
+    const 当天 = 们.map((x) => ({ x, t: 生效(x) })).filter((y): y is { x: 行; t: Date } => !!y.t && beijingDay(y.t) === 日 && y.t.getTime() <= 现在.getTime() + 生效时刻余量 && 有效(y.x))
+      .sort((a, b) => b.t.getTime() - a.t.getTime());
+    let 原因: 无效沟通原因 | null = null;
+    for (const { x } of 当天) {
+      const 写 = 转时刻(x.cat);
+      if (!写 || 写.getTime() >= 首.起.getTime()) return {};
+      const 新 = 无效沟通原因of(x.content, { 占位词: 新表, AI生成: 是AI(x), 重复上一条: Number(x.dup) === 1, 写入: 现在, 附件: 附们.get(x.fid) });
+      if (!新) return {};
+      原因 ??= 新;
+    }
+    return 原因 ? { 历史不算: { 原因, 字: 首.字 } } : {};
+  };
   for (const [cid, 们] of 按客户) {
     const 候选们 = 有效们(们);
+    const 全部们 = [...们];
     // 最近几条都无效：只这位往前翻
     for (let 跳 = 们.length; !候选们.length && 们.length >= 最近沟通先看条数; 跳 += 200) {
       const 往前 = await db.$queryRawUnsafe<行[]>(
         `SELECT ${列} FROM "FollowUp" f WHERE f."customerId" = ? AND ${条件} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
         cid,
       );
+      await 载附(往前);
+      全部们.push(...往前);
       候选们.push(...有效们(往前));
       if (往前.length < 200) break;
     }
-    if (候选们.length) 出.set(cid, { 日: 候选们[0].日, 候选们 });
+    if (!候选们.length) continue;
+    出.set(cid, { 日: 候选们[0].日, 候选们, ...历史标记(全部们, 候选们[0].日) });
   }
   return 出;
 }
@@ -455,7 +488,7 @@ async function 导入完成日们(db: 库, ids: readonly string[]): Promise<Map<
  * 额度上次重置日、次数、合计天数：都按事实算出来的写（M-公海-54：额度重置日 = 严格晚于写入前最近动静日的那条有效沟通，或领走那天；
  * 撤销 / 删了那条沟通会往回挪），钟上只是给界面看的缓存
  */
-export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕">, r: Extract<三态结果, { 计时: true }>, 今天: string, 换状态说明?: string): {
+export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕" | "历史不算">, r: Extract<三态结果, { 计时: true }>, 今天: string, 换状态说明?: string): {
   data: Partial<Omit<Prisma.EntCustomerClockUncheckedCreateInput, "customerId">>;
   留痕: { fromState: string | null; toState: string; reason: string }[];
 } | null {
@@ -493,7 +526,7 @@ export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕">, r:
   const 被挡日 = c.事实.最近被挡日;
   const 本轮被挡过 = !!被挡日 && 被挡日 >= r.节点.待回收 && (最后推后日 === null || 被挡日 > 最后推后日) && 被挡日 <= 今天;
   const 回到同一轮被挡 = 换了 && 钟.state === "活跃" && 进活跃前 === 状态 && 被挡 && 本轮被挡过;
-  if (换了) 留痕.push({ fromState: 钟.state, toState: 状态, reason: 换状态说明 ?? 换状态理由(钟.state, 状态, r) });
+  if (换了) 留痕.push({ fromState: 钟.state, toState: 状态, reason: 换状态说明 ?? 换状态理由带历史(钟.state, 状态, r, c.历史不算) });
   if (被挡 && (!钟.blocked || 换了) && !回到同一轮被挡) 留痕.push({ fromState: 状态, toState: 状态, reason: 被挡理由 });
   // T5：今天刚解除（钟上还记着被挡、留痕里还没有解除那行）
   if (钟.blocked && !被挡 && r.暂缓解除日 === 今天 && !c.事实.暂缓解除日) 留痕.push({ fromState: 状态, toState: 状态, reason: 暂缓解除理由 });
@@ -517,6 +550,13 @@ export function 换状态理由(从: string, 到: 钟状态, r: Extract<三态�
   if (到 === "活跃") return r.订单在推 ? "名下有商机或订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
   if (到 === "沉睡") return 从 === "待回收" ? "继续持有顺延，退回沉睡待定" : `满 ${r.节点天.沉睡} 天没动静，进入沉睡待定`;
   return `满 ${r.节点天.待回收} 天没动静，进入即将回收`;
+}
+
+/** E-864：换进沉睡 / 即将回收时，拨钟的沟通是启用前写的、按新尺子不算，留痕理由后面带上原因（首轮报数一条只读 SQL 按它去重计数）；别的换法不变 */
+export const 历史留痕标记 = "历史·新尺子不算";
+function 换状态理由带历史(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>, 历史不算?: 历史不算型): string {
+  const 基 = 换状态理由(从, 到, r);
+  return 历史不算 && (到 === "沉睡" || 到 === "待回收") && 从 !== 公海状态 && 从 !== "待回收" ? `${基}；${历史留痕标记}（${历史不算原因话(历史不算)}）` : 基;
 }
 
 /** 按算出来的结果把钟和留痕写下去；返回换没换状态、是不是刚被挡住。换状态说明 = 按钮引起的换状态（继续持有顺延）写的那句，不传按天数推 */
