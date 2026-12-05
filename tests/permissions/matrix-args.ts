@@ -14,9 +14,11 @@ export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del"
  */
 /** 放回公海要项目有联系方式：单独造一个挂了带号码联系人的项目（pj_perm 不动） */
 export const 放回夹具 = { 项目: "pj_perm_pool", 联系人: "ct_perm_pool" } as const;
-export const 验证夹具: { id: string; 待: string | null }[] = [
+/** 创建人（缺省 = 销售 p_sales）：市场复核看「创建人是不是市场成员」，另造一个创建人是市场（p_mkt）的 */
+export const 验证夹具: { id: string; 待: string | null; 创建人?: string }[] = [
   { id: "pj_perm_v0", 待: null },
   { id: "pj_perm_vrev", 待: "市场复核" },
+  { id: "pj_perm_vrev_mkt", 待: "市场复核", 创建人: "p_mkt" },
   { id: "pj_perm_vack", 待: "销售终验" },
   { id: "pj_perm_vfin", 待: "总管理终判" },
   { id: "pj_perm_vclaim", 待: "销售认领" },
@@ -37,7 +39,8 @@ export const 入参表: Record<string, unknown[]> = {
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],
   [`${P}判MQLAction`]: ["pj_perm_v0", true],
-  [`${P}市场复核Action`]: ["pj_perm_vrev", true],
+  // 市场复核只登记一组入参：选「创建人是市场」那组（P-线索-03 真实场景，市场该放行）；创建人是销售的 pj_perm_vrev 留给撤回验证
+  [`${P}市场复核Action`]: ["pj_perm_vrev_mkt", true],
   [`${P}销售终验Action`]: ["pj_perm_vack", true],
   [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
   [`${P}销售认领Action`]: ["pj_perm_vclaim", true],

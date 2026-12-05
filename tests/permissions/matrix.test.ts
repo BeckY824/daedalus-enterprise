@@ -294,7 +294,7 @@ async function 种夹具() {
   await raw.project.create({ data: { id: 放回夹具.项目, name: "夹具项目池", customerId: 夹具.客户, contactId: 放回夹具.联系人, ownerId: "p_sales", creatorId: "p_sales" } });
   // B2-8c：线索验证各状态的项目（另造，不动 pj_perm）+ 字典项（回收原因 / 无效原因）
   for (const v of 验证夹具) {
-    await raw.project.create({ data: { id: v.id, name: `夹具项目${v.id}`, customerId: 夹具.客户, ownerId: "p_sales", creatorId: "p_sales", phase: "线索", node: "线索验证" } });
+    await raw.project.create({ data: { id: v.id, name: `夹具项目${v.id}`, customerId: 夹具.客户, ownerId: "p_sales", creatorId: v.创建人 ?? "p_sales", phase: "线索", node: "线索验证" } });
     if (v.待) await raw.entLeadVerify.create({ data: { projectId: v.id, pending: v.待, verdict: "初验无效", verifiedById: "p_sales" } });
   }
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
