@@ -363,7 +363,7 @@ export function 模拟搜索(): 搜索服务 {
           title: `${query} · ${["官网", "公司介绍", "最新动态", "产品目录", "联系方式"][i]}`,
           url: `https://${名}.example/${页[i]}`,
           snippet: `（模拟结果）关于「${query}」的第 ${i + 1} 条：${名} 的公开信息摘要。`,
-          ...(i === 2 ? { published: "2099-10-01" } : {}),
+          ...(i === 2 ? { published: new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10) } : {}),
         })),
       };
     },

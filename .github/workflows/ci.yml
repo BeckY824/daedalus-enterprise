@@ -57,13 +57,15 @@ jobs:
     outputs:
       mode: ${{ steps.pick.outputs.mode }}
       shards: ${{ steps.pick.outputs.shards }}
-      # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；新分支首推（before 为空 / 全 0）= 和 origin/main 的 merge-base（拿不到就用 origin/main 提交本身）；都拿不到才写 none
+      # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；新分支首推或强推（before 为空 / 全 0 / forced）= 和 origin/main 的 merge-base（拿不到就用 origin/main 提交本身）；都拿不到才写 none
       date_base: ${{ steps.pick.outputs.date_base }}
     steps:
       # 推送也要检出完整历史：新分支首推（before 全 0）要靠 origin/main 求 merge-base
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # 求 merge-base 不需要文件内容
+          filter: blob:none
       - uses: actions/setup-node@v4
         if: github.event_name == 'pull_request'
         with:
@@ -72,14 +74,17 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_FORCED: ${{ github.event.forced }}
         # 最后一行打范围标记（部署脚本认）：全套 = 这一轮和推 main 完全一样；牵连 = 单测只跑牵连的；
         # 单测全套 = related-tests 自己退回了全套，但 E2E 仍按 PR 设置（--max-failures=2），部署脚本不认它。
         # 标记用 ${scope} 拼出来，日志里回显的脚本原文就不会被认成标记；测试代码树 = 这一轮实际测的代码（PR 是和 base 的合并结果）
         run: |
           if [ "${{ github.event_name }}" != pull_request ]; then
+            # 强推（forced 为真）时 before 可能已被回收，fetch 会失败，和新分支首推一样改走 origin/main
+            [ "$PUSH_FORCED" = true ] && PUSH_BEFORE=""
             case "$PUSH_BEFORE" in
               ""|0000000000000000000000000000000000000000)
-                # 新分支首推：用 origin/main 求基线；拿不到 merge-base 就用 origin/main 提交本身；还拿不到才 none
+                # 新分支首推 / 强推：用 origin/main 求基线；拿不到 merge-base 就用 origin/main 提交本身；还拿不到才 none
                 git fetch -q --no-tags origin main 2>/dev/null || true
                 mb=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse --verify -q origin/main 2>/dev/null || echo none)
                 echo "date_base=${mb:-none}" >> "$GITHUB_OUTPUT" ;;
