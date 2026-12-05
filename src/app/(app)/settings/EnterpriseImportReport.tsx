@@ -226,6 +226,8 @@ export default function EnterpriseImportReport({
   const 没变数 = 实体顺序.reduce((a, e) => a + 报告.按类[e].没变, 0);
   const 要写 = 报告.合计.待写 - 没变数;
 
+  const 默认当前 = 改.默认负责人Id ?? 报告.映射.默认负责人.id;
+
   return (
     <Space orientation="vertical" size={14} style={{ display: "flex" }}>
       {报告.提醒.length > 0 && (
@@ -335,7 +337,8 @@ export default function EnterpriseImportReport({
         const 空 = 数("负责人空着"), 错 = 数("负责人对不上");
         if (!空 && !错) return null;
         const 默认Id = 改.默认负责人Id ?? 报告.映射.默认负责人.id;
-        const 谁 = 成员选项.find((o) => o.value === 默认Id)?.label ?? 报告.映射.默认负责人.名;
+        // 默认负责人是停用成员时也带「（已停用）」：和下面下拉同一份选项（补停用成员选项）里取
+        const 谁 = 补停用成员选项(成员选项, 默认Id, 概况.全部成员名).find((o) => o.value === 默认Id)?.label ?? 报告.映射.默认负责人.名;
         const 条数 = [空 && `${空} 条没写负责人`, 错 && `${错} 条负责人对不上`].filter(Boolean).join("、");
         if (!默认Id) {
           return (
@@ -533,8 +536,8 @@ export default function EnterpriseImportReport({
                     size="small"
                     style={{ width: 180 }}
                     disabled={只读}
-                    value={改.默认负责人Id ?? 报告.映射.默认负责人.id}
-                    options={补停用成员选项([{ value: "", label: "不指定（进公海）" }, ...成员选项], 改.默认负责人Id ?? 报告.映射.默认负责人.id, 概况.全部成员名)}
+                    value={默认当前}
+                    options={补停用成员选项([{ value: "", label: "不指定（进公海）" }, ...成员选项], 默认当前, 概况.全部成员名)}
                     onChange={(v) => set改((x) => ({ ...x, 默认负责人Id: v }))}
                   />
                   名下
@@ -550,16 +553,19 @@ export default function EnterpriseImportReport({
                       {
                         title: "我们的成员",
                         width: 220,
-                        render: (_, p) => (
+                        render: (_, p) => {
+                          const 当前 = 改.负责人?.[p.写法] ?? p.成员Id;
+                          return (
                           <Select
                             size="small"
                             style={{ width: 200 }}
                             disabled={只读}
-                            value={改.负责人?.[p.写法] ?? p.成员Id}
-                            options={补停用成员选项([{ value: "", label: "用默认负责人" }, ...成员选项], 改.负责人?.[p.写法] ?? p.成员Id, 概况.全部成员名)}
+                            value={当前}
+                            options={补停用成员选项([{ value: "", label: "用默认负责人" }, ...成员选项], 当前, 概况.全部成员名)}
                             onChange={(v) => 改人(p.写法, v)}
                           />
-                        ),
+                          );
+                        },
                       },
                       { title: "谁认的", width: 80, render: (_, p) => (改.负责人?.[p.写法] !== undefined ? <Tag color="blue">手动</Tag> : p.说明 ? <Tag color={说明色[p.说明]}>{p.说明}</Tag> : null) },
                     ]}
