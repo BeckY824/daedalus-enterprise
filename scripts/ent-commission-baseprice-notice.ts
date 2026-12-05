@@ -22,7 +22,7 @@ async function main() {
   const i = process.argv.indexOf("--since");
   const 日 = i >= 0 ? process.argv[i + 1] : undefined;
   if (!日 || !/^\d{4}-\d{2}-\d{2}$/.test(日) || Number.isNaN(new Date(`${日}T00:00:00+08:00`).getTime())) {
-    console.error("必须给 --since YYYY-MM-DD（北京日期），例：--since 2026-10-30");
+    console.error("必须给 --since YYYY-MM-DD（北京日期），例：--since 2099-01-31");
     process.exit(2);
   }
   const since = new Date(`${日}T00:00:00+08:00`);

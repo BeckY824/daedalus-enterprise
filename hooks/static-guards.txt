@@ -39,4 +39,3 @@ tests/ent-plan-counted-guard.test.ts
 tests/pool-prev-owner-write-guard.test.ts
 tests/src-no-date-literal-guard.test.ts
 tests/date-guard-scope.test.ts
-tests/date-clock-probe.test.ts

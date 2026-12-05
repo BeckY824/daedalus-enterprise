@@ -4,10 +4,15 @@
  *   1. src/**、scripts/** 全部文件：近期日历日期字面量（引号开头的 "2026-12-31"、new Date("2026…")、new Date(2026, …)、Date.UTC(2026…)、Date.parse("2026…")）。
  *   2. migrations/ 里相对 main **新增**的迁移文件：非注释行里的近期日期（已有迁移、迁移文件名里的时间戳不算）。
  *   3. tests/** 里相对 main **新增行**中的近期日期（旧行不管，只拦新写的）。
- * 「近期」= 2025–2039 年。允许：固定远期注入时钟（如 2099-01-01）、明显作反例的 2000-01-01（都在近期范围之外，不命中）。
+ * 写法覆盖：连字符 "2026-12-31"、斜杠 "2026/12/31"、中文「2026年12月31日」（引号内任意位置，含 "截止 2026-12-31" 这种字符串中间）、
+ *   new Date / Date.UTC / Date.parse 构造、年份比较（getFullYear() / getUTCFullYear() 与 ≥2025 的年份用 < > <= >= == != 比较）。
+ * 「近期」= 2025–2098 年。只放过两个约定值：固定远期注入时钟 2099（如 2099-01-01）、明显作反例的 2000-01-01。
+ * 已知不覆盖：毫秒时间戳（如 1798675200000）、Python datetime(2026, …) 写法、变量拼出来的日期。
+ * 已知缺口：同一文件里删一行近期日期再加一行（条数不变）会漏；只看已提交内容（工作区未提交的改动不看）。
  * 测试要「未来 / 过去」：用 vi.setSystemTime(2099-…) 注入时钟、期望按输入日期算；不要写 2026-xx-xx。
  * 白名单：每条 文件 + 行内容片段 + 条数（命中数必须正好等于它，多了少了都红，少了说明该删条目）+ 理由。新增先想能不能改成读 Setting / 注入时钟，不行再登记。
- * 「新增」以 refs/remotes/ent/main（或 origin/main）为基；两个都没有（浅克隆）就跳过 2、3 并在用例名里写明。
+ * 「新增」的基线：环境变量 DATE_GUARD_BASE（CI 由「单测范围」job 算好传下来）优先，其次 refs/remotes/ent/main、origin/main 的 merge-base。
+ * 本地两个都没有（浅克隆）就跳过 2、3 并在用例名里写明；CI（process.env.CI 为真）上取不到基线直接失败，不跳过。
  */
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -15,24 +20,28 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = process.cwd();
-const 年 = "20(?:2[5-9]|3\\d)";
-const 日期 = `${年}-[01]\\d-[0-3]\\d`;
-export const 近期规则 = new RegExp(
-  `["'\`]${日期}|new Date\\(\\s*["'\`]${年}|new Date\\(\\s*${年}\\s*,|Date\\.UTC\\(\\s*${年}|Date\\.parse\\(\\s*["'\`]${年}`,
-);
-const 任意近期日期 = new RegExp(`${日期}|new Date\\(\\s*${年}\\s*,|Date\\.UTC\\(\\s*${年}`);
+const 年 = "20(?:2[5-9]|[3-8]\\d|9[0-8])";
+const 日期 = `${年}(?:-[01]\\d-[0-3]\\d|/[01]?\\d/[0-3]?\\d|年[01]?\\d月[0-3]?\\d日)`;
+const 年份比较 = `get(?:UTC)?FullYear\\(\\)\\s*(?:[<>]=?|[!=]==?)\\s*${年}\\b|\\b${年}\\s*(?:[<>]=?|[!=]==?)\\s*[\\w.]*get(?:UTC)?FullYear\\(`;
+const 构造 = `new Date\\(\\s*["'\`]${年}|new Date\\(\\s*${年}\\s*,|Date\\.UTC\\(\\s*${年}|Date\\.parse\\(\\s*["'\`]${年}|${年份比较}`;
+export const 近期规则 = new RegExp(`["'\`][^"'\`]*${日期}|${构造}`);
+const 任意近期日期 = new RegExp(`${日期}|${构造}`);
 const 注释行 = /^\s*(\/\/|\*|\/\*|#|--)/;
 
 type 白名单项 = { 文件: string; 含: string; 条数: number; 理由: string };
 const 白名单: 白名单项[] = [
-  { 文件: "src/lib/enterprise/cn-workday.ts", 含: '"2026-', 条数: 8, 理由: "国务院 2026 放假 / 调休安排表，是数据不是逻辑；每年发新表时按年追加" },
-  { 文件: "src/lib/enterprise/cn-workday.ts", 含: '"2027-', 条数: 8, 理由: "国务院 2027 放假 / 调休安排表（同上）" },
+  { 文件: "src/lib/enterprise/cn-workday.ts", 含: '"2026-', 条数: 8, 理由: "表外年份回落周一到周五，缺节假日表的年() 提前一年在设置页告警；每年按国务院通知人工追加，同时把条数 +1 条目（本条 2026 年表）" },
+  { 文件: "src/lib/enterprise/cn-workday.ts", 含: '"2027-', 条数: 8, 理由: "表外年份回落周一到周五，缺节假日表的年() 提前一年在设置页告警；每年按国务院通知人工追加，同时把条数 +1 条目（本条 2027 年表）" },
   { 文件: "src/lib/mcp/rpc.ts", 含: '"2025-06-18"', 条数: 1, 理由: "MCP 协议版本串，不是日期逻辑、不构造 Date" },
-  { 文件: "src/lib/research/providers.ts", 含: 'published: "2026-10-01"', 条数: 1, 理由: "调研 mock 数据里一条文献的发表日，只作展示 / 排序样例，不参与判定" },
   { 文件: "scripts/backfill-direct-assign-202611.cjs", 含: "Date.UTC(2026", 条数: 2, 理由: "一次性回填脚本，按 2026-11 月窗口回填历史数据（已跑完，留档）；不是自动生效逻辑" },
   { 文件: "scripts/ent-x147-record-only-backfill.ts", 含: "Date.UTC(2026", 条数: 1, 理由: "一次性回填脚本，留痕起点是历史事实（已跑完，留档）" },
   { 文件: "scripts/make-ent-import-sample-platforms.py", 含: '"2026-', 条数: 3, 理由: "生成导入样例 Excel 的造数脚本，日期只是样例内容，不进产品运行" },
   { 文件: "scripts/make-ent-import-sample.py", 含: '"2026-', 条数: 2, 理由: "生成导入样例 Excel 的造数脚本（同上）" },
+  { 文件: "scripts/make-ent-import-sample-platforms.py", 含: '"2026/', 条数: 3, 理由: "同上：样例 Excel 里测斜杠日期写法的单元格内容" },
+  { 文件: "scripts/make-ent-import-sample.py", 含: '"2026/', 条数: 1, 理由: "同上：样例 Excel 里测斜杠日期写法的单元格内容" },
+  { 文件: "scripts/make-ent-import-sample.py", 含: "2026年12月1日", 条数: 1, 理由: "同上：样例说明文字里列举的日期写法示例" },
+  { 文件: "scripts/make-xlsx-fixtures.py", 含: '"2026/10/1"', 条数: 1, 理由: "生成测试用 xlsx 夹具的造数脚本，单元格内容是斜杠日期写法样例，不进产品运行" },
+  { 文件: "scripts/ent-alert-selftest.sh", 含: "tel-2026-11-19", 条数: 1, 理由: "告警自测脚本：和它注入的固定时钟（BASE=…Z）配套的遥测文件名，不是自动生效逻辑；脚本里的 BASE 和 run 参数是裸日期串，不在引号里、不在本规则范围" },
 ];
 
 function 副本git(args: string[]): string {
@@ -41,6 +50,8 @@ function 副本git(args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 function 基线(): string | null {
+  const 环境 = process.env.DATE_GUARD_BASE?.trim();
+  if (环境) return 环境 === "none" ? null : 环境;
   for (const r of ["refs/remotes/ent/main", "refs/remotes/origin/main"]) {
     try {
       return 副本git(["merge-base", r, "HEAD"]).trim();
@@ -64,7 +75,8 @@ function 全部文件(dir: string, 后缀: RegExp, 出: string[] = []): string[]
 export function 扫描(行们: string[], 规则: RegExp): number[] {
   const 出: number[] = [];
   行们.forEach((行, i) => {
-    if (!注释行.test(行) && 规则.test(行)) 出.push(i + 1);
+    // 行尾 // 注释不算（前面要有空白，免得误伤 https://）
+    if (!注释行.test(行) && 规则.test(行.replace(/\s\/\/.*$/, ""))) 出.push(i + 1);
   });
   return 出;
 }
@@ -87,12 +99,25 @@ function 对白名单(命中: Map<string, string[]>): { 未登记: string[]; 条
 
 describe("守卫能认出违规写法、放过允许写法", () => {
   it("近期日期命中", () => {
-    for (const 例 of ['const a = "2026-12-31";', "new Date('2027-01-01T00:00:00Z')", "new Date(2026, 0, 1)", "Date.UTC(2030, 0, 1)", 'Date.parse("2026-01-01")']) {
+    for (const 例 of [
+      'const a = "2026-12-31";',
+      "new Date('2027-01-01T00:00:00Z')",
+      "new Date(2026, 0, 1)",
+      "Date.UTC(2030, 0, 1)",
+      'Date.parse("2026-01-01")',
+      'const a = "2026/12/31";', // 斜杠
+      'const a = "2026年12月31日";', // 中文
+      'const a = "截止 2026-12-31 前";', // 字符串中间
+      "if (d.getFullYear() >= 2026) x();", // 年份比较
+      "if (new Date().getUTCFullYear() === 2030) x();",
+      "if (2026 <= now.getFullYear()) x();",
+      'const a = "2098-01-01";', // 近期范围到 2098
+    ]) {
       expect(近期规则.test(例), 例).toBe(true);
     }
   });
   it("固定远期 2099 / 反例 2000 / 动态日期 / 协议串之外的写法不命中", () => {
-    for (const 例 of ['new Date("2099-01-01T00:00:00Z")', 'new Date("2000-01-01")', "new Date(v)", "Date.UTC(y, m, 1)", "const n = 20260;"]) {
+    for (const 例 of ['new Date("2099-01-01T00:00:00Z")', 'new Date("2000-01-01")', "new Date(v)", "Date.UTC(y, m, 1)", "const n = 20260;", "if (d.getFullYear() > y) x();", "if (d.getFullYear() === 2099) x();", 'const a = "2099/01/01";']) {
       expect(近期规则.test(例), 例).toBe(false);
     }
   });
@@ -122,6 +147,12 @@ describe("src/** 和 scripts/** 不写死近期日期（白名单除外）", () 
 const 基 = 基线();
 const 有基 = 基 !== null;
 
+describe("CI 上必须有基线", () => {
+  it("process.env.CI 为真时取不到基线就失败（不许悄悄跳过新增检查）", () => {
+    if (process.env.CI) expect(基, "CI 上没拿到基线：看 ci.yml 的 date_base 输出和 unit job 的 DATE_GUARD_BASE").not.toBeNull();
+  });
+});
+
 describe(`新增迁移文件不写近期日期${有基 ? "" : "（无 main 基线，跳过）"}`, () => {
   it.skipIf(!有基)("相对 main 新增的 migrations/*.sql 非注释行没有近期日期", () => {
     const 新增 = 副本git(["diff", "--name-only", "--diff-filter=A", `${基}`, "HEAD", "--", "migrations"])
@@ -143,7 +174,7 @@ describe(`tests/** 新增行不写近期日期${有基 ? "" : "（无 main 基�
     let 文件 = "";
     for (const 行 of diff.split("\n")) {
       if (行.startsWith("+++ b/")) 文件 = 行.slice(6);
-      else if (行.startsWith("+") && !行.startsWith("+++") && 任意近期日期.test(行)) {
+      else if (行.startsWith("+") && !行.startsWith("+++") && !注释行.test(行.slice(1)) && 任意近期日期.test(行)) {
         if (文件 === "tests/date-guard-scope.test.ts") continue; // 本守卫自己的反例
         坏.push(`${文件}: ${行.slice(1).trim().slice(0, 100)}`);
       }

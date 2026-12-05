@@ -57,6 +57,8 @@ jobs:
     outputs:
       mode: ${{ steps.pick.outputs.mode }}
       shards: ${{ steps.pick.outputs.shards }}
+      # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；取不到写 none（只允许推送首次 / 强推时）
+      date_base: ${{ steps.pick.outputs.date_base }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -69,19 +71,22 @@ jobs:
       - id: pick
         env:
           BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
         # 最后一行打范围标记（部署脚本认）：全套 = 这一轮和推 main 完全一样；牵连 = 单测只跑牵连的；
         # 单测全套 = related-tests 自己退回了全套，但 E2E 仍按 PR 设置（--max-failures=2），部署脚本不认它。
         # 标记用 ${scope} 拼出来，日志里回显的脚本原文就不会被认成标记；测试代码树 = 这一轮实际测的代码（PR 是和 base 的合并结果）
         run: |
           if [ "${{ github.event_name }}" != pull_request ]; then
+            case "$PUSH_BEFORE" in ""|0000000000000000000000000000000000000000) echo "date_base=none" >> "$GITHUB_OUTPUT" ;; *) echo "date_base=$PUSH_BEFORE" >> "$GITHUB_OUTPUT" ;; esac
             echo "mode=full" >> "$GITHUB_OUTPUT"; echo "推送：全套"; scope=全套; echo "CI范围=${scope}"; exit 0
           fi
           tree=$(git rev-parse 'HEAD^{tree}')
+          git fetch -q origin "$BASE_REF"
+          echo "date_base=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
           if [ "$ENT_CI_FULL" = true ]; then
             echo "mode=full" >> "$GITHUB_OUTPUT"; echo "PR 全套（标签 full-ci 或 hotfix/ 分支）：单测不筛、E2E 不提前停，和推 main 一样"
             scope=全套; echo "CI范围=${scope} 测试代码树=${tree}"; exit 0
           fi
-          git fetch -q origin "$BASE_REF"
           node scripts/ci/related-tests.mjs select --base "$(git merge-base FETCH_HEAD HEAD)" --shards 8
           if grep -q '^mode=full$' "$GITHUB_OUTPUT"; then scope=单测全套; else scope=牵连; fi
           echo "CI范围=${scope} 测试代码树=${tree}"
@@ -112,6 +117,10 @@ jobs:
           echo "run=true" >> "$GITHUB_OUTPUT"; echo "args=$files" >> "$GITHUB_OUTPUT"; echo "相关模式：$files"
       - uses: actions/checkout@v4
         if: steps.scope.outputs.run == 'true'
+      # 日期守卫要和基线提交比「新增」：只单独拉这一个提交（depth=1），比 fetch-depth: 0 拉全史省时；差异按两棵树比，不需要历史
+      - name: 拉日期守卫基线提交
+        if: steps.scope.outputs.run == 'true' && needs.select.outputs.date_base != 'none'
+        run: git fetch -q --depth=1 origin "${{ needs.select.outputs.date_base }}"
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.run == 'true'
         with:
@@ -145,6 +154,7 @@ jobs:
         run: npx vitest run ${{ steps.scope.outputs.args }} --passWithNoTests --reporter=dot --reporter=json --outputFile.json=test-results/vitest-timing-${{ matrix.shard }}.json
         env:
           TZ: Asia/Shanghai
+          DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
       # 下面两步只看耗时，自己出错不许把这一片变红
       - name: 最慢的 20 个测试文件
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
