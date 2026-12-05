@@ -4,6 +4,8 @@
  * 待认领条件 是同步取用的 Prisma where，不能每次 await 读库，所以由 settings.ts 读库时顺手换上（loadAll 之后），instrumentation.register 启动时预读一次。
  * 只有常量和取值，不碰 prisma（settings.ts 引它，不能成环）。
  * 读不到 = null：补建那支、卡着那支都不启用（等于取不到任何项目）并记一次日志，不会把条件放宽成「全算待认领」。
+ * 影响面：读不到期间这些项目不算待认领，计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算。
+ * 库里删掉键不会清掉进程里已换上的值，重启后才变 null。
  */
 export const 补建起点key = "enterprise.pending_claim_since";
 export const 卡着起点key = "enterprise.pending_claim_stuck_since";
@@ -49,7 +51,7 @@ function 取(哪: "补建" | "卡着", key: string): Date | null {
   const v = s[哪];
   if (!v && !s.提醒过.has(哪)) {
     s.提醒过.add(哪);
-    console.warn(`[待认领] Setting ${key} 没读到，「${哪}」那一支先不启用（不当待认领）；部署迁移会补这一项`);
+    console.warn(`[待认领] Setting ${key} 没读到，「${哪}」那一支先不启用（不当待认领）；期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算；部署迁移会补这一项`);
   }
   return v;
 }

@@ -487,8 +487,9 @@ describe("P-转-49 公司自定放假日 / 补班日", () => {
   });
 
   it("补读交接起日读库失败：10 秒内只读一次、只打一次日志，不推后 上次读", async () => {
+    const 起 = Date.now(); // 以真实时刻为基准推算，不写死会失效的日期
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2099-01-01T00:00:00Z"));
+    vi.setSystemTime(new Date(起));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const 读 = vi.spyOn(await import("@/lib/settings"), "getSetting").mockRejectedValue(new Error("SQLITE_BUSY"));
     try {
@@ -503,13 +504,14 @@ describe("P-转-49 公司自定放假日 / 补班日", () => {
       expect(读.mock.calls.length).toBe(首次); // 10 秒内不再读库
       expect(err).toHaveBeenCalledTimes(1);
       expect(是工作日("2026-11-25")).toBe(false); // 刚设的放假日还在
-      vi.setSystemTime(new Date("2099-01-01T00:00:11Z"));
+      vi.setSystemTime(new Date(起 + 11_000));
       await 刷新公司自定日(); // 过了 10 秒：再试一次
       expect(读.mock.calls.length).toBeGreaterThan(首次);
     } finally {
       读.mockRestore();
       err.mockRestore();
       vi.useRealTimers();
+      await 刷新公司自定日(true); // 复位：「上次读 / 读失败于」不留在假时钟的时刻，后面不强制的刷新照常读库
     }
   });
 

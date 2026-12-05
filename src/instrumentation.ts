@@ -17,11 +17,19 @@ export async function register() {
   if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
   if (process.env.CRM_ENTERPRISE !== "1") return;
   // 待认领两个沟通起点存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
-  try {
+  // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
+  const 预读起点 = async () => {
     const { 待认领起点们key } = await import("./lib/project/pending-claim-start");
     await (await import("./lib/settings")).设置原值们(待认领起点们key);
-  } catch (e) {
-    console.error("[待认领] 启动时读起点设置失败，之后第一次读设置时再换上", e);
+  };
+  try {
+    await 预读起点();
+  } catch {
+    try {
+      await 预读起点();
+    } catch (e) {
+      console.error("[待认领] 启动时读起点设置失败（已重试一次），之后第一次读设置时再换上；期间待认领项目不算待认领、计入持有 / 在跟", e);
+    }
   }
   // 多进程（11-16）：钟和老数据活只许一个进程跑。CRM_JOBS=0 的不跑；开着的先占「jobs」跨进程锁，占不到也不跑（lib/jobs.ts）
   const { 起后台任务 } = await import("./lib/jobs");

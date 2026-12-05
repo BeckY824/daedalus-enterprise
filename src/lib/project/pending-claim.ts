@@ -27,7 +27,8 @@ const 不算沟通的类型 = ["TASK", "REMIND"];
  */
 export function 补建待认领条件(): Prisma.ProjectWhereInput {
   const 起点 = 取补建起点();
-  // 读不到起点：这一支取不到任何项目（id in [] 恒假，放进 NOT 里恒真），不会放宽成「全算待认领」
+  // 读不到起点：这一支取不到任何项目（id in [] 恒假，放进 NOT 里恒真），不会放宽成「全算待认领」。
+  // 影响面：期间这些项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   if (!起点) return { id: { in: [] } };
   return {
     importBatch: { not: null, equals: 补建批次 },
