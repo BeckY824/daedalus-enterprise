@@ -70,11 +70,11 @@ describe("名单 = 点得进详情的", () => {
     expect(await 进得去(下属, 链外的)).toBe(true);
   });
 
-  it("市场部门里的销售：自己建的、已分给同事的不列（详情 404）；自己负责的照列", async () => {
+  it("市场部门里的销售（E-857 / E-858：销售不是市场成员）：自己建的、已分给同事的不列、点不进；自己负责的照列", async () => {
     const 分出去的 = await 项目("分出去的", 同事, 市场部销售);
     await 项目("自己的", 市场部销售);
     expect(await 进得去(市场部销售, 分出去的)).toBe(false);
-    expect(await 名单(市场部销售)).toEqual(["自己的"]);
+    expect((await 名单(市场部销售)).sort()).toEqual(["自己的"]);
     // 同事是负责人，照列
     expect(await 名单(同事)).toEqual(["分出去的"]);
   });
@@ -91,12 +91,12 @@ describe("名单 = 点得进详情的", () => {
   });
 
   it("先筛后截：前面混着点不进的，名单照样满 项目上限 个，排在第 项目上限+1 名以后的可见行补上来", async () => {
-    // 市场部门里的销售：最近改过的 10 个是自己建、分给同事的（点不进），再往后是自己负责的 项目上限+3 个
+    // 市场部门里的销售：最近改过的 10 个是同事建、同事负责的（点不进；自己建的分给同事的 E-846 起点得进，不再算），再往后是自己负责的 项目上限+3 个
     const 同事客户 = (await prisma.customer.create({ data: { name: "同事客户", phone: "13900009998", salesOwnerId: 同事.id } })).id;
     const 自己客户 = (await prisma.customer.create({ data: { name: "自己客户", phone: "13900009999", salesOwnerId: 市场部销售.id } })).id;
     const 基 = Date.parse("2026-11-01T00:00:00Z");
     const 分出去 = 10, 自己 = 项目上限 + 3;
-    await prisma.project.createMany({ data: Array.from({ length: 分出去 }, (_, i) => ({ name: `分出去-${i}`, customerId: 同事客户, ownerId: 同事.id, creatorId: 市场部销售.id, updatedAt: new Date(基 + (自己 + 分出去 - i) * 60_000) })) });
+    await prisma.project.createMany({ data: Array.from({ length: 分出去 }, (_, i) => ({ name: `分出去-${i}`, customerId: 同事客户, ownerId: 同事.id, creatorId: 同事.id, updatedAt: new Date(基 + (自己 + 分出去 - i) * 60_000) })) });
     await prisma.project.createMany({ data: Array.from({ length: 自己 }, (_, i) => ({ name: `自己-${String(i).padStart(3, "0")}`, customerId: 自己客户, ownerId: 市场部销售.id, creatorId: 市场部销售.id, updatedAt: new Date(基 + (自己 - i) * 60_000) })) });
     const r = await 以谁的身份(市场部销售.id, () => 读名单项目(市场部销售, 字典of(true)));
     expect(r.rows.length).toBe(项目上限);

@@ -5,6 +5,7 @@
  * 部门层数、成环的上级、接口直调塞进来的别的字段都挡住；写成了留一条操作记录。
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "a@x", role: "ADMIN", title: "", avatar: null },
@@ -185,7 +186,7 @@ describe("规则开关", () => {
     const 链 = await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: p.id } });
     expect(链).toMatchObject({ since: 旧, overdueAt: 旧 });
     expect(链.stoppedAt!.getTime()).toBeGreaterThanOrEqual(开前);
-    const 生效 = new Date(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: 超时转生效key } })).value));
+    const 生效 = new Date(businessValueOf(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: 超时转生效key } })).value)));
     expect(生效.getTime()).toBeGreaterThanOrEqual(开前);
     expect((await 记录()).at(-1)!.summary).toBe("打开规则「超时未跟进自动转」，只对打开以后新分配的线索计时（1 条在计时的停下）");
   });

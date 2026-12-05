@@ -14,6 +14,7 @@ import { 仅记录用的 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -72,13 +73,13 @@ export async function 缺沟通of(范围: 范围, 我?: 谁): Promise<缺沟通>
       where,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: 缺沟通最多,
-      select: { id: true, name: true, node: true, ownerId: true, createdAt: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, node: true, ownerId: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]);
   const 叫 = await 叫们(们.map((p) => p.ownerId));
   return {
     总数,
-    行: await 直达(我, 们.map((p) => ({ id: p.id, 名: p.name, 客户: p.customer ? 客户显名(p.customer) : "—", 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 建于: p.createdAt.toISOString() }))),
+    行: await 直达(我, 们.map((p) => ({ id: p.id, 名: 公海名打码(p.name, !!p.customer?.pool), 客户: p.customer ? 公海名打码(客户显名(p.customer), !!p.customer.pool) : "—", 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 建于: p.createdAt.toISOString() }))),
   };
 }
 
@@ -128,8 +129,8 @@ export async function 复盘概况of(
   const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
-    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件] }) }),
-    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的, ...待认领条件 }) }),
+    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件()] }) }),
+    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的, ...待认领条件() }) }),
     复盘待办计数(范围, now),
     卡点分布of(me),
     prisma.project.findMany({

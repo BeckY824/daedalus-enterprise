@@ -72,7 +72,7 @@ beforeAll(async () => {
   乙 = (await raw.customer.create({ data: { name: "QA-B的客户乙", phone: "13800001722", salesOwnerId: 销售B } })).id;
   乙的商机 = (await raw.opportunity.create({ data: { name: "QA-乙的商机", customerId: 乙, ownerId: 销售B } })).id;
   A的项目 = (await raw.project.create({ data: { name: "QA-A的项目", customerId: 甲, ownerId: 销售A, creatorId: 销售A } })).id;
-  A的关联项目 = (await raw.project.create({ data: { name: "QA-A负责的乙项目", customerId: 乙, ownerId: 销售A, creatorId: 销售B, result: "won" } })).id;
+  A的关联项目 = (await raw.project.create({ data: { name: "QA-A负责的乙项目", customerId: 乙, ownerId: 销售A, creatorId: 销售A, result: "won" } })).id;
   B的项目 = (await raw.project.create({ data: { name: "QA-B的项目", customerId: 乙, ownerId: 销售B, creatorId: 销售B } })).id;
   B的公海项目 = (await raw.project.create({ data: { name: "QA-B的公海项目", customerId: 乙, ownerId: 销售B, creatorId: 销售B, pooledAt: new Date() } })).id;
   for (const p of [A的关联项目, B的项目, B的公海项目]) await raw.projectCustomer.create({ data: { projectId: p, customerId: 甲, roles: '["监理方"]' } });

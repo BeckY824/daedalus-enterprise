@@ -24,10 +24,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 加天 } from "@/lib/enterprise/tri-state";
 
+/** 起算日显式注入组织规则（代码里没有默认起算日，12-05） */
 const 起 = "2026-11-01";
 /** 起算日后第 n 天的北京 00:10 */
 const 第 = (n: number) => new Date(`${加天(起, n)}T00:10:00+08:00`);
-const 开三态 = (补: Partial<组织规则> = {}): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true }, ...补 });
+const 开三态 = (补: Partial<组织规则> = {}): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true }, ...补 });
 
 let 乙: string, 丙: string, 客户: string;
 
@@ -55,7 +56,7 @@ afterEach(() => {
 
 describe("开关", () => {
   it("三态关着：这一段完全不跑，夜扫回 null、一行钟和留痕都不建", async () => {
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: false } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: false } });
     expect(await 三态夜扫(第(100))).toBeNull();
     expect(await 夜里扫三态(第(100))).toBeNull();
     expect(await prisma.entCustomerClock.count()).toBe(0);

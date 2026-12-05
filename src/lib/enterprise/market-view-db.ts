@@ -1,14 +1,16 @@
 /** 市场视角的读库部分：认人、圈、等我拍板的市场复核。规矩在 market-view.ts */
+import { 创建人算市场成员 } from "./creator-market";
 import { cache } from "react";
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看已删 } from "./soft-delete-core";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
-import { 能市场复核, 市场复核要读的, type 组织 } from "./org-core";
+import { 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
 import { 并入留下项目 } from "./visibility";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
@@ -56,17 +58,20 @@ export async function 等我复核的(我: string, org: 组织, projectIds?: str
  * 详情页、收藏、搜索、提醒链接问：这条我（市场视角）是不是只能在列表看进度、不能进详情。不是市场视角 = false。
  * p 不传就自己查（负责人、公海、我是不是已加入）
  */
-export async function 市场进不了详情(我: string, projectId: string, p?: { ownerId: string; pooledAt: Date | null; 已加入?: readonly string[] }): Promise<boolean> {
+export async function 市场进不了详情(我: string, projectId: string, p?: { ownerId: string; pooledAt: Date | null; 已加入?: readonly string[]; creatorId?: string | null }): Promise<boolean> {
   const 身份 = await 读市场身份(我);
   if (!身份) return false;
+  // 自己建的项目一定能进详情（只读，E-846）：传了创建人就直接认，没传的下面查
+  if (p?.creatorId === 我 && 创建人算市场成员(身份.org, 我)) return false;
   const 项 = p ?? await 看全部(async () => {
     const r = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { ownerId: true, pooledAt: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
+      select: { ownerId: true, pooledAt: true, creatorId: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
     });
-    return r ? { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: r.members.map((m) => m.userId) } : null;
+    return r ? { ownerId: r.ownerId, pooledAt: r.pooledAt, creatorId: r.creatorId, 已加入: r.members.map((m) => m.userId) } : null;
   });
   if (!项) return false;
+  if (项.creatorId === 我 && 创建人算市场成员(身份.org, 我)) return false;
   const 复核 = (await 等我复核的(我, 身份.org, [projectId])).has(projectId);
   return 市场挡详情(身份.org, 我, 身份.成员集, 项, 复核);
 }
@@ -77,14 +82,14 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
   if (!身份 || !projectIds.length) return new Set();
   const ids = [...new Set(projectIds)];
   // 分段查（F-057）：公海页一屏可带上千个项目，整串 in 过 SQLite 参数上限
-  const 行: { id: string; ownerId: string; pooledAt: Date | null; members: { userId: string }[] }[] = [];
+  const 行: { id: string; ownerId: string; pooledAt: Date | null; creatorId: string; members: { userId: string }[] }[] = [];
   const 复核 = new Set<string>();
   for (let i = 0; i < ids.length; i += 400) {
     const 段 = ids.slice(i, i + 400);
     const [r, f] = await Promise.all([
       看全部(() => prisma.project.findMany({
         where: { id: { in: 段 } },
-        select: { id: true, ownerId: true, pooledAt: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
+        select: { id: true, ownerId: true, pooledAt: true, creatorId: true, members: { where: { userId: 我, inviteStatus: "JOINED" }, select: { userId: true } } },
       })),
       等我复核的(我, 身份.org, 段),
     ]);
@@ -93,6 +98,7 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
   }
   const out = new Set<string>();
   for (const r of 行) {
+    if (r.creatorId === 我 && 创建人算市场成员(身份.org, 我)) continue;
     if (市场挡详情(身份.org, 我, 身份.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: r.members.map((m) => m.userId) }, 复核.has(r.id))) out.add(r.id);
   }
   return out;
@@ -128,7 +134,7 @@ export async function 被遮项目们(我: { id: string; role?: string | null },
     if (r.pooledAt) continue;
     const 挡 = 身.种 === "市场"
       ? 市场挡详情(身.org, 我.id, 身.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: p.已加入 }, 复核!.has(r.id))
-      : !能看项目(我, p, 身.org);
+      : !能看项目(我, { ...p, creatorId: null }, 身.org); // 去掉创建人那条路径：E-846 只给项目详情，客户页沟通照 P-看-20 遮
     if (挡) out.add(r.id);
   }
   return out;
@@ -172,5 +178,94 @@ export async function 被遮的沟通们(我: { id: string; role?: string | null
   const 自己的 = new Set(本人记的.map((x) => x.id));
   const 遮 = await 被遮项目们(我, 挂.map((x) => x.projectId));
   for (const x of 挂) if (遮.has(x.projectId) && !自己的.has(x.followUpId)) out.add(x.followUpId);
+  // E-745：有市场角色的人对自己（市场管理含直属下级）创建的客户不遮非导入沟通；导入旧跟进保持基线不变
+  if (out.size) {
+    const 创建人们 = await 市场可全看创建人们(我.id);
+    if (创建人们) {
+      const 遮ids = [...out];
+      const 跟进们 = await 分段查(遮ids, (段) => 看全部(() => 看已删(() => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } }))));
+      const 客户ids = [...new Set(跟进们.map((f) => f.customerId))];
+      const 创们 = await 分段查(客户ids, (段) => 看全部(() => defaultClient.customerCreator.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, userId: true } })));
+      const 全看客 = new Set(创们.filter((c) => 创建人们.has(c.userId)).map((c) => c.customerId));
+      const 候选ids = 跟进们.filter((f) => 全看客.has(f.customerId)).map((f) => f.id);
+      if (候选ids.length) {
+        const 导入 = await 是导入旧跟进们(候选ids);
+        for (const id of 候选ids) if (!导入.has(id)) out.delete(id);
+      }
+    }
+  }
   return out;
+}
+
+/**
+ * Even E-745：有市场角色的人（渠道运营 channel_ops、市场管理 marketing_mgr，复用 是市场成员of + P-看-04 实线下属 1 级）
+ * 对自己（市场管理含直属下级）创建的客户，返回允许全看客户名下沟通和项目历史的创建人集合；不是市场成员 = null。
+ */
+export const 市场可全看创建人们 = cache(async (我: string): Promise<Set<string> | null> => {
+  if (!企业版()) return null;
+  const org = await 读组织();
+  if (!是市场成员of(org, 我)) return null;
+  const 们 = new Set([我]);
+  if (管理员类别们of(org, 我).has("市场管理")) {
+    for (const sub of 实线下属(org, 我, 1)) 们.add(sub);
+  }
+  return 们;
+});
+
+/** 这位市场成员能不能全看这位客户名下（非导入）沟通与项目历史（Even E-745） */
+export const 是市场创建全看客户 = cache(async (我: string, customerId: string): Promise<boolean> => {
+  const 创建人们 = await 市场可全看创建人们(我);
+  if (!创建人们) return false;
+  const c = await 看全部(() => defaultClient.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }));
+  return !!c && 创建人们.has(c.userId);
+});
+
+/**
+ * 认出「导入带进来的旧跟进」（enterprise-import/apply.ts 写进来的）：
+ * 对照表 EntExternalRef（entity = followup）或导入记录 EntImportRow（entity = followup, kind = create）。
+ * 两张表都有 (entity, targetId) 索引（prisma/schema.prisma）。
+ */
+export async function 是导入旧跟进们(followUpIds: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const ids = [...new Set(followUpIds)];
+  if (!ids.length) return out;
+  const [refs, rows] = await Promise.all([
+    分段查(ids, (段) => 看全部(() => defaultClient.entExternalRef.findMany({ where: { entity: "followup", targetId: { in: 段 } }, select: { targetId: true } }))),
+    分段查(ids, (段) => 看全部(() => defaultClient.entImportRow.findMany({ where: { entity: "followup", kind: "create", targetId: { in: 段 } }, select: { targetId: true } }))),
+  ]);
+  for (const r of refs) out.add(r.targetId);
+  for (const r of rows) out.add(r.targetId);
+  return out;
+}
+
+/** 某位客户名下非导入的跟进 id（没删的；按 customerId + deletedAt 索引 + 两张导入表索引） */
+export async function 客户非导入跟进ids(customerId: string): Promise<string[]> {
+  const rows = await 看全部(() => defaultClient.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT f."id" AS id FROM "FollowUp" f
+     WHERE f."customerId" = ?
+       AND f."deletedAt" IS NULL
+       AND NOT EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
+       AND NOT EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")`,
+    customerId,
+  ));
+  return rows.map((r) => r.id);
+}
+
+/** 这几位创建人名下客户的所有非导入跟进 id（没删的；跨客户 AI 条件用） */
+export async function 创建人们客户非导入跟进ids(creatorIds: readonly string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const 段 of 分片(creatorIds, 400)) {
+    const 占位 = 段.map(() => "?").join(", ");
+    const rows = await 看全部(() => defaultClient.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT f."id" AS id FROM "FollowUp" f
+       JOIN "CustomerCreator" cc ON cc."customerId" = f."customerId"
+       WHERE cc."userId" IN (${占位})
+         AND f."deletedAt" IS NULL
+         AND NOT EXISTS (SELECT 1 FROM "EntExternalRef" r WHERE r."entity" = 'followup' AND r."targetId" = f."id")
+         AND NOT EXISTS (SELECT 1 FROM "EntImportRow" ir WHERE ir."entity" = 'followup' AND ir."kind" = 'create' AND ir."targetId" = f."id")`,
+      ...段,
+    ));
+    for (const r of rows) out.push(r.id);
+  }
+  return [...new Set(out)];
 }

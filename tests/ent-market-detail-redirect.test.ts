@@ -77,7 +77,8 @@ describe("市场成员打开已分给销售的项目", () => {
     const 名 = "华东 A&B 采购/二期";
     const id = await 项目(名, 小王, 小市);
     const 去 = `REDIRECT:/customers?q=${encodeURIComponent(名)}&hl=${encodeURIComponent(id)}`;
-    expect(await 打开(小市, id)).toBe(去);
+    // E-846：建的人（小市）自己建的项目永远能只读打开，不再跳客户页；他的实线上级照旧被挡
+    expect(await 打开(小市, id)).toBe("OK");
     expect(await 打开(主管, id)).toBe(去);
   });
 

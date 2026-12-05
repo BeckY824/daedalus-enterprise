@@ -31,6 +31,7 @@ import { 放回公海, 领取公海项目 } from "@/lib/project/db";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 北京时刻 } from "./helpers/beijing-date";
 import {
   客户公海属性, 规整公海属性, 公海属性们, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 多次退回起, 规整排序,
   客户定状态, 进程格, 拆退回原因, 归池, 进程显示项目, 项目行属性, 没项目进程, 并客户池, 要选退回原因提示, 快捷们, type 公海行,
@@ -500,16 +501,16 @@ describe("项目行", () => {
     const 晚 = await 项目(乙.id, c, { phase: "商机", node: "需求确认" });
     const 中 = await 项目(乙.id, c, { phase: "线索", node: "潜客培育" });
     expect(await 放回公海(乙, 早)).toEqual({ ok: true });
-    await prisma.project.update({ where: { id: 早 }, data: { pooledAt: new Date("2026-10-01T00:00:00Z") } });
+    await prisma.project.update({ where: { id: 早 }, data: { pooledAt: 北京时刻("2026-10-01 08:00") } });
     expect(await 放回公海(乙, 中)).toEqual({ ok: true });
-    await prisma.project.update({ where: { id: 中 }, data: { pooledAt: new Date("2026-10-02T00:00:00Z") } });
+    await prisma.project.update({ where: { id: 中 }, data: { pooledAt: 北京时刻("2026-10-02 08:00") } });
     expect(await 放回公海(乙, 晚)).toEqual({ ok: true });
-    await prisma.project.update({ where: { id: 晚 }, data: { pooledAt: new Date("2026-10-03T00:00:00Z") } });
+    await prisma.project.update({ where: { id: 晚 }, data: { pooledAt: 北京时刻("2026-10-03 08:00") } });
     // 另一位客户池客户只有一个项目：不并，就是那行项目行
     const c2 = await 客户(乙.id);
     const 单 = await 项目(乙.id, c2, { phase: "线索", node: "潜客培育" });
     expect(await 放回公海(乙, 单)).toEqual({ ok: true });
-    await prisma.project.update({ where: { id: 单 }, data: { pooledAt: new Date("2026-09-01T00:00:00Z") } });
+    await prisma.project.update({ where: { id: 单 }, data: { pooledAt: 北京时刻("2026-09-01 08:00") } });
     const 页 = await 读公海页(丙, {}, 1, 20);
     expect(页.总数).toBe(2);
     expect(页.属性数).toEqual({ 全部: 2, 线索池: 0, 商机池: 0, 订单池: 0, 客户池: 2 });
@@ -596,22 +597,22 @@ describe("按阶段分池在库里走一遍", () => {
     const 没项目 = await 客户(乙.id); 线索们.push(没项目);
     // 多项目：线索进行中 + 订单已交付 → 没结束的优先 → 线索池；格子里写定状态那个，悬停有每个项目
     const 多项目 = await 客户(乙.id);
-    await 项目(乙.id, 多项目, { phase: "订单", node: "签约", result: "成功交付", closedAt: new Date(), createdAt: new Date("2026-10-01T00:00:00Z") });
-    await 项目(乙.id, 多项目, { phase: "线索", node: "潜客培育", createdAt: new Date("2026-10-02T00:00:00Z") });
+    await 项目(乙.id, 多项目, { phase: "订单", node: "签约", result: "成功交付", closedAt: new Date(), createdAt: 北京时刻("2026-10-01 08:00") });
+    await 项目(乙.id, 多项目, { phase: "线索", node: "潜客培育", createdAt: 北京时刻("2026-10-02 08:00") });
     线索们.push(多项目);
     // 11-11 跟进：进程格写最新创建的项目，归池仍从低往高
     const 新订单 = await 客户(乙.id);
-    await 项目(乙.id, 新订单, { phase: "线索", node: "线索验证", createdAt: new Date("2026-10-01T00:00:00Z") });
-    await 项目(乙.id, 新订单, { phase: "订单", node: "生产备货", createdAt: new Date("2026-10-02T00:00:00Z") });
+    await 项目(乙.id, 新订单, { phase: "线索", node: "线索验证", createdAt: 北京时刻("2026-10-01 08:00") });
+    await 项目(乙.id, 新订单, { phase: "订单", node: "生产备货", createdAt: 北京时刻("2026-10-02 08:00") });
     线索们.push(新订单);
     const 都结束 = await 客户(乙.id);
-    await 项目(乙.id, 都结束, { phase: "商机", node: "需求确认", result: "丢单", closedAt: new Date(), createdAt: new Date("2026-10-01T00:00:00Z") });
-    await 项目(乙.id, 都结束, { phase: "线索", node: "线索验证", result: "线索流失", closedAt: new Date(), createdAt: new Date("2026-10-02T00:00:00Z") });
+    await 项目(乙.id, 都结束, { phase: "商机", node: "需求确认", result: "丢单", closedAt: new Date(), createdAt: 北京时刻("2026-10-01 08:00") });
+    await 项目(乙.id, 都结束, { phase: "线索", node: "线索验证", result: "线索流失", closedAt: new Date(), createdAt: 北京时刻("2026-10-02 08:00") });
     线索们.push(都结束);
     // 从低往高：没结束的线索 + 订单 → 线索池（订单先建、线索后建，进程写线索那个）
     const 低高 = await 客户(乙.id);
-    await 项目(乙.id, 低高, { phase: "订单", node: "签约", createdAt: new Date("2026-10-01T00:00:00Z") });
-    await 项目(乙.id, 低高, { phase: "线索", node: "线索验证", createdAt: new Date("2026-10-02T00:00:00Z") });
+    await 项目(乙.id, 低高, { phase: "订单", node: "签约", createdAt: 北京时刻("2026-10-01 08:00") });
+    await 项目(乙.id, 低高, { phase: "线索", node: "线索验证", createdAt: 北京时刻("2026-10-02 08:00") });
     线索们.push(低高);
     for (const c of [...线索们, ...商机们, ...订单们]) await 放(c);
     // 项目行（客户有负责人、项目在项目公海）：按项目自己的阶段

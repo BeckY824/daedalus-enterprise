@@ -21,7 +21,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T10:00:00+08:00`);
-const 开三态: 组织规则 = { ...默认组织规则, 三态: { ...默认三态规则, 开: true } };
+const 开三态: 组织规则 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } };
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "总内", { id: string; name: string }>;
 let 客户: string;

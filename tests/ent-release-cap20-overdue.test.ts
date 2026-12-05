@@ -99,7 +99,7 @@ describe("E-615 待审批的线索退出超时扫描；驳回后从驳回那一�
     expect(后.replyEndAt).toEqual(京("2026-11-20 15:00"));
   }, 60_000);
 
-  it("有链（已在走、已提醒过）：待审批期间链不动；驳回后链整行重来，立刻不提醒、+60 分钟后才提醒", async () => {
+  it("有链（已在走、已提醒过）：待审批期间链不动；驳回后链整行重来，立刻不提醒、+30 分钟后才提醒（30/60/90）", async () => {
     const { pid } = await 建到点的();
     const 基 = 京("2026-11-20 15:00");
     await prisma.entReplyOverdue.create({ data: { projectId: pid, anchorAt: 基, holderId: 甲, since: 基, overdueAt: null } });
@@ -108,27 +108,27 @@ describe("E-615 待审批的线索退出超时扫描；驳回后从驳回那一�
     expect(await 提醒数()).toBe(0);
     await 驳回(行.id, 京("2026-11-20 16:40"));
     expect(await 超时转扫一遍(京("2026-11-20 16:41"))).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:45"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 17:09"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 17:10"))).toMatchObject({ 提醒: 1 }); // 驳回重计 = 30/60/90，从驳回那一刻 16:40 + 30 分钟
     expect((await 项目(pid)).replyEndAt).toEqual(基);
     expect((await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: pid } })).anchorAt).toEqual(京("2026-11-20 16:40"));
   }, 60_000);
 
-  it("按分配（没填指定回复时间）：驳回后立刻扫不提醒、+60 分钟后才提醒；回复时间两格仍是空", async () => {
+  it("按分配（没填指定回复时间）：驳回后立刻扫不提醒、+30 分钟后才提醒；回复时间两格仍是空", async () => {
     const { pid } = await 建按分配的();
     const 行 = await 挂审批(pid);
     expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
     expect(await 提醒数()).toBe(0);
     await 驳回(行.id, 京("2026-11-20 16:40"));
     expect(await 超时转扫一遍(京("2026-11-20 16:41"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:30"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:45"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 17:09"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 17:10"))).toMatchObject({ 提醒: 1 });
     const 后 = await 项目(pid);
     expect(后.replyStartAt).toBeNull();
     expect(后.replyEndAt).toBeNull();
   }, 60_000);
 
-  it("历史起算（无链）：待审批不提醒不转走；驳回后立刻不提醒、+60 分钟后才提醒", async () => {
+  it("历史起算（无链）：待审批不提醒不转走；驳回后立刻不提醒、+30 分钟后才提醒", async () => {
     const { pid } = await 建历史的();
     const 行 = await 挂审批(pid);
     expect(await 超时转扫一遍(京("2026-11-20 10:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
@@ -138,8 +138,8 @@ describe("E-615 待审批的线索退出超时扫描；驳回后从驳回那一�
     expect((await 项目(pid)).ownerId).toBe(甲);
     await 驳回(行.id, 京("2026-11-20 12:10"));
     expect(await 超时转扫一遍(京("2026-11-20 12:11"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 13:00"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 13:15"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 12:39"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 12:40"))).toMatchObject({ 提醒: 1 });
   }, 60_000);
 
   it("历史起算（链已停）：待审批不重起链、不提醒不转走", async () => {
@@ -196,7 +196,7 @@ describe("E-615 三态开着：待审批客户不进公海、不发待回收提�
   const 建 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 甲, createdAt: new Date("2026-10-01T10:00:00+08:00") } }).then((c) => c.id);
 
   it("待审批客户：夜扫不进公海、待回收提醒不发（对照客户照常）；驳回后钟从驳回那天重起（活跃、不进公海）", async () => {
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
     invalidateSettingsCache();
     const A = await 建("待审批客户"), B = await 建("对照客户");
     await 三态夜扫(第(180)); // 两位都进待回收

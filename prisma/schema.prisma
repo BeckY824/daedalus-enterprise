@@ -139,6 +139,8 @@ model EntChannelMain {
 /// 学员（潜在或已签约）
 model Customer {
   id     String  @id @default(cuid())
+  /// 最近一次放进公海时的原负责人，只在在公海里时有意义；出公海不清（迁移 20261203220100-pool-prev-owner-customer；写在每处写 pool-release 留痕的同一笔事务里）
+  poolPrevOwnerId String?
   name   String /// 客户姓名
   phone  String /// 联系电话，查重主键
   school String? /// 院校
@@ -254,6 +256,7 @@ model Customer {
 
   @@index([phone])
   @@index([salesOwnerId])
+  @@index([poolPrevOwnerId])
   @@index([channelOwnerId])
   @@index([channelId])
   @@index([referrerCustomerId])
@@ -722,6 +725,8 @@ model FollowUp {
   entMeta     EntFollowUpMeta?
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
+  /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
+  judgeNote   EntFollowJudgeNote?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -991,8 +996,13 @@ model Project {
   /// 导入后未沟通即放回公海小标（迁移 197，客户 E-604 三）：导入的线索项目在负责人名下没有有效沟通就手动放回公海时，写放回那一刻（= 当时的 pooledAt）。
   /// 只在 poolTagAt = pooledAt 时算「现在带着这个小标」：之后被领走、再进公海（pooledAt 变了）自动失效，不用到处清；销管、总管理在公海里能按它筛
   poolTagAt            DateTime?
+  /// 历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻；空 = 不隐藏。
+  /// 项目算「被隐藏」= pooledAt 非空 且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）；领走、再进公海、补跟进都自动失效，写沟通的入口另调 清历史隐藏标记 清掉它
+  historyHideAt        DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
+  /// 最近一次放进公海时的原负责人，只在在公海里时有意义；出公海不清（迁移 20261203220000-pool-prev-owner-project；写在每处写 pool-release 留痕的同一笔事务里）
+  poolPrevOwnerId      String?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
   nextStepAt           DateTime?
   /// 下一步做什么（企业版 2026-10-29，迁移 096）：项目页记沟通时自己写的一句话，时间可空；老数据只有 nextStepAt、这里是空。和 nextStepAt 一起写、一起清
@@ -1174,8 +1184,10 @@ model Project {
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
   @@index([ownerId])
+  @@index([creatorId])
   @@index([sourceLeadId])
   @@index([pooledAt])
+  @@index([poolPrevOwnerId])
   @@index([awaitAssignAt])
   @@index([poolTagAt])
   @@index([importTodo])
@@ -1980,6 +1992,12 @@ model EntDupeHit {
   /// 「未建线索」待补建记录（迁移 165，P-公海-15）：出口 C 挑不到人 / 负责人到持有上限整笔没建时存补建要用的字段（JSON，dupe-ledger.ts 未建线索记录）：
   /// 状态（待补建）、客户编号、渠道、对接人、沟通方式 / 时间 / 内容、没建原因、通知了谁、交的人和时间；不写客户名。别的行空
   unbuilt    String?
+  /// E-850 撞号确认卡「这次是不是重复咨询」的结果：确认重复咨询 / 填理由新建；空 = 没走确认卡
+  repeatChoice String?
+  /// 选「否」时必填的「不是同一客户」理由
+  repeatReason String?
+  /// 这条撞号是从哪个入口查出来的：服务端写（建档向导 / 空 = 首页「+」查重框、客户表单、AI 卡等）。确认重复咨询 认它判「建档向导来源」要不要核材料必填，不信前端传的参数（E-850 审查追加 7）
+  entry      String?
   createdAt  DateTime  @default(now())
 
   @@index([userId, customerId, createdAt])
@@ -2170,6 +2188,8 @@ model EntReplyOverdue {
   since     DateTime
   /// 超时提醒实际发出的那一刻；空 = 还没到 / 还没发。自动转出按它 + 30 分钟算
   overdueAt DateTime?
+  /// E-843 首条有效统一超时：第二次提醒（60 分钟那次）实际发出的那一刻；空 = 还没发。自动转出按它 + 30 分钟算（提醒 30 / 再提醒 60 / 收回 90）
+  overdue2At DateTime?
   /// 这一轮已经超时过的人（JSON 数组）；人人都轮过一遍了就开新一轮
   tried     String    @default("[]")
   /// 自动转了几次（只记数，不限次数）
@@ -2207,6 +2227,19 @@ model EntFollowUpInvalid {
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
   reason     String
+  at         DateTime @default(now())
+}
+
+/// E-843 / E-848 首条有效沟通 · 沟通框下面那行实时状态的固化记录（2026-12-04）：保存沟通时按和前端同一个函数（tri-state-quota.ts 首条状态of）
+/// 判一次，把结论（ok）、那一行字（text）、不算时的原因（reason）、门槛版本（version）存下来，事后看得出当时按什么判的；改内容、后传附件时重判覆盖。
+/// 只服务「算不算首条有效沟通」，不是质量打分；只记新门槛启用时刻以后写的沟通。沟通删了随沟通级联
+model EntFollowJudgeNote {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  ok         Boolean
+  text       String
+  reason     String?
+  version    String
   at         DateTime @default(now())
 }
 
@@ -2640,7 +2673,69 @@ model EntCustomerResearch {
   @@index([createdById, createdAt])
 }
 
-/// 沟通无感录入入站采集表（5.3，迁移 20261203020100-inbound-communication-ingest）：多通道消息先幂等落库，后续异步解析确认后再写沟通记录。
+/// E-850 重复咨询 · 活跃支给负责人的二选一待办（自己继续跟 / 邀请项目组员协同）：30 分钟提醒一次，90 分钟没选把直属上级加为项目组员。不建外键
+model EntRepeatTodo {
+  id            String    @id @default(cuid())
+  customerId    String
+  projectId     String
+  /// 待办给谁：撞号那一刻的现负责人
+  ownerId       String
+  /// 触发人（录入的人）
+  triggerUserId String
+  /// 推到负责人名下的那条沟通
+  followUpId    String?
+  /// 待选 / 自己继续跟 / 邀请协同 / 超时默认协同
+  status        String    @default("待选")
+  /// 邀请协同时选的人 / 超时默认协同时加进来的直属上级
+  memberUserId  String?
+  remindCount   Int       @default(0)
+  nextRemindAt  DateTime?
+  dueAt         DateTime
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status, dueAt])
+  @@index([ownerId, status])
+  @@index([projectId])
+}
+
+/// E-850 重复咨询活跃支写的沟通是谁录入的（结构化存，判重复提交用）：沟通正文里不再写录入人 id（时间线、导出、AI 读沟通都会露出）。一条沟通一行，不建外键
+model EntRepeatEntry {
+  followUpId String   @id
+  /// 录入人（触发重复咨询的人）
+  userId     String
+  customerId String
+  /// 沟通记到谁名下（撞号那一刻的现负责人）
+  ownerId    String
+  createdAt  DateTime @default(now())
+
+  @@index([userId, customerId, createdAt])
+}
+
+/// E-850 同一号码 30 天内第二次新建：拦下转新建人的直属上级审批，24 小时没处理给总管理。不建外键
+model EntRepeatCreateGate {
+  id          String    @id @default(cuid())
+  /// 号码（规范化后）
+  numberValue String
+  userId String
+  /// 要新建的内容（JSON，批准后由新建人回来重提时对）
+  payload     String    @default("{}")
+  /// 上一次新建的时刻（拦下的依据）
+  prevAt      DateTime
+  approverId  String?
+  /// 待审批 / 已批准 / 已拒绝
+  status      String    @default("待审批")
+  escalatedAt DateTime?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([numberValue, userId, status])
+  @@index([approverId, status])
+  @@index([status, createdAt])
+}
+
+/// 沟通无感录入入站采集表（5.3，迁移 20261205160000-inbound-communication-ingest）：多通道消息先幂等落库，后续异步解析确认后再写沟通记录。
 /// 通道枚举见 lib/enterprise/inbound-ingest.ts（阶段二接入：feishu / web_voice / mobile_voice；阶段三占位：wechat / whatsapp / oem_card）。
 /// customerId / projectId 不建外键（客户软删、入站未认领时均照留原账）。
 model InboundCommunicationIngest {

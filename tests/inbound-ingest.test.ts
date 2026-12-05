@@ -1,5 +1,5 @@
 /**
- * 5.3 入站采集表 InboundCommunicationIngest + 通道枚举 + 幂等写入（迁移 20261203020100-inbound-communication-ingest）。
+ * 5.3 入站采集表 InboundCommunicationIngest + 通道枚举 + 幂等写入（迁移 20261205160000-inbound-communication-ingest）。
  * 钉住：
  *   - 两条安装路径一致（schema.prisma ↔ 迁移 SQL 的列、非空、默认值、主键、索引完全一致）
  *   - 迁移跑两遍幂等不抛，存量行不丢
@@ -26,7 +26,7 @@ import {
   落入站消息,
 } from "@/lib/enterprise/inbound-ingest";
 
-const 迁移文件 = path.resolve(__dirname, "../migrations/20261203020100-inbound-communication-ingest.sql");
+const 迁移文件 = path.resolve(__dirname, "../migrations/20261205160000-inbound-communication-ingest.sql");
 const 表名 = "InboundCommunicationIngest";
 
 type 列 = { name: string; type: string; notnull: number; dflt_value: string | null; pk: number };
@@ -88,7 +88,7 @@ describe("两条安装路径一致（schema.prisma ↔ 迁移 SQL）", () => {
       expect(() => db.exec(sql)).not.toThrow();
       db.prepare(
         `INSERT INTO "${表名}" ("id","channel","externalMessageId","senderExternalId","rawContent","updatedAt") VALUES (?,?,?,?,?,?)`,
-      ).run("ing-1", "feishu", "ev-1", "ou-1", '{"text":"hi"}', "2026-12-03T00:00:00.000Z");
+      ).run("ing-1", "feishu", "ev-1", "ou-1", '{"text":"hi"}', "2099-01-01T00:00:00.000Z");
       // 第二遍重跑幂等，已有记录原样保留
       expect(() => db.exec(sql)).not.toThrow();
       expect((db.prepare(`SELECT count(*) AS n FROM "${表名}"`).get() as { n: number }).n).toBe(1);
@@ -114,7 +114,7 @@ describe("落入站消息（幂等与唯一键兜底）", () => {
   });
 
   it("写一条入站记录：默认 pending、关联客户与项目可空；也可带附件引用和客户/项目 ID", async () => {
-    const 时刻 = new Date("2026-12-03T02:01:00.000Z");
+    const 时刻 = new Date("2099-01-01T02:01:00.000Z");
     const 首 = await 落入站消息({
       channel: "feishu",
       externalMessageId: "ev_msg_001",

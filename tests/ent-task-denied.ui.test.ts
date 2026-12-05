@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "task-denied-boundaries", setup(b) {
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
   stub(/^\.\/actions$/, `
-    export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
+    export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async(id,v)=>{(window.__calls??=[]).push(['toggleTask',id,v]);return window.__toggle??{ok:true}};
     export const deleteTask=async(id)=>{(window.__calls??=[]).push(['deleteTask',id]);return window.__delete??{ok:true}};
     export const completePlan=async(id,v)=>{(window.__calls??=[]).push(['completePlan',id,v]);return (v===false?window.__planUndo:window.__planDone)??{ok:true}};

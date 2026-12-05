@@ -87,15 +87,77 @@ export async function 盯夜扫任务<T>(任务: string, 做: () => Promise<T> |
   try {
     const r = await 做();
     记夜扫结果(任务, null, Date.now() - 起);
+    记一项(任务, Date.now() - 起, 标记.get(任务) === "错"); // 任务内部吞掉、自己调了 记夜扫结果 的错也认
     return r;
   } catch (e) {
     记夜扫结果(任务, { e }, Date.now() - 起);
+    记一项(任务, Date.now() - 起, true);
     throw e;
+  }
+}
+
+/**
+ * 一遍夜扫的耗时汇总（短板 #10 前置）：钟每分钟一遍，每遍把各项 盯夜扫任务 的耗时收进来，收尾写一行 type=夜扫完成。
+ * 不是每分钟都写：只在 起钟那遍 / 有项出错 / 整遍 ≥ 1 秒 时写（平时空转几毫秒的遍数不记，免得一天 1440 行）。
+ * 只写运行记录文件，不进库、不推飞书；写失败吞掉。项名是我们写死的常量，不含客户数据。
+ */
+export const 夜扫完成类 = "夜扫完成";
+export const 夜扫完成最短毫秒 = 1000;
+type 项耗时 = { 项: string; ms: number; 出错?: boolean };
+const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 项们: 项耗时[] } };
+
+export function 夜扫完成行(起: number, 止: number, 项们: 项耗时[], 启动: boolean): 一行 {
+  return {
+    t: new Date(止).toISOString(),
+    k: "info",
+    src: "server",
+    type: 夜扫完成类,
+    msg: "夜扫一遍完成",
+    route: `${夜扫路由前缀}完成`,
+    kind: "nightly",
+    role: "系统",
+    start: new Date(起).toISOString(),
+    end: new Date(止).toISOString(),
+    ms: Math.max(0, 止 - 起),
+    boot: 启动,
+    items: 项们.map((x) => ({ 项: x.项.slice(0, 40), ms: Math.max(0, Math.round(x.ms)), ...(x.出错 ? { 出错: true } : {}) })),
+  };
+}
+
+/** 一遍开始 */
+export function 开夜扫一遍(现在 = Date.now()): void {
+  try {
+    这一遍.__crmNightlyRound = { 起: 现在, 项们: [] };
+  } catch {
+    /* 不碍事 */
+  }
+}
+
+/** 一遍收尾：够格就写一行。永不抛 */
+export function 收夜扫一遍(启动: boolean, 现在 = Date.now()): void {
+  try {
+    const r = 这一遍.__crmNightlyRound;
+    这一遍.__crmNightlyRound = undefined;
+    if (!r || !遥测开着()) return;
+    const 总 = 现在 - r.起;
+    if (!启动 && 总 < 夜扫完成最短毫秒 && !r.项们.some((x) => x.出错)) return;
+    写一条(夜扫完成行(r.起, 现在, r.项们, 启动));
+  } catch {
+    /* 记录本身出错不碍事 */
+  }
+}
+
+function 记一项(项: string, ms: number, 出错: boolean) {
+  try {
+    这一遍.__crmNightlyRound?.项们.push({ 项, ms, ...(出错 ? { 出错: true } : {}) });
+  } catch {
+    /* 不碍事 */
   }
 }
 
 /** 测试用 */
 export function 重置夜扫连败() {
+  这一遍.__crmNightlyRound = undefined;
   连败们.clear();
   标记.clear();
 }

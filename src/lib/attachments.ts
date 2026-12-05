@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma";
-import { 是附件编号, type 附件, type 归属 } from "./attachment-rules";
+import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from "./attachment-rules";
 import { 看已删 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
@@ -54,12 +54,12 @@ export async function 确保文件(id: string, 目录 = 附件目录()): Promise
   return 下载附件(id, 目录);
 }
 
-type 行 = { id: string; name: string; mime: string; size: number; width: number | null; height: number | null; createdAt: Date };
+type 行 = { id: string; name: string; mime: string; size: number; width: number | null; height: number | null; createdAt: Date; tag?: string | null };
 export function 给界面(r: 行, 目录 = 附件目录()): 附件 {
-  return { id: r.id, name: r.name, mime: r.mime, size: r.size, width: r.width, height: r.height, createdAt: r.createdAt.toISOString(), 有文件: 有文件(r.id, 目录) };
+  return { id: r.id, name: r.name, mime: r.mime, size: r.size, width: r.width, height: r.height, createdAt: r.createdAt.toISOString(), 有文件: 有文件(r.id, 目录), ...(是沟通附件类型(r.tag) ? { 类型: r.tag } : {}) };
 }
 
-const 选列 = { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true } as const;
+const 选列 = { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, tag: true } as const;
 
 /**
  * 分类：企业版联系人附件的 名片 / 相册（迁移 074）、项目附件的 合同 / 方案 / 验收报告 / 其它（10-31）。给了就只列这一类；

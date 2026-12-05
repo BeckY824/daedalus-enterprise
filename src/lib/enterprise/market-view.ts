@@ -42,8 +42,18 @@ export function 市场圈(org: 组织, id: string, 视角: 市场视角): string
  * 并入 = 圈里的人建的项目被合并走后、留下的那个项目编号（visibility.ts 并入留下项目，E-575 同类）：视同自己建的、已有负责人，
  * 同样不在公海（上面 pooledAt: null）；负责人不在圈里，所以只看进度、进不了详情（只看进度 / 市场挡详情照旧）
  */
-export function 市场项目条件(我: string, 圈: readonly string[], 创建人 = "", 并入: readonly string[] = []) {
+export function 市场项目条件(我: string, 圈: readonly string[], 创建人 = "", 并入: readonly string[] = [], 含放回 = false) {
   const 筛 = 创建人 && 圈.includes(创建人) ? 创建人 : "";
+  const 本 = 非公海市场项目条件(我, 圈, 筛, 并入);
+  // 含放回（E-857）：市场成员创建人自己放回公海的项目，只读可见、也要在项目列表里（创建人豁免下看得到的那一类）；按别人筛创建人时不并
+  if (!含放回 || (筛 && 筛 !== 我)) return 本;
+  return { OR: [本, 本人放回的公海项目(我)] };
+}
+
+/** 我建的、我最近一次放回公海、现在还在公海的项目（市场成员创建人豁免，E-857） */
+export const 本人放回的公海项目 = (我: string) => ({ pooledAt: { not: null }, creatorId: 我, poolPrevOwnerId: 我 });
+
+function 非公海市场项目条件(我: string, 圈: readonly string[], 筛: string, 并入: readonly string[]) {
   return {
     pooledAt: null,
     ...(筛 ? { creatorId: 筛 } : {}),

@@ -1,5 +1,5 @@
 /**
- * 5.3 沟通无感录入 · 多通道入站采集底座（迁移 20261203020100-inbound-communication-ingest）。
+ * 5.3 沟通无感录入 · 多通道入站采集底座（迁移 20261205160000-inbound-communication-ingest）。
  *
  * - 阶段二已规划接入：feishu（飞书）、web_voice（网页语音）、mobile_voice（手机语音）
  * - 阶段三预留占位：wechat（个人微信）、whatsapp（WhatsApp）、oem_card（录音卡）

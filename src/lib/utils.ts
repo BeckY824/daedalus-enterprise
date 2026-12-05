@@ -140,7 +140,13 @@ export function 文字里号码打码(s: string): string {
 /** 人名头像：中文取末字（姓名去掉姓），英文取首字母 */
 export function initial(name: string): string {
   if (!name) return "?";
-  return /[一-龥]/.test(name) ? name.slice(-1) : name[0].toUpperCase();
+  const 字们 = Array.from(name);
+  return /[一-龥]/.test(name) ? 字们[字们.length - 1] : 字们[0].toUpperCase();
+}
+
+/** 按码点取首字（不切开 BMP 外字符的代理对，服务端和客户端渲染一致） */
+export function 首字符(s: string): string {
+  return Array.from(s)[0] ?? "";
 }
 
 const CITY_PREFIX =
@@ -152,7 +158,8 @@ export function companyInitial(name: string): string {
   if (!name) return "?";
   const core = name.replace(CITY_PREFIX, "").replace(CORP_SUFFIX, "").trim();
   const s = core || name;
-  return /[一-龥]/.test(s) ? s[0] : s[0].toUpperCase();
+  const 首 = 首字符(s);
+  return /[一-龥]/.test(s) ? 首 : 首.toUpperCase();
 }
 
 /** 由姓名稳定生成一个头像底色：返回 var(--avatar-1…8)，明暗两套都在 token 里（下标和 palette.avatarBg 一一对应，同一个名字换主题不换色相） */

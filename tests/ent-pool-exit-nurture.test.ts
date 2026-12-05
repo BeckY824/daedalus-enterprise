@@ -36,8 +36,10 @@ import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
 import { 领取公海项目 } from "@/lib/project/db";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 算分期统计, 算看板底数, type 看板项目 } from "@/lib/enterprise/channel-dash";
 import type { 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;
@@ -259,8 +261,8 @@ describe("出公海同时写「客户分配」和补潜客培育（合 #337 后�
     当(丙);
     const r = await 领取([a, b]);
     if (!r.ok) throw new Error(r.error);
-    expect(await 分配of(a)).toBe("公海领取");
-    expect(await 分配of(b)).toBe("公海领取");
+    expect(await 分配of(a)).toBe(出公海归您叫法);
+    expect(await 分配of(b)).toBe(出公海归您叫法);
     expect(r.原负责人).toEqual([{ id: a, 值: 甲.id, 分: "非自持" }, { id: b, 值: 甲.id, 分: "自持" }]);
     expect(r.带过来?.培育).toHaveLength(2);
     const b的 = (await 名下项目(b))[0].id;
@@ -271,7 +273,7 @@ describe("出公海同时写「客户分配」和补潜客培育（合 #337 后�
     expect(await prisma.customer.findUniqueOrThrow({ where: { id: a } })).toMatchObject({ salesOwnerId: 甲.id, assignWay: "非自持" });
     expect(await prisma.customerPool.count({ where: { customerId: a } })).toBe(1);
     expect(await prisma.project.count({ where: { customerId: a } })).toBe(0);
-    expect(await prisma.customer.findUniqueOrThrow({ where: { id: b } })).toMatchObject({ salesOwnerId: 丙.id, assignWay: "公海领取" });
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: b } })).toMatchObject({ salesOwnerId: 丙.id, assignWay: 出公海归您叫法 });
     expect(await prisma.customerPool.count({ where: { customerId: b } })).toBe(0);
     expect(await prisma.project.count({ where: { customerId: b } })).toBe(1);
   });
@@ -522,3 +524,33 @@ describe("历史分析回填（11-18，M-公海-14「领走补一个能推进的
 
 // 跑完清库（同 beforeEach 那套 resetDb）：附件不挂外键，留在共享 test.db 会绊倒后面从它拷库、自带清库清单的用例
 afterAll(async () => { await resetDb(); });
+
+describe("历史导入默认隐藏的客户被领取（E-679）", () => {
+  it("领取：名下只有被标记隐藏的已结束回填项目，领走补 1 个没标记的新项目；公海页默认 / 开关数各 −1；再退回公海时新项目没标记，默认页立刻显示", async () => {
+    const 标 = new Date("2026-12-10T00:00:00Z"), 前 = new Date("2026-11-14T00:00:00Z");
+    const c = await 客户(甲.id);
+    await prisma.customer.update({ where: { id: c }, data: { lastFollowAt: 前 } });
+    await prisma.customerPool.create({ data: { customerId: c, userId: 甲.id, reason: "手动" } });
+    const 旧 = await 项目(c, "", { source: 历史分析来源, creatorId: 补建创建人, pooledAt: 前, result: "线索流失", closedAt: 前, historyHideAt: 标 });
+    const 读 = (sp: Record<string, string> = {}) => 读公海页({ id: 总管.id, name: 总管.name, role: "ADMIN" }, sp, 1, 50, undefined, {}) as Promise<{ 总数: number; 行: { customerId: string }[]; 隐藏历史数: number }>;
+    expect(await 读()).toMatchObject({ 总数: 0, 隐藏历史数: 1 });
+    expect((await 读({ 显示历史导入: "1" })).总数).toBe(1);
+    当(丙);
+    const r = await 领取([c]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.updated).toBe(1);
+    const 们 = await 名下项目(c);
+    const 新 = 们.find((p) => p.id !== 旧)!;
+    expect(们).toHaveLength(2);
+    expect(新).toMatchObject({ ownerId: 丙.id, result: null, pooledAt: null, historyHideAt: null });
+    expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(0);
+    expect(await 读()).toMatchObject({ 总数: 0, 隐藏历史数: 0 });
+    expect((await 读({ 显示历史导入: "1" })).总数).toBe(0);
+    // 再退回公海：旧项目随客户 pooledAt 变新、新项目没标记 → 客户不再被隐藏
+    await prisma.customerPool.create({ data: { customerId: c, userId: 丙.id, reason: "手动" } });
+    await prisma.project.updateMany({ where: { customerId: c }, data: { pooledAt: new Date() } });
+    const 默认 = await 读();
+    expect(默认.行.map((x) => x.customerId)).toEqual([c]);
+    expect(默认.隐藏历史数).toBe(0);
+  });
+});

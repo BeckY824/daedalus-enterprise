@@ -9,26 +9,56 @@
  * 比的是写入时间（createdAt）：补录的旧日期不改变「是不是刚刚又粘了一遍」。放行能存，不拦
  */
 import type { Prisma } from "@/generated/prisma";
-import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, type 判定词表, type 无效沟通原因 } from "./tri-state-quota";
+import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, 附件认法, type 沟通附件, type 判定词表, type 无效沟通原因 } from "./tri-state-quota";
 import { prisma } from "@/lib/prisma";
 import { 读占位词 } from "./tri-state-db";
+import { 看全部 } from "@/lib/team-scope";
 import { 不是同号留痕 } from "./same-number-mark";
 
-type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "setting">;
+type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment" | "setting">;
 
-/** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判 */
-export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
-  const 本 = await db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } });
-  if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
-  const 上 = await db.followUp.findFirst({
+/**
+ * 「上一条」怎么找（记重复标记 与 客户页状态条预览 读同客户上一条 共用，E-843 状态条与固化同口径）：
+ * 新口径 = 同客户、不限作者、写入更早的最近一条沟通；老口径加「同一作者」。都不含任务 / 提醒、同号留痕、已软删的。
+ * 排除id = 本条自己（预览时没有本条，不传）；createdAt 同刻时按编号定先后
+ */
+async function 找上一条(db: Pick<Prisma.TransactionClient, "followUp">, p: { customerId: string; ownerId: string; createdAt: Date; 排除id?: string; 新口径: boolean }) {
+  return db.followUp.findFirst({
     where: {
-      customerId: 本.customerId, ownerId: 本.ownerId, deletedAt: null, id: { not: 本.id }, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
-      OR: [{ createdAt: { lt: 本.createdAt } }, { createdAt: 本.createdAt, id: { lt: 本.id } }],
+      customerId: p.customerId, ...(p.新口径 ? {} : { ownerId: p.ownerId }), deletedAt: null, ...(p.排除id ? { id: { not: p.排除id } } : {}), type: { notIn: [...不算沟通的类型] }, ...不是同号留痕,
+      ...(p.排除id ? { OR: [{ createdAt: { lt: p.createdAt } }, { createdAt: p.createdAt, id: { lt: p.排除id } }] } : { createdAt: { lte: p.createdAt } }),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, content: true, createdAt: true },
   });
-  const 重复 = !!上 && 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt);
+}
+
+/**
+ * 状态条问「现在写这句，会不会被判成复制上一条」（E-843）：和保存时 记重复标记 同一个找法、同一个比法，只回布尔、不回上一条原文
+ * （上一条的全文受沟通可见的几层收窄约束，不能整段发给前端）。新口径 = 去首尾空白后与同客户上一条一字不差；老口径再加同作者 24 小时内
+ */
+export async function 内容是复制上一条(db: 库, p: { customerId: string; ownerId: string; 内容: string; 此刻?: Date }): Promise<boolean> {
+  const 此刻 = p.此刻 ?? new Date();
+  const 本 = p.内容.trim();
+  if (!本) return false;
+  const 首 = (await 读占位词(db)).首条;
+  const 新口径 = !!首 && 此刻.getTime() >= 首.起.getTime();
+  const 上 = await 找上一条(db, { customerId: p.customerId, ownerId: p.ownerId, createdAt: 此刻, 新口径 });
+  if (!上) return false;
+  return 新口径 ? 上.content.trim() === 本 : 是重复上一条(本, { 内容: 上.content, 时刻: 上.createdAt }, 此刻);
+}
+
+/** 判这条沟通是不是重复上一条，写 / 删标记；回判的结果（true = 重复）。任务、提醒、同号留痕不判。调用方须已核这条沟通的写权限，或是本事务刚建的（函数内按 id 取本条用看全部） */
+export async function 记重复标记(db: 库, followUpId: string): Promise<boolean> {
+  // 本条按 id 取、看全部：交付结清项目负责人记在同事名下的客户上时，限定层看不到刚存的这条，取不到就直接返回会让 记无效标记 一次不跑（E-843 收尾）。
+  // 找上一条仍按保存时同一范围（限定层照旧），和客户页状态条预览读的范围一致
+  const 本 = await 看全部(() => db.followUp.findUnique({ where: { id: followUpId }, select: { id: true, type: true, title: true, content: true, customerId: true, ownerId: true, createdAt: true } }));
+  if (!本 || 不算沟通的类型.includes(本.type) || 本.title.startsWith("同号再次录入")) return false;
+  // E-843：首条新门槛启用后写的沟通，「复制」按同客户上一条判——不限作者、不限 24 小时（entFirstValidStartAt 起生效，不依赖二期开关）
+  const 首 = (await 读占位词(db)).首条;
+  const 新口径 = !!首 && 本.createdAt.getTime() >= 首.起.getTime();
+  const 上 = await 找上一条(db, { customerId: 本.customerId, ownerId: 本.ownerId, createdAt: 本.createdAt, 排除id: 本.id, 新口径 });
+  const 重复 = !!上 && (新口径 ? !!本.content.trim() && 上!.content.trim() === 本.content.trim() : 是重复上一条(本.content, { 内容: 上.content, 时刻: 上.createdAt }, 本.createdAt));
   if (重复) await db.entFollowUpDup.upsert({ where: { followUpId }, create: { followUpId, prevId: 上!.id }, update: { prevId: 上!.id } });
   else await db.entFollowUpDup.deleteMany({ where: { followUpId } });
   // E-564 定 5 个入口都标，待定表（EntFollowUpP2Pending，迁移 199）留作以后单独豁免用：不再写入，判一条仍读它，表里没行 = 没有豁免
@@ -39,32 +69,51 @@ export async function 记重复标记(db: 库, followUpId: string): Promise<bool
 /**
  * 判这条沟通算不算有效沟通，不算就记 EntFollowUpInvalid（统计分列用，见 schema 那段说明），算有效就删。
  * 任务、提醒、同号留痕不是沟通：不记。判定 = 无效沟通原因of（拨钟、额度同一个函数），带写入时间 → 上线前的沟通照一期口径。
- * 保存沟通 / 改了沟通内容时调（记重复标记 结尾自带）；词表是后台读来的，批量时由调用方预读传入
+ * 保存沟通 / 改了沟通内容时调（记重复标记 结尾自带）；词表是后台读来的，批量时由调用方预读传入。
+ * 调用方须已核这条沟通的写权限，或是本事务刚建的（函数内按 id 取本条用看全部）
  */
 export async function 记无效标记(db: 库, followUpId: string, 预读词们?: 判定词表): Promise<无效沟通原因 | null> {
-  const f = await db.followUp.findUnique({
+  // 按 id 取本条、看全部（同 记重复标记：限定层可能看不到刚存的这条）
+  const f = await 看全部(() => db.followUp.findUnique({
     where: { id: followUpId },
     select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, p2Pending: { select: { followUpId: true } } },
-  });
+  }));
   if (!f) return null;
-  return 落无效标记(db, f, 预读词们 ?? await 读占位词(db));
+  const 附件们 = await 看全部(() => db.attachment.findMany({ where: { followUpId }, select: { mime: true, tag: true } }));
+  const 附件: 沟通附件 = {};
+  for (const a of 附件们) 附件[附件认法(a)] = true;
+  return 落无效标记(db, f, 预读词们 ?? await 读占位词(db), 附件);
 }
 
 type 待判 = { id: string; type: string; title: string; content: string | null; createdAt: Date; source: { followUpId: string } | null; dup: { followUpId: string } | null; p2Pending: { followUpId: string } | null };
-function 判一条(f: 待判, 词们: 判定词表): 无效沟通原因 | null {
+function 判一条(f: 待判, 词们: 判定词表, 附件?: 沟通附件): 无效沟通原因 | null {
   if (不算沟通的类型.includes(f.type) || f.title.startsWith("同号再次录入")) return null;
   // 待定表有行 = 单独豁免：永远不打标（E-564 起不再写入这张表，表里没行就等于没有豁免）
   if (f.p2Pending) return null;
   // 标记（统计的「无效」、列表的「未计入」）只覆盖二期启用时刻以后写入的沟通（E-562）；没有启用时刻 = 二期未启用，不记
   const 起 = 词们.二期起;
-  if (!起 || f.createdAt.getTime() < 起.getTime()) return null;
-  return 无效沟通原因of(f.content, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt });
+  const 首 = 词们.首条;
+  if ((!起 || f.createdAt.getTime() < 起.getTime()) && !(首 && f.createdAt.getTime() >= 首.起.getTime())) return null;
+  return 无效沟通原因of(f.content, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件 });
 }
-async function 落无效标记(db: 库, f: 待判, 词们: 判定词表): Promise<无效沟通原因 | null> {
-  const 因 = 判一条(f, 词们);
+async function 落无效标记(db: 库, f: 待判, 词们: 判定词表, 附件?: 沟通附件): Promise<无效沟通原因 | null> {
+  const 因 = 判一条(f, 词们, 附件);
+  await 固化首条状态(db, f, 词们, 附件);
   if (因) await db.entFollowUpInvalid.upsert({ where: { followUpId: f.id }, create: { followUpId: f.id, reason: 因 }, update: { reason: 因 } });
   else await db.entFollowUpInvalid.deleteMany({ where: { followUpId: f.id } });
   return 因;
+}
+
+/**
+ * E-843 / E-848：把「算不算首条有效沟通」的状态条结论固化进 EntFollowJudgeNote（和前端实时那一行同一个函数 首条状态of）。
+ * 只记新门槛启用后写的沟通；任务 / 提醒 / 同号留痕不记；改内容、后传附件时重判覆盖
+ */
+async function 固化首条状态(db: 库, f: 待判, 词们: 判定词表, 附件?: 沟通附件): Promise<void> {
+  const 首 = 词们.首条;
+  if (!首 || f.createdAt.getTime() < 首.起.getTime() || 不算沟通的类型.includes(f.type) || f.title.startsWith("同号再次录入")) return;
+  const 状 = 首条状态of(f.content, f.type, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件 });
+  const 数据 = { ok: 状.算, text: 状.话, reason: 状.原因, version: 状.版本, at: new Date() };
+  await db.entFollowJudgeNote.upsert({ where: { followUpId: f.id }, create: { followUpId: f.id, ...数据 }, update: 数据 });
 }
 
 /**

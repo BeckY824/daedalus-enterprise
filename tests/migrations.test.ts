@@ -27,7 +27,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表, 许可清理号键的文件, 许可清理号键的语句, 许可删除的索引, 许可删除的触发器 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可搜索索引的文件, 许可搜索索引的表, 许可清理号键的文件, 许可清理号键的语句, 许可写设置的文件们, 许可删除的索引, 许可删除的触发器 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 const DIR = path.join(ROOT, "migrations");
@@ -74,7 +74,7 @@ describe("迁移文件", () => {
 
   it("只能加东西：不允许 DROP / DELETE / UPDATE / INSERT（只放过 066 那 7 张表的 DROP TABLE IF EXISTS）", () => {
     // 107 的重建（建新表 / 拷 / 删旧 / 改名）一句一句钉在 tests/migration-files-guard.test.ts，这里不重复放行
-    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件)) {
+    for (const f of 文件.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件 && !许可写设置的文件们.includes(f))) {
       const sql = 去许可删除(去注释(f));
       for (const [禁, re] of 禁止的语句) {
         expect(re.test(sql), `${f} 含有不允许的语句：${禁}`).toBe(false);
