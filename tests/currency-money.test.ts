@@ -25,6 +25,8 @@ import { 合并合计, 币种符号 } from "@/lib/currency";
 import { 金额格式 } from "@/lib/money-input";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { businessDayjs } from "@/lib/business-clock";
 
 let 我: string;
 beforeEach(async () => {
@@ -110,8 +112,9 @@ describe("数据页回看：只算一种币，给切换", () => {
     await saveContract({ customerId: c.id, amount: 250.5, currency: "USD", signedAt: 今天, remark: "尾款" });
   }
   const 本月 = () => {
-    const n = new Date();
-    return [new Date(n.getFullYear(), n.getMonth(), 1), new Date(n.getFullYear(), n.getMonth() + 1, 1)] as const;
+    // 按业务钟的「今天」取月初、下月初：数字毫秒构造，不走 new Date(年, 月, 日)
+    const 月初 = 北京日期(0).slice(0, 7) + "-01";
+    return [北京时刻(月初), 北京时刻(businessDayjs(月初).add(1, "month").format("YYYY-MM-DD"))] as const;
   };
 
   it("默认看本位币；币种们列出每种各签了多少", async () => {

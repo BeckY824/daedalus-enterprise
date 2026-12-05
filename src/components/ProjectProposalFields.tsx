@@ -1,5 +1,7 @@
 "use client";
 
+import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -8,6 +10,8 @@ import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
@@ -21,12 +25,17 @@ import { 每步能判, 联系人可改, 跨阶段提醒, 并进描述, type 项�
  * 挑之前「确认」是灰的（项目卡缺 → 「选哪一个」）。
  * 删除类的只摆名字，不给改；落库时 apply-project.ts 照库里重新认一遍，卡上的值只当人确认过的意图。
  */
+/** 日期 + 钟点两段并排，比纯日期宽（F-062） */
+const 带钟点宽 = { width: 170 };
+
 export default function ProjectProposalFields({ draft, setDraft }: { draft: 项目卡; setDraft: (p: 项目卡) => void }) {
   const 候 = draft.候选 ?? [];
   const 日 = (v: string) => (v ? dayjs(v) : null);
   const 设 = (patch: Record<string, unknown>) => setDraft({ ...draft, ...patch } as 项目卡);
   // 无意义沟通（F-052）：记沟通的卡自己取一次开关（关着时那一行改说「不算有效沟通」）；别的卡不取
   const 判定 = useFollowJudge(draft.kind === "project_followup");
+  // E-843：状态条与固化逐字一致——这张卡只有项目 id，停顿后按项目问服务端布尔「和同客户上一条一字不差吗」（同口径）；量的是交上去的那段
+  const 复制 = useSameCustomerCopy(读项目客户上一条, draft.targetId, draft.kind === "project_followup" ? 并进描述(draft.content, draft.卡点描述) : null, draft.kind === "project_followup");
 
   return (
     <>
@@ -91,7 +100,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
             <div className="prop-f-stack">
               <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 8 }} value={draft.content} onChange={(e) => 设({ content: e.target.value })} />
               {/* 量的和卡上拦截、服务端同一段：旧卡的卡点描述并进内容后再判（11-26 审查建议） */}
-              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} />
+              <FollowMeaningLine 内容={并进描述(draft.content, draft.卡点描述)} 类型={draft.type} 判定={判定} 说结果 复制={复制} />
             </div>
           </F>
           {/* 售后回访（11-25）：交付结清的项目，锁着的标记，不摆下一步 */}
@@ -103,7 +112,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
                 <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
               </F>
               <F label={draft.要时间 ? "下一步时间" : "下一步时间（可不填）"}>
-                <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />
+                <DatePicker size="small" aria-label="下一步时间" {...下一步选择器属性()} style={带钟点宽} value={日(选择器取值(draft.下一步时间) ?? "")} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD HH:mm") : "" })} />
               </F>
             </>
           )}

@@ -57,7 +57,7 @@ beforeEach(async () => {
     客户们.push((await prisma.customer.create({ data: { name: `客户${i + 1}`, phone: `1380000000${i + 1}`, salesOwnerId: 人[i % 2], createdAt: new Date("2026-10-01T10:00:00+08:00") } })).id);
   }
   await setSetting("business", { projectMode: true });
-  await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
   await 三态夜扫(第(180));
   await prisma.entCustomerClock.updateMany({ data: { noticeCount: 3, lastNoticeDay: 加天(起, 200) } });
 });
@@ -162,7 +162,7 @@ describe("站内按人合成（阶段 3）", () => {
     const 抄 = await 记(甲);
     expect(抄).toHaveLength(1);
     expect(抄[0].title).toBe("下属今天 2 位客户第 2 次起被自动收回，已回客户公海");
-    expect(抄[0].dedupeKey.endsWith(":cc")).toBe(true);
+    expect(抄[0].dedupeKey).toBe(`tri-pooled:2026-11-01:抄送:${甲}`);
     expect(await 记(人[0])).toHaveLength(1); // 乙自己：2 位（含第 1 次那位）合成一条
     expect((await 记(人[0]))[0].title).toContain("今天 2 位");
   });

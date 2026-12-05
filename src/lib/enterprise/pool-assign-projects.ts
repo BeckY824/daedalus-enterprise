@@ -9,6 +9,7 @@ import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 公海项目市场转, 转客户给销售, 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import type { 带走的 } from "@/lib/carry-over-db";
 import { 换负责人 } from "@/lib/project/owner-write";
+import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import type { 出公海原值 } from "@/lib/enterprise/customer-assign-way";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -75,6 +76,7 @@ export async function 在事务里分公海项目们(
         if (满) return 满;
       }
       await tx.project.update({ where: { id }, data: { ...换负责人(给), pooledAt: null, nextStepAt: null, nextStepText: null } });
+      await 分到人补底价提醒(tx, [id]); // E-797
       // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
       const 原 = (await 历史负责人(tx, id)) ?? (p.ownerId || null);
       // 市场转客户的待办计划还归市场（P-转-10），勾不算数——客户层（单项目客户跟着领、整包出公海）照此不带

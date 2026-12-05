@@ -13,7 +13,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 公司自定日实体, 公司自定日key, 公司自定日上限, 规整公司自定日, 设公司自定日, type 公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 公司自定日实体, 公司自定日key, 公司自定日上限, 规整公司自定日, 设公司自定日, 缺节假日表的年, type 公司自定日 } from "@/lib/enterprise/cn-workday";
 
 type 拒 = { ok: false; error: string };
 
@@ -21,6 +21,8 @@ export type 公司自定日现状 = {
   ok: true;
   能改: boolean;
   列表: 公司自定日[];
+  /** 当前年或下一年还没录国务院节假日安排的年份（空 = 都录了）；设置页提示系统管理员，缺表时按周一到周五算 */
+  缺表年: number[];
   /** 最近几次改动（新的在前）：谁、几点、一句话 */
   最近: { 谁: string; 时间: string; 话: string }[];
 };
@@ -31,7 +33,9 @@ export async function 读公司自定日(): Promise<公司自定日现状 | 拒>
   const org = await 权限组织();
   const 列表 = 规整公司自定日(await getSetting<unknown>(公司自定日key));
   const 日志 = await prisma.auditLog.findMany({ where: { entity: 公司自定日实体 }, orderBy: { at: "desc" }, take: 5, select: { userName: true, at: true, summary: true } });
-  return { ok: true, 能改: 能改后台设置(me, org), 列表, 最近: 日志.map((l) => ({ 谁: l.userName, 时间: l.at.toISOString(), 话: l.summary })) };
+  const 缺表年 = 缺节假日表的年(new Date());
+  if (缺表年.length) console.error(`[工作日] ${缺表年.join("、")} 年的法定节假日安排还没录（lib/enterprise/cn-workday.ts 节假日表），那几年先按周一到周五算`);
+  return { ok: true, 能改: 能改后台设置(me, org), 列表, 缺表年, 最近: 日志.map((l) => ({ 谁: l.userName, 时间: l.at.toISOString(), 话: l.summary })) };
 }
 
 const 话 = (x: 公司自定日) => `${x.日}${x.类型}${x.说明 ? `（${x.说明}）` : ""}`;

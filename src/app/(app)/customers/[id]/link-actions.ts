@@ -19,6 +19,7 @@ import { 不在了 } from "@/lib/not-there";
 import { 关联对, 关联说明上限 } from "@/lib/enterprise/customer-v2";
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
@@ -57,15 +58,15 @@ export async function 关联客户(customerId: string, otherId: string, note?: s
     if (!说.ok) return 说;
     const 这位 = await 能改(me, customerId);
     if (!这位.ok) return 这位;
-    const 那位 = await prisma.customer.findUnique({ where: { id: otherId }, select: 显名列 });
+    const 那位 = await prisma.customer.findUnique({ where: { id: otherId }, select: { ...显名列, pool: { select: { customerId: true } } } });
     if (!那位) return { ok: false, error: "要关联的那位客户已经不在了（或你看不到），换一位" };
     // 唯一键兜底：两个人同时点关联同一对，后到的那次落到这里
     const 有 = await 看全部(() => prisma.entCustomerLink.findUnique({ where: { customerId_otherId: 对 } }));
-    if (有) return { ok: false, error: `「${这位.name}」和「${客户显名(那位)}」已经关联过了` };
+    if (有) return { ok: false, error: `「${这位.name}」和「${公海名打码(客户显名(那位), !!那位.pool)}」已经关联过了` };
     try {
       await prisma.entCustomerLink.create({ data: { ...对, note: 说.值, userId: me.id } });
     } catch (e) {
-      if ((e as { code?: string })?.code === "P2002") return { ok: false, error: `「${这位.name}」和「${客户显名(那位)}」已经关联过了` };
+      if ((e as { code?: string })?.code === "P2002") return { ok: false, error: `「${这位.name}」和「${公海名打码(客户显名(那位), !!那位.pool)}」已经关联过了` };
       throw e;
     }
     await recordAudit({

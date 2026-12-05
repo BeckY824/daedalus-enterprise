@@ -14,10 +14,12 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
 import CustomerDetail from "./CustomerDetail";
+import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表 } from "./project-zone";
-import { 历史变更摘要 } from "./history-data";
+import { 历史变更摘要, 客户页可看项目 } from "./history-data";
+import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
@@ -30,7 +32,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -255,8 +257,8 @@ export default async function CustomerDetailPage({
     企 ? 页面可选项("followMethod").then((们) => (们.length ? 们 : null)) : undefined,
     企 ? 页面可选项("followInitiator").then((们) => (们.length ? 们 : null)) : undefined,
     aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
-    // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算
-    企 ? 项目区P.then((z) => 历史变更摘要(customer.id, z?.页签们.map((t) => t.id) ?? [])) : null,
+    // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
+    企 ? 项目区P.then(async (z) => 历史变更摘要(customer.id, (await 是市场创建全看客户(me.id, customer.id)) ? (await 客户页可看项目(me, customer.id)).map((p) => p.id) : (z?.页签们.map((t) => t.id) ?? []))) : null,
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
@@ -336,6 +338,7 @@ export default async function CustomerDetailPage({
   return (
     <CustomerDetail
       key={customer.id}
+      存下一步={改项目下一步时间}
       项目数据={项目区}
       抬头节点={抬头节点}
       三态条={三态?.条 ?? null}
@@ -344,7 +347,7 @@ export default async function CustomerDetailPage({
       换人箭头={<CustomerStep customerId={customer.id} />}
       醒目条={只项目 && 项目们?.length ? <SameNumberBanner projectId={项目们.map((p) => p.id)} /> : null}
       // 合并客户第一批（11-25）：三只框（合并客户、和另一位合成、项目换客户）画好递进去；谁能做服务端再判一遍
-      合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || ""} /> : null}
+      合并口={企 && !只读 ? <MergeHost customerId={customer.id} 客户名={公海名打码(customer.name.trim() || customer.shortName || 客户编号文字(customer.customerNo) || "", 在公海)} /> : null}
       能合并={企 && !只读 ? await (async () => {
         const org = 组织;
         if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return null;
@@ -356,7 +359,7 @@ export default async function CustomerDetailPage({
       并入话={企 && typeof sp.merged === "string" ? await 并入提示(prisma, customer.id, sp.merged) : null}
       疑似重复数={疑似重复.数}
       疑似重复只公海={疑似重复.只公海}
-      历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[customer.name.trim() || customer.shortName, 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
+      历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[公海名打码(customer.name.trim() || customer.shortName || "", 在公海), 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
       sourceLead={sourceLead}
       users={users}
       channels={channels}
@@ -491,7 +494,7 @@ export default async function CustomerDetailPage({
         ...挂来的.map((x) => ({
           ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
           isPrimary: false,
-          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: x.主客户.name, 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
+          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: 公海名打码(x.主客户.name, 挂来主在公海.has(x.主客户.id)), 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
         })),
       ]}
       contracts={customer.contracts.map((c) => ({

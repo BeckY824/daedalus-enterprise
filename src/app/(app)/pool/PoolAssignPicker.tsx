@@ -7,6 +7,7 @@
  *   单个：点人 = 直接分（一步完成，底部撤销条可撤）。批量：点人只是选中，按「下一步」再进后果框（P-界面-40 批量分配走后果框）。
  * 分的过程中键里转圈、不收第二下；没分成原因写在框里，不弹顶部提示。
  */
+import { 首字符 } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal } from "antd";
 import { CheckOutlined, SearchOutlined } from "@ant-design/icons";
@@ -201,7 +202,7 @@ export default function PoolAssignPicker({
                     if (!忙 && !满) 点人(p.value);
                   }}
                 >
-                  <span className="pool-pick-av" aria-hidden>{p.label.slice(0, 1)}</span>
+                  <span className="pool-pick-av" aria-hidden>{首字符(p.label)}</span>
                   <span className="pool-pick-n" title={p.label}>{p.label}</span>
                   {p.上限 != null && p.持有 != null && (
                     <span className="pool-pick-cap" title={p.超?.提示}>{p.超 ? `超 ${p.超.个} · ` : 满 ? "满了 · " : ""}{p.持有} / {p.上限}</span>
