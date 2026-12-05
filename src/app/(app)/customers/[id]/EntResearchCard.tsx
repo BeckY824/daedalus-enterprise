@@ -187,9 +187,13 @@ export default function EntResearchCard({
   useEffect(() => {
     if (背调关了 && job && 关了刷新.current !== job.startedAt) {
       关了刷新.current = job.startedAt;
+      // 和开框问价目那条路同一句：点了「开始背调」只看到刷新、入口消失时，说明是被关掉了
+      message.warning("背调已关闭");
       router.refresh();
+      // 旧错误留在全局任务里：刷新后再开背调会又冒出来、多刷一次并显示「背调未开启」，这里清掉
+      clearJob(键);
     }
-  }, [背调关了, job, router]);
+  }, [背调关了, job, router, 键, message]);
   const 能点 = 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 

@@ -81,3 +81,16 @@ it("名片查重（调用方指定了查什么）搜空时，模型的话照常�
   expect(tokens.join("")).toBe(model.answer);
   expect(r.text).not.toContain('无法据此区分');
 });
+it("AI 丢单为 0 条时，固定的「未找到」提示后面接上「已排除历史导入」句（E-822）", async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  try {
+    await prisma.user.create({ data: { id: 'qa-user', email: 'qa@example.invalid', name: 'QA', password: 'unused', role: 'ADMIN' } });
+    await prisma.auditLog.create({ data: { userId: 'system', userName: 'x', action: 'update', entity: 'Project', summary: 'x', detail: JSON.stringify({ 批次: 'e62k-20261204082802-abc123', 类: '写入', 计划: 61628 }) } });
+    model.calls = [{ name: 'query_records', args: { 表: '项目', 条件: [{ 字段: '结局', 运算: '等于', 值: '丢单' }] } }];
+    model.answer = '没有丢单。';
+    const r = await ask();
+    expect(r.text).toContain('当前可访问范围内未找到');
+    expect(r.text).toContain('已排除历史导入 61,628 个项目');
+    expect(r.emitted).toBe(r.text);
+  } finally { vi.unstubAllEnvs(); }
+});

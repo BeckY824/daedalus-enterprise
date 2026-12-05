@@ -5,7 +5,7 @@
  * 超时转、合并申请、离职交接、线索验证超时这些按工作日算的时限都认它。打开时自己取一遍，页签不用多传。
  */
 import { useEffect, useState } from "react";
-import { Button, Card, Input, Radio, Space } from "antd";
+import { Alert, Button, Card, Input, Radio, Space } from "antd";
 import dayjs from "dayjs";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import SaveButton from "@/components/SaveButton";
@@ -17,7 +17,7 @@ const 周几 = ["日", "一", "二", "三", "四", "五", "六"];
 const 星期 = (d: string) => `周${周几[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
 
 /** 读回来的要有这几样才画（没读到 / 格式不对 = 不显示这张卡） */
-const 好 = (x: Awaited<ReturnType<typeof 读公司自定日>>) => (x.ok && Array.isArray(x.列表) && Array.isArray(x.最近) ? x : null);
+const 好 = (x: Awaited<ReturnType<typeof 读公司自定日>>) => (x.ok && Array.isArray(x.列表) && Array.isArray(x.最近) ? { ...x, 缺表年: Array.isArray(x.缺表年) ? x.缺表年 : [] } : null);
 
 export default function HolidayCard() {
   const [现状, set现状] = useState<公司自定日现状 | null | undefined>(undefined);
@@ -66,6 +66,14 @@ export default function HolidayCard() {
         法定节假日、调休已按国务院通知录好。公司自己另放假、另补班的日子在这里录：放假日整天不计时，补班日（含周末）照常计时。
         超时自动转、合并申请 5 个工作日、离职交接 15 个工作日、线索验证超时都认这里。改动会留痕。
       </p>
+      {现状.缺表年.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="holiday-table-missing"
+          title={`${现状.缺表年.join("、")} 年的法定节假日安排还没录入系统，这几年暂按周一到周五算（不扣法定节假日、不认调休）。国务院通知发布后请联系开发录入。`}
+        />
+      )}
       {现状.能改 && (
         <Space wrap className="set-days-add">
           <BusinessDatePicker

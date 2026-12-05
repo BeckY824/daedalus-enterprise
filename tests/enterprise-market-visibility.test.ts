@@ -164,7 +164,7 @@ describe("市场部门们 / 市场成员们（纯函数）", () => {
     expect(规整市场部门(null)).toBeNull();
     expect(规整市场部门(["a", " a ", "", 3, "b"])).toEqual(["a", "b"]);
   });
-  it("市场成员：在职、部门在市场部门里的人；停用的不算", () => {
+  it("市场成员（E-858 起按业务角色认）：市场管理 / 渠道运营、不兼销售；停用的不算；市场部门、逐人设的参数不再起作用", () => {
     const org = 建组织(
       [{ id: "u1", role: "SALES", active: true }, { id: "u2", role: "SALES", active: true }, { id: "u3", role: "SALES", active: false }, { id: "u4", role: "SALES", active: true }],
       [
@@ -175,11 +175,11 @@ describe("市场部门们 / 市场成员们（纯函数）", () => {
       ],
       [...部门.values()].map((d) => ({ ...d, sort: 0 })),
     );
-    expect([...市场成员们(org, null)]).toEqual(["u1"]);
-    expect([...市场成员们(org, ["b"])]).toEqual(["u2"]);
-    // 逐人设的（11-01）：部门不在也算；停用的、不在组织里的不算
-    expect([...市场成员们(org, ["b"], ["u4", "u3", "不在", "u2"])]).toEqual(["u2", "u4"]);
-    expect([...市场成员们(org, null, null)]).toEqual(["u1"]);
+    expect([...市场成员们(org, null)]).toEqual(["u1", "u4"]);
+    // 市场部门、逐人设的两个参数一律忽略：销售（u2）设了也不算，停用的（u3）、不在组织里的也不算
+    expect([...市场成员们(org, ["b"])]).toEqual(["u1", "u4"]);
+    expect([...市场成员们(org, ["b"], ["u4", "u3", "不在", "u2"])]).toEqual(["u1", "u4"]);
+    expect([...市场成员们(org, null, null)]).toEqual(["u1", "u4"]);
   });
 });
 
@@ -222,8 +222,8 @@ describe("默认市场部门（名字带「市场」）", () => {
     await expect(作为(小场, () => db.customer.update({ where: { id: pb.customerId }, data: { major: "x" } }))).rejects.toThrow();
   });
 
-  it("市场管理：所有市场成员相关的都看得到（停用的人不算），只能看", async () => {
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "E小市负责的"]);
+  it("市场管理：所有市场成员相关的都看得到（停用的人不算；E-858 起品宣是渠道运营也算），只能看", async () => {
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的"]);
     // 市场成员建的、负责的项目都看得到，只能看（客户 B、H 11-04 起不因项目而看得到）
     expect(await 项目名单(市场经理)).toEqual(["PA小市建的", "PB小场负责的", "PH小场建的"]);
     const a = await 客户("A小市建的");
@@ -235,7 +235,7 @@ describe("默认市场部门（名字带「市场」）", () => {
     await raw.entMember.update({ where: { userId: 小市 }, data: { managerId: null } });
     忘掉企业版范围();
     try {
-      expect(await 名单(市场经理)).toEqual([]);
+      expect(await 名单(市场经理)).toEqual(["D品宣建的"]); // 品宣（渠道运营，E-858 起算市场成员）仍是直属下级
       expect(await 项目名单(市场经理)).toEqual(["PB小场负责的", "PH小场建的"]);
     } finally {
       await raw.entMember.update({ where: { userId: 小市 }, data: { managerId: 市场经理 } });
@@ -262,8 +262,8 @@ describe("默认市场部门（名字带「市场」）", () => {
   });
 });
 
-describe("手动设的市场部门", () => {
-  it("设成品牌部：品牌部的人算市场成员，市场部的人不算了；市场管理跟着新的成员走", async () => {
+describe("手动设的市场部门（E-858 起不再起作用，市场成员只按业务角色认）", () => {
+  it("设成品牌部：不改变谁算市场成员（品宣、小市本来就是渠道运营），名单与没设一样", async () => {
     await 设市场([部.品牌]);
     expect(await 名单(品宣)).toEqual(["D品宣建的"]);
     const d = await 客户("D品宣建的");
@@ -272,8 +272,8 @@ describe("手动设的市场部门", () => {
     // 不算市场成员了：自己负责的、渠运自己建的（V3.5.1 永久可见）、自己负责 / 建的项目挂着的客户照样看得到
     expect(await 名单(小市)).toEqual(["A小市建的", "E小市负责的"]);
     expect(await 名单(小场)).toEqual([]); // 11-04：只负责 / 建过项目、客户不是自己的，客户不再看得到
-    // 市场圈里只剩品宣；E 是实线下属小市自己负责的，走组织架构那条线照样看得到
-    expect(await 名单(市场经理)).toEqual(["D品宣建的", "E小市负责的"]);
+    // 设了部门也没用：市场圈里小市、品宣都算，名单与没设一样
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的"]);
   });
 
   it("设成下级部门：只算这一组（连它的下级）", async () => {
@@ -295,9 +295,9 @@ describe("逐人设的市场成员（11-01）", () => {
     expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的"]);
   });
 
-  it("设的人停用了不算", async () => {
+  it("设的人（含停用的）不再起作用：名单只按业务角色", async () => {
     await 存设置(市场成员key, [走了]);
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "E小市负责的"]);
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的"]);
   });
 });
 

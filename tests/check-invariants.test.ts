@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 不变量们, 不过, 字典默认, 跑不变量 } from "../scripts/check-invariants.mjs";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义, 出公海归您旧叫法 } from "@/lib/enterprise/dict-kinds";
 
 const ROOT = path.resolve(__dirname, "..");
 const 脚本 = path.join(ROOT, "scripts/check-invariants.mjs");
@@ -71,8 +71,8 @@ describe("空库全过", () => {
     expect(new Set(不变量们.map((x) => x.键)).size).toBe(不变量们.length);
   });
 
-  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）", () => {
-    expect(字典默认.custAssign).toEqual([...字典定义.custAssign.默认]);
+  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）；客户分配改名前的叫法也认", () => {
+    expect(字典默认.custAssign).toEqual([...字典定义.custAssign.默认, 出公海归您旧叫法]);
     expect(字典默认.followMethod).toEqual([...字典定义.followMethod.默认]);
   });
 });

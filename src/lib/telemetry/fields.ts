@@ -31,8 +31,8 @@ export type 报错类 = keyof typeof 报错类们;
 /** 落盘的一行。键用短英文：一天几千行，省地方；摘要脚本认这些键 */
 export type 一行 = {
   t: string;
-  /** err = 报错，slow = 慢请求 */
-  k: "err" | "slow";
+  /** err = 报错，slow = 慢请求，info = 纯记录（夜扫完成耗时），告警和日报不当错误算 */
+  k: "err" | "slow" | "info";
   /** browser = 浏览器报上来的，server = 服务端自己记的 */
   src: "browser" | "server";
   route: string;
@@ -55,6 +55,11 @@ export type 一行 = {
   /** 慢请求：HTML / RSC / RSC预取 / ACTION / API；服务端报错：render / route / action / proxy */
   kind?: string;
   ms?: number;
+  /** 夜扫完成（job-error.ts）：一遍的开始 / 结束 ISO、是否起钟那遍、每项 {项, ms, 出错?} */
+  start?: string;
+  end?: string;
+  boot?: boolean;
+  items?: { 项: string; ms: number; 出错?: boolean }[];
   status?: number;
   /** 慢请求：查询串里的键名，字母序、逗号连接（如 keyword,scope）。只有键名，值一律不记；旧记录没有这个字段 */
   qk?: string;

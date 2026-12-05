@@ -30,8 +30,11 @@ tests/utc-date-cap.test.ts
 tests/ent-channel-read-no-write.test.ts
 tests/nav-pending-entries.test.ts
 tests/nav-smooth-routes.test.ts
+tests/history-hide-guard.test.ts
 tests/ent-followup-dup-mark-guard.test.ts
 tests/sql-chunk-guard.test.ts
 tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
+tests/pool-prev-owner-write-guard.test.ts
+tests/src-no-date-literal-guard.test.ts

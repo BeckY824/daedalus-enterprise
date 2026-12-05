@@ -85,7 +85,7 @@ import { 默认三态规则 } from "@/lib/project/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 加天 } from "@/lib/enterprise/tri-state";
-import { beijingDay } from "@/lib/business-clock";
+import { beijingDay, businessValueOf } from "@/lib/business-clock";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 
@@ -94,7 +94,7 @@ let 总管: 人, 市场: 人, 市场管: 人, 外贸甲: 人, 乙: 人;
 let 老渠道: string, 新渠道: string;
 let 进池 = 0;
 async function 造人(key: string, name: string, bizRole: string, line?: string): Promise<人> {
-  const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role: "SALES", password: "x", createdAt: new Date(Date.UTC(2026, 0, 1 + ++进池)) } });
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role: "SALES", password: "x", createdAt: new Date(Date.now() - (1000 - ++进池) * 86_400_000) } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(line ? { line } : {}) } });
   return { id: u.id, name };
 }
@@ -110,7 +110,11 @@ async function 同事客户(owner: string): Promise<{ id: string; 号: string; �
   const 旧 = await prisma.project.create({ data: { name: `旧项目${序}`, customerId: c.id, ownerId: owner, creatorId: owner, phase: "商机", node: "明确需求", channelId: 老渠道 } });
   return { id: c.id, 号, 王: 王.id, 旧: 旧.id };
 }
-const 沟通 = (补: Partial<查重领取沟通> = {}): 查重领取沟通 => ({ type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00", ...补 });
+/** 北京某天某时刻的毫秒数（不用 new Date(串)：固定日期按「今天」推算，不写死日历日） */
+const 北京毫秒 = (day: string, 时 = 0, 分 = 0) => businessValueOf(day) + 时 * 3_600_000 + 分 * 60_000;
+/** 沟通发生在 3 天前的 10:00（北京）：相对「今天」推算，什么时候跑都在过去、在默认窗口内 */
+const 沟通日 = 加天(beijingDay(new Date()), -3);
+const 沟通 = (补: Partial<查重领取沟通> = {}): 查重领取沟通 => ({ type: "PHONE", content: "老客户来电问新一期报价", occurredAt: `${沟通日} 10:00`, ...补 });
 /** 一行不写：客户名下还是只有旧项目、没有分配记录、没有沟通 */
 async function 没动(customerId: string) {
   expect(await prisma.project.count({ where: { customerId } })).toBe(1);
@@ -713,7 +717,15 @@ describe("交销售：客户负责人接不了指定分配，新线索按区域�
     忘掉企业版范围();
     const 详 = await 以谁的身份(市场.id, () => 读项目详情(me as never, p.id));
     if (详.种 === "有") expect(详.露).toBe(false);
-    expect(JSON.stringify(详)).not.toMatch(/老客户|王经理/);
+    // E-846 审查 #1：创建人只读视图不带「该客户还有 N 个在推项目」「重复咨询来自」
+    if (详.种 === "有") {
+      const 页 = 详.props.p as unknown as Record<string, unknown>;
+      expect(页.重复咨询).toBeUndefined();
+      expect(页.重复咨询来自).toBeUndefined();
+    }
+    // E-846：创建人能开详情（只读），本项目联系人可见；客户名不露（「老客户重复咨询」是来源标签、沟通正文是本人记的，不是客户名）
+    // 客户那格走只读卡（E-846 起，客户资料可见）：但不露客户本身（customer 为空）、不露负责人 / 级别 / 状态
+    if (详.种 === "有") expect((详.props.p as unknown as { customer: unknown }).customer).toBeNull();
     // 改不了负责人：分配线索、编辑项目都不认
     忘掉企业版范围();
     expect(await 以谁的身份(市场.id, () => 分配线索({ projectId: p.id, toUserId: 外贸甲.id }))).toMatchObject({ ok: false });
@@ -943,8 +955,8 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
       沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "内贸",
       客户负责人: { id: 外贸甲.id, 名: 外贸甲.name }, 交的人: { id: 市场.id, 名: 市场.name },
     });
-    expect(new Date(记.沟通.时间).getTime()).toBe(new Date("2026-11-20T10:00:00+08:00").getTime());
-    expect(Date.now() - new Date(记.交的时间).getTime()).toBeLessThan(60_000);
+    expect(businessValueOf(记.沟通.时间)).toBe(北京毫秒(沟通日, 10));
+    expect(Date.now() - businessValueOf(记.交的时间)).toBeLessThan(60_000);
     expect(记.通知了.类别).toBe("销售管理");
     expect(记.通知了.人.map((x) => x.名).sort()).toEqual([内销管.name, 总管.name].sort());
     expect(JSON.stringify(记)).not.toContain(`老客户${序}`);
@@ -986,7 +998,7 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
       expect(JSON.parse(账[0].unbuilt!)).toHaveLength(2);
       const 两次 = 读未建线索(账[0].unbuilt);
       expect(两次.map((x) => x.沟通.内容)).toEqual(["老客户来电问新一期报价", "第二次来电：改要两台"]);
-      expect(两次.map((x) => new Date(x.交的时间).getTime())).toEqual([格 + 1_000, 格 + 181_000]);
+      expect(两次.map((x) => businessValueOf(x.交的时间))).toEqual([格 + 1_000, 格 + 181_000]);
       // 下一格：算新的一次，再提醒一遍
       钟.mockReturnValue(格 + 601_000);
       expect(await 交(c, 外贸甲.name)).toEqual(话);
@@ -1227,7 +1239,7 @@ describe("项目列表按原始客户编号搜（检索读字段）：这一支�
 describe("三态照现状（E-213 第一节 1）：出口 C 的四样动静都重开倒计时，额度只认那条有效沟通回满", () => {
   const 今天 = beijingDay(new Date());
   const 前 = (n: number) => 加天(今天, -n);
-  const 那天 = (n: number) => new Date(`${前(n)}T10:00:00+08:00`);
+  const 那天 = (n: number) => new Date(北京毫秒(前(n), 10));
   const 今天沟通 = (content: string) => 沟通({ content, occurredAt: `${今天} 00:00` });
 
   beforeEach(async () => {

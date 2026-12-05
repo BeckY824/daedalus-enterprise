@@ -12,7 +12,7 @@
  * 号码打码（§9 第 3 件）：给销售教练看的文件名过 notice-mask.ts 的 文件名打码——PR2 只有原文件名（安卓通话录音的文件名常带对方号码，和日期拼成一长串）。
  */
 import { 能发主题, type 主题项目 } from "./coach-topic";
-import { 能看项目, 是教练, type 谁 } from "./permissions";
+import { 能看项目, 是教练, 是兼教练, type 谁 } from "./permissions";
 import { 文件名打码, 通知文字打码 } from "./notice-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
 import type { 组织 } from "./org-core";
@@ -208,19 +208,31 @@ export function 能听原声(me: 谁, r: 录音行, p: 主题项目, org: 组织
   return r.status === "已发出" && p.ownerId === me.id;
 }
 
+/**
+ * 录音点评要不要给这个人打码（E-821）：纯教练一律打码；兼教练（教练兼别的角色）在自己参与的项目（负责人、已加入的组员）上不打码，其余打码；
+ * 别的人不打码。给人看（文件名、文字）、存草稿、发出三处都用这一个判断（打码还原必须同一个结论，不能让打码样子落库）。
+ * 兼教练没带项目 = 按不参与（打码，宁严勿松）
+ */
+export function 要打码(me: 谁, org: 组织 | null, p?: { ownerId: string; 已加入?: readonly string[] } | null): boolean {
+  if (!org) return false;
+  if (是教练(me, org)) return true;
+  if (!是兼教练(me, org)) return false;
+  return !(p && (p.ownerId === me.id || !!p.已加入?.includes(me.id)));
+}
+
 /** 给这个人看的文件名：销售教练看到的号码打码（§9 第 3 件，录的人自己是教练也照打；文件名打码 连号码带日期的长串也认）；别的人原样 */
-export function 给人看的文件名(name: string | null | undefined, me: 谁, org: 组织 | null): string | null {
+export function 给人看的文件名(name: string | null | undefined, me: 谁, org: 组织 | null, p?: { ownerId: string; 已加入?: readonly string[] } | null): string | null {
   if (!name) return null;
-  return org && 是教练(me, org) ? 文件名打码(name) : name;
+  return 要打码(me, org, p) ? 文件名打码(name) : name;
 }
 
 /**
  * 给这个人看的转写、要点、确认框里的草稿（PR5，§9 第 3 件「转写给销售教练时电话号码打码」）：销售教练看到的号码打码（通知文字打码，
  * 日期、时间、金额不动；录的人自己是教练也照打）；别的人原样。库里存原文，只在出给教练时打；原声照旧能听
  */
-export function 给人看的文字(s: string | null | undefined, me: 谁, org: 组织 | null): string | null {
+export function 给人看的文字(s: string | null | undefined, me: 谁, org: 组织 | null, p?: { ownerId: string; 已加入?: readonly string[] } | null): string | null {
   if (!s) return s ?? null;
-  return org && 是教练(me, org) ? 通知文字打码(s) : s;
+  return 要打码(me, org, p) ? 通知文字打码(s) : s;
 }
 
 /** 原文件名规整：只留最后一段、去控制字符、最长 120 字（只是给人看的，不拿来拼路径） */

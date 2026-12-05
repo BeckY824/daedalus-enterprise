@@ -13,14 +13,14 @@ import { 是结局, 本套名, 企业版字典, type 阶段 } from "../project/n
 import { 公海无负责人 } from "../project/pool-owner";
 import { 回收原因前缀 } from "../project/timeout";
 import { 卡点随项目换人, 转让接手理由 } from "../project/blocker";
-import { 将回收提醒跟着换人 } from "../project/db";
+import { 将回收提醒跟着换人, 记放回人 } from "../project/db";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
-import { 提醒补底价 } from "../project/commission-db";
+import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 
 type Tx = Prisma.TransactionClient;
 
@@ -117,6 +117,7 @@ export async function 无主项目进公海(tx: Tx, id: string, 操作人: strin
     select: { phase: true, node: true, result: true },
   });
   await tx.projectNodeLog.create({ data: 无主留痕(p, id, 操作人, null, 现在) });
+  await 记放回人(tx, [{ id, 从: null }]);
 }
 
 /**
@@ -225,7 +226,10 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     });
   }
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };
-  if (进) await tx.projectNodeLog.create({ data: 无主留痕(位, id, 原.ownerId || 原.creatorId, 原.ownerId || null, 现在) });
+  if (进) {
+    await tx.projectNodeLog.create({ data: 无主留痕(位, id, 原.ownerId || 原.creatorId, 原.ownerId || null, 现在) });
+    await 记放回人(tx, [{ id, 从: 原.ownerId || null }]);
+  }
   // 导入把负责人清空使项目进公海：自动培育计划一起撤（E-396；撤回导入不重建）
   if (进) await 撤培育计划(tx, { id: 操作人 || 原.ownerId || 原.creatorId }, id);
   if (出) {
@@ -240,6 +244,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     await 卡点随项目换人(tx, id, 原.ownerId, 新负责人, 新负责人, 转让接手理由);
     await 将回收提醒跟着换人(tx, 原, 原.ownerId, 新负责人);
   }
+  // E-797 第 3 条：订单项目导入时分到（或换到）在职的人，没发过底价提醒就补发一次（每项目最多一次，去重键按项目）
+  if (有("ownerId") && 新负责人 !== 公海无负责人 && 新负责人 !== 原.ownerId) await 分到人补底价提醒(tx, [id]);
 }
 
 /* ───────────────────────── 撤回用 ───────────────────────── */

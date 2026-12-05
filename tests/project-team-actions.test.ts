@@ -20,7 +20,8 @@ import { resetDb } from "./reset";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 改组织规则, 预览超时回收, 记项目沟通Action, 回项目邀请 } from "@/app/(app)/projects/actions";
 import { 角色字典 } from "@/lib/project/db";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 默认组织规则 } from "@/lib/project/org-rules";
 
 let 甲: string;
 let 乙: string;
@@ -114,6 +115,9 @@ describe("改组织规则（企业版持有上限）", () => {
   it("超时回收：保存前先看会收回几个，保存后当场收回、返回个数", async () => {
     const p = await prisma.project.update({ where: { id: 项目id }, data: { createdAt: new Date(Date.now() - 10 * 86400_000) } });
     const 改 = { 超时回收: { 开: true, 起算日: null, 节点天数: { [p.node]: 3 } } };
+    // 起算日改前的值显式存进去（代码里没有默认起算日，12-05）
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" } });
+    invalidateSettingsCache();
     expect(await 预览超时回收(改)).toEqual({ ok: true, 个数: 1, 团队: false });
     expect((await 读组织规则()).超时回收.开).toBe(false);
     expect(await 改组织规则(改)).toEqual({ ok: true, 收回: 1 });

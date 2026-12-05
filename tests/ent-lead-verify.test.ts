@@ -270,12 +270,10 @@ describe("企业版线索有效性验证", () => {
       expect(await 状态(老板建)).toMatchObject({ pending: "市场复核" });
     });
 
-    it("销售单独设成市场成员（岗位调整试行期）：建的照旧交市场复核", async () => {
+    it("销售单独设成市场成员（旧「逐人设的市场成员」设置，E-858 起不再起作用）：照旧按销售算，初判即终判", async () => {
       await setSetting(市场成员key, [乙.id]);
       const id = await 项目({ creatorId: 乙.id });
-      expect((await 读线索验证(乙, await 现(id)))?.初判即终判).toBe(false);
-      expect((await 判无效(id)).ok).toBe(true);
-      expect(await 状态(id)).toMatchObject({ verdict: "初验无效", pending: "市场复核" });
+      expect((await 读线索验证(乙, await 现(id)))?.初判即终判).toBe(true);
     });
 
     it("判有效：和以前一样直接推到线索推进", async () => {

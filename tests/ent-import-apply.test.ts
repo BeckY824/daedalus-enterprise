@@ -49,7 +49,7 @@ const 跟进表 = () =>
   ]);
 
 /** 表里只写日期 = 本地那天零点 */
-const 本地日 = (d: string) => new Date(`${d}T00:00:00`);
+const 本地日 = (d: string) => new Date(Date.parse(`${d}T00:00:00+08:00`)); // 导入读的是表格里的日期串，期望独立写成带 +08:00 的瞬间，不借被测代码的业务钟
 
 const 我 = { id: "tester-id", name: "测试员" };
 let 张伟 = "";
@@ -95,7 +95,7 @@ describe("首次导入", () => {
     expect(c1).toMatchObject({ phone: "13800000001", salesOwnerId: 张伟, remark: "老客户" });
     expect(c1.extra?.level).toBe("A");
     // 最近跟进 = 原系统最新那条，不是导入这一天
-    expect(c1.lastFollowAt).toEqual(new Date("2025-07-01T15:00:00"));
+    expect(c1.lastFollowAt).toEqual(new Date(Date.parse("2025-07-01T00:00:00+08:00") + 15 * 3_600_000));
 
     const p1 = await prisma.contact.findFirstOrThrow({ where: { name: "王经理" } });
     expect(p1).toMatchObject({ customerId: c1.id, position: "采购", phone: "13700000001" });
@@ -110,7 +110,7 @@ describe("首次导入", () => {
 
     const f1 = await prisma.followUp.findFirstOrThrow({ where: { content: "聊了报价" } });
     expect(f1).toMatchObject({ customerId: c1.id, opportunityId: o1.id, ownerId: 张伟 });
-    expect(f1.occurredAt.toISOString()).toBe(new Date("2025-06-01T10:00:00").toISOString());
+    expect(f1.occurredAt.toISOString()).toBe(new Date(Date.parse("2025-06-01T00:00:00+08:00") + 10 * 3_600_000).toISOString());
 
     expect(await prisma.entExternalRef.count()).toBe(9);
     expect(await prisma.entImportRow.count({ where: { batchId: id, kind: "create" } })).toBe(9);
@@ -291,6 +291,18 @@ describe("没指定默认负责人（11-02：不自动挑人，进公海）", ()
       const p = await prisma.project.findFirstOrThrow({ where: { name: "示例商机" } });
       expect(p.ownerId).toBe(李娜);
       expect(p.pooledAt).toBeNull();
+    });
+
+    it("poolPrevOwnerId（E-417 包 1）：新建无主项目进公海列为空；指定默认负责人再导出公海、撤回这次回公海，列 = 当时的负责人（覆盖，不是空）", async () => {
+      await 导([无主客户表(), 无主商机表()]);
+      const 读 = () => prisma.project.findFirstOrThrow({ where: { name: "示例商机" } });
+      expect((await 读()).poolPrevOwnerId).toBeNull();
+      const 二 = await 导带默认([无主客户表(), 无主商机表()], 李娜);
+      expect((await 读()).pooledAt).toBeNull();
+      await 撤回一批(二.id, 我);
+      const 回 = await 读();
+      expect(回.pooledAt).not.toBeNull();
+      expect(回.poolPrevOwnerId).toBe(李娜);
     });
 
     it("线索行：新建的客户挂占位进公海，项目进公海", async () => {

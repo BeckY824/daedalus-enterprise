@@ -24,7 +24,7 @@ import path from "node:path";
 import { 档案格索引名 } from "@/lib/email-dedupe";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 let 甲: string;
 let 乙: string;
@@ -50,6 +50,7 @@ afterEach(() => { vi.unstubAllEnvs(); });
 
 beforeEach(async () => {
   await resetDb();
+  await setSetting("enterprise.repeat_inquiry.entry_v1", false); // 这个文件测旧「同号再次录入 + 组员邀请」路径；v1 入口见 ent-repeat-inquiry-v1-entry.test.ts
   invalidateSettingsCache();
   甲 = (await prisma.user.create({ data: { email: "jia", name: "甲", title: "", role: "ADMIN", password: "x" } })).id;
   乙 = (await prisma.user.create({ data: { email: "yi", name: "乙", title: "", role: "SALES", password: "x" } })).id;

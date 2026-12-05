@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 import {
@@ -67,8 +67,9 @@ async function 取沟通(
     行: 们.flatMap((f) =>
       f.projectNode
         ? [{
-            id: f.id, 时间: f.occurredAt.toISOString(), projectId: f.projectNode.project.id, 项目: f.projectNode.project.name,
-            节点: f.projectNode.node, 客户: f.customer ? 客户显名(f.customer) : "—", 方式: 跟进方式名(f), 标题: 公海文字打码(f.title, !!f.customerId && 公海们.has(f.customerId)), 内容: 公海文字打码(f.content, !!f.customerId && 公海们.has(f.customerId)), 负责人: 名(f.owner),
+            id: f.id, 时间: f.occurredAt.toISOString(), projectId: f.projectNode.project.id,
+            项目: 公海名打码(f.projectNode.project.name, !!f.customerId && 公海们.has(f.customerId)),
+            节点: f.projectNode.node, 客户: f.customer ? 公海名打码(客户显名(f.customer), !!f.customerId && 公海们.has(f.customerId)) : "—", 方式: 跟进方式名(f), 标题: 公海文字打码(f.title, !!f.customerId && 公海们.has(f.customerId)), 内容: 公海文字打码(f.content, !!f.customerId && 公海们.has(f.customerId)), 负责人: 名(f.owner),
             发起: f.initiator || null, 编号: f.entMeta?.code ?? null, 附件: 附件数.get(f.id) ?? 0,
           }]
         : [],

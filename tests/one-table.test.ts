@@ -65,6 +65,9 @@ const 不算列表页 = [
   // 同一页「重复咨询待补建」一栏（P-公海-15 后半，11-23）：列的是撞号台账里出口 C 没建的待补建记录，只有补建 / 不补建两颗、一页放得下；
   // 没有筛选、分页、批量、列设置
   "src/app/(app)/projects/attach/UnbuiltCard.tsx",
+  // 同一页「重复咨询」两栏（E-850）：待办 / 待审是重复咨询台账里的处理单，只有处理几颗按钮、一页放得下（pagination 关）；
+  // 没有筛选、分页、批量、列设置，客户和项目本身的列表页还是各自的 DataList
+  "src/app/(app)/projects/attach/RepeatCards.tsx",
   // 合并申请页（合并客户第二批 2b-3，11-26）：照挂靠审批页，列的是合并申请单（等我同意、我发起的），只有同意 / 拒绝、撤回申请几颗、一页放得下（服务端最多 50 张）；
   // 没有筛选、分页、批量、列设置
   "src/app/(app)/customers/merge-requests/MergeRequestsView.tsx",

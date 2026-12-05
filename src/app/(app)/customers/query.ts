@@ -3,7 +3,7 @@ import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
-import { 公海脱敏, 公海脱敏文字, 公海文字打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
@@ -417,12 +417,10 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   const 值: unknown[] = [...kw.values];
   if (公海) {
     段.push('EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
-    // 原负责人回避（11-03）：这个页签全是公海客户，负责人是他的都不算；名单过上限走老路
+    // 原负责人回避（11-03）：这个页签全是公海客户，客户列是他的（回避名单）都不算；名单过上限走老路
     const 回避 = await 现在的公海回避(defaultClient);
     if (回避?.客户 === null) return null;
     if (回避) {
-      段.push('c."salesOwnerId" <> ?');
-      值.push(回避.本人);
       if (回避.客户?.length) {
         段.push(`c.id NOT IN (${回避.客户.map(() => "?").join(", ")})`);
         值.push(...回避.客户);
@@ -568,6 +566,12 @@ export function 成列表行(r: 取到的行, 号: (p: string) => string): 客�
   const 公 = 公海脱敏(号 as 号码出口, true) as (p: string) => string;
   const 行 = 成客户行(r, 公);
   const 字 = 公海脱敏文字(true);
-  // 备注里写的号码也打公海码（审查必改 1）；客户名、项目名不动
-  return { ...行, remark: 公海文字打码(行.remark, true), extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) } };
+  // 备注里写的号码也打公海码；名字整串是号码的按公海名打码，正常名字不动
+  return {
+    ...行,
+    name: 公海名打码(行.name, true),
+    shortName: 行.shortName == null ? 行.shortName : 公海名打码(行.shortName, true),
+    remark: 公海文字打码(行.remark, true),
+    extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) },
+  };
 }

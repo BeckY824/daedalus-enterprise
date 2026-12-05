@@ -11,7 +11,7 @@
  *
  * 设置页的客户端组件也 import（部门多选），这里只放纯数据和纯函数，别 import prisma；读库、算范围在 visibility.ts。
  */
-import type { 组织 } from "./org-core";
+import { 是市场成员of, type 组织 } from "./org-core";
 import type { 组织部门 } from "./org-tree";
 
 /** Setting：市场部门的编号数组；没存 / 存的不对 = 按名字带「市场」认 */
@@ -43,12 +43,13 @@ export function 市场部门们(部门: ReadonlyMap<string, Pick<组织部门, "
   return 出;
 }
 
-/** 市场成员：组织里（在职）、部门在市场部门里的人，加上逐人设的（不在组织里了的不算） */
-export function 市场成员们(org: 组织, 设的: readonly string[] | null, 设的人: readonly string[] | null = null): Set<string> {
-  const 部门 = 市场部门们(org.部门, 设的);
-  const 出 = new Set([...org.成员.values()].filter((m) => m.deptId && 部门.has(m.deptId)).map((m) => m.userId));
-  for (const id of 设的人 ?? []) if (org.成员.has(id)) 出.add(id);
-  return 出;
+/**
+ * 市场成员：按业务角色认（Even E-856 / 业务负责人 E-858 定，12-04）——就是 是市场成员of：业务角色含 marketing_mgr 市场管理 或 channel_ops 渠道运营、
+ * 不兼 sales 销售 / sales_mgr 销售管理、没设「只看某人」。以前按「市场部门 + 逐人设的」认；c2 今天两种认法是同一批人，改完无人变化。
+ * 设置页「市场部门」「逐人设的市场成员」两项因此不再起作用（参数 设的 / 设的人 留着只为兼容旧调用，一律忽略），设置页那两块已标注
+ */
+export function 市场成员们(org: 组织, _设的?: readonly string[] | null, _设的人: readonly string[] | null = null): Set<string> {
+  return new Set([...org.成员.keys()].filter((id) => 是市场成员of(org, id)));
 }
 
 /**
