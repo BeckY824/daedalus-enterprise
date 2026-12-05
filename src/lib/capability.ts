@@ -168,3 +168,19 @@ export function 能力(key: 能力key): boolean {
   }
   return 开关 !== false;
 }
+
+/**
+ * 新功能开关（B1-2）：不动现有数据的二阶段新功能一律用它判断入口开不开，默认关、Even 签字后才开。
+ * = `能力(key)`（企业版 + 授权层）且 开关值**显式 true**。
+ * 和 `能力()` 的区别：`能力()` 把「没设」当不干预（现有功能照开）；这里没设 = 关。
+ * 没设 / 读库出错 / 值非法 / 读取抛异常，一律关。上 c2 时库里没有这个键 → 关，部署即暗上。
+ * 开 = 写 true；回滚 = 写 false 或删键（`写能力开关`），读到的立刻回到关。只靠设置值，不看日期。
+ */
+export function 新功能开着(key: string): boolean {
+  try {
+    if (!能力(key as 能力key)) return false;
+    return 开关源(key as 能力key) === true;
+  } catch {
+    return false;
+  }
+}
