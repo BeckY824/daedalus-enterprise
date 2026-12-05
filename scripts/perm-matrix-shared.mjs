@@ -17,7 +17,8 @@ export function 矩阵相关(root, rel) {
   if (!/^src\/.+\.tsx?$/.test(rel) || rel.includes("/generated/")) return false;
   if (/(^|\/)route\.ts$/.test(rel)) return true;
   const f = path.join(root, rel);
-  if (!fs.existsSync(f)) return false;
+  // 文件已删（无内容可读）：按路径判。动作文件的命名习惯是 actions.ts / *-actions.ts（route.ts 上面已按路径判）；宁多选不漏选
+  if (!fs.existsSync(f)) return /(^|\/)([^/]*-)?actions?\.tsx?$/.test(rel);
   const s = fs.readFileSync(f, "utf8");
   return 是动作文件(s) || (rel.startsWith("src/lib/") && 判断特征.test(s));
 }

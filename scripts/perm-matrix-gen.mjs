@@ -32,7 +32,16 @@ const 扩展身份们 = ["只读管理员", "渠道运营"];
 
 const 走 = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? 走(path.join(d, e.name)) : [path.join(d, e.name)]));
 const 相对 = (f) => path.relative(仓库, f).split(path.sep).join("/");
-const sha = (f) => crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0, 16);
+/** 算哈希前去掉注释和空行：只改注释、空白不换指纹（不必重生成）。// 只认前面是空白或行首的（http:// 不动）；字符串里恰好含「 // 」时那一段不进哈希，属可接受的近似 */
+const 去注释 = (s) =>
+  s
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|\s)\/\/[^\n]*/g, "$1")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l !== "")
+    .join("\n");
+const sha = (f) => crypto.createHash("sha1").update(去注释(fs.readFileSync(f, "utf8"))).digest("hex").slice(0, 16);
 const 全部 = () => 走(源根).filter((f) => !f.includes(`${path.sep}generated${path.sep}`) && /\.tsx?$/.test(f));
 const 是路由文件 = (f) => path.basename(f) === "route.ts" && f.startsWith(path.join(源根, "app"));
 
@@ -112,7 +121,9 @@ function 检查() {
 }
 
 function 生成() {
-  const 临时 = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "perm-gen-")), "raw.json");
+  const 临时目录 = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "perm-gen-"));
+  const 临时 = path.join(临时目录, "raw.json");
+  const 收尾 = () => fs.rmSync(临时目录, { recursive: true, force: true }); // process.exit 不走 finally：每个出口前都先删
   const 跑 = spawnSync("npx", ["vitest", "run", "tests/permissions/matrix.test.ts", "--reporter=dot"], {
     cwd: 仓库,
     env: { ...process.env, PERM_GEN: 临时 },
@@ -121,14 +132,16 @@ function 生成() {
   // 生成时的 vitest 本身必须全绿：红了说明现行判定和 expected.json 对不上或测试坏了，不能拿半截结果写生成文件
   if (跑.status !== 0) {
     console.error(`vitest 退出码 ${跑.status}${跑.signal ? `（信号 ${跑.signal}）` : ""}：不写生成文件，先看上面的输出`);
+    收尾();
     process.exit(2);
   }
   if (!fs.existsSync(临时)) {
     console.error("没录到结果：vitest 没跑到 afterAll（见上面的输出）");
+    收尾();
     process.exit(2);
   }
   const 原 = 读(临时);
-  fs.rmSync(path.dirname(临时), { recursive: true, force: true });
+  收尾();
   const 动作 = {};
   for (const k of Object.keys(原).sort((a, b) => a.localeCompare(b))) {
     const 行 = { 测试ID: `perm:${k}`, 文件: 原[k].文件 };
@@ -145,7 +158,7 @@ function 生成() {
   }
   const 出 = {
     说明: [
-      "权限矩阵（生成物，勿手改）：每个入口 × 五种身份 在现行代码上的实际判定，由 node scripts/perm-matrix-gen.mjs 起 tests/permissions/matrix.test.ts 的同一套调用录出",
+      `权限矩阵（生成物，勿手改）：每个入口 × ${身份们.length + 扩展身份们.length} 种身份 在现行代码上的实际判定，由 node scripts/perm-matrix-gen.mjs 起 tests/permissions/matrix.test.ts 的同一套调用录出`,
       "格值：放行 = 过了权限门（真放行）；400 = 过门后参数错或被不连网挡住；401 / 403 / 404 = 被拒；超时 = 5 秒没回（不应出现）",
       "400原因（只记录、不参与判定）：参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
       "测试ID：行 perm:<键>，逐格 perm:<键>@<身份>；契约测试 tests/permissions/matrix-generated.test.ts 逐格断言",
