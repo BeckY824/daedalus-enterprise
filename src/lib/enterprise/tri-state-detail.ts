@@ -22,7 +22,7 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 三态起算日 } from "./tri-state";
+import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
 import { 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, type 无效沟通原因 } from "./tri-state-quota";
@@ -276,7 +276,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     }
   }
   const 今天 = beijingDay(现在);
-  const 起算日 = 规则.超时回收.起算日 || 三态起算日;
+  const 起算日 = 规则.超时回收.起算日 || null;
   const 标冷 = 规则.三态.冷项目.标冷;
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
@@ -284,7 +284,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
-    const 天 = 差天(日 > 起算日 ? 日 : 起算日, 今天);
+    const 天 = 差天(起算日 && 日 < 起算日 ? 起算日 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }
   return 出;

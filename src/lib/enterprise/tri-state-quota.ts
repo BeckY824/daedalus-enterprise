@@ -418,9 +418,9 @@ export type 动静事件 = { 日: string; 时: Date; 项目?: string };
  * 候选按生效日倒排，取第一条算数的。更早的有效沟通不必单列：它要是不早于候选又在候选之前写，它自己会先被选中（同一天结果一样），
  * 它要是没算数，挡它的那次动静也挡候选
  */
-export function 额度沟通日of(候选们: readonly 额度候选沟通[], 事件们: readonly 动静事件[], 起算日: string): string | null {
+export function 额度沟通日of(候选们: readonly 额度候选沟通[], 事件们: readonly 动静事件[], 起算日: string | null): string | null {
   for (const c of 候选们) {
-    if (c.日 <= 起算日) return null;
+    if (起算日 && c.日 <= 起算日) return null;
     if (c.日 === beijingDay(c.写)) return c.日;
     if (事件们.some((e) => e.日 >= c.日 && e.时.getTime() < c.写.getTime() && !(c.随建项目 && e.项目 === c.随建项目))) continue;
     return c.日;

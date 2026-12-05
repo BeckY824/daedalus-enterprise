@@ -30,7 +30,7 @@ const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
 const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
 let 规则: 组织规则;
-const 默认开 = (): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+const 默认开 = (): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "总内", { id: string; name: string }>;
 let 客户: string;
@@ -138,7 +138,7 @@ describe("列表「N 天后进公海」和客户详情同一个数（钟上存�
     await 三态夜扫(早(185));
     const 旧存 = (await 钟()).poolDueDay;
     const 新 = { ...默认三态规则.内贸, 进公海: 60 };
-    规则 = { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: 新, 外贸: 新 } };
+    规则 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, 内贸: 新, 外贸: 新 } };
     await setSetting("orgRules", 规则);
     invalidateSettingsCache();
     const 详 = await 详情天(白天(185));
