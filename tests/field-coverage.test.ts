@@ -146,6 +146,18 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：回调与上传入口幂等落一行，后续解析推进状态，不给表单手改单格
+  InboundCommunicationIngest: {
+    channel: "从哪条入站通道进来（飞书 / 网页语音 / 手机语音等），落库时按入口定",
+    externalMessageId: "外部消息或事件唯一 ID，幂等去重键，落库时定",
+    senderExternalId: "发送人在外部通道的身份 ID（如飞书 open_id），回调落库时抄",
+    rawContent: "入站原文或去敏后的事件载荷 JSON，落库时原样记账，不给手改",
+    attachmentRef: "随消息带来的外部媒体键或站内附件引用 JSON，落库时系统提取",
+    receivedAt: "服务端收到入站消息的时刻，系统打上",
+    status: "pending → processing → draft → confirmed / discarded / failed，随解析与确认流程由系统推进",
+    customerId: "自动匹配或确认入库时关联的客户 ID（未认出为空），不由表单直接编辑此表",
+    projectId: "自动匹配或确认入库时关联的项目 ID（未关联为空），不由表单直接编辑此表",
+  },
   // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
   EntCustomerResearch: {
     customerId: "背调的是哪位客户，发起时从客户页带来、服务端判过能编辑",

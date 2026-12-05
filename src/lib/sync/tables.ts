@@ -134,6 +134,8 @@ export const 不同步表 = [
   "EntProjectMergeRequest",
   // E-850 重复咨询 v1（迁移 20261204130000）：同上
   "EntRepeatTodo", "EntRepeatCreateGate", "EntRepeatEntry",
+  // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：企业版服务端入站流水，不走团队同步
+  "InboundCommunicationIngest",
 ] as const;
 
 /**
