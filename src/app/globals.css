@@ -4827,9 +4827,12 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 
 /* 客户三态（P-界面-19，构想页 C10 / C11 / C13）：三态关着这些类一个都不出现 */
 /* 状态条：客户名一行下面，一行不换行；文字放不下省略号（悬停看全），按钮不缩；窄了只留主按钮，其余收进「更多」 */
-.tri-bar { container: tribar / inline-size; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; margin: -4px 0 14px;
+.tri-bar { container: tribar / inline-size; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; margin: -4px 0 14px;
   padding: 6px 10px 6px 12px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); border-left: 4px solid var(--field-line);
   font-size: var(--fs-note); }
+.tri-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
+/* E-864：历史沟通新尺子不算的原因句，主句下面单独一行；放不下省略号（全文在悬停 title），不挤主句和按钮 */
+.tri-why { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tri-bar.pend { border-left-color: var(--warning); }
 /* D-1（11-22）：卡片去了阴影，状态条改用上、右、下三边 1px --card-line 认边（左边那道 4px 状态色不动） */
 :root:root .tri-bar { border-top: 1px solid var(--card-line); border-right: 1px solid var(--card-line); border-bottom: 1px solid var(--card-line); }
