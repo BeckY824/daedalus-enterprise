@@ -5,6 +5,22 @@
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
+/**
+ * 线索验证类入口要「处于对应状态」的项目（B2-8c）：另造，不改共用夹具项目 pj_perm 的状态。
+ * 都在 线索 / 线索验证 节点、没结果、没进公海；待 = EntLeadVerify.pending（null = 没在等哪步，也不建验证行）。
+ * 验证人（verifiedById）= 销售，撤回验证才分得出「提交验证的人」。
+ */
+/** 放回公海要项目有联系方式：单独造一个挂了带号码联系人的项目（pj_perm 不动） */
+export const 放回夹具 = { 项目: "pj_perm_pool", 联系人: "ct_perm_pool" } as const;
+export const 验证夹具: { id: string; 待: string | null }[] = [
+  { id: "pj_perm_v0", 待: null },
+  { id: "pj_perm_vrev", 待: "市场复核" },
+  { id: "pj_perm_vack", 待: "销售终验" },
+  { id: "pj_perm_vfin", 待: "总管理终判" },
+  { id: "pj_perm_vclaim", 待: "销售认领" },
+];
+/** 字典项：放回公海要选「回收原因」、判无效 / 终止要选「无效原因」，入参里写的「测试」必须是字典里启用的一项 */
+export const 字典夹具 = [{ kind: "recycle", name: "测试" }, { kind: "invalid", name: "测试" }] as const;
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
@@ -12,16 +28,16 @@ const C = "动作 app/(app)/customers/actions.ts#";
 const D = "动作 app/(app)/customers/[id]/actions.ts#";
 
 export const 入参表: Record<string, unknown[]> = {
-  [`${P}放回项目公海`]: [项, "测试"],
+  [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],
-  [`${P}判MQLAction`]: [项, true],
-  [`${P}市场复核Action`]: [项, true],
-  [`${P}销售终验Action`]: [项, true],
-  [`${P}总管理终判Action`]: [项, true],
-  [`${P}销售认领Action`]: [项, true],
-  [`${P}撤回验证Action`]: [项],
+  [`${P}判MQLAction`]: ["pj_perm_v0", true],
+  [`${P}市场复核Action`]: ["pj_perm_vrev", true],
+  [`${P}销售终验Action`]: ["pj_perm_vack", true],
+  [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
+  [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
+  [`${P}撤回验证Action`]: ["pj_perm_vrev"],
   [`${P}存项目底价`]: [项, 100],
   [`${P}加关联客户Action`]: [项, 客, []],
   [`${P}解除关联客户Action`]: [项, 客],
