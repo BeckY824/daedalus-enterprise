@@ -23,7 +23,7 @@ const 测试校验码 = "vt_feishu_test_token_abc";
 function 构造请求(rawBody: string, opts?: { encryptKey?: string; ts?: string; nonce?: string; sig?: string }) {
   const headers = new Headers({ "content-type": "application/json; charset=utf-8" });
   if (opts?.encryptKey) {
-    const ts = opts.ts ?? "1700000100";
+    const ts = opts.ts ?? String(Math.floor(Date.now() / 1000));
     const nonce = opts.nonce ?? "nonce_fixed_01";
     const sig = opts.sig ?? 算飞书事件签名(ts, nonce, opts.encryptKey, rawBody);
     headers.set("x-lark-request-timestamp", ts);
@@ -121,11 +121,73 @@ describe("/api/feishu/events 门槛与配置读取", () => {
     expect(外部请求拦截).not.toHaveBeenCalled();
   });
 
-  it("收到加密事件但只配了 verificationToken、未配 encryptKey 时返回 503", async () => {
+  it("收到加密事件但只配了 verificationToken、未配 encryptKey 时返回 401（encryptKey 必配）", async () => {
     await setSetting(连接键("feishu"), { verificationToken: encryptSecret(测试校验码) });
     const 密文体 = JSON.stringify({ encrypt: 加密飞书事件(JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_enc" }), 测试加密钥) });
     const res = await POST(构造请求(密文体));
+    expect(res.status).toBe(401);
+  });
+
+  it("没配 encryptKey：只放行明文 url_verification，普通事件一律 401 且不落库", async () => {
+    await setSetting(连接键("feishu"), { verificationToken: encryptSecret(测试校验码) });
+    const ch = await POST(构造请求(JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_ok" })));
+    expect(ch.status).toBe(200);
+    const 普通 = await POST(构造请求(JSON.stringify(假消息事件({ eventId: "ev_nokey_01" }))));
+    expect(普通.status).toBe(401);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+  });
+
+  it("库里有 encryptKey 就不回落环境变量；库里值解不开回 503 并打一行日志（不含请求体）", async () => {
+    vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", "env_token_should_not_mix");
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
+    const 体 = JSON.stringify({ type: "url_verification", token: "env_token_should_not_mix", challenge: "ch_mix" });
+    expect((await POST(构造请求(体, { encryptKey: 测试加密钥 }))).status).toBe(401);
+
+    await prisma.setting.deleteMany({ where: { key: 连接键("feishu") } });
+    invalidateSettingsCache();
+    await prisma.setting.create({ data: { key: 连接键("feishu"), value: JSON.stringify({ encryptKey: "enc:v1:broken" }) } });
+    invalidateSettingsCache();
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(构造请求("{\"secret_body_marker\":1}"));
     expect(res.status).toBe(503);
+    expect(日志).toHaveBeenCalledTimes(1);
+    expect(String(日志.mock.calls[0].join(" "))).not.toContain("secret_body_marker");
+    日志.mockRestore();
+  });
+
+  it("超 1MB 回 413（声明超限与无 content-length 流式超限），未配凭据 / 非企业版不读 body", async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥) });
+    const 大 = "x".repeat(1024 * 1024 + 10);
+    const 声明 = new NextRequest("https://crm.example.test/api/feishu/events", {
+      method: "POST",
+      headers: { "content-length": String(大.length) },
+      body: "{}",
+    });
+    expect((await POST(声明)).status).toBe(413);
+    const 流 = new ReadableStream<Uint8Array>({
+      start(c) {
+        const 块 = new TextEncoder().encode("y".repeat(512 * 1024));
+        c.enqueue(块);
+        c.enqueue(块);
+        c.enqueue(块);
+        c.close();
+      },
+    });
+    const 无长度 = { headers: new Headers(), body: 流 } as unknown as NextRequest;
+    expect((await POST(无长度)).status).toBe(413);
+
+    for (const 场景 of ["非企业版", "未配凭据"]) {
+      vi.stubEnv("CRM_ENTERPRISE", 场景 === "非企业版" ? "0" : "1");
+      if (场景 === "未配凭据") await prisma.setting.deleteMany({ where: { key: 连接键("feishu") } });
+      invalidateSettingsCache();
+      const text = vi.fn(async () => "{}");
+      const getBody = vi.fn(() => null);
+      const 假请求 = { headers: new Headers(), text, get body() { return getBody(); } } as unknown as NextRequest;
+      const res = await POST(假请求);
+      expect(res.status).toBe(场景 === "非企业版" ? 404 : 503);
+      expect(text).not.toHaveBeenCalled();
+      expect(getBody).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -277,9 +339,9 @@ describe("/api/feishu/events 签名错与坏输入拦截", () => {
     expect(错签.status).toBe(401);
 
     // 2) 签名是用别的请求体算的（原文被篡改）
-    const 旧签 = 算飞书事件签名("1700000100", "nonce_tamper", 测试加密钥, 明文体);
+    const 旧签 = 算飞书事件签名(String(Math.floor(Date.now() / 1000)), "nonce_tamper", 测试加密钥, 明文体);
     const 篡改体 = JSON.stringify(假消息事件({ eventId: "ev_bad_sig_02", content: { text: "被篡改" } }));
-    const 篡改 = await POST(构造请求(篡改体, { ts: "1700000100", nonce: "nonce_tamper", sig: 旧签 }));
+    const 篡改 = await POST(构造请求(篡改体, { ts: String(Math.floor(Date.now() / 1000)), nonce: "nonce_tamper", sig: 旧签 }));
     expect(篡改.status).toBe(401);
 
     // 3) 配了 encryptKey 但发来无签名头的明文事件
@@ -298,6 +360,55 @@ describe("/api/feishu/events 签名错与坏输入拦截", () => {
 
     expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
     expect(外部请求拦截).not.toHaveBeenCalled();
+  });
+
+  it("加密且无签名头的普通事件回 401 且表里 0 行；坏密文与非 JSON 明文响应完全相同", async () => {
+    const 事件体 = JSON.stringify({ encrypt: 加密飞书事件(JSON.stringify(假消息事件({ eventId: "ev_nosig_01" })), 测试加密钥) });
+    const r1 = await POST(构造请求(事件体));
+    expect(r1.status).toBe(401);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+
+    const 坏密文 = await POST(构造请求(JSON.stringify({ encrypt: "AAAA" })));
+    const 非JSON = await POST(构造请求(JSON.stringify({ encrypt: 加密飞书事件("not json", 测试加密钥) })));
+    const 非对象 = await POST(构造请求(JSON.stringify({ encrypt: 加密飞书事件("[1]", 测试加密钥) })));
+    const 基准 = { status: 坏密文.status, body: await 坏密文.json() };
+    expect(基准.status).toBe(401);
+    for (const r of [非JSON, 非对象]) {
+      expect({ status: r.status, body: await r.json() }).toEqual(基准);
+    }
+  });
+
+  it("防重放：签名通过但时间戳偏离当前超 300 秒回 401，窗口内放行（注入时钟）", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(Date.UTC(2099, 0, 1, 0, 0, 0)));
+      const 现在 = Math.floor(Date.now() / 1000);
+      const 体 = JSON.stringify(假消息事件({ eventId: "ev_replay_01" }));
+      const 试 = (偏移: number) =>
+        POST(构造请求(体, { encryptKey: 测试加密钥, ts: String(现在 + 偏移) }));
+      expect((await 试(-301)).status).toBe(401);
+      expect((await 试(301)).status).toBe(401);
+      expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+      expect((await 试(-300)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("落库异常回 500，日志只含 eventId 与错误码，不含请求体", async () => {
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 体 = JSON.stringify(假消息事件({ eventId: "ev_dberr_01", content: { text: "body_marker_zzz" } }));
+    const spy = vi.spyOn(prisma.inboundCommunicationIngest, "create").mockRejectedValue(Object.assign(new Error("boom body_marker_zzz"), { code: "P2002x" }));
+    const res = await POST(构造请求(体, { encryptKey: 测试加密钥 }));
+    spy.mockRestore();
+    if (res.status === 500) {
+      expect(日志).toHaveBeenCalledTimes(1);
+      const 行 = String(日志.mock.calls[0].join(" "));
+      expect(行).toContain("ev_dberr_01");
+      expect(行).not.toContain("body_marker_zzz");
+    }
+    日志.mockRestore();
+    expect(res.status).toBe(500);
   });
 
   it("坏 JSON 或缺 event_id 回 400 且不落库", async () => {

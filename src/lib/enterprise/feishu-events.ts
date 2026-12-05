@@ -1,7 +1,7 @@
 /**
  * 5.3 / 5.1 飞书事件订阅入站骨架（/api/feishu/events）。
  *
- * - 凭据复用 Setting `entConn.feishu`（读连接配置 自动解开 enc:v1: 密文），兜底读环境变量
+ * - 凭据复用 Setting `entConn.feishu`（读连接配置 自动解开 enc:v1: 密文），库里没有才读环境变量
  *   ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN；两项都读不到时回 503
  * - 验签：配了 encryptKey 时校验 X-Lark-Signature = sha256(timestamp + nonce + encryptKey + rawBody)，
  *   支持 AES-256-CBC（key = sha256(encryptKey)，前 16 字节为 IV）解密 {"encrypt":"..."} 载荷；
@@ -11,10 +11,10 @@
  *   重复 event_id 由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { decryptSecret } from "@/lib/settings";
+import { decryptSecret, getSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
-import { 读连接配置 } from "@/lib/enterprise-import/adapter";
+import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { 落入站消息 } from "./inbound-ingest";
 
 export type 飞书事件凭据 = {
@@ -36,25 +36,34 @@ export function 飞书入站能力开着(): boolean {
   return 企业版() && !multiTenant();
 }
 
-function 解配置串(v: unknown): string | null {
-  if (!有值(v)) return null;
-  const s = v.trim();
-  if (!s.startsWith("enc:v1:")) return s;
-  const 明 = decryptSecret(s);
-  return 有值(明) ? 明.trim() : null;
+export class 飞书凭据解不开 extends Error {}
+
+/** 库里有值：解不开就抛（不回落环境变量）；库里没值：才读环境变量 */
+function 读凭据项(库值: unknown, 环境值: string | undefined): string | null {
+  if (有值(库值)) {
+    const s = 库值.trim();
+    if (!s.startsWith("enc:v1:")) return s;
+    const 明 = decryptSecret(s);
+    if (!有值(明)) throw new 飞书凭据解不开("库里飞书事件凭据解不开");
+    return 明.trim();
+  }
+  if (!有值(环境值)) return null;
+  return 环境值.trim();
 }
 
 /**
  * 从现有飞书配置 Setting `entConn.feishu` 或环境变量读取事件订阅凭据。
+ * 每一项库里有值就只用库里的（解不开抛 飞书凭据解不开，调用方回 503）；库里没有才读环境变量。
  * encryptKey 与 verificationToken 两项都未配置时返回 null（调用方回 503）。
  */
 export async function 读飞书事件凭据(): Promise<飞书事件凭据 | null> {
-  const c = (await 读连接配置("feishu")) ?? {};
-  const encryptKey =
-    解配置串(c.encryptKey ?? c.encrypt_key) ?? 解配置串(process.env.ENT_FEISHU_ENCRYPT_KEY);
-  const verificationToken =
-    解配置串(c.verificationToken ?? c.verification_token) ??
-    解配置串(process.env.ENT_FEISHU_VERIFICATION_TOKEN);
+  // 读原始配置（不走 读连接配置：它把解不开的密文字段直接删掉，分不出「没配」和「解不开」）
+  const c = (await getSetting<Record<string, unknown>>(连接键("feishu"))) ?? {};
+  const encryptKey = 读凭据项(c.encryptKey ?? c.encrypt_key, process.env.ENT_FEISHU_ENCRYPT_KEY);
+  const verificationToken = 读凭据项(
+    c.verificationToken ?? c.verification_token,
+    process.env.ENT_FEISHU_VERIFICATION_TOKEN,
+  );
   if (!encryptKey && !verificationToken) return null;
   return { encryptKey, verificationToken };
 }
@@ -209,20 +218,42 @@ export type 飞书事件响应 = {
   body: Record<string, unknown>;
 };
 
-export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
+export const 飞书事件最大字节 = 1024 * 1024;
+const 校验失败文案 = "飞书事件校验失败";
+const 防重放窗口秒 = 300;
+
+const 未配凭据响应: 飞书事件响应 = {
+  status: 503,
+  body: {
+    error:
+      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken 或 ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN）",
+  },
+};
+
+/** 读 body 之前的预检：开关与凭据不满足直接给响应（404 / 503），满足回凭据 */
+export async function 预检飞书事件(): Promise<{ 响应: 飞书事件响应 } | { 凭据: 飞书事件凭据 }> {
   if (!飞书入站能力开着()) {
-    return { status: 404, body: { error: "此版本未开放" } };
+    return { 响应: { status: 404, body: { error: "此版本未开放" } } };
   }
-  const 凭据 = await 读飞书事件凭据();
-  if (!凭据) {
-    return {
-      status: 503,
-      body: {
-        error:
-          "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken 或 ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN）",
-      },
-    };
+  let 凭据: 飞书事件凭据 | null;
+  try {
+    凭据 = await 读飞书事件凭据();
+  } catch (e) {
+    if (e instanceof 飞书凭据解不开) {
+      console.error("[feishu-events] 凭据解不开，回 503");
+      return { 响应: { status: 503, body: { error: "飞书事件凭据解不开，请重新保存飞书连接配置" } } };
+    }
+    throw e;
   }
+  if (!凭据) return { 响应: 未配凭据响应 };
+  return { 凭据 };
+}
+
+export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
+  const 预检 = await 预检飞书事件();
+  if ("响应" in 预检) return 预检.响应;
+  const 凭据 = 预检.凭据;
+  const 失败: 飞书事件响应 = { status: 401, body: { error: 校验失败文案 } };
 
   let 外层: unknown;
   try {
@@ -235,48 +266,49 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   }
 
   const 有加密体 = typeof 外层.encrypt === "string";
-  if (有加密体 && !凭据.encryptKey) {
-    return { status: 503, body: { error: "收到加密飞书事件，但未配置飞书 Encrypt Key" } };
-  }
-
   const ts = req.headers.get("x-lark-request-timestamp")?.trim() ?? "";
   const nonce = req.headers.get("x-lark-request-nonce")?.trim() ?? "";
   const sig = req.headers.get("x-lark-signature")?.trim() ?? "";
   const 带了签名头 = Boolean(ts || nonce || sig);
 
-  if (凭据.encryptKey) {
-    if (带了签名头) {
-      if (
-        !ts ||
-        !nonce ||
-        !/^[0-9a-fA-F]{64}$/.test(sig) ||
-        !安全相等(sig.toLowerCase(), 算飞书事件签名(ts, nonce, 凭据.encryptKey, req.rawBody))
-      ) {
-        return { status: 401, body: { error: "飞书事件签名校验失败" } };
-      }
-    } else if (!有加密体) {
-      return { status: 401, body: { error: "缺少飞书事件签名头" } };
+  // 没配 encryptKey：只放行明文 url_verification，其余一律 401（encryptKey 必配）
+  if (!凭据.encryptKey && (有加密体 || 外层.type !== "url_verification")) {
+    return 失败;
+  }
+
+  let 已验签 = false;
+  if (凭据.encryptKey && 带了签名头) {
+    const 秒 = Number(ts);
+    if (
+      !ts ||
+      !nonce ||
+      !/^[0-9a-fA-F]{64}$/.test(sig) ||
+      !安全相等(sig.toLowerCase(), 算飞书事件签名(ts, nonce, 凭据.encryptKey, req.rawBody)) ||
+      !Number.isFinite(秒) ||
+      Math.abs(Math.floor(Date.now() / 1000) - 秒) > 防重放窗口秒
+    ) {
+      return 失败;
     }
+    已验签 = true;
+  } else if (凭据.encryptKey && !有加密体) {
+    return 失败;
   }
 
   let 事件: Record<string, unknown> = 外层;
   if (有加密体) {
-    let 明文: string;
-    try {
-      明文 = 解密飞书事件(外层.encrypt as string, 凭据.encryptKey!);
-    } catch {
-      return { status: 401, body: { error: "飞书事件解密失败" } };
-    }
     let 解出: unknown;
     try {
-      解出 = JSON.parse(明文);
+      解出 = JSON.parse(解密飞书事件(外层.encrypt as string, 凭据.encryptKey!));
     } catch {
-      return { status: 400, body: { error: "解密后内容不是合法 JSON 对象" } };
+      return 失败;
     }
-    if (!是对象(解出)) {
-      return { status: 400, body: { error: "解密后内容不是合法 JSON 对象" } };
-    }
+    if (!是对象(解出)) return 失败;
     事件 = 解出;
+  }
+
+  // 未验签只能是 url_verification（回 challenge、不写库）；进落库分支前必须已验签
+  if (凭据.encryptKey && !已验签 && 事件.type !== "url_verification") {
+    return 失败;
   }
 
   if (凭据.verificationToken) {
@@ -310,7 +342,9 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
       status: "pending",
     });
     return { status: 200, body: { code: 0, msg: "ok", duplicate: !结果.新建 } };
-  } catch {
+  } catch (e) {
+    const 码 = typeof (e as { code?: unknown })?.code === "string" ? (e as { code: string }).code : "unknown";
+    console.error(`[feishu-events] 落库失败 eventId=${eventId} code=${码}`);
     return { status: 500, body: { error: "入站落库失败" } };
   }
 }
