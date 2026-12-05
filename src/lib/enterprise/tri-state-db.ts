@@ -329,7 +329,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  */
 export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键];
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
-  return 按行造词表(await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键] } }, select: { key: true, value: true } }));
+  return 按行造词表(await 分段查(判定词表键们, (段) => db.setting.findMany({ where: { key: { in: 段 } }, select: { key: true, value: true } })));
 }
 
 /** 从设置行（key + 原字符串）造判定词表：占位词、敷衍词、二期起、首条新门槛一起带上。页面走设置缓存读行时也用它（E-864：不带首条，详情页历史标记和附件有效永远不出） */
