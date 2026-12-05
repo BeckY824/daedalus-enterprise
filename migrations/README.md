@@ -23,6 +23,7 @@
    **第三个例外**是 `141-search-trigram.sql`（2026-11-14）：客户搜索的三字索引（FTS5 trigram 表 + 源表上的触发器）。
    它只是索引，要按源表回填、删掉对不上的行，所以许可 INSERT / DELETE，**但只许写 CustomerSearch、CustomerExtraSearch 这两张索引表**，
    不许 UPDATE、DROP；回填按 rowid 分段、补过的段第二遍只查不写。规则钉在 `tests/migration-allowed-drops.ts` 的 许可搜索索引
+   **第四个例外**是 `20261205120000-ent-handover-holiday-since.sql`（2026-12-05）：12-05 起代码里不写死日期，原先写死的起日以现值补进 Setting。只许 `INSERT OR IGNORE INTO "Setting"`（只补不覆盖），键名单钉在 `tests/migration-allowed-drops.ts` 的 许可写设置的键
 4. `ALTER TABLE ... ADD COLUMN` 是第 2 条的唯一例外，因为 SQLite 没有
    `ADD COLUMN IF NOT EXISTS`：第二次执行必然抛 `duplicate column name`。
    所有 runner 都把这一句（和 `already exists`）当预期跳过：
