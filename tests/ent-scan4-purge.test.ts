@@ -17,9 +17,10 @@ import { 钟上清扫库记录, 前几天, 扫库清水位键 } from "@/lib/ente
 import { 扫库检测开关key, 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 设扫库检测 } from "@/app/(app)/leads/assign-actions";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 const 今天 = "2026-11-27";
-const 时 = (d: string, hm = "03:00") => new Date(`${d}T${hm}:00+08:00`);
+const 时 = (d: string, hm = "03:00") => 北京时刻(`${d} ${hm}`);
 const id: Record<string, string> = {};
 
 async function 建人(k: string, bizRole: string, role = "SALES") {

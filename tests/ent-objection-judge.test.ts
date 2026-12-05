@@ -28,6 +28,7 @@ import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterp
 
 import { 裁定异议 } from "@/app/(app)/objections/actions";
 import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; role: string; name: string };
 let 老板: 人, 副管: 人, 线总管: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人, 同事二: 人;
@@ -737,7 +738,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
     expect(await 裁定(老板, 行.id, 结果, "本人裁")).toMatchObject({ ok: true });
     return 行;
   }
-  const 北京 = (s: string) => new Date(`${s}+08:00`);
+  const 北京 = (s: string) => 北京时刻(s);
 
   it("本人裁定标注：有「本人发起 / 接手」标志才写「无人回避」；兜底（没标志）只写本人裁定，不带无人回避", () => {
     expect(本人裁定标注(true, false, { 本人发起: true })).toBe("（本人发起、本人裁定；无人回避）");
