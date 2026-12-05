@@ -82,7 +82,7 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；22 �
     expect(await page.getByTestId("sw-parent-no_quota").innerText()).toBe("属于：线索分配和配额");
     expect(await page.getByTestId("sw-parent-lead_giveup").innerText()).toBe("属于：线索分配和配额");
     // 客户 11-23 定的说法
-    expect(await page.getByTestId("sw-card-reply_overdue").innerText()).toContain("再过 30 分钟转给本线内本月分得最少的销售");
+    expect(await page.getByTestId("sw-card-reply_overdue").innerText()).toContain("满 90 分钟转给本线内本月分得最少的销售");
     expect(await page.getByTestId("sw-card-lead_giveup").innerText()).toContain("立即转给本线内另一位（本月分得最少的先给）");
     expect(await page.getByTestId("switches-tab").innerText()).not.toContain("本线下一位");
     // 称呼统一
