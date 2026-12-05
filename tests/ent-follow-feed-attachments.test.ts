@@ -95,9 +95,12 @@ beforeAll(async () => {
   const 市场部 = (await raw.entDept.create({ data: { name: "市场部" } })).id;
   await raw.entMember.createMany({ data: [{ userId: 渠运, bizRole: "channel_ops", managerId: 市管, deptId: 市场部 }, { userId: 市管, bizRole: "marketing_mgr", deptId: 市场部 }, { userId: 销售, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
 
-  甲 = (await raw.customer.create({ data: { name: "QA-渠运建的客户", phone: "13800004701", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+  // 甲：别人（同事）建客户，渠运 / 市管因进组可见甲；渠运在甲名下建过项目并分给销售，走 P-看-20 / E-585
+  甲 = (await raw.customer.create({ data: { name: "QA-别人建的客户", phone: "13800004701", salesOwnerId: 销售, creator: { create: { userId: 同事 } } } })).id;
   乙 = (await raw.customer.create({ data: { name: "QA-市管建的客户", phone: "13800004702", salesOwnerId: 销售, creator: { create: { userId: 市管 } } } })).id;
   const 建 = async (名: string, customerId: string, ownerId: string, creatorId: string) => (项目[名] = (await raw.project.create({ data: { name: 名, customerId, ownerId, creatorId } })).id);
+  const 甲进组 = await 建("进组项目", 甲, 销售, 同事);
+  await raw.projectMember.createMany({ data: [{ projectId: 甲进组, userId: 渠运, inviteStatus: "JOINED" }, { projectId: 甲进组, userId: 市管, inviteStatus: "JOINED" }] });
   await 建("渠运建的项目", 甲, 销售, 渠运);
   await 建("销售自己建的项目", 甲, 销售, 销售);
   await 建("同事的项目", 甲, 同事, 同事);
@@ -127,7 +130,7 @@ afterAll(async () => {
 });
 
 describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
-  it("渠运看自己建、已分给销售的客户：别人记的只剩条数 + 最近时间，自己记的给正文 + 自己传的截图（E-585）；看不到的项目上的更不出", async () => {
+  it("渠运看别人建、已分给销售的客户（进组可见）：别人记的只剩条数 + 最近时间，自己记的给正文 + 自己传的截图（E-585）；看不到的项目上的更不出", async () => {
     const r = await 看汇总(渠运, 甲);
     // 已分出去的项目上别人（销售）记的对市场成员只剩条数 + 最近时间，自己记的照常（P-看-20，E-585，tests/ent-market-follow-hide.test.ts 细测）
     expect(r.rows.map((x) => x.title)).toEqual(["客户本身的老跟进", "潜客培育"]);
@@ -161,10 +164,17 @@ describe("F-047 客户页沟通记录带沟通附件（真库）", () => {
     expect((await 和接口一样(市管, 乙, r.rows)).size).toBe(1);
   });
 
-  it("市场管理看下属渠运建的客户：给的附件和接口放行的一样（一张不多）", async () => {
+  it("市场管理看非下级建的客户：给的附件和接口放行的一样（一张不多）；看下属渠运建的客户按 E-745 全部带图", async () => {
     const r = await 看汇总(市管, 甲);
     await 和接口一样(市管, 甲, r.rows);
     expect(JSON.stringify(r)).not.toContain("同事项目的沟通");
+    const 下属客 = (await raw.customer.create({ data: { name: "QA-下属渠运建", phone: "13800004799", salesOwnerId: 销售, creator: { create: { userId: 渠运 } } } })).id;
+    const 下属项 = (await raw.project.create({ data: { name: "销售在甲2建", customerId: 下属客, ownerId: 销售, creatorId: 销售 } })).id;
+    await 记(下属客, 销售, "下属客户销售带图", 99, 下属项, 1);
+    忘掉企业版范围();
+    const r2 = await 看汇总(市管, 下属客);
+    await 和接口一样(市管, 下属客, r2.rows);
+    expect(附件of(r2.rows)).toEqual({ 下属客户销售带图: ["下属客户销售带图-0.png"] });
   });
 
   it("销售负责人看自己的客户：条目、顺序、项目标注不变；自己项目上的附件照带，同事的项目、不挂项目的不带", async () => {

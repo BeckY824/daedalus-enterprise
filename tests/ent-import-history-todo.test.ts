@@ -10,7 +10,10 @@ import { 带销售角色们, 历史待补列表条件, 各人历史待补数, �
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 注入待认领起点, 测试卡着起点 } from "./helpers/pending-claim-start";
 import { 补建批次 } from "@/lib/project/system-created";
+import { 北京时刻 } from "./helpers/beijing-date";
+import { businessValueOf } from "@/lib/business-clock";
 
 let 手机序 = 0; // 固定递增，不用随机号
 let 王: { id: string }, 李: { id: string }, 张: { id: string }, 赵: { id: string };
@@ -38,6 +41,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.stubEnv("CRM_IMPORT_BACKFILL", "1"); // 启动回填默认关，这份用例测的是开着的行为
   await resetDb();
+  注入待认领起点();
   王 = await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } });
   李 = await prisma.user.create({ data: { email: "l@t", password: "x", name: "李", role: "SALES" } });
   张 = await prisma.user.create({ data: { email: "z@t", password: "x", name: "张", role: "SALES" } });
@@ -272,7 +276,7 @@ describe("两类现算", () => {
     expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
     expect(await 持有数(prisma, 王.id)).toBe(1); // 只有历史待补那条自建的算持有
     expect((await 各人持有数(prisma, [王.id]))[王.id]).toBe(1);
-    expect(await prisma.project.count({ where: { ownerId: 王.id, ...成员表项目数条件 } })).toBe(1);
+    expect(await prisma.project.count({ where: { ownerId: 王.id, ...成员表项目数条件() } })).toBe(1);
     await 记沟通(他.customerId, 李.id); // 待认领那支谁补都撤
     expect((await 各人待认领数([王.id]))[王.id] ?? 0).toBe(0);
     expect(await 持有数(prisma, 王.id)).toBe(2);
@@ -439,7 +443,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     const 行 = await prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } });
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
-    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: "2026-11-30T09:30:00.000Z", 名单: { 导入的: [p.id], 卡着的: [] } });
+    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "冯巍耀（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: 测试卡着起点.toISOString(), 名单: { 导入的: [p.id], 卡着的: [] } });
     expect(JSON.parse(行[0].detail!).判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(JSON.parse(行[0].detail!).改后).not.toHaveProperty("待认领合计");
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();
@@ -520,7 +524,7 @@ describe("回填二：先日志、后写行、最后写记号", () => {
 });
 
 describe("六 卡着的线索里负责人不带销售角色的归待认领", () => {
-  const 建档 = new Date("2026-11-05T03:00:00.000Z");
+  const 建档 = 北京时刻("2026-11-05 11:00");
   /** 负责人自己新建的线索项目 + 建档那一条首条沟通（withProjectCreate），不是导入的 */
   async function 卡着线索(名: string, 负责人: string, 首条内容 = "电话联系了客户，确认了采购时间和预算") {
     const c = await prisma.customer.create({ data: { name: 名, phone: `138${String(++手机序).padStart(8, "0")}`, salesOwnerId: 王.id } });
@@ -540,6 +544,10 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
     const 导 = await 导入线索("导入的", { 负责人: 管.id });
     await 记沟通(导.customerId, 管.id); // 导入的但已有沟通 → 第一支里是「有沟通不进动态」，这里卡着判不到它（不是 10-31 后建 + 首条）
     await 导入标记回填();
+    // 卡着建于起点设置读不到：回填二先不跑（抛错，不写）；换回后照常
+    注入待认领起点({ 卡着建于: null });
+    await expect(导入标记回填二({ dryRun: true })).rejects.toThrow("enterprise.import_stuck_since");
+    注入待认领起点();
     expect(await 导入标记回填二({ dryRun: true })).toMatchObject({ 卡着的: 2, 导入的: 1 });
     expect(await 导入标记回填二()).toMatchObject({ 卡着的: 2 });
     expect(await 读(卡1.id)).toMatchObject({ importTodo: "卡着待认领", importedAt: null });
@@ -686,7 +694,7 @@ describe("E-604 四：带销售角色 = 销售，或实际承接分发的销管�
     const 前 = Date.now();
     const 空 = await 导入标记回填({ dryRun: true });
     expect(空).toMatchObject({ 待认领: 1, 创建人销售留原样: 0 });
-    expect(new Date(空.取数时刻).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect(businessValueOf(空.取数时刻)).toBeGreaterThanOrEqual(前 - 1000);
     expect((await 读(a.id)).importedAt).toBeNull();
     expect((await 读(a.id)).importTodo).toBeNull();
     await 导入标记回填();

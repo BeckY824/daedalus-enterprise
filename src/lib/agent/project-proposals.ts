@@ -8,6 +8,7 @@
  * 目标（项目 / 回款 / 卡点 / 联系人 / 客户）按 id 记在 targetId；工具按名字找，找到不止一个时不猜，
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
+import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
@@ -146,6 +147,15 @@ function 收日子(v: unknown): string | null {
   return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
 }
 
+/** 下一步时间（F-062）：YYYY-MM-DD 或 YYYY-MM-DD HH:mm；统一成「YYYY-MM-DD HH:mm」，没说钟点 = 08:30；没给 = ""；看不懂 = null */
+function 收下一步(v: unknown): string | null {
+  const s = str(v, 40);
+  if (!s) return "";
+  const n = s.replace(/\//g, "-").replace(/[年月]/g, "-").replace(/日/g, "").trim();
+  const 规整 = n.replace(/^(\d{4})-(\d{1,2})-(\d{1,2})/, (_m, y, mo, d) => `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`);
+  return 解析下一步时间(规整) ? 补默认钟点(规整) : null;
+}
+
 /** 模型交的字串用 认金额 认（和金额框、导入同一个：「3万」「3w」都认，「约5万」拒） */
 function 收金额(v: unknown): number | null {
   if (v === undefined || v === null || String(v).trim() === "") return 0;
@@ -212,8 +222,8 @@ export function buildProjectProposal(
   if (kind === "project_followup") {
     const type = 收跟进类型(args.type);
     if (!type) return { ok: false, error: `沟通方式不认得（可选：${FOLLOW_TYPES.filter((t) => t.value !== "TASK" && t.value !== "REMIND").map((t) => t.label).join(" / ")}）` };
-    const 时间 = 收日子(args.下一步时间);
-    if (时间 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD" };
+    const 时间 = 收下一步(args.下一步时间);
+    if (时间 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD 或 YYYY-MM-DD HH:mm" };
     const 卡点类型 = str(args.卡点类型, 10);
     if (卡点类型 && !(卡点类型们 as readonly string[]).includes(卡点类型)) return { ok: false, error: `卡点类型只能是 ${卡点类型们.join(" / ")}` };
     const 影响等级 = str(args.影响等级, 10);

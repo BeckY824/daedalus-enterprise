@@ -55,7 +55,7 @@ describe("纯函数推演：每天发提醒（小 N 也能进公海）", () => {
     const 发: number[] = [];
     let 进: number | null = null;
     for (let n = R; n < R + N + 40; n++) {
-      const f = { 有负责人: true, 在公海: false, 已删: false, 无效: false, 负责人是市场: false, 最近沟通日: null, 最近推进日: null, 导入完成日: null, 项目们: [], 成交成立日: null, 推后们: [], 换负责人们: [], 本轮待回收提醒次数: 次, 本轮最近待回收提醒日: 最近, 本轮进入沉睡提醒日: 日(60) } as unknown as 三态事实;
+      const f = { 有负责人: true, 在公海: false, 已删: false, 无效: false, 负责人是市场: false, 最近沟通日: null, 最近推进日: null, 导入完成日: null, 系统起算日: 起, 项目们: [], 成交成立日: null, 推后们: [], 换负责人们: [], 本轮待回收提醒次数: 次, 本轮最近待回收提醒日: 最近, 本轮进入沉睡提醒日: 日(60) } as unknown as 三态事实;
       const r = 算三态(f, 规则, 日(n));
       if (!r.计时) throw new Error("不计时");
       if (r.状态 === "该进公海") { 进 = n - R; break; }
@@ -93,7 +93,7 @@ describe("夜扫 + 提醒整条", () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
-  const 设 = (N: number) => setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 30, 待回收: 60, 进公海: N } } });
+  const 设 = (N: number) => setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 30, 待回收: 60, 进公海: N } } });
 
   it("N=9：第 60 / 63 / 66 天各提醒一次、第 69 天进公海", async () => {
     await 设(9);

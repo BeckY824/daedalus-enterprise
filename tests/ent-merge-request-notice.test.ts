@@ -6,6 +6,7 @@
  *   - 按号放行进来、发起人看不到的那家：给发起人的通知不写它的名字（拒绝原因里提到也换掉），同意人照常看到名字
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -62,7 +63,7 @@ async function 收到(u: 人) {
   return raw.entNotice.findMany({ where: { userId: u.id, kind: 合并申请通知种类 }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, link: true } });
 }
 const 标题们 = async (u: 人) => (await 收到(u)).map((n) => n.title);
-const 周五下午 = new Date("2026-11-27T07:00:00Z");
+const 周五下午 = 北京时刻("2026-11-27 15:00");
 
 beforeEach(async () => {
   await resetDb();
@@ -97,17 +98,19 @@ async function 一张(现在?: Date) {
 
 describe("七种通知：谁收、怎么说", () => {
   it("收到申请 → 有人同意 → 已合并：每位同意人收到申请（写明身份、到期），发起人收同意进度，合并后人人一条；都链合并申请页、不带号码", async () => {
-    const { id, 两家 } = await 一张(new Date("2026-11-26T02:00:00Z"));
+    // 发起和处理都用同一个固定时刻，不碰真实当天（7 天到期，真实时间过了 12-03 10:00 就会判失效）
+    const 发起时 = 北京时刻("2026-11-26 10:00"), 同意时 = 北京时刻("2026-11-26 11:00");
+    const { id, 两家 } = await 一张(发起时);
     const 丙收 = await 收到(丙);
     expect(丙收).toEqual([{ title: `乙发来合并申请：${两家}，要你同意`, body: "你是并进来那家的客户负责人。2026-12-03 10:00 前没全部同意，申请失效", link: 合并申请页 }]);
     expect((await 收到(丁))[0]).toMatchObject({ title: `乙发来合并申请：${两家}，要你同意`, body: expect.stringMatching(/^你是项目负责人，涉及你的 1 个项目。/) });
     expect(await 收到(乙)).toEqual([]);
 
-    expect(await 处理合并申请(prisma, id, 丙, "同意")).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
+    expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
     expect(await 收到(乙)).toEqual([{ title: `丙同意了你的合并申请：${两家}`, body: "还差 1 位同意", link: 合并申请页 }]);
     expect(await 标题们(丙)).toHaveLength(1);
 
-    expect(await 处理合并申请(prisma, id, 丁, "同意")).toMatchObject({ ok: true, 状态: 申请状态.已合并 });
+    expect(await 处理合并申请(prisma, id, 丁, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.已合并 });
     expect((await 标题们(乙)).at(-1)).toBe(`你发起的合并申请${两家}已合并`);
     expect((await 收到(乙)).at(-1)!.body).toMatch(/30 天内可在留下那家的「历史变更」里整单撤回/);
     // 最后点同意的丁也收一条（原型），没有多出「丁同意了」那条给乙
@@ -142,8 +145,8 @@ describe("七种通知：谁收、怎么说", () => {
 
   it("已失效（到期扫）：发起人和同意人各一条；再扫一遍不重复", async () => {
     const { id, 两家 } = await 一张(周五下午);
-    expect(await 扫过期合并申请(prisma, new Date("2026-12-04T07:00:00Z"))).toBe(1);
-    expect(await 扫过期合并申请(prisma, new Date("2026-12-04T07:05:00Z"))).toBe(0);
+    expect(await 扫过期合并申请(prisma, 北京时刻("2026-12-04 15:00"))).toBe(1);
+    expect(await 扫过期合并申请(prisma, 北京时刻("2026-12-04 15:05"))).toBe(0);
     expect((await 收到(乙)).at(-1)).toMatchObject({ title: `你发起的合并申请${两家}没在 5 个工作日内全部同意，已失效`, body: "要并请重新发起" });
     expect((await 收到(丙)).at(-1)).toMatchObject({ title: `合并申请${两家}没在 5 个工作日内全部同意，已失效`, body: "不用再处理" });
     expect((await 标题们(丁)).filter((t) => t.includes("已失效"))).toHaveLength(1);
@@ -152,7 +155,7 @@ describe("七种通知：谁收、怎么说", () => {
 
   it("到期那一刻点同意：点的人看到报错、不收通知，发起人和别的同意人收已失效", async () => {
     const { id } = await 一张(周五下午);
-    expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: new Date("2026-12-04T07:00:00Z") })).toMatchObject({ ok: false });
+    expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: 北京时刻("2026-12-04 15:00") })).toMatchObject({ ok: false });
     expect((await 标题们(乙)).at(-1)).toMatch(/已失效$/);
     expect((await 标题们(丁)).at(-1)).toMatch(/已失效$/);
     expect((await 标题们(丙)).filter((t) => t.includes("已失效"))).toEqual([]);
@@ -318,7 +321,7 @@ describe("按号进来、发起后那家状态变了：失效 / 作废原因不�
 describe("显示状态：已失效里分出已作废（2b-3 第二段审查第 4 条）", () => {
   it("到期 = 已失效；系统管理员作废、四项有变 = 已作废；拒绝、待同意同 状态", async () => {
     const 到期 = await 一张(周五下午);
-    await 扫过期合并申请(prisma, new Date("2026-12-04T07:00:00Z"));
+    await 扫过期合并申请(prisma, 北京时刻("2026-12-04 15:00"));
     const 管作废 = await 一张();
     await 作废合并申请(prisma, 管作废.id, 老板);
     const 有变 = await 一张();

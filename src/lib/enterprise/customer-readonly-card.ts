@@ -62,9 +62,10 @@ export async function 只读卡放行(
   org: 组织 | null,
 ): Promise<boolean> {
   if (!企业版() || !org || p.pooledAt || p.客户在公海) return false;
-  if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id) return false;
+  // 创建人（E-846）看自己建的项目：客户部分照只读卡的范围（客户资料、联系人姓名和职务，不给负责人、级别、状态）
+  if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id && !(p.creatorId && p.creatorId === me.id)) return false;
   if (!能看项目(me, p, org)) return false;
-  return !(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt ?? null, 已加入: p.已加入 }));
+  return !(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt ?? null, creatorId: p.creatorId, 已加入: p.已加入 }));
 }
 
 /** 读卡：不让看 = null。只在项目详情里点开时调 */
@@ -78,7 +79,10 @@ export async function 读客户只读卡(me: 谁, projectId: string): Promise<�
   });
   if (!p) return null;
   // 客户本身多半看不到（这张卡就是给这种情况的），从这往下绕开限定层，所以字段全部写明，只取白名单
-  const [org, 底] = await Promise.all([权限组织(), 读卡底子(p.customerId, p.ownerId)]);
+  const org0 = await 权限组织();
+  // 只因创建人才开的（E-846）：联系人只认本项目带的，不是负责人在这家客户名下所有项目的联系人
+  const 只创建人 = !!org0 && p.creatorId === me.id && p.ownerId !== me.id && 直属上级of(org0, p.ownerId) !== me.id;
+  const [org, 底] = [org0, await 读卡底子(p.customerId, p.ownerId, 只创建人 ? p.id : undefined)];
   if (!底) return null;
   const 放行 = await 只读卡放行(me, { ...带已加入(p), 客户在公海: 底.在公海 }, org);
   if (!放行) return null;
@@ -91,7 +95,7 @@ type 卡底子 = NonNullable<Awaited<ReturnType<typeof 读卡底子>>>;
  * 卡的底子：客户白名单字段 + 「谁的项目」上的联系人（只有这些给联系方式）。客户删了 = null。
  * 项目详情点开的卡按项目负责人算；挂靠批准后的卡（attach-approval.ts）按申请人自己算（P-看-13）
  */
-export async function 读卡底子(customerId: string, 项目负责人: string) {
+export async function 读卡底子(customerId: string, 项目负责人: string, 只项目?: string) {
   const [客户, 自己项目] = await Promise.all([
     看全部(() => prisma.customer.findFirst({
       where: { id: customerId, deletedAt: null },
@@ -103,7 +107,7 @@ export async function 读卡底子(customerId: string, 项目负责人: string) 
       },
     })),
     看全部(() => prisma.project.findMany({
-      where: { customerId, ownerId: 项目负责人, pooledAt: null, deletedAt: null },
+      where: { customerId, ownerId: 项目负责人, pooledAt: null, deletedAt: null, ...(只项目 ? { id: 只项目 } : {}) },
       select: { contactId: true, contactLinks: { select: { contactId: true } } },
     })),
   ]);

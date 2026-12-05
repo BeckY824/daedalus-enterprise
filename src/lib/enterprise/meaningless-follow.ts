@@ -9,30 +9,42 @@
  */
 import { 规则开着 } from "./rules";
 import { 读占位词 } from "./tri-state-db";
-import { 判沟通无意义, 无意义不能存话 } from "./tri-state-quota";
+import { 判沟通无意义, 无意义不能存话, type 沟通附件 } from "./tri-state-quota";
 
 /**
  * 敷衍词 = 后台敷衍短句词表（P-沟通-16 ②），客户端灰字提示用它判「只有敷衍短句」（和服务端同一张词表）。
  * 注意：③「24 小时内和自己上一条一字不差」只有服务端查得到上一条，客户端不判，保存后由服务端回「短沟通」再醒目提示
  */
-export type 沟通判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[] };
+export type 沟通判定须知 = { 拦: boolean; 占位词: readonly string[]; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } };
 
 /** 记沟通的框打开时要的：开关开没开、占位词表（前端那一行提示和服务端同一把尺） */
 export async function 读沟通判定须知(): Promise<沟通判定须知> {
   const [拦, 词表] = await Promise.all([规则开着("无意义沟通拦"), 读占位词()]);
   // 占位词表本身（JSON 带得过去）+ 敷衍词单独传：数组上挂的属性过不了服务端到客户端那一道
   // 二期未启用（库里没有启用时刻）时不带敷衍词：客户端据此不提示新三条（凑字、敷衍短句）
-  return { 拦, 占位词: [...词表], ...(词表.二期起 ? { 敷衍词: [...(词表.敷衍 ?? [])] } : {}) };
+  return { 拦, 占位词: [...词表], ...(词表.二期起 ? { 敷衍词: [...(词表.敷衍 ?? [])] } : {}), ...(词表.首条 ? { 门槛: { 字: 词表.首条.字, 词: 词表.首条.词 } } : {}) };
 }
 
 /**
  * 判一下这条拦不拦：拦就回那句话（不存），不拦回 null。开关关着、不是企业版（规则开着 回 false）都不查词表。
  * 只量最后存进去的内容：AI 解析出来的也一样（判为无意义都不能提交；三态拨钟那边 AI 有字即有效另算，不在这里）
  */
-export async function 沟通无意义挡(内容: string | null | undefined, 类型: string | null | undefined, 选: { 标题?: string | null } = {}): Promise<string | null> {
+export async function 沟通无意义挡(内容: string | null | undefined, 类型: string | null | undefined, 选: { 标题?: string | null; 附件?: 沟通附件 } = {}): Promise<string | null> {
   if (!(await 规则开着("无意义沟通拦"))) return null;
-  // 先不带词表判：够字数的（绝大多数）到这里就放行，不多查一次库；太短的再按后台词表判（只有占位词的不拦）
-  if (!判沟通无意义(内容, 类型, { ...选, 占位词: [] }).无意义) return null;
+  // E-843：新门槛挂在词表上，一定要读词表才判得准（词表一次读取，Setting 小表）
   const 判 = 判沟通无意义(内容, 类型, { ...选, 占位词: await 读占位词() });
   return 判.无意义 ? 无意义不能存话(内容, 判) : null;
+}
+
+/**
+ * 保存请求里带来的「待传附件类型摘要」（E-843 审查必改 3）：附件是沟通保存后才传的，前端状态条认「带录音 / 通话记录 / 聊天记录文件算有效」，
+ * 服务端拦截要和它同一个结论，所以前端把待传附件折出来的类型（附件of）一起带上。只收已知的四个布尔，别的丢掉。
+ * 这里只影响「拦不拦」；这条算不算有效沟通、停不停计时，以后来真正落库的附件为准（附件落库后重算停表），带了说谎的摘要也只是多存一条无效沟通
+ */
+export function 规整附件摘要(v: unknown): 沟通附件 | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const 出: 沟通附件 = {};
+  for (const k of ["录音通话", "聊天记录文件", "图片", "其它"] as const) if (o[k] === true) 出[k] = true;
+  return Object.keys(出).length ? 出 : undefined;
 }

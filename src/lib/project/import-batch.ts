@@ -41,6 +41,15 @@ export function 批次条件(b: 批次筛 | null | undefined): Prisma.ProjectWhe
   return { AND: [{ OR: [{ importBatch: null }, { importBatch: { not: b.批 } }] }] };
 }
 
+/** 六万历史导入批的批次键（Project.importBatch，scripts/ent-62k-hide-write.ts 默认来源批次） */
+export const 六万批 = "20261118T181620-b9a6f4";
+
+/** 数据页当前的批次筛里有没有六万批：没选批次 = 有；只看某批 = 看是不是六万批；排掉某批 = 排掉的不是六万批才有（E-822「已排除历史导入」那句只在有的时候显示） */
+export function 范围含六万批(b: 批次筛 | null | undefined): boolean {
+  if (!b) return true;
+  return b.排 ? b.批 !== 六万批 : b.批 === 六万批;
+}
+
 /** 批次号 → 界面上的叫法；表里没有的显示原值。不写客户名 */
 export const 批次显示名: Readonly<Record<string, string>> = {
   "xbm-incr-20261119": "销帮帮增量 11-19",

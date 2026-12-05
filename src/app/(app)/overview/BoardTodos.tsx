@@ -1,5 +1,6 @@
 "use client";
 
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -10,11 +11,12 @@ import { showUndo } from "@/components/UndoBar";
 import SaveButton from "@/components/SaveButton";
 import { useFormDraft } from "@/components/FormDraft";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
-import { 记项目沟通Action } from "../projects/actions";
+import { 记项目沟通Action, 读项目客户上一条 } from "../projects/actions";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
@@ -443,8 +445,10 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   const [内容, set内容] = useState("");
   /** 无意义沟通（F-052）：内容框下面边写边说一行，判为无意义的服务端（记项目沟通Action）不存；展开才取 */
   const 判定 = useFollowJudge(记);
+  // E-843：状态条与固化逐字一致——展开后停顿，按项目问服务端「和同客户上一条一字不差吗」（只回布尔）
+  const 复制 = useSameCustomerCopy(读项目客户上一条, p.id, 内容, 记);
   const [下一步, set下一步] = useState("");
-  const [下一步时间, set下一步时间] = useState(() => dayjs().add(3, "day"));
+  const [下一步时间, set下一步时间] = useState(() => dayjs(几天后默认钟点(3)));
   /** 记上了、顺带按必填把节点推了一格：框收起后在这一行下面说推到哪（不悄悄推，11-20）；再点「记一条沟通」清掉 */
   const [推话, set推话] = useState<string | null>(null);
   /** 沟通方式由人选（同项目详情 / 完成计划小框那一套），不替人写死；打开时按个人习惯默认（11-18），人改过的不盖 */
@@ -459,7 +463,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
     if (!下一步.trim()) return { ok: false, error: "写一句下一步计划" };
     const r = await 记项目沟通Action(p.id, {
       type: 类型, method: 方式 ?? undefined, content: 内容, occurredAt: new Date().toISOString(),
-      阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD") : null,
+      阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD HH:mm") : null,
     });
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
@@ -488,10 +492,10 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
             onChange={(v) => { 人改了方式(); set类型(v.type); set方式(v.method); }}
           />
           <Input.TextArea aria-label={`和「${p.名}」沟通了什么`} placeholder="沟通了什么" autoSize={{ minRows: 2, maxRows: 5 }} maxLength={2000} value={内容} onChange={(e) => set内容(e.target.value)} />
-          <FollowMeaningLine 内容={内容} 类型={类型} 判定={判定} />
+          <FollowMeaningLine 内容={内容} 类型={类型} 判定={判定} 说结果 复制={复制} />
           <div className="ov-rc-next">
             <Input aria-label="下一步计划" placeholder="下一步计划（一句话）" maxLength={200} value={下一步} onChange={(e) => set下一步(e.target.value)} />
-            <BusinessDatePicker aria-label="下一步时间" value={下一步时间} onChange={(v) => v && set下一步时间(v)} allowClear={false} />
+            <BusinessDatePicker aria-label="下一步时间" {...下一步选择器属性()} disabledDate={(x) => x.isBefore(dayjs(), "day")} value={下一步时间} onChange={(v) => v && set下一步时间(v)} allowClear={false} />
           </div>
           <div className="ov-rc-act">
             <SaveButton 做={存} 成了={() => { 稿.存好了(); set记(false); set内容(""); set下一步(""); router.refresh(); }}>记下</SaveButton>

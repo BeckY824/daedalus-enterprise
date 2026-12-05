@@ -6,6 +6,7 @@
  * 销售、销售管理、总管理、系统管理员，把交给 CustomersView 的那几样数（总数、页码、页签数、公海匹配提示、
  * 批量按钮那几样开关和 id 名单、删除挡、看板卡片）摊成一张表钉住。快照是改前跑出来的（c7609a60）
  */
+import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -41,6 +42,11 @@ vi.mock("@/app/(app)/customers/query", async (原) => {
     return f(...a);
   };
   return { ...m, 关键词分页: 数(m.关键词分页), 客户筛选条件: 数(m.客户筛选条件) };
+});
+// E-797 第 1 条：项目模式的「公海里有 N 位匹配」直接取公海页那个查询（公海页能搜到几位 = 读公海页），也算一次「查公海」
+vi.mock("@/lib/enterprise/unified-pool-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/unified-pool-db")>();
+  return { ...m, 公海页能搜到几位: (...a: Parameters<typeof m.公海页能搜到几位>) => { mocks.查公海++; return m.公海页能搜到几位(...a); } };
 });
 vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null }));
@@ -94,6 +100,8 @@ beforeEach(async () => {
     const c = await 客户(n, o, 1);
     await prisma.customerPool.create({ data: { customerId: c.id, userId: o, reason: "手动" } });
   }
+  // 直接塞的公海行没走放回公海的动作，回避只认 poolPrevOwnerId 列，补一遍回填（等于上线跑回填）
+  await 回填放回人列(prisma);
   忘掉企业版范围();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
@@ -185,28 +193,124 @@ describe("公海关键词查询按需（11-26 小修 h）：客户页签搜到�
     await 打开({}, 人们.销售管理);
     expect(mocks.查公海).toBe(0);
   });
-  // O1-N2：「我参与的」这类范围 0 条、没关键词也没别的筛选：去掉范围数出来就是整个公海，提示直接取公海总数，不再数
-  it("范围 0 条、没关键词没筛选：提示等于公海总数，不查公海", async () => {
+  // O1-N2 → E-797：项目模式点过去是公海页，N 取公海页同一个查询（读公海页）；这批公海里没有历史导入隐藏的，和公海总数一致
+  it("范围 0 条、没关键词没筛选：提示 = 公海页总数（这批数据里等于公海总数），查一次公海页", async () => {
     const p = await 打开({ scope: "joined" }, 人们.销售);
     expect(p.rows.length).toBe(0);
     expect(p.公海数).toBeGreaterThan(0);
     expect(p.公海里匹配).toBe(p.公海数);
-    expect(mocks.查公海).toBe(0);
+    expect(mocks.查公海).toBeGreaterThan(0);
   });
-  it("范围 + 负责人（去公海时都会清掉）0 条、没别的筛选：提示等于公海总数，不查公海", async () => {
+  it("范围 + 负责人（去公海时都会清掉）0 条、没别的筛选：提示 = 公海页总数", async () => {
     const p = await 打开({ scope: "joined", salesOwnerId: 人们.销售.id }, 人们.销售);
     expect(p.rows.length).toBe(0);
     expect(p.公海数).toBeGreaterThan(0);
     expect(p.公海里匹配).toBe(p.公海数);
-    expect(mocks.查公海).toBe(0);
+    expect(mocks.查公海).toBeGreaterThan(0);
   });
-  it("范围 0 条、带关键词 / 带别的筛选：照查公海，提示照出", async () => {
+  it("范围 0 条、带关键词：查公海页、提示照出；没关键词只带别的筛选（公海页筛不了）：不查、不提示（E-797）", async () => {
     const a = await 打开({ scope: "joined", keyword: "海里" }, 人们.销售);
     expect(a.rows.length).toBe(0);
     expect(mocks.查公海).toBeGreaterThan(0);
     mocks.查公海 = 0;
     const b = await 打开({ scope: "joined", level: "A" }, 人们.销售);
     expect(b.rows.length).toBe(0);
+    expect(b.公海里匹配).toBe(0);
+    expect(mocks.查公海).toBe(0);
+  });
+});
+
+/*
+ * E-797 第 1 条（Even 选 A）：客户页「公海里有 N 位匹配 ›」的 N = 点过去的公海页（/pool?keyword=…）上的总数，
+ * 同一个 读公海页（pool/page.tsx 就是这么调的）；公海页搜不到号码，搜号码时这里不提示
+ */
+describe("E-797 第 1 条：公海里有 N 位匹配 = 公海页同一个查询的总数", () => {
+  const 公海页总数 = async (谁: 人, keyword: string) => {
+    mocks.user = { ...谁 };
+    忘掉企业版范围();
+    const { 读公海页 } = await import("@/lib/enterprise/unified-pool-db");
+    const { 读公海页筛 } = await import("@/app/(app)/pool/filters");
+    const 筛 = 读公海页筛({ keyword });
+    return (await 以谁的身份(谁.id, () => 读公海页(谁, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId }, 1, 20))).总数;
+  };
+  it("销售（原负责人回避）、销售管理、总管理、系统管理员、设了业务线的销售管理：搜词 0 条时 N 和公海页总数一致", async () => {
+    const 线管 = await 造人("xgwm", "sales_mgr", 人们.总管理.id);
+    await prisma.entMember.update({ where: { userId: 线管.id }, data: { line: "外贸" } });
+    const 谁们: Record<string, 人> = { ...人们, 设了业务线的销售管理: 线管 };
+    let 有提示 = 0;
+    for (const [角色, 谁] of Object.entries(谁们)) {
+      for (const keyword of ["海里", "海里关键", "海里另一", "无此人"]) {
+        const p = await 打开({ keyword }, 谁);
+        if (p.rows.length > 0) continue; // 客户页签自己有结果的，不出提示
+        const 公海 = await 公海页总数(谁, keyword);
+        expect(p.公海里匹配, `${角色}/${keyword}`).toBe(公海);
+        if (公海 > 0) 有提示++;
+      }
+    }
+    expect(有提示).toBeGreaterThan(0);
+    // 回避：甲是「海里关键」的原负责人，公海页上他看不到这一位，提示也不数它（和公海页同一把尺）
+    expect((await 打开({ keyword: "海里关键" }, 人们.销售)).公海里匹配).toBe(await 公海页总数(人们.销售, "海里关键"));
+  });
+  it("搜公海客户的完整手机号：公海页搜不到号码，这里不提示（N = 0）", async () => {
+    const 海 = await prisma.customer.findFirstOrThrow({ where: { name: "海里关键" } });
+    expect(海.phone).toMatch(/^139/);
+    for (const 角色 of ["总管理", "系统管理员", "销售管理"]) {
+      const p = await 打开({ keyword: 海.phone }, 人们[角色]);
+      expect(p.rows.length, 角色).toBe(0);
+      expect(await 公海页总数(人们[角色], 海.phone), 角色).toBe(0);
+      expect(p.公海里匹配, 角色).toBe(0);
+    }
+  });
+  it("E-829：搜到的公海客户里有历史导入隐藏批：N 不含隐藏批，另给被藏掉的数（各角色和公海页一致）", async () => {
+    const 隐 = await prisma.customer.create({ data: { name: "海里藏起甲", phone: "", salesOwnerId: 人们.总管理.id, lastFollowAt: new Date("2026-11-14T00:00:00Z") } });
+    await prisma.customerPool.create({ data: { customerId: 隐.id, userId: null, reason: "手动", at: new Date("2026-11-14T00:00:00Z") } });
+    await prisma.project.create({ data: { name: "藏起项目", customerId: 隐.id, ownerId: 人们.总管理.id, creatorId: 人们.总管理.id, pooledAt: new Date("2026-11-14T00:00:00Z"), historyHideAt: new Date("2026-12-10T00:00:00Z") } });
+    let 验了 = 0;
+    for (const 角色 of ["销售", "销售管理", "总管理", "系统管理员"]) {
+      const 全 = await 打开({ keyword: "海里" }, 人们[角色]);
+      if (全.rows.length > 0) continue;
+      验了++;
+      expect(全.公海里隐藏, `${角色}/海里`).toBe(1);
+      expect(全.公海里匹配, `${角色}/海里`).toBe(await 公海页总数(人们[角色], "海里"));
+      const 只藏 = await 打开({ keyword: "藏起甲" }, 人们[角色]);
+      expect([只藏.公海里匹配, 只藏.公海里隐藏], `${角色}/藏起甲`).toEqual([0, 1]);
+    }
+    expect(验了).toBeGreaterThan(0);
+    expect((await 打开({ keyword: "无此人" }, 人们.总管理)).公海里隐藏).toBe(0);
+  });
+  it("没关键词、只带别的筛选（等级）0 条：公海页筛不了这个条件，不提示", async () => {
+    expect((await 打开({ level: "A" }, 人们.总管理)).公海里匹配).toBe(0);
+  });
+});
+
+describe("统一公海空态提示补项目行（#846 页面接线）", () => {
+  // 客户不进客户公海，名下 2 个项目进项目公海：公海页并成 1 位。负责人不是打开页面的销售，免得「我参与的」把他算进列表
+  async function 放两个项目进公海() {
+    const 主人 = 人们.销售管理;
+    const c = await prisma.customer.create({ data: { name: "仅项目海", phone: "13900008801", salesOwnerId: 主人.id } });
+    for (let j = 0; j < 2; j++) {
+      await prisma.project.create({
+        data: { name: `仅项目海-项目${j}`, customerId: c.id, ownerId: 主人.id, creatorId: 主人.id, phase: "商机", node: "方案敲定", pooledAt: new Date() },
+      });
+    }
+  }
+
+  it("销售以我参与的打开、客户 0 条且没关键词：提示 = 页签公海数 + 1（两个项目并成一位），会查公海", async () => {
+    await 放两个项目进公海();
+    const p = await 打开({ scope: "joined" }, 人们.销售);
+    expect(p.rows.length).toBe(0);
+    expect(p.公海数).toBeGreaterThan(0);
+    expect(p.公海里匹配).toBe((p.公海数 as number) + 1);
+    expect(mocks.查公海).toBeGreaterThan(0);
+  });
+
+  it("同数据带关键词：提示仍只数客户公海，不加项目行", async () => {
+    await 放两个项目进公海();
+    const p = await 打开({ scope: "joined", keyword: "海里" }, 人们.销售);
+    expect(p.rows.length).toBe(0);
+    expect(p.公海数).toBeGreaterThan(0);
+    // 「海里」只打在客户公海上；项目行那位不进这个词，提示保持页签公海数，不另加 1
+    expect(p.公海里匹配).toBe(p.公海数);
     expect(mocks.查公海).toBeGreaterThan(0);
   });
 });

@@ -22,7 +22,7 @@ import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 批量批次, 批量说明, 折批量 } from "@/lib/enterprise/history-batch";
-import { 换负责人怎么来的, 转让留痕一句 } from "@/lib/owner-log";
+import { 换负责人怎么来的, 出公海怎么来的, 转让留痕一句 } from "@/lib/owner-log";
 import { 无负责人占位名 } from "@/lib/pool";
 import { 人名显示, 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 超时理由 } from "@/lib/project/timeout";
@@ -39,6 +39,8 @@ import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
 import { 已开票动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
+import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
+import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数 } from "./project-zone";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
@@ -307,7 +309,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
       做: (叫) => {
         const 从 = 叫(r.fromOwnerId) ?? "（没有）", 到 = 叫(r.toOwnerId) ?? "（没有）";
         const 公海 = r.kind === "pool-release" || r.kind === "claim" || r.kind === "pool-assign";
-        const 文 = r.kind === "pool-release" ? `进客户公海（原负责人 ${从}）` : r.kind === "claim" ? `${到} 从公海领取` : r.kind === "pool-assign" ? `从公海分配给 ${到}` : `${从} → ${到}`;
+        const 文 = r.kind === "pool-release" ? `进客户公海（原负责人 ${从}）` : r.kind === "claim" || r.kind === "pool-assign" ? `出公海归 ${到}（${出公海怎么来的({ kind: r.kind, 操作人: 叫(r.userId), 自己领: r.userId === r.toOwnerId })}）` : `${从} → ${到}`;
         const 因 = 公海 ? (r.clockReset ? ["三态钟归零"] : []) : [`${换负责人怎么来的(r.kind)}${r.clockReset ? "，三态钟归零" : ""}`];
         // 12-22 逐项选：直接转时必填的原因、转的那一刻的最近一次跟进、重复咨询次数（库里有就摆一行，一行省略 + 悬停看全文）
         if (r.reason != null) 因.push(转让留痕一句({ 原因: r.reason, 最近跟进: r.lastFollowAt?.toISOString() ?? null, 重复咨询: r.repeatCount }));
@@ -346,8 +348,17 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
 /* ============================ 项目块 ============================ */
 
 
-/** 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目） */
+/** 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目；E-745 市场创建人只读全看名下项目） */
 export async function 客户页可看项目(me: SessionUser, customerId: string) {
+  if (await 是市场创建全看客户(me.id, customerId)) {
+    const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
+    const 行 = await 看全部(() => prisma.project.findMany({
+      where: { customerId },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    }));
+    return (回避.size ? 行.filter((p) => !回避.has(p.id)) : 行).map((p) => 本套位置(p, 企业版字典));
+  }
   const 列表 = await 客户页项目列表(me, customerId);
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   return 列表.filter((p) => 能看.has(p.id)).map((p) => 本套位置(p, 企业版字典));

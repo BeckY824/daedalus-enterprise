@@ -36,10 +36,11 @@ const 是销售 = (列) => `(${有角色(列, "sales")} OR ${有角色(列, "sal
 
 /**
  * 两类字典的默认选项，同 src/lib/enterprise/dict-kinds.ts 字典定义（这个脚本要能单独 scp 到服务器跑，不 import ts；
- * tests/check-invariants.test.ts 核两边一样）。代码认字典值 = 库里这一类的行（含停用）或默认选项（dict.ts 是客户分配项）
+ * tests/check-invariants.test.ts 核两边一样）。客户分配改过名：现在的三项和改名前的「公海领取」都认，
+ * 字典项还没改名的库里，旧值也算字典内。代码认字典值 = 库里这一类的行（含停用）或这份名单（dict.ts 是客户分配项）
  */
 export const 字典默认 = {
-  custAssign: ["自持", "非自持", "公海领取"],
+  custAssign: ["自持", "非自持", "出公海归您（含他人分配）", "公海领取"],
   followMethod: ["手机通话", "微信沟通", "邮件沟通", "WhatsApp", "旺旺私信", "Telegram", "Skype", "LinkedIn", "Line", "线下拜访", "线上会议", "书面函件", "内部研讨", "手机短信", "客户来访", "展会面聊", "其他方式", "Facebook", "Instagram"],
 };
 const 字面们 = (们) => 们.map((x) => `'${x.replaceAll("'", "''")}'`).join(", ");

@@ -46,7 +46,7 @@ describe.each([5, 1500])("F-057 公海客户挂 %i 个项目", (N) => {
     await prisma.customer.create({ data: { id: "bigc", name: "公海大客户", phone: "", salesOwnerId: 丙.id } });
     const 号 = Array.from({ length: N }, (_, i) => i);
     ids = 号.map((i) => `pp${i}`);
-    await prisma.project.createMany({ data: 号.map((i) => ({ id: `pp${i}`, name: `公海项目${i}`, customerId: "bigc", ownerId: "", creatorId: 丙.id, pooledAt: 时刻(i) })) });
+    await prisma.project.createMany({ data: 号.map((i) => ({ id: `pp${i}`, name: `公海项目${i}`, customerId: "bigc", ownerId: "", creatorId: 丙.id, pooledAt: 时刻(i), poolPrevOwnerId: 乙放(i) ? 乙.id : 丙.id })) /* 回避只认列（E-417 包 2） */ });
     await prisma.projectNodeLog.createMany({ data: 号.map((i) => ({ projectId: `pp${i}`, kind: "pool-release", fromOwnerId: 乙放(i) ? 乙.id : 丙.id, userId: 丙.id, toPhase: "线索", toNode: "x", at: 时刻(i) })) });
     忘掉企业版范围();
   });

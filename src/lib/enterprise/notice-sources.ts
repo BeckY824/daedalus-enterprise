@@ -23,10 +23,16 @@ import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/carry-over-d
 import { 快轮到提醒 } from "./assign-eta";
 import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
+import { 公海名打码 } from "./phone-mask";
+import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
 import { 草稿保留天 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string };
+const 带池 = { ...显名列, pool: { select: { customerId: true } } };
+const 叫客 = (c: Parameters<typeof 客户显名>[0] & { pool?: unknown }) => 公海名打码(客户显名(c), !!c.pool);
+/** 刚放进公海的通知：传入的行可能还没带 pool，这件事本身就是在公海 */
+const 叫公海 = (c: Parameters<typeof 客户显名>[0]) => 号码型名打码(客户显名(c));
 
 async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
   if (!企业版()) return;
@@ -88,8 +94,8 @@ async function 客户也转给你(们: readonly 分配条[]): Promise<string | n
   const ids = [...new Set(们.flatMap((c) => (c.留下 ? [c.留下.customerId] : [])))];
   if (!ids.length) return null;
   if (ids.length > 1) return `${ids.length} 位客户也转给你`;
-  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: ids[0] }, select: 显名列 }));
-  return c ? `客户${客户引(c)}也转给你` : "客户也转给你";
+  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: ids[0] }, select: 带池 }));
+  return c ? `客户${引号里的号码型名(客户引(c), !!c.pool)}也转给你` : "客户也转给你";
 }
 
 /** E-496：钟上定时分配到点，同一轮分给同一人的几条 → 飞书 1 条（站内逐条照旧） */
@@ -182,12 +188,12 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
     const cIds = 算的.flatMap((c) => (c.customerId ? [c.customerId] : []));
     const 人ids = [...new Set(算的.flatMap((c) => [c.原, c.新]))];
     const [项目们, 线索们, 客户们, 人们] = await 看全部(() => Promise.all([
-      pIds.length ? prisma.project.findMany({ where: { id: { in: pIds } }, select: { id: true, name: true } }) : [],
+      pIds.length ? prisma.project.findMany({ where: { id: { in: pIds } }, select: { id: true, name: true, customer: { select: { pool: { select: { customerId: true } } } } } }) : [],
       lIds.length ? prisma.lead.findMany({ where: { id: { in: lIds } }, select: { id: true, name: true } }) : [],
-      cIds.length ? prisma.customer.findMany({ where: { id: { in: cIds } }, select: 显名列 }) : [],
+      cIds.length ? prisma.customer.findMany({ where: { id: { in: cIds } }, select: 带池 }) : [],
       prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }),
     ]));
-    const 名 = new Map<string, string>([...[...项目们, ...线索们].map((x) => [x.id, x.name] as const), ...客户们.map((x) => [x.id, 客户显名(x)] as const)]);
+    const 名 = new Map<string, string>([...项目们.map((x) => [x.id, 公海名打码(x.name, !!x.customer.pool)] as const), ...线索们.map((x) => [x.id, x.name] as const), ...客户们.map((x) => [x.id, 叫客(x)] as const)]);
     const 叫 = new Map(人们.map((u) => [u.id, u.name]));
     const 一句 = (c: 改分条 & { 原: string }) => {
       const 是客户 = !c.projectId && !c.leadId;
@@ -242,7 +248,7 @@ export async function 公海分配通知(谁点的: 人, toUserId: string, 对�
   await 稳("公海分配通知", async () => {
     if (!ids.length || toUserId === 谁点的.id) return;
     const 行们 = await 看全部(async () => (对象 === "客户"
-      ? prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: 显名列 }).then((r) => r.map((x) => ({ id: x.id, name: 客户显名(x) })))
+      ? prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: 带池 }).then((r) => r.map((x) => ({ id: x.id, name: 叫客(x) })))
       : prisma.project.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } })));
     const 名 = new Map(行们.map((x) => [x.id, x.name]));
     const 名们 = ids.map((id) => 名.get(id) ?? `（一个${对象}）`);
@@ -278,10 +284,10 @@ export async function 同事待分配随客户通知(操作人: string, 新: str
     const 全部 = [...按人.values()].flat();
     const [项目们, 客户们] = await 看全部(() => Promise.all([
       prisma.project.findMany({ where: { id: { in: 全部.map((x) => x.id) } }, select: { id: true, name: true } }),
-      prisma.customer.findMany({ where: { id: { in: [...new Set(全部.map((x) => x.customerId))] } }, select: 显名列 }),
+      prisma.customer.findMany({ where: { id: { in: [...new Set(全部.map((x) => x.customerId))] } }, select: 带池 }),
     ]));
     const 项目名 = new Map(项目们.map((x) => [x.id, x.name]));
-    const 客户名 = new Map(客户们.map((x) => [x.id, 客户显名(x)]));
+    const 客户名 = new Map(客户们.map((x) => [x.id, 叫客(x)]));
     const 新名 = 人.get(新)?.name ?? "";
     const 谁 = 人.get(操作人)?.name ?? "";
     for (const [原, 们] of 按人) {
@@ -332,8 +338,8 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
     if (!按人.size) return;
     const 人们 = await prisma.user.findMany({ where: { id: { in: [...按人.keys(), 操作人, 新] } }, select: { id: true, name: true, active: true } });
     const 人 = new Map(人们.map((u) => [u.id, u]));
-    const 客户们 = await 看全部(() => 分段查([...new Set(在推.map((p) => p.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })));
-    const 客户名 = new Map(客户们.map((x) => [x.id, 客户显名(x)]));
+    const 客户们 = await 看全部(() => 分段查([...new Set(在推.map((p) => p.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 带池 })));
+    const 客户名 = new Map(客户们.map((x) => [x.id, 叫客(x)]));
     for (const [同事, 们] of 按人) {
       if (!人.get(同事)?.active) continue;
       const 客户 = [...new Set(们.map((p) => 客户名.get(p.customerId) ?? "（一位客户）"))];
@@ -378,10 +384,10 @@ export async function 离职带走待分配通知(离职者: string, 接手人: 
     const 全部 = [...按人.values()].flat();
     const [项目们, 客户们] = await 看全部(() => Promise.all([
       prisma.project.findMany({ where: { id: { in: 全部.map((x) => x.id) } }, select: { id: true, name: true } }),
-      prisma.customer.findMany({ where: { id: { in: [...new Set(全部.map((x) => x.customerId))] } }, select: 显名列 }),
+      prisma.customer.findMany({ where: { id: { in: [...new Set(全部.map((x) => x.customerId))] } }, select: 带池 }),
     ]));
     const 项目名 = new Map(项目们.map((x) => [x.id, x.name]));
-    const 客户名 = new Map(客户们.map((x) => [x.id, 客户显名(x)]));
+    const 客户名 = new Map(客户们.map((x) => [x.id, 叫客(x)]));
     const 接手名 = 人.get(接手人)?.name ?? "";
     const 离职名 = 人.get(离职者)?.name ?? "离职同事";
     for (const [原, 们] of 按人) {
@@ -603,7 +609,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     // 发起时接手人要知道接的是谁：单条带名字，全部在正文里列客户名（同原来当场交的通知，不带手机号）
     const [离职客户名, 离职项目名] = 新离职 && 事件 === "发起"
       ? await 看全部(() => Promise.all([
-          prisma.customer.findMany({ where: { id: { in: 读ids(h.customerIds).slice(0, 20) } }, select: 显名列 }).then((r) => r.map((x) => 客户显名(x))),
+          prisma.customer.findMany({ where: { id: { in: 读ids(h.customerIds).slice(0, 20) } }, select: 带池 }).then((r) => r.map((x) => 叫客(x))),
           prisma.project.findMany({ where: { id: { in: 读ids(h.projectIds).slice(0, 20) } }, select: { name: true } }).then((r) => r.map((x) => x.name)),
         ]))
       : [[], []];
@@ -683,7 +689,7 @@ function 读ids(customerIds: string): string[] {
 /** 交接里的客户名，最多列 3 个：「：甲、乙、丙 等 5 位」；查不到就空 */
 async function 交接客户名(ids: readonly string[]): Promise<string> {
   if (!ids.length) return "";
-  const 名们 = (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids.slice(0, 3) } }, select: 显名列 }))).map((c) => 客户显名(c));
+  const 名们 = (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids.slice(0, 3) } }, select: 带池 }))).map((c) => 叫客(c));
   if (!名们.length) return "";
   return `：${名们.join("、")}${ids.length > 名们.length ? ` 等 ${ids.length} 位` : ""}`;
 }
@@ -704,8 +710,8 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
     if (!ids.length || !toUserId || toUserId === 谁点的.id) return;
     if (!(await 收得到分配(toUserId))) return;
     // 全称选填（11-19）：名字空着的客户用 客户显名 兜（简称 → 编号），不再因为名字空把这条通知整条吞掉
-    const 行们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: 显名列 }));
-    const 名 = new Map(行们.map((r) => [r.id, 客户显名(r)]));
+    const 行们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: 带池 }));
+    const 名 = new Map(行们.map((r) => [r.id, 叫客(r)]));
     const 名们 = ids.map((id) => 名.get(id)).filter((n): n is string => !!n);
     if (!名们.length) return;
     const 单条 = ids.length === 1;
@@ -727,12 +733,12 @@ export async function 项目分给你通知(谁点的: 人, toUserId: string, pr
   await 稳("项目分给你通知", async () => {
     if (!toUserId || toUserId === 谁点的.id) return;
     if (!(await 收得到分配(toUserId))) return;
-    const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { ...显名列, salesOwnerId: true } }));
+    const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } }));
     if (!c) return;
     await notify([toUserId], {
       kind: "分配",
       title: `${谁点的.name} 把项目分给你：${项目名}`,
-      body: 接一句(接一句(`客户：${客户显名(c)}`, 留下 ? "客户也转给你" : null), 留下 ? await 客户上还留着([{ toUserId, 留下 }]) : null),
+      body: 接一句(接一句(`客户：${叫客(c)}`, 留下 ? "客户也转给你" : null), 留下 ? await 客户上还留着([{ toUserId, 留下 }]) : null),
       link: c.salesOwnerId === toUserId ? `/customers/${customerId}` : `/projects/${projectId}`,
       key: `project-assign:${projectId}:${toUserId}:${分钟()}`,
     });
@@ -783,14 +789,14 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
       const 项目数 = 项目行.filter((p) => ids.has(p.customerId)).length;
       const 单条 = 我的.length === 1;
       const 正文 = [
-        单条 ? "" : `客户：${名单(我的.map((c) => 客户显名(c)))}`,
+        单条 ? "" : `客户：${名单(我的.map((c) => 叫公海(c)))}`,
         放回原因(原因),
         项目数 ? `你在${单条 ? "这位客户" : "这些客户"}上负责的 ${项目数} 个项目一起进了线索公海` : null,
         `放回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
       ].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), "");
-      await 记或发([原], 放回公海种, 我的.map((c) => 客户显名(c)).join("、"), {
+      await 记或发([原], 放回公海种, 我的.map((c) => 叫公海(c)).join("、"), {
         kind: "回收",
-        title: 单条 ? `${me.name} 把你名下的客户放回了公海：${客户显名(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户放回了公海`,
+        title: 单条 ? `${me.name} 把你名下的客户放回了公海：${叫公海(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户放回了公海`,
         body: 正文,
         link: null,
         key: `pool-return:customer:${[...ids].sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
@@ -810,8 +816,8 @@ export async function 客户撤销放回通知(me: 人, 客户ids: readonly stri
       const 单条 = 我的.length === 1;
       await notify([原], {
         kind: "回收",
-        title: 单条 ? `${me.name} 撤销了刚才的放回公海，客户回到你名下：${客户显名(我的[0])}` : `${me.name} 撤销了刚才的放回公海，${我的.length} 位客户回到你名下`,
-        body: 单条 ? "" : `客户：${名单(我的.map((c) => 客户显名(c)))}`,
+        title: 单条 ? `${me.name} 撤销了刚才的放回公海，客户回到你名下：${叫客(我的[0])}` : `${me.name} 撤销了刚才的放回公海，${我的.length} 位客户回到你名下`,
+        body: 单条 ? "" : `客户：${名单(我的.map((c) => 叫客(c)))}`,
         link: 单条 ? `/customers/${我的[0].id}` : "/customers",
         key: `pool-return-undo:${我的.map((c) => c.id).sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
       });
@@ -837,8 +843,8 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
     const 客户还归他 = p.customer.salesOwnerId === 原 && !p.customer.pool;
     await notify([原], {
       kind: "回收",
-      title: `${me.name} 把你名下的项目放回了线索公海：${p.name}`,
-      body: [`客户：${客户显名(p.customer)}`, 放回原因(原因), "放回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
+      title: `${me.name} 把你名下的项目放回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
+      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "放回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
       link: 客户还归他 ? `/customers/${p.customerId}` : null,
       key: `pool-return:project:${projectId}:${原}:${分钟()}`,
     });
@@ -866,11 +872,11 @@ export async function 恢复到停用负责人通知(
   await 稳("恢复到停用负责人通知", async () => {
     if (!条.length) return;
     const [客户行, 人行, org] = await Promise.all([
-      看全部(() => prisma.customer.findMany({ where: { id: { in: 条.map((c) => c.id) } }, select: 显名列 })),
+      看全部(() => prisma.customer.findMany({ where: { id: { in: 条.map((c) => c.id) } }, select: 带池 })),
       prisma.user.findMany({ where: { id: { in: [...new Set(条.map((c) => c.原))] } }, select: { id: true, name: true } }),
       读组织(),
     ]);
-    const 客户名 = new Map(客户行.map((c) => [c.id, 客户显名(c)]));
+    const 客户名 = new Map(客户行.map((c) => [c.id, 叫客(c)]));
     const 人名 = new Map(人行.map((u) => [u.id, u.name]));
     const 系统管理员们 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));
     type 一位 = { id: string; name: string; 原名: string; 没进原因: readonly string[] };

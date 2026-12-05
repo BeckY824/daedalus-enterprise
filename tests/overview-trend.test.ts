@@ -123,3 +123,38 @@ it("L031 转交后人员维度按签约时快照，渠道/推荐归属维度按�
  for(const group of [result.bySales,result.byChannelOwner,result.byChannel,result.byAttribution])expect(group.reduce((n,row)=>n+row.amount,0)).toBe(result.total.amount);
  expect(Object.values(result.明细).flat()[0]).toMatchObject({销售id:sales.id,渠道负责人id:sales.id});
 });
+
+describe("E-772 下钻明细公海打码", () => {
+  it("签约后回公海、名字是号码型的客户，下钻明细显示打码名；不在公海的原样", async () => {
+    const { 年, 月 } = 上个月();
+    const p = (n: number) => String(n).padStart(2, "0");
+    const 号 = await prisma.customer.create({ data: { name: "13812345678", phone: "13900000002", salesOwnerId: sales.id } });
+    await prisma.customerPool.create({ data: { customerId: 号.id } });
+    await 签(`${年}-${p(月)}-03`, 5000, 号.id);
+    await 签(`${年}-${p(月)}-03`, 6000);
+    const 数 = await 加载复盘(
+      new Date(`${年}-${p(月)}-01T00:00:00`),
+      new Date(`${年}-${p(月)}-08T00:00:00`),
+      "day",
+    );
+    const 行 = 数.明细[`${p(月)}-03`];
+    const 名 = 行.map((r) => r.学员);
+    expect(名).toContain("钱同学");
+    expect(名).not.toContain("13812345678");
+    expect(行.find((r) => r.学员id === 号.id)!.学员).toBe("138****5678");
+  });
+
+  it("归属客户是号码型名且在公海 → byAttribution 打码；不在公海原样", async () => {
+    const { 年, 月 } = 上个月();
+    const p = (n: number) => String(n).padStart(2, "0");
+    const 归属 = await prisma.customer.create({ data: { name: "13812345678", phone: "", salesOwnerId: sales.id } });
+    await prisma.customer.update({ where: { id: 学员.id }, data: { attributionCustomerId: 归属.id } });
+    await 签(`${年}-${p(月)}-03`, 5000);
+    const 区间 = [new Date(`${年}-${p(月)}-01T00:00:00`), new Date(`${年}-${p(月)}-08T00:00:00`)] as const;
+    expect((await 加载复盘(区间[0], 区间[1], "day")).byAttribution.map((r) => r.name)).toEqual(["13812345678"]);
+    await prisma.customerPool.create({ data: { customerId: 归属.id } });
+    const 数 = await 加载复盘(区间[0], 区间[1], "day");
+    expect(数.byAttribution.map((r) => r.name)).toEqual(["138****5678"]);
+    expect(JSON.stringify(数.byAttribution)).not.toContain("13812345678");
+  });
+});

@@ -6,7 +6,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 持有数, 各人持有数, 算持有, 算一个持有含待认领 } from "@/lib/project/db";
-import { 待认领条件, 待认领沟通起点, 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 待认领条件, 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 注入待认领起点, 测试补建起点 as 待认领沟通起点 } from "./helpers/pending-claim-start";
+import { 取补建起点, 取卡着起点, 取卡着建于起点, 取小标上线时刻, 设待认领起点, 补建起点key, 卡着起点key, 卡着建于key, 小标上线key } from "@/lib/project/pending-claim-start";
+import { invalidateSettingsCache, setSetting, 设置原值们 } from "@/lib/settings";
 import { 复盘概况of } from "@/lib/project/review-extras-db";
 import { 待认领的ids, 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 补建批次 } from "@/lib/project/system-created";
@@ -27,11 +30,12 @@ async function 补建(客户名: string, o: { importBatch?: string | null } = {}
   });
   return { c, p };
 }
-const 待 = async (id: string) => (await prisma.project.count({ where: { id, ...待认领条件 } })) === 1;
+const 待 = async (id: string) => (await prisma.project.count({ where: { id, ...待认领条件() } })) === 1;
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
+  注入待认领起点();
   王 = await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", role: "SALES" } });
   渠道 = (await prisma.channel.create({ data: { name: "展会|线下", channelOwnerId: 王.id } })).id;
 });
@@ -47,7 +51,7 @@ describe("待认领条件", () => {
     expect(await 待(p.id)).toBe(true);
     expect(await 持有数(prisma, 王.id)).toBe(1); // 只有非补建的乙
     expect((await 各人持有数(prisma, [王.id]))[王.id]).toBe(1);
-    expect(await prisma.project.count({ where: { ownerId: 王.id, ...算持有 } })).toBe(1);
+    expect(await prisma.project.count({ where: { ownerId: 王.id, ...算持有() } })).toBe(1);
     expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
     expect((await 待认领的ids([p, { id: "x", importBatch: null }])).has(p.id)).toBe(true);
   });
@@ -161,7 +165,7 @@ describe("边界与补充（审查第二轮）", () => {
     await 补建("线索的", { importBatch: null });
     const 公海 = await 补建("公海的", { importBatch: null });
     await prisma.project.update({ where: { id: 公海.p.id }, data: { pooledAt: new Date() } });
-    const 组 = await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } });
+    const 组 = await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件(), _count: { _all: true } });
     const 王的 = Object.fromEntries(组.filter((g) => g.ownerId === 王.id).map((g) => [g.phase, g._count._all]));
     expect(王的).toEqual({ 线索: 1, 订单: 1 });
     expect((await 各人待认领数([王.id]))[王.id]).toBe(1);
@@ -176,5 +180,63 @@ describe("边界与补充（审查第二轮）", () => {
     await prisma.followUp.create({ data: { customerId: c.id, ownerId: 王.id, type: "PHONE", title: "新", content: "x" } });
     r = await 读();
     expect([r.在跟, r.待认领 ?? 0]).toEqual([2, 0]);
+  });
+});
+
+describe("起点存 Setting（12-05 起不写死在代码里）", () => {
+  it("起点读不到：补建那支不启用（取不到任何项目、不放宽成全算待认领），并记一次日志", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    设待认领起点({ 补建: null, 卡着: null });
+    const a = await 补建("没起点的");
+    expect(await 待(a.p.id)).toBe(false);
+    expect(await 持有数(prisma, 王.id)).toBe(1);
+    expect(await prisma.project.count({ where: { ...待认领条件(), NOT: { id: a.p.id } } })).toBe(0);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("起点读不到：两支都不启用（取不到任何项目），反复查也只各 warn 一次", async () => {
+    (globalThis as unknown as { __pendingClaimStarts?: { 提醒过: Set<string> } }).__pendingClaimStarts?.提醒过.clear(); // 当新进程，还没提醒过
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    设待认领起点({ 补建: null, 卡着: null });
+    await 补建("没起点的甲");
+    await 补建("没起点的乙");
+    for (let i = 0; i < 3; i++) expect(await prisma.project.count({ where: 待认领条件() })).toBe(0);
+    const 文案 = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[待认领]"));
+    expect(文案.filter((m) => m.includes("「补建」"))).toHaveLength(1);
+    expect(文案.filter((m) => m.includes("「卡着」"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("读设置时把库里的起点换上进程里那份；库里没有的键、不合法的值不动原值", async () => {
+    设待认领起点({ 补建: null, 卡着: null });
+    await setSetting(补建起点key, "2099-01-02T03:04:05.000Z");
+    await setSetting(卡着起点key, "不是时刻");
+    invalidateSettingsCache();
+    await 设置原值们([补建起点key, 卡着起点key]);
+    expect(取补建起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+    expect(取卡着起点()).toBeNull();
+    // 库里换了键以外的行、没有这两个键：不把已换上的清掉
+    await prisma.setting.deleteMany();
+    invalidateSettingsCache();
+    await 设置原值们([补建起点key]);
+    expect(取补建起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+  });
+
+  it("导入回填两个起点（第三批）：读设置换上；读不到 = null 并各 warn 一次", async () => {
+    (globalThis as unknown as { __pendingClaimStarts?: { 提醒过: Set<string> } }).__pendingClaimStarts?.提醒过.clear();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    设待认领起点({ 卡着建于: null, 小标上线: null });
+    expect(取卡着建于起点()).toBeNull();
+    expect(取卡着建于起点()).toBeNull();
+    expect(取小标上线时刻()).toBeNull();
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[导入回填]"))).toHaveLength(2);
+    await setSetting(卡着建于key, "2099-01-02T03:04:05.000Z");
+    await setSetting(小标上线key, "2099-02-03T04:05:06.000Z");
+    invalidateSettingsCache();
+    await 设置原值们([卡着建于key, 小标上线key]);
+    expect(取卡着建于起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+    expect(取小标上线时刻()?.toISOString()).toBe("2099-02-03T04:05:06.000Z");
+    warn.mockRestore();
   });
 });

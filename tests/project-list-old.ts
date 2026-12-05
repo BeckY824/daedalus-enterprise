@@ -2,13 +2,17 @@
  * 对照实现（测试用，不进产品代码）：11-11 改服务端分页之前的 读项目列表（main fa3b1ce6 原样，只改了引用路径）。
  * 取最近改过的前 500 条，再在内存里滤（客户不露的不算中、收回次数、3 天内回公海）。
  * tests/ent-project-list-paging.test.ts 拿它和新的分页版逐条对拍：≤ 500 条时两边的行（含顺序、每一格）一模一样
+ * F-062 s3b 对拍伴随：企业版行多「下一步墙钟」「能改下一步」，和 list.ts 同一个函数同步算。这不是产品入口。
  */
 import { prisma } from "@/lib/prisma";
 import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import type { 项目行 } from "@/lib/project/board";
 import type { 阶段 } from "@/lib/project/nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线 } from "@/lib/project/db";
+import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线, 能改项目下一步时间 } from "@/lib/project/db";
+import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { 即将回收 } from "@/lib/project/timeout";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -141,6 +145,8 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
   const 露 = (p: (typeof rows)[number]) => 露客户(me, p, 可见);
   // 11-12 只负责项目的人（仅项目）点得进受限客户详情，不标「进不了」：对拍跟着产品口径改这一处（lib/project/list.ts 拼项目行）
   const 仅项目 = 企 ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
+  // 与 list.ts 拼项目行同一句，对拍逐格才仍相等。不是企业版不算
+  const [跳过, 下一步组织] = 企 ? await Promise.all([视图中跳过(), 权限组织()]) : [false, null];
   const 行: 项目行[] = rows.filter((p) => (!词 || p.name.toLowerCase().includes(词.toLowerCase()) || 露(p)) && 合收回次数(收回?.get(p.id) ?? 0, 收回筛) && (卡 !== "due-soon" || (!!规则 && 即将逾期(项目回收日(规则, p, 超时线们), 今)))
     // 客户不露时不拿客户的来源（同列上的「渠道」）：否则筛一下就试出同事客户从哪来
     // 11-12 审查起和号码一样只认客户看得到的（lib/project/list.ts 同处）
@@ -155,7 +161,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
-    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
+    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
