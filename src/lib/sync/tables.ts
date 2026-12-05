@@ -110,6 +110,8 @@ export const 不同步表 = [
   "EntFollowUpDup",
   // 同上：不算有效沟通的标记（2026-12-01，migrations/198）
   "EntFollowUpInvalid",
+  // E-843 / E-848 首条有效状态条固化记录（2026-12-04）：同上
+  "EntFollowJudgeNote",
   // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/199）
   "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
@@ -130,6 +132,8 @@ export const 不同步表 = [
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
   "EntProjectMergeRequest",
+  // E-850 重复咨询 v1（迁移 20261204130000）：同上
+  "EntRepeatTodo", "EntRepeatCreateGate", "EntRepeatEntry",
 ] as const;
 
 /**
@@ -300,6 +304,15 @@ export const 指向人的列: [string, string][] = [
   ["EntProjectMergeRequest", "fromOwnerId"],
   ["EntProjectMergeRequest", "intoOwnerId"],
   ["EntProjectMergeRequest", "endedById"],
+  // E-850 重复咨询 v1：不建外键
+  ["EntRepeatTodo", "ownerId"],
+  ["EntRepeatTodo", "triggerUserId"],
+  ["EntRepeatTodo", "memberUserId"],
+  ["EntRepeatEntry", "userId"],
+  ["EntRepeatEntry", "ownerId"],
+  ["EntRepeatCreateGate", "userId"],
+  ["EntRepeatCreateGate", "approverId"],
+  ["EntRepeatCreateGate", "decidedById"],
 ];
 
 /**

@@ -744,21 +744,24 @@ describe("撞号只露同事名 + 客户名（10-04 起不露资料；10-19 跨�
     expect(自己).toMatchObject({ id: ids["小王的客户"], name: "小王的客户", salesOwnerName: "小王" });
   });
 
-  it("新建时撞同事的：挡下，话里是负责人 + 客户名", async () => {
+  it("新建时撞同事的：挡下，话里是负责人、不写客户名", async () => {
     const r = await saveCustomer(表单(await 号("小李的客户")) as Parameters<typeof saveCustomer>[0]);
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.error).toContain("同事 小李 名下");
-    expect(r.error).toContain("（小李的客户）");
+    // F-060：看不到的客户不写客户名，只说同事名下的客户 + 负责人；团队版话末请找负责人
+    expect(r.error).toContain("已是同事名下的客户（小李");
+    expect(r.error).not.toContain("小李的客户");
+    expect(r.error).toMatch(/请找负责人$/);
     expect(await raw.customer.count()).toBe(5);
   });
 
-  it("编辑时把号码改成同事客户的号：挡下（原来查不出来、存成两份同号），话里是负责人 + 客户名", async () => {
+  it("编辑时把号码改成同事客户的号：挡下（原来查不出来、存成两份同号），话里是负责人、不写客户名", async () => {
     const 我的 = await raw.customer.findUniqueOrThrow({ where: { id: ids["小王的客户"] } });
     const r = await saveCustomer(表单(await 号("小李的客户"), { id: 我的.id, name: 我的.name, updatedAt: 我的.updatedAt.toISOString() }) as Parameters<typeof saveCustomer>[0]);
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.error).toContain("同事 小李 名下");
+    expect(r.error).toContain("已是同事名下的客户（小李");
+    expect(r.error).not.toContain("小李的客户");
     expect((await raw.customer.findUniqueOrThrow({ where: { id: 我的.id } })).phone).toBe(我的.phone);
   });
 });

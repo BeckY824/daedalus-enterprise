@@ -16,6 +16,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
+import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -49,6 +50,7 @@ const 记沟通 = (customerId: string, ownerId: string, 补: Record<string, unkn
   prisma.followUp.create({ data: { type: "PHONE", title: "电话沟通", content: "和客户电话聊了报价和交付时间，客户要内部再商量", customerId, ownerId, ...补 } });
 
 beforeEach(async () => {
+  注入待认领起点();
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -238,6 +240,22 @@ describe("「导入的线索」不再只认 importedAt（c2 上全空）", () =>
     await 放回公海(乙, 后, 够);
     await raw.project.updateMany({ where: { id: { in: [前, 后] } }, data: { poolTagAt: null } }); // 假装都漏打了
     expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 1, 名单: [后] });
+  });
+
+  it("小标上线时刻设置读不到：回填不补打任何一条（只读保守），并记日志", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    (globalThis as unknown as { __pendingClaimStarts?: { 提醒过: Set<string> } }).__pendingClaimStarts?.提醒过.clear();
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") });
+    vi.setSystemTime(new Date("2026-12-01T08:00:00Z"));
+    await 放回公海(乙, p, 够);
+    await raw.project.updateMany({ where: { id: p }, data: { poolTagAt: null } });
+    注入待认领起点({ 小标上线: null });
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 0, 名单: [] });
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("「小标上线」"))).toBe(true);
+    注入待认领起点();
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 1, 名单: [p] });
+    warn.mockRestore();
   });
 
   it("导入客户名下、销售后来手动新建的线索项目：被人手放回且原负责人无沟通 → 带标（按客户是否导入判断）", async () => {

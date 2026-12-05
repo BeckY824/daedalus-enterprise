@@ -392,9 +392,9 @@ describe("B 两个公海分开", () => {
     for (const f of 文件们) {
       const 去注释 = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
       去注释.split("\n").forEach((行, i) => {
-        // 函数名（放回项目公海、撤销…）不是文案，不算
+        // 函数名（放回项目公海、项目公海数、撤销…）不是文案，不算
         if (/^\s*import\b/.test(行)) return;
-        if (/项目公海/.test(行.replace(/放回项目公海\(/g, "").replace(/放回项目公海(?=[,\s}])(?![^"'`]*["'`])/g, ""))) 命中.push(`${f}:${i + 1}`);
+        if (/项目公海/.test(行.replace(/放回项目公海\(/g, "").replace(/项目公海数\(/g, "").replace(/放回项目公海(?=[,\s}])(?![^"'`]*["'`])/g, ""))) 命中.push(`${f}:${i + 1}`);
       });
     }
     expect(命中).toEqual([]);
@@ -433,6 +433,7 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     const c = await 客户(占位.id);
     await prisma.customerPool.create({ data: { customerId: c, reason: "线索质量不达标", userId: 甲.id } });
     await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "assign" } });
+    await prisma.customer.update({ where: { id: c }, data: { poolPrevOwnerId: 甲.id } }); // E-417 包 2 起回避认这一列
     忘掉企业版范围();
     const r = await 以(甲, () => 领取([c]));
     expect(await 客户在公海(c)).toBe(true);
@@ -732,7 +733,7 @@ describe("E① 只负责项目的人：只读卡，不进客户层", () => {
     }
   });
 
-  it("E① 第 10.2 / P-看-10：项目创建人不是负责人，看不了只读卡", async () => {
+  it("E① 第 10.2 / E-857：销售创建人（不是市场成员）转出后不能开只读卡；创建人只读只给市场成员（见 ent-e857-creator-market）", async () => {
     const { p } = await 搭();
     expect(await 读卡(丙, p)).toBeNull();
   });

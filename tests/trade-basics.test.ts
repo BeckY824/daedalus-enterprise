@@ -34,6 +34,7 @@ import { 国家候选 } from "@/lib/customer-extra";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, 跟进类型们 } from "@/lib/constants";
 import { 方式到类型, 下次主题, 默认完成类型 } from "@/app/(app)/customers/[id]/CompletePlanModal";
 import { 客户关键词条件, 网址域名 } from "@/lib/search-keyword";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 const 关键词 = async (k: string) => (await prisma.customer.findMany({ where: await 客户关键词条件(k), select: { id: true } })).map((x) => x.id);
 
@@ -97,17 +98,17 @@ describe("规则（不碰库）", () => {
 
   it("对方当地时间：按首都时区，夏令时交给 Intl；和本机同一钟点、认不出的国家不显示", () => {
     // 2026-10-16 06:05 UTC：北京 14:05、纽约（夏令时）02:05、伦敦（夏令时）07:05、迪拜 10:05、悉尼（夏令时）17:05
-    const 那一刻 = new Date("2026-10-16T06:05:00Z");
+    const 那一刻 = 北京时刻("2026-10-16 14:05");
     expect(对方当地("美国", 那一刻, "Asia/Shanghai")).toMatchObject({ 时分: "02:05", 日差: "", 夜里: true, 说法: "对方当地 02:05", 时区: "America/New_York" });
     expect(对方当地("英国", 那一刻, "Asia/Shanghai")).toMatchObject({ 时分: "07:05", 夜里: false });
     expect(对方当地("UAE", 那一刻, "Asia/Shanghai")).toMatchObject({ 时分: "10:05", 时区: "Asia/Dubai" });
     expect(对方当地("澳大利亚", 那一刻, "Asia/Shanghai")).toMatchObject({ 时分: "17:05" });
     // 跨日：北京 10-16 01:30 时纽约还是 10-15 13:30
-    expect(对方当地("美国", new Date("2026-10-15T17:30:00Z"), "Asia/Shanghai")).toMatchObject({ 时分: "13:30", 日差: "前一天", 说法: "对方当地 前一天 13:30" });
+    expect(对方当地("美国", 北京时刻("2026-10-16 01:30"), "Asia/Shanghai")).toMatchObject({ 时分: "13:30", 日差: "前一天", 说法: "对方当地 前一天 13:30" });
     // 伦敦人看悉尼：已经是第二天
-    expect(对方当地("澳大利亚", new Date("2026-10-16T20:00:00Z"), "Europe/London")).toMatchObject({ 日差: "次日" });
+    expect(对方当地("澳大利亚", 北京时刻("2026-10-17 04:00"), "Europe/London")).toMatchObject({ 日差: "次日" });
     // 冬令时：纽约 12 月比北京慢 13 小时
-    expect(对方当地("美国", new Date("2026-12-01T06:05:00Z"), "Asia/Shanghai")).toMatchObject({ 时分: "01:05" });
+    expect(对方当地("美国", 北京时刻("2026-12-01 14:05"), "Asia/Shanghai")).toMatchObject({ 时分: "01:05" });
     // 和本机一样的钟点：不说
     expect(对方当地("中国", 那一刻, "Asia/Shanghai")).toBeNull();
     expect(对方当地("新加坡", 那一刻, "Asia/Shanghai")).toBeNull();
@@ -119,7 +120,7 @@ describe("规则（不碰库）", () => {
     for (const 国 of 国家候选.flatMap((g) => g.国家)) {
       expect(国家时区[国], 国).toBeTruthy();
       // 认不得的话 对方当地 会返回 null；拿一个和北京差得开的时刻试（中国、中国台湾等同钟点的跳过）
-      const r = 对方当地(国, new Date("2026-10-16T06:05:00Z"), "Pacific/Honolulu");
+      const r = 对方当地(国, 北京时刻("2026-10-16 14:05"), "Pacific/Honolulu");
       expect(r, 国).not.toBeNull();
     }
   });

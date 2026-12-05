@@ -11,6 +11,7 @@ import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/Projec
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
 import type { 项目区槽 } from "./types";
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
 
@@ -45,14 +46,23 @@ export type 项目区数据 = {
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
   已并入口?: ReactNode;
   /** 我写入的补画像、项目已转走 / 进公海：只读回执（项目名 + 现负责人 + 下一步），不出退回 / 撤销按钮 */
-  转走回执?: { 项目名: string; 状态: string; 下一步: string }[];
+  转走回执?: { 项目名: string; 状态: string; 下一步: string; 异议id?: string; 待裁定?: boolean }[];
 };
 
 export function 转走回执条({ 们 }: { 们?: 项目区数据["转走回执"] }) {
   if (!们?.length) return null;
   return (
     <div className="cd-alert" data-testid="project-zone-moved-receipt">
-      {们.map((r, i) => <div key={i}><b title={r.项目名}>{r.项目名}</b>：{r.状态}。{r.下一步}</div>)}
+      {们.map((r, i) => {
+        // 可提直达那一行（?o=）；待裁定只到页（?o= 打不开已提的行）
+        const 去 = 异议页地址({ 异议id: r.异议id, 待裁定: r.待裁定 });
+        const 段 = 去 ? r.下一步.split(异议页名) : [r.下一步];
+        return (
+          <div key={i}><b title={r.项目名}>{r.项目名}</b>：{r.状态}。{段.length === 2
+            ? <>{段[0]}<Link href={去!} className="cli-link" prefetch={false} data-testid="project-zone-moved-objection-link">{异议页名}<LinkPending /></Link>{段[1]}</>
+            : r.下一步}</div>
+        );
+      })}
     </div>
   );
 }

@@ -321,6 +321,26 @@ describe("稍后再发、发出", () => {
     expect(负责人看.body).toContain("13812345678");
   });
 
+  it("E-821：显示时打码、保存 / 发出时身份变了（兼教练被加进组员，不再打码）→ 库里仍是原文，不是 138****5678 样子", async () => {
+    const id = await 放一条({ status: "待确认", draftTitle: "回访 13812345678", draftBody: "· 打 13812345678 确认数量" });
+    当("教练");
+    const 教 = (await 读项目主题(我("教练"), 项目))!.录音!.草稿们.find((d) => d.id === id)!;
+    expect(教.确认?.主题).toBe("回访 138****5678");
+    // 确认框打开后：他被加成兼教练 + 项目组员，此刻起判断是「不打码」
+    await raw.entMember.update({ where: { userId: 人.教练 }, data: { bizRole: "coach,project_ops" } });
+    await raw.projectMember.create({ data: { projectId: 项目, userId: 人.教练, inviteStatus: "JOINED" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const 存 = await 读(await 存稿(请(`/api/coach-rec/${id}/draft`, { title: `${教.确认!.主题}（周二）`, body: 教.确认!.要点 }), 参(id)));
+    expect(存.status).toBe(200);
+    expect(await 行(id)).toMatchObject({ draftTitle: "回访 13812345678（周二）", draftBody: "· 打 13812345678 确认数量" });
+    const r = await 读(await 发(请(`/api/coach-rec/${id}/send`, { title: "回访 138****5678", body: "· 打 138****5678 确认数量" }), 参(id)));
+    expect(r.status).toBe(200);
+    const t = await raw.entCoachTopic.findUniqueOrThrow({ where: { id: r.体.id as string } });
+    expect(t.title).toBe("回访 13812345678");
+    expect(t.body).toBe("· 打 13812345678 确认数量");
+  });
+
   it("还原后变长超了上限（带分隔的号码）：存草稿、发出都回 400 和清楚的话，库不动（PR5 审查）", async () => {
     // 主题上限 40：带分隔的号码打码后短 2 个字，教练看到的正好 40，还原后 42
     const 原题 = `回访 139-1234-5678 ${"字".repeat(23)}`;

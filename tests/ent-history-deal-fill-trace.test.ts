@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
-import { 补填留痕类, 读历史成交补填 } from "@/lib/project/history-deal-fill";
+import { 补填留痕类, 读历史成交补填, 北京周范围 } from "@/lib/project/history-deal-fill";
 
 describe("历史成交・无合同：补填合同金额留痕", () => {
   let 乙: { id: string; name: string };
@@ -37,7 +37,7 @@ describe("历史成交・无合同：补填合同金额留痕", () => {
     乙 = { id: u.id, name: u.name };
     await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales" } });
     mocks.user = { ...mocks.user, id: 乙.id };
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id, customerNo: 1 } })).id;
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -81,12 +81,49 @@ describe("历史成交・无合同：补填合同金额留痕", () => {
     const 库 = path.resolve(__dirname, "../prisma/test.db");
     const 出 = execFileSync("node", ["--no-warnings", path.resolve(__dirname, "../scripts/ent-history-deal-fill-report.cjs"), 库], { encoding: "utf8" });
     expect(出).toContain("共 2 单（其中未留痕 1）");
-    expect(出).toContain(`| ${甲.id.slice(-6)} | 8000 | USD | 乙 |`);
-    expect(出).toContain(`| ${丙.id.slice(-6)} | 500 | CNY | 未留痕 |`);
+    expect(出).toContain("| 甲 | NO.00001 | 乙 |");
+    expect(出).toContain("| 8000 | USD | " + 甲.id.slice(-6) + " |");
+    expect(出).toContain("| 丙 | NO.00001 | 未留痕 |");
     expect(出).not.toContain("客户甲");
     const 带起 = execFileSync("node", ["--no-warnings", path.resolve(__dirname, "../scripts/ent-history-deal-fill-report.cjs"), 库, "--起", "2099-01-01"], { encoding: "utf8" });
     expect(带起).toContain("共 1 单（其中未留痕 1）");
-    expect(带起).toContain(`| ${丙.id.slice(-6)} | 500 | CNY | 未留痕 |`);
-    expect(带起).not.toContain(`| ${甲.id.slice(-6)} |`);
+    expect(带起).toContain("| 丙 | NO.00001 | 未留痕 |");
+    expect(带起).not.toContain("| 甲 |");
+  });
+
+  it("北京周范围：周一 00:00 北京起、下周一止；周日深夜和周一凌晨分在两周", () => {
+    // 2026-12-02 周三 → 11-30（周一）起，12-07 止
+    expect(北京周范围(new Date("2026-12-02T09:00:00Z"))).toEqual({ 起: new Date("2026-11-29T16:00:00Z"), 止: new Date("2026-12-06T16:00:00Z") });
+    // 北京周日 23:59（UTC 15:59）仍在本周；北京周一 00:00（UTC 周日 16:00）进下一周
+    expect(北京周范围(new Date("2026-12-06T15:59:00Z")).起).toEqual(new Date("2026-11-29T16:00:00Z"));
+    expect(北京周范围(new Date("2026-12-06T16:00:00Z")).起).toEqual(new Date("2026-12-06T16:00:00Z"));
+  });
+
+  it("读历史成交补填：带项目名、客户编号；给 止 时留痕的只列 [起, 止) 内，没留痕的照列", async () => {
+    const 甲 = await 建("甲", { source: 历史成交无合同来源 });
+    const 丙 = await 建("丙", { source: 历史成交无合同来源, contractAmount: 500, contractCurrency: "CNY" });
+    await 编辑项目(甲.id, { name: "甲", ownerId: 乙.id, contractAmount: 8000, contractCurrency: "USD" } as never);
+    const 全 = await 读历史成交补填(prisma);
+    expect(全.find((r) => r.项目id === 甲.id)).toMatchObject({ 项目名: "甲", 客户编号: "NO.00001" });
+    const 此刻 = Date.now();
+    const 之前 = await 读历史成交补填(prisma, new Date(此刻 - 7200_000), new Date(此刻 - 3600_000));
+    expect(之前.map((r) => r.项目id)).toEqual([丙.id]); // 甲的留痕在 止 之后 → 不列；丙没留痕 → 照列
+    const 含 = await 读历史成交补填(prisma, new Date(此刻 - 3600_000), new Date(此刻 + 3600_000));
+    expect(含.map((r) => r.项目id).sort()).toEqual([甲.id, 丙.id].sort());
+  });
+
+  it("周报脚本：--起 --止 按北京日期半开区间；--不报金额（金额冻结期）金额列写「冻结」、不出数字；--本周 可用", async () => {
+    const 甲 = await 建("甲", { source: 历史成交无合同来源 });
+    await 编辑项目(甲.id, { name: "甲", ownerId: 乙.id, contractAmount: 8123, contractCurrency: "USD" } as never);
+    const 库 = path.resolve(__dirname, "../prisma/test.db");
+    const 脚本 = path.resolve(__dirname, "../scripts/ent-history-deal-fill-report.cjs");
+    const 跑 = (...a: string[]) => execFileSync("node", ["--no-warnings", 脚本, 库, ...a], { encoding: "utf8" });
+    expect(跑("--本周")).toContain("| 甲 | NO.00001 | 乙 |");
+    expect(跑("--起", "2000-01-01", "--止", "2000-01-08")).toContain("共 0 单");
+    const 冻 = 跑("--本周", "--不报金额");
+    expect(冻).toContain("| 甲 | NO.00001 | 乙 |");
+    expect(冻).toContain("冻结");
+    expect(冻).not.toContain("8123");
+    expect(() => execFileSync("node", ["--no-warnings", 脚本, 库, "--止", "bad"], { encoding: "utf8", stdio: "pipe" })).toThrow();
   });
 });

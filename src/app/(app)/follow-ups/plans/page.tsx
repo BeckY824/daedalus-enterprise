@@ -9,6 +9,11 @@ import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 补计划详情 } from "./plan-rows";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
@@ -16,6 +21,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 export const dynamic = "force-dynamic";
 
 export default async function PlansPage({
@@ -34,13 +40,13 @@ export default async function PlansPage({
     where: { done: true, ...(ownerId ? { ownerId } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
-    include: { customer: { select: 显名列 }, owner: { select: { id: true, name: true } } },
+    include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
   });
   const completedTasks = (ownerId?: string) => prisma.task.findMany({
     where: { done: true, ...(ownerId ? { ownerId } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
-    include: { customer: { select: 显名列 }, owner: { select: { id: true, name: true } } },
+    include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
   });
   /*
     团队那份没取满 200 条 = 看得到的已完成全在里面了；「我的」那份（ownerId = 我）的条件只比团队那份多一个 ownerId，
@@ -61,8 +67,13 @@ export default async function PlansPage({
       select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true },
     });
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    const [进不了, 链] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id))]);
-    return rows.map((r) => ({ key: `project:${r.id}`, id: r.id, 项目名: r.name, 下一步: r.nextStepText, 时间: calendarDay(r.nextStepAt!), ownerId: r.ownerId, ownerName: 名.get(r.ownerId) ?? "已不在的成员", 进不了: 进不了.has(r.id), 地址: 链.get(r.id) }));
+    // 查询已保证不在公海、没结局。一页一次问组织和切换视图，行内同步算，不按行查库
+    const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
+    return rows.map((r) => ({
+      key: `project:${r.id}`, id: r.id, 项目名: r.name, 下一步: r.nextStepText, 时间: calendarDay(r.nextStepAt!), 有效时刻: 下一步有效时刻(r.nextStepAt)!.toISOString(),
+      墙钟: 下一步墙钟(r.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, { ownerId: r.ownerId, pooledAt: null, result: null }, org),
+      ownerId: r.ownerId, ownerName: 名.get(r.ownerId) ?? "已不在的成员", 进不了: 进不了.has(r.id), 地址: 链.get(r.id),
+    }));
   };
   const [{ plans, tasks, 轻, 负责人 }, [teamPlans, myPlans], [teamTasks, myTasks], 预选客户, 项目下一步, 够不着] = await Promise.all([
     // 不限定（老板、个人版、企业版没开按组织看）时轻列表走短时缓存（lib/plans-page.ts）
@@ -88,6 +99,7 @@ export default async function PlansPage({
       plans={计划们}
       tasks={tasks}
       项目下一步={项目下一步}
+      存下一步={改项目下一步时间}
       进不了的客户={够不着.进不了}
       改不了的客户={够不着.改不了}
       {...(轻 ? { ...(紧 ? { 紧 } : { 轻, 负责人 }), 每组, 补详情: 补计划详情 } : {})}
@@ -100,7 +112,7 @@ export default async function PlansPage({
           计划时间: scheduleValue(p.plannedAt, p.plannedOn)!,
           完成时间: p.doneAt?.toISOString() ?? null,
           customerId: p.customer.id,
-          customerName: 客户显名(p.customer),
+          customerName: 公海名打码(客户显名(p.customer), !!p.customer.pool),
           ownerId: p.owner.id,
           ownerName: p.owner.name,
         })),
@@ -112,7 +124,7 @@ export default async function PlansPage({
           计划时间: scheduleValue(t.dueAt, t.dueOn),
           完成时间: t.doneAt?.toISOString() ?? null,
           customerId: t.customer.id,
-          customerName: 客户显名(t.customer),
+          customerName: 公海名打码(客户显名(t.customer), !!t.customer.pool),
           ownerId: t.owner.id,
           ownerName: t.owner.name,
         })),
