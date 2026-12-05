@@ -136,6 +136,9 @@ while IFS= read -r f; do
   case "$f" in tests/*) continue ;; esac
   grep -rlF -e "$f" -e "$(basename "$(dirname "$f")")/$(basename "$f")" tests --include='*.test.ts' >> "$TESTS" 2>/dev/null || true
 done < "$CHANGED"
+# 权限矩阵（B2-8）：matrix.test.ts 按变量路径动态 import 入口，import 链和 vitest related 都看不到；
+# 改到 route.ts / "use server" 文件 / src/lib 下带权限判断的文件时固定加上两份矩阵测试（判断逻辑和 CI 共用 scripts/perm-matrix-shared.mjs）
+node scripts/ci/related-tests.mjs matrix < "$CHANGED" >> "$TESTS"
 if [ -n "$MIGRATION" ]; then
   # 迁移一致性：业务库迁移 ↔ schema.prisma、控制库迁移 ↔ control.prisma
   for t in tests/migrations.test.ts tests/control-migrations.test.ts; do

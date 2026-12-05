@@ -20,6 +20,7 @@ tests/no-silent-input-rewrite.test.ts
 tests/owner-write-guard.test.ts
 tests/pane-slots.test.ts
 tests/permissions-table-keys.test.ts
+tests/permissions-generated-fresh.test.ts
 tests/privacy-copy.test.ts
 tests/project-create-guard.test.ts
 tests/radius-tokens.test.ts
