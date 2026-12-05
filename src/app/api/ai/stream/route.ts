@@ -117,8 +117,11 @@ export async function POST(req: Request) {
               */
               const 问题号 = typeof body.questionId === "string" && /^[\w-]{8,64}$/.test(body.questionId) ? body.questionId : globalThis.crypto.randomUUID();
               // E-771：名片识别（带了认得出的名片卡）免费，不进点数计量；判定和下面主体里的 卡们 同一个条件
-              const 名片业务 = await getBusiness();
-              const 名片免费 = 企业版() && 名片业务.projectMode === true && (Array.isArray(body.cards) ? 收名片卡们(body.cards, 名片业务) : 收名片卡们([body.card], 名片业务)).length > 0;
+              // 到进了计量模式（授权有效）才算：c2 没授权时不读设置、不扫名片卡
+              const 名片免费 = async () => {
+                const 名片业务 = await getBusiness();
+                return 企业版() && 名片业务.projectMode === true && (Array.isArray(body.cards) ? 收名片卡们(body.cards, 名片业务) : 收名片卡们([body.card], 名片业务)).length > 0;
+              };
               return 计量回执(
                 计量调用(
                   { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: () => 取预估点数("ai-ask"), 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },

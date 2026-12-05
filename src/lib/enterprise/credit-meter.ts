@@ -3,7 +3,7 @@
  *
  * 硬约束：c2 现在没有授权文件，AI 行为必须零变化。
  *   只有 读授权() 是「有效」并且授权里写了点数，才冻结和结算；其余任何状态直接 return fn()，不写账、不查库。
- *   「写了点数」= 点数月额 不是 null，或 点数只记账 为 true（CGM 试验田月额不限、但要记账）。
+ *   「写了点数」= 点数月额 不是 null，或 点数只记账 为 true（试验田月额不限、但要记账）。
  *   月额 null 且不记账 = 不限量不计量，同样直接放行。
  *   读授权() 要读盘验签，进程内缓存 60 秒（授权文件换了最多 60 秒生效）。
  *
@@ -124,8 +124,8 @@ export type 计量参数<R = never> = {
   重复时?: () => R | Promise<R>;
   /** 自带 Key 的不扣点（目前企业版没有这个区分，留口子） */
   BYOK?: boolean;
-  /** 免费入口（E-771：名片识别不扣点）：直接放行，不冻结、不记账 */
-  免费?: boolean;
+  /** 免费入口（E-771：名片识别不扣点）：直接放行，不冻结、不记账。给函数 = 确认进了计量模式（授权有效）才去算，c2 没授权时零额外工作 */
+  免费?: boolean | (() => boolean | Promise<boolean>);
   /** 测试用：直接给授权状态，跳过读盘和缓存 */
   授权状态?: 授权状态;
 };
@@ -193,7 +193,7 @@ export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔
 }
 
 export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
-  if (参数.BYOK || 参数.免费) return fn();
+  if (参数.BYOK || 参数.免费 === true) return fn();
   let 授权: 授权 | null;
   try {
     授权 = 计量授权(参数.授权状态 ?? 授权现状());
@@ -202,6 +202,11 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   }
   if (!授权) return fn();
   if (当前计量()) return fn(); // 嵌套：外层已经在计量
+  if (typeof 参数.免费 === "function") {
+    let 免: boolean;
+    try { 免 = await 参数.免费(); } catch { 免 = false; } // 判不了按收费算，不放过计量
+    if (免) return fn();
+  }
 
   // 取用户放在 try 外：requireUser 抛的跳转 / 未登录错误要原样出去，不能被当成记账故障吞掉
   const 用户 = typeof 参数.用户 === "function" ? await 参数.用户() : 参数.用户;

@@ -19,10 +19,15 @@ const 有效 = (): 授权状态 => ({ 状态: "有效", 授权: 基() });
 
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<typeof import("@/lib/license")>()), 读授权: () => 授权态 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1", name: "张三" }) }));
-const 业务 = vi.hoisted(() => ({ 项目模式: false }));
+const 业务 = vi.hoisted(() => ({ 项目模式: false, 次数: 0 }));
+const 名片扫描 = vi.hoisted(() => ({ 次数: 0 }));
+vi.mock("@/lib/card-scan/agent-prompt", async (orig) => {
+  const m = await orig<typeof import("@/lib/card-scan/agent-prompt")>();
+  return { ...m, 收名片卡们: ((...a: Parameters<typeof m.收名片卡们>) => (名片扫描.次数++, m.收名片卡们(...a))) as typeof m.收名片卡们 };
+});
 vi.mock("@/lib/business", async () => {
   const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
-  return { getBusiness: async () => ({ ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
+  return { getBusiness: async () => (业务.次数++, { ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
 });
 vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
@@ -80,6 +85,7 @@ beforeEach(async () => {
   重置模型探测();
   runAgent调用 = 0;
   业务.项目模式 = false;
+  业务.次数 = 0;
   请求体们.length = 0;
   授权态 = { 状态: "缺失", 原因: "x" };
   process.env.LLM_API_KEY = "test-key";
@@ -273,6 +279,21 @@ describe("E-771 路由级：名片识别免费", () => {
     expect(await prisma.entCreditHold.count()).toBe(0);
     expect(await prisma.entCreditSettle.count()).toBe(0);
     expect(await 余额()).toBe(100);
+  });
+
+  it("没有授权（c2）：带名片也不为「免费」判定多读设置（收名片卡们 只在主体里算 1 次，计量模式下判免费才多算 1 次）", async () => {
+    业务.项目模式 = true;
+    装假模型();
+    授权态 = { 状态: "缺失", 原因: "x" };
+    名片扫描.次数 = 0;
+    await 问({ questionId: "q-card-0004", cards: [卡] });
+    expect(名片扫描.次数).toBe(1);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+    授权态 = 有效();
+    清授权缓存();
+    名片扫描.次数 = 0;
+    await 问({ questionId: "q-card-0005", cards: [卡] });
+    expect(名片扫描.次数).toBe(2);
   });
 
   it("对照：同样带名片但没开只用项目，照普通问题计量", async () => {

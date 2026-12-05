@@ -93,11 +93,11 @@ describe("验授权文本", () => {
     expect(crypto.createPublicKey(内置公钥).asymmetricKeyType).toBe("ed25519");
   });
   it("试验田授权：全开、不限席位、不到期，即使写了过去的到期也有效", () => {
-    const 内 = 试验田授权("CGM", 距现在(-30));
+    const 内 = 试验田授权("试验田", 距现在(-30));
     const r = 验授权文本(签发授权(内, 私), 公);
     expect(r.状态).toBe("有效");
     expect(内).toMatchObject({ 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"] });
-    expect(验授权文本(签发授权({ ...内, 到期: "2020-01-01T00:00:00Z" }, 私), 公).状态).toBe("有效");
+    expect(验授权文本(签发授权({ ...内, 到期: 距现在(-1) }, 私), 公).状态).toBe("有效");
   });
 });
 

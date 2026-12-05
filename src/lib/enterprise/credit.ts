@@ -133,6 +133,7 @@ export async function 冻结(参数: { 入口: string; 用户: string; 点数: n
     if (只记账) {
       await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { decrement: 参数.点数 } } });
     } else {
+      // 冻结时余额不足拦不拦，由签发授权的「点数只记账」决定；当前口径签发一律只记账，所以这个拦截分支现状走不到
       const r = await tx.entCreditAccount.updateMany({ where: { id: 池, balance: { gte: 参数.点数 } }, data: { balance: { decrement: 参数.点数 } } });
       if (r.count === 0) {
         const a = await tx.entCreditAccount.findUnique({ where: { id: 池 } });
