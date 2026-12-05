@@ -101,9 +101,12 @@ export function 规整公司自定日(v: unknown): 公司自定日[] {
 export const 交接节假日起key = "enterprise.handover_holiday_since";
 let 交接节假日起: string | null = null;
 let 提醒过缺交接起 = false;
+/** 交接节假日起日是不是已经从库里读到过（设公司自定日 只动放假 / 补班，不代表读过它，所以节流要另看这个） */
+let 读过交接起 = false;
 /** 换上这个值（测试直接设；传 null 清掉） */
 export function 设交接节假日起(v: string | null): void {
   交接节假日起 = v && 合法日(v) ? v : null;
+  if (交接节假日起 === null) 读过交接起 = false; // 清掉 = 当没读过，下次刷新不被节流跳过
 }
 /** 当前进程里的交接节假日口径起日；没读到记一次日志，返回 null */
 export function 取交接节假日起(): string | null {
@@ -125,12 +128,15 @@ export function 设公司自定日(列表: readonly 公司自定日[]): void {
 }
 /** 先读库里这份（动态引入，纯函数那边的测试不用连库）；10 秒内读过不重读；读不出来不抛、留着旧的 */
 export async function 刷新公司自定日(强制 = false): Promise<void> {
-  if (!强制 && Date.now() - 上次读 < 10_000) return;
+  const 节流中 = !强制 && Date.now() - 上次读 < 10_000;
+  if (节流中 && 读过交接起) return;
   try {
     const { getSetting } = await import("@/lib/settings");
-    设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
+    // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的
+    if (!节流中) 设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
     const 起 = await getSetting<unknown>(交接节假日起key);
     if (typeof 起 === "string") 设交接节假日起(起);
+    读过交接起 = true;
   } catch (e) {
     console.error("[工作日] 读公司自定放假 / 补班日失败，先按已有的算", e);
     上次读 = Date.now();
