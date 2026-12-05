@@ -16,7 +16,7 @@ import type { 阶段 } from "@/lib/project/stage-dict";
 import type { 项目线 } from "./assign-line";
 import { 三态显示名 } from "./tri-state-label";
 import { 待回收提醒日 } from "./recycle-remind-days";
-import { 是工作日 } from "./cn-workday";
+import { 是工作日, 取交接节假日起 } from "./cn-workday";
 
 // 系统倒计时的起算日（X-19 / M-公海-30）只认组织规则里存的 超时回收.起算日（没设 = 不设）；代码里不再带默认日期（12-05）
 /** 夜扫「今天按这份规则扫过了」的记号（Setting）：值 = 上海日 + 三态规则 JSON，规则改了当晚重算（M-公海-37）。列表也读它判钟上存的最早进公海日还算不算数 */
@@ -238,17 +238,13 @@ export function 加月(d: string, n: number): string {
   return 出日(Date.UTC(年, 月份, Math.min(dd, 月末)));
 }
 /**
- * 离职交接 / 待交接「15 个工作日」改扣法定节假日（E-431 / E-432）的生效日（北京日期，12-02 上线）：
- * 挂起日（起日）在这一天及以后的走 cn-workday 的 是工作日（扣法定节假日、认调休），更早的老交接照旧只数周一到周五。
- * 只看起日、不改表：交接的 createdAt 就是挂起时刻，早于上线的老交接不会被追着改口径
- */
-export const 交接节假日口径起日 = "2026-12-02";
-/**
  * 从 a（不含）到 b（含）有几个工作日（T6 / T12「15 个工作日」）。a 是挂起日：
- * a ≥ 交接节假日口径起日 → 用 cn-workday.是工作日（和合并申请 5 个工作日同一张表）；更早的（上线前挂起的）按周一到周五、不扣节假日
+ * a ≥ 交接节假日口径起日（cn-workday 进程缓存，来自 Setting enterprise.handover_holiday_since，12-05 起不写死在代码里）→ 用 cn-workday.是工作日（和合并申请 5 个工作日同一张表）；
+ * 更早的（上线前挂起的）和读不到起日时按周一到周五、不扣节假日。异步入口先 await 刷新公司自定日()
  */
 export function 工作日数(a: string, b: string): number {
-  const 新 = a >= 交接节假日口径起日;
+  const 起 = 取交接节假日起();
+  const 新 = 起 !== null && a >= 起;
   let n = 0;
   for (let d = 加天(a, 1); d <= b; d = 加天(d, 1)) {
     const 上班 = 新 ? 是工作日(d) : ![0, 6].includes(new Date(转日(d)).getUTCDay());

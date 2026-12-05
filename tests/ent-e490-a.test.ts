@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import {
   超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示,
 } from "@/lib/enterprise/reply-overdue";
-import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体, 设交接节假日起, 交接节假日起key } from "@/lib/enterprise/cn-workday";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 工作日数 } from "@/lib/enterprise/tri-state";
 import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
@@ -75,7 +75,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   登录.user = { id: 老板.id, name: 老板.name, email: "boss", role: "SALES", title: "", avatar: null };
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); });
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); 设交接节假日起(null); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 /** 按 11-20 那几遍的时刻走满三次自动转（16:00 提醒、16:30 转，17:30 提醒、18:00 转，19:00 提醒、19:30 转） */
@@ -455,11 +455,26 @@ describe("P-转-49 公司自定放假日 / 补班日", () => {
     expect(到期时刻(京("2026-11-23 10:00")).toISOString()).toBe(京("2026-12-01 10:00").toISOString());
     设公司自定日([{ 日: "2026-11-28", 类型: "补班", 说明: "" }]);
     expect(到期时刻(京("2026-11-23 10:00")).toISOString()).toBe(京("2026-11-28 10:00").toISOString()); // 周六补班算第 5 个工作日
-    // 12-02 起挂起：到 12-09 有 12-03 04 07 08 09 五个工作日；12-04 公司放假 → 四个
+    // 口径起日由 Setting 给（这里显式注入）：12-02 起挂起：到 12-09 有 12-03 04 07 08 09 五个工作日；12-04 公司放假 → 四个
+    设交接节假日起("2026-12-02");
     设公司自定日([]);
     expect(工作日数("2026-12-02", "2026-12-09")).toBe(5);
     设公司自定日([{ 日: "2026-12-04", 类型: "放假", 说明: "" }]);
     expect(工作日数("2026-12-02", "2026-12-09")).toBe(4);
+    // 起日读不到 = 一律旧口径（周一到周五），公司放假也不认
+    设交接节假日起(null);
+    expect(工作日数("2026-12-02", "2026-12-09")).toBe(5);
+    设公司自定日([]);
+  });
+
+  it("交接节假日口径起日跟着 刷新公司自定日 从 Setting 读，不写死在代码里", async () => {
+    设交接节假日起(null);
+    await setSetting(交接节假日起key, "2026-12-29");
+    await 刷新公司自定日(true);
+    expect(工作日数("2026-12-28", "2027-01-04")).toBe(5);  // 12-28 挂起早于起日：旧口径，元旦那天也数
+    await setSetting(交接节假日起key, "2026-12-28");
+    await 刷新公司自定日(true);
+    expect(工作日数("2026-12-28", "2027-01-04")).toBe(4);  // 起日当天挂起：扣元旦（1-1 ～ 1-3 放假）
   });
 
   it("系统管理员能存；留痕一条（谁、新增了什么、整份前后）；没变化不再留痕；读出来最近改动里有", async () => {

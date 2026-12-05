@@ -14,7 +14,7 @@
  *   离职交接 15 个工作日、线索验证超时）都经 是工作日，所以都认它。进程里存一份，异步入口先 await 刷新公司自定日()（10 秒内不重读），本进程保存时立刻换上。
  *
  * 合并申请 5 个工作日到期（merge-request.ts 到期时刻）也用这张表。
- * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，12-02 起新挂起的交接生效；更早挂起的老交接照旧只数周一到周五）。
+ * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，挂起日在 Setting enterprise.handover_holiday_since 那天及以后的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
 
 type 年表 = {
@@ -93,6 +93,27 @@ export function 规整公司自定日(v: unknown): 公司自定日[] {
   return [...m.values()].sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : 0)).slice(0, 公司自定日上限);
 }
 
+/**
+ * 离职交接 / 待交接「15 个工作日」改扣法定节假日的口径起日（北京日期）：存在 Setting（key 见 交接节假日起key，部署时由迁移补进去，不写死在代码里）。
+ * 挂起日在这一天及以后的走 是工作日（扣法定节假日、认调休），更早的老交接照旧只数周一到周五。
+ * 进程里存一份，随 刷新公司自定日 一起读；读不到 / 不是合法日期 = null = 一律按旧口径（周一到周五）并记一条日志
+ */
+export const 交接节假日起key = "enterprise.handover_holiday_since";
+let 交接节假日起: string | null = null;
+let 提醒过缺交接起 = false;
+/** 换上这个值（测试直接设；传 null 清掉） */
+export function 设交接节假日起(v: string | null): void {
+  交接节假日起 = v && 合法日(v) ? v : null;
+}
+/** 当前进程里的交接节假日口径起日；没读到记一次日志，返回 null */
+export function 取交接节假日起(): string | null {
+  if (交接节假日起 === null && !提醒过缺交接起) {
+    提醒过缺交接起 = true;
+    console.warn(`[工作日] Setting ${交接节假日起key} 没读到，离职交接的工作日数先一律按周一到周五算（不扣法定节假日）；部署迁移会补这一项`);
+  }
+  return 交接节假日起;
+}
+
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
 let 上次读 = 0;
@@ -108,6 +129,8 @@ export async function 刷新公司自定日(强制 = false): Promise<void> {
   try {
     const { getSetting } = await import("@/lib/settings");
     设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
+    const 起 = await getSetting<unknown>(交接节假日起key);
+    if (typeof 起 === "string") 设交接节假日起(起);
   } catch (e) {
     console.error("[工作日] 读公司自定放假 / 补班日失败，先按已有的算", e);
     上次读 = Date.now();
