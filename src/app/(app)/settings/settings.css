@@ -237,3 +237,16 @@
 .set-trial-row { display: flex; min-width: 0; overflow: hidden; }
 .set-trial-node { flex: none; max-width: calc(100% - 6em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-trial-name { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+
+/* 能力评估权重（设置 → 业务配置，P2 6.1） */
+.abw-note { margin: 0 0 12px; }
+.abw-list { margin: 0; padding: 0; list-style: none; }
+.abw-row { display: flex; gap: 12px; align-items: center; padding: 4px 0; min-width: 0; }
+.abw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abw-input { width: 120px; }
+.abw-sum { margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abw-extra { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.abw-bad { color: var(--danger-text); }
+.abw-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .abw-row { min-height: 44px; } .abw-input { width: 140px; } .abw-input input, .abw-save .ant-btn { min-height: 44px; } }
