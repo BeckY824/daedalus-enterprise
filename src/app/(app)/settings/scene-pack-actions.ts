@@ -7,7 +7,7 @@
  * 门：先看 `能力("scene-pack")`（c2 现状模式下是关的，所以对 c2 没有任何影响），再看「能进设置」（系统管理员；
  * 勾了「不管设置」的不算，同 switch-actions 的做法）。不是企业版 / 没开通 = 直接拒绝，不读库、不写库。
  *
- * 逐项写不自己拼 Setting：开关项调现有的单项 action（设规则 / 设不设配额 / 设扫库检测 / 设重复咨询自动落定 / 设重复咨询沉睡自动分配 / 改组织规则），
+ * 逐项写不自己拼 Setting：开关项调现有的单项 action（设规则 / 设不设配额 / 设扫库检测 / 设重复咨询沉睡自动分配 / 改组织规则），
  * 这样每一项各自的「上次谁改、几点」留痕（开关总览那一行读它）和原来手拨完全一样；能力开关写 `enterprise.cap.<key>`，各留一行 Setting 日志。
  * 最后另写一行总留痕：对象 Setting、entityId `scenePack`、动作 `scene-pack`，detail 带应用前的快照、改了哪些项、哪些没成。
  *
@@ -31,7 +31,7 @@ import type { 规则改动 } from "@/lib/project/org-rules";
 import { 开关现状 } from "./switch-actions";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "../projects/actions";
-import { 设不设配额, 设扫库检测, 设重复咨询自动落定, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
+import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
 
 type 单项结果 = { ok: boolean; error?: string };
 
@@ -77,7 +77,6 @@ async function 写开关项(k: 开关键, 到: boolean | string): Promise<单项
   if (入参) return 改组织规则(入参(到));
   if (k === "no_quota") return 设不设配额(到 === true);
   if (k === "scan_detect") return 设扫库检测(到 === true);
-  if (k === "verify_autosettle") return 设重复咨询自动落定(到 === true);
   if (k === "repeat_sleep_assign") return 设重复咨询沉睡自动分配(到 === true);
   return { ok: false, error: `开关「${k}」不在场景包里` };
 }

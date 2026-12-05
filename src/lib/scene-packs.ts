@@ -26,7 +26,6 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   no_quota: 值(true, true, false),
   scan_detect: 值(false, true, true),
   reply_overdue: 值(false, true, true),
-  verify_autosettle: 值(false, false, false),
   repeat_sleep_assign: 值(false, false, true), // ★
   lead_giveup: 值(false, true, false),
   market_review: 值(false, true, true),
