@@ -341,7 +341,7 @@ describe("删沟通附件后重算三态钟（顺带改 a）", () => {
 });
 
 describe("状态条窄屏排版（E-864）：原因句独立一行，不和主句抢位", () => {
-  const 读 = (p: string) => require("node:fs").readFileSync(p, "utf8") as string;
+  const 读 = (p: string) => readFileSync(p, "utf8");
   it("原因句节点在 .tri-row 外、单独一行省略号；.tri-row 保持不换行", () => {
     const tsx = 读("src/app/(app)/customers/[id]/TriStateBar.tsx");
     expect(tsx).toMatch(/<\/div>\s*\n\s*\{条\.原因句 && <div className="tri-why"[^>]*title=\{条\.原因句\}/);
