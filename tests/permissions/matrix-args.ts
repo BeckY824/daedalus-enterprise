@@ -5,6 +5,8 @@
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
+/** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
+export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del" } as const;
 /**
  * 线索验证类入口要「处于对应状态」的项目（B2-8c）：另造，不改共用夹具项目 pj_perm 的状态。
  * 都在 线索 / 线索验证 节点、没结果、没进公海；待 = EntLeadVerify.pending（null = 没在等哪步，也不建验证行）。
@@ -26,6 +28,8 @@ const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
 const C = "动作 app/(app)/customers/actions.ts#";
 const D = "动作 app/(app)/customers/[id]/actions.ts#";
+const CM = "动作 app/(app)/projects/commission-actions.ts#";
+const R = "动作 app/(app)/projects/relate-actions.ts#";
 
 export const 入参表: Record<string, unknown[]> = {
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
@@ -38,9 +42,9 @@ export const 入参表: Record<string, unknown[]> = {
   [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
   [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
   [`${P}撤回验证Action`]: ["pj_perm_vrev"],
-  [`${P}存项目底价`]: [项, 100],
-  [`${P}加关联客户Action`]: [项, 客, []],
-  [`${P}解除关联客户Action`]: [项, 客],
+  [`${CM}存项目底价`]: [项, 100],
+  [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
+  [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
   [`${C}deleteCustomers`]: [[客]],
   [`${C}patchCustomer`]: [客, "name", "测试改名"],
   [`${C}patchCustomerRegion`]: [客, { province: "测试省" }],
