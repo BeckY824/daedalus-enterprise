@@ -195,6 +195,19 @@ describe("起点存 Setting（12-05 起不写死在代码里）", () => {
     warn.mockRestore();
   });
 
+  it("起点读不到：两支都不启用（取不到任何项目），反复查也只各 warn 一次", async () => {
+    (globalThis as unknown as { __pendingClaimStarts?: { 提醒过: Set<string> } }).__pendingClaimStarts?.提醒过.clear(); // 当新进程，还没提醒过
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    设待认领起点({ 补建: null, 卡着: null });
+    await 补建("没起点的甲");
+    await 补建("没起点的乙");
+    for (let i = 0; i < 3; i++) expect(await prisma.project.count({ where: 待认领条件() })).toBe(0);
+    const 文案 = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[待认领]"));
+    expect(文案.filter((m) => m.includes("「补建」"))).toHaveLength(1);
+    expect(文案.filter((m) => m.includes("「卡着」"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("读设置时把库里的起点换上进程里那份；库里没有的键、不合法的值不动原值", async () => {
     设待认领起点({ 补建: null, 卡着: null });
     await setSetting(补建起点key, "2099-01-02T03:04:05.000Z");

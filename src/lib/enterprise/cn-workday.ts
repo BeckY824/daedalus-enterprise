@@ -120,6 +120,8 @@ export function 取交接节假日起(): string | null {
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
 let 上次读 = 0;
+/** 上次读库失败的时刻：交接起日读不到时，10 秒内不重复读库、不重复打日志 */
+let 读失败于 = 0;
 /** 换上这一份（保存后本进程立刻生效；测试直接设） */
 export function 设公司自定日(列表: readonly 公司自定日[]): void {
   公司放假 = new Set(列表.filter((x) => x.类型 === "放假").map((x) => x.日));
@@ -130,6 +132,7 @@ export function 设公司自定日(列表: readonly 公司自定日[]): void {
 export async function 刷新公司自定日(强制 = false): Promise<void> {
   const 节流中 = !强制 && Date.now() - 上次读 < 10_000;
   if (节流中 && 读过交接起) return;
+  if (!强制 && Date.now() - 读失败于 < 10_000) return; // 刚失败过，下个周期再试
   try {
     const { getSetting } = await import("@/lib/settings");
     // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的
@@ -137,9 +140,16 @@ export async function 刷新公司自定日(强制 = false): Promise<void> {
     const 起 = await getSetting<unknown>(交接节假日起key);
     if (typeof 起 === "string") 设交接节假日起(起);
     读过交接起 = true;
+    读失败于 = 0;
   } catch (e) {
-    console.error("[工作日] 读公司自定放假 / 补班日失败，先按已有的算", e);
-    上次读 = Date.now();
+    读失败于 = Date.now();
+    if (节流中) {
+      // 只是补读交接起日失败：不推后 上次读（放假 / 补班那份没动）
+      console.error(`[工作日] 补读 ${交接节假日起key} 失败，10 秒后再试，先按已有的算`, e);
+    } else {
+      console.error("[工作日] 读公司自定放假 / 补班日 / 交接起日失败，先按已有的算", e);
+      上次读 = Date.now();
+    }
   }
 }
 
