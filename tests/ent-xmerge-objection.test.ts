@@ -25,11 +25,12 @@ import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定�
 import { 读合并台账, 导出合并台账 } from "@/lib/enterprise/merge-ledger";
 import { 记项目合并异议入口 } from "@/lib/enterprise/objection";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销管: 人, 线总: 人, 乙: 人, 丙: 人, 丁: 人, 渠运: 人;
 let 序 = 0;
-const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+const 京 = 北京时刻;
 const 周五下午 = 京("2026-11-27 15:00");
 // 只假 Date：未显式传「现在」的调用也落在建单当时，不随真实日期超 5 个工作日而失效
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(周五下午); });

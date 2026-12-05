@@ -12,6 +12,8 @@ import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 注入待认领起点, 测试卡着起点 } from "./helpers/pending-claim-start";
 import { 补建批次 } from "@/lib/project/system-created";
+import { 北京时刻 } from "./helpers/beijing-date";
+import { businessValueOf } from "@/lib/business-clock";
 
 let 手机序 = 0; // 固定递增，不用随机号
 let 王: { id: string }, 李: { id: string }, 张: { id: string }, 赵: { id: string };
@@ -522,7 +524,7 @@ describe("回填二：先日志、后写行、最后写记号", () => {
 });
 
 describe("六 卡着的线索里负责人不带销售角色的归待认领", () => {
-  const 建档 = new Date("2026-11-05T03:00:00.000Z");
+  const 建档 = 北京时刻("2026-11-05 11:00");
   /** 负责人自己新建的线索项目 + 建档那一条首条沟通（withProjectCreate），不是导入的 */
   async function 卡着线索(名: string, 负责人: string, 首条内容 = "电话联系了客户，确认了采购时间和预算") {
     const c = await prisma.customer.create({ data: { name: 名, phone: `138${String(++手机序).padStart(8, "0")}`, salesOwnerId: 王.id } });
@@ -688,7 +690,7 @@ describe("E-604 四：带销售角色 = 销售，或实际承接分发的销管�
     const 前 = Date.now();
     const 空 = await 导入标记回填({ dryRun: true });
     expect(空).toMatchObject({ 待认领: 1, 创建人销售留原样: 0 });
-    expect(new Date(空.取数时刻).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect(businessValueOf(空.取数时刻)).toBeGreaterThanOrEqual(前 - 1000);
     expect((await 读(a.id)).importedAt).toBeNull();
     expect((await 读(a.id)).importTodo).toBeNull();
     await 导入标记回填();
