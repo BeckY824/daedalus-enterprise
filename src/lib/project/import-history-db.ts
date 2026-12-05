@@ -8,7 +8,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
 import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "./import-history";
-import { 取卡着起点 } from "./pending-claim-start";
+import { 取卡着起点, 取卡着建于起点, 取小标上线时刻 } from "./pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
@@ -317,8 +317,7 @@ async function 在职非销售们(db: 承接库 & Pick<Prisma.TransactionClient,
   return 出;
 }
 
-/** 「卡着」只看这天之后建的（10-31 00:00 北京）：同 e577-stuck-list.mjs 的 CUT */
-const 卡着建于起点 = new Date("2026-10-30T16:00:00.000Z");
+/** 「卡着」只看这个时刻之后建的：存 Setting enterprise.import_stuck_since（迁移补原值 10-31 00:00 北京，同 e577-stuck-list.mjs 的 CUT），见 pending-claim-start.ts */
 
 /**
  * 第二次一次性回填（客户 E-581 四.4 + 六，11-30）：负责人不带销售角色的线索归待认领，两支：
@@ -339,6 +338,8 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
   }
   const 卡着起点 = 取卡着起点();
   if (!卡着起点) throw new Error("Setting enterprise.pending_claim_stuck_since 没读到，导入标记回填二先不跑");
+  const 卡着建于起点 = 取卡着建于起点();
+  if (!卡着建于起点) throw new Error("Setting enterprise.import_stuck_since 没读到，导入标记回填二先不跑");
   const 选 = { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, importedAt: true, importBatch: true } as const;
   // 一、导入的
   const 导 = await 看全部(() => db.project.findMany({
@@ -445,8 +446,7 @@ export function 导入标记回填二一次(): Promise<number> {
 /* ───── 导入后未沟通即放回公海小标（客户 E-604 三）───── */
 
 /** 小标回填的总开关：环境变量 CRM_POOL_TAG_BACKFILL=1 才让 导入未沟通放回标回填 写库，默认不写（同 CRM_IMPORT_BACKFILL）；写正式库前要先向客户报数和名单 */
-/** 小标上线时刻（北京 2026-12-01 15:39）：回填只补这之后漏打的放回 */
-export const 小标上线时刻 = new Date("2026-12-01T07:39:00Z");
+/** 小标上线时刻存 Setting enterprise.import_tag_since（迁移补原值 北京 12-01 15:39）：回填只补这之后漏打的放回；读不到 = 回填不补打任何一条 */
 export const 小标回填开关环境变量 = "CRM_POOL_TAG_BACKFILL";
 
 /**
@@ -478,6 +478,7 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
   const 出: string[] = [];
   // 用传进来的库读（放回公海在事务里调；用全局 prisma 会在 SQLite 上等事务持的写锁到超时）
   const 词 = await 读占位词(db);
+  const 小标上线 = 只认入池时刻 ? 取小标上线时刻() : null;
   for (const 组 of 分块(项目们)) {
     const 留痕 = await 看全部(() => db.projectNodeLog.findMany({
       where: { projectId: { in: 组.map((p) => p.id) }, kind: "pool-release" },
@@ -487,7 +488,7 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
     // 回填（只认入池时刻）：只认时刻 = 这个项目现在 pooledAt 的那条留痕；更早一轮手动放回、这次是别的路径进公海的不算
     const 入池 = new Map(组.map((p) => [p.id, p.pooledAt.getTime()]));
     // 回填另外只认小标上线之后的放回：上线前的放回按客户口径不带标、不补打
-    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || (l.at.getTime() === 入池.get(l.projectId) && l.at.getTime() >= 小标上线时刻.getTime()))) 放的.set(l.projectId, l);
+    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || (l.at.getTime() === 入池.get(l.projectId) && !!小标上线 && l.at.getTime() >= 小标上线.getTime()))) 放的.set(l.projectId, l);
     // 手动放回才算：系统（超时回收）、离职交接放进来的不标
     const 手动 = 组.filter((p) => { const l = 放的.get(p.id); return !!l?.fromOwnerId && l.userId !== 系统操作人 && l.userId !== 历史分析留痕人 && !(离职理由们.includes(l.reason ?? "")); });
     if (!手动.length) continue;

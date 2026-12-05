@@ -39,16 +39,26 @@ export const 挂靠超时小时 = 24;
 export const 只读卡有效天数 = 90;
 export const 挂靠已取消状态 = "挂靠已取消";
 const 小时毫秒 = 3_600_000;
-/** 取消挂靠上线日（设置键没写时按这个常量）。总控定（E-850）：不加开关接线、不进设置页，设置键 entAttachCancelAt 只作兜底覆盖（测试用），线上一律按常量 2026-12-05。存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)，上线前批准的也至少给到上线日 + 90 天 */
-export const 挂靠取消上线日常量 = new Date("2026-12-05T00:00:00+08:00");
+/** 取消挂靠上线日：存 Setting entAttachCancelAt（12-05 起不写死在代码里；部署迁移补入原值 12-05 00:00 北京）。总控定（E-850）：不加开关接线、不进设置页。存量已批准的只读卡失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)，上线前批准的也至少给到上线日 + 90 天 */
 export const 挂靠取消上线日key = "entAttachCancelAt";
-export async function 挂靠取消上线日(): Promise<Date> {
+/**
+ * 读不到 / 不是合法时刻 = null，并记日志（每进程一次）。null 时只读卡一律视为不过期（见 只读卡过期of）：
+ * 少了上线日就算不出「至少给到上线日 + 90 天」，按批准时刻算会把上线前批准的卡提前关掉、让已批准的申请人突然看不到；多开几天只读卡影响小，且部署迁移会补这一项
+ */
+const g挂靠 = globalThis as unknown as { __attachCancelWarned?: boolean };
+export async function 挂靠取消上线日(): Promise<Date | null> {
   const v = await getSetting<string>(挂靠取消上线日key);
   const d = v ? new Date(v) : null;
-  return d && !Number.isNaN(d.getTime()) ? d : 挂靠取消上线日常量;
+  if (d && !Number.isNaN(d.getTime())) return d;
+  if (!g挂靠.__attachCancelWarned) {
+    g挂靠.__attachCancelWarned = true;
+    console.warn(`[挂靠] Setting ${挂靠取消上线日key} 没读到，已批准的只读卡先一律不过期；部署迁移会补这一项`);
+  }
+  return null;
 }
 /** 失效日 = max(上线日 + 90 天, 批准时刻 + 90 天)；没有批准时刻按上线日 + 90 天；过了失效日 = 过期 */
-export function 只读卡过期of(decidedAt: Date | null, 上线日: Date, 现在: Date = new Date()): boolean {
+export function 只读卡过期of(decidedAt: Date | null, 上线日: Date | null, 现在: Date = new Date()): boolean {
+  if (!上线日) return false; // 上线日读不到：不过期（取舍见 挂靠取消上线日）
   const 起 = decidedAt ? Math.max(上线日.getTime(), decidedAt.getTime()) : 上线日.getTime();
   return 现在.getTime() > 起 + 只读卡有效天数 * 24 * 小时毫秒;
 }
