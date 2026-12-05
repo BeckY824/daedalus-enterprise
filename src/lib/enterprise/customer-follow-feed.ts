@@ -34,6 +34,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
 import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/project/pool-owner";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 空值符 } from "@/lib/empty-value";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 import type { 附件 } from "@/lib/attachment-rules";
@@ -317,7 +318,8 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
       if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
     }
     const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid)).replace(/\s+/g, " ").trim().slice(0, 一句字数);
-    if (句) 结果[cid] = 句;
+    // 只带附件的沟通文字是空的：摘要显示「—」（K-03），不是整格消失
+    结果[cid] = 句 || 空值符;
   }
   return 结果;
 }

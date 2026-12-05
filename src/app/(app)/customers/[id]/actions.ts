@@ -231,7 +231,8 @@ export async function saveFollowUp(input: FollowUpInput) {
   const user = await requireUser();
   try {
     if (!input || typeof input !== "object" || typeof input.content !== "string" || typeof input.customerId !== "string") return { ok: false as const, error: "跟进信息格式不正确" };
-    if (!hasVisibleText(input.content)) return { ok: false as const, error: "请填写沟通内容" };
+    // K-03：新建时带了待传附件（录音 / 聊天记录文件 / 截图…）文字可空；编辑、待办 / 提醒不放开；空文字算不算有效、拦不拦由后面的判定层定
+    if (!hasVisibleText(input.content) && !(!input.id && 规整附件摘要(input.附件摘要) !== undefined && !不算沟通的类型.includes(input.type))) return { ok: false as const, error: "请填写沟通内容" };
     // 企业版 M-权限-09（11-02 再定）：记完的沟通只有负责人能改（客户负责人或挂的项目的负责人，lib/enterprise/follow-perm.ts）；按库里那条的客户认，不信传来的
     // 例外（客户 11-19 第 32 题 A 定稿）：记这条的本人，写入 30 分钟内能改（本人限时改挡）；原本就能改的照旧不限时
     /** 走「本人限时改」放进来的（原本改不了）：只许改内容、方式、时间（③） */

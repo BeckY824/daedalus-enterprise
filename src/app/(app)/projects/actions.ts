@@ -20,6 +20,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 空值符 } from "@/lib/empty-value";
+import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
@@ -1323,7 +1324,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       const 拦 = await 发卡点预检(me, projectId, Array.isArray(原因们) ? 原因们 : []);
       if (拦) return { ok: false as const, error: `卡点：${拦}` };
     }
-    const r = await 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义 });
+    const r = await 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 规整附件摘要(附件摘要) !== undefined && !不算沟通的类型.includes(input?.type) });
     let 卡点结果: { 卡点?: string; 卡点没发?: string } = {};
     if (r.ok && 要发 && r.followUpId) {
       const b = await 发布卡点(me, r.followUpId, 要发);
