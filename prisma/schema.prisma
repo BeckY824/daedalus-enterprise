@@ -2676,6 +2676,92 @@ model EntCustomerResearch {
   @@index([createdById, createdAt])
 }
 
+/// 企业版点数账本（P2-L1 阶段 2，总表 8.1 / 8.3）。迁移 20261205150000。只建表 + 读写骨架，没接任何 AI 入口。
+/// 企业池余额：一行（id 固定 "pool"），冻结 = 条件 UPDATE（余额够才扣），结算 / 退回也只改这一行，事务极短，多进程安全。
+/// 余额 = 入账总和 - 结算总和 - 冻结中总和；「点数只记账」时允许扣成负数（只记不拦）。指向人的列都不建外键。
+model EntCreditAccount {
+  id        String   @id
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+/// 入账：月额下发 / 充值码 / 人工调整。points 恒为正；扣减调整不走这里
+model EntCreditGrant {
+  id         String   @id @default(cuid())
+  accountId  String   @default("pool")
+  points     Int
+  /// 月额 / 充值码 / 调整
+  source     String
+  note       String?
+  operatorId String?
+  createdAt  DateTime @default(now())
+
+  @@index([accountId, createdAt])
+}
+
+/// 冻结：AI 入口调用前预扣。状态 冻结中 → 已结算 / 已退回（只能走一次，靠条件 UPDATE）
+model EntCreditHold {
+  id        String    @id @default(cuid())
+  accountId String    @default("pool")
+  /// AI 入口名（如 ai-chat、asr）
+  entry     String
+  userId    String
+  points    Int
+  /// 冻结中 / 已结算 / 已退回
+  status    String    @default("冻结中")
+  /// 只记账模式下冻结（余额可能因此为负）
+  ledgerOnly Boolean   @default(false)
+  /// 幂等键（可空）：同一个请求号重复冻结返回原来那笔
+  requestKey String?   @unique
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// 结算：按实耗。points = 实耗，frozen = 当时冻结额，超出部分（points - frozen）照扣，不拦
+model EntCreditSettle {
+  id        String   @id @default(cuid())
+  holdId    String   @unique
+  entry     String
+  userId    String
+  points    Int
+  frozen    Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// 退回：失败全退，points = 冻结额
+model EntCreditRefund {
+  id        String   @id @default(cuid())
+  holdId    String   @unique
+  entry     String
+  userId    String
+  points    Int
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// 充值码（P2-L1 阶段 3，迁移 20261205150001）：只存码的 sha256，不存明文；我方用 scripts/credit-code-issue.mjs 签发。
+/// 未用 → 已用 / 作废；兑换走 lib/enterprise/credit.ts 兑换充值码（条件 UPDATE，只成一次，和入账同事务）。usedBy 不建外键
+model EntCreditCode {
+  id        String    @id @default(cuid())
+  codeHash  String    @unique
+  points    Int
+  expiresAt DateTime
+  /// 未用 / 已用 / 作废
+  status    String    @default("未用")
+  usedBy    String?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, expiresAt])
+}
+
 /// E-850 重复咨询 · 活跃支给负责人的二选一待办（自己继续跟 / 邀请项目组员协同）：30 分钟提醒一次，90 分钟没选把直属上级加为项目组员。不建外键
 model EntRepeatTodo {
   id            String    @id @default(cuid())

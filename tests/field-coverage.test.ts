@@ -402,6 +402,51 @@ const 派生: Record<string, Record<string, string>> = {
     judgedAt: "裁定那一刻（B 段），系统打上",
     judgedById: "谁裁定的（B 段），系统打上",
   },
+  /*
+    企业版点数账本（P2-L1 阶段 2，迁移 20261205150000-ent-credit）：「账」，只能走 lib/enterprise/credit.ts 的入账 / 冻结 / 结算 / 退回，没有直接改某一格的入口。
+  */
+  EntCreditAccount: {
+    balance: "企业池余额，只有入账、冻结、结算、退回四个动作用条件 UPDATE 改",
+  },
+  EntCreditGrant: {
+    accountId: "入账到哪个池，入账时定",
+    points: "入账点数（正整数），入账时定",
+    source: "月额 / 充值码 / 调整，入账时定",
+    note: "入账备注，入账时写",
+    operatorId: "谁入的账，入账时打上",
+  },
+  EntCreditHold: {
+    accountId: "冻结哪个池，冻结时定",
+    entry: "哪个 AI 入口，冻结时定",
+    userId: "谁调用的，冻结时定",
+    points: "冻结点数，冻结时定",
+    status: "冻结中 → 已结算 / 已退回，只有结算、退回两个动作能改（带「冻结中」条件，只成一次）",
+    ledgerOnly: "冻结时是不是只记账模式，冻结时定",
+    requestKey: "幂等键（可空、唯一），冻结时由调用方带，之后不改",
+    closedAt: "结算 / 退回那一刻，系统打上",
+  },
+  EntCreditSettle: {
+    holdId: "结算的是哪笔冻结，结算时定（唯一）",
+    entry: "AI 入口，随冻结抄来",
+    userId: "用户，随冻结抄来",
+    points: "实耗点数，结算时定",
+    frozen: "结算当时的冻结额，随冻结抄来",
+  },
+  EntCreditRefund: {
+    holdId: "退回的是哪笔冻结，退回时定（唯一）",
+    entry: "AI 入口，随冻结抄来",
+    userId: "用户，随冻结抄来",
+    points: "退回点数（= 冻结额），随冻结抄来",
+    reason: "失败原因，退回时写",
+  },
+  EntCreditCode: {
+    codeHash: "充值码的 sha256（不存明文），签发时由我方脚本写，之后不改",
+    points: "兑换后入账的点数，签发时定",
+    expiresAt: "有效期，签发时定",
+    status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
+    usedBy: "谁兑换的，兑换时打上",
+    usedAt: "兑换那一刻，系统打上",
+  },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
     kind: "首次 / 同步 / 定冲突，建批时定",
