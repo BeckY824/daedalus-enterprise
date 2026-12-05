@@ -16,16 +16,16 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay } from "@/lib/business-clock";
-import { getSetting } from "@/lib/settings";
+import { 设置原值们 } from "@/lib/settings";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
+import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
@@ -149,7 +149,10 @@ function 拼三态条主(me: 谁, c: 三态客户, r: 在计时, org: 组织, �
 
 /** 页面渲染一次只读一遍：占位账号 id（只读，不建）、占位词表（走设置缓存） */
 const 页面占位Id = cache(() => 无负责人占位Id只读(prisma));
-export const 页面占位词 = cache(async (): Promise<readonly string[]> => 规整占位词(await getSetting(占位词键)) ?? 默认占位词);
+export const 页面占位词 = cache(async (): Promise<判定词表> => {
+  const 原 = await 设置原值们(判定词表键们);
+  return 按行造词表([...原].map(([key, value]) => ({ key, value })));
+});
 
 /** 页面已经读过的那位客户（客户行带上钟；三态关着时页面不带钟） */
 export type 页面客户 = {

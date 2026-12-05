@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 收三态客户, 存沟通后重算三态, 历史留痕标记, 有效历史标记 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 汇总文字 } from "@/lib/enterprise/tri-state-notice";
-import { 拼三态条 } from "@/lib/enterprise/tri-state-detail";
+import { 拼三态条, 读客户三态 } from "@/lib/enterprise/tri-state-detail";
 import { 首条起键, 二期起键, 历史不算话 } from "@/lib/enterprise/tri-state-quota";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
@@ -222,6 +222,39 @@ describe("提醒、详情、留痕带原因", () => {
     expect(上级条?.悬停).toContain("负责人上次记的沟通");
     const 无 = 拼三态条(我, { ...c, 历史不算: undefined }, r, org, 开三态, 日(沉睡日 + 1));
     expect(无?.悬停 ?? "").not.toContain("按新规则不算");
+  });
+});
+
+describe("详情页真实调用链（读客户三态，占位词走页面缓存读）", () => {
+  const 页面客户行 = async () => (await prisma.customer.findUnique({ where: { id: 客户 }, select: { id: true, name: true, salesOwnerId: true, bizLine: true, poolInvalidAt: true, pool: { select: { customerId: true } }, entClock: true } }))!;
+
+  it("启用前写的短沟通：详情页状态条悬停带原因句（原先页面占位词不带首条，标记永远不出）", async () => {
+    await 记("今天电话了", 时(5));
+    await 启用于(20);
+    const 沉睡日 = 5 + 开三态.三态.内贸.沉睡;
+    await 三态夜扫(时(沉睡日 + 1, "00:10"));
+    const t = await 读客户三态({ id: 乙, name: "乙", role: "SALES" } as never, await 页面客户行(), 时(沉睡日 + 1));
+    expect(t?.条?.状态).toBe("沉睡");
+    expect(t?.条?.悬停).toContain(历史不算话({ 原因: "太短", 字: 10 }));
+  });
+
+  it("没启用新门槛：详情页不带原因句", async () => {
+    await 记("今天电话了", 时(5));
+    const 沉睡日 = 5 + 开三态.三态.内贸.沉睡;
+    await 三态夜扫(时(沉睡日 + 1, "00:10"));
+    const t = await 读客户三态({ id: 乙, name: "乙", role: "SALES" } as never, await 页面客户行(), 时(沉睡日 + 1));
+    expect(t?.条?.状态).toBe("沉睡");
+    expect(t?.条?.悬停 ?? "").not.toContain("按新规则不算");
+  });
+
+  it("新门槛启用后只带录音的沟通：详情链上也算有效沟通，没动静天数从那天起算", async () => {
+    await 启用于(1);
+    const f = await 记("", 时(8));
+    await prisma.attachment.create({ data: { followUpId: f.id, name: "通话.mp3", mime: "audio/mpeg", size: 1, sha256: "b", userId: 乙 } });
+    await 三态夜扫(时(100, "00:10"));
+    const t = await 读客户三态({ id: 乙, name: "乙", role: "SALES" } as never, await 页面客户行(), 时(100));
+    expect(t?.条?.状态).toBe("沉睡");
+    expect(t?.条?.文字).toContain(`已 ${100 - 8} 天没有动静`);
   });
 });
 

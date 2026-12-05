@@ -327,8 +327,13 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  * 二期（P-沟通-16 ②）：同时读敷衍短句词表（敷衍词键），挂在返回的数组上（判定词表.敷衍），
  * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
  */
+export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键];
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
-  const 行们 = await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键] } }, select: { key: true, value: true } });
+  return 按行造词表(await db.setting.findMany({ where: { key: { in: [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键] } }, select: { key: true, value: true } }));
+}
+
+/** 从设置行（key + 原字符串）造判定词表：占位词、敷衍词、二期起、首条新门槛一起带上。页面走设置缓存读行时也用它（E-864：不带首条，详情页历史标记和附件有效永远不出） */
+export function 按行造词表(行们: readonly { key: string; value: string }[]): 判定词表 {
   const 读 = (键: string, 默认: readonly string[]): readonly string[] => {
     const 行 = 行们.find((x) => x.key === 键);
     if (!行) return 默认;
