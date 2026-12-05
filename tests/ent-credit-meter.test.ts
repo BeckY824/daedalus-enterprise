@@ -11,13 +11,12 @@ import { 记模型用量, 当前计量, 内容字符数 } from "@/lib/enterprise
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatJSON, chatTextStream } from "@/lib/llm";
 
-const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2026-12-01T00:00:00Z", ...改 });
+const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z", ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
 const 不通过: [string, 授权状态][] = [
   ["缺失", { 状态: "缺失", 原因: "x" }],
   ["读不了", { 状态: "读不了", 原因: "x" }],
   ["签名不对", { 状态: "签名不对", 原因: "x" }],
-  ["过期", { 状态: "过期", 原因: "x", 授权: 基() }],
   ["格式错误", { 状态: "格式错误", 原因: "x" }],
 ];
 const 参数 = (授权状态: 授权状态, 点 = 10) => ({ 入口: "ai-test", 用户: "u1", 预估点数: 点, 授权状态 });
@@ -64,6 +63,16 @@ describe("不计量：fn 照常跑、账本 0 行", () => {
   it("BYOK 不计量", async () => {
     await 计量调用({ ...参数(有效()), BYOK: true }, async () => 1);
     expect(await prisma.entCreditHold.count()).toBe(0);
+  });
+
+  it("免费入口（E-771 名片免费）：计量模式下也直接放行，不冻结、不结算、不建账户", async () => {
+    let 跑了 = 0;
+    const r = await 计量调用({ ...参数(有效()), 免费: true }, async () => (跑了++, "ok"));
+    expect(r).toBe("ok");
+    expect(跑了).toBe(1);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+    expect(await prisma.entCreditSettle.count()).toBe(0);
+    expect(await prisma.entCreditAccount.count()).toBe(0);
   });
 });
 

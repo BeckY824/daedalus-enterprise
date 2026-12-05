@@ -102,6 +102,8 @@ export type 计量参数<R = never> = {
   重复时?: () => R | Promise<R>;
   /** 自带 Key 的不扣点（目前企业版没有这个区分，留口子） */
   BYOK?: boolean;
+  /** 免费入口（E-771：名片识别不扣点）：直接放行，不冻结、不记账 */
+  免费?: boolean;
   /** 测试用：直接给授权状态，跳过读盘和缓存 */
   授权状态?: 授权状态;
 };
@@ -169,7 +171,7 @@ export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔
 }
 
 export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
-  if (参数.BYOK) return fn();
+  if (参数.BYOK || 参数.免费) return fn();
   let 授权: 授权 | null;
   try {
     授权 = 计量授权(参数.授权状态 ?? 授权现状());

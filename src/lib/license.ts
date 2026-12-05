@@ -8,7 +8,8 @@
  * 公钥内置在这里，私钥不进仓库（开发用私钥在 ~/CRM/.license-private-dev.pem，正式签发另行保管）。
  *
  * 只做读取和验签，不碰数据库、不接任何业务入口。
- * 缺失、读不了、签名不对、过期、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
+ * 缺失、读不了、签名不对、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
+ * 「到期」字段只用于设置页显示，不参与任何判定（L1j：不做到期自动失效）。
  * 除「有效」外一律按现状能力处理，绝不全开；只有签名有效且 试验田 === true 才全开。
  */
 import crypto from "node:crypto";
@@ -41,7 +42,6 @@ export type 授权状态 =
   | { 状态: "缺失"; 原因: string }
   | { 状态: "读不了"; 原因: string }
   | { 状态: "签名不对"; 原因: string }
-  | { 状态: "过期"; 原因: string; 授权: 授权 }
   | { 状态: "格式错误"; 原因: string };
 
 /** 内置公钥（SPKI PEM）。开发钥对；正式签发前由 L0 换成正式公钥。 */
@@ -98,7 +98,7 @@ function 是授权(x: unknown): x is 授权 {
 }
 
 /** 验一段文件文本。不读盘，测试和读授权共用。公钥参数只供测试使用，运行时代码一律用内置公钥。 */
-export function 验授权文本(文本: string, 公钥pem: string = 内置公钥, 现在: number = Date.now()): 授权状态 {
+export function 验授权文本(文本: string, 公钥pem: string = 内置公钥): 授权状态 {
   let 外: unknown;
   try {
     外 = JSON.parse(文本);
@@ -125,15 +125,11 @@ export function 验授权文本(文本: string, 公钥pem: string = 内置公钥
     return { 状态: "格式错误", 原因: "授权内容不是合法 JSON" };
   }
   if (!是授权(内)) return { 状态: "格式错误", 原因: "授权内容字段不全或类型不对" };
-  // 试验田授权：不看到期
-  if (内.试验田 !== true && 内.到期 !== null && Date.parse(内.到期) <= 现在) {
-    return { 状态: "过期", 原因: `授权已于 ${内.到期} 到期`, 授权: 内 };
-  }
   return { 状态: "有效", 授权: 内 };
 }
 
 /** 读授权文件并验签。文件不在 → 缺失；在但读不了（权限、是目录以外的 IO 错误等）→ 读不了；不抛错。公钥参数只供测试使用。 */
-export function 读授权(选项: { 路径?: string; 公钥?: string; 现在?: number } = {}): 授权状态 {
+export function 读授权(选项: { 路径?: string; 公钥?: string } = {}): 授权状态 {
   const 路径 = 选项.路径 ?? 授权文件路径();
   if (!路径) {
     return { 状态: "缺失", 原因: "没有找到授权文件位置：未设置 ENT_LICENSE_PATH、CRM_DATA_DIR，DATABASE_URL 也不是 file: 路径" };
@@ -146,7 +142,7 @@ export function 读授权(选项: { 路径?: string; 公钥?: string; 现在?: n
     if (code === "ENOENT" || code === "ENOTDIR") return { 状态: "缺失", 原因: `没有授权文件：${路径}` };
     return { 状态: "读不了", 原因: `授权文件读不了（${code ?? "未知错误"}）：${路径}` };
   }
-  return 验授权文本(文本, 选项.公钥 ?? 内置公钥, 选项.现在);
+  return 验授权文本(文本, 选项.公钥 ?? 内置公钥);
 }
 
 /** CGM 试验田授权内容：全开、不限席位和到期、点数只记账 */
