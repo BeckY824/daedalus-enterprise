@@ -344,10 +344,10 @@ describe("状态条窄屏排版（E-864）：原因句独立一行，不和主�
   const 读 = (p: string) => readFileSync(p, "utf8");
   it("原因句节点在 .tri-row 外、单独一行省略号；.tri-row 保持不换行", () => {
     const tsx = 读("src/app/(app)/customers/[id]/TriStateBar.tsx");
-    expect(tsx).toMatch(/<\/div>\s*\n\s*\{条\.原因句 && <div className="tri-why"[^>]*title=\{条\.原因句\}/);
+    expect(tsx).toMatch(/<\/div>\s*\n(\s*\{条\.旁注 &&[^\n]*\n)?\s*\{条\.原因句 && <div className="tri-why"[^>]*title=\{条\.原因句\}/);
     const css = 读("src/app/globals.css");
     expect(css).toMatch(/\.tri-row \{[^}]*flex-wrap: nowrap/);
-    expect(css).toMatch(/\.tri-why \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\.tri-why[^{]*\{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
     expect(css).toMatch(/\.tri-bar \{[^}]*flex-direction: column/);
   });
 });
