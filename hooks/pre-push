@@ -7,7 +7,7 @@
 #     （import 链上的用 vitest related 找，按路径读源码的用例用文件名在 tests/ 里搜）。
 #     改到 prisma/ 或 package.json / package-lock.json（10-28 起不再退回全套）：还是上面这三样，
 #       外加两份迁移一致性用例：tests/migrations.test.ts（业务库）、tests/control-migrations.test.ts（控制库）。
-#     改到会影响整套的文件（vitest 配置、测试库建表、模版构建脚本、tsconfig、eslint 配置和 eslint-rules/、钩子 hooks/pre-push 本身；12-03 起 hooks/ 下其余文件走功能分支档）
+#     改到会影响整套的文件（vitest 配置、测试库建表、模版构建脚本、tsconfig、eslint 配置和 eslint-rules/、钩子 hooks/pre-push 本身、静态守门清单 hooks/static-guards.txt、相关用例估数脚本 hooks/count-related.mjs；12-03 起 hooks/ 下其余文件走功能分支档）
 #     就退回全套。全套交给 CI，CI 照旧一条不少地跑并加上 E2E 与密钥扫描。
 #   推 int/*（集成分支）也跑全套（12-05）；功能分支再按 hooks/select-map.txt 给权限、计费类路径加跑对应用例。
 #   想在功能分支上也跑全套：PREPUSH_FULL=1 git push …
@@ -95,7 +95,7 @@ if [ -s "$RANGES" ]; then
   node hooks/e2e-copy-check.mjs $(cat "$RANGES") || true
 fi
 
-if [ -z "$FULL" ] && grep -Eq '^(vitest\.config\.|tests/setup-db\.ts$|scripts/build-template\.mjs$|tsconfig\.json$|eslint\.config\.|eslint-rules/|hooks/pre-push$)' "$CHANGED"; then
+if [ -z "$FULL" ] && grep -Eq '^(vitest\.config\.|tests/setup-db\.ts$|scripts/build-template\.mjs$|tsconfig\.json$|eslint\.config\.|eslint-rules/|hooks/pre-push$|hooks/static-guards\.txt$|hooks/count-related\.mjs$)' "$CHANGED"; then
   echo "▶ 改到了影响整套的文件，照全套跑"
   FULL=1
 fi
