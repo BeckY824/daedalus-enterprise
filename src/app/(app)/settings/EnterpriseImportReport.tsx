@@ -7,6 +7,7 @@ import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-imp
 import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照表, 填回对照表, type 企业版概况 } from "./enterprise-import-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
 import { 无负责人占位名 } from "@/lib/pool";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
@@ -38,7 +39,7 @@ export default function EnterpriseImportReport({
   报告: 试跑报告;
   /** 已经开始导入 / 导完的批次回头看报告：不给改、不给导 */
   只读?: boolean;
-  概况: Pick<企业版概况, "成员们" | "合法值们">;
+  概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们">;
   /** 重新试跑后的新报告 */
   on改了: (r: 试跑报告) => void;
   /** 导完了、或者丢掉了：回到列表 */
@@ -533,7 +534,7 @@ export default function EnterpriseImportReport({
                     style={{ width: 180 }}
                     disabled={只读}
                     value={改.默认负责人Id ?? 报告.映射.默认负责人.id}
-                    options={[{ value: "", label: "不指定（进公海）" }, ...成员选项]}
+                    options={补停用成员选项([{ value: "", label: "不指定（进公海）" }, ...成员选项], 改.默认负责人Id ?? 报告.映射.默认负责人.id, 概况.全部成员名)}
                     onChange={(v) => set改((x) => ({ ...x, 默认负责人Id: v }))}
                   />
                   名下
@@ -555,7 +556,7 @@ export default function EnterpriseImportReport({
                             style={{ width: 200 }}
                             disabled={只读}
                             value={改.负责人?.[p.写法] ?? p.成员Id}
-                            options={[{ value: "", label: "用默认负责人" }, ...成员选项]}
+                            options={补停用成员选项([{ value: "", label: "用默认负责人" }, ...成员选项], 改.负责人?.[p.写法] ?? p.成员Id, 概况.全部成员名)}
                             onChange={(v) => 改人(p.写法, v)}
                           />
                         ),
