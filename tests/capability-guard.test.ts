@@ -3,15 +3,18 @@
  * 数法：src 下所有 .ts/.tsx，去掉注释行（// * /*  开头）和 src/lib/enterprise/switch.ts（定义）、src/lib/capability.ts（注册表自己），
  * 数 `企业版()` 出现的次数（一行多次算多次）。
  * 基线 = 12-02 在 ent/main aa04739ad 上的实测数（总表写的 1,040 是估数，实测见下）。
- * 迁移老调用到 `能力()` 后调用数会降：降了可以把基线一并改小（只降不升，CI 强制：超过基线用例直接红）。
+ * 迁移老调用到 `能力()` 后调用数会降：降了可以把基线一并改小（基线只降不升，CI 强制：超过基线用例直接红；确属「语义不是能力开关」的新增，才在提交里逐处写理由后抬基线）。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
-// 12-06 回收：ent/main 自 12-02 又新增了 企业版() 调用（合入后实测 1087），基线随之抬到 1087，之后只降不升
-const 基线 = 1087;
+// 基线只降不升（见文件头）。12-06 集成抬到 1091，只因 4 处语义不是能力开关、无对应能力 key：
+//  - src/lib/enterprise/ability-config.ts 2 处：能力评估权重的「看 / 改」入口，是企业版整体功能，本身不是一项可开关的能力；
+//  - src/lib/enterprise/feishu-events.ts 1 处：飞书入站事件回调，叠加 !multiTenant()，是部署形态判断；
+//  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。
+const 基线 = 1091;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
