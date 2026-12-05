@@ -84,6 +84,7 @@ import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 入参表, 夹具 } from "./matrix-args";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -165,7 +166,8 @@ for (const f of 动作文件们) {
       文件: path.relative(path.resolve(源根, ".."), f),
       是路由: false,
       // 参数一律给空表单：取字段拿到 null，当字符串用会报错，当编号查库查不到——都算参数错，不会误放行
-      调: () => (fn as (...a: unknown[]) => Promise<unknown>)(...Array.from({ length: Math.max(fn.length, 1) }, () => new FormData())),
+      // 入参表（matrix-args.ts）里登记过的动作改用合法位置参数，才走得到权限判断（B2-8b）
+      调: () => (fn as (...a: unknown[]) => Promise<unknown>)(...(入参表[`动作 ${相对}#${名}`] ?? Array.from({ length: Math.max(fn.length, 1) }, () => new FormData()))),
     });
   }
 }
@@ -235,6 +237,8 @@ function 原因分类(r: { 实际: string; 细节: string }): string | undefined
 }
 async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[number]): Promise<记录> {
   await 恢复基线();
+  const 要夹具 = t.键 in 入参表;
+  if (要夹具) await 种夹具();
   临时.票 = 票们.get(谁);
   let 计时: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -246,6 +250,7 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   } finally {
     clearTimeout(计时);
     临时.票 = undefined;
+    if (要夹具) await 清夹具();
   }
 }
 /** 实际结果符不符合表里这一格 */
@@ -273,6 +278,21 @@ async function 恢复基线() {
   await 存设置(规则.线索分配.key, true);
   invalidateSettingsCache();
   忘掉企业版范围();
+}
+
+/** 入参表登记过的入口调用前种一组固定夹具、调完清掉：客户 / 联系人 / 待办 / 项目，负责人都是销售（B2-8b） */
+async function 种夹具() {
+  await 清夹具();
+  await raw.customer.create({ data: { id: 夹具.客户, name: "夹具客户", phone: "13800000000", salesOwnerId: "p_sales" } });
+  await raw.contact.create({ data: { id: 夹具.联系人, name: "夹具联系人", customerId: 夹具.客户 } });
+  await raw.task.create({ data: { id: 夹具.待办, title: "夹具待办", customerId: 夹具.客户, ownerId: "p_sales" } });
+  await raw.project.create({ data: { id: 夹具.项目, name: "夹具项目", customerId: 夹具.客户, ownerId: "p_sales", creatorId: "p_sales" } });
+}
+async function 清夹具() {
+  await raw.project.deleteMany({ where: { id: 夹具.项目 } });
+  await raw.task.deleteMany({ where: { id: 夹具.待办 } });
+  await raw.contact.deleteMany({ where: { customerId: 夹具.客户 } });
+  await raw.customer.deleteMany({ where: { id: 夹具.客户 } });
 }
 
 // ---------- 表 ----------
