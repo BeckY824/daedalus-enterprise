@@ -25,12 +25,18 @@ export const 验证夹具: { id: string; 待: string | null; 创建人?: string 
 ];
 /** 字典项：放回公海要选「回收原因」、判无效 / 终止要选「无效原因」，入参里写的「测试」必须是字典里启用的一项 */
 export const 字典夹具 = [{ kind: "recycle", name: "测试" }, { kind: "invalid", name: "测试" }] as const;
+/**
+ * 交接类入口要一笔「待确认」的转让交接（B2-8h）：原负责人 = 发起人 = 销售（p_sales），接手人 = 经理（p_mgr），带单独一位夹具客户（不用共用的 c_perm：它在转让交接中会让 deleteCustomers 变 403）。
+ * 确认 / 拒收只有接手人能做，撤回只有发起人或总管理能做，改接手人只有发起的负责人本人能做；每个入口只登记这一组入参
+ */
+export const 交接夹具 = { id: "ho_perm", 客户: "c_perm_ho", 发起: "p_sales", 接手: "p_mgr", 改给: "p_boss" } as const;
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
 const C = "动作 app/(app)/customers/actions.ts#";
 const D = "动作 app/(app)/customers/[id]/actions.ts#";
 const CM = "动作 app/(app)/projects/commission-actions.ts#";
+const H = "动作 app/(app)/customers/handover-actions.ts#";
 const R = "动作 app/(app)/projects/relate-actions.ts#";
 
 export const 入参表: Record<string, unknown[]> = {
@@ -51,6 +57,10 @@ export const 入参表: Record<string, unknown[]> = {
   [`${C}deleteCustomers`]: [[客]],
   [`${C}patchCustomer`]: [客, "name", "测试改名"],
   [`${C}patchCustomerRegion`]: [客, { province: "测试省" }],
+  [`${H}确认交接`]: [交接夹具.id],
+  [`${H}拒收交接`]: [交接夹具.id],
+  [`${H}撤回交接`]: [交接夹具.id],
+  [`${H}改接手人`]: [交接夹具.id, 交接夹具.改给],
   [`${D}deleteContact`]: [夹具.联系人],
   [`${D}deleteTask`]: [夹具.待办],
   [`${D}toggleTask`]: [夹具.待办, true],

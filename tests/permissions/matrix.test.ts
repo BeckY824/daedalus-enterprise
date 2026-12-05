@@ -84,7 +84,7 @@ import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具 } from "./matrix-args";
+import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具 } from "./matrix-args";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -296,6 +296,9 @@ async function 种夹具() {
   await raw.projectCustomer.create({ data: { projectId: 夹具.项目, customerId: 关联客户夹具.解 } });
   await raw.contact.create({ data: { id: 放回夹具.联系人, name: "夹具联系人池", phone: "13900000000", customerId: 夹具.客户 } });
   await raw.project.create({ data: { id: 放回夹具.项目, name: "夹具项目池", customerId: 夹具.客户, contactId: 放回夹具.联系人, ownerId: "p_sales", creatorId: "p_sales" } });
+  // B2-8h：一笔待确认的转让交接（客户单独造一位，不和共用的 c_perm 搅在一起）
+  await raw.customer.create({ data: { id: 交接夹具.客户, name: "夹具客户交接", phone: "13800000003", salesOwnerId: 交接夹具.发起 } });
+  await raw.entHandover.create({ data: { id: 交接夹具.id, kind: "转让", fromUserId: 交接夹具.发起, toUserId: 交接夹具.接手, byUserId: 交接夹具.发起, customerIds: JSON.stringify([交接夹具.客户]), counts: JSON.stringify({ 客户: 1 }) } });
   // B2-8c：线索验证各状态的项目（另造，不动 pj_perm）+ 字典项（回收原因 / 无效原因）
   for (const v of 验证夹具) {
     await raw.project.create({ data: { id: v.id, name: `夹具项目${v.id}`, customerId: 夹具.客户, ownerId: "p_sales", creatorId: v.创建人 ?? "p_sales", phase: "线索", node: "线索验证" } });
@@ -304,12 +307,13 @@ async function 种夹具() {
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
 }
 async function 清夹具() {
+  await raw.entHandover.deleteMany({ where: { id: 交接夹具.id } });
   await raw.projectCustomer.deleteMany({ where: { projectId: 夹具.项目 } });
   await raw.project.deleteMany({ where: { id: { in: [夹具.项目, 放回夹具.项目, ...验证夹具.map((v) => v.id)] } } });
   await raw.entDictItem.deleteMany({ where: { OR: 字典夹具.map((d) => ({ kind: d.kind, name: d.name })) } });
   await raw.task.deleteMany({ where: { id: 夹具.待办 } });
   await raw.contact.deleteMany({ where: { customerId: 夹具.客户 } });
-  await raw.customer.deleteMany({ where: { id: { in: [夹具.客户, 关联客户夹具.加, 关联客户夹具.解] } } });
+  await raw.customer.deleteMany({ where: { id: { in: [交接夹具.客户, 夹具.客户, 关联客户夹具.加, 关联客户夹具.解] } } });
 }
 
 // ---------- 表 ----------
