@@ -573,7 +573,7 @@ async function 换人记录of(们: readonly { id: string; customerId: string; ow
 async function 历史起算不计的(行们: readonly { id: string; importTodo?: string | null }[]): Promise<Set<string>> {
   if (!行们.length) return new Set();
   const 出 = await 历史待补的ids(行们); // 只认负责人本人记的有效沟通撤标；没标的不查库
-  for (const x of await 分段查(行们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...导入待认领条件 }, select: { id: true } }))) 出.add(x.id);
+  for (const x of await 分段查(行们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...导入待认领条件() }, select: { id: true } }))) 出.add(x.id);
   return 出;
 }
 

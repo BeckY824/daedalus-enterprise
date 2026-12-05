@@ -925,13 +925,15 @@ export const 能进公海的阶段 = ["线索", "商机"] as const;
 // 导出共用：设置「持有上限」卡的「手上 N 个」/ 到上限人数、开关总览「到上限人数」都按 ownerId groupBy 这一份，不再各写一份条件
 // 待认领（pending-claim.ts，客户 E-564 第 3、4 条）：11-17 补建批次里没人真接手的，不算持有，现算、不存标记；「待认领 N」单列看得见（各人待认领数）
 export const 算持有底 = { pooledAt: null, result: null, awaitAssignAt: null, phase: { in: [...能进公海的阶段] }, NOT: 仅记录用的 };
-export const 算持有 = { ...算持有底, NOT: [仅记录用的, 待认领条件] };
+export function 算持有() {
+  return { ...算持有底, NOT: [仅记录用的, 待认领条件()] };
+}
 
 export async function 持有数(db: Pick<Prisma.TransactionClient, "project">, userId: string): Promise<number> {
   // 数的是 userId 手上真有几个，不按谁在看限定（11-03 A3-1：市场管理分配时看不到别人名下的，少数了、突破上限）
   // E-615：挂着待审批放回的线索不计入持有（批了进公海、驳回后才重新算）
   const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">, userId);
-  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) } }));
+  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) } }));
 }
 
 /** 几个人各自持有几个（同 持有数 的口径，一次查完）：公海「分配给同事」选人框写「n / 上限」、满了置灰用（只读） */
@@ -940,7 +942,7 @@ export async function 各人持有数(db: Pick<Prisma.TransactionClient, "projec
   const 数: Record<string, number> = Object.fromEntries(们.map((id) => [id, 0]));
   if (!们.length) return 数;
   const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">);
-  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } }));
+  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } }));
   for (const g of 组) if (g.ownerId) 数[g.ownerId] = g._count._all;
   return 数;
 }
@@ -971,7 +973,7 @@ export type 持有判定项目 = { phase: string; result: string | null; node?: 
 export async function 算一个持有含待认领(db: Pick<Prisma.TransactionClient, "project">, p: 持有判定项目): Promise<boolean> {
   if (!算一个持有(p)) return false;
   if (!p.id) return true;
-  return (await 看全部(() => db.project.count({ where: { id: p.id, ...待认领条件 } }))) === 0;
+  return (await 看全部(() => db.project.count({ where: { id: p.id, ...待认领条件() } }))) === 0;
 }
 /**
  * 这一个项目进手算不算持有（同 算持有 / 算持有的项目 的口径，在内存里判）：线索 / 商机阶段、没结局、不是仅记录用（X-147 待定 5：
@@ -983,7 +985,9 @@ export function 算一个持有(p: 持有判定项目): boolean {
 }
 
 /** 算持有的项目条件（同 持有数 去掉 ownerId / awaitAssignAt）：线索 / 商机阶段、没结局 */
-export const 算持有的项目 = { result: null, phase: { in: [...能进公海的阶段] as string[] }, NOT: [仅记录用的, 待认领条件] };
+export function 算持有的项目() {
+  return { result: null, phase: { in: [...能进公海的阶段] as string[] }, NOT: [仅记录用的, 待认领条件()] };
+}
 
 /** 超了持有上限的提示末尾：超了几个、找谁放宽（持有上限只有系统管理员能在设置里改；写角色名不写人名，客户 11-29） */
 export function 超了找谁话(超: number): string {

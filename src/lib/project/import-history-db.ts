@@ -7,7 +7,8 @@ import { notify } from "../enterprise/notify";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
-import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色, 卡着待认领沟通起点 } from "./import-history";
+import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "./import-history";
+import { 取卡着起点 } from "./pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
@@ -336,6 +337,8 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
     if (!opts.dryRun) await 写待认领标记(db, 出.名单.导入, 出.名单.卡着);
     return 出;
   }
+  const 卡着起点 = 取卡着起点();
+  if (!卡着起点) throw new Error("Setting enterprise.pending_claim_stuck_since 没读到，导入标记回填二先不跑");
   const 选 = { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, importedAt: true, importBatch: true } as const;
   // 一、导入的
   const 导 = await 看全部(() => db.project.findMany({
@@ -368,8 +371,8 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
       if (!首 || 首.ownerId !== p.ownerId || !是有效沟通(首, 首.projectNode?.node, 词)) continue;
       if (L.some((f) => f.ownerId === p.ownerId && f.id !== 首.id && f.createdAt > 首.createdAt && 是有效沟通(f, f.projectNode?.node, 词))) continue;
-      // 判定后新沟通撤标的起点（卡着待认领沟通起点）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
-      if (首.createdAt >= 卡着待认领沟通起点) continue;
+      // 判定后新沟通撤标的起点（卡着待认领沟通起点，存 Setting）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
+      if (首.createdAt >= 卡着起点) continue;
       二.add(p.id);
     }
   }
@@ -400,7 +403,7 @@ async function 写回填二日志(名单: { 导入: string[]; 卡着: string[] }
     改前: "无标记",
     改后: { 导入的: 导入的, 卡着的: 卡着的 },
     判定时刻: 判定时刻.toISOString(),
-    卡着待认领沟通起点: 卡着待认领沟通起点.toISOString(),
+    卡着待认领沟通起点: 取卡着起点()?.toISOString() ?? null,
     名单: { 导入的: 名单.导入, 卡着的: 名单.卡着 },
     备份: "上线部署前 c2 自动备份",
   }, "导入标记回填二日志没写进去");
