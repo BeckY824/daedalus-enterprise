@@ -901,6 +901,8 @@ function 写了(文件: string, 字段: string): boolean {
  *  2026-09-14 清空：FollowUp.attachment / attachSize 是纯死字段，已从 schema 删除
  *  （已有库里的列留着不读，迁移规矩只加不删）。 */
 const 已知缺口: Record<string, Record<string, string>> = {
+  // 企业版渠道投入种类（迁移 20261203040100，4.2 阶段 1）：列和算法先落，录入界面在阶段 2
+  EntChannelInvest: { kind: "阶段 1 只加列，库默认「消耗」，addChannelInvest 还不收这一列。阶段 2 做录入界面时挪进可写" },
   // 团队版项目模式 1a：进组状态 1a 拉人一律 JOINED（系统写），等 1b 进组邀请补上「已邀请 / 没接受」
   ProjectMember: { inviteStatus: "1a 拉人一律写 JOINED；用户能动它要等 1b 进组邀请（团队版会话）" },
   // 企业版组织架构（2026-10-24）：这一步只有表和 helper，设置里的「组织架构」页在下一个 PR，到时挪进 可写
