@@ -16,16 +16,16 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay } from "@/lib/business-clock";
-import { getSetting } from "@/lib/settings";
+import { 设置原值们 } from "@/lib/settings";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 三态起算日 } from "./tri-state";
-import { 收三态客户, 三态开着, 读占位词, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
+import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 规整占位词, 默认占位词, 占位词键, 暂缓回收, 让同事结束项目, type 无效沟通原因 } from "./tri-state-quota";
+import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
@@ -54,6 +54,8 @@ export type 三态条 = {
   按钮们: 三态条按钮[];
   /** 没按钮时的那句说明，或按钮旁边的一句指引：按查看的人能做什么来写 */
   旁注: string | null;
+  /** E-864：历史沟通按新尺子不算时的原因句（沉睡 / 待回收才有）；状态条画在主句下面单独一行，悬停带全文 */
+  原因句?: string | null;
 };
 
 const 额度用完话 = "额度已用完，可以转让、退回公海，或记一条有效沟通";
@@ -76,8 +78,15 @@ function 已提醒次数(c: 三态客户, r: 在计时): number {
   return Math.min(c.事实.本轮待回收提醒次数, 待回收提醒次数(r.节点天.进公海 - r.节点天.待回收));
 }
 
-/** 按算好的三态和我是谁，拼状态条（纯函数，测试直接调） */
+/** 按算好的三态和我是谁，拼状态条（纯函数，测试直接调）。E-864：沉睡 / 待回收时拨钟的沟通按新尺子不算，悬停带原因句、原因句单独给（和提醒同一句，状态条画成独立一行不挤主句） */
 export function 拼三态条(me: 谁, c: 三态客户, r: 在计时, org: 组织, 规则: 组织规则, 今天: string): 三态条 | null {
+  const 条 = 拼三态条主(me, c, r, org, 规则, 今天);
+  const 标 = 有效历史标记(c, r);
+  if (!条 || !标 || (条.状态 !== "沉睡" && 条.状态 !== "待回收")) return 条;
+  const 话 = 历史不算话(标, me.id === c.salesOwnerId);
+  return { ...条, 悬停: `${条.悬停}。${话}`, 原因句: 话 };
+}
+function 拼三态条主(me: 谁, c: 三态客户, r: 在计时, org: 组织, 规则: 组织规则, 今天: string): 三态条 | null {
   if (r.状态 === "活跃") return null;
   const 额 = 额度说明(规则, r);
   const 持 = 继续持有身份(me, c, r, org);
@@ -142,7 +151,10 @@ export function 拼三态条(me: 谁, c: 三态客户, r: 在计时, org: 组织
 
 /** 页面渲染一次只读一遍：占位账号 id（只读，不建）、占位词表（走设置缓存） */
 const 页面占位Id = cache(() => 无负责人占位Id只读(prisma));
-export const 页面占位词 = cache(async (): Promise<readonly string[]> => 规整占位词(await getSetting(占位词键)) ?? 默认占位词);
+export const 页面占位词 = cache(async (): Promise<判定词表> => {
+  const 原 = await 设置原值们(判定词表键们);
+  return 按行造词表([...原].map(([key, value]) => ({ key, value })));
+});
 
 /** 页面已经读过的那位客户（客户行带上钟；三态关着时页面不带钟） */
 export type 页面客户 = {
@@ -216,42 +228,48 @@ export const 冷项目看沟通条数 = 50;
  * 这几个项目里冷了的：项目 id → 没动静的天数（C11）。三态关着回空、不查库；调用方只在客户活跃时调。
  * 只认线索 / 商机阶段、没结局、没进公海、没删的。一句 SQL：项目行（建档、最近换节点）和每个项目最近几条沟通并在一起读回来
  */
-export async function 读冷项目(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: readonly string[]): Promise<Record<string, number>> {
+export async function 读冷项目(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: 判定词表): Promise<Record<string, number>> {
   if (!projectIds.length) return {};
   const 规则 = await 生效组织规则();
   if (!(await 三态开着(规则))) return {};
+  const 词们 = 占位词 ?? await 页面占位词();
+  // E-864 / E-848：新门槛启用后只带录音 / 聊天记录文件的沟通也算动静（和客户钟同一把尺）；没启用 = 老条件、不查附件表
+  const 沟通条件 = 词们.首条 ? `AND (f.content <> '' OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a."followUpId" = f.id))` : "";
+  type 沟通行 = { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown; fid?: string };
   const 问 = projectIds.map(() => "?").join(", ");
   const 合格 = `p.id IN (${问}) AND p."phase" IN ('线索', '商机') AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."deletedAt" IS NULL`;
-  const 行们 = await prisma.$queryRawUnsafe<{ t: string; id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
+  const 行们 = await prisma.$queryRawUnsafe<(沟通行 & { t: string })[]>(
     `SELECT 'p' AS t, p.id AS id, p."createdAt" AS a,
-  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup
+  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup, NULL AS fid
 FROM "Project" p WHERE ${合格}
 UNION ALL
-SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src, x.dup AS dup FROM (
-  SELECT fp."projectId" AS pid, f."occurredAt" AS at, f."createdAt" AS cat, f.content AS content,
+SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src, x.dup AS dup, x.fid AS fid FROM (
+  SELECT fp."projectId" AS pid, f.id AS fid, f."occurredAt" AS at, f."createdAt" AS cat, f.content AS content,
     EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
     EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup,
     ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId" JOIN "Project" p ON p.id = fp."projectId"
-  WHERE ${合格} AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")}
+  WHERE ${合格} AND f."deletedAt" IS NULL ${沟通条件} AND ${不是同号留痕SQL("f")}
 ) x WHERE x.rn <= ${冷项目看沟通条数}`,
     ...projectIds, ...projectIds,
   );
-  const 词们 = 占位词 ?? await 页面占位词();
   const 今 = 现在.getTime();
   const 项目 = new Map<string, number[]>();
   const 看过 = new Map<string, number>();
   /** 每个项目最近一条有效沟通的生效时刻 */
   const 有效沟通 = new Map<string, number>();
-  const 收 = (x: { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }) => {
+  const 附们 = new Map<string, 沟通附件>();
+  const 载附 = async (们: readonly 沟通行[]) => { for (const [k, v] of await 读沟通附件们(们.map((x) => x.fid).filter((x): x is string => !!x), 词们)) 附们.set(k, v); };
+  const 收 = (x: 沟通行) => {
     const 写入 = 转时刻(x.b);
     if (写入 === null) return;
     const 日期 = 转时刻(x.a);
     const t = 沟通生效时刻(日期 === null ? null : new Date(日期), new Date(写入)).getTime();
     if (t > 今 + 生效时刻余量) return;
-    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入 })) return;
+    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入, 附件: x.fid ? 附们.get(x.fid) : undefined })) return;
     有效沟通.set(x.id, Math.max(有效沟通.get(x.id) ?? t, t));
   };
+  await 载附(行们.filter((x) => x.t === "f"));
   for (const x of 行们) {
     if (x.t === "p") 项目.set(x.id, [x.a, x.b].map(转时刻).filter((t): t is number => t !== null && t <= 今));
     else {
@@ -263,20 +281,21 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   for (const [id, n] of 看过) {
     if (n < 冷项目看沟通条数 || 有效沟通.has(id)) continue;
     for (let 跳 = n; !有效沟通.has(id); 跳 += 200) {
-      const 往前 = await prisma.$queryRawUnsafe<{ id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
-        `SELECT fp."projectId" AS id, f."occurredAt" AS a, f."createdAt" AS b, f.content AS content,
+      const 往前 = await prisma.$queryRawUnsafe<沟通行[]>(
+        `SELECT fp."projectId" AS id, f.id AS fid, f."occurredAt" AS a, f."createdAt" AS b, f.content AS content,
     EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
     EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
-  WHERE fp."projectId" = ? AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
+  WHERE fp."projectId" = ? AND f."deletedAt" IS NULL ${沟通条件} AND ${不是同号留痕SQL("f")} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
         id,
       );
+      await 载附(往前);
       for (const x of 往前) 收(x);
       if (往前.length < 200) break;
     }
   }
   const 今天 = beijingDay(现在);
-  const 起算日 = 规则.超时回收.起算日 || 三态起算日;
+  const 起算日 = 规则.超时回收.起算日 || null;
   const 标冷 = 规则.三态.冷项目.标冷;
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
@@ -284,7 +303,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
-    const 天 = 差天(日 > 起算日 ? 日 : 起算日, 今天);
+    const 天 = 差天(起算日 && 日 < 起算日 ? 起算日 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }
   return 出;

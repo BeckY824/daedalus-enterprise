@@ -291,7 +291,10 @@ export const 市场复核要读的 = { creatorId: true, ownerId: true, customer:
 /** 市场成员（只认业务角色）：有渠道运营 / 市场管理、不兼销售（兼任按销售算，同 客户在市场手里）；设了「只看某人」的不算 */
 export function 是市场成员of(org: 组织, id: string | null | undefined): boolean {
   if (!id || org.只看某人?.has(id)) return false;
-  const 们 = org.成员.get(id)?.角色们 ?? [];
+  return 角色们算市场成员(org.成员.get(id)?.角色们 ?? []);
+}
+/** 市场成员的角色判定（纯函数，是市场成员of 和设置页展示共用，不要在别处另写一份） */
+export function 角色们算市场成员(们: readonly string[]): boolean {
   return 们.some((r) => r === "marketing_mgr" || r === "channel_ops") && !们.some((r) => r === "sales" || r === "sales_mgr");
 }
 

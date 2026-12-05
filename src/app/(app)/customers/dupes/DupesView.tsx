@@ -20,6 +20,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { dayjs } from "@/lib/utils";
+import { 公海查重链接 } from "@/lib/customer-no";
 import type { 清单页, 清单组, 清单成员, 已标一对 } from "@/lib/enterprise/dupe-groups";
 import { 标为不是同一个人, 撤销不是同一个人标记, 核对清单合并 } from "../dupe-actions";
 import { 领取 } from "../pool-actions";
@@ -124,7 +125,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           <div className="dp-head">
             {一行(g.组名, "dp-name")}
             <span className="dp-cnt">同名 {g.家数} 家，太多请逐家处理</span>
-            <Link href={`${栏 === "公海" ? "/pool" : "/customers"}?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} ›<LinkPending /></Link>
+            <Link href={栏 === "公海" ? (公海查重链接({ name: g.组名 }) ?? "/pool") : `/customers?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} ›<LinkPending /></Link>
           </div>
         </li>
       );

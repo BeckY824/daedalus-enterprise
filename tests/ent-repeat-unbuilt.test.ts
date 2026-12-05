@@ -11,6 +11,7 @@
  *   - 审查补记：沟通方式原样补回、序号撞号重来、项目上第二条分配日志、负责人进事务刚到上限改走自动分配、栏不截条数、手选的人事务里再核、刷新客户详情、补建 / 不补建同时点、事务前刚进公海
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
 /**
@@ -167,7 +168,7 @@ describe("补建三种落点", () => {
     // 沟通：记录人 = 市场同事、时间照当时填的、标建项目带出
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id } });
     expect(f).toMatchObject({ ownerId: 市场.id, content: "老客户来电问新一期报价", type: "PHONE" });
-    expect(f.occurredAt.getTime()).toBe(new Date("2026-11-20T10:00:00+08:00").getTime());
+    expect(f.occurredAt.getTime()).toBe(new Date("2026-11-20T10:00:00+08:00").getTime()); // 输入是表单串「2026-11-20 10:00」（北京时间），期望独立写成带 +08:00 的瞬间
     expect(await prisma.followUpProject.findFirstOrThrow({ where: { followUpId: f.id } })).toMatchObject({ projectId: p.id, withProjectCreate: true });
     // 分配记录：指定分配、计数；from = 市场同事、by = 点的人
     const 分 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } });
@@ -175,7 +176,7 @@ describe("补建三种落点", () => {
     // 记录：已补建 + 谁 / 几点 / 补成哪条
     const 后 = (await 待补建of(c.id)).记;
     expect(后).toMatchObject({ 状态: "已补建", 处理: { 谁: { id: 外销管.id, 名: 外销管.name }, 线索: { id: p.id, 名: p.name, 接手人: { id: 外贸甲.id }, 落法: "负责人" } } });
-    expect(Date.now() - new Date(后.处理!.时间).getTime()).toBeLessThan(60_000);
+    expect(Date.now() - businessValueOf(后.处理!.时间)).toBeLessThan(60_000);
     // 通知：接手销售收分配通知、市场同事收「已补建」（链到这一栏，不带客户名）
     expect(await prisma.entNotice.count({ where: { userId: 外贸甲.id, link: { startsWith: `/projects/${p.id}` } } })).toBe(1);
     const 给市场 = await prisma.entNotice.findFirstOrThrow({ where: { userId: 市场.id, kind: "重复咨询待补建" } });

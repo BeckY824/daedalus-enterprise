@@ -23,20 +23,24 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key, 本月已分 } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 查重领取, 查重领取框数据, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
+import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/enterprise/pool-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
@@ -67,6 +71,7 @@ async function 公海客户(原: string, 创建人?: string): Promise<{ id: stri
   const 号 = 号of(序);
   const c = await prisma.customer.create({ data: { name: `公海客户${序}`, phone: "", salesOwnerId: 原, channelId: 老渠道, attributionChannelId: 老渠道 } });
   await prisma.customerPool.create({ data: { customerId: c.id, userId: 原, reason: "手动" } });
+  await 回填放回人列(prisma); // 直接塞公海行的造数，补两列（回避只认 poolPrevOwnerId，E-417 包 2）
   if (创建人) await prisma.customerCreator.create({ data: { customerId: c.id, userId: 创建人 } });
   const 李 = await prisma.contact.create({ data: { name: "李工", position: "技术", customerId: c.id, createdAt: new Date("2026-01-02T00:00:00Z") } });
   const 王 = await prisma.contact.create({ data: { name: "王经理", position: "采购", phone: 号, isPrimary: true, customerId: c.id, createdAt: new Date("2026-01-03T00:00:00Z") } });
@@ -80,6 +85,7 @@ async function 公海项目(customerId: string, 放的人: string, pooledAt: Dat
   序 += 1;
   const p = await prisma.project.create({ data: { name: `公海项目${序}`, customerId, ownerId: "", creatorId: 放的人, pooledAt } });
   await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 放的人, kind: "pool-release", fromOwnerId: 放的人, toPhase: "线索", toNode: "潜客培育", at: pooledAt } });
+  await 回填放回人列(prisma);
   return p.id;
 }
 const 沟通 = (补: Partial<查重领取沟通> = {}): 查重领取沟通 => ({ type: "PHONE", content: "客户来电咨询报价", occurredAt: "2026-11-19 10:00", ...补 });
@@ -95,6 +101,7 @@ async function 没动(customerId: string, 原: string) {
 }
 
 beforeEach(async () => {
+  清复制读法限频();
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -191,6 +198,64 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: c.id } })).contactId).toBe(c.王);
     expect(await 联系人快照(c.id)).toEqual(前);
+  });
+
+  it("状态条问复制：只回布尔、不回上一条原文；不是市场成员不给；同一句比对上、别的句比不上", async () => {
+    const c = await 公海客户(总管.id);
+    const 句 = "客户上次说下周再看看预算情况";
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 市场.id } });
+    当(市场);
+    const r = await 查重领取复制上一条("手机号", c.号, ` ${句} `);
+    expect(Object.keys(r).sort()).toEqual(["ok", "复制"]);
+    expect(JSON.stringify(r)).not.toContain("下周再看看");
+    expect(r.ok && r.复制).toBe(true);
+    expect(await 查重领取复制上一条("手机号", c.号, "另一句完全不同的话")).toEqual({ ok: true, 复制: false });
+    expect(await 查重领取复制上一条("手机号", c.号, "")).toEqual({ ok: true, 复制: false });
+    当(总管);
+    expect((await 查重领取复制上一条("手机号", c.号, 句)).ok).toBe(false);
+  });
+
+  it("读法 = 领取后标记（E-843 收尾）：状态条说复制的那句真领取后 entFollowUpDup 有行，说不复制的句子领取后没有行", async () => {
+    const 句 = "客户上次说下周再看看预算情况";
+    // 新口径（首条有效门槛启用后）：上一条不限作者，同事（总管）记的也算，限定层里市场成员看不到公海客户上同事记的沟通
+    await setSetting(首条起键, new Date(Date.now() - 3600_000).toISOString());
+    invalidateSettingsCache();
+    for (const [内容, 要复制] of [[句, true], ["这是和上一条完全不同的另一句话", false]] as const) {
+      const c = await 公海客户(总管.id);
+      await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 总管.id } });
+      当(市场);
+      忘掉企业版范围();
+      expect(await 以谁的身份(市场.id, () => 查重领取复制上一条("手机号", c.号, 内容))).toEqual({ ok: true, 复制: 要复制 });
+      const r = await 以谁的身份(市场.id, () => 查重领取("手机号", c.号, 沟通({ content: 内容 }), c.id, 新(c)));
+      if (!r.ok) throw new Error(r.error);
+      // 领取后新建、挂了项目的那条（造数那条没挂项目）
+      const 挂项目的 = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id, projectNode: { isNot: null } }, select: { id: true } });
+      expect((await prisma.entFollowUpDup.count({ where: { followUpId: 挂项目的.id } })) > 0).toBe(要复制);
+    }
+  });
+
+  it("状态条问复制：原负责人领不回 = ok:false（和框数据同一句）；客户已不在公海 = ok:false；不借它探上一条", async () => {
+    const 句 = "客户上次说下周再看看预算情况";
+    const c = await 公海客户(市场.id, 总管.id);
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: c.id, ownerId: 总管.id } });
+    当(市场);
+    expect(await 查重领取复制上一条("手机号", c.号, 句)).toEqual({ ok: false, error: 原负责人不能领回提示 });
+    const d = await 公海客户(总管.id);
+    await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 句, customerId: d.id, ownerId: 市场.id } });
+    expect(await 查重领取复制上一条("手机号", d.号, 句)).toEqual({ ok: true, 复制: true });
+    await prisma.customerPool.delete({ where: { customerId: d.id } });
+    expect(await 查重领取复制上一条("手机号", d.号, 句)).toEqual({ ok: false, error: 没撞上公海话 });
+  });
+
+  it("状态条问复制：每人每分钟 " + 复制读法每分钟上限 + " 次，超了回 ok:false、别的人不受影响", async () => {
+    const c = await 公海客户(总管.id);
+    当(市场);
+    for (let i = 0; i < 复制读法每分钟上限; i++) expect((await 查重领取复制上一条("手机号", c.号, "一句话" + i)).ok).toBe(true);
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).toEqual({ ok: false, error: 限频话 });
+    当(总管);
+    // 换人（总管理不是市场成员）：回的是权限那句，不是限频那句
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).toMatchObject({ ok: false });
+    expect(await 查重领取复制上一条("手机号", c.号, "又一句")).not.toEqual({ ok: false, error: 限频话 });
   });
 
   it("号码撞上的那位没填名字：框里默认就是他，直接挂他、不要名字", async () => {
@@ -477,6 +542,7 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: "无负责人", role: "SALES", password: "x", active: false } });
     const c = await 公海客户(占位.id);
     await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "pool-release" } });
+    await 回填放回人列(prisma);
     当(市场);
     const r = await 查重领取("手机号", c.号, 沟通(), null, 新(c));
     if (!r.ok) throw new Error(r.error);
@@ -496,6 +562,7 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: "无负责人", role: "SALES", password: "x", active: false } });
     const c = await 公海客户(占位.id, 总管.id);
     await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 市场.id, fromOwnerId: 市场.id, toOwnerId: 占位.id, kind: "pool-release" } });
+    await 回填放回人列(prisma);
     当(市场);
     const 查 = await 以谁的身份(市场.id, () => 查号码("手机号", c.号));
     expect(查).toMatchObject({ 状态: "公海待捞", 原负责人是我: true });
@@ -503,6 +570,26 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     expect(await 以谁的身份(市场.id, () => 查重领取框数据("手机号", c.号))).toEqual({ ok: false, error: 原负责人不能领回提示 });
     expect(await 以谁的身份(市场.id, () => 查重领取("手机号", c.号, 沟通(), c.id, 新(c)))).toEqual({ ok: false, error: 原负责人不能领回提示 });
     await 没动(c.id, 占位.id);
+  });
+
+  it("首页 AI 对话查重卡（A3）：原负责人拿到「在公海、是你退回的、不能领回、没建」整句、不说「可去公海领取」；别人照旧，总管理是原负责人也一样领不回", async () => {
+    const 号们 = (c: { 号: string }) => [{ 类型: "手机号" as const, 值: c.号, 键: c.号 }];
+    const c = await 公海客户(甲.id, 总管.id);
+    当(甲);
+    const 原 = await AI建档查重详(号们(c), 甲);
+    expect(原?.话).toBe(自己退回公海AI话);
+    expect(原?.话).toContain(原负责人不能领回提示);
+    expect(原?.话).not.toContain("可去公海领取");
+    expect(原).not.toHaveProperty("公海");
+    expect(await AI建档查重(号们(c), 甲)).toBe(自己退回公海AI话);
+    // 别人（乙）撞同一个号：通用句
+    当(乙);
+    expect((await AI建档查重详(号们(c), 乙))?.话).toContain("可去公海领取");
+    // 总管理是原负责人：也领不回（11-28 定维持领不回），拿到同一句
+    const d = await 公海客户(总管.id);
+    当(总管);
+    expect((await AI建档查重详(号们(d), 总管))?.话).toBe(自己退回公海AI话);
+    await 没动(c.id, 甲.id);
   });
 
   it("发起的市场成员是原负责人、又是客户创建人：放行，照常领取 + 写沟通 + 自动分配", async () => {

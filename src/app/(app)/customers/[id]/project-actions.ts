@@ -61,6 +61,7 @@ import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export type 给客户建项目输入 = {
@@ -302,6 +303,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         where: { id: customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 跟进.occurredAt } }] },
         data: { lastFollowAt: 跟进.occurredAt },
       });
+      await 清历史隐藏标记(tx, customerId); // 补填旧日期的首条沟通不推进 lastFollowAt，也要清
       const 转 = 现客户 && 转这位
         ? await 看全部(() => 转客户给销售(tx, customerId, 现客户.salesOwnerId, 项目.ownerId, me.id, 指定分配名!))
         : undefined;
@@ -342,7 +344,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 还看得到 = !去向.转走 || !!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }));
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人
     const 附件票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
-    // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链第一位按 4 个工作小时；指定给别人 / 自动分配走了的不写
+    // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
     const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
     const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
     return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };

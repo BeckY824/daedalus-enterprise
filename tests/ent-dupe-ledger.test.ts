@@ -77,7 +77,7 @@ describe("客户名查重", () => {
     expect(撞.客户名).toBe("编的客户 甲");
     // 业务员看不到同事的客户：不给 id
     expect(撞.客户id).toBeNull();
-    expect(r.提示).toContain("申请挂靠");
+    expect(r.提示).toContain("确认卡");
     const 行 = await prisma.entDupeHit.findMany();
     expect(行).toMatchObject([{ userId: x.乙.id, keyType: "客户名", keyValue: "编的客户甲", customerId: x.客户.id, ownerId: x.负责人.id, sameGroup: false, result: "拦截", status: "无需处置", warnTier: 0 }]);
     expect(撞.撞号id).toBe(行[0].id);
@@ -170,6 +170,58 @@ describe("saveCustomer 新建按名字挡", () => {
   });
 });
 
+describe("saveCustomer 名撞点「不是」后服务端放行（E-850）", () => {
+  /** 乙先查名字撞上（台账一行），再按确认卡点「不是」+ 理由 */
+  async function 撞后点不是(x: Awaited<ReturnType<typeof 现场>>, 谁: 人 = x.乙) {
+    const r = await 作为(谁, () => saveCustomer(新客户("编的客户甲", 谁.id) as never));
+    if (r.ok || !r.撞号 || !("撞" in r.撞号)) throw new Error("没撞上");
+    return r.撞号.撞.撞号id as string;
+  }
+  const 点不是 = (hitId: string) => prisma.entDupeHit.update({ where: { id: hitId }, data: { repeatChoice: "填理由新建", repeatReason: "不是同一客户，编的理由" } });
+
+  it("名撞 -> 本人点不是 + 理由 -> saveCustomer 放行建出来", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x));
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.customer.count()).toBe(2);
+  });
+
+  it("没点不是 -> 照拦", async () => {
+    const x = await 现场();
+    await 撞后点不是(x);
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("他人点的不算：丙点了不是，乙仍被拦", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x, x.丙));
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("超 24 小时不算", async () => {
+    const x = await 现场();
+    const id = await 撞后点不是(x);
+    await 点不是(id);
+    await prisma.entDupeHit.update({ where: { id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("换了名字不放行（点不是时撞的是别的名字）", async () => {
+    const x = await 现场();
+    await 点不是(await 撞后点不是(x));
+    await prisma.customer.create({ data: { name: "编的客户丙", phone: "", salesOwnerId: x.负责人.id } });
+    const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户丙", x.乙.id) as never));
+    expect(r.ok).toBe(false);
+  });
+});
+
 describe("号码那一半同一套", () => {
   it("查号码撞了有人在跟的：带上挂靠（负责人级别状态 + 台账），10 分钟内再查并成一行", async () => {
     const x = await 现场();
@@ -237,82 +289,38 @@ describe("三档预警", () => {
   });
 });
 
-describe("申请挂靠", () => {
-  it("记上申请、改待处理、通知负责人；再点不重复发", async () => {
+describe("申请挂靠（E-850 已取消）", () => {
+  it("点申请挂靠：回取消的话，台账不记申请、不通知负责人（入口、库函数都一样）", async () => {
     const x = await 现场();
     const r = await 作为(x.乙, () => 查客户名("编的客户甲"));
     const id = r.ok && r.撞 && "撞" in r.撞 ? r.撞.撞.撞号id : null;
     expect(id).toBeTruthy();
-    const a = await 作为(x.乙, () => 申请挂靠(id!));
-    expect(a).toMatchObject({ ok: true, 提示: "已申请挂靠，等负责人处理" });
-    expect(await prisma.entDupeHit.findUnique({ where: { id: id! } })).toMatchObject({ action: "申请挂靠", status: "待处理" });
-    const b = await 作为(x.乙, () => 申请挂靠(id!));
-    expect(b).toMatchObject({ ok: true, 提示: "已经申请过了，等负责人处理" });
+    for (const 做 of [() => 申请挂靠(id!), () => 记申请挂靠(x.乙, id!)]) {
+      const a = await 作为(x.乙, 做);
+      expect(a).toMatchObject({ ok: false });
+      expect((a as { error: string }).error).toContain("已取消");
+    }
     await 等通知推完();
-    const 发 = await 通知们(x.负责人.id, "挂靠");
-    expect(发).toHaveLength(1);
-    expect(发[0]).toMatchObject({ link: "/projects/attach" });
-    // 再查一次：露出里带已申请
-    await 挪旧();
-    const 再 = await 作为(x.乙, () => 客户名查重(x.乙.id, [x.乙.id], "编的客户甲"));
-    expect(再 && "撞" in 再 && 再.撞.已申请).toBeUndefined(); // 新的一行，还没点
-  });
-
-  it("别人的台账行不认；没业务角色的不行", async () => {
-    const x = await 现场();
-    const r = await 作为(x.乙, () => 查客户名("编的客户甲"));
-    const id = r.ok && r.撞 && "撞" in r.撞 ? r.撞.撞.撞号id! : "";
-    expect(await 作为(x.丙, () => 申请挂靠(id))).toMatchObject({ ok: false, error: "找不到这条撞号记录" });
-    await prisma.entMember.update({ where: { userId: x.乙.id }, data: { bizRole: "" } });
-    expect(await 作为(x.乙, () => 申请挂靠(id))).toMatchObject({ ok: false });
-    expect(await prisma.entDupeHit.count({ where: { action: "申请挂靠" } })).toBe(0);
-  });
-
-  it("负责人已离职：审批人还是他、当下不通知别人（P-挂靠-02 不留兜底，11-10 改）；24 小时后转他的实线上级，见 ent-attach-approval", async () => {
-    const x = await 现场();
-    await prisma.user.update({ where: { id: x.负责人.id }, data: { active: false } });
-    const r = await 作为(x.乙, () => 查客户名("编的客户甲"));
-    const id = r.ok && r.撞 && "撞" in r.撞 ? r.撞.撞.撞号id! : "";
-    expect(await 作为(x.乙, () => 申请挂靠(id))).toMatchObject({ ok: true, 提示: "已记下申请挂靠；负责人现在收不到通知，24 小时没人处理会转给他的直属上级" });
-    await 等通知推完();
-    expect(await prisma.entDupeHit.findUnique({ where: { id } })).toMatchObject({ status: "待处理", approverId: x.负责人.id });
-    expect(await 通知们(x.主管.id, "挂靠")).toHaveLength(0);
+    expect(await prisma.entDupeHit.findUnique({ where: { id: id! } })).toMatchObject({ action: null, status: "无需处置" });
+    expect(await 通知们(x.负责人.id, "挂靠")).toHaveLength(0);
   });
 });
 
 describe("通知不带号码（审核 11-18 P1-2，P-转-12「提醒里不带手机号」）", () => {
-  it("按手机号撞上：撞号预警 1 档、挂靠申请的标题和正文都不出现原号（号码打码）；客户名就是号码的换成客户编号", async () => {
+  it("按手机号撞上：撞号预警通知的标题和正文都不出现原号（号码打码）；客户名就是号码的换成客户编号", async () => {
     const x = await 现场();
     await prisma.customer.update({ where: { id: x.客户.id }, data: { name: "13800138000", customerNo: 12 } });
-    let 撞号id = "";
     for (let i = 0; i < 3; i++) {
-      const r = await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
-      撞号id = r?.撞号id ?? 撞号id;
+      await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
       await 挪旧();
     }
-    expect(await 作为(x.乙, () => 记申请挂靠(x.乙, 撞号id))).toMatchObject({ ok: true });
     await 等通知推完();
     const 发 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id } });
-    expect(发.map((n) => n.kind).sort()).toEqual(["挂靠", "撞号预警"]);
+    expect(发.map((n) => n.kind)).toEqual(["撞号预警"]);
     for (const n of 发) {
       expect(`${n.title}\n${n.body}`).not.toMatch(/13800138000|0013/);
       expect(n.title).toContain("客户 NO.00012");
       expect(n.body).toContain("按手机号 138****8000 撞上");
     }
-  });
-});
-
-describe("申请挂靠：两笔交错（O5-S2 C8）", () => {
-  it("同一人同一条同时点两下：只一笔写进、只发一次审批通知，后到的回已申请过", async () => {
-    const x = await 现场();
-    const r = await 作为(x.乙, () => 查客户名("编的客户甲"));
-    const id = r.ok && r.撞 && "撞" in r.撞 ? r.撞.撞.撞号id : null;
-    expect(id).toBeTruthy();
-    const rs = await 作为(x.乙, () => Promise.all([记申请挂靠(x.乙, id!), 记申请挂靠(x.乙, id!)]));
-    const 提示们 = rs.map((a) => (a.ok ? a.提示 : "出错")).sort();
-    expect(提示们).toEqual(["已申请挂靠，等负责人处理", "已经申请过了，等负责人处理"].sort());
-    await 等通知推完();
-    expect(await 通知们(x.负责人.id, "挂靠")).toHaveLength(1);
-    expect(await prisma.entDupeHit.findUnique({ where: { id: id! } })).toMatchObject({ action: "申请挂靠", status: "待处理" });
   });
 });

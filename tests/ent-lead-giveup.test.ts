@@ -312,19 +312,20 @@ describe("点了以后", () => {
 
   it("接手人从放弃那一刻起按超时转计时（同超时转来的）；放弃人记进这一轮，轮转不再给回他", async () => {
     const { id } = await 分来的(甲, 京("2026-11-20 15:00"));
-    // 超时链已经在走（16:00 发了超时提醒），16:10 甲放弃
-    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1 });
+    // 超时链已经在走（15:30 发了第一次超时提醒），16:10 甲放弃
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
     expect(await 放弃(甲, id, 京("2026-11-20 16:10"))).toMatchObject({ ok: true });
     const 接 = (await 项目(id)).ownerId;
     expect([乙.id, 丙.id]).toContain(接);
     const 链 = await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: id } });
     expect(链).toMatchObject({ holderId: 接, since: 京("2026-11-20 16:10"), overdueAt: null, stoppedAt: null });
     expect(JSON.parse(链.tried)).toContain(甲.id);
-    // 原来 16:30 该转甲的那一步没了；接手人 17:10 提醒、17:40 转给剩下那位（不回甲）
+    // 原来 16:00 / 16:30 该提醒、收回甲的步没了；接手人 16:40 提醒、17:10 再提醒、17:40 转给剩下那位（不回甲）
     expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:09"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 17:10"))).toMatchObject({ 提醒: 1 });
-    expect((await prisma.entNotice.findMany({ where: { userId: 接, kind: 超时通知种类 } })).at(-1)?.body).toContain("接手已满 1 小时");
+    expect(await 超时转扫一遍(京("2026-11-20 16:39"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 16:40"))).toMatchObject({ 提醒: 1 });
+    expect((await prisma.entNotice.findMany({ where: { userId: 接, kind: 超时通知种类 } })).at(-1)?.body).toContain("接手已满 30 分钟");
+    expect(await 超时转扫一遍(京("2026-11-20 17:10"))).toMatchObject({ 提醒: 1, 转出: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 17:40"))).toMatchObject({ 转出: 1 });
     const 下 = (await 项目(id)).ownerId;
     expect(下).not.toBe(甲.id);
@@ -336,8 +337,8 @@ describe("点了以后", () => {
     expect(await 放弃(甲, id, 京("2026-11-20 15:20"))).toMatchObject({ ok: true });
     // 留痕时刻改成放弃那一刻（写库用的是真钟）
     await prisma.projectNodeLog.updateMany({ where: { projectId: id, kind: "transfer" }, data: { at: 京("2026-11-20 15:20") } });
-    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 0 });
-    expect(await 超时转扫一遍(京("2026-11-20 16:20"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:49"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:50"))).toMatchObject({ 提醒: 1 }); // 放弃那一刻 15:20 + 30 分钟
   });
 
   it("放弃记的待补：判无效线索被恢复时不作废；放弃人以后在同一条上判无效照样能记判无效待补", async () => {
@@ -565,16 +566,16 @@ describe("[11-21] 通知直达放弃：分到我的线索、超时提醒的链�
 
   it("超时提醒（给负责人「快超时了」那条）：能放弃 → 带；本月用过 → 不带；开关关 → 不带", async () => {
     const a = await 分来的(甲, 京("2026-11-20 15:00"));
-    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
     expect((await 那条通知(甲.id, 超时通知种类)).link).toBe(`/projects/${encodeURIComponent(a.id)}?giveup=1`);
     await prisma.entLeadGiveUp.create({ data: { userId: 乙.id, month: "2026-11", projectId: "x", reason: "外出" } });
     const b = await 分来的(乙, 京("2026-11-20 15:30"));
-    expect(await 超时转扫一遍(京("2026-11-20 16:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 2 }); // 甲的再提醒 + 乙的第一次提醒
     expect((await 那条通知(乙.id, 超时通知种类)).link).toBe(`/projects/${encodeURIComponent(b.id)}`);
     await setSetting(规则.主动放弃.key, false);
     invalidateSettingsCache();
     const c = await 分来的(丙, 京("2026-11-20 15:40"));
-    expect(await 超时转扫一遍(京("2026-11-20 16:40"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京("2026-11-20 16:10"))).toMatchObject({ 提醒: 1 });
     expect((await 那条通知(丙.id, 超时通知种类)).link).toBe(`/projects/${encodeURIComponent(c.id)}`);
   });
 
@@ -617,9 +618,9 @@ describe("[11-21] 首页置顶条、铃铛按钮：此刻能放弃的才出（�
     const 们 = await 我能放弃的(甲, 现在);
     expect(们.map((x) => x.projectId)).toEqual([a.id, b.id]);
     expect(们[0]).toMatchObject({ name: expect.stringMatching(/^线索/), 接手于: 京("2026-11-20 15:00").toISOString() });
-    // 超时链还没起（钟没扫到，到点才写链）：按分配基准算，15:00 分的 16:00 超时
-    expect(们[0].时限话).toBe("还剩 50 分钟 超时");
-    expect(们[1].时限话).toBe("还剩 40 分钟 超时");
+    // 超时链还没起（钟没扫到，到点才写链）：按分配基准算，15:00 分的 15:30 超时（E-843 第一步 30 分钟）
+    expect(们[0].时限话).toBe("还剩 20 分钟 超时");
+    expect(们[1].时限话).toBe("还剩 10 分钟 超时");
     // 超时转关着（不计时）：按放弃窗口还剩多久说
     await setSetting(规则.超时自动转.key, false);
     invalidateSettingsCache();
@@ -629,9 +630,9 @@ describe("[11-21] 首页置顶条、铃铛按钮：此刻能放弃的才出（�
   it("超时链在走：还剩多久超时；发过超时提醒：已超时、还剩多久自动转走", async () => {
     const a = await 分来的(甲, 京("2026-11-20 15:00"));
     await 超时转扫一遍(京("2026-11-20 15:05"));
-    expect((await 我能放弃的(甲, 京("2026-11-20 15:10")))[0]).toMatchObject({ projectId: a.id, 时限话: "还剩 50 分钟 超时" });
-    expect(await 超时转扫一遍(京("2026-11-20 16:00"))).toMatchObject({ 提醒: 1 });
-    expect((await 我能放弃的(甲, 京("2026-11-20 16:05")))[0]).toMatchObject({ projectId: a.id, 时限话: "已超时，还剩 25 分钟 自动转走" });
+    expect((await 我能放弃的(甲, 京("2026-11-20 15:10")))[0]).toMatchObject({ projectId: a.id, 时限话: "还剩 20 分钟 超时" });
+    expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });
+    expect((await 我能放弃的(甲, 京("2026-11-20 15:35")))[0]).toMatchObject({ projectId: a.id, 时限话: "已超时，还剩 55 分钟 自动转走" });
   });
 
   it("开关关 / 本月用过 / 切换视图 / 只读身份：一条都没有；最多摆 首页放弃最多 条", async () => {

@@ -13,6 +13,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进开票名单, 取消已开票不给, 能标已开票, type 谁 } from "@/lib/enterprise/permissions";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
 import { 已开票撤回天数 } from "./invoiced-words";
@@ -94,15 +95,15 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
     const 开 = 可开票金额(p);
     return {
       id: p.id,
-      客户: 客户显名(p.customer),
-      订单号: p.name,
+      客户: 公海名打码(客户显名(p.customer), !!p.customer.pool),
+      订单号: 公海名打码(p.name, !!p.customer.pool),
       可开票金额: 开.值,
       已手改: 开.手改,
       合同金额: p.contractAmount,

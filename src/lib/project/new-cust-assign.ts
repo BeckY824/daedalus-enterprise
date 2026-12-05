@@ -8,7 +8,7 @@
  *   同一笔事务里走 转客户给销售（市场转一位：换负责人记录、客户分配补「非自持」），先核接手人的持有上限（同建档向导）；
  *   接手人只能是参与状态正常的销售 / 销售管理（指定问题，同建档向导，11-18 第 8 题 B）；选自己 = 记在自己名下、分配方式记指定分配
  * - 自动分配：建在自己名下，建好走 建好再分 → 向导自动分配（分出去写分配记录）。市场成员按岗位（按区域分配）的按分配方向分：
- *   人改过就按改的（存 Project.assignDir），没改按 客户区域 → 客户的号 → 本人事业部 现算（客户默认分配方向）；
+ *   客户选了业务线（内贸 / 外贸）就按业务线（F-063 12-03，存 Project.assignDir = 业务线）；没选按 客户区域 → 客户的号 → 本人事业部 现算（客户默认分配方向）；
  *   按部门认的市场成员按潜客培育项目的业务线分（跟客户业务线）
  * - 暂不分配：负责人 = 自己，潜客培育记暂不分配（self-assign-mode.ts 本来就这么记，这里照选的写）
  * 项目分配方式这一格和客户档案上的「客户分配」（custAssign：自持 / 非自持 / 公海领取）是两回事，不互相写。服务端用，别在客户端 import
@@ -79,6 +79,12 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
 const 新客户超上限尾 = "客户没有建；先推进或放回一些，或者换一位负责人";
 
 /**
+ * 按区域的市场成员选自动分配时，方向取哪条线：交上来的手选方向（老草稿 / 老调用）> 客户已选的业务线（内贸 / 外贸）> null（建好后按 区域 → 电话 → 本人事业部 现算）。
+ * 业务线是「暂不分配」或没选 = 不当方向。只建客户页现在只有业务线一格，区域 → 电话 → 本人事业部 只用来给业务线预填
+ */
+export const 新客户方向线 = (a: Pick<认好的新客户分配, "手选方向">, 客户线: string | null | undefined): 线 | null => a.手选方向 ?? (客户线 === "内贸" || 客户线 === "外贸" ? 客户线 : null);
+
+/**
  * 建客户那笔事务里、潜客培育项目建好之后调：项目记选的分配方式；自动分配记业务线（按部门认的跟客户业务线）/ 手选方向；
  * 指定给销售算市场转客户的，核接手人持有上限（新建的潜客培育算 1 个，超了抛 整批超上限、整笔回滚）后走 转客户给销售。
  * 规则：转客户时要（核上限），别的传 null
@@ -89,8 +95,10 @@ export async function 落新客户分配(
   x: { me: { id: string }; customerId: string; projectId: string; 客户线: string | null; 规则: 组织规则 | null },
 ): Promise<void> {
   // 自动分配记哪条线：按区域的 = 手选方向（没改的建好后现算再补）；按部门认的 = 客户业务线
-  const 记线 = a.分配.i !== 1 ? null : a.按区域 ? a.手选方向 : 是项目线(x.客户线) ? x.客户线 : null;
-  const 手选 = a.分配.i === 1 && a.按区域 ? a.手选方向 : null;
+  // F-063（12-03）：业务线和分配方向合成一格，客户上选了业务线（内贸 / 外贸）就是方向，第一权重（压过区域、电话）；assignDir 照存 = 业务线，给老数据和报表用
+  const 方向 = 新客户方向线(a, x.客户线);
+  const 记线 = a.分配.i !== 1 ? null : a.按区域 ? 方向 : 是项目线(x.客户线) ? x.客户线 : null;
+  const 手选 = a.分配.i === 1 && a.按区域 ? 方向 : null;
   await tx.project.update({ where: { id: x.projectId }, data: { assignMode: a.分配.名, ...(记线 ? { bizLine: 记线 } : {}), ...(手选 ? { assignDir: 手选 } : {}) } });
   if (!a.转客户) return;
   await 写前核上限(tx, x.规则 ? await 持有上限起点(tx, x.规则, a.负责人) : null, 1, "分配", 新客户超上限尾);
@@ -109,9 +117,10 @@ export async function 新客户建好再分(
   let 业务线: 项目线 | null = 是项目线(x.客户线) ? x.客户线 : null;
   let 方向: 分配方向 | undefined;
   if (a.按区域) {
-    方向 = a.手选方向 ? { 线: a.手选方向, 来源: "手动" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, x.projectId);
+    const 定 = 新客户方向线(a, x.客户线);
+    方向 = 定 ? { 线: 定, 来源: a.手选方向 ? "手动" : "业务线" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, x.projectId);
     业务线 = 方向.线;
-    if (方向.线 && !a.手选方向) await prisma.project.updateMany({ where: { id: x.projectId, bizLine: null }, data: { bizLine: 方向.线 } });
+    if (方向.线 && !定) await prisma.project.updateMany({ where: { id: x.projectId, bizLine: null }, data: { bizLine: 方向.线 } });
   }
   return 建好再分(me, a.分配, x.projectId, x.项目名, 业务线, null, 方向);
 }
