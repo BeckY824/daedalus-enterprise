@@ -4,7 +4,7 @@
  *   确认人（实线上级 / 同线条线总管理 / 都没有给系统管理员）、确认 / 拒绝 / 5 个工作日失效、确认后同事务并 + 原负责人记待补、
  *   和客户合并申请互斥、待确认期间验证时限和超时自动转暂停（结束后从头计时）。人名、客户名都是编造的。
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -19,12 +19,17 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 撤回项目合并, 执行项目合并, 项目合并通知种类, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
 import { 发起跨负责人并, 处理跨并申请 } from "@/lib/enterprise/project-merge-request";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销管: 人, 线总: 人, 乙: 人, 丙: 人, 丁: 人, 渠运: 人;
 let 序 = 0;
-const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+const 京 = 北京时刻;
 const 周五下午 = 京("2026-11-27 15:00");
+const 天 = 86_400_000;
+// 只假 Date：没显式传「现在」的调用（撤回等）也落在建单当时，不随真实日期超 30 天而失效
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(周五下午); });
+afterAll(() => { vi.useRealTimers(); });
 
 async function 造人(email: string, name: string, role: string): Promise<人> {
   const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
@@ -180,18 +185,18 @@ describe("E-484 2：撤回后合并单标已撤回，同一对项目不能再直
   });
   it("30 天从合并生效时刻起算（不是申请发起时刻）", async () => {
     const { a, b } = await 一对();
-    const id = await 请(a, b, 乙, 京("2026-10-01 10:00"));
-    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 京("2026-10-03 10:00") })).toMatchObject({ ok: true });
+    const id = await 请(a, b, 乙, new Date(周五下午.getTime() - 2 * 天));
+    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 周五下午 })).toMatchObject({ ok: true });
     const mergeId = (await raw.entProjectMergeRequest.findUniqueOrThrow({ where: { id } })).mergeId!;
-    expect((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } })).at.getTime()).toBe(京("2026-10-03 10:00").getTime());
+    expect((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } })).at.getTime()).toBe(周五下午.getTime());
     // 距合并 29 天可撤（距申请已超 30 天）
-    expect(await 撤回项目合并(prisma, mergeId, 乙, 京("2026-11-01 10:00"))).toMatchObject({ ok: true });
+    expect(await 撤回项目合并(prisma, mergeId, 乙, new Date(周五下午.getTime() + 29 * 天))).toMatchObject({ ok: true });
   });
   it("合并满 30 天后第 31 天撤回被拒", async () => {
     const { a, b } = await 一对();
-    const id = await 请(a, b, 乙, 京("2026-10-01 10:00"));
-    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 京("2026-10-03 10:00") })).toMatchObject({ ok: true });
+    const id = await 请(a, b, 乙, new Date(周五下午.getTime() - 2 * 天));
+    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: 周五下午 })).toMatchObject({ ok: true });
     const mergeId = (await raw.entProjectMergeRequest.findUniqueOrThrow({ where: { id } })).mergeId!;
-    expect(await 撤回项目合并(prisma, mergeId, 乙, 京("2026-11-03 10:00"))).toMatchObject({ ok: false, error: 项目合并撤回过期话 });
+    expect(await 撤回项目合并(prisma, mergeId, 乙, new Date(周五下午.getTime() + 31 * 天))).toMatchObject({ ok: false, error: 项目合并撤回过期话 });
   });
 });
