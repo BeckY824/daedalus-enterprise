@@ -1726,7 +1726,7 @@ async function 提醒明天收(规则: 组织规则, 今: Date, 成员: 成员�
 export async function 记项目沟通(
   me: 谁, projectId: string, input: 向导跟进, now: Date = new Date(),
   /** 无意义：调用方判好的无意义沟通那句（F-052，meaningless-follow.ts 沟通无意义挡）；核完项目、权限后才拦（那几句更准） */
-  opt: { 要下一步文字?: boolean; 无意义?: string | null } = {},
+  opt: { 要下一步文字?: boolean; 无意义?: string | null; /** 这条带了待传附件（K-03）：文字可空 */ 带附件?: boolean } = {},
 ): Promise<结果 & { followUpId?: string; 自动推到?: string[]; 推前?: 推前; 写了下一步?: boolean; 无意义?: true; 售后回访?: true } & 下次回访结果> {
   if (!input || typeof input !== "object") return { ok: false, error: "要记什么？" };
   const 认 = await 认跟进方式(input);
@@ -1800,7 +1800,7 @@ export async function 记项目沟通(
       const 不写项目 = 组员记 || 售后;
       // 仅记录用的不回收时不强制（X-147 待定 6，timeout.ts 记沟通要下一步时间）
       const 要下一步 = !不写项目 && 记沟通要下一步时间(规则, p);
-      const 好 = 规整沟通(不写项目 ? { ...input, 下一步: null, 下一步时间: null } : input, { 要下一步, now, 要下一步文字: !不写项目 && opt.要下一步文字 });
+      const 好 = 规整沟通(不写项目 ? { ...input, 下一步: null, 下一步时间: null } : input, { 要下一步, now, 要下一步文字: !不写项目 && opt.要下一步文字, 内容可空: opt.带附件 });
       if ("error" in 好) return { ok: false as const, error: 好.error };
       // 售后回访没带阶段的不拦（项目已结束，阶段只是记一笔）；带了照核
       const 阶段问题 = 售后 && input.阶段 == null ? null : 记沟通阶段问题(input, p);

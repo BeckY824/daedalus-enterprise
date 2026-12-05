@@ -37,7 +37,7 @@ import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
 import { 附件of } from "@/lib/follow-attach-kind";
@@ -631,7 +631,7 @@ export default function FollowUpForm({
       method: 对得上的方式(v.type, v.method),
       initiator: v.initiator ?? null,
       title: v.title,
-      content: v.content,
+      content: v.content ?? "",
       status: v.status,
       durationMinutes: v.durationMinutes ?? null,
       occurredAt: v.occurredAt.toISOString(),
@@ -712,7 +712,7 @@ export default function FollowUpForm({
     const 计划方式 = 方式名 ?? FOLLOW_TYPE_MAP[v.type]?.label ?? "电话沟通";
     const 下次 = v.下次回访 as ReturnType<typeof dayjs> | null | undefined;
     const res = await saveFollowUp({
-      customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content, status: v.status ?? "已完成",
+      customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content ?? "", status: v.status ?? "已完成",
       durationMinutes: v.durationMinutes ?? null, occurredAt: v.occurredAt.toISOString(), contactId: v.contactId ?? null, participants: v.participants ?? null,
       projectId: v.projectId, 售后回访: true, ...(附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       sourceText: extras ? aiText : null,
@@ -757,7 +757,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const r = await 记项目沟通Action(v.projectId, {
-      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content, occurredAt: v.occurredAt.toISOString(),
+      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
@@ -824,6 +824,8 @@ export default function FollowUpForm({
   const 复制 = useSameCustomerCopy(读同客户上一条, customerId, 内容, open && !record?.id);
   const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
   const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
+  // K-03：新建沟通挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂附件仍必填；服务端 saveFollowUp 同口径
+  const 内容可空 = !record?.id && 附件们.length > 0 && !不算沟通的类型.includes(type);
   const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
@@ -986,7 +988,7 @@ export default function FollowUpForm({
               </Col>
             )}
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={[requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1048,7 +1050,7 @@ export default function FollowUpForm({
             </>)}
             <Col span={24}>
               <Form.Item label="截图 / 录音" extra="可不传，保存后挂在这条沟通上；也可以直接粘贴截图">
-                <选沟通附件 文件们={附件们} on改={(x) => { set附件们(x); 改了收错(); 记改(); }} />
+                <选沟通附件 文件们={附件们} on改={(x) => { set附件们(x); 改了收错(); 记改(); if (form.getFieldError("content").length) window.setTimeout(() => void form.validateFields(["content"]).catch(() => {}), 0); }} />
               </Form.Item>
             </Col>
             <Col span={24} style={{ marginBottom: 12 }}>
@@ -1147,7 +1149,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={[requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>

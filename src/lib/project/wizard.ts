@@ -170,11 +170,11 @@ export function 规整项目(p: 向导项目, 默认负责人: string): 规整�
  */
 export function 规整沟通(
   f: 向导跟进,
-  opt: { 要下一步: boolean; now?: Date; 叫法?: string; 要下一步文字?: boolean },
+  opt: { 要下一步: boolean; now?: Date; 叫法?: string; 要下一步文字?: boolean; /** 这条带了待传附件（K-03）：文字可留空，存成空串；没带仍必填 */ 内容可空?: boolean },
 ): 规整好的沟通 | { error: string } {
   const now = opt.now ?? new Date(), 叫 = opt.叫法 ?? "";
   if (!首条能记的.includes(f.type)) return { error: `${叫}跟进的类型「${f.type}」不能选` };
-  if (!hasVisibleText(f.content)) return { error: `请填写${叫}跟进的沟通内容` };
+  if (!hasVisibleText(f.content) && !(opt.内容可空 && typeof f.content === "string")) return { error: `请填写${叫}跟进的沟通内容` };
   const occurredAt = parseDateInput(f.occurredAt);
   if (!occurredAt) return { error: `${叫}跟进的时间格式不正确` };
   if (occurredAt.getTime() > now.getTime() + 60_000) return { error: `${叫}跟进的时间不能在未来` };

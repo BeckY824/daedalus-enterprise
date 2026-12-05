@@ -2100,7 +2100,7 @@ export default function ProjectDetail({
                 值={f.content}
                 能改={p.企业版 && 能改这条(f)}
                 多行
-                显示={(v) => <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{v}</div>}
+                显示={(v) => <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{空显(v)}</div>}
                 存={(v) => 存沟通正文(f, v)}
                 编辑器={({ 草稿, set草稿, 忙 }) => (<>
                   <Input.TextArea aria-label="沟通内容" autoFocus autoSize={{ minRows: 3, maxRows: 14 }} disabled={忙} value={草稿} onChange={(e) => set草稿(e.target.value)} />
@@ -3032,7 +3032,8 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   */
   const 错们: [格: string, 话: string | null][] = [
     ["发起主体", 主体们 && !发起 ? "请选发起主体" : null],
-    ["沟通内容", !content.trim() ? "请填写这次沟通的内容" : null],
+    // K-03：挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂仍必填
+    ["沟通内容", !content.trim() && !附件们.length ? "请填写这次沟通的内容" : null],
     ["卡点原因", 卡点默认 && 卡点类型 !== "暂无卡点" && !卡点原因.length ? 缺原因话 : null],
     ["下一步计划", !p.组员记沟通 && !售后 && !下一步文字.trim() ? "请写下一步计划" : null],
     ["下一步时间", !p.组员记沟通 && !售后 && p.要下一步 && !下一步时间 ? "请填下一步时间" : null],
@@ -3213,7 +3214,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           </div>
         )}
         <div data-fk="沟通内容">
-          <格标签 名="沟通内容" 必填 />
+          <格标签 名="沟通内容" 必填={!附件们.length} />
           <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
