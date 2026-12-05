@@ -1727,7 +1727,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect(await prisma.entLeadAssign.count({ where: { projectId: r.id, byUserId: "system" } })).toBe(1);
     expect(await 超时转扫一遍(京("2026-11-20 14:31"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 0 });
     expect(await 链(r.id)).toMatchObject({ anchorAt: t, holderId: 乙.id, since: 京("2026-11-20 14:30"), transfers: 1, tried: JSON.stringify([甲.id]), stoppedAt: null });
-    // 接手人按被分配算，仍 1 小时 / 30 分钟（E-570：4 个工作小时只给链上第一位）
+    // 接手人同样 30 / 60 / 90（E-843：自建 / 自领与分配同一把尺子，没有 4 小时自助步）
     expect(await 超时转扫一遍(京("2026-11-20 14:59"))).toMatchObject({ 提醒: 0 });
     expect(await 超时转扫一遍(京("2026-11-20 15:00"))).toMatchObject({ 提醒: 1 });
     expect(await 超时转扫一遍(京("2026-11-20 15:30"))).toMatchObject({ 提醒: 1 });

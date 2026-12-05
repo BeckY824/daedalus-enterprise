@@ -8,7 +8,6 @@
  * xlsx 夹具由 tests/fixtures/r2-data-make.py 用 openpyxl 生成。
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { businessValueOf } from "@/lib/business-clock";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
@@ -272,8 +271,8 @@ describe("日期列的各种写法", () => {
   });
 
   it("月末、跨年：12 月 31 日、1 月 1 日原样", () => {
-    expect(认日期("2026-12-31")?.getTime()).toBe(businessValueOf("2026-12-31"));
-    expect(认日期("2027/1/1")?.getTime()).toBe(businessValueOf("2027-01-01"));
+    expect(认日期("2026-12-31")?.getTime()).toBe(Date.parse("2026-12-31T00:00:00+08:00"));
+    expect(认日期("2027/1/1")?.getTime()).toBe(Date.parse("2027-01-01T00:00:00+08:00"));
   });
 
   it("美式 9/19/2026、没年份的 9月19日：认不出，留空并标出（不猜）", async () => {
