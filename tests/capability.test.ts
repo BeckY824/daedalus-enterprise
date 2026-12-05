@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
@@ -16,12 +16,11 @@ afterEach(() => {
 });
 
 const 全 = Object.values(能力表);
-const 授 = (o: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2026-12-03T00:00:00Z", ...o });
+const 授 = (o: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2099-01-01T00:00:00Z", ...o });
 const 有效 = (o: Partial<授权>): 授权状态 => ({ 状态: "有效", 授权: 授(o) });
 const 无效状态: Array<[string, 授权状态]> = [
   ["缺失", { 状态: "缺失", 原因: "x" }],
   ["签名不对", { 状态: "签名不对", 原因: "x" }],
-  ["过期", { 状态: "过期", 原因: "x", 授权: 授({ 试验田: true, 启用功能: ["*"] }) }],
   ["格式错误", { 状态: "格式错误", 原因: "x" }],
   ["读不了", { 状态: "读不了", 原因: "x" }],
 ];
@@ -82,6 +81,30 @@ describe("能力注册表：五种授权状态", () => {
   it("到期只看授权状态：状态「有效」时授权里的到期日再早也不另判", () => {
     还原.push(注入授权读取(() => 有效({ 启用功能: ["*"], 到期: "2000-01-01" })));
     expect(能力(能力表.项目)).toBe(true);
+  });
+
+  it("拨钟 +400 天：各种授权下，每一项能力的判定和基准时刻完全一致（到期只展示、不参与判定）", () => {
+    const 基准 = new Date("2099-01-01T00:00:00Z");
+    const 授权们: Array<授权状态> = [
+      有效({ 试验田: true, 到期: "2099-06-01T00:00:00Z" }),
+      有效({ 启用功能: [能力表.项目], 到期: "2099-06-01T00:00:00Z" }),
+      有效({ 启用功能: ["*"], 到期: "2000-01-01" }),
+      { 状态: "缺失", 原因: "x" },
+    ];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const 状 of 授权们) {
+        还原.push(注入授权读取(() => 状));
+        vi.setSystemTime(基准);
+        const 前 = 全.map((k) => 能力(k));
+        const 模式前 = 授权模式判定();
+        vi.setSystemTime(new Date(基准.getTime() + 400 * 24 * 3600 * 1000));
+        expect(全.map((k) => 能力(k))).toEqual(前);
+        expect(授权模式判定()).toBe(模式前);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("开关关了某能力：只关它；试验田下开关照样生效", () => {

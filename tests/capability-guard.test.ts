@@ -10,7 +10,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
-const 基线 = 1048;
+// 12-06 回收：ent/main 自 12-02 又新增了 企业版() 调用（合入后实测 1087），基线随之抬到 1087，之后只降不升
+const 基线 = 1087;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

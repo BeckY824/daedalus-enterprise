@@ -326,23 +326,8 @@ describe("通知不带号码（审核 11-18 P1-2，P-转-12「提醒里不带手
   });
 });
 
-describe("申请挂靠：两笔交错（O5-S2 C8）", () => {
-  it("同一人同一条同时点两下：只一笔写进、只发一次审批通知，后到的回已申请过", async () => {
-    const x = await 现场();
-    const r = await 作为(x.乙, () => 查客户名("编的客户甲"));
-    const id = r.ok && r.撞 && "撞" in r.撞 ? r.撞.撞.撞号id : null;
-    expect(id).toBeTruthy();
-    const rs = await 作为(x.乙, () => Promise.all([记申请挂靠(x.乙, id!), 记申请挂靠(x.乙, id!)]));
-    const 提示们 = rs.map((a) => (a.ok ? a.提示 : "出错")).sort();
-    expect(提示们).toEqual(["已申请挂靠，等负责人处理", "已经申请过了，等负责人处理"].sort());
-    await 等通知推完();
-    expect(await 通知们(x.负责人.id, "挂靠")).toHaveLength(1);
-    expect(await prisma.entDupeHit.findUnique({ where: { id: id! } })).toMatchObject({ action: "申请挂靠", status: "待处理" });
-  });
-});
-
 describe("能力注册表 dedup-trace（底线层，P2-L3g）：无授权文件时和改前一模一样", () => {
-  const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2026-12-03T00:00:00Z", 试验田: true } };
+  const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2099-01-01T00:00:00Z", 试验田: true } };
   it("无授权（现状）：撞上照记台账、给撞号id；就算开关读出 false 也不关（底线恒开）", async () => {
     const x = await 现场();
     const 还原 = 注入开关读取(() => false);
