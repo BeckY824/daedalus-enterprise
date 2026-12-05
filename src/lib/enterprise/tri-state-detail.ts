@@ -23,9 +23,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
+import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
@@ -228,42 +228,48 @@ export const 冷项目看沟通条数 = 50;
  * 这几个项目里冷了的：项目 id → 没动静的天数（C11）。三态关着回空、不查库；调用方只在客户活跃时调。
  * 只认线索 / 商机阶段、没结局、没进公海、没删的。一句 SQL：项目行（建档、最近换节点）和每个项目最近几条沟通并在一起读回来
  */
-export async function 读冷项目(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: readonly string[]): Promise<Record<string, number>> {
+export async function 读冷项目(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: 判定词表): Promise<Record<string, number>> {
   if (!projectIds.length) return {};
   const 规则 = await 生效组织规则();
   if (!(await 三态开着(规则))) return {};
+  const 词们 = 占位词 ?? await 页面占位词();
+  // E-864 / E-848：新门槛启用后只带录音 / 聊天记录文件的沟通也算动静（和客户钟同一把尺）；没启用 = 老条件、不查附件表
+  const 沟通条件 = 词们.首条 ? `AND (f.content <> '' OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a."followUpId" = f.id))` : "";
+  type 沟通行 = { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown; fid?: string };
   const 问 = projectIds.map(() => "?").join(", ");
   const 合格 = `p.id IN (${问}) AND p."phase" IN ('线索', '商机') AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."deletedAt" IS NULL`;
-  const 行们 = await prisma.$queryRawUnsafe<{ t: string; id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
+  const 行们 = await prisma.$queryRawUnsafe<(沟通行 & { t: string })[]>(
     `SELECT 'p' AS t, p.id AS id, p."createdAt" AS a,
-  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup
+  (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup, NULL AS fid
 FROM "Project" p WHERE ${合格}
 UNION ALL
-SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src, x.dup AS dup FROM (
-  SELECT fp."projectId" AS pid, f."occurredAt" AS at, f."createdAt" AS cat, f.content AS content,
+SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src AS src, x.dup AS dup, x.fid AS fid FROM (
+  SELECT fp."projectId" AS pid, f.id AS fid, f."occurredAt" AS at, f."createdAt" AS cat, f.content AS content,
     EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
     EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup,
     ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId" JOIN "Project" p ON p.id = fp."projectId"
-  WHERE ${合格} AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")}
+  WHERE ${合格} AND f."deletedAt" IS NULL ${沟通条件} AND ${不是同号留痕SQL("f")}
 ) x WHERE x.rn <= ${冷项目看沟通条数}`,
     ...projectIds, ...projectIds,
   );
-  const 词们 = 占位词 ?? await 页面占位词();
   const 今 = 现在.getTime();
   const 项目 = new Map<string, number[]>();
   const 看过 = new Map<string, number>();
   /** 每个项目最近一条有效沟通的生效时刻 */
   const 有效沟通 = new Map<string, number>();
-  const 收 = (x: { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }) => {
+  const 附们 = new Map<string, 沟通附件>();
+  const 载附 = async (们: readonly 沟通行[]) => { for (const [k, v] of await 读沟通附件们(们.map((x) => x.fid).filter((x): x is string => !!x), 词们)) 附们.set(k, v); };
+  const 收 = (x: 沟通行) => {
     const 写入 = 转时刻(x.b);
     if (写入 === null) return;
     const 日期 = 转时刻(x.a);
     const t = 沟通生效时刻(日期 === null ? null : new Date(日期), new Date(写入)).getTime();
     if (t > 今 + 生效时刻余量) return;
-    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入 })) return;
+    if (!有内容的沟通(x.content, { 占位词: 词们, AI生成: Number(x.src) === 1 || x.src === true, 重复上一条: Number(x.dup) === 1, 写入, 附件: x.fid ? 附们.get(x.fid) : undefined })) return;
     有效沟通.set(x.id, Math.max(有效沟通.get(x.id) ?? t, t));
   };
+  await 载附(行们.filter((x) => x.t === "f"));
   for (const x of 行们) {
     if (x.t === "p") 项目.set(x.id, [x.a, x.b].map(转时刻).filter((t): t is number => t !== null && t <= 今));
     else {
@@ -275,14 +281,15 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   for (const [id, n] of 看过) {
     if (n < 冷项目看沟通条数 || 有效沟通.has(id)) continue;
     for (let 跳 = n; !有效沟通.has(id); 跳 += 200) {
-      const 往前 = await prisma.$queryRawUnsafe<{ id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown }[]>(
-        `SELECT fp."projectId" AS id, f."occurredAt" AS a, f."createdAt" AS b, f.content AS content,
+      const 往前 = await prisma.$queryRawUnsafe<沟通行[]>(
+        `SELECT fp."projectId" AS id, f.id AS fid, f."occurredAt" AS a, f."createdAt" AS b, f.content AS content,
     EXISTS (SELECT 1 FROM "FollowUpSource" s WHERE s."followUpId" = f.id) AS src,
     EXISTS (SELECT 1 FROM "EntFollowUpDup" d WHERE d."followUpId" = f.id) AS dup
   FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
-  WHERE fp."projectId" = ? AND f."deletedAt" IS NULL AND ${不是同号留痕SQL("f")} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
+  WHERE fp."projectId" = ? AND f."deletedAt" IS NULL ${沟通条件} AND ${不是同号留痕SQL("f")} ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC LIMIT 200 OFFSET ${跳}`,
         id,
       );
+      await 载附(往前);
       for (const x of 往前) 收(x);
       if (往前.length < 200) break;
     }
