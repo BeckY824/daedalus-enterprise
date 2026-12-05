@@ -3,6 +3,7 @@
  * 新建五类、撞了已有客户的号整条跳过（M-导入-29）、本批同号并入、重跑不重复、三方比对 / 冲突、本地已删、结单日期、负责人退回、分段续写。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -49,7 +50,7 @@ const 跟进表 = () =>
   ]);
 
 /** 表里只写日期 = 本地那天零点 */
-const 本地日 = (d: string) => new Date(`${d}T00:00:00`);
+const 本地日 = (d: string) => new Date(businessValueOf(d)); // 导入读的是表格里的日期串，这里按同一业务钟推算期望
 
 const 我 = { id: "tester-id", name: "测试员" };
 let 张伟 = "";
@@ -95,7 +96,7 @@ describe("首次导入", () => {
     expect(c1).toMatchObject({ phone: "13800000001", salesOwnerId: 张伟, remark: "老客户" });
     expect(c1.extra?.level).toBe("A");
     // 最近跟进 = 原系统最新那条，不是导入这一天
-    expect(c1.lastFollowAt).toEqual(new Date("2025-07-01T15:00:00"));
+    expect(c1.lastFollowAt).toEqual(new Date(businessValueOf("2025-07-01") + 15 * 3_600_000));
 
     const p1 = await prisma.contact.findFirstOrThrow({ where: { name: "王经理" } });
     expect(p1).toMatchObject({ customerId: c1.id, position: "采购", phone: "13700000001" });
@@ -110,7 +111,7 @@ describe("首次导入", () => {
 
     const f1 = await prisma.followUp.findFirstOrThrow({ where: { content: "聊了报价" } });
     expect(f1).toMatchObject({ customerId: c1.id, opportunityId: o1.id, ownerId: 张伟 });
-    expect(f1.occurredAt.toISOString()).toBe(new Date("2025-06-01T10:00:00").toISOString());
+    expect(f1.occurredAt.toISOString()).toBe(new Date(businessValueOf("2025-06-01") + 10 * 3_600_000).toISOString());
 
     expect(await prisma.entExternalRef.count()).toBe(9);
     expect(await prisma.entImportRow.count({ where: { batchId: id, kind: "create" } })).toBe(9);

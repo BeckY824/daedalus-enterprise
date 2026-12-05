@@ -8,6 +8,7 @@
  * xlsx 夹具由 tests/fixtures/r2-data-make.py 用 openpyxl 生成。
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
@@ -20,7 +21,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 造本人, 本地 } from "./r2-data-helpers";
+import { 造本人 } from "./r2-data-helpers";
 import { 预览导入, 执行导入, 撤销批次, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
@@ -271,8 +272,8 @@ describe("日期列的各种写法", () => {
   });
 
   it("月末、跨年：12 月 31 日、1 月 1 日原样", () => {
-    expect(认日期("2026-12-31")?.getTime()).toBe(本地(2026, 12, 31).getTime());
-    expect(认日期("2027/1/1")?.getTime()).toBe(本地(2027, 1, 1).getTime());
+    expect(认日期("2026-12-31")?.getTime()).toBe(businessValueOf("2026-12-31"));
+    expect(认日期("2027/1/1")?.getTime()).toBe(businessValueOf("2027-01-01"));
   });
 
   it("美式 9/19/2026、没年份的 9月19日：认不出，留空并标出（不猜）", async () => {
