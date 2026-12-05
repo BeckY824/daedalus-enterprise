@@ -229,10 +229,12 @@ async function 归类返回(v: unknown, 是路由: boolean): Promise<记录> {
   }
   return { 实际: "放行", 细节: `回 ${(JSON.stringify(v) ?? String(v)).slice(0, 120)}` };
 }
-/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / Prisma 参数错 / 参数错 / 其他 */
+/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / 看不到 / Prisma 参数错 / 参数错 / 其他 */
 function 原因分类(r: { 实际: string; 细节: string }): string | undefined {
   if (r.实际 !== "400") return undefined;
   if (r.细节.startsWith("【挡住】")) return "挡住";
+  // 可见性门挡住（看不到 / 找不到 / 无权查看）：和「参数错」分开单列，按报错文案判
+  if (/看不到|找不到|不存在或无权|无权查看/.test(r.细节)) return "看不到";
   if (r.细节.startsWith("抛 Prisma 参数错")) return "Prisma 参数错";
   if (/^(400|422) /.test(r.细节) || /^(抛|回) (?!\{)/.test(r.细节)) return "参数错";
   return "其他";
