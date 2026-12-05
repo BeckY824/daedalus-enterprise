@@ -5,6 +5,7 @@
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -324,7 +325,7 @@ describe("本人记的沟通截图收紧（E-613 审查）：不在名单里的�
     expect(第一.被遮?.条数).toBe(1);
     expect(第一.被遮?.创建人).toBe(true);
     const 末 = 第一.rows[49];
-    const 第二 = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k, { occurredAt: new Date(末.occurredAt).toISOString(), id: 末.id }));
+    const 第二 = await 作为(创销, () => 客户沟通汇总({ id: 创销, role: "SALES" }, k, { occurredAt: new Date(businessValueOf(末.occurredAt)).toISOString(), id: 末.id }));
     expect(第二.rows.length).toBe(5);
     expect(第二.hasMore).toBe(false);
     expect(第二.被遮).toBeUndefined();

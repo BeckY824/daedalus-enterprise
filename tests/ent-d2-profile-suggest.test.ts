@@ -8,6 +8,7 @@
  *   - 确认落库（做项目卡 → 改项目画像）：只写勾上的；非负责人确认被拒、库里不动
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 import fs from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
@@ -672,7 +673,7 @@ describe("取建议、确认落库（真库）", () => {
         expect(一[0].at.getTime()).toBeGreaterThanOrEqual(前 - 1000);
         const d = JSON.parse(一[0].detail!);
         expect(d).toMatchObject({ 项目: 项目id, 项目名: "QA项目", 撤销人: 乙.id, 撤销人名: "乙", 方式: "逐项", 项们: [{ 键: "priceSense", 名: "价格感知", 从: ["价格认可"], 退回: [] }] });
-        expect(new Date(d.撤销于).getTime()).toBe(一[0].at.getTime());
+        expect(businessValueOf(d.撤销于)).toBe(一[0].at.getTime());
         await 撤回画像卡(我(), r.撤销 as never);
         const 二 = await prisma.auditLog.findMany({ where: { action: "ai_undo" }, orderBy: { at: "asc" } });
         expect(二).toHaveLength(2);

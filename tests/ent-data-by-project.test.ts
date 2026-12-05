@@ -7,20 +7,24 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { resetDb } from "./reset";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 
 let 王: { id: string }, 李: { id: string }, 客户: { id: string };
 
-/** 上个月（已过完，按天铺不会被「只铺到今天」截短） */
+/** 上个月（已过完，按天铺不会被「只铺到今天」截短）。全用毫秒数构造，不走 new Date(串 / 年月日)：日期是从今天算出来的、不是写死的 */
 const 上月 = () => {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
+  const d = businessDayjs().startOf("month").subtract(1, "month");
   const p = (n: number) => String(n).padStart(2, "0");
-  const 前缀 = `${d.getFullYear()}-${p(d.getMonth() + 1)}`;
-  const 末 = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-  return { 日: (n: number) => new Date(`${前缀}-${p(n)}T10:00:00`), from: new Date(d.getFullYear(), d.getMonth(), 1), to: 末, 前缀 };
+  const 前缀 = d.format("YYYY-MM");
+  const 下月初 = businessValueOf(`${d.add(1, "month").format("YYYY-MM")}-01`);
+  return {
+    日: (n: number) => new Date(businessValueOf(`${前缀}-${p(n)}`) + 10 * 3_600_000),
+    from: new Date(businessValueOf(`${前缀}-01`)),
+    to: new Date(下月初 - 1),
+    前缀,
+  };
 };
 
 async function 建(o: { name: string; ownerId: string; phase: string; node: string; result?: string; amount?: number; currency?: string; createdAt?: Date; closedAt?: Date; pooledAt?: Date }) {

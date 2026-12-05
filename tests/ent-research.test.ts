@@ -12,6 +12,7 @@
  *   6. 背调一次 的闸门顺序：只读的不跑也不占次数；超次 / 客户在跑直接拒；首页（不带客户）只查次数
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -302,10 +303,11 @@ describe("每人每天 10 次、同一客户一把锁（ent-limits.ts）", () =>
   it("上限是常量 10；数的是今天（北京日）跑完的 ai_use/research", async () => {
     expect(每人每天背调上限).toBe(10);
     桩.库.auditLog.count.mockResolvedValue(3);
-    const now = Date.parse("2026-11-12T17:30:00Z"); // 北京 11-13 01:30
+    const now = 北京时刻("2026-11-13 01:30").getTime(); // 北京 11-13 01:30
+    const 零点 = 北京时刻("2026-11-13");
     expect(await 今天还剩("s", now)).toBe(7);
-    expect(北京今天零点(now).toISOString()).toBe("2026-11-12T16:00:00.000Z");
-    expect(桩.库.auditLog.count).toHaveBeenCalledWith({ where: { userId: "s", action: "ai_use", entityId: "research", at: { gte: new Date("2026-11-12T16:00:00.000Z") } } });
+    expect(北京今天零点(now).toISOString()).toBe(零点.toISOString());
+    expect(桩.库.auditLog.count).toHaveBeenCalledWith({ where: { userId: "s", action: "ai_use", entityId: "research", at: { gte: 零点 } } });
   });
 
   it("跑完 9 次：再占一次行；同时再点一次（在跑的也算）就超；放了以后又能占", async () => {
