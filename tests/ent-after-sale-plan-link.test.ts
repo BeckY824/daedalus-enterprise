@@ -6,6 +6,7 @@
  * 普通计划（不带 afterSaleProjectId）照旧。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -42,7 +43,7 @@ const 项目 = async (customerId: string, ownerId: string, extra: Record<string,
 const 交付 = (customerId: string, ownerId: string) => 项目(customerId, ownerId, { phase: "订单", node: "交付", result: "交付结清" });
 /** 北京今天那一刻（到期提醒按北京日历） */
 const 今天 = beijingDay(new Date());
-const 今早 = new Date(`${今天}T10:00:00+08:00`);
+const 今早 = new Date(businessValueOf(今天) + 10 * 3_600_000);
 const 计划 = async (customerId: string, ownerId: string, afterSaleProjectId: string | null) =>
   (await prisma.followPlan.create({ data: { subject: `回访计划${customerId}`, plannedAt: 今早, plannedOn: 今天, method: "电话沟通", customerId, ownerId, afterSaleProjectId } })).id;
 

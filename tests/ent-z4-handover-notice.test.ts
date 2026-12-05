@@ -16,11 +16,11 @@ import { 钟上三态提醒, 钟上交接挂起兜底, 交接兜底水位键 } f
 import { 离职交接中的 } from "@/lib/enterprise/tri-state-db";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
-import { beijingDay } from "@/lib/business-clock";
+import { beijingDay, businessValueOf } from "@/lib/business-clock";
 
 let 系统: string, 离职: string, 接手: string;
 const 今天 = beijingDay(new Date());
-const 八点 = new Date(`${今天}T08:10:00+08:00`);
+const 八点 = new Date(businessValueOf(今天) + 8 * 3_600_000 + 10 * 60_000);
 const 早 = (天: number) => new Date(Date.now() - 天 * 86_400_000);
 const 规则 = (三态开: boolean): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: 三态开 } });
 const 兜底们 = () => prisma.entNotice.findMany({ where: { userId: 系统, dedupeKey: { startsWith: "tri-handover-stuck:" } } });
@@ -81,7 +81,7 @@ describe("Z4 交接挂起兜底不受三态开关影响", () => {
     expect(await 兜底们()).toHaveLength(0);
     await prisma.entHandover.updateMany({ data: { createdAt: 早(40) } });
     await setSetting(交接兜底水位键, "");
-    expect(await 钟上交接挂起兜底(new Date(`${今天}T07:30:00+08:00`))).toBeNull();
+    expect(await 钟上交接挂起兜底(new Date(businessValueOf(今天) + 7 * 3_600_000 + 30 * 60_000))).toBeNull();
     expect(await 兜底们()).toHaveLength(0);
   });
 

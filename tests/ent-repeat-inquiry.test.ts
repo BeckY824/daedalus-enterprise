@@ -111,7 +111,7 @@ async function 同事客户(owner: string): Promise<{ id: string; 号: string; �
   return { id: c.id, 号, 王: 王.id, 旧: 旧.id };
 }
 /** 北京某天某时刻的毫秒数（不用 new Date(串)：固定日期按「今天」推算，不写死日历日） */
-const 北京时刻 = (day: string, 时 = 0, 分 = 0) => businessValueOf(day) + 时 * 3_600_000 + 分 * 60_000;
+const 北京毫秒 = (day: string, 时 = 0, 分 = 0) => businessValueOf(day) + 时 * 3_600_000 + 分 * 60_000;
 /** 沟通发生在 3 天前的 10:00（北京）：相对「今天」推算，什么时候跑都在过去、在默认窗口内 */
 const 沟通日 = 加天(beijingDay(new Date()), -3);
 const 沟通 = (补: Partial<查重领取沟通> = {}): 查重领取沟通 => ({ type: "PHONE", content: "老客户来电问新一期报价", occurredAt: `${沟通日} 10:00`, ...补 });
@@ -955,7 +955,7 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
       沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "内贸",
       客户负责人: { id: 外贸甲.id, 名: 外贸甲.name }, 交的人: { id: 市场.id, 名: 市场.name },
     });
-    expect(businessValueOf(记.沟通.时间)).toBe(北京时刻(沟通日, 10));
+    expect(businessValueOf(记.沟通.时间)).toBe(北京毫秒(沟通日, 10));
     expect(Date.now() - businessValueOf(记.交的时间)).toBeLessThan(60_000);
     expect(记.通知了.类别).toBe("销售管理");
     expect(记.通知了.人.map((x) => x.名).sort()).toEqual([内销管.name, 总管.name].sort());
@@ -1239,7 +1239,7 @@ describe("项目列表按原始客户编号搜（检索读字段）：这一支�
 describe("三态照现状（E-213 第一节 1）：出口 C 的四样动静都重开倒计时，额度只认那条有效沟通回满", () => {
   const 今天 = beijingDay(new Date());
   const 前 = (n: number) => 加天(今天, -n);
-  const 那天 = (n: number) => new Date(北京时刻(前(n), 10));
+  const 那天 = (n: number) => new Date(北京毫秒(前(n), 10));
   const 今天沟通 = (content: string) => 沟通({ content, occurredAt: `${今天} 00:00` });
 
   beforeEach(async () => {

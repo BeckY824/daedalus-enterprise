@@ -23,5 +23,7 @@ export function 北京日(时刻: Date): string {
 export function 北京时刻(串: string): Date {
   const [日, 时分 = "00:00"] = 串.replace("T", " ").split(" ");
   const [时, 分 = 0, 秒 = 0] = 时分.split(":").map(Number);
-  return new Date(businessValueOf(日) + 时 * 3_600_000 + 分 * 60_000 + 秒 * 1000);
+  const 毫秒 = businessValueOf(日) + 时 * 3_600_000 + 分 * 60_000 + 秒 * 1000;
+  if (!Number.isFinite(毫秒)) throw new Error(`北京时刻 解析不出来：${JSON.stringify(串)}`);
+  return new Date(毫秒);
 }

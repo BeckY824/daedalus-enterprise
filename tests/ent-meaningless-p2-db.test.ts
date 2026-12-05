@@ -51,7 +51,7 @@ import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
 import { 重算无效标记, 记无效标记, 记重复标记, 未计入原因们, 只算有效, 只算无效, 沟通没删, 成员表有效沟通 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { beijingDay } from "@/lib/business-clock";
+import { beijingDay, businessValueOf } from "@/lib/business-clock";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 
 /*
@@ -216,7 +216,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
     const 前 = Date.now();
     expect(跑().结果).toBe("已写入");
     const 一 = 读()!;
-    expect(new Date(一).getTime()).toBeGreaterThanOrEqual(前 - 1000);
+    expect(businessValueOf(一)).toBeGreaterThanOrEqual(前 - 1000);
     expect(跑().结果).toBe("已存在，未覆盖");
     expect(读()).toBe(一);
     await new Promise((r) => setTimeout(r, 20));

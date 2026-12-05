@@ -7,6 +7,7 @@
  *   开关关：照旧建商机
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({ 开: true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -126,7 +127,7 @@ describe("项目模式", () => {
     expect([一.phase, 一.node, 一.result, 一.amount]).toEqual(["商机", "方案敲定", null, 120000]);
     expect(一.closedAt).toBeNull();
     // 预计成交日期落项目上（10-27 从客户挪到项目），不再塞备注
-    expect(一.expectedDealAt).toEqual(new Date("2025-09-01T00:00:00"));
+    expect(一.expectedDealAt).toEqual(new Date(businessValueOf("2025-09-01")));
     expect(一.remark ?? "").not.toContain("预计成交");
     expect(一.logs).toHaveLength(1);
     expect(一.logs[0]).toMatchObject({ toPhase: "商机", toNode: "方案敲定", toResult: null });
@@ -134,11 +135,11 @@ describe("项目模式", () => {
 
     const 流失 = await 项目("老客户回访");
     expect([流失.phase, 流失.node, 流失.result]).toEqual(["线索", "潜客培育", "线索流失"]);
-    expect(流失.closedAt).toEqual(new Date("2025-03-05T00:00:00"));
+    expect(流失.closedAt).toEqual(new Date(businessValueOf("2025-03-05")));
     // 订单阶段的节点 + 状态列说输单：统一标成异常状态、停在原订单节点，不退回商机；类别留空，导完补
     const 丢 = await 项目("去年标书");
     expect([丢.phase, 丢.node, 丢.result, 丢.exceptionCategoryId]).toEqual(["订单", "生产备货", "异常状态", null]);
-    expect(丢.closedAt).toEqual(new Date("2025-04-01T00:00:00"));
+    expect(丢.closedAt).toEqual(new Date(businessValueOf("2025-04-01")));
     expect(丢.logs[0]).toMatchObject({ toPhase: "订单", toNode: "生产备货", toResult: "异常状态" });
     expect(报告.问题).toContainEqual(expect.objectContaining({ 外部ID: "O5", 级别: "提醒", 说明: expect.stringContaining("异常类别导完") }));
     // 商机阶段的输单照旧是丢单，停在原节点
