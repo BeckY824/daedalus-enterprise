@@ -120,6 +120,17 @@ describe("服务端拦（不只是藏按钮）", () => {
     当(销售经理);
     await expect(企业版导入概况()).rejects.toThrow("只有总管理能做企业版导入");
   });
+  it("成员下拉只列能当负责人的；停用同事的历史批次人名仍在", async () => {
+    const 裸 = await prisma.user.create({ data: { email: "bare@x", name: "裸账号", role: "SALES", password: "x", active: true } });
+    const 停 = await prisma.user.create({ data: { email: "off@x", name: "已停用", role: "SALES", password: "x", active: false } });
+    await prisma.entMember.create({ data: { userId: 停.id, bizRole: "sales" } });
+    await prisma.entImportBatch.create({ data: { source: "excel", kind: "full", status: "done", userId: 停.id } });
+    当(总管);
+    const 概况 = await 企业版导入概况();
+    expect(概况.成员们.map((u) => u.id).sort()).toEqual([老板, 总管, 销售经理, 市场, 销售, 另一销售, 没角色].sort());
+    expect(概况.批次们.map((b) => b.人名)).toContain("已停用");
+    expect(概况.成员们.some((u) => u.id === 裸.id || u.id === 停.id || u.id === 管员 || u.id === 账号ADMIN)).toBe(false);
+  });
 });
 
 describe("新建客户的负责人", () => {
