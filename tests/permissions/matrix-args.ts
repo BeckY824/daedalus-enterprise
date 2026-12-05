@@ -30,6 +30,8 @@ export const 字典夹具 = [{ kind: "recycle", name: "测试" }, { kind: "inval
  * 确认 / 拒收只有接手人能做，撤回只有发起人或总管理能做，改接手人只有发起的负责人本人能做；每个入口只登记这一组入参
  */
 export const 交接夹具 = { id: "ho_perm", 客户: "c_perm_ho", 发起: "p_sales", 接手: "p_mgr", 改给: "p_boss" } as const;
+/** 分配公海要一位在客户公海里的客户（CustomerPool 行 + 原负责人销售（Customer 必填负责人）），分给销售（B2-8i）；每个入口只登记这一组入参 */
+export const 公海夹具 = { 客户: "c_perm_pool", 分给: "p_mgr" } as const;
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
@@ -38,6 +40,8 @@ const D = "动作 app/(app)/customers/[id]/actions.ts#";
 const CM = "动作 app/(app)/projects/commission-actions.ts#";
 const H = "动作 app/(app)/customers/handover-actions.ts#";
 const R = "动作 app/(app)/projects/relate-actions.ts#";
+const M = "动作 app/(app)/customers/merge-actions.ts#";
+const PL = "动作 app/(app)/customers/pool-actions.ts#";
 
 export const 入参表: Record<string, unknown[]> = {
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
@@ -61,6 +65,9 @@ export const 入参表: Record<string, unknown[]> = {
   [`${H}拒收交接`]: [交接夹具.id],
   [`${H}撤回交接`]: [交接夹具.id],
   [`${H}改接手人`]: [交接夹具.id, 交接夹具.改给],
+  // 给项目换客户：项目 pj_perm 从 c_perm 换到另一位同负责人的客户（销售本人名下两位客户之间换，P-转-01 的本人范围）
+  [`${M}给项目换客户`]: [项, 关联客户夹具.加],
+  [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
   [`${D}deleteContact`]: [夹具.联系人],
   [`${D}deleteTask`]: [夹具.待办],
   [`${D}toggleTask`]: [夹具.待办, true],
