@@ -210,7 +210,7 @@ describe("服务端：谁能改、几时能改", () => {
 });
 
 describe("下一步跟着改", () => {
-  const 后天 = () => dayjs().add(2, "day").format("YYYY-MM-DD");
+  const 后天 = () => businessDayjs().add(2, "day").format("YYYY-MM-DD");
   it("负责人最近记的那条：项目上的下一步、这条的下一步时间一起换，留痕；不是最近一条带下一步只丢下一步、内容照存", async () => {
     const 早 = await 记一条({ content: "早的那条" });
     await 记于(早, 5);
@@ -261,12 +261,12 @@ describe("项目详情交给界面的", () => {
     return 载.props.p.followUps.find((f) => f.id === id);
   };
   it("我记的 30 分钟内给 本人可改到 和（最近一条）下一步；过了不给；别人看不给；改过标已修改", async () => {
-    const id = await 记一条({ 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    const id = await 记一条({ 下一步时间: businessDayjs().add(3, "day").format("YYYY-MM-DD") });
     await 记于(id, 10);
     const 记时 = (await raw.followUp.findUniqueOrThrow({ where: { id } })).createdAt;
     const r = await 行(id);
     expect(r?.本人可改到).toBe(本人可改到(记时).toISOString());
-    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: `${dayjs().add(3, "day").format("YYYY-MM-DD")} 08:30` }); // F-062：回显带钟点，纯日期 = 08:30
+    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: `${businessDayjs().add(3, "day").format("YYYY-MM-DD")} 08:30` }); // F-062：回显带钟点，纯日期 = 08:30
     expect(r?.已修改).toBeUndefined();
     expect(await 改(id)).toEqual({ ok: true });
     expect((await 行(id))?.已修改).toBe(true);
@@ -291,7 +291,7 @@ describe("③ 本人限时改只改沟通内容、方式、时间（直接调 sa
     const 别的状态 = 前.status === "待处理" ? "已完成" : "待处理";
     const 越界们: Record<string, Partial<Parameters<typeof saveFollowUp>[0]>> = {
       标题: { title: "改个标题" }, 状态: { status: 别的状态 }, 时长: { durationMinutes: 5 },
-      提醒时间: { dueAt: dayjs().add(2, "day").format("YYYY-MM-DD"), dueHasTime: false }, 联系人: { contactId: 联系人 }, 商机: { opportunityId: 商机 }, 参与人: { participants: "张三,李四" },
+      提醒时间: { dueAt: businessDayjs().add(2, "day").format("YYYY-MM-DD"), dueHasTime: false }, 联系人: { contactId: 联系人 }, 商机: { opportunityId: 商机 }, 参与人: { participants: "张三,李四" },
     };
     for (const [格, 改法] of Object.entries(越界们)) {
       expect(await 以(async () => saveFollowUp({ ...(await 原样(id)), content: `顺手改${格}`, ...改法 })), 格).toEqual({ ok: false, error: 本人改只改内容话 });
@@ -375,7 +375,7 @@ describe("「已修改」只认新格式留痕", () => {
 
 describe("审核第二轮", () => {
   it("中-1：负责人从客户页 / AI 卡记的（挂上项目、成了最近一条、没写下一步）——界面不给下一步两格；带了下一步只丢下一步，不覆盖项目下一步", async () => {
-    const 先 = await 记一条({ 下一步: "周五前发报价单", 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    const 先 = await 记一条({ 下一步: "周五前发报价单", 下一步时间: businessDayjs().add(3, "day").format("YYYY-MM-DD") });
     await 记于(先, 5);
     const 项目前 = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     const r = await 以(() => saveFollowUp({ customerId: 客户, type: "PHONE", content: "AI 卡上记的", status: "已完成", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), projectId: 项目 }));
@@ -392,7 +392,7 @@ describe("审核第二轮", () => {
     // 人没动下一步：不带就不校验、不覆盖
     expect(await 改(后, { content: "AI 卡记的改一下" })).toEqual({ ok: true });
     // 硬带下一步（老页面 / 伪造）：内容照存，下一步丢掉
-    expect(await 改(后, { content: "再改一次内容", 下一步: "乱写", 下一步时间: dayjs().add(9, "day").format("YYYY-MM-DD") })).toEqual({ ok: true, 提示: 下一步没同步话 });
+    expect(await 改(后, { content: "再改一次内容", 下一步: "乱写", 下一步时间: businessDayjs().add(9, "day").format("YYYY-MM-DD") })).toEqual({ ok: true, 提示: 下一步没同步话 });
     const 项目后 = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     expect({ 文字: 项目后.nextStepText, 时间: 项目后.nextStepAt?.getTime() }).toEqual({ 文字: 项目前.nextStepText, 时间: 项目前.nextStepAt?.getTime() });
     expect(await 内容(后)).toBe("再改一次内容");
