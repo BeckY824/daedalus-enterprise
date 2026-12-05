@@ -4,11 +4,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "../enterprise/switch";
 import { notify } from "../enterprise/notify";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
 import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "./import-history";
-import { 取卡着起点, 取卡着建于起点, 取小标上线时刻 } from "./pending-claim-start";
+import { 取卡着起点, 取卡着建于起点, 取小标上线时刻, 待认领起点们key } from "./pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
@@ -327,6 +327,7 @@ async function 在职非销售们(db: 承接库 & Pick<Prisma.TransactionClient,
  * 只写没标过的（importTodo 空）。dryRun 只数不写。返回各类条数
  */
 export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?: { 导入: readonly string[]; 卡着: readonly string[] } } = {}, db: Pick<Prisma.TransactionClient, "project" | "entMember" | "projectNodeLog" | "entLeadAssign" | "followUp" | "user" | "customerClaim" | "customer"> = prisma): Promise<{ 取数时刻: string; 导入的: number; 卡着的: number; 卡着其中已是导入的: number; 名单: { 导入: string[]; 卡着: string[] } }> {
+  await 设置原值们(待认领起点们key); // 脚本进程直接调用时没经过启动预读：先把起点设置换上
   const 取数时刻 = new Date(); // E-608：角色取数时刻
   const 出 = { 取数时刻: 取数时刻.toISOString(), 导入的: 0, 卡着的: 0, 卡着其中已是导入的: 0, 名单: { 导入: [] as string[], 卡着: [] as string[] } };
   if (opts.按名单) {
@@ -529,6 +530,7 @@ export async function 标导入未沟通放回(tx: Prisma.TransactionClient, 项
  * 写 poolTagAt = pooledAt。dryRun 只数、给名单；非 dryRun 要 CRM_POOL_TAG_BACKFILL=1 才写（没开返回 { 开关: false } 不写）。可重跑：已标的（poolTagAt = pooledAt）不重复写
  */
 export async function 导入未沟通放回标回填(opts: { dryRun?: boolean } = {}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<{ 开关: boolean; 候选: number; 该标: number; 已标: number; 名单: string[] }> {
+  await 设置原值们(待认领起点们key); // 同上：先换上小标上线时刻
   const 线索们 = await 看全部(() => db.project.findMany({ where: { phase: "线索", pooledAt: { not: null }, deletedAt: null }, select: { id: true, customerId: true, pooledAt: true, poolTagAt: true, importedAt: true } }));
   const 导入 = await 导入的项目们(db as Prisma.TransactionClient, 线索们);
   const 全 = 线索们.filter((p) => 导入.has(p.id));

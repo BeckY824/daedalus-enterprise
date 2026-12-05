@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const 白名单 = new Set<string>(["src/lib/enterprise/cn-workday.ts", "src/lib/mcp/rpc.ts"]);
-const 命中 = /new Date\(\s*["'`]20\d{2}|new Date\(\s*20\d{2}\s*,|Date\.UTC\(\s*20\d{2}/;
+const 命中 = /new Date\(\s*["'`]20\d{2}|new Date\(\s*20\d{2}\s*,|Date\.UTC\(\s*20\d{2}|Date\.parse\(\s*["'`]20\d{2}|["'`]20\d{2}-\d{2}-\d{2}T\d{2}/;
 
 function 全部文件(dir: string, 出: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
