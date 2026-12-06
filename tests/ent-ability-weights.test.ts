@@ -59,7 +59,9 @@ beforeAll(() => {
   delete process.env.DESKTOP_LOCAL;
 });
 beforeEach(async () => {
-  for (const t of ["AuditLog", "Setting", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`).catch(() => {});
+  // 先删引用 User 的子表（Lead/Task/FollowPlan/FollowUp/Opportunity/Customer/Channel，外键 RESTRICT 或 SET NULL），再删 User；
+  // 钩子全套里临时库带进来或前面用例留下的这些行会让 DELETE FROM "User" 撞外键（P2010 / 1811）。
+  for (const t of ["Lead", "Task", "FollowPlan", "FollowUp", "Opportunity", "Customer", "Channel", "AuditLog", "Setting", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`).catch(() => {});
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const [名, id] of Object.entries(人)) await raw.user.create({ data: { id, email: `${id}@x.com`, name: 名, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({ data: [
