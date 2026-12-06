@@ -201,13 +201,16 @@ export async function 扫重复咨询待办(现在: Date = new Date()): Promise<
   for (const t of 待们) {
     if (现在 >= t.dueAt) {
       // 负责人没有直属上级：给总管理（排除负责人本人）；都没有 = 只标状态
-      const 上 = 直属上级of(org, t.ownerId) ?? 总管理of(org, org.成员.get(t.ownerId)?.line ?? null, t.ownerId);
+      const 直属 = 直属上级of(org, t.ownerId);
+      const 上 = 直属 ?? 总管理of(org, org.成员.get(t.ownerId)?.line ?? null, t.ownerId);
       const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选" }, data: { status: "超时默认协同", memberUserId: 上, decidedAt: 现在, nextRemindAt: null } });
       if (!n.count) continue;
       超时++;
       if (上) {
         await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: t.projectId, userId: 上 } }, create: { projectId: t.projectId, userId: 上, roleId: null, inviteStatus: "JOINED", invitedById: null }, update: { inviteStatus: "JOINED" } });
-        await notify([上, t.ownerId], { kind: "重复咨询", title: "重复咨询超时默认协同：已把上级加为项目组员", body: "负责人 90 分钟内没选「自己继续跟 / 邀请协同」。", link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}` });
+        // 两条各说各的：被加的上级读到「已把你加为组员、不用再选」，负责人读到「你没选、已默认加了谁」
+        await notify([上], { kind: "重复咨询", title: "系统已把你加为一个重复咨询项目的项目组员，不用再选", body: "负责人 90 分钟内没选，系统已默认把你加为这个项目的项目组员；你不用再选。要换人跟，可以用项目转让。", link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}` });
+        await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${直属 ? "直属上级" : "总管理"}加为项目组员`, body: `你 90 分钟内没选「自己继续跟 / 邀请协同」，系统已默认把你的${直属 ? "直属上级" : "总管理"}加为这个项目的项目组员。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
       }
     } else if (t.nextRemindAt && 现在 >= t.nextRemindAt) {
       const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", remindCount: t.remindCount }, data: { remindCount: t.remindCount + 1, nextRemindAt: new Date(t.nextRemindAt.getTime() + 提醒间隔分钟 * 分钟) } });
