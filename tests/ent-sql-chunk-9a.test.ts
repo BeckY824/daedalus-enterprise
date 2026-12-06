@@ -155,7 +155,8 @@ describe("批量改跟进状态：1200 位", () => {
       expect(await prisma.customer.count({ where: { id: { startsWith: "fb-" }, followStatus: 改成 } })).toBe(N);
       // 重复 id、不存在的 id：同原来的算法（重复算一次；不存在的记 missing）
       const 再 = await 以(u, () => bulkFollowStatus([...ids.slice(0, 10), ids[0], "不存在"], 改成));
-      expect(再).toMatchObject({ ok: true, updated: 0, unchanged: 10 });
+      // missing = 原 ids 长度 - 改了 - 本来就是（原 ids 含重复的那位和「不存在」，共 2）
+      expect(再).toMatchObject({ ok: true, updated: 0, unchanged: 10, missing: 2 });
     }, 180_000);
   }
 });
@@ -167,7 +168,12 @@ describe("撤销公海项目：上界 500 的证据", () => {
     await prisma.project.updateMany({ where: { id: { in: ids.slice(0, 500) } }, data: { pooledAt: 现在 } });
     const 销 = await 以(甲, () => 撤销公海项目("领取", ids));
     expect(typeof 销.ok).toBe("boolean");
+    // 结果合理：不报错；撤成 + 没撤成 + 刚撤回过 = 只收的前 500 个
+    if (!销.ok) throw new Error(销.error);
+    expect(销.updated + 销.unchanged + (销.已撤回 ?? 0)).toBe(500);
     const 管 = await 以(总管, () => 撤销公海项目("分配", ids, 甲.id));
     expect(typeof 管.ok).toBe("boolean");
+    if (!管.ok) throw new Error(管.error);
+    expect(管.updated + 管.unchanged + (管.已撤回 ?? 0)).toBe(500);
   }, 120_000);
 });

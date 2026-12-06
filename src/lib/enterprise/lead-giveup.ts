@@ -134,7 +134,7 @@ async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于
     留.push(行);
   }
   if (!留.length) return 结果;
-  // 上界（P2029 核对）：行们 来自 放弃资格明细（1 条）或 我能放弃的（.slice(0, 首页放弃最多 * 3) = 15 条），所以下面三条 in 和 接手们 的 in 都 ≤ 15 个，不会过 999
+  // 上界（P2029 核对）：行们 来自 放弃资格明细（1 条）或 我能放弃的（.slice(0, 首页放弃最多 * 3) = 15 条），所以下面三条 in 和 接手们 的 in 都 ≤ 最多 × 3（首页 15、铃铛 90，notice-actions.ts:33 铃铛放弃最多=30），不会过 999
   const ids = 留.map((p) => p.id);
   const [痕们, 分配们, 补发们] = await Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, reason: true, toOwnerId: true, at: true } }),
