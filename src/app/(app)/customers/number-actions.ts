@@ -120,7 +120,7 @@ async function 查客户名内核(名: string, 公司: string | null | undefined
 export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示: string } | { ok: false; error: string }> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有申请挂靠" };
+    if (!企业版()) return { ok: false, error: "企业版才有申请查看客户" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
