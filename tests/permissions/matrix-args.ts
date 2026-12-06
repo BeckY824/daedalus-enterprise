@@ -4,6 +4,7 @@
  * 没登记的入口照旧给空表单，格值不变。夹具只在登记过的入口调用前后存在，不影响其他入口。
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
+import { 规则 } from "@/lib/enterprise/rules";
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
 export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del" } as const;
@@ -43,7 +44,20 @@ const R = "动作 app/(app)/projects/relate-actions.ts#";
 const M = "动作 app/(app)/customers/merge-actions.ts#";
 const PL = "动作 app/(app)/customers/pool-actions.ts#";
 
-export const 入参表: Record<string, unknown[]> = {
+/**
+ * 入口条目的三种写法（C-2 机制，老写法照旧）：
+ *   [参数...]                                    旧：一组入参
+ *   { args, settings }                           入参 + 跑这个入口前临时写的设置 { Setting.key: 值 }（调前写、调完还原，别的入口不受影响）
+ *   { cases: [{ name, args, settings? }], settings? }  一个入口多组入参：expected.json 里该入口的格按 name 分（"用例": { name: { 身份: 格 } }），
+ *                                                   生成文件同样按 name 分；entry 级 settings 对每个 case 生效，case 自己的 settings 同 key 覆盖
+ * 400 格的「注」：只在 matrix.generated.json 里手写 "400注": { 身份: 文字 }（有用例的写在 "用例" 里该 case 下）；
+ * 重新生成时保留已有的注（格子不再是 400 就丢掉），--check 不比注。
+ * 设置值直接写 JS 值（会 JSON.stringify 存进 Setting）；键用 规则.xxx.key，别写死字符串。
+ */
+export type 入参用例 = { name: string; args: unknown[]; settings?: Record<string, unknown> };
+export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<string, unknown>; cases?: 入参用例[] };
+
+export const 入参表: Record<string, 入参条目> = {
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
@@ -72,4 +86,12 @@ export const 入参表: Record<string, unknown[]> = {
   [`${D}deleteTask`]: [夹具.待办],
   [`${D}toggleTask`]: [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
+  // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存
+  [`${D}saveTask`]: {
+    cases: [
+      { name: "新建待办", args: [{ customerId: 客, title: "测试待办" }] },
+      { name: "编辑待办", args: [{ id: 夹具.待办, customerId: 客, title: "测试待办改" }] },
+      { name: "关按组织看客户时新建", args: [{ customerId: 客, title: "测试待办" }], settings: { [规则.按组织看客户.key]: false } },
+    ],
+  },
 };

@@ -142,12 +142,23 @@ function 生成() {
   }
   const 原 = 读(临时);
   收尾();
+  // 400 格的「注」是手写的（生成文件里 "400注"，有用例的写在 "用例" 里该用例下）：重新生成时保留，格子不再是 400 就丢掉；--check 不比注
+  const 旧动作 = fs.existsSync(生成文件) ? (读(生成文件).动作 ?? {}) : {};
+  const 全身份 = [...身份们, ...扩展身份们];
+  const 一格行 = (r, 旧) => {
+    const o = {};
+    for (const s of 全身份) o[s] = r.实际[s];
+    const 因 = Object.fromEntries(全身份.filter((x) => r.实际[x] === "400" && r.原因?.[x]).map((x) => [x, r.原因[x]]));
+    if (Object.keys(因).length) o["400原因"] = 因;
+    const 注 = Object.fromEntries(全身份.filter((x) => r.实际[x] === "400" && typeof 旧?.["400注"]?.[x] === "string" && 旧["400注"][x]).map((x) => [x, 旧["400注"][x]]));
+    if (Object.keys(注).length) o["400注"] = 注;
+    return o;
+  };
   const 动作 = {};
   for (const k of Object.keys(原).sort((a, b) => a.localeCompare(b))) {
     const 行 = { 测试ID: `perm:${k}`, 文件: 原[k].文件 };
-    for (const s of [...身份们, ...扩展身份们]) 行[s] = 原[k].实际[s];
-    const 因 = Object.fromEntries([...身份们, ...扩展身份们].filter((x) => 原[k].实际[x] === "400" && 原[k].原因?.[x]).map((x) => [x, 原[k].原因[x]]));
-    if (Object.keys(因).length) 行["400原因"] = 因;
+    if (原[k].用例) 行["用例"] = Object.fromEntries(Object.entries(原[k].用例).map(([n, r]) => [n, 一格行(r, 旧动作[k]?.用例?.[n])]));
+    else Object.assign(行, 一格行(原[k], 旧动作[k]));
     动作[k] = 行;
   }
   // 行数必须等于 expected.json 的条目数：少了说明 matrix.test.ts 有入口没录到
@@ -163,6 +174,7 @@ function 生成() {
       "400原因（只记录、不参与判定）：看不到 = 可见性门挡住（报错文案含看不到 / 找不到 / 无权查看）；参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
       "测试ID：行 perm:<键>，逐格 perm:<键>@<身份>；契约测试 tests/permissions/matrix-generated.test.ts 逐格断言",
       "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
+      "400注（可选，手写）：某个 400 格的补充说明，格式 \"400注\": { 身份: 文字 }；重新生成时保留（格子不再是 400 就丢），--check 不比注。一个入口多组入参时，各格在 \"用例\": { 用例名: { 身份: 格值 … } } 下（入参写法见 tests/permissions/matrix-args.ts 顶部）",
     ],
     指纹: 指纹(),
     动作,
@@ -185,10 +197,15 @@ function 比期望() {
   let 重叠格 = 0, 弱 = 0;
   for (const [k, row] of Object.entries(g.动作)) {
     if (!e[k]) continue;
-    for (const s of 身份们) {
-      重叠格++;
-      if (!符合(e[k][s], row[s])) 不一致.push(`${k} @${s}：expected.json=${e[k][s]}，现行代码=${row[s]}`);
-      else if (e[k][s] === "允许" && row[s] === "400") 弱++;
+    // 有用例的入口：按用例名逐组比；旧写法就是一组
+    const 组们 = row.用例 ? Object.entries(row.用例).map(([n, r]) => [`${k}〔${n}〕`, e[k].用例?.[n], r]) : [[k, e[k], row]];
+    for (const [名, 期, 实行] of 组们) {
+      if (!期) { 不一致.push(`${名}：expected.json 没有这一组`); continue; }
+      for (const s of 身份们) {
+        重叠格++;
+        if (!符合(期[s], 实行[s])) 不一致.push(`${名} @${s}：expected.json=${期[s]}，现行代码=${实行[s]}`);
+        else if (期[s] === "允许" && 实行[s] === "400") 弱++;
+      }
     }
   }
   const 只在期望 = Object.keys(e).filter((k) => !g.动作[k]);
