@@ -15,6 +15,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
@@ -69,7 +70,7 @@ export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepea
  */
 export async function 已批准二次新建的客户(db: Pick<typeof prisma, "entRepeatCreateGate"> & Parameters<typeof 全公司查号>[0], 我id: string, 提交号们: readonly (string | null | undefined)[], 现在: Date = new Date()): Promise<Set<string>> {
   const ids = new Set<string>();
-  if (!企业版()) return ids;
+  if (!能力("dedup-trace")) return ids;
   const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
   if (!号.length) return ids;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
