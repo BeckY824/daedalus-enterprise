@@ -75,7 +75,7 @@ async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | 
 export type 换客户预览结果 = {
   能换: boolean;
   原因: string[];
-  /** 确认框列明：订单阶段、回款几笔、挪几条沟通、几位项目联系人挂靠过去 */
+  /** 确认框列明：订单阶段、回款几笔、挪几条沟通、几位项目联系人关联过去 */
   条数: { 沟通: number; 回款: number; 订单: boolean; 联系人: number } | null;
 };
 
@@ -190,7 +190,7 @@ async function 挪项目(tx: Tx, p: 项目行, 原: 客户行, 目标: 客户行
   ]);
   const 要挂 = 人们.filter((id) => !已在.has(id));
   const 挂靠行 = 要挂.length ? (await tx.contactCustomer.createManyAndReturn({ data: 要挂.map((contactId) => ({ contactId, customerId: 目标.id, note: 挂靠说明 })), select: { id: true } })).map((x) => x.id) : [];
-  const 话 = `项目换客户：「${p.name}」从「${名(原)}」${客户编号文字(原.customerNo) ?? ""}换到「${名(目标)}」${客户编号文字(目标.customerNo) ?? ""}（${沟通} 条沟通${要挂.length ? `，${要挂.length} 位项目联系人挂靠过去` : ""}）`;
+  const 话 = `项目换客户：「${p.name}」从「${名(原)}」${客户编号文字(原.customerNo) ?? ""}换到「${名(目标)}」${客户编号文字(目标.customerNo) ?? ""}（${沟通} 条沟通${要挂.length ? `，${要挂.length} 位项目联系人关联过去` : ""}）`;
   const 明: 换客户明细 = { projectId: p.id, 从: 原.id, 到: 目标.id, 沟通, 挂靠: 要挂, 版本: 2, 挂靠行, 沟通们, 卡点们, 凭证们, 删掉关联, ...(重复 ? { 重复 } : {}) };
   const detail = JSON.stringify(明);
   const 项目日志 = await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 换客户动作, entity: "Project", entityId: p.id, at: 现在, summary: 话, detail }, select: { id: true } });

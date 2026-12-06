@@ -49,6 +49,26 @@ describe("用户可见文案不含「挂靠」（E-905）", () => {
       for (const t of [...字面量, ...jsx文本]) expect(`${f}: ${t}`).not.toContain("挂靠");
     }
   });
+  it("联系人关联其他客户这块（按钮、toast、报错、审计摘要 / 字段标签、合并提示）", () => {
+    const 文件们 = [
+      "src/app/(app)/customers/[id]/ContactLinks.tsx",
+      "src/app/(app)/customers/[id]/contact-link-actions.ts",
+      "src/app/(app)/customers/[id]/MergeHost.tsx",
+      "src/app/(app)/customers/[id]/RecordView.tsx",
+      "src/lib/enterprise/merge-hints.ts",
+      "src/lib/enterprise/customer-merge.ts",
+      "src/lib/enterprise/contact-merge.ts",
+      "src/lib/enterprise/project-move-customer.ts",
+    ];
+    for (const f of 文件们) {
+      const s = 去注释(读(f));
+      // 模板字符串里 ${…} 是代码（引用的常量名带「挂靠」不算文案）
+      const 字面量 = 字面量们(s).map((t) => t.replace(/\$\{[^}]*\}/g, ""));
+      const jsx文本 = s.match(/(?<![=-])>[^<>{}\n]*[一-龥][^<>{}\n]*</g) ?? [];
+      expect(字面量.length).toBeGreaterThan(0);
+      for (const t of [...字面量, ...jsx文本]) expect(`${f}: ${t}`).not.toContain("挂靠");
+    }
+  });
   it("页名与审计页标签叫「重复客户处理」", () => {
     expect(读("src/lib/enterprise/nav.ts")).toContain('"/projects/attach")) return "重复客户处理"');
     expect(读("src/app/(app)/settings/AuditTab.tsx")).toContain('EntDupeHit: "重复客户处理"');
