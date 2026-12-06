@@ -1992,6 +1992,11 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
     // 他申请过入组、该项目负责人本人直接拉他 = 批准（没过期的）；系统管理员、组员拉都不算（P-教练-28 只有负责人批），过期的当没申请，改发邀请
     if (有?.inviteStatus === 入组申请状态) {
       const 批 = p.ownerId === me.id && !p.pooledAt && !申请已过期(有.createdAt);
+      // 负责人拉 = 批准，批的时候再核申请人仍是销售教练（同 批入组申请）：不是了就清掉这行并明说
+      if (批 && !有教练身份({ id: uid }, org)) {
+        await 看全部(() => tx.projectMember.delete({ where: { id: 有.id } }));
+        return { ok: false as const, error: "申请的人现在已经不是销售教练了，这条申请已清掉；需要的话直接邀请他" };
+      }
       const 申请于 = 有.createdAt.getTime();
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: 批 ? "JOINED" : 发邀请 ? "INVITED" : "JOINED", invitedById: me.id, createdAt: new Date() } });
       if (!批 && !负责人拉) 组员拉 = { 项目: p.id, 名: p.name, 负责人: p.ownerId, 谁: uid }; // 组员拉申请人也要告诉负责人（P-组员-01）

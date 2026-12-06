@@ -279,6 +279,22 @@ describe("批的时候再核（审查 3）", () => {
   });
 });
 
+describe("负责人直接拉申请人时再核教练身份（增量审建议）", () => {
+  it("申请人已不是教练：拉 = 批准被拒、给明确提示、清掉申请行；仍是教练照旧批准", async () => {
+    const p = await 项("拉时失教练", 他);
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    await raw.entMember.update({ where: { userId: 纯教 }, data: { bizRole: "sales" } });
+    忘掉企业版范围();
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: false, error: expect.stringContaining("不是销售教练") });
+    expect(await 行(p.id, 纯教)).toBeNull();
+    await raw.entMember.update({ where: { userId: 纯教 }, data: { bizRole: "coach" } });
+    忘掉企业版范围();
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
+    expect((await 行(p.id, 纯教))?.inviteStatus).toBe("JOINED");
+  });
+});
+
 describe("项目页上的申请入组按钮（审查 6）", () => {
   it("没申请过：显示申请入组；申请中：显示已申请；负责人已邀请我：不显示申请入组、改提示去同意", async () => {
     const p = await 项("按钮三态", 他);
