@@ -26,15 +26,40 @@ const 文字表: readonly (readonly [string | RegExp, string])[] = [
   ["挂靠", "查看"],
 ];
 
-const 种类表: Record<string, string> = { 挂靠: "重复客户处理", 挂靠进公海: "重复客户处理", 挂靠转审批: "重复客户处理" };
+/** 只有这几种 kind 才过映射；别的种类（跟进提醒等）用户原话里的「挂靠」原样显示 */
+const 种类表: Record<string, string> = {
+  挂靠: "重复客户处理",
+  挂靠进公海: "重复客户处理",
+  挂靠转审批: "重复客户处理", // 历史兜底，代码里已无此 kind
+};
 
+export function 是挂靠类(kind: string): boolean {
+  return Object.prototype.hasOwnProperty.call(种类表, kind);
+}
+
+/** 模板词替换；书名号「…」里的片段（客户名等）原样保留，先把「挂靠申请」整词换掉再分段 */
 export function 通知文字显示(s: string): string {
   if (!s || !s.includes("挂靠")) return s;
-  let r = s;
-  for (const [从, 到] of 文字表) r = typeof 从 === "string" ? r.split(从).join(到) : r.replace(从, 到);
+  const [首, ...余] = 文字表;
+  let r = s.replace(首[0] as RegExp, 首[1]);
+  r = r
+    .split(/(「[^」]*」)/)
+    .map((段, i) => {
+      if (i % 2 === 1) return 段;
+      let t = 段;
+      for (const [从, 到] of 余) t = typeof 从 === "string" ? t.split(从).join(到) : t.replace(从, 到);
+      return t;
+    })
+    .join("");
   return r;
 }
 
 export function 通知种类显示(kind: string): string {
-  return 种类表[kind] ?? 通知文字显示(kind);
+  return 种类表[kind] ?? kind;
+}
+
+/** 通知行的显示：仅挂靠类 kind 换标题、正文、kind；其余原样返回 */
+export function 通知显示<T extends { kind: string; title: string; body: string }>(行: T): T {
+  if (!是挂靠类(行.kind)) return 行;
+  return { ...行, kind: 通知种类显示(行.kind), title: 通知文字显示(行.title), body: 通知文字显示(行.body) };
 }
