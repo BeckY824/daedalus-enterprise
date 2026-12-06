@@ -245,7 +245,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
     # 12-06：原来一个 job 串行跑 5 份（中位 861 秒、最长 1104 秒，是 E2E 里最慢的），按文件切 3 片，片间各自起服务、建库（global-setup 在 webServer 命令里跑），不共库。
     # list-return 和 main-flow 同片、顺序不变（list-return 往公海灌 25 位新客户，main-flow「可见范围」曾因此红过，两份的相互影响按现状原样保留）；
-    # 另外三份各自说明里写「现造数据、互不依赖」，不读 main-flow 转让后的状态，单独成片。首轮 CI 看这三片绿不绿。
+    # 另外三份已核 beforeAll 现造数据、不依赖 main-flow（不读 main-flow 转让后的状态），单独成片。首轮 CI 看这三片绿不绿。
     # 按文件行数估：A 627 / B 553 / C 506，估各 ~7 分钟
     strategy:
       fail-fast: false
