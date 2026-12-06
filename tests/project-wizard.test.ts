@@ -25,6 +25,11 @@ import { 规整向导 } from "@/lib/project/wizard";
 import { 建档不能过线索验证 } from "@/lib/project/stage-gates";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 北京日期 } from "./helpers/beijing-date";
+
+/** 以当下为基准的日期串（不写死日历日期） */
+const 距今日 = (天: number) => 北京日期(天);
+const 将来日 = 距今日(365);
 
 let 甲: string;
 let 乙: string;
@@ -108,29 +113,29 @@ describe("建档向导", () => {
     it("不是企业版：Setting 里开着也不要、老草稿里留着的（过期的也一样）不认，项目不写下一步时间", async () => {
       await setSetting("orgRules", 开着超时);
       expect(await 项目的(await 建档向导(输入()))).toBeNull();
-      expect(await 项目的(await 建档向导({ ...带下一步("2099-01-01"), 客户: { ...输入().客户, phone: "13900000011" } }))).toBeNull();
-      expect(await 项目的(await 建档向导({ ...带下一步("2020-01-01"), 客户: { ...输入().客户, phone: "13900000012" } }))).toBeNull();
+      expect(await 项目的(await 建档向导({ ...带下一步(将来日), 客户: { ...输入().客户, phone: "13900000011" } }))).toBeNull();
+      expect(await 项目的(await 建档向导({ ...带下一步(距今日(-3650)), 客户: { ...输入().客户, phone: "13900000012" } }))).toBeNull();
     });
 
     it("企业版开了超时回收：下一步时间、下一步计划都要填（11-05），填了写上项目", async () => {
       vi.stubEnv("CRM_ENTERPRISE", "1");
       await setSetting("orgRules", 开着超时);
       expect(await 建档向导(await 企业输入())).toMatchObject({ ok: false, error: expect.stringContaining("下一步时间") });
-      const 只有时间 = await 企业输入(带下一步("2099-01-01"));
+      const 只有时间 = await 企业输入(带下一步(将来日));
       expect(await 建档向导(只有时间)).toMatchObject({ ok: false, error: expect.stringContaining("下一步") });
       expect(await 建档向导({ ...只有时间, 跟进: { ...只有时间.跟进, 下一步: "  " } })).toMatchObject({ ok: false });
       const r = await 建档向导({ ...只有时间, 跟进: { ...只有时间.跟进, 下一步: "下周约演示" } });
       const 下一步 = await 项目的(r);
-      expect(下一步 && typeof 下一步 !== "string" && 下一步.getFullYear()).toBe(2099);
+      expect(下一步 && typeof 下一步 !== "string" && 下一步.getFullYear()).toBe(Number(将来日.slice(0, 4)));
       if (r.ok) expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).nextStepText).toBe("下周约演示");
     });
 
     it("企业版没开超时回收（验收 #4）：下一步时间选填，不填照建，填了写上项目，早于今天拦", async () => {
       vi.stubEnv("CRM_ENTERPRISE", "1");
       expect(await 项目的(await 建档向导(await 企业输入()))).toBeNull();
-      const 下一步 = await 项目的(await 建档向导(await 企业输入({ ...带下一步("2099-01-01"), 客户: { ...输入().客户, name: "超时回收二", phone: "13900000013" }, 联系人: { ...输入().联系人, phone: "13900000023" } })));
-      expect(下一步 && typeof 下一步 !== "string" && 下一步.getFullYear()).toBe(2099);
-      expect(await 建档向导(await 企业输入({ ...带下一步("2020-01-01"), 客户: { ...输入().客户, name: "超时回收三", phone: "13900000014" }, 联系人: { ...输入().联系人, phone: "13900000024" } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
+      const 下一步 = await 项目的(await 建档向导(await 企业输入({ ...带下一步(将来日), 客户: { ...输入().客户, name: "超时回收二", phone: "13900000013" }, 联系人: { ...输入().联系人, phone: "13900000023" } })));
+      expect(下一步 && typeof 下一步 !== "string" && 下一步.getFullYear()).toBe(Number(将来日.slice(0, 4)));
+      expect(await 建档向导(await 企业输入({ ...带下一步(距今日(-3650)), 客户: { ...输入().客户, name: "超时回收三", phone: "13900000014" }, 联系人: { ...输入().联系人, phone: "13900000024" } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
     });
   });
 
@@ -267,12 +272,12 @@ describe("只建客户（新建弹窗没开「项目」开关，P-界面-36）",
   });
 
   it("填了下一步时间：记成客户上的一条跟进计划（没写计划用默认主题），早于今天拦、一行不写", async () => {
-    expect(await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: "2020-01-01" } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
+    expect(await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 距今日(-3650) } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
     expect(await 各表行数()).toEqual(全空);
-    const r = await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: "2099-01-03", 下一步: "发报价" } }));
+    const r = await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 将来日, 下一步: "发报价" } }));
     expect(r).toMatchObject({ ok: true });
     const 计划 = await prisma.followPlan.findFirstOrThrow();
-    expect(计划).toMatchObject({ subject: "发报价", plannedOn: "2099-01-03", plannedHasTime: false, done: false, ownerId: 甲 });
+    expect(计划).toMatchObject({ subject: "发报价", plannedOn: 将来日, plannedHasTime: false, done: false, ownerId: 甲 });
   });
 
   it("项目模式没开：拦下，一行不写（不建不改）", async () => {
@@ -308,7 +313,7 @@ describe("只建客户（新建弹窗没开「项目」开关，P-界面-36）",
     vi.stubEnv("CRM_ENTERPRISE", "1");
     const 渠道 = await prisma.channel.create({ data: { name: "小红", channelOwnerId: 甲 } });
     const 客 = { ...输入().客户, channelId: 渠道.id, 企业资料: { bizLine: "内贸" } };
-    const r = await 建档只建客户(不带项目({ 客户: 客, 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: "2099-01-03", 下一步: "发报价" } }));
+    const r = await 建档只建客户(不带项目({ 客户: 客, 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 将来日, 下一步: "发报价" } }));
     expect(r).toMatchObject({ ok: true, projectId: null });
     if (!r.ok) return;
     expect(await 各表行数()).toEqual({ customer: 1, contact: 1, project: 1, log: 1, followUp: 1, link: 1, creator: 1 });

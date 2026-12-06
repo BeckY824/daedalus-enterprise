@@ -3,11 +3,14 @@
  *
  * 模型输出是不可信输入：枚举可能拼错、id 可能是编的、时间可能不合法。
  * 这层闸门失守的后果是脏值直接进预填表单——用户看到"选不出来"的类型，
- * 或者一条 2099 年的跟进计划。每条规则都对应一种真实的失败方式。
+ * 或者一条远在十年之后的跟进计划。每条规则都对应一种真实的失败方式。
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { sanitizeFollowUpDraft, sanitizeBrief } from "@/lib/ai-draft";
 import { stripCodeFence } from "@/lib/llm";
+import { 北京日 } from "./helpers/beijing-date";
+
+afterEach(() => vi.useRealTimers());
 
 const ctx = { contactIds: ["c1", "c2"], opportunityIds: ["o1"] };
 
@@ -81,7 +84,11 @@ describe("跟进速记：时长与时间", () => {
   });
 
   it("十年开外的时间按模型算错处理置空", () => {
-    expect(sanitizeFollowUpDraft(draft({}, { occurredAt: "2099-01-01 10:00" }), ctx).followUp.occurredAt).toBeNull();
+    const 基 = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(基);
+    const 十一年后 = `${北京日(new Date(基 + 11 * 365 * 86400e3))} 10:00`;
+    expect(sanitizeFollowUpDraft(draft({}, { occurredAt: 十一年后 }), ctx).followUp.occurredAt).toBeNull();
   });
 
   it("合法时间转为 ISO", () => {
