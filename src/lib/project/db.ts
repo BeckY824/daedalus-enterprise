@@ -1968,10 +1968,10 @@ export async function 将回收提醒跟着换人(tx: Prisma.TransactionClient, 
  * 拒绝过的（DECLINED）可以再邀一次；拉自己直接进组。组长 = 项目负责人。
  * 角色可空；停用的角色不让新选，已经用它的组员不动
  */
-export async function 加组员(me: 谁, projectId: string, userId: string, roleId?: string | null): Promise<结果> {
+export async function 加组员(me: 谁, projectId: string, userId: string, roleId?: string | null): Promise<结果 & { 批申请于?: number }> {
   const org = await 权限组织();
   let 组员拉: { 项目: string; 名: string; 负责人: string; 谁: string } | null = null;
-  const r = await 查完再写(async (tx) => {
+  const r = await 查完再写<结果 & { 批申请于?: number }>(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     const 负责人拉 = 能改组员(me, p, org);
@@ -1989,11 +1989,12 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: "INVITED", invitedById: me.id } });
       return { ok: true as const };
     }
-    // 他申请过入组、负责人这边直接拉他 = 批准（没过期的）；过期的当没申请，改发邀请
+    // 他申请过入组、该项目负责人本人直接拉他 = 批准（没过期的）；系统管理员、组员拉都不算（P-教练-28 只有负责人批），过期的当没申请，改发邀请
     if (有?.inviteStatus === 入组申请状态) {
-      const 批 = 负责人拉 && !申请已过期(有.createdAt);
+      const 批 = p.ownerId === me.id && !p.pooledAt && !申请已过期(有.createdAt);
+      const 申请于 = 有.createdAt.getTime();
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: 批 ? "JOINED" : 发邀请 ? "INVITED" : "JOINED", invitedById: me.id, createdAt: new Date() } });
-      return { ok: true as const };
+      return 批 ? { ok: true as const, 批申请于: 申请于 } : { ok: true as const };
     }
     if (有) return { ok: false as const, error: 有.inviteStatus === "INVITED" ? "已经邀请过这位了，等对方同意" : "这位已经在项目组里了" };
     await tx.projectMember.create({ data: { projectId: p.id, userId: uid, roleId: 角色, inviteStatus: 发邀请 ? "INVITED" : "JOINED", invitedById: me.id } });

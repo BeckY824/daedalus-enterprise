@@ -1175,8 +1175,15 @@ export async function 加项目组员(projectId: string, userId: string, roleId?
     if (!(await 开着())) return 没开;
     const r = await 加组员(me, projectId, userId, roleId);
     if (r.ok) {
-      const 邀请 = 企业版() && userId !== me.id;
-      await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `${邀请 ? "邀请进" : "加进"}${await 组员说法(projectId, userId)}` });
+      const 邀请 = 企业版() && userId !== me.id && !r.批申请于;
+      if (r.批申请于) {
+        // 负责人拉申请人 = 批准入组申请：留痕、通知同批申请一样发「通过了」，不发「邀请」
+        await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: projectId, summary: `批准${await 组员说法(projectId, userId)}加入` });
+        const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }));
+        await 入组申请结果通知(projectId, userId, p?.name ?? "", true, r.批申请于);
+      } else {
+        await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `${邀请 ? "邀请进" : "加进"}${await 组员说法(projectId, userId)}` });
+      }
       if (邀请) await 邀请通知(me, projectId, userId);
       刷新项目(projectId);
     }
