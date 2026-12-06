@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import {
@@ -16,7 +16,7 @@ import {
   type 回收站条目, type 软删表名,
 } from "@/lib/enterprise/soft-delete";
 
-const 没开 = { ok: false as const, error: "回收站没开（只在企业版里有）" };
+const 没开 = { ok: false as const, error: "回收站已关闭" };
 const 是表 = (t: unknown): t is 软删表名 => (软删表 as readonly unknown[]).includes(t);
 
 function 刷新() {
@@ -25,7 +25,7 @@ function 刷新() {
 
 export async function 回收站列表动作(): Promise<{ ok: true; 条目: 回收站条目[]; 能彻底删除: boolean } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!企业版()) return 没开;
+  if (!能力("recycle-bin")) return 没开;
   if (!(await 能管回收站(me))) return { ok: false, error: "只有系统管理员或回收站副手能看回收站" };
   return { ok: true, 条目: await 回收站列表(me), 能彻底删除: await 能彻底删除(me) };
 }
@@ -33,7 +33,7 @@ export async function 回收站列表动作(): Promise<{ ok: true; 条目: 回�
 export async function 恢复回收站(t: 软删表名, id: string) {
   try {
     const me = await requireUser();
-    if (!企业版()) return 没开;
+    if (!能力("recycle-bin")) return 没开;
     if (!(await 能管回收站(me))) return { ok: false as const, error: "只有系统管理员或回收站副手能恢复" };
     if (!是表(t) || typeof id !== "string" || !id) return { ok: false as const, error: "要恢复哪一条？刷新看看" };
     const r = await 恢复(me, t, id);
@@ -53,7 +53,7 @@ export async function 恢复回收站(t: 软删表名, id: string) {
 export async function 彻底删除回收站(t: 软删表名, id: string) {
   try {
     const me = await requireUser();
-    if (!企业版()) return 没开;
+    if (!能力("recycle-bin")) return 没开;
     if (!(await 能彻底删除(me))) return { ok: false as const, error: "只有系统管理员能彻底删除" };
     if (!是表(t) || typeof id !== "string" || !id) return { ok: false as const, error: "要删哪一条？刷新看看" };
     const r = await 彻底删除(me, t, id);

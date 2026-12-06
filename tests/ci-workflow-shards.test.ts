@@ -6,6 +6,7 @@ import yaml from "js-yaml";
 // 守门：ci.yml 里的分片写死处不能和仓库实际脱节（新加 e2e-ent 用例悄悄不跑、改片数漏改一处）
 const ROOT = path.resolve(__dirname, "..");
 const 原文 = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 工作流 YAML 结构随意，只在守卫里读
 const wf = yaml.load(原文) as { jobs: Record<string, any> };
 
 describe("ci.yml 分片守卫", () => {

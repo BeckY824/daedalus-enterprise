@@ -60,7 +60,7 @@ export default function AbilityWeightsCard() {
       })()}
     >
       <p className="muted abw-note">
-        五项能力评估各占多少，业务那边还没定，先按每项 20% 用；五项名字也是暂用的。定下来以后在这里改，改了马上按新的算，每次改动都留痕。
+        五项能力评估各占多少，业务那边还没定，先按每项 20% 用；五项名字也是暂用的。定下来以后在这里改，改了以后评估按新的算，每次改动都留痕。
       </p>
       <ul className="abw-list" data-testid="ability-weights-list">
         {概况.维度.map((名, i) => (

@@ -21,6 +21,7 @@ tests/no-silent-input-rewrite.test.ts
 tests/owner-write-guard.test.ts
 tests/pane-slots.test.ts
 tests/permissions-table-keys.test.ts
+tests/permissions-generated-fresh.test.ts
 tests/privacy-copy.test.ts
 tests/project-create-guard.test.ts
 tests/radius-tokens.test.ts
@@ -37,5 +38,7 @@ tests/sql-chunk-guard.test.ts
 tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
+tests/capability-guard.test.ts
 tests/pool-prev-owner-write-guard.test.ts
 tests/src-no-date-literal-guard.test.ts
+tests/date-guard-scope.test.ts

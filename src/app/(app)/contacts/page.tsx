@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
-import { 搜索词, 号码片段, 号码藏着, 联系人号码微信条件, 客户名或整号 } from "@/lib/search-keyword";
+import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
 import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -24,7 +24,7 @@ export default async function ContactsPage({
   const 词 = 搜索词(sp.keyword);
   // 企业版电话设成「藏」的人不按号码搜（Y27）；开关关着照旧
   const 藏号 = !!词 && (await 号码藏着());
-  const 号码条件 = 词 && !藏号 ? [{ phone: { contains: 号码片段(词) ?? 词 } }] : [];
+  const 号码条件 = 词 && !藏号 ? await 散联系人号码条件(词) : [];
 
   const 号码微信 = 词 ? await 联系人号码微信条件(词, !藏号) : [];
   // 客户名 / 简称：不在公海的包含；公海里号码型只认整号（同全局搜索的客户名）
