@@ -51,6 +51,7 @@ import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
+import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
 import { 盯夜扫任务, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
@@ -201,6 +202,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 飞书推送卡在「待推 / 推送中」的（进程重启、批次出错）记成失败，不重推（M-公海-33）；每 10 分钟最多一次
       .then(() => 盯夜扫任务("飞书推送", () => 收拾卡住的推送(现在))) // 本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）
       .then(() => undefined, (e) => console.error("[飞书推送] 收拾卡住的行出错，下一遍再试", e))
+      .then(() => 处理重推请求(现在)).then(() => undefined, (e) => console.error("[飞书补推] 出错", e)) // 一次性运维口：Setting ent.feishuRepush
       .then(() => { if (启动 || 补了停机的(r)) console.log(补跑日志行(r, 启动)); })
       .finally(() => 收夜扫一遍(启动));
   };
