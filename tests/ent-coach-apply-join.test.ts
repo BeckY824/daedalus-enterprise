@@ -34,6 +34,7 @@ import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 能申请入组, 入组申请有效天 } from "@/lib/project/db";
 import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/app/(app)/projects/actions";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 叠 = "ap_stack"; // project_ops + coach
@@ -42,6 +43,7 @@ const 老板 = "ap_boss"; // director
 const 他 = "ap_other"; // sales：别人的项目负责人
 const 别销售 = "ap_peer"; // sales，不是负责人
 
+const 纯教登 = { id: 纯教, name: 纯教, email: `${纯教}@x.com`, role: "SALES", title: "", avatar: null };
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 const 我 = (id: string) => ({ id, role: "SALES" });
 const 存设置 = async (key: string, v: unknown) => {
@@ -274,5 +276,26 @@ describe("批的时候再核（审查 3）", () => {
     expect(await 作为(他, () => 批入组申请(我(他), 停行.id, true))).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
     expect((await 行(停.id, 纯教))?.inviteStatus).toBe("APPLYING");
     await raw.user.update({ where: { id: 纯教 }, data: { active: true } });
+  });
+});
+
+describe("项目页上的申请入组按钮（审查 6）", () => {
+  it("没申请过：显示申请入组；申请中：显示已申请；负责人已邀请我：不显示申请入组、改提示去同意", async () => {
+    const p = await 项("按钮三态", 他);
+    const 看 = async () => {
+      const r = await 作为(纯教, () => 读项目详情(纯教登 as never, p.id));
+      if (r.种 !== "有") throw new Error(`读不到项目：${r.种}`);
+      return r.props.p as unknown as Record<string, unknown>;
+    };
+    await 作为(老板, () => 读项目详情({ id: 老板, name: 老板, email: `${老板}@x.com`, role: "SALES", title: "", avatar: null } as never, p.id)); // 先让有写权的人读一遍，把页面字典备好（纯教练读不能写）
+    const d0 = await 看();
+    expect(d0.能申请入组).toBe(true);
+    expect(d0.我被邀请).toBeUndefined();
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    expect((await 看()).我申请中).toBe(true);
+    await raw.projectMember.update({ where: { projectId_userId: { projectId: p.id, userId: 纯教 } }, data: { inviteStatus: "INVITED" } });
+    const d2 = await 看();
+    expect(d2.能申请入组).toBeUndefined();
+    expect(d2.我被邀请).toBe(true);
   });
 });

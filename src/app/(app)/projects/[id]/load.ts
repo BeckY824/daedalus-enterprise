@@ -614,7 +614,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     members: p.members.filter((m) => m.inviteStatus !== 入组申请状态).map((m) => ({ id: m.id, userId: m.userId, name: 叫(m.userId)!, roleId: m.roleId, inviteStatus: m.inviteStatus })),
     ...(企业 && !公海 && p.ownerId === me.id && p.members.some((m) => m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt))
       ? { 待批申请: p.members.filter((m) => m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt)).map((m) => ({ id: m.id, name: 叫(m.userId)!, createdAt: m.createdAt.toISOString() })) } : {}),
-    ...(企业 && 能申请入组(me, p, org, 已加入.includes(me.id))
+    // 负责人已邀请我（INVITED）：不再显示「申请入组」，改提示去同意邀请
+    ...(企业 && p.members.some((m) => m.userId === me.id && m.inviteStatus === "INVITED") ? { 我被邀请: true } : {}),
+    ...(企业 && !p.members.some((m) => m.userId === me.id && m.inviteStatus === "INVITED") && 能申请入组(me, p, org, 已加入.includes(me.id))
       ? { 能申请入组: true, ...(p.members.some((m) => m.userId === me.id && m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt)) ? { 我申请中: true } : {}) } : {}),
     提成,
     底价提示,
