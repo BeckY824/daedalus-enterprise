@@ -96,8 +96,9 @@ describe("权限（与项目详情页同口径）", () => {
     await prisma.followUpProject.create({ data: { followUpId: f1.id, projectId: 分走项, node: "明确需求" } });
     忘掉企业版范围();
 
+    // 跟上 main（E-857 创建人可读自己建的项目只读视图）后，项目页去向不再转向、改由「客户内容看不到」拦下；同样拒、不露内容
     const 拒 = await 生成项目复盘卡(分走项, 市);
-    expect(拒).toEqual({ ok: false, error: expect.stringContaining("没有查看权限") });
+    expect(拒).toEqual({ ok: false, error: expect.stringMatching(/没有查看权限|客户内容你暂时看不到/) });
     expect(mocks.提示们).toHaveLength(0);
 
     // 对照：市场角色自己负责的项目进得了详情 → 放行

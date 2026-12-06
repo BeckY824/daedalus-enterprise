@@ -33,8 +33,8 @@ const 单项字数上限 = 200;
 const 每组条数上限 = 8;
 
 /**
- * 能力占位：合并 L3 的 capability.ts 后统一换成 能力('review-card')。
- * c2 现状下没有授权文件，必须返回 false（零变化）；有效授权需 试验田 === true，或 启用功能 含 "*" / "review-card"。
+ * 能力占位：暂不换成 能力('review-card')——包B 的 能力() 读的授权源在生产里还没接线（只测试注入），换了会让复盘卡在任何授权下都关死；
+ * 等授权源接线后统一换。c2 现状下没有授权文件，必须返回 false（零变化）；有效授权需 试验田 === true，或 启用功能 含 "*" / "review-card"。
  */
 export function 复盘卡已开通(): boolean {
   if (!企业版()) return false;
