@@ -35,13 +35,13 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   };
 
   const 待办列: ColumnsType<重复咨询待办行> = [
-    { title: "客户", dataIndex: "客户名", width: 160, ...省略 },
-    { title: "项目", dataIndex: "项目名", width: 160, ...省略 },
-    { title: "录入的人", dataIndex: "触发人", width: 100, ...省略 },
-    { title: "收到时间", dataIndex: "收到时间", width: 140, render: 时刻 },
-    { title: "默认协同时间", dataIndex: "到期时间", width: 140, render: 时刻 },
+    { title: "客户", dataIndex: "客户名", width: 120, ellipsis: { showTitle: false }, render: (v: string) => <span title={v}>{v}</span> },
+    { title: "项目", dataIndex: "项目名", width: 120, ...省略 },
+    { title: "录入的人", dataIndex: "触发人", width: 80, ...省略 },
+    { title: "收到时间", dataIndex: "收到时间", width: 136, render: 时刻 },
+    { title: "默认协同时间", dataIndex: "到期时间", width: 136, render: 时刻 },
     {
-      title: "", key: "op", width: 420, render: (_, r) => (
+      title: "", key: "op", width: 340, fixed: "right", render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4} wrap={false}>
             <InlineConfirm 问="这条咨询由你继续跟，不再提醒" 是="自己继续跟" 中性 做={() => 跑(r.id, () => 选待办(r.id))}>
@@ -64,7 +64,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
     {
-      title: "", key: "op", width: 300, render: (_, r) => (
+      title: "", key: "op", width: 300, fixed: "right", render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
             <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, true))}>
@@ -84,7 +84,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     <>
       {!!栏.待办.length && (
         <Card title="重复咨询：待我选" size="small">
-          <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 1120 }} locale={{ emptyText: <Empty /> }} />
+          <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 932 }} locale={{ emptyText: <Empty /> }} />
         </Card>
       )}
       {!!栏.待审.length && (
