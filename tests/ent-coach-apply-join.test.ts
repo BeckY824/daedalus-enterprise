@@ -33,7 +33,7 @@ import { 能看项目, 有教练身份 } from "@/lib/enterprise/permissions";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 能申请入组, 入组申请有效天 } from "@/lib/project/db";
-import { 申请入项目组, 批项目入组申请 } from "@/app/(app)/projects/actions";
+import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/app/(app)/projects/actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 叠 = "ap_stack"; // project_ops + coach
@@ -219,4 +219,30 @@ describe("action 入口与通知", () => {
     await 等通知推完();
     expect((await 收(纯教)).length).toBe(1);
   });
+});
+
+describe("拉申请人的口径（审查 1、2）", () => {
+  it("系统管理员拉申请人不算批准：变邀请、要本人同意；只有项目负责人拉才算批准", async () => {
+    const p = await 项("管理员拉", 他);
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    expect(await 作为(老板, () => 加组员(我(老板), p.id, 纯教))).toMatchObject({ ok: true });
+    expect((await 行(p.id, 纯教))?.inviteStatus).toBe("INVITED");
+    await raw.projectMember.delete({ where: { projectId_userId: { projectId: p.id, userId: 纯教 } } });
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
+    expect((await 行(p.id, 纯教))?.inviteStatus).toBe("JOINED");
+  });
+
+  it("action：负责人拉 = 批准，申请人收「通过了」、不收「邀请」；管理员拉申请人收邀请", async () => {
+    const p = await 项("拉通知", 他);
+    登(纯教);
+    expect(await 申请入项目组(p.id)).toMatchObject({ ok: true });
+    登(他);
+    expect(await 加项目组员(p.id, 纯教)).toMatchObject({ ok: true });
+    await 等通知推完();
+    const 标题 = (await raw.entNotice.findMany({ where: { userId: 纯教, title: { contains: "拉通知" } } })).map((n) => n.title).join("|");
+    expect(标题).toContain("通过了");
+    expect(标题).not.toContain("邀请你加入");
+  });
+
 });
