@@ -1,9 +1,9 @@
 /**
  * 冷项目分档提醒（M-公海-22 / 26 / 44）：项目没动静满「抄上级」天（默认 120）起抄直属上级，满「推总管理」天（默认 210）起推条线总管理裁决。
  * 只出行、不发：每天 08:00 那一遍三态每日汇总（tri-state-notice.ts 发三态提醒）并进同一条，一人一天一条（M-公海-26）；没有自己的水位和表，
- * 每天按当天的事实现算，同一项目同一档一天只进一行（合并 key 带档，N 只数本档项目）；负责人驻场暂缓中的客户不出行（同客户页）；清冷（记了挂项目的沟通 / 换节点）后下一天算不出来，自然停。
+ * 每天按当天的事实现算，同一项目同一档一天只进一行（合并 key 带档，N 只数本档项目）；客户负责人驻场暂缓中的客户不出行（同客户页，判客户负责人而非项目负责人）；清冷（记了挂项目的沟通 / 换节点）后下一天算不出来，自然停。
  * 负责人那一层（M-公海-22 / 44，满「标冷」天起）发项目当前负责人，同一客户同一负责人合一行；负责人停用了不发这一行；
- * 他同时是同一行的上级 / 总管理时，只出最高那一档（210 盖 120 盖 90）。负责人停用了，上级照 T12 找他停用前的直属上级（tri-state-people.ts）。
+ * 他本人同时收到上级 / 总管理那档行时，负责人那一层只扣掉那一档的项目，其余档合成负责人行（数相加，天取最大）。负责人停用了，上级照 T12 找他停用前的直属上级（tri-state-people.ts）。
  * 天数用组织规则里的配置值（含端点 >=，M-公海-41）。只在项目能力开着、客户活跃时有（冷项目只在客户活跃时标）。
  */
 import { prisma } from "@/lib/prisma";
@@ -32,20 +32,21 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
       phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" },
       customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" } } },
     },
-    select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
+    select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
   if (!项目们.length) return 出;
-  // 驻场暂缓（E-671）：负责人今天在暂缓中的客户不计冷项目（同客户页，读客户三态）；存档只读一遍
+  // 驻场暂缓（E-671）：客户负责人今天在暂缓中的客户不计冷项目（同客户页 tri-state-detail 用客户.salesOwnerId 判，不是项目负责人）；存档只读一遍
   const 暂缓存 = await 读驻场暂缓();
   const 今天 = beijingDay(现在);
   const 暂缓中 = !!现在暂缓中(暂缓存, 今天);
   const 挂起 = await 离职交接中的(prisma, [...new Set(项目们.map((p) => p.customerId))]);
   const 天们: Record<string, number> = {};
-  for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.ownerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
+  for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
   // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
   const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
-  const 负责们 = new Map<string, 冷项目行>();
+  type 档计 = { 数: number; 天: number };
+  const 负责们 = new Map<string, { 客户名: string; 负责人: string; 档: Record<"标冷" | "上级" | "总管", 档计 | null> }>();
   const 并 = (m: Map<string, { 行: 冷项目行; 线: string | null }>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
     if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); return; }
@@ -55,29 +56,36 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     const 天 = 天们[p.id];
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
-    const 负 = 负责们.get(k);
-    if (负) { 负.数++; 负.天 = Math.max(负.天, 天); } else 负责们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
+    let 负 = 负责们.get(k);
+    if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 档: { 标冷: null, 上级: null, 总管: null } }; 负责们.set(k, 负); }
+    const 名: "标冷" | "上级" | "总管" = 天 >= 档.推总管理 ? "总管" : 天 >= 档.抄上级 ? "上级" : "标冷";
+    const 计 = 负.档[名];
+    if (计) { 计.数++; 计.天 = Math.max(计.天, 天); } else 负.档[名] = { 数: 1, 天 };
     if (天 >= 档.推总管理) 并(总管行们, `${k}\n总管`, 天, p);
     else if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
   }
   const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [] }; 出.set(u, s); } return s; };
-  const 总管收 = new Map<string, string[]>();
+  // 上级行和总管行装的是不同项目，各发一行不算重发；负责人本人收到哪一档的高档行，只扣掉负责人那一层里的那一档
   for (const [k, { 行, 线 }] of 总管行们) {
-    const 总管们 = 找条线总管理(org, 线, 行.负责人);
     const 前缀 = k.slice(0, -"\n总管".length);
-    总管收.set(前缀, 总管们);
-    for (const u of 总管们) 取(u).总管.push(行);
-    if (总管们.includes(行.负责人)) 负责们.delete(前缀);
+    for (const u of 找条线总管理(org, 线, 行.负责人)) {
+      取(u).总管.push(行);
+      if (u === 行.负责人) 负责们.get(前缀)!.档.总管 = null;
+    }
   }
   for (const [k, { 行, 线 }] of 上级行们) {
     const 前缀 = k.slice(0, -"\n上级".length);
-    const 总管们 = 总管收.get(前缀) ?? [];
-    const 上级们 = 找直属上级(org, 线, 行.负责人).filter((u) => !总管们.includes(u));
-    for (const u of 上级们) 取(u).上级.push(行);
-    // 同一行已经以上级那档发给负责人本人的，不再出负责人档
-    if (上级们.includes(行.负责人)) 负责们.delete(前缀);
+    for (const u of 找直属上级(org, 线, 行.负责人)) {
+      取(u).上级.push(行);
+      if (u === 行.负责人) 负责们.get(前缀)!.档.上级 = null;
+    }
   }
-  for (const 行 of 负责们.values()) if (本人在职(org, 行.负责人)) 取(行.负责人).负责.push(行);
+  for (const 负 of 负责们.values()) {
+    if (!本人在职(org, 负.负责人)) continue;
+    const 剩 = Object.values(负.档).filter((x): x is 档计 => !!x);
+    if (!剩.length) continue;
+    取(负.负责人).负责.push({ 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.reduce((a, x) => a + x.数, 0), 天: Math.max(...剩.map((x) => x.天)) });
+  }
   return 出;
 }
 
