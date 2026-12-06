@@ -51,7 +51,22 @@ export type StreamJob<T> = {
   research?: 背调状态;
 };
 
+/** randomUUID 只在安全上下文（https / localhost）才有；客户服务器若走 http 内网地址就没有，退回 getRandomValues */
+function 新问题号(): string {
+  const c = globalThis.crypto;
+  if (typeof c.randomUUID === "function") return c.randomUUID();
+  return Array.from(c.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const controllers = new Map<string, AbortController>();
+
+/**
+ * 问题号（服务端计量防重复用，route.ts 校验 8-64 位字母数字下划线横杠；只有 agent 问答带）。
+ * 每次真正发出一问生成一个新号；同一个 key 的这一问**还在进行中**又被触发时复用原号（服务端认出是同一问、不重复冻结）。
+ * 这一问结束（有结果、报错、网络断了都算）就清掉：之后点重试一律是新问题、新号——
+ * 服务端对已收口的号会回「请求号已收口」，复用只会直接报错。
+ */
+const 在途号 = new Map<string, string>();
 
 /** 用户按 Esc：中断请求，任务标成出错并保留已走的步骤 */
 export function cancelStream(key: string) {
@@ -62,6 +77,8 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
   runJob<StreamJob<T>>(
     key,
     async () => {
+      try {
+        return await (async () => {
       const t0 = Date.now();
       let steps: StepEvent[] = [];
       let text = "";
@@ -71,8 +88,10 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
       const ac = new AbortController();
       controllers.set(key, ac);
       let res: Response;
+      const 问题号 = body.mode === "agent" ? 在途号.get(key) ?? 新问题号() : undefined;
+      if (问题号) 在途号.set(key, 问题号);
       try {
-        res = await fetch("/api/ai/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ac.signal });
+        res = await fetch("/api/ai/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(问题号 ? { ...body, questionId: 问题号 } : body), signal: ac.signal });
       } catch (e) {
         controllers.delete(key);
         return { ok: false, error: e instanceof Error && e.name === "AbortError" ? "已取消" : "网络错误，请稍后重试", value: { steps } };
@@ -147,6 +166,10 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
       }
       controllers.delete(key);
       return final ?? { ok: false, error: "连接中断，请重试", value: { steps, text, research } };
+        })();
+      } finally {
+        在途号.delete(key); // 这一问结束（结果 / 报错 / 断网都算）：号作废，之后重试是新问题
+      }
     },
     meta,
     标签,

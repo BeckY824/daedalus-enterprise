@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import path from "node:path";
 import { 依赖图用例, 按路径引用的用例, 选单测, 静态守门 } from "../scripts/ci/related-tests.mjs";
+import { 矩阵牵连用例 } from "../scripts/perm-matrix-shared.mjs";
 
 const root = path.resolve(__dirname, "..");
 const 改 = (...路径们: string[]) => 路径们.map((p) => ({ 状态: "M", 路径: p }));
@@ -28,6 +29,34 @@ describe("选单测", () => {
   it("按路径读源码的用例也选上（动作桩按仓库内路径补全导出）", () => {
     expect(按路径引用的用例(root, ["src/app/(app)/follow-method-actions.ts"])).toContain("tests/ent-follow-method.ui.test.ts");
     expect(选单测({ root, 改动: 改("src/app/(app)/follow-method-actions.ts") }).用例).toContain("tests/ent-follow-method.ui.test.ts");
+  });
+
+  it.each([
+    ["src/app/(app)/customers/actions.ts"],
+    ["src/app/(app)/projects/attach/actions.ts"],
+    ["src/lib/enterprise/assign-use.ts"],
+    ["src/lib/enterprise/flow-line-core.ts"],
+    ["src/app/api/attachments/route.ts"],
+  ])("权限矩阵（B2-8）：改 %s → 两份矩阵测试固定选中（它们按变量路径动态 import，依赖图看不到）", (f) => {
+    const 矩阵 = ["tests/permissions/matrix.test.ts", "tests/permissions/matrix-generated.test.ts"];
+    for (const t of 矩阵) expect(选单测({ root, 改动: 改(f) }).用例).toContain(t);
+    expect(矩阵牵连用例(root, [f])).toEqual(矩阵);
+  });
+
+  it("权限矩阵：改 rules.ts（不带判断特征，靠依赖图）也选中两份矩阵测试", () => {
+    const 用例 = 选单测({ root, 改动: 改("src/lib/enterprise/rules.ts") }).用例;
+    expect(用例).toContain("tests/permissions/matrix.test.ts");
+    expect(用例).toContain("tests/permissions/matrix-generated.test.ts");
+  });
+
+  it("权限矩阵：src/app 或 src/lib 下任何 .ts/.tsx 被删都算相关（宁多选不漏选）", () => {
+    const 矩阵 = ["tests/permissions/matrix.test.ts", "tests/permissions/matrix-generated.test.ts"];
+    expect(矩阵牵连用例(root, ["src/lib/已删的gone.ts"])).toEqual(矩阵);
+    expect(矩阵牵连用例(root, ["src/app/(app)/已删的/page.tsx"])).toEqual(矩阵);
+  });
+
+  it("权限矩阵：改不带权限判断的叶子文件，不额外选矩阵测试", () => {
+    expect(矩阵牵连用例(root, ["src/lib/appearance.ts"])).toEqual([]);
   });
 
   it.each([
