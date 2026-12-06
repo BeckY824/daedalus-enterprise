@@ -411,7 +411,9 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   const 们 = await 名查重候选(名k, 公k);
   const 撞名 = (c: { name: string }) => 够长(名k) && 名键(c.name) === 名k;
   const 撞公司 = (c: { school: string | null }) => 够长(公k) && !!c.school && 名键(c.school) === 公k;
-  const 命中 = 们.filter((c) => 撞名(c) || 撞公司(c));
+  // P-挂靠-06：本人已批准的二次新建对应的那位客户（批准是对这个号码、这位客户的许可）名字撞上不再拦；撞上别人名下另一位同名的照旧
+  const 批过 = await (await import("./repeat-inquiry-v1")).已批准二次新建的客户(prisma, 我);
+  const 命中 = 们.filter((c) => (撞名(c) || 撞公司(c)) && !批过.has(c.id));
   if (!命中.length) return null;
   const 我的 = 命中.find((c) => c.salesOwnerId === 我);
   if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 撞名(我的) ? "客户名" : "公司名" } };
@@ -438,7 +440,8 @@ export async function 名撞放行(我: string, 名: string, 公司?: string | n
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
   if (!够长(名k) && !够长(公k)) return false;
-  const 命中 = (await 名查重候选(名k, 公k)).filter((c) => (够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k));
+  const 批过 = await (await import("./repeat-inquiry-v1")).已批准二次新建的客户(prisma, 我);
+  const 命中 = (await 名查重候选(名k, 公k)).filter((c) => ((够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k)) && !批过.has(c.id));
   if (!命中.length || 命中.some((c) => c.salesOwnerId === 我)) return false;
   const { 撞的都点过否 } = await import("./repeat-inquiry-v1");
   const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
