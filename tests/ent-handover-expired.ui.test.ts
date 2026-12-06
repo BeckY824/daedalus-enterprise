@@ -79,3 +79,25 @@ it("作废的显示「已作废（超 7 天未处理）」、没有可点的；�
     await page.close();
   }
 }, 120_000);
+
+it("[P-转-59 三] 条线总管理撤回本线同事发起的待生效交接：点「撤回」开理由框，理由空时按钮灰，提交调撤回交接带理由；发起人自己撤仍是原地确认", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div id='root'></div>" }));
+  await page.goto("http://ent.test/customers");
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [{ ...行("h1", "待确认"), 自己的: false, 我能改接手人: false, 要理由: true }]);
+  await page.getByRole("button", { name: /^撤\s?回$/ }).click();
+  const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让交接" });
+  await 框.waitFor();
+  const 确定 = 框.locator(".ant-modal-footer .ant-btn-primary");
+  expect(await 确定.isDisabled()).toBe(true);
+  await 框.getByLabel("撤回理由").fill("  ");
+  expect(await 确定.isDisabled()).toBe(true);
+  await 框.getByLabel("撤回理由").fill("转错人了");
+  expect(await 确定.isDisabled()).toBe(false);
+  await 确定.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调)).toEqual([["撤回交接", "h1", "转错人了"]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});

@@ -61,3 +61,16 @@ export async function 线撤交接不能(me: { id: string }, h: { kind: string; 
   if (!org || !我的线 || h.kind !== "转让") return "只有发起人或总管理能撤回";
   return (org.成员.get(h.byUserId)?.line ?? null) === 我的线 ? null : "这笔交接不是本线同事发起的，不能撤回";
 }
+
+/**
+ * 客户详情页「变更记录」里「撤回」入口的判定（P-转-59 三）：页面服务端调，结果经 prop 传给界面。
+ *   - 不是条线总管理、或最近一次换负责人不是转让（assign）→ null，界面什么都不摆（销售、销售管理、发起人、接手方都是 null）
+ *   - 条线总管理：可撤 { 可撤: true }；不可撤 { 可撤: false, 原因 }（原因用 能撤回的转让 的话，不另写一套）
+ */
+export async function 详情页撤回入口(me: { id: string }, customerId: string, 最近kind: string | undefined, 现在: Date = new Date()): Promise<{ 可撤: boolean; 原因?: string } | null> {
+  if (最近kind !== "assign") return null;
+  const org = await 权限组织();
+  if (!org || !条线的线(org, me.id)) return null;
+  const 判 = await 能撤回的转让(me, customerId, undefined, 现在);
+  return 判.ok ? { 可撤: true } : { 可撤: false, 原因: 判.error };
+}

@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
-import { 接手方在跟进话 } from "@/lib/enterprise/line-withdraw";
+import { 接手方在跟进话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 撤回交接 } from "@/app/(app)/customers/handover-actions";
@@ -226,5 +226,34 @@ describe("待生效的转让交接：条线总管理可撤本线的", () => {
     当(管内);
     expect(await 撤回交接(h.id, "试试")).toMatchObject({ ok: false });
     expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
+  });
+});
+
+describe("客户详情页「变更记录」撤回入口（P-转-59 三）：谁看得到、不可撤说原因", () => {
+  it("本线条线总管理：可撤；销售管理、销售、发起人、接手方：没有入口（null）", async () => {
+    const c = await 转过();
+    当(总内);
+    expect(await 详情页撤回入口(总内, c.id, "assign")).toEqual({ 可撤: true });
+    for (const 他 of [管内, 甲, 乙, 外销]) {
+      当(他);
+      expect(await 详情页撤回入口(他, c.id, "assign"), 他.id).toBeNull();
+    }
+  });
+  it("别线条线总管理看到的是原因（不是本线同事发起的），不给撤回", async () => {
+    const c = await 转过();
+    当(总外);
+    expect(await 详情页撤回入口(总外, c.id, "assign")).toEqual({ 可撤: false, 原因: "这次转让不是本线同事发起的，不能撤回" });
+  });
+  it("接手方已在跟进：不可撤，原因是「接手方已在跟进，不能撤回，可反向再转」", async () => {
+    const c = await 转过();
+    await 记沟通(c.id, 乙.id);
+    当(总内);
+    expect(await 详情页撤回入口(总内, c.id, "assign")).toEqual({ 可撤: false, 原因: 接手方在跟进话 });
+  });
+  it("最近一次不是转让（别的种类）：不摆入口", async () => {
+    const c = await 转过();
+    当(总内);
+    expect(await 详情页撤回入口(总内, c.id, "claim")).toBeNull();
+    expect(await 详情页撤回入口(总内, c.id, undefined)).toBeNull();
   });
 });
