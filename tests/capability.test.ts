@@ -300,7 +300,7 @@ describe("key 表守卫", () => {
       "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
       "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
     ];
-    for (const k of 二阶段前已有) expect(快照).toContain(k);
+    expect([...二阶段前已有].sort()).toEqual([...快照].sort());
     expect(二阶段前已有).not.toContain("scene-pack"); // P2-L3i 新增类：现状模式关
     expect(能力来源["scene-pack"]).toBe("新增");
     expect(二阶段前已有).not.toContain("onboarding-guide"); // 7.1 场景引导：新增类，现状模式关
