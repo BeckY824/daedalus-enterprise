@@ -3,7 +3,7 @@
  *   1. 顶上横幅（components/UpdateBanner）：打开页面那一下不问；切回窗口问 /api/version，编号一样不出、不一样才出；
  *      1024 / 1280 / 1366 宽都不出屏、「刷新」点得中；点「刷新」先发「刷新前」那一声再重载
  *   2. 记一条沟通（项目详情 RecordFollowModal）：交的时候撞上老版本动作（记项目沟通Action 抛 Next 自己的 UnrecognizedActionError）
- *      → 框里说「系统刚更新了，请刷新页面后再提交」、顶上横幅亮；刷新后再点「新增沟通」，打过的字都带回来，框里一行「已带回…」
+ *      → 框里说「页面已更新，请点上方刷新」、顶上横幅亮；刷新后再点「新增沟通」，打过的字都带回来，框里一行「已带回…」
  *   3. 项目卡就地改「备注」：存的时候撞上老版本动作，原地说刷新；刷新后再点开，打过的字带回来
  * 服务端动作换成假的（esbuild 打包时替掉），见 tests/ent-project-detail.ui.test.ts 同一套桩
  */
@@ -209,7 +209,7 @@ it("记一条沟通：撞上老版本动作 → 框里说刷新、横幅亮；�
     await 框.getByLabel("沟通内容").fill("客户说下周三前给预算，要先看样品");
     await 框.getByLabel("下一步计划").fill("周五前寄样品");
     await 框.getByRole("button", { name: /^保\s*存$/ }).click();
-    await 框.getByRole("alert").filter({ hasText: "系统刚更新了，请刷新页面后再提交" }).waitFor();
+    await 框.getByRole("alert").filter({ hasText: "页面已更新，请点上方刷新" }).waitFor();
     expect(await 框.getByRole("alert").innerText()).toContain("填的内容刷新后还在");
     expect(await 框.getByRole("alert").innerText()).not.toMatch(/Server Action|[A-Za-z]{4,}/);
     expect(await page.getByTestId("update-bar").count()).toBe(1);
@@ -268,7 +268,7 @@ it("项目卡就地改备注：撞上老版本动作原地说刷新；刷新后�
     const 格 = page.locator('[data-inline-field="备注"]');
     await 格.getByLabel("备注").fill("下周要回访一次");
     await page.keyboard.press("Control+Enter");
-    await 格.getByRole("alert").filter({ hasText: "系统刚更新了，请刷新页面后再提交" }).waitFor();
+    await 格.getByRole("alert").filter({ hasText: "页面已更新，请点上方刷新" }).waitFor();
     await page.reload();
     await 装(page);
     await page.getByRole("button", { name: "改备注" }).click();

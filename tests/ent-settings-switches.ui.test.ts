@@ -48,7 +48,7 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
   ok: true,
   值: { org_scope: true, field_perm: true, lead_assign: false, no_quota: false, reply_overdue: true, lead_giveup: true, market_review: true, block_meaningless: true,
     node_advance: true, first_two: false, fill_period: false, push_perm: "负责人可推", hold_cap: true, node_timeout: false, tri_state: false, record_only: false, record_only_recall: false,
-    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, verify_autosettle: false, repeat_sleep_assign: false, pending_claim_remind: false, ...改 },
+    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, ...改 },
   全员: 43,
   组织规则: { 公海: { 持有上限开: true, 默认上限: 999, 每人上限: {}, 多项目客户: "客户可转让" } },
   持有上限: { 默认上限: 999, 单设人数: 0, 到上限: 0 },

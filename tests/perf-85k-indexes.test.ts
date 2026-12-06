@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 号键SQL, 号键索引名 } from "@/lib/phone-dedupe";
 import { 号键 } from "@/lib/phone";
-import { 包含模式, 客户号码SQL, 客户关键词SQL, 设三字索引 } from "@/lib/search-keyword";
+import { 包含模式, 客户号码SQL, 客户关键词SQL, 设三字索引, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定, 看全部 } from "@/lib/team-scope";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -92,6 +92,17 @@ describe("迁移 137 的索引", () => {
     const w = (await 客户号码SQL("138 0013"))!;
     expect(w.sql).toContain('FROM "ContactMethod" m CROSS JOIN "Contact" mt');
     expect(w.sql).not.toContain("INDEXED BY");
+  });
+
+  it("全局搜索联系人组、AI 找人的子表号码查询走表达式索引，不写 INDEXED BY", async () => {
+    const sql = 子表号码联系人SQL("池外");
+    expect(sql).toContain('FROM "ContactMethod" m CROSS JOIN "Contact" mt');
+    expect(sql).toContain("'landline'");
+    expect(sql).not.toContain("INDEXED BY");
+    const p = await 计划(sql, "*1380013*");
+    expect(p).toContain("ContactMethod_kind_valueKey2_idx");
+    const 整 = 子表号码联系人SQL("池内", 2);
+    expect(await 计划(整, "13800138000", "8613800138000")).toContain("ContactMethod_kind_valueKey2_idx");
   });
 });
 

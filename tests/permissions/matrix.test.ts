@@ -102,7 +102,15 @@ const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizR
   经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss" },
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
-const 票们 = new Map<身份, string | undefined>();
+/** 生成器（PERM_GEN）才多测的两种身份：只在 matrix.generated.json 里加两列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
+const 扩展身份们 = ["只读管理员", "渠道运营"] as const;
+const 扩展人: Record<(typeof 扩展身份们)[number], { id: string; role: string; bizRole: string | null; managerId: string | null }> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
+  ? {
+      只读管理员: { id: "p_ro", role: "ADMIN", bizRole: "admin", managerId: null },
+      渠道运营: { id: "p_chops", role: "SALES", bizRole: "channel_ops", managerId: "p_boss" },
+    }
+  : ({} as never);
+const 票们 = new Map<身份 | (typeof 扩展身份们)[number], string | undefined>();
 
 const 表文件 = path.resolve(__dirname, "expected.json");
 const 写表 = process.env.PERM_TABLE === "write";
@@ -217,7 +225,15 @@ async function 归类返回(v: unknown, 是路由: boolean): Promise<记录> {
   }
   return { 实际: "放行", 细节: `回 ${(JSON.stringify(v) ?? String(v)).slice(0, 120)}` };
 }
-async function 调一次(t: 被测, 谁: 身份): Promise<记录> {
+/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / Prisma 参数错 / 参数错 / 其他 */
+function 原因分类(r: { 实际: string; 细节: string }): string | undefined {
+  if (r.实际 !== "400") return undefined;
+  if (r.细节.startsWith("【挡住】")) return "挡住";
+  if (r.细节.startsWith("抛 Prisma 参数错")) return "Prisma 参数错";
+  if (/^(400|422) /.test(r.细节) || /^(抛|回) (?!\{)/.test(r.细节)) return "参数错";
+  return "其他";
+}
+async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[number]): Promise<记录> {
   await 恢复基线();
   临时.票 = 票们.get(谁);
   let 计时: ReturnType<typeof setTimeout> | undefined;
@@ -239,11 +255,11 @@ const 符合 = (期: 格 | undefined, 实: 实际) => (期 === "允许" ? 实 ==
 const 存设置 = (key: string, v: unknown) => raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
 /** 每一次调用前都把人、组织、设置拉回原样：前一个身份真放行了改了什么，也影响不到后一个 */
 async function 恢复基线() {
-  for (const [名, u] of Object.entries(人)) {
+  for (const [名, u] of Object.entries({ ...人, ...扩展人 })) {
     const data = { email: `${u.id}@x.com`, name: 名, password: "x", role: u.role, active: true };
     await raw.user.upsert({ where: { id: u.id }, update: data, create: { id: u.id, ...data } });
   }
-  for (const u of Object.values(人)) {
+  for (const u of Object.values({ ...人, ...扩展人 })) {
     // 老板不进组织表：ADMIN 账号本来就是老板（推业务角色 推成 director）
     if (!u.bizRole) {
       await raw.entMember.deleteMany({ where: { userId: u.id } });
@@ -262,8 +278,21 @@ async function 恢复基线() {
 // ---------- 表 ----------
 type 表 = { 说明: string[]; 接口: Record<string, 条目> };
 const 读表 = (): 表 => (fs.existsSync(表文件) ? JSON.parse(fs.readFileSync(表文件, "utf8")) : { 说明: [], 接口: {} });
-const 期望表 = 读表();
+/** 契约测试（matrix-generated.test.ts）把 PERM_EXPECT 设成 generated：期望改读生成的矩阵（放行 → 允许，其余照写），逐格断言同一套调用 */
+type 生成原型 = { 动作: Record<string, Record<string, string>> };
+const 生成原: 生成原型 | undefined = process.env.PERM_EXPECT === "generated" ? (JSON.parse(fs.readFileSync(path.resolve(__dirname, "matrix.generated.json"), "utf8")) as 生成原型) : undefined;
+const 读生成表 = (): 表 => {
+  const g = 生成原!;
+  const 接口: Record<string, 条目> = {};
+  for (const [k, row] of Object.entries(g.动作)) {
+    接口[k] = Object.fromEntries(身份们.map((s) => [s, row[s] === "放行" ? "允许" : row[s]])) as 条目;
+  }
+  return { 说明: [], 接口 };
+};
+const 用生成表 = process.env.PERM_EXPECT === "generated";
+const 期望表 = 用生成表 ? 读生成表() : 读表();
 const 录到 = new Map<string, Record<身份, 记录>>();
+const 录扩展 = new Map<string, Record<string, 记录>>();
 
 /** 一行一条，方便看 diff */
 function 写出(t: 表) {
@@ -286,10 +315,23 @@ beforeAll(async () => {
   await 恢复基线();
   const 密钥 = new TextEncoder().encode(readSecret());
   票们.set("未登录", undefined);
-  for (const [名, u] of Object.entries(人)) 票们.set(名 as 身份, await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(u.id).setIssuedAt().setExpirationTime("1h").sign(密钥));
+  for (const [名, u] of Object.entries({ ...人, ...扩展人 })) 票们.set(名 as 身份, await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(u.id).setIssuedAt().setExpirationTime("1h").sign(密钥));
 }, 60_000);
 
 afterAll(async () => {
+  // 矩阵生成器（scripts/perm-matrix-gen.mjs）用：按现行代码的实际判定，把每个动作 × 身份的结果原样写到 PERM_GEN 指的文件，不动 expected.json
+  if (process.env.PERM_GEN && 录到.size > 0) {
+    const 出: Record<string, { 文件: string; 实际: Record<string, string>; 细节: Record<string, string>; 原因: Record<string, string> }> = {};
+    for (const [键, 各] of [...录到].sort(([a], [b]) => a.localeCompare(b))) {
+      出[键] = {
+        文件: 被测们.find((t) => t.键 === 键)?.文件 ?? "",
+        实际: { ...Object.fromEntries(身份们.map((s) => [s, 各[s].实际])), ...Object.fromEntries(Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, r.实际])) },
+        细节: Object.fromEntries(身份们.map((s) => [s, 各[s].细节.slice(0, 80)])),
+        原因: Object.fromEntries([...身份们.map((s) => [s, 原因分类(各[s])]), ...Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, 原因分类(r)])].filter(([, v]) => v)),
+      };
+    }
+    fs.writeFileSync(process.env.PERM_GEN, JSON.stringify(出));
+  }
   if (写表) {
     const 新: 表 = { 说明: 期望表.说明, 接口: {} };
     for (const [键, 各] of 录到) {
@@ -330,7 +372,13 @@ describe("权限表和代码对得上", () => {
     expect(多, `表里有、代码里已经没有了，从 expected.json 删掉：\n${多.join("\n")}`).toEqual([]);
   });
 
-  it.skipIf(写表)("表本身守规矩：未登录都拒、写成 400 的都有注、公开的都有理由", () => {
+  it.skipIf(用生成表 || !!process.env.PERM_GEN)("默认模式（没设 PERM_EXPECT）：期望表必须是 expected.json，不是生成文件", () => {
+    expect(process.env.PERM_EXPECT).toBeUndefined();
+    expect(期望表).toEqual(读表());
+    expect(path.basename(表文件)).toBe("expected.json");
+  });
+
+  it.skipIf(写表 || 用生成表)("表本身守规矩：未登录都拒、写成 400 的都有注、公开的都有理由", () => {
     const 错: string[] = [];
     for (const [k, e] of Object.entries(期望表.接口)) {
       for (const s of 身份们) if (!["允许", "400", "401", "403", "404"].includes(e[s] as string)) 错.push(`${k}：${s} 这一格没写或写错了（${e[s]}）`);
@@ -354,6 +402,17 @@ describe("逐条按五种身份调一遍", () => {
     // 老板放最后：权限最大的那位真放行了，不连累前面几位的结果（每次调用前也都恢复基线）
     for (const s of 身份们) 各[s] = await 调一次(t, s);
     录到.set(键, 各);
+    if (process.env.PERM_GEN || 用生成表) {
+      const 扩: Record<string, 记录> = {};
+      for (const s of 扩展身份们) 扩[s] = await 调一次(t, s);
+      录扩展.set(键, 扩);
+      // 契约测试：生成文件里的两列扩展身份也逐格断言（放行 / 400 按「允许」的语义算一致）
+      const 行 = 生成原?.动作[键];
+      if (用生成表 && 行) {
+        const 不符扩 = 扩展身份们.filter((s) => 行[s] !== undefined && !符合(行[s] === "放行" ? "允许" : (行[s] as 格), 扩[s].实际)).map((s) => `${s}：生成文件 ${行[s]}，实际 ${扩[s].实际}（${扩[s].细节}）`);
+        expect(不符扩, `${键}（${t.文件}）\n${不符扩.join("\n")}`).toEqual([]);
+      }
+    }
     if (写表) return;
     expect(各.未登录.实际 === "超时" || 身份们.some((s) => 各[s].实际 === "超时"), `${键} 有身份 5 秒没回：${JSON.stringify(各)}`).toBe(false);
     if (!期) return; // 缺表那条在上面报
