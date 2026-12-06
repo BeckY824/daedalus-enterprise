@@ -42,6 +42,7 @@ import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-stat
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
+import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上超时自动转, type 超时转明细 } from "@/lib/enterprise/reply-overdue";
@@ -152,6 +153,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("到期提醒", () => 钟上到期提醒明细(现在)))
       .then((x) => { r.到期 = x; })
       .then(() => undefined, (e) => console.error("[到期提醒] 出错，下一遍再试", e))
+      // 待认领提醒（E-885，开关默认关）：北京 08:00 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
+      .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
+      .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))
       // 定时分配（11-17）：到点的分出去，排在指定回复提醒前面（分出去了提醒就给接手人）；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("定时分配", () => 钟上定时分配(现在)))
       .then((x) => { r.定时分配 = x; })
