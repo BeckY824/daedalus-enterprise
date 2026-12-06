@@ -181,6 +181,9 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
     if (!(await 记否(me.id, p.c, p.kv))) return { ok: false, error: "这次没记上，请刷新后重试" };
     return { ok: true, 提示: "已记下「不是同一客户」，可以继续新建", 可新建: true };
   }
+  // 防重：同一人同一客户 10 分钟内已确认过（同一张凭据重复点、连点两下）不再推第二次、不重复通知负责人（开着时靠台账行的 repeatChoice 挡，这里没有台账行）
+  const 已确认 = await prisma.entRepeatEntry.findFirst({ where: { userId: me.id, customerId: p.c, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } }, select: { followUpId: true } });
+  if (已确认) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
   const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, new Date(), 规整材料(材料));
   for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
   return { ok: true, 提示: r.提示 };

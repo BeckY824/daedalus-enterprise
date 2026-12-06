@@ -22,6 +22,7 @@ import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 签无台账凭据, 注入否记忆存取, 验无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
 import { 名撞放行 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码, 查客户名, 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 
 type 人 = { id: string; name: string; role: string; email: string };
 async function 人(id: string, name: string, bizRole: string, managerId?: string): Promise<人> {
@@ -129,7 +130,7 @@ describe("关着 dedup-trace：照常出卡、不写台账", () => {
     const x = await 现场();
     还原 = 关着();
     const 卡 = await 查到卡(x.乙);
-    const 坏 = (卡.撞号id as string).replace(/.$/, (c) => (c === "A" ? "B" : "A"));
+    const 原 = 卡.撞号id as string; const 中 = 20; const 坏 = `${原.slice(0, 中)}${原[中] === "A" ? "B" : "A"}${原.slice(中 + 1)}`;
     expect(await 作为(x.乙, () => 确认重复咨询(坏, true))).toMatchObject({ ok: false });
     expect(await 作为(x.丙, () => 确认重复咨询(卡.撞号id!, true))).toMatchObject({ ok: false });
     expect(验无台账凭据(卡.撞号id, x.乙.id, new Date(Date.now() + 25 * 3600_000))).toBeNull();
@@ -169,5 +170,79 @@ describe("开着 dedup-trace（c2 恒开）：行为不变（守卫）", () => {
     expect(await 作为(x.乙, () => 确认重复咨询(假, true))).toMatchObject({ ok: false });
     expect(await 作为(x.乙, () => 确认重复咨询(假, false, "理由"))).toMatchObject({ ok: false });
     expect(罐).toBeUndefined();
+  });
+});
+
+describe("选「否」后走没有确认卡的入口保存（向导 / 首页 AI / 新建线索 / 手工建档共用 同号再次录入）", () => {
+  const 好号 = () => { const r = 验号码("手机号", 号); if (!r.ok) throw new Error("号样例没过格式"); return r; };
+  const 录 = async (我: 人) => {
+    忘掉企业版范围();
+    const r = await 以谁的身份(我.id, () => 同号再次录入(我, 好号(), { 入口: "新建线索", 来源: "展会", 内容: "又来问" }));
+    忘掉企业版范围();
+    await 等通知推完();
+    return r;
+  };
+  const 加项目 = async (x: Awaited<ReturnType<typeof 现场>>) => {
+    await prisma.project.create({ data: { name: "编的项目甲", customerId: x.客户.id, ownerId: x.负责人.id, creatorId: x.负责人.id, phase: "线索", node: "潜客培育", bizLine: "内贸" } });
+  };
+  it("关着：确认卡选「否」后同号再次录入 → 走: false（已填理由新建）、不建重复咨询、不通知负责人；没点过的仍走重复咨询", async () => {
+    const x = await 现场();
+    await 加项目(x);
+    还原 = 关着();
+    // 丙没点过：照旧走重复咨询分支（守卫，说明场景确实会走进分支）
+    const 丙 = await 录(x.丙);
+    expect(丙.走).toBe(true);
+    await 等通知推完();
+    const 通知前 = await prisma.entNotice.count({ where: { userId: x.负责人.id, kind: "重复咨询" } });
+    const 卡 = await 查到卡(x.乙);
+    expect(await 作为(x.乙, () => 确认重复咨询(卡.撞号id!, false, "不是同一家"))).toMatchObject({ ok: true, 可新建: true });
+    const r = await 录(x.乙);
+    expect(r).toMatchObject({ 走: false, 原因: "已填理由新建" });
+    expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id } })).toBe(0);
+    expect(await prisma.entNotice.count({ where: { userId: x.负责人.id, kind: "重复咨询" } })).toBe(通知前);
+    expect(await prisma.entDupeHit.count()).toBe(0);
+  });
+  it("开着：选「否」后同样放行（台账行路径，守卫）", async () => {
+    const x = await 现场();
+    await 加项目(x);
+    const 卡 = await 查到卡(x.乙);
+    expect(await 作为(x.乙, () => 确认重复咨询(卡.撞号id!, false, "不是同一家"))).toMatchObject({ ok: true });
+    expect(await 录(x.乙)).toMatchObject({ 走: false, 原因: "已填理由新建" });
+    expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id } })).toBe(0);
+  });
+});
+
+describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () => {
+  it("长中文客户名记很多条：cookie 值不超过约 3500 字节，最新一条还在，读得回", async () => {
+    const x = await 现场();
+    还原 = 关着();
+    const 长 = "长".repeat(200);
+    for (let i = 0; i < 20; i++) await 作为(x.乙, async () => { const { 记否 } = await import("@/lib/enterprise/dedup-off-pass"); await 记否(x.乙.id, `cust${i}`, `${长}${i}`); });
+    expect(Buffer.byteLength(罐 ?? "")).toBeLessThanOrEqual(3500);
+    const { 读否记忆 } = await import("@/lib/enterprise/dedup-off-pass");
+    const 们 = await 读否记忆(x.乙.id);
+    expect(们.length).toBeGreaterThan(0);
+    expect(们.length).toBeLessThan(20);
+    expect(们[们.length - 1].c).toBe("cust19");
+  });
+  it("凭据正文是密文：看不到客户 id / 号码；每次签出来不同；解得回", async () => {
+    const x = await 现场();
+    const t = 签无台账凭据({ userId: x.乙.id, customerId: x.客户.id, keyType: "手机号", keyValue: 号 });
+    const 明 = Buffer.from(t.slice(4), "base64url").toString("utf8");
+    expect(t).not.toContain(x.客户.id);
+    expect(明).not.toContain(x.客户.id);
+    expect(明).not.toContain(号);
+    expect(验无台账凭据(t, x.乙.id)).toMatchObject({ c: x.客户.id, kv: 号 });
+    expect(签无台账凭据({ userId: x.乙.id, customerId: x.客户.id, keyType: "手机号", keyValue: 号 })).not.toBe(t);
+  });
+  it("同一张凭据选「是」点两次：只推一次、只通知负责人一次", async () => {
+    const x = await 现场();
+    还原 = 关着();
+    const 卡 = await 查到卡(x.乙);
+    expect(await 作为(x.乙, () => 确认重复咨询(卡.撞号id!, true, undefined, { 渠道: "电话", 原文: "又来问" }))).toMatchObject({ ok: true });
+    expect(await 作为(x.乙, () => 确认重复咨询(卡.撞号id!, true, undefined, { 渠道: "电话", 原文: "又来问" }))).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(1);
+    expect(await prisma.entNotice.count({ where: { userId: x.负责人.id, kind: "重复咨询" } })).toBe(1);
   });
 });

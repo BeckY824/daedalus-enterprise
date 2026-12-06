@@ -282,6 +282,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
   if (!企业版()) return null;
   const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
+    // dedup-trace 关着时没有二次新建挡（台账不记，这里查不到「填理由新建」那行，30 天内二次新建直接放行）
     // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
     const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, OR: 同号写法(v).map((keyValue) => ({ keyValue })), repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
     if (!点过否) continue;
