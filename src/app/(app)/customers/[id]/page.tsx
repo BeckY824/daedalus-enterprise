@@ -72,6 +72,8 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 显示用客户状态 } from "@/lib/enterprise/cust-status-auto-db";
+import ColdChoiceCard from "./ColdChoiceCard";
+import { 读三选一卡 } from "@/lib/enterprise/cold-project-choice";
 import { 读客户三态, 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
@@ -291,6 +293,11 @@ export default async function CustomerDetailPage({
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
     项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+  }
+  // 冷项目 180 天三选一卡（E-908）：当前项目到点才出；负责人本人能选，上级只读看见
+  if (企 && 项目区?.当前 && 三态) {
+    const 卡 = await 读三选一卡(项目区.当前.p.id, me.id).catch(() => null);
+    if (卡) 项目区.已并入口 = <>{项目区.已并入口}<ColdChoiceCard projectId={项目区.当前.p.id} 卡={卡} /></>;
   }
   const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);

@@ -17,10 +17,15 @@ import { 分批, 离职交接中的 } from "./tri-state-db";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
+import { 读顺延次数, 总管理天, 三选一天, 能再顺延, 读三选一结果 } from "./cold-project-choice";
+import { 待审批的项目ids } from "./release-cap";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
 export type 冷项目行 = { 客户名: string; 负责人: string; 数: number; 天: number };
-export type 冷项目收件 = { 负责: 冷项目行[]; 上级: 冷项目行[]; 总管: 冷项目行[] };
+/** 三选一结果（只发直属上级，进当天汇总，E-908）：谁选了什么 */
+export type 三选一结果行 = { 客户名: string; 负责人: string; 选择: string };
+/** 待选 = 180+30n 天起负责人要三选一（需你处理）；代管 = 负责人已停用、标冷提醒改发原直属上级（E-907）；结果 = 下属三选一的结果 */
+export type 冷项目收件 = { 负责: 冷项目行[]; 上级: 冷项目行[]; 总管: 冷项目行[]; 待选: 冷项目行[]; 代管: 冷项目行[]; 结果: 三选一结果行[] };
 
 /** 算今天每个收件人该收的冷项目行（项目能力关着 / 没有冷项目 = 空 Map）。规则里没有冷项目那块（老记号）按默认 */
 export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在: Date): Promise<Map<string, 冷项目收件>> {
@@ -41,12 +46,15 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 暂缓中 = !!现在暂缓中(暂缓存, 今天);
   const 挂起 = await 离职交接中的(prisma, [...new Set(项目们.map((p) => p.customerId))]);
   const 天们: Record<string, number> = {};
+  const 顺延 = await 读顺延次数(项目们.map((p) => p.id));
+  const 已选放回 = new Set(await 待审批的项目ids(prisma));
   for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
   // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
   const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   type 档计 = { 数: number; 天: number };
-  const 负责们 = new Map<string, { 客户名: string; 负责人: string; 档: Record<"标冷" | "上级" | "总管", 档计 | null> }>();
+  const 负责们 = new Map<string, { 客户名: string; 负责人: string; 线: string | null; 档: Record<"标冷" | "上级" | "总管", 档计 | null> }>();
+  const 待选们 = new Map<string, 冷项目行>();
   const 并 = (m: Map<string, { 行: 冷项目行; 线: string | null }>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
     if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); return; }
@@ -56,15 +64,25 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     const 天 = 天们[p.id];
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
+    const n = 顺延.get(p.id) ?? 0;
+    const 推 = 总管理天(档, n);
+    if (天 >= 三选一天(档, n) && 天 < 推 && 能再顺延(n) && !已选放回.has(p.id) && 本人在职(org, p.ownerId)) {
+      const 有 = 待选们.get(k);
+      if (有) { 有.数++; 有.天 = Math.max(有.天, 天); } else 待选们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
+      if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
+      continue;
+    }
     let 负 = 负责们.get(k);
-    if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 档: { 标冷: null, 上级: null, 总管: null } }; 负责们.set(k, 负); }
-    const 名: "标冷" | "上级" | "总管" = 天 >= 档.推总管理 ? "总管" : 天 >= 档.抄上级 ? "上级" : "标冷";
+    if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 档: { 标冷: null, 上级: null, 总管: null } }; 负责们.set(k, 负); }
+    const 名: "标冷" | "上级" | "总管" = 天 >= 推 ? "总管" : 天 >= 档.抄上级 ? "上级" : "标冷";
+    // 负责人那一层：标冷当天提醒一次，之后没处理每满 7 天一次（E-907）；上级 / 总管那几行不受这条限
+    const 到点 = (天 - 档.标冷) % 7 === 0;
     const 计 = 负.档[名];
-    if (计) { 计.数++; 计.天 = Math.max(计.天, 天); } else 负.档[名] = { 数: 1, 天 };
-    if (天 >= 档.推总管理) 并(总管行们, `${k}\n总管`, 天, p);
+    if (!到点) { /* 今天不提醒负责人 */ } else if (计) { 计.数++; 计.天 = Math.max(计.天, 天); } else 负.档[名] = { 数: 1, 天 };
+    if (天 >= 推) 并(总管行们, `${k}\n总管`, 天, p);
     else if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
   }
-  const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [] }; 出.set(u, s); } return s; };
+  const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [], 待选: [], 代管: [], 结果: [] }; 出.set(u, s); } return s; };
   // 上级行和总管行装的是不同项目，各发一行不算重发；负责人本人收到哪一档的高档行，只扣掉负责人那一层里的那一档
   for (const [k, { 行, 线 }] of 总管行们) {
     const 前缀 = k.slice(0, -"\n总管".length);
@@ -81,16 +99,22 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     }
   }
   for (const 负 of 负责们.values()) {
-    if (!本人在职(org, 负.负责人)) continue;
     const 剩 = Object.values(负.档).filter((x): x is 档计 => !!x);
     if (!剩.length) continue;
-    取(负.负责人).负责.push({ 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.reduce((a, x) => a + x.数, 0), 天: Math.max(...剩.map((x) => x.天)) });
+    const 行: 冷项目行 = { 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.reduce((a, x) => a + x.数, 0), 天: Math.max(...剩.map((x) => x.天)) };
+    if (本人在职(org, 负.负责人)) 取(负.负责人).负责.push(行);
+    else for (const u of 找直属上级(org, 负.线, 负.负责人)) 取(u).代管.push(行); // 负责人已停用：标冷提醒发原直属上级（E-907）
   }
+  for (const 行 of 待选们.values()) 取(行.负责人).待选.push(行);
+  // 三选一结果只通知直属上级、进当天汇总（E-908），不通知条线总管理
+  for (const r of await 读三选一结果(现在)) for (const u of 找直属上级(org, r.线, r.负责人)) 取(u).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
   return 出;
 }
 
 /** 汇总正文里的行（文案对齐三态每日汇总：「客户名」…，负责人 X）；上级那档抄送、总管理那档需裁决 */
-export function 冷项目行文字(行: 冷项目行, 档: "负责" | "上级" | "总管", 名: (id: string) => string, 天数: { 标冷: number; 抄上级: number; 推总管理: number }): string {
+export function 冷项目行文字(行: 冷项目行, 档: "负责" | "上级" | "总管" | "待选" | "代管", 名: (id: string) => string, 天数: { 标冷: number; 抄上级: number; 推总管理: number; 三选一?: number }): string {
+  if (档 === "待选") return `需你处理：「${行.客户名}」有 ${行.数} 个冷项目超过 ${天数.三选一 ?? 180} 天没动静，到客户详情的项目页签选结束项目、放回公海或继续跟`;
+  if (档 === "代管") return `「${行.客户名}」有 ${行.数} 个冷项目超过 ${天数.标冷} 天没动静，负责人 ${名(行.负责人)} 已停用，请安排项目转让`;
   if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目超过 ${天数.标冷} 天没动静，记一条沟通或推进节点即可`;
   const 说 = 档 === "总管" ? `需裁决` : `抄送你`;
   const 满 = 档 === "总管" ? 天数.推总管理 : 天数.抄上级;

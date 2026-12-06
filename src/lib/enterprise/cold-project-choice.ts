@@ -1,0 +1,109 @@
+/**
+ * 冷项目 180 天「负责人三选一」（M-公海-22 / 26，客户 E-908）：结束项目 / 放回线索公海 / 继续跟。
+ *   - 第 n 次（n=0..3）三选一卡在「三选一天 + 30n」天出，推条线总管理在「推总管理天 + 30n」天；选「继续跟」n+1，选完卡立刻消失；n=3 用满不再出卡，直接到 300 天交总管理
+ *   - 结束 / 放回走现有的 终止项目进程 / 放回项目公海（权限、额度 E-612、必填原因都在那边），这里只管卡该不该出、继续跟的次数、结果留痕
+ *   - 放回被挂待上级审批 = 算已选（卡改成「已选放回，等上级审批」，不推总管）；驳回后挂起行没了，卡恢复
+ *   - 只有项目负责人能选；直属上级只读看见，不能代选（换人走项目转让）；随冷项目三态同一开关（三态没开读冷项目返回空）
+ *   - 三选一结果只通知直属上级、并进当天汇总：由审计行（summary 前缀 {@link 三选一审计前缀}）现读，没有自己的通知
+ */
+import { prisma } from "@/lib/prisma";
+import { beijingDay } from "@/lib/business-clock";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 通知里的客户名 } from "./notice-mask";
+import { 读冷项目 } from "./tri-state-detail";
+import { 待审批的项目ids } from "./release-cap";
+import { recordAudit } from "@/lib/audit";
+
+export const 顺延天数 = 30;
+export const 顺延上限 = 3;
+export const 三选一审计前缀 = "冷项目三选一：";
+
+type 档 = { 标冷: number; 抄上级: number; 三选一?: number; 推总管理: number };
+export const 三选一天 = (档: 档, n: number): number => (档.三选一 ?? 默认三态规则.冷项目.三选一) + 顺延天数 * n;
+export const 总管理天 = (档: 档, n: number): number => 档.推总管理 + 顺延天数 * n;
+export const 能再顺延 = (n: number): boolean => n < 顺延上限;
+export const 冷档 = (规则: 组织规则) => 规则.三态.冷项目 ?? 默认三态规则.冷项目;
+
+export async function 读顺延次数(ids: readonly string[]): Promise<Map<string, number>> {
+  const 出 = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 500) {
+    for (const r of await prisma.entProjectCold.findMany({ where: { projectId: { in: ids.slice(i, i + 500) } }, select: { projectId: true, deferCount: true } })) 出.set(r.projectId, r.deferCount);
+  }
+  return 出;
+}
+
+export type 三选一卡 = {
+  /** 出卡：没动静天数、已顺延几次、第几次三选一 */
+  天: number; 已顺延: number; 能继续跟: boolean;
+  /** 已选放回、等上级审批（卡只读文字） */
+  等审批: boolean;
+  /** 负责人本人才能点；上级只读 */
+  能选: boolean;
+  /** 结束的是名下最后一个项目、且满足成交条件：客户改走成交 365 天的钟（卡上提示） */
+  走成交365: boolean;
+  推总管理天: number;
+};
+
+/** 这个项目现在要不要出三选一卡（页面用）；不在条件内 = null。现在可注入 */
+export async function 读三选一卡(projectId: string, 我: string, 现在: Date = new Date()): Promise<三选一卡 | null> {
+  const p = await prisma.project.findFirst({
+    where: { id: projectId, phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, customer: { deletedAt: null, pool: { is: null }, entClock: { is: { state: "活跃" } } } },
+    select: { id: true, ownerId: true, customerId: true },
+  });
+  if (!p || !p.ownerId) return null;
+  const 天 = (await 读冷项目([p.id], 现在))[p.id];
+  if (天 === undefined) return null;
+  const 档 = 冷档(await 生效组织规则());
+  const n = (await 读顺延次数([p.id])).get(p.id) ?? 0;
+  if (!能再顺延(n) || 天 < 三选一天(档, n)) return null;
+  const 等审批 = (await 待审批的项目ids(prisma)).includes(p.id);
+  if (!等审批 && 天 >= 总管理天(档, n)) return null; // 已过推总管理日：交条线总管理，不再给负责人选
+  const 别的 = await prisma.project.count({ where: { customerId: p.customerId, id: { not: p.id }, deletedAt: null, result: null } });
+  const 成交过 = 别的 === 0 ? await prisma.project.count({ where: { customerId: p.customerId, deletedAt: null, phase: "订单", result: { not: null } } }) : 0;
+  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 等审批, 能选: p.ownerId === 我, 走成交365: 别的 === 0 && 成交过 > 0, 推总管理天: 总管理天(档, n) };
+}
+
+export type 继续跟结果 = { ok: true; 已顺延: number } | { ok: false; error: string };
+
+/** 「继续跟」：只负责人本人；卡出着才行；次数 +1，不清冷标。审计带负责人 / 线 / 客户名，供次日汇总通知直属上级 */
+export async function 冷项目继续跟(me: { id: string; name?: string | null }, projectId: string, 现在: Date = new Date()): Promise<继续跟结果> {
+  const 卡 = await 读三选一卡(projectId, me.id, 现在);
+  if (!卡) return { ok: false, error: "这个项目现在不用三选一，刷新看看" };
+  if (!卡.能选) return { ok: false, error: "只有项目负责人能选，换人跟请用项目转让" };
+  if (卡.等审批) return { ok: false, error: "已选放回，等上级审批" };
+  if (!卡.能继续跟) return { ok: false, error: "已经顺延满 3 次，不能再继续跟" };
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
+  const 冷日 = beijingDay(new Date(现在.getTime() - 卡.天 * 86400000));
+  const 新 = 卡.已顺延 + 1;
+  // 只在次数没变时 +1（并发双击只算一次）
+  const 行 = await prisma.entProjectCold.findUnique({ where: { projectId } });
+  if (!行) await prisma.entProjectCold.create({ data: { projectId, coldDay: 冷日, deferCount: 新 } });
+  else if ((await prisma.entProjectCold.updateMany({ where: { projectId, deferCount: 卡.已顺延 }, data: { deferCount: 新 } })).count !== 1) return { ok: false, error: "刚刚已经选过了，刷新看看" };
+  await 记三选一(me, projectId, "继续跟", `（第 ${新} 次，顺延 ${顺延天数} 天）`);
+  return { ok: true, 已顺延: 新 };
+}
+
+/** 三选一审计（三个动作都记，次日汇总读它通知直属上级）。detail 带负责人 / 线 / 客户名，不依赖事后再查 */
+export async function 记三选一(me: { id: string; name?: string | null }, projectId: string, 选: "结束项目" | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = ""): Promise<void> {
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, customer: { select: { name: true, shortName: true, customerNo: true, bizLine: true } } } });
+  await recordAudit({
+    user: me as never, action: "update", entity: "Project", entityId: projectId,
+    summary: `${三选一审计前缀}项目「${p?.name ?? ""}」选了${选}${附}`,
+    detail: { 三选一: 选, 负责人: me.id, 线: p?.customer.bizLine ?? null, 客户名: p ? 通知里的客户名(p.customer) : "" },
+  });
+}
+
+export type 读到的结果 = { 客户名: string; 负责人: string; 线: string | null; 选择: string };
+/** 过去 24 小时的三选一结果（当天汇总用，只发直属上级） */
+export async function 读三选一结果(现在: Date): Promise<读到的结果[]> {
+  const 行们 = await prisma.auditLog.findMany({ where: { entity: "Project", summary: { startsWith: 三选一审计前缀 }, at: { gt: new Date(现在.getTime() - 86400000), lte: 现在 } }, select: { detail: true } });
+  const 出: 读到的结果[] = [];
+  for (const r of 行们) {
+    try {
+      const d = JSON.parse(r.detail ?? "{}") as { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string };
+      if (d.三选一 && d.负责人) 出.push({ 客户名: d.客户名 ?? "", 负责人: d.负责人, 线: d.线 ?? null, 选择: d.三选一 });
+    } catch { /* 坏 detail 跳过 */ }
+  }
+  return 出;
+}

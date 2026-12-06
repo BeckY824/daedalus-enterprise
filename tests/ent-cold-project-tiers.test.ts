@@ -212,7 +212,7 @@ describe("冷项目分档提醒", () => {
   it("负责人本人就是总管：名下 215 天 + 95 天 → 收总管行 1 个 + 负责人行 1 个（95 天那个）", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null, bizRole: "director" } });
     await prisma.project.create({ data: { name: "线索二", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
-    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(120), createdAt: 过(120), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(118), createdAt: 过(118), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
     await 跑(215);
     expect((await 冷行(人.乙, 215)).sort()).toEqual([
       "「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙",
