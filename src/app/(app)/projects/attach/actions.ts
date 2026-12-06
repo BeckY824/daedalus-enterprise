@@ -18,7 +18,7 @@ type 结果 = { ok: true } | { ok: false; error: string };
 async function 审批(撞号id: string, 批: boolean): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有重复客户处理审批" };
+    if (!企业版()) return { ok: false, error: "企业版才有查看申请审批" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };

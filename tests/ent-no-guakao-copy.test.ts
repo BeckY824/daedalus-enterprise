@@ -39,6 +39,11 @@ describe("用户可见文案不含「挂靠」（E-905）", () => {
     expect(行们.length).toBeGreaterThan(5);
     for (const l of 行们) expect(l).not.toContain("挂靠");
   });
+  it("attach-approval 的合并通知类名（简种 第二个参数，进「… N 条」标题）", () => {
+    const 类名们 = [...去注释(读("src/lib/enterprise/attach-approval.ts")).matchAll(/简种\(\s*"[^"]*"\s*,\s*("[^"]*")/g)].map((m) => m[1]);
+    expect(类名们.length).toBeGreaterThan(0);
+    for (const l of 类名们) expect(l).not.toContain("挂靠");
+  });
   it("projects/attach 目录的 tsx 里字符串与 JSX 文本", () => {
     const 文件 = 递归("src/app/(app)/projects/attach").filter((f) => f.endsWith(".tsx"));
     expect(文件.length).toBeGreaterThan(0);

@@ -70,7 +70,7 @@ export function 只读卡过期of(decidedAt: Date | null, 上线日: Date | null
 }
 const 申请 = { action: "申请挂靠" } as const;
 export const 挂靠页 = "/projects/attach";
-const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
+const 挂靠进公海种 = 简种("挂靠进公海", "查看申请已关闭", "挂靠", "/pool");
 
 /** 负责人的实线上级（转审批用）：在职负责人 = 直属上级；离职负责人 = 他手填的直属上级（在职的）；都没有 = null */
 export function 实线上级(org: 组织, ownerId: string | null): string | null {
@@ -169,7 +169,7 @@ export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
 
 /** 批准 / 拒绝。只有当前审批人能批；并发两人同时点，只认先到的那一下 */
 export async function 审批挂靠(me: { id: string; name: string }, 撞号id: string, 批: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "企业版才有重复客户处理审批" };
+  if (!企业版()) return { ok: false, error: "企业版才有查看申请审批" };
   const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
   if (!行 || 行.action !== 申请.action || 行.approverId !== me.id) return { ok: false, error: "找不到这条查看申请，可能已转给别人审批" };
   if (行.status !== "待处理") return { ok: false, error: "这条查看申请已经处理过了" };
