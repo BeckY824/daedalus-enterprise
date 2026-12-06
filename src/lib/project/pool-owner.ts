@@ -47,9 +47,14 @@ export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "pro
     const 们 = await 看全部(() => tx.projectMember.findMany({ where: { projectId: { in: 这批 } }, select: { projectId: true, userId: true, roleId: true, inviteStatus: true, invitedById: true } }));
     if (!们.length) continue;
     const 按项目 = new Map<string, 组员快照[]>();
-    for (const m of 们) {
+    // 待批的入组申请（APPLYING）只清、不进快照：撤销放进公海时不能把作废的申请复活
+    for (const m of 们.filter((x) => x.inviteStatus !== "APPLYING")) {
       const { projectId, ...快照 } = m;
       按项目.set(projectId, [...(按项目.get(projectId) ?? []), 快照]);
+    }
+    if (!按项目.size) {
+      await 看全部(() => tx.projectMember.deleteMany({ where: { projectId: { in: 这批 } } }));
+      continue;
     }
     const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
     await tx.auditLog.createMany({ data: [...按项目].map(([projectId, 组员]) => ({
@@ -115,7 +120,7 @@ export async function 还原清掉的组员(tx: Pick<Prisma.TransactionClient, "
   }
   const 在职 = new Set((await tx.user.findMany({ where: { id: { in: 组员.map((m) => m.userId) }, active: true }, select: { id: true } })).map((u) => u.id));
   const 已在 = new Set((await tx.projectMember.findMany({ where: { projectId }, select: { userId: true } })).map((m) => m.userId));
-  const 还 = 组员.filter((m) => 在职.has(m.userId) && m.userId !== 负责人 && !已在.has(m.userId));
+  const 还 = 组员.filter((m) => m.inviteStatus !== "APPLYING" && 在职.has(m.userId) && m.userId !== 负责人 && !已在.has(m.userId));
   if (!还.length) return 0;
   await tx.projectMember.createMany({ data: 还.map((m) => ({ projectId, userId: m.userId, roleId: m.roleId ?? null, inviteStatus: m.inviteStatus || "JOINED", invitedById: m.invitedById ?? null })) });
   return 还.length;
