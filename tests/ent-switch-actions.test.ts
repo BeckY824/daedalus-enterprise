@@ -134,21 +134,24 @@ describe("系统管理员", () => {
   });
 
   it("起算时刻：验证时限显示 max(自记, 超时转)——超时转晚于验证时限取超时转；超时转读不出显示 null 并标存坏；历史起算在将来带（未到）", async () => {
-    await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
-    await setSetting("enterprise.reply_overdue.since", "2026-12-02T02:10:00Z");
+    const 超时转刻 = Math.floor((Date.now() - 10 * 86400e3) / 60_000) * 60_000;
+    const 北京串 = (ms: number) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+    await setSetting("enterprise.lead_verify_timeout.since", new Date(超时转刻 - 2 * 86400e3).toISOString());
+    await setSetting("enterprise.reply_overdue.since", new Date(超时转刻).toISOString());
     const 将来刻 = Math.floor((Date.now() + 365 * 86400e3) / 60_000) * 60_000;
     const 将来北京 = new Date(将来刻 + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
     await setSetting("enterprise.reply_overdue.historyFrom", new Date(将来刻).toISOString());
     invalidateSettingsCache();
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(r.起算时刻).toEqual({ 超时转: "2026-12-02 10:10（北京）", 历史起算: `${将来北京}（北京）（未到）`, 验证时限: "2026-12-02 10:10（北京）", 存坏: [] });
+    expect(r.起算时刻).toEqual({ 超时转: `${北京串(超时转刻)}（北京）`, 历史起算: `${将来北京}（北京）（未到）`, 验证时限: `${北京串(超时转刻)}（北京）`, 存坏: [] });
     // 验证时限自己更晚 → 取自己
-    await setSetting("enterprise.lead_verify_timeout.since", "2026-12-05T01:05:00Z");
+    const 自记刻 = 超时转刻 + 3 * 86400e3;
+    await setSetting("enterprise.lead_verify_timeout.since", new Date(自记刻).toISOString());
     invalidateSettingsCache();
     const r2 = await 开关现状();
     if (!r2.ok) throw new Error(r2.error);
-    expect(r2.起算时刻.验证时限).toBe("2026-12-05 09:05（北京）");
+    expect(r2.起算时刻.验证时限).toBe(`${北京串(自记刻)}（北京）`);
     // 超时转存坏：模块按现在算 = 一条不计 → 验证时限显示 null，两行都标存坏
     await setSetting("enterprise.reply_overdue.since", "坏的");
     invalidateSettingsCache();

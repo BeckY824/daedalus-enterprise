@@ -88,7 +88,7 @@ describe("两条安装路径一致（schema.prisma ↔ 迁移 SQL）", () => {
       expect(() => db.exec(sql)).not.toThrow();
       db.prepare(
         `INSERT INTO "${表名}" ("id","channel","externalMessageId","senderExternalId","rawContent","updatedAt") VALUES (?,?,?,?,?,?)`,
-      ).run("ing-1", "feishu", "ev-1", "ou-1", '{"text":"hi"}', "2099-01-01T00:00:00.000Z");
+      ).run("ing-1", "feishu", "ev-1", "ou-1", '{"text":"hi"}', new Date().toISOString());
       // 第二遍重跑幂等，已有记录原样保留
       expect(() => db.exec(sql)).not.toThrow();
       expect((db.prepare(`SELECT count(*) AS n FROM "${表名}"`).get() as { n: number }).n).toBe(1);
@@ -114,7 +114,7 @@ describe("落入站消息（幂等与唯一键兜底）", () => {
   });
 
   it("写一条入站记录：默认 pending、关联客户与项目可空；也可带附件引用和客户/项目 ID", async () => {
-    const 时刻 = new Date("2099-01-01T02:01:00.000Z");
+    const 时刻 = new Date();
     const 首 = await 落入站消息({
       channel: "feishu",
       externalMessageId: "ev_msg_001",

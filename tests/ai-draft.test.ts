@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { sanitizeFollowUpDraft, sanitizeBrief } from "@/lib/ai-draft";
 import { stripCodeFence } from "@/lib/llm";
-import { 北京日, 北京时刻 } from "./helpers/beijing-date";
+import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
 afterEach(() => vi.useRealTimers());
 
@@ -93,10 +93,10 @@ describe("跟进速记：时长与时间", () => {
 
   it("合法时间转为 ISO", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(北京时刻("2026-09-01 12:00"));
-    const d = sanitizeFollowUpDraft(draft({}, { occurredAt: "2026-09-02 19:00" }), ctx);
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
+    const d = sanitizeFollowUpDraft(draft({}, { occurredAt: `${北京日期(1)} 19:00` }), ctx);
     expect(d.followUp.occurredAt).not.toBeNull();
-    expect(new Date(d.followUp.occurredAt!).getFullYear()).toBe(2026);
+    expect(new Date(d.followUp.occurredAt!).getFullYear()).toBe(Number(北京日期(1).slice(0, 4)));
   });
 });
 
@@ -113,16 +113,16 @@ describe("跟进速记：待办与计划", () => {
 
   it("计划缺主题或缺时间都不成立——没时间的计划等于没计划", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(北京时刻("2026-09-01 12:00"));
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
     expect(sanitizeFollowUpDraft(draft({ plan: { subject: "聊报价", plannedAt: "改天" } }), ctx).plan).toBeNull();
-    expect(sanitizeFollowUpDraft(draft({ plan: { subject: "", plannedAt: "2026-09-02 19:00" } }), ctx).plan).toBeNull();
+    expect(sanitizeFollowUpDraft(draft({ plan: { subject: "", plannedAt: `${北京日期(1)} 19:00` } }), ctx).plan).toBeNull();
   });
 
   it("计划的沟通方式不在枚举内时回落为「电话沟通」", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(北京时刻("2026-09-01 12:00"));
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
     const d = sanitizeFollowUpDraft(
-      draft({ plan: { subject: "聊报价", plannedAt: "2026-09-02 19:00", method: "飞书语音" } }),
+      draft({ plan: { subject: "聊报价", plannedAt: `${北京日期(1)} 19:00`, method: "飞书语音" } }),
       ctx,
     );
     expect(d.plan?.method).toBe("电话沟通");

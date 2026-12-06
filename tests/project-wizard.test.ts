@@ -43,7 +43,7 @@ function 输入(补: Partial<建档向导输入> = {}): 建档向导输入 {
     },
     联系人: { name: " 王经理 ", position: "采购", phone: "13900000002" },
     项目: { name: " 一期改造 ", amount: 12000, currency: "CNY" },
-    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00" },
+    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(-3)} 10:00` },
     ...补,
   };
 }
@@ -107,7 +107,7 @@ describe("建档向导", () => {
 
   describe("下一步时间（企业版超时回收）", () => {
     const 开着超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 7 } } };
-    const 带下一步 = (下一步时间: string) => 输入({ 跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 下一步时间 } });
+    const 带下一步 = (下一步时间: string) => 输入({ 跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(-3)} 10:00`, 下一步时间 } });
     const 项目的 = async (r: Awaited<ReturnType<typeof 建档向导>>) => r.ok ? (await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).nextStepAt : "没建成";
 
     it("不是企业版：Setting 里开着也不要、老草稿里留着的（过期的也一样）不认，项目不写下一步时间", async () => {
@@ -206,7 +206,7 @@ describe("建档向导", () => {
     });
 
     it("建成：项目落在选的节点（线索验证也能选），首条沟通记上阶段，明确回复一律不记", async () => {
-      const r = await 建档向导(await 企业输入({ 跟进: { type: "PHONE", content: "回了", occurredAt: "2026-10-20 10:00", 节点: "线索验证", 明确回复: true } as never }));
+      const r = await 建档向导(await 企业输入({ 跟进: { type: "PHONE", content: "回了", occurredAt: `${北京日期(-3)} 10:00`, 节点: "线索验证", 明确回复: true } as never }));
       expect(r).toMatchObject({ ok: true });
       if (!r.ok) return;
       expect(await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).toMatchObject({ phase: "线索", node: "线索验证" });
@@ -218,7 +218,7 @@ describe("建档向导", () => {
   });
 
   it("不是企业版：渠道、跟进节点都不要，不写标记，节点一律潜客培育", async () => {
-    const r = await 建档向导(输入({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 节点: "线索推进" } }));
+    const r = await 建档向导(输入({ 跟进: { type: "PHONE", content: "聊了", occurredAt: `${北京日期(-3)} 10:00`, 节点: "线索推进" } }));
     expect(r).toMatchObject({ ok: true });
     if (r.ok) expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).node).toBe("潜客培育");
     expect(await prisma.entFollowUpMark.count()).toBe(0);
@@ -272,9 +272,9 @@ describe("只建客户（新建弹窗没开「项目」开关，P-界面-36）",
   });
 
   it("填了下一步时间：记成客户上的一条跟进计划（没写计划用默认主题），早于今天拦、一行不写", async () => {
-    expect(await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 距今日(-3650) } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
+    expect(await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: `${北京日期(-3)} 10:00`, 下一步时间: 距今日(-3650) } }))).toMatchObject({ ok: false, error: expect.stringContaining("不能早于今天") });
     expect(await 各表行数()).toEqual(全空);
-    const r = await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 将来日, 下一步: "发报价" } }));
+    const r = await 建档只建客户(不带项目({ 跟进: { type: "PHONE", content: "聊了", occurredAt: `${北京日期(-3)} 10:00`, 下一步时间: 将来日, 下一步: "发报价" } }));
     expect(r).toMatchObject({ ok: true });
     const 计划 = await prisma.followPlan.findFirstOrThrow();
     expect(计划).toMatchObject({ subject: "发报价", plannedOn: 将来日, plannedHasTime: false, done: false, ownerId: 甲 });
@@ -313,7 +313,7 @@ describe("只建客户（新建弹窗没开「项目」开关，P-界面-36）",
     vi.stubEnv("CRM_ENTERPRISE", "1");
     const 渠道 = await prisma.channel.create({ data: { name: "小红", channelOwnerId: 甲 } });
     const 客 = { ...输入().客户, channelId: 渠道.id, 企业资料: { bizLine: "内贸" } };
-    const r = await 建档只建客户(不带项目({ 客户: 客, 跟进: { type: "PHONE", content: "聊了", occurredAt: "2026-10-20 10:00", 下一步时间: 将来日, 下一步: "发报价" } }));
+    const r = await 建档只建客户(不带项目({ 客户: 客, 跟进: { type: "PHONE", content: "聊了", occurredAt: `${北京日期(-3)} 10:00`, 下一步时间: 将来日, 下一步: "发报价" } }));
     expect(r).toMatchObject({ ok: true, projectId: null });
     if (!r.ok) return;
     expect(await 各表行数()).toEqual({ customer: 1, contact: 1, project: 1, log: 1, followUp: 1, link: 1, creator: 1 });

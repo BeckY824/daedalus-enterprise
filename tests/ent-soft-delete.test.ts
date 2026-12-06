@@ -502,7 +502,7 @@ describe("能力注册表 recycle-bin（底线层，P2-L3g）：无授权文件�
   it("试验田授权 + 开关关：入口关了，软删本身（删了进回收站）不受影响", async () => {
     mocks.企业版 = true;
     当(老板, "ADMIN");
-    const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2099-01-01T00:00:00Z", 试验田: true } }));
+    const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: new Date().toISOString(), 试验田: true } }));
     const 还2 = 注入开关读取((k) => (k === "recycle-bin" ? false : undefined));
     try {
       expect(await 回收站列表动作()).toMatchObject({ ok: false, error: "回收站已关闭" });
