@@ -1,6 +1,7 @@
 # 不连库、不 import 业务代码、扫全库的守门用例：推送前钩子功能分支档固定跑，CI 的 PR 相关单测模式也固定带上（scripts/ci/related-tests.mjs）。
 # 新加这类用例记得补进来；文件改名了钩子会直接报错
 tests/audit-labels.test.ts
+tests/ci-workflow-shards.test.ts
 tests/click-buttons.test.ts
 tests/compose-env.test.ts
 tests/customer-owner-write-guard.test.ts
@@ -40,4 +41,5 @@ tests/ent-plan-counted-guard.test.ts
 tests/capability-guard.test.ts
 tests/pool-prev-owner-write-guard.test.ts
 tests/src-no-date-literal-guard.test.ts
+tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts

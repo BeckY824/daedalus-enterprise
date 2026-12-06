@@ -14,7 +14,7 @@ import { setSetting } from "@/lib/settings";
 import { 点数配置键 } from "@/lib/enterprise/credit-meter";
 
 let 授权态: 授权状态 = { 状态: "缺失", 原因: "x" };
-const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z", ...改 });
+const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date().toISOString(), ...改 });
 const 有效 = (): 授权状态 => ({ 状态: "有效", 授权: 基() });
 
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<typeof import("@/lib/license")>()), 读授权: () => 授权态 }));

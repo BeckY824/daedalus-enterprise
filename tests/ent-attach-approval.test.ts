@@ -128,13 +128,13 @@ describe("只读卡有效天数读配置（E-849，默认 90）", () => {
     }
   });
   it("默认 90：第 90 天不过期、超过 90 天过期（与改前一致，按注入的现在推算）", () => {
-    const 批准 = new Date(Date.UTC(2099, 0, 1));
+    const 批准 = new Date();
     const 上线 = new Date(批准.getTime() - 200 * 日);
     expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 90 * 日))).toBe(false);
     expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 90 * 日 + 1))).toBe(true);
   });
   it("配 30：第 29 天不过期、第 31 天过期；上线日晚于批准时刻时从上线日起算", () => {
-    const 批准 = new Date(Date.UTC(2099, 0, 1));
+    const 批准 = new Date();
     const 上线 = new Date(批准.getTime() - 200 * 日);
     expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 29 * 日), 30)).toBe(false);
     expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 31 * 日), 30)).toBe(true);
