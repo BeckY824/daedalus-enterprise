@@ -68,7 +68,8 @@ describe("纯函数", () => {
     expect(今天命中(22, 2)).toBe(true); // 21 跨过
     expect(今天命中(20, 3)).toBe(false); // (17, 20] 没有坎
     expect(今天命中(13, 5)).toBe(false);
-    expect([隔几天(null, "2099-01-10"), 隔几天("2099-01-08", "2099-01-10"), 隔几天("2099-01-10", "2099-01-10")]).toEqual([1, 2, 1]);
+    const d0 = beijingDay(基), d2 = beijingDay(new Date(基.getTime() + 2 * 日));
+    expect([隔几天(null, d2), 隔几天(d0, d2), 隔几天(d2, d2)]).toEqual([1, 2, 1]);
   });
   it("起算时刻取晚的；满 N 天的界：恰好满 N 天那个北京日的项目在界内、少一天的在界外", () => {
     expect(起算时刻(new Date(基.getTime() + 日), 基).getTime()).toBe(基.getTime() + 日);
@@ -158,16 +159,28 @@ describe("钟上扫", () => {
     expect(await 通知(销售)).toHaveLength(2);
   });
 
-  it("渠运兼市场管理：自己那行用本人写法", async () => {
+  it("渠运兼市场管理：自己那行用本人写法，另一位市场管理照常收「渠道运营 兼」", async () => {
     const 兼 = await 人("兼", "channel_ops");
-    await prisma.entMember.update({ where: { userId: 兼 }, data: { bizRole: "marketing_mgr" } });
+    await prisma.entMember.update({ where: { userId: 兼 }, data: { bizRole: "channel_ops,marketing_mgr" } });
     await 写待认领提醒开关(true, 基);
     invalidateSettingsCache();
-    await 补建(渠运);
+    await 补建(兼);
     await 钟上待认领提醒(京午(14));
+    const 自 = await 通知(兼);
+    expect(自).toHaveLength(1);
+    expect(自[0].body).toContain("你有 1 个待认领超过 14 天");
+    expect(自[0].body).not.toContain("渠道运营 兼");
     const 市 = await 通知(市管);
-    expect(市[0].body).toContain("渠道运营 渠 名下有 1 个待认领超过 14 天");
-    expect(市[0].link).toBe(`/projects?pc=14&ownerId=${渠运}`);
+    expect(市).toHaveLength(1);
+    expect(市[0].body).toContain("渠道运营 兼 名下有 1 个待认领超过 14 天");
+  });
+
+  it("从没有水位：补扫间隔按「今天 − 打开日」算，打开后头几天没扫到也不漏第 14 天", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(销售);
+    expect((await 钟上待认领提醒(京午(15))).通知).toBe(1); // 第一次扫就在第 15 天：14 天那坎补发
+    expect(await 通知(销售)).toHaveLength(1);
   });
 
   it("打开之后才建的从建档那天起算；存量不被它带着提前", async () => {
