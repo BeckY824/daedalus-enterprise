@@ -22,6 +22,7 @@ import { 设规则 } from "@/app/(app)/settings/org-actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 仅记录用来源 } from "@/lib/project/system-created";
 import { 持有数 } from "@/lib/project/db";
+import { 北京日 } from "./helpers/beijing-date";
 
 let 系统: string, 不管设置: string;
 const 别人们: string[] = [];
@@ -120,7 +121,7 @@ describe("系统管理员", () => {
     // 基准当天的北京日期拼出各时刻：前一天 16:30Z = 北京当天 00:30（跨零点）；15:59Z = 北京 23:59
     const 日 = 86400e3;
     const 北京零点 = Math.floor((Date.now() + 8 * 3600e3) / 日) * 日 - 8 * 3600e3;
-    const 北京日串 = (零点: number) => new Date(零点 + 8 * 3600e3).toISOString().slice(0, 10);
+    const 北京日串 = (零点: number) => 北京日(new Date(零点));
     const 超时转 = 北京零点 + 30 * 60e3; // 北京当天 00:30
     const 历史 = 北京零点 - 28 * 日 + 23 * 3600e3 + 59 * 60e3; // 北京 28 天前 23:59
     const 验证 = 北京零点 + 日 + 9 * 3600e3 + 5 * 60e3; // 北京次日 09:05

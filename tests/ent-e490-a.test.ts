@@ -24,6 +24,7 @@ import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 工作日数 } from "@/lib/enterprise/tri-state";
 import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 节假日表 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 北京日期 } from "./helpers/beijing-date";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 
@@ -32,9 +33,9 @@ const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
  * M+7～M+9 又是工作日（按 cn-workday.是工作日 判，不要求周几以外的巧合）；用例里的日期都按 M 的偏移算：
  * 周五 = M+4（原用例的周五那一天），周六 / 周日 / 下周一 = M+5 / 6 / 7，周二 = M+1。
  */
-const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3));
 const 基准周一 = (() => {
-  let 日 = 日加(new Date(Date.now() + 8 * 3600e3 - 14 * 86400e3).toISOString().slice(0, 10), 0);
+  let 日 = 日加(北京日期(-14), 0);
   while (new Date(`${日}T00:00:00Z`).getUTCDay() !== 1) 日 = 日加(日, -1);
   for (let i = 0; i < 300; i++, 日 = 日加(日, -7)) {
     const 上班 = [0, 1, 2, 3, 4, 7, 8, 9].every((n) => 是工作日(日加(日, n)));

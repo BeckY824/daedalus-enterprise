@@ -40,7 +40,7 @@ import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
 import { 换负责人们of } from "@/lib/enterprise/tri-state-transfer";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
 import { 是工作日, 有节假日表, 节假日表, 北京日 } from "@/lib/enterprise/cn-workday";
 
 /** 北京时间的一个瞬间 */
@@ -52,9 +52,9 @@ const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
  * 这样偏移出来的周几、工作日、周末跟原用例一致（按 cn-workday.是工作日 现算，表录到哪年都行，表外年份兜底周一到周五）。
  * 国庆、春节、元旦等「表里的固定假日」那几条（时间线纯函数里的节假日表用例、国庆扫描用例）本来就是断言表本身，保留原写法，不在此列。
  */
-const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 日加 = (日: string, n: number) => 时刻北京日(new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3));
 const 基准周五 = (() => {
-  let 日 = 日加(new Date(Date.now() + 8 * 3600e3 - 14 * 86400e3).toISOString().slice(0, 10), 0);
+  let 日 = 日加(北京日期(-14), 0);
   while (new Date(`${日}T00:00:00Z`).getUTCDay() !== 5) 日 = 日加(日, -1);
   for (let i = 0; i < 300; i++, 日 = 日加(日, -7)) {
     let 整齐 = true;

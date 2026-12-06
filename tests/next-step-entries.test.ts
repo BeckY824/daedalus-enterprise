@@ -11,6 +11,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { BusinessConfig } from "@/lib/business";
 import { 项目沟通预填 } from "@/lib/project/project-fields";
 import { dayjs } from "@/lib/utils";
+import { 北京日 } from "./helpers/beijing-date";
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -59,7 +60,7 @@ describe("AI：下一步时间", () => {
 
   it("记沟通弹窗的 AI 预填：下一步时间带 HH:mm；日期零点补 08:30", () => {
     const 草稿 = (plannedAt: string) => ({ followUp: { type: "PHONE", content: "聊了", title: "", occurredAt: "" }, tasks: [], plan: { subject: "回电", plannedAt } }) as never;
-    const 远日 = new Date(Date.now() + 50 * 365 * 86400e3).toISOString().slice(0, 10); // 远将来：当下 +50 年，不写死年份
+    const 远日 = 北京日(new Date(Date.now() + 50 * 365 * 86400e3)); // 远将来：当下 +50 年，不写死年份
     expect(项目沟通预填(草稿(`${远日} 00:00`), ["PHONE"]).下一步时间).toBe(`${远日} 08:30`);
     expect(项目沟通预填(草稿(`${远日} 16:00`), ["PHONE"]).下一步时间).toBe(`${远日} 16:00`);
   });

@@ -42,6 +42,7 @@ import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 关掉后果 } from "@/lib/enterprise/rules-table";
 import { 是工作日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "./helpers/beijing-date";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -52,7 +53,7 @@ const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
  * 用例里的「20 日 10:00」按基准日拼，「7 天前 / 8 天前 / 10 天前」按它往前推，月份串、下月 1 日也按它算。
  */
 const 此刻北京 = new Date(Date.now() + 8 * 3600e3);
-const 日串 = (d: Date) => d.toISOString().slice(0, 10);
+const 日串 = (d: Date) => 北京日(new Date(d.getTime() - 8 * 3600e3));
 // 周五且按 cn-workday 判是工作日（春节、国庆等落在周五的放假日要往前退）
 const 找周五 = (上限: number) => {
   const d = new Date(上限);

@@ -39,6 +39,7 @@ import { 到期提醒扫一遍, 钟上到期提醒, 忘掉到期提醒节流, �
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 北京日 } from "./helpers/beijing-date";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -47,7 +48,7 @@ const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
  * 距基准(n) = 基准日 + n 天的 YYYY-MM-DD，用例里的「昨天 / 前天 / 8 天前」都按偏移算。
  */
 const 基准零点 = Math.floor((Date.now() + 8 * 3600e3) / 86400e3) * 86400e3 - 7 * 86400e3;
-const 距基准 = (n: number) => new Date(基准零点 + n * 86400e3).toISOString().slice(0, 10);
+const 距基准 = (n: number) => 北京日(new Date(基准零点 + n * 86400e3));
 const 今早 = 京(`${距基准(0)} 10:00`);
 
 let 甲: string, 乙: string, 丙: string, 客户: string, 序 = 0;
