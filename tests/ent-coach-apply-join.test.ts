@@ -245,4 +245,16 @@ describe("拉申请人的口径（审查 1、2）", () => {
     expect(标题).not.toContain("邀请你加入");
   });
 
+  it("项目组员（project_ops）拉申请人：变邀请，并通知负责人（P-组员-01）", async () => {
+    const p = await 项("组员拉申请人", 他);
+    await raw.projectMember.create({ data: { projectId: p.id, userId: 叠, inviteStatus: "JOINED" } });
+    忘掉企业版范围();
+    expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
+    登(叠);
+    expect(await 加项目组员(p.id, 纯教)).toMatchObject({ ok: true });
+    expect((await 行(p.id, 纯教))?.inviteStatus).toBe("INVITED");
+    await 等通知推完();
+    const 收 = await raw.entNotice.findMany({ where: { userId: 他, link: { contains: p.id } } });
+    expect(收.some((n) => n.title.includes("邀请"))).toBe(true);
+  });
 });
