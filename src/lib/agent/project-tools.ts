@@ -33,6 +33,7 @@ import { 在推项目条件 } from "../project/active";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
+import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 沟通不是组员话 } from "../project/follow-needs-project-text";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
 /** 一次最多给人挑几个 */
@@ -414,6 +415,12 @@ export const 项目写工具: Tool[] = [
       let 人们 = await prisma.contact.findMany({ where: 条件(true), select: 选, take: 候选上限 + 1 });
       if (!人们.length) 人们 = await prisma.contact.findMany({ where: 条件(false), select: 选, take: 候选上限 + 1 });
       if (!人们.length) return { summary: "没找到这位联系人", data: { error: `当前账号能看到的范围里没找到联系人「${名}」` } };
+      // 开关「公海按业务线」开着：别业务线公海客户的联系人不出卡，只能看到客户名（P-公海-21）
+      const 别线 = await 别线公海只给名(ctx.userId, 人们.map((p) => p.customerId));
+      if (别线.size) {
+        人们 = 人们.filter((p) => !别线.has(p.customerId));
+        if (!人们.length) return { summary: "是别业务线公海客户的联系人，只能看到客户名", data: { error: "是别业务线公海客户的联系人，只能看到客户名" } };
+      }
       const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];

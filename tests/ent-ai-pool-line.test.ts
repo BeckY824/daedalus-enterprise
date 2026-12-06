@@ -68,6 +68,7 @@ beforeAll(async () => {
   别线组员 = await 建("线测-别线组员", "外贸", "021-67890127", true, null);
   const 项目 = await raw.project.create({ data: { name: "线测-组员项目", customerId: 别线组员, ownerId: 老板, creatorId: 老板 } });
   await raw.projectMember.create({ data: { projectId: 项目.id, userId: 内销, inviteStatus: "JOINED" } });
+  await raw.project.create({ data: { name: "线测-别线项目", customerId: 别线, ownerId: 老板, creatorId: 老板, remark: "项目备注YYY" } });
   忘掉企业版范围();
 });
 beforeEach(() => { process.env.CRM_ENTERPRISE = "1"; 忘掉企业版范围(); });
@@ -123,5 +124,66 @@ describe("首页 AI 工具：开关开时别线公海客户只回客户名", () 
     await 设开关(v);
     expect(全文(await 跑(内销, "get_customer", { id: 别线 }))).toMatch(/采购总监/);
     expect(全文(await 跑(内销, "find_person", { name: "线测-别线公海-人" }))).toMatch(/采购总监/);
+  });
+});
+
+describe("审后修（四）：query_records 分组 / 计数 / 项目表、propose_contact_update、search_customers 计数", () => {
+  const 组 = async (id: string, 参: Record<string, unknown>) => (await 跑(id, "query_records", 参)) as { summary: string; data: Record<string, unknown> & { 分组?: Record<string, unknown>[]; 总数: number } };
+  it("开：联系人按姓名分组不出别线公海客户的人", async () => {
+    await 设开关(true);
+    const r = await 组(内销, { 表: "联系人", 分组: "姓名" });
+    expect(全文(r)).not.toContain("线测-别线公海-人");
+    expect(全文(r)).toContain("线测-本线公海-人");
+    expect(全文(r)).toContain("线测-别线组员-人");
+  });
+  it("开：联系人按另一列分组、只计数的总数不含别线；另有不回的不带数字", async () => {
+    await 设开关(true);
+    const 分 = await 组(内销, { 表: "联系人", 分组: "与学员的关系" });
+    expect(分.data.分组!.reduce((a, x) => a + (x["条数"] as number), 0)).toBe(3);
+    const 数 = await 组(内销, { 表: "联系人", 只计数: true });
+    expect(数.data.总数).toBe(3);
+    const 行 = await 组(内销, { 表: "联系人" });
+    expect(行.data.总数).toBe(3);
+    expect(JSON.stringify(行.data.另有不回的 ?? "")).not.toMatch(/\d/);
+    expect(全文(行)).not.toContain("线测-别线公海-人");
+  });
+  it("开：跟进记录按所属客户计数不含别线", async () => {
+    await 设开关(true);
+    const 数 = await 组(内销, { 表: "跟进记录", 只计数: true });
+    expect(数.data.总数).toBe(3);
+  });
+  it("开：项目表别线公海客户名下的项目只留项目名和所属客户名", async () => {
+    await 设开关(true);
+    const r = await 组(内销, { 表: "项目" });
+    const 行 = (r.data.结果 as Record<string, unknown>[]).find((x) => x["项目名称"] === "线测-别线项目" || x.name === "线测-别线项目");
+    expect(行).toBeTruthy();
+    expect(Object.keys(行!).sort().length).toBeLessThanOrEqual(3);
+    expect(JSON.stringify(行)).not.toContain("项目备注YYY");
+  });
+  it("开：propose_contact_update 别线公海客户的联系人不出卡", async () => {
+    await 设开关(true);
+    const ctx2 = ctx(内销);
+    const r = await 以谁的身份(内销, () => TOOL_MAP.get("propose_contact_update")!.run({ contact: "线测-别线公海-人", 改: [{ field: "position", value: "总监" }], reason: "测" }, ctx2));
+    expect(全文(r)).toContain("是别业务线公海客户的联系人，只能看到客户名");
+    expect(ctx2.proposals.length).toBe(0);
+  });
+  it("开：search_customers 计数、公海数不含别线，行里别线仍只给名", async () => {
+    await 设开关(true);
+    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const d = r.data as { total: number; 分组: Record<string, number> };
+    expect(d.total).toBe(3);
+    expect(Object.values(d.分组).reduce((a, b) => a + b, 0)).toBe(3);
+  });
+  it.each([["没设", null], ["显式关", false]] as const)("关（%s）：同场景与改前一致（含别线的人、总数 4、计数 4、出卡）", async (_n, v) => {
+    await 设开关(v);
+    expect(全文(await 组(内销, { 表: "联系人", 分组: "姓名" }))).toContain("线测-别线公海-人");
+    expect((await 组(内销, { 表: "联系人", 只计数: true })).data.总数).toBe(4);
+    expect((await 组(内销, { 表: "跟进记录", 只计数: true })).data.总数).toBe(4);
+    expect(全文(await 组(内销, { 表: "联系人" }))).not.toContain("另有不回的");
+    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    expect((r.data as { total: number }).total).toBe(4);
+    const ctx2 = ctx(内销);
+    await 以谁的身份(内销, () => TOOL_MAP.get("propose_contact_update")!.run({ contact: "线测-别线公海-人", 改: [{ field: "position", value: "总监" }], reason: "测" }, ctx2));
+    expect(ctx2.proposals.length).toBe(1);
   });
 });

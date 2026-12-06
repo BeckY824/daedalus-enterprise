@@ -3,9 +3,11 @@
  * 别线的公海客户，且不是自己负责的、自己不是项目组员的。本线、判不出线、系统管理员、没设业务线的不在里面。
  * 开关关着一律返回空集（与没有这条规矩之前一样）。全局搜索、首页 AI 工具共用这一份。
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 公海按线开着 } from "./pool-by-line-switch";
-import { 公海别线的 } from "./pool-line-guard";
+import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
+import { 客户属线条件, 客户说不清线 } from "./line-viewer";
 import { 权限组织 } from "./org";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 谁 } from "./permissions";
@@ -38,4 +40,28 @@ export async function 别线公海只给名(userId: string, 候选ids: readonly 
 /** 单个客户：别线公海（详情页只读、取数出口一律不给内容）。判定同上，详情页、沟通 / 历史 / 附件 / 简报取数共用 */
 export async function 别线公海只读(me: 谁, customerId: string): Promise<boolean> {
   return typeof customerId === "string" && customerId.length > 0 && (await 别线公海客户们(me, [customerId])).has(customerId);
+}
+
+/**
+ * 「非别线公海客户」的 Prisma 条件（客户 where，客户子表走 `customer: { is: 条件 }`）：
+ * 开关开着、这个人限在某条线时，排除别线公海客户；其余（不在公海、本线、判不出线、自己负责、自己是项目组员）照旧。
+ * 判法与 pool-line-guard.ts 的 公海别线的 同源（客户属线条件 / 客户说不清线），写成「可见」的正面条件，避开 NOT 遇 NULL 的坑。
+ * 开关关着、不限线的人（系统管理员、没设业务线）回 null = 不加条件。
+ */
+export async function 非别线公海客户条件(me: 谁 | string): Promise<Prisma.CustomerWhereInput | null> {
+  if (!(await 公海按线开着())) return null;
+  const 人 = typeof me === "string" ? ((await prisma.user.findUnique({ where: { id: me }, select: { id: true, role: true } })) ?? { id: me }) : me;
+  const org = await 权限组织();
+  const 线 = 公海操作限线(人, org);
+  if (!线 || !org) return null;
+  const 外贸们 = [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id);
+  return {
+    OR: [
+      { pool: { is: null } },
+      客户属线条件(线, 外贸们) as Prisma.CustomerWhereInput,
+      客户说不清线 as Prisma.CustomerWhereInput,
+      { salesOwnerId: 人.id },
+      组员的客户(人.id) as Prisma.CustomerWhereInput,
+    ],
+  };
 }

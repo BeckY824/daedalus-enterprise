@@ -58,6 +58,7 @@ import { 市场进不了详情, 读市场身份, 读市场并入项目, 读本�
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs } from "@/lib/utils";
 import { 项目的卡点, 能发卡点, 读卡点默认, 可选原因们, 卡点给界面, 沟通编号们 } from "@/lib/project/blocker";
@@ -273,6 +274,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
+  // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；关着 = false
+  const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
+  const 露资料 = 露 && !别线客户;
   // 创建人只读视图不给任何钱：金额、合同 / 定金 / 居间费 / 其他费用、可开票手改都清掉（只在这一份读出来的行上改，不写库）
   if (创建只读) Object.assign(p, { amount: 0, contractAmount: null, depositAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null });
   // 客户那一格点了去哪（E①）：看得到客户 = 客户详情；只负责项目的人和实线上级 = 只读卡；只露名字的（比如虚线上级）= 文字，不链到一个报「没有找到」的页。
@@ -282,7 +286,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const [候选, 在职, 联系人们, 角色们, 类别们, 放回过, 规则, 概况] = await Promise.all([
     负责人候选(),
     prisma.user.findMany({ where: { active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }),
-    能改 ? prisma.contact.findMany({ where: { customerId: p.customerId }, select: { id: true, name: true, position: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }) : [],
+    能改 && 露资料 ? prisma.contact.findMany({ where: { customerId: p.customerId }, select: { id: true, name: true, position: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }) : [],
     角色字典(),
     异常类别字典(),
     // 历史负责人（企业版才显示）：放回过公海的人。单独查，不受上面节点变更只取 200 行的限
@@ -388,7 +392,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     : [new Map<string, { code: string; nextAt: Date | null }>(), [], false, null, []];
   const 卡点: 项目卡点 | null = 企业 && 卡点默认 ? { 们: 卡点们.map(卡点给界面), 能发: 能发 && 露, 默认: 卡点默认, 原因们: 卡点原因们 } : null;
   // 企业版联系人附件（2026-10-28）：项目卡联系人那一行下面给「附件」，和客户页同一个弹窗；不是企业版、公海里没领的不查
-  const 联系人附件 = 企业 && 露 && p.contact ? await 联系人附件入口(p.contact.id) : null;
+  const 联系人附件 = 企业 && 露资料 && p.contact ? await 联系人附件入口(p.contact.id) : null;
   // 企业版字典下拉（10-27）：不是企业版 可选项 给空
   const [回收原因们, 无效原因们] = await Promise.all([页面可选项("recycle"), 页面可选项("invalid")]);
   // 企业版项目来源 / 已立项天数 / AI 录入（10-29 P6）：项目自己选了渠道就用它，没选跟客户来源走（和渠道统计 lib/enterprise/channel-stats.ts 同一条规则）
@@ -439,7 +443,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     备货物流: await 备货物流格(p),
     // 业务线（11-02）：编辑框里能改（改了不重新自动分配）；老项目没填是 null
     bizLine: p.bizLine,
-    所在地: 露 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
+    所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
     成交钱: { dealDemand: p.dealDemand, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee },
     可开票手改: p.invoiceAmountOverride,
@@ -466,7 +470,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 存的需求 = 读产品需求(p.productNeeds);
   // AI 补画像记录（谁、几点、哪几项、各项去向，新到旧、最多 50 条）：任何看得到画像的人都读得到；撤销入口只给确认写入的本人（前端按「本人」摆，撤回函数照样只认本人）。
   // 和各画像项的选项一起并行读
-  const [补记录们, 画像项们] = !企业 || !露
+  const [补记录们, 画像项们] = !企业 || !露资料
     ? [[], []] as [Awaited<ReturnType<typeof 取项目补画像记录们>>, NonNullable<项目画像>["项们"]]
     : await Promise.all([
       取项目补画像记录们(p.id, me).catch(() => []),
@@ -477,13 +481,13 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         return { 键: 项.键, 名: 字典定义[项.种类].名, 多选: 项.多选, 选项: [...启用, ...存着.filter((x) => !启用.includes(x))] };
       })),
     ]);
-  const 画像: 项目画像 | null = !企业 || !露 ? null : {
+  const 画像: 项目画像 | null = !企业 || !露资料 ? null : {
     ...(补记录们.length ? { 补记录们: 补记录们.map((r) => ({ 号: r.号, at: r.at, 谁名: r.谁名, 本人: r.谁 === me.id, 可撤: r.可撤, 画像项: r.画像项, 项态: r.项态, 指引: r.指引, 客户: r.customerId })) } : {}),
     项们: 画像项们,
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };
-  const 项目附件 = 企业 && 露 ? await 项目附件入口(p.id) : null;
+  const 项目附件 = 企业 && 露资料 ? await 项目附件入口(p.id) : null;
   // 企业版沟通记录的截图、录音（F-跟进-07）：和沟通记录同一个口径（露客户才给）；传 = 记这条的本人或能改沟通的，删 = 能改沟通的（api/attachments/access.ts 认沟通）
   // 记在本项目客户名下的，或记在别的客户名下、那位客户我也看得到的才给（11-24 审查后改）：关联客户带进来的那几条，
   // 附件接口 认沟通 用带限定的 followUp 查（FollowUp 跟客户走，lib/team-scope.ts），看不到那位客户就拒——
@@ -499,7 +503,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
   const 回款们 = 企业 && !创建只读 ? await 列回款(p.id) : null;
   // 企业版关联客户 / 联系人（P17）：同画像，公海里同事客户的项目没领之前不给
-  const 关联 = 企业 && 露 ? await 项目关联们(me, p.id) : null;
+  const 关联 = 企业 && 露资料 ? await 项目关联们(me, p.id) : null;
   // 库里存着旧节点名 / 旧结局的（企业版 10-31 改名）按这套的新名给界面；节点变更历史（logs）照原样
   const 现 = 本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典);
   // 沟通「已修改」小字、本人限时改（11-19）：一页一句留痕；最近记的那条按写入时刻（下一步跟着改认它）
@@ -533,7 +537,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
-    customer: 露 ? { id: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null, contact: 露 || 创建只读 ? p.contact : null,
+    customer: 露 ? { id: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: 别线客户 ? null : p.customer.school } : null, contact: 别线客户 ? null : 露 || 创建只读 ? p.contact : null,
     客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null,
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),

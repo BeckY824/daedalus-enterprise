@@ -30,6 +30,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
 import { 读客户历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { 认父记录 } from "@/app/api/attachments/access";
 import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
@@ -54,6 +55,7 @@ const 建 = async (名: string, 线: string | null, 公海: boolean, 负责人: 
   return { id: c.id, 联系人: 人.id, 跟进: f.id };
 };
 type 客 = Awaited<ReturnType<typeof 建>>;
+let 项目甲: string;
 let 别线: 客, 本线: 客, 判不出: 客, 组员: 客, 自己的: 客;
 
 beforeAll(async () => {
@@ -73,6 +75,7 @@ beforeAll(async () => {
   const 项目 = await raw.project.create({ data: { name: "详测-组员项目", customerId: 组员.id, ownerId: 老板, creatorId: 老板 } });
   await raw.projectMember.create({ data: { projectId: 项目.id, userId: 内销, inviteStatus: "JOINED" } });
   await raw.attachment.createMany({ data: [别线, 本线].map((c) => ({ contactId: c.联系人, name: "x.png", mime: "image/png", size: 1, path: "x", userId: 老板 } as never)) }).catch(() => {});
+  项目甲 = (await raw.project.create({ data: { name: "详测-别线项目", customerId: 别线.id, ownerId: 内销, creatorId: 内销, contactId: 别线.联系人 } })).id;
   忘掉企业版范围();
 });
 beforeEach(() => { process.env.CRM_ENTERPRISE = "1"; 忘掉企业版范围(); });
@@ -137,5 +140,27 @@ describe("取数出口：别线公海客户不返回内容", () => {
     await 设开关(v);
     expect(被挡(await 跑(内销, () => loadFollowHistory(别线.id)))).toBe(false);
     expect(被挡(await 跑(内销, () => 读客户历史(别线.id, "全部")))).toBe(false);
+  });
+});
+
+describe("项目详情页带的客户卡：别线公海客户的项目，开关开时客户只给名", () => {
+  const 读 = async () => {
+    const r = await 跑(内销, () => 读项目详情({ id: 内销, role: "SALES" } as never, 项目甲));
+    if (r.种 !== "有") throw new Error(`项目页没出：${r.种}`);
+    return r.props.p as { customer: { name: string; school: string | null } | null; contact: unknown; 所在地: unknown };
+  };
+  it("开：客户只有名，不给学校、联系人、所在地；项目本身照旧", async () => {
+    await 设开关(true);
+    const p = await 读();
+    expect(p.customer?.name).toBe("详测-别线公海");
+    expect(p.customer?.school).toBeNull();
+    expect(p.contact).toBeNull();
+    expect(p.所在地).toBeNull();
+  });
+  it.each([["没设", null], ["显式关", false]] as const)("关（%s）：与改前一致，学校、联系人照旧", async (_n, v) => {
+    await 设开关(v);
+    const p = await 读();
+    expect(p.customer?.school).toBe("某某学校");
+    expect(p.contact).toBeTruthy();
   });
 });
