@@ -1,5 +1,6 @@
 "use server";
 
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -168,6 +169,8 @@ async function 生成简报(input: {
   const b = await getBusiness();
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
+  // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进简报
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   stepStart(emit, "load", "读取记录");
 
   // 企业版：挂在我看不到的项目上的沟通不进简报（同客户页沟通记录，审核 11-18 权限 P1-5）

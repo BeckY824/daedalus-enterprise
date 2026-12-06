@@ -34,3 +34,8 @@ export async function 别线公海只给名(userId: string, 候选ids: readonly 
   const me = (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
   return 别线公海客户们(me, 候选ids);
 }
+
+/** 单个客户：别线公海（详情页只读、取数出口一律不给内容）。判定同上，详情页、沟通 / 历史 / 附件 / 简报取数共用 */
+export async function 别线公海只读(me: 谁, customerId: string): Promise<boolean> {
+  return typeof customerId === "string" && customerId.length > 0 && (await 别线公海客户们(me, [customerId])).has(customerId);
+}

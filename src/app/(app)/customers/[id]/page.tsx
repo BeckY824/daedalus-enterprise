@@ -85,6 +85,8 @@ import { 读客户三态, 读冷项目 } from "@/lib/enterprise/tri-state-detail
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
+import PoolLineReadonly from "./PoolLineReadonly";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 
 export const dynamic = "force-dynamic";
 
@@ -149,6 +151,8 @@ export default async function CustomerDetailPage({
   }
   // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
   const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
+  // 公海按业务线开着：别线公海客户整页只读，只给客户名（P-公海-21，E-881；判定同搜索 pool-line-view.ts，关着不进来）。放在其余取数之前
+  if (customer.pool && (await 别线公海客户们(me, [id], new Set([id]))).has(id)) return <PoolLineReadonly 名={customer.name || customer.shortName || String(customer.customerNo ?? "") || "—"} />;
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {
     customer.plans = await prisma.followPlan.findMany({ where: { customerId: id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }] });

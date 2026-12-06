@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 
@@ -21,6 +22,8 @@ export async function loadFollowHistory(customerId: string, before?: FollowHisto
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
+  if (await 别线公海只读(me, customerId)) return unavailable;
   // 企业版：挂在我看不到的项目上的沟通不出（同客户页沟通记录，审核 11-18 权限 P1-5）
   const 可见 = await 客户跟进可见条件(me, customerId);
   const rows = await prisma.followUp.findMany({
@@ -44,6 +47,8 @@ export async function loadCustomerFeed(customerId: string, before?: FollowHistor
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
+  if (await 别线公海只读(me, customerId)) return unavailable;
   const r = await 客户沟通汇总(me, customerId, before);
   return { ok: true as const, ...r };
 }
@@ -53,6 +58,8 @@ export async function readFollowHistoryRow(customerId: string, id: string) {
   const me = await requireUser();
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
+  if (await 别线公海只读(me, customerId)) return unavailable;
   const 可见 = await 客户跟进可见条件(me, customerId);
   const row = await prisma.followUp.findFirst({ where: { id, customerId, ...(可见 ? { AND: [可见] } : {}) }, include: followHistoryInclude });
   const 公海 = row ? (await 在公海的客户们([customerId])).has(customerId) : false;
@@ -68,5 +75,7 @@ export async function readCustomerFeedRow(customerId: string, id: string) {
   if (!企业版()) return unavailable;
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
+  if (await 别线公海只读(me, customerId)) return unavailable;
   return { ok: true as const, row: await 客户沟通汇总一条(me, customerId, id) };
 }
