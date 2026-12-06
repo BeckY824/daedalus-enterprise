@@ -4,7 +4,6 @@ import { it } from "vitest";
 
 it.todo("M-公海-04");
 it.todo("M-公海-11");
-it.todo("M-公海-12");
 it.todo("M-公海-13");
 it.todo("M-公海-17");
 it.todo("M-公海-19");

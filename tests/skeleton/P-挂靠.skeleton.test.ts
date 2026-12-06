@@ -2,6 +2,5 @@
 // 主题键用 mech_get.py <ID> 查，不进仓库。
 import { it } from "vitest";
 
-it.todo("P-挂靠-04");
 it.todo("P-挂靠-05");
 it.todo("P-挂靠-06");

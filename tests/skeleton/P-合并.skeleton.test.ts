@@ -2,7 +2,6 @@
 // 主题键用 mech_get.py <ID> 查，不进仓库。
 import { it } from "vitest";
 
-it.todo("P-合并-01");
 it.todo("P-合并-02");
 it.todo("P-合并-03");
 it.todo("P-合并-04");
