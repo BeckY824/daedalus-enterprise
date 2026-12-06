@@ -23,7 +23,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
-import { 别线公海只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 企业版 } from "@/lib/enterprise/switch";
 
 /** 一张表里的命中 */
@@ -105,6 +105,10 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
   const 号中 = 片段 ? await 号码命中的id(片段) : null;
   const 线索条件 = 片段 ? await 线索关键词条件(片段, 法.我) : { OR: [{ name: 名条件 }, { contact: 名条件 }] };
 
+  // 开关开着：已转成别线公海客户的线索不回联系人和电话（同 query_records 线索表）；关着 / 没给问的人 = null，照旧
+  const 非别 = 法.我 ? await 非别线公海客户条件(法.我) : null;
+  const 线索where = 非别 ? { AND: [线索条件, { OR: [{ customerId: null }, { customer: { is: 非别 } }] }] } : 线索条件;
+
   const [渠道, 联系人, 散的, 线索, 成员] = await Promise.all([
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
@@ -124,7 +128,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     }),
     prisma.lead.findMany({
       // 线索有两个人名字段：线索本身的名称（多半是公司）和它的联系人；按号码时比电话（号键）
-      where: 线索条件,
+      where: 线索where,
       take: 每表最多,
       select: { name: true, contact: true, phone: true, status: true },
     }),

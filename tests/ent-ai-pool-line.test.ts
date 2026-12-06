@@ -96,7 +96,7 @@ describe("首页 AI 工具：开关开时别线公海客户只回客户名", () 
   });
   it("开：search_customers scope=pool 别线行只有名字，本线行照旧", async () => {
     await 设开关(true);
-    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const r = await 跑(内销, "search_customers", { query: "线测-", scope: "pool" });
     const 行 = (r.data as { customers: Record<string, unknown>[] }).customers;
     const 别 = 行.find((x) => x.name === "线测-别线公海")!;
     expect(别).toBeTruthy();
@@ -169,7 +169,7 @@ describe("审后修（四）：query_records 分组 / 计数 / 项目表、propo
   });
   it("开：search_customers 计数、公海数不含别线，行里别线仍只给名", async () => {
     await 设开关(true);
-    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const r = await 跑(内销, "search_customers", { query: "线测-", scope: "pool" });
     const d = r.data as { total: number; 分组: Record<string, number> };
     expect(d.total).toBe(3);
     expect(Object.values(d.分组).reduce((a, b) => a + b, 0)).toBe(3);
@@ -180,7 +180,7 @@ describe("审后修（四）：query_records 分组 / 计数 / 项目表、propo
     expect((await 组(内销, { 表: "联系人", 只计数: true })).data.总数).toBe(4);
     expect((await 组(内销, { 表: "跟进记录", 只计数: true })).data.总数).toBe(4);
     expect(全文(await 组(内销, { 表: "联系人" }))).not.toContain("另有不回的");
-    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const r = await 跑(内销, "search_customers", { query: "线测-", scope: "pool" });
     expect((r.data as { total: number }).total).toBe(4);
     const ctx2 = ctx(内销);
     await 以谁的身份(内销, () => TOOL_MAP.get("propose_contact_update")!.run({ contact: "线测-别线公海-人", 改: [{ field: "position", value: "总监" }], reason: "测" }, ctx2));
@@ -249,9 +249,20 @@ describe("审后修（五）：公海表 / 客户表带公海页签 / 项目表 
     await 设开关(true);
     expect(全文(await 跑(内销, "list_leads", {}))).not.toMatch(/线索联系人ZZZ|13500009999/);
   });
+  it("开：find_person 按线索联系人名找，已转成别线公海客户的线索不回联系人和电话；没转的照旧", async () => {
+    await 设开关(true);
+    const r1 = await 跑(内销, "find_person", { name: "线索联系人ZZZ" });
+    expect(全文(r1)).not.toMatch(/13500009999|线测-线索甲/); // 摘要会回显问的词，只比电话和线索名
+    const r2 = await 跑(内销, "find_person", { name: "没转的" });
+    expect(全文(r2)).toContain("没转的");
+  });
+  it.each([["没设", null], ["显式关", false]] as const)("关（%s）：find_person 按线索联系人名找照旧回联系人", async (_n, v) => {
+    await 设开关(v);
+    expect(全文(await 跑(内销, "find_person", { name: "线索联系人ZZZ" }))).toContain("线索联系人ZZZ");
+  });
   it("开：search_customers 摘要人数用 total，别线只给名的补一句不带数字的说明", async () => {
     await 设开关(true);
-    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const r = await 跑(内销, "search_customers", { query: "线测-", scope: "pool" });
     expect(r.summary).toContain("3 位");
     expect(r.summary).not.toContain("4 位");
     expect(r.summary).toContain("别业务线公海客户只给名、没算进计数");
@@ -270,7 +281,7 @@ describe("审后修（五）：公海表 / 客户表带公海页签 / 项目表 
     expect(全文(await 查(内销, { 表: "线索" }, undefined, false))).toContain("线索联系人ZZZ");
     const 项目数 = (await 查(内销, { 表: "项目", 只计数: true })).data.总数;
     expect(项目数).toBeGreaterThanOrEqual(2);
-    const r = await 跑(内销, "search_customers", { q: "线测-", scope: "pool" });
+    const r = await 跑(内销, "search_customers", { query: "线测-", scope: "pool" });
     expect(r.summary).toContain("4 位");
     expect(r.summary).not.toContain("没算进计数");
     expect(别线线索).toBeTruthy();
