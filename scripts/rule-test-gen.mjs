@@ -101,23 +101,35 @@ const 内容 = [
   "const 表 = JSON.parse(fs.readFileSync(path.resolve(__dirname, \"expected.json\"), \"utf8\")).接口 as Record<string, Record<string, string>>;",
   'const 矩阵值 = (v: string) => (v === "允许" ? "放行" : v);',
   "",
-  'describe("规则映射契约", () => {',
-  "  for (const [id, r] of Object.entries(映射)) {",
-  "    it(id, () => {",
-  "      for (const e of r.入口) {",
-  "        expect(表[e], `入口 ${e} 不在 expected.json`).toBeTruthy();",
-  "        for (const [who, v] of Object.entries(r.期望)) expect(矩阵值(表[e][who]), `${e} × ${who}`).toBe(v);",
-  "      }",
-  "    });",
+  "function 核(id: string) {",
+  "  const r = 映射[id];",
+  "  for (const e of r.入口) {",
+  "    expect(表[e], `入口 ${e} 不在 expected.json`).toBeTruthy();",
+  "    for (const [who, v] of Object.entries(r.期望)) expect(矩阵值(表[e][who]), `${e} × ${who}`).toBe(v);",
   "  }",
+  "}",
+  "",
+  'describe("规则映射契约", () => {',
+  ...ids.map((id) => `  it(${JSON.stringify(id)}, () => 核(${JSON.stringify(id)}));`),
   "});",
   "",
 ].join("\n");
 
+// 入口行带 bug 标记、或映射身份对应的格子是 400：规则映射不能建在已知越权 / 参数错先于权限的格子上
+const 不可信 = [];
+for (const id of ids) {
+  for (const e of 映射[id].入口 ?? []) {
+    if (表[e]?.bug) 不可信.push(`${id}：入口「${e}」带 bug 标记，映射不能建在已知越权的行上`);
+    for (const who of Object.keys(映射[id].期望 ?? {})) {
+      if (表[e]?.[who] === "400") 不可信.push(`${id}：入口「${e}」的 ${who} 格是 400（参数错先于权限判断），测不出权限`);
+    }
+  }
+}
+
 if (检查) {
-  错.push(...冲突);
+  错.push(...冲突, ...不可信);
   if (!fs.existsSync(输出文件) || fs.readFileSync(输出文件, "utf8") !== 内容) 错.push("生成物过期：tests/permissions/rules-mapped.generated.test.ts（重新跑 node scripts/rule-test-gen.mjs）");
-} else if (!错.length || 错.length === 0) {
+} else if (!错.length) {
   fs.writeFileSync(输出文件, 内容);
 }
 console.log(`映射 ${ids.length} 行 / 用例 ${ids.length} 条 / 入口格 ${ids.reduce((n, id) => n + 映射[id].入口.length * Object.keys(映射[id].期望).length, 0)} 个`);
