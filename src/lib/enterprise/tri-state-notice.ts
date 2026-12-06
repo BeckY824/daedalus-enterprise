@@ -181,7 +181,10 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     }
   }
   // 冷项目分档（M-公海-22 第 120 / 210 天）：并进同一人这一条汇总，不单发（M-公海-26）
-  const 冷 = await 冷项目分档(org, 规则, 现在);
+  // 上一遍提醒时刻 = 水位日（上一次发成的那天）的提醒时刻；没有水位退到 现在 - 24h；水位这时还没挪到今天（发完才写）
+  const 水位日 = await getSetting<string>(三态提醒水位键);
+  const 上一遍 = 水位日 && 水位日 < 今天 ? new Date(`${水位日}T${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}:00+08:00`) : undefined;
+  const 冷 = await 冷项目分档(org, 规则, 现在, 上一遍);
   const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;

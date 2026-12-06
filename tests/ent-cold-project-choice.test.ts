@@ -264,17 +264,33 @@ describe("三选一：审查建议", () => {
     expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
   });
 
-  it("a4. 驳回恢复当天补发一次「需你处理」（不在 180+7k 上也发）；次日不在节奏上就不发", async () => {
+  it("a4. 驳回在当天扫描之后：当天不发、次日（185）补发一次、再次日不发", async () => {
     await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
     await 记冷轮(183);
     expect(await 待选行(人.乙, 183)).toEqual([]);
-    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(184) } });
     await 记冷轮(184);
-    expect(await 待选行(人.乙, 184)).toEqual([待选话]);
+    expect(await 待选行(人.乙, 184)).toEqual([]);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: new Date(过(184).getTime() + 3 * 3600_000) } });
+    await 记冷轮(185);
+    expect(await 待选行(人.乙, 185)).toEqual([待选话]);
+    await 记冷轮(186);
+    expect(await 待选行(人.乙, 186)).toEqual([]);
+  });
+
+  it("a5. 驳回在当天扫描之前：当天补发、次日不重发；驳回日正好落在 180+7k（187）只发一条", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 记冷轮(183);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: new Date(过(184).getTime() - 3600_000) } });
     await 记冷轮(184);
     expect(await 待选行(人.乙, 184)).toEqual([待选话]);
     await 记冷轮(185);
     expect(await 待选行(人.乙, 185)).toEqual([]);
+    // 驳回日正好是 187（本来就在节奏上）：当天只一条
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { decidedAt: new Date(过(187).getTime() - 3600_000) } });
+    await 记冷轮(186);
+    expect(await 待选行(人.乙, 186)).toEqual([]);
+    await 记冷轮(187);
+    expect(await 待选行(人.乙, 187)).toEqual([待选话]);
   });
 
   it("b. 需你处理：出卡当天（180）一次，之后每满 7 天（187）一次，其余天不发", async () => {

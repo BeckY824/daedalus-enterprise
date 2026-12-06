@@ -46,15 +46,18 @@ export async function 读顺延次数(天们: Record<string, number>, 现在: Da
   return new Map(行们.filter((r) => r.coldDay === 冷日of(天们[r.projectId], 现在)).map((r) => [r.projectId, r.deferCount]));
 }
 
+/** 最晚一次驳回：驳回时已冷的天数 + 决定时刻（时刻给提醒判断「上一遍之后才驳回」） */
+export type 驳回记 = { 天: number; 时刻: Date };
+
 const 日差 = (后: string, 前: string): number => Math.round((Date.parse(`${后}T00:00:00Z`) - Date.parse(`${前}T00:00:00Z`)) / 86400000);
 
 /**
  * 放回挂审批期间已过推总管日、之后被驳回 / 作废：卡恢复，推总管日 = max(原推总管日, 驳回日 + 7 天)。
  * 口径同 重计时刻们：放回项目（kind=project）或放回客户（kind=customer，展开到名下项目）被驳回 / 作废都算，撤销放回等不重计的说明不算。
- * 返回项目 id → 驳回那天已冷的天数（只认当前这轮冷里、驳回时已 >= 原推总管日的最晚一次，申请人须是现负责人）。没有的不在 Map 里
+ * 返回项目 id → 本轮冷里最晚一次驳回时的天数（与时刻），是否顺延由 推总管有效天 判断（只认当前这轮冷里、申请人须是现负责人）。没有的不在 Map 里
  */
-export async function 读驳回时天数(项目们: { id: string; ownerId: string; customerId: string }[], 天们: Record<string, number>, 现在: Date): Promise<Map<string, number>> {
-  const 出 = new Map<string, number>();
+export async function 读驳回时天数(项目们: { id: string; ownerId: string; customerId: string }[], 天们: Record<string, number>, 现在: Date): Promise<Map<string, 驳回记>> {
+  const 出 = new Map<string, 驳回记>();
   const 用 = 项目们.filter((p) => 天们[p.id] !== undefined);
   if (!用.length) return 出;
   const 今天 = beijingDay(现在);
@@ -65,9 +68,10 @@ export async function 读驳回时天数(项目们: { id: string; ownerId: strin
     if (负责.get(id) !== 申请人 || !决定) return;
     const 之前 = 天们[id] - 日差(今天, beijingDay(决定));
     if (之前 < 0) return; // 驳回在这一轮冷之前
-    if (之前 > (出.get(id) ?? -1)) 出.set(id, 之前);
+    const 有 = 出.get(id);
+    if (!有 || 决定.getTime() > 有.时刻.getTime()) 出.set(id, { 天: 之前, 时刻: 决定 });
   };
-  const 条件: Prisma.EntReleaseCapWhereInput = { decidedAt: { not: null, lte: 现在 }, OR: 算重计的状态 };
+  const 条件: Prisma.EntReleaseCapWhereInput = { decidedAt: { not: null, lte: 现在 }, OR: [...算重计的状态] };
   const 查 = (kind: "project" | "customer", ids: string[]) => 分段查(ids, (段) => prisma.entReleaseCap.findMany({ where: { AND: [条件, { kind, targetId: { in: 段 } }] }, select: { kind: true, targetId: true, userId: true, decidedAt: true } }));
   for (const r of await 查("project", 用.map((p) => p.id))) 记(r.targetId, r.userId, r.decidedAt);
   for (const r of await 查("customer", [...客户of.keys()])) for (const p of 客户of.get(r.targetId) ?? []) 记(p.id, r.userId, r.decidedAt);
@@ -105,7 +109,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   const n = (await 读顺延次数({ [p.id]: 天 }, 现在)).get(p.id) ?? 0;
   if (!能再顺延(n) || 天 < 三选一天(档, n)) return null;
   const 等审批 = (await 待审批的项目ids(prisma)).includes(p.id);
-  const 推 = 推总管有效天(档, n, (await 读驳回时天数([{ id: p.id, ownerId: p.ownerId, customerId: p.customerId }], { [p.id]: 天 }, 现在)).get(p.id));
+  const 推 = 推总管有效天(档, n, (await 读驳回时天数([{ id: p.id, ownerId: p.ownerId, customerId: p.customerId }], { [p.id]: 天 }, 现在)).get(p.id)?.天);
   if (!等审批 && 天 >= 推) return null; // 已过推总管理日：交条线总管理，不再给负责人选
   return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 等审批, 能选: p.ownerId === 我, 走成交365: await 结束后满足成交条件(p.customerId, p.id), 推总管理天: 推 };
 }
