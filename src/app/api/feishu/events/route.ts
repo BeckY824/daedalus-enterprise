@@ -41,7 +41,13 @@ export async function POST(req: NextRequest) {
   // 先判开关与凭据，不满足直接 404 / 503，不读 body
   const 预检 = await 预检飞书事件();
   if ("响应" in 预检) return 回应(预检.响应.body, 预检.响应.status);
-  const rawBody = await 限量读(req);
+  let rawBody: string | null;
+  try {
+    rawBody = await 限量读(req);
+  } catch {
+    // 客户端中途断开 / 读流出错：是请求的问题，回 400，不当服务器错
+    return 回应({ error: "请求体读取失败" }, 400);
+  }
   if (rawBody === null) return 超限();
   const 结果 = await 处理飞书事件请求({ rawBody, headers: req.headers });
   return 回应(结果.body, 结果.status);

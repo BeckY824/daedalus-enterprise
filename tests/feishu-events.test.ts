@@ -164,6 +164,20 @@ describe("/api/feishu/events 门槛与配置读取", () => {
     日志.mockRestore();
   });
 
+  it("客户端中途断开 / 读请求体出错回 400（不是 500），不落库", async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥) });
+    const 断开流 = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode("{\"a\":"));
+        c.error(new Error("aborted"));
+      },
+    });
+    const 断开 = { headers: new Headers(), body: 断开流 } as unknown as NextRequest;
+    const res = await POST(断开);
+    expect(res.status).toBe(400);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+  });
+
   it("超 1MB 回 413（声明超限与无 content-length 流式超限），未配凭据 / 非企业版不读 body", async () => {
     await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥) });
     const 大 = "x".repeat(1024 * 1024 + 10);
