@@ -50,7 +50,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
   const 顺延 = await 读顺延次数(天们, 现在);
   // 审批期间过了推总管日、之后被驳回的：推总管日顺延到 驳回日 + 7 天（总控 12-06）
-  const 驳回天 = await 读驳回时天数(项目们.map((p) => ({ id: p.id, ownerId: p.ownerId })), 天们, 现在);
+  const 驳回天 = await 读驳回时天数(项目们.map((p) => ({ id: p.id, ownerId: p.ownerId, customerId: p.customerId })), 天们, 现在);
   // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
   const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
@@ -70,7 +70,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     const 推 = 推总管有效天(档, n, 驳回天.get(p.id));
     if (天 >= 三选一天(档, n) && 天 < 推 && 能再顺延(n) && !已选放回.has(p.id) && 本人在职(org, p.ownerId)) {
       // 「需你处理」同标冷节奏：出卡当天一次，之后每满 7 天一次，不每天发（E-908）；上级抄送照常
-      if ((天 - 三选一天(档, n)) % 7 === 0) {
+      // 放回被驳回 / 作废、卡恢复的当天再补一次（不在 180+7k 上也发；同一项目一天只一条）
+      if ((天 - 三选一天(档, n)) % 7 === 0 || 驳回天.get(p.id) === 天) {
         const 有 = 待选们.get(k);
         if (有) { 有.数++; 有.天 = Math.max(有.天, 天); } else 待选们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
       }

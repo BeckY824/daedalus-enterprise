@@ -26,6 +26,8 @@ export const 离开名下说明 = "已不在申请人名下";
 /** 批准后照申请人放回时发现客户已不在他名下 / 已在公海的作废说明（pool-actions 写入）：线索不在他名下，同样不重计 */
 export const 客户不在名下说明 = "这位客户已经不在他名下或已在公海，没有放回";
 const 不重计的说明 = [撤销放回说明, 离开名下说明, 客户不在名下说明];
+/** 算重新计时的审批行（已驳回 / 已作废且不是撤销放回等不重计的说明），读驳回时天数同口径用 */
+export const 算重计的状态: Prisma.EntReleaseCapWhereInput[] = [{ status: "已驳回" }, { status: "已作废", OR: [{ note: null }, { note: { notIn: 不重计的说明 } }] }];
 
 type 库 = Pick<Prisma.TransactionClient, "entReleaseCap">;
 
@@ -242,7 +244,7 @@ export async function 重计时刻们(db: 项目库, 项目们: readonly { id: s
   const 出 = new Map<string, Date>();
   if (!项目们.length) return 出;
   const 取晚 = (id: string, t: Date | null) => { if (t && (!出.get(id) || 出.get(id)!.getTime() < t.getTime())) 出.set(id, t); };
-  const 条件: Prisma.EntReleaseCapWhereInput = { decidedAt: { not: null }, OR: [{ status: "已驳回" }, { status: "已作废", OR: [{ note: null }, { note: { notIn: 不重计的说明 } }] }] };
+  const 条件: Prisma.EntReleaseCapWhereInput = { decidedAt: { not: null }, OR: 算重计的状态 };
   const 客户of = new Map<string, { id: string; ownerId: string }[]>();
   for (const p of 项目们) 客户of.set(p.customerId, [...(客户of.get(p.customerId) ?? []), { id: p.id, ownerId: p.ownerId }]);
   const 负责of = new Map(项目们.map((p) => [p.id, p.ownerId]));
@@ -264,7 +266,7 @@ export async function 重计时刻们(db: 项目库, 项目们: readonly { id: s
 /** 近 N 天里有过重新计时的项目 id（超时扫描挑候选用：停了的链 / 没链的也得捞进来，不受起链窗口限制） */
 export async function 近期重计的项目ids(db: 项目库, 从: Date): Promise<string[]> {
   const 行们 = await db.entReleaseCap.findMany({
-    where: { decidedAt: { gte: 从 }, OR: [{ status: "已驳回" }, { status: "已作废", OR: [{ note: null }, { note: { notIn: 不重计的说明 } }] }] },
+    where: { decidedAt: { gte: 从 }, OR: 算重计的状态 },
     select: { kind: true, targetId: true, userId: true },
   });
   if (!行们.length) return [];

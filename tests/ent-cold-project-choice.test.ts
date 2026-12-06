@@ -21,6 +21,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules"
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
+import { 撤销放回说明 } from "@/lib/enterprise/release-cap";
 import { 读三选一卡, 冷项目继续跟, 三选一审计前缀, 读三选一结果 } from "@/lib/enterprise/cold-project-choice";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
 
@@ -194,6 +195,12 @@ describe("三选一：三个动作", () => {
     const b = await 双击();
     expect(b.filter((x) => x.ok)).toHaveLength(1);
     expect((await prisma.entProjectCold.findUnique({ where: { projectId: 项目 } }))?.deferCount).toBe(1);
+    // 轮次变了（旧行 coldDay 不是当前这轮冷日）：双击也只成功一次，次数从 1 起
+    await prisma.entProjectCold.update({ where: { projectId: 项目 }, data: { coldDay: "2000-01-01", deferCount: 2 } });
+    const c = await 双击();
+    expect(c.filter((x) => x.ok)).toHaveLength(1);
+    expect(c.find((x) => !x.ok)).toMatchObject({ error: "刚刚已经选过了，刷新看看" });
+    expect((await prisma.entProjectCold.findUnique({ where: { projectId: 项目 } }))?.deferCount).toBe(1);
   });
 
   it("三选一结果只进直属上级当天汇总，不发条线总管理、不单发", async () => {
@@ -237,6 +244,39 @@ describe("三选一：审查建议", () => {
     expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
   });
 
+  it("a2. 放回客户（kind=customer）被驳回：推总管日同样顺延到 驳回日 + 7 天；申请人不是现负责人不算", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(205)), kind: "customer", targetId: 客户, status: "已驳回", approverId: 人.甲, decidedAt: 过(215) } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toMatchObject({ 等审批: false, 推总管理天: 222 });
+    expect(await 读三选一卡(项目, 人.乙, 过(222))).toBeNull();
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 客户 }, data: { userId: 人.甲 } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
+  });
+
+  it("a3. 已作废同已驳回算宽限（项目、客户两种）；撤销放回的作废不算；驳回早于本轮冷不算", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(205)), kind: "project", targetId: 项目, status: "已作废", approverId: 人.甲, decidedAt: 过(215), note: null } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toMatchObject({ 推总管理天: 222 });
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { kind: "customer", targetId: 客户 } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toMatchObject({ 推总管理天: 222 });
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 客户 }, data: { note: 撤销放回说明 } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
+    // 驳回早于本轮冷（项目第 0 天起冷，驳回在第 -5 天）：不算
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 客户 }, data: { note: null, status: "已驳回", decidedAt: 过(-5) } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
+  });
+
+  it("a4. 驳回恢复当天补发一次「需你处理」（不在 180+7k 上也发）；次日不在节奏上就不发", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 记冷轮(183);
+    expect(await 待选行(人.乙, 183)).toEqual([]);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(184) } });
+    await 记冷轮(184);
+    expect(await 待选行(人.乙, 184)).toEqual([待选话]);
+    await 记冷轮(184);
+    expect(await 待选行(人.乙, 184)).toEqual([待选话]);
+    await 记冷轮(185);
+    expect(await 待选行(人.乙, 185)).toEqual([]);
+  });
+
   it("b. 需你处理：出卡当天（180）一次，之后每满 7 天（187）一次，其余天不发", async () => {
     for (const [n, 要] of [[180, true], [181, false], [186, false], [187, true], [188, false], [194, true]] as const) {
       await 记冷轮(n);
@@ -270,7 +310,7 @@ describe("三选一：审查建议", () => {
     expect(await 冷行(人.乙, 过(90))).toEqual([]);
     await 跑(120);
     expect(await 冷行(人.甲, 过(120))).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
-    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(100) } });
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(96) } });
     await 跑(97);
     expect((await 冷行(人.乙, 过(97))).length).toBe(1); // 90 + 7：到点，审批没了照发
   });
