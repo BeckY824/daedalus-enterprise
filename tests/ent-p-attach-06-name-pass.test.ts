@@ -13,6 +13,7 @@ vi.mock("@/lib/business", async (原) => {
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
+import dayjs from "dayjs";
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -124,10 +125,13 @@ const 向导输入 = (名: string, 联系人电话: string, 客户电话 = ""): 
   客户: { name: 名, phone: 客户电话, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: 录入人, channelId: 渠道, referrerCustomerId: null, 企业号码: { 类型: "微信", 值: "wxid_biande01" } },
   联系人: { name: "王经理", position: "采购", phone: 联系人电话 },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 录入人, 业务线: "内贸", channelId: 渠道 },
-  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: new Date().toISOString().slice(0, 16).replace("T", " "), 节点: "潜客培育", 明确回复: false },
+  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), 节点: "潜客培育", 明确回复: false },
 } as 建档向导输入);
 
 describe("P-挂靠-06 向导：号码填在联系人行", () => {
+  // 固定注入时钟：定在启动时刻，occurredAt 和批准时刻都按它算
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(Date.now())); });
+  afterEach(() => { vi.useRealTimers(); });
   it("联系人电话是批准的号码、客户名同名 -> 名字那步和保存都放行", async () => {
     await 批("已批准", new Date());
     const 查 = await 向导查客户名("编的客户甲", undefined, [号码]);
@@ -151,8 +155,9 @@ describe("P-挂靠-06 浏览器直调 saveCustomer：多传的第 4 个参数不
   it("第 4 个位置塞已批准号码、提交的是别的号 -> 仍按提交的号拦", async () => {
     await 批("已批准", new Date());
     const 额外 = [号码] as unknown[];
-    const r = await (saveCustomer as (...a: unknown[]) => ReturnType<typeof saveCustomer>)({ name: "编的客户甲", phone: "13700137000", 企业号码: { 类型: "微信", 值: "wxid_biande02" } }, undefined, 入口建档向导, 额外);
+    const r = await (saveCustomer as (...a: unknown[]) => ReturnType<typeof saveCustomer>)({ name: "编的客户甲", phone: "13700137000", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 录入人, channelId: 渠道, 企业号码: { 类型: "微信", 值: "wxid_biande02" }, 企业资料: { bizLine: "内贸" } }, undefined, 入口建档向导, 额外);
     expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/名重复|名下已有/);
     expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
   });
 });

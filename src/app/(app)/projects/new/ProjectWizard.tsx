@@ -410,7 +410,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 只建预填中 = !原稿.项目.业务线手选 && 摆只建分配(带项目, 企业) && !!企业?.按区域;
   const 只建方向默认 = 默认分配方向({
     客户: 向导客户地址值(原稿.客户.地址),
-    号们: [原稿.号码类型 === "手机号" || !原稿.号码类型 ? 原稿.phone : null, 原稿.联系人.phone, ...(原稿.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)],
+    号们: 取当前号们(原稿),
     本人线: 企业?.本人线 ?? null,
   });
   const d: 稿 = 只建预填中 ? { ...原稿, 项目: { ...原稿.项目, 业务线: 只建方向默认.线 } } : 原稿;
@@ -885,7 +885,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 新客户：这一屏填的客户地址（审核 11-18 P1-2）先于项目所在地
     客户: 老客户 ? null : 向导客户地址值(d.客户.地址),
     号们: 老客户 ? [] : [
-      d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value),
+      ...取当前号们(d),
       // 只留了 WhatsApp 的，电话那步按国际号读（审核 11-18 P1-6，服务端同一个 电话定线）
       ...(d.更多号码 ?? []).filter((x) => x.kind === "whatsapp" && x.value?.trim()).map((x) => ({ whatsapp: x.value })),
     ],
@@ -1123,7 +1123,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               ] : []}
               onChange={(v: string) => { if (!v.startsWith("old:") && v !== "new") 改("客户", { name: v }); }}
               onSelect={(v: string) => { if (v.startsWith("old:")) 挑老(v.slice(4)); }}
-              onBlur={() => { const 名 = d.客户.name.trim(); if (名 && 名查?.名 !== 名) void 查名(名); }}
+              onBlur={() => { const 名 = d.客户.name.trim(); if (名 && !名对上) void 查名(名); }}
             >
               <Input aria-label={`${b.customer}名称`} placeholder={企业版 ? `${名称框提示}；已有的直接搜到` : "公司或个人；已有的直接搜到"} />
             </AutoComplete>
@@ -1134,7 +1134,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               status={红("客户名") ?? (名拦 ? "error" : undefined)}
               placeholder={企业版 ? 名称框提示 : "公司或个人"}
               onChange={(e) => 改("客户", { name: e.target.value })}
-              onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && 名查?.名 !== 名) void 查名(名); }}
+              onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && !名对上) void 查名(名); }}
             />
           ), !企业版, false, 企业版 && 名对上 && !名查?.撞
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）
