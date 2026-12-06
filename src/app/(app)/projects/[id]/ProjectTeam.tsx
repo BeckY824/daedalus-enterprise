@@ -465,7 +465,7 @@ export function ProjectTeamCard({
       )}
       {话?.行 === "加" && <div role="alert" className="cd-task-err">{话.话}</div>}
       {被邀请 && (
-        <div className="pd-team-add"><span style={灰字}>项目负责人已经邀请你了，在项目列表顶上或通知里点「同意」就进组</span></div>
+        <div className="pd-team-add"><span style={灰字}>你已收到这个项目的入组邀请，在项目列表顶上或通知里点「同意」就进组</span></div>
       )}
       {/* 销售教练（含叠在别的角色上的）：看得到、不在组的项目上申请入组，负责人收到通知后批（12-03） */}
       {能申请 && (
