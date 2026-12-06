@@ -62,7 +62,7 @@ import { 看板工具位 } from "../customers/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
-import { 待认领筛名, 待认领筛选项 } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history";
 
 
@@ -116,7 +116,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
 }: {
   行: 项目行[];
   列: 看板一列[];
@@ -138,6 +138,8 @@ export default function ProjectsView({
     pc?: string };
   /** 摆不摆「手机号」筛选（电话藏着的人不摆）；不给 = 不摆 */
   能按号码筛?: boolean;
+  /** 待认领提醒开关（E-885）：开着才摆筛选里的「待认领超 14 天」；「待认领」不随开关 */
+  待认领提醒开?: boolean;
   渠道筛选项?: { value: string; label: string }[];
   /** 服务端的 企业版()：结局叫法跟着字典 */
   企业版?: boolean;
@@ -603,7 +605,7 @@ export default function ProjectsView({
         ? [{
             键: "pc", 名: 待认领筛名, 宽: 150, 默认外露: true, 挤: true, 有值: !!f.pc,
             渲染: (style: CSSProperties) => (
-              <FilterSelect style={style} aria-label={待认领筛名} value={f.pc || ""} onChange={(v: string) => apply({ pc: v })} options={待认领筛选项.map((o) => ({ ...o }))} popupMatchSelectWidth={false} />
+              <FilterSelect style={style} aria-label={待认领筛名} value={f.pc || ""} onChange={(v: string) => apply({ pc: v })} options={待认领筛选项of(待认领提醒开).map((o) => ({ ...o }))} popupMatchSelectWidth={false} />
             ),
           }]
         : []),

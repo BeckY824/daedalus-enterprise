@@ -21,7 +21,7 @@ import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
 import {
   上抛天数, 提醒天数, 提醒时刻, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
-  满N天的界, 满几天, 今天命中, 起算时刻, 谁收, 是销售管理,
+  满N天的界, 满几天, 今天命中, 隔几天, 起算时刻, 谁收, 是销售管理,
 } from "./pending-claim-remind-core";
 
 export const 待认领提醒kind = "待认领";
@@ -53,7 +53,7 @@ export const 待认领在走条件 = (): Prisma.ProjectWhereInput => ({ AND: [�
 export async function 待认领筛条件(pc: "1" | "14", 现在: Date = new Date()): Promise<Prisma.ProjectWhereInput> {
   const base = 待认领在走条件();
   if (pc === "1") return base;
-  const 打开 = (await 待认领提醒开着()) ? await 读打开时刻() : null;
+  const 打开 = (await 待认领提醒开着()) ? await 读打开时刻() : null; // 关着时调用方已把 pc=14 当没填；这里兜底一条不列
   const 界 = 满N天的界(提醒天数, 现在);
   if (!打开 || 打开.getTime() >= 界.getTime()) return { id: { in: [] } };
   return { AND: [base, { createdAt: { lt: 界 } }] };
@@ -80,6 +80,7 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
   if (await 视图中跳过()) return 空;
   const 打开 = await 读打开时刻();
   if (!打开) return 空;
+  const 间隔 = 隔几天(await getSetting<string>(待认领提醒水位key), 今);
 
   const 行们 = await 看全部(() => prisma.project.findMany({ where: { ...待认领在走条件(), ownerId: { not: "" } }, select: { ownerId: true, createdAt: true } }));
   const 按人 = new Map<string, { 满14: number; 满28: number; 命中: boolean }>();
@@ -90,7 +91,7 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
     const g = 按人.get(r.ownerId) ?? { 满14: 0, 满28: 0, 命中: false };
     g.满14++;
     if (天 >= 上抛天数) g.满28++;
-    if (今天命中(天)) g.命中 = true;
+    if (今天命中(天, 间隔)) g.命中 = true;
     按人.set(r.ownerId, g);
   }
 
@@ -101,8 +102,8 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
     if (!g.命中) continue;
     const { 给, 抄, 渠运 } = 谁收(org, 负责人);
     for (const u of 给) {
-      if (渠运) 取(u).渠运.set(负责人, g.满14);
-      else if (u === 负责人) 取(u).自己 = g.满14;
+      if (u === 负责人) 取(u).自己 = g.满14; // 渠运兼市场管理：自己那行用本人写法
+      else if (渠运) 取(u).渠运.set(负责人, g.满14);
       else 取(u).抄.set(负责人, g.满14); // 负责人已停用：上级代收，按「下属」写
     }
     if (g.满28 > 0) for (const u of 抄) 取(u).抄.set(负责人, g.满28);
@@ -118,11 +119,12 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
       const 行: string[] = [];
       if (s.自己) 行.push(`你有 ${s.自己} 个待认领超过 ${提醒天数} 天，${是销售管理(org, u) ? "请跟进或分下去" : "请尽快跟进"}`);
       for (const [人, n] of s.渠运) 行.push(`渠道运营 ${名(人)} 名下有 ${n} 个待认领超过 ${提醒天数} 天`);
-      for (const [人, n] of s.抄) 行.push(`${名(人)} 名下有 ${n} 个待认领仍没动（抄送你）`);
+      for (const [人, n] of s.抄) 行.push(`${名(人)} 名下有 ${n} 个待认领超过 ${上抛天数} 天仍没动（抄送你）`);
       if (!行.length) continue;
-      const 只有自己 = s.自己 > 0 && !s.渠运.size && !s.抄.size;
+      // 链接带负责人，点进去的范围和通知说的人一致：只有自己 = 自己；只有一位被抄 / 渠运 = 那位（抄送行说的是超 28 天，筛选是超 14 天，点进去条数 ≥ 通知数）；多人混合不带
+      const 只一人 = s.自己 > 0 && !s.渠运.size && !s.抄.size ? u : !s.自己 && s.渠运.size + s.抄.size === 1 ? [...s.渠运.keys(), ...s.抄.keys()][0] : "";
       const 总 = s.自己 + [...s.渠运.values(), ...s.抄.values()].reduce((a, b) => a + b, 0);
-      const link = `/projects?${待认领筛参数}=${提醒天数}${只有自己 ? `&ownerId=${encodeURIComponent(u)}` : ""}`;
+      const link = `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
       通知 += await 轮.记([u], 待认领提醒种, `待认领 ${总} 个`, {
         kind: 待认领提醒kind, title: s.自己 ? `你有 ${s.自己} 个待认领超过 ${提醒天数} 天` : `待认领提醒：${总} 个超过 ${提醒天数} 天`,
         body: 行.join("\n"), link, key: `pcr:${今}:${u}`,

@@ -4,6 +4,7 @@
  * 时钟：基 = 真实 Date.now()，期望值按「基 + N 个北京日」推，不写死日历日期。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, getSetting } from "@/lib/settings";
@@ -11,10 +12,11 @@ import { beijingDay } from "@/lib/business-clock";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { 补建批次 } from "@/lib/project/system-created";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 读项目列表 } from "@/lib/project/list";
 import { 待认领提醒开着, 写待认领提醒开关, 钟上待认领提醒, 待认领筛条件 } from "@/lib/enterprise/pending-claim-remind";
-import { 待认领提醒开关key, 待认领提醒起点key, 满几天, 今天命中, 满N天的界, 起算时刻, 谁收, 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领提醒开关key, 待认领提醒起点key, 满几天, 今天命中, 隔几天, 满N天的界, 起算时刻, 谁收, 认待认领筛, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 
-const 基 = new Date();
+const 基 = new Date(Date.now()); // 冻结在测试开始时刻，下面一律按它加偏移
 const 日 = 86_400_000;
 /** 基所在北京日 + n 天的北京正午（过了 08:00 的钟点） */
 const 京午 = (n: number) => new Date(`${beijingDay(new Date(基.getTime() + n * 日))}T12:00:00+08:00`);
@@ -58,7 +60,15 @@ afterAll(async () => {
 describe("纯函数", () => {
   it("满几天按北京日；14、21、28 当天命中，其余不命中", () => {
     expect(满几天(基, 京午(14))).toBe(14);
-    expect([13, 14, 15, 20, 21, 28, 35].map((n) => 今天命中(n))).toEqual([false, true, false, false, true, true, true]);
+    expect([13, 14, 15, 20, 21, 22, 28, 35].map((n) => 今天命中(n))).toEqual([false, true, false, false, true, false, true, true]);
+  });
+  it("补扫：隔了几天就看 (水位日, 今天] 之间跨没跨过 14 + 7k；没水位只算今天", () => {
+    expect(今天命中(15, 2)).toBe(true); // 14 那天没扫，15 天补
+    expect(今天命中(15, 1)).toBe(false);
+    expect(今天命中(22, 2)).toBe(true); // 21 跨过
+    expect(今天命中(20, 3)).toBe(false); // (17, 20] 没有坎
+    expect(今天命中(13, 5)).toBe(false);
+    expect([隔几天(null, "2099-01-10"), 隔几天("2099-01-08", "2099-01-10"), 隔几天("2099-01-10", "2099-01-10")]).toEqual([1, 2, 1]);
   });
   it("起算时刻取晚的；满 N 天的界：恰好满 N 天那个北京日的项目在界内、少一天的在界外", () => {
     expect(起算时刻(new Date(基.getTime() + 日), 基).getTime()).toBe(基.getTime() + 日);
@@ -68,7 +78,11 @@ describe("纯函数", () => {
     expect(京午(1).getTime() < 界.getTime()).toBe(false);
   });
   it("地址栏参数只认 1 / 14", () => {
-    expect([认待认领筛("1"), 认待认领筛("14"), 认待认领筛("7"), 认待认领筛(undefined)]).toEqual(["1", "14", "", ""]);
+    expect([认待认领筛("1", true), 认待认领筛("14", true), 认待认领筛("7", true), 认待认领筛(undefined, true)]).toEqual(["1", "14", "", ""]);
+    // 开关关着：pc=14 当没填，pc=1 照常
+    expect([认待认领筛("14", false), 认待认领筛("1", false)]).toEqual(["", "1"]);
+    expect(待认领筛选项of(false).map((o) => o.value)).toEqual(["", "1"]);
+    expect(待认领筛选项of(true).map((o) => o.value)).toEqual(["", "1", "14"]);
   });
   it("谁收：渠运发市场管理（本人不收）；销售发本人、满 28 天抄直属上级", async () => {
     const org = await 读组织();
@@ -116,10 +130,44 @@ describe("钟上扫", () => {
     expect((await 钟上待认领提醒(京午(28))).通知).toBe(2);
     const 上 = await 通知(管);
     expect(上).toHaveLength(1);
-    expect(上[0].body).toContain("销 名下有 2 个待认领仍没动");
+    expect(上[0].body).toContain("销 名下有 2 个待认领超过 28 天仍没动（抄送你）");
+    expect(上[0].link).toBe(`/projects?pc=14&ownerId=${销售}`); // 被抄的人
     expect(await 通知(销售)).toHaveLength(3);
     const 后 = await prisma.project.findUnique({ where: { id: a.id } });
     expect(后).toMatchObject({ ownerId: 销售, pooledAt: null, result: null });
+  });
+
+  it("边界：13 天不发、14 发、20 不发、21 发、28 抄上级（每天都扫，水位逐日前进）", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(销售);
+    const 发 = [] as number[];
+    for (let n = 13; n <= 28; n++) if ((await 钟上待认领提醒(京午(n))).通知 > 0) 发.push(n);
+    expect(发).toEqual([14, 21, 28]);
+    expect(await 通知(管)).toHaveLength(1);
+  });
+
+  it("补扫：14 天那晚没跑，次日补发一次，再往后不重复", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(销售);
+    expect((await 钟上待认领提醒(京午(13))).通知).toBe(0); // 水位 = 13 天
+    expect((await 钟上待认领提醒(京午(15))).通知).toBe(1); // 14 那天没扫：15 天补发
+    expect((await 钟上待认领提醒(京午(16))).通知).toBe(0);
+    expect((await 钟上待认领提醒(京午(21))).通知).toBe(1);
+    expect(await 通知(销售)).toHaveLength(2);
+  });
+
+  it("渠运兼市场管理：自己那行用本人写法", async () => {
+    const 兼 = await 人("兼", "channel_ops");
+    await prisma.entMember.update({ where: { userId: 兼 }, data: { bizRole: "marketing_mgr" } });
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(渠运);
+    await 钟上待认领提醒(京午(14));
+    const 市 = await 通知(市管);
+    expect(市[0].body).toContain("渠道运营 渠 名下有 1 个待认领超过 14 天");
+    expect(市[0].link).toBe(`/projects?pc=14&ownerId=${渠运}`);
   });
 
   it("打开之后才建的从建档那天起算；存量不被它带着提前", async () => {
@@ -143,7 +191,7 @@ describe("钟上扫", () => {
     const 市 = await 通知(市管);
     expect(市).toHaveLength(1);
     expect(市[0].body).toContain("渠道运营 渠 名下有 1 个待认领超过 14 天");
-    expect(市[0].link).toBe("/projects?pc=14");
+    expect(市[0].link).toBe(`/projects?pc=14&ownerId=${渠运}`);
     const 销管 = await 通知(管);
     expect(销管[0].body).toContain("请跟进或分下去");
   });
@@ -169,5 +217,24 @@ describe("项目页「待认领」筛选", () => {
     invalidateSettingsCache();
     expect(await 数("14", 京午(13))).toEqual([]);
     expect(await 数("14", 京午(14))).toEqual([旧.id]);
+  });
+
+  it("读项目列表：开关关着 pc=14 当没填（filters.pc 回空、不出空列表），pc=1 照常；开着 pc=14 有效", async () => {
+    const 总 = await prisma.user.create({ data: { email: "boss@t", password: "x", name: "总", role: "ADMIN" } });
+    await prisma.entMember.create({ data: { userId: 总.id, bizRole: "director" } });
+    const 旧 = await 补建(销售, new Date(基.getTime() - 100 * 日));
+    const 读 = (pc: string) => 读项目列表({ id: 总.id, name: "总", role: "ADMIN" }, { pc });
+    expect((await 读("1")).filters.pc).toBe("1");
+    expect((await 读("1")).行.map((r) => r.id)).toContain(旧.id);
+    const 关 = await 读("14");
+    expect(关.filters.pc).toBe("");
+    expect(关.行.map((r) => r.id)).toContain(旧.id);
+    expect(关.待认领提醒开).toBe(false);
+    await 写待认领提醒开关(true, new Date(基.getTime() - 30 * 日));
+    invalidateSettingsCache();
+    const 开 = await 读("14");
+    expect(开.filters.pc).toBe("14");
+    expect(开.待认领提醒开).toBe(true);
+    expect(开.行.map((r) => r.id)).toContain(旧.id);
   });
 });

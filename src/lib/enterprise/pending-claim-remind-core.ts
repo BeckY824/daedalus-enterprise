@@ -29,7 +29,10 @@ export const 待认领筛选项: readonly { value: string; label: string }[] = [
   { value: "1", label: "待认领" },
   { value: String(提醒天数), label: `待认领超 ${提醒天数} 天` },
 ];
-export const 认待认领筛 = (v: unknown): "" | "1" | "14" => (v === "1" ? "1" : v === String(提醒天数) ? "14" : "");
+/** 「待认领超 14 天」只在提醒开关开着时认（关着当没填）；「待认领」（pc=1）不随开关 */
+export const 认待认领筛 = (v: unknown, 提醒开着: boolean): "" | "1" | "14" => (v === "1" ? "1" : v === String(提醒天数) && 提醒开着 ? "14" : "");
+/** 筛选下拉的选项：开关关着时收起「待认领超 14 天」 */
+export const 待认领筛选项of = (提醒开着: boolean) => 待认领筛选项.filter((o) => 提醒开着 || o.value !== String(提醒天数));
 
 /** 起算时刻：存量从打开时刻起算；打开后才建的从建档时刻起算（两者取晚） */
 export const 起算时刻 = (建于: Date, 打开: Date): Date => (建于.getTime() > 打开.getTime() ? 建于 : 打开);
@@ -41,8 +44,22 @@ export function 满几天(起: Date, 现在: Date): number {
   return Math.round(日序(beijingDay(现在)) - 日序(beijingDay(起)));
 }
 
-/** 满 14 天当天，之后每满 7 天（21、28、35……）：今天这个项目要不要触发一次提醒 */
-export const 今天命中 = (天数: number): boolean => 天数 >= 提醒天数 && (天数 - 提醒天数) % 再提间隔 === 0;
+/** 距上次水位日隔了几天（北京日）；没有水位 = 1（只算今天） */
+export function 隔几天(水位日: string | null, 今: string): number {
+  if (!水位日) return 1;
+  const n = Math.round(日序(今) - 日序(水位日));
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+}
+
+/**
+ * 补扫：(上次水位日, 今天] 之间有没有跨过 14 + 7k 天（14、21、28、35……）。间隔 = 1 就是「今天恰好满」；
+ * 夜扫某天没跑，次日把中间跨过的补发一次（同一个坎只会被一次扫到，水位前进后不重复）
+ */
+export const 今天命中 = (天数: number, 间隔 = 1): boolean => {
+  if (天数 < 提醒天数) return false;
+  const 前 = 天数 - Math.max(1, 间隔);
+  return 前 < 提醒天数 || Math.floor((天数 - 提醒天数) / 再提间隔) > Math.floor((前 - 提醒天数) / 再提间隔);
+};
 
 /** 项目页筛选用：N 天前（含）那个北京日及以前起算的 = 起算时刻 < 这个界；回 [界] */
 export function 满N天的界(N: number, 现在: Date): Date {

@@ -38,7 +38,7 @@ import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
 import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
-import { 待认领筛条件 as 待认领筛条件of } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 是历史成交无合同 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
@@ -254,7 +254,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 规则 = 企 ? await 生效组织规则() : null;
   const 今 = new Date();
   const 历史待补条件 = 企 && sp.histTodo === "1" ? await 历史待补列表条件() : null;
-  const 待认领筛 = 企 ? 认待认领筛(sp.pc) : "";
+  // pc=1「待认领」不随开关；pc=14「待认领超 14 天」只在提醒开关开着时认，关着当没填
+  const 待认领筛 = 企 ? 认待认领筛(sp.pc, await 待认领提醒开着()) : "";
   const 待认领筛条件 = 待认领筛 ? await 待认领筛条件of(待认领筛, 今) : null;
   // 首页指标卡的筛选只在企业版认；条件和卡上 count 用的是同一份（home-cards.ts），数对得上
   const 卡 = 规则 ? 认首页卡(sp.f) : "";
@@ -1014,6 +1015,7 @@ export async function 读项目列表(
   const 行 = 取得到(列表ids);
   // 只在看板卡片上的（不在列表页那几行里）：只给卡片画得到的字段（看板卡片版）；也在列表页的照旧同一个对象（RSC 只传一次）
   const 列表里的 = new Set(列表ids);
+  const 待认领提醒开 = 企 && (await 待认领提醒开着());
   const 每列 = 列ids ? Object.fromEntries([...列ids].map(([k, ids]) => [k, 取得到(ids).map((r) => (列表里的.has(r.id) ? r : 看板卡片版(r)))])) : undefined;
   return {
     行,
@@ -1043,7 +1045,8 @@ export async function 读项目列表(
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
       phone: 号码 ? 搜索词(sp.phone) : "",
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
-      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc) : "" },
+      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+    待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
     // 自定义筛选「渠道」的候选；新线索页不摆
