@@ -37,6 +37,8 @@ import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
+import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 是历史成交无合同 } from "./system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
@@ -119,6 +121,8 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   batch?: string;
   /** 只看「历史沟通待补」（import-history.ts）：histTodo=1，管得到的范围里负责人没记过有效沟通的导入线索（原创建人 = 现负责人）；现算项目号后按 id 筛 */
   histTodo?: string;
+  /** 项目页筛选「待认领」（E-885）：pc=1 只看待认领，pc=14 只看待认领超 14 天（开关打开后、从打开时刻起算）；只在企业版认 */
+  pc?: string;
   /**
    * 客户页看板视图（11-12 第 3 批 C18）：先按客户页那一行筛出客户（customers/query.ts 客户筛选条件），再出这些客户名下的项目。
    * 只收窄：项目自己的可见范围照旧由限定层管。不是地址栏参数，服务端自己给
@@ -250,6 +254,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 规则 = 企 ? await 生效组织规则() : null;
   const 今 = new Date();
   const 历史待补条件 = 企 && sp.histTodo === "1" ? await 历史待补列表条件() : null;
+  // pc=1「待认领」不随开关；pc=14「待认领超 14 天」只在提醒开关开着时认，关着当没填
+  const 待认领筛 = 企 ? 认待认领筛(sp.pc, await 待认领提醒开着()) : "";
+  const 待认领筛条件 = 待认领筛 ? await 待认领筛条件of(待认领筛, 今) : null;
   // 首页指标卡的筛选只在企业版认；条件和卡上 count 用的是同一份（home-cards.ts），数对得上
   const 卡 = 规则 ? 认首页卡(sp.f) : "";
   // 点卡进来的，和卡上的数同一圈（首页卡范围：按负责人，最下级只看自己，上级看自己 + 下属，总管理 / 管理员全看），数对得上
@@ -307,6 +314,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(批 ? [批次条件(批)!] : []),
     // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
     ...(历史待补条件 ? [历史待补条件] : []),
+    ...(待认领筛条件 ? [待认领筛条件] : []),
     /*
       按号码筛中的是客户：只算「客户看得到」的（11-12 堵口子）。原来按「露客户」算——自己负责的项目、客户不归我也算中，
       只负责项目的人（project-only-customers.ts）输个号码看自己的项目留不留，就试得出看不到的客户的电话、联系人电话。
@@ -1007,6 +1015,7 @@ export async function 读项目列表(
   const 行 = 取得到(列表ids);
   // 只在看板卡片上的（不在列表页那几行里）：只给卡片画得到的字段（看板卡片版）；也在列表页的照旧同一个对象（RSC 只传一次）
   const 列表里的 = new Set(列表ids);
+  const 待认领提醒开 = 企 && (await 待认领提醒开着());
   const 每列 = 列ids ? Object.fromEntries([...列ids].map(([k, ids]) => [k, 取得到(ids).map((r) => (列表里的.has(r.id) ? r : 看板卡片版(r)))])) : undefined;
   return {
     行,
@@ -1036,7 +1045,8 @@ export async function 读项目列表(
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
       phone: 号码 ? 搜索词(sp.phone) : "",
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
-      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "" },
+      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+    待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
     // 自定义筛选「渠道」的候选；新线索页不摆

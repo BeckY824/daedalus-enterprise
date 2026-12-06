@@ -159,22 +159,22 @@ describe("不倒推起点（回归：节点日不变）", () => {
 });
 
 describe("提醒、详情、留痕带原因", () => {
-  it("汇总文字：有标记的那行带「你上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条」，没标的不带", () => {
+  it("汇总文字：有标记的那行带「你上次记的沟通达不到有效沟通记录的标准（不足 10 个字），补一条即可」，没标的不带", () => {
     const { body } = 汇总文字([
       { 客户: "a", 名: "甲客户", 负责人: "u", 事由: "进入沉睡", 历史不算: { 原因: "太短", 字: 10 } },
       { 客户: "b", 名: "乙客户", 负责人: "u", 事由: "待回收提醒", 第几次: 1 },
     ], () => "张三");
     const 行们 = body.split("\n");
-    expect(行们[0]).toContain("你上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条");
+    expect(行们[0]).toContain("你上次记的沟通达不到有效沟通记录的标准（不足 10 个字），补一条即可");
     expect(行们[0]).toContain(历史不算话({ 原因: "太短", 字: 10 }));
-    expect(行们[1]).not.toContain("按新规则不算");
+    expect(行们[1]).not.toContain("达不到有效沟通记录的标准");
   });
 
   it("提醒措辞按收件人：负责人本人「你上次…」，上级「负责人上次…」", () => {
     const 条 = [{ 客户: "a", 名: "甲客户", 负责人: "u1", 事由: "进入沉睡" as const, 历史不算: { 原因: "太短" as const, 字: 10 } }];
     expect(汇总文字(条, () => "张三", "u1").body).toContain("你上次记的沟通");
     const 上级 = 汇总文字(条, () => "张三", "boss").body;
-    expect(上级).toContain("负责人上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条");
+    expect(上级).toContain("负责人上次记的沟通达不到有效沟通记录的标准（不足 10 个字），需补一条");
     expect(上级).not.toContain("你上次");
   });
 
@@ -190,7 +190,7 @@ describe("提醒、详情、留痕带原因", () => {
     expect(痕[0].reason).toContain(历史留痕标记);
     expect(痕[0].reason).toContain("不足 10 个字");
     const 通知 = await prisma.entNotice.findMany({ where: { userId: 乙 }, select: { body: true } });
-    expect(通知.map((n) => n.body).join("\n")).toContain("你上次记的沟通按新规则不算有效沟通（不足 10 个字），需要补一条");
+    expect(通知.map((n) => n.body).join("\n")).toContain("你上次记的沟通达不到有效沟通记录的标准（不足 10 个字），补一条即可");
   });
 
   it("没标记的客户：留痕、提醒都不带", async () => {
@@ -202,7 +202,7 @@ describe("提醒、详情、留痕带原因", () => {
     await 钟上三态提醒(时(沉睡日, "08:10"));
     const 痕 = await prisma.entCustomerStateLog.findMany({ where: { customerId: 客户, toState: "沉睡" } });
     expect(痕[0].reason).not.toContain(历史留痕标记);
-    expect((await prisma.entNotice.findMany({ where: { userId: 乙 }, select: { body: true } })).map((n) => n.body).join("\n")).not.toContain("按新规则不算");
+    expect((await prisma.entNotice.findMany({ where: { userId: 乙 }, select: { body: true } })).map((n) => n.body).join("\n")).not.toContain("达不到有效沟通记录的标准");
   });
 
   it("客户详情状态段：沉睡 / 待回收的悬停带同一句、原因句单独给；没标记不带", async () => {
@@ -218,11 +218,11 @@ describe("提醒、详情、留痕带原因", () => {
     expect(条?.状态).toBe("沉睡");
     expect(条?.悬停).toContain(历史不算话({ 原因: "太短", 字: 10 }));
     expect(条?.原因句).toBe(历史不算话({ 原因: "太短", 字: 10 }));
-    expect(条?.旁注 ?? "").not.toContain("按新规则不算");
+    expect(条?.旁注 ?? "").not.toContain("达不到有效沟通记录的标准");
     const 上级条 = 拼三态条({ id: 甲, name: "甲", role: "SALES" } as never, c, r, org, 开三态, 日(沉睡日 + 1));
     expect(上级条?.悬停).toContain("负责人上次记的沟通");
     const 无 = 拼三态条(我, { ...c, 历史不算: undefined }, r, org, 开三态, 日(沉睡日 + 1));
-    expect(无?.悬停 ?? "").not.toContain("按新规则不算");
+    expect(无?.悬停 ?? "").not.toContain("达不到有效沟通记录的标准");
     expect(无?.原因句 ?? null).toBeNull();
   });
 });
@@ -246,7 +246,7 @@ describe("详情页真实调用链（读客户三态，占位词走页面缓存�
     await 三态夜扫(时(沉睡日 + 1, "00:10"));
     const t = await 读客户三态({ id: 乙, name: "乙", role: "SALES" } as never, await 页面客户行(), 时(沉睡日 + 1));
     expect(t?.条?.状态).toBe("沉睡");
-    expect(t?.条?.悬停 ?? "").not.toContain("按新规则不算");
+    expect(t?.条?.悬停 ?? "").not.toContain("达不到有效沟通记录的标准");
   });
 
   it("新门槛启用后只带录音的沟通：详情链上也算有效沟通，没动静天数从那天起算", async () => {

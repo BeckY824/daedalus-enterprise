@@ -6,6 +6,8 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -1302,6 +1304,29 @@ export async function 设重复咨询沉睡自动分配(on: boolean): Promise<�
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 重复咨询沉睡开关key,
       summary: on ? "打开重复咨询遇沉睡客户自动分配" : "关掉重复咨询遇沉睡客户自动分配",
+    });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/**
+ * 设置 →「开关总览」里的「待认领提醒」开关（E-885）。同 设重复咨询沉睡自动分配 一道门：只有系统管理员。
+ * 默认关；打开时记下打开时刻（Setting，运行时取此刻）；写 Setting + 操作日志（摘要「打开 / 关掉」打头）
+ */
+export async function 设待认领提醒(on: boolean): Promise<结果> {
+  const me = await requireUser();
+  try {
+    const org = await 读组织();
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改这个开关" };
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await 待认领提醒开着()) === on) return { ok: true };
+    await 写待认领提醒开关(on);
+    await recordAudit({
+      user: me, action: "update", entity: "Setting", entityId: 待认领提醒开关key,
+      summary: on ? "打开待认领提醒" : "关掉待认领提醒",
     });
     revalidatePath("/settings");
     return { ok: true };
