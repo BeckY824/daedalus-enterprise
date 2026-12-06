@@ -18,7 +18,8 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 客户名查重, 名撞放行 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 名撞放行, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
+import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 向导查客户名 } from "@/app/(app)/customers/number-actions";
 
@@ -123,7 +124,7 @@ const 向导输入 = (名: string, 联系人电话: string, 客户电话 = ""): 
   客户: { name: 名, phone: 客户电话, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: 录入人, channelId: 渠道, referrerCustomerId: null, 企业号码: { 类型: "微信", 值: "wxid_biande01" } },
   联系人: { name: "王经理", position: "采购", phone: 联系人电话 },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 录入人, 业务线: "内贸", channelId: 渠道 },
-  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false },
+  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: new Date().toISOString().slice(0, 16).replace("T", " "), 节点: "潜客培育", 明确回复: false },
 } as 建档向导输入);
 
 describe("P-挂靠-06 向导：号码填在联系人行", () => {
@@ -142,6 +143,16 @@ describe("P-挂靠-06 向导：号码填在联系人行", () => {
     const r = await 建档向导(向导输入("编的客户甲", "13700137000"));
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/名重复|名下已有/);
+    expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
+  });
+});
+
+describe("P-挂靠-06 浏览器直调 saveCustomer：多传的第 4 个参数不认", () => {
+  it("第 4 个位置塞已批准号码、提交的是别的号 -> 仍按提交的号拦", async () => {
+    await 批("已批准", new Date());
+    const 额外 = [号码] as unknown[];
+    const r = await (saveCustomer as (...a: unknown[]) => ReturnType<typeof saveCustomer>)({ name: "编的客户甲", phone: "13700137000", 企业号码: { 类型: "微信", 值: "wxid_biande02" } }, undefined, 入口建档向导, 额外);
+    expect(r.ok).toBe(false);
     expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
   });
 });
