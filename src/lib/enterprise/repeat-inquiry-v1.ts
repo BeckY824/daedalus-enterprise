@@ -73,7 +73,7 @@ export async function 已批准二次新建的客户(db: Pick<typeof prisma, "en
   const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
   if (!号.length) return ids;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
-  const 批们 = await db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 号 } }, select: { numberValue: true } });
+  const 批们 = await 分段查(号, (段) => db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 段 } }, select: { numberValue: true } }));
   for (const v of new Set(批们.map((g) => g.numberValue))) {
     const 验 = 验号码("手机号", v);
     for (const id of await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "")) ids.add(id);
