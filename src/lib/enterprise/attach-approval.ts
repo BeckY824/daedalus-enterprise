@@ -133,6 +133,11 @@ export async function 待我审批的挂靠(me: 谁): Promise<待审批挂靠[]>
   });
 }
 
+/** 等我审批的条数（同 待我审批的挂靠 的条件，只数不拉行；页头「重复客户处理」角标用） */
+export async function 待我审批的挂靠数(me: 谁): Promise<number> {
+  return prisma.entDupeHit.count({ where: { ...申请, status: "待处理", approverId: me.id } });
+}
+
 export type 我的挂靠 = {
   id: string;
   /** 批准了才给；没批准前只有按客户名撞上的给（撞的时候就露出过名字），按号码撞上的不给 */
@@ -187,7 +192,7 @@ export async function 审批挂靠(me: { id: string; name: string }, 撞号id: s
     await notify([行.userId], {
       kind: "挂靠",
       title: 批 ? `查看申请已批准：客户「${客户名}」` : `查看申请没批准：客户「${客户名}」`,
-      body: 批 ? `${me.name} 批准了。客户负责人不变，你可以在「项目 → 重复客户处理」页打开这家客户的只读卡` : `${me.name} 没批准这次查看申请`,
+      body: 批 ? `${me.name} 批准了。客户负责人不变，你可以在客户页右上角点「重复客户处理」，打开这家客户的只读卡` : `${me.name} 没批准这次查看申请`,
       link: 挂靠页,
       key: `挂靠结果:${行.id}`,
     });

@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
   撞的都点过否, 二次新建挡号码, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
@@ -116,7 +118,9 @@ describe("活跃支", () => {
     // E-905：负责人首条通知写清去哪选、90 分钟默认谁；不出现「挂靠」
     const 首条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } });
     expect(首条).toHaveLength(1);
-    expect(首条[0].body).toContain("项目 → 重复客户处理");
+    expect(首条[0].body).toContain("点这条通知");
+    expect(首条[0].body).toContain("重复客户处理");
+    expect(首条[0].body).not.toContain("项目 →");
     expect(首条[0].body).toContain("直属上级");
     expect(首条[0].title + 首条[0].body).not.toContain("挂靠");
     const t = await prisma.entRepeatTodo.findFirst({ where: { projectId: x.项目.id } });
@@ -228,10 +232,11 @@ describe("活跃支", () => {
     expect(主条[0].body).toContain("直属上级");
     expect(主条[0].body).not.toContain("不用再选");
     // E-905：负责人超时那条写清下次去哪选；三条通知都不出现「挂靠」
-    expect(主条[0].body).toContain("项目 → 重复客户处理");
+    expect(主条[0].body).toContain("客户页右上角点「重复客户处理」");
     const 提醒条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-remind" } } });
     expect(提醒条.length).toBeGreaterThan(0);
-    for (const n of 提醒条) expect(n.body).toContain("项目 → 重复客户处理");
+    for (const n of 提醒条) expect(n.body).toContain("客户页右上角点「重复客户处理」");
+    for (const n of [...上条, ...主条, ...提醒条]) expect(n.body).not.toContain("项目 →");
     for (const n of [...上条, ...主条, ...提醒条]) expect(n.title + n.body).not.toContain("挂靠");
   });
 
@@ -345,5 +350,22 @@ describe("沉睡支算名额设置", () => {
     await setSetting(沉睡支算名额key, true);
     invalidateSettingsCache();
     expect(await 沉睡支算名额()).toBe(true);
+  });
+});
+
+describe("客户页页头「重复客户处理」角标的数", () => {
+  it("只数等我动手的：重复咨询待我选 + 二次新建等我审批 + 查看申请等我审批；别人的、已处理的不算；没有待办 = 0", async () => {
+    const x = await 现场();
+    const 数 = async (u: { id: string; name: string }) => { 忘掉企业版范围(); return 重复客户处理待办数({ ...u, role: "SALES" } as never, await 权限组织()); };
+    expect(await 数(x.负责人)).toBe(0);
+    const 基 = Date.now();
+    const 到期 = new Date(基 + 90 * 分);
+    await prisma.entRepeatTodo.create({ data: { ownerId: x.负责人.id, triggerUserId: x.乙.id, customerId: x.客户.id, projectId: x.项目.id, status: "待选", dueAt: 到期 } });
+    await prisma.entRepeatTodo.create({ data: { ownerId: x.负责人.id, triggerUserId: x.乙.id, customerId: x.客户.id, projectId: x.项目.id, status: "自己跟", dueAt: 到期 } });
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13800138000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "待审批" } });
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13900139000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "已批准", decidedAt: new Date(基) } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, action: "申请挂靠", status: "待处理", approverId: x.负责人.id } });
+    expect(await 数(x.负责人)).toBe(3);
+    expect(await 数(x.乙)).toBe(0);
   });
 });
