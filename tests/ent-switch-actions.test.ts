@@ -136,11 +136,14 @@ describe("系统管理员", () => {
   it("起算时刻：验证时限显示 max(自记, 超时转)——超时转晚于验证时限取超时转；超时转读不出显示 null 并标存坏；历史起算在将来带（未到）", async () => {
     await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
     await setSetting("enterprise.reply_overdue.since", "2026-12-02T02:10:00Z");
-    await setSetting("enterprise.reply_overdue.historyFrom", "2099-01-01T00:00:00Z");
+    // 将来时刻 = 现在 + 10 年（取整到分钟），期望的北京时间文案跟着它算
+    const 将来 = new Date(Math.floor((Date.now() + 10 * 365 * 86400_000) / 60_000) * 60_000);
+    const 将来北京 = new Date(将来.getTime() + 8 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+    await setSetting("enterprise.reply_overdue.historyFrom", 将来.toISOString());
     invalidateSettingsCache();
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(r.起算时刻).toEqual({ 超时转: "2026-12-02 10:10（北京）", 历史起算: "2099-01-01 08:00（北京）（未到）", 验证时限: "2026-12-02 10:10（北京）", 存坏: [] });
+    expect(r.起算时刻).toEqual({ 超时转: "2026-12-02 10:10（北京）", 历史起算: `${将来北京}（北京）（未到）`, 验证时限: "2026-12-02 10:10（北京）", 存坏: [] });
     // 验证时限自己更晚 → 取自己
     await setSetting("enterprise.lead_verify_timeout.since", "2026-12-05T01:05:00Z");
     invalidateSettingsCache();
