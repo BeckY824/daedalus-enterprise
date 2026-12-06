@@ -8,6 +8,7 @@ import { fmtDate } from "@/lib/utils";
 import { 回项目邀请 } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useViewAs } from "@/components/ViewAsContext";
 
 export type 邀请行 = { id: string; projectId: string; 项目: string; 负责人: string; 邀请人: string; 角色: string | null; createdAt: string };
 
@@ -20,6 +21,8 @@ export default function InviteInbox({ 邀请们 }: { 邀请们: 邀请行[] }) {
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
+  /** 切换视图（只读）中：写一律被服务端拒，拒绝不走「先收起、6 秒后才交」那条路，直接交、错就写在行下面（同同意） */
+  const 视图中 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
   // 没回成的原因写在那一行下面（原型 g.notice：不弹顶部提示），再点一次时清掉
   const [错, set错] = useState<Record<string, string>>({});
@@ -42,7 +45,21 @@ export default function InviteInbox({ 邀请们 }: { 邀请们: 邀请行[] }) {
       set忙(null);
     }
   };
+  const 直接拒绝 = async (r: 邀请行) => {
+    set忙(r.id);
+    记错(r.id, null);
+    try {
+      const x = await 回项目邀请(r.id, false);
+      if (!x.ok) 记错(r.id, x.error ?? "没回成，请稍后再试");
+      else { set收起的((s) => new Set(s).add(r.id)); router.refresh(); }
+    } catch (出错) {
+      记错(r.id, 动作出错话(出错, "没回成，请稍后再试"));
+    } finally {
+      set忙(null);
+    }
+  };
   const 拒绝 = (r: 邀请行) => {
+    if (视图中) { void 直接拒绝(r); return; }
     set收起的((s) => new Set(s).add(r.id));
     记错(r.id, null);
     // 顶部撤销条（PR5a）：到点才交；没交成撤销条上写原因，这一条摆回来
@@ -56,9 +73,9 @@ export default function InviteInbox({ 邀请们 }: { 邀请们: 邀请行[] }) {
         交过 = true;
         try {
           const x = await 回项目邀请(r.id, false);
-          if (x.ok) router.refresh(); else 摆回(r.id);
+          if (x.ok) router.refresh(); else { 摆回(r.id); 记错(r.id, x.error ?? "没回成，请稍后再试"); }
           return x;
-        } catch (e) { 摆回(r.id); throw e; }
+        } catch (e) { 摆回(r.id); 记错(r.id, 动作出错话(e, "没回成，请稍后再试")); throw e; }
       },
     });
   };
