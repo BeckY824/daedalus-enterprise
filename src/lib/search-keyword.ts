@@ -604,13 +604,42 @@ export async function 联系人号码微信条件(w: string, 比号: boolean): P
     // 子表手机 / WhatsApp / 座机（12-02 1.1）。电话藏着不比号。公海整号、其余包含，都在 子表号码联系人ids 里
     比号 ? 子表号码联系人ids(w) : Promise.resolve([] as string[]),
   ]);
-  const ids = [...new Set([...ids0, ...子表微, ...子表号])];
+  // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
+  const 主电话 = 比号 ? await 联系人主电话号键ids(w) : [];
+  const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话])];
   const 段们: Prisma.ContactWhereInput[] = [];
   for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
   return [
-    { customer: { pool: null }, OR: [...(比号 ? [{ phone: { contains: phone ?? w } }] : []), { wechat: { contains: w } }] },
+    // 像号码的词主电话走上面的号键 id；不像号码的（带字母等）仍按原文包含
+    { customer: { pool: null }, OR: [...(比号 && !phone ? [{ phone: { contains: w } }] : []), { wechat: { contains: w } }] },
     ...段们,
   ];
+}
+
+/**
+ * 联系人主电话（Contact.phone）按号键包含：不在公海的联系人，号码片段对 号键(phone) GLOB（走 Contact_phoneKey2_idx 的 rowid 子查询，同 找人 / 全局搜索）。
+ * 公海那一半只认整号，见 公海联系人整号命中。不像号码返回空（调用方照旧按原文比）
+ */
+export async function 联系人主电话号键ids(词: string): Promise<string[]> {
+  const phone = 号码片段(词);
+  if (!phone) return [];
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ${池外SQL('t."customerId"')} AND ${联系人号键SQL()}`,
+    包含模式(phone),
+  );
+  return rows.map((r) => r.id);
+}
+
+/**
+ * 联系人页「未归属联系人」那段的号码条件：电话按号键包含（库里带横线 / 空格也中）；不像号码返回按原文包含。电话藏着的人不要调
+ */
+export async function 散联系人号码条件(词: string): Promise<Prisma.UnassignedContactWhereInput[]> {
+  const phone = 号码片段(词);
+  if (!phone) return [{ phone: { contains: 词 } }];
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM "UnassignedContact" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 2000`, 包含模式(phone));
+  const 条件: Prisma.UnassignedContactWhereInput[] = [];
+  for (const 段 of 分片(rows.map((r) => r.id))) 条件.push({ id: { in: 段 } });
+  return 条件;
 }
 
 /**

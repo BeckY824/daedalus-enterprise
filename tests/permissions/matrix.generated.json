@@ -258,7 +258,7 @@
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
       "src/lib/research/stream.ts": "6a6c53baa2ec51a6",
       "src/lib/scope-sql.ts": "350b098e2e65452e",
-      "src/lib/search-keyword.ts": "243464605d0f8f4e",
+      "src/lib/search-keyword.ts": "a5cc5d86b89a1231",
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
       "src/lib/sync/dept-policy.ts": "38b7efe13aaedda3",
       "src/lib/team-scope.ts": "a16aa215cd455e02",
