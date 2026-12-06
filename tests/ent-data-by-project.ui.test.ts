@@ -55,7 +55,7 @@ beforeAll(async () => {
     };
     window.__画=(view,项目,单人,页签)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:项目}}>
       <DataShell view={view} 项目={项目} 页签={页签||undefined} 段={view==='自定义'?{from:'2026-10-01',to:'2026-11-04'}:undefined}>
-        {!项目?<div>老的</div>:view==='现在'?<ProjectNowView 数={现在} 本位币="CNY" 单人={单人}/>:<ProjectPeriodView 数={一段} 本位币="CNY" 口径="2026 年 10 月" 单人={单人}/>}
+        {!项目?<div>老的</div>:view==='现在'?<ProjectNowView 已排除历史导入={window.__排除} 数={现在} 本位币="CNY" 单人={单人}/>:<ProjectPeriodView 已排除历史导入={window.__排除} 数={一段} 本位币="CNY" 口径="2026 年 10 月" 单人={单人}/>}
       </DataShell>
     </BusinessProvider></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -63,11 +63,11 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(view: string, 项目 = true, width = 1280, 单人 = false, 页签 = ""): Promise<{ page: Page; errors: string[] }> {
+async function 打开(view: string, 项目 = true, width = 1280, 单人 = false, 页签 = "", 已排除?: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://ent.test/overview"); await page.addScriptTag({ content: bundle });
+  await page.goto("http://ent.test/overview"); await page.evaluate((n) => { (window as unknown as { __排除?: number }).__排除 = n; }, 已排除); await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, p, s, t]) => (window as unknown as { __画: (v: string, p: boolean, s: boolean, t: string) => void }).__画(v, p, s, t), [view, 项目, 单人, 页签] as const);
   await page.getByRole("heading").first().waitFor();
   return { page, errors };
@@ -99,6 +99,18 @@ it("本月：新建 / 转商机 / 成功交付 / 没成，走势图，按负责�
   expect(errors).toEqual([]); await page.close();
 });
 
+it("E-822：丢单 / 流失所在的现在、本月视图带「已排除历史导入 N 个项目」，N = 0 / 没传不显示", async () => {
+  for (const view of ["现在", "本月"]) {
+    const 有 = await 打开(view, true, 1280, false, "", 61628);
+    expect(await 有.page.locator("body").innerText()).toContain("已排除历史导入 61,628 个项目");
+    expect(有.errors).toEqual([]); await 有.page.close();
+    for (const n of [0, undefined]) {
+      const 无 = await 打开(view, true, 1280, false, "", n);
+      expect(await 无.page.locator("body").innerText()).not.toContain("已排除历史导入");
+      await 无.page.close();
+    }
+  }
+});
 it("只有一个人：不摆按负责人表", async () => {
   for (const v of ["现在", "本月"]) {
     const { page } = await 打开(v, true, 1280, true);

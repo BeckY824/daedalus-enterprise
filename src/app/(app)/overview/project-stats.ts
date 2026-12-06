@@ -222,11 +222,11 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 导入批次（11-19，import-batch.ts）：只看 / 排掉某一批，所有项目的数都套上；不给 = 全部，和原来一样
   const 批 = 批次条件(批次);
   // 待认领按人怎么算还没定（E-564）：数据页按人排待认领 = false 只在「按人」那几列剔除（阶段分布照算），true 时整个范围都排掉
-  const 排 = 数据页按人排待认领 ? { NOT: 待认领条件 } : undefined;
+  const 排 = 数据页按人排待认领 ? { NOT: 待认领条件() } : undefined;
   const 范围 = 并条件(谁的, 不进统计, 批, 排);
   // 历史分析的项目被人领走、还在推的（领客户时一起带走的进行中项目）：是这个人手上真在跟的，只进阶段 / 节点 / 按人 / 外币（同 持有数、复盘「在跟」），
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
-  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件] : 仅记录用的 });
+  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
@@ -286,7 +286,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 待认领不算在这个人头上（算持有同口径），单列「待认领」；只有没排掉时才有，历史分析领走的那批本来就不是补建批次
   const 待认领组 = 数据页按人排待认领
     ? []
-    : await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 并条件(在跟条件, 待认领条件), _count: { _all: true } });
+    : await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 并条件(在跟条件, 待认领条件()), _count: { _all: true } });
   const 待 = new Map(待认领组.map((g) => [`${g.ownerId}|${g.phase}`, g._count._all]));
   for (const g of 待认领组) if (g.ownerId && !人.has(g.ownerId)) 人.set(g.ownerId, { id: g.ownerId, name: "", 线索: 0, 商机: 0, 订单: 0, 商机金额: 0, 订单金额: 0, 待认领: 0 });
   for (const g of 待认领组) if (g.ownerId) 人.get(g.ownerId)!.待认领 += g._count._all;
@@ -345,7 +345,7 @@ export type 项目一段 = {
   /** 这一段成功交付的外币项目，金额没算进来 */
   外币: number;
   /**
-   * 成交：这一段里转了订单、或成功交付结束的项目，一个项目只数一次（两样都有也只算一个）。
+   * 成交：这一段里转了订单、或成功交付结束的项目，一个项目只数一次（两样都有也只算一个）。现在结局是异常状态的不算（E-789）。
    * 企业版首页「本月成交」用它（10-28 去遗留 A4），不按客户签约数
    */
   成交: number;
@@ -358,7 +358,7 @@ export type 项目一段 = {
 };
 
 /** 一段里转商机 / 转订单的留痕行（只用到这几列） */
-export type 一段留痕行 = { projectId: string; fromPhase: string | null; at: Date; project: { ownerId: string } };
+export type 一段留痕行 = { projectId: string; fromPhase: string | null; at: Date; project: { ownerId: string; result?: string | null } };
 export type 一段结局行 = 带金额的项目 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
 
 /**
@@ -414,8 +414,10 @@ export function 加总一段(
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
   }
 
+  // 现在结局是「异常状态」的不算成交（E-789：作废、纠纷取消、项目停滞不算业绩）；「转订单」数照旧（记录进过订单就数一次），改回进程后恢复算
+  const 现异常 = new Set(变.filter((l) => l.project.result === "异常状态").map((l) => l.projectId));
   const 成交了 = new Set<string>([
-    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)),
+    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)).filter((id) => !现异常.has(id)),
     ...结.filter((p) => 是交付(p.result)).map((p) => p.id),
   ]);
   return { 合计, 外币, 交付待核, 人, 成交了 };
@@ -452,7 +454,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
         userId: 留痕不算历史分析.userId,
         project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批),
       },
-      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true } } },
+      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true } } },
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）

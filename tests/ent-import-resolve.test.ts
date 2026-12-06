@@ -239,20 +239,20 @@ describe("本地已删", () => {
   it("建回跟进：客户最近跟进重算；撤回再算回去", async () => {
     await 导([客户表(), 跟进表()]);
     const 客 = await c1();
-    expect(客.lastFollowAt).toEqual(new Date("2025-07-01T15:00:00"));
+    expect(客.lastFollowAt).toEqual(new Date(Date.parse("2025-07-01T00:00:00+08:00") + 15 * 3_600_000));
     await prisma.followUp.deleteMany({ where: { content: "上门看样" } });
-    await prisma.customer.update({ where: { id: 客.id }, data: { lastFollowAt: new Date("2025-06-01T10:00:00") } });
+    await prisma.customer.update({ where: { id: 客.id }, data: { lastFollowAt: new Date(Date.parse("2025-06-01T00:00:00+08:00") + 10 * 3_600_000) } });
     await 导([客户表(), 跟进表("上门看样，带了样品")]);
     const 冲 = await prisma.entConflict.findFirstOrThrow();
     expect(冲).toMatchObject({ entity: "followup", localDeleted: true });
 
     const r = await 定冲突([冲.id], "采用原系统", 我);
     expect(r.定了).toBe(1);
-    expect((await c1()).lastFollowAt).toEqual(new Date("2025-07-01T15:00:00"));
+    expect((await c1()).lastFollowAt).toEqual(new Date(Date.parse("2025-07-01T00:00:00+08:00") + 15 * 3_600_000));
     expect(await prisma.followUp.findFirst({ where: { content: "上门看样，带了样品" } })).not.toBeNull();
 
     await 撤回一批(r.批次Id!, 我);
-    expect((await c1()).lastFollowAt).toEqual(new Date("2025-06-01T10:00:00"));
+    expect((await c1()).lastFollowAt).toEqual(new Date(Date.parse("2025-06-01T00:00:00+08:00") + 10 * 3_600_000));
     expect(await prisma.followUp.count()).toBe(1);
   });
 

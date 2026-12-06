@@ -21,6 +21,7 @@ it("每处 dynamic(import(...)) 都带 .catch 兜底", () => {
 it("Host 的块加载失败：渲染空、页面不抛", async () => {
   const plugin: Plugin = { name: "fail", setup(b) {
     const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+    stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
     stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
     stub(/components\/ProfileSuggestHost$/, "throw new Error('chunk load failed');");
     b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

@@ -21,10 +21,11 @@ import { 第一个节点 } from "./nodes";
 import { 项目名上限, type 规整好的沟通 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export async function 线索建项目(
-  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending">,
+  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment">,
   a: {
     线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */
@@ -61,5 +62,6 @@ export async function 线索建项目(
     where: { id: a.customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: a.跟进.occurredAt } }] },
     data: { lastFollowAt: a.跟进.occurredAt },
   });
+  await 清历史隐藏标记(tx, a.customerId);
   return 项目.id;
 }

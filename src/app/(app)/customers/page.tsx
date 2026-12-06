@@ -10,6 +10,7 @@ import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPending";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
@@ -267,13 +268,26 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 除了页签什么都没筛（最常见的「点进客户页」）：总数就是页签上那个数，不再数一遍
   const total = 筛出 ?? (就是页签 === "公海" ? 公海总数 : 非公海总数) ?? 0;
   // 公海兜底（口径见上面 去公海筛）：客户页签 0 条才查
-  // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：去掉它们数出来就是整个公海，和页签上的公海数一样，直接用，不查
+  // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：客户行直接用页签上的公海数，不查；项目模式另数项目公海行（#846）
   // 用 去公海筛 判断：它清掉的 scope / salesOwnerId / 项目模式 channelId 自然不算条件
   const 兜底有条件 = Object.entries(去公海筛).some(([k, v]) => !不算兜底条件.has(k) && typeof v === "string" && v.trim() !== "");
-  const 公海里匹配 = 可能兜底 && total === 0 && 公海总数
+  /*
+    E-797 第 1 条 A：企业版项目模式点过去是 /pool、只带关键词，N 就取公海页同一个查询（公海页能搜到的范围：客户名、简称、编号、项目名，
+    可见 / 回避 / 项目行都按公海页），数字和点过去看到的一致；搜号码时公海页搜不到，这里也是 0、不出提示。
+    团队版 / 没开项目模式：点过去是本页的公海页签（同一套 客户筛选条件），照原来数
+  */
+  const 统一公海兜底 = !!(企业版() && b.projectMode);
+  // 公海页只认关键词：没关键词、又带着别的筛选（等级、国家……）的，点过去也筛不了，不提示；没关键词也没筛选（「我参与的」0 条）点过去就是整个公海，照提示
+  const 公海页接得住 = !!sp.keyword?.trim() || !兜底有条件;
+  const 统一公海搜到 = 可能兜底 && total === 0 && 统一公海兜底 && 公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : null;
+  // 公海页默认不含已隐藏的历史导入（E-829）：这里同一个数，旁边标「不含已隐藏的 N 位」
+  const 公海里隐藏 = 统一公海搜到?.隐藏数 ?? 0;
+  const 公海里匹配 = 可能兜底 && total === 0 && 统一公海兜底
+    ? (统一公海搜到?.总数 ?? 0)
+    : 可能兜底 && total === 0 && 公海总数
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
-      : 公海总数)
+      : (公海总数 ?? 0))
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 
@@ -514,6 +528,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       */
       客户页签={客户页签归属({ 业务员: !!业务员, 在团队: !!读团队() })}
       公海里匹配={公海里匹配}
+      公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
       旧职位={[...new Set(旧职位)]}
       国家们={用着的国家.filter(Boolean)}

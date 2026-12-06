@@ -15,6 +15,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
+import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -27,6 +28,7 @@ import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/lib/enterprise/channel-dash";
 import { 日期段界 } from "@/lib/custom-date-range";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销售: 人, 销售乙: 人, 市场: 人;
@@ -34,7 +36,7 @@ let 甲渠道: string, 全公海: string;
 const 键们 = (Object.keys(名单键们) as 名单键[]).filter((k) => !不点开键.includes(k));
 
 const 设 = (谁: 人) => { mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role }; };
-const 统计of = (谁: 人) => { 设(谁); return 以谁的身份(谁.id, () => 读渠道统计([甲渠道, 全公海].map((id) => ({ id, createdAt: new Date("2026-01-01T00:00:00Z"), endDate: null })), new Date(), 谁)); };
+const 统计of = (谁: 人) => { 设(谁); return 以谁的身份(谁.id, () => 读渠道统计([甲渠道, 全公海].map((id) => ({ id, createdAt: 北京时刻("2026-01-01 08:00"), endDate: null })), new Date(), 谁)); };
 const spof = (链: string) => Object.fromEntries(new URL(链, "http://x").searchParams);
 const 列表总数 = async (谁: 人, 链: string) => { 设(谁); return (await 以谁的身份(谁.id, () => 读项目列表(谁, spof(链)))).总数; };
 /** 照公海页 page.tsx 认地址栏：projChannel + phase 是渠道名单，createdFrom / createdTo 是项目创建时间 */
@@ -71,11 +73,13 @@ beforeEach(async () => {
   const 客 = async (name: string, phone: string, owner: 人, channelId: string, 进客户公海 = false) => {
     const id = (await prisma.customer.create({ data: { name, phone, salesOwnerId: owner.id, channelId } })).id;
     if (进客户公海) await prisma.customerPool.create({ data: { customerId: id, userId: owner.id, reason: "手动" } });
+    await 回填放回人列(prisma); // 直接塞留痕的造数，补两列（回避只认 poolPrevOwnerId，E-417 包 2）
     return id;
   };
   const 项 = async (name: string, customerId: string, owner: 人 | null, phase: string, extra: Record<string, unknown> = {}, 放回的人?: 人) => {
     const p = await prisma.project.create({ data: { name, customerId, ownerId: owner?.id ?? "", creatorId: (owner ?? 市场).id, phase, node: phase === "线索" ? "潜客培育" : phase === "商机" ? "痛点挖掘" : "生产备货", currency: "CNY", ...extra } });
     if (放回的人) await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 放回的人.id, kind: "pool-release", fromOwnerId: 放回的人.id, toPhase: phase, toNode: "潜客培育" } });
+    if (放回的人) await 回填放回人列(prisma);
     return p.id;
   };
   const 公 = { pooledAt: new Date() };
@@ -184,12 +188,12 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
  */
 describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", () => {
   const 八月 = { from: "2026-08-01", to: "2026-08-31" };
-  const 今 = new Date("2026-08-31T12:00:00Z");
+  const 今 = 北京时刻("2026-08-31 20:00");
   const 设时间 = async () => {
-    await prisma.project.updateMany({ data: { createdAt: new Date("2026-08-15T03:00:00Z") } });
-    await prisma.project.updateMany({ where: { name: "一商机" }, data: { createdAt: new Date("2026-07-31T17:00:00Z") } });
-    await prisma.project.updateMany({ where: { name: "公海客户二" }, data: { createdAt: new Date("2026-08-31T16:30:00Z") } });
-    await prisma.project.updateMany({ where: { name: "全公海一" }, data: { createdAt: new Date("2026-06-01T03:00:00Z") } });
+    await prisma.project.updateMany({ data: { createdAt: 北京时刻("2026-08-15 11:00") } });
+    await prisma.project.updateMany({ where: { name: "一商机" }, data: { createdAt: 北京时刻("2026-08-01 01:00") } });
+    await prisma.project.updateMany({ where: { name: "公海客户二" }, data: { createdAt: 北京时刻("2026-09-01 00:30") } });
+    await prisma.project.updateMany({ where: { name: "全公海一" }, data: { createdAt: 北京时刻("2026-06-01 11:00") } });
   };
   const 榜of = async (谁: 人, 期: 档) => {
     设(谁);

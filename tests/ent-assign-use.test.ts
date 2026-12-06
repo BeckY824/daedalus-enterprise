@@ -278,7 +278,7 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     expect(后.awaitAssignAt).toBeNull();
   });
 
-  it("X-93 新线索默认分配方式的「市场」= 市场管理 + 渠运 + 按部门认的市场成员（营销企划部不算）", async () => {
+  it("X-93 新线索默认分配方式的「市场」= 市场管理 + 渠运（业务角色认，E-858 起放在市场部门里的不算）", async () => {
     const 人 = (id: string) => ({ id, role: "SALES", name: "", email: "", title: "" });
     const 市场部 = (await prisma.entDept.create({ data: { name: "市场运营部" } })).id;
     const 下级 = (await prisma.entDept.create({ data: { name: "一组", parentId: 市场部 } })).id;
@@ -288,8 +288,9 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     const 企划人 = (await prisma.user.create({ data: { email: "plan", name: "企划", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 企划人, bizRole: "project_ops", deptId: 企划 } });
     expect(await 新建分配方式数据(人(渠道))).toMatchObject({ 默认分配方式: 1, 是销售: false });
-    expect(await 新建分配方式数据(人(项运))).toMatchObject({ 默认分配方式: 1, 是销售: false });
-    expect(await 新建分配方式数据(人(另一销售))).toMatchObject({ 是销售: false });
+    // E-858：放在市场部门里也不算，只认业务角色（项运不是市场角色）；另一销售是销售，按销售算
+    expect(await 新建分配方式数据(人(项运))).not.toMatchObject({ 默认分配方式: 1 });
+    expect(await 新建分配方式数据(人(另一销售))).toMatchObject({ 是销售: true });
     expect(await 新建分配方式数据(人(企划人))).toMatchObject({ 默认分配方式: 3 });
     expect(await 新建分配方式数据(人(销售))).toMatchObject({ 默认分配方式: 4, 是销售: true });
   });

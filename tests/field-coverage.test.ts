@@ -625,6 +625,8 @@ const 派生: Record<string, Record<string, string>> = {
     status: "申请挂靠后系统改成待处理，审批人批准 / 拒绝后系统改成已批准 / 已拒绝，待处理时客户进了公海系统改成客户已进公海", warnTier: "触发了第几档预警，系统写",
     approverId: "挂靠审批人，申请时系统定（客户现在的负责人），客户换负责人时跟着换（还没转过上级的），客户进公海时申请直接关，24 小时没处理系统转实线上级、没有上级转总管理，之后每 24 小时再往上一级到总管理为止（迁移 117，回填现有待处理行）",
     escalatedAt: "最近一次往上转审批人的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号；客户进公海自动关的留空", decidedAt: "点批准 / 拒绝的时刻，或客户进公海自动关的时刻，系统写",
+    repeatChoice: "撞号确认卡选「是 / 否」时系统写：确认重复咨询 / 填理由新建（E-850）", repeatReason: "选「否」时新建人写的「不是同一客户」理由（E-850，必填）",
+    entry: "撞号是从哪个入口查出来的（建档向导 / 空），服务端写（E-850）",
     unbuilt: "出口 C 挑不到人 / 负责人到持有上限整笔没建时系统写的待补建记录（迁移 165，P-公海-15）：客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间，不写客户名；同一人 10 分钟内再交追加成数组（读走 读未建线索，两种都认）；补建按钮之后做",
   },
   // 企业版扫库检测（2026-11-27，迁移 178，E-383）：lib/enterprise/scan-query.ts 系统写，没有哪一列是用户直接填的
@@ -664,6 +666,9 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
+  },
+  EntFollowJudgeNote: {
+    followUpId: "哪条沟通，保存时系统建（迁移 20261204110000）", ok: "算不算首条有效沟通，系统判", text: "沟通框下面那一行的字，系统写", reason: "不算时的一句原因，系统写", version: "按哪版门槛判的，系统写", at: "判出的那一刻，系统写",
   },
   EntFollowUpInvalid: {
     followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
@@ -727,6 +732,21 @@ const 派生: Record<string, Record<string, string>> = {
     snapshot: "发起时两个项目的快照，系统写（确认时比四项）", at: "发起的那一刻，系统写", expiresAt: "发起后第 5 个工作日的同一时刻，系统算",
     endedAt: "结束的那一刻，系统写", endedById: "谁结束的（系统判失效时为空）", mergeId: "确认后的合并单，系统写",
   },
+  // E-850 重复咨询 v1（lib/enterprise/repeat-inquiry-v1.ts 系统写，没有哪一列是用户直接填的；选的结果由本人点按钮写进 status / memberUserId）
+  EntRepeatTodo: {
+    customerId: "撞到的客户，撞号时系统写", projectId: "撞号时那位客户在推的项目，系统写", ownerId: "待办给谁（撞号那一刻的现负责人），系统写",
+    triggerUserId: "录入的人，系统写", followUpId: "推到负责人名下的那条沟通，系统写", status: "待选 / 自己继续跟 / 邀请协同 / 超时默认协同：负责人点选或 90 分钟到点系统写",
+    memberUserId: "邀请协同选的人，或超时默认协同加进来的直属上级", remindCount: "已提醒几次，钟上系统加", nextRemindAt: "下次提醒的时刻，系统算（每 30 分钟）",
+    dueAt: "90 分钟到点的时刻，系统算", decidedAt: "选定或超时默认的时刻，系统写", createdAt: "系统写",
+  },
+  EntRepeatEntry: {
+    followUpId: "那条重复咨询沟通的 id，系统写（一条沟通一行）", userId: "录入的人（重复咨询触发人），系统写", customerId: "撞到的客户，系统写", ownerId: "沟通记到谁名下（撞号那一刻的现负责人），系统写", createdAt: "系统写",
+  },
+  EntRepeatCreateGate: {
+    numberValue: "撞的号码，系统写", userId: "新建人，当前登录账号", payload: "要新建的内容，系统写", prevAt: "这个号码上一次新建的时刻，系统算",
+    approverId: "审批人（新建人的直属上级，24 小时没处理转总管理），系统算", status: "待审批 / 已批准 / 已拒绝：审批人点，系统写",
+    escalatedAt: "转总管理的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号", decidedAt: "点的时刻，系统写", createdAt: "系统写",
+  },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",
     projects: "他涉及的项目，系统写", status: "待同意 / 同意 / 拒绝，本人点", note: "拒绝时本人写的一句话", decidedAt: "本人同意 / 拒绝的那一刻，系统写",
@@ -734,7 +754,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntReplyOverdue: {
     projectId: "哪个项目，超时未跟进那条链起头时系统建（迁移 150）", anchorAt: "起链时的超时基准，系统按指定回复时间写", holderId: "链上眼下这一位，系统写",
-    since: "这一位的计时起点，系统写", overdueAt: "超时提醒发出的那一刻，钟上系统写", tried: "这一轮超时过的人，自动转时系统写",
+    since: "这一位的计时起点，系统写", overdueAt: "超时提醒发出的那一刻，钟上系统写", overdue2At: "第二次提醒（60 分钟那次）发出的那一刻，钟上系统写", tried: "这一轮超时过的人，自动转时系统写",
     transfers: "自动转了几次，系统加", stoppedAt: "记了有效沟通或出了范围、链停下的那一刻，系统写",
   },
 };
@@ -750,6 +770,10 @@ const 派生: Record<string, Record<string, string>> = {
 type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
   Customer: {
+    poolPrevOwnerId: {
+      写入方: ["src/lib/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      说明: "最近一次放进公海时的原负责人（迁移 20261203220100，E-417 包 1）：和 pool-release 留痕同一笔事务写（owner-log-db.ts 记客户放回人），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
+    },
     flowLine: {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 158，32G）：名下线索最近一次写的流转线，跟着 Project.flowLine 一起写（flow-line.ts 写流转线，裸 SQL 不碰 updatedAt）；公海按线可见用它",
@@ -766,6 +790,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   Project: {
+    poolPrevOwnerId: {
+      写入方: ["src/lib/project/db.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      说明: "最近一次放进公海时的原负责人（迁移 20261203220000，E-417 包 1）：和 pool-release 留痕同一笔事务写（project/db.ts 记放回人，导入、离职、客户连带都走它），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
+    },
     flowLine: {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 157，32G）：内贸 / 外贸，市场分配那一刻按方向写、销售 / 市场新增按新增人事业部写、管理手动指定按接收人事业部改；超时转、公海领取不改（规则见 flow-line-core.ts）；超时转只在这条线里转",
@@ -789,6 +817,11 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       写入方: ["src/lib/project/import-history-db.ts"],
       说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
       仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
+    },
+    historyHideAt: {
+      写入方: ["src/lib/enterprise/history-hide.ts"],
+      说明: "历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻，公海页默认据此隐藏「全项目都没人动过」的客户；代码里只有 清历史隐藏标记 一处会清（写沟通、删 / 撤销 / 合并 / 软删重算的入口都调它，tests/history-hide-guard.test.ts 守着），没有编辑入口",
+      仓库外: "标记由服务方的一次性写入脚本（e62k-write，客户目录里）写，仓库里的代码不写；不进团队同步（企业版不同步）",
     },
     sourceLeadId: {
       写入方: ["src/lib/project/from-lead.ts"],
@@ -868,6 +901,8 @@ function 写了(文件: string, 字段: string): boolean {
  *  2026-09-14 清空：FollowUp.attachment / attachSize 是纯死字段，已从 schema 删除
  *  （已有库里的列留着不读，迁移规矩只加不删）。 */
 const 已知缺口: Record<string, Record<string, string>> = {
+  // 企业版渠道投入种类（迁移 20261203040100，4.2 阶段 1）：列和算法先落，录入界面在阶段 2
+  EntChannelInvest: { kind: "阶段 1 只加列，库默认「消耗」，addChannelInvest 还不收这一列。阶段 2 做录入界面时挪进可写" },
   // 团队版项目模式 1a：进组状态 1a 拉人一律 JOINED（系统写），等 1b 进组邀请补上「已邀请 / 没接受」
   ProjectMember: { inviteStatus: "1a 拉人一律写 JOINED；用户能动它要等 1b 进组邀请（团队版会话）" },
   // 企业版组织架构（2026-10-24）：这一步只有表和 helper，设置里的「组织架构」页在下一个 PR，到时挪进 可写

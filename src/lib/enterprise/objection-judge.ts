@@ -33,6 +33,8 @@ import { 读组织, type 组织 } from "./org";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 重算裁定人们 } from "./objection";
 import { 客户显名, 显名列 } from "./customer-title";
+import { 公海名打码, 在公海的客户们 } from "./phone-mask";
+import { 引号里的号码型名 } from "@/lib/pool-phone-mask";
 import { 单已合并 } from "./merge-kinds";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 系统管理员们 } from "./tri-state-people";
@@ -159,11 +161,12 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
   if (!行们.length) return [];
   const 人ids = [...new Set(行们.flatMap((r) => [r.objectorUserId, r.operatorUserId, r.toOwnerId, ...(r.judgedById ? [r.judgedById] : [])]))];
   const 合并ids = 行们.flatMap((r) => (r.kind === 合并异议类 && r.mergeId ? [r.mergeId] : []));
-  const [人们, 日志们, 客户们, 合并们] = await Promise.all([
+  const [人们, 日志们, 客户们, 合并们, 公海] = await Promise.all([
     分段查(人ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
     分段查(行们.flatMap((r) => (r.ownerLogId ? [r.ownerLogId] : [])), (段) => prisma.customerOwnerLog.findMany({ where: { id: { in: 段 } }, select: { id: true, reason: true, at: true } })),
     看全部(() => 看已删(() => 分段查(行们.map((r) => r.customerId), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))),
     合并ids.length ? 看全部(() => 分段查(合并ids, (段) => prisma.entCustomerMerge.findMany({ where: { id: { in: 段 } }, select: { id: true, at: true, detail: true, fromName: true } }))) : [],
+    在公海的客户们(行们.map((r) => r.customerId)),
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 合并类行：「转让于」= 合并那一刻，「转让原因」= 一句话说清哪个并进哪个
@@ -182,12 +185,15 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
     // 同一行已在别的页签算过评估就复用，不重复算
     const 旧 = 已评?.get(r.id);
     const 评 = 看退回 && !旧 ? await 评估退回(prisma, r) : null;
+    const 在公海 = 公海.has(r.customerId);
+    const 原因原文 = 日志.get(r.ownerLogId ?? r.mergeId ?? "")?.reason ?? "";
+    const 退回原文 = 旧 ? 旧.退回说明 : 评 && !评.自动 ? 评.原因 : "";
     出.push({
-      id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: r.targetName, 客户名: 客户名.get(r.customerId) ?? "",
-      异议人: 名.get(r.objectorUserId) ?? "", 理由: r.reason ?? "", 转让原因: 日志.get(r.ownerLogId ?? r.mergeId ?? "")?.reason ?? "",
+      id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 公海名打码(r.targetName, 在公海), 客户名: 公海名打码(客户名.get(r.customerId) ?? "", 在公海),
+      异议人: 名.get(r.objectorUserId) ?? "", 理由: r.reason ?? "", 转让原因: 引号里的号码型名(原因原文, 在公海),
       发起人: 名.get(r.operatorUserId) ?? "", 接手人: 名.get(r.toOwnerId) ?? "",
       转让于: (日志.get(r.ownerLogId ?? r.mergeId ?? "")?.at ?? r.createdAt).toISOString(), 提于: (r.submittedAt ?? r.createdAt).toISOString(), 状态: r.status,
-      能自动退: 旧 ? 旧.能自动退 : !评 || 评.自动, 退回说明: 旧 ? 旧.退回说明 : 评 && !评.自动 ? 评.原因 : "",
+      能自动退: 旧 ? 旧.能自动退 : !评 || 评.自动, 退回说明: 引号里的号码型名(退回原文, 在公海),
       ...(r.judgeNote ? { 裁定说明: r.judgeNote } : {}),
       ...(r.judgedById ? { 裁定人: 名.get(r.judgedById) ?? "" } : {}),
       ...(裁 ? { 现裁定人: 裁.ids.map((x) => 现裁名.get(x) ?? "").filter(Boolean).join("、"), ...(裁.本人发起 ? { 本人发起: true } : {}), ...(裁.本人接手 ? { 本人接手: true } : {}) } : {}),
@@ -270,17 +276,19 @@ export async function 特殊裁定台账(userId: string, 月?: string | null): P
     orderBy: [{ judgedAt: "desc" }, { id: "asc" }],
   })).filter(是本人裁定).slice(0, 台账条数上限);
   if (!行们.length) return [];
-  const [人们, 客户们] = await Promise.all([
+  const [人们, 客户们, 公海] = await Promise.all([
     分段查([...new Set(行们.flatMap((r) => [r.operatorUserId, r.toOwnerId, r.objectorUserId]))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
     看全部(() => 看已删(() => 分段查(行们.map((r) => r.customerId), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))),
+    在公海的客户们(行们.map((r) => r.customerId)),
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 客 = new Map(客户们.map((c) => [c.id, c]));
   return 行们.map((r) => {
     const c = 客.get(r.customerId);
+    const 在公海 = 公海.has(r.customerId);
     return {
       id: r.id, 裁定于: beijingWallIso(r.judgedAt as Date).slice(0, 16).replace("T", " "),
-      客户名: c ? 客户显名(c) : "", 客户编号: c ? 客户编号显示(c) : "", 项目: r.kind !== "客户" ? r.targetName : "（客户）",
+      客户名: c ? 公海名打码(客户显名(c), 在公海) : "", 客户编号: c ? 客户编号显示(c) : "", 项目: r.kind !== "客户" ? 公海名打码(r.targetName, 在公海) : "（客户）",
       类别: r.kind === "项目" ? "项目" as const : r.kind === 合并异议类 ? "项目合并" as const : "客户" as const,
       类型: r.judgedById === r.operatorUserId ? "本人发起" as const : "本人接手" as const,
       发起人: 名.get(r.operatorUserId) ?? "", 接手人: 名.get(r.toOwnerId) ?? "", 裁定人: 名.get(r.judgedById as string) ?? "",

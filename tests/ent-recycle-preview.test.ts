@@ -41,7 +41,7 @@ beforeEach(async () => {
   await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 销售, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
   await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 销售, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
   await setSetting("business", { projectMode: true });
-  await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
   当(老板, "ADMIN");
 });
 afterEach(() => {
@@ -63,7 +63,7 @@ describe("预览客户回收", () => {
   });
 
   it("关着：预览 null（关着改天数不重算任何人）", async () => {
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: false } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: false } });
     invalidateSettingsCache();
     expect(await 预览客户回收(内贸改(10))).toEqual({ ok: true, 预览: null });
   });

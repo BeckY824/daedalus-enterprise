@@ -17,8 +17,8 @@
  * - 名单（11-11 渠道数字点开看名单）：每个数点进项目列表（渠道 + 阶段），列表比这里少的那几条（在公海、
  *   或你数得到但不在你项目列表里的）单独数出来，界面上写一句；见 渠道统计.名单、名单链接()。
  * - 累计成交：「订单」阶段、结果不是「异常状态」的项目金额，按币种合计、不换汇。
- * - 当前投入：渠道投入按币种合计。
- * - 总投入产出比 = 累计成交 ÷ 投入。投入和成交都只有同一种币种（成交可以是 0）才算；混了币种、或还没录投入，给 null 和一句为什么。
+ * - 当前投入：渠道投入里的「消耗」按币种合计。没标种类的老行当消耗；「充值」不进合计、不进产出比。
+ * - 总投入产出比 = 累计成交 ÷ 消耗合计。消耗和成交都只有同一种币种（成交可以是 0）才算；混了币种、或还没录消耗，给 null 和一句为什么。
  * - 累计运营天数：创建日期（当地日历天）到结束日期，没填结束日期就到今天；不算头尾两天里的那一天（同一天 = 0 天）。
  * - 线索→商机 / 商机→订单 两个转化率（10-30 B5）：口径见 算转化()；分母 0 给 null，界面显示「—」。
  * - 谁能录投入：见 能录投入()；谁能新建、编辑、停用、删除渠道：见 能管渠道()。
@@ -100,8 +100,8 @@ export type 统计用项目 = {
   在列表?: boolean;
   在公海?: boolean;
 };
-/** date = 投入日期：按时间段算时用（2D），不给只进「全部」 */
-export type 统计用投入 = { channelId: string; amount: number; currency: string; date?: Date };
+/** date = 投入日期：按时间段算时用（2D），不给只进「全部」。kind 不给、或不是「充值」，都当消耗 */
+export type 统计用投入 = { channelId: string; amount: number; currency: string; date?: Date; kind?: string | null };
 export type 统计用渠道 = { id: string; createdAt: Date; endDate: Date | null };
 
 export type 渠道统计 = {
@@ -310,6 +310,53 @@ export function 运营天数(创建: Date, 结束: Date | null, 今天: Date): n
 
 const 分 = (x: number) => Math.round(x * 100) / 100;
 
+/** 只有明确标了「充值」才不进投入合计。没标、空串、老数据都当消耗，加列前的数不变 */
+export function 是消耗(kind: string | null | undefined): boolean {
+  return kind !== "充值";
+}
+
+/** 从一笔笔投入里留下消耗。产出比、当前投入、看板投入、CPL 都先过这一道 */
+export function 消耗投入<T extends { kind?: string | null }>(行: readonly T[]): T[] {
+  return 行.filter((x) => 是消耗(x.kind));
+}
+
+/**
+ * 余额 = 充值合计 − 消耗合计，按币种，两位小数。某一币种两边相抵是 0 也留下（0 是数，不是没这笔账）。
+ * 阶段 1 只给纯函数，不接界面。能力注册表 src/lib/capability.ts 由 L3 交；交之前新入口认企业版()，这里不读环境变量
+ * （客户端组件也 import 这个文件）。没标种类的老行算在消耗里。
+ */
+export function 渠道余额(行: { amount: number; currency: string; kind?: string | null }[]): 币种合计[] {
+  const 充 = 合计(行.filter((x) => x.kind === "充值"));
+  const 耗 = 合计(消耗投入(行));
+  const 币种们 = [...new Set([...充.map((x) => x.币种), ...耗.map((x) => x.币种)])];
+  return 币种们
+    .map((币种) => ({ 币种, 合计: 分((充.find((x) => x.币种 === 币种)?.合计 ?? 0) - (耗.find((x) => x.币种 === 币种)?.合计 ?? 0)) }))
+    .sort((a, b) => b.合计 - a.合计);
+}
+
+/** 余额预警：某一币种余额低于这条线就列出来。线不给 = 0，花超了才算，刚好花完（0）不算。不接界面 */
+export function 余额预警(行: { amount: number; currency: string; kind?: string | null }[], 线 = 0): 币种合计[] {
+  return 渠道余额(行).filter((x) => x.合计 < 线);
+}
+
+/** CPL = 消耗金额 ÷ 线索数，两位小数。线索数不是正数时返回 null，不返回 Infinity / NaN */
+export function 算CPL(消耗金额: number, 线索数: number): number | null {
+  if (!(线索数 > 0) || !Number.isFinite(线索数)) return null;
+  const v = (Number(消耗金额) || 0) / 线索数;
+  return Number.isFinite(v) ? 分(v) : null;
+}
+
+/** 按币种的 CPL。充值不算进消耗。一笔消耗都没有给空数组。线索数不是正数时整份返回 null */
+export function 渠道CPL(行: { amount: number; currency: string; kind?: string | null }[], 线索数: number): { 币种: string; CPL: number }[] | null {
+  if (!(线索数 > 0) || !Number.isFinite(线索数)) return null;
+  const out: { 币种: string; CPL: number }[] = [];
+  for (const x of 合计(消耗投入(行))) {
+    const CPL = 算CPL(x.合计, 线索数);
+    if (CPL !== null) out.push({ 币种: x.币种, CPL });
+  }
+  return out;
+}
+
 /** 按币种加（跳过 0、两位小数、大的在前）；渠道看板合计也用它，和列表的累计成交、当前投入一个算法 */
 export function 合计(行: { amount: number; currency: string }[]): 币种合计[] {
   const m = new Map<string, number>();
@@ -327,7 +374,10 @@ export function 成交待核数(们: Pick<统计用项目, "amountPending">[]): 
   return n > 0 ? { 累计成交待核: n } : {};
 }
 
-/** 总投入产出比，两位小数 */
+/**
+ * 总投入产出比，两位小数。投入须是消耗合计（算渠道统计、算看板底数先过 消耗投入）。
+ * 这个函数只做除法，不看种类：调用方把充值加进来，这里分不出来。
+ */
 export function 算产出比(成交: 币种合计[], 投入: 币种合计[]): { 产出比: number | null; 产出比说明: string | null } {
   const 投 = 投入.filter((x) => x.合计 !== 0);
   if (投.length === 0) return { 产出比: null, 产出比说明: "还没录投入" };
@@ -364,7 +414,7 @@ export function 算渠道统计(渠道们: 统计用渠道[], 项目们: 统计�
     const 订单 = 在("订单");
     const 累计成交 = 合计(项.filter(算成交));
     const 成交待核 = 成交待核数(项.filter(算成交));
-    const 当前投入 = 合计(投入按渠道.get(c.id) ?? []);
+    const 当前投入 = 合计(消耗投入(投入按渠道.get(c.id) ?? []));
     out[c.id] = {
       关联线索: 线索.length,
       已流失,

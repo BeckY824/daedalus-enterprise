@@ -9,6 +9,7 @@
  *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { businessDayjs } from "@/lib/business-clock";
@@ -17,6 +18,7 @@ import { 读组织, 权限组织 } from "./org";
 import { 能恢复 } from "./permissions";
 import { notify } from "./notify";
 import { 客户显名 } from "./customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
@@ -151,7 +153,7 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   const 申请键 = `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 去重毫秒)}`;
   await notify(收, {
     kind: 申请通知种类,
-    title: `${me.name} 申请恢复无效客户：${客户显名(客户)}`,
+    title: `${me.name} 申请恢复无效客户：${号码型名打码(客户显名(客户))}`,
     body: `客户号 ${号显}，申请人 ${me.name}，申请时刻 ${businessDayjs(现在).format("M 月 D 日 HH:mm")}。恢复后客户回到公海，申请人可照常领取或分配。`,
     link: `/customers/${客户.id}`,
     // 同一人同一客户同一个 24 小时段只记一次：挡住双击、两个窗口同时点、跨分钟连点（日志写在通知之后，缝里查不到）；
@@ -164,6 +166,13 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
     const 已有 = await prisma.entNotice.count({ where: { kind: 申请通知种类, dedupeKey: 申请键, userId: { in: 收 } } });
     if (!已有) return { ok: false, error: 申请话.没发出去 };
     return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+  }
+  // 两次点击同一刻进来时，notify 逐人 upsert 会交错（A 记了第 1 位、B 记了第 2 位），两边 新记ids 都不空；
+  // 以第 1 位收件人那行是谁记的为准：不是我记的、而且那行已在 = 另一次点击先发了，我这次算「已申请过」，也不再写日志
+  if (!(await 分段查(新记ids, (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, userId: 收[0] }, select: { id: true } }))).length) {
+    if (await prisma.entNotice.count({ where: { kind: 申请通知种类, dedupeKey: 申请键, userId: 收[0] } })) {
+      return { ok: true, 已申请过: true, 提示: 申请话.已申请过 };
+    }
   }
   await recordAudit({
     user: me, action: 申请动作, entity: "Customer", entityId: 客户.id,

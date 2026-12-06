@@ -167,7 +167,7 @@ const 北京时 = (ms) => new Date(ms + 8 * 3600_000).getUTCHours();
 /* ---------------- 规则 ---------------- */
 
 /** 进规则的记录：服务端出错 + 浏览器错误边界 */
-const 算数 = (x) => x.k === "err" && (x.src === "server" || (x.src === "browser" && x.type === "错误边界"));
+const 算数 = (x) => x.k === "err" && x.type !== "夜扫完成" && (x.src === "server" || (x.src === "browser" && x.type === "错误边界"));
 const 组键 = (x) => `${x.name ?? ""}|${x.code ?? ""}|${x.route ?? "?"}`;
 const 计 = (m, k) => m.set(k, (m.get(k) ?? 0) + 1);
 const 角色串 = (rs) => {
@@ -192,7 +192,8 @@ function 明细(rs, 行们, 夜扫 = false) {
  * 回 [{ 键, 名, 客户, 近10, 近60, 内容 }]：近10 是 10 分钟窗口里的条数，近60 是 60 分钟里同一条规则对应的条数，客户 = 是否发客户群
  */
 export function 评规则(记录, 现在) {
-  const 近 = 记录.filter((x) => 时刻(x.t) >= 现在 - 窗口毫秒);
+  // 夜扫完成是耗时记录（k=info），不是报错：直接传进来也不算数
+  const 近 = 记录.filter((x) => x.type !== "夜扫完成" && 时刻(x.t) >= 现在 - 窗口毫秒);
   const 出 = [];
   // R1
   // 夜扫行（type=夜扫任务出错）不进 R1 / R3：它们有 R5 管，且不该借 P 码把夜扫出错推到客户群
