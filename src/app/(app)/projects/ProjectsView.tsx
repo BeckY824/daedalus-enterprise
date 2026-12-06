@@ -62,6 +62,7 @@ import { 看板工具位 } from "../customers/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
+import { 待认领筛名, 待认领筛选项 } from "@/lib/enterprise/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history";
 
 
@@ -132,7 +133,9 @@ export default function ProjectsView({
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
-    batch?: string; histTodo?: string };
+    batch?: string; histTodo?: string;
+    /** 「待认领」筛选（E-885）：""全部 / "1"待认领 / "14"待认领超 14 天 */
+    pc?: string };
   /** 摆不摆「手机号」筛选（电话藏着的人不摆）；不给 = 不摆 */
   能按号码筛?: boolean;
   渠道筛选项?: { value: string; label: string }[];
@@ -595,6 +598,15 @@ export default function ProjectsView({
           <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear value={f.node || undefined} onChange={(v?: string | null) => apply({ node: v ?? "" })} options={进程选项} popupMatchSelectWidth={false} />
         ),
       },
+      // 待认领（E-885）：企业版默认外露；选项 全部 / 待认领 / 待认领超 14 天，地址栏 pc=1 / pc=14；可见范围沿用项目页（销售看自己的，销售管理看自己和下属的）
+      ...(企业版
+        ? [{
+            键: "pc", 名: 待认领筛名, 宽: 150, 默认外露: true, 挤: 换回客户列表 || 切换进筛选, 有值: !!f.pc,
+            渲染: (style: CSSProperties) => (
+              <FilterSelect style={style} aria-label={待认领筛名} value={f.pc || ""} onChange={(v: string) => apply({ pc: v })} options={待认领筛选项.map((o) => ({ ...o }))} popupMatchSelectWidth={false} />
+            ),
+          }]
+        : []),
       /* 企业版公海只有一处（左栏「公海」，/pool）：这里不再摆「项目公海」筛选，只给一条去那儿的路 */
       ...(!企业版
         ? [{
