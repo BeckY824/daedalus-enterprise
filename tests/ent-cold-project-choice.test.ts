@@ -21,7 +21,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules"
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
-import { 读三选一卡, 冷项目继续跟, 三选一审计前缀 } from "@/lib/enterprise/cold-project-choice";
+import { 读三选一卡, 冷项目继续跟, 三选一审计前缀, 读三选一结果 } from "@/lib/enterprise/cold-project-choice";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
 
 const 基 = new Date(`${beijingDay(new Date())}T08:10:00+08:00`).getTime();
@@ -198,7 +198,7 @@ describe("三选一：三个动作", () => {
 
   it("三选一结果只进直属上级当天汇总，不发条线总管理、不单发", async () => {
     expect((await 冷项目继续跟({ id: 人.乙, name: "乙" }, 项目)).ok).toBe(true);
-    const 现在 = new Date(Math.max(Date.now() + 5000, 基));
+    const 现在 = 过(1); // 结果按北京日界读：审计记在今天，明天的汇总里出现
     await 跑到(现在);
     expect((await 冷行(人.甲, 现在)).filter((l) => l.includes("选了继续跟"))).toEqual(["「客户甲」冷项目，负责人 乙 选了继续跟"]);
     expect((await 冷行(人.总内, 现在)).filter((l) => l.includes("选了"))).toEqual([]);
@@ -208,11 +208,72 @@ describe("三选一：三个动作", () => {
   it("负责人没有直属上级：三选一结果不兜底到条线总管理（E-908）", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
     expect((await 冷项目继续跟({ id: 人.乙, name: "乙" }, 项目)).ok).toBe(true);
-    const 现在 = new Date(Math.max(Date.now() + 5000, 基));
+    const 现在 = 过(1); // 结果按北京日界读：审计记在今天，明天的汇总里出现
     await 跑到(现在);
     for (const k of ["甲", "总内", "系", "乙"] as const) expect((await 冷行(人[k], 现在)).filter((l) => l.includes("选了"))).toEqual([]);
   });
 
+});
+
+describe("三选一：审查建议", () => {
+  const 记冷轮 = async (n: number) => { await 跑到(过(n)); };
+  const 待选行 = async (u: string, n: number) => (await 冷行(u, 过(n))).filter((l) => l.includes("需你处理"));
+  const 审计 = (at: Date, 负责人: string, 选择: string) => prisma.auditLog.create({ data: { at, userId: 负责人, userName: "x", action: "update", entity: "Project", entityId: 项目, summary: `${三选一审计前缀}项目「线索」选了${选择}`, detail: JSON.stringify({ 三选一: 选择, 负责人, 线: "内贸", 客户名: "客户甲" }) } });
+
+  it("a. 审批期间过了推总管日（210）、之后被驳回：卡恢复，推总管日 = 驳回日 + 7 天；驳回在推总管日之前不顺延", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(205)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toMatchObject({ 等审批: true });
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(215) } });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toMatchObject({ 等审批: false, 能选: true, 推总管理天: 222 });
+    expect(await 读三选一卡(项目, 人.乙, 过(221))).not.toBeNull();
+    expect(await 读三选一卡(项目, 人.乙, 过(222))).toBeNull();
+    await 记冷轮(221);
+    expect(await 冷行(人.总内, 过(221))).toEqual([]); // 还在宽限里，不推总管
+    await 记冷轮(222);
+    expect(await 冷行(人.总内, 过(222))).toEqual([`「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙`]);
+    // 驳回发生在推总管日之前：不顺延
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { decidedAt: 过(200) } });
+    expect(await 读三选一卡(项目, 人.乙, 过(209))).toMatchObject({ 推总管理天: 210 });
+    expect(await 读三选一卡(项目, 人.乙, 过(215))).toBeNull();
+  });
+
+  it("b. 需你处理：出卡当天（180）一次，之后每满 7 天（187）一次，其余天不发", async () => {
+    for (const [n, 要] of [[180, true], [181, false], [186, false], [187, true], [188, false], [194, true]] as const) {
+      await 记冷轮(n);
+      expect(await 待选行(人.乙, n), `第 ${n} 天`).toEqual(要 ? [待选话] : []);
+    }
+  });
+
+  it("c. 读三选一结果按北京日界（上次汇总日到今天）：跨日漂移，昨天早上的算、今天凌晨的不算", async () => {
+    const 现在 = 过(1); // 明天 08:10
+    await 审计(new Date(基 - 70 * 60_000), 人.乙, "继续跟"); // 今天 07:00：距现在 25 小时，旧口径漏掉
+    await 审计(new Date(基 + 15 * 3600_000), 人.乙, "结束项目"); // 今天 23:10：算
+    await 审计(new Date(基 + 17 * 3600_000), 人.乙, "放回公海"); // 明天 01:10：属于明天之后的汇总，不算
+    await 审计(new Date(基 - 9 * 3600_000), 人.乙, "继续跟（前天）"); // 昨天 23:10：上次汇总日 = 今天，不算
+    expect((await 读三选一结果(现在)).map((r) => r.选择).sort()).toEqual(["结束项目", "继续跟"].sort());
+    // 有一次更早的汇总（前天）：起点退到前天，昨天的也算
+    await prisma.entNotice.create({ data: { userId: 人.甲, kind: "三态", title: "x", dedupeKey: `tri-daily:${beijingDay(过(-1))}` } });
+    expect((await 读三选一结果(现在)).map((r) => r.选择).sort()).toEqual(["结束项目", "继续跟", "继续跟（前天）"].sort());
+  });
+
+  it("d. 负责人停用：同一项目当天已有代管行（第 125 天，标冷后满 5 周）时，上级不再收抄送行；不到点的一天（126）照收抄送", async () => {
+    await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await 跑(125);
+    expect(await 冷行(人.甲, 过(125))).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，负责人 乙，请安排项目转让"]);
+    await 跑(126);
+    expect(await 冷行(人.甲, 过(126))).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+  });
+
+  it("e. 放回挂审批期间不再给负责人发标冷提醒（第 90 天）；撤掉审批后照发；上级抄送（120）不受影响", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(80)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 跑(90);
+    expect(await 冷行(人.乙, 过(90))).toEqual([]);
+    await 跑(120);
+    expect(await 冷行(人.甲, 过(120))).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: 过(100) } });
+    await 跑(97);
+    expect((await 冷行(人.乙, 过(97))).length).toBe(1); // 90 + 7：到点，审批没了照发
+  });
 });
 
 describe("负责人停用", () => {

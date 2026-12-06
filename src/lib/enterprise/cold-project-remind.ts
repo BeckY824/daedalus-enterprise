@@ -17,7 +17,7 @@ import { 分批, 离职交接中的 } from "./tri-state-db";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级 } from "./tri-state-people";
-import { 读顺延次数, 总管理天, 三选一天, 能再顺延, 读三选一结果 } from "./cold-project-choice";
+import { 读顺延次数, 推总管有效天, 三选一天, 能再顺延, 读三选一结果, 读驳回时天数 } from "./cold-project-choice";
 import { 待审批的项目ids } from "./release-cap";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
@@ -49,6 +49,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 已选放回 = new Set(await 待审批的项目ids(prisma));
   for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
   const 顺延 = await 读顺延次数(天们, 现在);
+  // 审批期间过了推总管日、之后被驳回的：推总管日顺延到 驳回日 + 7 天（总控 12-06）
+  const 驳回天 = await 读驳回时天数(项目们.map((p) => ({ id: p.id, ownerId: p.ownerId })), 天们, 现在);
   // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
   const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
@@ -65,10 +67,13 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
     const n = 顺延.get(p.id) ?? 0;
-    const 推 = 总管理天(档, n);
+    const 推 = 推总管有效天(档, n, 驳回天.get(p.id));
     if (天 >= 三选一天(档, n) && 天 < 推 && 能再顺延(n) && !已选放回.has(p.id) && 本人在职(org, p.ownerId)) {
-      const 有 = 待选们.get(k);
-      if (有) { 有.数++; 有.天 = Math.max(有.天, 天); } else 待选们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
+      // 「需你处理」同标冷节奏：出卡当天一次，之后每满 7 天一次，不每天发（E-908）；上级抄送照常
+      if ((天 - 三选一天(档, n)) % 7 === 0) {
+        const 有 = 待选们.get(k);
+        if (有) { 有.数++; 有.天 = Math.max(有.天, 天); } else 待选们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
+      }
       if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
       continue;
     }
@@ -80,9 +85,11 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     // 负责人那一层：标冷当天提醒一次，之后没处理每满 7 天一次（E-907）；上级 / 总管那几行不受这条限
     const 到点 = (天 - 档.标冷) % 7 === 0;
     const 计 = 负.档[名];
-    if (!到点) { /* 今天不提醒负责人 */ } else if (计) { 计.数++; 计.天 = Math.max(计.天, 天); } else 负.档[名] = { 数: 1, 天 };
+    // 放回挂审批期间（已选放回）不再给负责人发「记一条沟通或推进节点」（E-908）；上级 / 总管行不受影响
+    if (!到点 || 已选放回.has(p.id)) { /* 今天不提醒负责人 */ } else if (计) { 计.数++; 计.天 = Math.max(计.天, 天); } else 负.档[名] = { 数: 1, 天 };
     if (过推) 并(总管行们, `${k}\n总管`, 天, p);
-    else if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
+    // 负责人已停用且今天已有「代管」行（到点）的项目：上级不再另收「抄送」行（同一批人收两条）
+    else if (天 >= 档.抄上级 && !(到点 && !已选放回.has(p.id) && !本人在职(org, p.ownerId))) 并(上级行们, `${k}\n上级`, 天, p);
   }
   const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [], 待选: [], 代管: [], 结果: [] }; 出.set(u, s); } return s; };
   // 上级行和总管行装的是不同项目，各发一行不算重发；负责人本人收到哪一档的高档行，只扣掉负责人那一层里的那一档

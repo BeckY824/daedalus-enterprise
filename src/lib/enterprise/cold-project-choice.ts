@@ -2,7 +2,8 @@
  * 冷项目 180 天「负责人三选一」（M-公海-22 / 26，客户 E-908）：结束项目 / 放回线索公海 / 继续跟。
  *   - 第 n 次（n=0..3）三选一卡在「三选一天 + 30n」天出，推条线总管理在「推总管理天 + 30n」天；选「继续跟」n+1，选完卡立刻消失；n=3 用满不再出卡，直接到 300 天交总管理
  *   - 结束 / 放回走现有的 终止项目进程 / 放回项目公海（权限、额度 E-612、必填原因都在那边），这里只管卡该不该出、继续跟的次数、结果留痕
- *   - 放回被挂待上级审批 = 算已选（卡改成「已选放回，等上级审批」，不推总管）；驳回后挂起行没了，卡恢复
+ *   - 放回被挂待上级审批 = 算已选（卡改成「已选放回，等上级审批」，不推总管）；驳回后挂起行没了，卡恢复；
+ *     审批期间已过推总管日、之后被驳回的：推总管日 = max(原推总管日, 驳回日 + 7 天)（总控 12-06），见 推总管有效天
  *   - 只有项目负责人能选；直属上级只读看见，不能代选（换人走项目转让）；随冷项目三态同一开关（三态没开读冷项目返回空）
  *   - 三选一结果只通知直属上级、并进当天汇总：由审计行（summary 前缀 {@link 三选一审计前缀}）现读，没有自己的通知
  */
@@ -26,6 +27,8 @@ export const 三选一审计前缀 = "冷项目三选一：";
 type 档 = { 标冷: number; 抄上级: number; 三选一?: number; 推总管理: number };
 export const 三选一天 = (档: 档, n: number): number => (档.三选一 ?? 默认三态规则.冷项目.三选一) + 顺延天数 * n;
 export const 总管理天 = (档: 档, n: number): number => 档.推总管理 + 顺延天数 * n;
+/** 放回被驳回后给负责人再选的天数（驳回日起） */
+export const 驳回后宽限天数 = 7;
 export const 能再顺延 = (n: number): boolean => n < 顺延上限;
 export const 冷档 = (规则: 组织规则) => 规则.三态.冷项目 ?? 默认三态规则.冷项目;
 
@@ -41,6 +44,34 @@ export async function 读顺延次数(天们: Record<string, number>, 现在: Da
   const 行们 = await 分段查(ids, (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, coldDay: true, deferCount: true } }));
   return new Map(行们.filter((r) => r.coldDay === 冷日of(天们[r.projectId], 现在)).map((r) => [r.projectId, r.deferCount]));
 }
+
+const 日差 = (后: string, 前: string): number => Math.round((Date.parse(`${后}T00:00:00Z`) - Date.parse(`${前}T00:00:00Z`)) / 86400000);
+
+/**
+ * 放回挂审批期间已过推总管日、之后被驳回：卡恢复，推总管日 = max(原推总管日, 驳回日 + 7 天)。
+ * 返回项目 id → 驳回那天已冷的天数（只认当前这轮冷里、驳回时已 >= 原推总管日的最晚一次驳回，申请人须是现负责人）。没有的不在 Map 里
+ */
+export async function 读驳回时天数(项目们: { id: string; ownerId: string }[], 天们: Record<string, number>, 现在: Date): Promise<Map<string, number>> {
+  const 出 = new Map<string, number>();
+  const 负责 = new Map(项目们.map((p) => [p.id, p.ownerId]));
+  const ids = 项目们.map((p) => p.id).filter((id) => 天们[id] !== undefined);
+  if (!ids.length) return 出;
+  const 行们 = await 分段查(ids, (段) => prisma.entReleaseCap.findMany({ where: { kind: "project", status: "已驳回", decidedAt: { not: null, lte: 现在 }, targetId: { in: 段 } }, select: { targetId: true, userId: true, decidedAt: true } }));
+  const 今天 = beijingDay(现在);
+  for (const r of 行们) {
+    if (负责.get(r.targetId) !== r.userId || !r.decidedAt) continue;
+    const 之前 = 天们[r.targetId] - 日差(今天, beijingDay(r.decidedAt));
+    if (之前 < 0) continue; // 驳回在这一轮冷之前
+    if (之前 > (出.get(r.targetId) ?? -1)) 出.set(r.targetId, 之前);
+  }
+  return 出;
+}
+
+/** 有效推总管日：驳回时已过原推总管日的，顺延到 驳回天 + 7；其余原样 */
+export const 推总管有效天 = (档: 档, n: number, 驳回时天数?: number): number => {
+  const 原 = 总管理天(档, n);
+  return 驳回时天数 !== undefined && 驳回时天数 >= 原 ? Math.max(原, 驳回时天数 + 驳回后宽限天数) : 原;
+};
 
 export type 三选一卡 = {
   /** 出卡：没动静天数、已顺延几次、第几次三选一 */
@@ -67,8 +98,9 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   const n = (await 读顺延次数({ [p.id]: 天 }, 现在)).get(p.id) ?? 0;
   if (!能再顺延(n) || 天 < 三选一天(档, n)) return null;
   const 等审批 = (await 待审批的项目ids(prisma)).includes(p.id);
-  if (!等审批 && 天 >= 总管理天(档, n)) return null; // 已过推总管理日：交条线总管理，不再给负责人选
-  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 等审批, 能选: p.ownerId === 我, 走成交365: await 结束后满足成交条件(p.customerId, p.id), 推总管理天: 总管理天(档, n) };
+  const 推 = 推总管有效天(档, n, (await 读驳回时天数([{ id: p.id, ownerId: p.ownerId }], { [p.id]: 天 }, 现在)).get(p.id));
+  if (!等审批 && 天 >= 推) return null; // 已过推总管理日：交条线总管理，不再给负责人选
+  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 等审批, 能选: p.ownerId === 我, 走成交365: await 结束后满足成交条件(p.customerId, p.id), 推总管理天: 推 };
 }
 
 /**
@@ -118,9 +150,18 @@ export async function 记三选一(me: { id: string; name?: string | null }, pro
 }
 
 export type 读到的结果 = { 客户名: string; 负责人: string; 线: string | null; 选择: string };
-/** 过去 24 小时的三选一结果（当天汇总用，只发直属上级） */
+/**
+ * 上次汇总日到今天（北京日界，当天汇总用，只发直属上级）：起点 = 今天之前最近一次三态每日汇总的那天（没有 = 昨天，最多回看 7 天）零点，终点 = 今天零点；
+ * 每条结果只在它那天之后的第一次汇总里出现一次，不受汇总几点跑影响
+ */
 export async function 读三选一结果(现在: Date): Promise<读到的结果[]> {
-  const 行们 = await prisma.auditLog.findMany({ where: { entity: "Project", summary: { startsWith: 三选一审计前缀 }, at: { gt: new Date(现在.getTime() - 86400000), lte: 现在 } }, select: { detail: true } });
+  const 今天 = beijingDay(现在);
+  const 前 = await prisma.entNotice.findFirst({ where: { dedupeKey: { startsWith: "tri-daily:", lt: `tri-daily:${今天}` } }, orderBy: { dedupeKey: "desc" }, select: { dedupeKey: true } });
+  const 昨天 = beijingDay(new Date(Date.parse(`${今天}T00:00:00+08:00`) - 86400000));
+  const 最早 = beijingDay(new Date(Date.parse(`${今天}T00:00:00+08:00`) - 7 * 86400000));
+  let 起 = 前?.dedupeKey?.slice("tri-daily:".length) ?? 昨天;
+  if (起 < 最早) 起 = 最早;
+  const 行们 = await prisma.auditLog.findMany({ where: { entity: "Project", summary: { startsWith: 三选一审计前缀 }, at: { gte: new Date(`${起}T00:00:00+08:00`), lt: new Date(`${今天}T00:00:00+08:00`) } }, select: { detail: true } });
   const 出: 读到的结果[] = [];
   for (const r of 行们) {
     try {
