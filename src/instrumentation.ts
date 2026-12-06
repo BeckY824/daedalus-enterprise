@@ -16,6 +16,12 @@ export async function register() {
   // 企业版运行记录（28-⑤，lib/telemetry/server.ts）：超过 500 ms 的请求按路由落盘，每个进程都开；不是企业版、CRM_TELEMETRY=0 不开
   if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
   if (process.env.CRM_ENTERPRISE !== "1") return;
+  // 能力开关（Setting enterprise.cap.*）每个进程启动先载一遍进缓存；失败不挡启动（读不到 = 不干预，3 秒后再试）
+  try {
+    await (await import("./lib/capability-store")).载入能力开关();
+  } catch {
+    // import 或载入失败都不挡启动
+  }
   // 待认领两个沟通起点 + 导入回填两个起点（共四个键）存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
   // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   const 预读起点 = async () => {
@@ -58,6 +64,9 @@ async function 跑后台任务() {
   // 重启后接着轮询已经交上的、接着交排队的
   const { 启动转写钟 } = await import("./lib/enterprise/coach-rec-jobs");
   启动转写钟();
+  // AI 点数计量的超时退回（P2-L1g）：只在放了计量授权的进程里挂，没有授权文件（c2 现状）这里什么都不做
+  const { 启动超时退回钟 } = await import("./lib/enterprise/credit-meter");
+  启动超时退回钟();
 }
 
 /**

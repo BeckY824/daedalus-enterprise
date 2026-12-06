@@ -11,6 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -281,7 +282,7 @@ export default async function SettingsBody() {
   // 谁能导入只认 import-perm.ts 一处（现在企业版是老板、总管理员），以后放宽只改那里
   const 能导入 = await 能导入导出(me);
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
-  const 有回收站 = 企业版() && (await 能管回收站(me));
+  const 有回收站 = 能力("recycle-bin") && (await 能管回收站(me));
 
   // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
   const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段
