@@ -112,6 +112,13 @@ describe("活跃支", () => {
     expect(f?.content).toContain("来源：重复咨询");
     expect(f?.content).toContain("渠道：编的渠道");
     expect(f?.content).toContain("原文：想再了解一下");
+    await 等通知推完();
+    // E-905：负责人首条通知写清去哪选、90 分钟默认谁；不出现「挂靠」
+    const 首条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } });
+    expect(首条).toHaveLength(1);
+    expect(首条[0].body).toContain("项目 → 重复客户处理");
+    expect(首条[0].body).toContain("直属上级");
+    expect(首条[0].title + 首条[0].body).not.toContain("挂靠");
     const t = await prisma.entRepeatTodo.findFirst({ where: { projectId: x.项目.id } });
     expect([t?.status, t?.ownerId, t!.dueAt.getTime() - T.getTime()]).toEqual(["待选", x.负责人.id, 超时分钟 * 分]);
     expect((await prisma.customer.findUnique({ where: { id: x.客户.id } }))?.salesOwnerId).toBe(x.负责人.id);
@@ -189,6 +196,12 @@ describe("活跃支", () => {
     expect(主条[0].body).toContain("你 90 分钟内没选");
     expect(主条[0].body).toContain("直属上级");
     expect(主条[0].body).not.toContain("不用再选");
+    // E-905：负责人超时那条写清下次去哪选；三条通知都不出现「挂靠」
+    expect(主条[0].body).toContain("项目 → 重复客户处理");
+    const 提醒条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-remind" } } });
+    expect(提醒条.length).toBeGreaterThan(0);
+    for (const n of 提醒条) expect(n.body).toContain("项目 → 重复客户处理");
+    for (const n of [...上条, ...主条, ...提醒条]) expect(n.title + n.body).not.toContain("挂靠");
   });
 
   it("负责人选「自己继续跟」/「邀请协同」后不再提醒、不再超时；只有负责人本人能选，选过不能再选", async () => {
