@@ -432,3 +432,15 @@ it("[12-06] 库里残留的「挂靠」kind 和旧文案：抽屉里整页不出
     expect(await page.locator("body").innerHTML()).not.toContain("挂靠");
   } finally { await page.close(); }
 });
+
+it("[12-06] 非挂靠种类、正文含「挂靠」的通知原样显示", async () => {
+  const 行们 = [{ id: "n1", kind: "跟进提醒", title: "资质挂靠客户待跟进", body: "客户在问车辆挂靠的事", link: "/customers/c1", read: false, createdAt: 刚才(5) }];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.locator(".notice-item").first().waitFor();
+    const 页 = await page.locator("body").innerText();
+    expect(页).toContain("资质挂靠客户待跟进");
+    expect(页).toContain("车辆挂靠的事");
+  } finally { await page.close(); }
+});
