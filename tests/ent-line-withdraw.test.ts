@@ -23,6 +23,7 @@ vi.mock("@/lib/contract-owner", async (原) => {
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
+import { 注入开关读取, 注入授权读取 } from "@/lib/capability";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
@@ -270,6 +271,16 @@ describe("客户详情页「变更记录」撤回入口（P-转-59 三）：谁�
     await 记沟通(c.id, 乙.id);
     当(总内);
     expect(await 详情页撤回入口(总内, c.id, "assign")).toEqual({ 可撤: false, 原因: 接手方在跟进话 });
+  });
+  it("customer-pool 能力关：连条线总管理也不摆入口（与动作 条线撤回转让 同一判断）", async () => {
+    const c = await 转过();
+    当(总内);
+    const 还原 = 注入开关读取((k) => (k === "customer-pool" ? false : undefined));
+    const 还原授权 = 注入授权读取(() => ({ 状态: "读不了", 原因: "x" }));
+    try {
+      expect(await 详情页撤回入口(总内, c.id, "assign")).toBeNull();
+    } finally { 还原(); 还原授权(); }
+    expect(await 详情页撤回入口(总内, c.id, "assign")).toEqual({ 可撤: true });
   });
   it("最近一次不是转让（别的种类）：不摆入口", async () => {
     const c = await 转过();
