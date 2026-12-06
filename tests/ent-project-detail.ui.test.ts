@@ -1082,12 +1082,13 @@ const 将来日 = () => 北京日期(365);
 
 // 9f（X-78）：线索验证中不参与超时回收，回收日那格写「验证中，不回收」，不写日期
 it("验证中的线索：回收日写「验证中，不回收」；不在验证中照写日期", async () => {
-  const { page, errors } = await 覆盖(1280, { 回收日: 将来日(), 验证不收: true });
+  const 将来 = 将来日();
+  const { page, errors } = await 覆盖(1280, { 回收日: 将来, 验证不收: true });
   try {
     expect(await page.getByTestId("proj-recycle-verifying").innerText()).toBe("验证中，不回收");
     expect(await page.locator(".proj-where-label").count()).toBe(1);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).not.toContain("回公海");
-    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: 将来日() });
+    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: 将来 });
     await page.locator(".proj-where-label").waitFor();
     expect(await page.getByTestId("proj-recycle-verifying").count()).toBe(0);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).toContain("回公海");
@@ -1237,8 +1238,9 @@ for (const 宽 of [1024, 1280, 1366]) {
 }
 
 it("本人限时改：到点「修改」自己收起；修改框带下一步两格（最近一条），交上去带下一步", async () => {
+  const 将来 = 将来日();
   const 快到 = Date.now() + 6000;
-  const { page, errors } = await 覆盖(1280, { 可改沟通: false, 可删沟通: false, 要下一步: true, followUps: [本人行("f1", Date.now() + 10 * 60_000, { content: "短内容", 下一步: { 文字: "周五前发报价单", 时间: 将来日() } }), 本人行("f2", 快到, { content: "快到点的" })] });
+  const { page, errors } = await 覆盖(1280, { 可改沟通: false, 可删沟通: false, 要下一步: true, followUps: [本人行("f1", Date.now() + 10 * 60_000, { content: "短内容", 下一步: { 文字: "周五前发报价单", 时间: 将来 } }), 本人行("f2", 快到, { content: "快到点的" })] });
   try {
     await page.waitForFunction(() => document.querySelectorAll("[aria-label=这条沟通的更多操作]").length === 2);
     expect((await 菜单项(page, 1)).some(t => t.startsWith("修改（"))).toBe(true);
@@ -1251,13 +1253,13 @@ it("本人限时改：到点「修改」自己收起；修改框带下一步两�
     await 窗.waitFor();
     expect(await 窗.getByLabel("下一步计划").inputValue()).toBe("周五前发报价单");
     expect(await 窗.innerText()).toContain("改了会同步到项目上的下一步");
-    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(`${将来日()} 08:30`); // F-062：回显带钟点，老日期 = 08:30
+    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(`${将来} 08:30`); // F-062：回显带钟点，老日期 = 08:30
     await 窗.getByLabel("下一步计划").fill("改成周四打电话");
     await 窗.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => ((Reflect.get(window, "__改沟通") as unknown[] | undefined)?.length ?? 0) === 1);
     const 交 = await page.evaluate(() => (Reflect.get(window, "__改沟通") as unknown[][])[0]);
     expect(交[1]).toBe("f1");
-    expect(交[2]).toMatchObject({ content: "短内容", 下一步: "改成周四打电话", 下一步时间: 将来日() });
+    expect(交[2]).toMatchObject({ content: "短内容", 下一步: "改成周四打电话", 下一步时间: 将来 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
