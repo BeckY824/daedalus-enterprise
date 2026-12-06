@@ -13,7 +13,6 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 算市场转客户 } from "./market-transfer";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 删被撤的换负责人记录 } from "@/lib/owner-log-db";
 import { 能力 } from "@/lib/capability";
 import { 权限组织 } from "./org";
 import { 条线的线 } from "./line-viewer";
