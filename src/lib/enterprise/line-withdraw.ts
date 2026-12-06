@@ -26,6 +26,18 @@ export type 撤回判定 =
   | { ok: true; 记录id: string; 原负责人: string; 接手方: string; 发起人: string; 转让时刻: Date }
   | { ok: false; error: string; 自发起?: true };
 
+/** 发起人在哪条线：在职读成员表，停用的读 EntMember.line（转让已生效、待生效交接共用一套判法） */
+export async function 发起人的线(org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>, userId: string): Promise<string | null> {
+  if (org.成员.has(userId)) return org.成员.get(userId)?.line ?? null;
+  return org.停用的?.has(userId) ? ((await prisma.entMember.findUnique({ where: { userId }, select: { line: true } }))?.line ?? null) : null;
+}
+
+/** 本线已停用的成员 id（待确认的交接列表把他们发起的也算进来） */
+export async function 本线停用成员(org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>, 线: string): Promise<string[]> {
+  if (!org.停用的?.size) return [];
+  return (await prisma.entMember.findMany({ where: { line: 线 }, select: { userId: true } })).map((m) => m.userId).filter((id) => org.停用的!.has(id));
+}
+
 /** 这位客户最近那条换负责人记录若是「转让」且客户还归接手方：返回它；否则说原因 */
 export async function 能撤回的转让(me: { id: string }, customerId: string, 理由?: string | null, 现在: Date = new Date()): Promise<撤回判定> {
   const org = await 权限组织();
@@ -38,9 +50,7 @@ export async function 能撤回的转让(me: { id: string }, customerId: string,
   if (客.pool || 客.salesOwnerId !== 最近.toOwnerId) return { ok: false, error: "这位客户的负责人之后又变过，不能撤回；请直接再转" };
   if (最近.userId === me.id) return { ok: false, error: 自发起话, 自发起: true };
   // 发起人已停用也照样能撤：成员表只收在职的，停用的人按他成员行上的业务线算
-  const 发起线 = org.成员.has(最近.userId)
-    ? org.成员.get(最近.userId)?.line ?? null
-    : org.停用的?.has(最近.userId) ? ((await prisma.entMember.findUnique({ where: { userId: 最近.userId }, select: { line: true } }))?.line ?? null) : null;
+  const 发起线 = await 发起人的线(org, 最近.userId);
   if (发起线 !== 我的线) return { ok: false, error: "这次转让不是本线同事发起的，不能撤回" };
   const 回 = await prisma.user.findFirst({ where: { id: 最近.fromOwnerId, OR: [{ active: true }, { email: 无负责人占位邮箱 }] }, select: { id: true } });
   if (!回) return { ok: false, error: "原负责人已停用，不能撤回；请直接再转" };
@@ -67,7 +77,7 @@ export async function 线撤交接不能(me: { id: string }, h: { kind: string; 
   const 我的线 = org ? 条线的线(org, me.id) : null;
   if (!org || !我的线 || h.kind !== "转让") return "只有发起人或总管理能撤回";
   if (h.byUserId === me.id) return 自发起话;
-  return (org.成员.get(h.byUserId)?.line ?? null) === 我的线 ? null : "这笔交接不是本线同事发起的，不能撤回";
+  return (await 发起人的线(org, h.byUserId)) === 我的线 ? null : "这笔交接不是本线同事发起的，不能撤回";
 }
 
 /**

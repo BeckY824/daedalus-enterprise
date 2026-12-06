@@ -27,7 +27,7 @@ import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
-import { 线撤交接不能, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, type 交接种类 } from "@/lib/enterprise/handover-db";
 import { 确认离职交接, 确认超上限尾, 留交接备注, 离职段, 能交接 } from "@/lib/enterprise/offboard-handover";
@@ -161,7 +161,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
     const 线 = !管 && org ? 条线的线(org, me.id) : null;
     const 本线待生效 = 线
-      ? (await 分段查([...org!.成员].filter(([id, m]) => m.line === 线 && id !== me.id).map(([id]) => id), (段) => prisma.entHandover.findMany({ where: { status: 待确认, kind: "转让", toUserId: { not: me.id }, byUserId: { in: 段 } }, orderBy: { createdAt: "desc" }, take: 50 }))).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50)
+      ? (await 分段查([...[...org!.成员].filter(([id, m]) => m.line === 线 && id !== me.id).map(([id]) => id), ...(await 本线停用成员(org!, 线))], (段) => prisma.entHandover.findMany({ where: { status: 待确认, kind: "转让", toUserId: { not: me.id }, byUserId: { in: 段 } }, orderBy: { createdAt: "desc" }, take: 50 }))).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50)
       : [];
     const 已有 = new Set([...给我的, ...其余].map((h) => h.id));
     const 行 = [...给我的, ...其余.filter((h) => !(h.status === 待确认 && h.toUserId === me.id)), ...本线待生效.filter((h) => !已有.has(h.id))];

@@ -307,6 +307,25 @@ describe("审后修：条线总管理本人发起的转让不走这个入口", (
     expect(行?.我能撤回).toBe(true);
     expect(行?.要理由).toBe(true);
   });
+  it("停用发起人发起的待生效交接：本线条线总管理列表里出现、能撤；别线停用发起人的不出现、撤回拒；本人发起照旧排除", async () => {
+    const 建 = async (发起: 人) => {
+      const c = await prisma.customer.create({ data: { name: `停用交接${++号}`, phone: `1360001${String(号).padStart(4, "0")}`, salesOwnerId: 发起.id } });
+      return prisma.entHandover.create({ data: { kind: "转让", fromUserId: 发起.id, toUserId: 乙.id, byUserId: 发起.id, customerIds: JSON.stringify([c.id]), counts: JSON.stringify({ 客户: 1 }), status: "待确认" } });
+    };
+    const 本线 = await 建(甲);
+    const 别线 = await 建(外销);
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    await prisma.user.update({ where: { id: 外销.id }, data: { active: false } });
+    当(总内);
+    const r = await 待确认的交接();
+    const 全 = [...r.等我确认, ...r.我发起的];
+    expect(全.find((x) => x.id === 本线.id)?.我能撤回).toBe(true);
+    expect(全.some((x) => x.id === 别线.id)).toBe(false);
+    expect(await 撤回交接(别线.id, "试试")).toMatchObject({ ok: false });
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: 别线.id } })).status).toBe("待确认");
+    expect(await 撤回交接(本线.id, "停用人发的")).toMatchObject({ ok: true });
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: 本线.id } })).status).toBe("已撤回");
+  });
 });
 
 describe("审后修：停用的人、带走项目窗口边界", () => {
