@@ -16,6 +16,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
 
 const 基 = new Date(`${beijingDay(new Date())}T08:10:00+08:00`).getTime();
 const 天 = 86_400_000;
@@ -155,5 +156,33 @@ describe("冷项目分档提醒", () => {
     const 行 = await 冷行(人.乙, 210);
     expect(行).toHaveLength(1);
     expect(行[0]).toContain("需裁决");
+  });
+
+  it("驻场暂缓：负责人暂缓中，冷项目第 120 天不出任何行；暂缓结束后照出", async () => {
+    await setSetting(驻场暂缓键, { 当前: { userId: 人.乙, 起日: beijingDay(过(100)), 到期日: beijingDay(过(121)), 发起人Id: 人.系, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
+    invalidateSettingsCache();
+    await 跑(120);
+    expect(await 冷行(人.甲, 120)).toEqual([]);
+    expect(await 冷行(人.乙, 120)).toEqual([]);
+    expect(await 冷行(人.总内, 120)).toEqual([]);
+    await 跑(121);
+    expect(await 冷行(人.甲, 121)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+    expect(await 冷行(人.乙, 121)).toHaveLength(1);
+  });
+
+  it("混档：同一客户 130 天和 215 天两个项目 → 上级行 1 个、总管理行 1 个，负责人行按 90 计 2 个", async () => {
+    await prisma.project.create({ data: { name: "线索二", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
+    // 线索（项目）第 85 天挂一条沟通清冷，到第 215 天是 130 天；线索二不动，215 天
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(85), createdAt: 过(85), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    await 跑(215);
+    expect(await 冷行(人.甲, 215)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+    expect(await 冷行(人.总内, 215)).toEqual(["「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙"]);
+    expect(await 冷行(人.乙, 215)).toEqual(["「客户甲」有 2 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+  });
+
+  it("补录旧沟通（沟通日期早、写入时间晚）不清冷：第 120 天照发", async () => {
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "补录", status: "已完成", occurredAt: 过(10), createdAt: 过(119), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    await 跑(120);
+    expect(await 冷行(人.甲, 120)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
   });
 });

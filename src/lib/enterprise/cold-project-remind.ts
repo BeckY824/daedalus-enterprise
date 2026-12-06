@@ -1,7 +1,7 @@
 /**
  * 冷项目分档提醒（M-公海-22 / 26 / 44）：项目没动静满「抄上级」天（默认 120）起抄直属上级，满「推总管理」天（默认 210）起推条线总管理裁决。
  * 只出行、不发：每天 08:00 那一遍三态每日汇总（tri-state-notice.ts 发三态提醒）并进同一条，一人一天一条（M-公海-26）；没有自己的水位和表，
- * 每天按当天的事实现算，同一项目同一档一天只进一行；清冷（记了挂项目的沟通 / 换节点）后下一天算不出来，自然停。
+ * 每天按当天的事实现算，同一项目同一档一天只进一行（合并 key 带档，N 只数本档项目）；负责人驻场暂缓中的客户不出行（同客户页）；清冷（记了挂项目的沟通 / 换节点）后下一天算不出来，自然停。
  * 负责人那一层（M-公海-22 / 44，满「标冷」天起）发项目当前负责人，同一客户同一负责人合一行；负责人停用了不发这一行；
  * 他同时是同一行的上级 / 总管理时，只出最高那一档（210 盖 120 盖 90）。负责人停用了，上级照 T12 找他停用前的直属上级（tri-state-people.ts）。
  * 天数用组织规则里的配置值（含端点 >=，M-公海-41）。只在项目能力开着、客户活跃时有（冷项目只在客户活跃时标）。
@@ -14,6 +14,8 @@ import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
 import { 读冷项目 } from "./tri-state-detail";
 import { 分批, 离职交接中的 } from "./tri-state-db";
+import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
+import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
@@ -33,31 +35,47 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
   if (!项目们.length) return 出;
+  // 驻场暂缓（E-671）：负责人今天在暂缓中的客户不计冷项目（同客户页，读客户三态）；存档只读一遍
+  const 暂缓存 = await 读驻场暂缓();
+  const 今天 = beijingDay(现在);
+  const 暂缓中 = !!现在暂缓中(暂缓存, 今天);
   const 挂起 = await 离职交接中的(prisma, [...new Set(项目们.map((p) => p.customerId))]);
   const 天们: Record<string, number> = {};
-  for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId)).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
-  // 客户 + 负责人 + 档：同一位客户同一位负责人的合成一行，天数取最久的
-  const 行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
+  for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.ownerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
+  // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
+  const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
+  const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 负责们 = new Map<string, 冷项目行>();
+  const 并 = (m: Map<string, { 行: 冷项目行; 线: string | null }>, k: string, 天: number, p: (typeof 项目们)[number]) => {
+    const 有 = m.get(k);
+    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); return; }
+    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 }, 线: p.customer.bizLine });
+  };
   for (const p of 项目们) {
     const 天 = 天们[p.id];
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
     const 负 = 负责们.get(k);
     if (负) { 负.数++; 负.天 = Math.max(负.天, 天); } else 负责们.set(k, { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 });
-    if (天 < 档.抄上级) continue;
-    const 有 = 行们.get(k);
-    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); continue; }
-    行们.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 }, 线: p.customer.bizLine });
+    if (天 >= 档.推总管理) 并(总管行们, `${k}\n总管`, 天, p);
+    else if (天 >= 档.抄上级) 并(上级行们, `${k}\n上级`, 天, p);
   }
   const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [] }; 出.set(u, s); } return s; };
-  for (const [k, { 行, 线 }] of 行们) {
-    const 总管们 = 行.天 >= 档.推总管理 ? 找条线总管理(org, 线, 行.负责人) : [];
+  const 总管收 = new Map<string, string[]>();
+  for (const [k, { 行, 线 }] of 总管行们) {
+    const 总管们 = 找条线总管理(org, 线, 行.负责人);
+    const 前缀 = k.slice(0, -"\n总管".length);
+    总管收.set(前缀, 总管们);
     for (const u of 总管们) 取(u).总管.push(行);
+    if (总管们.includes(行.负责人)) 负责们.delete(前缀);
+  }
+  for (const [k, { 行, 线 }] of 上级行们) {
+    const 前缀 = k.slice(0, -"\n上级".length);
+    const 总管们 = 总管收.get(前缀) ?? [];
     const 上级们 = 找直属上级(org, 线, 行.负责人).filter((u) => !总管们.includes(u));
     for (const u of 上级们) 取(u).上级.push(行);
-    // 同一行已经以上级 / 总管理那档发给负责人本人的，不再出负责人档
-    if (总管们.includes(行.负责人) || 上级们.includes(行.负责人)) 负责们.delete(k);
+    // 同一行已经以上级那档发给负责人本人的，不再出负责人档
+    if (上级们.includes(行.负责人)) 负责们.delete(前缀);
   }
   for (const 行 of 负责们.values()) if (本人在职(org, 行.负责人)) 取(行.负责人).负责.push(行);
   return 出;
