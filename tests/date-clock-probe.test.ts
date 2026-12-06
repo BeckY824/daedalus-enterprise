@@ -2,7 +2,7 @@
  * 拨钟 +400 天探测（12-05 用户：不准有时间炸弹；B1-6）：
  * 把系统时钟拨到「运行时真实今天 − 400 天 / 今天 / 今天 + 400 天」三点，对能力判定、授权读取、计量开关的核心纯函数各跑同一组输入，结果必须一致。
  * 某天起判定变了（写了「到某日自动生效 / 过某日失效」），只要那天落在今天前后 400 天内，就会在这里红。
- * 基准取 useFakeTimers 之前的真实 Date.now()，不写任何日历日期；「探针本身有信息量」那条用固定远期 2099（不是近期日期，不触发 date-guard-scope）。
+ * 基准取 useFakeTimers 之前的真实 Date.now()，不写任何日历日期；「探针本身有信息量」那条用「当下 + 5 年」的远期。
  * 纯函数、不连库；它 import 业务代码，所以不进静态守门清单（hooks/static-guards.txt），由依赖图按 import 自动选中。
  * 现覆盖（main 上现有模块）：
  *   - 能力判定：org-core 的 是系统管理员of / 能管设置of / 直属上级of
@@ -15,7 +15,7 @@ import { 是系统管理员of, 能管设置of, 直属上级of, type 组织, type
 import { 运营名单, 运营去处, 发进门码, 用进门码 } from "@/lib/ops-auth";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 
-const 远期 = Date.parse("2099-01-01T00:00:00Z");
+const 远期 = Date.now() + 5 * 365 * 86400e3; // 当下往后 5 年，不写日历日期
 const 天 = 86_400_000;
 
 function 成员(userId: string, 角色们: 组织成员["角色们"], managerId: string | null = null): 组织成员 {

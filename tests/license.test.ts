@@ -13,7 +13,7 @@ const 公 = 钥.publicKey.export({ type: "spki", format: "pem" }).toString();
 const 私 = 钥.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 const 一天 = 86_400_000;
 /** 固定注入的基准时钟（用例里的到期 / 签发时间都从它推，不写死日历日期） */
-const 现在 = Date.UTC(2099, 0, 1);
+const 现在 = Date.now();
 const 距现在 = (天: number) => new Date(现在 + 天 * 一天).toISOString();
 const 基: 授权 = { 版本: 1, 客户: "测试", 席位: 20, 到期: 距现在(150), 点数月额: 1000, 点数只记账: false, 启用功能: ["ai", "report"], 签发时间: 距现在(-30) };
 afterEach(() => {

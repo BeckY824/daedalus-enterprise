@@ -120,7 +120,7 @@ describe("四处汇总一致（读库）", () => {
     // 外币：在跟里展示币种不是 CNY 且金额 > 0 的 = 美元那一单（原金额是 CNY，改前不会算外币）
     expect(数.外币).toBe(1);
     expect(数.按人[0]).toMatchObject({ 订单: 4, 订单金额: 2070, 商机金额: 9000 });
-    const 一段 = await 项目一段(new Date("2020-01-01"), new Date("2099-01-01"), "month", "CNY");
+    const 一段 = await 项目一段(new Date(Date.now() - 3650 * 86400e3), new Date(Date.now() + 3650 * 86400e3), "month", "CNY");
     expect(一段.合计.成功交付).toBe(2);
     expect(一段.合计.交付金额).toBe(2000 + 500);
     // 美元版（本位币换成 USD）：在跟订单只剩美元那一单
@@ -136,7 +136,7 @@ describe("四处汇总一致（读库）", () => {
   });
 
   it("渠道统计：累计成交订单按合同口径、按合同币种分币种", async () => {
-    const 统 = await 读渠道统计([{ id: 渠道id, createdAt: new Date("2020-01-01"), endDate: null }], new Date());
+    const 统 = await 读渠道统计([{ id: 渠道id, createdAt: new Date(Date.now() - 3650 * 86400e3), endDate: null }], new Date());
     const 成交 = Object.fromEntries(统[渠道id].累计成交.map((x) => [x.币种, x.合计]));
     // 在跟 + 交付都算（异常状态不算）：CNY 1200 + 800 + 70 + 2000 + 500
     expect(成交).toEqual({ CNY: 4570, USD: 46350 });
