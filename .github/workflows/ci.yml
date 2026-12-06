@@ -99,21 +99,23 @@ jobs:
             echo "mode=full" >> "$GITHUB_OUTPUT"; echo "PR 全套（标签 full-ci 或 hotfix/ 分支）：单测不筛、E2E 不提前停，和推 main 一样"
             scope=全套; echo "CI范围=${scope} 测试代码树=${tree}"; exit 0
           fi
-          node scripts/ci/related-tests.mjs select --base "$(git merge-base FETCH_HEAD HEAD)" --shards 8
+          node scripts/ci/related-tests.mjs select --base "$(git merge-base FETCH_HEAD HEAD)" --shards 10
           if grep -q '^mode=full$' "$GITHUB_OUTPUT"; then scope=单测全套; else scope=牵连; fi
           echo "CI范围=${scope} 测试代码树=${tree}"
 
   unit:
     # 11-17：4 片各 10–14 分钟，是 CI 关键路径；仓库公开、runner 免费，拆成 8 片
+    # 12-06：vitest 自带 --shard 按文件哈希切、不看耗时（12 轮实测各片中位 687～1148 秒，最长 1498），改成 10 片、
+    # 按 scripts/ci/unit-timing.json 的逐文件实测秒数均分（scripts/ci/unit-shards.mjs，每片自己算、结果一致），各片估算同为 ~590 秒
     # PR 相关模式下每片只跑分给它的那几个用例，分不到的直接通过（job 名不变，聚合 job 照旧看 needs.unit.result）
-    name: 单元测试 ${{ matrix.shard }}/8
+    name: 单元测试 ${{ matrix.shard }}/10
     needs: select
     # 钉 24.04：ubuntu-latest 2026-10-28 起逐步换成 26.04，Playwright 1.56 在上面装不了 chromium，整片挂
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - id: scope
         name: 这片跑什么
@@ -122,7 +124,8 @@ jobs:
           SHARDS: ${{ needs.select.outputs.shards }}
         run: |
           if [ "$MODE" != related ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"; echo "args=--shard=${{ matrix.shard }}/8" >> "$GITHUB_OUTPUT"; echo "全套：--shard=${{ matrix.shard }}/8"; exit 0
+            # 全套：按实测耗时分的这一片（要 checkout 后才有脚本，所以这里只记片号，文件清单在下面「算这片的文件」一步出）
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "args=" >> "$GITHUB_OUTPUT"; echo "全套：第 ${{ matrix.shard }}/10 片（按实测耗时分）"; exit 0
           fi
           files=$(echo "$SHARDS" | jq -r '.[${{ matrix.shard }} - 1][]?' | tr '\n' ' ')
           if [ -z "$files" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "相关模式：这片没分到用例，直接通过"; exit 0; fi
@@ -138,6 +141,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - id: files
+        name: 算这片的文件
+        if: steps.scope.outputs.run == 'true'
+        env:
+          ARGS: ${{ steps.scope.outputs.args }}
+        run: |
+          if [ -z "$ARGS" ]; then ARGS=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 10); fi
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
       # 装依赖断网（Prisma 引擎下载 ECONNRESET，10-28 #47 后 main 红过）重试 2 次，别整轮重跑
       - if: steps.scope.outputs.run == 'true'
         run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
@@ -163,7 +174,7 @@ jobs:
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
         # 多挂一个 json 报告只为留逐文件耗时（dot 不带），过不过仍由 vitest 退出码定
       - if: steps.scope.outputs.run == 'true'
-        run: npx vitest run ${{ steps.scope.outputs.args }} --passWithNoTests --reporter=dot --reporter=json --outputFile.json=test-results/vitest-timing-${{ matrix.shard }}.json
+        run: npx vitest run ${{ steps.files.outputs.args }} --passWithNoTests --reporter=dot --reporter=json --outputFile.json=test-results/vitest-timing-${{ matrix.shard }}.json
         env:
           TZ: Asia/Shanghai
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
@@ -250,10 +261,24 @@ jobs:
           retention-days: 7
 
   e2e-ent-flow:
-    name: E2E 企业版主流程
+    name: E2E 企业版主流程 ${{ matrix.shard }}/3
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
+    # 12-06：原来一个 job 串行跑 5 份（中位 861 秒、最长 1104 秒，是 E2E 里最慢的），按文件切 3 片，片间各自起服务、建库（global-setup 在 webServer 命令里跑），不共库。
+    # list-return 和 main-flow 同片、顺序不变（list-return 往公海灌 25 位新客户，main-flow「可见范围」曾因此红过，两份的相互影响按现状原样保留）；
+    # 另外三份已核 beforeAll 现造数据、不依赖 main-flow（不读 main-flow 转让后的状态），单独成片。首轮 CI 看这三片绿不绿。
+    # 按文件行数估：A 627 / B 553 / C 506，估各 ~7 分钟
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            files: e2e-ent/list-return e2e-ent/main-flow
+          - shard: 2
+            files: e2e-ent/nav-smooth e2e-ent/record-followup
+          - shard: 3
+            files: e2e-ent/owner-first-batch
     steps:
       - uses: actions/checkout@v4
       - name: 缓存 npm 下载
@@ -269,14 +294,14 @@ jobs:
           CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       # 只有企业版才有的流程（2026-10-27）：四类账号、导入导出权限、跳转、组织设置、项目公海整体转让。
       # 自己的库和种子（e2e-ent/global-setup.ts），测试密码每轮随机、不进仓库
-      - run: npm run test:ent -- ${{ env.ENT_CI_FULL != 'true' && '--max-failures=2' || '' }}
+      - run: npm run test:ent -- ${{ matrix.files }} ${{ env.ENT_CI_FULL != 'true' && '--max-failures=2' || '' }}
         env:
           HOME: /root
           TZ: Asia/Shanghai
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-ent-flow
+          name: playwright-report-ent-flow-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
