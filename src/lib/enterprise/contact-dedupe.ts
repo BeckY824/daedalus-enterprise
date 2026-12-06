@@ -28,8 +28,8 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
-import { 看全部, 看得到, 限定的我, 只读错误, 现在的公海回避, type 谁 } from "@/lib/team-scope";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
+import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
+import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 问同事 } from "@/lib/sync/dedupe-client";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
 import { 通号种类, 号键变体, 通号键, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
@@ -359,7 +359,13 @@ export type 查号结论 =
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
  * 我 = 当前登录的人（「我的通讯录」只算本人名下，下属的也算同事的）；读的我 = 看得到的范围（团队版 / 企业版的限定）
  */
-export async function 撞号结论(db: 库, ids: string[], 我: string, 读的我: 谁 | null): Promise<查号结论> {
+export async function 撞号结论(db: 库, ids: string[], 我: string, 读的我: 谁 | null, 号值?: string): Promise<查号结论> {
+  // 给了号码：本人 24 小时内对这号码点过「不是」的客户跳过，往下认下一位出卡（E-850 审查必改）
+  if (号值 && ids.length) {
+    const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
+    const 点过 = await 点过不是的客户(db, 我, ids, 号值);
+    if (点过.size) ids = ids.filter((id) => !点过.has(id));
+  }
   if (!ids.length) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
   const 挑 = await 首条撞的(db, ids);
   if (!挑) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
@@ -384,18 +390,13 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
 }
 
 /**
- * 这位公海客户是不是我退的、我领不回也看不到（11-03 B7-3）：和 team-scope 公海回避 同一套——负责人是我，或在我的回避名单里；
- * 名单过上限（null）时照回避的退路，看有没有我退的公海项目；客户例外里的（最近一次不是我）不算
+ * 这位公海客户是不是我退的、我领不回也看不到（11-03 B7-3）：和 team-scope 公海回避 同一口径（E-417 包 2 起认 poolPrevOwnerId 两列）——
+ * 只认客户列是我（M-公海-05：领客户优先于回避，名下公海项目列是我的不拦、领客户时照 carry-over 一起带走）。不看名单上限（直接查列）。
+ * 系统管理员 / 只读管理员也照样标（11-28 用户定「维持领不回」）：和领取、统一公海页一致，看得到自己放回的，但领不回
  */
 export async function 我回避的(db: 库, 挑: { id: string; salesOwnerId: string | null }, 我: string): Promise<boolean> {
   if (!拦原负责人()) return false;
-  if (挑.salesOwnerId === 我) return true;
-  if ((await 看全部(() => 公海客户原负责人是(db, [我], [挑.id]))).size) return true;
-  const 避 = await 现在的公海回避(defaultClient);
-  if (!避 || 避.本人 !== 我) return false;
-  if (避.客户) return 避.客户.includes(挑.id);
-  if (避.客户例外?.includes(挑.id)) return false; // 早先退过、最近一次不是我（X-76）
-  return 看全部(async () => !!(await db.project.findFirst({ where: { customerId: 挑.id, pooledAt: { not: null }, logs: { some: { kind: "pool-release", fromOwnerId: 我 } } }, select: { id: true } })));
+  return (await 公海客户放回人们(db, [我], [挑.id])).size > 0;
 }
 
 /**
@@ -427,7 +428,7 @@ export async function 问同事撞没撞(类型: 号码类型, 值: string): Pro
  */
 export async function 企业号码查重(db: 库, 号: { 类型: 号码类型; 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<查号结论> {
   const ids = await 全公司查号(db, 号.类型, 号.值, 号.键);
-  if (ids.length) return 撞号结论(db, ids, 我, 读的我);
+  if (ids.length) return 撞号结论(db, ids, 我, 读的我, 号.值);
   return (await 回收站撞没撞(db, 号)) ?? (await 问同事撞没撞(号.类型, 号.值)) ?? { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
 }
 
@@ -435,13 +436,14 @@ export async function 企业号码查重(db: 库, 号: { 类型: 号码类型; �
  * 记到哪位客户上，调用方必须说清（2026-10-28：函数自己挡越权，不靠入口）：
  * - 刚建的：同一笔事务里刚 create 出来的那位。不查范围——销售管理建档能指定别人当负责人，刚建好的可能不在自己能改的范围里
  * - 已有：库里本来就有的。先按「能改谁」（限定的我：自己 + 实线下属，虚线下属的不算）认一遍，不在范围里抛 只读错误、一行不写；
- *   在 看全部 里调 = 调用方明说不限，照记
+ *   在 看全部 里调 = 调用方明说不限，照记。范围用底层 defaultClient（带钩子的 prisma 在缓存冷时会等自己）；
+ *   客户这一行仍读 tx，同一笔事务里刚改过的看得到
  */
 export type 记到 = { 刚建的: string } | { 已有: string };
 
 async function 记到谁(tx: Prisma.TransactionClient, 到: 记到): Promise<string> {
   if ("刚建的" in 到) return 到.刚建的;
-  const 我 = await 限定的我(prisma);
+  const 我 = await 限定的我(defaultClient);
   if (!我) return 到.已有;
   const c = await tx.customer.findUnique({ where: { id: 到.已有 }, select: { salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c || !看得到(c, 我)) throw new 只读错误("记不了号码：这位客户不在你能改的范围里");
@@ -488,7 +490,7 @@ export function 验联系人号码(联系人: { phone?: string | null; email?: s
 
 /** 事务里联系人的号撞了：抛出来整笔回滚，建档向导接住说人话 */
 export class 联系人号码撞了 extends Error {
-  constructor(readonly ids: string[], readonly 格: string) { super(`${格}撞号`); }
+  constructor(readonly ids: string[], readonly 格: string, readonly 号值?: string) { super(`${格}撞号`); }
 }
 
 // ---------- 联系人号码查重（2026-10-29 P13 第 2 条） ----------

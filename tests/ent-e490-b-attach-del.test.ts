@@ -30,6 +30,9 @@ import { POST as 传 } from "@/app/api/attachments/route";
 import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 沟通附件删权of, 沟通附件超时话, 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import { 建组织 } from "@/lib/enterprise/org-core";
+import { setSetting } from "@/lib/settings";
+import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-e490b-"));
 const 原数据夹 = process.env.CRM_DATA_DIR;
@@ -74,6 +77,40 @@ beforeEach(async () => {
   沟通id = r.followUpId!;
 });
 afterEach(() => { vi.unstubAllEnvs(); });
+
+describe("E-843 删沟通附件重判并覆盖固化记录", () => {
+  it("聊天记录文件让太短的沟通变有效；删掉这个文件后重判回「暂不算」，EntFollowJudgeNote 同步覆盖", async () => {
+    await setSetting(首条起键, new Date("2020-01-01T00:00:00Z").toISOString());
+    invalidateSettingsCache();
+    await raw.followUp.update({ where: { id: 沟通id }, data: { content: "太短了" } });
+    const 附 = await prisma.attachment.create({ data: { followUpId: 沟通id, name: "聊天.txt", mime: "text/plain", tag: "聊天记录", size: 1, sha256: "c", userId: 销售 } });
+    await 记无效标记(prisma, 沟通id);
+    expect(await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: 沟通id } })).toMatchObject({ ok: true, text: "已带转发聊天记录 ✓" });
+    当(老板, "ADMIN");
+    expect((await 删一个(附.id)).status).toBe(200);
+    expect(await 还在(附.id)).toBe(false);
+    expect(await prisma.entFollowJudgeNote.findUniqueOrThrow({ where: { followUpId: 沟通id } })).toMatchObject({ ok: false, text: "还差 7 个字，暂不算" });
+  });
+});
+
+describe("E-843 删沟通附件后首条不再有效：停了的计时链恢复", () => {
+  it("DELETE 路由删掉让沟通变有效的聊天记录文件 → 链的 stoppedAt 清掉、起点重置到删的那刻（另有有效沟通不恢复见 ent-e843-first-valid）", async () => {
+    await setSetting(首条起键, new Date("2020-01-01T00:00:00Z").toISOString());
+    invalidateSettingsCache();
+    const 沟通 = await prisma.followUp.findUniqueOrThrow({ where: { id: 沟通id }, select: { createdAt: true } });
+    await raw.followUp.update({ where: { id: 沟通id }, data: { content: "太短了" } });
+    const 附 = await prisma.attachment.create({ data: { followUpId: 沟通id, name: "聊天.txt", mime: "text/plain", tag: "聊天记录", size: 1, sha256: "c", userId: 销售 } });
+    const 起 = new Date(沟通.createdAt.getTime() - 3600_000);
+    await prisma.entReplyOverdue.create({ data: { projectId: 项目, anchorAt: 起, holderId: 销售, since: 起, overdueAt: new Date(起.getTime() + 1800_000), stoppedAt: new Date(沟通.createdAt.getTime() + 1000) } });
+    当(老板, "ADMIN");
+    const 前 = Date.now();
+    expect((await 删一个(附.id)).status).toBe(200);
+    const 行 = await prisma.entReplyOverdue.findUniqueOrThrow({ where: { projectId: 项目 } });
+    expect(行.stoppedAt).toBeNull();
+    expect(行.overdueAt).toBeNull();
+    expect(行.since.getTime()).toBeGreaterThanOrEqual(前);
+  });
+});
 
 describe("沟通附件删：本人 30 分钟内、系统管理员", () => {
   it("本人 29 分钟 → 200 附件没了；留一行日志写明上传人、传后分钟、依据", async () => {

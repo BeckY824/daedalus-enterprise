@@ -24,6 +24,9 @@ export default function ProfileTab({ me }: {
   const [form] = Form.useForm();
   // 头像跟着输入实时变——改名之后它长什么样，当场就看得见
   const [预览, set预览] = useState(me.name);
+  // 没改时不传 disabled（保存键仍可点，空名由校验拦住）；改过传 false，静默换版才登记未提交
+  const 名 = Form.useWatch("name", form);
+  const 改了 = 名 !== undefined && 名.trim() !== me.name;
 
   /** 保存（原型 st.profile）：按钮原地转圈 → ✓「已保存」，不弹顶部提示；没成的原因浮在按钮上 */
   async function 保存() {
@@ -65,7 +68,7 @@ export default function ProfileTab({ me }: {
         <Form.Item label="登录名" extra="登录用的就是它，建好之后不能改——它同时是账号的标识">
           <Input value={me.email} disabled />
         </Form.Item>
-        <SaveButton 做={保存}>保存</SaveButton>
+        <SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton>
       </Form>
     </div>
   );

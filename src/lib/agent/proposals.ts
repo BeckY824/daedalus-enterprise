@@ -10,6 +10,7 @@
  *   还没填（必填项是空的）                    → 照样出卡片，由 missingFields 拦住确认按钮
  * 校验放在纯函数里，生成时和落库时各跑一遍——卡片上的值人能改，改完的同样不可信。
  */
+import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES, GRADES } from "../constants";
 import { DEFAULT_BUSINESS, statusLabel, 签约叫, type BusinessConfig } from "../business-config";
 import { dayjs } from "../utils";
@@ -114,7 +115,7 @@ export type Proposal =
   | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string })
   | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string })
   | (Base & { kind: "add_lead"; name: string; contact: string; phone: string; source: string; status: string; remark: string;
-      /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD）；别的版本不看（10-27） */ nextAt?: string;
+      /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string;
       /** 联系方式几行（类型 + 号码，企业版，11-17 员工反馈「只能填电话」）；没有 = 老卡，按 phone / 微信 / 邮箱 / WhatsApp 几格算（线索号码行） */
       联系方式?: 线索联系方式[] }
       & 线索卡多的格 & 线索建档格)
@@ -319,6 +320,16 @@ function parseWhen(v: unknown, keepCalendar = false): { ok: true; at: string } |
   return d ? { ok: true, at: keepCalendar && /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : d.toISOString() } : { ok: false };
 }
 
+/** 下一步时间（F-062）：「YYYY-MM-DD」或「YYYY-MM-DD HH:mm」（年月日、斜杠写法也收）；统一成「YYYY-MM-DD HH:mm」，没说钟点 = 08:30，不落 00:00 */
+export function 收下一步时间(v: unknown): { ok: true; at: string } | { ok: false } {
+  const s = str(v, 40);
+  if (!s) return { ok: true, at: "" };
+  const n = s.replace(/\//g, "-").replace(/[年月]/g, "-").replace(/日/g, "").trim();
+  const 规整 = n.replace(/^(\d{4})-(\d{1,2})-(\d{1,2})/, (_m, y, mo, d) => `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`);
+  const t = 解析下一步时间(规整);
+  return t ? { ok: true, at: 补默认钟点(规整) } : { ok: false };
+}
+
 /** 跟进类型：模型可能给「电话沟通」也可能给「PHONE」，两种都收 */
 function normalizeFollowType(v: unknown): string | null {
   const s = str(v, 20);
@@ -487,8 +498,8 @@ export function buildProposal(
   const src = { value: 认.ok ? 认.value : str(args.source, 30) || "其他" };
   const st = pickEnum(args.status, LEAD_STATUSES, "待跟进");
   if (!st.ok) return { ok: false, error: `status 必须是：${LEAD_STATUSES.join("/")}` };
-  const 下一步 = parseWhen(args.nextAt, true);
-  if (!下一步.ok) return { ok: false, error: "nextAt 解析不了，用 YYYY-MM-DD" };
+  const 下一步 = 收下一步时间(args.nextAt);
+  if (!下一步.ok) return { ok: false, error: "nextAt 解析不了，用 YYYY-MM-DD 或 YYYY-MM-DD HH:mm" };
   const 号 = 收联系方式(args);
   if (!号.ok) return 号;
   const 多的格 = 收线索多的格(args);

@@ -8,6 +8,7 @@
  *   - 确认落库（做项目卡 → 改项目画像）：只写勾上的；非负责人确认被拒、库里不动
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { businessValueOf } from "@/lib/business-clock";
 import fs from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +17,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 改项目画像 } from "@/lib/project/profile";
-import { 推进下一步, 拿回项目话, 改过下一步, 项目管不了话 } from "@/lib/project/profile-undo-hint";
+import { 推进下一步, 拿回项目话, 拿回话, 改过下一步, 项目管不了话, 待裁定半句 } from "@/lib/project/profile-undo-hint";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
@@ -42,7 +43,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
 const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
-const { 取恢复回执, 取撤销态, 取项目补画像记录们, 取转走回执 } = await import("@/lib/project/profile-receipts");
+const { 取恢复回执, 取撤销态, 取项目补画像记录们, 取转走回执, 取撤销现况 } = await import("@/lib/project/profile-receipts");
 const { 状态句 } = await import("@/app/(app)/settings/audit-ai-detail");
 const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
 
@@ -408,6 +409,126 @@ describe("取建议、确认落库（真库）", () => {
         expect(态.指引.项目).toEqual({ 状态: "项目已转给 d2-bing，这里不能再退回", 下一步: "请找现在的负责人 d2-bing，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" });
       });
 
+      describe("「有争议走异议」半句只在这位有可提 / 待裁定异议行时出（审查 1203 必改）", () => {
+        const 半 = "；有争议走异议：到「转让与合并异议」页点「提异议」";
+        const 行 = async (o: { 谁?: string; kind?: string; 状态?: string; 过期?: boolean; 合并?: boolean; 留下?: boolean }) => {
+          const 项 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } });
+          return prisma.entTransferObjection.create({
+            data: {
+              ...(o.留下 ? { mergeId: "m-2", kind: "项目合并", projectId: 项目id, targetKey: "被并的别的项目" } : o.合并 ? { mergeId: "m-1", kind: "项目合并", projectId: "别的项目", targetKey: 项目id } : { ownerLogId: "log-1", kind: "项目", projectId: 项目id, targetKey: 项目id }),
+              customerId: 项.customerId, targetName: "QA项目", objectorUserId: o.谁 ?? 乙.id, operatorUserId: 丙.id, toOwnerId: 丙.id,
+              status: o.状态 ?? "可提", expiresAt: new Date(Date.now() + (o.过期 ? -86_400_000 : 20 * 86_400_000)),
+            },
+          });
+        };
+        const 句 = async () => {
+          await 凭据();
+          const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+          await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+          return (await 取撤销态(我(), 审))!.指引.项目!;
+        };
+        it("项目转让单独转 / 本人转的（没有异议行）：保持只讲转让，不带链接", async () => {
+          const 指 = await 句();
+          expect(指.下一步).toBe(`请找现在的负责人 d2-bing，请他在项目画像里直接改；${拿回项目话}`);
+          expect(指.异议id).toBeUndefined();
+        });
+        it("超 30 天没提的行不算：保持只讲转让", async () => {
+          await 行({ 过期: true });
+          const 过 = await 句();
+          expect(过.下一步).not.toContain("异议");
+          expect(过.异议id).toBeUndefined();
+        });
+        it("别人的异议行、已撤销 / 已维持的行都不算", async () => {
+          await 行({ 谁: 丙.id });
+          await 行({ 状态: "已撤销" });
+          expect((await 句()).下一步).not.toContain("异议");
+        });
+        it("随客户转走的项目有「可提」行：带半句，页名链到该行", async () => {
+          const r = await 行({});
+          const 指 = await 句();
+          expect(指.下一步).toBe(`请找现在的负责人 d2-bing，请他在项目画像里直接改；${拿回项目话}${半}`);
+          expect(指.异议id).toBe(r.id);
+        });
+        it("已提待裁定：半句换成等裁定，不带行号（?o= 打不开这行）", async () => {
+          await 行({ 状态: "待裁定" });
+          const 指 = await 句();
+          expect(指.下一步).toContain(待裁定半句);
+          expect(指.下一步).not.toContain("点「提异议」");
+          expect(指.待裁定).toBe(true);
+          expect(指.异议id).toBeUndefined();
+          const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
+          const 走 = (await 取转走回执(我(), 客))[0];
+          expect(走.下一步).toContain(待裁定半句);
+          expect(走.异议id).toBeUndefined();
+          expect(走.待裁定).toBe(true);
+          const 恢 = (await 取恢复回执(乙, 项目id))[0];
+          expect(恢.项目指引?.下一步).toContain(待裁定半句);
+          expect(恢.项目指引?.异议id).toBeUndefined();
+          expect(恢.项目指引?.待裁定).toBe(true);
+          const 况 = (await 取撤销现况(我(), 项目id))!;
+          expect(况.异议id).toBeNull();
+          expect(况.待裁定).toBe(true);
+        });
+        it("项目合并行（被并项目，targetKey）可提仍带半句和行号", async () => {
+          const r = await 行({ 合并: true });
+          const 指 = await 句();
+          expect(指.下一步).toContain(半);
+          expect(指.异议id).toBe(r.id);
+          expect(指.待裁定).toBeUndefined();
+        });
+        it("项目异议入口of：合并类只认被并项目，留下项目那头不算（拿回留下项目时不链到被并入那行）", async () => {
+          await 行({ 留下: true });
+          const 指 = await 句();
+          expect(指.下一步).not.toContain("异议");
+          expect(指.异议id).toBeUndefined();
+          expect(指.待裁定).toBeUndefined();
+        });
+        it("取补画像记录们一次调用只查一次项目异议入口of（prisma 是代理，钉源码：循环走缓存；两条记录都带项目指引）", async () => {
+          const 源 = fs.readFileSync(path.resolve(__dirname, "..", "src/lib/project/profile-receipts.ts"), "utf8");
+          const 从 = 源.indexOf("for (const 行 of 行们)");
+          const 循环 = 源.slice(从, 源.indexOf("return 出;", 从));
+          expect(循环).not.toMatch(/项目异议入口of\(/);
+          expect(循环).toMatch(/await 取异议\(\)/);
+          expect(源).toMatch(/if \(异议缓存\) return 异议缓存\.值/);
+          expect(源).toMatch(/项目异议入口of\(看\.id, projectId\)/);
+          await 凭据();
+          await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+          await prisma.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 乙.id, userName: "yi", summary: "第二条", detail: JSON.stringify({ 画像: { 号: crypto.randomUUID(), 项目: 项目id, 可撤: true, 写入: [{ 键: "priceSense", 旧: [], 新: ["价格认可"] }] } }) } });
+          const 们 = await 取项目补画像记录们(项目id, 我());
+          expect(们.filter((r) => r.指引.项目).length).toBeGreaterThanOrEqual(2);
+        });
+        it("待裁定时撤销失败文案换半句，不叫再点提异议", async () => {
+          const r = await 凭据();
+          await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+          await 行({ 状态: "待裁定" });
+          const u = await 撤回画像卡(我(), r.撤销 as never, ["budgetLevel"]);
+          expect(u.ok).toBe(false);
+          if (u.ok) return;
+          expect(u.error).toContain(待裁定半句);
+          expect(u.error).not.toContain("点「提异议」");
+        });
+        it("服务端撤销失败文案同口径：有行带半句，没行不带", async () => {
+          await 凭据();
+          await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+          expect((await 取撤销现况(我(), 项目id))!.异议id).toBeNull();
+          const r = await 行({});
+          expect((await 取撤销现况(我(), 项目id))!.异议id).toBe(r.id);
+        });
+        it("系统管理员看别人写入（第三人称）同样判断：写入人有行才带半句，不给链接", async () => {
+          await 凭据();
+          const 审 = (await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).id;
+          const 管 = await prisma.user.create({ data: { email: "d2-admin-obj", name: "管", title: "", role: "ADMIN", password: "x" } });
+          await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } });
+          await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
+          const 管我 = { id: 管.id, name: "管", role: "ADMIN" };
+          expect((await 取撤销态(管我, 审))!.指引.项目!.下一步).not.toContain("异议");
+          await 行({});
+          const 后 = (await 取撤销态(管我, 审))!.指引.项目!;
+          expect(后.下一步).toBe(`要改请找现在的负责人 d2-bing 在项目画像里直接改；${拿回项目话}${半}`);
+          expect(后.异议id).toBeUndefined();
+        });
+      });
+
       it("转走后写入人在客户详情拿到只读回执：项目名 + 现负责人 + 下一步；没转走 / 别人 / 别的客户都没有", async () => {
         await 凭据();
         const 客 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
@@ -552,7 +673,7 @@ describe("取建议、确认落库（真库）", () => {
         expect(一[0].at.getTime()).toBeGreaterThanOrEqual(前 - 1000);
         const d = JSON.parse(一[0].detail!);
         expect(d).toMatchObject({ 项目: 项目id, 项目名: "QA项目", 撤销人: 乙.id, 撤销人名: "乙", 方式: "逐项", 项们: [{ 键: "priceSense", 名: "价格感知", 从: ["价格认可"], 退回: [] }] });
-        expect(new Date(d.撤销于).getTime()).toBe(一[0].at.getTime());
+        expect(businessValueOf(d.撤销于)).toBe(一[0].at.getTime());
         await 撤回画像卡(我(), r.撤销 as never);
         const 二 = await prisma.auditLog.findMany({ where: { action: "ai_undo" }, orderBy: { at: "asc" } });
         expect(二).toHaveLength(2);
@@ -719,6 +840,7 @@ describe("取建议、确认落库（真库）", () => {
           await 放公海(false);
           expect(await 句()).toBe("现在是「预算不足」。项目在公海，领取（或分配）后可在项目画像里直接改这一项");
           await 放公海(true);
+          await prisma.project.update({ where: { id: 项目id }, data: { poolPrevOwnerId: 乙.id } }); // 回避只认列（E-417 包 2），直塞留痕要补列
           // 默认原负责人回避：看不到这个公海项目，不发现值
           const 回避 = (await 取撤销态(我(), 审))!;
           expect(回避.指引.改过.budgetLevel).toBe("写入后又被改过；项目已在公海，请找销售管理、条线总管理或系统管理员领取（分配）后在项目画像里改");
@@ -735,6 +857,8 @@ describe("取建议、确认落库（真库）", () => {
         });
 
         it("4 越权：写入人看不到项目时不发谁和现值，只留「请找现在的负责人 某某」（负责人名可见、改它的人和现值不可见）；项目页能看的人照旧", async () => {
+          // E-846：项目创建人永远能只读看自己建的项目；这里测「看不到」，先把创建人换成别人
+          await prisma.project.update({ where: { id: 项目id }, data: { creatorId: (await 人("d2-ding")).id } });
           await 凭据();
           await 改项目画像(乙, 项目id, { budgetLevel: "预算不足" });
           await prisma.auditLog.create({ data: { userId: 丙.id, userName: "d2-bing", action: "update", entity: "Project", entityId: 项目id, summary: "编辑项目「QA项目」：改了预算能力", at: new Date(Date.now() + 60_000) } });
@@ -786,6 +910,10 @@ describe("取建议、确认落库（真库）", () => {
 
         it("10 R8 口径：拿回项目话写客户详情「更多操作」里的「项目转让」+ P-转-01 四种人；改过人就是现负责人合一句；公海去掉「也可请改它的」", () => {
           expect(拿回项目话).toBe("要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回");
+          expect(拿回话(undefined)).toBe(拿回项目话);
+          expect(拿回话({ id: "x" })).toBe(`${拿回项目话}；有争议走异议：到「转让与合并异议」页点「提异议」`);
+          expect(拿回话({ 待裁定: true })).toBe(`${拿回项目话}；${待裁定半句}`);
+          expect(拿回话({})).toBe(`${拿回项目话}；有争议走异议：到「转让与合并异议」页点「提异议」`);
           expect(拿回项目话).not.toContain("页头");
           expect(拿回项目话).not.toContain("有权限的上级");
           const 底 = { 能领: true, 自己放的: false, 现值: "预算不足", 能管: false, 能看: true, 谁: "d2-bing", 时: "11-29 10:00" };
@@ -800,6 +928,8 @@ describe("取建议、确认落库（真库）", () => {
         });
 
         it("9 ① 刷新后恢复的回执也带「项目已转给 谁 + 下一步」", async () => {
+          // E-846：项目创建人永远能只读看自己建的项目；这里测「看不到」，先把创建人换成别人
+          await prisma.project.update({ where: { id: 项目id }, data: { creatorId: (await 人("d2-ding")).id } });
           await 凭据();
           await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
           const 们 = await 取恢复回执(乙, 项目id);

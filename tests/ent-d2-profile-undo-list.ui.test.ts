@@ -101,14 +101,38 @@ it("390 宽：「写入后又改过，不能退」换到下一行，项名不被
 });
 
 it("撤不掉①：项目转走，状态 + 下一步（灰字，「项目画像」是链接，带 ?project=），不出退回按钮", async () => {
-  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回" } });
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步: "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」" } });
   try {
     await page.locator("[data-testid=prof-undo-pool]", { hasText: "项目已转给 李四，这里不能再退回" }).waitFor();
     const 行 = page.locator("[data-testid=prof-undo-hint-project]");
-    expect(await 行.innerText()).toBe("请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回");
+    expect(await 行.innerText()).toBe("请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」");
     expect(await 行.locator("a").getAttribute("href")).toBe("/customers/c1?project=p1");
     expect(await 行.locator("a").innerText()).toBe("项目画像");
     expect(await page.locator("button").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("待裁定：半句换成等裁定，页名链到异议页、不带 ?o=", async () => {
+  const 下一步 = "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；你已提异议，等裁定：到「转让与合并异议」页看进度";
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步, 待裁定: true } });
+  try {
+    const 行 = page.locator("[data-testid=prof-undo-hint-project]");
+    await 行.waitFor();
+    expect(await 行.innerText()).toBe(下一步);
+    const 链 = 行.locator("[data-testid=prof-undo-objection-link]");
+    expect(await 链.innerText()).toBe("转让与合并异议");
+    expect(await 链.getAttribute("href")).toBe("/objections");
+    expect(await 链.getAttribute("href")).not.toContain("?o=");
+  } finally { await page.close(); }
+});
+
+it("可提：页名链到 /objections?o= 那一行", async () => {
+  const 下一步 = "请找现在的负责人 李四，请他在项目画像里直接改；要拿回项目走转让：由现在的负责人、他的直属上级、条线总管理或系统管理员，在客户详情右上角「更多操作」里的「项目转让」转回；有争议走异议：到「转让与合并异议」页点「提异议」";
+  const page = await 开(false, {}, undefined, { 改过: {}, 项目: { 状态: "项目已转给 李四，这里不能再退回", 下一步, 异议id: "ob1" } });
+  try {
+    const 链 = page.locator("[data-testid=prof-undo-objection-link]");
+    await 链.waitFor();
+    expect(await 链.getAttribute("href")).toBe("/objections?o=ob1");
   } finally { await page.close(); }
 });
 

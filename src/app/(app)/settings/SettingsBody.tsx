@@ -11,6 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -82,7 +83,7 @@ export default async function SettingsBody() {
   const 项目数 = (await 企业版只用项目())
     // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
     // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } })
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件(), _count: { _all: true } })
     : null;
   const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
@@ -131,7 +132,7 @@ export default async function SettingsBody() {
         企业版() ? 读卡点角色开关() : null,
         企业版() ? 卡点权限(me).then((x) => x.能管) : false,
         // 每人手上的线索 / 商机项目数，直接用 lib/project/db.ts 持有数 那份条件（算持有：排待分配、仅记录用的）
-        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有, _count: { _all: true } }),
+        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有(), _count: { _all: true } }),
         // 提成比例 A / B 只企业版有：别的版本不读、卡片不出
         企业版() ? 读提成比例() : null,
       ]).then(([角色, 用量, 类别, 类别用量, 组织规则, 卡点默认, 卡点原因, 卡点开关, 能改卡点, 持有, 提成比例]) => {
@@ -281,7 +282,7 @@ export default async function SettingsBody() {
   // 谁能导入只认 import-perm.ts 一处（现在企业版是老板、总管理员），以后放宽只改那里
   const 能导入 = await 能导入导出(me);
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
-  const 有回收站 = 企业版() && (await 能管回收站(me));
+  const 有回收站 = 能力("recycle-bin") && (await 能管回收站(me));
 
   // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
   const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段

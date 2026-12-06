@@ -284,8 +284,11 @@ describe("扫库收回", () => {
     expect(await 公海超时收回(老板, 天后(5))).toBe(1);
   });
 
-  it("起算日（10-31）：存规则时没写起算日 = 默认 2026-11-01，之前不收、过了起算日 + 天数照常收；改了起算日按新的", async () => {
+  it("起算日（10-31）：规则里存了起算日，之前不收、过了起算日 + 天数照常收；改了起算日按新的；没存起算日 = 不设（12-05 起代码里没有默认值）", async () => {
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 节点天数: { 潜客培育: 3 } } });
+    expect((await 读组织规则()).超时回收.起算日).toBeNull();
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: "2026-11-01", 节点天数: { 潜客培育: 3 } } });
+    invalidateSettingsCache();
     expect((await 读组织规则()).超时回收.起算日).toBe("2026-11-01");
     const p = await 项目(乙.id, { createdAt: new Date("2026-10-01T02:00:00Z") });
     const 那天 = (d: string) => dayjs(`${d} 12:00`).toDate();
@@ -297,7 +300,7 @@ describe("扫库收回", () => {
     invalidateSettingsCache();
     await setSetting("projectTimeoutSweptOn", null);
     expect(await 公海超时收回(老板, 那天("2026-11-04"))).toBe(0);
-    // 改回默认那天：11-04 = 起算日 + 3 天，照常收
+    // 改回 11-01 那天：11-04 = 起算日 + 3 天，照常收
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: "2026-11-01", 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     await setSetting("projectTimeoutSweptOn", null);

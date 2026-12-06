@@ -20,7 +20,9 @@ import { useBusiness } from "@/lib/business-client";
 import { useLocalPref } from "@/lib/local-pref";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 列表不问归属ID } from "@/lib/solo";
-import { dayjs, fmtDate, 成员选项, type 可选成员 } from "@/lib/utils";
+import { dayjs, fmtDate, fmtDateTime, 成员选项, type 可选成员 } from "@/lib/utils";
+import { 截止说法 } from "@/lib/deadline";
+import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
@@ -60,6 +62,7 @@ import { 看板工具位 } from "../customers/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
+import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history";
 
 
@@ -113,7 +116,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
 }: {
   行: 项目行[];
   列: 看板一列[];
@@ -130,9 +133,13 @@ export default function ProjectsView({
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
-    batch?: string; histTodo?: string };
+    batch?: string; histTodo?: string;
+    /** 「待认领」筛选（E-885）：""全部 / "1"待认领 / "14"待认领超 14 天 */
+    pc?: string };
   /** 摆不摆「手机号」筛选（电话藏着的人不摆）；不给 = 不摆 */
   能按号码筛?: boolean;
+  /** 待认领提醒开关（E-885）：开着才摆筛选里的「待认领超 14 天」；「待认领」不随开关 */
+  待认领提醒开?: boolean;
   渠道筛选项?: { value: string; label: string }[];
   /** 服务端的 企业版()：结局叫法跟着字典 */
   企业版?: boolean;
@@ -140,6 +147,8 @@ export default function ProjectsView({
   出口叫法?: 出口叫法改动;
   /** 企业版开了超时回收：「给老客户开项目」的首条沟通要填下一步时间 */
   要下一步?: boolean;
+  /** F-062：能改时把「下一步时间」这一格存回去。不传 = 纯文字 */
+  存下一步?: 存下一步时间;
   /** 企业版：等我回的项目组邀请（别的版本是空的） */
   邀请们?: 邀请行[];
   /** 企业版线索验证：等我复核 / 终验 / 认领的线索（别的版本是空的） */
@@ -476,7 +485,12 @@ export default function ProjectsView({
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => (r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无) }] : []),
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => {
+      if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
+      // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
+      if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
+      return r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无;
+    } }] : []),
     { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => { const 钱 = 订单展示金额(r); return r.amountPending ? <>{待核角标}{金额(钱.数, 钱.币种)}</> : 金额(钱.数, 钱.币种); } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
@@ -586,6 +600,15 @@ export default function ProjectsView({
           <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear value={f.node || undefined} onChange={(v?: string | null) => apply({ node: v ?? "" })} options={进程选项} popupMatchSelectWidth={false} />
         ),
       },
+      // 待认领（E-885）：企业版项目页（/projects）默认外露，新线索页、客户页看板、市场客户页筛选行已满不摆（地址栏 pc 照样认）；一行放不下先收进「更多筛选」；选项 全部 / 待认领 / 待认领超 14 天，地址栏 pc=1 / pc=14；可见范围沿用项目页（销售看自己的，销售管理看自己和下属的）
+      ...(企业版 && 切换进筛选
+        ? [{
+            键: "pc", 名: 待认领筛名, 宽: 150, 默认外露: true, 挤: true, 有值: !!f.pc,
+            渲染: (style: CSSProperties) => (
+              <FilterSelect style={style} aria-label={待认领筛名} value={f.pc || ""} onChange={(v: string) => apply({ pc: v })} options={待认领筛选项of(待认领提醒开).map((o) => ({ ...o }))} popupMatchSelectWidth={false} />
+            ),
+          }]
+        : []),
       /* 企业版公海只有一处（左栏「公海」，/pool）：这里不再摆「项目公海」筛选，只给一条去那儿的路 */
       ...(!企业版
         ? [{

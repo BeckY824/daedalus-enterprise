@@ -16,12 +16,12 @@
  */
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件 } from "@/lib/search-keyword";
+import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 
@@ -57,8 +57,18 @@ async function 号码命中的id(片段: string): Promise<{ 联系人: string[];
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
   const [联系人, 散的, 渠道] = await Promise.all([
     取(
-      // 公海客户名下的联系人只认整号（防片段试探打码号，整号键们）；不在公海的照旧包含
-      `SELECT t.id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ((NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} GLOB ? OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} GLOB ?)))${键们.length ? ` OR (EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND (${号键SQL('t."phone"')} IN (${键们.map(() => "?").join(", ")}) OR t.id IN (SELECT m."contactId" FROM "ContactMethod" m WHERE m."contactId" IS NOT NULL AND m.kind IN ('phone', 'whatsapp', 'landline') AND ${号键SQL("m.value")} IN (${键们.map(() => "?").join(", ")}))))` : ""}) LIMIT 200`,
+      // 两路 UNION，不要写进同一个 OR：OR 会让规划器顺着 deletedAt 把联系人扫一遍（副本库约 160 ms）。
+      // 电话格走 Contact_phoneKey2_idx 的 rowid 子查询；子表走 ContactMethod_kind_valueKey2_idx（子表号码联系人SQL）。
+      // 公海客户名下只认整号（防片段试探打码号）；不在公海的照旧包含
+      `SELECT id FROM (
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)
+        UNION
+        ${子表号码联系人SQL("池外")}
+        ${键们.length ? `UNION
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} IN (${键们.map(() => "?").join(", ")}))
+        UNION
+        ${子表号码联系人SQL("池内", 键们.length)}` : ""}
+      ) WHERE id IS NOT NULL LIMIT 200`,
       p,
       p,
       ...键们,
@@ -141,7 +151,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 客户显名(c.customer) : null, 客户id: c.customerId })),
+        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -221,10 +231,10 @@ export function 名字变体(q: string): { 词: string; 开头: boolean }[] {
   return 出;
 }
 
-/** 客户这一张：名字 / 公司 / 简称 / 编号，像号码的连电话、联系人号码一起按号键比（同客户列表搜索框，电话藏着的不比号码） */
+/** 客户这一张：名字 / 公司 / 简称 / 编号，像号码的连电话、联系人号码子表（含座机）一起按号键比。电话藏着的不比号码。「手机号」筛选不含座机，这里要含 */
 async function 找客户(词: string, 法: 怎么找) {
   const where = 法.号码
-    ? await 客户号码条件(法.号码, 法.我)
+    ? await 客户号码条件(法.号码, 法.我, true)
     : 法.开头
       ? { name: { startsWith: 词 } }
       : await 客户关键词条件(词, true, 法.我);
@@ -246,7 +256,7 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
     out.push({
       表: "客户",
       条数: 客户.length,
-      记录: 客户.map((c) => ({ id: c.id, 姓名: 客户显名(c), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      记录: 客户.map((c) => ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
         ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })),
@@ -286,7 +296,7 @@ export async function 找人详(名: string, 号: (p: string | null) => string |
  */
 export function 没找到话(找的: string, 按号码: boolean): string {
   const 查过 = 按号码
-    ? "按号码比了客户电话、联系人电话和联系人的其他号码、线索、渠道（已去掉空格、横杠、+86，只给一段也比）"
+    ? "按号码比了客户名下的手机、座机和 WhatsApp、联系人电话、线索、渠道（已去掉空格、横杠、+86，只给一段也比）"
     : "按名字比了客户（名称、公司、简称）、联系人、渠道、线索、同事，也试了去掉称呼和公司后缀的写法";
   return (
     `当前可访问范围内未找到${找的}（${查过}）。记录可能不存在，也可能不在你的可见范围内，无法据此区分。` +

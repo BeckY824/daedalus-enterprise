@@ -13,11 +13,12 @@ import { FileSearchOutlined } from "@ant-design/icons";
 import { 查号码, type 查号码结果 } from "../customers/number-actions";
 import RescueKey from "../customers/RescueKey";
 import DedupeClaimKey from "../customers/DedupeClaimKey";
+import SalesClaimKey from "../customers/SalesClaimKey";
 import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 自己退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
@@ -88,15 +89,19 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
           <Alert
             type="error"
             showIcon
-            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.提示}
+            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
             description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
               // 公海里已标无效的（X-137）：有恢复权限的给「恢复有效」，没权限的说找谁；不给领取
               : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
               // 市场成员撞上公海（F-016）：就地领取并记沟通，领了自动分给销售
+              // 销售、销售管理撞上公海（F-061 r2）：问「是否领取该线索」，领了归自己
+              : 结果.销售可领 ? <SalesClaimKey 客户id={结果.销售可领} />
               : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}<DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} /></>
               : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null || 结果.状态 === "公海待捞" ? (
               <span>
-                {结果.撞?.id && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}<LinkPending /></Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · {结果.状态 === "公海待捞" ? "在公海" : `在 ${结果.撞.salesOwnerName} 名下`}</>}
+                {/* 自己退回公海的（11-03 B7-3，和向导同一口径）：点进去是「没有找到」，不给链接，名字只摆文字；原因在下面「是你退回公海的…」一句 */}
+                {结果.撞?.id && 结果.原负责人是我 && <><span>{结果.撞.name}</span>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · 在公海</>}
+                {结果.撞?.id && !结果.原负责人是我 && <><Link href={`/customers/${结果.撞.id}`} onClick={() => set开(false)}>{结果.撞.name}<LinkPending /></Link>{结果.撞.school ? ` · ${结果.撞.school}` : ""} · {结果.状态 === "公海待捞" ? "在公海" : `在 ${结果.撞.salesOwnerName} 名下`}</>}
                 {/* 市场成员撞上客户：这位客户在推的项目个数（含 0，只给个数；看不到的同事客户也给这一句） */}
                 {结果.在推个数 != null && <>{结果.撞?.id ? " · " : ""}{查重提示.在推个数(结果.在推个数)}</>}
                 {(结果.撞?.id || 结果.在推个数 != null) && 结果.归属地 ? " · " : ""}
@@ -105,7 +110,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                 {结果.状态 === "公海待捞" && (
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
-                      ? <span className="muted">是你退回公海的，{原负责人不能领回提示}</span>
+                      ? <span className="muted">{自己退回公海提示}</span>
                       : (() => {
                           const 去 = 公海查重链接(结果.撞);
                           return (
@@ -113,7 +118,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                               <Link href={去 ?? "/pool"} onClick={() => set开(false)}>
                                 <Button size="small">去领取</Button><LinkPending />
                               </Link>
-                              {!去 && <span className="muted">（在公海页可勾选「显示历史导入」或按客户编号查找）</span>}
+                              {!去 && <span className="muted">（在公海页勾选「显示历史导入」查找）</span>}
                             </>
                           );
                         })()}

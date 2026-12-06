@@ -29,6 +29,7 @@ import { 删项目, 项目不能删提示 } from "@/lib/project/db";
 import { 看得到的客户数, 看得到的跟进数 } from "@/lib/scope-sql";
 import { 全公司查号, 回收站里查号 } from "@/lib/enterprise/contact-dedupe";
 import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看已删, 能管回收站, 能彻底删除 } from "@/lib/enterprise/soft-delete";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";
@@ -486,5 +487,27 @@ describe("不是企业版：照旧真删", () => {
     expect(await raw.customer.count()).toBe(1);
     expect(await 回收站列表动作()).toMatchObject({ ok: false });
     expect(await 能管回收站({ id: 老板, role: "ADMIN" })).toBe(false);
+  });
+});
+
+describe("能力注册表 recycle-bin（底线层，P2-L3g）：无授权文件时和改前一模一样", () => {
+  it("无授权（现状）：系统管理员照常看得到回收站；开关读出 false 也不关", async () => {
+    mocks.企业版 = true;
+    当(老板, "ADMIN");
+    const 还原 = 注入开关读取(() => false);
+    try {
+      expect(await 回收站列表动作()).toMatchObject({ ok: true });
+    } finally { 还原(); }
+  });
+  it("试验田授权 + 开关关：入口关了，软删本身（删了进回收站）不受影响", async () => {
+    mocks.企业版 = true;
+    当(老板, "ADMIN");
+    const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2099-01-01T00:00:00Z", 试验田: true } }));
+    const 还2 = 注入开关读取((k) => (k === "recycle-bin" ? false : undefined));
+    try {
+      expect(await 回收站列表动作()).toMatchObject({ ok: false, error: "回收站已关闭" });
+      expect(await deleteCustomers([张三])).toMatchObject({ ok: true });
+      expect(await raw.customer.count()).toBe(2);
+    } finally { 还2(); 还1(); }
   });
 });

@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";
 import { 规整手机号 } from "../phone";
 import { parseDateInput } from "../date-input";
+import { 解析下一步时间 } from "./next-step-time";
 import { FOLLOW_TYPES } from "../constants";
 import { 是币种, 默认币种 } from "../currency";
 import { dayjs } from "../utils";
@@ -138,6 +139,8 @@ export type 规整好的沟通 = { type: string; method: string | null; initiato
 
 export const 要下一步时间 = "开了超时回收：线索、商机阶段的项目记沟通要填下一步时间";
 export const 要下一步文字 = "请写下一步计划";
+/** 建档向导和待办上直接改共用：只比日期，同一天钟点更早仍算今天 */
+export const 下一步不能早于今天 = "下一步时间不能早于今天";
 
 /** 首条跟进记的是一次沟通；待办、提醒要带时间，进了项目页再排 */
 const 首条能记的 = FOLLOW_TYPES.filter((t) => t.value !== "TASK" && t.value !== "REMIND").map((t) => t.value as string);
@@ -167,19 +170,20 @@ export function 规整项目(p: 向导项目, 默认负责人: string): 规整�
  */
 export function 规整沟通(
   f: 向导跟进,
-  opt: { 要下一步: boolean; now?: Date; 叫法?: string; 要下一步文字?: boolean },
+  opt: { 要下一步: boolean; now?: Date; 叫法?: string; 要下一步文字?: boolean; /** 这条带了待传附件（K-03）：文字可留空，存成空串；没带仍必填 */ 内容可空?: boolean },
 ): 规整好的沟通 | { error: string } {
   const now = opt.now ?? new Date(), 叫 = opt.叫法 ?? "";
   if (!首条能记的.includes(f.type)) return { error: `${叫}跟进的类型「${f.type}」不能选` };
-  if (!hasVisibleText(f.content)) return { error: `请填写${叫}跟进的沟通内容` };
+  if (!hasVisibleText(f.content) && !(opt.内容可空 && typeof f.content === "string")) return { error: `请填写${叫}跟进的沟通内容` };
   const occurredAt = parseDateInput(f.occurredAt);
   if (!occurredAt) return { error: `${叫}跟进的时间格式不正确` };
   if (occurredAt.getTime() > now.getTime() + 60_000) return { error: `${叫}跟进的时间不能在未来` };
   let nextStepAt: Date | null = null;
   if (文字(f.下一步时间)) {
-    nextStepAt = parseDateInput(f.下一步时间);
+    // F-062：北京墙钟；纯日期补 08:30，YYYY-MM-DD HH:mm 原样；带 Z / 偏移的 ISO 照旧按瞬间
+    nextStepAt = 解析下一步时间(f.下一步时间) ?? parseDateInput(f.下一步时间);
     if (!nextStepAt) return { error: "下一步时间格式不正确" };
-    if (dayjs(nextStepAt).format("YYYY-MM-DD") < dayjs(now).format("YYYY-MM-DD")) return { error: "下一步时间不能早于今天" };
+    if (dayjs(nextStepAt).format("YYYY-MM-DD") < dayjs(now).format("YYYY-MM-DD")) return { error: 下一步不能早于今天 };
   } else if (opt.要下一步) return { error: 要下一步时间 };
   const nextStepText = 文字(f.下一步) || null;
   if (!nextStepText && opt.要下一步文字) return { error: 要下一步文字 };

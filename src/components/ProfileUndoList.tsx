@@ -87,7 +87,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
       {指引?.项目 && 画像项.some((x) => !态[x.键]) && (
         <>
           <span className="muted" data-testid="prof-undo-pool">{指引.项目.状态}</span>
-          <ProfileUndoHint 话={指引.项目.下一步} projectId={projectId} 客户={客户} 不链画像={不链画像} testid="prof-undo-hint-project" />
+          <ProfileUndoHint 话={指引.项目.下一步} 异议id={指引.项目.异议id} 待裁定={指引.项目.待裁定} projectId={projectId} 客户={客户} 不链画像={不链画像} testid="prof-undo-hint-project" />
         </>
       )}
       {指引?.推进 && (

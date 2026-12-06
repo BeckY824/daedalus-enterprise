@@ -1,6 +1,6 @@
 /**
  * 建档向导撞号面板：市场成员查重撞上公海客户（员工反馈 F-016；客户 11-19：「可以进行该公海项目/客户的领取，但……1.必须写沟通记录；2.只能自动分配」）。
- *   - 服务端说 市场可领：摆「领取并记沟通」，不摆「去领取」（公海页市场成员领不了）
+ *   - 服务端说 市场可领：摆「按规则分配」，不摆「去领取」（公海页市场成员领不了）
  *   - 点开是记沟通那几格（沟通方式、时间、内容），没有「指定」「留给自己」；内容空着不能交
  *   - 新建线索项目那条路（用户 11-19「项目来源以每次新建的为主……项目对接人以录入为主」）：这次的渠道必填、不默认带客户来源；
  *     向导 / AI 卡上已选的渠道带进来当默认（仍可改）；向导选的是渠道触点的提示先找销售管理分配
@@ -29,14 +29,14 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async()=>({ok:true,customerId:'c1',projectId:'p1'});export const 建档只建客户=async()=>({ok:true,customerId:'c2',projectId:null});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   // 查号码：撞上公海里的「星河电子」；市场可领 / 原负责人是我 由用例设
-  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null,...(window.__编号?{customerNo:window.__编号}:{})},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 申请恢复无效号码的客户=async(t,v)=>(window.__申请参数=[t,v],{ok:true,提示:'已通知系统管理员，恢复后会告诉你'});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
+  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null,...(window.__编号?{customerNo:window.__编号}:{})},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 申请恢复无效号码的客户=async(t,v)=>(window.__申请参数=[t,v],{ok:true,提示:'已通知系统管理员，恢复后会告诉你'});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
   // 出口 C（重复咨询第一步）：框数据给负责人、渠道、撞上的联系人；交的时候记下参数（__C框 补框数据、__C回 换交的结果，由用例设）
   stub(/repeat-inquiry-actions$/, 补全动作桩("src/app/(app)/customers/repeat-inquiry-actions.ts", "export const 出口C框数据=async()=>({ok:true,负责人名:'销售甲某',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],有撞上的联系人:true,...(window.__C框??{})});export const 出口C建线索=async(t,v,f,n)=>{window.__建=[t,v,f,n];return window.__C回??{ok:true,提示:'已转给该客户负责人 销售甲某 跟进（在其名下新建了一条线索），这次的沟通已记在上面；你在项目列表里能看到进度',负责人:'销售甲某'}};"));
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att)=>{window.__领=[t,v,f,id,n,att];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
+  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取复制上一条=async(t,v,内容)=>{(window.__问||(window.__问=[])).push([t,v,内容]);return {ok:true,复制:!!window.__上一条&&内容.trim()===window.__上一条}};export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att)=>{window.__领=[t,v,f,id,n,att];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'内贸',客户区域线:null,客户有地址:false});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
@@ -91,12 +91,16 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   return page;
 }
 
-it("市场可领：摆「领取并记沟通」不摆「去领取」；内容空着交不了；交上去只带号码 + 沟通 + 看到的客户 id，领成了键收起、就地一行话", async () => {
+it("市场可领：摆「按规则分配」不摆「去领取」；内容空着交不了；交上去只带号码 + 沟通 + 看到的客户 id，领成了键收起、就地一行话", async () => {
   const page = await 开(1280, { __可领: true });
   try {
     const 向导 = page.getByRole("dialog").first();
     expect(await 向导.getByRole("button", { name: "去领取" }).count()).toBe(0);
     await 向导.getByTestId("dedupe-claim").click();
+    const 领框 = page.getByRole("dialog", { name: "按系统规则自动分配", exact: true });
+    await 领框.waitFor();
+    expect(await 领框.locator(".ant-modal-title").innerText()).toBe("按系统规则自动分配");
+    expect(await page.getByRole("dialog", { name: "领取这位公海客户", exact: true }).count()).toBe(0);
     const 表 = page.getByTestId("dedupe-claim-form");
     await 表.waitFor();
     expect(await 表.innerText()).toContain("只能自动分配");
@@ -134,7 +138,7 @@ it("市场可领：摆「领取并记沟通」不摆「去领取」；内容空�
     expect(await page.evaluate(() => (window as unknown as { __查次: number }).__查次)).toBe(1);
     expect(await 向导.getByTestId("dedupe-claim-done").innerText()).toBe("已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上");
     expect(await 向导.getByText("星河电子", { exact: true }).count()).toBe(0);
-    for (const 键 of ["打开它", "去领取", "领取并记沟通", "申请挂靠"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+    for (const 键 of ["打开它", "去领取", "按规则分配", "申请挂靠"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
     // 改号码就清掉，按新号码再查
     await 向导.getByLabel("号码", { exact: true }).fill("13905712267");
     await 向导.getByLabel("号码", { exact: true }).press("Enter");
@@ -142,6 +146,20 @@ it("市场可领：摆「领取并记沟通」不摆「去领取」；内容空�
     expect(await 向导.getByTestId("dedupe-claim-done").count()).toBe(0);
     // 框关掉（关的动画放完才拆）
     await expect.poll(() => page.getByTestId("dedupe-claim-form").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("状态条（E-843）：输入停下问服务端布尔，和上一条一字不差就说「和同客户上一条一字不差（复制），不算」；换一句就不说", async () => {
+  const page = await 开(1280, { __可领: true, __上一条: "电话确认了方案时间下周再约", __判定: { 拦: true, 占位词: ["跟进"], 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } } });
+  try {
+    await page.getByRole("dialog").first().getByTestId("dedupe-claim").click();
+    const 表 = page.getByTestId("dedupe-claim-form");
+    await 表.waitFor();
+    await 表.getByLabel("沟通内容").fill("电话确认了方案时间下周再约");
+    await expect.poll(() => 表.getByTestId("follow-meaning").innerText()).toContain("和同客户上一条一字不差（复制），不算");
+    expect(await page.evaluate(() => (window as unknown as { __问: unknown[][] }).__问)).toEqual([["手机号", "13905712266", "电话确认了方案时间下周再约"]]);
+    await 表.getByLabel("沟通内容").fill("电话确认了方案时间下周再约，对方说周三");
+    await expect.poll(() => 表.getByTestId("follow-meaning").count()).toBe(0);
   } finally { await page.close(); }
 });
 
@@ -234,7 +252,7 @@ it("没领成（挑不到人）：框里就地红字说原因，框不关、键�
   } finally { await page.close(); }
 });
 
-it("没有 市场可领（销售等）：照旧「去领取」，不摆领取并记沟通", async () => {
+it("没有 市场可领（销售等）：照旧「去领取」，不摆按规则分配", async () => {
   const page = await 开(1280);
   try {
     const 向导 = page.getByRole("dialog").first();
@@ -250,6 +268,30 @@ it("原负责人是我、服务端说可领（是客户创建人）：摆键，�
     await 向导.getByTestId("dedupe-claim").waitFor();
     expect(await 向导.getByText("是你退回公海的").count()).toBe(0);
   } finally { await page.close(); }
+});
+
+it("首页查重小框：原负责人是我（自己退回公海的）给提示、不给打不开的客户链接；没标的别人照旧是链接（电脑 1280、手机 375 / 390）", async () => {
+  for (const w of [1280, 375, 390]) {
+    const 我退 = await 开(w, { __查重框: true, __我退的: true });
+    try {
+      const 框 = 我退.locator(".home-dedupe .ant-alert");
+      const 字 = await 框.innerText();
+      expect(字).toContain("星河电子");
+      expect(字).toContain("是你退回公海的，原负责人不能领回");
+      expect(字).not.toContain("可去公海领取");
+      expect(await 框.locator("a").count()).toBe(0);
+      expect(await 框.getByTestId("dedupe-claim").count()).toBe(0);
+      for (const 键 of ["去领取", "领取并记沟通"]) expect(await 框.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+      expect(await 我退.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally { await 我退.close(); }
+    const 别人 = await 开(w, { __查重框: true });
+    try {
+      const 框 = 别人.locator(".home-dedupe .ant-alert");
+      expect(await 框.innerText()).toContain("可去公海领取");
+      expect(await 框.innerText()).not.toContain("是你退回公海的");
+      expect(await 框.locator("a[href='/customers/c7']").count()).toBe(1);
+    } finally { await 别人.close(); }
+  }
 });
 
 it("Windows 1024 / 1280 / 1366（768 高）、手机 375：领取框不横向溢出，「领取并自动分配」点得中；电脑上整框一屏放得下", async () => {
@@ -506,7 +548,7 @@ it("已标无效（X-137）：向导、首页查重框都提示「已标无效�
   try {
     const 向导 = 有.getByRole("dialog").first();
     expect(await 向导.innerText()).toContain("已标无效");
-    for (const 键 of ["去领取", "领取并记沟通"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
+    for (const 键 of ["去领取", "按规则分配"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
     await 向导.getByTestId("restore-invalid").click();
     await 有.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
     // 按新结论摆：回到普通公海待捞，有「去领取」，不再是已标无效（键跟着卸掉，同「从回收站捞回」）
@@ -595,7 +637,7 @@ it("已标无效、点恢复时别人已先恢复（Z6 r6）：向导和首页�
 });
 
 // 733：各处写沟通内容的框，「不足 4 字不算有效沟通」那行灰字和项目页 / 客户页记沟通一致（FollowMeaningLine；只提示，服务端不加拦）
-const 灰字 = "不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时"; // 12-03 有效沟通二期（P-沟通-16）：不拦的这一行换成醒目的 Alert，话尾带「也不会重置超时计时」
+const 灰字 = "还差 1 个字，暂不算"; // E-843：建档向导等不拦的入口说结果，只出实时状态条（首条状态of 的话）
 
 it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () => {
   const page = await 开(1280);
@@ -609,7 +651,7 @@ it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () =
   } finally { await page.close(); }
 });
 
-it("733 领取并记沟通：3 个字出灰字，写够不出", async () => {
+it("733 按规则分配：3 个字出灰字，写够不出", async () => {
   const page = await 开(1280, { __可领: true });
   try {
     await page.getByRole("dialog").first().getByTestId("dedupe-claim").click();
@@ -641,7 +683,7 @@ it("首页查重框撞上普通公海待捞：写「在公海」并摆带关键�
   const 有号 = await 开(1280, { __查重框: true, __编号: 12 });
   try {
     const 框 = 有号.locator(".home-dedupe .ant-alert");
-    const 链 = 框.locator('a[href="/pool?keyword=NO.00012"]');
+    const 链 = 框.locator('a[href="/pool?keyword=NO.00012&hist=1"]');
     expect(await 链.count()).toBe(1);
     expect(await 链.innerText()).toContain("去领取");
   } finally { await 有号.close(); }
@@ -652,7 +694,7 @@ it("首页查重框撞上普通公海待捞：写「在公海」并摆带关键�
     const 字 = await 框.innerText();
     expect(字).toContain("在公海");
     expect(字).not.toContain("在 无负责人 名下");
-    const 链 = 框.locator('a[href="/pool?keyword=%E6%98%9F%E6%B2%B3%E7%94%B5%E5%AD%90"]');
+    const 链 = 框.locator('a[href="/pool?keyword=%E6%98%9F%E6%B2%B3%E7%94%B5%E5%AD%90&hist=1"]');
     expect(await 链.count()).toBe(1);
     expect(await 链.innerText()).toContain("去领取");
   } finally { await page.close(); }

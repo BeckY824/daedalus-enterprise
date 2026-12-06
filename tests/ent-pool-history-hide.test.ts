@@ -1,7 +1,7 @@
 /**
  * E-679：公海页默认隐藏历史导入的客户（Project.historyHideAt）。
  * 客户被隐藏 = 在公海、名下没删的项目至少 1 个带标记、全部项目都满足「pooledAt <= historyHideAt 且客户 lastFollowAt 空或 <= historyHideAt」。
- * 默认隐藏（页签数、快捷数、总数、翻页都按隐藏后算），hist=1 全列，有关键词不隐藏；开关旁的「已隐藏 N 位」现算。
+ * 默认隐藏（页签数、快捷数、总数、翻页都按隐藏后算），hist=1 全列；带不带关键词都一样（E-829）；开关旁的「不含已隐藏的 N 位」现算。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -35,8 +35,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 读公海页, 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
+import { 公海查重链接 } from "@/lib/customer-no";
+import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import { 测试里开公海分组缓存, 记一次写库 } from "@/lib/enterprise/pool-count-cache";
 import { 清历史隐藏标记, 隐藏历史客户条件 } from "@/lib/enterprise/history-hide";
 import { 被隐藏SQL, 被隐藏逐位SQL } from "@/lib/enterprise/unified-pool-sql";
@@ -116,11 +118,75 @@ describe("隐藏判定", () => {
     expect(客户们(await 读())).toEqual([只剩已删]);
   });
 
-  it("有关键词时不隐藏（搜得到就显示），N 不摆", async () => {
-    const 隐 = await 公海客户({ name: "某某公司" }); await 项目(隐);
-    expect(客户们(await 读({ keyword: "某某" }))).toEqual([隐]);
-    expect((await 读({ keyword: "某某" })).隐藏历史数).toBe(0);
-    expect(客户们(await 读())).toEqual([]);
+  it("关键词 × 开关四种组合（E-829）：带词默认也不出隐藏批，开关开才出；N = 这个词下藏掉的", async () => {
+    const 隐 = await 公海客户({ name: "某某公司甲" }); await 项目(隐);
+    const 隐二 = await 公海客户({ name: "某某公司乙", lastFollowAt: null }); await 项目(隐二);
+    const 平 = await 公海客户({ name: "某某公司丙" }); await 项目(平, { historyHideAt: null });
+    const 旁 = await 公海客户({ name: "别家" }); await 项目(旁);
+    // 无词 × 关
+    const a = await 读();
+    expect([客户们(a), a.总数, a.隐藏历史数]).toEqual([[平], 1, 3]);
+    // 无词 × 开
+    const b = await 读({ 显示历史导入: "1" });
+    expect([客户们(b), b.总数, b.隐藏历史数]).toEqual([[隐, 隐二, 平, 旁].sort(), 4, 0]);
+    // 有词 × 关：藏掉的是这个词下的 2 位，不是全部 3 位
+    const c = await 读({ keyword: "某某" });
+    expect([客户们(c), c.总数, c.属性数.全部, c.隐藏历史数]).toEqual([[平], 1, 1, 2]);
+    // 有词 × 开
+    const d = await 读({ keyword: "某某", 显示历史导入: "1" });
+    expect([客户们(d), d.总数, d.隐藏历史数]).toEqual([[隐, 隐二, 平].sort(), 3, 0]);
+    // 词对着被隐藏的那位：默认搜不到，只报 N
+    const e = await 读({ keyword: "公司甲" });
+    expect([客户们(e), e.总数, e.隐藏历史数]).toEqual([[], 0, 1]);
+    // 短词（走逐位 GLOB 那条路，不走三字索引）同样
+    const f = await 读({ keyword: "甲" });
+    expect([客户们(f), f.隐藏历史数]).toEqual([[], 1]);
+  });
+
+  it("查重链接直达（E-829 审后）：隐藏批客户用 /pool?keyword=NO.xxx&hist=1 打开能在行里看到，不带 hist 看不到；链接本身带 hist=1", async () => {
+    const 隐 = await 公海客户({ name: "某某公司甲" }); await 项目(隐);
+    await raw.customer.update({ where: { id: 隐 }, data: { customerNo: 12 } });
+    const 平 = await 公海客户({ name: "某某公司丙" }); await 项目(平, { historyHideAt: null });
+    expect(公海查重链接({ customerNo: 12, name: "某某公司甲" })).toBe("/pool?keyword=NO.00012&hist=1");
+    expect(公海查重链接({ name: "某某公司甲" })).toBe(`/pool?keyword=${encodeURIComponent("某某公司甲")}&hist=1`);
+    expect(公海查重链接({})).toBeUndefined();
+    const 链 = new URL(公海查重链接({ customerNo: 12 })!, "http://x");
+    const 筛 = 读公海页筛(Object.fromEntries(链.searchParams));
+    expect(筛.hist).toBe("1");
+    const 带 = await 读({ keyword: 筛.keyword!, 显示历史导入: 筛.hist });
+    expect(客户们(带)).toEqual([隐]);
+    const 不带 = await 读({ keyword: 筛.keyword! });
+    expect([客户们(不带), 不带.隐藏历史数]).toEqual([[], 1]);
+  });
+
+  it("原负责人回避的客户同在隐藏批：带词时「不含已隐藏的 N 位」不算这位（E-829 审后）", async () => {
+    const 乙 = await prisma.user.create({ data: { email: "yi", name: "销售乙", title: "", role: "MEMBER", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales" } });
+    const 避 = await 公海客户({ name: "某某公司甲" }); await 项目(避);
+    await raw.projectNodeLog.create({ data: { projectId: (await raw.project.findFirstOrThrow({ where: { customerId: 避 } })).id, userId: 乙.id, kind: "pool-release", fromOwnerId: 乙.id, toPhase: "线索", toNode: "线索" } });
+    await raw.customer.update({ where: { id: 避 }, data: { salesOwnerId: 乙.id, poolPrevOwnerId: 乙.id } }); // 回避只认列（E-417 包 2）
+    await raw.project.updateMany({ where: { customerId: 避 }, data: { poolPrevOwnerId: 乙.id } });
+    const 他 = await 公海客户({ name: "某某公司乙" }); await 项目(他);
+    忘掉企业版范围();
+    const 我 = { id: 乙.id, name: 乙.name, role: "MEMBER" };
+    mocks.user = { ...mocks.user, id: 乙.id, name: 乙.name, role: "MEMBER" };
+    const 页 = (await 以谁的身份(乙.id, async () => 读公海页(我, { keyword: "某某" }, 1, 50, undefined, {}))) as Awaited<ReturnType<typeof 读>>;
+    expect(页.总数).toBe(0);
+    expect(页.隐藏历史数).toBe(1);
+  });
+
+  it("客户页「公海里有 N 位匹配」取同一个查询：不含隐藏批，另给被藏掉的 N（E-829）", async () => {
+    const 隐 = await 公海客户({ name: "某某公司甲" }); await 项目(隐);
+    const 平 = await 公海客户({ name: "某某公司丙" }); await 项目(平, { historyHideAt: null });
+    expect(await 公海页能搜到几位(老板, "某某")).toEqual({ 总数: 1, 隐藏数: 1 });
+    expect(await 公海页能搜到几位(老板, "公司甲")).toEqual({ 总数: 0, 隐藏数: 1 });
+    expect(await 公海页能搜到几位(老板, "不存在")).toEqual({ 总数: 0, 隐藏数: 0 });
+  });
+
+  it("全站只有一种说法：不含已隐藏句（N=0 不出）", () => {
+    expect(不含已隐藏句(3)).toBe("不含已隐藏的 3 位");
+    expect(不含已隐藏句(12345, (n) => n.toLocaleString("zh-CN"))).toBe("不含已隐藏的 12,345 位");
+    expect([0, undefined, null, -1, NaN].map((n) => 不含已隐藏句(n as number))).toEqual(["", "", "", "", ""]);
   });
 
   it("补一条跟进后（清标记帮手）显示；快捷数、翻页总数一致", async () => {

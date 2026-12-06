@@ -69,7 +69,8 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     }),
     // 在公海的那几条：只数公海页「渠道名单」里看得到的，点「另 M 条在公海」落地条数 = M
     名单落点(渠道ids, 看的人),
-    prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true } }),
+    // kind：消耗 / 充值。能力注册表 src/lib/capability.ts 由 L3 交，交之前新入口认企业版()；阶段 1 不在这里改口径（没标种类当消耗，和加列前同一个数）
+    prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
   // 待认领（E-564）不进统计，单列个数：只有补建批次 / 标了待认领的行才再查一趟（待认领的ids，已含「还在走」限定），大多数渠道不多查；点进去才对得上列表上带小标的那几个

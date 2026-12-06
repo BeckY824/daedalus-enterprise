@@ -573,3 +573,22 @@ describe("复盘「沟通」页签的「主题」一档（PR3b）", () => {
     expect((await 复盘主题of(我("教练"), undefined, { 范围: "all" })).总数).toBe(0);
   });
 });
+
+describe("E-772 复盘主题列表项目名打码", () => {
+  it("号码型项目名、客户在公海 → 不出原号码；正常名原样", async () => {
+    const 乙客户 = (await raw.project.findUniqueOrThrow({ where: { id: 乙项目 } })).customerId;
+    const 号项目 = (await raw.project.create({ data: { name: "13812345678", customerId: 乙客户, ownerId: 人.乙, creatorId: 人.乙, bizLine: "内贸", phase: "线索", node: "线索验证" } })).id;
+    await raw.entCoachTopic.create({ data: { projectId: 号项目, node: "线索验证", title: "号项目主题", body: "x", authorId: 人.教练, authorRole: "coach" } });
+    await raw.entCoachTopic.create({ data: { projectId: 乙项目, node: "线索验证", title: "正常项目主题", body: "x", authorId: 人.教练, authorRole: "coach" } });
+    await raw.customerPool.create({ data: { customerId: 乙客户 } });
+    const 行们 = (await 复盘主题of(我("教练"), undefined, { 范围: "all" })).行;
+    expect(JSON.stringify(行们)).not.toContain("13812345678");
+    expect(行们.find((r) => r.projectId === 号项目)!.项目).toBe("138****5678");
+    // 正常名字（不是号码）在公海里原样
+    expect(行们.find((r) => r.projectId === 乙项目)!.项目).toBe("乙的项目");
+    // 不在公海：号码型名原样
+    await raw.customerPool.deleteMany({});
+    const 回来 = (await 复盘主题of(我("教练"), undefined, { 范围: "all" })).行;
+    expect(回来.find((r) => r.projectId === 号项目)!.项目).toBe("13812345678");
+  });
+});

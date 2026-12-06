@@ -15,8 +15,9 @@ import { 规则, 规则名们, type 规则名 } from "@/lib/enterprise/rules-tab
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
-import { 自动落定开着, 自动落定开关key } from "@/lib/enterprise/lead-verify-autosettle";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
+import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
@@ -80,19 +81,19 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 落定, 沉睡分, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
+  const [开们, 不设, 扫库, 沉睡分, 待认领, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
-    自动落定开着(),
     重复咨询沉睡开着(),
+    待认领提醒开着(),
     读组织规则(),
     getSetting<unknown>(字段权限key).then(规整字段配置),
     读飞书推送(),
     通讯录概况(),
     读转写设置(人.me),
     // 同 持有数（db.ts 算持有：排待分配、仅记录用的）
-    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有, ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
+    待审批的项目ids(prisma).then((挂) => prisma.project.groupBy({ by: ["ownerId"], where: { ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } })), // E-615：待审批放回的不计持有
     读起算时刻(),
     通道密钥状态(),
   ]);
@@ -102,8 +103,8 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     ...Object.fromEntries(开们.map(([n, v]) => [规则开关[n], v])),
     no_quota: 不设,
     scan_detect: 扫库,
-    verify_autosettle: 落定,
     repeat_sleep_assign: 沉睡分,
+    pending_claim_remind: 待认领,
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
     fill_period: 组织规则.阶段.需求补全期,
@@ -157,8 +158,8 @@ const 单键开关: Record<string, 开关键> = {
   [飞书推送开关键]: "feishu_push",
   [录音点评开关键]: "coach_rec",
   [扫库检测开关key]: "scan_detect",
-  [自动落定开关key]: "verify_autosettle",
   [重复咨询沉睡开关key]: "repeat_sleep_assign",
+  [待认领提醒开关key]: "pending_claim_remind",
 };
 const 单键动作 = (summary: string): string | null =>
   /^打开|改成不设配额/.test(summary) ? "打开" : /^关掉|改回按配额/.test(summary) ? "关掉" : null;

@@ -15,6 +15,8 @@ const ROOT = path.resolve(__dirname, "..");
 
 /** 不用进容器的，各写一句为什么。新加一个变量想放这儿，先想清楚托管版上它不配会怎样 */
 const 不用进容器: Record<string, string> = {
+  // 企业版授权文件位置（lib/license.ts）：企业版是独立 node + systemd 部署不走 compose；不配就读 CRM_DATA_DIR/license.json
+  ENT_LICENSE_PATH: "企业版 systemd 部署用，不走 compose；不配走默认位置",
   // 导入每趟写多久（2026-10-21 上万条导入）：只给测试调短用，不配就是 2 秒
   IMPORT_SEGMENT_MS: "测试调短每趟时长用，不配走默认 2 秒",
   // 桌面端壳（desktop/main.js）起本地服务时传的，托管版没有这回事
@@ -37,6 +39,8 @@ const 不用进容器: Record<string, string> = {
   ENT_IMPORT_AI: "企业版导入问 AI 的开关：mock 给测试 / 演示走模拟、off 关；不配 = 有 Key 就问。要关由企业版部署包显式写",
   ENT_FEISHU_APP_ID: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_FEISHU_APP_SECRET: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
+  ENT_FEISHU_ENCRYPT_KEY: "企业版飞书事件订阅 Encrypt Key 的本机兜底：上线时在后台「飞书连接」加密存库，部署包故意不映射，凭据不进 .env（lib/enterprise/feishu-events.ts）",
+  ENT_FEISHU_VERIFICATION_TOKEN: "企业版飞书事件订阅 Verification Token 的本机兜底：上线时在后台「飞书连接」加密存库，部署包故意不映射，凭据不进 .env（lib/enterprise/feishu-events.ts）",
   ENT_DINGTALK_APP_KEY: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_DINGTALK_APP_SECRET: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",
   ENT_DINGTALK_OPERATOR: "企业版通讯录凭据的本机兜底：上线时由对方管理员在后台「飞书连接 / 钉钉连接」页填，加密存库；部署包故意不映射，凭据不进 .env",

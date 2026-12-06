@@ -197,7 +197,7 @@ describe("确认后：按类型落库", () => {
     当(甲);
     expect(await applyProposal(卡({ name: "老客户", 联系方式: [{ kind: "wechat", value: "wx_test07" }, { kind: "landline", value: "021-5555 0107" }] }) as never)).toMatchObject({ ok: true });
     当(乙);
-    expect(await applyProposal(卡({ 联系方式: [{ kind: "wechat", value: "WX_test07" }] }) as never)).toEqual({ ok: false, error: 查重提示.AI建档重复("小甲") });
+    expect(await applyProposal(卡({ 联系方式: [{ kind: "wechat", value: "WX_test07" }] }) as never)).toMatchObject({ ok: false, error: 查重提示.AI建档重复("小甲 · 销售成员 · 在职") });
     expect(await applyProposal(卡({ name: "另一家", 联系方式: [{ kind: "landline", value: "021-5555 0107" }] }) as never)).toMatchObject({ ok: false });
     expect(await applyProposal(卡({ name: "另一家", 联系方式: [{ kind: "landline", value: "021-5555 0199" }] }) as never)).toMatchObject({ ok: true });
   });

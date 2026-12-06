@@ -26,6 +26,14 @@ async function 打开(空: boolean, width: number): Promise<Page> {
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: 页(空) }));
   await page.goto("http://ent.test/dashboard");
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  // 全套高负载下样式表生效、排版落定会慢一拍（HC-5 量到过差 8px，即 body 默认外边距还在）：
+  // 等条件，不等固定时间——字体就绪，且连续两帧各格位置尺寸不再变
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((resolve) => {
+    const 量 = () => Array.from(document.querySelectorAll(".cli-ck-g, .cli-col, .home-cards")).map((e) => { const r = e.getBoundingClientRect(); return `${r.left},${r.right},${r.width}`; }).join("|");
+    let 上 = "";
+    const 帧 = () => { const 这 = 量(); if (这 === 上) resolve(); else { 上 = 这; requestAnimationFrame(帧); } };
+    requestAnimationFrame(帧);
+  })));
   return page;
 }
 const 框 = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; });

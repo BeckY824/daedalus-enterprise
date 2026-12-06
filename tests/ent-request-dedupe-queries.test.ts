@@ -168,7 +168,7 @@ describe("一次请求里参考数据只读一遍（F1）", () => {
     expect(b.map((u) => u?.id)).toEqual([乙.id, 乙.id]);
   });
 
-  it("同一请求里先写库再读：会话用户读到写之后的（改名、停用），市场成员设置读到写之后的", async () => {
+  it("同一请求里先写库再读：会话用户读到写之后的（改名、停用）", async () => {
     await 在请求里(甲, async () => {
       expect((await requireUser()).name).toBe("jia");
       await prisma.user.update({ where: { id: 甲.id }, data: { name: "jia2" } });
@@ -177,14 +177,8 @@ describe("一次请求里参考数据只读一遍（F1）", () => {
       // 停用了：同一请求后面再问就认不出人（权限跟着变，不拿写之前那一份）
       expect(await getCurrentUser()).toBeNull();
     });
-    const { 读市场成员们 } = await import("@/lib/enterprise/market-db");
-    const { 读组织 } = await import("@/lib/enterprise/org");
-    await 在请求里(乙, async () => {
-      const org = await 读组织();
-      expect((await 读市场成员们(org)).has(乙.id)).toBe(false);
-      await setSetting("enterprise.market_users", [乙.id]);
-      expect((await 读市场成员们(org)).has(乙.id)).toBe(true);
-    });
+    // 市场成员设置那一半：12-04 起市场成员按业务角色认（market.ts 市场成员们 忽略「市场成员」设置），写设置不再改变结果，原断言作废；
+    // 角色来自组织（读组织，请求内本来就只读一遍），这条只钉会话用户写后读。设置那两项仍各只查一遍见下一条
   });
 
   it("同一请求里库没变：会话用户、市场成员设置各只查一遍；换一次请求重查", async () => {

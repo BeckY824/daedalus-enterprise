@@ -12,7 +12,9 @@ import type { 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 卡内容 } from "../[id]/CustomerReadonlyCard";
 import type { 待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 批准挂靠, 拒绝挂靠, 打开挂靠只读卡 } from "./actions";
+import type { 重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import UnbuiltCard from "./UnbuiltCard";
+import RepeatCards from "./RepeatCards";
 
 const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const 省略 = { ellipsis: true } as const;
@@ -22,7 +24,7 @@ const 省略 = { ellipsis: true } as const;
  * 客户名、人名可能很长：表格固定列宽、单元格省略号，窄屏不横向溢出。
  * 下面接「重复咨询待补建」（UnbuiltCard，P-公海-15 后半）：不给看的人（销售等）整栏不出现
  */
-export default function AttachView({ 待批, 我的, 待补建 = { 管: null, 我交的: [] } }: { 待批: 待审批挂靠[]; 我的: 我的挂靠[]; 待补建?: 待补建栏 }) {
+export default function AttachView({ 待批, 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] }, 只读天数 = 90 }: { 待批: 待审批挂靠[]; 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏; 只读天数?: number }) {
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
   /** 没办成的原因：就地写在那一行的操作格里（g.save：不弹顶部提示）；办成了这一行刷新后自己走 */
@@ -73,15 +75,16 @@ export default function AttachView({ 待批, 我的, 待补建 = { 管: null, �
   const 我的列: ColumnsType<我的挂靠> = [
     { title: "客户", dataIndex: "客户名", width: 180, ...省略, render: (v: string | null) => v ?? "—" },
     { title: "撞的", dataIndex: "撞的", width: 180, ...省略 },
-    { title: "状态", dataIndex: "状态", width: 120, render: (v: 我的挂靠["状态"]) => <Tag color={v === "已批准" ? "green" : v === "没批准" ? "default" : v === "客户已进公海" ? "orange" : "blue"}>{v}</Tag> },
+    { title: "状态", dataIndex: "状态", width: 120, render: (v: 我的挂靠["状态"]) => <Tag color={v === "已批准" ? "green" : v === "没批准" || v === "已失效" || v === "已关闭" ? "default" : v === "客户已进公海" ? "orange" : "blue"}>{v}</Tag> },
     { title: "申请时间", dataIndex: "申请时间", width: 150, render: 时刻 },
     { title: "", key: "op", width: 110, render: (_, r) => r.状态 === "已批准" && <Button size="small" onClick={() => void 开卡(r.id)}>打开只读卡</Button> },
   ];
 
   return (
     <div>
-      <PageHead title="挂靠申请" subtitle="同事撞上你负责的客户、申请一起跟：你批准后客户负责人不变，对方只拿到这家客户的只读卡；24 小时没处理会转给直属上级，没有上级转给总管理" />
+      <PageHead title="挂靠申请" subtitle={`挂靠已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 ${只读天数} 天失效）和下面的重复咨询待办、审批`} />
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+        <RepeatCards 栏={重复咨询} />
         <Card title="等我审批" size="small">
           {待批.length ? <Table rowKey="id" size="small" columns={待批列} dataSource={待批} pagination={false} tableLayout="fixed" scroll={{ x: 1030 }} /> : <Empty description="没有等你审批的挂靠申请" />}
         </Card>

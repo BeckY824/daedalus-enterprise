@@ -55,7 +55,7 @@ const 打开项目 = async (u: 人, id: string) => {
   try { await 以(u, () => ProjectPage({ params: Promise.resolve({ id }) } as never)); return "OK"; } catch (e) { return (e as Error).message; }
 };
 
-let 甲: 人, 乙: 人;
+let 甲: 人, 乙: 人, 丁: 人;
 let 客户: string, 我的: string, 我结束的: string, 同事的: string;
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -64,10 +64,12 @@ beforeEach(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   甲 = await 造人("jia", "sales");
   乙 = await 造人("yi", "sales");
+  // E-857 / E-861：创建人只读视图只给市场成员（业务角色认），销售创建人转出后看不到；同事的 的创建人用渠道运营丁
+  丁 = await 造人("ding", "channel_ops");
   客户 = (await prisma.customer.create({ data: { name: "合并客户", phone: "13900000011", salesOwnerId: 甲.id } })).id;
   const 建 = (name: string, ownerId: string, x: object = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId, creatorId: ownerId, phase: "商机", node: "需求确认", ...x } }).then((p) => p.id);
   我结束的 = await 建("早结束的项目", 甲.id, { result: "丢单" });
-  同事的 = await 建("同事在推的项目", 乙.id);
+  同事的 = await 建("同事在推的项目", 乙.id, { creatorId: 丁.id });
   我的 = await 建("我在推的项目", 甲.id);
   忘掉企业版范围();
 });
@@ -122,6 +124,13 @@ describe("客户详情的项目区", () => {
     expect(h).toContain("项目甲");
     expect(h).toContain("项目已转给 某人，这里不能再退回。请找现在的负责人 某人");
     expect(h).not.toContain("<button");
+    const 待下一步 = "请找现在的负责人 某人，请他在项目画像里直接改；你已提异议，等裁定：到「转让与合并异议」页看进度";
+    const 待 = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: 待下一步, 待裁定: true }] })!);
+    expect(待).toContain("你已提异议，等裁定");
+    expect(待).toContain('href="/objections"');
+    expect(待).not.toContain("?o=");
+    const 可 = renderToStaticMarkup(转走回执条({ 们: [{ 项目名: "项目甲", 状态: "项目已转给 某人，这里不能再退回", 下一步: "有争议走异议：到「转让与合并异议」页点「提异议」", 异议id: "ob1" }] })!);
+    expect(可).toContain('href="/objections?o=ob1"');
   });
 
   it("没有项目：页签空、当前 null（空状态）", async () => {
@@ -131,13 +140,17 @@ describe("客户详情的项目区", () => {
 
   it("/projects/<id>：进得了客户详情的跳到 /customers/<客户>?project=<id>；看不到的照旧 404", async () => {
     expect(await 打开项目(甲, 我的)).toBe(`REDIRECT:/customers/${客户}?project=${我的}`);
+    // 同事的 是丁（渠道运营）建的（E-846 创建人只读，E-857 起只给市场成员）：丁能打开，留在项目页读只读视图，不跳客户页；销售甲不是创建人，看不到
+    expect(await 打开项目(丁, 同事的)).toBe("OK");
     expect(await 打开项目(甲, 同事的)).toBe("NOT_FOUND");
+    const 别人建的 = (await prisma.project.create({ data: { name: "乙自己建的", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认" } })).id;
+    expect(await 打开项目(甲, 别人建的)).toBe("NOT_FOUND");
   });
 
   it("/projects/<id> 的轻判断（审查 #3）：跳不跳和读整份详情一个口径；站内列表能确定的直接给客户页地址，看不了的照旧 /projects/<id>", async () => {
     expect(await 以(甲, () => 项目页去向(甲 as never, 我的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我的}` });
     expect(await 以(甲, () => 项目页去向(甲 as never, 我结束的))).toEqual({ 种: "客户页", 到: `/customers/${客户}?project=${我结束的}` });
-    expect(await 以(甲, () => 项目页去向(甲 as never, 同事的))).toEqual({ 种: "无" });
+    expect(await 以(丁, () => 项目页去向(丁 as never, 同事的))).toEqual({ 种: "留" }); // 丁建的（E-846，渠道运营）：留在项目页只读
     expect(await 以(甲, () => 项目页去向(甲 as never, "没有这个"))).toEqual({ 种: "无" });
     const 公海的 = (await prisma.project.create({ data: { name: "公海里的项目", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认", pooledAt: new Date() } })).id;
     const 链 = await 以(甲, () => 项目链接们(甲 as never, [我的, 同事的, 公海的]));
