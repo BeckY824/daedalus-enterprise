@@ -2,7 +2,7 @@
 // 基线内的文件不许超过基线值，基线外的所有文件 ≤600 行。
 // 用法：node scripts/gen-file-size-baseline.mjs                      收紧：已有条目写 min(旧值, 现值)，降到 ≤600 或文件不存在的删掉；不新增条目
 //       node scripts/gen-file-size-baseline.mjs --check              只打印会变的差异
-//       node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径   改名：旧文件已不存在（或 ≤600）、新文件存在；值取 min(旧值, 新文件行数)，新文件 ≤600 就删键
+//       node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径   改名：旧文件必须已不存在（真 git mv 过）、新文件存在；值取 min(旧值, 新文件行数)，新文件 ≤600 就删键
 //       --root <目录>                                                 指向别的仓库根（测试用）
 // 发现超旧值的文件、或基线外 >600 的文件：打印出来并 exit 1，不会改基线。先拆，或在 PR 里说明理由后手改 JSON。
 import fs from "node:fs";
@@ -32,8 +32,8 @@ if (mi >= 0) {
     return t.split("\n").length - (t.endsWith("\n") ? 1 : 0);
   };
   const oldNow = lines(from), newNow = lines(to);
-  if (oldNow !== undefined && oldNow > CAP) {
-    console.error(`旧路径 ${from} 还在且 ${oldNow} 行（>${CAP}），不是改名；先 git mv 完再跑，基线未改。`);
+  if (oldNow !== undefined) {
+    console.error(`旧路径 ${from} 仍存在（${oldNow} 行），不是改名；先 git mv 完再跑，基线未改。`);
     process.exit(1);
   }
   if (newNow === undefined) {
