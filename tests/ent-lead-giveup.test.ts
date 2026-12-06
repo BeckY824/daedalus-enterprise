@@ -41,6 +41,7 @@ import { 刷新页面 } from "@/lib/revalidate-safe";
 import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 关掉后果 } from "@/lib/enterprise/rules-table";
+import { 是工作日 } from "@/lib/enterprise/cn-workday";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -51,15 +52,20 @@ const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
  * 用例里的「20 日 10:00」按基准日拼，「7 天前 / 8 天前 / 10 天前」按它往前推，月份串、下月 1 日也按它算。
  */
 const 此刻北京 = new Date(Date.now() + 8 * 3600e3);
+const 日串 = (d: Date) => d.toISOString().slice(0, 10);
+// 周五且按 cn-workday 判是工作日（春节、国庆等落在周五的放假日要往前退）
 const 找周五 = (上限: number) => {
   const d = new Date(上限);
-  while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() - 1);
+  while (d.getUTCDay() !== 5 || !是工作日(日串(d))) d.setUTCDate(d.getUTCDate() - 1);
   return d;
 };
 const 本月二十 = Date.UTC(此刻北京.getUTCFullYear(), 此刻北京.getUTCMonth(), 20);
 let 基准 = 找周五(Math.min(本月二十, Math.floor(此刻北京.getTime() / 86400e3) * 86400e3 - 2 * 86400e3));
-if (基准.getUTCMonth() !== 此刻北京.getUTCMonth() || 基准.getUTCDate() < 11) 基准 = 找周五(Date.UTC(此刻北京.getUTCFullYear(), 此刻北京.getUTCMonth() - 1, 20));
-const 日串 = (d: Date) => d.toISOString().slice(0, 10);
+if (基准.getUTCMonth() !== 此刻北京.getUTCMonth() || 基准.getUTCDate() < 11) {
+  基准 = 找周五(Date.UTC(此刻北京.getUTCFullYear(), 此刻北京.getUTCMonth() - 1, 20));
+  // 「10 天前」要还在同一个月、且基准日得是工作日；退到上个月仍不满足就明说，不静默跑出别的口径
+  if (基准.getUTCDate() < 11 || !是工作日(日串(基准))) throw new Error(`找不到基准日：${日串(基准)} 日号小于 11 或不是工作日，「10 天前」会跨月，本月 1 次的用例对不上`);
+}
 const 前日 = (n: number) => 日串(new Date(基准.getTime() - n * 86400e3));
 const 基日 = 日串(基准);
 const 当月 = 基日.slice(0, 7);
