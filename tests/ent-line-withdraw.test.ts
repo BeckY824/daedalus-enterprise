@@ -8,12 +8,17 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({
   /** 判定里第一次读占位词（只在接手方有沟通记录时才读）返回之后做一件事：造「判定后、进事务前」的竞态 */
   判定后: null as null | (() => Promise<void>),
+  钉住次数: 0,
   user: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/enterprise/tri-state-db", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/tri-state-db")>();
   return { ...m, 读占位词: async (...a: Parameters<typeof m.读占位词>) => { const r = await m.读占位词(...a); const 做 = mocks.判定后; mocks.判定后 = null; if (做) await 做(); return r; } };
+});
+vi.mock("@/lib/contract-owner", async (原) => {
+  const m = await 原<typeof import("@/lib/contract-owner")>();
+  return { ...m, 钉住老签约: async (...a: Parameters<typeof m.钉住老签约>) => { mocks.钉住次数++; return m.钉住老签约(...a); } };
 });
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
@@ -354,5 +359,49 @@ describe("审后修：停用的人、带走项目窗口边界", () => {
     expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 远.id } })).ownerId).toBe(乙.id);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 近.id } })).ownerId).toBe(甲.id);
+  });
+});
+
+describe("审后修（六）", () => {
+  afterEach(() => { mocks.判定后 = null; });
+  it("市场转客户的转让（原负责人是市场、接手方是销售）：拒，说请反向再转；详情页入口显示同一原因；客户不动", async () => {
+    const 市 = await 建("mkt", "MANAGER", "marketing_mgr", "内贸");
+    const c = await 转过(甲, 市, 乙);
+    expect(await 条线撤回转让(c.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("请反向再转") });
+    expect(await 归谁(c.id)).toBe(乙.id);
+    expect(await 详情页撤回入口(总内, c.id, "assign", 加分(60))).toEqual({ 可撤: false, 原因: expect.stringContaining("请反向再转") });
+  });
+  it("原负责人是「无负责人占位」账号：不算同事发起的转让，拒；入口显示原因", async () => {
+    const 占 = await prisma.user.create({ data: { email: "no-owner@placeholder.local", name: "占位", title: "", role: "SALES", password: "x" } });
+    const c = await 转过(甲, { id: 占.id, role: "SALES" }, 乙);
+    expect(await 条线撤回转让(c.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("不是同事发起的转让") });
+    expect(await 归谁(c.id)).toBe(乙.id);
+    expect(await 详情页撤回入口(总内, c.id, "assign", 加分(60))).toEqual({ 可撤: false, 原因: expect.stringContaining("不是同事发起的转让") });
+  });
+  it("进事务前钉住老签约（同 撤销改负责人）", async () => {
+    const c = await 转过();
+    mocks.钉住次数 = 0;
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: true });
+    expect(mocks.钉住次数).toBeGreaterThanOrEqual(1);
+  });
+  it("判定后原负责人被停用：事务里复查拦下，客户不动", async () => {
+    const c = await 转过();
+    await 记沟通(c.id, 乙.id, { content: "跟进" });
+    mocks.判定后 = async () => { await prisma.user.update({ where: { id: 甲.id }, data: { active: false } }); };
+    expect(await 条线撤回转让(c.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("已停用") });
+    expect(await 归谁(c.id)).toBe(乙.id);
+  });
+  it("窗口内别人另做的项目转让（操作人不是发起人）不还；发起人做的还", async () => {
+    const c = await 转过();
+    const 建项目 = async (名: string, 操作人: 人) => {
+      const p = await prisma.project.create({ data: { customerId: c.id, ownerId: 乙.id, creatorId: 甲.id, name: 名 } });
+      await prisma.projectNodeLog.create({ data: { projectId: p.id, kind: "transfer", userId: 操作人.id, fromOwnerId: 甲.id, toOwnerId: 乙.id, at: 起, toPhase: "x", toNode: "x" } });
+      return p;
+    };
+    const 他做 = await 建项目("别人转的", 管内);
+    const 她做 = await 建项目("发起人转的", 甲);
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 他做.id } })).ownerId).toBe(乙.id);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 她做.id } })).ownerId).toBe(甲.id);
   });
 });

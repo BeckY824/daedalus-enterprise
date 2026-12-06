@@ -11,6 +11,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 算市场转客户 } from "./market-transfer";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 删被撤的换负责人记录 } from "@/lib/owner-log-db";
 import { 权限组织 } from "./org";
@@ -20,6 +21,9 @@ import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 
 export const 理由上限 = 200;
 export const 自发起话 = "自己发起的转让请用撤销";
+export const 非同事转让话 = "不是同事发起的转让";
+export const 市场转客户话 = "市场转客户的转让请反向再转";
+export const 原负责人停用话 = "原负责人已停用，不能撤回；请直接再转";
 export const 接手方在跟进话 = "接手方已在跟进，不能撤回，可反向再转";
 
 export type 撤回判定 =
@@ -52,8 +56,12 @@ export async function 能撤回的转让(me: { id: string }, customerId: string,
   // 发起人已停用也照样能撤：成员表只收在职的，停用的人按他成员行上的业务线算
   const 发起线 = await 发起人的线(org, 最近.userId);
   if (发起线 !== 我的线) return { ok: false, error: "这次转让不是本线同事发起的，不能撤回" };
-  const 回 = await prisma.user.findFirst({ where: { id: 最近.fromOwnerId, OR: [{ active: true }, { email: 无负责人占位邮箱 }] }, select: { id: true } });
-  if (!回) return { ok: false, error: "原负责人已停用，不能撤回；请直接再转" };
+  // 市场转客户（原负责人是市场、接手方是销售）：转让时项目状态（待分配时刻、分配方式、推进的节点）也动过，这里不重建，只能反向再转
+  if (算市场转客户(org, { salesOwnerId: 最近.fromOwnerId, pool: null }, 最近.toOwnerId)) return { ok: false, error: 市场转客户话 };
+  const 回 = await prisma.user.findFirst({ where: { id: 最近.fromOwnerId }, select: { active: true, email: true } });
+  // 原负责人是「无负责人占位」账号（公海里的客户被领 / 分走）：不是同事发起的转让，不撤
+  if (回?.email === 无负责人占位邮箱) return { ok: false, error: 非同事转让话 };
+  if (!回?.active) return { ok: false, error: 原负责人停用话 };
   if (理由 !== undefined && !(理由 ?? "").trim()) return { ok: false, error: "撤回要写理由" };
   if (await 接手方已有效沟通(customerId, 最近.toOwnerId, 最近.at, 现在)) return { ok: false, error: 接手方在跟进话 };
   return { ok: true, 记录id: 最近.id, 原负责人: 最近.fromOwnerId, 接手方: 最近.toOwnerId, 发起人: 最近.userId, 转让时刻: 最近.at };
