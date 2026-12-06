@@ -33,9 +33,9 @@ export const 能力表 = {
   首页看板: "dashboard", // app/(app)/dashboard
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
+  复盘卡: "review-card", // project/review-card.ts（项目一键 AI 复盘卡 L1；新增，现状模式关）
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
-  复盘卡: "review-card", // project/review-card.ts、projects/review-card-actions.ts（新增，同上）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
   场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
 } as const;

@@ -8,6 +8,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
+import { 注入授权读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
@@ -58,11 +59,11 @@ beforeEach(async () => {
   const 联系人 = await prisma.contact.create({ data: { name: "张三", phone: 手机, email: 邮箱, wechat: 微信, customerId: 客户.id } as never }).catch(() => null);
   await prisma.contactMethod.create({ data: { customerId: 客户.id, contactId: 联系人?.id ?? null, kind: "phone", value: 手机, numberKey: 手机 } });
   项目id = (await prisma.project.create({ data: { name: "QA项目", customerId: 客户.id, ownerId: 甲, creatorId: 甲 } })).id;
-  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `2026-12-03 客户嫌报价 1500000 元高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
+  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `2099-12-03 客户嫌报价 1500000 元高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
   沟通id = f.id;
   await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
   节点日志id = (await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索" } })).id;
-  mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["2026-12-03 进入明确需求，报价 1500000 元"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
+  mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["2099-12-03 进入明确需求，报价 1500000 元"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
   还原能力授权?.();
@@ -137,7 +138,7 @@ describe("权限（与项目详情页同口径）", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.卡.结论).toBe("价格是主要阻力");
-      expect(r.卡.关键节点[0]).toBe("2026-12-03 进入明确需求，报价 1500000 元");
+      expect(r.卡.关键节点[0]).toBe("2099-12-03 进入明确需求，报价 1500000 元");
       expect(r.卡.依据记录ids.sort()).toEqual([沟通id, 节点日志id].sort());
     }
   });
@@ -175,15 +176,15 @@ describe("脱敏", () => {
     expect(mocks.提示们).toHaveLength(1);
     const p = mocks.提示们[0];
     for (const 值 of [手机, 邮箱, 微信, "13800001111"]) expect(p).not.toContain(值);
-    expect(p).toContain("2026-12-03 客户嫌报价 1500000 元高");
+    expect(p).toContain("2099-12-03 客户嫌报价 1500000 元高");
   });
   it("日期与纯金额（含千分位、小数点、7位及以上非手机号）不被误抹", () => {
     const 样本 = [
-      "2026-12-03 客户签约",
-      "2026/12/03 回访",
-      "2026.12.03 立项",
-      "2026年12月3日 付款",
-      "2026-12-03 09:11 沟通",
+      "2099-12-03 客户签约",
+      "2099/12/03 回访",
+      "2099.12.03 立项",
+      "2099年12月3日 付款",
+      "2099-12-03 09:11 沟通",
       "预算 1500000 元",
       "预算 15000000 元",
       "总额 25000000000 元",
@@ -249,7 +250,7 @@ describe("脱敏", () => {
       for (const 片 of 片段们) expect(out, 串).not.toContain(片);
       expect(out.match(/【号码】/g)?.length, 串).toBe(2);
     }
-    for (const 原样 of ["2025/2026 年度", "日期 2026-12-03", "2026/12/03", "2026年12月3日", "金额 1500000 元", "金额 1,500,000", "电话费 1500000 元", "电话 1500000 元", "手机订单 20261203001", "订单号 12345678", "手机 5000 元", "报价 8888-8888 美元"]) {
+    for (const 原样 of ["2025/2026 年度", "日期 2099-12-03", "2099/12/03", "2099年12月3日", "金额 1500000 元", "金额 1,500,000", "电话费 1500000 元", "电话 1500000 元", "手机订单 20261203001", "订单号 12345678", "手机 5000 元", "报价 8888-8888 美元"]) {
       expect(脱敏(原样), 原样).toBe(原样);
     }
     for (const [号串, 片段] of 号码样例) {
@@ -275,16 +276,16 @@ describe("脱敏", () => {
         for (const 片 of 四位窗口(号)) expect(out, `${原文} / ${片}`).not.toContain(片);
       }
     }
-    const 日期后号码 = 脱敏("电话 2026-12-03 8888-8888");
-    expect(日期后号码).toContain("2026-12-03");
+    const 日期后号码 = 脱敏("电话 2099-12-03 8888-8888");
+    expect(日期后号码).toContain("2099-12-03");
     expect(日期后号码).toContain("【号码】");
     for (const 片 of 四位窗口("8888-8888")) expect(日期后号码).not.toContain(片);
 
-    for (const 原文 of ["电话 2026-12-03 14:30 沟通", "传真 2026-12-03 13:00"]) {
+    for (const 原文 of ["电话 2099-12-03 14:30 沟通", "传真 2099-12-03 13:00"]) {
       expect(脱敏(原文), 原文).toBe(原文);
     }
-    const 号后日期 = 脱敏("电话 12345678 2026-12-03");
-    expect(号后日期).toBe("电话 【号码】 2026-12-03");
+    const 号后日期 = 脱敏("电话 12345678 2099-12-03");
+    expect(号后日期).toBe("电话 【号码】 2099-12-03");
     for (const 片 of 四位窗口("12345678")) expect(号后日期).not.toContain(片);
 
     for (const 原文 of ["hotel 12345678", "Intel 88888888", "automobile 1500000"]) {
@@ -323,16 +324,16 @@ describe("脱敏", () => {
     const 金额旁 = 号码已抹("电话 6123 4567 1,500 元", ["6123 4567"]);
     expect(金额旁).toContain("1,500 元");
 
-    const 号后日期 = 号码已抹("021-61234567 2026-12-03", ["61234567"]);
-    expect(号后日期).toBe("【号码】 2026-12-03");
+    const 号后日期 = 号码已抹("021-61234567 2099-12-03", ["61234567"]);
+    expect(号后日期).toBe("【号码】 2099-12-03");
     const 号后时刻 = 号码已抹("021-6123-4567 14:30", ["6123-4567"]);
     expect(号后时刻).toBe("【号码】 14:30");
-    expect(号码已抹("电话 021-61234567 2026-12-03", ["61234567"])).toBe("电话 【号码】 2026-12-03");
+    expect(号码已抹("电话 021-61234567 2099-12-03", ["61234567"])).toBe("电话 【号码】 2099-12-03");
     expect(号码已抹("电话 021-6123-4567 14:30", ["6123-4567"])).toBe("电话 【号码】 14:30");
-    expect(号码已抹("(021) 61234567 2026-12-03", ["61234567"])).toBe("【号码】 2026-12-03");
+    expect(号码已抹("(021) 61234567 2099-12-03", ["61234567"])).toBe("【号码】 2099-12-03");
     // 真分机仍整段抹掉，分机后面的日期、时刻留下
     expect(脱敏("021-6123-4567-123")).toBe("【号码】");
-    expect(号码已抹("021-6123-4567-123 2026-12-03", ["6123-4567"])).toBe("【号码】 2026-12-03");
+    expect(号码已抹("021-6123-4567-123 2099-12-03", ["6123-4567"])).toBe("【号码】 2099-12-03");
     expect(号码已抹("021-6123-4567-123 14:30", ["6123-4567"])).toBe("【号码】 14:30");
 
     const 时刻在前 = 号码已抹("电话 14:30 6123-4567", ["6123-4567"]);
@@ -387,8 +388,8 @@ describe("沟通取数（FollowUpProject）", () => {
     const 乙客1 = await prisma.customer.create({ data: { name: "乙的主客户", phone: "13600001111", salesOwnerId: 乙 } });
     const 乙客2 = await prisma.customer.create({ data: { name: "乙的关联客户", phone: "13600002222", salesOwnerId: 乙 } });
     const 仅项id = (await prisma.project.create({ data: { name: "甲仅负责项目", customerId: 乙客1.id, ownerId: 甲, creatorId: 乙 } })).id;
-    const f主 = await prisma.followUp.create({ data: { customerId: 乙客1.id, ownerId: 甲, type: "PHONE", title: "", content: "主客户名下的项目沟通记录", occurredAt: new Date("2026-12-01T10:00:00Z") } });
-    const f跨 = await prisma.followUp.create({ data: { customerId: 乙客2.id, ownerId: 乙, type: "MEETING", title: "", content: "跨客户挂进项目的沟通记录", occurredAt: new Date("2026-12-02T10:00:00Z") } });
+    const f主 = await prisma.followUp.create({ data: { customerId: 乙客1.id, ownerId: 甲, type: "PHONE", title: "", content: "主客户名下的项目沟通记录", occurredAt: new Date("2099-12-01T10:00:00Z") } });
+    const f跨 = await prisma.followUp.create({ data: { customerId: 乙客2.id, ownerId: 乙, type: "MEETING", title: "", content: "跨客户挂进项目的沟通记录", occurredAt: new Date("2099-12-02T10:00:00Z") } });
     await prisma.followUpProject.createMany({ data: [
       { followUpId: f主.id, projectId: 仅项id, node: "明确需求" },
       { followUpId: f跨.id, projectId: 仅项id, node: "方案报价" },

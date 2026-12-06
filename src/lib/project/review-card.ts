@@ -13,9 +13,8 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 读授权 } from "@/lib/license";
+import { 能力 } from "@/lib/capability";
 import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 权限项目选 } from "@/lib/enterprise/permissions";
@@ -32,14 +31,9 @@ export const 等模型毫秒 = 60_000;
 const 单项字数上限 = 200;
 const 每组条数上限 = 8;
 
-/**
- * 能力占位：暂不换成 能力('review-card')——包B 的 能力() 读的授权源在生产里还没接线（只测试注入），换了会让复盘卡在任何授权下都关死；
- * 等授权源接线后统一换。c2 现状下没有授权文件，必须返回 false（零变化）；有效授权需 试验田 === true，或 启用功能 含 "*" / "review-card"。
- */
+/** 能力('review-card')：企业版 + 授权含 review-card（或 * / 试验田）+ 运行时开关没显式关；没有授权文件（c2 现状）为关 */
 export function 复盘卡已开通(): boolean {
-  if (!企业版()) return false;
-  const s = 读授权();
-  return s.状态 === "有效" && (s.授权.试验田 === true || s.授权.启用功能.includes("*") || s.授权.启用功能.includes("review-card"));
+  return 能力("review-card");
 }
 
 /* ---------------- 脱敏 ---------------- */
