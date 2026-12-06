@@ -192,7 +192,7 @@ export async function 审批挂靠(me: { id: string; name: string }, 撞号id: s
     await notify([行.userId], {
       kind: "挂靠",
       title: 批 ? `查看申请已批准：客户「${客户名}」` : `查看申请没批准：客户「${客户名}」`,
-      body: 批 ? `${me.name} 批准了。客户负责人不变，你可以在客户页右上角点「重复客户处理」，打开这家客户的只读卡` : `${me.name} 没批准这次查看申请`,
+      body: 批 ? `${me.name} 批准了。客户负责人不变，点这条通知，打开这家客户的只读卡` : `${me.name} 没批准这次查看申请`,
       link: 挂靠页,
       key: `挂靠结果:${行.id}`,
     });

@@ -41,7 +41,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
-    const 行=(id)=>({id,name:'客户'+长,phone:'13800000000',school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:'u2',salesOwnerName:'小张',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null});
+    const 行=(id)=>({id,name:'客户'+长,phone:'13800000000',school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:'u2',salesOwnerName:'小张',createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null});
     const 范围={值:'我可见的',默认:'我可见的',选项:['我负责的','我参与的','我可见的']};
     window.__render=({待交接,重复待处理,导入导出=true,有范围=true})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <div style={{padding:'16px'}}><CustomersView rows={[行('c1'),行('c2')]} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{}} 客户数={2} 企业版 能导入导出={导入导出} 待交接={待交接} 重复待处理={重复待处理} 客户范围={有范围?范围:undefined}/></div>

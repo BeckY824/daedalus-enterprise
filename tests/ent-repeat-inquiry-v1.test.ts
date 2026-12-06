@@ -368,4 +368,24 @@ describe("客户页页头「重复客户处理」角标的数", () => {
     expect(await 数(x.负责人)).toBe(3);
     expect(await 数(x.乙)).toBe(0);
   });
+
+  it("待补建计数：这条线的管理人有数，非管理人 0；已处理的不算", async () => {
+    const x = await 现场();
+    const 基 = Date.now();
+    const 记 = (状态: string, 偏移分: number) => JSON.stringify({ 状态, 类: "到上限", 线: null, 交的时间: new Date(基 - 偏移分 * 分).toISOString() });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, action: "新建", status: "已处理", unbuilt: 记("待补建", 5) } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138001", customerId: x.客户.id, action: "新建", status: "已处理", unbuilt: 记("已关闭", 10) } });
+    const 数 = async (u: { id: string; name: string }) => { 忘掉企业版范围(); return 重复客户处理待办数({ ...u, role: "SALES" } as never, await 权限组织()); };
+    expect(await 数(x.总)).toBe(1);
+    expect(await 数(x.乙)).toBe(0);
+    expect(await 数(x.负责人)).toBe(0);
+  });
+
+  it("只读角色（管理员）返回 null；非企业版（没有权限组织）返回 null", async () => {
+    const x = await 现场();
+    const 管 = await 人("adm1", "只读管", "admin");
+    忘掉企业版范围();
+    expect(await 重复客户处理待办数({ ...管, role: "SALES" } as never, await 权限组织())).toBeNull();
+    expect(await 重复客户处理待办数({ ...x.总, role: "SALES" } as never, null)).toBeNull();
+  });
 });
