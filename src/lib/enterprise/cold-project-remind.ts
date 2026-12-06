@@ -16,7 +16,7 @@ import { 读冷项目 } from "./tri-state-detail";
 import { 分批, 离职交接中的 } from "./tri-state-db";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
-import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
+import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级 } from "./tri-state-people";
 import { 读顺延次数, 总管理天, 三选一天, 能再顺延, 读三选一结果 } from "./cold-project-choice";
 import { 待审批的项目ids } from "./release-cap";
 
@@ -46,9 +46,9 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 暂缓中 = !!现在暂缓中(暂缓存, 今天);
   const 挂起 = await 离职交接中的(prisma, [...new Set(项目们.map((p) => p.customerId))]);
   const 天们: Record<string, number> = {};
-  const 顺延 = await 读顺延次数(项目们.map((p) => p.id));
   const 已选放回 = new Set(await 待审批的项目ids(prisma));
   for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
+  const 顺延 = await 读顺延次数(天们, 现在);
   // 每个项目先按天数定档（>=推总管理 总管；>=抄上级 上级；其余只负责人），合并 key = 客户 + 负责人 + 档，N 和天数只数本档项目
   const 上级行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
   const 总管行们 = new Map<string, { 行: 冷项目行; 线: string | null }>();
@@ -109,7 +109,10 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   }
   for (const 行 of 待选们.values()) 取(行.负责人).待选.push(行);
   // 三选一结果只通知直属上级、进当天汇总（E-908），不通知条线总管理
-  for (const r of await 读三选一结果(现在)) for (const u of 找直属上级(org, r.线, r.负责人)) 取(u).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
+  for (const r of await 读三选一结果(现在)) {
+    const u = 原负责人上级(org, r.负责人); // 无上级就跳过，不兜底到条线总管理（E-908）
+    if (u) 取(u).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
+  }
   return 出;
 }
 

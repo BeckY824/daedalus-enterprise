@@ -22,7 +22,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 读三选一卡, 冷项目继续跟, 三选一审计前缀 } from "@/lib/enterprise/cold-project-choice";
-import { 冷项目三选一 } from "@/app/(app)/projects/actions";
+import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
 
 const 基 = new Date(`${beijingDay(new Date())}T08:10:00+08:00`).getTime();
 const 天 = 86_400_000;
@@ -41,7 +41,8 @@ async function 跑到(现在: Date) {
   await 等通知推完();
 }
 const 跑 = (n: number) => 跑到(过(n));
-const 设次数 = (n: number) => prisma.entProjectCold.upsert({ where: { projectId: 项目 }, create: { projectId: 项目, coldDay: "x", deferCount: n }, update: { deferCount: n } });
+/** 设已顺延次数：新建行用「从项目建档日起冷」的冷日（读卡按冷一轮认次数，冷日要和当前这轮一致）；已有行只改次数 */
+const 设次数 = (n: number, 冷日 = beijingDay(过(0))) => prisma.entProjectCold.upsert({ where: { projectId: 项目 }, create: { projectId: 项目, coldDay: 冷日, deferCount: n }, update: { deferCount: n } });
 /** 走真实 now 的用例：项目没动静 190 天（读卡用 new Date()） */
 const 项目老了 = async () => {
   await prisma.project.update({ where: { id: 项目 }, data: { createdAt: 过(-190) } });
@@ -157,6 +158,16 @@ describe("三选一：三个动作", () => {
     expect((await prisma.entProjectCold.findUnique({ where: { projectId: 项目 } }))?.deferCount).toBe(3);
   });
 
+  it("按冷一轮计：顺延 3 次后记沟通清冷，再冷到 180 天卡重新出、已顺延 0；再继续跟从 1 起", async () => {
+    await 设次数(3, beijingDay(过(-190)));
+    expect(await 读三选一卡(项目, 人.乙)).toBeNull(); // 同一轮：顺延满 3 次不出卡
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(-5), createdAt: 过(-5), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    expect(await 读三选一卡(项目, 人.乙, 过(174))).toBeNull(); // 新一轮 179 天
+    expect(await 读三选一卡(项目, 人.乙, 过(175))).toMatchObject({ 天: 180, 已顺延: 0, 能继续跟: true });
+    expect(await 冷项目继续跟({ id: 人.乙, name: "乙" }, 项目, 过(175))).toEqual({ ok: true, 已顺延: 1 });
+    expect(await prisma.entProjectCold.findUnique({ where: { projectId: 项目 } })).toMatchObject({ coldDay: beijingDay(过(-5)), deferCount: 1 });
+  });
+
   it("非负责人点不了：直属上级、条线总管理、别的销售都被拒，项目不变、没有审计", async () => {
     for (const k of ["甲", "总内", "系"] as const) {
       当(k);
@@ -194,6 +205,14 @@ describe("三选一：三个动作", () => {
     expect((await 冷行(人.乙, 现在)).filter((l) => l.includes("选了"))).toEqual([]);
     expect(await prisma.entNotice.count({ where: { dedupeKey: { not: { startsWith: "tri-daily:" } }, body: { contains: "选了继续跟" } } })).toBe(0);
   });
+  it("负责人没有直属上级：三选一结果不兜底到条线总管理（E-908）", async () => {
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    expect((await 冷项目继续跟({ id: 人.乙, name: "乙" }, 项目)).ok).toBe(true);
+    const 现在 = new Date(Math.max(Date.now() + 5000, 基));
+    await 跑到(现在);
+    for (const k of ["甲", "总内", "系", "乙"] as const) expect((await 冷行(人[k], 现在)).filter((l) => l.includes("选了"))).toEqual([]);
+  });
+
 });
 
 describe("负责人停用", () => {

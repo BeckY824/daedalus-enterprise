@@ -29,9 +29,17 @@ export const 总管理天 = (档: 档, n: number): number => 档.推总管理 + 
 export const 能再顺延 = (n: number): boolean => n < 顺延上限;
 export const 冷档 = (规则: 组织规则) => 规则.三态.冷项目 ?? 默认三态规则.冷项目;
 
-export async function 读顺延次数(ids: readonly string[]): Promise<Map<string, number>> {
-  const 行们 = await 分段查(ids, (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, deferCount: true } }));
-  return new Map(行们.map((r) => [r.projectId, r.deferCount]));
+/** 当前这一轮冷的起始日：现在往前推「没动静天数」（和 EntProjectCold.coldDay 同一把尺） */
+export const 冷日of = (天: number, 现在: Date): string => beijingDay(new Date(现在.getTime() - 天 * 86400000));
+
+/**
+ * 已顺延几次，按「冷一轮」计：表里 coldDay 和当前这轮冷日一致才认 deferCount；记沟通清冷后再冷是新一轮，次数从 0 起。
+ * 天们 = 读冷项目 的结果（项目 id → 没动静天数），没在里面的项目不查
+ */
+export async function 读顺延次数(天们: Record<string, number>, 现在: Date): Promise<Map<string, number>> {
+  const ids = Object.keys(天们);
+  const 行们 = await 分段查(ids, (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, coldDay: true, deferCount: true } }));
+  return new Map(行们.filter((r) => r.coldDay === 冷日of(天们[r.projectId], 现在)).map((r) => [r.projectId, r.deferCount]));
 }
 
 export type 三选一卡 = {
@@ -56,7 +64,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   const 天 = (await 读冷项目([p.id], 现在))[p.id];
   if (天 === undefined) return null;
   const 档 = 冷档(await 生效组织规则());
-  const n = (await 读顺延次数([p.id])).get(p.id) ?? 0;
+  const n = (await 读顺延次数({ [p.id]: 天 }, 现在)).get(p.id) ?? 0;
   if (!能再顺延(n) || 天 < 三选一天(档, n)) return null;
   const 等审批 = (await 待审批的项目ids(prisma)).includes(p.id);
   if (!等审批 && 天 >= 总管理天(档, n)) return null; // 已过推总管理日：交条线总管理，不再给负责人选
@@ -85,13 +93,15 @@ export async function 冷项目继续跟(me: { id: string; name?: string | null 
   if (!卡.能选) return { ok: false, error: "只有项目负责人能选，换人跟请用项目转让" };
   if (卡.等审批) return { ok: false, error: "已选放回，等上级审批" };
   if (!卡.能继续跟) return { ok: false, error: "已经顺延满 3 次，不能再继续跟" };
-  const 冷日 = beijingDay(new Date(现在.getTime() - 卡.天 * 86400000));
+  const 冷日 = 冷日of(卡.天, 现在);
   const 新 = 卡.已顺延 + 1;
-  // deferCount 跟项目走：项目转让 / 换负责人都不清零（总控 12-06 定：次数跟项目，不跟人）；这张表只有这里写，转让流程不碰它
-  // 只在次数没变时 +1（并发双击只算一次）
+  // deferCount 跟项目走（转让 / 换负责人不清零，总控 12-06），但按「冷一轮」计：记沟通清冷后再冷是新一轮，从 0 起（总控 12-06 定）；这张表只有这里写
+  // 并发安全：只在「旧 coldDay + 旧次数」都没变时写一次，双击只算一次；轮次变了（旧 coldDay ≠ 当前冷日）用旧 coldDay 做条件写新 coldDay + 次数 1
   const 行 = await prisma.entProjectCold.findUnique({ where: { projectId } });
-  if (!行) { try { await prisma.entProjectCold.create({ data: { projectId, coldDay: 冷日, deferCount: 新 } }); } catch { return { ok: false, error: "刚刚已经选过了，刷新看看" }; } }
-  else if ((await prisma.entProjectCold.updateMany({ where: { projectId, deferCount: 卡.已顺延 }, data: { deferCount: 新 } })).count !== 1) return { ok: false, error: "刚刚已经选过了，刷新看看" };
+  const 已选过 = { ok: false as const, error: "刚刚已经选过了，刷新看看" };
+  if (!行) { try { await prisma.entProjectCold.create({ data: { projectId, coldDay: 冷日, deferCount: 新 } }); } catch { return 已选过; } }
+  else if (行.coldDay !== 冷日) { if ((await prisma.entProjectCold.updateMany({ where: { projectId, coldDay: 行.coldDay }, data: { coldDay: 冷日, deferCount: 1 } })).count !== 1) return 已选过; }
+  else if ((await prisma.entProjectCold.updateMany({ where: { projectId, coldDay: 冷日, deferCount: 卡.已顺延 }, data: { deferCount: 新 } })).count !== 1) return 已选过;
   await 记三选一(me, projectId, "继续跟", `（第 ${新} 次，顺延 ${顺延天数} 天）`);
   return { ok: true, 已顺延: 新 };
 }

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, message } from "antd";
 import DictSelect from "@/components/DictSelect";
-import { 冷项目三选一 } from "../../projects/actions";
+import { 冷项目三选一 } from "../../projects/cold-choice-actions";
+import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import type { 三选一卡 } from "@/lib/enterprise/cold-project-choice";
 
 /** 冷项目 180 天三选一卡（E-908）：负责人本人三颗按钮；上级 / 别人只读看见，不能代选（换人走项目转让） */
@@ -36,7 +37,8 @@ export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { proje
           </div>
           {要原因 && (
             <div className="cd-cold-choice-reason">
-              <DictSelect placeholder={要原因 === "结束项目" ? "无效原因（必选）" : "回收原因（可不选）"} aria-label={要原因 === "结束项目" ? "无效原因" : "回收原因"} value={原因} onChange={设原因} options={要原因 === "结束项目" ? 原因选项.无效 : 原因选项.回收} />
+              <DictSelect placeholder={要原因 === "结束项目" ? "无效原因（必选）" : "回收原因（可不选）"} aria-label={要原因 === "结束项目" ? "无效原因" : "回收原因"} value={原因} onChange={设原因} options={要原因 === "结束项目" ? 原因选项.无效.filter((x) => x !== 需附件的无效原因) : 原因选项.回收} />
+              {要原因 === "结束项目" && <div className="cd-cold-choice-muted">需要上传凭证的原因，请到项目详情「判无效」。</div>}
               <Button size="small" danger loading={忙} onClick={() => 选(要原因)}>确认{要原因}</Button>
             </div>
           )}
