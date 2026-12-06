@@ -209,6 +209,23 @@ describe("钟上扫", () => {
     expect(销管[0].body).toContain("请跟进或分下去");
   });
 
+  it("负责人已停用：直属上级代收，14 天档写超过 14 天、28 天档写超过 28 天，句末都注明账号已停用", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    const a = await 补建(销售);
+    await prisma.user.update({ where: { id: 销售 }, data: { active: false } });
+    await 钟上待认领提醒(京午(14));
+    const 十四 = await 通知(管);
+    expect(十四).toHaveLength(1);
+    expect(十四[0].body).toBe("销 名下有 1 个待认领超过 14 天（账号已停用，需你代为安排）");
+    expect(十四[0].link).toBe(`/projects?pc=14&ownerId=${销售}`);
+    for (const d of [15, 21, 22, 27]) await 钟上待认领提醒(京午(d));
+    await 钟上待认领提醒(京午(28));
+    const 全 = await 通知(管);
+    expect(全[全.length - 1].body).toBe("销 名下有 1 个待认领超过 28 天仍没动（账号已停用，需你代为安排）");
+    expect(a.id).toBeTruthy();
+  });
+
   it("有人记了沟通就掉出待认领：不再提醒", async () => {
     await 写待认领提醒开关(true, 基);
     invalidateSettingsCache();

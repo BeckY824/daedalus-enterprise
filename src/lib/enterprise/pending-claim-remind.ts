@@ -66,7 +66,7 @@ export const 待认领提醒种: 汇总种 = {
 
 export const 过了提醒时刻 = (现在: Date): boolean => beijingWallIso(现在).slice(11, 16) >= `${String(提醒时刻.时).padStart(2, "0")}:${String(提醒时刻.分).padStart(2, "0")}`;
 
-type 人汇总 = { 自己: number; 渠运: Map<string, number>; 抄: Map<string, number> };
+type 人汇总 = { 自己: number; 渠运: Map<string, number>; 抄: Map<string, number>; 代收: Map<string, { n: number; 天: number }> };
 
 export type 待认领提醒明细 = { 通知: number };
 
@@ -97,14 +97,14 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
 
   const org = await 读组织();
   const 收 = new Map<string, 人汇总>();
-  const 取 = (id: string) => { let s = 收.get(id); if (!s) { s = { 自己: 0, 渠运: new Map(), 抄: new Map() }; 收.set(id, s); } return s; };
+  const 取 = (id: string) => { let s = 收.get(id); if (!s) { s = { 自己: 0, 渠运: new Map(), 抄: new Map(), 代收: new Map() }; 收.set(id, s); } return s; };
   for (const [负责人, g] of 按人) {
     if (!g.命中) continue;
     const { 给, 抄, 渠运 } = 谁收(org, 负责人);
     for (const u of 给) {
       if (u === 负责人) 取(u).自己 = g.满14; // 渠运兼市场管理：自己那行用本人写法
       else if (渠运) 取(u).渠运.set(负责人, g.满14);
-      else 取(u).抄.set(负责人, g.满14); // 负责人已停用：上级代收，按「下属」写
+      else 取(u).代收.set(负责人, g.满28 > 0 ? { n: g.满28, 天: 上抛天数 } : { n: g.满14, 天: 提醒天数 }); // 负责人已停用：上级代收，如实写满几天的数
     }
     if (g.满28 > 0) for (const u of 抄) 取(u).抄.set(负责人, g.满28);
   }
@@ -120,10 +120,11 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
       if (s.自己) 行.push(`你有 ${s.自己} 个待认领超过 ${提醒天数} 天，${是销售管理(org, u) ? "请跟进或分下去" : "请尽快跟进"}`);
       for (const [人, n] of s.渠运) 行.push(`渠道运营 ${名(人)} 名下有 ${n} 个待认领超过 ${提醒天数} 天`);
       for (const [人, n] of s.抄) 行.push(`${名(人)} 名下有 ${n} 个待认领超过 ${上抛天数} 天仍没动（抄送你）`);
+      for (const [人, { n, 天 }] of s.代收) 行.push(`${名(人)} 名下有 ${n} 个待认领超过 ${天} 天${天 === 上抛天数 ? "仍没动" : ""}（账号已停用，需你代为安排）`);
       if (!行.length) continue;
       // 链接带负责人，点进去的范围和通知说的人一致：只有自己 = 自己；只有一位被抄 / 渠运 = 那位（抄送行说的是超 28 天，筛选是超 14 天，点进去条数 ≥ 通知数）；多人混合不带
-      const 只一人 = s.自己 > 0 && !s.渠运.size && !s.抄.size ? u : !s.自己 && s.渠运.size + s.抄.size === 1 ? [...s.渠运.keys(), ...s.抄.keys()][0] : "";
-      const 总 = s.自己 + [...s.渠运.values(), ...s.抄.values()].reduce((a, b) => a + b, 0);
+      const 只一人 = s.自己 > 0 && !s.渠运.size && !s.抄.size && !s.代收.size ? u : !s.自己 && s.渠运.size + s.抄.size + s.代收.size === 1 ? [...s.渠运.keys(), ...s.抄.keys(), ...s.代收.keys()][0] : "";
+      const 总 = s.自己 + [...s.渠运.values(), ...s.抄.values(), ...[...s.代收.values()].map((x) => x.n)].reduce((a, b) => a + b, 0);
       const link = `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
       通知 += await 轮.记([u], 待认领提醒种, `待认领 ${总} 个`, {
         kind: 待认领提醒kind, title: s.自己 ? `你有 ${s.自己} 个待认领超过 ${提醒天数} 天` : `待认领提醒：${总} 个超过 ${提醒天数} 天`,
