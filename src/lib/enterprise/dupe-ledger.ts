@@ -28,6 +28,7 @@ import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 已批准二次新建的客户, 点过不是的客户, 撞的都点过否 } from "./repeat-inquiry-v1";
 import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
 export type 撞号键类型 = "手机号" | "邮箱" | "微信" | "旺旺ID" | "客户名" | "公司名";
@@ -47,7 +48,7 @@ export const 撞号预警 = {
 export type 负责人露出 = { 姓名: string; 级别: string | null; 状态: "在职" | "已离职"; 离职找?: string };
 export type 同组情况 = { 项目: string; 成员: string[] };
 
-/** 给界面的那一块：撞号id 是台账那一行，「申请挂靠」拿它；同组的、没记上的没有 */
+/** 给界面的那一块：撞号id 是台账那一行（关着 dedup-trace 时是无台账凭据），确认卡拿它；同组的、没记上的没有 */
 export type 撞号露出 = {
   撞号id: string | null;
   键类型: 撞号键类型;
@@ -179,8 +180,9 @@ export async function 没建记台账(我: string, 读的我: 谁 | null, 号: �
 async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ id: string; action: string | null; 未建记上: boolean } | null> {
   // 能力注册表 dedup-trace（底线层）：非试验田授权恒开，现状模式 = 企业版就写，和改前一样；只有试验田把它关了才不写（查重判定、拦截照旧，只是不留台账）。
   // 「未建线索」的待补建记录是业务数据不是留痕，走 记未建线索 兜底，不受这个开关影响：关掉 dedup-trace 后 记未建线索 照样写台账
-  // 另：关掉 dedup-trace（只有试验田授权才关得掉）= 不留台账行 = 撞号id 为空；挂靠申请已按 E-850 取消，和这里无关。
-  // 但「确认重复咨询」（number-actions）靠台账行的撞号id 记确认，台账没记上时用不了（回「撞号记录不在了」），这是有意的，不做兜底
+  // 另：关掉 dedup-trace（只有试验田授权才关得掉）= 不留台账行；挂靠申请已按 E-850 取消，和这里无关。
+  // 12-06 用户改口：关着时撞号照常弹确认卡，只是不记台账——卡上的撞号id 换成服务端签的无台账凭据（撞上客户记 里发，dedup-off-pass.ts），
+  // 「确认重复咨询」认凭据、服务端重判；「不是」的放行记在本人签名 cookie 里（点过不是的客户 读）。这里仍返回 null = 不写台账
   if (!能力("dedup-trace")) return null;
   let 行: { id: string; action: string | null; 新: boolean };
   try {
@@ -338,8 +340,10 @@ async function 撞上客户记(
     sameGroup: !!组, result: 组 ? "同组提示" : 结果, ...(入口 ? { entry: 入口 } : {}),
   }, 未建);
   const 看得见 = 看得到(c, 读的我);
+  // 关着 dedup-trace（试验田）= 没有台账行，确认卡认服务端签的无台账凭据；开着（c2 恒开）照旧是台账行 id
+  const 撞号id = 组 ? null : 行?.id ?? (!能力("dedup-trace") ? 签无台账凭据({ userId: 我, customerId: c.id, keyType: 键类型, keyValue: 键值, ...(入口 ? { entry: 入口 } : {}) }) : null);
   const 露: 撞号露出 = {
-    撞号id: 组 ? null : 行?.id ?? null,
+    撞号id,
     键类型,
     客户id: 看得见 ? c.id : null,
     // 查重提示里叫 全称或显名（11-19 口径：按公司名撞上、对方没全称时叫出显名，不出空白）

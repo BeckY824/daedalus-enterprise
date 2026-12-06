@@ -22,6 +22,9 @@ import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources"
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
 import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
+import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
+import { 能力 } from "@/lib/capability";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
@@ -141,6 +144,8 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
     // 建档向导来源：渠道 / 联系人 / 聊了什么缺一样就拒（前端同一道挡，这里兜底直接调接口的）；首页 AI 卡、客户表单原本选填，不带来源就不拦
     // 来源由服务端认：台账那一行的 entry（向导查号码 写），第 5 个参数留着只为兼容旧调用、不作数
+    // 关着 dedup-trace（试验田）：卡上是无台账凭据，不查不写台账；服务端验凭据、重判，其余分支和开着时一样
+    if (是无台账凭据(撞号id)) return await 确认无台账(me, 撞号id, 是, 理由, 材料);
     const 台账 = 是 ? await prisma.entDupeHit.findFirst({ where: { id: String(撞号id ?? ""), userId: me.id }, select: { entry: true } }) : null;
     if (是 && 台账?.entry === 入口建档向导) {
       const 缺 = 录入材料缺的(规整材料(材料));
@@ -155,6 +160,30 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
     return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 确认重复咨询 · 关着 dedup-trace（试验田）的那一路：凭据由服务端签、绑本人、24 小时内；凭据不够用，服务端再判一遍这位客户现在还用不用点
+ * （进了公海 / 成了本人名下 / 我已在他的项目组 = 不用点）。是 → 走重复咨询分支（和开着时同一个）；否 → 理由必填，记在本人签名 cookie 里放行。两路都不写台账
+ */
+async function 确认无台账(me: { id: string; name: string }, 凭据: string, 是: boolean, 理由: string | undefined, 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } | undefined): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+  if (能力("dedup-trace")) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
+  const p = 验无台账凭据(凭据, me.id);
+  if (!p) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
+  const 写理由 = (理由 ?? "").trim();
+  if (!是 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
+  if (!(await 分类撞客户(prisma, me.id, [p.c])).需点.length) return { ok: false, error: "这位客户现在不用确认（已在公海、在你名下或你已在他的项目组里），请重新查重" };
+  if (是 && p.e === 入口建档向导) {
+    const 缺 = 录入材料缺的(规整材料(材料));
+    if (缺.length) return { ok: false, error: 材料没填话(缺) };
+  }
+  if (!是) {
+    if (!(await 记否(me.id, p.c, p.kv))) return { ok: false, error: "这次没记上，请刷新后重试" };
+    return { ok: true, 提示: "已记下「不是同一客户」，可以继续新建", 可新建: true };
+  }
+  const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, new Date(), 规整材料(材料));
+  for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
+  return { ok: true, 提示: r.提示 };
 }
 
 /** 已不在 = 没捞成：号码已不在回收站（被别人先捞回 / 已彻底删除），按 查 摆新结论，键上用提醒样式、不用成功样式 */

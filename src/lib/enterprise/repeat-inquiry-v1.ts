@@ -16,6 +16,7 @@ import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
 import { 能力 } from "@/lib/capability";
+import { 读否记忆 } from "./dedup-off-pass";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
@@ -89,7 +90,14 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
   // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
   const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
   const 比 = typeof 号值 === "function" ? 号值 : null;
-  return new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
+  const 符合 = (键值: string) => (比 ? 比(键值) : !好 || 去格式(键值) === 好);
+  const 命中 = new Set(行们.filter((r) => 符合(r.keyValue)).map((r) => r.customerId));
+  // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（本人、24 小时、同客户、键对得上）
+  if (!能力("dedup-trace")) {
+    const 要 = new Set(ids);
+    for (const r of await 读否记忆(我id)) if (要.has(r.c) && 符合(r.kv)) 命中.add(r.c);
+  }
+  return 命中;
 }
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
