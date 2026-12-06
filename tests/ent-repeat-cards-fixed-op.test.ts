@@ -1,4 +1,4 @@
-/** 重复咨询待办表：操作列固定右侧、总宽不超 1280 宽外层（约 972px），客户名悬停全称；客户页页头钮有 title。 */
+/** 重复咨询待办表：操作列固定右侧、总宽不超 1280 宽外层（约 972px），客户名悬停全称；客户页页头钮收起时只出一层 Tooltip。 */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
@@ -18,8 +18,12 @@ describe("RepeatCards 操作列", () => {
   it("客户名带 title 悬停全称", () => {
     expect(源).toMatch(/dataIndex: "客户名"[^\n]*title=\{v\}/);
   });
-  it("客户页页头重复客户处理钮有 title", () => {
+  it("客户页页头重复客户处理 / 离职交接钮：收起时 Tooltip 给悬停提示，按钮不再自带 title（不叠两层）", () => {
     const v = readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
-    expect(v).toMatch(/cust-head-ho" icon=\{<CopyOutlined \/>\} title=/);
+    const 行 = (k: string) => v.split("\n").find((l) => l.includes(`const ${k} =`))!;
+    for (const k of ["重复处理钮", "离职交接钮"]) {
+      expect(行(k)).toMatch(/<Tooltip title=\{图标收了 \?/);
+      expect(行(k)).not.toMatch(/<Button[^>]*\stitle=/);
+    }
   });
 });
