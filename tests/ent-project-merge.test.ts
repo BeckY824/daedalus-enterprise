@@ -897,6 +897,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "EntTransferObjection.projectId",
       // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：两头都是申请自己的记录，合并不挪；有待确认申请的项目别的合并被拦（project-merge.ts 拦的原因）
       "EntProjectMergeRequest.fromProjectId", "EntProjectMergeRequest.intoProjectId",
+      // 沟通无感录入入站采集表（5.3，迁移 20261205160000）：入站原账，projectId 不建外键、照留原值；合并不挪（后续确认写沟通记录时才落到项目）
+      "InboundCommunicationIngest.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、
