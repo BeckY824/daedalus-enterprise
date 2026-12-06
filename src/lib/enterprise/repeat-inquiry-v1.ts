@@ -8,6 +8,7 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -139,14 +140,20 @@ const 重复提交窗口分钟 = 10;
 
 export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
 
+/** 关着 dedup-trace 时沟通正文里那一行「查重键：<sha256(规整后的键值) 前 12 位>」，不出原值；后面一定还有「时间：」行，防重按整行 + 换行精确匹配 */
+export function 查重键行(号码: string): string {
+  return `查重键：${createHash("sha256").update(规整号码值(号码)).digest("hex").slice(0, 12)}`;
+}
+
 /**
- * 关着 dedup-trace 的确认防重：同一人同一客户 10 分钟内、同一个号码已推过（沟通正文里带「号码：…」，只有关着时的入口会带）。
- * 不同号码不算重复。按记录写入时间 createdAt 算
+ * 关着 dedup-trace 的确认防重：同一人同一客户 10 分钟内、同一个键已推过（沟通正文里带「查重键：<哈希>」整行，只有关着时的入口会带）。
+ * 不同键不算重复。按记录写入时间 createdAt 算；db 传事务里的 tx 就在事务内查
  */
-export async function 窗内同号已推(我id: string, customerId: string, 号码: string, 现在: Date = new Date()): Promise<boolean> {
-  const 们 = await 看全部(() => prisma.entRepeatEntry.findMany({ where: { userId: 我id, customerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } }, select: { followUpId: true }, take: 50 }));
+export async function 窗内同号已推(我id: string, customerId: string, 号码: string, 现在: Date = new Date(), db: Pick<typeof prisma, "entRepeatEntry" | "followUp"> = prisma): Promise<boolean> {
+  const 们 = await 看全部(() => db.entRepeatEntry.findMany({ where: { userId: 我id, customerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } }, select: { followUpId: true }, take: 50 }));
   if (!们.length) return false;
-  const 行 = await 分段查(们.map((x) => x.followUpId), (段) => 看全部(() => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null, content: { contains: 号码 } }, select: { id: true }, take: 1 })));
+  const 整行 = `${查重键行(号码)}\n`;
+  const 行 = await 分段查(们.map((x) => x.followUpId), (段) => 看全部(() => db.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null, content: { contains: 整行 } }, select: { id: true }, take: 1 })));
   return 行.length > 0;
 }
 
@@ -157,11 +164,11 @@ export async function 窗内同号已推(我id: string, customerId: string, 号�
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? `号码：${参.号码}` : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
-  const 同号在窗 = 参.号码 ? await 窗内同号已推(参.我.id, 参.customerId, 参.号码, 现在) : true;
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
     // 带 号码（关着 dedup-trace 的入口）时只认同号码的那条；开着时不带，行为不变
+    const 同号在窗 = 参.号码 ? await 窗内同号已推(参.我.id, 参.customerId, 参.号码, 现在, tx) : true;
     const 前 = !同号在窗
       ? null
       : await tx.entRepeatEntry.findFirst({

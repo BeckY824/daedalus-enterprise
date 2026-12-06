@@ -44,7 +44,7 @@ async function 现场() {
   return { 负责人, 乙, 丙, 客户 };
 }
 const 号 = "13800138000";
-const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2099-01-01T00:00:00Z", 试验田: true } };
+const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: new Date().toISOString(), 试验田: true } };
 
 /** 内存里的「浏览器 cookie」：每个人一份 */
 let 罐: string | undefined;
@@ -248,7 +248,7 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
   it("同一客户换个号码再确认：不被 10 分钟防重吞（同号才算重复）；时钟注入，期望按注入时刻算", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      const 基 = new Date("2099-03-01T08:00:00Z").getTime();
+      const 基 = Date.now();
       vi.setSystemTime(基);
       const x = await 现场();
       await prisma.contact.create({ data: { name: "编的联系人二", phone: "13900139000", customerId: x.客户.id } });
@@ -273,6 +273,48 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
       expect((r3 as { 提示: string }).提示).toContain("不用重复点");
       expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(2);
     } finally { vi.useRealTimers(); }
+  });
+  it("沟通正文只写「查重键：<哈希>」不出原值；第一次原文里粘了号码 B，B 的卡照样能推", async () => {
+    const x = await 现场();
+    await prisma.contact.create({ data: { name: "编的联系人二", phone: "13900139000", customerId: x.客户.id } });
+    还原 = 关着();
+    const 卡1 = await 查到卡(x.乙);
+    const 查2 = await 作为(x.乙, () => 查号码("手机号", "13900139000"));
+    if (!查2.ok || 查2.状态 !== "重复" || !查2.挂靠) throw new Error(`没出卡：${JSON.stringify(查2)}`);
+    const 卡2 = 查2.挂靠;
+    expect(await 作为(x.乙, () => 确认重复咨询(卡1.撞号id!, true, undefined, { 渠道: "电话", 原文: "对方还说另一个号 13900139000 也是他的" }))).toMatchObject({ ok: true });
+    const 第一条 = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id, title: { contains: "重复咨询" } } });
+    expect(第一条.content).toMatch(/\n查重键：[0-9a-f]{12}\n/);
+    expect(第一条.content).not.toContain(号);
+    expect(第一条.content).not.toContain("号码：");
+    expect(await 作为(x.乙, () => 确认重复咨询(卡2.撞号id!, true, undefined, { 渠道: "电话", 原文: "又来问" }))).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(2);
+    const 全 = await prisma.followUp.findMany({ where: { customerId: x.客户.id, title: { contains: "重复咨询" } }, select: { content: true } });
+    for (const f of 全) expect(f.content).not.toContain("13900139000\n");
+  });
+  it("开着 dedup-trace（守卫）：沟通正文没有「查重键：」行，同一客户 10 分钟内确认两次仍只写 1 行 EntRepeatEntry", async () => {
+    const x = await 现场();
+    const 卡 = await 查到卡(x.乙);
+    expect(await 作为(x.乙, () => 确认重复咨询(卡.撞号id!, true, undefined, { 渠道: "电话", 原文: "又来问" }))).toMatchObject({ ok: true });
+    // 开着时一张卡只能确认一次；10 分钟内再走一次分支（点完再建档、AI 同提案执行两次）由 EntRepeatEntry 挡，不带号码
+    const { 走重复咨询分支 } = await import("@/lib/enterprise/repeat-inquiry-v1-run");
+    await 作为(x.乙, () => 走重复咨询分支({ id: x.乙.id, name: x.乙.name }, x.客户.id, "再点一次", new Date(), { 渠道: "电话", 原文: "又来问" }));
+    await 等通知推完();
+    expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(1);
+    const 全 = await prisma.followUp.findMany({ where: { customerId: x.客户.id, title: { contains: "重复咨询" } }, select: { content: true } });
+    expect(全.length).toBe(1);
+    expect(全[0].content).not.toContain("查重键：");
+  });
+  it("旧 HMAC 格式 cookie（base64url体.签）读回为 []，再记否能正常覆盖写入", async () => {
+    const x = await 现场();
+    const { 记否, 读否记忆 } = await import("@/lib/enterprise/dedup-off-pass");
+    const 体 = Buffer.from(JSON.stringify([{ c: x.客户.id, kv: 号, x: Math.floor(Date.now() / 1000) + 3600 }])).toString("base64url");
+    罐 = `${体}.${Buffer.from("旧签名").toString("base64url")}`;
+    expect(await 读否记忆(x.乙.id)).toEqual([]);
+    expect(await 记否(x.乙.id, x.客户.id, 号)).toBe(true);
+    expect(罐).not.toContain(".");
+    expect(await 读否记忆(x.乙.id)).toMatchObject([{ c: x.客户.id, kv: 号 }]);
   });
   it("「否」记忆 cookie 是密文：看不到客户 id / 号码；读得回；别人 / 改过 / 乱码一律当空", async () => {
     const x = await 现场();
