@@ -8,9 +8,7 @@ import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 }
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
-import { 看全部, 组员的客户 } from "@/lib/team-scope";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -89,17 +87,11 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   ]);
   // 别线的公海客户（P-公海-21，E-881 一；开关「公海按业务线」开着才生效，关着与没有这条一样）：只给客户名，联系人名、职位、号码都不出（不是打码）。
   // 本线、判不出线的照旧；自己负责的、自己是项目组员的客户按现有可见范围照显
-  const 别线客户 = new Set<string>();
-  if (await 公海按线开着()) {
-    const 候选 = [...new Set([...联系人们.map((c) => c.customerId), ...客户们.map((c) => c.id), ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : []))].filter((id) => 公海客户.has(id)))];
-    const 别 = (await 公海别线的(prisma, me, await 权限组织(), { 客户: 候选 })).客户.map((c) => c.id);
-    if (别.length) {
-      const 照显 = new Set(
-        (await 看全部(() => 分段查(别, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, OR: [{ salesOwnerId: me.id }, 组员的客户(me.id)] }, select: { id: true } })))).map((c) => c.id),
-      );
-      for (const id of 别) if (!照显.has(id)) 别线客户.add(id);
-    }
-  }
+  const 别线客户 = await 别线公海客户们(
+    me,
+    [...联系人们.map((c) => c.customerId), ...客户们.map((c) => c.id), ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : []))],
+    公海客户,
+  );
   const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行

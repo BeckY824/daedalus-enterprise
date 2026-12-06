@@ -1,0 +1,36 @@
+/**
+ * 「公海按业务线」开着时，哪些公海客户对这个人只给客户名（P-公海-21，E-881 一）：
+ * 别线的公海客户，且不是自己负责的、自己不是项目组员的。本线、判不出线、系统管理员、没设业务线的不在里面。
+ * 开关关着一律返回空集（与没有这条规矩之前一样）。全局搜索、首页 AI 工具共用这一份。
+ */
+import { prisma } from "../prisma";
+import { 公海按线开着 } from "./pool-by-line-switch";
+import { 公海别线的 } from "./pool-line-guard";
+import { 权限组织 } from "./org";
+import { 在公海的客户们 } from "./phone-mask";
+import type { 谁 } from "./permissions";
+import { 分段查 } from "../sql-chunk";
+import { 看全部, 组员的客户 } from "../team-scope";
+
+/** @param 公海内 候选里已知在公海的 id（给了就不再查一遍是否在公海） */
+export async function 别线公海客户们(me: 谁, 候选ids: readonly string[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  const 候选 = [...new Set(候选ids)];
+  if (!候选.length || !(await 公海按线开着())) return 出;
+  const 池 = 公海内 ? 候选.filter((id) => 公海内.has(id)) : [...(await 在公海的客户们(候选))];
+  if (!池.length) return 出;
+  const 别 = (await 公海别线的(prisma, me, await 权限组织(), { 客户: 池 })).客户.map((c) => c.id);
+  if (!别.length) return 出;
+  const 照显 = new Set(
+    (await 看全部(() => 分段查(别, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, OR: [{ salesOwnerId: me.id }, 组员的客户(me.id)] }, select: { id: true } })))).map((c) => c.id),
+  );
+  for (const id of 别) if (!照显.has(id)) 出.add(id);
+  return 出;
+}
+
+/** 只有用户 id 的入口（AI 工具）：读一下角色再判 */
+export async function 别线公海只给名(userId: string, 候选ids: readonly string[]): Promise<Set<string>> {
+  if (!候选ids.length || !(await 公海按线开着())) return new Set();
+  const me = (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
+  return 别线公海客户们(me, 候选ids);
+}
