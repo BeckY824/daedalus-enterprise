@@ -344,7 +344,8 @@ async function 规整企业资料(
 
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
-export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string): Promise<SaveCustomerResult> {
+export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string, 服务端号们?: readonly string[]): Promise<SaveCustomerResult> {
+  // 服务端号们：只给服务端内部调用（建档向导 / 首页 AI 建档把联系人上的号码交进来，名字放行要核本次提交的全部号码）；前端 action 的调用不会带，不信前端直交
   const me = await requireUser();
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
@@ -484,9 +485,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
   }
 
+  // 本次提交的号码（二次新建挡、名字放行 / 名字查重共用一组；P-挂靠-06）
+  const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...(服务端号们 ?? [])];
   // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
   if (企业版() && !改前) {
-    const 话 = await 二次新建挡号码(me, [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone], input);
+    const 话 = await 二次新建挡号码(me, 提交号们, input);
     if (话) return { ok: false, error: 话 };
   }
 
@@ -563,8 +566,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
   */
   // E-850：确认卡点过「不是同一客户」（24 小时内、撞的每位都点过）的，名字撞也放行；30 天二次新建挡上面已按号码照判
-  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school))) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
+  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school, 提交号们))) {
+    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口, 提交号们);
     if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
   }
 
