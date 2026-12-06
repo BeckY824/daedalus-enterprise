@@ -24,7 +24,7 @@ const 省略 = { ellipsis: true } as const;
  * 客户名、人名可能很长：表格固定列宽、单元格省略号，窄屏不横向溢出。
  * 下面接「重复咨询待补建」（UnbuiltCard，P-公海-15 后半）：不给看的人（销售等）整栏不出现
  */
-export default function AttachView({ 待批, 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] } }: { 待批: 待审批挂靠[]; 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏 }) {
+export default function AttachView({ 待批, 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] }, 只读天数 = 90 }: { 待批: 待审批挂靠[]; 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏; 只读天数?: number }) {
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
   /** 没办成的原因：就地写在那一行的操作格里（g.save：不弹顶部提示）；办成了这一行刷新后自己走 */
@@ -82,7 +82,7 @@ export default function AttachView({ 待批, 我的, 待补建 = { 管: null, �
 
   return (
     <div>
-      <PageHead title="挂靠申请" subtitle="挂靠已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 90 天失效）和下面的重复咨询待办、审批" />
+      <PageHead title="挂靠申请" subtitle={`挂靠已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 ${只读天数} 天失效）和下面的重复咨询待办、审批`} />
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <RepeatCards 栏={重复咨询} />
         <Card title="等我审批" size="small">

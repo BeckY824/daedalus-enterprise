@@ -19,7 +19,7 @@ export async function 跑出原因(fn: () => 做的结果 | Promise<做的结果
     if (r && typeof r === "object" && "ok" in r && !r.ok) return r.error?.trim() || 没说原因;
     return null;
   } catch (e) {
-    // 发版后老页面交的动作（lib/stale-deploy.ts）：Next 抛的是英文，换成「系统刚更新了，请刷新页面后再提交」；
+    // 发版后老页面交的动作（lib/stale-deploy.ts）：Next 抛的是英文，换成「页面已更新，请点上方刷新」；
     // 别的英文原文（生产构建里服务端出错那句、断网）也不给人看，换成中文、原文进日志（lib/action-error.ts，25C）
     return 给人看的错(e, 没说原因, "保存");
   }
