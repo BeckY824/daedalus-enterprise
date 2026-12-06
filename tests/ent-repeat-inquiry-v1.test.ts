@@ -179,6 +179,16 @@ describe("活跃支", () => {
     expect(await 扫重复咨询待办(new Date(T.getTime() + 300 * 分))).toEqual({ 提醒: 0, 超时: 0 });
     expect((await prisma.project.findUnique({ where: { id: x.项目.id } }))?.ownerId).toBe(x.负责人.id);
     await 等通知推完();
+    // 超时通知拆两条：上级收上级文案、负责人收负责人文案，各 1 条，不串
+    const 上条 = await prisma.entNotice.findMany({ where: { userId: x.销管.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
+    const 主条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
+    expect(上条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout:${t!.id}`]);
+    expect(上条[0].title + 上条[0].body).toContain("不用再选");
+    expect(上条[0].body).toContain("项目转让");
+    expect(主条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout-owner:${t!.id}`]);
+    expect(主条[0].body).toContain("你 90 分钟内没选");
+    expect(主条[0].body).toContain("直属上级");
+    expect(主条[0].body).not.toContain("不用再选");
   });
 
   it("负责人选「自己继续跟」/「邀请协同」后不再提醒、不再超时；只有负责人本人能选，选过不能再选", async () => {
