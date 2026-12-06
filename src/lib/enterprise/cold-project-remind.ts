@@ -28,7 +28,7 @@ export type 三选一结果行 = { 客户名: string; 负责人: string; 选择:
 export type 冷项目收件 = { 负责: 冷项目行[]; 上级: 冷项目行[]; 总管: 冷项目行[]; 待选: 冷项目行[]; 代管: 冷项目行[]; 结果: 三选一结果行[] };
 
 /** 算今天每个收件人该收的冷项目行（项目能力关着 / 没有冷项目 = 空 Map）。规则里没有冷项目那块（老记号）按默认 */
-export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在: Date, 上一遍?: Date): Promise<Map<string, 冷项目收件>> {
+export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在: Date, 上一遍: Date): Promise<Map<string, 冷项目收件>> {
   const 出 = new Map<string, 冷项目收件>();
   if (!能力(能力表.项目)) return 出;
   const 档 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
@@ -62,8 +62,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); return; }
     m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 }, 线: p.customer.bizLine });
   };
-  // 补发只认「上一遍提醒之后才驳回」的（每次驳回只补一次）；上一遍时刻由调用方按三态提醒水位给，没给退到 现在 - 24h
-  const 下限 = (上一遍 ?? new Date(现在.getTime() - 86_400_000)).getTime();
+  // 补发只认「上一遍提醒之后才驳回」的（每次驳回只补一次）；补发也要求卡片当前在显示（走到这里的才补）；上一遍时刻必传，由 tri-state-notice 一处按 上一遍时刻 / 水位日 / 现在 - 24h 兜底
+  const 下限 = 上一遍.getTime();
   const 刚驳回 = (id: string) => { const 记 = 驳回天.get(id)?.时刻.getTime(); return 记 !== undefined && 记 > 下限 && 记 <= 现在.getTime(); };
   for (const p of 项目们) {
     const 天 = 天们[p.id];

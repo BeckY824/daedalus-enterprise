@@ -293,6 +293,27 @@ describe("三选一：审查建议", () => {
     expect(await 待选行(人.乙, 187)).toEqual([待选话]);
   });
 
+  it("a6. 驳回夹在 08:00 和实际发出时刻之间（184 的 08:05，钟 08:10 才发）：184 补发、185 不再发", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 记冷轮(183);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: new Date(过(184).getTime() - 5 * 60_000) } });
+    await 记冷轮(184);
+    expect(await 待选行(人.乙, 184)).toEqual([待选话]);
+    await 记冷轮(185);
+    expect(await 待选行(人.乙, 185)).toEqual([]);
+  });
+
+  it("a7. 停机补跑：184 日 14:00 才跑、驳回在 184 日 10:00：184 补发一次、185 不重发", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 记冷轮(183);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: new Date(过(184).getTime() + 110 * 60_000) } });
+    const 补跑 = new Date(过(184).getTime() + 350 * 60_000);
+    await 跑到(补跑);
+    expect((await 冷行(人.乙, 补跑)).filter((l) => l.includes("需你处理"))).toEqual([待选话]);
+    await 记冷轮(185);
+    expect(await 待选行(人.乙, 185)).toEqual([]);
+  });
+
   it("b. 需你处理：出卡当天（180）一次，之后每满 7 天（187）一次，其余天不发", async () => {
     for (const [n, 要] of [[180, true], [181, false], [186, false], [187, true], [188, false], [194, true]] as const) {
       await 记冷轮(n);

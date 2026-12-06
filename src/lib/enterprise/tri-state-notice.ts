@@ -40,6 +40,8 @@ import { getBusiness } from "@/lib/business";
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
 export const 三态提醒水位键 = "entTriNoticeDay";
+/** Setting 里的上一遍时刻：和水位同处写，值是这一遍的 现在（快照，不是写入时刻）；补发冷项目驳回用它认「上一遍之后才驳回」 */
+export const 三态提醒时刻键 = "entTriNoticeAt";
 
 /** 北京时间过了 08:00 没 */
 export function 过了三态提醒时刻(现在: Date): boolean {
@@ -113,6 +115,7 @@ export async function 钟上三态提醒(现在: Date = new Date()): Promise<三
     });
   });
   await setSetting(三态提醒水位键, 今天);
+  await setSetting(三态提醒时刻键, 现在.toISOString());
   return 明细;
 }
 
@@ -181,9 +184,14 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     }
   }
   // 冷项目分档（M-公海-22 第 120 / 210 天）：并进同一人这一条汇总，不单发（M-公海-26）
-  // 上一遍提醒时刻 = 水位日（上一次发成的那天）的提醒时刻；没有水位退到 现在 - 24h；水位这时还没挪到今天（发完才写）
+  // 上一遍提醒时刻 = 上一遍的 现在（三态提醒时刻键）；读不到退水位日（上一次发成的那天）的提醒时刻；都没有退到 现在 - 24h。水位这时还没挪到今天（发完才写）
   const 水位日 = await getSetting<string>(三态提醒水位键);
-  const 上一遍 = 水位日 && 水位日 < 今天 ? new Date(`${水位日}T${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}:00+08:00`) : undefined;
+  const 记的 = await getSetting<string>(三态提醒时刻键);
+  const 记时 = 记的 ? new Date(记的) : null;
+  const 上一遍 =
+    水位日 && 水位日 < 今天 && 记时 && !Number.isNaN(记时.getTime()) ? 记时
+    : 水位日 && 水位日 < 今天 ? new Date(`${水位日}T${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}:00+08:00`)
+    : new Date(现在.getTime() - 86_400_000);
   const 冷 = await 冷项目分档(org, 规则, 现在, 上一遍);
   const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
