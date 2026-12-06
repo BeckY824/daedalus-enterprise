@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Input, Modal, Select, Space } from "antd";
+import { Alert, Button, Input, Modal, Select, Space, Typography } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行 } from "./handover-actions";
 
@@ -135,7 +135,10 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
         onOk={async () => { if (!线撤) return; const r = await 办(线撤, "撤回", 线撤理由); if (!r || r.ok !== false) set线撤(null); }}
         okButtonProps={{ disabled: !线撤理由.trim(), loading: !!线撤 && 忙 === 线撤.id }} destroyOnHidden>
         <p className="cu-ho-line-tip">撤回后客户仍归原负责人；理由会留痕，并通知发起人和接手方。</p>
+        {/* 随客户从线索公海带出的项目（公海项目）和「将回收」提醒不还原（P-转-59 六；服务端重建只还原原负责人名下随转的活） */}
+        <p><Typography.Text type="secondary">随客户带出的公海项目和提醒不还原</Typography.Text></p>
         <Input.TextArea aria-label="撤回理由" value={线撤理由} maxLength={200} rows={3} placeholder="写明撤回理由（必填）" onChange={(e) => set线撤理由(e.target.value)} />
+        {线撤 && 错[线撤.id] ? <div className="cu-ho-err" role="alert">{错[线撤.id]}</div> : null}
       </Modal>
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => { set改(null); set改错(""); }} onOk={改成}
         okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>

@@ -1756,6 +1756,7 @@ it("[P-转-59 三] 条线总管理：可撤的转让上有「撤回」，点开�
     const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让" });
     await 框.waitFor();
     const 确定 = 框.locator(".ant-modal-footer .ant-btn-primary");
+    expect(await 框.getByText("随客户带出的公海项目和提醒不还原").count()).toBe(1);
     expect(await 确定.isDisabled()).toBe(true);
     await 框.getByLabel("撤回理由").fill("   ");
     expect(await 确定.isDisabled()).toBe(true);

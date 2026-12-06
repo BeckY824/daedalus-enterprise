@@ -33,7 +33,7 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
-import { 接手方已有效沟通, 接手方在跟进话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
@@ -1860,21 +1860,27 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   if (!说明) return { ok: false, error: "撤回要写理由" };
   const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
   if (!判.ok) return { ok: false, error: 判.error };
+  // 同 撤销改负责人：动到负责人之前先钉住老签约（要在事务外）
+  await 钉住老签约();
   const 作废的待裁定: EntTransferObjection[] = [];
   let 在跟进 = false;
+  let 原人停用 = false;
   const 成了 = await 看全部(() => 查完再写(async (tx) => {
     作废的待裁定.length = 0;
     在跟进 = false;
+    原人停用 = false;
     // 判定后、进事务前发起人自撤又重转的：最近那条换负责人记录已不是判定时那条，撤回会删掉新的转让、按旧时刻算带走窗口，所以这里核同一条
     const 现最近 = await tx.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
     if (现最近?.id !== 判.记录id) return false;
     // 有效沟通在事务里再复查一次（判定后接手方刚记的）
     if (await 接手方已有效沟通(customerId, 判.接手方, 判.转让时刻, new Date(), tx)) { 在跟进 = true; return false; }
+    // 原负责人在职也在事务里复查（判定后刚停用的，不能把客户还给停用的人）
+    if (!(await tx.user.findFirst({ where: { id: 判.原负责人, active: true }, select: { id: true } }))) { 原人停用 = true; return false; }
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
     await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
     // 带过来的活和项目也还给原负责人（M-公海-48：撤销 = 没发生过）；第三方拿不到浏览器清单，服务端按 carriedFrom / 转让痕重建
-    const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻);
+    const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
     await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
     await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id);
     const 条件 = { customerId, operatorUserId: 判.发起人, toOwnerId: 判.接手方 };
@@ -1883,6 +1889,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     return true;
   }));
   if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
+  if (!成了 && 原人停用) return { ok: false, error: 原负责人停用话 };
   if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
