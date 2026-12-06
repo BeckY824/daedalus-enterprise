@@ -21,7 +21,7 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
-import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 记撞号确认, 窗内同号已推 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
 import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 能力 } from "@/lib/capability";
@@ -166,9 +166,9 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
  * 确认重复咨询 · 关着 dedup-trace（试验田）的那一路：凭据由服务端签、绑本人、24 小时内；凭据不够用，服务端再判一遍这位客户现在还用不用点
  * （进了公海 / 成了本人名下 / 我已在他的项目组 = 不用点）。是 → 走重复咨询分支（和开着时同一个）；否 → 理由必填，记在本人签名 cookie 里放行。两路都不写台账
  */
-async function 确认无台账(me: { id: string; name: string }, 凭据: string, 是: boolean, 理由: string | undefined, 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } | undefined): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+async function 确认无台账(me: { id: string; name: string }, 凭据: string, 是: boolean, 理由: string | undefined, 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } | undefined, 现在: Date = new Date()): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
   if (能力("dedup-trace")) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
-  const p = 验无台账凭据(凭据, me.id);
+  const p = 验无台账凭据(凭据, me.id, 现在);
   if (!p) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
   const 写理由 = (理由 ?? "").trim();
   if (!是 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
@@ -178,13 +178,12 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
     if (缺.length) return { ok: false, error: 材料没填话(缺) };
   }
   if (!是) {
-    if (!(await 记否(me.id, p.c, p.kv))) return { ok: false, error: "这次没记上，请刷新后重试" };
+    if (!(await 记否(me.id, p.c, p.kv, 现在))) return { ok: false, error: "这次没记上，请刷新后重试" };
     return { ok: true, 提示: "已记下「不是同一客户」，可以继续新建", 可新建: true };
   }
-  // 防重：同一人同一客户 10 分钟内已确认过（同一张凭据重复点、连点两下）不再推第二次、不重复通知负责人（开着时靠台账行的 repeatChoice 挡，这里没有台账行）
-  const 已确认 = await prisma.entRepeatEntry.findFirst({ where: { userId: me.id, customerId: p.c, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } }, select: { followUpId: true } });
-  if (已确认) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
-  const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, new Date(), 规整材料(材料));
+  // 防重：同一人同一客户同一号码 10 分钟内已确认过（同一张凭据重复点、连点两下）不再推第二次、不重复通知负责人（开着时靠台账行的 repeatChoice 挡，这里没有台账行）；换个号码不算重复
+  if (await 窗内同号已推(me.id, p.c, p.kv, 现在)) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
+  const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, 现在, { ...规整材料(材料), 号码: p.kv });
   for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
   return { ok: true, 提示: r.提示 };
 }

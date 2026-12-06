@@ -245,4 +245,51 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
     expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(1);
     expect(await prisma.entNotice.count({ where: { userId: x.负责人.id, kind: "重复咨询" } })).toBe(1);
   });
+  it("同一客户换个号码再确认：不被 10 分钟防重吞（同号才算重复）；时钟注入，期望按注入时刻算", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const 基 = new Date("2099-03-01T08:00:00Z").getTime();
+      vi.setSystemTime(基);
+      const x = await 现场();
+      await prisma.contact.create({ data: { name: "编的联系人二", phone: "13900139000", customerId: x.客户.id } });
+      还原 = 关着();
+      const 卡1 = await 查到卡(x.乙);
+      const 查2 = await 作为(x.乙, () => 查号码("手机号", "13900139000"));
+      if (!查2.ok || 查2.状态 !== "重复" || !查2.挂靠) throw new Error(`没出卡：${JSON.stringify(查2)}`);
+      const 卡2 = 查2.挂靠;
+      const 材料 = { 渠道: "电话", 原文: "又来问" };
+      expect(await 作为(x.乙, () => 确认重复咨询(卡1.撞号id!, true, undefined, 材料))).toMatchObject({ ok: true });
+      // 3 分钟后换号码：不是重复，照推
+      vi.setSystemTime(基 + 3 * 60_000);
+      const 通知前 = await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } });
+      expect(通知前).toBe(1);
+      const r2 = await 作为(x.乙, () => 确认重复咨询(卡2.撞号id!, true, undefined, 材料));
+      expect(r2).toMatchObject({ ok: true });
+      expect((r2 as { 提示: string }).提示).not.toContain("不用重复点");
+      await 等通知推完();
+      expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(2);
+      // 同号再点：仍被挡
+      const r3 = await 作为(x.乙, () => 确认重复咨询(卡2.撞号id!, true, undefined, 材料));
+      expect((r3 as { 提示: string }).提示).toContain("不用重复点");
+      expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(2);
+    } finally { vi.useRealTimers(); }
+  });
+  it("「否」记忆 cookie 是密文：看不到客户 id / 号码；读得回；别人 / 改过 / 乱码一律当空", async () => {
+    const x = await 现场();
+    const { 记否, 读否记忆 } = await import("@/lib/enterprise/dedup-off-pass");
+    expect(await 记否(x.乙.id, x.客户.id, 号)).toBe(true);
+    const 值 = 罐 as string;
+    expect(值).toBeTruthy();
+    for (const 看 of [值, Buffer.from(值, "base64url").toString("utf8"), Buffer.from(值.split(".")[0] ?? "", "base64url").toString("utf8")]) {
+      expect(看).not.toContain(x.客户.id);
+      expect(看).not.toContain(号);
+    }
+    expect(await 读否记忆(x.乙.id)).toMatchObject([{ c: x.客户.id, kv: 号 }]);
+    expect(await 读否记忆(x.丙.id)).toEqual([]);
+    const 坏 = `${值.slice(0, 30)}${值[30] === "A" ? "B" : "A"}${值.slice(31)}`;
+    罐 = 坏;
+    expect(await 读否记忆(x.乙.id)).toEqual([]);
+    罐 = "乱码.乱码";
+    expect(await 读否记忆(x.乙.id)).toEqual([]);
+  });
 });
