@@ -24,6 +24,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 正在切换视图 } from "./view-as";
 import { 通知文字打码 } from "./notice-mask";
+import { 通知文字显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 推送先后 } from "./notice-kinds";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
@@ -186,7 +187,7 @@ async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
   const 抢 = await prisma.entNotice.updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
   if (抢.count !== 1) return;
   try {
-    await 发(c, 收, { 标题: 通知文字打码(r.title), 正文: 通知文字打码(r.body), 链接: 完整链接(r.link), uuid: r.id });
+    await 发(c, 收, { 标题: 通知文字打码(通知文字显示(r.title)), 正文: 通知文字打码(通知文字显示(r.body)), 链接: 完整链接(r.link), uuid: r.id });
     await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "已推", feishuError: null, feishuAt: new Date() } });
   } catch (e) {
     const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;

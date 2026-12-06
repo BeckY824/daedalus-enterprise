@@ -12,6 +12,7 @@ import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
 import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请 } from "@/app/(app)/notice-actions";
 import type { 通知行 } from "@/lib/enterprise/notify";
+import { 通知文字显示, 通知种类显示 } from "@/lib/enterprise/notice-display";
 import { 去放弃参数, 放弃后要离开 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -131,7 +132,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   const 拉 = useCallback(async () => {
     try {
       const r = await 读我的通知();
-      set行们(r.行们);
+      // 库里存的 kind「挂靠」和旧文案不改，显示时过一遍（notice-display.ts）
+      set行们(r.行们.map((x) => ({ ...x, kind: 通知种类显示(x.kind), title: 通知文字显示(x.title), body: 通知文字显示(x.body) })));
       set未读(r.未读);
     } catch {
       set行们((原) => 原 ?? []);
