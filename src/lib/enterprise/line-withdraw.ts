@@ -14,6 +14,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 算市场转客户 } from "./market-transfer";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 删被撤的换负责人记录 } from "@/lib/owner-log-db";
+import { 能力 } from "@/lib/capability";
 import { 权限组织 } from "./org";
 import { 条线的线 } from "./line-viewer";
 import { 是有效沟通 } from "./reply-notice";
@@ -95,6 +96,7 @@ export async function 线撤交接不能(me: { id: string }, h: { kind: string; 
  */
 export async function 详情页撤回入口(me: { id: string }, customerId: string, 最近kind: string | undefined, 现在: Date = new Date()): Promise<{ 可撤: boolean; 原因?: string } | null> {
   if (最近kind !== "assign") return null;
+  if (!能力("customer-pool")) return null; // 与动作 条线撤回转让 同一判断：能力关时不摆入口
   const org = await 权限组织();
   if (!org || !条线的线(org, me.id)) return null;
   const 判 = await 能撤回的转让(me, customerId, undefined, 现在);

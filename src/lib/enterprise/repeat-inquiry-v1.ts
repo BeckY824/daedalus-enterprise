@@ -57,7 +57,7 @@ export function 去格式(值: string): string {
  * 批准时刻在 30 天内（同 判二次新建 的有效期）；驳回 / 待审批不算，别人的批准不算
  */
 export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!企业版() || !号值) return false;
+  if (!能力("dedup-trace") || !号值) return false;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
   return !!g;
