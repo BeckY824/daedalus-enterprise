@@ -1994,6 +1994,7 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
       const 批 = p.ownerId === me.id && !p.pooledAt && !申请已过期(有.createdAt);
       const 申请于 = 有.createdAt.getTime();
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: 批 ? "JOINED" : 发邀请 ? "INVITED" : "JOINED", invitedById: me.id, createdAt: new Date() } });
+      if (!批 && !负责人拉) 组员拉 = { 项目: p.id, 名: p.name, 负责人: p.ownerId, 谁: uid }; // 组员拉申请人也要告诉负责人（P-组员-01）
       return 批 ? { ok: true as const, 批申请于: 申请于 } : { ok: true as const };
     }
     if (有) return { ok: false as const, error: 有.inviteStatus === "INVITED" ? "已经邀请过这位了，等对方同意" : "这位已经在项目组里了" };
