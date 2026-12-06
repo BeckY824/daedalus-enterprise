@@ -48,7 +48,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
               <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>我自己继续跟</Button>
             </InlineConfirm>
             <Select
-              size="small" showSearch optionFilterProp="label" placeholder="邀请项目组员协同" className="rc-invite-sel" value={邀请选[r.id]}
+              size="small" showSearch optionFilterProp="label" placeholder="邀请组员协同" className="rc-invite-sel" value={邀请选[r.id]}
               options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
             />
             <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id} onClick={() => void 跑(r.id, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
