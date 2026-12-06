@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 /**
  * 飞书开放平台事件订阅回调（5.3 / 5.1）：
- *   - 验签（Setting entConn.feishu 的 encryptKey / verificationToken 或环境变量兜底；未配 503）
+ *   - 验签（Setting entConn.feishu 的 encryptKey / verificationToken，不读环境变量；未配 503）
  *   - url_verification 原样返回 challenge
  *   - 事件按 event_id 幂等写入 InboundCommunicationIngest，只落库不处理
  */
