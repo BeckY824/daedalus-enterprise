@@ -56,23 +56,23 @@ describe("订单在推不回收（E-907 只订单豁免）", () => {
   };
 
   it("名下有订单项目的到期客户不收；商机、线索项目的到期照收；订单结束后成交客户按 365 天走、不当场进公海", async () => {
-    const [订单客户, 商机客户, 线索客户, 丢单客户] = [await 客户(1), await 客户(2), await 客户(3), await 客户(4)];
+    const [订单客户, 商机客户, 线索客户, 成交客户] = [await 客户(1), await 客户(2), await 客户(3), await 客户(4)];
     await 项目(订单客户, "订单");
     await 项目(商机客户, "商机");
     await 项目(线索客户, "线索");
-    const 丢 = await 项目(丢单客户, "订单");
-    await 走到待回收([订单客户, 商机客户, 线索客户, 丢单客户]);
+    const 成交项目 = await 项目(成交客户, "订单");
+    await 走到待回收([订单客户, 商机客户, 线索客户, 成交客户]);
     await 扫(212);
     expect(await 在公海([订单客户])).toBe(0);
     expect(await 在公海([商机客户])).toBe(1); // E-907：商机不再豁免
     expect(await 在公海([线索客户])).toBe(1);
-    expect(await 在公海([丢单客户])).toBe(0); // 订单还在推
-    await prisma.project.update({ where: { id: 丢.id }, data: { result: "成交" } });
+    expect(await 在公海([成交客户])).toBe(0); // 订单还在推
+    await prisma.project.update({ where: { id: 成交项目.id }, data: { result: "成交" } });
     await 扫(213);
     expect((await 钟(订单客户))!.state).toBe("活跃");
     // 订单结束 = 成交成立：成交客户的活跃段 365 天不变（E-907 不动成交 365），不当场待回收 / 进公海
-    expect((await 钟(丢单客户))!.state).toBe("活跃");
-    expect(await 在公海([丢单客户])).toBe(0);
+    expect((await 钟(成交客户))!.state).toBe("活跃");
+    expect(await 在公海([成交客户])).toBe(0);
     expect(await 在公海([订单客户])).toBe(0);
   });
 
@@ -84,7 +84,11 @@ describe("订单在推不回收（E-907 只订单豁免）", () => {
     await 扫(212);
     expect(await 在公海([c])).toBe(0);
     expect((await 钟(c))!.state).toBe("活跃");
-    expect((await 钟(d))!.state).not.toBe("活跃"); // 商机照常计时（同事负责的会被挡在待回收，等总管理裁决，不一定进公海）
+    const 钟d = (await 钟(d))!;
+    expect(钟d.state).not.toBe("活跃");
+    expect(钟d.state).toBe("待回收");
+    expect(钟d.blocked).toBe(true);
+    expect(await 在公海([d])).toBe(0); // 商机照常计时（同事负责的会被挡在待回收，等总管理裁决，不一定进公海）
   });
   it("订单结束（改节点写留痕）：结束当天算推进、钟归零回活跃，成交客户按 365 天活跃段走，之后照沉睡 → 即将回收 → 提醒发完才进公海", async () => {
     const c = await 客户(5);
@@ -95,7 +99,7 @@ describe("订单在推不回收（E-907 只订单豁免）", () => {
     await prisma.project.update({ where: { id: p.id }, data: { result: "成交" } });
     await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 人A, at: 第(213), fromPhase: "订单", fromNode: "明确需求", toPhase: "订单", toNode: "明确需求", toResult: "成交", kind: "node" } });
     await 扫(213);
-    expect((await 钟(c))!.state).toBe("活跃"); // 丢单日钟归零，不是当场待回收 / 进公海
+    expect((await 钟(c))!.state).toBe("活跃"); // 订单结束日钟归零，不是当场待回收 / 进公海
     await 扫(213 + 300);
     expect((await 钟(c))!.state).toBe("活跃"); // 成交客户活跃段 365 天
     await 扫(213 + 365);
