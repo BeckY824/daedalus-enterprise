@@ -598,10 +598,10 @@ export default function ProjectsView({
           <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear value={f.node || undefined} onChange={(v?: string | null) => apply({ node: v ?? "" })} options={进程选项} popupMatchSelectWidth={false} />
         ),
       },
-      // 待认领（E-885）：企业版默认外露；选项 全部 / 待认领 / 待认领超 14 天，地址栏 pc=1 / pc=14；可见范围沿用项目页（销售看自己的，销售管理看自己和下属的）
-      ...(企业版
+      // 待认领（E-885）：企业版项目页（/projects）默认外露，新线索页、客户页看板、市场客户页筛选行已满不摆（地址栏 pc 照样认）；一行放不下先收进「更多筛选」；选项 全部 / 待认领 / 待认领超 14 天，地址栏 pc=1 / pc=14；可见范围沿用项目页（销售看自己的，销售管理看自己和下属的）
+      ...(企业版 && 切换进筛选
         ? [{
-            键: "pc", 名: 待认领筛名, 宽: 150, 默认外露: true, 挤: 换回客户列表 || 切换进筛选, 有值: !!f.pc,
+            键: "pc", 名: 待认领筛名, 宽: 150, 默认外露: true, 挤: true, 有值: !!f.pc,
             渲染: (style: CSSProperties) => (
               <FilterSelect style={style} aria-label={待认领筛名} value={f.pc || ""} onChange={(v: string) => apply({ pc: v })} options={待认领筛选项.map((o) => ({ ...o }))} popupMatchSelectWidth={false} />
             ),
