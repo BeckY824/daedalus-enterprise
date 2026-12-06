@@ -136,6 +136,8 @@ export const 不同步表 = [
   "EntRepeatTodo", "EntRepeatCreateGate", "EntRepeatEntry",
   // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：企业版服务端入站流水，不走团队同步
   "InboundCommunicationIngest",
+  // 企业版 AI 点数计费（P2-L1，迁移 20261205150001 等）：额度账、冻结、结算、退回、充值码都在企业版这一台服务器记账，不走团队同步
+  "EntCreditAccount", "EntCreditGrant", "EntCreditHold", "EntCreditSettle", "EntCreditRefund", "EntCreditCode",
 ] as const;
 
 /**
@@ -214,6 +216,10 @@ export const 指向人的列: [string, string][] = [
   ["EntDupeHit", "ownerId"],
   ["EntDupeHit", "approverId"],
   ["EntDupeHit", "decidedById"],
+  // 企业版 AI 点数计费（P2-L1）：冻结 / 结算 / 退回的调用人，不建外键
+  ["EntCreditHold", "userId"],
+  ["EntCreditSettle", "userId"],
+  ["EntCreditRefund", "userId"],
   // 企业版扫库检测（2026-11-27，迁移 178）：查询人、被查的人、通知收件人，不建外键
   ["EntScanQuery", "userId"],
   ["EntScanTrigger", "userId"],
