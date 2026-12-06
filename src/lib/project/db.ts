@@ -51,6 +51,7 @@ import { 项目们撤培育计划 } from "./nurture-plan";
 import { 读团队 } from "../sync/client";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
+import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
 import { 记沟通编号 } from "./followup-meta";
 import { 下一步文字上限 } from "./project-fields";
@@ -2021,6 +2022,8 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
 
 /** 企业版：被邀请的人回邀请。只有本人能回、只回还在等的；同意 = 进组（JOINED），拒绝 = DECLINED（负责人那边看得到「没接受」，能再邀） */
 export async function 回邀请(me: 谁, memberId: string, 同意: boolean): Promise<结果 & { projectId?: string }> {
+  // 切换视图（总管在看别人视角）是只读预览，本人回应不能替被看的人写库
+  if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   return 查完再写(async (tx) => {
     // 同意前看不到项目（团队范围里只算 JOINED 的组员），这一行按 id 取、只认本人
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { id: true, userId: true, projectId: true, inviteStatus: true } }));
@@ -2069,6 +2072,7 @@ export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
 export async function 申请入组(me: 谁, projectId: string): Promise<(结果 & { 负责人?: string; 项目名?: string; 申请于?: number })> {
   if (!企业版()) return { ok: false, error: "入组申请是企业版的功能" };
+  if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const org = await 权限组织();
   if (!org || !有教练身份(me, org)) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
   const r = await 查完再写(async (tx) => {
