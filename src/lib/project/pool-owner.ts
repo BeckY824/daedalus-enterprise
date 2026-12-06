@@ -51,15 +51,13 @@ export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "pro
       const { projectId, ...快照 } = m;
       按项目.set(projectId, [...(按项目.get(projectId) ?? []), 快照]);
     }
-    if (!按项目.size) {
-      await 看全部(() => tx.projectMember.deleteMany({ where: { projectId: { in: 这批 } } }));
-      continue;
+    if (按项目.size) {
+      const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
+      await tx.auditLog.createMany({ data: [...按项目].map(([projectId, 组员]) => ({
+        userId: 操作人, userName: 名, action: 清组员快照, entity: "Project", entityId: projectId,
+        summary: `项目进公海，清掉 ${组员.length} 位组员`, detail: JSON.stringify(组员),
+      })) });
     }
-    const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
-    await tx.auditLog.createMany({ data: [...按项目].map(([projectId, 组员]) => ({
-      userId: 操作人, userName: 名, action: 清组员快照, entity: "Project", entityId: projectId,
-      summary: `项目进公海，清掉 ${组员.length} 位组员`, detail: JSON.stringify(组员),
-    })) });
     await 看全部(() => tx.projectMember.deleteMany({ where: { projectId: { in: 这批 } } }));
   }
 }
