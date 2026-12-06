@@ -337,13 +337,14 @@ describe("能力注册表 dedup-trace（底线层，P2-L3g）：无授权文件�
       expect(await prisma.entDupeHit.count()).toBe(1);
     } finally { 还原(); }
   });
-  it("试验田授权 + 开关关：只是不留台账（撞号id 为空），查重露出照旧", async () => {
+  it("试验田授权 + 开关关：只是不留台账（撞号id 换成无台账凭据、确认卡照出），查重露出照旧", async () => {
     const x = await 现场();
     const 还1 = 注入授权读取(() => 试验田);
     const 还2 = 注入开关读取((k) => (k === "dedup-trace" ? false : undefined));
     try {
       const r = await 作为(x.乙, () => 撞上客户(x.乙.id, null, "手机号", "13800138000", x.客户.id));
-      expect(r).toMatchObject({ 撞号id: null, 负责人: { 姓名: "小甲" } });
+      expect(r?.撞号id).toMatch(/^off\./);
+      expect(r).toMatchObject({ 负责人: { 姓名: "小甲" } });
       expect(await prisma.entDupeHit.count()).toBe(0);
     } finally { 还2(); 还1(); }
   });
