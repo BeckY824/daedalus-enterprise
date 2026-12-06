@@ -57,6 +57,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -1886,7 +1887,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
  */
 export async function 条线撤回转让(customerId: string, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "没有这个功能" };
+  if (!能力("customer-pool")) return { ok: false, error: "没有这个功能" };
   const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
   if (!说明) return { ok: false, error: "撤回要写理由" };
   const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
