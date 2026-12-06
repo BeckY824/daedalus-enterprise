@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * E-905 守卫：用户能看到的文案里不再出现「挂靠」，指这一页叫「重复客户处理」。
+ * P-界面-77 / E-905 守卫：用户能看到的文案里不再出现「挂靠」，指这一页叫「重复客户处理」。
  * 范围（全仓字面量误报太多：联系人「挂靠」是另一个功能、数据库值 / 通知 key / 注释都不改）：
  *   1. src/lib/enterprise/repeat-inquiry-v1.ts 里所有 notify 调用
  *   2. src/lib/enterprise/attach-approval.ts 里所有 notify / 记或发 的 title / body 字符串
