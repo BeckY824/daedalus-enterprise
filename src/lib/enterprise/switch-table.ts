@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge"
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line"
   | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste";
@@ -173,6 +173,11 @@ export const 开关表: readonly 开关定义[] = [
     影响: "全员的客户（市场成员名下的不计时）", when: "打开当下就计时，几分钟内建好状态，当天就发提醒", 默认: false,
     危: "打开当下就给全部客户计时，几分钟内建好沉睡 / 即将回收状态，当天就发提醒",
     off: "关掉后不再按客户计时，不再发沉睡、即将回收的提醒，到期的客户也不会自动进公海" },
+
+  { k: "pool_by_line", g: "pool", 名: "公海按业务线", alias: "公海 业务线 内贸 外贸 别线 搜索 只给名字 跨线",
+    what: "开着：别线公海客户在全局搜索里只显示客户名，联系人名、职位、号码都不显示；本人负责、项目组员、本线、判不出线的照旧显示。关着时和现在完全一样。",
+    影响: "销售、销售管理、条线总管理（系统管理员不受限）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后全局搜索回到现在的样子，别线公海客户的联系人也照旧能搜到" },
 
   { k: "feishu_push", g: "link", 名: "飞书推送", tab: "org", 找: "通讯录同步", 位: "组织架构 → 通讯录同步 → 飞书", alias: "飞书 通知 消息 机器人 手机",
     what: "开着：铃铛里的每条通知也通过飞书机器人发给本人（要用飞书登录或同步过通讯录）。",
