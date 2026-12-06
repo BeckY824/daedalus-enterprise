@@ -299,7 +299,7 @@ export function ProjectEditModal({
  * 企业版（10-26）= 发邀请，对方在项目列表上点同意才进组；没接受的可以再邀一次；组长 = 项目负责人
  */
 export function ProjectTeamCard({
-  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 企业版 = false, 组长, 能申请 = false, 申请中 = false, 待批,
+  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 企业版 = false, 组长, 能申请 = false, 申请中 = false, 被邀请 = false, 待批,
 }: {
   projectId: string;
   组员们: 组员[];
@@ -316,6 +316,8 @@ export function ProjectTeamCard({
   /** 销售教练可点「申请入组」；申请中 = 已交、等负责人批（12-03） */
   能申请?: boolean;
   申请中?: boolean;
+  /** 负责人已邀请我：不给申请按钮，提示去同意（项目列表顶上或通知里） */
+  被邀请?: boolean;
   /** 等批的入组申请（只有能改组员的人拿得到）：名单上方一行一条，同意 / 拒绝 */
   待批?: { id: string; name: string; createdAt: string }[];
 }) {
@@ -462,6 +464,9 @@ export function ProjectTeamCard({
         </div>
       )}
       {话?.行 === "加" && <div role="alert" className="cd-task-err">{话.话}</div>}
+      {被邀请 && (
+        <div className="pd-team-add"><span style={灰字}>项目负责人已经邀请你了，在项目列表顶上或通知里点「同意」就进组</span></div>
+      )}
       {/* 销售教练（含叠在别的角色上的）：看得到、不在组的项目上申请入组，负责人收到通知后批（12-03） */}
       {能申请 && (
         <div className="pd-team-add">

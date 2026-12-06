@@ -191,6 +191,8 @@ export type 项目详情 = {
   /** 教练申请入组（12-03）：我是销售教练、看得到这个项目、还不在组（项目组卡摆「申请入组」）；申请中 = 已交、等负责人批 */
   能申请入组?: boolean;
   我申请中?: boolean;
+  /** 负责人已邀请我、还没回：不显示「申请入组」，提示去同意邀请 */
+  我被邀请?: boolean;
   /** 等负责人批的入组申请（没过期的；只有能改组员的人拿得到） */
   待批申请?: { id: string; name: string; createdAt: string }[];
   /** 企业版组织规则里改过的出口叫法（设置 → 项目 → 阶段规则）；别的版本是空的 */
@@ -2021,7 +2023,7 @@ export default function ProjectDetail({
       )}
     </Card>
   );
-  const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} 能申请={!!p.能申请入组} 申请中={!!p.我申请中} 待批={p.待批申请} />;
+  const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} 能申请={!!p.能申请入组} 申请中={!!p.我申请中} 被邀请={!!p.我被邀请} 待批={p.待批申请} />;
   const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑}  />;
   const 变更卡 = (
     // 设计语言 D5 · M11-a：折叠的卡都写条数（卡片改进：条数灰字，ProjectFold 计数题）
