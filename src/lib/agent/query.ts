@@ -930,6 +930,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
   const 列 = f.列;
   if ((f.型 === "人" || f.型 === "部门") && c.值 != null) {
     const 型 = f.型;
+    // 上界（P2029 核对）：值是人 / 部门的名字，映射到账号 / 部门 id，正常 ≤ 全部账号数（≤59）/ 部门数，不会过 999；不改逻辑
     const ids = (Array.isArray(c.值) ? c.值 : [String(c.值)]).flatMap((v) => 映射?.[型].get(v) ?? []);
     return c.运算 === "不等于" ? { OR: [{ [列]: { notIn: ids } }, { [列]: null }] } : { [列]: { in: ids } };
   }
