@@ -160,7 +160,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
     const 线 = !管 && org ? 条线的线(org, me.id) : null;
     const 本线待生效 = 线
-      ? (await prisma.entHandover.findMany({ where: { status: 待确认, kind: "转让", toUserId: { not: me.id }, byUserId: { not: me.id } }, orderBy: { createdAt: "desc" }, take: 50 })).filter((h) => org!.成员.get(h.byUserId)?.line === 线)
+      ? (await 分段查([...org!.成员].filter(([id, m]) => m.line === 线 && id !== me.id).map(([id]) => id), (段) => prisma.entHandover.findMany({ where: { status: 待确认, kind: "转让", toUserId: { not: me.id }, byUserId: { in: 段 } }, orderBy: { createdAt: "desc" }, take: 50 }))).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50)
       : [];
     const 已有 = new Set([...给我的, ...其余].map((h) => h.id));
     const 行 = [...给我的, ...其余.filter((h) => !(h.status === 待确认 && h.toUserId === me.id)), ...本线待生效.filter((h) => !已有.has(h.id))];

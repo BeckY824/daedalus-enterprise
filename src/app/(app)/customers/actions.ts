@@ -33,7 +33,7 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
-import { 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { 接手方已有效沟通, 接手方在跟进话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
@@ -1859,10 +1859,17 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
   if (!说明) return { ok: false, error: "撤回要写理由" };
   const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
-  if (!判.ok) return 判;
+  if (!判.ok) return { ok: false, error: 判.error };
   const 作废的待裁定: EntTransferObjection[] = [];
+  let 在跟进 = false;
   const 成了 = await 看全部(() => 查完再写(async (tx) => {
     作废的待裁定.length = 0;
+    在跟进 = false;
+    // 判定后、进事务前发起人自撤又重转的：最近那条换负责人记录已不是判定时那条，撤回会删掉新的转让、按旧时刻算带走窗口，所以这里核同一条
+    const 现最近 = await tx.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
+    if (现最近?.id !== 判.记录id) return false;
+    // 有效沟通在事务里再复查一次（判定后接手方刚记的）
+    if (await 接手方已有效沟通(customerId, 判.接手方, 判.转让时刻, new Date(), tx)) { 在跟进 = true; return false; }
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
     await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
@@ -1875,6 +1882,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被条线总管理撤回，异议作废" } });
     return true;
   }));
+  if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
   if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
