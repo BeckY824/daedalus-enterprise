@@ -2050,7 +2050,8 @@ model EntScanTrigger {
 /// 一张表按 kind 分。默认值由 lib/enterprise/dict.ts 第一次读时补上（迁移不许 INSERT），只停用不删。
 /// 只给选项、不设必填；谁能改同项目字典（「后台设置谁能改」的字典一行）
 /// 企业版渠道投入（2026-10-29，迁移 071）：一条一笔。渠道负责人、管理员、设置里勾了「录入渠道投入」的角色能录。
-/// 总投入产出比 = 累计成交 ÷ 投入合计，口径在 lib/enterprise/channel-stats.ts
+/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 lib/enterprise/channel-stats.ts 的 消耗投入 / 算产出比。
+/// kind（迁移 20261203040100）：消耗或充值。老行加列后都是消耗，现有产出比、合计不变。
 model EntChannelInvest {
   id        String   @id @default(cuid())
   channelId String
@@ -2064,6 +2065,8 @@ model EntChannelInvest {
   /// 谁录的。不建外键
   userId    String
   createdAt DateTime @default(now())
+  /// 消耗或充值。不填 = 消耗。产出比和投入合计只数消耗
+  kind      String   @default("消耗")
 
   @@index([channelId, date])
 }
