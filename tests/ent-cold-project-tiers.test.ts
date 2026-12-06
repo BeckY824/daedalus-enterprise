@@ -69,7 +69,7 @@ describe("冷项目分档提醒", () => {
     const 行 = await 冷行(人.甲, 120);
     expect(行).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
     expect(await 冷行(人.总内, 120)).toEqual([]);
-    expect(await 冷行(人.乙, 120)).toEqual([]);
+    expect(await 冷行(人.乙, 120)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
     expect((await 当天汇总(人.甲, 120))[0].title).toContain("1 个冷项目久没动静（抄送你）");
   });
 
@@ -110,5 +110,50 @@ describe("冷项目分档提醒", () => {
     await 跑(120);
     expect(await 冷行(人.甲, 120)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
     expect(await 冷行(人.乙, 120)).toEqual([]);
+  });
+
+  it("负责人行：第 89 天不发，第 90 天（含端点）发，每天都在", async () => {
+    await 跑(89);
+    expect(await 冷行(人.乙, 89)).toEqual([]);
+    await 跑(90);
+    expect(await 冷行(人.乙, 90)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+    expect(await 冷行(人.甲, 90)).toEqual([]);
+    await 跑(91);
+    expect(await 冷行(人.乙, 91)).toHaveLength(1);
+  });
+
+  it("负责人行：天数取配置（标冷改 60，第 60 天就发，文案写 60）", async () => {
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(过(-1)) }, 三态: { ...默认三态规则, 开: true, 冷项目: { ...默认三态规则.冷项目, 标冷: 60 } } });
+    await 跑(60);
+    expect(await 冷行(人.乙, 60)).toEqual(["「客户甲」有 1 个冷项目超过 60 天没动静，记一条沟通或推进节点即可"]);
+  });
+
+  it("负责人行：同一客户两个冷项目合一行", async () => {
+    await prisma.project.create({ data: { name: "线索二", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
+    await 跑(90);
+    expect(await 冷行(人.乙, 90)).toEqual(["「客户甲」有 2 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+  });
+
+  it("负责人行：清冷后不发（第 89 天挂项目的沟通，第 90 天起算 1 天）", async () => {
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(89), createdAt: 过(89), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    await 跑(90);
+    expect(await 冷行(人.乙, 90)).toEqual([]);
+  });
+
+  it("负责人行：负责人停用不发（上级行照旧）", async () => {
+    await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await 跑(120);
+    expect(await 冷行(人.乙, 120)).toEqual([]);
+    expect(await 冷行(人.甲, 120)).toHaveLength(1);
+  });
+
+  it("负责人同时是上级：只出最高一档（第 120 天只有抄送行，没有负责人行）", async () => {
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    await prisma.entMember.update({ where: { userId: 人.总内 }, data: { managerId: null } });
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "director" } });
+    await 跑(210);
+    const 行 = await 冷行(人.乙, 210);
+    expect(行).toHaveLength(1);
+    expect(行[0]).toContain("需裁决");
   });
 });

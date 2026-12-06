@@ -72,17 +72,17 @@ const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", 
 type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算 };
 
 /** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
-export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 抄上级: number; 推总管理: number } }): { title: string; body: string } {
+export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 标冷: number; 抄上级: number; 推总管理: number } }): { title: string; body: string } {
   const 数 = new Map<今天提醒["事由"], number>();
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
   const 冷数 = (行们: readonly 冷项目行[]) => 行们.reduce((a, x) => a + x.数, 0);
-  const 冷上 = 冷?.收.上级 ?? [], 冷总 = 冷?.收.总管 ?? [];
-  const title = `客户三态提醒：${[...类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`), ...(冷上.length ? [`${冷数(冷上)} 个冷项目久没动静（抄送你）`] : []), ...(冷总.length ? [`${冷数(冷总)} 个冷项目需裁决`] : [])].join("、")}`;
+  const 冷负 = 冷?.收.负责 ?? [], 冷上 = 冷?.收.上级 ?? [], 冷总 = 冷?.收.总管 ?? [];
+  const title = `客户三态提醒：${[...类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`), ...(冷负.length ? [`${冷数(冷负)} 个冷项目没动静`] : []), ...(冷上.length ? [`${冷数(冷上)} 个冷项目久没动静（抄送你）`] : []), ...(冷总.length ? [`${冷数(冷总)} 个冷项目需裁决`] : [])].join("、")}`;
   const 排 = [...条们].sort((a, b) => 类顺序.indexOf(a.事由) - 类顺序.indexOf(b.事由));
   const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   if (冷) {
-    const 冷行 = [...冷总.map((x) => 冷项目行文字(x, "总管", org名, 冷.天数)), ...冷上.map((x) => 冷项目行文字(x, "上级", org名, 冷.天数))];
+    const 冷行 = [...冷总.map((x) => 冷项目行文字(x, "总管", org名, 冷.天数)), ...冷上.map((x) => 冷项目行文字(x, "上级", org名, 冷.天数)), ...冷负.map((x) => 冷项目行文字(x, "负责", org名, 冷.天数))];
     行.push(...冷行.slice(0, 30));
     if (冷行.length > 30) 行.push(`……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
   }
