@@ -12,7 +12,9 @@ import {
 } from "@/lib/enterprise/channel-stats";
 import { 算分期统计, 算看板底数, 算看板, type 看板项目, type 看板投入 } from "@/lib/enterprise/channel-dash";
 
-const 日 = (s: string) => new Date(`${s}T00:00:00`);
+/** 固定取「明年 1 月」（31 天、不跨月），不写死日历年份；用例里的日子都是它的第几天 */
+const 明年 = new Date().getFullYear() + 1;
+const 一月 = (d: number) => new Date(明年, 0, d);
 const 项 = (channelId: string | null, phase: string, amount = 0, currency = "CNY", result: string | null = null): 统计用项目 => ({ channelId, phase, result, amount, currency });
 
 /** 改动前的口径：投入不看种类，全部加进合计 */
@@ -21,10 +23,10 @@ function 改动前投入(行: { amount: number; currency: string; channelId: str
 }
 
 describe("老数据守卫：没标种类和全部标成消耗，数字逐个相等", () => {
-  const 今天 = 日("2099-01-29");
+  const 今天 = 一月(29);
   const 渠道们 = [
-    { id: "a", createdAt: 日("2099-01-01"), endDate: null },
-    { id: "b", createdAt: 日("2099-01-20"), endDate: 日("2099-01-25") },
+    { id: "a", createdAt: 一月(1), endDate: null },
+    { id: "b", createdAt: 一月(20), endDate: 一月(25) },
   ];
   const 项目们 = [
     项("a", "线索"),
@@ -38,9 +40,9 @@ describe("老数据守卫：没标种类和全部标成消耗，数字逐个相�
   ];
   // 和 channel-stats.test.ts 同一份老样例：没有 kind
   const 老投入: 统计用投入[] = [
-    { channelId: "a", amount: 300, currency: "CNY", date: 日("2099-01-10") },
-    { channelId: "a", amount: 100, currency: "CNY", date: 日("2099-01-11") },
-    { channelId: "b", amount: 10, currency: "CNY", date: 日("2099-01-21") },
+    { channelId: "a", amount: 300, currency: "CNY", date: 一月(10) },
+    { channelId: "a", amount: 100, currency: "CNY", date: 一月(11) },
+    { channelId: "b", amount: 10, currency: "CNY", date: 一月(21) },
   ];
   const 标消耗 = 老投入.map((x) => ({ ...x, kind: "消耗" }));
 
@@ -75,7 +77,7 @@ describe("老数据守卫：没标种类和全部标成消耗，数字逐个相�
 
     const 板行: 看板项目[] = 项目们.filter((p) => p.channelId).map((p) => ({
       channelId: p.channelId, phase: p.phase, result: p.result, amount: p.amount, currency: p.currency,
-      createdAt: 日("2099-01-05"), 判定: null, 节点们: [],
+      createdAt: 一月(5), 判定: null, 节点们: [],
     }));
     const 板投入: 看板投入[] = 老投入.map((x) => ({ channelId: x.channelId, amount: x.amount, currency: x.currency, date: x.date ?? 今天 }));
     const 底前 = 算看板底数(["a", "b"], 板行, 板投入, 今天);
@@ -97,8 +99,8 @@ describe("老数据守卫：没标种类和全部标成消耗，数字逐个相�
 });
 
 describe("消耗才进合计", () => {
-  const 今天 = 日("2099-01-29");
-  const 渠道们 = [{ id: "a", createdAt: 日("2099-01-01"), endDate: null }];
+  const 今天 = 一月(29);
+  const 渠道们 = [{ id: "a", createdAt: 一月(1), endDate: null }];
   const 项目们 = [项("a", "订单", 1000)];
   const 消耗 = { channelId: "a", amount: 300, currency: "CNY", kind: "消耗" };
   const 充值 = { channelId: "a", amount: 999, currency: "USD", kind: "充值" };
@@ -119,8 +121,8 @@ describe("消耗才进合计", () => {
   });
 
   it("看板投入同样丢掉充值", () => {
-    const 项目: 看板项目[] = [{ channelId: "a", phase: "订单", result: null, amount: 1000, currency: "CNY", createdAt: 日("2099-01-05"), 判定: null, 节点们: [] }];
-    const 笔 = (kind?: string): 看板投入 => ({ channelId: "a", amount: kind === "充值" ? 999 : 300, currency: kind === "充值" ? "USD" : "CNY", date: 日("2099-01-10"), ...(kind ? { kind } : {}) });
+    const 项目: 看板项目[] = [{ channelId: "a", phase: "订单", result: null, amount: 1000, currency: "CNY", createdAt: 一月(5), 判定: null, 节点们: [] }];
+    const 笔 = (kind?: string): 看板投入 => ({ channelId: "a", amount: kind === "充值" ? 999 : 300, currency: kind === "充值" ? "USD" : "CNY", date: 一月(10), ...(kind ? { kind } : {}) });
     const 只耗 = 算看板底数(["a"], 项目, [笔("消耗")], 今天);
     const 混 = 算看板底数(["a"], 项目, [笔("消耗"), 笔("充值")], 今天);
     expect(混.全部.a.投入).toEqual(只耗.全部.a.投入);
@@ -185,7 +187,7 @@ describe("kind 列迁移可重跑", () => {
       "userId" TEXT NOT NULL,
       "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`);
-    db.prepare(`INSERT INTO "EntChannelInvest" (id, channelId, amount, currency, date, userId) VALUES (?, ?, ?, ?, ?, ?)`).run("old", "ch", 400, "CNY", "2099-01-01", "u");
+    db.prepare(`INSERT INTO "EntChannelInvest" (id, channelId, amount, currency, date, userId) VALUES (?, ?, ?, ?, ?, ?)`).run("old", "ch", 400, "CNY", `${明年}-01-01`, "u");
     const sql = fs.readFileSync(path.resolve(__dirname, "../migrations/20261203040100-ent-channel-invest-kind.sql"), "utf8");
     db.exec(sql);
     expect(db.prepare(`SELECT amount, kind FROM "EntChannelInvest" WHERE id = ?`).get("old")).toEqual({ amount: 400, kind: "消耗" });

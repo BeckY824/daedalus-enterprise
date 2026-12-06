@@ -73,7 +73,7 @@ describe("设历史起算日期", () => {
   });
 
   it("只许今天以后：今天、过去、格式不对、不存在的日期都拒，不写库不写日志", async () => {
-    for (const 坏 of [北京日(new Date()), 天后(-1), "2020-01-01", "2026-13-40", "2026-02-30", "明天", "2026/12/05", "2099-1-1"]) {
+    for (const 坏 of [北京日(new Date()), 天后(-1), 天后(-400), `${天后(0).slice(0, 4)}-13-40`, `${天后(0).slice(0, 4)}-02-30`, "明天", 天后(1).replace(/-/g, "/"), `${天后(400).slice(0, 4)}-1-1`]) { // 末项：月日不补零
       expect(await 设历史起算日期(坏)).toMatchObject({ ok: false });
     }
     expect(await prisma.setting.count({ where: { key: 历史起算key } })).toBe(0);
