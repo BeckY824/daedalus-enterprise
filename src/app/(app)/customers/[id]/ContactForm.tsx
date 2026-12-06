@@ -135,7 +135,7 @@ export default function ContactForm({
     set存着(true);
     try {
       set就地错(null);
-      const r = await 挂到客户(contactId, customerId).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没挂上，请重试") }));
+      const r = await 挂到客户(contactId, customerId).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没关联上，请重试") }));
       if (!r.ok) return void set就地错(r.error);
       守.存好了();
       onSaved(contactId);
@@ -327,7 +327,7 @@ export default function ContactForm({
                       {/* 客户页上新建：多半就是同一个人，直接挂过来比再建一位好 */}
                       {!record && customerId && !存法 && x.customerId !== customerId && (
                         <Button type="link" size="small" style={{ padding: "0 4px", height: "auto" }} disabled={存着} onClick={() => void 挂过来(x.contactId!)}>
-                          挂到本{b.customer}
+                          关联到本{b.customer}
                         </Button>
                       )}
                     </>

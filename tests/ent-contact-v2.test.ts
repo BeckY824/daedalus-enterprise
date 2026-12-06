@@ -291,7 +291,7 @@ describe("联系人挂多位客户", () => {
 
     expect(await 挂到客户(人, 乙, "  采购   对接 ")).toEqual({ ok: true });
     expect(await 挂靠们(人)).toEqual([[甲, null], [乙, "采购 对接"]].sort());
-    expect(await 挂到客户(人, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("已经挂在") });
+    expect(await 挂到客户(人, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("已经关联到") });
     expect(await 挂到客户(人, 甲)).toMatchObject({ ok: false, error: expect.stringContaining("就是") });
     expect(await 挂到客户(人, 乙, "字".repeat(41))).toMatchObject({ ok: false });
     expect(await 挂到客户("没有这个人", 乙)).toMatchObject({ ok: false });
@@ -342,7 +342,7 @@ describe("联系人挂多位客户", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     expect(await 客户的联系人们(乙)).toEqual([]);
     expect(await 联系人另挂([人])).toEqual({});
-    expect(await 挂到客户(人, 甲)).toMatchObject({ ok: false, error: "这个版本没有联系人挂靠" });
+    expect(await 挂到客户(人, 甲)).toMatchObject({ ok: false, error: "这个版本没有联系人关联其他客户" });
   });
 
   it("从挂靠的那位客户页上编辑：主客户、主要联系人照原样", async () => {
@@ -465,7 +465,7 @@ describe("联系方式查重", () => {
     // 撞到的就在这位客户上：不叫人「挂到这位客户上」（11-03 B7-6）
     expect(联系人撞号话([见], 叫, 见.customerId!)).not.toContain("挂到这位客户上");
     // 能挂 = 新建（编辑没有挂过来这条路）才提（11-20 3703 实操）
-    expect(联系人撞号话([见], 叫, "别的客户", true)).toContain("或把那位挂到本客户");
+    expect(联系人撞号话([见], 叫, "别的客户", true)).toContain("或把那位关联到本客户");
     expect(联系人撞号话([见], 叫, "别的客户")).not.toContain("挂到");
     // 撞的是看不到的那位：不提挂（框里也没有这颗键）
     expect(联系人撞号话([{ ...见, contactId: null, name: null, customerId: null, customerName: null }], 叫, "别的客户", true)).not.toContain("挂到");
@@ -491,11 +491,11 @@ describe("撞号后怎么办那一句（撞号怎么办，11-20 3703 实操）",
     expect(撞号怎么办([本家], "k0", true, "学员")).toBe("本学员已有联系人「总机甲」用了这个号码，号码全公司唯一，请改号码");
   });
   it("撞到看得到的别家联系人：摆了挂键才提挂（客户页上新建）；编辑 / 联系人页 / 受限详情不提", () => {
-    expect(撞号怎么办([别家], "k0", true)).toBe("号码全公司唯一，不能重复登记：核对后改号码，或把那位挂到本客户");
+    expect(撞号怎么办([别家], "k0", true)).toBe("号码全公司唯一，不能重复登记：核对后改号码，或把那位关联到本客户");
     expect(撞号怎么办([别家], "k0", false)).toBe("号码全公司唯一，不能重复登记：核对后改号码");
   });
   it("本家和别家一起撞：两头都说", () => {
-    expect(撞号怎么办([本家, 别家], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码；号码全公司唯一，不能重复登记：核对后改号码，或把那位挂到本客户");
+    expect(撞号怎么办([本家, 别家], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码；号码全公司唯一，不能重复登记：核对后改号码，或把那位关联到本客户");
     expect(撞号怎么办([本家, 看不到], "k0", true)).toBe("本客户已有联系人「总机甲」用了这个号码；号码全公司唯一，不能重复登记：核对后改号码");
   });
 });
