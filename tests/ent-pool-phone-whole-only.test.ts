@@ -15,7 +15,8 @@ vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -23,7 +24,7 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { 名字在别处 } from "@/lib/agent/find-name";
+import { 名字在别处, 找人详 } from "@/lib/agent/find-name";
 import { 客户关键词SQL, 客户号码SQL, 设三字索引 } from "@/lib/search-keyword";
 
 let 总管理 = "";
@@ -136,6 +137,10 @@ describe("选客户弹窗、全局搜索、联系人页", () => {
     expect(await 全(词们.池微信整号)).toContain("联系cpool");
     expect(await 全(词们.名下手机片段)).toContain(名下.name);
     expect(await 全(词们.名下微信片段)).toContain("联系cown");
+    // 联系人组比子表号码（1.1）：名下座机片段中，公海座机只认整号
+    expect(await 全(词们.名下座机片段)).toContain("联系cown");
+    expect(await 全(词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 全(词们.池座机整号)).toContain("联系cpool");
   });
   it("联系人页 / 全局搜索联系人组：库里存 +86 / +1 写法整号搜得到、微信大小写不同整号搜得到", async () => {
     for (const f of [页, 全]) {
@@ -152,6 +157,9 @@ describe("选客户弹窗、全局搜索、联系人页", () => {
     expect(await 页(词们.池微信整号)).toContain("联系cpool");
     expect(await 页(词们.名下手机片段)).toContain("联系cown");
     expect(await 页(词们.名下微信片段)).toContain("联系cown");
+    expect(await 页(词们.名下座机片段)).toContain("联系cown");
+    expect(await 页(词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 页(词们.池座机整号)).toContain("联系cpool");
   });
 });
 
@@ -180,5 +188,36 @@ describe("AI：query_records 联系人表、找人按号码", () => {
     for (const p of [池.phone, 池.landline]) expect(await 找(p)).toContain("联系cpool");
     expect(await 找("77712")).toContain("联系cown");
     expect(await 找("66667")).toContain("联系cown");
+  });
+  it("找人详按座机：客户组中（座机只在子表）；公海片段客户组、联系人组都不中", async () => {
+    const 表们 = async (p: string) => (await 以谁的身份(总管理, () => 找人详(p, (x) => x, (v) => v, 总管理))).命中.map((h) => h.表);
+    expect(await 表们(词们.池座机整号)).toContain("客户");
+    expect(await 表们(词们.名下座机片段)).toContain("客户");
+    const 片 = JSON.stringify(await 以谁的身份(总管理, () => 找人详(词们.池座机片段, (x) => x, (v) => v, 总管理)));
+    expect(片).not.toContain(池.name);
+    expect(片).not.toContain("联系cpool");
+  });
+});
+
+describe("AI：query_records 联系人表按电话也比号码子表（P2-L1f）", () => {
+  const ctx = (id: string): ToolContext => ({ userId: id, userName: "x", b: { customer: "客户", brief: "", statusLabels: {}, 术语: {} } as never, recordOffset: 0, proposals: [] });
+  const 查 = async (id: string, 值: string) => JSON.stringify((await 以谁的身份(id, () => TOOL_MAP.get("query_records")!.run({ 表: "联系人", 条件: [{ 字段: "电话", 运算: "包含", 值 }] }, ctx(id)))).data);
+  it("名下客户：子表座机片段命中", async () => {
+    expect(await 查(总管理, 词们.名下座机片段)).toContain("联系cown");
+  });
+  it("公海客户：子表座机片段不命中、整号命中", async () => {
+    expect(await 查(总管理, 词们.池座机片段)).not.toContain("联系cpool");
+    expect(await 查(总管理, 词们.池座机整号)).toContain("联系cpool");
+  });
+  it("电话藏着的角色：不比号码，返回隐藏说明、不带行", async () => {
+    const u = await raw.user.create({ data: { email: "hide@test", name: "hide", title: "", role: "SALES", password: "x", active: true } });
+    await raw.entMember.create({ data: { userId: u.id, bizRole: "sales" } });
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 电话: { sales: "藏" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const r = await 查(u.id, 词们.名下座机片段);
+    expect(r).toContain("电话是隐藏的");
+    expect(r).not.toContain("联系cown");
   });
 });

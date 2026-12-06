@@ -29,7 +29,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 关闭未审完挂靠, 挂靠已取消状态, 挂靠取消上线日key, 只读卡有效天数, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
+import { 关闭未审完挂靠, 挂靠已取消状态, 挂靠取消上线日key, 只读卡有效天数, 只读卡天数key, 读只读卡天数, 只读卡过期of, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
 import { 申请挂靠 } from "@/app/(app)/customers/number-actions";
 import { 打开挂靠只读卡 } from "@/app/(app)/projects/attach/actions";
 
@@ -112,6 +112,50 @@ describe("没审完的申请钟上自动关闭", () => {
     expect(await 作为(x.乙, () => 我的挂靠申请(x.乙))).toEqual(expect.arrayContaining([expect.objectContaining({ id: 待.id, 状态: "已关闭" })]));
     // 审批人那边不再有待审批
     expect(await prisma.entDupeHit.count({ where: { status: "待处理" } })).toBe(0);
+  });
+});
+
+describe("只读卡有效天数读配置（E-849，默认 90）", () => {
+  const 日 = 86_400_000;
+  it("没配 = 90；合法正整数照用；非正整数 / 非数字回落 90", async () => {
+    await resetDb();
+    invalidateSettingsCache();
+    expect(await 读只读卡天数()).toBe(90);
+    for (const [v, 期望] of [[30, 30], ["45", 45], [0, 90], [-5, 90], [1.5, 90], ["abc", 90], ["", 90], [null, 90], ["0", 90], [" 30 ", 30], ["9007199254740993", 90], ["99999999999999999999", 90]] as const) {
+      await setSetting(只读卡天数key, v);
+      invalidateSettingsCache();
+      expect(await 读只读卡天数()).toBe(期望);
+    }
+  });
+  it("默认 90：第 90 天不过期、超过 90 天过期（与改前一致，按注入的现在推算）", () => {
+    const 批准 = new Date(Date.UTC(2099, 0, 1));
+    const 上线 = new Date(批准.getTime() - 200 * 日);
+    expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 90 * 日))).toBe(false);
+    expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 90 * 日 + 1))).toBe(true);
+  });
+  it("配 30：第 29 天不过期、第 31 天过期；上线日晚于批准时刻时从上线日起算", () => {
+    const 批准 = new Date(Date.UTC(2099, 0, 1));
+    const 上线 = new Date(批准.getTime() - 200 * 日);
+    expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 29 * 日), 30)).toBe(false);
+    expect(只读卡过期of(批准, 上线, new Date(批准.getTime() + 31 * 日), 30)).toBe(true);
+    const 晚上线 = new Date(批准.getTime() + 10 * 日);
+    expect(只读卡过期of(批准, 晚上线, new Date(晚上线.getTime() + 29 * 日), 30)).toBe(false);
+    expect(只读卡过期of(批准, 晚上线, new Date(晚上线.getTime() + 31 * 日), 30)).toBe(true);
+  });
+  it("入口：配 30 后，批准 29 天的卡能开、31 天的开不了、我的挂靠显示已失效；配成非法值回落 90", async () => {
+    const x = await 现场();
+    await setSetting(挂靠取消上线日key, new Date(Date.now() - 200 * 日).toISOString());
+    await setSetting(只读卡天数key, 30);
+    invalidateSettingsCache();
+    const 新 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - 29 * 日), decidedById: x.负责人.id });
+    const 旧 = await 造(x, { status: "已批准", decidedAt: new Date(Date.now() - 31 * 日), decidedById: x.负责人.id });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(新.id))).toMatchObject({ ok: true });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(旧.id))).toMatchObject({ ok: false });
+    const 我的 = await 作为(x.乙, () => 我的挂靠申请(x.乙));
+    expect(我的.find((r) => r.id === 旧.id)?.状态).toBe("已失效");
+    await setSetting(只读卡天数key, -3);
+    invalidateSettingsCache();
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(旧.id))).toMatchObject({ ok: true });
   });
 });
 

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色 } from "@/lib/enterprise/permissions";
-import { 待我审批的挂靠, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
+import { 待我审批的挂靠, 我的挂靠申请, 读只读卡天数 } from "@/lib/enterprise/attach-approval";
 import { 读待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import AttachView from "./AttachView";
@@ -22,6 +22,6 @@ export default async function AttachPage() {
   if (!企业版()) notFound();
   const org = await 权限组织();
   if (!org || 只读角色(me, org)) notFound();
-  const [待批, 我的, 待补建, 重复咨询] = await Promise.all([待我审批的挂靠(me), 我的挂靠申请(me), 读待补建栏(me), 读重复咨询栏(me)]);
-  return <AttachView 待批={待批} 我的={我的} 待补建={待补建} 重复咨询={重复咨询} />;
+  const [待批, 我的, 待补建, 重复咨询, 只读天数] = await Promise.all([待我审批的挂靠(me), 我的挂靠申请(me), 读待补建栏(me), 读重复咨询栏(me), 读只读卡天数()]);
+  return <AttachView 待批={待批} 我的={我的} 待补建={待补建} 重复咨询={重复咨询} 只读天数={只读天数} />;
 }

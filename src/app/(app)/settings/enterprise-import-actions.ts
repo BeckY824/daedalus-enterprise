@@ -78,6 +78,8 @@ export type 企业版概况 = {
   待定冲突: number;
   快照们: { id: string; 来源: 来源; 名: string; 条数: number; 人名: string; 时间: string }[];
   成员们: { id: string; name: string }[];
+  /** 已停用成员 id → 名字：映射里存着停用成员时，下拉按名字显示「（已停用）」，不露 id */
+  全部成员名: Record<string, string>;
   /** 报告上改「原值 → 我们的值」时能选的（跟进方式存英文，说法是中文） */
   合法值们: Record<值对照名, { 值: string; 说法: string }[]>;
 };
@@ -135,6 +137,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
     待定冲突,
     快照们: 快照们.map((s) => ({ id: s.id, 来源: s.来源, 名: 来源名[s.来源] ?? s.来源, 条数: s.条数, 人名: (s.人Id && 名.get(s.人Id)) || "", 时间: s.时间.toISOString() })),
     成员们: 下拉候选.map((u) => ({ id: u.id, name: u.name })),
+    全部成员名: Object.fromEntries(成员们.filter((u) => !u.active).map((u) => [u.id, u.name])),
     合法值们: Object.fromEntries(
       (Object.keys(值对照) as 值对照名[]).map((名) => [名, 合法值(名, 项目).map((v) => ({ 值: v, 说法: 值说法(名, v) }))]),
     ) as 企业版概况["合法值们"],
