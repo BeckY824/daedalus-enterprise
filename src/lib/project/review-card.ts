@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 能力 } from "@/lib/capability";
+import { 新功能开着 } from "@/lib/capability";
 import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 权限项目选 } from "@/lib/enterprise/permissions";
@@ -31,9 +31,9 @@ export const 等模型毫秒 = 60_000;
 const 单项字数上限 = 200;
 const 每组条数上限 = 8;
 
-/** 能力('review-card')：企业版 + 授权含 review-card（或 * / 试验田）+ 运行时开关没显式关；没有授权文件（c2 现状）为关 */
+/** 新功能开着('review-card')：企业版 + 授权含 review-card（或 * / 试验田）+ 运行时开关显式写 true；没设 = 关（二阶段新功能默认关，部署即暗上） */
 export function 复盘卡已开通(): boolean {
-  return 能力("review-card");
+  return 新功能开着("review-card");
 }
 
 /* ---------------- 脱敏 ---------------- */

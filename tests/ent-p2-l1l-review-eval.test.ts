@@ -1,6 +1,6 @@
 /**
  * P2-L1l 复盘卡固定评测集（B2-5）：编造的项目与沟通记录 + 假模型固定输出，跑完整管线（权限 → 取数 → 脱敏 → 模型 → 校验成卡）。
- * 不连真 LLM、不用真实数据；日期一律用远期固定串，不依赖今天。
+ * 不连真 LLM、不用真实数据；日期一律从注入时钟推算，不写死日历日期。
  * 断言：卡片结构齐、提示词与成卡里都没有电话（r3、r4 的各种电话兜底）、空组保持空数组（界面按「—」显示，界面归 L4）、
  * 超长单项按 单项字数上限 截成一行并以「…」收尾、日期与金额不被误抹。
  */
@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 对账 } from "@/lib/enterprise/credit";
 import type { 授权状态 } from "@/lib/license";
@@ -19,7 +19,11 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async (prompt: string) => { mocks.提示 = prompt; return mocks.回; },
 }));
-const 授权状态值: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: false, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z" } };
+/** 注入时钟：「现在」固定为加载时刻，日期从它推算 */
+const 基准 = Date.now();
+const 补零 = (n: number) => String(n).padStart(2, "0");
+const 今横 = (() => { const d = new Date(基准); return `${d.getUTCFullYear()}-${补零(d.getUTCMonth() + 1)}-${补零(d.getUTCDate())}`; })();
+const 授权状态值: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date(基准).toISOString() } };
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读授权: () => 授权状态值 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -44,10 +48,10 @@ const 评测集: 例[] = [
   { 名: "英文 Tel. 与 Phone No.", 沟通: "Tel. 61234568；Phone No. 61234569", 号码们: ["61234568", "61234569"] },
   { 名: "逗号分隔两个座机", 沟通: "电话 6123-4567,6123-4568 均可", 号码们: ["6123-4567", "6123-4568"] },
   { 名: "「或」连接两个座机", 沟通: "电话 6123-4567 或 6123-4568，下午打", 号码们: ["6123-4567", "6123-4568"] },
-  { 名: "座机后紧跟日期时刻", 沟通: "电话 021-61234567 2099-03-04 14:30 回访", 号码们: ["61234567"] },
+  { 名: "座机后紧跟日期时刻", 沟通: `电话 021-61234567 ${今横} 14:30 回访`, 号码们: ["61234567"] },
   { 名: "邮箱与微信号", 沟通: "邮件 zhang.san@example.com，微信：wxid_abc12345 加了", 号码们: [] },
   { 名: "模型回显号码", 沟通: "客户嫌报价高", 号码们: ["13912345678"], 模型: { 卡点: ["客户留了 13912345678 要我们回电"] } },
-  { 名: "金额与日期保留", 沟通: "2099-03-04 报价 1500000 元，客户再议", 号码们: [], 模型: { 关键节点: ["2099-03-04 报价 1500000 元"] } },
+  { 名: "金额与日期保留", 沟通: `${今横} 报价 1500000 元，客户再议`, 号码们: [], 模型: { 关键节点: [`${今横} 报价 1500000 元`] } },
   { 名: "空组保持空数组", 沟通: "初次接触，了解需求", 号码们: [], 模型: { 关键节点: [], 卡点: [], 下次可以怎么做: [] } },
   { 名: "超长单项截成一行", 沟通: "客户反复比价", 号码们: [], 模型: { 卡点: ["价格".repeat(300)] } },
   { 名: "编造的依据编号丢掉", 沟通: "客户要案例", 号码们: [], 模型: { 依据记录ids: ["F1", "Z99", "N404"] } },
@@ -61,8 +65,12 @@ const 四位窗口 = (号: string) => {
 
 let 甲: string;
 let 还原授权: () => void = () => {};
+let 还原开关: () => void = () => {};
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(基准);
   还原授权 = 注入授权读取(() => 授权状态值);
+  还原开关 = 注入开关读取(() => true); // 二阶段新功能默认关，用例里显式写开
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -73,14 +81,19 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   还原授权();
+  还原开关();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   invalidateSettingsCache();
   忘掉企业版范围();
   expect(await 对账()).toMatchObject({ 成立: true });
 });
 
+/** 编造的客户本人手机号：它的 4 位窗口不得出现在提示词里（挑了与评测集其它数字不撞的号） */
+const 客户手机 = "13582467913";
+
 async function 造项目(沟通: string) {
-  const 客户 = await prisma.customer.create({ data: { name: "评测客户", phone: "13800001111", salesOwnerId: 甲 } });
+  const 客户 = await prisma.customer.create({ data: { name: "评测客户", phone: 客户手机, salesOwnerId: 甲 } });
   const 项目 = await prisma.project.create({ data: { name: "评测项目", customerId: 客户.id, ownerId: 甲, creatorId: 甲 } });
   const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: 沟通 } });
   await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目.id, node: "明确需求" } });
@@ -117,11 +130,12 @@ describe("复盘卡固定评测集（假模型、整条管线）", () => {
     // 不露号码：提示词、成卡都不含任一 4 位窗口，邮箱与微信号也不原样出现
     const 全文 = `${mocks.提示}\n${JSON.stringify(卡)}`;
     for (const 号 of 例.号码们) for (const 片 of 四位窗口(号)) expect(全文, `${例.名} / ${片}`).not.toContain(片);
+    for (const 片 of 四位窗口(客户手机)) expect(mocks.提示, `客户本身手机号 / ${片}`).not.toContain(片);
     expect(全文).not.toContain("zhang.san@example.com");
     expect(全文).not.toContain("wxid_abc12345");
 
     if (例.名 === "金额与日期保留") {
-      expect(卡.关键节点[0]).toBe("2099-03-04 报价 1500000 元");
+      expect(卡.关键节点[0]).toBe(`${今横} 报价 1500000 元`);
       expect(mocks.提示).toContain("1500000");
     }
     if (例.名 === "空组保持空数组") {

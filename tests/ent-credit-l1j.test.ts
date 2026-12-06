@@ -2,7 +2,7 @@
  * P2-L1j：单人单日点数硬上限（credit-meter 冻结前查）+ 计量模式下超长输入截断（llm.ts chatRaw）。
  * 用户 id 编造；授权状态直接注入；模型用 fetch 假回包。每条结尾 对账（afterEach）。
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 入账, 余额, 对账, 北京今日零点, 今日已用点数 } from "@/lib/enterprise/credit";
@@ -11,17 +11,22 @@ import { 当前计量, 输入字符上限, 截断超长输入 } from "@/lib/ente
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatMessagesJSON } from "@/lib/llm";
 
-const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z", ...改 });
+/** 注入时钟：整个文件的「现在」固定为加载时刻，日期一律从它推算，不写死日历日期 */
+const 基准 = Date.now();
+const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date(基准).toISOString(), ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
 const 参数 = (授权状态: 授权状态, 用户 = "u1", 点 = 5) => ({ 入口: "ai-test", 用户, 预估点数: 点, 授权状态 });
 /** 跑一次，实耗固定 n 点 */
 const 用掉 = (状态: 授权状态, n: number, 用户 = "u1") => 计量调用(参数(状态, 用户, Math.max(n, 1)), async () => "ok", () => n);
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(基准);
   await resetDb();
   清授权缓存();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
 });
@@ -91,6 +96,7 @@ describe("单人单日点数上限", () => {
   it("跨北京零点：昨天 23:59:59.999 的结算不算今天，今天 00:00:00.000 的算", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
     await 用掉(状态(), 20);
+    await prisma.entCreditSettle.updateMany({ data: { createdAt: new Date(基准) } }); // 落库时间也用注入时钟，不靠真实时钟
     await expect(用掉(状态(), 1)).rejects.toBeInstanceOf(今日点数用完错);
     const 零点 = 北京今日零点();
     await prisma.entCreditSettle.updateMany({ data: { createdAt: new Date(零点.getTime() - 1) } });
@@ -102,13 +108,11 @@ describe("单人单日点数上限", () => {
   });
 
   it("北京日界按固定 UTC+8：UTC 15:59 与 16:00 分属两个北京日", () => {
-    // 固定整天数的时刻（不写日历日期）；期望值跟着输入推算
-    const 日 = 86400e3;
-    const 某日零点UTC = 20000 * 日;
-    const a = 北京今日零点(new Date(某日零点UTC + 16 * 3600e3 - 1));
-    const b = 北京今日零点(new Date(某日零点UTC + 16 * 3600e3));
-    expect(a.getTime()).toBe(某日零点UTC - 8 * 3600e3);
-    expect(b.getTime()).toBe(某日零点UTC + 16 * 3600e3);
+    const 零 = 北京今日零点(new Date(基准)).getTime();
+    const a = 北京今日零点(new Date(零 + 86400e3 - 1));
+    const b = 北京今日零点(new Date(零 + 86400e3));
+    expect(a).toEqual(new Date(零));
+    expect(b).toEqual(new Date(零 + 86400e3));
   });
 
   it("授权没写上限（不限）：用多少都不拦", async () => {

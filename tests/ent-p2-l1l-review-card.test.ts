@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
@@ -33,7 +33,23 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 const { 生成项目复盘卡, 脱敏, 整理复盘卡 } = await import("@/lib/project/review-card");
 const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card-actions");
 
-const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z", ...改 });
+/** 注入时钟：「现在」固定为加载时刻，所有日期、时刻从它推算，不写死日历日期 */
+const 基准 = Date.now();
+const 补零 = (n: number) => String(n).padStart(2, "0");
+const 日期们 = (偏移天 = 0) => {
+  const d = new Date(基准 + 偏移天 * 86400e3);
+  const 年 = d.getUTCFullYear(), 月 = d.getUTCMonth() + 1, 日 = d.getUTCDate();
+  return {
+    年,
+    横: `${年}-${补零(月)}-${补零(日)}`,
+    斜: `${年}/${补零(月)}/${补零(日)}`,
+    点: `${年}.${补零(月)}.${补零(日)}`,
+    汉: `${年}年${月}月${日}日`,
+    时刻: `${补零(d.getUTCHours())}:${补零(d.getUTCMinutes())}`,
+  };
+};
+const 今 = 日期们();
+const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date(基准).toISOString(), ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
 const 开通不计量 = (): 授权状态 => 有效({ 点数月额: null, 点数只记账: false });
 
@@ -42,10 +58,14 @@ const 邮箱 = "zhang.san@example.com";
 const 微信 = "wxid_abc12345";
 let 甲: string; let 乙: string; let 客户id: string; let 项目id: string; let 沟通id: string; let 节点日志id: string;
 
-let 还原能力授权: (() => void) | null = null;
+let 还原授权: () => void = () => {};
+let 还原开关: () => void = () => {};
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(基准);
+  还原授权 = 注入授权读取(() => mocks.授权 as 授权状态);
+  还原开关 = 注入开关读取(() => true); // 二阶段新功能默认关，用例里显式写开
   vi.stubEnv("CRM_ENTERPRISE", "1");
-  还原能力授权 = 注入授权读取(() => mocks.授权 as 授权状态); // 能力("review-card") 跟着同一份授权桩走
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -59,19 +79,33 @@ beforeEach(async () => {
   const 联系人 = await prisma.contact.create({ data: { name: "张三", phone: 手机, email: 邮箱, wechat: 微信, customerId: 客户.id } as never }).catch(() => null);
   await prisma.contactMethod.create({ data: { customerId: 客户.id, contactId: 联系人?.id ?? null, kind: "phone", value: 手机, numberKey: 手机 } });
   项目id = (await prisma.project.create({ data: { name: "QA项目", customerId: 客户.id, ownerId: 甲, creatorId: 甲 } })).id;
-  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `2099-12-03 客户嫌报价 1500000 元高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
+  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 甲, type: "PHONE", title: "", content: `${今.横} 客户嫌报价 1500000 元高，让我打 ${手机} 或发邮件到 ${邮箱}，微信：${微信}，下周再谈` } });
   沟通id = f.id;
   await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
   节点日志id = (await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索" } })).id;
-  mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["2099-12-03 进入明确需求，报价 1500000 元"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
+  mocks.回 = { 结论: "价格是主要阻力", 关键节点: [`${今.横} 进入明确需求，报价 1500000 元`], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
-  还原能力授权?.();
+  还原授权();
+  还原开关();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   invalidateSettingsCache();
   忘掉企业版范围();
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
+});
+
+describe("新功能开关", () => {
+  it("开关没设 = 关：不调模型、不写账；写 true 才开", async () => {
+    mocks.授权 = 有效(); await 入账({ 点数: 100, 来源: "月额" });
+    还原开关(); 还原开关 = 注入开关读取(() => undefined);
+    expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+    expect(mocks.提示们).toHaveLength(0);
+    expect(await 余额()).toBe(100);
+    还原开关(); 还原开关 = 注入开关读取(() => true);
+    expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
+  });
 });
 
 describe("权限（与项目详情页同口径）", () => {
@@ -99,7 +133,7 @@ describe("权限（与项目详情页同口径）", () => {
 
     // 跟上 main（E-857 创建人可读自己建的项目只读视图）后，项目页去向不再转向、改由「客户内容看不到」拦下；同样拒、不露内容
     const 拒 = await 生成项目复盘卡(分走项, 市);
-    expect(拒).toEqual({ ok: false, error: expect.stringMatching(/没有查看权限|客户内容你暂时看不到/) });
+    expect(拒).toEqual({ ok: false, error: expect.stringContaining("客户内容你暂时看不到") });
     expect(mocks.提示们).toHaveLength(0);
 
     // 对照：市场角色自己负责的项目进得了详情 → 放行
@@ -138,7 +172,7 @@ describe("权限（与项目详情页同口径）", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.卡.结论).toBe("价格是主要阻力");
-      expect(r.卡.关键节点[0]).toBe("2099-12-03 进入明确需求，报价 1500000 元");
+      expect(r.卡.关键节点[0]).toBe(`${今.横} 进入明确需求，报价 1500000 元`);
       expect(r.卡.依据记录ids.sort()).toEqual([沟通id, 节点日志id].sort());
     }
   });
@@ -176,15 +210,15 @@ describe("脱敏", () => {
     expect(mocks.提示们).toHaveLength(1);
     const p = mocks.提示们[0];
     for (const 值 of [手机, 邮箱, 微信, "13800001111"]) expect(p).not.toContain(值);
-    expect(p).toContain("2099-12-03 客户嫌报价 1500000 元高");
+    expect(p).toContain(`${今.横} 客户嫌报价 1500000 元高`);
   });
   it("日期与纯金额（含千分位、小数点、7位及以上非手机号）不被误抹", () => {
     const 样本 = [
-      "2099-12-03 客户签约",
-      "2099/12/03 回访",
-      "2099.12.03 立项",
-      "2099年12月3日 付款",
-      "2099-12-03 09:11 沟通",
+      `${今.横} 客户签约`,
+      `${今.斜} 回访`,
+      `${今.点} 立项`,
+      `${今.汉} 付款`,
+      `${今.横} ${今.时刻} 沟通`,
       "预算 1500000 元",
       "预算 15000000 元",
       "总额 25000000000 元",
@@ -250,7 +284,7 @@ describe("脱敏", () => {
       for (const 片 of 片段们) expect(out, 串).not.toContain(片);
       expect(out.match(/【号码】/g)?.length, 串).toBe(2);
     }
-    for (const 原样 of ["2025/2026 年度", "日期 2099-12-03", "2099/12/03", "2099年12月3日", "金额 1500000 元", "金额 1,500,000", "电话费 1500000 元", "电话 1500000 元", "手机订单 20261203001", "订单号 12345678", "手机 5000 元", "报价 8888-8888 美元"]) {
+    for (const 原样 of [`${今.年 - 1}/${今.年} 年度`, `日期 ${今.横}`, 今.斜, 今.汉, "金额 1500000 元", "金额 1,500,000", "电话费 1500000 元", "电话 1500000 元", "手机订单 70000000011", "订单号 12345678", "手机 5000 元", "报价 8888-8888 美元"]) {
       expect(脱敏(原样), 原样).toBe(原样);
     }
     for (const [号串, 片段] of 号码样例) {
@@ -276,16 +310,16 @@ describe("脱敏", () => {
         for (const 片 of 四位窗口(号)) expect(out, `${原文} / ${片}`).not.toContain(片);
       }
     }
-    const 日期后号码 = 脱敏("电话 2099-12-03 8888-8888");
-    expect(日期后号码).toContain("2099-12-03");
+    const 日期后号码 = 脱敏(`电话 ${今.横} 8888-8888`);
+    expect(日期后号码).toContain(今.横);
     expect(日期后号码).toContain("【号码】");
     for (const 片 of 四位窗口("8888-8888")) expect(日期后号码).not.toContain(片);
 
-    for (const 原文 of ["电话 2099-12-03 14:30 沟通", "传真 2099-12-03 13:00"]) {
+    for (const 原文 of [`电话 ${今.横} 14:30 沟通`, `传真 ${今.横} 13:00`]) {
       expect(脱敏(原文), 原文).toBe(原文);
     }
-    const 号后日期 = 脱敏("电话 12345678 2099-12-03");
-    expect(号后日期).toBe("电话 【号码】 2099-12-03");
+    const 号后日期 = 脱敏(`电话 12345678 ${今.横}`);
+    expect(号后日期).toBe(`电话 【号码】 ${今.横}`);
     for (const 片 of 四位窗口("12345678")) expect(号后日期).not.toContain(片);
 
     for (const 原文 of ["hotel 12345678", "Intel 88888888", "automobile 1500000"]) {
@@ -324,16 +358,16 @@ describe("脱敏", () => {
     const 金额旁 = 号码已抹("电话 6123 4567 1,500 元", ["6123 4567"]);
     expect(金额旁).toContain("1,500 元");
 
-    const 号后日期 = 号码已抹("021-61234567 2099-12-03", ["61234567"]);
-    expect(号后日期).toBe("【号码】 2099-12-03");
+    const 号后日期 = 号码已抹(`021-61234567 ${今.横}`, ["61234567"]);
+    expect(号后日期).toBe(`【号码】 ${今.横}`);
     const 号后时刻 = 号码已抹("021-6123-4567 14:30", ["6123-4567"]);
     expect(号后时刻).toBe("【号码】 14:30");
-    expect(号码已抹("电话 021-61234567 2099-12-03", ["61234567"])).toBe("电话 【号码】 2099-12-03");
+    expect(号码已抹(`电话 021-61234567 ${今.横}`, ["61234567"])).toBe(`电话 【号码】 ${今.横}`);
     expect(号码已抹("电话 021-6123-4567 14:30", ["6123-4567"])).toBe("电话 【号码】 14:30");
-    expect(号码已抹("(021) 61234567 2099-12-03", ["61234567"])).toBe("【号码】 2099-12-03");
+    expect(号码已抹(`(021) 61234567 ${今.横}`, ["61234567"])).toBe(`【号码】 ${今.横}`);
     // 真分机仍整段抹掉，分机后面的日期、时刻留下
     expect(脱敏("021-6123-4567-123")).toBe("【号码】");
-    expect(号码已抹("021-6123-4567-123 2099-12-03", ["6123-4567"])).toBe("【号码】 2099-12-03");
+    expect(号码已抹(`021-6123-4567-123 ${今.横}`, ["6123-4567"])).toBe(`【号码】 ${今.横}`);
     expect(号码已抹("021-6123-4567-123 14:30", ["6123-4567"])).toBe("【号码】 14:30");
 
     const 时刻在前 = 号码已抹("电话 14:30 6123-4567", ["6123-4567"]);
@@ -388,8 +422,8 @@ describe("沟通取数（FollowUpProject）", () => {
     const 乙客1 = await prisma.customer.create({ data: { name: "乙的主客户", phone: "13600001111", salesOwnerId: 乙 } });
     const 乙客2 = await prisma.customer.create({ data: { name: "乙的关联客户", phone: "13600002222", salesOwnerId: 乙 } });
     const 仅项id = (await prisma.project.create({ data: { name: "甲仅负责项目", customerId: 乙客1.id, ownerId: 甲, creatorId: 乙 } })).id;
-    const f主 = await prisma.followUp.create({ data: { customerId: 乙客1.id, ownerId: 甲, type: "PHONE", title: "", content: "主客户名下的项目沟通记录", occurredAt: new Date("2099-12-01T10:00:00Z") } });
-    const f跨 = await prisma.followUp.create({ data: { customerId: 乙客2.id, ownerId: 乙, type: "MEETING", title: "", content: "跨客户挂进项目的沟通记录", occurredAt: new Date("2099-12-02T10:00:00Z") } });
+    const f主 = await prisma.followUp.create({ data: { customerId: 乙客1.id, ownerId: 甲, type: "PHONE", title: "", content: "主客户名下的项目沟通记录", occurredAt: new Date(基准 - 2 * 86400e3) } });
+    const f跨 = await prisma.followUp.create({ data: { customerId: 乙客2.id, ownerId: 乙, type: "MEETING", title: "", content: "跨客户挂进项目的沟通记录", occurredAt: new Date(基准 - 1 * 86400e3) } });
     await prisma.followUpProject.createMany({ data: [
       { followUpId: f主.id, projectId: 仅项id, node: "明确需求" },
       { followUpId: f跨.id, projectId: 仅项id, node: "方案报价" },
