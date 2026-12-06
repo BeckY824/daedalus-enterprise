@@ -2,6 +2,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -26,6 +27,8 @@ type 删的附件 = { userId: string | null; createdAt: Date };
 const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
 /** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
 async function 别线只读(客户: string, 我?: { id: string; role?: string | null } | null): Promise<boolean> {
+  // 先判开关再取当前用户：关着时不多一次查询（与改前一致）
+  if (!(await 公海按线开着())) return false;
   const u = 我 ?? (await getCurrentUser());
   return !!u && (await 别线公海只读(u, 客户));
 }

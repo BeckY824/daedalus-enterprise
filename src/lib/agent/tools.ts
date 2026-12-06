@@ -390,7 +390,10 @@ export const TOOLS: Tool[] = [
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约")].filter(Boolean).join("、") || "全部";
       if (total || (非别 && rows.length)) {
-        return { summary: `${范围说法[范围]} · ${cond}：${Math.max(total, rows.length)} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}${隐话}`, data };
+        // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有
+        const 别话 = 别线.size ? "；另有别业务线公海客户只给名、没算进计数" : "";
+        const 人数话 = 非别 && !total ? "可算进来的没有" : `${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}`;
+        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）${隐话}`, data: { ...data, 没有匹配: cond } };
@@ -859,11 +862,14 @@ export const TOOLS: Tool[] = [
       const q = str(args.keyword, 20);
       const status = str(args.status, 10);
       const source = str(args.source, 20);
+      // 开关「公海按业务线」开着：已转成别线公海客户的线索不列、不计数（customerId 空 = 还没建档，照旧）；关着 = null，与之前一样
+      const 非别 = await 非别线公海客户条件(ctx.userId);
       const where = {
         // 电话藏着的人不按号码搜（Y27，线索关键词条件里按藏号跳过电话列）；带横线存的电话按号键比，纯数字也搜得到
         ...(q ? await 线索关键词条件(q, ctx.userId) : {}),
         ...(status ? { status } : {}),
         ...(source ? { source } : {}),
+        ...(非别 ? { AND: [{ OR: [{ customerId: null }, { customer: { is: 非别 } }] }] } : {}),
       };
       const [total, rows] = await Promise.all([
         prisma.lead.count({ where }),
@@ -1307,8 +1313,11 @@ export const TOOLS: Tool[] = [
         if (可见跟进) where = { AND: [where, 可见跟进] };
       }
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进 / 计划 / 任务 / 商机 / 签约一并排除，分组、计数、总数、取行共用这个 where（P-公海-21）；关着 = null
-      const 非别线 = ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 非别线公海客户条件(ctx.userId) : null;
-      if (非别线) where = { AND: [where, { customer: { is: 非别线 } }] };
+      // 公海表（CustomerPool 一行一位公海客户）同样按客户收：别线的不进分组 / 计数 / 取行；线索表只收已转成客户的那些（customerId 空 = 还没建档，照旧）
+      const 非别线 = ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约", "公海", "线索"].includes(规格.表) ? await 非别线公海客户条件(ctx.userId) : null;
+      if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] };
+      // 客户表带页面筛选（公海页签会带进公海客户）、项目表：只并进计数 / 分组 / 合计用的 where，取行照旧（别线的只给名 / 项目名 + 客户名）
+      const 仅数别线 = (规格.表 === "客户" && !!页面条件) || 规格.表 === "项目" ? await 非别线公海客户条件(ctx.userId) : null;
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
         E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
@@ -1372,7 +1381,8 @@ export const TOOLS: Tool[] = [
       }
       // 沟通条数默认只算有效沟通（P-沟通-16）：问「跟进记录有多少 / 按谁分组数」时数有效的，不算有效沟通的另说一个数；列出来看的明细不筛
       const 数有效 = 规格.表 === "跟进记录" && (规格.只计数 || !!规格.分组);
-      const 数的where = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where0 = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
       /*
@@ -1393,6 +1403,7 @@ export const TOOLS: Tool[] = [
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),
+        ...(非别线 || 仅数别线 ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}),
       };
 
       /*
@@ -1501,7 +1512,7 @@ export const TOOLS: Tool[] = [
         : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: 可给行.length, ...(非别线 || 别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), 结果, ...额外可见, ...(项目合计 ?? {}) },
+        data: { 查询: 话, 总数, 列出: 可给行.length, ...(非别线 || 仅数别线 || 别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), 结果, ...额外可见, ...(项目合计 ?? {}) },
       };
     },
   },
