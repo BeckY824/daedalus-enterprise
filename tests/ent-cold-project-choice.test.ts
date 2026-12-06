@@ -314,6 +314,17 @@ describe("三选一：审查建议", () => {
     expect(await 待选行(人.乙, 185)).toEqual([]);
   });
 
+  it("a8. 提醒时刻快照和水位日不是同一天（只写成一个键的残留）：不信快照，退水位日 08:00，驳回在水位日 08:00 之后的照补发", async () => {
+    await prisma.entReleaseCap.create({ data: { userId: 人.乙, day: beijingDay(过(180)), kind: "project", targetId: 项目, status: "待审批", approverId: 人.甲 } });
+    await 记冷轮(183);
+    await prisma.entReleaseCap.updateMany({ where: { targetId: 项目 }, data: { status: "已驳回", decidedAt: new Date(过(183).getTime() + 3600_000) } });
+    // 快照被写到了第 184 天晚上（比驳回晚，水位日仍是 183）：信快照就会漏补发
+    await setSetting("entTriNoticeAt", new Date(过(184).getTime() + 12 * 3600_000).toISOString());
+    invalidateSettingsCache();
+    await 记冷轮(185);
+    expect(await 待选行(人.乙, 185)).toEqual([待选话]);
+  });
+
   it("b. 需你处理：出卡当天（180）一次，之后每满 7 天（187）一次，其余天不发", async () => {
     for (const [n, 要] of [[180, true], [181, false], [186, false], [187, true], [188, false], [194, true]] as const) {
       await 记冷轮(n);

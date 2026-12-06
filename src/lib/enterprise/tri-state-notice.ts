@@ -21,7 +21,7 @@ import { 刷新公司自定日 } from "./cn-workday";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 历史不算话, type 历史不算 } from "./tri-state-quota";
@@ -114,8 +114,14 @@ export async function 钟上三态提醒(现在: Date = new Date()): Promise<三
       return 发了;
     });
   });
-  await setSetting(三态提醒水位键, 今天);
-  await setSetting(三态提醒时刻键, 现在.toISOString());
+  // 水位日和提醒时刻同一个事务写：不会只写成一个，下一遍读到对不上的一对
+  await prisma.$transaction(async (tx) => {
+    for (const [key, v] of [[三态提醒水位键, 今天], [三态提醒时刻键, 现在.toISOString()]]) {
+      const raw = JSON.stringify(v);
+      await tx.setting.upsert({ where: { key }, update: { value: raw }, create: { key, value: raw } });
+    }
+  });
+  invalidateSettingsCache();
   return 明细;
 }
 
@@ -184,12 +190,12 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     }
   }
   // 冷项目分档（M-公海-22 第 120 / 210 天）：并进同一人这一条汇总，不单发（M-公海-26）
-  // 上一遍提醒时刻 = 上一遍的 现在（三态提醒时刻键）；读不到退水位日（上一次发成的那天）的提醒时刻；都没有退到 现在 - 24h。水位这时还没挪到今天（发完才写）
+  // 上一遍提醒时刻 = 上一遍的 现在（三态提醒时刻键）；读不到、或快照不在水位日那天，退水位日（上一次发成的那天）的提醒时刻；都没有退到 现在 - 24h。水位这时还没挪到今天（发完才写）
   const 水位日 = await getSetting<string>(三态提醒水位键);
   const 记的 = await getSetting<string>(三态提醒时刻键);
   const 记时 = 记的 ? new Date(记的) : null;
   const 上一遍 =
-    水位日 && 水位日 < 今天 && 记时 && !Number.isNaN(记时.getTime()) ? 记时
+    水位日 && 水位日 < 今天 && 记时 && !Number.isNaN(记时.getTime()) && beijingDay(记时) === 水位日 ? 记时
     : 水位日 && 水位日 < 今天 ? new Date(`${水位日}T${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}:00+08:00`)
     : new Date(现在.getTime() - 86_400_000);
   const 冷 = await 冷项目分档(org, 规则, 现在, 上一遍);
