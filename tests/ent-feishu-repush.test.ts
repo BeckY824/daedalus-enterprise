@@ -79,6 +79,19 @@ describe("飞书补推请求", () => {
     expect(await prisma.entNotice.findUniqueOrThrow({ where: { id: a } })).toMatchObject({ feishuStatus: "没推", feishuError: "飞书推送没开" });
   });
 
+  it("键值是坏 JSON → 返回 0、键已删、记日志", async () => {
+    await prisma.setting.upsert({ where: { key: 补推请求键 }, update: { value: "{坏" }, create: { key: 补推请求键, value: "{坏" } });
+    const 警告 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await 处理重推请求()).toBe(0);
+      expect(await prisma.setting.findUnique({ where: { key: 补推请求键 } })).toBeNull();
+      expect(警告).toHaveBeenCalledWith("[飞书补推] 键格式不对，已删", "{坏");
+    } finally {
+      警告.mockRestore();
+    }
+    expect(发出.length).toBe(0);
+  });
+
   it("超过 20 个只取前 20", async () => {
     const u = await 人();
     const ids: string[] = [];
