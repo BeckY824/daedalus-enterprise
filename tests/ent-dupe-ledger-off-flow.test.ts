@@ -2,6 +2,7 @@
  * 试验田关掉 dedup-trace（去重留痕）：撞号照常弹确认卡、只是不记台账（12-06 用户定）。
  * 卡上的撞号id = 服务端签的无台账凭据；选「是」走重复咨询分支（和开着时一样）、选「否」放行可保存；两路都不写台账。开着（c2 恒开）行为不变。数据全是编造的。
  */
+import { createHash } from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
@@ -18,7 +19,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 撞的都点过否, 查重键行 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 签无台账凭据, 注入否记忆存取, 验无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
 import { 名撞放行 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码, 查客户名, 确认重复咨询 } from "@/app/(app)/customers/number-actions";
@@ -291,7 +292,19 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
     await 等通知推完();
     expect(await prisma.entRepeatEntry.count({ where: { userId: x.乙.id, customerId: x.客户.id } })).toBe(2);
     const 全 = await prisma.followUp.findMany({ where: { customerId: x.客户.id, title: { contains: "重复咨询" } }, select: { content: true } });
-    for (const f of 全) expect(f.content).not.toContain("13900139000\n");
+    const 第二条 = 全.find((f) => f.content.includes("又来问"));
+    expect(第二条).toBeTruthy();
+    expect(第二条!.content).not.toContain("13900139000");
+    const 键行 = (c: string) => c.match(/\n查重键：[0-9a-f]{12}\n/)?.[0];
+    expect(键行(第二条!.content)).toBeTruthy();
+    expect(键行(第二条!.content)).not.toBe(键行(第一条.content));
+  });
+  it("查重键行：同号两次同一键、不同号不同键、不等于裸 sha256 前 12 位", () => {
+    expect(查重键行("13900139000")).toBe(查重键行("13900139000"));
+    expect(查重键行("13900139000")).not.toBe(查重键行("13900139001"));
+    const 裸 = createHash("sha256").update("13900139000").digest("hex").slice(0, 12);
+    expect(查重键行("13900139000")).not.toContain(裸);
+    expect(查重键行("13900139000")).toMatch(/^查重键：[0-9a-f]{12}$/);
   });
   it("开着 dedup-trace（守卫）：沟通正文没有「查重键：」行，同一客户 10 分钟内确认两次仍只写 1 行 EntRepeatEntry", async () => {
     const x = await 现场();

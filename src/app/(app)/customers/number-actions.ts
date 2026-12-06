@@ -182,6 +182,7 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
     return { ok: true, 提示: "已记下「不是同一客户」，可以继续新建", 可新建: true };
   }
   // 防重：同一人同一客户同一号码 10 分钟内已确认过（同一张凭据重复点、连点两下）不再推第二次、不重复通知负责人（开着时靠台账行的 repeatChoice 挡，这里没有台账行）；换个号码不算重复
+  // 事务内另有一次同号判断，这里只是提前返回
   if (await 窗内同号已推(me.id, p.c, p.kv, 现在)) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
   const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, 现在, { ...规整材料(材料), 号码: p.kv });
   for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);

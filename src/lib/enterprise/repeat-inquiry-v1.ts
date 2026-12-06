@@ -8,7 +8,8 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { readSecret } from "@/lib/secret";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -140,9 +141,12 @@ const 重复提交窗口分钟 = 10;
 
 export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
 
-/** 关着 dedup-trace 时沟通正文里那一行「查重键：<sha256(规整后的键值) 前 12 位>」，不出原值；后面一定还有「时间：」行，防重按整行 + 换行精确匹配 */
+/** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
+const 查重键密钥 = () => `dedup-off-key:${readSecret()}`;
+
+/** 关着 dedup-trace 时沟通正文里那一行「查重键：<HMAC-SHA256(子密钥, 规整后的键值) 前 12 位>」，不出原值；后面一定还有「时间：」行，防重按整行 + 换行精确匹配 */
 export function 查重键行(号码: string): string {
-  return `查重键：${createHash("sha256").update(规整号码值(号码)).digest("hex").slice(0, 12)}`;
+  return `查重键：${createHmac("sha256", 查重键密钥()).update(规整号码值(号码)).digest("hex").slice(0, 12)}`;
 }
 
 /**
