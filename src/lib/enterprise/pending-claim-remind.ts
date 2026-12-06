@@ -15,7 +15,7 @@ import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 还在走 } from "@/lib/project/pending-claim-db";
 import { 算持有底 } from "@/lib/project/db";
 import { 读组织 } from "./org";
-import { 企业版 } from "./switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "./view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
@@ -73,7 +73,7 @@ export type 待认领提醒明细 = { 通知: number };
 /** 扫一遍：开关开着、过了 08:00、今天还没扫成才扫。从不抛给外层之外（外层 盯夜扫任务 兜）。返回新记几条站内通知 */
 export async function 钟上待认领提醒(现在: Date = new Date()): Promise<待认领提醒明细> {
   const 空 = { 通知: 0 };
-  if (!企业版() || !过了提醒时刻(现在)) return 空;
+  if (!能力(能力表.项目) || !过了提醒时刻(现在)) return 空;
   if (!(await 待认领提醒开着())) return 空;
   const 今 = beijingDay(现在);
   if ((await getSetting<string>(待认领提醒水位key)) === 今) return 空;
