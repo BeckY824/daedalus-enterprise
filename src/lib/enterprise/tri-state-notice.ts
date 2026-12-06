@@ -185,7 +185,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;
-  const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.上级, ...c.总管].map((x) => x.负责人))]) : new Map<string, string>();
+  const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.上级, ...c.总管, ...c.代管, ...c.结果].map((x) => x.负责人))]) : new Map<string, string>();
   let 记了 = 0;
   for (const [u, 条们] of 给) {
     const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）", u, 冷.has(u) ? { 收: 冷.get(u)!, 天数: 冷天数 } : undefined);

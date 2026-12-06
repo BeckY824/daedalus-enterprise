@@ -65,12 +65,12 @@ describe("冷项目分档提醒", () => {
     expect(await 冷行(人.总内, 119)).toEqual([]);
   });
 
-  it("第 120 天（含端点）：抄直属上级一行；负责人照常收 90 天行；总管理不收", async () => {
+  it("第 120 天（含端点）：抄直属上级一行；负责人这天不是提醒日（标冷 90 天当天之后每满 7 天，120 天差 30 天不整除）；总管理不收", async () => {
     await 跑(120);
     const 行 = await 冷行(人.甲, 120);
     expect(行).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
     expect(await 冷行(人.总内, 120)).toEqual([]);
-    expect(await 冷行(人.乙, 120)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+    expect(await 冷行(人.乙, 120)).toEqual([]);
     expect((await 当天汇总(人.甲, 120))[0].title).toContain("1 个冷项目久没动静（抄送你）");
   });
 
@@ -113,14 +113,16 @@ describe("冷项目分档提醒", () => {
     expect(await 冷行(人.乙, 120)).toEqual([]);
   });
 
-  it("负责人行：第 89 天不发，第 90 天（含端点）发，每天都在", async () => {
+  it("负责人行：第 89 天不发，第 90 天（含端点，标冷当天）发，之后每满 7 天发一次（91 天不发、97 天发）", async () => {
     await 跑(89);
     expect(await 冷行(人.乙, 89)).toEqual([]);
     await 跑(90);
     expect(await 冷行(人.乙, 90)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
     expect(await 冷行(人.甲, 90)).toEqual([]);
     await 跑(91);
-    expect(await 冷行(人.乙, 91)).toHaveLength(1);
+    expect(await 冷行(人.乙, 91)).toEqual([]);
+    await 跑(97);
+    expect(await 冷行(人.乙, 97)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
   });
 
   it("负责人行：天数取配置（标冷改 60，第 60 天就发，文案写 60）", async () => {
@@ -158,26 +160,26 @@ describe("冷项目分档提醒", () => {
     expect(行[0]).toContain("需裁决");
   });
 
-  it("驻场暂缓：负责人暂缓中，冷项目第 120 天不出任何行；暂缓结束后照出", async () => {
-    await setSetting(驻场暂缓键, { 当前: { userId: 人.乙, 起日: beijingDay(过(100)), 到期日: beijingDay(过(121)), 发起人Id: 人.系, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
+  it("驻场暂缓：负责人暂缓中，冷项目第 120 天不出任何行；暂缓结束后（第 125 天）照出", async () => {
+    await setSetting(驻场暂缓键, { 当前: { userId: 人.乙, 起日: beijingDay(过(100)), 到期日: beijingDay(过(125)), 发起人Id: 人.系, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
     invalidateSettingsCache();
     await 跑(120);
     expect(await 冷行(人.甲, 120)).toEqual([]);
     expect(await 冷行(人.乙, 120)).toEqual([]);
     expect(await 冷行(人.总内, 120)).toEqual([]);
-    await 跑(121);
-    expect(await 冷行(人.甲, 121)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
-    expect(await 冷行(人.乙, 121)).toHaveLength(1);
+    await 跑(125); // 暂缓到期日当天起照出；125 天 = 标冷后第 35 天，是负责人的提醒日
+    expect(await 冷行(人.甲, 125)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+    expect(await 冷行(人.乙, 125)).toHaveLength(1);
   });
 
-  it("混档：同一客户 130 天和 215 天两个项目 → 上级行 1 个、总管理行 1 个，负责人行按 90 计 2 个", async () => {
+  it("混档：同一客户 132 天和 216 天两个项目（两个都落在负责人提醒日：标冷后第 42、126 天）→ 上级行 1 个、总管理行 1 个，负责人行按 90 计 2 个", async () => {
     await prisma.project.create({ data: { name: "线索二", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
-    // 线索（项目）第 85 天挂一条沟通清冷，到第 215 天是 130 天；线索二不动，215 天
-    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(85), createdAt: 过(85), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
-    await 跑(215);
-    expect(await 冷行(人.甲, 215)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
-    expect(await 冷行(人.总内, 215)).toEqual(["「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙"]);
-    expect(await 冷行(人.乙, 215)).toEqual(["「客户甲」有 2 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+    // 线索（项目）第 84 天挂一条沟通清冷，到第 216 天是 132 天；线索二不动，216 天
+    await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(84), createdAt: 过(84), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+    await 跑(216);
+    expect(await 冷行(人.甲, 216)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+    expect(await 冷行(人.总内, 216)).toEqual(["「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙"]);
+    expect(await 冷行(人.乙, 216)).toEqual(["「客户甲」有 2 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
   });
 
   it("驻场暂缓判客户负责人：项目负责人 ≠ 客户负责人，只暂缓客户负责人 → 不出任何行；只暂缓项目负责人 → 照出", async () => {
@@ -191,11 +193,11 @@ describe("冷项目分档提醒", () => {
     await setSetting("entTriNoticeDay", "");
     await 暂缓(人.甲);
     invalidateSettingsCache();
-    await 跑(121);
+    await 跑(125); // 125 天 = 标冷后第 35 天，负责人提醒日
     // 项目负责人是甲（无直属上级 → 上级 = 条线总管理）：总内收抄送行，甲自己收负责人 90 天行，乙（只是客户负责人）不收
-    expect(await 冷行(人.总内, 121)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 甲"]);
-    expect(await 冷行(人.甲, 121)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
-    expect(await 冷行(人.乙, 121)).toEqual([]);
+    expect(await 冷行(人.总内, 125)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 甲"]);
+    expect(await 冷行(人.甲, 125)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
+    expect(await 冷行(人.乙, 125)).toEqual([]);
   });
 
   it("负责人没有直属上级（上级 = 总管）：同一客户 130 天 + 215 天 → 该人收上级行 1 个 + 总管行 1 个", async () => {

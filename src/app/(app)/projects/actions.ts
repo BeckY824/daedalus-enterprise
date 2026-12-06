@@ -779,10 +779,13 @@ export async function 冷项目三选一(projectId: string, 选: "结束项目" 
     }
     if (卡.等审批) return { ok: false as const, error: "已选放回，等上级审批" };
     if (选 === "结束项目") {
-      const r = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附?.无效原因 ?? null, 凭证: 附?.凭证 ?? null });
+      // 照「判无效」那一支（ProjectDetail 判无效）：无效原因必选（字典 invalid，「其他」要写一句），备注只放补充说明，不拿别的原因混用
+      if (!(typeof 附?.无效原因 === "string" && 附.无效原因.trim())) return { ok: false as const, error: "请选无效原因" };
+      const r = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附.无效原因, 凭证: 附?.凭证 ?? null });
       if (r.ok) await 记三选一(me, projectId, "结束项目").catch(() => {});
       return r;
     }
+    // 照项目详情「退回公海」那一支：回收原因（字典 recycle）可不选，选了「其他」要写（服务端 放回公海 核）
     const r = await 放回项目公海(projectId, 附?.原因 ?? null);
     if (r.ok) await 记三选一(me, projectId, "放回公海").catch(() => {});
     else if ("待审批" in r && r.待审批) await 记三选一(me, projectId, "放回公海（待上级审批）").catch(() => {});

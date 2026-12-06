@@ -7234,6 +7234,15 @@ button.proj-miss-chip { cursor: pointer; }
 .ls-release-gap { margin-bottom: 12px; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
+/* 冷项目 180 天三选一卡（E-908，customers/[id]/ColdChoiceCard.tsx） */
+.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 8px 12px; border-radius: 8px; margin: 8px 0; }
+.cd-cold-choice-title { font-weight: 600; }
+.cd-cold-choice-text { margin: 4px 0; }
+.cd-cold-choice-tip { color: var(--warning-text); }
+.cd-cold-choice-muted { color: var(--text-muted); }
+.cd-cold-choice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cd-cold-choice-reason { margin-top: 6px; display: flex; gap: 8px; }
+.cd-cold-choice-reason > div { flex: 1; }
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
 .profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); outline: none; }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
