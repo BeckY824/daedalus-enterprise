@@ -170,6 +170,36 @@ describe("活跃支", () => {
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
     expect(await prisma.entNotice.count({ where: { userId: x.负责人.id } })).toBe(1);
   });
+  it("默认协同的人三种说法一致：有直属上级写「直属上级」、只有总管理写「总管理」、两者都没有就去掉「90 分钟内不选…」那句，超时实际加的人和首条通知说的一样", async () => {
+    const T = new Date("2099-01-05T02:00:00Z"); // 固定注入的时钟，期望值只跟 T 算
+    for (const 情形 of ["直属上级", "总管理", "都没有"] as const) {
+      await resetDb();
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      await setSetting("business", { projectMode: true } as never);
+      const 总 = 情形 === "都没有" ? null : await 人("dir1", "总管", "director");
+      const 销管 = 情形 === "直属上级" ? await 人("mgr1", "销管", "sales_mgr", 总!.id) : null;
+      const 负责人 = await 人("owner1", "负责人", "sales", 销管?.id);
+      const 乙 = await 人("sales2", "乙", "sales", 销管?.id);
+      const 客户 = await prisma.customer.create({ data: { name: "编的客户", phone: "13800138000", salesOwnerId: 负责人.id } });
+      const 项目 = await prisma.project.create({ data: { name: "编的项目", customerId: 客户.id, ownerId: 负责人.id, creatorId: 负责人.id, phase: "线索", node: "线索验证" } });
+      await 跑(() => 活跃支重复咨询({ 我: 乙, customerId: 客户.id, projectId: 项目.id, ownerId: 负责人.id, 渠道: "编的渠道", 联系人: "编的人", 原文: "想再了解一下", 现在: T }));
+      await 等通知推完();
+      const 首条 = (await prisma.entNotice.findMany({ where: { userId: 负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } }))[0];
+      const 超时句 = 首条.body.match(/90 分钟内不选，系统默认把你的(.+?)加为项目组员/);
+      const 期望 = 情形 === "直属上级" ? 销管!.id : 情形 === "总管理" ? 总!.id : null;
+      if (情形 === "都没有") expect(首条.body).not.toContain("90 分钟内不选");
+      else expect(超时句?.[1]).toBe(情形);
+      await 扫重复咨询待办(new Date(T.getTime() + 超时分钟 * 分));
+      const t = await prisma.entRepeatTodo.findFirst();
+      expect([t?.status, t?.memberUserId]).toEqual(["超时默认协同", 期望]);
+      await 等通知推完();
+      const 主条 = await prisma.entNotice.findMany({ where: { userId: 负责人.id, dedupeKey: { startsWith: "repeat-todo-timeout-owner" } } });
+      if (情形 === "都没有") expect(主条).toHaveLength(0);
+      else expect(主条[0].title + 主条[0].body).toContain(`默认把${情形}加为`);
+    }
+  });
+
   it("30 分钟提醒一次、60 分钟再一次；90 分钟没选把直属上级加为项目组员，标超时默认协同，之后不再动（没有转触发人）", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");

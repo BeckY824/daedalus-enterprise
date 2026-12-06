@@ -164,14 +164,25 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     return { 新: true as const, 无项目: false as const, 重复: false as const, todoId: t.id, followUpId: f.id };
   }));
   if (记.新 && 记.todoId) {
-    const 默认协同人 = 直属上级of(await 读组织(), 参.ownerId) ? "直属上级" : "总管理";
-    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: `点这条通知，进「项目 → 重复客户处理」页，有一张待办卡，选「自己继续跟」或「邀请协同」。90 分钟内不选，系统默认把你的${默认协同人}加为项目组员。`, link: "/projects/attach", key: `repeat-todo:${记.todoId}` });
+    const 默认协同人 = 默认协同上级(await 读组织(), 参.ownerId).称;
+    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: `点这条通知，进「项目 → 重复客户处理」页，有一张待办卡，选「自己继续跟」或「邀请协同」。${默认协同人 ? `90 分钟内不选，系统默认把你的${默认协同人}加为项目组员。` : ""}`, link: "/projects/attach", key: `repeat-todo:${记.todoId}` });
     await recordAudit({ user: 参.我, action: "create", entity: "EntRepeatTodo", entityId: 记.todoId, summary: "重复咨询（活跃）：沟通推到现负责人名下，待办二选一", detail: { 项目: 参.projectId } });
   } else if (记.无项目) {
     await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：已记在客户沟通里（客户名下没有在推的项目）", body: "", link: `/customers/${参.customerId}`, key: `repeat-note:${参.customerId}:${参.我.id}:${现在.toISOString().slice(0, 10)}` });
     await recordAudit({ user: 参.我, action: "create", entity: "FollowUp", entityId: 记.followUpId, summary: "重复咨询（活跃）：客户名下没有在推项目，沟通记到客户上", detail: { 客户: 参.customerId } });
   }
   return { 触发: true, todoId: 记.todoId, followUpId: 记.followUpId };
+}
+
+/**
+ * 超时默认协同的人：首条通知的说法和 90 分钟后实际加的人共用这一个式子。
+ * 有直属上级 = 直属上级；没有就找总管理（排除负责人本人）；两样都没有 = 没人可加（id、称都空）
+ */
+export function 默认协同上级(org: Parameters<typeof 直属上级of>[0], ownerId: string): { id: string | null; 称: "直属上级" | "总管理" | null } {
+  const 直属 = 直属上级of(org, ownerId);
+  if (直属) return { id: 直属, 称: "直属上级" };
+  const 总 = 总管理of(org, org.成员.get(ownerId)?.line ?? null, ownerId);
+  return 总 ? { id: 总, 称: "总管理" } : { id: null, 称: null };
 }
 
 /** 负责人二选一：自己继续跟 / 邀请协同（选一位项目组员，直接加进项目组员） */
@@ -202,8 +213,7 @@ export async function 扫重复咨询待办(现在: Date = new Date()): Promise<
   for (const t of 待们) {
     if (现在 >= t.dueAt) {
       // 负责人没有直属上级：给总管理（排除负责人本人）；都没有 = 只标状态
-      const 直属 = 直属上级of(org, t.ownerId);
-      const 上 = 直属 ?? 总管理of(org, org.成员.get(t.ownerId)?.line ?? null, t.ownerId);
+      const { id: 上, 称: 上称 } = 默认协同上级(org, t.ownerId);
       const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选" }, data: { status: "超时默认协同", memberUserId: 上, decidedAt: 现在, nextRemindAt: null } });
       if (!n.count) continue;
       超时++;
@@ -211,7 +221,7 @@ export async function 扫重复咨询待办(现在: Date = new Date()): Promise<
         await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: t.projectId, userId: 上 } }, create: { projectId: t.projectId, userId: 上, roleId: null, inviteStatus: "JOINED", invitedById: null }, update: { inviteStatus: "JOINED" } });
         // 两条各说各的：被加的上级读到「已把你加为组员、不用再选」，负责人读到「你没选、已默认加了谁」
         await notify([上], { kind: "重复咨询", title: "系统已把你加为一个重复咨询项目的项目组员，不用再选", body: "负责人 90 分钟内没选，系统已默认把你加为这个项目的项目组员；你不用再选。要换人跟，可以用项目转让。", link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}` });
-        await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${直属 ? "直属上级" : "总管理"}加为项目组员`, body: `你 90 分钟内没选「自己继续跟 / 邀请协同」，系统已默认把你的${直属 ? "直属上级" : "总管理"}加为这个项目的项目组员。下次收到这条通知，直接在「项目 → 重复客户处理」页选。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
+        await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${上称}加为项目组员`, body: `你 90 分钟内没选「自己继续跟 / 邀请协同」，系统已默认把你的${上称}加为这个项目的项目组员。下次收到这条通知，直接在「项目 → 重复客户处理」页选。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
       }
     } else if (t.nextRemindAt && 现在 >= t.nextRemindAt) {
       const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", remindCount: t.remindCount }, data: { remindCount: t.remindCount + 1, nextRemindAt: new Date(t.nextRemindAt.getTime() + 提醒间隔分钟 * 分钟) } });
