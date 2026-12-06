@@ -171,7 +171,8 @@ describe("活跃支", () => {
     expect(await prisma.entNotice.count({ where: { userId: x.负责人.id } })).toBe(1);
   });
   it("默认协同的人三种说法一致：有直属上级写「直属上级」、只有总管理写「总管理」、两者都没有就去掉「90 分钟内不选…」那句，超时实际加的人和首条通知说的一样", async () => {
-    const T = new Date("2099-01-05T02:00:00Z"); // 固定注入的时钟，期望值只跟 T 算
+    const 基 = Date.now();
+    const T = new Date(基); // 注入的时钟 = 基准 + 偏移，期望值只跟 T 算，不写死日历日期
     for (const 情形 of ["直属上级", "总管理", "都没有"] as const) {
       await resetDb();
       invalidateSettingsCache();
