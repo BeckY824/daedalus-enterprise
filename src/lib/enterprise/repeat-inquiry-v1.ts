@@ -305,7 +305,7 @@ export function 规整号码值(原: string): string {
  * 号码先规整再比（加空格、+86 一样算同一个号）。回 null = 不拦；回文字 = 已转审批、把这句话交给人
  */
 export async function 二次新建挡号码(我: { id: string; name: string }, 号们: readonly unknown[], 内容: unknown): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!能力("dedup-trace")) return null;
   const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
     // dedup-trace 关着时没有二次新建挡（台账不记，这里查不到「填理由新建」那行，30 天内二次新建直接放行）
@@ -322,7 +322,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
 }
 
 export async function 判二次新建(号码值原: string, 新建人: string, 现在: Date = new Date()): Promise<二次新建判定> {
-  if (!企业版()) return { 拦: false };
+  if (!能力("dedup-trace")) return { 拦: false };
   const 号码值 = 规整号码值(号码值原);
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   // 上一次新建 = 同号码的联系人所在客户下最近建的项目（不含已删）；每个号码一条记录靠联系人的 phone

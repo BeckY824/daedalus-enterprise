@@ -347,4 +347,15 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
     罐 = "乱码.乱码";
     expect(await 读否记忆(x.乙.id)).toEqual([]);
   });
+  it("二次新建挡与「已批准二次新建」同一开关：关 dedup-trace 不进审批；开着照旧拦", async () => {
+    const x = await 现场();
+    await prisma.project.create({ data: { name: "编的项目", customerId: x.客户.id, ownerId: x.负责人.id, creatorId: x.负责人.id, phase: "线索", node: "线索验证" } });
+    const T = new Date();
+    const { 判二次新建, 二次新建挡号码 } = await import("@/lib/enterprise/repeat-inquiry-v1");
+    expect((await 判二次新建(号, x.乙.id, T)).拦).toBe(true); // 开着：照旧拦
+    还原 = 关着();
+    expect((await 判二次新建(号, x.乙.id, T)).拦).toBe(false); // 关着：不拦、不进审批
+    expect(await 二次新建挡号码(x.乙, [号], {})).toBeNull();
+    expect(await prisma.entRepeatCreateGate.count()).toBe(0);
+  });
 });
