@@ -29,6 +29,7 @@ import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 教练看全部 } from "@/lib/enterprise/permissions";
 import { 回避豁免 } from "@/lib/project/pool-owner";
 import { 只读客户 } from "@/lib/team-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -39,6 +40,12 @@ const 同事 = "s3_peer"; // sales
 const 下属 = "s3_sub"; // sales，管 的实线下属
 const 非下 = "s3_far"; // sales，不是管的下属
 const 老板 = "s3_boss"; // director
+const 组员 = "s3_member"; // sales，进了「进组项目」（非教练）
+const 市场 = "s3_mkt"; // channel_ops
+const 虚上 = "s3_dotted"; // sales_mgr，虚线管 虚下
+const 虚下 = "s3_dsub"; // sales，虚线下属
+const 管理兼教 = "s3_admincoach"; // director + coach（系统管理员兼教练）
+const 总管兼教 = "s3_dircoach"; // director + coach，挂了条线（总管理兼教练）
 
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 const 存设置 = async (key: string, v: unknown) => {
@@ -52,7 +59,7 @@ const 客 = async (name: string, salesOwnerId: string, phone: string) => {
   await raw.contact.create({ data: { name: `${name}联系人`, customerId: c.id, phone, isPrimary: true } });
   return c;
 };
-let 我的客: { id: string }, 同事的客: { id: string }, 下属的客: { id: string }, 非下的客: { id: string }, 公海的客: { id: string }, 进组的客: { id: string };
+let 我的客: { id: string }, 同事的客: { id: string }, 下属的客: { id: string }, 非下的客: { id: string }, 公海的客: { id: string }, 进组的客: { id: string }, 虚下的客: { id: string };
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -63,7 +70,7 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
   await raw.$executeRawUnsafe('DELETE FROM "User"');
-  for (const id of [销, 管, 同事, 下属, 非下, 老板]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
+  for (const id of [销, 管, 同事, 下属, 非下, 老板, 组员, 市场, 虚上, 虚下, 管理兼教, 总管兼教]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
     data: [
       { userId: 销, bizRole: "sales,coach" },
@@ -72,6 +79,12 @@ beforeAll(async () => {
       { userId: 下属, bizRole: "sales", managerId: 管 },
       { userId: 非下, bizRole: "sales" },
       { userId: 老板, bizRole: "director" },
+      { userId: 组员, bizRole: "sales" },
+      { userId: 市场, bizRole: "channel_ops" },
+      { userId: 虚上, bizRole: "sales_mgr" },
+      { userId: 虚下, bizRole: "sales", dottedManagerId: 虚上 },
+      { userId: 管理兼教, bizRole: "director,coach" },
+      { userId: 总管兼教, bizRole: "director,coach", line: "线A" },
     ],
   });
   我的客 = await 客("我的客户", 销, 号们.销);
@@ -83,6 +96,8 @@ beforeAll(async () => {
   await raw.customerPool.create({ data: { customerId: 公海的客.id } });
   const p = await raw.project.create({ data: { name: "进组项目", customerId: 进组的客.id, ownerId: 同事, creatorId: 同事, phase: "商机", node: "明确需求" } });
   await raw.projectMember.create({ data: { projectId: p.id, userId: 销, inviteStatus: "JOINED" } });
+  await raw.projectMember.create({ data: { projectId: p.id, userId: 组员, inviteStatus: "JOINED" } });
+  虚下的客 = await 客("虚下客户", 虚下, "13911110006");
   await 存设置(规则.按组织看客户.key, true);
 }, 60_000);
 
@@ -163,6 +178,28 @@ describe("教练兼销售：数据层别人客户下不能新建", () => {
   it("纯销售和老板不受影响", async () => {
     expect(await 作为(同事, () => 被拦(() => db.contact.create({ data: { name: "自己的", customerId: 同事的客.id } })))).toBe("放行");
     expect(await 作为(老板, () => 被拦(() => db.contact.create({ data: { name: "老板", customerId: 同事的客.id } })))).toBe("放行");
+  });
+});
+
+describe("反向守卫：不是教练的人，别人客户下建项目数据层照旧放行（审查 8）", () => {
+  const 建项目 = (客id: string, uid: string) => () => db.project.create({ data: { name: "反向守卫项目", customerId: 客id, ownerId: uid, creatorId: uid, phase: "商机", node: "明确需求" } });
+  it("非教练的项目组员：在进组的项目客户下建项目照旧放行（教练并入 Project 的拦只给兼教练）", async () => {
+    expect(await 作为(组员, () => 被拦(建项目(进组的客.id, 组员)))).toBe("放行");
+  });
+  it("市场成员：别人客户下建项目放行", async () => {
+    expect(await 作为(市场, () => 被拦(建项目(同事的客.id, 市场)))).toBe("放行");
+  });
+  it("虚线上级：虚线下属的客户（只读）下建项目放行；联系人等挂客户的仍拦", async () => {
+    expect(await 作为(虚上, () => 被拦(建项目(虚下的客.id, 虚上)))).toBe("放行");
+    expect(await 作为(虚上, () => 被拦(() => db.contact.create({ data: { name: "虚线下建", customerId: 虚下的客.id } })))).toBe("拦");
+  });
+  it("系统管理员兼教练、总管理兼教练：不带教练标记，同事客户下建项目、联系人都放行", async () => {
+    const org = await 读组织();
+    for (const id of [管理兼教, 总管兼教]) {
+      expect([id, 教练看全部({ id, role: "SALES" } as never, org)]).toEqual([id, false]);
+      expect([id, await 作为(id, () => 被拦(建项目(同事的客.id, id)))]).toEqual([id, "放行"]);
+      expect([id, await 作为(id, () => 被拦(() => db.contact.create({ data: { name: "管理建", customerId: 同事的客.id } })))]).toEqual([id, "放行"]);
+    }
   });
 });
 
