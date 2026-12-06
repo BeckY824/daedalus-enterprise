@@ -6,19 +6,25 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  /** 判定里第一次读占位词（只在接手方有沟通记录时才读）返回之后做一件事：造「判定后、进事务前」的竞态 */
+  判定后: null as null | (() => Promise<void>),
   user: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/enterprise/tri-state-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/tri-state-db")>();
+  return { ...m, 读占位词: async (...a: Parameters<typeof m.读占位词>) => { const r = await m.读占位词(...a); const 做 = mocks.判定后; mocks.判定后 = null; if (做) await 做(); return r; } };
+});
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
-import { 接手方在跟进话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
+import { 接手方在跟进话, 自发起话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 撤回交接 } from "@/app/(app)/customers/handover-actions";
+import { 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
 
 type 人 = { id: string; role: string };
 const 基 = Date.now(); // 注入时钟的基准：真实此刻取整到秒，所有时刻 = 基 + 偏移，不写死日历日期
@@ -255,5 +261,79 @@ describe("客户详情页「变更记录」撤回入口（P-转-59 三）：谁�
     当(总内);
     expect(await 详情页撤回入口(总内, c.id, "claim")).toBeNull();
     expect(await 详情页撤回入口(总内, c.id, undefined)).toBeNull();
+  });
+});
+
+describe("审后修：进事务再核一遍", () => {
+  afterEach(() => { mocks.判定后 = null; });
+  it("判定后发起人自撤又重转同一对：记录已不是判定时那条，不撤、新转让记录还在", async () => {
+    const c = await 转过();
+    const 旧 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: c.id } });
+    await 记沟通(c.id, 乙.id, { content: "跟进" }); // 无效沟通：让判定走到读占位词那一步，好在它之后插一刀
+    mocks.判定后 = async () => {
+      await prisma.customerOwnerLog.delete({ where: { id: 旧.id } });
+      await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 乙.id, kind: "assign", at: 加分(30) } });
+    };
+    expect(await 条线撤回转让(c.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("又被改过") });
+    expect(await 归谁(c.id)).toBe(乙.id);
+    expect(await prisma.customerOwnerLog.count({ where: { customerId: c.id, kind: "assign" } })).toBe(1);
+  });
+  it("判定后接手方刚记了有效沟通：事务里复查拦下，说接手方在跟进", async () => {
+    const c = await 转过();
+    await 记沟通(c.id, 乙.id, { content: "跟进" });
+    mocks.判定后 = async () => { await 记沟通(c.id, 乙.id); };
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: false, error: 接手方在跟进话 });
+    expect(await 归谁(c.id)).toBe(乙.id);
+  });
+});
+
+describe("审后修：条线总管理本人发起的转让不走这个入口", () => {
+  it("本人发起：拒并提示请用撤销；详情页不摆入口；同线别的总管理（没有）不受影响", async () => {
+    const c = await 转过(总内, 甲, 乙);
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: false, error: 自发起话 });
+    expect(await 归谁(c.id)).toBe(乙.id);
+    expect(await 详情页撤回入口(总内, c.id, "assign")).toBeNull();
+  });
+  it("待生效交接：本人发起的不进「本线待生效」补充列表（发起人那条路自己撤）；本线同事发起的出现且不被别线新单挤掉（取数按本线成员过滤）", async () => {
+    const 建 = async (发起: 人, 从: 人, 到: 人, 分: number) => {
+      const c = await prisma.customer.create({ data: { name: `待生效${++号}`, phone: `1370001${String(号).padStart(4, "0")}`, salesOwnerId: 从.id } });
+      return prisma.entHandover.create({ data: { kind: "转让", fromUserId: 从.id, toUserId: 到.id, byUserId: 发起.id, customerIds: JSON.stringify([c.id]), counts: JSON.stringify({ 客户: 1 }), status: "待确认", createdAt: 加分(分) } });
+    };
+    const 本线 = await 建(甲, 甲, 乙, 1);
+    for (let i = 0; i < 55; i++) await 建(外销, 外销, 乙, 2 + i);
+    当(总内);
+    const r = await 待确认的交接();
+    const 行 = [...r.等我确认, ...r.我发起的].find((x) => x.id === 本线.id);
+    expect(行?.我能撤回).toBe(true);
+    expect(行?.要理由).toBe(true);
+  });
+});
+
+describe("审后修：停用的人、带走项目窗口边界", () => {
+  it("发起人已停用：照样能撤", async () => {
+    // 发起人 甲 停用，原负责人 管内 在职
+    const d = await 转过(甲, 管内, 乙);
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    expect(await 条线撤回转让(d.id, "x")).toEqual({ ok: true });
+    expect(await 归谁(d.id)).toBe(管内.id);
+  });
+  it("原负责人已停用：拒，不动", async () => {
+    const c = await 转过();
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    expect(await 条线撤回转让(c.id, "x")).toMatchObject({ ok: false, error: expect.stringContaining("已停用") });
+    expect(await 归谁(c.id)).toBe(乙.id);
+  });
+  it("带走项目窗口：转让痕早于转让时刻 121 秒的不还，早 119 秒的还", async () => {
+    const c = await 转过();
+    const 建项目 = async (名: string, 偏移秒: number) => {
+      const p = await prisma.project.create({ data: { customerId: c.id, ownerId: 乙.id, creatorId: 甲.id, name: 名 } });
+      await prisma.projectNodeLog.create({ data: { projectId: p.id, kind: "transfer", userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 乙.id, at: new Date(起.getTime() + 偏移秒 * 1000), toPhase: "x", toNode: "x" } });
+      return p;
+    };
+    const 远 = await 建项目("早121秒", -121);
+    const 近 = await 建项目("早119秒", -119);
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 远.id } })).ownerId).toBe(乙.id);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 近.id } })).ownerId).toBe(甲.id);
   });
 });
