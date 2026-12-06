@@ -212,7 +212,7 @@ describe("钟上扫", () => {
   it("负责人已停用：直属上级代收，14 天档写超过 14 天、28 天档写超过 28 天，句末都注明账号已停用", async () => {
     await 写待认领提醒开关(true, 基);
     invalidateSettingsCache();
-    const a = await 补建(销售);
+    await 补建(销售);
     await prisma.user.update({ where: { id: 销售 }, data: { active: false } });
     await 钟上待认领提醒(京午(14));
     const 十四 = await 通知(管);
@@ -223,7 +223,19 @@ describe("钟上扫", () => {
     await 钟上待认领提醒(京午(28));
     const 全 = await 通知(管);
     expect(全[全.length - 1].body).toBe("销 名下有 1 个待认领超过 28 天仍没动（账号已停用，需你代为安排）");
-    expect(a.id).toBeTruthy();
+  });
+
+  it("负责人已停用：一条超 28 天、一条在 14–28 天之间，代收两档条数都写，标题和总数算 2 个", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(销售);
+    await 补建(销售, new Date(基.getTime() + 10 * 日));
+    await prisma.user.update({ where: { id: 销售 }, data: { active: false } });
+    for (let d = 14; d <= 28; d++) await 钟上待认领提醒(京午(d));
+    const 全 = await 通知(管);
+    const 末 = 全[全.length - 1];
+    expect(末.body).toBe("销 名下有 2 个待认领超过 14 天，其中 1 个超过 28 天仍没动（账号已停用，需你代为安排）");
+    expect(末.title).toBe("待认领提醒：2 个超过 14 天");
   });
 
   it("有人记了沟通就掉出待认领：不再提醒", async () => {
