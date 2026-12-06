@@ -561,12 +561,14 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   /** 企业版客户名查重：没撞 = true；不是企业版不查 */
   const 查名 = async (名 = d.客户.name.trim()): Promise<boolean> => {
     if (!企业版) return true;
+    // 名字放行要核本次提交的号码（P-挂靠-06）：同 服务端 向导号们（第一行 + 联系人电话 + 更多号码里的手机），名字那步和保存同一结论
+    const 当前号们 = [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)].filter((x): x is string => typeof x === "string" && !!x.trim());
     // 名称选填（11-19）：没填就没有名字可查，算没撞（号码那一半照查）
     if (!名) return true;
     set名查中(true);
     set查错("");
     try {
-      const r = await 向导查客户名(名, undefined);
+      const r = await 向导查客户名(名, undefined, 当前号们);
       if (!r.ok) { set查错(r.error); return false; }
       set名查({ 名, 撞: r.撞 ?? null, 提示: r.撞 ? r.提示 : "" });
       return !r.撞;

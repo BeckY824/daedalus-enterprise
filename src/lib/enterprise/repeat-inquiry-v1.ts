@@ -64,13 +64,16 @@ export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepea
 }
 /**
  * 本人已批准的二次新建（30 天内）所对应的客户 id（P-挂靠-06）：批准是对「这个号码、这位客户」的许可，名字查重撞上这几位时放行。
+ * 只认本次提交的号码（提交号们，规整后比）：批准的号码不在本次提交里 = 不放行（换号码同名照拦）；提交号们为空 = 空集。
  * 批准记录只存号码，客户按号码全公司查（同号码查重）；驳回 / 待审批 / 超过 30 天的不算，别人的批准不算。现在 可注入
  */
-export async function 已批准二次新建的客户(db: Pick<typeof prisma, "entRepeatCreateGate"> & Parameters<typeof 全公司查号>[0], 我id: string, 现在: Date = new Date()): Promise<Set<string>> {
-  if (!企业版()) return new Set();
-  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
-  const 批们 = await db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 } }, select: { numberValue: true } });
+export async function 已批准二次新建的客户(db: Pick<typeof prisma, "entRepeatCreateGate"> & Parameters<typeof 全公司查号>[0], 我id: string, 提交号们: readonly (string | null | undefined)[], 现在: Date = new Date()): Promise<Set<string>> {
   const ids = new Set<string>();
+  if (!企业版()) return ids;
+  const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
+  if (!号.length) return ids;
+  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
+  const 批们 = await db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 号 } }, select: { numberValue: true } });
   for (const v of new Set(批们.map((g) => g.numberValue))) {
     const 验 = 验号码("手机号", v);
     for (const id of await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "")) ids.add(id);
