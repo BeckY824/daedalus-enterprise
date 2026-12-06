@@ -157,10 +157,10 @@ export async function 查重可恢复(me: 谁, 号: 验好的号): Promise<strin
   return 挑.id;
 }
 
-/** 名下在线索公海里的项目：取最近进公海的一条（同一刻按建得晚的、id 大的）。多条时只认这一条挂沟通、记分配，别的照「领客户带走公海里的项目」一起归接手人 */
+/** 名下在线索公海里的项目（回收站里的不算，显式 deletedAt: null：软删扩展平时已滤，包在 看已删 里时靠这句）：取最近进公海的一条（同一刻按建得晚的、id 大的）。多条时只认这一条挂沟通、记分配，别的照「领客户带走公海里的项目」一起归接手人 */
 export async function 最近的公海项目(db: 库, customerId: string): Promise<{ id: string; name: string } | null> {
   return 看全部(() => db.project.findFirst({
-    where: { customerId, pooledAt: { not: null } },
+    where: { customerId, pooledAt: { not: null }, deletedAt: null },
     orderBy: [{ pooledAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     select: { id: true, name: true },
   }));
@@ -168,7 +168,7 @@ export async function 最近的公海项目(db: 库, customerId: string): Promis
 
 /** 出公海以后挂沟通的退路：客户名下归接手人、在推（没结局、不在公海）的最近建的一条 */
 export async function 最近的在推项目(tx: Prisma.TransactionClient, customerId: string, ownerId: string): Promise<string | null> {
-  return (await tx.project.findFirst({ where: { customerId, ownerId, pooledAt: null, result: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
+  return (await tx.project.findFirst({ where: { customerId, ownerId, pooledAt: null, result: null, deletedAt: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
 }
 
 export type 查重领取候选 = {

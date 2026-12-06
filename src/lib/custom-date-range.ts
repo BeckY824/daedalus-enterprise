@@ -10,12 +10,15 @@ import { calendarDaysBetween, isCalendarDate } from "@/lib/schedule-date";
  */
 export type 日期段 = { from: string; to: string };
 
-/** 年份只认 2000–2099：地址栏手改成 0001 年，按月铺刻度会铺出两万多根 */
-const 年份合理 = (v: string) => {
+/** 年份下限 2000，上限 = 当前年 + 50：地址栏手改成 0001 年，按月铺刻度会铺出两万多根 */
+const 年份下限 = 2000;
+const 年份上限向后 = 50;
+const 年份合理 = (v: string, now: Date) => {
   const y = Number(v.slice(0, 4));
-  return y >= 2000 && y <= 2099;
+  return y >= 年份下限 && y <= dayjs(now).year() + 年份上限向后;
 };
-export const 是日期 = (v: unknown): v is string => typeof v === "string" && isCalendarDate(v) && 年份合理(v);
+/** now 只给测试注入固定时钟用，默认当前时刻 */
+export const 是日期 = (v: unknown, now: Date = new Date()): v is string => typeof v === "string" && isCalendarDate(v) && 年份合理(v, now);
 
 /**
  * 读地址栏的两头：两个都是合法日历日才用（倒过来了就换个个儿）；缺一个、写错一个 = 本月 1 号到今天。

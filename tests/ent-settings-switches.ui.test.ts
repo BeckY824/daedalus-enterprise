@@ -11,6 +11,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
+import { 北京日期 } from "./helpers/beijing-date";
 
 let browser: Browser, 页包: string, 组织包: string;
 beforeAll(async () => {
@@ -240,7 +241,7 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
 });
 
 it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
-  const 坏 = { 超时转: null, 历史起算: `${new Date(Date.now() + 10 * 365 * 86400_000 + 8 * 3600_000).toISOString().slice(0, 16).replace("T", " ")}（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  const 坏 = { 超时转: null, 历史起算: `${北京日期(365)} 08:00（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
   for (const 宽 of [390, 1280]) {
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
     try {
