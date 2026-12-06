@@ -105,7 +105,7 @@ async function 查客户名内核(名: string, 公司: string | null | undefined
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: true, 撞: null };
-    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口, Array.isArray(号们) ? 号们.filter((x) => typeof x === "string") : undefined);
+    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口, Array.isArray(号们) ? 号们.filter((x) => typeof x === "string").slice(0, 20) : undefined);
     // 扫库检测：向导查客户名记一笔（连公司名一起查只算一次，键只用名字的 名键，公司不进指纹；名键不够 2 个字不记）；不 await
     const 键 = 名键(名);
     if (键.length >= 2) void 记查询(me.id, "名字", 键, 名字撞别组(r));

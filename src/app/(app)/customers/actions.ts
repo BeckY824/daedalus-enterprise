@@ -80,7 +80,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 联系人带号 } from "@/lib/project/hook";
+import { 认得, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -344,8 +344,8 @@ async function 规整企业资料(
 
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
-export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string, 服务端号们?: readonly string[]): Promise<SaveCustomerResult> {
-  // 服务端号们：只给服务端内部调用（建档向导 / 首页 AI 建档把联系人上的号码交进来，名字放行要核本次提交的全部号码）；前端 action 的调用不会带，不信前端直交
+export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string): Promise<SaveCustomerResult> {
+  // 联系人上的号码（建档向导 / 首页 AI 建档）挂在登记过的「接着」上（hook.ts 记接着号们），只在 认得(接着) 时取；不设函数参数，浏览器直调塞不进来
   const me = await requireUser();
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
@@ -486,7 +486,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   }
 
   // 本次提交的号码（二次新建挡、名字放行 / 名字查重共用一组；P-挂靠-06）
-  const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...(服务端号们 ?? [])];
+  const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...接着号们(接着)];
   // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
   if (企业版() && !改前) {
     const 话 = await 二次新建挡号码(me, 提交号们, input);
