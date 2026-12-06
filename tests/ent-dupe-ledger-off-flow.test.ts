@@ -353,9 +353,17 @@ describe("关着 dedup-trace：cookie 大小、凭据加密、确认防重", () 
     const T = new Date();
     const { 判二次新建, 二次新建挡号码 } = await import("@/lib/enterprise/repeat-inquiry-v1");
     expect((await 判二次新建(号, x.乙.id, T)).拦).toBe(true); // 开着：照旧拦
+    // 真对照：本人 30 天内对这个号点过「填理由新建」（关开关前就有这行）+ 有审批人；改动前关着也会进审批的场景
+    const 主管 = await prisma.entMember.findFirstOrThrow({ where: { bizRole: "sales_mgr" }, select: { userId: true } });
+    await prisma.entMember.update({ where: { userId: x.乙.id }, data: { managerId: 主管.userId } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: 号, customerId: x.客户.id, ownerId: x.负责人.id, repeatChoice: "填理由新建", createdAt: T } });
     还原 = 关着();
     expect((await 判二次新建(号, x.乙.id, T)).拦).toBe(false); // 关着：不拦、不进审批
     expect(await 二次新建挡号码(x.乙, [号], {})).toBeNull();
     expect(await prisma.entRepeatCreateGate.count()).toBe(0);
+    还原(); 还原 = null;
+    const 开着返回 = await 二次新建挡号码(x.乙, [号], {}); // 开着：同一现场返回文字、进审批
+    expect(typeof 开着返回).toBe("string");
+    expect(await prisma.entRepeatCreateGate.count()).toBe(1);
   });
 });
