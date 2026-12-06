@@ -64,12 +64,19 @@ let 我的客: { id: string }, 同事的客: { id: string }, 下属的客: { id:
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
-  for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "CustomerPool", "Contact", "Lead"]) {
-    try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { /* 表名不在就算了 */ }
+  // 清库：拷来的库可能带着别的用例留下的行（外键引用），清表前先关外键、清完开回（只在这份拷出来的单连接库里；连接只有 1 个，PRAGMA 才会落在同一条上）
+  await raw.$executeRawUnsafe("PRAGMA foreign_keys=OFF");
+  try {
+    for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "CustomerPool", "CustomerClaim", "CustomerCreator", "Contact", "UnassignedContact", "Lead", "EntMember", "EntDept"]) {
+      try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { /* 表名不在就算了 */ }
+    }
+    await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
+    await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+    await raw.$executeRawUnsafe('DELETE FROM "Channel"');
+    await raw.$executeRawUnsafe('DELETE FROM "User"');
+  } finally {
+    await raw.$executeRawUnsafe("PRAGMA foreign_keys=ON");
   }
-  await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
-  await raw.$executeRawUnsafe('DELETE FROM "Customer"');
-  await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [销, 管, 同事, 下属, 非下, 老板, 组员, 市场, 虚上, 虚下, 管理兼教, 总管兼教]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
     data: [
@@ -209,5 +216,28 @@ describe("回避豁免不因兼教练而放开", () => {
     expect(await 作为(管, () => 回避豁免({ id: 管, role: "SALES" } as never))).toBe(false);
     expect(await 作为(老板, () => 回避豁免({ id: 老板, role: "SALES" } as never))).toBe(true);
     expect(org).toBeTruthy();
+  });
+});
+
+describe("客户事项挡 / 页面能改沟通 / 页面能删沟通：传已取的客户行 = 不传（只省查询）", () => {
+  it("各角色 × 自己的 / 同事的 / 下属的 / 公海的客户，结果一致", async () => {
+    const { 客户事项挡, 页面能改沟通, 页面能删沟通 } = await import("@/lib/enterprise/follow-perm");
+    const 客户们 = [我的客, 同事的客, 下属的客, 非下的客, 公海的客, 进组的客, 虚下的客];
+    for (const id of [销, 管, 同事, 老板, 市场, 虚上, 管理兼教, 总管兼教, 组员]) {
+      const 我 = { id, name: id, role: "SALES" } as never;
+      for (const c of 客户们) {
+        const 行 = await raw.customer.findUnique({ where: { id: c.id }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
+        const 已取 = { salesOwnerId: 行!.salesOwnerId, 在公海: !!行!.pool };
+        const 不传 = await 作为(id, async () => [await 客户事项挡(我, c.id), await 页面能改沟通(我, c.id), await 页面能删沟通(我, c.id)]);
+        const 传了 = await 作为(id, async () => [await 客户事项挡(我, c.id, undefined, 已取), await 页面能改沟通(我, c.id, 已取), await 页面能删沟通(我, c.id, 已取)]);
+        expect([id, c.id, 传了]).toEqual([id, c.id, 不传]);
+      }
+    }
+  });
+  it("传了就不再查客户：已取里写的负责人说了算", async () => {
+    const { 客户事项挡 } = await import("@/lib/enterprise/follow-perm");
+    const 我 = { id: 销, name: 销, role: "SALES" } as never;
+    expect(await 作为(销, () => 客户事项挡(我, 同事的客.id, undefined, { salesOwnerId: 销, 在公海: false }))).toBeNull();
+    expect(await 作为(销, () => 客户事项挡(我, 我的客.id, undefined, { salesOwnerId: null, 在公海: true }))).toBe("这位客户在公海里，先领取再改");
   });
 });
