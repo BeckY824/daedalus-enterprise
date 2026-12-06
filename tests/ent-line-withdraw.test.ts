@@ -1,7 +1,7 @@
 /**
  * P-转-59：条线总管理撤回本线同事发起的客户转让（E-881 二）。
  * 本线可撤 / 别线拒 / 非条线总管理拒 / 理由空拒 / 接手方已有效沟通拒（无效沟通、任务提醒不算）/ 成立后次数和钟还原且 7 天护栏照 M-公海-48 / 通知两人 / 日志。
- * 时钟：固定注入（只伪造 Date），日期远期，期望值跟着输入算。
+ * 时钟：固定注入（只伪造 Date），时刻 = 基准 + 偏移，期望值跟着输入算。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
@@ -18,9 +18,11 @@ import { 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 接手方在跟进话 } from "@/lib/enterprise/line-withdraw";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 撤回交接 } from "@/app/(app)/customers/handover-actions";
 
 type 人 = { id: string; role: string };
-const 起 = new Date("2099-03-02T04:00:00Z");
+const 基 = Date.now(); // 注入时钟的基准：真实此刻取整到秒，所有时刻 = 基 + 偏移，不写死日历日期
+const 起 = new Date(Math.floor(基 / 1000) * 1000);
 const 加分 = (分: number) => new Date(起.getTime() + 分 * 60_000);
 const 加天 = (天: number) => new Date(起.getTime() + 天 * 86_400_000);
 let 总内: 人, 总外: 人, 管内: 人, 甲: 人, 乙: 人, 外销: 人, 号 = 0;
@@ -168,5 +170,61 @@ describe("留痕、通知、三态还原", () => {
     vi.setSystemTime(加天(12));
     expect(await 条线撤回转让(c.id, "第三次")).toEqual({ ok: true });
     expect(await vias(c.id)).toEqual(["撤销转让", "撤销转让·计次", "撤销转让"]);
+  });
+});
+
+describe("带走项还原（M-公海-48 撤销 = 没发生过）", () => {
+  it("撤回后随客户转走的计划、待办、项目回到原负责人；转让之前就在接手方名下的不动", async () => {
+    const c = await 转过();
+    const 名 = (await prisma.user.findUniqueOrThrow({ where: { id: 甲.id } })).name;
+    const 带计划 = await prisma.followPlan.create({ data: { customerId: c.id, ownerId: 乙.id, subject: "带来的计划", plannedAt: 加天(2), carriedFrom: 名, createdAt: 起, updatedAt: 起 } });
+    const 带待办 = await prisma.task.create({ data: { customerId: c.id, ownerId: 乙.id, title: "带来的待办", carriedFrom: 名, createdAt: 起, updatedAt: 起 } });
+    const 本来的待办 = await prisma.task.create({ data: { customerId: c.id, ownerId: 乙.id, title: "乙自己的", createdAt: new Date(起.getTime() - 86_400_000), updatedAt: new Date(起.getTime() - 86_400_000) } });
+    const 早先带来的 = await prisma.task.create({ data: { customerId: c.id, ownerId: 乙.id, title: "更早转来的", carriedFrom: 名, createdAt: new Date(起.getTime() - 10 * 86_400_000), updatedAt: new Date(起.getTime() - 10 * 86_400_000) } });
+    const 带项目 = await prisma.project.create({ data: { customerId: c.id, ownerId: 乙.id, creatorId: 甲.id, name: "随转项目" } });
+    await prisma.projectNodeLog.create({ data: { projectId: 带项目.id, kind: "transfer", userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 乙.id, at: 加分(0), toPhase: "x", toNode: "x" } });
+    const 本来的项目 = await prisma.project.create({ data: { customerId: c.id, ownerId: 乙.id, creatorId: 乙.id, name: "乙本来的项目" } });
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    expect((await prisma.followPlan.findUniqueOrThrow({ where: { id: 带计划.id } })).ownerId).toBe(甲.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 带待办.id } })).ownerId).toBe(甲.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 带待办.id } })).carriedFrom).toBeNull();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 带项目.id } })).ownerId).toBe(甲.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 本来的待办.id } })).ownerId).toBe(乙.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 早先带来的.id } })).ownerId).toBe(乙.id);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 本来的项目.id } })).ownerId).toBe(乙.id);
+  });
+  it("接手方之后把带来的待办转给了别人：不还", async () => {
+    const c = await 转过();
+    const 名 = (await prisma.user.findUniqueOrThrow({ where: { id: 甲.id } })).name;
+    const t = await prisma.task.create({ data: { customerId: c.id, ownerId: 管内.id, title: "转给了管理", carriedFrom: 名, createdAt: 起, updatedAt: 起 } });
+    expect(await 条线撤回转让(c.id, "x")).toEqual({ ok: true });
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).ownerId).toBe(管内.id);
+  });
+});
+
+describe("待生效的转让交接：条线总管理可撤本线的", () => {
+  const 建交接 = async (发起: 人, 从: 人, 到: 人) => {
+    const c = await prisma.customer.create({ data: { name: `交接客户${++号}`, phone: `1390001${String(号).padStart(4, "0")}`, salesOwnerId: 从.id } });
+    const h = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 从.id, toUserId: 到.id, byUserId: 发起.id, customerIds: JSON.stringify([c.id]), counts: JSON.stringify({ 客户: 1 }), status: "待确认" } });
+    return { c, h };
+  };
+  it("本线：理由必填，成立后状态已撤回、留痕带理由、发起人和接手方收通知", async () => {
+    const { c, h } = await 建交接(甲, 甲, 乙);
+    expect(await 撤回交接(h.id, "  ")).toEqual({ ok: false, error: "撤回要写理由" });
+    expect(await 撤回交接(h.id, "转错人了")).toMatchObject({ ok: true });
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("已撤回");
+    expect(await 归谁(c.id)).toBe(甲.id);
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { summary: { contains: "撤回" }, detail: { contains: "条线总管理撤回" } } });
+    expect(JSON.parse(日志.detail ?? "{}")).toMatchObject({ 理由: "转错人了", 操作人身份: "条线总管理" });
+    await 等通知推完();
+    for (const u of [甲, 乙]) expect((await prisma.entNotice.findMany({ where: { userId: u.id } })).some((n) => n.body?.includes("转错人了"))).toBe(true);
+  });
+  it("别线、非条线总管理拒", async () => {
+    const { h } = await 建交接(甲, 甲, 乙);
+    当(总外);
+    expect(await 撤回交接(h.id, "试试")).toMatchObject({ ok: false });
+    当(管内);
+    expect(await 撤回交接(h.id, "试试")).toMatchObject({ ok: false });
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
   });
 });

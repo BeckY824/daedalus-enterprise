@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/customers/HandoverPending.tsx": "条线总管理撤回交接的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
   "src/components/AskBox.tsx": "只是首页问答的输入框外壳，唯一调用方 dashboard/Composer.tsx 已按对话接了草稿",
   "src/components/ProjectProposalFields.tsx": "AI 项目卡上的几格，draft 由外层 ProposalCard 持有、草稿也由它统一存",

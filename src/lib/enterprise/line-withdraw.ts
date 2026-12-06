@@ -53,3 +53,11 @@ export async function 接手方已有效沟通(customerId: string, 接手方: st
   const 附件们 = await 读沟通附件们(们.map((f) => f.id), 词);
   return 们.some((f) => 是有效沟通({ ...f, 附件: 附件们.get(f.id) }, f.projectNode?.node, 词));
 }
+
+/** 条线总管理能不能撤回这笔待生效的转让交接：转让类、发起人在他这条线（别线、离职交接不行）。回 null = 能，否则是原因 */
+export async function 线撤交接不能(me: { id: string }, h: { kind: string; byUserId: string }): Promise<string | null> {
+  const org = await 权限组织();
+  const 我的线 = org ? 条线的线(org, me.id) : null;
+  if (!org || !我的线 || h.kind !== "转让") return "只有发起人或总管理能撤回";
+  return (org.成员.get(h.byUserId)?.line ?? null) === 我的线 ? null : "这笔交接不是本线同事发起的，不能撤回";
+}

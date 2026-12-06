@@ -127,8 +127,9 @@ export async function 离职交接中的客户(cs: { id: string; salesOwnerId: s
  * 不是这几位的一律改不成、返回 false（和「已经被别人了结」同一个说法）。
  * 撤回才读组织表；撤回不在事务里调（SQLite 只有一个连接，事务里再读会卡住）
  */
-export async function 了结(db: 库, id: string, 状态: Exclude<交接状态, "待确认" | "已作废">, 我: { id: string; role: string }): Promise<boolean> {
-  const 谁能 = 状态 === "已撤回" ? ((await 能撤回别人的交接(我)) ? {} : { byUserId: 我.id }) : { toUserId: 我.id };
+export async function 了结(db: 库, id: string, 状态: Exclude<交接状态, "待确认" | "已作废">, 我: { id: string; role: string }, 线撤放行 = false): Promise<boolean> {
+  // 线撤放行：条线总管理撤回本线同事发起的待生效转让交接（P-转-59），资格已由调用方核过
+  const 谁能 = 状态 === "已撤回" ? ((线撤放行 || (await 能撤回别人的交接(我))) ? {} : { byUserId: 我.id }) : { toUserId: 我.id };
   const r = await db.entHandover.updateMany({
     where: { id, status: 待确认, ...谁能 },
     data: { status: 状态, doneAt: new Date(), doneById: 我.id },
