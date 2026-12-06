@@ -76,7 +76,7 @@ let 序 = 0;
 async function 建线索(owner: 人, 创建人: 人, replyEndAt: Date) {
   序++;
   const cid = (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: owner.id, contacts: { create: { name: `联系人${序}`, phone: `1390000${String(序).padStart(4, "0")}` } } } })).id;
-  const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: cid, ownerId: owner.id, creatorId: 创建人.id, phase: "线索", node: "潜客培育", bizLine: "内贸", replyEndAt } });
+  const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: cid, ownerId: owner.id, creatorId: 创建人.id, phase: "线索", node: "潜客培育", bizLine: "内贸", replyEndAt, createdAt: new Date() } });
   await prisma.entLeadAssign.create({ data: { projectId: p.id, toUserId: owner.id, fromUserId: 创建人.id, byUserId: 创建人.id, month: 周五.slice(0, 7), counted: false, createdAt: p.createdAt } });
   return p.id;
 }
