@@ -2105,11 +2105,13 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
 export async function 批入组申请(me: 谁, memberId: string, 同意: boolean): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string; 申请于?: number })> {
   const org = await 权限组织();
   const r = await 查完再写(async (tx) => {
-    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true } } } }));
+    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, deletedAt: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
     if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
+    if (m.project.deletedAt) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     if (m.project.ownerId !== me.id) return { ok: false as const, error: "只有项目负责人能批入组申请" };
+    if (同意 && !(await 在职(tx, m.userId))) return { ok: false as const, error: "申请的人已经停用了，不能批准" };
     if (同意 && !有教练身份({ id: m.userId }, org)) {
       await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
       return { ok: false as const, error: "申请的人现在已经不是销售教练了，这条申请已清掉；需要的话直接邀请他" };
