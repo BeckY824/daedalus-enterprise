@@ -1,0 +1,55 @@
+/**
+ * 条线总管理撤回本线同事发起的客户转让（P-转-59，E-881 二）。
+ *
+ *   - 谁能：条线总管理（设了业务线的 director），且发起这次转让的人在他这条线；别线、非条线总管理不行
+ *   - 理由必填（空白不算）；留操作日志（理由、操作人身份），通知发起人和接手方（文案带理由）
+ *   - 转让已生效、接手方转让之后记过一条有效沟通（口径同 M-公海-42，是有效沟通：任务提醒、同号留痕、空的占位的不算）→ 不许撤，只能反向再转一次
+ *   - 撤成之后次数和钟照 M-公海-48（删被撤的换负责人记录 → 记撤销转让，含 7 天「转—撤—转」护栏）
+ *   - 发起人自己撤销（撤销改负责人）不动：是否也受有效沟通约束没定（X-188）
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 删被撤的换负责人记录 } from "@/lib/owner-log-db";
+import { 权限组织 } from "./org";
+import { 条线的线 } from "./line-viewer";
+import { 是有效沟通 } from "./reply-notice";
+import { 读占位词, 读沟通附件们 } from "./tri-state-db";
+
+export const 理由上限 = 200;
+export const 接手方在跟进话 = "接手方已在跟进，不能撤回，可反向再转";
+
+export type 撤回判定 =
+  | { ok: true; 记录id: string; 原负责人: string; 接手方: string; 发起人: string; 转让时刻: Date }
+  | { ok: false; error: string };
+
+/** 这位客户最近那条换负责人记录若是「转让」且客户还归接手方：返回它；否则说原因 */
+export async function 能撤回的转让(me: { id: string }, customerId: string, 理由?: string | null, 现在: Date = new Date()): Promise<撤回判定> {
+  const org = await 权限组织();
+  const 我的线 = org ? 条线的线(org, me.id) : null;
+  if (!org || !我的线) return { ok: false, error: "只有条线总管理能撤回本线同事发起的转让" };
+  const 客 = await 看全部(() => prisma.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  if (!客) return { ok: false, error: "找不到这位客户" };
+  const 最近 = await 看全部(() => prisma.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, kind: true, userId: true, fromOwnerId: true, toOwnerId: true, at: true } }));
+  if (!最近 || 最近.kind !== "assign" || !最近.fromOwnerId || !最近.toOwnerId) return { ok: false, error: "最近一次换负责人不是转让，没有可撤回的转让" };
+  if (客.pool || 客.salesOwnerId !== 最近.toOwnerId) return { ok: false, error: "这位客户的负责人之后又变过，不能撤回；请直接再转" };
+  const 发起线 = org.成员.get(最近.userId)?.line ?? null;
+  if (发起线 !== 我的线) return { ok: false, error: "这次转让不是本线同事发起的，不能撤回" };
+  const 回 = await prisma.user.findFirst({ where: { id: 最近.fromOwnerId, OR: [{ active: true }, { email: 无负责人占位邮箱 }] }, select: { id: true } });
+  if (!回) return { ok: false, error: "原负责人已停用，不能撤回；请直接再转" };
+  if (理由 !== undefined && !(理由 ?? "").trim()) return { ok: false, error: "撤回要写理由" };
+  if (await 接手方已有效沟通(customerId, 最近.toOwnerId, 最近.at, 现在)) return { ok: false, error: 接手方在跟进话 };
+  return { ok: true, 记录id: 最近.id, 原负责人: 最近.fromOwnerId, 接手方: 最近.toOwnerId, 发起人: 最近.userId, 转让时刻: 最近.at };
+}
+
+/** 接手方在转让之后（晚于转让那一刻、不晚于现在）记过有效沟通：跟 负责人跟过的 同一把尺（是有效沟通） */
+export async function 接手方已有效沟通(customerId: string, 接手方: string, 转让时刻: Date, 现在: Date): Promise<boolean> {
+  const 们 = await prisma.followUp.findMany({
+    where: { customerId, ownerId: 接手方, deletedAt: null, createdAt: { gt: 转让时刻, lte: 现在 } },
+    select: { id: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true } } },
+  });
+  if (!们.length) return false;
+  const 词 = await 读占位词();
+  const 附件们 = await 读沟通附件们(们.map((f) => f.id), 词);
+  return 们.some((f) => 是有效沟通({ ...f, 附件: 附件们.get(f.id) }, f.projectNode?.node, 词));
+}

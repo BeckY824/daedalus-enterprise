@@ -33,6 +33,8 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
+import { 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
@@ -1844,6 +1846,47 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   }
   revalidateCustomer();
   return { ok: true, updated: 退了.length, unchanged: ids.length - 退了.length, missing: 0 };
+}
+
+/**
+ * 条线总管理撤回本线同事发起的转让（P-转-59，E-881 二）：规则和判定见 lib/enterprise/line-withdraw.ts。
+ * 成立后和发起人自己撤销一样：负责人还给原负责人、被撤那条换负责人记录删掉，次数和钟照 M-公海-48（含 7 天护栏）还原；
+ * 作废这次转让的异议；写操作日志（理由、操作人身份）；通知发起人和接手方（带理由）。发起人自己撤销（撤销改负责人）不动
+ */
+export async function 条线撤回转让(customerId: string, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!企业版()) return { ok: false, error: "没有这个功能" };
+  const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
+  if (!说明) return { ok: false, error: "撤回要写理由" };
+  const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
+  if (!判.ok) return 判;
+  const 作废的待裁定: EntTransferObjection[] = [];
+  const 成了 = await 看全部(() => 查完再写(async (tx) => {
+    作废的待裁定.length = 0;
+    const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
+    if (还在.count !== 1) return false;
+    await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
+    const 条件 = { customerId, operatorUserId: 判.发起人, toOwnerId: 判.接手方 };
+    作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
+    await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被条线总管理撤回，异议作废" } });
+    return true;
+  }));
+  if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
+  if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
+  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } }));
+  await recordAudit({
+    user: me, action: "assign", entity: "Customer", entityId: customerId,
+    summary: `条线总管理「${名.get(me.id) ?? me.id}」撤回了「${名.get(判.发起人) ?? 判.发起人}」发起的转让：负责人由「${名.get(判.接手方) ?? 判.接手方}」改回「${名.get(判.原负责人) ?? 判.原负责人}」，理由：${说明}`,
+    detail: { ids: [customerId], 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 说明, 发起人: 判.发起人, 接手方: 判.接手方, 改回: 判.原负责人 },
+  });
+  await notify([判.发起人, 判.接手方].filter((u) => u !== me.id), {
+    kind: "交接", title: `转让被条线总管理撤回：${客?.name ?? "客户"}`,
+    body: `${名.get(me.id) ?? "条线总管理"} 撤回了这次转让（由 ${名.get(判.发起人) ?? "发起人"} 发起，接手方 ${名.get(判.接手方) ?? "接手方"}），客户已改回 ${名.get(判.原负责人) ?? "原负责人"}。理由：${说明}`,
+    link: `/customers/${customerId}`, key: `line-withdraw:${customerId}:${判.记录id}`,
+  }).catch((e) => console.warn("[通知] 撤回转让没发出：", e));
+  revalidateCustomer();
+  return { ok: true };
 }
 
 /** 撤销改负责人的事务超时：500 位以下用默认 15 秒（同单条），500 位及以上给 60 秒（不低于转让那一侧：接待分配写 30 秒、确认交接 30 秒） */
