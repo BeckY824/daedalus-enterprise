@@ -315,3 +315,26 @@ describe("项目页上的申请入组按钮（审查 6）", () => {
     expect(d2.我被邀请).toBe(true);
   });
 });
+
+describe("申请入组要看得到该项目（P-教练-28）", () => {
+  it("设了「只看某人」的教练：看不到的项目申请被拒（与不存在同一句、不留行、不通知），看得到的照旧成功", async () => {
+    const 窄教 = "ap_narrow";
+    await raw.user.create({ data: { id: 窄教, email: `${窄教}@x.com`, name: 窄教, password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: 窄教, bizRole: "coach" } });
+    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    await 存设置(只看某人键, { [窄教]: 别销售 });
+    const 看不到 = await 项("窄-看不到", 他);
+    const 看得到 = await 项("窄-看得到", 别销售);
+    const 不在 = await 作为(窄教, () => 申请入组(我(窄教), "no-such-project"));
+    const 拒 = await 作为(窄教, () => 申请入组(我(窄教), 看不到.id));
+    expect(拒).toMatchObject({ ok: false, error: "这个项目已经不在了，刷新看看" });
+    expect(拒).toEqual(不在); // 与不存在逐字一致，不泄露存在
+    expect(await 行(看不到.id, 窄教)).toBeNull();
+    登(窄教); // 动作走登录会话
+    expect(await 申请入项目组(看不到.id)).toMatchObject({ ok: false, error: "这个项目已经不在了，刷新看看" });
+    expect(await 作为(窄教, () => 申请入组(我(窄教), 看得到.id))).toMatchObject({ ok: true, 负责人: 别销售 });
+    expect((await 行(看得到.id, 窄教))?.inviteStatus).toBe("APPLYING");
+    await raw.setting.delete({ where: { key: 只看某人键 } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+  });
+});
