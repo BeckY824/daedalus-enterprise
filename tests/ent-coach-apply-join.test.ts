@@ -258,3 +258,21 @@ describe("拉申请人的口径（审查 1、2）", () => {
     expect(收.some((n) => n.title.includes("邀请"))).toBe(true);
   });
 });
+
+describe("批的时候再核（审查 3）", () => {
+  it("项目已删、申请人已停用：批不了，说原因", async () => {
+    const 删 = await 项("批时已删", 他);
+    const 停 = await 项("批时停用", 他);
+    expect(await 作为(纯教, () => 申请入组(我(纯教), 删.id))).toMatchObject({ ok: true });
+    expect(await 作为(纯教, () => 申请入组(我(纯教), 停.id))).toMatchObject({ ok: true });
+    const 删行 = (await 行(删.id, 纯教))!;
+    const 停行 = (await 行(停.id, 纯教))!;
+    await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date() } });
+    expect(await 作为(他, () => 批入组申请(我(他), 删行.id, true))).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
+    expect((await 行(删.id, 纯教))?.inviteStatus).toBe("APPLYING");
+    await raw.user.update({ where: { id: 纯教 }, data: { active: false } });
+    expect(await 作为(他, () => 批入组申请(我(他), 停行.id, true))).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
+    expect((await 行(停.id, 纯教))?.inviteStatus).toBe("APPLYING");
+    await raw.user.update({ where: { id: 纯教 }, data: { active: true } });
+  });
+});
