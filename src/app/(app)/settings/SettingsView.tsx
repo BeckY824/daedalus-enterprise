@@ -87,7 +87,7 @@ function 找卡(容器: HTMLElement, 词: string): HTMLElement | null {
 
 /**
  * 一页连续里的「懒挂载」段（12-07 设置页改版）：22 栏全挂的话进页就同时起十几个取数
- * （导入记录、回收站、开关总览、企业版导入都是挂载时自己去拉），所以离视口 1200px 以外的段只画占位，
+ * （导入记录、回收站、企业版导入都是挂载时自己去拉），所以离视口 1200px 以外的段只画占位，
  * 滚近了（或被点中 / 搜中 / ?tab= 指到）才挂真内容，挂上后不再卸（卸了会丢没存的编辑）。
  * 没有 IntersectionObserver（测试环境、极老浏览器）直接全挂。
  */
@@ -267,11 +267,11 @@ export default function SettingsView({
   const [高亮, set高亮] = useState<string | null>(null);
   /** 当前打开哪一组：没点过就是 ?tab= 指的那组，再没有就是第一个可见组（B3：人人落「我的 › 个人资料」） */
   const [选组, set选组] = useState<string | null>(null);
-  const 组默认 = 落点(写明的栏, 段们)?.组 ?? 有的组[0]?.key ?? "me";
+  const 组默认 = 落点(写明的栏, 段们, 身份 === "系统管理员")?.组 ?? 有的组[0]?.key ?? "me";
   const 当前组 = 选组 && 有的组.some((g) => g.key === 选组) ? 选组 : 组默认;
   const 本组段 = 组内段(当前组);
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
-  const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们)?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们)?.段) ? 落点(写明的栏, 段们)!.段! : 本组段[0]?.key);
+  const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 本组段[0]?.key);
   const 定时们 = useRef<number[]>([]);
   useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -408,6 +408,12 @@ export default function SettingsView({
     set有没存(没存数() > 0); // 订阅前子组件已挂载即脏的，补一次
     return 取消;
   }, []);
+  /* 离开提示开着时没存数变 0（去保存存完了 / 改回原样）：提示自动收起 */
+  useEffect(() => {
+    if (有没存) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    set待跳(null); set待去(null);
+  }, [有没存]);
   useEffect(() => {
     if (!有没存) return;
     const 拦 = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -435,18 +441,24 @@ export default function SettingsView({
   /* ?tab= 进页、或页内别处软导航到 设置页并带上 tab 参数又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
-    const 点 = 落点(写明的栏, 段们);
+    const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
     const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;
+    // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (点?.只开关) set只开关(true);
     // 别组有没存的改动：不直接切，弹离开提示（放弃并离开才去；留下 = 留在当前组，地址栏已变不再重复触发）
     if (点 && 点.组 !== 当前组 && 没存数() > 0) {
       const 首 = 落 ?? 组内段(点.组)[0]?.key;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (首) { set待跳({ key: 首, o: {} }); return; }
+      if (首) {
+        set待跳({ key: 首, o: {} });
+        // 软导航被拦：地址栏先还原成当前这一段，「留下」才名副其实（放弃并离开时 跳到 会再写一次）
+        if (当前) { const 参 = new URLSearchParams(window.location.search); 参.set("tab", 当前); window.history.replaceState(null, "", `${pathname}?${参.toString()}`); 我写的栏.current = 当前; }
+        return;
+      }
     }
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (点 && !点.段) set选组(点.组);
     if (落) 跳到(落);
   // eslint-disable-next-line react-hooks/exhaustive-deps
