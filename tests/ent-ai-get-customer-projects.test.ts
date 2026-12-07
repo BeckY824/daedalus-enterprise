@@ -126,4 +126,32 @@ describe("get_customer 带项目", () => {
     const 丙看 = await 以谁的身份(丙.id, () => 读客户(c, 丙));
     expect(项目们(丙看)!.map((x) => x.id)).toEqual([p.id]);
   });
+
+  const 基准 = Date.now(); // 计划时间 = 基准 + 偏移，不写死日历日期
+  it("P0-3：同事项目上的计划不给（nextPlan、摘要里的计划数）；没挂项目的、自己的照给", async () => {
+    await setSetting(规则.按组织看客户.key, true);
+    await prisma.entMember.createMany({ data: [{ userId: 经理.id, bizRole: "sales_mgr" }, { userId: 乙.id, managerId: 经理.id }, { userId: 丙.id, managerId: 经理.id }] });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const c = await 客户(乙.id);
+    const 乙的 = await 项目(乙.id, c);
+    const 丙的 = await 项目(丙.id, c);
+    const 排 = (subject: string, ownerId: string, projectId: string | null, 天: number) =>
+      prisma.followPlan.create({ data: { customerId: c, ownerId, subject, method: "PHONE", plannedAt: new Date(基准 + (365 + 天) * 864e5), projectId } });
+    await 排("丙项目的计划", 丙.id, 丙的.id, 1);
+
+    const 只有同事的 = await 以谁的身份(乙.id, () => 读客户(c, 乙));
+    expect(JSON.stringify(只有同事的)).not.toContain("丙项目的计划");
+    expect((只有同事的.data as { nextPlan: string | null }).nextPlan).toBeNull();
+    expect(只有同事的.summary).not.toContain("1 条计划");
+
+    await 排("乙项目的计划", 乙.id, 乙的.id, 2);
+    await 排("客户层计划", 丙.id, null, 3);
+    const 之后 = await 以谁的身份(乙.id, () => 读客户(c, 乙));
+    expect((之后.data as { nextPlan: string | null }).nextPlan).toContain("乙项目的计划");
+    expect(JSON.stringify(之后)).not.toContain("丙项目的计划");
+
+    const 经理看 = await 以谁的身份(经理.id, () => 读客户(c, 经理));
+    expect((经理看.data as { nextPlan: string | null }).nextPlan).toContain("丙项目的计划");
+  });
 });

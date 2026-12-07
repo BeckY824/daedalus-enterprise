@@ -70,7 +70,7 @@ const ENTITY_LABEL: Record<string, string> = {
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
-  EntChannelMain: "主渠道", EntDupeHit: "挂靠申请", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
+  EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };

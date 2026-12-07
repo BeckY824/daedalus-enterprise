@@ -143,9 +143,9 @@ const 筛选说法: Record<string, string> = {
   decisionStatus: "决策状态",
   stage: "阶段",
   owner: "负责人",
-  ownerId: "负责人编号",
-  salesOwnerId: "销售负责人编号",
-  channelOwnerId: "渠道负责人编号",
+  ownerId: "负责人",
+  salesOwnerId: "销售负责人",
+  channelOwnerId: "渠道负责人",
   grade: "档案分类",
   directOf: "直接推荐渠道编号",
   batch: "导入批次",
@@ -164,6 +164,9 @@ const 筛选说法: Record<string, string> = {
   node: "项目进程",
   triState: "回收状态",
 };
+
+/** 地址栏里存的是人的 id、给人看要说人名的几个参数（不露数据库编号） */
+const 人id参数 = new Set(["ownerId", "salesOwnerId", "channelOwnerId"]);
 
 /**
  * 「这一页的数据先用 X 查」那一句。没登记工具的页面（设置、用量）不说。
@@ -186,8 +189,9 @@ function 指路(p: 页): string {
  * @param pathname 形如 /customers 或 /customers/abc123
  * @param params   地址栏参数
  * @param 详情名   详情页上这条记录叫什么（客户姓名等）。列表页传 null
+ * @param 成员名   在职成员 id → 姓名。地址栏的负责人 id 靠它说成人名，查不到企业版写「已停用成员」、非企业版（表为空）不写这个条件，都不露数据库编号
  */
-export function 认页面(pathname: string, params: URLSearchParams | null, 详情名?: string | null, 可见行?: readonly string[], b: BusinessConfig = DEFAULT_BUSINESS): 页面上下文 | null {
+export function 认页面(pathname: string, params: URLSearchParams | null, 详情名?: string | null, 可见行?: readonly string[], b: BusinessConfig = DEFAULT_BUSINESS, 成员名?: Readonly<Record<string, string>>): 页面上下文 | null {
   // 企业版项目模式：/overview 在左栏和页头都叫「复盘」（定稿 -2 版，原来叫「看板」），这里跟着叫，用户看到的标签对得上
   const 命中 = pathname === "/overview" && b.projectMode && 一级[pathname] ? { ...一级[pathname], 名: "复盘", 提示: "用户正在看复盘页" } : 一级[pathname];
   if (命中) {
@@ -195,8 +199,10 @@ export function 认页面(pathname: string, params: URLSearchParams | null, 详�
     for (const [k, 说法] of Object.entries(筛选说法)) {
       const v = params?.get(k);
       if (v) {
+        // 非企业版成员名表是空的：不写负责人这个条件，也不露编号；企业版查不到的是已停用 / 不在范围的人
+        if (人id参数.has(k) && !(成员名 && Object.keys(成员名).length)) continue;
         const label = k === "grade" ? b.fields.grade : 说法;
-        const value = k === "followStatus" || k === "decisionStatus" ? statusLabel(b, v) : k === "pool" && v === "1" ? "仅公海客户" : k === "triState" ? 三态显示名(v) : v;
+        const value = k === "followStatus" || k === "decisionStatus" ? statusLabel(b, v) : k === "pool" && v === "1" ? "仅公海客户" : k === "triState" ? 三态显示名(v) : 人id参数.has(k) ? (成员名?.[v] ?? "已停用成员") : v;
         条件.push(`${label} ${value}`);
       }
     }

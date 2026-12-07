@@ -70,7 +70,7 @@ export function 只读卡过期of(decidedAt: Date | null, 上线日: Date | null
 }
 const 申请 = { action: "申请挂靠" } as const;
 export const 挂靠页 = "/projects/attach";
-const 挂靠进公海种 = 简种("挂靠进公海", "挂靠申请已关闭", "挂靠", "/pool");
+const 挂靠进公海种 = 简种("挂靠进公海", "查看申请已关闭", "挂靠", "/pool");
 
 /** 负责人的实线上级（转审批用）：在职负责人 = 直属上级；离职负责人 = 他手填的直属上级（在职的）；都没有 = null */
 export function 实线上级(org: 组织, ownerId: string | null): string | null {
@@ -133,6 +133,11 @@ export async function 待我审批的挂靠(me: 谁): Promise<待审批挂靠[]>
   });
 }
 
+/** 等我审批的条数（同 待我审批的挂靠 的条件，只数不拉行；页头「重复客户处理」角标用） */
+export async function 待我审批的挂靠数(me: 谁): Promise<number> {
+  return prisma.entDupeHit.count({ where: { ...申请, status: "待处理", approverId: me.id } });
+}
+
 export type 我的挂靠 = {
   id: string;
   /** 批准了才给；没批准前只有按客户名撞上的给（撞的时候就露出过名字），按号码撞上的不给 */
@@ -169,16 +174,16 @@ export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
 
 /** 批准 / 拒绝。只有当前审批人能批；并发两人同时点，只认先到的那一下 */
 export async function 审批挂靠(me: { id: string; name: string }, 撞号id: string, 批: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "企业版才有挂靠审批" };
+  if (!企业版()) return { ok: false, error: "企业版才有查看申请审批" };
   const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
-  if (!行 || 行.action !== 申请.action || 行.approverId !== me.id) return { ok: false, error: "找不到这条挂靠申请，可能已转给别人审批" };
-  if (行.status !== "待处理") return { ok: false, error: "这条挂靠申请已经处理过了" };
+  if (!行 || 行.action !== 申请.action || 行.approverId !== me.id) return { ok: false, error: "找不到这条查看申请，可能已转给别人审批" };
+  if (行.status !== "待处理") return { ok: false, error: "这条查看申请已经处理过了" };
   const 现在 = new Date();
   const r = await prisma.entDupeHit.updateMany({
     where: { id: 行.id, status: "待处理", approverId: me.id },
     data: { status: 批 ? "已批准" : "已拒绝", decidedById: me.id, decidedAt: 现在 },
   });
-  if (!r.count) return { ok: false, error: "这条挂靠申请刚被处理过了，刷新看看" };
+  if (!r.count) return { ok: false, error: "这条查看申请刚被处理过了，刷新看看" };
 
   const [org, 客户, 人] = await Promise.all([读组织(), 客户们([行.customerId]), 名字们([行.userId])]);
   const 客户名 = 客户.get(行.customerId)?.称呼 ?? "";
@@ -186,8 +191,8 @@ export async function 审批挂靠(me: { id: string; name: string }, 撞号id: s
   if (org.成员.has(行.userId)) {
     await notify([行.userId], {
       kind: "挂靠",
-      title: 批 ? `挂靠申请已批准：客户「${客户名}」` : `挂靠申请没批准：客户「${客户名}」`,
-      body: 批 ? `${me.name} 批准了。客户负责人不变，你可以在「挂靠申请」里打开这家客户的只读卡` : `${me.name} 没批准这次挂靠申请`,
+      title: 批 ? `查看申请已批准：客户「${客户名}」` : `查看申请没批准：客户「${客户名}」`,
+      body: 批 ? `${me.name} 批准了。客户负责人不变。点这条通知进「重复客户处理」页，在「我的申请」里点「打开只读卡」` : `${me.name} 没批准这次查看申请`,
       link: 挂靠页,
       key: `挂靠结果:${行.id}`,
     });
@@ -196,7 +201,7 @@ export async function 审批挂靠(me: { id: string; name: string }, 撞号id: s
   if (批 && 负责人 && 负责人 !== me.id && org.成员.has(负责人)) {
     await notify([负责人], {
       kind: "挂靠",
-      title: `${me.name} 批准了 ${人.get(行.userId) ?? ""} 挂靠你负责的客户「${客户名}」`,
+      title: `${me.name} 批准了 ${人.get(行.userId) ?? ""} 查看你负责的客户「${客户名}」`,
       body: "客户负责人还是你；对方只拿到这家客户的只读卡（客户资料和联系人姓名、职务）",
       link: 挂靠页,
       key: `挂靠批准:${行.id}`,
@@ -226,8 +231,8 @@ export async function 进公海挂靠通知(customerIds: readonly string[]): Pro
     // 钟上超时回收顺带关的：外层有一轮就并进去（E-496）；人手触发没有外层一轮 = 逐条不变
     await 记或发([r.userId], 挂靠进公海种, 哪家, {
       kind: "挂靠",
-      title: `挂靠申请已关闭：${哪家}已进公海`,
-      body: "客户进了公海，没有负责人审批这次挂靠；要跟这家客户，可去公海领取",
+      title: `查看申请已关闭：${哪家}已进公海`,
+      body: "客户进了公海，没有负责人审批这次查看申请；要跟这家客户，可去公海领取",
       link: "/pool",
       key: `挂靠进公海:${r.id}`,
     });
@@ -274,8 +279,8 @@ export async function 关闭未审完挂靠(): Promise<number> {
       const 哪家 = 行.keyType === "客户名" && 客户.get(行.customerId) ? `客户「${客户.get(行.customerId)!.称呼}」` : `撞到的客户（按${撞的写法(行.keyType, 行.keyValue)}）`;
       await notify([行.userId], {
         kind: "挂靠",
-        title: `挂靠申请已关闭：${哪家}`,
-        body: "挂靠功能已取消，这条没审完的申请已自动关闭；同号码再次录入请在撞号提示里选「是不是重复咨询」",
+        title: `查看申请已关闭：${哪家}`,
+        body: "「申请查看这家客户」已取消，这条没审完的申请已自动关闭；同号码再次录入请在撞号提示里选「是不是重复咨询」",
         link: 挂靠页,
         key: `挂靠取消:${行.id}`,
       });

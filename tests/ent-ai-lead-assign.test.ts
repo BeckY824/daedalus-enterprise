@@ -26,6 +26,7 @@ import { 区域未填提示 } from "@/lib/enterprise/customer-region";
 import { 超时转出, 自动分配线索, 批量自动分配, 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
+import { 北京日期 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 乙: 人, 丙: 人;
@@ -392,7 +393,7 @@ describe("新线索卡：和新建项目同一套必填", () => {
   it("开了超时回收：下一步时间、下一步计划都要（11-05）", () => {
     const 要 = { ...企, 要下一步: true };
     expect(missingFields(卡({ 分配方式: 4 }) as never, undefined, 要)).toEqual(expect.arrayContaining(["下一步时间", "下一步计划"]));
-    expect(missingFields(卡({ 分配方式: 4, nextAt: "2099-01-01", 下一步: "约演示" }) as never, undefined, 要)).toEqual([]);
+    expect(missingFields(卡({ 分配方式: 4, nextAt: 北京日期(365), 下一步: "约演示" }) as never, undefined, 要)).toEqual([]);
   });
   it("有国家 / 城市没选填到哪", () => {
     expect(缺({ country: "摩洛哥" })).toEqual(["国家 / 城市填到哪"]);

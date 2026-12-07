@@ -3,11 +3,14 @@
  *
  * 模型输出是不可信输入：枚举可能拼错、id 可能是编的、时间可能不合法。
  * 这层闸门失守的后果是脏值直接进预填表单——用户看到"选不出来"的类型，
- * 或者一条 2099 年的跟进计划。每条规则都对应一种真实的失败方式。
+ * 或者一条远在十年之后的跟进计划。每条规则都对应一种真实的失败方式。
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { sanitizeFollowUpDraft, sanitizeBrief } from "@/lib/ai-draft";
 import { stripCodeFence } from "@/lib/llm";
+import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
+
+afterEach(() => vi.useRealTimers());
 
 const ctx = { contactIds: ["c1", "c2"], opportunityIds: ["o1"] };
 
@@ -81,13 +84,19 @@ describe("跟进速记：时长与时间", () => {
   });
 
   it("十年开外的时间按模型算错处理置空", () => {
-    expect(sanitizeFollowUpDraft(draft({}, { occurredAt: "2099-01-01 10:00" }), ctx).followUp.occurredAt).toBeNull();
+    const 基 = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(基);
+    const 十一年后 = `${北京日(new Date(基 + 11 * 365 * 86400e3))} 10:00`;
+    expect(sanitizeFollowUpDraft(draft({}, { occurredAt: 十一年后 }), ctx).followUp.occurredAt).toBeNull();
   });
 
   it("合法时间转为 ISO", () => {
-    const d = sanitizeFollowUpDraft(draft({}, { occurredAt: "2026-09-02 19:00" }), ctx);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
+    const d = sanitizeFollowUpDraft(draft({}, { occurredAt: `${北京日期(1)} 19:00` }), ctx);
     expect(d.followUp.occurredAt).not.toBeNull();
-    expect(new Date(d.followUp.occurredAt!).getFullYear()).toBe(2026);
+    expect(new Date(d.followUp.occurredAt!).getFullYear()).toBe(Number(北京日期(1).slice(0, 4)));
   });
 });
 
@@ -103,13 +112,17 @@ describe("跟进速记：待办与计划", () => {
   });
 
   it("计划缺主题或缺时间都不成立——没时间的计划等于没计划", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
     expect(sanitizeFollowUpDraft(draft({ plan: { subject: "聊报价", plannedAt: "改天" } }), ctx).plan).toBeNull();
-    expect(sanitizeFollowUpDraft(draft({ plan: { subject: "", plannedAt: "2026-09-02 19:00" } }), ctx).plan).toBeNull();
+    expect(sanitizeFollowUpDraft(draft({ plan: { subject: "", plannedAt: `${北京日期(1)} 19:00` } }), ctx).plan).toBeNull();
   });
 
   it("计划的沟通方式不在枚举内时回落为「电话沟通」", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(北京时刻(`${北京日期(0)} 12:00`));
     const d = sanitizeFollowUpDraft(
-      draft({ plan: { subject: "聊报价", plannedAt: "2026-09-02 19:00", method: "飞书语音" } }),
+      draft({ plan: { subject: "聊报价", plannedAt: `${北京日期(1)} 19:00`, method: "飞书语音" } }),
       ctx,
     );
     expect(d.plan?.method).toBe("电话沟通");
