@@ -34,3 +34,17 @@ describe("自定产品名", () => {
     expect(自定产品名()).toBe("名".repeat(40));
   });
 });
+
+describe("404 页标题", () => {
+  it("企业版设了产品名 → 标题用它；没设 → 默认名；开关关闭 → 默认名", async () => {
+    const { generateMetadata } = await import("@/app/not-found");
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    vi.stubEnv("CRM_PRODUCT_NAME", "某某 CRM");
+    expect(generateMetadata().title).toBe("没有找到这个页面 · 某某 CRM");
+    vi.stubEnv("CRM_PRODUCT_NAME", "");
+    expect(generateMetadata().title).toBe("没有找到这个页面 · Daedalus CRM");
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    vi.stubEnv("CRM_PRODUCT_NAME", "某某 CRM");
+    expect(generateMetadata().title).toBe("没有找到这个页面 · Daedalus CRM");
+  });
+});
