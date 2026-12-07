@@ -353,6 +353,7 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     expect(全).toContain("appearance.theme");
     expect(全).toContain("recycle.switch"); // 组织规则开关在「组织架构」段，本例没给组织架构数据，不在可见段里；换同样是开关的「客户回收」
     expect(全).not.toContain("ai.key");
+    expect(全).not.toContain("org.rule.switch"); // 不可见段（没给组织架构数据）的开关不列出
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
     const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
     expect(词后).toEqual(["ai.coach_review"]);
