@@ -32,9 +32,9 @@ beforeAll(async () => {
     const 老 = '2020-01-01T00:00:00.000Z';
     const 计划 = (id, 主, 负责) => ({ id, subject: '回访' + id, plannedAt: 老, plannedHasTime: true, method: '电话沟通', updatedAt: 老, customerId: 'c-' + id, customerName: id === 'p1' ? 'AlRashidTradingFreeZoneAuthority有限公司' : '客户' + id, ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
     const 待办 = (id, 负责) => ({ id, title: '这是一条很长很长很长很长很长很长很长很长很长的待办标题' + id, dueAt: 老, dueHasTime: true, updatedAt: 老, customerId: 'c-' + id, customerName: '某客户', ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
-    window.__画 = () => createRoot(document.getElementById('root')).render(
+    window.__画 = (选项 = {}) => createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
-        <PlansView meId="me" 全员={true} 预选客户={null} 直接新建={false}
+        <PlansView meId="me" 公海事项锁={选项.锁 !== false} 我是系统管理员={!!选项.管理员} 全员={true} 预选客户={null} 直接新建={false}
           plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1'), { ...计划('p3', 0, 'me'), 客户在公海: true }]}
           tasks={[待办('t1', 'me'), 待办('t2', 'u1'), { ...待办('t3', 'me'), 客户在公海: true }]}
           done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />
@@ -45,13 +45,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 选项: { 锁?: boolean; 管理员?: boolean } = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><style>html,body{margin:0}#root{padding:16px;box-sizing:border-box}${排版}</style><div id='root'></div>` }));
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(() => { (window as unknown as { __画: () => void }).__画(); });
+  await page.evaluate((o) => { (window as unknown as { __画: (o: object) => void }).__画(o); }, 选项);
   await page.locator(".plan-row").first().waitFor();
   return { page, errors };
 }
@@ -97,6 +97,27 @@ it("公海客户上自己名下的计划、待办：没有勾选、编辑、删�
   for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
     expect(await 行(我).count()).toBe(1);
     expect(await 行(我).getByRole("button").count()).toBe(0);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("团队版（不传公海事项锁）：公海客户上自己名下的计划、待办照旧能完成 / 改 / 删", async () => {
+  const { page, errors } = await 打开(1280, { 锁: false });
+  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
+    expect(await 行(我).getByRole("button", { name: /^改 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^删除 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^完成 / }).count()).toBe(1);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("系统管理员在公海客户上也不给勾 / 改 / 删（自己名下的、别人名下的公海行都一样）", async () => {
+  const { page, errors } = await 打开(1280, { 管理员: true });
+  for (const 标题 of ["回访p3", "待办标题t3"]) {
+    expect(await page.locator(".plan-row", { hasText: 标题 }).getByRole("button").count()).toBe(0);
   }
   expect(errors).toEqual([]);
   await page.close();

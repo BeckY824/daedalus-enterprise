@@ -52,7 +52,7 @@ beforeAll(async () => {
       }}:undefined;
       createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
         <DataShell view="现在" 项目 页签="todo" 选人={{选项:[{value:'u1',label:长},{value:'me',label:'我自己'}],当前:o.当前??'',我:o.我}}>
-          <BoardTodos 数={数} 看板={看板} 布局={o.布局} 回收={o.回收} 卡={o.卡??'all'}  只看自己={false} 看全员={true} 我id={o.公海?'me':undefined}/>
+          <BoardTodos 数={数} 看板={看板} 布局={o.布局} 回收={o.回收} 卡={o.卡??'all'}  只看自己={false} 看全员={true} 我id={o.公海?'me':undefined} 我是系统管理员={!!o.管理员}/>
         </DataShell>
       </BusinessProvider></App>);
     };
@@ -298,6 +298,15 @@ it("公海客户上自己名下的待办：行首没有勾（服务端一律先�
   expect(await page.getByRole("checkbox", { name: /^完成「第0条/ }).count()).toBe(0);
   expect(await page.getByRole("checkbox", { name: /^完成「第1条/ }).count()).toBe(0);
   expect(await page.getByRole("checkbox", { name: /^完成「第2条/ }).count()).toBe(1);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("系统管理员在公海客户上也不给勾（别人名下、自己名下都一样）；别的行照旧有勾", async () => {
+  const { page, errors } = await 打开({ 公海: true, 管理员: true, 行数: 6 });
+  expect(await page.getByRole("checkbox").count()).toBe(4);
+  expect(await page.getByRole("checkbox", { name: /^完成「第0条/ }).count()).toBe(0);
+  expect(await page.getByRole("checkbox", { name: /^完成「第1条/ }).count()).toBe(0);
   expect(errors).toEqual([]);
   await page.close();
 });

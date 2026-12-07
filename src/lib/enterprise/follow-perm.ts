@@ -10,7 +10,7 @@
  *
  * 不是企业版一律 true：团队版 / 桌面端还按原来的规矩（同事的客户只读那条）。
  */
-import { 是同事名下的 } from "./colleague-item";
+import { 是同事名下的, 公海事项锁话 } from "./colleague-item";
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
@@ -248,7 +248,7 @@ export async function 客户事项挡(me: 谁, customerId: string | null | undef
   const db: Prisma.TransactionClient = 于?.tx ?? defaultClient;
   const c = await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return null; // 不在了：后面照原样报
-  if (c.pool) return "这位客户在公海里，先领取再改";
+  if (c.pool) return 公海事项锁话;
   if (能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return null;
   const 项目 = await 看全部(() => db.project.findMany({ where: { customerId, pooledAt: null }, select: { ownerId: true } }));
   return 负责人能改of(me, 项目.map((x) => x.ownerId), org) ? null : 不能改客户事项话;

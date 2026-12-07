@@ -95,6 +95,7 @@ export default async function PlansPage({
     <PlansView
       meId={me.id}
       我是系统管理员={我是系统管理员}
+      公海事项锁={企业版()}
       预选客户={预选客户}
       直接新建={sp.new === "1"}
       全员={sp.scope === "all"}
