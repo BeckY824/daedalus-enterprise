@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "ent-hc3", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
-const 长 = "帮我把某某超长贸易进出口有限公司这个月所有没跟进的项目按金额排一下".repeat(2);
+const 长 = "帮我把某某超长贸易进出口有限公司这个月所有没跟进的项目按金额排一下".repeat(6);
 
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `

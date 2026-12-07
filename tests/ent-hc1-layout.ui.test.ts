@@ -183,10 +183,11 @@ for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [10
       expect(输.b).toBeLessThan(框.b);
       // 对话列：宽 ≤760、在框里左右居中；问句气泡右边 = 回答列右边 = 输入框右边；回答左边 = 输入框左边
       const 列 = await 盒(page, ".cli-log > .cli-turn", true);
-      expect(列.w).toBeLessThanOrEqual(760);
-      if (框.w - 48 > 760) expect(列.w).toBe(760);
+      // 12-07 飞书：不再封顶 760，左右留白按对话区宽度的 3%（最小 16）等比，消息列和输入框同宽同线
+      const 留白 = Math.max(16, (await 盒(page, ".cli-ck")).w * 0.03);
+      expect(Math.abs(列.l - 框.l - 留白)).toBeLessThanOrEqual(1.5);
       expect(Math.abs((列.l - 框.l) - (框.r - 列.r))).toBeLessThanOrEqual(1);
-      const 泡 = await 盒(page, ".cli-log > .cli-turn .cli-bubble", true);
+      const 泡 = await 盒(page, ".cli-log > .cli-turn .cli-user", true);
       expect(Math.abs(泡.r - 列.r)).toBeLessThanOrEqual(1);
       expect(Math.abs(输.r - 列.r)).toBeLessThanOrEqual(1);
       expect(Math.abs(输.l - 列.l)).toBeLessThanOrEqual(1);

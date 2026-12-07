@@ -78,7 +78,7 @@ for (const width of [1024, 1280, 1366]) {
   it(`还没问（${width}）：框在左、卡在右；问候左上，欢迎语、三条示例各一行，输入框在框底、宽≈框宽`, async () => {
     const { page, errors } = await 打开(false, width);
     const 外 = await 框(page, ".cli-frame"), 卡 = await 框(page, ".home-cards");
-    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBeGreaterThanOrEqual(1);
+    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBe(0); // 12-07 飞书：对话区就是那张白卡，不再套带描边的内层框
     expect(await page.locator(".home-cards").isVisible()).toBe(true);
     expect(卡.l).toBeGreaterThan(外.r);
     expect(外.w).toBeLessThan((卡.r - 外.l) * 0.75);
@@ -155,7 +155,7 @@ for (const width of [1024, 1280, 1366]) {
     const 主 = await page.locator("main").evaluate((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); });
     await expect.poll(async () => Math.abs((await 框(page, ".cli-frame")).w - 主), { timeout: 3000 }).toBeLessThan(1);
     const 外 = await 框(page, ".cli-frame"), 话 = await 框(page, ".cli-frame .cli-log"), 入 = await 框(page, ".cli-frame .cli-input");
-    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBeGreaterThanOrEqual(1);
+    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBe(0); // 12-07 飞书：对话区就是那张白卡，不再套带描边的内层框
     expect(话.b).toBeLessThanOrEqual(入.t);
     expect(入.l).toBeGreaterThan(外.l);
     expect(入.r).toBeLessThan(外.r);

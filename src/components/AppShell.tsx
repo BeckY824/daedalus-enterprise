@@ -32,10 +32,10 @@ import type { SessionUser } from "@/lib/auth";
 import type { 演示组 } from "@/lib/enterprise/demo-switch";
 import type { LoginResult } from "@/app/login/actions";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
+import UserAvatar from "./UserAvatar";
 import Logo from "./Logo";
 import UpdateRow from "./UpdateRow";
 import WhatsNew from "./WhatsNew";
-import AiTasks from "./AiTasks";
 import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
@@ -876,8 +876,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             逾期待办改由首页第一个信号「逾期跟进 N · 先处理」承担：
             那是一个带数字和去处的信号，比一个只有小红点的铃铛准。 */}
         <div className="rail-foot">
-          {/* AI 跑完了没有：跑着一条细进度，答完一行字、3 秒自己走。点一条回原处。
-              人切去别的应用了则由桌面端发系统通知（desktop/main.js 的 notify:show） */}
           {/* AI 面板收着时的入口。原来是正文右边一条 44px 的窄边，笔记本上每张表都被它挤掉最右一列，
               挪到这里就哪边都不占（见 AiDock 收起时那段）。首页就是对话本身，不用它 */}
           {ai && !小屏 && !面板开着 && 底下那页 !== "/dashboard" && (
@@ -889,7 +887,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               </button>
             ))
           )}
-          <AiTasks 窄={窄栏} />
           <AiMeterBar />
           {/* 检查更新那一行（学 MonoCode 左下角）：常驻，写着当前版本；有新版变蓝、下载有进度、下好了点它重启 */}
           {/* 更新记录在「检查更新」上面（2026-10-04 用户）：一个看「改了什么」，一个管「有没有更新的」。
@@ -923,9 +920,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <Dropdown placement="topLeft" trigger={["click"]} menu={userMenu}>
               {带名("me", user.name, (
                 <button type="button" className="rail-user" aria-label={`${user.name}，账号菜单`}>
-                  <Avatar size={24} style={{ background: avatarColor(user.name), color: AVATAR_TEXT, fontSize: 12, fontWeight: 600, flex: "none" }}>
-                    {initial(user.name)}
-                  </Avatar>
+                  <UserAvatar name={user.name} size={24} fontSize={12} />
                   {/* 名字长了就省略号收尾，不再把整行吃掉；右边那个小箭头是「这儿能点开」的唯一信号——
                       在它之前，这一行和一条静态的署名长得一模一样 */}
                   <b>{user.name}</b>

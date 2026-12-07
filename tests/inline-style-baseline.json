@@ -77,7 +77,7 @@
   "app/not-found.tsx": 1,
   "components/AddressInput.tsx": 1,
   "components/AiCost.tsx": 1,
-  "components/AppShell.tsx": 12,
+  "components/AppShell.tsx": 11,
   "components/AskFiles.tsx": 1,
   "components/AttachmentsPanel.tsx": 3,
   "components/ChannelPicker.tsx": 2,
@@ -100,6 +100,7 @@
   "components/ProjectRoster.tsx": 3,
   "components/ProposalCard.tsx": 25,
   "components/StatePage.tsx": 1,
+  "components/UserAvatar.tsx": 1,
   "components/research/ResearchCard.tsx": 1,
   "components/ui.tsx": 12,
   "lib/form-guard.tsx": 1

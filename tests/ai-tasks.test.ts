@@ -145,12 +145,6 @@ describe("清 home 任务的地方，那一轮不能被撇下", () => {
     }
     expect(落单, `这几处清了任务却没处理那一轮，屏上会留下一个没有回答的问题：\n${落单.join("\n")}`).toEqual([]);
   });
-
-  it("侧栏那条任务点一下走的是「收起」，不是 clearJob——答案不能跟着没", () => {
-    const src = readFileSync(resolve(__dirname, "../src/components/AiTasks.tsx"), "utf8");
-    expect(src).toContain("收起任务(");
-    expect(src).not.toContain("clearJob");
-  });
 });
 
 describe("跑到一半被清掉 = 作废", () => {

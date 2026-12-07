@@ -28,7 +28,7 @@
   --heat-on: var(--brand); --heat-off: var(--line);
   --nav-on-bg: var(--brand-bg); --nav-on-fg: var(--brand-deep);
   /* 外壳配色（见 globals.css --shell-*）：暗黑下左栏稍亮于页面、白卡换成 --panel */
-  --shell-rail-bg: linear-gradient(180deg, #14171d 0%, #101319 100%); --shell-gap-bg: var(--workbench);
+  --shell-rail-bg: var(--shell-gap-bg); --shell-gap-bg: var(--workbench);
   --shell-nav-hover: var(--hover); --shell-nav-on-bg: var(--brand-bg); --shell-nav-on-fg: var(--brand-deep);
   --shell-pane-bg: var(--panel); --shell-pane-on-bg: var(--brand-bg); --shell-card-bg: var(--panel);
   --logo-frame: #e6ebf2; --logo-line: #6f97ff;
