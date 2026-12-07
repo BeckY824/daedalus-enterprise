@@ -9,9 +9,10 @@ import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 原因上限 } from "@/lib/project/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
+import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
 import type { 必填项 } from "@/lib/project/required";
-import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 撤回验证Action } from "../actions";
+import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 撤回验证Action, 线索代判Action } from "../actions";
 import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -48,6 +49,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
 export default function LeadVerifyPanel({
   projectId,
   v,
+  代判,
   无效原因选项,
   字数上限,
   跑,
@@ -66,6 +68,8 @@ export default function LeadVerifyPanel({
   /** 后果框标题里写的那条线索（「把「X」退回线索公海」）；没给写「这条线索」 */
   项目名?: string;
   v: 线索验证;
+  /** E-1006：我是这一步的指定代判人、已到 90 分钟、该步没判才给（服务端 我能代判）；按钮和选项只认它，没给 = 不出代判区 */
+  代判?: { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[] };
   无效原因选项: string[];
   /** 培育计划、无效原因的字数上限（M-节点-03，组织规则）：null / 没给 = 不设，输入框不限字数 */
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
@@ -87,7 +91,7 @@ export default function LeadVerifyPanel({
   /** 带「老客户重复咨询」标记的线索（重复咨询第一步 · 出口 C）才给：字典里「重复线索」现在的叫法，判无效的框里提示同一需求选它 */
   重复线索名?: string;
 }) {
-  const [框, set框] = useState<null | "无效" | "培育" | "异议" | "复核有效" | "复核无效">(null);
+  const [框, set框] = useState<null | "无效" | "培育" | "异议" | "复核有效" | "复核无效" | "代判无效">(null);
   const [无效原因, set无效原因] = useState<string | null>(null);
   /** 选「销售自述客户终止、无沟通佐证」时本次上传的客户终止凭证（E-637） */
   const [凭证, set凭证] = useState<已传凭证 | null>(null);
@@ -183,6 +187,26 @@ export default function LeadVerifyPanel({
             )}
             {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
             <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="初判说明" />
+          </>
+        ),
+      };
+    }
+    if (框 === "代判无效" && 代判) {
+      return {
+        title: `代判：${步叫法[代判.步] ?? 代判.步}判无效`,
+        ok: 原因好了,
+        danger: true,
+        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
+        身: (
+          <>
+            <div className="lv-repeat-hint" data-testid="lead-verify-proxy-invalid-hint">这一步已等 90 分钟，由你（{代判.称}）代判：无效必须写原因，记录会写「{代判.称}代判」。</div>
+            {有字典 ? (
+              <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} /></div>
+            ) : (
+              <Input className="lv-proxy-field" maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
+            )}
+            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="代判说明" />
           </>
         ),
       };
@@ -299,6 +323,23 @@ export default function LeadVerifyPanel({
               <Button size="small" danger disabled={忙} onClick={() => 开("复核无效")} data-testid="lead-verify-review-invalid">判无效</Button>
             </>
           )}
+        </div>
+      )}
+      {代判 && 代判.选项.length > 0 && (
+        <div className="lead-verify-proxy" data-testid="lead-verify-proxy">
+          <div className="lead-verify-proxy-h" data-testid="lead-verify-proxy-title">这一步已等 90 分钟，由你（{代判.称}）代判：{步叫法[代判.步] ?? 代判.步}</div>
+          <div className="lead-verify-proxy-btns">
+            {代判.选项.includes("有效") && (
+              <Button size="small" type="primary" disabled={忙} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: true }), "已代判为有效")} data-testid="lead-verify-proxy-valid">代判有效</Button>
+            )}
+            {代判.选项.includes("无效") && (
+              <Button size="small" danger disabled={忙} onClick={() => 开("代判无效")} data-testid="lead-verify-proxy-invalid">代判无效</Button>
+            )}
+            {代判.选项.includes("接受复核") && (
+              <Button size="small" type="primary" disabled={忙} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 接受: true }), "已代判接受复核")} data-testid="lead-verify-proxy-accept">代判接受复核</Button>
+            )}
+          </div>
+          {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">销售终验只能代判「接受复核」；要提异议只能销售本人提。</div>}
         </div>
       )}
       {v.能撤回 && (
