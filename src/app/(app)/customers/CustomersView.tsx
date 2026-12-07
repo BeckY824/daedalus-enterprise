@@ -1182,7 +1182,7 @@ export default function CustomersView({
       ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 76), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
-    // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给常驻的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
+    // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
     ...(外贸 ? [] : [{
       title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(三态挤 ? { 默认: false } : {}),
       render: (v: string | null) => <span className="muted nowrap">{有值(v) ? fmtDate(v) : 空值符}</span>,
