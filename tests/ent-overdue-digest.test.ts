@@ -509,7 +509,7 @@ describe("汇总里的转走时刻：第一次提醒和再提醒的混在一轮�
     const 现在 = new Date("2026-12-01T13:45:00Z"); // 北京 12-01（周二）21:45
     const 再提醒截止 = 首条转出到期({ overdueAt: new Date(现在.getTime() - 30 * 60_000), overdue2At: 现在 });
     const 第一次截止 = 首条转出到期({ overdueAt: 现在 });
-    expect(再提醒截止).toEqual(京("2026-12-02 08:30"));
+    expect(再提醒截止).toEqual(new Date(现在.getTime() + 645 * 60_000)); // 21:45 + 10 小时 45 分 = 次日 08:30
     expect(第一次截止).toEqual(京("2026-12-02 08:30"));
     const 条们 = [
       { 转: "转" as const, 截止: 第一次截止 },
