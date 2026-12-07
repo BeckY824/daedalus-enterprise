@@ -115,6 +115,16 @@ describe("销售（客户负责人）动同事项目上的计划：服务端拦"
     expect((await 以(销售A, () => savePlan(改参(A的, "A改自己的")))).ok).toBe(true);
     expect((await 以(销售A, () => completePlan(A的))).ok).toBe(true);
   });
+  it("E-925：别人名下不挂项目的计划（销售 B 的客户层计划）：客户负责人 A 改 / 删 / 完成都被拒，计划不变；销售 B 自己照旧能动", async () => {
+    const id = await 排("B客户层计划", 销售B, null);
+    expect((await 以(销售A, () => savePlan(改参(id, "A想改")))).ok).toBe(false);
+    expect((await 以(销售A, () => deletePlan(id))).ok).toBe(false);
+    expect((await 以(销售A, () => completePlan(id))).ok).toBe(false);
+    const 行 = await raw.followPlan.findUnique({ where: { id } });
+    expect(行!.subject).toBe("B客户层计划");
+    expect(行!.done).toBe(false);
+    expect((await 以(销售B, () => savePlan(改参(id, "B改自己的")))).ok).toBe(true);
+  });
   it("B 自己动自己项目上的计划照旧可以（本人的永远留下）", async () => {
     const id = await 排("B自己的", 销售B, B项目);
     expect((await 以(销售B, () => savePlan(改参(id, "B改自己的")))).ok).toBe(true);

@@ -1164,7 +1164,7 @@ export default function RecordView({
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
-      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
+      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
           <span className="rec-task-k">项目</span>

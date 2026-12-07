@@ -48,10 +48,10 @@ async function 排(subject: string, ownerId: string, projectId: string | null, �
   计划[subject] = (await raw.followPlan.create({ data: { customerId: 甲, ownerId, subject, method: "PHONE", plannedAt: new Date(基准 + (365 + 天) * 864e5), projectId } })).id;
 }
 /** 页面的做法：看得到的项目 id（第三样）+ 滤；取 20 条按计划时间 */
-async function 页(me: { id: string; role?: string }) {
+async function 页(me: { id: string; role?: string }, 藏无项目?: { 例外人: ReadonlySet<string> } | null) {
   const [, , 可见] = await 以谁的身份(me.id, () => 客户页沟通两样(me, 甲));
   const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 });
-  const { 留下, 隐藏数 } = 滤同事项目计划(全, 可见, me.id);
+  const { 留下, 隐藏数 } = 滤同事项目计划(全, 可见, me.id, 藏无项目);
   return { 可见, 标题们: 留下.map((p) => p.subject), 隐藏数 };
 }
 
@@ -123,6 +123,23 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     const r = await 页({ id: 销售A });
     expect(r.标题们).toContain("市场留下的客户层计划");
   });
+  it("E-925：客户负责人（销售 A）看别人名下不挂项目的计划：同事的藏起来进条数，市场成员留下的照旧淡显，自己的照给", async () => {
+    await 排("B客户层计划", 销售B, null, 7);
+    const r = await 页({ id: 销售A }, { 例外人: new Set([市场]) });
+    expect(r.标题们).toEqual(["A项目计划", "市场留下的客户层计划", "A客户层计划"]);
+    expect(r.标题们).not.toContain("B客户层计划");
+    expect(r.隐藏数).toBe(2); // B 项目计划 + B 客户层计划
+    const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, done: false } });
+    const { 隐藏 } = 滤同事项目计划(全, new Set([A项目]), 销售A, { 例外人: new Set([市场]) });
+    // 不挂项目的（别人名下）算进条数，挂在项目上的仍只数还在推的（这里 B 项目在推）
+    expect(数同事在推项目的计划(隐藏, new Set([B项目]))).toBe(2);
+    expect(数同事在推项目的计划(隐藏, new Set<string>())).toBe(1);
+  });
+  it("E-925：不传 藏无项目（销售管理 / 总管理 / 系统管理员 / 非客户负责人）：不挂项目的别人计划照给", async () => {
+    const r = await 页({ id: 销管 });
+    expect(r.标题们).toContain("B客户层计划");
+    expect(r.隐藏数).toBe(0);
+  });
   it("本人的计划永远留下：B 的计划挂在 B 项目上，B 自己看得到；A 的不受影响", async () => {
     const { 留下, 隐藏数 } = 滤同事项目计划([{ ownerId: 销售B, projectId: B项目 }], new Set<string>(), 销售B);
     expect(留下).toHaveLength(1);
@@ -145,6 +162,7 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     expect(page.indexOf("滤同事项目计划(全待办计划")).toBeGreaterThan(0);
     expect(page.indexOf("滤同事项目计划(全待办计划")).toBeLessThan(page.indexOf("标计划归属(待办计划"));
     expect(page).toContain("同事待办数={同事待办数}");
-    expect(rv).toMatch(/同事项目上还有 \{同事待办数\} 条待办/);
+    expect(rv).toMatch(/同事还有 \{同事待办数\} 条待办/);
+    expect(page).toContain("滤同事项目计划(全待办计划, 可见项目, me.id, 藏无项目)");
   });
 });

@@ -49,7 +49,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人, 是市场角色 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -297,7 +297,9 @@ export default async function CustomerDetailPage({
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
   // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；
   // 可见项目用沟通汇总已算好的那一份，不另查库。「下次跟进」那一条同口径：被滤掉的话换成留下的里最早的
-  const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id) : null;
+  // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也藏、只数；市场成员留下的（P-转-10）照旧淡显标归属；上级看下级的不动
+  const 藏无项目 = 企 && customer.salesOwnerId === me.id && 组织 && !是系统管理员(me, 组织) ? { 例外人: new Set(Object.keys(归属人们).filter((id) => 是市场角色(组织, id))) } : null;
+  const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id, 藏无项目) : null;
   const 待办计划 = 滤过 ? 滤过.留下 : 全待办计划;
   // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
   const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
@@ -305,7 +307,7 @@ export default async function CustomerDetailPage({
   const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
   if (滤过 && 可见项目) {
     const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
-    customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+    customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 藏无项目).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;

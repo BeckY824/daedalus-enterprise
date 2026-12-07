@@ -29,20 +29,26 @@ export function 计入待办数的计划<T extends { 他人?: boolean }>(计划�
 }
 
 /**
- * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：没挂项目的（含 P-转-10 市场留下的客户层计划）、
- * 挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。可见项目 id 用沟通汇总已算好的那一份
+ * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。
+ * 没挂项目的：默认照给（含 P-转-10 市场留下的客户层计划）；传了 藏无项目 时（E-925，Even 选 A：客户负责人看到别人名下不挂项目的计划也动不了、
+ * 还会误以为是自己的事）别人名下的也进隐藏，只有 藏无项目.例外人（市场成员，淡显标出是谁的那一类）照旧留下。可见项目 id 用沟通汇总已算好的那一份
  */
 export function 滤同事项目计划<T extends { ownerId: string; projectId: string | null }>(
   计划们: T[],
   可见项目: ReadonlySet<string>,
   我: string,
+  藏无项目?: { 例外人: ReadonlySet<string> } | null,
 ): { 留下: T[]; 隐藏数: number; 隐藏: T[] } {
-  const 留下 = 计划们.filter((p) => p.projectId == null || p.ownerId === 我 || 可见项目.has(p.projectId));
+  const 留下 = 计划们.filter((p) => {
+    if (p.ownerId === 我) return true;
+    if (p.projectId == null) return !藏无项目 || 藏无项目.例外人.has(p.ownerId);
+    return 可见项目.has(p.projectId);
+  });
   const 隐藏 = 计划们.filter((p) => !留下.includes(p));
   return { 留下, 隐藏数: 隐藏.length, 隐藏 };
 }
 
-/** 「同事项目上还有 N 条」只数挂在还在推的同事项目上的（P-看-12、P-界面-62 只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
+/** 「同事还有 N 条待办」：挂在还在推的同事项目上的 + 别人名下不挂项目的（P-看-12、P-界面-62 项目只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
 export function 数同事在推项目的计划(隐藏: readonly { projectId: string | null }[], 在推项目: ReadonlySet<string>): number {
-  return 隐藏.filter((p) => p.projectId != null && 在推项目.has(p.projectId)).length;
+  return 隐藏.filter((p) => p.projectId == null || 在推项目.has(p.projectId)).length;
 }

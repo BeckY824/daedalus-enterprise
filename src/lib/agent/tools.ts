@@ -7,6 +7,7 @@
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 是系统管理员, 是市场角色 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -62,7 +63,7 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
-import { 读组织 } from "../enterprise/org";
+import { 读组织, 权限组织 } from "../enterprise/org";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -541,7 +542,10 @@ export const TOOLS: Tool[] = [
           })
         : [];
       // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
-      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+      // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（市场成员留下的照旧），同客户页
+      const 组织 = 只用项目 && c.salesOwnerId === ctx.userId ? await 权限组织() : null;
+      const 藏无项目 = 组织 && !是系统管理员({ id: ctx.userId }, 组织) ? { 例外人: new Set(c.plans.map((p) => p.ownerId).filter((id) => 是市场角色(组织, id))) } : null;
+      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, 藏无项目).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
         : new Map<string, string>();
