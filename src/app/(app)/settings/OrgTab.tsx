@@ -363,8 +363,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {!字段权限挡 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={() => 存("字段权限", () => 设字段权限(表))}>保存字段权限</SaveButton>
-            <Button disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button>
-            <Button disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab2" disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
           </Space>
         )}
       </Card>
@@ -406,7 +406,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={() => 存("改权限", () => 设改权限(改权限))}>保存</SaveButton>
-            <Button disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
@@ -427,8 +427,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               {断 && <Tag color="warning">上级断了</Tag>}
               {能改 && (
                 <span className="team-dept-acts">
-                  {n < 部门最多层数 && !断 && <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 建在: d.id, 名: "", 上级: d.id }); }}>加子部门</Button>}
-                  <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 改: d.id, 名: d.name, 上级: d.parentId }); }}>改</Button>
+                  {n < 部门最多层数 && !断 && <Button data-set-id="org.act.orgtab3" size="small" type="link" onClick={() => { set已提醒(false); set编({ 建在: d.id, 名: "", 上级: d.id }); }}>加子部门</Button>}
+                  <Button data-set-id="org.act.orgtab4" size="small" type="link" onClick={() => { set已提醒(false); set编({ 改: d.id, 名: d.name, 上级: d.parentId }); }}>改</Button>
                   <InlineConfirm 问="有子部门或人时删不了" 是="删" 做={() => 跑("部门", () => 删部门(d.id), `删了部门「${d.name}」`).then((ok) => ({ ok }))}>
                     <Button size="small" type="link" danger>删</Button>
                   </InlineConfirm>
@@ -443,8 +443,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                     <Select data-set-id="org.dept.parent" size="small" className="team-dept-parent" aria-label="上级部门" value={编.上级 ?? "__顶"}
                       options={[{ value: "__顶", label: "（一级部门，没有上级）" }, ...可挪到(d)]} onChange={(v: string) => set编({ ...编, 上级: v === "__顶" ? null : v })} />
                   )}
-                  <Button size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
-                  <Button size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
+                  <Button data-set-id="org.act.orgtab5" size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
+                  <Button data-set-id="org.act.orgtab5" size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
                   {已提醒 && 编.改 && 改名兜底提醒(d.name, 编.名.trim()) && <p className="team-dept-warn" role="alert" data-testid="dept-rename-warn">{改名兜底提醒(d.name, 编.名.trim())}</p>}
                 </div>
               )}
@@ -454,7 +454,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
             <Space.Compact style={{ width: "100%", maxWidth: 360, marginTop: 8 }}>
               <Input data-set-id="org.dept.new" value={新名} onChange={(e) => set新名(e.target.value)} placeholder="新的一级部门，如：外贸部" maxLength={40} aria-label="新的一级部门"
                 onPressEnter={() => 新名.trim() && void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))} />
-              <Button disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
+              <Button data-set-id="org.act.orgtab6" disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
             </Space.Compact>
           )}
         </div>
@@ -480,7 +480,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!副手改了 || 忙("副手")} data-testid="org-trash-helpers-save" 做={() => 存("副手", () => 设回收站副手(副手))}>保存</SaveButton>
-            <Button disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
@@ -494,7 +494,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {能改 && (
           <Space wrap className="org-save-row">
             <SaveButton disabled={!开票改了 || 忙("开票")} data-testid="org-invoice-markers-save" 做={() => 存("开票", () => 设可标已开票(开票人))}>保存</SaveButton>
-            <Button disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
@@ -508,7 +508,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {能改 && (
           <Space wrap className="org-save-row">
             <SaveButton disabled={!无主改了 || 忙("无主")} data-testid="org-orphan-reviewer-save" 做={() => 存("无主", () => 设无主线索复核人(无主))}>保存</SaveButton>
-            <Button disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>

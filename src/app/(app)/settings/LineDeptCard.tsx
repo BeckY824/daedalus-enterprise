@@ -118,7 +118,7 @@ export default function LineDeptCard({
       {设置.能改 && (
         <Space wrap style={{ marginTop: 12 }}>
           <SaveButton disabled={!改了 || 忙} data-testid="org-line-depts-save" 做={() => 存(选)}>保存</SaveButton>
-          <Button disabled={!改了 || 忙} onClick={() => set草稿(null)}>放弃修改</Button>
+          <Button data-set-id="org.act.linedeptcard1" disabled={!改了 || 忙} onClick={() => set草稿(null)}>放弃修改</Button>
         </Space>
       )}
     </Card>

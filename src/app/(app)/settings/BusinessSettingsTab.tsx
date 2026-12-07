@@ -117,7 +117,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         <span>套用预设</span>
         {/* 教培那套不再给新用户（10-03：只有通用和外贸两个模版）；正在用它的老用户还看得到，免得「恢复」不回去 */}
         {Object.keys(BUSINESS_PRESETS).filter((名) => 名 !== "教培招生" || value.fields.school === "院校").map((名) => (
-          <Button key={名} size="small" type={套了 === 名 ? "primary" : "default"} ghost={套了 === 名} onClick={() => 套用(名)}>
+          <Button data-set-id="business.act.businesssettingstab1" key={名} size="small" type={套了 === 名 ? "primary" : "default"} ghost={套了 === 名} onClick={() => 套用(名)}>
             {名}
           </Button>
         ))}
@@ -125,7 +125,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           <span className="biz-preset-todo" role="status">
             已填入「{套了}」，还没保存
             <SaveButton size="small" disabled={false} 做={onSave}>保存</SaveButton>
-            <Button size="small" type="text" onClick={放弃}>放弃</Button>
+            <Button data-set-id="business.act.businesssettingstab1" size="small" type="text" onClick={放弃}>放弃</Button>
           </span>
         ) : (
           <i>把下面整组填好，还能再改</i>
@@ -261,7 +261,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         </>}
 
         <SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton>
-        {!企业版 && <Button type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
+        {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
         {提示条}
         <Typography.Paragraph type="secondary" style={{ marginTop: 12, fontSize: 13 }}>
           不做的：自定义字段、自定义状态流转——那是另一个量级的功能。

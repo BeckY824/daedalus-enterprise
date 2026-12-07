@@ -381,7 +381,7 @@ export default function MembersTab({
     },
     按业务角色
       ? {
-          title: "角色",
+          title: <span data-set-id="member.col.role">角色</span>,
           key: "业务角色",
           width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
           render: (_: unknown, r: Row) => (
@@ -485,14 +485,14 @@ export default function MembersTab({
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
-          title: "飞书",
+          title: <span data-set-id="member.col.bind">飞书</span>,
           key: "飞书",
           width: 手机 ? 64 : 40,
           render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>),
         }]
       : []),
     {
-      title: "状态",
+      title: <span data-set-id="member.col.status">状态</span>,
       dataIndex: "active",
       // 「已停用」标签内边距 4 时 50 宽，格子 64 − 8 = 56 放得下（11-23 审查：60 时 56 宽的标签伸出格子）
       width: 手机 ? 84 : 64,
@@ -514,7 +514,7 @@ export default function MembersTab({
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
-          <Button
+          <Button data-set-id="members.act.memberstab1"
             {...行钮("办离职", <StopOutlined />)}
             aria-label={`给 ${r.name} 办离职`}
             loading={清点中 === r.id}
@@ -522,7 +522,7 @@ export default function MembersTab({
           />
         ) : isAdmin ? (
           <Space size={2}>
-            <Button
+            <Button data-set-id="members.act.memberstab2"
               {...行钮("编辑", <EditOutlined />)}
               aria-label={`编辑 ${r.name}`}
               onClick={() => {
@@ -531,7 +531,7 @@ export default function MembersTab({
               }}
             />
             {r.active ? (
-              <Button
+              <Button data-set-id="members.act.memberstab3"
                 {...行钮("停用", <StopOutlined />)}
                 aria-label={`停用成员 ${r.name}`}
                 disabled={r.id === me.id}
@@ -539,7 +539,7 @@ export default function MembersTab({
                 onClick={() => onDeactivate(r)}
               />
             ) : (
-              <Button
+              <Button data-set-id="members.act.memberstab4"
                 {...行钮("恢复", <UndoOutlined />)}
                 aria-label={`恢复成员 ${r.name}`}
                 loading={恢复中 === r.id}

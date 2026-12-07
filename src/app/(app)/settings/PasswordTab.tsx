@@ -156,7 +156,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
                 title: "",
                 width: 88,
                 render: (_: unknown, r: 机器) => (
-                  <Button size="small" danger type="text" onClick={() => onRevoke(r)}>
+                  <Button data-set-id="password.act.passwordtab1" size="small" danger type="text" onClick={() => onRevoke(r)}>
                     退出
                   </Button>
                 ),

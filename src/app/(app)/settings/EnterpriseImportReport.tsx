@@ -1,4 +1,3 @@
-/* set-id-group: enterprise.report */
 "use client";
 
 import { useMemo, useRef, useState } from "react";
@@ -190,7 +189,7 @@ export default function EnterpriseImportReport({
       { value: "", label: "不用" },
     ];
     return (
-      <Table<报告列>
+      <Table<报告列> data-set-id="enterprise.rep.cols"
         key={e}
         rowKey="表头"
         size="small"
@@ -203,7 +202,7 @@ export default function EnterpriseImportReport({
             title: "落到我们的",
             width: 200,
             render: (_, c) => (
-              <Select
+              <Select data-set-id="enterprise.rep.col_target"
                 size="small"
                 style={{ width: 180 }}
                 disabled={只读}
@@ -247,7 +246,7 @@ export default function EnterpriseImportReport({
       )}
 
       {报告.文件.length > 0 && (
-        <Table
+        <Table data-set-id="enterprise.rep.files"
           rowKey="名"
           size="small"
           pagination={false}
@@ -260,7 +259,7 @@ export default function EnterpriseImportReport({
               title: "是哪一类",
               width: 200,
               render: (_, f) => (
-                <Select<实体>
+                <Select<实体> data-set-id="enterprise.rep.file_kind"
                   size="small"
                   style={{ width: 170 }}
                   // 从客户表里拆出来的联系人：跟着那张表走，改那张表的类别就行
@@ -279,7 +278,7 @@ export default function EnterpriseImportReport({
         />
       )}
 
-      <Table
+      <Table data-set-id="enterprise.rep.sheets"
         rowKey="实体"
         size="small"
         pagination={false}
@@ -301,7 +300,7 @@ export default function EnterpriseImportReport({
       />
 
       {报告.预演 && (
-        <Table
+        <Table data-set-id="enterprise.rep.preview"
           rowKey="实体"
           size="small"
           pagination={false}
@@ -370,7 +369,7 @@ export default function EnterpriseImportReport({
               </Tag>
             ))}
           </Space>
-          <Table<问题>
+          <Table<问题> data-set-id="enterprise.rep.issues"
             rowKey={(p) => `${p.实体}-${p.外部ID}-${p.类别}-${p.行号 ?? ""}`}
             size="small"
             dataSource={报告.问题}
@@ -420,7 +419,7 @@ export default function EnterpriseImportReport({
                   key: "值",
                   label: `阶段、状态这些值怎么换（${报告.映射.值.length}）`,
                   children: (
-                    <Table
+                    <Table data-set-id="enterprise.rep.values"
                       rowKey={(v) => `${v.名}-${v.原值}`}
                       size="small"
                       pagination={false}
@@ -432,7 +431,7 @@ export default function EnterpriseImportReport({
                           title: "换成我们的",
                           width: 220,
                           render: (_, v) => (
-                            <Select
+                            <Select data-set-id="enterprise.rep.value_to"
                               size="small"
                               style={{ width: 200 }}
                               disabled={只读}
@@ -459,11 +458,11 @@ export default function EnterpriseImportReport({
                       <Typography.Text type="secondary">
                         只补规则认不出的格子：AI 认的还要按规则再认一遍才用，认不出的照原样进备注。不对就在这里改，或整块不采用。
                       </Typography.Text>
-                      <Checkbox disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
+                      <Checkbox data-set-id="enterprise.rep.no_ai_clean" disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
                         整块不采用 AI 认的（人改过的留着）
                       </Checkbox>
                       {清洗.格式.length > 0 && (
-                        <Table
+                        <Table data-set-id="enterprise.rep.formats"
                           rowKey={(f) => `${f.类}-${f.原值}`}
                           size="small"
                           pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
@@ -476,7 +475,7 @@ export default function EnterpriseImportReport({
                               title: "认作",
                               width: 220,
                               render: (_, f) => (
-                                <Input
+                                <Input data-set-id="enterprise.rep.format_as"
                                   size="small"
                                   style={{ width: 200 }}
                                   disabled={只读}
@@ -491,7 +490,7 @@ export default function EnterpriseImportReport({
                         />
                       )}
                       {清洗.同一家.length > 0 && (
-                        <Table
+                        <Table data-set-id="enterprise.rep.same_firm"
                           rowKey="键"
                           size="small"
                           pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
@@ -504,7 +503,7 @@ export default function EnterpriseImportReport({
                               title: "是不是同一家",
                               width: 160,
                               render: (_, g) => (
-                                <Select
+                                <Select data-set-id="enterprise.rep.same_firm_pick"
                                   size="small"
                                   style={{ width: 140 }}
                                   disabled={只读}
@@ -533,7 +532,7 @@ export default function EnterpriseImportReport({
               <Space orientation="vertical" size={10} style={{ display: "flex" }}>
                 <Space size={8}>
                   空着、对不上的落到
-                  <Select
+                  <Select data-set-id="enterprise.rep.default_owner"
                     size="small"
                     style={{ width: 180 }}
                     disabled={只读}
@@ -544,7 +543,7 @@ export default function EnterpriseImportReport({
                   名下
                 </Space>
                 {报告.映射.负责人.length > 0 && (
-                  <Table
+                  <Table data-set-id="enterprise.rep.owners"
                     rowKey="写法"
                     size="small"
                     pagination={false}
@@ -557,7 +556,7 @@ export default function EnterpriseImportReport({
                         render: (_, p) => {
                           const 当前 = 改.负责人?.[p.写法] ?? p.成员Id;
                           return (
-                          <Select
+                          <Select data-set-id="enterprise.rep.owner_pick"
                             size="small"
                             style={{ width: 200 }}
                             disabled={只读}
@@ -582,16 +581,16 @@ export default function EnterpriseImportReport({
 
       {!只读 && (
         <Space wrap size={8}>
-          <Button disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
+          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
             按改的重新试跑{改了几处 ? `（改了 ${改了几处} 处）` : ""}
           </Button>
-          <Button disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
+          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
             下载对照表
           </Button>
-          <Button disabled={!!忙 || 改了几处 > 0} title={改了几处 ? "页面上改的还没重新试跑，先试跑或撤掉再传对照表" : undefined} onClick={() => 选对照表.current?.click()}>
+          <Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0} title={改了几处 ? "页面上改的还没重新试跑，先试跑或撤掉再传对照表" : undefined} onClick={() => 选对照表.current?.click()}>
             传回填好的对照表
           </Button>
-          <input
+          <input data-set-id="enterprise.rep.upload_sheet"
             ref={选对照表}
             type="file"
             accept=".csv,.xlsx"
@@ -602,7 +601,7 @@ export default function EnterpriseImportReport({
               if (f) void 传对照表(f);
             }}
           />
-          <Button
+          <Button data-set-id="enterprise.act.enterpriseimportreport3"
             type="primary"
             disabled={!!忙 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
             loading={忙 === "导入"}
@@ -632,7 +631,7 @@ export default function EnterpriseImportReport({
               {要选线 && (
                 <li>
                   <div style={{ marginBottom: 6 }}>这批新建的客户、项目归哪条业务线（必选）</div>
-                  <Radio.Group value={线} onChange={(e) => set线(e.target.value)} options={["内贸", "外贸", "暂不分配"].map((x) => ({ value: x, label: x }))} />
+                  <Radio.Group data-set-id="enterprise.rep.line" value={线} onChange={(e) => set线(e.target.value)} options={["内贸", "外贸", "暂不分配"].map((x) => ({ value: x, label: x }))} />
                   <div>
                     <Typography.Text type="secondary">暂不分配的不进自动分配；已有的客户、项目不改业务线</Typography.Text>
                   </div>

@@ -119,7 +119,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
             onChange={(e) => set链接(e.target.value)} />
         </label>
         <div>
-          <Button type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button>
+          <Button data-set-id="org.act.feishuconnectcard1" type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button>
         </div>
       </div>
 
@@ -156,7 +156,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
             ))}
           </div>
           <div style={{ marginTop: 8 }}>
-            <Button disabled={!改过表 || !!忙 || !链接.trim() || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button>
+            <Button data-set-id="org.act.feishuconnectcard2" disabled={!改过表 || !!忙 || !链接.trim() || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button>
           </div>
         </div>
       )}

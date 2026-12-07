@@ -122,7 +122,7 @@ export default function TrashTab() {
           emptyText: 读不到 ? (
             <span>
               {读不到}
-              <Button type="link" size="small" onClick={() => { set行(null); void 拉(); }}>再读一次</Button>
+              <Button data-set-id="trash.act.trashtab1" type="link" size="small" onClick={() => { set行(null); void 拉(); }}>再读一次</Button>
             </span>
           ) : "回收站是空的",
         }}
@@ -175,7 +175,7 @@ export default function TrashTab() {
               </Tooltip>
             ) : (
               <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <Button
+                <Button data-set-id="trash.act.trashtab2"
                   size="small"
                   loading={忙 === r.id}
                   disabled={!!r.客户?.也删了}
@@ -185,7 +185,7 @@ export default function TrashTab() {
                   恢复
                 </Button>
                 {能真删 && (
-                  <Button size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
+                  <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
                     彻底删除
                   </Button>
                 )}

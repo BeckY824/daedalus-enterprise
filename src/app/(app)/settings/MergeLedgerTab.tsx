@@ -168,7 +168,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           }}
           onSearch={(v) => 重拉(范围, v)}
         />
-        <Button onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button>
+        <Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button>
         {行 && !读不到 && (
           <span className="ml-count" role="status">
             共 {行.length} 单{截断 ? "（超上限，只列了最新的，缩小时间范围再看）" : ""}
@@ -188,7 +188,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           emptyText: 读不到 ? (
             <span>
               {读不到}
-              <Button type="link" size="small" onClick={() => 重拉(范围, 词)}>重试</Button>
+              <Button data-set-id="merges.act.mergeledgertab2" type="link" size="small" onClick={() => 重拉(范围, 词)}>重试</Button>
             </span>
           ) : 范围 || 词 || 类型 ? "这个范围里没有合并单" : "还没有项目合并或公海客户合并",
         }}
@@ -216,7 +216,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
             title: "撤回", key: "撤回", width: 170, ellipsis: true,
             render: (_: unknown, r) => 一行([r.撤回人, 时(r.撤回时间)].filter(Boolean).join(" · ")),
           },
-          { title: "撤回路径", dataIndex: "撤回路径", width: 110, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
+          { title: <span data-set-id="merges.col.revert">撤回路径</span>, dataIndex: "撤回路径", width: 110, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
           { title: "发起方式", dataIndex: "发起方式", width: 96, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
           { title: "申请时间", dataIndex: "申请时间", width: 140, ellipsis: true, render: (v?: string | null) => 一行(时(v ?? null)) },
           {

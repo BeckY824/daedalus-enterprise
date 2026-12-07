@@ -378,14 +378,14 @@ export default function SettingsView({
   }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
-  const 项命中 = 词 ? 搜设置(词, new Set(段们)).sort((a, b) => 段们.indexOf(a.项.段) - 段们.indexOf(b.项.段)) : [];
+  const 项命中 = 词 ? 搜设置(词, new Set(段们), { 企业版, 只读 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
   const 栏命中 = 词 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
-  const 搜到的 = 词 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.项.段 === x.key)) : 目录;
-  const 子名 = (k: string) => { const h = 项命中.find((y) => y.项.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
+  const 搜到的 = 词 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
+  const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
-  const 搜着去项 = (h: 搜到项) => 跳到(h.项.段, { 锚: h.项.锚, 闪: true });
+  const 搜着去项 = (h: 搜到项) => 跳到(h.段, { 锚: h.项.锚, 闪: true });
   const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 闪 });
   const 按组排 = (项们: typeof 目录): [string, typeof 目录][] =>
     分组表
@@ -431,7 +431,7 @@ export default function SettingsView({
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>
               <b>{h.项.名}</b>
-              <span>{栏名(h.项.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}</span>
+              <span>{栏名(h.项.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}{h.只能看 ? "（只能看）" : ""}{h.提示 ? ` · ${h.提示}` : ""}</span>
             </button>
           ))}
           {分好组.map(([组名, 项]) => (

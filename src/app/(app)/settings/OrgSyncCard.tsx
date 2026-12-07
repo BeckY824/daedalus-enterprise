@@ -146,7 +146,7 @@ export default function OrgSyncCard() {
                   );
                 })}
                 <div>
-                  <Button disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button>
+                  <Button data-set-id="org.act.orgsynccard1" disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button>
                 </div>
               </div>
 

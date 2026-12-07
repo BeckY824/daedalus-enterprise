@@ -1,4 +1,3 @@
-/* set-id-group: member.form.bizrole org.member.role */
 "use client";
 
 import { Select, type SelectProps } from "antd";

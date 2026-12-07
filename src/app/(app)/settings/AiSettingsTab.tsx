@@ -307,11 +307,11 @@ export default function AiSettingsTab({ llm, usage, 企业版 = false }: { llm: 
             <Button data-set-id="ai.test" onClick={onTest} loading={testing} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>
               测试连接
             </Button>
-            <Button type="primary" onClick={onSave} loading={saving}>
+            <Button data-set-id="ai.act.aisettingstab1" type="primary" onClick={onSave} loading={saving}>
               保存
             </Button>
             {llm.source === "ui" && (
-              <Button danger type="text" onClick={删Key}>
+              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
                 删掉这把 Key
               </Button>
             )}
@@ -526,11 +526,11 @@ function McpBlock() {
             <InlineConfirm 问="旧令牌立即作废，各处要换成新的" 是="重新生成" 中性 做={开}>
               <Button size="small" loading={忙}>重新生成令牌</Button>
             </InlineConfirm>
-            <Button size="small" danger type="text" onClick={关}>关掉接入</Button>
+            <Button data-set-id="ai.act.aisettingstab3" size="small" danger type="text" onClick={关}>关掉接入</Button>
           </Space>
         </>
       ) : (
-        <Button onClick={() => void 开()} loading={忙}>生成接入令牌</Button>
+        <Button data-set-id="ai.act.aisettingstab4" onClick={() => void 开()} loading={忙}>生成接入令牌</Button>
       )}
     </div>
   );

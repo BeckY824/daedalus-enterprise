@@ -90,7 +90,7 @@ export default function HolidayCard() {
             optionType="button"
           />
           <Input data-set-id="business.holiday_note" aria-label="说明" placeholder="说明（可不写）" maxLength={40} value={说明} onChange={(e) => set说明(e.target.value)} className="set-days-note" />
-          <Button disabled={!日} onClick={加} data-testid="company-days-add">加入</Button>
+          <Button data-set-id="business.act.holidaycard1" disabled={!日} onClick={加} data-testid="company-days-add">加入</Button>
         </Space>
       )}
       {列.length === 0 ? (
@@ -102,7 +102,7 @@ export default function HolidayCard() {
               <span className="set-days-d">{x.日} {星期(x.日)}</span>
               <b className="set-days-t">{x.类型}</b>
               <span className="muted set-days-n" title={x.说明}>{x.说明}</span>
-              {现状.能改 && <Button size="small" type="text" onClick={() => set草稿(列.filter((y) => y.日 !== x.日))} aria-label={`删除 ${x.日}`}>删除</Button>}
+              {现状.能改 && <Button data-set-id="business.act.holidaycard2" size="small" type="text" onClick={() => set草稿(列.filter((y) => y.日 !== x.日))} aria-label={`删除 ${x.日}`}>删除</Button>}
             </li>
           ))}
         </ul>
@@ -110,7 +110,7 @@ export default function HolidayCard() {
       {现状.能改 && (
         <Space wrap className="set-days-save">
           <SaveButton disabled={!改了} data-testid="company-days-save" 做={存}>保存</SaveButton>
-          <Button disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button>
+          <Button data-set-id="business.act.holidaycard3" disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button>
         </Space>
       )}
       {现状.最近.length > 0 && (

@@ -19,6 +19,14 @@ export type 设置项 = {
   入口?: string;
   /** 单 2 分组搬家后的新段，现在留空 */
   newSection?: string;
+  /** 一项挂多段：同一个组件在别的段里也摆了一份（如 HolidayCard 在 business 和 rules）。主段不在场时按这里的顺序找第一个在场的 */
+  也在段?: string[];
+  /** 只在企业版渲染：团队版搜不出来 */
+  企业版专属?: boolean;
+  /** 写操作入口（添加成员、重置密码 …）：只读管理员搜到时标「只能看」 */
+  写?: boolean;
+  /** 搜到某个别名时多给的一句说明（别名 → 说明）：设置里没有这一项时，告诉人最近的是什么 */
+  别名提示?: Record<string, string>;
 };
 
 export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
@@ -41,10 +49,10 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"ai.test","段":"ai","名":"测试连接","别名":["试连"],"说明":"测试 AI 是否通","类型":"按钮","锚":"ai.test"},
   {"id":"ai.import_clean","段":"ai","名":"导入 AI 清洗","别名":["让","AI","认一下","认列"],"说明":"导入时让 AI 认表头","类型":"开关","锚":"ai.import_clean"},
   {"id":"ai.mcp","段":"ai","名":"MCP 接入令牌","别名":["让别的","agent","连进来","令牌"],"说明":"生成、重新生成、关掉接入令牌","类型":"按钮","锚":"ai.mcp"},
-  {"id":"ai.coach_review","段":"ai","名":"教练点评","别名":["销售教练","点评"],"说明":"AI 点评开关","类型":"开关","锚":"ai.coach_review"},
-  {"id":"asr.switch","段":"ai","名":"录音点评","别名":["录音转文字","腾讯云","语音转文字"],"说明":"录音交给腾讯云转文字","类型":"开关","锚":"asr.switch"},
-  {"id":"asr.mode","段":"ai","名":"录音点评方式","别名":["转写模式"],"说明":"选转写方式","类型":"选项","锚":"asr.mode"},
-  {"id":"asr.test","段":"ai","名":"录音点评测试","别名":["测试录音识别"],"说明":"测试密钥和 ffmpeg","类型":"按钮","锚":"asr.test"},
+  {"id":"ai.coach_review","段":"ai","名":"教练点评","别名":["销售教练","点评"],"说明":"AI 点评开关","类型":"开关","锚":"ai.coach_review","企业版专属":true},
+  {"id":"asr.switch","段":"ai","名":"录音点评","别名":["录音转文字","腾讯云","语音转文字"],"说明":"录音交给腾讯云转文字","类型":"开关","锚":"asr.switch","企业版专属":true},
+  {"id":"asr.mode","段":"ai","名":"录音点评方式","别名":["转写模式"],"说明":"选转写方式","类型":"选项","锚":"asr.mode","企业版专属":true},
+  {"id":"asr.test","段":"ai","名":"录音点评测试","别名":["测试录音识别"],"说明":"测试密钥和 ffmpeg","类型":"按钮","锚":"asr.test","企业版专属":true},
   {"id":"business.template","段":"business","名":"行业模版","别名":["模版","套用"],"说明":"套用一套叫法","类型":"选项","锚":"business.template"},
   {"id":"business.currency","段":"business","名":"本位币","别名":["币种","货币"],"说明":"新建项目默认币种","类型":"下拉","锚":"business.currency"},
   {"id":"business.autopool","段":"business","名":"自动放进公海天数","别名":["公海","多少天"],"说明":"多少天没动静自动进公海","类型":"字段","锚":"business.autopool"},
@@ -59,21 +67,21 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"business.industries","段":"business","名":"行业选项","别名":["行业"],"说明":"行业候选","类型":"字段","锚":"business.industries"},
   {"id":"business.status_labels","段":"business","名":"状态显示名","别名":["状态叫法","状态名"],"说明":"改状态的显示名","类型":"字段","锚":"business.status_labels"},
   {"id":"business.stage_labels","段":"business","名":"阶段显示名","别名":["阶段叫法","步骤名"],"说明":"改阶段的显示名","类型":"字段","锚":"business.stage_labels"},
-  {"id":"business.holiday","段":"business","名":"公司自定放假日 补班日","别名":["放假","节假日","调休","补班"],"说明":"公司自己的休息日","类型":"卡片","锚":"business.holiday"},
-  {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date"},
-  {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind"},
-  {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note"},
-  {"id":"business.ability_weights","段":"business","名":"能力评估权重","别名":["五项能力","权重"],"说明":"调五项能力权重","类型":"卡片","锚":"business.ability_weights"},
+  {"id":"business.holiday","段":"business","名":"公司自定放假日 补班日","别名":["放假","节假日","调休","补班","免打扰"],"说明":"公司自己的休息日","类型":"卡片","锚":"business.holiday","企业版专属":true,"也在段":["rules"],"别名提示":{"免打扰":"暂无单独的免打扰设置，夜里按非工作时段顺延"}},
+  {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date","企业版专属":true,"也在段":["rules"]},
+  {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
+  {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
+  {"id":"business.ability_weights","段":"business","名":"能力评估权重","别名":["五项能力","权重"],"说明":"调五项能力权重","类型":"卡片","锚":"business.ability_weights","企业版专属":true},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["线索分配","市场复核","超时自动转","主动放弃","无意义沟通","规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota"},
   {"id":"org.history_from","段":"org","名":"历史数据起算日期","别名":["起算","超时自动转","历史"],"说明":"超时自动转从哪天算","类型":"字段","锚":"org.history_from"},
   {"id":"org.line_dept","段":"org","名":"各条线参与自动分配的部门","别名":["条线","分配部门","自动分配"],"说明":"每条线参与分配的部门","类型":"下拉","锚":"org.line_dept"},
-  {"id":"org.sync.switch","段":"org","名":"通讯录同步开关","别名":["飞书同步","钉钉同步","同步"],"说明":"开关通讯录同步","类型":"开关","锚":"org.sync.switch"},
-  {"id":"org.sync.interval","段":"org","名":"同步频率","别名":["间隔","多久同步"],"说明":"同步多久一次","类型":"下拉","锚":"org.sync.interval"},
-  {"id":"org.sync.now","段":"org","名":"立即同步","别名":["同步一次"],"说明":"马上同步通讯录","类型":"按钮","锚":"org.sync.now"},
-  {"id":"org.sync.cred","段":"org","名":"连接凭据","别名":["App","ID","App","Secret","凭据"],"说明":"填飞书钉钉凭据","类型":"字段","锚":"org.sync.cred"},
-  {"id":"org.feishu_push","段":"org","名":"飞书推送","别名":["推送","通知","免打扰"],"说明":"飞书消息推送开关","类型":"开关","锚":"org.feishu_push"},
-  {"id":"org.sync.role_map","段":"org","名":"职务对到的角色","别名":["职务","角色映射"],"说明":"通讯录职务对应业务角色","类型":"下拉","锚":"org.sync.role_map"},
+  {"id":"org.sync.switch","段":"org","名":"通讯录同步开关","别名":["飞书同步","钉钉同步","同步"],"说明":"开关通讯录同步","类型":"开关","锚":"org.sync.switch","企业版专属":true},
+  {"id":"org.sync.interval","段":"org","名":"同步频率","别名":["间隔","多久同步"],"说明":"同步多久一次","类型":"下拉","锚":"org.sync.interval","企业版专属":true},
+  {"id":"org.sync.now","段":"org","名":"立即同步","别名":["同步一次"],"说明":"马上同步通讯录","类型":"按钮","锚":"org.sync.now","企业版专属":true},
+  {"id":"org.sync.cred","段":"org","名":"连接凭据","别名":["App","ID","App","Secret","凭据"],"说明":"填飞书钉钉凭据","类型":"字段","锚":"org.sync.cred","企业版专属":true},
+  {"id":"org.feishu_push","段":"org","名":"飞书推送","别名":["推送","通知"],"说明":"飞书消息推送开关","类型":"开关","锚":"org.feishu_push","企业版专属":true},
+  {"id":"org.sync.role_map","段":"org","名":"职务对到的角色","别名":["职务","角色映射"],"说明":"通讯录职务对应业务角色","类型":"下拉","锚":"org.sync.role_map","企业版专属":true},
   {"id":"org.field_perm","段":"org","名":"字段权限","别名":["教练字段","销售教练","谁看哪些字段"],"说明":"每个角色对字段的权限","类型":"下拉","锚":"org.field_perm"},
   {"id":"org.settings_who","段":"org","名":"后台设置谁能改","别名":["谁能改","设置权限"],"说明":"哪些角色能改后台设置","类型":"选项","锚":"org.settings_who"},
   {"id":"org.dept.name","段":"org","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name"},
@@ -89,21 +97,21 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"org.member.dotted","段":"org","名":"虚线上级","别名":["虚线","汇报线"],"说明":"设某个人的虚线上级","类型":"下拉","锚":"org.member.dotted"},
   {"id":"org.member.only_see","段":"org","名":"只看某人","别名":["只看","看某人"],"说明":"设某个人只能看谁","类型":"下拉","锚":"org.member.only_see"},
   {"id":"member.table","段":"members","名":"成员表","别名":["团队成员","列表","登录名","姓名"],"说明":"成员列表，含各列","类型":"表格","锚":"member.table"},
-  {"id":"member.col.bind","段":"members","名":"飞书绑定列","别名":["飞书","绑定"],"说明":"看谁绑了飞书","类型":"表格列","入口":"member.table","锚":"member.table"},
+  {"id":"member.col.bind","段":"members","名":"飞书绑定列","别名":["飞书","绑定"],"说明":"看谁绑了飞书","类型":"表格列","入口":"member.table","锚":"member.table","企业版专属":true},
   {"id":"member.col.status","段":"members","名":"账号状态列","别名":["在职","停用"],"说明":"看账号在职还是停用","类型":"表格列","入口":"member.table","锚":"member.table"},
   {"id":"member.col.role","段":"members","名":"业务角色列","别名":["角色"],"说明":"成员表里的业务角色","类型":"表格列","入口":"member.table","锚":"member.table"},
-  {"id":"member.fs_filter","段":"members","名":"飞书绑定筛选","别名":["筛选","绑定"],"说明":"按有没有绑飞书筛","类型":"选项","锚":"member.fs_filter"},
-  {"id":"member.add","段":"members","名":"添加成员","别名":["新增成员","邀请","创建账号"],"说明":"新增一个成员","类型":"按钮","锚":"member.add"},
-  {"id":"member.deactivate_bulk","段":"members","名":"批量停用","别名":["离职","停用","清点"],"说明":"停用并交接","类型":"按钮","锚":"member.deactivate_bulk"},
-  {"id":"member.handover","段":"members","名":"接手人","别名":["离职交接","交接"],"说明":"停用时选接手人","类型":"下拉","位置":"在「停用成员」弹窗里","入口":"member.deactivate_bulk","锚":"member.deactivate_bulk"},
-  {"id":"member.form.name","段":"members","名":"姓名","别名":["成员姓名"],"说明":"成员弹窗里的姓名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.login","段":"members","名":"登录名或邮箱","别名":["账号","邮箱"],"说明":"成员弹窗里的登录名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.title","段":"members","名":"职位","别名":["岗位"],"说明":"成员弹窗里的职位","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.bizrole","段":"members","名":"业务角色","别名":["销售教练","教练","角色","销售","销售管理"],"说明":"成员弹窗里的业务角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.role","段":"members","名":"系统管理员","别名":["管理员","账号角色","设系统管理员"],"说明":"成员弹窗里的账号角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.password","段":"members","名":"重置密码","别名":["密码","初始密码"],"说明":"成员弹窗里设密码","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.form.active","段":"members","名":"账号状态","别名":["停用","启用","离职"],"说明":"成员弹窗里的在职停用","类型":"开关","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
-  {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add"},
+  {"id":"member.fs_filter","段":"members","名":"飞书绑定筛选","别名":["筛选","绑定"],"说明":"按有没有绑飞书筛","类型":"选项","锚":"member.fs_filter","企业版专属":true},
+  {"id":"member.add","段":"members","名":"添加成员","别名":["新增成员","邀请","创建账号"],"说明":"新增一个成员","类型":"按钮","锚":"member.add","写":true},
+  {"id":"member.deactivate_bulk","段":"members","名":"批量停用","别名":["离职","停用","清点"],"说明":"停用并交接","类型":"按钮","锚":"member.deactivate_bulk","写":true},
+  {"id":"member.handover","段":"members","名":"接手人","别名":["离职交接","交接"],"说明":"停用时选接手人","类型":"下拉","位置":"在「停用成员」弹窗里","入口":"member.deactivate_bulk","锚":"member.deactivate_bulk","写":true},
+  {"id":"member.form.name","段":"members","名":"姓名","别名":["成员姓名"],"说明":"成员弹窗里的姓名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.login","段":"members","名":"登录名或邮箱","别名":["账号","邮箱"],"说明":"成员弹窗里的登录名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.title","段":"members","名":"职位","别名":["岗位"],"说明":"成员弹窗里的职位","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.bizrole","段":"members","名":"业务角色","别名":["销售教练","教练","角色","销售","销售管理"],"说明":"成员弹窗里的业务角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.role","段":"members","名":"系统管理员","别名":["管理员","账号角色","设系统管理员"],"说明":"成员弹窗里的账号角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.password","段":"members","名":"重置密码","别名":["密码","初始密码"],"说明":"成员弹窗里设密码","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.active","段":"members","名":"账号状态","别名":["停用","启用","离职"],"说明":"成员弹窗里的在职停用","类型":"开关","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","企业版专属":true,"写":true},
   {"id":"project.roles","段":"project","名":"项目组员角色","别名":["组员角色","角色字典"],"说明":"拉人进项目组时选的角色","类型":"字典","锚":"project.roles"},
   {"id":"project.exc_types","段":"project","名":"异常类别","别名":["类别","异常","卡点类别"],"说明":"项目停住的类别","类型":"字典","锚":"project.exc_types"},
   {"id":"project.dict_tabs","段":"project","名":"选项类别","别名":["字典","分类"],"说明":"切换字典类别","类型":"选项","锚":"project.dict_tabs"},
@@ -154,8 +162,8 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"enterprise.map_switch","段":"enterprise","名":"导入字段采用","别名":["映射","采用"],"说明":"字段映射开关","类型":"开关","锚":"enterprise.map_switch"},
   {"id":"enterprise.map_select","段":"enterprise","名":"导入字段对应","别名":["映射","对应列"],"说明":"字段对应哪一列","类型":"下拉","锚":"enterprise.map_select"},
   {"id":"enterprise.report","段":"enterprise","名":"导入报告","别名":["报告","试跑","问题"],"说明":"导入报告里的各项","类型":"表格","锚":"seg.enterprise"},
-  {"id":"enterprise.feishu","段":"enterprise","名":"飞书多维表格连接","别名":["飞书","连接","测试并保存"],"说明":"连飞书多维表格","类型":"字段","锚":"enterprise.feishu"},
-  {"id":"enterprise.feishu_table","段":"enterprise","名":"飞书数据表对应","别名":["飞书","数据表"],"说明":"选对应的表","类型":"下拉","锚":"enterprise.feishu_table"},
+  {"id":"enterprise.feishu","段":"enterprise","名":"飞书多维表格连接","别名":["飞书","连接","测试并保存"],"说明":"连飞书多维表格","类型":"字段","锚":"enterprise.feishu","企业版专属":true},
+  {"id":"enterprise.feishu_table","段":"enterprise","名":"飞书数据表对应","别名":["飞书","数据表"],"说明":"选对应的表","类型":"下拉","锚":"enterprise.feishu_table","企业版专属":true},
   {"id":"trash.table","段":"trash","名":"回收站","别名":["恢复","彻底删除","删了的"],"说明":"30 天内能恢复","类型":"表格","锚":"trash.table"},
   {"id":"exports.table","段":"exports","名":"导出记录","别名":["导出","谁导出"],"说明":"最近 200 次导出","类型":"表格","锚":"exports.table"},
   {"id":"merges.range","段":"merges","名":"合并时间范围","别名":["合并","时间"],"说明":"按时间筛合并台账","类型":"字段","锚":"merges.range"},
@@ -171,22 +179,138 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"perm.list","段":"perm","名":"我能做什么","别名":["权限","能做和不能做"],"说明":"按身份列出能做的事","类型":"段","锚":"seg.perm"},
   {"id":"rules.list","段":"rules","名":"全公司规则","别名":["公海","回收天数","持有上限","进程时限","字段权限","市场部门"],"说明":"只能看的公司规则","类型":"段","锚":"seg.rules"},
   {"id":"project.dict_rename","段":"project","名":"字典项改名","别名":["改名","角色改名","类别改名"],"说明":"给字典项改名字","类型":"字段","锚":"project.dict_rename"},
+  {"id":"enterprise.rep.col_target","段":"enterprise","名":"列落到我们的哪一项","别名":["落到我们的","列对应"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.col_target"},
+  {"id":"enterprise.rep.files","段":"enterprise","名":"报告里的文件","别名":["文件"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.files"},
+  {"id":"enterprise.rep.file_kind","段":"enterprise","名":"文件是哪一类","别名":["是哪一类","文件类别"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.file_kind"},
+  {"id":"enterprise.rep.sheets","段":"enterprise","名":"报告里的数据表","别名":["数据表"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.sheets"},
+  {"id":"enterprise.rep.preview","段":"enterprise","名":"报告里的预演结果","别名":["预演","试跑结果"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.preview"},
+  {"id":"enterprise.rep.issues","段":"enterprise","名":"报告里的问题","别名":["问题","试跑问题"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.issues"},
+  {"id":"enterprise.rep.values","段":"enterprise","名":"值怎么换","别名":["阶段状态值","值映射"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.values"},
+  {"id":"enterprise.rep.value_to","段":"enterprise","名":"值换成我们的","别名":["换成我们的"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.value_to"},
+  {"id":"enterprise.rep.no_ai_clean","段":"enterprise","名":"整块不采用 AI 认的","别名":["不采用AI清洗"],"说明":"导入报告里的开关","类型":"开关","锚":"enterprise.rep.no_ai_clean"},
+  {"id":"enterprise.rep.formats","段":"enterprise","名":"格式认作","别名":["格式"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.formats"},
+  {"id":"enterprise.rep.format_as","段":"enterprise","名":"格式认作的写法","别名":["认作"],"说明":"导入报告里的字段","类型":"字段","锚":"enterprise.rep.format_as"},
+  {"id":"enterprise.rep.same_firm","段":"enterprise","名":"是不是同一家","别名":["同一家","重复客户"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.same_firm"},
+  {"id":"enterprise.rep.same_firm_pick","段":"enterprise","名":"同一家的取舍","别名":["是不是同一家"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.same_firm_pick"},
+  {"id":"enterprise.rep.default_owner","段":"enterprise","名":"空着、对不上的落到谁名下","别名":["默认负责人","落到"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.default_owner"},
+  {"id":"enterprise.rep.owners","段":"enterprise","名":"负责人对应","别名":["负责人"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.owners"},
+  {"id":"enterprise.rep.owner_pick","段":"enterprise","名":"负责人对到的成员","别名":["对到成员"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.owner_pick"},
+  {"id":"enterprise.rep.upload_sheet","段":"enterprise","名":"传回填好的对照表","别名":["对照表","上传对照表"],"说明":"导入报告里的上传","类型":"上传","锚":"enterprise.rep.upload_sheet"},
+  {"id":"enterprise.rep.line","段":"enterprise","名":"新建客户项目归哪条业务线","别名":["业务线","内贸","外贸"],"说明":"导入报告里的选项","类型":"选项","锚":"enterprise.rep.line"},
+  {"id":"enterprise.upload","段":"enterprise","名":"Excel 上传","别名":["上传","导入文件","Excel 上传","Excel"],"说明":"拖入或选择 Excel 文件导入","类型":"上传","锚":"enterprise.upload"},
+  {"id":"business.act.abilityweightscard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"business.act.abilityweightscard1"},
+  {"id":"ai.act.aisettingstab1","段":"ai","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"ai.act.aisettingstab1"},
+  {"id":"ai.act.aisettingstab2","段":"ai","名":"删掉这把 Key","别名":[],"说明":"「删掉这把 Key」按钮","类型":"按钮","锚":"ai.act.aisettingstab2"},
+  {"id":"ai.act.aisettingstab3","段":"ai","名":"关掉接入","别名":[],"说明":"「关掉接入」按钮","类型":"按钮","锚":"ai.act.aisettingstab3"},
+  {"id":"ai.act.aisettingstab4","段":"ai","名":"生成接入令牌","别名":[],"说明":"「生成接入令牌」按钮","类型":"按钮","锚":"ai.act.aisettingstab4"},
+  {"id":"business.act.businesssettingstab1","段":"business","名":"放弃","别名":[],"说明":"「放弃」按钮","类型":"按钮","锚":"business.act.businesssettingstab1"},
+  {"id":"business.act.businesssettingstab2","段":"business","名":"恢复默认","别名":[],"说明":"「恢复默认」按钮","类型":"按钮","锚":"business.act.businesssettingstab2"},
+  {"id":"enterprise.act.enterpriseimportreport1","段":"enterprise","名":"下载对照表","别名":[],"说明":"「下载对照表」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimportreport1"},
+  {"id":"enterprise.act.enterpriseimportreport2","段":"enterprise","名":"传回填好的对照表","别名":[],"说明":"「传回填好的对照表」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimportreport2"},
+  {"id":"enterprise.act.enterpriseimportreport3","段":"enterprise","名":"确认，正式导入","别名":[],"说明":"「确认，正式导入」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimportreport3"},
+  {"id":"enterprise.act.enterpriseimporttab1","段":"enterprise","名":"重试","别名":[],"说明":"「重试」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab1"},
+  {"id":"enterprise.act.enterpriseimporttab2","段":"enterprise","名":"看报告","别名":[],"说明":"「看报告」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab2"},
+  {"id":"enterprise.act.enterpriseimporttab3","段":"enterprise","名":"接着导入","别名":[],"说明":"「接着导入」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab3"},
+  {"id":"enterprise.act.enterpriseimporttab4","段":"enterprise","名":"报告","别名":[],"说明":"「报告」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab4"},
+  {"id":"enterprise.act.enterpriseimporttab5","段":"enterprise","名":"接着撤回","别名":[],"说明":"「接着撤回」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab5"},
+  {"id":"enterprise.act.enterpriseimporttab6","段":"enterprise","名":"接着恢复","别名":[],"说明":"「接着恢复」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab6"},
+  {"id":"enterprise.act.enterpriseimporttab7","段":"enterprise","名":"← 返回","别名":[],"说明":"「← 返回」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab7"},
+  {"id":"enterprise.act.enterpriseimporttab8","段":"enterprise","名":"读文件、认列、清洗中…","别名":[],"说明":"「读文件、认列、清洗中…」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab8"},
+  {"id":"enterprise.act.enterpriseimporttab9","段":"enterprise","名":"采用原系统","别名":[],"说明":"「采用原系统」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab9"},
+  {"id":"enterprise.act.enterpriseimporttab10","段":"enterprise","名":"保留我们","别名":[],"说明":"「保留我们」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab10"},
+  {"id":"enterprise.act.enterpriseimporttab11","段":"enterprise","名":"出错","别名":[],"说明":"「出错」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab11"},
+  {"id":"enterprise.act.enterpriseimporttab12","段":"enterprise","名":"行内操作","别名":[],"说明":"「操作」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab12"},
+  {"id":"enterprise.act.enterpriseimporttab13","段":"enterprise","名":"下载","别名":[],"说明":"「下载」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimporttab13"},
+  {"id":"org.act.feishuconnectcard1","段":"org","名":"测试并保存","别名":[],"说明":"「测试并保存」按钮","类型":"按钮","锚":"org.act.feishuconnectcard1","企业版专属":true},
+  {"id":"org.act.feishuconnectcard2","段":"org","名":"保存对照","别名":[],"说明":"「保存对照」按钮","类型":"按钮","锚":"org.act.feishuconnectcard2","企业版专属":true},
+  {"id":"org.act.historyfromrow1","段":"org","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"org.act.historyfromrow1"},
+  {"id":"org.act.historyfromrow2","段":"org","名":"改成不启用","别名":[],"说明":"「改成不启用」按钮","类型":"按钮","锚":"org.act.historyfromrow2"},
+  {"id":"business.act.holidaycard1","段":"business","名":"加入","别名":[],"说明":"「加入」按钮","类型":"按钮","锚":"business.act.holidaycard1","也在段":["rules"],"企业版专属":true},
+  {"id":"business.act.holidaycard2","段":"business","名":"删除","别名":[],"说明":"「删除」按钮","类型":"按钮","锚":"business.act.holidaycard2","也在段":["rules"],"企业版专属":true},
+  {"id":"business.act.holidaycard3","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"business.act.holidaycard3","也在段":["rules"],"企业版专属":true},
+  {"id":"rules.act.identitytabs1","段":"rules","名":"找总管理开通","别名":[],"说明":"「找总管理开通」按钮","类型":"按钮","锚":"rules.act.identitytabs1"},
+  {"id":"imports.act.importstab1","段":"imports","名":"再读一次","别名":[],"说明":"「再读一次」按钮","类型":"按钮","锚":"imports.act.importstab1"},
+  {"id":"quota.act.leadassigncard1","段":"quota","名":"恢复","别名":[],"说明":"「恢复」按钮","类型":"按钮","锚":"quota.act.leadassigncard1","也在段":["assign"]},
+  {"id":"org.act.linedeptcard1","段":"org","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"org.act.linedeptcard1"},
+  {"id":"members.act.memberstab1","段":"members","名":"办离职","别名":[],"说明":"「办离职」按钮","类型":"按钮","锚":"members.act.memberstab1","写":true},
+  {"id":"members.act.memberstab2","段":"members","名":"编辑","别名":[],"说明":"「编辑」按钮","类型":"按钮","锚":"members.act.memberstab2","写":true},
+  {"id":"members.act.memberstab3","段":"members","名":"停用","别名":[],"说明":"「停用」按钮","类型":"按钮","锚":"members.act.memberstab3","写":true},
+  {"id":"members.act.memberstab4","段":"members","名":"恢复","别名":[],"说明":"「恢复」按钮","类型":"按钮","锚":"members.act.memberstab4","写":true},
+  {"id":"merges.act.mergeledgertab1","段":"merges","名":"导出","别名":[],"说明":"「导出」按钮","类型":"按钮","锚":"merges.act.mergeledgertab1"},
+  {"id":"merges.act.mergeledgertab2","段":"merges","名":"重试","别名":[],"说明":"「重试」按钮","类型":"按钮","锚":"merges.act.mergeledgertab2"},
+  {"id":"org.act.orgsynccard1","段":"org","名":"保存凭据","别名":[],"说明":"「保存凭据」按钮","类型":"按钮","锚":"org.act.orgsynccard1","企业版专属":true},
+  {"id":"org.act.orgtab1","段":"org","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"org.act.orgtab1"},
+  {"id":"org.act.orgtab2","段":"org","名":"用推荐表","别名":[],"说明":"「用推荐表」按钮","类型":"按钮","锚":"org.act.orgtab2"},
+  {"id":"org.act.orgtab3","段":"org","名":"加子部门","别名":[],"说明":"「加子部门」按钮","类型":"按钮","锚":"org.act.orgtab3"},
+  {"id":"org.act.orgtab4","段":"org","名":"改","别名":[],"说明":"「改」按钮","类型":"按钮","锚":"org.act.orgtab4"},
+  {"id":"org.act.orgtab5","段":"org","名":"取消","别名":[],"说明":"「取消」按钮","类型":"按钮","锚":"org.act.orgtab5"},
+  {"id":"org.act.orgtab6","段":"org","名":"建部门","别名":[],"说明":"「建部门」按钮","类型":"按钮","锚":"org.act.orgtab6"},
+  {"id":"password.act.passwordtab1","段":"password","名":"退出","别名":[],"说明":"「退出」按钮","类型":"按钮","锚":"password.act.passwordtab1"},
+  {"id":"project.act.projectsettingstab1","段":"project","名":"还原","别名":[],"说明":"「还原」按钮","类型":"按钮","锚":"project.act.projectsettingstab1"},
+  {"id":"project.act.projectsettingstab2","段":"project","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"project.act.projectsettingstab2"},
+  {"id":"project.act.projectsettingstab3","段":"project","名":"取消","别名":[],"说明":"「取消」按钮","类型":"按钮","锚":"project.act.projectsettingstab3"},
+  {"id":"project.act.projectsettingstab4","段":"project","名":"改名","别名":[],"说明":"「改名」按钮","类型":"按钮","锚":"project.act.projectsettingstab4"},
+  {"id":"project.act.projectsettingstab5","段":"project","名":"启用","别名":[],"说明":"「启用」按钮","类型":"按钮","锚":"project.act.projectsettingstab5"},
+  {"id":"project.act.projectsettingstab6","段":"project","名":"加上","别名":[],"说明":"「加上」按钮","类型":"按钮","锚":"project.act.projectsettingstab6"},
+  {"id":"project.act.projectsettingstab7","段":"project","名":"用建议清单","别名":[],"说明":"「用建议清单」按钮","类型":"按钮","锚":"project.act.projectsettingstab7"},
+  {"id":"project.act.projectsettingstab8","段":"project","名":"导出","别名":[],"说明":"「导出」按钮","类型":"按钮","锚":"project.act.projectsettingstab8"},
+  {"id":"project.act.projectsettingstab9","段":"project","名":"撤销修改","别名":[],"说明":"「撤销修改」按钮","类型":"按钮","锚":"project.act.projectsettingstab9"},
+  {"id":"project.act.projectsettingstab10","段":"project","名":"停用","别名":[],"说明":"「停用」按钮","类型":"按钮","锚":"project.act.projectsettingstab10"},
+  {"id":"project.act.projectsettingstab11","段":"project","名":"合并到…","别名":[],"说明":"「合并到…」按钮","类型":"按钮","锚":"project.act.projectsettingstab11"},
+  {"id":"project.act.projectsettingstab12","段":"project","名":"行内操作","别名":[],"说明":"「操作」按钮","类型":"按钮","锚":"project.act.projectsettingstab12"},
+  {"id":"project.act.projectsettingstab13","段":"project","名":"添加","别名":[],"说明":"「添加」按钮","类型":"按钮","锚":"project.act.projectsettingstab13"},
+  {"id":"project.act.projectsettingstab14","段":"project","名":"撤销改动","别名":[],"说明":"「撤销改动」按钮","类型":"按钮","锚":"project.act.projectsettingstab14"},
+  {"id":"recycle.act.recycletab1","段":"recycle","名":"放弃","别名":[],"说明":"「放弃」按钮","类型":"按钮","锚":"recycle.act.recycletab1"},
+  {"id":"recycle.act.recycletab2","段":"recycle","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"recycle.act.recycletab2"},
+  {"id":"recycle.act.recycletab3","段":"recycle","名":"添加","别名":[],"说明":"「添加」按钮","类型":"按钮","锚":"recycle.act.recycletab3"},
+  {"id":"recycle.act.recycletab4","段":"recycle","名":"续 14 天","别名":[],"说明":"「续 14 天」按钮","类型":"按钮","锚":"recycle.act.recycletab4"},
+  {"id":"recycle.act.recycletab5","段":"recycle","名":"排上 14 天暂缓","别名":[],"说明":"「排上 14 天暂缓」按钮","类型":"按钮","锚":"recycle.act.recycletab5"},
+  {"id":"project.act.reverttrial1","段":"project","名":"收起名单","别名":[],"说明":"「收起名单」按钮","类型":"按钮","锚":"project.act.reverttrial1"},
+  {"id":"project.act.reverttrial2","段":"project","名":"改回上一版","别名":[],"说明":"「改回上一版」按钮","类型":"按钮","锚":"project.act.reverttrial2"},
+  {"id":"trash.act.trashtab1","段":"trash","名":"再读一次","别名":[],"说明":"「再读一次」按钮","类型":"按钮","锚":"trash.act.trashtab1"},
+  {"id":"trash.act.trashtab2","段":"trash","名":"恢复","别名":[],"说明":"「恢复」按钮","类型":"按钮","锚":"trash.act.trashtab2"},
+  {"id":"trash.act.trashtab3","段":"trash","名":"彻底删除","别名":[],"说明":"「彻底删除」按钮","类型":"按钮","锚":"trash.act.trashtab3"},
+  {"id":"enterprise.rep.cols","段":"enterprise","名":"报告里的列对应","别名":["列对应","表头对应","认列"],"说明":"导入报告里每一列落到哪一项","类型":"表格","锚":"enterprise.rep.cols"},
 ];
 
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));
 
-export type 搜到项 = { 项: 设置项; 命中: "名" | "别名" | "说明" };
+export type 搜到项 = {
+  项: 设置项;
+  命中: "名" | "别名" | "说明";
+  /** 结果落在哪一栏：主段在场用主段，否则用 也在段 里第一个在场的 */
+  段: string;
+  /** 只读管理员搜到写操作入口：标「只能看」 */
+  只能看: boolean;
+  /** 命中的别名带的额外说明 */
+  提示?: string;
+};
 
-/** 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写） */
-export function 搜设置(词: string, 在场段: ReadonlySet<string>): 搜到项[] {
+/** 只读管理员看得到、但整栏灰掉的段（SettingsView 里 ConfigProvider componentDisabled） */
+const 只读灰掉段: readonly string[] = ["ai", "business"];
+
+export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean };
+
+/**
+ * 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写）。
+ * 选项.企业版 === false（团队版）时过滤掉只在企业版渲染的项；选项.只读 时写操作入口标「只能看」。不传选项 = 企业版、非只读
+ */
+export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: 搜设置选项 = {}): 搜到项[] {
   const w = 词.trim().toLowerCase();
   if (!w) return [];
   const 结果: 搜到项[] = [];
   for (const 项 of 设置项们) {
-    if (!在场段.has(项.段)) continue;
-    if (项.名.toLowerCase().includes(w)) 结果.push({ 项, 命中: "名" });
-    else if (项.别名.some((a) => a.toLowerCase().includes(w))) 结果.push({ 项, 命中: "别名" });
-    else if (项.说明.toLowerCase().includes(w) || 项.id.toLowerCase().includes(w)) 结果.push({ 项, 命中: "说明" });
+    if (项.企业版专属 && 选项.企业版 === false) continue;
+    const 段 = [项.段, ...(项.也在段 ?? [])].find((k) => 在场段.has(k));
+    if (!段) continue;
+    const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(段));
+    const 别名 = 项.别名.find((a) => a.toLowerCase().includes(w));
+    let 命中: 搜到项["命中"] | null = null;
+    if (项.名.toLowerCase().includes(w)) 命中 = "名";
+    else if (别名) 命中 = "别名";
+    else if (项.说明.toLowerCase().includes(w) || 项.id.toLowerCase().includes(w)) 命中 = "说明";
+    if (!命中) continue;
+    结果.push({ 项, 命中, 段, 只能看, 提示: 命中 === "别名" && 别名 ? 项.别名提示?.[别名] : undefined });
   }
   return 结果;
 }

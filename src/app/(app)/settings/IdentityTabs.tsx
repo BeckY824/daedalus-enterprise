@@ -67,7 +67,7 @@ function LockRow({ k, 名, 说明, 现在 }: { k: string; 名: string; 说明: s
       {态.发给 ? (
         <span className="set-lock-sent" role="status">已发给 {态.发给.join("、")}</span>
       ) : (
-        <Button size="small" loading={态.忙} onClick={() => void 问()}>找总管理开通</Button>
+        <Button data-set-id="rules.act.identitytabs1" size="small" loading={态.忙} onClick={() => void 问()}>找总管理开通</Button>
       )}
       {态.错 && <div className="set-lock-err" role="alert">{态.错}</div>}
     </li>

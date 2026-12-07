@@ -164,7 +164,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                             <>
                               <Tag color="processing" style={{ marginInlineEnd: 0 }} data-testid={`org-lead-paused-${r.userId}`}>可随时恢复</Tag>
                               {r.能改参与 && (
-                                <Button size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
+                                <Button data-set-id="quota.act.leadassigncard1" size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
                                   onClick={() => 改成("允许")}>恢复</Button>
                               )}
                             </>

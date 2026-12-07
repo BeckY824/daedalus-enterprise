@@ -78,7 +78,7 @@ export default function ImportsTab() {
           emptyText: 读不到 ? (
             <span>
               导入记录没读出来。
-              <Button type="link" size="small" onClick={() => { set行(null); void 拉(); }}>
+              <Button data-set-id="imports.act.importstab1" type="link" size="small" onClick={() => { set行(null); void 拉(); }}>
                 再读一次
               </Button>
             </span>
