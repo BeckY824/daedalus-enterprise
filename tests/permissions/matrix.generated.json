@@ -184,7 +184,7 @@
       "src/lib/enterprise/customer-scope.ts": "9f1b8fb21df14493",
       "src/lib/enterprise/dedupe-claim.ts": "94a96948e948f85b",
       "src/lib/enterprise/demo-switch.ts": "57fc28e6703dac60",
-      "src/lib/enterprise/dict.ts": "7600b4c347601f1f",
+      "src/lib/enterprise/dict.ts": "1a4d2fb3eaaa657b",
       "src/lib/enterprise/direct-assign.ts": "7faa924714e0eec1",
       "src/lib/enterprise/dupe-ledger.ts": "3c82e71a35601145",
       "src/lib/enterprise/edit-perm-table.ts": "e9a55992b276f925",
