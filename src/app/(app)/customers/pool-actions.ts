@@ -1240,7 +1240,8 @@ export async function 放回额度预告(条数: number): Promise<{ 已用: numb
   const org = await 权限组织();
   if (!org || 是系统管理员(me, org)) return 空;
   const 已用 = await 今日已用(prisma, me.id);
-  const 会挂起 = Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 每日上限);
+  const 上限 = await 每日上限();
+  const 会挂起 = 上限 <= 0 ? 0 : Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 上限);
   const 人 = 会挂起 ? 找审批人(org, me.id) : null;
   const 名 = 人 ? (await prisma.user.findMany({ where: { id: { in: 人.收 } }, select: { name: true } })).map((u) => u.name).join("、") : null;
   return { 已用, 会挂起, 审批人: 名 };

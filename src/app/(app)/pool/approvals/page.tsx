@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色 } from "@/lib/enterprise/permissions";
-import { 待我批的放回, 每日上限 } from "@/lib/enterprise/release-cap";
+import { 待我批的放回, 每日上限, 退回记录 } from "@/lib/enterprise/release-cap";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import ReleaseApprovalView from "./ReleaseApprovalView";
 
 export const dynamic = "force-dynamic";
@@ -18,5 +19,8 @@ export default async function ReleaseApprovalPage() {
   const org = await 权限组织();
   if (!org || 只读角色(me, org)) notFound();
   const 行们 = (await 待我批的放回(me, org)).map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
-  return <ReleaseApprovalView 行们={行们} 上限={每日上限} />;
+  // E-990：不限量后仍可查「谁哪天退回了几条」，系统管理员 / 总管理看（只读）
+  const 能看记录 = 是系统管理员(me, org) || !!org.成员.get(me.id)?.角色们.includes("director");
+  const 记录 = 能看记录 ? await 退回记录() : null;
+  return <ReleaseApprovalView 行们={行们} 上限={await 每日上限()} 记录={记录} />;
 }
