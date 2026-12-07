@@ -185,7 +185,7 @@ it("联系人页挑客户（3703 实操 #384）：失焦先查带上挑的客户
   } finally { await page.close(); }
 });
 
-it("D-52：非负责人撞号不摆「挂到本客户」，话里也不提挂；负责人（默认）看得到", async () => {
+it("D-52：非负责人撞号不摆「关联到本客户」，话里也不提关联；负责人（默认）看得到", async () => {
   const 撞 = [{ contactId: "p1", name: "张三", customerId: "k1", customerName: "甲公司", 同事: "销售", kind: "phone", value: "13900000001" }];
   const 负责人 = await open("__表单");
   try {
@@ -195,8 +195,8 @@ it("D-52：非负责人撞号不摆「挂到本客户」，话里也不提挂；
     await 负责人.getByLabel("姓名").click();
     const 条 = 负责人.locator(".ant-alert-warning");
     await 条.waitFor();
-    expect(await 条.getByRole("button", { name: /挂到本/ }).count()).toBe(1);
-    expect(await 负责人.getByTestId("contact-dup-advice").innerText()).toContain("挂到本客户");
+    expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(1);
+    expect(await 负责人.getByTestId("contact-dup-advice").innerText()).toContain("关联到本客户");
   } finally { await 负责人.close(); }
   const 非负责人 = await open("__不能挂");
   try {
@@ -206,7 +206,7 @@ it("D-52：非负责人撞号不摆「挂到本客户」，话里也不提挂；
     await 非负责人.getByLabel("姓名").click();
     const 条 = 非负责人.locator(".ant-alert-warning");
     await 条.waitFor();
-    expect(await 条.getByRole("button", { name: /挂到本/ }).count()).toBe(0);
+    expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(0);
     expect(await 非负责人.getByTestId("contact-dup-advice").innerText()).toBe("号码全公司唯一，不能重复登记：核对后改号码");
   } finally { await 非负责人.close(); }
 });
