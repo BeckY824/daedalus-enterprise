@@ -1428,6 +1428,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 11-04 起项目详情的值一行显示：放不下打省略号，悬停看全文（TruncTip）；备注 / 沟通内容（多行）照旧折行；需求描述 / 痛点 11-04 晚些也改成一行（用户：待定处「都按照优化来进行」） */
 .proj-inline-val { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-inline-val.is-multi { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.proj-fill-contact-name { display: inline-block; max-width: 10em; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-one { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-inline-val > .proj-one { display: inline; }
 .proj-inline-pen { flex: 0 0 auto; border: 0; padding: 0 2px; background: none; cursor: pointer; color: var(--text-muted); opacity: 0; line-height: inherit; }
