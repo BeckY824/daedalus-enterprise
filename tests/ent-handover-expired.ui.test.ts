@@ -47,34 +47,38 @@ it("作废的显示「已作废（超 7 天未处理）」、没有可点的；�
     await page.goto("http://ent.test/customers");
     await page.addScriptTag({ content: bundle });
     await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [行("h1", "已作废（超 7 天未处理）"), 行("h2", "待确认")]);
-    const 条们 = page.locator(".ant-alert");
-    await expect.poll(() => 条们.count()).toBe(2);
-    const [作废, 等着] = [条们.nth(0), 条们.nth(1)];
+    // 方案 C：顶上只一条汇总横幅，点开「查看并处理」才逐条列出
+    await expect.poll(() => page.locator('[data-testid="cu-handover-bar"]').count()).toBe(1);
+    await page.getByTestId("cu-handover-toggle").click();
+    const 作废 = page.getByTestId("cu-ho-row-h1");
+    const 等着 = page.getByTestId("cu-ho-row-h2");
     const 作废字 = (await 作废.textContent()) ?? "";
-    expect(作废字).toContain("移交申请已作废（超 7 天未处理）");
+    expect(作废字).toContain("申请已作废（超 7 天未处理）");
     expect(作废字).toContain("重新申请");
     expect(作废字).not.toContain("等「");
     expect(await 作废.locator("button").count()).toBe(0);
     const 等着字 = (await 等着.textContent()) ?? "";
     expect(等着字).toContain("移交申请中");
     expect(等着字).not.toContain("已作废");
-    expect(await 等着.locator("button").allTextContents()).toEqual(["改接手人", "撤回申请"]);
+    expect((await 等着.locator("button").allTextContents()).filter((t) => !/位客户/.test(t))).toEqual(["改接手人", "撤回申请"]);
 
     const 量 = await page.evaluate(() => {
       const 屏 = window.innerWidth;
-      const 条 = [...document.querySelectorAll<HTMLElement>(".ant-alert")].map((el) => {
+      const 条 = [...document.querySelectorAll<HTMLElement>(".sc-bar, .sc-panel-row")].map((el) => {
         const b = el.getBoundingClientRect();
         return { 在屏内: b.left >= 0 && b.right <= 屏 + 1, 不撑出: el.scrollWidth <= el.clientWidth + 1 };
       });
-      const 钮 = [...document.querySelectorAll<HTMLElement>(".ant-alert button")].map((el) => {
+      const 钮 = [...document.querySelectorAll<HTMLElement>("[data-testid=cu-handover] button")].map((el) => {
         const b = el.getBoundingClientRect();
         return { 在屏内: b.left >= 0 && b.right <= 屏 + 1, 点得中: el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)), 一行: b.height < 40 };
       });
       return { 页: document.documentElement.scrollWidth <= 屏, 条, 钮 };
     });
     expect(量.页, `${w} 宽整页横滚`).toBe(true);
-    expect(量.条, `${w} 宽`).toEqual([{ 在屏内: true, 不撑出: true }, { 在屏内: true, 不撑出: true }]);
-    expect(量.钮, `${w} 宽`).toEqual([{ 在屏内: true, 点得中: true, 一行: true }, { 在屏内: true, 点得中: true, 一行: true }]);
+    expect(量.条.length, `${w} 宽`).toBe(3);
+    expect(量.条.every((x) => x.在屏内 && x.不撑出), `${w} 宽`).toBe(true);
+    expect(量.钮.length, `${w} 宽`).toBe(4);
+    expect(量.钮.every((x) => x.在屏内 && x.点得中 && x.一行), `${w} 宽`).toBe(true);
     expect(errors).toEqual([]);
     await page.close();
   }

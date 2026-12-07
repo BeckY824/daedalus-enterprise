@@ -54,17 +54,19 @@ const 没截 = (page: Page, sel: string) => page.locator(sel).first().evaluate((
 
 it("首页：有数写「前面约 N 条」、0 条写「下一条就轮到你」、没记录写「暂无法估算」，都带估算说明；不参加不画", async () => {
   const a = await 开首页({ 数: 7 });
-  // 设计语言 H-A（11-21，H-新8）：粗的只有「自动分配：前面约 N 条轮到你」，估算说明在后面那截灰字
-  expect(await a.page.locator(".home-eta-t").textContent()).toBe("自动分配：前面约 7 条轮到你");
-  expect(await a.page.getByTestId("home-assign-eta").textContent()).toBe("自动分配：前面约 7 条轮到你这是估算：指定分配、有人暂停或新同事加入都会让它变");
+  // 方案 C（12-07）：贴内容宽的白色柔影胶囊，正文只留结论，估算说明收进 ⓘ（aria-label 承载，悬停出浅色磨砂浮层）
+  const 条 = a.page.getByTestId("home-assign-eta");
+  expect(await 条.textContent()).toBe("自动分配 · 前面约 7 条轮到你");
+  expect(await 条.getByRole("button", { name: /这是估算：指定分配、有人暂停或新同事加入都会让它变/ }).count()).toBe(1);
+  expect(await 条.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
   expect(a.errors).toEqual([]);
   await a.page.close();
   const b = await 开首页({ 数: 0 });
-  expect(await b.page.getByTestId("home-assign-eta").textContent()).toContain("自动分配：下一条就轮到你");
+  expect(await b.page.getByTestId("home-assign-eta").textContent()).toContain("自动分配 · 下一条就轮到你");
   await b.page.close();
   const c = await 开首页("暂无法估算");
-  expect(await c.page.getByTestId("home-assign-eta").textContent()).toContain("自动分配：暂无法估算还没有分配记录 · 这是估算");
-  expect(await c.page.getByTestId("home-assign-eta").textContent()).toContain("这是估算");
+  expect(await c.page.getByTestId("home-assign-eta").textContent()).toContain("自动分配 · 暂无法估算");
+  expect(await c.page.getByTestId("home-assign-eta").getByRole("button", { name: /还没有分配记录 · 这是估算/ }).count()).toBe(1);
   await c.page.close();
   const d = await 开首页(null);
   expect(await d.page.getByTestId("home-assign-eta").count()).toBe(0);
@@ -99,9 +101,8 @@ it("设置「线索分配」：多一列「前面约几条」，约 N 条 / 下�
 for (const w of [1024, 1280, 1366]) {
   it(`Windows ${w}：首页那一行、线索分配表都不横向撑出，估算说明整句看得见`, async () => {
     const a = await 开首页({ 数: 128 }, w);
-    expect(await 没撑出(a.page, ".home-cth-todo")).toEqual([]);
-    expect(await 没截(a.page, ".home-eta-note")).toBe(true);
-    expect(await 没截(a.page, ".home-eta-t")).toBe(true);
+    expect(await 没撑出(a.page, ".sc-status")).toEqual([]);
+    expect(await 没截(a.page, ".sc-status-text")).toBe(true);
     await a.page.close();
     const b = await 开线索分配(w);
     try {

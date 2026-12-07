@@ -68,3 +68,39 @@ it("暂未跟进、3 天内回公海有数才标橙色（红色只留给已过�
   expect(errors).toEqual([]);
   await page.close();
 });
+
+it("首页定稿（12-07）：白色模块无描边；0 值数字次文字色；说明一行短句；完整口径在 ⓘ 浅色浮层；窄宽度不溢出", async () => {
+  const { page, errors } = await 打开({ "month-new": 0, key: 2, "no-follow": 0, "due-soon": 4 });
+  const 卡 = page.locator(".home-cards .home-card");
+  await expect.poll(() => 卡.count()).toBe(4);
+  const 色 = (sel: string, 属: string) => page.evaluate(([s, a]) => { const d = document.createElement("div"); d.style.cssText = `${a === "color" ? "color" : "background"}:var(${s})`; document.body.appendChild(d); const c = a === "color" ? getComputedStyle(d).color : getComputedStyle(d).backgroundColor; d.remove(); return c; }, [sel, 属]);
+  // 无描边、白底
+  for (let i = 0; i < 4; i++) {
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色("--shell-card-bg", "background"));
+  }
+  // 0 值次文字色；有数的不是
+  const 数色 = (i: number) => 卡.nth(i).locator(".home-card-v").evaluate((e) => getComputedStyle(e).color);
+  expect(await 数色(0)).toBe(await 色("--text-muted", "color"));
+  expect(await 数色(2)).toBe(await 色("--text-muted", "color"));
+  expect(await 数色(1)).not.toBe(await 色("--text-muted", "color"));
+  // 说明一行：不折行、不超出卡
+  const 说 = await 卡.locator(".home-kpi-note").evaluateAll((es) => es.map((e) => ({ t: e.textContent, h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight), nw: getComputedStyle(e).whiteSpace })));
+  expect(说.map((x) => x.t)).toEqual(["本月新建 · 含已结束", "S / A 级在推项目", "负责人还没记过沟通", "即将触发自动回收"]);
+  for (const x of 说) { expect(x.nw).toBe("nowrap"); expect(x.h).toBeLessThanOrEqual(x.lh + 1); }
+  // ⓘ：读屏名带完整口径；悬停出浅色浮层（不是黑底）
+  const 信息 = 卡.nth(2).locator(".sc-info");
+  expect(await 信息.getAttribute("aria-label")).toContain("在推的项目里，负责人自己还没在项目上记过一条沟通的");
+  await 信息.hover();
+  const 浮 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-container");
+  await 浮.waitFor();
+  // 浅色：文字色比底色深（黑底浮层是白字）
+  const 亮度 = (c: string) => { const m = c.match(/[\d.]+/g)!.map(Number); const k = c.startsWith("color(") ? 255 : 1; return (m[0] + m[1] + m[2]) / 3 * k; };
+  const [底, 字] = await 浮.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+  expect(亮度(底)).toBeGreaterThan(亮度(字));
+  // 窄宽度（390）不横向溢出
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+});

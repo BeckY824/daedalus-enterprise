@@ -31,6 +31,8 @@ function 找截了的(起: Element | null): HTMLElement | null {
     // 自己能滚的容器（列表外框、抽屉正文）不算「截」
     const s = getComputedStyle(el);
     if (s.overflowX === "auto" || s.overflowX === "scroll" || s.overflowY === "auto" || s.overflowY === "scroll") return null;
+    // 12-07：装着多条链接 / 按钮 / 列表项的外框（首页对话列表那种）被截只是裁掉了后面几条，不是一段字被截，不出整列标题的大浮层
+    if (el.querySelectorAll("a, button, li").length >= 2) continue;
     if (被截了(el) && (el.innerText ?? "").trim()) return el;
   }
   return null;

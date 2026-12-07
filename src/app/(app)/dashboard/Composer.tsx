@@ -18,7 +18,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { 飞进去 } from "./home-look";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
-import { clearJob, setJobValue } from "@/lib/ai-jobs";
+import { clearJob, setJobValue, useJob } from "@/lib/ai-jobs";
 import type { StreamJob } from "@/lib/ai-stream";
 import type { AgentAnswer } from "@/lib/thread-history";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -396,6 +396,10 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   }
 
   const empty = turns.length === 0;
+  /* 有客户上下文（上一轮回答提到了客户）：占位改成「继续追问 某客户，或问其他客户…」（12-07 首页定稿） */
+  const 末轮 = turns.filter((t) => !t.queued).at(-1);
+  const 末轮job = useJob<StreamJob<AgentAnswer>>(末轮 ? `home:${末轮.id}` : null);
+  const 上下文客户 = 末轮job?.status === "done" ? 末轮job.value?.answer?.customers?.[0]?.name : undefined;
   const showCmds = q.startsWith("/") && !q.includes(" ");
   // 企业版项目模式左栏那一项叫「复盘」（P15 改叫法），/board 的说明跟着叫
   const cmdMatches = showCmds
@@ -488,7 +492,9 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               ? "输入公司名、官网或一句需求，比如：帮我查 Rexel 适不适合我们"
               : running
                 ? "可以接着打字，回车后排在这一条后面"
-                : `问一位${b.customer}，或问一个数`
+                : 上下文客户
+                  ? `继续追问 ${上下文客户}，或问其他${b.customer}…`
+                  : `问一位${b.customer}，或问一个数`
           }
           栏左={
             <>

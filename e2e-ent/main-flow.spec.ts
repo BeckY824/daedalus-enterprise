@@ -96,8 +96,8 @@ test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着
 /** 11-12 客户详情合并第 2 批：项目详情住在客户详情的项目区里，/projects/<id> 跳到 /customers/<客户>?project=<id>、停在这个项目的页签上 */
 async function 停在项目页签(page: Page, 客户: string, 项目: string, 名: string) {
   await page.waitForURL((u) => u.pathname === `/customers/${客户}` && u.searchParams.get("project") === 项目);
-  // 11-12 第 3 批起项目切换在进程卡卡头：多项目是选中的胶囊（.cd-pj-pill[aria-selected]），只有一个项目直接写项目名（.cd-pj-one .cd-pj-nm）
-  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"]`).locator('.cd-pj-pill[aria-selected="true"] .cd-pj-nm, .cd-pj-one .cd-pj-nm').first()).toContainText(名);
+  // 11-12 第 3 批起项目切换在进程卡卡头：多项目是选中的胶囊（.cd-pj-pill[aria-selected]），只有一个项目也是一颗胶囊
+  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"]`).locator('.cd-pj-pill[aria-selected="true"] .cd-pj-nm').first()).toContainText(名);
 }
 
 test("客户详情、项目详情都能打开（项目详情跳到客户详情的项目区）", async ({ page }) => {

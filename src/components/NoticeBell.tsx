@@ -223,14 +223,14 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     const 说法 = 未读 > 0 ? `通知，${未读} 条未读` : "通知";
     return !手机 ? (
         /* 设计语言 H-B · H-新11：悬停出一句提示（「通知，N 条未读」），不再只有一块灰底；
-           红数收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），99+ 也不压出钮外、不压到左栏边 */
+           红点（6px，不写数）收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），未读条数放进抽屉标题「通知 · 未读 N」（12-07 首页定稿，原来角上的「99+」会被裁掉） */
         <Tooltip title={说法} placement="bottom" mouseEnterDelay={0.3}>
-          <Badge count={未读} size="small" overflowCount={99} className="notice-bell-badge">
+          <Badge dot={未读 > 0} className="notice-bell-badge">
             <Button ref={钮Ref as never} type="text" className="notice-bell" icon={<BellOutlined />} aria-label={说法} onClick={打开} />
           </Badge>
         </Tooltip>
       ) : (
-        <Badge count={未读} size="small" overflowCount={99}>
+        <Badge dot={未读 > 0}>
           <Button ref={钮Ref as never} type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
         </Badge>
       );
@@ -245,7 +245,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             open={开着}
             onClose={() => set开着(false)}
             rootClassName="notice-drawer"
-            title="通知"
+            title={未读 > 0 ? `通知 · 未读 ${未读}` : "通知"}
             extra={
               <Button size="small" type="text" disabled={未读 === 0 || 忙} loading={忙} onClick={() => void 全读()}>
                 全部已读

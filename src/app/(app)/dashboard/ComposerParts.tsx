@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dropdown, Tooltip } from "antd";
-import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined, TeamOutlined, EditOutlined, ClockCircleOutlined, MessageOutlined } from "@ant-design/icons";
 import Shortcut from "@/components/Shortcut";
 import AskFiles, { type 附件 } from "@/components/AskFiles";
 import { AiRemaining } from "@/components/AiCost";
@@ -226,6 +226,14 @@ export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已
   );
 }
 
+/** 快捷问前面的细线图标（方案 C）：按问法认，认不出的用对话图标 */
+function 问图标(t: string) {
+  if (/跟谁|联系|跟进|今天/.test(t)) return <TeamOutlined />;
+  if (/记/.test(t)) return <EditOutlined />;
+  if (/公海|回收|天内/.test(t)) return <ClockCircleOutlined />;
+  return <MessageOutlined />;
+}
+
 export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 在跑, 背调模式, 背调价, AI已用完, on问, 只留额度 = false }: {
   摆建议: boolean;
   /**
@@ -253,6 +261,7 @@ export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 
     <div className="cli-welcome-q">
       {suggestions.map((x, i) => (
         <button key={x.label} type="button" className={`cli-q${i === suggIdx ? " cli-q-on" : ""}`} onClick={(e) => on问(x, e.currentTarget)} disabled={AI已用完}>
+          <span className="cli-q-ic" aria-hidden>{问图标(叫(x))}</span>
           {叫(x)}
         </button>
       ))}

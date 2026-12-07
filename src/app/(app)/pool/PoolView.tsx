@@ -951,7 +951,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           onChange={(v) => setF({ ...f, keyword: v })}
           onSearch={(v) => apply({ keyword: v })}
           placeholder="搜客户名 / 项目名"
-          width={240}
         />
         {筛选外露}
         <Select className="pool-sort" aria-label="排序"

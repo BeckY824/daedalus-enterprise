@@ -1,7 +1,7 @@
 /**
  * 筛选条（原型 cu.filter「选中变成可清除标签，总数滚到新值」）：在 components/CustomFilters 统一做，客户、公海、项目、渠道各页一起生效。
  *
- *   选中：摆在外面的下拉变成一枚「名：值 ×」标签，× 一直看得见（不用悬停）；点 × 清掉、回到原来的下拉
+ *   选中：摆在外面的下拉变成一枚「名 · 值 ×」标签，× 一直看得见（不用悬停）；点 × 清掉、回到原来的下拉
  *   点标签照旧弹出下拉，可以换一个值
  *   总数：「共 N 条」从旧数滚到新数（DataList showTotal 用 CountUp），不是直接跳；减弱动态下直接到位
  *   收在「更多筛选」里的、多选的、不是下拉的（日期段）不变标签
@@ -76,13 +76,13 @@ const 选 = async (page: Page, 名: string, 值: string) => {
 
 const 总数字 = (page: Page) => page.getByText(/^共 \d+ 条$/).innerText();
 
-it("选中：下拉变成「负责人：李想 ×」标签，× 不用悬停就看得见；点 × 清掉回到原来的下拉；不弹顶部提示", async () => {
+it("选中：下拉变成「负责人 · 李想 ×」标签，× 不用悬停就看得见；点 × 清掉回到原来的下拉；不弹顶部提示", async () => {
   const { page, errors } = await 打开();
   const 原宽 = (await page.getByText("全部负责人").evaluate((e) => e.closest(".list-bar .ant-space-item")!.getBoundingClientRect().width));
   await 选(page, "负责人", "李想");
   // 标签是我们自己的类（cf-chip），只有正筛着的那一项有
   const 框 = () => page.locator(".cf-chip");
-  await expect.poll(() => 框().textContent()).toBe("负责人：李想");
+  await expect.poll(() => 框().textContent()).toBe("负责人 · 李想");
   expect(await 框().count()).toBe(1);
   await page.mouse.move(1200, 700);
   const 叉 = 框().getByRole("button", { name: /Clear|清除/ });
@@ -107,7 +107,7 @@ it("点标签照旧弹出下拉换值；多选的、收在「更多筛选」里�
   const { page, errors } = await 打开();
   await 选(page, "负责人", "李想");
   await 选(page, "负责人", "王一");
-  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人：王一");
+  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人 · 王一");
   await 选(page, "标签", "甲");
   await page.keyboard.press("Escape");
   // 多选的不变标签：还是只有负责人那一枚
@@ -180,7 +180,7 @@ it("1024 宽：长名字的标签不撑破筛选行、页面不横滚，标签�
   const { page, errors } = await 打开(1024);
   await 选(page, "负责人", "欧阳长长长长名字的同事");
   const 负责人 = page.locator(".cf-chip");
-  await expect.poll(() => 负责人.textContent()).toContain("负责人：");
+  await expect.poll(() => 负责人.textContent()).toContain("负责人 · ");
   expect((await 负责人.boundingBox())!.width).toBeLessThanOrEqual(280);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   expect(errors).toEqual([]);

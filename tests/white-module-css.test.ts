@@ -19,7 +19,7 @@ describe("白色模块样式", () => {
     expect(段).toMatch(/\.rec-page \.rec-sec \{ border-top: 0;/);
   });
   it("列表 / 公海：整块白、表格行线和表头线不动", () => {
-    expect(段).toMatch(/\.list\.list-wmod \{ padding/);
+    expect(段).toMatch(/\.list\.list-wmod \{[^}]*padding: var\(--wmod-pad\)/);
     expect(段).not.toMatch(/list-wmod[^{]*ant-table-tbody/);
     expect(css).toMatch(/\.list \.ant-table-tbody > tr > td \{ border-bottom-color: var\(--line-soft\); \}/);
   });

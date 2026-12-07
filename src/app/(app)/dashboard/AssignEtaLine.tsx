@@ -8,6 +8,7 @@
  * 待补、估算说明挪到后面那截灰字
  */
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
+import { SchemeChip, SchemeStatus } from "@/components/SchemeC";
 import { 待补来源话 } from "@/lib/enterprise/lead-giveup-core";
 
 /** 和 assign-eta.ts 估算说明 同一句（那边连着库，这里不 import 值） */
@@ -16,14 +17,13 @@ const 说明 = "这是估算：指定分配、有人暂停或新同事加入都�
 export default function AssignEtaLine({ 轮到 }: { 轮到: 轮到 | null | undefined }) {
   if (!轮到) return null;
   const 头 = 轮到 === "暂无法估算" ? "暂无法估算" : 轮到.数 === 0 ? "下一条就轮到你" : `前面约 ${轮到.数} 条轮到你`;
-  const 尾 = [
-    轮到 === "暂无法估算" ? "还没有分配记录" : 轮到.待补 ? `${待补来源话(轮到.待补, 轮到.放弃待补, 轮到.人工待补)}，优先补给你` : "",
-    说明,
-  ].filter(Boolean).join(" · ");
+  /** 待补：优先补给你（轻胶囊）；估算、规则说明收进 ⓘ（方案 C，12-07） */
+  const 待补 = 轮到 !== "暂无法估算" && 轮到.待补 ? 待补来源话(轮到.待补, 轮到.放弃待补, 轮到.人工待补) : "";
+  const 说明们 = [轮到 === "暂无法估算" ? "还没有分配记录" : "", 待补 ? `${待补}，优先补给你` : "", 说明].filter(Boolean).join(" · ");
   return (
-    <div className="home-cth-todo" role="status" data-testid="home-assign-eta">
-      <span className="home-cth-todo-t home-eta-t">自动分配：{头}</span>
-      <span className="home-cth-todo-s home-eta-note" title={尾}>{尾}</span>
-    </div>
+    <SchemeStatus tone={轮到 === "暂无法估算" ? "idle" : 轮到.数 === 0 || 待补 ? "brand" : "idle"} testid="home-assign-eta" info={说明们}
+      extra={待补 ? <SchemeChip kind="info" testid="home-assign-eta-fill">待补</SchemeChip> : undefined}>
+      自动分配 · {头}
+    </SchemeStatus>
   );
 }

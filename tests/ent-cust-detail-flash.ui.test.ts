@@ -2,7 +2,7 @@
  * PR8 新建弹窗落到客户页（?project=<新项目>）：那颗项目卡亮 2 秒（PR7b 做）。
  *   进页面时地址带的那个亮，别的不亮；2 秒后自己收；只有一个项目时那张卡也亮
  *   只动透明度（叠一层 ::after），减弱动态下也照样只是淡入淡出，不缩放不位移
- * 跳转优化 PR-A：放不下收进「更多」的项目，下拉里点了走 useNavGo 的 replace，地址换成 ?project=<点的那个>
+ * 12-07 二轮：项目切换条（圆角胶囊，没有「更多」下拉）：项目多了横向滚动，点哪颗 replace 到 ?project=<点的那个>、不滚动；只有一个项目也是一颗胶囊
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -13,7 +13,7 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "flash", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(u,o){(window.__换??=[]).push([u,o])}});export const useSearchParams=()=>new URLSearchParams(location.search);");
-  stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,...p}){return <a {...p}/>}");
+  stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={e=>{e.preventDefault();(window.__换??=[]).push([href,{scroll}])}}/>}");
   stub(/projects\/\[id\]\/ProjectDetail$/, "export default function D(){return null}");
   stub(/projects\/\[id\]\/ProjectFold$/, "export const FoldSplit=()=>null,ProjectFold=({children})=>children,模块钮色={};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -59,7 +59,7 @@ it("?project=p2：那颗亮、别的不亮，2 秒后收", async () => {
 
 it("只有一个项目：那张卡也亮；地址不带 project 不亮", async () => {
   const 一 = await 开("?project=p1", { 个数: 1, 当前: "p1" });
-  try { expect(await 一.page.locator(".cd-pj-one.cd-pj-flash").count()).toBe(1); } finally { await 一.page.close(); }
+  try { expect(await 一.page.locator(".cd-pj-pill.cd-pj-flash").count()).toBe(1); } finally { await 一.page.close(); }
   const 二 = await 开("", { 个数: 2, 当前: "p1" });
   try { expect(await 二.page.locator(".cd-pj-flash").count()).toBe(0); } finally { await 二.page.close(); }
 });
@@ -92,19 +92,18 @@ it("页内落地（客户页「新增项目」建好换到 ?project=新项目&la
   } finally { await page.close(); }
 });
 
-it("放不下收进「更多」：下拉里点一个项目 → 同一页换成 ?project=<那个>（replace、不滚动），点的就是那一个", async () => {
+it("放不下就横向滚动（没有「更多」下拉）：点哪颗胶囊就 replace 到 ?project=<那个>、不滚动，点的就是那一个", async () => {
   const { page, errors } = await 开("?project=p1", { 个数: 3, 当前: "p1", 宽: 260 });
   try {
-    const 更多 = page.locator(".cd-pj-more").first();
-    await expect.poll(() => 更多.isVisible()).toBe(true);
-    // 选中的那颗留在外面，其余至少收走一颗
-    expect(await page.locator('.cd-pj-pills [role=tab][href*="p1"]').count()).toBe(1);
-    const 摆着的 = await page.locator(".cd-pj-pills [role=tab]").count();
-    expect(摆着的).toBeLessThan(3);
-    await 更多.click();
-    const 项 = page.locator(".cd-pj-menu .cd-pj-mi", { hasText: "第三个" });
-    await 项.waitFor();
-    await 项.click();
+    expect(await page.locator(".cd-pj-more").count()).toBe(0);
+    const 排 = page.locator(".cd-pj-pills");
+    // 三颗都在，排放不下时自己横滚、页面不横滚
+    expect(await page.locator(".cd-pj-pills [role=tab]").count()).toBe(3);
+    expect(await 排.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const 三 = page.locator('.cd-pj-pills [role=tab][href*="p3"]');
+    await 三.scrollIntoViewIfNeeded();
+    await 三.click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __换?: [string, { scroll?: boolean }][] }).__换 ?? [])).toEqual([["/customers/c1?project=p3", { scroll: false }]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

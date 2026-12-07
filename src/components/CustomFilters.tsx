@@ -123,7 +123,7 @@ function 外露项(x: 筛选项): ReactElement {
   const 下拉 = el as ReactElement<SelectProps>;
   const p = 下拉.props;
   if (p.mode) return cloneElement(x.渲染({ width: x.宽 }), { key: x.键 });
-  return cloneElement(下拉, { key: x.键, prefix: `${x.名}：`, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
+  return cloneElement(下拉, { key: x.键, prefix: `${x.名} · `, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
 }
 
 /**

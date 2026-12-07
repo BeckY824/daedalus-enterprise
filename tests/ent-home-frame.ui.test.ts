@@ -199,3 +199,32 @@ it("手机宽：框在上、卡在下，框里问候 → 欢迎语 → 示例 �
   expect(问过.errors).toEqual([]);
   await 问过.page.close();
 });
+
+it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%；快捷问是带图标的柔影胶囊；输入框无硬边；键帽雾灰小胶囊；390 不溢出", async () => {
+  for (const w of [1280, 390]) {
+    const { page, errors } = await 打开(false, w);
+    const 视高 = await page.evaluate(() => window.innerHeight);
+    const 问候 = await 框(page, ".cli-frame .cli-welcome-t");
+    expect(问候.t).toBeLessThanOrEqual(视高 * 0.4);
+    // 快捷问：胶囊（圆角）、无描边、有柔影、前面有图标
+    const 问 = page.locator(".cli-frame-q .cli-q");
+    expect(await 问.count()).toBe(3);
+    for (let i = 0; i < 3; i++) {
+      expect(await 问.nth(i).locator(".cli-q-ic svg").count()).toBe(1);
+      const 样 = await 问.nth(i).evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius) }; });
+      expect(样.b).toBe("0px"); expect(样.sh).not.toBe("none"); expect(样.r).toBeGreaterThanOrEqual(16);
+    }
+    // 输入框：无硬边、有柔影、大圆角；「+」圆钮；空输入发送浅灰（不是品牌蓝）
+    const 框样 = await page.locator(".cli-frame .cli-input").evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius) }; });
+    expect(框样.b).toBe("0px"); expect(框样.sh).not.toBe("none"); expect(框样.r).toBeGreaterThanOrEqual(12);
+    // 「+」圆钮 / 发送钮（空输入浅灰、有内容品牌蓝）的真组件断言在 ent-design-ha-layout.ui（本套只挂 ComposerFoot）
+    // 键帽（手机不写键盘提示，宽屏才量）
+    if (w > 700) {
+      const 帽 = await page.locator(".cli-frame .cli-hints kbd").first().evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, r: parseFloat(s.borderTopLeftRadius) }; });
+      expect(帽.b).toBe("0px"); expect(帽.r).toBeGreaterThanOrEqual(8);
+    }
+    expect(await 不溢出(page)).toBe(true);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});

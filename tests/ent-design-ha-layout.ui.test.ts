@@ -143,7 +143,8 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
     try {
       expect(await 不横滚(page)).toBe(true);
       // 顶部提示：五种都是同一种行（home-cth-todo），待复核不再是带表头的卡
-      expect(await page.locator(".cli-frame .home-cth-todo").count()).toBe(6);
+      // 方案 C（12-07）：自动分配改成贴内容宽的 .sc-status 胶囊，不再是 home-cth-todo 行，所以这一类剩 5 行
+      expect(await page.locator(".cli-frame .home-cth-todo").count()).toBe(5);
       expect(await page.locator(".cli-frame [data-testid=verify-inbox] .ant-card").count()).toBe(0);
       // 量词「N 条」、smartTime
       expect(await page.getByTestId("home-await-assign").textContent()).toContain("待分配新线索 128 条最早 今天 09:30");
@@ -165,10 +166,9 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
       for (const t of 时们) expect(t, JSON.stringify(t)).toMatchObject({ 一行: true, 在行内: true });
       // 手机：说明整句折行，不省略（H-新14）
       if (宽 === 390) for (const t of 时们) expect(t.段没截, JSON.stringify(t)).toBe(true);
-      // H-新8：自动分配粗的只有「自动分配：前面约 N 条轮到你」，待补和估算说明是灰字
-      expect(await page.locator(".home-eta-t").textContent()).toBe("自动分配：前面约 128 条轮到你");
-      expect(await page.locator(".home-eta-note").textContent()).toBe("判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算：指定分配、有人暂停或新同事加入都会让它变");
-      expect(await page.locator(".home-eta-note").evaluate((e) => getComputedStyle(e).fontWeight)).toBe("400");
+      // 方案 C：自动分配只留结论，待补是轻胶囊，估算 / 规则说明收进 ⓘ（aria-label 承载）
+      expect(await page.getByTestId("home-assign-eta").textContent()).toBe("自动分配 · 前面约 128 条轮到你待补");
+      expect(await page.getByTestId("home-assign-eta").getByRole("button", { name: /判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算/ }).count()).toBe(1);
       // 关键按钮命中自己
       expect(await 点得中(page, ".home-verify-a .ant-btn")).toEqual([true, true]);
       expect(await 点得中(page, ".home-cth-todo-a")).not.toContain(false);

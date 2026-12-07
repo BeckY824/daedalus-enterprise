@@ -118,8 +118,9 @@ it("市场管理客户页看板：「全部成员 / 全部创建人 / 全部阶�
     await page.locator(".cust-market .pipe-top .ant-select").first().waitFor();
     const 们 = await 下拉色(page, ".cust-market .pipe-top");
     expect(Object.keys(们).length).toBeGreaterThanOrEqual(3);
-    const 墨 = await 色(page, "--ink");
-    for (const [k, c] of Object.entries(们)) expect(c, k).toBe(墨);
+    // 胶囊：占位 = 次级墨色；已有值的框里的值字 = 正文墨色；都不是 faint
+    const 墨们 = [await 色(page, "--ink-soft"), await 色(page, "--ink")];
+    for (const [k, c] of Object.entries(们)) expect(墨们, k).toContain(c);
     expect(await page.locator(".cust-market .pipe-top .ant-select-placeholder").count()).toBeGreaterThanOrEqual(2);
   } finally { await page.close(); }
 });
@@ -130,7 +131,8 @@ it("销售客户页看板：筛选行（.list-bar）占位字墨色", async () =
     await page.locator(".board-stub").waitFor();
     const 们 = await 下拉色(page, ".cu-morph-wrap .list-bar");
     expect(Object.keys(们).length).toBeGreaterThanOrEqual(2);
-    const 墨 = await 色(page, "--ink");
-    for (const [k, c] of Object.entries(们)) expect(c, k).toBe(墨);
+    // 胶囊：占位 = 次级墨色；已有值的框里的值字 = 正文墨色；都不是 faint
+    const 墨们 = [await 色(page, "--ink-soft"), await 色(page, "--ink")];
+    for (const [k, c] of Object.entries(们)) expect(墨们, k).toContain(c);
   } finally { await page.close(); }
 });
