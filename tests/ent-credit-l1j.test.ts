@@ -37,6 +37,18 @@ describe("单人单日点数上限", () => {
     expect(await 余额()).toBe(80);
   });
 
+  it("点数只记账：不执行日上限（只记账 = 不拦），超了照样放行、照样记账", async () => {
+    const 记 = 有效({ 单人单日点数上限: 20, 点数月额: null, 点数只记账: true });
+    await 用掉(记, 25);
+    expect(await 今日已用点数("u1")).toBe(25);
+    expect(await 用掉(记, 5)).toBe("ok");
+    expect(await 今日已用点数("u1")).toBe(30);
+    // 对照：同样的上限，不是只记账就拦
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 用掉(状态(), 20, "u3");
+    await expect(用掉(状态(), 1, "u3")).rejects.toBeInstanceOf(今日点数用完错);
+  });
+
   it("刚好到：已用 = 20 就拒绝，fn 不跑、不冻结、余额不动，文案是「今日点数已用完」", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
     await 用掉(状态(), 20);
@@ -190,6 +202,20 @@ describe("超长输入截断", () => {
     ];
     const r = 截断超长输入(ms);
     expect(r.map((m) => m.role)).toEqual(["system", "user"]);
+  });
+
+  it("截断函数：assistant 的 tool_calls 参数也算字数——正文很短、参数 7 万字符也要被丢", () => {
+    const ms = [
+      { role: "system", content: "S" },
+      { role: "assistant", content: null, tool_calls: [{ id: "1", function: { name: "查", arguments: 长("参", 70_000) } }] },
+      { role: "tool", content: "好" },
+      { role: "user", content: "问" },
+    ];
+    const r = 截断超长输入(ms);
+    expect(r.map((m) => m.role)).toEqual(["system", "user"]);
+    // 参数不超上限时不动
+    const 小 = [{ role: "system", content: "S" }, { role: "assistant", content: null, tool_calls: [{ id: "1", function: { name: "查", arguments: "{}" } }] }, { role: "user", content: "问" }];
+    expect(截断超长输入(小)).toBe(小);
   });
 
   it("截断函数：只有 system + 一条超长 user 时丢不动，原样返回", () => {
