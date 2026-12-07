@@ -15,6 +15,8 @@ import type { SessionUser } from "@/lib/auth";
 import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
+import { 按部门分组 } from "@/lib/enterprise/settings-page";
+import type { 组织部门 } from "@/lib/enterprise/org-tree";
 import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import BizRoleSelect from "./BizRoleSelect";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -71,6 +73,8 @@ export default function MembersTab({
   用邮箱登录,
   企业版 = false,
   下属可停用 = [],
+  部门,
+  成员部门,
 }: {
   users: Row[];
   me: SessionUser;
@@ -81,6 +85,10 @@ export default function MembersTab({
   企业版?: boolean;
   /** 企业版：我是他们的直属上级，能给他们办离职（D-36）。管理员不看这个，全都能办 */
   下属可停用?: string[];
+  /** 企业版：组织架构的部门（同一份部门树，和「组织架构」段同序）；有它「团队成员」就按部门分组，没有就平铺 */
+  部门?: 组织部门[];
+  /** 成员编号 → 部门编号（来自组织架构的成员表） */
+  成员部门?: Record<string, string | null>;
 }) {
   const router = useRouter();
   // 就地提示（PR9：不弹顶部 message）
@@ -100,6 +108,9 @@ export default function MembersTab({
   // 记在这个标签页里（29R 推广）：进编辑弹窗、刷新后筛的还在
   const [飞书筛, set飞书筛] = useListKeep<"" | "已绑" | "未绑">("list-keep:members:feishu", "");
   const 列表们 = 飞书开 && 飞书筛 ? users.filter((u) => (飞书筛 === "已绑") === !!u.飞书已绑) : users;
+  const 分组们 = 部门
+    ? 按部门分组(列表们.map((u) => ({ u, deptId: 成员部门?.[u.id] ?? null })), 部门).map((g) => ({ ...g, 行们: g.成员.map((x) => x.u) }))
+    : null;
   /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
   const 新建带角色 = 企业版 && 按业务角色 && !editing;
   /**
@@ -554,6 +565,27 @@ export default function MembersTab({
     },
   ];
 
+  const 摆表 = (行们: Row[], 要表头: boolean) => (
+        <Table<Row>
+          rowKey="id"
+          className="member-table"
+          rowSelection={能批量 ? {
+            selectedRowKeys: 可见勾.filter((id) => 行们.some((u) => u.id === id)),
+            onChange: (keys) => set勾了((旧) => [...旧.filter((id) => !行们.some((u) => u.id === id)), ...(keys as string[])]),
+            getCheckboxProps: (r) => ({ disabled: !能停(r) }),
+          } : undefined}
+          size="middle"
+          dataSource={行们}
+          columns={columns}
+          pagination={false}
+          showHeader={要表头}
+          // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
+          // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
+          tableLayout="fixed"
+          scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
+        />
+  );
+
   return (
     <>
       {后果框}
@@ -604,23 +636,14 @@ export default function MembersTab({
           />
         </div>
       )}
-      <Table<Row>
-        rowKey="id"
-        className="member-table"
-        rowSelection={能批量 ? {
-          selectedRowKeys: 可见勾,
-          onChange: (keys) => set勾了(keys as string[]),
-          getCheckboxProps: (r) => ({ disabled: !能停(r) }),
-        } : undefined}
-        size="middle"
-        dataSource={列表们}
-        columns={columns}
-        pagination={false}
-        // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
-        // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
-        tableLayout="fixed"
-        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
-      />
+      {分组们
+        ? 分组们.map((g, i) => (
+            <section key={g.键} className="org-dept-group member-dept-group" data-testid={`member-dept-group-${g.键}`}>
+              <h4 className="org-dept-h">{g.标题}<span>{g.行们.length} 人</span></h4>
+              {摆表(g.行们, i === 0)}
+            </section>
+          ))
+        : 摆表(列表们, true)}
 
       <Modal
         open={open}

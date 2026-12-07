@@ -3444,6 +3444,8 @@ button.ais-hd-b { cursor: pointer; }
 .set-nav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
 /* 卡片改进（11-23）页面底改白以后，白块（--nav-on-bg）压在白底上看不出选中的是哪栏：浅色下改铺 --hover 浅灰；暗黑的 --nav-on-bg 是品牌浅底，本来就认得出，不动 */
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
+/* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
+.set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
 .set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
