@@ -105,7 +105,7 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
     const { page, errors } = await open(w, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: true } }, { content: "加微信" });
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
+      await expect.poll(() => 行.innerText()).toBe("不能保存\n还差 1 个字，暂不算，不能保存");
       const 量 = await page.evaluate(() => {
         const 卡 = document.querySelector(".prop")!.getBoundingClientRect();
         const r = document.querySelector("[data-testid=follow-meaning]")!.getBoundingClientRect();
@@ -120,11 +120,11 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         // 只有表情 / 标点：同样判为无意义，确认不了
         await 框.fill("👍");
-        await expect.poll(() => 行.innerText()).toBe("还差 4 个字，暂不算，不能保存");
+        await expect.poll(() => 行.innerText()).toBe("不能保存\n还差 4 个字，暂不算，不能保存");
         expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
         // 占位词连写（够 4 个字也不算有效）：照存，只说不算有效沟通
         await 框.fill("已联系跟进");
-        await expect.poll(() => 行.innerText()).toBe("这是占位词，不算");
+        await expect.poll(() => 行.innerText()).toBe("无效沟通\n这是占位词，不算");
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         await page.locator(".prop-ok").click();
         await page.waitForFunction(() => Reflect.get(window, "__交"));
@@ -139,7 +139,7 @@ it("内容不足 4 个字开关关着：只说不算有效沟通，照样能确�
   const { page, errors } = await open(1280, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: false } }, { content: "加微信" });
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
+    await expect.poll(() => 行.innerText()).toBe("无效沟通\n还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     // 只有零宽字符：空的照样拦（还差沟通内容）
@@ -162,7 +162,7 @@ it("AI 项目沟通卡开关开着：太短卡上就拦，确认键旁写「还�
     const { page, errors } = await open(w, { 判定: { 拦: true, 占位词: [] } }, 项目沟通卡());
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
+      await expect.poll(() => 行.innerText()).toBe("不能保存\n还差 1 个字，暂不算，不能保存");
       expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
       expect(await page.locator(".prop-foot .prop-note").innerText()).toBe("还差有效的沟通内容");
       // 只有表情：同样无意义
@@ -188,7 +188,7 @@ it("AI 项目沟通卡开关关着：太短只说不算有效沟通、照样能�
   const { page, errors } = await open(1280, { 判定: { 拦: false, 占位词: [] } }, 项目沟通卡());
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
+    await expect.poll(() => 行.innerText()).toBe("无效沟通\n还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     await 框.fill("\u200b\ufeff\u200b");

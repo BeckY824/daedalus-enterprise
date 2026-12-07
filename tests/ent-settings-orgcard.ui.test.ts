@@ -8,7 +8,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 import { 北京日期 } from "./helpers/beijing-date";
-import { 北京日期 } from "./helpers/beijing-date";
 
 let browser: Browser, 组织包: string;
 beforeAll(async () => {

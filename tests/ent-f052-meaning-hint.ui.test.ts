@@ -60,11 +60,11 @@ it("空内容不出；写「开店」说不能保存、还差 2 个字；写够�
   try {
     expect(await 行(page).count()).toBe(0);
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("还差 2 个字，暂不算，不能保存"); // E-843：拦与状态条同因，只出状态条那一句
+    await expect.poll(() => 行(page).innerText()).toBe("不能保存\n还差 2 个字，暂不算，不能保存"); // E-843：拦与状态条同因，只出状态条那一句
     await page.locator("#content").fill("开店的事，客户下月开业");
     await expect.poll(() => 行(page).count()).toBe(0);
     await page.locator("#content").fill("跟进跟进");
-    await expect.poll(() => 行(page).innerText()).toBe("只有「跟进」「已联系」这类占位词。这条不算有效沟通，也不会重置超时计时"); // 二期：不拦的换成醒目 Alert，带原话
+    await expect.poll(() => 行(page).innerText()).toBe("无效沟通\n只有「跟进」「已联系」这类占位词。这条不算有效沟通，也不会重置超时计时"); // 二期：不拦的换成醒目 Alert，带原话
     await page.locator("#content").fill("开店");
     await 选(page, "沟通方式", "跟进任务");
     await expect.poll(() => 行(page).count()).toBe(0);
@@ -76,7 +76,7 @@ it("开关关着：只说不算有效沟通，不说不能保存", async () => {
   const { page } = await open({ 判定: { 拦: false, 占位词: [] } });
   try {
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时");
+    await expect.poll(() => 行(page).innerText()).toBe("无效沟通\n不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时");
   } finally { await page.close(); }
 });
 
@@ -147,7 +147,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       await page.goto("http://f052.test"); await page.addScriptTag({ content: 卡包 });
       await page.evaluate((x) => { Reflect.set(window, "__判定", x); }, 判定);
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
-      await expect.poll(() => 行(page).innerText()).toBe(话);
+      await expect.poll(() => 行(page).innerText()).toBe(`${判定.拦 ? "不能保存" : "无效沟通"}${话}`);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
