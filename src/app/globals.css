@@ -7364,7 +7364,7 @@ button.proj-miss-chip { cursor: pointer; }
 }
 /* 390：白块 16 内边距让掉 32px，三排下拉里「全部负责人」被截；手机左右内边距收到 0（上下不动；三格下拉一排只剩 342 宽，留 4 / 8 都会把「全部负责人」截掉） */
 @media (max-width: 767px) {
-  :root:root .list.list-wmod { --wmod-pad: 0px; padding-inline: 0; }
+  :root:root .list.list-wmod { --wmod-pad: 0px; padding: var(--s3) 0; }
 }
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
