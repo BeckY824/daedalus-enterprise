@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日期 } from "./helpers/beijing-date";
 
 let browser: Browser, 组织包: string;
 beforeAll(async () => {
@@ -23,7 +24,9 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /** 起算时刻样例（北京时间字符串，只是显示用的固定输入） */
-const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: [] as string[] };
+// 按现在往前推算出的显示串（不写死日历日期）：组件只原样显示这串
+const 北京串 = (天前: number, 时分: string) => `${北京日期(-天前)} ${时分}（北京）`;
+const 起算 = { 超时转: 北京串(9, "00:30"), 历史起算: null, 验证时限: 北京串(8, "09:05"), 存坏: [] as string[] };
 
 it("原卡「主动放弃」：线索分配关着时关着的打不开、开着的能关", async () => {
   for (const 放弃 of [false, true]) {
@@ -42,7 +45,7 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
     try {
       const 行 = page.locator("[data-testid^=since-]");
-      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）"]);
+      expect(await 行.allInnerTexts()).toEqual([`从这个时刻起算超时：${起算.超时转}`]);
       expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
     } finally { await page.close(); }
   }
