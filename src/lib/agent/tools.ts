@@ -541,7 +541,7 @@ export const TOOLS: Tool[] = [
           })
         : [];
       // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
-      // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（市场成员留下的照旧），同客户页
+      // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（含市场 / 渠运留下的也藏，E-927），同客户页
       const 组织 = 只用项目 && c.salesOwnerId === ctx.userId ? await 权限组织() : null;
       const 藏无项目 = 藏无项目of(组织, { id: ctx.userId }, c.salesOwnerId, c.plans.map((p) => p.ownerId));
       c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, 藏无项目).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);

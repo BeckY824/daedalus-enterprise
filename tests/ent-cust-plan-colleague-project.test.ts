@@ -44,7 +44,7 @@ const 市场 = "cplan_mkt";
 let 甲: string;
 let A项目: string;
 let B项目: string;
-const 基准 = Date.now(); // 计划时间 = 基准 + 偏移，不写死日历日期
+const 基准 = 1_900_000_000_000; // 固定注入的时钟（毫秒常量），计划时间 = 基准 + 偏移
 const 计划: Record<string, string> = {};
 
 async function 排(subject: string, ownerId: string, projectId: string | null, 天: number) {
@@ -245,16 +245,21 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
         const 们 = 行.map((p) => p.subject);
         expect(们).toContain("A项目计划");
         expect(们.some((x) => x.startsWith("量-"))).toBe(false);
-        // 看得到的一边接近上限（490 个本人项目，对面只有 480 个同事项目）：走 in 一边，不抛，本人项目的计划都给
+        // 看得到的一边接近上限（490 个本人项目，对面只有 480 个同事项目）：走 notIn 一边，不抛，本人项目的计划都给
         批ids.push(...(await 造(490, "bulkm-", 销售A)));
         const 条件1 = await 以谁的身份(销售A, () => 跨客户计划可见条件({ id: 销售A }));
         expect(计划项目被省略.has(条件1!)).toBe(false);
         const 本人量 = (await raw.followPlan.findMany({ where: { AND: [条件1!] } })).filter((p) => p.subject.startsWith("量-bulkm-")).length;
         expect(本人量).toBe(490);
+        expect((await raw.followPlan.findMany({ where: { AND: [条件1!] } })).some((p) => p.subject.startsWith("量-bulkp-"))).toBe(false);
         批ids.push(...(await 造(120, "bulkq-")), ...(await 造(520, "bulka-", 销售A))); // 看得到的 520、看不到的 600，两边都过 500
         const 条件2 = await 以谁的身份(销售A, () => 跨客户计划可见条件({ id: 销售A }));
         expect(计划项目被省略.has(条件2!)).toBe(true);
-        await expect(raw.followPlan.findMany({ where: { AND: [条件2!] } })).resolves.toBeDefined();
+        const 们2 = (await raw.followPlan.findMany({ where: { AND: [条件2!] } })).map((p) => p.subject);
+        expect(们2.some((x) => x.startsWith("量-bulkp-") || x.startsWith("量-bulkq-"))).toBe(false);
+        expect(们2).toContain("A客户层计划");
+        expect(们2).not.toContain("B客户层计划");
+        expect(们2).not.toContain("市场留下的客户层计划");
       } finally {
         await raw.followPlan.deleteMany({ where: { projectId: { in: 批ids } } });
         await raw.project.deleteMany({ where: { id: { in: 批ids } } });

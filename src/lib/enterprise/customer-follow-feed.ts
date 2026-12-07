@@ -414,7 +414,7 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 /**
  * 跨客户版的客户页计划口径（AI 通用查数查「跟进计划」表，E-925 补口子）：和客户页 滤同事项目计划 同一把尺——
  *   本人的；挂在我看得到的项目上的（项目条件同 跨客户跟进可见条件）；不挂项目的：我不是这位客户的负责人 / 我是系统管理员时照给，
- *   我是客户负责人时别人名下的不给，市场 / 渠运留下的（P-转-10）例外照给（口径来自 plan-owner-view 的 藏无项目of，这里只翻成 where）。
+ *   我是客户负责人时别人名下的不给，含市场 / 渠运留下的也藏（E-927）（口径来自 plan-owner-view 的 藏无项目of，这里只翻成 where）。
  * 不是企业版只用项目、或什么都不用滤（系统管理员）= null
  */
 export async function 跨客户计划可见条件(me: { id: string; role?: string }): Promise<Prisma.FollowPlanWhereInput | null> {
