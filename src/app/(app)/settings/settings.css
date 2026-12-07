@@ -77,16 +77,16 @@
   单栏（正文 <720 / ≤767）时 .set-nav 也吸顶在 top:0，.set-leave 同样吸顶会整条盖住导航。取舍：只降 z-index 的话提示条会反过来被导航压住、看不见；
   所以让提示条吸在导航底下：top = 导航高度（--set-nav-h，由 .set 给，导航按它定死高度，不靠量）。两栏时没定义，回落 0。
 */
-.set-ro { margin-bottom: var(--s3, 12px); padding: 8px 12px; border-radius: 10px; background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); }
+.set-ro { margin-bottom: var(--s3, 12px); padding: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .set-flash { animation: set-flash 1.6s var(--ease); }
-@keyframes set-flash { 0%, 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); border-radius: var(--r-card); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@keyframes set-flash { 0%, 50% { background: var(--brand-bg); } 100% { background: transparent; } }
 @keyframes set-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .set-flash, .set-lock-sent { animation: none; } }
 /* 搜索直达（SettingsView 找卡）：滚过去时顶上留一点空，不贴着视口 / 正文滚动区的边（整页时也不钻到粘着的目录那一行下面去）。
    命中的那张卡亮 1.5 秒，同 .set-flash 那一下；减弱动态时不放动画，亮着的 1.5 秒里给一圈静态的框 */
 .set-body .ant-card, .set-body [data-set-find] { scroll-margin-top: var(--s4); }
 .set-hit { animation: set-flash 1.5s var(--ease); }
-@media (prefers-reduced-motion: reduce) { .set-hit { animation: none; box-shadow: 0 0 0 3px var(--brand-line); } }
+@media (prefers-reduced-motion: reduce) { .set-hit { animation: none; background: var(--brand-bg); } }
 .set-pwd-note { margin: 0 0 12px; color: var(--text-muted); font-size: var(--fs-note); }
 .keymap-hit { animation: set-flash-row 1.2s var(--ease); border-radius: 8px; }
 @keyframes set-flash-row { 0%, 40% { background: var(--hover); } 100% { background: transparent; } }
@@ -192,7 +192,7 @@
 
 /* 搜索直达某一项（设置项注册表，data-set-id）：亮 2 秒，用现有选中态 token；减弱动态时只给静态底色 */
 .set-hit2 { animation: set-hit2 2s var(--ease); border-radius: var(--r-card); }
-@keyframes set-hit2 { 0%, 80% { background: var(--nav-on-bg); box-shadow: 0 0 0 3px var(--brand-line); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
+@keyframes set-hit2 { 0%, 80% { background: var(--nav-on-bg); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .set-hit2 { animation: none; background: var(--nav-on-bg); } }
 .set-body [data-set-id] { scroll-margin-top: var(--s4); }
 
@@ -203,3 +203,27 @@
 .org-recycle-tag { margin-inline-end: 0; }
 .org-lead-assign-highlight { background: var(--warning-bg); }
 .org-recycle-cap-num { width: 84px; }
+
+/*
+  12-08 去框（用户 12-07：「设置页的框还是太多，参考飞书」）：整页只留 .set-body 一个外层面板，里面一律流式：
+  标题 + 说明 + 控件，行间靠间距，分区之间一条细线。下面把 antd Card / 提示条 / 折叠面板的框全部拿掉：
+  不再有描边、阴影、底色、圆角；卡片标题变成小标题，右上角 extra 照旧在标题那一行。
+  搜索直达的高亮（.set-hit / .set-hit2 / .set-flash）只是浅底闪一下，不是常驻的框。
+  选择器前面多垫一个 .set，压过 globals.css 里 .ant-card.ant-card-bordered 和 .set-body 里套卡那两条。
+*/
+.set .set-body .ant-card.ant-card-bordered { border: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.set .set-body .ant-card > .ant-card-head { min-height: 0; padding: 0; border-bottom-width: 0; margin-bottom: var(--s2, 8px); }
+.set .set-body .ant-card .ant-card-head-wrapper { gap: var(--s2, 8px); }
+.set .set-body .ant-card .ant-card-head-title { padding: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.set .set-body .ant-card > .ant-card-body { padding: 0; }
+.set .set-body .ant-card .ant-card-extra { padding: 0; font-size: var(--fs-note); }
+.set .set-body .ant-card + .ant-card,
+.set .set-body .ant-space > .ant-space-item + .ant-space-item > .ant-card:first-child { margin-top: var(--s4, 16px); padding-top: var(--s4, 16px); border-top: 1px solid var(--line); }
+/* 卡里套卡（如导入页里的快照、逐源块）：里层不再加线，只留间距 */
+.set .set-body .ant-card .ant-card + .ant-card { border-top: 0; padding-top: 0; margin-top: var(--s3, 12px); }
+/* 提示条：说明类（info / success）改成带图标的灰字一行，不要底色和描边；警告 / 错误是状态，保留底色 */
+.set .set-body .ant-alert-info, .set .set-body .ant-alert-success { border: 0; background: transparent; padding-inline: 0; color: var(--text-muted); }
+/* 折叠面板（导入报告）：去掉外框和内容区底色，只留每项之间的细线 */
+.set .set-body .ant-collapse { border: 0; background: transparent; border-radius: 0; }
+.set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 1px solid var(--line); border-radius: 0; }
+.set .set-body .ant-collapse .ant-collapse-panel, .set .set-body .ant-collapse .ant-collapse-content { background: transparent; border-top: 0; }
