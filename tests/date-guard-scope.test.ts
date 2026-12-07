@@ -195,7 +195,7 @@ describe(`tests/** 新增行不写近期日期${有基 ? "" : "（无 main 基�
     for (const 行 of diff.split("\n")) {
       if (行.startsWith("+++ b/")) 文件 = 行.slice(6);
       else if (行.startsWith("+") && !行.startsWith("+++") && !注释行.test(行.slice(1)) && 任意近期日期.test(行)) {
-        if (文件 === "tests/date-guard-scope.test.ts") continue; // 本守卫自己的反例
+        if (文件 === "tests/date-guard-scope.test.ts" || 文件 === "tests/tests-no-date-literal-guard.test.ts") continue; // 两个守卫自己的反例
         坏.push(`${文件}: ${行.slice(1).trim().slice(0, 100)}`);
       }
     }
