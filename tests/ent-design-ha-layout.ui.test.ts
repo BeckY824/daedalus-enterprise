@@ -183,7 +183,7 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
       // 手机：说明整句折行，不省略（H-新14）
       if (宽 === 390) for (const t of 时们) expect(t.段没截, JSON.stringify(t)).toBe(true);
       // 方案 C：自动分配只留结论，待补是轻胶囊，估算 / 规则说明收进 ⓘ（aria-label 承载）
-      expect(await page.getByTestId("home-assign-eta").textContent()).toBe("自动分配 · 前面约 128 条轮到你待补");
+      expect(await page.getByTestId("home-assign-eta").textContent()).toBe("自动分配 · 前面约 128 条轮到你待补 2 条");
       expect(await page.getByTestId("home-assign-eta").getByRole("button", { name: /判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算/ }).count()).toBe(1);
       // 关键按钮命中自己
       expect(await 点得中(page, ".home-verify-a .ant-btn")).toEqual([true, true]);
@@ -310,7 +310,8 @@ it("H-新4 / 新3 / 新5（1366 高 900）：整块上下居中；开命令表�
     await page.evaluate(() => (window as unknown as { __输: (v: string) => void }).__输(""));
     await page.waitForTimeout(300);
     expect(Math.abs(await 顶(page, ".cli-ck-g") - 组.t)).toBeLessThan(1.5);
-    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgb(10, 102, 216)");
+    // 12-08 对稿：空输入时发送钮也是品牌蓝实心圆（稿），只是点不了（disabled）
+    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(10, 102, 216)");
   } finally { await page.close(); }
 });
 

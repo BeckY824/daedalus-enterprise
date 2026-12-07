@@ -11,8 +11,8 @@ import { InfoCircleOutlined, LockOutlined } from "@ant-design/icons";
 export type SchemeKind = "info" | "warn" | "err" | "ok" | "idle";
 
 /** 语义圆点 + 2–4 字标签 */
-export function SchemeChip({ kind = "info", children, testid }: { kind?: SchemeKind; children: ReactNode; testid?: string }) {
-  return <span className="sc-chip" data-kind={kind} data-testid={testid}>{children}</span>;
+export function SchemeChip({ kind = "info", children, testid, plain }: { kind?: SchemeKind; children: ReactNode; testid?: string; plain?: boolean }) {
+  return <span className="sc-chip" data-kind={kind} data-testid={testid} {...(plain ? { "data-plain": "" } : {})}>{children}</span>;
 }
 
 /** 单行悬浮细条：[胶囊] 主文字 · 次级说明 …… 右侧无边框按钮 / 链接。role 默认 status，报错传 alert */
@@ -45,7 +45,7 @@ export function InfoTip({ text, label = "说明", testid, suppressHydrationWarni
 
 /** 常态状态条：贴内容宽的白色柔影胶囊；tone：brand（轮到自己 / 优先）/ ok / idle（排队中）。说明收进 info */
 export function SchemeStatus({ tone = "brand", children, extra, info, testid }: {
-  tone?: "brand" | "ok" | "idle"; children: ReactNode; extra?: ReactNode; info?: ReactNode; testid?: string;
+  tone?: "brand" | "ok" | "idle" | "warn" | "err"; children: ReactNode; extra?: ReactNode; info?: ReactNode; testid?: string;
 }) {
   return (
     <div className="sc-status" data-tone={tone} data-testid={testid} role="status">
