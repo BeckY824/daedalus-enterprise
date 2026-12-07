@@ -584,6 +584,8 @@ export function 成列表行(r: 取到的行, 号: (p: string) => string): 客�
     shortName: 行.shortName == null ? 行.shortName : 公海名打码(行.shortName, true),
     remark: 公海文字打码(行.remark, true),
     // 联系人姓名、介绍人是人名 / 客户名：同客户名一个打法；邮箱、微信只留前 2 位（F-068）
+    // 原有的 referrerName（客户名或渠道名）同样可能是号码型名字，公海行一并打码
+    referrerName: 行.referrerName == null ? null : 公海名打码(行.referrerName, true),
     colContactName: 行.colContactName == null ? null : 公海名打码(行.colContactName, true),
     colEmail: 字(行.colEmail) || null,
     colWechat: 字(行.colWechat) || null,

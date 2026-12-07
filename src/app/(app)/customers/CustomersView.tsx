@@ -1089,7 +1089,7 @@ export default function CustomersView({
       { title: "归档档位", key: "archiveTier", width: 96, 取: (r: CustomerRow) => r.colArchiveTier },
     ].map(({ 取, ...列定义 }): 列<CustomerRow> => ({
       ...列定义, 默认: false,
-      render: (_: unknown, r: CustomerRow) => { const v = 取(r); return 有值(v) ? <span className="clamp-1" style={{ display: "block" }} title={v ?? ""}>{v}</span> : 空; },
+      render: (_: unknown, r: CustomerRow) => { const v = 取(r); return 有值(v) ? <span className="clamp-1" title={v ?? ""}>{v}</span> : 空; },
     }))),
   ];
 
