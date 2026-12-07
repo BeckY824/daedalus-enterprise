@@ -73,7 +73,7 @@
   "lib/enterprise/feishu-push.ts": 8,
   "lib/enterprise/flow-line.ts": 2,
   "lib/enterprise/follow-edited.ts": 1,
-  "lib/enterprise/follow-perm.ts": 2,
+  "lib/enterprise/follow-perm.ts": 1,
   "lib/enterprise/handover-db.ts": 1,
   "lib/enterprise/handover-expire.ts": 3,
   "lib/enterprise/invalid-attach-gate.ts": 4,

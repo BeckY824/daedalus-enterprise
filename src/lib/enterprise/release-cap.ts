@@ -365,7 +365,6 @@ export function 退回记录范围(me: 谁, org: 组织 | null): "全部" | stri
 
 /** 退回记录（E-990，只读）：近 N 个北京自然日（含今天，正好 N 天）每人每天放回了几条（已放回 + 已批准 + 待审批，不含已作废 / 已驳回），按日倒序、条数倒序。只看人们 给了就只算这些人 */
 export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只看人们?: string[]): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
-  if (!企业版()) return [];
   const 起 = beijingDay(new Date(现在.getTime() - (天数 - 1) * 86400000));
   const 条件 = { day: { gte: 起 }, status: { in: ["已放回", "待审批", "已批准"] } };
   const 取 = { userId: true, day: true, kind: true } as const;

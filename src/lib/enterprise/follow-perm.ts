@@ -16,6 +16,7 @@ import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部 } from "@/lib/team-scope";
 import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
@@ -303,20 +304,26 @@ export const 只能动自己的话 = "这条是同事名下的，你只能看，
  * 勾完成 / 取消完成、编辑、删除、顺手完成、撤销记一笔都在服务端调这一句。不是企业版 null
  */
 export async function 同事名下事项挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
-  if (!企业版() || !customerId || !ownerId || ownerId === me.id) return null;
-  const org = await 权限组织();
-  if (是系统管理员(me, org)) return null;
-  const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  return c && 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: !!c.pool, 我是系统管理员: false }) ? 只能动自己的话 : null;
+  return 同事名下事项挡于(me, async () => ({ customerId, ownerId }));
 }
 
 /** 同上，按事项 id 取负责人（编辑、删除用）：不在了 null，后面照原样报「已删除」 */
 export async function 同事名下事项挡按id(me: 谁, 哪种: "task" | "plan", id: string): Promise<string | null> {
+  return 同事名下事项挡于(me, () => 哪种 === "task"
+    ? defaultClient.task.findUnique({ where: { id }, select: { customerId: true, ownerId: true } })
+    : defaultClient.followPlan.findUnique({ where: { id }, select: { customerId: true, ownerId: true } }));
+}
+
+/** 上面两句共用：不是企业版 null；取到的事项不在、没客户 / 负责人、是我自己的都放行 */
+async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId: string | null | undefined; ownerId: string | null | undefined } | null>): Promise<string | null> {
   if (!企业版()) return null;
-  const 原 = 哪种 === "task"
-    ? await defaultClient.task.findUnique({ where: { id }, select: { customerId: true, ownerId: true } })
-    : await defaultClient.followPlan.findUnique({ where: { id }, select: { customerId: true, ownerId: true } });
-  return 原 ? 同事名下事项挡(me, 原.customerId, 原.ownerId) : null;
+  const 原 = await 取();
+  const customerId = 原?.customerId, ownerId = 原?.ownerId;
+  if (!customerId || !ownerId || ownerId === me.id) return null;
+  const org = await 权限组织();
+  if (是系统管理员(me, org)) return null;
+  const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  return c && 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: !!c.pool, 我是系统管理员: false }) ? 只能动自己的话 : null;
 }
 
 /**
@@ -338,14 +345,14 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   const org = await 权限组织();
   // 同 客户事项挡：项目负责人要有销售一类角色、项目不在公海、已结束的也算
   const 我的项目 = 事项的客户.length && 负责人能改of(me, [me.id], org)
-    ? await defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null, customerId: { in: 事项的客户 } }, distinct: ["customerId"], select: { customerId: true } })
+    ? await 分段查(事项的客户, (段) => defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null, customerId: { in: 段 } }, distinct: ["customerId"], select: { customerId: true } }))
     : [];
   const 能改 = new Set(我的项目.map((x) => x.customerId));
   /*
     进得去的客户里也有「只能看」的（E-1005 批 2 实操）：销售管理看下属客户上的计划、待办，客户事项挡 只放负责人和项目负责人，
     上级点了只会被拒，页面却摆着完成、改、删。这里照 客户事项挡 同一句判：公海里的、不是客户负责人 / 系统管理员的，没我负责的项目就够不着。
   */
-  const 客户们 = 事项的客户.length ? await 看全部(() => defaultClient.customer.findMany({ where: { id: { in: 事项的客户 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })) : [];
+  const 客户们 = 事项的客户.length ? await 看全部(() => 分段查(事项的客户, (段) => defaultClient.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }))) : [];
   const 只能看 = 客户们.filter((c) => !!c.pool || !能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => c.id);
   // 公海客户 客户事项挡 一律拒（不看有没有我负责的项目），不参与项目豁免
   const 公海的 = 客户们.filter((c) => !!c.pool).map((c) => c.id);

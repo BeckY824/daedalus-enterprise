@@ -192,7 +192,7 @@
       "src/lib/enterprise/field-perm-table.ts": "a4f86a6417242c54",
       "src/lib/enterprise/field-perm.ts": "ce4dac65eda95978",
       "src/lib/enterprise/flow-line-core.ts": "eed4a722e025164c",
-      "src/lib/enterprise/follow-perm.ts": "d7951c1d02bed35c",
+      "src/lib/enterprise/follow-perm.ts": "67a670aeef2408de",
       "src/lib/enterprise/handover-db.ts": "de55c915e14fde03",
       "src/lib/enterprise/import-perm.ts": "cd611728d3ccde23",
       "src/lib/enterprise/lead-assign.ts": "13414c692e45848e",
