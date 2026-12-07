@@ -40,6 +40,7 @@ import { 放弃线索Action, 放弃说明Action } from "@/app/(app)/projects/[id
 import { 刷新页面 } from "@/lib/revalidate-safe";
 import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 存回收上限, 回收暂停了, 回收事件key } from "@/lib/enterprise/recycle-cap";
 import { 关掉后果 } from "@/lib/enterprise/rules-table";
 import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 北京日 } from "./helpers/beijing-date";
@@ -275,6 +276,17 @@ describe("点了以后", () => {
     expect(甲的.map((n) => n.kind)).toEqual([放弃通知种类]);
     expect(甲的[0].body).toContain(`已转给 ${接.name}`);
     expect(甲的[0].body).toContain("待补");
+  });
+
+  it("[E-926 回归] 回收上限 1：主动放弃转出成功后，原负责人没被回收暂停、回收事件表里没有这条（放弃不是系统收回）", async () => {
+    const 现在 = 京(基日 + " 10:10");
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(现在.getTime() - 86400e3));
+    const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    expect(await 放弃(甲, id, 现在, "外出")).toMatchObject({ ok: true });
+    expect(await 回收暂停了(甲.id, 现在)).toBe(false);
+    invalidateSettingsCache();
+    const 事件行 = await prisma.setting.findUnique({ where: { key: 回收事件key } });
+    expect(((事件行 ? JSON.parse(事件行.value) : []) as { userId: string }[]).filter((e) => e.userId === 甲.id)).toEqual([]);
   });
 
   it("每人每月 1 次：第二条不成、不动；下个月（北京自然月）又能用", async () => {

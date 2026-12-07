@@ -16,6 +16,7 @@ import { 读项目详情 } from "./[id]/load";
 import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
+import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -765,6 +766,8 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    const 自领停 = await 公海自领问题(me.id);
+    if (自领停) return { ok: false as const, error: 自领停 };
     const r = await 领取公海项目(me, projectId, 带待办勾(带待办));
     if (r.ok) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });

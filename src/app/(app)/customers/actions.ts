@@ -33,7 +33,7 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
-import { 唯一负责人, 不能当负责人 } from "@/lib/owners";
+import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -725,7 +725,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
-    const 不行 = await 不能当负责人(salesOwnerId);
+    const 不行 = 改前 ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
   }
 
@@ -1465,7 +1465,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (!(await 在职(salesOwnerId))) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
-  const 不行 = await 不能当负责人(salesOwnerId);
+  const 不行 = await 不能接收(salesOwnerId);
   if (不行) return { ok: false, error: 不行 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
   const 虚线 = await 虚线只读挡(defaultClient, ids);
@@ -2283,7 +2283,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     data.custStatus = r.值;
   } else if (key === "salesOwnerId") {
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
-    const 不行 = await 不能当负责人(v);
+    const 不行 = await 不能接收(v);
     if (不行) return { ok: false, error: 不行 };
     const 验 = await 验证中挡([id], v);
     if (验) return { ok: false, error: 验 };

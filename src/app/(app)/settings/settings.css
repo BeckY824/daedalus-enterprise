@@ -250,3 +250,11 @@
 .abw-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .abw-row { min-height: 44px; } .abw-input { width: 140px; } .abw-input input, .abw-save .ant-btn { min-height: 44px; } }
+
+/* E-926 回收次数上限：设置块、成员行暂停标记、通知链接高亮行 */
+.org-recycle-cap-note { margin-bottom: 4px; }
+.org-recycle-cap-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-recycle-paused-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-inline-start: 8px; }
+.org-recycle-tag { margin-inline-end: 0; }
+.org-lead-assign-highlight { background: var(--warning-bg); }
+.org-recycle-cap-num { width: 84px; }

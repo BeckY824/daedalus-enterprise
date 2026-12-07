@@ -23,6 +23,7 @@ import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 待回复主题of } from "@/lib/enterprise/coach-topic-db";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 我的轮到 } from "@/lib/enterprise/assign-eta";
+import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
@@ -101,6 +102,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const 能放弃们 = 能放弃原.map(给);
   const 放弃条 = 企业版() ? <GiveUpHomeTodo 们={能放弃们} /> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
+  const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();
@@ -117,7 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} />;
+    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} />;
   }
 
   if (只用项目) {
@@ -172,6 +174,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         待复核={待复核}
         放弃条={放弃条}
         超上限们={超上限们}
+        回收暂停={回收暂停}
         渠道名们={[...渠道.map((c) => c.name), /* 渠道触点（P-渠道-08）也能选：主渠道留空、记触点（apply.ts） */ ...渠道触点们.filter((x) => !渠道.some((c) => c.name === x))]}
         要下一步={规则.超时回收.开}
         新线索企业={新线索企业格}
