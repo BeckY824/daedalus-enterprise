@@ -4,9 +4,23 @@
  */
 import { describe, expect, it, afterEach } from "vitest";
 import { 首条提醒到期, 首条转出到期, 首条该做, 超时提醒到期, 超时转出安排, 超时转出到期, 该做, 在夜里, 不执行 } from "@/lib/enterprise/reply-overdue";
-import { 设免打扰, 读免打扰 } from "@/lib/enterprise/cn-workday";
+import { 设免打扰, 读免打扰, 北京日, 是工作日 } from "@/lib/enterprise/cn-workday";
 
-const 锚 = Date.UTC(2026, 11, 7) - 8 * 3_600_000; // 北京某个周一 00:00（下面核实是周一，且这几天都上班）
+// 锚点：从今天往前找一个北京周一，要求它起 14 天里「是工作日」都等于周一到周五（没有法定假日、调休），这样周几、周末按周一到周五推；不写死日历日期
+const 锚 = (() => {
+  const 日 = (d: string, n: number) => 北京日(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));
+  let d = 日(北京日(new Date()), -14);
+  for (let i = 0; i < 400; i++, d = 日(d, -1)) {
+    if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) continue;
+    let 整齐 = true;
+    for (let n = 0; n < 14 && 整齐; n++) {
+      const x = 日(d, n), 周几 = new Date(`${x}T00:00:00Z`).getUTCDay();
+      if (是工作日(x) !== (周几 >= 1 && 周几 <= 5)) 整齐 = false;
+    }
+    if (整齐) return Date.parse(`${d}T00:00:00Z`) - 8 * 3_600_000;
+  }
+  throw new Error("找不到符合条件的基准周一");
+})();
 const 京 = (天: number, h: number, mi = 0) => new Date(锚 + 天 * 86_400_000 + (h * 60 + mi) * 60_000);
 
 afterEach(() => 设免打扰(undefined));

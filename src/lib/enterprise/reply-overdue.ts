@@ -1079,9 +1079,10 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
         since = 行.since; overdueAt = 行.overdueAt;
       }
       const 分来 = await 可转of(org, p);
+      const 照常 = !p.按分配 && since.getTime() === p.基.getTime();
       const 步 = 回了.has(p.id) ? null : p.按分配
         ? 首条该做({ since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }, 白天)
-        : 该做({ since, overdueAt }, 白天); // 约了回复时间的照旧 1 小时 + 30 分钟
+        : 该做({ since, overdueAt }, 照常 ? 顺延到可执行(现在, true) : 白天, 照常); // 约了回复时间的照旧 1 小时 + 30 分钟；E-978 4A 被指定的那一位夜里照常
       // 不是分来的（自留）只提醒不转：转、为转出重新计时的再提醒都不会走
       const 满 = 分来 && (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (转次数.get(p.id) ?? 0) >= 自动转上限;
       行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (!分来 || 满) ? null : 步 });
