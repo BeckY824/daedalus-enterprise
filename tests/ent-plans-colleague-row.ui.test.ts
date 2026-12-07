@@ -35,8 +35,8 @@ beforeAll(async () => {
     window.__画 = (选项 = {}) => createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
         <PlansView meId="me" 公海事项锁={选项.锁 !== false} 我是系统管理员={!!选项.管理员} 全员={true} 预选客户={null} 直接新建={false}
-          plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1'), { ...计划('p3', 0, 'me'), 客户在公海: true }]}
-          tasks={[待办('t1', 'me'), 待办('t2', 'u1'), { ...待办('t3', 'me'), 客户在公海: true }]}
+          plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1'), { ...计划('p3', 0, 'me'), 客户在公海: true }, { ...计划('p4', 0, 'u1'), 客户在公海: true }]}
+          tasks={[待办('t1', 'me'), 待办('t2', 'u1'), { ...待办('t3', 'me'), 客户在公海: true }, { ...待办('t4', 'u1'), 客户在公海: true }]}
           done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />
       </BusinessProvider></App></ConfigProvider>
     );
@@ -109,6 +109,17 @@ it("团队版（不传公海事项锁）：公海客户上自己名下的计划�
     expect(await 行(我).getByRole("button", { name: /^改 / }).count()).toBe(1);
     expect(await 行(我).getByRole("button", { name: /^删除 / }).count()).toBe(1);
     expect(await 行(我).getByRole("button", { name: /^完成 / }).count()).toBe(1);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("团队版（不传公海事项锁）：公海客户还留着客户负责人（我），同事名下的行不被判只读，和加公海字段之前一致", async () => {
+  const { page, errors } = await 打开(1280, { 锁: false });
+  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  for (const 他 of ["回访p4", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t4"]) {
+    expect(await 行(他).getByRole("button", { name: /^改 / }).count()).toBe(1);
+    expect(await 行(他).getByRole("button", { name: /^删除 / }).count()).toBe(1);
   }
   expect(errors).toEqual([]);
   await page.close();
