@@ -7,8 +7,10 @@ import path from "node:path";
 
 /** 客户详情二轮（12-07）：当前节点停留天数按自然日数，时钟由参数注入，期望值跟着输入日期算 */
 describe("节点停留天数", () => {
-  const 进 = new Date(2000, 2, 10, 23, 30);
-  const 过 = (天: number) => new Date(2000, 2, 10 + 天, 0, 5);
+  // 起点取现在往前 60 天当地 23:30（不写死日历日期），终点按天数推到当地 00:05
+  const 基 = new Date(Date.now() - 60 * 864e5);
+  const 进 = new Date(基.getFullYear(), 基.getMonth(), 基.getDate(), 23, 30);
+  const 过 = (天: number) => new Date(基.getFullYear(), 基.getMonth(), 基.getDate() + 天, 0, 5);
   it.each([0, 1, 3, 40])("进节点后第 %i 天", (天) => {
     expect(已立项天数(进, 过(天))).toBe(天);
   });

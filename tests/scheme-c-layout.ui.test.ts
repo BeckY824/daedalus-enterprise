@@ -22,7 +22,7 @@ const 长客户 = "Verylongcompanynamewithoutanyspaces-InternationalTradingAndMa
 const 长人名 = "AlexandriaBartholomewConstantinopolous-Montgomery";
 const 行 = (id: string) => ({
   id, kind: "转让", 从: 长人名, 给: 长人名, 发起人: 长人名, 自己的: true, way: null, reason: "区域调整",
-  个数: {}, 确认说明: "", 客户: [长客户, 长客户, 长客户], 客户总数: 123, createdAt: "2000-01-01T00:00:00.000Z",
+  个数: {}, 确认说明: "", 客户: [长客户, 长客户, 长客户], 客户总数: 123, createdAt: new Date(0).toISOString(),
   我能确认: false, 我能撤回: true, 我能改接手人: true, 接手人id: "u2", 状态: "待确认",
 });
 
