@@ -120,18 +120,18 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
           </p>
           <span className="org-recycle-cap-row">
             <span>超时转走每月</span>
-            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="超时转走每月上限" disabled={!回收上限.能改}
+            <InputNumber data-set-id="quota.recycle_cap.overdue" size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="超时转走每月上限" disabled={!回收上限.能改}
               value={上限值.超时} onChange={(v) => set上限草稿({ ...上限值, 超时: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-overdue" />
             <span>次</span>
             <span>沉睡进公海每月</span>
-            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="沉睡进公海每月上限" disabled={!回收上限.能改}
+            <InputNumber data-set-id="quota.recycle_cap.sleep" size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="沉睡进公海每月上限" disabled={!回收上限.能改}
               value={上限值.沉睡} onChange={(v) => set上限草稿({ ...上限值, 沉睡: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-sleep" />
             <span>次</span>
             <span>暂停期间可自己去公海领</span>
-            <Switch size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
+            <Switch data-set-id="quota.recycle_cap.self_claim" size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
               onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
             {回收上限.能改
-              ? <Button size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
+              ? <Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
               : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
           </span>
         </div>

@@ -20,7 +20,9 @@ function 走(dir: string, out: string[]) {
 describe("设置页 6 组一组一页", () => {
   it("6 组，每个旧 key 都落在某一组，落点 = 它自己那段 + 所在组", () => {
     expect(组们.map((g) => g.key)).toEqual(["me", "people", "lead", "project", "biz", "data"]);
-    expect(旧深链们.length).toBe(22);
+    // 段数不写死：合 main 带进新段（如桌面端）会变；只认不重名、不少于单 2 拆完的 21
+    expect(new Set(旧深链们).size).toBe(旧深链们.length);
+    expect(旧深链们.length).toBeGreaterThanOrEqual(21);
     for (const k of 旧深链们) {
       const 点 = 落点(k, 全部段);
       expect(点, k).toEqual({ 组: 段新位置[k].组, 段: k });
@@ -137,7 +139,7 @@ describe("设置页 6 组一组一页", () => {
     expect(new Set(全).size, "useDirtyMark 的 key 不能重名").toBe(全.length);
     const v = fs.readFileSync(path.join(根, "SettingsView.tsx"), "utf8");
     expect(v).not.toContain("跳到Ref.current");
-    expect(v).toContain("去Ref.current?.(key, { 词: 找, 闪: true })");
+    expect(v).toContain("去Ref.current?.(栏, { 锚: 项.锚, 项id: id, 闪: true })");
     expect(v).toContain("去Ref.current = 去");
     expect(v).toContain("if (首 && 去(首.key)) window.scrollTo");
     expect(v).toContain("beforeunload");

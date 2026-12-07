@@ -33,12 +33,13 @@ describe("开关文案表", () => {
   });
 
   it("原卡用先数钩子、同一份后果文案", () => {
-    for (const f of ["app/(app)/settings/ProjectSettingsTab.tsx"]) {
-      const src = 读(f);
-      expect(src).toContain('from "./use-count-confirm"');
-      expect(src).toContain("开关后果of");
-      expect(src).toContain("改回全部项目后果");
+    // 单 2 拆段后：先数钩子在 seg/Timeout、seg/HoldCap；项目推进的后果文案在 seg/Advance
+    for (const f of ["app/(app)/settings/seg/Timeout.tsx", "app/(app)/settings/seg/HoldCap.tsx"]) {
+      expect(读(f), f).toContain('from "../use-count-confirm"');
     }
+    const 推进 = 读("app/(app)/settings/seg/Advance.tsx");
+    expect(推进).toContain("开关后果of");
+    expect(推进).toContain("改回全部项目后果");
   });
 });
 

@@ -14,13 +14,15 @@ import { 按部门分组, 落到哪一段, 部门路径 } from "@/lib/enterprise
 const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsView.tsx"), "utf8");
 
 describe("目录 = 段集合", () => {
-  const 目录键 = [...源.matchAll(/\{ key: "([a-z]+)", label:/g)].map((m) => m[1]);
+  // 同一个 key 在互斥分支里可能写两行（如 quota），按集合去重
+  const 目录键 = [...new Set([...源.matchAll(/\{ key: "([a-z]+)", label:/g)].map((m) => m[1]))];
   const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}([a-z]+):/gm)].map((m) => m[1]);
   // 12-07 单 2a：段 → 组的表挪到 lib/enterprise/settings-groups.ts（段新位置），不再是 SettingsView 里的分组表
   const 分组键 = Object.keys(段新位置);
 
   it("每个栏 key 都有说明、都在分组表里（不会落到「其它」）", () => {
-    expect(目录键.length).toBe(22);
+    // 目录 key（去重后）和分组表一一对应，段数不写死（合 main 带进新段会变）
+    expect(目录键.length).toBe(分组键.length);
     expect([...目录键].sort()).toEqual([...说明键].sort());
     for (const k of 目录键) expect(分组键, `栏 ${k} 没进分组表（settings-groups 段新位置）`).toContain(k);
   });
@@ -32,7 +34,9 @@ describe("目录 = 段集合", () => {
     expect(源).toMatch(/const 段序表 = 本组段;/);
     // 目录按钮点了滚到段，不换路由
     expect(源).toMatch(/去\(x\.key, \{ 平滑: true \}\)/);
-    expect(源).not.toMatch(/router\.(push|replace)\(/);
+    // 注释里讲 router.replace 为什么不用，不算；「放弃并离开」放行待跳地址那一处（单 2b）是真的 router.push，单列
+    const 去注释 = 源.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !l.includes('data-testid="set-leave-drop"')).join("\n");
+    expect(去注释).not.toMatch(/router\.(push|replace)\(/);
   });
 
   it("每个懒挂载段都包了错误边界：一段出错不拖垮整页", () => {

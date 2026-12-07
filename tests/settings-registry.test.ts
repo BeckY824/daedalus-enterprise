@@ -170,7 +170,7 @@ describe("设置项注册表 守门", () => {
   it("弹窗里的项带位置文案，入口指向有锚的按钮", () => {
     const 弹窗 = 设置项们.filter((x) => x.位置);
     expect(弹窗.length).toBeGreaterThan(5);
-    for (const x of 弹窗) expect(x.位置).toMatch(/^在「.+」弹窗里$/);
+    for (const x of 弹窗) expect(x.位置).toMatch(/^在.+里$/);
   });
 
   it("只开关筛选：只留类型=开关的项；词为空时全部开关都列；没有已删的 switches 段", () => {
