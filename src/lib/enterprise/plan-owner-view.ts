@@ -27,3 +27,16 @@ export function 标计划归属<T extends { ownerId: string }>(
 export function 计入待办数的计划<T extends { 他人?: boolean }>(计划们: T[]): T[] {
   return 计划们.filter((p) => !p.他人);
 }
+
+/**
+ * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：没挂项目的（含 P-转-10 市场留下的客户层计划）、
+ * 挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。可见项目 id 用沟通汇总已算好的那一份
+ */
+export function 滤同事项目计划<T extends { ownerId: string; projectId: string | null }>(
+  计划们: T[],
+  可见项目: ReadonlySet<string>,
+  我: string,
+): { 留下: T[]; 隐藏数: number } {
+  const 留下 = 计划们.filter((p) => p.projectId == null || p.ownerId === 我 || 可见项目.has(p.projectId));
+  return { 留下, 隐藏数: 计划们.length - 留下.length };
+}
