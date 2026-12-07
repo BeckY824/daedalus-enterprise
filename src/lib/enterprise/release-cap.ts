@@ -371,7 +371,7 @@ export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只�
   const 取 = { userId: true, day: true, kind: true } as const;
   const 行们 = 只看人们 ? await 分段查(只看人们, (段) => prisma.entReleaseCap.findMany({ where: { ...条件, userId: { in: 段 } }, select: 取 })) : await prisma.entReleaseCap.findMany({ where: 条件, select: 取 });
   if (!行们.length) return [];
-  const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 人 = new Map((await 分段查([...new Set(行们.map((r) => r.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 合 = new Map<string, { day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }>();
   for (const r of 行们) {
     const k = `${r.day}|${r.userId}`;

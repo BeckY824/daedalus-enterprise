@@ -15,12 +15,18 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 验证时限生效key } from "@/lib/project/lead-verify-timeout";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 月份 } from "@/lib/enterprise/lead-assign";
+import { 是工作日, 北京日 } from "@/lib/enterprise/cn-workday";
 
 type 人 = { id: string; role: string };
-// 北京 2026-12-02（周三）10:00 = 02:00Z；每个时刻都按北京写
+// 每个时刻都按北京写；基准是「从当前时钟往后数第一个、它和次日都是工作日的周三」，各时刻都按它的日期拼（周三 / 周四两个连续工作日），不写死日历日期
 const 京 = (s: string) => new Date(`${s}:00+08:00`);
-// 用例要的是「周三 / 周四两个连续工作日」，节假日表只录了 2026、2027 两年，其余年份兜底周一到周五，这里固定用 2026 年的 12-02 / 12-03；年份写成数字、不拼日历日期串
-const 基年 = 2026;
+const 加一天 = (日: string) => 北京日(new Date(new Date(`${日}T12:00:00+08:00`).getTime() + 86400000));
+const 周三 = (() => {
+  for (let d = 北京日(new Date()); ; d = 加一天(d)) {
+    if (new Date(`${d}T00:00:00Z`).getUTCDay() === 3 && 是工作日(d) && 是工作日(加一天(d))) return d;
+  }
+})();
+const 周四 = 加一天(周三);
 
 describe("重复咨询线索的验证时限", () => {
   let 老板: 人, 总管: 人, 市场: 人, 乙: 人;
@@ -50,8 +56,8 @@ describe("重复咨询线索的验证时限", () => {
     await resetDb();
     invalidateSettingsCache();
     // 两个生效时刻都放到用例之前（只认生效后进入这一步的）；要测生效时刻的用例自己改
-    await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
-    await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
     vi.stubEnv("CRM_ENTERPRISE", "1");
     老板 = await 建人("boss", "ADMIN");
     总管 = await 建人("director", "SALES");
@@ -72,12 +78,12 @@ describe("重复咨询线索的验证时限", () => {
   it("等市场复核：1 小时提醒；之后到多晚都不自动落定、不发落定通知，一直等人判（E-850）", async () => {
     const id = await 项目();
     await prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 乙.id, byUserId: 市场.id, month: 月份() } });
-    await 初判无效于(id, 京("2026-12-02 10:00"));
-    expect(await 扫(京("2026-12-02 10:59"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(1);
+    await 初判无效于(id, 京(`${周三} 10:00`));
+    expect(await 扫(京(`${周三} 10:59`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京(`${周三} 11:00`))).提醒).toBe(1);
     expect(await 提醒数(市场.id)).toBe(1);
-    expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(0);
-    for (const t of ["2026-12-02 11:30", "2026-12-02 15:00", "2026-12-03 10:00"]) expect((await 扫(京(t))).落定).toBe(0);
+    expect((await 扫(京(`${周三} 11:00`))).提醒).toBe(0);
+    for (const t of [`${周三} 11:30`, `${周三} 15:00`, `${周四} 10:00`]) expect((await 扫(京(t))).落定).toBe(0);
     expect((await 现(id)).result).toBeNull();
     expect((await 状态(id)).pending).toBe("市场复核");
     expect(await prisma.entNotice.count({ where: { title: { startsWith: "线索验证已自动落定" } } })).toBe(0);
@@ -85,11 +91,11 @@ describe("重复咨询线索的验证时限", () => {
 
   it("夜里进入的顺延：22:30 进入，次日 08:30 重新计时，09:30 提醒，10:00 不落定", async () => {
     const id = await 项目();
-    await 初判无效于(id, 京("2026-12-02 22:30"));
-    expect(await 扫(京("2026-12-02 23:45"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京(`${基年}-12-03 09:29`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京(`${基年}-12-03 09:30`))).提醒).toBe(1);
-    expect((await 扫(京(`${基年}-12-03 10:00`))).落定).toBe(0);
+    await 初判无效于(id, 京(`${周三} 22:30`));
+    expect(await 扫(京(`${周三} 23:45`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京(`${周四} 09:29`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京(`${周四} 09:30`))).提醒).toBe(1);
+    expect((await 扫(京(`${周四} 10:00`))).落定).toBe(0);
     expect((await 现(id)).result).toBeNull();
   });
 
@@ -109,32 +115,32 @@ describe("重复咨询线索的验证时限", () => {
 
   it("非重复咨询的线索不走这个钟", async () => {
     const id = await 项目({ source: null });
-    await 初判无效于(id, 京("2026-12-02 10:00"));
-    expect(await 扫(京("2026-12-02 12:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    await 初判无效于(id, 京(`${周三} 10:00`));
+    expect(await 扫(京(`${周三} 12:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
     expect((await 现(id)).result).toBeNull();
     expect((await 状态(id)).pending).toBe("市场复核");
   });
 
   it("销售认领不走这个钟", async () => {
     const id = await 项目();
-    await 初判无效于(id, 京("2026-12-02 08:00"));
+    await 初判无效于(id, 京(`${周三} 08:00`));
     await 市场复核(市场, id, true);
     await 销售终验(乙, id, false, "坚持无效");
     expect((await 总管理终判(总管, id, true)).ok).toBe(true);
     expect((await 状态(id)).pending).toBe("销售认领");
-    expect(await 扫(京("2026-12-02 15:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京(`${周三} 15:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
     expect((await 现(id)).result).toBeNull();
   });
 
   it("已经判了的不再落定：复核判了无效、复核判了有效后各自走自己的步", async () => {
     const a = await 项目({ name: "甲" });
-    await 初判无效于(a, 京("2026-12-02 10:00"));
+    await 初判无效于(a, 京(`${周三} 10:00`));
     await 市场复核(市场, a, false);
     const b = await 项目({ name: "乙" });
-    await 初判无效于(b, 京("2026-12-02 10:00"));
+    await 初判无效于(b, 京(`${周三} 10:00`));
     await 市场复核(市场, b, true);
     // b 已进入销售终验，起钟时刻是复核那一刻（现在），不是初判的 10:00，所以 2 小时后也不落定
-    const 明细 = await 扫(京("2026-12-02 12:00"));
+    const 明细 = await 扫(京(`${周三} 12:00`));
     expect(明细.落定).toBe(0);
     expect((await 状态(a)).verdict).toBe("无效线索");
   });
@@ -149,30 +155,30 @@ describe("重复咨询线索的验证时限", () => {
 
   it("夜里不执行：22:00 以后扫什么都不做", async () => {
     const id = await 项目();
-    await 初判无效于(id, 京("2026-12-02 19:00"));
-    expect(await 扫(京("2026-12-02 23:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    await 初判无效于(id, 京(`${周三} 19:00`));
+    expect(await 扫(京(`${周三} 23:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
   });
 
   it("「再提醒」正文不说顺延、只说系统不会自动落定（E-850）", async () => {
     const id = await 项目();
-    await 初判无效于(id, 京("2026-12-02 20:45"));
-    expect((await 扫(京("2026-12-02 21:45"))).提醒).toBe(1);
-    await 扫(京("2026-12-02 22:15"));
-    expect((await 扫(京(`${基年}-12-03 09:30`))).提醒).toBe(1);
+    await 初判无效于(id, 京(`${周三} 20:45`));
+    expect((await 扫(京(`${周三} 21:45`))).提醒).toBe(1);
+    await 扫(京(`${周三} 22:15`));
+    expect((await 扫(京(`${周四} 09:30`))).提醒).toBe(1);
     const 正文 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, userId: 市场.id }, select: { body: true } });
     expect(正文.length).toBe(2);
     for (const n of 正文) { expect(n.body).not.toContain("顺延"); expect(n.body).toContain("系统不会自动落定"); }
   });
 
   it("生效时刻：上线前就在等的不提醒，上线后（生效时刻之后）进入的照常提醒", async () => {
-    await setSetting(验证时限生效key, 京("2026-12-02 10:30").toISOString());
+    await setSetting(验证时限生效key, 京(`${周三} 10:30`).toISOString());
     const 老 = await 项目();
-    await 初判无效于(老, 京("2026-12-02 10:00"));
+    await 初判无效于(老, 京(`${周三} 10:00`));
     const 新 = await 项目();
-    await 初判无效于(新, 京("2026-12-02 11:00"));
-    expect(await 扫(京("2026-12-02 11:20"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京("2026-12-02 12:00"))).提醒).toBe(1);
-    expect((await 扫(京("2026-12-02 12:30"))).落定).toBe(0);
+    await 初判无效于(新, 京(`${周三} 11:00`));
+    expect(await 扫(京(`${周三} 11:20`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京(`${周三} 12:00`))).提醒).toBe(1);
+    expect((await 扫(京(`${周三} 12:30`))).落定).toBe(0);
     expect((await 现(新)).result).toBeNull();
     expect((await 现(老)).result).toBeNull();
     expect(await 提醒数(市场.id)).toBe(1);
@@ -182,20 +188,20 @@ describe("重复咨询线索的验证时限", () => {
     await prisma.setting.deleteMany({ where: { key: 验证时限生效key } });
     invalidateSettingsCache();
     const 老 = await 项目();
-    await 初判无效于(老, 京("2026-12-02 09:00"));
-    expect(await 扫(京("2026-12-02 10:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京("2026-12-02 11:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京("2026-12-02 12:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await prisma.setting.findUnique({ where: { key: 验证时限生效key } }))?.value).toContain("2026-12-02T02:00:00.000Z");
+    await 初判无效于(老, 京(`${周三} 09:00`));
+    expect(await 扫(京(`${周三} 10:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京(`${周三} 11:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京(`${周三} 12:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await prisma.setting.findUnique({ where: { key: 验证时限生效key } }))?.value).toContain(`${周三}T02:00:00.000Z`);
     expect((await 现(老)).result).toBeNull();
   });
 
   it("超时转开关从关拨开（生效时刻重记成那一刻）：老的不落定", async () => {
     const 老 = await 项目();
-    await 初判无效于(老, 京("2026-12-02 09:00"));
-    await setSetting(超时转生效key, 京("2026-12-02 10:00").toISOString());
-    expect(await 扫(京("2026-12-02 10:10"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京("2026-12-02 11:30"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    await 初判无效于(老, 京(`${周三} 09:00`));
+    await setSetting(超时转生效key, 京(`${周三} 10:00`).toISOString());
+    expect(await 扫(京(`${周三} 10:10`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京(`${周三} 11:30`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
     expect((await 现(老)).result).toBeNull();
   });
 
@@ -204,7 +210,7 @@ describe("重复咨询线索的验证时限", () => {
     await setSetting(验证时限生效key, "坏值-本钟-F");
     await setSetting(超时转生效key, "坏值-转-F");
     invalidateSettingsCache();
-    for (const t of ["09:00", "09:01", "09:02"]) await 验证时限扫一遍(京(`2026-12-02 ${t}`));
+    for (const t of ["09:00", "09:01", "09:02"]) await 验证时限扫一遍(京(`${周三} ${t}`));
     const 日志 = warn.mock.calls.map((c) => String(c[0]));
     warn.mockRestore();
     expect(日志.filter((m) => m.includes(验证时限生效key))).toHaveLength(1);
@@ -212,9 +218,9 @@ describe("重复咨询线索的验证时限", () => {
   });
 
   it("待分配的线索不走到期落定（扫描查询带 awaitAssignAt: null）", async () => {
-    const id = await 项目({ awaitAssignAt: 京("2026-12-02 08:00") });
-    await 初判无效于(id, 京("2026-12-02 09:00")).catch(() => {});
-    await prisma.entLeadVerify.upsert({ where: { projectId: id }, create: { projectId: id, verdict: "初验无效", pending: "市场复核", verifiedAt: 京("2026-12-02 10:00") }, update: { pending: "市场复核", verifiedAt: 京("2026-12-02 10:00") } });
-    expect(await 扫(京("2026-12-02 12:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    const id = await 项目({ awaitAssignAt: 京(`${周三} 08:00`) });
+    await 初判无效于(id, 京(`${周三} 09:00`)).catch(() => {});
+    await prisma.entLeadVerify.upsert({ where: { projectId: id }, create: { projectId: id, verdict: "初验无效", pending: "市场复核", verifiedAt: 京(`${周三} 10:00`) }, update: { pending: "市场复核", verifiedAt: 京(`${周三} 10:00`) } });
+    expect(await 扫(京(`${周三} 12:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
   });
 });
