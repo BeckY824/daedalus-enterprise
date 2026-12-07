@@ -137,3 +137,14 @@ export async function 名下冷却问题(原负责人id: string, 接手人id: st
   const 项目们 = (await prisma.project.findMany({ where: { ownerId: 原负责人id }, select: { id: true } })).map((p) => p.id);
   return (await 客户冷却问题(客户们, 接手人id, 操作人id, 现在, 经上级)) ?? (await 项目冷却问题(项目们, 接手人id, 操作人id, 现在, 经上级));
 }
+
+/** 一批客户里、此刻对其中任何一位还在冷却的人（离职平均移交挑接手人用：对这批客户有一位在冷却的就整个不进名单，和发起时的挡同口径） */
+export async function 客户们冷却中的人们(客户ids: readonly string[], 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog"> = prisma): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!企业版() || !客户ids.length) return 出;
+  const 设置 = await 读冷却设置();
+  for (const [, 事件] of await 客户收回事件们(db, 客户ids)) {
+    for (const 人 of new Set(事件.map((e) => e.人))) if (!出.has(人) && 冷却挡({ 类: "客户", 事件 }, 人, 现在, 设置)) 出.add(人);
+  }
+  return 出;
+}

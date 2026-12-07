@@ -28,6 +28,7 @@ import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-s
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import { 回收暂停们, 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
+import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户们冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 
@@ -324,12 +325,28 @@ export async function 离职交接入口(me: 谁): Promise<number | null> {
   return 有下属 ? 0 : null;
 }
 
-/** 交之前的共同检查：能处理这个人、接手人能接。不行返回那句话。和已有待确认交接撞没撞在发起的事务里查（发起交接） */
-export async function 交接挡(me: 谁, fromId: string, toId: string): Promise<string | null> {
+/** 发起时这次要交的对象（E-926：接手人对这些对象在冷却中就挡）：单个客户 / 单个项目 / 名下全部 / 名下客户（平均移交只分客户） */
+export type 交接对象 = { 客户?: string; 项目?: string; 全部?: true; 名下客户?: true };
+
+/** 交之前的共同检查：能处理这个人、接手人能接。不行返回那句话。和已有待确认交接撞没撞在发起的事务里查（发起交接）。带 对象 = 同时挡冷却中的接手人（事务外读，和回收次数上限并排） */
+export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 交接对象, 现在: Date = new Date()): Promise<string | null> {
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId));
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+}
+
+async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
+  if (!对象) return null;
+  if (对象.客户) return 客户冷却问题([对象.客户], toId, me.id, 现在);
+  if (对象.项目) return 项目冷却问题([对象.项目], toId, me.id, 现在);
+  if (对象.全部) return 名下冷却问题(fromId, toId, me.id, 现在);
+  if (对象.名下客户) return 客户冷却问题(await 名下客户ids(fromId), toId, me.id, 现在);
+  return null;
+}
+
+async function 名下客户ids(fromId: string): Promise<string[]> {
+  return (await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true } })).map((c) => c.id);
 }
 
 /**
@@ -338,7 +355,7 @@ export async function 交接挡(me: 谁, fromId: string, toId: string): Promise<
  * 上级自己办 = 他的下属；系统管理员代办 = 离职者原直属上级的下属（没填上级 = 空，要交只能用「全部交给」）。别的操作人拿不到（空）。
  * 页面列名单（默认全勾、可去人）和服务端核 toIds 都用这一份，前端只能在这个范围里减人。名字按 name、id 排，两边顺序一致
  */
-export async function 平均接手人们(me: 谁, 离职们: readonly string[]): Promise<Map<string, { id: string; name: string }[]>> {
+export async function 平均接手人们(me: 谁, 离职们: readonly string[], 现在: Date = new Date()): Promise<Map<string, { id: string; name: string }[]>> {
   const 出 = new Map<string, { id: string; name: string }[]>(离职们.map((id) => [id, []]));
   const org = await 权限组织();
   if (!org || 不能处理离职(me, org) || !离职们.length) return 出;
@@ -350,7 +367,8 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[]):
   for (const from of 离职们) {
     const 上 = 上级of.get(from);
     if (!上 || (!管 && 上 !== me.id)) continue;
-    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
+    const 冷 = await 客户们冷却中的人们(await 名下客户ids(from), 现在); // 对这批客户在冷却中的人不进名单（发起时同样会挡）
+    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && !冷.has(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();

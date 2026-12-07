@@ -13,7 +13,7 @@ import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待确认 } from "@/lib/enterprise/handover-db";
-import { 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
+import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 整理筛选, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 
@@ -24,10 +24,10 @@ const 刷新 = () => {
   for (const p of ["/projects/handover", "/projects", "/customers", "/leads", "/channels", "/settings"]) revalidatePath(p);
 };
 
-async function 先挡(fromId: string, toId: string) {
+async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
   if (!企业版()) throw new Error("FORBIDDEN");
   const me = await requireUser();
-  const 话 = await 交接挡(me, fromId, toId);
+  const 话 = await 交接挡(me, fromId, toId, 对象);
   if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [fromId, toId].filter((x) => typeof x === "string" && x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return { me, 话, 从: 名.get(fromId) ?? "", 给: 名.get(toId) ?? "" };
@@ -36,7 +36,7 @@ async function 先挡(fromId: string, toId: string) {
 const 等确认 = (给: string) => `已交给 ${给}，等 TA 确认后才转过去`;
 
 export async function 交接客户(fromId: string, customerId: string, toId: string): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId);
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof customerId === "string" && customerId ? { 客户: customerId } : undefined);
   if (话) return { ok: false, error: 话 };
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "这位客户已不在 TA 名下" };
   const r = await 发起交一位客户(me, fromId, customerId, toId);
@@ -50,7 +50,7 @@ export async function 交接客户(fromId: string, customerId: string, toId: str
 }
 
 export async function 交接项目(fromId: string, projectId: string, toId: string): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId);
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof projectId === "string" && projectId ? { 项目: projectId } : undefined);
   if (话) return { ok: false, error: 话 };
   if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已不在 TA 名下，刷新看看" };
   const r = await 发起交一个项目(me, fromId, projectId, toId);
@@ -63,7 +63,7 @@ export async function 交接项目(fromId: string, projectId: string, toId: stri
 }
 
 export async function 交接全部(fromId: string, toId: string, 筛选?: 交接筛选): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId);
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, { 全部: true });
   if (话) return { ok: false, error: 话 };
   // 筛选条件服务端自己整理、自己重算名单（E-805 第二阶段）：前端只传条件，不传客户名单
   const 筛 = 整理筛选(筛选);
@@ -96,7 +96,7 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   let me: Awaited<ReturnType<typeof requireUser>> | null = null;
   let 从 = "";
   for (const to of 们) {
-    const 挡 = await 先挡(fromId, to);
+    const 挡 = await 先挡(fromId, to, { 名下客户: true });
     if (挡.话) return { ok: false, error: 挡.话 };
     me = 挡.me; 从 = 挡.从; 名.set(to, 挡.给);
   }
