@@ -24,8 +24,6 @@ import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-co
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 
 /** 一张表里的命中 */
 export type 别处命中 = {
@@ -106,7 +104,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
   const 号中 = 片段 ? await 号码命中的id(片段) : null;
   const 线索条件 = 片段 ? await 线索关键词条件(片段, 法.我) : { OR: [{ name: 名条件 }, { contact: 名条件 }] };
 
-  const [渠道, 联系人全, 散的, 线索, 成员] = await Promise.all([
+  const [渠道, 联系人, 散的, 线索, 成员] = await Promise.all([
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
       take: 每表最多,
@@ -139,9 +137,6 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
         }),
   ]);
 
-  // 别线公海客户的联系人整条不给（P-公海-21 / E-881，同全局搜索）；没传「我」、本线、说不清线照旧
-  const 别线 = 法.我 ? new Set((await 公海别线的(prisma, { id: 法.我 }, await 权限组织(), { 客户: 联系人全.filter((c) => c.customer?.pool).map((c) => c.customerId!) })).客户.map((c) => c.id)) : new Set<string>();
-  const 联系人 = 联系人全.filter((c) => !(c.customerId && 别线.has(c.customerId)));
   const out: 别处命中[] = [];
   if (渠道.length)
     out.push({
