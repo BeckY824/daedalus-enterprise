@@ -17,7 +17,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能接收 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -62,7 +62,7 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
   const 分配 = await 定分配方式(me, { 分配方式: 序, ownerId: 负责人 });
   if ("error" in 分配) return 分配;
   if (负责人 !== me.id) {
-    const 问题 = (await 不能当负责人(负责人)) ?? (await 指定问题(org, 负责人));
+    const 问题 = (await 不能接收(负责人)) ?? (await 指定问题(org, 负责人));
     if (问题) return { error: 问题 };
   }
   const 按区域 = 序 === 1 && 按区域分配of(org, me.id);
