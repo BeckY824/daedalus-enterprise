@@ -22,7 +22,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {切换视图Provider as VP} from '@/components/ViewAsContext';import InviteInbox from '@/app/(app)/projects/InviteInbox';
     createRoot(document.getElementById('root')).render(<App><VP value={true}>
-      <InviteInbox 邀请们={[]} 申请们={[{id:'a1',projectId:'p1',项目:'甲项目',申请人:'教练乙',createdAt:'2026-11-14T01:00:00.000Z'}]}/>
+      <InviteInbox 邀请们={[]} 申请们={[{id:'a1',projectId:'p1',项目:'甲项目',申请人:'教练乙',createdAt:'2000-01-01T01:00:00.000Z'}]}/>
     </VP></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
