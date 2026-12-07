@@ -347,6 +347,8 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   */
   const 客户们 = 事项的客户.length ? await 看全部(() => defaultClient.customer.findMany({ where: { id: { in: 事项的客户 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })) : [];
   const 只能看 = 客户们.filter((c) => !!c.pool || !能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => c.id);
-  const 改不了 = [...new Set([...进不了, ...只能看])].filter((c) => !能改.has(c));
+  // 公海客户 客户事项挡 一律拒（不看有没有我负责的项目），不参与项目豁免
+  const 公海的 = 客户们.filter((c) => !!c.pool).map((c) => c.id);
+  const 改不了 = [...new Set([...[...进不了, ...只能看].filter((c) => !能改.has(c)), ...公海的])];
   return { 进不了, 改不了 };
 }

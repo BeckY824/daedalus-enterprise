@@ -156,8 +156,8 @@ describe("顺手完成计划、撤销记一笔：同事项目计划也拦（审�
     const id = await 排("B项目计划-顺手完成", 销售B, B项目);
     const r = await 以(销售A, () => saveFollowUp(记参(甲, id, A项目)));
     expect(r.ok).toBe(false);
-    // 甲是销售A 负责的客户：E-1005「客户负责人只能动自己名下的」先拦（同事名下话），项目那道在后；两道都拒、库不变
-    if (!r.ok) expect([同事项目计划话, 只能动自己的话]).toContain(r.error);
+    // 甲是销售A 负责的客户：actions 先走 本人勾完成挡（含同事名下这道），再走 同事项目计划挡，拒绝话固定是前者
+    if (!r.ok) expect(r.error).toBe(只能动自己的话);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
   it("saveFollowUp 公海客户上带 B 项目计划：事务前就拒，计划没完成", async () => {
