@@ -44,7 +44,7 @@ async function open(opt: { 判定?: unknown; 回?: unknown; 宽?: number } = {})
   await page.goto("http://f052.test"); await page.addScriptTag({ content: bundle });
   await page.evaluate(({ 判定, 回 }) => { Reflect.set(window, "__判定", 判定); Reflect.set(window, "__回", 回); }, { 判定: opt.判定 ?? null, 回: opt.回 ?? null });
   // 全站样式里那一行的规矩（globals.css .follow-meaning）抄一份进来：量省略号、横向滚动
-  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.follow-meaning-alert{margin-top:4px}.follow-meaning-alert .ant-alert-section{min-width:0}.follow-meaning-alert .ant-alert-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" });
+  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc-bar{display:flex;align-items:center;gap:8px;min-width:0;margin-top:4px}.sc-bar-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-chip{flex:none;white-space:nowrap}" });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
@@ -118,8 +118,8 @@ it("手机 390 宽：那一行一条，放不下省略号，不出横向滚动",
   try {
     await page.locator("#content").fill("Call");
     await expect.poll(() => 行(page).count()).toBe(1);
-    // E-843：这一行是状态条的 Alert，文字在 .ant-alert-title 里；量文字那一格（Alert 外壳含图标和内边距）
-    const 量 = await 行(page).locator(".ant-alert-title").evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
+    // 方案 C（12-07）：这一行是单行 SchemeBar，文字在 .sc-bar-text 里；量文字那一格（外壳含胶囊和内边距）
+    const 量 = await 行(page).locator(".sc-bar-text").evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
     expect(量.高).toBeLessThan(30);
     expect(量.截).toBe(true);
     expect(量.省).toBe("ellipsis");

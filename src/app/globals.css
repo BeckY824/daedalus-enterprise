@@ -4796,18 +4796,16 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 /* 客户三态（P-界面-19，构想页 C10 / C11 / C13）：三态关着这些类一个都不出现 */
 /* 状态条：客户名一行下面，一行不换行；文字放不下省略号（悬停看全），按钮不缩；窄了只留主按钮，其余收进「更多」 */
 .tri-bar { container: tribar / inline-size; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; margin: -4px 0 14px;
-  padding: 6px 10px 6px 12px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); border-left: 4px solid var(--field-line);
+  padding: 5px 8px 5px 10px; background: var(--panel); border-radius: 12px; box-shadow: var(--sc-edge), var(--sc-bar-shadow); border: 0;
   font-size: var(--fs-note); }
 .tri-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
 /* E-864：历史沟通新尺子不算的原因句，主句下面单独一行；放不下省略号（全文在悬停 title），不挤主句和按钮 */
 .tri-why, .tri-aside { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tri-bar.pend { border-left-color: var(--warning); }
-/* D-1（11-22）：卡片去了阴影，状态条改用上、右、下三边 1px --card-line 认边（左边那道 4px 状态色不动） */
-:root:root .tri-bar { border-top: 1px solid var(--card-line); border-right: 1px solid var(--card-line); border-bottom: 1px solid var(--card-line); }
-.tri-bar.hold { border-left-color: var(--cat-violet); }
-.tri-st { flex: none; height: 22px; line-height: 22px; padding: 0 8px; border-radius: var(--r-tag); font-size: var(--fs-min); font-weight: 600; white-space: nowrap; }
-.tri-st.sleep { background: var(--hover); color: var(--text-muted); }
-.tri-st.pend { background: var(--warning-bg); color: var(--warning-text); }
+/* 方案 C（12-07）：无硬边的白色柔影细条，状态标签 = 圆点胶囊 */
+.tri-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.tri-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.tri-st.sleep { background: var(--sc-mist); color: var(--ink-soft); }
+.tri-st.pend { background: var(--sc-warn-bg); color: var(--sc-warn-text); }
 .tri-st.hold { background: color-mix(in srgb, var(--cat-violet) 12%, var(--panel)); color: color-mix(in srgb, var(--cat-violet) 70%, var(--ink)); }
 /* K-04：主句优先占宽，旁注不再挤在主行里（挪到下面 .tri-aside 单独一行）；真放不下才省略号，但留 6em 不被压成两三个字 */
 .tri-tx { flex: 0 1 auto; min-width: 6em; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -7487,7 +7485,6 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-compact-list { display: flex; flex-direction: column; background: var(--panel); border-radius: 12px; box-shadow: var(--sc-edge), var(--sc-bar-shadow); padding: 2px 10px; }
 .sc-compact-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 38px; font-size: var(--fs-note); }
 .sc-compact-row + .sc-compact-row { border-top: 1px solid var(--line-soft); }
-@media (max-width: 767px) { .sc-bar { flex-wrap: wrap; } .sc-bar-text { white-space: normal; flex-basis: 100%; } }
 
 /* 浅色磨砂浮层：antd Tooltip 兜底 + TruncTip（原黑底 var(--ink)） */
 :root:root .ant-tooltip .ant-tooltip-inner,
@@ -7501,3 +7498,13 @@ button.proj-miss-chip { cursor: pointer; }
 }
 :root:root .ant-tooltip .ant-tooltip-arrow { display: none; }
 :root:root .ant-tooltip :is(a, .ant-typography-link, .ant-btn-link) { color: var(--brand-deep); }
+.rec-head-ro { margin-top: 4px; min-width: 0; }
+/* 只看得到同事项目：紧凑白色模块，不留大片空白和居中文字 */
+.cd-empty-compact { text-align: left; padding: 0; min-height: 0; }
+.cd-creator-pj .cd-creator-pj-n { font-weight: 600; }
+.cd-creator-pj .sc-ro { flex: none; }
+.cu-ho-wrap { width: 100%; margin-bottom: 12px; overflow-wrap: anywhere; }
+.sc-panel-wrap { flex-wrap: wrap; }
+.sc-panel-wrapmain { white-space: normal; }
+.sc-panel-full { flex-basis: 100%; }
+.sc-bar-sub-flush::before { content: none; }

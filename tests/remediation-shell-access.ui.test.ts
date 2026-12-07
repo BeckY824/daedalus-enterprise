@@ -78,7 +78,7 @@ it("J-181 操作日志真实表格显示全部业务对象中文，导入不再�
 });
 it.each([false, true])("H-097 跟进角标说明符合desktop=%s", async desktop => {
   const page = await open("/follow-ups/plans" + (desktop ? "?desktop" : ""));
-  const title = await page.getByRole("link", { name: "跟进，要跟 3 条（逾期 1）" }).locator(".rail-count").getAttribute("title");
+  const title = await page.getByRole("link", { name: "跟进，要跟 3 条（逾期 1）" }).locator(".rail-count").getAttribute("aria-description");
   expect(title).toContain(desktop ? "应用图标提示" : "跟进计划"); if (!desktop) expect(title).not.toContain("图标"); await page.close();
 });
 it("H-095 托管登录说明：这里只是账号和云端服务，CRM 请下载桌面端（2026-10-14 口径，不再提网页版）", async () => {

@@ -568,7 +568,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           {(v) => {
             const { 数, 说法 } = 要跟话(v);
             return 数 > 0 && (
-              <span className="rail-count" title={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
+              <span className="rail-count" aria-description={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
             );
           }}
         </晚到>

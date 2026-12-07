@@ -17,7 +17,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { 疑似重复页, 疑似重复公海页 } from "../dupe-words";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
+import { ReadonlyPill } from "@/components/SchemeC";
+import { Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 原负责人不能领回提示, 公海客户先领取话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 号码保护of } from "@/lib/enterprise/contact-guard";
@@ -1412,6 +1413,15 @@ export default function RecordView({
               .filter(Boolean)
               .join(" · ")}
           </div>
+          {/* 方案 C（12-07）：只读说明降级成标题下的浅雾灰胶囊，长说明收进浅色磨砂浮层，不再摆全宽大蓝框 */}
+          {只读 && !管理员只读 && (
+            <div className="rec-head-ro">
+              <ReadonlyPill testid="rec-readonly"
+                info={<>{全只读 ? (只读横幅?.标题 ?? `${虚线的 ? "虚线下属 " : ""}${customer.salesOwnerName} 的${b.customer} · 只能看`) : `同事 ${customer.salesOwnerName} 的${b.customer} · 只能看和加跟进`}。{全只读 ? (只读横幅?.说明 ?? `${全只读话}。要改请找${虚线的 ? "他的直属上级" : "负责人"}或总管理`) : "团队开了「同事之间互相看得到客户」。改资料、删除、转交、排计划请找负责人或" + (企业 ? "总管理" : "老板")}</>}>
+                {全只读 ? "仅查看" : "仅查看和加跟进"} · {customer.salesOwnerName} 负责
+              </ReadonlyPill>
+            </div>
+          )}
         </div>
         <span className="rec-head-sp" style={{ flex: 1 }} />
         {/* 教练点评改版 PR1（11-21，原 11-12「AI / 项目操作 / 客户操作」三颗）：右端从左到右「发起点评 ▾」「更多操作 ▾」，「更多操作」永远在最右。
@@ -1576,16 +1586,6 @@ export default function RecordView({
       </div>
       {就地话 && <div role={就地话.错 ? "alert" : "status"} className={就地话.错 ? "cd-task-err rec-said" : "rec-plan-said rec-said"}>{就地话.话}</div>}
 
-      {只读 && !管理员只读 && (
-        <Alert
-          className="rec-readonly"
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={全只读 ? (只读横幅?.标题 ?? `${虚线的 ? "虚线下属 " : ""}${customer.salesOwnerName} 的${b.customer} · 只能看`) : `同事 ${customer.salesOwnerName} 的${b.customer} · 只能看和加跟进`}
-          description={全只读 ? (只读横幅?.说明 ?? `${全只读话}。要改请找${虚线的 ? "他的直属上级" : "负责人"}或总管理`) : "团队开了「同事之间互相看得到客户」。改资料、删除、转交、排计划请找负责人或" + (企业 ? "总管理" : "老板")}
-        />
-      )}
 
       <只读上下文.Provider value={只读}>
       <只能看的格上下文.Provider value={只能看的格}>

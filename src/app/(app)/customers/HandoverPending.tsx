@@ -110,7 +110,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     : `当前有 ${总笔 || 条数} 笔客户交接等待${待对方.length ? "对方" : "处理"}确认`;
 
   return (
-    <div className="cu-ho-wrap" style={{ width: "100%", marginBottom: 12, overflowWrap: "anywhere" }} data-testid="cu-handover">
+    <div className="cu-ho-wrap" data-testid="cu-handover">
       <SchemeBar kind={待我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
         sub={涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? "（含离职交接）" : ""}` : undefined}
         actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{`查看并处理 (${条数}) ${面板开 ? "▴" : "▾"}`}</SchemeAct>}>
@@ -119,9 +119,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
       {面板开 && (
         <div className="sc-panel" data-testid="cu-handover-panel">
           {[...待我, ...留着的].map((h) => (
-            <div key={h.id} className="sc-panel-row" style={{ flexWrap: "wrap" }} data-testid={`cu-ho-row-${h.id}`}>
+            <div key={h.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind={接了.has(h.id) ? "ok" : "warn"}>{接了.has(h.id) ? "已确认" : "等你确认"}</SchemeChip>
-              <span className="sc-panel-main" style={{ whiteSpace: "normal" }}>
+              <span className="sc-panel-main sc-panel-wrapmain">
                 {是申请(h) ? `「${h.发起人}」申请把${范围(h, true)}移交给你` : `「${h.发起人}」→ 你：${范围(h, true)}`}
               </span>
               {名单(h)}
@@ -133,8 +133,8 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 </InlineConfirm>
               </span>}
               {留着的.includes(h) && <SchemeAct ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}>✕</SchemeAct>}
-              <div style={{ flexBasis: "100%" }}>
-                <span className="sc-bar-sub" style={{ marginLeft: 0 }}>{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? "你确认后才转到你名下；确认前还在离职成员名下，你的列表里看不到。" : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
+              <div className="sc-panel-full">
+                <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? "你确认后才转到你名下；确认前还在离职成员名下，你的列表里看不到。" : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
                 {h.确认说明 && <div className="cu-ho-what">{h.确认说明}</div>}
                 {错[h.id] && <div className="cu-ho-err" role="alert">{错[h.id]}</div>}
                 {接了.get(h.id)?.说 && <div className="cu-ho-said" role="status">{接了.get(h.id)?.说}</div>}
@@ -142,9 +142,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
             </div>
           ))}
           {待对方.map((h) => (
-            <div key={h.id} className="sc-panel-row" style={{ flexWrap: "wrap" }} data-testid={`cu-ho-row-${h.id}`}>
+            <div key={h.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind="info">{是申请(h) ? "移交申请中" : "交接中"}</SchemeChip>
-              <span className="sc-panel-main" style={{ whiteSpace: "normal" }}>
+              <span className="sc-panel-main sc-panel-wrapmain">
                 {是申请(h) ? `${范围(h)}，等「${h.给}」确认，确认前仍在原负责人名下` : `${h.发起人 === h.从 ? "我" : `「${h.发起人}」`} → 「${h.给}」：${范围(h)}`}
               </span>
               {名单(h)}
@@ -156,14 +156,14 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                   </InlineConfirm>
                 ) : null}
               </span>
-              {错[h.id] && <div className="cu-ho-err" style={{ flexBasis: "100%" }} role="alert">{错[h.id]}</div>}
+              {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>
           ))}
           {作废.map((h) => (
             // 系统作废的申请移交（挂满 7 天没人处理，11-10）：只说明，没有可点的
             <div key={h.id} className="sc-panel-row" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind="idle">{`申请${h.状态}`}</SchemeChip>
-              <span className="sc-panel-main" style={{ whiteSpace: "normal" }}>{`${范围(h, true)}，原接手人「${h.给}」`}<span className="sc-bar-sub">客户仍在你名下，归属没有变；需要的话可以重新申请移交。</span></span>
+              <span className="sc-panel-main sc-panel-wrapmain">{`${范围(h, true)}，原接手人「${h.给}」`}<span className="sc-bar-sub">客户仍在你名下，归属没有变；需要的话可以重新申请移交。</span></span>
             </div>
           ))}
         </div>

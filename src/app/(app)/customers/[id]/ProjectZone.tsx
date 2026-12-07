@@ -6,6 +6,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
+import { SchemeChip } from "@/components/SchemeC";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
@@ -229,10 +230,10 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有提醒：仍在项目区（中栏）顶上 */}
         {槽.提醒 && <div className="cd-alert">{槽.提醒}</div>}
         <div className="cd-zh"><ProjectSwitch 数据={数据} 当前id={null} /></div>
-        <div className="cd-empty" data-testid="project-zone-empty">
+        <div className={`cd-empty${数据.创建人看的项目?.length ? " cd-empty-compact" : ""}`} data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；
               同事还有锁着的项目时不说「没有在推的项目」（同事可能正在推），说我这边看不到 */}
-          <div className="cd-empty-t">{槽.记售后回访 ? (数据.锁数 > 0 ? "没有你能看的在推项目" : "没有在推的项目") : 空标题(数据)}</div>
+          <div className="cd-empty-t" hidden={!!数据.创建人看的项目?.length}>{槽.记售后回访 ? (数据.锁数 > 0 ? "没有你能看的在推项目" : "没有在推的项目") : 空标题(数据)}</div>
           {/* 市场成员自己建、已分给销售的项目：只看进度、不当页签（3703 12-01）。说清在哪看，点过去搜到它、高亮那一行 */}
           {数据.只看进度数 ? (
             <div className="cd-empty-d" data-testid="project-zone-readonly-hint">
@@ -241,15 +242,17 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
             </div>
           ) : null}
           {数据.创建人看的项目?.length ? (
-            <ul className="cd-empty-d cd-creator-pj" data-testid="project-zone-creator-list">
+            <div className="sc-compact-list cd-creator-pj" data-testid="project-zone-creator-list">
               {数据.创建人看的项目.map((p) => (
-                <li key={p.id}>
-                  <span className="cd-creator-pj-n" title={p.名}>{p.名}</span>
-                  <span className="cd-creator-pj-o" title={`负责人 ${p.负责人}`}>{p.负责人}</span>
-                  <span className="cd-creator-pj-s" title={`${p.阶段} · ${p.节点}`}>{p.阶段} · {p.节点}</span>
-                </li>
+                <div key={p.id} className="sc-compact-row">
+                  <span className="cd-creator-pj-n">{p.名}</span>
+                  <span className="cd-creator-pj-o">{p.负责人}</span>
+                  <SchemeChip kind="info">{p.阶段}</SchemeChip>
+                  <span className="cd-creator-pj-s">{p.节点}</span>
+                  <span className="sc-ro">仅查看</span>
+                </div>
               ))}
-            </ul>
+            </div>
           ) : null}
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
