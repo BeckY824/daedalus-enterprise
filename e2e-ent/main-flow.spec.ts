@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "../src/generated/prisma";
 import { ENT_DB, 账号, 读种子, type 种子 } from "./global-setup";
 
@@ -213,16 +213,29 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
   };
 
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
-  await 选(page, `${种.名字.销售1} 的角色`, "市场管理");
+  // 单 3 起角色在「团队成员」段的右侧抽屉里改：点成员行 → 抽屉 [data-testid=member-drawer] → 角色框 aria-label「{名} 的角色」→ 保存 [data-set-id=member.drawer.save]
+  // 抽屉是 antd Drawer，挂在 body 下、不在 main 里，所以不用上面的 选（它只找 main 里的框），直接在抽屉里点
+  const 开抽屉 = async () => {
+    await page.goto("/settings?tab=members");
+    await 正文.locator(".member-table tr.ant-table-row", { hasText: 种.名字.销售1 }).locator("td").nth(2).click();
+    return page.getByTestId("member-drawer");
+  };
+  const 抽屉保存 = async (抽屉: Locator) => {
+    await 抽屉.locator('[data-set-id="member.drawer.save"]').click();
+    await expect(抽屉).toBeHidden();
+  };
+  let 抽屉 = await 开抽屉();
+  await 抽屉.getByRole("combobox", { name: `${种.名字.销售1} 的角色` }).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option[title=\"市场管理\"]").click();
+  await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales,marketing_mgr");
   await 看分配(true);
 
   await page.context().clearCookies();
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
-  await 正文.getByTestId(`org-member-${销售1.id}`).locator(".ant-select-selection-item", { hasText: "市场管理" })
-    .locator(".ant-select-selection-item-remove").click();
+  抽屉 = await 开抽屉();
+  await 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" }).locator(".ant-select-selection-item-remove").click();
+  await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales");
   await 看分配(false);
 });
