@@ -262,7 +262,7 @@
       "src/lib/project/lead-verify.ts": "9c1508c0a6deabe2",
       "src/lib/project/new-cust-assign.ts": "47404308327c83a0",
       "src/lib/project/nightly.ts": "af6e9dcb14d7fbae",
-      "src/lib/project/pool-owner.ts": "daa1d03deb810894",
+      "src/lib/project/pool-owner.ts": "c82dcae309408014",
       "src/lib/project/profile-receipts.ts": "443f3c52981dfd7e",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/research/actions.ts": "57272423d1690847",

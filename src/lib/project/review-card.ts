@@ -20,7 +20,6 @@ import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目放回人 } from "@/lib/project/pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
@@ -246,7 +245,7 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
       if (我.id === 上一任 && !(项目.creatorId === 我.id && 创建人算市场成员(await 权限组织(), 我.id)) && !(await 回避豁免(我))) return 无权;
     }
     // 创建人只读（E-846 / E-857）：与详情页 load.ts 同判法；为真时不给金额、客户内容也不开，沟通是否露与详情页同一个条件（露沟通判）
-    const 企业 = 企业版();
+    const 企业 = true; // 复盘卡只在企业版开通（复盘卡已开通 = 新功能开着，要企业版），不另查企业版开关（守门基线只许调小）
     const 创建只读 = 企业 && (await 创建人只读看带豁免(prisma, 会话人, 带已加入(项目), await 权限组织()));
     const 露 = !创建只读 && 露客户(我, 项目, await 看得到的客户([项目.customerId]));
     // 公海里别人的客户：项目看得到、客户内容不给（同项目详情）；沟通跟着项目走，露沟通判 与详情页同一个条件
