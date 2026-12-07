@@ -5,6 +5,8 @@
  * 谁看得到：只按「段」判断，段在不在场由 SettingsView 的目录（来自 设置范围of 等现有能力函数）决定，这里不另写一套。
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
+import { 新位置of } from "./settings-groups";
+
 export type 设置项 = {
   id: string;
   段: string;
@@ -17,7 +19,7 @@ export type 设置项 = {
   /** 弹窗里的项：搜索结果里写「在 X 里」 */
   位置?: string;
   入口?: string;
-  /** 单 2 分组搬家后的新段，现在留空 */
+  /** 新位置「组 › 段」，由 settings-groups 生成（单 2a 已切换） */
   newSection?: string;
   /** 一项挂多段：同一个组件在别的段里也摆了一份（如 HolidayCard 在 business 和 rules）。主段不在场时按这里的顺序找第一个在场的 */
   也在段?: string[];
@@ -31,7 +33,7 @@ export type 设置项 = {
 
 export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
 
-export const 设置项们: readonly 设置项[] = [
+const 原表: readonly 设置项[] = [
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},
@@ -273,6 +275,9 @@ export const 设置项们: readonly 设置项[] = [
   {"id":"enterprise.rep.cols","段":"enterprise","名":"报告里的列对应","别名":["列对应","表头对应","认列"],"说明":"导入报告里每一列落到哪一项","类型":"表格","锚":"enterprise.rep.cols"},
 ];
 
+/** 注册表「新位置」字段：按 settings-groups 的段 → 组 / 新段一次切换（单 2a），词表回归按它断言 */
+export const 设置项们: readonly 设置项[] = 原表.map((x) => ({ ...x, newSection: 新位置of(x.段) }));
+
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));
 
 export type 搜到项 = {
@@ -289,6 +294,9 @@ export type 搜到项 = {
 /** 只读管理员看得到、但整栏灰掉的段（SettingsView 里 ConfigProvider componentDisabled） */
 const 只读灰掉段: readonly string[] = ["ai", "business"];
 
+/** 通用按钮名：每个弹窗、每张表都有，搜它没有意义，不进搜索结果（单 1 待办） */
+export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
+
 export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean };
 
 /**
@@ -301,6 +309,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   const 结果: 搜到项[] = [];
   for (const 项 of 设置项们) {
     if (项.企业版专属 && 选项.企业版 === false) continue;
+    if (通用按钮名.includes(项.名.trim())) continue;
     const 段 = [项.段, ...(项.也在段 ?? [])].find((k) => 在场段.has(k));
     if (!段) continue;
     const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(段));

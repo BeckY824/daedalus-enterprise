@@ -1,0 +1,77 @@
+/**
+ * 设置页 6 组一组一页（单 2a）：旧 ?tab= 深链永久保留、逐条断言落点；注册表「新位置」；通用按钮名不进搜索。
+ */
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { 落点, 组们, 段新位置, 旧深链们, 新位置of } from "@/lib/enterprise/settings-groups";
+import { 设置项们, 搜设置, 通用按钮名, 只个人可见段 } from "@/lib/enterprise/settings-registry";
+
+const 全部段 = Object.keys(段新位置);
+const 源 = path.join(__dirname, "../src");
+function 走(dir: string, out: string[]) {
+  for (const n of fs.readdirSync(dir)) {
+    const p = path.join(dir, n);
+    if (fs.statSync(p).isDirectory()) 走(p, out); else if (/\.tsx?$/.test(n)) out.push(p);
+  }
+  return out;
+}
+
+describe("设置页 6 组一组一页", () => {
+  it("6 组，每个旧 key 都落在某一组，落点 = 它自己那段 + 所在组", () => {
+    expect(组们.map((g) => g.key)).toEqual(["me", "people", "lead", "project", "biz", "data"]);
+    expect(旧深链们.length).toBe(22);
+    for (const k of 旧深链们) {
+      const 点 = 落点(k, 全部段);
+      expect(点, k).toEqual({ 组: 段新位置[k].组, 段: k });
+      expect(组们.some((g) => g.key === 点!.组), k).toBe(true);
+    }
+  });
+
+  it("全仓 settings?tab= 的引用逐条断言落点", () => {
+    const 找到: { 文件: string; key: string }[] = [];
+    for (const f of 走(源, [])) {
+      const s = fs.readFileSync(f, "utf8");
+      for (const m of s.matchAll(/settings\?tab=([a-z_]+)/g)) 找到.push({ 文件: path.relative(源, f), key: m[1] });
+    }
+    expect(找到.length).toBeGreaterThanOrEqual(7);
+    const 期望: Record<string, string> = { enterprise: "data", org: "people", project: "project", ai: "biz" };
+    for (const { 文件, key } of 找到) {
+      const 点 = 落点(key, 全部段);
+      expect(点, `${文件} ?tab=${key}`).not.toBeNull();
+      expect(点!.段, 文件).toBe(key);
+      if (期望[key]) expect(点!.组, `${文件} ?tab=${key}`).toBe(期望[key]);
+    }
+  });
+
+  it("新组 key 也能当 ?tab=；不在场的段 / 不认的 key 落 null（调用方落到第一个可见组第一段）", () => {
+    expect(落点("data", 全部段)).toEqual({ 组: "data", 段: null });
+    expect(落点("org", 只个人可见段)).toBeNull();
+    expect(落点("switches", 只个人可见段)).toBeNull();
+    expect(落点("people", 只个人可见段)).toBeNull();
+    expect(落点("乱写", 全部段)).toBeNull();
+    expect(落点(null, 全部段)).toBeNull();
+    expect(落点("rules", 只个人可见段)).toEqual({ 组: "me", 段: "rules" });
+  });
+
+  it("注册表新位置：每条都有，路径 = 组 › 新段，与段表一致", () => {
+    for (const x of 设置项们) {
+      expect(x.newSection, x.id).toBe(新位置of(x.段));
+      expect(x.newSection, x.id).toMatch(/ › /);
+    }
+    expect(设置项们.find((x) => x.id === "ai.model")!.newSection).toBe("业务与 AI › AI 与录音点评");
+  });
+
+  it("跨组搜索：结果覆盖多组，点谁都能由段算出所在组", () => {
+    const 组集 = new Set(搜设置("线索", new Set(全部段)).map((h) => 段新位置[h.段].组));
+    expect(组集.size).toBeGreaterThan(1);
+  });
+
+  it("通用按钮名（取消 / 保存 / 确定 / 删除 …）不出现在搜索结果里", () => {
+    const 全 = new Set(全部段);
+    for (const w of ["取消", "保存", "确定", "删除", "编辑", "添加", "恢复"]) {
+      expect(通用按钮名).toContain(w);
+      expect(搜设置(w, 全).filter((h) => 通用按钮名.includes(h.项.名.trim())), w).toEqual([]);
+    }
+  });
+});

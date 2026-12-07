@@ -31,7 +31,7 @@ import SwitchesTab from "./SwitchesTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
-import { 落到哪一段 } from "@/lib/enterprise/settings-page";
+import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -263,31 +263,22 @@ export default function SettingsView({
     .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
   /**
-   * 分组：**「我自己的」和「整个团队的」分开**——这两件事的心理位置不一样。
-   * 顺序就是这里的顺序，不跟着上面那个数组走（那个数组是按谁先写的排的）。
-   * 没列进来的 key 会落到最后一组，加了新栏忘了分组也不会凭空消失。
+   * 6 组、一组一页（12-07 单 2a）：左栏列组，当前组底下展开它的段，正文只摆当前组的段。
+   * 组表和「段 → 组」在 lib/enterprise/settings-groups.ts；没有任何可见段的组不列。没列进组的段落到「我的」，不会凭空消失。
    */
-  /* 按「我要做什么」分组（原型 st.role，P-界面-46）：按登录身份给，不给切换 */
-  const 分组表: [string, string[]][] = 只个人
-    ? [
-        ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
-        ["带团队", ["quota"]],
-        ["线索分配", ["assign"]],
-        ["数据", ["trash", "audit", "blocks"]],
-        ["全公司规则", ["rules"]],
-      ]
-    : [
-        ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
-        ["团队与权限", ["switches", "members", "org"]],
-        ["线索和公海", ["recycle", "project"]],
-        ["业务与 AI", ["business", "ai"]],
-        ["数据", ["imports", "enterprise", "exports", "merges", "trash", "audit"]],
-      ];
+  const 段组 = (k: string) => 段新位置[k]?.组 ?? "me";
+  const 有的组 = 组们.filter((g) => 目录.some((x) => 段组(x.key) === g.key));
+  const 组内段 = (g: string) => 目录.filter((x) => 段组(x.key) === g);
 
   const 段们 = 目录.map((x) => x.key);
   const [高亮, set高亮] = useState<string | null>(null);
-  /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是第一段 */
-  const 当前 = 高亮 && 段们.includes(高亮) ? 高亮 : 落到哪一段(写明的栏, 段们) ?? 目录[0].key;
+  /** 当前打开哪一组：没点过就是 ?tab= 指的那组，再没有就是第一个可见组（B3：人人落「我的 › 个人资料」） */
+  const [选组, set选组] = useState<string | null>(null);
+  const 组默认 = 落点(写明的栏, 段们)?.组 ?? 有的组[0]?.key ?? "me";
+  const 当前组 = 选组 && 有的组.some((g) => g.key === 选组) ? 选组 : 组默认;
+  const 本组段 = 组内段(当前组);
+  /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
+  const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们)?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们)?.段) ? 落点(写明的栏, 段们)!.段! : 本组段[0]?.key);
   const 定时们 = useRef<number[]>([]);
   useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -299,6 +290,7 @@ export default function SettingsView({
   function 跳到(key: string, o: { 词?: string | null; 锚?: string; 闪?: boolean; 平滑?: boolean } = {}) {
     if (!段们.includes(key)) return;
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
+    set选组(段组(key));
     set高亮(key);
     锁到.current = Date.now() + 1000;
     我写的栏.current = key;
@@ -351,16 +343,19 @@ export default function SettingsView({
   /* ?tab= 进页、或页内别处软导航到 /settings?tab=xx 又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
-    const 落 = 落到哪一段(写明的栏, 段们);
+    const 点 = 落点(写明的栏, 段们);
+    const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;
-    // URL 变了要滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
+    // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
+    // 只写了组 key：切到那一组，停在页顶
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (点 && !点.段) set选组(点.组);
     if (落) 跳到(落);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 
   /* 往下滚时左目录高亮跟着变：看「视口上沿往下 35%」这条带里最靠前的段 */
-  const 段序 = 段们.join(",");
+  const 段序 = 本组段.map((x) => x.key).join(",");
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const 在带里 = new Set<string>();
@@ -387,14 +382,10 @@ export default function SettingsView({
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
   const 搜着去项 = (h: 搜到项) => 跳到(h.段, { 锚: h.项.锚, 闪: true });
   const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 闪 });
-  const 按组排 = (项们: typeof 目录): [string, typeof 目录][] =>
-    分组表
-      .map(([名, keys]) => [名, keys.map((k) => 项们.find((x) => x.key === k)).filter(Boolean)] as [string, typeof 目录])
-      .concat([["其它", 项们.filter((x) => !分组表.some(([, ks]) => ks.includes(x.key)))]])
-      .filter(([, 项]) => 项.length > 0);
-  const 分好组: [string, typeof 目录][] = 词 ? [["", 搜到的]] : 按组排(目录);
-  /** 正文里段的顺序 = 左目录不搜索时的分组顺序（所有段都在，不受搜索影响） */
-  const 段序表 = 按组排(目录).flatMap(([, 项]) => 项);
+  /** 搜索时左栏只列短名单；平时列 6 组，当前组底下展开它的段 */
+  const 分好组: [string, string, typeof 目录][] = 词 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
+  /** 正文只摆当前组的段（一组一页），顺序同左栏 */
+  const 段序表 = 本组段;
 
   return (
     <>
@@ -434,10 +425,20 @@ export default function SettingsView({
               <span>{栏名(h.项.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}{h.只能看 ? "（只能看）" : ""}{h.提示 ? ` · ${h.提示}` : ""}</span>
             </button>
           ))}
-          {分好组.map(([组名, 项]) => (
-            <div key={组名} className="set-nav-g">
-              {/* 搜索时不摆组标题：那时人要的是一份短名单，不是结构 */}
-              {!搜.trim() && <div className="set-nav-h">{组名}</div>}
+          {分好组.map(([组key, 组名, 项]) => (
+            <div key={组key || "搜"} className="set-nav-g" data-set-group={组key || undefined}>
+              {/* 搜索时不摆组：那时人要的是一份短名单，不是结构。组是切页按钮（一组一页） */}
+              {!搜.trim() && (
+                <button
+                  type="button"
+                  id={`set-grp-${组key}`}
+                  className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
+                  aria-current={组key === 当前组 ? "true" : undefined}
+                  onClick={() => { const 首 = 组内段(组key)[0]; if (首) 跳到(首.key); window.scrollTo?.({ top: 0 }); }}
+                >
+                  <b>{组名}</b>
+                </button>
+              )}
               {项.map((x) => (
             <button
               key={x.key}

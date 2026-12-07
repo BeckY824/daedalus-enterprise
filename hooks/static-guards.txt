@@ -45,3 +45,4 @@ tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts
 tests/settings-one-page.test.ts
 tests/settings-registry.test.ts
+tests/settings-groups.test.ts
