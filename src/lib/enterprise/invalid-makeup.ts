@@ -19,7 +19,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 
 /** 一个待用的补位：给谁、哪一刻退的名额、方向 */
-export type 补位行 = { userId: string; at: Date; line: string | null };
+export type 补位行 = { userId: string; at: Date; line: string | null; /** EntLeadMakeup.kind：空 = 判无效记的 */ kind?: string | null };
 type 库 = Pick<Prisma.TransactionClient, "entLeadMakeup">;
 
 /** 补位的方向和这次分配对得上：补位没记方向、这次没定方向（区域没填两条线都算）都算对得上 */
@@ -29,6 +29,8 @@ export const 线对得上 = (补: string | null, 这次: string | null | undefin
 const 待用 = { usedAt: null, voidAt: null } as const;
 /** 主动放弃（豁免）记的待补（EntLeadMakeup.kind，迁移 161）；空 = 判无效记的 */
 export const 放弃待补种类 = "giveup";
+/** 人工补（E-968：运营直接给某位销售记 1 条）的待补：用法同判无效待补，文案说「补发」 */
+export const 人工待补种类 = "manual";
 /** 项目被跨负责人并走记的待补（kind = merge-out，project-merge-request.ts / E-337:13）：被并走的原负责人记 1 个（自己新建、没占过名额的不记）；用法同判无效待补（优先补、补发不计数） */
 export const 并走待补种类 = "merge-out";
 /** 判无效记的那种（kind 空）：判无效记补位查重、恢复作废只看它 */
@@ -67,9 +69,9 @@ export async function 待用补位行(ids: readonly string[], db: 库 = prisma):
   const 行 = await db.entLeadMakeup.findMany({
     where: { userId: { in: [...ids] }, ...待用 },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { userId: true, createdAt: true, line: true },
+    select: { userId: true, createdAt: true, line: true, kind: true },
   });
-  return 行.map((r) => ({ userId: r.userId, at: r.createdAt, line: r.line }));
+  return 行.map((r) => ({ userId: r.userId, at: r.createdAt, line: r.line, kind: r.kind }));
 }
 
 /** 每人待补几条（「待补 N」显示用，不分方向）；没有的不在表里 */
