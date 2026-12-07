@@ -93,7 +93,9 @@ it("每人一组、先露 3 位，号码保护灰底加锁，附件「— ＋ �
     expect((await page.locator(".rec-contact-guard").allInnerTexts()).every(t => t === "已开启" || t === "已关闭")).toBe(true);
     expect((await page.getByRole("button", { name: "新增联系人" }).innerText()).trim()).toBe("新增");
     expect(await page.locator(".att-empty").count()).toBeGreaterThan(0);
-    expect(await page.getByRole("button", { name: /^展开没填的 \d+ 项$/ }).count()).toBe(1);
+    // 12-07 起联系人也只显已填项：客户资料卡 1 个「展开没填的」+ 有没填项的联系人各 1 个（contact-info-more）
+    expect(await page.locator(".rec-sec-more:not([data-testid])", { hasText: /^展开没填的 \d+ 项$/ }).count()).toBe(1);
+    expect(await page.getByTestId("contact-info-more").count()).toBe(2);
   } finally { await page.close(); }
 }, 60_000);
 

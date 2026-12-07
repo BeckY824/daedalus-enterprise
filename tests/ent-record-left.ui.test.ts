@@ -94,6 +94,9 @@ it("企业版：联系人一人一卡，电话 / 邮箱 / 微信都在；电话�
     expect(await cards.nth(1).getByRole("link").count()).toBe(0);
     expect(await cards.nth(1).getByRole("button", { name: /^复制/ }).count()).toBe(0);
     // 11-01 会议：未填一律写 —，悬停说没留联系方式
+    // 12-07 起联系人只显已填项：没填的收在卡内「展开没填的 N 项」里，点开才看到「联系方式 —」
+    expect(await cards.nth(2).innerText()).not.toMatch(/联系方式/);
+    await cards.nth(2).getByTestId("contact-info-more").click();
     expect(await cards.nth(2).innerText()).toMatch(/联系方式\s*—/);
     expect(await cards.nth(2).getByTitle("没留联系方式").count()).toBe(1);
     // E-260 客户没有电话：资料卡不摆电话格（客户电话那格有老值也不摆）；联系方式子表里的旺旺号摆出来，10-29 起叫「阿里国际站ID」
@@ -119,7 +122,8 @@ it("企业版：空字段收起、「展开没填的 N 项」能展开；没有�
     await page.waitForFunction(() => (window as unknown as { __改?: unknown[] }).__改?.length === 1);
     expect(await page.evaluate(() => (window as unknown as { __改: unknown[] }).__改)).toEqual([["a", "name", "客户A新名"]]);
     expect(await page.locator("[data-field='name']").innerText()).toMatch(/全称\s*客户A新名/);
-    const more = page.getByRole("button", { name: /展开没填的 \d+ 项/ });
+    // 12-07 起联系人卡里也有自己的「展开没填的」（data-testid=contact-info-more）；这里点的是客户资料卡那一个
+    const more = page.locator(".rec-sec-more:not([data-testid])", { hasText: /展开没填的 \d+ 项/ });
     await more.click();
     expect(await page.locator("[data-field='remark']").count()).toBe(1);
     await page.getByRole("button", { name: "收起没填的" }).click();
