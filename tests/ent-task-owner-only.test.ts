@@ -136,7 +136,7 @@ describe("卡头 N 只数自己的", () => {
   it("RecordView 卡头 N 走这个函数、page 给别人的待办标 他人", () => {
     const dir = path.resolve(__dirname, "../src/app/(app)/customers/[id]");
     expect(fs.readFileSync(path.join(dir, "RecordView.tsx"), "utf8")).toContain("计入待办数的待办(openTasks)");
-    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toMatch(/t\.ownerId !== me\.id \? \{ 他人: true \}/);
+    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toMatch(/t\.ownerId !== me\.id \? \{ 他人: true, 可操作: 我是系统管理员 \}/);
   });
 });
 

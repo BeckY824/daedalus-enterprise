@@ -530,7 +530,7 @@ export default async function CustomerDetailPage({
         dueHasTime: t.dueHasTime,
         done: t.done,
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
-        ...(企 && t.ownerId !== me.id ? { 他人: true } : {}),
+        ...(企 && t.ownerId !== me.id ? { 他人: true, 可操作: 我是系统管理员 } : {}),
       }))}
       plan={
         customer.plans[0]

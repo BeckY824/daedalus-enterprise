@@ -55,6 +55,9 @@ import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公�
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 同事待办挡 } from "@/lib/enterprise/plan-project-guard";
+import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
+import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
+import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -1920,7 +1923,7 @@ export type SaveContractResult =
  * 服务端**只照勾选的做**，一项不勾就一项不动。
  */
 export type 签约联动 = { 赢单: string[]; 完成计划: string[]; 完成待办: string[] };
-export type 签约联动结果 = { 赢单: number; 完成计划: number; 完成待办: number };
+export type 签约联动结果 = { 赢单: number; 完成计划: number; 完成待办: number; /** 勾了但是同事的、没动的待办条数（兜底过滤，弹窗已不列它们） */ 未动待办?: number };
 
 /** 登记签约弹窗要列的东西：这位客户进行中的商机、没完成的计划和待办 */
 export async function listContractLinks(customerId: string): Promise<{
@@ -1928,16 +1931,28 @@ export async function listContractLinks(customerId: string): Promise<{
   计划: { id: string; subject: string; plannedAt: string }[];
   待办: { id: string; title: string; dueAt: string | null }[];
 }> {
-  await requireUser();
+  const me = await requireUser();
   const [商机, 计划, 待办] = await Promise.all([
     prisma.opportunity.findMany({ where: { customerId, status: "OPEN" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, amount: true, stage: true, ...带币种.商机 } }),
-    prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true } }),
-    prisma.task.findMany({ where: { customerId, done: false }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, select: { id: true, title: true, dueAt: true, dueOn: true } }),
+    prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, ownerId: true, projectId: true } }),
+    prisma.task.findMany({ where: { customerId, done: false }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, select: { id: true, title: true, dueAt: true, dueOn: true, ownerId: true } }),
   ]);
+  // 企业版只用项目：同事的待办 / 计划客户页对我藏着，弹窗里也不列（列了勾上也完成不了，saveContract 会静默滤掉）
+  let 计划们 = 计划;
+  let 待办们 = 待办;
+  if (await 企业版只用项目()) {
+    const org = await 权限组织();
+    if (!(org && 是系统管理员(me, org))) 待办们 = 待办.filter((t) => t.ownerId === me.id);
+    if (计划.some((p) => p.ownerId !== me.id)) {
+      const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true } });
+      const 藏 = 藏无项目of(org, me, 客户?.salesOwnerId, []);
+      计划们 = 滤同事项目计划(计划, await 客户页可见项目ids(me, customerId), me.id, 藏).留下;
+    }
+  }
   return {
     商机: 商机.map(({ money: _m, ...o }) => ({ ...o, currency: 商机币种({ money: _m }) })),
-    计划: 计划.map((x) => ({ ...x, plannedAt: scheduleValue(x.plannedAt, x.plannedOn)! })),
-    待办: 待办.map((x) => ({ ...x, dueAt: scheduleValue(x.dueAt, x.dueOn) })),
+    计划: 计划们.map(({ ownerId: _o, projectId: _p, ...x }) => ({ ...x, plannedAt: scheduleValue(x.plannedAt, x.plannedOn)! })),
+    待办: 待办们.map(({ ownerId: _o, ...x }) => ({ ...x, dueAt: scheduleValue(x.dueAt, x.dueOn) })),
   };
 }
 
@@ -2004,9 +2019,11 @@ export async function saveContract(input: {
     */
     // 顺手完成的待办：客户页对负责人藏起来的同事待办不许顺带完成（E-925 / E-927），事务外先过一遍
     let 联动用 = input.联动;
+    let 未动待办 = 0;
     if (!input.id && 联动用?.完成待办?.length) { // 同事待办挡 自己判企业版只用项目，不是就放行
       const 可勾: string[] = [];
       for (const tid of 联动用.完成待办) if (!(await 同事待办挡(me, tid))) 可勾.push(tid);
+      未动待办 = 联动用.完成待办.length - 可勾.length;
       联动用 = { ...联动用, 完成待办: 可勾 };
     }
     const 落库 = await 查完再写(async (tx): Promise<{ duplicate: ContractDuplicate } | { 签约id: string; 币: string; 收尾?: Awaited<ReturnType<typeof 签约收尾>> }> => {
@@ -2074,7 +2091,7 @@ export async function saveContract(input: {
   
     // 留痕仍为旁路：只在事务提交后写，失败的签约不会留下成功日志。
     for (const 日志 of 收尾?.日志 ?? []) await recordAudit(日志);
-    const 联动 = 收尾?.结果;
+    const 联动 = 收尾?.结果 ? { ...收尾.结果, ...(未动待办 ? { 未动待办 } : {}) } : undefined;
     if (联动) for (const path of ["/follow-ups/plans", "/dashboard"]) revalidatePath(path);
 
     revalidateCustomer(input.customerId);

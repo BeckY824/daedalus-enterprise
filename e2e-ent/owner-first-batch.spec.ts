@@ -396,11 +396,10 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   const 甲拦 = await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } });
   expect(甲拦.done).toBe(false);
   expect(甲拦.ownerId).toBe(市场乙.id);
-  // 计划页「全部成员」列表代码现状没套隐藏（只有 AI 查数套了），列得出来，但点完成被服务端 同事项目计划挡 拦：库里仍未完成
+  // 计划页同口径（单 B）：客户负责人的计划页里没有市场留下的计划，也没有「全部成员」；库里的计划仍未完成
   await page.goto("/follow-ups/plans");
-  await 正文.getByText("全部成员", { exact: true }).click();
-  await 正文.getByRole("button", { name: `完成 市场二${后缀}计划` }).click();
-  await expect(page.getByText("这条计划是同事的，你看不到它，不能改、删、完成它").first()).toBeVisible();
+  await expect(正文.getByText(`市场二${后缀}计划`)).toHaveCount(0);
+  await expect(正文.getByText("全部成员", { exact: true })).toHaveCount(0);
   expect((await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(false);
 });
 

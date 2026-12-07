@@ -1,6 +1,9 @@
 "use server";
 
-import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 客户跟进可见条件, 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
+import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
+import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
@@ -181,8 +184,8 @@ async function 生成简报(input: {
       contracts: { select: { amount: true, signedAt: true, ...带币种.签约 } },
       // 外贸档案（2026-10-05）：简报里写国家和来源
       extra: { select: { country: true, source: true } },
-      tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } } },
-      plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true } },
+      tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true, ownerId: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } } },
+      plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, ownerId: true, projectId: true } },
       followUps: {
         ...(可见跟进 ? { where: 可见跟进 } : {}),
         orderBy: { occurredAt: "desc" },
@@ -201,6 +204,14 @@ async function 生成简报(input: {
     },
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
+  // 企业版只用项目：同事的待办 / 计划客户页对我藏着，简报不能把标题写进 prompt 再说出来（同客户页的 滤同事项目计划 / 藏无项目of）
+  if (await 企业版只用项目()) {
+    const 藏无项目 = 藏无项目of(await 权限组织(), user, customer.salesOwnerId, []);
+    if (藏无项目) customer.tasks = customer.tasks.filter((t) => t.ownerId === user.id);
+    if (customer.plans.some((p) => p.ownerId !== user.id)) {
+      customer.plans = 滤同事项目计划(customer.plans, await 客户页可见项目ids(user, input.customerId), user.id, 藏无项目).留下;
+    }
+  }
   if (customer.followUps.length === 0) {
     return { ok: false, error: `该${b.customer}还没有任何沟通记录，暂时没有可提炼的内容` };
   }

@@ -34,7 +34,7 @@ import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
-import { 客户跟进可见条件, 跨客户跟进可见条件, 跨客户计划可见条件, 计划项目被省略, 计划项目省略话 } from "../enterprise/customer-follow-feed";
+import { 客户跟进可见条件, 跨客户跟进可见条件, 跨客户计划可见条件, 跨客户待办可见条件, 计划项目被省略, 计划项目省略话 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
@@ -1304,6 +1304,11 @@ export const TOOLS: Tool[] = [
         const 可见计划 = await 跨客户计划可见条件(await 读我(ctx.userId));
         if (可见计划) where = { AND: [where, 可见计划] };
         if (可见计划 && 计划项目被省略.has(可见计划)) 计划省略话 = `；${计划项目省略话}`;
+      }
+      // 任务（待办）同口径：客户转给新负责人后，同事留下的待办对客户负责人藏起；计数、分组、取行共用这个 where；不是企业版只用项目 / 不用藏 = null 不变
+      if (规格.表 === "任务") {
+        const 可见待办 = await 跨客户待办可见条件(await 读我(ctx.userId));
+        if (可见待办) where = { AND: [where, 可见待办] };
       }
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
