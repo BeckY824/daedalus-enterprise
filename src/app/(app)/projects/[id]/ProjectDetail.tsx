@@ -967,6 +967,8 @@ export default function ProjectDetail({
    * 还差必填 → 开框就地补齐再推（和看板拖动缺必填同一个 ProjectFillRequired）；谁都不能缺着推（客户 11-19 定稿）
    */
   const 要先补齐 = !!p.必填?.还差?.length || !!完成到?.result;
+  // 补填框开着时不换成普通按钮：保存后刷新让「还差」变空，按钮一换、框里的组件被卸，等刷新后推进的那一步就没人调了（12-07 3703 实操：要点第二次）
+  const 走补填框 = 要先补齐 || 头部框 === "完成";
   /** 「完成节点」为什么点不了（缺必填不算：点了在框里列出来）；undefined = 能点 */
   const 完成不了 = 动不了 ?? (p.result ? "项目已经有结局，先改回某个进程" : 下 ? 往前不了 : undefined);
   /** 「完成节点」灰着正是因为 不给推（不是等复核、改不了节点这些先拦下的）→ 必填齐了那句写明该谁点 */
@@ -1262,7 +1264,7 @@ export default function ProjectDetail({
           ? 灰着(改回灰, <Button disabled={忙 || !!改回灰} onClick={() => set头部框("推进")}>改回进程</Button>)
           : (
             <Space.Compact className="split-btn split-success">
-              {灰着(完成灰, 要先补齐 ? (
+              {灰着(完成灰, 走补填框 ? (
                 // dt.stage：还差必填 → 从「完成节点」下面长出补填小框（不再开大框），就地补齐再推。
                 // 内容推迟到弹出时才画（content 给函数）：补填框用到的几样在下面才定义。点外面、Esc 收起，填过的留草稿
                 <Popover
