@@ -30,6 +30,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, false),
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  quiet_hours: 值(true, true, true),
   node_advance: 值(false, true, true), // 范围（新建 / 全部）不在开关里，阶段 3 应用时另定
   first_two: 值(false, false, true),
   record_only: 值(false, true, true),
