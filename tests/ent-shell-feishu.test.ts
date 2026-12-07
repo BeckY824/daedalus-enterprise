@@ -55,7 +55,7 @@ describe("设置入口位置（AppShell 结构）", () => {
 });
 
 describe("外壳配色变量", () => {
-  const 变量们 = ["--shell-rail-bg", "--shell-gap-bg", "--shell-nav-hover", "--shell-nav-on-bg", "--shell-nav-on-fg", "--shell-nav-radius", "--shell-pane-bg", "--shell-pane-on-bg", "--shell-card-bg", "--shell-card-radius", "--shell-card-gap"];
+  const 变量们 = ["--shell-rail-bg", "--shell-gap-bg", "--shell-nav-hover", "--shell-nav-on-bg", "--shell-nav-on-fg", "--shell-pane-bg", "--shell-pane-on-bg", "--shell-card-bg", "--shell-card-gap"];
   it("globals.css 都有定义", () => {
     const css = 读("src/app/globals.css");
     for (const v of 变量们) expect(css, v).toMatch(new RegExp(`${v}:`));

@@ -161,11 +161,9 @@
   --shell-nav-hover: color-mix(in srgb, var(--ink) 6%, transparent);   /* 左栏导航项悬停：浅灰 */
   --shell-nav-on-bg: var(--brand-bg);  /* 左栏选中项：浅蓝块 */
   --shell-nav-on-fg: var(--brand);     /* 左栏选中项的字和图标：主色 */
-  --shell-nav-radius: 8px;             /* 左栏导航项、选中块圆角 */
   --shell-pane-bg: var(--panel);       /* 中栏底：白 */
   --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
   --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
-  --shell-card-radius: 12px;           /* 首页正文白卡圆角 */
   --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙 */
   --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
   /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
@@ -3419,28 +3417,9 @@ button.ais-hd-b { cursor: pointer; }
 /* ---------- 设置：左目录 ----------
    五项里有两项只有管理员看得到，横着排页签时两种人看到的宽度都不一样；
    竖着排还能给每项留一句说明——只有名字的话，「业务配置」是个谜。 */
-/* max-width：直接打开 /settings 是整页，外接屏上表单 380 宽、白卡片却拉满一千多；和浮层（.setm-box 1040）一样宽 */
+/* max-width：直接打开 /settings 是整页，外接屏上表单 380 宽、白卡片却拉满一千多 */
 .set { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s5); align-items: start; max-width: 1040px; }
 .set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--s4); }
-/* ── 设置浮层 ──────────────────────────────────────────
-   设置不是一页，是一层：盖在你正看的东西上面，关掉回到原处。
-   照 Claude / Codex 桌面端那样。装它的是拦截路由，地址仍然是 /settings。 */
-.setm { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: center; justify-content: center;
-  padding: 40px 24px; background: rgba(17, 24, 39, 0.28); }
-/* **高度是定的，不是跟着内容长的**：原来切到「业务配置」「桌面端」这种长栏时，
-   整层会当场蹿高一截——人看到的是"弹窗自己放大了"。窗口就该是一个固定的框，
-   内容多了在框里滚。760 是这个框的上限，小窗口时让出上下各 40。 */
-.setm-box { position: relative; width: min(1040px, 100%); height: min(760px, calc(100vh - 80px));
-  display: flex; flex-direction: column; background: var(--page-bg); border: 1px solid var(--line);
-  border-radius: 14px; box-shadow: 0 24px 60px rgba(17, 24, 39, 0.18); overflow: hidden; }
-.setm-scroll { overflow: auto; padding: var(--s5); }
-.setm-x { position: absolute; top: 14px; right: 14px; z-index: 1; width: 32px; height: 32px; border: 0; border-radius: 8px;
-  background: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.setm-x:hover { background: var(--hover); color: var(--ink); }
-.setm-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-/* 浮层里不再重复画一遍页头的大标题——它自己就有身份（aria-label + 那个关闭键） */
-.setm-scroll .page-head { margin-bottom: var(--s4); }
 
 /* 设置里的搜索框。项数到八个之后，「我知道那个开关叫什么、但不知道在哪一栏」才是最常见的一次来访 */
 .set-search { width: 100%; margin-bottom: 10px; padding: 7px 10px; font: inherit; font-size: var(--fs-note);
@@ -3477,11 +3456,6 @@ button.ais-hd-b { cursor: pointer; }
   /* 窄屏下目录压到正文上面，**仍然是单列**——横过来会变成一排挤不下的页签 */
   .set { grid-template-columns: minmax(0, 1fr); }
   .set-nav { position: static; }
-  /* 手机上浮层铺满（11-21 用户截图：390 宽时浮层四周留白 + 滚动区 + 白卡 + antd 卡片层层内边距，组织规则说明挤成 150 宽一窄列）：
-     浮层不再四周留 24px，滚动区、白卡、卡片内边距都收一档 */
-  .setm { padding: 0; }
-  .setm-box { width: 100%; height: 100%; border-radius: 0; border: 0; }
-  .setm-scroll { padding: var(--s4) var(--s3); }
   .set-body { padding: var(--s3); }
   .set-body .ant-card-head { padding: 0 var(--s3); }
   .set-body .ant-card-body { padding: var(--s3); }
@@ -3618,7 +3592,7 @@ button.ais-hd-b { cursor: pointer; }
    它们按下去只变底色。 */
 .press, .rail-item, .rail-fb, .pane-ib, .pane-chip, .rec-chip, .cli-tool, .cli-send, .cli-ic,
 .cli-q, .cli-sugg, .cli-cmd, .mp-btn, .prop-ok, .prop-no, .bill-plan, .set-nav-i, .cmdk-row,
-.setm-x, .list-sel-x, .plan-switch, .rail-user {
+.list-sel-x, .plan-switch, .rail-user {
   transition:
     scale var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease),
@@ -3633,13 +3607,13 @@ button.ais-hd-b { cursor: pointer; }
    **这一条必须在下面那几条 :active 前面**：同样的选择器分量，后写的赢——按下那一档（--t-press）要压过它 */
 .press:hover, .rail-item:hover, .rail-fb:hover, .pane-ib:hover, .pane-chip:hover, .rec-chip:hover, .cli-tool:hover, .cli-send:hover, .cli-ic:hover,
 .cli-q:hover, .cli-sugg:hover, .cli-cmd:hover, .mp-btn:hover, .prop-ok:hover, .prop-no:hover, .bill-plan:hover, .set-nav-i:hover, .cmdk-row:hover,
-.setm-x:hover, .list-sel-x:hover, .plan-switch:hover, .rail-user:hover {
+.list-sel-x:hover, .plan-switch:hover, .rail-user:hover {
   transition-duration: var(--t-fast), var(--t-fast), 0s, 0s, 0s, var(--t-fast);
 }
 .press:active, .rail-fb:active, .pane-ib:active, .pane-chip:active, .rec-chip:active,
 .cli-tool:active, .cli-send:active, .cli-ic:active, .cli-q:active, .cli-sugg:active,
 .cli-cmd:active, .mp-btn:active, .prop-ok:not(:disabled):active, .prop-no:active,
-.setm-x:active, .list-sel-x:active, .plan-switch:active, .rail-up:not(.busy):active {
+.list-sel-x:active, .plan-switch:active, .rail-up:not(.busy):active {
   scale: 0.92;
   transition-duration: var(--t-press);
 }
@@ -3653,10 +3627,10 @@ button.ais-hd-b { cursor: pointer; }
 }
 /* 图标自己再涨一点点：指上去它是活的，但整块底色不必跟着变重 */
 .rail-fb:hover > svg, .pane-ib:hover > .anticon, .cli-tool:hover > .anticon,
-.cli-ic:hover > .anticon, .setm-x:hover > .anticon, .rail-item:hover > .anticon {
+.cli-ic:hover > .anticon, .rail-item:hover > .anticon {
   scale: 1.08;
 }
-.rail-fb > svg, .pane-ib > .anticon, .cli-tool > .anticon, .cli-ic > .anticon, .setm-x > .anticon,
+.rail-fb > svg, .pane-ib > .anticon, .cli-tool > .anticon, .cli-ic > .anticon,
 .rail-item > .anticon {
   transition: scale var(--t) var(--ease);
 }
@@ -7316,12 +7290,12 @@ button.proj-miss-chip { cursor: pointer; }
 /* ---------- 外壳配色（12-07 参考飞书桌面端消息页；变量见 :root 的 --shell-*，暗黑见 dark.css）----------
    只改颜色和圆角：导航项文字、顺序、图标、内容都不动。手机顶栏（.m-top）不在这一档 */
 :root:root .rail { background: var(--shell-rail-bg); border-right-color: transparent; --nav-on-bg: var(--shell-nav-on-bg); --nav-on-fg: var(--shell-nav-on-fg); }
-:root:root .rail :is(.rail-item, .rail-on-bg, .rail-fav-i) { border-radius: var(--shell-nav-radius); }
+:root:root .rail :is(.rail-item, .rail-on-bg, .rail-fav-i) { border-radius: var(--r-ctl); }
 :root:root .rail .rail-item:not(:has(> .nav-pend)):hover { background: var(--shell-nav-hover); color: var(--ink); }
 :root:root:not([data-mode="dark"]) .rail :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) { box-shadow: none; }
 :root:root .pane { background: var(--shell-pane-bg); --nav-on-bg: var(--shell-pane-on-bg); }
 :root:root .pane .chat-row.on, :root:root .pane .chat-row.on:hover { background: var(--shell-pane-on-bg); }
 /* 首页正文：白色大圆角面板浮在浅底上（只首页驾驶舱，别的页照旧铺满） */
 :root:root .shell:has(.cli-ck) { background: var(--shell-gap-bg); }
-:root:root .shell:has(.cli-ck) > .main { margin: var(--shell-card-gap); background: var(--shell-card-bg); border-radius: var(--shell-card-radius); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+:root:root .shell:has(.cli-ck) > .main { margin: var(--shell-card-gap); background: var(--shell-card-bg); border-radius: var(--r-card); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
 :root:root .shell:has(.cli-ck) > .main:has(.cli-paper) { height: calc(100dvh - 2 * var(--shell-card-gap)); }

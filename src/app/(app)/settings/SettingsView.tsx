@@ -118,7 +118,7 @@ function 找卡(容器: HTMLElement, 词: string): HTMLElement | null {
  * 滚近了（或被点中 / 搜中 / ?tab= 指到）才挂真内容，挂上后不再卸（卸了会丢没存的编辑）。
  * 没有 IntersectionObserver（测试环境、极老浏览器）直接全挂。
  */
-function 懒段({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: number; children: React.ReactNode }) {
+function LazySeg({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: number; children: React.ReactNode }) {
   const [挂, set挂] = useState(() => typeof IntersectionObserver === "undefined");
   const 框 = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -129,7 +129,8 @@ function 懒段({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: 
     return () => io.disconnect();
   }, [挂, 强]);
   if (挂 || 强) return <>{children}</>;
-  return <div ref={框} className="set-sec-ph" aria-busy="true" style={{ minHeight: 最小高 }}>正在加载…</div>;
+  const 样: React.CSSProperties = { minHeight: 最小高 };
+  return <div ref={框} className="set-sec-ph" aria-busy="true" style={样}>正在加载…</div>;
 }
 
 /** 亮一下：去掉再加回去，连按两次也能重放；到点摘掉。减弱动态时样式里不放动画（settings.css） */
@@ -229,6 +230,8 @@ export default function SettingsView({
   const [搜, set搜] = useState("");
   /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
   const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
+  /** 开关总览的「在 X 里看」要调下面的 跳到，它在目录之后才定义：经 ref 转一手 */
+  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
   const 写明的栏 = useSearchParams().get("tab");
@@ -277,7 +280,7 @@ export default function SettingsView({
     */
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
-        跳到(key, { 词: 找, 闪: true });
+        跳到Ref.current?.(key, { 词: 找, 闪: true });
       }} />
     ) }] : []),
   ]
@@ -358,11 +361,15 @@ export default function SettingsView({
     });
   }
 
+  useEffect(() => { 跳到Ref.current = 跳到; });
+
   /* ?tab= 进页、或页内别处软导航到 /settings?tab=xx 又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
     const 落 = 落到哪一段(写明的栏, 段们);
     我写的栏.current = 写明的栏;
+    // URL 变了要滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (落) 跳到(落);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
@@ -470,7 +477,7 @@ export default function SettingsView({
             <section key={x.key} id={x.key} data-set-sec={x.key} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
-              <懒段 强={强挂.has(x.key)}>{x.children}</懒段>
+              <LazySeg 强={强挂.has(x.key)}>{x.children}</LazySeg>
             </section>
           ))}
         </div>
