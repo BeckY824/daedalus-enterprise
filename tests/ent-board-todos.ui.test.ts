@@ -292,7 +292,7 @@ for (const 宽 of [1280, 375]) {
   });
 }
 
-it("公海客户上自己名下的待办：行首没有勾（服务端一律先领取再改）；别的行照旧有勾", async () => {
+it("P-公海-36 公海客户上自己名下的待办：行首没有勾（服务端一律先领取再改）；别的行照旧有勾", async () => {
   const { page, errors } = await 打开({ 公海: true, 行数: 6 });
   expect(await page.getByRole("checkbox").count()).toBe(4);
   expect(await page.getByRole("checkbox", { name: /^完成「第0条/ }).count()).toBe(0);

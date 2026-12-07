@@ -24,7 +24,7 @@ const 起 = 京(`${周一} 10:00`);
 const 分 = 60_000;
 const 后 = (n: number, 从: Date = 起) => new Date(从.getTime() + n * 分);
 
-describe("E-1006 创建人代判（库级）", () => {
+describe("P-线索-07 E-1006 创建人代判（库级）", () => {
   let 老板: 人, 总管: 人, 市管: 人, 市员: 人, 乙: 人, 销管: 人;
   let 客户: string;
 
