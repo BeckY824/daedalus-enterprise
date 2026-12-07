@@ -2920,7 +2920,7 @@ button.ais-hd-b { cursor: pointer; }
 }
 @media (min-width: 768px) and (max-width: 1199px) {
   .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px !important; }
-  .list-bar > .ant-space > .ant-space-item > .ant-select { width: auto !important; min-width: 96px; max-width: 132px; }
+  .list-bar > .ant-space > .ant-space-item > .ant-select { min-width: 96px; max-width: 132px; }
   /* 渠道页两层后多一个「主渠道」下拉，搜索框再收一点留余量（选了长主渠道名也不折行）；
      筛选行最左多一颗「列表 / 看板」（11-12）：搜索框同样收到 140，1024 宽（正文 752）筛选行和「列」仍一行 */
   :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
@@ -3741,7 +3741,7 @@ button.ais-hd-b { cursor: pointer; }
 
 /* Segmented（数据页那三段、商机的管道/列表）：滑块用我们这条曲线。
    它自带的那条更软，同屏两种曲线会显得不是一套东西 */
-.ant-segmented-thumb, .ant-segmented-item-label { transition-timing-function: var(--ease) !important; transition-duration: var(--t) !important; }
+@media (prefers-reduced-motion: no-preference) { .ant-segmented-thumb, .ant-segmented-item-label { transition-timing-function: var(--ease) !important; transition-duration: var(--t) !important; } }
 
 
 /* ── 确认与反馈（PR5a）：就地确认 / 长按确认 / 后果框 / 撤销条 / 保存按钮 ──────────────
@@ -7332,7 +7332,7 @@ button.proj-miss-chip { cursor: pointer; }
 .seg-pill-i[aria-selected="true"] { color: var(--ink); font-weight: 600; }
 .seg-pill-i:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .seg-pill-i:hover:not([aria-selected="true"]) { color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none; } }
 
 /* ---------- 白色模块（12-07 用户：其余页面继承首页的白色圆角板块；先从客户页、客户详情页做起）----------
    .wmod = 首页白卡那一套：白底（--shell-card-bg）、圆角 --r-pop、无描边、无阴影；外面是页面底色 --shell-gap-bg（同左导航）。
