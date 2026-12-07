@@ -191,7 +191,7 @@ describe("顺手完成计划、撤销记一笔：同事项目计划也拦（审�
     const r2 = await 以(销售A, () => 撤销记一笔({ customerId: 甲, 跟进id: 本人记的二, 计划id: 原计划, 下次计划id: A下次 }));
     expect(r2.ok).toBe(true);
     expect(await 存在(A下次)).toBe(false);
-    void r;
+    expect(r.ok).toBe(true);
   });
 });
 
