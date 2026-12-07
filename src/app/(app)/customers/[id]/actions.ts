@@ -1191,13 +1191,18 @@ export async function detachContact(id: string) {
 export async function undoDetachContact(id: string, 原来是关键: boolean) {
   try {
     const me = await requireUser();
-    const u = await prisma.unassignedContact.findUnique({ where: { id } });
+    const u = await 看全部(() => prisma.unassignedContact.findUnique({ where: { id } }));
     if (!u) return { ok: true as const };
+    // 先过权限挡再看客户在不在：没权限的人（市场 / 渠道运营）拿 403，不因客户不在而回 400
+    if (u.fromCustomerId) {
+      const 挡 = await 客户事项挡(me, u.fromCustomerId);
+      if (挡) return { ok: false as const, error: 挡 };
+    }
+    // 看全部读到的行不都是自己拆出的：不是自己拆出的这条，不写库、静默成功
+    if (u.ownerId && u.ownerId !== me.id) return { ok: true as const };
     if (!u.fromCustomerId || !(await prisma.customer.findUnique({ where: { id: u.fromCustomerId }, select: { id: true } }))) {
       return { ok: false as const, error: "原来那位客户已经不在了，撤不回去" };
     }
-    const 挡 = await 客户事项挡(me, u.fromCustomerId);
-    if (挡) return { ok: false as const, error: 挡 };
     await prisma.$transaction((tx) => 挂上(tx, u, u.fromCustomerId!, u.wasPrimary ?? 原来是关键));
     await recordAudit({
       user: me, action: "update", entity: "Contact", entityId: id,
