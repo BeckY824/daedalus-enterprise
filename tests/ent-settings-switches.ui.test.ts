@@ -146,8 +146,9 @@ it("拨开关先弹后果框，取消不调；超时回收先数个数；持有�
     const 持有 = page.getByTestId("sw-card-hold_cap");
     expect(await 持有.innerText()).toContain("默认 999 = 不限");
     expect(await 持有.locator("input").count()).toBe(0);
-    expect(await page.locator(".sw-row", { hasText: "项目持有上限" }).innerText()).toContain("开 · 不限");
-    expect(await page.locator(".sw-row", { hasText: "字段权限" }).innerText()).toContain("开 · 表没改过");
+    expect(await page.locator(".sw-row", { hasText: "项目持有上限" }).innerText()).toContain("不限");
+    expect(await page.getByTestId("sw-mini-hold_cap").getAttribute("class"), "总览一行是小滑动开关、开着").toContain("is-on");
+    expect(await page.locator(".sw-row", { hasText: "字段权限" }).innerText()).toContain("表没改过");
     // 超时回收、客户回收留红色提示
     expect(await page.locator(".sw-risk").count()).toBe(2);
   } finally { await page.close(); }

@@ -9,6 +9,7 @@ import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
+import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -408,6 +409,9 @@ async function 撤回连带项目(tx: Prisma.TransactionClient, 客户们: strin
  */
 export async function 领取(ids: string[], 带待办?: boolean, 项目ids: string[] = []): Promise<公海结果> {
   const me = await requireUser();
+  // E-926 第 2 题：回收次数已满时，设置里关了「暂停期间能自己去公海领」的，本人领取也停
+  const 自领停 = await 公海自领问题(me.id);
+  if (自领停) return { ok: false, error: 自领停 };
   const b = await getBusiness();
   const 项目们 = Array.isArray(项目ids) ? [...new Set(项目ids.filter((x): x is string => typeof x === "string" && !!x))] : [];
   // 只勾了项目行：同 领取公海项目们（一个事务、整批核持有上限）
