@@ -64,7 +64,9 @@ async function 读或记生效时刻(key: string, 现在: Date): Promise<Date> {
       await prisma.setting.create({ data: { key, value: JSON.stringify(现在.toISOString()) } });
       invalidateSettingsCache();
       return 现在;
-    } catch {
+    } catch (err) {
+      // 只认「别人先建了」（唯一键冲突 P2002）；其余错误照常抛，不悄悄按现在算
+      if ((err as { code?: string })?.code !== "P2002") throw err;
       invalidateSettingsCache();
       v = await getSetting<unknown>(key);
     }
@@ -161,10 +163,10 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       orderBy: { createdAt: "desc" },
       take: 上限,
     }));
-    // 近分配的项目 id 可能很多：分段查，和上面的合并去重、按建于倒序、仍封顶 上限
+    // 近分配的项目 id 可能很多：分段查，和上面的合并去重；两段各自已封顶 上限，合并后不再截（按建于截会把刚换手的老线索截掉）
     const 近分配项目 = await 看全部(() => 分段查(近分配.map((a) => a.projectId!), (段) => prisma.project.findMany({ where: { ...项目条件, AND: [初判条件, { id: { in: 段 } }] }, select: 初判选 })));
     const 初判们 = [...new Map([...初判前, ...近分配项目].map((p) => [p.id, p])).values()]
-      .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime()).slice(0, 上限);
+      .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime());
     const 换手们 = await 换手时刻们(初判们.map((p) => p.id));
     if (!行们.length && !初判们.length) return 明细;
     return await 在一轮里(async (轮) => {
