@@ -68,4 +68,16 @@ describe("新建客户保存：点过「不是」后不再被事务内同号检�
     expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
     await 等通知推完();
   });
+  it("点过的只放行点过的那位：另一位同事客户只在电话格带同号、没点过 → 仍拦", async () => {
+    const 乙 = await prisma.customer.create({ data: { name: "编的客户乙", phone: 号码, salesOwnerId: 负责人 } });
+    const 交 = { name: "编的新客户", phone: 号码, followStatus: "待跟进", 企业资料: { bizLine: "内贸" }, decisionStatus: "了解中", salesOwnerId: 录入人, channelId: 渠道, 企业号码: { 类型: "手机号", 值: 号码 } } as never;
+    const 验 = 验号码("手机号", 号码);
+    if (!验.ok) throw new Error("号码不合格");
+    const 卡 = await 号码撞上(录入人, null, { 类型: "手机号" as const, 值: 验.值, 键: 验.键 });
+    expect(await 确认重复咨询(卡!.撞号id!, false, "不是同一家，只是同号")).toMatchObject({ ok: true });
+    const r = await saveCustomer(交);
+    expect(r).not.toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(0);
+    expect(乙.id).toBeTruthy();
+  });
 });

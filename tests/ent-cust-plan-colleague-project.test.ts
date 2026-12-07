@@ -27,8 +27,9 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 在推项目条件 } from "@/lib/project/active";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
-import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 滤同事项目计划, 数同事在推项目的计划 } from "@/lib/enterprise/plan-owner-view";
 
 
 const 销售A = "cplan_a";
@@ -40,10 +41,11 @@ const 市场 = "cplan_mkt";
 let 甲: string;
 let A项目: string;
 let B项目: string;
+const 基准 = Date.now(); // 计划时间 = 基准 + 偏移，不写死日历日期
 const 计划: Record<string, string> = {};
 
 async function 排(subject: string, ownerId: string, projectId: string | null, 天: number) {
-  计划[subject] = (await raw.followPlan.create({ data: { customerId: 甲, ownerId, subject, method: "PHONE", plannedAt: new Date(Date.UTC(2099, 0, 1 + 天)), projectId } })).id;
+  计划[subject] = (await raw.followPlan.create({ data: { customerId: 甲, ownerId, subject, method: "PHONE", plannedAt: new Date(基准 + (365 + 天) * 864e5), projectId } })).id;
 }
 /** 页面的做法：看得到的项目 id（第三样）+ 滤；取 20 条按计划时间 */
 async function 页(me: { id: string; role?: string }) {
@@ -125,6 +127,17 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     const { 留下, 隐藏数 } = 滤同事项目计划([{ ownerId: 销售B, projectId: B项目 }], new Set<string>(), 销售B);
     expect(留下).toHaveLength(1);
     expect(隐藏数).toBe(0);
+  });
+  it("隐藏数只数还在推的同事项目：已结束 / 在公海里的同事项目上的计划不数", async () => {
+    const 结束 = (await raw.project.create({ data: { name: "QA-B已结束项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B, result: "流失" } })).id;
+    const 公海 = (await raw.project.create({ data: { name: "QA-B公海项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B, pooledAt: new Date(基准) } })).id;
+    await 排("B已结束项目计划", 销售B, 结束, 5);
+    await 排("B公海项目计划", 销售B, 公海, 6);
+    const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 });
+    const { 隐藏 } = 滤同事项目计划(全, new Set([A项目]), 销售A);
+    expect(隐藏.map((p) => p.subject).sort()).toEqual(["B公海项目计划", "B已结束项目计划", "B项目计划"]);
+    const 在推 = new Set((await raw.project.findMany({ where: { id: { in: [...new Set(隐藏.map((p) => p.projectId!))] }, ...在推项目条件 }, select: { id: true } })).map((x) => x.id));
+    expect(数同事在推项目的计划(隐藏, 在推)).toBe(1);
   });
   it("页面接线：客户页滤过再标归属，RecordView 只显示条数（标题、负责人、链接不带）", () => {
     const page = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/customers/[id]/page.tsx"), "utf8");

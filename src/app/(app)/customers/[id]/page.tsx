@@ -36,13 +36,14 @@ import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
-import { 只读客户, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 在推项目条件 } from "@/lib/project/active";
+import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
-import { 标计划归属, 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
@@ -297,7 +298,10 @@ export default async function CustomerDetailPage({
   // 可见项目用沟通汇总已算好的那一份，不另查库。「下次跟进」那一条同口径：被滤掉的话换成留下的里最早的
   const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id) : null;
   const 待办计划 = 滤过 ? 滤过.留下 : 全待办计划;
-  const 同事待办数 = 滤过?.隐藏数 ?? 0;
+  // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
+  const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
+  const 在推的 = 隐藏项目ids.length ? new Set((await 看全部(() => prisma.project.findMany({ where: { id: { in: 隐藏项目ids }, ...在推项目条件 }, select: { id: true } }))).map((x) => x.id)) : new Set<string>();
+  const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
   if (滤过 && 可见项目) {
     const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);

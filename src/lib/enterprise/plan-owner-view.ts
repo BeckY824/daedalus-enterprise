@@ -36,7 +36,13 @@ export function 滤同事项目计划<T extends { ownerId: string; projectId: st
   计划们: T[],
   可见项目: ReadonlySet<string>,
   我: string,
-): { 留下: T[]; 隐藏数: number } {
+): { 留下: T[]; 隐藏数: number; 隐藏: T[] } {
   const 留下 = 计划们.filter((p) => p.projectId == null || p.ownerId === 我 || 可见项目.has(p.projectId));
-  return { 留下, 隐藏数: 计划们.length - 留下.length };
+  const 隐藏 = 计划们.filter((p) => !留下.includes(p));
+  return { 留下, 隐藏数: 隐藏.length, 隐藏 };
+}
+
+/** 「同事项目上还有 N 条」只数挂在还在推的同事项目上的（P-看-12、P-界面-62 只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
+export function 数同事在推项目的计划(隐藏: readonly { projectId: string | null }[], 在推项目: ReadonlySet<string>): number {
+  return 隐藏.filter((p) => p.projectId != null && 在推项目.has(p.projectId)).length;
 }
