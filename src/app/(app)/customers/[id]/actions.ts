@@ -26,7 +26,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
@@ -647,7 +647,7 @@ export async function saveTask(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = await 事项挡(user, input.customerId, input.id ? "task" : null, input.id);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "task" : null, input.id)) ?? (input.id ? await 同事名下事项挡按id(user, "task", input.id) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.title)) return { ok: false as const, error: "请填写待办内容" };
@@ -714,7 +714,7 @@ export async function toggleTask(id: string, done: boolean) {
 export async function deleteTask(id: string) {
   try {
     const me = await requireUser();
-    const 挡 = await 事项挡(me, null, "task", id);
+    const 挡 = (await 事项挡(me, null, "task", id)) ?? (await 同事名下事项挡按id(me, "task", id));
     if (挡) return { ok: false as const, error: 挡 };
     const t = await prisma.task.delete({ where: { id } });
     await recordAudit({
@@ -743,7 +743,7 @@ export async function savePlan(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = (await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id)) ?? (input.id ? await 同事项目计划挡(user, input.id) : null);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id)) ?? (input.id ? (await 同事名下事项挡按id(user, "plan", input.id)) ?? (await 同事项目计划挡(user, input.id)) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.subject)) return { ok: false as const, error: "请填写跟进主题" };
@@ -796,7 +796,7 @@ export async function deletePlan(id: string) {
     const me = await requireUser();
     const p = await prisma.followPlan.findUnique({ where: { id } });
     if (!p) return { ok: false as const, error: "这条计划已经不在了，刷新看看" };
-    const 挡 = (await 事项挡(me, p.customerId)) ?? (await 同事项目计划挡(me, id));
+    const 挡 = (await 事项挡(me, p.customerId)) ?? (await 同事名下事项挡按id(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     await prisma.followPlan.delete({ where: { id } });
     await recordAudit({
@@ -853,7 +853,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       删下一条计划和 deletePlan 同一道挡；计划没有回收站（FollowPlan 不软删，deletePlan 也是真删），照旧删掉
     */
     if (企业版()) {
-      const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事项目计划挡(user, input.计划id));
+      const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事名下事项挡按id(user, "plan", input.计划id)) ?? (await 同事项目计划挡(user, input.计划id));
       if (挡) return { ok: false as const, error: 挡 };
     }
     const result = await prisma.$transaction(async (tx) => {

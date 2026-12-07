@@ -1187,19 +1187,21 @@ export default function RecordView({
           <motion.div
             key={t.id}
             data-focus={`task:${t.id}`}
-            className={`rec-task${已完成(t) ? " is-done" : ""}`}
+            className={`rec-task${已完成(t) ? " is-done" : ""}${t.可操作 === false ? " is-others" : ""}`}
+            data-others={t.可操作 === false ? "1" : undefined}
             exit={{ opacity: 0 }}
             transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
-            <Checkbox checked={已完成(t)} disabled={只读} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
+            <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
+            {t.可操作 === false && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
             <span className="rec-task-due" title={t.dueAt ? fmtDateTime(t.dueAt) : undefined} style={{ color: !已完成(t) && 已过期(t.dueAt) ? "var(--danger)" : undefined }}>
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && (
+            {!只读 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {

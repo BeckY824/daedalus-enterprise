@@ -108,10 +108,11 @@ describe("销售（客户负责人）动同事项目上的计划：服务端拦"
     expect(r.ok).toBe(false);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
-  it("没挂项目的（含市场留下的）、自己项目上的、自己名下的照旧能删、能改", async () => {
+  it("没挂项目的（含市场留下的）：E-1005 起客户负责人只能看，不能删；自己名下的照旧能删、能改", async () => {
     const 市场的 = await 排("市场留下的客户层计划", 市场, null);
     const A的 = await 排("A项目计划", 销售A, A项目);
-    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(true);
+    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(false);
+    expect(await 存在(市场的)).toBe(true);
     expect((await 以(销售A, () => savePlan(改参(A的, "A改自己的")))).ok).toBe(true);
     expect((await 以(销售A, () => completePlan(A的))).ok).toBe(true);
   });

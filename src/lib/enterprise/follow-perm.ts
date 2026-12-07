@@ -13,7 +13,7 @@
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
-import { 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
+import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 限定的我, 看全部 } from "@/lib/team-scope";
 import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
@@ -289,7 +289,33 @@ export function 改客户挡of(me: 谁, c: { salesOwnerId: string | null; 在公
  */
 export async function 本人勾完成挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
   const 挡 = await 客户事项挡(me, customerId);
-  return 挡 === 不能改客户事项话 && ownerId === me.id ? null : 挡;
+  if (挡) return 挡 === 不能改客户事项话 && ownerId === me.id ? null : 挡;
+  return 同事名下事项挡(me, customerId, ownerId);
+}
+
+export const 只能动自己的话 = "这条是同事名下的，你只能看，不能勾选、编辑或删除";
+
+/**
+ * 客户负责人看得到客户名下全部待办 / 计划，只能动自己名下的（E-1005，Even 12-07 定案，不做开关）：
+ * 我是这位客户的负责人（客户不在公海）、事项负责人不是我、我不是系统管理员 = 拒。
+ * 系统管理员照旧全可动；不是客户负责人的角色（只因项目负责人放行的等）行为不变，仍走 客户事项挡 的口径。
+ * 勾完成 / 取消完成、编辑、删除、顺手完成、撤销记一笔都在服务端调这一句。不是企业版 null
+ */
+export async function 同事名下事项挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
+  if (!企业版() || !customerId || !ownerId || ownerId === me.id) return null;
+  const org = await 权限组织();
+  if (是系统管理员(me, org)) return null;
+  const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  return c && !c.pool && c.salesOwnerId === me.id ? 只能动自己的话 : null;
+}
+
+/** 同上，按事项 id 取负责人（编辑、删除用）：不在了 null，后面照原样报「已删除」 */
+export async function 同事名下事项挡按id(me: 谁, 哪种: "task" | "plan", id: string): Promise<string | null> {
+  if (!企业版()) return null;
+  const 原 = 哪种 === "task"
+    ? await defaultClient.task.findUnique({ where: { id }, select: { customerId: true, ownerId: true } })
+    : await defaultClient.followPlan.findUnique({ where: { id }, select: { customerId: true, ownerId: true } });
+  return 原 ? 同事名下事项挡(me, 原.customerId, 原.ownerId) : null;
 }
 
 /**
