@@ -5,6 +5,7 @@ import { 同名带邮箱 } from "@/lib/utils";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfigProvider } from "antd";
+import { LockOutlined } from "@ant-design/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { useNavGo } from "@/lib/nav-pending";
@@ -588,7 +589,7 @@ export default function SettingsView({
         </nav>
         <div className="set-body">
           {只读 && (
-            <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
+            <div className="set-ro" role="note"><LockOutlined aria-hidden />你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
           )}
           {(待跳 || 待去) && (
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">

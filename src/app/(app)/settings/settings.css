@@ -77,7 +77,7 @@
   单栏（正文 <720 / ≤767）时 .set-nav 也吸顶在 top:0，.set-leave 同样吸顶会整条盖住导航。取舍：只降 z-index 的话提示条会反过来被导航压住、看不见；
   所以让提示条吸在导航底下：top = 导航高度（--set-nav-h，由 .set 给，导航按它定死高度，不靠量）。两栏时没定义，回落 0。
 */
-.set-ro { margin-bottom: var(--s3, 12px); padding: 0; color: var(--text-muted); font-size: var(--fs-note); }
+.set-ro { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3, 12px); padding: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .set-flash { animation: set-flash 1.6s var(--ease); }
 @keyframes set-flash { 0%, 50% { background: var(--brand-bg); } 100% { background: transparent; } }
 @keyframes set-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
@@ -222,7 +222,7 @@
 /* 卡里套卡（如导入页里的快照、逐源块）：里层不再加线，只留间距 */
 .set .set-body .ant-card .ant-card + .ant-card { border-top: 0; padding-top: 0; margin-top: var(--s3, 12px); }
 /* 提示条：说明类（info / success）改成带图标的灰字一行，不要底色和描边；警告 / 错误是状态，保留底色 */
-.set .set-body .ant-alert-info, .set .set-body .ant-alert-success { border: 0; background: transparent; padding-inline: 0; color: var(--text-muted); }
+.set .set-body .ant-alert-info { border: 0; background: transparent; padding-inline: 0; color: var(--text-muted); }
 /* 折叠面板（导入报告）：去掉外框和内容区底色，只留每项之间的细线 */
 .set .set-body .ant-collapse { border: 0; background: transparent; border-radius: 0; }
 .set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 1px solid var(--line); border-radius: 0; }
