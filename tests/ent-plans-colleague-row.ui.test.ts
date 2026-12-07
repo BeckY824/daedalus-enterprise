@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 // 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
+const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 640px\) \{ \.plan)/.test(l)).join("\n");
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-colleague-row", setup(b) {
@@ -30,7 +30,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     const 老 = '2020-01-01T00:00:00.000Z';
-    const 计划 = (id, 主, 负责) => ({ id, subject: '回访' + id, plannedAt: 老, plannedHasTime: true, method: '电话沟通', updatedAt: 老, customerId: 'c-' + id, customerName: '客户' + id, ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
+    const 计划 = (id, 主, 负责) => ({ id, subject: '回访' + id, plannedAt: 老, plannedHasTime: true, method: '电话沟通', updatedAt: 老, customerId: 'c-' + id, customerName: id === 'p1' ? 'AlRashidTradingFreeZoneAuthority有限公司' : '客户' + id, ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
     const 待办 = (id, 负责) => ({ id, title: '这是一条很长很长很长很长很长很长很长很长很长的待办标题' + id, dueAt: 老, dueHasTime: true, updatedAt: 老, customerId: 'c-' + id, customerName: '某客户', ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
     window.__画 = () => createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
@@ -97,6 +97,26 @@ it("公海客户上自己名下的计划、待办：没有勾选、编辑、删�
   for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
     expect(await 行(我).count()).toBe(1);
     expect(await 行(我).getByRole("button").count()).toBe(0);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("窄屏（390）全部成员视图本人行：客户名一行不竖排、标题有一段、头像不压标签；负责人 / 截止 / 按钮换到第二行靠右", async () => {
+  const { page, errors } = await 打开(390);
+  for (const 标题 of ["回访p1", "待办标题t1"]) {
+    const m = await page.locator(".plan-row", { hasText: 标题 }).evaluate((e) => {
+      const r = (el: Element | null) => (el as HTMLElement).getBoundingClientRect();
+      const 名 = e.querySelector(".plan-row-s > a, .plan-row-s > span:first-child") as HTMLElement;
+      const 标签 = [...e.querySelectorAll(".plan-row-s .ant-tag")].map((t) => r(t));
+      const 头 = r(e.querySelector(".user-cell")); const 行 = r(e); const 标题行 = r(e.querySelector(".plan-row-t"));
+      const 一行高 = parseFloat(getComputedStyle(名).lineHeight) || 22;
+      return { 名高: r(名).height, 一行高, 标题宽: 标题行.width, 头顶: 头.top, 标签底: Math.max(...标签.map((t) => t.bottom)), 头左: 头.left, 行右: 行.right, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    expect(m.名高).toBeLessThanOrEqual(m.一行高 + 1);
+    expect(m.标题宽).toBeGreaterThan(80);
+    expect(m.头顶).toBeGreaterThanOrEqual(m.标签底 - 1);
+    expect(m.页).toBeLessThanOrEqual(0);
   }
   expect(errors).toEqual([]);
   await page.close();
