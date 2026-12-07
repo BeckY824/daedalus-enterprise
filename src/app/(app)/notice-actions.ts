@@ -17,7 +17,6 @@ import { 我的通知, 未读通知数, 标通知已读, 全部通知已读, typ
 import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
 import { 我能放弃的, 放弃链接项目 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
-import { 通知兜底链接 } from "@/lib/enterprise/offboard-notice-link";
 import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 
@@ -35,7 +34,7 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
     : new Set<string>();
   // 去项目页的链接换成项目页会跳去的最终地址（跳转优化 PR-A：点了不经过重定向那段空白；?giveup=1 照样带着，同项目页那条跳转）。
   // 放弃项目 按原链接认，先认再换
-  const 到 = await 改直达链接们(me, 行们.map((r) => 通知兜底链接(r)));
+  const 到 = await 改直达链接们(me, 行们.map((r) => r.link));
   // 「申请恢复」那条：我是接收人、客户此刻还是无效、申请还在等的才给「驳回」（E-599 二）；已恢复 / 已驳回 / 我不是接收人都不摆
   const 申请客户 = (r: 通知行) => (r.kind === 申请通知种类 ? /^\/customers\/([^/?#]+)$/.exec(r.link ?? "")?.[1] : undefined);
   const 驳回们 = new Set<string>();

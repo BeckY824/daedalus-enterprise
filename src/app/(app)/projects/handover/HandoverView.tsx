@@ -345,7 +345,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
           columns={项目列}
           dataSource={看的项目}
           pagination={看的项目.length > 20 ? { pageSize: 20, size: "small", showSizeChanger: false } : false}
-          title={() => `TA 负责、${b.customer}不在 TA 名下的项目（${p.项目.length}）`}
+          title={() => `TA 负责、${b.customer}不在 TA 名下的项目（${只看超 ? `超 ${交接沉默筛选天数} 天 ${看的项目.length} / ${p.项目.length}` : p.项目.length}）`}
         />
       )}
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => set改(null)} onOk={改成}
