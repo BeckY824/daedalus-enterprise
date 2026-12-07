@@ -82,6 +82,9 @@ describe("页面", () => {
     const reg = await readFile("src/lib/enterprise/settings-registry.ts", "utf8");
     expect(reg).toContain('只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"]');
     // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落回第一个可见组（个人资料所在组）
-    expect(view).toContain("落点(写明的栏, 段们)?.组 ?? 有的组[0]?.key");
+    expect(view).toContain("落点(写明的栏, 段们, 身份 === \"系统管理员\")?.组 ?? 有的组[0]?.key");
+    // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign），逻辑在 落点()
+    const grp = await readFile("src/lib/enterprise/settings-groups.ts", "utf8");
+    expect(grp).toContain('tab === "quota" && !在场段.includes("quota") && 在场段.includes("assign")');
   });
 });

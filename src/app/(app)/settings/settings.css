@@ -195,3 +195,11 @@
 @keyframes set-hit2 { 0%, 80% { background: var(--nav-on-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .set-hit2 { animation: none; background: var(--nav-on-bg); } }
 .set-body [data-set-id] { scroll-margin-top: var(--s4); }
+
+/* E-926 回收次数上限：设置块、成员行暂停标记、通知链接高亮行 */
+.org-recycle-cap-note { margin-bottom: 4px; }
+.org-recycle-cap-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-recycle-paused-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-inline-start: 8px; }
+.org-recycle-tag { margin-inline-end: 0; }
+.org-lead-assign-highlight { background: var(--warning-bg); }
+.org-recycle-cap-num { width: 84px; }

@@ -124,6 +124,8 @@ export function 新位置of(段: string, id?: string): string | undefined {
 export function 落点(tab: string | null | undefined, 在场段: readonly string[], 可看开关 = false): { 组: string; 段: string | null; 只开关?: true } | null {
   if (!tab) return null;
   if (tab === "switches") return 可看开关 && 在场段.some((k) => 段新位置[k]?.组 === "people") ? { 组: "people", 段: null, 只开关: true } : null;
+  // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有「线索配额」段、只有「线索分配」（assign），落到那里
+  if (tab === "quota" && !在场段.includes("quota") && 在场段.includes("assign")) return { 组: 段新位置.assign?.组 ?? "lead", 段: "assign" };
   if (在场段.includes(tab)) return { 组: 段新位置[tab]?.组 ?? "me", 段: tab };
   if (组们.some((g) => g.key === tab)) {
     const 首 = 在场段.find((k) => 段新位置[k]?.组 === tab);

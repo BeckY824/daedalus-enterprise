@@ -5,7 +5,7 @@ import { type 组织部门 } from "@/lib/enterprise/org-tree";
 import { type 规则名 } from "@/lib/enterprise/rules-table";
 import { type 字段配置 } from "@/lib/enterprise/field-perm-table";
 import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
-import { type 分配情况 } from "../leads/assign-actions";
+import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
 import OrgRulesCard from "./seg/OrgRules";
 import LeadAssignSeg from "./seg/LeadAssignSeg";
@@ -41,6 +41,10 @@ export type 组织架构 = {
   改权限: 改权限配置;
   /** 「线索分配」那一屏：规则关着、或者这个人什么都看不到 = null */
   线索分配: 分配情况 | null;
+  /** 回收次数上限设置块（E-926）：null = 不摆 */
+  回收上限?: 回收上限块 | null;
+  /** 「线索分配」规则关着时：被暂停、我能确认恢复的成员（暂停照样生效）；规则开着 = null */
+  回收暂停们?: 回收暂停成员[] | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */

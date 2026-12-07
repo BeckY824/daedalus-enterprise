@@ -9,7 +9,8 @@ export default function LeadAssignSeg({ ctx }: { ctx: OrgCtx }) {
 
   return (
     <>
-      {value.线索分配 && <LeadAssignCard rows={value.线索分配} 不限额={不设配额} />}
+      {value.线索分配 && <LeadAssignCard rows={value.线索分配} 不限额={不设配额} 回收上限={value.回收上限 ?? null} />}
+      {!value.线索分配 && value.回收暂停们 && <LeadAssignCard rows={[]} 回收上限={value.回收上限 ?? null} 仅回收暂停={value.回收暂停们} />}
       {value.线索分配 && <LineDeptCard 部门={value.部门} 部门选项={部门选项} 成员={value.成员} />}
     </>
   );
