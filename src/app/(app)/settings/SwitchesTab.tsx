@@ -71,7 +71,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
   const 根 = useRef<HTMLDivElement>(null);
 
   const 用上 = useCallback((a: Awaited<ReturnType<typeof 开关现状>>, b: Awaited<ReturnType<typeof 读开关改动>>) => {
-    if (!a || !a.ok) return void set错((a && "error" in a && a.error) || "读不到开关，请刷新再试");
+    if (!a || !a.ok || !a.值 || typeof a.值 !== "object") return void set错((a && "error" in a && a.error) || "读不到开关，请刷新再试");
     set现状(a);
     set错(null);
     if (b && b.ok) set上次(b.上次);
@@ -367,7 +367,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
       {数框}
       <div className="sw-head">
         <h2>开关总览</h2>
-        <div className="sw-sum"><b>{开数}</b> 个开着 · <b>{二值.length - 开数}</b> 个关着 · 推进权限：{String(值!.push_perm)}</div>
+        <div className="sw-sum"><b>{开数}</b> 个开着 · <b>{二值.length - 开数}</b> 个关着 · 推进权限：{String(值?.push_perm ?? "—")}</div>
       </div>
       <div className="sw-deps" data-testid="sw-env-check" role="note" aria-label="连接凭据自检">
         <span className="sw-muted">连接凭据自检：</span>

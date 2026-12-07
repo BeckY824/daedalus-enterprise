@@ -166,8 +166,8 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
     await page.getByRole("tab", { name: /全公司规则/ }).filter({ hasText: "全公司规则 › 持有上限" }).waitFor();
     await 搜.press("Enter");
     await page.getByRole("tab", { name: /全公司规则/, selected: true }).waitFor();
-    // 一页连续（12-07）：整段 section#rules 本身也是 region（名字同段标题），里面的卡片还有一个同名 region——只认段里面那个
-    await page.locator("#rules").getByRole("region", { name: "全公司规则" }).waitFor();
+    // 一页连续（12-07）：整段 section#rules（aria-labelledby 段标题）是唯一的同名 region，里面的卡片不再重复 aria-label
+    await page.getByRole("region", { name: "全公司规则" }).waitFor();
   } finally { await page.close(); }
 });
 

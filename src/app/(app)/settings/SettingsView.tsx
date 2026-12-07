@@ -39,6 +39,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
+import SegBoundary from "./SegBoundary";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 /** 左目录里每一项底下那句话。放在组件外面，免得每次渲染重建 */
@@ -477,7 +478,7 @@ export default function SettingsView({
             <section key={x.key} id={x.key} data-set-sec={x.key} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
-              <LazySeg 强={强挂.has(x.key)}>{x.children}</LazySeg>
+              <LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg>
             </section>
           ))}
         </div>

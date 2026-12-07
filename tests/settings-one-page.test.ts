@@ -34,6 +34,10 @@ describe("目录 = 段集合", () => {
     expect(源).not.toMatch(/router\.(push|replace)\(/);
   });
 
+  it("每个懒挂载段都包了错误边界：一段出错不拖垮整页", () => {
+    expect(源).toMatch(/<LazySeg 强=\{强挂\.has\(x\.key\)\}><SegBoundary 栏=\{x\.key\}>\{x\.children\}<\/SegBoundary><\/LazySeg>/);
+  });
+
   it("设置不再有浮层：拦截路由和 SettingsModal 都不在", () => {
     const 根 = path.resolve(__dirname, "../src");
     expect(fs.existsSync(path.join(根, "app/(app)/@modal/(.)settings"))).toBe(false);

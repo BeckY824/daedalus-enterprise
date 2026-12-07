@@ -32,6 +32,7 @@ export default function ImportsTab() {
   const 拉 = () =>
     最近批次()
       .then((r) => {
+        if (!Array.isArray(r)) throw new Error("导入记录返回的形状不对");
         set读不到(false);
         set行(r);
       })

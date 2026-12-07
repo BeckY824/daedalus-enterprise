@@ -33,7 +33,7 @@ export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能�
 
 export function RulesTab({ 当前值 = {} }: { 当前值?: Partial<Record<string, string>> }) {
   return (
-    <section className="set-id" aria-label="全公司规则">
+    <section className="set-id">
       <div className="set-id-h">
         <b>全公司规则</b>
         <span className="set-id-who">影响全公司，只有总管理能改；灰掉的只能看</span>
