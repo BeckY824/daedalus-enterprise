@@ -19,7 +19,7 @@ import { 看全部 } from "../team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
-import { 市场复核人们, 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 市场复核人们, 是系统管理员of, 初判代判者 } from "@/lib/enterprise/org-core";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -114,7 +114,8 @@ export async function 读当前(projectId: unknown) {
   const 交给 = await 无效交给(org);
   // 合并客户第二批 2a：被并掉的项目 30 天内不能改判（要动先撤回合并）
   const 已并入 = p ? await 被并项目拦(prisma, p.id) : null;
-  return { p, v, org, 交给, 待: 实际待(v?.pending ?? null, 交给), 已并入 };
+  // E-1006：初判是代判的，复核名单排除代判人（不自问自答）
+  return { p: p && { ...p, 代判人: 初判代判者(v) }, v, org, 交给, 待: 实际待(v?.pending ?? null, 交给), 已并入 };
 }
 
 /** 新一轮初判把上一轮的复核、终验、终判都清掉（项目退回去又走到线索验证会再判一次） */
@@ -467,7 +468,7 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
     // 调用方给的项目不带客户创建人：市场复核找人要它（org-core 市场复核人们 第 2 步），这里补读
     prisma.customerCreator.findUnique({ where: { customerId: p.customerId }, select: { userId: true } }),
   ]));
-  const 带客创 = { ...p, customer: { creator: 客创 } };
+  const 带客创 = { ...p, customer: { creator: 客创 }, 代判人: 初判代判者(v) };
   const 交给 = await 无效交给(org);
   const 待 = 实际待(v?.pending ?? null, 交给);
   // 还没有验证留痕的（多数项目）不查人名：空的 IN 也要往返一次库（客户详情首屏查询条数，11-24）
@@ -516,7 +517,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
       const 步 = 实际待(v.pending, 交给);
       if (!步) continue;
       // 销售两步只给负责人本人看（老板、主管在详情页也能代办，列表不堆给他们）
-      if (步 === "销售终验" || 步 === "销售认领" ? v.project.ownerId !== me.id : !能拍板(me, 步, v.project, org)) continue;
+      if (步 === "销售终验" || 步 === "销售认领" ? v.project.ownerId !== me.id : !能拍板(me, 步, { ...v.project, 代判人: 初判代判者(v) }, org)) continue;
       出.push({
         projectId: v.projectId, 项目: v.project.name, 负责人: 人.get(v.project.ownerId) ?? "", 步,
         无效原因: v.invalidReason, 初判说明: v.verifyNote, 复核说明: v.reviewNote, 异议说明: v.disputeNote, 更新于: v.updatedAt,

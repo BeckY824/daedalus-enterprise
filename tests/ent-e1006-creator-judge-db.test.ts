@@ -10,6 +10,8 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验 } from "@/lib/project/lead-verify";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 等我复核的 } from "@/lib/enterprise/market-view-db";
 import { 创建人代判, 我能代判, type 验证钟步 } from "@/lib/project/lead-verify-creator";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key } from "@/lib/project/lead-verify-timeout";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -320,6 +322,71 @@ describe("E-1006 创建人代判（库级）", () => {
       // 手造一条更晚的起点：验证行刷新（updatedAt 在 90 拍之后）= 新一轮，旧的 90 通知不能当这一轮的
       await prisma.entLeadVerify.create({ data: { projectId: id, verdict: "暂未判定" } });
       expect(错(await 创建人代判(市员, id, "销售初判", { 有效: true }, 后(91)))).not.toBe("");
+    });
+  });
+  describe("P-线索-07 审后必改 A（12-07）", () => {
+    it("P-线索-07 代判初判「有效」与负责人判「无效」撞车：负责人先抢到，代判返回已被别人判过，节点不动、不写日志", async () => {
+      const id = await 项目();
+      const t90 = await 扫到90(起);
+      // 代判读完当前状态、核 90 通知的当口，负责人判了无效
+      const 原 = prisma.entNotice.findFirst.bind(prisma.entNotice);
+      const spy = vi.spyOn(prisma.entNotice, "findFirst").mockImplementationOnce(((...a: Parameters<typeof 原>) => (async () => {
+        expect((await 销售初判(乙, id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" }, t90)).ok).toBe(true);
+        return 原(...a);
+      })()) as typeof 原);
+      const r = await 创建人代判(市员, id, "销售初判", { 有效: true }, t90);
+      spy.mockRestore();
+      expect(错(r)).toContain("已被别人判过");
+      expect((await 现(id)).node).toBe("线索验证"); // 节点没被推走
+      const v = await 状态(id);
+      expect(v.verdict).toBe("初验无效");
+      expect(v.verifiedById).toBe(乙.id);
+      const 痕 = await 痕们(id);
+      expect(痕).toHaveLength(1);
+      expect(痕[0].userId).toBe(乙.id);
+    });
+
+    it("P-线索-07 并入重新起算后，旧一轮的 90 通知不能放行代判；新一轮的 90 通知发出后才能", async () => {
+      const id = await 项目();
+      await 扫到90(起); // 旧一轮：起点 = 起，90 拍已发
+      const 重起 = 后(200);
+      await prisma.entProjectMergeRequest.create({ data: {
+        fromProjectId: id, fromOwnerId: 乙.id, intoProjectId: "别的项目", intoOwnerId: 乙.id, customerId: 客户, byUserId: 乙.id,
+        confirmerRole: "系统管理员", status: "已撤回", snapshot: "{}", at: 后(100), expiresAt: 后(10000), endedAt: 重起,
+      } });
+      expect(错(await 创建人代判(市员, id, "销售初判", { 有效: true }, 后(210)))).toContain("还没到 90 分钟");
+      expect(await 我能代判(市员.id, id, 后(210))).toBeNull();
+      const t90 = await 扫到90(重起);
+      expect(await 收到(市员.id, "线索验证请你代判")).toBe(2); // 旧一轮 1 条 + 新一轮 1 条
+      expect(await 我能代判(市员.id, id, t90)).not.toBeNull();
+      expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
+    });
+
+    it("P-线索-07 系统推节点的留痕备注带「X 代判」，验证日志照记真人；通知链接直达线索验证面板", async () => {
+      const id = await 项目();
+      const t90 = await 扫到90(起);
+      expect((await prisma.entNotice.findFirst({ where: { dedupeKey: { endsWith: ":90" } } }))?.link).toContain("#lead-verify");
+      expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
+      const 节点痕 = await prisma.projectNodeLog.findMany({ where: { projectId: id }, orderBy: { at: "desc" } });
+      expect(节点痕[0].reason).toContain("mkt（创建人）代判");
+      expect((await 痕们(id))[0].userId).toBe(市员.id);
+      const 通 = await prisma.entNotice.findFirst({ where: { title: { startsWith: "线索验证已由" } } });
+      expect(通?.link).toContain("#lead-verify");
+    });
+
+    it("P-线索-07 创建人（市场）代判初判无效 → 复核名单排除他：他不能复核、不能再代判复核，复核交他的直属市场管理", async () => {
+      const id = await 项目();
+      const t90 = await 扫到90(起);
+      expect((await 创建人代判(市员, id, "销售初判", { 有效: false, invalidReason: "联系方式无效" }, t90)).ok).toBe(true);
+      const org = await 读组织();
+      expect([...(await 等我复核的(市员.id, org, [id]))]).toEqual([]);
+      expect([...(await 等我复核的(市管.id, org, [id]))]).toEqual([id]);
+      expect(错(await 市场复核(市员, id, true, "自己复核自己"))).not.toBe("");
+      expect((await 状态(id)).pending).toBe("市场复核");
+      // 复核这一步再等满 90 分钟：创建人不是代判人（不自问自答），兜底给直属上级之外的人
+      const t2 = await 扫到90(后(100, t90));
+      expect(错(await 创建人代判(市员, id, "市场复核", { 有效: true }, t2))).toContain("只有被指定的代判人");
+      expect(await 我能代判(市员.id, id, t2)).toBeNull();
     });
   });
 });

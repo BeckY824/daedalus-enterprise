@@ -698,6 +698,14 @@ export default function ProjectDetail({
   const [编辑开着, set编辑开着] = useState(false);
   // 企业版线索验证弹窗（11-01）：项目卡「线索验证」那一行点开，从初判到判定都在框里做
   const [验证开着, set验证开着] = useState(false);
+  // 通知链接带 #lead-verify（线索验证时限、代判通知）：打开页面时自动弹出线索验证面板；页内再改锚点也认
+  useEffect(() => {
+    if (!p.线索验证) return;
+    const 看 = () => { if (window.location.hash === "#lead-verify") set验证开着(true); };
+    看();
+    window.addEventListener("hashchange", 看);
+    return () => window.removeEventListener("hashchange", 看);
+  }, [p.线索验证 != null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [记一条开着, set记一条开着] = useState(false);
   const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); };
   const [发卡点于, set发卡点于] = useState<string | null>(null);

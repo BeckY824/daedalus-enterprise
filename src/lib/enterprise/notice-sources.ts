@@ -12,7 +12,7 @@ import { notify, type 通知 } from "./notify";
 import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
-import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
+import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 企业版 } from "./switch";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
@@ -428,7 +428,7 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
   await 稳("验证通知", async () => {
     const [p, v, org] = await 看全部(() => Promise.all([
       prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, ...市场复核要读的 } }),
-      prisma.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true, invalidReason: true, reviewNote: true, disputeNote: true, updatedAt: true } }),
+      prisma.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true, invalidReason: true, reviewNote: true, disputeNote: true, updatedAt: true, verifiedById: true, verifyNote: true } }),
       读组织(),
     ]));
     if (!p || !v) return;
@@ -441,7 +441,7 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
     // 销售那一步：负责人停用了改发他停用前的直属上级（审核 11-18 通知 P2-7）
     const 收 = 销售步
       ? 在职负责人或上级(org, p.ownerId)
-      : 步 === "市场复核" ? 市场复核人们(org, p) : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
+      : 步 === "市场复核" ? 市场复核人们(org, { ...p, 代判人: 初判代判者(v) }) : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
     const 说明 = 步 === "市场复核" ? v.invalidReason : 步 === "销售终验" ? v.reviewNote : 步 === "总管理终判" ? v.disputeNote ?? v.invalidReason : null;
     /*
       同一步只推一遍（审核 11-18 通知 P2-10）：键带验证行 updatedAt，同一步里补理由、撤回再判都会换键再推一遍（正式库 19 秒内同一批人各收 2 条）。

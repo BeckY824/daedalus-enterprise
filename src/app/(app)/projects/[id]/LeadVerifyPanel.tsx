@@ -278,7 +278,7 @@ export default function LeadVerifyPanel({
   const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给 });
 
   return (
-    <div data-testid="lead-verify">
+    <div id="lead-verify" data-testid="lead-verify">
       {后果框}
       <div className="lead-verify-basis" data-testid="lead-verify-basis">
         <div className="lead-verify-basis-h">判定依据</div>

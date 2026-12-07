@@ -19,8 +19,9 @@ import { getSetting, setSetting } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 初判代判者 } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
-import { 该发哪拍, 被等们, 解析代判人, 步起点, type 节拍, type 验证钟步 } from "./lead-verify-creator";
+import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -76,7 +77,7 @@ export function 兜底落定时刻(起: Date): Date {
 /** 关着时被等的人为空的提示、开着但生效时刻读不出的提示：进程内同一条只打一次 */
 const 已记无人 = new Set<string>();
 
-const 键头 = (id: string, 起: Date) => `verify-timeout:${id}:${起.toISOString()}`;
+const 键头 = 通知键头; // 和代判核通知用同一个（lead-verify-creator.ts）
 
 /** 一遍最多扫多少行（测试里传小的） */
 export const 扫描上限 = 500;
@@ -133,19 +134,19 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     const 全部ids = [...行们.map((v) => v.projectId), ...初判们.map((p) => p.id)];
     const 并停 = await 跨并暂停中的项目(prisma, 全部ids, 现在);
     const 并重起 = await 跨并重新起算时刻们(prisma, 全部ids);
-    type 条 = { id: string; name: string; 步: 验证钟步; 原起: Date | null; p: { id: string; ownerId: string; creatorId: string } };
+    type 条 = { id: string; name: string; 步: 验证钟步; 原起: Date | null; p: { id: string; ownerId: string; creatorId: string; 代判人?: string | null } };
     const 条们: 条[] = [];
     for (const v of 行们) {
       const 步 = 实际待(v.pending, 交给) as 待哪步 | null;
       if (步 !== "市场复核" && 步 !== "销售终验" && 步 !== "总管理终判") continue;
-      条们.push({ id: v.projectId, name: v.project.name, 步, 原起: 起钟时刻(步, v), p: v.project });
+      条们.push({ id: v.projectId, name: v.project.name, 步, 原起: 起钟时刻(步, v), p: { ...v.project, 代判人: 初判代判者(v) } });
     }
     for (const p of 初判们) 条们.push({ id: p.id, name: p.name, 步: "销售初判", 原起: 步起点("销售初判", p.entLeadVerify ? { verifiedAt: null, reviewedAt: null, ackedAt: null, salesAck: null, updatedAt: p.entLeadVerify.updatedAt } : null, p.createdAt), p });
     for (const c of 条们) {
       try {
         if (并停.has(c.id) || !c.原起 || c.原起.getTime() < 生效.getTime()) continue;
         const 重起 = 并重起.get(c.id);
-        const 起 = 重起 && 重起.getTime() > c.原起.getTime() ? 重起 : c.原起;
+        const 起 = 并后起点(c.原起, 重起)!;
         const 头 = 键头(c.id, 起);
         // 已发过的拍：键 头:30 / 头:60 / 头:90（旧键 头:提醒 = 30、头:再… = 60 也认），取最早那条的发出时刻
         const 发过 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "asc" }, select: { createdAt: true, dedupeKey: true } });
@@ -158,13 +159,14 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         const 拍 = 该发哪拍(起, 已发, 现在);
         if (!拍) continue;
         const 被等 = 被等们(org, c.步, c.p as Parameters<typeof 被等们>[2]);
-        const 链接 = `/projects/${encodeURIComponent(c.id)}`;
+        const 代判排除 = 代判排除们(org, c.步, c.p as Parameters<typeof 代判排除们>[2]);
+        const 链接 = `/projects/${encodeURIComponent(c.id)}#lead-verify`;
         let 收 = 被等;
         let 话 = `这条重复咨询线索在等${c.步}，已等满 ${拍} 分钟。请尽快处理，系统不会自动落定。`;
         if (拍 === "90") {
           if (c.步 === "总管理终判") 话 = "这条重复咨询线索在等总管理终判，已超过 90 分钟，仍没人判（终判不由创建人代判）。请尽快处理。";
           else {
-            const 代 = 解析代判人(org, c.p.creatorId, 被等);
+            const 代 = 解析代判人(org, c.p.creatorId, 代判排除);
             收 = 代.人们;
             话 = `这条重复咨询线索在等${c.步}，已超过 90 分钟没判，请你（${代.称}）点进线索代判${c.步 === "销售终验" ? "（只能接受复核）" : "（有效 / 无效）"}。`;
           }
