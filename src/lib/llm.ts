@@ -14,7 +14,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  */
 import { getBusiness } from "./business";
 import { 记托管版一次 } from "./tenant/ai-cost";
-import { 当前计量, 内容字符数, 记请求字符, 记模型用量 } from "./enterprise/credit-meter-ctx";
+import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import type { AI功能 } from "./ai-features";
@@ -172,6 +172,8 @@ export const 首字等待毫秒 = { 流式: 20_000, 短输出: 15_000, 中输出
 
 async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[]): Promise<Response> {
   await 视图外部拦(); // 切换视图（只读预览）不调模型：入口各自拦了，这里是所有对话请求的出口，兜底
+  // 超长输入截断（P2-L1j）：只有计量模式（有计量上下文）才截；没有上下文这一行什么都不做，请求体一字不差
+  if (当前计量()) messages = 截断超长输入(messages, tools?.length ? JSON.stringify(tools).length : 0);
   const 云端网关 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl);
   if (云端网关 && 已知AI用完(cfg, opts.requestId)) throw Object.assign(new Error("AI 次数用完了，可在设置刷新余额或填自己的模型 API Key"), { status: 402 });
   const 模型 = opts.model ?? cfg.model;

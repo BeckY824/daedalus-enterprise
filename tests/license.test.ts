@@ -82,6 +82,15 @@ describe("验授权文本", () => {
     expect(r.状态).toBe("有效");
     if (r.状态 === "有效") expect(r.授权.席位).toBe(20);
   });
+  it("单人单日点数上限：不写 / null / 正整数有效；0、负数、小数、字符串 → 格式错误", () => {
+    for (const v of [undefined, null, 1, 500]) {
+      expect(验授权文本(签发授权({ ...基, 单人单日点数上限: v } as unknown as 授权, 私), 公, 现在).状态, `上限=${v}`).toBe("有效");
+    }
+    for (const v of [0, -1, 1.5, "50"]) {
+      expect(验授权文本(签发授权({ ...基, 单人单日点数上限: v } as unknown as 授权, 私), 公, 现在).状态, `上限=${String(v)}`).toBe("格式错误");
+    }
+  });
+
   it("试验田不是布尔值 → 格式错误（不当成试验田，也不当成普通授权）", () => {
     for (const v of ["false", "true", 1, 0, null, "", {}]) {
       const r = 验授权文本(签发授权({ ...基, 试验田: v } as unknown as 授权, 私), 公);
