@@ -32,7 +32,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
-import { 没存数, 清没存, 订阅没存 } from "@/lib/settings-dirty";
+import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -361,17 +361,38 @@ export default function SettingsView({
 
   useEffect(() => { 去Ref.current = 去; });
 
-  /** 「回去保存」：留在本组，滚到第一张还能点保存的卡（没存的卡保存钮是亮的）并高亮 */
-  function 回去保存() {
+  /** 「去保存」：留在本组，滚到真正脏的那张卡（useDirtyMark 标的 data-dirty-key），没标到才退回第一张还能点保存的卡；并高亮 */
+  function 去保存() {
     set待跳(null);
-    const 卡们 = Array.from(document.querySelectorAll<HTMLElement>(".set-sec .ant-card"));
-    const 卡 = 卡们.find((c) => Array.from(c.querySelectorAll<HTMLButtonElement>("button")).some((b) => !b.disabled && (b.textContent ?? "").replace(/\s/g, "").includes("保存")));
+    let 卡: HTMLElement | undefined;
+    for (const k of 脏键们()) {
+      卡 = document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`) ?? undefined;
+      if (卡) break;
+    }
+    if (!卡) {
+      const 卡们 = Array.from(document.querySelectorAll<HTMLElement>(".set-sec .ant-card"));
+      卡 = 卡们.find((c) => Array.from(c.querySelectorAll<HTMLButtonElement>("button")).some((b) => !b.disabled && (b.textContent ?? "").replace(/\s/g, "").includes("保存")));
+    }
     if (卡) { 卡.scrollIntoView({ block: "center", behavior: "smooth" }); 闪(卡, "set-hit", 1500); }
   }
 
+  /* 离开提示出现时：滚进视口、焦点给第一个按钮（键盘和读屏马上够得到） */
+  const 提示Ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!待跳 || !提示Ref.current) return;
+    提示Ref.current.scrollIntoView({ block: "nearest" });
+    提示Ref.current.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [待跳]);
+
   /* B4：有没存的改动时挂 beforeunload（关页、刷新出浏览器自带的离开提示），没有就不挂 */
   const [有没存, set有没存] = useState(false);
-  useEffect(() => 订阅没存(() => set有没存(没存数() > 0)), []);
+  useEffect(() => {
+    const 取消 = 订阅没存(() => set有没存(没存数() > 0));
+    // 订阅前子组件已挂载即脏的：把外部登记表同步进来
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    set有没存(没存数() > 0); // 订阅前子组件已挂载即脏的，补一次
+    return 取消;
+  }, []);
   useEffect(() => {
     if (!有没存) return;
     const 拦 = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -524,9 +545,9 @@ export default function SettingsView({
             <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
           )}
           {待跳 && (
-            <div className="set-ro" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
+            <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开这一组会丢掉。
-              <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={回去保存}>回去保存</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳; 清没存(); set待跳(null); 跳到(t.key, t.o); }}>放弃并离开</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => set待跳(null)}>留下</button>
             </div>

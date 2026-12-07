@@ -141,6 +141,6 @@ describe("设置页 6 组一组一页", () => {
     expect(v).toContain('data-testid="set-leave-back"');
     expect(v).toContain('data-testid="set-leave-drop"');
     expect(v).toContain('data-testid="set-leave-stay"');
-    expect(v).toContain("回去保存");
+    expect(v).toContain("去保存");
   });
 });

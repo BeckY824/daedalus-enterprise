@@ -71,6 +71,7 @@
 /* D16（设计语言 E4）：13 号小字用 --success（3.30:1）不过线，换 --success-text */
 :root:root .set-lock-sent { color: var(--success-text); }
 .set-lock-err { flex-basis: 100%; color: var(--danger); font-size: var(--fs-min); }
+.set-leave { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: var(--s3, 12px); padding: 8px 12px; border-radius: 10px; background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-note); }
 .set-ro { margin-bottom: var(--s3, 12px); padding: 8px 12px; border-radius: 10px; background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); }
 .set-flash { animation: set-flash 1.6s var(--ease); }
 @keyframes set-flash { 0%, 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); border-radius: var(--r-card); } 100% { box-shadow: 0 0 0 3px transparent; } }

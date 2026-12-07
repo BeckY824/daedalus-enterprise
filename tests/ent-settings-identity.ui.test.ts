@@ -264,3 +264,26 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
     }
   }
 }, 90_000);
+
+it("离开提示条：改了卡后点别组，提示条吸顶在视口内、焦点在第一个按钮；「去保存」滚到真正脏的那张卡", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 切到组(page, "project");
+    const 格 = page.getByRole("spinbutton", { name: "内贸客户进入沉睡待定的天数" });
+    await 格.scrollIntoViewIfNeeded();
+    await 格.fill("45");
+    await 格.blur();
+    await page.waitForFunction(() => document.querySelector("[data-dirty-key]") !== null);
+    await page.locator('[data-set-group="me"] .set-nav-grp').click();
+    const 条 = page.getByTestId("set-leave-guard");
+    await 条.waitFor();
+    const 框 = await 条.boundingBox();
+    const 视 = page.viewportSize()!;
+    expect(框 && 框.y >= 0 && 框.y + 框.height <= 视.height).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("set-leave-back");
+    expect((await page.getByTestId("set-leave-back").innerText()).trim()).toBe("去保存");
+    await page.getByTestId("set-leave-back").click();
+    await 条.waitFor({ state: "detached" });
+    expect(await page.evaluate(() => document.querySelector("[data-dirty-key]")?.contains(document.querySelector('input[aria-label="内贸客户进入沉睡待定的天数"]')))).toBe(true);
+  } finally { await page.close(); }
+}, 60_000);

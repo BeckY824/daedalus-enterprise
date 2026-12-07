@@ -1,6 +1,6 @@
 /**
  * 设置 →「开关总览」（设置开关 N1 / N3 / N7，11-23）：
- *   - 只系统管理员目录里有（「团队与权限」第一项）；别的身份带 ?tab=switches 落回个人资料，也不调 开关现状
+ *   - 只系统管理员目录里有（「成员与部门」第一项）；别的身份带 ?tab=switches 落回个人资料，也不调 开关现状
  *   - 23 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
  *   - 父开关关着：子开关开着的能关（照样弹后果框）、关着的打不开
  *   - 拨开关先弹后果框，取消不调 action；超时回收先数个数；持有上限只读显示、不放输入框
@@ -70,7 +70,7 @@ async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, 
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
-it("系统管理员：?tab=switches 落在「团队与权限」组，开关总览紧跟团队成员；23 张卡左边对齐，子开关写「属于」", async () => {
+it("系统管理员：?tab=switches 落在「成员与部门」组，开关总览紧跟团队成员；23 张卡左边对齐，子开关写「属于」", async () => {
   const { page, errors } = await 开("系统管理员");
   try {
     await page.getByTestId("switches-tab").waitFor();
