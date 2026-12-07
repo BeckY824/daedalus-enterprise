@@ -4,7 +4,7 @@ import { dayjs } from "@/lib/utils";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Drawer, Dropdown, Input, Modal } from "antd";
+import { Drawer, Dropdown } from "antd";
 import { PlusOutlined, MoreOutlined } from "@ant-design/icons";
 import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题 } from "./home-look";
@@ -132,7 +132,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
           <>
           {占位 && (
             <div className="chat-row on chat-row-new" aria-current="true">
-              <span className="chat-row-b" title={占位}>{占位}</span>
+              <span className="chat-row-b">{占位}</span>
             </div>
           )}
           {组.map(([名, 条目]) =>
@@ -141,30 +141,50 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                 <div className="chat-g-h">{名}</div>
                 {条目.map((c) => (
                   <div key={c.id} className={`chat-row${c.id === 选中 ? " on" : ""}`}>
-                    <button type="button" className="chat-row-b" onClick={() => 打开(c.id)} title={c.title}>
-                      {同名.has(c.title) ? (
-                        <>
-                          <span className="chat-row-n">{c.title}</span>
-                          <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
-                        </>
-                      ) : (
-                        c.title
-                      )}
-                    </button>
-                    <Dropdown
-                      trigger={["click"]}
-                      menu={{
-                        items: [
-                          { key: "rename", label: "重命名" },
-                          { key: "delete", label: "删掉", danger: true },
-                        ],
-                        onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
-                      }}
-                    >
-                      <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
-                        <MoreOutlined />
-                      </button>
-                    </Dropdown>
+                    {改名?.id === c.id ? (
+                      <input
+                        className="chat-row-edit"
+                        autoFocus
+                        maxLength={60}
+                        aria-label="重命名对话"
+                        value={改名.title}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing) void 存名字();
+                          else if (e.key === "Escape") { set改名(null); set改名错(null); }
+                        }}
+                        onBlur={() => { set改名(null); set改名错(null); }}
+                      />
+                    ) : (
+                      <>
+                        <button type="button" className="chat-row-b" onClick={() => 打开(c.id)}>
+                          {同名.has(c.title) ? (
+                            <>
+                              <span className="chat-row-n">{c.title}</span>
+                              <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
+                            </>
+                          ) : (
+                            c.title
+                          )}
+                        </button>
+                        <Dropdown
+                          trigger={["click"]}
+                          menu={{
+                            items: [
+                              { key: "rename", label: "重命名" },
+                              { key: "delete", label: "删掉", danger: true },
+                            ],
+                            onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
+                          }}
+                        >
+                          <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
+                            <MoreOutlined />
+                          </button>
+                        </Dropdown>
+                      </>
+                    )}
+                    {改名?.id === c.id && 改名错 && <span className="home-rename-err" role="alert">{改名错}</span>}
                   </div>
                 ))}
               </section>
@@ -174,25 +194,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         )}
       </div>
 
-      <Modal
-        open={改名 !== null}
-        title="重命名对话"
-        onCancel={() => { set改名(null); set改名错(null); }}
-        onOk={存名字}
-        okText="保存"
-        cancelText="取消"
-        width={420}
-      >
-        <Input
-          autoFocus
-          maxLength={60}
-          value={改名?.title ?? ""}
-          onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
-          onPressEnter={存名字}
-          placeholder="这条对话叫什么"
-        />
-        {改名错 && <p className="home-rename-err" role="alert">{改名错}</p>}
-      </Modal>
       {后果框}
     </>
   );

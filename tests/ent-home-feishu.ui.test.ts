@@ -117,6 +117,22 @@ it("左栏：导航项 15px，选中加粗；没有「问一下」那条（AI �
   } finally { await close(); }
 });
 
+it("左栏（12-07 飞书）：未选中 = 次文字灰，选中 = 主文字黑加粗，悬停变黑；默认宽度收到 192、最长项不换行；导航项没有悬浮提示（title）", async () => {
+  const { page, close } = await 开(1440);
+  try {
+    const 令牌色 = (v: string) => page.evaluate((名) => { const d = document.createElement("div"); d.style.color = `var(${名})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
+    const 色 = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).color);
+    expect(await 色(".rail-item:not(.on)")).toBe(await 令牌色("--text-muted"));
+    expect(await 色(".rail-item:not(.on) > .anticon")).toBe(await 令牌色("--text-muted"));
+    expect(await 色(".rail-item.on")).toBe(await 令牌色("--ink"));
+    expect(await 色(".rail-item.on > .anticon")).toBe(await 令牌色("--ink"));
+    await page.locator(".rail-item:not(.on)").first().hover();
+    await expect.poll(() => 色(".rail-item:not(.on)")).toBe(await 令牌色("--ink"));
+    expect(await page.locator(".rail").evaluate((e) => e.getBoundingClientRect().width)).toBe(192);
+    expect(await page.locator(".rail-item").evaluateAll((els) => els.every((e) => e.querySelector("b")!.getBoundingClientRect().height < 24 && !e.hasAttribute("title")))).toBe(true);
+  } finally { await close(); }
+});
+
 it("头像：助手 X³、你的头像和左栏账号行同源；已读小勾：收到 = 勾，没动静 = 转圈，没发出去 = 叹号；出错提示在助手气泡里", async () => {
   const { page, close } = await 开(1440);
   try {

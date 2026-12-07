@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { 要跟Context, 要跟未到 } from "./FollowDue";
 import { 我Provider } from "@/lib/me-client";
 import Link from "next/link";
-import { Layout, Avatar, Dropdown, Button, Badge, Tooltip } from "antd";
+import { Layout, Avatar, Dropdown, Button, Badge } from "antd";
 import {
   SearchOutlined,
   HomeOutlined,
@@ -512,8 +512,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
 
   /**
    * 客户详情上左栏收成图标窄栏（11-12，lib/rail-mini.ts）：看的是底下那页，开设置浮层不跟着展开。
-   * 窄栏里字都藏了，每一项悬停、键盘聚焦时在右边冒出名字；宽栏时 title 为空，Tooltip 什么都不弹。
-   * 一直包着 Tooltip（不按窄不窄换外壳）：换外壳会让导航项整个重挂，选中底色那块就不滑了
+   * 窄栏里字都藏了；12-07 起各项不再冒悬浮提示，名字只在 aria-label 里。
+   * 带名 只补 key、不再包壳（Dropdown 要直接拿到按钮的 ref；也不按窄不窄换外壳）：换外壳会让导航项整个重挂，选中底色那块就不滑了
    */
   const 窄栏 = !小屏 && 左栏收窄(底下那页);
   /*
@@ -531,11 +531,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     const t = window.setTimeout(() => set宽窄切换中(false), 400);
     return () => window.clearTimeout(t);
   }, [宽窄切换中, 窄栏]);
-  const 带名 = (key: string, 名: string, el: React.ReactElement) => (
-    <Tooltip key={key} title={窄栏 ? 名 : undefined} placement="right" trigger={["hover", "focus"]} mouseEnterDelay={0.2}>
-      {el}
-    </Tooltip>
-  );
+  // 12-07 用户：左导航各项不再冒黑色悬浮提示（占屏幕、用不到）；名字靠 aria-label 给读屏，折叠态也不弹
+  const 带名 = (key: string, _名: string, el: React.ReactElement) => cloneElement(el, { key });
   /** 左栏的一项（主导航和「更多」共用）。选中那块底色仍是同一块在各项之间滑（layoutId） */
   const 一项 = (n: (typeof nav)[number]) => 带名(n.key, n.label, (
     <Link

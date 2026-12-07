@@ -122,7 +122,7 @@
 
   /* ---------- 骨架尺寸 ----------
      这几个数样式表和 lib/theme.ts 都要用，改一处不算改。 */
-  --rail-w: 220px;           /* 左栏，永远在。比例照 Claude 桌面端：窗口的两成出头 */
+  --rail-w: 192px;           /* 左栏，永远在。比例照 Claude 桌面端：窗口的两成出头 */
   --pane-w: 312px;           /* 中栏 */
   --caption-h: 36px;         /* Windows：系统画的最小化 / 最大化 / 关闭那条的高度，和 desktop/main.js 的 titleBarOverlay.height 一致 */
   --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
@@ -160,7 +160,7 @@
   --shell-gap-bg: #eef1f6;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
   --shell-nav-hover: color-mix(in srgb, var(--ink) 6%, transparent);   /* 左栏导航项悬停：浅灰 */
   --shell-nav-on-bg: var(--panel);     /* 左栏选中项：比底色更亮的圆角块（飞书） */
-  --shell-nav-on-fg: var(--brand);     /* 左栏选中项的字和图标：主色 */
+  --shell-nav-on-fg: var(--ink);     /* 左栏选中项的字和图标：主文字黑（飞书），未选中是次文字灰 */
   --shell-pane-bg: var(--panel);       /* 中栏底：白 */
   --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
   --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
@@ -472,7 +472,20 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-empty { margin: 0; padding: 32px 16px; text-align: center; }
 .notice-list { list-style: none; margin: 0; padding: 0; }
 .notice-list > li { border-bottom: 1px solid var(--line-soft); }
-.notice-item { display: flex; gap: 10px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
+.notice-list > li:last-child { border-bottom: 0; }
+/* 12-07 照飞书消息通知：顶上全部 / 未读，今天 / 昨天 / 更早分组小标题，每条 = 圆形类型图标 + 标题（粗）+ 右上时间 + 未读蓝点，条目间只有细分隔线 */
+.notice-tabs { display: flex; gap: var(--s1); padding: var(--s2) 16px; border-bottom: 1px solid var(--line-soft); }
+.notice-tab { border: 0; background: none; padding: 4px 12px; border-radius: var(--r-ctl); color: var(--text-muted); font: inherit; font-size: var(--fs-body); cursor: pointer; }
+.notice-tab:hover { color: var(--ink); background: var(--hover); }
+.notice-tab.on { color: var(--ink); font-weight: 600; background: var(--hover); }
+.notice-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.notice-g-h { padding: var(--s3) 16px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.notice-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-bg); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); font-weight: 600; }
+.notice-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.notice-top .notice-title { flex: 1; min-width: 0; font-weight: 600; }
+.notice-top .notice-meta { flex: none; }
+.notice-top .notice-dot { margin-top: 0; }
+.notice-item { display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease); }
 .notice-item:hover { background: var(--row-hover); }
 .notice-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
@@ -480,20 +493,21 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-item.unread .notice-dot { background: var(--brand); }
 .notice-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .notice-title { color: var(--ink); font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.notice-item.unread .notice-title { font-weight: 600; }
+.notice-item.unread .notice-title { color: var(--ink); }
+.notice-item:not(.unread) .notice-title { color: var(--text-muted); }
 .notice-body { font-size: var(--fs-note); color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.notice-meta { font-size: var(--fs-min); color: var(--text-faint); white-space: nowrap; }
+.notice-meta { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
 /* 正文两行放不下时「展开全文」（11-03 B6-6）：展开后整段照原换行显示，太长在这一格里滚，不把抽屉撑成一条 */
 .notice-body.full { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
-.notice-more { display: block; margin: -6px 0 0; padding: 0 16px 10px 34px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.notice-more { display: block; margin: -6px 0 0; padding: 0 16px 10px 58px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
 /* 带「展开全文」的那条：悬停底色连着按钮一起铺，不让正文和按钮看着像两条 */
 .notice-list > li:has(.notice-more):hover { background: var(--row-hover); }
 .notice-more:hover { text-decoration: underline; }
 /* 铃铛里「放弃（豁免）」（11-21）：和标题对齐（左边让过蓝点），成了换成一句「已放弃，转给 X」；
    按钮和首页置顶条那两颗同一规格（large + 40 高，.home-giveup-btn），手机上好点 */
-.notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 34px; }
+.notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 58px; }
 .notice-giveup-btn { min-height: 40px; }
-.notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 34px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 58px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .notice-more:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .notice-item { transition: none; }
@@ -844,10 +858,12 @@ body.rail-resizing .shell .rail { transition: none; }
 .chat-row-m { flex: none; width: 22px; height: 22px; border: 0; background: none; border-radius: var(--r-ctl); color: var(--text-faint);
   cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
   display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-min); }
-.chat-row:hover .chat-row-m, .chat-row.on .chat-row-m { opacity: 1; }
+.chat-row:hover .chat-row-m, .chat-row-m.ant-dropdown-open { opacity: 1; }
 .chat-row-m:hover { color: var(--ink); }
 /* 键盘走到它时必须看得见——opacity:0 的东西拿到焦点却不显形，等于焦点消失了 */
 .chat-row-m:focus-visible { opacity: 1; }
+/* 不悬停不占位：⋯ 平时不占宽，标题、时间用满整行；悬停 / 键盘聚焦 / 菜单开着才出现 */
+@media (hover: hover) { .chat-row-m:not(:focus-visible):not(.ant-dropdown-open) { display: none; } .chat-row:hover .chat-row-m { display: inline-flex; } }
 /* 名单的一行。220 宽里「头像 + 名字 + 状态标签 + 时间」挤在一行会把名字压成竖排，
    所以拆两行：上面是名字和时间，下面是状态和最近那一句。 */
 .roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-card); color: var(--ink); }
@@ -7273,17 +7289,21 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .rail { --ic: 18px; /* 左栏图标 18px（飞书） */ background: var(--shell-rail-bg); border-right: 0; --nav-on-bg: var(--shell-nav-on-bg); --nav-on-fg: var(--shell-nav-on-fg); }
 :root:root .rail :is(.rail-item, .rail-on-bg, .rail-fav-i) { border-radius: var(--r-ctl); }
 :root:root .rail .rail-item { min-height: var(--nav-h); padding-block: 0; gap: 10px; }
-:root:root .rail .rail-item:not(.on) { color: var(--ink); }
+:root:root .rail .rail-item:not(.on) { color: var(--text-muted); }
 :root:root .rail .rail-item > .anticon { font-size: var(--ic); color: var(--text-muted); }
 :root:root .rail .rail-item.on > .anticon { color: var(--nav-on-fg); }
 :root:root .rail .rail-item b, :root:root .rail .rail-more .rail-item b { font-size: var(--fs-section); font-weight: 400; letter-spacing: 0; }
 :root:root .rail .rail-item.on b { font-weight: 600; }
-:root:root .rail .rail-fav-i { min-height: var(--nav-h); padding-block: 0; font-size: var(--fs-section); color: var(--ink); }
+:root:root .rail .rail-fav-i { min-height: var(--nav-h); padding-block: 0; font-size: var(--fs-section); color: var(--text-muted); }
+:root:root .rail .rail-fav-i:hover { color: var(--ink); }
 :root:root .rail .rail-fav-i.on { font-weight: 600; color: var(--nav-on-fg); }
 :root:root .rail .rail-fav-h { font-size: var(--fs-note); color: var(--text-muted); }
 :root:root .rail .rail-search { font-size: var(--fs-section); background: var(--shell-nav-hover); border-color: transparent; color: var(--text-muted); }
-:root:root .rail .rail-user b { font-size: var(--fs-section); font-weight: 400; color: var(--ink); }
+:root:root .rail .rail-user b { font-size: var(--fs-section); font-weight: 400; color: var(--text-muted); }
+:root:root .rail .rail-user:hover b { color: var(--ink); }
+:root:root .rail .rail-item:has(> .nav-pend), :root:root .rail .rail-item:has(> .nav-pend) > .anticon { color: var(--nav-on-fg); }
 :root:root .rail .rail-item:not(:has(> .nav-pend)):hover { background: var(--shell-nav-hover); color: var(--ink); }
+:root:root .rail .rail-item:not(.on):hover > .anticon { color: var(--ink); }
 :root:root:not([data-mode="dark"]) .rail :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) { box-shadow: none; }
 :root:root .pane { background: var(--shell-pane-bg); --nav-on-bg: var(--shell-pane-on-bg); }
 :root:root .pane .chat-row.on, :root:root .pane .chat-row.on:hover { background: var(--shell-pane-on-bg); }
@@ -7302,3 +7322,8 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .cli-paper .cli-head-t { font-size: var(--fs-section); font-weight: 600; }
 :root:root .cli-ai-bub .ais-error { background: none; border: 0; padding: 0; }
 :root:root .cli-ai-bub .ais-error .ais-tt { font-size: var(--fs-note); color: var(--danger-text); }
+
+/* 对话列表行内改名（12-07）：就地换成输入框，回车保存、Esc / 失焦取消；不弹框 */
+:root:root .chat-row-edit { flex: 1; min-width: 0; height: 26px; margin: 0 var(--s1); padding: 0 var(--s2); border: 1px solid var(--brand); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; outline: none; }
+:root:root .chat-row:has(.chat-row-edit) { flex-wrap: wrap; }
+:root:root .chat-row:has(.chat-row-edit) .home-rename-err { flex-basis: 100%; margin: 0 var(--s2) var(--s1); }
