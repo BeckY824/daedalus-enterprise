@@ -185,7 +185,6 @@ it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰�
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 首页: true });
     try {
-      const 线 = await 量变量(page, "--field-line", "border-top-color");
       const 卡 = page.locator(".home-cards > .home-card");
       expect(await 卡.count()).toBe(4);
       expect(new Set(await 卡.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }))), `宽 ${w}`)
