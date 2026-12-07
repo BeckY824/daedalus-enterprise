@@ -61,8 +61,12 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
     有规则(`${现状} .btodo-col`, "background: transparent");
   });
 
-  it("客户状态条三边用 --card-line 认边", () => {
-    有规则(`${现状} .tri-bar`, "border-top: 1px solid var(--card-line)");
+  it("客户状态条（方案 C，12-07）去硬边：border: 0，靠 --sc-edge 柔影认边，不再三边 --card-line", () => {
+    const 条 = 净.match(/(?:^|\n)\.tri-bar \{([^}]*)\}/);
+    expect(条, "找不到规则 .tri-bar").not.toBeNull();
+    expect(条![1]).toContain("box-shadow: var(--sc-edge)");
+    expect(条![1]).toMatch(/border: 0;/);
+    expect(条![1]).not.toContain("--card-line");
   });
 
   it("手机顶栏：是手机上的导航栏，和左栏同铺 --rail-bg + --mod-line 底线（盖过基础规则的 --line-soft）；线不再写在行内样式里", () => {
@@ -88,7 +92,9 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
   it("左栏实底（D-55）：只有 .rail 那条 background: var(--rail-bg)，不再有半透明 color-mix + backdrop-filter 的覆盖", () => {
     有规则(".rail", "background: var(--rail-bg)");
     expect(净).not.toMatch(/html \.rail\s*\{/);
-    expect(净).not.toMatch(/backdrop-filter/);
+    // 12-07 方案 C：磨砂只许在小浮层（见 appearance.test 的名单），左栏相关规则里不许有
+    const 带磨砂 = [...净.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-filter/.test(m[2]));
+    for (const m of 带磨砂) expect(m[1], "磨砂不许落在左栏上").not.toMatch(/\.rail\b/);
     // 选择器落在左栏本身（最后一段是 .rail）的规则，底色只许是 --rail-bg
     const 左栏本身 = [...净.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((x) => /\.rail\s*$/.test(x.trim())) && /background(-color)?\s*:/.test(m[2]));
     expect(左栏本身.length).toBeGreaterThan(0);
