@@ -1050,6 +1050,10 @@ body.rail-resizing-collapse .pane-chat { opacity: .45; }
   color: var(--text-muted);
 }
 
+.mj-field { width: 100%; }
+.mj-field-narrow { width: 160px; }
+.mj-note { font-size: var(--fs-min); }
+
 .nowrap {
   white-space: nowrap;
 }

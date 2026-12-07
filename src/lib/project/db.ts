@@ -370,6 +370,11 @@ export async function 改节点(
     系统代推?: boolean;
     /** 系统代推时在节点变更备注末尾补一句（创建人代判：写「X 代判」，项目历史看得出是谁），不传 = 不加 */
     留痕备注?: string;
+    /**
+     * 市场判定判不合格选终止（E-951）：市场成员建线索当场终止自己刚建、名下暂不分配的项目。只跳过「能改节点」和「待分配占位」两道闸（市场不是销售 / 销管，建的人又占着待分配一格），
+     * 且只认项目负责人就是操作人本人；操作人照记本人，字段权限、必填、被并拦照旧。别的入口不要传
+     */
+    市场判定终止?: boolean;
     /** 在改项目之前、同一个事务里先做的一步（线索验证到期落定：先抢验证这一步 + 写痕）；返回失败 = 什么都没写、整笔不动，把话原样回出去 */
     同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null>;
   },
@@ -382,6 +387,7 @@ export async function 改节点(
   // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读
   const 状态开 = await 客户状态自动();
   const 代 = !!选项?.系统代推;
+  const 市场终 = !!选项?.市场判定终止;
   // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
   let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null;
   const 结 = await 查完再写(async (tx) => {
@@ -389,10 +395,11 @@ export async function 改节点(
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
-    const 上级代推 = !代 && !能改节点(me, p, org) && 上级只推(me, p, 推的组织, 规则);
-    if (!代 && !能改节点(me, p, org) && !上级代推) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
+    const 本人市场终 = 市场终 && p.ownerId === me.id && !p.pooledAt;
+    const 上级代推 = !代 && !本人市场终 && !能改节点(me, p, org) && 上级只推(me, p, 推的组织, 规则);
+    if (!代 && !本人市场终 && !能改节点(me, p, org) && !上级代推) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
     // 待分配期间占着负责人一格的建的人不能推进、退回、点结局（P-转-21、X-68）：节点、结局都不给动，字段照改
-    if (待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
+    if (!本人市场终 && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     // 合并客户第二批 2a：被并掉的项目 30 天内不能重启、改结局（要动先撤回合并，免得撤回对不上；project-merge-guard.ts）。
     // 放在权限判断后面：没权限改的人照原样说没权限，不提示「先撤回合并」（2a 审查）
     const 已并入 = await 被并项目拦(tx, p.id);
@@ -535,7 +542,7 @@ export async function 改节点(
  */
 export async function 终止进程(
   me: 谁, projectId: string, 附?: { categoryId?: string | null; 备注?: string | null },
-  选项?: { 同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null> },
+  选项?: { 同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null>; 市场判定终止?: boolean },
 ): Promise<结果 & { 变了?: boolean; 到?: 位置 }> {
   if (!企业版()) return { ok: false, error: "终止进程只在企业版有" };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true, node: true, result: true } });
@@ -546,7 +553,7 @@ export async function 终止进程(
   const 结局 = 终止结局(p, 字典);
   if (!结局) return { ok: false, error: "认不出项目在哪个阶段，刷新看看" };
   const 到: 位置 = { ...本套位置({ phase: p.phase, node: p.node }, 字典), result: 结局 };
-  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null }, 选项?.同事务 ? { 同事务: 选项.同事务 } : undefined);
+  const r = await 改节点(me, projectId, 到, { categoryId: 附?.categoryId ?? null, 备注: 附?.备注 ?? null }, 选项?.同事务 || 选项?.市场判定终止 ? { ...(选项?.同事务 ? { 同事务: 选项?.同事务 } : {}), ...(选项?.市场判定终止 ? { 市场判定终止: true } : {}) } : undefined);
   return r.ok ? { ...r, 到 } : r;
 }
 

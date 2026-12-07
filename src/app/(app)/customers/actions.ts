@@ -723,8 +723,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     : null;
   if (市场判 && !市场判.ok) return { ok: false, error: 市场判.error };
   // 绕过口（审查）：新建、没带接着（不是建档向导 / 只建客户那两条，它们自己的闸在 projects/actions）、会补潜客培育、没交项目分配：
-  // 开关开着的市场成员不判就建出一条线索，直接拒；开关关 / 不是市场成员 = 照旧
-  if (!input.id && !交了项目分配 && !认得(接着) && 要补潜客培育(企业版(), b.projectMode)) {
+  // 开关开着的市场成员不判就建出一条线索，直接拒；开关关 / 不是市场成员 / 非企业版（开关只在企业版设置里拨，闸里不判企业版）= 照旧
+  if (!input.id && !交了项目分配 && !认得(接着) && 要补潜客培育(true, b.projectMode)) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
     if (!要判.ok) return { ok: false, error: "请先选项目分配方式并判合格 / 不合格" };
   }

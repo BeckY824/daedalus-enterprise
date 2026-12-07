@@ -3,7 +3,6 @@
  * 开关关或不是市场成员 = 不认、不拦、不记，行为完全不变。口径见 market-judge-core.ts
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 算市场 } from "@/lib/enterprise/assign-line";
@@ -18,7 +17,7 @@ type 谁 = Parameters<typeof 终止进程>[0] & Parameters<typeof recordAudit>[0
 export async function 市场判定闸(
   me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean },
 ): Promise<{ ok: true; 判: 认好的判定 | null } | { ok: false; error: string }> {
-  if (!企业版() || !(await 市场判定开着())) return { ok: true, 判: null };
+  if (!(await 市场判定开着())) return { ok: true, 判: null };
   const org = await 读组织();
   if (!算市场(org.成员.get(me.id)?.角色们 ?? [], (await 读市场成员们(org)).has(me.id))) return { ok: true, 判: null };
   return 认市场判定(true, 交 && typeof 交 === "object" ? (交 as Record<string, unknown>) : null, a);
@@ -36,7 +35,7 @@ export async function 落市场判定(tx: Pick<Prisma.TransactionClient, "entLea
  */
 export async function 市场判定终止(me: 谁, 判: 认好的判定 | null, projectId: string | null | undefined): Promise<string | null> {
   if (!判 || 判.结论 !== 判不合格 || 判.去向 !== "终止" || !projectId) return null;
-  const r = await 终止进程(me, projectId, { 备注: 判.原因 ?? null });
+  const r = await 终止进程(me, projectId, { 备注: 判.原因 ?? null }, { 市场判定终止: true });
   if (!r.ok) return `线索已建好并记了不合格，但终止没成功：${r.error}；请到项目页点「终止进程」`;
   if (r.变了) await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: "终止进程：市场判定不合格，直接终止", detail: { 终止进程: true, 市场判定: true, 备注: 判.原因 ?? null } });
   return null;

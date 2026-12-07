@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 市场判定开关key, 市场判定起点key, 市场判定步, 起算后的判定, type 认好的判定 } from "./market-judge-core";
 
 export async function 市场判定开着(): Promise<boolean> {
@@ -32,6 +33,6 @@ export async function 读市场判定们(项目ids: string[]) {
   if (!项目ids.length) return new Map();
   const 起 = await 读市场判定起点();
   if (!起) return new Map();
-  const 行 = await 看全部(() => prisma.entLeadVerifyLog.findMany({ where: { projectId: { in: 项目ids }, step: 市场判定步, at: { gte: 起 } }, select: { projectId: true, verdict: true, at: true } }));
+  const 行 = await 分段查(项目ids, (段) => 看全部(() => prisma.entLeadVerifyLog.findMany({ where: { projectId: { in: 段 }, step: 市场判定步, at: { gte: 起 } }, select: { projectId: true, verdict: true, at: true } })));
   return 起算后的判定(行, 起);
 }

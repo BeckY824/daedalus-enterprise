@@ -12,12 +12,12 @@ import type { 判定稿 } from "@/lib/enterprise/market-judge-ui";
 
 export type 判定格 = { key: "结论" | "去向" | "原因"; label: string; 必填: boolean; el: ReactNode; 注?: string };
 
-export function 判定格们(稿: 判定稿 | null | undefined, 改: (n: 判定稿) => void, o: { size?: "small" | "middle"; 状态?: "error"; 宽?: number | string } = {}): 判定格[] {
-  const 宽 = o.宽 ?? "100%";
+export function 判定格们(稿: 判定稿 | null | undefined, 改: (n: 判定稿) => void, o: { size?: "small" | "middle"; 状态?: "error"; 窄?: boolean } = {}): 判定格[] {
+  const 宽类 = o.窄 ? "mj-field mj-field-narrow" : "mj-field";
   const 格们: 判定格[] = [{
     key: "结论", label: "这条合不合格", 必填: true,
     el: (
-      <Select size={o.size} status={o.状态} style={{ width: 宽 }} aria-label="这条合不合格" data-testid="market-judge-verdict" placeholder="选合格或不合格"
+      <Select size={o.size} status={o.状态} className={宽类} aria-label="这条合不合格" data-testid="market-judge-verdict" placeholder="选合格或不合格"
         value={稿?.结论}
         options={[{ value: 判合格, label: "合格" }, { value: 判不合格, label: "不合格" }]}
         onChange={(v: typeof 判合格 | typeof 判不合格) => 改({ ...稿, 结论: v, ...(v === 判合格 ? { 去向: undefined, 原因: undefined } : {}) })} />
@@ -28,7 +28,7 @@ export function 判定格们(稿: 判定稿 | null | undefined, 改: (n: 判定�
     格们.push({
       key: "去向", label: "不合格后", 必填: true,
       el: (
-        <Select size={o.size} status={o.状态} style={{ width: 宽 }} aria-label="不合格后去向" data-testid="market-judge-route" placeholder="选潜客培育或终止"
+        <Select size={o.size} status={o.状态} className={宽类} aria-label="不合格后去向" data-testid="market-judge-route" placeholder="选潜客培育或终止"
           value={稿.去向}
           options={[{ value: "潜客培育", label: "潜客培育" }, { value: "终止", label: "终止" }]}
           onChange={(v: "潜客培育" | "终止") => 改({ ...稿, 去向: v, ...(v === "潜客培育" ? { 原因: undefined } : {}) })} />
@@ -38,7 +38,7 @@ export function 判定格们(稿: 判定稿 | null | undefined, 改: (n: 判定�
     if (稿.去向 === "终止") {
       格们.push({
         key: "原因", label: "终止原因", 必填: true,
-        el: <Input size={o.size} status={o.状态} style={{ width: 宽 }} aria-label="终止原因" data-testid="market-judge-reason" maxLength={200} placeholder="为什么终止" value={稿.原因 ?? ""} onChange={(e) => 改({ ...稿, 原因: e.target.value })} />,
+        el: <Input size={o.size} status={o.状态} className={宽类} aria-label="终止原因" data-testid="market-judge-reason" maxLength={200} placeholder="为什么终止" value={稿.原因 ?? ""} onChange={(e) => 改({ ...稿, 原因: e.target.value })} />,
       });
     }
   }

@@ -910,10 +910,10 @@ export default function ProposalCard({
             {企卡 && 企 ? (
               <>
                 {/* 市场判定（E-951）：开关开着的市场成员才有；判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动） */}
-                {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n, 分配方式: 判后分配方式(n.结论, draft.分配方式) }), { size: "small", 宽: 160 }).map((c) => (
+                {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n, 分配方式: 判后分配方式(n.结论, draft.分配方式) }), { size: "small", 窄: true }).map((c) => (
                   <Field key={c.key} label={c.label} block>
                     {c.el}
-                    {c.注 && <span className="muted" style={{ fontSize: 12 }}>{c.注}</span>}
+                    {c.注 && <span className="muted mj-note">{c.注}</span>}
                   </Field>
                 ))}
                 {企.分配方式们.length > 0 && (
