@@ -117,11 +117,13 @@ export function 新位置of(段: string, id?: string): string | undefined {
 
 /**
  * 旧 / 新 ?tab= 值 → 落点（组 + 要滚到的段）。
- * 认三种：旧段 key（22 个，永久保留）、新组 key、都不认或没权限（不在场）→ null，由调用方落到第一个可见组的第一段。
+ * 认三种：旧段 key（永久保留）、新组 key、都不认或没权限（不在场）→ null，由调用方落到第一个可见组的第一段。
+ * 旧 key「switches」（开关总览，12-07 已并入「只看开关」筛选）：只有能看开关的身份（系统管理员，传 可看开关）落到「成员与部门」组并带 只开关；其他身份照旧 null。
  * 在场段 = 这个身份看得到的段 key。
  */
-export function 落点(tab: string | null | undefined, 在场段: readonly string[]): { 组: string; 段: string | null } | null {
+export function 落点(tab: string | null | undefined, 在场段: readonly string[], 可看开关 = false): { 组: string; 段: string | null; 只开关?: true } | null {
   if (!tab) return null;
+  if (tab === "switches") return 可看开关 && 在场段.some((k) => 段新位置[k]?.组 === "people") ? { 组: "people", 段: null, 只开关: true } : null;
   if (在场段.includes(tab)) return { 组: 段新位置[tab]?.组 ?? "me", 段: tab };
   if (组们.some((g) => g.key === tab)) {
     const 首 = 在场段.find((k) => 段新位置[k]?.组 === tab);

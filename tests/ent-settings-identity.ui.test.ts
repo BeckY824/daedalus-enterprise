@@ -360,3 +360,14 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }
 }, 60_000);
+
+it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
+  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
+  try {
+    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+  } finally { await 管.page.close(); }
+  const 销 = await 开页(browser, 页包, props("成员"), 1280, "?tab=switches");
+  try {
+    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("false");
+  } finally { await 销.page.close(); }
+}, 60_000);
