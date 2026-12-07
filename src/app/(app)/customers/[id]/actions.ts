@@ -25,6 +25,7 @@ import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能�
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
+import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
@@ -312,7 +313,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       if (挡) return { ok: false as const, error: 挡 };
       if (extra?.完成计划) {
         const 要完成 = await prisma.followPlan.findFirst({ where: { id: extra.完成计划, customerId: input.customerId }, select: { ownerId: true } });
-        const 完成挡 = 要完成 ? await 本人勾完成挡(user, input.customerId, 要完成.ownerId) : null;
+        const 完成挡 = 要完成 ? (await 本人勾完成挡(user, input.customerId, 要完成.ownerId)) ?? (await 同事项目计划挡(user, extra.完成计划)) : null;
         if (完成挡) return { ok: false as const, error: 完成挡 };
       }
     }
@@ -737,7 +738,7 @@ export async function savePlan(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id)) ?? (input.id ? await 同事项目计划挡(user, input.id) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.subject)) return { ok: false as const, error: "请填写跟进主题" };
@@ -790,7 +791,7 @@ export async function deletePlan(id: string) {
     const me = await requireUser();
     const p = await prisma.followPlan.findUnique({ where: { id } });
     if (!p) return { ok: false as const, error: "这条计划已经不在了，刷新看看" };
-    const 挡 = await 事项挡(me, p.customerId);
+    const 挡 = (await 事项挡(me, p.customerId)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     await prisma.followPlan.delete({ where: { id } });
     await recordAudit({
@@ -811,7 +812,7 @@ export async function deletePlan(id: string) {
 export async function completePlan(id: string, 完成 = true) {
   try {
     const me = await requireUser();
-    const 挡 = await 勾完成挡(me, "plan", id);
+    const 挡 = (await 勾完成挡(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     // 同状态重复提交不重写首次完成时间。撤销时清空，再完成才记录新时刻。
     await prisma.followPlan.updateMany({ where: { id, done: !完成 }, data: { done: 完成, doneAt: 完成 ? new Date() : null } });
@@ -847,7 +848,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       删下一条计划和 deletePlan 同一道挡；计划没有回收站（FollowPlan 不软删，deletePlan 也是真删），照旧删掉
     */
     if (企业版()) {
-      const 挡 = await 事项挡(user, input.customerId);
+      const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事项目计划挡(user, input.计划id));
       if (挡) return { ok: false as const, error: 挡 };
     }
     const result = await prisma.$transaction(async (tx) => {

@@ -236,6 +236,18 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后, 跳过), 可见项目];
 }
 
+/**
+ * 客户页上我看得到的项目 id（含本人售后那段）：和 客户页沟通两样 第三个返回值同一份，不取沟通汇总。
+ * 服务端写计划的挡（plan-project-guard.ts）用，和页面滤同事项目计划同一把尺
+ */
+export async function 客户页可见项目ids(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户): Promise<Set<string>> {
+  const [们, org] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织()]);
+  const 菜单 = 们.filter((x) => !x.只挂过);
+  const 名表 = 项目名表(们);
+  const 售后 = await 售后去处(me, customerId, 菜单, org);
+  return new Set<string>([...名表.keys(), ...售后.补.filter((p) => !名表.has(p.id)).map((p) => p.id)]);
+}
+
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
 export const 一句字数 = 120;
 

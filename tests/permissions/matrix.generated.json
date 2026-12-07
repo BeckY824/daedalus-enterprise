@@ -214,6 +214,7 @@
       "src/lib/enterprise/permissions.ts": "62966951ccab3aa3",
       "src/lib/enterprise/phone-mask.ts": "da9c31635ea51048",
       "src/lib/enterprise/plan-owner-view.ts": "cff60a90d6a22333",
+      "src/lib/enterprise/plan-project-guard.ts": "cfe6eb8990bbdb26",
       "src/lib/enterprise/pool-click-guard.ts": "487e986f3ffcb24c",
       "src/lib/enterprise/pool-customer-guard.ts": "ef8c467d73ed32f1",
       "src/lib/enterprise/pool-line-guard.ts": "d489b931a7d36aef",
