@@ -13,12 +13,15 @@ describe("开关样式", () => {
     expect(css).toMatch(/--toggle-off: var\(--field-line\);/);
     expect(css).toMatch(/\.ant-switch:not\(\.ant-switch-checked\) \{ background: var\(--toggle-off\); \}/);
     expect(读("src/app/dark.css")).toMatch(/--toggle-off: var\(--text-faint\);/);
+    expect(css).toMatch(/\.ant-switch:not\(\.ant-switch-checked\):not\(\.ant-switch-disabled\):hover \{ background: var\(--field-line-hover\); \}/);
   });
   it("总览行用小滑动开关、不写「开 / 关」，开着是品牌色", () => {
     const tsx = 读("src/app/(app)/settings/SwitchesTab.tsx");
     expect(tsx).toMatch(/className=\{`sw-mini\$\{开着\(s\.k\) \? " is-on" : ""\}`\}/);
     const css = 读("src/app/(app)/settings/settings.css");
     expect(css).toMatch(/\.sw-mini \{[^}]*background: var\(--toggle-off\)/);
+    expect(css).not.toMatch(/\.sw-mini::after \{[^}]*rgba\(/);
+    expect(tsx).toMatch(/: !值 \? null/);
     expect(css).toMatch(/\.sw-mini\.is-on \{ background: var\(--brand\); \}/);
   });
 });

@@ -417,6 +417,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
                       三选一的（s.opts）没有开 / 关，照旧写字 */}
                   {s.opts
                     ? <span className="sw-val sw-on">{值话(s)}</span>
+                    : !值 ? null
                     : <>
                         <span className={`sw-mini${开着(s.k) ? " is-on" : ""}`} role="img" aria-label={开着(s.k) ? "开" : "关"} data-testid={`sw-mini-${s.k}`} />
                         {值话(s).replace(/^[开关] · /, "") !== (开着(s.k) ? "开" : "关") && <span className="sw-val">{值话(s).replace(/^[开关] · /, "")}</span>}

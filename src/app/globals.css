@@ -4028,6 +4028,7 @@ button.ais-hd-b { cursor: pointer; }
 .mcp-block h4 .ant-switch { margin-left: 12px; }
 /* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
 :root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+:root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
 .mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
 .mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;
