@@ -74,6 +74,8 @@ type SP = Promise<{
   /** 归档档位（企业版，M-导入-23）；别的版本不认 */
   archiveTier?: string;
   salesOwnerId?: string;
+  /** salesOwnerId 的别名（AI 标签、外部链接习惯写 ownerId）；两个都给时 salesOwnerId 优先 */
+  ownerId?: string;
   channelOwnerId?: string;
   /** 外贸档案的国家 / 来源（2026-10-05） */
   country?: string;
@@ -196,6 +198,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
     }
+  }
+
+  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验。
+  // 放在市场角色 / 项目页分支之后：那一支把 ownerId 当项目负责人原样交给项目页，只有走客户列表时才换
+  if (sp.ownerId !== undefined) {
+    const { ownerId, ...其余 } = sp;
+    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
   }
 
   /*
