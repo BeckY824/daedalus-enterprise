@@ -7400,3 +7400,11 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root :is(.rec-page, .proj-wrap) :is(.proj-rel-row, .proj-stock-rows, .rcd-follow) { border-color: var(--line-soft); }
 /* 步骤条窄宽折叠的「…」：不是一步，不占浮片，只一个省略号 */
 .proj-stage-more { flex: none; display: inline-flex; align-items: center; padding: 0 var(--s1); color: var(--text-muted); font-size: var(--fs-note); user-select: none; }
+/* 12-07 三轮排版修：胶囊条自己是定位父级（选中胶囊滚进可见区按它的 offsetLeft 算）、条不超出所在行、焦点框四边留 4px 不被滚动容器裁 */
+:root:root:root .cd-pj > .cd-pj-pills { position: relative; max-width: 100%; padding: 4px 2px; margin-block: -2px; scroll-padding-inline: 2px; }
+:root:root:root .cd-pj-pills > .cd-pj-pill { max-width: min(260px, 70vw); }
+/* 步骤条最右的出口在窄宽下贴在排的右缘（sticky），排往左滑它也不出卡；名字照旧省略 */
+:root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; right: 0; z-index: 2; background: var(--hover); }
+@media (max-width: 480px) {
+  :root:root .proj-stage-nodes > .proj-stage-exit { max-width: 96px; }
+}

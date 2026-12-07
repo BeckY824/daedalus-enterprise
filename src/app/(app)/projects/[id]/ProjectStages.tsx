@@ -61,7 +61,8 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
   const 所在序 = 阶段们.indexOf(所在阶段 as never);
   const 看序 = 阶段们.indexOf(看 as never);
   const 节点们 = 字典.节点们[看 as (typeof 阶段们)[number]] ?? [];
-  const 当前序 = 看 === 所在阶段 ? 节点们.indexOf(所在进程) : -1;
+  // 传进来的可能是存的名，也可能是显示名（改名过的叫法、后售培育）：两种都认，认不出才是 -1
+  const 当前序 = 看 === 所在阶段 ? (() => { const i = 节点们.indexOf(所在进程); return i >= 0 ? i : 节点们.findIndex((n) => 显示节点名(n, 后售, 字典) === 所在进程); })() : -1;
   const 态 = (i: number): "done" | "cur" | "todo" =>
     看序 < 所在序 || (看 === 所在阶段 && (成功交付 || i < 当前序)) ? "done" : 看 === 所在阶段 && i === 当前序 ? "cur" : "todo";
   // A-12：线索、商机走成的那个出口（已转商机 / 商机赢单）挂在节点列表末尾；项目已经到了后面的阶段 = 走过了
@@ -71,8 +72,9 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
   /* 窄宽（≤ 480，手机 390）：步骤只摆当前一步和前后各一步，其余各折成一个「…」（点不开，悬停 / 读屏说被折起的节点名）；
      看别的阶段（没有当前）不折，照旧横滑 */
   const 窄 = useNarrow("(max-width: 480px)");
-  const 折 = 窄 && 当前序 >= 0 && 节点们.length > 3;
-  const 摆 = (i: number) => !折 || Math.abs(i - 当前序) <= 1;
+  const 折 = 窄 && 节点们.length > 3;
+  // 没有当前（当前序 < 0：看的是别的阶段、字典里找不到当前节点）：只摆第一步和最后一步，中间折成「…」
+  const 摆 = (i: number) => !折 || (当前序 >= 0 ? Math.abs(i - 当前序) <= 1 : i === 0 || i === 节点们.length - 1);
   const 折起 = (头: number, 尾: number) => 节点们.slice(头, 尾).map((n) => 显示节点名(n, 后售, 字典)).join("、");
 
   /* 11-12 分段滑块（参考稿 A）：灰槽里每个进程等宽一格，一块白浮片垫在「当前」下面，当前换了就滑过去。
@@ -188,10 +190,13 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
           {节点们.map((n, i) => {
             const t = 态(i);
             if (!摆(i)) return null;
-            const 左折 = 折 && i === 当前序 - 1 && i > 0, 右折 = 折 && i === 当前序 + 1 && i < 节点们.length - 1;
+            const 左折 = 折 && i > 0 && !摆(i - 1);
+            const 右折 = 折 && i < 节点们.length - 1 && !节点们.slice(i + 1).some((_, k) => 摆(i + 1 + k));
+            let 左头 = i;
+            if (左折) while (左头 > 0 && !摆(左头 - 1)) 左头--;
             return (
               <Fragment key={n}>
-              {左折 && <li className="proj-stage-more" title={折起(0, i)}>…<span className="sr-only">（前面还有 {i} 步：{折起(0, i)}）</span></li>}
+              {左折 && <li className="proj-stage-more" title={折起(左头, i)}>…<span className="sr-only">（前面还有 {i - 左头} 步：{折起(左头, i)}）</span></li>}
               <li className={`proj-stage-node is-${t}`} aria-current={t === "cur" ? "step" : undefined}>
                 <span className="proj-stage-mark" aria-hidden>{t === "done" && 勾}</span>
                 <span className="proj-stage-name" title={显示节点名(n, 后售, 字典)}>{显示节点名(n, 后售, 字典)}</span>
