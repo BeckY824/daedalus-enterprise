@@ -158,7 +158,7 @@
      只管左栏、中栏（@pane 列表）、首页正文三处；暗黑在 dark.css 给同名变量 */
   --shell-rail-bg: var(--shell-gap-bg);   /* 左栏底：和整页外层同一浅蓝灰，直接铺在底上（不另起白底、不加右边框） */
   --shell-gap-bg: #eef1f6;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
-  --shell-nav-hover: color-mix(in srgb, var(--ink) 6%, transparent);   /* 左栏导航项悬停：浅灰 */
+  --shell-nav-hover: rgb(0 0 0 / 6%);   /* 左栏导航项悬停：浅灰 */
   --shell-nav-on-bg: var(--panel);     /* 左栏选中项：比底色更亮的圆角块（飞书） */
   --shell-nav-on-fg: var(--ink);     /* 左栏选中项的字和图标：主文字黑（飞书），未选中是次文字灰 */
   --shell-pane-bg: var(--panel);       /* 中栏底：白 */
@@ -7354,9 +7354,13 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .list.list-wmod { padding: var(--s4); gap: var(--s3); }
 /* 白块内边距让掉的 32px 在 1024 宽（正文 752）会把筛选行最后一格「重置」顶到第二行（ent-customer-scope-filter 1024 宽）：
    窄于 1200 白块内边距收到 --s3，「重置」（一直占位）左右内边距收到 --s2；控件、断言都不动 */
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (max-width: 1199px) {
   :root:root .list.list-wmod { padding: var(--s3); }
   :root:root .list-wmod .list-bar .list-reset { padding-inline: var(--s2); }
+}
+/* 390：白块 16 内边距让掉 32px，三排下拉里「全部负责人」被截；手机左右内边距收到 0（上下不动；三格下拉一排只剩 342 宽，留 4 / 8 都会把「全部负责人」截掉） */
+@media (max-width: 767px) {
+  :root:root .list.list-wmod { padding-inline: 0; }
 }
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
@@ -7411,13 +7415,13 @@ button.proj-miss-chip { cursor: pointer; }
    二、.sc-bar / .sc-chip / .sc-status / .sc-ro：共用组件 src/components/SchemeC.tsx 的样式；列表筛选条胶囊同一套。
    三、.ant-tooltip / .trunc-tip：浅色磨砂（白底、柔影、正文色字），不再有黑底悬停提示。 */
 :root {
-  --sc-info: var(--brand); --sc-info-bg: color-mix(in srgb, var(--brand) 9%, var(--panel)); --sc-info-text: var(--brand-deep);
-  --sc-warn: var(--warning); --sc-warn-bg: color-mix(in srgb, var(--warning) 11%, var(--panel)); --sc-warn-text: var(--warning-text);
-  --sc-err: var(--danger); --sc-err-bg: color-mix(in srgb, var(--danger) 9%, var(--panel)); --sc-err-text: var(--danger-text);
-  --sc-ok: var(--success); --sc-ok-bg: color-mix(in srgb, var(--success) 10%, var(--panel)); --sc-ok-text: var(--success-text);
-  --sc-mist: color-mix(in srgb, var(--ink) 6%, var(--panel));
+  --sc-info: var(--brand); --sc-info-bg: var(--brand-bg); --sc-info-text: var(--brand-deep);
+  --sc-warn: var(--warning); --sc-warn-bg: var(--warning-bg); --sc-warn-text: var(--warning-text);
+  --sc-err: var(--danger); --sc-err-bg: var(--danger-bg); --sc-err-text: var(--danger-text);
+  --sc-ok: var(--success); --sc-ok-bg: var(--success-bg); --sc-ok-text: var(--success-text);
+  --sc-mist: var(--shell-nav-hover);
   --sc-bar-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05);
-  --sc-edge: 0 0 0 0.5px color-mix(in srgb, var(--ink) 9%, transparent);
+  --sc-edge: 0 0 0 0.5px var(--line-soft);
   --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
 }
 :root:root .ant-alert {
