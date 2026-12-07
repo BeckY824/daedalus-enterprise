@@ -13,6 +13,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 分片 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
+import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
@@ -731,6 +732,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (现负责人 && 现负责人 !== patch.ownerId) {
       const 满 = await 回收暂停问题(patch.ownerId);
       if (满) return { ok: false, error: 满 };
+      const 冷 = await 项目冷却问题([String(projectId ?? "")], patch.ownerId, me.id); // E-926 二：先回收暂停、再冷却
+      if (冷) return { ok: false, error: 冷 };
     }
   }
   const 规则 = await 生效组织规则();

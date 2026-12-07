@@ -14,8 +14,6 @@
  *
  * 设置（Setting 表，键 冷却设置键，后台可改；没存按默认）：冷却天数默认 90，留空 / 0 = 永久；上级也挡默认是；超时转走也记默认是；领客户时名下公海项目留公海默认是。
  */
-import { beijingWallClock } from "@/lib/business-clock";
-
 export type 收回方式 = "自己放" | "系统收回" | "上级代放" | "超时转走";
 
 export type 收回事件 = {
@@ -63,19 +61,14 @@ export type 冷却对象 = {
   经上级?: boolean;
 };
 
-export type 冷却结果 = { 原因: string; 收回时刻: Date };
+export type 冷却结果 = { 原因: string; 收回时刻: Date; /** 还要几天（向上取整，至少 1）；永久 = null */ 剩余天数: number | null };
 
 const 毫秒一天 = 24 * 60 * 60 * 1000;
 
-/** 日期按业务时区（北京）取「某月某日」，不写死 */
-export function 月日话(at: Date): string {
-  const 墙 = beijingWallClock(at);
-  return `${墙.getUTCMonth() + 1}月${墙.getUTCDate()}日`;
-}
-
-/** 提示文案：「这家客户是某月某日从他手上收回的，暂时不能交回给他」（项目：「这个项目…」） */
-export function 冷却提示(类: "客户" | "项目", 收回时刻: Date): string {
-  return `${类 === "客户" ? "这家客户" : "这个项目"}是${月日话(收回时刻)}从他手上收回的，暂时不能交回给他`;
+/** 提示文案（只写剩余天数，不写日历日期）：「这家客户 12 天内不能回到「某人」手里」；永久冷却不写天数 */
+export function 冷却提示(类: "客户" | "项目", 剩余天数: number | null, 名?: string | null): string {
+  const 谁 = 名 ? `「${名}」` : "他";
+  return `${类 === "客户" ? "这家客户" : "这个项目"}${剩余天数 === null ? "" : ` ${剩余天数} 天内`}不能回到${谁}手里`;
 }
 
 /**
@@ -83,7 +76,7 @@ export function 冷却提示(类: "客户" | "项目", 收回时刻: Date): stri
  * 认 新负责人id 在名单里最近一次被收回的时刻：现在 < 收回 + 冷却天数 才挡；永久一直挡。
  * 收回时刻晚于 现在 的（时钟差）也挡。已撤销的、超时转走而设置里不记的不算。
  */
-export function 冷却挡(对象: 冷却对象, 新负责人id: string, 现在: Date, 设置: 冷却设置): 冷却结果 | null {
+export function 冷却挡(对象: 冷却对象, 新负责人id: string, 现在: Date, 设置: 冷却设置, 名?: string | null): 冷却结果 | null {
   if (!新负责人id) return null;
   if (对象.经上级 && !设置.上级也挡) return null;
   let 最近: 收回事件 | null = null;
@@ -93,11 +86,13 @@ export function 冷却挡(对象: 冷却对象, 新负责人id: string, 现在: 
     if (!最近 || e.at.getTime() > 最近.at.getTime()) 最近 = e;
   }
   if (!最近) return null;
+  let 剩余天数: number | null = null;
   if (设置.冷却天数 !== null) {
     const 到期 = 最近.at.getTime() + 设置.冷却天数 * 毫秒一天;
     if (现在.getTime() >= 到期) return null;
+    剩余天数 = Math.max(1, Math.ceil((到期 - 现在.getTime()) / 毫秒一天));
   }
-  return { 原因: 冷却提示(对象.类, 最近.at), 收回时刻: 最近.at };
+  return { 原因: 冷却提示(对象.类, 剩余天数, 名), 收回时刻: 最近.at, 剩余天数 };
 }
 
 /** 领客户时名下公海项目要不要留在公海（X-36 / M-公海-05 的例外）：设置开着、且领取人在这个项目的名单里被冷却挡 */

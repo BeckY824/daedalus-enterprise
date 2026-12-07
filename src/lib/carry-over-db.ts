@@ -1,4 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
+import { 读冷却设置, 项目收回事件们 } from "@/lib/enterprise/return-cooldown-db";
+import { 领客户项目应留公海 } from "@/lib/enterprise/return-cooldown";
 import { prisma } from "@/lib/prisma";
 import { 记转让, 转让痕, 收回提醒尾, 旧收回提醒尾, 将回收提醒跟着换人, 算持有的项目 } from "@/lib/project/db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -522,9 +524,19 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
 export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
-  const 们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
+  const 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
     select: { id: true, ownerId: true, phase: true, node: true, result: true, customerId: true, name: true, pooledAt: true },
   }));
+  // E-926 二：领客户带公海项目——项目名单里领取人还在冷却的，留在公海不带（设置 领客户项目留公海，默认开；X-36 / M-公海-05 例外）。事务里读，不占别的连接
+  let 们 = 全部们;
+  if (企业版() && 全部们.length) {
+    const 设置 = await 读冷却设置();
+    if (设置.领客户项目留公海) {
+      const 事件们 = await 项目收回事件们(tx, 全部们.map((p) => p.id));
+      const 现在 = new Date();
+      们 = 全部们.filter((p) => !领客户项目应留公海(事件们.get(p.id) ?? [], 新, 现在, 设置));
+    }
+  }
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);
   await tx.project.updateMany({ where: { id: { in: ids } }, data: { ...换负责人(新), pooledAt: null, nextStepAt: null, nextStepText: null } });

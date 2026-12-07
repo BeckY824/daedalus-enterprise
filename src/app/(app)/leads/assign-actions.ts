@@ -29,6 +29,7 @@ import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 项目冷却问题, 项目冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 记回收, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
@@ -201,6 +202,11 @@ async function 分给(
   // E-926：回收次数已满的人暂停接收（指定、改分、公海分配线索、自动分配的下一位都走这里）
   const 回收满 = await 回收暂停问题(input.toUserId);
   if (回收满) return { ok: false, error: 回收满 };
+  // E-926 二：公海转回冷却（项目；先回收暂停、再冷却）。指定、改分、公海分配、定时分配、自动分配的下一位都走这里
+  if (input.projectId !== undefined) {
+    const 冷却满 = await 项目冷却问题([input.projectId], input.toUserId, me.id, undefined, input.自动 ? true : undefined);
+    if (冷却满) return { ok: false, error: 冷却满 };
+  }
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
   const way = await 分配方式叫法(input.自动 ? 1 : 0);
   if (input.projectId !== undefined) return 分项目给(me, org, { ...input, projectId: input.projectId, way });
@@ -745,6 +751,11 @@ async function 自动分给(
   if (看.公海 && 哪条.projectId !== undefined && 原负责人回避()) {
     const 放的人 = await 项目回避人(prisma, 哪条.projectId);
     if (放的人) 人们 = 人们.filter((id) => id !== 放的人);
+  }
+  // E-926 二（Q5 = A）：自动挑人 / 超时转出都不挑还在冷却里的原负责人；挑不到人走原有「挑不到人」那条路
+  if (哪条.projectId !== undefined) {
+    const 冷 = await 项目冷却中的人们(哪条.projectId, 现在 ?? new Date());
+    if (冷.size) 人们 = 人们.filter((id) => !冷.has(id));
   }
   const 月 = 月份(现在);
   // 纯销售管理第一次进池记起算时刻（内贸 11-18 第 9 题 B、外贸 11-23，上线时不从 0 追）

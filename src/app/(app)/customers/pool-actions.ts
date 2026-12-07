@@ -4,6 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
@@ -636,6 +637,9 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (别线) return { ok: false, error: 别线 };
   const 移交中 = await 移交中不能领(ids, "分");
   if (移交中) return { ok: false, error: 移交中 };
+  // E-926 二：公海转回冷却（先回收暂停——上面 公海分不给 里——再冷却）。分配是上级操作，经上级 = true；项目行在 在事务里分公海项目们 里逐个挡、各说各的原因
+  const 冷却满 = await 客户冷却问题(ids, 给.id, me.id, undefined, true);
+  if (冷却满) return { ok: false, error: 冷却满 };
   // 企业版：标了无效的分不出去（统一公海 P7），算「没权限」那几位
   const 无效 = await 无效的(ids);
   if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；要系统管理员先恢复` : "标了无效的客户不能分配，要系统管理员先恢复" };

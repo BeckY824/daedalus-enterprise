@@ -1,5 +1,6 @@
 "use server";
 
+import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户筛选条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
@@ -728,6 +729,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
     const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
+    // E-926 二：公海转回冷却（先回收暂停、再冷却）
+    if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }
   }
 
   const sign = parseSignDate(input.expectedSignAt, 改前 ?? undefined);
@@ -1472,6 +1475,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
   const 不行 = await 不能接收(salesOwnerId);
   if (不行) return { ok: false, error: 不行 };
+  // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）
+  const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
+  if (冷却满) return { ok: false, error: 冷却满 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
@@ -2313,6 +2319,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
     const 不行 = await 不能接收(v);
     if (不行) return { ok: false, error: 不行 };
+    const 冷却满 = await 客户冷却问题([id], v, me.id); // E-926 二：先回收暂停、再冷却
+    if (冷却满) return { ok: false, error: 冷却满 };
     const 验 = await 验证中挡([id], v);
     if (验) return { ok: false, error: 验 };
     // 负责人本人转自己的（申请移交，X-20、P-转-16，不看开关）：先发起申请，负责人不换；上级、系统管理员直接转；市场成员的客户转给销售不走确认（P-转-17）

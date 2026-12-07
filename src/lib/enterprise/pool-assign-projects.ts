@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 客户冷却问题, 项目冷却问题 } from "./return-cooldown-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
@@ -68,6 +69,9 @@ export async function 在事务里分公海项目们(
       const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } });
       if (c?.pool && c.poolInvalidAt) return "客户标了无效，要系统管理员先恢复";
       const 出整包 = 企业版() && !!c?.pool;
+      // E-926 二：公海转回冷却（先回收暂停——调用方已查——再冷却；分配是上级操作，经上级 = true）。整包出公海时客户一并按客户名单挡
+      const 冷却满 = (await 项目冷却问题([id], 给, 操作人, undefined, true, tx)) ?? (出整包 ? await 客户冷却问题([p.customerId], 给, 操作人, undefined, true, tx) : null);
+      if (冷却满) return 冷却满;
       // 客户还在市场手里、分给销售 = 市场第一次分给销售，客户整体给他，记「分配」（P-公海-11；不看客户创建人），同事待分配的随客户进手
       const 转 = 出整包 || !org ? null : await 公海项目市场转(tx, org, p, 给, false);
       // 恢复也是分配（E-666 七）：恢复过的客户整包出公海，计接手人本月已分、满额不分（和整包指定分配同一把尺）；要在动手和客户公海那一行删掉之前判，记在这个项目上

@@ -4,11 +4,10 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
-  冷却挡, 冷却提示, 月日话, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
+  冷却挡, 冷却提示, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
   type 冷却设置, type 收回事件,
 } from "@/lib/enterprise/return-cooldown";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
-import { beijingWallClock } from "@/lib/business-clock";
 
 const 天 = 86400_000;
 let 基: number;
@@ -26,7 +25,7 @@ describe("冷却挡：核心判定", () => {
     const r = 冷却挡(客(事件), A, new Date(), 设());
     expect(r).not.toBeNull();
     expect(r!.收回时刻).toEqual(前(10));
-    expect(r!.原因).toBe(`这家客户是${月日话(前(10))}从他手上收回的，暂时不能交回给他`);
+    expect(r!.原因).toBe("这家客户 80 天内不能回到他手里");
     expect(冷却挡(客(事件), B, new Date(), 设())).toBeNull();
   });
 
@@ -88,7 +87,7 @@ describe("冷却挡：核心判定", () => {
 
   it("项目同理，提示写「这个项目」", () => {
     const r = 冷却挡({ 类: "项目", 事件: [{ 人: A, at: 前(2), 方式: "系统收回" }] }, A, new Date(), 设());
-    expect(r!.原因).toBe(`这个项目是${月日话(前(2))}从他手上收回的，暂时不能交回给他`);
+    expect(r!.原因).toBe("这个项目 88 天内不能回到他手里");
   });
 
   it("没有事件、收回时刻在未来（时钟差）", () => {
@@ -97,13 +96,19 @@ describe("冷却挡：核心判定", () => {
   });
 });
 
-describe("提示日期按北京时区、不写死", () => {
-  it("北京 0 点附近：北京当日 00:30（= UTC 前一天 16:30）显示北京的日子", () => {
-    const 墙 = beijingWallClock(基);
-    const 零点半 = new Date(Date.UTC(墙.getUTCFullYear(), 墙.getUTCMonth(), 墙.getUTCDate(), 0, 30) - 8 * 3600_000);
-    const 期望 = `${墙.getUTCMonth() + 1}月${墙.getUTCDate()}日`;
-    expect(月日话(零点半)).toBe(期望);
-    expect(冷却提示("客户", 零点半)).toBe(`这家客户是${期望}从他手上收回的，暂时不能交回给他`);
+describe("提示只写剩余天数、不写日历日期", () => {
+  it("带名字、永久不写天数、剩余天数向上取整且至少 1", () => {
+    expect(冷却提示("客户", 12, "某人")).toBe("这家客户 12 天内不能回到「某人」手里");
+    expect(冷却提示("项目", null)).toBe("这个项目不能回到他手里");
+    const r = 冷却挡(客([{ 人: A, at: new Date(基 - 90 * 天 + 1000), 方式: "自己放" }]), A, new Date(), 设(), "某人");
+    expect(r!.剩余天数).toBe(1);
+    expect(r!.原因).toBe("这家客户 1 天内不能回到「某人」手里");
+    expect(/\d+月\d+日/.test(r!.原因)).toBe(false);
+  });
+  it("第 90 天整：放行；差一毫秒：挡", () => {
+    const at = new Date(基 - 90 * 天);
+    expect(冷却挡(客([{ 人: A, at, 方式: "系统收回" }]), A, new Date(), 设())).toBeNull();
+    expect(冷却挡(客([{ 人: A, at: new Date(at.getTime() + 1), 方式: "系统收回" }]), A, new Date(), 设())).not.toBeNull();
   });
 });
 
