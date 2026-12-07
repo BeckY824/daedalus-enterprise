@@ -14,7 +14,7 @@ import { 未分级 } from "./query-shared";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 主联系人号码选, 主联系人姓名, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
@@ -534,6 +534,9 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     referrerName: r.referrerCustomer?.name ?? r.channel?.name ?? null,
     // 列表可选列（F-068，企业版，默认收着）：联系人 = 主联系人姓名；介绍人 = 只取已有客户的名字（不兜渠道名）；业务线、归档档位原样
     colContactName: 主联系人姓名(r.contacts) || null,
+    // 邮箱、微信：号码都挪到主联系人上（P-全局-10 / E-260），取主联系人的第一个，取不到退回客户档案
+    colEmail: 主联系人联系方式(r.contacts, "email") || r.extra?.email || null,
+    colWechat: 主联系人联系方式(r.contacts, "wechat") || r.extra?.wechat || null,
     colBizLine: r.bizLine,
     colReferrerName: r.referrerCustomer?.name ?? null,
     colArchiveTier: r.archiveTier,
@@ -580,7 +583,10 @@ export function 成列表行(r: 取到的行, 号: (p: string) => string): 客�
     name: 公海名打码(行.name, true),
     shortName: 行.shortName == null ? 行.shortName : 公海名打码(行.shortName, true),
     remark: 公海文字打码(行.remark, true),
-    // 介绍人是别的客户的名字：同客户名一个打法（F-068）
+    // 联系人姓名、介绍人是人名 / 客户名：同客户名一个打法；邮箱、微信只留前 2 位（F-068）
+    colContactName: 行.colContactName == null ? null : 公海名打码(行.colContactName, true),
+    colEmail: 字(行.colEmail) || null,
+    colWechat: 字(行.colWechat) || null,
     colReferrerName: 行.colReferrerName == null ? null : 公海名打码(行.colReferrerName, true),
     extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) },
   };

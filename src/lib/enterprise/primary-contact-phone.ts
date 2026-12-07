@@ -41,6 +41,11 @@ export function 主联系人姓名(联系人们: readonly 带号的联系人[] |
   return 联系人们?.[0]?.name?.trim() ?? "";
 }
 
+/** 主联系人的第一个指定种类（email / wechat）的值（F-068 客户列表「邮箱」「微信」列）：同样只看第一位；没有返回空串 */
+export function 主联系人联系方式(联系人们: readonly 带号的联系人[] | null | undefined, kind: "email" | "wechat"): string {
+  return 联系人们?.[0]?.contactMethods?.find((m) => m.kind === kind && m.value.trim())?.value.trim() ?? "";
+}
+
 /** 客户的「电话」：企业版取主联系人的第一个号（客户没有电话），别的版本照旧客户电话那格。打码由调用方套 */
 export function 客户电话(r: { phone: string | null; contacts?: readonly 带号的联系人[] | null }): string {
   return 企业版() ? 主联系人电话(r.contacts) : (r.phone ?? "");

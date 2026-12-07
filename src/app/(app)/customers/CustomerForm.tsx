@@ -69,6 +69,8 @@ export type CustomerRow = {
   archiveTier?: string | null;
   /** 列表可选列（F-068，企业版）：联系人 = 主联系人姓名、介绍人 = 已有客户的名字、业务线、归档档位。只给列表显示，表单不读不交 */
   colContactName?: string | null;
+  colEmail?: string | null;
+  colWechat?: string | null;
   colBizLine?: string | null;
   colReferrerName?: string | null;
   colArchiveTier?: string | null;
