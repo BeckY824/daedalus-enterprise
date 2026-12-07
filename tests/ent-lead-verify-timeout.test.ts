@@ -1,6 +1,6 @@
 /**
- * 重复咨询线索的验证时限（P-线索-05，lib/project/lead-verify-timeout.ts）：
- * 等市场复核 / 销售终验 / 总管理终判满 1 小时提醒被等的人；E-850 起「重复咨询到期自动落定」作废：只提醒，不再自动落定，一直等人判。
+ * 重复咨询线索的验证时限（P-线索-05 30/60/90 节拍，lib/project/lead-verify-timeout.ts）：
+ * 等市场复核 / 销售终验 / 总管理终判满 30 分钟提醒、60 分钟再提醒、90 分钟交创建人代判（E-1006）；E-850 起「重复咨询到期自动落定」作废：只提醒，不再自动落定，一直等人判。
  * 夜里、周末顺延到下一工作日 08:30 重新计时；只管重复咨询线索；销售认领不走。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -67,27 +67,36 @@ describe("重复咨询线索的验证时限", () => {
   });
   afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
-  it("等市场复核：1 小时提醒；之后到多晚都不自动落定、不发落定通知，一直等人判（E-850）", async () => {
+  it("等市场复核：30 分钟提醒、60 分钟再提醒、90 分钟交代判人；之后到多晚都不自动落定、不发落定通知，一直等人判（E-850 / E-1006）", async () => {
     const id = await 项目();
     await prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 乙.id, byUserId: 市场.id, month: 月份() } });
     await 初判无效于(id, 京("2026-12-02 10:00"));
-    expect(await 扫(京("2026-12-02 10:59"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(1);
+    expect(await 扫(京("2026-12-02 10:29"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京("2026-12-02 10:30"))).提醒).toBe(1);
     expect(await 提醒数(市场.id)).toBe(1);
-    expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(0);
-    for (const t of ["2026-12-02 11:30", "2026-12-02 15:00", "2026-12-03 10:00"]) expect((await 扫(京(t))).落定).toBe(0);
+    expect((await 扫(京("2026-12-02 10:30"))).提醒).toBe(0);
+    expect((await 扫(京("2026-12-02 10:59"))).提醒).toBe(0);
+    expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(1); // 60 分钟再提醒
+    expect(await 提醒数(市场.id)).toBe(2);
+    expect((await 扫(京("2026-12-02 11:29"))).提醒).toBe(0);
+    expect((await 扫(京("2026-12-02 11:30"))).提醒).toBe(2); // 90 分钟：创建人就是被等的复核人 → 兜底总管理（两位）收「请你代判」，被等的人不再收
+    expect(await 提醒数(市场.id)).toBe(2);
+    for (const t of ["2026-12-02 12:00", "2026-12-02 15:00", "2026-12-03 10:00"]) { const r = await 扫(京(t)); expect(r.落定).toBe(0); expect(r.提醒).toBe(0); }
     expect((await 现(id)).result).toBeNull();
     expect((await 状态(id)).pending).toBe("市场复核");
     expect(await prisma.entNotice.count({ where: { title: { startsWith: "线索验证已自动落定" } } })).toBe(0);
   });
 
-  it("夜里进入的顺延：22:30 进入，次日 08:30 重新计时，09:30 提醒，10:00 不落定", async () => {
+  it("夜里进入的顺延：22:30 进入，次日 08:30 起算，09:00 提醒（30）、09:30 再提醒（60）、10:00 交代判人（90），都不落定", async () => {
     const id = await 项目();
     await 初判无效于(id, 京("2026-12-02 22:30"));
     expect(await 扫(京("2026-12-02 23:45"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京("2026-12-03 09:29"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect(await 扫(京("2026-12-03 08:59"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京("2026-12-03 09:00"))).提醒).toBe(1);
+    expect((await 扫(京("2026-12-03 09:29"))).提醒).toBe(0);
     expect((await 扫(京("2026-12-03 09:30"))).提醒).toBe(1);
-    expect((await 扫(京("2026-12-03 10:00"))).落定).toBe(0);
+    expect((await 扫(京("2026-12-03 10:00"))).提醒).toBe(2); // 90：交总管理两位
+    expect((await 扫(京("2026-12-03 12:00"))).落定).toBe(0);
     expect((await 现(id)).result).toBeNull();
   });
 
@@ -162,18 +171,21 @@ describe("重复咨询线索的验证时限", () => {
     for (const n of 正文) { expect(n.body).not.toContain("顺延"); expect(n.body).toContain("系统不会自动落定"); }
   });
 
-  it("生效时刻：上线前就在等的不提醒，上线后（生效时刻之后）进入的照常提醒", async () => {
+  it("生效时刻：上线前就在等的不提醒，上线后（生效时刻之后）进入的照常提醒（30 / 60 / 90）", async () => {
     await setSetting(验证时限生效key, 京("2026-12-02 10:30").toISOString());
     const 老 = await 项目();
     await 初判无效于(老, 京("2026-12-02 10:00"));
     const 新 = await 项目();
     await 初判无效于(新, 京("2026-12-02 11:00"));
+    expect(await 扫(京("2026-12-02 10:50"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 }); // 老的 10:30 本该提醒，但起钟早于生效时刻
     expect(await 扫(京("2026-12-02 11:20"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京("2026-12-02 12:00"))).提醒).toBe(1);
+    expect((await 扫(京("2026-12-02 11:30"))).提醒).toBe(1); // 新的 30
+    expect((await 扫(京("2026-12-02 12:00"))).提醒).toBe(1); // 新的 60
     expect((await 扫(京("2026-12-02 12:30"))).落定).toBe(0);
     expect((await 现(新)).result).toBeNull();
     expect((await 现(老)).result).toBeNull();
-    expect(await 提醒数(市场.id)).toBe(1);
+    expect(await 提醒数(市场.id)).toBe(2); // 30、60 各一条给市场；老的一条都没有
+    expect(await prisma.entNotice.count({ where: { kind: 验证时限通知种类, dedupeKey: { contains: 老 } } })).toBe(0);
   });
 
   it("本钟第一遍扫记生效时刻（上线时刻）：之前就在等的都不算", async () => {

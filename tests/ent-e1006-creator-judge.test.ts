@@ -10,7 +10,7 @@ const 京 = (s: string) => new Date(`${s}:00+08:00`);
 const 周一 = "2000-03-06";
 const 分 = 60_000;
 
-describe("节拍 30 / 60 / 90", () => {
+describe("P-线索-05 节拍 30 / 60 / 90", () => {
   const 起 = 京(`${周一} 10:00`);
   it("白天：起钟 +30 / 30 发出 +30 / 60 发出 +30", () => {
     expect(该发哪拍(起, {}, new Date(起.getTime() + 29 * 分))).toBeNull();
@@ -47,7 +47,7 @@ function 造组织(成员: Record<string, 员>, 离职上级: Record<string, str
   } as unknown as 组织;
 }
 
-describe("代判人兜底", () => {
+describe("P-线索-08 代判人兜底", () => {
   const 总: 员 = { 角色们: ["director"], managerId: null };
   it("创建人在职、不是被等的 → 创建人", () => {
     const org = 造组织({ c: { 角色们: ["market"], managerId: "m" }, m: { 角色们: ["market_mgr"], managerId: null }, s: { 角色们: ["sales"], managerId: null }, d: 总 });

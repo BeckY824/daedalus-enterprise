@@ -377,7 +377,7 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
       raw.entLeadVerify.create({ data: { projectId: b, verdict: "初验无效", pending: "市场复核", verifiedAt: 时, verifiedById: 丙.id } });
     const 提醒数 = (userId: string) => raw.entNotice.count({ where: { userId, kind: 验证时限通知种类 } });
 
-    it("待确认期间到点也不提醒、不落定；申请失效后从失效那刻重新计时：+1 小时提醒、再 +30 分钟落定", async () => {
+    it("待确认期间到点也不提醒、不落定；申请失效后从失效那刻重新计时：+30 分钟提醒（E-1006 起 30/60/90，不再自动落定）", async () => {
       const { a, b, 市场 } = await 备();
       const id = await 请(a, b, 乙, 京("2026-12-02 10:05"));
       await 初判无效于(b, 京("2026-12-02 10:10"));
@@ -387,16 +387,16 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
       expect((await 项(b)).result).toBeNull();
       // 12:10 申请失效（拒绝）→ 从 12:10 重新计
       await 处理跨并申请(prisma, id, 销管, "拒绝", { 原因: "不并", 现在: 京("2026-12-02 12:10") });
-      expect((await 验证时限扫一遍(京("2026-12-02 13:09"))).提醒).toBe(0);
-      expect((await 验证时限扫一遍(京("2026-12-02 13:10"))).提醒).toBe(1);
+      expect((await 验证时限扫一遍(京("2026-12-02 12:39"))).提醒).toBe(0);
+      expect((await 验证时限扫一遍(京("2026-12-02 12:40"))).提醒).toBe(1);
       expect(await 提醒数(市场.id)).toBe(1);
       expect((await 项(b)).result).toBeNull();
     });
 
-    it("没有申请的线索照常：1 小时提醒（对照，证明上面是暂停造成的）", async () => {
+    it("没有申请的线索照常：30 分钟提醒（对照，证明上面是暂停造成的）", async () => {
       const { b, 市场 } = await 备();
       await 初判无效于(b, 京("2026-12-02 10:00"));
-      expect((await 验证时限扫一遍(京("2026-12-02 11:00"))).提醒).toBe(1);
+      expect((await 验证时限扫一遍(京("2026-12-02 10:30"))).提醒).toBe(1);
       expect(await 提醒数(市场.id)).toBe(1);
       expect(b).toBeTruthy();
     });
@@ -409,8 +409,8 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
       expect((await 验证时限扫一遍(京("2026-12-08 10:00"))).提醒).toBe(0);
       await 扫过期跨并申请(prisma, 到);
       expect((await 申请(id)).status).toBe("已失效");
-      expect((await 验证时限扫一遍(new Date(到.getTime() + 59 * 60_000))).提醒).toBe(0);
-      expect((await 验证时限扫一遍(new Date(到.getTime() + 60 * 60_000))).提醒).toBe(1);
+      expect((await 验证时限扫一遍(new Date(到.getTime() + 29 * 60_000))).提醒).toBe(0);
+      expect((await 验证时限扫一遍(new Date(到.getTime() + 30 * 60_000))).提醒).toBe(1);
     });
   });
 
