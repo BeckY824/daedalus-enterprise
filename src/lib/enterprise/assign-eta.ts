@@ -29,6 +29,7 @@ import { 待用补位行, 放弃待补种类, 线对得上, type 补位行 } fro
 import { 待补来源话 } from "./lead-giveup-core";
 import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 规整线部门, 线部门key, 线部门们, type 线部门 } from "./assign-line";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 
 /** 前面几条以内算「快轮到」（员工原话「还有 3 条就轮到我时提醒我」） */
 export const 快轮到条数 = 3;
@@ -48,7 +49,10 @@ export async function 读线部门(): Promise<线部门> {
 }
 /** 每人参与状态（暂停 / 禁止的才在表里）；老格式 string[] 读成禁止，存坏了当人人允许 */
 export async function 参与状态表() {
-  return 认参与状态(await getSetting<unknown>(自动分配不参与key));
+  const 表 = 认参与状态(await getSetting<unknown>(自动分配不参与key));
+  // E-926：回收次数已满的人在这里读成「暂停」（只读合并，不写回 P-转-44 手拨的那份），自动分配挑人、指定下拉都跟着跳过
+  for (const id of (await 回收暂停们()).keys()) if (!表[id]) 表[id] = "暂停";
+  return 表;
 }
 /** 不进轮转的人：暂停、禁止都算 */
 export async function 不参与名单(): Promise<string[]> {
@@ -162,6 +166,8 @@ export const 不正常不能指定话 = (态: string) => `只能指定给参与�
 export async function 指定问题(org: 组织, userId: string): Promise<string | null> {
   const 问 = 接手问题(org, userId, null);
   if (问) return 问;
+  const 满 = await 回收暂停问题(userId);
+  if (满) return 满;
   if (!(await 规则开着("线索分配"))) return null;
   const 态 = 参与状态of(await 参与状态表(), userId);
   return 态 === "允许" ? null : 不正常不能指定话(态 === "暂停" ? "暂停" : "禁止");

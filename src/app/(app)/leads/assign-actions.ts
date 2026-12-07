@@ -16,7 +16,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -28,6 +28,7 @@ import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 回收暂停问题, 记回收, 回收暂停了, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key } from "@/lib/enterprise/recycle-cap";
 import { 读线部门, 参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
@@ -196,6 +197,9 @@ async function 分给(
   // 查线：核对接手人内贸 / 外贸标记用的线；这条线勾了部门时传 null（按部门挑，不看标记）。没传 = 就用 line
   const 问题 = 接手问题(org, input.toUserId, input.查线 === undefined ? input.line : input.查线);
   if (问题) return { ok: false, error: 问题 };
+  // E-926：回收次数已满的人暂停接收（指定、改分、公海分配线索、自动分配的下一位都走这里）
+  const 回收满 = await 回收暂停问题(input.toUserId);
+  if (回收满) return { ok: false, error: 回收满 };
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
   const way = await 分配方式叫法(input.自动 ? 1 : 0);
   if (input.projectId !== undefined) return 分项目给(me, org, { ...input, projectId: input.projectId, way });
@@ -851,6 +855,8 @@ export async function 超时转出(
   const 定的线 = 超时转的线(org, 设, 存的, 原);
   const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, 排除, undefined, true, 定的线, 现在);
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
+  // E-926：被系统超时转走，算原负责人被收回一次（撤销自动分配时按对象 key 扣回）
+  await 记回收(原, "超时", `overdue:${projectId}:${(现在 ?? new Date()).getTime()}`, 现在);
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
 }
 
@@ -1502,4 +1508,36 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
       ...((可选) => ({ 能改参与: 可选.length > 0, 参与可选: 可选 }))(参与可选(org, me, 参与状态of(状态表, m.userId))),
       轮到: 能看轮到(org, me, m.userId) ? (估.get(m.userId) ?? null) : null,
     }));
+}
+
+/**
+ * E-926 一：回收次数上限设置（设置 → 组织架构 →「线索分配」栏）。只有系统管理员能存；市场管理能看、不能改。
+ * 两格留空 = 不限；周期三选一；暂停期间能不能自己去公海领。首次存了次数时记启用时刻（不翻旧账）
+ */
+export async function 存回收上限设置(input: { 超时: number | null; 沉睡: number | null; 周期: string; 能自领公海: boolean }): Promise<结果> {
+  const me = await requireUser();
+  if (!是系统管理员(me, await 读组织())) return { ok: false, error: "只有系统管理员能设回收次数上限" };
+  const 数 = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const 两格 = [数(input?.超时), 数(input?.沉睡)];
+  if (两格.some((v) => v !== null && (!Number.isInteger(v) || v < 1 || v > 999))) return { ok: false, error: "次数要填 1–999 的整数，不限就留空" };
+  if (input.周期 !== "month" && input.周期 !== "rolling30" && input.周期 !== "all") return { ok: false, error: "统计周期只能是自然月、最近 30 天或一直累计" };
+  const 旧 = await 读回收上限();
+  const 新 = await 存回收上限({ 超时: 两格[0], 沉睡: 两格[1], 周期: input.周期, 能自领公海: input.能自领公海 !== false });
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: 回收上限key,
+    summary: `回收次数上限：超时 ${旧.超时 ?? "不限"} → ${新.超时 ?? "不限"}，沉睡 ${旧.沉睡 ?? "不限"} → ${新.沉睡 ?? "不限"}，周期 ${旧.周期} → ${新.周期}，暂停期间自领公海 ${旧.能自领公海 ? "能" : "不能"} → ${新.能自领公海 ? "能" : "不能"}`,
+  });
+  return { ok: true };
+}
+
+/** 系统管理员提前解除某人的回收次数暂停（市场管理不能解）；留操作记录：谁、何时、对谁 */
+export async function 解除回收暂停动作(userId: string): Promise<结果> {
+  const me = await requireUser();
+  if (!是系统管理员(me, await 读组织())) return { ok: false, error: "只有系统管理员能解除回收次数暂停" };
+  if (typeof userId !== "string" || !userId) return { ok: false, error: "没选人" };
+  if (!(await 回收暂停了(userId))) return { ok: false, error: "他现在没有因为回收次数已满而暂停" };
+  await 解除回收暂停(userId);
+  const 人 = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  await recordAudit({ user: me, action: "update", entity: "EntLeadAssign", entityId: userId, summary: `解除「${人?.name ?? userId}」的回收次数暂停（回收次数已满 → 恢复接收）` });
+  return { ok: true };
 }
