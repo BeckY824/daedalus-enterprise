@@ -17,7 +17,7 @@ import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
-import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence";
+import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
 

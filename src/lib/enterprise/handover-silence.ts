@@ -11,17 +11,13 @@ import { 最近沟通日们, 最近沟通先看条数, 读占位词, 读沟通�
 import { 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 不算沟通的类型, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 import { 同号标题, 同号节点, 不是同号留痕SQL } from "./same-number-mark";
 
-/** 「超 N 天」筛选的 N（E-945：90） */
-export const 交接沉默筛选天数 = 90;
+export { 交接沉默筛选天数, 超了 } from "./handover-silence-pure";
 
 /** 最近有效沟通时刻（毫秒；没有 = null）到现在隔几个北京自然日；没有沟通 = null */
 export function 沉默天数(最近: number | null | undefined, 现在: Date): number | null {
   if (最近 === null || 最近 === undefined) return null;
   return Math.max(0, 差天(beijingDay(new Date(最近)), beijingDay(现在)));
 }
-
-/** 超过 N 天（严格大于）；没有天数的不算超（没沟通过的另看） */
-export const 超了 = (天: number | null | undefined, 阈 = 交接沉默筛选天数): boolean => typeof 天 === "number" && 天 > 阈;
 
 const 批 = 400;
 
