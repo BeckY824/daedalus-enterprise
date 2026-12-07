@@ -1,6 +1,6 @@
 /**
  * 冷项目分档提醒（M-公海-22 第 120 天抄直属上级、第 210 天推条线总管理；M-公海-26 并进每日汇总；M-公海-41 含端点）。
- * 时间：基 = 真实 now 取整到北京当天 08:10，之后一律「基 + 天数」传给钟上那一遍，不冻结 Date、不写日历日期。
+ * 时间：基 = 固定 epoch 毫秒常量推出的某个北京 08:10，vi.setSystemTime 钉住系统时钟，之后一律「基 + 天数」传给钟上那一遍；不写日历日期，期望值从基推算。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -19,8 +19,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 冷命中 } from "@/lib/enterprise/cold-project-remind";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
 
-const 基 = new Date(`${beijingDay(new Date())}T08:10:00+08:00`).getTime();
 const 天 = 86_400_000;
+const 固定毫秒 = 1_760_000_000_000;
+/** 固定常量所在北京日的 08:10 */
+const 北京零点 = Math.floor((固定毫秒 + 8 * 3600_000) / 天) * 天 - 8 * 3600_000;
+const 基 = 北京零点 + 8 * 3600_000 + 10 * 60_000;
 const 过 = (n: number) => new Date(基 + n * 天);
 
 const 人 = {} as Record<"乙" | "甲" | "总内" | "系", string>;
@@ -38,6 +41,8 @@ async function 跑(n: number, 隔 = 400) {
 }
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(基);
   await resetDb();
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -57,6 +62,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await 等通知推完();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -253,6 +259,29 @@ describe("冷项目分档提醒", () => {
       const 逐天: Record<number, number> = {};
       for (let n = 120; n <= 127; n++) { await 跑(n, 1); 逐天[n] = (await 冷行(人.甲, n)).filter((l) => l === 上级话).length; }
       expect(逐天).toEqual({ 120: 1, 121: 0, 122: 0, 123: 0, 124: 0, 125: 0, 126: 0, 127: 1 });
+    });
+
+    it("总管理行：第 210 天 1 次、第 211–216 天 0 次、第 217 天 1 次（抄上级那一层第 210 天起停发，只剩总管理行）", async () => {
+      const 总话 = "「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙";
+      const 逐天: Record<number, number> = {};
+      const 上级逐天: Record<number, number> = {};
+      for (let n = 210; n <= 217; n++) {
+        await 跑(n, 1);
+        逐天[n] = (await 冷行(人.总内, n)).filter((l) => l === 总话).length;
+        上级逐天[n] = (await 冷行(人.甲, n)).filter((l) => l.includes("抄送你")).length;
+      }
+      expect(逐天).toEqual({ 210: 1, 211: 0, 212: 0, 213: 0, 214: 0, 215: 0, 216: 0, 217: 1 });
+      // 第 211 天恰是抄上级的坎（120 + 91），但已进总管理档，不再回头抄上级
+      expect(上级逐天).toEqual({ 210: 0, 211: 0, 212: 0, 213: 0, 214: 0, 215: 0, 216: 0, 217: 0 });
+    });
+
+    it("北京 23:30（UTC 15:30）挂项目的沟通：按北京日算当天，第 120 天仍抄上级（不因差半天少算一天）", async () => {
+      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: new Date(北京零点 + 15 * 3600_000 + 30 * 60_000), createdAt: new Date(北京零点 + 15 * 3600_000 + 30 * 60_000), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+      // 沟通在基准日 23:30（基准日 = 第 0 天）：第 119 天算 119 天，不抄；第 120 天算 120 天，抄（按北京日差，不按毫秒差 119.35 天取整）
+      await 跑(119, 1);
+      expect(await 冷行(人.甲, 119)).toEqual([]);
+      await 跑(120, 1);
+      expect(await 冷行(人.甲, 120)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
     });
 
     it("处理后不再提：第 94 天记挂项目的沟通，第 97 天（原第 7 天）不再提", async () => {
