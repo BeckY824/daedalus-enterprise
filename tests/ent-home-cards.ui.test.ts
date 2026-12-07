@@ -69,14 +69,15 @@ it("暂未跟进、3 天内回公海有数才标橙色（红色只留给已过�
   await page.close();
 });
 
-it("首页定稿（12-07）：白色模块无描边；0 值数字次文字色；说明一行短句；完整口径在 ⓘ 浅色浮层；窄宽度不溢出", async () => {
+it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字次文字色；说明一行短句；完整口径在 ⓘ 浅色浮层；窄宽度不溢出", async () => {
   const { page, errors } = await 打开({ "month-new": 0, key: 2, "no-follow": 0, "due-soon": 4 });
   const 卡 = page.locator(".home-cards .home-card");
   await expect.poll(() => 卡.count()).toBe(4);
   const 色 = (sel: string, 属: string) => page.evaluate(([s, a]) => { const d = document.createElement("div"); d.style.cssText = `${a === "color" ? "color" : "background"}:var(${s})`; document.body.appendChild(d); const c = a === "color" ? getComputedStyle(d).color : getComputedStyle(d).backgroundColor; d.remove(); return c; }, [sel, 属]);
-  // 无描边、白底
+  // 12-08 对稿：白底 + 1px 细描边 + 柔影的独立卡（白底正文上也看得出卡）
   for (let i = 0; i < 4; i++) {
-    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
     expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色("--shell-card-bg", "background"));
   }
   // 0 值次文字色；有数的不是

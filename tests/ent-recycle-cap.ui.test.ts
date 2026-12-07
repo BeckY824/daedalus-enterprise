@@ -79,10 +79,14 @@ it("规则关着：只摆回收次数上限块和被暂停成员的确认恢复�
 
 it("首页提示：有上级写直属上级，没上级写系统管理员，没暂停不画", async () => {
   const a = await 开页(browser, 包, { 首页: { 次数: 3, 由: "直属上级" } });
-  expect(await a.page.getByTestId("home-recycle-pause").textContent()).toBe("本月被系统收回 3 次，已暂停接收新客户和分配，需直属上级确认后恢复");
+  // 12-08 对稿：首页只画一颗状态胶囊（短句），全文收进 ⓘ 浮层（aria-label 带全文）
+  const 胶囊 = a.page.getByTestId("home-recycle-pause");
+  expect((await 胶囊.textContent())?.trim()).toBe("本月被系统收回 3 次 · 已暂停接收");
+  expect(await 胶囊.locator(".sc-info").getAttribute("aria-label")).toContain("本月被系统收回 3 次，已暂停接收新客户和分配，需直属上级确认后恢复");
+  expect(await 胶囊.evaluate((e) => e.getBoundingClientRect().width < e.parentElement!.getBoundingClientRect().width * 0.9)).toBe(true);
   await a.page.close();
   const b = await 开页(browser, 包, { 首页: { 次数: 2, 由: "系统管理员" } });
-  expect(await b.page.getByTestId("home-recycle-pause").textContent()).toContain("需系统管理员确认后恢复");
+  expect(await b.page.getByTestId("home-recycle-pause").locator(".sc-info").getAttribute("aria-label")).toContain("需系统管理员确认后恢复");
   await b.page.close();
   const c = await 开页(browser, 包, { 首页: null });
   expect(await c.page.getByTestId("home-recycle-pause").count()).toBe(0);

@@ -22,7 +22,7 @@ export default function AssignEtaLine({ 轮到 }: { 轮到: 轮到 | null | unde
   const 说明们 = [轮到 === "暂无法估算" ? "还没有分配记录" : "", 待补 ? `${待补}，优先补给你` : "", 说明].filter(Boolean).join(" · ");
   return (
     <SchemeStatus tone={轮到 === "暂无法估算" ? "idle" : 轮到.数 === 0 || 待补 ? "brand" : "idle"} testid="home-assign-eta" info={说明们}
-      extra={待补 ? <SchemeChip kind="info" testid="home-assign-eta-fill">待补</SchemeChip> : undefined}>
+      extra={待补 ? <SchemeChip kind="info" plain testid="home-assign-eta-fill">待补 {轮到 !== "暂无法估算" ? 轮到.待补 : 0} 条</SchemeChip> : undefined}>
       自动分配 · {头}
     </SchemeStatus>
   );
