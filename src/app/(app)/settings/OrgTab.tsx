@@ -12,6 +12,7 @@ import SaveButton from "@/components/SaveButton";
 import { 角色名, 业务角色, 部门最多层数, 角色组合问题 } from "@/lib/sync/dept-policy";
 import BizRoleSelect, { 总管级 } from "./BizRoleSelect";
 import { 部门树, type 组织部门 } from "@/lib/enterprise/org-tree";
+import { 按部门分组 } from "@/lib/enterprise/settings-page";
 import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
 import { 拆角色, 合角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
@@ -515,8 +516,12 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <Card title="每个人的部门、角色和上级" extra={只看} data-set-find="直属上级 虚线上级 业务角色 只看某人 销售教练">
         <p className="muted">业务线用来分线索：内贸线索只分给内贸的人，外贸同理，「两边都做」两种都能分到。虚线上级只能看他的客户，不能改、不能转。
           「只看某人」：这个人只看选中的人建的、负责的数据（公海照常），不当负责人、不能改；设了的人不能当别人的直属上级。</p>
-        <ul className="team-dept-members" data-testid="org-members">
-          {value.成员.map((m) => {
+        <div data-testid="org-members">
+          {按部门分组(value.成员.map((m) => ({ ...m, deptId: m.deptId ?? null })), value.部门).map((组) => (
+            <section key={组.键} className="org-dept-group" data-testid={`org-dept-group-${组.键}`}>
+              <h4 className="org-dept-h">{组.标题}<span>{组.成员.length} 人</span></h4>
+              <ul className="team-dept-members">
+          {组.成员.map((m) => {
             const 他的角色 = 拆角色(m.bizRole);
             const 改他 = 能改 && (是老板 || !他的角色.some(总管级));
             const 别人 = value.成员.filter((x) => x.id !== m.id).map((x) => ({ value: x.id, label: x.name }));
@@ -550,7 +555,10 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               </li>
             );
           })}
-        </ul>
+              </ul>
+            </section>
+          ))}
+        </div>
       </Card>
     </div>
   );
