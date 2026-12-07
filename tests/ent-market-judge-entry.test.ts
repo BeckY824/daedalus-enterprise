@@ -252,3 +252,16 @@ describe("市场判定 · saveCustomer 直接新建不能绕过判定", () => {
     expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
   });
 });
+
+describe("设市场判定 · 开关入口", () => {
+  it("非企业版：回「只有企业版有这个设置」，不写开关", async () => {
+    const { 设市场判定 } = await import("@/app/(app)/leads/assign-actions");
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    忘掉企业版范围();
+    当(老板);
+    expect(await 设市场判定(true)).toEqual({ ok: false, error: "只有企业版有这个设置" });
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    忘掉企业版范围();
+    expect(await prisma.setting.count({ where: { key: { contains: "market_judge" } } })).toBe(0);
+  });
+});

@@ -14,7 +14,8 @@ const 根 = path.resolve(__dirname, "..");
 //  - src/lib/enterprise/ability-config.ts 2 处：能力评估权重的「看 / 改」入口，是企业版整体功能，本身不是一项可开关的能力；
 //  - src/lib/enterprise/feishu-events.ts 1 处：飞书入站事件回调，叠加 !multiTenant()；暂无飞书入站能力 key，加 key 时迁到 能力()；
 //  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。
-const 基线 = 1091;
+// 12-07 班车 int/1207-d 抬到 1092：assign-actions.ts 设市场判定 开头 1 处，同文件 设线部门 / 开关总览各 设… 的同写法（非企业版回「只有企业版有这个设置」）；暂无对应能力 key，加 key 时迁到 能力()。
+const 基线 = 1092;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

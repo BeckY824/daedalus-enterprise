@@ -1370,6 +1370,7 @@ export async function 设待认领提醒(on: boolean): Promise<结果> {
  * 默认关；打开时记下打开时刻（Setting enterprise.market_judge.since）；写 Setting + 操作日志（摘要「打开 / 关掉」打头）
  */
 export async function 设市场判定(on: boolean): Promise<结果> {
+  if (!企业版()) return { ok: false, error: "只有企业版有这个设置" };
   const me = await requireUser();
   try {
     const org = await 读组织();
