@@ -1,7 +1,6 @@
 {
  "alert": {
   "src/app/(app)/customers/CustomerForm.tsx": 2,
-  "src/app/(app)/customers/ImportDrawer.tsx": 4,
   "src/app/(app)/customers/[id]/AiPanel.tsx": 2,
   "src/app/(app)/customers/[id]/ContactForm.tsx": 2,
   "src/app/(app)/customers/[id]/MergeHost.tsx": 2,

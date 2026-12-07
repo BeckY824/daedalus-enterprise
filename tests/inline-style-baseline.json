@@ -7,7 +7,7 @@
   "app/(app)/customers/CustomerForm.tsx": 15,
   "app/(app)/customers/CustomersView.tsx": 16,
   "app/(app)/customers/HandoverPending.tsx": 1,
-  "app/(app)/customers/ImportDrawer.tsx": 11,
+  "app/(app)/customers/ImportDrawer.tsx": 8,
   "app/(app)/customers/[id]/AiPanel.tsx": 7,
   "app/(app)/customers/[id]/BriefBody.tsx": 10,
   "app/(app)/customers/[id]/CompletePlanModal.tsx": 2,

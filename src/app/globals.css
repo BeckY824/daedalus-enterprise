@@ -7511,3 +7511,5 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-panel-row-block { display: block; }
 .sc-panel-row-block .sc-bar-sub-flush { color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
 .sc-check-gap { margin-bottom: 14px; }
+.sc-bar-multi .sc-bar { align-items: flex-start; }
+.sc-bar-multi .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
