@@ -4,6 +4,7 @@
  * 打开页面的量法同 tests/ent-cust-list-country-idle.test.ts
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null },
@@ -96,5 +97,22 @@ describe("?ownerId= 是 ?salesOwnerId= 的别名", () => {
     const 原 = await 打开({ salesOwnerId: 乙.id }, 甲);
     expect(名们(别名)).toEqual(名们(原));
     expect(名们(别名)).not.toContain("乙的客户");
+  });
+  it("带关键词（走快速分页）：ownerId 同样当 salesOwnerId 用", async () => {
+    const p = await 打开({ ownerId: 乙.id, keyword: "客户" }, 总管);
+    expect(名们(p)).toEqual(["乙的客户"]);
+    expect(p.total).toBe(1);
+    expect(p.filters.salesOwnerId).toBe(乙.id);
+  });
+  it("市场角色打开 /customers 带 ownerId：交给项目页原样当项目负责人，不被别名吃掉", async () => {
+    const 市管 = await 造人("mkt", "marketing_mgr");
+    忘掉企业版范围();
+    const p = await 打开({ ownerId: 乙.id }, 市管);
+    expect(p.filters.ownerId).toBe(乙.id);
+    expect(p.filters.salesOwnerId).toBeUndefined();
+  });
+  it("市场角色「换回客户列表」去掉项目负责人 ownerId（项目负责人不当销售负责人用）", () => {
+    const 源 = readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
+    expect(源).toMatch(/换客户页看法\("list", router, \["ownerId"\]\)/);
   });
 });

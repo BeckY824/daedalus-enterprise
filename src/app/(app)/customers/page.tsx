@@ -158,11 +158,6 @@ async function 看板体(me: SessionUser, sp: Awaited<SP>) {
 export default async function CustomersPage({ searchParams }: { searchParams: SP }) {
   const me = await requireUser();
   let sp = await searchParams;
-  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验
-  if (sp.ownerId !== undefined) {
-    const { ownerId, ...其余 } = sp;
-    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
-  }
   // 开了「N 天没跟进自动放进公海」的话，一天扫一次；扫出来的这一页就能看到。业务配置和它互不相干，一起读
   const [, b] = await Promise.all([自动掉公海(me), getBusiness()]);
 
@@ -203,6 +198,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
     }
+  }
+
+  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验。
+  // 放在市场角色 / 项目页分支之后：那一支把 ownerId 当项目负责人原样交给项目页，只有走客户列表时才换
+  if (sp.ownerId !== undefined) {
+    const { ownerId, ...其余 } = sp;
+    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
   }
 
   /*
