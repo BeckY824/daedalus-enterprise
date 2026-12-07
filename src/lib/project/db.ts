@@ -2032,9 +2032,9 @@ export const 入组申请有效天 = 7;
 const 申请有效毫秒 = 入组申请有效天 * 24 * 3600 * 1000;
 export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 - createdAt.getTime() > 申请有效毫秒;
 
-/** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海。能不能看到这个项目由调用方（页面）先判 */
-export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null }, org: 组织 | null, 已加入: boolean): boolean {
-  return 企业版() && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && p.ownerId !== me.id;
+/** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海、项目没结束（合并后被并项目结束为「重复线索」，不能再挂人）。能不能看到这个项目由调用方（页面）先判 */
+export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null; result?: string | null }, org: 组织 | null, 已加入: boolean): boolean {
+  return 企业版() && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
 }
 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
@@ -2047,6 +2047,7 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ...权限项目选 } });
     // P-教练-28：申请人得看得到这个项目（同项目详情那套 能看项目，含「只看某人」收窄）；看不到的与不存在同一句，不露存在
     if (!p || p.deletedAt || !能看项目(me, 带已加入(p), org)) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if (p.result) return { ok: false as const, error: "这个项目已结束，不能申请入组" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目在公海里，没有负责人，领走以后才能申请入组" };
     if (p.ownerId === me.id) return { ok: false as const, error: "你就是这个项目的负责人" };
     const 有 = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } } }));

@@ -141,6 +141,16 @@ describe("教练申请入组", () => {
     expect(能申请入组(我(叠), { ownerId: 他, pooledAt: null }, await 读组织(), true)).toBe(false);
   });
 
+  it("已结束的项目不能申请（合并后被并项目结束为重复线索），按钮判定也是否；进行中的照旧", async () => {
+    const 已结束 = await 项("已结束的", 他);
+    await raw.project.update({ where: { id: 已结束.id }, data: { result: "重复线索" } });
+    expect(await 申请(纯教, 已结束.id)).toMatchObject({ ok: false, error: "这个项目已结束，不能申请入组" });
+    expect(await 行(已结束.id, 纯教)).toBeNull();
+    const org = await 读组织();
+    expect(能申请入组(我(纯教), { ownerId: 他, pooledAt: null, result: "重复线索" }, org, false)).toBe(false);
+    expect(能申请入组(我(纯教), { ownerId: 他, pooledAt: null, result: null }, org, false)).toBe(true);
+  });
+
   it("重复申请不能（有没作废的待批申请时）", async () => {
     expect(await 申请(纯教, 别人的项目.id)).toMatchObject({ ok: false, error: expect.stringContaining("已经申请过") });
   });
@@ -296,6 +306,15 @@ describe("负责人直接拉申请人时再核教练身份（增量审建议）"
 });
 
 describe("项目页上的申请入组按钮（审查 6）", () => {
+  it("已结束的项目不出申请入组按钮", async () => {
+    const p = await 项("按钮已结束", 他);
+    await raw.project.update({ where: { id: p.id }, data: { result: "重复线索" } });
+    await 作为(老板, () => 读项目详情({ id: 老板, name: 老板, email: `${老板}@x.com`, role: "SALES", title: "", avatar: null } as never, p.id));
+    const r = await 作为(纯教, () => 读项目详情(纯教登 as never, p.id));
+    if (r.种 !== "有") throw new Error(`读不到项目：${r.种}`);
+    expect((r.props.p as unknown as Record<string, unknown>).能申请入组).toBeFalsy();
+  });
+
   it("没申请过：显示申请入组；申请中：显示已申请；负责人已邀请我：不显示申请入组、改提示去同意", async () => {
     const p = await 项("按钮三态", 他);
     const 看 = async () => {

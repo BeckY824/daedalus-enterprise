@@ -65,7 +65,7 @@ describe("项目合并：被并项目上的入组申请 / 邀请", () => {
     expect(await 以谁的身份(乙.id, () => 待我批的申请(乙))).toEqual([]);
     // 留痕：被并项目那条操作日志写明作废了几条
     const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Project", entityId: B.id, action: "merge" } });
-    expect(日志.summary).toContain("待批的入组申请已作废");
+    expect(日志.summary).toContain("待批的入组申请 / 待回的邀请已作废");
     expect(日志.summary).toContain("2 条");
   });
 });
