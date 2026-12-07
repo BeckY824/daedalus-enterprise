@@ -1271,6 +1271,8 @@ export type 领项目上下文 = {
   org: 组织 | null;
   way: string;
   带待办?: boolean;
+  /** E-926 二：事务外先查好的公海转回冷却挡（项目 id → 提示，只写剩余天数）；没挡的不在里面。读库不进事务 */
+  冷却话?: Map<string, string>;
 };
 type 同事待分配们 = Awaited<ReturnType<typeof import("@/lib/enterprise/market-transfer")["转客户给销售"]>>["同事待分配"];
 
@@ -1299,7 +1301,18 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
     if (钉) await (await import("@/lib/contract-owner")).钉住老签约();
   }
   const way = 市场 ? await (await import("@/lib/enterprise/dict")).分配方式叫法(2) : "";
-  return { ok: true, 上下文: { 规则, 市场, org, way, 带待办 } };
+  // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外逐项目查好，事务里只查表
+  const 冷却话 = new Map<string, string>();
+  if (企业版()) {
+    const 全 = [...new Set(projectIds.map((x) => String(x ?? "")).filter(Boolean))];
+    if (全.length && (await 项目冷却问题(全, me.id, me.id, undefined, false))) {
+      for (const id of 全) {
+        const 话 = await 项目冷却问题([id], me.id, me.id, undefined, false);
+        if (话) 冷却话.set(id, 话);
+      }
+    }
+  }
+  return { ok: true, 上下文: { 规则, 市场, org, way, 带待办, 冷却话 } };
 }
 
 /**
@@ -1335,6 +1348,9 @@ export async function 领一个公海项目(
   // E-978：拦的判定带 90 天冷却（满 90 天原负责人能领回）；留痕 / 卡点交接仍认上面的原列（不受冷却）。和项目页同一个函数（原列非空用回避人，否则 ownerId）
   const 拦 = 回避人of({ poolPrevOwnerId: 列, pooledAt: p.pooledAt }, p.ownerId);
   if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
+  // E-926 二：公海转回冷却（被系统收回 / 放回公海的，90 天内谁领都回不到原负责人）
+  const 冷却话 = 上下文.冷却话?.get(id);
+  if (冷却话) return { ok: false as const, error: 冷却话 };
   // 规则关着时项目不单独领（无效客户、原负责人先说更具体的原因）；11-09 起开着（M-公海-06）
   if (拦单独领项目()) return { ok: false as const, error: 项目不能单独领提示 };
   // 客户在客户公海里的，项目随整包（M-公海-06），要领客户

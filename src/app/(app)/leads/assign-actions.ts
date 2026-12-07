@@ -29,7 +29,7 @@ import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 项目冷却问题, 项目冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
+import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 记回收, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
@@ -206,6 +206,12 @@ async function 分给(
   if (input.projectId !== undefined) {
     const 冷却满 = await 项目冷却问题([input.projectId], input.toUserId, me.id, undefined, input.自动 ? true : undefined);
     if (冷却满) return { ok: false, error: 冷却满 };
+    // 客户在公海、或整包分（客户连名下公海项目整包出公海，换了客户负责人）：客户也按它自己的名单挡
+    const 客 = await 看全部(() => prisma.project.findUnique({ where: { id: input.projectId! }, select: { customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
+    if (客 && (客.customer?.pool || input.公海客户 === "整包")) {
+      const 客冷却满 = await 客户冷却问题([客.customerId], input.toUserId, me.id, undefined, true);
+      if (客冷却满) return { ok: false, error: 客冷却满 };
+    }
   }
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
   const way = await 分配方式叫法(input.自动 ? 1 : 0);
@@ -755,6 +761,9 @@ async function 自动分给(
   // E-926 二（Q5 = A）：自动挑人 / 超时转出都不挑还在冷却里的原负责人；挑不到人走原有「挑不到人」那条路
   if (哪条.projectId !== undefined) {
     const 冷 = await 项目冷却中的人们(哪条.projectId, 现在 ?? new Date());
+    // 超时转出、重复咨询遇沉睡走 客户随线索 会换客户负责人：客户冷却名单里的人也跳过
+    const 客 = await 看全部(() => prisma.project.findUnique({ where: { id: 哪条.projectId! }, select: { customerId: true } }));
+    if (客) for (const x of await 客户冷却中的人们(客.customerId, 现在 ?? new Date())) 冷.add(x);
     if (冷.size) 人们 = 人们.filter((id) => !冷.has(id));
   }
   const 月 = 月份(现在);

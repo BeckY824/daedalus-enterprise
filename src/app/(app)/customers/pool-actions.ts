@@ -4,7 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
-import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 客户冷却问题, 客户冷却中的人们, 项目冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
@@ -447,6 +447,19 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 原负责人的 = 不能领.size;
   for (const id of 无效) 不能领.add(id);
   if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；要系统管理员先恢复` : 无效不能领提示 };
+  // E-926 二：领取也挡公海转回冷却（P-公海-04 只认最近一次放进公海的人，A 收回→B 领→B 放回→A 就领得回；冷却按名单挡）。
+  // 本人领不算上级（经上级 = false，不然公海客户没有现负责人会被当成上级放行）；回避开关关了冷却照挡（冷却自己有开关）；先回收暂停（上面自领停）、再冷却
+  let 冷却话: string | null = null;
+  {
+    const 待核 = [...new Set(ids)].filter((x) => !不能领.has(x));
+    if (待核.length && (await 客户冷却问题(待核, me.id, me.id, undefined, false))) {
+      for (const cid of 待核) {
+        const 话 = await 客户冷却问题([cid], me.id, me.id, undefined, false);
+        if (话) { 不能领.add(cid); 冷却话 ??= 话; }
+      }
+    }
+  }
+  if (冷却话 && 不能领.size === new Set(ids).size && !项目们.length) return { ok: false, error: 冷却话 };
   // 一起勾的项目行：事务外先备好（进门、钉老签约）；进不了门的整批项目各记一句，客户照领
   const 项目备 = 项目们.length ? await 领公海项目准备(me, 项目们, 带待办勾(带待办)) : null;
   // 换负责人之前先把老签约「签约那一刻是谁的」钉住（排查 X1，和批量分配一样）
@@ -1114,9 +1127,13 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   }
   const 目标 = await 最近的公海项目(prisma, cid);
   // 回避：客户的原负责人、最近那条公海项目的原负责人（都认 poolPrevOwnerId 列 = 「最近一次把它放进公海的人」），客户创建人豁免
-  const 回避 = 拦原负责人()
+  const 回避原 = 拦原负责人()
     ? [原负责人, 目标 ? await 项目回避人(prisma, 目标.id) : null].filter((x): x is string => !!x && 要回避(x, 创建人))
     : [];
+  // E-926 二：自动挑人也跳过还在冷却里的人（客户、要挂的旧项目各一份名单）；创建人豁免只管上面的回避，冷却期内不放行
+  const 冷 = new Set<string>(await 客户冷却中的人们(cid));
+  if (!新建 && 目标) for (const x of await 项目冷却中的人们(目标.id)) 冷.add(x);
+  const 回避 = [...new Set([...回避原, ...冷])];
   // 分配方向看客户地址 → 项目所在地（只领旧项目那条路看那条公海项目）→ 客户的号 → 我的事业部
   // 判无效待补（invalid-makeup.ts）：只在这次算本月已分时用（新建线索项目、或没有公海项目可挂；同下面 查满）
   const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, 新建 || !目标);

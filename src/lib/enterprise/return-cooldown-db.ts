@@ -8,12 +8,12 @@
  *  客户换负责人
  *   - src/app/(app)/customers/actions.ts：assignSalesOwner（批量转、转让）、patchCustomer（改负责人那一格）
  *   - src/app/(app)/customers/handover-actions.ts：确认交接、改接手人（发起转让交接的入口同走 assignSalesOwner）
- *   - src/app/(app)/customers/pool-actions.ts：分配公海（上级分配；经上级 = true）；领取 / 查重领取已被原负责人回避挡，冷却不另加
+ *   - src/app/(app)/customers/pool-actions.ts：分配公海（上级分配；经上级 = true）；领取 / 查重领取也挡冷却（领取经上级 = false；查重领取自动挑人跳过冷却中的人，创建人豁免在冷却期内不放行）
  *   - src/lib/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
  *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
  *   - src/lib/project/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/app/(app)/customers/[id]/project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
  *  项目换负责人
- *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（本人领，已被回避挡）
+ *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（本人领，经上级 = false，领公海项目准备 事务外查好）
  *   - src/app/(app)/pool/actions.ts：分配公海项目（经上级 = true）
  *   - src/app/(app)/leads/assign-actions.ts：分配线索（改分）、接手问题（src/lib/enterprise/lead-assign.ts）
  *   - src/app/(app)/leads/schedule-actions.ts：改定时分配、定时分配现在分

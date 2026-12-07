@@ -88,6 +88,7 @@ beforeEach(async () => {
   mocks.user = { ...mocks.user, id: 老板.id, name: 老板.name, role: 老板.role };
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   公海规则.项目能单独领 = false;
   忘掉企业版范围();
@@ -197,6 +198,8 @@ describe("领公海（领取公海项目）", () => {
     await 领取公海项目(丙, p, false);
     const 丙的 = await 待办((await prisma.project.findUniqueOrThrow({ where: { id: p } })).customerId, 丙.id, "再约一次");
     await 放回公海(丙, p);
+    // 测的是只认最近一次那一批待办；时钟拨到冷却期之后（只拨 Date，留痕先后不变），冷却自己的用例见 ent-return-cooldown-claim.test.ts
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 100 * 86400_000 });
     expect(await 领取公海项目(乙, p, true)).toEqual({ ok: true });
     expect(await 看(丙的.id)).toMatchObject({ ownerId: 乙.id, done: false, title: "再约一次" });
     expect(await 看(没做完.id)).toMatchObject({ done: true, title: `回个电话${进公海关待办尾}` });

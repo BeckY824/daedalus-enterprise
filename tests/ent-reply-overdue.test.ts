@@ -17,6 +17,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
@@ -373,6 +374,9 @@ describe("钟上走一遍（到点提醒、自动转）", () => {
   });
 
   it("接手人同样计时：接手 1 小时提醒、30 分钟再转（排除超时过的）；人人都轮过一遍开新一轮，仍不给现负责人；第 3 次转完不再转", async () => {
+    // 测的是「排除超时过的」和轮次；公海转回冷却里「超时转走也记」关掉，免得转走的人冷却中挡了新一轮（冷却自己的用例见 ent-return-cooldown*.test.ts）
+    await setSetting(冷却设置键, { 超时转走也记: false });
+    invalidateSettingsCache();
     const { id } = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) });
     await 超时转扫一遍(京(`${距基准(0)} 16:00`));
     await 超时转扫一遍(京(`${距基准(0)} 16:30`));
