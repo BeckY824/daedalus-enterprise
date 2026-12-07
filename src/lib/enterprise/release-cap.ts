@@ -19,6 +19,7 @@ import { 是系统管理员, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
 import { getSetting } from "@/lib/settings";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";
@@ -27,7 +28,7 @@ export async function 每日上限(): Promise<number> {
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 export const 审批页 = "/pool/approvals";
-const 记数的状态 = ["已放回", "待审批", "已批准"];
+// 记数的状态 = 已放回 / 待审批 / 已批准（下面两处 status in 写字面量，改动时两处一起改）
 /** 作废行里这几种原因不算「放回没成、线索留在他名下」，不触发超时 / 三态重新计时 */
 export const 撤销放回说明 = "撤销放回";
 export const 离开名下说明 = "已不在申请人名下";
@@ -45,7 +46,7 @@ export const 额度话 = {
 
 /** 这位今天（北京自然日）已用的条数 */
 export async function 今日已用(db: 库, userId: string, 现在: Date = new Date()): Promise<number> {
-  return db.entReleaseCap.count({ where: { userId, day: beijingDay(现在), status: { in: 记数的状态 } } });
+  return db.entReleaseCap.count({ where: { userId, day: beijingDay(现在), status: { in: ["已放回", "待审批", "已批准"] } } });
 }
 
 /** 审批人：{ 直属: 直属上级（在职）或 null, 收: 通知谁 }；没有可审批的 = null */
@@ -366,7 +367,8 @@ export function 退回记录范围(me: 谁, org: 组织 | null): "全部" | stri
 export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只看人们?: string[]): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
   if (!企业版()) return [];
   const 起 = beijingDay(new Date(现在.getTime() - (天数 - 1) * 86400000));
-  const 行们 = await prisma.entReleaseCap.findMany({ where: { day: { gte: 起 }, status: { in: 记数的状态 }, ...(只看人们 ? { userId: { in: 只看人们 } } : {}) }, select: { userId: true, day: true, kind: true } });
+  const 查 = (userId?: { in: string[] }) => prisma.entReleaseCap.findMany({ where: { day: { gte: 起 }, status: { in: ["已放回", "待审批", "已批准"] }, ...(userId ? { userId } : {}) }, select: { userId: true, day: true, kind: true } });
+  const 行们 = 只看人们 ? await 分段查(只看人们, (段) => 查({ in: 段 })) : await 查();
   if (!行们.length) return [];
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const 合 = new Map<string, { day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }>();
