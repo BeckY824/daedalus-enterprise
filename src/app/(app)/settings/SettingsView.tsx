@@ -31,6 +31,7 @@ import SwitchesTab from "./SwitchesTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
+import { 落到哪一段 } from "@/lib/enterprise/settings-page";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -111,29 +112,24 @@ function 找卡(容器: HTMLElement, 词: string): HTMLElement | null {
   return 标题?.closest<HTMLElement>(".ant-card") ?? null;
 }
 
-/** el 往上第一个真在滚的祖先（overflow auto / scroll 且内容比它高）；都不滚就是窗口 */
-function 滚动区(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
-    const oy = getComputedStyle(p).overflowY;
-    if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight + 1) return p;
-  }
-  return null;
-}
-
 /**
- * 换一栏从正文顶上看起。两栏浮层：正文自己是滚动区，归零就行；
- * 整页 /settings 两栏跟窗口滚：正文顶已经滚出可视区上沿才把它滚回来对齐（scroll-margin-top 留一点空），
- * 本来就看得见（没往下滚过）不动，免得页头被顶上去；
- * 上下排（窄屏 / 手机，目录压在正文上面）：点了目录正文还在下面看不到，一律滚到正文顶
+ * 一页连续里的「懒挂载」段（12-07 设置页改版）：22 栏全挂的话进页就同时起十几个取数
+ * （导入记录、回收站、开关总览、企业版导入都是挂载时自己去拉），所以离视口 1200px 以外的段只画占位，
+ * 滚近了（或被点中 / 搜中 / ?tab= 指到）才挂真内容，挂上后不再卸（卸了会丢没存的编辑）。
+ * 没有 IntersectionObserver（测试环境、极老浏览器）直接全挂。
  */
-function 正文回顶(正文: HTMLElement) {
-  正文.scrollTop = 0;
-  const 外 = 滚动区(正文);
-  const 可视顶 = 外 ? 外.getBoundingClientRect().top : 0;
-  const 顶 = 正文.getBoundingClientRect().top;
-  const 目录 = 正文.parentElement?.querySelector(".set-nav");
-  const 上下排 = !!目录 && 目录.getBoundingClientRect().bottom <= 顶 + 1;
-  if (上下排 || 顶 < 可视顶 - 0.5) 正文.scrollIntoView({ block: "start", behavior: "instant" });
+function 懒段({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: number; children: React.ReactNode }) {
+  const [挂, set挂] = useState(() => typeof IntersectionObserver === "undefined");
+  const 框 = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = 框.current;
+    if (挂 || 强 || !el) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) set挂(true); }, { rootMargin: "1200px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [挂, 强]);
+  if (挂 || 强) return <>{children}</>;
+  return <div ref={框} className="set-sec-ph" aria-busy="true" style={{ minHeight: 最小高 }}>正在加载…</div>;
 }
 
 /** 亮一下：去掉再加回去，连按两次也能重放；到点摘掉。减弱动态时样式里不放动画（settings.css） */
@@ -231,17 +227,15 @@ export default function SettingsView({
   const 身份名 = 身份 === "系统管理员" ? "总管理（系统管理员）" : 身份 === "只读管理员" ? (我的角色.includes("coach") && !我的角色.includes("admin") ? "销售教练（只读）" : "管理员（只读）")
     : 我的角色.map((r) => (r === "director" && 条线 ? "条线总管理" : 角色名[r as 业务角色] ?? r)).join("、") || "还没设业务角色";
   const [搜, set搜] = useState("");
-  /**
-   * 搜索直达（回车、点结果）：切到哪一栏、命中的是哪个词（null = 命中整栏）、要不要亮一下。
-   * 切栏走 history.replaceState，useSearchParams 跟上可能晚一拍，所以记在这里，等正文真换成那一栏再滚
-   */
-  const 待跳 = useRef<{ key: string; 词: string | null; 闪: boolean } | null>(null);
-  const [跳次, set跳次] = useState(0);
-  // 当前页签由地址栏 ?tab= 决定：中栏那列设置项就是一组带 tab 的链接，刷新、回退都对得上
+  /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
+  const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
   const 写明的栏 = useSearchParams().get("tab");
-  const tab = 写明的栏 ?? "members";
+  /** 自己写进地址栏的最近一个 tab：useSearchParams 跟着变时不当成「外面又指了一次」 */
+  const 我写的栏 = useRef<string | null>(null);
+  /** 点了目录后一小会儿内，滚动高亮听点的那个，不听 IntersectionObserver（平滑滚动路过的段不抢亮） */
+  const 锁到 = useRef(0);
 
   /** 设置的几项。说明一句话写清这一项管什么——只有名字的话，「业务配置」是个谜 */
   // 持有上限名单每人一行：同名的带邮箱才分得清是谁（10-27）
@@ -283,9 +277,7 @@ export default function SettingsView({
     */
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
-        待跳.current = { key, 词: 找, 闪: true };
-        window.history.replaceState(null, "", `${pathname}?tab=${key}`);
-        set跳次((n) => n + 1);
+        跳到(key, { 词: 找, 闪: true });
       }} />
     ) }] : []),
   ]
@@ -315,70 +307,99 @@ export default function SettingsView({
         ["数据", ["imports", "enterprise", "exports", "merges", "trash", "audit"]],
       ];
 
+  const 段们 = 目录.map((x) => x.key);
+  const [高亮, set高亮] = useState<string | null>(null);
+  /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是第一段 */
+  const 当前 = 高亮 && 段们.includes(高亮) ? 高亮 : 落到哪一段(写明的栏, 段们) ?? 目录[0].key;
+  const 定时们 = useRef<number[]>([]);
+  useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
+
   /**
-   * **真正摆出来的是哪一栏**。地址栏没带 ?tab= 时默认是 members，
-   * 但网页版的普通成员看不到它——这时正文落到第一栏（个人资料），
-   * 而左边目录还在找 members，于是**哪一项都不亮**，看上去像选中了鼠标停着的那项
-   * （2026-09-28 用户截图：「桌面端」发灰、正文是个人资料）。
-   * 左边亮哪项、正文画哪栏、读屏的 aria 指向，三处都只认这一个值。
+   * 滚到某一段。点目录用平滑滚（减弱动态时瞬移）；?tab= 进页、搜索直达用瞬移。
+   * 段前面还有没挂的占位（高度和真内容不一样），到了以后再对齐一次：平滑滚完补一次，瞬移的补三次；
+   * 命中具体某张卡（词）就在段挂好后找到那张卡、滚到、亮 1.5 秒；命中整栏、回车时段标题亮一下。
    */
-  const 当前 = 目录.some((x) => x.key === tab) ? tab : 目录[0].key;
-  /*
-    换一栏从正文顶上看起，不停在上一栏滚到的位置：浮层两栏归零正文自己的滚动，整页 / 窄屏把窗口（整层）滚回正文顶（11-19 点检：
-    整页滚到 1796 再换栏，窗口还停在 1796，「业务配置」直接落在底下保存按钮那里）。进页第一下不动窗口。
-    搜索直达命中某张卡：把那张卡滚进视野、亮 1.5 秒；命中整栏：回顶，回车的话正文亮一下（原型 st.find）
-  */
-  const 正文 = useRef<HTMLDivElement>(null);
-  const 上一栏 = useRef<string | null>(null);
-  useEffect(() => {
-    const el = 正文.current;
-    if (!el) return;
-    const 首次 = 上一栏.current === null;
-    const 换栏了 = !首次 && 上一栏.current !== 当前;
-    上一栏.current = 当前;
-    const 跳 = 待跳.current;
-    if (跳 && 跳.key === 当前) {
-      待跳.current = null;
-      const 卡 = 跳.词 ? 找卡(el, 跳.词) : null;
-      if (卡) {
-        el.scrollTop = 0;
-        卡.scrollIntoView({ block: "start", behavior: 滚法() });
-        闪(卡, "set-hit", 1500);
-        return;
+  function 跳到(key: string, o: { 词?: string | null; 闪?: boolean; 平滑?: boolean } = {}) {
+    if (!段们.includes(key)) return;
+    set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
+    set高亮(key);
+    锁到.current = Date.now() + 1000;
+    我写的栏.current = key;
+    window.history.replaceState(null, "", `${pathname}?tab=${key}`);
+    定时们.current.forEach((t) => window.clearTimeout(t));
+    const 段 = () => document.getElementById(key);
+    const 对齐 = (行为: ScrollBehavior) => {
+      const el = 段();
+      if (!el) return;
+      const 边 = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (行为 === "instant" && Math.abs(el.getBoundingClientRect().top - 边) < 4) return;
+      el.scrollIntoView({ block: "start", behavior: 行为 });
+    };
+    const 隔 = (毫秒: number, f: () => void) => 定时们.current.push(window.setTimeout(f, 毫秒));
+    window.requestAnimationFrame(() => {
+      对齐(o.平滑 ? 滚法() : "instant");
+      if (o.平滑) 隔(900, () => 对齐("instant"));
+      else [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant")));
+      const 词 = o.词;
+      if (词) {
+        let 次 = 0;
+        const 找 = () => {
+          const el = 段();
+          const 卡 = el ? 找卡(el, 词) : null;
+          if (卡) { 卡.scrollIntoView({ block: "start", behavior: "instant" }); 闪(卡, "set-hit", 1500); return; }
+          if (++次 < 8) 隔(150, 找);
+          else if (el && o.闪) 闪(el, "set-flash", 1600);
+        };
+        隔(150, 找);
+      } else if (o.闪) {
+        const el = 段();
+        if (el) 闪(el, "set-flash", 1600);
       }
-      正文回顶(el);
-      if (跳.闪) 闪(el, "set-flash", 1600);
-      return;
-    }
-    if (换栏了) 正文回顶(el);
-    /*
-      地址上写明了要哪一栏（客户页「导入」→ ?tab=enterprise 等）、目录压在正文上面（手机 390）：进页第一下就落到那一栏的正文，
-      不停在一屏目录上让人往下找（设计语言 L-A · L-新10，P-全局-02 / P-界面-14）。两栏并排（电脑）时正文本来就在眼前，正文回顶不动窗口
-    */
-    else if (首次 && 写明的栏 === 当前) {
-      const 目录 = el.parentElement?.querySelector(".set-nav");
-      if (目录 && 目录.getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1) 正文回顶(el);
-    }
-  }, [当前, 跳次, 写明的栏]);
+    });
+  }
+
+  /* ?tab= 进页、或页内别处软导航到 /settings?tab=xx 又指了一次：滚到那段。没写 tab = 停在页顶 */
+  useEffect(() => {
+    if (写明的栏 === 我写的栏.current) return;
+    const 落 = 落到哪一段(写明的栏, 段们);
+    我写的栏.current = 写明的栏;
+    if (落) 跳到(落);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [写明的栏]);
+
+  /* 往下滚时左目录高亮跟着变：看「视口上沿往下 35%」这条带里最靠前的段 */
+  const 段序 = 段们.join(",");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const 在带里 = new Set<string>();
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) {
+        const k = (e.target as HTMLElement).dataset.setSec ?? "";
+        if (e.isIntersecting) 在带里.add(k); else 在带里.delete(k);
+      }
+      if (Date.now() < 锁到.current) return;
+      const 第一个 = 段序.split(",").find((k) => 在带里.has(k));
+      if (第一个) set高亮(第一个);
+    }, { rootMargin: "-96px 0px -65% 0px" });
+    段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
   /** 命中的是哪一项（页签名、说明没中、具体那一项中了时写出来） */
   const 命中of = (x: (typeof 目录)[number]) =>
     `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词) ? "" : (搜词表[x.key] ?? []).find((w) => w.toLowerCase().includes(词)) ?? null;
   const 搜到的 = 词 ? 目录.filter((x) => 命中of(x) !== null) : 目录;
-  const 去 = (key: string) => window.history.replaceState(null, "", `${pathname}?tab=${key}`);
   /** 从搜索结果过去：命中具体那一项的话到了滚到那张卡 */
-  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => {
-    待跳.current = { key: x.key, 词: 命中of(x) || null, 闪 };
-    去(x.key);
-    set跳次((n) => n + 1);
-  };
-  const 分好组: [string, typeof 目录][] = 词
-    ? [["", 搜到的]]
-    : 分组表
-        .map(([名, keys]) => [名, keys.map((k) => 搜到的.find((x) => x.key === k)).filter(Boolean)] as [string, typeof 目录])
-        .concat([["其它", 搜到的.filter((x) => !分组表.some(([, ks]) => ks.includes(x.key)))]])
-        .filter(([, 项]) => 项.length > 0);
+  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 词: 命中of(x) || null, 闪 });
+  const 按组排 = (项们: typeof 目录): [string, typeof 目录][] =>
+    分组表
+      .map(([名, keys]) => [名, keys.map((k) => 项们.find((x) => x.key === k)).filter(Boolean)] as [string, typeof 目录])
+      .concat([["其它", 项们.filter((x) => !分组表.some(([, ks]) => ks.includes(x.key)))]])
+      .filter(([, 项]) => 项.length > 0);
+  const 分好组: [string, typeof 目录][] = 词 ? [["", 搜到的]] : 按组排(目录);
+  /** 正文里段的顺序 = 左目录不搜索时的分组顺序（所有段都在，不受搜索影响） */
+  const 段序表 = 按组排(目录).flatMap(([, 项]) => 项);
 
   return (
     <>
@@ -398,7 +419,7 @@ export default function SettingsView({
       {/* set-box 只为让下面按「正文实际多宽」排（settings.css）：1024 宽 + AI 栏常驻时正文只剩约 420px，按窗口宽度判断还是两栏，设置内容被挤成 150px 一条（10-19 排版闸门） */}
       <div className="set-box">
       <div className="set">
-        <div className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
+        <nav className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
           <input
             className="set-search"
             type="search"
@@ -420,19 +441,19 @@ export default function SettingsView({
             <button
               key={x.key}
               type="button"
-              role="tab"
               id={`set-tab-${x.key}`}
+              role="tab"
               aria-selected={当前 === x.key}
-              aria-controls={`set-panel-${x.key}`}
+              aria-controls={x.key}
               className={`set-nav-i${当前 === x.key ? " on" : ""}`}
               /*
-                用原生 history 而不是 router.replace：这一页是 force-dynamic 的服务端组件，
+                点目录只在页内滚动，地址栏用原生 history 而不是 router 的 replace：这一页是 force-dynamic 的服务端组件，
                 router.replace 改个 ?tab= 会让 Next 把整页重新向服务端要一遍——200 条操作日志、
                 成员、AI 配置，桌面端还要去云端问一次余额。切个页签卡半秒，就是这么来的
                 （2026-09-17 用户在真机上感觉到「偶尔卡卡的」）。Next 会把原生 pushState/replaceState
                 同步进 useSearchParams，所以下面读 tab 的那行照旧生效，刷新、回退也照旧对得上。
               */
-              onClick={() => (词 ? 搜着去(x, false) : 去(x.key))}
+              onClick={() => (词 ? 搜着去(x, false) : 跳到(x.key, { 平滑: true }))}
             >
               <b>{x.label}</b>
               <span>{词 && 命中of(x) ? `${x.label} › ${命中of(x)}` : x.说明}</span>
@@ -440,12 +461,18 @@ export default function SettingsView({
               ))}
             </div>
           ))}
-        </div>
-        <div ref={正文} className="set-body" role="tabpanel" id={`set-panel-${当前}`} aria-labelledby={`set-tab-${当前}`}>
+        </nav>
+        <div className="set-body">
           {只读 && (
             <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
           )}
-          {目录.find((x) => x.key === 当前)?.children}
+          {段序表.map((x) => (
+            <section key={x.key} id={x.key} data-set-sec={x.key} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
+              <h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2>
+              {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
+              <懒段 强={强挂.has(x.key)}>{x.children}</懒段>
+            </section>
+          ))}
         </div>
       </div>
       </div>

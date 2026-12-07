@@ -18,26 +18,40 @@
   padding 3px + margin -3px：目录变成滚动区后会裁掉键盘焦点框（outline-offset 2px），给框留出位置、位置不变
 */
 .set-nav { max-height: calc(100vh - 2 * var(--s4)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 3px; margin: -3px; }
-.setm-scroll { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.setm-scroll > * { flex: none; }
-.setm-scroll > .set-box { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-.setm-scroll > .set-box > .set { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-.setm-scroll > .set-box > .set > .set-nav { position: static; max-height: 100%; }
-/* 正文卡片短时照旧跟内容一样高（不拉满白一大块），长了才在卡片里滚；InlineNote、保存条的 sticky 贴的就是这一格的底 */
-.setm-scroll > .set-box > .set > .set-body { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/*
+  一页连续（12-07 用户：设置不再弹框，所有板块连续排在一页，点左栏滚到该段，往下滚左栏高亮跟着变）。
+  整页 /settings 右边跟外框（main）滚，左目录粘在视口里、比视口高时自己滚。
+  窄（正文区不到 720px / 手机）：目录变成顶部横向吸顶标签，仍然点了滚到段；组标题和每项下面那句话收起来。
+*/
+.set-sec { padding: var(--s4) 0; scroll-margin-top: var(--s4); }
+.set-sec:first-of-type { padding-top: 0; }
+.set-sec + .set-sec { border-top: 1px solid var(--line); }
+.set-sec-h { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.set-sec-sub { margin: 2px 0 var(--s3, 12px); font-size: var(--fs-note); color: var(--text-muted); }
+.set-sec-ph { display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: var(--fs-note); }
+.org-dept-group + .org-dept-group { margin-top: var(--s3, 12px); }
+.org-dept-h { margin: 0 0 6px; font-size: var(--fs-note); font-weight: 600; color: var(--text-muted); }
+.org-dept-h span { margin-left: 8px; font-weight: 400; color: var(--text-faint); }
 
 @container (max-width: 720px) {
   .set { grid-template-columns: minmax(0, 1fr); }
-  .set-nav { position: static; max-height: none; overflow: visible; }
-  /* 单栏：两格不再各自定高，内容撑出 .set-box，由外面 .setm-scroll 整层滚（和改之前一样）；底下补上整层的留白 */
-  .setm-scroll > .set-box > .set { flex: none; grid-template-rows: none; padding-bottom: var(--s5); }
-  .setm-scroll > .set-box > .set > .set-nav, .setm-scroll > .set-box > .set > .set-body { max-height: none; overflow: visible; }
+  .set-nav { position: sticky; top: 0; z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+  .set-nav-g { display: contents; }
+  .set-nav-g + .set-nav-g { margin-top: 0; }
+  .set-nav-h, .set-nav-i span { display: none; }
+  .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 36px; }
+  .set-search { width: 140px; flex: none; margin-bottom: 0; }
+  .set-sec { scroll-margin-top: 64px; }
 }
-/* 手机宽（globals.css 同一断点压成单列）：整页 /settings 正文区可能还宽过 720，容器查询不起作用，这里同样放开 */
 @media (max-width: 767px) {
-  .set-nav { max-height: none; overflow: visible; }
-  .setm-scroll > .set-box > .set { flex: none; grid-template-rows: none; padding-bottom: var(--s5); }
-  .setm-scroll > .set-box > .set > .set-nav, .setm-scroll > .set-box > .set > .set-body { max-height: none; overflow: visible; }
+  .set-nav { position: sticky; top: 0; z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); }
+  .set-nav-g { display: contents; }
+  .set-nav-g + .set-nav-g { margin-top: 0; }
+  .set-nav-h, .set-nav-i span { display: none; }
+  .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 44px; }
+  .set-search { width: 140px; flex: none; margin-bottom: 0; }
+  .set-sec { scroll-margin-top: 64px; }
 }
 
 /* ---- PR9 设置按身份（P-界面-46）：我能做什么、全公司规则、只读提示、搜索直达亮一下 ---- */
@@ -67,7 +81,7 @@
 @media (prefers-reduced-motion: reduce) { .set-flash, .set-lock-sent { animation: none; } }
 /* 搜索直达（SettingsView 找卡）：滚过去时顶上留一点空，不贴着视口 / 正文滚动区的边（整页时也不钻到粘着的目录那一行下面去）。
    命中的那张卡亮 1.5 秒，同 .set-flash 那一下；减弱动态时不放动画，亮着的 1.5 秒里给一圈静态的框 */
-.set-body, .set-body .ant-card, .set-body [data-set-find] { scroll-margin-top: var(--s4); }
+.set-body .ant-card, .set-body [data-set-find] { scroll-margin-top: var(--s4); }
 .set-hit { animation: set-flash 1.5s var(--ease); }
 @media (prefers-reduced-motion: reduce) { .set-hit { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); } }
 .set-pwd-note { margin: 0 0 12px; color: var(--text-muted); font-size: var(--fs-note); }

@@ -270,8 +270,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   };
   /**
    * 壳里按 ⌘, 或点菜单里的「设置」：**由这边 push**，不是壳去 loadURL。
-   * 软导航才命中拦截路由（@modal/(.)settings），设置才是盖在当前页上的那一层——
-   * 否则同一个「设置」从菜单进是整页、从账号菜单进是浮层，同一个标签两种样子。
+   * 设置是普通整页（12-07 起不再有浮层），这里 push 软导航就够，不刷整个壳。
    * 网页版没有这座桥，这个 effect 什么都不做。
    */
   useEffect(() => window.desktopNav?.onGo((路径) => router.push(路径)), [router]);
@@ -694,7 +693,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     onClick: ({ key }: { key: string }) => {
       if (key.startsWith("demo:")) void 换成(key.slice(5));
       if (key.startsWith("view:")) void 看成(key.slice(5));
-      // 软导航才会命中拦截路由（@modal/(.)settings），设置才是盖在当前页上的一层
       if (key === "settings") router.push("/settings");
       if (key === "logout") void logout();
       if (key === "view-exit") void 退出看();
