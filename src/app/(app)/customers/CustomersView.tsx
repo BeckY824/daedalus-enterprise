@@ -541,7 +541,7 @@ export default function CustomersView({
   async function 退回做(ids: string[], 原因?: string | null) {
     const res = await 放进公海(ids, 原因);
     if (!res.ok) return res;
-    // E-612：全超出今日 20 条上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
+    // E-612：限额时期（上限设为正数时）全超出今日上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
     if (!res.updated && res.待审批) {
       router.refresh();
       void 说(待审批话(res.待审批), false);

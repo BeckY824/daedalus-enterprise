@@ -22,7 +22,9 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 退回记录 } from "@/lib/enterprise/release-cap";
+import { 退回记录, 退回记录范围, 每日上限, 每日上限设置键 } from "@/lib/enterprise/release-cap";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string; role: string };
@@ -48,7 +50,10 @@ const 通知of = async (u: 人) => {
   return raw.entNotice.findMany({ where: { userId: u.id, kind: "放回审批" }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, link: true, dedupeKey: true } });
 };
 const 原因 = async () => (await 退回原因选项())[0];
-const 今日 = () => beijingDay(new Date());
+/** 固定注入的时钟：北京 2026-12-10 12:00（只替换 Date） */
+const 现在 = new Date("2026-12-10T04:00:00Z");
+const 今日 = () => beijingDay(现在);
+const 前几天 = (n: number) => beijingDay(new Date(现在.getTime() - n * 86400000));
 /** 把这位今天已放回的条数垫到 n（直接写台账，省得真放 20 次） */
 const 垫 = async (u: 人, n: number, day = 今日()) => {
   await raw.entReleaseCap.createMany({ data: Array.from({ length: n }, (_, i) => ({ userId: u.id, day, kind: "customer", targetId: `垫-${u.id}-${day}-${i}`, status: "已放回" })) });
@@ -57,6 +62,8 @@ const 在公海 = async (id: string) => !!(await raw.customerPool.findUnique({ w
 const 负责人 = async (id: string) => (await raw.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }))!.salesOwnerId;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(现在);
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -110,14 +117,14 @@ describe("E-984 放回不设日上限", () => {
     expect(await raw.entReleaseCap.count({ where: { status: "待审批" } })).toBe(0);
   });
 
-  it("系统管理员照旧：不记台账；系统身份（超时收回）不走这里", () => {
+  it("系统管理员放回：不记台账（源码扫描：系统身份超时收回不占额度，仅静态守门）", () => {
     const 超时 = readFileSync("src/lib/project/db.ts", "utf8").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
   });
 
   it("已有的旧待审批单仍能批准 / 驳回", async () => {
     const [a, b] = await 多个客户(乙.id, 2);
-    await raw.entReleaseCap.createMany({ data: [a, b].map((t) => ({ userId: 乙.id, day: 今日(), kind: "customer", targetId: t, status: "待审批", approverId: 上级.id })) });
+    await raw.entReleaseCap.createMany({ data: [a, b].map((t) => ({ userId: 乙.id, day: 今日(), kind: "customer", targetId: t, status: "待审批", approverId: 上级.id, createdAt: 现在 })) });
     const 行们 = await raw.entReleaseCap.findMany({ where: { status: "待审批" }, orderBy: { targetId: "asc" } });
     const 批的 = 行们.find((x) => x.targetId === a)!;
     const 驳的 = 行们.find((x) => x.targetId === b)!;
@@ -133,10 +140,52 @@ describe("E-984 放回不设日上限", () => {
     await 垫(丙, 2);
     await raw.entReleaseCap.create({ data: { userId: 乙.id, day: 今日(), kind: "project", targetId: "p-x", status: "已放回" } });
     await raw.entReleaseCap.create({ data: { userId: 乙.id, day: 今日(), kind: "customer", targetId: "c-void", status: "已作废" } });
-    const 记 = await 退回记录();
+    const 记 = await 退回记录(30, 现在);
     const 乙行 = 记.find((r) => r.userId === 乙.id)!;
     expect(乙行).toMatchObject({ day: 今日(), 姓名: "销售乙", 条数: 4, 客户: 3, 项目: 1 });
     expect(记.find((r) => r.userId === 丙.id)).toMatchObject({ 条数: 2 });
     expect(记[0].userId).toBe(乙.id);
+  });
+
+  it("退回记录窗口正好 30 个自然日（含今天）：第 30 天进、第 31 天不进；待审批计入、已驳回不计入", async () => {
+    const 记一条 = (day: string, status: string, t: string) => raw.entReleaseCap.create({ data: { userId: 乙.id, day, kind: "customer", targetId: t, status } });
+    await 记一条(前几天(29), "已放回", "首日");
+    await 记一条(前几天(30), "已放回", "窗外");
+    await 记一条(今日(), "待审批", "待批");
+    await 记一条(今日(), "已驳回", "驳回");
+    const 记 = await 退回记录(30, 现在);
+    expect(记.map((r) => r.day).sort()).toEqual([前几天(29), 今日()].sort());
+    expect(记.find((r) => r.day === 今日())).toMatchObject({ 条数: 1 });
+    expect(记.find((r) => r.day === 前几天(29))).toMatchObject({ 条数: 1 });
+  });
+
+  it("退回记录范围：系统管理员全部；条线总管理只见本线；销售管理 / 销售 null；只看人们 过滤查询", async () => {
+    const 线总 = await 造人("line@x", "线总某", "ADMIN", "director");
+    await raw.entMember.update({ where: { userId: 线总.id }, data: { line: "外贸" } });
+    const 线内 = await 造人("in@x", "线内销售", "SALES", "sales", 线总.id);
+    忘掉企业版范围();
+    const org = await 权限组织();
+    const 身份 = (u: 人) => ({ id: u.id, role: u.role, name: u.name, email: "", title: "", avatar: null });
+    expect(退回记录范围(身份(总管), org)).toBe("全部");
+    const 范围 = 退回记录范围(身份(线总), org);
+    expect(Array.isArray(范围) && 范围.includes(线内.id) && !范围.includes(乙.id)).toBe(true);
+    expect(退回记录范围(身份(上级), org)).toBeNull();
+    expect(退回记录范围(身份(乙), org)).toBeNull();
+    await 垫(线内, 2);
+    await 垫(乙, 3);
+    const 只本线 = await 退回记录(30, 现在, 范围 as string[]);
+    expect(只本线.map((r) => r.userId)).toEqual([线内.id]);
+    expect((await 退回记录(30, 现在)).map((r) => r.userId).sort()).toEqual([乙.id, 线内.id].sort());
+  });
+
+  it("每日上限设置：非法值 / 负数 / 0 都当不限；正数恢复限额", async () => {
+    for (const v of [-5, "abc", null, 0, 0.4]) {
+      await setSetting(每日上限设置键, v);
+      invalidateSettingsCache();
+      expect(await 每日上限()).toBe(0);
+    }
+    await setSetting(每日上限设置键, 20);
+    invalidateSettingsCache();
+    expect(await 每日上限()).toBe(20);
   });
 });

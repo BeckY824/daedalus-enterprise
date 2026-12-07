@@ -1,6 +1,6 @@
 /**
- * （E-984 起每日上限 = 0 不限量：放回只记账不挂审批，旧待审批单照样能批 / 驳回；下面是 E-612 原规则）
- * 放回公海每日限额（E-612，迁移 199，表 EntReleaseCap）：硬约束，单人单日放回公海超过 20 条，第 21 条起不直接进公海，
+ * （E-984 起每日上限 = 0 不限量：放回只记账不挂审批，旧待审批单照样能批 / 驳回；下面是 E-612 原规则，设置里改成正数 N 即按 N 条算，原默认 20）
+ * 放回公海每日限额（E-612，迁移 199，表 EntReleaseCap）：硬约束，单人单日放回公海超过上限（原 20 条），超出的从下一条起不直接进公海，
  * 挂成「待直属上级审批」，批了才进公海；驳回则线索留在他名下。
  * - 算法：北京自然日、按放回的人；当日用量 = 已放回 + 待审批 + 已批准，批量放回每条都算；批量一次跨过 20 的，前面的照常放、超出的挂审批
  * - 一条 = 一个客户或一个项目（客户连带进公海的项目不另算）。超时自动收回、离职停用放进公海、建项目向导「公海捞取」（不是退回）都不走这里
@@ -16,6 +16,7 @@ import { 企业版 } from "./switch";
 import { beijingDay } from "@/lib/business-clock";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, type 谁 } from "./permissions";
+import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
 import { getSetting } from "@/lib/settings";
 
@@ -351,11 +352,21 @@ export async function 清理离开名下的待审批(现在: Date = new Date()):
   return (await prisma.entReleaseCap.updateMany({ where: { id: { in: 走了 }, status: "待审批" }, data: { status: "已作废", note: 离开名下说明, decidedAt: 现在 } })).count;
 }
 
-/** 退回记录（E-990，只读）：近 N 天每人每天放回了几条（已放回 + 已批准 + 待审批，不含已作废 / 已驳回），按日倒序、条数倒序 */
-export async function 退回记录(天数 = 30, 现在: Date = new Date()): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
+/**
+ * 谁能看退回记录、看谁的：系统管理员看全部（"全部"）；条线总管理只看本线的人（条线范围of 的 人们）；其他角色 null（不显示入口、页面不查）
+ */
+export function 退回记录范围(me: 谁, org: 组织 | null): "全部" | string[] | null {
+  if (!org) return null;
+  if (是系统管理员(me, org)) return "全部";
+  const 线 = 条线范围of(org, me.id);
+  return 线 ? [...线.人们] : null;
+}
+
+/** 退回记录（E-990，只读）：近 N 个北京自然日（含今天，正好 N 天）每人每天放回了几条（已放回 + 已批准 + 待审批，不含已作废 / 已驳回），按日倒序、条数倒序。只看人们 给了就只算这些人 */
+export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只看人们?: string[]): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
   if (!企业版()) return [];
-  const 起 = beijingDay(new Date(现在.getTime() - 天数 * 86400000));
-  const 行们 = await prisma.entReleaseCap.findMany({ where: { day: { gte: 起 }, status: { in: 记数的状态 } }, select: { userId: true, day: true, kind: true } });
+  const 起 = beijingDay(new Date(现在.getTime() - (天数 - 1) * 86400000));
+  const 行们 = await prisma.entReleaseCap.findMany({ where: { day: { gte: 起 }, status: { in: 记数的状态 }, ...(只看人们 ? { userId: { in: 只看人们 } } : {}) }, select: { userId: true, day: true, kind: true } });
   if (!行们.length) return [];
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const 合 = new Map<string, { day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }>();

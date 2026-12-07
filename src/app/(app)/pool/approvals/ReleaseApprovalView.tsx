@@ -77,7 +77,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
         )}
       </Card>
       {记录 && (
-        <Card size="small" title="退回记录（近 30 天，每人每天放回公海的条数）" className="ls-release-gap">
+        <Card id="return-log" size="small" title="退回记录（近 30 天含今天，每人每天放回公海的条数，含待审批的旧单）" className="ls-release-gap">
           <Table<记录行> rowKey={(r) => `${r.day}|${r.userId}`} size="small" pagination={{ pageSize: 20, hideOnSinglePage: true }} tableLayout="fixed" locale={{ emptyText: "近 30 天没有放回记录" }} dataSource={记录}
             columns={[
               { title: "日期", dataIndex: "day", width: 110 },
