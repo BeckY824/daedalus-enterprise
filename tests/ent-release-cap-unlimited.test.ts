@@ -50,8 +50,8 @@ const 通知of = async (u: 人) => {
   return raw.entNotice.findMany({ where: { userId: u.id, kind: "放回审批" }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, link: true, dedupeKey: true } });
 };
 const 原因 = async () => (await 退回原因选项())[0];
-/** 固定注入的时钟：北京 2026-12-10 12:00（只替换 Date） */
-const 现在 = new Date("2026-12-10T04:00:00Z");
+/** 注入的时钟：取运行时一刻（期望值都按它推算，不写死日历日期） */
+const 现在 = new Date(Date.now());
 const 今日 = () => beijingDay(现在);
 const 前几天 = (n: number) => beijingDay(new Date(现在.getTime() - n * 86400000));
 /** 把这位今天已放回的条数垫到 n（直接写台账，省得真放 20 次） */
@@ -124,7 +124,8 @@ describe("E-984 放回不设日上限", () => {
 
   it("已有的旧待审批单仍能批准 / 驳回", async () => {
     const [a, b] = await 多个客户(乙.id, 2);
-    await raw.entReleaseCap.createMany({ data: [a, b].map((t) => ({ userId: 乙.id, day: 今日(), kind: "customer", targetId: t, status: "待审批", approverId: 上级.id, createdAt: 现在 })) });
+    const 选 = await 原因();
+    await raw.entReleaseCap.createMany({ data: [a, b].map((t) => ({ userId: 乙.id, day: 今日(), kind: "customer", targetId: t, status: "待审批", reason: 选, approverId: 上级.id, createdAt: 现在 })) });
     const 行们 = await raw.entReleaseCap.findMany({ where: { status: "待审批" }, orderBy: { targetId: "asc" } });
     const 批的 = 行们.find((x) => x.targetId === a)!;
     const 驳的 = 行们.find((x) => x.targetId === b)!;
