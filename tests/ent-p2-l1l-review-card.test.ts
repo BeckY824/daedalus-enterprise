@@ -131,19 +131,15 @@ describe("权限（与项目详情页同口径）", () => {
     await prisma.followUpProject.create({ data: { followUpId: f1.id, projectId: 分走项, node: "明确需求" } });
     忘掉企业版范围();
 
-    // E-857：创建人只读视图（不给钱、不露客户内容），沟通跟详情页同一个条件（露沟通判）露出 → 出卡；提示词里没有金额
+    // P-看-21：分给销售后的市场创建人（创建人只读视图，进不了详情 P-看-06）不能用复盘卡 → 拒，不调模型
     await prisma.project.update({ where: { id: 分走项 }, data: { amount: 7654321 } });
     const 只读卡 = await 生成项目复盘卡(分走项, 市);
-    expect(只读卡.ok).toBe(true);
-    expect(mocks.提示们).toHaveLength(1);
-    expect(mocks.提示们[0]).toContain("销售跟进正文");
-    expect(mocks.提示们[0]).not.toContain("7654321");
-    expect(mocks.提示们[0]).not.toMatch(/金额 \d/);
-    expect(mocks.提示们[0]).toContain("不要写金额");
+    expect(只读卡).toEqual({ ok: false, error: expect.stringContaining("没有查看权限") });
+    expect(mocks.提示们).toHaveLength(0);
     // 对照：负责人（有权看钱）的提示词照旧带金额
     expect((await 生成项目复盘卡(分走项, 甲)).ok).toBe(true);
-    expect(mocks.提示们[1]).toContain("金额 7654321");
-    expect(mocks.提示们[1]).not.toContain("不要写金额");
+    expect(mocks.提示们[0]).toContain("金额 7654321");
+    expect(mocks.提示们[0]).not.toContain("不要写金额");
     mocks.提示们 = [];
 
     // 对照：市场角色自己负责的项目进得了详情 → 放行
