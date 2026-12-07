@@ -31,7 +31,8 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
-import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔, saveTask, toggleTask, deleteTask } from "@/app/(app)/customers/[id]/actions";
+import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
+import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔, saveTask, toggleTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 
 const 销售A = "e1005_a";
 const 销售B = "e1005_b";
@@ -40,6 +41,7 @@ const 总管 = "e1005_boss";
 const 角色: Record<string, string> = { [销售A]: "SALES", [销售B]: "SALES", [销管]: "SALES", [总管]: "ADMIN" };
 let 甲: string; // 销售A 负责的客户
 let 丙: string; // 系统管理员（总管）负责的客户
+let 丁: string; // 销售管理（销管）自己负责的客户，下属销售A、B 在上面有事项
 let B项目: string;
 const 基准 = Date.now();
 
@@ -73,6 +75,7 @@ beforeAll(async () => {
   ] });
   甲 = (await raw.customer.create({ data: { name: "QA-全看客户甲", phone: "13800005101", salesOwnerId: 销售A } })).id;
   丙 = (await raw.customer.create({ data: { name: "QA-全看客户丙", phone: "13800005102", salesOwnerId: 总管 } })).id;
+  丁 = (await raw.customer.create({ data: { name: "QA-全看客户丁", phone: "13800005103", salesOwnerId: 销管 } })).id;
   B项目 = (await raw.project.create({ data: { name: "QA-B的项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B } })).id;
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   忘掉企业版范围();
@@ -203,5 +206,49 @@ describe("不是客户负责人的角色行为不变（只看，不进「只能�
     const id = await 办(甲, "同事丙的待办", 销售B);
     const r = await 以(销管, () => toggleTask(id, true));
     if (!r.ok) expect(r.error).not.toBe(只能动自己的话);
+    // 成不成都明确核库：不是客户负责人，不进这一道，库里 done 以服务端结果为准
+    expect((await raw.task.findUnique({ where: { id } }))!.done).toBe(r.ok);
+  });
+});
+
+describe("P-看-22 E-1005 销售管理自己负责的客户上：下属名下的勾不得（服务端拒）、页面「可勾」为假", () => {
+  const 页面可勾 = (我id: string, 事项负责人id: string, 客户负责人id: string, 客户在公海 = false, 我是系统管理员 = false) =>
+    !是同事名下的({ 我id, 事项负责人id, 客户负责人id, 客户在公海, 我是系统管理员 });
+  it("复盘页 / 计划页同一判定：下属事项不可勾；自己的、公海、系统管理员的可勾", () => {
+    expect(页面可勾(销管, 销售A, 销管)).toBe(false);
+    expect(页面可勾(销管, 销管, 销管)).toBe(true);
+    expect(页面可勾(销管, 销售A, 销管, true)).toBe(true);
+    expect(页面可勾(销管, 销售A, 销售B)).toBe(true);
+    expect(页面可勾(总管, 销售A, 总管, false, true)).toBe(true);
+  });
+  it("服务端勾下属待办被拒、库不变；勾自己的待办成", async () => {
+    const 他 = await 办(丁, "丁上下属待办", 销售A);
+    const r = await 以(销管, () => toggleTask(他, true));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe(只能动自己的话);
+    expect((await raw.task.findUnique({ where: { id: 他 } }))!.done).toBe(false);
+    const 己 = await 办(丁, "丁上自己待办", 销管);
+    expect((await 以(销管, () => toggleTask(己, true))).ok).toBe(true);
+    expect((await raw.task.findUnique({ where: { id: 己 } }))!.done).toBe(true);
+  });
+  it("服务端勾下属计划被拒、库不变", async () => {
+    const id = await 排(丁, "丁上下属计划", 销售B);
+    const r = await 以(销管, () => completePlan(id));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe(只能动自己的话);
+    expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
+  });
+});
+
+describe("P-看-22 跟进顺带的待办只认原跟进负责人名下的", () => {
+  it("同标题同时间的同事待办不被连带删", async () => {
+    const 时间 = new Date(基准 + 50 * 864e5);
+    const 同事 = (await raw.task.create({ data: { customerId: 甲, ownerId: 销售B, title: "P-看-22 同名提醒", dueAt: 时间, createdAt: new Date(基准 - 864e5) } })).id;
+    const 我的 = (await raw.task.create({ data: { customerId: 甲, ownerId: 销售A, title: "P-看-22 同名提醒", dueAt: 时间 } })).id;
+    const 跟进 = (await raw.followUp.create({ data: { customerId: 甲, ownerId: 销售A, type: "REMIND", title: "P-看-22 同名提醒", content: "P-看-22 同名提醒", status: "待处理", dueAt: 时间, occurredAt: new Date() } })).id;
+    const r = await 以(总管, () => deleteFollowUp(跟进, 甲));
+    expect(r.ok).toBe(true);
+    expect(await 待办在(同事)).toBe(true);
+    expect(await 待办在(我的)).toBe(false);
   });
 });

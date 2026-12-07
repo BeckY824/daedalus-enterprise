@@ -10,6 +10,7 @@
  *
  * 不是企业版一律 true：团队版 / 桌面端还按原来的规矩（同事的客户只读那条）。
  */
+import { 是同事名下的 } from "./colleague-item";
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
@@ -306,7 +307,7 @@ export async function 同事名下事项挡(me: 谁, customerId: string | null |
   const org = await 权限组织();
   if (是系统管理员(me, org)) return null;
   const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  return c && !c.pool && c.salesOwnerId === me.id ? 只能动自己的话 : null;
+  return c && 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: !!c.pool, 我是系统管理员: false }) ? 只能动自己的话 : null;
 }
 
 /** 同上，按事项 id 取负责人（编辑、删除用）：不在了 null，后面照原样报「已删除」 */

@@ -145,14 +145,14 @@ const SOURCE_TEXT_MAX = 5000;
 type 带时间的跟进 = { type: string; title: string; content: string; status: string; dueAt: Date | null; dueOn?: string | null; dueHasTime?: boolean | null };
 const 会带待办 = (f: 带时间的跟进) => (f.type === "TASK" || f.type === "REMIND") && Boolean(f.dueAt);
 const 待办标题 = (f: 带时间的跟进) => (f.title || f.content).trim().slice(0, 60) || 类型名(f.type);
-async function 跟着改待办(customerId: string, 旧: 带时间的跟进, 新: 带时间的跟进 | null, db: Prisma.TransactionClient | typeof prisma = prisma) {
+async function 跟着改待办(customerId: string, 负责人id: string, 旧: 带时间的跟进, 新: 带时间的跟进 | null, db: Prisma.TransactionClient | typeof prisma = prisma) {
   if (!会带待办(旧)) return;
   /*
     只动**一条**（第三轮复查）：原来 deleteMany / updateMany，两条同标题同时间的提醒删一条，两条待办都没了，
     人手建的同名同时间待办也被带走。一条跟进只顺带建过一条待办，就只认最早那一条
   */
   const 那条 = await db.task.findFirst({
-    where: { customerId, title: 待办标题(旧), dueAt: 旧.dueAt!, dueOn: 旧.dueOn ?? null, dueHasTime: 旧.dueHasTime ?? null, done: false },
+    where: { customerId, ownerId: 负责人id, title: 待办标题(旧), dueAt: 旧.dueAt!, dueOn: 旧.dueOn ?? null, dueHasTime: 旧.dueHasTime ?? null, done: false },
     orderBy: { createdAt: "asc" },
     select: { id: true },
   });
@@ -431,7 +431,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       /** 改已有的：改了哪几格（留痕写进去；企业版一格没变不留痕，列表上「已修改」认这条痕） */
       let 改了: string[] = [];
       if (input.id) {
-        const 改前 = await tx.followUp.findUnique({ where: { id: input.id }, select: { type: true, method: true, initiator: true, title: true, content: true, status: true, duration: true, occurredAt: true, dueAt: true, dueOn: true, dueHasTime: true, contactId: true, opportunityId: true, participants: true } });
+        const 改前 = await tx.followUp.findUnique({ where: { id: input.id }, select: { ownerId: true, type: true, method: true, initiator: true, title: true, content: true, status: true, duration: true, occurredAt: true, dueAt: true, dueOn: true, dueHasTime: true, contactId: true, opportunityId: true, participants: true } });
         if (!改前) return { ok: false as const, error: "这条跟进已经不在了（可能在别处删了），刷新看看" };
         // 内容改没改按去掉首尾空白比（老记录末尾带空白、只改日期的照存）；任务 / 提醒改成沟通 = 新记了一条沟通，内容没动也判
         const 内容动了 = 改前.content.trim() !== data.content || (不算沟通的类型.includes(改前.type) && !不算沟通的类型.includes(data.type));
@@ -448,7 +448,7 @@ export async function saveFollowUp(input: FollowUpInput) {
         // 二期（P-沟通-16 ③）：改了内容重判「和自己上一条一字不差」（内容没变不查库）；放在记首次有效之前，首次有效才认得到新的重复标记
         if ((改前.content ?? "").trim() !== (data.content ?? "").trim()) await 记重复标记(tx, input.id);
         await 记首次有效(tx, input.id, 改前.content, data.content, now);
-        await 跟着改待办(input.customerId, 改前, data, tx);
+        await 跟着改待办(input.customerId, 改前.ownerId, 改前, data, tx);
         改了 = 沟通改了哪些(改前, data);
         // 改项目沟通 顺带改下一步（低-6）：和这条沟通同一个事务（follow-perm 改沟通时顺带；前端调不到）
         await 改沟通的顺带(input.id)?.(tx);
@@ -585,7 +585,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
     // 企业版（P9）：只记 deletedAt，进回收站；顺带的待办照旧删（回收站恢复时按跟进补回来）
     if (软删开着()) await prisma.followUp.update({ where: { id }, data: { deletedAt: new Date() } });
     else await prisma.followUp.delete({ where: { id } });
-    await 跟着改待办(customerId, 待删, null);
+    await 跟着改待办(customerId, 待删.ownerId, 待删, null);
     await recordAudit({
       user: me, action: "delete", entity: "FollowUp", entityId: id,
       summary: `删除${await 客户名(customerId)}的一条${类型名(待删?.type ?? "")}跟进（${待删 ? dayjs(待删.occurredAt).format("YYYY-MM-DD") : ""}）`,
