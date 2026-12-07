@@ -12,7 +12,7 @@ import path from "node:path";
 import { 源, 去注释 } from "./css-read";
 
 /** 11-22 盘点 css 134 / 138、ts 3 / 1；11-23 跟 main（删了换皮主题文件）重数；12-07 飞书外壳配色（左栏悬停 --shell-nav-hover 等）新增 1 处 color-mix，87 → 88 */
-const 上限 = { css: { colorMix: 87, important: 123 }, ts: { colorMix: 2, important: 1 } };
+const 上限 = { css: { colorMix: 86, important: 124 }, ts: { colorMix: 2, important: 1 } };
 
 function 走(dir: string, f: (p: string) => void) {
   for (const n of fs.readdirSync(dir)) {

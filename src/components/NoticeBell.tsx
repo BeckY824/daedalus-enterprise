@@ -17,6 +17,7 @@ import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
+import SegTabs from "@/components/SegTabs";
 
 /**
  * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
@@ -252,9 +253,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             }
             styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" }, body: { padding: 0 } }}
           >
-            <div className="notice-tabs" role="tablist" aria-label="通知筛选">
-              <button type="button" role="tab" aria-selected={!只看未读} className={`notice-tab${!只看未读 ? " on" : ""}`} onClick={() => set只看未读(false)}>全部</button>
-              <button type="button" role="tab" aria-selected={只看未读} className={`notice-tab${只看未读 ? " on" : ""}`} onClick={() => set只看未读(true)}>未读{未读 > 0 ? ` ${未读}` : ""}</button>
+            <div className="notice-tabs">
+              <SegTabs ariaLabel="通知筛选" value={只看未读 ? "未读" : "全部"} onChange={(v) => set只看未读(v === "未读")} options={[{ value: "全部", label: "全部" }, { value: "未读", label: `未读${未读 > 0 ? ` ${未读}` : ""}` }]} />
             </div>
             {行们 === null ? (
               <p className="notice-empty muted">正在读取…</p>

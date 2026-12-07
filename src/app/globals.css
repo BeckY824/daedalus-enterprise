@@ -475,10 +475,6 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-list > li:last-child { border-bottom: 0; }
 /* 12-07 照飞书消息通知：顶上全部 / 未读，今天 / 昨天 / 更早分组小标题，每条 = 圆形类型图标 + 标题（粗）+ 右上时间 + 未读蓝点，条目间只有细分隔线 */
 .notice-tabs { display: flex; gap: var(--s1); padding: var(--s2) 16px; border-bottom: 1px solid var(--line-soft); }
-.notice-tab { border: 0; background: none; padding: 4px 12px; border-radius: var(--r-ctl); color: var(--text-muted); font: inherit; font-size: var(--fs-body); cursor: pointer; }
-.notice-tab:hover { color: var(--ink); background: var(--hover); }
-.notice-tab.on { color: var(--ink); font-weight: 600; background: var(--hover); }
-.notice-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .notice-g-h { padding: var(--s3) 16px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
 .notice-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-bg); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); font-weight: 600; }
 .notice-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
@@ -896,10 +892,6 @@ body.rail-resizing .shell .rail { transition: none; }
 .roster-stage { flex: none; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-faint); }
 /* 名单顶上的页签：全部 / 我的 / 本周要跟 */
 .roster-tabs { display: flex; gap: 4px; padding: 0 var(--s3) var(--s2); }
-.roster-tab { padding: 4px 10px; border: 0; border-radius: var(--r-ctl); background: none; font: inherit; font-size: var(--fs-note); color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.roster-tab:hover { color: var(--ink); }
-.roster-tab.on { background: var(--panel); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent); }
-.roster-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .pane-kbd { flex: none; font-size: var(--fs-min); color: var(--text-faint); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 4px; line-height: 16px; }
 /* 收成抽屉时，里面那套样式原样复用 */
 .pane-drawer .pane-h { border-bottom: 0; }
@@ -5778,7 +5770,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 :root:root .pane-sheet .pane-h { height: 52px; padding-right: 4px; }
 :root:root .pane-sheet .pane-ib { width: var(--hit-touch); height: var(--hit-touch); }
 :root:root .pane-sheet .pane-ib:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-:root:root .pane-sheet .roster-tab { height: 36px; padding: 0 12px; }
+:root:root .pane-sheet .roster-tabs .seg-pill-i { height: 36px; padding: 0 12px; }
 :root:root .pane-sheet .pane-search { height: 40px; }
 :root:root .pane-sheet .roster-row { padding-block: 10px; }
 :root:root .pane-sheet .pane-rows { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -7327,3 +7319,47 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chat-row-edit { flex: 1; min-width: 0; height: 26px; margin: 0 var(--s1); padding: 0 var(--s2); border: 1px solid var(--brand); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; outline: none; }
 :root:root .chat-row:has(.chat-row-edit) { flex-wrap: wrap; }
 :root:root .chat-row:has(.chat-row-edit) .home-rename-err { flex-basis: 100%; margin: 0 var(--s2) var(--s1); }
+
+
+/* ---------- 圆角滑块分段切换（12-07 用户：全站分段切换统一这一种，「我负责的 / 我参与的」那类方角框都换成它）----------
+   外槽：--hover 浅灰底、胶囊（--r-tag）、内边距 2px。选中滑块：纯白（--panel）胶囊 + --shadow-card 柔影（规范里的 0 2px 8px 没有同档，取最近的 --shadow-card），transform 滑动。
+   文字：选中 = --ink 加粗，未选中 = --ink-soft；每项 inline-flex + 居中 + line-height 1。
+   两种来源同一外观：antd Segmented（.ant-segmented，全站 Segmented 都吃这一段）、自己画的 SegTabs（.seg-pill，role=tablist）。
+   别的页面要分段切换：用 antd Segmented 或 components/SegTabs，不要再自己写方角按钮组。 */
+:root:root :is(.ant-segmented, .seg-pill) { border-radius: var(--r-tag); }
+:root:root .ant-segmented { padding: 2px; background: var(--hover); }
+:root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item, .ant-segmented-item-selected) { border-radius: var(--r-tag); }
+:root:root .ant-segmented .ant-segmented-thumb { background: var(--panel); box-shadow: var(--shadow-card); }
+:root:root .ant-segmented .ant-segmented-item-selected { background: transparent; box-shadow: none; }
+:root:root .ant-segmented .ant-segmented-item-label { display: flex; align-items: center; justify-content: center; line-height: 1; }
+:root:root .ant-segmented .ant-segmented-item-selected .ant-segmented-item-label { color: var(--ink); font-weight: 600; }
+.seg-pill { position: relative; display: inline-flex; align-items: center; gap: 0; padding: 2px; background: var(--hover); max-width: 100%; box-sizing: border-box; }
+.seg-pill-thumb { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: var(--r-tag); background: var(--panel); box-shadow: var(--shadow-card); width: 0; pointer-events: none; }
+.seg-pill-thumb[data-ready] { transition: transform var(--t) var(--ease), width var(--t) var(--ease); }
+.seg-pill-i { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--ctl-h-sm); padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: none; color: var(--ink-soft); font: inherit; font-size: var(--fs-note); line-height: 1; white-space: nowrap; cursor: pointer; }
+.seg-pill-i[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.seg-pill-i:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.seg-pill-i:hover:not([aria-selected="true"]) { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none !important; } }
+
+/* ---------- 白色模块（12-07 用户：其余页面继承首页的白色圆角板块；先从客户页、客户详情页做起）----------
+   .wmod = 首页白卡那一套：白底（--shell-card-bg）、圆角 --r-pop、无描边、无阴影；外面是页面底色 --shell-gap-bg（同左导航）。
+   后面的页面要用：给整块加 class="wmod"（模块之间靠底色间距分开，别再画线），或把你页面里的卡类选择器加进下面这条。
+   客户列表 / 公海：DataList 传 白底 → 整块（筛选条 + 表格 + 分页）一个 .wmod，表格自己的表头线、行分隔线照旧。
+   客户详情：.rec-page 里所有卡（左栏资料块、项目区各卡）都按白色模块画，块内标题和内容之间不画实线。
+   头部（返回、客户名、标签行、发起点评 / 更多操作）直接放在底色上，不另套白块（首页对话区的标题栏也是直接在卡上，这里页头在卡外，放底色上最干净）。 */
+:root:root .shell:has(:is(.rec-page, .list-wmod)) { background: var(--shell-gap-bg); }
+:root:root .shell:has(:is(.rec-page, .list-wmod)) > .main { background: transparent; }
+:root:root :is(.wmod, .rec-page .rec-card, .rec-page .ant-card, .proj-wrap .ant-card) { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: none; }
+:root:root .rec-page .rec-rail-blocks, :root:root .rec-page .rec-col-blocks { background: transparent; }
+/* 块内标题行和内容之间：不画实线，靠留白 */
+:root:root :is(.rec-page, .proj-wrap) .ant-card .ant-card-head { border-bottom: 0; }
+:root:root :is(.rec-page, .proj-wrap) .ant-card .ant-card-head + .ant-card-body { padding-top: 0; }
+:root:root .rec-page .rec-sec { border-top: 0; padding-top: var(--s3); }
+:root:root .rec-page .rec-sec:first-of-type { padding-top: 6px; }
+:root:root .proj-fold + .proj-fold, :root:root .rec-rail-blocks > .proj-fold + .proj-fold, :root:root .rec-col-blocks > .proj-fold + .proj-fold { margin-top: var(--shell-card-gap); }
+:root:root .proj-main, :root:root .proj-side { gap: var(--shell-card-gap); }
+/* 列表白块：表格不再自己画一圈外框和圆角，外框就是白块；表头、行分隔线不动 */
+:root:root .list.list-wmod { padding: var(--s4); gap: var(--s3); }
+:root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
+:root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }

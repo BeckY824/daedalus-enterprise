@@ -627,10 +627,10 @@ function AdvanceCard({
         <>
           <div className="set-advance-scope">
             <span>管哪些项目</span>
-            <Radio.Group
-              size="small" optionType="button" aria-label="节点推进管哪些项目" disabled={!!挡 || 忙}
+            <Segmented
+              size="small" aria-label="节点推进管哪些项目" disabled={!!挡 || 忙}
               value={只管新建 ? "新建" : "全部"}
-              onChange={(e) => 改范围(e.target.value as 节点推进范围)}
+              onChange={(v) => 改范围(v as 节点推进范围)}
               options={[{ value: "全部", label: "全部项目" }, { value: "新建", label: "开启之后新建的" }]}
             />
           </div>
@@ -785,10 +785,10 @@ function BlockerRolesCard({
               />
             </span>
             <span role="cell">
-              <Radio.Group
-                size="small" optionType="button" aria-label={`${角色名[r]}数据范围`} disabled={!!挡 || !草稿.启用[r]}
+              <Segmented
+                size="small" aria-label={`${角色名[r]}数据范围`} disabled={!!挡 || !草稿.启用[r]}
                 value={草稿.范围[r]}
-                onChange={(e) => set草稿((d) => ({ ...d, 范围: { ...d.范围, [r]: e.target.value as 卡点范围 } }))}
+                onChange={(v) => set草稿((d) => ({ ...d, 范围: { ...d.范围, [r]: v as 卡点范围 } }))}
                 options={[{ value: "自己", label: "只看自己" }, { value: "全部", label: "可看全部" }]}
               />
             </span>

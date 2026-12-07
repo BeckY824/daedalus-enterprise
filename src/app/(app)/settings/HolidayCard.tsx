@@ -5,7 +5,7 @@
  * 超时转、合并申请、离职交接、线索验证超时这些按工作日算的时限都认它。打开时自己取一遍，页签不用多传。
  */
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Input, Radio, Space } from "antd";
+import { Alert, Button, Card, Input, Segmented, Space } from "antd";
 import dayjs from "dayjs";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import SaveButton from "@/components/SaveButton";
@@ -83,11 +83,11 @@ export default function HolidayCard() {
             onChange={(v) => set日(v ? v.format("YYYY-MM-DD") : null)}
             className="set-days-date"
           />
-          <Radio.Group
+          <Segmented
+            aria-label="日子类型"
             value={类型}
-            onChange={(e) => set类型(e.target.value)}
+            onChange={(v) => set类型(v as typeof 类型)}
             options={[{ value: "放假", label: "放假" }, { value: "补班", label: "补班" }]}
-            optionType="button"
           />
           <Input aria-label="说明" placeholder="说明（可不写）" maxLength={40} value={说明} onChange={(e) => set说明(e.target.value)} className="set-days-note" />
           <Button disabled={!日} onClick={加} data-testid="company-days-add">加入</Button>

@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Input, Radio, Switch } from "antd";
+import { Input, Segmented, Switch } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { useCountConfirm } from "./use-count-confirm";
@@ -289,10 +289,10 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         </div>
         {s.opts && (
           <div className="sw-sub">
-            <Radio.Group
-              optionType="button" size="small" aria-label={s.名} disabled={!!忙}
+            <Segmented
+              size="small" aria-label={s.名} disabled={!!忙}
               value={值![s.k]}
-              onChange={(e) => void 拨(s, e.target.value as string)}
+              onChange={(v) => void 拨(s, v as string)}
               options={s.opts.map(([v]) => ({ value: v, label: v }))}
             />
             <span className="sw-muted">{s.opts.find(([v]) => v === 值![s.k])?.[1]}</span>
@@ -301,10 +301,10 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         {s.k === "node_advance" && 开着(s.k) && (
           <div className="sw-sub">
             <span>管哪些项目</span>
-            <Radio.Group
-              optionType="button" size="small" aria-label="节点推进管哪些项目" disabled={!!忙}
+            <Segmented
+              size="small" aria-label="节点推进管哪些项目" disabled={!!忙}
               value={现状.节点推进.范围}
-              onChange={(e) => 改范围(e.target.value as "全部" | "新建")}
+              onChange={(v) => 改范围(v as "全部" | "新建")}
               options={[{ value: "全部", label: "全部项目" }, { value: "新建", label: "开启之后新建的" }]}
             />
             <span className="sw-muted">{现状.节点推进.范围 === "全部" ? "存量项目下次保存或点「完成节点」时按必填走" : "开启之前建的照手动推"}</span>

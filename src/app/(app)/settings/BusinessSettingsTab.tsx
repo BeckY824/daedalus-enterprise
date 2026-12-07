@@ -3,7 +3,7 @@
 import HolidayCard from "./HolidayCard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Col, Form, Input, InputNumber, Radio, Row, Select, Switch, Typography } from "antd";
+import { Alert, Button, Col, Form, Input, InputNumber, Segmented, Row, Select, Switch, Typography } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
 import { DEFAULT_BUSINESS, BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预设, statusLabel, 状态名问题, 阶段名问题, 阶段名上限 } from "@/lib/business-config";
 import { 币种选项 } from "@/lib/currency";
@@ -143,10 +143,10 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
                 换模版 = 套用那个模版的预设（2026-10-05）：原来只改这一格，订单、国家这些出来了，职位、来源、阶段叫法却还是原来那套，
                 「已签约」也不改叫「已下单」——要人再去点「套用预设」才齐。现在一点就整组填好，和点预设一样还要「保存」才生效
               */}
-              <Radio.Group
-                optionType="button"
+              <Segmented
+                aria-label="套用预设"
                 options={[{ value: "general", label: "通用" }, { value: "trade", label: "外贸" }]}
-                onChange={(e) => 套用(模版预设[e.target.value as BusinessTemplate])}
+                onChange={(v) => 套用(模版预设[v as BusinessTemplate])}
               />
             </Form.Item>
           </Col>}

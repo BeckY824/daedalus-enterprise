@@ -1509,6 +1509,7 @@ export default function CustomersView({
       <看板工具位.Provider value={看板体 !== undefined ? 工具位 : undefined}>
       <div ref={变形包} className="cu-morph-wrap">
       <DataList<CustomerRow>
+        白底
         浮起操作条
         页="customers"
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
