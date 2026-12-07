@@ -58,6 +58,8 @@ const 客户 = async (ownerId: string) => {
     data: { name: `公海客户${序号}`, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `联系人${序号}`, phone: `139${String(序号).padStart(8, "0")}`, isPrimary: true } } },
   })).id;
 };
+/** 种子 / 进公海时刻：取运行时的真实时刻，期望值按它推算，不写死日历日期 */
+const 种子时刻 = new Date(Date.now());
 const 项目 = async (customerId: string, ownerId: string, createdAt?: Date) => {
   序号 += 1;
   return (await prisma.project.create({ data: { name: `项目${序号}`, customerId, ownerId, creatorId: ownerId, phase: "线索", node: "潜客培育", ...(createdAt ? { createdAt } : {}) } })).id;
@@ -66,9 +68,9 @@ const 项目列 = async (id: string) => (await prisma.project.findUniqueOrThrow(
 const 客户列 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolPrevOwnerId;
 
 beforeEach(async () => {
-  // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻（11-01）后第 3 天，别随真实时间滑出 90 天
+  // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻后第 3 天，别随真实时间滑出 90 天
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(new Date("2026-11-01T10:00:00Z").getTime() + 3 * 86400000));
+  vi.setSystemTime(new Date(种子时刻.getTime() + 3 * 86400000));
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -160,7 +162,7 @@ describe("项目进公海写 poolPrevOwnerId", () => {
       const id = await 项目(公海客户, 占位);
       旧们.push(id);
     }
-    const 时刻 = new Date("2026-11-01T10:00:00Z");
+    const 时刻 = 种子时刻;
     await prisma.project.updateMany({ where: { id: { in: 旧们 } }, data: { pooledAt: 时刻, ownerId: "" } });
     await prisma.projectNodeLog.createMany({ data: 旧们.map((id) => ({ projectId: id, userId: 甲.id, kind: "pool-release", fromOwnerId: 甲.id, toOwnerId: null, at: 时刻, toPhase: "线索", toNode: "潜客培育" })) });
     const c = await 客户(甲.id);
@@ -208,7 +210,7 @@ describe("客户进公海写 poolPrevOwnerId", () => {
   });
   it("放回人的回避客户过了名单上限（超过名单上限，退回按关联写）：经 记换负责人 进公海照样写上列", async () => {
     const 占位 = await 无负责人占位Id(prisma);
-    const 时刻 = new Date("2026-11-01T10:00:00Z");
+    const 时刻 = 种子时刻;
     for (let i = 0; i < 回避名单上限 + 1; i++) {
       const id = await 客户(占位);
       await prisma.customerPool.create({ data: { customerId: id, userId: null, reason: "手动", at: 时刻 } });
@@ -278,7 +280,7 @@ describe("不写放回留痕的两条进公海的路：照样写列（E-417 包 
 
 describe("回避名单过上限、公海里有列为空的行：按列写的条件不误挡（空列踩 NULL 的坑）", () => {
   it("甲放回 101 个公海项目 + 101 位公海客户，另有列为空的、乙放的：甲只看不到自己的；对拍（限定层互补）不报", async () => {
-    const t = new Date("2026-11-01T10:00:00Z");
+    const t = 种子时刻;
     const 公海客户 = async (列: string | null) => {
       const c = await 客户(甲.id);
       await prisma.customerPool.create({ data: { customerId: c, userId: null, reason: "手动", at: t } });
