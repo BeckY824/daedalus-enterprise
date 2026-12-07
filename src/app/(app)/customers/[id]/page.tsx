@@ -44,6 +44,7 @@ import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
+import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划, 待办可操作 } from "@/lib/enterprise/plan-owner-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
@@ -313,8 +314,10 @@ export default async function CustomerDetailPage({
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签只写「同事在推的项目」
   const 看不到的项目 = new Set<string>(我是客户负责人 && 可见项目 ? (全待办计划 ?? []).flatMap((p) => (p.projectId && !可见项目.has(p.projectId) ? [p.projectId] : [])) : []);
-  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目)[0] : null;
-  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们, 看不到的项目) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
+  // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
+  const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
+  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁)[0] : null;
+  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
   const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
     const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海);
@@ -532,6 +535,7 @@ export default async function CustomerDetailPage({
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
         // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
         ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 我是客户负责人) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 我是客户负责人) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
       }))}
       plan={
         customer.plans[0]

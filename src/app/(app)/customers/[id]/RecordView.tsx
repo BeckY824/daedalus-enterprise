@@ -1154,10 +1154,10 @@ export default function RecordView({
         <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
           {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
-          {p.他人 && !p.可操作
+          {(p.他人 && !p.可操作) || p.可操作 === false
             ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
             : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
-          {p.他人 && p.标签 && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
+          {p.标签 && (p.他人 || p.可操作 === false) && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
@@ -1870,7 +1870,7 @@ export default function RecordView({
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
               </span>
-              {plan.他人 && plan.标签 && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
+              {plan.标签 && (plan.他人 || plan.可操作 === false) && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
               {!只读 && plan.可操作 !== false && (
                 <>
                   <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>

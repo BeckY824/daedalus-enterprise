@@ -44,7 +44,7 @@ beforeAll(async () => {
     window.__画=(o)=>{
       const n=o.行数??8;
       const 计数=o.计数??{overdue:3,today:2,week:1,all:45};
-      const 数=o.看板?undefined:{计数, 总数:o.总数??n, 页:o.页??1, 行:行(n)};
+      const 数=o.看板?undefined:{计数, 总数:o.总数??n, 页:o.页??1, 行:行(n).map((x,i)=>o.公海&&i<2?{...x,客户在公海:true,ownerId:'me'}:x)};
       const 看板=o.看板?{计数, 列:{
         overdue:{总数:o.看板.overdue??10,行:列行('overdue',Math.min(8,o.看板.overdue??10))},
         today:{总数:o.看板.today??0,行:列行('today',Math.min(8,o.看板.today??0))},
@@ -52,7 +52,7 @@ beforeAll(async () => {
       }}:undefined;
       createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
         <DataShell view="现在" 项目 页签="todo" 选人={{选项:[{value:'u1',label:长},{value:'me',label:'我自己'}],当前:o.当前??'',我:o.我}}>
-          <BoardTodos 数={数} 看板={看板} 布局={o.布局} 回收={o.回收} 卡={o.卡??'all'}  只看自己={false} 看全员={true}/>
+          <BoardTodos 数={数} 看板={看板} 布局={o.布局} 回收={o.回收} 卡={o.卡??'all'}  只看自己={false} 看全员={true} 我id={o.公海?'me':undefined} 我是系统管理员={!!o.管理员}/>
         </DataShell>
       </BusinessProvider></App>);
     };
@@ -291,3 +291,22 @@ for (const 宽 of [1280, 375]) {
     }
   });
 }
+
+it("公海客户上自己名下的待办：行首没有勾（服务端一律先领取再改）；别的行照旧有勾", async () => {
+  const { page, errors } = await 打开({ 公海: true, 行数: 6 });
+  expect(await page.getByRole("checkbox").count()).toBe(4);
+  expect(await page.getByRole("checkbox", { name: /^完成「第0条/ }).count()).toBe(0);
+  expect(await page.getByRole("checkbox", { name: /^完成「第1条/ }).count()).toBe(0);
+  expect(await page.getByRole("checkbox", { name: /^完成「第2条/ }).count()).toBe(1);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("系统管理员在公海客户上也不给勾（别人名下、自己名下都一样）；别的行照旧有勾", async () => {
+  const { page, errors } = await 打开({ 公海: true, 管理员: true, 行数: 6 });
+  expect(await page.getByRole("checkbox").count()).toBe(4);
+  expect(await page.getByRole("checkbox", { name: /^完成「第0条/ }).count()).toBe(0);
+  expect(await page.getByRole("checkbox", { name: /^完成「第1条/ }).count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});

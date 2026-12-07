@@ -121,6 +121,15 @@ describe("名下事项够不着", () => {
     expect(r.改不了).toEqual([公海]);
   });
 
+  it("公海客户：我名下有没进公海的项目、也有我名下的计划，照旧改不了（客户事项挡对公海一律拒，不参与项目豁免）", async () => {
+    const c = await 客户(丁.id);
+    await prisma.customerPool.create({ data: { customerId: c } });
+    await 项目(c, 丙.id);
+    await 活(c, 丙.id);
+    const r = await 查(丙);
+    expect(r.改不了).toContain(c);
+  });
+
   it("市场成员分出去的客户：进不了、改不了", async () => {
     const c = await 客户(丁.id);
     await 活(c, 市场.id);
