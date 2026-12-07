@@ -587,7 +587,8 @@ function 组块({
           const 完了 = 刚完成.includes(x.key);
           const 错 = 行错[x.key];
           /* E-1005：客户负责人看到同事名下的行只能看，勾、改、删都不给（服务端也拒，两边同一句 colleague-item.ts） */
-          const 同事的 = 是同事名下的({ 我id: meId, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员: 管理员 });
+          const 公海行 = !!x.客户在公海; // 公海客户上的事项，不管谁名下、什么角色，服务端一律「先领取再改」：勾、改、删都不给
+          const 同事的 = 公海行 || 是同事名下的({ 我id: meId, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: false, 我是系统管理员: 管理员 });
           return (
             <div
               key={x.key}

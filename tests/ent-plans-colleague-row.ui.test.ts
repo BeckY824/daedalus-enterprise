@@ -35,8 +35,8 @@ beforeAll(async () => {
     window.__画 = () => createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
         <PlansView meId="me" 全员={true} 预选客户={null} 直接新建={false}
-          plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1')]}
-          tasks={[待办('t1', 'me'), 待办('t2', 'u1')]}
+          plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1'), { ...计划('p3', 0, 'me'), 客户在公海: true }]}
+          tasks={[待办('t1', 'me'), 待办('t2', 'u1'), { ...待办('t3', 'me'), 客户在公海: true }]}
           done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />
       </BusinessProvider></App></ConfigProvider>
     );
@@ -87,6 +87,17 @@ it("删除被拒：原因在标题下单独一行，窄宽度标题仍一行省�
   expect(m.标题宽).toBeGreaterThan(80);
   expect(m.错顶).toBeGreaterThanOrEqual(m.标题底 - 1);
   expect(m.页).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("公海客户上自己名下的计划、待办：没有勾选、编辑、删除（服务端一律先领取再改，两边同一句）", async () => {
+  const { page, errors } = await 打开(1280);
+  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
+    expect(await 行(我).count()).toBe(1);
+    expect(await 行(我).getByRole("button").count()).toBe(0);
+  }
   expect(errors).toEqual([]);
   await page.close();
 });

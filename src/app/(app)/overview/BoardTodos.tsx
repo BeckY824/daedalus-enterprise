@@ -175,7 +175,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
   }
 
   const 只能看的客户 = new Set(改不了的客户);
-  const 同事的 = (x: 复盘待办行) => !!我id && ((只能看的客户.has(x.customerId) && x.ownerId !== 我id) || 是同事名下的({ 我id, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员 }));
+  const 同事的 = (x: 复盘待办行) => !!x.客户在公海 || (!!我id && ((只能看的客户.has(x.customerId) && x.ownerId !== 我id) || 是同事名下的({ 我id, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: false, 我是系统管理员 })));
   const 去 = (x: 复盘待办行) => { if (x.去) 去页.push(x.去); };
 
   const cols = [
