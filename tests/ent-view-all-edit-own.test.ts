@@ -43,6 +43,7 @@ let 甲: string; // 销售A 负责的客户
 let 丙: string; // 系统管理员（总管）负责的客户
 let 丁: string; // 销售管理（销管）自己负责的客户，下属销售A、B 在上面有事项
 let B项目: string;
+let 戊: string; // 销售A 负责的客户，在推项目也是销售A 负责（记沟通要项目组员，顺手完成计划要能记沟通）
 const 基准 = Date.now();
 
 const 以 = <T,>(id: string, fn: () => Promise<T>): Promise<T> => {
@@ -77,6 +78,8 @@ beforeAll(async () => {
   丙 = (await raw.customer.create({ data: { name: "QA-全看客户丙", phone: "13800005102", salesOwnerId: 总管 } })).id;
   丁 = (await raw.customer.create({ data: { name: "QA-全看客户丁", phone: "13800005103", salesOwnerId: 销管 } })).id;
   B项目 = (await raw.project.create({ data: { name: "QA-B的项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B } })).id;
+  戊 = (await raw.customer.create({ data: { name: "QA-全看客户戊", phone: "13800005104", salesOwnerId: 销售A } })).id;
+  await raw.project.create({ data: { name: "QA-A的项目", customerId: 戊, ownerId: 销售A, creatorId: 销售A } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   忘掉企业版范围();
 });
@@ -169,19 +172,25 @@ describe("客户负责人动同事名下的计划（含挂在同事项目上的�
 });
 
 describe("客户负责人动自己名下的计划：成", () => {
-  it("编辑、勾选、顺手完成、删除", async () => {
-    const a = await 排(甲, "我的计划", 销售A);
-    expect((await 以(销售A, () => savePlan(改计划(甲, a, "我改的")))).ok).toBe(true);
-    expect((await 以(销售A, () => completePlan(a))).ok).toBe(true);
-    const b = await 排(甲, "我的计划二", 销售A);
+  it("编辑、勾选、删除（没挂项目的、挂在同事项目上的都一样）", async () => {
+    for (const 项目 of [null, B项目]) {
+      const a = await 排(甲, "我的计划", 销售A, 项目);
+      expect((await 以(销售A, () => savePlan(改计划(甲, a, "我改的")))).ok).toBe(true);
+      expect((await raw.followPlan.findUnique({ where: { id: a } }))!.subject).toBe("我改的");
+      expect((await 以(销售A, () => completePlan(a))).ok).toBe(true);
+      const c = await 排(甲, "我的计划三", 销售A, 项目);
+      expect((await 以(销售A, () => deletePlan(c))).ok).toBe(true);
+      expect(await 计划在(c)).toBe(false);
+    }
+  });
+  it("顺手完成：记沟通本身要项目组员（P-沟通-03），所以放在自己也是项目负责人的客户上", async () => {
+    const b = await 排(戊, "我的计划二", 销售A);
     const r = await 以(销售A, () => saveFollowUp({
-      customerId: 甲, type: "PHONE", content: "电话沟通了下一步安排，客户确认了时间二", status: "已完成",
+      customerId: 戊, type: "PHONE", content: "电话沟通了下一步安排，客户确认了时间二", status: "已完成",
       occurredAt: new Date().toISOString(), 附带: { tasks: [], 完成计划: b },
     }));
     expect(r.ok).toBe(true);
     expect((await raw.followPlan.findUnique({ where: { id: b } }))!.done).toBe(true);
-    const c = await 排(甲, "我的计划三", 销售A);
-    expect((await 以(销售A, () => deletePlan(c))).ok).toBe(true);
   });
 });
 

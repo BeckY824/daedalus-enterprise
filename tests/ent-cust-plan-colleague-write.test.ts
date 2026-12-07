@@ -32,6 +32,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 同事项目计划挡, 同事项目计划话 } from "@/lib/enterprise/plan-project-guard";
+import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
 
 const 销售A = "cplw_a";
@@ -155,7 +156,8 @@ describe("顺手完成计划、撤销记一笔：同事项目计划也拦（审�
     const id = await 排("B项目计划-顺手完成", 销售B, B项目);
     const r = await 以(销售A, () => saveFollowUp(记参(甲, id, A项目)));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toBe(同事项目计划话);
+    // 甲是销售A 负责的客户：E-1005「客户负责人只能动自己名下的」先拦（同事名下话），项目那道在后；两道都拒、库不变
+    if (!r.ok) expect([同事项目计划话, 只能动自己的话]).toContain(r.error);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
   it("saveFollowUp 公海客户上带 B 项目计划：事务前就拒，计划没完成", async () => {
