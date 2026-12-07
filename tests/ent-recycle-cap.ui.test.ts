@@ -48,12 +48,33 @@ it("成员行：暂停标记；能确认恢复的才有按钮，点了先问、�
   expect(await p.page.getByTestId("org-lead-assign-u2").getAttribute("data-highlight")).toBe("1");
   expect(await p.page.getByTestId("org-lead-assign-u3").getAttribute("data-highlight")).toBeNull();
   await p.page.getByTestId("org-lead-recycle-resume-u2").click();
-  expect(await p.page.getByText("恢复后本月从现在起重新计数").isVisible()).toBe(true);
+  await p.page.getByText("恢复后本月从现在起重新计数").waitFor({ state: "visible" }); // 气泡有进场动画，别立刻判
   await p.page.getByRole("button", { name: "确认恢复" }).last().click();
   await p.page.waitForTimeout(300);
   expect((await 调用们(p.page)).some((c) => c[0] === "解除回收暂停动作" && c[1][0] === "u2")).toBe(true);
   expect(p.errors).toEqual([]);
   await p.page.close();
+});
+
+it("规则关着：只摆回收次数上限块和被暂停成员的确认恢复行（没有配额表），能恢复、高亮落到那一行", async () => {
+  const 成员 = (userId: string, name: string, 能确认恢复: boolean, 由 = "直属上级") => ({ userId, name, 本月次数: { 超时: 2, 沉睡: 0 }, 能确认恢复, 由 });
+  const p = await 开页(browser, 包, { rows: [], 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true }, 仅回收暂停: [成员("u2", "乙", true), 成员("u3", "丙", false)] }, 1366, "?highlight=u2");
+  expect(await p.page.getByTestId("org-recycle-cap").count()).toBe(1);
+  expect(await p.page.getByTestId("org-recycle-cap-save").count()).toBe(1);
+  expect(await p.page.getByTestId("org-lead-eta-note").count()).toBe(0);
+  expect(await p.page.getByTestId("org-lead-auto-u2").count()).toBe(0);
+  expect(await p.page.getByTestId("org-lead-assign-u2").getAttribute("data-highlight")).toBe("1");
+  expect(await p.page.getByTestId("org-lead-assign-u3").getAttribute("data-highlight")).toBeNull();
+  expect(await p.page.getByTestId("org-lead-recycle-wait-u3").textContent()).toContain("直属上级");
+  await p.page.getByTestId("org-lead-recycle-resume-u2").click();
+  await p.page.getByRole("button", { name: "确认恢复" }).last().click();
+  await p.page.waitForTimeout(300);
+  expect((await 调用们(p.page)).some((c) => c[0] === "解除回收暂停动作" && c[1][0] === "u2")).toBe(true);
+  expect(p.errors).toEqual([]);
+  await p.page.close();
+  const 空 = await 开页(browser, 包, { rows: [], 仅回收暂停: [] });
+  expect(await 空.page.getByTestId("org-recycle-only-empty").count()).toBe(1);
+  await 空.page.close();
 });
 
 it("首页提示：有上级写直属上级，没上级写系统管理员，没暂停不画", async () => {

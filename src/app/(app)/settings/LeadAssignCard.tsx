@@ -5,9 +5,10 @@ import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, InputNumber, Popconfirm, Segmented, Switch, Tag } from "antd";
-import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块 } from "../leads/assign-actions";
+import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
 import type { 参与状态 } from "@/lib/enterprise/lead-assign";
+import type { 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 const 参与选项: 参与状态[] = ["允许", "暂停", "禁止"];
@@ -27,8 +28,10 @@ const 轮到格 = (x: 分配情况[number]["轮到"]) => (!x ? 空值符 : x ===
  * - 前面约几条（11-18 客户定第 2 题 A，assign-eta.ts）：按自动分配挑人规则估的「再分几条轮到他」；分配线索的人、总管理看全部，
  *   销售管理只看本组，别的行、不参加自动分配的人写「—」；系统里还没有分配记录写「暂无法估算」。
  */
-export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 = false, 回收上限 = null }: {
+export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 = false, 回收上限 = null, 仅回收暂停 = null }: {
   rows: 分配情况;
+  /** 「线索分配」规则关着：只摆回收上限块和被暂停成员的确认恢复行（暂停照样生效，入口不能跟着关），不摆配额表；null = 正常 */
+  仅回收暂停?: 回收暂停成员[] | null;
   /** 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读；null = 不摆（销售管理的「线索配额」栏不摆） */
   回收上限?: 回收上限块 | null;
   不限额?: boolean;
@@ -89,10 +92,25 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
     set上限草稿(null);
   };
 
+  const 回收暂停格 = (userId: string, name: string, 停: { 本月次数: 回收次数; 能确认恢复: boolean; 由: "直属上级" | "系统管理员" }) => (
+    <span className="org-recycle-paused-row">
+      <Tag color="error" className="org-recycle-tag" data-testid={`org-lead-recycle-paused-${userId}`}
+        title={`本月被系统收回：超时 ${停.本月次数.超时} 次、沉睡 ${停.本月次数.沉睡} 次`}>暂停（回收次数已满）</Tag>
+      {停.能确认恢复 ? (
+        <Popconfirm title={`确认恢复「${name}」？`} description="恢复后本月从现在起重新计数" okText="确认恢复" cancelText="取消"
+          disabled={忙 !== null || 刷新中} onConfirm={() => 跑(userId, () => 解除回收暂停动作(userId), `${name} 已恢复，本月从现在起重新计数`)}>
+          <Button size="small" type="link" disabled={忙 !== null || 刷新中} data-testid={`org-lead-recycle-resume-${userId}`}>确认恢复</Button>
+        </Popconfirm>
+      ) : (
+        <span className="muted" data-testid={`org-lead-recycle-wait-${userId}`}>等{停.由}确认</span>
+      )}
+    </span>
+  );
+
   return (
-    <Card id="lead-assign" title="线索分配" data-testid="org-lead-assign" data-set-find="配额">
+    <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "线索分配"} data-testid="org-lead-assign" data-set-find="配额">
       {/* 11-21 r30：这句原放在卡片头右侧 extra，390 宽把标题挤成「线.」→ 挪进正文第一行 */}
-      {只拨暂停 ? <p className="muted" data-testid="org-lead-pause-only">你能暂停 / 恢复；「禁止」只有系统管理员能改</p>
+      {仅回收暂停 ? null : 只拨暂停 ? <p className="muted" data-testid="org-lead-pause-only">你能暂停 / 恢复；「禁止」只有系统管理员能改</p>
         : !能改参与 && <p className="muted">参与状态只有系统管理员能改（市场管理能暂停 / 恢复）</p>}
       {提示条}
       {回收上限 && 上限值 && (
@@ -118,7 +136,22 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
           </span>
         </div>
       )}
-      {不限额 ? (
+      {仅回收暂停 && (
+        <div data-testid="org-recycle-only">
+          <p className="muted">「线索分配和配额」规则没开：配额和自动分配先不用，但回收次数已满的暂停照样生效，下面能确认恢复。</p>
+          {仅回收暂停.length === 0 ? <p className="muted" data-testid="org-recycle-only-empty">现在没有因回收次数已满而暂停的人</p> : (
+            <ul className="org-recycle-only-list">
+              {仅回收暂停.map((m) => (
+                <li key={m.userId} data-testid={`org-lead-assign-${m.userId}`} ref={m.userId === 高亮 ? (el) => { 高亮行.current = el as unknown as HTMLTableRowElement | null; } : undefined}
+                  className={m.userId === 高亮 ? "org-lead-assign-highlight" : undefined} data-highlight={m.userId === 高亮 ? "1" : undefined}>
+                  <span className="org-lead-assign-name" title={m.name}>{m.name}</span>{回收暂停格(m.userId, m.name, m)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {仅回收暂停 ? null : 不限额 ? (
         <p className="muted" data-testid="org-lead-no-quota-note">
           现在是「不设配额」：自动分配在 线索 页点「自动分配」，挑参与的人里本月已分最少的，一样多先给最早进分配池的；配额不起作用，手动分也不查满额。
           「参与」选暂停或禁止的人照样不自动分给他。下面的配额先灰着、数留着，系统管理员在组织规则里关掉「不设配额」就照旧按配额分。分配数每月 1 日清零，持有数不清。
@@ -133,6 +166,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
         判无效那条照算、不退。配额后面的 +N 是 11-20 之前判无效加的配额。
       </p>
       )}
+      {!仅回收暂停 && <>
       <p className="muted org-lead-eta-note" data-testid="org-lead-eta-note">「前面约几条」= 按自动分配挑人的规则、按现在的数估的再分几条轮到他。{估算说明}。</p>
       <div style={{ overflowX: "auto" }}>
         <table className="org-field-perm org-lead-assign">
@@ -212,20 +246,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                         </span>
                       );
                     })()}
-                    {r.回收暂停 && (
-                      <span className="org-recycle-paused-row">
-                        <Tag color="error" className="org-recycle-tag" data-testid={`org-lead-recycle-paused-${r.userId}`}
-                          title={`本月被系统收回：超时 ${r.回收暂停.本月次数.超时} 次、沉睡 ${r.回收暂停.本月次数.沉睡} 次`}>暂停（回收次数已满）</Tag>
-                        {r.回收暂停.能确认恢复 ? (
-                          <Popconfirm title={`确认恢复「${r.name}」？`} description="恢复后本月从现在起重新计数" okText="确认恢复" cancelText="取消"
-                            disabled={忙 !== null || 刷新中} onConfirm={() => 跑(r.userId, () => 解除回收暂停动作(r.userId), `${r.name} 已恢复，本月从现在起重新计数`)}>
-                            <Button size="small" type="link" disabled={忙 !== null || 刷新中} data-testid={`org-lead-recycle-resume-${r.userId}`}>确认恢复</Button>
-                          </Popconfirm>
-                        ) : (
-                          <span className="muted" data-testid={`org-lead-recycle-wait-${r.userId}`}>等{r.回收暂停.由}确认</span>
-                        )}
-                      </span>
-                    )}
+                    {r.回收暂停 && 回收暂停格(r.userId, r.name, r.回收暂停)}
                     {!不限额 && r.参与 && r.配额 === null && (
                       <span className="muted" style={{ marginInlineStart: 8 }} data-testid={`org-lead-noquota-${r.userId}`}>没填配额，不参与自动分配</span>
                     )}
@@ -237,6 +258,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
           </tbody>
         </table>
       </div>
+      </>}
     </Card>
   );
 }

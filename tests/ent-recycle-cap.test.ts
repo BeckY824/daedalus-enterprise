@@ -1,6 +1,6 @@
 /**
  * E-926 一：回收次数上限 → 暂停接收（lib/enterprise/recycle-cap.ts）。
- * 时钟全部注入：基准 = 真实 Date.now()，期望值跟着输入时刻算，不写死日历日期。
+ * 时钟全部注入：基准 = 本北京月月初 + 10 日（钉在月中，所有偏移不跨月界），期望值跟着输入时刻算，不写死日历日期。
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +14,7 @@ import { 参与状态表 } from "@/lib/enterprise/assign-eta";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 
 const 日 = 24 * 3600 * 1000;
-const 基 = Date.now();
+const 基 = 月起点(new Date()).getTime() + 10 * 日; // 钉在北京月中：偏移 -5 … +9 日都不跨月，月底跑也不偶发红
 const 当时 = (偏日: number) => new Date(基 + 偏日 * 日);
 const 北京月初 = (t: Date) => { const w = new Date(t.getTime() + 8 * 3600 * 1000); return Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), 1) - 8 * 3600 * 1000; };
 
@@ -144,7 +144,7 @@ describe("各入口用的闸", () => {
     expect(表[b]).toBe("禁止");
     expect(JSON.parse((await prisma.setting.findUnique({ where: { key: 自动分配不参与key } }))!.value)).toEqual({ [b]: "禁止" });
   });
-  it("公海自领开关：默认能领；关了且已暂停才挡；没暂停不挡", async () => {
+  it("公海自领开关：默认不能领；关了且已暂停才挡；没暂停不挡", async () => {
     const a = await 建人("甲");
     const b = await 建人("乙");
     await 设(1, null, true, 当时(0));

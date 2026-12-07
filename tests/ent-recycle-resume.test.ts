@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 存回收上限, 记回收, 回收暂停了, 回收暂停们, 月起点 } from "@/lib/enterprise/recycle-cap";
-import { 解除回收暂停动作, 存回收上限设置, 本月分配情况 } from "@/app/(app)/leads/assign-actions";
+import { 解除回收暂停动作, 存回收上限设置, 本月分配情况, 读回收暂停区 } from "@/app/(app)/leads/assign-actions";
 import { 交接挡 } from "@/lib/enterprise/offboard-handover";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
@@ -74,6 +74,37 @@ describe("谁能确认恢复（服务端判）", () => {
     expect(await 存回收上限设置({ 超时: 3, 沉睡: null, 能自领公海: false })).toMatchObject({ ok: false });
     当(老板, "ADMIN");
     expect(await 存回收上限设置({ 超时: 3, 沉睡: null, 能自领公海: false })).toEqual({ ok: true });
+    for (const 坏 of [null, undefined, "x", 7, []]) {
+      await expect(存回收上限设置(坏 as never)).resolves.toMatchObject({ ok: false });
+    }
+  });
+});
+
+describe("规则「线索分配」关着：暂停照样生效，设置块和确认恢复入口不能跟着关（二审必改 1）", () => {
+  beforeEach(async () => { await setSetting(规则.线索分配.key, false); invalidateSettingsCache(); });
+  it("本月分配情况 = null，但 读回收暂停区 照给设置块；直属上级只看到自己能恢复的下属，点确认恢复能恢复", async () => {
+    await 满(小王, "a"); await 满(无上级, "b");
+    当(经理, "MANAGER");
+    expect(await 以谁的身份(经理, () => 本月分配情况())).toBeNull();
+    const 区 = await 以谁的身份(经理, () => 读回收暂停区());
+    expect(区.设置).toMatchObject({ 超时: 1, 能改: false });
+    expect(区.暂停们.map((m) => m.userId)).toEqual([小王]);
+    expect(区.暂停们[0]).toMatchObject({ 能确认恢复: true, 由: "直属上级", name: "s1" });
+    expect(await 解除回收暂停动作(小王)).toEqual({ ok: true });
+    expect((await 以谁的身份(经理, () => 读回收暂停区())).暂停们).toEqual([]);
+    expect(await 回收暂停了(小王)).toBe(false);
+  });
+  it("系统管理员看全部被暂停的：没上级的能恢复，有上级的灰着写等直属上级；设置块能改；销售看不到别人", async () => {
+    await 满(小王, "a"); await 满(无上级, "b");
+    当(老板, "ADMIN");
+    const 区 = await 以谁的身份(老板, () => 读回收暂停区());
+    expect(区.设置.能改).toBe(true);
+    const 按人 = new Map(区.暂停们.map((m) => [m.userId, m]));
+    expect(按人.get(无上级)).toMatchObject({ 能确认恢复: true, 由: "系统管理员" });
+    expect(按人.get(小王)).toMatchObject({ 能确认恢复: false, 由: "直属上级" });
+    expect(await 解除回收暂停动作(无上级)).toEqual({ ok: true });
+    当(小张);
+    expect((await 以谁的身份(小张, () => 读回收暂停区())).暂停们).toEqual([]);
   });
 });
 
@@ -105,6 +136,22 @@ describe("通知去重", () => {
     await 解除回收暂停(小王, new Date(t.getTime() + 2000));
     await 记回收(小王, "超时", "o3", new Date(t.getTime() + 3000));
     expect(await 公告数(小王, "recap-full")).toBe(2);
+  });
+  it("这一次之前已经是暂停状态的（上月满了一直停着）：本月再被收回不发「差一次」也不发「已满」", async () => {
+    const 初 = 月起点(new Date());
+    const 上月 = new Date(初.getTime() - 3 * 日);
+    await 存回收上限({ 超时: 2, 沉睡: null, 能自领公海: false }, new Date(上月.getTime() - 日));
+    await 记回收(小王, "超时", "p1", new Date(上月.getTime() - 1000));
+    await 记回收(小王, "超时", "p2", 上月);
+    expect(await 公告数(小王, "recap-full")).toBe(1);
+    expect(await 回收暂停了(小王, 上月)).toBe(true);
+    const 差一次前 = await 公告数(小王, "recap-near"); // 上月第 1 次时发过一条（那时还没暂停）
+    expect(差一次前).toBe(1);
+    await 记回收(小王, "超时", "p3", new Date(初.getTime() + 日));
+    await 记回收(小王, "超时", "p4", new Date(初.getTime() + 2 * 日));
+    expect(await 公告数(小王, "recap-near")).toBe(差一次前);
+    expect(await 公告数(小王, "recap-full")).toBe(1);
+    expect(await 公告数(经理, "recap-full")).toBe(1);
   });
   it("北京月初 00:05 收回照记照发", async () => {
     const 初 = 月起点(new Date());

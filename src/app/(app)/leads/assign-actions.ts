@@ -9,6 +9,7 @@
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { revalidatePath } from "next/cache";
+import { 分段查 } from "@/lib/sql-chunk";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -1522,13 +1523,36 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     }));
 }
 
-/** 回收次数上限设置块的数据（设置 → 组织架构 / 线索分配栏）：系统管理员可改，其他人只读 */
+/**
+ * 回收次数上限设置块的数据（设置 → 组织架构 / 线索分配栏）：系统管理员可改，其他人只读。
+ * 只认登录，不看规则「线索分配和配额」：暂停在规则关着时照样生效，设置块不能跟着消失
+ */
 export type 回收上限块 = { 超时: number | null; 沉睡: number | null; 能自领公海: boolean; 能改: boolean };
-export async function 读回收上限块(): Promise<回收上限块 | null> {
-  const me = await 进门();
-  if (!me) return null;
+export async function 读回收上限块(): Promise<回收上限块> {
+  const me = await requireUser();
   const 设 = await 读回收上限();
   return { 超时: 设.超时, 沉睡: 设.沉睡, 能自领公海: 设.能自领公海, 能改: 是系统管理员(me, await 读组织()) };
+}
+
+export type 回收暂停成员 = { userId: string; name: string; 本月次数: 回收次数; 能确认恢复: boolean; 由: "直属上级" | "系统管理员" };
+/**
+ * 「回收次数上限」块 + 被暂停成员（我能确认恢复的人；系统管理员兜底时看全部被暂停的，不能确认的灰着写等谁）。
+ * 只走登录，不依赖「线索分配」规则、也不依赖 本月分配情况：规则关着时暂停照样生效，确认恢复的入口不能跟着关（E-926 二审）
+ */
+export async function 读回收暂停区(): Promise<{ 设置: 回收上限块; 暂停们: 回收暂停成员[] }> {
+  const me = await requireUser();
+  const org = await 读组织();
+  const 设置 = await 读回收上限块();
+  const 停 = await 回收暂停们();
+  if (!停.size) return { 设置, 暂停们: [] };
+  const 看全部 = 是系统管理员(me, org);
+  const 名们 = new Map((await 分段查([...停.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 暂停们 = [...停].flatMap(([userId, 本月次数]) => {
+    const 能确认恢复 = 能解除回收暂停(org, me.id, userId);
+    if (!能确认恢复 && !看全部) return [];
+    return [{ userId, name: 名们.get(userId) ?? userId, 本月次数, 能确认恢复, 由: 确认恢复人of(org, userId) ? "直属上级" as const : "系统管理员" as const }];
+  });
+  return { 设置, 暂停们 };
 }
 
 /**
@@ -1538,11 +1562,12 @@ export async function 读回收上限块(): Promise<回收上限块 | null> {
 export async function 存回收上限设置(input: { 超时: number | null; 沉睡: number | null; 能自领公海: boolean }): Promise<结果> {
   const me = await requireUser();
   if (!是系统管理员(me, await 读组织())) return { ok: false, error: "只有系统管理员能设回收次数上限" };
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "参数不对" };
   const 数 = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
   const 两格 = [数(input?.超时), 数(input?.沉睡)];
   if (两格.some((v) => v !== null && (!Number.isInteger(v) || v < 1 || v > 999))) return { ok: false, error: "次数要填 1–999 的整数，不限就留空" };
   const 旧 = await 读回收上限();
-  const 新 = await 存回收上限({ 超时: 两格[0], 沉睡: 两格[1], 能自领公海: input.能自领公海 === true });
+  const 新 = await 存回收上限({ 超时: 两格[0], 沉睡: 两格[1], 能自领公海: input?.能自领公海 === true });
   await recordAudit({
     user: me, action: "update", entity: "Setting", entityId: 回收上限key,
     summary: `回收次数上限（按自然月）：超时 ${旧.超时 ?? "不限"} → ${新.超时 ?? "不限"}，沉睡 ${旧.沉睡 ?? "不限"} → ${新.沉睡 ?? "不限"}，暂停期间自领公海 ${旧.能自领公海 ? "能" : "不能"} → ${新.能自领公海 ? "能" : "不能"}`,

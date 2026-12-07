@@ -190,7 +190,7 @@ export async function 记回收(userId: string, 种: 回收种, 对象: string, 
     });
     if (!新) return;
     invalidateSettingsCache();
-    await 通知本次(userId, 种, 现在);
+    await 通知本次(userId, 种, 对象, 现在);
   } catch (e) {
     console.warn("[回收次数] 没记上：", e instanceof Error ? e.message : e);
   }
@@ -217,10 +217,12 @@ export async function 撤回收(对象前缀: string): Promise<void> {
 /** 「确认恢复」链接：系统管理员落到「组织架构」，其他人（直属上级）落到「线索配额」栏，都带 ?highlight= 高亮那一行 */
 export const 恢复链接 = (userId: string, 收件人是系统管理员: boolean) => `/settings?tab=${收件人是系统管理员 ? "org" : "quota"}&highlight=${encodeURIComponent(userId)}`;
 
-async function 通知本次(userId: string, 种: 回收种, 现在: Date): Promise<void> {
+async function 通知本次(userId: string, 种: 回收种, 对象: string, 现在: Date): Promise<void> {
   const 设 = await 读回收上限();
   if (!设.启用于) return;
   const [事件们, 解除表] = await Promise.all([读事件(), 读解除()]);
+  // 这一次之前就已经是暂停状态（上月满了一直停着）的，不再发「差一次」「已满」
+  if (已暂停(设, 事件们.filter((e) => !(e.userId === userId && e.种 === 种 && e.对象 === 对象)), 解除表, userId, 现在)) return;
   const n = 算次数(设, 事件们, 解除表, userId, 现在);
   // 去重键用本人这一轮的实际起点（启用时刻、北京月初、解除时刻取最晚）+ 种类；只在这一种刚好数到时发，满后再被收不重发
   const 轮 = `${Math.max(起点of(设, 解除表, userId), 月起点(现在).getTime())}:${种}`;
