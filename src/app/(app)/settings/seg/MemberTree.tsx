@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Drawer, Grid, Select, Table, Tag } from "antd";
+import { Button, Drawer, Grid, Select, Table, Tag } from "antd";
+import { SchemeBar } from "@/components/SchemeC";
 import type { ColumnsType } from "antd/es/table";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { UserCell } from "@/components/ui";
@@ -270,7 +271,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
   return (
     <div className="member-drawer-body" data-testid="member-drawer">
       {!能动 && <p className="muted">{组织人 ? "你不能改他的部门、角色和上级（总管理、管理员只有账号管理员能动）。" : "已停用的成员不在组织架构里，先恢复再改。"}</p>}
-      {错 && <Alert type="error" showIcon role="alert" data-testid="member-drawer-err" title={错} />}
+      {错 && <SchemeBar kind="err" label="没存上" role="alert" testid="member-drawer-err">{错}</SchemeBar>}
       {组织人 && (
         <div className="member-drawer-form">
           <label>部门

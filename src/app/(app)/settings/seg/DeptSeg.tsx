@@ -34,8 +34,8 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
 
   return (
         <div className="team-dept-tree member-tree" data-testid="org-depts">
-          <p className="muted member-tree-note" data-testid="dept-tree-note">部门最多 {部门最多层数} 层。{只看}</p>
-          <button type="button" className={`member-tree-item${选中 === "" ? " is-on" : ""}`} aria-pressed={选中 === ""} title="含已停用的成员" onClick={() => 选("")}>
+          <p className="muted member-tree-note" data-testid="dept-tree-note">部门最多 {部门最多层数} 层，「全部」含已停用的成员。{只看}</p>
+          <button type="button" className={`member-tree-item${选中 === "" ? " is-on" : ""}`} aria-pressed={选中 === ""} onClick={() => 选("")}>
             <span className="team-dept-text">全部</span><span className="member-tree-n">{全部数}</span>
           </button>
           {树.length === 0 && <p className="muted">还没有部门。</p>}
@@ -43,7 +43,7 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
             /* 名字占一格定宽、缩进只在格子里：子部门前面画一道折线，按钮列上下对齐（10-28 用户：内贸一组看着没对齐）；
                名字太长一行显示，放不下「…」，悬停看全文（11-04 用户：待定第 4 点「其他的都按照优化来进行」） */
             <div key={d.id} className="team-dept-row">
-              <button type="button" className={`team-dept-name member-tree-item team-dept-lv-${n}${选中 === d.id ? " is-on" : ""}`} aria-pressed={选中 === d.id} title={d.name} onClick={() => 选(d.id)}>
+              <button type="button" className={`team-dept-name member-tree-item team-dept-lv-${n}${选中 === d.id ? " is-on" : ""}`} aria-pressed={选中 === d.id} onClick={() => 选(d.id)}>
                 {n > 1 && <span className="team-dept-branch" aria-hidden>└</span>}
                 <span className="team-dept-text">{d.name}</span>
                 <span className="member-tree-n">{人数.get(d.id) ?? 0}</span>
