@@ -5,6 +5,7 @@
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
 import { 规则 } from "@/lib/enterprise/rules";
+import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
 export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del" } as const;
@@ -52,6 +53,18 @@ const H = "动作 app/(app)/customers/handover-actions.ts#";
 const R = "动作 app/(app)/projects/relate-actions.ts#";
 const M = "动作 app/(app)/customers/merge-actions.ts#";
 const PL = "动作 app/(app)/customers/pool-actions.ts#";
+const L = "动作 app/(app)/leads/assign-actions.ts#";
+
+/**
+ * 解除回收暂停：被暂停的人要靠设置现造（上限 1 次 + 一条已发生的超时回收事件），谁能解除按直属上级判。
+ * 时刻用 Unix 起点（不写日历日期、不随当前时间变，指纹稳定）；解除表每组清空，免得上一组放行后把人解除了。
+ */
+const 起点 = new Date(0).toISOString();
+const 暂停设置 = (谁: string): Record<string, unknown> => ({
+  [回收上限key]: { 超时: 1, 沉睡: null, 能自领公海: false, 启用于: 起点 },
+  [回收事件key]: [{ userId: 谁, 种: "超时", 对象: `perm:${谁}`, at: new Date(1000).toISOString() }],
+  [回收解除key]: {},
+});
 
 /**
  * 入口条目的三种写法（C-2 机制，老写法照旧）：
@@ -110,6 +123,13 @@ export const 入参表: Record<string, 入参条目> = {
   // 给项目换客户：项目 pj_perm 从 c_perm 换到另一位同负责人的客户（销售本人名下两位客户之间换，P-转-01 的本人范围）
   [`${M}给项目换客户`]: [项, 关联客户夹具.加],
   [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
+  // 有直属上级（销售 p_sales 的上级 = 经理 p_mgr）：只有经理放行；没有直属上级（老板 p_boss）：只有系统管理员放行
+  [`${L}解除回收暂停动作`]: {
+    cases: [
+      { name: "有直属上级的人被暂停", args: ["p_sales"], settings: 暂停设置("p_sales") },
+      { name: "没有直属上级的人被暂停", args: ["p_boss"], settings: 暂停设置("p_boss") },
+    ],
+  },
   [`${D}deleteContact`]: [夹具.联系人],
   // 0400 补参（12-07）：原先空参数在参数校验 / 查不到行就 400，给了夹具里的联系人 / 客户才走到权限判断
   [`${D}detachContact`]: [夹具.联系人],

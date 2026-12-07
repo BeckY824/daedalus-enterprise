@@ -1198,6 +1198,8 @@ export async function undoDetachContact(id: string, 原来是关键: boolean) {
       const 挡 = await 客户事项挡(me, u.fromCustomerId);
       if (挡) return { ok: false as const, error: 挡 };
     }
+    // 看全部读到的行不都是自己拆出的：不是自己拆出的这条，不写库、静默成功
+    if (u.ownerId && u.ownerId !== me.id) return { ok: true as const };
     if (!u.fromCustomerId || !(await prisma.customer.findUnique({ where: { id: u.fromCustomerId }, select: { id: true } }))) {
       return { ok: false as const, error: "原来那位客户已经不在了，撤不回去" };
     }
