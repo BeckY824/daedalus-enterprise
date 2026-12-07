@@ -179,7 +179,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
     ...(只读 ? [] : [{
       key: "勾",
       width: 44,
-      render: (_: unknown, x: 复盘待办行) => 同事的(x) ? <span aria-hidden style={{ display: "inline-block", width: 16 }} /> : (
+      render: (_: unknown, x: 复盘待办行) => 同事的(x) ? <span aria-hidden className="btodo-gap" /> : (
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <Checkbox
             aria-label={`完成「${x.内容}」`}

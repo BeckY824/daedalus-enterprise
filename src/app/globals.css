@@ -2134,6 +2134,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btodo-k-go { margin-left: auto; white-space: nowrap; }
 /* 从某某接手带来（E-597 四.3）：列表内容列、看板卡各一个，一行省略、悬停看全，窄屏不撑出横向滚动 */
+.btodo-gap { display: inline-block; width: 16px; }
 .btodo-ct { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .btodo-ct .btodo-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btodo-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
