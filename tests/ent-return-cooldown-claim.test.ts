@@ -75,7 +75,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.线索分配.key, true);
   await setSetting(不设配额key, true);
-  await setSetting(超时转生效key, "2020-01-01T00:00:00.000Z");
+  await setSetting(超时转生效key, new Date(Date.now() - 365 * 86_400_000).toISOString());
   invalidateSettingsCache();
   忘掉企业版范围();
 });
