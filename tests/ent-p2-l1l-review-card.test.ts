@@ -156,9 +156,9 @@ describe("权限（与项目详情页同口径）", () => {
   });
   it("公海项目的原负责人（原负责人回避开着、无豁免）被拒；有豁免的总管理放行", async () => {
     await setSetting("enterprise.rule.org_scope", true);
-    // 客户也在公海（看得到的客户为真），项目在公海且上一任是甲 → 原负责人回避拦住甲
+    // 客户也在公海（看得到的客户为真），项目在公海且上一任是甲（poolPrevOwnerId，与详情页同一取法）→ 原负责人回避拦住甲
     await prisma.customerPool.create({ data: { customerId: 客户id } });
-    const 公海项 = (await prisma.project.create({ data: { name: "退回公海项目", customerId: 客户id, ownerId: "", creatorId: 甲, pooledAt: new Date() } })).id;
+    const 公海项 = (await prisma.project.create({ data: { name: "退回公海项目", customerId: 客户id, ownerId: "", creatorId: 甲, pooledAt: new Date(), poolPrevOwnerId: 甲 } })).id;
     await prisma.projectNodeLog.create({ data: { projectId: 公海项, userId: 甲, toPhase: "线索", toNode: "明确需求", kind: "pool-release", fromOwnerId: 甲 } });
     const f = await prisma.followUp.create({ data: { customerId: 客户id, ownerId: 甲, type: "PHONE", title: "", content: "进公海前沟通" } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 公海项, node: "明确需求" } });
@@ -172,7 +172,7 @@ describe("权限（与项目详情页同口径）", () => {
     expect(mocks.提示们).toHaveLength(0);
 
     // 总管理具备回避豁免（即使曾是上一任也不挡）
-    const 总管退项 = (await prisma.project.create({ data: { name: "总管退公海项目", customerId: 客户id, ownerId: "", creatorId: 总管, pooledAt: new Date() } })).id;
+    const 总管退项 = (await prisma.project.create({ data: { name: "总管退公海项目", customerId: 客户id, ownerId: "", creatorId: 总管, pooledAt: new Date(), poolPrevOwnerId: 总管 } })).id;
     await prisma.projectNodeLog.create({ data: { projectId: 总管退项, userId: 总管, toPhase: "线索", toNode: "明确需求", kind: "pool-release", fromOwnerId: 总管 } });
     忘掉企业版范围();
     expect((await 生成项目复盘卡(总管退项, 总管)).ok).toBe(true);
