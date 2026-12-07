@@ -79,6 +79,16 @@ describe("条线总管理撤回转让：谁能撤", () => {
     expect(await 归谁(c.id)).toBe(甲.id);
     expect(await prisma.customerOwnerLog.count({ where: { customerId: c.id, kind: "assign" } })).toBe(0);
   });
+  it("撤回即未发生：负责人变更记录里不留 原负责人→接收人，不另记一条；操作日志带理由、发起人、接手方", async () => {
+    const c = await 转过();
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    const 记录 = await prisma.customerOwnerLog.findMany({ where: { customerId: c.id } });
+    expect(记录.filter((r) => r.fromOwnerId === 甲.id && r.toOwnerId === 乙.id)).toEqual([]);
+    expect(记录.filter((r) => r.toOwnerId === 甲.id)).toEqual([]);
+    const 日志 = await prisma.auditLog.findMany({ where: { entity: "Customer", entityId: c.id } });
+    expect(日志).toHaveLength(1);
+    expect(JSON.parse(日志[0].detail ?? "{}")).toMatchObject({ 理由: "转错人了", 发起人: 甲.id, 接手方: 乙.id });
+  });
   it("别线条线总管理拒：不动", async () => {
     const c = await 转过();
     当(总外);
