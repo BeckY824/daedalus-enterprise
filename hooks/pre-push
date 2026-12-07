@@ -21,6 +21,9 @@
 # 启用：git config core.hooksPath hooks
 set -e
 
+# 12-07：同副本已有 vitest / 另一个 pre-push 在跑就先拦下，放在最前面（不影响下面的分档逻辑）
+sh "$(dirname "$0")/busy-check.sh" "$(pwd -P)" || exit 1
+
 # 11-17：git 跑钩子时会带 GIT_DIR 等变量，外面也可能漏进来；子进程里的 git（含测试里调的 git）只认它们、
 # 不看当前目录，读到了别的副本。先全清掉，再要求仓库根就是当前目录。
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_PREFIX
