@@ -34,6 +34,7 @@ import { getBusiness } from "@/lib/business";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 import { 不能当负责人 } from "@/lib/owners";
+import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { notify } from "@/lib/enterprise/notify";
 import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
@@ -243,7 +244,7 @@ export async function 确认交接(id: string): Promise<结果> {
   {
     const 不行 = (await prisma.user.findUnique({ where: { id: me.id }, select: { active: true } }))?.active === false
       ? "该成员已停用"
-      : 公海分不给话(me, await 权限组织(), me.id);
+      : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id)));
     if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
   }
   const b = await getBusiness();
@@ -406,7 +407,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!离职 && toUserId === me.id) return { ok: false, error: "不能改成自己；不想移交了就撤回申请" };
   const 新 = await prisma.user.findUnique({ where: { id: toUserId }, select: { name: true, active: true } });
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
-  const 不行 = 离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId);
+  const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId));
   if (不行) return { ok: false, error: 不行 };
   const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId } }));
   if (r.count !== 1) return { ok: false, error: 已处理 };
