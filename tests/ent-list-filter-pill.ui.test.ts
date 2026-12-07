@@ -74,8 +74,11 @@ it("选中态：深蓝粗体 + 描边 + 圆形 ✕（有 aria-label）；点 ✕
   await page.getByRole("combobox", { name: "主渠道" }).click();
   await page.locator(".fp-pop .ant-select-item-option-selected .ant-select-item-option-state .anticon-check").waitFor();
   await page.keyboard.press("Escape");
+  // 先等刚按 Esc 关掉的那一层收完（出场动画里还算 :visible），再点 ✕，免得把上一层的收尾当成点 ✕ 展开的
+  await expect.poll(() => page.locator(".fp-pop:visible").count()).toBe(0);
   await 叉.click();
   await expect.poll(() => page.locator(".cf-chip").count()).toBe(0);
+  await page.waitForTimeout(400); // 给「误展开」留出现的时间，再断言真没展开
   expect(await page.locator(".fp-pop:visible").count(), "点 ✕ 不展开下拉").toBe(0);
   await page.context().close();
 });
