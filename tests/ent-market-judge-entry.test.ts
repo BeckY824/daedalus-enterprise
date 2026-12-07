@@ -30,6 +30,9 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { saveCustomer } from "@/app/(app)/customers/actions";
+import { 读线索验证 } from "@/lib/project/lead-verify";
+import { 读验证痕们 } from "@/lib/project/list";
 
 afterAll(() => prisma.$disconnect());
 
@@ -215,5 +218,37 @@ describe("市场判定 · 给客户建项目（客户页新增项目、首页卡
     } as never);
     expect(r.ok, (r as { error?: string }).error).toBe(true);
     expect(await 判们()).toHaveLength(0);
+  });
+});
+
+describe("市场判定 · 判定行不混进线索验证时间线", () => {
+  it("只有市场判定行：线索验证 痕 为空（面板空态仍「还没验证过」）、列表悬停全文不含该行", async () => {
+    await 开();
+    const r = (await 建档向导(向导(1, { 结论: "合格" }))) as { ok: boolean; customerId?: string; error?: string };
+    expect(r.ok, r.error).toBe(true);
+    expect(await 判们()).toHaveLength(1);
+    const p = await prisma.project.findFirstOrThrow({ where: { customerId: r.customerId } });
+    const 验 = await 读线索验证({ id: 市场, name: "mkt", email: "a@x", role: "SALES", title: "", avatar: null } as never, p as never);
+    expect(验?.痕 ?? []).toHaveLength(0);
+    const 全文 = await 读验证痕们([p.id]);
+    expect(全文.get(p.id) ?? "").not.toContain(市场判定步);
+    expect(全文.has(p.id)).toBe(false);
+  });
+});
+
+describe("市场判定 · saveCustomer 直接新建不能绕过判定", () => {
+  const 直建 = () => {
+    const 入 = (只建(市场) as { 客户: Record<string, unknown> }).客户;
+    return saveCustomer({ ...入, id: undefined, updatedAt: null, base: null } as never);
+  };
+  it("市场成员 + 开关开 + 不带项目分配 → 拒，什么都不建", async () => {
+    await 开();
+    const r = await 直建();
+    expect(r).toMatchObject({ ok: false, error: "请先选项目分配方式并判合格 / 不合格" });
+    expect(await 客户数()).toBe(0);
+  });
+  it("开关关 → 照旧能建", async () => {
+    const r = await 直建();
+    expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
   });
 });

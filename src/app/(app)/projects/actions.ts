@@ -472,6 +472,11 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     const 渠道不行 = 客户.channelId ? await 新数据渠道不行(String(客户.channelId)) : null;
     if (渠道不行) return { ok: false as const, error: 渠道不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 渠道不行 };
   }
+  // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
+  if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
+    const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
+    if (!要判.ok) return { ok: false as const, error: "请先选项目分配方式并判合格 / 不合格" };
+  }
   const 认 = 输入.跟进 ? await 认跟进方式(输入.跟进) : 输入.跟进;
   if (认 && "error" in 认) return { ok: false as const, error: 认.error };
   const 好 = 规整只建客户({ 联系人: 输入.联系人, 跟进: 认 ?? undefined }, new Date(), 企);
@@ -541,7 +546,8 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 附件票 = 企 && 输入.要传附件 === true && 建了.followUpId && 建了.projectId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
   // 市场成员选了项目分配方式（11-18）：自动分配分给谁 / 已指派给谁 / 暂不分配那句；转走 = 客户已不在我名下，弹窗不跳客户页
   // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：只建客户补的潜客培育项目也起首条 30 / 60 / 90 链；转走（客户已不在我名下）不写
-  const 起话 = 企 && !r.转走 && 建了.projectId ? await 起链话([建了.projectId]) : null;
+  // 判不合格选终止成功的线索已流失，不再催「有效沟通」（saveCustomer 回 终止了）
+  const 起话 = 企 && !r.转走 && !("终止了" in r && r.终止了) && 建了.projectId ? await 起链话([建了.projectId]) : null;
   const 提示 = [r.提示, 起话].filter(Boolean).join("；");
   const 去向 = { ...(提示 ? { 提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
   return { ok: true as const, customerId: r.id, projectId: null, ...(企 ? { contactId: 建了.contactId ?? null } : {}), ...去向, ...(附件票 ? { 附件票 } : {}) };

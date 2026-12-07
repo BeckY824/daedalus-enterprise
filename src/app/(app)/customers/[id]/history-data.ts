@@ -43,6 +43,7 @@ import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户负责人看的同事项目 } from "./project-zone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
+import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
@@ -198,11 +199,11 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
            AND (fl."projectId" IS NULL OR fl."projectId" IN (SELECT value FROM json_each(?))
                 OR fl."projectId" IN (SELECT p."id" FROM "Project" p WHERE p."customerId" = ? AND p."deletedAt" IS NOT NULL))
        UNION ALL SELECT 'p', l."at" FROM "ProjectNodeLog" l WHERE l."projectId" IN (SELECT value FROM json_each(?))
-       UNION ALL SELECT 'p', v."at" FROM "EntLeadVerifyLog" v WHERE v."projectId" IN (SELECT value FROM json_each(?))
+       UNION ALL SELECT 'p', v."at" FROM "EntLeadVerifyLog" v WHERE v."projectId" IN (SELECT value FROM json_each(?)) AND v."step" <> ?
        UNION ALL SELECT 'p', bl."at" FROM "EntBlockerLog" bl JOIN "EntBlocker" b ON b."id" = bl."blockerId" WHERE b."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND (pa."action" IN (${已开票动作们.map(() => "?").join(", ")}) OR (pa."action" = ? AND pa."detail" LIKE ?))
      ) GROUP BY part`,
-    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, ids, ids, ...已开票动作们, "update", `%${放回留痕标识}%`,
+    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...已开票动作们, "update", `%${放回留痕标识}%`,
   ));
   const 取 = (k: string) => rows.find((r) => r.part === k);
   const 最近 = Math.max(...rows.map((r) => Number(r.t ?? 0)));
@@ -374,7 +375,7 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
   const ids = 可看.map((p) => p.id);
   const [节点, 验证, 卡点, 开票, 共, 后售们] = await 看全部(() => Promise.all([
     ids.length ? prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _count: { _all: true } }) : [],
-    ids.length ? prisma.entLeadVerifyLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _count: { _all: true } }) : [],
+    ids.length ? prisma.entLeadVerifyLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, step: { not: 市场判定步 } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entBlocker.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, _count: { select: { logs: true } } } }) : [],
     ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...已开票动作们] } }, { action: "update", detail: { contains: 放回留痕标识 } }] }, _count: { _all: true } }) : [],
     看不到的在推数(customerId, ids),
@@ -440,7 +441,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
   const take = 历史每页 + 1;
   const [节点, 验证, 卡点, 开票, 建档, 规则] = await Promise.all([
     看全部(() => prisma.projectNodeLog.findMany({ where: where({ projectId }), orderBy: 倒序, take })),
-    看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId }), orderBy: 倒序, take })),
+    看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId, step: { not: 市场判定步 } }), orderBy: 倒序, take })),
     看全部(() => prisma.entBlockerLog.findMany({ where: where({ blocker: { projectId } }), orderBy: 倒序, take, include: { blocker: { select: { title: true, code: true } } } })),
     // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（lib/project/invoiced.ts），不另建表
     看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [{ action: { in: [...已开票动作们] } }, { action: "update", detail: { contains: 放回留痕标识 } }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),

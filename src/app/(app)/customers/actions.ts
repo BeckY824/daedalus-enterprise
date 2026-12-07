@@ -722,6 +722,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     ? await 市场判定闸(me, 项分配交?.市场判定, { 分配方式: 新分配.分配.i, 下一步已填: 项分配交?.下一步已填 === true && 认得(接着) })
     : null;
   if (市场判 && !市场判.ok) return { ok: false, error: 市场判.error };
+  // 绕过口（审查）：新建、没带接着（不是建档向导 / 只建客户那两条，它们自己的闸在 projects/actions）、会补潜客培育、没交项目分配：
+  // 开关开着的市场成员不判就建出一条线索，直接拒；开关关 / 不是市场成员 = 照旧
+  if (!input.id && !交了项目分配 && !认得(接着) && 要补潜客培育(企业版(), b.projectMode)) {
+    const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
+    if (!要判.ok) return { ok: false, error: "请先选项目分配方式并判合格 / 不合格" };
+  }
   // 指定分配也先定方向（F-063 补，12-03）：市场成员选了业务线内贸 / 外贸，负责人要在这个方向能挑的人里（同建档向导、客户页新增项目）
   if (新分配 && !("error" in 新分配) && 新分配.分配.i === 0) {
     const 方向不符 = await 新建指定方向挡(me, await 读组织(), 新分配.负责人, 企资料.bizLine);
@@ -893,7 +899,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     // 市场判定判不合格选终止：建好后走现有终止进程（线索流失、原因必填）；没成功把话带回去，项目和判定已记
     const 终止话 = await 市场判定终止(me, 市场判?.ok ? 市场判.判 : null, 潜客培育);
     revalidateCustomer();
-    return { ok: true, id: created.id, ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}), ...(终止话 ? { 提示: [再分?.提示, 终止话].filter(Boolean).join("；") } : {}) };
+    const 判终止了 = 市场判?.ok && 市场判.判?.去向 === "终止" && !终止话;
+    return { ok: true, id: created.id, ...(判终止了 ? { 终止了: true } : {}), ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}), ...(终止话 ? { 提示: [再分?.提示, 终止话].filter(Boolean).join("；") } : {}) };
   }
 
   /** 日志里叫这位（编辑）：全称空着时兜简称 / 编号，不出空引号 */

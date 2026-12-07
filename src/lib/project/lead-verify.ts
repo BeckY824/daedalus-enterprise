@@ -36,6 +36,7 @@ import { 判MQL, MQL合格去 } from "./mql";
 import { 有效线索节点 } from "./stage-gates";
 import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
+import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
@@ -463,7 +464,7 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
   if (!企业版()) return null;
   const [v, 痕, org, 客创] = await 看全部(() => Promise.all([
     prisma.entLeadVerify.findUnique({ where: { projectId: p.id } }),
-    prisma.entLeadVerifyLog.findMany({ where: { projectId: p.id }, orderBy: { at: "asc" } }),
+    prisma.entLeadVerifyLog.findMany({ where: { projectId: p.id, step: { not: 市场判定步 } }, orderBy: { at: "asc" } }),
     读组织(),
     // 调用方给的项目不带客户创建人：市场复核找人要它（org-core 市场复核人们 第 2 步），这里补读
     prisma.customerCreator.findUnique({ where: { customerId: p.customerId }, select: { userId: true } }),
