@@ -79,6 +79,7 @@ it("选中态：深蓝粗体 + 描边 + 圆形 ✕（有 aria-label）；点 ✕
   await 叉.click();
   await expect.poll(() => page.locator(".cf-chip").count()).toBe(0);
   await page.waitForTimeout(400); // 给「误展开」留出现的时间，再断言真没展开
+  expect(await page.getByRole("combobox", { name: "主渠道" }).getAttribute("aria-expanded"), "触发器没展开").toBe("false");
   expect(await page.locator(".fp-pop:visible").count(), "点 ✕ 不展开下拉").toBe(0);
   await page.context().close();
 });

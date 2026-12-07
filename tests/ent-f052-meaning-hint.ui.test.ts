@@ -60,7 +60,7 @@ it("空内容不出；写「开店」说不能保存、还差 2 个字；写够�
   try {
     expect(await 行(page).count()).toBe(0);
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("不能保存\n还差 2 个字，暂不算，不能保存"); // E-843：拦与状态条同因，只出状态条那一句
+    await expect.poll(() => 行(page).innerText()).toMatch(/^不能保存\s*还差 2 个字，暂不算$/u); // E-843：拦与状态条同因，只出状态条那一句
     await page.locator("#content").fill("开店的事，客户下月开业");
     await expect.poll(() => 行(page).count()).toBe(0);
     await page.locator("#content").fill("跟进跟进");
@@ -139,7 +139,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
-  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "还差 2 个字，暂不算"], [{ 拦: true, 占位词: [] }, "还差 2 个字，暂不算，不能保存"]] as const) {
+  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "还差 2 个字，暂不算"], [{ 拦: true, 占位词: [] }, "还差 2 个字，暂不算"]] as const) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
@@ -147,7 +147,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       await page.goto("http://f052.test"); await page.addScriptTag({ content: 卡包 });
       await page.evaluate((x) => { Reflect.set(window, "__判定", x); }, 判定);
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
-      await expect.poll(() => 行(page).innerText()).toBe(`${判定.拦 ? "不能保存" : "无效沟通"}${话}`);
+      await expect.poll(() => 行(page).innerText()).toMatch(new RegExp(`^${判定.拦 ? "不能保存" : "无效沟通"}\\s*${话}$`, "u"));
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

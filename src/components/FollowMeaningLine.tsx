@@ -90,7 +90,7 @@ export function 首条状态条要出(内容: string | null | undefined, 类型:
   if (类型 && 不算沟通的类型.includes(类型)) return false;
   return hasVisibleText(内容) || !!(附件?.录音通话 || 附件?.聊天记录文件 || 附件?.图片);
 }
-/** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（末尾带「，不能保存」），不出两条相近的话 */
+/** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（标签已写「不能保存」，正文不再重复），不出两条相近的话 */
 export function 拦与状态同因(内容: string | null | undefined, 类型: string | null | undefined, 判定: 判定须知, 附件?: 沟通附件, 标题?: string | null, 复制?: boolean): boolean {
   if (!判定.拦 || !首条状态条要出(内容, 类型, 附件)) return false;
   const 拦 = 判沟通无意义(内容, 类型, { 附件, 标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 });
@@ -105,7 +105,7 @@ export function 拦与状态同因(内容: string | null | undefined, 类型: st
 export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦, 复制 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean; 复制?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件, 重复上一条: 复制 });
-  if (同因拦 && !状.算) return <SchemeBar kind="err" label="不能保存" role="alert" testid="follow-meaning">{`${状.话}，不能保存`}</SchemeBar>;
+  if (同因拦 && !状.算) return <SchemeBar kind="err" label="不能保存" role="alert" testid="follow-meaning">{状.话}</SchemeBar>;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
   return <SchemeBar kind="warn" label="无效沟通" testid={并存 ? "follow-first-status" : "follow-meaning"}>{状.话}</SchemeBar>;
 }

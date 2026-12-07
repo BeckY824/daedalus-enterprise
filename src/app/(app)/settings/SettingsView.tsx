@@ -5,8 +5,9 @@ import { 同名带邮箱 } from "@/lib/utils";
 
 import { useEffect, useRef, useState } from "react";
 import { ConfigProvider } from "antd";
-import { useSearchParams, usePathname, useRouter } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
+import { useNavGo } from "@/lib/nav-pending";
 import "./settings.css";
 import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
@@ -346,7 +347,7 @@ export default function SettingsView({
   const [待跳, set待跳] = useState<{ key: string; o: Parameters<typeof 跳到>[1] } | null>(null);
   /** 离开设置页（点左栏 / 页内链接去业务页）被拦下时记着要去哪；「放弃并离开」才真去 */
   const [待去, set待去] = useState<string | null>(null);
-  const router = useRouter();
+  const 导航 = useNavGo();
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
@@ -360,7 +361,7 @@ export default function SettingsView({
 
   /*
     左栏（和页内任何链接）跳到别的页面：Next 软导航不触发 beforeunload，要自己拦。有没存的改动时，点到站内别的路径的链接先拦下、弹同一条离开提示；
-    「放弃并离开」清掉没存的再 router.push。同页的 #锚点 / ?tab= 链接、新开窗口、带修饰键的点击不拦（?tab= 走下面的 effect）
+    「放弃并离开」清掉没存的再走 useNavGo 的 push。同页的 #锚点 / ?tab= 链接、新开窗口、带修饰键的点击不拦（?tab= 走下面的 effect）
   */
   useEffect(() => {
     const 拦 = (e: MouseEvent) => {
@@ -589,7 +590,7 @@ export default function SettingsView({
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
               <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) router.push(h); }}>放弃并离开</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) 导航.push(h); }}>放弃并离开</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}
