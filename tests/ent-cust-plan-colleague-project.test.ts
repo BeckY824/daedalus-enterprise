@@ -31,7 +31,7 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 滤同事项目计划, 数同事在推项目的计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 跨客户计划可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 跨客户计划可见条件, 计划项目被省略 } from "@/lib/enterprise/customer-follow-feed";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 
 
@@ -224,10 +224,70 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
       const 们 = await 查({ id: 销管 });
       expect(们).toEqual(expect.arrayContaining(["B项目计划", "B客户层计划"]));
     });
+    it("名单接近上限（480 个同事项目有计划）：不抛 P2029，同事项目的计划仍不给；两边都超门槛（看得到 520、看不到 600）走宁少给并打标记", async () => {
+      const 造 = async (n: number, 前缀: string, 负责人 = 销售B) => {
+        const ids: string[] = [];
+        for (let i = 0; i < n; i += 100) {
+          const 批 = Array.from({ length: Math.min(100, n - i) }, (_, k) => `${前缀}${i + k}`);
+          await raw.project.createMany({ data: 批.map((id) => ({ id, name: id, customerId: 甲, ownerId: 负责人, creatorId: 负责人 })) });
+          await raw.followPlan.createMany({ data: 批.map((id) => ({ customerId: 甲, ownerId: 负责人, subject: `量-${id}`, method: "PHONE", plannedAt: new Date(基准), projectId: id })) });
+          ids.push(...批);
+        }
+        return ids;
+      };
+      const 批ids = await 造(480, "bulkp-");
+      try {
+        const 条件 = await 以谁的身份(销售A, () => 跨客户计划可见条件({ id: 销售A }));
+        expect(条件).not.toBeNull();
+        expect(计划项目被省略.has(条件!)).toBe(false);
+        const 行 = await raw.followPlan.findMany({ where: { AND: [条件!] } });
+        const 们 = 行.map((p) => p.subject);
+        expect(们).toContain("A项目计划");
+        expect(们.some((x) => x.startsWith("量-"))).toBe(false);
+        // 看得到的一边接近上限（490 个本人项目，对面只有 480 个同事项目）：走 in 一边，不抛，本人项目的计划都给
+        批ids.push(...(await 造(490, "bulkm-", 销售A)));
+        const 条件1 = await 以谁的身份(销售A, () => 跨客户计划可见条件({ id: 销售A }));
+        expect(计划项目被省略.has(条件1!)).toBe(false);
+        const 本人量 = (await raw.followPlan.findMany({ where: { AND: [条件1!] } })).filter((p) => p.subject.startsWith("量-bulkm-")).length;
+        expect(本人量).toBe(490);
+        批ids.push(...(await 造(120, "bulkq-")), ...(await 造(520, "bulka-", 销售A))); // 看得到的 520、看不到的 600，两边都过 500
+        const 条件2 = await 以谁的身份(销售A, () => 跨客户计划可见条件({ id: 销售A }));
+        expect(计划项目被省略.has(条件2!)).toBe(true);
+        await expect(raw.followPlan.findMany({ where: { AND: [条件2!] } })).resolves.toBeDefined();
+      } finally {
+        await raw.followPlan.deleteMany({ where: { projectId: { in: 批ids } } });
+        await raw.project.deleteMany({ where: { id: { in: 批ids } } });
+      }
+    });
+    it("条线总管理（director、设了业务线、无系统管理员标记）当客户负责人：别人名下不挂项目的计划被藏，市场留下的例外照给", async () => {
+      const 线总 = "cplan_linedir";
+      await raw.user.create({ data: { id: 线总, email: `${线总}@x.com`, name: 线总, password: "x", role: "SALES" } });
+      const 客户 = (await raw.customer.create({ data: { name: "QA-计划客户线总", phone: "13800002799", salesOwnerId: 线总 } })).id;
+      await raw.entMember.create({ data: { userId: 线总, bizRole: "director", line: "内贸" } });
+      await raw.followPlan.createMany({ data: [
+        { customerId: 客户, ownerId: 销售B, subject: "线总-B无项目", method: "PHONE", plannedAt: new Date(基准) },
+        { customerId: 客户, ownerId: 市场, subject: "线总-市场留下", method: "PHONE", plannedAt: new Date(基准) },
+      ] });
+      try {
+        忘掉企业版范围();
+        const 条件 = await 以谁的身份(线总, () => 跨客户计划可见条件({ id: 线总 }));
+        expect(条件).not.toBeNull();
+        const 们 = (await raw.followPlan.findMany({ where: { customerId: 客户, AND: [条件!] } })).map((p) => p.subject);
+        expect(们).not.toContain("线总-B无项目");
+        expect(们).toContain("线总-市场留下");
+      } finally {
+        await raw.followPlan.deleteMany({ where: { customerId: 客户 } });
+        await raw.customer.delete({ where: { id: 客户 } });
+        await raw.entMember.deleteMany({ where: { userId: 线总 } });
+        await raw.user.delete({ where: { id: 线总 } });
+        忘掉企业版范围();
+      }
+    });
     it("接线：AI 通用查数对「跟进计划」套同一条件", () => {
       const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/agent/tools.ts"), "utf8");
       expect(src).toContain('规格.表 === "跟进计划"');
       expect(src).toContain("跨客户计划可见条件(await 读我(ctx.userId))");
+      expect(src).toContain("计划项目被省略.has(可见计划)");
     });
   });
   it("本人的计划永远留下：B 的计划挂在 B 项目上，B 自己看得到；A 的不受影响", async () => {

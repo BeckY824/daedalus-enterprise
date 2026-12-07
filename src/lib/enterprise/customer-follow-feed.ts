@@ -29,7 +29,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查, 分片, SQL_每段 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
@@ -434,14 +434,16 @@ export async function 跨客户计划可见条件(me: { id: string; role?: strin
     ...(回避 ? [回避] : []),
   ] };
   // 计划表上没有项目关联（只有 projectId 列）：先取计划上出现过的项目 id，再按「看得到的项目」滤出看得到的；名单长的一边改写成 notIn。
-  // 过 SQLite 参数上限（P2029）的一边不写进 where：两边都超 900 时只留不挂项目的和本人的（宁可少给，不能多给）
+  // 过 SQLite 参数上限（P2029）的一边不写进 where：两边都超 SQL_每段（500）时只留不挂项目的和本人的（宁可少给，不能多给），
+  // 并把返回的 where 记进 计划项目被省略，调用方（AI 查数）据此在答案里带一句「项目上的计划未计入」，不静默。
+  // 门槛 500 而不是 900：这段名单之外还有团队范围客户条件、me.id、例外人、查数过滤共用同一句 SQL 的 999 个参数
   const 计划项目ids = (await defaultClient.followPlan.findMany({ where: { projectId: { not: null } }, distinct: ["projectId"], select: { projectId: true } })).map((r) => r.projectId!);
   const 看得到 = new Set((await 分段查(计划项目ids, (段) => defaultClient.project.findMany({ where: { AND: [{ id: { in: 段 } }, 看得到的项目] }, select: { id: true } }))).map((x) => x.id));
   const 看不到ids = 计划项目ids.filter((id) => !看得到.has(id));
   const 项目段: Prisma.FollowPlanWhereInput[] = 看得到.size <= 看不到ids.length
-    ? (看得到.size <= 900 ? [{ OR: 按段("projectId", [...看得到], false) }] : [])
-    : (看不到ids.length <= 900 ? [{ projectId: { not: null }, AND: 按段("projectId", 看不到ids, true) }] : []);
-  return { OR: [
+    ? (看得到.size <= SQL_每段 ? [{ OR: 按段("projectId", [...看得到], false) }] : [])
+    : (看不到ids.length <= SQL_每段 ? [{ projectId: { not: null }, AND: 按段("projectId", 看不到ids, true) }] : []);
+  const 条件: Prisma.FollowPlanWhereInput = { OR: [
     { ownerId: me.id },
     {
       projectId: null,
@@ -451,7 +453,13 @@ export async function 跨客户计划可见条件(me: { id: string; role?: strin
     },
     ...项目段,
   ] };
+  if (!项目段.length) 计划项目被省略.add(条件);
+  return 条件;
 }
+
+/** 名单超门槛、项目上的计划没算进条件的那个 where（AI 查数据此带一句说明，不静默少给） */
+export const 计划项目被省略 = new WeakSet<object>();
+export const 计划项目省略话 = "数据量大，项目上的计划未计入";
 
 /** 一串 id 按段写成 in / notIn 条件（每段 400 个，走 分片，守 P2029）；空名单 in = 什么都不中、notIn = 全中 */
 function 按段(列: "projectId" | "ownerId", ids: string[], 非: boolean): Prisma.FollowPlanWhereInput[] {
