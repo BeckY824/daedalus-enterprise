@@ -10,7 +10,7 @@ const 源文件 = 读树("");
 const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
 const 全部源码 = Object.values(源码).join("\n");
 
-const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "audit", "blocks", "switches"];
+const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "audit", "blocks"];
 
 describe("设置项注册表 守门", () => {
   it("id 唯一，段都认得", () => {
@@ -139,13 +139,13 @@ describe("设置项注册表 守门", () => {
   });
 
   it("④b 只读管理员、销售管理、销售教练三种身份的结果", () => {
-    // 只读管理员（含销售教练只读）：进得了设置、看得到成员 / AI / 业务配置，但没有开关总览（SettingsView 里 !只读 才挂 switches）
-    const 只读段 = new Set(全部段.filter((k) => k !== "switches"));
+    // 只读管理员（含销售教练只读）：进得了设置、看得到成员 / AI / 业务配置，（12-07 起不再有开关总览一栏）
+    const 只读段 = new Set(全部段);
     const 销管段 = new Set([...只个人可见段, "audit", "blocks"]);
     const 教练段 = new Set([...只个人可见段, "audit"]);
-    // 只读管理员：能搜到成员、AI；搜不到开关总览
+    // 只读管理员：能搜到成员、AI；搜不到已删的开关总览
     expect(搜设置("添加成员", 只读段, { 只读: true }).length).toBeGreaterThan(0);
-    expect(搜设置("开关总览", 只读段, { 只读: true }).some((h) => h.段 === "switches")).toBe(false);
+    expect(搜设置("开关总览", 只读段, { 只读: true }).length).toBe(0); // 12-07 起没有这一栏了
     // 销售管理：多出操作日志、必填拦截；看不到成员、组织
     expect(搜设置("拦截", 销管段).some((h) => h.项.id === "blocks.table")).toBe(true);
     expect(搜设置("日志", 销管段).some((h) => h.项.id === "audit.table")).toBe(true);
@@ -162,5 +162,18 @@ describe("设置项注册表 守门", () => {
     const 弹窗 = 设置项们.filter((x) => x.位置);
     expect(弹窗.length).toBeGreaterThan(5);
     for (const x of 弹窗) expect(x.位置).toMatch(/^在「.+」弹窗里$/);
+  });
+
+  it("只开关筛选：只留类型=开关的项；词为空时全部开关都列；没有已删的 switches 段", () => {
+    const 全 = new Set(设置项们.map((x) => x.段));
+    expect(全.has("switches")).toBe(false);
+    const 全开关 = 搜设置("", 全, { 只开关: true });
+    expect(全开关.length).toBeGreaterThan(5);
+    for (const h of 全开关) expect(h.项.类型).toBe("开关");
+    expect(搜设置("", 全).length).toBe(0);
+    const 带词 = 搜设置("教练", 全, { 只开关: true });
+    expect(带词.length).toBeGreaterThan(0);
+    for (const h of 带词) expect(h.项.类型).toBe("开关");
+    expect(搜设置("教练", 全).length).toBeGreaterThan(带词.length);
   });
 });

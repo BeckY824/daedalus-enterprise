@@ -191,7 +191,7 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
   } finally { await page.close(); }
 });
 
-it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志、开关总览 4 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
+it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志 3 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
     const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
@@ -199,7 +199,7 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操�
     await page.getByRole("tab", { name: /团队成员/ }).filter({ hasText: "团队成员 › 销售教练" }).waitFor();
     expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
     const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
-    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题", "开关总览 开关总览 › 销售教练"]);
+    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题"]);
     await 搜.fill("销售教练");
     await page.getByRole("tab", { name: /团队成员/ }).waitFor();
     await 搜.press("Enter");
@@ -285,5 +285,78 @@ it("离开提示条：改了卡后点别组，提示条吸顶在视口内、焦�
     await page.getByTestId("set-leave-back").click();
     await 条.waitFor({ state: "detached" });
     expect(await page.evaluate(() => document.querySelector("[data-dirty-key]")?.contains(document.querySelector('input[aria-label="内贸客户进入沉睡待定的天数"]')))).toBe(true);
+  } finally { await page.close(); }
+}, 60_000);
+
+/** 先在「项目与公海」改一个天数让页面有没存的改动 */
+async function 弄脏(page: Page) {
+  await 切到组(page, "project");
+  const 格 = page.getByRole("spinbutton", { name: "内贸客户进入沉睡待定的天数" });
+  await 格.scrollIntoViewIfNeeded();
+  await 格.fill("45");
+  await 格.blur();
+  await page.waitForFunction(() => document.querySelector("[data-dirty-key]") !== null);
+}
+
+it("离开提示（单 2b）：有没存的改动时，?tab= 软导航切到别组也拦；留下 = 不切", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 弄脏(page);
+    await page.evaluate(() => history.pushState(null, "", "?tab=audit"));
+    await page.getByTestId("set-leave-guard").waitFor();
+    await page.getByTestId("set-leave-stay").click();
+    await page.getByTestId("set-leave-guard").waitFor({ state: "detached" });
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+    await page.evaluate(() => history.pushState(null, "", "?tab=members"));
+    await page.getByTestId("set-leave-drop").click();
+    await page.locator('[data-set-group="people"] .set-nav-grp[aria-current="true"]').waitFor();
+  } finally { await page.close(); }
+}, 60_000);
+
+it("离开提示（单 2b）：有没存的改动时，改地址栏 #锚点 指到别组的项也拦", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 弄脏(page);
+    await page.evaluate(() => { window.location.hash = "business.currency"; });
+    await page.getByTestId("set-leave-guard").waitFor();
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("离开提示（单 2b）：有没存的改动时点站内别的页面的链接（左栏同理）先拦；放弃并离开才去；没改动时不拦", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  const 放链接 = () => page.evaluate(() => {
+    const a = document.createElement("a");
+    a.href = "/customers"; a.id = "fake-rail-link"; a.textContent = "客户";
+    a.addEventListener("click", (e) => e.preventDefault()); // 只看有没有被设置页先拦：真跳转交给 router.push 的记录
+    document.body.appendChild(a);
+  });
+  try {
+    await 放链接();
+    await page.locator("#fake-rail-link").click();
+    expect(await page.getByTestId("set-leave-guard").count()).toBe(0); // 没改动不拦
+    await 弄脏(page);
+    await page.locator("#fake-rail-link").click();
+    await page.getByTestId("set-leave-guard").waitFor();
+    expect(await page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed ?? [])).toEqual([]);
+    await page.getByTestId("set-leave-drop").click();
+    expect(await page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed)).toEqual(["/customers"]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，写了词只留开关；设置里不再有「开关总览」一栏", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await page.getByTestId("set-only-switch").click();
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    const 全 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
+    expect(全).toContain("appearance.theme");
+    expect(全).toContain("org.rule.switch");
+    expect(全).not.toContain("ai.key");
+    await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
+    const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
+    expect(词后).toEqual(["ai.coach_review"]);
+    await page.getByTestId("set-only-switch").click();
+    expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }
 }, 60_000);

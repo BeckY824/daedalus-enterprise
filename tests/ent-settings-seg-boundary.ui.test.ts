@@ -17,9 +17,9 @@ beforeAll(async () => {
       <section><B 栏="b"><p>旁边的段</p></B></section></>);`);
   形包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import S from '@/app/(app)/settings/SwitchesTab';import I from '@/app/(app)/settings/ImportsTab';
-    window.__act=()=>({ok:true}); // 动作回的形状都不对：开关现状没有「值」、导入记录不是数组
-    window.__render=()=>createRoot(document.getElementById('root')).render(<App><S 去卡={()=>{}}/><I/></App>);`);
+    import I from '@/app/(app)/settings/ImportsTab';
+    window.__act=()=>({ok:true}); // 动作回的形状都不对：导入记录不是数组
+    window.__render=()=>createRoot(document.getElementById('root')).render(<App><I/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -40,10 +40,9 @@ it("一段抛错：只这一段出错态，旁边的段照常；点重试能恢�
   } finally { await page.close(); }
 });
 
-it("server action 回的形状不对：不白屏，开关总览和导入记录各自走段内错误态", async () => {
+it("server action 回的形状不对：不白屏，导入记录走段内错误态", async () => {
   const { page, errors } = await 开页(browser, 形包, null);
   try {
-    await page.getByText("读不到开关，请刷新再试").waitFor();
     await page.getByText("导入记录没读出来。").waitFor();
     expect(await page.locator("#root").innerText()).not.toBe("");
     expect(errors).toEqual([]);

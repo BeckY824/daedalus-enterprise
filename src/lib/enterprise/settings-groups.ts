@@ -24,7 +24,6 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   rules: { 组: "me", 新段: "我能做什么" },
   members: { 组: "people", 新段: "成员与部门" },
   org: { 组: "people", 新段: "成员与部门" },
-  switches: { 组: "people", 新段: "开关总览" },
   quota: { 组: "lead", 新段: "线索分配" },
   assign: { 组: "lead", 新段: "线索分配" },
   project: { 组: "project", 新段: "阶段与推进" },

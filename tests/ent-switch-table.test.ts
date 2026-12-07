@@ -32,8 +32,8 @@ describe("开关文案表", () => {
     for (const n of 规则名们) expect(规则[n].说明).not.toContain("本线下一位");
   });
 
-  it("原卡和总览用同一个先数钩子、同一份后果文案", () => {
-    for (const f of ["app/(app)/settings/ProjectSettingsTab.tsx", "app/(app)/settings/SwitchesTab.tsx"]) {
+  it("原卡用先数钩子、同一份后果文案", () => {
+    for (const f of ["app/(app)/settings/ProjectSettingsTab.tsx"]) {
       const src = 读(f);
       expect(src).toContain('from "./use-count-confirm"');
       expect(src).toContain("开关后果of");

@@ -874,7 +874,7 @@
   "tests/ent-settings-revert-trial.ui.test.ts": 13.0,
   "tests/ent-settings-scroll.ui.test.ts": 29.0,
   "tests/ent-settings-switch-confirm.ui.test.ts": 5.2,
-  "tests/ent-settings-switches.ui.test.ts": 16.3,
+  "tests/ent-settings-orgcard.ui.test.ts": 16.3,
   "tests/ent-settings-sysadmin-only.test.ts": 0.2,
   "tests/ent-shell-late-counts.ui.test.ts": 2.0,
   "tests/ent-shell-look.ui.test.ts": 16.8,

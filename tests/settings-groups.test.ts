@@ -47,7 +47,7 @@ describe("设置页 6 组一组一页", () => {
   it("新组 key 也能当 ?tab=；不在场的段 / 不认的 key 落 null（调用方落到第一个可见组第一段）", () => {
     expect(落点("data", 全部段)).toEqual({ 组: "data", 段: null });
     expect(落点("org", 只个人可见段)).toBeNull();
-    expect(落点("switches", 只个人可见段)).toBeNull();
+    expect(落点("switches", 全部段)).toBeNull(); // 开关总览一栏已删（12-07），旧 ?tab=switches 落回默认
     expect(落点("people", 只个人可见段)).toBeNull();
     expect(落点("乱写", 全部段)).toBeNull();
     expect(落点(null, 全部段)).toBeNull();

@@ -175,9 +175,6 @@ const 原表: readonly 设置项[] = [
   {"id":"merges.col.revert","段":"merges","名":"撤回路径列","别名":["撤回"],"说明":"台账里的撤回路径","类型":"表格列","入口":"merges.table","锚":"merges.table"},
   {"id":"audit.table","段":"audit","名":"操作日志","别名":["日志","谁改了","教练主题","点评录音"],"说明":"谁在什么时候改了什么","类型":"表格","锚":"seg.audit"},
   {"id":"blocks.table","段":"blocks","名":"必填拦截记录","别名":["拦截","被拦","必填"],"说明":"被缺必填拦下的记录","类型":"表格","锚":"blocks.table"},
-  {"id":"switches.search","段":"switches","名":"搜开关","别名":["开关总览"],"说明":"在开关总览里搜","类型":"字段","锚":"switches.search"},
-  {"id":"switches.switch","段":"switches","名":"开关总览","别名":["销售教练","开关","三态","进程推进","录音","飞书推送","豁免","市场复核"],"说明":"聚合各开关，在这里改","类型":"开关","锚":"switches.switch"},
-  {"id":"switches.scope","段":"switches","名":"开关范围","别名":["节点推进管哪些项目"],"说明":"开关总览里选范围","类型":"选项","锚":"switches.scope"},
   {"id":"perm.list","段":"perm","名":"我能做什么","别名":["权限","能做和不能做"],"说明":"按身份列出能做的事","类型":"段","锚":"seg.perm"},
   {"id":"rules.list","段":"rules","名":"全公司规则","别名":["公海","回收天数","持有上限","进程时限","字段权限","市场部门"],"说明":"只能看的公司规则","类型":"段","锚":"seg.rules"},
   {"id":"project.dict_rename","段":"project","名":"字典项改名","别名":["改名","角色改名","类别改名"],"说明":"给字典项改名字","类型":"字段","锚":"project.dict_rename"},
@@ -297,7 +294,8 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 /** 通用按钮名：每个弹窗、每张表都有，搜它没有意义，不进搜索结果（单 1 待办） */
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
-export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean };
+/** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
+export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean; 只开关?: boolean };
 
 /**
  * 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写）。
@@ -305,17 +303,19 @@ export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean };
  */
 export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: 搜设置选项 = {}): 搜到项[] {
   const w = 词.trim().toLowerCase();
-  if (!w) return [];
+  if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
   for (const 项 of 设置项们) {
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
+    if (选项.只开关 && 项.类型 !== "开关") continue;
     const 段 = [项.段, ...(项.也在段 ?? [])].find((k) => 在场段.has(k));
     if (!段) continue;
     const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(段));
     const 别名 = 项.别名.find((a) => a.toLowerCase().includes(w));
     let 命中: 搜到项["命中"] | null = null;
-    if (项.名.toLowerCase().includes(w)) 命中 = "名";
+    if (!w) 命中 = "名";
+    else if (项.名.toLowerCase().includes(w)) 命中 = "名";
     else if (别名) 命中 = "别名";
     else if (项.说明.toLowerCase().includes(w) || 项.id.toLowerCase().includes(w)) 命中 = "说明";
     if (!命中) continue;

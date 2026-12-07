@@ -4475,7 +4475,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 }
 /* 设置页大卡（.set-body）里再套的卡（antd 卡片、开关总览 / 开关卡）：两层都是 --field-line + 影会出两道深线（11-23 审查）——
    里层退回行线 --line、不带影，大卡外框照旧 --card-line；定位高亮（.set-hit 蓝框 / 减弱动态下的光圈）不让 */
-.set-body :is(.ant-card.ant-card-bordered, .sw-ov, .sw-card):not(.set-hit) { border-color: var(--line); box-shadow: none; }
+.set-body :is(.ant-card.ant-card-bordered):not(.set-hit) { border-color: var(--line); box-shadow: none; }
 
 /* ---------- 浮层：弹窗、抽屉、下拉、气泡、选择框面板，同一个阴影、圆角 14（圆角在 lib/theme.ts） ----------
    弹窗外壳 antd 6 叫 .ant-modal-container（5 里叫 -content），两个都认——原来只写了 -content，弹窗这一项一直没吃到 */

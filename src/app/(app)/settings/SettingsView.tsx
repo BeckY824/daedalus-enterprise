@@ -5,7 +5,7 @@ import { 同名带邮箱 } from "@/lib/utils";
 
 import { useEffect, useRef, useState } from "react";
 import { ConfigProvider } from "antd";
-import { useSearchParams, usePathname } from "next/navigation";
+import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import "./settings.css";
 import type { SessionUser } from "@/lib/auth";
@@ -27,7 +27,6 @@ import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
-import SwitchesTab from "./SwitchesTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
@@ -67,7 +66,6 @@ const 说明表: Record<string, string> = {
   assign: "暂停 / 恢复销售参与自动分配",
   perm: "按你的身份，能做和不能做的",
   rules: "影响全公司的规则，只能看",
-  switches: "影响全公司的开关，一处看、一处改",
 };
 
 /** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
@@ -203,9 +201,11 @@ export default function SettingsView({
   const 身份名 = 身份 === "系统管理员" ? "总管理（系统管理员）" : 身份 === "只读管理员" ? (我的角色.includes("coach") && !我的角色.includes("admin") ? "销售教练（只读）" : "管理员（只读）")
     : 我的角色.map((r) => (r === "director" && 条线 ? "条线总管理" : 角色名[r as 业务角色] ?? r)).join("、") || "还没设业务角色";
   const [搜, set搜] = useState("");
+  /** 搜索框旁的「只看开关」筛选：只留 类型 = 开关 的项；没写词时列出全部开关 */
+  const [只开关, set只开关] = useState(false);
   /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
   const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
-  /** 开关总览的「在 X 里看」要调下面的 去（离开提示那一道），它在目录之后才定义：经 ref 转一手 */
+  /** hashchange 监听只挂一次，要调下面的 去（离开提示那一道），它在目录之后才定义：经 ref 转一手 */
   const 去Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean }) => boolean) | null>(null);
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
@@ -248,17 +248,6 @@ export default function SettingsView({
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
     { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
-    /*
-      开关总览（设置开关 N1，11-23）：只给系统管理员（P-全局-02，isAdmin = 能进设置；只个人的人下面那行过滤掉，带 ?tab=switches 落回第一栏）。
-      数据它自己读（switch-actions.ts，服务端再判一次）。放在数组最后：搜「节点推进」这类词时项目模式那张卡排在前面，分组看 分组表
-      「在 X 里看」= 切到那一栏、滚到那张卡亮一下（同搜索直达）
-    */
-    ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
-      <SwitchesTab 去卡={(key, 找) => {
-        // 走 去：别组有没存的改动时也要先问一句，不绕过离开提示
-        去Ref.current?.(key, { 词: 找, 闪: true });
-      }} />
-    ) }] : []),
   ]
     .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
@@ -351,19 +340,45 @@ export default function SettingsView({
    * 没存数 来自各块用 useDirtyMark 登记的；同一组内跳不问（那一块还在页上）
    */
   const [待跳, set待跳] = useState<{ key: string; o: Parameters<typeof 跳到>[1] } | null>(null);
+  /** 离开设置页（点左栏 / 页内链接去业务页）被拦下时记着要去哪；「放弃并离开」才真去 */
+  const [待去, set待去] = useState<string | null>(null);
+  const router = useRouter();
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
     set待跳(null);
+    set待去(null);
     跳到(key, o);
     return true;
   }
 
   useEffect(() => { 去Ref.current = 去; });
 
+  /*
+    左栏（和页内任何链接）跳到别的页面：Next 软导航不触发 beforeunload，要自己拦。有没存的改动时，点到站内别的路径的链接先拦下、弹同一条离开提示；
+    「放弃并离开」清掉没存的再 router.push。同页的 #锚点 / ?tab= 链接、新开窗口、带修饰键的点击不拦（?tab= 走下面的 effect）
+  */
+  useEffect(() => {
+    const 拦 = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || 没存数() <= 0) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      let u: URL;
+      try { u = new URL(a.href, window.location.href); } catch { return; }
+      if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation();
+      set待跳(null);
+      set待去(u.pathname + u.search + u.hash);
+    };
+    document.addEventListener("click", 拦, true);
+    return () => document.removeEventListener("click", 拦, true);
+  }, []);
+
   /** 「去保存」：留在本组，滚到真正脏的那张卡（useDirtyMark 标的 data-dirty-key），没标到才退回第一张还能点保存的卡；并高亮 */
   function 去保存() {
     set待跳(null);
+    set待去(null);
     let 卡: HTMLElement | undefined;
     for (const k of 脏键们()) {
       卡 = document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`) ?? undefined;
@@ -379,10 +394,10 @@ export default function SettingsView({
   /* 离开提示出现时：滚进视口、焦点给第一个按钮（键盘和读屏马上够得到） */
   const 提示Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!待跳 || !提示Ref.current) return;
+    if (!(待跳 || 待去) || !提示Ref.current) return;
     提示Ref.current.scrollIntoView({ block: "nearest" });
     提示Ref.current.querySelector<HTMLButtonElement>("button")?.focus();
-  }, [待跳]);
+  }, [待跳, 待去]);
 
   /* B4：有没存的改动时挂 beforeunload（关页、刷新出浏览器自带的离开提示），没有就不挂 */
   const [有没存, set有没存] = useState(false);
@@ -408,7 +423,8 @@ export default function SettingsView({
       const 项 = 注册表按id.get(id) ?? 设置项们.find((x) => x.锚 === id);
       if (!项) return;
       const 栏 = [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k));
-      if (栏) 跳到(栏, { 锚: 项.锚, 项id: id, 闪: true });
+      // 走 去（离开提示那一道）：别组有没存的改动时先问一句；监听只挂一次，经 ref 拿最新的 去
+      if (栏) 去Ref.current?.(栏, { 锚: 项.锚, 项id: id, 闪: true });
     };
     认();
     window.addEventListener("hashchange", 认);
@@ -422,6 +438,12 @@ export default function SettingsView({
     const 点 = 落点(写明的栏, 段们);
     const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;
+    // 别组有没存的改动：不直接切，弹离开提示（放弃并离开才去；留下 = 留在当前组，地址栏已变不再重复触发）
+    if (点 && 点.组 !== 当前组 && 没存数() > 0) {
+      const 首 = 落 ?? 组内段(点.组)[0]?.key;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (首) { set待跳({ key: 首, o: {} }); return; }
+    }
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -449,17 +471,18 @@ export default function SettingsView({
   }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
-  const 项命中 = 词 ? 搜设置(词, new Set(段们), { 企业版, 只读 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
+  const 搜着 = !!词 || 只开关;
+  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
-  const 栏命中 = 词 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
-  const 搜到的 = 词 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
+  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
+  const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
   const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
   const 搜着去项 = (h: 搜到项) => 去(h.段, { 锚: h.项.锚, 项id: h.项.id, 闪: true });
   const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 去(x.key, { 闪 });
   /** 搜索时左栏只列短名单；平时列 6 组，当前组底下展开它的段 */
-  const 分好组: [string, string, typeof 目录][] = 词 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
+  const 分好组: [string, string, typeof 目录][] = 搜着 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
   /** 正文只摆当前组的段（一组一页），顺序同左栏 */
   const 段序表 = 本组段;
 
@@ -489,12 +512,14 @@ export default function SettingsView({
             onChange={(e) => set搜(e.target.value)}
             onKeyDown={(e) => {
               // 回车直达第一个结果：命中具体那一项滚到那张卡、卡亮一下；命中整栏回到正文顶、正文亮一下
-              if (e.key === "Enter" && 词) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
+              if (e.key === "Enter" && 搜着) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
             }}
             placeholder="搜一项设置，比如「公海」「分配」"
             aria-label="搜索设置"
           />
-          {词 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
+          {/* 筛选：只留开关类的项（各栏里能拨的开关）；没写词时列出全部开关，点结果直达那张卡 */}
+          <button type="button" className={`set-nav-i set-nav-chip${只开关 ? " on" : ""}`} aria-pressed={只开关} data-testid="set-only-switch" onClick={() => set只开关((v) => !v)}>只看开关</button>
+          {搜着 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>
               <b>{h.项.名}</b>
@@ -504,7 +529,7 @@ export default function SettingsView({
           {分好组.map(([组key, 组名, 项]) => (
             <div key={组key || "搜"} className="set-nav-g" data-set-group={组key || undefined}>
               {/* 搜索时不摆组：那时人要的是一份短名单，不是结构。组是切页按钮（一组一页） */}
-              {!搜.trim() && (
+              {!搜着 && (
                 <button
                   type="button"
                   id={`set-grp-${组key}`}
@@ -531,10 +556,10 @@ export default function SettingsView({
                 （2026-09-17 用户在真机上感觉到「偶尔卡卡的」）。Next 会把原生 pushState/replaceState
                 同步进 useSearchParams，所以下面读 tab 的那行照旧生效，刷新、回退也照旧对得上。
               */
-              onClick={() => (词 ? 搜着去(x, false) : 去(x.key, { 平滑: true }))}
+              onClick={() => (搜着 ? 搜着去(x, false) : 去(x.key, { 平滑: true }))}
             >
               <b>{x.label}</b>
-              <span>{词 && !栏命中.includes(x) ? `${x.label} › ${子名(x.key)}` : x.说明}</span>
+              <span>{搜着 && !栏命中.includes(x) ? `${x.label} › ${子名(x.key)}` : x.说明}</span>
             </button>
               ))}
             </div>
@@ -544,12 +569,12 @@ export default function SettingsView({
           {只读 && (
             <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
           )}
-          {待跳 && (
+          {(待跳 || 待去) && (
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
-              有 {没存数()} 处没保存，现在离开这一组会丢掉。
+              有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
               <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳; 清没存(); set待跳(null); 跳到(t.key, t.o); }}>放弃并离开</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => set待跳(null)}>留下</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) router.push(h); }}>放弃并离开</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}
           {段序表.map((x) => (
