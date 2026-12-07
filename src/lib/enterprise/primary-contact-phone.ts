@@ -18,12 +18,14 @@ export const 主联系人号码选 = {
   orderBy: [{ isPrimary: "desc" as const }, { createdAt: "asc" as const }, { id: "asc" as const }],
   take: 1,
   select: {
+    // 姓名（F-068）：客户列表「联系人」列取主联系人姓名；别的调用方不读它，多带一格不影响
+    name: true,
     phone: true,
     contactMethods: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }], select: { kind: true, value: true } },
   },
 };
 
-export type 带号的联系人 = { phone: string | null; contactMethods?: readonly { kind: string; value: string }[] };
+export type 带号的联系人 = { name?: string | null; phone: string | null; contactMethods?: readonly { kind: string; value: string }[] };
 
 /** 主联系人的第一个号；联系人一位都没有 / 都没号返回空串。传进来的联系人按 主联系人号码选 的顺序排好（只看第一位） */
 export function 主联系人电话(联系人们: readonly 带号的联系人[] | null | undefined): string {
@@ -32,6 +34,11 @@ export function 主联系人电话(联系人们: readonly 带号的联系人[] |
   const 主表 = c.phone?.trim();
   if (主表) return 主表;
   return c.contactMethods?.find((m) => 号码类种类.has(m.kind) && m.value.trim())?.value.trim() ?? "";
+}
+
+/** 主联系人的姓名（F-068 客户列表「联系人」列）：取法同 主联系人电话（只看第一位）；一位都没有 / 没写名字返回空串 */
+export function 主联系人姓名(联系人们: readonly 带号的联系人[] | null | undefined): string {
+  return 联系人们?.[0]?.name?.trim() ?? "";
 }
 
 /** 客户的「电话」：企业版取主联系人的第一个号（客户没有电话），别的版本照旧客户电话那格。打码由调用方套 */

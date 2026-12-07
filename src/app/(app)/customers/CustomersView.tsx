@@ -1075,6 +1075,23 @@ export default function CustomersView({
         return 字 ? <span className="clamp-1" style={{ display: "block" }} title={全}>{字}</span> : 空;
       },
     },
+    /*
+      F-068（员工反馈 + 12-07 用户「其他列名有没有遗漏」）：补 7 个可选列，全部默认收着（老用户的列设置不受影响），一行省略号、悬停看全、空值「—」。
+      邮箱 / 微信存键用 entEmail / entWechat：外贸列同名键（email / wechat）同存键 list-cols:customers，分开写省得串；
+      公海里的行邮箱、微信在服务端已打公海码（query.ts 成列表行）；介绍人只显示已有客户的名字，不兜渠道名（那是「客户来源」列）
+    */
+    ...([
+      { title: "联系人", key: "contactName", width: 110, 取: (r: CustomerRow) => r.colContactName },
+      { title: "业务线", key: "bizLine", width: 90, 取: (r: CustomerRow) => r.colBizLine },
+      { title: b.fields.major, key: "industry", width: 120, 取: (r: CustomerRow) => r.major },
+      { title: "邮箱", key: "entEmail", width: 170, 取: (r: CustomerRow) => r.extra?.email },
+      { title: "微信", key: "entWechat", width: 120, 取: (r: CustomerRow) => r.extra?.wechat },
+      { title: "介绍人", key: "referrer", width: 120, 取: (r: CustomerRow) => r.colReferrerName },
+      { title: "归档档位", key: "archiveTier", width: 96, 取: (r: CustomerRow) => r.colArchiveTier },
+    ].map(({ 取, ...列定义 }): 列<CustomerRow> => ({
+      ...列定义, 默认: false,
+      render: (_: unknown, r: CustomerRow) => { const v = 取(r); return 有值(v) ? <span className="clamp-1" style={{ display: "block" }} title={v ?? ""}>{v}</span> : 空; },
+    }))),
   ];
 
   const 列表: 列<CustomerRow>[] = [

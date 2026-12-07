@@ -14,7 +14,7 @@ import { 未分级 } from "./query-shared";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 主联系人姓名, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
@@ -315,6 +315,9 @@ export const 客户行字段 = {
   lastFollowAt: true,
   remark: true,
   referrerCustomerId: true,
+  // 列表可选列「业务线」「归档档位」（F-068）：成客户行里换了列用的键，不顶 CustomerRow.bizLine / archiveTier（那两格有值编辑表单会按必填判）
+  bizLine: true,
+  archiveTier: true,
   channelId: true,
   // 渠道触点（P-渠道-08）：主渠道空、只挂触点的客户，列表「客户来源」一列和导出写「公司资源（触点）」（F-049）
   touchpoint: true,
@@ -529,6 +532,11 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     touchpoint: r.touchpoint,
     // 推荐人可能是渠道，也可能是已有学员
     referrerName: r.referrerCustomer?.name ?? r.channel?.name ?? null,
+    // 列表可选列（F-068，企业版，默认收着）：联系人 = 主联系人姓名；介绍人 = 只取已有客户的名字（不兜渠道名）；业务线、归档档位原样
+    colContactName: 主联系人姓名(r.contacts) || null,
+    colBizLine: r.bizLine,
+    colReferrerName: r.referrerCustomer?.name ?? null,
+    colArchiveTier: r.archiveTier,
     // 渠道归属：往上两代的计算结果
     attributionName:
       r.attributionChannel?.name ?? r.attributionCustomer?.name ?? null,
@@ -572,6 +580,8 @@ export function 成列表行(r: 取到的行, 号: (p: string) => string): 客�
     name: 公海名打码(行.name, true),
     shortName: 行.shortName == null ? 行.shortName : 公海名打码(行.shortName, true),
     remark: 公海文字打码(行.remark, true),
+    // 介绍人是别的客户的名字：同客户名一个打法（F-068）
+    colReferrerName: 行.colReferrerName == null ? null : 公海名打码(行.colReferrerName, true),
     extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) },
   };
 }
