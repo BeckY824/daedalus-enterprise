@@ -74,6 +74,8 @@ type SP = Promise<{
   /** 归档档位（企业版，M-导入-23）；别的版本不认 */
   archiveTier?: string;
   salesOwnerId?: string;
+  /** salesOwnerId 的别名（AI 标签、外部链接习惯写 ownerId）；两个都给时 salesOwnerId 优先 */
+  ownerId?: string;
   channelOwnerId?: string;
   /** 外贸档案的国家 / 来源（2026-10-05） */
   country?: string;
@@ -156,6 +158,11 @@ async function 看板体(me: SessionUser, sp: Awaited<SP>) {
 export default async function CustomersPage({ searchParams }: { searchParams: SP }) {
   const me = await requireUser();
   let sp = await searchParams;
+  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验
+  if (sp.ownerId !== undefined) {
+    const { ownerId, ...其余 } = sp;
+    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
+  }
   // 开了「N 天没跟进自动放进公海」的话，一天扫一次；扫出来的这一页就能看到。业务配置和它互不相干，一起读
   const [, b] = await Promise.all([自动掉公海(me), getBusiness()]);
 
