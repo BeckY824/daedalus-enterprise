@@ -151,7 +151,8 @@ for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [10
       const 框 = await 盒(page, ".cli-frame");
       const 主 = await 盒(page, ".main");
       const 格 = await 盒(page, ".cli-ck");
-      expect(格.w >= 1340).toBe(留卡);
+      // 12-07：问过之后卡栏一律收起（不再看格宽），框铺满整格
+      if (!留卡) expect(Math.abs(框.w - 格.w)).toBeLessThanOrEqual(1);
       expect(await page.locator(".home-cards").isVisible()).toBe(留卡);
       // 四边一律 24（main 的内容盒到框；留卡时右边量到卡栏）。2560 正文到 1720 上限、整块在 main 里居中：左右各 24 + 多出来的一半
       const 右沿 = 留卡 ? (await 盒(page, ".home-cards")).r : 框.r;
@@ -199,25 +200,27 @@ for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [10
 }
 
 for (const 收 of [false, true]) {
-  it(`HC-5（1920×950${收 ? "，中栏收起" : ""}）：发第一问卡不跳——四张卡照内容高、宽和左右位置不变，卡栏顶跟着框顶；页面不横滚`, async () => {
+  it(`HC-5（1920×950${收 ? "，中栏收起" : ""}）：没问时四张卡照内容高、卡栏顶和框顶齐；发第一问后卡栏收起、框铺满格，页面不横滚`, async () => {
     const { page, errors } = await 开({ 宽: 1920, 高: 950, 收列表: 收, 样: "没问", 待办: 0 });
     try {
       const 量卡 = () => page.locator(".home-cards").evaluate((e) => {
         const r = e.getBoundingClientRect(), 框 = document.querySelector(".cli-frame")!.getBoundingClientRect();
-        return { l: r.left, r: r.right, t: r.top, 框t: 框.top, 高们: [...e.children].map((c) => Math.round(c.getBoundingClientRect().height)) };
+        return { t: r.top, 框t: 框.top, 框w: 框.width, 可见: getComputedStyle(e).display !== "none", 高们: [...e.children].map((c) => Math.round(c.getBoundingClientRect().height)) };
       });
       const 前 = await 量卡();
+      expect(前.可见).toBe(true);
+      expect(前.高们).toHaveLength(4);
+      for (const h of 前.高们) expect(h).toBeGreaterThan(0);
+      expect(Math.abs(前.t - 前.框t)).toBeLessThanOrEqual(1);
       await page.evaluate(() => (window as unknown as { __重画: (s: string, o: unknown) => void }).__重画("问过", { 轮数: 1, 待办: 0, 新: true }));
       await page.locator(".cli-paper").waitFor();
       await page.waitForTimeout(50);
+      // 12-07：开聊后右侧 4 张指标卡隐藏（display:none），框占满整格
+      expect(await page.locator(".home-cards").isVisible()).toBe(false);
       const 后 = await 量卡();
-      expect(后.高们).toEqual(前.高们);
-      expect(Math.abs(后.t - 后.框t)).toBeLessThanOrEqual(1);
-      expect(Math.abs(前.t - 前.框t)).toBeLessThanOrEqual(1);
-      // 左右：还没问时 main 内边距 26、问过之后一张纸四边 24（HC-1 C0），卡栏右边差 2、宽差约 1.3；不算跳。
-      // 上下：还没问时这一组在页里居中（H-新4），问过之后框顶到 24——卡栏顶和框顶一起挪，2:1 骨架不变（1920×950 实量 223 → 24）
-      expect(Math.abs(后.l - 前.l)).toBeLessThanOrEqual(3);
-      expect(Math.abs(后.r - 前.r)).toBeLessThanOrEqual(3);
+      expect(后.可见).toBe(false);
+      const 格 = await 盒(page, ".cli-ck");
+      expect(Math.abs(后.框w - 格.w)).toBeLessThanOrEqual(1);
       expect(await 不横滚(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }

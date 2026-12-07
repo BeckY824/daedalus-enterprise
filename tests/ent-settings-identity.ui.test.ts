@@ -17,6 +17,7 @@ beforeAll(async () => {
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {默认三态规则} from '@/lib/project/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    window.__act=window.__act??((n)=>n==='设系统管理员'||n==='找总管理开通'?{ok:true}:(()=>{throw new Error('不测')})()); // 一页连续后别的段（开关总览、回收站、导入记录…）滚近了也会挂、会去读数据：只放行本文件要测的动作，其余抛错（各段的读取都有 catch → 读不到），别拿 {ok:true} 当列表
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p} 客户回收={p.客户回收===true?{三态:默认三态规则,挡:p.只读?'只有系统管理员能改':null,占位词:null}:null}/></App>);`);
   卡包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
@@ -165,7 +166,8 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
     await page.getByRole("tab", { name: /全公司规则/ }).filter({ hasText: "全公司规则 › 持有上限" }).waitFor();
     await 搜.press("Enter");
     await page.getByRole("tab", { name: /全公司规则/, selected: true }).waitFor();
-    await page.getByRole("region", { name: "全公司规则" }).waitFor();
+    // 一页连续（12-07）：整段 section#rules 本身也是 region（名字同段标题），里面的卡片还有一个同名 region——只认段里面那个
+    await page.locator("#rules").getByRole("region", { name: "全公司规则" }).waitFor();
   } finally { await page.close(); }
 });
 
@@ -188,6 +190,9 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操�
 it("设系统管理员：先弹后果框；取消不提交，确认了才提交", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
+    // 一页连续、段懒挂载（12-07）：团队成员段离页顶远，点左栏「团队成员」滚过去并挂上它才有开关
+    await page.getByRole("tab", { name: /团队成员/ }).click();
+    await page.getByRole("switch", { name: "李想 系统管理员" }).waitFor();
     await page.getByRole("switch", { name: "李想 系统管理员" }).click();
     const 框 = page.getByRole("dialog", { name: "把「李想」设为系统管理员" });
     await 框.waitFor();
@@ -221,16 +226,18 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
     for (const tab of ["rules", "perm", "quota"]) {
       const { page } = await 开页(browser, 页包, props("成员", { me: { id: "u1", name: 长名, email: "u1", role: "SALES", title: "" }, 我的角色: ["sales_mgr", "marketing_mgr", "channel_ops"], 线索配额: { 行, 不限额: false } }), w, `?tab=${tab}`);
       try {
-        await page.getByRole("tabpanel").waitFor();
-        await page.waitForTimeout(100);
-        const r = await page.evaluate(() => {
-          const 体 = document.querySelector('[role="tabpanel"]')!.getBoundingClientRect();
-          const 超 = [...document.querySelectorAll('[role="tabpanel"] li, [role="tabpanel"] section')].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
-          const 第一项 = document.querySelector('[role="tabpanel"] li');
+        // 一页连续（12-07）：没有 tabpanel，每栏是 section#<key>；?tab= 进页会强挂并滚到那段
+        await page.locator(`#${tab} .set-sec-ph`).waitFor({ state: "detached" });
+        expect(await page.locator(`#${tab} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        await page.waitForTimeout(500);
+        const r = await page.evaluate((k) => {
+          const 体 = document.querySelector(`#${k}`)!.getBoundingClientRect();
+          const 超 = [...document.querySelectorAll(`#${k} li, #${k} section`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
+          const 第一项 = document.querySelector(`#${k} li`);
           let 盖住 = false;
           if (第一项) { const b = 第一项.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + 8, b.top + b.height / 2); 盖住 = !!hit && !第一项.contains(hit); }
           return { 横滚: document.documentElement.scrollWidth > window.innerWidth + 1, 超, 盖住 };
-        });
+        }, tab);
         expect(r, `${w} ${tab}`).toEqual({ 横滚: false, 超: 0, 盖住: false });
       } finally { await page.close(); }
     }

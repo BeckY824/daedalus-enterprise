@@ -21,7 +21,7 @@ beforeAll(async () => {
     // 假动作要在第一次渲染前装好：开关总览一挂上就读
     window.__render=(p)=>{
       if(p.__mode)document.documentElement.dataset.mode=p.__mode;
-      window.__act=(n)=>n==='开关现状'?p.__现:n==='读开关改动'?p.__改:n==='预览超时回收'?{ok:true,个数:p.__预览,团队:false}:{ok:true,收回:0};
+      window.__act=(n)=>n==='开关现状'?p.__现:n==='读开关改动'?p.__改:n==='预览超时回收'?{ok:true,个数:p.__预览,团队:false}:n==='最近批次'?[]:n==='回收站列表动作'?{ok:true,能彻底删除:false,条目:[]}:n==='企业版导入概况'?(()=>{throw new Error('不测')})():{ok:true,收回:0}; // 一页连续后，开关总览附近的段（导入记录、回收站、企业版导入）也会挂上去读：给它们能认的回答，别拿 {ok:true} 当列表
       createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p}/></App>);};`);
   组织包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';

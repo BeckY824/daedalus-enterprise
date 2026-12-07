@@ -92,7 +92,7 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
     // 选择器落在左栏本身（最后一段是 .rail）的规则，底色只许是 --rail-bg
     const 左栏本身 = [...净.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((x) => /\.rail\s*$/.test(x.trim())) && /background(-color)?\s*:/.test(m[2]));
     expect(左栏本身.length).toBeGreaterThan(0);
-    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--rail-bg\)/);
+    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--(shell-)?rail-bg\)/); // 12-07 飞书配色：外壳段里 :root:root .rail 走 --shell-rail-bg（实色，见下）
   });
 
   it("设置开关卡（.sw-card / .sw-ov）外框也走 --card-line", () => {

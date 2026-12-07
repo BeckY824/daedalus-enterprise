@@ -78,7 +78,7 @@ describe("页面", () => {
   it("只个人时目录只留个人资料、登录与密码、快捷键、外观、我能做什么、线索配额（PR10b ③）、线索分配（市场管理才有，11-21）、全公司规则（PR9）、回收站", async () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
-    // 没带 ?tab= 时默认 members 不在目录里，落到第一栏（个人资料）
-    expect(view).toContain("const 当前 = 目录.some((x) => x.key === tab) ? tab : 目录[0].key;");
+    // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落到目录第一段（个人资料）
+    expect(view).toContain("落到哪一段(写明的栏, 段们) ?? 目录[0].key");
   });
 });
