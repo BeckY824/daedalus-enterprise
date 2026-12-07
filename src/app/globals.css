@@ -5462,7 +5462,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 /* 筛选条（原型 cu.filter）：摆在外面、正筛着的下拉变成一枚「名：值 ×」标签（components/CustomFilters 外露项）。
    宽度跟着字走；× 一直看得见，不用悬停；下拉箭头让给 ×。点标签照旧弹出下拉换值。出现时轻轻一弹，减弱动态下只淡入 */
 .ant-select.cf-chip { width: auto; max-width: 280px; }
-.ant-select.cf-chip.ant-select-outlined, .ant-select.cf-chip.ant-select-outlined:hover { background: var(--brand-bg); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+.ant-select.cf-chip.ant-select-outlined, .ant-select.cf-chip.ant-select-outlined:hover { background: var(--brand-bg); border-color: var(--brand-line); }
 .ant-select.cf-chip .ant-select-prefix { color: var(--text-muted); margin-inline-end: 0; white-space: nowrap; }
 .ant-select.cf-chip .ant-select-content { color: var(--brand-deep); min-width: 0; }
 .ant-select.cf-chip .ant-select-suffix { visibility: hidden; }
@@ -6139,7 +6139,6 @@ button.proj-miss-chip { cursor: pointer; }
 /* L-新13 导出中：进度 +「取消导出」在页头下一行，不挤页头按钮 */
 :root:root .cust-export-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 /* D37 筛选行「全部 X」一个颜色：占位字原来是 faint（2.21:1，像禁用），和选中值（墨色）一排两种深浅；客户页、市场管理客户页 */
-:root:root :is(.cu-morph-wrap, .cust-market) .list-bar .ant-select-placeholder { color: var(--ink); }
 /* L-新5「更多筛选」写字：1200 起摆得下（1280 / 1366 和 390 一样写「更多筛选」）；1024 正文只有 752，照旧只留图标和数字 */
 @media (min-width: 1200px) and (max-width: 1439px) {
   :root:root :is(.cu-morph-wrap, .cust-market) .cf-more-t { display: inline; }
@@ -6465,7 +6464,6 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root :is(.cu-morph-wrap, .cust-market) .pipe-top .ant-select-placeholder { color: var(--ink); }
 /* ===== 设计语言 C-A2（11-22，落地计划-三页设计）：渠道筛选 + 列表 ===== */
 /* C1 筛选：下拉「全部主渠道 / 全部属性 / 全部负责人」墨色（D37，同客户页 L-A）；「更多筛选」1200 起写字 */
-:root:root .chan-list .list-bar .ant-select-placeholder { color: var(--ink); }
 @media (min-width: 1200px) and (max-width: 1439px) {
   :root:root .chan-list .cf-more-t { display: inline; }
 }
@@ -7121,7 +7119,6 @@ button.proj-miss-chip { cursor: pointer; }
 
 /* ---------- 设计语言 E3 · 新线索（11-22，结构改动在 ProjectsView.tsx：外层 .leads-page、行末两颗 .row-act） ---------- */
 /* D37 筛选行「全部成员」「全部进程」占位字墨色：原来是 faint（2.21:1，像禁用），同 L-A 客户页 */
-:root:root .leads-page .list-bar .ant-select-placeholder { color: var(--ink); }
 @media (max-width: 767px) {
   /* D06 首屏多露行：页头副标题收起（原来在 390 折成六行，把「我分出去的」「新线索」挤到右下） */
   :root:root .leads-page > .page-head > :first-child > p { display: none; }
@@ -7427,6 +7424,7 @@ button.proj-miss-chip { cursor: pointer; }
   --sc-bar-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05);
   --sc-edge: 0 0 0 0.5px var(--line-soft);
   --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
+  --fp-shadow: var(--sc-edge), var(--sc-bar-shadow); --fp-shadow-hover: var(--sc-edge), 0 2px 10px rgb(0 0 0 / 0.09); --fp-h: 32px; /* 列表筛选胶囊 */
 }
 :root:root .ant-alert {
   background: var(--panel);
@@ -7604,3 +7602,69 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .cli-bar { color: var(--text-muted); }
 :root:root:root .cli-bar .cli-ic { color: var(--text-muted); }
 :root:root:root .cli-bar-t { margin-left: auto; font-size: var(--fs-min); }
+
+/* ---------- ui-1207 列表筛选条：冰雾底纯白柔影悬浮胶囊（搜索框 / 各下拉 / 「更多筛选」，.list-bar 内全站统一） ----------
+   无 1px 灰边；默认白底柔影，悬停影加深轻抬，按下 90ms 缩一点；已选中 = 白底 + 浅品牌蓝描边 + 深蓝粗体字 + 圆形 ✕；
+   宽度跟字走（下拉右侧不留空白）；图标统一 1.5px 细线、--text-muted，激活随字变 --brand；浮层浅色磨砂（.fp-pop）。
+   列表表格本身的线不动。减弱动态：不位移不缩放。 */
+:root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper, .ant-btn-default:not(.ant-btn-icon-only)) {
+  height: var(--fp-h); border: 0; border-radius: var(--r-tag); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
+  transition: box-shadow var(--t-fast) var(--ease), transform var(--t-press) var(--ease), color var(--t-fast) var(--ease);
+}
+:root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):hover {
+  background: var(--panel); border: 0; box-shadow: var(--fp-shadow-hover); color: var(--ink); transform: translateY(-1px);
+}
+:root:root .list-bar .ant-input-affix-wrapper:hover { background: var(--panel); border: 0; box-shadow: var(--fp-shadow-hover); }
+:root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):active { transform: scale(0.98); }
+:root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper).ant-select-focused,
+:root:root .list-bar .ant-input-affix-wrapper:focus-within { background: var(--panel); border: 0; box-shadow: var(--sc-edge), var(--focus-ring); }
+/* 下拉：按字宽（取消页面给的写死宽），文字和箭头 6px，两侧 13px，长值一行省略 */
+:root:root .list-bar .ant-select.ant-select-outlined { display: inline-flex; align-items: center; padding-inline: 0; }
+/* 手机宽（<768）沿用页面按「全部 X」短写量好的宽，不截字；桌面起按字宽 */
+@media (min-width: 768px) { :root:root .list-bar .ant-select.ant-select-outlined { width: auto !important; min-width: 88px; max-width: 240px; } }
+@media (min-width: 768px) and (max-width: 1199px) { :root:root .list-bar .ant-select.ant-select-outlined { min-width: 88px; max-width: 118px; } }
+:root:root .list-bar .ant-select.ant-select-outlined .ant-select-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 13px 0; color: inherit; }
+:root:root .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 6px 13px; color: var(--text-muted); }
+:root:root .list-bar .ant-select.ant-select-outlined :is(.ant-select-selection-placeholder, .ant-select-placeholder) { color: var(--ink-soft); }
+:root:root .list-bar .ant-select.ant-select-outlined .ant-select-suffix .anticon { font-size: var(--fs-min); }
+/* 窄宽度（<1200，含 1024 正文 752 的一行、390 手机）：内边距收一点，筛选行才不多折一行、占位字不截 */
+@media (max-width: 1199px) {
+  :root:root .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 10px; }
+  :root:root .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 10px; }
+  :root:root .list-bar .ant-input-affix-wrapper.fp-search { padding-inline: 10px; }
+  :root:root .list-bar .ant-select.cf-chip .ant-select-prefix { padding-inline-start: 10px; }
+}
+@media (max-width: 767px) {
+  :root:root .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 4px; }
+  :root:root .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 0 4px; }
+  :root:root .list-bar .ant-select.ant-select-outlined .ant-select-selection-placeholder, :root:root .list-bar .ant-select.ant-select-outlined .ant-select-placeholder { text-overflow: clip; }
+}
+/* 搜索框：默认 224，聚焦平滑加宽到 260（1200 起；窄屏照原收窄规则） */
+:root:root .list-bar .ant-input-affix-wrapper.fp-search { padding-inline: 13px; width: 224px; transition: width var(--t) var(--ease), box-shadow var(--t-fast) var(--ease); }
+@media (min-width: 1200px) { :root:root .list-bar .ant-input-affix-wrapper.fp-search:focus-within { width: 260px; } }
+@media (max-width: 767px) { :root:root .list-bar .ant-input-affix-wrapper.fp-search { width: 100%; max-width: 260px; } }
+:root:root .list-bar .ant-input-affix-wrapper.fp-search .ant-input-prefix { color: var(--text-muted); margin-inline-end: 6px; }
+:root:root .list-bar .ant-input-affix-wrapper.fp-search:focus-within .ant-input-prefix { color: var(--brand); }
+:root:root .list-bar .ant-input-affix-wrapper.fp-search input::placeholder { color: var(--text-muted); }
+/* 已选中（.cf-chip）：白底柔影 + 浅蓝描边 + 深蓝粗体；✕ 是紧凑圆形钮，箭头让给它 */
+:root:root .list-bar .ant-select.cf-chip.ant-select-outlined,
+:root:root .list-bar .ant-select.cf-chip.ant-select-outlined:hover { background: var(--panel); box-shadow: inset 0 0 0 1px var(--brand-line), var(--fp-shadow-hover); color: var(--brand-deep); font-weight: 600; max-width: 280px; }
+:root:root .list-bar .ant-select.cf-chip .ant-select-prefix { color: var(--brand-deep); padding-inline-start: 13px; }
+:root:root .list-bar .ant-select.cf-chip .ant-select-content { padding-inline-start: 0; color: var(--brand-deep); font-weight: 600; }
+:root:root .list-bar .ant-select.cf-chip .ant-select-clear {
+  position: static; inset: auto; margin: 0 6px 0 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--sc-mist); color: var(--brand-deep);
+  display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-min); flex: none; opacity: 1;
+}
+:root:root .list-bar .ant-select.cf-chip .ant-select-clear:hover { background: var(--brand-bg); }
+:root:root .list-bar .ant-select.cf-chip.ant-select-allow-clear .ant-select-suffix { display: none; }
+:root:root .list-bar .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand-line); color: var(--brand-deep); }
+/* 图标：细线、统一灰，激活随字变品牌蓝 */
+:root:root .list-bar :is(.anticon-search, .anticon-filter, .anticon-down) { color: var(--text-muted); }
+:root:root .list-bar .ant-btn:hover :is(.anticon-filter), :root:root .list-bar .ant-select-open .anticon-down { color: var(--brand); }
+/* 下拉浮层：珍珠白微磨砂、圆角 --r-pop；选中项浅蓝底 + 深蓝字 + ✓ */
+:root:root .fp-pop { background: var(--sc-glass); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
+:root:root .fp-pop .ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+:root:root .fp-pop .ant-select-item-option-state { color: var(--brand-deep); }
+@media (prefers-reduced-motion: reduce) {
+  :root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):is(:hover, :active) { transform: none; }
+}

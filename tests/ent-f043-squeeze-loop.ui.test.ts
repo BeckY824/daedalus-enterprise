@@ -18,7 +18,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App, Select, Space} from 'antd';
     import {useCustomFilters} from '@/components/CustomFilters';
-    const 下=(名,宽,挤)=>({键:名,名,宽,默认外露:true,挤,有值:false,渲染:(style)=><Select style={style} placeholder={'全部'+名} aria-label={名} options={[{value:'a',label:'a'}]}/>});
+    const 下=(名,宽,挤)=>({键:名,名,宽,默认外露:true,挤,有值:false,渲染:(style)=><Select style={style} placeholder={'全部'+名+'筛选项目'} aria-label={名} options={[{value:'a',label:'a'}]}/>});
     function 页(){
       const q=new URLSearchParams(location.search);const fw=Number(q.get('fw')||150);const off=Number(q.get('off')||0);
       const {外露,更多按钮}=useCustomFilters('f043-test',[下('甲',fw),下('乙',fw),下('丙',fw),下('丁',fw),下('戊',fw),下('己',fw),下('阶段',110,true),下('进程',130,true),下('回收',130,true)]);

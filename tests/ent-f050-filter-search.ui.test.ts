@@ -102,7 +102,7 @@ it("没对上写「没有匹配的选项」；Esc 关掉，值不变", async () 
   await page.context().close();
 });
 
-it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变成「负责人：…」标签；标签里也能打字换值", async () => {
+it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变成「负责人 · …」标签；标签里也能打字换值", async () => {
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "负责人" });
   await 框.click();
@@ -112,7 +112,7 @@ it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变�
   await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").allInnerTexts()).toEqual(["王小二"]);
   await page.keyboard.press("Enter");
   await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-王小二");
-  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人：王小二");
+  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人 · 王小二");
   // 标签照旧能点开换值，也能打字
   await page.getByRole("combobox", { name: "负责人" }).click();
   await page.keyboard.type("李");
@@ -121,7 +121,7 @@ it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变�
   await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").allInnerTexts()).toEqual(["李想"]);
   await page.keyboard.press("Enter");
   await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-李想");
-  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人：李想");
+  await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人 · 李想");
   expect(errors).toEqual([]);
   await page.context().close();
 });
@@ -184,7 +184,7 @@ it("390 宽：点开打字、选上长名字，页面不横滚", async () => {
   await expect.poll(() => 看得见的项(page)).toEqual(["欧阳长长长长名字的同事"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.locator(".cf-chip").textContent()).toContain("负责人：");
+  await expect.poll(() => page.locator(".cf-chip").textContent()).toContain("负责人 · ");
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   expect(errors).toEqual([]);
   await page.context().close();

@@ -1,6 +1,6 @@
 /**
  * E-578 渠道页呈现（只改说法，口径不动）的界面：
- * - 筛选标签叫「渠道负责人」（外露、选了值的「渠道负责人：某某」标签）；
+ * - 筛选标签叫「渠道负责人」（外露、选了值的「渠道负责人 · 某某」标签）；
  * - 选了时段，「关联商机」列头提示写「按进商机的时间算……」，没选时段保持原文案；
  * - 「关联线索」格旁写「不含已流失 N 条」、顶部总线索小字写「= 关联线索 A + 已流失 L + 已转商机/订单 C」（三个数都写，0 也写）；按主渠道视图同样；
  * - 390 / 768 / 1024 / 1199 / 1280 / 1440 宽页面不横滚。
@@ -76,7 +76,7 @@ it("筛选标签叫渠道负责人：外露下拉、选了值的标签都带「�
     expect(await page.getByText("渠道负责人", { exact: true }).count()).toBeGreaterThan(0);
     await page.getByRole("combobox", { name: "渠道负责人" }).click();
     await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "小李" }).click();
-    await expect.poll(() => page.locator(".cf-chip").first().innerText().then((t) => t.replace(/\s+/g, ""))).toContain("渠道负责人：小李");
+    await expect.poll(() => page.locator(".cf-chip").first().innerText().then((t) => t.replace(/\s+/g, ""))).toContain("渠道负责人·小李");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

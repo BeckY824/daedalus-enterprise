@@ -685,7 +685,6 @@ export default function ProjectsView({
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
     <Space wrap size={[10, 10]}>
       <ListSearch
-        width={240}
         placeholder={`项目名称 / ${b.customer}`}
         value={f.keyword}
         onChange={(v) => setF({ ...f, keyword: v })}

@@ -124,7 +124,7 @@ for (const w of [1024, 1280, 1366]) {
       expect(占位.字).toBe("搜客户名 / 项目名");
       expect(占位.要).toBeLessThanOrEqual(占位.有);
       expect(await page.locator(".pool-fl .ant-select-placeholder").first().innerText()).toBe("全部入池方式");
-      expect(await 色(page, ".pool-fl .ant-select-placeholder")).toBe(await 变量色(page, "--ink"));
+      expect(await 色(page, ".pool-fl .ant-select-placeholder")).toBe(await 变量色(page, "--ink-soft"));
       expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);
     } finally { await page.close(); }

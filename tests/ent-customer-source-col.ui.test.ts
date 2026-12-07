@@ -258,7 +258,7 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
   });
 });
 
-it("钉到外面：没选时框 160 宽；选中「客户介绍（触点）」框里一行写全、不截成「…」（F-049 审查，1280 宽）", async () => {
+it("钉到外面：没选时框按字宽（不再写死 160，ui-1207 胶囊）；选中「客户介绍（触点）」框里一行写全、不截成「…」（F-049 审查，1280 宽）", async () => {
   const 组 = 客户来源筛选项([{ value: "ch1", label: "展会渠道" }]);
   const { page, errors } = await open({ what: "list", 企: true, 渠道: 组 }, 1280);
   try {
@@ -270,7 +270,7 @@ it("钉到外面：没选时框 160 宽；选中「客户介绍（触点）」�
     await page.keyboard.press("Escape");
     const 框 = page.locator(".list-bar .ant-select", { has: page.locator('[aria-label="客户来源"]') });
     await 轮询(() => 框.count()).toBe(1);
-    expect(await 框.evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(160);
+    expect(await 框.evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBeLessThanOrEqual(160);
     // 选上以后（地址栏回来带着 channelId）：变成「客户来源：客户介绍（触点）」标签，字一行写全
     await page.evaluate((筛) => (window as unknown as { __render: (x: unknown) => void }).__render({ what: "list", 能: true, 锁: false, 企: true, 渠道: 筛.组, 筛: { channelId: 筛.值 } }), { 组, 值: `${触点前缀}客户介绍` });
     await 轮询(() => 框.locator(".ant-select-content").textContent()).toBe("客户介绍（触点）");

@@ -238,7 +238,7 @@ export default function ContactsView({
         }}
         筛选={
           <Space wrap size={[10, 10]}>
-            <ListSearch width={300} placeholder={`姓名 / 电话 / 微信 / ${b.customer} / ${b.fields.school}`} value={kw} onChange={setKw} onSearch={search} />
+            <ListSearch placeholder={`姓名 / 电话 / 微信 / ${b.customer} / ${b.fields.school}`} value={kw} onChange={setKw} onSearch={search} />
             <FilterSelect
               style={{ width: 140 }}
               placeholder="全部职位 / 角色"

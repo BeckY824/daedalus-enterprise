@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Grid, Select, type SelectProps } from "antd";
+import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
 import type { BaseOptionType, DefaultOptionType } from "antd/es/select";
 import { 少选项上限, 没有匹配, 选项个数, 选项匹配 } from "@/lib/filter-search";
 
@@ -29,6 +30,9 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     : !手机 ? true
     : showSearch !== undefined ? true
     : 选项个数(rest.options as never) > 少选项上限;
+  // 列表筛选胶囊（ui-1207）：已选中的 ✕ 清除钮带 aria-label；浮层认 fp-pop（浅色磨砂 + 选中项对勾）
+  const 清除 = rest.allowClear === true ? { clearIcon: <CloseOutlined aria-label="清除筛选" role="img" /> } : rest.allowClear;
+  const 浮层类 = { ...rest.classNames, popup: { ...(rest.classNames as { popup?: object } | undefined)?.popup, root: ["fp-pop", (rest.classNames as { popup?: { root?: string } } | undefined)?.popup?.root].filter(Boolean).join(" ") } };
   const 页面给的 = typeof showSearch === "object" ? showSearch : {};
   const 搜: SelectProps<V, O>["showSearch"] = 要搜
     ? {
@@ -40,7 +44,10 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     : false;
   return (
     <Select<V, O>
+      menuItemSelectedIcon={<CheckOutlined aria-hidden />}
       {...rest}
+      allowClear={清除}
+      classNames={浮层类 as SelectProps<V, O>["classNames"]}
       showSearch={搜}
       notFoundContent={要搜 && 词.trim() ? 没有匹配 : notFoundContent}
       onOpenChange={(开) => { if (!开) set词(""); onOpenChange?.(开); }}

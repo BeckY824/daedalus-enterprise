@@ -92,7 +92,6 @@
   "components/EmptyState.tsx": 1,
   "components/FeedbackButton.tsx": 1,
   "components/FollowAttachments.tsx": 3,
-  "components/ListSearch.tsx": 2,
   "components/Logo.tsx": 4,
   "components/Markdown.tsx": 3,
   "components/ModelPicker.tsx": 2,
