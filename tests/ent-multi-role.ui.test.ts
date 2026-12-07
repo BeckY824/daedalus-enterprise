@@ -24,6 +24,8 @@ beforeAll(async () => {
     const 人=(id,name,bizRole)=>({id,name,deptId:null,bizRole,line:null,managerId:null,dottedManagerId:null});
     // 开票：「可标已开票」卡多摆几位不能选的人——销售、管理员、销售教练、只看某人的，外加一位已在名单里后来改成教练的；
     // 候选（系统管理员和财务的）由服务端算好给：a 当系统管理员、g 当财务部门的
+    // 通讯录同步卡挂上就会拉概况（读 .来源们 / .角色们）：套件默认回 {ok:true} 会让它读空报错，给一个空概况
+    window.__act=(n)=>n==='飞书表概况'?{ok:false,error:'没接'}:n==='通讯录概况'?{ok:true,角色们:[],来源们:[]}:{ok:true};
     window.__render=({是老板,开票})=>{
       const 成员=[人('a',长,'sales_mgr,marketing_mgr'),人('b','小王','sales'),...(开票?[人('c','管理员甲','admin'),人('d','教练甲','coach'),人('e','只看甲','sales'),人('f','旧名单人','coach'),人('g','财务甲','sales')]:[])];
       const 们=成员.map(m=>行(m.id,m.name,m.bizRole.split(',')));
