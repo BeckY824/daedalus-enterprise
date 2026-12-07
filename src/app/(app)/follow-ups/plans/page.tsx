@@ -59,8 +59,9 @@ export default async function PlansPage({
     return [团队, 团队.length < 已完成上限 ? [] : await 取(me.id)];
   };
   // 企业版：项目上填的下一步时间一起摆进来（只读，标「来自项目」）。进行中、不在公海的；看得到哪些项目跟着按团队范围收窄的 prisma
+  const 是企业版 = 企业版();
   const 项目下一步们 = async () => {
-    if (!企业版()) return [];
+    if (!是企业版) return [];
     const rows = await prisma.project.findMany({
       where: { result: null, pooledAt: null, nextStepAt: { not: null } },
       orderBy: [{ nextStepAt: "asc" }, { id: "asc" }],
@@ -95,7 +96,7 @@ export default async function PlansPage({
     <PlansView
       meId={me.id}
       我是系统管理员={我是系统管理员}
-      公海事项锁={企业版()}
+      公海事项锁={是企业版}
       预选客户={预选客户}
       直接新建={sp.new === "1"}
       全员={sp.scope === "all"}
