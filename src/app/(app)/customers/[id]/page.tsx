@@ -304,7 +304,10 @@ export default async function CustomerDetailPage({
   // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
   const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
   const 在推的 = 隐藏项目ids.length ? new Set((await 分段查(隐藏项目ids, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, ...在推项目条件 }, select: { id: true } })))).map((x) => x.id)) : new Set<string>();
-  const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
+  // 待办（Task）同口径（E-925 二）：我是客户负责人要藏无项目时，别人名下的待办也藏；已完成的同事待办也不传；被藏的未完成的并进「同事还有 N 条待办」
+  const 被藏待办 = 企 && 藏无项目 ? customer.tasks.filter((t) => t.ownerId !== me.id) : [];
+  if (被藏待办.length) customer.tasks = customer.tasks.filter((t) => t.ownerId === me.id);
+  const 同事待办数 = (滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0) + 被藏待办.filter((t) => !t.done).length;
   if (滤过 && 可见项目) {
     const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 藏无项目).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);

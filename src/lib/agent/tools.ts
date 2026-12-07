@@ -509,7 +509,7 @@ export const TOOLS: Tool[] = [
             select: { name: true, position: true, phone: true, wechat: true, email: true, isPrimary: true, contactMethods: 主联系人号码选.select.contactMethods },
             orderBy: 主联系人号码选.orderBy,
           },
-          tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true } },
+          tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true, ownerId: true } },
           plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, projectId: true, ownerId: true } },
           followUps: { ...(可见跟进 ? { where: 可见跟进 } : {}), orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } } },
         },
@@ -544,6 +544,8 @@ export const TOOLS: Tool[] = [
       // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（含市场 / 渠运留下的也藏，E-927），同客户页
       const 组织 = 只用项目 && c.salesOwnerId === ctx.userId ? await 权限组织() : null;
       const 藏无项目 = 藏无项目of(组织, { id: ctx.userId }, c.salesOwnerId, c.plans.map((p) => p.ownerId));
+      // 待办（Task）同口径：要藏时只留本人的
+      if (只用项目 && 藏无项目) c.tasks = c.tasks.filter((t) => t.ownerId === ctx.userId);
       c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, 藏无项目).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))

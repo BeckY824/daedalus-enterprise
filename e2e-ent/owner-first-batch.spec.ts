@@ -301,7 +301,7 @@ test("C 客户负责人打不开同事负责的项目（P-看-12）", async ({ p
   await expect(page.getByRole("main").getByText(长公司.slice(0, 8)).first()).toBeVisible();
 });
 
-test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，待办留在原负责人，他能从入口勾、不能改删；销售看不到市场留下的计划、只见条数，待办能勾；通知写 N、M", async ({ page }) => {
+test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，待办留在原负责人，他能从入口勾、不能改删；销售看不到市场留下的计划和待办、只见条数；通知写 N、M", async ({ page }) => {
   const 名 = `市场线索${后缀}`;
   const 客户 = await 造客户(`${长公司}市场${后缀}`, 市场乙.id, 长公司);
   const 线索 = await 造项目(名, 客户, 市场乙.id);
@@ -387,16 +387,15 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/customers/${客户}`);
-  // E-927 A：市场留下的不挂项目的「计划」对客户负责人藏起来、只数条数（计划页同口径，服务端 同事项目计划挡 也拦）；
-  // 「待办」（Task）客户页不过滤，代码现状仍能看到、能勾（总控待用户拍板是否同藏）
-  await expect(正文.getByText(`市场二${后缀}待办`).first()).toBeVisible();
+  // E-927 A / E-925 二：市场留下的不挂项目的「计划」和「待办」都对客户负责人藏起来、只数条数（计划页同口径，服务端 同事项目计划挡 / 同事待办挡 也拦）
+  await expect(正文.getByText(`市场二${后缀}待办`)).toHaveCount(0);
   await expect(正文.getByText(`市场二${后缀}计划`)).toHaveCount(0);
-  // 活1 的计划市场本人已勾完，只剩活2 的 1 条
-  await expect(正文.getByTestId("colleague-plan-count")).toHaveText("同事还有 1 条待办");
-  // 客户负责人勾别人留下的待办（M：不搬不关，新负责人能勾）
-  await page.getByRole("main").getByRole("checkbox", { name: `完成 市场二${后缀}待办` }).click();
-  await expect.poll(async () => (await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).done).toBe(true);
-  expect((await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).ownerId).toBe(市场乙.id);
+  // 活1 的待办、计划市场本人已勾完（已完成的同事待办不传），只剩活2 的 1 条计划 + 1 条待办
+  await expect(正文.getByTestId("colleague-plan-count")).toHaveText("同事还有 2 条待办");
+  // 客户负责人不能勾别人留下的待办：服务端拦，库里仍未完成
+  const 甲拦 = await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } });
+  expect(甲拦.done).toBe(false);
+  expect(甲拦.ownerId).toBe(市场乙.id);
   // 计划页「全部成员」列表代码现状没套隐藏（只有 AI 查数套了），列得出来，但点完成被服务端 同事项目计划挡 拦：库里仍未完成
   await page.goto("/follow-ups/plans");
   await 正文.getByText("全部成员", { exact: true }).click();

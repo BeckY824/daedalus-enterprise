@@ -25,3 +25,18 @@ export async function 同事项目计划挡(me: { id: string; role?: string }, �
   }
   return (await 客户页可见项目ids(me, p.customerId)).has(p.projectId) ? null : 同事项目计划话;
 }
+
+export const 同事待办话 = "这条待办是同事的，你看不到它，不能改、删、完成它";
+
+/**
+ * 服务端写待办（Task）的挡（E-925 / E-927）：客户页对客户负责人把别人名下的待办藏起来（含市场 / 渠运留下的），
+ * 这里让改 / 删 / 完成同一条口径：不是本人的、我是这位客户的负责人且要藏（藏无项目of）= 拒。其余照旧交给 客户事项挡。
+ * 企业版只用项目之外不挡。用外面的 prisma，别在事务里调
+ */
+export async function 同事待办挡(me: { id: string; role?: string }, 待办id: string): Promise<string | null> {
+  if (!(await 企业版只用项目())) return null;
+  const t = await defaultClient.task.findUnique({ where: { id: 待办id }, select: { customerId: true, ownerId: true } });
+  if (!t || t.ownerId === me.id) return null;
+  const [客户, org] = await Promise.all([defaultClient.customer.findUnique({ where: { id: t.customerId }, select: { salesOwnerId: true } }), 权限组织()]);
+  return 藏无项目of(org, me, 客户?.salesOwnerId, [t.ownerId]) ? 同事待办话 : null;
+}

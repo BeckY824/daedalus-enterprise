@@ -54,6 +54,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 同事待办挡 } from "@/lib/enterprise/plan-project-guard";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -2001,6 +2002,13 @@ export async function saveContract(input: {
       查重和落库在同一个事务里（2026-10-04 J-104）：原来两步分开，两个窗口同时点「登记」，
       两边都查不到对方、都写进去，业绩翻倍。现在后进来的那次查的时候前一笔已经在库里了，照样弹「可能重复」
     */
+    // 顺手完成的待办：客户页对负责人藏起来的同事待办不许顺带完成（E-925 / E-927），事务外先过一遍
+    let 联动用 = input.联动;
+    if (!input.id && 联动用?.完成待办?.length && 企业版()) {
+      const 可勾: string[] = [];
+      for (const tid of 联动用.完成待办) if (!(await 同事待办挡(me, tid))) 可勾.push(tid);
+      联动用 = { ...联动用, 完成待办: 可勾 };
+    }
     const 落库 = await 查完再写(async (tx): Promise<{ duplicate: ContractDuplicate } | { 签约id: string; 币: string; 收尾?: Awaited<ReturnType<typeof 签约收尾>> }> => {
       if (!input.force) {
         // 同额要连币种一起比：同一天 US$ 100 和 ¥ 100 不是同一笔
@@ -2048,8 +2056,8 @@ export async function saveContract(input: {
       if (!input.id) await tx.customer.update({
         where: { id: input.customerId }, data: { followStatus: "已签约", decisionStatus: "已决定报名" },
       });
-      const 收尾 = !input.id && input.联动
-        ? await 签约收尾(tx, input.customerId, 签约id, input.联动, me, (学员 ? 全称或显名(学员) : input.customerId))
+      const 收尾 = !input.id && 联动用
+        ? await 签约收尾(tx, input.customerId, 签约id, 联动用, me, (学员 ? 全称或显名(学员) : input.customerId))
         : undefined;
       return { 签约id, 币, 收尾 };
     });

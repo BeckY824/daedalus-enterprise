@@ -32,7 +32,7 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 滤同事项目计划, 数同事在推项目的计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 跨客户计划可见条件, 计划项目被省略 } from "@/lib/enterprise/customer-follow-feed";
-import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
+import { 同事项目计划挡, 同事待办挡, 同事待办话 } from "@/lib/enterprise/plan-project-guard";
 
 
 const 销售A = "cplan_a";
@@ -311,6 +311,65 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     expect(隐藏.map((p) => p.subject).sort()).toEqual(["B公海项目计划", "B已结束项目计划", "B项目计划"]);
     const 在推 = new Set((await raw.project.findMany({ where: { id: { in: [...new Set(隐藏.map((p) => p.projectId!))] }, ...在推项目条件 }, select: { id: true } })).map((x) => x.id));
     expect(数同事在推项目的计划(隐藏, 在推)).toBe(1);
+  });
+  describe("待办（Task）同藏（E-925 二）：同事的待办客户负责人看不到、服务端也挡", () => {
+    const 待办: Record<string, string> = {};
+    const 造待办 = async (title: string, ownerId: string, done = false) => {
+      待办[title] = (await raw.task.create({ data: { customerId: 甲, ownerId, title, done, doneAt: done ? new Date(基准) : null, dueAt: new Date(基准 + 400 * 864e5) } })).id;
+    };
+    beforeAll(async () => {
+      await 造待办("A自己待办", 销售A);
+      await 造待办("B待办", 销售B);
+      await 造待办("市场留下待办", 市场);
+      await 造待办("渠运留下已完成待办", 市场, true);
+    });
+    afterAll(async () => { await raw.task.deleteMany({ where: { id: { in: Object.values(待办) } } }); });
+    /** 页面的做法（page.tsx）：要藏时留本人的，被藏的未完成条数并进「同事还有 N 条待办」 */
+    async function 页待办(me: { id: string; role?: string }, 负责人: string) {
+      const org = await 权限组织();
+      const 藏 = 藏无项目of(org, me, 负责人, [销售B, 市场]);
+      const 全 = await raw.task.findMany({ where: { customerId: 甲 }, orderBy: { id: "asc" } });
+      const 被藏 = 藏 ? 全.filter((t) => t.ownerId !== me.id) : [];
+      const 留 = 藏 ? 全.filter((t) => t.ownerId === me.id) : 全;
+      return { 标题们: 留.map((t) => t.title).sort(), 条数: 被藏.filter((t) => !t.done).length };
+    }
+    it("销售 A 是负责人：B / 市场留下的待办不出现，未完成的数条数（已完成的不传也不数）", async () => {
+      expect(await 页待办({ id: 销售A }, 销售A)).toEqual({ 标题们: ["A自己待办"], 条数: 2 });
+    });
+    it("销售 B 看自己的待办：不是负责人，不藏", async () => {
+      expect((await 页待办({ id: 销售B }, 销售A)).标题们).toContain("B待办");
+      expect((await 页待办({ id: 销售B }, 销售A)).条数).toBe(0);
+    });
+    it("系统管理员当负责人不藏；销售管理 / 总管理非负责人不藏", async () => {
+      expect((await 页待办({ id: 总管, role: "ADMIN" }, 总管)).条数).toBe(0);
+      expect((await 页待办({ id: 总管, role: "ADMIN" }, 总管)).标题们).toHaveLength(4);
+      expect((await 页待办({ id: 销管 }, 销售A)).标题们).toHaveLength(4);
+      expect((await 页待办({ id: 总管, role: "ADMIN" }, 销售A)).标题们).toHaveLength(4);
+    });
+    it("服务端挡：负责人对同事 / 市场的待办拒（话术同页面）；本人、非负责人、系统管理员放", async () => {
+      expect(await 同事待办挡({ id: 销售A }, 待办["B待办"])).toBe(同事待办话);
+      expect(await 同事待办挡({ id: 销售A }, 待办["市场留下待办"])).toBe(同事待办话);
+      expect(await 同事待办挡({ id: 销售A }, 待办["A自己待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 市场 }, 待办["市场留下待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 销售B }, 待办["B待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 销管 }, 待办["B待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 总管, role: "ADMIN" }, 待办["B待办"])).toBeNull();
+      await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 总管 } });
+      try { expect(await 同事待办挡({ id: 总管, role: "ADMIN" }, 待办["B待办"])).toBeNull(); }
+      finally { await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销售A } }); }
+    });
+    it("接线：页面过滤并进条数、toggle / delete / save(id) / 签约顺手完成 都过 同事待办挡、AI 客户详情同口径", () => {
+      const rd = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
+      const page = rd("src/app/(app)/customers/[id]/page.tsx");
+      expect(page).toContain("customer.tasks = customer.tasks.filter((t) => t.ownerId === me.id)");
+      expect(page).toContain("被藏待办.filter((t) => !t.done).length");
+      const act = rd("src/app/(app)/customers/[id]/actions.ts");
+      expect(act).toContain("await 同事待办挡(user, input.id)");
+      expect(act).toContain("(await 勾完成挡(me, \"task\", id)) ?? (await 同事待办挡(me, id))");
+      expect(act).toContain("(await 事项挡(me, null, \"task\", id)) ?? (await 同事待办挡(me, id))");
+      expect(rd("src/app/(app)/customers/actions.ts")).toContain("同事待办挡(me, tid)");
+      expect(rd("src/lib/agent/tools.ts")).toContain("c.tasks = c.tasks.filter((t) => t.ownerId === ctx.userId)");
+    });
   });
   it("页面接线：客户页滤过再标归属，RecordView 只显示条数（标题、负责人、链接不带）", () => {
     const page = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/customers/[id]/page.tsx"), "utf8");
