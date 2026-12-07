@@ -83,7 +83,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
       expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "项目数"]);
-      // 客户编号（11-17 客户抬头 PR-1）：默认显示一列紧跟客户名（E-962 可在「列」里勾掉、每次打开都回来）；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
+      // 客户编号（11-17 客户抬头 PR-1）：常驻一列紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
         const r = document.createRange(); r.selectNodeContents(td);

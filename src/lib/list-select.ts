@@ -78,19 +78,3 @@ export function 切换后存(可见: readonly string[], 存的: readonly string[
   const 藏了 = (存的 ?? []).filter((x) => x.startsWith("-") && x !== `-${k}`);
   return 显示 ? [...可见.filter((x) => x !== k), k, ...藏了] : [...可见.filter((x) => x !== k), ...藏了, `-${k}`];
 }
-
-/**
- * 「不记住」的列（12-07 E-962 客户列表「编号」）：能在「列」里勾，但取消勾选只管当次页面，每次打开都默认显示。
- * 存之前剔掉这些键（含 `-键`），列设置存储里永远没有它们的记录。
- */
-export function 剔除不记住(存: readonly string[], 不记住键: readonly string[]): string[] {
-  if (!不记住键.length) return [...存];
-  const 剔 = new Set(不记住键);
-  return 存.filter((x) => !剔.has(x.startsWith("-") ? x.slice(1) : x));
-}
-
-/** 重新算可见列时套上「不记住」的列：总在，只有本次页面里取消勾选的才不在 */
-export function 套不记住(可见: readonly string[], 不记住键: readonly string[], 本次隐藏: ReadonlySet<string>): string[] {
-  const 去 = new Set(不记住键);
-  return [...可见.filter((x) => !去.has(x)), ...不记住键.filter((k) => !本次隐藏.has(k))];
-}
