@@ -42,7 +42,7 @@ import { 在事务里分公海项目们, type 分项目上下文, type 分项目
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
-import { 项目放回人, 还原清掉的组员 } from "@/lib/project/pool-owner";
+import { 项目回避人, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -881,7 +881,9 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     */
     const 成 = await prisma.$transaction((tx) => 看全部(async () => {
       // 先放回公海、再把负责人还回去（团队范围同步：放回公海那一刻还归我，之后人人可写；反过来还完负责人我就写不了公海那一行）
-      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动" } });
+      // E-978：重建公海行沿用原进公海时刻（最近一条 pool-release 留痕），不把 90 天冷却重置；取不到再用当前
+      const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId: x.id, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
+      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(原进 ? { at: 原进.at } : {}) } });
       // 历史负责人记在还负责人之前：业务员互看时，还完这位就是同事的客户，挂在下面新建会被挡
       if (企业版()) await 删被撤的换负责人记录(tx, x.id, x.值, 现, me.id);
       else await 记换负责人(tx, [{ customerId: x.id, from: 现, to: x.值 }], me.id, "undo");
@@ -1107,7 +1109,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   const 目标 = await 最近的公海项目(prisma, cid);
   // 回避：客户的原负责人、最近那条公海项目的原负责人（都认 poolPrevOwnerId 列 = 「最近一次把它放进公海的人」），客户创建人豁免
   const 回避 = 拦原负责人()
-    ? [原负责人, 目标 ? await 项目放回人(prisma, 目标.id) : null].filter((x): x is string => !!x && 要回避(x, 创建人))
+    ? [原负责人, 目标 ? await 项目回避人(prisma, 目标.id) : null].filter((x): x is string => !!x && 要回避(x, 创建人))
     : [];
   // 分配方向看客户地址 → 项目所在地（只领旧项目那条路看那条公海项目）→ 客户的号 → 我的事业部
   // 判无效待补（invalid-makeup.ts）：只在这次算本月已分时用（新建线索项目、或没有公海项目可挂；同下面 查满）

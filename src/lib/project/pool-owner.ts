@@ -280,13 +280,21 @@ export async function 回避豁免(me: 谁): Promise<boolean> {
  */
 export async function 原负责人挡着(db: 读项目, me: 谁, p: { id: string; pooledAt?: Date | null }): Promise<boolean> {
   if (!p.pooledAt || !原负责人回避() || (await 回避豁免(me))) return false;
-  return (await 项目放回人(db, p.id)) === me.id;
+  return (await 项目回避人(db, p.id)) === me.id;
 }
 
-/** 一个项目的原负责人（Project.poolPrevOwnerId，E-417 包 2）；没记（空列）返回 null。不看在不在公海，调用方自己先判 pooledAt。包 看全部 */
+/** 一个项目的原负责人（Project.poolPrevOwnerId，E-417 包 2）：只读原列、不判冷却，留痕 / 交接 / 卡点交接用；没记（空列）返回 null。不看在不在公海，调用方自己先判 pooledAt。包 看全部 */
 export async function 项目放回人(db: 读项目, projectId: string): Promise<string | null> {
+  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { poolPrevOwnerId: true } }));
+  return p?.poolPrevOwnerId || null;
+}
+
+/**
+ * 项目回避人（E-978）：带 90 天冷却的原负责人，所有「拦」（看不到、领不回）的地方用它。进公海满 90 天返回 null（能领回、看得到）；
+ * 没进公海的（pooledAt 空）不判冷却，照旧回列。留痕 / 交接请用 项目放回人（原列，不受冷却）。包 看全部
+ */
+export async function 项目回避人(db: 读项目, projectId: string): Promise<string | null> {
   const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { poolPrevOwnerId: true, pooledAt: true } }));
-  // E-978：进公海满 90 天的原负责人不再是「原负责人」（能领回、看得到）；没进公海的（pooledAt 空）不判冷却，照旧回列
   return p?.poolPrevOwnerId && (!p.pooledAt || 还在冷却(p.pooledAt)) ? p.poolPrevOwnerId : null;
 }
 
@@ -317,19 +325,32 @@ export function 上一任放回人(p: { poolPrevOwnerId?: string | null; ownerId
 export async function 创建人只读看带豁免(db: 读项目, me: 谁, p: 权限项目 & { id: string; poolPrevOwnerId?: string | null }, org: Parameters<typeof 创建人只读看>[2]): Promise<boolean> {
   let 豁免 = false;
   if (p.pooledAt && p.creatorId && p.creatorId === me.id) {
-    const 放回 = p.poolPrevOwnerId !== undefined ? 上一任放回人(p) : 上一任放回人({ poolPrevOwnerId: await 项目放回人(db, p.id), ownerId: p.ownerId });
+    const 放回 = p.poolPrevOwnerId !== undefined ? 上一任放回人(p) : 上一任放回人({ poolPrevOwnerId: await 项目回避人(db, p.id), ownerId: p.ownerId });
     豁免 = await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt ?? null, creatorId: p.creatorId ?? null }, 放回);
   }
   return 创建人只读看(me, p, org, 豁免);
 }
 
-/** 几个项目的原负责人（Project.poolPrevOwnerId）：项目 id → 那位；空列的不在表里。调用方只传公海里的项目。包 看全部 */
-export async function 项目放回人们(db: 读项目, projectIds: string[]): Promise<Map<string, string>> {
-  const 们 = new Map<string, string>();
+/** 几个项目的原列和进公海时刻（分批读；放回人们、回避人们共用）。包 看全部 */
+async function 读放回列们(db: 读项目, projectIds: string[]): Promise<{ id: string; poolPrevOwnerId: string | null; pooledAt: Date | null }[]> {
+  const 行们: { id: string; poolPrevOwnerId: string | null; pooledAt: Date | null }[] = [];
   const ids = [...new Set(projectIds)];
   for (let i = 0; i < ids.length; i += 一批id数) {
-    const 行 = await 看全部(() => db.project.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, poolPrevOwnerId: true, pooledAt: true } }));
-    for (const r of 行) if (r.poolPrevOwnerId && (!r.pooledAt || 还在冷却(r.pooledAt))) 们.set(r.id, r.poolPrevOwnerId);
+    行们.push(...(await 看全部(() => db.project.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, poolPrevOwnerId: true, pooledAt: true } }))));
   }
+  return 行们;
+}
+
+/** 几个项目的原负责人（Project.poolPrevOwnerId，只读原列、不判冷却）：项目 id → 那位；空列的不在表里。留痕 / 交接用 */
+export async function 项目放回人们(db: 读项目, projectIds: string[]): Promise<Map<string, string>> {
+  const 们 = new Map<string, string>();
+  for (const r of await 读放回列们(db, projectIds)) if (r.poolPrevOwnerId) 们.set(r.id, r.poolPrevOwnerId);
+  return 们;
+}
+
+/** 几个项目的回避人（带 90 天冷却，满 90 天的不在表里）：「拦」的地方用，留痕用 项目放回人们 */
+export async function 项目回避人们(db: 读项目, projectIds: string[]): Promise<Map<string, string>> {
+  const 们 = new Map<string, string>();
+  for (const r of await 读放回列们(db, projectIds)) if (r.poolPrevOwnerId && (!r.pooledAt || 还在冷却(r.pooledAt))) 们.set(r.id, r.poolPrevOwnerId);
   return 们;
 }

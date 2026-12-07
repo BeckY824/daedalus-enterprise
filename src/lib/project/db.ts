@@ -66,7 +66,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
-import { 进公海后负责人, 历史负责人, 项目放回人, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
+import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 改回异议人记已退回 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
@@ -1309,7 +1309,7 @@ export async function 领一个公海项目(
     const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true } }));
     if (!真) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 还在公海、只是我看不到：是我放回的（原负责人回避），话说准（11-03 完成度 B4-3）
-    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目放回人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
+    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
     return 领走了;
   }
   if (!p.pooledAt) return 领走了;
@@ -1324,7 +1324,9 @@ export async function 领一个公海项目(
   // 原负责人领不回：企业版看 公海规则（10-26 定稿「非原负责人均可领取」），别的版本照旧。
   // 原负责人 = Project.poolPrevOwnerId（最后一次进公海前的负责人，E-417 包 2；企业版进公海清了 ownerId，pool-owner.ts）
   const 原 = (await 项目放回人(tx, p.id)) ?? (p.ownerId || null); // 列没记的老数据照旧按 ownerId 认
-  if (me.id === 原 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
+  // E-978：拦的判定带 90 天冷却（满 90 天原负责人能领回）；留痕 / 卡点交接仍认上面的原列（不受冷却）
+  const 拦 = (await 项目放回人(tx, p.id)) ? await 项目回避人(tx, p.id) : 原;
+  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
   // 规则关着时项目不单独领（无效客户、原负责人先说更具体的原因）；11-09 起开着（M-公海-06）
   if (拦单独领项目()) return { ok: false as const, error: 项目不能单独领提示 };
   // 客户在客户公海里的，项目随整包（M-公海-06），要领客户
