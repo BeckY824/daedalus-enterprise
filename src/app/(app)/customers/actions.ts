@@ -789,9 +789,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 建给销售 = 企业版() && salesOwnerId !== me.id && 算市场建给销售((await 权限组织())!, me.id, salesOwnerId);
     // 指定给销售算市场转客户：事务里核接手人的持有上限（同建档向导）
     const 分配规则 = 新分配?.转客户 ? await 生效组织规则() : null;
+    const 企验号 = 企电话?.ok && 企电话.值 ? 企电话 : null;
     const 建了 = await 查完再写(async (tx) => {
+      // 事务里的同号比对也认「确认卡点过不是」（E-850）：上面按号放行了，这里不能又拦回（拦回会再出一张已选过的卡，点「不是」只得「已确认过了」，永远建不成）
+      const 企号点过 = 企业版() && 企验号 ? await 撞的都点过否(tx, me.id, await 全公司查号(tx, "手机号", 企验号.值, 企验号.键), 企验号.值) : false;
       if (phone) {
-        const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同号条件(tx, phone, 起), select: 撞到的字段 }));
+        const dup = 企号点过 ? null : await 看全部(async () => tx.customer.findFirst({ where: await 同号条件(tx, phone, 起), select: 撞到的字段 }));
         if (dup) return { 撞号: dup } as const;
       } else if (查邮箱) {
         const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同邮箱条件(tx, 交的邮箱), select: 撞到的字段 }));
