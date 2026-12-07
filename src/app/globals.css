@@ -3458,6 +3458,8 @@ button.ais-hd-b { cursor: pointer; }
 .org-rule-name { min-width: 0; overflow-wrap: anywhere; }
 .org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .org-rule-sub { grid-column: 2; margin-top: 8px; }
+/* 起算时刻只读行（SinceLines.tsx）：一行放不下「…」，悬停看全文；开关总览删除时误带走了这条底层规则 */
+.since-line { display: block; margin: 6px 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); }
 .org-rule > .since-line { grid-column: 2; margin: 0; }
 /* 「历史数据起算日期」（settings/HistoryFromRow.tsx）：值、生效时刻各占一行、放不下「…」，悬停看全文；说明可折行 */
 .org-hist-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

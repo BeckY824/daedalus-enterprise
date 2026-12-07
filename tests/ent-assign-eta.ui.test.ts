@@ -82,6 +82,8 @@ const 设置props = {
 };
 async function 开线索分配(width: number) {
   const { page, errors } = await 开页(browser, 设置包, 设置props, width);
+  // 12-07 单 2a：6 组一组一页，「线索配额」段在「线索分配」组里，先切组
+  await page.locator('[data-set-group="lead"] .set-nav-grp').click();
   await page.getByRole("tab", { name: /线索配额/ }).click();
   await page.getByTestId("org-lead-assign").waitFor();
   return { page, errors };

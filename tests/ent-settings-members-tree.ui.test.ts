@@ -78,7 +78,7 @@ describe("成员抽屉", () => {
       await 选项(page, "org.member.dept", "外贸一组");
       await page.locator('[data-set-id="member.drawer.save"]').click();
       await page.getByTestId("member-drawer").waitFor({ state: "detached" });
-      expect(await page.locator(".ant-alert-warning").innerText()).toContain("不再是系统管理员，只管内贸线");
+      expect(await page.locator('.set-note[data-tone="提醒"]').innerText()).toContain("不再是系统管理员，只管内贸线");
       expect(await page.locator("body").innerText()).not.toContain("已保存「销售甲」");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -141,11 +141,11 @@ describe("批量里改到自己", () => {
     const { page, errors } = await 开();
     try {
       await page.evaluate(() => { (window as unknown as { __act: (n: string, id: string) => unknown }).__act = (n, id) => (n === "设成员" && id === "boss" ? { ok: false, error: "要你确认一下", 要确认: "改完你将不再是系统管理员" } : { ok: true }); });
-      for (const 名 of ["老板", "销售甲"]) await page.locator(".member-table tr.ant-table-row", { hasText: 名 }).locator("input[type=checkbox]").check();
+      for (const 名 of ["老板", "销售甲"]) await page.locator(".member-table tr.ant-table-row").filter({ has: page.getByRole("button", { name: `打开 ${名} 的详情` }) }).locator("input[type=checkbox]").check();
       await 选项(page, "member.batch.dept", "外贸一组");
       await page.getByRole("button", { name: "确定改" }).click();
       await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length >= 2);
-      const t = await page.locator(".ant-alert-warning").innerText();
+      const t = await page.locator('.set-note[data-tone="提醒"]').innerText();
       expect(t).toContain("老板：改自己的请在抽屉里改");
       expect(t).not.toContain("没改成");
       expect(errors).toEqual([]);
