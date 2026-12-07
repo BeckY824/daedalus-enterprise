@@ -1,0 +1,92 @@
+/**
+ * E-1005 实操查出（int/1208-b）：计划页「全部成员」里，客户负责人看到同事名下的行只能看——编辑、删除入口不给（勾选框本来就不给）；
+ * 本人名下的照旧能改能删；删除被服务端拒时，原因写在标题下面单独一行，窄宽度下标题仍一行省略、不被挤成竖排。
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import fs from "node:fs";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
+
+// 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
+const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
+
+let browser: Browser; let bundle: string;
+const plugin: Plugin = { name: "ent-plans-colleague-row", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/follow-ups/plans';");
+  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
+  stub(/(customers\/\[id\]\/|^\.\/)actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=async()=>({ok:false,error:'这条是同事名下的，你只能看，不能勾选、编辑或删除，请联系负责人处理后再试一次'}),saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
+  stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
+  b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+beforeAll(async () => {
+  const r = await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
+    const 老 = '2020-01-01T00:00:00.000Z';
+    const 计划 = (id, 主, 负责) => ({ id, subject: '回访' + id, plannedAt: 老, plannedHasTime: true, method: '电话沟通', updatedAt: 老, customerId: 'c-' + id, customerName: '客户' + id, ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
+    const 待办 = (id, 负责) => ({ id, title: '这是一条很长很长很长很长很长很长很长很长很长的待办标题' + id, dueAt: 老, dueHasTime: true, updatedAt: 老, customerId: 'c-' + id, customerName: '某客户', ownerId: 负责, ownerName: 负责 === 'me' ? '我' : '同事', 客户负责人id: 'me' });
+    window.__画 = () => createRoot(document.getElementById('root')).render(
+      <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
+        <PlansView meId="me" 全员={true} 预选客户={null} 直接新建={false}
+          plans={[计划('p1', 0, 'me'), 计划('p2', 0, 'u1')]}
+          tasks={[待办('t1', 'me'), 待办('t2', 'u1')]}
+          done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />
+      </BusinessProvider></App></ConfigProvider>
+    );
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+  bundle = r.outputFiles[0].text; browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function 打开(宽: number): Promise<{ page: Page; errors: string[] }> {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><style>html,body{margin:0}#root{padding:16px;box-sizing:border-box}${排版}</style><div id='root'></div>` }));
+  await page.goto("http://ent.test/follow-ups/plans");
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => { (window as unknown as { __画: () => void }).__画(); });
+  await page.locator(".plan-row").first().waitFor();
+  return { page, errors };
+}
+
+it("同事名下的计划、待办行：没有编辑、删除入口（也没有勾选框）；本人名下的都有", async () => {
+  const { page, errors } = await 打开(1280);
+  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  for (const 他 of ["回访p2", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t2"]) {
+    expect(await 行(他).getByRole("button").count()).toBe(0);
+  }
+  for (const 我 of ["回访p1", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t1"]) {
+    expect(await 行(我).getByRole("button", { name: /^改 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^删除 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^完成 / }).count()).toBe(1);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("删除被拒：原因在标题下单独一行，窄宽度标题仍一行省略、没被挤成竖排", async () => {
+  const { page, errors } = await 打开(375);
+  const 行 = page.locator(".plan-row", { hasText: "待办标题t1" });
+  await 行.getByRole("button", { name: /^删除 / }).click({ force: true });
+  await 行.getByRole("button", { name: "删除", exact: true }).click({ force: true });
+  const 错 = 行.getByRole("alert");
+  await 错.waitFor();
+  const m = await 行.evaluate((e) => {
+    const t = e.querySelector(".plan-row-t") as HTMLElement; const a = e.querySelector("[role=alert]") as HTMLElement;
+    const tr = t.getBoundingClientRect(); const ar = a.getBoundingClientRect();
+    return { 标题高: tr.height, 标题宽: tr.width, 错顶: ar.top, 标题底: tr.bottom, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  expect(m.标题高).toBeLessThan(30);
+  expect(m.标题宽).toBeGreaterThan(80);
+  expect(m.错顶).toBeGreaterThanOrEqual(m.标题底 - 1);
+  expect(m.页).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});

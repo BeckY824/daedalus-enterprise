@@ -26,6 +26,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { completePlan } from "@/app/(app)/customers/[id]/actions";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -86,7 +87,8 @@ describe("计划页：上级看下属留下的事项", () => {
   it("下属自己负责的客户：上级进得去，照旧给链接", async () => {
     const c = await 客户(成员.id);
     await 计划(c, 成员.id);
-    expect(await 查(上级)).toEqual({ 进不了: [], 改不了: [] });
+    // 进得去（给链接）；上级对下属客户上的事项只能看（客户事项挡），改、删、完成入口不给
+    expect(await 查(上级)).toEqual({ 进不了: [], 改不了: [c] });
   });
 
   it("圈外同事的事项：上级本来就看不到，不会算进来（范围没放宽）", async () => {
@@ -107,6 +109,27 @@ describe("计划页：上级看下属留下的事项", () => {
     const c = await 客户(甲.id);
     await 计划(c, 成员.id);
     expect(await 名下事项够不着(上级)).toEqual({ 进不了: [], 改不了: [] });
+  });
+});
+
+describe("计划页：销售管理看下属客户上的事项（E-1005 批 2 实操）", () => {
+  it("下属销售名下客户上的本人 / 下属 / 市场留下的计划：进得去、改不了；销售管理自己的计划服务端放行勾完成，别人的拒", async () => {
+    const 销管 = await 造人("smgr", "sales_mgr");
+    const 下属 = await 造人("subs", "sales", 销管.id);
+    const c = await 客户(下属.id);
+    const 他的 = await 计划(c, 下属.id);
+    const 市场的 = await 计划(c, 成员.id);
+    const 我的 = await 计划(c, 销管.id);
+    const r = await 查(销管);
+    expect(r.改不了).toContain(c);
+    expect(r.进不了).not.toContain(c);
+    mocks.user = { ...销管 };
+    for (const p of [他的, 市场的]) {
+      const x = await 以谁的身份(销管.id, () => completePlan(p.id));
+      expect(x.ok).toBe(false);
+      expect((await prisma.followPlan.findUnique({ where: { id: p.id } }))!.done).toBe(false);
+    }
+    expect((await 以谁的身份(销管.id, () => completePlan(我的.id))).ok).toBe(true);
   });
 });
 

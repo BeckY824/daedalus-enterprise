@@ -3190,7 +3190,7 @@ button.ais-hd-b { cursor: pointer; }
 .plan-g-warn .plan-g-h { border-bottom-color: var(--danger-line); }
 .plan-switch { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; font: inherit; font-size: var(--fs-note); }
 .plan-empty { padding: var(--s3) 0; color: var(--text-muted); font-size: var(--fs-note); }
-.plan-row { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
+.plan-row { flex-wrap: wrap; /* 删除确认问句展开时整块掉到下一行，不把标题挤成竖排（E-1005 实操） */ display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
 .plan-row:hover { background: var(--row-hover); }
 /* 点完成之后留位 600ms 再消失：立刻抽走的话下面的行会跳上来顶替，眼睛得重新找位置 */
 .plan-row-done { opacity: 0.45; transition: opacity var(--t) var(--ease); }
@@ -3201,6 +3201,8 @@ button.ais-hd-b { cursor: pointer; }
 .plan-row-t { display: block; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 计划标题一行省略、悬停看全（11-04，推翻 10-30 折行） */
 .plan-row-s { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); }
 .plan-row .plan-row-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 从某某接手带来：一行省略、悬停看全（E-597） */
+.plan-row-act:has(.inlc-ask) { flex: 0 0 100%; justify-content: flex-end; opacity: 1; }
+.plan-row .plan-row-err { display: block; max-width: 100%; margin-top: 2px; } /* 行内错误提示在标题下单独一行，一行省略（E-1005 实操） */
 .plan-row-d { flex: none; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 改 / 删：悬停或键盘落到这一行时才出现，平时不和截止时间抢眼（2026-10-02 排查 3-4） */
 .plan-row-act { flex: none; display: inline-flex; gap: 2px; opacity: 0; transition: opacity var(--t-fast) var(--ease); }

@@ -586,6 +586,8 @@ function 组块({
           }
           const 完了 = 刚完成.includes(x.key);
           const 错 = 行错[x.key];
+          /* E-1005：客户负责人看到同事名下的行只能看，勾、改、删都不给（服务端也拒，两边同一句 colleague-item.ts） */
+          const 同事的 = 是同事名下的({ 我id: meId, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员: 管理员 });
           return (
             <div
               key={x.key}
@@ -593,7 +595,7 @@ function 组块({
               className={`plan-row${完了 ? " plan-row-done" : ""}${收起.includes(x.key) ? " ls-row-gone" : ""}${x.key === 刚建 ? " row-fresh" : ""}`}
             >
               {/* 改不了的客户上，本人名下的事项还能勾（服务端 本人勾完成挡，P-转-10）；别人的（下属留下、我没在上面负责项目）点了只报错，不摆 ✓，留个空位让标题对齐 */}
-              {(改不了.has(x.customerId) && x.ownerId !== meId) || 是同事名下的({ 我id: meId, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员: 管理员 }) ? (
+              {(改不了.has(x.customerId) && x.ownerId !== meId) || 同事的 ? (
                 <span aria-hidden style={{ flex: "none", width: 24 }} />
               ) : (
                 <Button
@@ -616,12 +618,13 @@ function 组块({
                   {/* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3）；一行省略、悬停看全 */}
                   {x.接手自 && <Tag className="plan-row-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
                 </span>
+                {/* 没删掉 / 没完成成的原因：标题下面单独一行，不挤进行里把标题压成竖排 */}
+                {错 && <span className="ls-row-err plan-row-err" role="alert" title={错}>{错}</span>}
               </span>
               {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
               {/* 截止时间一种说法：逾期 N 天 / 今天 / 明天 / M 月 D 日（审查 D1，lib/deadline.ts） */}
               <span className="plan-row-d" title={x.时间 ? fmtDateTime(x.时间) : undefined}>{截止说法(x.时间)}</span>
-              {错 && <span className="ls-row-err" role="alert" title={错}>{错}</span>}
-              {!完了 && !改不了.has(x.customerId) && (
+              {!完了 && !改不了.has(x.customerId) && !同事的 && (
                 <span className="plan-row-act">
                   <Button type="text" size="small" icon={<EditOutlined />} aria-label={`改 ${x.标题}`} onClick={() => 改(x)} />
                   <InlineConfirm 问="删除这条？" 做={() => 删(x)}>

@@ -1164,6 +1164,8 @@ export default function RecordView({
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
+      {/* 标题的数只算我的工作量（E-560 客户口径）：别人名下的计划仍列出，行数比标题的数多，就地说清多出来的是哪几条（E-1005 实操：标题（3）、列 5 行对不上） */}
+      {计划行.length > 计入待办数的计划(计划行).length && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="others-plan-note">另有 {计划行.length - 计入待办数的计划(计划行).length} 条同事名下的计划只列出，不计入上面的数</Typography.Text>}
       {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">

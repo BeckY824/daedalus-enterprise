@@ -335,12 +335,18 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   const 事项的客户 = [...new Set([...计划们, ...待办们].map((x) => x.customerId))];
   const 进得去 = await 看得到的客户(事项的客户);
   const 进不了 = 事项的客户.filter((c) => !进得去.has(c));
-  if (!进不了.length) return { 进不了: [], 改不了: [] };
   const org = await 权限组织();
   // 同 客户事项挡：项目负责人要有销售一类角色、项目不在公海、已结束的也算
-  const 我的项目 = 负责人能改of(me, [me.id], org)
-    ? await defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null, customerId: { in: 进不了 } }, distinct: ["customerId"], select: { customerId: true } })
+  const 我的项目 = 事项的客户.length && 负责人能改of(me, [me.id], org)
+    ? await defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null, customerId: { in: 事项的客户 } }, distinct: ["customerId"], select: { customerId: true } })
     : [];
   const 能改 = new Set(我的项目.map((x) => x.customerId));
-  return { 进不了, 改不了: 进不了.filter((c) => !能改.has(c)) };
+  /*
+    进得去的客户里也有「只能看」的（E-1005 批 2 实操）：销售管理看下属客户上的计划、待办，客户事项挡 只放负责人和项目负责人，
+    上级点了只会被拒，页面却摆着完成、改、删。这里照 客户事项挡 同一句判：公海里的、不是客户负责人 / 系统管理员的，没我负责的项目就够不着。
+  */
+  const 客户们 = 事项的客户.length ? await 看全部(() => defaultClient.customer.findMany({ where: { id: { in: 事项的客户 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })) : [];
+  const 只能看 = 客户们.filter((c) => !!c.pool || !能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => c.id);
+  const 改不了 = [...new Set([...进不了, ...只能看])].filter((c) => !能改.has(c));
+  return { 进不了, 改不了 };
 }

@@ -62,3 +62,12 @@ describe("E-1005 客户负责人看全、只能动自己的", () => {
     expect(待办可操作("甲", "乙", false, true)).toBe(false);
   });
 });
+
+describe("客户详情待办块：标题数与列出行的口径（E-1005 实操）", () => {
+  it("标题数只算本人计划（客户口径），列出的别人计划在块里有「另有 N 条…不计入」一句", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync("src/app/(app)/customers/[id]/RecordView.tsx", "utf8");
+    expect(src).toContain('data-testid="others-plan-note"');
+    expect(src).toContain("计划行.length > 计入待办数的计划(计划行).length");
+  });
+});
