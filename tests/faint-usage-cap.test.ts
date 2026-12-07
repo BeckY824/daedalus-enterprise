@@ -16,10 +16,8 @@ const 许 = /placeholder|disabled|::?(before|after)|decor|-sep|divider|ghost/i;
 const 老规则 = [
   ".rail-search",
   ".rail-search kbd",
-  ".notice-meta",
   ".rail-num",
   ".rail-upd-v",
-  ".aitask-m",
   ".fbt-x",
   ".rail-ask-k",
   ".rail-user-caret",
@@ -67,7 +65,6 @@ const 老规则 = [
   ".rs-must-head",
   // 11-23 跟 main 补（E6h 之后 main 上新写的，都是图标：步骤条展开箭头、已停下的任务图标）
   ":root:root .ais-chev",
-  ":root:root .aitask-stopped .aitask-i",
 ];
 
 function 走(dir: string, f: (p: string) => void) {

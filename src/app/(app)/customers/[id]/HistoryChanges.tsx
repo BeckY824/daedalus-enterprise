@@ -23,6 +23,7 @@ import { 读客户历史, 读项目历史, 读项目历史们 } from "./history-
 import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项目合并单, type 合并单一条 } from "../merge-actions";
 import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "./project-merge-undo";
+import SegTabs from "@/components/SegTabs";
 
 const 读不到话 = "没读到历史变更，请稍后再试";
 /** 只用来认「水合完了没有」（同 CustomersView 已水合）：入口上的「· 最近」是相对时间，按浏览器的钟算，服务端和首帧不画，免得水合对不上 */
@@ -92,23 +93,9 @@ function HistoryBody({ customerId, 摘要, 当前项目 }: Omit<Props, "客户�
   const [页签, set页签] = useState<"客户" | "项目">("客户");
   const [看过项目, set看过项目] = useState(false);
   const 切 = (t: "客户" | "项目") => { set页签(t); if (t === "项目") set看过项目(true); };
-  const 键 = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      const 到 = 页签 === "客户" ? "项目" : "客户";
-      切(到);
-      document.getElementById(`hist-tab-${到}`)?.focus();
-    }
-  };
   return (
     <div className="hist-body">
-      <div className="hist-seg" role="tablist" aria-label="历史变更分块" onKeyDown={键}>
-        {(["客户", "项目"] as const).map((t) => (
-          <button key={t} type="button" role="tab" id={`hist-tab-${t}`} aria-selected={页签 === t} aria-controls={`hist-panel-${t}`} tabIndex={页签 === t ? 0 : -1} onClick={() => 切(t)}>
-            {t}<span className="hist-seg-c">{t === "客户" ? 摘要.客户 : `${摘要.项目数} 个`}</span>
-          </button>
-        ))}
-      </div>
+      <SegTabs className="hist-seg" ariaLabel="历史变更分块" value={页签} onChange={切} options={(["客户", "项目"] as const).map((t) => ({ value: t, id: `hist-tab-${t}`, controls: `hist-panel-${t}`, label: <>{t}<span className="hist-seg-c">{t === "客户" ? 摘要.客户 : `${摘要.项目数} 个`}</span></> }))} />
       <div id="hist-panel-客户" role="tabpanel" aria-labelledby="hist-tab-客户" hidden={页签 !== "客户"} className="hist-panel">
         <CustomerPanel customerId={customerId} 有状态={摘要.状态} />
       </div>

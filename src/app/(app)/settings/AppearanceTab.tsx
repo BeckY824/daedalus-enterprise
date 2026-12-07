@@ -43,7 +43,7 @@ export default function AppearanceTab() {
         <div className="appr-h" id="appr-mode">明暗</div>
         <div className="appr-opts" role="radiogroup" aria-labelledby="appr-mode">
           {明暗表.map((x) => (
-            <button
+            <button data-set-id="appearance.theme"
               key={x.key}
               type="button"
               role="radio"

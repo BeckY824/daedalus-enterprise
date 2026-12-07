@@ -153,6 +153,8 @@ type Props<T> = {
    * 每格只占一行，放不下打省略号，悬停看全文（11-04 用户：「所有页面都是这样」，默认开）。
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
    */
+  /** 白色模块：整块（筛选条 + 表格 + 分页）放进一个白色圆角模块，外面是页面底色（12-07 客户页起；样式 .wmod，见 globals.css）。表格自己的线照旧 */
+  白底?: boolean;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -199,7 +201,7 @@ const 骨架格 = {
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -575,7 +577,7 @@ export default function DataList<T extends { id: string }>({
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
 
   return (
-    <div className={[单行 ? "list dl-one-line" : "list", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}>
+    <div className={[单行 ? "list dl-one-line" : "list", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，

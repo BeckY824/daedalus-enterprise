@@ -105,13 +105,13 @@ export default function OrgSyncCard() {
               <Space align="center" wrap>
                 <b>{s.名}</b>
                 {/* 凭据没填时打不开（服务端也拦），灰着并说缺什么；已经开着的照样能关（D9-1） */}
-                <Switch checked={s.开} disabled={!!忙 || (!s.开 && !s.凭据.齐了)} aria-label={`${s.名}通讯录同步`}
+                <Switch data-set-id="org.sync.switch" checked={s.开} disabled={!!忙 || (!s.开 && !s.凭据.齐了)} aria-label={`${s.名}通讯录同步`}
                   title={!s.开 && !s.凭据.齐了 ? `先在下面填好${s.名}的连接凭据再打开` : undefined}
                   onChange={(v) => void 跑(`on-${s.源}`, () => 设通讯录同步(s.源, v), v ? `${s.名}通讯录同步已打开，${s.间隔分钟 === 30 ? "每半小时" : "每小时"}一次` : `${s.名}通讯录同步已关掉`)} />
-                <Select size="small" style={{ width: 104 }} value={s.间隔分钟} options={间隔选项} disabled={!!忙} aria-label={`${s.名}同步频率`}
+                <Select data-set-id="org.sync.interval" size="small" style={{ width: 104 }} value={s.间隔分钟} options={间隔选项} disabled={!!忙} aria-label={`${s.名}同步频率`}
                   onChange={(v: 60 | 30) => void 跑(`gap-${s.源}`, () => 设通讯录间隔(s.源, v), `${s.名}通讯录改成${v === 30 ? "每半小时" : "每小时"}同步一次`)} />
                 {s.凭据.齐了 ? <Tag color="success">凭据已填</Tag> : <Tag color="warning">凭据没填</Tag>}
-                <Button size="small" loading={忙 === `sync-${s.源}`} disabled={!!忙 || !s.凭据.齐了 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 同步(s)}>立即同步</Button>
+                <Button data-set-id="org.sync.now" size="small" loading={忙 === `sync-${s.源}`} disabled={!!忙 || !s.凭据.齐了 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 同步(s)}>立即同步</Button>
               </Space>
 
               {s.上次 && (
@@ -141,12 +141,12 @@ export default function OrgSyncCard() {
                   return (
                     <label key={f.键} style={{ display: "grid", gap: 4 }}>
                       <span className="muted">{f.名}</span>
-                      {f.密 ? <Input.Password {...框} visibilityToggle={false} /> : <Input {...框} />}
+                      {f.密 ? <Input.Password data-set-id="org.sync.cred" {...框} visibilityToggle={false} /> : <Input {...框} />}
                     </label>
                   );
                 })}
                 <div>
-                  <Button disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button>
+                  <Button data-set-id="org.act.orgsynccard1" disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button>
                 </div>
               </div>
 
@@ -160,7 +160,7 @@ export default function OrgSyncCard() {
                   {s.职务们.map((职务) => (
                     <Space key={职务} style={{ justifyContent: "space-between", width: "100%" }}>
                       <span>{职务}</span>
-                      <Select size="small" style={{ width: 160 }} allowClear placeholder="不对" aria-label={`${职务} 对到的角色`}
+                      <Select data-set-id="org.sync.role_map" size="small" style={{ width: 160 }} allowClear placeholder="不对" aria-label={`${职务} 对到的角色`}
                         value={s.角色对照[职务]} options={数据.角色们} disabled={!!忙}
                         onChange={(v: string | undefined) => {
                           const 新 = { ...s.角色对照 } as Record<string, string>;

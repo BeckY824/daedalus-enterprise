@@ -84,10 +84,28 @@ it("C4-B（1366 中栏）：当前对话只浅蓝底、不加竖条，行内缩�
     // 别的行：平时没底色、⋯ 不显，悬停灰底 + ⋯ 出来
     const 别 = page.locator(".pane-chat .chat-row:not(.on)").nth(1);
     await page.mouse.move(1300, 800);
-    expect(await 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    // 不悬停不占位（12-07）：⋯ 整个不在布局里，标题 / 时间用满整行
+    expect(await 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).display)).toBe("none");
+    expect(await 别.locator(".chat-row-b").evaluate((e) => !e.hasAttribute("title"))).toBe(true);
     await 别.hover();
     await expect.poll(() => 别.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色(page, "--hover"));
     await expect.poll(() => 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    // 行内改名（12-07）：⋯ → 重命名 = 就地换成输入框；Esc 取消、回车保存
+    await 别.hover();
+    await 别.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    const 改 = 别.locator(".chat-row-edit");
+    await 改.waitFor();
+    await page.waitForTimeout(300);
+    expect(await 改.count()).toBe(1);
+    await 改.press("Escape");
+    await expect.poll(() => 别.locator(".chat-row-edit").count()).toBe(0);
+    await 别.hover();
+    await 别.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    await 别.locator(".chat-row-edit").fill("新名字");
+    await 别.locator(".chat-row-edit").press("Enter");
+    await expect.poll(() => 别.locator(".chat-row-edit").count()).toBe(0);
     // 组名 muted
     expect(await 样(page, ".chat-g-h", "color")).toBe(await page.evaluate(() => { const d = document.createElement("div"); d.style.color = "var(--text-muted)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
     // 同名带时间（HC-1）照旧

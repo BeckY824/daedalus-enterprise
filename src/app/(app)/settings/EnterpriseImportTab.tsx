@@ -90,7 +90,7 @@ export default function EnterpriseImportTab() {
   }, [有在同步, 载入]);
 
   if (出错 && !概况) {
-    return <Alert type="error" showIcon title="企业版导入没打开" description={出错} action={<Button size="small" onClick={() => void 载入()}>重试</Button>} />;
+    return <Alert type="error" showIcon title="企业版导入没打开" description={出错} action={<Button data-set-id="enterprise.act.enterpriseimporttab1" size="small" onClick={() => void 载入()}>重试</Button>} />;
   }
   if (!概况) return <Spin style={{ display: "block", margin: "48px auto" }} />;
 
@@ -170,7 +170,7 @@ export default function EnterpriseImportTab() {
     b.类型 === "sync" ? "同步" : b.类型 === "resolve" ? "冲突处理" : b.状态 === "preview" ? "试跑" : 首批.get(b.来源)?.id === b.id ? "首次导入" : "再次导入";
 
   const 批次表 = (
-    <Table<批次行>
+    <Table<批次行> data-set-id="enterprise.batches"
       rowKey="id"
       size="middle"
       // 窄窗口（800px 上下）横向滚，不把列压成一字一行
@@ -236,18 +236,18 @@ export default function EnterpriseImportTab() {
               case "preview":
                 return (
                   <Space size={8}>
-                    <Button size="small" onClick={() => void 看报告(b)}>看报告</Button>
+                    <Button data-set-id="enterprise.act.enterpriseimporttab2" size="small" onClick={() => void 看报告(b)}>看报告</Button>
                     <Popconfirm title="不要这次试跑了？" okText="不要了" onConfirm={() => void 丢(b)}>
                       <Button size="small" type="text" danger>丢掉</Button>
                     </Popconfirm>
                   </Space>
                 );
               case "applying":
-                return <Button size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 写(b)}>接着导入</Button>;
+                return <Button data-set-id="enterprise.act.enterpriseimporttab3" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 写(b)}>接着导入</Button>;
               case "done":
                 return (
                   <Space size={8}>
-                    {b.类型 === "full" && <Button size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
+                    {b.类型 === "full" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
                     <Popconfirm
                       title="整批撤回？"
                       description="这批新建的删掉（进回收站），更新过的还原成导入前。导入之后又被人改过的不动，撤完会列出来。之后还能恢复。"
@@ -260,7 +260,7 @@ export default function EnterpriseImportTab() {
                   </Space>
                 );
               case "reverting":
-                return <Button size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button>;
+                return <Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button>;
               case "reverted":
                 return (
                   <Popconfirm title="把撤回的恢复回来？" okText="恢复" onConfirm={() => void 恢复(b)}>
@@ -268,7 +268,7 @@ export default function EnterpriseImportTab() {
                   </Popconfirm>
                 );
               case "restoring":
-                return <Button size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button>;
+                return <Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button>;
               default:
                 return null;
             }
@@ -289,7 +289,7 @@ export default function EnterpriseImportTab() {
           label: "导入",
           children: 看 ? (
             <Space orientation="vertical" size={12} style={{ display: "flex" }}>
-              <Button type="link" style={{ padding: 0 }} onClick={() => set看(null)}>
+              <Button data-set-id="enterprise.act.enterpriseimporttab7" type="link" style={{ padding: 0 }} onClick={() => set看(null)}>
                 ← 返回
               </Button>
               <EnterpriseImportReport
@@ -362,7 +362,7 @@ function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: �
         title="从飞书 / 钉钉导出 Excel 传上来，先试跑出报告，看过再正式导入"
         description="客户、联系人、商机、跟进记录可以分几个文件一起传，也可以放在一个 Excel 的几个工作表里。AI 认列和清洗（重名、负责人对不上、阶段名不同），用的是你们自己在「AI 设置」里填的 Key；没填就只按规则认。每条记下原系统 ID，以后再导同一批只更新变了的。"
       />
-      <Upload.Dragger
+      <Upload.Dragger data-set-id="enterprise.upload"
         multiple
         accept=".xlsx,.csv"
         fileList={文件们}
@@ -376,7 +376,7 @@ function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: �
         <p className="ant-upload-text">点这里或把文件拖进来</p>
         <p className="ant-upload-hint">.xlsx / .csv，最多 10 个文件，合计 200 MB 以内</p>
       </Upload.Dragger>
-      <Button type="primary" disabled={!文件们.length || 视图中} title={视图中 ? 视图外部话 : undefined} loading={传} onClick={() => void 试跑()}>
+      <Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中} title={视图中 ? 视图外部话 : undefined} loading={传} onClick={() => void 试跑()}>
         {传 ? "读文件、认列、清洗中…" : "试跑"}
       </Button>
       {提示条}
@@ -453,14 +453,14 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
         description="原系统那边也改了同一条的，记在这里。选「采用原系统」会换成原系统的值（能整批撤回），选「保留我们」就不再提这几处。"
       />
       <Space wrap size={8}>
-        <Button disabled={!选.length || !!定} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
+        <Button data-set-id="enterprise.act.enterpriseimporttab9" disabled={!选.length || !!定} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
           采用原系统{选.length ? `（${选.length}）` : ""}
         </Button>
-        <Button disabled={!选.length || !!定} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
+        <Button data-set-id="enterprise.act.enterpriseimporttab10" disabled={!选.length || !!定} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
           保留我们{选.length ? `（${选.length}）` : ""}
         </Button>
       </Space>
-      <Table
+      <Table data-set-id="enterprise.source"
         rowKey="id"
         size="middle"
         loading={载}
@@ -575,13 +575,13 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     />
                   )}
                   <Space wrap size={8}>
-                    <Switch
+                    <Switch data-set-id="enterprise.map_switch"
                       checked={设置.开}
                       loading={忙 === `开-${源}`}
                       onChange={(v) => void 做(`开-${源}`, () => 改同步(源, { 开: v }))}
                     />
                     自动同步
-                    <Select
+                    <Select data-set-id="enterprise.map_select"
                       size="small"
                       style={{ width: 100 }}
                       value={设置.频率}
@@ -589,7 +589,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                       onChange={(v) => void 做(`频-${源}`, () => 改同步(源, { 频率: v }))}
                     />
                     {设置.频率 === "每晚" && (
-                      <Select
+                      <Select data-set-id="enterprise.map_select"
                         size="small"
                         style={{ width: 150 }}
                         value={设置.几点}
@@ -599,7 +599,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     )}
                   </Space>
                   <Space wrap size={8}>
-                    <Button
+                    <Button data-set-id="enterprise.act.enterpriseimporttab11"
                       size="small"
                       loading={!!拉着}
                       disabled={!!忙 || !!拉着 || 视图中}
@@ -611,7 +611,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     >
                       立即同步
                     </Button>
-                    <Button
+                    <Button data-set-id="enterprise.act.enterpriseimporttab12"
                       size="small"
                       loading={忙 === `全量-${源}`}
                       disabled={!!忙 || !!拉着 || 视图中 || !接好了}
@@ -668,7 +668,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
 
       <Card size="small" title="切换快照">
         {概况.快照们.length ? (
-          <Table
+          <Table data-set-id="enterprise.snapshot"
             rowKey="id"
             size="small"
             pagination={false}
@@ -682,7 +682,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                 title: "",
                 width: 90,
                 render: (_, s) => (
-                  <Button size="small" type="link" disabled={视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === `dl-${s.id}`} onClick={() => void 下载(s.id)}>
+                  <Button data-set-id="enterprise.act.enterpriseimporttab13" size="small" type="link" disabled={视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === `dl-${s.id}`} onClick={() => void 下载(s.id)}>
                     下载
                   </Button>
                 ),

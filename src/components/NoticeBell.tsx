@@ -17,6 +17,7 @@ import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
+import SegTabs from "@/components/SegTabs";
 
 /**
  * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
@@ -54,6 +55,14 @@ export function 多久以前(iso: string, 现在 = Date.now()): string {
   return businessDayjs(iso).format("M月D日");
 }
 
+/** 分组小标题：今天 / 昨天 / 更早（按业务时区的日历日比，现在由调用方注入，测试可固定） */
+export function 通知分组(iso: string, 现在 = Date.now()): "今天" | "昨天" | "更早" {
+  const 日 = businessDayjs(iso).format("YYYY-MM-DD");
+  const 今 = businessDayjs(现在).format("YYYY-MM-DD");
+  const 昨 = businessDayjs(现在).subtract(1, "day").format("YYYY-MM-DD");
+  return 日 >= 今 ? "今天" : 日 >= 昨 ? "昨天" : "更早";
+}
+
 /**
  * 初始未读：layout 不等这个数（11-26），可以是 Promise——铃铛先出，红数到了在流里填进角上（components/LateCount.tsx）。
  * 之后的数照旧是这里自己问的（每分钟、打开抽屉、点了已读），以那个为准
@@ -87,6 +96,9 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   const [开次, set开次] = useState(0);
   const [行们, set行们] = useState<通知行[] | null>(null);
   const [忙, set忙] = useState(false);
+  /** 顶上「全部 / 未读」；未读下点过的条目（已读了）仍留到关抽屉，免得点放弃 / 展开时那条突然消失 */
+  const [只看未读, set只看未读] = useState(false);
+  const [点过, set点过] = useState<ReadonlySet<string>>(() => new Set());
   const [展开的, set展开的] = useState<ReadonlySet<string>>(() => new Set());
   const 切展开 = (id: string) =>
     set展开的((原) => {
@@ -142,11 +154,13 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     set挂过(true);
     set开着(true);
     set开次((n) => n + 1);
+    set点过(new Set());
     void 拉();
   };
 
   const 点 = (r: 通知行) => {
     if (!r.read) {
+      set点过((原) => new Set(原).add(r.id));
       set行们((原) => 原?.map((x) => (x.id === r.id ? { ...x, read: true } : x)) ?? 原);
       set未读((n) => Math.max(0, (n ?? 0) - 1));
       标已读(r.id).then(set未读).catch(() => {});
@@ -202,6 +216,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     }
   };
 
+  const 显示行 = (行们 ?? []).filter((r) => !只看未读 || !r.read || 点过.has(r.id));
+
   /** 铃铛这颗钮（带角上红数）。初始数没到时同一颗钮、不带数，到了只多出角上那个红数，不挪位置 */
   const 钮 = (未读: number) => {
     const 说法 = 未读 > 0 ? `通知，${未读} 条未读` : "通知";
@@ -237,31 +253,38 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             }
             styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" }, body: { padding: 0 } }}
           >
+            <div className="notice-tabs">
+              <SegTabs ariaLabel="通知筛选" value={只看未读 ? "未读" : "全部"} onChange={(v) => set只看未读(v === "未读")} options={[{ value: "全部", label: "全部" }, { value: "未读", label: `未读${未读 > 0 ? ` ${未读}` : ""}` }]} />
+            </div>
             {行们 === null ? (
               <p className="notice-empty muted">正在读取…</p>
-            ) : 行们.length === 0 ? (
-              <p className="notice-empty muted">还没有通知</p>
+            ) : 显示行.length === 0 ? (
+              <p className="notice-empty muted">{只看未读 ? "没有未读通知" : "还没有通知"}</p>
             ) : (
               <ul key={开次} className="notice-list" aria-label="通知列表">
                 {/* 打开时条目从右边一点点依次落位（前 6 条错开，再往后同时到，不让人等）；减弱动态只淡入不位移 */}
                 <AnimatePresence initial={!少}>
-                  {行们.map((r, i) => (
+                  {显示行.map((r, i) => (
                     <motion.li
                       key={r.id}
                       initial={少 ? false : { opacity: 0, x: 10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: 少 ? 0 : 时长.base, ease: 曲线.ease, delay: 少 ? 0 : Math.min(i, 6) * 间隔 }}
                     >
+                      {(i === 0 || 通知分组(显示行[i - 1].createdAt) !== 通知分组(r.createdAt)) && (
+                        <div className="notice-g-h">{通知分组(r.createdAt)}</div>
+                      )}
                       <button type="button" className={`notice-item${r.read ? "" : " unread"}`} onClick={() => 点(r)} aria-label={`${r.read ? "" : "未读，"}${r.title}`}>
-                        <span className="notice-dot" aria-hidden="true" />
+                        <span className="notice-ic" aria-hidden="true">{r.kind.slice(0, 1)}</span>
                         <span className="notice-main">
-                          {/* 标题一行截断、正文两行截断：悬停看全文（11-03 C8-3 / B6-7，卡点编号常被截掉），同客户列表的 title 做法；
+                          {/* 标题一行截断（加粗）、正文两行截断，右上是相对时间；类型名在小圆图标里（首字），读屏听标题；
                               长的下面「展开全文」原地展开（B6-6），展开后不截、太长在框里滚 */}
-                          <span className="notice-title" title={r.title}>{r.title}</span>
-                          {r.body && (展开的.has(r.id) ? <span className="notice-body full">{r.body.trim()}</span> : <span className="notice-body" title={r.body}>{通知摘要(r.body)}</span>)}
-                          <span className="notice-meta">
-                            {r.kind} · {多久以前(r.createdAt)}
+                          <span className="notice-top">
+                            <span className="notice-title">{r.title}</span>
+                            <span className="notice-meta">{多久以前(r.createdAt)}</span>
+                            <span className="notice-dot" aria-hidden="true" />
                           </span>
+                          {r.body && (展开的.has(r.id) ? <span className="notice-body full">{r.body.trim()}</span> : <span className="notice-body">{通知摘要(r.body)}</span>)}
                         </span>
                       </button>
                       {r.放弃项目 && 放成[r.放弃项目] ? (

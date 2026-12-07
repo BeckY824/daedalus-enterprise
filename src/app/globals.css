@@ -123,7 +123,7 @@
 
   /* ---------- 骨架尺寸 ----------
      这几个数样式表和 lib/theme.ts 都要用，改一处不算改。 */
-  --rail-w: 220px;           /* 左栏，永远在。比例照 Claude 桌面端：窗口的两成出头 */
+  --rail-w: 192px;           /* 左栏，永远在。比例照 Claude 桌面端：窗口的两成出头 */
   --pane-w: 312px;           /* 中栏 */
   --caption-h: 36px;         /* Windows：系统画的最小化 / 最大化 / 关闭那条的高度，和 desktop/main.js 的 titleBarOverlay.height 一致 */
   --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
@@ -155,6 +155,18 @@
      阴影只给明亮（下面 .rail-on-bg 那条），暗黑用自己的 --nav-on-bg、不带阴影 */
   --nav-on-bg: var(--panel);
   --nav-on-fg: var(--ink);             /* 左栏当前项的字 */
+  /* ---------- 外壳配色（12-07 用户：导航栏和首页参考飞书桌面端消息页的颜色搭配，内容不变）----------
+     只管左栏、中栏（@pane 列表）、首页正文三处；暗黑在 dark.css 给同名变量 */
+  --shell-rail-bg: var(--shell-gap-bg);   /* 左栏底：和整页外层同一浅蓝灰，直接铺在底上（不另起白底、不加右边框） */
+  --shell-gap-bg: #eef1f6;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
+  --shell-nav-hover: color-mix(in srgb, var(--ink) 6%, transparent);   /* 左栏导航项悬停：浅灰 */
+  --shell-nav-on-bg: var(--panel);     /* 左栏选中项：比底色更亮的圆角块（飞书） */
+  --shell-nav-on-fg: var(--ink);     /* 左栏选中项的字和图标：主文字黑（飞书），未选中是次文字灰 */
+  --shell-pane-bg: var(--panel);       /* 中栏底：白 */
+  --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
+  --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
+  --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
+  --nav-h: 40px;                       /* 左栏一行的高 */
   --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
   /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Daedalus YaHei", "Microsoft YaHei", monospace;
@@ -461,7 +473,16 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-empty { margin: 0; padding: 32px 16px; text-align: center; }
 .notice-list { list-style: none; margin: 0; padding: 0; }
 .notice-list > li { border-bottom: 1px solid var(--line-soft); }
-.notice-item { display: flex; gap: 10px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
+.notice-list > li:last-child { border-bottom: 0; }
+/* 12-07 照飞书消息通知：顶上全部 / 未读，今天 / 昨天 / 更早分组小标题，每条 = 圆形类型图标 + 标题（粗）+ 右上时间 + 未读蓝点，条目间只有细分隔线 */
+.notice-tabs { display: flex; gap: var(--s1); padding: var(--s2) 16px; border-bottom: 1px solid var(--line-soft); }
+.notice-g-h { padding: var(--s3) 16px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.notice-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-bg); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); font-weight: 600; }
+.notice-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.notice-top .notice-title { flex: 1; min-width: 0; font-weight: 600; }
+.notice-top .notice-meta { flex: none; }
+.notice-top .notice-dot { margin-top: 0; }
+.notice-item { display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease); }
 .notice-item:hover { background: var(--row-hover); }
 .notice-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
@@ -469,20 +490,21 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-item.unread .notice-dot { background: var(--brand); }
 .notice-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .notice-title { color: var(--ink); font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.notice-item.unread .notice-title { font-weight: 600; }
+.notice-item.unread .notice-title { color: var(--ink); }
+.notice-item:not(.unread) .notice-title { color: var(--text-muted); }
 .notice-body { font-size: var(--fs-note); color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.notice-meta { font-size: var(--fs-min); color: var(--text-faint); white-space: nowrap; }
+.notice-meta { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
 /* 正文两行放不下时「展开全文」（11-03 B6-6）：展开后整段照原换行显示，太长在这一格里滚，不把抽屉撑成一条 */
 .notice-body.full { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
-.notice-more { display: block; margin: -6px 0 0; padding: 0 16px 10px 34px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.notice-more { display: block; margin: -6px 0 0; padding: 0 16px 10px 58px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
 /* 带「展开全文」的那条：悬停底色连着按钮一起铺，不让正文和按钮看着像两条 */
 .notice-list > li:has(.notice-more):hover { background: var(--row-hover); }
 .notice-more:hover { text-decoration: underline; }
 /* 铃铛里「放弃（豁免）」（11-21）：和标题对齐（左边让过蓝点），成了换成一句「已放弃，转给 X」；
    按钮和首页置顶条那两颗同一规格（large + 40 高，.home-giveup-btn），手机上好点 */
-.notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 34px; }
+.notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 58px; }
 .notice-giveup-btn { min-height: 40px; }
-.notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 34px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 58px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .notice-more:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .notice-item { transition: none; }
@@ -531,33 +553,6 @@ button.rail-upd.hot:hover { background: color-mix(in srgb, var(--brand) 16%, var
 .rail-meter.low .rail-meter-bar span { background: var(--warning); }
 .rail-meter.out .rail-meter-bar span { background: var(--danger); }
 .rail-meter.out .rail-meter-row b { color: var(--danger-text); }
-/* 侧栏底部的 AI 任务。问一句要十几秒，人会切走——切走之后总得有个地方
-   看得见它跑完没有。跑着的排在前面，答完的点一下就消掉 */
-/* ---------- 侧栏底部的 AI 任务：一条完成通知，不是一张单子（2026-09-19 改） ----------
-   原来是一个方块列表，最多四行、答完了还要人点一下才消失，于是它一直占着左下角。
-   现在一次只有一条：跑着时一段刻度来回扫（说不出百分比就别装，和更新药丸的 idle
-   同一个说法），答完变一行字、3 秒后自己淡出。要人做事的（失败、待确认）不会自己走。
-   见 components/AiTasks.tsx 和 lib/ai-task-bar.ts。 */
-.aitasks { margin-bottom: var(--s2); }
-.aitask { position: relative; display: block; width: 100%; padding: 6px 10px; border: 0; background: none;
-  text-align: left; cursor: pointer; border-radius: var(--r-ctl); color: var(--ink); overflow: hidden;
-  animation: aitask-in var(--t) var(--ease); }
-.aitask:hover { background: var(--hover); }
-.aitask-l { display: flex; align-items: center; gap: 6px; }
-.aitask-i { flex: none; display: flex; color: var(--text-muted); font-size: var(--fs-min); }
-.aitask-error .aitask-i { color: var(--danger); }
-.aitask-wait .aitask-i { color: var(--brand); }
-.aitask-done .aitask-i { color: var(--success); }
-.aitask-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
-/* 同时还有几条。只是个提示，不是入口——真要翻，首页那条对话列表本来就在 */
-.aitask-m { flex: none; font-size: var(--fs-min); color: var(--text-faint); }
-.aitask-s { flex: none; font-size: var(--fs-min); color: var(--text-muted); }
-/* 进度条贴着这一条的底边，2px。它是这一行的下沿，不是另加的一个部件 */
-.aitask-bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 999px;
-  background: color-mix(in srgb, var(--brand) 16%, transparent); overflow: hidden; }
-.aitask-bar::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 34%;
-  border-radius: 999px; background: var(--brand); animation: aitask-sweep 1.4s ease-in-out infinite; }
-@keyframes aitask-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
 @keyframes aitask-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* 桌面端的更新按钮：壳后台下完了才出现，一条，点了就重启装。下载中是灰的只读文字 */
@@ -722,7 +717,6 @@ body.rail-resizing { cursor: col-resize; user-select: none; }
 .rail-item:hover { background: var(--hover); color: var(--ink); }
 .rail-item.on { color: var(--nav-on-fg); }
 /* 左栏底部「问一句 ⌘J」：AI 面板收着时的入口，长得和导航项一样，只是个按钮 */
-.rail-ask { border: 0; background: none; width: 100%; font: inherit; cursor: pointer; text-align: left; }
 .rail-ask-k { margin-left: auto; font-size: var(--fs-min); color: var(--text-faint); }
 /* 选中的底色是一块会滑动的层（AppShell 里的 layoutId），压在图标和字下面 */
 .rail-on-bg { position: absolute; inset: 0; border-radius: var(--r-card); background: var(--nav-on-bg); z-index: 0; }
@@ -752,11 +746,6 @@ body.rail-resizing .shell .rail { transition: none; }
 /* 要跟的红数挂到图标右上角，不占一行 */
 .rail-mini .rail-count { position: absolute; top: 2px; right: 0; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; }
 .rail-mini .rail-account { flex-direction: column; gap: 0; }
-/* AI 任务那一条只剩一枚图标（AiTasks 窄），居中；进度线照旧在底下扫 */
-.rail-mini .aitask { padding-left: 0; padding-right: 0; }
-.rail-mini .aitask-l { justify-content: center; }
-.rail-mini .aitask-i { font-size: var(--ic); }
-.rail-mini .aitask-bar { left: 6px; right: 6px; }
 @media (prefers-reduced-motion: reduce) { .shell.rail-anim .rail { transition: none; } }
 /* 数字摆在行尾，不要挤在图标和文字中间 */
 .rail-user { border: 0; background: none; padding: 10px 12px; margin-top: 6px; cursor: pointer; border-radius: var(--r-card); line-height: 0; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
@@ -865,10 +854,12 @@ body.rail-resizing .shell .rail { transition: none; }
 .chat-row-m { flex: none; width: 22px; height: 22px; border: 0; background: none; border-radius: var(--r-ctl); color: var(--text-faint);
   cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
   display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-min); }
-.chat-row:hover .chat-row-m, .chat-row.on .chat-row-m { opacity: 1; }
+.chat-row:hover .chat-row-m, .chat-row-m.ant-dropdown-open { opacity: 1; }
 .chat-row-m:hover { color: var(--ink); }
 /* 键盘走到它时必须看得见——opacity:0 的东西拿到焦点却不显形，等于焦点消失了 */
 .chat-row-m:focus-visible { opacity: 1; }
+/* 不悬停不占位：⋯ 平时不占宽，标题、时间用满整行；悬停 / 键盘聚焦 / 菜单开着才出现 */
+@media (hover: hover) { .chat-row-m:not(:focus-visible):not(.ant-dropdown-open) { display: none; } .chat-row:hover .chat-row-m { display: inline-flex; } }
 /* 名单的一行。220 宽里「头像 + 名字 + 状态标签 + 时间」挤在一行会把名字压成竖排，
    所以拆两行：上面是名字和时间，下面是状态和最近那一句。 */
 .roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-card); color: var(--ink); }
@@ -901,10 +892,6 @@ body.rail-resizing .shell .rail { transition: none; }
 .roster-stage { flex: none; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-faint); }
 /* 名单顶上的页签：全部 / 我的 / 本周要跟 */
 .roster-tabs { display: flex; gap: 4px; padding: 0 var(--s3) var(--s2); }
-.roster-tab { padding: 4px 10px; border: 0; border-radius: var(--r-ctl); background: none; font: inherit; font-size: var(--fs-note); color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.roster-tab:hover { color: var(--ink); }
-.roster-tab.on { background: var(--panel); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent); }
-.roster-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .pane-kbd { flex: none; font-size: var(--fs-min); color: var(--text-faint); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 4px; line-height: 16px; }
 /* 收成抽屉时，里面那套样式原样复用 */
 .pane-drawer .pane-h { border-bottom: 0; }
@@ -2435,13 +2422,7 @@ button.ais-hd-b { cursor: pointer; }
    只打了字没发、点「新对话」回到空白：卡照摆（.cli-empty 只看这段对话有没有问过） */
 .cli:not(.cli-empty) .cli-ck-g { grid-template-columns: minmax(0, 1fr); }
 .cli:not(.cli-empty) .home-cards { display: none; }
-/* 设计语言 HC-5（P-界面-60，用户 11-23 选 C）：这一格宽 ≥1340（Win 1080p 缩放 100% 的 1920、2560，对话列表开 / 收都算）时问过之后卡不收，
-   和问之前同一个 2:1 骨架——宽屏推翻上面 10-31 那条，右边被卡占着、不会空一大片；对话列 760 照旧居中于框（--chat-col）。
-   更窄（Mac 1440、Win 125% 的 1536）照上面收起。量的是 .cli-ck 这一格（inline-size 容器），跨门槛时卡栏直接出现 / 消失，不做动效 */
-@container (min-width: 1340px) {
-  .cli:not(.cli-empty) .cli-ck-g { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .cli:not(.cli-empty) .home-cards { display: flex; }
-}
+/* 12-07 用户：开始聊天之后右侧四张卡任何宽度都不显示（原 HC-5「格宽 ≥1340 不收」作废，容器查询删了）；是否摆出由 HomeChat 的 显示指标列 定，上面两条是同口径兜底 */
 /* 左边对话套一个外框（10-31 首页改版）：边框、圆角、底色和右边指标卡同一套。还没问：问候在框左上，下面「欢迎使用 {产品名}」、
    三条示例各占一行，输入框贴框底、宽 = 框宽减左右留白；问过之后卡收起、框铺满这一格，框里上面是对话、底下是输入框。
    只有驾驶舱带 .cli-frame（HomeChat 外框），团队版 / 非项目模式首页、右侧 AI 面板都不受影响 */
@@ -2507,8 +2488,22 @@ button.ais-hd-b { cursor: pointer; }
 .cli-turn-gone-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes cli-gone-in { from { opacity: 0; } to { opacity: 1; } }
 /* 一轮：右侧你的话（气泡），下面是过程、回答、卡片、底栏 */
-.cli-user { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.cli-bubble { max-width: 78%; padding: 9px 14px; background: var(--hover); border-radius: var(--r-pop); color: var(--ink); white-space: pre-wrap; line-height: 1.6; }
+/* 你的话（飞书式）：右侧浅蓝气泡 + 右边你的头像（同左栏账号行的 UserAvatar），气泡左边是已读小勾 */
+.cli-user { display: flex; justify-content: flex-end; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.cli-bubble { max-width: 80%; padding: 9px 14px; background: var(--brand-bg); border-radius: var(--r-pop); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 22px; }
+.cli-user > .user-avatar { margin-top: 0; }
+.cli-read { flex: none; align-self: flex-end; display: inline-flex; font-size: var(--ic); line-height: 1; color: var(--text-muted); margin-bottom: 8px; }
+.cli-read-fail { color: var(--danger); }
+.cli-read-wait .anticon { animation: cli-read-spin 1s linear infinite; }
+@keyframes cli-read-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cli-read-wait .anticon { animation: none; } }
+/* 助手的话（飞书式）：左边「X³」圆头像（主色底白字，和你的头像同大），右边浅灰圆角气泡，里面是过程、回答、卡片、底栏 */
+.cli-ai { display: flex; align-items: flex-start; gap: 10px; }
+.cli-ai-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--on-ink); font-size: var(--fs-note); font-weight: 600; letter-spacing: -0.3px; line-height: 1; user-select: none; }
+.cli-ai-bub { flex: 0 1 auto; min-width: 0; max-width: 80%; padding: 10px 14px 10px 8px; background: var(--hover); border-radius: var(--r-pop); }
+.cli-ai-bub > :first-child { margin-top: 0; }
+.cli-narrow .cli-ai-bub { max-width: calc(100% - 46px); }
+.cli-narrow :is(.cli-ai-av, .cli-user > .user-avatar) { width: 28px; height: 28px; font-size: var(--fs-min); }
 /* 过程折成一句：答完后默认只留这一行，点开看每一步 */
 .cli-dot-idle { background: var(--field-line); }
 /* 打断：一行灰字，不是报错 */
@@ -3413,28 +3408,9 @@ button.ais-hd-b { cursor: pointer; }
 /* ---------- 设置：左目录 ----------
    五项里有两项只有管理员看得到，横着排页签时两种人看到的宽度都不一样；
    竖着排还能给每项留一句说明——只有名字的话，「业务配置」是个谜。 */
-/* max-width：直接打开 /settings 是整页，外接屏上表单 380 宽、白卡片却拉满一千多；和浮层（.setm-box 1040）一样宽 */
+/* max-width：直接打开 /settings 是整页，外接屏上表单 380 宽、白卡片却拉满一千多 */
 .set { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s5); align-items: start; max-width: 1040px; }
 .set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--s4); }
-/* ── 设置浮层 ──────────────────────────────────────────
-   设置不是一页，是一层：盖在你正看的东西上面，关掉回到原处。
-   照 Claude / Codex 桌面端那样。装它的是拦截路由，地址仍然是 /settings。 */
-.setm { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: center; justify-content: center;
-  padding: 40px 24px; background: rgba(17, 24, 39, 0.28); }
-/* **高度是定的，不是跟着内容长的**：原来切到「业务配置」「桌面端」这种长栏时，
-   整层会当场蹿高一截——人看到的是"弹窗自己放大了"。窗口就该是一个固定的框，
-   内容多了在框里滚。760 是这个框的上限，小窗口时让出上下各 40。 */
-.setm-box { position: relative; width: min(1040px, 100%); height: min(760px, calc(100vh - 80px));
-  display: flex; flex-direction: column; background: var(--page-bg); border: 1px solid var(--line);
-  border-radius: 14px; box-shadow: 0 24px 60px rgba(17, 24, 39, 0.18); overflow: hidden; }
-.setm-scroll { overflow: auto; padding: var(--s5); }
-.setm-x { position: absolute; top: 14px; right: 14px; z-index: 1; width: 32px; height: 32px; border: 0; border-radius: 8px;
-  background: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
-.setm-x:hover { background: var(--hover); color: var(--ink); }
-.setm-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-/* 浮层里不再重复画一遍页头的大标题——它自己就有身份（aria-label + 那个关闭键） */
-.setm-scroll .page-head { margin-bottom: var(--s4); }
 
 /* 设置里的搜索框。项数到八个之后，「我知道那个开关叫什么、但不知道在哪一栏」才是最常见的一次来访 */
 .set-search { width: 100%; margin-bottom: 10px; padding: 7px 10px; font: inherit; font-size: var(--fs-note);
@@ -3459,6 +3435,8 @@ button.ais-hd-b { cursor: pointer; }
 .set-nav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
 /* 卡片改进（11-23）页面底改白以后，白块（--nav-on-bg）压在白底上看不出选中的是哪栏：浅色下改铺 --hover 浅灰；暗黑的 --nav-on-bg 是品牌浅底，本来就认得出，不动 */
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
+/* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
+.set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
 .set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
@@ -3471,11 +3449,6 @@ button.ais-hd-b { cursor: pointer; }
   /* 窄屏下目录压到正文上面，**仍然是单列**——横过来会变成一排挤不下的页签 */
   .set { grid-template-columns: minmax(0, 1fr); }
   .set-nav { position: static; }
-  /* 手机上浮层铺满（11-21 用户截图：390 宽时浮层四周留白 + 滚动区 + 白卡 + antd 卡片层层内边距，组织规则说明挤成 150 宽一窄列）：
-     浮层不再四周留 24px，滚动区、白卡、卡片内边距都收一档 */
-  .setm { padding: 0; }
-  .setm-box { width: 100%; height: 100%; border-radius: 0; border: 0; }
-  .setm-scroll { padding: var(--s4) var(--s3); }
   .set-body { padding: var(--s3); }
   .set-body .ant-card-head { padding: 0 var(--s3); }
   .set-body .ant-card-body { padding: var(--s3); }
@@ -3612,7 +3585,7 @@ button.ais-hd-b { cursor: pointer; }
    它们按下去只变底色。 */
 .press, .rail-item, .rail-fb, .pane-ib, .pane-chip, .rec-chip, .cli-tool, .cli-send, .cli-ic,
 .cli-q, .cli-sugg, .cli-cmd, .mp-btn, .prop-ok, .prop-no, .bill-plan, .set-nav-i, .cmdk-row,
-.setm-x, .list-sel-x, .plan-switch, .rail-user {
+.list-sel-x, .plan-switch, .rail-user {
   transition:
     scale var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease),
@@ -3627,13 +3600,13 @@ button.ais-hd-b { cursor: pointer; }
    **这一条必须在下面那几条 :active 前面**：同样的选择器分量，后写的赢——按下那一档（--t-press）要压过它 */
 .press:hover, .rail-item:hover, .rail-fb:hover, .pane-ib:hover, .pane-chip:hover, .rec-chip:hover, .cli-tool:hover, .cli-send:hover, .cli-ic:hover,
 .cli-q:hover, .cli-sugg:hover, .cli-cmd:hover, .mp-btn:hover, .prop-ok:hover, .prop-no:hover, .bill-plan:hover, .set-nav-i:hover, .cmdk-row:hover,
-.setm-x:hover, .list-sel-x:hover, .plan-switch:hover, .rail-user:hover {
+.list-sel-x:hover, .plan-switch:hover, .rail-user:hover {
   transition-duration: var(--t-fast), var(--t-fast), 0s, 0s, 0s, var(--t-fast);
 }
 .press:active, .rail-fb:active, .pane-ib:active, .pane-chip:active, .rec-chip:active,
 .cli-tool:active, .cli-send:active, .cli-ic:active, .cli-q:active, .cli-sugg:active,
 .cli-cmd:active, .mp-btn:active, .prop-ok:not(:disabled):active, .prop-no:active,
-.setm-x:active, .list-sel-x:active, .plan-switch:active, .rail-up:not(.busy):active {
+.list-sel-x:active, .plan-switch:active, .rail-up:not(.busy):active {
   scale: 0.92;
   transition-duration: var(--t-press);
 }
@@ -3647,10 +3620,10 @@ button.ais-hd-b { cursor: pointer; }
 }
 /* 图标自己再涨一点点：指上去它是活的，但整块底色不必跟着变重 */
 .rail-fb:hover > svg, .pane-ib:hover > .anticon, .cli-tool:hover > .anticon,
-.cli-ic:hover > .anticon, .setm-x:hover > .anticon, .rail-item:hover > .anticon {
+.cli-ic:hover > .anticon, .rail-item:hover > .anticon {
   scale: 1.08;
 }
-.rail-fb > svg, .pane-ib > .anticon, .cli-tool > .anticon, .cli-ic > .anticon, .setm-x > .anticon,
+.rail-fb > svg, .pane-ib > .anticon, .cli-tool > .anticon, .cli-ic > .anticon,
 .rail-item > .anticon {
   transition: scale var(--t) var(--ease);
 }
@@ -4202,9 +4175,6 @@ button.ais-hd-b { cursor: pointer; }
 .dock-body { overflow-y: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  /* 来回扫的那一段刻度是位移。时长归零之后它会停在起点（看着像没进度条），
-     所以直接换成一条静止的满格——「在跑」这件事由那行「正在想…」说，不靠它动。 */
-  .aitask-bar::after { width: 100%; animation: none !important; transform: none !important; }
   /* 等 AI 那一行：光不走（时长归零会让它停在半截，那一截字是彩色的），直接回到普通字色；
      点外那圈晕整个不要。「在跑」由那句话和秒数说，不靠它动 */
   .aiw-shine { animation: none !important; background: none !important; color: var(--ink-soft) !important; }
@@ -4422,6 +4392,36 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .team-dept-members { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
 .team-dept-members li { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .team-dept-members li > b { min-width: 72px; }
+/* 成员与部门：左部门树 + 右一张成员表 + 勾选批量条（设置页单 3） */
+.member-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.member-main { min-width: 0; }
+.member-tree .team-dept-row { flex-wrap: wrap; }
+.member-tree .team-dept-edit { flex: 1 0 100%; }
+.member-tree-item { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.member-tree-item.is-on { background: var(--row-hover); font-weight: 600; }
+.member-tree-note { margin: 0 0 var(--s2); }
+.member-tree-n { margin-left: auto; color: var(--text-muted); flex: none; }
+.team-dept-lv-2 { padding-left: 20px; }
+.team-dept-lv-3 { padding-left: 40px; }
+.member-tree .team-dept-row > .member-tree-item { flex: 1 1 100px; }
+.member-tree-new { width: 100%; margin-top: var(--s2); }
+.member-tree-sel { display: flex; gap: var(--s2); align-items: center; }
+.member-tree-sel .ant-select { flex: 1; min-width: 0; }
+.member-name-btn { border: 0; background: transparent; padding: 0; cursor: pointer; max-width: 100%; text-align: left; }
+.member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-tag-flush { margin: 0; }
+.member-table-one .ant-table-row { cursor: pointer; }
+.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
+.member-batch-sel { min-width: 120px; }
+.member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form label { display: flex; flex-direction: column; gap: 4px; }
+.member-drawer-flags { display: flex; gap: var(--s2); }
+.member-drawer-foot { display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (max-width: 767px) {
+  .member-split { grid-template-columns: minmax(0, 1fr); }
+}
+
 .org-field-perm { border-collapse: collapse; }
 .org-field-perm th, .org-field-perm td { padding: 4px 6px; text-align: left; white-space: nowrap; }
 .org-field-perm thead th { font-weight: 600; }
@@ -4509,7 +4509,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 }
 /* 设置页大卡（.set-body）里再套的卡（antd 卡片、开关总览 / 开关卡）：两层都是 --field-line + 影会出两道深线（11-23 审查）——
    里层退回行线 --line、不带影，大卡外框照旧 --card-line；定位高亮（.set-hit 蓝框 / 减弱动态下的光圈）不让 */
-.set-body :is(.ant-card.ant-card-bordered, .sw-ov, .sw-card):not(.set-hit) { border-color: var(--line); box-shadow: none; }
+.set-body :is(.ant-card.ant-card-bordered):not(.set-hit) { border-color: var(--line); box-shadow: none; }
 
 /* ---------- 浮层：弹窗、抽屉、下拉、气泡、选择框面板，同一个阴影、圆角 14（圆角在 lib/theme.ts） ----------
    弹窗外壳 antd 6 叫 .ant-modal-container（5 里叫 -content），两个都认——原来只写了 -content，弹窗这一项一直没吃到 */
@@ -5803,7 +5803,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 :root:root .pane-sheet .pane-h { height: 52px; padding-right: 4px; }
 :root:root .pane-sheet .pane-ib { width: var(--hit-touch); height: var(--hit-touch); }
 :root:root .pane-sheet .pane-ib:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-:root:root .pane-sheet .roster-tab { height: 36px; padding: 0 12px; }
+:root:root .pane-sheet .roster-tabs .seg-pill-i { height: 36px; padding: 0 12px; }
 :root:root .pane-sheet .pane-search { height: 40px; }
 :root:root .pane-sheet .roster-row { padding-block: 10px; }
 :root:root .pane-sheet .pane-rows { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -6634,7 +6634,7 @@ button.proj-miss-chip { cursor: pointer; }
    只首页驾驶舱问过之后（HomeChat 给 .cli 加 .cli-paper）；右侧 AI 面板（窄）照旧
    ===================================================================== */
 /* C2-A：对话列。问句、回答、输入框同宽同边，在框里左右居中；框本身仍从和别的页同一左边缘开始 */
-:root:root { --chat-col: 760px; }
+:root:root { --chat-col: 100%; --chat-pad: clamp(16px, 3cqw, 96px); }  /* 对话区左右留白按宽度的 3% 等比（最小 16），消息列和输入框同宽同线；宽屏内容铺开不再封顶 760 */
 /* C0-A：一张纸——页面不滚，框 = 视口高减上下各 24，四边一律 --s5（原来上 22 / 下 78、1024 上 54） */
 @media (min-width: 768px) {
   :root:root .main:has(.cli-paper) { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: var(--s5) !important; }
@@ -6649,13 +6649,13 @@ button.proj-miss-chip { cursor: pointer; }
 /* 对话在框里滚；只有一轮时从顶上排（原 H-新16：短答不再贴着框底、上面空一大块）。size 容器：刚发那一轮按框高留空（100cqh = 去掉底边留白的可见高） */
 :root:root .cli-paper .cli-log {
   flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin;
-  justify-content: flex-start; padding: 0 var(--s5) var(--s4); container-type: size;
+  justify-content: flex-start; padding: 0 var(--chat-pad) var(--s4); container-type: size;
 }
 :root:root .cli-paper .cli-log > * { flex: none; width: 100%; max-width: var(--chat-col); margin-inline: auto; }
 /* C12-A：发出去的那一问顶到框顶，下面留出一框高的空、回答往下长（ChatGPT / Claude 的做法）；再发一问，上一轮的空收回 */
 /* 只给最后一轮留（后面只剩 TurnLog 末尾那个空 div）：中间某一轮点了重新回答，下面本来就有内容能把它顶到框顶，不在两轮之间空出一框高 */
 :root:root .cli-paper .cli-log > .cli-turn-new:nth-last-child(2) { min-height: 100cqh; }
-:root:root .cli-paper .cli-composer-sticky { position: static; flex: none; background: none; padding: var(--s2) var(--s5) var(--s5); }
+:root:root .cli-paper .cli-composer-sticky { position: static; flex: none; background: none; padding: var(--s2) var(--chat-pad) var(--s5); }
 :root:root .cli-paper .cli-composer > * { max-width: var(--chat-col); margin-inline: auto; }
 
 /* C1-A：框头一行。左「显示对话列表」（列表不在时）、标题（点了改名）；右「待办 N」、「新建对话」（列表不在时）、⋯。
@@ -6837,8 +6837,7 @@ button.proj-miss-chip { cursor: pointer; }
 /* C6-A 一条左边线：步骤条、正文、表格、确认卡、涉及客户、追问、操作行都从同一处起，不再各缩 16–20 */
 :root:root .cli-a { padding-left: 0; font-size: var(--fs-body); line-height: 1.7; }
 :root:root :is(.cli-stopped, .cli-err, .cli-next) { padding-left: 0; }
-:root:root .cli-turn > .prop-list { margin-left: 0; }
-:root:root .cli-bubble { max-width: 75%; }
+:root:root .cli-turn .prop-list { margin-left: 0; }
 /* 表格：细线、表头 muted、数字列右对齐等宽（Markdown.tsx 给 .md-num）、宽了在表格里横滑 */
 :root:root .cli-a .md-tw { max-width: 100%; overflow-x: auto; margin: var(--s2) 0 var(--s3); }
 :root:root .cli-a .md-table { font-size: var(--fs-note); line-height: 1.5; }
@@ -6869,16 +6868,15 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .ais-stopped .ais-tt { color: var(--text-muted); }
 :root:root .ais-compact .ais-hd-b { padding-block: 2px; }
 /* 左栏 AI 任务：人自己点停的那条（「已停下」）灰图标 */
-:root:root .aitask-stopped .aitask-i { color: var(--text-faint); }
 
 /* C8-A 操作行：和正文同一条左边线（图标在 28 的钮里居中，钮往左挪半个空），时间在末尾；
    最后一轮常显，之前的悬停 / 键盘聚焦 / 菜单开着才出；触屏常显、钮 44 */
 :root:root .cli-bar { padding-left: 0; margin-left: -7px; }
 :root:root .cli-bar-t { color: var(--text-muted); }
 @media (hover: hover) {
-  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)) > .cli-bar { opacity: 0; transition: opacity var(--t-leave) var(--ease); }
-  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)):is(:hover, :focus-within) > .cli-bar,
-  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)) > .cli-bar:has(.ant-dropdown-open) { opacity: 1; transition-duration: var(--t-fast); }
+  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)) .cli-bar { opacity: 0; transition: opacity var(--t-leave) var(--ease); }
+  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)):is(:hover, :focus-within) .cli-bar,
+  :root:root .cli-turn:has(~ .cli-turn:not(.cli-turn-gone)) .cli-bar:has(.ant-dropdown-open) { opacity: 1; transition-duration: var(--t-fast); }
 }
 /* 触屏（hover: none）或 ≤767：操作行钮、步骤条展开钮、「重新回答 / 重试」点击区都 ≥ --hit-touch（#420 审查挡合 2）。
    操作行钮本来就常显，撑大后图标仍居中，整行往左挪半个空保持同一条左边线；
@@ -7309,3 +7307,92 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-section { min-width: 0; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 外壳配色（12-07 参考飞书桌面端消息页；变量见 :root 的 --shell-*，暗黑见 dark.css）----------
+   左栏直接铺在整页浅蓝灰底上（无右边框）；首页的对话列表和对话区是两块同圆角、无描边的白卡，外边距和两卡之间的缝同为 --shell-card-gap。
+   手机顶栏（.m-top）不在这一档 */
+:root:root .rail { --ic: 18px; /* 左栏图标 18px（飞书） */ background: var(--shell-rail-bg); border-right: 0; --nav-on-bg: var(--shell-nav-on-bg); --nav-on-fg: var(--shell-nav-on-fg); }
+:root:root .rail :is(.rail-item, .rail-on-bg, .rail-fav-i) { border-radius: var(--r-ctl); }
+:root:root .rail .rail-item { min-height: var(--nav-h); padding-block: 0; gap: 10px; }
+:root:root .rail .rail-item:not(.on) { color: var(--text-muted); }
+:root:root .rail .rail-item > .anticon { font-size: var(--ic); color: var(--text-muted); }
+:root:root .rail .rail-item.on > .anticon { color: var(--nav-on-fg); }
+:root:root .rail .rail-item b, :root:root .rail .rail-more .rail-item b { font-size: var(--fs-section); font-weight: 400; letter-spacing: 0; }
+:root:root .rail .rail-item.on b { font-weight: 600; }
+:root:root .rail .rail-fav-i { min-height: var(--nav-h); padding-block: 0; font-size: var(--fs-section); color: var(--text-muted); }
+:root:root .rail .rail-fav-i:hover { color: var(--ink); }
+:root:root .rail .rail-fav-i.on { font-weight: 600; color: var(--nav-on-fg); }
+:root:root .rail .rail-fav-h { font-size: var(--fs-note); color: var(--text-muted); }
+:root:root .rail .rail-search { font-size: var(--fs-section); background: var(--shell-nav-hover); border-color: transparent; color: var(--text-muted); }
+:root:root .rail .rail-user b { font-size: var(--fs-section); font-weight: 400; color: var(--text-muted); }
+:root:root .rail .rail-user:hover b { color: var(--ink); }
+:root:root .rail .rail-item:has(> .nav-pend), :root:root .rail .rail-item:has(> .nav-pend) > .anticon { color: var(--nav-on-fg); }
+:root:root .rail .rail-item:not(:has(> .nav-pend)):hover { background: var(--shell-nav-hover); color: var(--ink); }
+:root:root .rail .rail-item:not(.on):hover > .anticon { color: var(--ink); }
+:root:root:not([data-mode="dark"]) .rail :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) { box-shadow: none; }
+:root:root .pane { background: var(--shell-pane-bg); --nav-on-bg: var(--shell-pane-on-bg); }
+:root:root .pane .chat-row.on, :root:root .pane .chat-row.on:hover { background: var(--shell-pane-on-bg); }
+/* 首页：整页浅底，对话列表和对话区各一块白色圆角卡片（同圆角、无描边、同样的外边距和缝）。只首页驾驶舱，别的页照旧铺满 */
+:root:root .shell:has(.cli-ck) { background: var(--shell-gap-bg); }
+:root:root .shell:has(.cli-ck) > .main { margin: var(--shell-card-gap); background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+:root:root .shell:has(.cli-ck) > .main:has(.cli-paper) { height: calc(100dvh - 2 * var(--shell-card-gap)); }
+:root:root .shell:has(.cli-ck) > .pane-chat { margin: var(--shell-card-gap) 0 var(--shell-card-gap) var(--shell-card-gap); top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); border: 0; border-radius: var(--r-pop); overflow: hidden; background: var(--shell-card-bg); }
+:root:root .shell:has(.cli-ck):has(> .pane-chat) > .main { margin-left: var(--shell-card-gap); }
+/* 对话区里不再有第二层框：框内的白底、描边、圆角都去掉，只剩外面那块白卡；输入框自己的圆角描边照旧 */
+:root:root .cli-ck .cli-frame { border: 0; border-radius: 0; background: none; }
+
+/* ---------- 对话区照飞书（12-07）：对话区就是那张白卡，没有内层大框 ----------
+   顶上一行会话标题（左对齐、16px 加粗）+ 贯通的细分隔线，固定不随消息滚；气泡里的操作行 / 出错行去掉左缩进；输入框一个圆角描边框、圆角同卡片 */
+:root:root .cli-paper .cli-head { box-sizing: border-box; padding-inline: var(--chat-pad); border-bottom: 1px solid var(--line-soft); }
+:root:root .cli-paper .cli-head-t { font-size: var(--fs-section); font-weight: 600; }
+:root:root .cli-ai-bub .ais-error { background: none; border: 0; padding: 0; }
+:root:root .cli-ai-bub .ais-error .ais-tt { font-size: var(--fs-note); color: var(--danger-text); }
+
+/* 对话列表行内改名（12-07）：就地换成输入框，回车保存、Esc / 失焦取消；不弹框 */
+:root:root .chat-row-edit { flex: 1; min-width: 0; height: 26px; margin: 0 var(--s1); padding: 0 var(--s2); border: 1px solid var(--brand); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; outline: none; }
+:root:root .chat-row:has(.chat-row-edit) { flex-wrap: wrap; }
+:root:root .chat-row:has(.chat-row-edit) .home-rename-err { flex-basis: 100%; margin: 0 var(--s2) var(--s1); }
+
+
+/* ---------- 圆角滑块分段切换（12-07 用户：全站分段切换统一这一种，「我负责的 / 我参与的」那类方角框都换成它）----------
+   外槽：--hover 浅灰底、胶囊（--r-tag）、内边距 2px。选中滑块：纯白（--panel）胶囊 + --shadow-card 柔影（规范里的 0 2px 8px 没有同档，取最近的 --shadow-card），transform 滑动。
+   文字：选中 = --ink 加粗，未选中 = --ink-soft；每项 inline-flex + 居中 + line-height 1。
+   两种来源同一外观：antd Segmented（.ant-segmented，全站 Segmented 都吃这一段）、自己画的 SegTabs（.seg-pill，role=tablist）。
+   别的页面要分段切换：用 antd Segmented 或 components/SegTabs，不要再自己写方角按钮组。 */
+:root:root :is(.ant-segmented, .seg-pill) { border-radius: var(--r-tag); }
+:root:root .ant-segmented { padding: 2px; background: var(--hover); }
+:root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item, .ant-segmented-item-selected) { border-radius: var(--r-tag); }
+:root:root .ant-segmented .ant-segmented-thumb { background: var(--panel); box-shadow: var(--shadow-card); }
+:root:root .ant-segmented .ant-segmented-item-selected { background: transparent; box-shadow: none; }
+:root:root .ant-segmented .ant-segmented-item-label { display: flex; align-items: center; justify-content: center; line-height: 1; }
+:root:root .ant-segmented .ant-segmented-item-selected .ant-segmented-item-label { color: var(--ink); font-weight: 600; }
+.seg-pill { position: relative; display: inline-flex; align-items: center; gap: 0; padding: 2px; background: var(--hover); max-width: 100%; box-sizing: border-box; }
+.seg-pill-thumb { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: var(--r-tag); background: var(--panel); box-shadow: var(--shadow-card); width: 0; pointer-events: none; }
+.seg-pill-thumb[data-ready] { transition: transform var(--t) var(--ease), width var(--t) var(--ease); }
+.seg-pill-i { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--ctl-h-sm); padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: none; color: var(--ink-soft); font: inherit; font-size: var(--fs-note); line-height: 1; white-space: nowrap; cursor: pointer; }
+.seg-pill-i[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.seg-pill-i:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.seg-pill-i:hover:not([aria-selected="true"]) { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none !important; } }
+
+/* ---------- 白色模块（12-07 用户：其余页面继承首页的白色圆角板块；先从客户页、客户详情页做起）----------
+   .wmod = 首页白卡那一套：白底（--shell-card-bg）、圆角 --r-pop、无描边、无阴影；外面是页面底色 --shell-gap-bg（同左导航）。
+   后面的页面要用：给整块加 class="wmod"（模块之间靠底色间距分开，别再画线），或把你页面里的卡类选择器加进下面这条。
+   客户列表 / 公海：DataList 传 白底 → 整块（筛选条 + 表格 + 分页）一个 .wmod，表格自己的表头线、行分隔线照旧。
+   客户详情：.rec-page 里所有卡（左栏资料块、项目区各卡）都按白色模块画，块内标题和内容之间不画实线。
+   头部（返回、客户名、标签行、发起点评 / 更多操作）直接放在底色上，不另套白块（首页对话区的标题栏也是直接在卡上，这里页头在卡外，放底色上最干净）。 */
+:root:root .shell:has(:is(.rec-page, .list-wmod)) { background: var(--shell-gap-bg); }
+:root:root .shell:has(:is(.rec-page, .list-wmod)) > .main { background: transparent; }
+:root:root :is(.wmod, .rec-page .rec-card, .rec-page .ant-card, .proj-wrap .ant-card) { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: none; }
+:root:root .rec-page .rec-rail-blocks, :root:root .rec-page .rec-col-blocks { background: transparent; }
+/* 块内标题行和内容之间：不画实线，靠留白 */
+:root:root :is(.rec-page, .proj-wrap) .ant-card .ant-card-head { border-bottom: 0; }
+:root:root :is(.rec-page, .proj-wrap) .ant-card .ant-card-head + .ant-card-body { padding-top: 0; }
+:root:root .rec-page .rec-sec { border-top: 0; padding-top: var(--s3); }
+:root:root .rec-page .rec-sec:first-of-type { padding-top: 6px; }
+:root:root .proj-fold + .proj-fold, :root:root .rec-rail-blocks > .proj-fold + .proj-fold, :root:root .rec-col-blocks > .proj-fold + .proj-fold { margin-top: var(--shell-card-gap); }
+:root:root .proj-main, :root:root .proj-side { gap: var(--shell-card-gap); }
+/* 列表白块：表格不再自己画一圈外框和圆角，外框就是白块；表头、行分隔线不动 */
+:root:root .list.list-wmod { padding: var(--s4); gap: var(--s3); }
+:root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
+:root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }

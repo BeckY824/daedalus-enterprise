@@ -52,7 +52,7 @@ export default async function AppLayout({
   /** 中栏。并行路由槽位 @pane/[[...slug]]，它是 page，每次导航都重算——
       别搬回这个 layout 里：layout 在客户端导航时不重新渲染，学员中栏就是这么消失的 */
   pane: React.ReactNode;
-  /** 浮层。并行路由槽位 @modal，目前只有设置（拦截 /settings）。没命中时是 default.tsx 的 null */
+  /** 浮层。并行路由槽位 @modal，12-07 起设置不再拦截，槽位恒为 default.tsx 的 null（留着登记口） */
   modal: React.ReactNode;
 }) {
   // JWT 有效但用户已被删除/停用时走这里：必须先清 Cookie 再回登录页，

@@ -1,0 +1,87 @@
+"use client";
+
+import SinceLines, { 超时转起算行 } from "../SinceLines";
+import { useState } from "react";
+import { Card, Switch } from "antd";
+import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 父关着打不开 } from "@/lib/enterprise/switch-table";
+import { 设规则 } from "../org-actions";
+import HistoryFromRow from "../HistoryFromRow";
+import type { OrgCtx } from "./org-shared";
+
+/** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
+const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless" };
+export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
+  const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看 } = ctx;
+  // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
+  const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
+  const 开着 = (名: 规则名) => {
+    const x = 拨了[名];
+    return x && x.基于 === value.规则开着[名] ? x.开 : value.规则开着[名];
+  };
+  /**
+   * 组织规则开关（原型 st.switch，P-界面-40「组织规则开关」= 后果框）：影响全员，先说清后果再生效，不确认不动；
+   * 只这一个开关在等，不锁整页：忙只算这一个开关（规则-名）
+   */
+  const 拨 = async (名: 规则名, v: boolean) => {
+    const 键 = `规则-${名}`;
+    if (忙(键)) return;
+    占(键, true);
+    const 成了 = await 问后果({
+      题: `${v ? "打开" : "关掉"}「${规则[名].名}」？`,
+      后果: [
+        { 标: "全员", 级: "警", 话: v ? 规则[名].说明 : 关掉后果[名] ?? `关掉以后不再按「${规则[名].名}」管，所有人回到没开时的样子` },
+        { 标: "能改回", 话: "随时可以再拨回来，已有的客户、项目、记录不会删" },
+      ],
+      是: v ? "确认打开" : "确认关掉",
+      危: !v,
+      做: async () => {
+        const r = await 设规则(v, 名);
+        if (r.ok) set拨了((x) => ({ ...x, [名]: { 基于: value.规则开着[名], 开: v } }));
+        return r;
+      },
+    });
+    占(键, false);
+    if (成了) 刷新(键);
+  };
+  return (
+      <Card title="组织规则" extra={只看} data-testid="org-rules">
+        <p className="muted">每条规则单独开关，除了{默认开的规则.map((n) => `「${规则[n].名}」`).join("")}都默认关着：关着时按原来的方式看客户。先把下面的部门和上级填好再打开。</p>
+        {/* 每条：开关 + 名字一行，说明在下面（globals.css .org-rule：电脑上说明缩进对齐名字，手机 390 宽下说明占满整行、不挤成一窄列） */}
+        <div className="org-rules">
+          {规则名们.map((名) => {
+            // 「主动放弃」跟着「线索分配和配额」（设置开关 11-23）：父开关关着只拦「打开」，开着的照样能关
+            const 打不开 = 名 === "主动放弃" && !开着("线索分配") && !开着(名);
+            const 不起作用 = 名 === "主动放弃" && !开着("线索分配") && 开着(名);
+            return (
+            <div className="org-rule" key={名}>
+              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开} aria-label={规则[名].名} data-testid={规则testid[名]}
+                title={打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
+                onChange={(v) => void 拨(名, v)} />
+              <b className="org-rule-name">{规则[名].名}</b>
+              <p className="muted org-rule-say">{规则[名].说明}</p>
+              {(打不开 || 不起作用) && (
+                <p className="org-rule-say org-rule-lock" role="note">
+                  {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
+                </p>
+              )}
+              {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
+              {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} />}
+              {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
+              {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
+                <div className="org-rule org-rule-sub">
+                  <Switch data-set-id="org.rule.no_quota" size="small" checked={不设配额} disabled={!能改 || 忙("不设配额")} aria-label="不设配额（人人参与、不限额）"
+                    data-testid="org-rule-lead-no-quota" onChange={(v) => void 拨不设(v)} />
+                  <span className="org-rule-name">不设配额（人人参与、不限额）</span>
+                  <p className="muted org-rule-say">
+                    开了以后：自动分配在参与的销售里挑本月已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。
+                  </p>
+                </div>
+              )}
+            </div>
+            );
+          })}
+        </div>
+      </Card>
+  );
+}

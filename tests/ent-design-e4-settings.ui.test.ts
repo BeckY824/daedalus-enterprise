@@ -4,7 +4,7 @@
  *   D09 成员表行内动作「图标 + 字」（编辑、停用、恢复、办离职），用 L-B 定的 .row-act 款；行上不标红；1024 / 1366 设置正文里不横滚、点得中；390 点击区 ≥44
  *   「总管理」角色标签红 → 灰（红按规则只给出问题；D1 实测）
  *   D19 设置卡片里的小节标题（Title 5）和卡头同号 15；D16 设置锁「已发给…」、首页模型备注的小字绿用 --success-text
- *   D22 浮层层级：设置浮层（.setm）在 antd 弹框（1000）之下、看板闸门（.board-gate）在下拉（1050）之下
+ *   D22 层级：设置已改整页、无浮层（12-07）；看板闸门（.board-gate）在下拉（1050）之下
  * 宽度：设置正文 1024 宽时 494、1366 宽时约 784（.set 1040 − 左栏 200 − 间距 − 卡片内边距），手机 390 约 358
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -170,14 +170,18 @@ it("D19 / D16：设置小节标题 15（同卡头）；「已发给…」、模�
   } finally { await page.close(); }
 });
 
-it("D22：设置浮层在 antd 弹框之下（990 < 1000），里面开的下拉在它上面；看板闸门同气泡层（1030 < 下拉 1050）", async () => {
+it("D22（12-07 改）：设置不再是浮层——设置页没有 .setm 浮层样式；看板闸门同气泡层（1030 < 下拉 1050），下拉在它上面", async () => {
   const { page, errors } = await 开("零件", 1366);
   try {
-    expect(Number(await 算(page, "[data-k=setm]", "z-index"))).toBe(990);
+    // 设置内容就在正文区（.set-body）里，不是 fixed 浮层；旧 .setm 零件没有任何层级样式
+    expect(await 算(page, "[data-k=setm]", "position")).toBe("static");
+    expect(await 算(page, "[data-k=setm]", "z-index")).toBe("auto");
+    expect(await page.locator(".set-body [data-k=setm]").count()).toBe(1);
+    expect(await page.locator(".setm-box, .setm-scroll").count()).toBe(0);
     expect(Number(await 算(page, "[data-k=gate]", "z-index"))).toBe(1030);
     const 下拉 = page.locator(".ant-select-dropdown").first();
     await 下拉.waitFor();
-    expect(Number(await 下拉.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(990);
+    expect(Number(await 下拉.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(1030);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

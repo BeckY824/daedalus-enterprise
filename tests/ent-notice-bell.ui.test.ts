@@ -94,7 +94,18 @@ it("红数 = 未读；点开抽屉列通知，没读的标出来；时间说人�
   expect(await 项.nth(0).getAttribute("aria-label")).toBe("未读，自动分配给你一条新线索：" + 长);
   expect(await 项.nth(2).getAttribute("aria-label")).toBe("总管 确认接手了 3 位客户");
   expect(await page.locator(".notice-item.unread").count()).toBe(2);
-  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["自动分配 · 刚刚", "卡点 · 1 小时前", "交接 · 2 天前"]);
+  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["刚刚", "1 小时前", "2 天前"]);
+  // 12-07 飞书样式：类型小圆图标（首字）、分组小标题、未读点只在未读条上显、条目无内层描边
+  expect(await 项.locator(".notice-ic").allInnerTexts()).toEqual(["自", "卡", "交"]);
+  expect((await page.locator(".notice-g-h").allInnerTexts()).length).toBeGreaterThanOrEqual(1);
+  expect(await 项.nth(0).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await 项.nth(2).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  for (const 选 of [".notice-item", ".notice-main", ".notice-ic"]) expect(await 项.first().locator(选).first().evaluate((e) => getComputedStyle(e).borderTopWidth).catch(() => "0px")).toBe("0px");
+  // 顶上「全部 / 未读」：切到未读只剩没读的
+  await page.getByRole("tab", { name: /^未读/ }).click();
+  await expect.poll(() => 项.count()).toBe(2);
+  await page.getByRole("tab", { name: "全部" }).click();
+  await expect.poll(() => 项.count()).toBe(3);
   expect(await 窗<string[]>(page, "__调")).toEqual(["读"]);
   expect(errors).toEqual([]); await page.close();
 });

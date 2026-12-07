@@ -15,11 +15,15 @@ import type { SessionUser } from "@/lib/auth";
 import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
+import { 按部门分组 } from "@/lib/enterprise/settings-page";
+import type { 组织部门 } from "@/lib/enterprise/org-tree";
 import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import BizRoleSelect from "./BizRoleSelect";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
+import MemberTree from "./seg/MemberTree";
+import type { 组织架构 } from "./OrgTab";
 import { useListKeep } from "@/lib/list-keep";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
@@ -71,6 +75,9 @@ export default function MembersTab({
   用邮箱登录,
   企业版 = false,
   下属可停用 = [],
+  部门,
+  成员部门,
+  组织,
 }: {
   users: Row[];
   me: SessionUser;
@@ -81,6 +88,12 @@ export default function MembersTab({
   企业版?: boolean;
   /** 企业版：我是他们的直属上级，能给他们办离职（D-36）。管理员不看这个，全都能办 */
   下属可停用?: string[];
+  /** 企业版：组织架构的部门（同一份部门树，和「组织架构」段同序）；有它「团队成员」就按部门分组，没有就平铺 */
+  部门?: 组织部门[];
+  /** 成员编号 → 部门编号（来自组织架构的成员表） */
+  成员部门?: Record<string, string | null>;
+  /** 企业版：整份组织架构；有它就摆「部门树 + 一张成员表 + 右侧抽屉 + 批量条」，没有按部门分组的老样子 */
+  组织?: 组织架构;
 }) {
   const router = useRouter();
   // 就地提示（PR9：不弹顶部 message）
@@ -100,6 +113,9 @@ export default function MembersTab({
   // 记在这个标签页里（29R 推广）：进编辑弹窗、刷新后筛的还在
   const [飞书筛, set飞书筛] = useListKeep<"" | "已绑" | "未绑">("list-keep:members:feishu", "");
   const 列表们 = 飞书开 && 飞书筛 ? users.filter((u) => (飞书筛 === "已绑") === !!u.飞书已绑) : users;
+  const 分组们 = 部门
+    ? 按部门分组(列表们.map((u) => ({ u, deptId: 成员部门?.[u.id] ?? null })), 部门).map((g) => ({ ...g, 行们: g.成员.map((x) => x.u) }))
+    : null;
   /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
   const 新建带角色 = 企业版 && 按业务角色 && !editing;
   /**
@@ -228,8 +244,8 @@ export default function MembersTab({
   const 能批量 = 企业版 && (isAdmin || 下属可停用.length > 0);
   // 只算表上看得见的勾选：换筛选后被筛掉的人不在表里，批量停用不能带上他们
   const 可见勾 = 勾了.filter((id) => 列表们.some((u) => u.id === id));
-  async function onBatchDeactivate() {
-    const 们 = 可见勾.filter((id) => users.some((u) => u.id === id && 能停(u)));
+  async function onBatchDeactivate(指定?: string[], 清?: () => void) {
+    const 们 = (指定 ?? 可见勾).filter((id) => users.some((u) => u.id === id && 能停(u)));
     if (!们.length) return;
     if (清点中) return;
     // 企业版办离职名下原地不动（11-03 C4-4）：清点的是停用后还留在他们名下、要到离职交接里交的
@@ -264,6 +280,7 @@ export default function MembersTab({
           就地.warning(`停用了 ${res.停了} 位；${res.失败.map((f) => `「${名(f.id)}」${f.error}`).join("；")}`);
         } else 就地.success(`已停用 ${res.停了} 位成员，名下的到「项目 → 离职交接」里交给接手人`);
         set勾了([]);
+        清?.();
         router.refresh();
         return { ok: true };
       },
@@ -319,7 +336,7 @@ export default function MembersTab({
         { 标: "不动", 话: `${外贸订单(b) ? "已经下的订单、转了订单和丢单的商机" : "已经签下的业绩、赢单和丢单的商机"}，还算在「${r.name}」头上` },
       ],
       补充: (
-        <Select
+        <Select data-set-id="member.handover"
           showSearch
           optionFilterProp="label"
           placeholder="选接手人"
@@ -358,6 +375,64 @@ export default function MembersTab({
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
+  const 恢复它 = async (r: Row) => {
+    if (恢复中) return;
+    set恢复中(r.id);
+    try {
+      const result = await reactivateUser(r.id);
+      if (!result.ok) { 就地.error(result.error); return; }
+      就地.success("已恢复");
+      router.refresh();
+    } catch {
+      就地.error("恢复失败，请稍后重试");
+    } finally {
+      set恢复中(null);
+    }
+  };
+  /** 系统管理员小盾牌、「不管设置」小图标（角色列和成员抽屉共用） */
+  const 旗们 = (r: Row) => (
+    <>
+        {/* 「系统管理员」（P-判定-06）：和业务线并存。角色标签旁一个小盾牌，不加宽角色列（全站一行、不多出横向滚动）。
+            实心 = 是系统管理员；空心 = 只管本业务线。没设业务线的总管理本来就是，实心、拨不动 */}
+        {企业版 && r.系统管理员 &&
+          (isAdmin || r.系统管理员.on) && (
+            <Tooltip title={系统管理员说明(r.系统管理员, isAdmin)}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={r.系统管理员.on}
+                aria-label={`${r.name} 系统管理员`}
+                data-testid="member-sysadmin"
+                // 拨不动用 aria-disabled 不用 disabled：原生 disabled 的按钮收不到悬停，说明就弹不出来
+                className={`member-flag-btn member-sysadmin${r.系统管理员.on ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
+                aria-disabled={!isAdmin || 改不管设置中 !== null || !r.系统管理员.有线}
+                onClick={() => { if (isAdmin && 改不管设置中 === null && r.系统管理员?.有线) void on系统管理员(r, !r.系统管理员.on); }}
+              >
+                {r.系统管理员.on ? <SafetyCertificateFilled /> : <SafetyCertificateOutlined />}
+              </button>
+            </Tooltip>
+          )}
+        {/* 「不管设置」只对总管理有意义（11-01 C1）：能改设置的人拨，别人只在勾上时看到标记。
+            和系统管理员小盾牌一样做成角色标签旁的小图标：原来的「☐ 不管设置」勾选框占掉 84px，120 宽的角色列里总管的角色标签被挤没了 */}
+        {/* 只给当前是系统管理员的人摆（不管设置只管系统管理员进不进设置；条线总管理本来就进不了） */}
+        {r.系统管理员?.on && 企业版 && (isAdmin || r.不管设置) && (
+          <Tooltip title={r.不管设置 ? `不管设置：进不了设置页、改不了后台设置，别的权限照旧${isAdmin ? "。点一下取消" : ""}` : "管设置。点一下设为「不管设置」：进不了设置页，别的权限照旧"}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!r.不管设置}
+              aria-label={`${r.name} 不管设置`}
+              data-testid="member-no-settings"
+              className={`member-flag-btn member-no-settings${r.不管设置 ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
+              aria-disabled={!isAdmin || 改不管设置中 !== null}
+              onClick={() => { if (isAdmin && 改不管设置中 === null) void on不管设置(r, !r.不管设置); }}
+            >
+              <SettingOutlined />
+            </button>
+          </Tooltip>
+        )}
+    </>
+  );
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -370,7 +445,7 @@ export default function MembersTab({
     },
     按业务角色
       ? {
-          title: "角色",
+          title: <span data-set-id="member.col.role">角色</span>,
           key: "业务角色",
           width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
           render: (_: unknown, r: Row) => (
@@ -389,45 +464,7 @@ export default function MembersTab({
                   </Tag>
                 </span>
               )}
-              {/* 「系统管理员」（P-判定-06）：和业务线并存。角色标签旁一个小盾牌，不加宽角色列（全站一行、不多出横向滚动）。
-                  实心 = 是系统管理员；空心 = 只管本业务线。没设业务线的总管理本来就是，实心、拨不动 */}
-              {企业版 && r.系统管理员 &&
-                (isAdmin || r.系统管理员.on) && (
-                  <Tooltip title={系统管理员说明(r.系统管理员, isAdmin)}>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={r.系统管理员.on}
-                      aria-label={`${r.name} 系统管理员`}
-                      data-testid="member-sysadmin"
-                      // 拨不动用 aria-disabled 不用 disabled：原生 disabled 的按钮收不到悬停，说明就弹不出来
-                      className={`member-flag-btn member-sysadmin${r.系统管理员.on ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
-                      aria-disabled={!isAdmin || 改不管设置中 !== null || !r.系统管理员.有线}
-                      onClick={() => { if (isAdmin && 改不管设置中 === null && r.系统管理员?.有线) void on系统管理员(r, !r.系统管理员.on); }}
-                    >
-                      {r.系统管理员.on ? <SafetyCertificateFilled /> : <SafetyCertificateOutlined />}
-                    </button>
-                  </Tooltip>
-                )}
-              {/* 「不管设置」只对总管理有意义（11-01 C1）：能改设置的人拨，别人只在勾上时看到标记。
-                  和系统管理员小盾牌一样做成角色标签旁的小图标：原来的「☐ 不管设置」勾选框占掉 84px，120 宽的角色列里总管的角色标签被挤没了 */}
-              {/* 只给当前是系统管理员的人摆（不管设置只管系统管理员进不进设置；条线总管理本来就进不了） */}
-              {r.系统管理员?.on && 企业版 && (isAdmin || r.不管设置) && (
-                <Tooltip title={r.不管设置 ? `不管设置：进不了设置页、改不了后台设置，别的权限照旧${isAdmin ? "。点一下取消" : ""}` : "管设置。点一下设为「不管设置」：进不了设置页，别的权限照旧"}>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={!!r.不管设置}
-                    aria-label={`${r.name} 不管设置`}
-                    data-testid="member-no-settings"
-                    className={`member-flag-btn member-no-settings${r.不管设置 ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
-                    aria-disabled={!isAdmin || 改不管设置中 !== null}
-                    onClick={() => { if (isAdmin && 改不管设置中 === null) void on不管设置(r, !r.不管设置); }}
-                  >
-                    <SettingOutlined />
-                  </button>
-                </Tooltip>
-              )}
+              {旗们(r)}
             </div>
           ),
         }
@@ -474,14 +511,14 @@ export default function MembersTab({
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
-          title: "飞书",
+          title: <span data-set-id="member.col.bind">飞书</span>,
           key: "飞书",
           width: 手机 ? 64 : 40,
           render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>),
         }]
       : []),
     {
-      title: "状态",
+      title: <span data-set-id="member.col.status">状态</span>,
       dataIndex: "active",
       // 「已停用」标签内边距 4 时 50 宽，格子 64 − 8 = 56 放得下（11-23 审查：60 时 56 宽的标签伸出格子）
       width: 手机 ? 84 : 64,
@@ -503,7 +540,7 @@ export default function MembersTab({
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
-          <Button
+          <Button data-set-id="members.act.memberstab1"
             {...行钮("办离职", <StopOutlined />)}
             aria-label={`给 ${r.name} 办离职`}
             loading={清点中 === r.id}
@@ -511,7 +548,7 @@ export default function MembersTab({
           />
         ) : isAdmin ? (
           <Space size={2}>
-            <Button
+            <Button data-set-id="members.act.memberstab2"
               {...行钮("编辑", <EditOutlined />)}
               aria-label={`编辑 ${r.name}`}
               onClick={() => {
@@ -520,7 +557,7 @@ export default function MembersTab({
               }}
             />
             {r.active ? (
-              <Button
+              <Button data-set-id="members.act.memberstab3"
                 {...行钮("停用", <StopOutlined />)}
                 aria-label={`停用成员 ${r.name}`}
                 disabled={r.id === me.id}
@@ -528,31 +565,39 @@ export default function MembersTab({
                 onClick={() => onDeactivate(r)}
               />
             ) : (
-              <Button
+              <Button data-set-id="members.act.memberstab4"
                 {...行钮("恢复", <UndoOutlined />)}
                 aria-label={`恢复成员 ${r.name}`}
                 loading={恢复中 === r.id}
                 disabled={恢复中 !== null}
-                onClick={async () => {
-                  if (恢复中) return;
-                  set恢复中(r.id);
-                  try {
-                    const result = await reactivateUser(r.id);
-                    if (!result.ok) { 就地.error(result.error); return; }
-                    就地.success("已恢复");
-                    router.refresh();
-                  } catch {
-                    就地.error("恢复失败，请稍后重试");
-                  } finally {
-                    set恢复中(null);
-                  }
-                }}
+                onClick={() => void 恢复它(r)}
               />
             )}
           </Space>
         ) : null,
     },
   ];
+
+  const 摆表 = (行们: Row[], 要表头: boolean) => (
+        <Table<Row> data-set-id="member.table"
+          rowKey="id"
+          className="member-table"
+          rowSelection={能批量 ? {
+            selectedRowKeys: 可见勾.filter((id) => 行们.some((u) => u.id === id)),
+            onChange: (keys) => set勾了((旧) => [...旧.filter((id) => !行们.some((u) => u.id === id)), ...(keys as string[])]),
+            getCheckboxProps: (r) => ({ disabled: !能停(r) }),
+          } : undefined}
+          size="middle"
+          dataSource={行们}
+          columns={columns}
+          pagination={false}
+          showHeader={要表头}
+          // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
+          // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
+          tableLayout="fixed"
+          scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
+        />
+  );
 
   return (
     <>
@@ -569,7 +614,7 @@ export default function MembersTab({
         />
       )}
       {isAdmin && (
-        <Button
+        <Button data-set-id="member.add"
           type="primary"
           icon={<PlusOutlined />}
           style={{ marginBottom: 14 }}
@@ -581,14 +626,14 @@ export default function MembersTab({
           新增成员
         </Button>
       )}
-      {能批量 && 可见勾.length > 0 && (
-        <Button danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
+      {能批量 && !组织 && 可见勾.length > 0 && (
+        <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={() => void onBatchDeactivate()}>
           批量停用（{可见勾.length}）
         </Button>
       )}
       {飞书开 && (
         <div className="member-filter">
-          <FilterSelect
+          <FilterSelect data-set-id="member.fs_filter"
             aria-label="飞书绑定筛选"
             className="member-filter-sel"
             placeholder="飞书：全部"
@@ -604,23 +649,17 @@ export default function MembersTab({
           />
         </div>
       )}
-      <Table<Row>
-        rowKey="id"
-        className="member-table"
-        rowSelection={能批量 ? {
-          selectedRowKeys: 可见勾,
-          onChange: (keys) => set勾了(keys as string[]),
-          getCheckboxProps: (r) => ({ disabled: !能停(r) }),
-        } : undefined}
-        size="middle"
-        dataSource={列表们}
-        columns={columns}
-        pagination={false}
-        // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
-        // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
-        tableLayout="fixed"
-        scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
-      />
+      {组织
+        ? <MemberTree users={列表们} 组织={组织} 能停={能停} 飞书开={飞书开} 能批量={能批量} 清点中={清点中} 恢复中={恢复中} 旗们={旗们}
+            编辑账号={isAdmin ? (r) => { setEditing(r); setOpen(true); } : undefined} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
+        : 分组们
+        ? 分组们.map((g, i) => (
+            <section key={g.键} className="org-dept-group member-dept-group" data-testid={`member-dept-group-${g.键}`}>
+              <h4 className="org-dept-h">{g.标题}<span>{g.行们.length} 人</span></h4>
+              {摆表(g.行们, i === 0)}
+            </section>
+          ))
+        : 摆表(列表们, true)}
 
       <Modal
         open={open}
@@ -636,7 +675,7 @@ export default function MembersTab({
           <行 gutter={16}>
             <Col span={12}>
               <Form.Item name="name" label="姓名" rules={[{ required: true, message: "请填写姓名" }]}>
-                <Input />
+                <Input data-set-id="member.form.name" />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -685,7 +724,7 @@ export default function MembersTab({
                     : "登录时输入的就是它，如 lisi"
                 }
               >
-                <Input placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
+                <Input data-set-id="member.form.login" placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -699,7 +738,7 @@ export default function MembersTab({
                     return Promise.reject(new Error("最多 20 个字"));
                   },
                 }]}>
-                <Input placeholder="如：销售、财务（可不填）" />
+                <Input data-set-id="member.form.title" placeholder="如：销售、财务（可不填）" />
               </Form.Item>
             </Col>
             {/*
@@ -724,7 +763,7 @@ export default function MembersTab({
                   }
                   rules={[{ validator: (_, v?: string[]) => { const 问题 = v?.length ? 角色组合问题(v) : null; return 问题 ? Promise.reject(new Error(问题)) : Promise.resolve(); } }]}
                 >
-                  <BizRoleSelect aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
+                  <BizRoleSelect data-set-id="member.form.bizrole" aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
                 </Form.Item>
               </Col>
             )}
@@ -740,7 +779,7 @@ export default function MembersTab({
                     : "销售主管与销售目前使用相同业务权限；职位仅用于展示，管理权限由角色决定。"
                 }
               >
-                <Select options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
+                <Select data-set-id="member.form.role" options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -749,12 +788,12 @@ export default function MembersTab({
                 label={editing ? "重置密码（留空不改）" : "初始密码"}
                 rules={editing ? [] : [{ required: true, message: "请设置初始密码" }, { min: 8, message: "至少 8 位" }]}
               >
-                <Input.Password placeholder={editing ? "留空则不修改" : "至少 8 位"} />
+                <Input.Password data-set-id="member.form.password" placeholder={editing ? "留空则不修改" : "至少 8 位"} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item name="active" label="账号状态" valuePropName="checked">
-                <Switch checkedChildren="在职" unCheckedChildren="停用" />
+                <Switch data-set-id="member.form.active" checkedChildren="在职" unCheckedChildren="停用" />
               </Form.Item>
             </Col>
           </行>
@@ -779,7 +818,7 @@ export default function MembersTab({
                   }
                 }}
               >
-                <Button size="small" loading={解绑中}>解绑飞书</Button>
+                <Button data-set-id="member.unbind_feishu" size="small" loading={解绑中}>解绑飞书</Button>
               </InlineConfirm>
             </div>
           )}

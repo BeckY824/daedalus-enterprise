@@ -5,7 +5,7 @@ import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Radio, Dropdown, Segmented, type MenuProps } from "antd";
+import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Dropdown, Segmented, type MenuProps } from "antd";
 import { PlusOutlined, SearchOutlined, MoreOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
 import ResetFilters from "@/components/ResetFilters";
@@ -92,6 +92,11 @@ const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
 const 名字最宽 = 480;
 /** 估一个渠道名一行要多宽，按 16px 的字宽估（宁宽勿窄，省得刚好差一点被省略）：中文、全角字 16，其余 9，两边留白 24 */
+/** 渠道状态：启用 / 停用（Form.Item 注入 value / onChange；圆角滑块分段，同全站） */
+function 启停分段({ value, onChange }: { value?: boolean; onChange?: (v: boolean) => void }) {
+  return <Segmented aria-label="渠道状态" options={["启用", "停用"]} value={value === false ? "停用" : "启用"} onChange={(v) => onChange?.(v === "启用")} />;
+}
+
 function 名字宽(名: string): number {
   let w = 24;
   for (const ch of 名) w += /[\u2e80-\uffef]/.test(ch) ? 16 : 9;
@@ -897,7 +902,7 @@ export default function ChannelsView({
               </Col>
               <Col span={24}>
                 <Form.Item label="渠道状态" name="active" extra={editing?.主停用 ? `主渠道「${主名(editing)}」已停用：这里开着也选不到，要用先到「主渠道」里启用` : undefined}>
-                  <Radio.Group optionType="button" options={[{ value: true, label: "启用" }, { value: false, label: "停用" }]} />
+                  <启停分段 />
                 </Form.Item>
               </Col>
               {两层 ? (

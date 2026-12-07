@@ -996,6 +996,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         extra={持有 ? <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span> : undefined}
       />
       <DataList<公海行>
+        白底
         页="pool"
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原

@@ -48,10 +48,7 @@ import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 
 /**
- * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
- *   /settings                  —— 整页（刷新、深链、桌面端菜单 ⌘, 走这条）
- *   @modal/(.)settings         —— 应用内点开时把同一份正文装进浮层（Next 的拦截路由）
- * 取数只写一遍，两边永远一致。
+ * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
  */
 export default async function SettingsBody() {
   const me = await requireUser();

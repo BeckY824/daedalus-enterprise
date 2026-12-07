@@ -176,7 +176,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               <div className="rbk-cell" aria-label="按阻碍原因">
                 <div className="rbk-cell-h">
                   按阻碍原因
-                  {能管 && 有待审核 && <Link href="/settings?tab=project" className="rbk-audit">去审核 ›</Link>}
+                  {能管 && 有待审核 && <Link href="/settings?tab=project#project.reason.rename" className="rbk-audit">去审核 ›</Link>}
                 </div>
                 {统计.按原因.length ? (
                   <>

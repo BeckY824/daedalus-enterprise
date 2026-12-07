@@ -92,21 +92,14 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
     // 选择器落在左栏本身（最后一段是 .rail）的规则，底色只许是 --rail-bg
     const 左栏本身 = [...净.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((x) => /\.rail\s*$/.test(x.trim())) && /background(-color)?\s*:/.test(m[2]));
     expect(左栏本身.length).toBeGreaterThan(0);
-    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--rail-bg\)/);
+    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--(shell-)?rail-bg\)/); // 12-07 飞书配色：外壳段里 :root:root .rail 走 --shell-rail-bg（实色，见下）
   });
 
-  it("设置开关卡（.sw-card / .sw-ov）外框也走 --card-line", () => {
-    const 设 = 去注释(fs.readFileSync(path.join(源, "app/(app)/settings/settings.css"), "utf8"));
-    for (const k of [".sw-ov {", ".sw-card {"]) {
-      const i = 设.indexOf(k);
-      expect(设.slice(i, 设.indexOf("}", i)), k).toContain("border: 1px solid var(--card-line)");
-    }
-  });
 });
 
 describe("设置页套卡、外观小样（11-23 审查）", () => {
   it("设置大卡 .set-body 里套的卡退回 --line、不带影（不出两道深线），定位高亮 .set-hit 不让", () => {
-    有规则(".set-body :is(.ant-card.ant-card-bordered, .sw-ov, .sw-card):not(.set-hit)", "border-color: var(--line); box-shadow: none;");
+    有规则(".set-body :is(.ant-card.ant-card-bordered):not(.set-hit)", "border-color: var(--line); box-shadow: none;");
   });
 
   it("外观明暗小样和实际一致：白页面 + 浅灰左栏条 + 白卡（--field-line 边）；浅色小样那份也给 --field-line", () => {

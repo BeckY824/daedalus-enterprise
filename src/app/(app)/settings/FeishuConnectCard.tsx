@@ -115,11 +115,11 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
       <div style={{ display: "grid", gap: 8, maxWidth: 560 }}>
         <label style={{ display: "grid", gap: 4 }}>
           <span className="muted">多维表格链接（不导入、只同步通讯录可以不填）</span>
-          <Input value={链接} placeholder="https://xxx.feishu.cn/base/…" aria-label="多维表格链接" autoComplete="off"
+          <Input data-set-id="enterprise.feishu" value={链接} placeholder="https://xxx.feishu.cn/base/…" aria-label="多维表格链接" autoComplete="off"
             onChange={(e) => set链接(e.target.value)} />
         </label>
         <div>
-          <Button type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button>
+          <Button data-set-id="org.act.feishuconnectcard1" type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button>
         </div>
       </div>
 
@@ -145,7 +145,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
                 <span>
                   {t.名}{!t.已接 && <Tag style={{ marginLeft: 6 }}>先存着</Tag>}
                 </span>
-                <Select size="small" style={{ width: 240 }} allowClear placeholder={表们.length ? "选一张表" : "先测试连接"}
+                <Select data-set-id="enterprise.feishu_table" size="small" style={{ width: 240 }} allowClear placeholder={表们.length ? "选一张表" : "先测试连接"}
                   aria-label={`${t.名} 对应的数据表`} disabled={!表们.length || !!忙} value={选[t.槽] ?? undefined}
                   options={选项.map((o) => ({ ...o, disabled: 用掉.has(o.value) && 选[t.槽] !== o.value }))}
                   onChange={(v: string | undefined) => {
@@ -156,7 +156,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
             ))}
           </div>
           <div style={{ marginTop: 8 }}>
-            <Button disabled={!改过表 || !!忙 || !链接.trim() || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button>
+            <Button data-set-id="org.act.feishuconnectcard2" disabled={!改过表 || !!忙 || !链接.trim() || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button>
           </div>
         </div>
       )}
