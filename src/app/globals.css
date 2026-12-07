@@ -29,6 +29,7 @@
      压在行悬停灰、选中浅蓝上也 ≥3:1） */
   --field-line: #c7c7cc;
   --field-line-hover: #86868b;
+  --toggle-off: var(--field-line); /* 开关关着的底（冷灰，复用 --field-line，不另加色值）。暗黑在 dark.css 换 */
   --ctl-line: #86868b;
   --panel: #ffffff;          /* 面板底 */
   --workbench: #f5f5f7;      /* 工作台底 */
@@ -3997,6 +3998,9 @@ button.ais-hd-b { cursor: pointer; }
 .mcp-block { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
 .mcp-block h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
 .mcp-block h4 .ant-switch { margin-left: 12px; }
+/* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
+:root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+:root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
 .mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
 .mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;

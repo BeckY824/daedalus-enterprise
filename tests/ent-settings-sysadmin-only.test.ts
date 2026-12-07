@@ -79,6 +79,8 @@ describe("页面", () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落到目录第一段（个人资料）
-    expect(view).toContain("落到哪一段(写明的栏, 段们) ?? 目录[0].key");
+    expect(view).toContain("落到哪一段(要的栏, 段们) ?? 目录[0].key");
+    // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign）
+    expect(view).toContain('写明的栏 === "quota" && !段们.includes("quota") && 段们.includes("assign") ? "assign" : 写明的栏');
   });
 });
