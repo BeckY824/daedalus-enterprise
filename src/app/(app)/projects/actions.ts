@@ -79,6 +79,7 @@ import { 记必填拦截, 认入口 } from "@/lib/project/required-block";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
+import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判 } from "@/lib/project/lead-verify";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
@@ -1122,6 +1123,12 @@ export async function 销售终验Action(projectId: string, 接受: boolean, dis
 export async function 总管理终判Action(projectId: string, 有效: boolean, finalNote?: string | null) {
   return 验证一步(projectId, (名) => `项目「${名}」总管理终判：判${有效 ? "有效" : "无效"}${finalNote ? `；${短(finalNote)}` : ""}`,
     (me) => 总管理终判(me, projectId, 有效 === true, finalNote));
+}
+
+/** E-1006 创建人（或兜底人）90 分钟后代判：初判 / 市场复核只给有效 / 无效，销售终验只给接受复核，总管理终判不能代判；资格全在服务端核 */
+export async function 线索代判Action(projectId: string, 步: 验证钟步, 选: 代判选) {
+  return 验证一步(projectId, (名) => `项目「${名}」线索验证（${步}）创建人代判：${步 === "销售终验" ? "接受复核" : 选?.有效 === true ? "有效" : "无效"}`,
+    (me) => 创建人代判(me, projectId, 步, 选 ?? {}), 选?.凭证);
 }
 
 /** 总管理判有效后，销售认领继续推，或自己退回公海（算主动退回） */

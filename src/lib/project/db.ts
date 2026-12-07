@@ -366,6 +366,8 @@ export async function 改节点(
      * 必填、推进关、被并拦照旧；缺必填被拦时不写必填拦截记录（不是负责人自己点的）；节点变更的操作人记 系统。不传 = 和原来一样
      */
     系统代推?: boolean;
+    /** 系统代推时在节点变更备注末尾补一句（创建人代判：写「X 代判」，项目历史看得出是谁），不传 = 不加 */
+    留痕备注?: string;
     /** 在改项目之前、同一个事务里先做的一步（线索验证到期落定：先抢验证这一步 + 写痕）；返回失败 = 什么都没写、整笔不动，把话原样回出去 */
     同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null>;
   },
@@ -508,7 +510,7 @@ export async function 改节点(
         closedAt: result ? (现.result === result ? p.closedAt : new Date()) : null,
         ...(清下一步 ? 换下一步 : {}),
       },
-      留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 ? 拼备注(原因, 原下一步备注(p)) : 原因 },
+      留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 || 选项?.留痕备注 ? 拼备注(原因, 清下一步 ? 原下一步备注(p) : null, 选项?.留痕备注) : 原因 },
       // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
       状态重算: { 开: 状态开, 客户ids: [p.customerId] },
     });

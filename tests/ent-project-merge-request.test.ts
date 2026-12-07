@@ -15,13 +15,14 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转生效key, 超时转扫一遍, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
-import { 验证时限生效key, 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key, 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 发起合并申请 } from "@/lib/enterprise/merge-request";
 import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
@@ -34,6 +35,28 @@ type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销管: 人, 线总: 人, 乙: 人, 丙: 人, 丁: 人, 渠运: 人;
 let 序 = 0;
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+
+/**
+ * 基准周三（不写死年月日，注入时钟）：从北京「今天」往后找第一个周三，要求它前 3 天到后 7 天里每一天 是工作日 都等于「周一到周五」（窗口里没有法定假日、调休）；
+ * 本文件新写 / 改的用例，各时刻都按它的偏移算（周三 +0、周四 +1、周五 +2、下周二 +6），期望值跟着基准走。生效 key 这类只需「早于用例」的值用 基准周三 减偏移
+ */
+const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 基准周三 = (() => {
+  let 日 = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  for (let i = 0; i < 400; i++, 日 = 日加(日, 1)) {
+    if (new Date(`${日}T00:00:00Z`).getUTCDay() !== 3 || !是工作日(日)) continue;
+    let 整齐 = true;
+    for (let n = -3; n <= 7 && 整齐; n++) {
+      const d = 日加(日, n);
+      const 周几 = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (是工作日(d) !== (周几 >= 1 && 周几 <= 5)) 整齐 = false;
+    }
+    if (整齐) return 日;
+  }
+  throw new Error("找不到符合条件的基准周三");
+})();
+const 距基准 = (n: number) => 日加(基准周三, n);
+const 早于用例 = new Date(Date.parse(`${基准周三}T00:00:00Z`) - 400 * 86400e3).toISOString();
 const 周五下午 = 京("2026-11-27 15:00");
 // 只假 Date：未显式传「现在」的调用也落在建单当时，不随真实日期超 5 个工作日而失效
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(周五下午); });
@@ -363,8 +386,10 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
     async function 备(): Promise<{ a: string; b: string; 市场: 人 }> {
       const 市场 = await 造人("mkt", "市场甲", "SALES");
       await raw.entMember.create({ data: { userId: 市场.id, bizRole: "marketing_mgr" } });
-      await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
-      await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
+      await setSetting(超时转生效key, 早于用例);
+      await setSetting(验证时限生效key, 早于用例);
+      await setSetting(初判计时生效key, 早于用例);
+      await setSetting(九十拍生效key, 早于用例);
       await setSetting(规则.超时自动转.key, true).catch(() => {});
       invalidateSettingsCache();
       const c = await 客户(乙.id);
@@ -377,40 +402,40 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
       raw.entLeadVerify.create({ data: { projectId: b, verdict: "初验无效", pending: "市场复核", verifiedAt: 时, verifiedById: 丙.id } });
     const 提醒数 = (userId: string) => raw.entNotice.count({ where: { userId, kind: 验证时限通知种类 } });
 
-    it("待确认期间到点也不提醒、不落定；申请失效后从失效那刻重新计时：+1 小时提醒、再 +30 分钟落定", async () => {
+    it("待确认期间到点也不提醒、不落定；申请失效后从失效那刻重新计时：+30 分钟提醒（E-1006 起 30/60/90，不再自动落定）", async () => {
       const { a, b, 市场 } = await 备();
-      const id = await 请(a, b, 乙, 京("2026-12-02 10:05"));
-      await 初判无效于(b, 京("2026-12-02 10:10"));
-      expect(await 验证时限扫一遍(京("2026-12-02 11:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-      expect(await 验证时限扫一遍(京("2026-12-02 12:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+      const id = await 请(a, b, 乙, 京(`${基准周三} 10:05`));
+      await 初判无效于(b, 京(`${基准周三} 10:10`));
+      expect(await 验证时限扫一遍(京(`${基准周三} 11:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+      expect(await 验证时限扫一遍(京(`${基准周三} 12:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
       expect(await 提醒数(市场.id)).toBe(0);
       expect((await 项(b)).result).toBeNull();
       // 12:10 申请失效（拒绝）→ 从 12:10 重新计
-      await 处理跨并申请(prisma, id, 销管, "拒绝", { 原因: "不并", 现在: 京("2026-12-02 12:10") });
-      expect((await 验证时限扫一遍(京("2026-12-02 13:09"))).提醒).toBe(0);
-      expect((await 验证时限扫一遍(京("2026-12-02 13:10"))).提醒).toBe(1);
+      await 处理跨并申请(prisma, id, 销管, "拒绝", { 原因: "不并", 现在: 京(`${基准周三} 12:10`) });
+      expect((await 验证时限扫一遍(京(`${基准周三} 12:39`))).提醒).toBe(0);
+      expect((await 验证时限扫一遍(京(`${基准周三} 12:40`))).提醒).toBe(1);
       expect(await 提醒数(市场.id)).toBe(1);
       expect((await 项(b)).result).toBeNull();
     });
 
-    it("没有申请的线索照常：1 小时提醒（对照，证明上面是暂停造成的）", async () => {
+    it("没有申请的线索照常：30 分钟提醒（对照，证明上面是暂停造成的）", async () => {
       const { b, 市场 } = await 备();
-      await 初判无效于(b, 京("2026-12-02 10:00"));
-      expect((await 验证时限扫一遍(京("2026-12-02 11:00"))).提醒).toBe(1);
+      await 初判无效于(b, 京(`${基准周三} 10:00`));
+      expect((await 验证时限扫一遍(京(`${基准周三} 10:30`))).提醒).toBe(1);
       expect(await 提醒数(市场.id)).toBe(1);
       expect(b).toBeTruthy();
     });
 
     it("5 个工作日到期失效（钟扫）也算结束：从到期那刻重新计时，而不是接着原来的", async () => {
       const { a, b } = await 备();
-      const id = await 请(a, b, 乙, 京("2026-12-02 10:05"));
-      await 初判无效于(b, 京("2026-12-02 10:10"));
-      const 到 = (await 申请(id)).expiresAt; // 12-09 10:05
-      expect((await 验证时限扫一遍(京("2026-12-08 10:00"))).提醒).toBe(0);
+      const id = await 请(a, b, 乙, 京(`${基准周三} 10:05`));
+      await 初判无效于(b, 京(`${基准周三} 10:10`));
+      const 到 = (await 申请(id)).expiresAt; // 03-15 10:05
+      expect((await 验证时限扫一遍(京(`${距基准(6)} 10:00`))).提醒).toBe(0);
       await 扫过期跨并申请(prisma, 到);
       expect((await 申请(id)).status).toBe("已失效");
-      expect((await 验证时限扫一遍(new Date(到.getTime() + 59 * 60_000))).提醒).toBe(0);
-      expect((await 验证时限扫一遍(new Date(到.getTime() + 60 * 60_000))).提醒).toBe(1);
+      expect((await 验证时限扫一遍(new Date(到.getTime() + 29 * 60_000))).提醒).toBe(0);
+      expect((await 验证时限扫一遍(new Date(到.getTime() + 30 * 60_000))).提醒).toBe(1);
     });
   });
 
