@@ -6,6 +6,7 @@
  */
 import { it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
+import { 算可见列 } from "@/lib/list-select";
 import { 成列表行 } from "@/app/(app)/customers/query";
 import { 主联系人姓名, 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
 
@@ -20,8 +21,11 @@ it("7 个新列都在企业列定义里、默认收着、不和外贸列同名�
   expect(企业列段).toMatch(/\.\.\.列定义, 默认: false/);
   const 外贸段 = 源.slice(源.indexOf("const 外贸列"), 源.indexOf("const 企业列"));
   for (const k of ["entEmail", "entWechat", "contactName", "referrer"]) expect(外贸段).not.toContain(`key: "${k}"`);
-  // 编号列照旧常驻
-  expect(源).toMatch(/key: "customerNo"[^\n]*常驻: true/);
+  // 12-07 E-962：编号列默认显示、可在列里收起并按人记住，不带常驻
+  const 编号行 = 源.split("\n").find((l) => l.includes('key: "customerNo"')) ?? "";
+  expect(编号行).not.toContain("常驻");
+  expect(编号行).not.toContain("默认: false");
+  expect(编号行).not.toContain("不记住");
 });
 
 it("主联系人姓名：多联系人取排第一的（主联系人优先已在查询排好）、没有联系人为空；查询带上 name", () => {
@@ -68,4 +72,11 @@ it("公海里的行：邮箱、微信在服务端打码，原值不出现", () =
   expect(全).not.toContain("wxid_abcdef");
   expect(r.extra.email).not.toBe("alice@example.com");
   expect(r.extra.wechat).not.toBe("wxid_abcdef");
+});
+
+it("编号列按人记住：老存储（不含 customerNo）→ 可见；存了 -customerNo → 不可见", () => {
+  const 可选 = [{ 键: "customerNo", 默认显示: true }, { 键: "bizLine", 默认显示: false }];
+  expect(算可见列(可选, ["name"])).toContain("customerNo");
+  expect(算可见列(可选, null)).toContain("customerNo");
+  expect(算可见列(可选, ["name", "-customerNo"])).not.toContain("customerNo");
 });
