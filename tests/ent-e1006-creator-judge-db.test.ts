@@ -330,6 +330,7 @@ describe("E-1006 创建人代判（库级）", () => {
     it("P-线索-07 代判初判「有效」与负责人判「无效」撞车：负责人先抢到，代判返回已被别人判过，节点不动、不写日志", async () => {
       const id = await 项目();
       const t90 = await 扫到90(起);
+      vi.stubEnv("CRM_READ_POOL", "0"); // 只读通道开着时 findFirst 走另外的连接、绕过 spyOn，注入点就不会触发（afterEach 里 unstubAllEnvs 还原）
       // 代判读完当前状态、核 90 通知的当口，负责人判了无效
       const 原 = prisma.entNotice.findFirst.bind(prisma.entNotice);
       const spy = vi.spyOn(prisma.entNotice, "findFirst").mockImplementationOnce(((...a: Parameters<typeof 原>) => (async () => {
@@ -351,6 +352,7 @@ describe("E-1006 创建人代判（库级）", () => {
     it("P-线索-07 负责人已把节点推到线索推进但还没写判定时代判：返回已被别人判过，不发代判通知、不写日志", async () => {
       const id = await 项目();
       const t90 = await 扫到90(起);
+      vi.stubEnv("CRM_READ_POOL", "0"); // 同上
       // 代判核 90 通知的当口，节点已被推到目标节点（改节点 遇到已在目标节点会直接回 ok、不跑同事务）
       const 原 = prisma.entNotice.findFirst.bind(prisma.entNotice);
       const spy = vi.spyOn(prisma.entNotice, "findFirst").mockImplementationOnce(((...a: Parameters<typeof 原>) => (async () => {

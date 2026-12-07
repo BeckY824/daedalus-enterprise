@@ -17,6 +17,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
@@ -33,6 +34,28 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+
+/**
+ * 基准周三（不写死年月日，注入时钟）：从北京「今天」往后找第一个周三，要求它前 3 天到后 7 天里每一天 是工作日 都等于「周一到周五」（窗口里没有法定假日、调休）；
+ * 本文件新写 / 改的用例，各时刻都按它的偏移算（周三 +0、周四 +1、周五 +2、下周二 +6），期望值跟着基准走。生效 key 这类只需「早于用例」的值用 基准周三 减偏移
+ */
+const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 基准周三 = (() => {
+  let 日 = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  for (let i = 0; i < 400; i++, 日 = 日加(日, 1)) {
+    if (new Date(`${日}T00:00:00Z`).getUTCDay() !== 3 || !是工作日(日)) continue;
+    let 整齐 = true;
+    for (let n = -3; n <= 7 && 整齐; n++) {
+      const d = 日加(日, n);
+      const 周几 = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (是工作日(d) !== (周几 >= 1 && 周几 <= 5)) 整齐 = false;
+    }
+    if (整齐) return 日;
+  }
+  throw new Error("找不到符合条件的基准周三");
+})();
+const 距基准 = (n: number) => 日加(基准周三, n);
+const 早于用例 = new Date(Date.parse(`${基准周三}T00:00:00Z`) - 400 * 86400e3).toISOString();
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
 const 回 = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -248,10 +271,10 @@ describe("④ 线索验证时限", () => {
     return r;
   };
   beforeEach(async () => {
-    await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
-    await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
-    await setSetting(初判计时生效key, "2000-01-01T00:00:00.000Z");
-    await setSetting(九十拍生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(超时转生效key, 早于用例);
+    await setSetting(验证时限生效key, 早于用例);
+    await setSetting(初判计时生效key, 早于用例);
+    await setSetting(九十拍生效key, 早于用例);
   });
   it("被等的市场同一轮 2 条线索提醒：站内 2 条、飞书 1 条；同一分钟重扫不重发", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");
