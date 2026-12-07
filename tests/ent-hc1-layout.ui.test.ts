@@ -139,10 +139,10 @@ const 盒 = (page: Page, sel: string, 末 = false) => (末 ? page.locator(sel).l
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const 不整页滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
 
-// 第三项：这一格（.cli-ck）宽 ≥1340，问过之后右边四张卡不收（HC-5，P-界面-60）。格宽 = 视口 − 左栏 220 −（中栏开着 232）− 四边 48，正文上限 1720：
+// 第三项（12-07 改）：原 HC-5「格宽 ≥1340 卡不收」作废，下面 留卡 一列全是 false——任何宽度问过之后右边四张卡都收起。格宽 = 视口 − 左栏 220 −（中栏开着 232）− 四边 48，正文上限 1720：
 // 1920 开 1420 / 收 1652、2560 开收都 1720 → 留卡；1536 开 1036 / 收 1268、1440 开 940 / 收 1172、1366、1280、1024 → 收起
-for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [1024, false, false], [1920, false, true], [1920, true, true], [1280, false, false],
-  [2560, false, true], [2560, true, true], [1536, false, false], [1536, true, false], [1440, false, false], [1440, true, false]] as const) {
+for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [1024, false, false], [1920, false, false], [1920, true, false], [1280, false, false],
+  [2560, false, false], [2560, true, false], [1536, false, false], [1536, true, false], [1440, false, false], [1440, true, false]] as const) {
   it(`C0 / C2 / HC-5（${宽}${收 ? "，中栏收起" : ""}，长对话）：页面不滚、四边 24、对话在框里滚；对话列 ≤760 居中，气泡 / 回答 / 输入框同边；${留卡 ? "格宽 ≥1340 右边四张卡照摆" : "卡收起、框铺满"}`, async () => {
     const { page, errors } = await 开({ 宽, 收列表: 收, 轮数: 14 });
     try {

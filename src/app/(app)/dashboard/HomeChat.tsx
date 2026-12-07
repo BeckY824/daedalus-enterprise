@@ -32,7 +32,7 @@ import HomeCards from "./HomeCards";
 import ChatHead from "./ChatHead";
 import ToLatest, { useToLatestKey } from "./ToLatest";
 import { 截标题 } from "./home-look";
-import type { 首页卡数 } from "@/lib/project/home-cards";
+import { 显示指标列, type 首页卡数 } from "@/lib/project/home-cards";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
 export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill" };
@@ -154,7 +154,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   const 驾驶舱 = !!指标卡 && !窄;
   /*
     驾驶舱左边那一列套一个外框（10-31 首页改版）：框里左上问候、「欢迎使用 {产品名}」、三条示例各占一行，框底是输入框；
-    问过之后右边卡收起、框铺满这一格；这一格宽 ≥1340 时卡不收、和问之前同一个 2:1（HC-5，P-界面-60）——HomeCards 一直渲染着，收不收只看 globals.css。
+    问过之后右边卡收起、框铺满这一格；原 HC-5「格宽 ≥1340 卡不收」12-07 作废（用户：开始聊天后右侧四张卡不显示）——指标列有没有看 显示指标列（12-07 起问过之后不再按宽度保留），globals.css 的 .cli:not(.cli-empty) 规则是同一口径的兜底。
     空库的「开始」卡自己就是一张卡，那一屏不再套框
   */
   const 外框 = 驾驶舱 && !(empty && 空库);
@@ -254,7 +254,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
           <div className="cli-ck">
             <div className="cli-ck-g" ref={网格}>
               {对话列}
-              <HomeCards 数={指标卡} />
+              {指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) && <HomeCards 数={指标卡} />}
             </div>
           </div>
         ) : (

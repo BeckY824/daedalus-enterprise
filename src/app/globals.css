@@ -154,6 +154,19 @@
      阴影只给明亮（下面 .rail-on-bg 那条），暗黑用自己的 --nav-on-bg、不带阴影 */
   --nav-on-bg: var(--panel);
   --nav-on-fg: var(--ink);             /* 左栏当前项的字 */
+  /* ---------- 外壳配色（12-07 用户：导航栏和首页参考飞书桌面端消息页的颜色搭配，内容不变）----------
+     只管左栏、中栏（@pane 列表）、首页正文三处；暗黑在 dark.css 给同名变量 */
+  --shell-rail-bg: linear-gradient(180deg, #f3f6fb 0%, #eaeff7 100%);   /* 左栏底：很浅的蓝灰，带极轻的上下渐变 */
+  --shell-gap-bg: #eef2f8;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
+  --shell-nav-hover: color-mix(in srgb, var(--ink) 6%, transparent);   /* 左栏导航项悬停：浅灰 */
+  --shell-nav-on-bg: var(--brand-bg);  /* 左栏选中项：浅蓝块 */
+  --shell-nav-on-fg: var(--brand);     /* 左栏选中项的字和图标：主色 */
+  --shell-nav-radius: 8px;             /* 左栏导航项、选中块圆角 */
+  --shell-pane-bg: var(--panel);       /* 中栏底：白 */
+  --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
+  --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
+  --shell-card-radius: 12px;           /* 首页正文白卡圆角 */
+  --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙 */
   --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
   /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Daedalus YaHei", "Microsoft YaHei", monospace;
@@ -2434,13 +2447,7 @@ button.ais-hd-b { cursor: pointer; }
    只打了字没发、点「新对话」回到空白：卡照摆（.cli-empty 只看这段对话有没有问过） */
 .cli:not(.cli-empty) .cli-ck-g { grid-template-columns: minmax(0, 1fr); }
 .cli:not(.cli-empty) .home-cards { display: none; }
-/* 设计语言 HC-5（P-界面-60，用户 11-23 选 C）：这一格宽 ≥1340（Win 1080p 缩放 100% 的 1920、2560，对话列表开 / 收都算）时问过之后卡不收，
-   和问之前同一个 2:1 骨架——宽屏推翻上面 10-31 那条，右边被卡占着、不会空一大片；对话列 760 照旧居中于框（--chat-col）。
-   更窄（Mac 1440、Win 125% 的 1536）照上面收起。量的是 .cli-ck 这一格（inline-size 容器），跨门槛时卡栏直接出现 / 消失，不做动效 */
-@container (min-width: 1340px) {
-  .cli:not(.cli-empty) .cli-ck-g { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .cli:not(.cli-empty) .home-cards { display: flex; }
-}
+/* 12-07 用户：开始聊天之后右侧四张卡任何宽度都不显示（原 HC-5「格宽 ≥1340 不收」作废，容器查询删了）；是否摆出由 HomeChat 的 显示指标列 定，上面两条是同口径兜底 */
 /* 左边对话套一个外框（10-31 首页改版）：边框、圆角、底色和右边指标卡同一套。还没问：问候在框左上，下面「欢迎使用 {产品名}」、
    三条示例各占一行，输入框贴框底、宽 = 框宽减左右留白；问过之后卡收起、框铺满这一格，框里上面是对话、底下是输入框。
    只有驾驶舱带 .cli-frame（HomeChat 外框），团队版 / 非项目模式首页、右侧 AI 面板都不受影响 */
@@ -7305,3 +7312,16 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-section { min-width: 0; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 外壳配色（12-07 参考飞书桌面端消息页；变量见 :root 的 --shell-*，暗黑见 dark.css）----------
+   只改颜色和圆角：导航项文字、顺序、图标、内容都不动。手机顶栏（.m-top）不在这一档 */
+:root:root .rail { background: var(--shell-rail-bg); border-right-color: transparent; --nav-on-bg: var(--shell-nav-on-bg); --nav-on-fg: var(--shell-nav-on-fg); }
+:root:root .rail :is(.rail-item, .rail-on-bg, .rail-fav-i) { border-radius: var(--shell-nav-radius); }
+:root:root .rail .rail-item:not(:has(> .nav-pend)):hover { background: var(--shell-nav-hover); color: var(--ink); }
+:root:root:not([data-mode="dark"]) .rail :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) { box-shadow: none; }
+:root:root .pane { background: var(--shell-pane-bg); --nav-on-bg: var(--shell-pane-on-bg); }
+:root:root .pane .chat-row.on, :root:root .pane .chat-row.on:hover { background: var(--shell-pane-on-bg); }
+/* 首页正文：白色大圆角面板浮在浅底上（只首页驾驶舱，别的页照旧铺满） */
+:root:root .shell:has(.cli-ck) { background: var(--shell-gap-bg); }
+:root:root .shell:has(.cli-ck) > .main { margin: var(--shell-card-gap); background: var(--shell-card-bg); border-radius: var(--shell-card-radius); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+:root:root .shell:has(.cli-ck) > .main:has(.cli-paper) { height: calc(100dvh - 2 * var(--shell-card-gap)); }

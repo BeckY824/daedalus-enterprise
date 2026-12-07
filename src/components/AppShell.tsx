@@ -388,6 +388,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     set去向(null);
   }
   const 亮项 = 去向 ?? selectedKey;
+  /** 左栏「设置」项的高亮：地址在 /settings 上（整页或浮层都算） */
+  const 设置亮 = pathname === "/settings" || pathname.startsWith("/settings/");
 
   /*
     网页版左栏主组几项空闲时整页预热（10-27，lib/prefetch-full）：首页、客户、项目、跟进、数据每天来回切，
@@ -693,7 +695,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     onClick: ({ key }: { key: string }) => {
       if (key.startsWith("demo:")) void 换成(key.slice(5));
       if (key.startsWith("view:")) void 看成(key.slice(5));
-      if (key === "settings") router.push("/settings");
       if (key === "logout") void logout();
       if (key === "view-exit") void 退出看();
       if (key === "view-pick") set挑视图(true);
@@ -717,17 +718,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       ...演示菜单,
       ...视图菜单,
       ...(正在视图 ? [{ key: "view-exit", icon: <LogoutOutlined />, label: "退出切换视图" }] : []),
-      { type: "divider" as const },
-      {
-        key: "settings",
-        icon: <SettingOutlined />,
-        label: (
-          <span className="rail-menu-row">
-            设置
-            {desktop && <kbd><Shortcut>⌘,</Shortcut></kbd>}
-          </span>
-        ),
-      },
+      // 「设置」不在账号菜单里了（12-07 用户）：入口挪到左栏账号行正上方（见 rail-foot），只留一个入口
       // 「更新记录」挪到左栏「检查更新」上面了（2026-10-04 用户：账号菜单只留设置和退出登录）
       { type: "divider" as const },
       { key: "logout", icon: <LogoutOutlined />, label: "退出登录", danger: true },
@@ -906,9 +897,23 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               企业版先关（11-02 用户）：那是桌面端各版的说明，不是客户这套的 */}
           {desktop && !企业版 && <WhatsNew />}
           {desktop && <UpdateRow />}
-          {/* 「设置」不在左栏里了（2026-09-17）：它在账号菜单里，和 Claude / Codex 一样。
-              左栏那一列是**你工作的地方**——学员、商机、跟进；设置是偶尔去一趟的抽屉，
-              把它摆成和「学员」同级的一项，等于每天提醒你它存在。 */}
+          {/* 设置（12-07 用户：从账号菜单拿出来，放左栏账号行正上方）。样式同别的导航项；在 /settings 上（含浮层）高亮。
+              选中块这里是静态的一块（不带 layoutId）：滑动那一块只给上面的主导航，两处同 layoutId 会互相抢 */}
+          {带名("settings", "设置", (
+            <Link
+              href="/settings"
+              {...悬停取("/settings")}
+              aria-label="设置"
+              aria-current={设置亮 ? "page" : undefined}
+              className={`rail-item rail-settings${设置亮 ? " on" : ""}`}
+            >
+              {设置亮 && <span className="rail-on-bg" />}
+              <SettingOutlined />
+              <b>设置</b>
+              {desktop && <span className="rail-ask-k"><Shortcut>⌘,</Shortcut></span>}
+              <LinkPending />
+            </Link>
+          ))}
           {/* 账号这一行右端留给更新键：有新版才出现，没有就当它不存在，一行都不占。
               它不能嵌在账号按钮里面（按钮套按钮点不动），所以这一行是个 flex 容器，
               左边账号自己撑开、右边那枚圆键跟着。形状照 Codex：名字在左，圆键在右。 */}
