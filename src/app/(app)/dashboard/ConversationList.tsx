@@ -95,11 +95,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   }
 
   const 组 = 分组(rows);
-  /*
-    设计语言 HC-1（用户 11-22 选 C1：同名的列表里带时间）：标题取第一句前 18 字，同一句问几次就几条同名；
-    同名的行尾带上次问的时间（今天 / 昨天写钟点，更早写月-日），不多调模型起名
-  */
-  const 同名 = 重名(rows);
+  /* 设计语言 HC-1（用户 11-22 选 C1）起同名的行尾带上次问的时间；12-07 首页定稿：每一行都带，悬停 / 选中让位给「⋯」 */
   /*
     设计语言 HC-4（C13-A）：手机首页对话栏左边那颗开的是这只左抽屉——82% 宽、行 44 高、⋯ 常显（触屏没有悬停）。
     电脑上中栏收起 / 太窄时那只抽屉照旧 280
@@ -159,17 +155,13 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                     ) : (
                       <>
                         <button type="button" className="chat-row-b" onClick={() => 打开(c.id)}>
-                          {同名.has(c.title) ? (
-                            <>
-                              <span className="chat-row-n">{c.title}</span>
-                              <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
-                            </>
-                          ) : (
-                            c.title
-                          )}
+                          {/* 每行：标题 + 右侧极淡日期；悬停 / 选中 / 菜单开着时日期淡出、让位给「⋯」（12-07 首页定稿） */}
+                          <span className="chat-row-n">{c.title}</span>
+                          <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
                         </button>
                         <Dropdown
                           trigger={["click"]}
+                          classNames={{ root: "chat-row-menu" }}
                           menu={{
                             items: [
                               { key: "rename", label: "重命名" },

@@ -467,6 +467,9 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .rail-top .rail-search > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-top .ant-badge { flex: none; margin-left: 6px; }
 .notice-bell.ant-btn { width: 32px; height: 32px; color: var(--text-muted); -webkit-app-region: no-drag; }
+/* 铃铛 = 搜索框右侧一颗独立的白色轻按钮（12-07 首页定稿）：方案 C 柔影，不再和搜索框连在一起 */
+:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn { background: var(--panel); border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn:hover { background: var(--panel); color: var(--ink); }
 .notice-drawer .ant-drawer-header { padding: 12px 16px; }
 .notice-drawer .ant-drawer-title { white-space: nowrap; }
 .notice-empty { margin: 0; padding: 32px 16px; text-align: center; }
@@ -858,7 +861,7 @@ body.rail-resizing .shell .rail { transition: none; }
 /* 键盘走到它时必须看得见——opacity:0 的东西拿到焦点却不显形，等于焦点消失了 */
 .chat-row-m:focus-visible { opacity: 1; }
 /* 不悬停不占位：⋯ 平时不占宽，标题、时间用满整行；悬停 / 键盘聚焦 / 菜单开着才出现 */
-@media (hover: hover) { .chat-row-m:not(:focus-visible):not(.ant-dropdown-open) { display: none; } .chat-row:hover .chat-row-m { display: inline-flex; } }
+
 /* 名单的一行。220 宽里「头像 + 名字 + 状态标签 + 时间」挤在一行会把名字压成竖排，
    所以拆两行：上面是名字和时间，下面是状态和最近那一句。 */
 .roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-card); color: var(--ink); }
@@ -6390,8 +6393,9 @@ button.proj-miss-chip { cursor: pointer; }
    ===================================================================== */
 /* H-新11：铃铛的红数收进钮的右上角（NoticeBell 不给 offset）：不压出 32 的钮、不压到左栏边，99+ 也一样；
    窄栏（rail-mini）同一条 */
-:root:root .notice-bell-badge > .ant-badge-count {
-  top: 1px; right: 1px; inset-inline-end: 1px; transform: none; transform-origin: 100% 0%; pointer-events: none;
+:root:root .notice-bell-badge > .ant-badge-dot {
+  top: 6px; right: 6px; inset-inline-end: 6px; width: 6px; height: 6px; min-width: 6px; transform: none; transform-origin: 100% 0%; pointer-events: none;
+  background: var(--danger); box-shadow: none; opacity: .85;
 }
 /* D01：计数、分组小标题、通知时间、⌘K / ⌘J 提示从 faint 提到 muted（faint 只留给占位字和停用） */
 :root:root :is(.rail-num, .chat-g-h, .cmdk-sec, .notice-meta, .rail-search kbd, .rail-ask-k) { color: var(--text-muted); }
@@ -7523,3 +7527,29 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-check-gap { margin-bottom: 14px; }
 .sc-bar-multi .sc-bar { align-items: flex-start; }
 .sc-bar-multi .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- 首页定稿 一、对话栏（12-07）：新建钮 / 选中态 / 日期让位「⋯」 / 磨砂菜单 / 分组标题 ---------- */
+/* 「新建对话」：白色柔影轻按钮（方案 C） */
+:root:root .pane-chat .chat-new { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); border-radius: var(--r-card); margin-bottom: var(--s2); }
+:root:root .pane-chat .chat-new:hover { background: var(--panel); box-shadow: var(--sc-edge), 0 2px 8px rgb(0 0 0 / 0.08); }
+/* 选中：不再浅蓝矩形，白底 + 轻柔影微抬起；悬停极浅底 */
+:root:root .pane-chat .chat-row:hover { background: var(--shell-nav-hover); }
+:root:root .pane-chat .chat-row.on, :root:root .pane-chat .chat-row.on:hover { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+/* 每行：标题 + 右侧极淡日期；悬停 / 选中 / 菜单开着，日期淡出、「⋯」顶到同一位置淡入 */
+:root:root .chat-row { position: relative; }
+:root:root .chat-row-b { display: flex; align-items: baseline; gap: var(--s2); }
+:root:root .chat-row-tm { transition: opacity var(--t-fast) var(--ease); }
+:root:root .chat-row-m { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+:root:root .chat-row.on .chat-row-m, :root:root .chat-row:hover .chat-row-m, :root:root .chat-row-m:focus-visible, :root:root .chat-row-m.ant-dropdown-open { opacity: 1; }
+:root:root .chat-row:is(.on, :hover):not(:has(.chat-row-edit)) .chat-row-tm, :root:root .chat-row:has(.chat-row-m.ant-dropdown-open) .chat-row-tm, :root:root .chat-row:has(.chat-row-m:focus-visible) .chat-row-tm { opacity: 0; }
+@media (hover: none) { :root:root .chat-row-tm { display: none; } }
+:root:root .chat-row:has(.chat-row-edit) .chat-row-m { display: none; }
+/* 分组标题（今天 / 昨天 / 更早）：小一档、次文字色 */
+:root:root .pane-chat .chat-g-h { font-size: var(--fs-min); color: var(--text-muted); font-weight: 400; }
+/* 「⋯」菜单：浅色磨砂浮层，删除用柔和玫红字 */
+:root:root .chat-row-menu .ant-dropdown-menu { background: var(--sc-glass); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--sc-edge), 0 6px 24px rgb(0 0 0 / 0.10); border-radius: var(--r-card); }
+:root:root .chat-row-menu .ant-dropdown-menu-item-danger { color: var(--danger-text); }
+:root:root .chat-row-menu .ant-dropdown-menu-item-danger:hover { background: var(--danger-bg); color: var(--danger-text); }
+:root:root .chat-row:is(.on, :hover):not(:has(.chat-row-edit)) .chat-row-b { padding-right: 24px; }
+:root:root .pane-drawer-phone .chat-row-b { padding-right: var(--hit-touch); }
+:root:root .pane-drawer-phone .chat-row-tm { display: none; }

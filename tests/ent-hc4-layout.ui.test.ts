@@ -63,32 +63,39 @@ const 样 = (page: Page, sel: string, 属: string) => page.locator(sel).first().
 const 色 = (page: Page, token: string) => page.evaluate((t) => { const d = document.createElement("div"); d.style.background = `var(${t})`; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, token);
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-it("C4-B（1366 中栏）：当前对话只浅蓝底、不加竖条，行内缩圆角 8；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
+it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）、不加竖条，行内缩圆角 8；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
   const { page, errors } = await 开({ 宽: 1366 });
   try {
     await page.locator(".pane-chat .chat-row.on").waitFor();
     expect(await page.locator(".chat-row.on").count()).toBe(1);
     const 选 = ".pane-chat .chat-row.on";
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--brand-bg"));
-    // 不加竖条：没有内阴影、没有左边框
-    expect(await 样(page, 选, "box-shadow")).toBe("none");
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
+    expect(await 样(page, 选, "background-color")).not.toBe(await 色(page, "--brand-bg"));
+    // 不加竖条：没有左边框；微抬起 = 有柔影（不是 inset 竖条）
+    expect(await 样(page, 选, "box-shadow")).not.toBe("none");
+    expect(await 样(page, 选, "box-shadow")).not.toContain("inset");
     expect(await 样(page, 选, "border-left-width")).toBe("0px");
     expect(await 样(page, 选, "border-top-left-radius")).toBe("8px");
     // 内缩：行左右都离中栏边 ≥ 8
     const 栏 = await 盒(page, ".pane-chat"), 行 = await 盒(page, 选);
     expect(行.l - 栏.l).toBeGreaterThanOrEqual(8);
     expect(栏.r - 行.r).toBeGreaterThanOrEqual(8);
-    // 指上去还是浅蓝底
+    // 指上去还是白底，不变蓝
     await page.locator(选).hover();
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--brand-bg"));
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
+    // 选中那行：日期让位给「⋯」
+    await expect.poll(() => page.locator(选).locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    await expect.poll(() => page.locator(选).locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
     // 别的行：平时没底色、⋯ 不显，悬停灰底 + ⋯ 出来
     const 别 = page.locator(".pane-chat .chat-row:not(.on)").nth(1);
     await page.mouse.move(1300, 800);
-    // 不悬停不占位（12-07）：⋯ 整个不在布局里，标题 / 时间用满整行
-    expect(await 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).display)).toBe("none");
+    // 不悬停：⋯ 不显（透明），右侧是极淡日期；悬停日期淡出、⋯ 淡入（12-07）
+    expect(await 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    expect(await 别.locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     expect(await 别.locator(".chat-row-b").evaluate((e) => !e.hasAttribute("title"))).toBe(true);
     await 别.hover();
-    await expect.poll(() => 别.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色(page, "--hover"));
+    await expect.poll(() => 别.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await expect.poll(() => 别.locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
     await expect.poll(() => 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     // 行内改名（12-07）：⋯ → 重命名 = 就地换成输入框；Esc 取消、回车保存
     await 别.hover();
@@ -108,8 +115,8 @@ it("C4-B（1366 中栏）：当前对话只浅蓝底、不加竖条，行内缩�
     await expect.poll(() => 别.locator(".chat-row-edit").count()).toBe(0);
     // 组名 muted
     expect(await 样(page, ".chat-g-h", "color")).toBe(await page.evaluate(() => { const d = document.createElement("div"); d.style.color = "var(--text-muted)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
-    // 同名带时间（HC-1）照旧
-    expect(await page.locator(".pane-chat .chat-row-tm").count()).toBe(2);
+    // 每行都带日期（HC-1 原只同名带；12-07 起每行）
+    expect(await page.locator(".pane-chat .chat-row-tm").count()).toBe(await page.locator(".pane-chat .chat-row-b").count());
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -147,7 +154,7 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
     expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--brand-bg"));
     expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).toBe("none");
     // 超长标题一行省略
-    const 长行 = page.locator(".pane-drawer-phone .chat-row-b").last();
+    const 长行 = page.locator(".pane-drawer-phone .chat-row-n").last();
     expect(await 长行.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
     expect(await 不横滚(page)).toBe(true);
     // ⋯：重命名 / 删掉
