@@ -4802,7 +4802,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 /* E-864：历史沟通新尺子不算的原因句，主句下面单独一行；放不下省略号（全文在悬停 title），不挤主句和按钮 */
 .tri-why, .tri-aside { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 方案 C（12-07）：无硬边的白色柔影细条，状态标签 = 圆点胶囊 */
-.tri-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.tri-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-min); line-height: 16px; font-weight: 600; white-space: nowrap; }
 .tri-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .tri-st.sleep { background: var(--sc-mist); color: var(--ink-soft); }
 .tri-st.pend { background: var(--sc-warn-bg); color: var(--sc-warn-text); }
@@ -7450,7 +7450,7 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-act:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .sc-chip {
   flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; background: var(--sc-info-bg); color: var(--sc-info-text);
+  font-size: var(--fs-min); font-weight: 600; line-height: 16px; white-space: nowrap; background: var(--sc-info-bg); color: var(--sc-info-text);
 }
 .sc-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sc-info); flex: none; }
 .sc-chip[data-kind="warn"] { background: var(--sc-warn-bg); color: var(--sc-warn-text); }
@@ -7472,9 +7472,9 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-status[data-tone="ok"]::before { background: var(--success); }
 .sc-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 仅查看胶囊：标题下元信息行里的浅雾灰 */
-.sc-ro { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px; border-radius: 999px; background: var(--sc-mist); color: var(--ink-soft); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.sc-ro { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px; border-radius: 999px; background: var(--sc-mist); color: var(--ink-soft); font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
 .sc-ro > .sc-ro-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.sc-info { display: inline-flex; align-items: center; color: var(--text-muted); cursor: help; background: transparent; border: 0; padding: 0 2px; font-size: 13px; line-height: 1; }
+.sc-info { display: inline-flex; align-items: center; color: var(--text-muted); cursor: help; background: transparent; border: 0; padding: 0 2px; font-size: var(--fs-note); line-height: 1; }
 .sc-info:hover, .sc-info:focus-visible { color: var(--ink); }
 /* 展开面板：轻量白色柔影，逐条显示 */
 .sc-panel { margin-top: 6px; padding: 4px 6px; background: var(--panel); border-radius: 12px; box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
