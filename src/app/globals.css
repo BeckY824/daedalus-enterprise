@@ -2922,7 +2922,7 @@ button.ais-hd-b { cursor: pointer; }
      筛选行最左多一颗「列表 / 看板」（11-12）：搜索框同样收到 140，1024 宽（正文 752）筛选行和「列」仍一行 */
   :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
   /* 客户列表多一颗「排序」（E-332）：搜索框再让到 104，放在最后盖过上面那条 */
-  .list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 104px !important; }
+  .list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 96px !important; }
 }
 /* 「更多筛选」1440 以下只留图标和数字：加了这颗按钮，默认状态也不能比原来多占一行（1024 宽筛选行要一行）。
    公海多一排分段，到 1440 才放得下全尺寸；这段宽度把两个下拉和搜索也收一点 */
@@ -7352,6 +7352,12 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .proj-main, :root:root .proj-side { gap: var(--shell-card-gap); }
 /* 列表白块：表格不再自己画一圈外框和圆角，外框就是白块；表头、行分隔线不动 */
 :root:root .list.list-wmod { padding: var(--s4); gap: var(--s3); }
+/* 白块内边距让掉的 32px 在 1024 宽（正文 752）会把筛选行最后一格「重置」顶到第二行（ent-customer-scope-filter 1024 宽）：
+   窄于 1200 白块内边距收到 --s3，「重置」（一直占位）左右内边距收到 --s2；控件、断言都不动 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root:root .list.list-wmod { padding: var(--s3); }
+  :root:root .list-wmod .list-bar .list-reset { padding-inline: var(--s2); }
+}
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
 
