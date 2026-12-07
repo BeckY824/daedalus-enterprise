@@ -28,7 +28,7 @@ import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import LeadAssignCard from "./LeadAssignCard";
-import type { 分配情况 } from "../leads/assign-actions";
+import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
@@ -140,6 +140,7 @@ export default function SettingsView({
   拦截记录 = null,
   客户回收 = null,
   线索配额 = null,
+  仅回收暂停栏 = null,
   线索分配栏 = null,
   身份 = "系统管理员",
   我的角色 = [],
@@ -191,8 +192,10 @@ export default function SettingsView({
   身份?: 设置身份;
   /** 不是系统管理员、手下有能设配额的人（PR10b ③）：单给一栏「线索配额」；null = 不摆（系统管理员在组织架构里设） */
   线索配额?: { 行: 分配情况; 不限额: boolean } | null;
+  /** 「线索分配」规则关着、不是系统管理员的人：被暂停成员的确认恢复（落在「线索配额」栏，通知链接 ?tab=quota 到这）；null = 不摆 */
+  仅回收暂停栏?: { 暂停们: 回收暂停成员[]; 回收上限?: 回收上限块 | null } | null;
   /** 市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能暂停 / 允许销售参与自动分配；null = 不摆（系统管理员在组织架构里改） */
-  线索分配栏?: { 行: 分配情况; 不限额: boolean } | null;
+  线索分配栏?: { 行: 分配情况; 不限额: boolean; 回收上限?: 回收上限块 | null } | null;
   /** 我的业务角色（「我能做什么」按它列） */
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
@@ -239,7 +242,8 @@ export default function SettingsView({
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
     ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
-    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 只拨暂停 /> }] : []),
+    ...(仅回收暂停栏 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} /> }] : []),
+    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
     ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),
     ...(导入记录 ? [{ key: "imports", label: "导入记录", children: <ImportsTab /> }] : []),
     ...(企业版导入 ? [{ key: "enterprise", label: "企业版导入", children: <EnterpriseImportTab /> }] : []),

@@ -42,7 +42,7 @@ const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能�
 /** 先认人：企业版、能进设置（系统管理员、没勾不管设置）；不然回拒绝 */
 async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, status: 404, error: "开关总览是企业版的功能" };
+  if (!企业版()) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
   if (!能进设置(me, await 权限组织())) return 不给();
   return { me };
 }

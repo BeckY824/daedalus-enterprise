@@ -24,6 +24,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接平均 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
+import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
 
 let 系统: string, 上级: string, 另一上级: string, 离职: string, 甲: string, 乙: string, 外人: string, 只读: string;
 let 号 = 0;
@@ -69,6 +70,16 @@ describe("平均移交的接手人范围", () => {
     await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
     invalidateSettingsCache();
     expect(名们((await 平均接手人们({ id: 上级, role: "SALES" }, [离职])).get(离职)!)).toEqual(["a", "c"]);
+  });
+
+  it("被回收暂停的同组成员不在结果里（E-926）：上级办、系统管理员代办都一样；确认恢复后又在", async () => {
+    await 停();
+    const 现在 = new Date();
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(现在.getTime() - 24 * 3600e3));
+    await 记回收(乙, "超时", "cap-regress", 现在);
+    当(上级);
+    expect(名们((await 平均接手人们({ id: 上级, role: "SALES" }, [离职])).get(离职)!)).toEqual(["a", "c"]);
+    expect(名们((await 平均接手人们({ id: 系统, role: "ADMIN" }, [离职])).get(离职)!)).toEqual(["a", "c"]);
   });
 
   it("系统管理员代办：按离职者原直属上级的下属算；没填上级 = 空；不相干的人拿不到", async () => {

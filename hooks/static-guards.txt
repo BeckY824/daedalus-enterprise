@@ -46,3 +46,4 @@ tests/date-guard-scope.test.ts
 tests/settings-one-page.test.ts
 tests/settings-registry.test.ts
 tests/settings-groups.test.ts
+tests/col-label-guard.test.ts

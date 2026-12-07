@@ -14,7 +14,7 @@
   color-scheme: dark;
   --workbench: #0f1115; --panel: #171a1f; --hover: #23272e; --row-hover: #1d2026;
   --line: #2c3038; --line-soft: #24272e; --field-line: #3a3f48;
-  --field-line-hover: var(--text-faint); --ctl-line: var(--text-faint);
+  --field-line-hover: var(--text-faint); --ctl-line: var(--text-faint); --toggle-off: var(--text-faint);
   --ink: #e8eaee; --ink-soft: #c4c8d0; --text-muted: #9aa1ad; --text-faint: #6b7280;
   --on-ink: #0b1220;
   --success: #4ade80; --success-text: #6ee7a0; --success-bg: #10241a; --success-line: #1f5135;
