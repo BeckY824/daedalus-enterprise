@@ -10,7 +10,6 @@ import { OPP_STAGES } from "@/lib/constants";
 import { saveBusinessSettings } from "./actions";
 import { DemoDataSection } from "@/components/EmptyState";
 import { useSettingsNote } from "./InlineNote";
-import { useFormDraft } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import SaveButton from "@/components/SaveButton";
@@ -48,9 +47,8 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   const [套了, set套了] = useState<string | null>(null);
   // 人改过格子才传 disabled=false（保存键没改时仍可点）。套用预设走 setFieldsValue，不进 onValuesChange，靠下面那颗单独的保存键
   const [动过, set动过] = useState(false);
-  // 业务简介（一段话、500 字）打了没存的留草稿（复盘第 1 类：刷新、发版后带回）；别的格子是短名字，不留
-  const brief = Form.useWatch("brief", form) ?? value.brief ?? "";
-  const 稿 = useFormDraft({ 键: "业务设置:简介", 值: { brief }, 带回: (v) => { if (v.brief !== undefined) form.setFieldsValue({ brief: v.brief }); } });
+  // 业务简介的草稿在 seg/BizBasics 里接（长文本框在那），保存成功时把已存次数加一
+  const [已存次数, set已存次数] = useState(0);
 
   /**
    * 保存（原型 g.save）：成没成显示在保存键里（SaveButton：转圈 → ✓ 已保存 / 没保存上 + 原因浮在键上），不再写一句「已保存，全站措辞已更新」；
@@ -79,7 +77,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           : { ...v, poolDays: 表单公海天数(v.poolDays, 多人, value.poolDays), projectMode: 多人 ? v.projectMode === true : value.projectMode },
       );
       if (!res.ok) return res;
-      稿.存好了();
+      set已存次数((n) => n + 1);
       set套了(null);
       set动过(false);
       if (res.补了来源) 就地.success(`${res.补了来源} 位${v.customer ?? "客户"}的来源从渠道 / 线索补了过来`);
@@ -117,7 +115,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     <div className="set-col" style={{ paddingTop: 8 }}>
       <BizPresets 企业版={企业版} value={value} 套了={套了} 套用={套用} onSave={onSave} 放弃={放弃} />
       <Form form={form} layout="vertical" initialValues={value} onValuesChange={() => set动过(true)}>
-        <BizBasics 企业版={企业版} 多人={多人} value={value} 稿={稿} 套用={套用} />
+        <BizBasics 企业版={企业版} 多人={多人} value={value} 已存次数={已存次数} 套用={套用} />
         <BizOptions examples={examples} />
         <BizLabels 企业版={企业版} 旧状态有冲突={旧状态有冲突} />
 

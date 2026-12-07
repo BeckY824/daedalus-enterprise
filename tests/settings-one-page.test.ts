@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { 段新位置 } from "@/lib/enterprise/settings-groups";
 import { 按部门分组, 落到哪一段, 部门路径 } from "@/lib/enterprise/settings-page";
 
 const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsView.tsx"), "utf8");
@@ -15,22 +16,22 @@ const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/S
 describe("目录 = 段集合", () => {
   const 目录键 = [...源.matchAll(/\{ key: "([a-z]+)", label:/g)].map((m) => m[1]);
   const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}([a-z]+):/gm)].map((m) => m[1]);
-  const 分组段 = 源.slice(源.indexOf("const 分组表"));
-  const 分组键 = [...new Set([...分组段.slice(0, 分组段.indexOf("const 段们")).matchAll(/"([a-z]+)"/g)].map((m) => m[1]))];
+  // 12-07 单 2a：段 → 组的表挪到 lib/enterprise/settings-groups.ts（段新位置），不再是 SettingsView 里的分组表
+  const 分组键 = Object.keys(段新位置);
 
   it("每个栏 key 都有说明、都在分组表里（不会落到「其它」）", () => {
     expect(目录键.length).toBe(22);
     expect([...目录键].sort()).toEqual([...说明键].sort());
-    for (const k of 目录键) expect(分组键, `栏 ${k} 没进分组表`).toContain(k);
+    for (const k of 目录键) expect(分组键, `栏 ${k} 没进分组表（settings-groups 段新位置）`).toContain(k);
   });
 
   it("正文按目录出段：id=栏 key、带标题、可被 IntersectionObserver 认出", () => {
     expect(源).toMatch(/<section key=\{x\.key\} id=\{x\.key\} data-set-sec=\{x\.key\}/);
     expect(源).toMatch(/<h2 id=\{`set-h-\$\{x\.key\}`\} className="set-sec-h">\{x\.label\}<\/h2>/);
-    // 段序表来自 目录（全部），不跟搜索走
-    expect(源).toMatch(/const 段序表 = 按组排\(目录\)\.flatMap/);
+    // 一组一页：正文只摆当前组的段（本组段），不跟搜索走
+    expect(源).toMatch(/const 段序表 = 本组段;/);
     // 目录按钮点了滚到段，不换路由
-    expect(源).toMatch(/跳到\(x\.key, \{ 平滑: true \}\)/);
+    expect(源).toMatch(/去\(x\.key, \{ 平滑: true \}\)/);
     expect(源).not.toMatch(/router\.(push|replace)\(/);
   });
 

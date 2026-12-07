@@ -70,12 +70,13 @@ async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, 
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
-it("系统管理员：目录「团队与权限」第一项是开关总览；23 张卡左边对齐，子开关写「属于」", async () => {
+it("系统管理员：?tab=switches 落在「团队与权限」组，开关总览紧跟团队成员；23 张卡左边对齐，子开关写「属于」", async () => {
   const { page, errors } = await 开("系统管理员");
   try {
     await page.getByTestId("switches-tab").waitFor();
     const 页签 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.split("\n")[0].trim());
-    expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") - 1);
+    expect(页签.indexOf("团队成员")).toBeGreaterThanOrEqual(0);
+    expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") + 1);
     expect(await page.getByRole("tab", { name: /开关总览/ }).getAttribute("aria-selected")).toBe("true");
     const 左 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(左).toHaveLength(23);

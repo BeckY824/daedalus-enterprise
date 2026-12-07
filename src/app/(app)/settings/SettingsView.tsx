@@ -393,7 +393,7 @@ export default function SettingsView({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ?tab= 进页、或页内别处软导航到 /settings?tab=xx 又指了一次：滚到那段。没写 tab = 停在页顶 */
+  /* ?tab= 进页、或页内别处软导航到 设置页并带上 tab 参数又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
     const 点 = 落点(写明的栏, 段们);
