@@ -44,12 +44,12 @@ const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
     "export const 放弃线索Action=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return window.__回||{ok:true,接手人:'乙'}};" +
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return window.__说明||{可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
-  stub(/^\.\/LeadAssignCard$/, "export default function C(){return null}");
-  stub(/^\.\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\/FeishuPushSwitch$/, "export default function P(){return null}");
-  stub(/^\.\/OrgSyncCard$/, "export default function S(){return null}");
-  stub(/^\.\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
-  stub(/^\.\.\/leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};`);
+  stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
+  stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}");
+  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}");
+  stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
+  stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } });
 const 打包 = async (contents: string, 导航?: string) => (await build({
