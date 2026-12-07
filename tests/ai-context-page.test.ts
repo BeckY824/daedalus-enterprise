@@ -20,14 +20,19 @@ describe("认页面", () => {
     expect(认页面("/channels", null)?.提示).toContain("渠道列表");
   });
 
-  it("地址栏的负责人 id 说成人名，查不到写「—」，不露数据库编号", () => {
+  it("地址栏的负责人 id 说成人名，查不到：企业版写「已停用成员」，非企业版（表为空）不写这个条件，都不露数据库编号", () => {
     const id = `u${Date.now().toString(36)}x`;
     const 有 = 认页面("/customers", 参数(`ownerId=${id}`), null, undefined, DEFAULT_BUSINESS, { [id]: "某某" });
     expect(有?.标签).toBe("客户，筛了负责人 某某");
     expect(有?.提示).not.toContain(id);
-    const 无 = 认页面("/customers", 参数(`ownerId=${id}&salesOwnerId=${id}`));
-    expect(无?.标签).toBe("客户，筛了负责人 —、销售负责人 —");
-    expect(无?.提示).not.toContain(id);
+    const 停 = 认页面("/customers", 参数(`ownerId=${id}&salesOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, { 别人: "某某" });
+    expect(停?.标签).toBe("客户，筛了负责人 已停用成员、销售负责人 已停用成员");
+    expect(停?.提示).not.toContain(id);
+    for (const 空 of [undefined, {}]) {
+      const 无 = 认页面("/customers", 参数(`ownerId=${id}&salesOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, 空);
+      expect(无?.标签).toBe("客户");
+      expect(无?.提示).not.toContain(id);
+    }
     expect(认页面("/channels", 参数(`channelOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, { [id]: "某某" })?.标签).toContain("渠道负责人 某某");
   });
 

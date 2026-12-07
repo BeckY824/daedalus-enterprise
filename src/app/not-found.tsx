@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import StatePage from "@/components/StatePage";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 
@@ -15,7 +16,9 @@ import { 自定产品名 } from "@/lib/enterprise/brand";
  * 所以这里自己画一张，规矩和其余三态一样：发生了什么、为什么、接下来做什么。
  */
 // 标题里的产品名跟部署设的走（CRM_PRODUCT_NAME，企业版），没设照旧
-export function generateMetadata(): Metadata {
+// connection()：强制请求时再算，顶层 404 不在 next build 时预渲染，标题不被定死成构建时的环境变量
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
   return { title: `没有找到这个页面 · ${自定产品名() ?? "Daedalus CRM"}` };
 }
 
