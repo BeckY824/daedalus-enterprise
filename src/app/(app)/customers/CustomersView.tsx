@@ -1075,6 +1075,22 @@ export default function CustomersView({
         return 字 ? <span className="clamp-1" style={{ display: "block" }} title={全}>{字}</span> : 空;
       },
     },
+    /*
+      F-068（员工反馈 + 12-07 用户「其他列名有没有遗漏」）：补 6 个可选列，全部默认收着（老用户的列设置不受影响），一行省略号、悬停看全、空值「—」。
+      行业列不补（企业版已划掉 major）；邮箱 / 微信取主联系人（P-全局-10），存键用 entEmail / entWechat：外贸列同名键（email / wechat）同存键 list-cols:customers，分开写省得串；
+      公海里的行邮箱、微信在服务端已打公海码（query.ts 成列表行）；介绍人只显示已有客户的名字，不兜渠道名（那是「客户来源」列）
+    */
+    ...([
+      { title: "联系人", key: "contactName", width: 110, 取: (r: CustomerRow) => r.colContactName },
+      { title: "业务线", key: "bizLine", width: 90, 取: (r: CustomerRow) => r.colBizLine },
+      { title: "邮箱", key: "entEmail", width: 170, 取: (r: CustomerRow) => r.colEmail },
+      { title: "微信", key: "entWechat", width: 120, 取: (r: CustomerRow) => r.colWechat },
+      { title: "介绍人", key: "referrer", width: 120, 取: (r: CustomerRow) => r.colReferrerName },
+      { title: "归档档位", key: "archiveTier", width: 96, 取: (r: CustomerRow) => r.colArchiveTier },
+    ].map(({ 取, ...列定义 }): 列<CustomerRow> => ({
+      ...列定义, 默认: false,
+      render: (_: unknown, r: CustomerRow) => { const v = 取(r); return 有值(v) ? <span className="clamp-1" title={v ?? ""}>{v}</span> : 空; },
+    }))),
   ];
 
   const 列表: 列<CustomerRow>[] = [
@@ -1095,11 +1111,12 @@ export default function CustomersView({
       },
     },
     /*
-      客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，所以企业版常驻一列、紧跟客户名，不进「列」的可选项。
+      客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，紧跟客户名。
+      12-07 E-962：默认显示，可在列里收起，按人记住（和其他列一样存在他自己的列设置里）。
       104 宽：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 104, 常驻: true,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 104,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1165,7 +1182,7 @@ export default function CustomersView({
       ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 76), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
-    // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给常驻的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
+    // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
     ...(外贸 ? [] : [{
       title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(三态挤 ? { 默认: false } : {}),
       render: (v: string | null) => <span className="muted nowrap">{有值(v) ? fmtDate(v) : 空值符}</span>,
