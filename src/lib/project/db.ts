@@ -20,6 +20,7 @@ import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
+import { 主联系人缺联系方式原因 } from "./required-contact-reason";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -458,7 +459,9 @@ export async function 改节点(
       const 差 = 还差(规则, 选项?.验证放行 ? { ...数据, 线索验证: { verdict: 有效线索判定, finalResult: 有效线索判定, pending: null } } : 数据);
       if (差.length) {
         await 记拦("节点必填", 差.map(必填叫法));
-        return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}；补齐再推` };
+        // 差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变）
+        const 因 = 差.includes("主联系人") ? 主联系人缺联系方式原因(数据) : null;
+        return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
       }
     }
     let 类别: string | null = null;
