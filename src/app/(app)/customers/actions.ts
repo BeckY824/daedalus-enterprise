@@ -79,7 +79,7 @@ import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
-import { 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -1928,6 +1928,11 @@ export async function listContractLinks(customerId: string): Promise<{
   待办: { id: string; title: string; dueAt: string | null }[];
 }> {
   await requireUser();
+  // 只用项目模式整条拒（老的签约联动界面已被 只用项目挡老入口 挡住，防直接调用）；其余模式只核「看得到的客户」，不按项目过滤——与客户详情页口径一致（详情页只在只用项目模式滤）
+  const 老入口 = await 只用项目挡老入口("合同");
+  if (老入口) throw new Error(老入口);
+  // 调用者得看得到这位客户（走限定层，同客户页）
+  if (!(await 看得到的客户([customerId])).has(customerId)) throw new Error("没有找到这位客户");
   const [商机, 计划, 待办] = await Promise.all([
     prisma.opportunity.findMany({ where: { customerId, status: "OPEN" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, amount: true, stage: true, ...带币种.商机 } }),
     prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true } }),
