@@ -16,6 +16,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 冷命中 } from "@/lib/enterprise/cold-project-remind";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
 
 const 基 = new Date(`${beijingDay(new Date())}T08:10:00+08:00`).getTime();
@@ -27,7 +28,9 @@ let 客户: string, 项目: string;
 const 当天汇总 = (u: string, n: number) => prisma.entNotice.findMany({ where: { userId: u, dedupeKey: `tri-daily:${beijingDay(过(n))}` } });
 const 冷行 = async (u: string, n: number) => (await 当天汇总(u, n)).map((x) => x.body).join("\n").split("\n").filter((l) => l.includes("冷项目"));
 /** 过到第 n 天：客户前一天有一条挂客户（不挂项目）的沟通保持活跃，00:05 夜扫、08:10 钟上汇总 */
-async function 跑(n: number) {
+async function 跑(n: number, 隔 = 400) {
+  // 隔 = 距上次扫成那天隔了几天（水位）。默认隔很久 = 当天凡到档的都提；测节奏时显式传 1（每天都扫）或 2（漏一天）
+  await setSetting("entTriNoticeDay", beijingDay(过(n - 隔)));
   await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "客户沟通", status: "已完成", occurredAt: 过(n - 1), createdAt: 过(n - 1) } });
   await 三态夜扫(new Date(过(n).getTime() - 8 * 3600_000));
   await 钟上三态提醒(过(n));
@@ -113,14 +116,12 @@ describe("冷项目分档提醒", () => {
     expect(await 冷行(人.乙, 120)).toEqual([]);
   });
 
-  it("负责人行：第 89 天不发，第 90 天（含端点）发，每天都在", async () => {
-    await 跑(89);
+  it("负责人行：第 89 天不发，第 90 天（含端点）发", async () => {
+    await 跑(89, 1);
     expect(await 冷行(人.乙, 89)).toEqual([]);
-    await 跑(90);
+    await 跑(90, 1);
     expect(await 冷行(人.乙, 90)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
     expect(await 冷行(人.甲, 90)).toEqual([]);
-    await 跑(91);
-    expect(await 冷行(人.乙, 91)).toHaveLength(1);
   });
 
   it("负责人行：天数取配置（标冷改 60，第 60 天就发，文案写 60）", async () => {
@@ -141,7 +142,7 @@ describe("冷项目分档提醒", () => {
     expect(await 冷行(人.乙, 90)).toEqual([]);
   });
 
-  it("负责人行：负责人停用不发（上级行照旧）", async () => {
+  it("负责人行：负责人停用不发给他（上级行照旧，上级那一行已含该项目，不再多出代收行）", async () => {
     await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
     await 跑(120);
     expect(await 冷行(人.乙, 120)).toEqual([]);
@@ -224,5 +225,92 @@ describe("冷项目分档提醒", () => {
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "补录", status: "已完成", occurredAt: 过(10), createdAt: 过(119), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
     await 跑(120);
     expect(await 冷行(人.甲, 120)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
+  });
+
+  describe("提醒节奏（E-907 三）：到档一次，没处理每满 7 天再提", () => {
+    const 负责话 = "「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可";
+    const 上级话 = "「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙";
+    it("冷命中：到档当天、第 7 / 14 天命中，第 1–6 天不命中；漏扫补一次、同一坎不重复", () => {
+      expect(冷命中(89, 90)).toBe(false);
+      expect(冷命中(90, 90)).toBe(true);
+      for (let d = 91; d <= 96; d++) expect(冷命中(d, 90)).toBe(false);
+      expect(冷命中(97, 90)).toBe(true);
+      expect(冷命中(104, 90)).toBe(true);
+      // 第 97 天没扫，第 98 天隔 2 天补：补一次；第 99 天（隔 1）不再提
+      expect(冷命中(98, 90, 2)).toBe(true);
+      expect(冷命中(99, 90, 1)).toBe(false);
+      // 第 98 天隔 2 天但中间没跨坎（96→98 之间无坎）不提
+      expect(冷命中(96, 90, 2)).toBe(false);
+    });
+
+    it("负责人行：第 90 天 1 次、第 91–96 天 0 次、第 97 天 1 次", async () => {
+      const 逐天: Record<number, number> = {};
+      for (let n = 90; n <= 97; n++) { await 跑(n, 1); 逐天[n] = (await 冷行(人.乙, n)).filter((l) => l === 负责话).length; }
+      expect(逐天).toEqual({ 90: 1, 91: 0, 92: 0, 93: 0, 94: 0, 95: 0, 96: 0, 97: 1 });
+    });
+
+    it("上级行：第 120 天 1 次、第 121–126 天 0 次、第 127 天 1 次", async () => {
+      const 逐天: Record<number, number> = {};
+      for (let n = 120; n <= 127; n++) { await 跑(n, 1); 逐天[n] = (await 冷行(人.甲, n)).filter((l) => l === 上级话).length; }
+      expect(逐天).toEqual({ 120: 1, 121: 0, 122: 0, 123: 0, 124: 0, 125: 0, 126: 0, 127: 1 });
+    });
+
+    it("处理后不再提：第 94 天记挂项目的沟通，第 97 天（原第 7 天）不再提", async () => {
+      await 跑(90, 1);
+      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(94), createdAt: 过(94), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+      await 跑(97, 7);
+      expect(await 冷行(人.乙, 97)).toEqual([]);
+    });
+
+    it("夜扫漏一天：第 97 天没扫，第 98 天补一条；第 99 天不重复", async () => {
+      await 跑(96, 1);
+      await 跑(98, 2);
+      expect(await 冷行(人.乙, 98)).toEqual([负责话]);
+      await 跑(99, 1);
+      expect(await 冷行(人.乙, 99)).toEqual([]);
+    });
+
+    it("负责人已停用：第 90 天起改发原直属上级（代收行），不发给停用账号；第 1–6 天无、第 7 天再提", async () => {
+      await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+      const 话 = "「客户甲」有 1 个冷项目超过 90 天没动静，负责人 乙 已停用，请安排跟进";
+      const 逐天: Record<number, number> = {};
+      for (let n = 90; n <= 97; n++) {
+        await 跑(n, 1);
+        逐天[n] = (await 冷行(人.甲, n)).filter((l) => l === 话).length;
+        expect(await 冷行(人.乙, n)).toEqual([]);
+        expect(await 冷行(人.总内, n)).toEqual([]);
+      }
+      expect(逐天).toEqual({ 90: 1, 91: 0, 92: 0, 93: 0, 94: 0, 95: 0, 96: 0, 97: 1 });
+      expect((await 当天汇总(人.甲, 90))[0].title).toContain("1 个冷项目没动静（负责人已停用）");
+    });
+
+    it("负责人已停用且上级也停用 / 没有：兜到条线总管理，再没有才系统管理员，都不发给停用账号", async () => {
+      await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+      await prisma.user.update({ where: { id: 人.甲 }, data: { active: false } });
+      await prisma.customer.update({ where: { id: 客户 }, data: { bizLine: "内贸" } });
+      await 跑(90);
+      expect(await 冷行(人.甲, 90)).toEqual([]);
+      expect(await 冷行(人.乙, 90)).toEqual([]);
+      expect(await 冷行(人.总内, 90)).toHaveLength(1);
+      // 条线总管理也停用：系统管理员收
+      await prisma.entNotice.deleteMany({});
+      await prisma.user.update({ where: { id: 人.总内 }, data: { active: false } });
+      await 跑(97, 7);
+      expect(await 冷行(人.总内, 97)).toEqual([]);
+      expect(await 冷行(人.系, 97)).toHaveLength(1);
+    });
+
+    it("同一人同一天多个项目：合成一条汇总（一人一天一条）", async () => {
+      const 客户二 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 人.乙, createdAt: 过(-1) } })).id;
+      await prisma.project.create({ data: { name: "线索乙", customerId: 客户二, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
+      await prisma.project.create({ data: { name: "线索二", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } });
+      await prisma.followUp.create({ data: { customerId: 客户二, ownerId: 人.乙, type: "PHONE", title: "", content: "客户沟通", status: "已完成", occurredAt: 过(89), createdAt: 过(89) } });
+      await 跑(90, 1);
+      expect(await 当天汇总(人.乙, 90)).toHaveLength(1);
+      expect((await 冷行(人.乙, 90)).sort()).toEqual([
+        "「客户乙」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可",
+        "「客户甲」有 2 个冷项目超过 90 天没动静，记一条沟通或推进节点即可",
+      ]);
+    });
   });
 });
