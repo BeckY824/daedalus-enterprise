@@ -1651,10 +1651,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
   flex: 0 1 auto; min-width: 0; max-width: 160px; height: 32px; box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-tag);
-  color: var(--text-faint); background: var(--panel);
+  color: var(--text-muted); background: var(--panel);
 }
 .proj-stage-exit .proj-stage-mark { margin-inline-start: 0; }
-.proj-stage-exit.is-done { color: var(--ink-soft); border: 1px solid var(--success-line); background: var(--success-bg); }
+.proj-stage-exit.is-done { color: var(--success-text); }
 /* 两头的小箭头：只在那一侧还有没露出来的块时出现。摆在这排两边、占自己的宽度，不叠在块上（叠上去会盖住节点名，排版闸门 10-31 拦过） */
 .proj-stage-scroll {
   flex: none; width: 26px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
@@ -7387,8 +7387,16 @@ button.proj-miss-chip { cursor: pointer; }
 /* 步骤条：当前步骤后面的「已停留 N 天」；最右的出口（已转商机 / 商机赢单 / 交付结清）是这排里的一格，不再是单独的框 */
 .proj-stage-stay { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-weight: 400; }
 :root:root .proj-stage-node.is-cur { flex: 1 0 auto; }
-:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: none; border-radius: 0; color: var(--text-faint); }
+:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: none; border-radius: 0; color: var(--text-muted); }
 :root:root .proj-stage-nodes > .proj-stage-exit.is-done { color: var(--success-text); }
 /* 项目资料只显已填：藏没填的行，点「展开没填的」才摆（空值照旧写「—」） */
 .proj-info-fill { display: contents; }
-.proj-info-fill:not([data-open]) .proj-info-row[data-blank] { display: none; }
+.proj-info-fill:not([data-open]) :is(.proj-info-row, .rec-contact-line)[data-blank] { display: none !important; }
+/* 联系人卡里的「展开没填的」跟字段列对齐（字段列有 68px 标签），左边不缩进 */
+:root:root .rec-cg .proj-info-fill > .rec-sec-more { padding-left: 0; }
+/* 横线定稿（12-07）：模块标题下不画线（卡头的 inset 影线也去掉）；同类多条（沟通记录 .rec-tl-item、联系人 .rec-cg、待办 .rec-task）条与条之间统一 1px --line-soft；模块里别的实线都改成 --line-soft 或去掉 */
+:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head { box-shadow: none; border-bottom: 0; }
+:root:root :is(.rec-page, .proj-wrap) .rec-task + .rec-task { border-top: 1px solid var(--line-soft); }
+:root:root :is(.rec-page, .proj-wrap) :is(.proj-rel-row, .proj-stock-rows, .rcd-follow) { border-color: var(--line-soft); }
+/* 步骤条窄宽折叠的「…」：不是一步，不占浮片，只一个省略号 */
+.proj-stage-more { flex: none; display: inline-flex; align-items: center; padding: 0 var(--s1); color: var(--text-muted); font-size: var(--fs-note); user-select: none; }

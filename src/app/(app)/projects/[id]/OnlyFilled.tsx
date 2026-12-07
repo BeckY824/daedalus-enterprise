@@ -19,7 +19,8 @@ export function 行是空的(row: Element): boolean {
   return 值 === 空值符 && !!row.querySelector("[data-empty]");
 }
 
-export default function OnlyFilled({ children }: { children: ReactNode }) {
+/** 行选择器：默认项目资料的 .proj-info-row；联系人卡传 .rec-contact-line（12-07 联系人也只显已填） */
+export default function OnlyFilled({ children, 行选择器 = ".proj-info-row", 钮测试id = "proj-info-more" }: { children: ReactNode; 行选择器?: string; 钮测试id?: string }) {
   const 根 = useRef<HTMLDivElement>(null);
   const [全开, set全开] = useState(false);
   const [数, set数] = useState(0);
@@ -29,7 +30,7 @@ export default function OnlyFilled({ children }: { children: ReactNode }) {
     const el = 根.current;
     if (!el) return;
     let n = 0;
-    el.querySelectorAll<HTMLElement>(".proj-info-row").forEach((row) => {
+    el.querySelectorAll<HTMLElement>(行选择器).forEach((row) => {
       const 空 = 行是空的(row);
       row.toggleAttribute("data-blank", 空);
       if (空) n++;
@@ -40,7 +41,7 @@ export default function OnlyFilled({ children }: { children: ReactNode }) {
     <div ref={根} className="proj-info-fill" data-open={全开 ? "" : undefined}>
       {children}
       {数 > 0 && (
-        <Button type="link" size="small" className="rec-sec-more" onClick={() => set全开(!全开)} aria-expanded={全开} data-testid="proj-info-more">
+        <Button type="link" size="small" className="rec-sec-more" onClick={() => set全开(!全开)} aria-expanded={全开} data-testid={钮测试id}>
           {全开 ? "收起没填的" : `展开没填的 ${数} 项`}
         </Button>
       )}

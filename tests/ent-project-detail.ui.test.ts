@@ -2299,8 +2299,9 @@ it("分段滑块：当前格正文色加粗橙点、白浮片垫在下面，走�
     // 格与格并排不重叠；出口不在槽里，是槽外单独一颗
     const 盒们 = await page.locator(".proj-stage-node").evaluateAll(ns => ns.map(n => n.getBoundingClientRect()).map(r => ({ l: r.left, r: r.right })));
     for (let i = 1; i < 盒们.length; i++) expect(盒们[i].l).toBeGreaterThanOrEqual(盒们[i - 1].r - 0.5);
-    expect(await page.locator(".proj-stage-nodes .proj-stage-exit").count()).toBe(0);
-    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").innerText()).toBe("商机赢单");
+    // 12-07：出口并进节点条，是 ol 里最右的一格（不再是槽外单独的框）
+    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").count()).toBe(0);
+    expect(await page.locator(".proj-stage-nodes > .proj-stage-exit:last-child").innerText()).toBe("商机赢单");
     // 当前在中间，两头都还有块：两个小箭头都在；点右边往右滚
     const 排 = page.locator(".proj-stage-nodes");
     await page.getByRole("button", { name: "往右看节点" }).waitFor();

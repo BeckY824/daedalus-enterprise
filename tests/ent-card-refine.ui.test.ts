@@ -201,25 +201,19 @@ it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 
   }
 });
 
-it("进程卡卡头：单项目「项目」13 灰 + 项目名 15 · 600 一行省略 + 阶段小标签，右边「完成节点」连体钮离卡右 16；多项目是一排胶囊；进程卡没有收起钮", async () => {
+it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项目切换条（胶囊里项目名 + 阶段小一档次文字色，名字一行省略），右边「完成节点」连体钮离卡右 16；进程卡没有收起钮", async () => {
   for (const 单 of [true, false]) {
     const { page, errors, close } = await 开(1280, { 单 });
     try {
       const 头 = page.locator(".cd-proc .proj-stage-bar.has-head");
       const 卡 = await 框(page.locator(".cd-proc"));
-      expect(await 字(page, ".cd-proc .cd-cap")).toEqual({ 号: "13px", 重: "400", 色: await 量变量(page, "--text-muted") });
-      if (单) {
-        const 名 = 头.locator(".cd-pj-one > .cd-pj-nm");
-        expect(await 字(page, ".cd-proc .cd-pj-one > .cd-pj-nm")).toEqual({ 号: "15px", 重: "600", 色: await 量变量(page, "--ink") });
-        expect(await 名.evaluate(e => getComputedStyle(e).whiteSpace + " " + (e.scrollWidth > e.clientWidth)), "超长项目名一行省略").toBe("nowrap true");
-        // 和左右两张卡头标题同一档
-        expect(await 字(page, ".rec-rail .ant-card-head-title")).toMatchObject({ 号: "15px", 重: "600" });
-        const 签 = 头.locator(".cd-pj-tag");
-        expect(await 签.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--tag-bg", "background-color"));
-        expect((await 框(签)).h).toBe(22);
-      } else {
-        expect(await 头.getByRole("tablist", { name: "这位客户的项目" }).getByRole("tab").count()).toBeGreaterThan(0);
-      }
+      expect(await 字(page, ".cd-proc .cd-cap")).toEqual({ 号: "15px", 重: "600", 色: await 量变量(page, "--ink") });
+      // 和左右两张卡头标题同一档
+      expect(await 字(page, ".rec-rail .ant-card-head-title")).toMatchObject({ 号: "15px", 重: "600" });
+      expect(await 头.getByRole("tablist", { name: "这位客户的项目" }).getByRole("tab").count()).toBeGreaterThan(0);
+      const 名 = 头.locator(".cd-pj-pill .cd-pj-nm").first();
+      expect(await 名.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+      expect(await 头.locator(".cd-pj-pill .cd-pj-st").first().evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--text-muted"));
       const 钮 = await 框(头.locator(".proj-stage-acts .split-btn"));
       expect(卡.x + 卡.w - 1 - (钮.x + 钮.w), "完成节点离卡右 16").toBe(16);
       const 头框 = await 框(头);
@@ -325,6 +319,7 @@ it("右栏多行字段改的时候：标签在上一行，输入框占满卡宽�
   const { page, errors, close } = await 开(1280);
   try {
     expect(await page.locator(".cd-side .proj-info > .ant-card-head .ant-card-head-title").innerText()).toBe("项目资料");
+    if (await page.getByTestId("proj-info-more").count()) await page.getByTestId("proj-info-more").click(); // 12-07 没填的备注行默认收着，先展开
     await page.locator(".cd-side").getByRole("button", { name: "改备注" }).click();
     const 行 = page.locator(".cd-side .proj-info-row:has(> .proj-inline-edit)");
     const [k, 框框, 整行] = await Promise.all([框(行.locator("> .proj-info-k")), 框(行.locator("textarea")), 框(行)]);
@@ -395,7 +390,7 @@ it("阶段条长名：节点名、出口叫法超长也一行省略、悬停看�
     // 默认叫法（D4：结局钮写全「商机赢单」，不省略）：照旧一个字不截
     const 默认 = await 开(w, { 单: true });
     try {
-      const 出名 = 默认.page.locator(".cd-proc .proj-stage-exit .proj-stage-name");
+      const 出名 = 默认.page.locator(".cd-proc .proj-stage-nodes > .proj-stage-exit .proj-stage-name");
       expect(await 出名.evaluate(e => [e.textContent, e.scrollWidth > e.clientWidth]), `宽 ${w} 默认出口叫法`).toEqual(["商机赢单", false]);
     } finally { await 默认.close(); }
     const { page, errors, close } = await 开(w, { 单: true, 项目改: { 出口叫法: { 商机: [长出口, null] } } });
@@ -516,7 +511,8 @@ it("编辑多行字段：「0 / 500」字数单独一行靠右，不压「⌘↵
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w);
     try {
-      await page.locator(".cd-side").getByRole("button", { name: "改备注" }).click();
+      if (await page.getByTestId("proj-info-more").count()) await page.getByTestId("proj-info-more").click(); // 12-07 没填的备注行默认收着，先展开
+    await page.locator(".cd-side").getByRole("button", { name: "改备注" }).click();
       const 行 = page.locator(".cd-side .proj-inline-edit");
       const [框框, 数, 提示] = await Promise.all([框(行.locator("textarea")), 框(行.locator(".ant-input-data-count")), 框(行.locator(".proj-inline-hint"))]);
       expect(await 行.locator(".ant-input-data-count").innerText()).toBe("0 / 500");

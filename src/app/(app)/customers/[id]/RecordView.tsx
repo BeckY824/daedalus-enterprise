@@ -71,6 +71,7 @@ import AiPanel from "./AiPanel";
 import { 登记智能总结 } from "@/lib/ai-float";
 import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
+import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
 import { 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
@@ -1045,7 +1046,7 @@ export default function RecordView({
   const 联系人身 = (c: ContactRow) => {
     /* 号码保护单独一行、和其他字段同一种格式（11-24：原来跟在第一个号码后面，1280 卡宽放不下，见 号码保护标签）；每张卡一枚，出现条件同原来（这组行只在企业版摆） */
     const 保护行 = (
-      <div className="rec-contact-line">
+      <div className="rec-contact-line" data-keep="">
         <span className="rec-contact-k">号码保护</span>
         <span className="rec-contact-v"><号码保护标签 c={c} 客户={customer} /></span>
       </div>
@@ -1067,9 +1068,18 @@ export default function RecordView({
       ...(c.email ? [{ k: "邮箱", v: <CopyValue 种类="邮箱" 叫法="邮箱" value={c.email} /> }] : []),
       ...(c.wechat ? [{ k: "微信", v: c.wechat }] : []),
     ];
+    /* 联系人只显已填项（12-07 用户）：职务 / 性别 / 生日 / 爱好 / 地址 / 联系方式没填的藏起来，卡内底部「展开没填的 N 项」（同客户资料、项目资料，复用 OnlyFilled）；
+       常显：号码保护（有说明和入口）、本项目角色 / 立场（填了才有这一行）、名片 / 相册（有上传入口） */
+    const 填项行 = (k: string, v?: string | null) => (
+      <div className="rec-contact-line">
+        <span className="rec-contact-k">{k}</span>
+        <span className="rec-contact-v" title={v || undefined}>{v || <span className="rec-field-empty" title={`没填${k}`} data-empty={k}>{空值符}</span>}</span>
+      </div>
+    );
     return (
       <>
-        {c.position && <div className="rec-contact-line"><span className="rec-contact-k">职务</span><span className="rec-contact-v" title={c.position}>{c.position}</span></div>}
+        <只显已填 行选择器=".rec-contact-line" 钮测试id="contact-info-more">
+        {填项行("职务", c.position)}
         {/* 本项目里的角色 / 立场（项目关联联系人里勾的），一行，放不下省略、悬停看全 */}
         {本项目联系人.has(c.id) && (本项目联系人.get(c.id)!.角色.length > 0 || 本项目联系人.get(c.id)!.立场) && (
           <div className="rec-contact-line" data-testid="contact-project-role">
@@ -1083,19 +1093,20 @@ export default function RecordView({
             {c.号码们.map((m, i) =>
               号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
-            {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式">{空值符}</span>)}
+            {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
-            {c.gender && <div className="rec-contact-line"><span className="rec-contact-k">性别</span><span className="rec-contact-v">{c.gender}</span></div>}
-            {c.birthday && <div className="rec-contact-line"><span className="rec-contact-k">生日</span><span className="rec-contact-v">{c.birthday}</span></div>}
-            {c.hobby && <div className="rec-contact-line"><span className="rec-contact-k">爱好</span><span className="rec-contact-v">{c.hobby}</span></div>}
-            {c.address && <div className="rec-contact-line"><span className="rec-contact-k">地址</span><span className="rec-contact-v">{c.address}</span></div>}
+            {填项行("性别", c.gender)}
+            {填项行("生日", c.birthday)}
+            {填项行("爱好", c.hobby)}
+            {填项行("地址", c.address)}
           </>
         ) : (
           <>
-            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式">{空值符}</span>)}
+            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
           </>
         )}
+        </只显已填>
         {/* 名片、相册分两格（待定 19）；没给分格的个数时照旧一格 */}
         {联系人分类附件数
           ? (["名片", "相册"] as const).map((分类) => (

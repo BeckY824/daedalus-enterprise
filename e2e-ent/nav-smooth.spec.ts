@@ -60,7 +60,7 @@ async function 压慢(page: Page) {
 /**
  * 等 React 接管这块（水合完）：next dev 在 CI 慢机上 goto 回来、服务端那份已经画出来时，水合可能还没跑完。
  * 这时给服务端的 DOM 打 data-old，水合报属性对不上（CI 日志里抓到过 `- data-old="1"`）；
- * 点的也可能是水合前那份——项目胶囊水合时才量宽，第二颗收进「更多」，点在被收走的那颗上什么都不发生
+ * 点的也可能是水合前那份——项目胶囊水合前点下去什么都不发生
  */
 async function 等水合(page: Page, 选择器: string) {
   await expect
@@ -227,21 +227,14 @@ test("项目 A→B（客户详情里点项目胶囊）：不出骨架，客户�
   await 登录(page);
   await page.goto(`/customers/${ids[0]}?project=${项目们[0]}`);
   await expect(page.getByRole("tablist", { name: "这位客户的项目" }).getByRole("tab", { selected: true })).toContainText(`${前缀}-项目1`);
-  // 1366 宽时第二个项目收在「更多 1 个」里（ProjectZone 的下拉，走 useNavGo）；摆得下时就是一颗胶囊（Link + LinkPending）
+  // 12-07 起项目切换条是横滑的胶囊（没有「更多」下拉）：点第二颗（Link + LinkPending），放在可见区外的先滚进来
   const 胶囊 = page.locator(`.cd-pj-pill[href*="project=${项目们[1]}"]`);
-  const 更多 = page.getByRole("button", { name: /更多 \d+ 个/ });
-  // 先等胶囊量过宽（水合后 ProjectSwitch 的 useLayoutEffect 量完才给每颗写 min-width）再看走哪条：
-  // 服务端那份是全摆，量完 1280 宽收成「1 颗 + 更多」——量之前去数，数到的是要被收走的那颗（CI 红过的就是这样，本机 CPU 压 20 倍复现）
   await 等水合(page, ".cd-pj-pills");
-  await expect(page.locator(".cd-pj-pills > .cd-pj-pill[role=tab][style*='min-width']").first()).toBeAttached();
-  await expect(胶囊.or(更多).first()).toBeVisible();
+  await expect(胶囊).toBeAttached();
   await 压慢(page);
   await 开始记(page, "main h1.rec-head-name", "（不换人）");
-  if (await 胶囊.count()) await 胶囊.click();
-  else {
-    await 更多.click();
-    await page.locator(".cd-pj-menu .cd-pj-mi", { hasText: `${前缀}-项目2` }).click();
-  }
+  await 胶囊.scrollIntoViewIfNeeded();
+  await 胶囊.click();
   await expect.poll(async () => (await 帧们(page)).at(-1)?.胶囊 ?? "", { timeout: 20_000 }).toContain(`${前缀}-项目2`);
   await page.waitForTimeout(300);
   const 帧 = await 帧们(page);

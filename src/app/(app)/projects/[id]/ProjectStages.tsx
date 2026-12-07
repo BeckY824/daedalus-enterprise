@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Tag } from "antd";
 import { categorical, palette } from "@/lib/palette";
 import { 阶段们 } from "@/lib/project/nodes";
+import { useNarrow } from "@/lib/roster";
 import { 显示节点名, type 阶段字典 } from "@/lib/project/stage-dict";
 
 /** 三大阶段的颜色，和数据页项目统计（overview/ProjectStatsView.tsx）同一套 */
@@ -67,6 +68,12 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
   // 11-01 答复 #7：订单也挂走成的出口（企业版 交付结清），交付了才打勾
   const 出口 = 看 === "线索" || 看 === "商机" || 看 === "订单" ? 字典.出口们[看][0].叫法 : null;
   const 出口走过 = 看 === "订单" ? 成功交付 : 看序 < 所在序;
+  /* 窄宽（≤ 480，手机 390）：步骤只摆当前一步和前后各一步，其余各折成一个「…」（点不开，悬停 / 读屏说被折起的节点名）；
+     看别的阶段（没有当前）不折，照旧横滑 */
+  const 窄 = useNarrow("(max-width: 480px)");
+  const 折 = 窄 && 当前序 >= 0 && 节点们.length > 3;
+  const 摆 = (i: number) => !折 || Math.abs(i - 当前序) <= 1;
+  const 折起 = (头: number, 尾: number) => 节点们.slice(头, 尾).map((n) => 显示节点名(n, 后售, 字典)).join("、");
 
   /* 11-12 分段滑块（参考稿 A）：灰槽里每个进程等宽一格，一块白浮片垫在「当前」下面，当前换了就滑过去。
      一排放不下就横向滚（触控板、滚轮、两头的小箭头）；打开 / 换页签时把「当前」滚到中间。
@@ -107,7 +114,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     if (同页签 && 当前 && !少动()) ol.scrollTo({ left: 到, behavior: "smooth" });
     else ol.scrollLeft = 到;
     量滚();
-  }, [看, 当前序, 量滚, 放浮片]);
+  }, [看, 当前序, 折, 量滚, 放浮片]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
@@ -118,7 +125,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     let 还在 = true;
     document.fonts?.ready.then(() => { if (还在) 放浮片(false); });
     return () => { 还在 = false; 看尺寸.disconnect(); };
-  }, [看, 节点们.length, 量滚, 放浮片]);
+  }, [看, 节点们.length, 折, 量滚, 放浮片]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
@@ -180,19 +187,25 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
           <li className="proj-stage-thumb" ref={浮片} role="presentation" aria-hidden data-on="0" />
           {节点们.map((n, i) => {
             const t = 态(i);
+            if (!摆(i)) return null;
+            const 左折 = 折 && i === 当前序 - 1 && i > 0, 右折 = 折 && i === 当前序 + 1 && i < 节点们.length - 1;
             return (
-              <li key={n} className={`proj-stage-node is-${t}`} aria-current={t === "cur" ? "step" : undefined}>
+              <Fragment key={n}>
+              {左折 && <li className="proj-stage-more" title={折起(0, i)}>…<span className="sr-only">（前面还有 {i} 步：{折起(0, i)}）</span></li>}
+              <li className={`proj-stage-node is-${t}`} aria-current={t === "cur" ? "step" : undefined}>
                 <span className="proj-stage-mark" aria-hidden>{t === "done" && 勾}</span>
                 <span className="proj-stage-name" title={显示节点名(n, 后售, 字典)}>{显示节点名(n, 后售, 字典)}</span>
                 {t === "cur" && <span className="sr-only">（当前）</span>}
                 {t === "cur" && !结局 && 停留天数 !== undefined && <span className="proj-stage-stay">{停留字(停留天数)}</span>}
                 {t === "cur" && 结局 && <Tag color={结局色} style={{ marginInlineEnd: 0 }}>{结局}</Tag>}
               </li>
+              {右折 && <li className="proj-stage-more" title={折起(i + 1, 节点们.length)}>…<span className="sr-only">（后面还有 {节点们.length - i - 1} 步：{折起(i + 1, 节点们.length)}）</span></li>}
+              </Fragment>
             );
           })}
           {/* 出口（已转商机 / 商机赢单 / 交付结清）是这排的最右一格：不是流程里的一步，浮片不会落上去，只在走过时打勾 */}
           {出口 && (
-            <li className={`proj-stage-node proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
+            <li className={`proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
               <span className="proj-stage-mark" aria-hidden>{出口走过 && 勾}</span>
               <span className="proj-stage-name">{出口}</span>
             </li>
