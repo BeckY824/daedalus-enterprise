@@ -106,9 +106,9 @@ it.each([1024, 1280, 1366, 390])("%ipx：筛选「全部 X」墨色、表格卡�
   const { page, errors } = await 打开(w);
   try {
     expect(await 不溢出(page)).toBe(true);
-    // C1：下拉占位字墨色，不是 faint
+    // C1：下拉占位字深墨色，不是 faint。12-07 筛选胶囊（冰雾底白胶囊）起占位字取 --ink-soft（比 --ink 浅一档、仍远深于 faint）
     const 色 = await page.locator(".chan-list .list-bar .ant-select-placeholder").evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
-    const 墨 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--ink)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    const 墨 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--ink-soft)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     expect(色.length).toBeGreaterThanOrEqual(1);
     for (const c of 色) expect(c).toBe(墨);
     const 更多字 = await page.locator(".chan-list .cf-more-t").first().isVisible();
