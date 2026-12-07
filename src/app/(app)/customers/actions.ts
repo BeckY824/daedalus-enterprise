@@ -725,7 +725,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
-    const 不行 = 改前 ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
+    // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
+    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
   }
 
