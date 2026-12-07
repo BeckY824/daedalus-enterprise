@@ -114,6 +114,29 @@ describe("新建客户保存：点过「不是」后不再被事务内同号检�
     expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
     await 等通知推完();
   });
+  it("甲、乙电话格都带号：对甲点「不是」后再保存 → 拦出乙的卡（不是甲）；对乙点后建成 1 条", async () => {
+    const 乙 = await 建乙();
+    // 甲也只在电话格带号、挪到别线：去掉项目（有项目会走同号协同推送）、负责人改外贸线，录入人看不到才带卡
+    await prisma.project.deleteMany({ where: { customerId: 客户id } });
+    await prisma.customer.update({ where: { id: 客户id }, data: { phone: 号码, contacts: { deleteMany: {} } } });
+    await prisma.entMember.update({ where: { userId: 负责人 }, data: { line: "外贸" } });
+    忘掉企业版范围();
+    const 一 = await 保存(交新());
+    expect(一).toMatchObject({ ok: false });
+    const 一id = (一 as { 撞号: { 撞: { 撞号id: string } } }).撞号.撞.撞号id;
+    await 点不是(一id);
+    const 二 = await 保存(交新());
+    expect(二).toMatchObject({ ok: false });
+    const 二id = (二 as { 撞号: { 撞: { 撞号id: string } } }).撞号.撞.撞号id;
+    expect(二id).not.toBe(一id);
+    // 撞号id 是命中台账的 id：两张卡对应的客户是甲、乙各一位
+    const 命中 = await prisma.entDupeHit.findMany({ where: { id: { in: [一id, 二id] } }, select: { customerId: true } });
+    expect(new Set(命中.map((h) => h.customerId))).toEqual(new Set([客户id, 乙.id]));
+    await 点不是(二id);
+    expect(await 保存(交新())).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
+    await 等通知推完();
+  });
   it("已批准二次新建：整号放行建成（含只在电话格带号的同事客户）", async () => {
     await 建乙();
     await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: 录入人, payload: "{}", prevAt: new Date(Date.now() - 864e5), approverId: null, status: "已批准", decidedAt: new Date(Date.now() - 36e5) } });
