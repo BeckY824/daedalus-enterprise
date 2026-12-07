@@ -29,7 +29,10 @@ const 勾 = <svg className="proj-stage-tick" viewBox="0 0 12 12" aria-hidden foc
 /** 系统开了「减弱动态」：滚动不平滑 */
 import { 少动 } from "@/lib/reduced-motion";
 
-export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后售 = false, 结局, 结局色, 成功交付, 动作, 提示, 卡头, 不摆阶段页签 = false }: {
+/** 「已停留 N 天」：0 天写「今天刚进」 */
+export const 停留字 = (天: number) => (天 > 0 ? `已停留 ${天} 天` : "今天刚进");
+
+export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后售 = false, 结局, 结局色, 成功交付, 动作, 提示, 卡头, 不摆阶段页签 = false, 停留天数 }: {
   字典: 阶段字典;
   所在阶段: string;
   /** 存的节点名（本套名）：按它在节点表里找当前格。别传显示名（后售培育不在节点表里，找不到就不亮） */
@@ -49,6 +52,8 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
    * 页签的状态和逻辑都还在，传 false 就回来；独立项目详情页照旧摆
    */
   不摆阶段页签?: boolean;
+  /** 当前节点已停留几天（服务端按自然日算好，0 = 今天刚进）；当前那一步写「已停留 N 天」，没给 = 不写 */
+  停留天数?: number;
 }) {
   const [看, set看] = useState(所在阶段);
   const 签们 = useRef<(HTMLButtonElement | null)[]>([]);
@@ -180,19 +185,20 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
                 <span className="proj-stage-mark" aria-hidden>{t === "done" && 勾}</span>
                 <span className="proj-stage-name" title={显示节点名(n, 后售, 字典)}>{显示节点名(n, 后售, 字典)}</span>
                 {t === "cur" && <span className="sr-only">（当前）</span>}
+                {t === "cur" && !结局 && 停留天数 !== undefined && <span className="proj-stage-stay">{停留字(停留天数)}</span>}
                 {t === "cur" && 结局 && <Tag color={结局色} style={{ marginInlineEnd: 0 }}>{结局}</Tag>}
               </li>
             );
           })}
+          {/* 出口（已转商机 / 商机赢单 / 交付结清）是这排的最右一格：不是流程里的一步，浮片不会落上去，只在走过时打勾 */}
+          {出口 && (
+            <li className={`proj-stage-node proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
+              <span className="proj-stage-mark" aria-hidden>{出口走过 && 勾}</span>
+              <span className="proj-stage-name">{出口}</span>
+            </li>
+          )}
         </ol>
         {能滚.右 && <button type="button" className="proj-stage-scroll is-r" aria-label="往右看节点" onClick={() => 滚一下(1)}><RightOutlined /></button>}
-        {/* 出口（已转商机 / 商机赢单 / 交付结清）不是流程里的一步：放在槽外右边单独一颗描边胶囊，浮片不会落到它上面 */}
-        {出口 && (
-          <div className={`proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
-            <span className="proj-stage-mark" aria-hidden>{出口走过 && 勾}</span>
-            <span className="proj-stage-name">{出口}</span>
-          </div>
-        )}
         </div>
         {成功交付 && 看 === 所在阶段 && 结局 && <div className="proj-stage-note"><Tag color={结局色}>{结局}</Tag></div>}
       </div>
