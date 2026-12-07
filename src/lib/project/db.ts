@@ -16,11 +16,10 @@ import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
-import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
+import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据 } from "./required";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
-import { 主联系人缺联系方式原因 } from "./required-contact-reason";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -460,7 +459,7 @@ export async function 改节点(
       if (差.length) {
         await 记拦("节点必填", 差.map(必填叫法));
         // 差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变）
-        const 因 = 差.includes("主联系人") ? 主联系人缺联系方式原因(数据) : null;
+        const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
         return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
       }
     }

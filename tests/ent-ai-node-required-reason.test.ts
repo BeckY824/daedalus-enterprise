@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
-import { 主联系人缺联系方式原因, 联系人缺联系方式话 } from "@/lib/project/required-contact-reason";
+import { 缺联系方式前半, 缺联系方式后半 } from "@/lib/project/required";
 
 let 乙: { id: string; name: string; role: string };
 let 客户: string;
@@ -38,11 +38,11 @@ afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("所属联系人缺联系方式的拦截话术", () => {
   it("AI 推节点：挂着的联系人没联系方式 → 话术带白话原因，不带名字", async () => {
-    const c = await prisma.contact.create({ data: { customerId: 客户, name: "张三" } });
+    const c = await prisma.contact.create({ data: { customerId: 客户, name: "联系人戊" } });
     const p = await 项目({ contactId: c.id });
     const r = await 改项目节点(p.id, 到, null, null, "首页AI");
-    expect(r).toEqual({ ok: false, error: `「潜客培育」还差必填：所属联系人；${联系人缺联系方式话}；补齐再推` });
-    expect(JSON.stringify(r)).not.toContain("张三");
+    expect(r).toEqual({ ok: false, error: `「潜客培育」还差必填：所属联系人；${缺联系方式前半}，${缺联系方式后半}；补齐再推` });
+    expect(JSON.stringify(r)).not.toContain("联系人戊");
   });
 
   it("联系人根本没选：原话不变", async () => {
@@ -51,7 +51,7 @@ describe("所属联系人缺联系方式的拦截话术", () => {
   });
 
   it("联系人有联系方式：不拦", async () => {
-    const c = await prisma.contact.create({ data: { customerId: 客户, name: "张三", phone: "13900000002" } });
+    const c = await prisma.contact.create({ data: { customerId: 客户, name: "联系人戊", phone: "13900000002" } });
     const p = await 项目({ contactId: c.id });
     expect(await 改项目节点(p.id, 到, null, null, "首页AI")).toMatchObject({ ok: true });
   });
@@ -59,17 +59,8 @@ describe("所属联系人缺联系方式的拦截话术", () => {
   it("其它差项不受影响：联系人缺号但没要求所属联系人时，话术只列别的项", async () => {
     await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 潜客培育: ["项目级别"] } } });
     invalidateSettingsCache();
-    const c = await prisma.contact.create({ data: { customerId: 客户, name: "张三" } });
+    const c = await prisma.contact.create({ data: { customerId: 客户, name: "联系人戊" } });
     const p = await 项目({ contactId: c.id });
     expect(await 改项目节点(p.id, 到, null, null, "首页AI")).toEqual({ ok: false, error: "「潜客培育」还差必填：项目级别；补齐再推" });
-  });
-
-  it("纯函数：姓名占位、没读号码、联系人不在名单里都不追加", () => {
-    const 项 = { contactId: "c1" } as never;
-    expect(主联系人缺联系方式原因({ 项目: 项, 联系人们: [{ id: "c1", name: "未知", contactMethods: [] }] })).toBeNull();
-    expect(主联系人缺联系方式原因({ 项目: 项, 联系人们: [{ id: "c1", name: "张三" }] })).toBeNull();
-    expect(主联系人缺联系方式原因({ 项目: 项, 联系人们: [] })).toBeNull();
-    expect(主联系人缺联系方式原因({ 项目: 项, 联系人们: [{ id: "c1", name: "张三", contactMethods: [{ kind: "座机", value: "0571-1" }] }] })).toBeNull();
-    expect(主联系人缺联系方式原因({ 项目: 项, 联系人们: [{ id: "c1", name: "张三", contactMethods: [] }] })).toBe(联系人缺联系方式话);
   });
 });

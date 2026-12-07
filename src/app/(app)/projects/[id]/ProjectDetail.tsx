@@ -25,7 +25,7 @@ import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
-import { 必填叫法, 必填项们, 缺联系方式前半, type 必填项 } from "@/lib/project/required";
+import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
@@ -1413,7 +1413,7 @@ export default function ProjectDetail({
               p.必填?.缺联系方式 && 缺项们.some((x) => x.键 === "主联系人")
                 ? (p.必填.缺联系方式.name?.trim()
                   ? <>{缺联系方式前半}，请给 <span className="proj-fill-contact-name" title={p.必填.缺联系方式.name}>{p.必填.缺联系方式.name}</span> 补一条</>
-                  : `${缺联系方式前半}，请给这位联系人补一条`)
+                  : `${缺联系方式前半}，${缺联系方式后半}`)
                 : "",
               能去填 ? "点一项直接去填" : "",
               "「暂无」「-」这类占位不算填了",
