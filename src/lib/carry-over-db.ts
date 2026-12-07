@@ -4,6 +4,7 @@ import { 领客户项目应留公海, type 冷却设置 } from "@/lib/enterprise
 import { prisma } from "@/lib/prisma";
 import { 记转让, 转让痕, 收回提醒尾, 旧收回提醒尾, 将回收提醒跟着换人, 算持有的项目 } from "@/lib/project/db";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
 import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
@@ -529,7 +530,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
   }));
   // E-926 二：领客户带公海项目——项目名单里领取人还在冷却的，留在公海不带（设置 领客户项目留公海，默认开；X-36 / M-公海-05 例外）。设置由调用方事务前读好传入；没传就用 tx 自己读那一行（不走 getSetting：缓存失效会走全局 prisma，事务占着唯一连接会等到超时），项目名单一次批量读
   let 们 = 全部们;
-  if (企业版() && 全部们.length) {
+  if (能力("customer-pool") && 全部们.length) {
     const 设置 = 冷却设置传入 ?? (await 读冷却设置(tx));
     if (设置.领客户项目留公海) {
       const 事件们 = await 项目收回事件们(tx, 全部们.map((p) => p.id));

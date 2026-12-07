@@ -5,7 +5,7 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise/permissions";
-import { 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
+import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分配候选 } from "@/lib/owners";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -41,12 +41,14 @@ export default async function HandoverPage() {
   ]);
   // 项目名直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）
   const 平均候选 = await 平均接手人们(me, 人们.map((p) => p.id));
+  const 平均冷却 = await 平均冷却们(人们.map((p) => p.id));
   const 链 = await 项目链接们(me, 人们.flatMap((p) => p.项目.map((x) => x.id)));
   return (
     <HandoverView
       人们={人们.map((p) => ({ ...p, 项目: p.项目.map((x) => ({ ...x, 项目去: 链.get(x.id) })) }))}
       候选={候选.map((u) => ({ id: u.id, name: u.name }))}
       平均候选={Object.fromEntries(平均候选)}
+      平均冷却={Object.fromEntries(平均冷却)}
       项目模式={项目模式}
       三态开={项目模式 && 规则.三态.开}
       系统管理员={系统管理员}

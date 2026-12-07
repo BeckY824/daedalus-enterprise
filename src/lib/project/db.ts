@@ -23,6 +23,7 @@ import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules"
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
+import { 能力 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -1303,7 +1304,7 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   const way = 市场 ? await (await import("@/lib/enterprise/dict")).分配方式叫法(2) : "";
   // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外逐项目查好，事务里只查表
   const 冷却话 = new Map<string, string>();
-  if (企业版()) {
+  if (能力("customer-pool")) {
     const 全 = [...new Set(projectIds.map((x) => String(x ?? "")).filter(Boolean))];
     if (全.length && (await 项目冷却问题(全, me.id, me.id, undefined, false))) {
       for (const id of 全) {

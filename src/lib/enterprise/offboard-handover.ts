@@ -391,6 +391,20 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
   return 出;
 }
 
+/**
+ * 平均移交预览用（E-926）：离职成员 id → 他名下客户 id → 此刻还在冷却的接手人们（只含有人冷却的客户）。
+ * 和 发起平均交给 同一份算法（客户冷却表，离职交接都是上级办，经上级），页面预览拿它喂 平均分配带冷却，分得和服务端一致
+ */
+export async function 平均冷却们(离职们: readonly string[], 现在: Date = new Date()): Promise<Map<string, Record<string, string[]>>> {
+  const 出 = new Map<string, Record<string, string[]>>();
+  for (const from of 离职们) {
+    const 表: Record<string, string[]> = {};
+    for (const [id, 人们] of await 客户冷却表(await 名下客户ids(from), 现在, prisma, undefined, true)) 表[id] = [...人们];
+    出.set(from, 表);
+  }
+  return 出;
+}
+
 /** 离职交接转完留在客户备注里的那一行（客户 11-13：别「悄悄转过去没人知道」）。日期是上海日 */
 export function 交接备注行(日: string, 原负责人: string, 接手人: string, 操作人: string): string {
   return `${日} 离职交接：原负责人 ${原负责人} → 接手人 ${接手人}（操作人 ${操作人}）`;

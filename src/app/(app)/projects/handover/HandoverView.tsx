@@ -15,7 +15,7 @@ import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/l
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
-import { 平均分配 } from "@/lib/enterprise/handover-average";
+import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
@@ -28,11 +28,13 @@ type 人 = { id: string; name: string };
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 项目模式, 系统管理员, 下属, 三态开 = false }: {
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 项目模式, 系统管理员, 下属, 三态开 = false }: {
   人们: 离职待交接[];
   候选: 人[];
   /** 平均移交的接手人范围（E-805）：离职成员 id → TA 直属上级名下具备承接资格的成员；服务端算好，页面默认全勾、只能去掉不能加 */
   平均候选?: Record<string, 人[]>;
+  /** 平均移交预览用（E-926）：离职成员 id → 客户 id → 此刻还在冷却的接手人 id；服务端给，预览和真发起用同一个 平均分配带冷却 */
+  平均冷却?: Record<string, Record<string, string[]>>;
   项目模式: boolean;
   系统管理员: boolean;
   下属: 人[];
@@ -50,7 +52,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 项目
       {三态开 && <TriPending 人们={人们} />}
       {人们.length ? (
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          {人们.map((p) => <PersonCard key={p.id} p={p} 候选={候选} 平均候选={平均候选[p.id] ?? []} 项目模式={项目模式} />)}
+          {人们.map((p) => <PersonCard key={p.id} p={p} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
         </Space>
       ) : (
         <Card><Empty description="没有待交接的离职成员" /></Card>
@@ -89,7 +91,7 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
   );
 }
 
-function PersonCard({ p, 候选, 平均候选, 项目模式 }: { p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 项目模式: boolean }) {
+function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式 }: { p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean }) {
   const b = useBusiness();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
@@ -214,7 +216,8 @@ function PersonCard({ p, 候选, 平均候选, 项目模式 }: { p: 离职待交
   const 接手们 = 平均候选.filter((u) => u.id !== p.id && !去掉.includes(u.id));
   const 单独指定 = 筛出.filter((c) => 选了[`c:${c.id}`]).length;
   const 参与 = 筛出.filter((c) => !c.交接中 && !选了[`c:${c.id}`]);
-  const 分到 = 平均分配(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id));
+  const 冷表 = new Map(Object.entries(冷却 ?? {}).map(([id, 人们]) => [id, new Set(人们)]));
+  const { 分: 分到, 单列 } = 平均分配带冷却(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id), 冷表);
   const 无法平均 = 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
   const 平均交 = async () => {
     const r = await 做("avg", () => 交接平均(p.id, 接手们.map((u) => u.id), p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id), ...(筛着 ? [筛] : [])));
@@ -330,6 +333,7 @@ function PersonCard({ p, 候选, 平均候选, 项目模式 }: { p: 离职待交
               ? (单独指定 > 0 || 筛着 ? `只勾了 1 位接手人，${参与.length} 位${b.customer}都交给「${接手们[0]?.name}」。` : `只勾了 1 位接手人，等同「全部交给」${接手们[0]?.name}。`)
               : `${参与.length} 位${b.customer}按级别从高到低轮流发给 ${接手们.length} 位成员，每人最多相差 1 位；${项目模式 ? "TA 负责的项目跟着客户走；" : ""}每位接手人各收到一笔，确认后才转过去。`}
           {单独指定 > 0 && ` 已单独指定接手人的 ${单独指定} 条不动。`}
+          {单列.length > 0 && ` 其中 ${单列.length} 位${b.customer}谁都接不了（接手人都在公海转回冷却期内），不会发起，需单独交接。`}
           {筛着
             ? (不动话 && ` ${不动话}。`)
             : 其余 && ` 另有 ${其余}不在平均移交里，仍留在 TA 名下，之后可用「全部交给」或逐条交。`}

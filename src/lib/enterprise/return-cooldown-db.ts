@@ -30,7 +30,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import {
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件,
@@ -86,10 +86,10 @@ export async function 取项目冷却(db: Pick<Prisma.TransactionClient, "projec
  * 接入口用的整套闸（E-926 二 接入口）：读设置 + 读名单 + 冷却挡，回 null = 放行，回字符串 = 提示（只写剩余天数）。
  * 尽量在事务外调（读库不占事务的唯一连接）；一定要在事务里调的传 db = tx 和 设置（调用方事务前读好；不传设置会走全局缓存读，缓存失效时占着连接会等到超时）；批量时一批只读一次设置、一次名单，回第一条被挡的。
  * 经上级：默认按「操作人不是现负责人」算（本人转让不算上级）；调用方知道更准的传进来。
- * 先回收暂停、再冷却：调用方把 回收暂停问题 放前面，这里只管冷却。企业版没开不挡。
+ * 先回收暂停、再冷却：调用方把 回收暂停问题 放前面，这里只管冷却。客户公海能力没开不挡。
  */
 export async function 客户冷却问题(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<string | null> {
-  if (!企业版() || !新负责人id || !客户ids.length) return null;
+  if (!能力("customer-pool") || !新负责人id || !客户ids.length) return null;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   const 事件们 = await 客户收回事件们(db, 客户ids);
   const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
@@ -104,7 +104,7 @@ export async function 客户冷却问题(客户ids: readonly string[], 新负责
 }
 
 export async function 项目冷却问题(项目ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "user"> = prisma, 传入设置?: 冷却设置, 预读事件们?: ReadonlyMap<string, 收回事件[]>): Promise<string | null> {
-  if (!企业版() || !新负责人id || !项目ids.length) return null;
+  if (!能力("customer-pool") || !新负责人id || !项目ids.length) return null;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   const 事件们 = 预读事件们 ?? (await 项目收回事件们(db, 项目ids));
   const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
@@ -125,7 +125,7 @@ async function 名字of(db: Pick<Prisma.TransactionClient, "user">, id: string):
 /** 自动挑人用：项目 / 客户的冷却名单里、此刻还在冷却的人（挑人时整批跳过）；设置里没开或没人返回空集 */
 export async function 项目冷却中的人们(项目id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "projectNodeLog"> = prisma): Promise<Set<string>> {
   const 出 = new Set<string>();
-  if (!企业版()) return 出;
+  if (!能力("customer-pool")) return 出;
   const 设置 = await 读冷却设置();
   const 事件 = (await 项目收回事件们(db, [项目id])).get(项目id) ?? [];
   for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "项目", 事件 }, 人, 现在, 设置)) 出.add(人);
@@ -133,7 +133,7 @@ export async function 项目冷却中的人们(项目id: string, 现在: Date = 
 }
 export async function 客户冷却中的人们(客户id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog"> = prisma): Promise<Set<string>> {
   const 出 = new Set<string>();
-  if (!企业版()) return 出;
+  if (!能力("customer-pool")) return 出;
   const 设置 = await 读冷却设置();
   const 事件 = (await 客户收回事件们(db, [客户id])).get(客户id) ?? [];
   for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "客户", 事件 }, 人, 现在, 设置)) 出.add(人);
@@ -142,7 +142,7 @@ export async function 客户冷却中的人们(客户id: string, 现在: Date = 
 
 /** 离职交接「全部」：名单在确认那一刻才分拣，这里按他此刻名下的客户 + 项目整批核（调用方：发起、改接手人、确认） */
 export async function 名下冷却问题(原负责人id: string, 接手人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级 = true, 仅客户?: readonly string[]): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!能力("customer-pool")) return null;
   // 仅客户 = 带筛选的「全部交给」：只交筛中的客户，不带项目，只核这几位
   if (仅客户) return 客户冷却问题(仅客户, 接手人id, 操作人id, 现在, 经上级);
   const 客户们 = (await prisma.customer.findMany({ where: { salesOwnerId: 原负责人id }, select: { id: true } })).map((c) => c.id);
@@ -153,7 +153,7 @@ export async function 名下冷却问题(原负责人id: string, 接手人id: st
 /** 一批客户各自此刻还在冷却的人（客户 id → 人们；没人冷却的客户不在 Map 里）。离职平均移交逐位客户挑接手人用。设置可由调用方事务前读好传入 */
 export async function 客户冷却表(客户ids: readonly string[], 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog"> = prisma, 传入设置?: 冷却设置, 经上级 = false): Promise<Map<string, Set<string>>> {
   const 出 = new Map<string, Set<string>>();
-  if (!企业版() || !客户ids.length) return 出;
+  if (!能力("customer-pool") || !客户ids.length) return 出;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   for (const [id, 事件] of await 客户收回事件们(db, 客户ids)) {
     const 人们 = new Set<string>();
