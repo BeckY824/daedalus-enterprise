@@ -106,9 +106,8 @@ describe("签约弹窗 listContractLinks", () => {
     expect(r.待办.map((t) => t.title).sort()).toEqual(["标题-A自己的待办", "标题-同事B的待办"]);
     expect(r.计划).toHaveLength(2);
   });
-  it("同事 B（不是客户负责人）：待办只列自己的", async () => {
-    const r = await 以(销售B, () => listContractLinks(甲));
-    expect(r.待办.map((t) => t.title)).toEqual(["标题-同事B的待办"]);
+  it("同事 B（看不到这位客户）：入口先挡（1207-c 看得到的客户），不会列到任何待办 / 计划", async () => {
+    await expect(以(销售B, () => listContractLinks(甲))).rejects.toThrow("没有找到这位客户");
   });
   it("saveContract 兜底：硬塞同事待办 id 不动它，返回里说「没动 1 条」", async () => {
     const r = await 以(销售A, () => saveContract({ customerId: 甲, amount: 1234, signedAt: new Date(基准), remark: null, 联动: { 赢单: [], 完成计划: [], 完成待办: [A待办, B待办] } }));
