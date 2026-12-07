@@ -277,7 +277,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
             <p className="sw-what">{s.what}</p>
           </div>
           {!s.opts && (
-            <Switch
+            <Switch data-set-id="switches.switch"
               checked={开着(s.k)}
               loading={忙 === s.k}
               disabled={!!忙 || 锁 || 缺}
@@ -289,7 +289,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         </div>
         {s.opts && (
           <div className="sw-sub">
-            <Segmented
+            <Segmented data-set-id="switches.scope"
               size="small" aria-label={s.名} disabled={!!忙}
               value={值![s.k]}
               onChange={(v) => void 拨(s, v as string)}
@@ -301,7 +301,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         {s.k === "node_advance" && 开着(s.k) && (
           <div className="sw-sub">
             <span>管哪些项目</span>
-            <Segmented
+            <Segmented data-set-id="switches.scope"
               size="small" aria-label="节点推进管哪些项目" disabled={!!忙}
               value={现状.节点推进.范围}
               onChange={(v) => 改范围(v as "全部" | "新建")}
@@ -376,7 +376,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
         ))}
       </div>
       <div className="sw-tools">
-        <Input
+        <Input data-set-id="switches.search"
           className="sw-search" type="search" allowClear value={搜} aria-label="搜开关" placeholder="搜开关，比如：节点推进、公海、录音"
           onChange={(e) => set搜(e.target.value)}
           onKeyDown={(e) => {

@@ -119,7 +119,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                     <span className="org-lead-assign-quota">
                       <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>} /</span>
                       {r.能设配额 ? (
-                        <InputNumber size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
+                        <InputNumber data-set-id="quota.person" size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
                           aria-label={`${r.name} 的每月配额`} disabled={不限额 || 忙 === r.userId || 刷新中}
                           title={不限额 ? "现在不设配额，配额不起作用" : undefined}
                           value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
@@ -157,14 +157,14 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                       };
                       return (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <Segmented size="small" options={可选} value={现在} disabled={不能动} title={灰话}
+                          <Segmented data-set-id="assign.auto" size="small" options={可选} value={现在} disabled={不能动} title={灰话}
                             aria-label={`${r.name} 参与自动分配`} data-testid={`org-lead-auto-${r.userId}`}
                             onChange={(v) => 改成(v as 参与状态)} />
                           {现在 === "暂停" && (
                             <>
                               <Tag color="processing" style={{ marginInlineEnd: 0 }} data-testid={`org-lead-paused-${r.userId}`}>可随时恢复</Tag>
                               {r.能改参与 && (
-                                <Button size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
+                                <Button data-set-id="quota.act.leadassigncard1" size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
                                   onClick={() => 改成("允许")}>恢复</Button>
                               )}
                             </>

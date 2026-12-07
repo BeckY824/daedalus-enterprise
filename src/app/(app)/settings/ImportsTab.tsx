@@ -68,7 +68,7 @@ export default function ImportsTab() {
         title="每一次导入都是一个批次，整批可以撤销"
         description="撤销会删掉这一批新建的记录、还原这一批补上的空字段。导入之后你已经改过、或者已经有跟进记录的那几位会留着，撤销时会告诉你是哪几位。"
       />
-      <Table<批次>
+      <Table<批次> data-set-id="imports.table"
         rowKey="id"
         size="middle"
         loading={行 === null}
@@ -78,7 +78,7 @@ export default function ImportsTab() {
           emptyText: 读不到 ? (
             <span>
               导入记录没读出来。
-              <Button type="link" size="small" onClick={() => { set行(null); void 拉(); }}>
+              <Button data-set-id="imports.act.importstab1" type="link" size="small" onClick={() => { set行(null); void 拉(); }}>
                 再读一次
               </Button>
             </span>

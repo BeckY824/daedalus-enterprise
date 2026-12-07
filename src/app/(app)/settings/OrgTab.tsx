@@ -294,7 +294,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
             const 不起作用 = 名 === "主动放弃" && !开着("线索分配") && 开着(名);
             return (
             <div className="org-rule" key={名}>
-              <Switch checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开} aria-label={规则[名].名} data-testid={规则testid[名]}
+              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开} aria-label={规则[名].名} data-testid={规则testid[名]}
                 title={打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
                 onChange={(v) => void 拨(名, v)} />
               <b className="org-rule-name">{规则[名].名}</b>
@@ -309,7 +309,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
               {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
                 <div className="org-rule org-rule-sub">
-                  <Switch size="small" checked={不设配额} disabled={!能改 || 忙("不设配额")} aria-label="不设配额（人人参与、不限额）"
+                  <Switch data-set-id="org.rule.no_quota" size="small" checked={不设配额} disabled={!能改 || 忙("不设配额")} aria-label="不设配额（人人参与、不限额）"
                     data-testid="org-rule-lead-no-quota" onChange={(v) => void 拨不设(v)} />
                   <span className="org-rule-name">不设配额（人人参与、不限额）</span>
                   <p className="muted org-rule-say">
@@ -350,7 +350,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                     <td key={r} className="muted" data-testid={`org-field-perm-coach-${f}`}>{级别名[教练字段级别(f)]}</td>
                   ) : (
                     <td key={r}>
-                      <Select size="small" style={{ minWidth: 76 }} aria-label={`${角色名[r]} 对「${字段[f].名}」`} disabled={!!字段权限挡 || 忙("字段权限")}
+                      <Select data-set-id="org.field_perm" size="small" style={{ minWidth: 76 }} aria-label={`${角色名[r]} 对「${字段[f].名}」`} disabled={!!字段权限挡 || 忙("字段权限")}
                         value={字段级别of(表, f, r)} onChange={(v) => 设格(f, r, v)}
                         options={(字段[f].能藏 ? (["改", "看", "藏"] as const) : (["改", "看"] as const)).map((x) => ({ value: x, label: 级别名[x] }))} />
                     </td>
@@ -363,8 +363,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {!字段权限挡 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={() => 存("字段权限", () => 设字段权限(表))}>保存字段权限</SaveButton>
-            <Button disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button>
-            <Button disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab2" disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
           </Space>
         )}
       </Card>
@@ -392,7 +392,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
                     {人列.map((p) => (
                       <td key={p}>
                         {可选.includes(p) ? (
-                          <Checkbox checked={谁.includes(p)} disabled={!能改 || 忙("改权限")} aria-label={`${人列名(p)} 能改「${设置项[项].名}」`}
+                          <Checkbox data-set-id="org.settings_who" checked={谁.includes(p)} disabled={!能改 || 忙("改权限")} aria-label={`${人列名(p)} 能改「${设置项[项].名}」`}
                             onChange={(e) => 勾(项, p, e.target.checked)} />
                         ) : <span className="muted">—</span>}
                       </td>
@@ -406,7 +406,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={() => 存("改权限", () => 设改权限(改权限))}>保存</SaveButton>
-            <Button disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
@@ -427,8 +427,8 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               {断 && <Tag color="warning">上级断了</Tag>}
               {能改 && (
                 <span className="team-dept-acts">
-                  {n < 部门最多层数 && !断 && <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 建在: d.id, 名: "", 上级: d.id }); }}>加子部门</Button>}
-                  <Button size="small" type="link" onClick={() => { set已提醒(false); set编({ 改: d.id, 名: d.name, 上级: d.parentId }); }}>改</Button>
+                  {n < 部门最多层数 && !断 && <Button data-set-id="org.act.orgtab3" size="small" type="link" onClick={() => { set已提醒(false); set编({ 建在: d.id, 名: "", 上级: d.id }); }}>加子部门</Button>}
+                  <Button data-set-id="org.act.orgtab4" size="small" type="link" onClick={() => { set已提醒(false); set编({ 改: d.id, 名: d.name, 上级: d.parentId }); }}>改</Button>
                   <InlineConfirm 问="有子部门或人时删不了" 是="删" 做={() => 跑("部门", () => 删部门(d.id), `删了部门「${d.name}」`).then((ok) => ({ ok }))}>
                     <Button size="small" type="link" danger>删</Button>
                   </InlineConfirm>
@@ -436,15 +436,15 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
               )}
               {编 && (编.改 === d.id || 编.建在 === d.id) && (
                 <div className="team-dept-edit" role="group" aria-label={编.改 ? `改部门「${d.name}」` : `在「${d.name}」下面建子部门`}>
-                  <Input autoFocus size="small" maxLength={40} aria-label="部门名字" placeholder="部门名字，如：内贸一组" value={编.名}
+                  <Input data-set-id="org.dept.name" autoFocus size="small" maxLength={40} aria-label="部门名字" placeholder="部门名字，如：内贸一组" value={编.名}
                     onChange={(e) => { set已提醒(false); set编({ ...编, 名: e.target.value }); }} onPressEnter={() => void 存编()}
                     onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set已提醒(false); set编(null); } }} />
                   {编.改 && (
-                    <Select size="small" className="team-dept-parent" aria-label="上级部门" value={编.上级 ?? "__顶"}
+                    <Select data-set-id="org.dept.parent" size="small" className="team-dept-parent" aria-label="上级部门" value={编.上级 ?? "__顶"}
                       options={[{ value: "__顶", label: "（一级部门，没有上级）" }, ...可挪到(d)]} onChange={(v: string) => set编({ ...编, 上级: v === "__顶" ? null : v })} />
                   )}
-                  <Button size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
-                  <Button size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
+                  <Button data-set-id="org.act.orgtab5" size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
+                  <Button data-set-id="org.act.orgtab5" size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
                   {已提醒 && 编.改 && 改名兜底提醒(d.name, 编.名.trim()) && <p className="team-dept-warn" role="alert" data-testid="dept-rename-warn">{改名兜底提醒(d.name, 编.名.trim())}</p>}
                 </div>
               )}
@@ -452,9 +452,9 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
           ))}
           {能改 && (
             <Space.Compact style={{ width: "100%", maxWidth: 360, marginTop: 8 }}>
-              <Input value={新名} onChange={(e) => set新名(e.target.value)} placeholder="新的一级部门，如：外贸部" maxLength={40} aria-label="新的一级部门"
+              <Input data-set-id="org.dept.new" value={新名} onChange={(e) => set新名(e.target.value)} placeholder="新的一级部门，如：外贸部" maxLength={40} aria-label="新的一级部门"
                 onPressEnter={() => 新名.trim() && void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))} />
-              <Button disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
+              <Button data-set-id="org.act.orgtab6" disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
             </Space.Compact>
           )}
         </div>
@@ -473,42 +473,42 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
 
       <Card title="回收站副手" extra={只看} data-testid="org-trash-helpers">
         <p className="muted">系统管理员之外，这些人也能看回收站、恢复删掉的数据（只看得到平时看得到的）；彻底删除仍只有系统管理员。</p>
-        <Select mode="multiple" allowClear style={{ width: "100%", maxWidth: 480 }} aria-label="回收站副手" disabled={!能改 || 忙("副手")}
+        <Select data-set-id="org.trash_helpers" mode="multiple" allowClear style={{ width: "100%", maxWidth: 480 }} aria-label="回收站副手" disabled={!能改 || 忙("副手")}
           placeholder="没有" optionFilterProp="label"
           value={副手} onChange={(v: string[]) => set副手草稿({ 基于: 页面副手, 人: v })}
           options={人选项} />
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
             <SaveButton disabled={!副手改了 || 忙("副手")} data-testid="org-trash-helpers-save" 做={() => 存("副手", () => 设回收站副手(副手))}>保存</SaveButton>
-            <Button disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
 
       <Card title="可标已开票" extra={只看} data-testid="org-invoice-markers" data-set-find="已开票 开票">
         <p className="muted">系统管理员之外，这些人也能在项目上勾「已开票」，看得到的项目都能勾（勾了的项目不能合并）；取消已开票标记：勾上后 30 天内他们自己能取消，过了 30 天只有系统管理员能取消。只能选系统管理员和财务（职位是财务，或在财务部门）的人。点名字上的 × 再保存就收回，他之前勾的照旧留在项目和历史变更里。</p>
-        <Select mode="multiple" allowClear className="org-pick" aria-label="可标已开票" disabled={!能改 || 忙("开票")}
+        <Select data-set-id="org.invoice_markers" mode="multiple" allowClear className="org-pick" aria-label="可标已开票" disabled={!能改 || 忙("开票")}
           placeholder="没有（只有系统管理员能勾）" optionFilterProp="name"
           value={开票人} onChange={(v: string[]) => set开票草稿({ 基于: 页面开票, 人: v })}
           options={开票选项} />
         {能改 && (
           <Space wrap className="org-save-row">
             <SaveButton disabled={!开票改了 || 忙("开票")} data-testid="org-invoice-markers-save" 做={() => 存("开票", () => 设可标已开票(开票人))}>保存</SaveButton>
-            <Button disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
 
       <Card title="无主线索复核人" extra={只看} data-testid="org-orphan-reviewer">
         <p className="muted">线索判无效、交市场复核时，先找建这条线索的市场成员和他的直属市场管理，再找客户创建人和他的直属市场管理；都找不到（系统补建的、建的人离职了又没有直属市场管理）就交给这位复核、发通知给他。没设交系统管理员。</p>
-        <Select allowClear showSearch className="org-pick" aria-label="无主线索复核人" disabled={!能改 || 忙("无主")}
+        <Select data-set-id="org.orphan_reviewer" allowClear showSearch className="org-pick" aria-label="无主线索复核人" disabled={!能改 || 忙("无主")}
           placeholder="没设（交系统管理员）" optionFilterProp="label"
           value={无主 ?? undefined} onChange={(v?: string) => set无主草稿({ 基于: 页面无主, 人: v ?? null })}
           options={人选项} />
         {能改 && (
           <Space wrap className="org-save-row">
             <SaveButton disabled={!无主改了 || 忙("无主")} data-testid="org-orphan-reviewer-save" 做={() => 存("无主", () => 设无主线索复核人(无主))}>保存</SaveButton>
-            <Button disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button>
+            <Button data-set-id="org.act.orgtab1" disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button>
           </Space>
         )}
       </Card>
@@ -528,27 +528,27 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
             return (
               <li key={m.id} data-testid={`org-member-${m.id}`}>
                 <b>{m.name}</b>
-                <Select size="small" style={{ minWidth: 120 }} aria-label={`${m.name} 的部门`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <Select data-set-id="org.member.dept" size="small" style={{ minWidth: 120 }} aria-label={`${m.name} 的部门`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   value={m.deptId ?? "__无"} onChange={(v) => 设(m.id, { deptId: v === "__无" ? null : v })}
                   labelRender={({ value: v }) => 名.get(String(v)) ?? "未分部门"}
                   options={[{ value: "__无", label: "未分部门" }, ...部门选项]} />
                 {/* 业务角色可多选（10-27）：一个人兼销售管理和市场管理之类；至少留一个，清空不交 */}
-                <BizRoleSelect size="small" style={{ minWidth: 150, maxWidth: 320 }} aria-label={`${m.name} 的角色`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <BizRoleSelect data-set-id="org.member.role" size="small" style={{ minWidth: 150, maxWidth: 320 }} aria-label={`${m.name} 的角色`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   // 撞了管理员一票否决的那几项灰掉（BizRoleSelect 按 角色组合问题；服务端 设成员 同样挡；E-821 起教练不再互斥）
                   value={他的角色} onChange={(v) => { if (v.length && !角色组合问题(v)) 设(m.id, { bizRole: 合角色(v) }); }}
                   能给总管级={是老板} />
-                <Select size="small" style={{ minWidth: 110 }} aria-label={`${m.name} 的业务线`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <Select data-set-id="org.member.line" size="small" style={{ minWidth: 110 }} aria-label={`${m.name} 的业务线`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   value={m.line ?? "__都"} onChange={(v) => 设(m.id, { line: v === "__都" ? null : v })}
                   options={[{ value: "__都", label: "两边都做" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }]} />
-                <Select size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 的直属上级`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <Select data-set-id="org.member.boss" size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 的直属上级`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   placeholder="直属：没有"
                   value={m.managerId ?? null} onChange={(v) => 设(m.id, { managerId: v ?? null })}
                   options={别人.map((x) => ({ ...x, label: `直属：${x.label}` }))} />
-                <Select size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 的虚线上级`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <Select data-set-id="org.member.dotted" size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 的虚线上级`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   placeholder="虚线上级（只能看）"
                   value={m.dottedManagerId ?? null} onChange={(v) => 设(m.id, { dottedManagerId: v ?? null })}
                   options={别人.map((x) => ({ ...x, label: `虚线：${x.label}` }))} />
-                <Select size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 只看某人`} disabled={!改他 || 忙(`成员-${m.id}`)}
+                <Select data-set-id="org.member.only_see" size="small" style={{ minWidth: 140 }} allowClear showSearch optionFilterProp="label" aria-label={`${m.name} 只看某人`} disabled={!改他 || 忙(`成员-${m.id}`)}
                   placeholder="只看某人：没设"
                   value={只看表[m.id] ?? null} onChange={(v) => void 跑(`成员-${m.id}`, () => 设只看某人(m.id, v ?? null), v ? "已设「只看某人」" : "已取消「只看某人」")}
                   options={别人.map((x) => ({ ...x, label: `只看：${x.label}` }))} />

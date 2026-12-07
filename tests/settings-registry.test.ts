@@ -1,0 +1,164 @@
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
+
+const 目录 = path.join(__dirname, "../src/app/(app)/settings");
+const 源文件 = fs.readdirSync(目录).filter((f) => f.endsWith(".tsx"));
+const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
+const 全部源码 = Object.values(源码).join("\n");
+
+const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "audit", "blocks", "switches"];
+
+describe("设置项注册表 守门", () => {
+  it("id 唯一，段都认得", () => {
+    const ids = 设置项们.map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const x of 设置项们) expect(全部段, x.id).toContain(x.段);
+    expect(设置项们.length).toBeGreaterThanOrEqual(200);
+  });
+
+  /** 动态 data-set-id（值不是字面量）的白名单：文件 + 锚前缀。该文件里要能找到带引号的字面锚；别处不许再有动态锚 */
+  const 动态锚白名单: { 文件: string; 前缀: string[] }[] = [
+    { 文件: "AuditTab.tsx", 前缀: ["audit.", "exports."] },
+    { 文件: "BusinessSettingsTab.tsx", 前缀: ["business."] },
+  ];
+
+  it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {
+    const 缺: string[] = [];
+    for (const x of 设置项们) {
+      const 锚 = x.锚;
+      const 白 = 动态锚白名单.find((w) => w.前缀.some((p) => 锚.startsWith(p)));
+      const ok = 锚.startsWith("seg.")
+        ? /data-set-id=\{`seg\.\$\{x\.key\}`\}/.test(源码["SettingsView.tsx"])
+        : 全部源码.includes(`data-set-id="${锚}"`) || new RegExp(`set-id-group:[^*]*\\b${锚.replace(/\./g, "\\.")}(\\s|\\*)`).test(全部源码) || (!!白 && 源码[白.文件].includes(`"${锚}"`) && /data-set-id=\{/.test(源码[白.文件]));
+      if (!ok) 缺.push(x.id);
+      if (x.入口) expect(设置项们.some((y) => y.id === x.入口 || y.锚 === x.入口), `${x.id} 的入口`).toBe(true);
+    }
+    expect(缺).toEqual([]);
+    // 动态锚只在白名单文件和 SettingsView 的 seg.* 里出现
+    const 动态文件 = 源文件.filter((f) => /data-set-id=\{/.test(源码[f]) && f !== "SettingsView.tsx").sort();
+    expect(动态文件).toEqual(动态锚白名单.map((w) => w.文件).sort());
+  });
+
+  it("② 每个控件（Switch / Select / InputNumber / Input / Upload / 原生 input、select / 表格 / 有 onClick 的按钮 …）都带 data-set-id，且 id 在注册表", () => {
+    const RE = /<(BizRoleSelect|FilterSelect|BusinessDatePicker|Switch|Select|InputNumber|Input\.Password|Input\.Search|Input\.TextArea|Input|Radio\.Group|Checkbox\.Group|Checkbox|Segmented|Table|DatePicker\.RangePicker|DatePicker|Upload\.Dragger|Upload|input|select|textarea|Button)\b/g;
+    const 无标: string[] = [];
+    const 未登记 = new Set<string>();
+    const 已登记 = new Set(设置项们.map((x) => x.id));
+    for (const [f, src] of Object.entries(源码)) {
+      for (const m of src.matchAll(/data-set-id="([a-z_.0-9]+)"/g)) if (!已登记.has(m[1])) 未登记.add(`${f}:${m[1]}`);
+      for (const m of src.matchAll(/set-id-group:\s*([^*]+?)\s*\*\//g)) for (const id of m[1].split(/\s+/)) if (!已登记.has(id)) 未登记.add(`${f}:${id}`);
+      // set-id-group 只放行注释之后的第一个控件（组件根节点），文件里其余控件照扫
+      const 组行 = src.split("\n").findIndex((l) => /set-id-group:/.test(l));
+      let 放行过 = false;
+      const L = src.split("\n");
+      L.forEach((l, i) => {
+        const t = l.trim();
+        if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return;
+        for (const m of l.matchAll(RE)) {
+          // 开标签：本行起到第一个行尾 > 为止，最多 6 行
+          const 头 = L.slice(i, i + 6).join(" ").slice(l.indexOf(m[0]));
+          const 标 = 头.split(/\/?>\s*(?:$|\{|<)/)[0];
+          // Button 只管「有 onClick 的独立操作」；type="submit" 的提交按钮随表单，不单列
+          if (m[1] === "Button" && !/onClick=/.test(标)) continue;
+          // 设置页自己的搜索框不是设置项
+          if (m[1] === "input" && f === "SettingsView.tsx" && /type="search"/.test(标)) continue;
+          if (组行 >= 0 && i > 组行 && !放行过) { 放行过 = true; continue; }
+          // 把 props 展开给 antd 的包装组件：data-set-id 由调用方写，调用方（<BizRoleSelect …>）本身在这个表里被扫
+          if (f === "BizRoleSelect.tsx" && m[1] === "Select" && /\{\.\.\.rest\}/.test(L.slice(i, i + 8).join(" "))) continue;
+          if (!/data-set-id=/.test(标)) 无标.push(`${f}:${i + 1} <${m[1]}`);
+        }
+      });
+    }
+    expect([...未登记]).toEqual([]);
+    expect(无标).toEqual([]);
+  });
+
+  const 系统管理员段 = new Set(全部段);
+  const 成员段 = new Set(只个人可见段);
+
+  it("③ 10 个词都有结果或明确的空提示", () => {
+    const 词们 = ["角色", "上级", "部门", "回收", "线索", "免打扰", "导入", "回收站", "密码", "飞书"];
+    for (const w of 词们) {
+      const n = 搜设置(w, 系统管理员段).length;
+      expect(n, w).toBeGreaterThan(0);
+    }
+    // 免打扰：设置里没有这一项，只挂到「夜里和节假日」那块，并带说明；飞书推送不再挂它
+    const 免 = 搜设置("免打扰", 系统管理员段);
+    expect(免.map((h) => h.项.id)).toEqual(["business.holiday"]);
+    expect(免[0].提示).toContain("暂无单独的免打扰设置");
+    expect(免[0].项.锚).toBe("business.holiday");
+    expect(搜设置("角色", 系统管理员段).some((h) => h.项.id === "org.member.role")).toBe(true);
+    expect(搜设置("上级", 系统管理员段).some((h) => h.项.id === "org.member.boss")).toBe(true);
+    expect(搜设置("回收站", 系统管理员段).some((h) => h.项.段 === "trash")).toBe(true);
+    expect(搜设置("不存在的词汇xyz", 系统管理员段)).toEqual([]);
+  });
+
+  it("④ 不同身份结果数不同，看不到的段不出结果", () => {
+    for (const w of ["角色", "回收", "密码", "线索", "飞书"]) {
+      const a = 搜设置(w, 系统管理员段).length;
+      const b = 搜设置(w, 成员段).length;
+      expect(b, w).toBeLessThanOrEqual(a);
+      for (const h of 搜设置(w, 成员段)) expect(只个人可见段, h.项.id).toContain(h.项.段);
+    }
+    expect(搜设置("角色", 系统管理员段).length).toBeGreaterThan(搜设置("角色", 成员段).length);
+    expect(搜设置("部门", 成员段).every((h) => h.项.段 === "rules")).toBe(true);
+  });
+
+  it("⑤ 一项挂多段：销售、销售管理在「全公司规则」段搜放假、补班能搜到 HolidayCard", () => {
+    for (const w of ["放假", "补班"]) {
+      const 个人 = 搜设置(w, 成员段);
+      const h = 个人.find((x) => x.项.id === "business.holiday");
+      expect(h, w).toBeTruthy();
+      expect(h!.段, w).toBe("rules");
+      const 管 = 搜设置(w, 系统管理员段).find((x) => x.项.id === "business.holiday");
+      expect(管!.段, w).toBe("business");
+    }
+    // 个人在场段里没有 business 也没有 rules（比如不是企业版的成员）：搜不到
+    expect(搜设置("放假", new Set(["profile"])).length).toBe(0);
+  });
+
+  it("⑥ 团队版过滤企业版专属项；只读管理员的写入口标只能看", () => {
+    for (const w of ["录音", "飞书", "教练点评", "放假"]) {
+      const 团 = 搜设置(w, 系统管理员段, { 企业版: false });
+      for (const h of 团) expect(h.项.企业版专属, `${w} ${h.项.id}`).toBeFalsy();
+      expect(搜设置(w, 系统管理员段).some((h) => h.项.企业版专属), w).toBe(true);
+    }
+    expect(搜设置("录音", 系统管理员段, { 企业版: false }).some((h) => h.项.id.startsWith("asr."))).toBe(false);
+    expect(搜设置("教练点评", 系统管理员段, { 企业版: false }).some((h) => h.项.id === "ai.coach_review")).toBe(false);
+    const 只读 = (w: string, 段: ReadonlySet<string>) => 搜设置(w, 段, { 只读: true });
+    expect(只读("添加成员", 系统管理员段).find((h) => h.项.id === "member.add")!.只能看).toBe(true);
+    expect(只读("重置密码", 系统管理员段).find((h) => h.项.id === "member.form.password")!.只能看).toBe(true);
+    expect(只读("本位币", 系统管理员段).find((h) => h.项.id === "business.currency")!.只能看).toBe(true);
+    expect(搜设置("添加成员", 系统管理员段).find((h) => h.项.id === "member.add")!.只能看).toBe(false);
+    // 只读管理员不带只能看的不会误标
+    expect(只读("快捷键", 系统管理员段).every((h) => !h.只能看)).toBe(true);
+  });
+
+  it("④b 只读管理员、销售管理、销售教练三种身份的结果", () => {
+    // 只读管理员（含销售教练只读）：进得了设置、看得到成员 / AI / 业务配置，但没有开关总览（SettingsView 里 !只读 才挂 switches）
+    const 只读段 = new Set(全部段.filter((k) => k !== "switches"));
+    const 销管段 = new Set([...只个人可见段, "audit", "blocks"]);
+    const 教练段 = new Set([...只个人可见段, "audit"]);
+    // 只读管理员：能搜到成员、AI；搜不到开关总览
+    expect(搜设置("添加成员", 只读段, { 只读: true }).length).toBeGreaterThan(0);
+    expect(搜设置("开关总览", 只读段, { 只读: true }).some((h) => h.段 === "switches")).toBe(false);
+    // 销售管理：多出操作日志、必填拦截；看不到成员、组织
+    expect(搜设置("拦截", 销管段).some((h) => h.项.id === "blocks.table")).toBe(true);
+    expect(搜设置("日志", 销管段).some((h) => h.项.id === "audit.table")).toBe(true);
+    expect(搜设置("拦截", 成员段).some((h) => h.段 === "blocks")).toBe(false);
+    expect(搜设置("添加成员", 销管段).length).toBe(0);
+    // 销售教练：有操作日志，没有必填拦截
+    expect(搜设置("日志", 教练段).some((h) => h.项.id === "audit.table")).toBe(true);
+    expect(搜设置("拦截", 教练段).some((h) => h.段 === "blocks")).toBe(false);
+    // 三种身份的结果集互不相同：教练 ⊂ 销管
+    expect(搜设置("必填", 销管段).length).toBeGreaterThan(搜设置("必填", 教练段).length);
+  });
+
+  it("弹窗里的项带位置文案，入口指向有锚的按钮", () => {
+    const 弹窗 = 设置项们.filter((x) => x.位置);
+    expect(弹窗.length).toBeGreaterThan(5);
+    for (const x of 弹窗) expect(x.位置).toMatch(/^在「.+」弹窗里$/);
+  });
+});

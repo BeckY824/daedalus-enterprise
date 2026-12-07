@@ -102,7 +102,7 @@ export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: Audit
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
                 description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
-              <Table<AuditRow>
+              <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"
                 dataSource={logs}

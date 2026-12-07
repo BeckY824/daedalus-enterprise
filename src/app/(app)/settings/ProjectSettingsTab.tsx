@@ -161,13 +161,13 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <DictCard
-        title="项目组员角色" 叫法="角色" 用的说法="位组员在用" 新的提示="新角色，比如：技术负责人"
+        data-set-id="project.roles" title="项目组员角色" 叫法="角色" 用的说法="位组员在用" 新的提示="新角色，比如：技术负责人"
         说明="拉人进项目组时给他选一个角色。停用的角色不能再选，已经用着它的组员不受影响。"
         停用说明="停用后不能再选；已经用着它的组员不变"
         项们={value.角色们} 挡={value.挡.字典} 跑={卡("角色").跑} 加={加组员角色} 改={改组员角色}
       />
       <DictCard
-        title="异常类别" 叫法="类别" 用的说法="个项目停在这个类别" 新的提示="新类别，比如：客户失联"
+        data-set-id="project.exc_types" title="异常类别" 叫法="类别" 用的说法="个项目停在这个类别" 新的提示="新类别，比如：客户失联"
         说明="项目标成异常状态时选一个类别，备注可以不写。停用的类别不能再选，已经停在这个类别上的项目照样显示。"
         停用说明="停用后不能再选；已经用着它的项目不变"
         项们={value.类别们} 挡={value.挡.字典} 跑={卡("类别").跑} 加={加项目异常类别} 改={改项目异常类别}
@@ -200,7 +200,7 @@ function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
     <div style={{ display: "grid", gap: 8, minWidth: 0 }} data-set-find="字典 分配方式 回收原因">
       {/* 七类在 1024 宽的设置页里一排放不下，折成两行，不要左右拖（10-27）；外框的横滚只在样式没加载时兜底 */}
       <div style={{ overflowX: "auto" }}>
-        <Segmented
+        <Segmented data-set-id="project.dict_tabs"
           className="seg-wrap"
           aria-label="选项类别"
           value={种类}
@@ -239,7 +239,7 @@ function AssignUseCard({ 项们, 配置, 挡, 忙, 存 }: {
       {项们.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "baseline", flexWrap: "wrap", marginBottom: 8, minWidth: 0 }}>
           <span style={{ flex: "0 0 7em", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: x.active ? undefined : "var(--text-muted)" }} title={x.name}>{x.name}</span>
-          <Checkbox.Group
+          <Checkbox.Group data-set-id="project.assign_use"
             aria-label={`「${x.name}」谁能用`}
             disabled={!!挡 || 忙}
             value={勾[x.id] ?? []}
@@ -251,7 +251,7 @@ function AssignUseCard({ 项们, 配置, 挡, 忙, 存 }: {
       {!挡 && (
         <Space>
           <SaveButton disabled={忙 || !改了} 做={() => 存(() => 存分配谁能用(勾))}>保存</SaveButton>
-          {改了 && <Button disabled={忙} onClick={() => set勾(起())}>还原</Button>}
+          {改了 && <Button data-set-id="project.act.projectsettingstab1" disabled={忙} onClick={() => set勾(起())}>还原</Button>}
         </Space>
       )}
     </Card>
@@ -297,7 +297,7 @@ function DictCard({
         <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
           {改名中?.id === r.id ? (
             <Space.Compact style={{ flex: "1 1 auto", minWidth: 0 }}>
-              <Input
+              <Input data-set-id="project.dict_rename"
                 autoFocus
                 maxLength={20}
                 aria-label={`「${r.name}」的新名字`}
@@ -305,8 +305,8 @@ function DictCard({
                 onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
                 onPressEnter={() => void 改名()}
               />
-              <Button type="primary" disabled={忙(r.id) || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button>
-              <Button onClick={() => set改名中(null)}>取消</Button>
+              <Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={忙(r.id) || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button>
+              <Button data-set-id="project.act.projectsettingstab3" onClick={() => set改名中(null)}>取消</Button>
             </Space.Compact>
           ) : (
             <>
@@ -315,14 +315,14 @@ function DictCard({
               {r.用的人 > 0 && <span style={{ color: "var(--text-muted)", fontSize: 12, flex: "0 0 auto" }}>{r.用的人} {用的说法}</span>}
               {!挡 && (
                 <>
-                  <Button size="small" type="text" disabled={忙(r.id)} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
+                  <Button data-set-id="project.act.projectsettingstab4" size="small" type="text" disabled={忙(r.id)} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
                   {r.active ? (
                     // 字典停用（原型 st.dict，P-界面-40 原地确认）：按钮自己变成问句，一行后果
                     <InlineConfirm 问={停用说明} 是="停用" 中性 做={async () => ({ ok: await 跑(r.id, () => 改(r.id, { active: false }), "已停用") })}>
                       <Button size="small" type="text" disabled={忙(r.id)}>停用</Button>
                     </InlineConfirm>
                   ) : (
-                    <Button size="small" type="text" disabled={忙(r.id)} onClick={() => void 跑(r.id, () => 改(r.id, { active: true }), "已启用")}>启用</Button>
+                    <Button data-set-id="project.act.projectsettingstab5" size="small" type="text" disabled={忙(r.id)} onClick={() => void 跑(r.id, () => 改(r.id, { active: true }), "已启用")}>启用</Button>
                   )}
                 </>
               )}
@@ -332,8 +332,8 @@ function DictCard({
       ))}
       {!挡 && (
         <Space.Compact style={{ width: "100%", marginTop: 4 }}>
-          <Input placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={() => void 加上()} />
-          <Button disabled={忙("加") || !新的.trim()} onClick={() => void 加上()}>加上</Button>
+          <Input data-set-id="project.dict_new" placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={() => void 加上()} />
+          <Button data-set-id="project.act.projectsettingstab6" disabled={忙("加") || !新的.trim()} onClick={() => void 加上()}>加上</Button>
         </Space.Compact>
       )}
     </Card>
@@ -366,7 +366,7 @@ function HoldCapCard({
       extra={
         <Space>
           {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch
+          <Switch data-set-id="project.limit.switch"
             aria-label="项目持有上限"
             checked={规则.持有上限开}
             disabled={!!挡 || 忙}
@@ -383,14 +383,14 @@ function HoldCapCard({
         <>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
             <span>默认每人最多</span>
-            <InputNumber aria-label="默认持有上限" min={1} max={上限最大} precision={0} suffix="个" style={{ width: 120 }} disabled={!!挡} value={默认} onChange={(v) => set默认(v)} />
+            <InputNumber data-set-id="project.limit.default" aria-label="默认持有上限" min={1} max={上限最大} precision={0} suffix="个" style={{ width: 120 }} disabled={!!挡} value={默认} onChange={(v) => set默认(v)} />
             {是不限(默认) && <Tag color="processing" data-testid="hold-cap-unlimited-default">不限</Tag>}
           </div>
           {成员.map((u) => (
             <div key={u.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
               <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>{u.name}</span>
               <span style={{ color: "var(--text-muted)", fontSize: 12, flex: "0 0 auto" }}>手上 {持有[u.id] ?? 0} 个</span>
-              <InputNumber
+              <InputNumber data-set-id="project.limit.person"
                 aria-label={`${u.name}的持有上限`}
                 min={0} max={上限最大} precision={0} suffix="个" style={{ width: 120, flex: "0 0 auto" }}
                 placeholder={`默认 ${是不限(默认 ?? 规则.默认上限) ? "不限" : (默认 ?? 规则.默认上限)}`}
@@ -474,7 +474,7 @@ function TimeoutCard({
       extra={
         <Space>
           {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch
+          <Switch data-set-id="project.timeout.switch"
             aria-label="超时回收"
             checked={规则.开}
             disabled={!!挡 || !全能 || 忙}
@@ -492,7 +492,7 @@ function TimeoutCard({
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
         <span>计时起算日</span>
-        <BusinessDatePicker
+        <BusinessDatePicker data-set-id="project.timeout.start"
           aria-label="超时计时起算日"
           format="YYYY-MM-DD"
           style={{ width: 160 }}
@@ -508,7 +508,7 @@ function TimeoutCard({
       </div>
       {/* 「仅记录用」项目也超时回收（X-147，默认关）：超时回收开着才拨得开（开关总览里它是 node_timeout 的子开关）；打开同样先数会收几个 */}
       <div className="org-rule org-rule-gap">
-        <Switch
+        <Switch data-set-id="project.timeout.record_only"
           aria-label="「仅记录用」项目也超时回收"
           size="small"
           checked={规则.仅记录用也回收 === true}
@@ -532,7 +532,7 @@ function TimeoutCard({
                 <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
                   <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
                   <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>内贸</span>
-                  <InputNumber
+                  <InputNumber data-set-id="project.timeout.days"
                     aria-label={`「${n}」的处理时长`}
                     min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
                     placeholder={默认天数 ? `默认 ${默认天数} 天` : "不回收"}
@@ -541,7 +541,7 @@ function TimeoutCard({
                     onChange={(v) => set天数((m) => ({ ...m, [n]: v }))}
                   />
                   <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
-                  <InputNumber
+                  <InputNumber data-set-id="project.timeout.warn"
                     aria-label={`「${n}」的外贸处理时长`}
                     min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
                     placeholder="同内贸"
@@ -554,7 +554,7 @@ function TimeoutCard({
             </div>
           ))}
           {节点.some(能改) && (
-            <Button type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button>
+            <Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button>
           )}
         </>
       )}
@@ -608,7 +608,7 @@ function AdvanceCard({
       extra={
         <Space>
           {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch
+          <Switch data-set-id="project.advance.switch"
             aria-label="节点推进"
             checked={规则.开}
             disabled={!!挡 || 忙}
@@ -627,7 +627,7 @@ function AdvanceCard({
         <>
           <div className="set-advance-scope">
             <span>管哪些项目</span>
-            <Segmented
+            <Segmented data-set-id="project.advance.scope"
               size="small" aria-label="节点推进管哪些项目" disabled={!!挡 || 忙}
               value={只管新建 ? "新建" : "全部"}
               onChange={(v) => 改范围(v as 节点推进范围)}
@@ -647,7 +647,7 @@ function AdvanceCard({
               {节点.map((n) => (
                 <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0, flexWrap: "wrap" }}>
                   <span style={{ flex: "0 0 96px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
-                  <Select
+                  <Select data-set-id="project.advance.required"
                     aria-label={`「${n}」的必填`}
                     mode="multiple"
                     allowClear
@@ -666,7 +666,7 @@ function AdvanceCard({
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
               <SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton>
-              <Button disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), v])))}>用建议清单</Button>
+              <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), v])))}>用建议清单</Button>
             </Space>
           )}
         </>
@@ -709,11 +709,11 @@ function RequiredBlockExport({ 导出, 跑, 忙 }: { 导出: typeof 导出必填
   return (
     <div className="set-advance-scope" data-testid="必填拦截导出">
       <span>必填拦截记录</span>
-      <Select
+      <Select data-set-id="project.block_export"
         size="small" aria-label="导出近几天的必填拦截记录" value={天} onChange={set天} className="set-block-days"
         options={[7, 30, 90, 365].map((n) => ({ value: n, label: `近 ${n} 天` }))}
       />
-      <Button size="small" disabled={忙} onClick={() => void 导()}>导出</Button>
+      <Button data-set-id="project.act.projectsettingstab8" size="small" disabled={忙} onClick={() => void 导()}>导出</Button>
       {截断话 && <span className="set-block-cut" role="status">{截断话}</span>}
     </div>
   );
@@ -742,11 +742,11 @@ function BlockerDefaultsCard({
       </div>
       <div style={行}>
         <span style={{ width: 72 }}>默认类型</span>
-        <Select aria-label="默认卡点类型" style={{ width: 160 }} disabled={!!挡} value={类型} onChange={set类型} options={卡点类型们.map((t) => ({ value: t, label: t }))} />
+        <Select data-set-id="project.block_type" aria-label="默认卡点类型" style={{ width: 160 }} disabled={!!挡} value={类型} onChange={set类型} options={卡点类型们.map((t) => ({ value: t, label: t }))} />
       </div>
       <div style={行}>
         <span style={{ width: 72 }}>默认影响</span>
-        <Select aria-label="默认影响" style={{ width: 160 }} disabled={!!挡} value={影响} onChange={set影响} options={影响等级们.map((t) => ({ value: t, label: t }))} />
+        <Select data-set-id="project.block_impact" aria-label="默认影响" style={{ width: 160 }} disabled={!!挡} value={影响} onChange={set影响} options={影响等级们.map((t) => ({ value: t, label: t }))} />
       </div>
       {!挡 && (
         <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={保存}>保存</SaveButton>
@@ -778,14 +778,14 @@ function BlockerRolesCard({
           <div key={r} className="blk-role-row" role="row">
             <span className="blk-role-name" role="cell">{角色名[r]}</span>
             <span role="cell">
-              <Switch
+              <Switch data-set-id="project.block_roles.switch"
                 size="small" aria-label={`${角色名[r]}启用卡点`} disabled={!!挡}
                 checked={草稿.启用[r]} checkedChildren="启用" unCheckedChildren="停用"
                 onChange={(v) => set草稿((d) => ({ ...d, 启用: { ...d.启用, [r]: v } }))}
               />
             </span>
             <span role="cell">
-              <Segmented
+              <Segmented data-set-id="project.block_roles.scope"
                 size="small" aria-label={`${角色名[r]}数据范围`} disabled={!!挡 || !草稿.启用[r]}
                 value={草稿.范围[r]}
                 onChange={(v) => set草稿((d) => ({ ...d, 范围: { ...d.范围, [r]: v as 卡点范围 } }))}
@@ -798,7 +798,7 @@ function BlockerRolesCard({
       {!挡 && (
         <Space style={{ marginTop: 12 }}>
           <SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton>
-          {改了 && <Button disabled={忙} onClick={() => set草稿(开关)}>撤销修改</Button>}
+          {改了 && <Button data-set-id="project.act.projectsettingstab9" disabled={忙} onClick={() => set草稿(开关)}>撤销修改</Button>}
         </Space>
       )}
     </Card>
@@ -842,7 +842,7 @@ function BlockerReasonsCard({
           <div key={r.id} className="blk-reason-row" role="listitem">
             <span className="blk-reason-name">
               {改名中?.id === r.id ? (
-                <Input
+                <Input data-set-id="project.reason.rename"
                   size="small" autoFocus maxLength={原因名上限} value={改名中.name} aria-label="新名字"
                   onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
                   onPressEnter={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}
@@ -860,20 +860,20 @@ function BlockerReasonsCard({
               <Space size={4} wrap className="blk-reason-ops">
                 {改名中?.id === r.id ? (
                   <>
-                    <Button size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}>保存</Button>
-                    <Button size="small" disabled={忙} onClick={() => set改名中(null)}>取消</Button>
+                    <Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}>保存</Button>
+                    <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set改名中(null)}>取消</Button>
                   </>
                 ) : (
                   <>
-                    <Button size="small" type="link" disabled={忙} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
+                    <Button data-set-id="project.act.projectsettingstab4" size="small" type="link" disabled={忙} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
                     {r.status === "启用" ? (
-                      <Button size="small" type="link" disabled={忙} onClick={() => void 跑(() => 改原因状态Action(r.id, "停用"), "已停用")}>停用</Button>
+                      <Button data-set-id="project.act.projectsettingstab10" size="small" type="link" disabled={忙} onClick={() => void 跑(() => 改原因状态Action(r.id, "停用"), "已停用")}>停用</Button>
                     ) : (
-                      <Button size="small" type="link" disabled={忙} onClick={() => void 跑(() => 改原因状态Action(r.id, "启用"), r.status === "待审核" ? "已审核通过" : "已启用")}>
+                      <Button data-set-id="project.act.projectsettingstab11" size="small" type="link" disabled={忙} onClick={() => void 跑(() => 改原因状态Action(r.id, "启用"), r.status === "待审核" ? "已审核通过" : "已启用")}>
                         {r.status === "待审核" ? "审核通过" : "启用"}
                       </Button>
                     )}
-                    <Button size="small" type="link" disabled={忙 || !现有.some((x) => x.id !== r.id && x.status === "启用")} onClick={() => set并入({ 从: r.id })}>合并到…</Button>
+                    <Button data-set-id="project.act.projectsettingstab11" size="small" type="link" disabled={忙 || !现有.some((x) => x.id !== r.id && x.status === "启用")} onClick={() => set并入({ 从: r.id })}>合并到…</Button>
                     {r.用了 === 0 && (
                       <InlineConfirm 问="没有卡点用它，删了就没了" 做={async () => ({ ok: await 跑(() => 删原因Action(r.id), "已删除") })}>
                         <Button size="small" type="link" danger disabled={忙}>删除</Button>
@@ -886,13 +886,13 @@ function BlockerReasonsCard({
             {并入?.从 === r.id && (
               <div className="blk-reason-merge">
                 <span>把「{r.name}」合并到</span>
-                <Select
+                <Select data-set-id="project.reason.merge"
                   size="small" showSearch optionFilterProp="label" placeholder="选目标原因" aria-label="合并到哪个原因"
                   style={{ width: 180 }} popupMatchSelectWidth={false} value={并入.到}
                   onChange={(v: string) => set并入({ 从: r.id, 到: v })}
                   options={现有.filter((x) => x.id !== r.id && x.status === "启用").map((x) => ({ value: x.id, label: x.name }))}
                 />
-                <Button
+                <Button data-set-id="project.act.projectsettingstab12"
                   size="small" type="primary" disabled={忙 || !并入.到}
                   onClick={async () => {
                     // 卡点原因合并（原型 st.merge，P-界面-40 后果框）：写明几条卡点会改、拆不回
@@ -909,7 +909,7 @@ function BlockerReasonsCard({
                     })) set并入(null);
                   }}
                 >合并</Button>
-                <Button size="small" disabled={忙} onClick={() => set并入(null)}>取消</Button>
+                <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set并入(null)}>取消</Button>
               </div>
             )}
           </div>
@@ -917,11 +917,11 @@ function BlockerReasonsCard({
       </div>
       {!挡 && (
         <Space.Compact style={{ marginTop: 12, width: "100%", maxWidth: 360 }}>
-          <Input
+          <Input data-set-id="project.reason.new"
             aria-label="新阻碍原因" placeholder="新原因，比如：交期冲突" maxLength={原因名上限}
             value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={() => void 加()}
           />
-          <Button type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button>
+          <Button data-set-id="project.act.projectsettingstab13" type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button>
         </Space.Compact>
       )}
     </Card>
@@ -961,11 +961,11 @@ function RatesCard({
             <span style={{ flex: "0 0 auto", minWidth: 40, fontWeight: 600 }} title={范围说明[k]}>{k}</span>
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
               底价比例
-              <InputNumber<number> aria-label={`${k} 底价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改} value={草稿[k].底价比例} onChange={(v) => 改(k, "底价比例", v)} />
+              <InputNumber<number> data-set-id="project.commission.floor" aria-label={`${k} 底价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改} value={草稿[k].底价比例} onChange={(v) => 改(k, "底价比例", v)} />
             </span>
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
               溢价比例
-              <InputNumber<number> aria-label={`${k} 溢价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改} value={草稿[k].溢价比例} onChange={(v) => 改(k, "溢价比例", v)} />
+              <InputNumber<number> data-set-id="project.commission.premium" aria-label={`${k} 溢价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改} value={草稿[k].溢价比例} onChange={(v) => 改(k, "溢价比例", v)} />
             </span>
             <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{范围说明[k]}</span>
           </div>
@@ -1016,7 +1016,7 @@ function PerUserRatesCard({
         给某个销售单独定比例，比上面按业务线的那一套优先；留空的那项跟他业务线的比例走（框里灰字就是现在用的）。离职的人自动不算。改了以后，他还没赢单的项目按新比例预估；已经赢单的实际提成不变。
       </div>
       {人们.length > 搜索门槛 && (
-        <Input allowClear placeholder="按名字找" aria-label="按名字找销售" style={{ maxWidth: 240, marginBottom: 12 }} value={找} onChange={(e) => set找(e.target.value)} />
+        <Input data-set-id="project.commission.find" allowClear placeholder="按名字找" aria-label="按名字找销售" style={{ maxWidth: 240, marginBottom: 12 }} value={找} onChange={(e) => set找(e.target.value)} />
       )}
       {人们.length === 0 ? (
         <div style={{ color: "var(--text-muted)" }}>组织里还没有销售。先在「组织架构」里把人设成销售或销售管理</div>
@@ -1036,14 +1036,14 @@ function PerUserRatesCard({
                 </span>
                 <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
                   底价比例
-                  <InputNumber<number>
+                  <InputNumber<number> data-set-id="project.commission.person_floor"
                     aria-label={`${u.name} 底价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改}
                     placeholder={String(线.底价比例)} value={v.底价比例} onChange={(x) => 改(u.id, "底价比例", x ?? null)}
                   />
                 </span>
                 <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
                   溢价比例
-                  <InputNumber<number>
+                  <InputNumber<number> data-set-id="project.commission.person_premium"
                     aria-label={`${u.name} 溢价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改}
                     placeholder={String(线.溢价比例)} value={v.溢价比例} onChange={(x) => 改(u.id, "溢价比例", x ?? null)}
                   />
@@ -1058,7 +1058,7 @@ function PerUserRatesCard({
       {能改 && 人们.length > 0 && (
         <Space wrap>
           <SaveButton disabled={忙 || !有改动 || !!问题} 做={() => 存(() => 改按人提成比例(改了的))}>保存</SaveButton>
-          {有改动 && <Button disabled={忙} onClick={() => set草稿(Object.fromEntries(人们.map((u) => [u.id, 原(u.id)])))}>撤销改动</Button>}
+          {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿(Object.fromEntries(人们.map((u) => [u.id, 原(u.id)])))}>撤销改动</Button>}
         </Space>
       )}
     </Card>
@@ -1077,7 +1077,7 @@ const 推进权限说明: Record<推进权限, string> = {
 /** 客户名下有多个项目时两级公海怎么走：10-27 会议定项目随客户整体转让，不再二选一，这里只说明（规矩在 lib/enterprise/pool-link.ts） */
 function PoolRouteCard() {
   return (
-    <Card title="多项目客户的公海走法">
+    <Card data-set-id="project.multi_pool" title="多项目客户的公海走法">
       <div style={{ color: "var(--text-muted)", lineHeight: 1.7 }}>
         项目退回、超时只进线索公海，客户不动；线索公海的项目可以单独领，客户负责人不变。
         客户放进客户公海时，负责人自己的线索 / 商机项目一起进线索公海；领客户连这些项目一起领。
@@ -1118,7 +1118,7 @@ function StageRuleCard({
         线索阶段只能走到「{出口名.线索[0].叫法}」或「{出口名.线索[1].叫法}」，商机阶段只能「{出口名.商机[0].叫法}」或「{出口名.商机[1].叫法}」，订单只能从商机进；进了下一个阶段就退不回上一个，阶段里面往后退随便退。每次推进都记在进程变更里。
       </div>
       <div style={{ fontWeight: 500, marginBottom: 8 }}>谁能往前推进程</div>
-      <Radio.Group
+      <Radio.Group data-set-id="project.stage.push"
         aria-label="往前推权限"
         disabled={!!挡 || 忙}
         value={规则.推进权限}
@@ -1127,7 +1127,7 @@ function StageRuleCard({
         options={推进权限们.map((v) => ({ value: v, label: <span>{v}<span style={{ color: "var(--text-muted)" }}>：{推进权限说明[v]}</span></span> }))}
       />
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
-        <Switch
+        <Switch data-set-id="project.stage.talk"
           aria-label="前两个进程要沟通"
           size="small"
           style={{ flex: "none", marginTop: 3 }}
@@ -1142,7 +1142,7 @@ function StageRuleCard({
       </div>
       {/* 「仅记录用」（X-147，默认关）：记沟通没项目时点「新建项目」建的项目默认勾「仅记录用」，停在潜客培育、不进统计（system-created.ts） */}
       <div className="org-rule org-rule-gap">
-        <Switch
+        <Switch data-set-id="project.stage.record_only"
           aria-label="「仅记录用」项目"
           size="small"
           disabled={!!挡 || 忙}
@@ -1154,7 +1154,7 @@ function StageRuleCard({
       </div>
       {/* 需求状态补全期（M-权限-07）：导入的项目需求状态大多空着，给负责人一段时间补；这期间只有经理、总管理员能往前推 */}
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
-        <Switch
+        <Switch data-set-id="project.stage.demand"
           aria-label="需求状态补全期"
           size="small"
           style={{ flex: "none", marginTop: 3 }}
@@ -1174,7 +1174,7 @@ function StageRuleCard({
         {([["培育计划", "培育计划（还需培育时写的下一步计划）"], ["无效原因", "无效原因（字典空着、自己写的那句）"]] as const).map(([k, 名]) => (
           <div key={k} className="org-len-item">
             <span className="org-len-name">{名}</span>
-            <InputNumber<number>
+            <InputNumber<number> data-set-id="project.stage.days"
               aria-label={`${k}字数上限`}
               className="org-len-input"
               min={1}
@@ -1197,7 +1197,7 @@ function StageRuleCard({
           <div key={s} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0, flexWrap: "wrap" }}>
             <span style={{ flex: "0 0 64px" }}>{s}阶段</span>
             {([0, 1] as const).map((i) => (
-              <Input
+              <Input data-set-id="project.stage.label"
                 key={i}
                 aria-label={`${s}阶段${i === 0 ? "走成" : "没走成"}的叫法`}
                 style={{ flex: "1 1 140px", minWidth: 0 }}
