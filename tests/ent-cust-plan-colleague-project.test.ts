@@ -32,6 +32,9 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 滤同事项目计划, 数同事在推项目的计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 跨客户计划可见条件, 计划项目被省略 } from "@/lib/enterprise/customer-follow-feed";
+import { 取详情, 未完成轻列表, 取计划页 } from "@/lib/plans-page";
+import { 读每组 } from "@/lib/plans-groups";
+import { 跨客户待办可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 同事项目计划挡, 同事待办挡, 同事待办话 } from "@/lib/enterprise/plan-project-guard";
 
 
@@ -379,5 +382,64 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     expect(page).toContain("同事待办数={同事待办数}");
     expect(rv).toMatch(/同事还有 \{同事待办数\} 条待办/);
     expect(page).toContain("滤同事项目计划(全待办计划, 可见项目, me.id, 藏无项目)");
+  });
+});
+
+describe("计划页同口径（E-925 / E-928 单 B）：全部成员 / 已完成不列同事的计划与待办", () => {
+  const 待办们: string[] = [];
+  const 造 = async (title: string, ownerId: string, done = false) => {
+    待办们.push((await raw.task.create({ data: { customerId: 甲, ownerId, title, done, doneAt: done ? new Date(基准) : null, dueAt: new Date(基准 + 400 * 864e5) } })).id);
+  };
+  beforeAll(async () => {
+    await 造("页-A待办", 销售A); await 造("页-B待办", 销售B); await 造("页-市场待办", 市场); await 造("页-B已完成待办", 销售B, true);
+  });
+  afterAll(async () => { await raw.task.deleteMany({ where: { id: { in: 待办们 } } }); });
+  const 条件们 = async (me: { id: string; role?: string }) => 以谁的身份(me.id, async () => ({ 计划: await 跨客户计划可见条件(me), 待办: await 跨客户待办可见条件(me) }));
+  const 列 = async (me: { id: string; role?: string }) => {
+    const 可见 = await 条件们(me);
+    const { plans, tasks } = await 取详情(raw, "全部", false, 可见);
+    const 完 = await raw.task.findMany({ where: { done: true, ...(可见.待办 ? { AND: 可见.待办 } : {}) } });
+    const 轻 = await 未完成轻列表(raw, undefined, 可见);
+    return { 计划: plans.map((p) => p.subject), 待办: tasks.map((t) => t.title), 已完成待办: 完.map((t) => t.title), 轻条数: 轻.length };
+  };
+  it("销售 A（负责人）：B / 市场的不挂项目计划与待办、同事项目上的计划都不列；自己的在；已完成同事待办不列；轻列表条数同口径", async () => {
+    const r = await 列({ id: 销售A });
+    expect(r.计划).toContain("A项目计划"); expect(r.计划).toContain("A客户层计划");
+    expect(r.计划).not.toContain("B项目计划"); expect(r.计划).not.toContain("市场留下的客户层计划");
+    expect(r.待办).toEqual(["页-A待办"]);
+    expect(r.已完成待办).not.toContain("页-B已完成待办");
+    expect(r.轻条数).toBe(r.计划.length + r.待办.length);
+  });
+  it("销售 B（不是负责人）：自己的待办在；B 自己项目上的计划在", async () => {
+    const r = await 列({ id: 销售B });
+    expect(r.待办).toContain("页-B待办");
+    expect(r.计划).toContain("B项目计划");
+  });
+  it("系统管理员 / 销售管理 / 总管理（非负责人）：全列，条件为 null", async () => {
+    expect((await 条件们({ id: 总管, role: "ADMIN" })).待办).toBeNull(); // 系统管理员：不用藏
+    // 销售管理：条件只在「客户负责人是他自己」时才滤，这位客户负责人是 A，所以下属的照常看
+    for (const me of [{ id: 总管, role: "ADMIN" }, { id: 销管 }]) {
+      const r = await 列(me);
+      expect(r.待办).toEqual(expect.arrayContaining(["页-A待办", "页-B待办", "页-市场待办"]));
+      expect(r.计划).toContain("B项目计划");
+    }
+  });
+  it("被滤的人（销售 A）与不滤的人（系统管理员）不串缓存：带条件不走共用键，不带条件才走", async () => {
+    const 键: string[] = [];
+    const 共用 = <T,>(k: string, 算: () => Promise<T>) => { 键.push(k); return 算(); };
+    const A = await 条件们({ id: 销售A });
+    await 取计划页(raw, 读每组(undefined), 销售A, 共用, A);
+    expect(键).toEqual([]);
+    const 无 = await 条件们({ id: 总管, role: "ADMIN" });
+    await 取计划页(raw, 读每组(undefined), 总管, 共用, 无);
+    expect(键).toEqual(["计划页轻列表"]);
+  });
+  it("接线：计划页 completedPlans / completedTasks / 取计划页、翻页补取都带条件", () => {
+    const rd = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
+    const page = rd("src/app/(app)/follow-ups/plans/page.tsx");
+    expect(page).toContain("...(可见.计划 ? { AND: 可见.计划 } : {})");
+    expect(page).toContain("...(可见.待办 ? { AND: 可见.待办 } : {})");
+    expect(page).toContain("缓存着, 可见))()");
+    expect(rd("src/app/(app)/follow-ups/plans/plan-rows.ts")).toContain("取详情(prisma, keys, undefined, 可见)");
   });
 });

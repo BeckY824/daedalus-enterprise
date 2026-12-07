@@ -457,6 +457,17 @@ export async function 跨客户计划可见条件(me: { id: string; role?: strin
   return 条件;
 }
 
+/**
+ * 跨客户版的待办（Task）可见条件（计划页「全部成员」「已完成」，E-925 二）：同 跨客户计划可见条件 的不挂项目那一半——
+ * 我是客户负责人（不是系统管理员）时别人名下的待办不给，含市场 / 渠运留下的；本人的照给。待办不挂项目，没有项目那一段。
+ * 不是企业版只用项目、或不用藏 = null（口径同 藏无项目of，把客户负责人设成我自己，客户是不是我的在 where 里按客户判）
+ */
+export async function 跨客户待办可见条件(me: { id: string; role?: string }): Promise<Prisma.TaskWhereInput | null> {
+  if (!(await 企业版只用项目())) return null;
+  const 藏 = 藏无项目of(await 权限组织(), me, me.id, []);
+  return 藏 ? { OR: [{ ownerId: me.id }, { NOT: { customer: { is: { salesOwnerId: me.id } } } }] } : null;
+}
+
 /** 名单超门槛、项目上的计划没算进条件的那个 where（AI 查数据此带一句说明，不静默少给） */
 export const 计划项目被省略 = new WeakSet<object>();
 export const 计划项目省略话 = "数据量大，项目上的计划未计入";

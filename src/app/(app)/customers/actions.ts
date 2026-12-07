@@ -2004,7 +2004,7 @@ export async function saveContract(input: {
     */
     // 顺手完成的待办：客户页对负责人藏起来的同事待办不许顺带完成（E-925 / E-927），事务外先过一遍
     let 联动用 = input.联动;
-    if (!input.id && 联动用?.完成待办?.length && 企业版()) {
+    if (!input.id && 联动用?.完成待办?.length) { // 同事待办挡 自己判企业版只用项目，不是就放行
       const 可勾: string[] = [];
       for (const tid of 联动用.完成待办) if (!(await 同事待办挡(me, tid))) 可勾.push(tid);
       联动用 = { ...联动用, 完成待办: 可勾 };
