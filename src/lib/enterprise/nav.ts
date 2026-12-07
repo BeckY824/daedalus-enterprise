@@ -69,7 +69,7 @@ export function 企业版页名(pathname: string, pool: string | null, 客户叫
   if (在(pathname, "/settings")) return "设置";
   if (在(pathname, "/projects/handover")) return "离职交接";
   if (在(pathname, "/objections")) return "转让与合并异议";
-  if (在(pathname, "/projects/attach")) return "挂靠申请";
+  if (在(pathname, "/projects/attach")) return "重复客户处理";
   // 项目页亮「客户」（左栏没有「项目」了），标签页标题照旧叫「项目」
   if (在(pathname, "/projects")) return "项目";
   const k = 企业版亮项(pathname, pool);

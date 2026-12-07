@@ -82,14 +82,14 @@ export default function AttachView({ 待批, 我的, 待补建 = { 管: null, �
 
   return (
     <div>
-      <PageHead title="挂靠申请" subtitle={`挂靠已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 ${只读天数} 天失效）和下面的重复咨询待办、审批`} />
+      <PageHead title="重复客户处理" subtitle={`「申请查看这家客户」已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 ${只读天数} 天失效）和下面的重复咨询待办、审批`} />
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <RepeatCards 栏={重复咨询} />
         <Card title="等我审批" size="small">
-          {待批.length ? <Table rowKey="id" size="small" columns={待批列} dataSource={待批} pagination={false} tableLayout="fixed" scroll={{ x: 1030 }} /> : <Empty description="没有等你审批的挂靠申请" />}
+          {待批.length ? <Table rowKey="id" size="small" columns={待批列} dataSource={待批} pagination={false} tableLayout="fixed" scroll={{ x: 1030 }} /> : <Empty description="没有等你审批的查看申请" />}
         </Card>
         <Card title="我的申请" size="small">
-          {我的.length ? <Table rowKey="id" size="small" columns={我的列} dataSource={我的} pagination={false} tableLayout="fixed" scroll={{ x: 710 }} /> : <Empty description="还没申请过挂靠" />}
+          {我的.length ? <Table rowKey="id" size="small" columns={我的列} dataSource={我的} pagination={false} tableLayout="fixed" scroll={{ x: 710 }} /> : <Empty description="还没申请过查看客户" />}
         </Card>
         <UnbuiltCard 栏={待补建} />
       </Space>

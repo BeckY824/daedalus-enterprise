@@ -467,6 +467,6 @@ export type 挂靠结果 = { ok: true; 提示: string } | { ok: false; error: st
  * 函数留着只为旧页面还没刷新的人点到时有一句人话；存量申请由钟上关掉（attach-approval.ts 关闭未审完挂靠），已批准的只读卡 90 天失效
  */
 export async function 申请挂靠(_我: { id: string; name: string }, _撞号id: string): Promise<挂靠结果> {
-  if (!企业版()) return { ok: false, error: "企业版才有申请挂靠" };
-  return { ok: false, error: "挂靠功能已取消：撞到已有客户，请在撞号提示里选「这次是不是重复咨询」" };
+  if (!企业版()) return { ok: false, error: "企业版才有申请查看这家客户" };
+  return { ok: false, error: "申请查看这家客户已取消：撞到已有客户，请在撞号提示里选「这次是不是重复咨询」" };
 }
