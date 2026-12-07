@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
@@ -79,5 +79,46 @@ describe("新建客户保存：点过「不是」后不再被事务内同号检�
     expect(r).not.toMatchObject({ ok: true });
     expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(0);
     expect(乙.id).toBeTruthy();
+  });
+  // 以录入人的身份存：撞到看不到的同事客户才带确认卡
+  const 保存 = (x: never) => 以谁的身份(录入人, () => saveCustomer(x));
+  const 交新 = () => ({ name: "编的新客户", phone: 号码, followStatus: "待跟进", 企业资料: { bizLine: "内贸" }, decisionStatus: "了解中", salesOwnerId: 录入人, channelId: 渠道, 企业号码: { 类型: "手机号", 值: 号码 } }) as never;
+  // 乙的负责人在别的业务线、别的上级下：录入人看不到乙，撞到时才带确认卡（同组 / 看得到的只出一句话、没有卡）
+  const 建乙 = async () => {
+    const 他 = await prisma.user.create({ data: { id: "own2", email: "own2@x.test", name: "小丙", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 他.id, bizRole: "sales", line: "外贸" } });
+    忘掉企业版范围();
+    return prisma.customer.create({ data: { name: "编的客户乙", phone: 号码, salesOwnerId: 他.id } });
+  };
+  const 点不是 = async (id: string) => expect(await 确认重复咨询(id, false, "不是同一家，只是同号")).toMatchObject({ ok: true });
+  it("乙只在电话格带号：保存被拦出乙的卡，对乙点「不是」后再保存 → 建成 1 条", async () => {
+    await 建乙();
+    await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 负责人, contacts: { updateMany: { where: {}, data: { phone: "13900139000" } } } } });
+    const 一 = await 保存(交新());
+    expect(一).toMatchObject({ ok: false, 撞号: { 撞: { 负责人: { 姓名: "小丙" } } } });
+    await 点不是((一 as { 撞号: { 撞: { 撞号id: string } } }).撞号.撞.撞号id);
+    expect(await 保存(交新())).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
+    await 等通知推完();
+  });
+  it("甲（联系人带号）点过、乙没点 → 拦乙；两个都点过 → 建成", async () => {
+    await 建乙();
+    const 验 = 验号码("手机号", 号码);
+    if (!验.ok) throw new Error("号码不合格");
+    const 卡 = await 号码撞上(录入人, null, { 类型: "手机号" as const, 值: 验.值, 键: 验.键 });
+    await 点不是(卡!.撞号id!);
+    const 一 = await 保存(交新());
+    expect(一).toMatchObject({ ok: false, 撞号: { 撞: { 负责人: { 姓名: "小丙" } } } });
+    await 点不是((一 as { 撞号: { 撞: { 撞号id: string } } }).撞号.撞.撞号id);
+    expect(await 保存(交新())).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
+    await 等通知推完();
+  });
+  it("已批准二次新建：整号放行建成（含只在电话格带号的同事客户）", async () => {
+    await 建乙();
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: 录入人, payload: "{}", prevAt: new Date(Date.now() - 864e5), approverId: null, status: "已批准", decidedAt: new Date(Date.now() - 36e5) } });
+    expect(await 保存(交新())).toMatchObject({ ok: true });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
+    await 等通知推完();
   });
 });

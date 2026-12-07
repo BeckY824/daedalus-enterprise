@@ -505,7 +505,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (phone && !(改前 && phone === 改前.phone)) {
     // E-850：确认卡点过「不是同一客户」（24 小时内）的，撞的客户全在其中就放行，不再按号码重复拦
     const 企验 = 企电话?.ok ? 企电话 : null;
-    const 否放行 = !改前 && 企验 ? await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, "手机号", 企验.值, 企验.键), 企验.值) : false;
+    // 撞的人 = 全公司查号（联系人、号码子表等）∪ 客户电话格带同号的（全公司查号不比电话格）；只在电话格带号的那位没点过就不放行，卡在这里出、不等事务里拦回
+    const 否放行 = !改前 && 企验
+      ? await 撞的都点过否(prisma, me.id, [...new Set([...(await 全公司查号(prisma, "手机号", 企验.值, 企验.键)), ...(await 看全部(async () => prisma.customer.findMany({ where: await 同号条件(prisma, phone, await 分机留存起()), select: { id: true } }))).map((c) => c.id)])], 企验.值)
+      : false;
     const 撞 = 否放行 ? null : await 撞别人(async () => 同号条件(prisma, phone, await 分机留存起()), `手机号 ${phone}`, { 类型: "手机号", 值: phone });
     if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
     // 企业版：再全公司比一遍联系人、号码子表、回收站（同建档向导；排除这位自己）
@@ -792,13 +795,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 企验号 = 企电话?.ok && 企电话.值 ? 企电话 : null;
     const 建了 = await 查完再写(async (tx) => {
       // 事务里的同号比对也认「确认卡点过不是」（E-850）：上面按号放行了，这里不能又拦回（拦回会再出一张已选过的卡，点「不是」只得「已确认过了」，永远建不成）
-      // 全公司查号不比客户电话格：点过不是只放行它查到的那几位，电话格里带同号的另一位客户照拦（同号条件排掉点过的那几位再比）
-      const 点过的ids = 企验号 ? await 全公司查号(tx, "手机号", 企验号.值, 企验号.键) : [];
-      const 企号点过 = 点过的ids.length > 0 && 企验号 ? await 撞的都点过否(tx, me.id, 点过的ids, 企验号.值) : false;
+      // 撞的人 = 全公司查号 ∪ 客户电话格带同号的（全公司查号不比电话格）：并集里每位都点过（或已批准二次新建）才放行同号条件，否则照旧拦第一个
+      const 同号们 = phone ? await 看全部(async () => tx.customer.findMany({ where: await 同号条件(tx, phone, 起), select: 撞到的字段 })) : [];
+      const 撞ids = [...new Set([...(企验号 ? await 全公司查号(tx, "手机号", 企验号.值, 企验号.键) : []), ...同号们.map((c) => c.id)])];
+      const 企号点过 = 企验号 && 撞ids.length ? await 撞的都点过否(tx, me.id, 撞ids, 企验号.值) : false;
       if (phone) {
-        // 点过的那几位放行，电话格带同号的别位照拦：多取几条，排掉点过的再取第一个
-        const 同号们 = await 看全部(async () => tx.customer.findMany({ where: await 同号条件(tx, phone, 起), select: 撞到的字段, take: 企号点过 ? 点过的ids.length + 1 : 1 }));
-        const dup = 同号们.find((c) => !企号点过 || !点过的ids.includes(c.id)) ?? null;
+        const dup = 企号点过 ? null : 同号们[0] ?? null;
         if (dup) return { 撞号: dup } as const;
       } else if (查邮箱) {
         const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同邮箱条件(tx, 交的邮箱), select: 撞到的字段 }));
